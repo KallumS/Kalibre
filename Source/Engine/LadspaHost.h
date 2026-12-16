@@ -27,8 +27,8 @@
 
 namespace kal::ladspa
 {
-// Whether Kalibre hosts and finds LADSPA plug-ins with this, not with JUCE's: by
-// default; JUCE's with KALIBRE_JUCE_HOSTING=on (or naming it: ladspa). A test chooses.
+// Whether Kalibre hosts LADSPA plug-ins with this: always, unless a test asks for
+// JUCE's to compare with (as vst3::chosen).
 bool chosen();
 void choose (std::optional<bool>);
 

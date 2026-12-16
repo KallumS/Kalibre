@@ -658,7 +658,7 @@ TEST ("own LV2 (0199, layer 4): a state kept by either hosting opens in the othe
     CHECK_EQ (ownFresh->getLatencySamples(), 100);
 }
 
-TEST ("own LV2 (0199, layer 4): opened by default with Kalibre's own hosting, KALIBRE_JUCE_HOSTING=lv2 brings JUCE's back; apart, in its helper, Kalibre's nulls against JUCE's")
+TEST ("own LV2 (0199, layer 4): opened with Kalibre's own hosting (KALIBRE_JUCE_HOSTING=lv2 no longer brings JUCE's back, layer 7; a test asking does); apart, in its helper, Kalibre's nulls against JUCE's")
 {
     const auto d = described();
     PluginRef ref;
@@ -673,10 +673,12 @@ TEST ("own LV2 (0199, layer 4): opened by default with Kalibre's own hosting, KA
     const std::string was = had != nullptr ? had : "";
     const auto rule = PluginApart::rule();
     PluginApart::rule() = [] (const PluginRef&) { return false; };
-    for (const char* asked : { (const char*) nullptr, "lv2", "on" })
+    for (const char* asked : { (const char*) nullptr, "lv2", "on", "a test" })
     {
-        if (asked != nullptr) ::setenv ("KALIBRE_JUCE_HOSTING", asked, 1); else ::unsetenv ("KALIBRE_JUCE_HOSTING");
-        CHECK_EQ (lv2::chosen(), asked == nullptr);
+        const bool testAsks = asked != nullptr && std::string (asked) == "a test";
+        if (asked != nullptr && ! testAsks) ::setenv ("KALIBRE_JUCE_HOSTING", asked, 1); else ::unsetenv ("KALIBRE_JUCE_HOSTING");
+        lv2::choose (testAsks ? std::optional<bool> (false) : std::nullopt);
+        CHECK_EQ (lv2::chosen(), ! testAsks);
         // The manager made with the test plug-in's folder in LV2_PATH, as one that scanned it
         // would have been (its LV2 worlds, JUCE's and Kalibre's, are read as it's made).
         const auto pm = withLv2Path (folder, [] { return std::make_unique<PluginManager>(); });
@@ -684,7 +686,7 @@ TEST ("own LV2 (0199, layer 4): opened by default with Kalibre's own hosting, KA
         auto p = withLv2Path (folder, [&] { return pm->create (ref, rate, block, error); });
         std::printf ("  %s: %s\n", asked != nullptr ? asked : "by default",
                      p == nullptr ? ("not opened: " + error).toRawUTF8() : lv2::isOwn (*p) ? "Kalibre's hosting" : "JUCE's hosting");
-        if (asked == nullptr) CHECK (p != nullptr && lv2::isOwn (*p));
+        if (! testAsks) CHECK (p != nullptr && lv2::isOwn (*p));
         else
         {
             CHECK (p == nullptr || ! lv2::isOwn (*p));
@@ -693,6 +695,7 @@ TEST ("own LV2 (0199, layer 4): opened by default with Kalibre's own hosting, KA
            #endif
         }
     }
+    lv2::choose ({});
     if (had != nullptr) ::setenv ("KALIBRE_JUCE_HOSTING", was.c_str(), 1); else ::unsetenv ("KALIBRE_JUCE_HOSTING");
 
     // Apart: the helper told which hosting to use, as for VST3s; Kalibre's there against JUCE's here.

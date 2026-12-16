@@ -1702,13 +1702,11 @@ std::atomic<int>& choice()
 }
 } // namespace
 
-// Kalibre's own by default (0199, layer 4), JUCE's with KALIBRE_JUCE_HOSTING=on (or naming
-// this kind: vst3); read each time, as the other switches are.
 bool chosen()
 {
+    // Kalibre's own; JUCE's only when a test asks (KALIBRE_JUCE_HOSTING gone, 0199 layer 7, piece 5c).
     if (const auto c = choice().load(); c >= 0) return c == 1;
-    const auto v = kf::system::environment ("KALIBRE_JUCE_HOSTING").trim();
-    return ! (v.equalsIgnoreCase ("on") || v == "1" || v.containsIgnoreCase ("vst3"));
+    return true;
 }
 void choose (std::optional<bool> own) { choice() = own.has_value() ? (*own ? 1 : 0) : -1; }
 

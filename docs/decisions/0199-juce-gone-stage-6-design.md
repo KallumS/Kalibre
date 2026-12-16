@@ -763,3 +763,21 @@ switch, as the window's and the audio files' do.
   `KALIBRE_OWN_GRAPH` no longer bring JUCE's graph back (the test, changed
   to say so, failed first on the old code); JUCE's readers and writers,
   `KALIBRE_JUCE_AUDIO_FILES`, gone from `kal::audiofile`.
+- Layer 7, piece 5c, steps 2 and 3 (16 December), done as one: the plug-in
+  manager keeps a list of Kalibre's own formats (`PluginFormats`: Audio
+  Units on the Mac, VST3, LADSPA and LV2 on Linux, CLAP, in JUCE's default
+  order), where it kept JUCE's format manager; the scan's helper makes the
+  same list. CLAP's finding and opening are functions of its own host now,
+  `ClapPluginFormat` (a `juce::AudioPluginFormat`) gone; its folder walk is
+  compared with JUCE's `RangedDirectoryIterator` on a made-up folder
+  (bundles, deep files, hidden, any case: the same, in the same order; a
+  hidden file left out caught). `KALIBRE_JUCE_SCAN` and
+  `KALIBRE_JUCE_HOSTING` are gone: the scan comparison asks JUCE's formats
+  itself, and the tests that compare hosting ask for JUCE's with
+  `vst3::choose (false)` (and the like), which the test program answers
+  with JUCE's hosting (`PluginManager::juceHostingForTests`, never set in
+  Kalibre). One change: the scan's helper learns what a plug-in sends and
+  its channels by opening it with Kalibre's own hosting, not JUCE's (the
+  same answers, proved in layer 4). The tests' made-up format moved to the
+  new interface (an API move). Plug-ins still come out held for JUCE's
+  graph (`juce::AudioPluginInstance`) until step 4.

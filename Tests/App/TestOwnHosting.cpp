@@ -809,13 +809,11 @@ namespace
 {
 std::unique_ptr<juce::AudioPluginInstance> testClap (juce::PluginDescription* described = nullptr)
 {
-    kal::clap::ClapPluginFormat format;
-    juce::OwnedArray<juce::PluginDescription> found;
-    format.findAllTypesForFile (found, KALIBRE_TEST_CLAP);
+    const auto found = kal::clap::describe (KALIBRE_TEST_CLAP);   // CLAP's own format (0199 layer 7, piece 5c)
     if (found.size() != 1) return nullptr;
-    if (described != nullptr) *described = *found[0];
-    juce::String error;
-    return format.createInstanceFromDescription (*found[0], 48000.0, 256, error);
+    if (described != nullptr) *described = toJuce (found[0]);
+    kf::String error;
+    return kal::clap::create (found[0], 48000.0, 256, error);
 }
 
 struct Heard : juce::AudioProcessorParameter::Listener
@@ -826,6 +824,75 @@ struct Heard : juce::AudioProcessorParameter::Listener
     void parameterGestureChanged (int, bool starting) override { (starting ? began : ended)++; }
 };
 } // namespace
+
+TEST ("stage 6 (0199, layer 7): CLAP's own finding walks folders as JUCE's search did: bundles, files deep in, hidden ones and any case, each once, in the same order; the test CLAP described and still there")
+{
+    // A made-up place, named by CLAP_PATH, as JUCE's search path was made from it.
+    const auto root = juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("Kalibre CLAP search");
+    root.deleteRecursively();
+    root.getChildFile ("A.clap/Contents/MacOS").createDirectory();
+    root.getChildFile ("A.clap/Contents/MacOS/A").replaceWithText ("x");
+    root.getChildFile ("sub/deeper").createDirectory();
+    root.getChildFile ("sub/B.clap").replaceWithText ("x");
+    root.getChildFile ("sub/notes.txt").replaceWithText ("x");
+    root.getChildFile ("sub/deeper/D.CLAP").replaceWithText ("x");
+    root.getChildFile (".hidden.clap").replaceWithText ("x");
+    root.getChildFile ("sub/E.clap.txt").replaceWithText ("x");
+    const char* had = std::getenv ("CLAP_PATH");
+    const std::string was = had != nullptr ? had : "";
+   #if KF_WINDOWS
+    _putenv_s ("CLAP_PATH", root.getFullPathName().toRawUTF8());
+   #else
+    setenv ("CLAP_PATH", root.getFullPathName().toRawUTF8(), 1);
+   #endif
+
+    // JUCE's way, as ClapPluginFormat did it: its usual places and CLAP_PATH, those
+    // there, each walked with RangedDirectoryIterator for "*.clap", files and folders.
+    juce::FileSearchPath path;
+   #if KF_MAC
+    path.add (juce::File ("~/Library/Audio/Plug-Ins/CLAP"));
+    path.add (juce::File ("/Library/Audio/Plug-Ins/CLAP"));
+   #elif KF_WINDOWS
+    path.add (juce::File::getSpecialLocation (juce::File::globalApplicationsDirectory).getChildFile ("Common Files/CLAP"));
+    path.add (juce::File (juce::SystemStats::getEnvironmentVariable ("LOCALAPPDATA", {})).getChildFile ("Programs/Common/CLAP"));
+   #else
+    path.add (juce::File ("~/.clap"));
+    path.add (juce::File ("/usr/lib/clap"));
+   #endif
+    path.add (root);
+    path.removeNonExistentPaths();
+    juce::StringArray theirs;
+    for (int i = 0; i < path.getNumPaths(); ++i)
+        for (const auto& entry : juce::RangedDirectoryIterator (juce::File (path.getRawString (i)), true, "*.clap", juce::File::findFilesAndDirectories))
+            if (entry.getFile().hasFileExtension (".clap")) theirs.addIfNotAlreadyThere (entry.getFile().getFullPathName());
+    juce::StringArray mine;
+    for (auto& f : kal::clap::findFiles()) mine.add (toJuce (f));
+    for (int i = 0; i < juce::jmax (theirs.size(), mine.size()); ++i)
+        std::printf ("    %s%s\n", theirs[i].toRawUTF8(), theirs[i] == mine[i] ? "" : ("   | Kalibre's: " + mine[i]).toRawUTF8());
+    CHECK (theirs == mine);
+    int inRoot = 0;
+    for (auto& f : mine) inRoot += f.startsWith (root.getFullPathName()) ? 1 : 0;
+    CHECK_EQ (inRoot, 4);   // A.clap, sub/B.clap, sub/deeper/D.CLAP, .hidden.clap
+    CHECK (kal::clap::mightBe ("/x/Y.clap"));
+    CHECK (! kal::clap::mightBe ("/x/Y.vst3"));
+
+   #if KF_WINDOWS
+    _putenv_s ("CLAP_PATH", was.c_str());
+   #else
+    if (had != nullptr) setenv ("CLAP_PATH", was.c_str(), 1); else unsetenv ("CLAP_PATH");
+   #endif
+    root.deleteRecursively();
+
+    // The test CLAP, described (as the JUCE format class that went described it; its
+    // words are checked in "clap hosting: the test CLAP is found and described").
+    const auto described = kal::clap::describe (KALIBRE_TEST_CLAP);
+    CHECK_EQ ((int) described.size(), 1);
+    if (described.size() != 1) return;
+    CHECK (kal::clap::stillExists (described[0]));
+    auto gone = described[0];
+    gone.fileOrIdentifier = "/nowhere/Gone.clap";
+    CHECK (! kal::clap::stillExists (gone));
+}
 
 TEST ("clap hosting: the test CLAP is found and described, its knobs, words, buses, latency and saved settings as it gives them")
 {
@@ -1086,7 +1153,7 @@ TEST ("clap hosting (0199, layer 4): the test CLAP's window is a view the system
 
 #endif
 
-TEST ("own hosting (0199, layer 4): VST3 and Audio Unit plug-ins open in Kalibre's own hosting by default; KALIBRE_JUCE_HOSTING=on brings JUCE's back")
+TEST ("stage 6 (0199, layer 7): VST3 and Audio Unit plug-ins open in Kalibre's own hosting; KALIBRE_JUCE_HOSTING=on no longer brings JUCE's back, only a test asking for it does")
 {
     const char* had = std::getenv ("KALIBRE_JUCE_HOSTING");
     const std::string was = had != nullptr ? had : "";
@@ -1100,9 +1167,14 @@ TEST ("own hosting (0199, layer 4): VST3 and Audio Unit plug-ins open in Kalibre
     };
     const auto rule = PluginApart::rule();
     PluginApart::rule() = [] (const PluginRef&) { return false; };
-    for (const bool juceAsked : { false, true })
+    // By default; with the old switch set; and with a test asking for JUCE's (the
+    // tests' own JUCE hosting, which is how the comparisons get it now).
+    for (const int way : { 0, 1, 2 })
     {
-        setSwitch (juceAsked ? "on" : nullptr);
+        const bool juceAsked = way == 2;
+        setSwitch (way == 1 ? "on" : nullptr);
+        vst3::choose (juceAsked ? std::optional<bool> (false) : std::nullopt);
+        au::choose (juceAsked ? std::optional<bool> (false) : std::nullopt);
         for (const auto& d : testPlugins())
         {
             if (d.fileOrIdentifier.isEmpty()) continue;
@@ -1117,10 +1189,12 @@ TEST ("own hosting (0199, layer 4): VST3 and Audio Unit plug-ins open in Kalibre
             CHECK (p != nullptr);
             if (p == nullptr) continue;
             const bool own = d.pluginFormatName == "VST3" ? vst3::isOwn (*p) : au::isOwn (*p);
-            std::printf ("  %s, %s: %s hosting\n", d.pluginFormatName.toRawUTF8(), juceAsked ? "JUCE's asked for" : "by default", own ? "Kalibre's" : "JUCE's");
+            std::printf ("  %s, %s: %s hosting\n", d.pluginFormatName.toRawUTF8(), way == 0 ? "by default" : way == 1 ? "KALIBRE_JUCE_HOSTING=on" : "a test asking for JUCE's", own ? "Kalibre's" : "JUCE's");
             CHECK (own == ! juceAsked);
         }
     }
+    vst3::choose ({});
+    au::choose ({});
     setSwitch (had != nullptr ? was.c_str() : nullptr);
     PluginApart::rule() = rule;
 }

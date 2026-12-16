@@ -21,6 +21,7 @@
 #include "Model.h"
 #include "Messages.h"
 #include "OwnPlugins.h"
+#include "PluginFormats.h"
 #include "PluginList.h"
 
 #include <juce_audio_processors/juce_audio_processors.h>
@@ -42,7 +43,7 @@ public:
     explicit PluginManager (kf::File folder = {});
     ~PluginManager() override;
 
-    juce::AudioPluginFormatManager& formats() { return formatManager; }
+    const PluginFormats& formats() const { return formatList; }
     kf::plugins::List& known() { return list; }
 
     // Scans every format's usual folders for what's new. `progress` is told
@@ -137,25 +138,28 @@ public:
     //   Kalibre --kalibre-scan <format> <file or identifier> <result file> [controls]
     static constexpr const char* workerFlag = "--kalibre-scan";
     static int runWorker (int argc, char* argv[]);
-    // Every format, in the app and in the helper. Tests add their own here.
-    static void addFormats (juce::AudioPluginFormatManager&);
-    static std::function<void (juce::AudioPluginFormatManager&)>& extraFormats();
+    // Every format, in the app and in the helper (Kalibre's own, 0199 layer 7,
+    // piece 5c). Tests add their own here.
+    static PluginFormats makeFormats (std::shared_ptr<lv2::World>&);
+    static std::function<void (PluginFormats&)>& extraFormats();
+    // JUCE's hosting, for a test to compare with: the test program hands it in, and
+    // it's used for a format a test asks for JUCE's of (vst3::choose (false), ...).
+    // Never set in Kalibre itself.
+    using JuceHosting = std::function<std::unique_ptr<juce::AudioPluginInstance> (const kf::plugins::Description&, double sampleRate,
+                                                                                    int blockSize, kf::String& error)>;
+    static JuceHosting& juceHostingForTests();
     // How long a plug-in may take to be looked at before it's given up on.
     int timeoutMs = 120000;
     // The program run as the helper: this one, unless a test says otherwise.
     kf::File helper;
 
-    // Whether VST3s and Audio Units are found and described by Kalibre's own
-    // scans (Vst3Host, AuHost; 0199 layer 4), as JUCE's would: by default;
-    // JUCE's with KALIBRE_JUCE_SCAN=on. Read each time (the helper too).
-    static bool ownScanning();
     // What a scan would look at now: each format's plug-ins, less those turned
     // off or known and up to date. Nothing is opened.
     struct Item { kf::String format, file, name; };
     std::vector<Item> wouldScan() const;
 
 private:
-    juce::AudioPluginFormatManager formatManager;
+    PluginFormats formatList;
     // Kalibre's own LV2 hosting's lilv world (Lv2Host.h), the manager's own as JUCE's LV2
     // format is its format manager's: made with it on Linux; on the Mac, which lists no
     // LV2s, when one is first opened. None on Windows.

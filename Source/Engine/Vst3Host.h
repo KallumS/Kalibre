@@ -37,10 +37,10 @@ std::unique_ptr<juce::AudioPluginInstance> create (const juce::PluginDescription
 // True for an instance made by create().
 bool isOwn (const juce::AudioPluginInstance&);
 
-// Whether Kalibre opens VST3 plug-ins with this, not with JUCE's hosting: by
-// default (0199, layer 4); JUCE's with KALIBRE_JUCE_HOSTING=on (or =vst3). A
-// test chooses (nothing: back to the default); a helper is told Kalibre's
-// choice when it opens its plug-in.
+// Whether Kalibre opens VST3 plug-ins with this: always, unless a test asks for
+// JUCE's to compare with (PluginManager::juceHostingForTests; nothing: back to
+// Kalibre's); a helper is told the choice when it opens its plug-in.
+// KALIBRE_JUCE_HOSTING is gone (0199 layer 7, piece 5c).
 bool chosen();
 void choose (std::optional<bool>);
 

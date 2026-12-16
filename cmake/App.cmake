@@ -291,6 +291,7 @@ add_library(KalibreApp STATIC
     Source/Framework/Folders.cpp
     Source/Engine/ClapFormat.cpp
     Source/Engine/PluginManager.cpp
+    Source/Engine/PluginFormats.cpp
     Source/Engine/PluginApart.cpp
     Source/Engine/PluginApartWorkgroup.cpp
     Source/Engine/Vst3Host.cpp

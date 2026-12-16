@@ -103,7 +103,7 @@ void fillDescription (PluginDescription& p, const clap_plugin_descriptor_t* d, c
     p.descriptiveName = String::fromUTF8 (d->description ? d->description : d->name);
     p.manufacturerName = String::fromUTF8 (d->vendor ? d->vendor : "");
     p.version = String::fromUTF8 (d->version ? d->version : "");
-    p.pluginFormatName = ClapPluginFormat::formatName();
+    p.pluginFormatName = "CLAP";
     p.fileOrIdentifier = file.getFullPathName();
     p.lastFileModTime = file.getLastModificationTime();
     p.lastInfoUpdateTime = Time::getCurrentTime();
@@ -1008,110 +1008,100 @@ void ClapInstance::editorClosing()
 } // namespace
 
 //==============================================================================
-ClapPluginFormat::ClapPluginFormat() = default;
-ClapPluginFormat::~ClapPluginFormat() = default;
-
-void ClapPluginFormat::findAllTypesForFile (OwnedArray<PluginDescription>& results, const String& path)
+// Kalibre's own (0199 layer 7, piece 5c).
+namespace
 {
-    const File file (path);
-    auto library = openLibrary (file);
-    if (! library) return;
+std::vector<kf::File> searchedFolders()
+{
+    std::vector<kf::File> folders;
+    auto add = [&] (const kf::File& f) { if (f.isDirectory() && std::find (folders.begin(), folders.end(), f) == folders.end()) folders.push_back (f); };
+   #if KF_MAC
+    add (kf::File ("~/Library/Audio/Plug-Ins/CLAP"));
+    add (kf::File ("/Library/Audio/Plug-Ins/CLAP"));
+   #elif KF_WINDOWS
+    add (kf::File::getSpecialLocation (kf::File::globalApplicationsDirectory).getChildFile ("Common Files/CLAP"));
+    // CLAP's own per-user place on Windows: %LOCALAPPDATA%\Programs\Common\CLAP.
+    add (kf::File (kf::system::environment ("LOCALAPPDATA")).getChildFile ("Programs/Common/CLAP"));
+   #else
+    add (kf::File ("~/.clap"));
+    add (kf::File ("/usr/lib/clap"));
+   #endif
+    const auto env = kf::system::environment ("CLAP_PATH");
+   #if KF_WINDOWS
+    for (auto& dir : kf::fromTokens (env, ";", ""))   // Windows parts a path list at ";" (C:\ has a colon)
+   #else
+    for (auto& dir : kf::fromTokens (env, ":", ""))
+   #endif
+        if (dir.isNotEmpty() && kf::File::isAbsolutePath (dir)) add (kf::File (dir));
+    return folders;
+}
+} // namespace
+
+std::vector<kf::String> findFiles()
+{
+    std::vector<kf::String> found;
+    for (auto& dir : searchedFolders())
+        dir.findChildFiles (kf::File::findFilesAndDirectories, true, "*.clap", kf::File::FollowSymlinks::yes, [&] (const kf::File::Found& f)
+        {
+            const auto path = f.file.getFullPathName();
+            if (f.file.hasFileExtension (".clap") && std::find (found.begin(), found.end(), path) == found.end()) found.push_back (path);
+            return true;
+        });
+    return found;
+}
+
+bool mightBe (const kf::String& file) { return kf::File (file).hasFileExtension (".clap"); }
+
+std::vector<kf::plugins::Description> describe (const kf::String& path)
+{
+    std::vector<kf::plugins::Description> out;
+    const File file (toJuce (path));
+    auto library = openLibrary (own (file));
+    if (! library) return out;
     auto* factory = library->factory();
-    if (! factory) return;
+    if (! factory) return out;
     for (uint32_t i = 0; i < factory->get_plugin_count (factory); ++i)
     {
         auto* d = factory->get_plugin_descriptor (factory, i);
         if (! d || ! clap_version_is_compatible (d->clap_version)) continue;
-        auto* desc = results.add (new PluginDescription());
-        fillDescription (*desc, d, file);
+        PluginDescription desc;
+        fillDescription (desc, d, file);
+        out.push_back (own (desc));
     }
+    return out;
 }
 
-bool ClapPluginFormat::fileMightContainThisPluginType (const String& path)
-{
-    return File (path).hasFileExtension (".clap");
-}
+bool stillExists (const kf::plugins::Description& d) { return kf::File (d.fileOrIdentifier).exists(); }
 
-String ClapPluginFormat::getNameOfPluginFromIdentifier (const String& path)
+std::unique_ptr<juce::AudioPluginInstance> create (const kf::plugins::Description& desc, double sampleRate, int blockSize,
+                                                   kf::String& error)
 {
-    return File (path).getFileNameWithoutExtension();
-}
-
-bool ClapPluginFormat::doesPluginStillExist (const PluginDescription& d)
-{
-    return File (d.fileOrIdentifier).exists();
-}
-
-StringArray ClapPluginFormat::searchPathsForPlugins (const FileSearchPath& paths, bool recursive, bool)
-{
-    StringArray found;
-    for (int i = 0; i < paths.getNumPaths(); ++i)
-    {
-        const auto dir = paths.getRawString (i);
-        for (const auto& entry : RangedDirectoryIterator (File (dir), recursive, "*.clap",
-                                                          File::findFilesAndDirectories))
-        {
-            const auto f = entry.getFile();
-            if (f.hasFileExtension (".clap")) found.addIfNotAlreadyThere (f.getFullPathName());
-        }
-    }
-    return found;
-}
-
-FileSearchPath ClapPluginFormat::getDefaultLocationsToSearch()
-{
-    FileSearchPath p;
-   #if KF_MAC
-    p.add (File ("~/Library/Audio/Plug-Ins/CLAP"));
-    p.add (File ("/Library/Audio/Plug-Ins/CLAP"));
-   #elif KF_WINDOWS
-    p.add (File::getSpecialLocation (File::globalApplicationsDirectory).getChildFile ("Common Files/CLAP"));
-    // CLAP's own per-user place on Windows: %LOCALAPPDATA%\Programs\Common\CLAP.
-    p.add (File (toJuce (kf::system::environment ("LOCALAPPDATA"))).getChildFile ("Programs/Common/CLAP"));
-   #else
-    p.add (File ("~/.clap"));
-    p.add (File ("/usr/lib/clap"));
-   #endif
-    const auto env = toJuce (kf::system::environment ("CLAP_PATH"));
-   #if KF_WINDOWS
-    for (auto& dir : StringArray::fromTokens (env, ";", ""))   // Windows parts a path list at ";" (C:\ has a colon)
-   #else
-    for (auto& dir : StringArray::fromTokens (env, ":", ""))
-   #endif
-        if (dir.isNotEmpty()) p.add (File (dir));
-    p.removeNonExistentPaths();
-    return p;
-}
-
-void ClapPluginFormat::createPluginInstance (const PluginDescription& desc, double sampleRate, int blockSize,
-                                             PluginCreationCallback callback)
-{
-    auto library = openLibrary (File (desc.fileOrIdentifier));
+    auto library = openLibrary (kf::File (desc.fileOrIdentifier));
     if (! library || ! library->factory())
     {
-        callback (nullptr, "The CLAP plug-in couldn't be opened.");
-        return;
+        error = "The CLAP plug-in couldn't be opened.";
+        return nullptr;
     }
     auto* factory = library->factory();
     for (uint32_t i = 0; i < factory->get_plugin_count (factory); ++i)
     {
         auto* d = factory->get_plugin_descriptor (factory, i);
         if (! d || idHash (d->id) != desc.uniqueId) continue;
-        auto instance = std::make_unique<ClapInstance> (library, d, desc);
+        auto instance = std::make_unique<ClapInstance> (library, d, toJuce (desc));
         if (! instance->valid())
         {
-            callback (nullptr, "The CLAP plug-in didn't start.");
-            return;
+            error = "The CLAP plug-in didn't start.";
+            return nullptr;
         }
         auto* made = instance.get();
         auto held = std::make_unique<OwnProcessor> (std::move (instance));
         made->holder = held.get();
         held->setRateAndBufferSizeDetails (sampleRate, blockSize);
         made->setRateAndBlockSize (sampleRate, blockSize);
-        callback (std::move (held), {});
-        return;
+        return held;
     }
-    callback (nullptr, "That plug-in isn't in its file any more.");
+    error = "That plug-in isn't in its file any more.";
+    return nullptr;
 }
 
 } // namespace kal::clap

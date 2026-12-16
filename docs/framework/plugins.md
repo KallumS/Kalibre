@@ -11,8 +11,7 @@ VST3s and Audio Units are found and described by Kalibre's own scans
 (`kal::vst3`, `kal::au`), by default, everywhere; CLAP was already
 Kalibre's own; LADSPA (Linux) is Kalibre's own, found and hosted
 ([ladspa-host.md](ladspa-host.md)); LV2 (Linux) is found, opened, played and shown by Kalibre's own ([lv2-host.md](lv2-host.md)).
-Kalibre's own hosting, by default (`KALIBRE_JUCE_HOSTING=on` for JUCE's),
-makes each VST3 and Audio Unit a **`Plugin`**, one of Kalibre's own
+Kalibre's own hosting, the only one since 0199 layer 7, makes each VST3 and Audio Unit a **`Plugin`**, one of Kalibre's own
 processors; CLAP, Kalibre's own hosting from the start, is one too.
 **Code:** `Source/Framework/PluginDescription.*`, `Source/Framework/PluginList.*`, `Source/Framework/Plugin.*`;
 `Source/Engine/OwnPlugins.h` (each to JUCE's and back); the scans in
@@ -103,9 +102,15 @@ Units are the Mac's alone.
 
 ## Switches and settings
 
-`KALIBRE_JUCE_SCAN=on`: VST3s and Audio Units found and described by
-JUCE's scans again (the helper reads it too). The list file is the same
-either way.
+None. `KALIBRE_JUCE_SCAN` and `KALIBRE_JUCE_HOSTING`, which brought JUCE's
+scans and hosting back, are gone (0199 layer 7, piece 5c): the plug-in
+manager keeps a list of Kalibre's own formats (`Source/Engine/PluginFormats.*`:
+Audio Units on the Mac, VST3, LADSPA and LV2 on Linux, CLAP, in JUCE's
+order), each finding, describing and opening its own, where it kept JUCE's
+format manager. Tests add a made-up format (`PluginManager::extraFormats`),
+and hand in JUCE's hosting to compare with (`PluginManager::juceHostingForTests`,
+used for a kind a test asks JUCE's of with `vst3::choose (false)` and the
+like); Kalibre never sets it.
 
 ## When it goes wrong
 
@@ -114,7 +119,7 @@ either way.
 | A song's plug-in "not found" though it's installed | Its identifier string no longer matches (the hash or hex written differently) | The description's parity test; compare the song's id with `createIdentifierString()` |
 | The Plug-in Manager's order changes after a restart | The list read back in a different order from JUCE's | The list's parity test (it saves and reads back by chance) |
 | Plug-ins forgotten after a restart | The list's XML not read | Read `Kalibre/Plug-ins.xml` (or the list file named in the Plug-in Manager) |
-| A VST3 missing from a scan | Not in the folders searched, or its `moduleinfo.json` unreadable and it won't load | `KALIBRE_JUCE_SCAN=on` and scan again: if JUCE's finds it, the VST3 scan's test; the helper's messages say what it found |
+| A VST3 missing from a scan | Not in the folders searched, or its `moduleinfo.json` unreadable and it won't load | The helper's messages (Plug-in Scan.log) say what it found; the VST3 scan's test compares it with JUCE's |
 | Every plug-in scanned again each time | Its "needs another look" answer differs (a file time, an AU's version) | Compare the list's `lastFileModTime` or `version` with the file's |
 
 ## Parity with JUCE
@@ -144,6 +149,11 @@ None yet.
 
 ## History
 
+- 16 December 2026: the plug-in manager on Kalibre's own formats
+  (`PluginFormats`), JUCE's format manager, `ClapPluginFormat`,
+  `KALIBRE_JUCE_SCAN` and `KALIBRE_JUCE_HOSTING` gone (0199 layer 7, piece
+  5c). CLAP's folder walk compared with JUCE's (a hidden file left out
+  caught); the scan's comparison now asks JUCE's formats itself.
 - 14 December 2026: **a plug-in's own window as a view the system embeds**
   (`PluginView`, `Plugin::openView`). VST3s, AUs and CLAPs draw in a
   `kf::ui::NativeChild` (an NSView, a child HWND, an X11 window) in place of

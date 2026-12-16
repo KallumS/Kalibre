@@ -27,8 +27,7 @@ namespace kal::lv2
 class World;
 std::shared_ptr<World> newWorld();
 
-// Whether Kalibre finds LV2 plug-ins with this, not JUCE's scan (by default; JUCE's
-// with KALIBRE_JUCE_SCAN=on, which the plug-in manager reads).
+// Kalibre finds LV2 plug-ins with this (JUCE's scan gone, 0199 layer 7, piece 5c).
 //
 // Finding them, as JUCE's: the folders holding bundles (".lv2") in LV2_PATH and the
 // usual folders, searched all the way down, loaded; then every plug-in known, its
@@ -41,8 +40,8 @@ std::vector<kf::plugins::Description> describe (World&, const kf::String& fileOr
 bool needsRescanning (const kf::plugins::Description&);   // always, as JUCE's
 bool stillExists (World&, const kf::plugins::Description&);   // its URI known to the world
 
-// Whether Kalibre hosts LV2 plug-ins with this, not with JUCE's: by default; JUCE's
-// with KALIBRE_JUCE_HOSTING=on (or naming it: lv2). A test chooses.
+// Whether Kalibre hosts LV2 plug-ins with this: always, unless a test asks for
+// JUCE's to compare with (as vst3::chosen).
 bool chosen();
 void choose (std::optional<bool>);
 

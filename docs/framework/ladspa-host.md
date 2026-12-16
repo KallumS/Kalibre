@@ -4,9 +4,8 @@
 simplest kind: an effect with knobs and no window) with Kalibre's own code,
 exactly as JUCE's LADSPA hosting did.
 
-**Status:** Kalibre's own, by default on Linux (stage 6, 0199 layer 4);
-JUCE's with `KALIBRE_JUCE_HOSTING=on` (or `=ladspa`), and JUCE's scan with
-`KALIBRE_JUCE_SCAN=on`.
+**Status:** Kalibre's own on Linux (stage 6, 0199 layer 4), the only one
+since layer 7 (`KALIBRE_JUCE_HOSTING` and `KALIBRE_JUCE_SCAN` gone).
 **Code:** `Source/Engine/LadspaHost.*`, `Source/Engine/LadspaAbi.h` (the
 standard's interface, in Kalibre's own words) · **Tests:**
 `Tests/App/TestOwnLadspa.cpp`, with the test library
@@ -83,15 +82,15 @@ LADSPA isn't used. Kalibre lists LADSPA plug-ins on Linux only, as JUCE's.
 
 ## Switches and settings
 
-- `KALIBRE_JUCE_HOSTING=on` (or naming `ladspa`): JUCE's hosting opens them.
-- `KALIBRE_JUCE_SCAN=on`: JUCE's scan finds them.
+- None of its own (JUCE's hosting and scan, which `KALIBRE_JUCE_HOSTING` and
+  `KALIBRE_JUCE_SCAN` brought back, are gone, 0199 layer 7, piece 5c).
 - A plug-in apart (in its own helper) is opened by the hosting Kalibre chose.
 
 ## When it goes wrong
 
 | What you see | Why it happens | What to do |
 | --- | --- | --- |
-| "Unable to load LADSPA plug-in file" | The library wouldn't open, has no `ladspa_descriptor`, or the plug-in wouldn't start | Run `ldd` on the `.so`; try `KALIBRE_JUCE_HOSTING=ladspa` to compare |
+| "Unable to load LADSPA plug-in file" | The library wouldn't open, has no `ladspa_descriptor`, or the plug-in wouldn't start | Run `ldd` on the `.so`; report it with the plug-in's name |
 | A LADSPA plug-in missing from the list | Not in `LADSPA_PATH` or the usual folders, or not a `.so` | Check the folder; rescan in the Plug-in Manager |
 | A delay or tone a little off at 48 kHz | Started at 44.1 kHz, as JUCE's starts it | Kept for now (see above) |
 

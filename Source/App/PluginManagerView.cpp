@@ -192,8 +192,7 @@ void PluginManagerView::refresh()
         if (b.file.startsWith ("AudioUnit:"))
         {
             name = b.file.fromFirstOccurrenceOf (":", false, false);
-            for (auto* f : pm.formats().getFormats())
-                if (own (f->getName()) == b.format) name = own (f->getNameOfPluginFromIdentifier (toJuce (b.file)));
+            if (auto* f = findFormat (pm.formats(), b.format)) name = f->nameOf (b.file);
         }
         all.push_back ({ toJuce (name), {}, toJuce (formatName (b.format)), {}, toJuce (b.file), false, b.reason, toJuce (b.detail) });
     }

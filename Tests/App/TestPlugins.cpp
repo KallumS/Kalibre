@@ -102,40 +102,46 @@ struct FakeInstance : public AudioPluginInstance
     PluginDescription desc;
 };
 
-struct FakeFormat : public AudioPluginFormat
+// Kalibre's own format interface (0199 layer 7, piece 5c: JUCE's AudioPluginFormat gone).
+struct FakeFormat : public PluginFormat
 {
-    String getName() const override { return "Fake"; }
-    void findAllTypesForFile (OwnedArray<PluginDescription>& out, const String& id) override
+    kf::String getName() const override { return "Fake"; }
+    std::vector<kf::String> findAll() override
     {
+        std::vector<kf::String> out;
+        for (auto& f : fakeFiles()) out.push_back (own (f));
+        return out;
+    }
+    std::vector<kf::plugins::Description> describe (const kf::String& file) override
+    {
+        const auto id = toJuce (file);
+        std::vector<kf::plugins::Description> out;
         if (id == "fake:crash") std::abort();
         if (id == "fake:hang") for (;;) Thread::sleep (1000);
         if (id.startsWith ("fake:ok:"))
         {
-            auto* d = out.add (new PluginDescription());
-            d->name = id.fromLastOccurrenceOf (":", false, false);
-            d->manufacturerName = "Tests";
-            d->pluginFormatName = getName();
-            d->fileOrIdentifier = id;
-            d->uniqueId = d->deprecatedUid = d->name.hashCode();
-            d->isInstrument = true;
-            d->numOutputChannels = 2;
+            PluginDescription d;
+            d.name = id.fromLastOccurrenceOf (":", false, false);
+            d.manufacturerName = "Tests";
+            d.pluginFormatName = "Fake";
+            d.fileOrIdentifier = id;
+            d.uniqueId = d.deprecatedUid = d.name.hashCode();
+            d.isInstrument = true;
+            d.numOutputChannels = 2;
+            out.push_back (own (d));
         }
+        return out;
     }
-    bool fileMightContainThisPluginType (const String& id) override { return id.startsWith ("fake:"); }
-    String getNameOfPluginFromIdentifier (const String& id) override { return id.fromLastOccurrenceOf (":", false, false); }
-    bool pluginNeedsRescanning (const PluginDescription&) override { return false; }
-    bool doesPluginStillExist (const PluginDescription& d) override { return ! uninstalledFiles().contains (d.fileOrIdentifier); }
-    bool canScanForPlugins() const override { return true; }
-    bool isTrivialToScan() const override { return false; }
-    StringArray searchPathsForPlugins (const FileSearchPath&, bool, bool) override { return fakeFiles(); }
-    FileSearchPath getDefaultLocationsToSearch() override { return {}; }
-    bool requiresUnblockedMessageThreadDuringCreation (const PluginDescription&) const override { return false; }
-    void createPluginInstance (const PluginDescription& d, double, int, PluginCreationCallback cb) override
+    kf::String nameOf (const kf::String& id) override { return id.fromLastOccurrenceOf (":", false, false); }
+    bool stillExists (const kf::plugins::Description& d) override { return ! uninstalledFiles().contains (toJuce (d.fileOrIdentifier)); }
+    std::unique_ptr<AudioPluginInstance> create (const kf::plugins::Description& own, double, int, kf::String& error) override
     {
-        if (d.name == "Riffer") { cb (std::make_unique<FakeInstance> (d, 2), {}); return; }
-        if (d.name == "Arp") { cb (std::make_unique<FakeInstance> (d, 0), {}); return; }
-        if (d.name == "Knobs" || d.name == "Painter" || d.name == "Kontakt Test") { cb (std::make_unique<FakeInstance> (d, 2), {}); return; }
-        cb (nullptr, "Fake plug-ins don't make sound.");
+        const auto d = toJuce (own);
+        if (d.name == "Riffer") return std::make_unique<FakeInstance> (d, 2);
+        if (d.name == "Arp") return std::make_unique<FakeInstance> (d, 0);
+        if (d.name == "Knobs" || d.name == "Painter" || d.name == "Kontakt Test") return std::make_unique<FakeInstance> (d, 2);
+        error = "Fake plug-ins don't make sound.";
+        return nullptr;
     }
 };
 
@@ -184,7 +190,31 @@ const PluginManager::Blocked* find (const std::vector<PluginManager::Blocked>& a
 
 void installTestFormats()
 {
-    PluginManager::extraFormats() = [] (AudioPluginFormatManager& fm) { fm.addFormat (std::make_unique<FakeFormat>()); };
+    PluginManager::extraFormats() = [] (PluginFormats& formats) { formats.push_back (std::make_unique<FakeFormat>()); };
+    // JUCE's own hosting, for the tests that compare Kalibre's with it (it's gone from
+    // Kalibre itself, 0199 layer 7, piece 5c): JUCE's formats in JUCE's default order.
+    PluginManager::juceHostingForTests() = [] (const kf::plugins::Description& d, double rate, int block, kf::String& error)
+    {
+        static std::unique_ptr<AudioPluginFormatManager> fm;
+        if (fm == nullptr)
+        {
+            fm = std::make_unique<AudioPluginFormatManager>();
+           #if JUCE_PLUGINHOST_AU && KF_MAC
+            fm->addFormat (std::make_unique<AudioUnitPluginFormat>());
+           #endif
+            fm->addFormat (std::make_unique<VST3PluginFormat>());
+           #if JUCE_PLUGINHOST_LADSPA && KF_LINUX
+            fm->addFormat (std::make_unique<LADSPAPluginFormat>());
+           #endif
+           #if JUCE_PLUGINHOST_LV2 && KF_LINUX
+            fm->addFormat (std::make_unique<LV2PluginFormat>());
+           #endif
+        }
+        String why;
+        auto made = fm->createPluginInstance (toJuce (d), rate, block, why);
+        error = own (why);
+        return made;
+    };
 }
 
 TEST ("plug-ins: one that crashes, hangs or holds nothing is turned off with its reason, and the scan carries on")

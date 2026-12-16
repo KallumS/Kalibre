@@ -5,9 +5,8 @@
 LV2 hosting did.
 
 **Status:** done (stage 6, 0199 layer 4). Finding them, how the list knows
-them, opening and playing them, their windows: Kalibre's own, by default on
-Linux (`KALIBRE_JUCE_SCAN=on`, `KALIBRE_JUCE_HOSTING=lv2` or `on` for
-JUCE's). Linux's window side tried by CI only.
+them, opening and playing them, their windows: Kalibre's own on Linux, the
+only one since 0199 layer 7 (JUCE's scan and hosting switches gone). Linux's window side tried by CI only.
 **Code:** `Source/Engine/Lv2Host.*` (the scan, the API), `Lv2World.h` (the
 one lilv world), `Lv2Instance.cpp` (opening, playing, the window),
 `Lv2Ui.h`, `Lv2UiMac.mm`, `Lv2UiLinux.cpp` (each system's part of the
@@ -139,8 +138,8 @@ Mac builds JUCE's LV2 hosting too, for the tests, but doesn't list it:
 
 ## Switches and settings
 
-`KALIBRE_JUCE_SCAN=on`: JUCE's scan finds them. `KALIBRE_JUCE_HOSTING=on`
-(or naming `lv2`): JUCE's hosting opens them.
+None: `KALIBRE_JUCE_SCAN` and `KALIBRE_JUCE_HOSTING` are gone (0199 layer 7,
+piece 5c).
 
 ## When it goes wrong
 
@@ -150,7 +149,7 @@ Mac builds JUCE's LV2 hosting too, for the tests, but doesn't list it:
 | "attempt to map invalid URI" on the terminal | A bundle's path read as a URI | Shouldn't happen (only URIs are looked up, as JUCE's); report it |
 | A song's LV2 plug-in on another program than it was saved with | Kept by its number: JUCE's numbers for presets change from one opening to the next (lilv's set is ordered by where in memory each lies); Kalibre's are fixed, in URI order | Choose it again by name; a fix after JUCE: keep programs by name |
 | An LV2 plug-in with a bus that isn't mono or stereo set up oddly | Kalibre's holder knows channels by count, not by kind | Report it with the plug-in's name |
-| An LV2 plug-in's window empty or wrong on Linux | Linux's window side is tried by CI only | `KALIBRE_JUCE_HOSTING=lv2` brings JUCE's; report it with the plug-in's name |
+| An LV2 plug-in's window empty or wrong on Linux | Linux's window side is tried by CI only | Report it with the plug-in's name |
 | A test's picture of a plug-in's window a hair too wide on the Mac | The Mac's opening animation, its last frame left on screen | The tests turn the animation off for their windows |
 
 ## Parity with JUCE

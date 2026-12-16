@@ -3294,9 +3294,9 @@ std::unique_ptr<Lv2Instance> open (const std::shared_ptr<World>& world, const kf
 //==============================================================================
 bool chosen()
 {
+    // Kalibre's own; JUCE's only when a test asks (KALIBRE_JUCE_HOSTING gone, 0199 layer 7, piece 5c).
     if (const auto c = choice().load(); c >= 0) return c == 1;
-    const auto v = kf::system::environment ("KALIBRE_JUCE_HOSTING").trim();
-    return ! (v.equalsIgnoreCase ("on") || v == "1" || v.containsIgnoreCase ("lv2"));
+    return true;
 }
 void choose (std::optional<bool> own) { choice() = own.has_value() ? (*own ? 1 : 0) : -1; }
 

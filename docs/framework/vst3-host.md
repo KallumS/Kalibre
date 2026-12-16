@@ -4,8 +4,8 @@
 Units, with its own code, straight on the two standards, sounding and
 behaving exactly as they do through JUCE's hosting.
 
-**Status:** Kalibre's own, used by default (0199, layer 4); JUCE's with
-`KALIBRE_JUCE_HOSTING=on`. Open: real plug-ins beyond Apple's by hand (the
+**Status:** Kalibre's own, used by default (0199, layer 4), the only one
+since layer 7 (`KALIBRE_JUCE_HOSTING` gone). Open: real plug-ins beyond Apple's by hand (the
 UAT), AUv3, and Windows' and Linux's run on CI.
 **Code:** `Source/Engine/Vst3Host.*`, `Source/Engine/AuHost.*` (the Mac's
 in `AuHost.mm`) · **Tests:** `Tests/App/TestOwnHosting.cpp`, with the test
@@ -109,10 +109,10 @@ The window's native holder is the one Kalibre's CLAP hosting already uses
 
 ## Switches and settings
 
-- **`KALIBRE_JUCE_HOSTING`**: `on` (or `1`) opens VST3s and Audio Units
-  with JUCE's hosting; `vst3` or `au` only that kind. Unset (the default):
-  Kalibre's own. Read each time a plug-in is made. (Before 14 December it
-  was the other way round: `KALIBRE_OWN_HOSTING` asked for Kalibre's.)
+- None. `KALIBRE_JUCE_HOSTING`, which opened VST3s and Audio Units with
+  JUCE's hosting, is gone (0199 layer 7, piece 5c); a test that compares asks
+  for JUCE's with `vst3::choose (false)` (or `au::`), and the test program
+  hands JUCE's hosting in (`PluginManager::juceHostingForTests`).
 - Tests choose with `vst3::choose (bool)`, `au::choose (bool)`, and
   `choose ({})` goes back to the default.
 - Plug-ins apart: Kalibre tells each helper its choice when it opens its
@@ -163,6 +163,9 @@ it once plug-ins apart use it.
 
 ## History
 
+- 16 December 2026: the only hosting: `KALIBRE_JUCE_HOSTING` gone (0199 layer
+  7, piece 5c); the switch's test says so now, and that a test asking still
+  gets JUCE's.
 - 14 December 2026: **Kalibre's own hosting by default** (0199, layer 4):
   JUCE's with `KALIBRE_JUCE_HOSTING=on`. The test failed first (JUCE's
   hosting by default). Apple's 20 own Audio Units proved the same both

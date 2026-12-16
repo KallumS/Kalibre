@@ -1954,28 +1954,28 @@ TEST ("stage 6 (0199, layer 4): Kalibre's own Audio Unit scan finds and describe
    #endif
 }
 
+#include "ClapFormat.h"
 #include "PluginManager.h"
 
-TEST ("stage 6 (0199, layer 4): the plug-in manager scans with Kalibre's own VST3 and Audio Unit scans (JUCE's with KALIBRE_JUCE_SCAN=on): it looks at what JUCE's would, and the test plug-in and Apple's AUDelay come out of its helper the same")
+TEST ("stage 6 (0199, layer 4): the plug-in manager scans with Kalibre's own VST3 and Audio Unit scans: it looks at what JUCE's would, and the test plug-in and Apple's AUDelay come out of its helper as JUCE's describe them")
 {
     struct Seen { std::vector<juce::String> items; std::vector<kf::plugins::Description> types; };
-    auto scanWith = [] (bool juceScan)
+    std::vector<std::pair<kf::String, kf::String>> files;
+   #ifdef KALIBRE_TEST_VST3
+    files.push_back ({ "VST3", KALIBRE_TEST_VST3 });
+   #endif
+   #if KF_MAC
+    files.push_back ({ "AudioUnit", "AudioUnit:Effects/aufx,dely,appl" });
+   #endif
+    // Kalibre's: the manager, its scan in its helper.
+    auto scanOwn = [&]
     {
-        Switch scanSwitch ("KALIBRE_JUCE_SCAN", juceScan ? "on" : nullptr);
-        CHECK (kal::PluginManager::ownScanning() == ! juceScan);
-        const auto folder = juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("Kalibre own scan " + juce::String ((int) juceScan));
+        const auto folder = juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("Kalibre own scan");
         folder.deleteRecursively();
         Seen seen;
         {
             kal::PluginManager pm (kal::own (folder));
             for (auto& i : pm.wouldScan()) seen.items.push_back (kal::toJuce (i.format + " " + i.file + " " + i.name));
-            std::vector<std::pair<kf::String, kf::String>> files;
-           #ifdef KALIBRE_TEST_VST3
-            files.push_back ({ "VST3", KALIBRE_TEST_VST3 });
-           #endif
-           #if KF_MAC
-            files.push_back ({ "AudioUnit", "AudioUnit:Effects/aufx,dely,appl" });
-           #endif
             bool finished = false;
             pm.rescan (files, [&] (float p, const kf::String&) { if (p >= 1.0f) finished = true; });
             const auto until = juce::Time::getMillisecondCounter() + 60000;
@@ -1987,8 +1987,43 @@ TEST ("stage 6 (0199, layer 4): the plug-in manager scans with Kalibre's own VST
         folder.deleteRecursively();
         return seen;
     };
-    const auto juces = scanWith (true);
-    const auto mine = scanWith (false);
+    // JUCE's, asked here (its scan, KALIBRE_JUCE_SCAN, is gone from the manager, 0199
+    // layer 7, piece 5c): each of its formats in its default order, what it would look
+    // at and what it calls each, then what each file holds. CLAP's was Kalibre's own
+    // already (its folder walk compared with JUCE's in its own test).
+    auto scanJuce = [&]
+    {
+        Seen seen;
+        std::vector<std::unique_ptr<juce::AudioPluginFormat>> formats;
+       #if KF_MAC
+        formats.push_back (std::make_unique<juce::AudioUnitPluginFormat>());
+       #endif
+        formats.push_back (std::make_unique<juce::VST3PluginFormat>());
+        for (auto& f : formats)
+            for (auto& id : f->searchPathsForPlugins (f->getDefaultLocationsToSearch(), true, false))
+                seen.items.push_back (f->getName() + " " + id + " "
+                                      + (juce::File::isAbsolutePath (id) ? juce::File (id).getFileNameWithoutExtension() : f->getNameOfPluginFromIdentifier (id)));
+        for (auto& id : kal::clap::findFiles())
+            seen.items.push_back ("CLAP " + kal::toJuce (id) + " " + kal::toJuce (kf::File (id).getFileNameWithoutExtension()));
+        for (auto& [format, file] : files)
+            for (auto& f : formats)
+                if (f->getName() == kal::toJuce (format))
+                {
+                    juce::OwnedArray<juce::PluginDescription> found;
+                    f->findAllTypesForFile (found, kal::toJuce (file));
+                    for (auto* d : found) seen.types.push_back (kal::own (*d));
+                }
+        return seen;
+    };
+    auto juces = scanJuce();
+    auto mine = scanOwn();
+    // The manager's list keeps its own order; JUCE's are as each file gave them.
+    auto byIdentity = [] (std::vector<kf::plugins::Description>& v)
+    {
+        std::sort (v.begin(), v.end(), [] (const auto& a, const auto& b) { return a.createIdentifierString() < b.createIdentifierString(); });
+    };
+    byIdentity (juces.types);
+    byIdentity (mine.types);
 
     CHECK ((mine.items == juces.items));
     if (mine.items != juces.items)

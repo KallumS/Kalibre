@@ -1,9 +1,9 @@
 /*
-    ClapFormat - CLAP plug-ins, hosted as if JUCE knew them (decision 0021).
+    ClapFormat - CLAP plug-ins, hosted by Kalibre itself (decision 0021; a
+    format of Kalibre's own, PluginFormats.h, since 0199 layer 7, piece 5c).
 
-    JUCE hosts AU and VST3 but not CLAP, so this wraps a CLAP plug-in as a
-    juce::AudioPluginInstance: the engine, the device rack and the scanner
-    treat all three formats alike. It speaks CLAP's C API directly (the SDK
+    The engine, the device rack and the scanner treat it as every other
+    format. It speaks CLAP's C API directly (the SDK
     is headers only, MIT licensed).
 
     Supported: audio in and out (the main stereo ports), notes and MIDI in
@@ -21,32 +21,24 @@
 
 #include <juce_audio_processors/juce_audio_processors.h>
 
+#include "PluginDescription.h"
+
+#include <memory>
+#include <vector>
+
 namespace kal::clap
 {
 
-class ClapPluginFormat : public juce::AudioPluginFormat
-{
-public:
-    ClapPluginFormat();
-    ~ClapPluginFormat() override;
+// Kalibre's own (0199 layer 7, piece 5c), as the plug-in manager asks every format:
+// the .clap files in the usual places and CLAP_PATH (a folder walked as JUCE's
+// RangedDirectoryIterator walks it), each one's plug-ins, whether one's still there,
+// and one opened. The same answers the JUCE format below gave.
+std::vector<kf::String> findFiles();
+bool mightBe (const kf::String& file);
+std::vector<kf::plugins::Description> describe (const kf::String& file);
+bool stillExists (const kf::plugins::Description&);
+std::unique_ptr<juce::AudioPluginInstance> create (const kf::plugins::Description&, double sampleRate, int blockSize,
+                                                   kf::String& error);
 
-    static juce::String formatName() { return "CLAP"; }
-
-    juce::String getName() const override { return formatName(); }
-    void findAllTypesForFile (juce::OwnedArray<juce::PluginDescription>&, const juce::String& file) override;
-    bool fileMightContainThisPluginType (const juce::String& file) override;
-    juce::String getNameOfPluginFromIdentifier (const juce::String& file) override;
-    bool pluginNeedsRescanning (const juce::PluginDescription&) override { return false; }
-    bool doesPluginStillExist (const juce::PluginDescription&) override;
-    bool canScanForPlugins() const override { return true; }
-    bool isTrivialToScan() const override { return false; }
-    juce::StringArray searchPathsForPlugins (const juce::FileSearchPath&, bool recursive, bool allowAsync) override;
-    juce::FileSearchPath getDefaultLocationsToSearch() override;
-
-private:
-    void createPluginInstance (const juce::PluginDescription&, double sampleRate, int blockSize,
-                               PluginCreationCallback) override;
-    bool requiresUnblockedMessageThreadDuringCreation (const juce::PluginDescription&) const override { return false; }
-};
 
 } // namespace kal::clap

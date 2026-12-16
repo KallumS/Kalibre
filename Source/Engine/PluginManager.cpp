@@ -48,75 +48,11 @@ static void addOnce (std::vector<kf::String>& names, const kf::String& n)
     if (std::find (names.begin(), names.end(), n) == names.end()) names.push_back (n);
 }
 
-bool PluginManager::ownScanning()
-{
-    const char* v = std::getenv ("KALIBRE_JUCE_SCAN");
-    return ! (v != nullptr && (kf::String (v).equalsIgnoreCase ("on") || kf::String (v) == "1"));
-}
-
-// A format Kalibre scans itself (0199 layer 4): VST3, Audio Units, LADSPA and LV2, unless JUCE's are asked for.
-static bool scannedOwn (const kf::String& format)
-{
-    return PluginManager::ownScanning() && (format == "VST3" || format == "AudioUnit" || format == "LADSPA" || format == "LV2");
-}
-
-// A format's own scan, each part (an LV2 in the manager's own world, or the helper's).
-static std::vector<Description> describedOwn (const kf::String& format, const kf::String& id, lv2::World* lv2World)
-{
-    if (format == "VST3") return vst3::describe (id);
-    if (format == "LADSPA") return ladspa::describe (id);
-   #if ! KF_WINDOWS
-    if (format == "LV2") return lv2World != nullptr ? lv2::describe (*lv2World, id) : std::vector<Description> {};
-   #else
-    (void) lv2World;
-   #endif
-    return au::describe (id);
-}
-
-// Each format's plug-ins: files, or identifiers (an Audio Unit's).
-static std::vector<kf::String> pluginsOf (juce::AudioPluginFormat& format, lv2::World* lv2World)
-{
-    const auto name = own (format.getName());
-   #if ! KF_WINDOWS
-    if (scannedOwn (name) && name == "LV2") return lv2World != nullptr ? lv2::findFiles (*lv2World) : std::vector<kf::String> {};
-   #else
-    (void) lv2World;
-   #endif
-    if (scannedOwn (name)) return name == "VST3" ? vst3::findFiles() : name == "LADSPA" ? ladspa::findFiles() : au::findIdentifiers (false);
-    std::vector<kf::String> out;
-    for (auto& f : format.searchPathsForPlugins (format.getDefaultLocationsToSearch(), true, false)) out.push_back (own (f));
-    return out;
-}
-
-static bool needsRescanning (juce::AudioPluginFormat& format, const Description& d)
-{
-    const auto name = own (format.getName());
-   #if ! KF_WINDOWS
-    if (scannedOwn (name) && name == "LV2") return lv2::needsRescanning (d);
-   #endif
-    if (scannedOwn (name)) return name == "VST3" ? vst3::needsRescanning (d) : name == "LADSPA" ? ladspa::needsRescanning (d) : au::needsRescanning (d);
-    return format.pluginNeedsRescanning (toJuce (d));
-}
-
-static bool stillExists (juce::AudioPluginFormat& format, const Description& d, lv2::World* lv2World)
-{
-    const auto name = own (format.getName());
-   #if ! KF_WINDOWS
-    if (scannedOwn (name) && name == "LV2") return lv2World != nullptr && lv2::stillExists (*lv2World, d);
-   #else
-    (void) lv2World;
-   #endif
-    if (scannedOwn (name)) return name == "VST3" ? vst3::stillExists (d) : name == "LADSPA" ? ladspa::stillExists (d) : au::stillExists (d);
-    return format.doesPluginStillExist (toJuce (d));
-}
-
 // What to call a plug-in in messages: a file's name, or what its format says.
-static kf::String nameFor (juce::AudioPluginFormat* format, const kf::String& id)
+static kf::String nameFor (PluginFormat* format, const kf::String& id)
 {
     if (kf::File::isAbsolutePath (id)) return kf::File (id).getFileNameWithoutExtension();
-    if (format == nullptr) return id;
-    if (scannedOwn (own (format->getName()))) return own (format->getName()) == "AudioUnit" ? au::nameOf (id) : id;
-    return own (format->getNameOfPluginFromIdentifier (toJuce (id)));
+    return format != nullptr ? format->nameOf (id) : id;
 }
 
 static kf::File supportFolder()
@@ -126,28 +62,25 @@ static kf::File supportFolder()
     return f;
 }
 
-std::function<void (juce::AudioPluginFormatManager&)>& PluginManager::extraFormats()
+std::function<void (PluginFormats&)>& PluginManager::extraFormats()
 {
-    static std::function<void (juce::AudioPluginFormatManager&)> f;
+    static std::function<void (PluginFormats&)> f;
     return f;
 }
 
-void PluginManager::addFormats (juce::AudioPluginFormatManager& fm)
+PluginManager::JuceHosting& PluginManager::juceHostingForTests()
 {
-    // JUCE's default formats, in its order (addDefaultFormatsToManager), LV2 on Linux only:
-    // the Mac builds JUCE's LV2 hosting for the tests to hold Kalibre's own against (0199 layer 4).
-   #if JUCE_PLUGINHOST_AU && KF_MAC
-    fm.addFormat (std::make_unique<juce::AudioUnitPluginFormat>());
-   #endif
-    fm.addFormat (std::make_unique<juce::VST3PluginFormat>());
-   #if JUCE_PLUGINHOST_LADSPA && KF_LINUX
-    fm.addFormat (std::make_unique<juce::LADSPAPluginFormat>());
-   #endif
-   #if JUCE_PLUGINHOST_LV2 && KF_LINUX
-    fm.addFormat (std::make_unique<juce::LV2PluginFormat>());
-   #endif
-    fm.addFormat (std::make_unique<clap::ClapPluginFormat>());
-    if (extraFormats()) extraFormats() (fm);
+    static JuceHosting h;
+    return h;
+}
+
+PluginFormats PluginManager::makeFormats (std::shared_ptr<lv2::World>& lv2World)
+{
+    // Kalibre's own, in JUCE's default order (addDefaultFormatsToManager); LV2 listed on
+    // Linux only (0199 layer 7, piece 5c: JUCE's formats gone).
+    auto formats = makePluginFormats (lv2World);
+    if (extraFormats()) extraFormats() (formats);
+    return formats;
 }
 
 kf::String PluginManager::describe (Reason r)
@@ -164,12 +97,12 @@ kf::String PluginManager::describe (Reason r)
 
 PluginManager::PluginManager (kf::File folder)
 {
-    addFormats (formatManager);
-   #if JUCE_PLUGINHOST_LV2 && KF_LINUX
-    // Kalibre's own LV2 world, made now as JUCE's LV2 format was just made, from LV2_PATH
-    // and the usual folders as they are now (0199 layer 4).
+   #if KF_LINUX
+    // Kalibre's own LV2 world, made now as JUCE's LV2 format was made with its format
+    // manager, from LV2_PATH and the usual folders as they are now (0199 layer 4).
     lv2World = lv2::newWorld();
    #endif
+    formatList = makeFormats (lv2World);
     helper = kf::File::getSpecialLocation (kf::File::currentExecutableFile);
     if (folder == kf::File()) folder = supportFolder();
     folder.createDirectory();
@@ -370,9 +303,8 @@ static bool onAbsentDrive (const kf::String& path)
 bool PluginManager::stillInstalled (const Description& d)
 {
     if (d.fileOrIdentifier.isEmpty() || onAbsentDrive (d.fileOrIdentifier)) return true;
-    for (auto* format : formatManager.getFormats())
-        if (own (format->getName()) == d.pluginFormatName)
-            return stillExists (*format, d, lv2World.get());
+    if (auto* format = findFormat (formatList, d.pluginFormatName))
+        return format->stillExists (d);
     // A format Kalibre doesn't know (its own devices among them): only a file can be looked for.
     return ! kf::File::isAbsolutePath (d.fileOrIdentifier) || kf::File (d.fileOrIdentifier).exists();
 }
@@ -709,13 +641,12 @@ int PluginManager::runWorker (int argc, char* argv[])
    #if KF_MAC
     juce::Process::setDockIconVisible (false);
    #endif
-    juce::AudioPluginFormatManager fm;
-    addFormats (fm);
-    // Kalibre's own LV2 world made with JUCE's LV2 format, as in the manager.
+    // Kalibre's own formats, and LV2's world, as in the manager.
     std::shared_ptr<lv2::World> lv2World;
-   #if JUCE_PLUGINHOST_LV2 && KF_LINUX
+   #if KF_LINUX
     lv2World = lv2::newWorld();
    #endif
+    const auto formats = makeFormats (lv2World);
     XmlElement xml ("KALIBRE_SCAN");
     auto writeOut = [&]
     {
@@ -723,17 +654,12 @@ int PluginManager::runWorker (int argc, char* argv[])
         if (! (xml.writeTo (part) && part.moveFileTo (out))) { say ("couldn't write " + out.getFullPathName()); std::_Exit (3); }
     };
     bool known = false;
-    for (auto* f : fm.getFormats())
-        if (own (f->getName()) == format)
+    if (auto* f = findFormat (formats, format))
         {
             known = true;
-            juce::OwnedArray<juce::PluginDescription> found;
-            if (scannedOwn (format))
-                for (auto& d : describedOwn (format, id, lv2World.get())) found.add (new juce::PluginDescription (toJuce (d)));
-            else
-                f->findAllTypesForFile (found, toJuce (id));
-            for (auto* d : found)
-                xml.addChildElement (own (*d).createXml().release());
+            const auto found = f->describe (id);
+            for (auto& d : found)
+                xml.addChildElement (d.createXml().release());
             say ("found " + kf::String (found.size()));
             // Written now, so a plug-in that crashes as it's opened below is
             // still listed, as it was before Kalibre opened them.
@@ -743,13 +669,13 @@ int PluginManager::runWorker (int argc, char* argv[])
             // MIDI, is a MIDI effect), and its real channels (a VST3's
             // description has none, decision 0058).
             int i = 0;
-            for (auto* d : found)
+            for (auto& d : found)
             {
                 auto* e = xml.getChildElement (i++);
                 if (e == nullptr) break;
-                juce::String error;
-                auto p = fm.createPluginInstance (*d, 48000.0, 512, error);
-                if (! p) { say ("couldn't open " + own (d->name) + " to learn more: " + own (error)); continue; }
+                kf::String error;
+                auto p = f->create (d, 48000.0, 512, error);
+                if (! p) { say ("couldn't open " + d.name + " to learn more: " + error); continue; }
                 e->setAttribute ("kalibreKnown", true);
                 e->setAttribute ("kalibreSendsMidi", p->producesMidi());
                 e->setAttribute ("kalibreMidiEffect", p->isMidiEffect());
@@ -766,7 +692,7 @@ int PluginManager::runWorker (int argc, char* argv[])
                         x->setAttribute ("meta", ctl.meta);
                         x->setAttribute ("bypass", ctl.bypass);
                     }
-                say (own (d->name) + (p->producesMidi() ? " sends MIDI" : " sends no MIDI") + ", "
+                say (d.name + (p->producesMidi() ? " sends MIDI" : " sends no MIDI") + ", "
                      + kf::String (p->getTotalNumInputChannels()) + " in, " + kf::String (p->getTotalNumOutputChannels()) + " out");
                 writeOut();
             }
@@ -795,16 +721,15 @@ void PluginManager::scan (Progress progress)
 std::vector<PluginManager::Item> PluginManager::wouldScan() const
 {
     std::vector<Item> items;
-    for (auto* format : formatManager.getFormats())
+    for (auto& format : formatList)
     {
-        if (! format->canScanForPlugins()) continue;
-        for (auto& id : pluginsOf (*format, lv2World.get()))
+        for (auto& id : format->findAll())
         {
             if (isBlocked (id)) continue;
             // Up to date, and looked at since Kalibre learned what plug-ins send (0069).
-            const auto needsAnotherLook = [format] (const Description& d) { return needsRescanning (*format, d); };
+            const auto needsAnotherLook = [f = format.get()] (const Description& d) { return f->needsRescanning (d); };
             if (list.isListingUpToDate (id, needsAnotherLook) && ! lacksTraits (id)) continue;
-            items.push_back ({ own (format->getName()), id, nameFor (format, id) });
+            items.push_back ({ format->getName(), id, nameFor (format.get(), id) });
         }
     }
     return items;
@@ -815,12 +740,7 @@ void PluginManager::rescan (const std::vector<std::pair<kf::String, kf::String>>
     if (worker) return;
     std::vector<Item> items;
     for (auto& [format, f] : files)
-    {
-        juce::AudioPluginFormat* fmt = nullptr;
-        for (auto* x : formatManager.getFormats())
-            if (own (x->getName()) == format) fmt = x;
-        items.push_back ({ format, f, nameFor (fmt, f) });
-    }
+        items.push_back ({ format, f, nameFor (findFormat (formatList, format), f) });
     start (std::move (items), std::move (progress));
 }
 
@@ -1039,9 +959,8 @@ std::unique_ptr<juce::AudioPluginInstance> PluginManager::create (const PluginRe
     // The installed copy may have moved since the project was saved: find it by its id.
     const auto exists = [this] (const Description& x)
     {
-        for (auto* format : formatManager.getFormats())
-            if (own (format->getName()) == x.pluginFormatName) return stillExists (*format, x, lv2World.get());
-        return false;
+        auto* format = findFormat (formatList, x.pluginFormatName);
+        return format != nullptr && format->stillExists (x);
     };
     if (known && ! exists (d))
         for (auto& k : list.getTypes())
@@ -1059,30 +978,27 @@ std::unique_ptr<juce::AudioPluginInstance> PluginManager::create (const PluginRe
         error = "Nothing is known about this plug-in.";
         return nullptr;
     }
-    // Kalibre's own VST3 hosting, when chosen (0192, layer 6). JUCE's formats, and
-    // Kalibre's own made to stand in for them, say why in JUCE's text.
-    juce::String why = toJuce (error);
-    auto fromJuce = [&] (std::unique_ptr<juce::AudioPluginInstance> made) { error = own (why); return made; };
-    if (d.pluginFormatName == "VST3" && vst3::chosen()) return fromJuce (vst3::create (toJuce (d), sampleRate, blockSize, why));
-    if (d.pluginFormatName == "AudioUnit" && au::chosen()) return fromJuce (au::create (toJuce (d), sampleRate, blockSize, why));
-    if (d.pluginFormatName == "LADSPA" && ladspa::chosen())
-    {
-        kf::String said;
-        auto made = ladspa::create (d, sampleRate, blockSize, said);
-        error = said;
-        return made;
-    }
+    // JUCE's hosting, which only a test can ask for now, to compare with (0199 layer 7,
+    // piece 5c: JUCE's formats gone from Kalibre; the test program hands its own in).
+    const bool juceAsked = (d.pluginFormatName == "VST3" && ! vst3::chosen()) || (d.pluginFormatName == "AudioUnit" && ! au::chosen())
+                        || (d.pluginFormatName == "LADSPA" && ! ladspa::chosen())
+                       #if ! KF_WINDOWS
+                        || (d.pluginFormatName == "LV2" && ! lv2::chosen())
+                       #endif
+                        ;
+    if (juceAsked && juceHostingForTests()) return juceHostingForTests() (d, sampleRate, blockSize, error);
+    if (auto* format = findFormat (formatList, d.pluginFormatName))
+        return format->create (d, sampleRate, blockSize, error);
 #if ! KF_WINDOWS
-    if (d.pluginFormatName == "LV2" && lv2::chosen())
+    // The Mac lists no LV2s (as JUCE's), but Kalibre's own LV2 hosting opens one it's given.
+    if (d.pluginFormatName == "LV2")
     {
-        kf::String said;
         if (lv2World == nullptr) lv2World = lv2::newWorld();   // the Mac's, made when first needed
-        auto made = lv2::create (lv2World, d, sampleRate, blockSize, said);
-        error = said;
-        return made;
+        return lv2::create (lv2World, d, sampleRate, blockSize, error);
     }
 #endif
-    return fromJuce (formatManager.createPluginInstance (toJuce (d), sampleRate, blockSize, why));
+    error = "No compatible plug-in format exists for this plug-in";   // JUCE's words
+    return nullptr;
 }
 
 } // namespace kal
