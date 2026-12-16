@@ -551,7 +551,7 @@ if(KALIBRE_BUILD_TESTS)
     Tests/App/TestUatFound.cpp Tests/App/TestModulators.cpp Tests/App/TestClipLauncher.cpp Tests/App/TestActivityLog.cpp Tests/App/TestPictures.cpp
     Tests/App/TestApartPlugins.cpp Tests/App/TestOwnHosting.cpp Tests/App/TestOwnLadspa.cpp Tests/App/TestOwnLv2.cpp Tests/App/TestOwnDevices.cpp Tests/App/TestOwnDevicesLinux.cpp Tests/App/TestOwnDevicesWindows.cpp Tests/App/TestOwnMidi.cpp Tests/App/TestJuceGone.cpp Tests/App/TestText.cpp Tests/App/TestOwnFiles.cpp Tests/App/TestOwnThreads.cpp Tests/App/TestOwnXml.cpp Tests/App/TestOwnState.cpp Tests/App/TestOwnStreams.cpp Tests/App/TestOwnNetwork.cpp Tests/App/TestOwnLeftovers.cpp Tests/App/TestOwnTextFiles.cpp
     Tests/App/TestOwnAudioFiles.cpp Tests/App/TestOwnDraw.cpp Tests/App/TestOwnUi.cpp Tests/App/TestDrawnMenus.cpp Tests/App/TestOwnWindowLinux.cpp Tests/App/TestOwnWindowWin.cpp Tests/App/TestOwnFilePanels.cpp
-    Tests/App/TestAra.cpp)
+    Tests/App/TestAra.cpp Tests/App/TestOwnTestPlugins.cpp)
     # Instant Virtual Instrument's original beside Kalibre's own copy (0199, layer 4).
     target_sources(KalibreAppTests PRIVATE Tests/App/TestIvi.cpp ${IVI_SOURCES})
     set_source_files_properties(Tests/App/TestIvi.cpp ${IVI_SOURCES} PROPERTIES
@@ -622,7 +622,62 @@ if(KALIBRE_BUILD_TESTS)
             KALIBRE_TEST_LV2="$<GENEX_EVAL:$<TARGET_PROPERTY:KalibreTestPlugin_LV2,JUCE_PLUGIN_ARTEFACT_FILE>>")
     endif()
     target_compile_definitions(KalibreAppTests PRIVATE
-        KALIBRE_TEST_VST3="$<GENEX_EVAL:$<TARGET_PROPERTY:KalibreTestPlugin_VST3,JUCE_PLUGIN_ARTEFACT_FILE>>")
+        KALIBRE_JUCE_MADE_TEST_VST3="$<GENEX_EVAL:$<TARGET_PROPERTY:KalibreTestPlugin_VST3,JUCE_PLUGIN_ARTEFACT_FILE>>")
+
+    # Kalibre Test Plugin again, written on the formats' own interfaces with no JUCE
+    # (0199 layer 7, piece 4; Tests/Plugin/Own, docs/framework/test-plugins.md): built
+    # beside JUCE's, and held to it by Tests/App/TestOwnTestPlugins.cpp.
+    set(KALIBRE_OWN_PLUGINS ${CMAKE_BINARY_DIR}/test-plugins)
+    set(KALIBRE_VST3_SDK_SOURCES
+        ${KALIBRE_VST3_SDK}/pluginterfaces/base/funknown.cpp
+        ${KALIBRE_VST3_SDK}/pluginterfaces/base/coreiids.cpp
+        ${KALIBRE_VST3_SDK}/pluginterfaces/base/ustring.cpp
+        ${KALIBRE_VST3_SDK}/public.sdk/source/vst/vstinitiids.cpp)
+    function(kalibre_own_test_plugin target)
+        target_include_directories(${target} PRIVATE ${KALIBRE_VST3_SDK} Tests/Plugin/Own)
+        set_target_properties(${target} PROPERTIES CXX_VISIBILITY_PRESET hidden VISIBILITY_INLINES_HIDDEN TRUE)
+        if(APPLE)
+            target_sources(${target} PRIVATE Tests/Plugin/Own/ViewMac.mm)
+            set_source_files_properties(Tests/Plugin/Own/ViewMac.mm PROPERTIES COMPILE_FLAGS "-fobjc-arc")
+            target_link_libraries(${target} PRIVATE "-framework AppKit" "-framework CoreFoundation")
+        elseif(WIN32)
+            target_sources(${target} PRIVATE Tests/Plugin/Own/ViewWin.cpp)
+            target_link_libraries(${target} PRIVATE user32 gdi32 shell32)
+        else()
+            target_sources(${target} PRIVATE Tests/Plugin/Own/ViewLinux.cpp)
+            target_link_libraries(${target} PRIVATE X11 pthread)
+        endif()
+    endfunction()
+
+    set(KALIBRE_OWN_VST3 "${KALIBRE_OWN_PLUGINS}/VST3/Kalibre Test Plugin.vst3")
+    add_library(KalibreOwnTestPluginVST3 MODULE Tests/Plugin/Own/Vst3.cpp Tests/Plugin/Own/Later.cpp ${KALIBRE_VST3_SDK_SOURCES})
+    kalibre_own_test_plugin(KalibreOwnTestPluginVST3)
+    target_compile_definitions(KalibreOwnTestPluginVST3 PRIVATE KT_VIEW_CLASS=KalibreTestPluginViewVST3)
+    if(APPLE)
+        set_target_properties(KalibreOwnTestPluginVST3 PROPERTIES BUNDLE TRUE BUNDLE_EXTENSION vst3 OUTPUT_NAME "Kalibre Test Plugin"
+            MACOSX_BUNDLE_INFO_PLIST ${CMAKE_CURRENT_SOURCE_DIR}/Tests/Plugin/Own/Vst3Info.plist
+            LIBRARY_OUTPUT_DIRECTORY "${KALIBRE_OWN_PLUGINS}/VST3")
+        target_sources(KalibreOwnTestPluginVST3 PRIVATE Tests/Plugin/Own/moduleinfo.json)
+        set_source_files_properties(Tests/Plugin/Own/moduleinfo.json PROPERTIES MACOSX_PACKAGE_LOCATION Resources)
+        add_custom_command(TARGET KalibreOwnTestPluginVST3 POST_BUILD
+            COMMAND ${CMAKE_COMMAND} -E echo_append "BNDL????" > "${KALIBRE_OWN_VST3}/Contents/PkgInfo")
+    else()
+        if(WIN32)
+            set(_kt_arch x86_64-win)
+            set(_kt_suffix .vst3)
+        else()
+            set(_kt_arch ${CMAKE_SYSTEM_PROCESSOR}-linux)
+            set(_kt_suffix .so)
+        endif()
+        set_target_properties(KalibreOwnTestPluginVST3 PROPERTIES PREFIX "" SUFFIX ${_kt_suffix} OUTPUT_NAME "Kalibre Test Plugin"
+            LIBRARY_OUTPUT_DIRECTORY "${KALIBRE_OWN_VST3}/Contents/${_kt_arch}"
+            LIBRARY_OUTPUT_DIRECTORY_DEBUG "${KALIBRE_OWN_VST3}/Contents/${_kt_arch}"
+            LIBRARY_OUTPUT_DIRECTORY_RELEASE "${KALIBRE_OWN_VST3}/Contents/${_kt_arch}")
+        add_custom_command(TARGET KalibreOwnTestPluginVST3 POST_BUILD
+            COMMAND ${CMAKE_COMMAND} -E copy_if_different ${CMAKE_CURRENT_SOURCE_DIR}/Tests/Plugin/Own/moduleinfo.json "${KALIBRE_OWN_VST3}/Contents/Resources/moduleinfo.json")
+    endif()
+    add_dependencies(KalibreAppTests KalibreOwnTestPluginVST3)
+    target_compile_definitions(KalibreAppTests PRIVATE KALIBRE_TEST_VST3="${KALIBRE_OWN_VST3}")
     if(APPLE)
         add_dependencies(KalibreAppTests KalibreTestPlugin_AU)
         target_compile_definitions(KalibreAppTests PRIVATE
