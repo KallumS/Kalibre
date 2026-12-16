@@ -1,4 +1,6 @@
 #include "Base64.h"
+#include "MidiFile.h"
+#include "Gain.h"
 #include "BuiltFor.h"   // KF_MAC, KF_WINDOWS, KF_LINUX (0199 layer 7)
 #include "Clock.h"
 #include "Maths.h"
@@ -1586,8 +1588,8 @@ bool Controller::importFile (const kf::File& original, Id trackId, Tick at, std:
     const auto ext = f.getFileExtension().toLowerCase();
     if (ext == ".mid" || ext == ".midi")
     {
-        FileInputStream in (toJuce (f));
-        MidiFile mf;
+        kf::FileInputStream in (f);
+        kf::midi::MidiFile mf;
         if (! in.openedOk() || ! mf.readFrom (in)) { say ("That MIDI file couldn't be read.", true); return false; }
         const int fileTpq = mf.getTimeFormat() > 0 ? mf.getTimeFormat() : 960;
         apply (label.isNotEmpty() ? label : kf::String ("Import MIDI"), [&] (Project& p)
@@ -1698,18 +1700,18 @@ bool Controller::importFile (const kf::File& original, Id trackId, Tick at, std:
 
 bool Controller::exportMidi (const kf::File& f)
 {
-    MidiFile mf;
+    kf::midi::MidiFile mf;
     mf.setTicksPerQuarterNote ((int) PPQ);
-    MidiMessageSequence conductor;
+    kf::midi::Sequence conductor;
     for (auto& tp : project.tempo.tempos())
-        conductor.addEvent (MidiMessage::tempoMetaEvent ((int) std::llround (60000000.0 / tp.bpm)), (double) tp.tick);
+        conductor.addEvent (kf::midi::Message::tempoMetaEvent ((int) std::llround (60000000.0 / tp.bpm)), (double) tp.tick);
     for (auto& m : project.tempo.meters())
-        conductor.addEvent (MidiMessage::timeSignatureMetaEvent (m.numerator, m.denominator), (double) project.tempo.barStart (m.bar));
+        conductor.addEvent (kf::midi::Message::timeSignatureMetaEvent (m.numerator, m.denominator), (double) project.tempo.barStart (m.bar));
     mf.addTrack (conductor);
     for (auto& t : project.tracks)
     {
-        MidiMessageSequence seq;
-        seq.addEvent (MidiMessage::textMetaEvent (3, t.name));
+        kf::midi::Sequence seq;
+        seq.addEvent (kf::midi::Message::textMetaEvent (3, t.name));
         for (auto& c : t.clips())
         {
             if (! c.isMidi() || c.muted) continue;
@@ -1721,8 +1723,8 @@ bool Controller::exportMidi (const kf::File& f)
                     const Tick a = base + n.start;
                     if (a < c.start || a >= c.end()) continue;
                     const Tick b = std::min (a + n.length, c.end());
-                    seq.addEvent (MidiMessage::noteOn (n.channel + 1, n.pitch, (uint8) n.velocity), (double) a);
-                    seq.addEvent (MidiMessage::noteOff (n.channel + 1, n.pitch), (double) b);
+                    seq.addEvent (kf::midi::Message::noteOn (n.channel + 1, n.pitch, (std::uint8_t) n.velocity), (double) a);
+                    seq.addEvent (kf::midi::Message::noteOff (n.channel + 1, n.pitch), (double) b);
                 }
                 if (c.loopLength <= 0) break;
             }
@@ -1731,7 +1733,7 @@ bool Controller::exportMidi (const kf::File& f)
         mf.addTrack (seq);
     }
     f.deleteFile();
-    FileOutputStream out (toJuce (f));
+    kf::FileOutputStream out (f);
     if (! out.openedOk() || ! mf.writeTo (out)) { say ("The MIDI file couldn't be written.", true); return false; }
     say ("Exported " + f.getFileName() + ".");
     return true;
@@ -1782,7 +1784,7 @@ bool Controller::exportAudio (const kf::File& f, const Engine::RenderOptions& gi
     else if (ok && ! stems && engine.lastExportWhole && engine.lastExportPeak > 1.0f)
         // Whole numbers stop at full scale: what went past it was cut off (the UAT, decision 0133).
         say ("Exported " + f.getFileName() + ", but it clips: its loudest moment is "
-             + ui::number (Decibels::gainToDecibels (engine.lastExportPeak), 1)
+             + ui::number (kf::audio::gainToDecibels (engine.lastExportPeak), 1)
              + " dB over full scale. Turn the master down, or export at 32-bit float.", true);
     else if (ok) say (stems ? "Exported every track to " + f.getParentDirectory().getFileName() + "." : "Exported " + f.getFileName() + ".");
     else say ("The export didn't finish. " + error, true);

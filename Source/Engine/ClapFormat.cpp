@@ -1,4 +1,5 @@
 #include "Weak.h"
+#include "MidiMessage.h"
 #include "BuiltFor.h"   // KF_MAC, KF_WINDOWS, KF_LINUX (0199 layer 7)
 #include "Locks.h"
 #include "System.h"
@@ -428,7 +429,7 @@ public:
 
         for (const auto m : midi)
         {
-            const MidiMessage msg (m.data, m.numBytes, m.samplePosition);
+            const kf::midi::Message msg (m.data, m.numBytes, m.samplePosition);
             const auto time = (uint32_t) kf::limit (0, frames - 1, m.samplePosition);
             if (prefersClapNotes && (msg.isNoteOn() || msg.isNoteOff()))
             {
@@ -517,15 +518,15 @@ public:
             {
                 auto* e = reinterpret_cast<const clap_event_note_t*> (h);
                 const int ch = kf::limit (1, 16, e->channel + 1);
-                const auto msg = h->type == CLAP_EVENT_NOTE_ON ? MidiMessage::noteOn (ch, e->key, (float) e->velocity)
-                                                               : MidiMessage::noteOff (ch, e->key, (float) e->velocity);
+                const auto msg = h->type == CLAP_EVENT_NOTE_ON ? kf::midi::Message::noteOn (ch, e->key, (float) e->velocity)
+                                                               : kf::midi::Message::noteOff (ch, e->key, (float) e->velocity);
                 midi.addEvent (msg.getRawData(), msg.getRawDataSize(), (int) h->time);
                 break;
             }
             case CLAP_EVENT_MIDI:
             {
                 auto* e = reinterpret_cast<const clap_event_midi_t*> (h);
-                midi.addEvent (e->data, MidiMessage::getMessageLengthFromFirstByte (e->data[0]), (int) h->time);
+                midi.addEvent (e->data, kf::midi::Message::getMessageLengthFromFirstByte (e->data[0]), (int) h->time);
                 break;
             }
             case CLAP_EVENT_PARAM_VALUE:

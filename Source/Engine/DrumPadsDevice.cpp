@@ -1,4 +1,6 @@
 #include "Maths.h"
+#include "MidiMessage.h"
+#include "Denormals.h"
 #include "DrumPadsDevice.h"
 #include "Base64.h"
 #include "OwnTypes.h"
@@ -276,7 +278,7 @@ void DrumPadsProcessor::choke (const Data& d, int pad, int at)
 
 void DrumPadsProcessor::processBlock (kf::audio::Buffer<float>& audio, kf::midi::Buffer& midi)
 {
-    ScopedNoDenormals noDenormals;
+    kf::audio::ScopedNoDenormals noDenormals;
     const int n = kf::smallest (audio.getNumSamples(), (int) sum[0].size());
     audio.clear();
     const auto* d = data.take();
@@ -301,7 +303,7 @@ void DrumPadsProcessor::processBlock (kf::audio::Buffer<float>& audio, kf::midi:
     // Notes played to it: the pad of each note.
     for (const auto m : midi)
     {
-        const MidiMessage msg (m.data, m.numBytes, (double) m.samplePosition);
+        const kf::midi::Message msg (m.data, m.numBytes, (double) m.samplePosition);
         const int at = kf::limit (0, n - 1, m.samplePosition);
         if (msg.isNoteOn()) addTrigger ({ at, msg.getNoteNumber(), msg.getVelocity(), -1, false });
         else if (msg.isNoteOff()) addTrigger ({ at, msg.getNoteNumber(), 0, 0, true });

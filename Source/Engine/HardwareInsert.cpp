@@ -1,4 +1,5 @@
 #include "Maths.h"
+#include "Gain.h"
 #include "HardwareInsert.h"
 #include "OwnProcessor.h"
 #include "UiJuce.h"
@@ -104,7 +105,7 @@ void HardwareInsert::processBlock (kf::audio::Buffer<float>& audio, kf::midi::Bu
     }
     else if (pingState.load() == 2) audio.clear();
     for (int c = 0; c < 2; ++c) hw.sends.addFrom (outCh + c, 0, audio.getReadPointer (c), n);
-    const float g = Decibels::decibelsToGain (params[InputGain]->convertFrom0to1 (params[InputGain]->getValue()));
+    const float g = kf::audio::decibelsToGain (params[InputGain]->convertFrom0to1 (params[InputGain]->getValue()));
     for (int c = 0; c < 2; ++c)
     {
         const float* in = hw.inputs[inCh + c];

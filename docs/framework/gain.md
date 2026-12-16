@@ -15,7 +15,10 @@ decibels and smoothed level give JUCE's values to the last bit…") ·
 
 `decibelsToGain (db)` is 10 to the power db/20, or silence at or below the
 floor (-100 dB unless another is given): the same sum, in the same type, as
-JUCE's, so a level comes out the same to the last bit.
+JUCE's, so a level comes out the same to the last bit. `gainToDecibels
+(gain)` is the way back, JUCE's sum too (log10 in the type's own
+precision, times 20; silence or below the floor gives the floor): the
+meters, the tuner's and export's levels, the spectrum devices use it.
 
 `Smoothed<T>` moves a value to each new target in a straight line over a
 set number of samples (the fader's 20 ms). Its last step lands on the
@@ -60,6 +63,7 @@ It writes nothing to the log.
 | --- | --- | --- | --- |
 | Decibels to a gain, the floor too, float and double | app test "Kalibre's own decibels and smoothed level…" | passes | passes |
 | A smoothed value's every step after random targets, ramps and jumps | the same | passes | passes |
+| A gain as decibels, the floor too, float and double | app test "stage 6 (0199, layer 7): Kalibre's own decibels, block add and no-denormals switch…" | passes | passes, 0 differ (fails first: 24,727 with the log's precision changed) |
 
 ## Measures
 
@@ -69,3 +73,6 @@ None: they're a few sums.
 
 - 14 December 2026: made (stage 6, 0199 layer 3), for the fader, sends and
   metronome moving to Kalibre's own processor. Tests first.
+- 16 December 2026: `gainToDecibels`, JUCE's `Decibels::gainToDecibels`;
+  every use of JUCE's `Decibels` in Kalibre moved onto these (0199,
+  layer 7, piece 5a).

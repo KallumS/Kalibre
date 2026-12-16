@@ -1,4 +1,5 @@
 #include "Locks.h"
+#include "MidiFile.h"
 #include "Clock.h"
 #include "Maths.h"
 #include "LibraryScanner.h"
@@ -145,8 +146,8 @@ bool LibraryScanner::analyse (const kf::File& f, library::Item& it)
     if (library::isMidiExtension (library::extensionOf (it.path)))
     {
         it.kind = library::Kind::Midi;
-        juce::FileInputStream in (toJuce (f));   // JUCE's MidiFile reads it
-        MidiFile mf;
+        kf::FileInputStream in (f);
+        kf::midi::MidiFile mf;
         if (! in.openedOk() || ! mf.readFrom (in)) return false;
         const double tpq = mf.getTimeFormat() > 0 ? mf.getTimeFormat() : 960.0;
         it.notes.clear();

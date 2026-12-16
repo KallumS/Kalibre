@@ -647,3 +647,29 @@ switch, as the window's and the audio files' do.
   and `moduleinfo.json`; `RunLoopLinux.h`), and the comparison's little
   host gives a run loop on Linux and marks any call from another thread,
   so the comparison itself would show it.
+- Layer 7, piece 5a (16 December): the MIDI and sound types as kf's,
+  each listed beside JUCE's for the same inputs and held to it:
+  `kf::midi::Message` (MidiMessage.*: every maker and question on every
+  status byte and random bytes, 17,177 lines, 0 differ; it first found
+  JUCE's MMC goto fields read 0 when not one), `kf::midi::Sequence` and
+  `kf::midi::MidiFile` (MidiFile.*: sequences added, matched, joined and
+  cut, files written, read back and read from random and broken bytes,
+  10,113 lines, 0 differ), `kf::audio::ADSR` (Envelope.h, 17,950,430
+  samples bit for bit), `kf::audio::ScopedNoDenormals` (Denormals.h, the
+  register as JUCE's sets it), `gainToDecibels` (Gain.h) and `vec::add`
+  (AudioBuffer.*), each shown failing first by breaking it on purpose
+  (Tests/App/TestOwnSoundTypes.cpp; core tests in TestMidiMessage.cpp).
+  One difference, where JUCE's answer is undefined: a note-on whose
+  note-off was deleted lets go of it (JUCE's points at freed memory, and
+  read a new event made at the same address in the comparison). Kalibre's
+  code moved onto them: MIDI import and export, the browser's preview and
+  scan, KalibreRender's library (MidiFile); note names and pitches, the
+  VST3 and CLAP hosting's messages, the built-in instruments, the drum
+  devices and Morph (Message); every `Decibels`, `FloatVectorOperations`,
+  `ADSR` and `ScopedNoDenormals`. Left to 5b and 5c, with what they're
+  tied to: the messages put in JUCE's `MidiBuffer` and the MIDI inputs'
+  (`MidiInputCallback`, surfaces, sync, network MIDI), `BigInteger`
+  (JUCE's `AudioIODevice`'s channels), `AudioChannelSet` and
+  `AudioPlayHead` (the graph and hosting). MIDI-CI isn't used by Kalibre:
+  the 29 the count gives are Kalibre's own names that are also MIDI-CI's
+  (`Reader`, `Writer`, `Device`). JUCE in Kalibre: 9,320 uses.

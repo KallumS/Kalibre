@@ -1,4 +1,5 @@
 #include "Maths.h"
+#include "Gain.h"
 #include "SampleEditor.h"
 #include "UiJuce.h"
 #include "OwnTypes.h"
@@ -42,7 +43,7 @@ SampleEditor::SampleEditor (Controller& ctrl) : c (ctrl)
         for (double db : { -12.0, -6.0, -3.0, -1.0, 1.0, 3.0, 6.0, 12.0 })
             m.addItem ((db > 0 ? "+" : "") + ui::number (db, 0) + " dB", [this, db]
             {
-                const float g = Decibels::decibelsToGain ((float) db);
+                const float g = kf::audio::decibelsToGain ((float) db);
                 run ("Gain", [g] (AudioBuffer<float>& b, int s, int e) { audiotools::gain (b.getArrayOfWritePointers(), b.getNumChannels(), s, e, g); });
             });
         m.addSeparator();
@@ -52,7 +53,7 @@ SampleEditor::SampleEditor (Controller& ctrl) : c (ctrl)
             {
                 const float pk = audiotools::peak (b.getArrayOfReadPointers(), b.getNumChannels(), s, e);
                 if (pk > 0) audiotools::gain (b.getArrayOfWritePointers(), b.getNumChannels(), s, e,
-                                              Decibels::decibelsToGain ((float) audiotools::normaliseGainDb (pk)));
+                                              kf::audio::decibelsToGain ((float) audiotools::normaliseGainDb (pk)));
             });
         });
         uikf::show (m, &gainButton);

@@ -1,6 +1,7 @@
 // Kalibre Drums' window (decision 0105): the pads, each with its sound and its
 // row of steps; what's along the top; the chosen pad's plug-in beside them.
 #include "Maths.h"
+#include "MidiMessage.h"
 #include "OwnProcessor.h"
 #include "DrumMachine.h"
 #include "UiJuce.h"
@@ -265,7 +266,7 @@ public:
             m.addItem ("Show Its Plug-in", [this] { show (i); });
             kf::ui::Menu pn;
             for (int n = 24; n <= 96; n += 12)
-                pn.addItem (MidiMessage::getMidiNoteName (n, true, true, notes::middleCOctave), true, pad.pluginNote == n,
+                pn.addItem (kf::midi::Message::getMidiNoteName (n, true, true, notes::middleCOctave), true, pad.pluginNote == n,
                             [this, n] { change ("Plug-in Note", [n] (drumkit::Pad& p, drumkit::Kit&) { p.pluginNote = n; }); });
             m.addSubMenu ("Note Sent to the Plug-in", pn);
         }

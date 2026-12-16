@@ -1,4 +1,6 @@
 #include "Locks.h"
+#include "MidiMessage.h"
+#include "Denormals.h"
 #include "Maths.h"
 #include "DrumMachine.h"
 #include "Gain.h"
@@ -311,7 +313,7 @@ void DrumMachine::renderSamples (kf::audio::Buffer<float>& out, int from, int to
 
 void DrumMachine::processBlock (kf::audio::Buffer<float>& audio, kf::midi::Buffer& midi)
 {
-    ScopedNoDenormals noDenormals;
+    kf::audio::ScopedNoDenormals noDenormals;
     audio.clear();
     const int n = audio.getNumSamples();
     const kf::ScopedTryLock sl (lock);
@@ -324,7 +326,7 @@ void DrumMachine::processBlock (kf::audio::Buffer<float>& audio, kf::midi::Buffe
     // Notes played to it: the pads on those notes.
     for (const auto m : midi)
     {
-        const MidiMessage msg (m.data, m.numBytes, (double) m.samplePosition);
+        const kf::midi::Message msg (m.data, m.numBytes, (double) m.samplePosition);
         const int at = kf::limit (0, n - 1, m.samplePosition);
         if (msg.isNoteOn())
         {

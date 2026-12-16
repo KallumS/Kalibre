@@ -1,4 +1,6 @@
 #include "Maths.h"
+#include "MidiFile.h"
+#include "AudioBuffer.h"
 #include "OwnProcessor.h"
 #include "PreviewPlayer.h"
 #include "AudioFiles.h"
@@ -45,14 +47,14 @@ std::unique_ptr<AudioBuffer<float>> PreviewPlayer::render (const library::Item& 
     const kf::File file (item.path);
     if (item.kind == library::Kind::Midi)
     {
-        FileInputStream in (toJuce (file));
-        MidiFile mf;
+        kf::FileInputStream in (file);
+        kf::midi::MidiFile mf;
         if (! in.openedOk() || ! mf.readFrom (in)) return nullptr;
         const double tpq = mf.getTimeFormat() > 0 ? mf.getTimeFormat() : 960.0;
         // At the song's tempo with Sync on; otherwise at the file's own (or 120).
         const double bpm = sync && songBpm > 0 ? songBpm : item.bpm > 0 ? item.bpm : 120.0;
         const double perTick = 60.0 / bpm / tpq * rate;   // frames
-        MidiMessageSequence all;
+        kf::midi::Sequence all;
         for (int t = 0; t < mf.getNumTracks(); ++t) all.addSequence (*mf.getTrack (t), 0);
         all.sort();
         double lastFrame = 0;
@@ -77,7 +79,7 @@ std::unique_ptr<AudioBuffer<float>> PreviewPlayer::render (const library::Item& 
                 const int frame = (int) std::llround (m.getTimeStamp() * perTick);
                 if (frame >= done + n) break;
                 if (m.isNoteOnOrOff() || m.isController() || m.isPitchWheel())
-                    midi.addEvent (m, kf::limit (0, n - 1, frame - done));
+                    midi.addEvent (m.getRawData(), m.getRawDataSize(), kf::limit (0, n - 1, frame - done));
             }
             if (done + n >= frames) midi.addEvent (MidiMessage::allNotesOff (1), 0);
             AudioBuffer<float> view (chunk.getArrayOfWritePointers(), 2, n);
@@ -203,7 +205,7 @@ void PreviewPlayer::audioDeviceAboutToStart (AudioIODevice* d)
 void PreviewPlayer::audioDeviceIOCallbackWithContext (const float* const*, int, float* const* outs, int numOuts, int n,
                                                       const AudioIODeviceCallbackContext&)
 {
-    for (int c = 0; c < numOuts; ++c) if (outs[c]) FloatVectorOperations::clear (outs[c], n);
+    for (int c = 0; c < numOuts; ++c) if (outs[c]) kf::audio::vec::clear (outs[c], n);
     auto* s = swap.take();
     if (! s) return;
     if (s->id != playingId) { playingId = s->id; pos = s->startAt >= 0 ? s->startAt : -s->delay; }

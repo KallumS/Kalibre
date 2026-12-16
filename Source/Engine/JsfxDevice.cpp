@@ -1,4 +1,5 @@
 #include "Locks.h"
+#include "Denormals.h"
 #include "Maths.h"
 #include "JsfxDevice.h"
 #include "OwnProcessor.h"
@@ -274,7 +275,7 @@ public:
     }
     void processBlock (kf::audio::Buffer<float>& buffer, kf::midi::Buffer& midi) override
     {
-        ScopedNoDenormals noDenormals;
+        kf::audio::ScopedNoDenormals noDenormals;
         const kf::ScopedTryLock sl (lock);
         if (! sl.isLocked() || error.isNotEmpty()) { buffer.clear(); midi.clear(); return; }
         applyHostChanges();

@@ -1,4 +1,5 @@
 #include "Maths.h"
+#include "Gain.h"
 #include "MultibandProcessor.h"
 #include "Dsp.h"
 #include "OwnProcessor.h"
@@ -207,7 +208,7 @@ void MultibandProcessor::spectrum (std::array<float, points>& out)
         const int b0 = kf::limit (1, fftSize / 2 - 1, (int) bin), b1 = kf::limit (b0, fftSize / 2 - 1, (int) (bin * 1.06) + 1);
         float m = 0;
         for (int k = b0; k <= b1; ++k) m = kf::largest (m, data[(size_t) k]);
-        const float db = Decibels::gainToDecibels (m / (fftSize * 0.25f), -96.0f);
+        const float db = kf::audio::gainToDecibels (m / (fftSize * 0.25f), -96.0f);
         // Falls slowly, rises at once, so it reads calmly.
         shown[(size_t) p] = db > shown[(size_t) p] ? db : shown[(size_t) p] - 1.5f;
         out[(size_t) p] = shown[(size_t) p];

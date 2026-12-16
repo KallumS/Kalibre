@@ -1,4 +1,5 @@
 #include "System.h"
+#include "MidiMessage.h"
 #include "BuiltFor.h"   // KF_MAC, KF_WINDOWS, KF_LINUX (0199 layer 7)
 #include "Maths.h"
 #include "Vst3Host.h"
@@ -715,7 +716,7 @@ public:
             for (const auto m : midi)
             {
                 if (++count > 2048) break;
-                const MidiMessage msg (m.data, m.numBytes, m.samplePosition);
+                const kf::midi::Message msg (m.data, m.numBytes, m.samplePosition);
                 if (mapped (msg, m.samplePosition)) continue;
                 if (auto e = eventOf (msg, m.data)) { e->busIndex = 0; e->sampleOffset = m.samplePosition; inEvents->addEvent (*e); }
             }
@@ -1230,7 +1231,7 @@ private:
 
     // A controller, pitch bend or channel pressure never goes as an event: as a
     // parameter's change if the plug-in maps it, else not at all (as JUCE's hosting).
-    bool mapped (const MidiMessage& msg, int sample)
+    bool mapped (const kf::midi::Message& msg, int sample)
     {
         Vst::CtrlNumber number = 0;
         double value = 0;
@@ -1248,7 +1249,7 @@ private:
         return true;
     }
 
-    static std::optional<Vst::Event> eventOf (const MidiMessage& msg, const uint8* raw)
+    static std::optional<Vst::Event> eventOf (const kf::midi::Message& msg, const uint8* raw)
     {
         Vst::Event e {};
         if (msg.isNoteOn())
@@ -1291,32 +1292,32 @@ private:
         return {};
     }
 
-    static std::optional<MidiMessage> midiOf (const Vst::Event& e)
+    static std::optional<kf::midi::Message> midiOf (const Vst::Event& e)
     {
         switch (e.type)
         {
             case Vst::Event::kNoteOnEvent:
-                return MidiMessage::noteOn (channelOf (e.noteOn.channel), noteOf (e.noteOn.pitch), (uint8) midiValue (e.noteOn.velocity));
+                return kf::midi::Message::noteOn (channelOf (e.noteOn.channel), noteOf (e.noteOn.pitch), (uint8) midiValue (e.noteOn.velocity));
             case Vst::Event::kNoteOffEvent:
-                return MidiMessage::noteOff (channelOf (e.noteOff.channel), noteOf (e.noteOff.pitch), (uint8) midiValue (e.noteOff.velocity));
+                return kf::midi::Message::noteOff (channelOf (e.noteOff.channel), noteOf (e.noteOff.pitch), (uint8) midiValue (e.noteOff.velocity));
             case Vst::Event::kPolyPressureEvent:
-                return MidiMessage::aftertouchChange (channelOf (e.polyPressure.channel), noteOf (e.polyPressure.pitch), (uint8) midiValue (e.polyPressure.pressure));
+                return kf::midi::Message::aftertouchChange (channelOf (e.polyPressure.channel), noteOf (e.polyPressure.pitch), (uint8) midiValue (e.polyPressure.pressure));
             case Vst::Event::kDataEvent:
                 if (e.data.size >= 2 && e.data.bytes != nullptr && e.data.bytes[0] == 0xf0 && e.data.bytes[e.data.size - 1] == 0xf7)
-                    return MidiMessage::createSysExMessage (e.data.bytes + 1, (int) e.data.size - 2);
+                    return kf::midi::Message::createSysExMessage (e.data.bytes + 1, (int) e.data.size - 2);
                 return {};
             case Vst::Event::kLegacyMIDICCOutEvent:
             {
                 const auto& c = e.midiCCOut;
                 const int ch = channelOf ((int16) c.channel);
-                if (c.controlNumber <= 127) return MidiMessage::controllerEvent (ch, noteOf ((int16) c.controlNumber), noteOf ((int16) c.value));
+                if (c.controlNumber <= 127) return kf::midi::Message::controllerEvent (ch, noteOf ((int16) c.controlNumber), noteOf ((int16) c.value));
                 switch (c.controlNumber)
                 {
-                    case Vst::kAfterTouch: return MidiMessage::channelPressureChange (ch, noteOf ((int16) c.value));
-                    case Vst::kPitchBend: return MidiMessage::pitchWheel (ch, (c.value & 0x7f) | ((c.value2 & 0x7f) << 7));
-                    case Vst::kCtrlProgramChange: return MidiMessage::programChange (ch, noteOf ((int16) c.value));
-                    case Vst::kCtrlQuarterFrame: return MidiMessage::quarterFrame (noteOf ((int16) c.value) >> 4, c.value & 0xf);
-                    case Vst::kCtrlPolyPressure: return MidiMessage::aftertouchChange (ch, noteOf ((int16) c.value), noteOf ((int16) c.value2));
+                    case Vst::kAfterTouch: return kf::midi::Message::channelPressureChange (ch, noteOf ((int16) c.value));
+                    case Vst::kPitchBend: return kf::midi::Message::pitchWheel (ch, (c.value & 0x7f) | ((c.value2 & 0x7f) << 7));
+                    case Vst::kCtrlProgramChange: return kf::midi::Message::programChange (ch, noteOf ((int16) c.value));
+                    case Vst::kCtrlQuarterFrame: return kf::midi::Message::quarterFrame (noteOf ((int16) c.value) >> 4, c.value & 0xf);
+                    case Vst::kCtrlPolyPressure: return kf::midi::Message::aftertouchChange (ch, noteOf ((int16) c.value), noteOf ((int16) c.value2));
                     default: return {};
                 }
             }

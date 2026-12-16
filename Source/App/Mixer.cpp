@@ -1,4 +1,5 @@
 #include "Maths.h"
+#include "Gain.h"
 #include "Mixer.h"
 #include "UiJuce.h"
 #include "OwnTypes.h"
@@ -183,13 +184,13 @@ public:
         auto m = meterArea();
         g.setColour (theme::roll);
         g.fillRect (m);
-        auto level = [] (float peak) { return kf::limit (0.0f, 1.0f, (Decibels::gainToDecibels (peak, -60.0f) + 60.0f) / 66.0f); };
+        auto level = [] (float peak) { return kf::limit (0.0f, 1.0f, (kf::audio::gainToDecibels (peak, -60.0f) + 60.0f) / 66.0f); };
         for (int ch = 0; ch < 2; ++ch)
         {
             auto bar = m.withWidth (m.getWidth() / 2).translated (ch * m.getWidth() / 2, 0).reduced (1, 0);
             const float v = level (meter[ch]);
             const auto filled = bar.withTop (bar.getBottom() - kf::roundToInt ((float) bar.getHeight() * v));
-            const float db = Decibels::gainToDecibels (meter[ch], -60.0f);
+            const float db = kf::audio::gainToDecibels (meter[ch], -60.0f);
             g.setColour (db > -0.1f ? theme::warn : db > -6.0f ? theme::meterAmber : theme::meterGreen);
             g.fillRect (filled);
             // RMS (decision 0038): the average level, a light line across the peak bar.

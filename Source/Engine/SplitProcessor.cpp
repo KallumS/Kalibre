@@ -1,4 +1,6 @@
 #include "Locks.h"
+#include "Gain.h"
+#include "AudioBuffer.h"
 #include "Maths.h"
 #include "SplitProcessor.h"
 #include "OwnProcessor.h"
@@ -267,7 +269,7 @@ void SplitProcessor::processBlock (kf::audio::Buffer<float>& audio, kf::midi::Bu
 
     // Each part through its plug-ins (On), held back to the slowest part, at its volume; summed at 64 bits (0081).
     const int most = kf::largest (0, latency - splitLatency());
-    for (int ch = 0; ch < 2; ++ch) FloatVectorOperations::clear (buffer.getWritePointer (ch), n);
+    for (int ch = 0; ch < 2; ++ch) kf::audio::vec::clear (buffer.getWritePointer (ch), n);
     for (int index : inUse)
     {
         auto& p = partsArray[(size_t) index];
@@ -280,7 +282,7 @@ void SplitProcessor::processBlock (kf::audio::Buffer<float>& audio, kf::midi::Bu
                     MidiBuffer none;
                     s.plugin->processBlock (view, none);
                 }
-        const float g = (anySolo && ! p.solo->get()) ? 0.0f : Decibels::decibelsToGain (p.gainDb->get(), -60.0f);
+        const float g = (anySolo && ! p.solo->get()) ? 0.0f : kf::audio::decibelsToGain (p.gainDb->get(), -60.0f);
         const int size = p.held.getNumSamples();
         const int hold = kf::limit (0, size - 1, most - (on ? p.latency : 0));
         for (int ch = 0; ch < 2; ++ch)

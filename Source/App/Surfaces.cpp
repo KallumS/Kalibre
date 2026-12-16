@@ -1,4 +1,5 @@
 #include "Locks.h"
+#include "Gain.h"
 #include "Maths.h"
 #include "Surfaces.h"
 
@@ -254,7 +255,7 @@ void Surfaces::feedback (bool everything)
         if (t)
             if (auto* f = c.engine.fader (t->id))
             {
-                const auto peak = Decibels::gainToDecibels (f->level.load(), -100.0f);
+                const auto peak = kf::audio::gainToDecibels (f->level.load(), -100.0f);
                 const auto mm = mackie::meter (s, peak);
                 if (everything || (int) mm[1] != was.meter) { sendBytes (mm.data(), 2); was.meter = (int) mm[1]; }
             }

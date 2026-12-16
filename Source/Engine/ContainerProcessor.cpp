@@ -1,4 +1,5 @@
 #include "Locks.h"
+#include "Gain.h"
 #include "Maths.h"
 #include "ContainerProcessor.h"
 #include "Dsp.h"
@@ -308,7 +309,7 @@ void ContainerProcessor::processSlot (Slot& s, AudioBuffer<float>& x, int n, boo
     s.plugin->processBlock (view, noMidi);
 
     // What the plug-in changed, at its volume and pan, joins what passed by.
-    const float g = Decibels::decibelsToGain (s.gainDb->get(), -60.0f);
+    const float g = kf::audio::decibelsToGain (s.gainDb->get(), -60.0f);
     const float pan = s.pan->get();
     const auto [panL, panR] = panGains (pan);
     const float gl = g * panL, gr = g * panR;
@@ -354,7 +355,7 @@ void ContainerProcessor::processBlock (kf::audio::Buffer<float>& audio, kf::midi
     compensationDb += (target - compensationDb) * (1.0f - std::exp (-(float) n / (float) rate));
     appliedGainDb = compensationDb;
     if (std::abs (before) > 0.001f || std::abs (compensationDb) > 0.001f)
-        buffer.applyGainRamp (0, n, Decibels::decibelsToGain (before), Decibels::decibelsToGain (compensationDb));
+        buffer.applyGainRamp (0, n, kf::audio::decibelsToGain (before), kf::audio::decibelsToGain (compensationDb));
 }
 
 //==============================================================================

@@ -1,4 +1,7 @@
 #include "Locks.h"
+#include "MidiMessage.h"
+#include "Gain.h"
+#include "Envelope.h"
 #include "Maths.h"
 #include "BuiltinInstruments.h"
 #include "AudioFiles.h"
@@ -88,7 +91,7 @@ inline double oscillator (int wave, double t, double dt)
     }
 }
 
-ADSR::Parameters adsr (float a, float d, float s, float r) { return { a, d, s, r }; }
+kf::audio::ADSR::Parameters adsr (float a, float d, float s, float r) { return { a, d, s, r }; }
 
 //==============================================================================
 // Knobs in groups, laid out to whatever size the lower zone gives.
@@ -372,7 +375,7 @@ public:
                 g.setColour (juceColour (theme::edge));
                 g.fillRect (x, (float) w.getY(), 1.0f, (float) w.getHeight());
                 g.setColour (juceColour (theme::textSecondary));
-                g.drawText (MidiMessage::getMidiNoteName (kf::roundToInt (proc.value (KalibreSampler::Root)) + (int) k, true, true, notes::middleCOctave),
+                g.drawText (toJuce (kf::midi::Message::getMidiNoteName (kf::roundToInt (proc.value (KalibreSampler::Root)) + (int) k, true, true, notes::middleCOctave)),
                             Rectangle<float> (x + 2.0f, (float) w.getBottom() - 16.0f, 40.0f, 14.0f), kf::draw::centredLeft, false);
             }
         if (how == KalibreSampler::PlayMode::Granular)
@@ -442,7 +445,7 @@ void BuiltinInstrument::addFloat (const kf::String& group, const kf::String& id,
     // Readable values: as many decimals as the size needs, a note's name for a root.
     auto text = [suffix, root = id == "root"] (float v, int) -> kf::String
     {
-        if (root) return own (MidiMessage::getMidiNoteName (kf::roundToInt (v), true, true, notes::middleCOctave));
+        if (root) return own (kf::midi::Message::getMidiNoteName (kf::roundToInt (v), true, true, notes::middleCOctave));
         const float a = std::abs (v);
         const int places = a >= 100.0f ? 0 : a >= 10.0f ? 1 : 2;
         return own (ui::number (v, places)) + suffix;
@@ -588,9 +591,9 @@ void KalibreSynth::noteOn (int note, float velocity)
         for (auto& v : voices) if (v.age < chosen->age) chosen = &v;
     }
     auto& v = *chosen;
-    const double hz = MidiMessage::getMidiNoteInHertz (note);
+    const double hz = kf::midi::Message::getMidiNoteInHertz (note);
     // Glide from the last note played.
-    v.freq = lastNote >= 0 && value (Glide) > 0.005f ? MidiMessage::getMidiNoteInHertz (lastNote) : hz;
+    v.freq = lastNote >= 0 && value (Glide) > 0.005f ? kf::midi::Message::getMidiNoteInHertz (lastNote) : hz;
     v.target = hz;
     v.note = note;
     v.velocity = velocity;
@@ -616,7 +619,7 @@ void KalibreSynth::render (kf::audio::Buffer<float>& out, int start, int n)
     const float mix = value (Mix), noise = value (Noise), cutoff = value (Cutoff), res = value (Resonance);
     const float envAmt = value (EnvAmount), keyTrack = value (KeyTrack);
     const double glideCoeff = std::exp (-1.0 / (kf::largest (0.001, (double) value (Glide)) * rate));
-    const float gain = Decibels::decibelsToGain (value (Volume));
+    const float gain = kf::audio::decibelsToGain (value (Volume));
     const double bendRatio = std::pow (2.0, bend * 2.0 / 12.0);
     for (auto& v : voices)
     {
@@ -652,7 +655,7 @@ void KalibreSynth::processBlock (kf::audio::Buffer<float>& audio, kf::midi::Buff
     int at = 0;
     for (const auto m : midi)
     {
-        const MidiMessage msg (m.data, m.numBytes, (double) m.samplePosition);
+        const kf::midi::Message msg (m.data, m.numBytes, (double) m.samplePosition);
         const int pos = kf::limit (0, audio.getNumSamples(), m.samplePosition);
         if (pos > at) { render (audio, at, pos - at); at = pos; }
         if (msg.isNoteOn()) noteOn (msg.getNoteNumber(), msg.getFloatVelocity());
@@ -868,7 +871,7 @@ void KalibreSampler::processBlock (kf::audio::Buffer<float>& audio, kf::midi::Bu
     const bool looping = value (Loop) > 0.5f;
     const double loopStart = kf::limit (start, end - 1.0, (double) value (LoopStart) * len);
     const float cutoff = value (Cutoff), res = value (Resonance), sense = value (VelSense);
-    const float gain = Decibels::decibelsToGain (value (Volume));
+    const float gain = kf::audio::decibelsToGain (value (Volume));
     const double base = fileRate / rate;
     const float root = value (Root), tune = value (Tune);
     const auto how = mode();
@@ -971,7 +974,7 @@ void KalibreSampler::processBlock (kf::audio::Buffer<float>& audio, kf::midi::Bu
     int at = 0;
     for (const auto m : midi)
     {
-        const MidiMessage msg (m.data, m.numBytes, (double) m.samplePosition);
+        const kf::midi::Message msg (m.data, m.numBytes, (double) m.samplePosition);
         const int pos = kf::limit (0, audio.getNumSamples(), m.samplePosition);
         if (pos > at) { renderTo (at, pos); at = pos; }
         if (msg.isNoteOn())
@@ -1160,7 +1163,7 @@ void TromboleseInstrument::render (kf::audio::Buffer<float>& audio, int startSam
     const int bs = trombolese::Voice::blockSize;
     const double alpha = kf::limit (0.0, 1.0, (double) value (Bore) + wheel);
     const double beta = value (Reed);
-    const double gain = Decibels::decibelsToGain ((double) value (Volume));
+    const double gain = kf::audio::decibelsToGain ((double) value (Volume));
     for (int done = 0; done < n;)
     {
         const int count = kf::smallest (bs, n - done);
@@ -1212,7 +1215,7 @@ void TromboleseInstrument::processBlock (kf::audio::Buffer<float>& audio, kf::mi
     int at = 0;
     for (const auto m : midi)
     {
-        const MidiMessage msg (m.data, m.numBytes, (double) m.samplePosition);
+        const kf::midi::Message msg (m.data, m.numBytes, (double) m.samplePosition);
         const int pos = kf::limit (0, audio.getNumSamples(), m.samplePosition);
         if (pos > at) { render (audio, at, pos - at); at = pos; }
         if (msg.isNoteOn())

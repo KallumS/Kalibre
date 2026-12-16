@@ -1,4 +1,5 @@
 #include "Maths.h"
+#include "MidiMessage.h"
 #include "MetersView.h"
 #include "OwnTypes.h"
 #include "NoteNames.h"
@@ -194,7 +195,7 @@ void MetersView::drawTuner (Pen& g, kf::draw::Rect r)
     const bool inTune = std::abs (tunerCents) < 3.0;
     g.setColour (theme::text);
     g.setFont (theme::font (theme::bodyPoints * 2.4f, true));
-    const auto name = MidiMessage::getMidiNoteName (tunerNote, true, true, notes::middleCOctave);
+    const auto name = kf::midi::Message::getMidiNoteName (tunerNote, true, true, notes::middleCOctave);
     g.drawText (name, area.removeFromTop (area.getHeight() * 0.5f), kf::draw::centred, false);
     g.setFont (theme::font (theme::smallPoints));
     g.setColour (theme::textSecondary);

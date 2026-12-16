@@ -124,8 +124,10 @@ copy. Layer 7 began the same day, from
 planned in nine pieces in 0199: pieces 1 to 4 done (the libraries JUCE
 carried kept in `ThirdParty/`, `KF_MAC` and CMake making the app,
 Licences.txt and About Kalibre's Licences…, the test plug-ins written on
-the formats' own interfaces, `Tests/Plugin/Own`); the session record's
-"Left, in order" says what's next.
+the formats' own interfaces, `Tests/Plugin/Own`; CI's Build 894 found
+their version and Linux's run loop, fixed), and piece 5a (the MIDI
+message, sequence and file, the envelope and the sound helpers as kf's);
+the session record's "Left, in order" says what's next.
 Build 890's Mac menu bar held only the Kalibre menu (fixed, ee5b3ca; a
 fixed app of 890's code is in `../Kalibre-890-menus`, removed once the
 musician is on layer 6's CI build).

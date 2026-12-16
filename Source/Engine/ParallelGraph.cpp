@@ -1,4 +1,5 @@
 #include "Threads.h"
+#include "Denormals.h"
 #include "BuiltFor.h"   // KF_MAC, KF_WINDOWS, KF_LINUX (0199 layer 7)
 #include "Locks.h"
 #include "System.h"
@@ -219,8 +220,8 @@ struct ParallelGraph::Plan
         {
             for (int ch = 0; ch < it.chans; ++ch)
             {
-                if (ch < graphIn->getNumChannels()) FloatVectorOperations::copy (it.ptrs[(size_t) ch], graphIn->getReadPointer (ch), n);
-                else FloatVectorOperations::clear (it.ptrs[(size_t) ch], n);
+                if (ch < graphIn->getNumChannels()) kf::audio::vec::copy (it.ptrs[(size_t) ch], graphIn->getReadPointer (ch), n);
+                else kf::audio::vec::clear (it.ptrs[(size_t) ch], n);
             }
         }
         else
@@ -233,13 +234,13 @@ struct ParallelGraph::Plan
             {
                 auto* dest = it.ptrs[(size_t) ch];
                 const size_t end = (size_t) it.channelEnd[(size_t) ch];
-                if (k == end) { FloatVectorOperations::clear (dest, n); continue; }
+                if (k == end) { kf::audio::vec::clear (dest, n); continue; }
                 auto source = [&] (const Input& in)
                 {
                     const float* from = items[(size_t) in.src].buffer.getReadPointer (in.srcChannel);
                     return in.line >= 0 ? lines[(size_t) in.line].run (from, n) : from;
                 };
-                if (end - k == 1) { FloatVectorOperations::copy (dest, source (it.audio[k++]), n); continue; }
+                if (end - k == 1) { kf::audio::vec::copy (dest, source (it.audio[k++]), n); continue; }
                 double* acc = it.sum.data();
                 const float* a = source (it.audio[k++]);
                 for (int i = 0; i < n; ++i) acc[i] = (double) a[i];
@@ -259,7 +260,7 @@ struct ParallelGraph::Plan
             case MidiIn:  addWithin (it.midi, it.midiRoom, *graphMidi); break;
             case AudioOut:
                 for (int ch = kf::smallest (out.getNumChannels(), it.chans); --ch >= 0;)
-                    FloatVectorOperations::add (out.getWritePointer (ch), it.ptrs[(size_t) ch], n);
+                    kf::audio::vec::add (out.getWritePointer (ch), it.ptrs[(size_t) ch], n);
                 break;
             case Processor:
             {
@@ -325,7 +326,7 @@ public:
     void run() override
     {
         // Very quiet numbers (a reverb's tail dying away) kept from slowing the plug-ins down (0142).
-        const ScopedNoDenormals noDenormals;
+        const kf::audio::ScopedNoDenormals noDenormals;
         WorkgroupToken token;
         int joined = -1;
         for (;;)
@@ -1064,7 +1065,7 @@ ParallelGraph::Plan* ParallelGraph::planFor (int n)
 void ParallelGraph::processBlock (AudioBuffer<float>& buffer, MidiBuffer& midi)
 {
     // On whichever thread plays it (the device's, or a render's): very quiet numbers flushed to zero (0142).
-    const ScopedNoDenormals noDenormals;
+    const kf::audio::ScopedNoDenormals noDenormals;
     const int n = buffer.getNumSamples();
     busy.store (1);
     Plan* p = planFor (n);
@@ -1091,7 +1092,7 @@ void ParallelGraph::processBlock (AudioBuffer<float>& buffer, MidiBuffer& midi)
 
 void ParallelGraph::playOwn (kf::audio::Buffer<float>& buffer, kf::midi::Buffer& midi)
 {
-    const ScopedNoDenormals noDenormals;
+    const kf::audio::ScopedNoDenormals noDenormals;
     const int n = buffer.getNumSamples();
     busy.store (1);
     Plan* p = planFor (n);
@@ -1126,7 +1127,7 @@ void ParallelGraph::playPlan (Plan& plan, kf::audio::Buffer<float>& buffer, cons
     p->dropped = &midiDropped;
     p->playHead = getPlayHead();
     p->numSamples = n;
-    for (int ch = 0; ch < p->out.getNumChannels(); ++ch) FloatVectorOperations::clear (p->out.getWritePointer (ch), n);
+    for (int ch = 0; ch < p->out.getNumChannels(); ++ch) kf::audio::vec::clear (p->out.getWritePointer (ch), n);
     p->takeOnLines();
     p->reset();
 

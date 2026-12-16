@@ -1,4 +1,6 @@
 #include "Maths.h"
+#include "Gain.h"
+#include "Denormals.h"
 #include "ClipLauncherDevice.h"
 #include "OwnProcessor.h"
 #include "AudioFiles.h"
@@ -87,7 +89,7 @@ void ClipLauncherProcessor::post()
             const bool shown = c < current.columns && r < current.rows;
             d->sounds[i] = shown && ! s.empty() ? sounds[i] : nullptr;
             d->beats[i] = s.beats;
-            d->gain[i] = shown && s.on && ! s.empty() ? Decibels::decibelsToGain (s.gainDb, -36.01) : 0.0;
+            d->gain[i] = shown && s.on && ! s.empty() ? kf::audio::decibelsToGain (s.gainDb, -36.01) : 0.0;
         }
     data.post (std::move (d));
 }
@@ -208,7 +210,7 @@ void ClipLauncherProcessor::render (const Data& d, int from, int n, double ppq, 
 
 void ClipLauncherProcessor::processBlock (kf::audio::Buffer<float>& audio, kf::midi::Buffer& midi)
 {
-    ScopedNoDenormals noDenormals;
+    kf::audio::ScopedNoDenormals noDenormals;
     midi.clear();
     const int n = audio.getNumSamples();
     const auto* d = data.take();

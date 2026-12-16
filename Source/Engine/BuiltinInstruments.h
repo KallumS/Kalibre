@@ -22,6 +22,7 @@
 #pragma once
 
 #include "Locks.h"
+#include "Envelope.h"
 #include "Maths.h"
 #include "Parameter.h"
 #include "Processor.h"
@@ -103,7 +104,7 @@ private:
         int note = -1;
         float velocity = 0;
         double phase1 = 0, phase2 = 0, freq = 440, target = 440;
-        juce::ADSR amp, filter;
+        kf::audio::ADSR amp, filter;
         float ic1 = 0, ic2 = 0, ic1r = 0, ic2r = 0;   // the filter's state, left and right
         juce::uint32 age = 0;
         kf::Random noise;
@@ -219,7 +220,7 @@ private:
         bool released = false;
         std::array<Grain, 24> grains;
         kf::Random random;
-        juce::ADSR env;
+        kf::audio::ADSR env;
         float ic1 = 0, ic2 = 0, ic1r = 0, ic2r = 0;
     };
     std::array<Voice, 32> voices;

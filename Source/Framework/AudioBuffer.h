@@ -36,6 +36,7 @@ namespace vec
 {
 void clear (float*, int);                                  void clear (double*, int);
 void copy (float*, const float*, int);                     void copy (double*, const double*, int);
+void add (float*, const float*, int);                      void add (double*, const double*, int);
 void multiply (float*, float, int);                        void multiply (double*, double, int);
 void copyWithMultiply (float*, const float*, float, int);  void copyWithMultiply (double*, const double*, double, int);
 void addWithMultiply (float*, const float*, float, int);   void addWithMultiply (double*, const double*, double, int);

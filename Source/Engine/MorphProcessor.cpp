@@ -1,4 +1,5 @@
 #include "Locks.h"
+#include "MidiMessage.h"
 #include "Maths.h"
 #include "NoteSplitter.h"
 #include "AudioFiles.h"
@@ -279,7 +280,7 @@ public:
         {
             for (; it != midi.end() && (*it).samplePosition <= i; ++it)
             {
-                const MidiMessage m ((*it).data, (*it).numBytes, (double) (*it).samplePosition);
+                const kf::midi::Message m ((*it).data, (*it).numBytes, (double) (*it).samplePosition);
                 if (m.isNoteOn())
                 {
                     for (auto& v : voices)

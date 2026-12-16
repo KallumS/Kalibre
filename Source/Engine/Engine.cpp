@@ -1,4 +1,7 @@
 #include "Clock.h"
+#include "Gain.h"
+#include "Denormals.h"
+#include "AudioBuffer.h"
 #include "Maths.h"
 #include "Engine.h"
 #include "Base64.h"
@@ -195,7 +198,7 @@ void Engine::audioDeviceIOCallbackWithContext (const float* const* ins, int numI
 {
     // Very quiet numbers (a reverb's tail dying away) flushed to zero: computed as they are,
     // they slow every processor that meets them many times over (0142).
-    const ScopedNoDenormals noDenormals;
+    const kf::audio::ScopedNoDenormals noDenormals;
     const auto callbackStart = kf::time::ticks();
     auto& c = shared.clock;
     const auto* map = tempo.take();
@@ -274,7 +277,7 @@ void Engine::audioDeviceIOCallbackWithContext (const float* const* ins, int numI
     if (graph.isOwn()) playerOwn.play (ins, numIns, outs, numOuts, n);
     else player.audioDeviceIOCallbackWithContext (ins, numIns, outs, numOuts, n, context);
     for (int ch = 0; ch < numOuts; ++ch)
-        if (outs[ch]) FloatVectorOperations::add (outs[ch], hw.sends.getReadPointer (ch), n);
+        if (outs[ch]) kf::audio::vec::add (outs[ch], hw.sends.getReadPointer (ch), n);
     hw.live = false;
     if (map)
     {
@@ -1606,7 +1609,7 @@ bool Engine::render (const Project& project, const kf::File& folder, const kf::F
     juce::int64 pos = 0;                  // samples into the range, this pass
     bool wrapped = ! o.secondPass;
     const int songFrames = frames;        // what's played of the song before ringing out
-    const float silent = Decibels::decibelsToGain (-96.0f);
+    const float silent = kf::audio::decibelsToGain (-96.0f);
     const int quietFor = (int) (0.25 * renderRate);
     int lastLoud = -1;
     bool cancelled = false, first = true;
@@ -1686,14 +1689,14 @@ bool Engine::render (const Project& project, const kf::File& folder, const kf::F
             {
                 double gainDb = o.loudnessTarget - found.integrated;
                 gainDb = std::min (gainDb, o.truePeakCeiling - found.truePeak);
-                result.applyGain (Decibels::decibelsToGain ((float) gainDb));
+                result.applyGain (kf::audio::decibelsToGain ((float) gainDb));
                 lastExportLoudness = found.integrated + gainDb;
             }
         }
         else if (o.normalise)
         {
             const float peak = result.getMagnitude (0, frames);
-            if (peak > 0) result.applyGain (Decibels::decibelsToGain (-0.3f) / peak);
+            if (peak > 0) result.applyGain (kf::audio::decibelsToGain (-0.3f) / peak);
         }
         if (o.dither && (o.bitDepth < 32 || mp3))
         {
@@ -1850,7 +1853,7 @@ bool Engine::renderOfflineFx (const Clip& clip, const kf::File& source, const kf
     result.clear();
     AudioBuffer<float> buf (2, block);
     MidiBuffer midi;
-    const ScopedNoDenormals noDenormals;   // as when playing (0142)
+    const kf::audio::ScopedNoDenormals noDenormals;   // as when playing (0142)
     for (int done = 0; done < frames + extra + latency; done += block)
     {
         buf.clear();

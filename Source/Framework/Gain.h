@@ -26,6 +26,14 @@ T decibelsToGain (T decibels, T minusInfinityDb = T (-100))
     return decibels > minusInfinityDb ? std::pow (T (10.0), decibels * T (0.05)) : T();
 }
 
+// A gain as decibels; silence (or below minusInfinityDb) gives minusInfinityDb. JUCE's
+// Decibels::gainToDecibels: log10 in the type's own precision, then times 20.
+template <typename T>
+T gainToDecibels (T gain, T minusInfinityDb = T (-100))
+{
+    return gain > T() ? std::max (minusInfinityDb, static_cast<T> (std::log10 (gain)) * T (20.0)) : minusInfinityDb;
+}
+
 // A value moved to each new target in a straight line over a set number of
 // samples (JUCE's LinearSmoothedValue).
 template <typename T>

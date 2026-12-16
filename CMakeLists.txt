@@ -164,6 +164,8 @@ add_library(KalibreFramework STATIC
     Source/Framework/CoreMidi.cpp
     Source/Framework/Events.cpp
     Source/Framework/MidiBuffer.cpp
+    Source/Framework/MidiFile.cpp
+    Source/Framework/MidiMessage.cpp
     Source/Framework/AudioBuffer.cpp
     Source/Framework/Dsp.cpp
     Source/Framework/PluginDescription.cpp
@@ -286,6 +288,7 @@ if(KALIBRE_BUILD_TESTS)
         Tests/Framework/TestAudioFormats.cpp
         Tests/Framework/TestEvents.cpp
         Tests/Framework/TestMidiBuffer.cpp
+        Tests/Framework/TestMidiMessage.cpp
         Tests/Framework/TestAudioBuffer.cpp
         Tests/Framework/TestGain.cpp
         Tests/Framework/TestParameter.cpp

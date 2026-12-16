@@ -1,5 +1,6 @@
 // Kalibre's own Audio Unit hosting (AuHost.h): the Mac's.
 #include "Threads.h"
+#include "MidiMessage.h"
 #include "Locks.h"
 #include "System.h"
 #include "Maths.h"
@@ -249,7 +250,7 @@ public:
                 status = b;
                 count = 0;
                 message[count++] = b;
-                need = MidiMessage::getMessageLengthFromFirstByte (b);
+                need = kf::midi::Message::getMessageLengthFromFirstByte (b);
                 if (need == 1) { out.addEvent (message, 1, 0); count = 0; }
                 continue;
             }
@@ -257,7 +258,7 @@ public:
             {
                 if (status == 0 || status >= 0xf0) continue;   // a stray data byte
                 message[count++] = status;
-                need = MidiMessage::getMessageLengthFromFirstByte (status);
+                need = kf::midi::Message::getMessageLengthFromFirstByte (status);
             }
             message[count++] = b;
             if (count >= need) { out.addEvent (message, need, 0); count = 0; }

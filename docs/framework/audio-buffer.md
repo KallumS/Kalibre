@@ -63,8 +63,8 @@ buffer, which belong on the message thread, before it plays, as with JUCE's.
 
 ## Each system
 
-- The Mac: clearing, gain, copying with gain and adding with gain by vDSP
-  (`vDSP_vclr`, `vDSP_vsmul`, `vDSP_vsma`), as JUCE's.
+- The Mac: clearing, gain, copying with gain, adding and adding with gain
+  by vDSP (`vDSP_vclr`, `vDSP_vsmul`, `vDSP_vadd`, `vDSP_vsma`), as JUCE's.
 - Windows and Linux: a step at a time, a multiply rounded before its add;
   `AudioBuffer.cpp` is built with fused multiply-adds off (GCC and Clang).
   JUCE's SSE does the same sums.
@@ -89,6 +89,7 @@ It writes nothing to the log.
 | --- | --- | --- | --- |
 | The same samples, bit for bit, and the same cleared mark, after the same random sets, adds, gains, ramps, copies, clears, reverses and resizes, float and double | app test "stage 6 (0199, layer 3): Kalibre's own audio buffer gives the same samples…" (180 rounds of 80 changes) | passes | passes on the Mac; CI for Windows and Linux |
 | Magnitude, RMS, lowest and highest | the same test | passes | passes |
+| One block added to another (`vec::add`, JUCE's `FloatVectorOperations::add`) | app test "stage 6 (0199, layer 7): Kalibre's own decibels, block add and no-denormals switch…" | passes | passes, 0 differ |
 | The cleared mark's rules, resizing, pointing at another's, copies, moves, float to double | core tests "audio buffer (0199, layer 3)…" | passes | passes |
 
 ## Measures
@@ -109,3 +110,6 @@ None yet: it's measured once the graph hands it to its nodes
   fewer channels but longer ones holds every sample of them…"; the same
   random changes as the app test, 80,000 of them, clean under
   AddressSanitizer (`samplesHeld()` added for tests).
+- 16 December 2026: `vec::add` (one block added to another, vDSP on the
+  Mac, as JUCE's); every use of JUCE's `FloatVectorOperations` in
+  Kalibre moved onto `kf::audio::vec` (0199, layer 7, piece 5a).

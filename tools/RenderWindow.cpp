@@ -4,6 +4,7 @@
 //   KalibreRender out-folder [scale]
 
 #include "Clock.h"
+#include "MidiFile.h"
 #include "Maths.h"
 #include "UiJuce.h"
 #include "OwnProcessor.h"
@@ -747,19 +748,19 @@ int main (int argc, char** argv)
             write ("Vocals/Ooh Stack.wav", 1.8, [&] (double t) { return (float) (0.6 * std::sin (pi * t / 1.8) * std::sin (2 * pi * 330 * t + std::sin (2 * pi * 5 * t))); });
             auto midi = [&] (const kf::String& name, std::vector<std::array<int, 3>> notes)   // start, length (sixteenths), pitch
             {
-                MidiFile mf;
+                kf::midi::MidiFile mf;
                 mf.setTicksPerQuarterNote (480);
-                MidiMessageSequence seq;
+                kf::midi::Sequence seq;
                 for (auto& n : notes)
                 {
-                    seq.addEvent (MidiMessage::noteOn (1, n[2], (uint8) 100).withTimeStamp (n[0] * 120));
-                    seq.addEvent (MidiMessage::noteOff (1, n[2]).withTimeStamp ((n[0] + n[1]) * 120));
+                    seq.addEvent (kf::midi::Message::noteOn (1, n[2], (std::uint8_t) 100).withTimeStamp (n[0] * 120));
+                    seq.addEvent (kf::midi::Message::noteOff (1, n[2]).withTimeStamp ((n[0] + n[1]) * 120));
                 }
                 seq.updateMatchedPairs();
                 mf.addTrack (seq);
                 const auto f = sounds.getChildFile (name);
                 f.getParentDirectory().createDirectory();
-                FileOutputStream out (toJuce (f));   // JUCE's PNG writer takes JUCE's stream
+                kf::FileOutputStream out (f);
                 mf.writeTo (out);
             };
             std::vector<std::array<int, 3>> chords;

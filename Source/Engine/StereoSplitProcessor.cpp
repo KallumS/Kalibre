@@ -1,4 +1,5 @@
 #include "Locks.h"
+#include "Gain.h"
 #include "Maths.h"
 #include "StereoSplitProcessor.h"
 #include "Dsp.h"
@@ -304,7 +305,7 @@ void StereoSplitProcessor::picture (Picture& out)
             sumR += r[(size_t) k];
             most = kf::largest (most, l[(size_t) k], r[(size_t) k]);
         }
-        const float db = Decibels::gainToDecibels (most / (fftSize * 0.25f), -96.0f);
+        const float db = kf::audio::gainToDecibels (most / (fftSize * 0.25f), -96.0f);
         // Falls slowly, rises at once, so it reads calmly.
         shownLevel[(size_t) p] = db > shownLevel[(size_t) p] ? db : shownLevel[(size_t) p] - 1.5f;
         out.level[(size_t) p] = shownLevel[(size_t) p];
@@ -407,7 +408,7 @@ public:
             if (size < 0.001f) continue;
             float x = (r - l), y = (l + r);
             if (y < 0) { x = -x; y = -y; }   // the lower half folded up
-            const auto p = at (std::atan2 (x, y), out (Decibels::gainToDecibels (size)));
+            const auto p = at (std::atan2 (x, y), out (kf::audio::gainToDecibels (size)));
             g.fillRect (p.x - 0.75f, p.y - 0.75f, 1.5f, 1.5f);
         }
         // Each frequency at its place.
