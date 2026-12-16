@@ -244,18 +244,21 @@ void LibraryScanner::run()
     std::map<std::string, std::pair<int64, int64>> files;
     for (auto& folder : folders)
     {
-        const juce::File dir (folder);   // JUCE's walk, with its guard against links that loop
+        const kf::File dir (folder);   // JUCE's walk, with its guard against links that loop
         if (! dir.isDirectory()) continue;
-        for (const auto& e : RangedDirectoryIterator (dir, true, toJuce (pattern), juce::File::findFiles, juce::File::FollowSymlinks::noCycles))
+        bool stopped = false;
+        dir.findChildFiles (kf::File::findFiles, true, pattern, kf::File::FollowSymlinks::noCycles, [&] (const kf::File::Found& e)
         {
-            if (threadShouldExit()) return;
+            if (threadShouldExit()) { stopped = true; return false; }
             // Hidden: by the system, or (as on the Mac and Linux) named with a dot first, as Windows
             // doesn't hide those (a Mac's "._" files copied to a Windows drive).
-            const auto rel = e.getFile().getRelativePathFrom (dir);
-            if (e.isHidden() || rel.startsWithChar ('.') || rel.contains ("/.") || rel.contains ("\\.")) continue;
-            files[e.getFile().getFullPathName().toStdString()] = { e.getFileSize(), e.getModificationTime().toMilliseconds() };
+            const auto rel = e.file.getRelativePathFrom (dir);
+            if (e.isHidden || rel.startsWithChar ('.') || rel.contains ("/.") || rel.contains ("\\.")) return true;
+            files[e.file.getFullPathName().toStdString()] = { e.size, e.modified };   // dates in whole seconds off Windows, as JUCE's listing gave them
             found = (int) files.size();
-        }
+            return true;
+        });
+        if (stopped) return;
     }
 
     // What's gone, or no longer in a chosen folder, is forgotten.
