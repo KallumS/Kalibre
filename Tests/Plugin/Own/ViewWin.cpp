@@ -109,6 +109,7 @@ struct WinView final : NativeView
             DestroyWindow (window);
         }
     }
+    void* handle() const override { return (void*) window; }
     void setSize (int w, int h) override
     {
         if (window != nullptr) SetWindowPos (window, nullptr, 0, 0, w, h, SWP_NOZORDER | SWP_NOMOVE | SWP_NOACTIVATE);

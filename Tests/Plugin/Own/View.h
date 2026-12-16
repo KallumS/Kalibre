@@ -13,6 +13,7 @@ struct NativeView
 {
     virtual ~NativeView() = default;
     virtual void setSize (int width, int height) = 0;
+    virtual void* handle() const = 0;   // its own NSView, HWND or X11 window
 };
 
 // In the host's view (an NSView, an HWND, an X11 window's ID), at its top left.

@@ -104,6 +104,7 @@ struct X11View final : NativeView
         }
     }
 
+    void* handle() const override { return (void*) (uintptr_t) window; }
     void setSize (int w, int h) override
     {
         std::lock_guard<std::mutex> g (lock);

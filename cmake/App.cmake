@@ -618,8 +618,10 @@ if(KALIBRE_BUILD_TESTS)
     add_dependencies(KalibreAppTests KalibreTestPlugin_VST3)
     if(NOT WIN32)
         add_dependencies(KalibreAppTests KalibreTestPlugin_LV2)
+        target_sources(KalibreAppTests PRIVATE Tests/App/TestOwnTestPluginsLv2.cpp)
         target_compile_definitions(KalibreAppTests PRIVATE
-            KALIBRE_TEST_LV2="$<GENEX_EVAL:$<TARGET_PROPERTY:KalibreTestPlugin_LV2,JUCE_PLUGIN_ARTEFACT_FILE>>")
+            KALIBRE_JUCE_MADE_TEST_LV2="$<GENEX_EVAL:$<TARGET_PROPERTY:KalibreTestPlugin_LV2,JUCE_PLUGIN_ARTEFACT_FILE>>"
+            KALIBRE_TEST_LV2="${CMAKE_BINARY_DIR}/test-plugins/LV2/Kalibre Test Plugin.lv2")
     endif()
     target_compile_definitions(KalibreAppTests PRIVATE
         KALIBRE_JUCE_MADE_TEST_VST3="$<GENEX_EVAL:$<TARGET_PROPERTY:KalibreTestPlugin_VST3,JUCE_PLUGIN_ARTEFACT_FILE>>")
@@ -679,6 +681,23 @@ if(KALIBRE_BUILD_TESTS)
     add_dependencies(KalibreAppTests KalibreOwnTestPluginVST3)
     target_compile_definitions(KalibreAppTests PRIVATE KALIBRE_TEST_VST3="${KALIBRE_OWN_VST3}")
 
+    if(NOT WIN32)   # the LV2, on LV2's own C interface; its bundle's files written by it, as JUCE's are
+        set(KALIBRE_OWN_LV2 "${KALIBRE_OWN_PLUGINS}/LV2/Kalibre Test Plugin.lv2")
+        add_library(KalibreOwnTestPluginLV2 MODULE Tests/Plugin/Own/Lv2.cpp Tests/Plugin/Own/Later.cpp)
+        kalibre_own_test_plugin(KalibreOwnTestPluginLV2)
+        target_include_directories(KalibreOwnTestPluginLV2 PRIVATE ${KALIBRE_LV2}/lv2)
+        target_compile_definitions(KalibreOwnTestPluginLV2 PRIVATE KT_VIEW_CLASS=KalibreTestPluginViewLV2)
+        set_target_properties(KalibreOwnTestPluginLV2 PROPERTIES PREFIX "lib" SUFFIX ".so" OUTPUT_NAME "Kalibre Test Plugin"
+            LIBRARY_OUTPUT_DIRECTORY "${KALIBRE_OWN_LV2}" LIBRARY_OUTPUT_DIRECTORY_DEBUG "${KALIBRE_OWN_LV2}"
+            LIBRARY_OUTPUT_DIRECTORY_RELEASE "${KALIBRE_OWN_LV2}")
+        add_executable(KalibreLv2Recall Tests/Plugin/Own/Lv2Recall.cpp)
+        target_link_libraries(KalibreLv2Recall PRIVATE ${CMAKE_DL_LIBS})
+        target_include_directories(KalibreLv2Recall PRIVATE ${KALIBRE_LV2}/lv2)
+        add_custom_command(TARGET KalibreOwnTestPluginLV2 POST_BUILD
+            COMMAND KalibreLv2Recall "$<TARGET_FILE:KalibreOwnTestPluginLV2>")
+        add_dependencies(KalibreOwnTestPluginLV2 KalibreLv2Recall)
+        add_dependencies(KalibreAppTests KalibreOwnTestPluginLV2)
+    endif()
     if(APPLE)   # the Audio Unit, on Apple's Audio Unit SDK
         set(KALIBRE_AUSDK ${CMAKE_CURRENT_SOURCE_DIR}/ThirdParty/AudioUnitSDK)
         set(KALIBRE_OWN_AU "${KALIBRE_OWN_PLUGINS}/AU/Kalibre Test Plugin.component")

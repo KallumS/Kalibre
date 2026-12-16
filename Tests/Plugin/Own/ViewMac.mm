@@ -110,6 +110,7 @@ struct MacView final : NativeView
         [view removeFromSuperview];
         view = nil;
     }
+    void* handle() const override { return (__bridge void*) view; }
     void setSize (int w, int h) override
     {
         [view setFrameSize: NSMakeSize (w, h)];

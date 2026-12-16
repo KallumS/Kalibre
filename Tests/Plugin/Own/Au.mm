@@ -742,7 +742,7 @@ private:
     OSStatus elementError (AudioUnitScope scope, AudioUnitElement element) const
     {
         if (scope != kAudioUnitScope_Input && scope != kAudioUnitScope_Output) return kAudioUnitErr_InvalidScope;
-        return element < 2 ? noErr : kAudioUnitErr_InvalidElement;
+        return element < 2 ? (OSStatus) noErr : (OSStatus) kAudioUnitErr_InvalidElement;
     }
     AudioChannelLayoutTag& currentLayout (bool input, int bus) { return current[input ? 0 : 1][bus]; }
 
