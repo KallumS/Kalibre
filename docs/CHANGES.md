@@ -16,6 +16,7 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
 - The browser's Audio tab is drawn under its buttons in Kalibre's own window, not over them: a JUCE part placed or hidden by its own calls is put there (the UAT, Build 892)
 - Tips go when the pointer is over another window, a Save panel or a plug-in's own view, not only when it leaves Kalibre's window (the UAT, Build 892)
 - On the Mac, a menu of the menu bar whose words change while it's open (Automate Cutoff, after an agent moved a control) shows the new words, not an empty box (the UAT, Build 892)
+- For whoever works on Kalibre: the chat backup tool (`tools/export-chat.py`) can start a part at a time of day, not only a day
 - Command-W closes Battle Pass after a click in the game too; Command keys go to the window unless something in the game is being typed in (the UAT, Build 892)
 - The app's and tools' text and files are Kalibre's own (`kf::String`, `kf::File`), every name, number, date and path as before; the library scan walks the sample folders with Kalibre's own walk, links and loops of links as JUCE's, and its index unchanged; Final Cut XML is read by Kalibre's own XML; what's left of JUCE's is where a JUCE part still takes or gives it (stage 6, 0199 layer 6)
 - The Plug-in Manager's right-click is headed "File Riffer As" again, not "juce::File Riffer As" (since Build 884)

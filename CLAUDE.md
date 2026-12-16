@@ -116,14 +116,17 @@ Kalibre's own windows, a crash on quitting with one shown, and the rest)
 came before layer 7, and was fixed the same day (the rack's plug-ins
 drawn, the quit crash, which was Pro-Q 4's CLAP file unloaded, ⌘W in
 Battle Pass, the Audio tab, tips, an open menu), each from a test that
-failed first; two found once (the first launch's silence, XO's slow
-first load) are to try again on the next CI build. The session record's
-"Left, in order" says what's next.
+failed first, and Build 893 passed on all three; two found once (the
+first launch's silence, XO's slow first load) are to try again on a fresh
+copy. Layer 7 is next, in a new session started from
+[`docs/sessions/2026-12-16-layer-7-prompt.md`](docs/sessions/2026-12-16-layer-7-prompt.md);
+the session record's "Left, in order" says what it holds.
 Build 890's Mac menu bar held only the Kalibre menu (fixed, ee5b3ca; a
 fixed app of 890's code is in `../Kalibre-890-menus`, removed once the
 musician is on layer 6's CI build).
 This chat is backed up in
-`docs/sessions/2026-12-14-juce-gone-chat-history.md` and `-part-2.md`.
+`docs/sessions/2026-12-14-juce-gone-chat-history.md`, `-part-2.md` and
+`-part-3.md`.
 
 ## Working in it
 

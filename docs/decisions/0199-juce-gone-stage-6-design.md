@@ -473,3 +473,20 @@ switch, as the window's and the audio files' do.
   fixes it lists, first plug-ins' panels blank in the rack with Kalibre's
   own windows (`KALIBRE_JUCE_WINDOWS` draws them) and a crash on quitting
   with a plug-in's panel in the rack (both ways). Layer 7 waits for them.
+- The UAT's fixes (16 December), each from a test that failed first, tried
+  in a local build with the UAT song, then Build 893 green on all three:
+  the rack's plug-ins drawn (`Window::placeHosted` goes round again when
+  placing a hosted view lays the window out; the Mac's `NativeChild` tells
+  `onFirstPlaced` once it's in a window, so a plug-in in the rack is
+  attached); the quit crash, which was Pro-Q 4's CLAP file unloaded with
+  its last plug-in while the Mac still held something of it (CLAP files
+  now kept loaded, as VST3's are); ⌘W in Battle Pass; the Audio tab placed
+  (`uikf::Foreign` follows its part's own place and showing); tips gone
+  when the pointer's over another window (`WindowSystem::pointerHere`); an
+  open Mac menu bar menu keeping its items as its words change. Left from
+  the UAT: the first launch's silence and XO's slow first load, each seen
+  once, to try again on a fresh copy. `--everything` 9,706 (Source/App
+  1,730, Source/Engine 1,730, Source/Framework 129, Tests/App 5,910,
+  tools 207): layer 7 is next, in a new session, and starts by planning
+  its pieces here, as layer 6's were (the audit's item 4 names what the
+  fetch's removal breaks beyond zlib, item 5 the licences).
