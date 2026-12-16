@@ -48,6 +48,8 @@ public:
         bool sendsMidi = false;
     };
     const std::vector<Row>& shownRows() const { return rows; }
+    // The right-click's menu for these plug-ins: file them as a kind, take their pictures.
+    kf::ui::Menu fileAsMenu (const std::vector<kf::plugins::Description>&);
 
 private:
     Controller& c;

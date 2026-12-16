@@ -735,3 +735,26 @@ TEST ("patches: a Kontakt patch dropped on the window the rack opens for its new
     }
     LookAndFeel::setDefaultLookAndFeel (nullptr);
 }
+
+TEST ("stage 6 (0199, layer 6): a right-click in the Plug-in Manager is headed \"File Riffer As\" or \"File 2 Plug-ins As\", in Kalibre's words, not the code's")
+{
+    theme::LookAndFeel look;
+    LookAndFeel::setDefaultLookAndFeel (&look);
+    {
+        PluginManager plugins (listFolder ("FileAsList"));
+        const auto riffer = fake ("Riffer"), echo = fake ("Echo", "Fake", false);
+        for (auto& d : { riffer, echo }) plugins.known().addType (d);
+        Engine engine (plugins);
+        Controller c (engine);
+        uikf::Carried<PluginManagerView> view (c);
+        view.setSize (1100, 500);
+        auto heading = [&view] (const std::vector<kf::plugins::Description>& ds)
+        {
+            const auto m = view->fileAsMenu (ds);
+            return m.items().empty() || ! m.items().front().isHeader() ? kf::String() : m.items().front().text;
+        };
+        CHECK_EQ (toJuce (heading ({ riffer })), String ("File Riffer As"));
+        CHECK_EQ (toJuce (heading ({ riffer, echo })), String ("File 2 Plug-ins As"));
+    }
+    LookAndFeel::setDefaultLookAndFeel (nullptr);
+}

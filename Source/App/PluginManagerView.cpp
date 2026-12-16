@@ -309,6 +309,11 @@ void PluginManagerView::showFileAsMenu()
     for (auto* r : chosen())
         if (r->desc.name.isNotEmpty()) ds.push_back (r->desc);
     if (ds.empty()) return;
+    uikf::show (fileAsMenu (ds));
+}
+
+kf::ui::Menu PluginManagerView::fileAsMenu (const std::vector<kf::plugins::Description>& ds)
+{
     auto& pm = c.engine.plugins();
     auto fileAs = [this, ds] (std::optional<DeviceRole> role)
     {
@@ -317,7 +322,7 @@ void PluginManagerView::showFileAsMenu()
         c.sendChangeMessage();
     };
     kf::ui::Menu m;
-    m.addSectionHeader (ds.size() == 1 ? "juce::File " + ds.front().name + " As" : "juce::File " + kf::String ((int) ds.size()) + " Plug-ins As");
+    m.addSectionHeader (ds.size() == 1 ? "File " + ds.front().name + " As" : "File " + kf::String ((int) ds.size()) + " Plug-ins As");
     const char* names[] { "MIDI Effect", "Instrument", "Audio Effect" };
     for (int i = 0; i < 3; ++i)
     {
@@ -335,7 +340,7 @@ void PluginManagerView::showFileAsMenu()
     for (auto& d : ds) anyPicture |= pictures::has (d);
     m.addItem (ds.size() == 1 ? (anyPicture ? "Take Its Picture Again" : "Take Its Picture") : (anyPicture ? "Take Their Pictures Again" : "Take Their Pictures"),
                ! (taker && taker->busy()), false, [this, ds] { startPictures (ds); });
-    uikf::show (m);
+    return m;
 }
 
 kf::String PluginManagerView::getNameForRow (int row)

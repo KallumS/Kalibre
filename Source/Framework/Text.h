@@ -78,6 +78,9 @@ public:
     // and a closing 0 fit in `maxBufferSizeBytes`, then the 0; the bytes written, the 0 among
     // them. With no buffer, the bytes it would need. Allocates nothing (a crash's details are kept this way).
     std::size_t copyToUTF8 (char* buffer, std::size_t maxBufferSizeBytes) const noexcept;
+    // The same as UTF-16, as JUCE's copyToUTF16: a character past U+FFFF as two halves (4 bytes),
+    // the closing 0 two bytes; the bytes written, or needed with no buffer (Windows' crash report, 0199 layer 6).
+    std::size_t copyToUTF16 (char16_t* buffer, std::size_t maxBufferSizeBytes) const noexcept;
 
     bool isEmpty() const noexcept { return text.empty() || text[0] == 0; }
     bool isNotEmpty() const noexcept { return ! isEmpty(); }

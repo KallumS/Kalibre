@@ -340,6 +340,40 @@ std::size_t String::copyToUTF8 (char* buffer, std::size_t maxBufferSizeBytes) co
     return at + 1;
 }
 
+std::size_t String::copyToUTF16 (char16_t* buffer, std::size_t maxBufferSizeBytes) const noexcept
+{
+    // As JUCE's StringCopier: a character past U+FFFF takes two halves, the closing 0 one unit.
+    const auto v = bytesOf (text);
+    const char* p = v.data(), *end = v.data() + v.size();
+    auto bytesFor = [] (char32_t c) -> std::size_t { return c >= 0x10000 ? 4 : 2; };
+    if (buffer == nullptr)
+    {
+        std::size_t n = 2;
+        while (p < end) n += bytesFor (text::next (p, end));
+        return n;
+    }
+    auto room = (std::ptrdiff_t) maxBufferSizeBytes - 2;
+    std::size_t at = 0;
+    while (p < end)
+    {
+        char32_t c = text::next (p, end);
+        room -= (std::ptrdiff_t) bytesFor (c);
+        if (room < 0) break;
+        if (c >= 0x10000)
+        {
+            c -= 0x10000;
+            buffer[at++] = (char16_t) (0xd800 + (c >> 10));
+            buffer[at++] = (char16_t) (0xdc00 + (c & 0x3ff));
+        }
+        else
+        {
+            buffer[at++] = (char16_t) c;
+        }
+    }
+    buffer[at] = 0;
+    return (at + 1) * 2;
+}
+
 std::u32string String::characters() const
 {
     const auto v = bytesOf (text);

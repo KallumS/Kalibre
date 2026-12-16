@@ -37,6 +37,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <filesystem>
+#include <functional>
 #include <string>
 #include <vector>
 
@@ -59,6 +60,8 @@ private:
     String message;
     bool failedFlag = false;
 };
+
+struct FoundFile;
 
 class File
 {
@@ -118,6 +121,11 @@ public:
     bool isDirectory() const;
     bool isHidden() const;
     bool isSymbolicLink() const;
+    // What a link points to, as JUCE's getLinkedTarget: on the Mac and Linux the link's text
+    // taken from its folder; on Windows the system's final path to it. Not a link: itself.
+    // (JUCE's Windows one also reads a .lnk shortcut, through COM, when there's no final
+    // path; Kalibre's doesn't: 0199 layer 6.)
+    File getLinkedTarget() const;
     std::int64_t getSize() const;                  // bytes; 0 if it isn't there
     // Milliseconds since 1970 (JUCE gave a Time): 0 if it isn't there. Linux keeps whole
     // seconds, as JUCE's did there.
@@ -154,6 +162,18 @@ public:
     std::vector<File> findChildFiles (int whatToLookFor, bool searchRecursively, const String& wildcard = "*") const;
     int getNumberOfChildFiles (int whatToLookFor, const String& wildcard = "*") const;
 
+    // Walking a folder as JUCE's RangedDirectoryIterator does (0199 layer 6, the library
+    // scan): each one found, with what the system's listing says of it, in JUCE's order
+    // (a folder, then what's in it), until `each` returns false.
+    // FollowSymlinks::noCycles, JUCE's rule: every folder gone into is remembered by the
+    // path it was reached by, and a link to a folder is gone into only if what it points
+    // to isn't one of those. ::no never goes into a link; ::yes always does, but never
+    // into a folder it's already inside (JUCE's would loop until the path grew too long).
+    enum class FollowSymlinks { no, noCycles, yes };
+    using Found = FoundFile;   // below
+    void findChildFiles (int whatToLookFor, bool searchRecursively, const String& wildcard, FollowSymlinks,
+                         const std::function<bool (const Found&)>& each) const;
+
     // The system's places, as JUCE gave them.
     enum SpecialLocationType
     {
@@ -164,6 +184,9 @@ public:
     };
     static File getSpecialLocation (SpecialLocationType type);
     static File getCurrentWorkingDirectory();
+    // The disk's roots, as JUCE's findFileSystemRoots: "/" on the Mac and Linux, each
+    // drive ("C:\\", "D:\\"...) on Windows, sorted with case ignored (0199, layer 6).
+    static std::vector<File> findFileSystemRoots();
     static File createTempFile (const String& fileNameEnding);
 
 private:
@@ -176,6 +199,17 @@ private:
     bool moveInternal (const File& target) const;
     bool replaceInternal (const File& target) const;
     bool writeText (const String& text, bool asUnicode, bool writeUnicodeHeaderBytes, const char* lineEndings) const;
+};
+
+// One found by File::findChildFiles's walk.
+struct FoundFile
+{
+    File file;
+    bool isDirectory = false, isHidden = false;
+    std::int64_t size = 0;
+    // Milliseconds since 1970, as the listing gives it: whole seconds on the Mac and
+    // Linux (unlike getLastModificationTime), to the millisecond on Windows, as JUCE's.
+    std::int64_t modified = 0;
 };
 
 // JUCE's wildcards: "*" any run of characters, "?" any one; nothing else is special.

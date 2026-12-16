@@ -11,6 +11,7 @@
 #include <chrono>
 #include <cstring>
 #include <random>
+#include <set>
 #include <thread>
 
 #if defined (_WIN32)
@@ -458,7 +459,7 @@ String bytesAsText (const std::string& data)
 }
 
 // One folder's names, with what JUCE's native listing tells of each.
-struct Entry { String name; bool directory = false, hidden = false; };
+struct Entry { String name; bool directory = false, hidden = false; std::int64_t size = 0, modified = 0; };
 
 std::vector<Entry> listFolder (const String& folder, const String& nativeWildcard)
 {
@@ -470,7 +471,8 @@ std::vector<Entry> listFolder (const String& folder, const String& nativeWildcar
     if (h == INVALID_HANDLE_VALUE) return out;
     do
         out.push_back ({ fromWide (fd.cFileName), (fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) != 0,
-                         (fd.dwFileAttributes & FILE_ATTRIBUTE_HIDDEN) != 0 });
+                         (fd.dwFileAttributes & FILE_ATTRIBUTE_HIDDEN) != 0,
+                         (std::int64_t) fd.nFileSizeLow + ((std::int64_t) fd.nFileSizeHigh << 32), fileTimeToMs (fd.ftLastWriteTime) });
     while (FindNextFileW (h, &fd));
     FindClose (h);
    #else
@@ -488,7 +490,10 @@ std::vector<Entry> listFolder (const String& folder, const String& nativeWildcar
         // byte), ASCII letters' case ignored.
         if (fnmatch (nativeWildcard.toRawUTF8(), name.toRawUTF8(), FNM_CASEFOLD) != 0) continue;
         struct stat info {};
-        Entry e { name, statOf (parent + name, info) && (info.st_mode & S_IFDIR) != 0, false };
+        const bool statOk = statOf (parent + name, info);
+        // Size and date as JUCE's listing reads them: the date to the whole second.
+        Entry e { name, statOk && (info.st_mode & S_IFDIR) != 0, false,
+                  statOk ? (std::int64_t) info.st_size : 0, statOk ? (std::int64_t) info.st_mtime * 1000 : 0 };
        #if defined (__APPLE__)
         e.hidden = hiddenOnMac (parent + name);
        #else
@@ -535,6 +540,59 @@ void findIn (const File& folder, int what, bool recursive, const String& wildcar
             }
         }
     }
+}
+// As JUCE's DirectoryIterator, which RangedDirectoryIterator walks: a folder is told of
+// before what's in it; a link to a folder is gone into by `follow`'s rule. Returns false
+// once `each` has said stop.
+bool walkIn (const File& folder, int what, bool recursive, const String& wildcard, const std::vector<String>& wildcards,
+             File::FollowSymlinks follow, std::set<File>& known, std::vector<std::string>& above,
+             const std::function<bool (const File::Found&)>& each)
+{
+    const bool native = ! recursive && wildcards.size() <= 1;
+    for (const auto& e : listFolder (folder.getFullPathName(), native ? wildcard : String ("*")))
+    {
+        if (e.name.containsOnly (".")) continue;
+        const auto full = File::createFileWithoutCheckingPath (File::addTrailingSeparator (folder.getFullPathName()) + e.name);
+        bool into = false;
+        if (e.directory && recursive && ((what & File::ignoreHiddenFiles) == 0 || ! e.hidden))
+        {
+            if (follow == File::FollowSymlinks::noCycles)
+            {
+                // JUCE's: a link only if what it points to hasn't been gone into; the folder,
+                // by the path it's reached by, remembered as soon as it's to be gone into.
+                into = ! full.isSymbolicLink() || known.count (full.getLinkedTarget()) == 0;
+                if (into) known.insert (full);
+            }
+            else if (follow == File::FollowSymlinks::no)
+            {
+                into = ! full.isSymbolicLink();
+            }
+            else
+            {
+                std::error_code ec;
+                const auto real8 = std::filesystem::weakly_canonical (full.toPath(), ec).u8string();
+                const std::string real (real8.begin(), real8.end());
+                into = ec || std::find (above.begin(), above.end(), real) == above.end();
+                if (into) above.push_back (real);
+            }
+        }
+        bool matches = (what & (e.directory ? File::findDirectories : File::findFiles)) != 0;
+        if (matches && ! native)
+        {
+            matches = false;
+            for (const auto& w : wildcards)
+                matches = matches || wildcardMatches (e.name, w, caseSensitive ? Fold::none : Fold::full);
+        }
+        if (matches && (what & File::ignoreHiddenFiles) != 0) matches = ! e.hidden;
+        if (matches && ! each ({ full, e.directory, e.hidden, e.size, e.modified })) return false;
+        if (into)
+        {
+            const bool more = walkIn (full, what, recursive, wildcard, wildcards, follow, known, above, each);
+            if (follow == File::FollowSymlinks::yes) above.pop_back();
+            if (! more) return false;
+        }
+    }
+    return true;
 }
 } // namespace
 
@@ -1355,6 +1413,71 @@ std::vector<File> File::findChildFiles (int what, bool recursive, const String& 
 int File::getNumberOfChildFiles (int what, const String& wildcard) const
 {
     return (int) findChildFiles (what, false, wildcard).size();
+}
+
+void File::findChildFiles (int what, bool recursive, const String& wildcard, FollowSymlinks follow,
+                           const std::function<bool (const Found&)>& each) const
+{
+    std::vector<String> wildcards;
+    for (auto& w : tokens (wildcard, ";,", "\"'"))
+        if (auto t = w.trim(); t.isNotEmpty()) wildcards.push_back (t);
+    std::set<File> known;
+    if (follow == FollowSymlinks::noCycles) known.insert (*this);
+    std::vector<std::string> above;
+    if (follow == FollowSymlinks::yes && recursive)
+    {
+        std::error_code ec;
+        const auto real = std::filesystem::weakly_canonical (toPath(), ec).u8string();
+        if (! ec) above.push_back (std::string (real.begin(), real.end()));
+    }
+    walkIn (*this, what, recursive, wildcard, wildcards, follow, known, above, each);
+}
+
+File File::getLinkedTarget() const
+{
+   #if defined (_WIN32)
+    // JUCE's: the system's final path to it, its "\\?\" taken off; a whole path, or itself.
+    String path;
+    HANDLE h = CreateFileW (wide ("\\\\?\\" + fullPath).c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr,
+                            OPEN_EXISTING, FILE_FLAG_BACKUP_SEMANTICS, nullptr);
+    if (h != INVALID_HANDLE_VALUE)
+    {
+        if (const auto need = GetFinalPathNameByHandleW (h, nullptr, 0, 0); need != 0)
+        {
+            std::vector<wchar_t> buffer (need + 2, 0);
+            if (GetFinalPathNameByHandleW (h, buffer.data(), need, 0) > 0) path = fromWide (buffer.data());
+        }
+        CloseHandle (h);
+    }
+    if (path.startsWith ("\\\\?\\")) path = path.substring (4);
+    if (path.isNotEmpty() && isAbsolutePath (path)) return File (path);
+    return *this;
+   #else
+    if (! isSymbolicLink()) return *this;
+    // JUCE's: the link's own text (readlink), taken from the link's folder.
+    std::vector<char> buffer (8194);
+    const auto n = readlink (fullPath.toRawUTF8(), buffer.data(), buffer.size() - 2);
+    return getSiblingFile (String (std::string (buffer.data(), (size_t) std::max<ssize_t> (0, n))));
+   #endif
+}
+
+//==============================================================================
+std::vector<File> File::findFileSystemRoots()
+{
+   #if defined (_WIN32)
+    // JUCE's: each drive Windows lists ("C:\\"), sorted with case ignored.
+    wchar_t buffer[2048] = {};
+    GetLogicalDriveStringsW (2048, buffer);
+    std::vector<String> roots;
+    for (const wchar_t* n = buffer; *n != 0; n += wcslen (n) + 1)
+        roots.push_back (fromWide (n));
+    sort (roots, true);
+    std::vector<File> out;
+    for (auto& r : roots) out.push_back (File (r));
+    return out;
+   #else
+    return { File ("/") };
+   #endif
 }
 
 //==============================================================================
