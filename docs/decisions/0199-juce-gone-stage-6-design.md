@@ -468,3 +468,8 @@ switch, as the window's and the audio files' do.
   **The musician's choice: the UAT comes before layer 7** (which removes
   JUCE's fetch and every `KALIBRE_JUCE_*` way back). Layer 6 is finished
   first, then the work stops for the UAT.
+- Layer 6 finished (16 December), Build 892 green on all three. The UAT
+  on the Mac (docs/uat/2026-12-16/): most rows work; before layer 7, the
+  fixes it lists, first plug-ins' panels blank in the rack with Kalibre's
+  own windows (`KALIBRE_JUCE_WINDOWS` draws them) and a crash on quitting
+  with a plug-in's panel in the rack (both ways). Layer 7 waits for them.

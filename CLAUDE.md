@@ -108,8 +108,12 @@ for it (the musician will wait for layer 6 to be finished, 15 December).
 Build 890 passed on all three. On 16 December layer 6 was finished:
 piece 7's app and tools on kf (the library scan on kf's own walk, JUCE's
 rule for links; what's left of JUCE's text and files in the app is at
-JUCE parts still there). Next is layer 6's CI run, then the work stops
-for the musician's UAT; the session record's "Left, in order" says so.
+JUCE parts still there). Layer 6's CI run, Build 892, passed on all
+three; the UAT followed on the Mac the same day
+([`docs/uat/2026-12-16/`](docs/uat/2026-12-16/README.md)): most of it
+works, and its fix list (plug-ins' panels blank in the rack with
+Kalibre's own windows, a crash on quitting with one shown, and the rest)
+comes before layer 7; the session record's "Left, in order" says so.
 Build 890's Mac menu bar held only the Kalibre menu (fixed, ee5b3ca; a
 fixed app of 890's code is in `../Kalibre-890-menus`, removed once the
 musician is on layer 6's CI build).
