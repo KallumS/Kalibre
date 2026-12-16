@@ -6,7 +6,7 @@
 // JUCE's VST3 wrapper's EventHandler).
 #include "Core.h"
 
-#include <condition_variable>
+#include <chrono>
 #include <deque>
 #include <mutex>
 
@@ -111,25 +111,33 @@ namespace
 struct Loop
 {
     std::mutex lock;
-    std::condition_variable wake;
     std::deque<std::function<void()>> jobs;
     std::thread::id id;
     std::thread::id own;
     bool hostDriven = false;
     int pipeEnds[2] { -1, -1 };
+    // As JUCE's MessageThread::run: a job if one's waiting, else a millisecond's sleep, so a job
+    // asked for in a block runs after it, not inside it (Build 895: the LV2's message came a block early).
     std::thread thread { [this]
     {
-        std::unique_lock<std::mutex> l (lock);
-        own = id = std::this_thread::get_id();
+        {
+            std::lock_guard<std::mutex> g (lock);
+            own = id = std::this_thread::get_id();
+        }
         for (;;)
         {
-            wake.wait (l, [this] { return ! hostDriven && ! jobs.empty(); });
-            id = own;
-            auto job = std::move (jobs.front());
-            jobs.pop_front();
-            l.unlock();
-            job();
-            l.lock();
+            std::function<void()> job;
+            {
+                std::lock_guard<std::mutex> g (lock);
+                if (! hostDriven && ! jobs.empty())
+                {
+                    id = own;
+                    job = std::move (jobs.front());
+                    jobs.pop_front();
+                }
+            }
+            if (job) job();
+            else std::this_thread::sleep_for (std::chrono::milliseconds (1));
         }
     } };
     Loop()
@@ -164,7 +172,6 @@ void later (std::function<void()> job)
         host = l.hostDriven;
     }
     if (host) l.tell();
-    else l.wake.notify_one();
 }
 
 int laterFd() { return loop().pipeEnds[0]; }
@@ -176,8 +183,7 @@ void hostLoopAttached (bool attached)
         l.hostDriven = attached;
         if (attached) l.id = std::this_thread::get_id();
     }
-    if (attached) l.tell();     // jobs already waiting go to the host's thread now
-    else l.wake.notify_one();   // none left: the plug-in's own thread again
+    if (attached) l.tell();     // jobs already waiting go to the host's thread now (none left: the plug-in's own again)
 }
 void runLaterJobs()
 {

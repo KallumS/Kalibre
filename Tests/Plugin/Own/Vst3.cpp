@@ -50,6 +50,13 @@ namespace Steinberg
 {
 DEF_CLASS_IID (IPlugView)
 DEF_CLASS_IID (IPlugViewContentScaleSupport)
+#if ! defined (__APPLE__) && ! defined (_WIN32)
+namespace Linux   // the host's run loop's (RunLoopLinux.h): without them the plug-in doesn't load (Build 895)
+{
+DEF_CLASS_IID (IEventHandler)
+DEF_CLASS_IID (IRunLoop)
+}
+#endif
 }
 
 #if defined (__APPLE__) || defined (__linux__)

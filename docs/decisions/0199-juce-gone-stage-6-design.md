@@ -646,7 +646,15 @@ switch, as the window's and the audio files' do.
   Both now as JUCE's (the version from CMake into the code, Info.plists
   and `moduleinfo.json`; `RunLoopLinux.h`), and the comparison's little
   host gives a run loop on Linux and marks any call from another thread,
-  so the comparison itself would show it.
+  so the comparison itself would show it. Build 895 then passed on
+  Windows; its Mac job was cancelled by GitHub part-way (no step failed),
+  and on Linux it found three more, past where 894 had crashed: the VST3
+  didn't load (the run loop's interface IDs weren't defined in it), the
+  LV2's window kept its size when the host's scale changed with no resize
+  feature given (JUCE's scale manager sizes its window itself), and the
+  LV2's message from note 126 came out a block early (JUCE's message
+  thread in a plug-in waits a millisecond between looks; the own one woke
+  at once). All three now as JUCE's.
 - Layer 7, piece 5a (16 December): the MIDI and sound types as kf's,
   each listed beside JUCE's for the same inputs and held to it:
   `kf::midi::Message` (MidiMessage.*: every maker and question on every

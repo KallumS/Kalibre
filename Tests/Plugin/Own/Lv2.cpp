@@ -483,6 +483,14 @@ struct Ui
     }
     int toHost (int v) const { return roundToInt ((double) v * (double) plugin.scale.platform()); }
 
+    // The scale changed: the view is made its size at the new one whether or not the host can
+    // be asked (JUCE's scale manager sizes its window itself; Build 895, Linux, no resize given).
+    void scaleChanged()
+    {
+        if (view != nullptr) view->setSize (physical (width), physical (height));
+        askForSize();
+    }
+
     // JUCE's requestResize: the host asked for its size, in the host's units.
     void askForSize()
     {
@@ -537,7 +545,7 @@ void Instance::setHostScale (float s)
     const auto before = scale.get();
     scale.host = s;
     if (approximatelyEqual (scale.get(), before)) return;
-    for (auto* w : std::vector<Ui*> (windows)) w->askForSize();
+    for (auto* w : std::vector<Ui*> (windows)) w->scaleChanged();
 }
 
 // JUCE's turtle_recall: the bundle's files written beside the library.
