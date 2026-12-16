@@ -5,6 +5,7 @@
 // on its own system and kept in a class of its own, so it's ported here, line
 // for line on JUCE's own File and String: that's the answer wanted.
 #include "Check.h"
+#include "BuiltFor.h"   // KF_MAC, KF_WINDOWS, KF_LINUX (0199 layer 7)
 #include "OwnTypes.h"
 #include "UiJuce.h"
 
@@ -29,7 +30,7 @@ struct PanelSwitch
     ~PanelSwitch() { set (had ? was.c_str() : nullptr); }
     void set (const char* value)
     {
-       #if JUCE_WINDOWS
+       #if KF_WINDOWS
         _putenv_s (name, value != nullptr ? value : "");
        #else
         if (value != nullptr) ::setenv (name, value, 1);
@@ -271,7 +272,7 @@ String saidChosen (const P::Chosen& c)
     return a.joinIntoString (" | ");
 }
 
-#if ! JUCE_WINDOWS
+#if ! KF_WINDOWS
 // Waits for a program's answer (a few seconds at most).
 bool waitFor (const bool& answered, int ms = 5000)
 {
@@ -392,7 +393,7 @@ TEST ("stage 6 (0199, layer 5): on Linux an Open or Save panel is kdialog or zen
             else tokens.add (result);
             for (auto& token : tokens)
             {
-               #if JUCE_WINDOWS
+               #if KF_WINDOWS
                 theirs.add (File::getCurrentWorkingDirectory().getChildFile (token));   // a Windows path as a URL isn't Linux's question
                #else
                 const URL url (File::getCurrentWorkingDirectory().getChildFile (token));
@@ -405,7 +406,7 @@ TEST ("stage 6 (0199, layer 5): on Linux an Open or Save panel is kdialog or zen
         CHECK_EQ (saidChosen (uikf::linuxPanelChosen (printed.output, c)), wanted.joinIntoString (" | "));
     }
 
-   #if ! JUCE_WINDOWS
+   #if ! KF_WINDOWS
     // A program run as a panel is (a shell standing in for zenity): apart from the
     // message thread, in its folder, with WINDOWID, its answer read; killed when closed.
     {

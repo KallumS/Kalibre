@@ -1,4 +1,5 @@
 #include "Maths.h"
+#include "BuiltFor.h"   // KF_MAC, KF_WINDOWS, KF_LINUX (0199 layer 7)
 #include "Theme.h"
 
 #include <unordered_map>
@@ -8,9 +9,9 @@
 #include "PluginClip.h"
 #include "PluginWindow.h"
 #include "Window.h"
-#if JUCE_MAC
+#if KF_MAC
  #include "WindowMac.h"
-#elif JUCE_WINDOWS
+#elif KF_WINDOWS
  #include "WindowWin.h"
 #elif KF_HAS_OWN_WINDOW_LINUX
  #include "WindowLinux.h"
@@ -442,9 +443,9 @@ LookAndFeel::LookAndFeel()
         [] { return juce::Component::getCurrentlyModalComponent() != nullptr || uikf::filePanelOpen(); },
         []
         {
-           #if JUCE_MAC
+           #if KF_MAC
             if (uikf::filePanelOpen()) { uikf::frontMacPanel(); return; }   // the Mac's own Open or Save panel (0199 layer 5)
-           #elif JUCE_WINDOWS
+           #elif KF_WINDOWS
             if (uikf::filePanelOpen()) { uikf::frontWinPanel(); return; }   // Windows' own (0199 layer 5)
            #endif
             if (auto* modal = juce::Component::getCurrentlyModalComponent())
@@ -461,9 +462,9 @@ LookAndFeel::LookAndFeel()
                 if (comp->keyPressed (key)) return true;
             return true;   // used either way: the windows it's held back from don't get it
         } });
-   #if JUCE_MAC
+   #if KF_MAC
     kf::ui::MacWindow::setMenuShower (menus);
-   #elif JUCE_WINDOWS
+   #elif KF_WINDOWS
     kf::ui::WindowsWindow::setMenuShower (menus);
    #elif KF_HAS_OWN_WINDOW_LINUX
     kf::ui::LinuxWindow::setMenuShower (menus);

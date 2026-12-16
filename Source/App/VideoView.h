@@ -13,6 +13,7 @@
 */
 
 #pragma once
+#include "BuiltFor.h"   // KF_MAC, KF_WINDOWS, KF_LINUX (0199 layer 7)
 
 #include "Controller.h"
 #include "Messages.h"
@@ -21,10 +22,10 @@
 
 #include "Video.h"
 
-#if JUCE_MAC
+#if KF_MAC
  #define KALIBRE_VIDEO 1
  #define KALIBRE_JUCE_VIDEO 0   // Kalibre's own (kf::ui::Video, 0199 layer 6)
-#elif JUCE_WINDOWS
+#elif KF_WINDOWS
  #define KALIBRE_VIDEO 1
  #define KALIBRE_JUCE_VIDEO 1   // JUCE's video component, for now
  #include <juce_video/juce_video.h>

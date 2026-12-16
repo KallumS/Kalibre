@@ -6,6 +6,7 @@
 // turned upside down and added to the other, must leave exact silence, for
 // the synth alone and for a whole song with heavy automation and modulation.
 #include "Check.h"
+#include "BuiltFor.h"   // KF_MAC, KF_WINDOWS, KF_LINUX (0199 layer 7)
 #include "Controller.h"
 #include "Theme.h"
 #include "TopBar.h"
@@ -709,7 +710,7 @@ TEST ("plug-ins apart: a block with automation goes to the helper in one call, c
 // workgroup belongs to one process); here the default output's, as nothing plays.
 TEST ("plug-ins apart: on the Mac, a helper's playing thread joins Kalibre's audio workgroup")
 {
-   #if JUCE_MAC
+   #if KF_MAC
     const auto device = apartworkgroup::defaultOutputDevice();
     if (device.isEmpty()) { std::printf ("  (no audio output here: no workgroup to join)\n"); return; }
     apartworkgroup::setDevice (device);
@@ -975,7 +976,7 @@ TEST ("plug-ins apart: last touched and MIDI learn: a knob turned on a plug-in a
     }
 }
 
-#if JUCE_MAC
+#if KF_MAC
 TEST ("plug-ins apart: a file dropped on a plug-in's own window (Kontakt's .nki, 0190) reaches it in its helper, as in Kalibre")
 {
     const auto file = File::getSpecialLocation (File::tempDirectory).getChildFile ("KalibreTests").getChildFile ("Dropped Patch.nki");

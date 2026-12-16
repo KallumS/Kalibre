@@ -1,4 +1,5 @@
 #include "Clock.h"
+#include "BuiltFor.h"   // KF_MAC, KF_WINDOWS, KF_LINUX (0199 layer 7)
 #include "Maths.h"
 #include "DeviceRack.h"
 #include "UiJuce.h"
@@ -326,7 +327,7 @@ public:
             size = uikf::toKfInt (editor->getBounds().withZeroOrigin());   // what it took: some keep to sizes of their own
         }
         else if (uikf::toKfInt (editor->getBounds().withZeroOrigin()) != natural) editor->setBounds (uikf::toJuce (natural));
-       #if JUCE_WINDOWS
+       #if KF_WINDOWS
         // Windows can't shrink another program's window as the Mac does (0129): a VST3 that
         // can draw itself smaller is asked to, as Windows hosts do; one that can't is clipped.
         if (! ours && isVst3())
@@ -344,7 +345,7 @@ public:
         editor->setTopLeftPosition (0, 0);
         if (size.isEmpty()) size = natural;
         fitted = { size, kf::smallest (1.0f, (float) box.getWidth() / (float) size.getWidth(), (float) box.getHeight() / (float) size.getHeight()) };
-       #if JUCE_LINUX
+       #if KF_LINUX
         // On Linux a plug-in's own window is an X window, which nothing can scale (0139):
         // shown at its size, the part that fits (PluginClipLinux cuts it to the panel).
         // Asking a VST3 to draw smaller, as on Windows, sent one shrinking towards nothing.

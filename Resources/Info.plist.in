@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- Kalibre.app's Info.plist (0199 layer 7, piece 2): written by Kalibre's own
+     CMake (cmake/App.cmake), key for key what JUCE's juce_add_gui_app wrote. -->
+<plist version="1.0">
+  <dict>
+    <key>LSMinimumSystemVersion</key>
+    <string>12.0</string>
+    <key>NSHighResolutionCapable</key>
+    <true/>
+    <key>NSMicrophoneUsageDescription</key>
+    <string>Kalibre records from your audio interface.</string>
+    <key>CFBundleExecutable</key>
+    <string>Kalibre</string>
+    <key>CFBundleIconFile</key>
+    <string>AppIcon.icns</string>
+    <key>CFBundleIdentifier</key>
+    <string>com.kallumshah.kalibre</string>
+    <key>CFBundleName</key>
+    <string>Kalibre</string>
+    <key>CFBundleDisplayName</key>
+    <string>Kalibre</string>
+    <key>CFBundlePackageType</key>
+    <string>APPL</string>
+    <key>CFBundleSignature</key>
+    <string>????</string>
+    <key>CFBundleShortVersionString</key>
+    <string>@KALIBRE_PLIST_VERSION@</string>
+    <key>CFBundleVersion</key>
+    <string>@KALIBRE_PLIST_VERSION@</string>
+    <key>NSHumanReadableCopyright</key>
+    <string></string>
+    <key>CFBundleDocumentTypes</key>
+    <array>
+      <dict>
+        <key>CFBundleTypeExtensions</key>
+        <array>
+          <string>kalibre</string>
+        </array>
+        <key>CFBundleTypeName</key>
+        <string>kalibre</string>
+        <key>CFBundleTypeRole</key>
+        <string>Editor</string>
+        <key>CFBundleTypeIconFile</key>
+        <string>AppIcon</string>
+        <key>NSPersistentStoreTypeKey</key>
+        <string>XML</string>
+        <key>LSHandlerRank</key>
+        <string>Default</string>
+      </dict>
+    </array>
+  </dict>
+</plist>

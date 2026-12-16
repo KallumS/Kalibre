@@ -5,6 +5,7 @@
 // every answer is JUCE's own and the sound nulls against it; on the Mac the
 // answers JUCE's rules give, worked out here.
 #include "Check.h"
+#include "BuiltFor.h"   // KF_MAC, KF_WINDOWS, KF_LINUX (0199 layer 7)
 #include "LadspaHost.h"
 #include "OwnPlugins.h"
 
@@ -21,7 +22,7 @@ namespace
 constexpr double rate = 48000;
 constexpr int block = 256;
 constexpr bool juceHostsLadspa =
-   #if JUCE_LINUX && JUCE_PLUGINHOST_LADSPA
+   #if KF_LINUX && JUCE_PLUGINHOST_LADSPA
     true;
    #else
     false;
@@ -39,7 +40,7 @@ std::unique_ptr<juce::AudioPluginInstance> byKalibre (int index)
     return p;
 }
 
-#if JUCE_LINUX && JUCE_PLUGINHOST_LADSPA
+#if KF_LINUX && JUCE_PLUGINHOST_LADSPA
 juce::OwnedArray<juce::PluginDescription> juceFound()
 {
     juce::LADSPAPluginFormat format;
@@ -132,7 +133,7 @@ TEST ("own LADSPA (0199, layer 4): the test library is found and described as JU
     CHECK (! ladspa::mightBe (folder));
     CHECK (ladspa::stillExists (found[0]));
     CHECK (! ladspa::needsRescanning (found[0]));
-   #if JUCE_LINUX && JUCE_PLUGINHOST_LADSPA
+   #if KF_LINUX && JUCE_PLUGINHOST_LADSPA
     const auto theirs = juceFound();
     CHECK_EQ (theirs.size(), 3);
     for (int i = 0; i < juce::jmin (3, theirs.size()); ++i)
@@ -220,7 +221,7 @@ TEST ("own LADSPA (0199, layer 4): its parameters, their words and defaults, pro
     CHECK_EQ (tone->getName(), juce::File (KALIBRE_TEST_LADSPA).getFileNameWithoutExtension());
     tone->releaseResources();
 
-   #if JUCE_LINUX && JUCE_PLUGINHOST_LADSPA
+   #if KF_LINUX && JUCE_PLUGINHOST_LADSPA
     for (int i = 0; i < 3; ++i)
     {
         auto a = byJuce (i), b = byKalibre (i);
@@ -301,7 +302,7 @@ TEST ("own LADSPA (0199, layer 4): each plug-in plays as through JUCE's hosting,
     CHECK (loudest > 0.2f);
     CHECK (*std::min_element (g.begin(), g.end()) < -0.2f);
 
-   #if JUCE_LINUX && JUCE_PLUGINHOST_LADSPA
+   #if KF_LINUX && JUCE_PLUGINHOST_LADSPA
     // Against JUCE's: the very same samples, each plug-in, its knobs as they start and moved.
     for (int i = 0; i < 3; ++i)
         for (const bool moved : { false, true })

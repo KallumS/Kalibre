@@ -1,13 +1,14 @@
 #include "Maths.h"
+#include "BuiltFor.h"   // KF_MAC, KF_WINDOWS, KF_LINUX (0199 layer 7)
 #include "SettingsWindow.h"
 
 #include "DrawJuce.h"
 #include "Theme.h"
 #include "UiJuce.h"
 #include "Window.h"
-#if JUCE_MAC
+#if KF_MAC
  #include "WindowMac.h"
-#elif JUCE_WINDOWS
+#elif KF_WINDOWS
  #include "WindowWin.h"
 #elif KF_HAS_OWN_WINDOW_LINUX
  #include "WindowLinux.h"
@@ -19,9 +20,9 @@
 namespace kal
 {
 
-#if JUCE_MAC
+#if KF_MAC
 using OwnSystemWindow = kf::ui::MacWindow;
-#elif JUCE_WINDOWS
+#elif KF_WINDOWS
 using OwnSystemWindow = kf::ui::WindowsWindow;
 #elif KF_HAS_OWN_WINDOW_LINUX
 using OwnSystemWindow = kf::ui::LinuxWindow;
@@ -131,7 +132,7 @@ struct ByJuce : public SettingsWindow::Shown
     mutable JuceShown window;
 };
 
-#if JUCE_MAC || JUCE_WINDOWS || KF_HAS_OWN_WINDOW_LINUX
+#if KF_MAC || KF_WINDOWS || KF_HAS_OWN_WINDOW_LINUX
 // Kalibre's own (0197 layer 7).
 struct ByKalibre : public SettingsWindow::Shown
 {
@@ -144,7 +145,7 @@ struct ByKalibre : public SettingsWindow::Shown
         o.closable = kind.closable;
         o.inFront = kind.inFront;
         o.smallest = { (float) minW, (float) minH };
-       #if JUCE_MAC
+       #if KF_MAC
         o.minimisable = false;   // as JUCE's DocumentWindow with only its close button
        #endif
         return o;
@@ -182,7 +183,7 @@ bool SettingsWindow::juceWindows()
 {
     const char* v = std::getenv ("KALIBRE_JUCE_WINDOWS");
     if (v != nullptr && std::strcmp (v, "on") == 0) return true;
-   #if JUCE_MAC || JUCE_WINDOWS || KF_HAS_OWN_WINDOW_LINUX
+   #if KF_MAC || KF_WINDOWS || KF_HAS_OWN_WINDOW_LINUX
     return false;
    #else
     return true;   // a system with no window of Kalibre's own yet
@@ -194,11 +195,11 @@ SettingsWindow::SettingsWindow (const kf::String& title, std::unique_ptr<kf::ui:
     : name (title), view (std::move (content)), ground (std::make_unique<Ground> (*view)), madeAs (kind)
 {
     ground->describe (kf::ui::Role::none, kf::String (title.toStdString()));
-   #if JUCE_MAC || JUCE_WINDOWS || KF_HAS_OWN_WINDOW_LINUX
+   #if KF_MAC || KF_WINDOWS || KF_HAS_OWN_WINDOW_LINUX
     if (! juceWindows())
     {
         auto own = std::make_unique<ByKalibre> (title, *ground, width, height, minWidth, minHeight, kind);
-       #if KF_HAS_OWN_WINDOW_LINUX && ! JUCE_MAC && ! JUCE_WINDOWS
+       #if KF_HAS_OWN_WINDOW_LINUX && ! KF_MAC && ! KF_WINDOWS
         if (own->window.isConnected())
        #endif
             shown = std::move (own);

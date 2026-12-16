@@ -4,6 +4,7 @@
 // and taken away), read by both, the same answer; a device's state in JUCE's binary wrapper and
 // as a ValueTree's bytes, cut short anywhere, read the same. Nothing written to disk.
 #include "Base64.h"
+#include "BuiltFor.h"   // KF_MAC, KF_WINDOWS, KF_LINUX (0199 layer 7)
 #include "Check.h"
 #include "Json.h"
 #include "Tree.h"
@@ -429,7 +430,7 @@ void compareJsonParsed (const std::string& text, const char* what)
     else
     {
         const auto a = bytesOf (juce::JSON::toString (jv)), b = bytesOf (kf::json::toString (kv));
-       #if JUCE_WINDOWS
+       #if KF_WINDOWS
         if (a != b && minusBeforeNonDigit (text)) { ++unsignedOnWindows; return; }
        #endif
         same (a == b, what, a, b);
@@ -437,7 +438,7 @@ void compareJsonParsed (const std::string& text, const char* what)
     const auto ja = juce::JSON::fromString (juce::String::fromUTF8 (text.data(), (int) text.size()));
     const auto ka = kf::json::fromString (kf::String (text));
     const auto a = bytesOf (juce::JSON::toString (ja, true)), b = bytesOf (kf::json::toString (ka, true));
-   #if JUCE_WINDOWS
+   #if KF_WINDOWS
     if (a != b && minusBeforeNonDigit (text)) { ++unsignedOnWindows; return; }
    #endif
     if (a != b && failures < 20)   // the text read, its bytes shown, so a difference on another system can be tried here

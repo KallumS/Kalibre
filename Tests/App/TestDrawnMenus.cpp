@@ -12,6 +12,7 @@
 // with the pointer over a menu and the program in front is held against
 // JUCE's rules on Kalibre's alone, its questions answered by the test.
 #include "Check.h"
+#include "BuiltFor.h"   // KF_MAC, KF_WINDOWS, KF_LINUX (0199 layer 7)
 #include "UiJuce.h"
 #include "Theme.h"
 #include "DrawnMenu.h"
@@ -40,7 +41,7 @@ struct Switch
     ~Switch() { set (had ? was.c_str() : nullptr); }
     void set (const char* value)
     {
-       #if JUCE_WINDOWS
+       #if KF_WINDOWS
         _putenv_s (name, value != nullptr ? value : "");
        #else
         if (value != nullptr) ::setenv (name, value, 1);
@@ -407,7 +408,7 @@ TEST ("stage 6 (0199, layer 5): Windows' and Linux's menus are Kalibre's own, dr
     {
         Switch theirs ("KALIBRE_JUCE_MENUS", nullptr), own ("KALIBRE_OWN_MENUS", nullptr), drawn ("KALIBRE_DRAWN_MENUS", nullptr);
         CHECK (uikf::ownMenus());
-       #if JUCE_MAC
+       #if KF_MAC
         CHECK (uikf::macMenusOn());
         CHECK (! uikf::drawnMenus());
         drawn.set ("on");

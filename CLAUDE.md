@@ -2,8 +2,9 @@
 
 A DAW for Apple silicon Macs, Windows PCs and Linux (JUCE 9, C++20),
 everything in one window. One branch, `main`, holds all three (0137, 0139):
-what's only one system's is behind `JUCE_MAC`, `JUCE_WINDOWS` or
-`JUCE_LINUX`, and CI builds and tests each.
+what's only one system's is behind `KF_MAC`, `KF_WINDOWS` or
+`KF_LINUX` (`Source/Framework/BuiltFor.h`; JUCE's `JUCE_MAC` and the rest
+until 0199's layer 7), and CI builds and tests each.
 Built for one musician, who is not a developer: explain in plain words, show
 renders of what changed, and make sure every change reaches them as the CI's
 `.dmg` (Actions > Build > Kalibre-macOS), on Windows its `.zip`

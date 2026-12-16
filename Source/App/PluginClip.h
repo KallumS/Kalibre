@@ -15,6 +15,7 @@
 */
 
 #pragma once
+#include "BuiltFor.h"   // KF_MAC, KF_WINDOWS, KF_LINUX (0199 layer 7)
 
 #include <juce_gui_basics/juce_gui_basics.h>
 
@@ -91,7 +92,7 @@ std::optional<SwipeArea> swipeAreaOf (juce::Component&);
 // window or in Kalibre's own (0197 layer 7).
 std::shared_ptr<void> watchNativeSwipes (std::function<std::optional<SwipeArea>()> area, std::function<bool (float)> moved);
 
-#if JUCE_LINUX
+#if KF_LINUX
 // X's errors (a plug-in's window gone, a size it can't take) noted and passed
 // over: X's own handler ends the program (0139). Set as Kalibre starts, and
 // again before Kalibre's own X calls, in case a plug-in left its own in place.

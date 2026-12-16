@@ -1,4 +1,5 @@
 #include "Clock.h"
+#include "BuiltFor.h"   // KF_MAC, KF_WINDOWS, KF_LINUX (0199 layer 7)
 #include "Maths.h"
 #include "ToolSession.h"
 #include "OwnTypes.h"
@@ -114,9 +115,9 @@ static int r_builtin (lua_State* L) { lua_pushstring (L, (kf::String (EMBEDDED) 
 
 static int r_getos (lua_State* L)
 {
-#if JUCE_MAC
+#if KF_MAC
     lua_pushstring (L, "macOS-arm64");
-#elif JUCE_WINDOWS
+#elif KF_WINDOWS
     lua_pushstring (L, "Win64");
 #else
     lua_pushstring (L, "Other");
@@ -530,7 +531,7 @@ void ToolSession::modifiers (const ModifierKeys& m)
 {
     use();
     auto& io = ImGui::GetIO();
-#if JUCE_MAC
+#if KF_MAC
     io.AddKeyEvent (ImGuiMod_Super, m.isCommandDown());
     io.AddKeyEvent (ImGuiMod_Ctrl, m.isCtrlDown());
 #else

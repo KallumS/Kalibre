@@ -1,4 +1,5 @@
 #include "Clock.h"
+#include "BuiltFor.h"   // KF_MAC, KF_WINDOWS, KF_LINUX (0199 layer 7)
 #include "Maths.h"
 #include "PluginPictures.h"
 #include "PluginViewEditor.h"
@@ -374,7 +375,7 @@ void Taker::shoot()
         // program's window there (it read its own, under it). X11 gives what's on the
         // screen, the helper's window in front, as it always did.
         Image img;
-       #if ! JUCE_LINUX
+       #if ! KF_LINUX
         if (auto* apart = dynamic_cast<PluginApartEditor*> (w.getContentComponent())) img = apart->picture();
        #endif
         if (img.isNull() || looksBlank (img)) img = grab (*w.getContentComponent());

@@ -34,6 +34,8 @@ judged against those five, and each has measures in the
 
 | Part | Page | Code | Status |
 | --- | --- | --- | --- |
+| Which system it's built for (stage 6) | [built-for.md](built-for.md) | `Source/Framework/BuiltFor.h` | Kalibre's own, no JUCE (0199, layer 7): `KF_MAC`, `KF_WINDOWS`, `KF_LINUX`, `KF_DEBUG`, JUCE's answers |
+| How the app is made (stage 6) | [app-build.md](app-build.md) | `cmake/App.cmake`, `Resources/Info.plist.in`, `Resources/Kalibre.rc.in` | Kalibre's own (0199, layer 7): the bundle, Info.plist, icon and Windows' resources as JUCE's app maker made them |
 | Folders: where Kalibre keeps its files | [folders.md](folders.md) | `Source/Framework/Folders.*` | Kalibre's own; JUCE only builds the path |
 | The benchmark | [benchmark.md](benchmark.md) | `tools/Bench.cpp` | Runs on CI for every build (0191) |
 | Plug-ins apart (stage 1) | [plugins-apart.md](plugins-apart.md) | `Source/Engine/PluginApart.*` | Designed (0192); layers 1 to 7 done (ARA apart, layer 7, 12 December); off unless `KALIBRE_PLUGINS_APART=all` |

@@ -3,6 +3,7 @@
 // The helper here is this test program, run again with --kalibre-scan; it
 // knows a "Fake" format whose plug-ins open, crash, hang or hold nothing.
 #include "Check.h"
+#include "BuiltFor.h"   // KF_MAC, KF_WINDOWS, KF_LINUX (0199 layer 7)
 #include "PluginManager.h"
 
 #include <cstdlib>
@@ -196,7 +197,7 @@ TEST ("plug-ins: one that crashes, hangs or holds nothing is turned off with its
 
     // Kalibre is still here, and found the two that open.
     CHECK_EQ (fakeTypes (pm), 2);
-   #if JUCE_MAC
+   #if KF_MAC
     // Apple's own Audio Units, scanned the same way, open: the helper works on the Mac.
     int apple = 0;
     for (auto& d : pm.known().getTypes()) apple += d.pluginFormatName == "AudioUnit" && d.manufacturerName == "Apple" ? 1 : 0;
@@ -212,7 +213,7 @@ TEST ("plug-ins: one that crashes, hangs or holds nothing is turned off with its
     const auto blocked = pm.blocked();
     CHECK_EQ (fakeBlocked (pm), size_t (3));
     if (auto* b = find (blocked, "fake:crash")) { CHECK (b->reason == PluginManager::Reason::Crashed);
-       #if JUCE_WINDOWS
+       #if KF_WINDOWS
         // abort() on Windows ends the process with an exception code: "it stopped itself (0xC0000409)".
         CHECK (b->detail.contains ("0xC") || b->detail.contains ("0x8"));
        #else
@@ -291,7 +292,7 @@ TEST ("plug-ins: one uninstalled since it was scanned leaves the list as Kalibre
     pm.turnOff ("Fake", "fake:ok:Shelved");
     CHECK_EQ (fakeTypes (pm), 2);
     CHECK_EQ (fakeBlocked (pm), size_t (2));
-   #if ! JUCE_WINDOWS
+   #if ! KF_WINDOWS
     // A plug-in on a drive that isn't plugged in now: away, not uninstalled.
     const String away = "/Volumes/Kalibre Test Drive Not Connected/Far Synth.vst3";
     kf::plugins::Description far = *pm.known().getTypeForFile ("fake:ok:Good Synth");
@@ -306,7 +307,7 @@ TEST ("plug-ins: one uninstalled since it was scanned leaves the list as Kalibre
     // Then Old Synth, Shelved (turned off by hand) and the one that crashed are uninstalled.
     fakeFiles() = { "fake:ok:Good Synth" };
     uninstalledFiles() = { "fake:ok:Old Synth", "fake:ok:Shelved", "fake:crash" };
-   #if ! JUCE_WINDOWS
+   #if ! KF_WINDOWS
     uninstalledFiles().add (away);   // its format can't find it, as the drive's away
    #endif
     {
@@ -321,7 +322,7 @@ TEST ("plug-ins: one uninstalled since it was scanned leaves the list as Kalibre
         CHECK (opened.known().getTypeForFile ("fake:ok:Good Synth") != nullptr);
         CHECK (opened.known().getTypeForFile ("fake:ok:Old Synth") == nullptr);
         CHECK_EQ (fakeBlocked (opened), size_t (0));
-       #if ! JUCE_WINDOWS
+       #if ! KF_WINDOWS
         CHECK (opened.known().getTypeForFile (own (away)) != nullptr);
        #endif
         CHECK (opened.forgetUninstalled().empty());

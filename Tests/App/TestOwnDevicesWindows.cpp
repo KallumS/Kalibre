@@ -4,9 +4,10 @@
 // virtual cable: what's played into "CABLE Input" comes back on "CABLE
 // Output"); on a machine with no sound device they say so and stop.
 #include "Check.h"
+#include "BuiltFor.h"   // KF_MAC, KF_WINDOWS, KF_LINUX (0199 layer 7)
 #include "OwnAudioDevice.h"
 
-#if JUCE_WINDOWS
+#if KF_WINDOWS
 #include <atomic>
 #include <cmath>
 #include <mutex>

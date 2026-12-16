@@ -1,6 +1,7 @@
 // Stage 6, JUCE gone (decision 0199): Kalibre's own parts by default, JUCE's
 // way behind a switch until each is deleted.
 #include "Check.h"
+#include "BuiltFor.h"   // KF_MAC, KF_WINDOWS, KF_LINUX (0199 layer 7)
 #include "OwnAudioDevice.h"
 #include "OwnMidi.h"
 
@@ -20,7 +21,7 @@ struct Switch
     ~Switch() { set (had ? was.c_str() : nullptr); }
     void set (const char* value)
     {
-       #if JUCE_WINDOWS
+       #if KF_WINDOWS
         _putenv_s (name, value != nullptr ? value : "");
        #else
         if (value != nullptr) ::setenv (name, value, 1);
@@ -70,11 +71,11 @@ TEST ("stage 6 (0199, layer 2): a menu Kalibre opens is Kalibre's own by default
             for (int i = 0; i < 40 && ! kal::uikf::menuOpen(); ++i) MessageManager::getInstance()->runDispatchLoopUntil (25);
         };
         int answered = -1;
-       #if JUCE_MAC || JUCE_WINDOWS || KF_HAS_OWN_WINDOW_LINUX
+       #if KF_MAC || KF_WINDOWS || KF_HAS_OWN_WINDOW_LINUX
         // Kalibre's own by default: the Mac's own there, drawn by Kalibre on Windows and
         // Linux (0199 layer 5; turned round with the musician's OK, 15 December).
         CHECK (kal::uikf::ownMenus());
-       #if JUCE_MAC
+       #if KF_MAC
         CHECK (kal::uikf::macMenusOn() || kal::uikf::drawnMenus());   // drawn when KALIBRE_DRAWN_MENUS=on
        #else
         CHECK (kal::uikf::drawnMenus());
@@ -171,7 +172,7 @@ TEST ("stage 6 (0199, layer 5): a question over Kalibre's own main window is ask
     LookAndFeel::setDefaultLookAndFeel (nullptr);
 }
 
-#if JUCE_MAC
+#if KF_MAC
 #include "Controls.h"
 
 TEST ("stage 6 (0199, layer 5): on the Mac an Open or Save panel is the Mac's own, set as JUCE's set it, with no JUCE; Kalibre's windows wait while it's open; held open in the tests and answered with what was chosen; KALIBRE_JUCE_FILE_PANELS=on brings JUCE's back")
@@ -248,7 +249,7 @@ TEST ("stage 6 (0199, layer 5): on the Mac an Open or Save panel is the Mac's ow
 }
 #endif
 
-#if JUCE_MAC
+#if KF_MAC
 #include "Controls.h"
 #include "WindowMac.h"
 
@@ -1554,7 +1555,7 @@ TEST ("stage 6 (0199, layer 3): the Multiband, Stereo Split and Container sound 
     // a little differently (CI's Mac, Windows and Linux, layer 3's run), with JUCE's as with
     // Kalibre's. There, the two tests above compare Kalibre's crossover and FFT with JUCE's
     // in the same program, which is what this one rests on.
-   #if JUCE_MAC && JUCE_DEBUG
+   #if KF_MAC && KF_DEBUG
     CHECK_EQ (fnv (text), (juce::uint64) 4395420263040138270ull);   // recorded with JUCE's
    #else
     std::printf ("  not this build's to check (recorded in the Mac's debug build): %s", text.toRawUTF8());
@@ -1887,7 +1888,7 @@ TEST ("stage 6 (0199, layer 4): Kalibre's own VST3 scan finds and describes plug
 
 TEST ("stage 6 (0199, layer 4): Kalibre's own Audio Unit scan finds and describes them as JUCE's: every one the Mac knows listed, and the test plug-in's and the Mac's own described, the same")
 {
-   #if JUCE_MAC
+   #if KF_MAC
     juce::PluginDescription registered;
     juce::String error;
    #ifdef KALIBRE_TEST_AU
@@ -1975,7 +1976,7 @@ TEST ("stage 6 (0199, layer 4): the plug-in manager scans with Kalibre's own VST
            #ifdef KALIBRE_TEST_VST3
             files.push_back ({ "VST3", KALIBRE_TEST_VST3 });
            #endif
-           #if JUCE_MAC
+           #if KF_MAC
             files.push_back ({ "AudioUnit", "AudioUnit:Effects/aufx,dely,appl" });
            #endif
             bool finished = false;
@@ -2502,7 +2503,7 @@ TEST ("stage 6 (0199, layer 6): Kalibre's own clock and dates give JUCE's: the s
     // 1900 to 2100; on Windows from 1970, as Windows' own local time (_localtime64_s,
     // JUCE's and Kalibre's alike) takes nothing earlier and ends the program when
     // given it (CI's Windows, Build 883; corrected 15 December, the test new).
-   #if JUCE_WINDOWS
+   #if KF_WINDOWS
     std::uniform_int_distribution<long long> when (0LL, 4'102'444'800'000LL);
    #else
     std::uniform_int_distribution<long long> when (-2'208'988'800'000LL, 4'102'444'800'000LL);
@@ -2587,7 +2588,7 @@ TEST ("stage 6 (0199, layer 6): Kalibre's own computer details give JUCE's words
     std::printf ("    %s, %s, %d processors, %d cores\n", kf::system::operatingSystemName().toRawUTF8(),
                  kf::system::cpuModel().toRawUTF8(), kf::system::numCpus(), kf::system::numPhysicalCpus());
 
-   #if JUCE_WINDOWS
+   #if KF_WINDOWS
     // Set as Unicode: _putenv_s takes its text in the system's code page, not UTF-8 (Build 885:
     // both JUCE's and kf's read back what it had made of the bytes).
     _wputenv_s (L"KALIBRE_SYSTEM_TEST_SET", L"caf\u00e9 \u266b");
@@ -2603,7 +2604,7 @@ TEST ("stage 6 (0199, layer 6): Kalibre's own computer details give JUCE's words
 }
 
 #include "DrawJuce.h"
-#if JUCE_MAC
+#if KF_MAC
  #include "DrawMac.h"
 #endif
 
@@ -2639,7 +2640,7 @@ TEST ("stage 6 (0199, layer 4): a font of Kalibre's own can name its typeface, a
     CHECK (same (ours, juces));
     CHECK (! same (ours, plain));
 
-   #if JUCE_MAC
+   #if KF_MAC
     // The Mac's own drawing measures it in that face: monospaced, every letter as wide.
     auto& m = kf::draw::macMeasurer();
     CHECK (std::abs (m.layOut ("iiii", named).width - m.layOut ("MMMM", named).width) < 0.01f);
@@ -3026,4 +3027,44 @@ TEST ("stage 6 (0199, layer 5): Kalibre's own path of lines is JUCE's: each move
     CHECK_EQ (differ, 0);
     // A stroke made as JUCE's PathStrokeType is.
     CHECK (kf::draw::Stroke (1.5f) == (kf::draw::Stroke { 1.5f, kf::draw::Stroke::Joint::Mitered, kf::draw::Stroke::End::Butt }));
+}
+
+// Layer 7, piece 2: Kalibre's own names for the system it's built for, in place of
+// JUCE's (Platform.h), each as JUCE's juce_TargetPlatform.h decides it.
+TEST ("stage 6 (0199, layer 7): kf's names for the system and a debug build are JUCE's")
+{
+   #ifndef JUCE_MAC
+    #define KF_TEST_JUCE_MAC 0
+   #else
+    #define KF_TEST_JUCE_MAC JUCE_MAC
+   #endif
+   #ifndef JUCE_WINDOWS
+    #define KF_TEST_JUCE_WINDOWS 0
+   #else
+    #define KF_TEST_JUCE_WINDOWS JUCE_WINDOWS
+   #endif
+   #ifndef JUCE_LINUX
+    #define KF_TEST_JUCE_LINUX 0
+   #else
+    #define KF_TEST_JUCE_LINUX JUCE_LINUX
+   #endif
+   #ifndef JUCE_BSD
+    #define KF_TEST_JUCE_BSD 0
+   #else
+    #define KF_TEST_JUCE_BSD JUCE_BSD
+   #endif
+   #ifndef JUCE_DEBUG
+    #define KF_TEST_JUCE_DEBUG 0
+   #else
+    #define KF_TEST_JUCE_DEBUG JUCE_DEBUG
+   #endif
+    std::printf ("    Mac %d %d, Windows %d %d, Linux %d %d, BSD %d %d, debug %d %d (kf's, JUCE's)\n",
+                 KF_MAC, KF_TEST_JUCE_MAC, KF_WINDOWS, KF_TEST_JUCE_WINDOWS, KF_LINUX, KF_TEST_JUCE_LINUX,
+                 KF_BSD, KF_TEST_JUCE_BSD, KF_DEBUG, KF_TEST_JUCE_DEBUG);
+    CHECK_EQ (KF_MAC, KF_TEST_JUCE_MAC);
+    CHECK_EQ (KF_WINDOWS, KF_TEST_JUCE_WINDOWS);
+    CHECK_EQ (KF_LINUX, KF_TEST_JUCE_LINUX);
+    CHECK_EQ (KF_BSD, KF_TEST_JUCE_BSD);
+    CHECK_EQ (KF_DEBUG, KF_TEST_JUCE_DEBUG);
+    CHECK_EQ (KF_MAC + KF_WINDOWS + KF_LINUX + KF_BSD, 1);
 }

@@ -1,4 +1,5 @@
 #include "Maths.h"
+#include "BuiltFor.h"   // KF_MAC, KF_WINDOWS, KF_LINUX (0199 layer 7)
 #include "BattlePass.h"
 #include "SettingsWindow.h"
 #include "OwnTypes.h"
@@ -449,7 +450,7 @@ kf::File& BattlePass::resourceFolder()
 kf::File& BattlePass::reaperFolder()
 {
     static kf::File f = kf::File::getSpecialLocation (kf::File::userApplicationDataDirectory)
-                   #if JUCE_MAC
+                   #if KF_MAC
                        .getChildFile ("Application Support")
                    #endif
                        .getChildFile ("REAPER");

@@ -591,3 +591,17 @@ switch, as the window's and the audio files' do.
   JUCE's test-plug-in helper names its own VST3 copy (piece 4), and lilv,
   serd, sord and sratom are compiled by JUCE's LV2 hosting (piece 5).
   `tools/codec_names.py` reads the new copy and writes the same 1,018 names.
+- Layer 7, piece 2 (16 December): JUCE's system names (`JUCE_MAC`,
+  `JUCE_WINDOWS`, `JUCE_LINUX`, `JUCE_BSD`, `JUCE_DEBUG`) as Kalibre's own
+  (`KF_…`, `Source/Framework/BuiltFor.h`, docs/framework/built-for.md),
+  decided as JUCE's are, in 69 files by a script; a test holds each to
+  JUCE's on every system (it failed first with `KF_MAC` set wrong). And the
+  app made by Kalibre's own CMake (`kalibre_program`, docs/framework/app-build.md):
+  Kalibre.app's Info.plist from `Resources/Info.plist.in`, the same as JUCE's
+  key for key (compared as JSON), PkgInfo, the icon JUCE made kept as
+  `Resources/AppIcon.icns`; on Windows the icon (`Resources/Icon.ico`, made
+  from `Icon.png` by the Mac's `sips`, as JUCE's tool wouldn't run alone)
+  and version (`Resources/Kalibre.rc.in`, JUCE's `resources.rc`'s words);
+  the tests and tools plain programs, each where JUCE put it. JUCE's Open
+  Recent menu template is still copied from JUCE's tree until the menu bar
+  is Kalibre's (piece 7).

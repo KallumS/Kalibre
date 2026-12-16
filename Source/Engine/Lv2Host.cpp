@@ -1,4 +1,5 @@
 #include "Lv2Host.h"
+#include "BuiltFor.h"   // KF_MAC, KF_WINDOWS, KF_LINUX (0199 layer 7)
 #include "Lv2World.h"
 #include "Files.h"
 #include "System.h"
@@ -71,7 +72,7 @@ std::vector<kf::String> pathsIn (const kf::String& list)
 std::vector<kf::String> defaultLocations()
 {
     auto all = pathsIn (kf::system::environment ("LV2_PATH").replace (":", ";"));
-   #if JUCE_MAC
+   #if KF_MAC
     const kf::String usual = "~/Library/Audio/Plug-Ins/LV2;~/.lv2;/Library/Audio/Plug-Ins/LV2;/usr/local/lib/lv2;/usr/lib/lv2;";
    #else
     kf::String usual = "~/.lv2;/usr/local/lib/lv2;/usr/lib/lv2";

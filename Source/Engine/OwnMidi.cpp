@@ -1,17 +1,18 @@
 #include "Maths.h"
+#include "BuiltFor.h"   // KF_MAC, KF_WINDOWS, KF_LINUX (0199 layer 7)
 #include "OwnMidi.h"
 #include "Messages.h"
 #include "OwnAudioDevice.h"
 
-#if JUCE_MAC
+#if KF_MAC
  #include "CoreMidi.h"
  #define KAL_OWN_MIDI 1
 namespace md = kf::coremidi;
-#elif JUCE_WINDOWS
+#elif KF_WINDOWS
  #include "WinMidi.h"
  #define KAL_OWN_MIDI 1
 namespace md = kf::winmidi;
-#elif JUCE_LINUX && defined(KF_HAS_ALSA)
+#elif KF_LINUX && defined(KF_HAS_ALSA)
  #include "AlsaMidi.h"
  #define KAL_OWN_MIDI 1
 namespace md = kf::alsamidi;

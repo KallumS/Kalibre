@@ -1,3 +1,4 @@
+#include "BuiltFor.h"   // KF_MAC, KF_WINDOWS, KF_LINUX (0199 layer 7)
 #include "Clock.h"
 #include "PluginManager.h"
 #include "Messages.h"
@@ -7,7 +8,7 @@
 #include "Vst3Host.h"
 #include "AuHost.h"
 #include "LadspaHost.h"
-#if ! JUCE_WINDOWS
+#if ! KF_WINDOWS
  #include "Lv2Host.h"
 #endif
 #include "Folders.h"
@@ -22,7 +23,7 @@
 #include <cstring>
 #include <cstdlib>
 
-#if JUCE_WINDOWS
+#if KF_WINDOWS
  #include "HelperProcess.h"   // decision 0129
 #else
  #include <fcntl.h>
@@ -64,7 +65,7 @@ static std::vector<Description> describedOwn (const kf::String& format, const kf
 {
     if (format == "VST3") return vst3::describe (id);
     if (format == "LADSPA") return ladspa::describe (id);
-   #if ! JUCE_WINDOWS
+   #if ! KF_WINDOWS
     if (format == "LV2") return lv2World != nullptr ? lv2::describe (*lv2World, id) : std::vector<Description> {};
    #else
     (void) lv2World;
@@ -76,7 +77,7 @@ static std::vector<Description> describedOwn (const kf::String& format, const kf
 static std::vector<kf::String> pluginsOf (juce::AudioPluginFormat& format, lv2::World* lv2World)
 {
     const auto name = own (format.getName());
-   #if ! JUCE_WINDOWS
+   #if ! KF_WINDOWS
     if (scannedOwn (name) && name == "LV2") return lv2World != nullptr ? lv2::findFiles (*lv2World) : std::vector<kf::String> {};
    #else
     (void) lv2World;
@@ -90,7 +91,7 @@ static std::vector<kf::String> pluginsOf (juce::AudioPluginFormat& format, lv2::
 static bool needsRescanning (juce::AudioPluginFormat& format, const Description& d)
 {
     const auto name = own (format.getName());
-   #if ! JUCE_WINDOWS
+   #if ! KF_WINDOWS
     if (scannedOwn (name) && name == "LV2") return lv2::needsRescanning (d);
    #endif
     if (scannedOwn (name)) return name == "VST3" ? vst3::needsRescanning (d) : name == "LADSPA" ? ladspa::needsRescanning (d) : au::needsRescanning (d);
@@ -100,7 +101,7 @@ static bool needsRescanning (juce::AudioPluginFormat& format, const Description&
 static bool stillExists (juce::AudioPluginFormat& format, const Description& d, lv2::World* lv2World)
 {
     const auto name = own (format.getName());
-   #if ! JUCE_WINDOWS
+   #if ! KF_WINDOWS
     if (scannedOwn (name) && name == "LV2") return lv2World != nullptr && lv2::stillExists (*lv2World, d);
    #else
     (void) lv2World;
@@ -135,14 +136,14 @@ void PluginManager::addFormats (juce::AudioPluginFormatManager& fm)
 {
     // JUCE's default formats, in its order (addDefaultFormatsToManager), LV2 on Linux only:
     // the Mac builds JUCE's LV2 hosting for the tests to hold Kalibre's own against (0199 layer 4).
-   #if JUCE_PLUGINHOST_AU && JUCE_MAC
+   #if JUCE_PLUGINHOST_AU && KF_MAC
     fm.addFormat (std::make_unique<juce::AudioUnitPluginFormat>());
    #endif
     fm.addFormat (std::make_unique<juce::VST3PluginFormat>());
-   #if JUCE_PLUGINHOST_LADSPA && JUCE_LINUX
+   #if JUCE_PLUGINHOST_LADSPA && KF_LINUX
     fm.addFormat (std::make_unique<juce::LADSPAPluginFormat>());
    #endif
-   #if JUCE_PLUGINHOST_LV2 && JUCE_LINUX
+   #if JUCE_PLUGINHOST_LV2 && KF_LINUX
     fm.addFormat (std::make_unique<juce::LV2PluginFormat>());
    #endif
     fm.addFormat (std::make_unique<clap::ClapPluginFormat>());
@@ -164,7 +165,7 @@ kf::String PluginManager::describe (Reason r)
 PluginManager::PluginManager (kf::File folder)
 {
     addFormats (formatManager);
-   #if JUCE_PLUGINHOST_LV2 && JUCE_LINUX
+   #if JUCE_PLUGINHOST_LV2 && KF_LINUX
     // Kalibre's own LV2 world, made now as JUCE's LV2 format was just made, from LV2_PATH
     // and the usual folders as they are now (0199 layer 4).
     lv2World = lv2::newWorld();
@@ -345,7 +346,7 @@ void PluginManager::forget (const kf::String& f)
 static bool onAbsentDrive (const kf::String& path)
 {
     if (! kf::File::isAbsolutePath (path)) return false;
-   #if JUCE_WINDOWS
+   #if KF_WINDOWS
     if (path.length() >= 3 && path[1] == ':') return ! kf::File (path.substring (0, 3)).isDirectory();
     if (path.startsWith ("\\\\"))   // a share: \\server\share
     {
@@ -420,7 +421,7 @@ struct Outcome
 // Runs the helper and waits for it, without a shell, its output thrown away.
 Outcome runHelper (const kf::File& exe, const std::vector<kf::String>& args, const kf::File& log, int timeoutMs, kf::Thread& thread)
 {
-   #if JUCE_WINDOWS
+   #if KF_WINDOWS
     std::vector<std::string> a;
     for (auto& s : args) a.push_back (s.toStdString());
     const auto r = helper::run (exe.getFullPathName().toStdString(), a, log.getFullPathName().toStdString(), timeoutMs,
@@ -477,7 +478,7 @@ Outcome runHelper (const kf::File& exe, const std::vector<kf::String>& args, con
 
 kf::String signalName (std::int64_t sig)
 {
-   #if JUCE_WINDOWS
+   #if KF_WINDOWS
     return helper::crashName ((unsigned long) sig);
    #else
     switch (sig)
@@ -705,14 +706,14 @@ int PluginManager::runWorker (int argc, char* argv[])
     say ("looking at it (" + format + ")");
 
     juce::ScopedJuceInitialiser_GUI gui;
-   #if JUCE_MAC
+   #if KF_MAC
     juce::Process::setDockIconVisible (false);
    #endif
     juce::AudioPluginFormatManager fm;
     addFormats (fm);
     // Kalibre's own LV2 world made with JUCE's LV2 format, as in the manager.
     std::shared_ptr<lv2::World> lv2World;
-   #if JUCE_PLUGINHOST_LV2 && JUCE_LINUX
+   #if JUCE_PLUGINHOST_LV2 && KF_LINUX
     lv2World = lv2::newWorld();
    #endif
     XmlElement xml ("KALIBRE_SCAN");
@@ -1071,7 +1072,7 @@ std::unique_ptr<juce::AudioPluginInstance> PluginManager::create (const PluginRe
         error = said;
         return made;
     }
-#if ! JUCE_WINDOWS
+#if ! KF_WINDOWS
     if (d.pluginFormatName == "LV2" && lv2::chosen())
     {
         kf::String said;

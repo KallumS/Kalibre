@@ -5,6 +5,7 @@
 // it's the reference; apart, through Kalibre's own ARA calls between
 // processes, it must cancel against it to exact silence and keep the same edit.
 #include "Check.h"
+#include "BuiltFor.h"   // KF_MAC, KF_WINDOWS, KF_LINUX (0199 layer 7)
 #include "Controller.h"
 #include "Engine.h"
 #include "AraHost.h"
@@ -18,7 +19,7 @@
 #include <juce_audio_formats/juce_audio_formats.h>
 
 #include <cmath>
-#if ! JUCE_WINDOWS
+#if ! KF_WINDOWS
  #include <signal.h>
 #endif
 
@@ -368,7 +369,7 @@ TEST ("ARA apart: Load Again after its helper crashed brings back the edit it la
     PluginApart::rule() = before;
 }
 
-#if ! JUCE_WINDOWS
+#if ! KF_WINDOWS
 TEST ("ARA apart: its helper hung (not gone), Kalibre isn't held, and once it answers again each reply is its own call's")
 {
     const auto ref = araTestPlugin();

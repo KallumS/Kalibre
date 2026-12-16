@@ -5,6 +5,7 @@
 // copied and deleted in twin trees, and the system's places. In a scratch folder only
 // (0191): never the musician's own files.
 #include "Check.h"
+#include "BuiltFor.h"   // KF_MAC, KF_WINDOWS, KF_LINUX (0199 layer 7)
 #include "Files.h"
 
 #include <juce_core/juce_core.h>
@@ -28,7 +29,7 @@ kf::String asKf (const juce::String& j) { return kf::String (j.toStdString()); }
 kf::File asKf (const juce::File& j) { return kf::File::createFileWithoutCheckingPath (asKf (j.getFullPathName())); }
 juce::String path (const kf::File& k) { return asJuce (k.getFullPathName()); }
 
-#if JUCE_WINDOWS
+#if KF_WINDOWS
 const char* const sep = "\\";
 #else
 const char* const sep = "/";
@@ -42,7 +43,7 @@ const char* const names[] = {
 
 juce::String randomAbsolute (std::mt19937& rng)
 {
-#if JUCE_WINDOWS
+#if KF_WINDOWS
     juce::String p = rng() % 2 ? "C:\\" : "C:/";
 #else
     juce::String p = rng() % 5 == 0 ? "~/" : "/";
@@ -326,7 +327,7 @@ TEST ("files (0194, layer 3): the system's places are where JUCE says")
         { juce::File::currentExecutableFile, kf::File::currentExecutableFile },
         { juce::File::currentApplicationFile, kf::File::currentApplicationFile },
         { juce::File::globalApplicationsDirectory, kf::File::globalApplicationsDirectory },
-       #if JUCE_WINDOWS
+       #if KF_WINDOWS
         { juce::File::windowsLocalAppData, kf::File::windowsLocalAppData },
        #endif
     };

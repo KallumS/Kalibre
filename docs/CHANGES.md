@@ -11,6 +11,9 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
 
 ## 16 December 2026
 
+- For whoever works on Kalibre: the test of the Audio tab's chooser (the UAT's fix) shows the browser first, as the musician had it; on its own it found the browser hidden and failed
+- For whoever works on Kalibre: Kalibre.app, Kalibre.exe and Kalibre are made by Kalibre's own build, not JUCE's app maker: the same Info.plist key for key, the same icon, songs opened by a double-click as before; Windows' icon and version written in as JUCE did (stage 6, 0199 layer 7, piece 2)
+- For whoever works on Kalibre: the code asks `KF_MAC`, `KF_WINDOWS` and `KF_LINUX` (Kalibre's own, `BuiltFor.h`) which system it's built for, not JUCE's names; the same answers (stage 6, 0199 layer 7, piece 2)
 - For whoever works on Kalibre: FLAC, Ogg, Vorbis, Opus, zlib, the VST3 SDK and LV2's libraries are kept in Kalibre's own `ThirdParty` folder, the same files JUCE's download carried, so the build no longer reaches into JUCE's for them (stage 6, 0199 layer 7, piece 1)
 - Plug-ins' panels in the rack are drawn again in Kalibre's own window; every one was blank, then black (the plug-in never attached to its view) (the UAT, Build 892)
 - Kalibre no longer crashes as it quits with a CLAP plug-in (Pro-Q 4) in the song: a CLAP's file stays loaded until Kalibre ends, as a VST3's does (the UAT, Build 892)

@@ -4,6 +4,7 @@
 // anyone, answers their clock sync, plays what they send, and sends them
 // what Kalibre sends the port (its clock), each at its time.
 #include "Locks.h"
+#include "BuiltFor.h"   // KF_MAC, KF_WINDOWS, KF_LINUX (0199 layer 7)
 #include "System.h"
 #include "Clock.h"
 #include "Maths.h"
@@ -264,7 +265,7 @@ void setReceiver (std::function<void (const juce::MidiMessage&)> f)
 
 void sendAt (const juce::MidiMessage& m, double whenMs) { session().push (m, whenMs); }
 
-#if ! JUCE_WINDOWS
+#if ! KF_WINDOWS
 // Linux: no system service to announce it with; other computers connect by its address.
 namespace detail
 {

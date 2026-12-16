@@ -5,6 +5,7 @@
 */
 
 #include "Maths.h"
+#include "BuiltFor.h"   // KF_MAC, KF_WINDOWS, KF_LINUX (0199 layer 7)
 #include "Base64.h"
 #include "Streams.h"
 #include "Url.h"
@@ -204,7 +205,7 @@ bool Controller::importXml (const kf::File& f)
                     if (path.startsWith ("localhost")) path = path.fromFirstOccurrenceOf ("localhost", false, false);
                     // file:///C:/Media/a.wav is C:\Media\a.wav on Windows (0129).
                     if (path.length() > 2 && path[0] == '/' && path[2] == ':') path = path.substring (1);
-                   #if JUCE_WINDOWS
+                   #if KF_WINDOWS
                     path = path.replaceCharacter ('/', '\\');
                    #endif
                     filePaths[id] = path;

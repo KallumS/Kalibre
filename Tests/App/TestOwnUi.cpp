@@ -2,6 +2,7 @@
 // windows, held to JUCE's. Layer 1: what a screen reader finds, counted.
 
 #include "Check.h"
+#include "BuiltFor.h"   // KF_MAC, KF_WINDOWS, KF_LINUX (0199 layer 7)
 #include "Demo.h"
 #include "MainComponent.h"
 #include "Theme.h"
@@ -373,7 +374,7 @@ TEST ("ui (0197, layer 3): a menu of Kalibre's own, shown by JUCE, holds what th
     CHECK_EQ (said (made).joinIntoString ("\n"), said (juce).joinIntoString ("\n"));
     CHECK_EQ (made.getNumItems(), juce.getNumItems());
     CHECK_EQ (own.getNumItems(), juce.getNumItems());
-   #if JUCE_MAC
+   #if KF_MAC
     const auto mac = uikf::describeMacMenu (own);
     const auto mine = own.describe();
     CHECK_EQ (mac.size(), mine.size());
@@ -401,7 +402,7 @@ TEST ("ui (0197, layer 3): a menu of Kalibre's own, shown by JUCE, holds what th
     LookAndFeel::setDefaultLookAndFeel (nullptr);
 }
 
-#if JUCE_MAC
+#if KF_MAC
 TEST ("ui (0197, layer 3): the Mac's own menu, chosen in, does the item's action and then answers its number, as JUCE's; let go of, answers 0")
 {
     std::vector<String> said;
@@ -531,7 +532,7 @@ TEST ("ui (0197, layer 3): a file panel of Kalibre's own asks the system for wha
     CHECK_EQ ((int) two.getResults().size(), 2);
 }
 
-#if JUCE_MAC
+#if KF_MAC
 TEST ("ui (0197, layer 3): the Mac's own menu bar holds Kalibre's menus, made again as each opens, its keys written beside them, its items doing what they say")
 {
     int made = 0, opened = 0;
@@ -1403,7 +1404,7 @@ struct ComboRig
     // end; Return or Escape), its width and place read while it's open.
     void chooseFromMacList (StringArray& log, int downs, bool escape)
     {
-       #if JUCE_MAC
+       #if KF_MAC
         auto& comp = ownComp();
         std::vector<int> ids;
         std::function<void (const kf::ui::Menu&)> walk = [&] (const kf::ui::Menu& menu)
@@ -1494,7 +1495,7 @@ struct ComboRig
     void chooseFromMenu (Component& comp, StringArray& log, int downs, bool escape)
     {
         if (&comp == &ownComp() && uikf::drawnMenus()) { chooseFromDrawnList (log, downs, escape); return; }
-       #if JUCE_MAC
+       #if KF_MAC
         if (&comp == &ownComp() && uikf::macMenusOn()) { chooseFromMacList (log, downs, escape); return; }
        #endif
         const auto m = ModifierKeys (ModifierKeys::leftButtonModifier);
@@ -3071,11 +3072,11 @@ TEST ("ui (0197, layer 6): a question's window of Kalibre's own answers Return, 
     LookAndFeel::setDefaultLookAndFeel (nullptr);
 }
 
-#if JUCE_MAC
+#if KF_MAC
 #include "DrawMac.h"
 #define KALIBRE_SYSTEM_DRAWING 1
 static std::vector<uint32_t> systemPicture (int w, int h, float s, const std::function<void (kf::draw::Canvas&)>& p) { return kf::draw::macPicture (w, h, s, p); }
-#elif JUCE_WINDOWS
+#elif KF_WINDOWS
 #include "DrawWin.h"
 #define KALIBRE_SYSTEM_DRAWING 1
 static std::vector<uint32_t> systemPicture (int w, int h, float s, const std::function<void (kf::draw::Canvas&)>& p) { return kf::draw::windowsPicture (w, h, s, p); }
@@ -3244,7 +3245,7 @@ namespace
 {
 void juceWindowsOn (bool on)   // KALIBRE_JUCE_WINDOWS
 {
-   #if JUCE_WINDOWS
+   #if KF_WINDOWS
     _putenv_s ("KALIBRE_JUCE_WINDOWS", on ? "on" : "");
    #else
     if (on) ::setenv ("KALIBRE_JUCE_WINDOWS", "on", 1);
@@ -3287,7 +3288,7 @@ TEST ("ui (0197, layer 7): the settings windows are Kalibre's own: each drawn as
         juceWindowsOn (false);
         auto own = make();
         CHECK_EQ (own->getName(), title);
-       #if JUCE_MAC || JUCE_WINDOWS || KF_HAS_OWN_WINDOW_LINUX
+       #if KF_MAC || KF_WINDOWS || KF_HAS_OWN_WINDOW_LINUX
         CHECK (own->ownWindow() != nullptr);
         CHECK (own->juceWindow() == nullptr);
        #endif

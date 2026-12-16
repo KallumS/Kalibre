@@ -1,4 +1,5 @@
 #include "Check.h"
+#include "BuiltFor.h"   // KF_MAC, KF_WINDOWS, KF_LINUX (0199 layer 7)
 #include "Demo.h"
 #include "Engine.h"
 
@@ -1268,7 +1269,7 @@ TEST ("multi-core: heavy plug-ins on several tracks are played on several thread
     CHECK (spread < serial * 0.8);
 }
 
-#if JUCE_WINDOWS
+#if KF_WINDOWS
  #include <windows.h>
 #else
  #include <sys/resource.h>
@@ -1279,7 +1280,7 @@ namespace
 // The processor time this program has used, every thread's together, in seconds.
 double processCpuSeconds()
 {
-   #if JUCE_WINDOWS
+   #if KF_WINDOWS
     FILETIME created, ended, kernel, user;
     GetProcessTimes (GetCurrentProcess(), &created, &ended, &kernel, &user);
     auto seconds = [] (FILETIME f) { return (double) (((juce::uint64) f.dwHighDateTime << 32) | f.dwLowDateTime) * 1.0e-7; };
@@ -1963,7 +1964,7 @@ TEST ("quick changes (0193, layer 3): a song changed many times, a track at a ti
     CHECK_EQ (worst, 0.0f);
 }
 
-#if JUCE_MAC
+#if KF_MAC
 // Every allocation on a thread being watched, counted (stage 2, layer 5). Two ways, so it
 // counts on every macOS: the allocator's logger (malloc_logger), and each malloc zone's
 // own entry points wrapped while watching (macOS 15, CI's, doesn't call the logger: the

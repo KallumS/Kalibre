@@ -1,4 +1,5 @@
 #include "Maths.h"
+#include "BuiltFor.h"   // KF_MAC, KF_WINDOWS, KF_LINUX (0199 layer 7)
 #include "AraHost.h"
 #include "AudioFiles.h"
 #include "Base64.h"
@@ -106,7 +107,7 @@ std::unique_ptr<AraSession> startAra (AudioPluginInstance& plugin, const std::st
 }
 } // namespace kal
 
-#if JUCE_PLUGINHOST_ARA && (JUCE_MAC || JUCE_WINDOWS || JUCE_LINUX)
+#if JUCE_PLUGINHOST_ARA && (KF_MAC || KF_WINDOWS || KF_LINUX)
 
 #include <juce_audio_formats/juce_audio_formats.h>
 

@@ -1,8 +1,9 @@
 // Kalibre's own Audio Unit hosting off the Mac: there are no Audio Units
 // there (the Mac's is AuHost.mm).
 #include "AuHost.h"
+#include "BuiltFor.h"   // KF_MAC, KF_WINDOWS, KF_LINUX (0199 layer 7)
 
-#if ! JUCE_MAC
+#if ! KF_MAC
 namespace kal::au
 {
 std::unique_ptr<juce::AudioPluginInstance> create (const juce::PluginDescription& d, double, int, juce::String& error)

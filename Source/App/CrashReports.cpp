@@ -1,4 +1,5 @@
 #include "Clock.h"
+#include "BuiltFor.h"   // KF_MAC, KF_WINDOWS, KF_LINUX (0199 layer 7)
 #include "Maths.h"
 #include "CrashReports.h"
 #include "Folders.h"
@@ -9,7 +10,7 @@
 #include <csignal>
 #include <cstring>
 #include <ctime>
-#if ! JUCE_WINDOWS   // Windows' handler is in CrashReportsWin.cpp (decision 0129)
+#if ! KF_WINDOWS   // Windows' handler is in CrashReportsWin.cpp (decision 0129)
  #include <execinfo.h>
  #include <fcntl.h>
  #include <unistd.h>
@@ -19,7 +20,7 @@ namespace kal::crash
 {
 using namespace juce;
 
-#if ! JUCE_WINDOWS
+#if ! KF_WINDOWS
 namespace
 {
 char reportFolder[2048] {};
@@ -115,7 +116,7 @@ kf::File folder()
     return kf::folders::support().getChildFile ("Crash Reports");
 }
 
-#if ! JUCE_WINDOWS
+#if ! KF_WINDOWS
 void install (const kf::File& f, const kf::String& version)
 {
     f.createDirectory();
@@ -209,7 +210,7 @@ void markQuit (const kf::File& folder) { runningFile (folder).deleteFile(); }
 
 kf::File systemReports()
 {
-   #if JUCE_MAC
+   #if KF_MAC
     return kf::File::getSpecialLocation (kf::File::userHomeDirectory).getChildFile ("Library/Logs/DiagnosticReports");
    #else
     return {};

@@ -1,9 +1,10 @@
 #include "Maths.h"
+#include "BuiltFor.h"   // KF_MAC, KF_WINDOWS, KF_LINUX (0199 layer 7)
 #include "OwnAudioDevice.h"
 #include "Messages.h"
 #include <initializer_list>
 
-#if JUCE_MAC
+#if KF_MAC
 #include "CoreAudio.h"
 #include <os/workgroup.h>
 
@@ -14,14 +15,14 @@ struct OS_os_workgroup;
 namespace juce { AudioWorkgroup makeRealAudioWorkgroup (OS_os_workgroup*); }
 #endif
 
-#if JUCE_LINUX
+#if KF_LINUX
 #if KF_HAS_ALSA
 #include "Alsa.h"
 #endif
 #include "Jack.h"
 #endif
 
-#if JUCE_WINDOWS
+#if KF_WINDOWS
 #include "Wasapi.h"
 #endif
 
@@ -34,7 +35,7 @@ namespace kal::owndevices
 
 bool wanted()
 {
-   #if JUCE_MAC || JUCE_LINUX || JUCE_WINDOWS
+   #if KF_MAC || KF_LINUX || KF_WINDOWS
     auto is = [] (const char* name, std::initializer_list<const char*> values)
     {
         const char* v = std::getenv (name);
@@ -51,7 +52,7 @@ bool wanted()
    #endif
 }
 
-#if JUCE_MAC
+#if KF_MAC
 namespace
 {
 namespace ca = kf::coreaudio;
@@ -294,7 +295,7 @@ private:
 } // namespace
 #endif
 
-#if JUCE_LINUX
+#if KF_LINUX
 namespace
 {
 StringArray toStrings (const std::vector<std::string>& v)
@@ -557,7 +558,7 @@ private:
 } // namespace
 #endif
 
-#if JUCE_WINDOWS
+#if KF_WINDOWS
 namespace
 {
 namespace wa = kf::wasapi;
@@ -731,7 +732,7 @@ private:
 
 void simulateRateChange (AudioIODevice& d)
 {
-   #if JUCE_MAC
+   #if KF_MAC
     if (auto* own = dynamic_cast<Device*> (&d)) own->raw().simulate (ca::Stream::Event::rateChanged);
    #else
     kf::ignoreUnused (d);
@@ -740,7 +741,7 @@ void simulateRateChange (AudioIODevice& d)
 
 std::unique_ptr<AudioIODeviceType> makeType()
 {
-   #if JUCE_MAC
+   #if KF_MAC
     return std::make_unique<Type>();
    #else
     return nullptr;
@@ -750,14 +751,14 @@ std::unique_ptr<AudioIODeviceType> makeType()
 std::vector<std::unique_ptr<AudioIODeviceType>> makeTypes()
 {
     std::vector<std::unique_ptr<AudioIODeviceType>> types;
-   #if JUCE_MAC
+   #if KF_MAC
     types.push_back (std::make_unique<Type>());
-   #elif JUCE_LINUX
+   #elif KF_LINUX
     #if KF_HAS_ALSA
     types.push_back (std::make_unique<AlsaType>());
     #endif
     types.push_back (std::make_unique<JackType>());
-   #elif JUCE_WINDOWS
+   #elif KF_WINDOWS
     for (auto m : { kf::wasapi::Mode::shared, kf::wasapi::Mode::exclusive, kf::wasapi::Mode::lowLatency })
         types.push_back (std::make_unique<WasapiType> (m));
    #endif

@@ -21,6 +21,7 @@
 */
 
 #pragma once
+#include "BuiltFor.h"   // KF_MAC, KF_WINDOWS, KF_LINUX (0199 layer 7)
 
 #include "PluginApartWire.h"
 #include "Streams.h"
@@ -54,7 +55,7 @@ public:
 // Each system's own (PluginApartWindowMac.mm on the Mac; PluginApartWindow.cpp elsewhere).
 int64_t ownerOf (juce::ComponentPeer&);    // Kalibre's window, as the helper names it
 bool onShownSpace (juce::ComponentPeer&);  // the Mac: on the Space being shown (elsewhere, true)
-#if JUCE_MAC
+#if KF_MAC
 void* makePanel();
 void* panelView (void* panel);
 void placePanel (void* panel, juce::Rectangle<int> onScreen, int64_t above, bool visible, bool reorder);

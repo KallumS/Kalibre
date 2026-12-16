@@ -4,6 +4,7 @@
 // docs/framework/ui.md.
 
 #pragma once
+#include "BuiltFor.h"   // KF_MAC, KF_WINDOWS, KF_LINUX (0199 layer 7)
 
 #include "Maths.h"
 #include "QuestionView.h"
@@ -372,13 +373,13 @@ bool filePanelOpen();
 void holdFilePanelsForTests (bool);
 const kf::ui::FilePanel* heldFilePanel();
 void answerHeldFilePanel (const kf::ui::FilePanel::Chosen&);
-#if JUCE_MAC
+#if KF_MAC
 std::vector<kf::String> describeMacPanel (const kf::ui::FilePanel&);   // how the panel's set, a line each (tests)
 bool macPanelEnables (const kf::ui::FilePanel&, const kf::File&);        // whether it lets this be chosen (tests)
 void showMacPanel (const kf::ui::FilePanel&, std::function<void (const kf::ui::FilePanel::Chosen&)>);
 void frontMacPanel();
 #endif
-#if JUCE_MAC
+#if KF_MAC
 std::vector<kf::String> describeMacMenu (const kf::ui::Menu&);   // the NSMenu made for it, as Menu::describe writes it (tests)
 void showMacMenu (const kf::ui::Menu&, std::optional<juce::Rectangle<int>> screenArea, Answer);
 // A combo box's list, as the Mac's pop-up button's (0199 layer 5): `box` on the screen, in JUCE's points.

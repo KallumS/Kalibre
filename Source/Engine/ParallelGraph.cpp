@@ -1,4 +1,5 @@
 #include "Threads.h"
+#include "BuiltFor.h"   // KF_MAC, KF_WINDOWS, KF_LINUX (0199 layer 7)
 #include "Locks.h"
 #include "System.h"
 #include "Clock.h"
@@ -18,7 +19,7 @@
 #include <set>
 #include <thread>
 
-#if JUCE_MAC
+#if KF_MAC
  #include <sys/sysctl.h>
 #endif
 #if defined (_MSC_VER)
@@ -358,7 +359,7 @@ private:
 int ParallelGraph::coresToUse()
 {
     int cores = 0;
-   #if JUCE_MAC
+   #if KF_MAC
     // The performance cores: the efficiency ones are too slow for audio.
     int perf = 0;
     size_t size = sizeof (perf);

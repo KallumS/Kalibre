@@ -1,5 +1,6 @@
 // A plug-in's own window when it plays apart: see PluginApartWindow.h (0192, layer 3).
 #include "Maths.h"
+#include "BuiltFor.h"   // KF_MAC, KF_WINDOWS, KF_LINUX (0199 layer 7)
 #include "PluginApartWindow.h"
 #include "OwnTypes.h"
 #include "Editors.h"
@@ -271,7 +272,7 @@ public:
         return true;
     }
 
-   #if ! JUCE_MAC
+   #if ! KF_MAC
     // Off the Mac a wheel or trackpad the plug-in didn't use comes up to here (as in Kalibre's window).
     void mouseWheelMove (const MouseEvent& e, const MouseWheelDetails& w) override
     {
@@ -290,7 +291,7 @@ public:
     Shown (AudioPluginInstance& p, wire::Window& w) : win (w), overlay (w)
     {
         overlay.addAndMakeVisible (clip);
-       #if JUCE_MAC
+       #if KF_MAC
         panel = makePanel();
         overlay.addToDesktop (0, panelView (panel));
         overlay.setVisible (true);
@@ -323,7 +324,7 @@ public:
         editor.reset();   // closed while it's still in its window, as VST3 asks (0186)
         clip.setContent (nullptr);
         overlay.removeFromDesktop();
-       #if JUCE_MAC
+       #if KF_MAC
         closePanel (panel);
        #endif
     }
@@ -420,7 +421,7 @@ private:
         {
             clip.setBounds (0, 0, onScreen.getWidth(), onScreen.getHeight());
             clip.setContentPlacement (offset, s > 0.01f ? s : 1.0f);
-           #if JUCE_MAC
+           #if KF_MAC
             overlay.setBounds (0, 0, onScreen.getWidth(), onScreen.getHeight());
             placePanel (panel, onScreen, owner, true, raising);
            #else
@@ -433,7 +434,7 @@ private:
         }
         else
         {
-           #if JUCE_MAC
+           #if KF_MAC
             placePanel (panel, onScreen, owner, false, false);
            #else
             overlay.setVisible (false);
@@ -448,7 +449,7 @@ private:
     PluginClip clip;
     Component holder;
     editors::Owned editor;
-   #if JUCE_MAC
+   #if KF_MAC
     void* panel = nullptr;
    #endif
     bool applying = false;
@@ -464,28 +465,28 @@ std::unique_ptr<Host> Host::open (AudioPluginInstance& p, wire::Window& w) { ret
 //==============================================================================
 // Each system's own: the Mac's are in PluginApartWindowMac.mm. The system's
 // headers only here, after everything else: <windows.h> has a Rectangle of its own.
-#if JUCE_WINDOWS
+#if KF_WINDOWS
  #ifndef NOMINMAX
   #define NOMINMAX
  #endif
  #include <windows.h>
-#elif JUCE_LINUX
+#elif KF_LINUX
  #include <X11/Xlib.h>
  #include <X11/Xutil.h>
 #endif
 
 namespace kal::apartwindow
 {
-#if ! JUCE_MAC
+#if ! KF_MAC
 int64_t ownerOf (juce::ComponentPeer& peer) { return (int64_t) (intptr_t) peer.getNativeHandle(); }
 bool onShownSpace (juce::ComponentPeer&) { return true; }
 
 void setOwner (juce::ComponentPeer& peer, int64_t owner)
 {
-   #if JUCE_WINDOWS
+   #if KF_WINDOWS
     // An owned window: always over its owner, hidden with it when it's minimised.
     SetWindowLongPtrW ((HWND) peer.getNativeHandle(), GWLP_HWNDPARENT, (LONG_PTR) owner);
-   #elif JUCE_LINUX
+   #elif KF_LINUX
     static Display* display = XOpenDisplay (nullptr);
     if (display == nullptr) return;
     keepXErrorsQuiet();

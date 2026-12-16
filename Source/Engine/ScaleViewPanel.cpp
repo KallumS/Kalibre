@@ -1,6 +1,7 @@
 // ScaleView's window, Kalibre's own (0199, layer 4): as the original's
 // PluginEditor.cpp draws and answers, on Kalibre's own view.
 #include "ScaleViewPanel.h"
+#include "BuiltFor.h"   // KF_MAC, KF_WINDOWS, KF_LINUX (0199 layer 7)
 #include "Menu.h"
 #include "UiJuce.h"
 
@@ -36,7 +37,7 @@ Colour highlightColour (int index)
 // sans-serif on the Mac and Linux (its ScaleViewEditor::systemFaces).
 kf::String face()
 {
-   #if JUCE_WINDOWS
+   #if KF_WINDOWS
     return "Segoe UI";
    #else
     return {};

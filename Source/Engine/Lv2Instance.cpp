@@ -39,6 +39,7 @@
     No JUCE but the holder (OwnProcessor) and its lock.
 */
 #include "Lv2Host.h"
+#include "BuiltFor.h"   // KF_MAC, KF_WINDOWS, KF_LINUX (0199 layer 7)
 #include "Lv2World.h"
 #include "OwnProcessor.h"
 #include "Plugin.h"
@@ -612,7 +613,7 @@ private:
                  LV2_Feature { LV2_OPTIONS__options, options },
                  LV2_Feature { LV2_WORKER__schedule, schedule },
                  LV2_Feature { LV2_STATE__threadSafeRestore, nullptr },
-                #if JUCE_DEBUG
+                #if KF_DEBUG
                  LV2_Feature { LV2_LOG__log, log },
                 #endif
                  LV2_Feature { LV2_RESIZE_PORT__resize, resize } };

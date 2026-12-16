@@ -1,6 +1,7 @@
 // Kalibre: the app, its one window, and opening projects from the Finder.
 
 #include "CrashReports.h"
+#include "BuiltFor.h"   // KF_MAC, KF_WINDOWS, KF_LINUX (0199 layer 7)
 #include "OwnTypes.h"
 #include "MainComponent.h"
 #include "MainWindow.h"
@@ -51,10 +52,10 @@ public:
         controller = std::make_unique<Controller> (*engine);
         window = std::make_unique<MainWindow> (*controller);
         window->view().startBattlePass();   // unseen until its secret (0111)
-       #if JUCE_LINUX
+       #if KF_LINUX
         keepXErrorsQuiet();   // an X error is noted, never the end of Kalibre (0139)
        #endif
-       #if JUCE_MAC
+       #if KF_MAC
         window->useMenuBar();
        #endif
         if (error.isNotEmpty()) controller->say ("The audio device didn't start: " + error + " Choose one under Audio in the browser.", true);
@@ -146,13 +147,13 @@ int kalibreMain (int argc, char* argv[])
     if (argc > 1 && std::strcmp (argv[1], kal::McpServer::bridgeFlag) == 0)
         return kal::runMcpBridge (std::cin, std::cout);
     juce::JUCEApplicationBase::createInstance = [] () -> juce::JUCEApplicationBase* { return new kal::Application(); };
-   #if JUCE_WINDOWS
+   #if KF_WINDOWS
     return juce::JUCEApplicationBase::main();   // Windows' takes its arguments from the system
    #else
     return juce::JUCEApplicationBase::main (argc, (const char**) argv);
    #endif
 }
 
-#if ! JUCE_WINDOWS
+#if ! KF_WINDOWS
 int main (int argc, char* argv[]) { return kalibreMain (argc, argv); }
 #endif

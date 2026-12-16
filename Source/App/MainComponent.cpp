@@ -1,4 +1,5 @@
 #include "Clock.h"
+#include "BuiltFor.h"   // KF_MAC, KF_WINDOWS, KF_LINUX (0199 layer 7)
 #include "Maths.h"
 #include "MainComponent.h"
 #include "DrawJuce.h"
@@ -63,7 +64,7 @@ MainView::MainView (Controller& ctrl) : c (ctrl), top (ctrl), transport (ctrl), 
     add (lower);
     browser.setVisible (false);
     add (browser);
-   #if ! JUCE_MAC
+   #if ! KF_MAC
     menuBar = std::make_unique<MenuBarComponent> (this);
     menuBarPart = std::make_unique<uikf::Foreign> (*menuBar);
     add (*menuBarPart);

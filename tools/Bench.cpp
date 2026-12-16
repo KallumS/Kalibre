@@ -14,6 +14,7 @@
 // scratch folder first (kf::folders, 0191) and that folder is deleted after.
 
 #include "OwnTypes.h"
+#include "BuiltFor.h"   // KF_MAC, KF_WINDOWS, KF_LINUX (0199 layer 7)
 #include "System.h"
 #include "Clock.h"
 #include "Maths.h"
@@ -43,7 +44,7 @@
 #include <map>
 #include <thread>
 
-#if JUCE_WINDOWS
+#if KF_WINDOWS
  #ifndef NOMINMAX
   #define NOMINMAX
  #endif
@@ -55,7 +56,7 @@
  #include <unistd.h>
  #include <cstdio>
  #include <string>
- #if JUCE_MAC
+ #if KF_MAC
   #include <libproc.h>
  #endif
 #endif
@@ -614,7 +615,7 @@ void screen (Results& r, const Project& song, double seconds)
 double processMemoryMB (int pid)
 {
     if (pid <= 0) return 0;
-   #if JUCE_WINDOWS
+   #if KF_WINDOWS
     double mb = 0;
     if (HANDLE h = OpenProcess (PROCESS_QUERY_LIMITED_INFORMATION, FALSE, (DWORD) pid))
     {
@@ -626,7 +627,7 @@ double processMemoryMB (int pid)
    #else
     // Its resident memory, in kilobytes over a thousand, as `ps -o rss=` gave it,
     // asked of the system itself, as ps asks it.
-   #if JUCE_MAC
+   #if KF_MAC
     proc_taskinfo info {};
     if (proc_pidinfo (pid, PROC_PIDTASKINFO, 0, &info, (int) sizeof (info)) != (int) sizeof (info)) return 0;
     return (double) info.pti_resident_size / 1024.0 / 1.0e3;
@@ -644,14 +645,14 @@ double processMemoryMB (int pid)
 
 double peakMemoryMB()
 {
-   #if JUCE_WINDOWS
+   #if KF_WINDOWS
     PROCESS_MEMORY_COUNTERS pmc {};
     GetProcessMemoryInfo (GetCurrentProcess(), &pmc, sizeof (pmc));
     return (double) pmc.PeakWorkingSetSize / 1.0e6;
    #else
     rusage u {};
     getrusage (RUSAGE_SELF, &u);
-    #if JUCE_MAC
+    #if KF_MAC
     return (double) u.ru_maxrss / 1.0e6;   // bytes on the Mac
     #else
     return (double) u.ru_maxrss / 1.0e3;   // kilobytes on Linux
@@ -721,7 +722,7 @@ void uiTimes (Results& r, const Project& song, int times)
             settle();
             return ms;
         }
-       #if JUCE_MAC
+       #if KF_MAC
         if (uikf::macMenusOn())   // the Mac's own (0199, layer 2): measured until it's open, then let go of
         {
             double opened = -1.0;
@@ -859,7 +860,7 @@ int main (int argc, char** argv)
     out.createDirectory();
 
     const kf::String build = kf::system::environment ("KALIBRE_BUILD", "0");
-   #if JUCE_DEBUG
+   #if KF_DEBUG
     const kf::String config = "Debug";
    #else
     const kf::String config = "Release";

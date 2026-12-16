@@ -3,6 +3,7 @@
 // as an LV2 here and never installed, found and described both ways. JUCE's
 // LV2 hosting is built on the Mac too, for these tests only.
 #include "Check.h"
+#include "BuiltFor.h"   // KF_MAC, KF_WINDOWS, KF_LINUX (0199 layer 7)
 #include "Editors.h"
 #include "Lv2Host.h"
 #include "Lv2Ui.h"
@@ -22,7 +23,7 @@
 #if defined (KALIBRE_TEST_LV2) && JUCE_PLUGINHOST_LV2
  #include "PluginPictures.h"
  #include <dlfcn.h>
- #if JUCE_MAC
+ #if KF_MAC
   #include <objc/message.h>
   #include <objc/runtime.h>
  #endif
@@ -137,7 +138,7 @@ TEST ("own LV2 (0199, layer 4): each plug-in manager has its own LV2 world, as J
         return out;
     };
     const auto mine = [] { return lv2::findFiles (*lv2::newWorld()); };
-   #if JUCE_LINUX
+   #if KF_LINUX
     // A new plug-in manager's list, as a scan would look at it (LV2 listed on Linux only).
     const auto managers = []
     {
@@ -169,7 +170,7 @@ TEST ("own LV2 (0199, layer 4): each plug-in manager has its own LV2 world, as J
                      (int) theirs.size(), (int) own.size(), has (theirs) ? "found" : "not found", has (own) ? "found" : "not found");
         CHECK_EQ (has (theirs), there);
         CHECK (own == theirs);
-       #if JUCE_LINUX
+       #if KF_LINUX
         const auto listed = withLv2Path (path, managers);
         std::printf ("    a new plug-in manager would look at %d, the test plug-in %s\n", (int) listed.size(), has (listed) ? "among them" : "not");
         CHECK (listed == theirs);
@@ -687,7 +688,7 @@ TEST ("own LV2 (0199, layer 4): opened by default with Kalibre's own hosting, KA
         else
         {
             CHECK (p == nullptr || ! lv2::isOwn (*p));
-           #if JUCE_LINUX
+           #if KF_LINUX
             CHECK (p != nullptr);   // JUCE's LV2 hosting is Kalibre's on Linux only
            #endif
         }
@@ -990,7 +991,7 @@ struct Shown : juce::Component
         setOpaque (true);
         setBounds (x, y, 760, 640);
         addToDesktop (0);
-       #if JUCE_MAC
+       #if KF_MAC
         if (auto* peer = getPeer())   // [window setAnimationBehavior: NSWindowAnimationBehaviorNone]
             if (auto* window = reinterpret_cast<void* (*) (void*, SEL)> (objc_msgSend) (peer->getNativeHandle(), sel_registerName ("window")))
                 reinterpret_cast<void (*) (void*, SEL, long)> (objc_msgSend) (window, sel_registerName ("setAnimationBehavior:"), 2);
@@ -1201,7 +1202,7 @@ TEST ("own LV2 (0199, layer 4): its window is chosen, made and opened as JUCE's 
                      x.getWidth(), x.getHeight(), y.getWidth(), y.getHeight(), differingPixels (x, y), a->getScreenX(), a->getScreenY(), b->getScreenX(),
                      b->getScreenY(), screen != nullptr ? screen->userArea.toString().toRawUTF8() : "unknown", screen != nullptr ? screen->scale : 0.0);
         if (differingPixels (x, y) != 0) sayWhereTheyDiffer (x, y);
-       #if JUCE_LINUX
+       #if KF_LINUX
         // Where each plug-in's own window is on the screen, and where its editor is.
         for (const auto& [m, e] : { std::pair (ma, a.get()), std::pair (mb, b.get()) })
         {
@@ -1251,7 +1252,7 @@ TEST ("own LV2 (0199, layer 4): its window resized by Kalibre, and resizing itse
         for (std::size_t i = before; i < spy::events.size(); ++i)
             if (spy::events[i].kind == spy::Event::resized && spy::events[i].host >= 0) told[spy::events[i].host].push_back ({ spy::events[i].w, spy::events[i].h });
         int fa[2] {}, fb[2] {};
-       #if JUCE_MAC
+       #if KF_MAC
         lv2::native::frameSize (ma->widget, fa[0], fa[1]);
         lv2::native::frameSize (mb->widget, fb[0], fb[1]);
        #endif
@@ -1270,7 +1271,7 @@ TEST ("own LV2 (0199, layer 4): its window resized by Kalibre, and resizing itse
     step ("made smaller by Kalibre", [] (juce::AudioProcessorEditor& e, const spy::Made&) { e.setSize (e.getWidth() - 100, e.getHeight() - 50); });
     step ("asked for by the window", [] (juce::AudioProcessorEditor&, const spy::Made& m) { m.resize->ui_resize (m.resize->handle, 333, 222); });
     CHECK (a->getWidth() == 333 && a->getHeight() == 222);
-   #if JUCE_MAC
+   #if KF_MAC
     step ("its own view resized", [] (juce::AudioProcessorEditor&, const spy::Made& m) { lv2::native::setFrameSize (m.widget, 350, 260); });
     CHECK (a->getWidth() == 350 && a->getHeight() == 260);
    #endif

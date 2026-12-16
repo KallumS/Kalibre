@@ -2,6 +2,7 @@
 // (decision 0052) and the Cue track (decision 0051), played through the live
 // audio path with a stand-in sound card, and exported.
 #include "Check.h"
+#include "BuiltFor.h"   // KF_MAC, KF_WINDOWS, KF_LINUX (0199 layer 7)
 #include "PluginWindow.h"
 
 #include <array>
@@ -1054,7 +1055,7 @@ TEST ("plug-in panels: Kalibre's own keep their width and take the zone's height
     {
         rack->resized();
         const auto area = uikf::toJuceFloat (rack->pluginArea (sampler).toFloat());
-       #if ! JUCE_MAC
+       #if ! KF_MAC
         // Off the Mac it's an ordinary child: where JUCE draws it is where the rack says.
         const auto drawn = rack.getLocalArea (editor, editor->getLocalBounds().toFloat());
         CHECK (area.getPosition().getDistanceFrom (drawn.getPosition()) < 1.5f);
@@ -1939,7 +1940,7 @@ TEST ("articulation manager: a folder imported with its folders, each map keepin
 #include "CrashReports.h"
 #include "CrashContext.h"
 #include <csignal>
-#if ! JUCE_WINDOWS
+#if ! KF_WINDOWS
  #include <sys/wait.h>
  #include <unistd.h>
 #endif
@@ -1950,7 +1951,7 @@ TEST ("crash reports: a crash writes what went wrong and the plug-in that was pl
     reports.deleteRecursively();
     reports.createDirectory();
     const auto before = Time::getCurrentTime() - RelativeTime::seconds (2);
-   #if JUCE_WINDOWS
+   #if KF_WINDOWS
     // No fork on Windows (0129): this program run again, crashing on a bad memory access.
     ChildProcess child;
     CHECK (child.start (StringArray { File::getSpecialLocation (File::currentExecutableFile).getFullPathName(), "--kalibre-crash", reports.getFullPathName() }, 0));

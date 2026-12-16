@@ -1,4 +1,5 @@
 #include "Base64.h"
+#include "BuiltFor.h"   // KF_MAC, KF_WINDOWS, KF_LINUX (0199 layer 7)
 #include "Clock.h"
 #include "Maths.h"
 #include "Controller.h"
@@ -170,7 +171,7 @@ Controller::Controller (Engine& e) : engine (e)
                      : agentActing ? activity::Kind::Agent : activity::Kind::Edit,
                      kf::String (label));
     };
-   #if ! JUCE_MAC
+   #if ! KF_MAC
     // Kalibre's own network MIDI session (0129) back on, as the Mac keeps its own on.
     if (studio.networkMidi) networkmidi::setEnabled (true);
    #endif

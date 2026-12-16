@@ -4,11 +4,12 @@
 // on the screen moves or loses the keys.
 
 #include "Check.h"
+#include "BuiltFor.h"   // KF_MAC, KF_WINDOWS, KF_LINUX (0199 layer 7)
 #include "TextBox.h"
 #include "Theme.h"
 #include "UiJuce.h"
 
-#if JUCE_WINDOWS
+#if KF_WINDOWS
 #include "DrawWin.h"
 #include "WindowWin.h"
 #include "HeardRig.h"

@@ -4,6 +4,7 @@
 // added to the other, must leave exact silence; its MIDI out, parameters,
 // latency, programs and states must be the same too.
 #include "Check.h"
+#include "BuiltFor.h"   // KF_MAC, KF_WINDOWS, KF_LINUX (0199 layer 7)
 #include "Editors.h"
 #include "PluginApart.h"
 #include "PluginApartWire.h"
@@ -49,7 +50,7 @@ PluginDescription testAu()
 std::vector<PluginDescription> testPlugins()
 {
     std::vector<PluginDescription> all { testVst3() };
-   #if JUCE_MAC
+   #if KF_MAC
     all.push_back (testAu());
    #endif
     return all;
@@ -59,7 +60,7 @@ std::unique_ptr<AudioPluginInstance> byJuce (const PluginDescription& d)
 {
     String error;
     std::unique_ptr<AudioPluginInstance> p;
-   #if JUCE_MAC
+   #if KF_MAC
     if (d.pluginFormatName == "AudioUnit") p = AudioUnitPluginFormat().createInstanceFromDescription (d, rate, block, error);
     else
    #endif
@@ -441,7 +442,7 @@ TEST ("own hosting, VST3: apart, in its helper, Kalibre's hosting nulls against 
     apartNullsAgainstJuce (testVst3(), [] (std::optional<bool> own) { vst3::choose (own); });
 }
 
-#if JUCE_MAC
+#if KF_MAC
 // The test AU is made known to the test program's helpers too (TestAppMain.cpp), as an
 // installed one is to every program.
 TEST ("own hosting, AU: apart, in its helper, Kalibre's hosting nulls against JUCE's")
@@ -696,7 +697,7 @@ TEST ("own hosting, VST3: apart, its own window is shown by its helper with Kali
     // Drawn, where the helper's picture can be taken at all (JUCE's hosting there is the control).
     // On Linux under CI's Xvfb it can't yet, either way: the parity list's "plug-in pictures" row.
     if (showsTestPlugin (byJuceApart)) CHECK (showsTestPlugin (ownApart));
-   #if ! JUCE_LINUX
+   #if ! KF_LINUX
     CHECK (! pictures::looksBlank (byJuceApart));
     CHECK (showsTestPlugin (byJuceApart));
    #endif
@@ -845,8 +846,8 @@ TEST ("clap hosting: the test CLAP is found and described, its knobs, words, bus
     CHECK_EQ (p->getName(), juce::String ("Kalibre Test CLAP"));
     CHECK (p->acceptsMidi());
     CHECK (! p->producesMidi());
-    // A window on the Mac only (TestClapGuiMac.mm). JUCE_MAC is defined on the Mac alone.
-   #if JUCE_MAC
+    // A window on the Mac only (TestClapGuiMac.mm). KF_MAC is defined on the Mac alone.
+   #if KF_MAC
     CHECK (p->hasEditor());
    #else
     CHECK (! p->hasEditor());
@@ -1045,7 +1046,7 @@ TEST ("own hosting (0199, layer 4): a plug-in's own window is a view the system 
   }
 }
 
-#if JUCE_MAC
+#if KF_MAC
 TEST ("clap hosting (0199, layer 4): the test CLAP's window is a view the system embeds, put straight in Kalibre's window; its own resize followed, Kalibre's passed on")
 {
     auto p = testClap();
@@ -1091,7 +1092,7 @@ TEST ("own hosting (0199, layer 4): VST3 and Audio Unit plug-ins open in Kalibre
     const std::string was = had != nullptr ? had : "";
     auto setSwitch = [] (const char* value)
     {
-       #if JUCE_WINDOWS
+       #if KF_WINDOWS
         _putenv_s ("KALIBRE_JUCE_HOSTING", value != nullptr ? value : "");
        #else
         if (value != nullptr) setenv ("KALIBRE_JUCE_HOSTING", value, 1); else unsetenv ("KALIBRE_JUCE_HOSTING");
@@ -1124,7 +1125,7 @@ TEST ("own hosting (0199, layer 4): VST3 and Audio Unit plug-ins open in Kalibre
     PluginApart::rule() = rule;
 }
 
-#if JUCE_MAC
+#if KF_MAC
 TEST ("own hosting (0199, layer 4): Apple's own Audio Units, real plug-ins on every Mac, are the same by both hostings: their knobs, their state, and their sound to silence")
 {
     // Left out: AUNetSend (sends over the network), AURoundTripAAC and AUSoundIsolation
@@ -1194,7 +1195,7 @@ TEST ("own hosting (0199, layer 4): Apple's own Audio Units, real plug-ins on ev
 // What the UAT of 16 December found (docs/uat/2026-12-16): Kalibre crashed as it
 // quit with Pro-Q 4 (a CLAP) in the rack, the Mac emptying its pool of objects to
 // let go of after Pro-Q's file had been unloaded with its last plug-in.
-#if JUCE_WINDOWS
+#if KF_WINDOWS
  #include <windows.h>
 #else
  #include <dlfcn.h>
@@ -1213,7 +1214,7 @@ TEST ("clap hosting (UAT 16 December): a CLAP's file stays loaded once its last 
         const auto files = binary.getChildFile ("Contents/MacOS").findChildFiles (kf::File::findFiles, false);
         if (! files.empty()) binary = files.front();
     }
-   #if JUCE_WINDOWS
+   #if KF_WINDOWS
     CHECK (GetModuleHandleW (juce::String::fromUTF8 (binary.getFullPathName().toRawUTF8()).toWideCharPointer()) != nullptr);
    #else
     void* still = dlopen (binary.getFullPathName().toRawUTF8(), RTLD_LAZY | RTLD_NOLOAD);

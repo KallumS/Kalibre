@@ -4,6 +4,7 @@
 // from another thread, JUCE's intervals; change messages folded into one; an update
 // handled now or cancelled), and Kalibre's own classes on them, none on JUCE's.
 #include "Check.h"
+#include "BuiltFor.h"   // KF_MAC, KF_WINDOWS, KF_LINUX (0199 layer 7)
 #include "Folders.h"
 #include "Messages.h"
 #include "OwnTypes.h"
@@ -34,7 +35,7 @@
 
 #include <juce_events/juce_events.h>
 #include <juce_data_structures/juce_data_structures.h>
-#if JUCE_MAC
+#if KF_MAC
  #include <juce_video/juce_video.h>
 #endif
 
@@ -786,7 +787,7 @@ TEST ("stage 6 (0199, layer 6): Kalibre's window reads an older Kalibre's settin
 
 //==============================================================================
 // The Video tab's film (piece 6's third part): the Mac's own, against JUCE's VideoComponent.
-#if JUCE_MAC
+#if KF_MAC
 namespace kaltest
 {
 bool makeTestFilm (const std::string& path, int seconds, int framesPerSecond, int width, int height, const std::vector<uint32_t>& colours);

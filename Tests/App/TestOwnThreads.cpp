@@ -3,6 +3,7 @@
 // the same answers to the same calls, the same order of messages, timers as often
 // and as on time, the same listeners called.
 #include "Check.h"
+#include "BuiltFor.h"   // KF_MAC, KF_WINDOWS, KF_LINUX (0199 layer 7)
 #include "Messages.h"
 #include "Threads.h"
 #include "Weak.h"
@@ -18,14 +19,14 @@
 #include <thread>
 #include <vector>
 
-#if JUCE_MAC
+#if KF_MAC
  #include <pthread/qos.h>
  #include <mach/mach.h>
  #include <mach/thread_policy.h>
-#elif JUCE_LINUX
+#elif KF_LINUX
  #include <pthread.h>
  #include <sched.h>
-#elif JUCE_WINDOWS
+#elif KF_WINDOWS
  #include <windows.h>
 #endif
 
@@ -34,14 +35,14 @@ namespace
 // The thread's priority as the system sees it, read on the thread itself.
 int systemPriority()
 {
-   #if JUCE_MAC
+   #if KF_MAC
     return (int) qos_class_self();
-   #elif JUCE_LINUX
+   #elif KF_LINUX
     int policy = 0;
     sched_param p {};
     pthread_getschedparam (pthread_self(), &policy, &p);
     return policy * 1000 + p.sched_priority;
-   #elif JUCE_WINDOWS
+   #elif KF_WINDOWS
     return GetThreadPriority (GetCurrentThread());
    #else
     return 0;
@@ -50,7 +51,7 @@ int systemPriority()
 
 std::string systemName()
 {
-   #if JUCE_MAC || JUCE_LINUX
+   #if KF_MAC || KF_LINUX
     char n[64] = {};
     pthread_getname_np (pthread_self(), n, sizeof (n));
     return n;
@@ -578,14 +579,14 @@ namespace
 std::vector<long long> realtimeSeen()
 {
     std::vector<long long> seen { systemPriority() };
-   #if JUCE_MAC
+   #if KF_MAC
     thread_time_constraint_policy_data_t policy {};
     mach_msg_type_number_t count = THREAD_TIME_CONSTRAINT_POLICY_COUNT;
     boolean_t isDefault = false;
     thread_policy_get (pthread_mach_thread_np (pthread_self()), THREAD_TIME_CONSTRAINT_POLICY, (thread_policy_t) &policy, &count, &isDefault);
     seen.insert (seen.end(), { (long long) isDefault, (long long) policy.period, (long long) policy.computation,
                                (long long) policy.constraint, (long long) policy.preemptible });
-   #elif JUCE_WINDOWS
+   #elif KF_WINDOWS
     seen.push_back ((long long) GetPriorityClass (GetCurrentProcess()));
    #endif
     return seen;

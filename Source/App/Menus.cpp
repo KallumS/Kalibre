@@ -2,6 +2,7 @@
 // no space on them. Every command is here, with its key beside it.
 
 #include "Clock.h"
+#include "BuiltFor.h"   // KF_MAC, KF_WINDOWS, KF_LINUX (0199 layer 7)
 #include "Url.h"
 #include "Maths.h"
 #include "KontaktLoad.h"
@@ -31,7 +32,7 @@ kf::ui::Menu::Item item (const kf::String& name, std::function<void()> action, c
 
 kf::String cmd (const char* k)
 {
-   #if JUCE_MAC
+   #if KF_MAC
     return ui::u8 ("\xe2\x8c\x98") + k;
    #else
     return kf::String ("Ctrl+") + k;
@@ -40,7 +41,7 @@ kf::String cmd (const char* k)
 
 kf::String shiftCmd (const char* k)
 {
-   #if JUCE_MAC
+   #if KF_MAC
     return ui::u8 ("\xe2\x87\xa7\xe2\x8c\x98") + k;
    #else
     return kf::String ("Ctrl+Shift+") + k;
@@ -71,7 +72,7 @@ kf::String MainView::aboutText()
 kf::ui::Menu MainView::appMenu()
 {
     kf::ui::Menu m;
-   #if JUCE_MAC
+   #if KF_MAC
     // First in the Kalibre menu, as on every Mac app; on Windows and Linux it's Help's (0136, 0139).
     m.addItem (item ("About Kalibre", [] { showAbout(); }));
     m.addSeparator();
@@ -189,12 +190,12 @@ kf::ui::Menu MainView::menuFor (int index)
             m.addItem (item ("Remove the Video", [this] { c.apply ("Remove Video", [] (Project& pr) { pr.video = {}; }); }, {}, ! p.video.file.empty()));
             m.addSeparator();
             m.addItem (item (ui::u8 ("Export\xe2\x80\xa6"), [this] { exportChoices(); }));   // every export in one window (0181)
-           #if JUCE_WINDOWS
+           #if KF_WINDOWS
             // Windows' words (decision 0129): settings in File > Settings, and Exit on Alt+F4.
             m.addSeparator();
             m.addSubMenu ("Settings", appMenu());
             m.addItem (item ("Exit", [] { JUCEApplication::getInstance()->systemRequestedQuit(); }, "Alt+F4"));
-           #elif ! JUCE_MAC
+           #elif ! KF_MAC
             // Linux (decision 0139): settings in File > Settings too; Quit on Ctrl+Q, as Linux programs have it.
             m.addSeparator();
             m.addSubMenu ("Settings", appMenu());
@@ -566,7 +567,7 @@ kf::ui::Menu MainView::menuFor (int index)
             m.addItem (item ("Show the Scripts Folder", [folder] { folder.revealToUser(); }));
             m.addItem (item ("Add the Example Scripts", [this, folder]
             {
-               #if JUCE_MAC
+               #if KF_MAC
                 const auto examples = kf::File::getSpecialLocation (kf::File::currentApplicationFile)
                                          .getChildFile ("Contents/Resources/Scripts");
                #else
@@ -583,7 +584,7 @@ kf::ui::Menu MainView::menuFor (int index)
         }
         case 7:   // Help
         {
-           #if ! JUCE_MAC
+           #if ! KF_MAC
             m.addItem (item ("About Kalibre", [] { showAbout(); }));   // where Windows and Linux programs keep it (0136, 0139)
             m.addSeparator();
            #endif

@@ -26,6 +26,7 @@
 */
 
 #pragma once
+#include "BuiltFor.h"   // KF_MAC, KF_WINDOWS, KF_LINUX (0199 layer 7)
 
 #include "Messages.h"
 #include "Maths.h"
@@ -49,7 +50,7 @@ public:
     // A plug-in's window opens only once its panel is in a window on the screen
     // (on the Mac, where a plug-in measures the window it's put in); elsewhere
     // once it's inside the rack. Tests turn it on to try the Mac's rule.
-   #if JUCE_MAC
+   #if KF_MAC
     static inline bool pluginsNeedAWindow = true;
    #else
     static inline bool pluginsNeedAWindow = false;

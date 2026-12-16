@@ -5,10 +5,11 @@
 // JACK a server of its own with the dummy driver (jackd, from the jackd2
 // package; without it the JACK tests say so and stop). Nothing is heard.
 #include "Check.h"
+#include "BuiltFor.h"   // KF_MAC, KF_WINDOWS, KF_LINUX (0199 layer 7)
 #include "OwnAudioDevice.h"
 #include "Folders.h"
 
-#if JUCE_LINUX
+#if KF_LINUX
 #include "Jack.h"
 #if KF_HAS_ALSA
 #include "Alsa.h"

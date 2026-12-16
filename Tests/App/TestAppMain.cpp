@@ -1,5 +1,6 @@
 // The window's and the engine's tests: JUCE is up, no audio device is needed.
 #include "Check.h"
+#include "BuiltFor.h"   // KF_MAC, KF_WINDOWS, KF_LINUX (0199 layer 7)
 
 #include <juce_gui_basics/juce_gui_basics.h>
 
@@ -15,7 +16,7 @@
 #include <cstring>
 
 void installTestFormats();   // TestPlugins.cpp
-#if JUCE_WINDOWS
+#if KF_WINDOWS
 void installTestCrashPrinter();   // TestCrashWin.cpp: how and where, if the tests end early (0129)
 void testsFinished();
 void testStarting (const char*);
@@ -56,7 +57,7 @@ int main (int argc, char** argv)
         *nothing = 1;   // a bad memory access
         return 0;
     }
-   #if JUCE_WINDOWS
+   #if KF_WINDOWS
     installTestCrashPrinter();
    #endif
     juce::ScopedJuceInitialiser_GUI gui;
@@ -70,7 +71,7 @@ int main (int argc, char** argv)
     {
         if (argc > 1 && std::strstr (t.name, argv[1]) == nullptr) continue;
         check::current() = t.name;
-       #if JUCE_WINDOWS
+       #if KF_WINDOWS
         testStarting (t.name);   // a watchdog: a test that hangs says where (0129)
        #endif
         // Each test named as it starts, so a crash in CI's log says where it was.
@@ -79,7 +80,7 @@ int main (int argc, char** argv)
         t.fn();
         ++ran;
     }
-   #if JUCE_WINDOWS
+   #if KF_WINDOWS
     testsFinished();
    #endif
     if (kf::folders::movedTo() == scratch) scratch.deleteRecursively();

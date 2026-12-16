@@ -1,4 +1,5 @@
 #include "Maths.h"
+#include "BuiltFor.h"   // KF_MAC, KF_WINDOWS, KF_LINUX (0199 layer 7)
 #include "StudioPanel.h"
 #include "OwnTypes.h"
 
@@ -24,7 +25,7 @@ StudioPanel::StudioPanel (Controller& ctrl) : c (ctrl)
     mtcRate.addItemList ({ "24 fps", "25 fps", "29.97 fps drop", "30 fps" }, 1);
     sendMmc.setTooltip (theme::wrapTip ("Send start, stop and locate as MIDI Machine Control to the ports ticked above: recorders and other software follow."));
     followMmc.setTooltip (theme::wrapTip ("Play, stop, locate and record when another machine sends MIDI Machine Control."));
-   #if JUCE_MAC
+   #if KF_MAC
     networkMidi.setTooltip (theme::wrapTip ("Switch on the Mac's network MIDI session, so an iPad or another computer can connect. It then shows up as a MIDI port."));
    #else
     networkMidi.setTooltip (theme::wrapTip ("Switch on Kalibre's own network MIDI session, so an iPad or a Mac can connect to it as to a Mac's. "

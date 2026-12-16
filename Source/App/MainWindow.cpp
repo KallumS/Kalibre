@@ -1,13 +1,14 @@
 #include "Maths.h"
+#include "BuiltFor.h"   // KF_MAC, KF_WINDOWS, KF_LINUX (0199 layer 7)
 #include "MainWindow.h"
 
 #include "OwnTypes.h"
 #include "SettingsWindow.h"
 #include "UiJuce.h"
 #include "Window.h"
-#if JUCE_MAC
+#if KF_MAC
  #include "WindowMac.h"
-#elif JUCE_WINDOWS
+#elif KF_WINDOWS
  #include "WindowWin.h"
 #elif KF_HAS_OWN_WINDOW_LINUX
  #include "WindowLinux.h"
@@ -17,9 +18,9 @@ namespace kal
 {
 using namespace juce;
 
-#if JUCE_MAC
+#if KF_MAC
 using OwnSystemWindow = kf::ui::MacWindow;
-#elif JUCE_WINDOWS
+#elif KF_WINDOWS
 using OwnSystemWindow = kf::ui::WindowsWindow;
 #elif KF_HAS_OWN_WINDOW_LINUX
 using OwnSystemWindow = kf::ui::LinuxWindow;
@@ -87,7 +88,7 @@ struct ByJuce : public MainWindow::Shown
     mutable JuceMain window;
 };
 
-#if JUCE_MAC || JUCE_WINDOWS || KF_HAS_OWN_WINDOW_LINUX
+#if KF_MAC || KF_WINDOWS || KF_HAS_OWN_WINDOW_LINUX
 // Kalibre's own (0197 layer 7): the view straight in the system's window.
 struct ByKalibre : public MainWindow::Shown
 {
@@ -131,11 +132,11 @@ struct ByKalibre : public MainWindow::Shown
 
 MainWindow::MainWindow (Controller& c, bool askFirstRun)
 {
-   #if JUCE_MAC || JUCE_WINDOWS || KF_HAS_OWN_WINDOW_LINUX
+   #if KF_MAC || KF_WINDOWS || KF_HAS_OWN_WINDOW_LINUX
     if (! SettingsWindow::juceWindows())
     {
         auto byKalibre = std::make_unique<ByKalibre> (c);
-       #if KF_HAS_OWN_WINDOW_LINUX && ! JUCE_MAC && ! JUCE_WINDOWS
+       #if KF_HAS_OWN_WINDOW_LINUX && ! KF_MAC && ! KF_WINDOWS
         if (byKalibre->window.isConnected())
        #endif
             shown = std::move (byKalibre);
@@ -152,7 +153,7 @@ MainWindow::MainWindow (Controller& c, bool askFirstRun)
 
 MainWindow::~MainWindow()
 {
-   #if JUCE_MAC
+   #if KF_MAC
     if (uikf::ownMenus()) uikf::setMacMenuBar (nullptr);
     else MenuBarModel::setMacMainMenu (nullptr);
    #endif
@@ -164,7 +165,7 @@ MainView& MainWindow::view() { return shown->view(); }
 
 void MainWindow::useMenuBar()
 {
-   #if JUCE_MAC
+   #if KF_MAC
     if (uikf::ownMenus())
     {
         uikf::MacMenuBar bar;

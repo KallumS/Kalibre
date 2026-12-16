@@ -1,4 +1,5 @@
 #include "PatchSources.h"
+#include "BuiltFor.h"   // KF_MAC, KF_WINDOWS, KF_LINUX (0199 layer 7)
 #include "OwnTypes.h"
 #include "Base64.h"
 #include "Url.h"
@@ -9,10 +10,10 @@
 #include "Articulations.h"
 #include "Players.h"
 
-#if JUCE_MAC
+#if KF_MAC
  #include <sqlite3.h>
  #define KALIBRE_SQLITE 1
-#elif JUCE_WINDOWS
+#elif KF_WINDOWS
  #include <winsqlite/winsqlite3.h>
  #define KALIBRE_SQLITE 1
 #else
@@ -36,14 +37,14 @@ const kf::String chevron = kf::String::fromUTF8 (" \xe2\x80\xba ");
 kf::File appData()
 {
     const auto base = kf::File::getSpecialLocation (kf::File::userApplicationDataDirectory);
-   #if JUCE_MAC
+   #if KF_MAC
     return base.getChildFile ("Application Support");
    #else
     return base;
    #endif
 }
 
-#if JUCE_WINDOWS
+#if KF_WINDOWS
 // Kontakt keeps its database with Windows' per-computer application data (AppData\Local).
 kf::File localAppData() { return kf::File::getSpecialLocation (kf::File::windowsLocalAppData); }
 #endif
@@ -187,7 +188,7 @@ Array<kf::File> engineLibraries()
             found.addIfNotAlreadyThere (kf::File (kf::String::fromUTF8 (where.c_str())));
         return found;
     }
-#if JUCE_MAC
+#if KF_MAC
     return found;   // Engine isn't installed
 #else
     Array<kf::File> roots;
@@ -258,7 +259,7 @@ kf::String readUvi (std::vector<Patch>& out)
     if (auto xml = juce::parseXML (toJuce (appData().getChildFile ("UVI Portal/UVI Portal.settings"))))
         for (auto* v : xml->getChildWithTagNameIterator ("VALUE"))
             if (v->getStringAttribute ("name") == "InstallFolder") folders.addIfNotAlreadyThere (kf::File (v->getStringAttribute ("val")));
-   #if JUCE_MAC
+   #if KF_MAC
     for (auto& v : kf::File ("/Volumes").findChildFiles (kf::File::findDirectories, false))
         if (! v.getFileName().startsWith ("com.apple")) folders.addIfNotAlreadyThere (v.getChildFile ("UVI"));
    #else
@@ -464,7 +465,7 @@ kf::File sineDatabase()
 
 kf::File engineList()
 {
-#if JUCE_MAC
+#if KF_MAC
     const auto prefs = kf::File::getSpecialLocation (kf::File::userApplicationDataDirectory).getChildFile ("Preferences");
 #else
     const auto prefs = appData();   // untried: where Engine keeps it on Windows is a guess
@@ -474,7 +475,7 @@ kf::File engineList()
 
 kf::File kontaktDatabase()
 {
-#if JUCE_WINDOWS
+#if KF_WINDOWS
     const auto ni = localAppData().getChildFile ("Native Instruments");
 #else
     const auto ni = appData().getChildFile ("Native Instruments");

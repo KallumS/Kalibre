@@ -1,4 +1,5 @@
 #include "Check.h"
+#include "BuiltFor.h"   // KF_MAC, KF_WINDOWS, KF_LINUX (0199 layer 7)
 #include "UiJuce.h"
 
 #include <set>
@@ -1032,7 +1033,7 @@ TEST ("window: Kalibre is numbered by its build (Build 372, CI's run number, 015
     Engine engine (plugins);
     Controller c (engine);
     MainComponent w (c);
-   #if ! JUCE_MAC
+   #if ! KF_MAC
     const auto app = w->getMenuForIndex (7, "Help");   // Windows and Linux keep it in Help (0139)
    #else
     const auto app = uikf::toJuce (w->appMenu());
@@ -1076,7 +1077,7 @@ TEST ("window (0197, layer 2): the main window's frame is Kalibre's own view, an
         };
         walk (w);
         CHECK_EQ (foreign, 0);
-       #if JUCE_MAC
+       #if KF_MAC
         CHECK_EQ (menuBars, 0);
        #else
         CHECK_EQ (menuBars, 1);
@@ -1240,6 +1241,8 @@ TEST ("window (UAT 16 December): in Kalibre's own main window the browser's Audi
         auto* own = window.ownWindow();
         if (own == nullptr) { CHECK (SettingsWindow::juceWindows()); window.setVisible (false); LookAndFeel::setDefaultLookAndFeel (nullptr); return; }
         auto& browser = window.view().browserPanel();
+        // The browser shown, as the musician had it: hidden at first unless an earlier test left it shown.
+        window.view().showBrowser (Browser::Tab::Audio);
         MessageManager::getInstance()->runDispatchLoopUntil (100);
         browser.showTab (Browser::Tab::Audio);
         MessageManager::getInstance()->runDispatchLoopUntil (200);

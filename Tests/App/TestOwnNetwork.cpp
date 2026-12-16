@@ -7,6 +7,7 @@
 // codes as JUCE's ChildProcess; system libraries opened as JUCE's DynamicLibrary; addresses
 // read, escaped and unescaped as JUCE's URL; JSON read as JUCE's var reads it.
 #include "Check.h"
+#include "BuiltFor.h"   // KF_MAC, KF_WINDOWS, KF_LINUX (0199 layer 7)
 #include "Json.h"
 #include "Osc.h"
 #include "Programs.h"
@@ -784,7 +785,7 @@ std::vector<std::string> programs()
     auto say = [&log] (const std::string& what, long long v) { log.push_back (what + "=" + std::to_string (v)); };
     auto words = [] (const auto& s) { return s.toStdString(); };
     auto list = [] (std::initializer_list<const char*> a) { Strings s; for (auto* x : a) s.add (x); return s; };
-   #if JUCE_WINDOWS
+   #if KF_WINDOWS
     const char* const lines[] = { "cmd.exe /c echo hello   world", "cmd.exe /c echo \"a b\"  c", " cmd.exe /c echo leading",
                                   "no-such-program-for-kalibre-tests.exe", "cmd.exe /c exit 3" };
     const auto both = list ({ "cmd.exe", "/c", "echo out& echo err 1>&2& exit 3" });
@@ -851,7 +852,7 @@ std::vector<std::string> programs()
         say ("finished later", p.waitForProcessToFinish (10000));
         say ("exit code at its end", (long long) p.getExitCode());
     }
-   #if JUCE_WINDOWS
+   #if KF_WINDOWS
     // Not on Windows: JUCE's start of an empty command hands Windows its read-only empty text
     // to write into, and the program ends (CreateProcessW, Build 885). Kalibre's is checked
     // alone below.
@@ -881,7 +882,7 @@ TEST ("stage 6 (0199, layer 6): kf's ChildProcess runs programs as JUCE's: what 
 {
     failures = 0;
     const auto theirs = programs<juce::ChildProcess, juce::StringArray>();
-   #if ! JUCE_WINDOWS
+   #if ! KF_WINDOWS
     CHECK_EQ (saying (theirs, "said hello world\n"), 1);
     CHECK_EQ (saying (theirs, "said out\nerr\n"), 1);
     CHECK_EQ (saying (theirs, "big's size=100000"), 1);
@@ -889,7 +890,7 @@ TEST ("stage 6 (0199, layer 6): kf's ChildProcess runs programs as JUCE's: what 
    #endif
     CHECK_EQ (saying (theirs, "killed=1"), 1);
     const auto mine = programs<kf::ChildProcess, KfStrings>();
-   #if JUCE_WINDOWS
+   #if KF_WINDOWS
     {
         // Kalibre's start of an empty command: refused, nothing running (JUCE's crashes here).
         kf::ChildProcess p;
@@ -917,10 +918,10 @@ TEST ("stage 6 (0199, layer 6): kf's ChildProcess runs programs as JUCE's: what 
 
 TEST ("stage 6 (0199, layer 6): kf's DynamicLibrary opens a system library, finds its calls and closes it as JUCE's")
 {
-   #if JUCE_WINDOWS
+   #if KF_WINDOWS
     const char* lib = "kernel32.dll";
     const char* call = "GetTickCount";
-   #elif JUCE_MAC
+   #elif KF_MAC
     const char* lib = "/usr/lib/libSystem.B.dylib";
     const char* call = "getpid";
    #else
@@ -941,7 +942,7 @@ TEST ("stage 6 (0199, layer 6): kf's DynamicLibrary opens a system library, find
     CHECK (mine.getNativeHandle() == nullptr);
     CHECK (! mine.open ("/no/such/library/for-kalibre"));
     CHECK (! theirs.open ("/no/such/library/for-kalibre"));
-   #if ! JUCE_WINDOWS
+   #if ! KF_WINDOWS
     // An empty name: the program itself.
     CHECK (mine.open ({}) == theirs.open ({}));
     CHECK (mine.getFunction ("malloc") == theirs.getFunction ("malloc"));
@@ -1013,7 +1014,7 @@ TEST ("stage 6 (0199, layer 6): kf::URL reads, writes, escapes and unescapes add
     const auto web = kf::linuxOpenCommand ("https://github.com/KallumS/Kalibre", {}).toStdString();
     CHECK (web.rfind ("xdg-open \"https://github.com/KallumS/Kalibre\" || /etc/alternatives/x-www-browser ", 0) == 0);
     CHECK (web.find ("|| konqueror \"https://github.com/KallumS/Kalibre\"") != std::string::npos);
-   #if ! JUCE_WINDOWS
+   #if ! KF_WINDOWS
     // A program is run as it is (JUCE's, for a file that can be run): on Windows there's no
     // /bin/sh to be one, so it's opened as a document (Build 886).
     const auto program = kf::linuxOpenCommand ("/bin/sh", "-c true").toStdString();

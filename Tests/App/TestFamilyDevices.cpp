@@ -1,6 +1,7 @@
 // The devices asked for on 19 November (decision 0093): Midular and MIDI Production
 // Center with their own REAPER scripts handing them a phrase.
 #include "Check.h"
+#include "BuiltFor.h"   // KF_MAC, KF_WINDOWS, KF_LINUX (0199 layer 7)
 #include "BuiltinInstruments.h"
 #include "Controller.h"
 #include "Edit.h"
@@ -652,7 +653,7 @@ TEST ("stage 6 (0199, layer 4): ScaleView's window is a view of Kalibre's own, d
                   (int) ScaleViewEditor::menuForKey (KeyPress (juceCode, ModifierKeys (k.mods), k.character)));
     }
 
-   #if JUCE_MAC
+   #if KF_MAC
     // Its menus, held open as the tests hold the Mac's own: what they hold, and what choosing does.
     if (uikf::ownMenus())
     {

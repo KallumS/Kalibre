@@ -1,4 +1,5 @@
 #include "Weak.h"
+#include "BuiltFor.h"   // KF_MAC, KF_WINDOWS, KF_LINUX (0199 layer 7)
 #include "Locks.h"
 #include "System.h"
 #include "Maths.h"
@@ -15,7 +16,7 @@
 #include <atomic>
 #include <map>
 
-#if JUCE_LINUX || JUCE_BSD
+#if KF_LINUX || KF_BSD
  #include <juce_gui_extra/juce_gui_extra.h>
 #endif
 
@@ -34,7 +35,7 @@ struct Library
     explicit Library (const kf::File& bundle)
     {
         kf::File binary = bundle;
-       #if JUCE_MAC
+       #if KF_MAC
         if (bundle.isDirectory())
         {
             auto macos = bundle.getChildFile ("Contents/MacOS");
@@ -326,9 +327,9 @@ public:
     bool hasWindow() const override
     {
         if (! gui || ! plugin) return false;
-       #if JUCE_MAC
+       #if KF_MAC
         return gui->is_api_supported (plugin, CLAP_WINDOW_API_COCOA, false);
-       #elif JUCE_LINUX || JUCE_BSD
+       #elif KF_LINUX || KF_BSD
         return gui->is_api_supported (plugin, CLAP_WINDOW_API_X11, false);
        #else
         return false;
@@ -876,7 +877,7 @@ public:
     {
         created = owner.gui->create (owner.plugin, api(), false);
         if (! created) return;
-       #if ! JUCE_MAC
+       #if ! KF_MAC
         owner.gui->set_scale (owner.plugin, 1.0);
        #endif
         uint32_t gw = 400, gh = 300;
@@ -945,9 +946,9 @@ private:
 
     static const char* api()
     {
-       #if JUCE_MAC
+       #if KF_MAC
         return CLAP_WINDOW_API_COCOA;
-       #elif JUCE_WINDOWS
+       #elif KF_WINDOWS
         return CLAP_WINDOW_API_WIN32;
        #else
         return CLAP_WINDOW_API_X11;
@@ -961,9 +962,9 @@ private:
         if (handle == nullptr) return;
         clap_window_t window {};
         window.api = api();
-       #if JUCE_MAC
+       #if KF_MAC
         window.cocoa = handle;
-       #elif JUCE_WINDOWS
+       #elif KF_WINDOWS
         window.win32 = handle;
        #else
         window.x11 = (clap_xwnd) (uintptr_t) handle;
@@ -1059,10 +1060,10 @@ StringArray ClapPluginFormat::searchPathsForPlugins (const FileSearchPath& paths
 FileSearchPath ClapPluginFormat::getDefaultLocationsToSearch()
 {
     FileSearchPath p;
-   #if JUCE_MAC
+   #if KF_MAC
     p.add (File ("~/Library/Audio/Plug-Ins/CLAP"));
     p.add (File ("/Library/Audio/Plug-Ins/CLAP"));
-   #elif JUCE_WINDOWS
+   #elif KF_WINDOWS
     p.add (File::getSpecialLocation (File::globalApplicationsDirectory).getChildFile ("Common Files/CLAP"));
     // CLAP's own per-user place on Windows: %LOCALAPPDATA%\Programs\Common\CLAP.
     p.add (File (toJuce (kf::system::environment ("LOCALAPPDATA"))).getChildFile ("Programs/Common/CLAP"));
@@ -1071,7 +1072,7 @@ FileSearchPath ClapPluginFormat::getDefaultLocationsToSearch()
     p.add (File ("/usr/lib/clap"));
    #endif
     const auto env = toJuce (kf::system::environment ("CLAP_PATH"));
-   #if JUCE_WINDOWS
+   #if KF_WINDOWS
     for (auto& dir : StringArray::fromTokens (env, ";", ""))   // Windows parts a path list at ";" (C:\ has a colon)
    #else
     for (auto& dir : StringArray::fromTokens (env, ":", ""))

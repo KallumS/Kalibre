@@ -3,10 +3,11 @@
 // computer's own: on a machine with none (some CI runners) these say so and
 // check what they can. Nothing is heard: silence is played.
 #include "Check.h"
+#include "BuiltFor.h"   // KF_MAC, KF_WINDOWS, KF_LINUX (0199 layer 7)
 #include "OwnAudioDevice.h"
 #include "OwnMidi.h"
 
-#if JUCE_MAC
+#if KF_MAC
 #include "CoreAudio.h"
 #include "CoreMidi.h"
 

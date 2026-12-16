@@ -4,6 +4,7 @@
 // bit; elsewhere Kalibre's FFT is within a ten-thousandth of JUCE's, not the
 // same bits, so the sound is held close instead.
 #include "Check.h"
+#include "BuiltFor.h"   // KF_MAC, KF_WINDOWS, KF_LINUX (0199 layer 7)
 
 #include "Core/DemoSource.h"            // the original's (ThirdParty/InstantVirtualInstrument/Source)
 #include "Core/MultisampleExporter.h"
@@ -24,7 +25,7 @@ namespace own = kal::ivi;
 namespace was = ::ivi;
 
 constexpr bool exact =
-   #if JUCE_MAC
+   #if KF_MAC
     true;
    #else
     false;
@@ -1159,7 +1160,7 @@ TEST ("stage 6 (0199, layer 4): Instant Virtual Instrument's window, Kalibre's o
         MessageManager::getInstance()->runDispatchLoopUntil (50);
         CHECK_EQ (messageOf (o.getMessage()), messageOf (w.getMessage()));
 
-       #if JUCE_MAC
+       #if KF_MAC
         // The export menu, held as the tests hold the Mac's own, and the folder it asks for.
         if (uikf::ownMenus() && uikf::ownFilePanels())
         {

@@ -5,19 +5,20 @@
 // can't, so on Windows the ports already there are used (CI's has Microsoft's
 // GS Wavetable Synth, an output, and no inputs).
 #include "Check.h"
+#include "BuiltFor.h"   // KF_MAC, KF_WINDOWS, KF_LINUX (0199 layer 7)
 #include "OwnMidi.h"
 
-#if JUCE_MAC
+#if KF_MAC
  #include "CoreMidi.h"
 namespace md = kf::coremidi;
  #define KAL_TEST_MIDI 1
  #define KAL_TEST_VIRTUAL 1
-#elif JUCE_LINUX && KF_HAS_ALSA
+#elif KF_LINUX && KF_HAS_ALSA
  #include "AlsaMidi.h"
 namespace md = kf::alsamidi;
  #define KAL_TEST_MIDI 1
  #define KAL_TEST_VIRTUAL 1
-#elif JUCE_WINDOWS
+#elif KF_WINDOWS
  #include "WinMidi.h"
 namespace md = kf::winmidi;
  #define KAL_TEST_MIDI 1
@@ -37,7 +38,7 @@ namespace
 {
 bool ready()
 {
-   #if JUCE_LINUX
+   #if KF_LINUX
     if (! md::available()) { std::printf ("  no ALSA sequencer on this machine (/dev/snd/seq)\n"); return false; }
    #endif
     return true;
@@ -126,7 +127,7 @@ TEST ("MIDI devices (0193, layer 6): Kalibre's own MIDI lists the system's ports
         for (auto& [n, id] : mine) std::printf ("    %s  [%s]%s\n", n.toRawUTF8(), id.toRawUTF8(), std::find (theirs.begin(), theirs.end(), std::make_pair (n, id)) == theirs.end() ? "  NOT JUCE'S" : "");
         for (auto& [n, id] : theirs) if (std::find (mine.begin(), mine.end(), std::make_pair (n, id)) == mine.end()) std::printf ("    JUCE's only: %s [%s]\n", n.toRawUTF8(), id.toRawUTF8());
         CHECK (theirs == mine);
-       #if ! JUCE_MAC
+       #if ! KF_MAC
         // In JUCE's order too (it keeps them by identifier).
         StringArray theirOrder, myOrder;
         for (auto& d : inputs ? MidiInput::getAvailableDevices() : MidiOutput::getAvailableDevices()) theirOrder.add (d.identifier);

@@ -1,6 +1,7 @@
 // DAW Battle Pass inside Kalibre (decision 0111): the musician's script, unchanged,
 // on Kalibre's ReaImGui and a `reaper` answered from the song.
 #include "Check.h"
+#include "BuiltFor.h"   // KF_MAC, KF_WINDOWS, KF_LINUX (0199 layer 7)
 #include <cstdlib>
 #include "BattlePass.h"
 #include "SettingsWindow.h"
@@ -15,7 +16,7 @@ namespace
 {
 void setJuceWindows (bool on)   // KALIBRE_JUCE_WINDOWS
 {
-   #if JUCE_WINDOWS
+   #if KF_WINDOWS
     _putenv_s ("KALIBRE_JUCE_WINDOWS", on ? "on" : "");
    #else
     if (on) ::setenv ("KALIBRE_JUCE_WINDOWS", "on", 1);

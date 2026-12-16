@@ -1,6 +1,7 @@
 #include "PluginApartWorkgroup.h"
+#include "BuiltFor.h"   // KF_MAC, KF_WINDOWS, KF_LINUX (0199 layer 7)
 
-#if JUCE_MAC
+#if KF_MAC
  #include <CoreAudio/CoreAudio.h>
  #include <mach/mach.h>
  #include <os/workgroup.h>

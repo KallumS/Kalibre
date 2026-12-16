@@ -5,6 +5,7 @@
 // zips of no one's making, spoilt or cut short, read the same; and kf::Time made from a date,
 // as JUCE's. In a scratch folder only (0191): never the musician's own files.
 #include "Check.h"
+#include "BuiltFor.h"   // KF_MAC, KF_WINDOWS, KF_LINUX (0199 layer 7)
 #include "Clock.h"
 #include "Streams.h"
 #include "Zip.h"
@@ -481,7 +482,7 @@ TEST ("stage 6 (0199, layer 6): a zip Kalibre writes is JUCE's to the byte, and 
     failures = 0;
     const auto dir = scratch ("Zips");
     std::mt19937 rng (2107);
-#if ! JUCE_WINDOWS
+#if ! KF_WINDOWS
     // A link, kept as a link, as JUCE's Builder keeps one.
     dir.getChildFile ("target.wav").replaceWithText ("sound");
     juce::File::createSymbolicLink (dir.getChildFile ("link.wav"), "target.wav", true);
@@ -512,7 +513,7 @@ TEST ("stage 6 (0199, layer 6): a zip Kalibre writes is JUCE's to the byte, and 
                 kb.addEntry (m.bytes, m.level, kf::String (m.name), kf::Time (m.ms));
             }
         }
-#if ! JUCE_WINDOWS
+#if ! KF_WINDOWS
         if (round % 10 == 3)
         {
             jb.addFile (dir.getChildFile ("link.wav"), 9, "Audio/link.wav");

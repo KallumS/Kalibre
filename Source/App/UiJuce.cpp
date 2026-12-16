@@ -1,4 +1,5 @@
 #include "System.h"
+#include "BuiltFor.h"   // KF_MAC, KF_WINDOWS, KF_LINUX (0199 layer 7)
 #include "Maths.h"
 #include "UiJuce.h"
 #include "OwnTypes.h"
@@ -6,9 +7,9 @@
 #include "Window.h"
 #include "SettingsWindow.h"
 #include "DrawnMenu.h"
-#if JUCE_MAC
+#if KF_MAC
  #include "WindowMac.h"
-#elif JUCE_WINDOWS
+#elif KF_WINDOWS
  #include "WindowWin.h"
 #elif KF_HAS_OWN_WINDOW_LINUX
  #include "WindowLinux.h"
@@ -757,7 +758,7 @@ bool ownMenus()
 {
     // Kalibre's own by default: the Mac's (0199 layer 2), drawn by Kalibre on
     // Windows and Linux (layer 5); JUCE's when asked.
-   #if JUCE_MAC || JUCE_WINDOWS || KF_HAS_OWN_WINDOW_LINUX
+   #if KF_MAC || KF_WINDOWS || KF_HAS_OWN_WINDOW_LINUX
     return ! juceMenusAsked();
    #else
     return false;
@@ -767,7 +768,7 @@ bool ownMenus()
 bool drawnMenus()
 {
     if (! ownMenus()) return false;
-   #if JUCE_MAC
+   #if KF_MAC
     // The Mac keeps its own; Kalibre's drawn ones there only when asked (the tests).
     return switched ("KALIBRE_DRAWN_MENUS", "on") || switched ("KALIBRE_DRAWN_MENUS", "1");
    #else
@@ -777,7 +778,7 @@ bool drawnMenus()
 
 bool macMenusOn()
 {
-   #if JUCE_MAC
+   #if KF_MAC
     return ownMenus() && ! drawnMenus();
    #else
     return false;
@@ -826,12 +827,12 @@ void dismissMenus()
     answerHeld (0);
     kf::ui::DrawnMenu::dismissAll();
     PopupMenu::dismissAllActiveMenus();
-   #if JUCE_MAC
+   #if KF_MAC
     dismissMacMenus();
    #endif
 }
 
-#if JUCE_MAC
+#if KF_MAC
 // MenusMac.mm: the Mac's own menu, at a place on the screen (in JUCE's points), or at the pointer.
 void showMacMenu (const kf::ui::Menu&, std::optional<Rectangle<int>> screenArea, Answer);
 void showMacList (const kf::ui::Menu&, Rectangle<int> box, const kf::ui::MenuShape&, Answer);
@@ -857,15 +858,15 @@ void showJuce (const kf::ui::Menu& menu, PopupMenu::Options options, Answer answ
 
 // ---- Kalibre's drawn menu (0199 layer 5): Windows' and Linux's own ----
 
-#if JUCE_MAC
+#if KF_MAC
 using MenuSystemWindow = kf::ui::MacWindow;
-#elif JUCE_WINDOWS
+#elif KF_WINDOWS
 using MenuSystemWindow = kf::ui::WindowsWindow;
 #elif KF_HAS_OWN_WINDOW_LINUX
 using MenuSystemWindow = kf::ui::LinuxWindow;
 #endif
 
-#if JUCE_MAC || JUCE_WINDOWS || KF_HAS_OWN_WINDOW_LINUX
+#if KF_MAC || KF_WINDOWS || KF_HAS_OWN_WINDOW_LINUX
 // Its window: a pop-up of Kalibre's own that never takes the keys (JUCE's menu
 // window: temporary, ignoring key presses, a drop shadow).
 struct DrawnMenuWindow : kf::ui::DrawnMenu::System::Holder
@@ -924,11 +925,11 @@ struct JuceWindowsWatch : MouseListener
 kf::ui::DrawnMenu::System drawnMenuSystem()
 {
     kf::ui::DrawnMenu::System s;
-   #if JUCE_MAC || JUCE_WINDOWS || KF_HAS_OWN_WINDOW_LINUX
+   #if KF_MAC || KF_WINDOWS || KF_HAS_OWN_WINDOW_LINUX
     s.makeWindow = [] (kf::ui::View& v, kf::draw::Rect r) -> std::unique_ptr<kf::ui::DrawnMenu::System::Holder>
     {
         auto w = std::make_unique<DrawnMenuWindow> (v, r);
-       #if KF_HAS_OWN_WINDOW_LINUX && ! JUCE_MAC && ! JUCE_WINDOWS
+       #if KF_HAS_OWN_WINDOW_LINUX && ! KF_MAC && ! KF_WINDOWS
         if (! w->system.isConnected()) return nullptr;
        #endif
         return w;
@@ -1023,7 +1024,7 @@ bool shownDrawn (const kf::ui::Menu& menu, const DrawnPlace& place, Answer& answ
         return true;
     }
     readyDrawnMenus();
-   #if KF_HAS_OWN_WINDOW_LINUX && ! JUCE_MAC && ! JUCE_WINDOWS
+   #if KF_HAS_OWN_WINDOW_LINUX && ! KF_MAC && ! KF_WINDOWS
     // No X server of Kalibre's own to show it on: JUCE's.
     static const bool connects = []
     {
@@ -1041,7 +1042,7 @@ bool shownDrawn (const kf::ui::Menu& menu, const DrawnPlace& place, Answer& answ
 
 bool shownOwn (const kf::ui::Menu& menu, std::optional<Rectangle<int>> screenArea, Answer& answer)
 {
-   #if JUCE_MAC
+   #if KF_MAC
     if (macMenusOn())
     {
         if (holding())
@@ -1063,7 +1064,7 @@ bool shownOwn (const kf::ui::Menu& menu, std::optional<Rectangle<int>> screenAre
 // A combo box's list: the Mac's own, beside the box (0199 layer 5), where its menus are.
 bool shownOwnList (const kf::ui::Menu& menu, Rectangle<int> box, const kf::ui::MenuShape& shape, Answer& answer)
 {
-   #if JUCE_MAC
+   #if KF_MAC
     if (macMenusOn())
     {
         if (holding())
@@ -1577,10 +1578,10 @@ juce::Rectangle<int> questionScreen()
     return { 0, 0, 1440, 900 };
 }
 
-#if JUCE_MAC || JUCE_WINDOWS || KF_HAS_OWN_WINDOW_LINUX
-#if JUCE_MAC
+#if KF_MAC || KF_WINDOWS || KF_HAS_OWN_WINDOW_LINUX
+#if KF_MAC
 using OwnSystemWindow = kf::ui::MacWindow;
-#elif JUCE_WINDOWS
+#elif KF_WINDOWS
 using OwnSystemWindow = kf::ui::WindowsWindow;
 #else
 using OwnSystemWindow = kf::ui::LinuxWindow;
@@ -1681,7 +1682,7 @@ void ask (const kf::ui::Question& q, Answered answer)
 
 kf::ui::QuestionView* askedOnScreen()
 {
-   #if JUCE_MAC || JUCE_WINDOWS || KF_HAS_OWN_WINDOW_LINUX
+   #if KF_MAC || KF_WINDOWS || KF_HAS_OWN_WINDOW_LINUX
     if (! OwnQuestion::open().empty()) return &OwnQuestion::open().back()->view;
    #endif
     auto& desktop = Desktop::getInstance();
@@ -1752,7 +1753,7 @@ void answerHeldFilePanel (const kf::ui::FilePanel::Chosen& chosen)
     if (h.answer) h.answer (chosen);
 }
 
-#if ! JUCE_MAC
+#if ! KF_MAC
 namespace
 {
 // The window an own panel is over: Kalibre's main window (JUCE's in front, if
@@ -1773,7 +1774,7 @@ void FilePanels::open (const kf::ui::FilePanel& p, Answer answer)
     // One at a time, as JUCE's: the one open before closed, unanswered.
     if (auto close = std::exchange (closeOwn, nullptr)) close();
     chooser.reset();
-   #if JUCE_LINUX
+   #if KF_LINUX
     const bool own = ownFilePanels() && (holdingPanels() || linuxPanelProgramThere());
    #else
     const bool own = ownFilePanels();
@@ -1787,7 +1788,7 @@ void FilePanels::open (const kf::ui::FilePanel& p, Answer answer)
             heldPanel() = HeldPanel { p, std::move (answer) };
             return;
         }
-       #if JUCE_MAC
+       #if KF_MAC
         showMacPanel (p, [answer = std::move (answer)] (const kf::ui::FilePanel::Chosen& c)
         {
             --panelsOpen();
@@ -1803,7 +1804,7 @@ void FilePanels::open (const kf::ui::FilePanel& p, Answer answer)
             --panelsOpen();
             if (answer) answer (c);
         };
-        #if JUCE_WINDOWS
+        #if KF_WINDOWS
         auto close = showWinPanel (p, panelOwner(), done);
         #else
         auto close = showLinuxPanel (p, (std::uint64_t) (uintptr_t) panelOwner(), done);

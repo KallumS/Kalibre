@@ -480,25 +480,48 @@ target_compile_definitions(KalibreApp PUBLIC
     KALIBRE_VERSION="Build ${KALIBRE_BUILD}")
 
 #==============================================================================
-juce_add_gui_app(Kalibre
-    PRODUCT_NAME          "Kalibre"
-    COMPANY_NAME          "Kallum Shah"
-    BUNDLE_ID             "com.kallumshah.kalibre"
-    VERSION               ${PROJECT_VERSION}
-    DOCUMENT_EXTENSIONS   kalibre
-    ICON_BIG              "${CMAKE_SOURCE_DIR}/Resources/Icon.png"
-    MICROPHONE_PERMISSION_ENABLED TRUE
-    MICROPHONE_PERMISSION_TEXT "Kalibre records from your audio interface."
-    HARDENED_RUNTIME_ENABLED FALSE
-    PLIST_TO_MERGE "<plist><dict><key>LSMinimumSystemVersion</key><string>12.0</string><key>NSHighResolutionCapable</key><true/></dict></plist>")
+# The app, made by Kalibre's own CMake (0199 layer 7, piece 2), where and as
+# JUCE's juce_add_gui_app made it: on the Mac Kalibre.app, its Info.plist
+# (Resources/Info.plist.in, key for key JUCE's), icon (Resources/AppIcon.icns,
+# the one JUCE made from Icon.png) and PkgInfo; on Windows a windowed program
+# with its icon and version (Resources/Kalibre.rc.in, as JUCE wrote them); on
+# Linux a program. Each in <target>_artefacts/<config>, as JUCE put them.
+function(kalibre_program target)
+    set_target_properties(${target} PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/${target}_artefacts/$<CONFIG>"
+        ARCHIVE_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/${target}_artefacts/$<CONFIG>"
+        LIBRARY_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/${target}_artefacts/$<CONFIG>")
+    # What juce_add_gui_app and juce_add_console_app defined, while JUCE's modules are built in (until piece 9).
+    target_compile_definitions(${target} PRIVATE JUCE_STANDALONE_APPLICATION=1 JUCE_IN_APP_PURCHASES=0)
+endfunction()
 
-target_sources(Kalibre PRIVATE Source/App/Main.cpp)
-if(WIN32)
-    target_sources(Kalibre PRIVATE Source/App/MainWin.cpp)   # a windowed program starts at WinMain (0129)
+set(KALIBRE_PLIST_VERSION ${PROJECT_VERSION})
+string(REPLACE "." "," KALIBRE_RC_VERSION "${PROJECT_VERSION}.0")
+add_executable(Kalibre WIN32 MACOSX_BUNDLE Source/App/Main.cpp)
+kalibre_program(Kalibre)
+if(APPLE)
+    configure_file(Resources/Info.plist.in ${CMAKE_BINARY_DIR}/KalibreResources/Info.plist @ONLY)
+    set(KALIBRE_ICNS ${CMAKE_CURRENT_SOURCE_DIR}/Resources/AppIcon.icns)
+    # JUCE's menu template for Open Recent, which JUCE's Mac menu bar loads; until the menu bar is Kalibre's (piece 7).
+    set(KALIBRE_RECENT_NIB ${juce_SOURCE_DIR}/extras/Build/CMake/RecentFilesMenuTemplate.nib)
+    target_sources(Kalibre PRIVATE ${KALIBRE_ICNS} ${KALIBRE_RECENT_NIB})
+    set_source_files_properties(${KALIBRE_ICNS} ${KALIBRE_RECENT_NIB} PROPERTIES MACOSX_PACKAGE_LOCATION Resources)
+    set_target_properties(Kalibre PROPERTIES
+        OUTPUT_NAME Kalibre
+        MACOSX_BUNDLE_INFO_PLIST ${CMAKE_BINARY_DIR}/KalibreResources/Info.plist)
+    file(WRITE ${CMAKE_BINARY_DIR}/KalibreResources/PkgInfo "APPL????")
+    add_custom_command(TARGET Kalibre POST_BUILD
+        COMMAND ${CMAKE_COMMAND} -E copy ${CMAKE_BINARY_DIR}/KalibreResources/PkgInfo "$<TARGET_BUNDLE_CONTENT_DIR:Kalibre>/PkgInfo")
+elseif(WIN32)
+    set(KALIBRE_ICON_ICO Icon.ico)
+    configure_file(Resources/Kalibre.rc.in ${CMAKE_BINARY_DIR}/KalibreResources/Kalibre.rc @ONLY)
+    configure_file(Resources/Icon.ico ${CMAKE_BINARY_DIR}/KalibreResources/Icon.ico COPYONLY)
+    target_sources(Kalibre PRIVATE ${CMAKE_BINARY_DIR}/KalibreResources/Kalibre.rc
+                                   Source/App/MainWin.cpp)   # a windowed program starts at WinMain (0129)
 endif()
 target_compile_definitions(Kalibre PRIVATE
-    JUCE_APPLICATION_NAME_STRING="$<TARGET_PROPERTY:Kalibre,JUCE_PRODUCT_NAME>"
-    JUCE_APPLICATION_VERSION_STRING="$<TARGET_PROPERTY:Kalibre,JUCE_VERSION>")
+    JUCE_APPLICATION_NAME_STRING="Kalibre"
+    JUCE_APPLICATION_VERSION_STRING="${PROJECT_VERSION}")
 target_link_libraries(Kalibre PRIVATE
     KalibreApp
     juce::juce_recommended_config_flags
@@ -508,8 +531,9 @@ target_link_libraries(Kalibre PRIVATE
 # The window's own tests, and a tool that draws the real window into PNGs
 # (so a change can be seen from a Linux container, decision 0023).
 if(KALIBRE_BUILD_TESTS)
-    juce_add_console_app(KalibreAppTests PRODUCT_NAME "Kalibre App Tests")
-    target_sources(KalibreAppTests PRIVATE Tests/App/TestAppMain.cpp Tests/App/TestEngine.cpp Tests/App/TestWindow.cpp Tests/App/TestSurfaces.cpp Tests/App/TestBattlePass.cpp
+    add_executable(KalibreAppTests Tests/App/TestAppMain.cpp)
+    kalibre_program(KalibreAppTests)
+    target_sources(KalibreAppTests PRIVATE Tests/App/TestEngine.cpp Tests/App/TestWindow.cpp Tests/App/TestSurfaces.cpp Tests/App/TestBattlePass.cpp
     Tests/App/TestFiles.cpp Tests/App/TestPlugins.cpp Tests/App/TestTrackKinds.cpp Tests/App/TestContainer.cpp Tests/App/TestTools.cpp Tests/App/TestFamilyDevices.cpp
     Tests/App/TestNeutral.cpp Tests/App/TestOrchestra.cpp Tests/App/TestPatches.cpp Tests/App/TestLibrary.cpp Tests/App/TestAgents.cpp Tests/App/TestRandom.cpp Tests/App/TestDrums.cpp Tests/App/TestDrumPads.cpp Tests/App/TestNetworkMidi.cpp
     Tests/App/TestUatFound.cpp Tests/App/TestModulators.cpp Tests/App/TestClipLauncher.cpp Tests/App/TestActivityLog.cpp Tests/App/TestPictures.cpp
@@ -540,15 +564,15 @@ if(KALIBRE_BUILD_TESTS)
     target_link_libraries(KalibreAppTests PRIVATE KalibreApp juce::juce_recommended_config_flags)
     add_test(NAME App COMMAND KalibreAppTests)
 
-    juce_add_console_app(KalibreRender PRODUCT_NAME "Kalibre Render")
-    target_sources(KalibreRender PRIVATE tools/RenderWindow.cpp)
+    add_executable(KalibreRender tools/RenderWindow.cpp)
+    kalibre_program(KalibreRender)
     target_compile_definitions(KalibreRender PRIVATE JUCE_STANDALONE_APPLICATION=1 KALIBRE_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}")
     target_link_libraries(KalibreRender PRIVATE KalibreApp juce::juce_recommended_config_flags)
 
     # How fast Kalibre is, measured the same way on every build (decision 0191,
     # docs/framework/benchmark.md). Run on CI from the Release builds.
-    juce_add_console_app(KalibreBench PRODUCT_NAME "Kalibre Bench")
-    target_sources(KalibreBench PRIVATE tools/Bench.cpp)
+    add_executable(KalibreBench tools/Bench.cpp)
+    kalibre_program(KalibreBench)
     target_compile_definitions(KalibreBench PRIVATE JUCE_STANDALONE_APPLICATION=1)
     target_link_libraries(KalibreBench PRIVATE KalibreApp juce::juce_recommended_config_flags)
 

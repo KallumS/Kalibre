@@ -1,4 +1,5 @@
 #include "Maths.h"
+#include "BuiltFor.h"   // KF_MAC, KF_WINDOWS, KF_LINUX (0199 layer 7)
 #include "ToolPicker.h"
 #include "DrawJuce.h"
 #include "UiJuce.h"
@@ -7,9 +8,9 @@
 #include "OwnTypes.h"
 #include "SettingsWindow.h"
 #include "Window.h"
-#if JUCE_MAC
+#if KF_MAC
  #include "WindowMac.h"
-#elif JUCE_WINDOWS
+#elif KF_WINDOWS
  #include "WindowWin.h"
 #elif KF_HAS_OWN_WINDOW_LINUX
  #include "WindowLinux.h"
@@ -226,15 +227,15 @@ struct ToolBoxWindow : public uikf::Carried<ToolBox>
     void inputAttemptWhenModal() override { get().closeWindow(); }
 };
 
-#if JUCE_MAC
+#if KF_MAC
 using OwnSystemWindow = kf::ui::MacWindow;
-#elif JUCE_WINDOWS
+#elif KF_WINDOWS
 using OwnSystemWindow = kf::ui::WindowsWindow;
 #elif KF_HAS_OWN_WINDOW_LINUX
 using OwnSystemWindow = kf::ui::LinuxWindow;
 #endif
 
-#if JUCE_MAC || JUCE_WINDOWS || KF_HAS_OWN_WINDOW_LINUX
+#if KF_MAC || KF_WINDOWS || KF_HAS_OWN_WINDOW_LINUX
 // Kalibre's own (0197 layer 7): the box in a pop-up window, taking all the input
 // while it's open as JUCE's modal one did (kf::ui::Window::setPopup); gone a
 // moment after it's closed (it's closed from inside the box).
@@ -276,11 +277,11 @@ void ToolBox::show (Controller& c, tools::Area area, kf::draw::IntPoint screen)
     auto r = kf::draw::IntRect (measure.getWidth(), measure.getHeight()).withPosition (screen.translated (-theme::px (24), -theme::px (20)));
     if (auto* d = Desktop::getInstance().getDisplays().getDisplayForPoint (uikf::toJuce (screen.toFloat())))   // JUCE's screens
         r = r.constrainedWithin (uikf::toKfInt (d->userBounds.toNearestInt()));
-   #if JUCE_MAC || JUCE_WINDOWS || KF_HAS_OWN_WINDOW_LINUX
+   #if KF_MAC || KF_WINDOWS || KF_HAS_OWN_WINDOW_LINUX
     if (! SettingsWindow::juceWindows())
     {
         auto* own = new OwnToolBox (c, area, r);
-       #if KF_HAS_OWN_WINDOW_LINUX && ! JUCE_MAC && ! JUCE_WINDOWS
+       #if KF_HAS_OWN_WINDOW_LINUX && ! KF_MAC && ! KF_WINDOWS
         if (! own->window.isConnected()) delete own;
         else
        #endif

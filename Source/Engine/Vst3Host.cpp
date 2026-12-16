@@ -1,4 +1,5 @@
 #include "System.h"
+#include "BuiltFor.h"   // KF_MAC, KF_WINDOWS, KF_LINUX (0199 layer 7)
 #include "Maths.h"
 #include "Vst3Host.h"
 #include "Base64.h"
@@ -34,9 +35,9 @@
  #include <ARA_API/ARAVST3.h>
 #endif
 
-#if JUCE_MAC
+#if KF_MAC
  #include <CoreFoundation/CoreFoundation.h>
-#elif JUCE_WINDOWS
+#elif KF_WINDOWS
  #include <windows.h>
 #else
  #include <dlfcn.h>
@@ -327,7 +328,7 @@ Module& moduleFor (const kf::String& path)
     auto& m = it->second;
     if (! fresh) return m;
     GetFactory get = nullptr;
-   #if JUCE_MAC
+   #if KF_MAC
     auto url = CFURLCreateFromFileSystemRepresentation (nullptr, (const UInt8*) path.toRawUTF8(), (CFIndex) path.getNumBytesAsUTF8(), true);
     CFBundleRef bundle = url != nullptr ? CFBundleCreate (nullptr, url) : nullptr;
     if (url != nullptr) CFRelease (url);
@@ -337,7 +338,7 @@ Module& moduleFor (const kf::String& path)
     if (entry == nullptr) entry = (Entry) CFBundleGetFunctionPointerForName (bundle, CFSTR ("BundleEntry"));
     if (entry != nullptr && ! entry (bundle)) { m.error = "it wouldn't start (bundleEntry)"; return m; }
     get = (GetFactory) CFBundleGetFunctionPointerForName (bundle, CFSTR ("GetPluginFactory"));
-   #elif JUCE_WINDOWS
+   #elif KF_WINDOWS
     kf::File f (path);
     if (f.isDirectory())
     {
@@ -1340,7 +1341,7 @@ private:
 };
 
 //==============================================================================
-#if JUCE_LINUX || JUCE_BSD
+#if KF_LINUX || KF_BSD
 // What a plug-in's window on Linux asks of the host: its files watched and its
 // timers run on Kalibre's message thread (as JUCE's hosting does).
 class RunLoop : public Linux::IRunLoop
@@ -1437,7 +1438,7 @@ public:
     tresult PLUGIN_API queryInterface (const TUID iid, void** obj) override
     {
         if (same (iid, FUnknown_iid) || same (iid, IPlugFrame_iid)) { *obj = static_cast<IPlugFrame*> (this); addRef(); return kResultOk; }
-       #if JUCE_LINUX || JUCE_BSD
+       #if KF_LINUX || KF_BSD
         if (same (iid, Linux::IRunLoop_iid)) { *obj = static_cast<Linux::IRunLoop*> (this); addRef(); return kResultOk; }
        #endif
         *obj = nullptr;
@@ -1536,9 +1537,9 @@ private:
         if (attached || view == nullptr || ! area().inWindow()) return;
         void* parent = area().handle();
         if (parent == nullptr) return;
-       #if JUCE_MAC
+       #if KF_MAC
         const auto type = kPlatformTypeNSView;
-       #elif JUCE_WINDOWS
+       #elif KF_WINDOWS
         const auto type = kPlatformTypeHWND;
        #else
         const auto type = kPlatformTypeX11EmbedWindowID;
@@ -1650,7 +1651,7 @@ struct ContextMenu final : public Counted<Vst::IContextMenu>
         if (auto* editor = owner.holder != nullptr ? owner.holder->getActiveEditor() : nullptr)
         {
             auto* shown = dynamic_cast<PluginViewEditor*> (editor);
-           #if JUCE_WINDOWS && JUCE_WIN_PER_MONITOR_DPI_AWARE
+           #if KF_WINDOWS && JUCE_WIN_PER_MONITOR_DPI_AWARE
             if (const float s = shown != nullptr ? shown->pluginView().area().pixelsPerPoint()
                                                  : (editor->getPeer() != nullptr ? (float) editor->getPeer()->getPlatformScaleFactor() : 1.0f); s > 0)
             {
@@ -1737,7 +1738,7 @@ kf::String text8 (const char8* s) { return kf::String::fromUTF8 (s); }
 kf::String text16 (const char16* s) { return kf::String::fromUTF16 (reinterpret_cast<const char16_t*> (s)); }
 
 constexpr bool hostsAra =
-   #if JUCE_PLUGINHOST_ARA && (JUCE_MAC || JUCE_WINDOWS || JUCE_LINUX)
+   #if JUCE_PLUGINHOST_ARA && (KF_MAC || KF_WINDOWS || KF_LINUX)
     true;
    #else
     false;
@@ -1908,7 +1909,7 @@ std::vector<kf::plugins::Description> describe (const kf::String& file, bool rea
     if (! mightBe (file)) return {};
     if (readInfoFile)
         if (auto fast = describeFromInfoFile (file); ! fast.empty()) return fast;
-   #if JUCE_WINDOWS
+   #if KF_WINDOWS
     // As JUCE's on Windows (getLibraryPaths): a bundle, a folder, is loaded by the
     // .vst3 files inside it, each described under its own path (its Contents\x86_64-win
     // one; another system's won't load and gives nothing).
@@ -1952,10 +1953,10 @@ std::vector<kf::String> findFiles()
                 folders.push_back (expanded (p).getFullPathName());
     };
     if (const char* env = std::getenv ("VST3_PATH")) add (kf::String (env).replace (":", ";"));
-   #if JUCE_WINDOWS
+   #if KF_WINDOWS
     add (kf::File::getSpecialLocation (kf::File::windowsLocalAppData).getFullPathName() + "\\Programs\\Common\\VST3;"
          + own (juce::File::getSpecialLocation (juce::File::windowsProgramFilesCommon).getFullPathName()) + "\\VST3");
-   #elif JUCE_MAC
+   #elif KF_MAC
     add ("~/Library/Audio/Plug-Ins/VST3;/Library/Audio/Plug-Ins/VST3");
    #else
     if (sizeof (void*) == 8 && (kf::File ("/usr/lib64/vst3").exists() || kf::File ("/usr/local/lib64/vst3").exists()))

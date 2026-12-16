@@ -1,5 +1,6 @@
 // PluginApart: the stand-in (Kalibre's side) and the helper (the plug-in's
 #include "Threads.h"
+#include "BuiltFor.h"   // KF_MAC, KF_WINDOWS, KF_LINUX (0199 layer 7)
 #include "OwnTypes.h"
 #include "System.h"
 #include "Clock.h"
@@ -22,7 +23,7 @@
 #include "Vst3Host.h"
 #include "LadspaHost.h"
 #include "AuHost.h"
-#if ! JUCE_WINDOWS
+#if ! KF_WINDOWS
  #include "Lv2Host.h"
 #endif
 
@@ -151,7 +152,7 @@ void writeInfo (kf::OutputStream& o, AudioPluginInstance& p, int parameterCount)
         o.writeInt ((int) q->getCategory());
     }
     o.writeBool (p.hasEditor());
-#if ! JUCE_WINDOWS
+#if ! KF_WINDOWS
     o.writeBool (vst3::isOwn (p) || au::isOwn (p) || lv2::isOwn (p));
 #else
     o.writeBool (vst3::isOwn (p) || au::isOwn (p));
@@ -296,7 +297,7 @@ std::unique_ptr<PluginApart> PluginApart::create (const PluginRef& ref, double s
     request.writeBool (vst3::chosen());   // which hosting opens a VST3, and an AU: Kalibre's choice
     request.writeBool (au::chosen());
     request.writeBool (ladspa::chosen());
-#if ! JUCE_WINDOWS
+#if ! KF_WINDOWS
     request.writeBool (lv2::chosen());
 #endif
     auto* raw = new PluginApart (std::move (lines), std::move (helper), {}, BusesProperties());
@@ -946,7 +947,7 @@ struct Helper : private AudioProcessorListener
                 vst3::choose (in.readBool());
                 au::choose (in.readBool());
                 ladspa::choose (in.readBool());
-#if ! JUCE_WINDOWS
+#if ! KF_WINDOWS
                 lv2::choose (in.readBool());
 #endif
                 kf::String error;
@@ -1259,7 +1260,7 @@ int PluginApart::runHelper (int argc, char* argv[])
     const auto controlHanded = apart::handedOver (rest, controlLine, lineCount);
 
     ScopedJuceInitialiser_GUI gui;
-   #if JUCE_MAC
+   #if KF_MAC
     Process::setDockIconVisible (false);
    #endif
     auto* h = new Helper();   // never deleted: the helper ends with _Exit, as the scanner's does (0047)

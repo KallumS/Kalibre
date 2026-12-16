@@ -12,6 +12,7 @@
 */
 
 #include "Check.h"
+#include "BuiltFor.h"   // KF_MAC, KF_WINDOWS, KF_LINUX (0199 layer 7)
 
 #include "AudioFormats.h"
 #include "AudioFiles.h"
@@ -1089,12 +1090,12 @@ TEST ("audio files (0195, layer 5): hundreds of made-up Opus files, 1 to 8 chann
 // Layer 5: MP3, M4A, Apple Lossless, CAF and the rest, through the system's
 // own decoder (Core Audio on the Mac, Windows Media on Windows), against
 // JUCE's CoreAudioFormat and WindowsMediaAudioFormat.
-#if JUCE_MAC || JUCE_WINDOWS
+#if KF_MAC || KF_WINDOWS
 namespace
 {
 std::unique_ptr<AudioFormat> systemFormat()
 {
-   #if JUCE_MAC
+   #if KF_MAC
     return std::make_unique<CoreAudioFormat>();
    #else
     return std::make_unique<WindowsMediaAudioFormat>();
@@ -1121,7 +1122,7 @@ std::vector<Made> writeSystemSet (const File& folder, const std::vector<Made>& s
             if (kal::writeMp3 (mp3, audio, r->sampleRate, kal::Metadata { "Test", "Kalibre", "", "", "", "", 2026, 1 }, 320, error))
                 made.push_back ({ mp3, m.channels, 16, m.rate, m.frames });
         }
-       #if JUCE_MAC
+       #if KF_MAC
         struct Kind { const char* ext; StringArray args; int maxChannels; };
         const Kind kinds[] = {
             { "m4a",  { "-f", "m4af", "-d", "aac" }, 2 },
@@ -1168,7 +1169,7 @@ std::vector<Made> writeSystemSet (const File& folder, const std::vector<Made>& s
 
 TEST ("audio files (0195, layer 5): every MP3, M4A, Apple Lossless, AAC and CAF in the test set reads the same through the system's own decoder as JUCE's, in any order, and is timed")
 {
-   #if JUCE_MAC || JUCE_WINDOWS
+   #if KF_MAC || KF_WINDOWS
     CHECK (kf::audio::Reader::hasSystemDecoder());
     const auto folder = File::getSpecialLocation (File::tempDirectory).getChildFile ("KalibreTests").getChildFile ("Audio File Set 5");
     const auto set = writeSystemSet (folder, writeTestSet (folder));
@@ -1214,7 +1215,7 @@ TEST ("audio files (0195, layer 5): every MP3, M4A, Apple Lossless, AAC and CAF 
     for (auto& [kind, t] : times)
         std::printf ("    %-5s %3d files   JUCE open %7.2f ms read %8.1f ms middle %7.1f ms   kf open %7.2f ms read %8.1f ms middle %7.1f ms\n",
                      kind.toRawUTF8(), t.files, t.juceOpen, t.juceRead, t.juceMiddle, t.kfOpen, t.kfRead, t.kfMiddle);
-   #if JUCE_MAC
+   #if KF_MAC
     CHECK (opened >= 50);   // 50 whole files in the set; some damaged ones open too
    #else
     // Windows Server (CI's) may be without Windows Media's Wmvcore.dll: then
@@ -1231,7 +1232,7 @@ TEST ("audio files (0195, layer 5): every MP3, M4A, Apple Lossless, AAC and CAF 
    #endif
 }
 
-#if JUCE_MAC
+#if KF_MAC
 namespace
 {
 void putBE32 (std::string& s, uint32 v) { for (int i = 3; i >= 0; --i) s.push_back ((char) (v >> (i * 8))); }
@@ -1468,7 +1469,7 @@ TEST ("audio files (0195, layer 5): thousands of made-up CAF files, with tags, t
 // hasn't a folder like that, so it passes there having read nothing.
 TEST ("audio files (0195, layer 5): a folder of real music, when one is given, reads the same through the system's own decoder as JUCE's")
 {
-   #if JUCE_MAC || JUCE_WINDOWS
+   #if KF_MAC || KF_WINDOWS
     const auto where = SystemStats::getEnvironmentVariable ("KALIBRE_AUDIO_FOLDER", {});
     if (where.isEmpty()) return;
     const int most = SystemStats::getEnvironmentVariable ("KALIBRE_AUDIO_COUNT", "300").getIntValue();
@@ -2166,7 +2167,7 @@ TEST ("audio files (0195, layer 6): any file, of every kind and with the wrong e
 {
     const auto folder = File::getSpecialLocation (File::tempDirectory).getChildFile ("KalibreTests").getChildFile ("Audio File Set 6");
     auto set = writeTestSet (folder);
-   #if JUCE_MAC || JUCE_WINDOWS
+   #if KF_MAC || KF_WINDOWS
     const auto system = writeSystemSet (folder, set);
     set.insert (set.end(), system.begin(), system.end());
    #endif
