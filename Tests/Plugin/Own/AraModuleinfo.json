@@ -1,0 +1,61 @@
+{
+  "Name": "Kalibre ARA Test Plugin",
+  "Version": "0.0.0",
+  "Factory Info": {
+    "Vendor": "Kalibre",
+    "URL": "https://github.com/KallumS/Kalibre",
+    "E-Mail": "",
+    "Flags": {
+      "Unicode": true,
+      "Classes Discardable": false,
+      "Component Non Discardable": false,
+    },
+  },
+  "Classes": [
+    {
+      "CID": "ABCDEF019182FAEB4B6C62724B417261",
+      "Category": "Audio Module Class",
+      "Name": "Kalibre ARA Test Plugin",
+      "Vendor": "Kalibre",
+      "Version": "0.0.0",
+      "SDKVersion": "VST 3.8.0",
+      "Sub Categories": [
+        "Fx",
+      ],
+      "Class Flags": 0,
+      "Cardinality": 2147483647,
+      "Snapshots": [
+      ],
+    },
+    {
+      "CID": "ABCDEF011234ABCD4B6C62724B417261",
+      "Category": "Component Controller Class",
+      "Name": "Kalibre ARA Test Plugin",
+      "Vendor": "Kalibre",
+      "Version": "0.0.0",
+      "SDKVersion": "VST 3.8.0",
+      "Sub Categories": [
+        "Fx",
+      ],
+      "Class Flags": 0,
+      "Cardinality": 2147483647,
+      "Snapshots": [
+      ],
+    },
+    {
+      "CID": "ABCDEF01A1B2C3D44B6C62724B417261",
+      "Category": "ARA Main Factory Class",
+      "Name": "Kalibre ARA Test Plugin",
+      "Vendor": "Kalibre",
+      "Version": "0.0.0",
+      "SDKVersion": "VST 3.8.0",
+      "Sub Categories": [
+        "Fx",
+      ],
+      "Class Flags": 0,
+      "Cardinality": 2147483647,
+      "Snapshots": [
+      ],
+    },
+  ],
+}

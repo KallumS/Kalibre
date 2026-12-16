@@ -25,6 +25,9 @@
 #include <pluginterfaces/vst/ivstprocesscontext.h>
 #include <pluginterfaces/vst/ivstunits.h>
 #include <pluginterfaces/gui/iplugview.h>
+#if defined (KALIBRE_JUCE_MADE_ARA_TEST_VST3)
+ #include <ARA_API/ARAVST3.h>
+#endif
 
 #if KF_MAC
  #include <CoreFoundation/CoreFoundation.h>
@@ -43,6 +46,7 @@
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
+#include <cstddef>
 #include <cstring>
 #include <functional>
 #include <map>
@@ -580,6 +584,7 @@ std::vector<std::string> played (const std::string& path, bool everyBus)
         if (k == 2) { set ("Mode", 40, 0.5); note (false, 60, 0.0f, 30); }
         if (k == 3) { set ("Invert", 0, 1.0); set ("Mode", 0, 1.0); }
         if (k == 4) { set ("Latency", 0, 0.5); set ("Invert", 0, 0.0); set ("Mode", 0, 0.0); }
+        if (k == 5) { set ("Edit", 0, 0.8); }   // the ARA test plug-in's one knob
         if (k == 6) { set ("Bypass", 0, 1.0); }
         if (k == 7) { set ("Bypass", 0, 0.0); set ("Program", 0, 1.0); }
         Vst::ProcessContext context {};
@@ -592,8 +597,9 @@ std::vector<std::string> played (const std::string& path, bool everyBus)
         d.processMode = Vst::kRealtime;
         d.symbolicSampleSize = Vst::kSample32;
         d.numSamples = block;
-        d.numInputs = 2;
-        d.numOutputs = 2;
+        // The plug-in's own buses (the last block, one too many for one with fewer: refused).
+        d.numInputs = k == 7 ? 2 : std::min<int32> (2, p.component->getBusCount (Vst::kAudio, Vst::kInput));
+        d.numOutputs = k == 7 ? 2 : std::min<int32> (2, p.component->getBusCount (Vst::kAudio, Vst::kOutput));
         d.inputs = inBuses.data();
         d.outputs = outBuses.data();
         d.inputEvents = &in;
@@ -653,6 +659,91 @@ std::vector<std::string> played (const std::string& path, bool everyBus)
     return out;
 }
 
+#if defined (KALIBRE_JUCE_MADE_ARA_TEST_VST3) && defined (KALIBRE_ARA_TEST_VST3)
+// ---- the ARA test plug-in: what its VST3 shows a host, then its ARA side ----
+
+std::string araFactoryLines (const ARA::ARAFactory* f)
+{
+    if (f == nullptr) return "no ARA factory";
+    std::string s = "ARA factory size " + std::to_string (f->structSize) + " api " + std::to_string (f->lowestSupportedApiGeneration)
+                  + ".." + std::to_string (f->highestSupportedApiGeneration) + " | " + f->factoryID + " | " + f->plugInName + " | " + f->manufacturerName
+                  + " | " + f->informationURL + " | " + f->version + " | " + f->documentArchiveID + " | compatible";
+    for (ARA::ARASize i = 0; i < f->compatibleDocumentArchiveIDsCount; ++i) s += std::string (" ") + f->compatibleDocumentArchiveIDs[i];
+    s += " | content";
+    for (ARA::ARASize i = 0; i < f->analyzeableContentTypesCount; ++i) s += " " + std::to_string (f->analyzeableContentTypes[i]);
+    s += " | transformations " + std::to_string (f->supportedPlaybackTransformationFlags);
+    if (f->structSize > offsetof (ARA::ARAFactory, supportsStoringAudioFileChunks)) s += " | chunks " + std::to_string (f->supportsStoringAudioFileChunks);
+    s += std::string (" | calls ") + (f->initializeARAWithConfiguration != nullptr ? "i" : "-") + (f->uninitializeARA != nullptr ? "u" : "-")
+       + (f->createDocumentControllerWithDocument != nullptr ? "c" : "-");
+    return s;
+}
+
+std::vector<std::string> araSurface (const std::string& path)
+{
+    auto out = surface (path);
+    auto add = [&] (const std::string& s) { out.push_back (s); };
+    static const TUID mainFactoryIid = INLINE_UID (0xDB2A1669, 0xFAFD42A5, 0xA82F864F, 0x7B6872EA);
+    static const TUID entryIid = INLINE_UID (0x12814E54, 0xA1CE4076, 0x82B96813, 0x16950BD6);
+    static const TUID entry2Iid = INLINE_UID (0xCD9A5913, 0xC9EB46D7, 0x96CA53AD, 0xD1DB89F5);
+    static const TUID embeddingIid = INLINE_UID (0xda57e6d1, 0x1f3242d1, 0xad9c1a82, 0xfdb95695);   // PreSonus's IPlugInViewEmbedding
+    Opened p (path);
+    if (p.factory == nullptr || p.component == nullptr || p.controller == nullptr) { add ("not opened"); return out; }
+    const ARA::ARAFactory* fromMain = nullptr;
+    for (int32 i = 0; i < p.factory->countClasses(); ++i)
+    {
+        PClassInfo c {};
+        p.factory->getClassInfo (i, &c);
+        if (std::strcmp (c.category, kARAMainFactoryClass) != 0) continue;
+        void* m = nullptr;
+        const auto r = p.factory->createInstance (c.cid, mainFactoryIid, &m);
+        add ("main factory made " + std::to_string (r));
+        if (r == kResultOk && m != nullptr)
+        {
+            auto* main = static_cast<ARA::IMainFactory*> (m);
+            fromMain = main->getFactory();
+            add ("  " + araFactoryLines (fromMain));
+            auto askFor = [&] (const char* what, const TUID iid)
+            {
+                void* again = nullptr;
+                add (std::string ("  asked for ") + what + ": " + std::to_string (main->queryInterface (iid, &again)));
+                if (again != nullptr) static_cast<FUnknown*> (again)->release();
+            };
+            askFor ("itself", mainFactoryIid);
+            askFor ("FUnknown", FUnknown::iid);
+            askFor ("entry point", entryIid);
+            main->release();
+        }
+    }
+    void* e1 = nullptr;
+    void* e2 = nullptr;
+    const auto r1 = p.component->queryInterface (entryIid, &e1), r2 = p.component->queryInterface (entry2Iid, &e2);
+    add ("entry point " + std::to_string (r1) + ", entry point 2 " + std::to_string (r2));
+    if (e1 != nullptr)
+    {
+        auto* entry = static_cast<ARA::IPlugInEntryPoint*> (e1);
+        const auto* f = entry->getFactory();
+        add ("  " + araFactoryLines (f) + (f == fromMain ? " (the main factory's)" : " (not the main factory's)"));
+        entry->release();
+    }
+    if (e2 != nullptr) static_cast<ARA::IPlugInEntryPoint2*> (e2)->release();
+    void* v = nullptr;
+    const auto rv = p.controller->queryInterface (embeddingIid, &v);
+    add ("view embedding " + std::to_string (rv));
+    if (v != nullptr)
+    {
+        struct Embedding : FUnknown
+        {
+            virtual TBool PLUGIN_API isViewEmbeddingSupported() = 0;
+            virtual tresult PLUGIN_API setViewIsEmbedded (IPlugView*, TBool) = 0;
+        };
+        auto* embedding = static_cast<Embedding*> (v);
+        add ("  supported " + std::to_string (embedding->isViewEmbeddingSupported()) + ", embedded " + std::to_string (embedding->setViewIsEmbedded (nullptr, true)));
+        embedding->release();
+    }
+    return out;
+}
+#endif
+
 // The lists side by side: every line that differs, and how many.
 int compare (const char* what, const std::vector<std::string>& juce, const std::vector<std::string>& own)
 {
@@ -689,4 +780,19 @@ TEST ("test plug-ins (0199, layer 7): Kalibre's own test VST3 plays as JUCE's ma
         CHECK_EQ (compare (every ? "every bus" : "main bus", juce, own), 0);
     }
 }
+#if defined (KALIBRE_JUCE_MADE_ARA_TEST_VST3) && defined (KALIBRE_ARA_TEST_VST3)
+TEST ("test plug-ins (0199, layer 7): Kalibre's own ARA test VST3 shows a host everything as JUCE's made one does: its factory, buses, parameters, state, ARA factory and entry points")
+{
+    const auto juce = araSurface (KALIBRE_JUCE_MADE_ARA_TEST_VST3), own = araSurface (KALIBRE_ARA_TEST_VST3);
+    CHECK (juce.size() > 20);
+    CHECK_EQ (compare ("ARA surface", juce, own), 0);
+}
+
+TEST ("test plug-ins (0199, layer 7): Kalibre's own ARA test VST3 plays as JUCE's made one does outside ARA, sample for sample: silence, bypass, its knob and state")
+{
+    const auto juce = played (KALIBRE_JUCE_MADE_ARA_TEST_VST3, false), own = played (KALIBRE_ARA_TEST_VST3, false);
+    CHECK (juce.size() > 10);
+    CHECK_EQ (compare ("ARA played", juce, own), 0);
+}
+#endif
 #endif

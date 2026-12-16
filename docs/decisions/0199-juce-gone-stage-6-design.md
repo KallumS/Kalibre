@@ -619,3 +619,20 @@ switch, as the window's and the audio files' do.
   Creator, Midi Evolver, Reese Basser, Reverberator, Transient Shuffler,
   Trombolese) are asked of the musician; until then they're under the
   family's line without a name.
+- Layer 7, piece 4 (16 December): the test plug-ins on the formats' own
+  interfaces (`Tests/Plugin/Own`, docs/framework/test-plugins.md): Kalibre
+  Test Plugin as a VST3 (the VST3 SDK), an Audio Unit (Apple's Audio Unit
+  SDK, the copy JUCE carried, now `ThirdParty/AudioUnitSDK`) and an LV2
+  (LV2's C interface, its `.ttl` files written after building as JUCE's
+  helper writes them), and Kalibre ARA Test Plugin as a VST3 on ARA's own
+  library. Each was first listed with JUCE's made one on both sides (what
+  a host sees, line by line, and what it plays, block by block), then held
+  to it: 0 lines differ for each (the VST3 14,654 lines, the LV2 392 and
+  58, the ARA VST3 54 and 27), and the ARA one cancels against JUCE's
+  through Kalibre, in its process and apart, with the same archive byte
+  for byte. The hosting tests now load the own ones (`KALIBRE_TEST_VST3`,
+  `_AU`, `_LV2`, `KALIBRE_ARA_TEST_VST3`); JUCE's made ones stay only to
+  be compared with until piece 9 (`KALIBRE_JUCE_MADE_*`). One fix on the
+  way: the own VST3's window on the Mac paints its own bitmap for its
+  layer, as its picture came out half a pixel off under one hosting. The
+  ARA plug-in's AU isn't made again (no test loads it).

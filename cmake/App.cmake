@@ -777,6 +777,37 @@ if(KALIBRE_BUILD_TESTS)
             PUBLIC juce::juce_recommended_config_flags juce::juce_recommended_lto_flags)
         add_dependencies(KalibreAppTests KalibreAraTestPlugin_VST3)
         target_compile_definitions(KalibreAppTests PRIVATE
-            KALIBRE_ARA_TEST_VST3="$<GENEX_EVAL:$<TARGET_PROPERTY:KalibreAraTestPlugin_VST3,JUCE_PLUGIN_ARTEFACT_FILE>>")
+            KALIBRE_JUCE_MADE_ARA_TEST_VST3="$<GENEX_EVAL:$<TARGET_PROPERTY:KalibreAraTestPlugin_VST3,JUCE_PLUGIN_ARTEFACT_FILE>>")
+
+        # The same again on VST3's own interfaces and ARA's own library (0199 layer 7,
+        # piece 4), held to JUCE's by TestOwnTestPlugins.cpp and TestAra.cpp; the ARA
+        # tests use it.
+        set(KALIBRE_OWN_ARA_VST3 "${KALIBRE_OWN_PLUGINS}/VST3/Kalibre ARA Test Plugin.vst3")
+        set(_kt_ara ${ara_sdk_SOURCE_DIR}/ARA_Library)
+        add_library(KalibreOwnAraTestPluginVST3 MODULE Tests/Plugin/Own/AraVst3.cpp Tests/Plugin/Own/Later.cpp ${KALIBRE_VST3_SDK_SOURCES}
+            ${_kt_ara}/PlugIn/ARAPlug.cpp ${_kt_ara}/Dispatch/ARAPlugInDispatch.cpp
+            ${_kt_ara}/Utilities/ARAPitchInterpretation.cpp ${_kt_ara}/Utilities/ARAChannelFormat.cpp ${_kt_ara}/Debug/ARADebug.c)
+        target_include_directories(KalibreOwnAraTestPluginVST3 PRIVATE ${KALIBRE_VST3_SDK} Tests/Plugin/Own ${ara_sdk_SOURCE_DIR})
+        target_compile_definitions(KalibreOwnAraTestPluginVST3 PRIVATE KT_VIEW_CLASS=KalibreAraTestPluginView)
+        set_target_properties(KalibreOwnAraTestPluginVST3 PROPERTIES CXX_VISIBILITY_PRESET hidden VISIBILITY_INLINES_HIDDEN TRUE)
+        if(APPLE)
+            set_target_properties(KalibreOwnAraTestPluginVST3 PROPERTIES BUNDLE TRUE BUNDLE_EXTENSION vst3 OUTPUT_NAME "Kalibre ARA Test Plugin"
+                MACOSX_BUNDLE_INFO_PLIST ${CMAKE_CURRENT_SOURCE_DIR}/Tests/Plugin/Own/AraVst3Info.plist
+                LIBRARY_OUTPUT_DIRECTORY "${KALIBRE_OWN_PLUGINS}/VST3")
+            target_link_libraries(KalibreOwnAraTestPluginVST3 PRIVATE "-framework CoreFoundation")
+            add_custom_command(TARGET KalibreOwnAraTestPluginVST3 POST_BUILD
+                COMMAND ${CMAKE_COMMAND} -E echo_append "BNDL????" > "${KALIBRE_OWN_ARA_VST3}/Contents/PkgInfo"
+                COMMAND ${CMAKE_COMMAND} -E copy_if_different ${CMAKE_CURRENT_SOURCE_DIR}/Tests/Plugin/Own/AraModuleinfo.json "${KALIBRE_OWN_ARA_VST3}/Contents/Resources/moduleinfo.json")
+        else()
+            set_target_properties(KalibreOwnAraTestPluginVST3 PROPERTIES PREFIX "" SUFFIX .vst3 OUTPUT_NAME "Kalibre ARA Test Plugin"
+                LIBRARY_OUTPUT_DIRECTORY "${KALIBRE_OWN_ARA_VST3}/Contents/x86_64-win"
+                LIBRARY_OUTPUT_DIRECTORY_DEBUG "${KALIBRE_OWN_ARA_VST3}/Contents/x86_64-win"
+                LIBRARY_OUTPUT_DIRECTORY_RELEASE "${KALIBRE_OWN_ARA_VST3}/Contents/x86_64-win")
+            target_link_libraries(KalibreOwnAraTestPluginVST3 PRIVATE user32)
+            add_custom_command(TARGET KalibreOwnAraTestPluginVST3 POST_BUILD
+                COMMAND ${CMAKE_COMMAND} -E copy_if_different ${CMAKE_CURRENT_SOURCE_DIR}/Tests/Plugin/Own/AraModuleinfo.json "${KALIBRE_OWN_ARA_VST3}/Contents/Resources/moduleinfo.json")
+        endif()
+        add_dependencies(KalibreAppTests KalibreOwnAraTestPluginVST3)
+        target_compile_definitions(KalibreAppTests PRIVATE KALIBRE_ARA_TEST_VST3="${KALIBRE_OWN_ARA_VST3}")
     endif()
 endif()

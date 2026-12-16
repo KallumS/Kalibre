@@ -40,6 +40,7 @@ judged against those five, and each has measures in the
 | The benchmark | [benchmark.md](benchmark.md) | `tools/Bench.cpp` | Runs on CI for every build (0191) |
 | Plug-ins apart (stage 1) | [plugins-apart.md](plugins-apart.md) | `Source/Engine/PluginApart.*` | Designed (0192); layers 1 to 7 done (ARA apart, layer 7, 12 December); off unless `KALIBRE_PLUGINS_APART=all` |
 | Kalibre's own VST3 and AU hosting | [vst3-host.md](vst3-host.md) | `Source/Engine/Vst3Host.*`, `AuHost.*` | Built and tested against JUCE's (0192, layer 6); used by default (0199, layer 4), JUCE's with `KALIBRE_JUCE_HOSTING=on` |
+| The test plug-ins (stage 6) | [test-plugins.md](test-plugins.md) | `Tests/Plugin/Own/` | Kalibre's own, no JUCE (0199, layer 7, piece 4): the test VST3, AU, LV2 and ARA VST3 on the formats' own interfaces, every line a host sees and every sample JUCE's made ones'; the hosting tests use them |
 | Kalibre's own LADSPA hosting (Linux) | [ladspa-host.md](ladspa-host.md) | `Source/Engine/LadspaHost.*`, `LadspaAbi.h` | Kalibre's own by default (0199 layer 4), every answer and sample JUCE's; JUCE's with `KALIBRE_JUCE_HOSTING=on` (or `=ladspa`) |
 | Kalibre's own LV2 hosting (Linux) | [lv2-host.md](lv2-host.md) | `Source/Engine/Lv2Host.*` | Done (0199 layer 4): its scan, opening, playing and window Kalibre's own by default, JUCE's to the field, the sample and the pixel (Linux's window tried by CI) |
 | The channel between processes | [apart-channel.md](apart-channel.md) | `Source/Framework/Apart.*` | Kalibre's own, no JUCE; tested; used by plug-ins apart |

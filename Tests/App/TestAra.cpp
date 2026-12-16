@@ -61,12 +61,13 @@ File recording()
     return file;
 }
 
-PluginRef araTestPlugin()
+// Kalibre's own test plug-in (on ARA's own library, 0199 layer 7), or JUCE's made one when asked.
+PluginRef araTestPlugin (const char* path = KALIBRE_ARA_TEST_VST3)
 {
     PluginRef r;
     VST3PluginFormat vst3;
     OwnedArray<PluginDescription> found;
-    vst3.findAllTypesForFile (found, KALIBRE_ARA_TEST_VST3);
+    vst3.findAllTypesForFile (found, path);
     if (found.isEmpty()) return r;
     auto& d = *found[0];
     r.format = "VST3";
@@ -134,10 +135,10 @@ struct Played
 
 // The test plug-in made (apart or not), given the song (and `archive`, its edit
 // kept), its Edit turned to `edit` if asked, then played for six seconds.
-Played play (bool apart, const std::string& archive = {}, float edit = -1.0f)
+Played play (bool apart, const std::string& archive = {}, float edit = -1.0f, const char* path = KALIBRE_ARA_TEST_VST3)
 {
     Played result;
-    const auto ref = araTestPlugin();
+    const auto ref = araTestPlugin (path);
     CHECK (! ref.identifier.empty());
     if (ref.identifier.empty()) return result;
     const auto before = PluginApart::rule();
@@ -280,6 +281,32 @@ TEST ("ARA (0199, layer 4): through Kalibre's own VST3 hosting, in Kalibre and a
     CHECK_EQ (leftAfterCancelling (byJuce.sound, ownReopened.sound), 0.0);
     CHECK_EQ (leftAfterCancelling (byJuce.sound, juceReopened.sound), 0.0);
 }
+
+#if defined (KALIBRE_JUCE_MADE_ARA_TEST_VST3)
+TEST ("ARA (0199, layer 7): Kalibre's own ARA test plug-in plays as JUCE's made one does, in Kalibre and apart: the same sound to the sample, the same edit kept, and either's edit opens in the other")
+{
+    const auto juce = play (false, {}, 0.8f, KALIBRE_JUCE_MADE_ARA_TEST_VST3);
+    const auto own = play (false, {}, 0.8f);
+    const auto ownApart = play (true, {}, 0.8f);
+    const auto ownFromJuce = play (false, juce.archive);
+    const auto juceFromOwn = play (false, own.archive, -1.0f, KALIBRE_JUCE_MADE_ARA_TEST_VST3);
+    const auto juceFresh = play (false, {}, -1.0f, KALIBRE_JUCE_MADE_ARA_TEST_VST3);
+    const auto ownFresh = play (false);
+    std::printf ("  own: heard %d times (JUCE's %d), archive %d characters (JUCE's %d); apart heard %d\n", own.heard, juce.heard,
+                 (int) own.archive.size(), (int) juce.archive.size(), ownApart.heard);
+    CHECK (loudestIn (juce.sound, 0.5, 1.5) > 0.3f);   // there's sound to cancel
+    CHECK_EQ (leftAfterCancelling (juce.sound, own.sound), 0.0);
+    CHECK_EQ (leftAfterCancelling (juce.sound, ownApart.sound), 0.0);
+    CHECK (ownApart.apart);
+    CHECK (own.archive == juce.archive);
+    CHECK (ownApart.archive == juce.archive);
+    CHECK (own.heard >= 2 && ownApart.heard >= 2);
+    CHECK_EQ (leftAfterCancelling (juce.sound, ownFromJuce.sound), 0.0);
+    CHECK_EQ (leftAfterCancelling (juce.sound, juceFromOwn.sound), 0.0);
+    CHECK_EQ (leftAfterCancelling (juceFresh.sound, ownFresh.sound), 0.0);   // its own gain, untouched
+    CHECK (leftAfterCancelling (juce.sound, ownFresh.sound) > 0.01);
+}
+#endif
 
 TEST ("ARA apart: its helper gone, Kalibre doesn't wait, and the edit it last gave is kept")
 {
