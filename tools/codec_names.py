@@ -8,15 +8,15 @@ Builds the codec files without the names, for both of the Mac's
 processors (Apple silicon and Intel, which between them use every one of
 FLAC's processor-specific files), lists each object's global names with
 `nm`, and adds what's only built on Windows (win_utf8_io.c, read from the
-source). Run it on a Mac after JUCE's codecs change, as when JUCE is updated
+source). Run it on a Mac after the codecs in ThirdParty/codecs change
 (docs/framework/audio-files.md, "When it goes wrong"):
 
-    python3 tools/codec_names.py build/_deps/juce-src/modules
+    python3 tools/codec_names.py
 """
 import os, re, subprocess, sys, tempfile
 
 root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-modules = sys.argv[1] if len(sys.argv) > 1 else os.path.join(root, 'build/_deps/juce-src/modules')
+carried = sys.argv[1] if len(sys.argv) > 1 else os.path.join(root, 'ThirdParty/codecs')   # since 0199 layer 7
 codecs = os.path.join(root, 'Source/Framework/codecs')
 names = set()
 
@@ -25,7 +25,7 @@ with tempfile.TemporaryDirectory() as tmp:
         for source, compiler in (('KfFlac.c', 'clang'), ('KfFlacEncoder.c', 'clang'), ('KfOgg.c', 'clang'), ('KfVorbis.cpp', 'clang++'),
                                  ('KfOpus.c', 'clang'), ('KfOpusFile.c', 'clang')):
             out = os.path.join(tmp, f'{source}-{arch}.o')
-            args = [compiler, '-arch', arch, '-c', '-O1', '-DKF_CODEC_NAMES_OFF', '-I' + codecs, '-I' + modules,
+            args = [compiler, '-arch', arch, '-c', '-O1', '-DKF_CODEC_NAMES_OFF', '-I' + codecs, '-I' + carried,
                     os.path.join(codecs, source), '-o', out]
             if compiler == 'clang++':
                 args.insert(1, '-std=c++20')
@@ -38,7 +38,7 @@ with tempfile.TemporaryDirectory() as tmp:
                         names.add(name)
 
 # Windows only: FLAC's UTF-8 file functions.
-win = open(os.path.join(modules, 'juce_audio_formats/codecs/flac/win_utf8_io/win_utf8_io.c'), errors='replace').read()
+win = open(os.path.join(carried, 'flac/win_utf8_io/win_utf8_io.c'), errors='replace').read()
 for m in re.finditer(r'^(?!static)[A-Za-z_][\w \*]*?\b([A-Za-z_]\w*)\s*\([^;{]*\)\s*\{', win, re.M):
     names.add(m.group(1))
 

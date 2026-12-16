@@ -22,8 +22,9 @@ standards themselves:
 - **VST3** (every system): the plug-in's file loaded by hand (a bundle on
   the Mac, a DLL inside the `.vst3` folder on Windows, a `.so` on Linux),
   its two halves (the part that plays and the part with the knobs) made,
-  joined and kept in step, using the VST3 SDK's own headers (MIT licensed,
-  as they come with JUCE).
+  joined and kept in step, using the VST3 SDK's own headers (MIT licensed;
+  Kalibre's copy in `ThirdParty/vst3sdk`, the one JUCE carried, since 0199
+  layer 7).
 - **Audio Units** (the Mac): the unit made from its component through
   Apple's AudioToolbox, its window from its own Cocoa view, an AUv3's view
   controller, or Apple's generic view.

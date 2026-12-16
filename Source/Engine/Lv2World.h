@@ -13,8 +13,7 @@
 #include "PluginDescription.h"
 #include "Files.h"
 
-#include <juce_core/juce_core.h>   // the system's macros, for LV2's config (juce_lv2_config.h)
-#include "juce_lv2_config.h"
+#include "lv2_settings.h"   // how LV2's libraries are built (ThirdParty/lv2, 0199 layer 7)
 extern "C"
 {
 #include "lilv/lilv/lilv.h"

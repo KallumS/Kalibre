@@ -579,3 +579,15 @@ switch, as the window's and the audio files' do.
      licence line; `--everything` at 0.
   The largest are 5 and 6 (each about a third of what's left), then 8.
   Kalibre Player follows: it needs pieces 1 and 2 (its CMake), 5 and 7.
+- Layer 7, piece 1 (16 December): what JUCE's download carried that Kalibre
+  builds itself is in `ThirdParty/` (`ThirdParty/README.md`): FLAC, libogg,
+  libvorbis, libopus and opusfile (`ThirdParty/codecs`), zlib, the VST3 SDK
+  (`vst3sdk`) and LV2's headers and libraries (`lv2`, with Kalibre's own
+  `lv2_settings.h` in place of JUCE's `juce_lv2_config.h`), the same files
+  (about 11 MB, copied from the JUCE 9.0.5 tree on disk, nothing
+  downloaded). The codecs and zlib are built from it, Kalibre's hosts and
+  JUCE's own hosting code find Kalibre's VST3 and LV2 headers first, and ARA's
+  SDK is on Kalibre's own include path. Left with JUCE until its parts go:
+  JUCE's test-plug-in helper names its own VST3 copy (piece 4), and lilv,
+  serd, sord and sratom are compiled by JUCE's LV2 hosting (piece 5).
+  `tools/codec_names.py` reads the new copy and writes the same 1,018 names.

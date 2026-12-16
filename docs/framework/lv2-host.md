@@ -19,8 +19,9 @@ with Kalibre Test Plugin built as an LV2 · **Decision:** 0199
 An LV2 plug-in comes as a bundle, a folder ending `.lv2` holding the
 plug-in's library and its description in Turtle (`.ttl`) files; each
 plug-in is known by a URI of its own. Kalibre reads them with lilv, LV2's
-own library for it (ISC licensed; the copy that comes with JUCE, built into
-Kalibre with JUCE's LV2 hosting until JUCE goes).
+own library for it (ISC licensed; Kalibre's copy in `ThirdParty/lv2`, the
+one JUCE carried, with Kalibre's own settings for it, `lv2_settings.h`; still
+compiled by JUCE's LV2 hosting until that goes, 0199 layer 7).
 
 As JUCE's, step for step:
 

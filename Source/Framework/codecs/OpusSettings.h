@@ -1,7 +1,7 @@
 // How Kalibre's own copy of libopus and opusfile is built (decision 0195,
-// layer 5): the sources JUCE 9.0.5 carries (libopus 1.6.1, opusfile 0.12+,
-// BSD licensed, JUCE_UPSTREAM.txt beside them), fetched with JUCE, so nothing
-// more is downloaded; with the settings JUCE builds them with
+// layer 5): the sources JUCE 9.0.5 carried (libopus 1.6.1, opusfile 0.12+,
+// BSD licensed, JUCE_UPSTREAM.txt beside them), kept in ThirdParty/codecs/opus
+// since 0199 layer 7; with the settings JUCE builds them with
 // (juce_opus_config.h), written out here without JUCE's headers, so they
 // decode exactly as JUCE's copy does. Every global name gets "kf_" in front
 // (CodecNames.h, through CodecSettings.h).

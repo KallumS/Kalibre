@@ -28,11 +28,12 @@ part does the same work without JUCE:
   at 8, 16 and 24, with the same tags, byte for byte as JUCE writes them.
 
 - **FLAC and Ogg Vorbis** (layer 4) are decoded by libFLAC 1.5.0 and
-  libvorbis 1.3.7 with libogg 1.3.6, the copies JUCE 9.0.5 carries (all
-  three under BSD-style licences, which allow this; their notices are in
-  JUCE's source beside them). Kalibre builds them as its own library,
-  `KalibreCodecs` (`Source/Framework/codecs/`), from the source JUCE's
-  download already brings, so nothing new is downloaded; and drives them
+  libvorbis 1.3.7 with libogg 1.3.6, the copies JUCE 9.0.5 carried (all
+  three under BSD-style licences, which allow this; their notices are
+  beside them). Kalibre builds them as its own library,
+  `KalibreCodecs` (`Source/Framework/codecs/`), from its own copy of those
+  sources in `ThirdParty/codecs` (taken from JUCE's download, the same
+  files, at 0199's layer 7, so they no longer come with JUCE); and drives them
   as JUCE's `FlacReader` and `OggReader` do, the same buffer of decoded
   samples, the same seeks, the same callbacks, so the samples come out the
   same. FLAC gives 16- or 24-bit whole numbers, Ogg floats; Ogg's tags come
@@ -78,7 +79,8 @@ part does the same work without JUCE:
   difference is below -60 dB.
 
 - **Opus** (layer 5), which JUCE 9 reads: by Kalibre's own copy of
-  libopus and opusfile, the sources JUCE carries (libopus 1.6.1, BSD), built
+  libopus and opusfile, the sources JUCE carried (libopus 1.6.1, BSD; in
+  `ThirdParty/codecs/opus` since 0199 layer 7), built
   with JUCE's settings, driven as JUCE's `OpusReader` drives JUCE's copy.
   Always 48 kHz floats, as Opus decodes; 1 to 8 channels, put in JUCE's
   order (Opus keeps Vorbis's order: left, centre, right, ...; JUCE's is

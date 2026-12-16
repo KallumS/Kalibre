@@ -5,7 +5,7 @@ written and read, a MusicXML `.mxl` opened and a Falcon patch's squeezed
 words read, all by Kalibre's own code, the same bytes as JUCE's.
 
 **Status:** Kalibre's own, no JUCE in its code (0199, layer 6, its fourth
-piece); zlib is Kalibre's own copy of the one JUCE carries; proved against
+piece); zlib is Kalibre's own copy of the one JUCE carried (`ThirdParty/zlib`); proved against
 JUCE's, byte for byte.
 **Code:** `Source/Framework/Zip.h`, `Zip.cpp`, `Source/Framework/codecs/KfZlib.c`,
 `KfZlibSettings.h` · **Tests:** "stage 6 (0199, layer 6): zlib's
@@ -75,8 +75,8 @@ of the same sources (`KfZlib.c`, in `KalibreCodecs`), with zlib's own
 - a system zlib linked beside JUCE's would be shadowed by JUCE's copy
   while JUCE is linked, which is less certain.
 
-When JUCE's fetch goes (stage 6, layer 7) the sources must come with
-Kalibre (or move to the system's zlib, checked again against these tests).
+Since stage 6's layer 7 the sources come with Kalibre (`ThirdParty/zlib`,
+the same files JUCE's download carried), so JUCE's fetch can go.
 
 ## Switches and settings
 

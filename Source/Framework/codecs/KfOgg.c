@@ -6,5 +6,5 @@
  #pragma GCC diagnostic ignored "-Wextra"
 #endif
 
-#include "juce_audio_formats/codecs/ogg/src/bitwise.c"
-#include "juce_audio_formats/codecs/ogg/src/framing.c"
+#include "ogg/src/bitwise.c"
+#include "ogg/src/framing.c"

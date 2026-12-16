@@ -23,8 +23,21 @@ FetchContent_Declare(signalsmith_stretch
 
 FetchContent_MakeAvailable(juce)
 
+# What JUCE's download carried that Kalibre uses itself is kept in ThirdParty/
+# since 0199's layer 7 (the same files; ThirdParty/README.md): the codecs, zlib,
+# the VST3 SDK and LV2's libraries. Everything built into Kalibre finds
+# Kalibre's copies first (KalibreApp's include folders, below), JUCE's own
+# hosting code too; JUCE's test-plug-in helper (vst3_helper) names its own
+# copy by path, so it keeps it until the test plug-ins are Kalibre's (piece 4).
+# LV2's libraries are still compiled by JUCE, for its LV2 hosting, until that
+# goes (piece 5).
+set(KALIBRE_VST3_SDK ${CMAKE_CURRENT_SOURCE_DIR}/ThirdParty/vst3sdk)
+set(KALIBRE_LV2 ${CMAKE_CURRENT_SOURCE_DIR}/ThirdParty/lv2)
+set(KALIBRE_LV2_INCLUDES ${KALIBRE_LV2} ${KALIBRE_LV2}/lv2 ${KALIBRE_LV2}/serd ${KALIBRE_LV2}/sord ${KALIBRE_LV2}/sord/src
+                         ${KALIBRE_LV2}/sratom ${KALIBRE_LV2}/lilv ${KALIBRE_LV2}/lilv/src)
+
 # Kalibre's own copy of FLAC, libogg and libvorbis (0195, layer 4): the
-# sources JUCE carries, built as Kalibre's library with every global name
+# sources JUCE carried (ThirdParty/codecs since 0199 layer 7), built as Kalibre's library with every global name
 # made "kf_..." (Source/Framework/codecs/CodecNames.h, tools/codec_names.py),
 # so it and JUCE's copy can be in one program. Only the app build has them
 # (the core build fetches nothing); kf::audio reads FLAC and Ogg with them.
@@ -49,7 +62,7 @@ add_library(KalibreCodecs STATIC
     Source/Framework/codecs/KfOpus.c
     Source/Framework/codecs/KfOpusFile.c
     Source/Framework/codecs/KfZlib.c)
-target_include_directories(KalibreCodecs PRIVATE Source/Framework/codecs ${juce_SOURCE_DIR}/modules ${minimp3_SOURCE_DIR})
+target_include_directories(KalibreCodecs PRIVATE Source/Framework/codecs ThirdParty/codecs ThirdParty ${minimp3_SOURCE_DIR})
 target_compile_features(KalibreCodecs PRIVATE cxx_std_20)
 set_target_properties(KalibreCodecs PROPERTIES POSITION_INDEPENDENT_CODE ON)
 if(MSVC)
@@ -59,14 +72,14 @@ else()
 endif()
 target_sources(KalibreFramework PRIVATE Source/Framework/AudioCodecs.cpp Source/Framework/AudioMp3.cpp)
 set_source_files_properties(Source/Framework/AudioCodecs.cpp PROPERTIES
-    INCLUDE_DIRECTORIES "${CMAKE_CURRENT_SOURCE_DIR}/Source/Framework/codecs;${juce_SOURCE_DIR}/modules/juce_audio_formats/codecs")
+    INCLUDE_DIRECTORIES "${CMAKE_CURRENT_SOURCE_DIR}/Source/Framework/codecs;${CMAKE_CURRENT_SOURCE_DIR}/ThirdParty/codecs")
 set_source_files_properties(Source/Framework/AudioMp3.cpp PROPERTIES
     INCLUDE_DIRECTORIES "${CMAKE_CURRENT_SOURCE_DIR}/Source/Framework/codecs;${minimp3_SOURCE_DIR}")
 # Zip files and zlib (0199, layer 6, piece 4): on Kalibre's own copy of the zlib JUCE
-# carries (codecs/KfZlib.c, its names "z_..."), the same on all three systems.
+# carried (ThirdParty/zlib, codecs/KfZlib.c, its names "z_..."), the same on all three systems.
 target_sources(KalibreFramework PRIVATE Source/Framework/Zip.cpp)
 set_source_files_properties(Source/Framework/Zip.cpp PROPERTIES
-    INCLUDE_DIRECTORIES "${CMAKE_CURRENT_SOURCE_DIR}/Source/Framework/codecs;${juce_SOURCE_DIR}/modules")
+    INCLUDE_DIRECTORIES "${CMAKE_CURRENT_SOURCE_DIR}/Source/Framework/codecs;${CMAKE_CURRENT_SOURCE_DIR}/ThirdParty")
 target_compile_definitions(KalibreFramework PUBLIC KF_AUDIO_CODECS=1)
 target_link_libraries(KalibreFramework PUBLIC KalibreCodecs)
 
@@ -421,6 +434,11 @@ else()
     target_compile_definitions(KalibreApp PUBLIC JUCE_JACK=1)
 endif()
 
+# The SDKs Kalibre's own hosts are written on (0199 layer 7: Kalibre's copies, found first).
+target_include_directories(KalibreApp BEFORE PUBLIC ${KALIBRE_VST3_SDK} ${KALIBRE_LV2_INCLUDES})
+if(KALIBRE_ARA)
+    target_include_directories(KalibreApp PUBLIC ${ara_sdk_SOURCE_DIR})
+endif()
 target_include_directories(KalibreApp PUBLIC
     Source/Framework Source/App Source/Engine
     ${ysfx_SOURCE_DIR}/plugin

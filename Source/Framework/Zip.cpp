@@ -3,7 +3,7 @@
 #include "Zip.h"
 
 #include "KfZlibSettings.h"
-#include "juce_core/zip/zlib/zlib.h"
+#include "zlib/zlib.h"
 
 #include <algorithm>
 #include <cstring>

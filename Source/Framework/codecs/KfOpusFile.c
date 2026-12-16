@@ -8,8 +8,8 @@
  #pragma GCC diagnostic ignored "-Wextra"
 #endif
 
-#include "juce_audio_formats/codecs/opus/opusfile/src/info.c"
-#include "juce_audio_formats/codecs/opus/opusfile/src/internal.c"
-#include "juce_audio_formats/codecs/opus/opusfile/src/opusfile.c"
-#include "juce_audio_formats/codecs/opus/opusfile/src/stream.c"
-#include "juce_audio_formats/codecs/opus/opusfile/src/http.c"
+#include "opus/opusfile/src/info.c"
+#include "opus/opusfile/src/internal.c"
+#include "opus/opusfile/src/opusfile.c"
+#include "opus/opusfile/src/stream.c"
+#include "opus/opusfile/src/http.c"

@@ -1,7 +1,7 @@
 // How Kalibre's own copy of FLAC, libogg and libvorbis is built (decision
-// 0195, layer 4): the sources JUCE 9.0.5 carries (FLAC 1.5.0, libogg 1.3.6,
-// libvorbis 1.3.7, all BSD licensed), fetched with JUCE, so nothing more is
-// downloaded; with the settings JUCE builds them with
+// 0195, layer 4): the sources JUCE 9.0.5 carried (FLAC 1.5.0, libogg 1.3.6,
+// libvorbis 1.3.7, all BSD licensed), kept in ThirdParty/codecs since 0199
+// layer 7; with the settings JUCE builds them with
 // (juce_flac_config.h, juce_OggVorbisAudioFormat.cpp), so they decode
 // exactly as JUCE's copy does. Every global name gets "kf_" in front
 // (CodecNames.h), so this copy and JUCE's can be in one program until
