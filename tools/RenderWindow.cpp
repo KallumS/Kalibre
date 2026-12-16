@@ -104,10 +104,10 @@ int main (int argc, char** argv)
         pluginFolder.deleteRecursively();
         pluginFolder.createDirectory();
         {
-            XmlElement xml ("KNOWNPLUGINS");
+            kf::XmlElement xml ("KNOWNPLUGINS");
             auto add = [&] (const char* name, const char* maker, const char* format, const char* file, bool instrument)
             {
-                juce::PluginDescription d;   // written as a list file, by JUCE's XML here
+                kf::plugins::Description d;   // written as a list file, as JUCE wrote it
                 d.name = name; d.manufacturerName = maker; d.pluginFormatName = format; d.fileOrIdentifier = file;
                 d.isInstrument = instrument; d.numInputChannels = instrument ? 0 : 2; d.numOutputChannels = 2;
                 d.uniqueId = d.deprecatedUid = kf::String (name).hashCode();
@@ -137,12 +137,12 @@ int main (int argc, char** argv)
             block ("/Library/Audio/Plug-Ins/VST3/Old Synth.vst3", 2, "");
             block ("/Library/Audio/Plug-Ins/VST3/Licence Check.vst3", 1, "still opening after 120 seconds");
             {
-                juce::PluginDescription d;
+                kf::plugins::Description d;
                 d.name = "Falcon"; d.manufacturerName = "UVI"; d.pluginFormatName = "VST3"; d.isInstrument = true;
                 d.fileOrIdentifier = "/Library/Audio/Plug-Ins/VST3/Falcon.vst3";
                 block ("/Library/Audio/Plug-Ins/VST3/Falcon.vst3", 3, "")->addChildElement (d.createXml().release());
             }
-            xml.writeTo (toJuce (pluginFolder.getChildFile ("Plug-ins.xml")));
+            xml.writeTo (pluginFolder.getChildFile ("Plug-ins.xml"));
         }
         PluginManager plugins (pluginFolder);
         // Pictures of three of them (0138), made-up windows drawn here: knobs on a panel, keys under an instrument's.

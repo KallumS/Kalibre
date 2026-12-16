@@ -177,7 +177,7 @@ bool Controller::exportXml (const kf::File& f)
 
 bool Controller::importXml (const kf::File& f)
 {
-    auto xml = juce::parseXML (toJuce (f));
+    auto xml = kf::parseXML (f);
     if (! xml || ! xml->hasTagName ("xmeml")) { say ("That isn't a Final Cut XML file.", true); return false; }
     auto* sequence = xml->getChildByName ("sequence");
     if (! sequence) sequence = xml->getChildByName ("project") ? xml->getChildByName ("project")->getChildByName ("children")->getChildByName ("sequence") : nullptr;

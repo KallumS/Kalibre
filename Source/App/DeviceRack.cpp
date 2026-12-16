@@ -874,7 +874,7 @@ public:
             {
                 chooser.open ({ kf::ui::FilePanel::Kind::open, "Choose a sample", {}, "*.wav;*.aif;*.aiff;*.flac;*.mp3" }, [this] (const kf::ui::FilePanel::Chosen& fc)
                 {
-                    const auto f = toJuce (fc.getResult());
+                    const auto f = fc.getResult();
                     if (! f.existsAsFile()) return;
                     auto r = audiofile::open (f);
                     if (! r) return;
