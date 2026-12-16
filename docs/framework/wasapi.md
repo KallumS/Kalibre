@@ -4,8 +4,8 @@
 WASAPI, instead of through JUCE.
 
 **Status:** Kalibre's own, no JUCE (decision 0193, layer 6 of stage 2). The
-default since 0199 layer 2; JUCE's WASAPI with `KALIBRE_JUCE_DEVICES=on`.
-**Code:** `Source/Framework/Wasapi.*`; given to JUCE's device manager by
+default since 0199 layer 2. The only one since 0199 layer 7, piece 5b: JUCE's and `KALIBRE_JUCE_DEVICES` are gone.
+**Code:** `Source/Framework/Wasapi.*`; given to Kalibre's own device manager ([device-manager.md](device-manager.md)) by
 `Source/Engine/OwnAudioDevice.*` as "Windows Audio (Kalibre)", "Windows
 Audio (Exclusive Mode) (Kalibre)" and "Windows Audio (Low Latency Mode)
 (Kalibre)" · **Tests:** `Tests/App/TestOwnDevicesWindows.cpp` ("devices
@@ -63,8 +63,8 @@ JUCE's to match; DirectSound stays JUCE's (old, and slower than WASAPI).
 
 ## Switches and settings
 
-`KALIBRE_OWN_DEVICES=on` (or `1`): each of JUCE's three "Windows Audio"
-kinds is replaced by Kalibre's own of the same way. Off, JUCE's.
+None: Kalibre's own three "Windows Audio" kinds are the engine's; an
+Audio.xml naming one of JUCE's finds Kalibre's own of the same way.
 
 ## When it goes wrong
 
@@ -92,6 +92,7 @@ None yet.
 
 ## History
 
+- 16 December 2026: the only one (0199 layer 7, piece 5b): JUCE's device manager, its devices and the way back to them gone; given to Kalibre's own device manager.
 - 14 December 2026: **the default** (0199, layer 2), as the Mac's own
   devices already were: every row CI checks passes; the rows by hand wait for
   a person on that system. `KALIBRE_JUCE_DEVICES=on` (or

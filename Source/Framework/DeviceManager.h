@@ -26,6 +26,7 @@
 #include "Messages.h"
 #include "XmlElement.h"
 
+#include <atomic>
 #include <memory>
 #include <mutex>
 #include <vector>
@@ -73,6 +74,23 @@ public:
     void addAudioCallback (DeviceCallback*);
     void removeAudioCallback (DeviceCallback*);
     double getCpuUsage() const { return loadMeasurer.getLoadAsProportion(); }
+
+    // A second of 440 Hz at half level, faded in and out, added to every output (the Audio
+    // tab's Test button), as JUCE's.
+    void playTestSound();
+
+    // How loud the inputs and outputs are now, smoothed, as JUCE's LevelMeter: only measured
+    // while someone holds one.
+    class LevelMeter
+    {
+    public:
+        double getCurrentLevel() const noexcept { return level.load(); }
+        void updateLevel (const float* const*, int numChannels, int numSamples) noexcept;
+    private:
+        std::atomic<float> level { 0 };
+    };
+    std::shared_ptr<LevelMeter> getInputLevelGetter() noexcept { return inputLevelGetter; }
+    std::shared_ptr<LevelMeter> getOutputLevelGetter() noexcept { return outputLevelGetter; }
     int getXRunCount() const noexcept;
 
     const std::vector<std::unique_ptr<DeviceType>>& getAvailableDeviceTypes();
@@ -100,6 +118,9 @@ private:
     std::vector<float*> tempChans;
     std::recursive_mutex audioCallbackLock;
     LoadMeasurer loadMeasurer;
+    std::vector<float> testSound;
+    int testSoundPosition = 0;
+    std::shared_ptr<LevelMeter> inputLevelGetter = std::make_shared<LevelMeter>(), outputLevelGetter = std::make_shared<LevelMeter>();
     std::unique_ptr<Handler> handler;
 
     friend class Handler;

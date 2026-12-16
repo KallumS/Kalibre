@@ -24,6 +24,7 @@
 #include "Messages.h"
 #include "AraHost.h"
 #include "Loudness.h"
+#include "DeviceManager.h"
 #include "MidiLearn.h"
 #include "OwnPlayer.h"
 #include "ParallelGraph.h"
@@ -44,10 +45,10 @@ namespace kal
 // Hardware Insert, which shares the interface's channels (0078).
 bool mustRunAlone (juce::AudioProcessor&);
 
-class Engine : public juce::AudioIODeviceCallback,
-               private juce::MidiInputCallback,
+class Engine : public kf::audio::DeviceCallback,
                private juce::AudioProcessorListener,
                private kf::Timer,
+               private kf::ChangeListener,
                private juce::AudioPlayHead
 {
 public:
@@ -56,7 +57,10 @@ public:
 
     // Opens the audio device (the last one used, or the default). Returns an error, if any.
     kf::String startAudio (bool withInputs = true);
-    juce::AudioDeviceManager& devices() { return deviceManager; }
+    // The same on the kinds of device given (tests: made-up cards).
+    kf::String startAudioWith (std::vector<std::unique_ptr<kf::audio::DeviceType>> kinds, bool withInputs);
+    kf::audio::DeviceManager& devices() { return deviceManager; }
+    ownmidi::Inputs* midiInputs() { return ownMidiInputs.get(); }   // null until startAudio, or with no MIDI
     PluginManager& plugins() { return pluginManager; }
 
     //==========================================================================
@@ -131,7 +135,7 @@ public:
     //==========================================================================
     // Playing a note to hear it (clicking in the piano roll).
     // A message as if played on a keyboard (the tests play notes in with it).
-    void playIn (const juce::MidiMessage& m) { handleIncomingMidiMessage (nullptr, m); }
+    void playIn (const juce::MidiMessage& m) { handleIncomingMidiMessage (m); }
     // MIDI from a port that isn't a system one (Kalibre's own network session, 0129), as if from a device of that id.
     void playInFrom (const juce::String& from, const juce::MidiMessage& m) { incoming (from, m); }
     std::atomic<juce::uint32> notesPlayedIn { 0 };   // notes from MIDI keyboards, for the top bar's timer (0091)
@@ -226,19 +230,19 @@ public:
     float lastExportPeak = 0;                        // its loudest sample, as written (1 is full scale, 0133)
     bool lastExportWhole = false;                    // written in whole numbers (16 or 24 bits, MP3): over 1 clips
 
-    // AudioIODeviceCallback (the audio thread)
-    void audioDeviceIOCallbackWithContext (const float* const*, int, float* const*, int, int,
-                                           const juce::AudioIODeviceCallbackContext&) override;
-    void audioDeviceAboutToStart (juce::AudioIODevice*) override;
+    // The sound card's callback (the audio thread)
+    void audioDeviceIOCallback (const float* const*, int, float* const*, int, int) override;
+    void audioDeviceAboutToStart (kf::audio::Device*) override;
     void audioDeviceStopped() override;
 
 private:
     PluginManager& pluginManager;
     std::mutex mappingLock;
     std::vector<MidiMapping> mappings;
-    juce::AudioDeviceManager deviceManager;
+    kf::audio::DeviceManager deviceManager;   // Kalibre's own (0199 layer 7, piece 5b)
     ParallelGraph graph;   // played on every performance core (decision 0078)
     juce::AudioProcessorPlayer player;   // JUCE's graph's (KALIBRE_JUCE_GRAPH=on)
+    std::unique_ptr<juce::AudioIODevice> playerCard;   // the sound card as JUCE's player asks for it (until 5c)
     OwnPlayer playerOwn;                 // Kalibre's own graph's (0199, layer 3)
     // A message that's come in now, for the next block, whichever player plays it.
     void collect (const juce::MidiMessage&);
@@ -321,7 +325,7 @@ private:
     juce::AudioPlayHead::PositionInfo info;
     juce::Optional<juce::AudioPlayHead::PositionInfo> getPosition() const override { return info; }
 
-    void handleIncomingMidiMessage (juce::MidiInput*, const juce::MidiMessage&) override;
+    void handleIncomingMidiMessage (const juce::MidiMessage& m) { incoming ({}, m); }
     void incoming (const juce::String& from, const juce::MidiMessage&);
     void audioProcessorParameterChanged (juce::AudioProcessor*, int index, float value) override;
     void audioProcessorParameterChangeGestureBegin (juce::AudioProcessor*, int index) override;
@@ -329,6 +333,9 @@ private:
     void audioProcessorChanged (juce::AudioProcessor*, const ChangeDetails&) override;
     void touched (juce::AudioProcessor*, int index, float value, int gesture);
     void timerCallback() override;
+    // The device manager changed (a card chosen on the Audio tab, its rate, its channels):
+    // its state is kept in Audio.xml for the next start, as JUCE's apps keep it.
+    void changeListenerCallback (kf::ChangeBroadcaster*) override;
 
     Node::Ptr nodeForDevice (const Device&, Id version, kf::String& error);
     static juce::AudioPluginInstance* pluginOf (const Node::Ptr&);

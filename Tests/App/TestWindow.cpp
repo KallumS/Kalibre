@@ -1274,23 +1274,19 @@ TEST ("window (UAT 16 December): in Kalibre's own main window the browser's Audi
         MessageManager::getInstance()->runDispatchLoopUntil (100);
         browser.showTab (Browser::Tab::Audio);
         MessageManager::getInstance()->runDispatchLoopUntil (200);
-        uikf::Foreign* chooser = nullptr;
-        for (auto* k : browser.children())
-            if (auto* f = dynamic_cast<uikf::Foreign*> (k); f != nullptr && dynamic_cast<juce::AudioDeviceSelectorComponent*> (&f->component) != nullptr) chooser = f;
+        // Kalibre's own chooser since 0199 layer 7, piece 5b (JUCE's was a foreign view in it).
+        auto* chooser = browser.audioSetup();
         CHECK (chooser != nullptr);
         if (chooser != nullptr)
         {
             // Placed as the window lays out, which a busy Mac takes longer to get to.
-            for (int i = 0; i < 40 && chooser->component.getY() != (int) own->areaOf (*chooser).y; ++i)
+            for (int i = 0; i < 40 && own->areaOf (*chooser).y < own->areaOf (browser).y + 60; ++i)
                 MessageManager::getInstance()->runDispatchLoopUntil (50);
             const auto where = own->areaOf (*chooser), panel = own->areaOf (browser);
-            const auto drawn = chooser->component.getBounds();
             CHECK (chooser->isVisible());
-            CHECK (chooser->component.isVisible());
+            CHECK (chooser->isShowing());
             CHECK (where.y >= panel.y + 60);   // under the two rows of tabs and Use Every Core
-            CHECK_EQ (drawn.getY(), (int) where.y);
-            CHECK_EQ (drawn.getX(), (int) where.x);
-            CHECK_EQ (drawn.getHeight(), (int) where.h);
+            CHECK (where.y + where.h <= panel.y + panel.h + 1);
         }
         window.setVisible (false);
     }

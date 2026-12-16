@@ -377,7 +377,7 @@ TEST ("sounds: the player plays the preview through the audio device, starting o
     auto block = [&]
     {
         out.clear();
-        player.audioDeviceIOCallbackWithContext (nullptr, 0, out.getArrayOfWritePointers(), 2, out.getNumSamples(), {});
+        player.audioDeviceIOCallback (nullptr, 0, out.getArrayOfWritePointers(), 2, out.getNumSamples());
         return loudest (out);
     };
     CHECK_EQ (block(), 0.0f);    // waiting for the beat
@@ -711,7 +711,7 @@ TEST ("sounds: Sync switched while a sound plays changes it at once, carrying on
     auto block = [&]
     {
         out.clear();
-        player.audioDeviceIOCallbackWithContext (nullptr, 0, out.getArrayOfWritePointers(), 2, out.getNumSamples(), {});
+        player.audioDeviceIOCallback (nullptr, 0, out.getArrayOfWritePointers(), 2, out.getNumSamples());
         return loudest (out);
     };
     for (int i = 0; i < 9; ++i) block();   // nearly half a second in

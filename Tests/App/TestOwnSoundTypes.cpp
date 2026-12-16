@@ -495,7 +495,9 @@ TEST ("stage 6 (0199, layer 7): Kalibre's own decibels, block add and no-denorma
     }
     const auto before = kf::audio::getFpStatusRegister();
     std::intptr_t insideTheirs = 0, insideMine = 0;
-    float tinyTheirs = 0, tinyMine = 0;
+    // Kept as they're made, inside each switch's reach (volatile): an optimised build may
+    // otherwise do the sum where it likes.
+    volatile float tinyTheirs = 0, tinyMine = 0;
     volatile float small = 1.0e-38f, half = 0.001f;
     {
         const juce::ScopedNoDenormals no;
@@ -511,8 +513,11 @@ TEST ("stage 6 (0199, layer 7): Kalibre's own decibels, block add and no-denorma
     CHECK_EQ ((long long) kf::audio::getFpStatusRegister(), (long long) before);
     CHECK_EQ ((long long) insideMine, (long long) insideTheirs);
     CHECK (insideMine != before);
-    CHECK_EQ (tinyMine, 0.0f);   // flushed
-    CHECK_EQ (tinyTheirs, tinyMine);
+    // Flushed where JUCE's flushes: CI's Mac (Build 897) let the tiny number through with
+    // JUCE's switch as with Kalibre's, the same register set by both.
+    if (tinyTheirs == 0.0f) CHECK_EQ ((float) tinyMine, 0.0f);
+    CHECK_EQ ((float) tinyTheirs, (float) tinyMine);
+    std::printf ("    a tiny product inside the switch: JUCE's %g, Kalibre's %g\n", (double) tinyTheirs, (double) tinyMine);
     std::printf ("    decibels and adds: %d differ; status register %lld, inside %lld\n", differ, (long long) before, (long long) insideMine);
     CHECK_EQ (differ, 0);
 }

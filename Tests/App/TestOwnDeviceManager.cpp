@@ -7,8 +7,14 @@
 
 #include "Check.h"
 #include "DeviceManager.h"
+#include "Engine.h"
+#include "Folders.h"
+#include "PluginManager.h"
 
 #include <juce_audio_devices/juce_audio_devices.h>
+#include <juce_audio_utils/juce_audio_utils.h>
+#include "AudioSetup.h"
+#include "OwnMidi.h"
 
 #include <algorithm>
 #include <cstdio>
@@ -470,6 +476,16 @@ void steps (SideT& s, std::vector<std::string>& out, bool withTypeChange)
     step ("two callbacks", [&] { s.dm->addAudioCallback (&s.one); s.dm->addAudioCallback (&s.two); return decltype (s.dm->initialise (0, 0, nullptr, false)) {}; });
     out.push_back ("a block\n" + s.drive (s.dm->getCurrentAudioDevice() ? s.dm->getCurrentAudioDevice()->getCurrentBufferSizeSamples() : 0));
     out.push_back ("a block twice as long as the device said, and a bit\n" + s.drive (2 * (s.dm->getCurrentAudioDevice() ? s.dm->getCurrentAudioDevice()->getCurrentBufferSizeSamples() : 0) + 5));
+    {
+        // The Test button's tone, through to its end, with the meters watched.
+        auto inLevel = s.dm->getInputLevelGetter();
+        auto outLevel = s.dm->getOutputLevelGetter();
+        s.dm->playTestSound();
+        const int size = s.dm->getCurrentAudioDevice() ? s.dm->getCurrentAudioDevice()->getCurrentBufferSizeSamples() : 0;
+        for (int b = 0; b < 5; ++b)
+            out.push_back ("the test tone, block " + std::to_string (b) + "\n" + s.drive (size * 30)
+                           + "levels: in " + num (inLevel->getCurrentLevel()) + ", out " + num (outLevel->getCurrentLevel()) + "\n");
+    }
 
     step ("the interface at 90 kHz and 40 samples", [&]
     {
@@ -602,4 +618,317 @@ TEST ("stage 6 (0199, layer 7): Kalibre's own channel bits write and read Audio.
         lines.add (text (j.toString (2)), text (k.toString2()));
     }
     CHECK_EQ (lines.differ ("channel bits"), 0);
+}
+
+TEST ("stage 6 (0199, layer 7): the sound card chosen is kept in Audio.xml, as JUCE's device manager writes it, and chosen again at the next start")
+{
+    // Found on 16 December: nothing in Kalibre ever wrote Audio.xml, so the card chosen on the
+    // Audio tab was forgotten at every launch. The engine now writes the manager's state there
+    // whenever it changes; the next start reads it.
+    const auto file = kf::folders::support().getChildFile ("Audio.xml");
+    file.deleteFile();
+    std::vector<std::string> log;
+    auto kinds = [&]
+    {
+        std::vector<std::unique_ptr<kf::audio::DeviceType>> v;
+        for (auto& k : world()) v.push_back (std::make_unique<KKind> (k, log));
+        return v;
+    };
+    {
+        kal::PluginManager plugins;
+        kal::Engine engine (plugins);
+        engine.startAudioWith (kinds(), false);
+        CHECK_EQ (text (engine.devices().getAudioDeviceSetup().outputDeviceName), std::string ("Speakers"));
+        auto setup = engine.devices().getAudioDeviceSetup();
+        setup.outputDeviceName = "Interface";
+        setup.sampleRate = 96000;
+        CHECK (engine.devices().setAudioDeviceSetup (setup, true).isEmpty());
+        juce::MessageManager::getInstance()->runDispatchLoopUntil (200);
+        CHECK (file.existsAsFile());
+        const auto written = kf::parseXML (file);
+        const auto wanted = engine.devices().createStateXml();
+        CHECK (written != nullptr && wanted != nullptr);
+        if (written != nullptr && wanted != nullptr)
+        {
+            std::printf ("  written: %s\n", text (written->toString()).c_str());
+            CHECK_EQ (text (written->toString()), text (wanted->toString()));
+            CHECK_EQ (text (written->getStringAttribute ("audioOutputDeviceName")), std::string ("Interface"));
+        }
+    }
+    {
+        kal::PluginManager plugins;
+        kal::Engine engine (plugins);
+        engine.startAudioWith (kinds(), false);
+        const auto setup = engine.devices().getAudioDeviceSetup();
+        std::printf ("  the next start: %s at %g\n", text (setup.outputDeviceName).c_str(), setup.sampleRate);
+        CHECK_EQ (text (setup.outputDeviceName), std::string ("Interface"));
+        CHECK_EQ (setup.sampleRate, 96000.0);
+    }
+    file.deleteFile();
+}
+
+//==============================================================================
+// The Audio tab: Kalibre's own chooser and JUCE's AudioDeviceSelectorComponent, as Kalibre
+// made it (no inputs at least, sixteen at most; two outputs at least, sixteen at most; MIDI
+// inputs; stereo pairs; nothing hidden), each read as a list of what it shows: every control
+// and the words naming it, where it is, what it offers and what's chosen.
+namespace
+{
+struct Row { int y, x; std::string line; };
+
+std::string rect (int x, int y, int w, int h) { return std::to_string (x) + "," + std::to_string (y) + " " + std::to_string (w) + "x" + std::to_string (h); }
+
+template <typename Box>
+std::string items (const Box& b)
+{
+    std::string t;
+    for (int i = 0; i < b.getNumItems(); ++i) t += (i ? ", " : "") + text (b.getItemText (i)) + "=" + std::to_string (b.getItemId (i));
+    return t;
+}
+
+std::vector<std::string> sorted (std::vector<Row> rows)
+{
+    std::stable_sort (rows.begin(), rows.end(), [] (auto& a, auto& b) { return a.y != b.y ? a.y < b.y : a.x < b.x; });
+    std::vector<std::string> v;
+    for (auto& r : rows) v.push_back (r.line);
+    return v;
+}
+
+bool shownIn (juce::Component* c, juce::Component& top)
+{
+    for (; c != nullptr && c != &top; c = c->getParentComponent())
+        if (! c->isVisible()) return false;
+    return c == &top;
+}
+
+void everyChild (juce::Component& c, std::vector<juce::Component*>& out)
+{
+    for (auto* k : c.getChildren()) { out.push_back (k); everyChild (*k, out); }
+}
+
+std::vector<std::string> readJuce (juce::AudioDeviceSelectorComponent& sel)
+{
+    std::vector<juce::Component*> all;
+    everyChild (sel, all);
+    std::vector<Row> rows;
+    auto area = [&] (juce::Component* c) { return sel.getLocalArea (c, c->getLocalBounds()); };
+    juce::TextButton* test = nullptr;
+    for (auto* c : all)
+        if (auto* b = dynamic_cast<juce::TextButton*> (c); b != nullptr && shownIn (b, sel) && b->getButtonText() == "Test") test = b;
+    for (auto* c : all)
+    {
+        auto* l = dynamic_cast<juce::Label*> (c);
+        if (l == nullptr || ! shownIn (l, sel)) continue;
+        auto* named = l->getAttachedComponent();
+        if (named == nullptr || ! shownIn (named, sel))
+            continue;
+        const auto words = text (l->getText());
+        if (words == "MIDI Output:") continue;   // left out of Kalibre's: nothing in Kalibre plays to it
+        const auto r = area (named);
+        if (auto* cb = dynamic_cast<juce::ComboBox*> (named))
+        {
+            const bool beforeTest = test != nullptr && test->getY() == cb->getY() && test->getParentComponent() == cb->getParentComponent();
+            std::string where = beforeTest ? "at " + std::to_string (r.getX()) + "," + std::to_string (r.getY()) + " height " + std::to_string (r.getHeight())
+                                                 + ", ending " + std::to_string (test->getX() - cb->getRight()) + " before the Test button"
+                                           : "at " + rect (r.getX(), r.getY(), r.getWidth(), r.getHeight());
+            // The input's row: its meter where the Test button is above it.
+            if (test != nullptr && ! beforeTest)
+                for (auto* m : all)
+                    if (m->getParentComponent() == cb->getParentComponent() && m->getNumChildComponents() == 0 && m->getY() == cb->getY() && m != cb
+                        && dynamic_cast<juce::Label*> (m) == nullptr && shownIn (m, sel))
+                        where = "at " + std::to_string (r.getX()) + "," + std::to_string (r.getY()) + " height " + std::to_string (r.getHeight())
+                                + ", ending " + std::to_string (m->getX() - cb->getRight()) + " before the meter, as wide as the Test button: " + (m->getWidth() == test->getWidth() && m->getRight() == test->getRight() ? "yes" : "no");
+            rows.push_back ({ r.getY(), r.getX(), "'" + words + "' drop-down " + where + ": " + items (*cb) + "; chosen " + std::to_string (cb->getSelectedId()) + " '" + text (cb->getText()) + "'" });
+        }
+        else
+        {
+            std::vector<juce::Component*> inside;
+            everyChild (*named, inside);
+            std::string ticks;
+            for (auto* k : inside)
+            {
+                if (auto* t = dynamic_cast<juce::ToggleButton*> (k); t != nullptr && shownIn (t, sel))
+                    ticks += (ticks.empty() ? "" : ", ") + text (t->getButtonText()) + (words == "Active MIDI inputs:" ? "" : t->getToggleState() ? " on" : " off");
+                if (auto* none = dynamic_cast<juce::Label*> (k); none != nullptr && shownIn (none, sel)) ticks += text (none->getText());
+            }
+            rows.push_back ({ r.getY(), r.getX(), "'" + words + "' list at " + rect (r.getX(), r.getY(), r.getWidth(), r.getHeight()) + ": " + ticks });
+        }
+    }
+    for (auto* c : all)
+        if (auto* b = dynamic_cast<juce::TextButton*> (c); b != nullptr && shownIn (b, sel))
+        {
+            const auto r = area (b);
+            rows.push_back ({ r.getY(), r.getX() + 10000, "button '" + text (b->getButtonText()) + "'" + (b->isEnabled() ? "" : " (dimmed)")
+                                + (b == test ? " ending at " + std::to_string (r.getRight()) + ", " + std::to_string (r.getY()) + " height " + std::to_string (r.getHeight())
+                                             : " at " + rect (r.getX(), r.getY(), r.getWidth(), r.getHeight())) });
+        }
+    return sorted (rows);
+}
+
+std::vector<std::string> readOwn (kal::AudioSetup& a)
+{
+    std::vector<Row> rows;
+    const auto labels = a.labelRows();
+    auto nameAt = [&] (int y)
+    {
+        std::string n;
+        for (auto& [w, ly] : labels) if (ly == y) n = text (w);
+        return n;
+    };
+    auto r = [] (kf::ui::View& v) { const auto b = v.bounds(); return std::array<int, 4> { (int) b.x, (int) b.y, (int) b.w, (int) b.h }; };
+    auto& test = a.testButton();
+    auto& meter = a.levelMeter();
+    const auto t = r (test);
+    for (auto* cb : { &a.kindBox(), &a.outputBox(), &a.inputBox(), &a.rateBox(), &a.sizeBox() })
+    {
+        if (! cb->isVisible()) continue;
+        const auto b = r (*cb);
+        std::string where = "at " + rect (b[0], b[1], b[2], b[3]);
+        if (test.isVisible() && t[1] == b[1])
+            where = "at " + std::to_string (b[0]) + "," + std::to_string (b[1]) + " height " + std::to_string (b[3]) + ", ending " + std::to_string (t[0] - (b[0] + b[2])) + " before the Test button";
+        else if (meter.isVisible() && (int) meter.bounds().y == b[1])
+        {
+            const auto m = r (meter);
+            where = "at " + std::to_string (b[0]) + "," + std::to_string (b[1]) + " height " + std::to_string (b[3]) + ", ending " + std::to_string (m[0] - (b[0] + b[2]))
+                    + " before the meter, as wide as the Test button: " + (m[2] == t[2] && m[0] + m[2] == t[0] + t[2] ? "yes" : "no");
+        }
+        rows.push_back ({ b[1], b[0], "'" + nameAt (b[1]) + "' drop-down " + where + ": " + items (*cb) + "; chosen " + std::to_string (cb->getSelectedId()) + " '" + text (cb->getText()) + "'" });
+    }
+    for (auto* list : { &a.outputChannels(), &a.inputChannels(), &a.midiInputs() })
+    {
+        if (! list->isVisible()) continue;
+        const auto b = r (*list);
+        const auto words = nameAt (b[1]);
+        std::string ticks;
+        for (int i = 0; i < list->size(); ++i)
+            ticks += (i ? ", " : "") + text (list->tick (i)->getButtonText()) + (words == "Active MIDI inputs:" ? "" : list->tick (i)->getToggleState() ? " on" : " off");
+        ticks += text (list->noneText());
+        rows.push_back ({ b[1], b[0], "'" + words + "' list at " + rect (b[0], b[1], b[2], b[3]) + ": " + ticks });
+    }
+    for (auto* button : { &test, &a.bluetoothButton() })
+        if (button->isVisible())
+        {
+            const auto b = r (*button);
+            rows.push_back ({ b[1], b[0] + 10000, "button '" + text (button->getButtonText()) + "'" + (button->isEnabledItself() ? "" : " (dimmed)")
+                                 + (button == &test ? " ending at " + std::to_string (b[0] + b[2]) + ", " + std::to_string (b[1]) + " height " + std::to_string (b[3])
+                                                    : " at " + rect (b[0], b[1], b[2], b[3])) });
+        }
+    return sorted (rows);
+}
+} // namespace
+
+TEST ("stage 6 (0199, layer 7): the Audio tab's own chooser shows, offers and changes what JUCE's device chooser did, in the same places, on made-up sound cards")
+{
+    std::vector<std::string> jlog, klog;
+    juce::AudioDeviceManager jdm;
+    kf::audio::DeviceManager kdm;
+    for (auto& k : world())
+    {
+        jdm.addAudioDeviceType (std::make_unique<JKind> (k, jlog));
+        kdm.addAudioDeviceType (std::make_unique<KKind> (k, klog));
+    }
+    jdm.initialise (2, 2, nullptr, true);
+    kdm.initialise (2, 2, nullptr, true);
+    juce::AudioDeviceSelectorComponent jsel (jdm, 0, 16, 2, 16, true, true, true, false);
+    // JUCE's MIDI inputs, named as the own list names them: the same ports (0193 layer 6).
+    kal::ownmidi::Inputs midi ([] (const kf::String&, const juce::MidiMessage&) {});
+    kal::AudioSetup own (kdm, &midi);
+    jsel.setBounds (0, 0, 520, 700);
+    own.setBounds (0, 0, 520, 700);
+    auto settle = [] { juce::MessageManager::getInstance()->runDispatchLoopUntil (150); };
+    settle();
+
+    int differ = 0, steps = 0;
+    auto look = [&] (const std::string& what)
+    {
+        jsel.resized();
+        own.resized();
+        auto j = readJuce (jsel), k = readOwn (own);
+        std::printf ("  %d. %s\n", steps, what.c_str());
+        const size_t n = std::max (j.size(), k.size());
+        bool same = j.size() == k.size();
+        for (size_t i = 0; i < n; ++i)
+        {
+            const auto a = i < j.size() ? j[i] : std::string ("(nothing)"), b = i < k.size() ? k[i] : std::string ("(nothing)");
+            // The MIDI list's ports are the system's: compared below by name, not here.
+            if (a.rfind ("'Active MIDI inputs:'", 0) == 0 && b.rfind ("'Active MIDI inputs:'", 0) == 0) { std::printf ("     %s\n", a.substr (0, a.find (':', 22)).c_str()); continue; }
+            if (a == b) std::printf ("     %s\n", a.c_str());
+            else { same = false; std::printf ("   JUCE's: %s\n    own's: %s\n", a.c_str(), b.c_str()); }
+        }
+        const auto js = jdm.getAudioDeviceSetup();
+        const auto ks = kdm.getAudioDeviceSetup();
+        const auto jset = text (js.outputDeviceName) + " / " + text (js.inputDeviceName) + " at " + num (js.sampleRate) + ", " + std::to_string (js.bufferSize) + ", outs " + text (js.outputChannels.toString (2)) + ", ins " + text (js.inputChannels.toString (2));
+        const auto kset = text (ks.outputDeviceName) + " / " + text (ks.inputDeviceName) + " at " + num (ks.sampleRate) + ", " + std::to_string (ks.bufferSize) + ", outs " + text (ks.outputChannels.toString2()) + ", ins " + text (ks.inputChannels.toString2());
+        if (jset != kset) { same = false; std::printf ("   JUCE's chose: %s\n    own's chose: %s\n", jset.c_str(), kset.c_str()); }
+        if (jlog != klog)
+        {
+            same = false;
+            for (size_t i = 0; i < std::max (jlog.size(), klog.size()); ++i)
+                std::printf ("   JUCE's card: %s | own's card: %s\n", i < jlog.size() ? jlog[i].c_str() : "-", i < klog.size() ? klog[i].c_str() : "-");
+        }
+        jlog.clear();
+        klog.clear();
+        if (! same) ++differ;
+        ++steps;
+    };
+    auto jbox = [&] (const std::string& label) -> juce::ComboBox*
+    {
+        std::vector<juce::Component*> all;
+        everyChild (jsel, all);
+        for (auto* c : all)
+            if (auto* l = dynamic_cast<juce::Label*> (c); l != nullptr && text (l->getText()) == label)
+                return dynamic_cast<juce::ComboBox*> (l->getAttachedComponent());
+        return nullptr;
+    };
+    auto jtick = [&] (const std::string& label, int row) -> juce::ToggleButton*
+    {
+        std::vector<juce::Component*> all, inside;
+        everyChild (jsel, all);
+        for (auto* c : all)
+            if (auto* l = dynamic_cast<juce::Label*> (c); l != nullptr && text (l->getText()) == label && l->getAttachedComponent() != nullptr)
+                everyChild (*l->getAttachedComponent(), inside);
+        int i = 0;
+        for (auto* k : inside)
+            if (auto* t = dynamic_cast<juce::ToggleButton*> (k)) if (i++ == row) return t;
+        return nullptr;
+    };
+    auto choose = [&] (const std::string& label, kal::theme::ComboBox& mine, int id)
+    {
+        if (auto* b = jbox (label)) b->setSelectedId (id, juce::sendNotificationSync);
+        mine.setSelectedId (id, juce::sendNotificationSync);
+        settle();
+        look ("'" + label + "' set to " + std::to_string (id));
+    };
+    auto tick = [&] (const std::string& label, kal::AudioSetup::Ticks& mine, int row)
+    {
+        if (auto* t = jtick (label, row)) t->triggerClick();
+        if (auto* t = mine.tick (row)) t->triggerClick();
+        settle();
+        look ("'" + label + "' row " + std::to_string (row) + " clicked");
+    };
+
+    look ("as it opens");
+    choose ("Output:", own.outputBox(), 2);             // the interface
+    choose ("Sample rate:", own.rateBox(), 96000);
+    choose ("Audio buffer size:", own.sizeBox(), 128);
+    tick ("Active output channels:", own.outputChannels(), 1);
+    tick ("Active input channels:", own.inputChannels(), 1);
+    tick ("Active output channels:", own.outputChannels(), 0);
+    tick ("Active output channels:", own.outputChannels(), 1);   // the last pair on: stays, two outputs at least
+    choose ("Input:", own.inputBox(), -1);              // << none >>
+    choose ("Input:", own.inputBox(), 2);               // the mic
+    choose ("Output:", own.outputBox(), -1);            // nothing
+    choose ("Output:", own.outputBox(), 1);             // the speakers again
+    choose ("Audio device type:", own.kindBox(), 2);    // the other kind: one device both ways
+    choose ("Device:", own.outputBox(), 1);
+    choose ("Audio device type:", own.kindBox(), 1);
+
+    // The MIDI inputs: the same ports, named alike, JUCE's and Kalibre's own.
+    std::string jm, km;
+    for (auto& d : juce::MidiInput::getAvailableDevices()) jm += text (d.name) + "; ";
+    for (auto& p : midi.ports()) km += text (p.name) + "; ";
+    std::printf ("  MIDI inputs: JUCE's %s| own's %s\n", jm.c_str(), km.c_str());
+    CHECK_EQ (km, jm);
+    std::printf ("    Audio tab: %d steps, %d differ\n", steps, differ);
+    CHECK_EQ (differ, 0);
 }

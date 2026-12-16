@@ -1689,27 +1689,27 @@ TEST ("sampler: Granular's spray is the same each time it's played from the star
 namespace
 {
 // An interface that says it runs at `rate`, as one at 192 kHz would.
-struct FakeDevice : public AudioIODevice
+struct FakeDevice : public kf::audio::Device
 {
-    explicit FakeDevice (double r) : AudioIODevice ("Fake", "Fake"), rate (r) {}
+    explicit FakeDevice (double r) : kf::audio::Device ("Fake", "Fake"), rate (r) {}
     double rate;
-    StringArray getOutputChannelNames() override { return { "1", "2" }; }
-    StringArray getInputChannelNames() override { return {}; }
-    Array<double> getAvailableSampleRates() override { return { 44100, 48000, 88200, 96000, 176400, 192000 }; }
-    Array<int> getAvailableBufferSizes() override { return { 512 }; }
+    std::vector<kf::String> getOutputChannelNames() override { return { "1", "2" }; }
+    std::vector<kf::String> getInputChannelNames() override { return {}; }
+    std::vector<double> getAvailableSampleRates() override { return { 44100, 48000, 88200, 96000, 176400, 192000 }; }
+    std::vector<int> getAvailableBufferSizes() override { return { 512 }; }
     int getDefaultBufferSize() override { return 512; }
-    String open (const BigInteger&, const BigInteger&, double, int) override { return {}; }
+    kf::String open (const kf::audio::Channels&, const kf::audio::Channels&, double, int) override { return {}; }
     void close() override {}
     bool isOpen() override { return true; }
-    void start (AudioIODeviceCallback*) override {}
+    void start (kf::audio::DeviceCallback*) override {}
     void stop() override {}
     bool isPlaying() override { return false; }
-    String getLastError() override { return {}; }
+    kf::String getLastError() override { return {}; }
     int getCurrentBufferSizeSamples() override { return 512; }
     double getCurrentSampleRate() override { return rate; }
     int getCurrentBitDepth() override { return 32; }
-    BigInteger getActiveOutputChannels() const override { return 3; }
-    BigInteger getActiveInputChannels() const override { return 0; }
+    kf::audio::Channels getActiveOutputChannels() const override { kf::audio::Channels c; c.setRange (0, 2, true); return c; }
+    kf::audio::Channels getActiveInputChannels() const override { return {}; }
     int getOutputLatencyInSamples() override { return 0; }
     int getInputLatencyInSamples() override { return 0; }
 };
@@ -1867,7 +1867,7 @@ TEST ("audio thread (0193, layer 5): MIDI made denser by a change has room at on
     in.clear();
     float* outs[] { out.getWritePointer (0), out.getWritePointer (1) };
     const float* ins[] { in.getReadPointer (0), in.getReadPointer (1) };
-    for (int i = 0; i < 100; ++i) { out.clear(); engine.audioDeviceIOCallbackWithContext (ins, 2, outs, 2, 512, {}); }
+    for (int i = 0; i < 100; ++i) { out.clear(); engine.audioDeviceIOCallback (ins, 2, outs, 2, 512); }
     int left = engine.audioGraph().midiDropped.load();
     for (auto& t : p.tracks) if (auto* s = engine.source (t.id)) left += s->midiDropped.load();
     std::printf ("  %d MIDI messages left out\n", left);
@@ -1898,7 +1898,7 @@ TEST ("stage 6 (0199, layer 3): each track's source is a processor of Kalibre's 
     in.clear();
     float* outs[] { out.getWritePointer (0), out.getWritePointer (1) };
     const float* ins[] { in.getReadPointer (0), in.getReadPointer (1) };
-    for (int i = 0; i < 100; ++i) { out.clear(); engine.audioDeviceIOCallbackWithContext (ins, 2, outs, 2, 512, {}); }
+    for (int i = 0; i < 100; ++i) { out.clear(); engine.audioDeviceIOCallback (ins, 2, outs, 2, 512); }
     int left = engine.audioGraph().midiDropped.load();
     for (auto& t : p.tracks) if (auto* s = engine.source (t.id)) left += s->midiDropped.load();
     CHECK_EQ (left, 0);
@@ -2094,7 +2094,7 @@ int allocationsPlaying (bool dense, float& masterLevel, int& selfCheck, int* dro
     in.clear();
     float* outs[] { out.getWritePointer (0), out.getWritePointer (1) };
     const float* ins[] { in.getReadPointer (0), in.getReadPointer (1) };
-    auto block = [&] { out.clear(); engine.audioDeviceIOCallbackWithContext (ins, 2, outs, 2, 512, {}); };
+    auto block = [&] { out.clear(); engine.audioDeviceIOCallback (ins, 2, outs, 2, 512); };
     int played = 0;
     std::thread ([&]
     {

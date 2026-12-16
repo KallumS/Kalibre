@@ -71,27 +71,27 @@ double msSince (SteadyClock::time_point t) { return std::chrono::duration<double
 
 // A sound card that's only a clock: the benchmark calls the engine a block at a
 // time, as fast as it can, and times each call.
-struct BenchDevice : public AudioIODevice
+struct BenchDevice : public kf::audio::Device
 {
-    explicit BenchDevice (int blockSize) : AudioIODevice ("Bench", "Bench"), block (blockSize) {}
+    explicit BenchDevice (int blockSize) : kf::audio::Device ("Bench", "Bench"), block (blockSize) {}
     int block;
-    StringArray getOutputChannelNames() override { return { "L", "R" }; }
-    StringArray getInputChannelNames() override { return {}; }
-    Array<double> getAvailableSampleRates() override { return { 48000.0 }; }
-    Array<int> getAvailableBufferSizes() override { return { block }; }
+    std::vector<kf::String> getOutputChannelNames() override { return { "L", "R" }; }
+    std::vector<kf::String> getInputChannelNames() override { return {}; }
+    std::vector<double> getAvailableSampleRates() override { return { 48000.0 }; }
+    std::vector<int> getAvailableBufferSizes() override { return { block }; }
     int getDefaultBufferSize() override { return block; }
-    String open (const BigInteger&, const BigInteger&, double, int) override { return {}; }
+    kf::String open (const kf::audio::Channels&, const kf::audio::Channels&, double, int) override { return {}; }
     void close() override {}
     bool isOpen() override { return true; }
-    void start (AudioIODeviceCallback*) override {}
+    void start (kf::audio::DeviceCallback*) override {}
     void stop() override {}
     bool isPlaying() override { return true; }
-    String getLastError() override { return {}; }
+    kf::String getLastError() override { return {}; }
     int getCurrentBufferSizeSamples() override { return block; }
     double getCurrentSampleRate() override { return 48000.0; }
     int getCurrentBitDepth() override { return 32; }
-    BigInteger getActiveOutputChannels() const override { return 3; }
-    BigInteger getActiveInputChannels() const override { return 0; }
+    kf::audio::Channels getActiveOutputChannels() const override { kf::audio::Channels c; c.setRange (0, 2, true); return c; }
+    kf::audio::Channels getActiveInputChannels() const override { return {}; }
     int getOutputLatencyInSamples() override { return 0; }
     int getInputLatencyInSamples() override { return 0; }
 };
@@ -107,7 +107,7 @@ struct BlockRunner
         buffer.clear();
         float* outs[] { buffer.getWritePointer (0), buffer.getWritePointer (1) };
         const auto t = SteadyClock::now();
-        e.audioDeviceIOCallbackWithContext (nullptr, 0, outs, 2, n, {});
+        e.audioDeviceIOCallback (nullptr, 0, outs, 2, n);
         return std::chrono::duration<double, std::micro> (SteadyClock::now() - t).count();
     }
 };

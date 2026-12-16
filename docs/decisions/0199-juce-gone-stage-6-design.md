@@ -704,3 +704,27 @@ switch, as the window's and the audio files' do.
   writes Audio.xml, so the card chosen in the Audio tab isn't kept from
   one launch to the next (it was so from the start); to be fixed in 5b,
   from a test that fails first.
+- Layer 7, piece 5b, second step (16 December): the engine, the sound
+  previews and the Audio tab on Kalibre's own device manager; JUCE's
+  `AudioDeviceManager`, its device kinds and `KALIBRE_JUCE_DEVICES` gone.
+  The cards (OwnAudioDevice) are in kf's shape; the tests that compare them
+  with JUCE's CoreAudio, ALSA, JACK and WASAPI see them through a small
+  test-side converter (OwnDeviceAsJuce.h), so what they check is unchanged.
+  The manager gained JUCE's Test sound and level meters (five more steps,
+  the same; a missing fade-in caught). Audio.xml is now written whenever the
+  choice changes, from a test that failed first, so the card chosen comes
+  back. The Audio tab is Kalibre's own view (AudioSetup), compared with
+  JUCE's AudioDeviceSelectorComponent as Kalibre made it, on made-up
+  cards: every control, its words, place, offer and choice, in 15 steps,
+  every line the same; it found one difference (JUCE looks for cards
+  after a kind is chosen, not before) and catches a wrong gap and a wrong
+  channel rule. Kept: the Mac's Bluetooth MIDI button (the Mac's own
+  pairing window, `kf::midi`). Left out: JUCE's MIDI Output box, because
+  nothing in Kalibre ever played to the output chosen there (tracks and
+  sync name their own); the MIDI inputs' ticks now say which ports Kalibre
+  listens to (all, until one is unticked) rather than JUCE's list, which
+  Kalibre never read. Not shown: Control Panel and Reset Device, which
+  JUCE offers only for ASIO cards, which Kalibre doesn't use.
+  Kalibre's own MIDI outputs still fall back to JUCE's where the build has
+  no MIDI of its own (Linux without ALSA): that, and `BigInteger`, go with
+  the rest of 5b.

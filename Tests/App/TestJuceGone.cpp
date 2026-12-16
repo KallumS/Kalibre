@@ -34,21 +34,18 @@ struct Switch
 };
 } // namespace
 
-TEST ("stage 6 (0199, layer 2): Kalibre's own sound and MIDI ports are used by default, on every system; KALIBRE_JUCE_DEVICES=on, or KALIBRE_OWN_DEVICES=off, brings JUCE's back")
+TEST ("stage 6 (0199, layer 7): Kalibre's own sound and MIDI ports are the only ones; KALIBRE_JUCE_DEVICES and KALIBRE_OWN_DEVICES no longer bring JUCE's back")
 {
-    // Windows' and Linux's too since 14 December (the musician's OK): every row CI can check
-    // passes; the rows by hand (a device unplugged, JACK patched elsewhere) wait for a person.
-    Switch own ("KALIBRE_OWN_DEVICES", nullptr), juce ("KALIBRE_JUCE_DEVICES", nullptr);
-    CHECK (kal::owndevices::wanted());
+    // Layer 2 made them the default with JUCE's as the way back; layer 7, piece 5b, took the way
+    // back away (JUCE's device manager is gone): whatever the switches say, the engine's kinds
+    // of device are Kalibre's own, and so are its MIDI inputs where the system has them.
+    Switch own ("KALIBRE_OWN_DEVICES", "off"), juce ("KALIBRE_JUCE_DEVICES", "on");
+    const auto kinds = kal::owndevices::makeTypes();
+    CHECK (! kinds.empty());
+    for (auto& k : kinds) CHECK_EQ (kal::owndevices::ownTypeFor (k->getTypeName()), k->getTypeName());
+   #if KF_MAC || KF_WINDOWS
     CHECK (kal::ownmidi::wanted());
-    juce.set ("on");
-    CHECK (! kal::owndevices::wanted());
-    CHECK (! kal::ownmidi::wanted());
-    juce.set (nullptr);
-    own.set ("off");
-    CHECK (! kal::owndevices::wanted());
-    own.set ("on");
-    CHECK (kal::owndevices::wanted());
+   #endif
 }
 
 #include "UiJuce.h"

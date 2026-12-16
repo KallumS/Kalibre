@@ -7,6 +7,7 @@
 #include "Check.h"
 #include "BuiltFor.h"   // KF_MAC, KF_WINDOWS, KF_LINUX (0199 layer 7)
 #include "OwnAudioDevice.h"
+#include "OwnDeviceAsJuce.h"
 #include "Folders.h"
 
 #if KF_LINUX
@@ -121,7 +122,7 @@ struct AlsaTestDevice
 
 std::unique_ptr<AudioIODeviceType> ownKind (const char* name)
 {
-    for (auto& t : owndevices::makeTypes())
+    for (auto& t : testing::asJuce (owndevices::makeTypes()))
         if (t->getTypeName() == name) return std::move (t);
     return nullptr;
 }
@@ -137,7 +138,7 @@ TEST ("devices (0193, layer 6): Kalibre's own ALSA lists Linux's devices as JUCE
     compareListings (*theirs, *mine);
     CHECK (mine->getDeviceNames (false).contains (AlsaTestDevice::name));
     CHECK (mine->getDeviceNames (true).contains (AlsaTestDevice::name));
-    CHECK_EQ (owndevices::ownTypeFor ("ALSA"), String (owndevices::alsaTypeName));
+    CHECK_EQ (testing::toJ (owndevices::ownTypeFor ("ALSA")), String (owndevices::alsaTypeName));
 }
 
 TEST ("devices (0193, layer 6): Kalibre's own ALSA plays an output and an input together: blocks of the size asked, the same latency and format as JUCE's")
@@ -195,9 +196,9 @@ TEST ("devices (0193, layer 6): with KALIBRE_OWN_DEVICES on Linux, the device ma
 {
     AlsaTestDevice device;
     AudioDeviceManager dm;
-    for (auto& t : owndevices::makeTypes()) dm.addAudioDeviceType (std::move (t));
+    for (auto& t : testing::asJuce (owndevices::makeTypes())) dm.addAudioDeviceType (std::move (t));
     dm.initialise (0, 2, nullptr, false);   // whatever JUCE's finds first (CI has no card)
-    dm.setCurrentAudioDeviceType (owndevices::ownTypeFor ("ALSA"), true);
+    dm.setCurrentAudioDeviceType (testing::toJ (owndevices::ownTypeFor ("ALSA")), true);
     dm.getCurrentDeviceTypeObject()->scanForDevices();
     auto setup = dm.getAudioDeviceSetup();
     setup.outputDeviceName = AlsaTestDevice::name;
@@ -261,7 +262,7 @@ struct JackTestServer
 
 std::unique_ptr<AudioIODeviceType> ownJack()
 {
-    for (auto& t : owndevices::makeTypes())
+    for (auto& t : testing::asJuce (owndevices::makeTypes()))
         if (t->getTypeName() == owndevices::jackTypeName) return std::move (t);
     return nullptr;
 }
@@ -277,7 +278,7 @@ TEST ("devices (0193, layer 6): Kalibre's own JACK lists JACK's clients as JUCE'
     if (theirs == nullptr || mine == nullptr) return;
     compareListings (*theirs, *mine);
     CHECK (mine->getDeviceNames (false).contains ("system"));
-    CHECK_EQ (owndevices::ownTypeFor ("JACK"), String (owndevices::jackTypeName));
+    CHECK_EQ (testing::toJ (owndevices::ownTypeFor ("JACK")), String (owndevices::jackTypeName));
 }
 
 TEST ("devices (0193, layer 6): Kalibre's own JACK plays in JACK's own callback: on time, the channels chosen connected, latency as JUCE's")

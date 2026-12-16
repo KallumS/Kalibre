@@ -4,8 +4,8 @@
 JACK) itself, instead of through JUCE.
 
 **Status:** Kalibre's own, no JUCE (decision 0193, layer 6 of stage 2). The
-default since 0199 layer 2; JUCE's JACK with `KALIBRE_JUCE_DEVICES=on`.
-**Code:** `Source/Framework/Jack.*`; given to JUCE's device manager as
+default since 0199 layer 2. The only one since 0199 layer 7, piece 5b: JUCE's and `KALIBRE_JUCE_DEVICES` are gone.
+**Code:** `Source/Framework/Jack.*`; given to Kalibre's own device manager ([device-manager.md](device-manager.md)) as
 "JACK (Kalibre)" by `Source/Engine/OwnAudioDevice.*` · **Tests:**
 `Tests/App/TestOwnDevicesLinux.cpp` ("devices (0193, layer 6): Kalibre's own
 JACK …", "… when the JACK server stops …") · **Decision:** 0193
@@ -55,8 +55,8 @@ only on Linux, so nothing is lost.)
 
 ## Switches and settings
 
-`KALIBRE_OWN_DEVICES=on` (or `1`): the engine chooses "JACK (Kalibre)" in
-place of JUCE's "JACK". Off, JUCE's.
+None: "JACK (Kalibre)" is the engine's kind; an Audio.xml naming JUCE's
+"JACK" finds it.
 
 ## When it goes wrong
 
@@ -84,6 +84,7 @@ None yet.
 
 ## History
 
+- 16 December 2026: the only one (0199 layer 7, piece 5b): JUCE's device manager, its devices and the way back to them gone; given to Kalibre's own device manager.
 - 14 December 2026: **the default** (0199, layer 2), as the Mac's own
   devices already were: every row CI checks passes; the rows by hand wait for
   a person on that system. `KALIBRE_JUCE_DEVICES=on` (or

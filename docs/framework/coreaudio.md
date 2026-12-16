@@ -4,8 +4,8 @@
 through CoreAudio, instead of through JUCE.
 
 **Status:** Kalibre's own, no JUCE (decision 0193, layer 6 of stage 2, first
-part). Off unless `KALIBRE_OWN_DEVICES=on`; JUCE's CoreAudio is the default.
-**Code:** `Source/Framework/CoreAudio.*`; given to JUCE's device manager by
+part). The default since 0199 layer 2. The only one since 0199 layer 7, piece 5b: JUCE's and `KALIBRE_JUCE_DEVICES` are gone.
+**Code:** `Source/Framework/CoreAudio.*`; given to Kalibre's own device manager ([device-manager.md](device-manager.md)) by
 `Source/Engine/OwnAudioDevice.*` · **Tests:** `Tests/App/TestOwnDevices.cpp`
 ("devices (0193, layer 6)") · **Decision:** 0193
 
@@ -39,8 +39,8 @@ s.close();
 ```
 
 `open` returns a sentence saying why it couldn't (the device is gone, the
-rate isn't possible), or nothing. In the app: run with
-`KALIBRE_OWN_DEVICES=on` and the engine chooses "CoreAudio (Kalibre)".
+rate isn't possible), or nothing. In the app it's the engine's only kind,
+"CoreAudio (Kalibre)".
 
 ## Threads
 
@@ -59,16 +59,15 @@ layer 6).
 
 On by default since 14 December (0199 layer 2): the engine adds and
 chooses Kalibre's own CoreAudio when it starts its audio.
-`KALIBRE_JUCE_DEVICES=on` (or `KALIBRE_OWN_DEVICES=off`) goes back to
-JUCE's, for stage 6, until JUCE's is taken out. Audio.xml keeps the kind
-chosen; with JUCE's asked for, Kalibre goes back to JUCE's CoreAudio and
-the same device by name.
+Since 0199 layer 7 (piece 5b) there's no way back to JUCE's: the switches
+do nothing. An Audio.xml naming JUCE's "CoreAudio" finds the same device by
+name.
 
 ## When it goes wrong
 
 | What you see | Why it happens | What to do |
 | --- | --- | --- |
-| No sound, Settings shows the device | It didn't start (another app holds it in hog mode) | Settings' message says why; run without `KALIBRE_OWN_DEVICES` to compare |
+| No sound, Settings shows the device | It didn't start (another app holds it in hog mode) | Settings' message says why; quit the other app |
 | A device called `_KalibrePrivateAggregate_…` in Audio MIDI Setup | Kalibre crashed while an input and output on different devices were joined | It's private to Kalibre and cleared the next time Kalibre opens a joined pair; or delete it there |
 | "The audio device … was unplugged." in the message line | The device went while playing | Kalibre moves to another device, as with JUCE's; plug it back and choose it in Settings |
 | Kalibre opens at an odd buffer size (15) where JUCE opened at 16 | A buffer size list kept from the scan, caught while the device's range was changing (CI's virtual device, before 13 December) | The sizes are read from the device when asked now (`ca::bufferSizes`); "… a device's buffer sizes are read from it when asked" checks it |
@@ -100,6 +99,7 @@ at 64 samples) come once it can be chosen by default.
 
 ## History
 
+- 16 December 2026: the only one (0199 layer 7, piece 5b): JUCE's device manager, its devices and the way back to them gone; given to Kalibre's own device manager.
 - 14 December 2026: on by default on the Mac (0199 layer 2), JUCE's behind
   `KALIBRE_JUCE_DEVICES=on`; app test "stage 6 (0199, layer 2): on the Mac
   Kalibre's own sound and MIDI ports are used by default…", failing first.

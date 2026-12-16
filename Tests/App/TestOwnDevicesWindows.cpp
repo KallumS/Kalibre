@@ -6,6 +6,7 @@
 #include "Check.h"
 #include "BuiltFor.h"   // KF_MAC, KF_WINDOWS, KF_LINUX (0199 layer 7)
 #include "OwnAudioDevice.h"
+#include "OwnDeviceAsJuce.h"
 
 #if KF_WINDOWS
 #include <atomic>
@@ -36,7 +37,7 @@ const Kind kinds[] { { WASAPIDeviceMode::shared, owndevices::wasapiTypeName },
 
 std::unique_ptr<AudioIODeviceType> ownKind (const char* name)
 {
-    for (auto& t : owndevices::makeTypes())
+    for (auto& t : testing::asJuce (owndevices::makeTypes()))
         if (t->getTypeName() == name) return std::move (t);
     return nullptr;
 }
@@ -129,7 +130,7 @@ TEST ("devices (0193, layer 6): Kalibre's own WASAPI lists Windows' devices as J
                 CHECK (same);
             }
         }
-        CHECK_EQ (owndevices::ownTypeFor (theirs->getTypeName()), String (k.own));
+        CHECK_EQ (testing::toJ (owndevices::ownTypeFor (theirs->getTypeName())), String (k.own));
     }
 }
 
@@ -221,9 +222,9 @@ TEST ("devices (0193, layer 6): with KALIBRE_OWN_DEVICES on Windows, the device 
 {
     if (! anyDevice()) return;
     AudioDeviceManager dm;
-    for (auto& t : owndevices::makeTypes()) dm.addAudioDeviceType (std::move (t));
+    for (auto& t : testing::asJuce (owndevices::makeTypes())) dm.addAudioDeviceType (std::move (t));
     dm.initialise (0, 2, nullptr, true);
-    dm.setCurrentAudioDeviceType (owndevices::ownTypeFor ("Windows Audio"), true);
+    dm.setCurrentAudioDeviceType (testing::toJ (owndevices::ownTypeFor ("Windows Audio")), true);
     CHECK (dm.getCurrentAudioDevice() != nullptr);
     if (dm.getCurrentAudioDevice() == nullptr) return;
     CHECK_EQ (dm.getCurrentAudioDevice()->getTypeName(), String (owndevices::wasapiTypeName));

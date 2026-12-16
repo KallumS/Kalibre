@@ -1,12 +1,12 @@
 #pragma once
 
-// Kalibre's own audio devices (decision 0193, layer 6 of stage 2), given to
-// JUCE's device manager as more kinds of device, so the rest of Kalibre (the
-// engine, Settings' audio page) is unchanged. On the Mac `kf::coreaudio`
-// underneath; on Linux `kf::alsa` and `kf::jack`; on Windows `kf::wasapi`. Off unless
-// KALIBRE_OWN_DEVICES=on; docs/framework/coreaudio.md, alsa.md, jack.md.
+// Kalibre's own audio devices (decision 0193, layer 6 of stage 2), in the shape
+// Kalibre's device manager keeps (kf::audio::DeviceType, 0199 layer 7, piece 5b):
+// on the Mac `kf::coreaudio` underneath; on Linux `kf::alsa` and `kf::jack`; on
+// Windows `kf::wasapi`. The only ones: JUCE's and KALIBRE_JUCE_DEVICES are gone.
+// docs/framework/coreaudio.md, alsa.md, jack.md, wasapi.md, device-manager.md.
 
-#include <juce_audio_devices/juce_audio_devices.h>
+#include "AudioDevice.h"
 
 #include <memory>
 #include <vector>
@@ -22,22 +22,19 @@ inline constexpr const char* wasapiTypeName = "Windows Audio (Kalibre)";
 inline constexpr const char* wasapiExclusiveTypeName = "Windows Audio (Exclusive Mode) (Kalibre)";
 inline constexpr const char* wasapiLowLatencyTypeName = "Windows Audio (Low Latency Mode) (Kalibre)";
 
-// Whether Kalibre's own are used: by default on every system (0199 layer 2; KALIBRE_JUCE_DEVICES=on
-// or KALIBRE_OWN_DEVICES=off for JUCE's).
-bool wanted();
-
-// The kind of device to add to a device manager; nullptr where there's none yet.
-std::unique_ptr<juce::AudioIODeviceType> makeType();
+// The Mac's kind of device (CoreAudio); nullptr elsewhere.
+std::unique_ptr<kf::audio::DeviceType> makeType();
 
 // Every kind of Kalibre's own on this system (the Mac: CoreAudio; Linux: ALSA, JACK;
 // Windows: WASAPI's three ways).
-std::vector<std::unique_ptr<juce::AudioIODeviceType>> makeTypes();
+std::vector<std::unique_ptr<kf::audio::DeviceType>> makeTypes();
 
 // Kalibre's own kind in place of one of JUCE's ("ALSA" -> "ALSA (Kalibre)"), or the
-// same name if there's none (or it's one of Kalibre's own already).
-juce::String ownTypeFor (const juce::String& juceTypeName);
+// same name if there's none (or it's one of Kalibre's own already): an Audio.xml
+// JUCE's kinds wrote names them so.
+kf::String ownTypeFor (const kf::String& juceTypeName);
 
 // Tests: as if another app had changed an own device's sample rate.
-void simulateRateChange (juce::AudioIODevice&);
+void simulateRateChange (kf::audio::Device&);
 
 } // namespace kal::owndevices

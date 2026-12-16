@@ -966,7 +966,8 @@ void Browser::showTab (Tab t)
     cores.setButtonText ("Use Every Core (" + kf::String (ParallelGraph::coresToUse()) + ")");
     if (t == Tab::Audio && ! audio)
     {
-        audio = std::make_unique<AudioDeviceSelectorComponent> (c.engine.devices(), 0, 16, 2, 16, true, true, true, false);
+        audio = std::make_unique<AudioSetup> (c.engine.devices(), c.engine.midiInputs());   // Kalibre's own (0199 layer 7, piece 5b)
+        audio->onError = [this] (const kf::String& e) { c.say (e); };
         jucePart.add (*audio);
     }
     if (audio) audio->setVisible (t == Tab::Audio);
@@ -1045,7 +1046,7 @@ void Browser::resized()
         cores.setBounds (r.removeFromTop (theme::px (26)).withWidth (cores.idealWidth (theme::smallControl)));
         r.removeFromTop (theme::px (6));
     }
-    if (audio) audio->setBounds (uikf::toJuce (r));   // JUCE's device chooser
+    if (audio) audio->setBounds (r.toFloat());   // Kalibre's own device chooser
 }
 
 } // namespace kal

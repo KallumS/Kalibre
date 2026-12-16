@@ -45,26 +45,26 @@ namespace
 {
 // A sound card that's only a clock: the renderer drives it a block at a time,
 // so pictures that need Kalibre playing (the step being played) can be taken.
-struct RenderDevice : public AudioIODevice
+struct RenderDevice : public kf::audio::Device
 {
-    RenderDevice() : AudioIODevice ("Render", "Render") {}
-    StringArray getOutputChannelNames() override { return { "L", "R" }; }
-    StringArray getInputChannelNames() override { return {}; }
-    Array<double> getAvailableSampleRates() override { return { 48000.0 }; }
-    Array<int> getAvailableBufferSizes() override { return { 512 }; }
+    RenderDevice() : kf::audio::Device ("Render", "Render") {}
+    std::vector<kf::String> getOutputChannelNames() override { return { "L", "R" }; }
+    std::vector<kf::String> getInputChannelNames() override { return {}; }
+    std::vector<double> getAvailableSampleRates() override { return { 48000.0 }; }
+    std::vector<int> getAvailableBufferSizes() override { return { 512 }; }
     int getDefaultBufferSize() override { return 512; }
-    String open (const BigInteger&, const BigInteger&, double, int) override { return {}; }
+    kf::String open (const kf::audio::Channels&, const kf::audio::Channels&, double, int) override { return {}; }
     void close() override {}
     bool isOpen() override { return true; }
-    void start (AudioIODeviceCallback*) override {}
+    void start (kf::audio::DeviceCallback*) override {}
     void stop() override {}
     bool isPlaying() override { return true; }
-    String getLastError() override { return {}; }
+    kf::String getLastError() override { return {}; }
     int getCurrentBufferSizeSamples() override { return 512; }
     double getCurrentSampleRate() override { return 48000.0; }
     int getCurrentBitDepth() override { return 32; }
-    BigInteger getActiveOutputChannels() const override { return 3; }
-    BigInteger getActiveInputChannels() const override { return 0; }
+    kf::audio::Channels getActiveOutputChannels() const override { kf::audio::Channels c; c.setRange (0, 2, true); return c; }
+    kf::audio::Channels getActiveInputChannels() const override { return {}; }
     int getOutputLatencyInSamples() override { return 0; }
     int getInputLatencyInSamples() override { return 0; }
 };
@@ -77,7 +77,7 @@ void playFor (Engine& e, double seconds)
     {
         block.clear();
         float* outs[] { block.getWritePointer (0), block.getWritePointer (1) };
-        e.audioDeviceIOCallbackWithContext (nullptr, 0, outs, 2, n, {});
+        e.audioDeviceIOCallback (nullptr, 0, outs, 2, n);
     }
 }
 } // namespace

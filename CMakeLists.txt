@@ -222,6 +222,10 @@ if(APPLE)
     target_link_libraries(KalibreFramework PUBLIC "-framework CoreGraphics" "-framework CoreText")
     # The Video tab's film (kf::ui::Video, 0199 layer 6): AVFoundation, as JUCE's VideoComponent.
     target_sources(KalibreFramework PRIVATE Source/Framework/VideoMac.mm)
+    # The Audio tab's Bluetooth MIDI pairing window (0199 layer 7, piece 5b), CoreAudioKit's.
+    target_sources(KalibreFramework PRIVATE Source/Framework/BluetoothMidiMac.mm)
+    set_source_files_properties(Source/Framework/BluetoothMidiMac.mm PROPERTIES COMPILE_FLAGS "-fobjc-arc")
+    target_link_libraries(KalibreFramework PUBLIC "-framework CoreAudioKit")
     set_source_files_properties(Source/Framework/VideoMac.mm PROPERTIES COMPILE_FLAGS "-fobjc-arc")
     target_link_libraries(KalibreFramework PUBLIC "-framework AVFoundation" "-framework CoreMedia" "-framework CoreVideo")
     target_link_libraries(KalibreFramework PUBLIC "-framework Metal")
@@ -230,6 +234,7 @@ if(APPLE)
     target_link_libraries(KalibreFramework PUBLIC "-framework OpenGL")
 endif()
 if(NOT APPLE)
+    target_sources(KalibreFramework PRIVATE Source/Framework/BluetoothMidi.cpp)
     # No film of Kalibre's own (kf::ui::Video): Linux has none, Windows keeps JUCE's for now.
     target_sources(KalibreFramework PRIVATE Source/Framework/VideoNone.cpp)
 endif()

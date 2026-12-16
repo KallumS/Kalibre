@@ -2,7 +2,7 @@
 
 // Kalibre's own MIDI ports (decision 0193, layer 6 of stage 2): kf::coremidi on
 // the Mac, kf::winmidi on Windows, kf::alsamidi on Linux, in place of JUCE's
-// MIDI devices, by default (0199 layer 2; KALIBRE_JUCE_DEVICES=on for JUCE's).
+// MIDI devices (0199 layer 2; JUCE's inputs gone in layer 7, piece 5b).
 // The same names and identifiers as JUCE's, so songs and settings that name a
 // port find it either way. docs/framework/coremidi.md.
 
@@ -11,11 +11,15 @@
 #include <functional>
 #include <map>
 #include <memory>
+#include <set>
+#include <string>
+#include <vector>
 
 namespace kal::ownmidi
 {
 
-// Whether Kalibre's own are used (as owndevices::wanted).
+// Whether Kalibre's own are there: on every system but Linux built without ALSA
+// (where JUCE had none either).
 bool wanted();
 
 // Every MIDI input listened to, those plugged in later too; each message is
@@ -29,6 +33,13 @@ public:
     ~Inputs();
     void refresh();                   // message thread: open what's new, close what went
     int count() const;                // ports listened to (tests)
+
+    // Every port there now, in the system's order, and whether it's listened to: all are,
+    // unless one is switched off (the Audio tab's Active MIDI Inputs, as JUCE's device
+    // manager's were), until Kalibre is quit.
+    struct Port { juce::String name, identifier; bool on = true; };
+    std::vector<Port> ports() const;
+    void setOn (const juce::String& identifier, bool on);
 
 private:
     struct Impl;

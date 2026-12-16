@@ -58,6 +58,10 @@ private:
 
 class Device;
 
+// StringArray::appendNumbersToDuplicates (case kept): two cards with one name told
+// apart, " (1)", " (2)", the first numbered too if asked.
+void numberDuplicates (std::vector<String>& names, bool appendNumberToFirstInstance);
+
 // What a device calls (JUCE's AudioIODeviceCallback): each block on its own thread,
 // and when it starts, stops or fails.
 class DeviceCallback

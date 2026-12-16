@@ -25,7 +25,7 @@ using namespace juce;
 namespace kal::ownmidi
 {
 
-bool wanted() { return KAL_OWN_MIDI && owndevices::wanted(); }
+bool wanted() { return KAL_OWN_MIDI; }   // JUCE's ports and KALIBRE_JUCE_DEVICES are gone (0199 layer 7, piece 5b)
 
 //==============================================================================
 struct Inputs::Impl
@@ -35,6 +35,7 @@ struct Inputs::Impl
     std::map<std::string, std::unique_ptr<md::Input>> open;
     std::shared_ptr<void> watch;
    #endif
+    std::set<std::string> off;   // switched off on the Audio tab
     std::shared_ptr<bool> alive = std::make_shared<bool> (true);
 };
 
@@ -67,12 +68,13 @@ void Inputs::refresh()
     const auto ports = md::sources();
     for (auto it = m.open.begin(); it != m.open.end();)
     {
-        const bool still = std::any_of (ports.begin(), ports.end(), [&] (auto& p) { return p.identifier == it->first; });
+        const bool still = m.off.count (it->first) == 0
+                        && std::any_of (ports.begin(), ports.end(), [&] (auto& p) { return p.identifier == it->first; });
         it = still ? std::next (it) : m.open.erase (it);
     }
     for (auto& p : ports)
     {
-        if (m.open.count (p.identifier) > 0) continue;
+        if (m.open.count (p.identifier) > 0 || m.off.count (p.identifier) > 0) continue;
         auto in = std::make_unique<md::Input>();
         const auto id = String::fromUTF8 (p.identifier.c_str());
         auto* heard = &m.heard;
@@ -81,6 +83,23 @@ void Inputs::refresh()
             m.open[p.identifier] = std::move (in);
     }
    #endif
+}
+
+std::vector<Inputs::Port> Inputs::ports() const
+{
+    std::vector<Port> list;
+   #if KAL_OWN_MIDI
+    for (auto& p : md::sources())
+        list.push_back ({ String::fromUTF8 (p.name.c_str()), String::fromUTF8 (p.identifier.c_str()), impl->off.count (p.identifier) == 0 });
+   #endif
+    return list;
+}
+
+void Inputs::setOn (const String& identifier, bool on)
+{
+    if (on) impl->off.erase (identifier.toStdString());
+    else impl->off.insert (identifier.toStdString());
+    refresh();
 }
 
 int Inputs::count() const

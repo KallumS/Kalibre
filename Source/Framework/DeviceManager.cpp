@@ -70,6 +70,29 @@ Channels Channels::parse2 (const String& text)
     return ch;
 }
 
+void numberDuplicates (std::vector<String>& names, bool appendNumberToFirstInstance)
+{
+    const auto from = [&] (const String& s, size_t start) -> long
+    {
+        for (size_t i = start; i < names.size(); ++i) if (names[i] == s) return (long) i;
+        return -1;
+    };
+    for (size_t i = 0; i + 1 < names.size(); ++i)
+    {
+        auto next = from (names[i], i + 1);
+        if (next < 0) continue;
+        const auto original = names[i];
+        int number = 0;
+        if (appendNumberToFirstInstance) names[i] = original + " (" + String (++number) + ")";
+        else ++number;
+        while (next >= 0)
+        {
+            names[(size_t) next] = names[(size_t) next] + " (" + String (++number) + ")";
+            next = from (original, (size_t) next + 1);
+        }
+    }
+}
+
 //==============================================================================
 void LoadMeasurer::reset (double sampleRate, int blockSize)
 {
@@ -581,6 +604,59 @@ String DeviceManager::setAudioDeviceSetup (const DeviceSetup& newSetup, bool tre
 void DeviceManager::stopDevice()
 {
     if (currentAudioDevice != nullptr) currentAudioDevice->stop();
+    std::vector<float> old;
+    const std::lock_guard<std::recursive_mutex> sl (audioCallbackLock);
+    std::swap (old, testSound);
+}
+
+void DeviceManager::playTestSound()
+{
+    {
+        std::vector<float> old;   // let go of outside the lock
+        {
+            const std::lock_guard<std::recursive_mutex> sl (audioCallbackLock);
+            std::swap (old, testSound);
+        }
+    }
+    testSoundPosition = 0;
+    if (currentAudioDevice == nullptr) return;
+
+    const auto sampleRate = currentAudioDevice->getCurrentSampleRate();
+    const auto length = (int) sampleRate;
+    const double phasePerSample = 6.283185307179586476925286766559 / (sampleRate / 440.0);
+    std::vector<float> sound ((size_t) length);
+    for (int i = 0; i < length; ++i) sound[(size_t) i] = 0.5f * (float) std::sin (i * phasePerSample);
+    // JUCE's applyGainRamp, twice: in over the first tenth, out over the last quarter.
+    const auto ramp = [&] (int start, int n, float gain, float end)
+    {
+        const auto increment = (end - gain) / (float) n;
+        for (int i = start; i < start + n; ++i) { sound[(size_t) i] *= gain; gain += increment; }
+    };
+    ramp (0, length / 10, 0.0f, 1.0f);
+    ramp (length - length / 4, length / 4, 1.0f, 0.0f);
+
+    const std::lock_guard<std::recursive_mutex> sl (audioCallbackLock);
+    std::swap (testSound, sound);
+}
+
+void DeviceManager::LevelMeter::updateLevel (const float* const* channelData, int numChannels, int numSamples) noexcept
+{
+    auto localLevel = level.load();
+    if (numChannels > 0)
+    {
+        for (int j = 0; j < numSamples; ++j)
+        {
+            float s = 0;
+            for (int i = 0; i < numChannels; ++i) s += std::abs (channelData[i][j]);
+            s /= (float) numChannels;
+            if (s > localLevel) localLevel = s;
+            else if (localLevel > 0.001f) localLevel *= 0.99992f;
+            else localLevel = 0;
+        }
+    }
+    else
+        localLevel = 0;
+    level = localLevel;
 }
 
 void DeviceManager::closeAudioDevice()
@@ -652,6 +728,7 @@ void DeviceManager::removeAudioCallback (DeviceCallback* callbackToRemove)
 void DeviceManager::audioDeviceIOCallbackInt (const float* const* ins, int numIns, float* const* outs, int numOuts, int numSamples)
 {
     const std::lock_guard<std::recursive_mutex> sl (audioCallbackLock);
+    if (inputLevelGetter.use_count() > 1) inputLevelGetter->updateLevel (ins, numIns, numSamples);   // only while watched, as JUCE's
     if (! callbacks.empty())
     {
         LoadMeasurer::ScopedTimer timer (loadMeasurer, numSamples);
@@ -680,6 +757,18 @@ void DeviceManager::audioDeviceIOCallbackInt (const float* const* ins, int numIn
     }
     else
         for (int i = 0; i < numOuts; ++i) std::memset (outs[i], 0, (size_t) numSamples * sizeof (float));
+
+    if (! testSound.empty())
+    {
+        const auto n = std::min (numSamples, (int) testSound.size() - testSoundPosition);
+        const auto* src = testSound.data() + testSoundPosition;
+        for (int i = 0; i < numOuts; ++i)
+            if (auto* dst = outs[i])
+                for (int j = 0; j < n; ++j) dst[j] += src[j];
+        testSoundPosition += n;
+        if (testSoundPosition >= (int) testSound.size()) testSound.clear();   // kept, not let go of, on the audio thread
+    }
+    if (outputLevelGetter.use_count() > 1) outputLevelGetter->updateLevel (outs, numOuts, numSamples);
 }
 
 void DeviceManager::audioDeviceAboutToStartInt (Device* device)

@@ -24,6 +24,7 @@
 #include "Browse.h"
 #include "Controller.h"
 #include "LibraryView.h"
+#include "AudioSetup.h"
 #include "Theme.h"
 #include "UiJuce.h"
 
@@ -76,6 +77,7 @@ public:
     theme::HouseButton& favouritesOnlyButton() { return favouritesOnly; }
     kf::ui::Menu orderMenu();                                 // the order button's menu
 
+    AudioSetup* audioSetup() { return audio.get(); }   // the Audio tab's, once it's been shown (tests)
 private:
     Controller& c;
     theme::HouseButton pluginsTab { "Plug-ins", "Every plug-in found on this " + kf::String (ui::words().computer) + "." };
@@ -108,7 +110,7 @@ private:
     theme::ListBox presetBox;
     std::unique_ptr<PluginList> plugins;
     std::unique_ptr<LibraryView> sounds;
-    std::unique_ptr<juce::AudioDeviceSelectorComponent> audio;
+    std::unique_ptr<AudioSetup> audio;
     // Every performance core, or the audio thread alone (decision 0078).
     theme::HouseButton cores { "Use Every Core", "Play the tracks on all the " + kf::String (ui::words().computer) + "'s performance cores at once, not one after another. "
                                                   "Off: everything on one core, as before.", true };

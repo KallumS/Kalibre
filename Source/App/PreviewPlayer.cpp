@@ -197,13 +197,12 @@ void PreviewPlayer::stop()
     swap.post (std::move (s));
 }
 
-void PreviewPlayer::audioDeviceAboutToStart (AudioIODevice* d)
+void PreviewPlayer::audioDeviceAboutToStart (kf::audio::Device* d)
 {
     if (d) deviceRate = d->getCurrentSampleRate();
 }
 
-void PreviewPlayer::audioDeviceIOCallbackWithContext (const float* const*, int, float* const* outs, int numOuts, int n,
-                                                      const AudioIODeviceCallbackContext&)
+void PreviewPlayer::audioDeviceIOCallback (const float* const*, int, float* const* outs, int numOuts, int n)
 {
     for (int c = 0; c < numOuts; ++c) if (outs[c]) kf::audio::vec::clear (outs[c], n);
     auto* s = swap.take();

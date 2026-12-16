@@ -4,9 +4,8 @@
 control surface lights through the Mac's CoreMIDI itself, instead of through
 JUCE.
 
-**Status:** Kalibre's own, no JUCE (decision 0193, layer 6 of stage 2). Off
-unless `KALIBRE_OWN_DEVICES=on`, with Kalibre's own CoreAudio; JUCE's MIDI
-devices are the default.
+**Status:** Kalibre's own, no JUCE (decision 0193, layer 6 of stage 2). The
+default since 0199 layer 2. The only one since 0199 layer 7, piece 5b: JUCE's and `KALIBRE_JUCE_DEVICES` are gone.
 **Code:** `Source/Framework/CoreMidi.*`; used by the engine, sync and control
 surfaces through `Source/Engine/OwnMidi.*` · **Tests:**
 `Tests/App/TestOwnMidi.cpp` ("MIDI devices (0193, layer 6)") ·
@@ -72,8 +71,9 @@ Mac only. On Windows and Linux the file is empty and JUCE's MIDI is used
 ## Switches and settings
 
 On by default since 14 December (0199 layer 2), with the Mac's own
-CoreAudio; `KALIBRE_JUCE_DEVICES=on` (or `KALIBRE_OWN_DEVICES=off`) goes
-back to JUCE's. Nothing kept in songs or settings changes: identifiers are
+CoreAudio, and the only MIDI since 0199 layer 7 (piece 5b): the switches
+back to JUCE's are gone. The Audio tab's Active MIDI Inputs switch a port
+off until Kalibre is quit. Nothing kept in songs or settings changes: identifiers are
 the same. Sync and control surfaces send through it now by default: their
 row by hand is the UAT's.
 
@@ -106,6 +106,7 @@ None yet.
 
 ## History
 
+- 16 December 2026: the only one (0199 layer 7, piece 5b): JUCE's device manager, its devices and the way back to them gone; given to Kalibre's own device manager.
 - 14 December 2026: on by default on the Mac (0199 layer 2), JUCE's behind
   `KALIBRE_JUCE_DEVICES=on`; app test "stage 6 (0199, layer 2): on the Mac
   Kalibre's own sound and MIDI ports are used by default…", failing first.

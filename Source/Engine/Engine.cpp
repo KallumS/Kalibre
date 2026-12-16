@@ -3,6 +3,8 @@
 #include "Denormals.h"
 #include "AudioBuffer.h"
 #include "Maths.h"
+#include "BuiltFor.h"
+#include "XmlElement.h"
 #include "Engine.h"
 #include "Base64.h"
 #include "Messages.h"
@@ -27,6 +29,15 @@
 #include "MorphProcessor.h"
 #include "SplitProcessor.h"
 
+#if KF_MAC
+#include <os/workgroup.h>
+// JUCE's own, from its Mac workgroup code. JUCE builds it as Objective-C++, where
+// os_workgroup_t is a pointer to OS_os_workgroup; here, in C++, it's os_workgroup_s:
+// declared by the name it was built with, so the two meet. Until the graph is kf's (5c).
+struct OS_os_workgroup;
+namespace juce { AudioWorkgroup makeRealAudioWorkgroup (OS_os_workgroup*); }
+#endif
+
 namespace kal
 {
 
@@ -38,6 +49,52 @@ bool mustRunAlone (juce::AudioProcessor& p)
 
 namespace
 {
+// The sound card's audio workgroup as JUCE's graph takes it (until piece 5c).
+juce::AudioWorkgroup workgroupOf (const kf::audio::Device& d)
+{
+   #if KF_MAC
+    auto* wg = static_cast<os_workgroup_t> (d.copyWorkgroup());
+    if (wg == nullptr) return {};
+    auto w = juce::makeRealAudioWorkgroup (reinterpret_cast<OS_os_workgroup*> (wg));
+    os_release (wg);
+    return w;
+   #else
+    kf::ignoreUnused (d);
+    return {};
+   #endif
+}
+
+// The sound card as JUCE's AudioProcessorPlayer asks about it, for JUCE's graph
+// (KALIBRE_JUCE_GRAPH=on) until piece 5c takes that way out: its rate, size and channels.
+class CardForJuce final : public juce::AudioIODevice
+{
+public:
+    explicit CardForJuce (kf::audio::Device& d) : AudioIODevice (juce::String (d.getName().toStdString()), juce::String (d.getTypeName().toStdString())), card (d) {}
+    juce::StringArray getOutputChannelNames() override { return {}; }
+    juce::StringArray getInputChannelNames() override { return {}; }
+    juce::Array<double> getAvailableSampleRates() override { return {}; }
+    juce::Array<int> getAvailableBufferSizes() override { return {}; }
+    int getDefaultBufferSize() override { return card.getDefaultBufferSize(); }
+    juce::String open (const juce::BigInteger&, const juce::BigInteger&, double, int) override { return {}; }
+    void close() override {}
+    bool isOpen() override { return card.isOpen(); }
+    void start (juce::AudioIODeviceCallback*) override {}
+    void stop() override {}
+    bool isPlaying() override { return card.isPlaying(); }
+    juce::String getLastError() override { return {}; }
+    int getCurrentBufferSizeSamples() override { return card.getCurrentBufferSizeSamples(); }
+    double getCurrentSampleRate() override { return card.getCurrentSampleRate(); }
+    int getCurrentBitDepth() override { return card.getCurrentBitDepth(); }
+    juce::BigInteger getActiveOutputChannels() const override { return bits (card.getActiveOutputChannels()); }
+    juce::BigInteger getActiveInputChannels() const override { return bits (card.getActiveInputChannels()); }
+    int getOutputLatencyInSamples() override { return card.getOutputLatencyInSamples(); }
+    int getInputLatencyInSamples() override { return card.getInputLatencyInSamples(); }
+
+private:
+    kf::audio::Device& card;
+    static juce::BigInteger bits (const kf::audio::Channels& c) { juce::BigInteger b; for (int i = 0; i <= c.getHighestBit(); ++i) if (c[i]) b.setBit (i); return b; }
+};
+
 // The song's tracks by id, for the engine's sync: Project::track is a search of the
 // track list, and the sync asks for every track's output, place and folder. With
 // thousands of tracks (0175) that was a search inside a loop over them all.
@@ -117,8 +174,8 @@ Engine::~Engine()
     graph.onRebuilt = nullptr;   // nothing to line up while it goes (0096)
     networkmidi::setReceiver (nullptr);
     stopTimer();
+    deviceManager.removeChangeListener (this);
     deviceManager.removeAudioCallback (this);
-    deviceManager.removeMidiInputDeviceCallback ({}, this);
     ownMidiInputs.reset();
     player.setProcessor (nullptr);
     playerOwn.setGraph (nullptr);
@@ -130,33 +187,26 @@ Engine::~Engine()
 
 kf::String Engine::startAudio (bool withInputs)
 {
-    auto settingsFile = kf::folders::support().getChildFile ("Audio.xml");
-    std::unique_ptr<XmlElement> saved = parseXML (settingsFile);
-    // Kalibre's own devices (stage 2, layer 6), when asked for: one more kind in the
-    // manager, chosen over what Audio.xml last saved (the same devices by the same names).
-    const bool ownDevices = owndevices::wanted();
-    if (ownDevices)
-        for (auto& t : owndevices::makeTypes())
-            deviceManager.addAudioDeviceType (std::move (t));
-    auto error = deviceManager.initialise (withInputs ? 2 : 0, 2, saved.get(), true);
-    if (const auto own = owndevices::ownTypeFor (deviceManager.getCurrentAudioDeviceType());
-        ownDevices && own != deviceManager.getCurrentAudioDeviceType())
-    {
-        auto setup = deviceManager.getAudioDeviceSetup();
-        deviceManager.setCurrentAudioDeviceType (own, true);
-        if (setup.outputDeviceName.isNotEmpty() || setup.inputDeviceName.isNotEmpty()) error = deviceManager.setAudioDeviceSetup (setup, true);
-    }
+    return startAudioWith (owndevices::makeTypes(), withInputs);
+}
 
-    // Every MIDI keyboard plugged in is listened to: through Kalibre's own CoreMIDI
-    // when its own devices are asked for (0193, layer 6), each port by JUCE's identifier.
+kf::String Engine::startAudioWith (std::vector<std::unique_ptr<kf::audio::DeviceType>> kinds, bool withInputs)
+{
+    // Kalibre's own kinds of device, the only ones (0199 layer 7, piece 5b), in Kalibre's own
+    // manager: what Audio.xml last saved, else the system's default. An Audio.xml from JUCE's
+    // kinds ("CoreAudio") names the same devices by the same names, so they're found by name.
+    auto saved = kf::parseXML (kf::folders::support().getChildFile ("Audio.xml"));
+    for (auto& t : kinds)
+        deviceManager.addAudioDeviceType (std::move (t));
+    if (saved != nullptr && saved->hasAttribute ("deviceType")) saved->setAttribute ("deviceType", owndevices::ownTypeFor (saved->getStringAttribute ("deviceType")));
+    auto error = deviceManager.initialise (withInputs ? 2 : 0, 2, saved.get(), true);
+    deviceManager.addChangeListener (this);
+
+    // Every MIDI keyboard plugged in is listened to (Kalibre's own ports, 0193 layer 6), each
+    // port by JUCE's identifier. Every message comes here first: learned controllers, control
+    // surfaces and sync are taken out; the rest is played into the tracks.
     if (ownmidi::wanted())
         ownMidiInputs = std::make_unique<ownmidi::Inputs> ([this] (const String& from, const MidiMessage& m) { incoming (from, m); });
-    else
-        for (auto& d : MidiInput::getAvailableDevices())
-            deviceManager.setMidiInputDeviceEnabled (d.identifier, true);
-    // Every message comes here first: learned controllers, control surfaces and
-    // sync are taken out; the rest is played into the tracks.
-    deviceManager.addMidiInputDeviceCallback ({}, this);
 
     if (graph.isOwn()) playerOwn.setGraph (&graph);
     else player.setProcessor (&graph);
@@ -165,19 +215,36 @@ kf::String Engine::startAudio (bool withInputs)
     return error;
 }
 
+void Engine::changeListenerCallback (kf::ChangeBroadcaster*)
+{
+    // Only what was chosen (JUCE's lastExplicitSettings): nothing is written while the
+    // system's default is all there's been.
+    if (auto state = deviceManager.createStateXml())
+    {
+        const auto file = kf::folders::support().getChildFile ("Audio.xml");
+        const auto now = state->toString().toStdString();
+        if (! file.existsAsFile() || file.loadFileAsString().toStdString() != now)
+            file.replaceWithText (juce::String::fromUTF8 (now.c_str()));
+    }
+}
+
 //==============================================================================
-void Engine::audioDeviceAboutToStart (AudioIODevice* device)
+void Engine::audioDeviceAboutToStart (kf::audio::Device* device)
 {
     rate = device->getCurrentSampleRate();
     blockSize = device->getCurrentBufferSizeSamples();
     startedInputs = device->getActiveInputChannels().countNumberOfSetBits();
-    graph.setWorkgroup (device->getWorkgroup());   // the workers are audio threads too (decision 0078)
+    graph.setWorkgroup (workgroupOf (*device));   // the workers are audio threads too (decision 0078)
     apartworkgroup::setDevice (device->getName());   // and plug-ins' helpers' playing threads (0192, layer 5)
     shared.clock.rate = rate;
     cache.setSampleRate (rate);
     if (graph.isOwn())
         playerOwn.aboutToStart (rate, blockSize, startedInputs, device->getActiveOutputChannels().countNumberOfSetBits());
-    else player.audioDeviceAboutToStart (device);
+    else
+    {
+        playerCard = std::make_unique<CardForJuce> (*device);
+        player.audioDeviceAboutToStart (playerCard.get());
+    }
     // The interface's channels may have changed: wire the outputs again.
     kf::messages::post ([this, alive = std::weak_ptr<bool> (aliveToken)]
     {
@@ -193,8 +260,7 @@ void Engine::audioDeviceStopped()
     else player.audioDeviceStopped();
 }
 
-void Engine::audioDeviceIOCallbackWithContext (const float* const* ins, int numIns, float* const* outs, int numOuts,
-                                               int n, const AudioIODeviceCallbackContext& context)
+void Engine::audioDeviceIOCallback (const float* const* ins, int numIns, float* const* outs, int numOuts, int n)
 {
     // Very quiet numbers (a reverb's tail dying away) flushed to zero: computed as they are,
     // they slow every processor that meets them many times over (0142).
@@ -275,7 +341,7 @@ void Engine::audioDeviceIOCallbackWithContext (const float* const* ins, int numI
     if (hw.sends.getNumChannels() < numOuts || hw.sends.getNumSamples() < n) hw.sends.setSize (kf::largest (numOuts, 2), kf::largest (n, 4096), false, false, true);
     hw.sends.clear();
     if (graph.isOwn()) playerOwn.play (ins, numIns, outs, numOuts, n);
-    else player.audioDeviceIOCallbackWithContext (ins, numIns, outs, numOuts, n, context);
+    else player.audioDeviceIOCallbackWithContext (ins, numIns, outs, numOuts, n, {});
     for (int ch = 0; ch < numOuts; ++ch)
         if (outs[ch]) kf::audio::vec::add (outs[ch], hw.sends.getReadPointer (ch), n);
     hw.live = false;
@@ -370,11 +436,6 @@ void Engine::setMappings (std::vector<MidiMapping> maps)
 {
     const std::lock_guard<std::mutex> lock (mappingLock);
     mappings = std::move (maps);
-}
-
-void Engine::handleIncomingMidiMessage (MidiInput* source, const MidiMessage& m)
-{
-    incoming (source ? source->getIdentifier() : String(), m);
 }
 
 void Engine::incoming (const String& from, const MidiMessage& m)
@@ -674,7 +735,7 @@ double Engine::trackCpu (Id track) const
 int Engine::dropouts() const
 {
     int xruns = 0;
-    if (auto* d = const_cast<AudioDeviceManager&> (deviceManager).getCurrentAudioDevice()) xruns = kf::largest (0, d->getXRunCount());
+    if (auto* d = deviceManager.getCurrentAudioDevice()) xruns = kf::largest (0, d->getXRunCount());
     return late.load() + xruns - dropoutBase;
 }
 

@@ -15,6 +15,7 @@
 
 #pragma once
 
+#include "AudioDevice.h"
 #include "Threads.h"
 #include "Library.h"
 #include "Swap.h"
@@ -28,7 +29,7 @@ namespace kal
 
 class Engine;
 
-class PreviewPlayer : public juce::AudioIODeviceCallback
+class PreviewPlayer : public kf::audio::DeviceCallback
 {
 public:
     explicit PreviewPlayer (Engine&);
@@ -53,9 +54,8 @@ public:
     static double secondsToNextBeat (const Engine&, const TempoMap&);
     std::function<double()> nextBeat;         // set by the window; 0 when not playing or not synced
 
-    void audioDeviceIOCallbackWithContext (const float* const*, int, float* const*, int, int,
-                                           const juce::AudioIODeviceCallbackContext&) override;
-    void audioDeviceAboutToStart (juce::AudioIODevice*) override;
+    void audioDeviceIOCallback (const float* const*, int, float* const*, int, int) override;
+    void audioDeviceAboutToStart (kf::audio::Device*) override;
     void audioDeviceStopped() override {}
 
 private:

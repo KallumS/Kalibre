@@ -387,6 +387,7 @@ add_library(KalibreApp STATIC
     Source/App/McpServer.cpp
     Source/App/Surfaces.cpp
     Source/App/StudioPanel.cpp
+    Source/App/AudioSetup.cpp
     Source/App/PluginWindow.cpp
     Source/App/SettingsWindow.cpp
     Source/App/SettingsWindows.cpp
