@@ -13,6 +13,7 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
 
 - The app's and tools' text and files are Kalibre's own (`kf::String`, `kf::File`), every name, number, date and path as before; the library scan walks the sample folders with Kalibre's own walk, links and loops of links as JUCE's, and its index unchanged; Final Cut XML is read by Kalibre's own XML; what's left of JUCE's is where a JUCE part still takes or gives it (stage 6, 0199 layer 6)
 - The Plug-in Manager's right-click is headed "File Riffer As" again, not "juce::File Riffer As" (since Build 884)
+- Windows builds again: a film is handed to Windows' video player as a file it reads (Build 891 stopped there)
 
 ## 15 December 2026
 

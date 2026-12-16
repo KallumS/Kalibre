@@ -152,6 +152,23 @@ TEST ("devices (0193, layer 6): Kalibre's own CoreAudio plays the Mac's chosen o
     std::unique_ptr<AudioIODevice> m (mine->createDevice (name, {}));
     CHECK (m != nullptr);
     if (m == nullptr) return;
+    // CI's virtual device has read 15 to 15 for a moment (the test above; Build 891 again,
+    // Kalibre offered [15] and JUCE 16 to 4096): wait, up to 5 s, until both are offered the
+    // same sizes, so both open at the same size; and say what each device of the name offers.
+    if (std::unique_ptr<AudioIODevice> probe (theirs->createDevice (name, {})); probe != nullptr)
+    {
+        for (int i = 0; i < 50 && m->getAvailableBufferSizes() != probe->getAvailableBufferSizes(); ++i) Thread::sleep (100);
+        std::printf ("  sizes offered at the start: Kalibre's [%s], JUCE's [%s]\n", join (m->getAvailableBufferSizes()).toRawUTF8(), join (probe->getAvailableBufferSizes()).toRawUTF8());
+        for (auto& d : kf::coreaudio::devices())
+            if (name.startsWith (String::fromUTF8 (d.name.c_str())))
+            {
+                AudioObjectPropertyAddress a { kAudioDevicePropertyBufferFrameSizeRange, kAudioObjectPropertyScopeGlobal, kAudioObjectPropertyElementMain };
+                AudioValueRange range {};
+                UInt32 n = sizeof (range);
+                AudioObjectGetPropertyData ((AudioObjectID) d.id, &a, 0, nullptr, &n, &range);
+                std::printf ("    device %u \"%s\": %d out, range %.0f to %.0f\n", (unsigned) d.id, d.name.c_str(), d.outs, range.mMinimum, range.mMaximum);
+            }
+    }
     const int size = m->getAvailableBufferSizes().contains (256) ? 256 : m->getDefaultBufferSize();
     // At the rate it runs at now: nothing the musician has set is changed.
     double rate = 0;

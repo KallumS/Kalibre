@@ -60,7 +60,7 @@ void VideoView::load()
     if (loaded.empty()) { repaint(); return; }
     video = std::make_unique<VideoComponent> (false);
     jucePart.add (*video);
-    const auto r = video->load (c.resolve (loaded));
+    const auto r = video->load (toJuce (c.resolve (loaded)));
     if (r.failed())
     {
         c.say ("The video couldn't be opened. " + r.getErrorMessage(), true);

@@ -162,7 +162,7 @@ TEST ("stage 6 (0199, layer 6): a folder is walked as JUCE's RangedDirectoryIter
     const char* const names[] = { "a", "B", "Strings", "\xc3\xa9t\xc3\xa9", ".hidden", "Loops", "kick.wav", "Kick.WAV", "song.mid", "notes.txt", "x y" };
     const char* const wildcards[] = { "*", "*.wav;*.mid;*.midi", "?ick.*" };
     const int kinds[] = { 2, 3, 7 };
-    int differences = 0, linksMade = 0, walks = 0, found = 0, targets = 0;
+    int differences = 0, linksMade = 0, walks = 0, found = 0, targets = 0, skipped = 0;
     auto differ = [&differences] (const juce::String& what)
     {
         if (++differences <= 20) std::printf ("  differs: %s\n", what.toRawUTF8());
@@ -205,13 +205,26 @@ TEST ("stage 6 (0199, layer 6): a folder is walked as JUCE's RangedDirectoryIter
             const auto k = juce::String (kf::File (f).getLinkedTarget().getFullPathName().toStdString());
             if (j != k) differ ("the target of " + f.getFullPathName() + ": " + j + " against " + k);
         }
+        constexpr size_t most = 400;   // a link to a link is followed deeper and deeper (JUCE's rule looks one link deep)
+        // Where links lead back up, following them never ends. A walk that reports every folder
+        // it goes into ("*", folders too) is stopped at the most; one that reports fewer can
+        // wander for ever finding nothing (CI's Linux, where Kick.WAV and kick.wav are two files,
+        // made such a tree). So on a tree whose whole walk reaches the most, only those are compared.
+        size_t whole = 0;
+        for (const auto& e : juce::RangedDirectoryIterator (root, true, "*", juce::File::findFilesAndDirectories, juce::File::FollowSymlinks::noCycles))
+        {
+            juce::ignoreUnused (e);
+            if (++whole >= most) break;
+        }
+        const bool endless = whole >= most;
         for (auto* w : wildcards)
             for (bool recursive : { true, false })
                 for (int what : kinds)
                     for (auto follow : { juce::File::FollowSymlinks::no, juce::File::FollowSymlinks::noCycles })
                     {
+                        if (endless && recursive && follow == juce::File::FollowSymlinks::noCycles
+                            && ! (juce::String (w) == "*" && (what & juce::File::findDirectories) != 0)) { ++skipped; continue; }
                         ++walks;
-                        constexpr size_t most = 400;   // a link to a link is followed deeper and deeper (JUCE's rule looks one link deep)
                         std::vector<juce::String> jl, kl;
                         auto line = [] (const juce::String& path, bool dir, bool hidden, juce::int64 size, juce::int64 modified)
                         {
@@ -242,7 +255,7 @@ TEST ("stage 6 (0199, layer 6): a folder is walked as JUCE's RangedDirectoryIter
                     }
     }
     root.deleteRecursively (false);
-    std::printf ("  %d walks (%d found), %d targets, %d links made, %d differences\n", walks, found, targets, linksMade, differences);
+    std::printf ("  %d walks (%d found), %d not walked (links without end), %d targets, %d links made, %d differences\n", walks, found, skipped, targets, linksMade, differences);
     CHECK (linksMade > 0 || juce::SystemStats::getOperatingSystemType() == juce::SystemStats::Windows);   // Windows may refuse to make links
     CHECK_EQ (differences, 0);
 }
