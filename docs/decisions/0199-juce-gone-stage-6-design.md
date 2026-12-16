@@ -427,6 +427,30 @@ switch, as the window's and the audio files' do.
   to 84; it builds, the core and "save" pass; the rest of the tests both
   ways, Windows' and Linux's compiles and the last 370 and 76 uses next.
   The musician chose to wait for layer 6 to be finished before the UAT.
+- Layer 6 done, piece 7's app and tools (16 December): the helper's
+  part-way work checked (81 test groups both ways, the core's 465, every
+  off-Mac line it changed read by eye, KalibreRender's 105 pictures against
+  12667e3's: only what moves between any two runs differs; its plug-in
+  list byte for byte), and three slips found and fixed: the Windows crash
+  reports' and the Windows and Linux patch search's code wouldn't have
+  compiled, and the Plug-in Manager's right-click read "juce::File Riffer
+  As" (since 0cf85f5, a test now). What kf lacked, added as JUCE's and
+  proved on random input (each test failing first): the folder walk with
+  what the listing says of each and JUCE's `noCycles` rule for links
+  (`findChildFiles` with `FollowSymlinks`, 1,440 walks on 40 trees with
+  links and loops of links), `getLinkedTarget`, `findFileSystemRoots` and
+  `copyToUTF16`. On them: the library scan (its index unchanged, dates to
+  the whole second as JUCE's listing gave them), Final Cut XML import
+  (kf's XML), the wavetable's sample and the render tool's plug-in list.
+  Left in Source/App, 402 counted, are Kalibre's own `toStdString` (218,
+  counted by name; only 15 are JUCE's, each at a JUCE part), comments and
+  menu words ("File > Studio"), and JUCE's parts still there: the
+  application and menu bar model, the look and feel's overrides, drag and
+  drop's `var`, accessibility's text, measuring text with JUCE's glyphs,
+  the engine's MIDI device names, `MessageManager` (layer 7). The tools'
+  83: `MessageManager`, a JUCE audio device's overrides, a JUCE key press.
+  Not copied from JUCE: Windows' `.lnk` shortcuts read through COM
+  (nothing asks one). `--everything` 10,640 to 9,665.
 - Build 884 (the layer 5 run): Windows didn't build (three of the day's
   slips); on Linux a datagram socket shut while waited on answered 1 (kf read
   the handle before the wait, JUCE after), an LV2 window's flags were read

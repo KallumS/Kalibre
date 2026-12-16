@@ -65,6 +65,29 @@ there has size 0 and reads as empty text, a path made from nothing is
 empty and `exists()` is false. Calls that can fail say so: `true` or
 `false`, or a `kf::Result` with the system's words for why.
 
+### Walking a big folder
+
+`findChildFiles` with a `FollowSymlinks` and a function walks a folder as
+JUCE's `RangedDirectoryIterator` did, without making a list first: each
+one found comes with what the system's listing says of it (folder or file,
+hidden, size, modified time), a folder before what's in it, until the
+function returns `false`. The library scan walks the musician's sample
+folders with it:
+
+```cpp
+folder.findChildFiles (kf::File::findFiles, true, "*.wav;*.mid", kf::File::FollowSymlinks::noCycles,
+                       [&] (const kf::File::Found& f) { add (f.file, f.size, f.modified); return ! stopping(); });
+```
+
+`noCycles` is JUCE's rule for links: every folder gone into is remembered
+by the path it was reached by, and a link to a folder is gone into only if
+what it points to isn't one of those, so a link back up the tree is seen
+but not walked again. The modified time is the listing's, as JUCE's was:
+whole seconds on the Mac and Linux, so the library's index doesn't change.
+`getLinkedTarget` is what a link points to, as JUCE's says it.
+`findFileSystemRoots` is the disk's roots: "/" on the Mac and Linux, each
+drive on Windows, sorted as JUCE sorted them.
+
 ### Taking JUCE's, while the views are JUCE's
 
 While Kalibre's views are still JUCE's (layer 6 of 0194), a call that takes
@@ -118,6 +141,8 @@ after the proof below.
 | Text and bytes written and read back, byte for byte: line breaks, UTF-16, marks, appended text, broken bytes, cp1252, lines | "files (0194, layer 3): text and bytes written and read back as JUCE's, byte for byte" (3,000 texts) | passes | passes: no differences; no temporary file left |
 | Files made, moved, copied, deleted, written and appended, in twin folders | "files (0194, layer 3): twin trees changed by chance, one by JUCE's calls, one by Kalibre's, end the same" (1,500 changes) | passes | passes: the same answers and the same trees |
 | The system's places and the working folder | "files (0194, layer 3): the system's places are where JUCE says" | passes | passes |
+| A folder walked, links and loops of links among them; what a link points to | "stage 6 (0199, layer 6): a folder is walked as JUCE's RangedDirectoryIterator walks it, in its order, links and loops of links among them, on 40 trees made by chance (the library scan)" (1,440 walks: three wildcards, with and without subfolders, files, folders or both, links followed or not; links absolute, relative and broken, to folders above and beside; accented and hidden names; random file times) | passes | passes: no differences (Windows: no links made, as making one needs the system's permission) |
+| The disk's roots | "stage 6 (0199, layer 6): the disk's roots are JUCE's findFileSystemRoots, in its order (the patch search's drives on Windows)" | passes | passes |
 | Move to Trash | "files: Move to Trash takes it away…" (on CI only: never the musician's own Trash) | — | to be seen on CI |
 | A write that fails partway | (by reading the code: JUCE's doesn't check) | swaps in what it had | better: the old file kept |
 
@@ -130,6 +155,12 @@ The parity test copies a folder only somewhere other than inside itself:
 JUCE's, on the Mac, copies a folder into its own subfolder again and again
 until the path is too long.
 
+Not copied from JUCE: on Windows, its `getLinkedTarget` also opened a
+shortcut (.lnk) file through COM; Kalibre's says what a shortcut points to
+only for the system's own links. Nothing in Kalibre asks a shortcut. And
+`FollowSymlinks::yes` never goes into a folder it's already inside, where
+JUCE's went round until the path was too long; Kalibre uses `noCycles`.
+
 ## Measures
 
 Not yet: a speed measure comes when files use it (layer 6). Most of the
@@ -140,3 +171,4 @@ work is the disk's, not the type's.
 - 12 December 2026: built and proved against JUCE's `File` (0194, layer 3).
 - 12 December 2026, Build 0 (local): takes JUCE's File where kf's is asked for (layer 6).
 - 15 December 2026: the engine's files are kf::File (recordings, renders, samples, JSFX, CLAP and VST3 bundles, a helper's crash report), with nothing added to kf::File: it already answered every call they make as JUCE's does (0199, layer 6). JUCE's are left only where a JUCE class takes or gives one (a plug-in description, a file dropped on a JUCE editor).
+- 16 December 2026: the walk with what the listing says of each (`findChildFiles` with `FollowSymlinks`), `getLinkedTarget` and `findFileSystemRoots`, as JUCE's, for the app's files: the library scan, the patch search's drives (0199, layer 6).

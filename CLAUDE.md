@@ -105,11 +105,14 @@ and files). The plan was audited
 and the musician chose: **the full UAT before layer 7**, which removes
 JUCE's fetch and every `KALIBRE_JUCE_*` way back. Finish layer 6, then stop
 for it (the musician will wait for layer 6 to be finished, 15 December).
-Build 890 passed on all three. Piece 7's app and tools are part way (the
-app's JUCE text and files 1,325 to 409 uses, the tools' 179 to 84): it
-builds, not every test is run yet; the session record's "Left, in order"
-says what's next. Build 890's Mac menu bar held only the Kalibre menu
-(fixed, ee5b3ca; a fixed app of 890's code is in `../Kalibre-890-menus`).
+Build 890 passed on all three. On 16 December layer 6 was finished:
+piece 7's app and tools on kf (the library scan on kf's own walk, JUCE's
+rule for links; what's left of JUCE's text and files in the app is at
+JUCE parts still there). Next is layer 6's CI run, then the work stops
+for the musician's UAT; the session record's "Left, in order" says so.
+Build 890's Mac menu bar held only the Kalibre menu (fixed, ee5b3ca; a
+fixed app of 890's code is in `../Kalibre-890-menus`, removed once the
+musician is on layer 6's CI build).
 This chat is backed up in
 `docs/sessions/2026-12-14-juce-gone-chat-history.md` and `-part-2.md`.
 

@@ -101,6 +101,13 @@ returns the bytes written, the 0 among them, or with no buffer the bytes
 needed. It allocates nothing, for code that may not (a plug-in's helper
 keeping a crash's details).
 
+`copyToUTF16 (buffer, size)` is JUCE's too, for the Windows calls that take
+UTF-16 (`wchar_t`): a character past U+FFFF as its two halves, whole
+characters while they and a closing 0 fit in `size` bytes, then the 0; it
+returns the bytes written, the 0's two among them, or with no buffer the
+bytes needed and two more. Windows' crash reports keep their folders with
+it.
+
 ## Threads
 
 Any thread may use its own `kf::String`s. Not for the audio thread: almost
@@ -138,6 +145,7 @@ uses `kf::String` for good, after the proof below.
 | Half a character joined to its other half | "text: half a character joined to the other half…" | two U+FFFD | the same |
 | A list of text: `fromTokens`, `fromLines`, `indexOf`, `contains`, `addIfNotAlreadyThere`, `removeDuplicates`, `removeEmptyStrings`, `removeString`, `sort`, `sortNatural` | "stage 6 (0199, layer 6): a list of text is cut, searched, cleaned and sorted as JUCE's StringArray does, on 20,000 made by chance" (accents, emoji, broken bytes, quotes, line breaks; every break and quote set the engine uses) | passes | passes: no differences |
 | `copyToUTF8` into a buffer of any size | "stage 6 (0199, layer 6): text is copied into a buffer of a given size as JUCE's String::copyToUTF8 copies it, on 20,000 made by chance" (sizes from 0 to 2 past what's needed, a 0 inside sometimes; the bytes and the count compared) | passes | passes: no differences |
+| `copyToUTF16` into a buffer of any size | "stage 6 (0199, layer 6): text is copied into a buffer of a given size as JUCE's String::copyToUTF16 copies it, on 20,000 made by chance" (emoji and other characters past U+FFFF among them; sizes from 0 to 4 past what's needed; the bytes and the count compared) | passes | passes: no differences |
 | Core's text handed over without a copy | "text: a kf::String is Core's std::string, nothing copied or changed" | (JUCE's converts) | better: no copy |
 
 ## Measures
@@ -151,6 +159,7 @@ takes a fast path for length, `indexOf` and `startsWith`.
 - 14 December 2026: `getHexValue64`, as JUCE's (the plug-in list's file times, 0199 layer 4).
 - 14 December 2026: `fromUTF16`, as JUCE's reads it (a VST3's names and versions, 0199 layer 4).
 - 15 December 2026: the list calls (`fromTokens`, `fromLines`, `indexOf`, `contains`, `addIfNotAlreadyThere`, `removeDuplicates`, `removeEmptyStrings`, `removeString`, `sort`, `sortNatural`) and `copyToUTF8`, as JUCE's (the engine's text, 0199 layer 6).
+- 16 December 2026: `copyToUTF16`, as JUCE's (Windows' crash reports, the app's text, 0199 layer 6).
 
 - 12 December 2026: built and proved against JUCE's `String` (0194, layer 2).
 - 12 December 2026, Build 0 (local): takes JUCE's String where kf's is asked for (layer 6).
