@@ -681,3 +681,22 @@ switch, as the window's and the audio files' do.
   `AudioPlayHead` (the graph and hosting). MIDI-CI isn't used by Kalibre:
   the 29 the count gives are Kalibre's own names that are also MIDI-CI's
   (`Reader`, `Writer`, `Device`). JUCE in Kalibre: 9,320 uses.
+- Layer 7, piece 5b, first step (16 December): Kalibre's own device
+  manager, `kf::audio::DeviceManager` (DeviceManager.*), with the shape
+  every card is given (`kf::audio::DeviceType`, `Device`,
+  `DeviceCallback`), `Channels` in place of `BigInteger` and the load
+  measure (AudioDevice.h), JUCE's `AudioDeviceManager` rule for rule.
+  Held to it on made-up cards, one description in both shapes, 33 steps
+  and five fresh starts (the default pair that share a rate, the nearest
+  rate and size and the second opening when the sizes change, channels
+  by hand, a card not there, one that won't open, a kind no longer
+  there, a card unplugged, switching kinds, two callbacks summed and a
+  long block cut), every line the same, and shown to catch four breaks
+  (TestOwnDeviceManager.cpp). One thing JUCE does that looks like a slip
+  is kept: a card's error never reaches the callbacks. Next in 5b: the
+  cards (OwnAudioDevice) in this shape, the engine, the preview, the
+  bench and the tests on it, the Audio tab as Kalibre's own view, JUCE's
+  device kinds and `KALIBRE_JUCE_DEVICES` gone. Found on the way: nothing
+  writes Audio.xml, so the card chosen in the Audio tab isn't kept from
+  one launch to the next (it was so from the start); to be fixed in 5b,
+  from a test that fails first.

@@ -551,7 +551,7 @@ if(KALIBRE_BUILD_TESTS)
     Tests/App/TestUatFound.cpp Tests/App/TestModulators.cpp Tests/App/TestClipLauncher.cpp Tests/App/TestActivityLog.cpp Tests/App/TestPictures.cpp
     Tests/App/TestApartPlugins.cpp Tests/App/TestOwnHosting.cpp Tests/App/TestOwnLadspa.cpp Tests/App/TestOwnLv2.cpp Tests/App/TestOwnDevices.cpp Tests/App/TestOwnDevicesLinux.cpp Tests/App/TestOwnDevicesWindows.cpp Tests/App/TestOwnMidi.cpp Tests/App/TestJuceGone.cpp Tests/App/TestText.cpp Tests/App/TestOwnFiles.cpp Tests/App/TestOwnThreads.cpp Tests/App/TestOwnXml.cpp Tests/App/TestOwnState.cpp Tests/App/TestOwnStreams.cpp Tests/App/TestOwnNetwork.cpp Tests/App/TestOwnLeftovers.cpp Tests/App/TestOwnTextFiles.cpp
     Tests/App/TestOwnAudioFiles.cpp Tests/App/TestOwnDraw.cpp Tests/App/TestOwnUi.cpp Tests/App/TestDrawnMenus.cpp Tests/App/TestOwnWindowLinux.cpp Tests/App/TestOwnWindowWin.cpp Tests/App/TestOwnFilePanels.cpp
-    Tests/App/TestAra.cpp Tests/App/TestOwnTestPlugins.cpp Tests/App/TestOwnSoundTypes.cpp)
+    Tests/App/TestAra.cpp Tests/App/TestOwnTestPlugins.cpp Tests/App/TestOwnSoundTypes.cpp Tests/App/TestOwnDeviceManager.cpp)
     # Instant Virtual Instrument's original beside Kalibre's own copy (0199, layer 4).
     target_sources(KalibreAppTests PRIVATE Tests/App/TestIvi.cpp ${IVI_SOURCES})
     set_source_files_properties(Tests/App/TestIvi.cpp ${IVI_SOURCES} PROPERTIES
