@@ -781,6 +781,13 @@ switch, as the window's and the audio files' do.
   same answers, proved in layer 4). The tests' made-up format moved to the
   new interface (an API move). Plug-ins still come out held for JUCE's
   graph (`juce::AudioPluginInstance`) until step 4.
+- Build 897's rerun (16 December): the Mac's buffer sizes were the same
+  both ways this time (the extra lines said Kalibre reads 16 to 4096 where
+  the device says 15 to 4096, as JUCE); the no-denormals test was already
+  corrected; and a timer started from another thread came early on CI's
+  Mac. That was JUCE's rule, copied: a new timer was counted down from the
+  timer thread's last wake. Now it's given that time back, so it's never
+  early, from a test that holds the thread back and failed first.
 - Layer 7, piece 5c, step 4 measured and planned (16 December). Every
   device, built-in or plug-in, and those inside Split, Morph, the
   containers and the drum machines, goes about Kalibre as JUCE's

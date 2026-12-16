@@ -230,6 +230,50 @@ TEST ("stage 6 (0199, layer 6): a timer started and stopped from another thread 
     CHECK (std::abs ((int) jn - (int) kn) <= 1);
 }
 
+TEST ("stage 6 (0199, layer 7): a timer started while the timer thread is held back is still never early (Build 897, CI's Mac)")
+{
+    // The timer thread held back, as a busy machine holds it: a ticker's call keeps the
+    // message thread 120 ms. A 40 ms timer started 100 ms into that, from another thread,
+    // still waits its 40 ms: the time the thread was held before it started doesn't count.
+    // (JUCE's counts it, from its thread's last wake, so its own comes early: only said.)
+    for (int kalibres = 0; kalibres < 2; ++kalibres)
+    {
+        kf::WaitableEvent holding;
+        Noted<kf::Timer> kHold;
+        Noted<juce::Timer> jHold;
+        int held = 0;
+        auto onHold = [&]
+        {
+            if (held++ > 0) return;
+            holding.signal();
+            std::this_thread::sleep_for (std::chrono::milliseconds (120));
+        };
+        kHold.onCall = onHold;
+        jHold.onCall = onHold;
+        if (kalibres == 1) kHold.startTimer (1); else jHold.startTimer (1);
+        Noted<kf::Timer> kt;
+        Noted<juce::Timer> jt;
+        double started = 0;
+        std::thread other ([&]
+        {
+            holding.wait (5000);
+            std::this_thread::sleep_for (std::chrono::milliseconds (100));
+            started = nowMs();
+            if (kalibres == 1) kt.startTimer (40); else jt.startTimer (40);
+        });
+        const auto end = nowMs() + 400;
+        while (nowMs() < end) pump (5);
+        other.join();
+        kHold.stopTimer(); jHold.stopTimer(); kt.stopTimer(); jt.stopTimer();
+        const auto& calls = kalibres == 1 ? kt.calls : jt.calls;
+        CHECK (! calls.empty());
+        if (calls.empty()) continue;
+        const double after = calls.front() - started;
+        std::printf ("    %s: its first call %.0f ms after it was started (40 asked)\n", kalibres == 1 ? "Kalibre's" : "JUCE's", after);
+        if (kalibres == 1) CHECK (after >= 39.0);
+    }
+}
+
 TEST ("stage 6 (0199, layer 6): a timer's interval is JUCE's for every rate and length asked, and a stopped timer says so")
 {
     struct J final : public juce::Timer { void timerCallback() override {} };

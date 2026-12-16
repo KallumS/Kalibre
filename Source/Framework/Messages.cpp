@@ -297,20 +297,24 @@ private:
     std::vector<TimerCountdown> timers;
     bool isShuttingDown = false;
     WaitableEvent callbackArrived;
+    // When the thread last counted every timer down (under the lock). A timer started
+    // or restarted since is given that time back, so it's never early: JUCE's isn't, and
+    // comes early when its thread was held back (Build 897, CI's Mac; 0199 layer 7).
+    uint32_t lastCount = millisecondCounter();
+
+    static int since (uint32_t then, uint32_t now)
+    {
+        return (int) (now >= then ? (now - then) : (std::numeric_limits<uint32_t>::max() - (then - now)));
+    }
+    int sinceLastCount() const { return std::max (0, since (lastCount, millisecondCounter())); }
 
     void run() override
     {
-        auto lastTime = millisecondCounter();
         auto postCall = [] { return messages::post ([] { Timer::callPendingTimersSynchronously(); }); };
 
         while (! threadShouldExit())
         {
-            const auto now = millisecondCounter();
-            const auto elapsed = (int) (now >= lastTime ? (now - lastTime)
-                                                        : (std::numeric_limits<uint32_t>::max() - (lastTime - now)));
-            lastTime = now;
-
-            const auto timeUntilFirstTimer = getTimeUntilFirstTimer (elapsed);
+            const auto timeUntilFirstTimer = countDown();
 
             if (timeUntilFirstTimer <= 0)
             {
@@ -331,7 +335,10 @@ private:
     void addTimer (Timer* t)
     {
         const auto pos = timers.size();
-        timers.push_back ({ t, t->getTimerInterval() });
+        // Not counting yet (the thread not started, or started but not yet run): it counts
+        // from now, its first count taking off only what passed since.
+        if (! isThreadRunning()) lastCount = millisecondCounter();
+        timers.push_back ({ t, t->getTimerInterval() + sinceLastCount() });
         t->positionInQueue = pos;
         shuffleTimerForwardInQueue (pos);
         tryStartThread();
@@ -354,7 +361,7 @@ private:
     {
         const auto pos = t->positionInQueue;
         const auto lastCountdown = timers[pos].countdownMs;
-        const auto newCountdown = t->getTimerInterval();
+        const auto newCountdown = t->getTimerInterval() + sinceLastCount();
         if (newCountdown != lastCountdown)
         {
             timers[pos].countdownMs = newCountdown;
@@ -401,11 +408,16 @@ private:
         }
     }
 
-    int getTimeUntilFirstTimer (int numMillisecsElapsed)
+    // Every timer counted down by the time since the last count, and how long until the
+    // first is due (JUCE's getTimeUntilFirstTimer, the time taken under the lock).
+    int countDown()
     {
         std::lock_guard<std::recursive_mutex> sl (lock);
+        const auto now = millisecondCounter();
+        const int elapsed = since (lastCount, now);
+        lastCount = now;
         if (timers.empty()) return 1000;
-        for (auto& t : timers) t.countdownMs -= numMillisecsElapsed;
+        for (auto& t : timers) t.countdownMs -= elapsed;
         return timers.front().countdownMs;
     }
 

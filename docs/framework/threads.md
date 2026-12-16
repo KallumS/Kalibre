@@ -53,8 +53,12 @@ scanner, warped audio, plug-ins apart, the Stereo Split; none left).
   counts down every timer, and when the first is due it posts one message
   that calls every due timer, soonest first, for up to 100 ms. A message
   thread held up doesn't make a burst of catching-up calls afterwards: each
-  timer is called once and starts its count again. `callAfterDelay` calls
-  a function once.
+  timer is called once and starts its count again. One difference, on
+  purpose: a timer started (or restarted) while the thread waits is given
+  back the time since the thread last counted, so its first call is never
+  early; JUCE's takes that time off, and comes early when its thread was
+  held back (Build 897, CI's Mac: 20 ms into a 40 ms timer). `callAfterDelay`
+  calls a function once.
 - **`kf::AsyncUpdater`**: asked from any thread any number of times,
   `handleAsyncUpdate` runs once on the message thread. It runs where it
   was first asked for among the other messages. On JUCE's message loop its
@@ -189,3 +193,6 @@ comparison above is its own measure of how on time they are.
   `ChangeBroadcaster` 36, `ChangeListener` 17, `AsyncUpdater` 4; none left);
   an async update's message made once on JUCE's loop, as JUCE's; seven
   tests against JUCE's, each failing first on a deliberate break.
+- 16 December 2026: a timer started while the thread is held back is never
+  early (0199 layer 7), from a test that holds the message thread 120 ms
+  and starts a 40 ms timer 100 ms in: it failed first (21 ms, as JUCE's 20).
