@@ -7,49 +7,11 @@ namespace kal::audiofile
 {
 using namespace juce;
 
-namespace
-{
-// JUCE's reader inside Kalibre's (KALIBRE_JUCE_AUDIO_FILES=on).
-struct JuceDecoder final : kf::audio::Reader::Decoder
-{
-    explicit JuceDecoder (std::unique_ptr<AudioFormatReader> r) : reader (std::move (r)) {}
-    bool readSamples (int* const* dest, int numDest, int startOffset, long long startSample, int numSamples) override
-    {
-        return reader->readSamples (dest, numDest, startOffset, startSample, numSamples);
-    }
-    std::unique_ptr<AudioFormatReader> reader;
-};
-}
-
-bool usingJuce()
-{
-    static const bool on = []
-    {
-        const auto v = kf::system::environment ("KALIBRE_JUCE_AUDIO_FILES").trim().toLowerCase();
-        return v.isNotEmpty() && v != "off" && v != "0";
-    }();
-    return on;
-}
-
+// Kalibre's own reader, chosen as JUCE's AudioFormatManager chooses; JUCE's
+// readers, the way back (KALIBRE_JUCE_AUDIO_FILES), are gone (0199 layer 7, piece 5c).
 std::unique_ptr<kf::audio::Reader> open (const kf::File& f)
 {
-    if (! usingJuce())
-        return kf::audio::Reader::openAny (f);
-
-    AudioFormatManager fm;
-    fm.registerBasicFormats();
-    std::unique_ptr<AudioFormatReader> r (fm.createReaderFor (toJuce (f)));
-    if (r == nullptr) return nullptr;
-    kf::audio::Reader::Header h;
-    h.formatName = own (r->getFormatName());
-    h.sampleRate = r->sampleRate;
-    h.numChannels = r->numChannels;
-    h.bitsPerSample = r->bitsPerSample;
-    h.lengthInSamples = r->lengthInSamples;
-    h.usesFloatingPointData = r->usesFloatingPointData;
-    for (int i = 0; i < r->metadataValues.size(); ++i)
-        h.metadata[own (r->metadataValues.getAllKeys()[i])] = own (r->metadataValues.getAllValues()[i]);
-    return kf::audio::Reader::fromDecoder (std::make_unique<JuceDecoder> (std::move (r)), std::move (h));
+    return kf::audio::Reader::openAny (f);
 }
 
 bool read (kf::audio::Reader& r, AudioBuffer<float>& buffer, int startSample, int numSamples,
@@ -97,12 +59,6 @@ StringPairArray metadataOf (const kf::audio::Reader& r)
 
 kf::String wildcardForAll()
 {
-    if (usingJuce())
-    {
-        AudioFormatManager fm;
-        fm.registerBasicFormats();
-        return own (fm.getWildcardForAllFormats());
-    }
     // As JUCE's: trimmed, the empty ones gone, "*." put before each, then
     // the later of two alike (ignoring case) dropped, joined with ";".
     std::vector<kf::String> extensions;
@@ -113,47 +69,10 @@ kf::String wildcardForAll()
     return kf::join (extensions, ";");
 }
 
-namespace
-{
-// JUCE's writer inside Kalibre's (KALIBRE_JUCE_AUDIO_FILES=on).
-struct JuceEncoder final : kf::audio::Writer::Encoder
-{
-    explicit JuceEncoder (std::unique_ptr<AudioFormatWriter> w) : writer (std::move (w)) {}
-    bool writeInts (const int* const* data, int n) override { return writer->write (const_cast<const int**> (data), n); }
-    bool takesFloats() const override { return true; }
-    bool writeFloats (const float* const* data, int channels, int n) override { return writer->writeFromFloatArrays (data, channels, n); }
-    bool flush() override { return writer->flush(); }
-    std::unique_ptr<AudioFormatWriter> writer;
-};
-
-std::unique_ptr<kf::audio::Writer> juceWriter (const kf::String& format, const File& f, double rate, int channels, int bits,
-                                               const std::unordered_map<String, String>& tags, bool asFloat)
-{
-    std::unique_ptr<AudioFormat> fmt;
-    if (format == "aiff") fmt = std::make_unique<AiffAudioFormat>();
-    else if (format == "flac") fmt = std::make_unique<FlacAudioFormat>();
-    else fmt = std::make_unique<WavAudioFormat>();
-    std::unique_ptr<OutputStream> stream (f.createOutputStream().release());
-    if (! stream) return nullptr;
-    auto options = AudioFormatWriterOptions().withSampleRate (rate).withNumChannels (channels).withBitsPerSample (bits).withMetadataValues (tags);
-    if (asFloat) options = options.withSampleFormat (AudioFormatWriterOptions::SampleFormat::floatingPoint);
-    auto w = fmt->createWriterFor (stream, options);
-    if (! w) return nullptr;
-    const bool floating = w->isFloatingPoint();
-    return kf::audio::Writer::fromEncoder (std::make_unique<JuceEncoder> (std::move (w)), channels, bits, rate, floating);
-}
-}
-
 std::unique_ptr<kf::audio::Writer> writer (const kf::String& format, const kf::File& f, double rate, int channels, int bits,
                                            const kf::audio::Metadata& tags, bool asFloat)
 {
     f.deleteFile();
-    if (usingJuce())
-    {
-        std::unordered_map<String, String> juceTags;
-        for (const auto& [key, value] : tags) juceTags[toJuce (key)] = toJuce (value);
-        return juceWriter (format, toJuce (f), rate, channels, bits, juceTags, asFloat);
-    }
     kf::audio::WriterOptions o;
     o.sampleRate = rate;
     o.numChannels = channels;
@@ -168,11 +87,6 @@ std::unique_ptr<kf::audio::Writer> writer (const kf::String& format, const kf::F
 std::unique_ptr<kf::audio::Writer> writer (const kf::String& format, const kf::File& f, double rate, int channels, int bits,
                                            const std::unordered_map<String, String>& tags, bool asFloat)
 {
-    if (usingJuce())
-    {
-        f.deleteFile();
-        return juceWriter (format, toJuce (f), rate, channels, bits, tags, asFloat);
-    }
     kf::audio::Metadata ownTags;
     for (const auto& [key, value] : tags) ownTags[own (key)] = own (value);
     return writer (format, f, rate, channels, bits, ownTags, asFloat);
@@ -197,12 +111,6 @@ bool write (kf::audio::Writer& w, const AudioBuffer<float>& source, int startSam
 bool isFloatWav (const kf::File& f)
 {
     if (! f.hasFileExtension ("wav;wave")) return false;
-    if (usingJuce())
-    {
-        WavAudioFormat wav;
-        std::unique_ptr<AudioFormatReader> r (wav.createReaderFor (toJuce (f).createInputStream().release(), true));
-        return r && r->bitsPerSample == 32 && r->usesFloatingPointData;
-    }
     auto r = kf::audio::Reader::openWav (f);
     return r && r->bitsPerSample == 32 && r->usesFloatingPointData;
 }

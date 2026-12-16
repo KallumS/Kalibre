@@ -63,8 +63,7 @@ computer's own byte order, as JUCE's are (all three are little-endian).
 
 ## Switches and settings
 
-None: nothing uses it in place of JUCE's yet. When the graph's nodes move
-to it, the switch back is the graph's (`KALIBRE_JUCE_GRAPH`, 0199 layer 2).
+None.
 
 ## When it goes wrong
 

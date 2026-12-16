@@ -2053,7 +2053,7 @@ TEST ("stage 6 (0199, layer 4): Kalibre's own VST3 and AU hosting makes Kalibre'
 #include "ParallelGraph.h"
 #include "PluginManager.h"
 
-TEST ("stage 6 (0199, layer 2): Kalibre's own graph is used by default, on every system; KALIBRE_JUCE_GRAPH=on, or KALIBRE_OWN_GRAPH=off, brings JUCE's back")
+TEST ("stage 6 (0199, layer 7): Kalibre's own graph is the only one, on every system; KALIBRE_JUCE_GRAPH=on and KALIBRE_OWN_GRAPH=off no longer bring JUCE's back")
 {
     const auto forced = kal::ParallelGraph::ownGraphForTests();
     kal::ParallelGraph::ownGraphForTests().reset();
@@ -2067,13 +2067,12 @@ TEST ("stage 6 (0199, layer 2): Kalibre's own graph is used by default, on every
     CHECK (kal::ParallelGraph::ownGraphWanted());
     CHECK (engineIsOwn());
     juce.set ("on");
-    CHECK (! kal::ParallelGraph::ownGraphWanted());
-    CHECK (! engineIsOwn());
+    CHECK (kal::ParallelGraph::ownGraphWanted());
+    CHECK (engineIsOwn());
     juce.set (nullptr);
     own.set ("off");
-    CHECK (! kal::ParallelGraph::ownGraphWanted());
-    own.set ("on");
     CHECK (kal::ParallelGraph::ownGraphWanted());
+    CHECK (engineIsOwn());
     kal::ParallelGraph::ownGraphForTests() = forced;
 }
 
@@ -2363,17 +2362,17 @@ TEST ("stage 6 (0199, layer 3): Kalibre's own player plays the sound card's bloc
         own.setGraph (nullptr);
     }
 
-    // The engine: Kalibre's own player with Kalibre's own graph, JUCE's with JUCE's.
+    // The engine: Kalibre's own player with Kalibre's own graph, JUCE's with JUCE's (which
+    // only a test can ask for now: its switch is gone, 0199 layer 7, piece 5c).
     const auto forced = kal::ParallelGraph::ownGraphForTests();
     kal::ParallelGraph::ownGraphForTests().reset();
     {
-        Switch juceGraph ("KALIBRE_JUCE_GRAPH", nullptr);
         {
             kal::PluginManager plugins;
             kal::Engine engine (plugins);
             CHECK (engine.ownPlayer());
         }
-        juceGraph.set ("on");
+        kal::ParallelGraph::ownGraphForTests() = false;
         {
             kal::PluginManager plugins;
             kal::Engine engine (plugins);

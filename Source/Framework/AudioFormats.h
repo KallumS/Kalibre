@@ -126,8 +126,7 @@ public:
     static std::vector<String> allExtensions();
 
     // Another decoder inside Kalibre's reader, so code reading sound needn't
-    // know whose it is (JUCE's readers, behind KALIBRE_JUCE_AUDIO_FILES=on,
-    // come this way). readSamples is JUCE's AudioFormatReader::readSamples:
+    // know whose it is (JUCE's readers came this way until 0199 layer 7). readSamples is JUCE's AudioFormatReader::readSamples:
     // whole numbers, or a float's bits when usesFloatingPointData.
     struct Decoder
     {
@@ -284,7 +283,7 @@ public:
     static std::unique_ptr<Writer> flacInMemory (std::string& bytes, const WriterOptions&);
 
     // Another encoder inside Kalibre's writer, so code writing sound needn't
-    // know whose it is (JUCE's writers, behind KALIBRE_JUCE_AUDIO_FILES=on).
+    // know whose it is (JUCE's writers came this way until 0199 layer 7).
     // writeInts is JUCE's AudioFormatWriter::write: 32-bit whole numbers,
     // left-justified, or a float's bits when it writes floats; with
     // takesFloats, floats come to writeFloats as they are instead.

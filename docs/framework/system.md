@@ -2,7 +2,7 @@
 
 **In one sentence:** what Kalibre asks about the computer (the system's
 name and version, the processor, the computer's name, how many processors
-and cores, environment variables such as `KALIBRE_JUCE_GRAPH`), worded
+and cores, environment variables such as `KALIBRE_PLUGINS_APART`), worded
 as JUCE's SystemStats gave it.
 
 **Status:** Kalibre's own, no JUCE (0199, layer 6); written and proved
@@ -23,7 +23,7 @@ the graph's threads) reads as before.
 
 ```cpp
 #include "System.h"
-if (kf::system::environment ("KALIBRE_JUCE_GRAPH") == "on") ...
+if (kf::system::environment ("KALIBRE_PLUGINS_APART") == "on") ...
 const int threads = kf::system::numCpus();
 ```
 
@@ -50,7 +50,7 @@ None.
 
 | What you see | Why it happens | What to do |
 | --- | --- | --- |
-| A switch such as `KALIBRE_JUCE_GRAPH=on` seems ignored | The program was started without it | Set it in the same terminal that starts Kalibre |
+| A switch such as `KALIBRE_PLUGINS_APART=on` seems ignored | The program was started without it | Set it in the same terminal that starts Kalibre |
 | The processor is blank on Linux | Arm's /proc/cpuinfo has no "model name" (JUCE's was blank too) | Nothing: it's only shown in reports |
 
 ## Parity with JUCE

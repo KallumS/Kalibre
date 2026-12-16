@@ -4,7 +4,7 @@
 how much to delay each path so everything meeting at a mix lines up.
 
 **Status:** layer 1 in use (the shape is Kalibre's own). Layer 2, the
-default since 0199 layer 2 (`KALIBRE_JUCE_GRAPH=on` for JUCE's): Kalibre
+default since 0199 layer 2, the only one since layer 7: Kalibre
 holds, prepares and plays the parts itself, and JUCE's graph holds nothing;
 its parts of Kalibre's own played straight on Kalibre's buffers (0199,
 layer 3). Layer 3 in use both ways: a change
@@ -52,9 +52,10 @@ The same everywhere: plain C++.
 
 ## Switches and settings
 
-None for layer 1: it's in use. Layer 2 is the default; `KALIBRE_JUCE_GRAPH=on`
-(or `KALIBRE_OWN_GRAPH=off`, "0" or "no") brings JUCE's graph back. Tests set
-`ParallelGraph::ownGraphForTests()`, which wins over the switch.
+None: Kalibre's own is the only graph. `KALIBRE_JUCE_GRAPH` and
+`KALIBRE_OWN_GRAPH` are gone (0199 layer 7, piece 5c). A test can still set
+`ParallelGraph::ownGraphForTests()` false to have JUCE's graph hold and play
+the nodes as a reference, until the graph no longer sits on JUCE's.
 
 ## When it goes wrong
 
@@ -150,6 +151,8 @@ change, not the song.
 
 ## History
 
+- 16 December 2026: the only graph: `KALIBRE_JUCE_GRAPH` and `KALIBRE_OWN_GRAPH`
+  gone (0199 layer 7, piece 5c), from a test that failed first.
 - 14 December 2026: **the default** (0199, layer 2), `KALIBRE_JUCE_GRAPH=on`
   for JUCE's. The test failed first. Then (layer 3) its parts of Kalibre's own
   played straight on Kalibre's own buffers (`OwnProcessor::playOwn`), the

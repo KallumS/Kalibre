@@ -98,7 +98,7 @@ a WAV the tags gathered so far are dropped, as JUCE drops them).
 
 In Kalibre's engine and app, a sound file is opened in one place,
 `kal::audiofile::open` (`Source/Engine/AudioFiles.h`), which is
-`Reader::openAny` unless `KALIBRE_JUCE_AUDIO_FILES=on`:
+`Reader::openAny`:
 
 ```cpp
 if (auto r = kal::audiofile::open (file))             // any kind, chosen as JUCE's AudioFormatManager chooses
@@ -267,11 +267,8 @@ Media Foundation, kept so the samples are the same. Linux: none.
 
 ## Switches and settings
 
-`KALIBRE_JUCE_AUDIO_FILES=on` (read once, as Kalibre opens): every sound
-read through JUCE's `AudioFormatManager` and written by JUCE's writers
-again, as before layer 6, inside the same reader and writer
-(`Reader::fromDecoder`, `Writer::fromEncoder`), so the rest of Kalibre
-doesn't change. Recordings still go through Kalibre's threaded writer. For a few builds, in case a file reads wrongly; then it goes.
+None. `KALIBRE_JUCE_AUDIO_FILES`, which brought JUCE's readers and writers
+back, is gone (0199 layer 7, piece 5c).
 
 ## When it goes wrong
 
@@ -388,4 +385,5 @@ plain-ASCII names in `kf::String` no longer copies them, [text.md](text.md)).
 - 13 December 2026: MP3 by Kalibre's own reader where JUCE uses its own (Linux, Windows): JUCE's frame finding copied step for step, each frame decoded by minimp3 with JUCE's decoder's ways where they differ; a third faster than JUCE's (0195, layer 5).
 - 13 December 2026: every sound Kalibre writes too: exports (WAV, AIFF, FLAC by Kalibre's own copy of libFLAC's encoder), its own 32-bit float files, and recordings through `kf::audio::ThreadedWriter` (0195, layer 6). `tools/juce_uses.py --audio` counts 0 of JUCE's audio-file classes left in Kalibre's own code.
 - 13 December 2026: every sound Kalibre reads comes through `kal::audiofile::open`, Kalibre's own reader chosen as JUCE's `AudioFormatManager` chooses (`Reader::openAny`), JUCE's behind `KALIBRE_JUCE_AUDIO_FILES=on` (0195, layer 6).
+- 16 December 2026: `KALIBRE_JUCE_AUDIO_FILES` gone, and JUCE's readers and writers with it (0199 layer 7, piece 5c).
 - 13 December 2026: Opus, by Kalibre's own copy of libopus and opusfile, driven as JUCE's `OpusReader` drives JUCE's: the same samples bit for bit; more than 8 channels refused rather than risked (0195, layer 5).

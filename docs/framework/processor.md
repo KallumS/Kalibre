@@ -65,9 +65,8 @@ The same on the Mac, Windows and Linux.
 
 ## Switches and settings
 
-None of its own: the devices moved are Kalibre's own on every system. The
-graph's switch (`KALIBRE_OWN_GRAPH`, and `KALIBRE_JUCE_GRAPH` once it's the
-default) chooses who plays them.
+None: the devices moved are Kalibre's own on every system, played by
+Kalibre's own graph (its switch back to JUCE's gone, 0199 layer 7, piece 5c).
 
 ## When it goes wrong
 

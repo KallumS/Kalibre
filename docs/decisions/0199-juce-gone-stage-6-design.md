@@ -732,3 +732,34 @@ switch, as the window's and the audio files' do.
   has no MIDI of its own, are gone: there, as with JUCE, there are none.
   `BigInteger` is left only in the engine's stand-in for JUCE's graph
   player, which goes with 5c.
+- Layer 7, piece 5c, planned (16 December), measured: the app still has
+  JUCE's `AudioBuffer` 370 times (81 files), `MidiBuffer` 164 (50),
+  `AudioPluginInstance` 214 (63), `AudioProcessor` 161 (54),
+  `AudioChannelSet` 62, `AudioPlayHead` 21, `AudioProcessorGraph` 41 (6),
+  and `OwnProcessor`, which hands Kalibre's own devices to JUCE's graph,
+  181. Most built-in devices are already `kf::audio::Processor`s; what is
+  JUCE's is the graph they sit in, the plug-in side (JUCE's format
+  manager, CLAP's host, which is a JUCE plug-in format, the helper's
+  stand-in `PluginApart`, `TimedPlugin`, `HostedProcessor`, ARA) and the
+  buffers code passes around. In steps, each committed:
+  1. The graph's and the audio files' ways back gone (`KALIBRE_JUCE_GRAPH`,
+     `KALIBRE_OWN_GRAPH`, `KALIBRE_JUCE_AUDIO_FILES`). A test can still have
+     JUCE's graph play the nodes, as the reference the graph tests compare
+     with, until step 4.
+  2. CLAP hosted by Kalibre's own host, as a `kf::plugins::Plugin`.
+  3. The plug-in manager without JUCE's format manager: every host makes a
+     `kf::plugins::Plugin`, the scan is Kalibre's own only; `KALIBRE_JUCE_SCAN`
+     and `KALIBRE_JUCE_HOSTING` gone (the tests that compare with JUCE's
+     open JUCE's formats themselves).
+  4. The graph holds `kf::audio::Processor`s, not on JUCE's
+     `AudioProcessorGraph`; `OwnProcessor`, `TimedPlugin`'s and
+     `PluginApart`'s JUCE halves gone. The graph tests' JUCE references
+     are recorded from JUCE's graph before it goes, and compared with
+     after.
+  5. JUCE's `AudioBuffer`, `MidiBuffer`, `AudioChannelSet` and
+     `AudioPlayHead` out of the app; the built-in devices' windows off
+     `AudioProcessorEditor`.
+- Layer 7, piece 5c, step 1 (16 December): `KALIBRE_JUCE_GRAPH` and
+  `KALIBRE_OWN_GRAPH` no longer bring JUCE's graph back (the test, changed
+  to say so, failed first on the old code); JUCE's readers and writers,
+  `KALIBRE_JUCE_AUDIO_FILES`, gone from `kal::audiofile`.

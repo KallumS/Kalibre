@@ -104,10 +104,12 @@ public:
     explicit ParallelGraph (bool ownGraph = ownGraphWanted());
     ~ParallelGraph() override;
 
-    // Kalibre's own graph (layer 2 of stage 2): by default since 0199 layer 2;
-    // JUCE's with `KALIBRE_JUCE_GRAPH=on`, or `KALIBRE_OWN_GRAPH=off`.
+    // Kalibre's own graph (layer 2 of stage 2), always: the switches back to JUCE's
+    // (`KALIBRE_JUCE_GRAPH`, `KALIBRE_OWN_GRAPH`) are gone (0199 layer 7, piece 5c).
+    // A test may still have JUCE's graph hold and play the nodes, as a reference,
+    // until the graph is rewritten without JUCE's.
     static bool ownGraphWanted();
-    static std::optional<bool>& ownGraphForTests();   // tests: set, it wins over the switch
+    static std::optional<bool>& ownGraphForTests();   // tests: set false for JUCE's
     bool isOwn() const { return own; }
 
     // Its parts are Kalibre's nodes (standing for JUCE's when JUCE's graph holds them).

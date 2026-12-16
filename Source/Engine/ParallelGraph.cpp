@@ -387,11 +387,7 @@ std::optional<bool>& ParallelGraph::ownGraphForTests()
 bool ParallelGraph::ownGraphWanted()
 {
     if (const auto forced = ownGraphForTests()) return *forced;
-    // Kalibre's own by default (0199, layer 2); JUCE's with KALIBRE_JUCE_GRAPH=on, or KALIBRE_OWN_GRAPH=off.
-    const auto juce = kf::system::environment ("KALIBRE_JUCE_GRAPH").trim().toLowerCase();
-    if (juce == "on" || juce == "1" || juce == "yes") return false;
-    const auto v = kf::system::environment ("KALIBRE_OWN_GRAPH").trim().toLowerCase();
-    return ! (v == "off" || v == "0" || v == "no");
+    return true;   // Kalibre's own; no switch back (0199 layer 7, piece 5c)
 }
 
 //==============================================================================

@@ -6,8 +6,8 @@ place in it that matches when it came, and the sound card's blocks are
 played through Kalibre's graph, all without JUCE.
 
 **Status:** Kalibre's own, no JUCE in the collector (0199, layer 3); the
-player is Kalibre's own with Kalibre's own graph (the default), JUCE's
-`AudioProcessorPlayer` with JUCE's (`KALIBRE_JUCE_GRAPH=on`).
+player is Kalibre's own with Kalibre's own graph, the only one since 0199
+layer 7 (JUCE's `AudioProcessorPlayer` only for a test's reference).
 **Code:** `Source/Framework/MidiCollector.h`, `Source/Engine/OwnPlayer.h` ·
 **Tests:** "stage 6 (0199, layer 3): Kalibre's own MIDI collector…" and
 "…Kalibre's own player…" (`Tests/App/TestJuceGone.cpp`) · **Decision:** 0199
@@ -62,8 +62,8 @@ the time between messages and blocks counts, so it needn't be JUCE's.
 
 ## Switches and settings
 
-`KALIBRE_JUCE_GRAPH=on` (or `KALIBRE_OWN_GRAPH=off`): JUCE's graph, and
-with it JUCE's player and collector.
+None: the graph's switch back to JUCE's player and collector is gone (0199
+layer 7, piece 5c); only a test can still ask for them.
 
 ## When it goes wrong
 
