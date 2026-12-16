@@ -453,6 +453,43 @@ TEST ("window (0197, layer 6): the tip shows as JUCE's TooltipWindow showed it: 
     window.mouseUp ({ 70, 12 }, {}, 11.0);
 }
 
+TEST ("window (UAT 16 December): a tip goes once the pointer is over another window (a Save panel, another app) or a view the system draws, though the window wasn't told it left, as JUCE's asked where the pointer is (the musician's report: tips left on screen)")
+{
+    struct Tips : Screen
+    {
+        std::vector<std::string> said;
+        bool here = true;
+        void showTip (const String& t, draw::Point) override { said.push_back ("show " + t.toStdString()); }
+        void hideTip() override { said.push_back ("hide"); }
+        bool pointerHere() const override { return here; }
+    } screen;
+    std::vector<std::string> log;
+    Told root ("root", log), a ("a", log);
+    root.add (a);
+    a.setBounds ({ 0, 0, 50, 50 });
+    a.setTooltip ("The audio interface, sample rate and buffer size.");
+    Window window (root);
+    window.setSize (200, 100);
+    window.setSystem (&screen);
+    uint32_t t = 10000;
+    auto tick = [&] (int ms) { for (int i = 0; i < ms; i += 123) window.tipCheck (t += 123); };
+    window.mouseMove ({ 10, 10 }, {}, 1.0);
+    tick (800);
+    CHECK_EQ (window.tipShowing(), String ("The audio interface, sample rate and buffer size."));
+    // The Save panel comes up over it: the pointer's over that, the window told nothing.
+    screen.here = false;
+    tick (123);
+    CHECK (window.tipShowing().isEmpty());
+    if (! screen.said.empty()) CHECK_EQ (screen.said.back(), std::string ("hide"));
+    tick (2000);
+    CHECK_EQ (screen.said.back(), std::string ("hide"));   // nor shown again while it's there
+    // Back over the window: as before.
+    screen.here = true;
+    window.mouseMove ({ 12, 10 }, {}, 5.0);
+    tick (800);
+    CHECK_EQ (screen.said.back(), std::string ("show The audio interface, sample rate and buffer size."));
+}
+
 TEST ("window (0197, layer 6): a drag within the window goes where JUCE's DragAndDropContainer takes it: entered, moved, left, dropped on the first interested view up from the pointer; Escape ends it")
 {
     std::vector<std::string> log;

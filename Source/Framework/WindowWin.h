@@ -93,6 +93,7 @@ public:
     void movePointerTo (draw::Point) override;
     void showTip (const String&, draw::Point pointer) override;
     void hideTip() override;
+    bool pointerHere() const override;
     void heard (View&, Heard) override;
     void viewGone (View&) override;
 

@@ -187,14 +187,47 @@ AccessibilityRole toJuce (kf::ui::Role r)
 // ---- JuceView ----
 
 // What carries a Foreign view: its own JUCE Component, a child of the carrier.
+Foreign::Foreign (juce::Component& c) : component (c)
+{
+    component.addComponentListener (this);
+    if (! component.getBounds().isEmpty()) setBounds (toKf (component.getBounds()));
+    // Shown as made (a JUCE part's made hidden, shown by where it's put): its own setVisible later is followed.
+}
+
 Foreign::~Foreign()
 {
-    if (! forgotten && hostedIn != nullptr && component.isOnDesktop()) component.removeFromDesktop();
+    if (forgotten) return;
+    component.removeComponentListener (this);
+    if (hostedIn != nullptr && component.isOnDesktop()) component.removeFromDesktop();
+}
+
+void Foreign::forget()
+{
+    if (! forgotten) component.removeComponentListener (this);
+    forgotten = true;
+    hostedIn = nullptr;
+}
+
+// Its holder's place for it, in its holder's places: the Foreign's own. (On the
+// desktop in Kalibre's window, it's put there by hostIn, at the window's places.)
+void Foreign::componentMovedOrResized (juce::Component&, bool, bool)
+{
+    if (hosting > 0 || forgotten) return;
+    const auto r = toKf (component.getBounds());
+    if (r != bounds()) setBounds (r);
+}
+
+void Foreign::componentVisibilityChanged (juce::Component&)
+{
+    if (hosting > 0 || forgotten) return;
+    if (component.isVisible() != isVisible()) setVisible (component.isVisible());
 }
 
 void Foreign::hostIn (void* parent, kf::draw::Rect r, bool showing)
 {
     if (forgotten) return;
+    ++hosting;
+    const struct Done { int& n; ~Done() { --n; } } done { hosting };
     if (parent == nullptr)
     {
         if (hostedIn != nullptr && component.isOnDesktop()) component.removeFromDesktop();

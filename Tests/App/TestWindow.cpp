@@ -1224,3 +1224,46 @@ TEST ("window (0197, layer 7): in Kalibre's own main window a plug-in dragged wi
     }
     LookAndFeel::setDefaultLookAndFeel (nullptr);
 }
+
+TEST ("window (UAT 16 December): in Kalibre's own main window the browser's Audio tab shows the device chooser under the tabs, where the browser puts it, not over them (the musician's report: its rows drawn over the browser's buttons)")
+{
+    theme::LookAndFeel look;
+    LookAndFeel::setDefaultLookAndFeel (&look);
+    {
+        PluginManager plugins;
+        Engine engine (plugins);
+        Controller c (engine);
+        c.project = Project();
+        edit::addTrack (c.project, TrackKind::Track, "Track 1");
+        c.refresh();
+        MainWindow window (c, false);
+        auto* own = window.ownWindow();
+        if (own == nullptr) { CHECK (SettingsWindow::juceWindows()); window.setVisible (false); LookAndFeel::setDefaultLookAndFeel (nullptr); return; }
+        auto& browser = window.view().browserPanel();
+        MessageManager::getInstance()->runDispatchLoopUntil (100);
+        browser.showTab (Browser::Tab::Audio);
+        MessageManager::getInstance()->runDispatchLoopUntil (200);
+        // Shown again later, as the musician did: placed where the browser says each time.
+        browser.showTab (Browser::Tab::Plugins);
+        MessageManager::getInstance()->runDispatchLoopUntil (100);
+        browser.showTab (Browser::Tab::Audio);
+        MessageManager::getInstance()->runDispatchLoopUntil (200);
+        uikf::Foreign* chooser = nullptr;
+        for (auto* k : browser.children())
+            if (auto* f = dynamic_cast<uikf::Foreign*> (k); f != nullptr && dynamic_cast<juce::AudioDeviceSelectorComponent*> (&f->component) != nullptr) chooser = f;
+        CHECK (chooser != nullptr);
+        if (chooser != nullptr)
+        {
+            const auto where = own->areaOf (*chooser), panel = own->areaOf (browser);
+            const auto drawn = chooser->component.getBounds();
+            CHECK (chooser->isVisible());
+            CHECK (chooser->component.isVisible());
+            CHECK (where.y >= panel.y + 60);   // under the two rows of tabs and Use Every Core
+            CHECK_EQ (drawn.getY(), (int) where.y);
+            CHECK_EQ (drawn.getX(), (int) where.x);
+            CHECK_EQ (drawn.getHeight(), (int) where.h);
+        }
+        window.setVisible (false);
+    }
+    LookAndFeel::setDefaultLookAndFeel (nullptr);
+}

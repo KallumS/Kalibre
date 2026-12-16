@@ -703,6 +703,18 @@ draw::Rect LinuxWindow::frame() const
     return { (float) x / sc, (float) y / sc, (float) native->width / sc, (float) native->height / sc };
 }
 
+// In this window and no child window of it (a hosted view's): X tells no more
+// cheaply (which top window is above it is the window manager's).
+bool LinuxWindow::pointerHere() const
+{
+    if (! isConnected() || ! native->mapped) return true;   // not on screen: only what it's told
+    ::Window root = 0, child = 0;
+    int rx = 0, ry = 0, x = 0, y = 0;
+    unsigned int mask = 0;
+    if (! XQueryPointer (native->d, native->win, &root, &child, &rx, &ry, &x, &y, &mask)) return false;
+    return child == 0 && x >= 0 && y >= 0 && x < native->width && y < native->height;
+}
+
 void LinuxWindow::setMenuShower (MenuShower s) { menuShower() = std::move (s); }
 
 void LinuxWindow::redraw (draw::Rect r)

@@ -626,6 +626,16 @@ void WindowsWindow::endComposing()
         }
     native->composeLength = 0;
 }
+// The window under the pointer this one, not another above it nor a native child of it.
+bool WindowsWindow::pointerHere() const
+{
+    POINT at {};
+    if (native->h == nullptr || ! IsWindowVisible (native->h)) return true;   // not on screen: only what it's told
+    if (! GetCursorPos (&at)) return false;
+    const HWND hit = WindowFromPoint (at);
+    return hit == native->h || (native->tip != nullptr && hit == native->tip);
+}
+
 void* WindowsWindow::tipWindow() const { return native->tip != nullptr && IsWindowVisible (native->tip) ? native->tip : nullptr; }
 
 void WindowsWindow::show (bool takeKeys)

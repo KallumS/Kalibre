@@ -76,6 +76,7 @@ public:
     void viewGone (View&) override;
     void showTip (const String&, draw::Point pointer) override;
     void hideTip() override;
+    bool pointerHere() const override;
     // A view as the Mac's screen reader finds it (an NSAccessibilityElement), made when first asked.
     void* accessibilityElementFor (View&);
     // The tip's window while one shows (a test's look), else null.

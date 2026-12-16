@@ -951,6 +951,23 @@ void MacWindow::hideTip()
     if (native->tip != nil) [native->tip orderOut: nil];
 }
 
+// Over this window's own view, as the Mac sees it: the window at the pointer this
+// one (not a panel or another app's above it), and no native child of it there.
+bool MacWindow::pointerHere() const
+{
+    NSWindow* w = native->window;
+    KalibreOwnView* v = native->view;
+    if (w == nil || v == nil || ! [w isVisible]) return true;   // not on screen: only what it's told
+    const NSPoint at = [NSEvent mouseLocation];
+    const NSInteger number = [NSWindow windowNumberAtPoint: at belowWindowWithWindowNumber: 0];
+    if (native->tip != nil && number == [native->tip windowNumber]) return true;   // its own tip, the pointer under it
+    if (number != [w windowNumber]) return false;
+    NSView* above = [v superview];
+    const NSPoint inWindow = [w convertPointFromScreen: at];
+    NSView* hit = [v hitTest: above != nil ? [above convertPoint: inWindow fromView: nil] : inWindow];
+    return hit == v;
+}
+
 void* MacWindow::tipWindow() const { return native->tip != nil ? (__bridge void*) native->tip : nullptr; }
 
 // ---- the screen reader ----

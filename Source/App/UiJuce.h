@@ -55,20 +55,28 @@ inline juce::Point<float> toJuce (kf::draw::Point p) { return { p.x, p.y }; }
 // In JUCE's window it's a child of the view's carrier; in a window of
 // Kalibre's own (layer 7) it's put in the window's native view by JUCE's
 // own embedding (addToDesktop with a parent), over where the view is.
-class Foreign : public kf::ui::Hosted
+// Placed and shown by its own setBounds and setVisible, as before (a JUCE part
+// laid out by its holder's code): the Foreign follows, so Kalibre's window puts
+// it there (UAT 16 December: the browser's Audio tab, told the browser's place
+// for it, was drawn over the browser's buttons, the Foreign left at 0, 0).
+class Foreign : public kf::ui::Hosted, private juce::ComponentListener
 {
 public:
-    explicit Foreign (juce::Component& c) : component (c) {}
+    explicit Foreign (juce::Component& c);
     ~Foreign() override;
     juce::Component& component;
     void hostIn (void* nativeParent, kf::draw::Rect inWindow, bool showing) override;
     // The component is about to be deleted where it is (a plug-in's window,
     // closed while still in its window, 0186): never touched again.
-    void forget() { forgotten = true; hostedIn = nullptr; }
+    void forget();
 
 private:
     void* hostedIn = nullptr;   // the native parent it's on the desktop in
     bool forgotten = false;
+    int hosting = 0;            // within hostIn: its own places, the window's, not followed
+    void componentMovedOrResized (juce::Component&, bool, bool) override;
+    void componentVisibilityChanged (juce::Component&) override;
+    void componentBeingDeleted (juce::Component&) override { forgotten = true; hostedIn = nullptr; }
 };
 
 // A Kalibre view's JUCE children (its buttons and lists until layer 4), each
@@ -92,6 +100,7 @@ public:
     {
         c.setVisible (visible);
         held.push_back (std::make_unique<Foreign> (c));
+        held.back()->setVisible (visible);
         owner.add (*held.back());
     }
     void remove (juce::Component& c)

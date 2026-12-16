@@ -456,7 +456,9 @@ void Window::setTipDelay (int ms)
 void Window::tipCheck (uint32_t now)
 {
     if (system == nullptr) return;
-    auto* view = pointerKnown ? under : nullptr;
+    // Over another window, or a view the system draws, the window's not told the
+    // pointer left: none (UAT 16 December). Asked only while there's a view to tip.
+    auto* view = pointerKnown && under != nullptr && system->pointerHere() ? under : nullptr;
     // JUCE's getTipFor: none while a button's held, or while a box is typed into elsewhere (its modal).
     String newTip;
     if (view != nullptr && ! buttons.isAnyButtonDown() && (typing == nullptr || within (view, typing->box)))

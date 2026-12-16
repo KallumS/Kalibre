@@ -241,7 +241,15 @@ Layer 2 gives the views their own kind (`kf::ui`):
   Telling one may lay the window out again before it returns (JUCE's
   `addToDesktop` tells what holds the part): `Window::placeHosted` then goes
   round again once its own telling is done, so the last place told is the
-  one it has now (UAT 16 December).
+  one it has now (UAT 16 December). A Foreign follows its JUCE part's own
+  `setBounds` and `setVisible` (a holder laying it out, as before), so the
+  window puts it at the holder's place; its places within `hostIn` are the
+  window's and aren't followed.
+- The tip goes when the system says the pointer's not over the window
+  (`WindowSystem::pointerHere`: another window above it, a Save panel, a
+  Hosted view's native child), told it left or not, as JUCE's TooltipWindow
+  asked where the pointer was (UAT 16 December). On Linux only a child
+  window is seen; which window is above is the window manager's.
   `theme::Label` takes JUCE's colour ids, fonts and justifications.
 - `kf::ui::NativeChild` (stage 6, 0199 layer 4,
   `Source/Framework/NativeChild.h`, `NativeChildMac.mm`, `NativeChildWin.cpp`,
@@ -1045,4 +1053,7 @@ typed 0.078 ms, JUCE's 0.102 ms. With the question window Kalibre's own
   Instrument's keyboard plays from the computer's letter keys on it.
 - 16 December 2026 (UAT): `Window::placeHosted` safe when telling a hosted
   view lays the window out again: every plug-in's panel in the rack was
-  blank in Kalibre's own window.
+  blank in Kalibre's own window. `uikf::Foreign` follows its part's own
+  place and showing (the browser's Audio tab drawn over its buttons), and
+  `WindowSystem::pointerHere` hides a tip the pointer's left for another
+  window (tips left on screen over the Save panel).

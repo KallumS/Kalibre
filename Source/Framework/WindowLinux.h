@@ -91,6 +91,7 @@ public:
     void movePointerTo (draw::Point) override;
     void showTip (const String&, draw::Point pointer) override;
     void hideTip() override;
+    bool pointerHere() const override;
 
     struct Native;
     void handle (const void* xEvent);   // one of the X server's events (the reader's)

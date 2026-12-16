@@ -62,6 +62,12 @@ public:
     // words beside the pointer (the window's place), until hideTip.
     virtual void showTip (const String&, draw::Point pointer) { (void) pointer; }
     virtual void hideTip() {}
+    // Whether the pointer is over this window now, as the system sees it: not over
+    // another window above it (a Save panel, another app's) nor a Hosted view's
+    // native child. A tip goes when it isn't, told or not (JUCE's TooltipWindow
+    // asked where the pointer was; UAT 16 December). A window not on screen
+    // can't say: true, going by what it's told.
+    virtual bool pointerHere() const { return true; }
     // What's waiting drawn now, not at the next refresh (JUCE's performAnyPendingRepaintsNow).
     virtual void drawNow() {}
 };
