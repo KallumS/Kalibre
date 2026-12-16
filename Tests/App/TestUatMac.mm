@@ -16,6 +16,7 @@
 #include "Theme.h"
 #include "UiJuce.h"
 #include "Window.h"
+#include "NativeChild.h"
 
 #import <AppKit/AppKit.h>
 
@@ -159,4 +160,30 @@ TEST ("UAT 16 December: a menu of the Mac's menu bar asked to be made again whil
     [d menuNeedsUpdate: menu];
     CHECK_EQ ((int) menu.numberOfItems, 4);
     uikf::setMacMenuBar (nullptr);
+}
+
+TEST ("UAT 16 December: a plug-in's own view on the Mac (kf::ui::NativeChild) says it's first placed once it's in a window, not when put in a view that isn't in one yet, so the plug-in is attached to it (the rack's plug-ins left black)")
+{
+    kf::ui::NativeChild child;
+    int told = 0;
+    bool inWindowWhenTold = false;
+    child.onFirstPlaced = [&] { ++told; inWindowWhenTold = child.inWindow(); };
+    // The rack's way: the plug-in's view put in its holder before the holder's in the window.
+    NSView* holder = [[NSView alloc] initWithFrame: NSMakeRect (0, 0, 300, 200)];
+    child.hostIn ((__bridge void*) holder, { 0, 0, 300, 200 }, false);
+    CHECK_EQ (told, 0);
+    child.hostIn ((__bridge void*) holder, { 0, 0, 300, 200 }, true);
+    CHECK_EQ (told, 0);
+    NSWindow* window = [[NSWindow alloc] initWithContentRect: NSMakeRect (0, 0, 400, 300) styleMask: NSWindowStyleMaskBorderless
+                                                    backing: NSBackingStoreBuffered defer: YES];
+    window.releasedWhenClosed = NO;
+    [window.contentView addSubview: holder];
+    CHECK_EQ (told, 1);
+    CHECK (inWindowWhenTold);
+    // Once only, wherever it goes after.
+    [holder removeFromSuperview];
+    [window.contentView addSubview: holder];
+    child.hostIn ((__bridge void*) holder, { 10, 10, 300, 200 }, true);
+    CHECK_EQ (told, 1);
+    [holder removeFromSuperview];
 }

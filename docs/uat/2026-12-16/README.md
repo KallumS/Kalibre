@@ -69,6 +69,37 @@ AUDelay, AUReverb2); later a film and its sound, and an automation lane.
    Rack Plugin's own clean-up as the app exited (`__cxa_finalize`). Not
    seen with Build 892; possibly the plug-in's own fault.
 
+## Fixed the same day
+
+Each from a test that failed first (`Tests/App/TestUatMac.mm`, and tests
+named "UAT 16 December" in `TestWindow.cpp`, `TestOwnHosting.cpp`,
+`TestBattlePass.cpp` and the framework's `TestWindow.cpp`), then tried in
+a local build of the fixes with this song (08, 09):
+
+1. **Rack panels**: drawn (08). Two causes: the window placed a JUCE part
+   at an older place (0×0, hidden) when placing it laid the window out
+   again; and a plug-in's view was told it was first placed before it was
+   in a window, so the plug-in was never attached (black).
+2. **The quit crash**: not the panel but **Pro-Q 4**, the Lead track's
+   third device (a CLAP): the crash's address was in Pro-Q 4's file, which
+   Kalibre unloaded with its last plug-in while the Mac still held
+   something of it. A CLAP's file now stays loaded until Kalibre ends, as
+   a VST3's does. Build 892's copy crashed 2 times in 2 on quitting the
+   song; the fixed build quit cleanly 2 times in 2.
+5. **⌘W closes Battle Pass** after Not Now too: Command keys go to the
+   window unless the game is being typed in.
+6. **The Audio tab** sits under the browser's buttons (08): a JUCE part
+   placed by its own calls is put there.
+7. **Tips** go when the pointer is over another window, a panel or a
+   plug-in's own view (09: shown; gone on moving onto Valhalla).
+8. **An open menu bar menu** whose words change keeps its items and shows
+   the new words (the Mac's accessibility asks for it again while open).
+   Not reproduced by hand; its test does what the Mac did.
+
+Left: 3 (the first launch's silence) and 4 (XO's 10 minutes), each seen
+once, to try again on a fresh copy of the next CI build; 9 was the
+plug-in's own.
+
 ## The list
 
 Status: works / wrong / couldn't try / not tried. "Back" is whether the
@@ -148,3 +179,6 @@ browser's Audio tab, as the user guide says.
 - `05-audio-tab-over-the-browser-buttons.jpg`: fix 6
 - `07-first-launch-stuck-and-audio-tab.jpg`: fix 3, the first launch
   playing with the playhead stuck at 0.4.958 and CPU 0%, and fix 6 again
+- `08-fixed-rack-drawn-audio-tab-placed.jpg`: the fixes' local build:
+  Serum 2 and Valhalla drawn in the rack, the Audio tab under the buttons
+- `09-fixed-tip-shown.jpg`: a tip shown in the fixes' local build

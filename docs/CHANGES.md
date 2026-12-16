@@ -11,7 +11,7 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
 
 ## 16 December 2026
 
-- Plug-ins' panels in the rack are drawn again in Kalibre's own window; every one was blank (the UAT, Build 892)
+- Plug-ins' panels in the rack are drawn again in Kalibre's own window; every one was blank, then black (the plug-in never attached to its view) (the UAT, Build 892)
 - Kalibre no longer crashes as it quits with a CLAP plug-in (Pro-Q 4) in the song: a CLAP's file stays loaded until Kalibre ends, as a VST3's does (the UAT, Build 892)
 - The browser's Audio tab is drawn under its buttons in Kalibre's own window, not over them: a JUCE part placed or hidden by its own calls is put there (the UAT, Build 892)
 - Tips go when the pointer is over another window, a Save panel or a plug-in's own view, not only when it leaves Kalibre's window (the UAT, Build 892)

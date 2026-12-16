@@ -259,7 +259,9 @@ Layer 2 gives the views their own kind (`kf::ui`):
   shows; an X11 window on Linux (its own connection, never the window
   manager's), made the first time it's put in a window. `handle()`,
   `onMade`, `inWindow()` and `onFirstPlaced` (a plug-in is attached then,
-  so it draws at the window's scale from the first). Taken out of a window
+  so it draws at the window's scale from the first; on the Mac told once
+  it's first in a window, which a view put in a holder not yet in one
+  waits for: the rack's plug-ins were black, UAT 16 December). Taken out of a window
   it's parked (Windows: a hidden window of its own; Linux: the root,
   unmapped), so the plug-in's window in it lives on. Deleted, it's taken
   out of its view first. Its pixels a point are the window's (Windows'
@@ -1057,3 +1059,6 @@ typed 0.078 ms, JUCE's 0.102 ms. With the question window Kalibre's own
   place and showing (the browser's Audio tab drawn over its buttons), and
   `WindowSystem::pointerHere` hides a tip the pointer's left for another
   window (tips left on screen over the Save panel).
+  `kf::ui::NativeChild` on the Mac tells `onFirstPlaced` once it's in a
+  window, not on first being put in a view (the rack's plug-ins, never
+  attached, black).
