@@ -6,6 +6,7 @@
 // JUCE's VST3 wrapper's EventHandler).
 #include "Core.h"
 
+#include <atomic>
 #include <chrono>
 #include <deque>
 #include <mutex>
@@ -116,6 +117,7 @@ struct Loop
     std::thread::id own;
     bool hostDriven = false;
     int pipeEnds[2] { -1, -1 };
+    std::atomic<bool> stopping { false };
     // As JUCE's MessageThread::run: a job if one's waiting, else a millisecond's sleep, so a job
     // asked for in a block runs after it, not inside it (Build 895: the LV2's message came a block early).
     std::thread thread { [this]
@@ -124,7 +126,7 @@ struct Loop
             std::lock_guard<std::mutex> g (lock);
             own = id = std::this_thread::get_id();
         }
-        for (;;)
+        while (! stopping.load())
         {
             std::function<void()> job;
             {
@@ -144,14 +146,22 @@ struct Loop
     {
         if (pipe (pipeEnds) == 0)
             for (int e : pipeEnds) { fcntl (e, F_SETFL, fcntl (e, F_GETFL) | O_NONBLOCK); fcntl (e, F_SETFD, FD_CLOEXEC); }
-        thread.detach();
+    }
+    // As JUCE's MessageThread, stopped and waited for when the plug-in goes (the library's
+    // statics end before it's unloaded): left running, it woke into code no longer there
+    // (Build 896, Linux: the LV2 tests crashed once the host let go of the plug-in).
+    ~Loop()
+    {
+        stopping = true;
+        if (thread.joinable()) thread.join();
+        for (int e : pipeEnds) if (e >= 0) close (e);
     }
     void tell() { if (pipeEnds[1] >= 0) { const char c = 1; [[maybe_unused]] auto n = write (pipeEnds[1], &c, 1); } }
 };
 Loop& loop()
 {
-    static Loop* l = new Loop();   // never ended: a job may still be on its way as the plug-in goes
-    return *l;
+    static Loop l;
+    return l;
 }
 } // namespace
 

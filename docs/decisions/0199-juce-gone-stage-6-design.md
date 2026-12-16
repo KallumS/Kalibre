@@ -654,7 +654,11 @@ switch, as the window's and the audio files' do.
   feature given (JUCE's scale manager sizes its window itself), and the
   LV2's message from note 126 came out a block early (JUCE's message
   thread in a plug-in waits a millisecond between looks; the own one woke
-  at once). All three now as JUCE's.
+  at once). All three now as JUCE's. Build 896: Windows passed, the Mac
+  job was never given a machine (cancelled after 15 minutes' wait), and
+  on Linux the LV2 tests crashed: the plug-in's thread, now waking every
+  millisecond, woke after the host had unloaded the plug-in. It's now
+  stopped and waited for as the plug-in goes, as JUCE's MessageThread is.
 - Layer 7, piece 5a (16 December): the MIDI and sound types as kf's,
   each listed beside JUCE's for the same inputs and held to it:
   `kf::midi::Message` (MidiMessage.*: every maker and question on every

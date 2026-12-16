@@ -129,6 +129,7 @@ comparison tests with them (each is recorded here as passing first).
 | The own VST3's window picture differs from JUCE's by half a pixel now and then (the Mac) | Drawn into a view that isn't layer-backed | `ViewMac.mm` paints its own bitmap for its layer (`updateLayer`) |
 | Only CI's runs differ, on the version (`894.0.0` and `0.0.0`) | The version wasn't the build's: a local build is Build 0, so both say 0 on the Mac | `KT_VERSION` from CMake's project version, and the Info.plists and `moduleinfo.json` filled in from it |
 | On Linux, the VST3 doesn't load: "undefined symbol …IEventHandler3iidE" | An interface the plug-in asks for whose ID isn't defined in it | `DEF_CLASS_IID` for it in `Vst3.cpp` (the SDK's `vstinitiids.cpp` has only the VST ones) |
+| On Linux, a test crashes ("Segmentation fault") just after a host lets go of the test LV2 or VST3 | The plug-in's own thread was left running when its library was unloaded, and woke into code no longer there | `Later.cpp`'s `Loop` is stopped and waited for as the library's statics end, as JUCE's `MessageThread` (Build 896) |
 | On Linux, the LV2's message from note 126 comes out in the block that played it, JUCE's in the next | The plug-in's own thread ran the job at once | `Later.cpp` waits a millisecond between looks, as JUCE's `MessageThread` |
 | On Linux, the LV2's window at a new scale keeps its old size when the host gave no resize feature | Only the host was asked | `Lv2.cpp`'s `scaleChanged` sizes the view itself, as JUCE's scale manager does |
 | On Linux, JUCE's hosting warns "restartComponent from a thread other than the UI thread", or a hosting test crashes | The plug-in ran a job for later on its own thread though the host gave a run loop | `RunLoopLinux.h` hands the jobs to the host's run loop, as JUCE's wrapper does; the comparison marks "(not on the host's thread)" |
@@ -167,4 +168,5 @@ Sizes above. The plug-ins aren't in the benchmark (they're never shipped).
 - 16 December 2026: from CI's Build 894, the version the build's, and on
   Linux the host's run loop taken as JUCE's wrapper takes it; from Build
   895 (Linux), the run loop's interface IDs, the LV2's window at a new
-  scale, and jobs for later a millisecond apart, as JUCE's.
+  scale, and jobs for later a millisecond apart, as JUCE's; from Build 896
+  (Linux), that thread stopped and waited for when the plug-in is unloaded.
