@@ -13,7 +13,10 @@
     to the host (performEdit); a change the host made isn't echoed.
 */
 #include "Core.h"
+#include "RunLoopLinux.h"
 #include "View.h"
+
+#include <optional>
 
 #include <pluginterfaces/base/funknown.h>
 #include <pluginterfaces/base/ibstream.h>
@@ -236,7 +239,7 @@ public:
     std::atomic<bool> playing { false };
     bool inSetState = false;
 
-    explicit Controller (FUnknown* hostContext) : host (hostContext) { if (host != nullptr) host->addRef(); rememberMessageThread(); }
+    explicit Controller (FUnknown* hostContext) : host (hostContext), hostLoop (hostContext) { if (host != nullptr) host->addRef(); rememberMessageThread(); }
     ~Controller() override
     {
         if (shared != nullptr) { shared->controller = nullptr; shared->release(); }
@@ -587,6 +590,7 @@ public:
 
 private:
     FUnknown* host = nullptr;
+    HostLoopUse hostLoop;   // the host's run loop on Linux, as JUCE's ScopedRunLoop
     Vst::IConnectionPoint* other = nullptr;
     std::vector<ParamInfo> params;
     std::atomic<int32> pendingFlags { 0 };
@@ -692,7 +696,7 @@ class View final : public Com<IPlugView, IPlugViewContentScaleSupport>
 {
 public:
     explicit View (Controller& c) : controller (c) { controller.addRef(); controller.view = this; }
-    ~View() override { native.reset(); if (controller.view == this) controller.view = nullptr; controller.release(); }
+    ~View() override { native.reset(); frameLoop.reset(); if (controller.view == this) controller.view = nullptr; controller.release(); }
 
     tresult PLUGIN_API queryInterface (const TUID iid, void** obj) override
     {
@@ -714,10 +718,11 @@ public:
     tresult PLUGIN_API attached (void* parent, FIDString type) override
     {
         if (parent == nullptr || isPlatformTypeSupported (type) != kResultTrue || controller.shared == nullptr) return kResultFalse;
+        frameLoop.emplace (frame);   // as JUCE's viewRunLoop, from the frame
         native = makeNativeView (parent, width, height, controller.shared->plugin);
         return native != nullptr ? kResultTrue : kResultFalse;
     }
-    tresult PLUGIN_API removed() override { native.reset(); return kResultTrue; }
+    tresult PLUGIN_API removed() override { native.reset(); frameLoop.reset(); return kResultTrue; }
     tresult PLUGIN_API onWheel (float) override { return kResultFalse; }
     tresult PLUGIN_API onKeyDown (char16, int16, int16) override { return kResultFalse; }
     tresult PLUGIN_API onKeyUp (char16, int16, int16) override { return kResultFalse; }
@@ -758,6 +763,7 @@ private:
     Controller& controller;
     std::unique_ptr<NativeView> native;
     IPlugFrame* frame = nullptr;
+    std::optional<HostLoopUse> frameLoop;
     int width = 400, height = 300;
 };
 
@@ -772,7 +778,7 @@ IPlugView* PLUGIN_API Controller::createView (FIDString name)
 class Component final : public Com<Vst::IComponent, Vst::IAudioProcessor, Vst::IUnitInfo, Vst::IConnectionPoint, Vst::IProcessContextRequirements>
 {
 public:
-    explicit Component (FUnknown* hostContext) : host (hostContext) { if (host != nullptr) host->addRef(); rememberMessageThread(); }
+    explicit Component (FUnknown* hostContext) : host (hostContext), hostLoop (hostContext) { if (host != nullptr) host->addRef(); rememberMessageThread(); }
     ~Component() override
     {
         if (shared != nullptr) shared->release();
@@ -976,6 +982,7 @@ public:
 
 private:
     FUnknown* host = nullptr;
+    HostLoopUse hostLoop;   // the host's run loop on Linux, as JUCE's ScopedRunLoop
     Shared* shared = new Shared();
     Vst::ProcessSetup setup {};
     bool active[2][2] = { { false, false }, { false, false } };
@@ -1222,7 +1229,7 @@ public:
     {
         if (i < 0 || i > 1) return kInvalidArgument;
         *info = PClassInfo2 (i == 0 ? ids().component : ids().controller, PClassInfo::kManyInstances,
-                             i == 0 ? kVstAudioEffectClass : kVstComponentControllerClass, "Kalibre Test Plugin", 0, "Fx", "Kalibre", "0.0.0", kVstVersionString);
+                             i == 0 ? kVstAudioEffectClass : kVstComponentControllerClass, "Kalibre Test Plugin", 0, "Fx", "Kalibre", KT_VERSION, kVstVersionString);
         return kResultOk;
     }
     tresult PLUGIN_API getClassInfoUnicode (int32 i, PClassInfoW* info) override

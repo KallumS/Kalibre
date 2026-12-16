@@ -20,6 +20,7 @@
     to JUCE's made one.
 */
 #include "Core.h"
+#include "RunLoopLinux.h"
 
 #include <pluginterfaces/base/funknown.h>
 #include <pluginterfaces/base/ibstream.h>
@@ -588,11 +589,11 @@ class FactoryConfig : public ARA::PlugIn::FactoryConfig
 {
 public:
     ARA::ARAAPIGeneration getHighestSupportedApiGeneration() const noexcept override { return ARA::kARAAPIGeneration_2_0_Final; }
-    const char* getFactoryID() const noexcept override { return "com.kallumshah.kalibre.aratestplugin.arafactory.0.0.0"; }
+    const char* getFactoryID() const noexcept override { return "com.kallumshah.kalibre.aratestplugin.arafactory." KT_VERSION; }
     const char* getPlugInName() const noexcept override { return "Kalibre ARA Test Plugin"; }
     const char* getManufacturerName() const noexcept override { return "Kalibre"; }
     const char* getInformationURL() const noexcept override { return "https://github.com/KallumS/Kalibre"; }
-    const char* getVersion() const noexcept override { return "0.0.0"; }
+    const char* getVersion() const noexcept override { return KT_VERSION; }
     const char* getDocumentArchiveID() const noexcept override { return "com.kallumshah.kalibre.aratestplugin.aradocumentarchive.1"; }
     ARA::PlugIn::DocumentController* createDocumentController (const ARA::PlugIn::PlugInEntry* entry,
                                                                const ARA::ARADocumentControllerHostInstance* instance) const noexcept override
@@ -710,7 +711,7 @@ public:
     std::atomic<bool> playing { false };
     bool inSetState = false;
 
-    explicit Controller3 (FUnknown* hostContext) : host (hostContext) { if (host != nullptr) host->addRef(); rememberMessageThread(); }
+    explicit Controller3 (FUnknown* hostContext) : host (hostContext), hostLoop (hostContext) { if (host != nullptr) host->addRef(); rememberMessageThread(); }
     ~Controller3() override
     {
         if (shared != nullptr) { shared->controller = nullptr; shared->release(); }
@@ -917,6 +918,7 @@ public:
 
 private:
     FUnknown* host = nullptr;
+    HostLoopUse hostLoop;   // the host's run loop on Linux, as JUCE's ScopedRunLoop
     Vst::IConnectionPoint* other = nullptr;
     std::vector<ParamInfo> params;
 
@@ -957,7 +959,7 @@ class Component final : public Com<Vst::IComponent, Vst::IAudioProcessor, Vst::I
                                    ARA::IPlugInEntryPoint, ARA::IPlugInEntryPoint2>
 {
 public:
-    explicit Component (FUnknown* hostContext) : host (hostContext) { if (host != nullptr) host->addRef(); rememberMessageThread(); }
+    explicit Component (FUnknown* hostContext) : host (hostContext), hostLoop (hostContext) { if (host != nullptr) host->addRef(); rememberMessageThread(); }
     ~Component() override
     {
         if (shared != nullptr) shared->release();
@@ -1152,6 +1154,7 @@ public:
 
 private:
     FUnknown* host = nullptr;
+    HostLoopUse hostLoop;   // the host's run loop on Linux, as JUCE's ScopedRunLoop
     Shared* shared = new Shared();
     Vst::ProcessSetup setup {};
     double rate = 0;
@@ -1330,7 +1333,7 @@ public:
     tresult PLUGIN_API getClassInfo2 (int32 i, PClassInfo2* info) override
     {
         if (i < 0 || i > 2) return kInvalidArgument;
-        *info = PClassInfo2 (cidOf (i), PClassInfo::kManyInstances, categoryOf (i), "Kalibre ARA Test Plugin", 0, "Fx", "Kalibre", "0.0.0", kVstVersionString);
+        *info = PClassInfo2 (cidOf (i), PClassInfo::kManyInstances, categoryOf (i), "Kalibre ARA Test Plugin", 0, "Fx", "Kalibre", KT_VERSION, kVstVersionString);
         return kResultOk;
     }
     tresult PLUGIN_API getClassInfoUnicode (int32 i, PClassInfoW* info) override

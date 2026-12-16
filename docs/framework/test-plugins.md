@@ -48,6 +48,14 @@ written on the formats' own interfaces:
   gain).
 - **`Later.cpp`**: a job for later on the message thread, as JUCE's
   `MessageManager::callAsync` runs one inside a plug-in.
+- **`RunLoopLinux.h`**: on Linux, the host's run loop taken as JUCE's VST3
+  wrapper takes it (its `EventHandler` and `ScopedRunLoop`): from the
+  factory's host context and from a window's frame, so that jobs for later
+  run on the host's own thread, not the plug-in's.
+- **Their version is the build's**, as JUCE's made ones' (Build 894 says
+  "894.0.0", a local build "0.0.0"): in the code (`KT_VERSION`), and in
+  the Info.plists and `moduleinfo.json`, which CMake fills in from
+  `Tests/Plugin/Own`'s (`@KT_VERSION@`) into `build/OwnTestPlugins`.
 
 They're about a fiftieth of the size of JUCE's made ones (Debug, the Mac):
 the VST3 624 KB (JUCE's 36 MB), the AU 1.1 MB (35 MB), the LV2 572 KB
@@ -99,7 +107,9 @@ the document is being edited, that block is silent. Its timer and its
   jobs for later; each plug-in's window class has its own name
   (`KT_VIEW_CLASS`), so two plug-ins in one process don't share one.
 - Linux: a thread of the plug-in's own carries jobs until a host gives the
-  VST3 a run loop; windows are X11. ARA isn't built on Linux (as
+  VST3 a run loop (JUCE's hosting gives one through its context, Kalibre's
+  through a window's frame); then the host's thread runs them, told
+  through a pipe the run loop watches (`RunLoopLinux.h`); windows are X11. ARA isn't built on Linux (as
   Kalibre's ARA hosting isn't, 0129).
 
 ## Switches and settings
@@ -116,6 +126,8 @@ comparison tests with them (each is recorded here as passing first).
 | A comparison test lists lines that differ | The own one answers a host differently from JUCE's made one | Run it with `KALIBRE_SHOW_SURFACE=1`, find the line in JUCE's wrapper (`build/_deps/juce-src/modules/juce_audio_plugin_client/`) and copy its rule |
 | "from …" shows the same file for both | The system loaded one bundle for both (the same bundle ID): the test compares a plug-in with itself | Each test prints where each was loaded from; the own ones live in `build/test-plugins/` |
 | The own VST3's window picture differs from JUCE's by half a pixel now and then (the Mac) | Drawn into a view that isn't layer-backed | `ViewMac.mm` paints its own bitmap for its layer (`updateLayer`) |
+| Only CI's runs differ, on the version (`894.0.0` and `0.0.0`) | The version wasn't the build's: a local build is Build 0, so both say 0 on the Mac | `KT_VERSION` from CMake's project version, and the Info.plists and `moduleinfo.json` filled in from it |
+| On Linux, JUCE's hosting warns "restartComponent from a thread other than the UI thread", or a hosting test crashes | The plug-in ran a job for later on its own thread though the host gave a run loop | `RunLoopLinux.h` hands the jobs to the host's run loop, as JUCE's wrapper does; the comparison marks "(not on the host's thread)" |
 | An ARA test hears nothing from the plug-in | Not bound to a document before it was made ready, or the host gave it more buses than it has | As JUCE's: silence when unbound; buses checked as JUCE's `ClientRemappedBuffer` checks them |
 
 ARA's own checks of what a host asks (`ARA_VALIDATE_API_CALLS`) are on in
@@ -148,3 +160,5 @@ Sizes above. The plug-ins aren't in the benchmark (they're never shipped).
 - 16 December 2026: the VST3 (35c9fd5), the AU (022abd2), the LV2
   (e7c74f5) and the ARA VST3, each held to JUCE's made one line for line
   before the hosting tests were moved onto it (0199, layer 7, piece 4).
+- 16 December 2026: from CI's Build 894, the version the build's, and on
+  Linux the host's run loop taken as JUCE's wrapper takes it.

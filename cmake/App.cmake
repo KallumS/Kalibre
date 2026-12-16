@@ -635,8 +635,17 @@ if(KALIBRE_BUILD_TESTS)
         ${KALIBRE_VST3_SDK}/pluginterfaces/base/coreiids.cpp
         ${KALIBRE_VST3_SDK}/pluginterfaces/base/ustring.cpp
         ${KALIBRE_VST3_SDK}/public.sdk/source/vst/vstinitiids.cpp)
+    # Their version is the build's, as JUCE's made ones' (Build 894: "894.0.0"), in their code,
+    # Info.plists and moduleinfo.json (made from Tests/Plugin/Own's, @KT_VERSION@ filled in).
+    set(KT_VERSION ${PROJECT_VERSION})
+    math(EXPR KT_VERSION_INT "${PROJECT_VERSION_MAJOR} * 65536 + ${PROJECT_VERSION_MINOR} * 256 + ${PROJECT_VERSION_PATCH}")
+    set(KT_MADE ${CMAKE_BINARY_DIR}/OwnTestPlugins)
+    foreach(_kt_file Vst3Info.plist AraVst3Info.plist AuInfo.plist moduleinfo.json AraModuleinfo.json)
+        configure_file(Tests/Plugin/Own/${_kt_file} ${KT_MADE}/${_kt_file} @ONLY)
+    endforeach()
     function(kalibre_own_test_plugin target)
         target_include_directories(${target} PRIVATE ${KALIBRE_VST3_SDK} Tests/Plugin/Own)
+        target_compile_definitions(${target} PRIVATE KT_VERSION="${KT_VERSION}")
         set_target_properties(${target} PROPERTIES CXX_VISIBILITY_PRESET hidden VISIBILITY_INLINES_HIDDEN TRUE)
         if(APPLE)
             target_sources(${target} PRIVATE Tests/Plugin/Own/ViewMac.mm)
@@ -657,10 +666,10 @@ if(KALIBRE_BUILD_TESTS)
     target_compile_definitions(KalibreOwnTestPluginVST3 PRIVATE KT_VIEW_CLASS=KalibreTestPluginViewVST3)
     if(APPLE)
         set_target_properties(KalibreOwnTestPluginVST3 PROPERTIES BUNDLE TRUE BUNDLE_EXTENSION vst3 OUTPUT_NAME "Kalibre Test Plugin"
-            MACOSX_BUNDLE_INFO_PLIST ${CMAKE_CURRENT_SOURCE_DIR}/Tests/Plugin/Own/Vst3Info.plist
+            MACOSX_BUNDLE_INFO_PLIST ${KT_MADE}/Vst3Info.plist
             LIBRARY_OUTPUT_DIRECTORY "${KALIBRE_OWN_PLUGINS}/VST3")
-        target_sources(KalibreOwnTestPluginVST3 PRIVATE Tests/Plugin/Own/moduleinfo.json)
-        set_source_files_properties(Tests/Plugin/Own/moduleinfo.json PROPERTIES MACOSX_PACKAGE_LOCATION Resources)
+        target_sources(KalibreOwnTestPluginVST3 PRIVATE ${KT_MADE}/moduleinfo.json)
+        set_source_files_properties(${KT_MADE}/moduleinfo.json PROPERTIES MACOSX_PACKAGE_LOCATION Resources)
         add_custom_command(TARGET KalibreOwnTestPluginVST3 POST_BUILD
             COMMAND ${CMAKE_COMMAND} -E echo_append "BNDL????" > "${KALIBRE_OWN_VST3}/Contents/PkgInfo")
     else()
@@ -676,7 +685,7 @@ if(KALIBRE_BUILD_TESTS)
             LIBRARY_OUTPUT_DIRECTORY_DEBUG "${KALIBRE_OWN_VST3}/Contents/${_kt_arch}"
             LIBRARY_OUTPUT_DIRECTORY_RELEASE "${KALIBRE_OWN_VST3}/Contents/${_kt_arch}")
         add_custom_command(TARGET KalibreOwnTestPluginVST3 POST_BUILD
-            COMMAND ${CMAKE_COMMAND} -E copy_if_different ${CMAKE_CURRENT_SOURCE_DIR}/Tests/Plugin/Own/moduleinfo.json "${KALIBRE_OWN_VST3}/Contents/Resources/moduleinfo.json")
+            COMMAND ${CMAKE_COMMAND} -E copy_if_different ${KT_MADE}/moduleinfo.json "${KALIBRE_OWN_VST3}/Contents/Resources/moduleinfo.json")
     endif()
     add_dependencies(KalibreAppTests KalibreOwnTestPluginVST3)
     target_compile_definitions(KalibreAppTests PRIVATE KALIBRE_TEST_VST3="${KALIBRE_OWN_VST3}")
@@ -713,7 +722,7 @@ if(KALIBRE_BUILD_TESTS)
         target_compile_definitions(KalibreOwnTestPluginAU PRIVATE KT_VIEW_CLASS=KalibreTestPluginViewAU KT_AU_FACTORY_CLASS=KalibreTestPluginAUViewFactory)
         target_link_libraries(KalibreOwnTestPluginAU PRIVATE "-framework AudioToolbox" "-framework AudioUnit" "-framework CoreAudio" "-framework CoreMIDI" "-framework Foundation")
         set_target_properties(KalibreOwnTestPluginAU PROPERTIES BUNDLE TRUE BUNDLE_EXTENSION component OUTPUT_NAME "Kalibre Test Plugin"
-            MACOSX_BUNDLE_INFO_PLIST ${CMAKE_CURRENT_SOURCE_DIR}/Tests/Plugin/Own/AuInfo.plist
+            MACOSX_BUNDLE_INFO_PLIST ${KT_MADE}/AuInfo.plist
             LIBRARY_OUTPUT_DIRECTORY "${KALIBRE_OWN_PLUGINS}/AU")
         add_custom_command(TARGET KalibreOwnTestPluginAU POST_BUILD
             COMMAND ${CMAKE_COMMAND} -E echo_append "BNDL????" > "${KALIBRE_OWN_AU}/Contents/PkgInfo")
@@ -788,16 +797,16 @@ if(KALIBRE_BUILD_TESTS)
             ${_kt_ara}/PlugIn/ARAPlug.cpp ${_kt_ara}/Dispatch/ARAPlugInDispatch.cpp
             ${_kt_ara}/Utilities/ARAPitchInterpretation.cpp ${_kt_ara}/Utilities/ARAChannelFormat.cpp ${_kt_ara}/Debug/ARADebug.c)
         target_include_directories(KalibreOwnAraTestPluginVST3 PRIVATE ${KALIBRE_VST3_SDK} Tests/Plugin/Own ${ara_sdk_SOURCE_DIR})
-        target_compile_definitions(KalibreOwnAraTestPluginVST3 PRIVATE KT_VIEW_CLASS=KalibreAraTestPluginView)
+        target_compile_definitions(KalibreOwnAraTestPluginVST3 PRIVATE KT_VIEW_CLASS=KalibreAraTestPluginView KT_VERSION="${KT_VERSION}")
         set_target_properties(KalibreOwnAraTestPluginVST3 PROPERTIES CXX_VISIBILITY_PRESET hidden VISIBILITY_INLINES_HIDDEN TRUE)
         if(APPLE)
             set_target_properties(KalibreOwnAraTestPluginVST3 PROPERTIES BUNDLE TRUE BUNDLE_EXTENSION vst3 OUTPUT_NAME "Kalibre ARA Test Plugin"
-                MACOSX_BUNDLE_INFO_PLIST ${CMAKE_CURRENT_SOURCE_DIR}/Tests/Plugin/Own/AraVst3Info.plist
+                MACOSX_BUNDLE_INFO_PLIST ${KT_MADE}/AraVst3Info.plist
                 LIBRARY_OUTPUT_DIRECTORY "${KALIBRE_OWN_PLUGINS}/VST3")
             target_link_libraries(KalibreOwnAraTestPluginVST3 PRIVATE "-framework CoreFoundation")
             add_custom_command(TARGET KalibreOwnAraTestPluginVST3 POST_BUILD
                 COMMAND ${CMAKE_COMMAND} -E echo_append "BNDL????" > "${KALIBRE_OWN_ARA_VST3}/Contents/PkgInfo"
-                COMMAND ${CMAKE_COMMAND} -E copy_if_different ${CMAKE_CURRENT_SOURCE_DIR}/Tests/Plugin/Own/AraModuleinfo.json "${KALIBRE_OWN_ARA_VST3}/Contents/Resources/moduleinfo.json")
+                COMMAND ${CMAKE_COMMAND} -E copy_if_different ${KT_MADE}/AraModuleinfo.json "${KALIBRE_OWN_ARA_VST3}/Contents/Resources/moduleinfo.json")
         else()
             set_target_properties(KalibreOwnAraTestPluginVST3 PROPERTIES PREFIX "" SUFFIX .vst3 OUTPUT_NAME "Kalibre ARA Test Plugin"
                 LIBRARY_OUTPUT_DIRECTORY "${KALIBRE_OWN_ARA_VST3}/Contents/x86_64-win"
@@ -805,7 +814,7 @@ if(KALIBRE_BUILD_TESTS)
                 LIBRARY_OUTPUT_DIRECTORY_RELEASE "${KALIBRE_OWN_ARA_VST3}/Contents/x86_64-win")
             target_link_libraries(KalibreOwnAraTestPluginVST3 PRIVATE user32)
             add_custom_command(TARGET KalibreOwnAraTestPluginVST3 POST_BUILD
-                COMMAND ${CMAKE_COMMAND} -E copy_if_different ${CMAKE_CURRENT_SOURCE_DIR}/Tests/Plugin/Own/AraModuleinfo.json "${KALIBRE_OWN_ARA_VST3}/Contents/Resources/moduleinfo.json")
+                COMMAND ${CMAKE_COMMAND} -E copy_if_different ${KT_MADE}/AraModuleinfo.json "${KALIBRE_OWN_ARA_VST3}/Contents/Resources/moduleinfo.json")
         endif()
         add_dependencies(KalibreAppTests KalibreOwnAraTestPluginVST3)
         target_compile_definitions(KalibreAppTests PRIVATE KALIBRE_ARA_TEST_VST3="${KALIBRE_OWN_ARA_VST3}")

@@ -36,6 +36,9 @@
 #else
  #include <sys/utsname.h>
 #endif
+#if KF_LINUX
+ #include <poll.h>
+#endif
 #if ! KF_WINDOWS
  #include <dlfcn.h>
 #endif
@@ -43,6 +46,7 @@
 #include <juce_events/juce_events.h>
 
 #include <atomic>
+#include <chrono>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
@@ -170,9 +174,44 @@ struct Message final : Com<Vst::IMessage>
     Vst::IAttributeList* PLUGIN_API getAttributes() override { return attributes; }
 };
 
-struct Host final : Com<Vst::IHostApplication>
+#if KF_LINUX
+// The host's run loop on Linux, given through its context as JUCE's hosting gives it
+// (VST3HostContext's Linux::IRunLoop): what the plug-ins ask it to watch, run by settle()
+// on the host's thread. Build 894 (0199 layer 7, piece 4): the own test VST3 took none and
+// called the host from a thread of its own.
+std::vector<std::pair<Linux::IEventHandler*, Linux::FileDescriptor>> watched;
+
+struct HostLoop : Linux::IRunLoop
 {
+    tresult PLUGIN_API registerEventHandler (Linux::IEventHandler* h, Linux::FileDescriptor fd) override
+    {
+        if (h == nullptr) return kInvalidArgument;
+        watched.push_back ({ h, fd });
+        return kResultTrue;
+    }
+    tresult PLUGIN_API unregisterEventHandler (Linux::IEventHandler* h) override
+    {
+        if (h == nullptr) return kInvalidArgument;
+        std::erase_if (watched, [h] (auto& w) { return w.first == h; });
+        return kResultTrue;
+    }
+    tresult PLUGIN_API registerTimer (Linux::ITimerHandler*, Linux::TimerInterval) override { return kNotImplemented; }
+    tresult PLUGIN_API unregisterTimer (Linux::ITimerHandler*) override { return kNotImplemented; }
+};
+#endif
+
+struct Host final : Com<Vst::IHostApplication
+                      #if KF_LINUX
+                       , HostLoop
+                      #endif
+                       >
+{
+   #if KF_LINUX
+    TP_QUERY ({ FUnknown::iid, static_cast<Vst::IHostApplication*> (this) }, { Vst::IHostApplication::iid, static_cast<Vst::IHostApplication*> (this) },
+              { Linux::IRunLoop::iid, static_cast<Linux::IRunLoop*> (this) })
+   #else
     TP_QUERY ({ FUnknown::iid, static_cast<Vst::IHostApplication*> (this) }, { Vst::IHostApplication::iid, static_cast<Vst::IHostApplication*> (this) })
+   #endif
     tresult PLUGIN_API getName (Vst::String128 name) override
     {
         const char* n = "Kalibre's tests";
@@ -191,10 +230,16 @@ struct Host final : Com<Vst::IHostApplication>
 };
 
 // What the plug-in tells the host from its controller, in order.
+// A call from a thread other than the host's (the one that made it) says so.
 struct Handler final : Com<Vst::IComponentHandler, Vst::IComponentHandler2, Vst::IComponentHandler3>
 {
-    std::vector<std::string>& said;
-    explicit Handler (std::vector<std::string>& s) : said (s) {}
+    struct Said
+    {
+        std::vector<std::string>& to;
+        std::thread::id hosts = std::this_thread::get_id();
+        void push_back (std::string s) { to.push_back (std::this_thread::get_id() == hosts ? s : s + " (not on the host's thread)"); }
+    } said;
+    explicit Handler (std::vector<std::string>& s) : said { s } {}
     TP_QUERY ({ FUnknown::iid, static_cast<Vst::IComponentHandler*> (this) }, { Vst::IComponentHandler::iid, static_cast<Vst::IComponentHandler*> (this) },
               { Vst::IComponentHandler2::iid, static_cast<Vst::IComponentHandler2*> (this) }, { Vst::IComponentHandler3::iid, static_cast<Vst::IComponentHandler3*> (this) })
     tresult PLUGIN_API beginEdit (Vst::ParamID id) override { said.push_back ("beginEdit " + std::to_string (id)); return kResultOk; }
@@ -307,7 +352,24 @@ T* ask (FUnknown* from)
 
 void settle (int ms)
 {
+   #if KF_LINUX
+    // The host's run loop: what the plug-ins asked it to watch, run here, on the host's thread.
+    const auto until = std::chrono::steady_clock::now() + std::chrono::milliseconds (ms);
+    do
+    {
+        std::vector<pollfd> fds;
+        for (auto& w : watched) fds.push_back ({ w.second, POLLIN, 0 });
+        if (! fds.empty() && poll (fds.data(), (nfds_t) fds.size(), 1) > 0)
+            for (size_t i = 0; i < fds.size(); ++i)
+                if ((fds[i].revents & POLLIN) != 0)
+                    for (auto& w : std::vector (watched))
+                        if (w.second == fds[i].fd) { w.first->onFDIsSet (w.second); break; }
+        juce::MessageManager::getInstance()->runDispatchLoopUntil (1);
+    }
+    while (std::chrono::steady_clock::now() < until);
+   #else
     juce::MessageManager::getInstance()->runDispatchLoopUntil (ms);
+   #endif
 }
 
 // One plug-in, opened as a host opens it: its component and controller made, started and joined.
@@ -326,6 +388,8 @@ struct Opened
     {
         factory = factoryOf (path);
         if (factory == nullptr) return;
+        // The host's context given to the factory, as JUCE's hosting gives it (and with it, on Linux, its run loop).
+        if (auto* f3 = ask<IPluginFactory3> (factory)) { f3->setHostContext (static_cast<Vst::IHostApplication*> (host)); f3->release(); }
         for (int32 i = 0; i < factory->countClasses(); ++i)
         {
             PClassInfo c {};

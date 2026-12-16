@@ -198,7 +198,7 @@ plug:output_group_2
 	] ;
 	doap:release [
 		a doap:Version ;
-		doap:revision "0.0.0" ;
+		doap:revision ")ttl" KT_VERSION R"ttl(" ;
 	] ;
 	lv2:optionalFeature
 		lv2:hardRTCapable ;

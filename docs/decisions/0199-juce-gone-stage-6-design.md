@@ -635,4 +635,15 @@ switch, as the window's and the audio files' do.
   be compared with until piece 9 (`KALIBRE_JUCE_MADE_*`). One fix on the
   way: the own VST3's window on the Mac paints its own bitmap for its
   layer, as its picture came out half a pixel off under one hosting. The
-  ARA plug-in's AU isn't made again (no test loads it).
+  ARA plug-in's AU isn't made again (no test loads it). CI at the piece's
+  end (the musician's choice), Build 894, failed on all three for two
+  things the Mac's tests couldn't see: the own plug-ins said version
+  "0.0.0" where JUCE's made ones carry the build's (a local build is
+  Build 0, so both said 0 there), and on Linux the own VST3s kept their
+  jobs on a thread of their own though the host gave its run loop, where
+  JUCE's made ones move them to the host's thread (its `EventHandler`):
+  JUCE's hosting was called from the wrong thread and the tests crashed.
+  Both now as JUCE's (the version from CMake into the code, Info.plists
+  and `moduleinfo.json`; `RunLoopLinux.h`), and the comparison's little
+  host gives a run loop on Linux and marks any call from another thread,
+  so the comparison itself would show it.

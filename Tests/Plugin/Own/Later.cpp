@@ -2,8 +2,8 @@
 // runs one inside a plug-in (stage 6, 0199 layer 7, piece 4): on the Mac the
 // main thread's queue; on Windows a hidden window's, on the thread that loaded
 // the plug-in (the host's); on Linux a thread of the plug-in's own, as JUCE's
-// is until a host gives it a run loop (Vst3.cpp hands its jobs to the host's
-// once a window gives it one).
+// is until a host gives it a run loop, then the host's (RunLoopLinux.h, as
+// JUCE's VST3 wrapper's EventHandler).
 #include "Core.h"
 
 #include <condition_variable>
@@ -15,6 +15,9 @@
  #include <pthread.h>
 #elif defined (_WIN32)
  #include <windows.h>
+#else
+ #include <fcntl.h>
+ #include <unistd.h>
 #endif
 
 namespace kaltest
@@ -101,19 +104,27 @@ void later (std::function<void()> job)
 #else
 namespace
 {
+// A thread of the plug-in's own, as JUCE's detail::MessageThread, until a host's run loop is
+// given (RunLoopLinux.h): then, as JUCE's EventHandler, the host's thread is the message thread
+// and the jobs wait for it, told by the pipe the host's run loop watches; the plug-in's thread
+// takes them back once no run loop is left.
 struct Loop
 {
     std::mutex lock;
     std::condition_variable wake;
     std::deque<std::function<void()>> jobs;
     std::thread::id id;
+    std::thread::id own;
+    bool hostDriven = false;
+    int pipeEnds[2] { -1, -1 };
     std::thread thread { [this]
     {
         std::unique_lock<std::mutex> l (lock);
-        id = std::this_thread::get_id();
+        own = id = std::this_thread::get_id();
         for (;;)
         {
-            wake.wait (l, [this] { return ! jobs.empty(); });
+            wake.wait (l, [this] { return ! hostDriven && ! jobs.empty(); });
+            id = own;
             auto job = std::move (jobs.front());
             jobs.pop_front();
             l.unlock();
@@ -121,7 +132,13 @@ struct Loop
             l.lock();
         }
     } };
-    Loop() { thread.detach(); }
+    Loop()
+    {
+        if (pipe (pipeEnds) == 0)
+            for (int e : pipeEnds) { fcntl (e, F_SETFL, fcntl (e, F_GETFL) | O_NONBLOCK); fcntl (e, F_SETFD, FD_CLOEXEC); }
+        thread.detach();
+    }
+    void tell() { if (pipeEnds[1] >= 0) { const char c = 1; [[maybe_unused]] auto n = write (pipeEnds[1], &c, 1); } }
 };
 Loop& loop()
 {
@@ -140,11 +157,41 @@ bool onMessageThread()
 void later (std::function<void()> job)
 {
     auto& l = loop();
+    bool host = false;
     {
         std::lock_guard<std::mutex> g (l.lock);
         l.jobs.push_back (std::move (job));
+        host = l.hostDriven;
     }
-    l.wake.notify_one();
+    if (host) l.tell();
+    else l.wake.notify_one();
+}
+
+int laterFd() { return loop().pipeEnds[0]; }
+void hostLoopAttached (bool attached)
+{
+    auto& l = loop();
+    {
+        std::lock_guard<std::mutex> g (l.lock);
+        l.hostDriven = attached;
+        if (attached) l.id = std::this_thread::get_id();
+    }
+    if (attached) l.tell();     // jobs already waiting go to the host's thread now
+    else l.wake.notify_one();   // none left: the plug-in's own thread again
+}
+void runLaterJobs()
+{
+    auto& l = loop();
+    char drained[64];
+    while (read (l.pipeEnds[0], drained, sizeof drained) > 0) {}
+    std::deque<std::function<void()>> now;
+    {
+        std::lock_guard<std::mutex> g (l.lock);
+        if (! l.hostDriven) return;
+        l.id = std::this_thread::get_id();   // as JUCE's onFDIsSet: the thread calling is the message thread
+        now.swap (l.jobs);
+    }
+    for (auto& job : now) job();
 }
 #endif
 } // namespace kaltest

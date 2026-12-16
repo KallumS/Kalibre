@@ -1,6 +1,6 @@
 {
   "Name": "Kalibre ARA Test Plugin",
-  "Version": "0.0.0",
+  "Version": "@KT_VERSION@",
   "Factory Info": {
     "Vendor": "Kalibre",
     "URL": "https://github.com/KallumS/Kalibre",
@@ -17,7 +17,7 @@
       "Category": "Audio Module Class",
       "Name": "Kalibre ARA Test Plugin",
       "Vendor": "Kalibre",
-      "Version": "0.0.0",
+      "Version": "@KT_VERSION@",
       "SDKVersion": "VST 3.8.0",
       "Sub Categories": [
         "Fx",
@@ -32,7 +32,7 @@
       "Category": "Component Controller Class",
       "Name": "Kalibre ARA Test Plugin",
       "Vendor": "Kalibre",
-      "Version": "0.0.0",
+      "Version": "@KT_VERSION@",
       "SDKVersion": "VST 3.8.0",
       "Sub Categories": [
         "Fx",
@@ -47,7 +47,7 @@
       "Category": "ARA Main Factory Class",
       "Name": "Kalibre ARA Test Plugin",
       "Vendor": "Kalibre",
-      "Version": "0.0.0",
+      "Version": "@KT_VERSION@",
       "SDKVersion": "VST 3.8.0",
       "Sub Categories": [
         "Fx",

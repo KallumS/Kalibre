@@ -278,6 +278,11 @@ struct In
 void later (std::function<void()>);      // each system's own (Later*.cpp/.mm)
 bool onMessageThread();                  // the thread that loaded it (the host's)
 void rememberMessageThread();
+#if ! defined (__APPLE__) && ! defined (_WIN32)
+int laterFd();                           // readable while jobs wait for the host's run loop
+void hostLoopAttached (bool attached);   // a host's run loop given (the thread calling its message thread) or none left
+void runLaterJobs();                     // the jobs waiting, run on the thread calling (the host's)
+#endif
 
 // ---- the plug-in ----
 
