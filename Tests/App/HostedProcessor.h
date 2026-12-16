@@ -1,6 +1,8 @@
 /*
-    HostedProcessor - a JUCE plug-in's processor, compiled into Kalibre, as a
-    device (decision 0067): Instant Virtual Instrument.
+    HostedProcessor - a JUCE plug-in's processor, compiled in, as a device
+    (decision 0067): Instant Virtual Instrument's original, which the tests
+    hold Kalibre's own copy against (moved here from the engine in 0199
+    layer 7, piece 5c: Kalibre itself plays its own copy).
 
     Kalibre's devices are plug-in instances; a plug-in's own source makes a
     plain AudioProcessor. This wraps one: its buses, sound, MIDI, state and

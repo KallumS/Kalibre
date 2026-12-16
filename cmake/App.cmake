@@ -314,7 +314,6 @@ add_library(KalibreApp STATIC
     Source/Engine/ClipLauncherDevice.cpp
     Source/Engine/ClipLauncherEditor.cpp
     Source/Engine/JsfxDevice.cpp
-    Source/Engine/HostedProcessor.cpp
     Source/Engine/NoteSplitter.cpp
     Source/Engine/LuaTool/LuaTool.cpp
     Source/Engine/LuaTool/ToolSession.cpp
@@ -555,7 +554,9 @@ if(KALIBRE_BUILD_TESTS)
     Tests/App/TestOwnAudioFiles.cpp Tests/App/TestOwnDraw.cpp Tests/App/TestOwnUi.cpp Tests/App/TestDrawnMenus.cpp Tests/App/TestOwnWindowLinux.cpp Tests/App/TestOwnWindowWin.cpp Tests/App/TestOwnFilePanels.cpp
     Tests/App/TestAra.cpp Tests/App/TestOwnTestPlugins.cpp Tests/App/TestOwnSoundTypes.cpp Tests/App/TestOwnDeviceManager.cpp)
     # Instant Virtual Instrument's original beside Kalibre's own copy (0199, layer 4).
-    target_sources(KalibreAppTests PRIVATE Tests/App/TestIvi.cpp ${IVI_SOURCES})
+    # HostedProcessor holds the original as a device, for the comparison: the tests' own
+    # since 0199 layer 7, piece 5c (nothing in Kalibre used it any more).
+    target_sources(KalibreAppTests PRIVATE Tests/App/TestIvi.cpp Tests/App/HostedProcessor.cpp ${IVI_SOURCES})
     set_source_files_properties(Tests/App/TestIvi.cpp ${IVI_SOURCES} PROPERTIES
         INCLUDE_DIRECTORIES "${CMAKE_CURRENT_SOURCE_DIR}/ThirdParty/InstantVirtualInstrument/Source;${CMAKE_CURRENT_SOURCE_DIR}/Source/Engine"
         COMPILE_DEFINITIONS "JucePlugin_Name=\"Instant Virtual Instrument\"")
