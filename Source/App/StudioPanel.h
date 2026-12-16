@@ -7,6 +7,7 @@
 
 #pragma once
 
+#include "OwnMidi.h"
 #include "Maths.h"
 #include "Controller.h"
 #include "Theme.h"
@@ -27,7 +28,7 @@ public:
 
 private:
     Controller& c;
-    juce::Array<juce::MidiDeviceInfo> ins, outs;
+    std::vector<ownmidi::PortInfo> ins, outs;   // Kalibre's own port lists (0199 layer 7, piece 5b)
     juce::OwnedArray<theme::TickBox> clockOuts;
     theme::TickBox sendClock { "Clock and Song Position" }, sendMtc { "Timecode (MTC)" };
     theme::ComboBox mtcRate, follow, mackieIn, mackieOut, followMtc, huiIn, huiOut;

@@ -1,5 +1,6 @@
 #include "Maths.h"
 #include "Arrange.h"
+#include "OwnMidi.h"
 #include "UiJuce.h"
 #include "OwnTypes.h"
 
@@ -347,8 +348,8 @@ void TrackHeader::routingMenu()
         };
         m.addItem ("Every Keyboard", true, t->input.midiDevice == "All", [setMidi] { setMidi ("All"); });
         m.addItem ("None", true, t->input.midiDevice == "None", [setMidi] { setMidi ("None"); });
-        for (auto& d : MidiInput::getAvailableDevices())
-            m.addItem (d.name, true, t->input.midiDevice == d.identifier.toStdString(), [setMidi, idf = d.identifier.toStdString()] { setMidi (idf); });
+        for (auto& d : ownmidi::inputPorts())   // Kalibre's own (0199 layer 7, piece 5b)
+            m.addItem (kf::String (d.name), true, t->input.midiDevice == d.identifier, [setMidi, idf = d.identifier] { setMidi (idf); });
         kf::ui::Menu midiCh;
         for (int ch = 0; ch <= 16; ++ch)
             midiCh.addItem (ch == 0 ? kf::String ("Every Channel") : "Channel " + kf::String (ch), true, t->input.midiChannel == ch, [this, ch]

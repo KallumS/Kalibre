@@ -50,8 +50,10 @@ auto watch = cm::watchPorts ([] { /* a port came or went */ });
 ```
 
 `open` returns a sentence saying why not ("That MIDI input isn't there."),
-or nothing. In the app: `kal::ownmidi::Inputs` and `kal::ownmidi::openOutput`
-choose Kalibre's own or JUCE's by the switch.
+or nothing. In the app: `kal::ownmidi::Inputs`, `kal::ownmidi::openOutput`,
+and `inputPorts()` / `outputPorts()` (the lists the track input menu and the
+Studio panel offer, in JUCE's order); JUCE's ports are gone (0199 layer 7,
+piece 5b).
 
 ## Threads
 

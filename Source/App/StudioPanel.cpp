@@ -73,36 +73,36 @@ StudioPanel::StudioPanel (Controller& ctrl) : c (ctrl)
 
 void StudioPanel::build()
 {
-    ins = MidiInput::getAvailableDevices();
-    outs = MidiOutput::getAvailableDevices();
+    ins = ownmidi::inputPorts();     // Kalibre's own (0199 layer 7, piece 5b)
+    outs = ownmidi::outputPorts();
     // Off the Mac, Kalibre's own network session is a port of its own (0129).
     networkMidiListed = networkmidi::ownPort();
     if (networkMidiListed)
     {
-        ins.add ({ networkmidi::portName(), networkmidi::portId });
-        outs.add ({ networkmidi::portName(), networkmidi::portId });
+        ins.push_back ({ kf::String (networkmidi::portName()).toStdString(), kf::String (networkmidi::portId).toStdString() });
+        outs.push_back ({ kf::String (networkmidi::portName()).toStdString(), kf::String (networkmidi::portId).toStdString() });
     }
     const auto& s = c.studio;
     for (auto* t : clockOuts) jucePart.remove (*t);
     clockOuts.clear();
     for (auto& d : outs)
     {
-        auto* t = clockOuts.add (new theme::TickBox (kf::String (d.name.toStdString())));
-        t->setToggleState (std::find (s.clockOut.begin(), s.clockOut.end(), d.identifier.toStdString()) != s.clockOut.end(), dontSendNotification);
+        auto* t = clockOuts.add (new theme::TickBox (kf::String (d.name)));
+        t->setToggleState (std::find (s.clockOut.begin(), s.clockOut.end(), d.identifier) != s.clockOut.end(), dontSendNotification);
         t->onClick = [this] { store(); };
         jucePart.add (*t);
     }
     sendClock.setToggleState (s.sendClock, dontSendNotification);
     sendMtc.setToggleState (s.sendMtc, dontSendNotification);
     mtcRate.setSelectedItemIndex (s.mtcRate, dontSendNotification);
-    auto fill = [] (theme::ComboBox& box, const Array<MidiDeviceInfo>& list, const std::string& chosen)
+    auto fill = [] (theme::ComboBox& box, const std::vector<ownmidi::PortInfo>& list, const std::string& chosen)
     {
         box.clear (dontSendNotification);
         box.addItem ("None", 1);
-        for (int i = 0; i < list.size(); ++i) box.addItem (list[i].name, i + 2);
+        for (int i = 0; i < (int) list.size(); ++i) box.addItem (kf::String (list[(size_t) i].name), i + 2);
         box.setSelectedId (1, dontSendNotification);
-        for (int i = 0; i < list.size(); ++i)
-            if (list[i].identifier.toStdString() == chosen) box.setSelectedId (i + 2, dontSendNotification);
+        for (int i = 0; i < (int) list.size(); ++i)
+            if (list[(size_t) i].identifier == chosen) box.setSelectedId (i + 2, dontSendNotification);
     };
     fill (follow, ins, s.followClock);
     fill (mackieIn, ins, s.mackieIn);
@@ -130,15 +130,15 @@ void StudioPanel::store()
 {
     ControlSettings s = c.studio;
     s.clockOut.clear();
-    for (int i = 0; i < clockOuts.size() && i < outs.size(); ++i)
-        if (clockOuts[i]->getToggleState()) s.clockOut.push_back (outs[i].identifier.toStdString());
+    for (int i = 0; i < clockOuts.size() && i < (int) outs.size(); ++i)
+        if (clockOuts[i]->getToggleState()) s.clockOut.push_back (outs[(size_t) i].identifier);
     s.sendClock = sendClock.getToggleState();
     s.sendMtc = sendMtc.getToggleState();
     s.mtcRate = kf::largest (0, mtcRate.getSelectedItemIndex());
-    auto chosen = [] (theme::ComboBox& box, const Array<MidiDeviceInfo>& list)
+    auto chosen = [] (theme::ComboBox& box, const std::vector<ownmidi::PortInfo>& list)
     {
         const int i = box.getSelectedId() - 2;
-        return i >= 0 && i < list.size() ? list[i].identifier.toStdString() : std::string();
+        return i >= 0 && i < (int) list.size() ? list[(size_t) i].identifier : std::string();
     };
     s.followClock = chosen (follow, ins);
     s.mackieIn = chosen (mackieIn, ins);

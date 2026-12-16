@@ -137,6 +137,31 @@ TEST ("MIDI devices (0193, layer 6): Kalibre's own MIDI lists the system's ports
     }
 }
 
+TEST ("stage 6 (0199, layer 7): the MIDI ports the track menus and the Studio panel offer are Kalibre's own, with JUCE's names and identifiers, in JUCE's order")
+{
+    if (! ready()) return;
+   #if KAL_TEST_VIRTUAL
+    md::VirtualSource source ("Kalibre Test Keyboard");
+    md::VirtualDestination destination ("Kalibre Test Synth", [] (const std::uint8_t*, int, double) {});
+   #endif
+    MessageManager::getInstance()->runDispatchLoopUntil (300);
+    for (bool inputs : { true, false })
+    {
+        std::vector<std::string> theirs, mine;
+        for (auto& d : inputs ? MidiInput::getAvailableDevices() : MidiOutput::getAvailableDevices())
+            theirs.push_back (d.name.toStdString() + " [" + d.identifier.toStdString() + "]");
+        for (auto& d : inputs ? ownmidi::inputPorts() : ownmidi::outputPorts())
+            mine.push_back (d.name + " [" + d.identifier + "]");
+        std::printf ("  %s: JUCE's %d, Kalibre's %d\n", inputs ? "keyboards in" : "ports out", (int) theirs.size(), (int) mine.size());
+        for (size_t i = 0; i < std::max (theirs.size(), mine.size()); ++i)
+        {
+            const auto a = i < theirs.size() ? theirs[i] : std::string ("-"), b = i < mine.size() ? mine[i] : std::string ("-");
+            std::printf ("    %s%s\n", a.c_str(), a == b ? "" : ("   | Kalibre's: " + b).c_str());
+        }
+        CHECK (theirs == mine);
+    }
+}
+
 #if KAL_TEST_VIRTUAL
 TEST ("MIDI devices (0193, layer 6): Kalibre's own MIDI hears a source's every message whole, long system exclusive too, as JUCE's input does")
 {
@@ -256,14 +281,20 @@ TEST ("MIDI devices (0193, layer 6): Kalibre's own output sends a block of MIDI 
     double worst[2] { 0, 0 };
     for (bool own : { true, false })
     {
-        auto out = ownmidi::openOutput (String (gear.identifier().c_str()), own);
-        CHECK (out != nullptr);
-        if (out == nullptr) return;
+        // Kalibre's, or JUCE's own output with its background thread (openOutput's way back
+        // to it is gone, 0199 layer 7, piece 5b).
+        std::unique_ptr<ownmidi::Output> out;
+        std::unique_ptr<MidiOutput> theirs;
+        if (own) out = ownmidi::openOutput (String (gear.identifier().c_str()));
+        else if ((theirs = MidiOutput::openDevice (String (gear.identifier().c_str()))) != nullptr) theirs->startBackgroundThread();
+        CHECK (out != nullptr || theirs != nullptr);
+        if (out == nullptr && theirs == nullptr) return;
         { std::lock_guard<std::mutex> l (lock); arrived.clear(); }
         MidiBuffer block;
         for (int k = 0; k < 6; ++k) block.addEvent (MidiMessage::midiClock(), k * 960);   // every 20 ms at 48 kHz
         const double startMs = Time::getMillisecondCounterHiRes() + 50.0;
-        out->sendBlockOfMessages (block, startMs, 48000.0);
+        if (out != nullptr) out->sendBlockOfMessages (block, startMs, 48000.0);
+        else theirs->sendBlockOfMessages (block, startMs, 48000.0);
         for (int t = 0; t < 2000; t += 5)
         {
             { std::lock_guard<std::mutex> l (lock); if (arrived.size() == 6) break; }
@@ -286,7 +317,7 @@ TEST ("MIDI devices (0193, layer 6): Kalibre's own MIDI opens every output JUCE'
         auto theirs = MidiOutput::openDevice (d.identifier);
         const bool theyOpened = theirs != nullptr;
         theirs.reset();   // WinMM's ports take one user at a time
-        auto mine = ownmidi::openOutput (d.identifier, true);
+        auto mine = ownmidi::openOutput (d.identifier);
         std::printf ("  %s [%s]: JUCE's %s, Kalibre's %s\n", d.name.toRawUTF8(), d.identifier.toRawUTF8(),
                      theyOpened ? "opened" : "didn't open", mine != nullptr ? "opened" : "didn't open");
         CHECK_EQ (mine != nullptr, theyOpened);

@@ -725,6 +725,10 @@ switch, as the window's and the audio files' do.
   listens to (all, until one is unticked) rather than JUCE's list, which
   Kalibre never read. Not shown: Control Panel and Reset Device, which
   JUCE offers only for ASIO cards, which Kalibre doesn't use.
-  Kalibre's own MIDI outputs still fall back to JUCE's where the build has
-  no MIDI of its own (Linux without ALSA): that, and `BigInteger`, go with
-  the rest of 5b.
+  Then (third step): the MIDI port lists the track input menu and the
+  Studio panel offer are Kalibre's own (`ownmidi::inputPorts`,
+  `outputPorts`), compared with JUCE's name, identifier and order (a
+  reversed order caught), and JUCE's outputs, the fallback where a build
+  has no MIDI of its own, are gone: there, as with JUCE, there are none.
+  `BigInteger` is left only in the engine's stand-in for JUCE's graph
+  player, which goes with 5c.

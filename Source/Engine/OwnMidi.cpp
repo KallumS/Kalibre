@@ -114,14 +114,6 @@ int Inputs::count() const
 //==============================================================================
 namespace
 {
-struct JuceOutput final : public Output
-{
-    std::unique_ptr<MidiOutput> out;
-    explicit JuceOutput (std::unique_ptr<MidiOutput> o) : out (std::move (o)) { out->startBackgroundThread(); }
-    void sendMessageNow (const MidiMessage& m) override { out->sendMessageNow (m); }
-    void sendBlockOfMessages (const MidiBuffer& b, double startMs, double rate) override { out->sendBlockOfMessages (b, startMs, rate); }
-};
-
 #if KAL_OWN_MIDI
 struct OwnOutput final : public Output
 {
@@ -135,23 +127,44 @@ struct OwnOutput final : public Output
             out.send (m.data, m.numBytes, (startMs + 1000.0 * m.samplePosition / rate) * 0.001);
     }
 };
+
+std::vector<PortInfo> infos (const std::vector<md::Port>& ports)
+{
+    std::vector<PortInfo> v;
+    for (auto& p : ports) v.push_back ({ p.name, p.identifier });
+    return v;
+}
 #endif
 } // namespace
 
-std::unique_ptr<Output> openOutput (const String& identifier, bool own)
+std::vector<PortInfo> inputPorts()
 {
    #if KAL_OWN_MIDI
-    if (own)
-    {
-        auto o = std::make_unique<OwnOutput>();
-        if (! o->out.open (identifier.toStdString()).empty()) return nullptr;
-        return o;
-    }
+    return infos (md::sources());
    #else
-    kf::ignoreUnused (own);
+    return {};
    #endif
-    if (auto o = MidiOutput::openDevice (identifier)) return std::make_unique<JuceOutput> (std::move (o));
+}
+
+std::vector<PortInfo> outputPorts()
+{
+   #if KAL_OWN_MIDI
+    return infos (md::destinations());
+   #else
+    return {};
+   #endif
+}
+
+std::unique_ptr<Output> openOutput (const String& identifier)
+{
+   #if KAL_OWN_MIDI
+    auto o = std::make_unique<OwnOutput>();
+    if (! o->out.open (identifier.toStdString()).empty()) return nullptr;
+    return o;
+   #else
+    kf::ignoreUnused (identifier);
     return nullptr;
+   #endif
 }
 
 } // namespace kal::ownmidi

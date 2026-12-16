@@ -46,7 +46,14 @@ private:
     std::unique_ptr<Impl> impl;
 };
 
-// A MIDI output: Kalibre's own or JUCE's, sent to the same way.
+// Every MIDI input and output port there now, in the system's order, with JUCE's
+// names and identifiers (as songs and settings keep them): the track input menu's,
+// the Studio panel's. None where the build has no MIDI (Linux without ALSA, as JUCE).
+struct PortInfo { std::string name, identifier; };
+std::vector<PortInfo> inputPorts();
+std::vector<PortInfo> outputPorts();
+
+// A MIDI output port, Kalibre's own.
 class Output
 {
 public:
@@ -57,8 +64,8 @@ public:
     virtual void sendBlockOfMessages (const juce::MidiBuffer&, double startMs, double rate) = 0;
 };
 
-// The output with this identifier, Kalibre's own if `own` (else JUCE's, with its
-// background thread for timed blocks); nullptr if it isn't there.
-std::unique_ptr<Output> openOutput (const juce::String& identifier, bool own = wanted());
+// The output with this identifier; nullptr if it isn't there (or there's no MIDI).
+// JUCE's outputs, the way back, are gone (0199 layer 7, piece 5b).
+std::unique_ptr<Output> openOutput (const juce::String& identifier);
 
 } // namespace kal::ownmidi
