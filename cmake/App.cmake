@@ -678,10 +678,36 @@ if(KALIBRE_BUILD_TESTS)
     endif()
     add_dependencies(KalibreAppTests KalibreOwnTestPluginVST3)
     target_compile_definitions(KalibreAppTests PRIVATE KALIBRE_TEST_VST3="${KALIBRE_OWN_VST3}")
+
+    if(APPLE)   # the Audio Unit, on Apple's Audio Unit SDK
+        set(KALIBRE_AUSDK ${CMAKE_CURRENT_SOURCE_DIR}/ThirdParty/AudioUnitSDK)
+        set(KALIBRE_OWN_AU "${KALIBRE_OWN_PLUGINS}/AU/Kalibre Test Plugin.component")
+        add_library(KalibreOwnTestPluginAU MODULE Tests/Plugin/Own/Au.mm Tests/Plugin/Own/Later.cpp
+            ${KALIBRE_AUSDK}/AudioUnitSDK/AUBase.cpp ${KALIBRE_AUSDK}/AudioUnitSDK/AUBuffer.cpp
+            ${KALIBRE_AUSDK}/AudioUnitSDK/AUBufferAllocator.cpp ${KALIBRE_AUSDK}/AudioUnitSDK/AUInputElement.cpp
+            ${KALIBRE_AUSDK}/AudioUnitSDK/AUMIDIBase.cpp ${KALIBRE_AUSDK}/AudioUnitSDK/AUOutputElement.cpp
+            ${KALIBRE_AUSDK}/AudioUnitSDK/AUPlugInDispatch.cpp ${KALIBRE_AUSDK}/AudioUnitSDK/AUScopeElement.cpp
+            ${KALIBRE_AUSDK}/AudioUnitSDK/ComponentBase.cpp ${KALIBRE_AUSDK}/AudioUnitSDK/MusicDeviceBase.cpp)
+        kalibre_own_test_plugin(KalibreOwnTestPluginAU)
+        target_include_directories(KalibreOwnTestPluginAU PRIVATE ${KALIBRE_AUSDK})
+        set_source_files_properties(Tests/Plugin/Own/Au.mm PROPERTIES COMPILE_FLAGS "-fobjc-arc")
+        target_compile_definitions(KalibreOwnTestPluginAU PRIVATE KT_VIEW_CLASS=KalibreTestPluginViewAU KT_AU_FACTORY_CLASS=KalibreTestPluginAUViewFactory)
+        target_link_libraries(KalibreOwnTestPluginAU PRIVATE "-framework AudioToolbox" "-framework AudioUnit" "-framework CoreAudio" "-framework CoreMIDI" "-framework Foundation")
+        set_target_properties(KalibreOwnTestPluginAU PROPERTIES BUNDLE TRUE BUNDLE_EXTENSION component OUTPUT_NAME "Kalibre Test Plugin"
+            MACOSX_BUNDLE_INFO_PLIST ${CMAKE_CURRENT_SOURCE_DIR}/Tests/Plugin/Own/AuInfo.plist
+            LIBRARY_OUTPUT_DIRECTORY "${KALIBRE_OWN_PLUGINS}/AU")
+        add_custom_command(TARGET KalibreOwnTestPluginAU POST_BUILD
+            COMMAND ${CMAKE_COMMAND} -E echo_append "BNDL????" > "${KALIBRE_OWN_AU}/Contents/PkgInfo")
+        add_dependencies(KalibreAppTests KalibreOwnTestPluginAU)
+    endif()
     if(APPLE)
         add_dependencies(KalibreAppTests KalibreTestPlugin_AU)
+        target_sources(KalibreAppTests PRIVATE Tests/App/TestOwnTestPluginsAu.mm)
+        set_source_files_properties(Tests/App/TestOwnTestPluginsAu.mm PROPERTIES COMPILE_FLAGS "-fobjc-arc")
+        target_link_libraries(KalibreAppTests PRIVATE "-framework CoreMIDI")
         target_compile_definitions(KalibreAppTests PRIVATE
-            KALIBRE_TEST_AU="$<GENEX_EVAL:$<TARGET_PROPERTY:KalibreTestPlugin_AU,JUCE_PLUGIN_ARTEFACT_FILE>>")
+            KALIBRE_JUCE_MADE_TEST_AU="$<GENEX_EVAL:$<TARGET_PROPERTY:KalibreTestPlugin_AU,JUCE_PLUGIN_ARTEFACT_FILE>>"
+            KALIBRE_TEST_AU="${KALIBRE_OWN_AU}")
     endif()
 
     # A CLAP for the tests only (0199, layer 4): JUCE builds no CLAPs, so it's

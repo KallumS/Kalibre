@@ -18,3 +18,13 @@ struct NativeView
 // In the host's view (an NSView, an HWND, an X11 window's ID), at its top left.
 std::unique_ptr<NativeView> makeNativeView (void* parent, int width, int height, TestPlugin&);
 } // namespace kaltest
+
+#ifdef __OBJC__
+@class NSView;
+namespace kaltest
+{
+// A view of its own for a host that takes one (an Audio Unit's), and the plug-in taken from it when it goes.
+NSView* makeTestPluginView (int width, int height, TestPlugin&);
+void forgetTestPluginView (NSView*);
+} // namespace kaltest
+#endif

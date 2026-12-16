@@ -12,33 +12,67 @@
 @end
 
 @implementation KT_VIEW_CLASS
+- (instancetype) initWithFrame: (NSRect) frame
+{
+    if ((self = [super initWithFrame: frame]) != nil)
+    {
+        self.wantsLayer = YES;   // a layer of its own, as JUCE's plug-in views have
+        self.layerContentsRedrawPolicy = NSViewLayerContentsRedrawOnSetNeedsDisplay;
+    }
+    return self;
+}
 - (BOOL) isFlipped { return YES; }
 - (BOOL) isOpaque { return YES; }
+- (BOOL) wantsUpdateLayer { return YES; }
+// Drawn again when it's put in a window and when that window's sharpness changes.
+- (void) viewDidMoveToWindow { [super viewDidMoveToWindow]; [self setNeedsDisplay: YES]; }
+- (void) viewDidChangeBackingProperties { [super viewDidChangeBackingProperties]; [self setNeedsDisplay: YES]; }
+- (void) setFrameSize: (NSSize) size { [super setFrameSize: size]; [self setNeedsDisplay: YES]; }
 
-- (void) drawRect: (NSRect) dirty
+// Its picture painted pixel for pixel at the window's sharpness and given to its layer whole
+// (as JUCE's plug-in views give theirs): the same pixels every time, wherever it's drawn.
+- (void) updateLayer
 {
-    (void) dirty;
     const NSRect all = self.bounds;
-    auto colour = [] (unsigned rgb) { return [NSColor colorWithSRGBRed: ((rgb >> 16) & 0xff) / 255.0 green: ((rgb >> 8) & 0xff) / 255.0 blue: (rgb & 0xff) / 255.0 alpha: 1.0]; };
-    [colour (0x2b5f8a) setFill];
-    NSRectFill (all);
-    [colour (0xe8b04a) setFill];
-    NSRectFill (NSMakeRect (0, 0, all.size.width, 40));
+    const CGFloat scale = self.window != nil ? self.window.backingScaleFactor : 2.0;
+    const size_t w = (size_t) std::max<CGFloat> (1, std::round (all.size.width * scale)), h = (size_t) std::max<CGFloat> (1, std::round (all.size.height * scale));
+    CGColorSpaceRef space = CGColorSpaceCreateWithName (kCGColorSpaceSRGB);
+    CGContextRef cg = CGBitmapContextCreate (nullptr, w, h, 8, 0, space, kCGImageAlphaPremultipliedFirst | kCGBitmapByteOrder32Host);
+    // Counted from the top left, in points, as the view is.
+    CGContextTranslateCTM (cg, 0, (CGFloat) h);
+    CGContextScaleCTM (cg, scale, -scale);
+    auto fill = [&] (unsigned rgb, CGRect r)
+    {
+        CGContextSetRGBFillColor (cg, ((rgb >> 16) & 0xff) / 255.0, ((rgb >> 8) & 0xff) / 255.0, (rgb & 0xff) / 255.0, 1.0);
+        CGContextFillRect (cg, r);
+    };
+    const CGFloat W = all.size.width, H = all.size.height;
+    fill (0x2b5f8a, CGRectMake (0, 0, W, H));
+    fill (0xe8b04a, CGRectMake (0, 0, W, 40));
     // The frame, 3 wide, inside the edges.
-    NSRectFill (NSMakeRect (0, 0, all.size.width, 3));
-    NSRectFill (NSMakeRect (0, all.size.height - 3, all.size.width, 3));
-    NSRectFill (NSMakeRect (0, 0, 3, all.size.height));
-    NSRectFill (NSMakeRect (all.size.width - 3, 0, 3, all.size.height));
+    fill (0xe8b04a, CGRectMake (0, 0, W, 3));
+    fill (0xe8b04a, CGRectMake (0, H - 3, W, 3));
+    fill (0xe8b04a, CGRectMake (0, 0, 3, H));
+    fill (0xe8b04a, CGRectMake (W - 3, 0, 3, H));
+    NSGraphicsContext* was = NSGraphicsContext.currentContext;
+    NSGraphicsContext.currentContext = [NSGraphicsContext graphicsContextWithCGContext: cg flipped: YES];
     NSMutableParagraphStyle* centred = [[NSMutableParagraphStyle alloc] init];
     centred.alignment = NSTextAlignmentCenter;
     NSDictionary* words = @{ NSFontAttributeName: [NSFont systemFontOfSize: 15], NSForegroundColorAttributeName: NSColor.whiteColor, NSParagraphStyleAttributeName: centred };
-    auto line = [&] (NSString* s, NSRect area)
+    auto line = [&] (NSString* text, CGRect area)
     {
-        const NSSize size = [s sizeWithAttributes: words];
-        [s drawInRect: NSMakeRect (area.origin.x, area.origin.y + (area.size.height - size.height) / 2, area.size.width, size.height) withAttributes: words];
+        const NSSize size = [text sizeWithAttributes: words];
+        [text drawInRect: NSMakeRect (area.origin.x, area.origin.y + std::round ((area.size.height - size.height) / 2), area.size.width, size.height) withAttributes: words];
     };
-    line (@"Kalibre Test Plugin", all);
-    line ([NSString stringWithFormat: @"%d x %d", (int) all.size.width, (int) all.size.height], NSMakeRect (0, all.size.height - 40, all.size.width, 40));
+    line (@"Kalibre Test Plugin", CGRectMake (0, 0, W, H));
+    line ([NSString stringWithFormat: @"%d x %d", (int) W, (int) H], CGRectMake (0, H - 40, W, 40));
+    NSGraphicsContext.currentContext = was;
+    CGImageRef image = CGBitmapContextCreateImage (cg);
+    self.layer.contentsScale = scale;
+    self.layer.contents = (__bridge id) image;
+    CGImageRelease (image);
+    CGContextRelease (cg);
+    CGColorSpaceRelease (space);
 }
 
 - (NSDragOperation) draggingEntered: (id<NSDraggingInfo>) info { (void) info; return NSDragOperationCopy; }
@@ -83,6 +117,19 @@ struct MacView final : NativeView
     }
 };
 } // namespace
+
+NSView* makeTestPluginView (int width, int height, TestPlugin& p)
+{
+    KT_VIEW_CLASS* view = [[KT_VIEW_CLASS alloc] initWithFrame: NSMakeRect (0, 0, width, height)];
+    view.plugin = &p;
+    [view registerForDraggedTypes: @[ NSPasteboardTypeFileURL ]];
+    return view;
+}
+
+void forgetTestPluginView (NSView* v)
+{
+    if ([v isKindOfClass: KT_VIEW_CLASS.class]) ((KT_VIEW_CLASS*) v).plugin = nullptr;
+}
 
 std::unique_ptr<NativeView> makeNativeView (void* parent, int width, int height, TestPlugin& p)
 {

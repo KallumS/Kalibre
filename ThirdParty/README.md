@@ -13,6 +13,7 @@ where each came from, are gathered in `docs/THIRD-PARTY-NOTICES.md`.
 | `zlib` | zlib | 1.3.2 | zlib (`LICENSE`) | the same |
 | `vst3sdk` | the VST3 SDK's interfaces and the parts a host uses | 3.8 | MIT (`LICENSE.txt`) | the same |
 | `lv2` | LV2's headers, lilv, serd, sord, sratom | lilv 0.24.12, serd 0.30.10, sord 0.16.9, sratom 0.6.8 | ISC (each `COPYING`) | the same; `lv2_settings.h` and the `*_config.h` beside it are Kalibre's own |
+| `AudioUnitSDK` | Apple's Audio Unit SDK, for the test plug-in's Audio Unit only (Kalibre itself hosts with Apple's own system headers) | as JUCE 9.0.5 carried it | Apache-2.0 (`LICENSE.txt`) | the same (layer 7, piece 4) |
 | `lua` | Lua | 5.4.7 | MIT (in `lua.h`) | lua.org |
 | `nlohmann` | JSON for Modern C++ | 3.12.0 | MIT | GitHub |
 | `InstantVirtualInstrument`, `ScaleView` | the family's own plug-ins (built into the tests only) | | GPL-3.0 | KallumS |
