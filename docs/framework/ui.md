@@ -238,6 +238,10 @@ Layer 2 gives the views their own kind (`kf::ui`):
   window and whether it shows, each time one changes. `uikf::Foreign` (a
   JUCE part in a view: a plug-in's window until stage 6) is one: in
   Kalibre's own window JUCE embeds it there (`addToDesktop` with a parent).
+  Telling one may lay the window out again before it returns (JUCE's
+  `addToDesktop` tells what holds the part): `Window::placeHosted` then goes
+  round again once its own telling is done, so the last place told is the
+  one it has now (UAT 16 December).
   `theme::Label` takes JUCE's colour ids, fonts and justifications.
 - `kf::ui::NativeChild` (stage 6, 0199 layer 4,
   `Source/Framework/NativeChild.h`, `NativeChildMac.mm`, `NativeChildWin.cpp`,
@@ -658,6 +662,7 @@ they moved.
 | `ui.*` missing from a benchmark | No screen | Run it where there is one |
 | A key chosen in Help > Keys... doesn't work, or the menus show the wrong key | Kalibre's key differs from JUCE's | App test "ui (0197, layer 2): every key is written and read as JUCE's..." prints any that differ |
 | A view of Kalibre's own doesn't answer the mouse, or isn't drawn | Its carrier wasn't told (a view not added to its parent, or hidden) | `JuceView::carrierOf` finds a child's carrier; app test "ui (0197, layer 2): a Kalibre view carried by JUCE..." |
+| A plug-in's panel in the rack is blank in Kalibre's own window, fine in JUCE's | Its JUCE part was told an older place (0x0, hidden) after a newer one, telling it having laid the window out again | `Window::placeHosted` goes round again (16 December); tests "window (UAT 16 December)..." and app test "UAT 16 December: in Kalibre's own main window a plug-in's window in the rack is drawn..." |
 
 ## Parity with JUCE
 
@@ -1038,3 +1043,6 @@ typed 0.078 ms, JUCE's 0.102 ms. With the question window Kalibre's own
 - 14 December 2026 (0199, layer 4): a key let go, `keyStateChanged` and
   `isHeldNow`, on every system and through JUCE's windows; Instant Virtual
   Instrument's keyboard plays from the computer's letter keys on it.
+- 16 December 2026 (UAT): `Window::placeHosted` safe when telling a hosted
+  view lays the window out again: every plug-in's panel in the rack was
+  blank in Kalibre's own window.

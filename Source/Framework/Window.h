@@ -263,6 +263,7 @@ private:
     std::map<const View*, std::unique_ptr<Carrier>> carriers;
     struct HostedPlace { void* parent = nullptr; draw::Rect at; bool showing = false; };
     std::map<Hosted*, HostedPlace> hosted;   // what each was last told
+    bool placingHosted = false, placeHostedAgain = false;   // placeHosted's round under way, and asked for again in it
     View* focus = nullptr;
     View* under = nullptr;
     View* held = nullptr;

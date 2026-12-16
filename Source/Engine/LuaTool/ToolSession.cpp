@@ -547,5 +547,10 @@ bool ToolSession::wantsKeyboard() const
     ImGui::SetCurrentContext (context);
     return ImGui::GetIO().WantCaptureKeyboard;
 }
+bool ToolSession::typing() const
+{
+    ImGui::SetCurrentContext (context);
+    return ImGui::GetIO().WantTextInput;
+}
 
 } // namespace kal::tools

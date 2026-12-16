@@ -51,6 +51,7 @@ public:
     void character (juce::juce_wchar);
     void focus (bool has);
     bool wantsKeyboard() const;
+    bool typing() const;   // a text field of the script's being typed in
 
     // A chunk of Lua run in the script's state: what it returns, as text (tests).
     kf::String run (const kf::String& lua);

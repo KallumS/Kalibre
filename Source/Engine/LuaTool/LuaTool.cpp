@@ -575,6 +575,10 @@ public:
     {
         ToolSession *s = m_proc.session();
         if (!s) return false;
+        // A Command key (Ctrl elsewhere) with nothing being typed in is the
+        // host's: Command-W closes the window holding it, as it does each of
+        // Kalibre's own (the UAT of 16 December: Battle Pass kept it).
+        if (k.modifiers().isCommandDown() && !s->typing()) return false;
         modifiers(s, k.modifiers());
         ImGuiKey key = imguiKey(k);
         if (key != ImGuiKey_None) {

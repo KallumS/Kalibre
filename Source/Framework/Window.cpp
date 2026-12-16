@@ -411,19 +411,37 @@ void Window::setSystem (WindowSystem* s)
 
 // Each Hosted view told where it is now, if that's changed: its native child
 // goes in the system's native parent, over where the view is in the window.
+// Telling one can place views again before it returns (uikf::Foreign: JUCE's
+// addToDesktop tells what holds it, which lays it out): that's told after this
+// round, once its own telling is done, or the older place it was being told
+// would be the last it took (UAT 16 December: every plug-in blank in the rack).
 void Window::placeHosted()
 {
     if (hosted.empty()) return;
-    void* parent = system != nullptr ? system->nativeParent() : nullptr;
-    for (auto& [h, told] : hosted)
+    if (placingHosted) { placeHostedAgain = true; return; }
+    placingHosted = true;
+    for (int round = 0; round < 8; ++round)
     {
-        HostedPlace now;
-        if (parent != nullptr && carrierOf (*h) != nullptr)
-            now = { parent, areaOf (*h), showing (*h) };
-        if (now.parent == told.parent && now.at == told.at && now.showing == told.showing) continue;
-        told = now;
-        h->hostIn (now.parent, now.at, now.showing);
+        placeHostedAgain = false;
+        void* parent = system != nullptr ? system->nativeParent() : nullptr;
+        std::vector<Hosted*> each;
+        each.reserve (hosted.size());
+        for (auto& [h, told] : hosted) each.push_back (h);
+        for (auto* h : each)
+        {
+            const auto it = hosted.find (h);
+            if (it == hosted.end()) continue;   // taken out of the window meanwhile
+            HostedPlace now;
+            if (parent != nullptr && carrierOf (*h) != nullptr)
+                now = { parent, areaOf (*h), showing (*h) };
+            auto& told = it->second;
+            if (now.parent == told.parent && now.at == told.at && now.showing == told.showing) continue;
+            told = now;
+            h->hostIn (now.parent, now.at, now.showing);
+        }
+        if (! placeHostedAgain) break;
     }
+    placingHosted = false;
 }
 
 void Window::setTipDelay (int ms)

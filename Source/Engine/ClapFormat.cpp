@@ -66,13 +66,19 @@ struct Library
     bool initialised = false;
 };
 
+// Loaded once a process and kept, as VST3's modules are (and JUCE's hosting keeps
+// them): unloaded with its last plug-in, something of it the system still held
+// outlived its code, and Kalibre crashed as it quit with Pro-Q 4 in the rack (the
+// UAT of 16 December: the Mac's pool of objects to let go of, emptied after).
+// Never let go, not even as the process ends: its deinit and unloading would come
+// after everything else of it, where nothing waits for them.
 std::shared_ptr<Library> openLibrary (const kf::File& f)
 {
-    static std::map<kf::String, std::weak_ptr<Library>> open;
+    static auto& open = *new std::map<kf::String, std::shared_ptr<Library>>();
     static kf::CriticalSection lock;
     const kf::ScopedLock sl (lock);
     auto& slot = open[f.getFullPathName()];
-    if (auto existing = slot.lock()) return existing;
+    if (slot != nullptr) return slot;
     auto made = std::make_shared<Library> (f);
     if (! made->entry) return nullptr;
     slot = made;

@@ -1,0 +1,117 @@
+// What the UAT of 16 December found on the Mac (docs/uat/2026-12-16), each
+// first as a test that failed: plug-ins' windows blank in the rack of
+// Kalibre's own main window.
+
+#include "Check.h"
+#include "BuiltinInstruments.h"
+#include "Controller.h"
+#include "DeviceRack.h"
+#include "Edit.h"
+#include "Engine.h"
+#include "MainWindow.h"
+#include "MainComponent.h"
+#include "SettingsWindow.h"
+#include "PluginClip.h"
+#include "PluginManager.h"
+#include "Theme.h"
+#include "UiJuce.h"
+#include "Window.h"
+
+#import <AppKit/AppKit.h>
+
+#include <functional>
+#include <string>
+
+using namespace kal;
+using namespace juce;
+
+namespace
+{
+// Each native view from one to its window, as the Mac has them: what would hide it.
+std::string chainOf (NSView* v)
+{
+    std::string s;
+    for (; v != nil; v = [v superview])
+    {
+        const NSRect f = [v frame];
+        const NSRect inWindow = [v convertRect: [v bounds] toView: nil];
+        s += "      " + std::string ([NSStringFromClass ([v class]) UTF8String])
+           + " frame " + std::to_string ((int) f.origin.x) + "," + std::to_string ((int) f.origin.y) + " " + std::to_string ((int) f.size.width) + "x" + std::to_string ((int) f.size.height)
+           + " in window " + std::to_string ((int) inWindow.origin.x) + "," + std::to_string ((int) inWindow.origin.y) + " " + std::to_string ((int) inWindow.size.width) + "x" + std::to_string ((int) inWindow.size.height)
+           + ([v isHidden] ? " HIDDEN" : "") + ([v alphaValue] < 0.99 ? " alpha<1" : "")
+           + ([v wantsLayer] ? " layer" : "")
+           + ([v layer] != nil ? std::string (" ") + [NSStringFromClass ([[v layer] class]) UTF8String] + ([[v layer] isHidden] ? " layer-hidden" : "") : std::string())
+           + ([v window] == nil ? " NO-WINDOW" : "") + "\n";
+    }
+    return s;
+}
+
+struct Probe : juce::Component
+{
+    int painted = 0;
+    void paint (Graphics& g) override { ++painted; g.fillAll (Colours::red); }
+};
+
+DeviceRack* findRack (kf::ui::View& v)
+{
+    if (auto* r = dynamic_cast<DeviceRack*> (&v)) return r;
+    for (auto* k : v.children()) if (auto* r = findRack (*k)) return r;
+    return nullptr;
+}
+} // namespace
+
+TEST ("UAT 16 December: in Kalibre's own main window a plug-in's window in the rack is drawn, not left blank (the musician's report: every panel empty)")
+{
+    theme::LookAndFeel look;
+    LookAndFeel::setDefaultLookAndFeel (&look);
+    {
+        PluginManager plugins;
+        Engine engine (plugins);
+        Controller c (engine);
+        c.project = Project();
+        const Id t = edit::addTrack (c.project, TrackKind::Track, "Keys");
+        c.focusTrack = t;
+        c.selectedTracks = { t };
+        c.zoneTab = ZoneTab::Devices;
+        c.refresh();
+        MainWindow window (c, false);
+        auto* own = window.ownWindow();
+        if (own == nullptr) { CHECK (SettingsWindow::juceWindows()); window.setVisible (false); LookAndFeel::setDefaultLookAndFeel (nullptr); return; }
+        MainView& view = window.view();
+        view.showLowerZone();
+        MessageManager::getInstance()->runDispatchLoopUntil (200);
+        c.apply ("Add", [t] (Project& p) { edit::addDevice (p, t, synthRef(), DeviceRole::Instrument); });
+        MessageManager::getInstance()->runDispatchLoopUntil (300);
+        auto* rack = findRack (view);
+        CHECK (rack != nullptr);
+        const Id dev = c.project.track (t)->devices.empty() ? Id() : c.project.track (t)->devices.front().id;
+        auto* editor = rack != nullptr ? rack->editorOf (dev) : nullptr;
+        CHECK (editor != nullptr);
+        if (editor == nullptr) { window.setVisible (false); LookAndFeel::setDefaultLookAndFeel (nullptr); return; }
+        // Its JUCE part: placed in the window where the panel shows it, and shown.
+        if (auto* panel = rack->panelOf (dev))
+            for (auto* k : panel->children())
+                if (auto* f = dynamic_cast<uikf::Foreign*> (k); f != nullptr && dynamic_cast<PluginClip*> (&f->component) != nullptr)
+                {
+                    const auto a = own->areaOf (*f);
+                    CHECK (f->isVisible());
+                    CHECK (f->component.isVisible());
+                    CHECK_EQ (f->component.getWidth(), (int) a.w);
+                    CHECK_EQ (f->component.getHeight(), (int) a.h);
+                }
+        CHECK (rack->onScreen (dev));
+
+        // A probe over the plug-in's window: is anything of it drawn?
+        Probe probe;
+        editor->addAndMakeVisible (probe);
+        probe.setBounds (0, 0, 24, 24);
+        probe.repaint();
+        for (int i = 0; i < 20 && probe.painted == 0; ++i) MessageManager::getInstance()->runDispatchLoopUntil (50);
+        CHECK (probe.painted > 0);
+        if (probe.painted == 0)   // what hides it, from the plug-in's view to the window
+            if (auto* peer = editor->getPeer()) std::printf ("%s", chainOf ((__bridge NSView*) peer->getNativeHandle()).c_str());
+        editor->removeChildComponent (&probe);
+        window.setVisible (false);
+    }
+    LookAndFeel::setDefaultLookAndFeel (nullptr);
+}

@@ -11,6 +11,9 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
 
 ## 16 December 2026
 
+- Plug-ins' panels in the rack are drawn again in Kalibre's own window; every one was blank (the UAT, Build 892)
+- Kalibre no longer crashes as it quits with a CLAP plug-in (Pro-Q 4) in the song: a CLAP's file stays loaded until Kalibre ends, as a VST3's does (the UAT, Build 892)
+- Command-W closes Battle Pass after a click in the game too; Command keys go to the window unless something in the game is being typed in (the UAT, Build 892)
 - The app's and tools' text and files are Kalibre's own (`kf::String`, `kf::File`), every name, number, date and path as before; the library scan walks the sample folders with Kalibre's own walk, links and loops of links as JUCE's, and its index unchanged; Final Cut XML is read by Kalibre's own XML; what's left of JUCE's is where a JUCE part still takes or gives it (stage 6, 0199 layer 6)
 - The Plug-in Manager's right-click is headed "File Riffer As" again, not "juce::File Riffer As" (since Build 884)
 - Windows builds again: a film is handed to Windows' video player as a file it reads (Build 891 stopped there)

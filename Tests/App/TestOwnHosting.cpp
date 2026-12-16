@@ -1189,3 +1189,35 @@ TEST ("own hosting (0199, layer 4): Apple's own Audio Units, real plug-ins on ev
     }
 }
 #endif
+
+//==============================================================================
+// What the UAT of 16 December found (docs/uat/2026-12-16): Kalibre crashed as it
+// quit with Pro-Q 4 (a CLAP) in the rack, the Mac emptying its pool of objects to
+// let go of after Pro-Q's file had been unloaded with its last plug-in.
+#if JUCE_WINDOWS
+ #include <windows.h>
+#else
+ #include <dlfcn.h>
+#endif
+
+TEST ("clap hosting (UAT 16 December): a CLAP's file stays loaded once its last plug-in has gone, as a VST3's does, so nothing of it the system still holds outlives its code (Kalibre crashed quitting with Pro-Q 4 in the rack)")
+{
+    {
+        auto p = testClap();
+        CHECK (p != nullptr);
+        if (p == nullptr) return;
+    }
+    kf::File binary (KALIBRE_TEST_CLAP);
+    if (binary.isDirectory())
+    {
+        const auto files = binary.getChildFile ("Contents/MacOS").findChildFiles (kf::File::findFiles, false);
+        if (! files.empty()) binary = files.front();
+    }
+   #if JUCE_WINDOWS
+    CHECK (GetModuleHandleW (juce::String::fromUTF8 (binary.getFullPathName().toRawUTF8()).toWideCharPointer()) != nullptr);
+   #else
+    void* still = dlopen (binary.getFullPathName().toRawUTF8(), RTLD_LAZY | RTLD_NOLOAD);
+    CHECK (still != nullptr);
+    if (still != nullptr) dlclose (still);   // NOLOAD's own hold given back
+   #endif
+}

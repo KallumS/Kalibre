@@ -10,6 +10,7 @@
 #include "Window.h"
 
 #include <algorithm>
+#include <functional>
 #include <string>
 
 using namespace kf;
@@ -668,6 +669,55 @@ TEST ("window (0197, layer 7): a view the system draws (a plug-in's, JUCE's part
     CHECK (h.parent == (void*) &screen.handle);
     w.setSystem (nullptr);
     CHECK (h.parent == nullptr);
+}
+
+TEST ("window (UAT 16 December): a view the system draws whose place changes while it's being put in its native parent (a plug-in's panel laid out again as its JUCE part arrives) ends where it is now, not where it was first told (every plug-in blank in the rack)")
+{
+    // As uikf::Foreign: JUCE's addToDesktop first (its hierarchy changed: what
+    // holds it lays it out, placing it again), then the place it was told.
+    struct Arriving : Hosted
+    {
+        void* parent = nullptr;
+        draw::Rect at;
+        bool showing = false;
+        std::function<void()> onArrive;
+        void hostIn (void* p, draw::Rect r, bool s) override
+        {
+            const bool arriving = p != nullptr && parent == nullptr;
+            parent = p;
+            if (arriving && onArrive) onArrive();
+            at = r;
+            showing = s;
+        }
+    };
+    struct Native : Screen { int handle = 0; void* nativeParent() const override { return (void*) &handle; } };
+    Native screen;
+    View root, box;
+    Arriving h;
+    root.add (box);
+    box.setBounds (0, 0, 300, 200);
+    box.add (h);
+    h.setVisible (false);   // not laid out yet
+    h.onArrive = [&] { h.setBounds (2, 32, 90, 23); h.setVisible (true); };
+    Window w (root);
+    w.setSize (300, 200);
+    w.setSystem (&screen);
+    CHECK (h.parent == (void*) &screen.handle);
+    CHECK (h.showing);
+    CHECK ((h.at == draw::Rect { 2, 32, 90, 23 }));
+    // One taken out of the window while another is being told: the rest still told, none touched after it's gone.
+    Arriving gone, after;
+    box.add (gone);
+    box.add (after);
+    gone.setBounds (0, 0, 10, 10);
+    after.setBounds (20, 0, 10, 10);
+    w.setSystem (nullptr);
+    gone.onArrive = [&] { box.remove (gone); };
+    w.setSystem (&screen);
+    CHECK (gone.parent == nullptr);
+    CHECK (after.parent == (void*) &screen.handle);
+    CHECK ((after.at == draw::Rect { 20, 0, 10, 10 }));
+    w.setSystem (nullptr);
 }
 
 TEST ("window (0197, layer 5): an editable label tells a screen reader it's a text box, its words its name, and pressing it opens its box, as JUCE's Label")

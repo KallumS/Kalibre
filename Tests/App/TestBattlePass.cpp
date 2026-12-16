@@ -313,3 +313,32 @@ TEST ("battle pass (0197, layer 7): its window is Kalibre's own, the script's vi
     bp.hide();
     CHECK (! bp.isShown());
 }
+
+TEST ("battle pass (UAT 16 December): Command-W closes its window after a click in the game too, the game's view holding the keys (the musician's report: ⌘W did nothing after Not Now)")
+{
+    Rig rig;
+    PluginManager plugins;
+    Engine engine (plugins);
+    Controller c (engine);
+    c.project = Project();
+    BattlePass bp (c);
+    bp.show();
+    MessageManager::getInstance()->runDispatchLoopUntil (100);
+    auto* w = bp.window();
+    CHECK (w != nullptr);
+    auto* own = w != nullptr ? w->ownWindow() : nullptr;
+    if (own == nullptr) { CHECK (SettingsWindow::juceWindows()); bp.hide(); return; }
+    // A click in the game: its view takes the keys, as clicking Not Now did.
+    const kf::draw::Point middle { (float) w->getWidth() / 2, (float) w->getHeight() / 2 };
+    own->mouseDown (middle, kf::ui::Modifiers (kf::ui::Modifiers::leftButton), 10.0);
+    own->mouseUp (middle, {}, 10.1);
+    MessageManager::getInstance()->runDispatchLoopUntil (50);
+    CHECK (own->focused() != nullptr);
+    // A letter is still the game's; Esc too.
+    own->key (kf::ui::Key ('q'));
+    own->key (kf::ui::Key (kf::ui::Key::escape));
+    CHECK (bp.isShown());
+    CHECK (own->key (kf::ui::Key ('W', kf::ui::Modifiers (kf::ui::Modifiers::command))));
+    CHECK (! bp.isShown());
+    bp.hide();
+}
