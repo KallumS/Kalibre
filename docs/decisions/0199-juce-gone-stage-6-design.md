@@ -781,3 +781,31 @@ switch, as the window's and the audio files' do.
   same answers, proved in layer 4). The tests' made-up format moved to the
   new interface (an API move). Plug-ins still come out held for JUCE's
   graph (`juce::AudioPluginInstance`) until step 4.
+- Layer 7, piece 5c, step 4 measured and planned (16 December). Every
+  device, built-in or plug-in, and those inside Split, Morph, the
+  containers and the drum machines, goes about Kalibre as JUCE's
+  `AudioPluginInstance` (59 files): the built-in ones and Kalibre's hosted
+  plug-ins held by `OwnProcessor`, the plug-in apart's stand-in
+  (`PluginApart`) one itself, and every one in the graph wrapped again by
+  `TimedPlugin` (automation at its sample). What reads them: the graph,
+  the rack and the device windows (JUCE's `AudioProcessorEditor`, 114
+  uses), automation, MIDI learn and the reports (JUCE's parameters),
+  states, ARA, JSFX and the tools. In four parts, each built and tested:
+  1. **One device type of Kalibre's own**, `kal::Device` (where
+     `OwnProcessor` is): a `kf::audio::Processor` held with what JUCE's
+     plug-in instance gave Kalibre (its description, buses on and off,
+     latency, bypass, programs, state, play head, offline, its parameters
+     as `kf::audio::Parameter`s, its window). With JUCE's names, so callers
+     change type more than words.
+  2. **The stand-in apart** a `kf::plugins::Plugin` (its parameters,
+     programs and state already pass through its control line), held as
+     the other hosts' are; its window as Kalibre's own view.
+  3. **Callers moved**, a group at a time: containers and drum machines,
+     JSFX, tools and ARA; the rack, device windows and panels (each built-in
+     device's panel a `kf::ui::View`, off `AudioProcessorEditor`);
+     automation, MIDI learn and the reports; then `TimedPlugin` a
+     `kf::audio::Processor` around a device.
+  4. **The graph** holds `kf::audio::Processor`s, not on JUCE's
+     `AudioProcessorGraph`, with its own input and output ends; before it
+     goes, the graph tests' JUCE references (the busy song rendered by
+     JUCE's graph) are recorded as files, and compared with after.
