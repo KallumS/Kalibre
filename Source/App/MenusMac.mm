@@ -336,13 +336,69 @@ void closeMacMenuWhenOpen (std::function<void()> opened)
     std::function<kf::ui::Menu()> source;
     std::shared_ptr<kf::ui::Menu> shown;
     std::vector<const kf::ui::Menu::Item*> items;
+    bool open;
 }
 - (void) choose: (NSMenuItem*) item;
 @end
 
+namespace
+{
+// Whether two menus have the same items, kind for kind (separators, headings, submenus).
+bool sameShape (NSMenu* a, NSMenu* b)
+{
+    if (a.numberOfItems != b.numberOfItems) return false;
+    for (NSInteger i = 0; i < a.numberOfItems; ++i)
+    {
+        NSMenuItem* x = [a itemAtIndex: i];
+        NSMenuItem* y = [b itemAtIndex: i];
+        if (x.isSeparatorItem != y.isSeparatorItem || (x.submenu == nil) != (y.submenu == nil)) return false;
+        if (@available (macOS 14.0, *)) if (x.isSectionHeader != y.isSectionHeader) return false;
+        if (x.submenu != nil && ! sameShape (x.submenu, y.submenu)) return false;
+    }
+    return true;
+}
+
+// b's words, ticks, greying, keys and tags given to a's items, where they are.
+void takeWords (NSMenu* a, NSMenu* b)
+{
+    for (NSInteger i = 0; i < a.numberOfItems; ++i)
+    {
+        NSMenuItem* x = [a itemAtIndex: i];
+        NSMenuItem* y = [b itemAtIndex: i];
+        if (x.isSeparatorItem) continue;
+        if (! [x.title isEqualToString: y.title]) x.title = y.title;
+        x.attributedTitle = y.attributedTitle;
+        x.enabled = y.enabled;
+        x.state = y.state;
+        x.keyEquivalent = y.keyEquivalent;
+        x.keyEquivalentModifierMask = y.keyEquivalentModifierMask;
+        x.tag = y.tag;
+        if (x.submenu != nil) takeWords (x.submenu, y.submenu);
+    }
+}
+} // namespace
+
 @implementation KalibreMenuBarMenu
+// Asked again while it's open (the Mac's accessibility asks, as an agent or a
+// screen reader reads it): its items' words changed where they are, as they
+// are now; taken out from under it, the open menu was drawn as an empty box
+// (UAT 16 December). A menu whose shape changed keeps what it had until closed.
+- (void) menuWillOpen: (NSMenu*) menu { (void) menu; open = true; }
+- (void) menuDidClose: (NSMenu*) menu { (void) menu; open = false; }
 - (void) menuNeedsUpdate: (NSMenu*) menu
 {
+    if (open)
+    {
+        auto now = std::make_shared<kf::ui::Menu> (source ? source() : kf::ui::Menu());
+        std::vector<const kf::ui::Menu::Item*> nowItems;
+        NSMenu* made = [[NSMenu alloc] initWithTitle: menu.title];
+        kal::uikf::fillMenu (made, *now, self, @selector (choose:), nowItems, true);
+        if (! sameShape (menu, made)) return;
+        takeWords (menu, made);
+        shown = now;
+        items = std::move (nowItems);
+        return;
+    }
     [menu removeAllItems];
     items.clear();
     shown = std::make_shared<kf::ui::Menu> (source ? source() : kf::ui::Menu());

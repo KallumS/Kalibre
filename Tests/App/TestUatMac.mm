@@ -1,6 +1,6 @@
 // What the UAT of 16 December found on the Mac (docs/uat/2026-12-16), each
 // first as a test that failed: plug-ins' windows blank in the rack of
-// Kalibre's own main window.
+// Kalibre's own main window, and a menu of the menu bar emptied while open.
 
 #include "Check.h"
 #include "BuiltinInstruments.h"
@@ -114,4 +114,49 @@ TEST ("UAT 16 December: in Kalibre's own main window a plug-in's window in the r
         window.setVisible (false);
     }
     LookAndFeel::setDefaultLookAndFeel (nullptr);
+}
+
+TEST ("UAT 16 December: a menu of the Mac's menu bar asked to be made again while it's open (its words changed: Automate Cutoff) keeps its items, their words changed where they are, not taken out from under it (the Automation menu drawn as an empty box)")
+{
+    kf::String first = "Automate Band 24 Spectral Tilt";
+    int chosen = 0;
+    bool more = false;
+    uikf::MacMenuBar bar;
+    bar.names = [] { return std::vector<kf::String> { "Automation" }; };
+    bar.menu = [&] (int)
+    {
+        kf::ui::Menu m;
+        m.addItem (first, true, false, [&, said = first] { chosen = said == "Automate Cutoff" ? 2 : 1; });
+        m.addSeparator();
+        m.addItem ("Show Lanes", true, false, [] {});
+        if (more) m.addItem ("Clear Lane", true, false, [] {});
+        return m;
+    };
+    uikf::setMacMenuBar (&bar);
+    NSMenu* menu = nil;
+    for (NSMenuItem* top in NSApp.mainMenu.itemArray)
+        if ([top.title isEqualToString: @"Automation"]) menu = top.submenu;
+    CHECK (menu != nil);
+    if (menu == nil) { uikf::setMacMenuBar (nullptr); return; }
+    id<NSMenuDelegate> d = menu.delegate;
+    // As it opens: made, then opened.
+    [d menuNeedsUpdate: menu];
+    if ([d respondsToSelector: @selector (menuWillOpen:)]) [d menuWillOpen: menu];
+    CHECK_EQ ((int) menu.numberOfItems, 3);
+    NSMenuItem* was = [menu itemAtIndex: 0];
+    // An agent moves another control; the Mac asks for it again while it's open.
+    first = "Automate Cutoff";
+    [d menuNeedsUpdate: menu];
+    CHECK_EQ ((int) menu.numberOfItems, 3);
+    CHECK ([menu itemAtIndex: 0] == was);
+    CHECK (kf::String ([menu itemAtIndex: 0].title.UTF8String) == kf::String ("Automate Cutoff"));
+    [menu performActionForItemAtIndex: 0];
+    for (int i = 0; i < 20 && chosen == 0; ++i) MessageManager::getInstance()->runDispatchLoopUntil (10);
+    CHECK_EQ (chosen, 2);   // what it says now
+    if ([d respondsToSelector: @selector (menuDidClose:)]) [d menuDidClose: menu];
+    // Closed, it's made again whole as it opens next, whatever its shape.
+    more = true;
+    [d menuNeedsUpdate: menu];
+    CHECK_EQ ((int) menu.numberOfItems, 4);
+    uikf::setMacMenuBar (nullptr);
 }

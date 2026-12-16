@@ -1254,6 +1254,9 @@ TEST ("window (UAT 16 December): in Kalibre's own main window the browser's Audi
         CHECK (chooser != nullptr);
         if (chooser != nullptr)
         {
+            // Placed as the window lays out, which a busy Mac takes longer to get to.
+            for (int i = 0; i < 40 && chooser->component.getY() != (int) own->areaOf (*chooser).y; ++i)
+                MessageManager::getInstance()->runDispatchLoopUntil (50);
             const auto where = own->areaOf (*chooser), panel = own->areaOf (browser);
             const auto drawn = chooser->component.getBounds();
             CHECK (chooser->isVisible());
