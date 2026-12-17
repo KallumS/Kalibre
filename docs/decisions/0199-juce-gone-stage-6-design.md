@@ -781,6 +781,16 @@ switch, as the window's and the audio files' do.
   same answers, proved in layer 4). The tests' made-up format moved to the
   new interface (an API move). Plug-ins still come out held for JUCE's
   graph (`juce::AudioPluginInstance`) until step 4.
+- Layer 7, piece 5c, step 4, part 1 (16 December): one device type of
+  Kalibre's own, named `kal::DeviceInstance` (`kal::Device` is the song's
+  device in the model): a `kf::audio::Processor` with its sets of channels
+  (JUCE's rules ported, its "next best" layout search included), latency,
+  bypass, programs, state, play head, offline, suspension and callback lock,
+  and listeners by JUCE's `AudioProcessorListener` names. Proved against
+  JUCE's processor in three tests (2,316 answers about sets under eight kinds
+  of rule, none differ). `OwnProcessor` holds one and shows it to JUCE, the
+  sets kept the same both ways, so callers can move to it a group at a time
+  (part 3) while the graph is still JUCE's.
 - Layer 7, piece 5c, step 4, part 2 (16 December): the stand-in of a
   plug-in apart is a `kf::plugins::Plugin`, held in `OwnProcessor` as the
   other hosts' plug-ins are, so every device Kalibre plays is now one of

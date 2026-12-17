@@ -9,9 +9,10 @@ every track's fader, every send's level, the metronome, an FX track's gate
 and blend, a switched-off plug-in's stand-in delay and the tests' simple
 devices, the Note Splitter, every JSFX device, Kalibre Drums, Drum Pads, the Clip Launcher, Kalibre
 Synth, Kalibre Sampler, Trombolese, the Multiband, the Stereo Split, the Container, XY Morph, the Hardware Insert, the family's ReaImGui and gfx tools and every track's source are Kalibre's own processors, held for JUCE's graph by
-`kal::OwnProcessor` (a JUCE plug-in instance); the track's source and the
-other built-in devices are still JUCE's, and move one at a time.
-**Code:** `Source/Framework/Processor.h`, `Source/Engine/OwnProcessor.h` ·
+`kal::OwnProcessor` (a JUCE plug-in instance, holding a `kal::DeviceInstance`,
+Kalibre's own device type, since 0199 layer 7), as is every plug-in Kalibre
+hosts, apart or not.
+**Code:** `Source/Framework/Processor.h`, `Source/Engine/DeviceInstance.h`, `Source/Engine/OwnProcessor.h` ·
 **Tests:** `Tests/App/TestJuceGone.cpp` ("stage 6 (0199, layer 3)"), and
 every sound test of the devices moved ("fx tracks: ", 0086's, the
 cancellation tests) · **Decision:** 0199
@@ -33,6 +34,16 @@ samples (nothing copied), the MIDI goes over as the same bytes, JUCE's
 "cleared" mark is carried in and back, and the device's latency is told to
 JUCE's graph whenever it changes. `kal::kfOf<T>` finds the device a JUCE
 processor holds.
+
+Around the processor, the app keeps what JUCE's plug-in instance gave it in
+`kal::DeviceInstance` (`Source/Engine/DeviceInstance.h`, 0199 layer 7, piece
+5c): its description, its sets of channels on and off (JUCE's buses, by JUCE's
+rules: turning one on finds JUCE's "next best" layout), latency, bypass,
+programs, state, play head, offline, suspension and its callback lock, and its
+listeners (JUCE's `AudioProcessorListener` calls, by their names). By JUCE's
+names, so callers change type more than words. `OwnProcessor` now holds one
+and shows it to JUCE, the sets kept the same on both sides, until the graph
+holds device instances itself.
 
 Its sets of channels are set by whoever plays it (`setBuses`, before
 `prepareToPlay`); when they change it's told (`busesChanged`, JUCE's
@@ -88,6 +99,9 @@ It writes nothing to the log.
 | Feature | Checked by | JUCE's way | Kalibre's own |
 | --- | --- | --- | --- |
 | The very samples and MIDI bytes handed over and back, the cleared mark carried, latency told, state kept | app test "stage 6 (0199, layer 3): a processor of Kalibre's own, held for JUCE's graph…" | passes | passes |
+| A device's sets of channels: as made, turned on and off ("next best" layouts), set, asked, the main sets from inside it, under eight kinds of rule | "stage 6 (0199, layer 7): Kalibre's own device type keeps a device's sets of channels by JUCE's rules…" | the yardstick | 2,316 answers, none differ |
+| Listeners: a parameter's change and gestures after its own listeners, latency, settings, programs, parameters' names | "…tells its listeners what JUCE's tells…" | the yardstick | the same calls in the same order |
+| Played, bypassed (the outputs past the main input's channels silent), suspended (silent); description, programs, state | "…plays as JUCE's processor does…" | the yardstick | the same samples and answers |
 | An FX track's gate and blend play as before | "fx tracks: " (3), the cancellation tests | passes | passes |
 | A switched-off plug-in's delay keeps tracks in line | "a switched-off (unloaded) plug-in still delays…" (0086) | passes | passes |
 | Kalibre Synth, Kalibre Sampler and Trombolese seen from outside as before: every knob's id, name, unit, steps and words, the presets, the settings saved, byte for byte | "stage 6 (0199, layer 3): Kalibre Synth, Kalibre Sampler and Trombolese…" (a fingerprint of each, recorded from JUCE's) | passes | passes |
@@ -208,3 +222,9 @@ None yet: KalibreBench's graph measures once more devices have moved.
   and the metronome are processors of Kalibre's own…".
 - 16 December 2026: `busesChanged`, called by `setBuses` when the sets
   change (0199 layer 7, piece 5c), for the stand-in of a plug-in apart.
+- 16 December 2026: `kal::DeviceInstance` (0199 layer 7, piece 5c, step 4's
+  first part), held by `OwnProcessor`. Proved against JUCE's processor:
+  "stage 6 (0199, layer 7): Kalibre's own device type keeps a device's sets
+  of channels by JUCE's rules…" (2,316 answers under eight kinds of rule,
+  none differ; with the "next best" search broken it fails at once), "…tells
+  its listeners what JUCE's tells…" and "…plays as JUCE's processor does…".

@@ -25,6 +25,7 @@
 
 #include <juce_audio_processors/juce_audio_processors.h>
 
+#include "DeviceInstance.h"
 #include "OwnTypes.h"
 #include "Processor.h"
 #include "Plugin.h"
@@ -191,60 +192,45 @@ inline kf::audio::Parameter* kfParameterOf (juce::AudioProcessorParameter* p) no
     return nullptr;
 }
 
-class OwnProcessor : public juce::AudioPluginInstance
+class OwnProcessor : public juce::AudioPluginInstance,
+                     private DeviceInstance::Listener
 {
 public:
-    explicit OwnProcessor (std::unique_ptr<kf::audio::Processor> p)
-        : AudioPluginInstance (busesFor (p->layout())), own (std::move (p))
+    explicit OwnProcessor (std::unique_ptr<kf::audio::Processor> p) : OwnProcessor (std::make_unique<DeviceInstance> (std::move (p))) {}
+    // A device of Kalibre's own (0199 layer 7, piece 5c, step 4) shown to JUCE: its sets of
+    // channels, latency and changes are the device's, kept the same on both sides.
+    explicit OwnProcessor (std::unique_ptr<DeviceInstance> d)
+        : AudioPluginInstance (busesFor (*d)), held (std::move (d)), own (&held->get()),
+          plugin (held->asPlugin())
     {
-        tellBuses();
-        setLatencySamples (own->getLatencySamples());
-        own->latencyChanged = [this] { setLatencySamples (own->getLatencySamples()); };
-        // Its main sets set from inside it (JUCE's setPlayConfigDetails, as a LADSPA plug-in's hosting does).
-        own->channelsAsked = [this] (int ins, int outs, double rate, int block) { setPlayConfigDetails (ins, outs, rate, block); };
-        own->stateChanged = [this] (kf::audio::Processor::Changed c)
-        {
-            using C = kf::audio::Processor::Changed;
-            updateHostDisplay (c == C::all             ? ChangeDetails().withProgramChanged (true)
-                             : c == C::parameterInfo   ? ChangeDetails().withProgramChanged (true).withParameterInfoChanged (true)
-                             : c == C::parameterNames  ? ChangeDetails().withParameterInfoChanged (true)
-                                                       : ChangeDetails().withNonParameterStateChanged (true));
-        };
+        syncFromDevice();
+        setLatencySamples (held->getLatencySamples());
+        held->busesChanged = [this] { syncFromDevice(); };
+        held->addListener (this);
         if (plugin != nullptr)
         {
             pluginParameters();
-            plugin->parametersReplaced = [this] { pluginParameters(); };
+            held->parametersReplaced = [this] { pluginParameters(); };
         }
         else
             for (auto* p : own->getParameters()) addHostedParameter (std::make_unique<HeldParameter> (*p));
     }
     ~OwnProcessor() override
     {
-        own->latencyChanged = nullptr;
-        own->stateChanged = nullptr;
+        held->removeListener (this);
+        held->busesChanged = nullptr;
+        held->parametersReplaced = nullptr;
         // The stand-ins go first, while the parameters they stand for are still here.
         setHostedParameterTree ({});
     }
 
+    DeviceInstance& device() noexcept { return *held; }
     kf::audio::Processor& get() noexcept { return *own; }
     const kf::audio::Processor& get() const noexcept { return *own; }
 
     const juce::String getName() const override { return toJuce (own->getName()); }
     // A device of Kalibre's own, as the plug-in list knows it; a hosted plug-in, as it says.
-    void fillInPluginDescription (juce::PluginDescription& d) const override
-    {
-        if (plugin != nullptr) { d = toJuce (plugin->describePlugin()); return; }
-        const auto said = own->describe();
-        d.name = getName();
-        d.pluginFormatName = "Kalibre";
-        d.manufacturerName = toJuce (said.manufacturer);
-        d.fileOrIdentifier = toJuce (said.identifier);
-        d.category = toJuce (said.category);
-        d.isInstrument = said.instrument;
-        d.descriptiveName = toJuce (said.descriptiveName);
-        d.numInputChannels = own->layout().inputs;
-        d.numOutputChannels = own->layout().outputs;
-    }
+    void fillInPluginDescription (juce::PluginDescription& d) const override { d = toJuce (held->getPluginDescription()); }
 
     // A panel for each kind of device of Kalibre's own, given by the app.
     template <typename T>
@@ -262,8 +248,7 @@ public:
         // Room for its pointers and MIDI now, so a block never asks for memory.
         audio.setSize (channels, std::max (1, block));
         midi.ensureSize ((std::size_t) std::max (8192, room));   // the graph's least; it says when more is needed
-        tellBuses();
-        own->prepareToPlay (rate, block);
+        held->prepareToPlay (rate, block);
     }
     // Which of its sets of channels are on, as asked for (a sidechain routed to it).
     bool isBusesLayoutSupported (const BusesLayout& l) const override
@@ -275,12 +260,18 @@ public:
     }
     bool canApplyBusesLayout (const BusesLayout& l) const override
     {
+        if (syncing) return true;   // the device's own, already settled
         std::vector<int> in, out;
         for (const auto& s : l.inputBuses) in.push_back (s.size());
         for (const auto& s : l.outputBuses) out.push_back (s.size());
         return own->canApplyBuses (in, out);
     }
-    void processorLayoutsChanged() override { tellBuses(); }
+    // JUCE's side set (its graph, a caller still on JUCE's): the device takes it as settled.
+    void processorLayoutsChanged() override
+    {
+        if (syncing) return;
+        held->takeLayout (layoutOf (getBusesLayout()));
+    }
     // Room for a block's MIDI (the graph's, from its busiest stretch, made before it plays):
     // what it is handed and what it adds fit without asking for memory (0193, layer 5).
     void makeMidiRoom (int bytes)
@@ -289,21 +280,17 @@ public:
         midi.ensureSize ((std::size_t) std::max (8192, room));
     }
     std::size_t midiRoom() const { return midi.bytes().capacity(); }
-    void releaseResources() override { own->releaseResources(); }
-    void reset() override { own->reset(); }
+    void releaseResources() override { held->releaseResources(); }
+    void reset() override { held->reset(); }
 
     void processBlock (juce::AudioBuffer<float>& b, juce::MidiBuffer& m) override { play (b, m, false); }
     // Bypassed: a plug-in's own way, if it has one; else as any processor (as JUCE's hosting).
-    void processBlockBypassed (juce::AudioBuffer<float>& b, juce::MidiBuffer& m) override
-    {
-        if (plugin == nullptr || bypass == nullptr) { AudioPluginInstance::processBlockBypassed (b, m); return; }
-        play (b, m, true);
-    }
+    void processBlockBypassed (juce::AudioBuffer<float>& b, juce::MidiBuffer& m) override { play (b, m, true); }
     juce::AudioProcessorParameter* getBypassParameter() const override { return bypass; }
     void setNonRealtime (bool offline) noexcept override
     {
         AudioPluginInstance::setNonRealtime (offline);
-        if (plugin != nullptr) plugin->setNonRealtime (offline);
+        held->setNonRealtime (offline);
     }
 
     void play (juce::AudioBuffer<float>& b, juce::MidiBuffer& m, bool bypassed)
@@ -313,9 +300,9 @@ public:
         audio.setDataToReferTo (const_cast<float* const*> (b.getArrayOfReadPointers()), b.getNumChannels(), b.getNumSamples());
         if (wasClear) audio.clear();
         midi.setBytes (m.data.begin(), (std::size_t) m.data.size());
-        own->setPlayHead (getPlayHead() != nullptr ? &head : nullptr);
-        if (bypassed) plugin->processBlockBypassed (audio, midi);
-        else own->processBlock (audio, midi);
+        lendPlayHead();
+        if (bypassed) held->processBlockBypassed (audio, midi);
+        else held->processBlock (audio, midi);
         if (! audio.hasBeenCleared()) b.setNotClear();
         else if (! wasClear) b.clear();
         m.data.clearQuick();
@@ -328,10 +315,8 @@ public:
     void playOwn (kf::audio::Buffer<float>& b, kf::midi::Buffer& m, bool bypassed)
     {
         lendPlayHead();
-        if (! bypassed) { own->processBlock (b, m); return; }
-        if (plugin != nullptr && bypass != nullptr) { plugin->processBlockBypassed (b, m); return; }
-        for (int ch = getMainBusNumInputChannels(); ch < std::min (getTotalNumOutputChannels(), b.getNumChannels()); ++ch)
-            b.clear (ch, 0, b.getNumSamples());
+        if (bypassed) held->processBlockBypassed (b, m);
+        else held->processBlock (b, m);
     }
 
     // The device given this holder's play head, for a block played on it straight (TimedPlugin's, apart).
@@ -383,8 +368,10 @@ public:
     }
 
 private:
-    std::unique_ptr<kf::audio::Processor> own;
-    kf::plugins::Plugin* plugin = dynamic_cast<kf::plugins::Plugin*> (own.get());   // a hosted plug-in's extras
+    std::unique_ptr<DeviceInstance> held;
+    kf::audio::Processor* own;
+    kf::plugins::Plugin* plugin;   // a hosted plug-in's extras
+    bool syncing = false;   // JUCE's side being set to the device's
     juce::AudioProcessorParameter* bypass = nullptr;
     std::unique_ptr<juce::AudioProcessorParameter> bypassApart;   // its bypass when not among its parameters (an AU's)
 
@@ -458,24 +445,53 @@ private:
 
     static juce::AudioChannelSet setOf (int n)
     {
-        return n == 1 ? juce::AudioChannelSet::mono() : n == 2 ? juce::AudioChannelSet::stereo() : juce::AudioChannelSet::discreteChannels (n);
+        return n == 0 ? juce::AudioChannelSet::disabled()
+             : n == 1 ? juce::AudioChannelSet::mono() : n == 2 ? juce::AudioChannelSet::stereo() : juce::AudioChannelSet::discreteChannels (n);
     }
-    static BusesProperties busesFor (const kf::audio::Processor::Layout& l)
+    static BusesProperties busesFor (const DeviceInstance& d)
     {
         BusesProperties p;
-        if (l.inputs > 0) p = p.withInput (toJuce (l.inputName), setOf (l.inputs), l.inputOnAtFirst);
-        if (l.outputs > 0) p = p.withOutput (toJuce (l.outputName), setOf (l.outputs), l.outputOnAtFirst);
-        for (const auto& b : l.moreInputs) p = p.withInput (toJuce (b.name), setOf (b.channels), b.onAtFirst);
-        for (const auto& b : l.moreOutputs) p = p.withOutput (toJuce (b.name), setOf (b.channels), b.onAtFirst);
+        for (bool input : { true, false })
+            for (int i = 0; i < d.getBusCount (input); ++i)
+            {
+                auto* b = d.getBus (input, i);
+                p.addBus (input, toJuce (b->getName()), setOf (b->getDefaultChannels()), b->isEnabledByDefault());
+            }
         return p;
     }
-    // Its sets' channels now (0 for one turned off), told to it.
-    void tellBuses()
+    static DeviceInstance::Layout layoutOf (const BusesLayout& l)
     {
-        std::vector<int> in, out;
-        for (int i = 0; i < getBusCount (true); ++i) in.push_back (getChannelCountOfBus (true, i));
-        for (int i = 0; i < getBusCount (false); ++i) out.push_back (getChannelCountOfBus (false, i));
-        own->setBuses (std::move (in), std::move (out));
+        DeviceInstance::Layout d;
+        for (auto& s : l.inputBuses) d.inputs.push_back (s.size());
+        for (auto& s : l.outputBuses) d.outputs.push_back (s.size());
+        return d;
+    }
+    // JUCE's sets made the device's (each the same set it had, if it has as many channels).
+    void syncFromDevice()
+    {
+        const auto want = held->getBusesLayout();
+        if (layoutOf (getBusesLayout()) == want) return;
+        BusesLayout l = getBusesLayout();
+        for (int i = 0; i < l.inputBuses.size(); ++i)
+            if (l.inputBuses[i].size() != want.inputs[(size_t) i])
+                l.inputBuses.getReference (i) = want.inputs[(size_t) i] > 0 && getBus (true, i)->getLastEnabledLayout().size() == want.inputs[(size_t) i]
+                                                    ? getBus (true, i)->getLastEnabledLayout() : setOf (want.inputs[(size_t) i]);
+        for (int i = 0; i < l.outputBuses.size(); ++i)
+            if (l.outputBuses[i].size() != want.outputs[(size_t) i])
+                l.outputBuses.getReference (i) = want.outputs[(size_t) i] > 0 && getBus (false, i)->getLastEnabledLayout().size() == want.outputs[(size_t) i]
+                                                     ? getBus (false, i)->getLastEnabledLayout() : setOf (want.outputs[(size_t) i]);
+        syncing = true;
+        setBusesLayout (l);
+        syncing = false;
+    }
+    // The device's changes, told to JUCE's listeners (its parameters' come through their stand-ins).
+    void audioProcessorParameterChanged (DeviceInstance*, int, float) override {}
+    void audioProcessorChanged (DeviceInstance*, const DeviceInstance::ChangeDetails& d) override
+    {
+        if (d.latencyChanged) { setLatencySamples (held->getLatencySamples()); return; }
+        updateHostDisplay (ChangeDetails().withProgramChanged (d.programChanged)
+                                          .withParameterInfoChanged (d.parameterInfoChanged)
+                                          .withNonParameterStateChanged (d.nonParameterStateChanged));
     }
 };
 
