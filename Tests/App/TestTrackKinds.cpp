@@ -159,16 +159,16 @@ TEST ("versions: each plays its own plug-ins; the others are unloaded, and come 
     const Id v1 = p.track (t)->versions[0].id, v2 = p.track (t)->versions[1].id;
 
     engine.sync (p, 0, folder());
-    auto* second = engine.instance (fx);
+    auto* second = engine.deviceInstance (fx);
     CHECK (second != nullptr);
     CHECK (engine.stateOf (fx, v1).empty());   // version 1's isn't loaded (0103)
     edit::selectVersion (p, t, 0);
     engine.sync (p, 0, folder());
-    auto* first = engine.instance (fx);
+    auto* first = engine.deviceInstance (fx);
     CHECK (first != nullptr && first != second);
     edit::selectVersion (p, t, 1);
     engine.sync (p, 0, folder());
-    CHECK (engine.instance (fx) != nullptr);
+    CHECK (engine.deviceInstance (fx) != nullptr);
     CHECK (engine.stateOf (fx, v1).empty());   // version 1's let go again
     (void) v2;
 
@@ -529,10 +529,10 @@ TEST ("versions: a version not playing keeps its plug-ins' settings, not the plu
     c.refresh();
     auto setting = [&]() -> float
     {
-        auto* inst = engine.instance (synth);
+        auto* inst = engine.deviceInstance (synth);
         return inst ? inst->getParameters()[3]->getValue() : -1.0f;   // Osc 2 Fine, a knob that goes smoothly
     };
-    auto set = [&] (float v) { if (auto* inst = engine.instance (synth)) inst->getParameters()[3]->setValueNotifyingHost (v); };
+    auto set = [&] (float v) { if (auto* inst = engine.deviceInstance (synth)) inst->getParameters()[3]->setValueNotifyingHost (v); };
     set (0.73f);
     const float first = setting();
     c.newVersion (t);   // version 2, chosen, a copy
@@ -579,21 +579,21 @@ TEST ("song versions: the one not playing has no plug-ins loaded and no audio in
     };
     auto setting = [&]() -> float
     {
-        auto* inst = engine.instance (synth);
+        auto* inst = engine.deviceInstance (synth);
         return inst ? inst->getParameters()[3]->getValue() : -1.0f;
     };
-    auto set = [&] (float v) { if (auto* inst = engine.instance (synth)) inst->getParameters()[3]->setValueNotifyingHost (v); };
+    auto set = [&] (float v) { if (auto* inst = engine.deviceInstance (synth)) inst->getParameters()[3]->setValueNotifyingHost (v); };
     CHECK (waitForAudio());
     CHECK_EQ (engine.loadedPlugins(), 2);
     set (0.73f);
     const float first = setting();
 
     // Version 2: a copy, chosen. Nothing loads again to make it.
-    auto* before = engine.instance (synth);
+    auto* before = engine.deviceInstance (synth);
     c.newSongVersion();
     CHECK_EQ (c.project.songVersions(), 2);
     CHECK_EQ (c.project.songVersion, 1);
-    CHECK (engine.instance (synth) == before);
+    CHECK (engine.deviceInstance (synth) == before);
     // Version 2 without the drums and the pad: their plug-in and audio let go of.
     c.apply ("Delete", [&] (Project& p) { edit::removeTrack (p, drums); edit::removeTrack (p, pad); });
     CHECK_EQ (engine.loadedPlugins(), 1);
@@ -1186,7 +1186,7 @@ TEST ("engine: a plug-in taken out is deleted only once nothing else holds it an
     const bool held = false;   // Kalibre's own graph, the only one (0199 layer 7, piece 5c)
     edit::removeDevice (p, a);
     engine.sync (p, 0, folder());
-    CHECK (engine.instance (a) == nullptr);
+    CHECK (engine.deviceInstance (a) == nullptr);
     CHECK_EQ (engine.waitingToGo(), before + 1);
     engine.letGoOfOld (later());
     CHECK_EQ (engine.waitingToGo(), before + (held ? 1 : 0));
@@ -1197,7 +1197,7 @@ TEST ("engine: a plug-in taken out is deleted only once nothing else holds it an
     CHECK_EQ (engine.waitingToGo(), before);
 
     // Taken out with its window open: kept until the window is closed.
-    auto* inst = engine.instance (b);
+    auto* inst = engine.deviceInstance (b);
     CHECK (inst != nullptr);
     if (! inst) return;
     testing::Shown window (testing::openWindow (*inst));
@@ -1233,7 +1233,7 @@ TEST ("rack: on the Mac a plug-in's window waits until its panel is in a window 
         c.apply ("Add", [t] (Project& p) { edit::addDevice (p, t, synthRef(), DeviceRole::Instrument); });
         MessageManager::getInstance()->runDispatchLoopUntil (50);
         const Id dev = c.project.track (t)->devices.front().id;
-        auto* inst = engine.instance (dev);
+        auto* inst = engine.deviceInstance (dev);
         CHECK (inst != nullptr);
         if (inst)
         {
@@ -2338,7 +2338,7 @@ TEST ("dawproject: several files' tracks imported at once, one undo step, turned
         for (auto& d : t.devices)
         {
             (d.active ? on : off) += 1;
-            CHECK (engine.instance (d.id) == nullptr);   // turned off: nothing loaded
+            CHECK (engine.deviceInstance (d.id) == nullptr);   // turned off: nothing loaded
         }
     }
     CHECK (off >= 5);   // every instrument, and the gains if they came through
@@ -2360,7 +2360,7 @@ TEST ("dawproject: several files' tracks imported at once, one undo step, turned
         for (auto& d : c.project.track (id)->devices)
         {
             CHECK_EQ (d.active, chosen);
-            CHECK_EQ (engine.instance (d.id) != nullptr, chosen);
+            CHECK_EQ (engine.deviceInstance (d.id) != nullptr, chosen);
         }
     }
     CHECK (! c.chosenHavePlugins (false));
@@ -2380,7 +2380,7 @@ TEST ("dawproject: several files' tracks imported at once, one undo step, turned
         if (t.id == piano) continue;
         CHECK (c.parked.count (t.id) == 1);
         for (auto& d : t.devices)
-            if (d.role == DeviceRole::Instrument) { CHECK (d.active); CHECK (engine.instance (d.id) == nullptr); }
+            if (d.role == DeviceRole::Instrument) { CHECK (d.active); CHECK (engine.deviceInstance (d.id) == nullptr); }
     }
     c.setAdaptiveLoading (false);
 }
@@ -2459,7 +2459,7 @@ TEST ("note splitter: a chord's notes, top to bottom, into four tracks' MIDI inp
     }
     // Its panel: an output each, top note first; fewer and more, one undo step each;
     // New Tracks makes a track for each output without one.
-    auto* splitter = kfOf<NoteSplitterProcessor> (engine.instance (dev));
+    auto* splitter = kfOf<NoteSplitterProcessor> (engine.deviceInstance (dev));
     CHECK (splitter != nullptr);
     if (! splitter) return;
     CHECK_EQ (NoteSplitterEditor::noteName (0, 4), String ("Top note"));
@@ -3055,7 +3055,7 @@ TEST ("x/y morph: taken out of the song, its corners' windows close at once (011
     c.refresh();
     Id dev = 0;
     c.apply ("Add", [&] (Project& p) { dev = edit::addDevice (p, t, morphRef(), DeviceRole::Instrument); });
-    auto* morph = kfOf<MorphProcessor> (engine.instance (dev));
+    auto* morph = kfOf<MorphProcessor> (engine.deviceInstance (dev));
     CHECK (morph != nullptr);
     if (! morph) return;
     kf::String error;
@@ -3064,7 +3064,7 @@ TEST ("x/y morph: taken out of the song, its corners' windows close at once (011
     CHECK (morph->cornerWindowOpen (0));
     auto* window = morph->cornerWindow (0);   // kept a while once closed (0115)
     c.apply ("Remove", [&] (Project& p) { edit::removeDevice (p, dev); });
-    CHECK (engine.instance (dev) == nullptr);
+    CHECK (engine.deviceInstance (dev) == nullptr);
     // Closed at once: nothing shown, and its plug-in's window gone (the window itself waits, 0115).
     CHECK (window == nullptr || (! window->isVisible() && window->getContentComponent() == nullptr));
 }
@@ -3088,7 +3088,7 @@ TEST ("windows: a plug-in's own window closed is emptied and hidden at once, and
         MessageManager::getInstance()->runDispatchLoopUntil (50);
         const size_t before = editors::Retired::waiting();
         rack->float_ (dev);
-        auto* inst = engine.instance (dev);
+        auto* inst = engine.deviceInstance (dev);
         CHECK (inst != nullptr && testing::activeWindow (*inst) != nullptr);
         auto* window = rack->floatingWindow (dev);   // Kalibre's own (0197 layer 7)
         CHECK (window != nullptr);
@@ -3176,7 +3176,7 @@ TEST ("sampler: a sound dragged from the browser onto Kalibre Sampler in the rac
     Id dev = 0;
     c.apply ("Add", [&] (Project& p) { dev = edit::addDevice (p, t, samplerRef(), DeviceRole::Instrument); });
     MessageManager::getInstance()->runDispatchLoopUntil (50);
-    auto* sampler = kfOf<KalibreSampler> (engine.instance (dev));
+    auto* sampler = kfOf<KalibreSampler> (engine.deviceInstance (dev));
     CHECK (sampler != nullptr);
     if (! sampler) return;
     // The device's panel: the drop target Kalibre's drag finds when the window itself is out of its reach.
@@ -3258,7 +3258,7 @@ TEST ("rack (0197, layer 2): the rack, its panels and their buttons are Kalibre'
     CHECK_EQ (others, 0);
 
     // A sound dropped through Kalibre's own drop, over the sampler's window in its panel: loaded.
-    auto* sound = kfOf<KalibreSampler> (engine.instance (sampler));
+    auto* sound = kfOf<KalibreSampler> (engine.deviceInstance (sampler));
     auto* panel = dynamic_cast<kf::ui::DropTarget*> (rack->panelOf (sampler));
     CHECK (sound != nullptr);
     if (sound == nullptr || panel == nullptr) return;

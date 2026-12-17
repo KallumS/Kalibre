@@ -46,7 +46,8 @@ class Host
 {
 public:
     virtual ~Host() = default;
-    static std::unique_ptr<Host> open (juce::AudioPluginInstance&, wire::Window&);
+    static std::unique_ptr<Host> open (DeviceInstance&, wire::Window&);            // Kalibre's own device
+    static std::unique_ptr<Host> open (juce::AudioPluginInstance&, wire::Window&); // JUCE's hosting, when a test asked
     virtual void writeOpened (kf::OutputStream&) = 0;                       // its size and limits
     virtual void resize (int width, int height, kf::OutputStream& answer) = 0; // the size it took
     virtual void scale (float, kf::OutputStream& answer) = 0;

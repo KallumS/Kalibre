@@ -11,6 +11,10 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
 
 ## 17 December 2026
 
+- For whoever works on Kalibre: Kalibre's own channel set (`kf::audio::ChannelSet`, which speakers a plug-in's channels are for, and the Mac's speaker layouts), ported from JUCE's and compared with it answer for answer; the Audio Unit and VST3 hosts use it. A plug-in apart's helper plays Kalibre's own device rather than JUCE's view of it (0199 layer 7, piece 5c, step 5, parts 4b and 4c). Nothing on screen or in the sound changes.
+
+- For whoever works on Kalibre: the engine hands out its devices only as Kalibre's own (0199 layer 7, piece 5c, step 5, part 4a): JUCE's view of a device is gone from the app's lookups, a JSFX's print to the song, a Lua tool's block and the helpers that look inside them. Nothing on screen or in the sound changes.
+
 - For whoever works on Kalibre: a device prepared to play no longer takes the sample rate from that (0199 layer 7, piece 5c), as JUCE's processor didn't: the graph sets it first, so an LV2 plug-in's window is told the rate JUCE's hosting told it. A plug-in apart's helper asks the device, not JUCE's view of it, whether it has a window, which the device windows of Kalibre's own had broken before they were committed. Found by the tests, each with a test that failed first.
 
 - For whoever works on Kalibre: ARA (Melodyne and other plug-ins that edit audio in place) starts from the device itself (0199 layer 7, piece 5c, step 5, part 3): a plug-in Kalibre hosts joins through its own ARA support, not JUCE's view of it. The ARA tests, which compare it with JUCE's hosting to the sample, go through the new way. Nothing the musician sees changes.

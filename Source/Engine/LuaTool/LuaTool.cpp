@@ -26,7 +26,7 @@ namespace kal
 {
 using namespace juce;
 
-std::function<bool (AudioPluginInstance&, const ToolBlock&)> insertToolBlock;
+std::function<bool (DeviceInstance&, const ToolBlock&)> insertToolBlock;
 
 LuaToolSpec& battlePassSpec()
 {
@@ -71,33 +71,33 @@ std::unique_ptr<DeviceInstance> makeLuaTool (const PluginRef& ref)
         auto tool = std::make_unique<tools::ToolProcessor> (s);
         auto* inner = tool.get();
         auto hosted = std::make_unique<DeviceInstance> (std::move (tool));
-        inner->owner = &hosted->juceFace();
+        inner->owner = hosted.get();
         return hosted;
     }
     return nullptr;
 }
 
 template <typename P>
-static P* toolOf (AudioPluginInstance& instance)
+static P* toolOf (DeviceInstance& instance)
 {
     return kfOf<P> (&instance);
 }
 
-juce::String luaToolError (AudioPluginInstance& instance)
+juce::String luaToolError (DeviceInstance& instance)
 {
     if (auto* t = toolOf<tools::ToolProcessor> (instance)) return t->session() ? toJuce (t->session()->error()) : juce::String ("no session");
     if (auto* t = toolOf<tools::GfxProcessor> (instance)) return t->session() ? toJuce (t->session()->error()) : juce::String ("no session");
     return "not a tool";
 }
 
-juce::String luaToolRun (AudioPluginInstance& instance, const juce::String& lua)
+juce::String luaToolRun (DeviceInstance& instance, const juce::String& lua)
 {
     if (auto* t = toolOf<tools::ToolProcessor> (instance); t && t->session()) return toJuce (t->session()->run (own (lua)));
     if (auto* t = toolOf<tools::GfxProcessor> (instance); t && t->session()) return toJuce (t->session()->run (own (lua)));
     return "not a tool";
 }
 
-int luaToolFrames (AudioPluginInstance& instance)
+int luaToolFrames (DeviceInstance& instance)
 {
     if (auto* t = toolOf<tools::ToolProcessor> (instance); t && t->session()) return t->session()->framesRun;
     return 0;

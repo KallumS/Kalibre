@@ -46,7 +46,7 @@ public:
     ~ToolProcessor() override;
 
     const LuaToolSpec& spec;
-    juce::AudioPluginInstance* owner = nullptr;   // the device holding this one (OwnProcessor)
+    DeviceInstance* owner = nullptr;   // the device holding this one
 
     void prepareToPlay (double rate, int) override { sampleRate = rate; out.ensureSize (8192); }
     void processBlock (kf::audio::Buffer<float>&, kf::midi::Buffer&) override;

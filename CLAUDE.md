@@ -135,7 +135,9 @@ December piece 5c's steps 1 to 4 (every device Kalibre's own
 answers kept as files in `Tests/App/References/graph/`) and step 5's
 parts 1 to 3 (the app's sound in Kalibre's own buffers; every device's
 window Kalibre's own `kal::DevicePanel`, proved against JUCE's editor, the
-rack's strip for a device now `RackPanel`; ARA started from the device);
+rack's strip for a device now `RackPanel`; ARA started from the device),
+and part 4's 4a to 4c (the app asks the device; Kalibre's own channel set,
+`kf::audio::ChannelSet`; a plug-in apart's helper plays the device);
 the session record's "Left, in order" says what's next.
 Build 890's Mac menu bar held only the Kalibre menu (fixed, ee5b3ca; a
 fixed app of 890's code is in `../Kalibre-890-menus`, removed once the

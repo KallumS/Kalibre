@@ -232,7 +232,7 @@ public:
     }
 
     ysfx_t* effect() const { return fx; }
-    AudioPluginInstance* holder = nullptr;   // what holds it for JUCE (OwnProcessor), set by makeJsfx
+    DeviceInstance* holder = nullptr;   // the device holding it, set by makeJsfx
     const kf::String& loadError() const { return error; }
     // Where it is, as REAPER's get_host_placement says (decision 0153): its track, from 0
     // (-1 the master), and its place in the track's chain. Set by the engine on each sync.
@@ -794,7 +794,7 @@ double placementOf (void* fx, double* chain, double* flags)
 const bool placementHooked = (kalibre_get_host_placement = &placementOf, true);
 } // namespace
 
-void setJsfxPlacement (AudioPluginInstance& p, int track, int chain)
+void setJsfxPlacement (DeviceInstance& p, int track, int chain)
 {
     kf::ignoreUnused (placementHooked);
     if (auto* j = kfOf<JsfxProcessor> (&p))
@@ -804,13 +804,13 @@ void setJsfxPlacement (AudioPluginInstance& p, int track, int chain)
     }
 }
 
-String jsfxLoadError (AudioPluginInstance& p)
+String jsfxLoadError (DeviceInstance& p)
 {
     auto* j = kfOf<JsfxProcessor> (&p);
     return j != nullptr ? toJuce (j->loadError()) : String();
 }
 
-int jsfxPlacement (AudioPluginInstance& p)
+int jsfxPlacement (DeviceInstance& p)
 {
     auto* j = kfOf<JsfxProcessor> (&p);
     return j != nullptr ? j->placeTrack.load() : -100;
@@ -850,7 +850,7 @@ bool setJsfxSlider (kf::audio::Parameter& p, double value)
     return true;
 }
 
-double jsfxVariable (AudioPluginInstance& p, const char* name)
+double jsfxVariable (DeviceInstance& p, const char* name)
 {
     auto* j = kfOf<JsfxProcessor> (&p);
     if (! j || ! j->effect()) return 0.0;
@@ -859,13 +859,13 @@ double jsfxVariable (AudioPluginInstance& p, const char* name)
     return v != nullptr ? (double) *v : 0.0;
 }
 
-double jsfxMemory (AudioPluginInstance& p, unsigned int address)
+double jsfxMemory (DeviceInstance& p, unsigned int address)
 {
     auto* j = kfOf<JsfxProcessor> (&p);
     return j && j->effect() ? (double) ysfx_read_vmem_single (j->effect(), address) : 0.0;
 }
 
-String jsfxIdOf (AudioPluginInstance& p)
+String jsfxIdOf (DeviceInstance& p)
 {
     if (auto* j = kfOf<JsfxProcessor> (&p)) return j->specification().id;
     return {};
@@ -881,7 +881,7 @@ std::unique_ptr<DeviceInstance> makeJsfx (const PluginRef& ref)
             auto j = std::make_unique<JsfxProcessor> (s);
             auto* raw = j.get();
             auto held = std::make_unique<DeviceInstance> (std::move (j));
-            raw->holder = &held->juceFace();
+            raw->holder = held.get();
             return held;
         }
     return nullptr;

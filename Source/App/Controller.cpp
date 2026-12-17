@@ -48,8 +48,8 @@ Controller::Controller (Engine& e) : engine (e)
     engine.onTouched = [this] (const Engine::Touch& t) { touched (t); };
     engine.onMessage = [this] (const kf::String& m) { say (m, true); };
     PluginApart::onGone = [this] (PluginApart& p) { pluginStopped (engine.deviceOf (&p), p.getName(), p.whyGone()); };
-    insertToolBlock = [this] (AudioPluginInstance& from, const ToolBlock& b) { return placeToolBlock (from, b); };
-    setJsfxExportHandler ([this] (AudioPluginInstance& from, const kf::audio::Buffer<float>& audio, double rate) { printFromDevice (from, audio, rate); });
+    insertToolBlock = [this] (DeviceInstance& from, const ToolBlock& b) { return placeToolBlock (from, b); };
+    setJsfxExportHandler ([this] (DeviceInstance& from, const kf::audio::Buffer<float>& audio, double rate) { printFromDevice (from, audio, rate); });
     engine.cache.onReady = [this] { syncEngine(); sendChangeMessage(); };
     // Kalibre Drums (0105): each edit in its window one undo step; its Random Samples from the Sounds tab.
     DrumMachine::edit = [this] (DrumMachine& dm, const kf::String& label, std::function<void()> change)
@@ -349,7 +349,7 @@ void Controller::reloadChangedStates (const std::map<Id, int>& was)
         {
             auto it = was.find (d.id);
             if (it == was.end() || it->second == d.stateVersion || d.state.empty()) continue;
-            if (auto* inst = engine.instance (d.id))
+            if (auto* inst = engine.deviceInstance (d.id))
             {
                 std::string bytes;
                 const Engine::QuietTouches quiet (engine);   // not a hand (0133)
@@ -473,7 +473,7 @@ void Controller::loadPluginsAgain()
     std::vector<Again> again;
     for (auto id : stoppedPlugins)
     {
-        auto* stand = kfOf<PluginApart> (engine.instance (id));
+        auto* stand = kfOf<PluginApart> (engine.deviceInstance (id));
         if (stand == nullptr || ! stand->hasGone()) continue;   // gone from the song, or loaded again since
         if (auto* d = project.device (id))
         {
@@ -490,7 +490,7 @@ void Controller::loadPluginsAgain()
     kf::String failed;
     for (auto& a : again)
     {
-        auto* inst = engine.instance (a.device);
+        auto* inst = engine.deviceInstance (a.device);
         auto* stand = kfOf<PluginApart> (inst);
         if (inst == nullptr || (stand != nullptr && stand->hasGone()))
         {
@@ -1542,13 +1542,13 @@ void Controller::setKeepActivityLog (bool on)
 // A device's sound printed into the song (Transient Shuffler's Print, 0094):
 // a 32-bit float WAV in the song's Audio folder, as a clip at the cursor on a
 // new track under the device's own, one undo step.
-bool Controller::printFromDevice (AudioPluginInstance& from, const kf::audio::Buffer<float>& audio, double rate)
+bool Controller::printFromDevice (DeviceInstance& from, const kf::audio::Buffer<float>& audio, double rate)
 {
     Id track = 0;
     kf::String deviceName;
     for (auto& t : project.tracks)
         for (auto& d : t.devices)
-            if (engine.instance (d.id) == &from) { track = t.id; deviceName = kf::String (d.plugin.name); }
+            if (engine.deviceInstance (d.id) == &from) { track = t.id; deviceName = kf::String (d.plugin.name); }
     const auto* owner = project.track (track);
     if (! owner || audio.getNumSamples() == 0 || rate <= 0) { say ("The printed sound couldn't be put in the song: its device wasn't found.", true); return false; }
     const kf::String name = kf::String (owner->name) + " " + deviceName;
@@ -2345,22 +2345,13 @@ void Controller::chooseVersion (const std::vector<Id>& ids, int index)
              + ", so " + (missing.size() == 1 ? "it stays" : "they stay") + " as " + (missing.size() == 1 ? "it is." : "they are."));
 }
 
-Id Controller::deviceOf (const AudioProcessor* p) const
-{
-    if (p == nullptr) return 0;
-    auto in = [&] (const Track& t) -> Id { for (auto& d : t.devices) if (engine.instance (d.id) == p) return d.id; return 0; };
-    for (auto& t : project.tracks) if (auto id = in (t)) return id;
-    for (auto& t : project.cue) if (auto id = in (t)) return id;
-    return in (project.master);
-}
-
 Id Controller::deviceOf (const kf::audio::Processor* p) const
 {
     if (p == nullptr) return 0;
     auto in = [&] (const Track& t) -> Id
     {
         for (auto& d : t.devices)
-            if (auto* held = dynamic_cast<OwnProcessor*> (engine.instance (d.id)); held != nullptr && &held->get() == p) return d.id;
+            if (auto* held = engine.deviceInstance (d.id); held != nullptr && &held->get() == p) return d.id;
         return 0;
     };
     for (auto& t : project.tracks) if (auto id = in (t)) return id;
@@ -2375,9 +2366,9 @@ std::optional<drumkit::Kit> Controller::drumKitOn (Id track) const
     for (auto& d : t->devices)
         if (d.active)
         {
-            if (auto* dm = kfOf<DrumMachine> (engine.instance (d.id))) return dm->kit();
+            if (auto* dm = kfOf<DrumMachine> (engine.deviceInstance (d.id))) return dm->kit();
             // Drum Pads (0128): its pads that have a sound, lowest first.
-            if (auto* dp = kfOf<DrumPadsProcessor> (engine.instance (d.id)))
+            if (auto* dp = kfOf<DrumPadsProcessor> (engine.deviceInstance (d.id)))
                 if (const auto pads = drumpads::sounding (dp->kit()); ! pads.empty()) return drumpads::asDrumKit (dp->kit(), pads);
         }
     return std::nullopt;
@@ -2388,7 +2379,7 @@ std::optional<drumkit::Kit> Controller::drumKitOn (Id track) const
 Id Controller::dropDrumPattern (const kf::audio::Processor* from, Id track, Tick at)
 {
     const Id dev = deviceOf (from);
-    auto* dm = kfOf<DrumMachine> (engine.instance (dev));
+    auto* dm = kfOf<DrumMachine> (engine.deviceInstance (dev));
     if (! dm) return 0;
     Track* owner = nullptr;
     project.device (dev, &owner);
@@ -2623,7 +2614,7 @@ void Controller::addPlugin (Id track, const kf::plugins::Description& d, std::op
     }
     Id made = 0;
     apply ("Add " + d.name, [&] (Project& p) { made = edit::addDevice (p, track, ref, role, position); });
-    if (made && ! engine.instance (made))
+    if (made && ! engine.deviceInstance (made))
         say (d.name + " couldn't be loaded.", true);
     else if (made && role == DeviceRole::Instrument) { applyLibrarySettings (track); followSine (true, track); }   // its library's settings (0164), SINE's map (0182)
     zoneTab = ZoneTab::Devices;
@@ -2651,7 +2642,7 @@ Id Controller::addPluginOnNewTrack (const kf::plugins::Description& d, const kf:
     // made with the track before it chosen, which left the new one waiting (Build 489).
     selectedTracks = { track };
     focusOn (track);
-    if (made && ! engine.instance (made)) say (d.name + " couldn't be loaded.", true);
+    if (made && ! engine.deviceInstance (made)) say (d.name + " couldn't be loaded.", true);
     else if (made && role == DeviceRole::Instrument) { applyLibrarySettings (track, true, ! also); followSine (true, track); }   // its library's settings (0164), SINE's map (0182)
     zoneTab = ZoneTab::Devices;
     sendChangeMessage();
@@ -2674,12 +2665,12 @@ kf::File Controller::pluginFile (const kf::plugins::Description& d)
 // A Lua tool's block, into the song (decision 0068): one part on the
 // device's own track at the playhead; several, a new track each under it,
 // named for its instrument. One undo step either way.
-bool Controller::placeToolBlock (AudioPluginInstance& from, const ToolBlock& b)
+bool Controller::placeToolBlock (DeviceInstance& from, const ToolBlock& b)
 {
     Id track = 0;
     for (auto& t : project.tracks)
         for (auto& d : t.devices)
-            if (engine.instance (d.id) == &from) track = t.id;
+            if (engine.deviceInstance (d.id) == &from) track = t.id;
     if (track == 0 || b.parts.empty()) return false;
 
     const Tick at = playhead();
@@ -2792,7 +2783,7 @@ void Controller::setDeviceActive (Id device, bool active)
 {
     const auto state = active ? std::string() : engine.stateOf (device);
     // Its delay stays where it was (0086), so switching it off doesn't pull its track early.
-    auto* inst = active ? nullptr : engine.instance (device);
+    auto* inst = active ? nullptr : engine.deviceInstance (device);
     const int latency = inst ? inst->getLatencySamples() : 0;
     const double rate = engine.sampleRate();
     apply (active ? "Activate Plug-in" : "Deactivate Plug-in", [=] (Project& p) { edit::setDeviceActive (p, device, active, state, latency, rate); });
@@ -2810,7 +2801,7 @@ void Controller::setChosenPluginsActive (bool active)
             for (auto& d : t->devices)
             {
                 if (d.active == active || edit::isFixed (*t, d)) continue;
-                auto* inst = active ? nullptr : engine.instance (d.id);
+                auto* inst = active ? nullptr : engine.deviceInstance (d.id);
                 changes.push_back ({ d.id, active ? std::string() : engine.stateOf (d.id), inst ? inst->getLatencySamples() : 0 });
             }
     if (changes.empty())

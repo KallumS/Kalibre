@@ -476,13 +476,6 @@ Id Engine::deviceOf (const kf::audio::Processor* p) const
     return 0;
 }
 
-Id Engine::deviceIdOf (AudioProcessor* p) const
-{
-    for (auto& [id, node] : deviceNodes)
-        if (node && pluginOf (node) == p) return id;
-    return 0;
-}
-
 Id Engine::deviceIdOf (const DeviceInstance* d) const
 {
     for (auto& [id, node] : deviceNodes)
@@ -638,13 +631,6 @@ void Engine::timerCallback()
 }
 
 //==============================================================================
-// JUCE's face for a device, for what still needs it (its window, ARA) until step 5.
-AudioPluginInstance* Engine::pluginOf (const Node::Ptr& node)
-{
-    auto* d = deviceInstanceOf (node);
-    return d != nullptr ? &d->juceFace() : nullptr;
-}
-
 DeviceInstance* Engine::deviceInstanceOf (const Node::Ptr& node)
 {
     if (! node) return nullptr;
@@ -664,12 +650,6 @@ DeviceInstance* Engine::deviceInstance (Id device) const
 {
     auto it = deviceNodes.find (device);
     return it == deviceNodes.end() ? nullptr : deviceInstanceOf (it->second);
-}
-
-AudioPluginInstance* Engine::instance (Id device) const
-{
-    auto it = deviceNodes.find (device);
-    return it == deviceNodes.end() ? nullptr : pluginOf (it->second);
 }
 
 void Engine::measureLoad()
@@ -757,12 +737,11 @@ bool Engine::playedByAra (Id track) const { return araTracks.count (track) > 0; 
 std::string Engine::stateOf (Id device, Id version) const
 {
     auto it = allDevices.find ({ version, device });
-    auto* inst = it == allDevices.end() ? nullptr : pluginOf (it->second);
+    auto* inst = it == allDevices.end() ? nullptr : deviceInstanceOf (it->second);
     if (! inst) return {};
-    MemoryBlock m;
-    inst->getStateInformation (m);
-    if (m.isEmpty()) return {};   // nothing to keep: what the song has stays (a plug-in whose helper had gone, 0192)
-    return kf::base64::blockToText (m.getData(), m.getSize());
+    const auto m = inst->getStateInformation();
+    if (m.empty()) return {};   // nothing to keep: what the song has stays (a plug-in whose helper had gone, 0192)
+    return kf::base64::blockToText (m.data(), m.size());
 }
 
 void Engine::remake (Id device)
@@ -773,12 +752,11 @@ void Engine::remake (Id device)
 
 std::string Engine::stateOf (Id device) const
 {
-    auto* p = instance (device);
+    auto* p = deviceInstance (device);
     if (! p) return {};
-    MemoryBlock m;
-    p->getStateInformation (m);
-    if (m.isEmpty()) return {};   // nothing to keep: what the song has stays (a plug-in whose helper had gone, 0192)
-    return kf::base64::blockToText (m.getData(), m.getSize());
+    const auto m = p->getStateInformation();
+    if (m.empty()) return {};   // nothing to keep: what the song has stays (a plug-in whose helper had gone, 0192)
+    return kf::base64::blockToText (m.data(), m.size());
 }
 
 // A plug-in with a second input (a sidechain) gets it switched on, stereo if
@@ -797,7 +775,7 @@ bool Engine::enableSidechain (DeviceInstance& p)
 
 int Engine::sidechainChannels (Id device) const
 {
-    auto* p = instance (device);
+    auto* p = deviceInstance (device);
     if (! p || p->getBusCount (true) < 2) return 0;
     if (auto* bus = p->getBus (true, 1)) return bus->isEnabled() ? bus->getNumberOfChannels() : 0;
     return 0;
@@ -1258,7 +1236,7 @@ void Engine::sync (const Project& project, Id live, const kf::File& folder)
         int chain = 0;
         for (auto& d : t->devices)
         {
-            if (auto* inst = instance (d.id)) setJsfxPlacement (*inst, index, chain);
+            if (auto* inst = deviceInstance (d.id)) setJsfxPlacement (*inst, index, chain);
             ++chain;
         }
     }

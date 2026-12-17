@@ -39,6 +39,7 @@ std::unique_ptr<DeviceInstance> create (const kf::plugins::Description&, double 
                                                    kf::String& error);
 // True for an instance made by create().
 bool isOwn (const juce::AudioPluginInstance&);
+bool isOwn (DeviceInstance&);   // a device played by Kalibre's own hosting of this format
 
 // Finding them, as JUCE's: the .so files in LADSPA_PATH, ~/.ladspa,
 // /usr/local/lib/ladspa and /usr/lib/ladspa, each library's plug-ins described.

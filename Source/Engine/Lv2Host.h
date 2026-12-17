@@ -52,4 +52,5 @@ std::unique_ptr<DeviceInstance> create (std::shared_ptr<World>, const kf::plugin
                                                    int blockSize, kf::String& error);
 // True for an instance made by create().
 bool isOwn (const juce::AudioPluginInstance&);
+bool isOwn (DeviceInstance&);   // a device played by Kalibre's own hosting of this format
 } // namespace kal::lv2

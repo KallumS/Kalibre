@@ -313,7 +313,7 @@ public:
     // The tempo an audio file was made at: from its name ("Drums 96bpm") or its ACID chunk; 0 when unknown.
     static double tempoOfAudioFile (const kf::File&);
     // A device's printed sound (a JSFX's export_buffer_to_project) on a new track under its own.
-    bool printFromDevice (juce::AudioPluginInstance&, const kf::audio::Buffer<float>&, double sampleRate);
+    bool printFromDevice (DeviceInstance&, const kf::audio::Buffer<float>&, double sampleRate);
     bool importVideo (const kf::File&, Tick at);           // the picture, and its sound on a track (decision 0046)
     bool exportMidi (const kf::File&);
     // MusicXML (decision 0057): the chosen tracks (or every track with MIDI) out;
@@ -379,7 +379,6 @@ public:
     // Choosing one is an undo step; it plays on from where it was if it was playing.
     void newSongVersion();
     // Kalibre Drums (0105): the device a plug-in instance is, and its pattern dropped on a track at a tick.
-    Id deviceOf (const juce::AudioProcessor*) const;
     Id deviceOf (const kf::audio::Processor*) const;   // a device of Kalibre's own, as it knows itself
     Id dropDrumPattern (const kf::audio::Processor* drums, Id track, Tick at);   // the drums themselves (stage 6)
     // The kit of the track's Kalibre Drums, or its Drum Pads' pads with sounds, if it plays one: the drum grid's rows (0105, 0128).
@@ -468,7 +467,7 @@ public:
     void setSplitterOutputs (Id device, int count);
     void setSplitterTarget (Id device, int output, Id track);
     void makeSplitterTracks (Id device);
-    bool placeToolBlock (juce::AudioPluginInstance& from, const struct ToolBlock&);   // decision 0068
+    bool placeToolBlock (DeviceInstance& from, const struct ToolBlock&);   // decision 0068
     void setDeviceActive (Id device, bool);
     // Every plug-in on the chosen tracks switched on or off (0188), one undo step; their settings kept.
     void setChosenPluginsActive (bool);

@@ -39,7 +39,7 @@ bool soundsLikeDrums (const kf::String& text)
 int dropUnloaded (Project& p, Engine& engine, const std::set<Id>& added)
 {
     std::vector<Id> dead;
-    for (auto id : added) if (p.device (id) && ! engine.instance (id)) dead.push_back (id);
+    for (auto id : added) if (p.device (id) && ! engine.deviceInstance (id)) dead.push_back (id);
     for (auto id : dead) edit::removeDevice (p, id);
     return (int) dead.size();
 }
@@ -174,7 +174,7 @@ bool Controller::randomDevices (Id trackId, unsigned seed, bool replace)
         }
     });
     std::vector<kf::String> kept;
-    for (auto id : added) if (auto* d = project.device (id); d && engine.instance (id)) kept.push_back (d->plugin.name);
+    for (auto id : added) if (auto* d = project.device (id); d && engine.deviceInstance (id)) kept.push_back (d->plugin.name);
     // Taken out within the same undo step: Undo still goes back to before the click.
     const int gone = dropUnloaded (project, engine, added);
     if (gone > 0) syncEngine();

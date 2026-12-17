@@ -235,7 +235,7 @@ TEST ("drum pads: an edit is one undo step; on its track the drum grid's rows ar
         const Id dev = edit::addDevice (c.project, t, drumPadsRef(), DeviceRole::Instrument);
         const Id clip = edit::addMidiClip (c.project, t, 0, PPQ * 4);
         c.refresh();
-        auto* d = kfOf<DrumPadsProcessor> (engine.instance (dev));
+        auto* d = kfOf<DrumPadsProcessor> (engine.deviceInstance (dev));
         CHECK (d != nullptr);
         if (! d) return;
         CHECK_EQ (c.deviceOf (d), dev);
@@ -282,10 +282,10 @@ TEST ("drum pads: its window shows sixteen pads, the lowest at the bottom left; 
         const Id t = edit::addTrack (c.project, TrackKind::Track, "Pads");
         const Id dev = edit::addDevice (c.project, t, drumPadsRef(), DeviceRole::Instrument);
         c.refresh();
-        auto* d = kfOf<DrumPadsProcessor> (engine.instance (dev));
+        auto* d = kfOf<DrumPadsProcessor> (engine.deviceInstance (dev));
         CHECK (d != nullptr);
         if (! d) return;
-        std::unique_ptr<juce::Component> ed (testing::makeWindow (*engine.instance (dev)));
+        std::unique_ptr<juce::Component> ed (testing::makeWindow (*engine.deviceInstance (dev)));
         ed->setSize (1120, 300);
         auto tiles = tilesOf (*ed);
         CHECK_EQ (tiles.size(), (size_t) 16);
@@ -318,11 +318,10 @@ TEST ("drum pads: its window shows sixteen pads, the lowest at the bottom left; 
         CHECK (String (d->kit().pads[127].sample).endsWith ("c.wav"));
         CHECK_EQ (c.history.size(), steps + 2);
         // The view isn't an undo step, but goes with the song.
-        MemoryBlock state;
-        engine.instance (dev)->getStateInformation (state);
+        const auto state = engine.deviceInstance (dev)->getStateInformation();
         Pads others (plugins);
         auto& other = others.d;
-        others.held.setStateInformation (state.getData(), (int) state.getSize());
+        others.held.setStateInformation (state.data(), (int) state.size());
         CHECK_EQ (other.kit().view, 112);
 
         // M and S on a tile: one undo step each.
@@ -351,7 +350,7 @@ TEST ("drum pads: Random Samples gives each of the sixteen pads shown a drum of 
         const Id t = edit::addTrack (c.project, TrackKind::Track, "Pads");
         const Id dev = edit::addDevice (c.project, t, drumPadsRef(), DeviceRole::Instrument);
         c.refresh();
-        auto* d = kfOf<DrumPadsProcessor> (engine.instance (dev));
+        auto* d = kfOf<DrumPadsProcessor> (engine.deviceInstance (dev));
         CHECK (d != nullptr);
         if (! d) return;
         library::Index ix;
@@ -365,7 +364,7 @@ TEST ("drum pads: Random Samples gives each of the sixteen pads shown a drum of 
             ix.items[it.path] = it;
         }
         c.soundsIndex = [&ix] { return &ix; };
-        std::unique_ptr<juce::Component> ed (testing::makeWindow (*engine.instance (dev)));
+        std::unique_ptr<juce::Component> ed (testing::makeWindow (*engine.deviceInstance (dev)));
         auto* fill = buttonNamed (*ed, "Random Samples");
         CHECK (fill != nullptr);
         if (! fill) return;
@@ -431,7 +430,7 @@ TEST ("drum pads: a sound dragged from the browser onto its window in the rack p
         Id dev = 0;
         c.apply ("Add", [&] (Project& p) { dev = edit::addDevice (p, t, drumPadsRef(), DeviceRole::Instrument); });
         MessageManager::getInstance()->runDispatchLoopUntil (300);   // on the Mac its window waits until the panel is on the screen
-        auto* d = kfOf<DrumPadsProcessor> (engine.instance (dev));
+        auto* d = kfOf<DrumPadsProcessor> (engine.deviceInstance (dev));
         CHECK (d != nullptr);
         // On the Mac the window sits in a native view: it's found through the plug-in, and the
         // point through the clip that shows it, as the panel will turn it back.
@@ -446,7 +445,7 @@ TEST ("drum pads: a sound dragged from the browser onto its window in the rack p
             for (auto* ch : comp.getChildren()) walk (*ch);
         };
         walk (rack);
-        auto* ed = d != nullptr ? testing::activeWindow (*engine.instance (dev)) : nullptr;
+        auto* ed = d != nullptr ? testing::activeWindow (*engine.deviceInstance (dev)) : nullptr;
         CHECK (panel != nullptr);
         CHECK (clip != nullptr);
         CHECK (ed != nullptr);

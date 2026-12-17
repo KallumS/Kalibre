@@ -900,7 +900,7 @@ int main (int argc, char** argv)
             c.focusTrack = t;
             c.zoneTab = ZoneTab::Devices;
             c.refresh();
-            if (auto* box = kfOf<ContainerProcessor> (engine.instance (dev)))
+            if (auto* box = kfOf<ContainerProcessor> (engine.deviceInstance (dev)))
             {
                 auto put = [&] (int i, const char* id, const char* name)
                 {
@@ -935,7 +935,7 @@ int main (int argc, char** argv)
             c.focusTrack = t;
             c.zoneTab = ZoneTab::Devices;
             c.refresh();
-            if (auto* mb = kfOf<MultibandProcessor> (engine.instance (dev)))
+            if (auto* mb = kfOf<MultibandProcessor> (engine.deviceInstance (dev)))
             {
                 mb->setBands (4);
                 auto put = [&] (int b, int i, const char* id, const char* name)
@@ -948,8 +948,8 @@ int main (int argc, char** argv)
                 put (2, 0, "test-gain:-2", "Saturn 2");
                 put (2, 1, "test-gain:0", "Pro-Q 3");
                 // Something to see: noise and two tones through it.
-                AudioBuffer<float> b (2, 512);
-                MidiBuffer none;
+                kf::audio::Buffer<float> b (2, 512);
+                kf::midi::Buffer none;
                 kf::Random rnd (3);
                 for (int k = 0; k < 8; ++k)
                 {
@@ -959,7 +959,7 @@ int main (int argc, char** argv)
                         b.setSample (0, i, x);
                         b.setSample (1, i, x);
                     }
-                    engine.instance (dev)->processBlock (b, none);   // as the engine holds it (stage 6)
+                    engine.deviceInstance (dev)->processBlock (b, none);   // as the engine holds it (stage 6)
                 }
             }
             window->lowerHeight = 380;
@@ -975,7 +975,7 @@ int main (int argc, char** argv)
             c.focusTrack = t;
             c.zoneTab = ZoneTab::Devices;
             c.refresh();
-            if (auto* ss = kfOf<StereoSplitProcessor> (engine.instance (dev)))
+            if (auto* ss = kfOf<StereoSplitProcessor> (engine.deviceInstance (dev)))
             {
                 auto put = [&] (int p, int i, const char* id, const char* name)
                 {
@@ -987,8 +987,8 @@ int main (int argc, char** argv)
                 put (StereoSplitProcessor::middle, 0, "test-gain:0", "Pro-C 2");
                 put (StereoSplitProcessor::middle, 1, "test-gain:0", "Pro-Q 3");
                 // Something to see: a bass in the middle, a pad leaning left, hats on the right, a little noise.
-                AudioBuffer<float> b (2, 512);
-                MidiBuffer none;
+                kf::audio::Buffer<float> b (2, 512);
+                kf::midi::Buffer none;
                 kf::Random rnd (5);
                 for (int k = 0; k < 12; ++k)
                 {
@@ -1000,12 +1000,12 @@ int main (int argc, char** argv)
                         b.setSample (0, i, bass + pad + 0.15f * hats + air);
                         b.setSample (1, i, bass + 0.35f * pad + hats - air);
                     }
-                    engine.instance (dev)->processBlock (b, none);   // as the engine holds it (stage 6)
+                    engine.deviceInstance (dev)->processBlock (b, none);   // as the engine holds it (stage 6)
                 }
             }
             window->lowerHeight = 380;
             shoot ("48-stereo-split");
-            if (auto* ss = kfOf<StereoSplitProcessor> (engine.instance (dev)))
+            if (auto* ss = kfOf<StereoSplitProcessor> (engine.deviceInstance (dev)))
             {
                 ss->setMode (StereoSplitProcessor::Mode::middleSides);
                 PluginRef r { "Kalibre", "test-gain:0", "MicroShift" };
@@ -1193,14 +1193,14 @@ int main (int argc, char** argv)
             c.zoneTab = ZoneTab::Devices;
             c.refresh();
             window->lowerHeight = 600;
-            if (auto* inst = engine.instance (autoccDevice))
+            if (auto* inst = engine.deviceInstance (autoccDevice))
             {
                 inst->prepareToPlay (48000, 512);
-                AudioBuffer<float> b (2, 512);
+                kf::audio::Buffer<float> b (2, 512);
                 for (int i = 0; i < 120; ++i)
                 {
-                    MidiBuffer m;
-                    if (i == 0) m.addEvent (MidiMessage::noteOn (1, 60, (uint8) 100), 0);
+                    kf::midi::Buffer m;
+                    if (i == 0) m.addEvent (kf::midi::Message::noteOn (1, 60, (std::uint8_t) 100), 0);
                     b.clear();
                     inst->processBlock (b, m);
                 }
@@ -1219,7 +1219,7 @@ int main (int argc, char** argv)
             c.focusTrack = mt;
             c.zoneTab = ZoneTab::Devices;
             c.refresh();
-            auto name = [&] (int param) { auto* inst = engine.instance (synth); auto* p = inst ? inst->getParameters()[param] : nullptr; return p ? p->getName (64) : kf::String ("Control"); };
+            auto name = [&] (int param) { auto* inst = engine.deviceInstance (synth); auto* p = inst ? inst->getParameters()[param] : nullptr; return p ? p->getName (64) : kf::String ("Control"); };
             const Id lfo = c.addModulator (mt, ModKind::Lfo);
             c.addModulatorTarget (mt, lfo, synth, 6, name (6));
             c.addModulatorTarget (mt, lfo, synth, 7, name (7));
@@ -1287,7 +1287,7 @@ int main (int argc, char** argv)
             c.focusTrack = lt;
             c.zoneTab = ZoneTab::Devices;
             c.refresh();
-            if (auto* cl = kfOf<ClipLauncherProcessor> (engine.instance (dev)))
+            if (auto* cl = kfOf<ClipLauncherProcessor> (engine.deviceInstance (dev)))
             {
                 const auto folder = kf::File::getSpecialLocation (kf::File::tempDirectory).getChildFile ("kalibre-render-launcher");
                 folder.createDirectory();
@@ -1327,7 +1327,7 @@ int main (int argc, char** argv)
             c.focusTrack = it;
             c.zoneTab = ZoneTab::Devices;
             c.refresh();
-            if (auto* inst = engine.instance (dev)) loadInstantVirtualInstrumentDemo (*inst);
+            if (auto* inst = engine.deviceInstance (dev)) loadInstantVirtualInstrumentDemo (*inst);
             window->lowerHeight = 520;
             for (int i = 0; i < 40; ++i) MessageManager::getInstance()->runDispatchLoopUntil (50);   // its analysis, in the background
             shoot ("22-instant-virtual-instrument");
@@ -1428,7 +1428,7 @@ int main (int argc, char** argv)
                     if (auto w = audiofile::writer ("wav", loopFile, 48000, 2, 24))
                         audiofile::write (*w, b, 0, b.getNumSamples());
                 }
-                if (auto* sampler = kfOf<KalibreSampler> (c.engine.instance (dev)))
+                if (auto* sampler = kfOf<KalibreSampler> (c.engine.deviceInstance (dev)))
                 {
                     kf::String error;
                     sampler->load (loopFile, error);
@@ -1448,7 +1448,7 @@ int main (int argc, char** argv)
                 const Id dev = edit::addDevice (c.project, drumTrack, drumsRef(), DeviceRole::Instrument);
                 c.focusTrack = drumTrack;
                 c.refresh();
-                if (auto* dm = kfOf<DrumMachine> (c.engine.instance (dev)))
+                if (auto* dm = kfOf<DrumMachine> (c.engine.deviceInstance (dev)))
                 {
                     auto kit = dm->kit();
                     const char* names[] { "Kick 808", "Snare Tight", "", "HH Closed 2", "HH Open", "Tom Low", "Tom High", "Crash 1" };
@@ -1491,7 +1491,7 @@ int main (int argc, char** argv)
                 const Id dev = edit::addDevice (c.project, padTrack, drumPadsRef(), DeviceRole::Instrument);
                 c.focusTrack = padTrack;
                 c.refresh();
-                if (auto* dp = kfOf<DrumPadsProcessor> (c.engine.instance (dev)))
+                if (auto* dp = kfOf<DrumPadsProcessor> (c.engine.deviceInstance (dev)))
                 {
                     auto kit = dp->kit();
                     const std::pair<int, const char*> sounds[] { { 36, "Kick 808" }, { 37, "Rim Dry" }, { 38, "Snare Tight" }, { 40, "Snare Ghost" },

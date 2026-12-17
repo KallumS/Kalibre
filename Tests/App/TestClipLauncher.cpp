@@ -187,7 +187,7 @@ TEST ("clip launcher: a Clip Launcher track, its launcher loaded; a MIDI clip dr
     CHECK (t != 0);
     CHECK (c.zoneTab == ZoneTab::Devices);   // shown, to drag clips into
     const Id dev = c.project.track (t)->devices.front().id;
-    auto* p = kfOf<ClipLauncherProcessor> (engine.instance (dev));
+    auto* p = kfOf<ClipLauncherProcessor> (engine.deviceInstance (dev));
     CHECK (p != nullptr);
     if (! p) return;
     const auto steps = c.history.size();
@@ -220,7 +220,7 @@ TEST ("clip launcher: a Clip Launcher track, its launcher loaded; a MIDI clip dr
         CHECK (saved.toString().contains ("Riff"));
     }
     CHECK (c.undo());
-    p = kfOf<ClipLauncherProcessor> (engine.instance (dev));
+    p = kfOf<ClipLauncherProcessor> (engine.deviceInstance (dev));
     CHECK (p && p->grid().at (1, 0).empty());
 }
 
@@ -386,7 +386,7 @@ TEST ("clip launcher: its track takes audio effects only, the launcher stays; it
     const Id launcherId = c.project.track (t)->devices.front().id;
     c.apply ("Remove", [&] (Project& p) { edit::removeDevice (p, launcherId); });
     CHECK (c.project.device (launcherId) != nullptr);
-    CHECK (kfOf<ClipLauncherProcessor> (engine.instance (launcherId)) != nullptr);
+    CHECK (kfOf<ClipLauncherProcessor> (engine.deviceInstance (launcherId)) != nullptr);
     c.arm (t, ArmFor::Audio);
     CHECK (! c.project.track (t)->armed);
 }

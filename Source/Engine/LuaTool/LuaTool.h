@@ -68,14 +68,14 @@ struct ToolBlock
 
 // Set by the app (the Controller): puts a tool's block into the song, given
 // the device instance it came from. Message thread. False if it couldn't.
-extern std::function<bool (juce::AudioPluginInstance&, const ToolBlock&)> insertToolBlock;
+extern std::function<bool (DeviceInstance&, const ToolBlock&)> insertToolBlock;
 
 // For the tests: the error the tool's script stopped with ("" while it runs),
 // and a line of Lua run in its state (what it returns, as text).
 // In JUCE's text for the app and the tests until their folders move (0194, layer 6).
-juce::String luaToolError (juce::AudioPluginInstance&);
-juce::String luaToolRun (juce::AudioPluginInstance&, const juce::String& lua);
+juce::String luaToolError (DeviceInstance&);
+juce::String luaToolRun (DeviceInstance&, const juce::String& lua);
 // How many frames a tool's script has drawn (tests: none while its window isn't on screen).
-int luaToolFrames (juce::AudioPluginInstance&);
+int luaToolFrames (DeviceInstance&);
 
 } // namespace kal

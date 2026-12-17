@@ -19,12 +19,13 @@
 #include "Plugin.h"
 
 #include <juce_gui_extra/juce_gui_extra.h>
-#include <juce_audio_basics/native/juce_CoreAudioLayouts_mac.h>
+#include "ChannelSetCoreAudio.h"
 #if JUCE_PLUGINHOST_ARA
  #include <ARA_API/ARAAudioUnit.h>
 #endif
 
 #include <map>
+#include <algorithm>
 #include <optional>
 #include <vector>
 
@@ -34,6 +35,16 @@ namespace kal::au
 {
 namespace
 {
+using kf::audio::ChannelSet;
+namespace coreaudio = kf::audio::coreaudio;
+
+// Each bus's speakers, inputs and outputs, as JUCE's BusesLayout held them.
+struct SetsLayout
+{
+    std::vector<ChannelSet> inputBuses, outputBuses;
+    const ChannelSet& getChannelSet (bool in, int bus) const { return (in ? inputBuses : outputBuses)[(size_t) bus]; }
+};
+
 String toJuce (NSString* s) { return s != nil ? String::fromUTF8 ([s UTF8String]) : String(); }
 NSString* toNS (const String& s) { return [NSString stringWithUTF8String: s.toRawUTF8()]; }
 
@@ -170,7 +181,7 @@ UInt32 elementCount (AudioUnit u, AudioUnitScope scope)
     return property<UInt32> (u, kAudioUnitProperty_ElementCount, scope, 0).value_or (0);
 }
 
-void busOf (AudioUnit u, bool in, UInt32 i, String& name, AudioChannelSet& layout)
+void busOf (AudioUnit u, bool in, UInt32 i, String& name, ChannelSet& layout)
 {
     const AudioUnitScope scope = in ? kAudioUnitScope_Input : kAudioUnitScope_Output;
     name = (in ? "Input #" : "Output #") + String (i + 1);
@@ -182,10 +193,10 @@ void busOf (AudioUnit u, bool in, UInt32 i, String& name, AudioChannelSet& layou
         CFRelease (cf);
     }
     if (auto l = propertyData<AudioChannelLayout> (u, kAudioUnitProperty_AudioChannelLayout, scope, i))
-        layout = CoreAudioLayouts::fromCoreAudio (*reinterpret_cast<const AudioChannelLayout*> (l->data()));
+        layout = coreaudio::fromCoreAudio (*reinterpret_cast<const AudioChannelLayout*> (l->data()));
     if (layout.isDisabled())
         if (auto f = property<AudioStreamBasicDescription> (u, kAudioUnitProperty_StreamFormat, scope, i))
-            layout = AudioChannelSet::canonicalChannelSet ((int) f->mChannelsPerFrame);
+            layout = ChannelSet::canonicalChannelSet ((int) f->mChannelsPerFrame);
 }
 
 // The plug-in's order of channels, where it says one, for Kalibre's order.
@@ -203,9 +214,13 @@ public:
             if (auto l = propertyData<AudioChannelLayout> (u, kAudioUnitProperty_AudioChannelLayout, scope, b))
             {
                 const auto& layout = *reinterpret_cast<const AudioChannelLayout*> (l->data());
-                const auto kalibre = CoreAudioLayouts::fromCoreAudio (layout);
-                const auto unit = CoreAudioLayouts::getCoreAudioLayoutChannels (layout);
-                for (int c = 0; c < kalibre.size(); ++c) map.push_back ((size_t) unit.indexOf (kalibre.getTypeOfChannel (c)));
+                const auto kalibre = coreaudio::fromCoreAudio (layout);
+                const auto unit = coreaudio::channelsOf (layout);
+                for (int c = 0; c < kalibre.size(); ++c)
+                {
+                    const auto at = std::find (unit.begin(), unit.end(), kalibre.getTypeOfChannel (c));
+                    map.push_back (at == unit.end() ? (size_t) -1 : (size_t) (at - unit.begin()));   // as JUCE's indexOf: -1 if it hasn't it
+                }
             }
             offsets.push_back (map.empty() ? unknown : channels.size());
             channels.insert (channels.end(), map.begin(), map.end());
@@ -498,13 +513,13 @@ public:
             auto& supported = in ? supportedIn : supportedOut;
             for (int b = 0; b < busCount (in); ++b)
             {
-                auto& wanted = requested.getReference (b);
+                auto& wanted = requested[(size_t) b];
                 const int ob = kf::smallest (busCount (! in) - 1, b);
                 const bool hasOpposite = ob >= 0;
-                auto other = hasOpposite ? opposite.getReference (ob) : AudioChannelSet();
-                auto& possible = supported.getReference (b);
+                auto other = hasOpposite ? opposite[(size_t) ob] : ChannelSet();
+                auto& possible = supported[(size_t) b];
                 if (wanted.isDisabled()) return false;
-                if (possible.size() > 0 && ! possible.contains (wanted)) return false;
+                if (! possible.empty() && std::find (possible.begin(), possible.end(), wanted) == possible.end()) return false;
                 size_t i = 0;
                 for (; i < channelInfos.size(); ++i)
                 {
@@ -522,7 +537,7 @@ public:
                     {
                         int j = 0;
                         for (; j < busCount (! in); ++j)
-                            if (wanted.size() != opposite.getReference (j).size()) break;
+                            if (wanted.size() != opposite[(size_t) j].size()) break;
                         if (j < busCount (! in)) continue;
                     }
                     break;
@@ -876,9 +891,9 @@ private:
     bool haveParameters = false, lastWasBypassed = false;
     std::map<UInt32, Parameter*> byId;
     Layout busLayout;                                   // its buses as it gives them, all on at first (as JUCE's hosting)
-    std::array<std::vector<AudioChannelSet>, 2> atFirst; // each bus's own layout, as the unit first said
+    std::array<std::vector<ChannelSet>, 2> atFirst; // each bus's own layout, as the unit first said
     std::unique_ptr<Bypass> bypass;
-    Array<Array<AudioChannelSet>> supportedIn, supportedOut;
+    std::vector<std::vector<ChannelSet>> supportedIn, supportedOut;
     std::vector<AUChannelInfo> channelInfos;
     ChannelOrder inOrder, outOrder;
     AudioTimeStamp stamp {};
@@ -921,7 +936,7 @@ private:
             for (UInt32 i = 0, n = elementCount (u, in ? kAudioUnitScope_Input : kAudioUnitScope_Output); i < n; ++i)
             {
                 String busName;
-                AudioChannelSet layout;
+                ChannelSet layout;
                 busOf (u, in, i, busName, layout);
                 atFirst[in ? 0 : 1].push_back (layout);
                 on[in ? 0 : 1].push_back (layout.size());
@@ -938,21 +953,21 @@ private:
     int busCount (bool in) const noexcept { return (int) atFirst[in ? 0 : 1].size(); }
     int totalChannels (bool in) const noexcept { int n = 0; for (auto c : in ? inputBuses() : outputBuses()) n += c; return n; }
     // A bus's layout for so many channels: its own, if that many; else the usual one for that many.
-    AudioChannelSet setFor (bool in, int bus, int channels) const
+    ChannelSet setFor (bool in, int bus, int channels) const
     {
-        if (channels <= 0) return AudioChannelSet::disabled();
+        if (channels <= 0) return ChannelSet::disabled();
         const auto& first = atFirst[in ? 0 : 1];
         if (bus < (int) first.size() && first[(size_t) bus].size() == channels) return first[(size_t) bus];
-        return AudioChannelSet::canonicalChannelSet (channels);
+        return ChannelSet::canonicalChannelSet (channels);
     }
-    AudioProcessor::BusesLayout layoutOf (const std::vector<int>& in, const std::vector<int>& out) const
+    SetsLayout layoutOf (const std::vector<int>& in, const std::vector<int>& out) const
     {
-        AudioProcessor::BusesLayout l;
-        for (int b = 0; b < busCount (true); ++b) l.inputBuses.add (setFor (true, b, b < (int) in.size() ? in[(size_t) b] : 0));
-        for (int b = 0; b < busCount (false); ++b) l.outputBuses.add (setFor (false, b, b < (int) out.size() ? out[(size_t) b] : 0));
+        SetsLayout l;
+        for (int b = 0; b < busCount (true); ++b) l.inputBuses.push_back (setFor (true, b, b < (int) in.size() ? in[(size_t) b] : 0));
+        for (int b = 0; b < busCount (false); ++b) l.outputBuses.push_back (setFor (false, b, b < (int) out.size() ? out[(size_t) b] : 0));
         return l;
     }
-    AudioProcessor::BusesLayout currentLayout() const { return layoutOf (inputBuses(), outputBuses()); }
+    SetsLayout currentLayout() const { return layoutOf (inputBuses(), outputBuses()); }
 
     bool countWritable (bool in) const noexcept
     {
@@ -974,9 +989,10 @@ private:
             const AudioUnitScope scope = in ? kAudioUnitScope_Input : kAudioUnitScope_Output;
             for (UInt32 b = 0, n = elementCount (unit, scope); b < n; ++b)
             {
-                Array<AudioChannelSet> supported;
+                std::vector<ChannelSet> supported;
+                auto addOnce = [&supported] (const ChannelSet& set) { if (std::find (supported.begin(), supported.end(), set) == supported.end()) supported.push_back (set); };
                 String ignored;
-                AudioChannelSet current;
+                ChannelSet current;
                 busOf (unit, in, b, ignored, current);
                 UInt32 size = 0;
                 Boolean writable = false;
@@ -991,12 +1007,12 @@ private:
                             {
                                 AudioChannelLayout l {};
                                 l.mChannelLayoutTag = tag;
-                                supported.addIfNotAlreadyThere (CoreAudioLayouts::fromCoreAudio (l));
+                                addOnce (coreaudio::fromCoreAudio (l));
                             }
-                        if (supported.size() > 0) supported.addIfNotAlreadyThere (current);
+                        if (! supported.empty()) addOnce (current);
                     }
                 }
-                (in ? supportedIn : supportedOut).add (supported);
+                (in ? supportedIn : supportedOut).push_back (supported);
             }
         }
         UInt32 size = 0;
@@ -1012,7 +1028,7 @@ private:
     }
 
     // Kalibre's layout given to the unit: its bus count, each bus's channels, and its layout once it's set up.
-    bool syncLayouts (const AudioProcessor::BusesLayout& layouts, bool initialised, bool& changed) const
+    bool syncLayouts (const SetsLayout& layouts, bool initialised, bool& changed) const
     {
         changed = false;
         for (const auto scope : { kAudioUnitScope_Input, kAudioUnitScope_Output })
@@ -1047,8 +1063,8 @@ private:
                 if (initialised && ! set.isDiscreteLayout())
                     if (auto l = propertyData<AudioChannelLayout> (unit, kAudioUnitProperty_AudioChannelLayout, scope, b))
                     {
-                        const auto wanted = CoreAudioLayouts::toCoreAudio (set);
-                        const auto actual = CoreAudioLayouts::toCoreAudio (CoreAudioLayouts::fromCoreAudio (*reinterpret_cast<const AudioChannelLayout*> (l->data())));
+                        const auto wanted = coreaudio::toCoreAudio (set);
+                        const auto actual = coreaudio::toCoreAudio (coreaudio::fromCoreAudio (*reinterpret_cast<const AudioChannelLayout*> (l->data())));
                         if (actual != wanted)
                         {
                             AudioChannelLayout next {};
@@ -1569,6 +1585,7 @@ std::unique_ptr<DeviceInstance> create (const PluginDescription& d, double rate,
 }
 
 bool isOwn (const AudioPluginInstance& p) { return kfOf<Instance> (const_cast<AudioPluginInstance*> (&p)) != nullptr; }
+bool isOwn (DeviceInstance& d) { return kfOf<Instance> (&d) != nullptr; }
 bool chosen()
 {
     // Kalibre's own; JUCE's only when a test asks (KALIBRE_JUCE_HOSTING gone, 0199 layer 7, piece 5c).

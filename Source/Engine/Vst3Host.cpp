@@ -3,6 +3,7 @@
 #include "BuiltFor.h"   // KF_MAC, KF_WINDOWS, KF_LINUX (0199 layer 7)
 #include "Maths.h"
 #include "Vst3Host.h"
+#include "ChannelSet.h"
 #include "Base64.h"
 #include "OwnTypes.h"
 #include "XmlElement.h"
@@ -378,19 +379,21 @@ Module& moduleFor (const kf::String& path)
 }
 
 //==============================================================================
-std::optional<AudioChannelSet> channelSetOf (Vst::SpeakerArrangement a)
+using kf::audio::ChannelSet;
+
+std::optional<ChannelSet> channelSetOf (Vst::SpeakerArrangement a)
 {
-    if (a == Vst::SpeakerArr::kMono) return AudioChannelSet::mono();
-    if (a == Vst::SpeakerArr::kStereo) return AudioChannelSet::stereo();
-    if (a == 0) return AudioChannelSet::disabled();
-    return AudioChannelSet::discreteChannels (Vst::SpeakerArr::getChannelCount (a));
+    if (a == Vst::SpeakerArr::kMono) return ChannelSet::mono();
+    if (a == Vst::SpeakerArr::kStereo) return ChannelSet::stereo();
+    if (a == 0) return ChannelSet::disabled();
+    return ChannelSet::discreteChannels (Vst::SpeakerArr::getChannelCount (a));
 }
 
-std::optional<Vst::SpeakerArrangement> arrangementOf (const AudioChannelSet& s)
+std::optional<Vst::SpeakerArrangement> arrangementOf (const ChannelSet& s)
 {
     if (s.isDisabled()) return Vst::SpeakerArrangement (0);
-    if (s == AudioChannelSet::mono()) return Vst::SpeakerArr::kMono;
-    if (s == AudioChannelSet::stereo()) return Vst::SpeakerArr::kStereo;
+    if (s == ChannelSet::mono()) return Vst::SpeakerArr::kMono;
+    if (s == ChannelSet::stereo()) return Vst::SpeakerArr::kStereo;
     return {};   // surround layouts: not yet
 }
 
@@ -1017,9 +1020,9 @@ private:
                 if (now[i] > 0) last[i] = now[i];
         }
     }
-    static AudioChannelSet setOfCount (int n)
+    static ChannelSet setOfCount (int n)
     {
-        return n == 0 ? AudioChannelSet::disabled() : n == 1 ? AudioChannelSet::mono() : n == 2 ? AudioChannelSet::stereo() : AudioChannelSet::discreteChannels (n);
+        return n == 0 ? ChannelSet::disabled() : n == 1 ? ChannelSet::mono() : n == 2 ? ChannelSet::stereo() : ChannelSet::discreteChannels (n);
     }
 
     void makeParameters()
@@ -1693,6 +1696,7 @@ std::unique_ptr<DeviceInstance> create (const PluginDescription& d, double rate,
 }
 
 bool isOwn (const AudioPluginInstance& p) { return kfOf<Instance> (const_cast<AudioPluginInstance*> (&p)) != nullptr; }
+bool isOwn (DeviceInstance& d) { return kfOf<Instance> (&d) != nullptr; }
 
 namespace
 {

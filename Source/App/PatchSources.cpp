@@ -391,7 +391,7 @@ private:
 
     void timerCallback() override
     {
-        if (! c.engine.instance (device)) return finish();
+        if (! c.engine.deviceInstance (device)) return finish();
         const auto own = players::vst3Component (players::fromJuceBase64 (c.engine.stateOf (device)));
         if (patch.player == Player::Sine)
         {
@@ -429,7 +429,7 @@ private:
                 triedSaved = true;
                 tries = 0;
                 const auto state = players::wrapVst3Component (readBytes (blob));
-                if (auto* inst = c.engine.instance (device)) inst->setStateInformation (state.data(), (int) state.size());
+                if (auto* inst = c.engine.deviceInstance (device)) inst->setStateInformation (state.data(), (int) state.size());
                 return;
             }
         if (patch.player == Player::Uvi)
@@ -664,7 +664,7 @@ void addOnNewTrack (Controller& c, const Patch& patch)
             if (const auto* m = c.project.articulationMap (t->articulationMap))
                 mapSaid = kf::String (m->name) + (t->articulateByLength ? ", By Length on" : "");
     const auto device = instrumentOn (c, track);
-    if (track == 0 || device == 0 || ! c.engine.instance (device)) return;
+    if (track == 0 || device == 0 || ! c.engine.deviceInstance (device)) return;
     if (patch.player == Player::Kontakt)
     {
         if (state.empty()) kontakt::load (c, track, file, kontakt::Way::Drop);

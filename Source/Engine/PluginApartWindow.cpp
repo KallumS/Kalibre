@@ -290,7 +290,7 @@ private:
 class Shown final : public Host, private kf::Timer, private ComponentListener
 {
 public:
-    Shown (AudioPluginInstance& p, wire::Window& w) : win (w), overlay (w)
+    Shown (std::function<juce::Component*()> opener, wire::Window& w) : win (w), overlay (w)
     {
         overlay.addAndMakeVisible (clip);
        #if KF_MAC
@@ -303,7 +303,7 @@ public:
         overlay.addToDesktop (0);   // no frame, not on the taskbar; shown once Kalibre says where
        #endif
         // Opened once it has a window to measure (the Mac: HeartCore, DeviceRack.cpp).
-        editor.reset (editors::openAny (p));   // JUCE's face for a device: the device's own panel
+        editor.reset (opener());
         holder.addAndMakeVisible (*editor);
         holder.setSize (editor->getWidth(), editor->getHeight());
         editor->addComponentListener (this);
@@ -460,7 +460,14 @@ private:
 };
 } // namespace
 
-std::unique_ptr<Host> Host::open (AudioPluginInstance& p, wire::Window& w) { return std::make_unique<Shown> (p, w); }
+std::unique_ptr<Host> Host::open (DeviceInstance& d, wire::Window& w)
+{
+    return std::make_unique<Shown> ([&d] { return static_cast<juce::Component*> (editors::open (d)); }, w);   // its own panel
+}
+std::unique_ptr<Host> Host::open (AudioPluginInstance& p, wire::Window& w)
+{
+    return std::make_unique<Shown> ([&p] { return editors::open (p); }, w);   // JUCE's editor, JUCE's hosting
+}
 
 } // namespace kal::apartwindow
 

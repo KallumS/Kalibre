@@ -207,7 +207,7 @@ public:
         // Plug-ins only: Kalibre's own devices aren't in the browser's list (0138).
         const bool cameraShown = camera.isVisible();
         camera.setVisible (d->plugin.format != "Kalibre");
-        camera.setEnabled (d->active && c.engine.instance (id) != nullptr);
+        camera.setEnabled (d->active && c.engine.deviceInstance (id) != nullptr);
         if (camera.isVisible() != cameraShown) resized();
         // Window Off (0142): plug-ins only, as the camera.
         const bool eyeShown = windowOff.isVisible();
@@ -401,7 +401,7 @@ public:
                 g.setFont (theme::font());
                 g.drawFittedText ("Off: unloaded, settings kept. Switch it on to load it again.", body, kf::draw::centred, 4);
             }
-            else if (! c.engine.instance (id))
+            else if (! c.engine.deviceInstance (id))
             {
                 g.setColour (theme::warnText);
                 g.setFont (theme::font());
@@ -457,7 +457,7 @@ public:
     {
         auto* d = device();
         if (! d) return;
-        auto* inst = c.engine.instance (id);
+        auto* inst = c.engine.deviceInstance (id);
         kf::ui::Menu m;
         m.addItem (ui::u8 ("Save Preset\xe2\x80\xa6"), inst != nullptr, false, [this]
         {
@@ -518,7 +518,7 @@ public:
         }
         // An instrument's further outputs, as tracks of their own (decision 0040).
         if (d->role == DeviceRole::Instrument && owner)
-            if (auto* inst = c.engine.instance (id); inst && inst->getTotalNumOutputChannels() > 2)
+            if (auto* inst = c.engine.deviceInstance (id); inst && inst->getTotalNumOutputChannels() > 2)
             {
                 const int pairs = inst->getTotalNumOutputChannels() / 2;
                 int made = 0;
@@ -818,7 +818,7 @@ public:
         if (! m) return;
         kf::ui::Menu menu;
         const auto lt = c.lastTouched;
-        const bool canTouch = lt.valid() && lt.isPlugin() && c.engine.instance (lt.device) != nullptr;
+        const bool canTouch = lt.valid() && lt.isPlugin() && c.engine.deviceInstance (lt.device) != nullptr;
         menu.addItem ("Add the Last Touched Control" + (canTouch ? " (" + lt.name + ")" : kf::String()), canTouch, false,
                       [this, lt] { c.addModulatorTarget (trackId, id, lt.device, lt.param, lt.name); });
         if (auto* t = c.project.track (trackId))
@@ -1241,7 +1241,7 @@ void DeviceRack::changeListenerCallback (kf::ChangeBroadcaster*)
     if (auto* t = c.focus())
     {
         shape << (int64) t->id << ":";
-        for (auto& d : t->devices) shape << (int64) d.id << (d.active ? "a" : "o") << (c.engine.instance (d.id) ? "i" : "-") << ",";
+        for (auto& d : t->devices) shape << (int64) d.id << (d.active ? "a" : "o") << (c.engine.deviceInstance (d.id) ? "i" : "-") << ",";
         shape << "|";
         for (auto& m : t->modulators) shape << (int64) m.id << (m.on ? "+" : "-") << (int) m.kind << "/" << (int) m.targets.size() << ",";
     }
@@ -1282,7 +1282,7 @@ void DeviceRack::rebuild()
             panels.add (p);
             strip.add (*p);
             p->update();
-            shape << (int64) d.id << (d.active ? "a" : "o") << (c.engine.instance (d.id) ? "i" : "-") << ",";
+            shape << (int64) d.id << (d.active ? "a" : "o") << (c.engine.deviceInstance (d.id) ? "i" : "-") << ",";
         }
         shape << "|";
         for (auto& m : t->modulators)

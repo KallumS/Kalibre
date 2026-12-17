@@ -642,20 +642,20 @@ TEST ("loading as needed: an empty track's instrument waits unloaded until it's 
     c.focusTrack = playing;
     c.selectedTracks = { playing };
     c.refresh();
-    CHECK (engine.instance (d2) != nullptr);
+    CHECK (engine.deviceInstance (d2) != nullptr);
     c.adaptiveLoading = true;
     c.refresh();
-    CHECK (engine.instance (d1) != nullptr);
-    CHECK (engine.instance (d2) == nullptr);
+    CHECK (engine.deviceInstance (d1) != nullptr);
+    CHECK (engine.deviceInstance (d2) == nullptr);
     CHECK (c.parked == std::set<Id> { empty });
     CHECK (c.project.device (d2)->active);   // the song itself is unchanged
     c.focusOn (empty);
-    CHECK (engine.instance (d2) != nullptr);
+    CHECK (engine.deviceInstance (d2) != nullptr);
     c.focusOn (playing);
-    CHECK (engine.instance (d2) == nullptr);
+    CHECK (engine.deviceInstance (d2) == nullptr);
     c.newMidiClip (empty, 0, PPQ * 4);
     c.focusOn (playing);
-    CHECK (engine.instance (d2) != nullptr);
+    CHECK (engine.deviceInstance (d2) != nullptr);
     c.adaptiveLoading = false;
 }
 
@@ -687,7 +687,7 @@ TEST ("loading as needed: a plug-in, patch or preset put on a new track from the
     CHECK (c.focusTrack == t);
     CHECK (c.selectedTracks == std::vector<Id> { t });
     CHECK (! c.parked.count (t));
-    CHECK (engine.instance (instrumentOf (t)) != nullptr);
+    CHECK (engine.deviceInstance (instrumentOf (t)) != nullptr);
 
     // A preset's Load on a New Track, the same.
     OwnProcessor synthNow (std::make_unique<KalibreSynth>());   // as the engine holds it (stage 6)
@@ -701,11 +701,11 @@ TEST ("loading as needed: a plug-in, patch or preset put on a new track from the
     f.deleteFile();
     CHECK (u != 0 && c.focusTrack == u);
     CHECK (! c.parked.count (u));
-    CHECK (engine.instance (instrumentOf (u)) != nullptr);
+    CHECK (engine.deviceInstance (instrumentOf (u)) != nullptr);
 
     // The one before, no longer chosen and with nothing to play, waits unloaded again.
     CHECK (c.parked.count (t));
-    CHECK (engine.instance (instrumentOf (t)) == nullptr);
+    CHECK (engine.deviceInstance (instrumentOf (t)) == nullptr);
     c.adaptiveLoading = false;
 }
 
@@ -754,13 +754,13 @@ TEST ("keep loaded: a track's header button stops it being unloaded or frozen fo
     CHECK (! keep->getToggleState());
     // Only where it could act: the Piano has clips, and freezing is off.
     CHECK (button (playing) != nullptr && ! button (playing)->isVisible());
-    CHECK (engine.instance (d2) == nullptr);
+    CHECK (engine.deviceInstance (d2) == nullptr);
     keep->triggerClick();
     MessageManager::getInstance()->runDispatchLoopUntil (20);
     CHECK (c.project.track (empty)->keepLoaded);
     CHECK (keep->getToggleState());
     CHECK (c.parked.empty());
-    CHECK (engine.instance (d2) != nullptr);
+    CHECK (engine.deviceInstance (d2) != nullptr);
     CHECK_EQ (c.history.undoLabel(), std::string ("Keep Loaded"));
     CHECK (c.trackFootnote (empty) != "Unloaded until chosen");
     // Kept with the song.
@@ -780,7 +780,7 @@ TEST ("keep loaded: a track's header button stops it being unloaded or frozen fo
     c.undo();
     MessageManager::getInstance()->runDispatchLoopUntil (20);
     CHECK (! c.project.track (empty)->keepLoaded);
-    CHECK (engine.instance (d2) == nullptr);
+    CHECK (engine.deviceInstance (d2) == nullptr);
     c.setAdaptiveLoading (false);
 }
 
@@ -923,7 +923,7 @@ TEST ("track presets: saved from the song and loaded into another, beside the ch
     const auto& loaded = c.project.tracks[(size_t) at];
     CHECK_EQ (loaded.name, std::string ("Strings"));
     CHECK_EQ (loaded.delayMs, -80.0);
-    CHECK (! loaded.devices.empty() && engine.instance (loaded.devices.front().id) != nullptr);
+    CHECK (! loaded.devices.empty() && engine.deviceInstance (loaded.devices.front().id) != nullptr);
     CHECK_EQ (c.history.undoLabel(), std::string ("Load Track Preset My Strings"));
 }
 

@@ -309,7 +309,7 @@ TEST ("presets (0194, layer 6): a preset saved is the JSON JUCE wrote, byte for 
         if (tr.id == t && ! tr.devices.empty()) device = tr.devices.front().id;
     CHECK (device != 0);
     if (device == 0) return;
-    if (auto* inst = engine.instance (device)) inst->getParameters()[3]->setValueNotifyingHost (0.25f);
+    if (auto* inst = engine.deviceInstance (device)) inst->getParameters()[3]->setValueNotifyingHost (0.25f);
     const String name = String::fromUTF8 ("Bright P\xc3\xa2te: \xe2\x80\x9c" "A/B\xe2\x80\x9d");
     CHECK (c.savePreset (device, name));
     const auto files = c.presetsFor (synthRef());
@@ -326,8 +326,8 @@ TEST ("presets (0194, layer 6): a preset saved is the JSON JUCE wrote, byte for 
     saved.loadFileAsData (bytes);
     CHECK (bytesOf (bytes) == JSON::toString (var (o.get())).toStdString());
     // And it loads: the control moved since comes back.
-    if (auto* inst = engine.instance (device)) inst->getParameters()[3]->setValueNotifyingHost (0.75f);
+    if (auto* inst = engine.deviceInstance (device)) inst->getParameters()[3]->setValueNotifyingHost (0.75f);
     CHECK (c.loadPreset (device, saved));
-    if (auto* inst = engine.instance (device)) CHECK (std::abs (inst->getParameters()[3]->getValue() - 0.25f) < 1.0e-6f);
+    if (auto* inst = engine.deviceInstance (device)) CHECK (std::abs (inst->getParameters()[3]->getValue() - 0.25f) < 1.0e-6f);
     saved.deleteFile();
 }

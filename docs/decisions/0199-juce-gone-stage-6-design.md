@@ -933,6 +933,48 @@ switch, as the window's and the audio files' do.
   from a test comparing the two that failed first ("…a device prepared to
   play is given no rate by it…"); the graph's node already sets the rate
   first, so what plays is unchanged.
+- Layer 7, piece 5c, step 5, part 4 measured and planned (17 December).
+  JUCE's face for a device (`OwnProcessor`) is left in the app for the
+  engine's `instance()` (38 calls: the Controller, the rack, patches,
+  random songs, the render tool), JSFX's export and the Lua tools' holder,
+  and the routes ARA and the windows keep for it; the hosts use JUCE's
+  `AudioChannelSet` (VST3 13, AU 11, LV2 2, `PluginApart` 5); a plug-in
+  apart's helper plays the face (or JUCE's hosting, when a test asks);
+  and the tests drive devices through it (`testing::Made`: 114
+  `instance` calls, 81 `OwnProcessor`, 88 `AudioProcessor`). In four
+  pieces, each built and tested:
+  - **4a** the app and engine ask the device: `instance()` and `pluginOf`
+    gone, JSFX's export and the Lua tools held by the device.
+  - **4b** Kalibre's own channel set (`kf::audio::ChannelSet`: what the
+    hosts use of JUCE's, the sets by count and their names), proved
+    against JUCE's, and the hosts on it.
+  - **4c** the helper plays the device on Kalibre's buffers and hears its
+    parameters as Kalibre's; JUCE's hosting there only when a test asks
+    (until piece 8).
+  - **4d** the tests drive the device; then `OwnProcessor`, its stand-in
+    parameters, `juceFace` and the routes kept for it go.
+- 4a done (17 December): the engine's `instance()` and `pluginOf` are gone
+  (the 152 calls ask `deviceInstance`, the device, whose state, sets of
+  channels and parameters they read); `Controller::deviceOf` by JUCE's
+  processor is gone; a JSFX's export, its placement and the helpers that
+  look inside it, a Lua tool's block and errors, and Instant Virtual
+  Instrument's demo take the device, and a JSFX and a Lua tool hold their
+  device, not its face. The tests drive the engine's devices the same way;
+  where a test's own helpers still take JUCE's processor (Made's face),
+  `MadeDevice.h` gives them the device behind it, or its face, until 4d.
+- 4b (17 December): `kf::audio::ChannelSet`, JUCE's `AudioChannelSet` ported
+  rule for rule, and `kf::audio::coreaudio`, JUCE's `CoreAudioLayouts` (the
+  Mac's layout tags), each compared with JUCE's in
+  `Tests/App/TestChannelSet.cpp` (every speaker, every named set and count,
+  text good and bad, wave masks, every tag, layouts by bitmap, by channel and
+  in order, sets built by chance); the Audio Unit and VST3 hosts use them.
+  Manual page: `docs/framework/channel-set.md`.
+- 4c (17 December): a plug-in apart's helper plays Kalibre's own device, not
+  JUCE's face for it: its parameters, play head, state, sets of channels,
+  window and ARA the device's (`Played`: `OwnPlayed`, and `JucePlayed` for
+  JUCE's hosting when a test asks, until piece 8). What it tells Kalibre is
+  what the face told (each set as JUCE's usual one for its count, each
+  parameter as its stand-in said it), so Kalibre's side is unchanged.
 - Build 897's rerun (16 December): the Mac's buffer sizes were the same
   both ways this time (the extra lines said Kalibre reads 16 to 4096 where
   the device says 15 to 4096, as JUCE); the no-denormals test was already

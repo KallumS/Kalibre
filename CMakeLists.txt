@@ -164,6 +164,7 @@ add_library(KalibreFramework STATIC
     Source/Framework/CoreAudio.cpp
     Source/Framework/CoreMidi.cpp
     Source/Framework/Events.cpp
+    Source/Framework/ChannelSet.cpp
     Source/Framework/MidiBuffer.cpp
     Source/Framework/MidiFile.cpp
     Source/Framework/MidiMessage.cpp

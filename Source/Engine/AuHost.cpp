@@ -12,6 +12,7 @@ std::unique_ptr<DeviceInstance> create (const juce::PluginDescription& d, double
     return nullptr;
 }
 bool isOwn (const juce::AudioPluginInstance&) { return false; }
+bool isOwn (DeviceInstance&) { return false; }
 bool chosen() { return false; }
 void choose (std::optional<bool>) {}
 bool registerFile (const juce::File&, juce::PluginDescription&, juce::String& error)

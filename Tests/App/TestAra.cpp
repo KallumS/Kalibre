@@ -370,7 +370,7 @@ TEST ("ARA apart: Load Again after its helper crashed brings back the edit it la
     const Id dev = edit::addDevice (c.project, t, ref, DeviceRole::AudioFx);
     c.refresh();
     auto settle = [] (int ms) { MessageManager::getInstance()->runDispatchLoopUntil (ms); };
-    auto* stand = kfOf<PluginApart> (engine.instance (dev));
+    auto* stand = kfOf<PluginApart> (engine.deviceInstance (dev));
     CHECK (stand != nullptr);
     if (stand == nullptr) { PluginApart::rule() = before; return; }
     for (int i = 0; i < 100 && engine.araStateOf (dev).empty(); ++i) { settle (50); c.refresh(); }
@@ -378,22 +378,22 @@ TEST ("ARA apart: Load Again after its helper crashed brings back the edit it la
     CHECK (! first.empty());
     // An edit, then the helper crashes before the song is saved.
     stand->getParameters()[0]->setValueNotifyingHost (0.8f);
-    AudioBuffer<float> buffer (2, block);
-    MidiBuffer midi;
-    engine.instance (dev)->processBlock (buffer, midi);   // through its holder, as Kalibre plays it
+    kf::audio::Buffer<float> buffer (2, block);
+    kf::midi::Buffer midi;
+    engine.deviceInstance (dev)->processBlock (buffer, midi);   // through its holder, as Kalibre plays it
     settle (300);
     const auto edited = engine.araStateOf (dev);
     CHECK (! edited.empty());
     CHECK (edited != first);
     stand->helperProcess().stop();
-    engine.instance (dev)->processBlock (buffer, midi);   // noticed
+    engine.deviceInstance (dev)->processBlock (buffer, midi);   // noticed
     for (int i = 0; i < 100 && c.messageAction != "Load Again"; ++i) settle (20);
     CHECK_EQ (c.messageAction, String ("Load Again"));
     c.loadPluginsAgain();
     const auto* d = c.project.device (dev);
     CHECK (d != nullptr);
     if (d != nullptr) CHECK (d->araState.str() == edited);   // what the new helper's session starts from
-    auto* again = kfOf<PluginApart> (engine.instance (dev));
+    auto* again = kfOf<PluginApart> (engine.deviceInstance (dev));
     CHECK (again != nullptr && again != stand && ! again->hasGone());
     PluginApart::rule() = before;
 }

@@ -402,17 +402,17 @@ TEST ("plug-ins apart: a plug-in that crashes stops only itself: the message lin
     const Id t = edit::addTrack (c.project, TrackKind::Track, "Drums");
     const Id dev = edit::addDevice (c.project, t, testDevice ("test-crash"), DeviceRole::AudioFx);
     c.refresh();
-    auto* held = engine.instance (dev);
+    auto* held = engine.deviceInstance (dev);
     auto* stand = kfOf<PluginApart> (held);
     CHECK (stand != nullptr);
     if (stand == nullptr) return;
     // A block of a steady 0.5 through it: what comes out.
-    auto through = [] (AudioPluginInstance& p)
+    auto through = [] (DeviceInstance& p)
     {
-        AudioBuffer<float> b (jmax (2, channelsOf (p)), block);
+        kf::audio::Buffer<float> b (jmax (2, p.getTotalNumInputChannels(), p.getTotalNumOutputChannels()), block);
         b.clear();
         for (int i = 0; i < block; ++i) b.setSample (0, i, 0.5f);
-        MidiBuffer m;
+        kf::midi::Buffer m;
         p.processBlock (b, m);
         return b.getSample (0, block - 1);
     };
@@ -495,14 +495,14 @@ TEST ("plug-ins apart: a plug-in that crashes stops only itself: the message lin
         if (loadAgain != nullptr && loadAgain->onClick) loadAgain->onClick();
     }
     LookAndFeel::setDefaultLookAndFeel (nullptr);
-    auto* again = kfOf<PluginApart> (engine.instance (dev));
+    auto* again = kfOf<PluginApart> (engine.deviceInstance (dev));
     CHECK (again != nullptr);
     if (again == nullptr) return;
     CHECK (! again->hasGone());
     CHECK_EQ (again->getParameters()[0]->getValue(), 0.75f);
     CHECK_EQ (again->getParameters()[1]->getValue(), 0.0f);
-    through (*engine.instance (dev));
-    CHECK_EQ (through (*engine.instance (dev)), 0.375f);   // it plays again, as it was
+    through (*engine.deviceInstance (dev));
+    CHECK_EQ (through (*engine.deviceInstance (dev)), 0.375f);   // it plays again, as it was
     CHECK (c.message.startsWith ("Loaded again"));
     CHECK (c.messageAction.isEmpty());
     CHECK (c.stoppedPlugins.empty());
@@ -659,7 +659,7 @@ TEST ("plug-ins apart: plug-ins apart beside each other play at once, even on on
     Engine engine (plugins);
     const double apart = fastest (engine);
     int helpers = 0;
-    for (auto d : devices) helpers += kfOf<PluginApart> (engine.instance (d)) != nullptr ? 1 : 0;
+    for (auto d : devices) helpers += kfOf<PluginApart> (engine.deviceInstance (d)) != nullptr ? 1 : 0;
     CHECK_EQ (helpers, 4);
     std::printf ("  4 x 2 ms a block on one thread: %.0f ms in Kalibre, %.0f ms apart (the fastest of three)\n", together, apart);
     CHECK (apart < together * 0.7);
@@ -952,7 +952,7 @@ TEST ("plug-ins apart: last touched and MIDI learn: a knob turned on a plug-in a
         const Id t = edit::addTrack (c.project, TrackKind::Track, "Bass");
         const Id dev = edit::addDevice (c.project, t, synthRef(), DeviceRole::Instrument);
         c.refresh();
-        auto* inst = engine.instance (dev);
+        auto* inst = engine.deviceInstance (dev);
         CHECK (inst != nullptr);
         if (inst == nullptr) continue;
         CHECK ((kfOf<PluginApart> (inst) != nullptr) == apart);

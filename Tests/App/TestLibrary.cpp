@@ -473,7 +473,7 @@ TEST ("sounds: right-click makes a new track with Kalibre Sampler or Synth, as o
     CHECK_EQ (t->devices[0].plugin.identifier, samplerRef().identifier);
     CHECK (t->clips().empty());
     c.refresh();
-    auto* sampler = kfOf<KalibreSampler> (lib.engine.instance (t->devices[0].id));
+    auto* sampler = kfOf<KalibreSampler> (lib.engine.deviceInstance (t->devices[0].id));
     CHECK (sampler != nullptr);
     if (sampler) CHECK_EQ (sampler->file().getFullPathName().toStdString(), beat);
     const Id made = t->id;

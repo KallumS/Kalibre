@@ -600,7 +600,7 @@ TEST ("a switched-off (unloaded) plug-in still delays as much as it did, so the 
     const Id dev = edit::addDevice (c.project, b, { "Kalibre", "test-latency:300", "Latency" }, DeviceRole::AudioFx);
     c.refresh();
     c.setDeviceActive (dev, false);
-    CHECK (engine.instance (dev) == nullptr);              // unloaded
+    CHECK (engine.deviceInstance (dev) == nullptr);              // unloaded
     CHECK_EQ (c.project.device (dev)->offLatency, 300);   // its delay remembered
     const auto out = render (engine, c.project, 1.0);
     int clicks = 0;
@@ -612,7 +612,7 @@ TEST ("a switched-off (unloaded) plug-in still delays as much as it did, so the 
     CHECK (back.has_value());
     if (back) CHECK_EQ (back->device (dev)->offLatency, 300);
     c.setDeviceActive (dev, true);
-    CHECK (engine.instance (dev) != nullptr);
+    CHECK (engine.deviceInstance (dev) != nullptr);
     CHECK_EQ (render (engine, c.project, 1.0).getSample (0, 12000), 1.0f);
 }
 

@@ -69,7 +69,6 @@ public:
     // The project (message thread).
     void sync (const Project&, Id liveTrack, const kf::File& projectFolder);
 
-    juce::AudioPluginInstance* instance (Id device) const;   // JUCE's face for it, while windows need one
     DeviceInstance* deviceInstance (Id device) const;         // the device itself (0199 layer 7, piece 5c)
     kf::audio::Parameter* parameterOf (Id device, int index) const;   // one of its controls, or null
     // Where a parameter sits before its track's modulators move it (0148): their
@@ -111,8 +110,7 @@ public:
     std::string stateOf (Id device) const;
     // Its plug-in made afresh at the next sync, from the song's state (Load Again, 0192).
     void remake (Id device);
-    Id deviceOf (juce::AudioProcessor* p) const { return deviceIdOf (p); }   // the song's device playing it, or 0
-    Id deviceOf (const kf::audio::Processor* p) const;                         // the same, by the device of Kalibre's own inside
+    Id deviceOf (const kf::audio::Processor* p) const;   // the song's device playing it, or 0
     std::string stateOf (Id device, Id version) const;
     std::string araStateOf (Id device) const;
     // How many channels a plug-in's sidechain input has (0: none).
@@ -342,7 +340,6 @@ private:
     void changeListenerCallback (kf::ChangeBroadcaster*) override;
 
     Node::Ptr nodeForDevice (const Device&, Id version, kf::String& error);
-    static juce::AudioPluginInstance* pluginOf (const Node::Ptr&);
     static DeviceInstance* deviceInstanceOf (const Node::Ptr&);   // the device a node plays, if it's one
     std::map<Id, std::vector<Id>> trackDevices;
     std::map<Id, juce::int64> lastBusy;
@@ -353,7 +350,6 @@ private:
     int dropoutBase = 0;
     void measureLoad();
     std::shared_ptr<bool> aliveToken = std::make_shared<bool> (true);   // for messages sent to the message thread
-    Id deviceIdOf (juce::AudioProcessor*) const;
     Id deviceIdOf (const DeviceInstance*) const;
     void bury (Node::Ptr);
 };

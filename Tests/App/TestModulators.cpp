@@ -85,7 +85,7 @@ TEST ("modulators: printed over the chosen clip into a lane, switched off, the c
     c.project.track (t)->clips().push_back (clip);
     c.focusTrack = t;
     c.refresh();
-    auto* inst = engine.instance (dev);
+    auto* inst = engine.deviceInstance (dev);
     CHECK (inst != nullptr);
     if (! inst) return;
     auto* param = inst->getParameters()[6];

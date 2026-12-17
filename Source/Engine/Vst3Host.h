@@ -37,6 +37,7 @@ std::unique_ptr<DeviceInstance> create (const juce::PluginDescription&, double s
 
 // True for an instance made by create().
 bool isOwn (const juce::AudioPluginInstance&);
+bool isOwn (DeviceInstance&);   // a device played by Kalibre's own hosting of this format
 
 // Whether Kalibre opens VST3 plug-ins with this: always, unless a test asks for
 // JUCE's to compare with (PluginManager::juceHostingForTests; nothing: back to

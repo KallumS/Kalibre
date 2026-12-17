@@ -236,7 +236,7 @@ TEST ("pictures: the camera button on a plug-in's panel photographs its window a
         if (track != nullptr && track->devices.size() == 1)
         {
             const Id dev = track->devices.front().id;
-            CHECK (engine.instance (dev) != nullptr);
+            CHECK (engine.deviceInstance (dev) != nullptr);
             uikf::Carried<DeviceRack> rack (c);
             rack.setSize (1200, 320);
             rack->rebuild();
@@ -464,7 +464,7 @@ TEST ("devices: Window Off lets go of a plug-in's window, which stays gone, save
         c.apply ("Plug-in Window Off", [dev] (Project& p) { p.device (dev)->windowOff = true; });
         MessageManager::getInstance()->runDispatchLoopUntil (50);
         CHECK (rack->editorOf (dev) == nullptr);
-        CHECK (engine.instance (dev) != nullptr);              // still loaded, still playing
+        CHECK (engine.deviceInstance (dev) != nullptr);              // still loaded, still playing
         CHECK_EQ (c.history.size(), steps + 1);
         // Kept in the song.
         auto back = file::load (file::save (c.project));
@@ -712,7 +712,7 @@ TEST ("patches: a Kontakt patch dropped on the window the rack opens for its new
         const bool needed = DeviceRack::pluginsNeedAWindow;
         DeviceRack::pluginsNeedAWindow = false;
         // Kalibre's own hidden window opened, a second on, as no rack showed Kontakt's (longer on a busy computer).
-        auto* inst = engine.instance (dev);
+        auto* inst = engine.deviceInstance (dev);
         CHECK (inst != nullptr);
         runFor (10000, [inst] { return inst == nullptr || testing::activeWindow (*inst) != nullptr; });
         if (inst) CHECK (testing::activeWindow (*inst) != nullptr);

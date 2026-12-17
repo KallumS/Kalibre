@@ -137,17 +137,17 @@ TEST ("engine: a deactivated plug-in is unloaded and comes back with its state")
     const Id keys = p.tracks[1].id;
     const Id dev = p.track (keys)->devices.front().id;
     engine.sync (p, keys, tempFolder());
-    auto* morph = kfOf<MorphProcessor> (engine.instance (dev));
+    auto* morph = kfOf<MorphProcessor> (engine.deviceInstance (dev));
     CHECK (morph != nullptr);
     if (! morph) return;
     *morph->x = 0.75f;
     const auto state = engine.stateOf (dev);
     edit::setDeviceActive (p, dev, false, state);
     engine.sync (p, keys, tempFolder());
-    CHECK (engine.instance (dev) == nullptr);
+    CHECK (engine.deviceInstance (dev) == nullptr);
     edit::setDeviceActive (p, dev, true);
     engine.sync (p, keys, tempFolder());
-    auto* back = kfOf<MorphProcessor> (engine.instance (dev));
+    auto* back = kfOf<MorphProcessor> (engine.deviceInstance (dev));
     CHECK (back != nullptr);
     if (back) CHECK (std::abs (back->x->get() - 0.75f) < 1.0e-4f);
 }
@@ -217,17 +217,17 @@ TEST ("engine: freezing a track renders it with its plug-ins and unloads them")
     lag.identifier = "test-latency:100";
     const Id dev = edit::addDevice (c.project, t, lag, DeviceRole::AudioFx);
     c.refresh();
-    CHECK (engine.instance (dev) != nullptr);
+    CHECK (engine.deviceInstance (dev) != nullptr);
     c.freeze (t, true);
     CHECK (c.project.track (t)->frozen);
-    CHECK (engine.instance (dev) == nullptr);
+    CHECK (engine.deviceInstance (dev) == nullptr);
     const File frozen (c.project.track (t)->frozenFile);
     CHECK (frozen.existsAsFile());
     const auto clicks = clicksIn (frozen);
     CHECK_EQ (clicks.size(), size_t (1));
     if (! clicks.empty()) CHECK (std::abs (clicks.front() - 24000) <= 1);   // the plug-in's delay compensated
     c.freeze (t, false);
-    CHECK (engine.instance (dev) != nullptr);
+    CHECK (engine.deviceInstance (dev) != nullptr);
 }
 
 TEST ("engine: a track's sound reaches another track's plug-in through its sidechain, lined up")
@@ -363,7 +363,7 @@ TEST ("automation: a mute lane silences a click; a send lane's level is followed
     edit::addPoint (lane, { PPQ / 2, 0.0, 0, true });
     CHECK (engine.render (p, tempFolder(), out, o, {}, error));
     CHECK_EQ (clicksIn (out).size(), size_t (1));
-    CHECK (engine.instance (dev) != nullptr);   // the plug-in itself, not its stopwatch
+    CHECK (engine.deviceInstance (dev) != nullptr);   // the plug-in itself, not its stopwatch
 }
 
 #include "BuiltinInstruments.h"
@@ -773,7 +773,7 @@ TEST ("lua tools: Insert at Cursor puts the block on the device's track at the p
     const auto find = [] (const char* id) { for (auto& s : luaTools()) if (String (s.id) == id) return luaToolRef (s); return PluginRef(); };
     const Id sb = edit::addDevice (c.project, t, find ("starting-blocks"), DeviceRole::MidiFx);
     c.refresh();
-    auto* inst = engine.instance (sb);
+    auto* inst = engine.deviceInstance (sb);
     CHECK (inst != nullptr);
     if (! inst) return;
     c.locate (PPQ * 8);
@@ -801,7 +801,7 @@ TEST ("lua tools: Insert at Cursor puts the block on the device's track at the p
     // Midi Catalogue's block across a section: one new track per instrument.
     const Id mc = edit::addDevice (c.project, t, find ("midi-catalogue"), DeviceRole::MidiFx);
     c.refresh();
-    auto* cat = engine.instance (mc);
+    auto* cat = engine.deviceInstance (mc);
     CHECK (cat != nullptr);
     if (! cat) return;
     const size_t before = c.project.tracks.size();
@@ -1304,18 +1304,18 @@ TEST ("freeze: quietly, nothing else reloaded; a 32-bit float render; unfreezing
     const Id otherSynth = edit::addDevice (c.project, other, synthRef(), DeviceRole::Instrument);
     c.refresh();
     // A setting of the synth's own, to see it come back.
-    auto* inst = engine.instance (synth);
+    auto* inst = engine.deviceInstance (synth);
     CHECK (inst != nullptr);
     if (! inst) return;
     auto* param = inst->getParameters()[0];
     param->setValueNotifyingHost (0.73f);
     const float set = param->getValue();
-    auto* otherBefore = engine.instance (otherSynth);
+    auto* otherBefore = engine.deviceInstance (otherSynth);
 
     c.freeze (t, true);
     CHECK (c.project.track (t)->frozen);
-    CHECK (engine.instance (synth) == nullptr);              // unloaded
-    CHECK (engine.instance (otherSynth) == otherBefore);     // the rest never reloaded
+    CHECK (engine.deviceInstance (synth) == nullptr);              // unloaded
+    CHECK (engine.deviceInstance (otherSynth) == otherBefore);     // the rest never reloaded
     const File render (String (c.project.track (t)->frozenFile));
     CHECK (render.existsAsFile());
     CHECK (floatWav (render));
@@ -1324,7 +1324,7 @@ TEST ("freeze: quietly, nothing else reloaded; a 32-bit float render; unfreezing
     c.freeze (t, false);
     CHECK (! render.existsAsFile());                         // the render is deleted
     CHECK (! c.project.track (t)->frozen);
-    auto* back = engine.instance (synth);
+    auto* back = engine.deviceInstance (synth);
     CHECK (back != nullptr);
     if (back) CHECK (std::abs (back->getParameters()[0]->getValue() - set) < 0.001f);
 

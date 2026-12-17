@@ -75,12 +75,12 @@ TEST ("random: the Random button's song has 4 to 8 tracks, every instrument load
         {
             for (auto& d : t.devices)
             {
-                CHECK (engine.instance (d.id) != nullptr);   // loaded
+                CHECK (engine.deviceInstance (d.id) != nullptr);   // loaded
                 effects += d.role == DeviceRole::AudioFx;
                 if (d.plugin.name == "Kalibre Sampler")
                 {
                     sawSampler = true;
-                    auto* s = kfOf<KalibreSampler> (engine.instance (d.id));
+                    auto* s = kfOf<KalibreSampler> (engine.deviceInstance (d.id));
                     CHECK (s != nullptr && s->sample().getNumSamples() > 0);   // its sound loaded
                 }
             }
@@ -182,12 +182,12 @@ TEST ("files: opening a song never keeps the last song's plug-ins, though their 
     fa.replaceWithText (String (file::save (a)));
     fb.replaceWithText (String (file::save (b)));
     CHECK (c.open (fa));
-    CHECK (std::abs (engine.instance (da)->getParameters()[KalibreSynth::Cutoff]->getValue() - 0.2f) < 0.01f);
+    CHECK (std::abs (engine.deviceInstance (da)->getParameters()[KalibreSynth::Cutoff]->getValue() - 0.2f) < 0.01f);
     CHECK (c.open (fb));
-    CHECK (std::abs (engine.instance (db)->getParameters()[KalibreSynth::Cutoff]->getValue() - 0.8f) < 0.01f);   // B's, not A's
+    CHECK (std::abs (engine.deviceInstance (db)->getParameters()[KalibreSynth::Cutoff]->getValue() - 0.8f) < 0.01f);   // B's, not A's
     // And a new song starts with none of them.
     c.newProject();
-    CHECK (engine.instance (db) == nullptr);
+    CHECK (engine.deviceInstance (db) == nullptr);
 }
 
 TEST ("random: the plug-ins scanned are in the pool, but not those that measure, nor Kalibre's own twice (0102)")
@@ -247,7 +247,7 @@ TEST ("random: a scanned plug-in that can't be loaded (gone since its scan) is l
     for (unsigned seed = 1; seed <= 30; ++seed)
     {
         CHECK (c.randomDevices (t, seed));
-        for (auto& x : c.project.track (t)->devices) CHECK (engine.instance (x.id) != nullptr);
+        for (auto& x : c.project.track (t)->devices) CHECK (engine.deviceInstance (x.id) != nullptr);
         sawGone |= c.message.contains ("couldn't be loaded");
         c.undo();
     }
@@ -271,7 +271,7 @@ TEST ("random: the device rack's Random adds an instrument where notes have none
     {
         instruments += d.role == DeviceRole::Instrument;
         effects += d.role == DeviceRole::AudioFx;
-        CHECK (engine.instance (d.id) != nullptr);
+        CHECK (engine.deviceInstance (d.id) != nullptr);
     }
     CHECK_EQ (instruments, 1);
     CHECK (effects >= 1 && effects <= 2);
@@ -370,7 +370,7 @@ TEST ("song versions: 1 and 2 sit left of Random in the top bar; clicking 2 make
 
 namespace
 {
-std::vector<float> valuesOf (AudioPluginInstance& inst)
+std::vector<float> valuesOf (DeviceInstance& inst)
 {
     std::vector<float> v;
     for (auto* p : inst.getParameters()) v.push_back (p->getValue());
@@ -391,7 +391,7 @@ TEST ("random settings: a device's Random sets its controls by chance, but not v
     c.refresh();
     for (Id dev : { synth, sampler })
     {
-        auto* inst = engine.instance (dev);
+        auto* inst = engine.deviceInstance (dev);
         CHECK (inst != nullptr);
         if (! inst) continue;
         const auto was = valuesOf (*inst);
@@ -416,7 +416,7 @@ TEST ("random settings: a device's Random sets its controls by chance, but not v
                 if (p->getName (100) == name) CHECK (p->getValue() == was[(size_t) p->getParameterIndex()]);
         CHECK (c.message.contains ("left as they were"));
         c.undo();
-        const auto back = valuesOf (*engine.instance (dev));
+        const auto back = valuesOf (*engine.deviceInstance (dev));
         CHECK_EQ (back.size(), was.size());
         float worst = 0;
         for (size_t i = 0; i < back.size() && i < was.size(); ++i) worst = std::max (worst, std::abs (back[i] - was[i]));
@@ -600,7 +600,7 @@ TEST ("random: Shift-Random's tracks never share a name with the song's own (Dru
             if (d.plugin.identifier == drumsRef().identifier)
             {
                 sawKit = true;
-                auto* dm = kfOf<DrumMachine> (engine.instance (d.id));
+                auto* dm = kfOf<DrumMachine> (engine.deviceInstance (d.id));
                 CHECK (dm != nullptr);
                 int sounded = 0;
                 if (dm) for (auto& pad : dm->kit().pads) sounded += ! pad.sample.empty();

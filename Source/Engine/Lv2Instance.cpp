@@ -3309,4 +3309,5 @@ std::unique_ptr<DeviceInstance> create (std::shared_ptr<World> world, const kf::
 }
 
 bool isOwn (const juce::AudioPluginInstance& p) { return kfOf<Lv2Instance> (const_cast<juce::AudioPluginInstance*> (&p)) != nullptr; }
+bool isOwn (DeviceInstance& d) { return kfOf<Lv2Instance> (&d) != nullptr; }
 } // namespace kal::lv2

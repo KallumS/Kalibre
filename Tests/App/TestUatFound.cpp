@@ -71,7 +71,7 @@ TEST ("last touched: switching to B and back, loading a preset or a state, isn't
     const Id t = edit::addTrack (c.project, TrackKind::Track, "Bass");
     const Id dev = edit::addDevice (c.project, t, synthRef(), DeviceRole::Instrument);
     c.refresh();
-    auto* inst = engine.instance (dev);
+    auto* inst = engine.deviceInstance (dev);
     CHECK (inst != nullptr);
     if (! inst) return;
     int cutoff = -1;
@@ -276,7 +276,7 @@ TEST ("drums: the pattern dragged to the timeline keeps its swing and gate, so t
     const Id t = edit::addTrack (c.project, TrackKind::Track, "Drums");
     const Id dev = edit::addDevice (c.project, t, drumsRef(), DeviceRole::Instrument);
     c.refresh();
-    auto* d = kfOf<DrumMachine> (engine.instance (dev));
+    auto* d = kfOf<DrumMachine> (engine.deviceInstance (dev));
     CHECK (d != nullptr);
     if (! d) return;
     auto k = d->kit();
@@ -391,7 +391,7 @@ TEST ("modulators: an LFO's knobs are named Rate, Phase, Both Ways and Amount, o
         const Id dev = edit::addDevice (c.project, t, synthRef(), DeviceRole::Instrument);
         c.focusTrack = t;
         c.refresh();
-        auto* inst = engine.instance (dev);
+        auto* inst = engine.deviceInstance (dev);
         CHECK (inst != nullptr);
         if (! inst) return;
         auto* p = inst->getParameters()[0];

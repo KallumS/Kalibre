@@ -255,7 +255,7 @@ TEST ("drums: an edit in its window is one undo step; its beat dragged to its tr
     const Id t = edit::addTrack (c.project, TrackKind::Track, "Drums");
     const Id dev = edit::addDevice (c.project, t, drumsRef(), DeviceRole::Instrument);
     c.refresh();
-    auto* d = kfOf<DrumMachine> (engine.instance (dev));
+    auto* d = kfOf<DrumMachine> (engine.deviceInstance (dev));
     CHECK (d != nullptr);
     if (! d) return;
     CHECK_EQ (c.deviceOf (d), dev);
@@ -317,7 +317,7 @@ TEST ("drums: on a track playing Kalibre Drums the drum grid's rows are the kit'
         const Id dev = edit::addDevice (c.project, t, drumsRef(), DeviceRole::Instrument);
         const Id clip = edit::addMidiClip (c.project, t, 0, PPQ * 4);
         c.refresh();
-        auto* d = kfOf<DrumMachine> (engine.instance (dev));
+        auto* d = kfOf<DrumMachine> (engine.deviceInstance (dev));
         CHECK (d != nullptr);
         if (! d) return;
         auto k = d->kit();
@@ -353,7 +353,7 @@ TEST ("drums: Random Samples gives each pad a sound of its kind from the Sounds 
         const Id t = edit::addTrack (c.project, TrackKind::Track, "Drums");
         const Id dev = edit::addDevice (c.project, t, drumsRef(), DeviceRole::Instrument);
         c.refresh();
-        auto* d = kfOf<DrumMachine> (engine.instance (dev));
+        auto* d = kfOf<DrumMachine> (engine.deviceInstance (dev));
         CHECK (d != nullptr);
         if (! d) return;
         library::Index ix;
@@ -367,7 +367,7 @@ TEST ("drums: Random Samples gives each pad a sound of its kind from the Sounds 
             ix.items[it.path] = it;
         }
         c.soundsIndex = [&ix] { return &ix; };
-        std::unique_ptr<juce::Component> ed (testing::makeWindow (*engine.instance (dev)));
+        std::unique_ptr<juce::Component> ed (testing::makeWindow (*engine.deviceInstance (dev)));
         ed->setSize (1100, 400);
         auto* fill = buttonNamed (*ed, "Random Samples");
         CHECK (fill != nullptr);
@@ -421,7 +421,7 @@ TEST ("drums: the pattern dragged from its window and let go over the drums' tra
         const Id t = edit::addTrack (c.project, TrackKind::Track, "Drums");
         const Id dev = edit::addDevice (c.project, t, drumsRef(), DeviceRole::Instrument);
         c.refresh();
-        auto* d = kfOf<DrumMachine> (engine.instance (dev));
+        auto* d = kfOf<DrumMachine> (engine.deviceInstance (dev));
         CHECK (d != nullptr);
         if (! d) return;
         Arrange arrange (c);
@@ -466,7 +466,7 @@ TEST ("sampler: Random Sample loads any sound from the Sounds folders, a new one
         const Id t = edit::addTrack (c.project, TrackKind::Track, "Keys");
         const Id dev = edit::addDevice (c.project, t, samplerRef(), DeviceRole::Instrument);
         c.refresh();
-        auto* s = kfOf<KalibreSampler> (engine.instance (dev));
+        auto* s = kfOf<KalibreSampler> (engine.deviceInstance (dev));
         CHECK (s != nullptr);
         if (! s) return;
         const auto start = c.history.size();
@@ -476,11 +476,11 @@ TEST ("sampler: Random Sample loads any sound from the Sounds folders, a new one
             CHECK (c.history.size() > start);
             if (c.history.size() <= start) return false;
             c.undo();
-            s = kfOf<KalibreSampler> (engine.instance (dev));
+            s = kfOf<KalibreSampler> (engine.deviceInstance (dev));
             CHECK (s != nullptr);
             return s != nullptr;
         };
-        std::unique_ptr<juce::Component> ed (testing::makeWindow (*engine.instance (dev)));   // as the engine holds it
+        std::unique_ptr<juce::Component> ed (testing::makeWindow (*engine.deviceInstance (dev)));   // as the engine holds it
         ed->setSize (1000, 300);
         auto* random = buttonNamed (*ed, "Random Sample");
         CHECK (random != nullptr);
@@ -577,7 +577,7 @@ TEST ("engine: a message a plug-in sent arrives safely after its controller, or 
             const Id t = edit::addTrack (c.project, TrackKind::Track, "Keys");
             const Id dev = edit::addDevice (c.project, t, samplerRef(), DeviceRole::Instrument);
             c.refresh();
-            auto* s = kfOf<KalibreSampler> (engine.instance (dev));
+            auto* s = kfOf<KalibreSampler> (engine.deviceInstance (dev));
             CHECK (s != nullptr);
             if (! s) return;
             engine.onDevicePluginChanged = [&calls] { ++calls; };

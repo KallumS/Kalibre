@@ -83,7 +83,7 @@ TEST ("agents: an agent makes a track with an instrument, writes a clip of notes
     auto params = s.result ("get_plugin_parameters", { { "device", d }, { "search", "root" } });
     CHECK_EQ (params.size(), (size_t) 1);
     s.result ("set_plugin_parameter", { { "device", d }, { "parameter", "Root Note" }, { "value", 0.5 } });
-    CHECK (std::abs (s.c.engine.instance (d)->getParameters()[0]->getValue() - 0.5f) < 0.01f);
+    CHECK (std::abs (s.c.engine.deviceInstance (d)->getParameters()[0]->getValue() - 0.5f) < 0.01f);
 
     // The song as the agent sees it.
     auto song = s.result ("get_song");

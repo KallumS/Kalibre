@@ -18,7 +18,7 @@ std::unique_ptr<DeviceInstance> makeInstantVirtualInstrument()
     return std::make_unique<DeviceInstance> (std::make_unique<ivi::IviDevice>());
 }
 
-bool loadInstantVirtualInstrumentDemo (juce::AudioPluginInstance& instance)
+bool loadInstantVirtualInstrumentDemo (DeviceInstance& instance)
 {
     auto* ivi = kfOf<ivi::IviDevice> (&instance);
     if (ivi == nullptr) return false;

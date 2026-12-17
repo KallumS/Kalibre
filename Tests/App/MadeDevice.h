@@ -11,6 +11,8 @@
 
 #include "DeviceInstance.h"
 #include "Editors.h"
+#include "JsfxDevice.h"
+#include "LuaTool/LuaTool.h"
 #include "OwnProcessor.h"
 #include "PluginManager.h"
 
@@ -98,5 +100,32 @@ inline bool generic (const juce::Component* c)
     return dynamic_cast<const editors::GenericPanel*> (c) != nullptr || dynamic_cast<const juce::GenericAudioProcessorEditor*> (c) != nullptr;
 }
 inline Shown openWindow (const Made& m) { return openWindow (*m); }
+// The same for a device the engine holds (its window is its own).
+inline juce::Component* openRaw (DeviceInstance& d) { return editors::open (d); }
+inline bool hasWindow (DeviceInstance& d) { return d.hasEditor(); }
+inline juce::Component* activeWindow (DeviceInstance& d) { return d.getActiveEditor(); }
+inline std::unique_ptr<juce::Component> makeWindow (DeviceInstance& d) { return std::unique_ptr<juce::Component> (d.createEditor()); }
+inline Shown openWindow (DeviceInstance& d) { return Shown (openRaw (d)); }
 
 } // namespace kal::testing
+
+namespace kal
+{
+// The device behind a test's processor (an API move, 0199 layer 7, piece 5c, step 5, part 4):
+// the helpers that look inside a JSFX, a Lua tool or Instant Virtual Instrument take the
+// device now, and a test's made device is still driven through JUCE's face for it.
+inline DeviceInstance& deviceBehind (juce::AudioPluginInstance& p) { return dynamic_cast<OwnProcessor&> (p).device(); }
+// And the other way, while a test drives a device the engine holds through JUCE's face
+// for it, until the tests drive the device itself (0199 layer 7, piece 5c, step 5, part 4d).
+inline juce::AudioPluginInstance& faceOf (DeviceInstance& d) { return d.juceFace(); }
+inline juce::String jsfxIdOf (juce::AudioPluginInstance& p) { return jsfxIdOf (deviceBehind (p)); }
+inline void setJsfxPlacement (juce::AudioPluginInstance& p, int track, int chain) { setJsfxPlacement (deviceBehind (p), track, chain); }
+inline int jsfxPlacement (juce::AudioPluginInstance& p) { return jsfxPlacement (deviceBehind (p)); }
+inline juce::String jsfxLoadError (juce::AudioPluginInstance& p) { return jsfxLoadError (deviceBehind (p)); }
+inline double jsfxVariable (juce::AudioPluginInstance& p, const char* name) { return jsfxVariable (deviceBehind (p), name); }
+inline double jsfxMemory (juce::AudioPluginInstance& p, unsigned int address) { return jsfxMemory (deviceBehind (p), address); }
+inline bool loadInstantVirtualInstrumentDemo (juce::AudioPluginInstance& p) { return loadInstantVirtualInstrumentDemo (deviceBehind (p)); }
+inline juce::String luaToolError (juce::AudioPluginInstance& p) { return luaToolError (deviceBehind (p)); }
+inline juce::String luaToolRun (juce::AudioPluginInstance& p, const juce::String& lua) { return luaToolRun (deviceBehind (p), lua); }
+inline int luaToolFrames (juce::AudioPluginInstance& p) { return luaToolFrames (deviceBehind (p)); }
+} // namespace kal

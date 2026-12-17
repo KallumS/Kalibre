@@ -8,6 +8,7 @@
 #include "Edit.h"
 #include "Engine.h"
 #include "JsfxDevice.h"
+#include "MidiMessage.h"
 #include "PluginManager.h"
 #include "Theme.h"
 #include "UiJuce.h"
@@ -70,6 +71,8 @@ std::vector<int> play (AudioPluginInstance& p, int blocks, std::initializer_list
     return pitches;
 }
 
+std::vector<int> play (DeviceInstance& d, int blocks, std::initializer_list<int> held = {}, bool press = false) { return play (faceOf (d), blocks, held, press); }
+
 // A script's deferred work run with the plug-in playing between, until it's done.
 void settle (ReaperScripts& scripts, AudioPluginInstance& p)
 {
@@ -81,6 +84,7 @@ void settle (ReaperScripts& scripts, AudioPluginInstance& p)
         if (! waiting) return;
     }
 }
+void settle (ReaperScripts& scripts, DeviceInstance& d) { settle (scripts, faceOf (d)); }
 } // namespace
 
 TEST ("family devices: Midular takes the chosen clip's notes through its own importer, and plays them from a key")
@@ -95,7 +99,7 @@ TEST ("family devices: Midular takes the chosen clip's notes through its own imp
     for (int i = 0; i < 4; ++i) edit::addNote (c.project, clip, { 0, i * PPQ, PPQ / 2, 72 + i * 3, 100 });
     c.project.clip (clip)->name = "Up in Thirds";
     c.refresh();
-    auto* inst = engine.instance (dev);
+    auto* inst = engine.deviceInstance (dev);
     CHECK (inst != nullptr);
     if (! inst) return;
     CHECK (inst->getParameters().size() >= 57);   // the importer looks for its 57th, Import Ticket
@@ -127,11 +131,10 @@ TEST ("family devices: Midular takes the chosen clip's notes through its own imp
     for (int p : { 72, 75, 78, 81 }) if (! pitches.count (p)) check::fail (__FILE__, __LINE__, "Midular didn't play " + std::to_string (p));
 
     // Saved with the song: a fresh one from the state plays it too.
-    MemoryBlock saved;
-    inst->getStateInformation (saved);
+    const auto saved = inst->getStateInformation();
     testing::Made again = makeJsfx (jsfxRef (spec ("midular")));
     again->prepareToPlay (48000, 512);
-    again->setStateInformation (saved.getData(), (int) saved.getSize());
+    again->setStateInformation (saved.data(), (int) saved.size());
     // (It reads the phrase back only if @serialize's file_avail says how many
     // values are left, as REAPER's does: ysfx's said 1, mended in cmake/App.cmake.)
     CHECK (jsfxVariable (*again, "md_ser_has") == 1.0);
@@ -151,7 +154,7 @@ TEST ("family devices: MIDI Production Center loads the chosen clip, from its me
     const Id clip = edit::addMidiClip (c.project, t, 0, PPQ * 4);
     for (int i = 0; i < 8; ++i) edit::addNote (c.project, clip, { 0, i * PPQ / 2, PPQ / 4, 40 + i, 110 });
     c.refresh();
-    auto* inst = engine.instance (dev);
+    auto* inst = engine.deviceInstance (dev);
     CHECK (inst != nullptr);
     if (! inst) return;
     inst->prepareToPlay (48000, 512);
@@ -224,7 +227,7 @@ TEST ("family devices: Good Idea's own engine makes an idea; it auditions, plays
     CHECK (ref.identifier == "tool:good-idea");
     const Id dev = edit::addDevice (c.project, t, ref, DeviceRole::MidiFx);
     c.refresh();
-    auto* inst = engine.instance (dev);
+    auto* inst = engine.deviceInstance (dev);
     CHECK (inst != nullptr);
     if (! inst) return;
     CHECK_EQ (luaToolError (*inst), String());
@@ -247,14 +250,14 @@ TEST ("family devices: Good Idea's own engine makes an idea; it auditions, plays
     const String place = "local P = dofile('<embedded>/tools/good-idea/gi_place.lua') ";
     CHECK_EQ (luaToolRun (*inst, place + "return tostring(P.previewStart(idea.block, 120))"), String ("true"));
     inst->prepareToPlay (48000, 512);
-    AudioBuffer<float> b (2, 512);
+    kf::audio::Buffer<float> b (2, 512);
     int ons = 0, onTen = 0;
     for (int i = 0; i < 200; ++i)
     {
-        MidiBuffer m;
+        kf::midi::Buffer m;
         inst->processBlock (b, m);
         for (const auto meta : m)
-            if (meta.getMessage().isNoteOn()) { ++ons; onTen += meta.getMessage().getChannel() == 10 ? 1 : 0; }
+            if (const kf::midi::Message msg (meta.data, meta.numBytes, meta.samplePosition); msg.isNoteOn()) { ++ons; onTen += msg.getChannel() == 10 ? 1 : 0; }
     }
     CHECK (ons > 0);
     CHECK_EQ (onTen, ons);
@@ -362,7 +365,7 @@ TEST ("family devices: ScaleView added to a song starts on the song's scale, not
     const Id t = edit::addTrack (c.project, TrackKind::Track, "Chords");
     const Id dev = edit::addDevice (c.project, t, scaleViewRef(), DeviceRole::MidiFx);
     c.refresh();
-    auto* view = kfOf<ScaleViewDevice> (engine.instance (dev));   // Kalibre's own copy (0199, layer 4)
+    auto* view = kfOf<ScaleViewDevice> (engine.deviceInstance (dev));   // Kalibre's own copy (0199, layer 4)
     CHECK (view != nullptr);
     if (! view) return;
     CHECK_EQ (view->getRootIndex(), 13);
@@ -802,6 +805,8 @@ float inView (AudioPluginInstance& p, double gfx)
 {
     return (float) (gfx / jmax (1.0, jsfxVariable (p, "gfx_ext_retina")));
 }
+double jsfxArray (DeviceInstance& d, const char* array, int index) { return jsfxArray (faceOf (d), array, index); }
+float inView (DeviceInstance& d, double gfx) { return inView (faceOf (d), gfx); }
 
 template <typename T>
 T* findChild (Component& root)
@@ -843,7 +848,7 @@ TEST ("family devices: Transient Shuffler takes samples dragged in from the Soun
     const Id t = edit::addTrack (c.project, TrackKind::Track, "Hits");
     const Id dev = edit::addDevice (c.project, t, jsfxRef (spec ("transient-shuffler")), DeviceRole::AudioFx);
     c.refresh();
-    auto* inst = engine.instance (dev);
+    auto* inst = engine.deviceInstance (dev);
     CHECK (inst != nullptr);
     if (! inst) return;
     inst->prepareToPlay (48000, 512);
@@ -947,7 +952,7 @@ TEST ("family devices: Transient Shuffler puts a sample dropped on a row in that
     const Id t = edit::addTrack (c.project, TrackKind::Track, "Hits");
     const Id dev = edit::addDevice (c.project, t, jsfxRef (spec ("transient-shuffler")), DeviceRole::AudioFx);
     c.refresh();
-    auto* inst = engine.instance (dev);
+    auto* inst = engine.deviceInstance (dev);
     CHECK (inst != nullptr);
     if (! inst) return;
     inst->prepareToPlay (48000, 512);
@@ -1023,7 +1028,7 @@ TEST ("family devices: Transient Shuffler's window drawing leaves its 8 voices a
     const Id t = edit::addTrack (c.project, TrackKind::Track, "Hits");
     const Id dev = edit::addDevice (c.project, t, jsfxRef (spec ("transient-shuffler")), DeviceRole::AudioFx);
     c.refresh();
-    auto* inst = engine.instance (dev);
+    auto* inst = engine.deviceInstance (dev);
     CHECK (inst != nullptr);
     if (! inst) return;
     inst->prepareToPlay (48000, 512);
@@ -1255,16 +1260,16 @@ TEST ("family devices: in a song the engine tells each JSFX its track and its pl
     c.refresh();
     for (int i = 0; i < 2; ++i)
     {
-        auto* m = engine.instance (midi[i]);
-        auto* l = engine.instance (lc[i]);
+        auto* m = engine.deviceInstance (midi[i]);
+        auto* l = engine.deviceInstance (lc[i]);
         CHECK (m && l);
         if (m && l) { CHECK_EQ (jsfxPlacement (*m), i); CHECK_EQ (jsfxPlacement (*l), i); }
     }
-    auto* r = engine.instance (onMaster);
+    auto* r = engine.deviceInstance (onMaster);
     CHECK (r && jsfxPlacement (*r) == -1);
     // A track moved: told again.
     c.apply ("Move", [] (Project& p) { edit::moveTrack (p, p.tracks[1].id, p.tracks[0].id, 0); });
-    if (auto* l = engine.instance (lc[1])) CHECK_EQ (jsfxPlacement (*l), 0);
+    if (auto* l = engine.deviceInstance (lc[1])) CHECK_EQ (jsfxPlacement (*l), 0);
 }
 
 TEST ("family devices: Audio Drawer plays the library's first shape, a sine, in tune from the keys (0153)")
@@ -1842,7 +1847,7 @@ TEST ("themes: the family's Lua tools follow the theme, ImGui's (Midi Catalogue)
             for (auto& s : luaTools()) if (String (s.id) == id) ref = luaToolRef (s);
             const Id dev = edit::addDevice (c.project, t, ref, DeviceRole::MidiFx);
             c.refresh();
-            auto* inst = engine.instance (dev);
+            auto* inst = engine.deviceInstance (dev);
             double mean = -1;
             if (! inst) return mean;
             testing::Shown e (testing::openWindow (*inst));
