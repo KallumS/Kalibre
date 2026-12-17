@@ -1,3 +1,4 @@
+#include "References.h"
 #include "Check.h"
 #include "MadeDevice.h"
 #include "BuiltFor.h"   // KF_MAC, KF_WINDOWS, KF_LINUX (0199 layer 7)
@@ -908,6 +909,13 @@ TEST ("multi-core: a song played on every core comes out exactly as JUCE's own g
     };
     const auto r = readAll (juce), a = readAll (one), b = readAll (many);
     CHECK (r.getMagnitude (0, r.getNumSamples()) > 0.1f);   // there's something to compare
+    // JUCE's render kept for when its graph is gone (0199 layer 7, piece 5c, part 4).
+    namespace refs = kal::testing::references;
+    refs::keepFile ("graph/busy-song-juce-graph.wav", juce);
+#if KF_MAC
+    if (! refs::recording() && refs::file ("graph/busy-song-juce-graph.wav").existsAsFile())
+        CHECK_EQ (largest (r, readAll (refs::file ("graph/busy-song-juce-graph.wav"))), 0.0f);
+#endif
     // Lined up as JUCE lines it up; only the sums' last bits differ (theirs are 32-bit).
     const float worst = largest (r, a);
     CHECK (worst < 1.0e-5f);
@@ -945,6 +953,21 @@ TEST ("own graph (0193, layer 2): a busy song rendered with Kalibre's own graph 
     CHECK_EQ (b.byJuce, 0);
     const auto x = readAll (juceHolds), y = readAll (ownHolds);
     CHECK (x.getMagnitude (0, x.getNumSamples()) > 0.1f);
+    // Kept for when JUCE's graph is gone (0199 layer 7, piece 5c, part 4): on the Mac, the
+    // same to the last bit as recorded.
+    namespace refs = kal::testing::references;
+    refs::keepFile ("graph/busy-song-juce-holds.wav", juceHolds);
+#if KF_MAC
+    if (! refs::recording() && refs::file ("graph/busy-song-juce-holds.wav").existsAsFile())
+    {
+        const auto kept = readAll (refs::file ("graph/busy-song-juce-holds.wav"));
+        CHECK_EQ (kept.getNumSamples(), x.getNumSamples());
+        bool same = kept.getNumSamples() == x.getNumSamples() && kept.getNumChannels() == x.getNumChannels();
+        for (int ch = 0; same && ch < x.getNumChannels(); ++ch)
+            for (int i = 0; i < x.getNumSamples(); ++i) same = same && kept.getSample (ch, i) == x.getSample (ch, i);
+        CHECK (same);
+    }
+#endif
     CHECK_EQ (x.getNumSamples(), y.getNumSamples());
     CHECK_EQ (x.getNumChannels(), y.getNumChannels());
     float worst = 0;
@@ -1013,6 +1036,7 @@ TEST ("own graph (0193, layer 2): each node is prepared and released when JUCE's
     const auto [own, ownHeld] = steps (true);
     std::printf ("  JUCE's graph:\n    %s\n  Kalibre's own:\n    %s\n", juce.joinIntoString ("\n    ").toRawUTF8(), own.joinIntoString ("\n    ").toRawUTF8());
     CHECK (juce.joinIntoString ("|") == own.joinIntoString ("|"));
+    kal::testing::references::keepText ("graph/prepared-and-released.txt", juce.joinIntoString ("\n") + "\n");
     // Taken out: Kalibre's own graph holds nothing of it once its plan is remade
     // (JUCE's keeps it until it next plays a block).
     CHECK (! ownHeld);
@@ -1212,6 +1236,7 @@ TEST ("own graph (0193, layer 2): Kalibre keeps the parts and connections by JUC
     };
     const auto juce = steps (false), own = steps (true);
     std::printf ("  JUCE's graph:\n    %s\n", juce.joinIntoString ("\n    ").toRawUTF8());
+    kal::testing::references::keepText ("graph/parts-and-connections.txt", juce.joinIntoString ("\n") + "\n");
     for (int i = 0; i < jmax (juce.size(), own.size()); ++i)
         if (juce[i] != own[i]) std::printf ("  differs: JUCE's \"%s\", Kalibre's own \"%s\"\n", juce[i].toRawUTF8(), own[i].toRawUTF8());
     CHECK (juce.joinIntoString ("|") == own.joinIntoString ("|"));
