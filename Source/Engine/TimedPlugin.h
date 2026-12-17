@@ -82,7 +82,7 @@ public:
     // point falls. The block is played in pieces, cut at every point and every 16
     // samples along a ramp, each piece with the values at its start: plug-ins take
     // a parameter's value once a call, so this is how a change lands on its sample.
-    struct AutoCurve { juce::AudioProcessorParameter* param = nullptr; std::vector<float> values; };
+    struct AutoCurve { kf::audio::Parameter* param = nullptr; std::vector<float> values; };   // the device's own parameter
     std::array<AutoCurve, 16> curves;
     std::vector<std::uint8_t> breaks;
     int curveCount = 0;

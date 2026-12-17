@@ -27,7 +27,7 @@ using mcp::Reply;
 
 // A parameter's value as it reads, its unit once: Kalibre's own put it in their text already
 // (the UAT read "4200 Pa  Pa").
-kf::String readableValue (juce::AudioProcessorParameter& p)
+kf::String readableValue (kf::audio::Parameter& p)
 {
     auto text = p.getText (p.getValue(), 32).trim();
     const auto unit = p.getLabel().trim();
@@ -145,7 +145,7 @@ const Addable* findAddable (const std::vector<Addable>& all, const kf::String& n
 json deviceJson (Controller& c, const Device& d)
 {
     json j = { { "id", d.id }, { "name", d.plugin.name }, { "kind", roleName (d.role) }, { "on", d.active }, { "bypassed", d.bypassed } };
-    if (auto* inst = c.engine.instance (d.id)) j["parameters"] = inst->getParameters().size();
+    if (auto* inst = c.engine.deviceInstance (d.id)) j["parameters"] = inst->getParameters().size();
     return j;
 }
 
@@ -333,7 +333,7 @@ void addAgentTools (mcp::Server& server, Controller& c)
             {
                 c.say ("An AI agent added " + d->name + " to " + kf::String (c.project.track (track)->name) + ".", false, true);
                 json j = deviceJson (c, x);
-                if (! c.engine.instance (x.id)) j["warning"] = "It couldn't be loaded.";
+                if (! c.engine.deviceInstance (x.id)) j["warning"] = "It couldn't be loaded.";
                 return Reply::ok (j.dump (1));
             }
         return Reply::fail ("It couldn't be added to that track (the Cue track takes audio effects only).");
@@ -375,16 +375,16 @@ void addAgentTools (mcp::Server& server, Controller& c)
           object ({ { "device", integer ("The device's id.") }, { "search", text ("Part of a parameter's name, e.g. \"cutoff\".") } }, { "device" }),
           [&c] (const json& a)
     {
-        auto* inst = c.engine.instance (idOf (a, "device"));
+        auto* inst = c.engine.deviceInstance (idOf (a, "device"));
         if (! inst) return noDevice();
         const kf::String search (textOr (a, "search"));
         json out = json::array();
         const auto& params = inst->getParameters();
-        for (int i = 0; i < params.size(); ++i)
+        for (int i = 0; i < (int) params.size(); ++i)
         {
-            auto* p = params[i];
+            auto* p = params[(size_t) i];
             const auto name = p->getName (64);
-            if (search.isNotEmpty() && ! own (name).containsIgnoreCase (search)) continue;
+            if (search.isNotEmpty() && ! name.containsIgnoreCase (search)) continue;
             out.push_back ({ { "index", i }, { "name", name.toStdString() }, { "value", p->getValue() },
                              { "text", readableValue (*p).toStdString() } });
             if (out.size() >= 400) break;
@@ -397,16 +397,20 @@ void addAgentTools (mcp::Server& server, Controller& c)
           object ({ { "device", integer ("The device's id.") }, { "parameter", idOrName ("Its index, or its name.") },
                     { "value", number ("0 to 1.") } }, { "device", "parameter", "value" }), [&c] (const json& a)
     {
-        auto* inst = c.engine.instance (idOf (a, "device"));
+        auto* inst = c.engine.deviceInstance (idOf (a, "device"));
         if (! inst) return noDevice();
         const auto& params = inst->getParameters();
-        AudioProcessorParameter* p = nullptr;
-        if (a["parameter"].is_number_integer()) p = params[a["parameter"].get<int>()];
+        kf::audio::Parameter* p = nullptr;
+        if (a["parameter"].is_number_integer())
+        {
+            const int i = a["parameter"].get<int>();
+            p = i >= 0 && i < (int) params.size() ? params[(size_t) i] : nullptr;
+        }
         else if (a["parameter"].is_string())
         {
             const kf::String name (a["parameter"].get<std::string>());
-            for (auto* x : params) if (x->getName (64).equalsIgnoreCase (toJuce (name))) { p = x; break; }
-            if (! p) for (auto* x : params) if (x->getName (64).containsIgnoreCase (toJuce (name))) { p = x; break; }
+            for (auto* x : params) if (x->getName (64).equalsIgnoreCase (name)) { p = x; break; }
+            if (! p) for (auto* x : params) if (x->getName (64).containsIgnoreCase (name)) { p = x; break; }
         }
         if (! p) return Reply::fail ("No such parameter. get_plugin_parameters lists them.");
         p->setValueNotifyingHost ((float) kf::limit (0.0, 1.0, numberOr (a, "value", p->getValue())));

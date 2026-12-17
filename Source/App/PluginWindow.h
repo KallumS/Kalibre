@@ -33,7 +33,7 @@ public:
     // Shown first, the plug-in's window opened once it's on the screen (a
     // plug-in measures the window it's put in, 0110): the picture taker's,
     // in front, with no close button.
-    PluginWindow (const kf::String& title, juce::AudioPluginInstance&, Kind);
+    PluginWindow (const kf::String& title, DeviceInstance&, Kind);   // the device's window opened here
     ~PluginWindow() override;
 
     // The plug-in's window closed, while still in this one; this window empty.

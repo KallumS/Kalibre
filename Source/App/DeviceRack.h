@@ -125,7 +125,7 @@ private:
     bool dropping = false;
     kf::String shownShape;
     std::map<Id, std::unique_ptr<PluginWindow>> windows;
-    std::map<Id, juce::AudioPluginInstance*> windowFor;
+    std::map<Id, DeviceInstance*> windowFor;   // the device each window shows
     std::shared_ptr<bool> alive = std::make_shared<bool> (true);   // gone with the rack: a picture's delayed call checks it
 
     void layoutStrip();

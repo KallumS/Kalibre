@@ -187,8 +187,8 @@ public:
             // Pitch tools and utilities have no Random (0104): all their controls are volume or pitch.
             const auto why = c.whyNoRandom (id);
             // A device with no controls at all (the Clip Launcher, 0152) has nothing to set by chance either.
-            auto* inst = c.engine.instance (id);
-            const bool noControls = inst != nullptr && inst->getParameters().isEmpty();
+            auto* inst = c.engine.deviceInstance (id);
+            const bool noControls = inst != nullptr && inst->getParameters().empty();
             random.setEnabled (d->active && inst != nullptr && why.isEmpty() && ! noControls);
             const kf::String tip = noControls ? "No Random here: " + kf::String (d->plugin.name) + " has no controls to set by chance."
                              : why.isEmpty() ? "Set its controls by chance, for a new sound. Volume, tuning and pitch are left as they are. "
@@ -220,7 +220,7 @@ public:
         const bool floating = rack.isFloating (id);
         window.setToggleState (floating, dontSendNotification);
         window.setTip (floating ? "Put its window back here, in the rack." : "Move its window out of the rack, into a window of its own.");
-        auto* inst = c.engine.instance (id);
+        auto* inst = c.engine.deviceInstance (id);
         window.setEnabled (! d->windowOff);
         // Moved out to its own window, not loaded, or its window off (0142): nothing here.
         if (! d->active || ! inst || floating || (d->windowOff && d->plugin.format != "Kalibre")) { if (editor) { dropEditor(); rack.relayout(); } return; }
@@ -579,7 +579,7 @@ public:
     PluginClip clip;
     uikf::Foreign clipPart { clip };   // the clip in the panel: placed and shown as a view
     editors::Owned editor;
-    AudioPluginInstance* editorFor = nullptr;
+    DeviceInstance* editorFor = nullptr;   // the device whose window it shows
     kf::draw::IntRect natural;   // the size the plug-in's window asks for
     kf::draw::IntRect body;      // where it's shown, under the header
     kf::draw::IntRect fittedBox;
@@ -825,13 +825,13 @@ public:
             bool any = false;
             for (auto& d : t->devices)
             {
-                auto* inst = c.engine.instance (d.id);
+                auto* inst = c.engine.deviceInstance (d.id);
                 if (! inst) continue;
                 kf::ui::Menu params;
                 const auto& ps = inst->getParameters();
-                for (int i = 0; i < ps.size(); ++i)
+                for (int i = 0; i < (int) ps.size(); ++i)
                 {
-                    const kf::String name = ps[i]->getName (64);
+                    const kf::String name = ps[(size_t) i]->getName (64);
                     if (name.isEmpty()) continue;
                     bool already = false;
                     for (auto& x : m->targets) already = already || (x.device == d.id && x.param == i);
@@ -1098,7 +1098,7 @@ void DeviceRack::timerCallback()
 
 void DeviceRack::float_ (Id device)
 {
-    auto* inst = c.engine.instance (device);
+    auto* inst = c.engine.deviceInstance (device);
     const auto* d = c.project.device (device);
     if (! inst || ! d || windows.count (device)) return;
     // Its editor leaves the rack first: a plug-in has one editor at a time. Its panel
@@ -1131,11 +1131,9 @@ void DeviceRack::dock (Id device)
 // window of its own for a moment (as the window button does), taken, and put back.
 void DeviceRack::photograph (Id device)
 {
-    auto* inst = c.engine.instance (device);
+    auto* inst = c.engine.deviceInstance (device);
     if (! inst || ! c.project.device (device)) return;
-    juce::PluginDescription theirs;   // as the plug-in says (JUCE's, until hosting moves)
-    inst->fillInPluginDescription (theirs);
-    const auto desc = own (theirs);
+    const auto desc = inst->getPluginDescription();   // as the plug-in says
     const bool wasOut = isFloating (device);
     if (! wasOut) float_ (device);
     auto it = windows.find (device);
@@ -1164,7 +1162,7 @@ void DeviceRack::closeStaleWindows()
     for (auto it = windows.begin(); it != windows.end();)
     {
         const auto* d = c.project.device (it->first);
-        if (d && d->active && c.engine.instance (it->first) == windowFor[it->first]) { ++it; continue; }
+        if (d && d->active && c.engine.deviceInstance (it->first) == windowFor[it->first]) { ++it; continue; }
         windowFor.erase (it->first);
         PluginWindow::retire (std::move (it->second));
         it = windows.erase (it);

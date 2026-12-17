@@ -233,6 +233,21 @@ None yet: KalibreBench's graph measures once more devices have moved.
   and the metronome are processors of Kalibre's own…".
 - 16 December 2026: `busesChanged`, called by `setBuses` when the sets
   change (0199 layer 7, piece 5c), for the stand-in of a plug-in apart.
+- 17 December 2026: windows from the device: `DeviceInstance::hasEditor()`
+  (the plug-in's own window, or the panel the app gave its kind,
+  `OwnProcessor::hasPanel`) and `getActiveEditor()` (its face's, if made);
+  `editors::open (DeviceInstance&)` opens it on the face. The rack, the
+  plug-in windows and every device holding others use these, and
+  `activeEditorOf` is gone. Panels tie their controls to the device's own
+  parameters (`kf::audio::ParameterAttachment`); `heldOf` is left only for
+  what JUCE's graph needs.
+- 17 December 2026: what moves controls (automation's curves in
+  `TimedPlugin`, `TrackSource`'s lanes and modulators, MIDI learn, the
+  agents' and ReaScript's parameter calls, Random Settings, Load Again) holds
+  the device's own `kf::audio::Parameter`s (`Engine::parameterOf`): JUCE's
+  stand-ins only ever passed `getValue`/`setValue` straight to them, so the
+  same calls. `PluginManager::controlsOf` reads a `DeviceInstance` (every
+  control's JUCE category was the generic one: Kalibre's have none).
 - 17 December 2026: `DeviceInstance` owns the device; `juceFace()` and an
   `OwnProcessor` that borrows one (`OwnProcessor::Borrowed`). Every maker
   gives a `DeviceInstance`. The tests drive one through `testing::Made`

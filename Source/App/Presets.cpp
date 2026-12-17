@@ -75,7 +75,7 @@ bool Controller::savePreset (Id deviceId, const kf::String& name)
 
 bool Controller::loadPreset (Id deviceId, const kf::File& f)
 {
-    auto* inst = engine.instance (deviceId);
+    auto* inst = engine.deviceInstance (deviceId);
     if (! inst) return false;
     std::string m;
     if (! kf::base64::blockFromText (stateIn (own (f)), m)) { say ("That preset can't be read.", true); return false; }
@@ -119,7 +119,7 @@ Id Controller::presetOnNewTrack (Id fromDevice, const kf::File& f)
 
 void Controller::loadProgram (Id deviceId, int index)
 {
-    auto* inst = engine.instance (deviceId);
+    auto* inst = engine.deviceInstance (deviceId);
     if (! inst || index < 0 || index >= inst->getNumPrograms()) return;
     storeDeviceStates();
     const Project before = project;
@@ -132,7 +132,7 @@ void Controller::switchAB (Id deviceId)
 {
     storeDeviceStates();
     auto* d = project.device (deviceId);
-    auto* inst = engine.instance (deviceId);
+    auto* inst = engine.deviceInstance (deviceId);
     if (! d || ! inst) return;
     const Project before = project;
     const auto now = d->state;
@@ -186,7 +186,7 @@ int Controller::randomSettings (Id deviceId, unsigned seed)
 {
     storeDeviceStates();
     auto* d = project.device (deviceId);
-    auto* inst = engine.instance (deviceId);
+    auto* inst = engine.deviceInstance (deviceId);
     if (! d || ! inst) { say ("Switch the plug-in on first: its controls are set by chance while it's loaded.", true); return 0; }
     if (const auto why = randomsong::whyNoRandom (d->plugin.name); ! why.empty())
     {
@@ -198,11 +198,11 @@ int Controller::randomSettings (Id deviceId, unsigned seed)
     int changed = 0, kept = 0;
     const ScopedValueSetter<bool> quiet (settingByChance, true);   // not touches: no automation written, nothing "last touched"
     const auto controls = PluginManager::controlsOf (*inst);
-    const auto params = inst->getParameters();
-    for (int i = 0; i < params.size() && i < (int) controls.size(); ++i)
+    const auto& params = inst->getParameters();
+    for (int i = 0; i < (int) params.size() && i < (int) controls.size(); ++i)
     {
         if (randomVerdict (controls[(size_t) i], d->plugin.name).isNotEmpty()) { ++kept; continue; }
-        params[i]->setValueNotifyingHost (rng.nextFloat());
+        params[(size_t) i]->setValueNotifyingHost (rng.nextFloat());
         ++changed;
     }
     if (changed == 0) { say (kf::String (d->plugin.name) + " has no controls chance may change.", true); return 0; }

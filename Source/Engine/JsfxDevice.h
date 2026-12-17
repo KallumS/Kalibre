@@ -56,8 +56,8 @@ double* jsfxGmem (const kf::String& name, unsigned int index);
 juce::String jsfxIdOf (juce::AudioPluginInstance&);
 // A JSFX parameter in its slider's own units, as REAPER's TrackFX_GetParam and
 // TrackFX_SetParam take them. False if it isn't a JSFX's slider.
-bool jsfxSliderValue (juce::AudioProcessorParameter&, double& value, double& min, double& max);
-bool setJsfxSlider (juce::AudioProcessorParameter&, double value);
+bool jsfxSliderValue (kf::audio::Parameter&, double& value, double& min, double& max);
+bool setJsfxSlider (kf::audio::Parameter&, double value);
 // What a JSFX exports to the song (REAPER's export_buffer_to_project, as
 // Transient Shuffler's Print does), handed to the message thread (0094).
 using JsfxExport = std::function<void (juce::AudioPluginInstance&, const juce::AudioBuffer<float>&, double sampleRate)>;

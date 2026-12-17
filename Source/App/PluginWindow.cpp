@@ -126,7 +126,7 @@ PluginWindow::PluginWindow (const kf::String& title, juce::AudioProcessorEditor*
     hold (editor);
 }
 
-PluginWindow::PluginWindow (const kf::String& title, juce::AudioPluginInstance& plugin, Kind kind)
+PluginWindow::PluginWindow (const kf::String& title, DeviceInstance& plugin, Kind kind)
     : SettingsWindow (title, std::make_unique<Held>(), 400, 300, 1, 1, kind)
 {
     windows().push_back (this);

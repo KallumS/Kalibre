@@ -178,7 +178,7 @@ public:
         pingButton.onClick = [this] { proc.ping(); startTimerHz (10); refresh(); };
         gain.setSliderStyle (theme::Slider::RotaryHorizontalVerticalDrag);
         gain.setTextBoxStyle (theme::Slider::TextBoxBelow, false, 64, 14);
-        gainAttachment = std::make_unique<uikf::SliderAttachment> (*held.heldOf (*proc.param (HardwareInsert::InputGain)), gain);
+        gainAttachment = std::make_unique<uikf::SliderAttachment> (*proc.param (HardwareInsert::InputGain), gain);
         addAndMakeVisible (gain.onScreen());
         setResizable (true, false);
         setResizeLimits (260, 160, 2000, 1200);

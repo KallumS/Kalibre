@@ -495,9 +495,9 @@ void Controller::loadPluginsAgain()
             if (const auto* d = project.device (a.device)) failed << (failed.isEmpty() ? "" : ", ") << kf::String (d->plugin.name);
             continue;
         }
-        auto& params = inst->getParameters();
+        const auto& params = engine.deviceInstance (a.device)->getParameters();
         for (auto& [index, value] : a.turned)
-            if (index < params.size()) params[index]->setValue (value);
+            if (index >= 0 && index < (int) params.size()) params[(size_t) index]->setValue (value);
         ++loaded;
     }
     if (failed.isNotEmpty()) say (failed + " couldn't be loaded again: the plug-in itself may need looking at (Help > Show Crash Reports).", true);
@@ -2993,8 +2993,7 @@ void Controller::mapped (const MidiMapping& m, double v)
             break;
         case AutoTarget::Kind::DeviceParam:
             // As if a hand moved it: it writes automation in Touch, Latch and Write.
-            if (auto* inst = engine.instance (m.target.device))
-                if (auto* p = inst->getParameters()[m.target.param]) p->setValueNotifyingHost ((float) v);
+            if (auto* p = engine.parameterOf (m.target.device, m.target.param)) p->setValueNotifyingHost ((float) v);
             break;
         case AutoTarget::Kind::SendLevel:
         case AutoTarget::Kind::MorphX:
@@ -3023,8 +3022,8 @@ void Controller::automateLastTouched()
         say ("Automation lane for " + lt.name + " added under its track.");
         return;
     }
-    auto* inst = engine.instance (lastTouched.device);
-    const float v = inst && inst->getParameters()[lastTouched.param] ? inst->getParameters()[lastTouched.param]->getValue() : 0.5f;
+    auto* touchedParam = engine.parameterOf (lastTouched.device, lastTouched.param);
+    const float v = touchedParam != nullptr ? touchedParam->getValue() : 0.5f;
     auto lt = lastTouched;
     apply ("Automate " + lt.name, [lt, v] (Project& p)
     {

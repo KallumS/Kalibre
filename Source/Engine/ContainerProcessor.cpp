@@ -101,7 +101,7 @@ ContainerProcessor::~ContainerProcessor()
 {
     for (auto& s : slots)
         if (s.plugin)
-            editors::close (activeEditorOf (s.plugin.get()));
+            editors::close (s.plugin->getActiveEditor());
 }
 
 kf::audio::Processor::Description ContainerProcessor::describe() const
@@ -155,7 +155,7 @@ bool ContainerProcessor::loadPlugin (int i, const PluginRef& ref, kf::String& er
     {
         const kf::ScopedLock sl (slotLock);
         auto& s = slots[(size_t) i];
-        if (s.plugin) editors::close (activeEditorOf (s.plugin.get()));
+        if (s.plugin) editors::close (s.plugin->getActiveEditor());
         s.ref = ref;
         s.plugin = std::move (instance);
         prepareSlot (s);
@@ -171,7 +171,7 @@ void ContainerProcessor::clearSlot (int i)
     {
         const kf::ScopedLock sl (slotLock);
         auto& s = slots[(size_t) i];
-        if (s.plugin) editors::close (activeEditorOf (s.plugin.get()));
+        if (s.plugin) editors::close (s.plugin->getActiveEditor());
         s.plugin.reset();
         s.ref = {};
         prepareSlot (s);
@@ -435,8 +435,8 @@ public:
         jucePart.add (name);
         if (! s.used()) return;
         for (auto* b : { &on, &solo }) { b->setClickingTogglesState (true); jucePart.add (*b); }
-        attachments.add (new uikf::ButtonAttachment (*held.heldOf (*s.on), on));
-        attachments.add (new uikf::ButtonAttachment (*held.heldOf (*s.solo), solo));
+        attachments.add (new uikf::ButtonAttachment (*s.on, on));
+        attachments.add (new uikf::ButtonAttachment (*s.solo, solo));
         width.onClick = [this]
         {
             kf::ui::Menu m;
@@ -470,10 +470,10 @@ public:
         high.setTitle ("Band High");
         gain.setTitle ("Volume");
         pan.setTitle ("Pan");
-        sliderAttachments.add (new uikf::SliderAttachment (*held.heldOf (*s.low), low));
-        sliderAttachments.add (new uikf::SliderAttachment (*held.heldOf (*s.high), high));
-        sliderAttachments.add (new uikf::SliderAttachment (*held.heldOf (*s.gainDb), gain));
-        sliderAttachments.add (new uikf::SliderAttachment (*held.heldOf (*s.pan), pan));
+        sliderAttachments.add (new uikf::SliderAttachment (*s.low, low));
+        sliderAttachments.add (new uikf::SliderAttachment (*s.high, high));
+        sliderAttachments.add (new uikf::SliderAttachment (*s.gainDb, gain));
+        sliderAttachments.add (new uikf::SliderAttachment (*s.pan, pan));
         low.setDoubleClickReturnValue (true, 20.0);
         high.setDoubleClickReturnValue (true, 20000.0);
         gain.setDoubleClickReturnValue (true, 0.0);
@@ -591,7 +591,7 @@ public:
     ContainerEditor (OwnProcessor& held, ContainerProcessor& p) : AudioProcessorEditor (held), proc (p), owner (held)
     {
         match.setClickingTogglesState (true);
-        matchAttachment = std::make_unique<uikf::ButtonAttachment> (*held.heldOf (*proc.matchLoudness), match);
+        matchAttachment = std::make_unique<uikf::ButtonAttachment> (*proc.matchLoudness, match);
         addAndMakeVisible (match.onScreen());
         proc.onSlotsChanged = [sp = SafePointer<ContainerEditor> (this)] { if (sp) sp->rebuild(); };
         setResizable (true, false);
@@ -649,9 +649,9 @@ public:
         shown = i;
         if (i >= 0)
             if (auto* plug = proc.slot (i).plugin.get())
-                if (plug->juceFace().hasEditor())
+                if (plug->hasEditor())
                 {
-                    inner = editors::open (plug->juceFace());
+                    inner = editors::open (*plug);
                     if (inner) { addAndMakeVisible (*inner); inner->addComponentListener (this); }
                 }
         for (auto* r : rows) (*r)->name.setToggleState ((*r)->i == shown && inner != nullptr, dontSendNotification);

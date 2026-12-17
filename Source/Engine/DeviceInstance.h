@@ -33,7 +33,7 @@
 #include <memory>
 #include <vector>
 
-namespace juce { class AudioPluginInstance; }
+namespace juce { class AudioPluginInstance; class AudioProcessorEditor; }
 
 namespace kal
 {
@@ -53,6 +53,12 @@ public:
     // piece 5c, step 4, part 3). Gone with them.
     juce::AudioPluginInstance& juceFace();
     juce::AudioPluginInstance* juceFaceIfMade() const noexcept { return face.get(); }
+
+    // Its window (0199 layer 7, piece 5c, step 4, part 3): whether it has one (a plug-in's
+    // own, or the panel Kalibre gives its kind), and the one open, if any. Opened with
+    // editors::open (DeviceInstance&); shown in JUCE's editor until step 5.
+    bool hasEditor() const;
+    juce::AudioProcessorEditor* getActiveEditor() const;
 
     //==========================================================================
     // What it is.

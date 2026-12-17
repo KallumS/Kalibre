@@ -49,7 +49,7 @@ DrumPadsProcessor::DrumPadsProcessor (PluginManager& pm)
 
 DrumPadsProcessor::~DrumPadsProcessor()
 {
-    for (auto& p : instances) if (p) editors::close (activeEditorOf (p.get()));
+    for (auto& p : instances) if (p) editors::close (p->getActiveEditor());
 }
 
 kf::audio::Processor::Description DrumPadsProcessor::describe() const
@@ -149,7 +149,7 @@ void DrumPadsProcessor::setKit (drumpads::Kit k, std::vector<kf::String>* proble
     }
     // Plug-ins let go: their windows closed. The audio thread may still hold them; they go when it's done.
     for (int j = 0; j < pads; ++j)
-        if (instances[(size_t) j] && ! taken[(size_t) j]) editors::close (activeEditorOf (instances[(size_t) j].get()));
+        if (instances[(size_t) j] && ! taken[(size_t) j]) editors::close (instances[(size_t) j]->getActiveEditor());
     instances = std::move (next);
     for (int i = 0; i < pads; ++i) instanceRefs[(size_t) i] = instances[(size_t) i] ? k.pads[(size_t) i].plugin : PluginRef {};
     samples = std::move (nextSamples);

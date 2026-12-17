@@ -70,6 +70,7 @@ public:
 
     juce::AudioPluginInstance* instance (Id device) const;   // JUCE's face for it, while windows need one
     DeviceInstance* deviceInstance (Id device) const;         // the device itself (0199 layer 7, piece 5c)
+    kf::audio::Parameter* parameterOf (Id device, int index) const;   // one of its controls, or null
     // Where a parameter sits before its track's modulators move it (0148): their
     // base while modulated, else its value now.
     float modulationBase (Id track, Id device, int param, float fallback = 0.5f) const;

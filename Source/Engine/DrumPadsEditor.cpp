@@ -378,9 +378,9 @@ public:
         editors::close (inner.getComponent());
         inner = nullptr;
         shownPlugin = proc.padPlugin (proc.selected);
-        if (shownPlugin && shownPlugin->juceFace().hasEditor())
+        if (shownPlugin && shownPlugin->hasEditor())
         {
-            inner = editors::open (shownPlugin->juceFace());
+            inner = editors::open (*shownPlugin);
             if (inner) addAndMakeVisible (*inner);
         }
         resized();

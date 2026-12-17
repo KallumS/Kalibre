@@ -45,7 +45,7 @@ void OfflineFxView::open (Id clipId)
             }
             slot->plugin->setPlayConfigDetails (2, 2, rate, 512);
             slot->plugin->prepareToPlay (rate, 512);
-            auto* e = editors::open (slot->plugin->juceFace());
+            auto* e = editors::open (*slot->plugin);
             slot->editor.reset (e);
             slot->natural = uikf::toKfInt (e->getBounds());   // the plug-in's JUCE window says
             stripPart.add (*e);

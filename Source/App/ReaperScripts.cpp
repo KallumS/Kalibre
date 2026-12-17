@@ -66,12 +66,10 @@ const Device* deviceAt (Controller& c, Id track, int fx)
     if (! t || fx < 0 || fx >= (int) t->devices.size()) return nullptr;
     return &t->devices[(size_t) fx];
 }
-AudioProcessorParameter* paramAt (Controller& c, Id track, int fx, int param)
+kf::audio::Parameter* paramAt (Controller& c, Id track, int fx, int param)
 {
     const auto* d = deviceAt (c, track, fx);
-    auto* inst = d ? c.engine.instance (d->id) : nullptr;
-    if (! inst || param < 0 || param >= inst->getParameters().size()) return nullptr;
-    return inst->getParameters()[param];
+    return d ? c.engine.parameterOf (d->id, param) : nullptr;
 }
 
 double seconds (Controller& c, Tick t) { return c.project.tempo.secondsAt (t); }
@@ -270,8 +268,8 @@ int r_TrackFX_GetNumParams (lua_State* L)
 {
     auto& s = self (L);
     const auto* d = deviceAt (s.c, idOf (L, 1, trackKind), (int) luaL_checkinteger (L, 2));
-    auto* inst = d ? s.c.engine.instance (d->id) : nullptr;
-    lua_pushinteger (L, inst ? inst->getParameters().size() : 0);
+    auto* inst = d ? s.c.engine.deviceInstance (d->id) : nullptr;
+    lua_pushinteger (L, inst ? (lua_Integer) inst->getParameters().size() : 0);
     return 1;
 }
 int r_TrackFX_GetParamName (lua_State* L)

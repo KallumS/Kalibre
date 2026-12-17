@@ -190,7 +190,7 @@ TEST ("family devices: MIDI Production Center loads the chosen clip, from its me
 
     // Its own Load Item button: it asks through gmem, the loader answers.
     double id = 0, lo = 0, hi = 0;
-    for (auto* p : inst->getParameters()) if (p->getName (64) == "Instance ID") jsfxSliderValue (*p, id, lo, hi);
+    for (auto* p : engine.deviceInstance (dev)->getParameters()) if (p->getName (64) == "Instance ID") jsfxSliderValue (*p, id, lo, hi);
     CHECK (id > 0);
     *jsfxGmem ("MIDIProductionCenter", 20) = id;
     *jsfxGmem ("MIDIProductionCenter", 21) = *jsfxGmem ("MIDIProductionCenter", 21) + 1;

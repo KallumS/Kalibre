@@ -11,6 +11,10 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
 
 ## 17 December 2026
 
+- For whoever works on Kalibre: the built-in devices' panels tie their knobs and buttons to the device's own controls through Kalibre's own attachment (`kf::audio::ParameterAttachment`, proved against JUCE's), and the rack, the plug-in windows, the Container, Split, X/Y Morph, Drum Machine, Drum Pads, offline effects and plug-in pictures open and find a device's window from the device (`DeviceInstance::hasEditor`, `getActiveEditor`, `editors::open (DeviceInstance&)`); the window itself is still JUCE's until step 5 (0199 layer 7, piece 5c, step 4, part 3)
+
+- For whoever works on Kalibre: automation, modulators, MIDI learn, Load Again's settings, Random Settings, the AI agents' parameter tools, the ReaScript functions, the modulator target menu and the plug-in report's list of controls read and move each device's own controls (`kf::audio::Parameter`), not JUCE's stand-ins for them; the same values, set the same way (0199 layer 7, piece 5c, step 4, part 3)
+
 - For whoever works on Kalibre: every device is now made and owned as Kalibre's own (`kal::DeviceInstance`): the plug-in manager, every format (Audio Units, VST3, CLAP, LV2, LADSPA), the plug-in apart's stand-in and every built-in device give one, and the Container, X/Y Morph, the splits, Kalibre Drums, Drum Pads, Offline Effects, plug-in pictures and the graph's node for each device hold it, playing it straight on Kalibre's own buffers where they're Kalibre's; JUCE's view of a device is one it lends for what's still JUCE's (the graph and the windows). JUCE's hosting is only for the tests to compare with, which ask it themselves (0199 layer 7, piece 5c, step 4, part 3)
 
 ## 16 December 2026

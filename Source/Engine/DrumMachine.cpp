@@ -48,7 +48,7 @@ DrumMachine::DrumMachine (PluginManager& pm)
 
 DrumMachine::~DrumMachine()
 {
-    for (auto& p : pads) if (p.plugin) editors::close (activeEditorOf (&*p.plugin));
+    for (auto& p : pads) if (p.plugin) editors::close (p.plugin->getActiveEditor());
 }
 
 kf::audio::Processor::Description DrumMachine::describe() const
@@ -163,7 +163,7 @@ void DrumMachine::setKit (drumkit::Kit k, std::vector<kf::String>* problems)
         current = std::move (k);
     }
     // What isn't used any more goes, off the audio thread.
-    for (auto& old : next) if (old.plugin) editors::close (activeEditorOf (&*old.plugin));
+    for (auto& old : next) if (old.plugin) editors::close (old.plugin->getActiveEditor());
     next = {};
     for (auto it = sampleCache.begin(); it != sampleCache.end();)
     {

@@ -173,6 +173,7 @@ add_library(KalibreFramework STATIC
     Source/Framework/PluginList.cpp
     Source/Framework/Plugin.cpp
     Source/Framework/Parameter.cpp
+    Source/Framework/ParameterAttachment.cpp
     Source/Framework/Files.cpp
     Source/Framework/Graph.cpp
     Source/Framework/Jack.cpp

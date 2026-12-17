@@ -829,9 +829,9 @@ double* jsfxGmem (const kf::String& name, unsigned int index)
     return nullptr;
 }
 
-bool jsfxSliderValue (AudioProcessorParameter& p, double& value, double& min, double& max)
+bool jsfxSliderValue (kf::audio::Parameter& p, double& value, double& min, double& max)
 {
-    auto* s = dynamic_cast<SliderParameter*> (kfParameterOf (&p));
+    auto* s = dynamic_cast<SliderParameter*> (&p);
     if (! s) return false;
     value = s->sliderValue();
     min = s->toYsfx (0.0);
@@ -839,9 +839,9 @@ bool jsfxSliderValue (AudioProcessorParameter& p, double& value, double& min, do
     return true;
 }
 
-bool setJsfxSlider (AudioProcessorParameter& p, double value)
+bool setJsfxSlider (kf::audio::Parameter& p, double value)
 {
-    auto* s = dynamic_cast<SliderParameter*> (kfParameterOf (&p));
+    auto* s = dynamic_cast<SliderParameter*> (&p);
     if (! s) return false;
     // Set as the plug-in's own value, not as a hand on a control: not "last touched".
     s->setValue ((float) s->fromYsfx (value));

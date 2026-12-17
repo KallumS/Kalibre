@@ -709,6 +709,14 @@ DeviceInstance* Engine::deviceInstanceOf (const Node::Ptr& node)
     return nullptr;
 }
 
+kf::audio::Parameter* Engine::parameterOf (Id device, int index) const
+{
+    auto* d = deviceInstance (device);
+    if (d == nullptr) return nullptr;
+    const auto& all = d->getParameters();
+    return index >= 0 && index < (int) all.size() ? all[(size_t) index] : nullptr;
+}
+
 DeviceInstance* Engine::deviceInstance (Id device) const
 {
     auto it = deviceNodes.find (device);
@@ -1509,11 +1517,10 @@ void Engine::sync (const Project& project, Id live, const kf::File& folder)
                 case AutoTarget::Kind::MorphX:
                 case AutoTarget::Kind::MorphY:
                 {
-                    auto* inst = instance (lane.target.device);
-                    if (! inst) break;
+                    if (! deviceInstance (lane.target.device)) break;
                     const int index = lane.target.kind == AutoTarget::Kind::MorphX ? 0
                                     : lane.target.kind == AutoTarget::Kind::MorphY ? 1 : lane.target.param;
-                    if (auto* p = inst->getParameters()[index])
+                    if (auto* p = parameterOf (lane.target.device, index))
                         if (lane.points.size() > 1)
                         {
                             auto node = deviceNodes.find (lane.target.device);
@@ -1536,8 +1543,7 @@ void Engine::sync (const Project& project, Id live, const kf::File& folder)
             run.mod = m;
             for (auto& target : m.targets)
             {
-                auto* inst = instance (target.device);
-                auto* p = inst ? inst->getParameters()[target.param] : nullptr;
+                auto* p = parameterOf (target.device, target.param);
                 run.params.push_back (p);
                 {
                     auto node = deviceNodes.find (target.device);
@@ -1572,9 +1578,8 @@ void Engine::sync (const Project& project, Id live, const kf::File& folder)
                             for (const auto& nt : nm.mod.targets)
                                 still = still || (nt.device == ot.device && nt.param == ot.param);
                         if (still) continue;
-                        if (auto* inst = instance (ot.device))
-                            if (auto* p = inst->getParameters()[ot.param])
-                                p->setValue (om.bases[k]);
+                        if (auto* p = parameterOf (ot.device, ot.param))
+                            p->setValue (om.bases[k]);
                     }
             {
                 // Room for its busiest stretch of MIDI (layer 5), a block as long as any
@@ -1976,9 +1981,8 @@ float Engine::modulationBase (Id track, Id device, int param, float fallback) co
                     for (size_t k = 0; k < run.mod.targets.size() && k < run.bases.size(); ++k)
                         if (run.mod.targets[k].device == device && run.mod.targets[k].param == param)
                             return run.bases[k];
-    if (auto* inst = instance (device))
-        if (auto* p = inst->getParameters()[param])
-            return p->getValue();
+    if (auto* p = parameterOf (device, param))
+        return p->getValue();
     return fallback;
 }
 

@@ -131,7 +131,7 @@ public:
     };
     void readControls (Progress, std::function<void (std::vector<PluginControls>)> done);
     bool readingControls() const { return controlsReader != nullptr; }
-    static std::vector<Control> controlsOf (juce::AudioProcessor&);
+    static std::vector<Control> controlsOf (DeviceInstance&);
 
     // The helper. main() hands over when the first argument is workerFlag:
     //   Kalibre --kalibre-scan <format> <file or identifier> <result file> [controls]

@@ -58,6 +58,17 @@ DeviceInstance::DeviceInstance (std::unique_ptr<kf::audio::Processor> p) : own (
     listenToParameters (true);
 }
 
+bool DeviceInstance::hasEditor() const
+{
+    if (plugin != nullptr) return plugin->hasWindow();
+    return OwnProcessor::hasPanel (*own);
+}
+
+juce::AudioProcessorEditor* DeviceInstance::getActiveEditor() const
+{
+    return face != nullptr ? face->getActiveEditor() : nullptr;
+}
+
 juce::AudioPluginInstance& DeviceInstance::juceFace()
 {
     if (face == nullptr)

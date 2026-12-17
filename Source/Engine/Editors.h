@@ -12,6 +12,7 @@
 #pragma once
 
 #include "Clock.h"
+#include "DeviceInstance.h"
 #include <juce_audio_processors/juce_audio_processors.h>
 #include "Messages.h"
 
@@ -39,6 +40,10 @@ inline juce::AudioProcessorEditor* open (juce::AudioProcessor& p)
     juce::AudioProcessorEditor* e = p.hasEditor() ? p.createEditorAndMakeActive() : nullptr;
     return e != nullptr ? e : new juce::GenericAudioProcessorEditor (p);
 }
+
+// A device's window, opened from the device (0199 layer 7, piece 5c): in JUCE's editor
+// on its face until step 5 gives devices windows of Kalibre's own.
+inline juce::AudioProcessorEditor* open (DeviceInstance& d) { return open (d.juceFace()); }
 
 } // namespace kal::editors
 

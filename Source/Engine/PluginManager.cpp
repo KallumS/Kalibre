@@ -497,16 +497,16 @@ public:
 };
 
 //==============================================================================
-std::vector<PluginManager::Control> PluginManager::controlsOf (juce::AudioProcessor& p)
+std::vector<PluginManager::Control> PluginManager::controlsOf (DeviceInstance& p)
 {
     std::vector<Control> out;
-    auto* bypass = dynamic_cast<juce::AudioPluginInstance*> (&p) ? static_cast<juce::AudioPluginInstance&> (p).getBypassParameter() : nullptr;
+    auto* bypass = p.getBypassParameter();
     for (auto* prm : p.getParameters())
     {
         Control c;
-        c.name = own (prm->getName (100));
-        c.unit = own (prm->getLabel());
-        c.category = (int) prm->getCategory();
+        c.name = prm->getName (100);
+        c.unit = prm->getLabel();
+        c.category = 0;   // JUCE's genericParameter: Kalibre's parameters have no kind, as JUCE's view of them said
         c.automatable = prm->isAutomatable();
         c.meta = prm->isMetaParameter();
         c.bypass = prm == bypass;
@@ -603,7 +603,7 @@ void PluginManager::finishControls()
         {
             // Kalibre's own devices: read here, they can't crash it.
             kf::String error;
-            if (auto inst = create (refFor (d), 48000.0, 512, error)) pc.controls = controlsOf (inst->juceFace());
+            if (auto inst = create (refFor (d), 48000.0, 512, error)) pc.controls = controlsOf (*inst);
             else pc.problem = error.isNotEmpty() ? error : kf::String ("it wouldn't open");
         }
         else if (list.isBlacklisted (d.fileOrIdentifier)) pc.problem = "it's turned off";
@@ -683,7 +683,7 @@ int PluginManager::runWorker (int argc, char* argv[])
                 e->setAttribute ("kalibreAudioIns", p->getTotalNumInputChannels());
                 e->setAttribute ("kalibreAudioOuts", p->getTotalNumOutputChannels());
                 if (readingControls)
-                    for (auto& ctl : controlsOf (p->juceFace()))
+                    for (auto& ctl : controlsOf (*p))
                     {
                         auto* x = e->createNewChildElement ("KALIBRE_CONTROL");
                         x->setAttribute ("name", ctl.name);

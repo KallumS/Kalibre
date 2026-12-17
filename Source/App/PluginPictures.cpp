@@ -180,7 +180,7 @@ Image grab (Component& c)
 // plug-in's window opened once it's on the screen (0110).
 namespace
 {
-std::unique_ptr<PluginWindow> pictureWindow (AudioPluginInstance& p)
+std::unique_ptr<PluginWindow> pictureWindow (DeviceInstance& p)
 {
     SettingsWindow::Kind kind;
     kind.resizable = false;
@@ -346,7 +346,7 @@ void Taker::next()
         return;
     }
     current->instance->prepareToPlay (rate, 512);
-    if (! current->instance->juceFace().hasEditor())
+    if (! current->instance->hasEditor())
     {
         ++summary.noWindow;
         letGo (std::move (current->instance));
@@ -355,7 +355,7 @@ void Taker::next()
         startTimer (10);
         return;
     }
-    current->window = pictureWindow (current->instance->juceFace());
+    current->window = pictureWindow (*current->instance);
     stage = Stage::Shoot;
     startTimer (settleMs);
 }

@@ -102,8 +102,8 @@ public:
     // Another theme (0132): the knobs' names take its colour.
     void themeChanged() override { for (auto* l : labels) l->setColour (theme::Label::textColourId, theme::textSecondary); }
 
-    // `held` is the instrument as JUCE holds it: the knobs turn its stand-ins for `p`'s parameters.
-    KnobPanel (OwnProcessor& held, BuiltinInstrument& p)
+    // The knobs turn `p`'s own parameters (0199 layer 7, piece 5c).
+    explicit KnobPanel (BuiltinInstrument& p)
     {
         for (auto& g : p.groups)
         {
@@ -111,8 +111,7 @@ public:
             group.name = g.name;
             for (auto* kp : g.params)
             {
-                auto* prm = held.heldOf (*kp);
-                jassert (prm != nullptr);
+                auto* prm = kp;
                 if (prm == nullptr) continue;
                 knobParams.push_back (prm);
                 auto* s = knobs.add (new theme::Slider (theme::Slider::RotaryHorizontalVerticalDrag, theme::Slider::TextBoxBelow));
@@ -136,7 +135,7 @@ public:
     }
 
     // Which knobs are shown (Kalibre Sampler's: only its mode's, 0117); all when not set.
-    std::function<bool (const RangedAudioParameter&)> shows;
+    std::function<bool (const kf::audio::RangedParameter&)> shows;
     bool shown (int knob) const { return ! shows || shows (*knobParams[(size_t) knob]); }
     void refresh()
     {
@@ -204,7 +203,7 @@ public:
 private:
     struct G { kf::String name; std::vector<int> indices; kf::draw::IntRect box; };
     std::vector<G> groups;
-    std::vector<RangedAudioParameter*> knobParams;
+    std::vector<kf::audio::RangedParameter*> knobParams;
     OwnedArray<theme::Slider> knobs;
     OwnedArray<theme::Label> labels;
     OwnedArray<uikf::SliderAttachment> attachments;
@@ -214,7 +213,7 @@ private:
 class SynthEditor : public AudioProcessorEditor
 {
 public:
-    SynthEditor (OwnProcessor& held, KalibreSynth& p) : AudioProcessorEditor (held), knobs (held, p)
+    SynthEditor (OwnProcessor& held, KalibreSynth& p) : AudioProcessorEditor (held), knobs (p)
     {
         addAndMakeVisible (knobs);
         setResizable (true, false);
@@ -233,7 +232,7 @@ class SamplerEditor : public AudioProcessorEditor,
                       private kf::Timer
 {
 public:
-    SamplerEditor (OwnProcessor& held, KalibreSampler& p) : AudioProcessorEditor (held), proc (p), knobs (held, p)
+    SamplerEditor (OwnProcessor& held, KalibreSampler& p) : AudioProcessorEditor (held), proc (p), knobs (p)
     {
         addAndMakeVisible (knobs);
         // Keys, Slices, Granular along the top (0117): each shows its own knobs, and only those.
@@ -246,7 +245,7 @@ public:
             b->onClick = [this, m] { chooseMode (m); };
             addAndMakeVisible (b->onScreen());
         }
-        knobs->shows = [this] (const RangedAudioParameter& prm) { return showsKnob (prm.getParameterID()); };
+        knobs->shows = [this] (const kf::audio::RangedParameter& prm) { return showsKnob (prm.getParameterID()); };
         showMode();
         addAndMakeVisible (loadButton.onScreen());
         addAndMakeVisible (randomButton.onScreen());
@@ -1091,7 +1090,7 @@ namespace
 class TromboleseEditor : public AudioProcessorEditor
 {
 public:
-    TromboleseEditor (OwnProcessor& held, TromboleseInstrument& p) : AudioProcessorEditor (held), knobs (held, p)
+    TromboleseEditor (OwnProcessor& held, TromboleseInstrument& p) : AudioProcessorEditor (held), knobs (p)
     {
         addAndMakeVisible (knobs);
         setResizable (true, false);

@@ -3021,13 +3021,13 @@ TEST ("x/y morph: a corner's plug-in opens in a window of its own, from its lett
         CHECK_EQ (w->getWidth(), ed->getWidth());
         CHECK_EQ (w->getHeight(), ed->getHeight());
     }
-    CHECK (activeEditorOf (morph.corner (0).plugin.get()) == w->getContentComponent());
+    CHECK (morph.corner (0).plugin->getActiveEditor() == w->getContentComponent());
     CHECK (a->getToggleState());
     // Its close button: gone, the plug-in told first.
     w->closeButtonPressed();
     MessageManager::getInstance()->runDispatchLoopUntil (50);
     CHECK (! morph.cornerWindowOpen (0));
-    CHECK (activeEditorOf (morph.corner (0).plugin.get()) == nullptr);
+    CHECK (morph.corner (0).plugin->getActiveEditor() == nullptr);
     CHECK (! a->getToggleState());
 
     // Another plug-in in that corner, or Clear: the window goes before the plug-in does.

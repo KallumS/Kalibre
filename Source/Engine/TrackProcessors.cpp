@@ -721,7 +721,7 @@ void TrackSource::processBlock (kf::audio::Buffer<float>& audio, kf::midi::Buffe
 // its plug-in is played in (stage 2, layer 4): each piece a step nearer, the last at
 // `to`. Set once a block, a fast modulator was heard as a jump at each block's start.
 // Not when a lane moves it in this block (the lane is played, as before).
-bool TrackSource::glide (TimedPlugin* host, juce::AudioProcessorParameter& p, float to, int n)
+bool TrackSource::glide (TimedPlugin* host, kf::audio::Parameter& p, float to, int n)
 {
     if (host == nullptr || n <= 1 || n > host->curveCapacity()) return false;
     if (host->curveOwner != this || host->curveSerial != drawn)

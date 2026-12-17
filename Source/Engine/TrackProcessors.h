@@ -330,7 +330,7 @@ public:
     struct ParamLane
     {
         AutomationLane lane;
-        juce::AudioProcessorParameter* param = nullptr;
+        kf::audio::Parameter* param = nullptr;   // the device's own (0199 layer 7, piece 5c)
         TimedPlugin* host = nullptr;   // the plug-in's wrapper, which cuts its blocks where the lane says (0089)
         mutable size_t hint = 0;       // where it was last read: the audio thread's own (layer 4)
         mutable int curve = -1;        // which of its host's curves it drew this block
@@ -347,7 +347,7 @@ public:
     struct ModulatorRun
     {
         Modulator mod;
-        std::vector<juce::AudioProcessorParameter*> params;   // one per target
+        std::vector<kf::audio::Parameter*> params;   // one per target, the device's own
         std::vector<TimedPlugin*> hosts;                      // each target's plug-in's wrapper: it glides there (layer 4)
         std::vector<float> bases;                             // where each sat before modulation
         std::atomic<float>* followLevel = nullptr;            // the followed track's level
@@ -457,7 +457,7 @@ private:
     double secondsAt (juce::int64 sample) const;
     const std::vector<double>& ticksFor (const Data&, int delay, int n);
     std::uint32_t drawn = 0;
-    bool glide (TimedPlugin*, juce::AudioProcessorParameter&, float to, int n);
+    bool glide (TimedPlugin*, kf::audio::Parameter&, float to, int n);
     void drawAutomation (const Data&, int samples);
 
     std::unique_ptr<kf::audio::ThreadedWriter> writer;

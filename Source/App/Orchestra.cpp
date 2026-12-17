@@ -541,7 +541,7 @@ bool Controller::followSine (bool everyTrack, Id onlyTrack)
         for (auto& d : t.devices)
         {
             if (d.role != DeviceRole::Instrument || ! d.active || ! players::isSine (d.plugin)) continue;
-            auto* inst = engine.instance (d.id);
+            auto* inst = engine.deviceInstance (d.id);
             if (! inst || (! everyTrack && inst->getActiveEditor() == nullptr)) continue;
             if (auto s = engine.stateOf (d.id); ! s.empty()) states.emplace_back (t.id, std::move (s));
             break;

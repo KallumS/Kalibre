@@ -437,7 +437,7 @@ kf::audio::Processor::Description MorphProcessor::describe() const
 static void dropEditor (MorphProcessor::Corner& c)
 {
     if (c.plugin)
-        editors::close (activeEditorOf (&*c.plugin));
+        editors::close (c.plugin->getActiveEditor());
 }
 
 //==============================================================================
@@ -450,7 +450,7 @@ void MorphProcessor::showCornerWindow (int c)
     if (plug == nullptr) return;
     if (! windows[(size_t) c])
     {
-        auto* editor = editors::open (plug->juceFace());
+        auto* editor = editors::open (*plug);
         std::weak_ptr<bool> token = alive;
         auto w = std::make_unique<PluginWindow> (toJuce ("X/Y Morph  " + kf::String (morph::cornerName (c)) + ": " + corners[(size_t) c].name()), editor,
                                                  [this, token, c] { if (! token.expired()) closeCornerWindow (c); });

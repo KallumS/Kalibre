@@ -820,7 +820,17 @@ switch, as the window's and the audio files' do.
   tests caught two slips on the way: the face must outlive the plug-in
   while it's deleted (a plug-in closes its window through its holder, as
   with JUCE's), and a test asking for JUCE's hosting must get JUCE's
-  answer even when it's none (JUCE has no LV2 on the Mac).
+  answer even when it's none (JUCE has no LV2 on the Mac). The second
+  group: automation, modulators, MIDI learn, Load Again, Random Settings,
+  the agents' and ReaScript's parameter calls and the plug-in report hold
+  the device's own parameters, not JUCE's stand-ins (which only passed the
+  value through). The third: windows opened and found from the device
+  (`DeviceInstance::hasEditor`, `getActiveEditor`, `editors::open`), and
+  the panels' knobs tied to the device's own parameters through Kalibre's
+  own `kf::audio::ParameterAttachment` (proved against JUCE's: the same
+  values told and set, the same gestures). What's left of part 3: the
+  windows themselves (JUCE's `AudioProcessorEditor` shells), which step 5
+  replaces.
 - Build 897's rerun (16 December): the Mac's buffer sizes were the same
   both ways this time (the extra lines said Kalibre reads 16 to 4096 where
   the device says 15 to 4096, as JUCE); the no-denormals test was already

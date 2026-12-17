@@ -688,7 +688,7 @@ TEST ("plug-ins apart: a block with automation goes to the helper in one call, c
         {
             // The cutoff ramped through the block, as a drawn line plays it.
             auto& c = p->curves[0];
-            c.param = p->plugin().getParameters()[6];
+            c.param = p->deviceInstance().getParameters()[6];   // the device's own (0199 layer 7, piece 5c)
             for (int s = 0; s < block; ++s) c.values[(size_t) s] = 0.2f + 0.6f * (float) (k * block + s) / (8.0f * block);
             std::fill (p->breaks.begin(), p->breaks.end(), (std::uint8_t) 0);
             p->curveCount = 1;

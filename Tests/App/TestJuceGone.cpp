@@ -964,19 +964,19 @@ TEST ("stage 6 (0199, layer 3): every JSFX device is a processor of Kalibre's ow
         if (params.isEmpty()) continue;
         // A slider moved in its own units, then the settings kept and given to another.
         double v = 0, lo = 0, hi = 0;
-        CHECK (jsfxSliderValue (*params[0], v, lo, hi));
+        CHECK (jsfxSliderValue (*kfParameterOf (params[0]), v, lo, hi));
         const double want = lo + (hi - lo) * 0.25;
-        CHECK (setJsfxSlider (*params[0], want));
+        CHECK (setJsfxSlider (*kfParameterOf (params[0]), want));
         juce::MemoryBlock kept;
         p->getStateInformation (kept);
         testing::Made back = makeJsfx (jsfxRef (s));
         back->setStateInformation (kept.getData(), (int) kept.getSize());
         double got = 0;
-        CHECK (jsfxSliderValue (*back->getParameters()[0], got, lo, hi));
+        CHECK (jsfxSliderValue (*kfParameterOf (back->getParameters()[0]), got, lo, hi));
         CHECK_EQ (back->getParameters()[0]->getValue(), params[0]->getValue());
         CHECK_EQ (back->getParameters()[0]->getText (back->getParameters()[0]->getValue(), 100), params[0]->getText (params[0]->getValue(), 100));
         double was = 0;
-        jsfxSliderValue (*params[0], was, lo, hi);
+        jsfxSliderValue (*kfParameterOf (params[0]), was, lo, hi);
         CHECK_EQ (got, was);
     }
 }

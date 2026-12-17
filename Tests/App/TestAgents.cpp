@@ -254,7 +254,7 @@ TEST ("agents: a parameter's value reads as it does on the knob: its unit once, 
             CHECK_EQ (text, String ("502 Hz"));
         }
     testing::Made trom = makeInstrument (tromboleseRef());
-    for (auto* p : trom->getParameters())
+    for (auto* p : trom.device->getParameters())   // the device's own (0199 layer 7, piece 5c)
     {
         const auto text = readableValue (*p);
         CHECK (! text.contains ("Pa  Pa") && ! text.contains ("s  s") && ! text.contains ("dB  dB"));

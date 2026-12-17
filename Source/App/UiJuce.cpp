@@ -1831,13 +1831,13 @@ void FilePanels::open (const kf::ui::FilePanel& p, Answer answer)
 // ---- Controls (layer 4) ----
 namespace kal::uikf
 {
-ButtonAttachment::ButtonAttachment (juce::RangedAudioParameter& param, kf::ui::Button& b, juce::UndoManager* um)
+ButtonAttachment::ButtonAttachment (kf::audio::RangedParameter& param, kf::ui::Button& b)
     : button (b),
       attachment (param, [this] (float f)
       {
           const juce::ScopedValueSetter<bool> svs (ignoring, true);
           button.setToggleState (f >= 0.5f, true);
-      }, um)
+      })
 {
     sendInitialUpdate();
     button.clickHeard = [this]
@@ -1850,31 +1850,29 @@ ButtonAttachment::~ButtonAttachment() { button.clickHeard = nullptr; }
 
 void ButtonAttachment::sendInitialUpdate() { attachment.sendInitialUpdate(); }
 
-SliderAttachment::SliderAttachment (juce::RangedAudioParameter& param, kf::ui::Slider& s, juce::UndoManager* um)
+SliderAttachment::SliderAttachment (kf::audio::RangedParameter& param, kf::ui::Slider& s)
     : slider (s),
       attachment (param, [this] (float f)
       {
           const juce::ScopedValueSetter<bool> svs (ignoring, true);
           slider.setValue (f, kf::ui::Slider::Notify::sync);
-      }, um)
+      })
 {
-    slider.valueFromTextFunction = [&param] (const kf::String& t)
-    {
-        return (double) param.convertFrom0to1 (param.getValueForText (juce::String::fromUTF8 (t.toRawUTF8())));
-    };
-    slider.textFromValueFunction = [&param] (double v) { return kf::String (param.getText (param.convertTo0to1 ((float) v), 0).toStdString()); };
+    slider.valueFromTextFunction = [&param] (const kf::String& t) { return (double) param.convertFrom0to1 (param.getValueForText (t)); };
+    slider.textFromValueFunction = [&param] (double v) { return param.getText (param.convertTo0to1 ((float) v), 0); };
     slider.setDoubleClickReturnValue (true, param.convertFrom0to1 (param.getDefaultValue()));
-    // The setting's own mapping, at float, as JUCE's.
-    auto range = param.getNormalisableRange();
+    // The setting's own mapping, at float: the parameter's own range, as JUCE's
+    // stand-in for it gave (its mapping functions the range's, whatever ends asked).
+    const auto& range = param.getNormalisableRange();
     kf::ui::ValueRange r;
     r.start = range.start;
     r.end = range.end;
     r.interval = range.interval;
     r.skew = range.skew;
     r.symmetricSkew = range.symmetricSkew;
-    r.from0to1 = [range] (double start, double end, double v) mutable { range.start = (float) start; range.end = (float) end; return (double) range.convertFrom0to1 ((float) v); };
-    r.to0to1 = [range] (double start, double end, double v) mutable { range.start = (float) start; range.end = (float) end; return (double) range.convertTo0to1 ((float) v); };
-    r.snap = [range] (double start, double end, double v) mutable { range.start = (float) start; range.end = (float) end; return (double) range.snapToLegalValue ((float) v); };
+    r.from0to1 = [&range] (double, double, double v) { return (double) range.convertFrom0to1 ((float) v); };
+    r.to0to1 = [&range] (double, double, double v) { return (double) range.convertTo0to1 ((float) v); };
+    r.snap = [&range] (double, double, double v) { return (double) range.snapToLegalValue ((float) v); };
     slider.setNormalisableRange (std::move (r));
     sendInitialUpdate();
     slider.valueHeard = [this] { if (! ignoring) attachment.setValueAsPartOfGesture ((float) slider.getValue()); };

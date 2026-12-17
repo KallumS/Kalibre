@@ -356,8 +356,10 @@ public:
     bool hasEditor() const override
     {
         if (plugin != nullptr) return plugin->hasWindow();
-        return panels().count (std::type_index (typeid (*own))) > 0;
+        return hasPanel (*own);
     }
+    // Whether the app gave this kind of device a panel.
+    static bool hasPanel (const kf::audio::Processor& p) { return panels().count (std::type_index (typeid (p))) > 0; }
     int getNumPrograms() override { return own->getNumPrograms(); }
     int getCurrentProgram() override { return own->getCurrentProgram(); }
     void setCurrentProgram (int i) override { own->setCurrentProgram (i); }
@@ -509,13 +511,6 @@ private:
                                           .withNonParameterStateChanged (d.nonParameterStateChanged));
     }
 };
-
-// A device's window, if JUCE's face for it has one open (until windows are Kalibre's own).
-inline juce::AudioProcessorEditor* activeEditorOf (DeviceInstance* d) noexcept
-{
-    auto* face = d != nullptr ? d->juceFaceIfMade() : nullptr;
-    return face != nullptr ? face->getActiveEditor() : nullptr;
-}
 
 // The device of Kalibre's own a JUCE processor holds, if it's one and of this kind.
 template <typename T>

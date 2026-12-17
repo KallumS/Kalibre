@@ -34,7 +34,7 @@ SplitProcessor::~SplitProcessor()
     for (auto& w : windows) w.reset();   // the plug-ins' windows go before them
     for (auto& p : partsArray)
         for (auto& s : p.slots)
-            if (s.plugin) editors::close (activeEditorOf (&*s.plugin));
+            if (s.plugin) editors::close (s.plugin->getActiveEditor());
 }
 
 void SplitProcessor::addPartParameters (int index, const kf::String& id, const kf::String& name)
@@ -108,7 +108,7 @@ bool SplitProcessor::loadPlugin (int p, int i, const PluginRef& ref, kf::String&
     {
         const kf::ScopedLock sl (lock);
         auto& s = partsArray[(size_t) p].slots[(size_t) i];
-        if (s.plugin) editors::close (activeEditorOf (&*s.plugin));
+        if (s.plugin) editors::close (s.plugin->getActiveEditor());
         s.ref = ref;
         s.plugin = std::move (instance);
     }
@@ -125,7 +125,7 @@ void SplitProcessor::clearSlot (int p, int i)
     {
         const kf::ScopedLock sl (lock);
         auto& slots = partsArray[(size_t) p].slots;
-        if (slots[(size_t) i].plugin) editors::close (activeEditorOf (&*slots[(size_t) i].plugin));
+        if (slots[(size_t) i].plugin) editors::close (slots[(size_t) i].plugin->getActiveEditor());
         gone = std::move (slots[(size_t) i].plugin);
         slots[(size_t) i] = Slot();
         // The ones after it move up, so the used ones stay together.
@@ -148,7 +148,7 @@ void SplitProcessor::showWindow (int p, int i)
     {
         std::weak_ptr<bool> token = alive;
         auto made = std::make_unique<PluginWindow> (toJuce (deviceName + "  " + partName (p) + ": " + kf::String (partsArray[(size_t) p].slots[(size_t) i].ref.name)),
-                                                  editors::open (plug->juceFace()), [this, token, p, i] { if (! token.expired()) closeWindow (p, i); });
+                                                  editors::open (*plug), [this, token, p, i] { if (! token.expired()) closeWindow (p, i); });
         if (auto* top = TopLevelWindow::getActiveTopLevelWindow())
             made->setTopLeftPosition (top->getScreenBounds().getCentre() + Point<int> (40 * (p * perPart + i) - made->getWidth() / 2, 30 * p - made->getHeight() / 2));
         else made->centreWithSize (made->getWidth(), made->getHeight());
@@ -380,13 +380,13 @@ public:
     {
         const auto& part = proc.part (b);
         for (auto* x : { &on, &solo }) { x->setClickingTogglesState (true); jucePart.add (*x); }
-        attachments.add (new uikf::ButtonAttachment (*held.heldOf (*part.on), on));
-        attachments.add (new uikf::ButtonAttachment (*held.heldOf (*part.solo), solo));
+        attachments.add (new uikf::ButtonAttachment (*part.on, on));
+        attachments.add (new uikf::ButtonAttachment (*part.solo, solo));
         gain.setSliderStyle (theme::Slider::RotaryHorizontalVerticalDrag);
         gain.setTextBoxStyle (theme::Slider::NoTextBox, false, 0, 0);
         gain.setTitle (toJuce (proc.partName (b) + " Volume"));
         gain.setDoubleClickReturnValue (true, 0.0);
-        gainAttachment = std::make_unique<uikf::SliderAttachment> (*held.heldOf (*part.gainDb), gain);
+        gainAttachment = std::make_unique<uikf::SliderAttachment> (*part.gainDb, gain);
         gain.onValueChange = [this] { gain.setTooltip ("Volume: " + String (proc.part (b).gainDb->get(), 1) + " dB. Double-click for 0 dB."); };
         gain.onValueChange();
         jucePart.add (gain);

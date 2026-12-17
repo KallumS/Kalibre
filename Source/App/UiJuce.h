@@ -16,6 +16,7 @@
 #include "Ui.h"
 
 #include "Controls.h"
+#include "ParameterAttachment.h"
 
 #include <juce_audio_processors/juce_audio_processors.h>
 #include <juce_gui_basics/juce_gui_basics.h>
@@ -413,16 +414,17 @@ kf::String macAppName();   // the app menu's title
 
 // Controls (layer 4): a device's on/off setting tied to Kalibre's own button,
 // as JUCE's ButtonParameterAttachment ties it to JUCE's: the button follows
-// the setting, and a click sets it, one undo step.
+// the setting, and a click sets it, one gesture. The device's own parameter
+// (0199 layer 7, piece 5c), through Kalibre's own attachment.
 class ButtonAttachment
 {
 public:
-    ButtonAttachment (juce::RangedAudioParameter&, kf::ui::Button&, juce::UndoManager* = nullptr);
+    ButtonAttachment (kf::audio::RangedParameter&, kf::ui::Button&);
     ~ButtonAttachment();
     void sendInitialUpdate();
 private:
     kf::ui::Button& button;
-    juce::ParameterAttachment attachment;
+    kf::audio::ParameterAttachment attachment;
     bool ignoring = false;
 };
 
@@ -432,12 +434,12 @@ private:
 class SliderAttachment
 {
 public:
-    SliderAttachment (juce::RangedAudioParameter&, kf::ui::Slider&, juce::UndoManager* = nullptr);
+    SliderAttachment (kf::audio::RangedParameter&, kf::ui::Slider&);
     ~SliderAttachment();
     void sendInitialUpdate();
 private:
     kf::ui::Slider& slider;
-    juce::ParameterAttachment attachment;
+    kf::audio::ParameterAttachment attachment;
     bool ignoring = false;
 };
 
