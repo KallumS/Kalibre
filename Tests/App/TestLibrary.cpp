@@ -98,7 +98,8 @@ const library::Item* find (const library::Index& ix, const File& f)
     return it != ix.items.end() ? &it->second : nullptr;
 }
 
-float loudest (const AudioBuffer<float>& b, int from = 0, int to = -1)
+template <typename AnyBuffer>   // JUCE's or Kalibre's
+float loudest (const AnyBuffer& b, int from = 0, int to = -1)
 {
     if (to < 0) to = b.getNumSamples();
     float m = 0;
@@ -336,7 +337,7 @@ TEST ("sounds: a preview follows the song's tempo with Sync on, a sample when it
     CHECK (beat && pad && chords);
     if (! (beat && pad && chords)) return;
     const double rate = 48000;
-    auto seconds = [rate] (const std::unique_ptr<AudioBuffer<float>>& b) { return b ? b->getNumSamples() / rate : -1.0; };
+    auto seconds = [rate] (const std::unique_ptr<kf::audio::Buffer<float>>& b) { return b ? b->getNumSamples() / rate : -1.0; };
 
     // A 120 BPM loop in a 60 BPM song: twice as long, synced; as it was, not.
     const auto synced = PreviewPlayer::render (*beat, true, 60, rate);

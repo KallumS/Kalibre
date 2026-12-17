@@ -9,6 +9,7 @@
 
 #pragma once
 
+#include "AudioBuffer.h"
 #include "AudioFormats.h"
 
 #include <juce_audio_formats/juce_audio_formats.h>
@@ -25,7 +26,7 @@ std::unique_ptr<kf::audio::Reader> open (const kf::File&);
 // As JUCE's AudioFormatReader::read into a buffer: a mono file into both
 // channels of a stereo buffer, or one side of a stereo file; more channels
 // one for one, the last copied into any extra.
-bool read (kf::audio::Reader&, juce::AudioBuffer<float>& buffer, int startSample, int numSamples,
+bool read (kf::audio::Reader&, kf::audio::Buffer<float>& buffer, int startSample, int numSamples,
            juce::int64 readerStartSample, bool useLeft, bool useRight);
 
 // A file's tags under JUCE's names, for the code that reads them as JUCE's.
@@ -50,7 +51,7 @@ std::unique_ptr<kf::audio::Writer> writer (const kf::String& format, const kf::F
                                            const std::unordered_map<juce::String, juce::String>& tags, bool asFloat = false);
 
 // As JUCE's AudioFormatWriter::writeFromAudioSampleBuffer.
-bool write (kf::audio::Writer&, const juce::AudioBuffer<float>&, int startSample, int numSamples);
+bool write (kf::audio::Writer&, const kf::audio::Buffer<float>&, int startSample, int numSamples);
 
 // Whether the file is a 32-bit float WAV already.
 bool isFloatWav (const kf::File&);

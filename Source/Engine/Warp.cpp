@@ -63,7 +63,7 @@ std::shared_ptr<const CachedAudio> AudioCache::load (const kf::File& f)
     auto r = audiofile::open (f);
     if (! r || r->sampleRate <= 0) return nullptr;
     const auto frames = (int) kf::smallest<int64> (r->lengthInSamples, (int64) (r->sampleRate * 60 * 30));
-    AudioBuffer<float> raw (2, frames);
+    kf::audio::Buffer<float> raw (2, frames);
     audiofile::read (*r, raw, 0, frames, 0, true, r->numChannels > 1);
     if (r->numChannels == 1) raw.copyFrom (1, 0, raw, 0, 0, frames);
 
@@ -145,7 +145,7 @@ std::shared_ptr<CachedAudio> AudioCache::render (const CachedAudio& src, const C
     out->buffer.setSize (2, frames);
     out->buffer.clear();
 
-    AudioBuffer<float> source (src.buffer);
+    kf::audio::Buffer<float> source (src.buffer);
     if (a.reversed) source.reverse (0, source.getNumSamples());
     const int srcFrames = source.getNumSamples();
 

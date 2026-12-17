@@ -326,7 +326,7 @@ TEST ("family devices: ScaleView names the chord played through it, and leaves t
     CHECK (view != nullptr);
     if (view) CHECK_EQ (view->getHeldNotes(), (std::vector<int> { 60, 63, 67, 70 }));
     {
-        editors::Owned e (editors::open (*sv));
+        testing::Shown e (testing::openWindow (*sv));
         CHECK (e != nullptr && e->getWidth() > 100);
     }
 
@@ -432,7 +432,7 @@ TEST ("stage 6 (0199, layer 4): ScaleView is a processor of Kalibre's own, as th
     CHECK_EQ (own.producesMidi(), was->producesMidi());
     CHECK_EQ (own.isMidiEffect(), was->isMidiEffect());
     CHECK_EQ (own.getTailLengthSeconds(), was->getTailLengthSeconds());
-    CHECK_EQ (own.hasEditor(), was->hasEditor());
+    CHECK_EQ (testing::hasWindow (own), testing::hasWindow (*was));
     CHECK_EQ (own.getNumPrograms(), was->getNumPrograms());
     CHECK_EQ (own.getProgramName (0), was->getProgramName (0));
     CHECK_EQ (own.getTotalNumInputChannels(), was->getTotalNumInputChannels());
@@ -770,7 +770,7 @@ TEST ("family devices: each JSFX's window drawn on the screen for a while, then 
         testing::Made inst = makeJsfx (jsfxRef (spec (id)));
         inst->prepareToPlay (48000, 512);
         {
-            editors::Owned e (editors::open (*inst));
+            testing::Shown e (testing::openWindow (*inst));
             CHECK (e != nullptr);
             if (! e) continue;
             e->addToDesktop (ComponentPeer::windowHasTitleBar);
@@ -850,7 +850,7 @@ TEST ("family devices: Transient Shuffler takes samples dragged in from the Soun
     const auto pad = writeShufflerSample ("Pad.wav", false);
     const auto click = writeShufflerSample ("Click.wav", true);
 
-    editors::Owned e (editors::open (*inst));
+    testing::Shown e (testing::openWindow (*inst));
     CHECK (e != nullptr);
     if (! e) return;
     e->addToDesktop (ComponentPeer::windowHasTitleBar);
@@ -955,7 +955,7 @@ TEST ("family devices: Transient Shuffler puts a sample dropped on a row in that
     const auto longOne = writeShufflerSample ("Long.wav", false, 48000);
     const auto shortOne = writeShufflerSample ("Short.wav", true, 24000);
 
-    editors::Owned e (editors::open (*inst));
+    testing::Shown e (testing::openWindow (*inst));
     CHECK (e != nullptr);
     if (! e) return;
     e->addToDesktop (ComponentPeer::windowHasTitleBar);
@@ -1027,7 +1027,7 @@ TEST ("family devices: Transient Shuffler's window drawing leaves its 8 voices a
     CHECK (inst != nullptr);
     if (! inst) return;
     inst->prepareToPlay (48000, 512);
-    editors::Owned e (editors::open (*inst));
+    testing::Shown e (testing::openWindow (*inst));
     CHECK (e != nullptr);
     if (! e) return;
     e->addToDesktop (ComponentPeer::windowHasTitleBar);
@@ -1310,7 +1310,7 @@ TEST ("family devices: a JSFX's sliders that REAPER would show are shown above i
         CHECK (inst != nullptr);
         if (! inst) return;
         inst->prepareToPlay (48000, 512);
-        editors::Owned ed (editors::open (*inst));
+        testing::Shown ed (testing::openWindow (*inst));
         CHECK (ed != nullptr);
         if (! ed) return;
         std::vector<theme::Slider*> sliders;
@@ -1345,7 +1345,7 @@ TEST ("family devices: a JSFX's sliders that REAPER would show are shown above i
 
         // AutoCC hides all its sliders: its window alone, as before.
         testing::Made autocc = makeJsfx (jsfxRef (spec ("autocc")));
-        editors::Owned ed2 (editors::open (*autocc));
+        testing::Shown ed2 (testing::openWindow (*autocc));
         sliders.clear();
         lists.clear();
         find (*ed2);
@@ -1441,7 +1441,7 @@ TEST ("family devices: a Drawer's window has its own controls, so REAPER's slide
         inst->prepareToPlay (48000, 512);
         MemoryBlock saved;
         {
-            editors::Owned ed (editors::open (*inst));
+            testing::Shown ed (testing::openWindow (*inst));
             Component screen;   // shown, so isShowing tells
             screen.setSize (2000, 2000);
             screen.addToDesktop (0);
@@ -1468,7 +1468,7 @@ TEST ("family devices: a Drawer's window has its own controls, so REAPER's slide
         testing::Made again = makeJsfx (jsfxRef (spec ("filter-drawer")));
         again->setStateInformation (saved.getData(), (int) saved.getSize());
         {
-            editors::Owned ed (editors::open (*again));
+            testing::Shown ed (testing::openWindow (*again));
             std::vector<theme::Slider*> sliders;
             theme::HouseButton* fold = nullptr;
             controls (*ed, sliders, fold);
@@ -1477,7 +1477,7 @@ TEST ("family devices: a Drawer's window has its own controls, so REAPER's slide
         // EQ Drawer's 52, open: eight rows high, the rest scrolled to.
         testing::Made eq = makeJsfx (jsfxRef (spec ("eq-drawer")));
         {
-            editors::Owned ed (editors::open (*eq));
+            testing::Shown ed (testing::openWindow (*eq));
             theme::HouseButton* fold = nullptr;
             std::vector<theme::Slider*> sliders;
             controls (*ed, sliders, fold);
@@ -1491,7 +1491,7 @@ TEST ("family devices: a Drawer's window has its own controls, so REAPER's slide
         // Legato Creator draws none of its own: open from the start, as before.
         testing::Made lc = makeJsfx (jsfxRef (spec ("legato-creator")));
         {
-            editors::Owned ed (editors::open (*lc));
+            testing::Shown ed (testing::openWindow (*lc));
             theme::HouseButton* fold = nullptr;
             std::vector<theme::Slider*> sliders;
             controls (*ed, sliders, fold);
@@ -1514,7 +1514,7 @@ TEST ("family devices: EQ Drawer's bands, fitted to a drawing in its window, are
         StoppedAt120 head;
         inst->setPlayHead (&head);
         inst->prepareToPlay (48000, 512);
-        editors::Owned ed (editors::open (*inst));
+        testing::Shown ed (testing::openWindow (*inst));
         Component screen;
         screen.setSize (2000, 1400);
         screen.addToDesktop (0);
@@ -1693,7 +1693,7 @@ TEST ("family devices: Audio Gen's G in its window makes a new loop, and the son
         head.playing = false;
         inst->setPlayHead (&head);
         inst->prepareToPlay (48000, 512);
-        editors::Owned ed (editors::open (*inst));
+        testing::Shown ed (testing::openWindow (*inst));
         Component screen;
         screen.setSize (2000, 1400);
         screen.addToDesktop (0);
@@ -1783,7 +1783,7 @@ TEST ("family devices: Audio Gen listens to a drum loop dropped on its window: i
         head.playing = false;
         inst->setPlayHead (&head);
         inst->prepareToPlay (48000, 512);
-        editors::Owned ed (editors::open (*inst));
+        testing::Shown ed (testing::openWindow (*inst));
         Component screen;
         screen.setSize (2000, 1400);
         screen.addToDesktop (0);
@@ -1845,7 +1845,7 @@ TEST ("themes: the family's Lua tools follow the theme, ImGui's (Midi Catalogue)
             auto* inst = engine.instance (dev);
             double mean = -1;
             if (! inst) return mean;
-            editors::Owned e (editors::open (*inst));
+            testing::Shown e (testing::openWindow (*inst));
             if (! e) return mean;
             e->setSize (900, 600);
             // A gfx tool draws only on screen (as the UAT found): the window shown for the test.

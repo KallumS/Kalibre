@@ -19,6 +19,7 @@
 
 #pragma once
 
+#include "AudioBuffer.h"
 #include "Locks.h"
 #include "PanLaw.h"
 #include "AudioWriting.h"
@@ -317,7 +318,7 @@ private:
 // timeline's samples first .. first + length. Each sample of the timeline
 // belongs to one region at most: the one whose edges, each rounded to its
 // nearest sample, hold it, so two halves of a split meet on one sample.
-void mixRegion (const playback::AudioRegion&, const juce::AudioBuffer<float>&, double rate,
+void mixRegion (const playback::AudioRegion&, const kf::audio::Buffer<float>&, double rate,
                 long long first, int length, double* l, double* r);
 
 // Kalibre's own processor (stage 6, 0199 layer 3), held for the graph by OwnProcessor.
@@ -397,7 +398,7 @@ public:
 
     // The last minute of the live input, for Capture Audio.
     void keepInput (bool);
-    juce::AudioBuffer<float> recentInput (double seconds) const;
+    kf::audio::Buffer<float> recentInput (double seconds) const;
 
     // MIDI played in while recording: (song ticks, message) pairs, read by the window.
     struct Played { double ticks; std::uint8_t bytes[3]; };
@@ -440,7 +441,7 @@ private:
     double rate = 48000;   // set in prepareToPlay
     std::array<modulation::Runner, 32> runners;
     std::array<Id, 32> runnerIds {};
-    juce::AudioBuffer<float> live;
+    kf::audio::Buffer<float> live;
     std::vector<double> mixL, mixR;   // the clips mixed at 64 bits, a block long
     std::vector<double> blockTicks;   // the song's ticks at each sample of the block (0089)
     // Where the song was, block by block, so a lane can be read for sound that
@@ -466,7 +467,7 @@ private:
     kf::File recordFile;
     std::atomic<bool> writing { false };
 
-    juce::AudioBuffer<float> history;
+    kf::audio::Buffer<float> history;
     std::atomic<int> historyWrite { 0 };
     std::atomic<bool> keeping { false };
 

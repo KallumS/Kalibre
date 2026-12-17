@@ -853,6 +853,86 @@ switch, as the window's and the audio files' do.
   can't be the reference there). What's left of JUCE in the graph's
   neighbours: `pluginOf` lends JUCE's face for the windows and ARA (step
   5).
+- Layer 7, piece 5c, step 5 measured and planned (17 December). Left in
+  the app: JUCE's `AudioBuffer` 118 times (44 files: the devices' own
+  workings, the sample editor, previews, audio editing, Orchestra, the
+  export's MP3 writer), `MidiBuffer` 27 outside kf (the devices that sort
+  MIDI: Morph, the Lua tools, Kalibre Drums, Drum Pads, the splits),
+  `AudioChannelSet` 34 (the VST3 and AU hosts, `OwnProcessor`,
+  `PluginApart`), `AudioPlayHead` 1, and the windows: 20 kinds of built-in
+  device give their panel as JUCE's `AudioProcessorEditor`, registered on
+  `OwnProcessor` (`setPanel`), a hosted plug-in's view goes in a
+  `PluginViewEditor`, and the rack, plug-in windows, Orchestra, the
+  containers and pictures hold `AudioProcessorEditor`s (110 uses, 38
+  files); ARA starts its sessions on JUCE's face (`AraHost`, 7).
+  `AudioPluginInstance` (85) and `AudioProcessor` (43) remain only for
+  these. In four parts, each built and tested:
+  1. **The buffers.** The devices' own workings and the app's sound
+     (editing, previews, files, Orchestra) on `kf::audio::Buffer` and
+     `kf::midi::Buffer` (proved against JUCE's in layer 6), a file or
+     group at a time.
+  2. **A device's window of Kalibre's own**, `kal::DevicePanel` (the panel
+     a device kind gives, still a JUCE component inside until piece 6),
+     registered on `DeviceInstance` by the processor's kind, not on
+     `OwnProcessor`; a hosted plug-in's view in one; `editors::open
+     (DeviceInstance&)` gives one, and the rack, plug-in windows,
+     Orchestra, the containers, the drum machines and pictures hold it.
+     `AudioProcessorEditor` gone from the app.
+  3. **ARA** started on the device's own plug-in (the VST3 or AU host's
+     ARA factory), not JUCE's face.
+  4. **The face gone**: `OwnProcessor`, `juceFace`, `pluginOf`,
+     `PluginViewEditor` and the `AudioChannelSet`, `AudioPlayHead`,
+     `AudioPluginInstance` and `AudioProcessor` uses left in the hosts
+     and `PluginApart`; the tests that compared with the face ask JUCE's
+     hosting themselves, as the others do.
+- Layer 7, piece 5c, step 5, parts 1 and 2 (17 December). The buffers:
+  the app's sound and the devices' workings on Kalibre's own (113 changes
+  in about 40 files); a whole MIDI message added to Kalibre's MIDI buffer
+  as JUCE's `addEvent (const MidiMessage&, int)` (test first). The
+  windows: `kal::DevicePanel` ported from JUCE's `AudioProcessorEditor`,
+  every rule compared step by step with JUCE's on the same calls; panels
+  given by kind on `DeviceInstance` (`setPanel`), which makes them, keeps
+  one active as JUCE's processor did, and hears when one goes. JUCE's face
+  (`OwnProcessor`) makes no windows now. The VST3, AU, CLAP and LV2 hosts
+  hold their device, not its face, to close a plug-in's window as it goes.
+  A device with no window of its own gets JUCE's generic list in a panel
+  (`editors::GenericPanel`) until the face goes in part 4. JUCE's own
+  editors stay only in the tests comparing JUCE's hosting with Kalibre's
+  (`editors::JuceOwned`) and in a plug-in apart's helper, which still
+  hosts through JUCE until part 4.
+  The tests reach a device's window through `testing::openWindow`,
+  `activeWindow`, `makeWindow` and `hasWindow` (`Tests/App/MadeDevice.h`),
+  which ask the device for Kalibre's hosting and JUCE's processor for
+  JUCE's (an API move: JUCE's face for a device opens none now). Each
+  panel test was seen to fail with the panel broken on purpose (limits
+  taken from a panel with a constrainer of its own; a second panel made
+  while one was open); the resize test, brand new, gained the step that
+  shows the first. The rack's own strip for a device, `DevicePanel` until
+  now, is `RackPanel`. The run of the tests step 5 touches found a plug-in
+  apart said to have no window: its helper holds the plug-in through
+  JUCE's face and asked that face, which opens none now; the helper asks
+  the device behind it (`editors::hasWindow`, `openAny`) and holds either
+  kind of window (`editors::AnyOwned`).
+- Layer 7, piece 5c, step 5, part 3 (17 December): ARA starts from the
+  device (`startAra (DeviceInstance&)`): a plug-in apart's in its helper,
+  as before; a plug-in Kalibre hosts from its own ARA factory and joined
+  through its own extension (`startAraHere (kf::plugins::Plugin&)`), the
+  session holding Kalibre's plug-in or JUCE's, never the face. The engine
+  keeps each session's device, not the face, and stops and restarts the
+  device itself around ARA's changes. JUCE's way is left for the tests
+  comparing JUCE's hosting and for a helper that still hosts through JUCE
+  (part 4). The ARA tests start it on the device whenever Kalibre made the
+  plug-in, so every comparison with JUCE's hosting (the sound cancelling
+  to the sample, the same edit kept, either's edit opening in the other)
+  goes through the new way.
+- The same run found an LV2 plug-in's window told the rate 48000 where
+  JUCE's hosting tells it 0, when the plug-in is prepared without a rate
+  set: the window now asks the device, and the device took the rate from
+  `prepareToPlay`, which JUCE's processor never does (the graph sets it
+  first; the device type's test had set JUCE's by hand). Now JUCE's rule,
+  from a test comparing the two that failed first ("…a device prepared to
+  play is given no rate by it…"); the graph's node already sets the rate
+  first, so what plays is unchanged.
 - Build 897's rerun (16 December): the Mac's buffer sizes were the same
   both ways this time (the extra lines said Kalibre reads 16 to 4096 where
   the device says 15 to 4096, as JUCE); the no-denormals test was already

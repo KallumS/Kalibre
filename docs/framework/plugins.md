@@ -55,14 +55,17 @@ processors; CLAP, Kalibre's own hosting from the start, is one too.
   (`kf::ui::NativeChild`, see [ui.md](ui.md)), sized in the window's
   points, the plug-in's own resizes told (`onResized`), Kalibre's passed on
   within what it allows (`allowed`, `resize`). Until the graph is Kalibre's
-  own a JUCE editor carries it (`kal::PluginViewEditor`); a window of
+  own a device panel carries it (`kal::PluginViewEditor`, a
+  `kal::DevicePanel` since 17 December); a window of
   Kalibre's own (`kal::PluginWindow`) holds the view straight, nothing of
   JUCE's between. `PluginParameter` answers in JUCE's hosted parameter's
   words. `kal::vst3::create` and `kal::au::create`
   give one held by `kal::OwnProcessor` (`kfOf<kf::plugins::Plugin>`).
   ARA: its factory (`araFactory()`) and joined to a document
   (`joinAraDocument`), as opaque pointers, so kf needs nothing of ARA's;
-  see [vst3-host.md](vst3-host.md).
+  see [vst3-host.md](vst3-host.md). Kalibre's ARA host
+  (`Source/Engine/AraHost.cpp`) asks the device's own plug-in for both
+  since 17 December (`startAra (DeviceInstance&)`), never JUCE's face.
 
 Both replace JUCE's (`PluginDescription`, `KnownPluginList`) and keep their
 quirks: a plug-in added again (the same file and identifiers) is replaced

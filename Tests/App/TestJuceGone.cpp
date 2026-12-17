@@ -954,7 +954,7 @@ TEST ("stage 6 (0199, layer 3): every JSFX device is a processor of Kalibre's ow
         CHECK_EQ (p->isMidiEffect(), s.role == DeviceRole::MidiFx);
         CHECK_EQ (p->getTotalNumInputChannels(), d.numInputChannels);
         CHECK_EQ (p->getTotalNumOutputChannels(), d.numOutputChannels);
-        CHECK (p->hasEditor());
+        CHECK (testing::hasWindow (*p));
         auto& params = p->getParameters();
         for (auto* q : params)
         {
@@ -1006,7 +1006,7 @@ TEST ("stage 6 (0199, layer 3): Kalibre Drums is a processor of Kalibre's own, k
     CHECK (p->acceptsMidi());
     CHECK (! p->producesMidi());
     CHECK_EQ (p->getTailLengthSeconds(), 2.0);
-    CHECK (p->hasEditor());
+    CHECK (testing::hasWindow (*p));
 
     // A kit changed: told as a device's own settings changing, as the engine listens for.
     struct Hears : juce::AudioProcessorListener
@@ -1048,7 +1048,7 @@ TEST ("stage 6 (0199, layer 3): Drum Pads is a processor of Kalibre's own, known
     CHECK (p->acceptsMidi());
     CHECK (! p->producesMidi());
     CHECK_EQ (p->getTailLengthSeconds(), 2.0);
-    CHECK (p->hasEditor());
+    CHECK (testing::hasWindow (*p));
     struct Hears : juce::AudioProcessorListener
     {
         int settings = 0;
@@ -1085,7 +1085,7 @@ TEST ("stage 6 (0199, layer 3): the Clip Launcher is a processor of Kalibre's ow
     CHECK_EQ (d.numOutputChannels, 2);
     CHECK (p->acceptsMidi());
     CHECK (! p->producesMidi());
-    CHECK (p->hasEditor());
+    CHECK (testing::hasWindow (*p));
 }
 
 #include "BuiltinInstruments.h"
@@ -1170,7 +1170,7 @@ TEST ("stage 6 (0199, layer 3): Kalibre Synth, Kalibre Sampler and Trombolese ar
         CHECK (p->acceptsMidi());
         CHECK (! p->producesMidi());
         CHECK_EQ (p->getTailLengthSeconds(), w.tail);
-        CHECK (p->hasEditor());
+        CHECK (testing::hasWindow (*p));
         const auto text = unsignedZeros (seenFromOutside (*p));
         const auto seen = fnv (text);
         // Where they differ: KALIBRE_SEEN_TO names a folder for the whole of it.
@@ -1208,7 +1208,7 @@ TEST ("stage 6 (0199, layer 3): the Multiband and Stereo Split are processors of
         CHECK_EQ (d.numOutputChannels, 2);
         CHECK (! p->acceptsMidi());
         CHECK (! p->producesMidi());
-        CHECK (p->hasEditor());
+        CHECK (testing::hasWindow (*p));
         const auto text = seenFromOutside (*p);
         if (auto* to = std::getenv ("KALIBRE_SEEN_TO")) juce::File (to).getChildFile (juce::String (w.id) + ".txt").replaceWithText (text);
         CHECK_EQ (fnv (text), w.seen);
@@ -1236,7 +1236,7 @@ TEST ("stage 6 (0199, layer 3): the Container is a processor of Kalibre's own, s
     CHECK_EQ (d.numInputChannels, 2);
     CHECK_EQ (d.numOutputChannels, 2);
     CHECK (! p->acceptsMidi());
-    CHECK (p->hasEditor());
+    CHECK (testing::hasWindow (*p));
     const auto text = unsignedZeros (seenFromOutside (*p));
     if (auto* to = std::getenv ("KALIBRE_SEEN_TO")) juce::File (to).getChildFile ("container.txt").replaceWithText (text);
     if (fnv (text) != 10229945007157401019ull) std::printf ("  the Container, as seen here:\n%s\n", text.toRawUTF8());
@@ -1265,7 +1265,7 @@ TEST ("stage 6 (0199, layer 3): XY Morph is a processor of Kalibre's own, seen f
     CHECK (p->acceptsMidi());
     CHECK (! p->producesMidi());
     CHECK_EQ (p->getTailLengthSeconds(), 2.0);
-    CHECK (p->hasEditor());
+    CHECK (testing::hasWindow (*p));
     const auto text = seenFromOutside (*p, false);
     if (auto* to = std::getenv ("KALIBRE_SEEN_TO")) juce::File (to).getChildFile ("xy-morph.txt").replaceWithText (text);
     CHECK_EQ (fnv (text), (juce::uint64) 16833319288560209009ull);   // recorded from JUCE's
@@ -1328,9 +1328,9 @@ TEST ("stage 6 (0199, layer 3): the Hardware Insert is a processor of Kalibre's 
     CHECK_EQ (d.numInputChannels, 2);
     CHECK_EQ (d.numOutputChannels, 2);
     CHECK (! p->acceptsMidi());
-    CHECK (p->hasEditor());
+    CHECK (testing::hasWindow (*p));
     {
-        editors::Owned panel (editors::open (*p));   // its panel: the channels, Ping, the gain
+        testing::Shown panel (testing::openWindow (*p));   // its panel: the channels, Ping, the gain
         CHECK (panel != nullptr);
     }
     const auto text = seenFromOutside (*p);
@@ -1357,7 +1357,7 @@ TEST ("stage 6 (0199, layer 3): the family's ReaImGui and gfx tools are processo
         p->fillInPluginDescription (d);
         text << d.name << "|" << d.descriptiveName << "|" << d.pluginFormatName << "|" << d.manufacturerName << "|" << d.fileOrIdentifier << "|"
              << d.category << "|" << (int) d.isInstrument << "|" << d.numInputChannels << d.numOutputChannels << "|"
-             << (int) p->acceptsMidi() << (int) p->producesMidi() << (int) p->isMidiEffect() << (int) p->hasEditor() << "|"
+             << (int) p->acceptsMidi() << (int) p->producesMidi() << (int) p->isMidiEffect() << (int) testing::hasWindow (*p) << "|"
              << p->getTotalNumInputChannels() << p->getTotalNumOutputChannels() << "|" << p->getTailLengthSeconds() << "\n"
              << seenFromOutside (*p);
     }

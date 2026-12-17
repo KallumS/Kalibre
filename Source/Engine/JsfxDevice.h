@@ -17,6 +17,7 @@
 
 #pragma once
 
+#include "AudioBuffer.h"
 #include "Model.h"
 #include "DeviceInstance.h"
 #include "Text.h"
@@ -60,7 +61,7 @@ bool jsfxSliderValue (kf::audio::Parameter&, double& value, double& min, double&
 bool setJsfxSlider (kf::audio::Parameter&, double value);
 // What a JSFX exports to the song (REAPER's export_buffer_to_project, as
 // Transient Shuffler's Print does), handed to the message thread (0094).
-using JsfxExport = std::function<void (juce::AudioPluginInstance&, const juce::AudioBuffer<float>&, double sampleRate)>;
+using JsfxExport = std::function<void (juce::AudioPluginInstance&, const kf::audio::Buffer<float>&, double sampleRate)>;
 void setJsfxExportHandler (JsfxExport);
 
 // Which track a JSFX is on, and where in its chain, as REAPER's get_host_placement

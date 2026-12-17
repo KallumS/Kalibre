@@ -1,5 +1,7 @@
 // A plug-in's own window when it plays apart: see PluginApartWindow.h (0192, layer 3).
 #include "Maths.h"
+#include "DevicePanel.h"
+#include "DeviceInstance.h"
 #include "BuiltFor.h"   // KF_MAC, KF_WINDOWS, KF_LINUX (0199 layer 7)
 #include "PluginApartWindow.h"
 #include "OwnTypes.h"
@@ -34,7 +36,7 @@ struct Placement
 class Editor final : public PluginApartEditor, private kf::Timer
 {
 public:
-    Editor (AudioProcessor& holder, PluginApart& p, wire::Window& w, const std::string& opened) : PluginApartEditor (holder), stand (p), win (w)
+    Editor (DeviceInstance& holder, PluginApart& p, wire::Window& w, const std::string& opened) : PluginApartEditor (holder), stand (p), win (w)
     {
         kf::MemoryInputStream in (opened, false);
         const int width = in.readInt(), height = in.readInt();
@@ -240,7 +242,7 @@ private:
 };
 } // namespace
 
-AudioProcessorEditor* makeEditor (AudioProcessor& holder, PluginApart& p, wire::Window& w, const std::string& opened) { return new Editor (holder, p, w, opened); }
+DevicePanel* makeEditor (DeviceInstance& holder, PluginApart& p, wire::Window& w, const std::string& opened) { return new Editor (holder, p, w, opened); }
 
 //==============================================================================
 // The helper's side.
@@ -301,7 +303,7 @@ public:
         overlay.addToDesktop (0);   // no frame, not on the taskbar; shown once Kalibre says where
        #endif
         // Opened once it has a window to measure (the Mac: HeartCore, DeviceRack.cpp).
-        editor.reset (editors::open (p));
+        editor.reset (editors::openAny (p));   // JUCE's face for a device: the device's own panel
         holder.addAndMakeVisible (*editor);
         holder.setSize (editor->getWidth(), editor->getHeight());
         editor->addComponentListener (this);
@@ -333,8 +335,8 @@ public:
     {
         o.writeInt (editor->getWidth());
         o.writeInt (editor->getHeight());
-        o.writeBool (editor->isResizable());
-        auto* k = editor->getConstrainer();
+        o.writeBool (editors::isResizable (*editor));
+        auto* k = editors::constrainerOf (*editor);
         o.writeBool (k != nullptr);
         if (k != nullptr)
         {
@@ -350,7 +352,7 @@ public:
     {
         applying = true;
         Rectangle<int> want (0, 0, kf::largest (1, width), kf::largest (1, height));
-        if (auto* k = editor->getConstrainer())
+        if (auto* k = editors::constrainerOf (*editor))
             k->checkBounds (want, editor->getBounds(), Rectangle<int> (0, 0, 100000, 100000), false, false, true, true);
         editor->setBounds (want.withZeroOrigin());
         holder.setSize (editor->getWidth(), editor->getHeight());
@@ -362,14 +364,14 @@ public:
     void scale (float s, kf::OutputStream& o) override
     {
         applying = true;
-        editor->setScaleFactor (s);
+        editors::setScaleFactor (*editor, s);
         holder.setSize (editor->getWidth(), editor->getHeight());
         applying = false;
         o.writeInt (editor->getWidth());
         o.writeInt (editor->getHeight());
     }
 
-    AudioProcessorEditor& shown() override { return *editor; }
+    Component& shown() override { return *editor; }
 
     // What's on the screen in its window: the plug-in's view as shown, cut and shrunk.
     void picture (kf::OutputStream& o) override
@@ -448,7 +450,7 @@ private:
     std::shared_ptr<void> swipes;
     PluginClip clip;
     Component holder;
-    editors::Owned editor;
+    editors::AnyOwned editor;   // the device's panel, or JUCE's hosting's editor
    #if KF_MAC
     void* panel = nullptr;
    #endif

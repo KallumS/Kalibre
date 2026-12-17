@@ -7,6 +7,7 @@
 #include "ClapFormat.h"
 #include "OwnPlugins.h"
 #include "OwnProcessor.h"   // held for JUCE's graph as Kalibre's own devices are (0199 layer 4)
+#include "DevicePanel.h"
 #include "Plugin.h"
 #include "Draw.h"
 #include "Messages.h"
@@ -337,7 +338,7 @@ public:
        #endif
     }
     // Whoever holds it for JUCE's graph (its window is that one's editor), set when it's made.
-    juce::AudioProcessor* holder = nullptr;
+    DeviceInstance* holder = nullptr;   // the device holding it
 
     // Stereo in and out, the sidechain its own port's channels; any of them off.
     bool supportsBuses (const std::vector<int>& in, const std::vector<int>& out) const override
@@ -829,7 +830,7 @@ public:
     int lastBlock = 512;
     uint64_t steadyTime = 0;
 
-    AudioBuffer<float> scratchIn, scratchOut, scratchSide;
+    kf::audio::Buffer<float> scratchIn, scratchOut, scratchSide;
     Layout busLayout;
     const clap_plugin_audio_ports_t* audioPorts = nullptr;
     int sidechainPortChannels = 0;   // the second input port's channels, 0 for none
@@ -994,15 +995,11 @@ bool ClapInstance::requestResize (uint32_t w, uint32_t h)
     return true;
 }
 
-// Its window closed with it (decision 0056: the holder told first).
+// Its window closed with it (decision 0056: its device's panel deleted, which tells the device).
 void ClapInstance::editorClosing()
 {
     if (holder == nullptr) return;
-    if (auto* e = holder->getActiveEditor())
-    {
-        holder->editorBeingDeleted (e);
-        delete e;
-    }
+    delete holder->getActiveEditor();   // the panel tells its device it's gone
 }
 
 } // namespace
@@ -1096,7 +1093,7 @@ std::unique_ptr<DeviceInstance> create (const kf::plugins::Description& desc, do
         auto* made = instance.get();
         auto held = std::make_unique<DeviceInstance> (std::move (instance));
         held->setRateAndBufferSizeDetails (sampleRate, blockSize);
-        made->holder = &held->juceFace();
+        made->holder = held.get();
         made->setRateAndBlockSize (sampleRate, blockSize);
         return held;
     }

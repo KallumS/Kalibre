@@ -21,6 +21,8 @@
 
 #pragma once
 
+#include "AudioBuffer.h"
+#include "MidiBuffer.h"
 #include "Processor.h"
 #include "DeviceInstance.h"
 #include "DrumPads.h"
@@ -87,7 +89,7 @@ public:
     void setState (const std::uint8_t*, std::size_t) override;
 
 private:
-    using Sample = std::shared_ptr<const juce::AudioBuffer<float>>;
+    using Sample = std::shared_ptr<const kf::audio::Buffer<float>>;
     using Plugin = std::shared_ptr<DeviceInstance>;
     static constexpr int pads = drumpads::padCount;
 
@@ -111,7 +113,7 @@ private:
         double gain = 0;
         int fade = -1;                         // samples left of a choke's fade; -1 none
         int heldNote = -1, offIn = -1;         // the plug-in's held note; samples to its note-off
-        juce::MidiBuffer midi;
+        kf::midi::Buffer midi;
     };
     struct Trigger { int at = 0, pad = 0, velocity = 0, gate = -1; bool off = false; };
 
@@ -129,7 +131,7 @@ private:
     int triggerCount = 0;
     std::array<std::atomic<bool>, pads> hits {};
     std::atomic<int> auditionPad { -1 }, auditionVelocity { 0 };
-    juce::AudioBuffer<float> scratch;
+    kf::audio::Buffer<float> scratch;
     std::array<std::vector<double>, 2> sum;
     double rate = 48000;
     int block = 512, fadeLength = 96;

@@ -204,11 +204,11 @@ void TrackSource::keepInput (bool keep)
     keeping = keep;
 }
 
-AudioBuffer<float> TrackSource::recentInput (double seconds) const
+kf::audio::Buffer<float> TrackSource::recentInput (double seconds) const
 {
     const int size = history.getNumSamples();
     const int n = kf::smallest (size, (int) (seconds * rate));
-    AudioBuffer<float> out (2, kf::largest (0, n));
+    kf::audio::Buffer<float> out (2, kf::largest (0, n));
     const int end = historyWrite.load();
     for (int i = 0; i < n; ++i)
     {
@@ -302,7 +302,7 @@ void TrackSource::emit (const Data& d, const std::uint8_t* bytes, int size, int 
     midi.addEvent (bytes, size, at);
 }
 
-void mixRegion (const playback::AudioRegion& r, const AudioBuffer<float>& buf, double rate,
+void mixRegion (const playback::AudioRegion& r, const kf::audio::Buffer<float>& buf, double rate,
                 long long first, int length, double* mixL, double* mixR)
 {
     if (buf.getNumChannels() == 0) return;

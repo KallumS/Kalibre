@@ -14,10 +14,10 @@ std::unique_ptr<kf::audio::Reader> open (const kf::File& f)
     return kf::audio::Reader::openAny (f);
 }
 
-bool read (kf::audio::Reader& r, AudioBuffer<float>& buffer, int startSample, int numSamples,
+bool read (kf::audio::Reader& r, kf::audio::Buffer<float>& buffer, int startSample, int numSamples,
            int64 readerStartSample, bool useLeft, bool useRight)
 {
-    // AudioFormatReader::read (AudioBuffer<float>*, ...), step for step.
+    // AudioFormatReader::read (kf::audio::Buffer<float>*, ...), step for step.
     if (numSamples <= 0) return true;
     const int targets = buffer.getNumChannels();
 
@@ -98,7 +98,7 @@ std::unique_ptr<kf::audio::Writer> floatWav (const kf::File& f, double rate, int
     return writer ("wav", f, rate, kf::largest (1, channels), 32, kf::audio::Metadata(), true);
 }
 
-bool write (kf::audio::Writer& w, const AudioBuffer<float>& source, int startSample, int numSamples)
+bool write (kf::audio::Writer& w, const kf::audio::Buffer<float>& source, int startSample, int numSamples)
 {
     // writeFromAudioSampleBuffer: the source's own channels, from startSample.
     const int channels = source.getNumChannels();
@@ -123,13 +123,13 @@ bool convertToFloatWav (const kf::File& source, const kf::File& destination)
     {
         auto w = floatWav (part, r->sampleRate, (int) r->numChannels);
         if (! w) { part.deleteFile(); return false; }
-        auto writeBlock = [&w] (const AudioBuffer<float>& b, int n) { return write (*w, b, 0, n); };
+        auto writeBlock = [&w] (const kf::audio::Buffer<float>& b, int n) { return write (*w, b, 0, n); };
         // AudioFormatWriter::writeFromAudioReader: blocks of up to 16384
         // frames (less with many channels), whole numbers made floats as
         // JUCE's reader makes them.
         const int channels = (int) w->getNumChannels();
         const int block = kf::limit (1, 16384, (1 << 20) / kf::largest (1, channels));
-        AudioBuffer<float> buffer (channels, block);
+        kf::audio::Buffer<float> buffer (channels, block);
         for (int64 at = 0; at < r->lengthInSamples; at += block)
         {
             const int n = (int) kf::smallest<int64> (block, r->lengthInSamples - at);

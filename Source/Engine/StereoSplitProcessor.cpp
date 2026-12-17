@@ -1,4 +1,6 @@
 #include "Locks.h"
+#include "DevicePanel.h"
+#include "DeviceInstance.h"
 #include "Gain.h"
 #include "Maths.h"
 #include "StereoSplitProcessor.h"
@@ -32,8 +34,8 @@ struct StereoSplitProcessor::Stft
 {
     kf::dsp::FFT fft { fftOrder };
     std::array<float, fftSize> window {};
-    AudioBuffer<float> in { 2, fftSize };
-    std::array<AudioBuffer<float>, 3> out;   // Left, Middle, Right
+    kf::audio::Buffer<float> in { 2, fftSize };
+    std::array<kf::audio::Buffer<float>, 3> out;   // Left, Middle, Right
     std::array<std::vector<float>, 2> spectrum;
     std::vector<float> work;
     std::array<std::array<float, fftSize / 2 + 1>, 3> mask {};
@@ -60,13 +62,13 @@ namespace
 kf::String hzText (float f) { return f >= 1000.0f ? ui::number (f / 1000.0f, f >= 10000.0f ? 0 : 1) + " kHz" : kf::String (kf::roundToInt (f)) + " Hz"; }
 } // namespace
 
-AudioProcessorEditor* makeStereoSplitEditor (OwnProcessor&, StereoSplitProcessor&);   // below
+DevicePanel* makeStereoSplitEditor (DeviceInstance&, StereoSplitProcessor&);   // below
 
 StereoSplitProcessor::StereoSplitProcessor (PluginManager& pm)
     : SplitProcessor (pm, "Stereo Split", "stereo-split"), stft (std::make_unique<Stft>())
 {
     // Its panel, by kind (OwnProcessor asks for it), once.
-    static const bool panel = (OwnProcessor::setPanel<StereoSplitProcessor> ([] (OwnProcessor& held, StereoSplitProcessor& p) { return makeStereoSplitEditor (held, p); }), true);
+    static const bool panel = (DeviceInstance::setPanel<StereoSplitProcessor> ([] (DeviceInstance& held, StereoSplitProcessor& p) { return makeStereoSplitEditor (held, p); }), true);
     (void) panel;
     auto m = std::make_unique<kf::audio::ParameterChoice> ("mode", 1, "Split", std::vector<kf::String> { "Left, Middle, Right", "Middle and Sides" }, 0);
     modeParam = m.get();
@@ -180,7 +182,7 @@ void StereoSplitProcessor::modeChanged()
 void StereoSplitProcessor::prepareSplit (double, int) { stft->clear(); }
 void StereoSplitProcessor::resetSplit() { stft->clear(); }
 
-void StereoSplitProcessor::listen (const AudioBuffer<float>& buffer, int n)
+void StereoSplitProcessor::listen (const kf::audio::Buffer<float>& buffer, int n)
 {
     int at = ringAt.load (std::memory_order_relaxed);
     const bool stereo = buffer.getNumChannels() > 1;
@@ -193,7 +195,7 @@ void StereoSplitProcessor::listen (const AudioBuffer<float>& buffer, int n)
     ringAt.store (at, std::memory_order_release);
 }
 
-void StereoSplitProcessor::split (const AudioBuffer<float>& input, int n)
+void StereoSplitProcessor::split (const kf::audio::Buffer<float>& input, int n)
 {
     if (mode() == Mode::middleSides)
     {
@@ -495,11 +497,11 @@ private:
     }
 };
 
-class StereoSplitEditor : public AudioProcessorEditor
+class StereoSplitEditor : public DevicePanel
 {
 public:
     // `held` is the Stereo Split as JUCE holds it (OwnProcessor), `p` the Stereo Split itself.
-    StereoSplitEditor (OwnProcessor& held, StereoSplitProcessor& p) : AudioProcessorEditor (held), proc (p), owner (held), scope (p)
+    StereoSplitEditor (DeviceInstance& held, StereoSplitProcessor& p) : DevicePanel (held), proc (p), owner (held), scope (p)
     {
         lmr.onClick = [this] { proc.setMode (StereoSplitProcessor::Mode::leftMiddleRight); };
         ms.onClick = [this] { proc.setMode (StereoSplitProcessor::Mode::middleSides); };
@@ -539,7 +541,7 @@ public:
     }
 
     StereoSplitProcessor& proc;
-    OwnProcessor& owner;
+    DeviceInstance& owner;
     theme::HouseButton lmr { "Left, Middle, Right", "Split by where each frequency sits: left of the left edge, between the edges, right of the right edge." };
     theme::HouseButton ms { "Middle and Sides", "Split into what both sides share and what differs between them." };
     uikf::Carried<Scope> scope;   // Kalibre's own view (0197)
@@ -547,6 +549,6 @@ public:
 };
 } // namespace
 
-AudioProcessorEditor* makeStereoSplitEditor (OwnProcessor& held, StereoSplitProcessor& p) { return new StereoSplitEditor (held, p); }
+DevicePanel* makeStereoSplitEditor (DeviceInstance& held, StereoSplitProcessor& p) { return new StereoSplitEditor (held, p); }
 
 } // namespace kal

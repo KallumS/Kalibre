@@ -154,7 +154,8 @@ Played play (bool apart, const std::string& archive = {}, float edit = -1.0f, co
     Head head;
     p->setPlayHead (&head);
     // Joined to its document before it's made ready to play, as ARA asks.
-    auto session = startAra (*p, archive, {});
+    // From the device when Kalibre made it (0199 layer 7, piece 5c, step 5), from JUCE's plug-in when JUCE's hosting did.
+    auto session = p.device != nullptr ? startAra (*p.device, archive, {}) : startAra (*p, archive, {});
     CHECK (session != nullptr);
     if (session == nullptr) return result;
     CHECK (waitUntil ([&] { return session->ready(); }));
@@ -324,7 +325,7 @@ TEST ("ARA apart: its helper gone, Kalibre doesn't wait, and the edit it last ga
     if (stand == nullptr) return;
     Head head;
     p->setPlayHead (&head);
-    auto session = startAra (*p, {}, {});
+    auto session = startAra (*p.device, {}, {});   // apart: Kalibre made it
     CHECK (session != nullptr);
     if (session == nullptr) return;
     CHECK (waitUntil ([&] { return session->ready(); }));
@@ -411,7 +412,7 @@ TEST ("ARA apart: its helper hung (not gone), Kalibre isn't held, and once it an
     auto* stand = kfOf<PluginApart> (p.get());
     CHECK (stand != nullptr);
     if (stand == nullptr) return;
-    auto session = startAra (*p, {}, {});
+    auto session = startAra (*p.device, {}, {});   // apart: Kalibre made it
     CHECK (session != nullptr);
     if (session == nullptr) return;
     CHECK (waitUntil ([&] { return session->ready(); }));

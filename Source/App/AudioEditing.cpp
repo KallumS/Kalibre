@@ -23,7 +23,7 @@ kf::File Controller::fileOf (const Clip& c, bool rendered) const
     return kf::File::isAbsolutePath (name) ? kf::File (name) : projectFolder().getChildFile (name);
 }
 
-bool Controller::readAudio (const kf::File& f, AudioBuffer<float>& out, double& rate)
+bool Controller::readAudio (const kf::File& f, kf::audio::Buffer<float>& out, double& rate)
 {
     auto r = audiofile::open (f);
     if (! r || r->lengthInSamples <= 0 || r->lengthInSamples > (int64) 48000 * 60 * 60) return false;
@@ -34,13 +34,13 @@ bool Controller::readAudio (const kf::File& f, AudioBuffer<float>& out, double& 
 }
 
 bool Controller::editAudio (Id clipId, const kf::String& label, int start, int end,
-                            std::function<void (AudioBuffer<float>&, int, int)> op)
+                            std::function<void (kf::audio::Buffer<float>&, int, int)> op)
 {
     const auto* cl = project.clip (clipId);
     if (! cl || cl->isMidi()) return false;
     if (cl->locked) { say ("The clip is locked."); return false; }
     const auto src = fileOf (*cl, false);
-    AudioBuffer<float> buf;
+    kf::audio::Buffer<float> buf;
     double rate = 0;
     if (! readAudio (src, buf, rate)) { say ("The clip's audio couldn't be read.", true); return false; }
     start = kf::limit (0, buf.getNumSamples(), start);
@@ -72,7 +72,7 @@ void Controller::normaliseClip (Id clipId)
 {
     const auto* cl = project.clip (clipId);
     if (! cl || cl->isMidi()) return;
-    AudioBuffer<float> buf;
+    kf::audio::Buffer<float> buf;
     double rate = 0;
     if (! readAudio (fileOf (*cl), buf, rate)) { say ("The clip's audio couldn't be read.", true); return; }
     // Only the part of the file the clip plays.
@@ -91,7 +91,7 @@ void Controller::stripSilence (Id clipId, double thresholdDb)
     const auto* cl = project.clip (clipId);
     if (! cl || cl->isMidi()) return;
     if (cl->loopLength > 0) { say ("Strip Silence works on clips that don't loop."); return; }
-    AudioBuffer<float> buf;
+    kf::audio::Buffer<float> buf;
     double rate = 0;
     if (! readAudio (fileOf (*cl), buf, rate)) { say ("The clip's audio couldn't be read.", true); return; }
     const auto spans = audiotools::sounding (buf.getArrayOfReadPointers(), buf.getNumChannels(), buf.getNumSamples(), rate, thresholdDb);
@@ -107,7 +107,7 @@ std::vector<double> Controller::hitsIn (Id clipId, double sensitivity)
     if (sensitivity < 0) sensitivity = transientSensitivity;
     const auto* cl = project.clip (clipId);
     if (! cl || cl->isMidi()) return {};
-    AudioBuffer<float> buf;
+    kf::audio::Buffer<float> buf;
     double rate = 0;
     if (! readAudio (fileOf (*cl, false), buf, rate)) return {};
     std::vector<double> out;

@@ -276,7 +276,7 @@ private:
         if (d.offLatency <= 0) return 0;
         return d.offLatencyRate > 0 ? kf::roundToInt (d.offLatency * rate / d.offLatencyRate) : d.offLatency;
     }   // the Note Splitters' outputs, by (device, output) (decision 0083)
-    std::map<Id, juce::AudioPluginInstance*> araOwner;   // the instance each ARA session was started on
+    std::map<Id, DeviceInstance*> araOwner;   // the device each ARA session was started on
     bool rendering = false;   // exporting: the Cue track is left out (decision 0051)
     std::atomic<int> startedInputs { 0 };   // the input channels of the device last started
     Id renderOnlyTrack = 0;   // rendering one track alone (decision 0080)

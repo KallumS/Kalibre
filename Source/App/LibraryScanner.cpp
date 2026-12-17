@@ -86,7 +86,7 @@ void LibraryScanner::scan (const std::vector<std::string>& toScan)
 void LibraryScanner::listen (kf::audio::Reader& r, library::Item& it)
 {
     const int n = (int) kf::smallest<int64> (r.lengthInSamples, (int64) (r.sampleRate * 60.0));
-    AudioBuffer<float> buf (kf::largest (1, kf::smallest (2, (int) r.numChannels)), n);
+    kf::audio::Buffer<float> buf (kf::largest (1, kf::smallest (2, (int) r.numChannels)), n);
     if (! audiofile::read (r, buf, 0, n, 0, true, buf.getNumChannels() > 1)) return;
     if (buf.getNumChannels() == 2 && r.numChannels == 1) buf.copyFrom (1, 0, buf, 0, 0, n);
 
@@ -123,7 +123,7 @@ bool LibraryScanner::topUp (const kf::File& f, library::Item& it)
     auto r = audiofile::open (f);
     if (! r || r->sampleRate <= 0 || r->lengthInSamples <= 0) return false;
     const int n = (int) kf::smallest<int64> (r->lengthInSamples, (int64) (r->sampleRate * 8.5));
-    AudioBuffer<float> buf (kf::largest (1, kf::smallest (2, (int) r->numChannels)), n);
+    kf::audio::Buffer<float> buf (kf::largest (1, kf::smallest (2, (int) r->numChannels)), n);
     if (! audiofile::read (*r, buf, 0, n, 0, true, buf.getNumChannels() > 1)) return false;
     std::vector<float> mono ((size_t) n);
     for (int i = 0; i < n; ++i)

@@ -1,4 +1,6 @@
 #include "Locks.h"
+#include "DevicePanel.h"
+#include "DeviceInstance.h"
 #include "Gain.h"
 #include "Maths.h"
 #include "ContainerProcessor.h"
@@ -51,13 +53,13 @@ kf::audio::Range<float> hzRange()
 }
 } // namespace
 
-AudioProcessorEditor* makeContainerEditor (OwnProcessor&, ContainerProcessor&);   // below
+DevicePanel* makeContainerEditor (DeviceInstance&, ContainerProcessor&);   // below
 
 ContainerProcessor::ContainerProcessor (PluginManager& pm)
     : plugins (pm)
 {
     // Its panel, by kind (OwnProcessor asks for it), once.
-    static const bool panel = (OwnProcessor::setPanel<ContainerProcessor> ([] (OwnProcessor& held, ContainerProcessor& p) { return makeContainerEditor (held, p); }), true);
+    static const bool panel = (DeviceInstance::setPanel<ContainerProcessor> ([] (DeviceInstance& held, ContainerProcessor& p) { return makeContainerEditor (held, p); }), true);
     (void) panel;
     using namespace kf::audio;
     auto match = std::make_unique<ParameterBool> ("match", 1, "Match Loudness", false);
@@ -428,7 +430,7 @@ class SlotRow : public kf::ui::View
 {
 public:
     // `held` is the Container as JUCE holds it: the row's buttons and knobs turn its stand-ins.
-    SlotRow (OwnProcessor& held, ContainerProcessor& p, int index, std::function<void (int)> show) : proc (p), i (index), showWindow (std::move (show))
+    SlotRow (DeviceInstance& held, ContainerProcessor& p, int index, std::function<void (int)> show) : proc (p), i (index), showWindow (std::move (show))
     {
         auto& s = proc.slot (i);
         name.onClick = [this] { if (proc.slot (i).used()) showWindow (i); else choose(); };
@@ -584,11 +586,11 @@ public:
     uikf::JuceChildren jucePart { *this };   // last: lets go of its JUCE controls first
 };
 
-class ContainerEditor : public AudioProcessorEditor, private kf::Timer, private ComponentListener
+class ContainerEditor : public DevicePanel, private kf::Timer, private ComponentListener
 {
 public:
     // `held` is the Container as JUCE holds it (OwnProcessor), `p` the Container itself.
-    ContainerEditor (OwnProcessor& held, ContainerProcessor& p) : AudioProcessorEditor (held), proc (p), owner (held)
+    ContainerEditor (DeviceInstance& held, ContainerProcessor& p) : DevicePanel (held), proc (p), owner (held)
     {
         match.setClickingTogglesState (true);
         matchAttachment = std::make_unique<uikf::ButtonAttachment> (*proc.matchLoudness, match);
@@ -713,17 +715,17 @@ public:
     }
 
     ContainerProcessor& proc;
-    OwnProcessor& owner;
+    DeviceInstance& owner;
     theme::HouseButton match { "Match Loudness", "Keep what comes out as loud as what goes in: short-term loudness (LUFS-S), K-weighted.", true };
     std::unique_ptr<uikf::ButtonAttachment> matchAttachment;
     OwnedArray<uikf::Carried<SlotRow>> rows;   // Kalibre's own views (0197)
-    Component::SafePointer<AudioProcessorEditor> inner;
+    Component::SafePointer<DevicePanel> inner;
     int shown = -1;
     String reading;
     Rectangle<int> readingArea, headArea;
 };
 } // namespace
 
-AudioProcessorEditor* makeContainerEditor (OwnProcessor& held, ContainerProcessor& p) { return new ContainerEditor (held, p); }
+DevicePanel* makeContainerEditor (DeviceInstance& held, ContainerProcessor& p) { return new ContainerEditor (held, p); }
 
 } // namespace kal

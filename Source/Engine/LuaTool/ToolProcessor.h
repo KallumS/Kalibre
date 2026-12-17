@@ -82,9 +82,9 @@ public:
 
 private:
     void restartSession();
-    void play (Voices&, const PlayBlock&, double from, double to, double spb, int sample0, int numSamples, bool repeat, juce::MidiBuffer&);
-    void release (Voices&, double upTo, double from, double spb, int sample0, juce::MidiBuffer&);
-    void releaseAll (Voices&, int sample, juce::MidiBuffer&);
+    void play (Voices&, const PlayBlock&, double from, double to, double spb, int sample0, int numSamples, bool repeat, kf::midi::Buffer&);
+    void release (Voices&, double upTo, double from, double spb, int sample0, kf::midi::Buffer&);
+    void releaseAll (Voices&, int sample, kf::midi::Buffer&);
 
     std::unique_ptr<ToolSession> current;
 
@@ -98,7 +98,7 @@ private:
     // audio thread
     double sampleRate = 44100;
     Voices songVoices, auditionVoices;
-    juce::MidiBuffer out;
+    kf::midi::Buffer out;
     double lastSongEnd = -1;
     int songVersion = -1;
     double auditionAt = 0;

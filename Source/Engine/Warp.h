@@ -23,6 +23,7 @@
 
 #pragma once
 
+#include "AudioBuffer.h"
 #include "Messages.h"
 #include "Threads.h"
 #include "Locks.h"
@@ -45,7 +46,7 @@ struct AudioData;
 
 struct CachedAudio
 {
-    juce::AudioBuffer<float> buffer;   // stereo, at the project's rate
+    kf::audio::Buffer<float> buffer;   // stereo, at the project's rate
     double sampleRate = 48000;
 };
 

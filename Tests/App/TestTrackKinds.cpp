@@ -882,11 +882,11 @@ TEST ("plug-in windows: closed properly, so a plug-in opens its own window again
         {
             for (int i = 0; i < 3; ++i)
             {
-                auto* e = editors::open (*inst);
-                CHECK (dynamic_cast<GenericAudioProcessorEditor*> (e) == nullptr);
-                CHECK (inst->getActiveEditor() == e);
+                auto* e = testing::openRaw (*inst);
+                CHECK (! testing::generic (e));
+                CHECK (testing::activeWindow (*inst) == e);
                 editors::close (e);
-                CHECK (inst->getActiveEditor() == nullptr);
+                CHECK (testing::activeWindow (*inst) == nullptr);
             }
         }
     }
@@ -901,7 +901,7 @@ TEST ("plug-in windows: closed properly, so a plug-in opens its own window again
     // On the Mac a plug-in's window is held in a native view of its own (decision 0058), so it's asked for by device.
     auto editorsIn = [&] (uikf::Carried<DeviceRack>& r)
     {
-        std::vector<AudioProcessorEditor*> found;
+        std::vector<juce::Component*> found;
         for (auto d : devices) if (auto* e = r->editorOf (d)) found.push_back (e);
         return found;
     };
@@ -917,7 +917,7 @@ TEST ("plug-in windows: closed properly, so a plug-in opens its own window again
     const auto after = editorsIn (rack);
     CHECK_EQ (after.size(), size_t (3));
     for (auto* e : before) CHECK (std::find (after.begin(), after.end(), e) != after.end());
-    for (auto* e : after) CHECK (dynamic_cast<GenericAudioProcessorEditor*> (e) == nullptr);
+    for (auto* e : after) CHECK (! testing::generic (e));
 }
 
 TEST ("musicxml: out of one song and, zipped as .mxl, into an empty one, with its tempo and key")
@@ -972,7 +972,7 @@ TEST ("questions: plug-in windows in the main window step aside while Kalibre as
     Component host;
     host.setSize (800, 600);
     ui::setHost (&host);
-    auto* editor = editors::open (*inst);
+    auto* editor = testing::openRaw (*inst);
     host.addAndMakeVisible (editor);
 
     auto* w = new AlertWindow ("Save the changes to this project?", {}, MessageBoxIconType::NoIcon);
@@ -1200,7 +1200,7 @@ TEST ("engine: a plug-in taken out is deleted only once nothing else holds it an
     auto* inst = engine.instance (b);
     CHECK (inst != nullptr);
     if (! inst) return;
-    editors::Owned window (editors::open (*inst));
+    testing::Shown window (testing::openWindow (*inst));
     edit::removeDevice (p, b);
     engine.sync (p, 0, folder());
     playLive (engine, 0.05);
@@ -1238,12 +1238,12 @@ TEST ("rack: on the Mac a plug-in's window waits until its panel is in a window 
         if (inst)
         {
             // Not on the screen: no window asked of the plug-in yet.
-            CHECK (inst->getActiveEditor() == nullptr);
+            CHECK (testing::activeWindow (*inst) == nullptr);
             // On the screen: it opens.
             host.addToDesktop (0);
             host.setVisible (true);
             MessageManager::getInstance()->runDispatchLoopUntil (50);
-            CHECK (inst->getActiveEditor() != nullptr);
+            CHECK (testing::activeWindow (*inst) != nullptr);
             host.removeFromDesktop();
         }
         host.removeChildComponent (&rack);
@@ -2465,7 +2465,7 @@ TEST ("note splitter: a chord's notes, top to bottom, into four tracks' MIDI inp
     CHECK_EQ (NoteSplitterEditor::noteName (0, 4), String ("Top note"));
     CHECK_EQ (NoteSplitterEditor::noteName (1, 4), String ("2nd note down"));
     CHECK_EQ (NoteSplitterEditor::noteName (3, 4), String ("Bottom note"));
-    NoteSplitterEditor panel (*engine.instance (dev), *splitter, c);
+    NoteSplitterEditor panel (*engine.deviceInstance (dev), *splitter, c);
     const auto steps = c.history.size();
     c.setSplitterOutputs (dev, 6);
     CHECK_EQ (c.history.size(), steps + 1);
@@ -2978,7 +2978,7 @@ TEST ("x/y morph: a corner's plug-in opens in a window of its own, from its lett
     CHECK (! morph.cornerWindowOpen (0));
 
     // The device's window: the pad and four letters, no plug-in's window inside it.
-    editors::Owned editor (editors::open (held));
+    testing::Shown editor (testing::openWindow (held));
     CHECK (editor != nullptr);
     if (! editor) return;
     editor->setSize (360, 300);
@@ -2989,7 +2989,7 @@ TEST ("x/y morph: a corner's plug-in opens in a window of its own, from its lett
     };
     std::vector<Component*> inside;
     all (*editor, inside);
-    for (auto* comp : inside) CHECK (comp == editor.get() || dynamic_cast<AudioProcessorEditor*> (comp) == nullptr);
+    for (auto* comp : inside) CHECK (comp == editor.get() || ! editors::isDeviceWindow (comp));
     theme::HouseButton* a = nullptr;
     for (auto* comp : inside) if (auto* b = uikf::viewIn<theme::HouseButton> (comp); b && b->getButtonText() == "A") a = b;
     CHECK (a != nullptr);
@@ -3007,7 +3007,7 @@ TEST ("x/y morph: a corner's plug-in opens in a window of its own, from its lett
     CHECK (w->getName().contains ("A: Kalibre Synth"));
     // A window of Kalibre's own (0197 layer 7), the plug-in's own window in it.
     CHECK (w->ownWindow() != nullptr || SettingsWindow::juceWindows());
-    CHECK (dynamic_cast<AudioProcessorEditor*> (w->getContentComponent()) != nullptr);
+    CHECK (editors::isDeviceWindow (w->getContentComponent()));
     if (auto* ed = w->getContentComponent())
     {
         // On the screen, filling the window, at its size.
@@ -3089,7 +3089,7 @@ TEST ("windows: a plug-in's own window closed is emptied and hidden at once, and
         const size_t before = editors::Retired::waiting();
         rack->float_ (dev);
         auto* inst = engine.instance (dev);
-        CHECK (inst != nullptr && inst->getActiveEditor() != nullptr);
+        CHECK (inst != nullptr && testing::activeWindow (*inst) != nullptr);
         auto* window = rack->floatingWindow (dev);   // Kalibre's own (0197 layer 7)
         CHECK (window != nullptr);
         if (window == nullptr) return;
@@ -3183,7 +3183,7 @@ TEST ("sampler: a sound dragged from the browser onto Kalibre Sampler in the rac
     DragAndDropTarget* panel = nullptr;
     std::function<void (Component&)> walk = [&] (Component& comp)
     {
-        if (panel == nullptr && &comp != &rack && dynamic_cast<AudioProcessorEditor*> (&comp) == nullptr)
+        if (panel == nullptr && &comp != &rack && ! editors::isDeviceWindow (&comp))
             if (auto* d = dynamic_cast<DragAndDropTarget*> (&comp)) panel = d;
         for (auto* ch : comp.getChildren()) walk (*ch);
     };
@@ -3325,7 +3325,7 @@ TEST ("sampler: Keys, Slices and Granular are buttons along its top; each shows 
 {
     OwnProcessor held (std::make_unique<KalibreSampler>());   // as the engine holds it (stage 6)
     auto& s = *kfOf<KalibreSampler> (&held);
-    editors::Owned editor (editors::open (held));
+    testing::Shown editor (testing::openWindow (held));
     editor->setSize (1000, 300);
     auto visibleKnobs = [&]
     {

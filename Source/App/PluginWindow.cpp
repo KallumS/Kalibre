@@ -19,7 +19,7 @@ struct PluginWindow::Held : public kf::ui::View
 {
     Held() { describe (kf::ui::Role::none, {}); }
     ~Held() override { if (shown != nullptr && ! gone) remove (*shown); }
-    void hold (juce::AudioProcessorEditor& e, bool straight)
+    void hold (juce::Component& e, bool straight)
     {
         editor = &e;
         own = straight ? dynamic_cast<PluginViewEditor*> (&e) : nullptr;
@@ -49,7 +49,7 @@ struct PluginWindow::Held : public kf::ui::View
         if (shown == nullptr || gone) return;
         const bool was = owner != nullptr && owner->placing;
         if (owner != nullptr) owner->placing = true;
-        const auto r = editor->isResizable() ? kf::draw::Rect { 0, 0, bounds().w, bounds().h }
+        const auto r = editors::isResizable (*editor) ? kf::draw::Rect { 0, 0, bounds().w, bounds().h }
                                              : kf::draw::Rect { 0, 0, (float) editor->getWidth(), (float) editor->getHeight() };
         shown->setBounds (r);
         // In JUCE's window it's placed by its own bounds (in Kalibre's, by the view's);
@@ -80,7 +80,7 @@ struct PluginWindow::Held : public kf::ui::View
         gone = false;
     }
     PluginWindow* owner = nullptr;   // set once it's made
-    juce::AudioProcessorEditor* editor = nullptr;
+    juce::Component* editor = nullptr;
     PluginViewEditor* own = nullptr;              // held straight
     std::unique_ptr<uikf::Foreign> part;          // or JUCE's part
     kf::ui::View* shown = nullptr;                // whichever
@@ -89,16 +89,16 @@ struct PluginWindow::Held : public kf::ui::View
 
 namespace
 {
-int minimum (juce::AudioProcessorEditor& e, bool width)
+int minimum (juce::Component& e, bool width)
 {
-    if (auto* k = e.getConstrainer()) return kf::largest (1, width ? k->getMinimumWidth() : k->getMinimumHeight());
+    if (auto* k = editors::constrainerOf (e)) return kf::largest (1, width ? k->getMinimumWidth() : k->getMinimumHeight());
     return 1;
 }
 
-SettingsWindow::Kind kindFor (juce::AudioProcessorEditor& e)
+SettingsWindow::Kind kindFor (juce::Component& e)
 {
     SettingsWindow::Kind k;
-    k.resizable = e.isResizable();
+    k.resizable = editors::isResizable (e);
     return k;
 }
 } // namespace
@@ -114,7 +114,7 @@ std::vector<PluginWindow*>& windows()   // the message thread's
 
 const std::vector<PluginWindow*>& PluginWindow::all() { return windows(); }
 
-PluginWindow::PluginWindow (const kf::String& title, juce::AudioProcessorEditor* editor, std::function<void()> closed)
+PluginWindow::PluginWindow (const kf::String& title, juce::Component* editor, std::function<void()> closed)
     : SettingsWindow (title, std::make_unique<Held>(), editor->getWidth(), editor->getHeight(),
                       minimum (*editor, true), minimum (*editor, false), kindFor (*editor)),
       onClosed (std::move (closed))
@@ -149,7 +149,7 @@ PluginWindow::~PluginWindow()
 
 PluginWindow::Held& PluginWindow::held() { return static_cast<Held&> (SettingsWindow::content()); }
 
-void PluginWindow::hold (juce::AudioProcessorEditor* editor)
+void PluginWindow::hold (juce::Component* editor)
 {
     if (editor == nullptr) return;
     content.reset (editor);

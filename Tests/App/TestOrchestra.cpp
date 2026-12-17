@@ -90,7 +90,7 @@ AudioBuffer<float> read (const File& f)
 File clickFile (const String& name, double at, float level = 1.0f)
 {
     const auto f = folder().getChildFile (name + ".wav");
-    AudioBuffer<float> b (2, 48000 * 2);
+    kf::audio::Buffer<float> b (2, 48000 * 2);
     b.clear();
     for (int i = 0; i < 2400; ++i)   // a short burst, so a gain shows in it
     {
@@ -277,7 +277,7 @@ TEST ("fx tracks: a clip turns the track's effects on over the master while it l
     // Four seconds of a steady tone.
     const auto toneFile = folder().getChildFile ("FxTrack").getChildFile ("tone.wav");
     {
-        AudioBuffer<float> b (2, 48000 * 4);
+        kf::audio::Buffer<float> b (2, 48000 * 4);
         for (int i = 0; i < b.getNumSamples(); ++i)
             for (int ch = 0; ch < 2; ++ch) b.setSample (ch, i, 0.5f * std::sin ((float) i * 0.05f));
         auto w = audiofile::floatWav (toneFile, 48000, 2);
@@ -379,7 +379,7 @@ TEST ("fx tracks: each clip has its own automation of the track's effects, and t
     songIn (c, "FxAutomation");
     const auto toneFile = folder().getChildFile ("FxAutomation").getChildFile ("tone.wav");
     {
-        AudioBuffer<float> b (2, 48000 * 4);
+        kf::audio::Buffer<float> b (2, 48000 * 4);
         for (int i = 0; i < b.getNumSamples(); ++i)
             for (int ch = 0; ch < 2; ++ch) b.setSample (ch, i, 0.5f * std::sin ((float) i * 0.05f));
         auto w = audiofile::floatWav (toneFile, 48000, 2);

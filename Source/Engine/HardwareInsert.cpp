@@ -1,4 +1,6 @@
 #include "Maths.h"
+#include "DevicePanel.h"
+#include "DeviceInstance.h"
 #include "Gain.h"
 #include "HardwareInsert.h"
 #include "OwnProcessor.h"
@@ -37,12 +39,12 @@ static std::vector<kf::String> pairNames()
     return s;
 }
 
-AudioProcessorEditor* makeInsertEditor (OwnProcessor&, HardwareInsert&);   // below
+DevicePanel* makeInsertEditor (DeviceInstance&, HardwareInsert&);   // below
 
 HardwareInsert::HardwareInsert()
 {
     // Its panel, by kind (OwnProcessor asks for it), once.
-    static const bool panel = (OwnProcessor::setPanel<HardwareInsert> ([] (OwnProcessor& held, HardwareInsert& p) { return makeInsertEditor (held, p); }), true);
+    static const bool panel = (DeviceInstance::setPanel<HardwareInsert> ([] (DeviceInstance& held, HardwareInsert& p) { return makeInsertEditor (held, p); }), true);
     (void) panel;
     auto add = [this] (auto p) { params.push_back (p.get()); addParameter (std::move (p)); };
     using namespace kf::audio;
@@ -152,11 +154,11 @@ void HardwareInsert::setState (const std::uint8_t* d, std::size_t size)
 //==============================================================================
 namespace
 {
-class InsertEditor : public AudioProcessorEditor, private kf::Timer
+class InsertEditor : public DevicePanel, private kf::Timer
 {
 public:
     // `held` is the insert as JUCE holds it (OwnProcessor), `p` the insert itself.
-    InsertEditor (OwnProcessor& held, HardwareInsert& p) : AudioProcessorEditor (held), proc (p)
+    InsertEditor (DeviceInstance& held, HardwareInsert& p) : DevicePanel (held), proc (p)
     {
         for (int i : { (int) HardwareInsert::SendPair, (int) HardwareInsert::ReturnPair })
         {
@@ -229,6 +231,6 @@ private:
 };
 } // namespace
 
-AudioProcessorEditor* makeInsertEditor (OwnProcessor& held, HardwareInsert& p) { return new InsertEditor (held, p); }
+DevicePanel* makeInsertEditor (DeviceInstance& held, HardwareInsert& p) { return new InsertEditor (held, p); }
 
 } // namespace kal

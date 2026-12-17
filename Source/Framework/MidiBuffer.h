@@ -67,6 +67,10 @@ public:
     // A message of up to maxBytes (its own length read from its first byte), at a sample:
     // after any already at that sample. False only if it's 65,536 bytes or more.
     bool addEvent (const void* bytes, int maxBytes, int sampleNumber);
+    // A whole message (kf::midi::Message, or anything with its bytes), as JUCE's
+    // addEvent (const MidiMessage&, int): its own bytes, however many.
+    template <typename MessageType>
+    bool addEvent (const MessageType& m, int sampleNumber) { return addEvent (m.getRawData(), m.getRawDataSize(), sampleNumber); }
     // Another's messages from startSample, numSamples long (negative: to its end), moved by delta.
     void addEvents (const Buffer& other, int startSample, int numSamples, int sampleDeltaToAdd);
     // Room for this many bytes (kf::events::room), made now, not while it plays.

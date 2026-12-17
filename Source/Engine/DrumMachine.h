@@ -21,6 +21,8 @@
 
 #pragma once
 
+#include "AudioBuffer.h"
+#include "MidiBuffer.h"
 #include "Locks.h"
 #include "DeviceInstance.h"
 #include "Processor.h"
@@ -42,7 +44,7 @@ PluginRef drumsRef();
 
 // A drum's sound read whole into memory at `rate` (30 seconds at most), so playing it
 // is a copy; null, and `error` says why, when it can't be read. Drum Pads reads with it too.
-std::shared_ptr<const juce::AudioBuffer<float>> readDrumSound (const std::string& path, double rate, kf::String& error);
+std::shared_ptr<const kf::audio::Buffer<float>> readDrumSound (const std::string& path, double rate, kf::String& error);
 
 // Kalibre's own processor (stage 6, 0199 layer 3), held as a JUCE plug-in by
 // OwnProcessor; its pads' plug-ins are JUCE's still (layer 4).
@@ -88,7 +90,7 @@ public:
     void setState (const std::uint8_t*, std::size_t) override;
 
 private:
-    using Sample = std::shared_ptr<const juce::AudioBuffer<float>>;
+    using Sample = std::shared_ptr<const kf::audio::Buffer<float>>;
     struct Pad
     {
         Sample sample;                                     // at the device's rate
@@ -100,7 +102,7 @@ private:
         float gain = 0;
         int offIn = -1;                                    // samples until the plug-in's note-off
         int heldNote = -1;
-        juce::MidiBuffer midi;
+        kf::midi::Buffer midi;
     };
     struct Trigger { int at = 0, pad = 0, velocity = 0, gate = 0; bool off = false; };
 
@@ -111,7 +113,7 @@ private:
     std::map<std::string, Sample> sampleCache;             // message thread
     std::array<Trigger, 1024> triggers;
     int triggerCount = 0;
-    juce::AudioBuffer<float> scratch;
+    kf::audio::Buffer<float> scratch;
     std::atomic<int> auditionPad { -1 }, auditionVelocity { 0 };
     double rate = 48000;
     int block = 512;

@@ -188,7 +188,11 @@ std::unique_ptr<PluginWindow> pictureWindow (DeviceInstance& p)
     kind.inFront = true;
     return std::make_unique<PluginWindow> ("Taking a Picture: " + p.getName(), p, kind);
 }
-bool generic (const PluginWindow& w) { return dynamic_cast<GenericAudioProcessorEditor*> (w.getContentComponent()) != nullptr; }
+bool generic (const PluginWindow& w)
+{
+    return dynamic_cast<editors::GenericPanel*> (w.getContentComponent()) != nullptr
+        || dynamic_cast<GenericAudioProcessorEditor*> (w.getContentComponent()) != nullptr;
+}
 } // namespace
 
 struct Taker::Current

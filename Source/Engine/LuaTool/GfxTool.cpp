@@ -1,4 +1,6 @@
 #include "Clock.h"
+#include "DevicePanel.h"
+#include "DeviceInstance.h"
 #include "BuiltFor.h"   // KF_MAC, KF_WINDOWS, KF_LINUX (0199 layer 7)
 #include "Maths.h"
 #include "GfxTool.h"
@@ -570,13 +572,13 @@ kf::String GfxSession::run (const kf::String& lua)
 
 // ---- the device ----------------------------------------------------------------
 
-AudioProcessorEditor* makeGfxEditor (OwnProcessor&, GfxProcessor&);   // below
+DevicePanel* makeGfxEditor (DeviceInstance&, GfxProcessor&);   // below
 
 GfxProcessor::GfxProcessor (const LuaToolSpec& s)
     : spec (s)
 {
     // Its panel, by kind (OwnProcessor asks for it), once.
-    static const bool panel = (OwnProcessor::setPanel<GfxProcessor> ([] (OwnProcessor& held, GfxProcessor& p) { return makeGfxEditor (held, p); }), true);
+    static const bool panel = (DeviceInstance::setPanel<GfxProcessor> ([] (DeviceInstance& held, GfxProcessor& p) { return makeGfxEditor (held, p); }), true);
     (void) panel;
     current = std::make_unique<GfxSession> (*this);
 }
@@ -803,11 +805,11 @@ private:
 };
 
 // The device's window: the view, filling it.
-class GfxEditor : public AudioProcessorEditor
+class GfxEditor : public DevicePanel
 {
 public:
     // `held` is the tool as JUCE holds it (OwnProcessor), `p` the tool itself.
-    GfxEditor (OwnProcessor& held, GfxProcessor& p) : AudioProcessorEditor (held), view (p)
+    GfxEditor (DeviceInstance& held, GfxProcessor& p) : DevicePanel (held), view (p)
     {
         auto* s = p.session();
         const int w = p.editorWidth > 0 ? p.editorWidth : (s ? s->preferredWidth : 760);
@@ -823,6 +825,6 @@ public:
 };
 } // namespace
 
-AudioProcessorEditor* makeGfxEditor (OwnProcessor& held, GfxProcessor& p) { return new GfxEditor (held, p); }
+DevicePanel* makeGfxEditor (DeviceInstance& held, GfxProcessor& p) { return new GfxEditor (held, p); }
 
 } // namespace kal::tools

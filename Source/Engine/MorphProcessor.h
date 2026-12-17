@@ -14,6 +14,8 @@
 
 #pragma once
 
+#include "AudioBuffer.h"
+#include "MidiBuffer.h"
 #include "Locks.h"
 #include "DeviceInstance.h"
 #include "Maths.h"
@@ -70,7 +72,7 @@ public:
         PluginRef ref;
         std::unique_ptr<DeviceInstance> plugin;
         kf::File file;
-        juce::AudioBuffer<float> sample;
+        kf::audio::Buffer<float> sample;
         double sampleRate = 48000;
         kf::String name() const;
     };
@@ -121,16 +123,15 @@ private:
     struct Voice { int corner = -1; int note = -1; double pos = 0, step = 1; float gain = 0; bool releasing = false; float fade = 1; };
     std::array<Voice, 32> voices;
 
-    juce::AudioBuffer<float> scratch, sum;
-    juce::MidiBuffer scratchMidi;
-    juce::MidiBuffer juceMidi;   // the notes played to it, as JUCE's, for its corners' plug-ins
-    std::array<juce::AudioBuffer<float>, 4> delayLines;
+    kf::audio::Buffer<float> scratch, sum;
+    kf::midi::Buffer scratchMidi;
+    std::array<kf::audio::Buffer<float>, 4> delayLines;
     std::array<int, 4> delayWrite {};
     double rate = 48000;
     int block = 512;
 
     void updateLatency();
-    void renderSamples (juce::AudioBuffer<float>&, const juce::MidiBuffer&, const std::array<float, 4>& w);
+    void renderSamples (kf::audio::Buffer<float>&, const kf::midi::Buffer&, const std::array<float, 4>& w);
 };
 
 } // namespace kal

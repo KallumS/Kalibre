@@ -23,6 +23,7 @@
 
 #pragma once
 
+#include "AudioBuffer.h"
 #include "Processor.h"
 #include "ClipLauncher.h"
 #include "Model.h"
@@ -86,11 +87,11 @@ public:
     void setState (const std::uint8_t*, std::size_t) override;
 
     // A sound file read whole, at `rate`, stereo; at most `maxSeconds` long.
-    static std::shared_ptr<const juce::AudioBuffer<float>> readSound (const kf::String& path, double rate, kf::String& error,
+    static std::shared_ptr<const kf::audio::Buffer<float>> readSound (const kf::String& path, double rate, kf::String& error,
                                                                       double* sourceSeconds = nullptr, double maxSeconds = 180.0);
 
 private:
-    using Sound = std::shared_ptr<const juce::AudioBuffer<float>>;
+    using Sound = std::shared_ptr<const kf::audio::Buffer<float>>;
 
     // What the audio thread plays, made whole on the message thread.
     struct Data

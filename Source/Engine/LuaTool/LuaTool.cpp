@@ -1,7 +1,10 @@
 #include "Locks.h"
+#include "DevicePanel.h"
+#include "DeviceInstance.h"
 #include "Clock.h"
 #include "Maths.h"
 #include "LuaTool.h"
+#include "MidiMessage.h"
 #include "Messages.h"
 #include "OwnTypes.h"
 #include "Tree.h"
@@ -103,13 +106,13 @@ int luaToolFrames (AudioPluginInstance& instance)
 namespace tools
 {
 
-AudioProcessorEditor* makeToolEditor (OwnProcessor&, ToolProcessor&);   // below
+DevicePanel* makeToolEditor (DeviceInstance&, ToolProcessor&);   // below
 
 ToolProcessor::ToolProcessor (const LuaToolSpec& s)
     : spec (s)
 {
     // Its panel, by kind (OwnProcessor asks for it), once.
-    static const bool panel = (OwnProcessor::setPanel<ToolProcessor> ([] (OwnProcessor& held, ToolProcessor& p) { return makeToolEditor (held, p); }), true);
+    static const bool panel = (DeviceInstance::setPanel<ToolProcessor> ([] (DeviceInstance& held, ToolProcessor& p) { return makeToolEditor (held, p); }), true);
     (void) panel;
     out.ensureSize (8192);
     // The blocks the audio thread let go of, let go of here.
@@ -181,23 +184,23 @@ static int sampleAt (double beat, double from, double spb, int sample0, int numS
 }
 
 // Lets go of every voice due before `upTo`.
-void ToolProcessor::release (Voices& vs, double upTo, double from, double spb, int sample0, MidiBuffer& o)
+void ToolProcessor::release (Voices& vs, double upTo, double from, double spb, int sample0, kf::midi::Buffer& o)
 {
     for (int i = 0; i < vs.n;)
     {
         if (vs.v[(size_t) i].off < upTo)
         {
             const int s = sample0 + kf::largest (0, (int) std::floor ((vs.v[(size_t) i].off - from) * spb));
-            o.addEvent (MidiMessage::noteOff (vs.v[(size_t) i].chan + 1, vs.v[(size_t) i].pitch), s);
+            o.addEvent (kf::midi::Message::noteOff (vs.v[(size_t) i].chan + 1, vs.v[(size_t) i].pitch), s);
             vs.v[(size_t) i] = vs.v[(size_t) (--vs.n)];
         }
         else ++i;
     }
 }
 
-void ToolProcessor::releaseAll (Voices& vs, int sample, MidiBuffer& o)
+void ToolProcessor::releaseAll (Voices& vs, int sample, kf::midi::Buffer& o)
 {
-    for (int i = 0; i < vs.n; ++i) o.addEvent (MidiMessage::noteOff (vs.v[(size_t) i].chan + 1, vs.v[(size_t) i].pitch), sample);
+    for (int i = 0; i < vs.n; ++i) o.addEvent (kf::midi::Message::noteOff (vs.v[(size_t) i].chan + 1, vs.v[(size_t) i].pitch), sample);
     vs.n = 0;
 }
 
@@ -205,7 +208,7 @@ void ToolProcessor::releaseAll (Voices& vs, int sample, MidiBuffer& o)
 // block repeats every beats from 0 (the song's start), lining up with its
 // bars; without, it is played once from 0.
 void ToolProcessor::play (Voices& vs, const PlayBlock& b, double from, double to, double spb, int sample0, int numSamples,
-                          bool repeat, MidiBuffer& o)
+                          bool repeat, kf::midi::Buffer& o)
 {
     release (vs, from + 1e-9, from, spb, sample0, o);   // anything already due
     const double len = b.beats;
@@ -224,12 +227,12 @@ void ToolProcessor::play (Voices& vs, const PlayBlock& b, double from, double to
                 for (int i = 0; i < vs.n; ++i)   // the same pitch still sounding is let go first
                     if (vs.v[(size_t) i].pitch == n.pitch && vs.v[(size_t) i].chan == n.chan)
                     {
-                        o.addEvent (MidiMessage::noteOff (n.chan + 1, n.pitch), s);
+                        o.addEvent (kf::midi::Message::noteOff (n.chan + 1, n.pitch), s);
                         vs.v[(size_t) i] = vs.v[(size_t) (--vs.n)];
                         break;
                     }
                 // On its own channel (Good Idea's drums on 10, decision 0093).
-                o.addEvent (MidiMessage::noteOn (n.chan + 1, n.pitch, (uint8) n.vel), s);
+                o.addEvent (kf::midi::Message::noteOn (n.chan + 1, n.pitch, (uint8) n.vel), s);
                 if (vs.n < (int) vs.v.size()) vs.v[(size_t) (vs.n++)] = { n.pitch, t + kf::largest (0.001, n.len), n.chan };
             }
         }
@@ -239,7 +242,7 @@ void ToolProcessor::play (Voices& vs, const PlayBlock& b, double from, double to
         if (vs.v[(size_t) i].off < to)
         {
             const int s = sampleAt (vs.v[(size_t) i].off, from, spb, sample0, numSamples);
-            o.addEvent (MidiMessage::noteOff (vs.v[(size_t) i].chan + 1, vs.v[(size_t) i].pitch), s);
+            o.addEvent (kf::midi::Message::noteOff (vs.v[(size_t) i].chan + 1, vs.v[(size_t) i].pitch), s);
             vs.v[(size_t) i] = vs.v[(size_t) (--vs.n)];
         }
         else ++i;
@@ -639,10 +642,10 @@ private:
 };
 
 // The device's window: the view, filling it.
-class Editor : public juce::AudioProcessorEditor {
+class Editor : public DevicePanel {
 public:
     // `held` is the tool as JUCE holds it (OwnProcessor), `p` the tool itself.
-    Editor(OwnProcessor &held, ToolProcessor &p) : juce::AudioProcessorEditor(held), view(p)
+    Editor(DeviceInstance& held, ToolProcessor &p) : DevicePanel (held), view(p)
     {
         // read the remembered size first: setting the limits resizes the
         // editor, and resized() records whatever size that is
@@ -661,7 +664,7 @@ public:
     uikf::Carried<ImGuiView> view;   // Kalibre's own view (0197)
 };
 
-AudioProcessorEditor* makeToolEditor (OwnProcessor& held, ToolProcessor& p) { return new Editor (held, p); }
+DevicePanel* makeToolEditor (DeviceInstance& held, ToolProcessor& p) { return new Editor (held, p); }
 std::unique_ptr<kf::ui::View> ToolProcessor::createView() { return std::make_unique<ImGuiView> (*this); }
 
 } // namespace tools

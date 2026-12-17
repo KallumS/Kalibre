@@ -89,5 +89,10 @@ None yet: it's measured once the graph hands it to its nodes
 
 ## History
 
+- 17 December 2026: `addEvent` takes a whole message too (a
+  `kf::midi::Message`, or anything with its bytes), as JUCE's
+  `addEvent (const MidiMessage&, int)`, for the devices moved off JUCE's
+  buffer (0199 layer 7, piece 5c, step 5); a core test holds it to the bytes
+  added by hand.
 - 14 December 2026: made, the same as JUCE's `MidiBuffer` byte for byte
   (stage 6, 0199 layer 3), tests first.

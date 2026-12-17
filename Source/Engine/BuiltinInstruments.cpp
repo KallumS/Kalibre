@@ -1,4 +1,6 @@
 #include "Locks.h"
+#include "DevicePanel.h"
+#include "DeviceInstance.h"
 #include "MidiMessage.h"
 #include "Gain.h"
 #include "Envelope.h"
@@ -210,10 +212,10 @@ private:
     uikf::JuceChildren jucePart { *this };   // last: lets go of its JUCE controls first
 };
 
-class SynthEditor : public AudioProcessorEditor
+class SynthEditor : public DevicePanel
 {
 public:
-    SynthEditor (OwnProcessor& held, KalibreSynth& p) : AudioProcessorEditor (held), knobs (p)
+    SynthEditor (DeviceInstance& held, KalibreSynth& p) : DevicePanel (held), knobs (p)
     {
         addAndMakeVisible (knobs);
         setResizable (true, false);
@@ -226,13 +228,13 @@ private:
     uikf::Carried<KnobPanel> knobs;   // Kalibre's own view (0197)
 };
 
-class SamplerEditor : public AudioProcessorEditor,
+class SamplerEditor : public DevicePanel,
                       public FileDragAndDropTarget,
                       public DragAndDropTarget,
                       private kf::Timer
 {
 public:
-    SamplerEditor (OwnProcessor& held, KalibreSampler& p) : AudioProcessorEditor (held), proc (p), knobs (p)
+    SamplerEditor (DeviceInstance& held, KalibreSampler& p) : DevicePanel (held), proc (p), knobs (p)
     {
         addAndMakeVisible (knobs);
         // Keys, Slices, Granular along the top (0117): each shows its own knobs, and only those.
@@ -489,7 +491,7 @@ void BuiltinInstrument::setState (const std::uint8_t* data, std::size_t size)
 KalibreSynth::KalibreSynth()
 {
     // Its panel, by kind (OwnProcessor asks for it), once.
-    static const bool panel = (OwnProcessor::setPanel<KalibreSynth> ([] (OwnProcessor& held, KalibreSynth& p) { return new SynthEditor (held, p); }), true);
+    static const bool panel = (DeviceInstance::setPanel<KalibreSynth> ([] (DeviceInstance& held, KalibreSynth& p) { return new SynthEditor (held, p); }), true);
     (void) panel;
     const std::vector<kf::String> waves { "Saw", "Square", "Triangle", "Sine" };
     auto time = [] (float top) { return kf::audio::Range<float> (0.001f, top, 0.0f, 0.3f); };
@@ -679,7 +681,7 @@ void KalibreSynth::reset()
 //==============================================================================
 KalibreSampler::KalibreSampler()
 {
-    static const bool panel = (OwnProcessor::setPanel<KalibreSampler> ([] (OwnProcessor& held, KalibreSampler& p) { return new SamplerEditor (held, p); }), true);
+    static const bool panel = (DeviceInstance::setPanel<KalibreSampler> ([] (DeviceInstance& held, KalibreSampler& p) { return new SamplerEditor (held, p); }), true);
     (void) panel;
     auto time = [] (float top) { return kf::audio::Range<float> (0.001f, top, 0.0f, 0.3f); };
     addFloat ("Pitch", "root", "Root Note", { 0.0f, 127.0f, 1.0f }, 60.0f);
@@ -763,7 +765,7 @@ bool KalibreSampler::load (const kf::File& f, kf::String& error)
     auto reader = audiofile::open (f);
     if (! reader) { error = "It isn't an audio file Kalibre can read."; return false; }
     if (reader->lengthInSamples > (int64) reader->sampleRate * 600) { error = "It's longer than ten minutes."; return false; }
-    AudioBuffer<float> b (2, (int) reader->lengthInSamples);
+    kf::audio::Buffer<float> b (2, (int) reader->lengthInSamples);
     audiofile::read (*reader, b, 0, b.getNumSamples(), 0, true, true);
     if (reader->numChannels == 1) b.copyFrom (1, 0, b, 0, 0, b.getNumSamples());
     // Its hits, found once here, so a slice sensitivity can be chosen while it plays (0095).
@@ -1087,10 +1089,10 @@ struct TromboleseVoice
 
 namespace
 {
-class TromboleseEditor : public AudioProcessorEditor
+class TromboleseEditor : public DevicePanel
 {
 public:
-    TromboleseEditor (OwnProcessor& held, TromboleseInstrument& p) : AudioProcessorEditor (held), knobs (p)
+    TromboleseEditor (DeviceInstance& held, TromboleseInstrument& p) : DevicePanel (held), knobs (p)
     {
         addAndMakeVisible (knobs);
         setResizable (true, false);
@@ -1106,7 +1108,7 @@ private:
 
 TromboleseInstrument::TromboleseInstrument()
 {
-    static const bool panel = (OwnProcessor::setPanel<TromboleseInstrument> ([] (OwnProcessor& held, TromboleseInstrument& p) { return new TromboleseEditor (held, p); }), true);
+    static const bool panel = (DeviceInstance::setPanel<TromboleseInstrument> ([] (DeviceInstance& held, TromboleseInstrument& p) { return new TromboleseEditor (held, p); }), true);
     (void) panel;
     auto time = [] (float top) { return kf::audio::Range<float> (0.005f, top, 0.0f, 0.4f); };
     addFloat ("Instrument", "bore", "Bore (Cylinder to Cone)", { 0.0f, 1.0f }, 0.0f);

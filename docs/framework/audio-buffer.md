@@ -112,3 +112,7 @@ None yet: it's measured once the graph hands it to its nodes
 - 16 December 2026: `vec::add` (one block added to another, vDSP on the
   Mac, as JUCE's); every use of JUCE's `FloatVectorOperations` in
   Kalibre moved onto `kf::audio::vec` (0199, layer 7, piece 5a).
+- 17 December 2026: the whole app's sound on it (0199 layer 7, piece 5c,
+  step 5, part 1): files read and written, editing, previews, Orchestra,
+  the devices' workings; JUCE's `AudioBuffer` left only in `OwnProcessor`
+  and a plug-in apart's helper, for part 4.

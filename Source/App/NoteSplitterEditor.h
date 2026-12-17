@@ -7,6 +7,8 @@
 #pragma once
 
 #include "Messages.h"
+#include "DevicePanel.h"
+#include "DeviceInstance.h"
 #include "Controller.h"
 #include "NoteSplitter.h"
 #include "OwnProcessor.h"
@@ -15,11 +17,11 @@
 namespace kal
 {
 
-class NoteSplitterEditor : public juce::AudioProcessorEditor, private kf::ChangeListener
+class NoteSplitterEditor : public DevicePanel, private kf::ChangeListener
 {
 public:
     // `held` is the splitter as JUCE holds it (OwnProcessor), `p` the splitter itself.
-    NoteSplitterEditor (juce::AudioProcessor& held, NoteSplitterProcessor& p, Controller&);
+    NoteSplitterEditor (DeviceInstance& held, NoteSplitterProcessor& p, Controller&);
     ~NoteSplitterEditor() override;
     void paint (juce::Graphics&) override;
     void resized() override;

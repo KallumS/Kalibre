@@ -1,5 +1,6 @@
 #pragma once
 
+#include "MidiBuffer.h"
 // Kalibre's own MIDI ports (decision 0193, layer 6 of stage 2): kf::coremidi on
 // the Mac, kf::winmidi on Windows, kf::alsamidi on Linux, in place of JUCE's
 // MIDI devices (0199 layer 2; JUCE's inputs gone in layer 7, piece 5b).
@@ -61,7 +62,7 @@ public:
     virtual void sendMessageNow (const juce::MidiMessage&) = 0;
     // Each message at `startMs` (juce::Time::getMillisecondCounterHiRes) plus its
     // sample position at `rate`: Kalibre's own hold them until then without locking.
-    virtual void sendBlockOfMessages (const juce::MidiBuffer&, double startMs, double rate) = 0;
+    virtual void sendBlockOfMessages (const kf::midi::Buffer&, double startMs, double rate) = 0;
 };
 
 // The output with this identifier; nullptr if it isn't there (or there's no MIDI).

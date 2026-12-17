@@ -569,15 +569,15 @@ TEST ("own hosting: its own window is as JUCE's hosting shows it: its size, resi
     auto juce = byJuce (d);
     auto own = byKalibre (d);
     if (juce == nullptr || own == nullptr) { CHECK (false); continue; }
-    CHECK (juce->hasEditor());
-    CHECK (own->hasEditor());
-    editors::Owned a (editors::open (*juce)), b (editors::open (*own));
-    CHECK (dynamic_cast<GenericAudioProcessorEditor*> (b.get()) == nullptr);   // its own window, not a stand-in panel
-    std::printf ("  %s, JUCE's: %dx%d%s; Kalibre's: %dx%d%s\n", d.pluginFormatName.toRawUTF8(), a->getWidth(), a->getHeight(), a->isResizable() ? ", resizable" : "",
-                 b->getWidth(), b->getHeight(), b->isResizable() ? ", resizable" : "");
+    CHECK (testing::hasWindow (*juce));
+    CHECK (testing::hasWindow (*own));
+    testing::Shown a (testing::openWindow (*juce)), b (testing::openRaw (*own));
+    CHECK (! testing::generic (b.get()));   // its own window, not a stand-in panel
+    std::printf ("  %s, JUCE's: %dx%d%s; Kalibre's: %dx%d%s\n", d.pluginFormatName.toRawUTF8(), a->getWidth(), a->getHeight(), a.isResizable() ? ", resizable" : "",
+                 b->getWidth(), b->getHeight(), b.isResizable() ? ", resizable" : "");
     CHECK_EQ (b->getWidth(), a->getWidth());
     CHECK_EQ (b->getHeight(), a->getHeight());
-    CHECK (b->isResizable() == a->isResizable());
+    CHECK (b.isResizable() == a.isResizable());
     {
         Backdrop wa (120, 140, *a), wb (120 + a->getWidth() + 180, 140, *b);
         const auto picturesOf = [&] { return std::pair (pictures::grabNative (*a), pictures::grabNative (*b)); };
@@ -613,10 +613,10 @@ TEST ("own hosting: its own window is as JUCE's hosting shows it: its size, resi
     }
     a.reset();
     b.reset();
-    CHECK (juce->getActiveEditor() == nullptr && own->getActiveEditor() == nullptr);
+    CHECK (testing::activeWindow (*juce) == nullptr && testing::activeWindow (*own) == nullptr);
     // Opened again: a plug-in told its window went gives a new one.
-    editors::Owned again (editors::open (*own));
-    CHECK (dynamic_cast<GenericAudioProcessorEditor*> (again.get()) == nullptr);
+    testing::Shown again (testing::openWindow (*own));
+    CHECK (! testing::generic (again.get()));
   }
 }
 
@@ -657,8 +657,8 @@ Image pictureApart (bool own)
     CHECK (stand != nullptr);
     if (stand == nullptr) { std::printf ("    %s\n", error.toRawUTF8()); return {}; }
     CHECK (stand->hostedByKalibre() == own);
-    CHECK (p->hasEditor());
-    editors::Owned shown (editors::open (*p));
+    CHECK (testing::hasWindow (*p));
+    testing::Shown shown (testing::openWindow (*p));
     auto* standIn = dynamic_cast<PluginApartEditor*> (shown.get());
     CHECK (standIn != nullptr);
     if (standIn == nullptr) return {};
@@ -917,9 +917,9 @@ TEST ("clap hosting: the test CLAP is found and described, its knobs, words, bus
     CHECK (! p->producesMidi());
     // A window on the Mac only (TestClapGuiMac.mm). KF_MAC is defined on the Mac alone.
    #if KF_MAC
-    CHECK (p->hasEditor());
+    CHECK (testing::hasWindow (*p));
    #else
-    CHECK (! p->hasEditor());
+    CHECK (! testing::hasWindow (*p));
    #endif
 
     // Its knobs: the hidden one left out; the words its own.
@@ -1080,7 +1080,7 @@ TEST ("own hosting (0199, layer 4): a plug-in's own window is a view the system 
     auto own = byKalibre (d);
     if (juce == nullptr || own == nullptr) { CHECK (false); continue; }
     {
-        PluginWindow a ("JUCE's hosting", editors::open (*juce), {}), b ("Kalibre's hosting", editors::open (*own), {});
+        PluginWindow a ("JUCE's hosting", testing::openRaw (*juce), {}), b ("Kalibre's hosting", testing::openRaw (*own), {});
         CHECK_EQ (b.getWidth(), a.getWidth());
         CHECK_EQ (b.getHeight(), a.getHeight());
         a.setTopLeftPosition ({ 120, 140 });
@@ -1111,7 +1111,7 @@ TEST ("own hosting (0199, layer 4): a plug-in's own window is a view the system 
         a.empty();
         b.empty();
     }
-    CHECK (juce->getActiveEditor() == nullptr && own->getActiveEditor() == nullptr);
+    CHECK (testing::activeWindow (*juce) == nullptr && testing::activeWindow (*own) == nullptr);
   }
 }
 
@@ -1120,10 +1120,10 @@ TEST ("clap hosting (0199, layer 4): the test CLAP's window is a view the system
 {
     auto p = testClap();
     if (p == nullptr) { CHECK (false); return; }
-    CHECK (p->hasEditor());
+    CHECK (testing::hasWindow (*p));
     {
-        PluginWindow w ("CLAP", editors::open (*p), {});
-        CHECK (dynamic_cast<GenericAudioProcessorEditor*> (w.getContentComponent()) == nullptr);   // its own window
+        PluginWindow w ("CLAP", testing::openRaw (*p), {});
+        CHECK (! testing::generic (w.getContentComponent()));   // its own window
         w.setTopLeftPosition ({ 140, 160 });
         w.setVisible (true);
         int hosted = 0, viaJuce = 0;
@@ -1150,7 +1150,7 @@ TEST ("clap hosting (0199, layer 4): the test CLAP's window is a view the system
         CHECK (waitUntil ([&] { img = pictures::grab (*shown); return showsTestPlugin (img) && img.getWidth() == roundToInt (200 * pixels); }));
         w.empty();
     }
-    CHECK (p->getActiveEditor() == nullptr);
+    CHECK (testing::activeWindow (*p) == nullptr);
 }
 
 #endif

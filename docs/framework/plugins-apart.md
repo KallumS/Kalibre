@@ -82,8 +82,9 @@ beside it:
   itself; everything after that (the graph, `TimedPlugin`'s automation,
   the mixer, the rack, saving) sees what it sees for those. Code that
   needs the stand-in itself finds it with `kfOf<PluginApart> (instance)`.
-  Its window is the holder's panel for its kind (`OwnProcessor::setPanel`,
-  set on the first `create`), so it's opened as before.
+  Its window is the device's panel for its kind (`DeviceInstance::setPanel`,
+  set on the first `create`; `OwnProcessor::setPanel` until 17 December),
+  so it's opened as before.
 - **Its sets of channels** go over by count: Kalibre's side gives each
   set the plug-in's own arrangement for that many channels when it has one
   (as it made the set, or as it was at first), and the helper otherwise

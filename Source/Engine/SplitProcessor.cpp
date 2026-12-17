@@ -220,8 +220,7 @@ double SplitProcessor::getTailLengthSeconds() const
 
 void SplitProcessor::processBlock (kf::audio::Buffer<float>& audio, kf::midi::Buffer& midi)
 {
-    // JUCE's buffer over the very samples (no copy, no allocation): its parts' plug-ins are JUCE's still.
-    AudioBuffer<float> buffer (audio.getArrayOfWritePointers(), audio.getNumChannels(), audio.getNumSamples());
+    auto& buffer = audio;
     midi.clear();
     const int n = buffer.getNumSamples();
     listen (buffer, n);
@@ -278,9 +277,9 @@ void SplitProcessor::processBlock (kf::audio::Buffer<float>& audio, kf::midi::Bu
             for (auto& s : p.slots)
                 if (s.plugin)
                 {
-                    AudioBuffer<float> view (p.buffer.getArrayOfWritePointers(), 2, n);
-                    MidiBuffer none;
-                    s.plugin->juceFace().processBlock (view, none);
+                    kf::audio::Buffer<float> view (p.buffer.getArrayOfWritePointers(), 2, n);
+                    kf::midi::Buffer none;   // audio effects: none goes in (as JUCE's empty one)
+                    s.plugin->processBlock (view, none);
                 }
         const float g = (anySolo && ! p.solo->get()) ? 0.0f : kf::audio::decibelsToGain (p.gainDb->get(), -60.0f);
         const int size = p.held.getNumSamples();
@@ -376,7 +375,7 @@ namespace
 class PartColumn : public kf::ui::View
 {
 public:
-    PartColumn (OwnProcessor& held, SplitProcessor& p, int index) : proc (p), b (index)
+    PartColumn (DeviceInstance& held, SplitProcessor& p, int index) : proc (p), b (index)
     {
         const auto& part = proc.part (b);
         for (auto* x : { &on, &solo }) { x->setClickingTogglesState (true); jucePart.add (*x); }
@@ -470,6 +469,6 @@ public:
 };
 } // namespace
 
-std::unique_ptr<Component> makePartColumn (OwnProcessor& held, SplitProcessor& p, int part) { return std::make_unique<uikf::Carried<PartColumn>> (held, p, part); }
+std::unique_ptr<Component> makePartColumn (DeviceInstance& held, SplitProcessor& p, int part) { return std::make_unique<uikf::Carried<PartColumn>> (held, p, part); }
 
 } // namespace kal

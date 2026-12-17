@@ -248,6 +248,19 @@ None yet: KalibreBench's graph measures once more devices have moved.
   `activeEditorOf` is gone. Panels tie their controls to the device's own
   parameters (`kf::audio::ParameterAttachment`); `heldOf` is left only for
   what JUCE's graph needs.
+- 17 December 2026 (step 5, part 2): a device's window is Kalibre's own,
+  `kal::DevicePanel` (`Source/Engine/DevicePanel.h`), ported from JUCE's
+  `AudioProcessorEditor` rule for rule (resizable by its limits, kept to
+  them from the side dragged, its corner, the host's scale, its window's
+  peer told; still a JUCE component inside until piece 6). Panels are
+  given by kind on the device (`DeviceInstance::setPanel<T>`, `hasPanel`),
+  not on `OwnProcessor`, whose `createEditor` now gives none; the device
+  makes its panel (`createEditorAndMakeActive`, one active at a time, as
+  JUCE's processor) and the panel tells it when it goes (`panelGone`). A
+  hosted plug-in's view is a `PluginViewEditor`, a `DevicePanel`; a device
+  with none is given `editors::GenericPanel`. Tests first: "stage 6 (0199,
+  layer 7, piece 5c): Kalibre's own device panel resizes as JUCE's editor
+  does…" and "…a device has one active panel at a time…".
 - 17 December 2026: what moves controls (automation's curves in
   `TimedPlugin`, `TrackSource`'s lanes and modulators, MIDI learn, the
   agents' and ReaScript's parameter calls, Random Settings, Load Again) holds

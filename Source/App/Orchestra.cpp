@@ -605,7 +605,7 @@ std::vector<const Track*> stemTracks (const Project& p)
 
 kf::String safeName (const kf::String& s) { return s.replaceCharacters ("/\\:*?\"<>|", "---------").trim(); }
 
-bool writeWav (const kf::File& f, const AudioBuffer<float>& audio, int samples, double rate, int bits, const kf::audio::Metadata& meta = {})
+bool writeWav (const kf::File& f, const kf::audio::Buffer<float>& audio, int samples, double rate, int bits, const kf::audio::Metadata& meta = {})
 {
     const int depth = bits == 32 ? 32 : bits == 16 ? 16 : 24;
     auto w = audiofile::writer ("wav", f, rate, audio.getNumChannels(), depth, meta, depth == 32);
@@ -661,12 +661,12 @@ bool Controller::exportJob (const ExportJob& j, const kf::File& folder)
             const auto tmp = kf::File::createTempFile ("kalibre-mix.wav");
             kf::String error;
             bool ok = engine.render (project, projectFolder(), tmp, o, [] (float) { return true; }, error);
-            AudioBuffer<float> mix;
+            kf::audio::Buffer<float> mix;
             double rate = 0;
             ok = ok && readAudio (tmp, mix, rate);
             tmp.deleteFile();
             if (! ok) { say ("The stems couldn't be exported. " + error, true); syncEngine(); return false; }
-            AudioBuffer<float> sum (mix.getNumChannels(), mix.getNumSamples());
+            kf::audio::Buffer<float> sum (mix.getNumChannels(), mix.getNumSamples());
             sum.clear();
             std::vector<double> total ((size_t) mix.getNumChannels() * (size_t) mix.getNumSamples(), 0.0);
             int written = 0;
@@ -677,7 +677,7 @@ bool Controller::exportJob (const ExportJob& j, const kf::File& folder)
                 for (auto& d : copy.master.devices) d.bypassed = true;
                 const auto out = sub.getChildFile (safeName (kf::String (t->name)) + ".wav");
                 if (! engine.render (copy, projectFolder(), out, o, [] (float) { return true; }, error)) { ok = false; continue; }
-                AudioBuffer<float> stem;
+                kf::audio::Buffer<float> stem;
                 double r2 = 0;
                 if (! readAudio (out, stem, r2)) continue;
                 // A track with nothing to play (a return heard only through what sends to it, an
@@ -717,7 +717,7 @@ bool Controller::exportJob (const ExportJob& j, const kf::File& folder)
             const auto tailed = folder.getChildFile (base + " (With Tail).wav");
             kf::String error;
             if (! engine.render (project, projectFolder(), tailed, o, [] (float) { return true; }, error)) { say ("The loop couldn't be exported. " + error, true); syncEngine(); return false; }
-            AudioBuffer<float> audio;
+            kf::audio::Buffer<float> audio;
             double rate = 0;
             if (! readAudio (tailed, audio, rate)) { syncEngine(); return false; }
             const int loopLength = kf::limit (1, audio.getNumSamples(), (int) std::llround ((o.end - o.start) * rate));

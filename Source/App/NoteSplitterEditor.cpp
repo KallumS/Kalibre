@@ -1,4 +1,6 @@
 #include "Maths.h"
+#include "DevicePanel.h"
+#include "DeviceInstance.h"
 #include "NoteSplitterEditor.h"
 #include "UiJuce.h"
 #include "OwnTypes.h"
@@ -15,7 +17,7 @@ kf::String NoteSplitterEditor::noteName (int output, int outputs)
     return kf::String (nth[kf::limit (0, 15, output)]) + " note down";
 }
 
-NoteSplitterEditor::NoteSplitterEditor (AudioProcessor& held, NoteSplitterProcessor& p, Controller& ctrl) : AudioProcessorEditor (held), proc (p), c (ctrl)
+NoteSplitterEditor::NoteSplitterEditor (DeviceInstance& held, NoteSplitterProcessor& p, Controller& ctrl) : DevicePanel (held), proc (p), c (ctrl)
 {
     setTitle ("Note Splitter");
     for (auto* b : { &fewer, &more, &makeTracks }) addAndMakeVisible (b->onScreen());

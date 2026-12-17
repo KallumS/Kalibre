@@ -276,26 +276,27 @@ TEST ("container: on Mono the plug-in hears both sides as one and sends one back
 
 #include "BuiltinInstruments.h"
 #include "Editors.h"
+#include "MadeDevice.h"
 
 TEST ("container: it takes the size of the plug-in shown, when one is added and when another is chosen by its name, so the rack fits it whole (0118)")
 {
     Rig r;
-    editors::Owned editor (editors::open (r.held));   // as the engine holds it (stage 6)
+    testing::Shown editor (testing::openWindow (r.held));   // as the engine holds it (stage 6)
     CHECK (editor != nullptr);
     if (! editor) return;
     kf::String e;
     CHECK (r.c.loadPlugin (0, synthRef(), e));
     MessageManager::getInstance()->runDispatchLoopUntil (20);
-    auto innerOf = [&]() -> AudioProcessorEditor*
+    auto innerOf = [&]() -> juce::Component*
     {
-        for (auto* ch : editor->getChildren()) if (auto* ed = dynamic_cast<AudioProcessorEditor*> (ch)) return ed;
+        for (auto* ch : editor->getChildren()) if (editors::isDeviceWindow (ch)) return ch;
         return nullptr;
     };
     auto* synthWindow = innerOf();
     CHECK (synthWindow != nullptr);
     if (! synthWindow) return;
     // The whole of it inside the container: nothing cut off.
-    auto fits = [&] (AudioProcessorEditor* in) { return editor->getLocalBounds().contains (in->getBounds()); };
+    auto fits = [&] (juce::Component* in) { return editor->getLocalBounds().contains (in->getBounds()); };
     CHECK (fits (synthWindow));
     CHECK (editor->getWidth() >= synthWindow->getWidth() + 620);
     // Another added: it's shown, and the container takes its size.

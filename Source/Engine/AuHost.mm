@@ -15,6 +15,7 @@
 
 #include "OwnPlugins.h"
 #include "OwnProcessor.h"   // held for JUCE's graph as Kalibre's own devices are (0199 layer 4)
+#include "DevicePanel.h"
 #include "Plugin.h"
 
 #include <juce_gui_extra/juce_gui_extra.h>
@@ -228,7 +229,7 @@ class MidiBytes
 {
 public:
     MidiBytes() { sysex.reserve (4096); }
-    void push (const uint8* d, int n, MidiBuffer& out)
+    void push (const uint8* d, int n, kf::midi::Buffer& out)
     {
         for (int i = 0; i < n; ++i)
         {
@@ -816,7 +817,7 @@ public:
     std::unique_ptr<kf::plugins::PluginView> openView() override;
     AudioUnit handle() const { return unit; }
     // Whoever holds it for JUCE's graph (its window is that one's editor), set by create.
-    juce::AudioProcessor* holder = nullptr;
+    DeviceInstance* holder = nullptr;   // the device holding it
 
     kf::CriticalSection lock;
     AudioUnit unit = nullptr;
@@ -881,11 +882,11 @@ private:
     std::vector<AUChannelInfo> channelInfos;
     ChannelOrder inOrder, outOrder;
     AudioTimeStamp stamp {};
-    juce::AudioBuffer<float> input;
+    kf::audio::Buffer<float> input;
     int inputSamples = 0;
     int preparedChannels = 0, preparedSamples = 0;
     kf::SpinLock midiLock;
-    MidiBuffer incoming;
+    kf::midi::Buffer incoming;
     MidiBytes midiBytes;
 
     // One output bus's list of channels for the unit to render into.
@@ -1563,7 +1564,7 @@ std::unique_ptr<DeviceInstance> create (const PluginDescription& d, double rate,
     auto* instance = p.get();
     auto held = std::make_unique<DeviceInstance> (std::move (p));
     held->setRateAndBufferSizeDetails (rate, block);
-    instance->holder = &held->juceFace();
+    instance->holder = held.get();
     return held;
 }
 

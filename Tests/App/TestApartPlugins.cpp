@@ -559,16 +559,16 @@ TEST ("plug-ins apart: its own window is shown where Kalibre shows it, follows i
     auto together = make (pm, false), apart = make (pm, true);
     auto* stand = kfOf<PluginApart> (apart.get());
     if (together == nullptr || stand == nullptr) { CHECK (false); return; }
-    CHECK (apart->hasEditor() == together->hasEditor());
-    CHECK (apart->hasEditor());
+    CHECK (testing::hasWindow (*apart) == testing::hasWindow (*together));
+    CHECK (testing::hasWindow (*apart));
 
-    editors::Owned inKalibre (editors::open (*together)), shown (editors::open (*apart));
+    testing::Shown inKalibre (testing::openWindow (*together)), shown (testing::openRaw (*apart));
     auto* standIn = dynamic_cast<PluginApartEditor*> (shown.get());
     CHECK (standIn != nullptr);
     if (standIn == nullptr) return;
     CHECK_EQ (shown->getWidth(), inKalibre->getWidth());
     CHECK_EQ (shown->getHeight(), inKalibre->getHeight());
-    CHECK (shown->isResizable() == inKalibre->isResizable());
+    CHECK (shown.isResizable() == inKalibre.isResizable());
     auto& w = stand->windowShared();
     CHECK_EQ (w.open.load(), 1);
 
@@ -606,7 +606,7 @@ TEST ("plug-ins apart: its own window is shown where Kalibre shows it, follows i
     CHECK (waitFor ([&] { return shownAt (w, part.getScreenBounds()); }));
 
     // Asked for another size, it takes what the plug-in takes in Kalibre.
-    if (inKalibre->isResizable())
+    if (inKalibre.isResizable())
     {
         const int width = inKalibre->getWidth() + 60, height = inKalibre->getHeight() + 30;
         inKalibre->setSize (width, height);
@@ -994,7 +994,7 @@ TEST ("plug-ins apart: a file dropped on a plug-in's own window (Kontakt's .nki,
         CHECK (p != nullptr);
         if (p == nullptr) continue;
         p->prepareToPlay (rate, block);
-        editors::Owned shown (editors::open (*p));
+        testing::Shown shown (testing::openWindow (*p));
         CHECK (shown != nullptr);
         if (shown == nullptr) continue;
         Component window;
@@ -1051,7 +1051,7 @@ TEST ("plug-ins apart: a sideways swipe over a plug-in apart moves what holds it
     if (p == nullptr) return;
     auto* stand = kfOf<PluginApart> (p.get());
     p->prepareToPlay (rate, block);
-    editors::Owned shown (editors::open (*p));
+    testing::Shown shown (testing::openWindow (*p));
     CHECK (shown != nullptr);
     if (shown == nullptr || stand == nullptr) return;
     Component window, rack;

@@ -23,6 +23,7 @@
 
 #pragma once
 
+#include "AudioBuffer.h"
 #include "SplitProcessor.h"
 
 #include <array>
@@ -67,15 +68,15 @@ public:
     void spectrum (std::array<float, points>&);
 
 protected:
-    void split (const juce::AudioBuffer<float>&, int n) override;
+    void split (const kf::audio::Buffer<float>&, int n) override;
     void prepareSplit (double, int) override;
     void resetSplit() override;
-    void listen (const juce::AudioBuffer<float>&, int) override;
+    void listen (const kf::audio::Buffer<float>&, int) override;
 
 private:
     struct Dsp;                     // the crossovers' filters and the picture's FFT (kf::dsp, kept out of this header)
     std::unique_ptr<Dsp> dspState;
-    juce::AudioBuffer<float> rest;
+    kf::audio::Buffer<float> rest;
 
     // The input, for the picture: a ring the audio thread writes and the window reads.
     static constexpr int fftOrder = 11, fftSize = 1 << fftOrder;

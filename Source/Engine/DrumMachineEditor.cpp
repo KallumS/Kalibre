@@ -1,6 +1,8 @@
 // Kalibre Drums' window (decision 0105): the pads, each with its sound and its
 // row of steps; what's along the top; the chosen pad's plug-in beside them.
 #include "Maths.h"
+#include "DevicePanel.h"
+#include "DeviceInstance.h"
 #include "MidiMessage.h"
 #include "OwnProcessor.h"
 #include "DrumMachine.h"
@@ -354,11 +356,11 @@ public:
     DrumMachine& proc;
 };
 
-class DrumMachineEditor : public AudioProcessorEditor, private kf::Timer
+class DrumMachineEditor : public DevicePanel, private kf::Timer
 {
 public:
     // `held` is the drums as JUCE holds them (OwnProcessor), `p` the drums themselves.
-    DrumMachineEditor (AudioProcessor& held, DrumMachine& p) : AudioProcessorEditor (held), proc (p), dragOut (p)
+    DrumMachineEditor (DeviceInstance& held, DrumMachine& p) : DevicePanel (held), proc (p), dragOut (p)
     {
         for (auto* b : { &playPattern, &steps, &randomBeat, &randomSamples, &clear, &addPad, (theme::HouseButton*) &dragOut }) addAndMakeVisible (b->onScreen());
         playPattern.setClickingTogglesState (false);
@@ -564,13 +566,13 @@ public:
     uikf::JuceChildren rowPart { rowHolder };   // Kalibre's own (0197 layer 2)
     OwnedArray<PadRow> rows;                  // after it: they go first
     theme::Viewport rowView;                  // Kalibre's own (0197 layer 4)
-    Component::SafePointer<AudioProcessorEditor> inner;
+    Component::SafePointer<DevicePanel> inner;
     DeviceInstance* shownPlugin = nullptr;
     int shown = -1, lastStep = -2;
 };
 } // namespace
 
 // Its panel, given to OwnProcessor by the drum machine (so this file is always linked in).
-AudioProcessorEditor* makeDrumMachineEditor (AudioProcessor& held, DrumMachine& p) { return new DrumMachineEditor (held, p); }
+DevicePanel* makeDrumMachineEditor (DeviceInstance& held, DrumMachine& p) { return new DrumMachineEditor (held, p); }
 
 } // namespace kal

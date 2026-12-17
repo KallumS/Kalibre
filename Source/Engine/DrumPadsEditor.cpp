@@ -2,6 +2,8 @@
 // four with the lowest note at the bottom left; beside them a map of all 128
 // to move through them; the chosen pad's controls; its plug-in beside those.
 #include "Maths.h"
+#include "DevicePanel.h"
+#include "DeviceInstance.h"
 #include "DrumPadsDevice.h"
 
 #include "Editors.h"
@@ -97,11 +99,11 @@ public:
 // A drop target itself, handing a drop to the pad under the point: on the Mac the
 // window sits in a native view of its own, which Kalibre's drags reach only
 // through its panel in the rack (0116).
-class DrumPadsEditor : public AudioProcessorEditor, public DragAndDropTarget, private kf::Timer
+class DrumPadsEditor : public DevicePanel, public DragAndDropTarget, private kf::Timer
 {
 public:
     // `held` is the pads as JUCE holds them (OwnProcessor), `p` the pads themselves.
-    DrumPadsEditor (AudioProcessor& held, DrumPadsProcessor& p) : AudioProcessorEditor (held), proc (p), overview (*this)
+    DrumPadsEditor (DeviceInstance& held, DrumPadsProcessor& p) : DevicePanel (held), proc (p), overview (*this)
     {
         addAndMakeVisible (overview);
         for (int s = 0; s < drumpads::shown; ++s) addAndMakeVisible (tiles.add (new uikf::Carried<Tile> (*this, s)));
@@ -544,7 +546,7 @@ public:
     drumpads::Kit before;
     bool dragging = false;
     Rectangle<int> rangeArea, headArea, soundArea, volumeLabel, panLabel;
-    Component::SafePointer<AudioProcessorEditor> inner;
+    Component::SafePointer<DevicePanel> inner;
     DeviceInstance* shownPlugin = nullptr;
     uikf::FilePanels chooser;
 };
@@ -691,6 +693,6 @@ void Overview::mouseWheel (const kf::ui::Mouse&, const kf::ui::Wheel& w) { ed.sc
 } // namespace
 
 // Its panel, given to OwnProcessor by Drum Pads (so this file is always linked in).
-AudioProcessorEditor* makeDrumPadsEditor (AudioProcessor& held, DrumPadsProcessor& p) { return new DrumPadsEditor (held, p); }
+DevicePanel* makeDrumPadsEditor (DeviceInstance& held, DrumPadsProcessor& p) { return new DrumPadsEditor (held, p); }
 
 } // namespace kal

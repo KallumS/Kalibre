@@ -10,6 +10,7 @@
 
 #pragma once
 
+#include "AudioBuffer.h"
 #include "Messages.h"
 #include "WorkClock.h"
 #include "Ui.h"
@@ -312,7 +313,7 @@ public:
     // The tempo an audio file was made at: from its name ("Drums 96bpm") or its ACID chunk; 0 when unknown.
     static double tempoOfAudioFile (const kf::File&);
     // A device's printed sound (a JSFX's export_buffer_to_project) on a new track under its own.
-    bool printFromDevice (juce::AudioPluginInstance&, const juce::AudioBuffer<float>&, double sampleRate);
+    bool printFromDevice (juce::AudioPluginInstance&, const kf::audio::Buffer<float>&, double sampleRate);
     bool importVideo (const kf::File&, Tick at);           // the picture, and its sound on a track (decision 0046)
     bool exportMidi (const kf::File&);
     // MusicXML (decision 0057): the chosen tracks (or every track with MIDI) out;
@@ -436,11 +437,11 @@ public:
     //==========================================================================
     // Audio (decision 0036; AudioEditing.cpp).
     kf::File fileOf (const Clip&, bool rendered = true) const;
-    static bool readAudio (const kf::File&, juce::AudioBuffer<float>&, double& rate);
+    static bool readAudio (const kf::File&, kf::audio::Buffer<float>&, double& rate);
     // A sample edit on [start, end) of the clip's file (its own samples): the
     // result goes into a new file the clip then plays, so Undo brings the old one back.
     bool editAudio (Id clip, const kf::String& label, int start, int end,
-                    std::function<void (juce::AudioBuffer<float>&, int start, int end)>);
+                    std::function<void (kf::audio::Buffer<float>&, int start, int end)>);
     void normaliseClip (Id clip);
     void stripSilence (Id clip, double thresholdDb = -48.0);
     void quantiseAudio (Id clip, double strength = 1.0);

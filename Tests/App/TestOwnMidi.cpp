@@ -5,6 +5,8 @@
 // can't, so on Windows the ports already there are used (CI's has Microsoft's
 // GS Wavetable Synth, an output, and no inputs).
 #include "Check.h"
+#include "MidiBuffer.h"
+#include "MidiMessage.h"
 #include "BuiltFor.h"   // KF_MAC, KF_WINDOWS, KF_LINUX (0199 layer 7)
 #include "OwnMidi.h"
 
@@ -290,10 +292,11 @@ TEST ("MIDI devices (0193, layer 6): Kalibre's own output sends a block of MIDI 
         CHECK (out != nullptr || theirs != nullptr);
         if (out == nullptr && theirs == nullptr) return;
         { std::lock_guard<std::mutex> l (lock); arrived.clear(); }
-        MidiBuffer block;
-        for (int k = 0; k < 6; ++k) block.addEvent (MidiMessage::midiClock(), k * 960);   // every 20 ms at 48 kHz
+        MidiBuffer block;   // JUCE's for its output, Kalibre's for Kalibre's: the same clocks
+        kf::midi::Buffer ownBlock;
+        for (int k = 0; k < 6; ++k) { block.addEvent (MidiMessage::midiClock(), k * 960); ownBlock.addEvent (kf::midi::Message::midiClock(), k * 960); }   // every 20 ms at 48 kHz
         const double startMs = Time::getMillisecondCounterHiRes() + 50.0;
-        if (out != nullptr) out->sendBlockOfMessages (block, startMs, 48000.0);
+        if (out != nullptr) out->sendBlockOfMessages (ownBlock, startMs, 48000.0);
         else theirs->sendBlockOfMessages (block, startMs, 48000.0);
         for (int t = 0; t < 2000; t += 5)
         {

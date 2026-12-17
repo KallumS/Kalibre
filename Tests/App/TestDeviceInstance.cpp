@@ -386,3 +386,36 @@ TEST ("stage 6 (0199, layer 7): Kalibre's own device type plays as JUCE's proces
     CHECK_EQ (d.getTailLengthSeconds(), j.getTailLengthSeconds());
     CHECK_EQ (d.acceptsMidi(), j.acceptsMidi());
 }
+
+TEST ("stage 6 (0199, layer 7, piece 5c): a device prepared to play is given no rate by it, as JUCE's processor: the rate is what was set (the graph sets it first), so a plug-in's window told the rate hears what JUCE's hosting tells it")
+{
+    struct Quiet final : public kf::audio::Processor
+    {
+        kf::String getName() const override { return "Quiet"; }
+        void processBlock (kf::audio::Buffer<float>&, kf::midi::Buffer&) override {}
+    };
+    kal::DeviceInstance d (std::make_unique<Quiet>());
+    kal::OwnProcessor j (std::make_unique<Quiet>());
+    std::vector<std::string> mine, theirs;
+    auto note = [&] (const char* what)
+    {
+        mine.push_back (std::string (what) + ": " + std::to_string (d.getSampleRate()) + " " + std::to_string (d.getBlockSize()));
+        theirs.push_back (std::string (what) + ": " + std::to_string (j.getSampleRate()) + " " + std::to_string (j.getBlockSize()));
+    };
+    note ("made");
+    d.prepareToPlay (48000.0, 256);
+    j.prepareToPlay (48000.0, 256);
+    note ("prepared");
+    d.setRateAndBufferSizeDetails (44100.0, 128);
+    j.setRateAndBufferSizeDetails (44100.0, 128);
+    note ("set");
+    d.prepareToPlay (96000.0, 64);
+    j.prepareToPlay (96000.0, 64);
+    note ("prepared at another");
+    d.setPlayConfigDetails (2, 2, 88200.0, 32);
+    j.setPlayConfigDetails (2, 2, 88200.0, 32);
+    note ("its play set");
+    CHECK_EQ (mine.size(), theirs.size());
+    for (size_t i = 0; i < mine.size(); ++i)
+        if (mine[i] != theirs[i]) { std::printf ("  Kalibre's \"%s\", JUCE's \"%s\"\n", mine[i].c_str(), theirs[i].c_str()); CHECK (mine[i] == theirs[i]); }
+}

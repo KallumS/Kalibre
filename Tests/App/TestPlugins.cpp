@@ -3,6 +3,7 @@
 // The helper here is this test program, run again with --kalibre-scan; it
 // knows a "Fake" format whose plug-ins open, crash, hang or hold nothing.
 #include "Check.h"
+#include "MadeDevice.h"
 #include "BuiltFor.h"   // KF_MAC, KF_WINDOWS, KF_LINUX (0199 layer 7)
 #include "OwnProcessor.h"
 #include "PluginManager.h"
@@ -84,9 +85,9 @@ struct FakeInstance : public kf::plugins::Plugin
     bool acceptsMidi() const override { return true; }
     bool producesMidi() const override { return true; }
     // "Painter" has a window of its own (its picture is taken, 0138): blue, a light square in it.
-    struct PainterEditor : public AudioProcessorEditor
+    struct PainterEditor : public DevicePanel
     {
-        explicit PainterEditor (AudioProcessor& p) : AudioProcessorEditor (p) { setSize (320, 200); }
+        explicit PainterEditor (DeviceInstance& p) : DevicePanel (p) { setSize (320, 200); }
         ~PainterEditor() override { painterWindowGone = juce::Time::getMillisecondCounter(); painterWindowGoneIn = messageNumber; }
         void paint (Graphics& g) override
         {
@@ -191,7 +192,7 @@ void installTestFormats()
 {
     PluginManager::extraFormats() = [] (PluginFormats& formats) { formats.push_back (std::make_unique<FakeFormat>()); };
     // The fake plug-ins' windows, as their JUCE ones were made.
-    OwnProcessor::setPanel<FakeInstance> ([] (OwnProcessor& held, FakeInstance&) -> AudioProcessorEditor* { return new FakeInstance::PainterEditor (held); });
+    DeviceInstance::setPanel<FakeInstance> ([] (DeviceInstance& held, FakeInstance&) -> DevicePanel* { return new FakeInstance::PainterEditor (held); });
     // JUCE's own hosting, for the tests that compare Kalibre's with it (it's gone from
     // Kalibre itself, 0199 layer 7, piece 5c): JUCE's formats in JUCE's default order.
     PluginManager::juceHostingForTests() = [] (const kf::plugins::Description& d, double rate, int block, kf::String& error)

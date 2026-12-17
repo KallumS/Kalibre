@@ -978,10 +978,10 @@ bool waitFor (std::function<bool()> done, int ms = 5000)
 }
 void pump (int ms) { juce::MessageManager::getInstance()->runDispatchLoopUntil (ms); }
 
-editors::Owned openWindow (juce::AudioPluginInstance& p, int host)
+testing::Shown openWindow (juce::AudioPluginInstance& p, int host)
 {
     spy::current = host;
-    return editors::Owned (editors::open (p));
+    return testing::openWindow (p);
 }
 
 // Somewhere on the screen for a window, as a host's window would be (a picture is cut to it).
@@ -1147,11 +1147,11 @@ TEST ("own LV2 (0199, layer 4): its window is chosen, made and opened as JUCE's 
     auto own = byKalibre();
     CHECK (juce != nullptr && own != nullptr);
     if (juce == nullptr || own == nullptr) return;
-    CHECK (juce->hasEditor());
-    CHECK_EQ (own->hasEditor(), juce->hasEditor());
+    CHECK (testing::hasWindow (*juce));
+    CHECK_EQ (testing::hasWindow (*own), testing::hasWindow (*juce));
     auto a = openWindow (*juce, spy::juceHost);
     auto b = openWindow (*own, spy::ownHost);
-    CHECK (dynamic_cast<juce::GenericAudioProcessorEditor*> (b.get()) == nullptr);   // its own window, not a stand-in panel
+    CHECK (! testing::generic (b.get()));   // its own window, not a stand-in panel
     const auto* ma = spy::lastMade (spy::juceHost);
     const auto* mb = spy::lastMade (spy::ownHost);
     CHECK (ma != nullptr && mb != nullptr);
@@ -1172,12 +1172,12 @@ TEST ("own LV2 (0199, layer 4): its window is chosen, made and opened as JUCE's 
         if (ma->portMap != nullptr && mb->portMap != nullptr)
             CHECK_EQ (mb->portMap->port_index (mb->portMap->handle, symbol), ma->portMap->port_index (ma->portMap->handle, symbol));
 
-    std::printf ("  windows: JUCE's %dx%d%s; Kalibre's %dx%d%s\n", a->getWidth(), a->getHeight(), a->isResizable() ? ", resizable" : "",
-                 b->getWidth(), b->getHeight(), b->isResizable() ? ", resizable" : "");
+    std::printf ("  windows: JUCE's %dx%d%s; Kalibre's %dx%d%s\n", a->getWidth(), a->getHeight(), a.isResizable() ? ", resizable" : "",
+                 b->getWidth(), b->getHeight(), b.isResizable() ? ", resizable" : "");
     CHECK_EQ (b->getWidth(), a->getWidth());
     CHECK_EQ (b->getHeight(), a->getHeight());
-    CHECK (b->isResizable() == a->isResizable());
-    CHECK (a->isResizable());   // it says it can resize itself
+    CHECK (b.isResizable() == a.isResizable());
+    CHECK (a.isResizable());   // it says it can resize itself
     const auto toldA = spy::of (spy::juceHost, spy::Event::resized), toldB = spy::of (spy::ownHost, spy::Event::resized);
     std::printf ("  told its size: %d and %d times, last %dx%d and %dx%d\n", (int) toldA.size(), (int) toldB.size(),
                  toldA.empty() ? 0 : toldA.back().w, toldA.empty() ? 0 : toldA.back().h, toldB.empty() ? 0 : toldB.back().w, toldB.empty() ? 0 : toldB.back().h);
@@ -1247,7 +1247,7 @@ TEST ("own LV2 (0199, layer 4): its window resized by Kalibre, and resizing itse
     if (ma == nullptr || mb == nullptr || ma->resize == nullptr || mb->resize == nullptr) return;
 
     // What each step told the window of its size, and the sizes after.
-    const auto step = [&] (const char* what, const std::function<void (juce::AudioProcessorEditor&, const spy::Made&)>& doIt)
+    const auto step = [&] (const char* what, const std::function<void (juce::Component&, const spy::Made&)>& doIt)
     {
         const auto before = spy::events.size();
         doIt (*a, *ma);
@@ -1271,13 +1271,13 @@ TEST ("own LV2 (0199, layer 4): its window resized by Kalibre, and resizing itse
         CHECK (fb[0] == fa[0] && fb[1] == fa[1]);
     };
     const int w0 = a->getWidth(), h0 = a->getHeight();
-    step ("made bigger by Kalibre", [] (juce::AudioProcessorEditor& e, const spy::Made&) { e.setSize (e.getWidth() + 61, e.getHeight() + 37); });
+    step ("made bigger by Kalibre", [] (juce::Component& e, const spy::Made&) { e.setSize (e.getWidth() + 61, e.getHeight() + 37); });
     CHECK (a->getWidth() == w0 + 61 && a->getHeight() == h0 + 37);
-    step ("made smaller by Kalibre", [] (juce::AudioProcessorEditor& e, const spy::Made&) { e.setSize (e.getWidth() - 100, e.getHeight() - 50); });
-    step ("asked for by the window", [] (juce::AudioProcessorEditor&, const spy::Made& m) { m.resize->ui_resize (m.resize->handle, 333, 222); });
+    step ("made smaller by Kalibre", [] (juce::Component& e, const spy::Made&) { e.setSize (e.getWidth() - 100, e.getHeight() - 50); });
+    step ("asked for by the window", [] (juce::Component&, const spy::Made& m) { m.resize->ui_resize (m.resize->handle, 333, 222); });
     CHECK (a->getWidth() == 333 && a->getHeight() == 222);
    #if KF_MAC
-    step ("its own view resized", [] (juce::AudioProcessorEditor&, const spy::Made& m) { lv2::native::setFrameSize (m.widget, 350, 260); });
+    step ("its own view resized", [] (juce::Component&, const spy::Made& m) { lv2::native::setFrameSize (m.widget, 350, 260); });
     CHECK (a->getWidth() == 350 && a->getHeight() == 260);
    #endif
     wa.removeChildComponent (a.get());
@@ -1292,7 +1292,7 @@ TEST ("own LV2 (0199, layer 4): a knob turned in its window reaches Kalibre's pa
     CHECK (juce != nullptr && own != nullptr);
     if (juce == nullptr || own == nullptr) return;
     juce::AudioPluginInstance* both[] { juce.get(), own.get() };
-    editors::Owned windows[2];
+    testing::Shown windows[2];
     Gestures bypassHeard[2], gainHeard[2];
     for (int host : { 0, 1 })
     {
@@ -1360,7 +1360,7 @@ TEST ("own LV2 (0199, layer 4): a knob turned in Kalibre, and what the plug-in s
     CHECK (juce != nullptr && own != nullptr);
     if (juce == nullptr || own == nullptr) return;
     juce::AudioPluginInstance* both[] { juce.get(), own.get() };
-    editors::Owned windows[2];
+    testing::Shown windows[2];
     for (int host : { 0, 1 })
     {
         both[host]->prepareToPlay (rate, block);
@@ -1460,9 +1460,9 @@ TEST ("own LV2 (0199, layer 4): its window closed and opened again, and made aga
     for (int round = 0; round < 2; ++round)
     {
         const auto from = spy::events.size();
-        editors::Owned windows[2];
+        testing::Shown windows[2];
         for (int host : { 0, 1 }) windows[host] = openWindow (*both[host], host);
-        CHECK (dynamic_cast<juce::GenericAudioProcessorEditor*> (windows[1].get()) == nullptr);
+        CHECK (! testing::generic (windows[1].get()));
         CHECK_EQ (windows[1]->getWidth(), windows[0]->getWidth());
         CHECK_EQ (windows[1]->getHeight(), windows[0]->getHeight());
         Shown wa (100, 120, *windows[0]), wb (100 + 780, 120, *windows[1]);
@@ -1475,7 +1475,7 @@ TEST ("own LV2 (0199, layer 4): its window closed and opened again, and made aga
             both[host]->prepareToPlay (rate, block);
         }
         pump (200);
-        CHECK (own->getActiveEditor() == kept);
+        CHECK (testing::activeWindow (*own) == kept);
         CHECK_EQ (windows[1]->getWidth(), windows[0]->getWidth());
         CHECK_EQ (windows[1]->getHeight(), windows[0]->getHeight());
         const auto* ma = spy::lastMade (0);
@@ -1493,7 +1493,7 @@ TEST ("own LV2 (0199, layer 4): its window closed and opened again, and made aga
         wb.removeChildComponent (windows[1].get());
         for (auto& w : windows) w.reset();
         pump (100);
-        CHECK (juce->getActiveEditor() == nullptr && own->getActiveEditor() == nullptr);
+        CHECK (testing::activeWindow (*juce) == nullptr && testing::activeWindow (*own) == nullptr);
         std::printf ("  round %d, JUCE's: %s; Kalibre's: %s; %d and %d made in all\n", round + 1, kinds (0, from).c_str(), kinds (1, from).c_str(),
                      (int) spy::of (0, spy::Event::made).size(), (int) spy::of (1, spy::Event::made).size());
         CHECK_EQ (kinds (1, from), kinds (0, from));
@@ -1510,7 +1510,7 @@ TEST ("own LV2 (0199, layer 4): the plug-in deleted with its window open: its wi
     if (own == nullptr) return;
     own->prepareToPlay (rate, block);
     auto window = openWindow (*own, spy::ownHost);
-    juce::Component::SafePointer<juce::AudioProcessorEditor> shown (window.get());
+    juce::Component::SafePointer<juce::Component> shown (window.get());
     {
         Shown backdrop (100, 120, *window);
         pump (200);

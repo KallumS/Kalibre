@@ -31,12 +31,12 @@ SampleEditor::SampleEditor (Controller& ctrl) : c (ctrl)
     normalise.onClick = [this] { c.normaliseClip (c.selectedClip); };
     stripButton.onClick = [this] { c.stripSilence (c.selectedClip); };
     quantiseButton.onClick = [this] { c.quantiseAudio (c.selectedClip); };
-    silenceButton.onClick = [this] { run ("Silence", [] (AudioBuffer<float>& b, int s, int e) { audiotools::silence (b.getArrayOfWritePointers(), b.getNumChannels(), s, e); }); };
-    reverseButton.onClick = [this] { run ("Reverse Range", [] (AudioBuffer<float>& b, int s, int e) { audiotools::reverse (b.getArrayOfWritePointers(), b.getNumChannels(), s, e); }); };
-    fadeInButton.onClick = [this] { run ("Fade In", [] (AudioBuffer<float>& b, int s, int e) { audiotools::fade (b.getArrayOfWritePointers(), b.getNumChannels(), s, e, true); }); };
-    fadeOutButton.onClick = [this] { run ("Fade Out", [] (AudioBuffer<float>& b, int s, int e) { audiotools::fade (b.getArrayOfWritePointers(), b.getNumChannels(), s, e, false); }); };
-    invertButton.onClick = [this] { run ("Invert", [] (AudioBuffer<float>& b, int s, int e) { audiotools::invert (b.getArrayOfWritePointers(), b.getNumChannels(), s, e); }); };
-    dcButton.onClick = [this] { run ("Remove DC", [] (AudioBuffer<float>& b, int s, int e) { audiotools::removeDc (b.getArrayOfWritePointers(), b.getNumChannels(), s, e); }); };
+    silenceButton.onClick = [this] { run ("Silence", [] (kf::audio::Buffer<float>& b, int s, int e) { audiotools::silence (b.getArrayOfWritePointers(), b.getNumChannels(), s, e); }); };
+    reverseButton.onClick = [this] { run ("Reverse Range", [] (kf::audio::Buffer<float>& b, int s, int e) { audiotools::reverse (b.getArrayOfWritePointers(), b.getNumChannels(), s, e); }); };
+    fadeInButton.onClick = [this] { run ("Fade In", [] (kf::audio::Buffer<float>& b, int s, int e) { audiotools::fade (b.getArrayOfWritePointers(), b.getNumChannels(), s, e, true); }); };
+    fadeOutButton.onClick = [this] { run ("Fade Out", [] (kf::audio::Buffer<float>& b, int s, int e) { audiotools::fade (b.getArrayOfWritePointers(), b.getNumChannels(), s, e, false); }); };
+    invertButton.onClick = [this] { run ("Invert", [] (kf::audio::Buffer<float>& b, int s, int e) { audiotools::invert (b.getArrayOfWritePointers(), b.getNumChannels(), s, e); }); };
+    dcButton.onClick = [this] { run ("Remove DC", [] (kf::audio::Buffer<float>& b, int s, int e) { audiotools::removeDc (b.getArrayOfWritePointers(), b.getNumChannels(), s, e); }); };
     gainButton.onClick = [this]
     {
         kf::ui::Menu m;
@@ -44,12 +44,12 @@ SampleEditor::SampleEditor (Controller& ctrl) : c (ctrl)
             m.addItem ((db > 0 ? "+" : "") + ui::number (db, 0) + " dB", [this, db]
             {
                 const float g = kf::audio::decibelsToGain ((float) db);
-                run ("Gain", [g] (AudioBuffer<float>& b, int s, int e) { audiotools::gain (b.getArrayOfWritePointers(), b.getNumChannels(), s, e, g); });
+                run ("Gain", [g] (kf::audio::Buffer<float>& b, int s, int e) { audiotools::gain (b.getArrayOfWritePointers(), b.getNumChannels(), s, e, g); });
             });
         m.addSeparator();
         m.addItem ("Normalise the Range to -0.3 dB", [this]
         {
-            run ("Normalise Range", [] (AudioBuffer<float>& b, int s, int e)
+            run ("Normalise Range", [] (kf::audio::Buffer<float>& b, int s, int e)
             {
                 const float pk = audiotools::peak (b.getArrayOfReadPointers(), b.getNumChannels(), s, e);
                 if (pk > 0) audiotools::gain (b.getArrayOfWritePointers(), b.getNumChannels(), s, e,
@@ -186,7 +186,7 @@ std::pair<int, int> SampleEditor::range() const
     return { 0, audio.getNumSamples() };
 }
 
-void SampleEditor::run (const kf::String& label, std::function<void (AudioBuffer<float>&, int, int)> op)
+void SampleEditor::run (const kf::String& label, std::function<void (kf::audio::Buffer<float>&, int, int)> op)
 {
     const auto [a, b] = range();
     c.editAudio (c.selectedClip, label, a, b, std::move (op));

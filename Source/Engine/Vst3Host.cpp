@@ -10,6 +10,8 @@
 #include "Apart.h"
 #include "UiJuce.h"      // the right-click menu a plug-in asks for, shown as Kalibre's
 #include "OwnProcessor.h" // held for JUCE's graph as Kalibre's own devices are (0199 layer 4)
+#include "DevicePanel.h"
+#include "PluginViewEditor.h"
 #include "Plugin.h"
 
 #include <pluginterfaces/base/funknown.h>
@@ -615,8 +617,8 @@ public:
         if (holder != nullptr && holder->getActiveEditor() != nullptr) return true;
         return makeView() != nullptr;
     }
-    // Whoever holds it for JUCE's graph (its window is that one's editor), set by create.
-    juce::AudioProcessor* holder = nullptr;
+    // The device holding it (its window is that one's panel), set by create.
+    DeviceInstance* holder = nullptr;
     std::unique_ptr<kf::plugins::PluginView> openView() override;
     IPtr<IPlugView> makeView() const
     {
@@ -1685,7 +1687,7 @@ std::unique_ptr<DeviceInstance> create (const PluginDescription& d, double rate,
     auto* instance = p.get();
     auto held = std::make_unique<DeviceInstance> (std::move (p));
     held->setRateAndBufferSizeDetails (rate, block);
-    instance->holder = &held->juceFace();
+    instance->holder = held.get();
     instance->setRateAndBlockSize (rate, block);
     return held;
 }

@@ -2,6 +2,7 @@
 // song, chosen by buttons; samples and arrangement clips dragged in.
 
 #include "Check.h"
+#include "MadeDevice.h"
 #include "Arrange.h"
 #include "BuiltinInstruments.h"
 #include "ClipLauncherDevice.h"
@@ -236,7 +237,7 @@ TEST ("clip launcher: its window: eight by eight; a click on a clip, a column's 
         for (int c = 0; c < 3; ++c)
             for (int r = 0; r < 2; ++r) g.at (c, r) = { "Clip", f.getFullPathName().toStdString(), 4.0, false };
         p.setGrid (g);
-        std::unique_ptr<AudioProcessorEditor> ed (launcher.held.createEditor());
+        std::unique_ptr<juce::Component> ed (testing::makeWindow (launcher.held));
         // Its own size holds eight rows of clips that can be read: two lines each.
         CHECK (ed->getHeight() >= theme::px (34) + theme::px (26) + 8 * theme::px (34));
         ed->setSize (900, 500);

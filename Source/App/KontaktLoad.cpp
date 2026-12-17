@@ -13,11 +13,10 @@ namespace
 {
 kf::String kb (size_t bytes) { return kf::String ((bytes + 512) / 1024) + " KB"; }
 
-std::string stateBytes (AudioPluginInstance& p)
+std::string stateBytes (DeviceInstance& p)
 {
-    MemoryBlock m;
-    p.getStateInformation (m);
-    return std::string ((const char*) m.getData(), m.getSize());
+    const auto m = p.getStateInformation();
+    return std::string (m.begin(), m.end());
 }
 
 // Kontakt's state is a little different each time it's read, loaded or not (a few bytes, seen
@@ -25,7 +24,7 @@ std::string stateBytes (AudioPluginInstance& p)
 bool grown (const std::string& now, const std::string& from) { return now.size() > from.size() + 2048; }
 bool sameSize (const std::string& a, const std::string& b) { return std::abs ((long long) a.size() - (long long) b.size()) <= 64; }
 
-void setState (AudioPluginInstance& p, const std::string& bytes)
+void setState (DeviceInstance& p, const std::string& bytes)
 {
     p.setStateInformation (bytes.data(), (int) bytes.size());
 }
@@ -36,7 +35,7 @@ void setState (AudioPluginInstance& p, const std::string& bytes)
 // watched, not owned: Build 473 crashed closing a view the rack had closed already (0187).
 struct HiddenWindow : Component
 {
-    Component::SafePointer<AudioProcessorEditor> editor;
+    Component::SafePointer<DevicePanel> editor;
     // As big as Kontakt's view: Kontakt 8 says how big only once its view is open.
     void childBoundsChanged (Component* child) override
     {
@@ -83,13 +82,13 @@ private:
     std::string baseline, last;
     double began = 0, droppedAt = 0;
     int stable = 0, ticks = 0, drops = 0, shownAt = 0;
-    Component::SafePointer<AudioProcessorEditor> target;   // the window dropped on
+    Component::SafePointer<DevicePanel> target;   // the window dropped on
     enum class Phase { Wrap, Opening, Settling } phase = Phase::Wrap;
     std::unique_ptr<HiddenWindow> hidden;
     std::vector<kf::String> results;
     bool anyLoaded = false;
 
-    AudioPluginInstance* plugin() const { return c.engine.instance (device); }
+    DeviceInstance* plugin() const { return c.engine.deviceInstance (device); }
     kf::File folder() const { return c.engine.plugins().listFile().getParentDirectory().getChildFile ("Kontakt States"); }
 
     //==========================================================================
@@ -134,7 +133,7 @@ private:
     }
 
     // Kontakt's window, there to drop on, given its time: nothing until then.
-    AudioProcessorEditor* readyWindow()
+    DevicePanel* readyWindow()
     {
         auto* p = plugin();
         auto* ed = p->getActiveEditor();
@@ -145,7 +144,7 @@ private:
         return ticks - shownAt >= 20 ? ed : nullptr;
     }
 
-    bool dropOn (AudioProcessorEditor& ed)
+    bool dropOn (DevicePanel& ed)
     {
         kf::String said;   // the window is JUCE's
         if (! dropFile (ed, nki, { 0.75f, 0.5f }, said)) { dropNote = own (said); return false; }

@@ -1,4 +1,6 @@
 #include "Locks.h"
+#include "DevicePanel.h"
+#include "DeviceInstance.h"
 #include "Denormals.h"
 #include "Maths.h"
 #include "JsfxDevice.h"
@@ -659,7 +661,7 @@ private:
     Image picture;
 };
 
-class JsfxEditor : public AudioProcessorEditor, public DragAndDropTarget
+class JsfxEditor : public DevicePanel, public DragAndDropTarget
 {
 public:
     // A sound dragged from the browser's Sounds tab arrives as a dropped file,
@@ -683,7 +685,7 @@ public:
     }
 
     // `held` is the JSFX as JUCE holds it (OwnProcessor), `p` the JSFX itself.
-    JsfxEditor (AudioProcessor& held, JsfxProcessor& p) : AudioProcessorEditor (held), proc (p)
+    JsfxEditor (DeviceInstance& held, JsfxProcessor& p) : DevicePanel (held), proc (p)
     {
         const auto& s = p.specification();
         uint32_t dim[2] { (uint32_t) s.minWidth, (uint32_t) s.minHeight };
@@ -741,7 +743,7 @@ private:
 };
 
 // Its panel, for every JSFX (OwnProcessor asks for it by kind).
-const bool jsfxPanel = (OwnProcessor::setPanel<JsfxProcessor> ([] (OwnProcessor& held, JsfxProcessor& p) -> AudioProcessorEditor* { return new JsfxEditor (held, p); }), true);
+const bool jsfxPanel = (DeviceInstance::setPanel<JsfxProcessor> ([] (DeviceInstance& held, JsfxProcessor& p) -> DevicePanel* { return new JsfxEditor (held, p); }), true);
 
 JsfxExport exportHandler;
 
@@ -754,7 +756,7 @@ int exportBuffer (void* fx, const double* interleaved, long long frames, int cha
         for (auto* p : live) if (p->effect() == fx) owner = p;
     }
     if (! owner || frames <= 0 || channels <= 0) return 0;
-    auto buffer = std::make_shared<AudioBuffer<float>> (kf::smallest (channels, 2), (int) frames);
+    auto buffer = std::make_shared<kf::audio::Buffer<float>> (kf::smallest (channels, 2), (int) frames);
     for (int c = 0; c < buffer->getNumChannels(); ++c)
         for (int i = 0; i < (int) frames; ++i)
             buffer->setSample (c, i, (float) interleaved[(size_t) i * (size_t) channels + (size_t) c]);

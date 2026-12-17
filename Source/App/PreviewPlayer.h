@@ -15,6 +15,7 @@
 
 #pragma once
 
+#include "AudioBuffer.h"
 #include "AudioDevice.h"
 #include "Threads.h"
 #include "Library.h"
@@ -47,7 +48,7 @@ public:
     int soundLength() const { return length.load(); }   // frames of what's playing (tests)
 
     // The sound a preview plays, at `rate` (tests, and the background job).
-    static std::unique_ptr<juce::AudioBuffer<float>> render (const library::Item&, bool sync, double songBpm, double rate);
+    static std::unique_ptr<kf::audio::Buffer<float>> render (const library::Item&, bool sync, double songBpm, double rate);
     static constexpr double longest = 60.0;   // seconds: a long file previews its start
 
     // How long until the next beat when the song is playing and the preview syncs.
@@ -61,7 +62,7 @@ public:
 private:
     struct Sound
     {
-        juce::AudioBuffer<float> buffer;
+        kf::audio::Buffer<float> buffer;
         int delay = 0;
         int id = 0;
         int startAt = -1;   // remade: where in it to carry on from

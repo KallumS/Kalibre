@@ -1,7 +1,8 @@
 #include "Maths.h"
 #include "MidiFile.h"
 #include "AudioBuffer.h"
-#include "OwnProcessor.h"
+#include "DeviceInstance.h"
+#include "MidiMessage.h"
 #include "PreviewPlayer.h"
 #include "AudioFiles.h"
 #include "OwnTypes.h"
@@ -41,9 +42,9 @@ double PreviewPlayer::secondsToNextBeat (const Engine& e, const TempoMap& tempo)
     return kf::largest (0.0, tempo.secondsAt (next) - now);
 }
 
-std::unique_ptr<AudioBuffer<float>> PreviewPlayer::render (const library::Item& item, bool sync, double songBpm, double rate)
+std::unique_ptr<kf::audio::Buffer<float>> PreviewPlayer::render (const library::Item& item, bool sync, double songBpm, double rate)
 {
-    auto out = std::make_unique<AudioBuffer<float>>();
+    auto out = std::make_unique<kf::audio::Buffer<float>>();
     const kf::File file (item.path);
     if (item.kind == library::Kind::Midi)
     {
@@ -61,18 +62,18 @@ std::unique_ptr<AudioBuffer<float>> PreviewPlayer::render (const library::Item& 
         for (auto* ev : all) if (ev->message.isNoteOnOrOff()) lastFrame = kf::largest (lastFrame, ev->message.getTimeStamp() * perTick);
         const int frames = (int) kf::smallest (longest * rate, lastFrame + rate);   // a second to ring out
         if (frames <= 0) return nullptr;
-        OwnProcessor synth (std::make_unique<KalibreSynth>());   // as the engine holds it
+        DeviceInstance synth (std::make_unique<KalibreSynth>());   // as the engine holds it
         const int block = 512;
         synth.setPlayConfigDetails (0, 2, rate, block);
         synth.prepareToPlay (rate, block);
         out->setSize (2, frames);
         out->clear();
-        AudioBuffer<float> chunk (2, block);
+        kf::audio::Buffer<float> chunk (2, block);
         int next = 0;
         for (int done = 0; done < frames; done += block)
         {
             const int n = kf::smallest (block, frames - done);
-            MidiBuffer midi;
+            kf::midi::Buffer midi;
             for (; next < all.getNumEvents(); ++next)
             {
                 const auto& m = all.getEventPointer (next)->message;
@@ -81,8 +82,8 @@ std::unique_ptr<AudioBuffer<float>> PreviewPlayer::render (const library::Item& 
                 if (m.isNoteOnOrOff() || m.isController() || m.isPitchWheel())
                     midi.addEvent (m.getRawData(), m.getRawDataSize(), kf::limit (0, n - 1, frame - done));
             }
-            if (done + n >= frames) midi.addEvent (MidiMessage::allNotesOff (1), 0);
-            AudioBuffer<float> view (chunk.getArrayOfWritePointers(), 2, n);
+            if (done + n >= frames) midi.addEvent (kf::midi::Message::allNotesOff (1), 0);
+            kf::audio::Buffer<float> view (chunk.getArrayOfWritePointers(), 2, n);
             view.clear();
             synth.processBlock (view, midi);
             for (int c = 0; c < 2; ++c) out->copyFrom (c, done, view, c, 0, n);
@@ -94,7 +95,7 @@ std::unique_ptr<AudioBuffer<float>> PreviewPlayer::render (const library::Item& 
     if (! r || r->sampleRate <= 0) return nullptr;
     const int fileFrames = (int) kf::smallest<int64> (r->lengthInSamples, (int64) (longest * r->sampleRate));
     if (fileFrames <= 0) return nullptr;
-    AudioBuffer<float> raw (2, fileFrames);
+    kf::audio::Buffer<float> raw (2, fileFrames);
     audiofile::read (*r, raw, 0, fileFrames, 0, true, r->numChannels > 1);
     if (r->numChannels == 1) raw.copyFrom (1, 0, raw, 0, 0, fileFrames);
 
@@ -146,7 +147,7 @@ void PreviewPlayer::play (const library::Item& item, bool sync, double songBpm)
     pool.addJob ([this, item, sync, songBpm, rate, id, alivePtr]
     {
         auto buffer = render (item, sync, songBpm, rate);
-        MessageManager::callAsync ([this, buffer = std::shared_ptr<AudioBuffer<float>> (std::move (buffer)), id, sync, rate, alivePtr]
+        MessageManager::callAsync ([this, buffer = std::shared_ptr<kf::audio::Buffer<float>> (std::move (buffer)), id, sync, rate, alivePtr]
         {
             if (! *alivePtr || id != requested.load()) return;   // gone, or another was asked for since
             auto s = std::make_unique<Sound>();
@@ -169,7 +170,7 @@ void PreviewPlayer::remake (const library::Item& item, bool sync, double songBpm
     pool.addJob ([this, item, sync, songBpm, rate, id, alivePtr]
     {
         auto buffer = render (item, sync, songBpm, rate);
-        MessageManager::callAsync ([this, buffer = std::shared_ptr<AudioBuffer<float>> (std::move (buffer)), id, alivePtr]
+        MessageManager::callAsync ([this, buffer = std::shared_ptr<kf::audio::Buffer<float>> (std::move (buffer)), id, alivePtr]
         {
             if (! *alivePtr || id != requested.load()) return;
             // How far through it is now, while the new one was being made.

@@ -234,7 +234,7 @@ TEST ("drums: right-clicking a pad's name opens its menu, as right-clicking the 
     {
         PluginManager plugins;
         OwnProcessor d (std::make_unique<DrumMachine> (plugins));   // as the engine holds it
-        std::unique_ptr<AudioProcessorEditor> ed (d.createEditor());
+        std::unique_ptr<juce::Component> ed (testing::makeWindow (d));
         ed->setSize (1100, 400);
         ed->addToDesktop (0);
         ed->setVisible (true);
@@ -263,7 +263,6 @@ TEST ("drums: right-clicking a pad's name opens its menu, as right-clicking the 
             uikf::dismissMenus();
             MessageManager::getInstance()->runDispatchLoopUntil (50);
         }
-        d.editorBeingDeleted (ed.get());
     }
     LookAndFeel::setDefaultLookAndFeel (nullptr);
 }
@@ -332,7 +331,7 @@ TEST ("drum pads: in a short lower zone every one of the sixteen pads shown is w
         testing::Made inst = testing::create (plugins, drumPadsRef(), 48000, 512, error);
         CHECK (inst != nullptr);
         if (! inst) return;
-        std::unique_ptr<AudioProcessorEditor> ed (inst->createEditorIfNeeded());
+        std::unique_ptr<juce::Component> ed (testing::makeWindow (*inst));
         ed->setSize (1120, 220);
         int tiles = 0;
         for (auto* ch : ed->getChildren())
@@ -343,7 +342,6 @@ TEST ("drum pads: in a short lower zone every one of the sixteen pads shown is w
                 CHECK (ed->getLocalBounds().contains (ch->getBounds()));
             }
         CHECK (tiles >= 16);
-        inst->editorBeingDeleted (ed.get());
     }
     LookAndFeel::setDefaultLookAndFeel (nullptr);
 }
@@ -430,7 +428,7 @@ TEST ("sampler: in a short lower zone it lays itself out, its knobs in one row, 
         testing::Made inst = testing::create (plugins, samplerRef(), 48000, 512, error);
         CHECK (inst != nullptr);
         if (! inst) return;
-        std::unique_ptr<AudioProcessorEditor> ed (inst->createEditorIfNeeded());
+        std::unique_ptr<juce::Component> ed (testing::makeWindow (*inst));
         // As short as the rack gives it in a short zone: it takes the size, not shown smaller.
         ed->setSize (900, 170);
         CHECK_EQ (ed->getHeight(), 170);
@@ -457,7 +455,6 @@ TEST ("sampler: in a short lower zone it lays itself out, its knobs in one row, 
             for (auto* l : labels)
                 CHECK (! ed->getLocalArea (l->getParentComponent(), l->getBounds()).intersects (kb));
         }
-        inst->editorBeingDeleted (ed.get());
     }
     LookAndFeel::setDefaultLookAndFeel (nullptr);
 }
@@ -472,7 +469,7 @@ TEST ("sampler: an Off/On knob (Loop) switches with a short drag, not two hundre
         testing::Made inst = testing::create (plugins, samplerRef(), 48000, 512, error);
         CHECK (inst != nullptr);
         if (! inst) return;
-        std::unique_ptr<AudioProcessorEditor> ed (inst->createEditorIfNeeded());
+        std::unique_ptr<juce::Component> ed (testing::makeWindow (*inst));
         ed->setSize (1000, 300);
         theme::Slider* loop = nullptr;
         std::function<void (Component&)> find = [&] (Component& in)
@@ -486,7 +483,6 @@ TEST ("sampler: an Off/On knob (Loop) switches with a short drag, not two hundre
         find (*ed);
         CHECK (loop != nullptr);
         if (loop) CHECK (loop->getMouseDragSensitivity() <= 60);
-        inst->editorBeingDeleted (ed.get());
     }
     LookAndFeel::setDefaultLookAndFeel (nullptr);
 }
@@ -916,7 +912,7 @@ TEST ("ReaImGui tools: a script's window not on screen runs no frames, so tools 
         if (inst)
         {
             inst->prepareToPlay (48000, 512);
-            std::unique_ptr<AudioProcessorEditor> ed (inst->createEditorIfNeeded());
+            std::unique_ptr<juce::Component> ed (testing::makeWindow (*inst));
             CHECK (ed != nullptr);
             const int first = luaToolFrames (*inst);       // the one that learns its size
             MessageManager::getInstance()->runDispatchLoopUntil (300);
@@ -930,7 +926,6 @@ TEST ("ReaImGui tools: a script's window not on screen runs no frames, so tools 
             CHECK (ed->isShowing());
             CHECK (luaToolFrames (*inst) > first);          // shown: it draws
             host.removeChildComponent (ed.get());
-            inst->editorBeingDeleted (ed.get());
             ed.reset();
             inst->releaseResources();
         }

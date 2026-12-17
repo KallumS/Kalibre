@@ -1,4 +1,6 @@
 #include "Maths.h"
+#include "DevicePanel.h"
+#include "DeviceInstance.h"
 #include "Gain.h"
 #include "Denormals.h"
 #include "ClipLauncherDevice.h"
@@ -19,12 +21,12 @@ std::function<void (const kf::String&, bool)> ClipLauncherProcessor::say;
 
 PluginRef clipLauncherRef() { return launcher::deviceRef(); }
 
-AudioProcessorEditor* makeClipLauncherEditor (AudioProcessor&, ClipLauncherProcessor&);   // ClipLauncherEditor.cpp
+DevicePanel* makeClipLauncherEditor (DeviceInstance&, ClipLauncherProcessor&);   // ClipLauncherEditor.cpp
 
 ClipLauncherProcessor::ClipLauncherProcessor()
 {
     // Its panel, by kind (OwnProcessor asks for it), once.
-    static const bool panel = (OwnProcessor::setPanel<ClipLauncherProcessor> ([] (OwnProcessor& held, ClipLauncherProcessor& p) { return makeClipLauncherEditor (held, p); }), true);
+    static const bool panel = (DeviceInstance::setPanel<ClipLauncherProcessor> ([] (DeviceInstance& held, ClipLauncherProcessor& p) { return makeClipLauncherEditor (held, p); }), true);
     (void) panel;
     for (auto& s : sum) s.assign (8192, 0.0);
     post();
@@ -47,7 +49,7 @@ void ClipLauncherProcessor::perform (const kf::String& label, std::function<void
 }
 
 //==============================================================================
-std::shared_ptr<const AudioBuffer<float>> ClipLauncherProcessor::readSound (const kf::String& path, double rate, kf::String& error,
+std::shared_ptr<const kf::audio::Buffer<float>> ClipLauncherProcessor::readSound (const kf::String& path, double rate, kf::String& error,
                                                                              double* sourceSeconds, double maxSeconds)
 {
     const kf::File file (path);
@@ -59,10 +61,10 @@ std::shared_ptr<const AudioBuffer<float>> ClipLauncherProcessor::readSound (cons
         return nullptr;
     }
     if (sourceSeconds) *sourceSeconds = (double) r->lengthInSamples / r->sampleRate;
-    AudioBuffer<float> raw (2, (int) r->lengthInSamples);
+    kf::audio::Buffer<float> raw (2, (int) r->lengthInSamples);
     audiofile::read (*r, raw, 0, raw.getNumSamples(), 0, true, true);
     if (r->numChannels == 1) raw.copyFrom (1, 0, raw, 0, 0, raw.getNumSamples());
-    auto out = std::make_shared<AudioBuffer<float>>();
+    auto out = std::make_shared<kf::audio::Buffer<float>>();
     if (std::abs (r->sampleRate - rate) < 0.5) *out = std::move (raw);
     else
     {

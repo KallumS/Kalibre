@@ -191,7 +191,7 @@ int main (int argc, char** argv)
         {
             // A vocal recorded three times round the loop, to show takes and comping.
             const auto wav = kf::File::getSpecialLocation (kf::File::tempDirectory).getChildFile ("kalibre-render-vocal.wav");
-            AudioBuffer<float> b (2, 48000 * 16);
+            kf::audio::Buffer<float> b (2, 48000 * 16);
             for (int i = 0; i < b.getNumSamples(); ++i)
             {
                 const float env = 0.5f + 0.5f * std::sin ((float) i / 48000.0f * 3.1f);
@@ -728,7 +728,7 @@ int main (int argc, char** argv)
             {
                 const auto f = sounds.getChildFile (name);
                 f.getParentDirectory().createDirectory();
-                AudioBuffer<float> b (2, (int) (seconds * 48000));
+                kf::audio::Buffer<float> b (2, (int) (seconds * 48000));
                 for (int i = 0; i < b.getNumSamples(); ++i) { const float v = fn (i / 48000.0); b.setSample (0, i, v); b.setSample (1, i, v); }
                 if (auto w = audiofile::writer ("wav", f, 48000, 2, 24))
                     audiofile::write (*w, b, 0, b.getNumSamples());
@@ -1295,7 +1295,7 @@ int main (int argc, char** argv)
                 {
                     const auto f = folder.getChildFile (name + ".wav");
                     if (f.existsAsFile()) return f.getFullPathName().toStdString();
-                    AudioBuffer<float> b (2, (int) (48000 * seconds));
+                    kf::audio::Buffer<float> b (2, (int) (48000 * seconds));
                     for (int i = 0; i < b.getNumSamples(); ++i)
                         for (int ch = 0; ch < 2; ++ch) b.setSample (ch, i, 0.2f * (float) std::sin (i * 0.05));
                     if (auto w = audiofile::writer ("wav", f, 48000, 2, 24))
@@ -1412,7 +1412,7 @@ int main (int argc, char** argv)
                 MessageManager::getInstance()->runDispatchLoopUntil (100);
                 const auto loopFile = kf::File::getSpecialLocation (kf::File::tempDirectory).getChildFile ("kalibre-render-break.wav");
                 {
-                    AudioBuffer<float> b (2, 96000);
+                    kf::audio::Buffer<float> b (2, 96000);
                     kf::Random rnd (3);
                     const double pi = kf::pi<double>;
                     for (int i = 0; i < b.getNumSamples(); ++i)
@@ -1457,7 +1457,7 @@ int main (int argc, char** argv)
                         if (names[i][0] == 0) continue;
                         const auto f = kf::File::getSpecialLocation (kf::File::tempDirectory).getChildFile ("kalibre-render-drums").getChildFile (kf::String (names[i]) + ".wav");
                         f.getParentDirectory().createDirectory();
-                        AudioBuffer<float> b (2, 9600);
+                        kf::audio::Buffer<float> b (2, 9600);
                         for (int n = 0; n < b.getNumSamples(); ++n)
                             for (int ch = 0; ch < 2; ++ch) b.setSample (ch, n, (float) (0.5 * std::sin (n * 0.05 * (i + 1)) * std::exp (-n / 2000.0)));
                         f.deleteFile();
@@ -1502,7 +1502,7 @@ int main (int argc, char** argv)
                     {
                         const auto f = kf::File::getSpecialLocation (kf::File::tempDirectory).getChildFile ("kalibre-render-pads").getChildFile (kf::String (name) + ".wav");
                         f.getParentDirectory().createDirectory();
-                        AudioBuffer<float> b (2, 4800);
+                        kf::audio::Buffer<float> b (2, 4800);
                         for (int i = 0; i < b.getNumSamples(); ++i)
                             for (int ch = 0; ch < 2; ++ch) b.setSample (ch, i, (float) (0.5 * std::sin (i * 0.04 * (++n % 7 + 1)) * std::exp (-i / 1500.0)));
                         f.deleteFile();

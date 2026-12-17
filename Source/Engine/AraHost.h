@@ -34,8 +34,11 @@
 #include <string>
 #include <vector>
 
+namespace kf::plugins { class Plugin; }
+
 namespace kal
 {
+class DeviceInstance;
 
 // What an ARA document holds for one track, worked out from the song: plain
 // data, so the same document can be made in a plug-in's helper (0192, layer 7).
@@ -90,15 +93,23 @@ private:
 
 bool araAvailable();
 
-// Starts ARA with a plug-in that offers it. `archive` restores its edits;
+// Starts ARA with a device whose plug-in offers it. `archive` restores its edits;
 // `onReady` is called on the message thread when the document exists. The plug-in
 // is joined to it while stopped (`whilePluginStopped`, if it's playing), as ARA asks.
-// A plug-in apart (PluginApart) gets its session in its helper (0192, layer 7).
+// A plug-in apart (PluginApart) gets its session in its helper (0192, layer 7); one
+// Kalibre hosts itself, from its own ARA factory (0199 layer 7, piece 5c, step 5).
+std::unique_ptr<AraSession> startAra (DeviceInstance&, const std::string& archive, std::function<void()> onReady,
+                                      WhilePluginStopped whilePluginStopped = {});
+// JUCE's hosting's plug-in, for the tests comparing it with Kalibre's (JUCE's face for a
+// device is taken to its device).
 std::unique_ptr<AraSession> startAra (juce::AudioPluginInstance&, const std::string& archive, std::function<void()> onReady,
                                       WhilePluginStopped whilePluginStopped = {});
 
 // The session in the plug-in's own process (the helper's, or Kalibre's): what startAra
-// gives a plug-in that isn't apart.
+// gives a plug-in that isn't apart. Kalibre's own hosting's plug-in, or JUCE's (a
+// plug-in apart's helper hosts through JUCE until part 4, and the tests comparing).
+std::unique_ptr<AraSession> startAraHere (kf::plugins::Plugin&, const std::string& archive, std::function<void()> onReady,
+                                          WhilePluginStopped whilePluginStopped = {});
 std::unique_ptr<AraSession> startAraHere (juce::AudioPluginInstance&, const std::string& archive, std::function<void()> onReady,
                                           WhilePluginStopped whilePluginStopped = {});
 

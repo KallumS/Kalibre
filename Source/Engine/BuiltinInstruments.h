@@ -21,6 +21,7 @@
 
 #pragma once
 
+#include "AudioBuffer.h"
 #include "Locks.h"
 #include "DeviceInstance.h"
 #include "Envelope.h"
@@ -193,7 +194,7 @@ public:
     bool loadInTune (const kf::File&, kf::String& error);
     int heardNote (const kf::File&) const;
     kf::File file() const { return sampleFile; }
-    const juce::AudioBuffer<float>& sample() const { return data; }
+    const kf::audio::Buffer<float>& sample() const { return data; }
     std::function<void()> onLoaded;
 
     // The waveform clicked (0117): the sample heard from there, as it is, to its end.
@@ -232,7 +233,7 @@ private:
     std::atomic<int> auditionAsked { 0 };
     int auditionSeen = 0;
     void renderPreview (kf::audio::Buffer<float>&, float gain);
-    juce::AudioBuffer<float> data;
+    kf::audio::Buffer<float> data;
     std::vector<audiotools::HitCandidate> candidates;   // every hit at the highest sensitivity, made on load
     // The slice `index` at the sensitivity chosen: [from, to). False when there's no such slice. No allocation.
     bool sliceBounds (int index, double start, double end, double& from, double& to) const;

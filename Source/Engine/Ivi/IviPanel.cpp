@@ -3,6 +3,8 @@
 // line by line where it can be; JUCE's MidiKeyboardComponent's geometry and
 // mouse handling where the original leaned on it.
 #include "Maths.h"
+#include "DevicePanel.h"
+#include "DeviceInstance.h"
 #include "IviPanel.h"
 #include "Articulations.h"
 #include "Folders.h"
@@ -1983,10 +1985,10 @@ void IviPanel::filesDropped (const std::vector<kf::String>& files, kf::draw::Poi
 
 namespace
 {
-class IviEditor : public juce::AudioProcessorEditor
+class IviEditor : public DevicePanel
 {
 public:
-    IviEditor (OwnProcessor& held, IviDevice& d) : AudioProcessorEditor (held), panel (d)
+    IviEditor (DeviceInstance& held, IviDevice& d) : DevicePanel (held), panel (d)
     {
         addAndMakeVisible (panel);
         setResizable (true, false);   // by the window's edges, as it was in Kalibre (no grip of its own)
@@ -2012,7 +2014,7 @@ private:
 };
 } // namespace
 
-juce::AudioProcessorEditor* makeIviEditor (OwnProcessor& held, IviDevice& d)
+DevicePanel* makeIviEditor (DeviceInstance& held, IviDevice& d)
 {
     return new IviEditor (held, d);
 }

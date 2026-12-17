@@ -1,4 +1,6 @@
 #include "Locks.h"
+#include "DevicePanel.h"
+#include "DeviceInstance.h"
 #include "MidiMessage.h"
 #include "Denormals.h"
 #include "Maths.h"
@@ -36,13 +38,13 @@ std::function<void (DrumMachine&, const kf::String&, std::function<void()>)> Dru
 std::function<const library::Index*()> DrumMachine::sounds;
 std::function<void (const kf::String&, bool)> DrumMachine::say;
 
-juce::AudioProcessorEditor* makeDrumMachineEditor (juce::AudioProcessor&, DrumMachine&);   // DrumMachineEditor.cpp
+DevicePanel* makeDrumMachineEditor (DeviceInstance&, DrumMachine&);   // DrumMachineEditor.cpp
 
 DrumMachine::DrumMachine (PluginManager& pm)
     : plugins (pm), current (drumkit::standard())
 {
     // Its panel, by kind (OwnProcessor asks for it), once.
-    static const bool panel = (OwnProcessor::setPanel<DrumMachine> ([] (OwnProcessor& held, DrumMachine& p) { return makeDrumMachineEditor (held, p); }), true);
+    static const bool panel = (DeviceInstance::setPanel<DrumMachine> ([] (DeviceInstance& held, DrumMachine& p) { return makeDrumMachineEditor (held, p); }), true);
     (void) panel;
 }
 
@@ -68,16 +70,16 @@ void DrumMachine::perform (const kf::String& label, std::function<void()> change
 }
 
 //==============================================================================
-std::shared_ptr<const AudioBuffer<float>> readDrumSound (const std::string& path, double rate, kf::String& error)
+std::shared_ptr<const kf::audio::Buffer<float>> readDrumSound (const std::string& path, double rate, kf::String& error)
 {
     if (path.empty()) return nullptr;
     auto r = audiofile::open (kf::File (kf::String (path)));
     if (! r || r->sampleRate <= 0) { error = kf::File (kf::String (path)).getFileName() + " isn't an audio file Kalibre can read."; return nullptr; }
     if (r->lengthInSamples > (int64) r->sampleRate * 30) { error = kf::File (kf::String (path)).getFileName() + " is longer than 30 seconds: a drum is a short sound."; return nullptr; }
-    AudioBuffer<float> raw (2, (int) r->lengthInSamples);
+    kf::audio::Buffer<float> raw (2, (int) r->lengthInSamples);
     audiofile::read (*r, raw, 0, raw.getNumSamples(), 0, true, true);
     if (r->numChannels == 1) raw.copyFrom (1, 0, raw, 0, 0, raw.getNumSamples());
-    auto out = std::make_shared<AudioBuffer<float>>();
+    auto out = std::make_shared<kf::audio::Buffer<float>>();
     if (std::abs (r->sampleRate - rate) < 0.5)
         *out = std::move (raw);
     else
@@ -355,7 +357,7 @@ void DrumMachine::processBlock (kf::audio::Buffer<float>& audio, kf::midi::Buffe
     {
         auto& p = pads[(size_t) i];
         p.midi.clear();
-        if (p.offIn >= 0 && p.offIn < n && p.heldNote >= 0) { p.midi.addEvent (MidiMessage::noteOff (1, p.heldNote), p.offIn); p.heldNote = -1; p.offIn = -1; }
+        if (p.offIn >= 0 && p.offIn < n && p.heldNote >= 0) { p.midi.addEvent (kf::midi::Message::noteOff (1, p.heldNote), p.offIn); p.heldNote = -1; p.offIn = -1; }
         else if (p.offIn >= n) p.offIn -= n;
     }
     for (int t = 0; t < triggerCount; ++t)
@@ -365,7 +367,7 @@ void DrumMachine::processBlock (kf::audio::Buffer<float>& audio, kf::midi::Buffe
         const auto& pad = current.pads[(size_t) tr.pad];
         if (tr.off)
         {
-            if (p.heldNote >= 0 && p.offIn < 0) { p.midi.addEvent (MidiMessage::noteOff (1, p.heldNote), tr.at); p.heldNote = -1; }
+            if (p.heldNote >= 0 && p.offIn < 0) { p.midi.addEvent (kf::midi::Message::noteOff (1, p.heldNote), tr.at); p.heldNote = -1; }
             continue;
         }
         // A choke group: the others in it stop here.
@@ -374,15 +376,15 @@ void DrumMachine::processBlock (kf::audio::Buffer<float>& audio, kf::midi::Buffe
                 if (j != tr.pad && current.pads[(size_t) j].choke == pad.choke)
                 {
                     auto& o = pads[(size_t) j];
-                    if (o.heldNote >= 0) { o.midi.addEvent (MidiMessage::noteOff (1, o.heldNote), tr.at); o.heldNote = -1; o.offIn = -1; }
+                    if (o.heldNote >= 0) { o.midi.addEvent (kf::midi::Message::noteOff (1, o.heldNote), tr.at); o.heldNote = -1; o.offIn = -1; }
                 }
-        if (p.heldNote >= 0) p.midi.addEvent (MidiMessage::noteOff (1, p.heldNote), tr.at);
+        if (p.heldNote >= 0) p.midi.addEvent (kf::midi::Message::noteOff (1, p.heldNote), tr.at);
         p.heldNote = pad.pluginNote;
-        p.midi.addEvent (MidiMessage::noteOn (1, pad.pluginNote, (uint8) kf::limit (1, 127, tr.velocity)), tr.at);
+        p.midi.addEvent (kf::midi::Message::noteOn (1, pad.pluginNote, (uint8) kf::limit (1, 127, tr.velocity)), tr.at);
         if (tr.gate >= 0)
         {
             const int off = tr.at + tr.gate;
-            if (off < n) { p.midi.addEvent (MidiMessage::noteOff (1, pad.pluginNote), off); p.heldNote = -1; p.offIn = -1; }
+            if (off < n) { p.midi.addEvent (kf::midi::Message::noteOff (1, pad.pluginNote), off); p.heldNote = -1; p.offIn = -1; }
             else p.offIn = off - n;
         }
         else p.offIn = -1;   // played in: its own note-off ends it
@@ -412,9 +414,9 @@ void DrumMachine::processBlock (kf::audio::Buffer<float>& audio, kf::midi::Buffe
         if (! p.plugin || n > scratch.getNumSamples()) continue;
         const auto& pad = current.pads[(size_t) i];
         const int channels = kf::smallest (scratch.getNumChannels(), kf::largest (2, p.plugin->getTotalNumInputChannels(), p.plugin->getTotalNumOutputChannels()));
-        AudioBuffer<float> view (scratch.getArrayOfWritePointers(), channels, n);
+        kf::audio::Buffer<float> view (scratch.getArrayOfWritePointers(), channels, n);
         view.clear();
-        p.plugin->juceFace().processBlock (view, p.midi);
+        p.plugin->processBlock (view, p.midi);
         if (pad.mute) continue;
         const float g = kf::audio::decibelsToGain ((float) pad.volumeDb);
         const float angle = (float) ((pad.pan + 1.0) * kf::pi<double> / 4.0);

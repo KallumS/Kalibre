@@ -132,7 +132,10 @@ file, the envelope and the sound helpers as kf's), and piece 5b's devices
 chosen card kept in Audio.xml; `KALIBRE_JUCE_DEVICES` gone), and on 17
 December piece 5c's steps 1 to 4 (every device Kalibre's own
 `DeviceInstance`; the graph holds them and is no longer JUCE's, JUCE's
-answers kept as files in `Tests/App/References/graph/`);
+answers kept as files in `Tests/App/References/graph/`) and step 5's
+parts 1 to 3 (the app's sound in Kalibre's own buffers; every device's
+window Kalibre's own `kal::DevicePanel`, proved against JUCE's editor, the
+rack's strip for a device now `RackPanel`; ARA started from the device);
 the session record's "Left, in order" says what's next.
 Build 890's Mac menu bar held only the Kalibre menu (fixed, ee5b3ca; a
 fixed app of 890's code is in `../Kalibre-890-menus`, removed once the

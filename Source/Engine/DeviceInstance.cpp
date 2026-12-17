@@ -1,5 +1,7 @@
 #include "DeviceInstance.h"
 #include "OwnProcessor.h"
+#include "DevicePanel.h"
+#include "PluginViewEditor.h"
 
 #include <algorithm>
 #include <cstdlib>
@@ -61,12 +63,41 @@ DeviceInstance::DeviceInstance (std::unique_ptr<kf::audio::Processor> p) : own (
 bool DeviceInstance::hasEditor() const
 {
     if (plugin != nullptr) return plugin->hasWindow();
-    return OwnProcessor::hasPanel (*own);
+    return hasPanel (*own);
 }
 
-juce::AudioProcessorEditor* DeviceInstance::getActiveEditor() const
+std::map<std::type_index, std::function<DevicePanel* (DeviceInstance&)>>& DeviceInstance::panels()
 {
-    return face != nullptr ? face->getActiveEditor() : nullptr;
+    static std::map<std::type_index, std::function<DevicePanel* (DeviceInstance&)>> all;
+    return all;
+}
+
+DevicePanel* DeviceInstance::createEditor()
+{
+    auto found = panels().find (std::type_index (typeid (*own)));
+    // A plug-in's own window: a view the system embeds (0199 layer 4); or, for a kind with a
+    // panel of its own (a plug-in apart: its helper's window over it), that.
+    if (plugin != nullptr)
+    {
+        if (! plugin->hasWindow()) return nullptr;
+        if (found != panels().end()) return found->second (*this);
+        auto v = plugin->openView();
+        return v != nullptr ? new PluginViewEditor (*this, std::move (v)) : nullptr;
+    }
+    return found != panels().end() ? found->second (*this) : nullptr;
+}
+
+DevicePanel* DeviceInstance::createEditorAndMakeActive()
+{
+    // As JUCE's AudioProcessor::createEditorAndMakeActive: none while one's open.
+    if (activePanel != nullptr) return nullptr;
+    activePanel = createEditor();
+    return activePanel;
+}
+
+void DeviceInstance::panelGone (DevicePanel* p) noexcept
+{
+    if (activePanel == p) activePanel = nullptr;
 }
 
 juce::AudioPluginInstance& DeviceInstance::juceFace()
@@ -317,7 +348,9 @@ void DeviceInstance::parameterGestureChanged (int index, bool starting)
 //==============================================================================
 void DeviceInstance::prepareToPlay (double sampleRate, int blockSize)
 {
-    setRateAndBufferSizeDetails (sampleRate, blockSize);
+    // Its rate isn't set by this, as JUCE's processor's isn't: whoever plays it sets it first
+    // (the graph's node, TimedPlugin, as JUCE's graph did), and a plug-in's window told the
+    // rate hears that (0199 layer 7, piece 5c, step 5).
     tellBuses();
     own->prepareToPlay (sampleRate, blockSize);
 }

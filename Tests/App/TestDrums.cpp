@@ -367,7 +367,7 @@ TEST ("drums: Random Samples gives each pad a sound of its kind from the Sounds 
             ix.items[it.path] = it;
         }
         c.soundsIndex = [&ix] { return &ix; };
-        std::unique_ptr<AudioProcessorEditor> ed (dynamic_cast<OwnProcessor&> (*engine.instance (dev)).createEditor());
+        std::unique_ptr<juce::Component> ed (testing::makeWindow (*engine.instance (dev)));
         ed->setSize (1100, 400);
         auto* fill = buttonNamed (*ed, "Random Samples");
         CHECK (fill != nullptr);
@@ -480,7 +480,7 @@ TEST ("sampler: Random Sample loads any sound from the Sounds folders, a new one
             CHECK (s != nullptr);
             return s != nullptr;
         };
-        std::unique_ptr<AudioProcessorEditor> ed (dynamic_cast<OwnProcessor&> (*engine.instance (dev)).createEditor());   // as the engine holds it
+        std::unique_ptr<juce::Component> ed (testing::makeWindow (*engine.instance (dev)));   // as the engine holds it
         ed->setSize (1000, 300);
         auto* random = buttonNamed (*ed, "Random Sample");
         CHECK (random != nullptr);
@@ -597,7 +597,7 @@ TEST ("built-in instruments: their knob panels draw the same every time: the gro
         for (auto ref : { synthRef(), samplerRef(), tromboleseRef() })
         {
             testing::Made inst = makeInstrument (ref);
-            std::unique_ptr<AudioProcessorEditor> ed (inst->createEditorIfNeeded());
+            std::unique_ptr<juce::Component> ed (testing::makeWindow (*inst));
             ed->setSize (1000, 300);
             const auto first = ed->createComponentSnapshot (ed->getLocalBounds());
             const auto second = ed->createComponentSnapshot (ed->getLocalBounds());
@@ -609,7 +609,6 @@ TEST ("built-in instruments: their knob panels draw the same every time: the gro
             if (differing > 0) std::printf ("    %s: %d pixels moved between drawings\n", ref.name.c_str(), differing);
             CHECK_EQ (differing, 0);
             ignoreUnused (second);
-            inst->editorBeingDeleted (ed.get());   // as a host does
         }
     }
     LookAndFeel::setDefaultLookAndFeel (nullptr);
@@ -622,7 +621,7 @@ TEST ("drums: every pad can be reached in a short panel: the rows scroll (found 
     {
         PluginManager plugins;
         OwnProcessor d (std::make_unique<DrumMachine> (plugins));   // as the engine holds it
-        std::unique_ptr<AudioProcessorEditor> ed (d.createEditor());
+        std::unique_ptr<juce::Component> ed (testing::makeWindow (d));
         ed->setSize (1100, 200);   // shorter than eight rows
         theme::Viewport* view = nullptr;   // Kalibre's own (0197 layer 4)
         std::function<void (Component&)> find = [&] (Component& in) { for (auto* ch : in.getChildren()) { if (auto* v = uikf::viewIn<theme::Viewport> (ch)) view = v; else find (*ch); } };
@@ -634,7 +633,6 @@ TEST ("drums: every pad can be reached in a short panel: the rows scroll (found 
         CHECK (list->getHeight() > view->getHeight());     // more than shows: it scrolls
         CHECK (view->getVerticalScrollBar().isVisible());
         CHECK (ed->getLocalBounds().contains (uikf::componentOf (*view)->getBounds()));
-        d.editorBeingDeleted (ed.get());
     }
     LookAndFeel::setDefaultLookAndFeel (nullptr);
 }

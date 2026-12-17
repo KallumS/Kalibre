@@ -2,6 +2,7 @@
 #include "Clock.h"
 #include "Maths.h"
 #include "SyncDevices.h"
+#include "MidiMessage.h"
 #include "Messages.h"
 
 #include "NetworkMidi.h"
@@ -89,7 +90,7 @@ void SyncDevices::block (const Clock& c, const TempoMap& tempo, double heardAtMs
     auto sendPosition = [&] (int at, double seconds)
     {
         const int spp = sync::songPosition (ppqAt (seconds));
-        scratch.addEvent (MidiMessage::songPositionPointer (spp), at);
+        scratch.addEvent (kf::midi::Message::songPositionPointer (spp), at);
         if (settings.sendMtc)
         {
             const auto ff = sync::fullFrame (seconds, settings.mtcRate);
@@ -111,12 +112,12 @@ void SyncDevices::block (const Clock& c, const TempoMap& tempo, double heardAtMs
     }
     if (c.playing && (! wasPlaying || c.jumped))
     {
-        if (wasPlaying) scratch.addEvent (MidiMessage::midiStop(), 0);
+        if (wasPlaying) scratch.addEvent (kf::midi::Message::midiStop(), 0);
         sendPosition (0, c.start);
-        scratch.addEvent (c.start <= 0.0001 ? MidiMessage::midiStart() : MidiMessage::midiContinue(), 0);
+        scratch.addEvent (c.start <= 0.0001 ? kf::midi::Message::midiStart() : kf::midi::Message::midiContinue(), 0);
     }
     else if (! c.playing && wasPlaying)
-        scratch.addEvent (MidiMessage::midiStop(), 0);
+        scratch.addEvent (kf::midi::Message::midiStop(), 0);
 
     if (c.playing)
     {
@@ -130,7 +131,7 @@ void SyncDevices::block (const Clock& c, const TempoMap& tempo, double heardAtMs
                 {
                     const double ppq = (double) (pulses.first + k) / sync::pulsesPerQuarter;
                     const double at = tempo.secondsAt ((Tick) std::llround (ppq * PPQ)) - from;
-                    scratch.addEvent (MidiMessage::midiClock(), offset + kf::limit (0, c.samples - 1, (int) (at * rate)));
+                    scratch.addEvent (kf::midi::Message::midiClock(), offset + kf::limit (0, c.samples - 1, (int) (at * rate)));
                 }
             }
             if (settings.sendMtc)
@@ -140,7 +141,7 @@ void SyncDevices::block (const Clock& c, const TempoMap& tempo, double heardAtMs
                 while (sync::quarterFrameTime (nextQuarterFrame, settings.mtcRate) < to)
                 {
                     const double at = sync::quarterFrameTime (nextQuarterFrame, settings.mtcRate) - from;
-                    scratch.addEvent (MidiMessage::quarterFrame ((nextQuarterFrame % 8), sync::quarterFrame (nextQuarterFrame, settings.mtcRate) & 15),
+                    scratch.addEvent (kf::midi::Message::quarterFrame ((nextQuarterFrame % 8), sync::quarterFrame (nextQuarterFrame, settings.mtcRate) & 15),
                                       offset + kf::limit (0, c.samples - 1, (int) (at * rate)));
                     ++nextQuarterFrame;
                 }
@@ -150,9 +151,9 @@ void SyncDevices::block (const Clock& c, const TempoMap& tempo, double heardAtMs
         {
             stretch (c.start, c.start + c.wrapAt / rate, 0);
             // Round the loop: stop, the new position, carry on.
-            scratch.addEvent (MidiMessage::midiStop(), c.wrapAt);
+            scratch.addEvent (kf::midi::Message::midiStop(), c.wrapAt);
             sendPosition (c.wrapAt, c.wrapTo);
-            scratch.addEvent (MidiMessage::midiContinue(), c.wrapAt);
+            scratch.addEvent (kf::midi::Message::midiContinue(), c.wrapAt);
             stretch (c.wrapTo, c.wrapTo + (c.samples - c.wrapAt) / rate, c.wrapAt);
         }
         else
@@ -167,7 +168,7 @@ void SyncDevices::send (double heardAtMs, double rate)
     if (scratch.isEmpty()) return;
     for (auto& out : outputs) out->sendBlockOfMessages (scratch, heardAtMs, rate);
     if (toNetwork)
-        for (const auto m : scratch) networkmidi::sendAt (m.getMessage(), heardAtMs + 1000.0 * m.samplePosition / rate);
+        for (const auto m : scratch) networkmidi::sendAt (juce::MidiMessage (m.data, m.numBytes), heardAtMs + 1000.0 * m.samplePosition / rate);
 }
 
 //==============================================================================

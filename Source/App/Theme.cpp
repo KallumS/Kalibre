@@ -8,6 +8,7 @@
 #include "UiJuce.h"
 #include "PluginClip.h"
 #include "PluginWindow.h"
+#include "Editors.h"
 #include "Window.h"
 #if KF_MAC
  #include "WindowMac.h"
@@ -1387,7 +1388,7 @@ struct PluginsAside : public juce::ModalComponentManager::Callback
             if (! child->isVisible()) continue;
             // A plug-in's window, or what shows one in the rack (decision 0058:
             // on the Mac that holds it in a native view of its own, outside this tree).
-            if (dynamic_cast<juce::AudioProcessorEditor*> (child) != nullptr || dynamic_cast<PluginClip*> (child) != nullptr)
+            if (editors::isDeviceWindow (child) || dynamic_cast<PluginClip*> (child) != nullptr)
             {
                 child->setVisible (false);
                 hidden.emplace_back (child);
@@ -1407,7 +1408,7 @@ struct PluginsAside : public juce::ModalComponentManager::Callback
             {
                 hideIn (f->component);
                 auto* c = &f->component;
-                if (c->isVisible() && (dynamic_cast<juce::AudioProcessorEditor*> (c) != nullptr || dynamic_cast<PluginClip*> (c) != nullptr))
+                if (c->isVisible() && (editors::isDeviceWindow (c) || dynamic_cast<PluginClip*> (c) != nullptr))
                 {
                     c->setVisible (false);
                     hidden.emplace_back (c);
@@ -1424,7 +1425,7 @@ struct PluginsAside : public juce::ModalComponentManager::Callback
         auto& desktop = juce::Desktop::getInstance();
         for (int i = 0; i < desktop.getNumComponents(); ++i)
             if (auto* w = dynamic_cast<juce::DocumentWindow*> (desktop.getComponent (i)))
-                if (w->isVisible() && dynamic_cast<juce::AudioProcessorEditor*> (w->getContentComponent()) != nullptr)
+                if (w->isVisible() && editors::isDeviceWindow (w->getContentComponent()))
                 {
                     w->setVisible (false);
                     hidden.emplace_back (w);

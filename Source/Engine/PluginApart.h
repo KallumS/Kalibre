@@ -36,6 +36,8 @@
 #pragma once
 
 #include "Apart.h"
+#include "DevicePanel.h"
+#include "DeviceInstance.h"
 #include "Messages.h"
 #include "Model.h"
 #include "OwnTypes.h"
@@ -58,10 +60,10 @@ class AraSession;
 // The stand-in's editor (layer 3). The rack says where in it the plug-in is
 // shown, cut to `area` and shrunk to fit (0058); elsewhere (a window of its
 // own) it's shown where the editor is, as it is.
-class PluginApartEditor : public juce::AudioProcessorEditor
+class PluginApartEditor : public DevicePanel
 {
 public:
-    using juce::AudioProcessorEditor::AudioProcessorEditor;
+    using DevicePanel::DevicePanel;
     virtual void showIn (juce::Component* area, juce::Point<int> offset, float scale) = 0;
     // A picture of the plug-in's window as its helper shows it (Kalibre can't read another
     // program's window from the screen): for the browser's pictures (0138). Null if it can't.
@@ -151,7 +153,7 @@ public:
     std::vector<std::uint8_t> getState() const override;
     void setState (const std::uint8_t*, std::size_t) override;
     // The editor its holder shows: the plug-in's size, the helper's window over it (layer 3).
-    juce::AudioProcessorEditor* createEditor (juce::AudioProcessor& holder);
+    DevicePanel* createEditor (DeviceInstance& holder);
 
     // A control call: `op` with `in`, its answer in `out`. False, with the reason in `out`, if it failed.
     bool control (uint32_t op, const std::string& in, std::string& out, int64_t timeoutMicros = 30'000'000);

@@ -16,6 +16,7 @@
 
 #pragma once
 
+#include "AudioBuffer.h"
 #include "Model.h"
 #include "Parameter.h"
 #include "Processor.h"
@@ -30,7 +31,7 @@ struct HardwareBus
 {
     const float* const* inputs = nullptr;
     int numInputs = 0;
-    juce::AudioBuffer<float> sends;   // what inserts send, by output channel
+    kf::audio::Buffer<float> sends;   // what inserts send, by output channel
     int numOutputs = 0;
     int samples = 0;
     bool live = false;                // false while rendering: inserts pass through

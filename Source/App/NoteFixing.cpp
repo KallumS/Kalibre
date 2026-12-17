@@ -117,7 +117,7 @@ bool Controller::fixNoteTimingsAndVolume (Id clipId, const NoteFixOptions& o)
         if (auto r = audiofile::open (render); r)
         {
             rate = r->sampleRate;
-            AudioBuffer<float> b ((int) r->numChannels, (int) r->lengthInSamples);
+            kf::audio::Buffer<float> b ((int) r->numChannels, (int) r->lengthInSamples);
             audiofile::read (*r, b, 0, b.getNumSamples(), 0, true, true);
             mono.resize ((size_t) b.getNumSamples());
             for (int i = 0; i < b.getNumSamples(); ++i)

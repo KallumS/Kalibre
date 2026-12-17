@@ -1,4 +1,6 @@
 #include "Locks.h"
+#include "DevicePanel.h"
+#include "DeviceInstance.h"
 #include "MidiMessage.h"
 #include "Maths.h"
 #include "NoteSplitter.h"
@@ -243,7 +245,7 @@ public:
     }
 
 private:
-    juce::AudioBuffer<float> copy;   // made before playing, not each block as before
+    kf::audio::Buffer<float> copy;   // made before playing, not each block as before
 };
 } // namespace
 
@@ -402,13 +404,13 @@ kf::String MorphProcessor::Corner::name() const
     return "Empty";
 }
 
-AudioProcessorEditor* makeMorphEditor (OwnProcessor&, MorphProcessor&);   // below
+DevicePanel* makeMorphEditor (DeviceInstance&, MorphProcessor&);   // below
 
 MorphProcessor::MorphProcessor (PluginManager& pm)
     : plugins (pm)
 {
     // Its panel, by kind (OwnProcessor asks for it), once.
-    static const bool panel = (OwnProcessor::setPanel<MorphProcessor> ([] (OwnProcessor& held, MorphProcessor& p) { return makeMorphEditor (held, p); }), true);
+    static const bool panel = (DeviceInstance::setPanel<MorphProcessor> ([] (DeviceInstance& held, MorphProcessor& p) { return makeMorphEditor (held, p); }), true);
     (void) panel;
     auto px = std::make_unique<MorphParameter> ("x", "X", 0.0f);
     auto py = std::make_unique<MorphParameter> ("y", "Y", 1.0f);
@@ -503,7 +505,7 @@ bool MorphProcessor::loadSample (int c, const kf::File& f, kf::String& error)
     auto reader = audiofile::open (f);
     if (! reader) { error = "That file isn't audio Kalibre can read."; return false; }
     const auto frames = (int) kf::smallest<int64> (reader->lengthInSamples, (int64) (reader->sampleRate * 60));
-    AudioBuffer<float> buf (2, frames);
+    kf::audio::Buffer<float> buf (2, frames);
     audiofile::read (*reader, buf, 0, frames, 0, true, true);
     closeCornerWindow (c);
     {
@@ -553,7 +555,6 @@ void MorphProcessor::prepareToPlay (double sr, int bs)
     scratch.setSize (2, bs);
     sum.setSize (2, bs);
     scratchMidi.ensureSize (2048);
-    juceMidi.ensureSize (2048);
     for (auto& c : corners)
         if (c.plugin)
         {
@@ -569,7 +570,7 @@ void MorphProcessor::releaseResources()
     for (auto& c : corners) if (c.plugin) c.plugin->releaseResources();
 }
 
-void MorphProcessor::renderSamples (AudioBuffer<float>& out, const MidiBuffer& midi, const std::array<float, 4>& w)
+void MorphProcessor::renderSamples (kf::audio::Buffer<float>& out, const kf::midi::Buffer& midi, const std::array<float, 4>& w)
 {
     const int n = out.getNumSamples();
     int sampleIndex = 0;
@@ -601,7 +602,7 @@ void MorphProcessor::renderSamples (AudioBuffer<float>& out, const MidiBuffer& m
     for (const auto m : midi)
     {
         renderTo (kf::limit (0, n, m.samplePosition));
-        const auto msg = m.getMessage();
+        const kf::midi::Message msg (m.data, m.numBytes, m.samplePosition);
         if (msg.isNoteOn())
         {
             for (int c = 0; c < 4; ++c)
@@ -630,13 +631,9 @@ void MorphProcessor::renderSamples (AudioBuffer<float>& out, const MidiBuffer& m
     renderTo (n);
 }
 
-void MorphProcessor::processBlock (kf::audio::Buffer<float>& audio, kf::midi::Buffer& kfMidi)
+void MorphProcessor::processBlock (kf::audio::Buffer<float>& audio, kf::midi::Buffer& midi)
 {
-    // JUCE's buffers over the very samples and the same MIDI (its corners' plug-ins are JUCE's still).
-    AudioBuffer<float> buffer (audio.getArrayOfWritePointers(), audio.getNumChannels(), audio.getNumSamples());
-    MidiBuffer& midi = juceMidi;
-    midi.clear();
-    for (const auto m : kfMidi) midi.addEvent (m.data, m.numBytes, m.samplePosition);
+    auto& buffer = audio;
     const int n = buffer.getNumSamples();
     const kf::ScopedTryLock tl (cornerLock);
     if (! tl.isLocked() || n > scratch.getNumSamples()) { buffer.clear(); return; }
@@ -655,7 +652,7 @@ void MorphProcessor::processBlock (kf::audio::Buffer<float>& audio, kf::midi::Bu
         for (int ch = 0; ch < 2; ++ch) scratch.copyFrom (ch, 0, buffer, kf::smallest (ch, buffer.getNumChannels() - 1), 0, n);
         scratchMidi.clear();
         scratchMidi.addEvents (midi, 0, n, 0);
-        corner.plugin->juceFace().processBlock (scratch, scratchMidi);
+        corner.plugin->processBlock (scratch, scratchMidi);
 
         // Held back by the difference to the slowest corner.
         const int hold = latency - corner.plugin->getLatencySamples();
@@ -678,7 +675,6 @@ void MorphProcessor::processBlock (kf::audio::Buffer<float>& audio, kf::midi::Bu
         for (int ch = 0; ch < buffer.getNumChannels(); ++ch) buffer.copyFrom (ch, 0, sum, kf::smallest (ch, 1), 0, n);
     // With no corners at all, the sound passes through.
     midi.clear();
-    kfMidi.clear();
 }
 
 std::vector<std::uint8_t> MorphProcessor::getState() const
@@ -840,11 +836,11 @@ public:
     bool dragging = false;
 };
 
-class MorphEditor : public AudioProcessorEditor
+class MorphEditor : public DevicePanel
 {
 public:
     // `held` is the Morph as JUCE holds it (OwnProcessor), `p` the Morph itself.
-    MorphEditor (OwnProcessor& held, MorphProcessor& p) : AudioProcessorEditor (held), proc (p), pad (p)
+    MorphEditor (DeviceInstance& held, MorphProcessor& p) : DevicePanel (held), proc (p), pad (p)
     {
         addAndMakeVisible (pad);
         for (int c = 0; c < 4; ++c)
@@ -935,6 +931,6 @@ public:
 };
 } // namespace
 
-AudioProcessorEditor* makeMorphEditor (OwnProcessor& held, MorphProcessor& p) { return new MorphEditor (held, p); }
+DevicePanel* makeMorphEditor (DeviceInstance& held, MorphProcessor& p) { return new MorphEditor (held, p); }
 
 } // namespace kal

@@ -13,6 +13,8 @@
 
 #include "Clock.h"
 #include "DeviceInstance.h"
+#include "DevicePanel.h"
+#include "OwnProcessor.h"
 #include <juce_audio_processors/juce_audio_processors.h>
 #include "Messages.h"
 
@@ -21,19 +23,51 @@
 namespace kal::editors
 {
 
-// Closes a plug-in's window: the plug-in is told first.
+// Closes a device's window: its device hears it's going (the panel tells it, as JUCE's
+// editorBeingDeleted did).
+inline void close (DevicePanel* e) { delete e; }
+struct Closer { void operator() (DevicePanel* e) const { close (e); } };
+using Owned = std::unique_ptr<DevicePanel, Closer>;
+
+// A device with no window of its own: JUCE's generic list of its controls (made on JUCE's
+// view of it), in a panel of Kalibre's own, until JUCE's view goes (0199 layer 7, piece
+// 5c, step 5, part 4). Resizable, at the size JUCE's gives itself.
+class GenericPanel final : public DevicePanel
+{
+public:
+    explicit GenericPanel (DeviceInstance& d)
+        : DevicePanel (d), inner (std::make_unique<juce::GenericAudioProcessorEditor> (d.juceFace()))
+    {
+        setOpaque (true);
+        addAndMakeVisible (*inner);
+        setResizable (true, false);
+        setSize (inner->getWidth(), inner->getHeight());
+    }
+    void resized() override { inner->setBounds (getLocalBounds()); }
+private:
+    std::unique_ptr<juce::GenericAudioProcessorEditor> inner;
+};
+
+// A device's window, opened from the device (0199 layer 7, piece 5c, step 5): its own
+// (a plug-in's, or its kind's panel), or a generic one if it has none. A window it still
+// has open somewhere is closed first: a device has one at a time.
+inline DevicePanel* open (DeviceInstance& d)
+{
+    if (auto* old = d.getActiveEditor()) close (old);
+    DevicePanel* e = d.hasEditor() ? d.createEditorAndMakeActive() : nullptr;
+    return e != nullptr ? e : new GenericPanel (d);
+}
+
+// JUCE's hosting's own windows, for the tests that compare Kalibre's with it (until piece 8):
+// the plug-in told first, as JUCE 9 leaves to the host.
 inline void close (juce::AudioProcessorEditor* e)
 {
     if (e == nullptr) return;
     e->processor.editorBeingDeleted (e);
     delete e;
 }
-
-struct Closer { void operator() (juce::AudioProcessorEditor* e) const { close (e); } };
-using Owned = std::unique_ptr<juce::AudioProcessorEditor, Closer>;
-
-// A plug-in's own window, or a generic one if it has none. A window it
-// still has open somewhere is closed first: a plug-in has one at a time.
+struct JuceCloser { void operator() (juce::AudioProcessorEditor* e) const { close (e); } };
+using JuceOwned = std::unique_ptr<juce::AudioProcessorEditor, JuceCloser>;
 inline juce::AudioProcessorEditor* open (juce::AudioProcessor& p)
 {
     if (auto* old = p.getActiveEditor()) close (old);
@@ -41,9 +75,51 @@ inline juce::AudioProcessorEditor* open (juce::AudioProcessor& p)
     return e != nullptr ? e : new juce::GenericAudioProcessorEditor (p);
 }
 
-// A device's window, opened from the device (0199 layer 7, piece 5c): in JUCE's editor
-// on its face until step 5 gives devices windows of Kalibre's own.
-inline juce::AudioProcessorEditor* open (DeviceInstance& d) { return open (d.juceFace()); }
+// Either kind, where a window holds whichever it's given (kal::PluginWindow, the theme's
+// questions stepping plug-ins aside): a device's panel, or JUCE's hosting's editor.
+inline bool isDeviceWindow (const juce::Component* c)
+{
+    return dynamic_cast<const DevicePanel*> (c) != nullptr || dynamic_cast<const juce::AudioProcessorEditor*> (c) != nullptr;
+}
+inline bool isResizable (const juce::Component& c)
+{
+    if (auto* p = dynamic_cast<const DevicePanel*> (&c)) return p->isResizable();
+    if (auto* e = dynamic_cast<const juce::AudioProcessorEditor*> (&c)) return e->isResizable();
+    return false;
+}
+inline juce::ComponentBoundsConstrainer* constrainerOf (juce::Component& c)
+{
+    if (auto* p = dynamic_cast<DevicePanel*> (&c)) return p->getConstrainer();
+    if (auto* e = dynamic_cast<juce::AudioProcessorEditor*> (&c)) return e->getConstrainer();
+    return nullptr;
+}
+inline void close (juce::Component* c)
+{
+    if (auto* p = dynamic_cast<DevicePanel*> (c)) close (p);
+    else if (auto* e = dynamic_cast<juce::AudioProcessorEditor*> (c)) close (e);
+    else delete c;
+}
+struct AnyCloser { void operator() (juce::Component* c) const { close (c); } };
+using AnyOwned = std::unique_ptr<juce::Component, AnyCloser>;
+inline void setScaleFactor (juce::Component& c, float s)
+{
+    if (auto* p = dynamic_cast<DevicePanel*> (&c)) p->setScaleFactor (s);
+    else if (auto* e = dynamic_cast<juce::AudioProcessorEditor*> (&c)) e->setScaleFactor (s);
+}
+
+// JUCE's processor, or JUCE's face for a device of Kalibre's own (a plug-in apart's helper
+// holds one, until part 4): whether it has a window, and opening it. The face opens none
+// itself now: its device's is asked.
+inline bool hasWindow (juce::AudioProcessor& p)
+{
+    if (auto* face = dynamic_cast<OwnProcessor*> (&p)) return face->device().hasEditor();
+    return p.hasEditor();
+}
+inline juce::Component* openAny (juce::AudioProcessor& p)
+{
+    if (auto* face = dynamic_cast<OwnProcessor*> (&p)) return open (face->device());
+    return open (p);
+}
 
 } // namespace kal::editors
 

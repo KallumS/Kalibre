@@ -30,7 +30,6 @@
 #include "Processor.h"
 #include "Plugin.h"
 #include "OwnPlugins.h"
-#include "PluginViewEditor.h"
 
 #include <algorithm>
 #include <memory>
@@ -245,14 +244,6 @@ public:
     // A device of Kalibre's own, as the plug-in list knows it; a hosted plug-in, as it says.
     void fillInPluginDescription (juce::PluginDescription& d) const override { d = toJuce (held->getPluginDescription()); }
 
-    // A panel for each kind of device of Kalibre's own, given by the app.
-    template <typename T>
-    static void setPanel (std::function<juce::AudioProcessorEditor* (OwnProcessor&, T&)> make)
-    {
-        auto& all = panels();
-        if (! make) { all.erase (std::type_index (typeid (T))); return; }
-        all[std::type_index (typeid (T))] = [make] (OwnProcessor& o) { return make (o, static_cast<T&> (o.get())); };
-    }
 
     void prepareToPlay (double rate, int block) override
     {
@@ -339,27 +330,9 @@ public:
     bool acceptsMidi() const override { return own->acceptsMidi(); }
     bool producesMidi() const override { return own->producesMidi(); }
     bool isMidiEffect() const override { return own->isMidiEffect(); }
-    juce::AudioProcessorEditor* createEditor() override
-    {
-        auto found = panels().find (std::type_index (typeid (*own)));
-        // A plug-in's own window: a view the system embeds (0199 layer 4); or, for a kind with a
-        // panel of its own (a plug-in apart: its helper's window over it), that.
-        if (plugin != nullptr)
-        {
-            if (! plugin->hasWindow()) return nullptr;
-            if (found != panels().end()) return found->second (*this);
-            auto v = plugin->openView();
-            return v != nullptr ? new PluginViewEditor (*this, std::move (v)) : nullptr;
-        }
-        return found != panels().end() ? found->second (*this) : nullptr;
-    }
-    bool hasEditor() const override
-    {
-        if (plugin != nullptr) return plugin->hasWindow();
-        return hasPanel (*own);
-    }
-    // Whether the app gave this kind of device a panel.
-    static bool hasPanel (const kf::audio::Processor& p) { return panels().count (std::type_index (typeid (p))) > 0; }
+    // Its window is the device's own (DevicePanel, 0199 layer 7, piece 5c, step 5), not JUCE's.
+    juce::AudioProcessorEditor* createEditor() override { return nullptr; }
+    bool hasEditor() const override { return false; }
     int getNumPrograms() override { return own->getNumPrograms(); }
     int getCurrentProgram() override { return own->getCurrentProgram(); }
     void setCurrentProgram (int i) override { own->setCurrentProgram (i); }
@@ -426,11 +399,6 @@ private:
     kf::midi::Buffer midi;
     int room = 0;
 
-    static std::map<std::type_index, std::function<juce::AudioProcessorEditor* (OwnProcessor&)>>& panels()
-    {
-        static std::map<std::type_index, std::function<juce::AudioProcessorEditor* (OwnProcessor&)>> all;
-        return all;
-    }
 
     // JUCE's play head, as Kalibre's: asked only when the device asks.
     struct Head : kf::audio::PlayHead

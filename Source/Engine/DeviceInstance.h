@@ -30,13 +30,17 @@
 
 #include <atomic>
 #include <functional>
+#include <map>
 #include <memory>
+#include <typeindex>
 #include <vector>
 
-namespace juce { class AudioPluginInstance; class AudioProcessorEditor; }
+namespace juce { class AudioPluginInstance; }
 
 namespace kal
 {
+
+class DevicePanel;
 
 class DeviceInstance : private kf::audio::Parameter::Listener
 {
@@ -54,11 +58,25 @@ public:
     juce::AudioPluginInstance& juceFace();
     juce::AudioPluginInstance* juceFaceIfMade() const noexcept { return face.get(); }
 
-    // Its window (0199 layer 7, piece 5c, step 4, part 3): whether it has one (a plug-in's
-    // own, or the panel Kalibre gives its kind), and the one open, if any. Opened with
-    // editors::open (DeviceInstance&); shown in JUCE's editor until step 5.
+    // Its window, of Kalibre's own (0199 layer 7, piece 5c, step 5): whether it has one (a
+    // plug-in's own, or the panel Kalibre gives its kind), the one open, if any, and making
+    // one, as JUCE's processor makes its editor: none while one's open. Opened with
+    // editors::open (DeviceInstance&).
     bool hasEditor() const;
-    juce::AudioProcessorEditor* getActiveEditor() const;
+    DevicePanel* getActiveEditor() const noexcept { return activePanel; }
+    DevicePanel* createEditorAndMakeActive();
+    DevicePanel* createEditor();   // one made, not made active (JUCE's createEditor)
+    void panelGone (DevicePanel*) noexcept;   // a panel says it's going (JUCE's editorBeingDeleted)
+
+    // The panel each kind of device of Kalibre's own shows, given by the app (null: none).
+    template <typename T>
+    static void setPanel (std::function<DevicePanel* (DeviceInstance&, T&)> make)
+    {
+        auto& all = panels();
+        if (! make) { all.erase (std::type_index (typeid (T))); return; }
+        all[std::type_index (typeid (T))] = [make] (DeviceInstance& d) { return make (d, static_cast<T&> (d.get())); };
+    }
+    static bool hasPanel (const kf::audio::Processor& p) { return panels().count (std::type_index (typeid (p))) > 0; }
 
     //==========================================================================
     // What it is.
@@ -185,6 +203,8 @@ public:
 private:
     std::unique_ptr<kf::audio::Processor> own;
     std::unique_ptr<juce::AudioPluginInstance> face;   // destroyed first, by the destructor
+    DevicePanel* activePanel = nullptr;
+    static std::map<std::type_index, std::function<DevicePanel* (DeviceInstance&)>>& panels();
     kf::plugins::Plugin* plugin = nullptr;
     std::vector<Bus> ins, outs;
     std::vector<Listener*> listeners;

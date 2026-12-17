@@ -36,12 +36,13 @@
     thread for what the plug-in sends its window, this doesn't
     (ProcessorToUi). JUCE's quirks kept are said where they are.
     Built on the Mac and Linux; Kalibre lists LV2 plug-ins on Linux only.
-    No JUCE but the holder (OwnProcessor) and its lock.
+    No JUCE.
 */
 #include "Lv2Host.h"
 #include "BuiltFor.h"   // KF_MAC, KF_WINDOWS, KF_LINUX (0199 layer 7)
 #include "Lv2World.h"
 #include "OwnProcessor.h"
+#include "DevicePanel.h"
 #include "Plugin.h"
 #include "Locks.h"
 #include "Threads.h"
@@ -2393,7 +2394,7 @@ public:
 
     ~Lv2Instance() override;
 
-    juce::AudioProcessor* holder = nullptr;   // the OwnProcessor holding it: its lock, held while a block plays
+    DeviceInstance* holder = nullptr;   // the device holding it: its lock, held while a block plays
 
     kf::plugins::Description describePlugin() const override { return description; }
     kf::String getName() const override { return description.name; }
@@ -2569,15 +2570,11 @@ private:
             else param->endChangeGesture();
         }
     }
-    // Its window closed with it (as the CLAP host's: the holder told, the editor deleted).
+    // Its window closed with it (as the CLAP host's: its device's panel deleted, which tells the device).
     void editorClosing()
     {
         if (holder == nullptr) return;
-        if (auto* e = holder->getActiveEditor())
-        {
-            holder->editorBeingDeleted (e);
-            delete e;
-        }
+        delete holder->getActiveEditor();   // the panel tells its device it's gone
     }
 
     void timerCallback() override
@@ -3307,7 +3304,7 @@ std::unique_ptr<DeviceInstance> create (std::shared_ptr<World> world, const kf::
     if (instance == nullptr) return nullptr;
     auto* made = instance.get();
     auto held = std::make_unique<DeviceInstance> (std::move (instance));
-    made->holder = &held->juceFace();
+    made->holder = held.get();
     return held;
 }
 

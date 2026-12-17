@@ -1,5 +1,7 @@
 // PluginApart: the stand-in (Kalibre's side) and the helper (the plug-in's
 #include "Threads.h"
+#include "DevicePanel.h"
+#include "DeviceInstance.h"
 #include "BuiltFor.h"   // KF_MAC, KF_WINDOWS, KF_LINUX (0199 layer 7)
 #include "OwnTypes.h"
 #include "System.h"
@@ -10,6 +12,7 @@
 // side), in one file so the two never disagree about what they write.
 // See PluginApart.h, PluginApartWire.h and docs/framework/plugins-apart.md (0192).
 #include "PluginApart.h"
+#include "Editors.h"
 #include "Streams.h"
 #include "AraHost.h"
 #include "KontaktLoad.h"
@@ -156,7 +159,7 @@ void writeInfo (kf::OutputStream& o, AudioPluginInstance& p, int parameterCount)
         o.writeBool (q->isOrientationInverted());
         o.writeInt ((int) q->getCategory());
     }
-    o.writeBool (p.hasEditor());
+    o.writeBool (editors::hasWindow (p));   // JUCE's face for a device: the device's answer
 #if ! KF_WINDOWS
     o.writeBool (vst3::isOwn (p) || au::isOwn (p) || lv2::isOwn (p));
 #else
@@ -267,7 +270,7 @@ std::unique_ptr<PluginApart> PluginApart::create (const PluginRef& ref, double s
     // Its holder's panel for it: the plug-in's size, its helper's window over it (layer 3).
     static const bool panel = []
     {
-        OwnProcessor::setPanel<PluginApart> ([] (OwnProcessor& o, PluginApart& p) { return p.createEditor (o); });
+        DeviceInstance::setPanel<PluginApart> ([] (DeviceInstance& o, PluginApart& p) { return p.createEditor (o); });
         return true;
     }();
     (void) panel;
@@ -438,7 +441,7 @@ PluginApart::PluginApart (std::unique_ptr<Lines> l, apart::Helper h, const std::
 
 wire::Window& PluginApart::windowShared() { return wire::soundOf (lines->sound).window; }
 
-AudioProcessorEditor* PluginApart::createEditor (AudioProcessor& holder)
+DevicePanel* PluginApart::createEditor (DeviceInstance& holder)
 {
     if (! windowed || gone.load()) return nullptr;
     std::string nothing, opened;

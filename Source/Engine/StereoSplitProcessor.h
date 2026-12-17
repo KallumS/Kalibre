@@ -27,6 +27,7 @@
 
 #pragma once
 
+#include "AudioBuffer.h"
 #include "Messages.h"
 #include "SplitProcessor.h"
 
@@ -73,11 +74,11 @@ public:
     static float pointHz (int i);
 
 protected:
-    void split (const juce::AudioBuffer<float>&, int n) override;
+    void split (const kf::audio::Buffer<float>&, int n) override;
     int splitLatency() const override { return mode() == Mode::leftMiddleRight ? fftSize : 0; }
     void prepareSplit (double, int) override;
     void resetSplit() override;
-    void listen (const juce::AudioBuffer<float>&, int) override;
+    void listen (const kf::audio::Buffer<float>&, int) override;
     void stateLoaded() override;
 
 private:

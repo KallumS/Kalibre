@@ -14,6 +14,7 @@
 
 #pragma once
 
+#include "MidiBuffer.h"
 #include "Locks.h"
 #include "OwnMidi.h"
 #include "ControlSettings.h"
@@ -66,7 +67,7 @@ private:
     ControlSettings settings;
     bool wasPlaying = false;
     std::int64_t nextQuarterFrame = 0;
-    juce::MidiBuffer scratch;
+    kf::midi::Buffer scratch;
 
     sync::ClockFollower follower;
     sync::MtcReader mtc;

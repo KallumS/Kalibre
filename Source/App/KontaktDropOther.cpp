@@ -7,7 +7,7 @@
 namespace kal::kontakt
 {
 
-bool dropFile (juce::AudioProcessorEditor& editor, const kf::File& file, juce::Point<float> where, kf::String& said)
+bool dropFile (juce::Component& editor, const kf::File& file, juce::Point<float> where, kf::String& said)
 {
     if (auto* apart = dynamic_cast<PluginApartEditor*> (&editor))   // its helper says
     {

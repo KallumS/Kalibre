@@ -168,7 +168,7 @@ Layer 2 gives the views their own kind (`kf::ui`):
   screen reader hears an editable one as a text box, named by its words,
   pressed to open its box (JUCE's `editableText`; a label, else).
 - The device rack (layer 2, `Source/App/DeviceRack.*`): `DeviceRack`, each
-  plug-in's `DevicePanel` and the modulators are views of Kalibre's own,
+  plug-in's `RackPanel` (`DevicePanel` until 17 December, now the name of a device's own window) and the modulators are views of Kalibre's own,
   the rack carried in the lower zone, a drop target for plug-ins from the
   browser; a panel is one too, handing what's dropped on it to the
   plug-in's window (JUCE's `DragAndDropTarget` until stage 6: the words, the

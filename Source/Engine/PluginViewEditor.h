@@ -1,8 +1,8 @@
 /*
     PluginViewEditor - a plug-in Kalibre hosts itself, its own window
-    (kf::plugins::PluginView, 0199 layer 4) as a JUCE editor, for what still
-    takes editors until stage 6 ends (JUCE's graph, editors::open, the rack's
-    zoom).
+    (kf::plugins::PluginView, 0199 layer 4) as the device's panel
+    (DevicePanel, 0199 layer 7, piece 5c, step 5), for the rack, its zoom and
+    the windows.
 
     In a window of Kalibre's own the window holds the plug-in's view straight,
     a view the system embeds (kal::PluginWindow): no JUCE between. Anywhere
@@ -14,9 +14,10 @@
 */
 #pragma once
 
+#include "DevicePanel.h"
 #include "Plugin.h"
 
-#include <juce_audio_processors/juce_audio_processors.h>
+#include <juce_gui_basics/juce_gui_basics.h>
 
 #include <algorithm>
 #include <functional>
@@ -25,12 +26,12 @@
 namespace kal
 {
 
-class PluginViewEditor final : public juce::AudioProcessorEditor, private juce::ComponentMovementWatcher,
+class PluginViewEditor final : public DevicePanel, private juce::ComponentMovementWatcher,
                                private juce::ComponentBoundsConstrainer
 {
 public:
-    PluginViewEditor (juce::AudioProcessor& holder, std::unique_ptr<kf::plugins::PluginView> v)
-        : AudioProcessorEditor (holder), ComponentMovementWatcher (this), view (std::move (v))
+    PluginViewEditor (DeviceInstance& holder, std::unique_ptr<kf::plugins::PluginView> v)
+        : DevicePanel (holder), ComponentMovementWatcher (this), view (std::move (v))
     {
         setOpaque (true);
         setConstrainer (this);
@@ -46,7 +47,6 @@ public:
 
     ~PluginViewEditor() override
     {
-        processor.editorBeingDeleted (this);
         view->onResized = nullptr;
         view.reset();   // the plug-in told its window's gone, while its view is still where it was (0186); then the view
     }
@@ -80,7 +80,7 @@ public:
     }
     void setScaleFactor (float s) override
     {
-        if (! view->setScale (s)) AudioProcessorEditor::setScaleFactor (s);
+        if (! view->setScale (s)) DevicePanel::setScaleFactor (s);
     }
     void mouseWheelMove (const juce::MouseEvent&, const juce::MouseWheelDetails& w) override { view->wheel (w.deltaY); }
     void focusGained (FocusChangeType) override { view->focus (true); }

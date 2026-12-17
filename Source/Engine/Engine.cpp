@@ -912,7 +912,7 @@ void Engine::sync (const Project& project, Id live, const kf::File& folder)
     for (auto it = araSessions.begin(); it != araSessions.end();)
     {
         const auto p = playing.find (it->first);
-        if (p != playing.end() && pluginOf (p->second) == araOwner[it->first]) { ++it; continue; }
+        if (p != playing.end() && deviceInstanceOf (p->second) == araOwner[it->first]) { ++it; continue; }
         // Ended with its plug-in stopped, as ARA asks (its regions leave the plug-in's renderers).
         auto* owner = araOwner[it->first];
         graph.suspendProcessing (true);
@@ -1267,7 +1267,7 @@ void Engine::sync (const Project& project, Id live, const kf::File& folder)
         for (auto& d : t->devices)
         {
             if (! d.active || ! d.useAra || ! wantedDevices.count (d.id)) continue;
-            auto* inst = instance (d.id);
+            auto* inst = deviceInstance (d.id);   // ARA from the device's own plug-in (0199 layer 7, piece 5c, step 5)
             if (! inst) continue;
             // A change ARA asks to be made with the plug-in stopped: joining it, its regions.
             const auto whileStopped = [this, inst] (std::function<void()> change)
@@ -1635,9 +1635,9 @@ bool Engine::render (const Project& project, const kf::File& folder, const kf::F
     // How late the output is: the plan's count (what can be heard), else the graph's.
     int latency = graph.outputLatency();
     if (latency < 0) latency = graph.getLatencySamples();
-    AudioBuffer<float> result (outChannels, capacity);
+    kf::audio::Buffer<float> result (outChannels, capacity);
     result.clear();
-    AudioBuffer<float> buf (outChannels, block);
+    kf::audio::Buffer<float> buf (outChannels, block);
     kf::midi::Buffer midi;
     auto& c = shared.clock;
     // Nothing the last play or export left ringing is carried in (0097).
@@ -1845,7 +1845,7 @@ bool Engine::renderClips (const Project& project, Id trackId, const std::set<Id>
     peak = 0;
     for (int i = 0; i < frames; ++i) peak = std::max ({ peak, std::abs (l[(size_t) i]), std::abs (r[(size_t) i]) });
     const double scale = peak > 0 ? 1.0 / peak : 1.0;
-    AudioBuffer<float> b (2, frames);
+    kf::audio::Buffer<float> b (2, frames);
     for (int i = 0; i < frames; ++i)
     {
         b.setSample (0, i, (float) (l[(size_t) i] * scale));
@@ -1888,7 +1888,7 @@ bool Engine::renderOfflineFx (const Clip& clip, const kf::File& source, const kf
     for (auto& p : chain) { latency += p->getLatencySamples(); tail = kf::largest (tail, p->getTailLengthSeconds()); }
     const int frames = audio->buffer.getNumSamples();
     const int extra = clip.offlineFx.includeTail ? (int) (kf::smallest (tail, 10.0) * rate) : 0;
-    AudioBuffer<float> result (2, frames + extra);
+    kf::audio::Buffer<float> result (2, frames + extra);
     result.clear();
     kf::audio::Buffer<float> buf (2, block);   // Kalibre's own devices, played straight (0199 layer 7, piece 5c)
     kf::midi::Buffer midi;

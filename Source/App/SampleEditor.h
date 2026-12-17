@@ -12,6 +12,7 @@
 
 #pragma once
 
+#include "AudioBuffer.h"
 #include "Messages.h"
 #include "Controller.h"
 #include "Theme.h"
@@ -56,7 +57,7 @@ private:
     Id loadedClip = 0;
     std::string loadedFile;
     double loadedSensitivity = -1;   // the hits marked were found at this (0130)
-    juce::AudioBuffer<float> audio;
+    kf::audio::Buffer<float> audio;
     double rate = 48000;
     std::vector<float> peaks;      // two a pixel column, at the last width
     int peaksWidth = 0;
@@ -71,7 +72,7 @@ private:
     void makeSpectrogram();
     // The chosen range, or the part the clip plays.
     std::pair<int, int> range() const;
-    void run (const kf::String& label, std::function<void (juce::AudioBuffer<float>&, int, int)>);
+    void run (const kf::String& label, std::function<void (kf::audio::Buffer<float>&, int, int)>);
     void changeListenerCallback (kf::ChangeBroadcaster*) override;
     uikf::JuceChildren jucePart { *this };
 };

@@ -1,4 +1,6 @@
 #include "Clock.h"
+#include "DevicePanel.h"
+#include "DeviceInstance.h"
 #include "BuiltFor.h"   // KF_MAC, KF_WINDOWS, KF_LINUX (0199 layer 7)
 #include "Maths.h"
 #include "DeviceRack.h"
@@ -86,10 +88,10 @@ public:
 //==============================================================================
 // Kalibre's own view (0197 layer 2): its buttons its own children; the plug-in's
 // window JUCE's part (a PluginClip in a uikf::Foreign) until stage 6.
-class DevicePanel : public kf::ui::View, public kf::ui::DropTarget, private ComponentListener
+class RackPanel : public kf::ui::View, public kf::ui::DropTarget, private ComponentListener
 {
 public:
-    DevicePanel (Controller& ctrl, Id dev, DeviceRack& r) : c (ctrl), id (dev), rack (r)
+    RackPanel (Controller& ctrl, Id dev, DeviceRack& r) : c (ctrl), id (dev), rack (r)
     {
         for (auto* b : { &power, &bypass, &random, &menu, &ab, &presets, &window, &match }) jucePart.add (*b);
         jucePart.add (camera, false);
@@ -132,7 +134,7 @@ public:
         update();
     }
 
-    ~DevicePanel() override { clip.onHierarchyChanged = nullptr; dropEditor(); }
+    ~RackPanel() override { clip.onHierarchyChanged = nullptr; dropEditor(); }
 
     // Where it is, as JUCE's rectangles, for the layout code that works in them.
     int getX() const { return (int) bounds().x; }
@@ -588,8 +590,7 @@ public:
     float askedScale = 1.0f;  // on Windows, how much smaller a VST3 was asked to draw itself (0129)
     bool isVst3() const
     {
-        auto* p = editor ? dynamic_cast<AudioPluginInstance*> (&editor->processor) : nullptr;
-        return p != nullptr && p->getPluginDescription().pluginFormatName == "VST3";
+        return editor && editorFor != nullptr && editorFor->getPluginDescription().pluginFormatName == "VST3";
     }
     bool laying = false;
 
@@ -879,7 +880,7 @@ public:
                     if (! f.existsAsFile()) return;
                     auto r = audiofile::open (f);
                     if (! r) return;
-                    AudioBuffer<float> buf (1, (int) kf::smallest<int64> (r->lengthInSamples, (int64) r->sampleRate * 30));
+                    kf::audio::Buffer<float> buf (1, (int) kf::smallest<int64> (r->lengthInSamples, (int64) r->sampleRate * 30));
                     audiofile::read (*r, buf, 0, buf.getNumSamples(), 0, true, false);
                     auto table = modulation::tableFromSamples (buf.getReadPointer (0), buf.getNumSamples());
                     c.apply ("Wavetable from Sample", [this, table, f] (Project&) { if (auto* x = mod()) { x->table = table; x->tableFile = f.getFullPathName().toStdString(); } });
@@ -1085,7 +1086,7 @@ DeviceRack::DeviceRack (Controller& ctrl) : c (ctrl)
         uikf::show (pluginmenu::forSlot (c.engine.plugins(), { DeviceRole::AudioFx },
                              [chosen] (const PluginRef& r, DeviceRole) { chosen (r); }));
     };
-    OwnProcessor::setPanel<NoteSplitterProcessor> ([this] (OwnProcessor& held, NoteSplitterProcessor& p) -> AudioProcessorEditor* { return new NoteSplitterEditor (held, p, c); });
+    DeviceInstance::setPanel<NoteSplitterProcessor> ([this] (DeviceInstance& held, NoteSplitterProcessor& p) -> DevicePanel* { return new NoteSplitterEditor (held, p, c); });
     c.addChangeListener (this);
     rebuild();
     startTimerHz (2);
@@ -1177,7 +1178,7 @@ DeviceRack::~DeviceRack()
     MorphProcessor::choosePlugin = nullptr;
     ContainerProcessor::choosePlugin = nullptr;
     SplitProcessor::choosePlugin = nullptr;
-    OwnProcessor::setPanel<NoteSplitterProcessor> (nullptr);
+    DeviceInstance::setPanel<NoteSplitterProcessor> (nullptr);
     c.removeChangeListener (this);
     panels.clear();
 }
@@ -1255,10 +1256,10 @@ void DeviceRack::rebuild()
     kf::String shape;
     // Panels whose plug-in is still here are kept, with their windows: making a
     // plug-in's window again each time another is added left some blank.
-    std::map<Id, std::unique_ptr<DevicePanel>> keep;
+    std::map<Id, std::unique_ptr<RackPanel>> keep;
     while (! panels.isEmpty())
     {
-        std::unique_ptr<DevicePanel> p (panels.removeAndReturn (panels.size() - 1));
+        std::unique_ptr<RackPanel> p (panels.removeAndReturn (panels.size() - 1));
         strip.remove (*p);   // put back below if kept
         keep[p->id] = std::move (p);
     }
@@ -1271,11 +1272,11 @@ void DeviceRack::rebuild()
         shape << (int64) t->id << ":";
         for (auto& d : t->devices)
         {
-            DevicePanel* p = nullptr;
+            RackPanel* p = nullptr;
             if (auto it = keep.find (d.id); it != keep.end()) { p = it->second.release(); keep.erase (it); }
             else
             {
-                p = new DevicePanel (c, d.id, *this);
+                p = new RackPanel (c, d.id, *this);
                 if (sameTrack) fresh = d.id;
             }
             panels.add (p);
@@ -1382,7 +1383,7 @@ kf::ui::View* DeviceRack::panelOf (Id device) const
     return nullptr;
 }
 
-juce::AudioProcessorEditor* DeviceRack::editorOf (Id device) const
+DevicePanel* DeviceRack::editorOf (Id device) const
 {
     for (auto* p : panels) if (p->id == device) return p->editor.get();
     return nullptr;

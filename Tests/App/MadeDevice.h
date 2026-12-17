@@ -10,6 +10,7 @@
 #pragma once
 
 #include "DeviceInstance.h"
+#include "Editors.h"
 #include "OwnProcessor.h"
 #include "PluginManager.h"
 
@@ -56,5 +57,46 @@ inline Made create (PluginManager& pm, const PluginRef& ref, double rate, int bl
     error = juce::String::fromUTF8 (why.toStdString().c_str());
     return made;
 }
+
+// A device's window (0199 layer 7, piece 5c, step 5): its device's own panel when Kalibre
+// made it (JUCE's face for it opens none now), JUCE's editor when JUCE's hosting did, as
+// the tests opened either on the processor before (an API move). Either is a JUCE
+// component, asked whether it resizes through editors::isResizable.
+inline juce::Component* openRaw (juce::AudioProcessor& p)
+{
+    if (auto* face = dynamic_cast<OwnProcessor*> (&p)) return editors::open (face->device());
+    return editors::open (p);
+}
+// Whether it has a window (JUCE's hasEditor): the device's answer, not its face's.
+inline bool hasWindow (juce::AudioProcessor& p)
+{
+    if (auto* face = dynamic_cast<OwnProcessor*> (&p)) return face->device().hasEditor();
+    return p.hasEditor();
+}
+// The one open (JUCE's getActiveEditor), and one made but not made active (createEditor).
+inline juce::Component* activeWindow (juce::AudioProcessor& p)
+{
+    if (auto* face = dynamic_cast<OwnProcessor*> (&p)) return face->device().getActiveEditor();
+    return p.getActiveEditor();
+}
+inline std::unique_ptr<juce::Component> makeWindow (juce::AudioProcessor& p)
+{
+    if (auto* face = dynamic_cast<OwnProcessor*> (&p)) return std::unique_ptr<juce::Component> (face->device().createEditor());
+    return std::unique_ptr<juce::Component> (p.createEditorIfNeeded());
+}
+struct Shown : editors::AnyOwned
+{
+    using editors::AnyOwned::AnyOwned;
+    Shown() = default;
+    bool isResizable() const { return get() != nullptr && editors::isResizable (*get()); }
+    juce::ComponentBoundsConstrainer* getConstrainer() const { return get() != nullptr ? editors::constrainerOf (*get()) : nullptr; }
+};
+inline Shown openWindow (juce::AudioPluginInstance& p) { return Shown (openRaw (p)); }
+// A generic list of controls standing in for a window of its own, Kalibre's or JUCE's.
+inline bool generic (const juce::Component* c)
+{
+    return dynamic_cast<const editors::GenericPanel*> (c) != nullptr || dynamic_cast<const juce::GenericAudioProcessorEditor*> (c) != nullptr;
+}
+inline Shown openWindow (const Made& m) { return openWindow (*m); }
 
 } // namespace kal::testing

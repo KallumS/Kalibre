@@ -119,7 +119,7 @@ struct OwnOutput final : public Output
 {
     md::Output out;
     void sendMessageNow (const MidiMessage& m) override { out.send (m.getRawData(), m.getRawDataSize()); }
-    void sendBlockOfMessages (const MidiBuffer& b, double startMs, double rate) override
+    void sendBlockOfMessages (const kf::midi::Buffer& b, double startMs, double rate) override
     {
         // The same clock as JUCE's, so a time in milliseconds is a time the output holds it to
         // (CoreMIDI itself on the Mac; on Windows and Linux, the output's own thread).

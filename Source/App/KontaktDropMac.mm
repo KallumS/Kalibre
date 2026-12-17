@@ -83,7 +83,7 @@ NSView* innermostTakingFiles (NSView* v)
 }
 } // namespace
 
-bool dropFile (juce::AudioProcessorEditor& editor, const kf::File& file, juce::Point<float> where, kf::String& said)
+bool dropFile (juce::Component& editor, const kf::File& file, juce::Point<float> where, kf::String& said)
 {
     // A plug-in apart (0192): its own view is in its helper, which drops it there, this same way.
     if (auto* apart = dynamic_cast<PluginApartEditor*> (&editor))

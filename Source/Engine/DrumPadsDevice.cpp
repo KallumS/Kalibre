@@ -1,4 +1,6 @@
 #include "Maths.h"
+#include "DevicePanel.h"
+#include "DeviceInstance.h"
 #include "MidiMessage.h"
 #include "Denormals.h"
 #include "DrumPadsDevice.h"
@@ -33,13 +35,13 @@ std::function<void (DrumPadsProcessor&, const kf::String&, std::function<void()>
 std::function<const library::Index*()> DrumPadsProcessor::sounds;
 std::function<void (const kf::String&, bool)> DrumPadsProcessor::say;
 
-AudioProcessorEditor* makeDrumPadsEditor (AudioProcessor&, DrumPadsProcessor&);   // DrumPadsEditor.cpp
+DevicePanel* makeDrumPadsEditor (DeviceInstance&, DrumPadsProcessor&);   // DrumPadsEditor.cpp
 
 DrumPadsProcessor::DrumPadsProcessor (PluginManager& pm)
     : plugins (pm), current (drumpads::standard())
 {
     // Its panel, by kind (OwnProcessor asks for it), once.
-    static const bool panel = (OwnProcessor::setPanel<DrumPadsProcessor> ([] (OwnProcessor& held, DrumPadsProcessor& p) { return makeDrumPadsEditor (held, p); }), true);
+    static const bool panel = (DeviceInstance::setPanel<DrumPadsProcessor> ([] (DeviceInstance& held, DrumPadsProcessor& p) { return makeDrumPadsEditor (held, p); }), true);
     (void) panel;
     for (auto& v : voices) v.midi.ensureSize (2048);
     for (auto& s : sum) s.assign (8192, 0.0);
@@ -272,7 +274,7 @@ void DrumPadsProcessor::choke (const Data& d, int pad, int at)
         if (j == pad || d.choke[(size_t) j] != group) continue;
         auto& o = voices[(size_t) j];
         if (o.pos >= 0 && o.fade < 0) o.fade = fadeLength;
-        if (o.heldNote >= 0) { o.midi.addEvent (MidiMessage::noteOff (1, o.heldNote), at); o.heldNote = -1; o.offIn = -1; }
+        if (o.heldNote >= 0) { o.midi.addEvent (kf::midi::Message::noteOff (1, o.heldNote), at); o.heldNote = -1; o.offIn = -1; }
     }
 }
 
@@ -321,7 +323,7 @@ void DrumPadsProcessor::processBlock (kf::audio::Buffer<float>& audio, kf::midi:
     {
         auto& v = voices[(size_t) i];
         v.midi.clear();
-        if (v.offIn >= 0 && v.offIn < n && v.heldNote >= 0) { v.midi.addEvent (MidiMessage::noteOff (1, v.heldNote), v.offIn); v.heldNote = -1; v.offIn = -1; }
+        if (v.offIn >= 0 && v.offIn < n && v.heldNote >= 0) { v.midi.addEvent (kf::midi::Message::noteOff (1, v.heldNote), v.offIn); v.heldNote = -1; v.offIn = -1; }
         else if (v.offIn >= n) v.offIn -= n;
     }
     // Each hit in turn: the samples played up to it, then the pad started and its choke group stopped.
@@ -332,7 +334,7 @@ void DrumPadsProcessor::processBlock (kf::audio::Buffer<float>& audio, kf::midi:
         auto& v = voices[(size_t) tr.pad];
         if (tr.off)
         {
-            if (v.heldNote >= 0 && v.offIn < 0) { v.midi.addEvent (MidiMessage::noteOff (1, v.heldNote), tr.at); v.heldNote = -1; }
+            if (v.heldNote >= 0 && v.offIn < 0) { v.midi.addEvent (kf::midi::Message::noteOff (1, v.heldNote), tr.at); v.heldNote = -1; }
             continue;
         }
         if (! d->heard[(size_t) tr.pad]) continue;
@@ -343,14 +345,14 @@ void DrumPadsProcessor::processBlock (kf::audio::Buffer<float>& audio, kf::midi:
         if (auto* plug = d->plugins[(size_t) tr.pad].get(); plug != nullptr)
         {
             const int note = d->pluginNote[(size_t) tr.pad];
-            if (v.heldNote >= 0) v.midi.addEvent (MidiMessage::noteOff (1, v.heldNote), tr.at);
+            if (v.heldNote >= 0) v.midi.addEvent (kf::midi::Message::noteOff (1, v.heldNote), tr.at);
             v.heldNote = note;
-            v.midi.addEvent (MidiMessage::noteOn (1, note, (uint8) kf::limit (1, 127, tr.velocity)), tr.at);
+            v.midi.addEvent (kf::midi::Message::noteOn (1, note, (uint8) kf::limit (1, 127, tr.velocity)), tr.at);
             v.offIn = -1;
             if (tr.gate >= 0)
             {
                 const int off = tr.at + tr.gate;
-                if (off < n) { v.midi.addEvent (MidiMessage::noteOff (1, note), off); v.heldNote = -1; }
+                if (off < n) { v.midi.addEvent (kf::midi::Message::noteOff (1, note), off); v.heldNote = -1; }
                 else v.offIn = off - n;
             }
         }
@@ -369,9 +371,9 @@ void DrumPadsProcessor::processBlock (kf::audio::Buffer<float>& audio, kf::midi:
         auto* plug = d->plugins[(size_t) i].get();
         auto& v = voices[(size_t) i];
         const int channels = kf::smallest (scratch.getNumChannels(), kf::largest (2, plug->getTotalNumInputChannels(), plug->getTotalNumOutputChannels()));
-        AudioBuffer<float> view (scratch.getArrayOfWritePointers(), channels, n);
+        kf::audio::Buffer<float> view (scratch.getArrayOfWritePointers(), channels, n);
         view.clear();
-        plug->juceFace().processBlock (view, v.midi);
+        plug->processBlock (view, v.midi);
         if (! d->heard[(size_t) i]) continue;
         const float* l = view.getReadPointer (0);
         const float* r = view.getReadPointer (channels > 1 ? 1 : 0);

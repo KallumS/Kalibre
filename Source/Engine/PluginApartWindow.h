@@ -24,6 +24,8 @@
 #include "BuiltFor.h"   // KF_MAC, KF_WINDOWS, KF_LINUX (0199 layer 7)
 
 #include "PluginApartWire.h"
+#include "DevicePanel.h"
+#include "DeviceInstance.h"
 #include "Streams.h"
 
 #include <juce_audio_processors/juce_audio_processors.h>
@@ -37,7 +39,7 @@ class PluginApart;
 namespace apartwindow
 {
 // Kalibre's side: the stand-in's editor, from the helper's answer to OpenWindow.
-juce::AudioProcessorEditor* makeEditor (juce::AudioProcessor& holder, PluginApart&, wire::Window&, const std::string& opened);
+DevicePanel* makeEditor (DeviceInstance& holder, PluginApart&, wire::Window&, const std::string& opened);
 
 // The helper's side: the plug-in's own window, shown where Kalibre says.
 class Host
@@ -49,7 +51,7 @@ public:
     virtual void resize (int width, int height, kf::OutputStream& answer) = 0; // the size it took
     virtual void scale (float, kf::OutputStream& answer) = 0;
     virtual void picture (kf::OutputStream& answer) = 0;                     // a PNG of it as shown
-    virtual juce::AudioProcessorEditor& shown() = 0;                           // the plug-in's own window
+    virtual juce::Component& shown() = 0;                        // the plug-in's own window
 };
 
 // Each system's own (PluginApartWindowMac.mm on the Mac; PluginApartWindow.cpp elsewhere).

@@ -26,8 +26,7 @@
 #include <memory>
 #include <vector>
 
-namespace juce { class AudioProcessorEditor; }
-namespace kal { class OwnProcessor; }
+namespace kal { class DeviceInstance; class DevicePanel; }
 
 namespace kal::ivi
 {
@@ -387,6 +386,6 @@ private:
 // Its window in Kalibre, until the graph is Kalibre's own: JUCE's editor round
 // the panel, as the original's: resizable, never narrower than the content's
 // least at its Text Size, at first the size it would like (within the screen).
-juce::AudioProcessorEditor* makeIviEditor (OwnProcessor& held, IviDevice&);
+DevicePanel* makeIviEditor (DeviceInstance& held, IviDevice&);
 
 } // namespace kal::ivi

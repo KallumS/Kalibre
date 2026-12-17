@@ -3,6 +3,8 @@
 // window the original's (ThirdParty/InstantVirtualInstrument, which the tests
 // still build to check it against).
 #include "OwnProcessor.h"
+#include "DevicePanel.h"
+#include "DeviceInstance.h"
 #include "Ivi/IviPanel.h"
 #include "Ivi/IviProcessor.h"
 
@@ -11,7 +13,7 @@ namespace kal
 std::unique_ptr<DeviceInstance> makeInstantVirtualInstrument()
 {
     // Its window, by kind (OwnProcessor asks for it), once.
-    static const bool panel = (OwnProcessor::setPanel<ivi::IviDevice> ([] (OwnProcessor& held, ivi::IviDevice& d) { return ivi::makeIviEditor (held, d); }), true);
+    static const bool panel = (DeviceInstance::setPanel<ivi::IviDevice> ([] (DeviceInstance& held, ivi::IviDevice& d) { return ivi::makeIviEditor (held, d); }), true);
     (void) panel;
     return std::make_unique<DeviceInstance> (std::make_unique<ivi::IviDevice>());
 }

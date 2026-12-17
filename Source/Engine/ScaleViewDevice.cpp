@@ -4,6 +4,8 @@
 // (ScaleViewPanel). It passes sound and MIDI through and shows the scale,
 // naming the chord being played.
 #include "ScaleViewDevice.h"
+#include "DevicePanel.h"
+#include "DeviceInstance.h"
 #include "OwnProcessor.h"
 #include "ScaleViewPanel.h"
 #include "UiJuce.h"
@@ -39,10 +41,10 @@ namespace
 // Its window, until the graph is Kalibre's own: JUCE's editor round ScaleView's
 // view, as the original's was: its size kept, twice as wide as tall, 200 by 100
 // to 1600 by 800, a corner to resize it by.
-class ScaleViewEditor : public juce::AudioProcessorEditor
+class ScaleViewEditor : public DevicePanel
 {
 public:
-    ScaleViewEditor (OwnProcessor& held, ScaleViewDevice& d) : AudioProcessorEditor (held), panel (d)
+    ScaleViewEditor (DeviceInstance& held, ScaleViewDevice& d) : DevicePanel (held), panel (d)
     {
         addAndMakeVisible (panel);
         setResizable (true, true);
@@ -94,7 +96,7 @@ bool yesOrNo (const kf::XmlElement& e, const char* name, bool otherwise)
 ScaleViewDevice::ScaleViewDevice() : random (std::random_device{}())
 {
     // Its window, by kind (OwnProcessor asks for it), once.
-    static const bool panel = (OwnProcessor::setPanel<ScaleViewDevice> ([] (OwnProcessor& held, ScaleViewDevice& d) -> juce::AudioProcessorEditor* { return new ScaleViewEditor (held, d); }), true);
+    static const bool panel = (DeviceInstance::setPanel<ScaleViewDevice> ([] (DeviceInstance& held, ScaleViewDevice& d) -> DevicePanel* { return new ScaleViewEditor (held, d); }), true);
     (void) panel;
 }
 

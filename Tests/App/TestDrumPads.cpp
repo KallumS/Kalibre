@@ -1,6 +1,7 @@
 // Drum Pads (decision 0128): 128 pads, a note each; samples and plug-ins;
 // volume, pan, mute, solo and choke groups; its window of sixteen; undo.
 #include "Check.h"
+#include "MadeDevice.h"
 #include "BuiltinInstruments.h"
 #include "Controller.h"
 #include "DrumPadsDevice.h"
@@ -284,7 +285,7 @@ TEST ("drum pads: its window shows sixteen pads, the lowest at the bottom left; 
         auto* d = kfOf<DrumPadsProcessor> (engine.instance (dev));
         CHECK (d != nullptr);
         if (! d) return;
-        std::unique_ptr<AudioProcessorEditor> ed (dynamic_cast<OwnProcessor&> (*engine.instance (dev)).createEditor());
+        std::unique_ptr<juce::Component> ed (testing::makeWindow (*engine.instance (dev)));
         ed->setSize (1120, 300);
         auto tiles = tilesOf (*ed);
         CHECK_EQ (tiles.size(), (size_t) 16);
@@ -334,7 +335,6 @@ TEST ("drum pads: its window shows sixteen pads, the lowest at the bottom left; 
         CHECK_EQ (c.history.size(), steps + 3);
         auto* unsolo = buttonNamed (*ed, "Unsolo All");
         CHECK (unsolo != nullptr && ! unsolo->isEnabled());
-        engine.instance (dev)->editorBeingDeleted (ed.get());
     }
     LookAndFeel::setDefaultLookAndFeel (nullptr);
 }
@@ -365,7 +365,7 @@ TEST ("drum pads: Random Samples gives each of the sixteen pads shown a drum of 
             ix.items[it.path] = it;
         }
         c.soundsIndex = [&ix] { return &ix; };
-        std::unique_ptr<AudioProcessorEditor> ed (dynamic_cast<OwnProcessor&> (*engine.instance (dev)).createEditor());
+        std::unique_ptr<juce::Component> ed (testing::makeWindow (*engine.instance (dev)));
         auto* fill = buttonNamed (*ed, "Random Samples");
         CHECK (fill != nullptr);
         if (! fill) return;
@@ -381,7 +381,6 @@ TEST ("drum pads: Random Samples gives each of the sixteen pads shown a drum of 
         for (auto& p : kit.pads) CHECK (! String (p.sample).contains ("Pad Long"));
         c.undo();
         CHECK (d->kit().pads[36].sample.empty());
-        engine.instance (dev)->editorBeingDeleted (ed.get());
     }
     LookAndFeel::setDefaultLookAndFeel (nullptr);
 }
@@ -405,7 +404,7 @@ TEST ("drum pads: a sound dragged from the browser onto its window in the rack p
         {
             OwnProcessor held (std::make_unique<DrumPadsProcessor> (plugins));   // as the engine holds it
             auto& d = *kfOf<DrumPadsProcessor> (&held);
-            std::unique_ptr<AudioProcessorEditor> ed (held.createEditor());
+            std::unique_ptr<juce::Component> ed (testing::makeWindow (held));
             ed->setSize (1120, 300);
             auto* target = dynamic_cast<DragAndDropTarget*> (ed.get());
             CHECK (target != nullptr);
@@ -423,7 +422,6 @@ TEST ("drum pads: a sound dragged from the browser onto its window in the rack p
                 target->itemDropped (nowhere);
                 CHECK_EQ (drumpads::sounding (d.kit()).size(), (size_t) 1);
             }
-            held.editorBeingDeleted (ed.get());
         }
         // In the rack: its panel hands the drop on.
         uikf::Carried<DeviceRack> rack (c);
@@ -441,14 +439,14 @@ TEST ("drum pads: a sound dragged from the browser onto its window in the rack p
         PluginClip* clip = nullptr;
         std::function<void (Component&)> walk = [&] (Component& comp)
         {
-            if (dynamic_cast<AudioProcessorEditor*> (&comp) != nullptr) return;
+            if (editors::isDeviceWindow (&comp)) return;
             if (auto* pc = dynamic_cast<PluginClip*> (&comp); pc && clip == nullptr) clip = pc;
             if (panel == nullptr && &comp != &rack)
                 if (auto* t2 = dynamic_cast<DragAndDropTarget*> (&comp)) panel = t2;
             for (auto* ch : comp.getChildren()) walk (*ch);
         };
         walk (rack);
-        auto* ed = d != nullptr ? engine.instance (dev)->getActiveEditor() : nullptr;
+        auto* ed = d != nullptr ? testing::activeWindow (*engine.instance (dev)) : nullptr;
         CHECK (panel != nullptr);
         CHECK (clip != nullptr);
         CHECK (ed != nullptr);

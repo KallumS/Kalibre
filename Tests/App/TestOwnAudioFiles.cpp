@@ -42,6 +42,14 @@ struct Made
     bool damaged = false;
 };
 
+// JUCE's buffer as Kalibre's, for Kalibre's writers (0199 layer 7, piece 5c, step 5).
+kf::audio::Buffer<float> asOwn (const AudioBuffer<float>& b)
+{
+    kf::audio::Buffer<float> own (b.getNumChannels(), b.getNumSamples());
+    for (int c = 0; c < b.getNumChannels(); ++c) std::memcpy (own.getWritePointer (c), b.getReadPointer (c), sizeof (float) * (size_t) b.getNumSamples());
+    return own;
+}
+
 AudioBuffer<float> sound (int channels, int frames, double rate, std::mt19937& rng)
 {
     // A tone on each channel at its own pitch, some noise, and the extremes, so
@@ -1119,7 +1127,7 @@ std::vector<Made> writeSystemSet (const File& folder, const std::vector<Made>& s
             r->read (&audio, 0, audio.getNumSamples(), 0, true, true);
             kf::String error;
             const auto mp3 = folder.getChildFile ("mp3-" + stem + ".mp3");
-            if (kal::writeMp3 (mp3, audio, r->sampleRate, kal::Metadata { "Test", "Kalibre", "", "", "", "", 2026, 1 }, 320, error))
+            if (kal::writeMp3 (mp3, asOwn (audio), r->sampleRate, kal::Metadata { "Test", "Kalibre", "", "", "", "", 2026, 1 }, 320, error))
                 made.push_back ({ mp3, m.channels, 16, m.rate, m.frames });
         }
        #if KF_MAC
@@ -1945,7 +1953,7 @@ TEST ("audio files (0195, layer 5): MP3s of every rate, mono and stereo, read th
     {
         const auto f = folder.getChildFile ("export-" + String ((int) rate) + ".mp3");
         kf::String error;
-        if (kal::writeMp3 (f, sound (2, (int) rate, rate, rng), rate, kal::Metadata { "Test", "Kalibre", "", "", "", "", 2026, 1 }, 192, error))
+        if (kal::writeMp3 (f, asOwn (sound (2, (int) rate, rate, rng)), rate, kal::Metadata { "Test", "Kalibre", "", "", "", "", 2026, 1 }, 192, error))
             set.push_back ({ f });
     }
     for (size_t i = 0, n = set.size(); i < n; ++i)
@@ -2274,7 +2282,8 @@ TEST ("audio files (0195, layer 6): Kalibre's way in reads into buffers as JUCE'
             const int num = 1 + (int) (rng() % (uint32) jmax (1, length));
             const int64 start = (int64) (rng() % (uint32) (length + 400)) - 200;
             const int offset = (int) (rng() % 50);
-            AudioBuffer<float> a (channels, offset + num), b (channels, offset + num);
+            AudioBuffer<float> a (channels, offset + num);
+            kf::audio::Buffer<float> b (channels, offset + num);
             for (int c = 0; c < channels; ++c)
                 for (int i = 0; i < offset + num; ++i) { a.setSample (c, i, 3.0f); b.setSample (c, i, 3.0f); }
             const bool okJ = j->read (&a, offset, num, start, left, right);
@@ -2385,7 +2394,7 @@ TEST ("audio files (0195, layer 6): Kalibre's own FLAC writer, its export writer
         bool ourMade = false, theirMade = false;
         {
             auto w = kal::audiofile::writer (format, ourFile, rate, channels, bits, tags);
-            if (w) { ourMade = true; kal::audiofile::write (*w, audio, 0, audio.getNumSamples()); }
+            if (w) { ourMade = true; kal::audiofile::write (*w, asOwn (audio), 0, audio.getNumSamples()); }
         }
         {
             theirFile.deleteFile();
@@ -2409,7 +2418,7 @@ TEST ("audio files (0195, layer 6): Kalibre's own FLAC writer, its export writer
         const auto threaded = folder.getChildFile ("threaded.wav"), direct = folder.getChildFile ("direct.wav");
         {
             auto w = kal::audiofile::floatWav (direct, 48000, 2);
-            kal::audiofile::write (*w, audio, 0, audio.getNumSamples());
+            kal::audiofile::write (*w, asOwn (audio), 0, audio.getNumSamples());
         }
         int refused = 0;
         {

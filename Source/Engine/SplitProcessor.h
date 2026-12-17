@@ -21,6 +21,7 @@
 
 #pragma once
 
+#include "AudioBuffer.h"
 #include "Locks.h"
 #include "DeviceInstance.h"
 #include "Parameter.h"
@@ -64,7 +65,7 @@ public:
         kf::audio::ParameterBool* solo = nullptr;
         kf::audio::ParameterFloat* gainDb = nullptr;
         // The audio thread's.
-        juce::AudioBuffer<float> buffer, held;
+        kf::audio::Buffer<float> buffer, held;
         int heldAt = 0, latency = 0;
         bool hasPlugins() const { for (auto& s : slots) if (s.plugin) return true; return false; }
         int used() const { int n = 0; for (auto& s : slots) n += s.used() ? 1 : 0; return n; }
@@ -116,11 +117,11 @@ protected:
     // A part's On, Solo and Volume, as "<id>on", "<id>solo", "<id>gain", named "<name> On"...
     void addPartParameters (int part, const kf::String& id, const kf::String& name);
     // Fill each part in use's `buffer` (n samples) from the input (left as it is).
-    virtual void split (const juce::AudioBuffer<float>& input, int n) = 0;
+    virtual void split (const kf::audio::Buffer<float>& input, int n) = 0;
     virtual int splitLatency() const { return 0; }
     virtual void prepareSplit (double /*rate*/, int /*block*/) {}   // under the lock
     virtual void resetSplit() {}                                   // under the lock
-    virtual void listen (const juce::AudioBuffer<float>&, int) {}   // the input, for a picture
+    virtual void listen (const kf::audio::Buffer<float>&, int) {}   // the input, for a picture
     virtual void stateLoaded() {}
 
     void updateLatency();
@@ -136,7 +137,7 @@ protected:
 
 private:
     std::array<std::unique_ptr<PluginWindow>, maxParts * perPart> windows;   // Kalibre's own (0197 layer 7)
-    juce::AudioBuffer<float> dry;   // the input held back by the split's delay, for when nothing's done
+    kf::audio::Buffer<float> dry;   // the input held back by the split's delay, for when nothing's done
     int dryAt = 0;
     void prepareSlot (Slot&);
 };
@@ -146,6 +147,6 @@ private:
 // right-click to replace or remove it).
 // `held` is the device as JUCE holds it: the column's buttons and knob turn its stand-ins.
 class OwnProcessor;
-std::unique_ptr<juce::Component> makePartColumn (OwnProcessor& held, SplitProcessor&, int part);
+std::unique_ptr<juce::Component> makePartColumn (DeviceInstance& held, SplitProcessor&, int part);
 
 } // namespace kal

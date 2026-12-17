@@ -1,4 +1,6 @@
 #include "Maths.h"
+#include "DevicePanel.h"
+#include "DeviceInstance.h"
 #include "Gain.h"
 #include "MultibandProcessor.h"
 #include "Dsp.h"
@@ -48,13 +50,13 @@ kf::audio::Range<float> crossoverRange()
 
 } // namespace
 
-AudioProcessorEditor* makeMultibandEditor (OwnProcessor&, MultibandProcessor&);   // below
+DevicePanel* makeMultibandEditor (DeviceInstance&, MultibandProcessor&);   // below
 
 MultibandProcessor::MultibandProcessor (PluginManager& pm)
     : SplitProcessor (pm, "Multiband", "multiband"), dspState (std::make_unique<Dsp>())
 {
     // Its panel, by kind (OwnProcessor asks for it), once.
-    static const bool panel = (OwnProcessor::setPanel<MultibandProcessor> ([] (OwnProcessor& held, MultibandProcessor& p) { return makeMultibandEditor (held, p); }), true);
+    static const bool panel = (DeviceInstance::setPanel<MultibandProcessor> ([] (DeviceInstance& held, MultibandProcessor& p) { return makeMultibandEditor (held, p); }), true);
     (void) panel;
     auto count = std::make_unique<kf::audio::ParameterChoice> ("bands", 1, "Bands", std::vector<kf::String> { "2", "3", "4" }, 1);
     bandCount = count.get();
@@ -144,7 +146,7 @@ void MultibandProcessor::resetSplit()
     for (auto& row : dspState->align) for (auto& f : row) f.reset();
 }
 
-void MultibandProcessor::listen (const AudioBuffer<float>& buffer, int n)
+void MultibandProcessor::listen (const kf::audio::Buffer<float>& buffer, int n)
 {
     // The picture's ring: the input, both sides as one.
     int at = ringAt.load (std::memory_order_relaxed);
@@ -156,7 +158,7 @@ void MultibandProcessor::listen (const AudioBuffer<float>& buffer, int n)
     ringAt.store (at, std::memory_order_release);
 }
 
-void MultibandProcessor::split (const AudioBuffer<float>& buffer, int n)
+void MultibandProcessor::split (const kf::audio::Buffer<float>& buffer, int n)
 {
     // Below and above at each crossover in turn; each band below turned by the
     // crossovers above its own, so they meet in phase again.
@@ -306,11 +308,11 @@ private:
     }
 };
 
-class MultibandEditor : public AudioProcessorEditor
+class MultibandEditor : public DevicePanel
 {
 public:
     // `held` is the Multiband as JUCE holds it (OwnProcessor), `p` the Multiband itself.
-    MultibandEditor (OwnProcessor& held, MultibandProcessor& p) : AudioProcessorEditor (held), proc (p), owner (held), view (p)
+    MultibandEditor (DeviceInstance& held, MultibandProcessor& p) : DevicePanel (held), proc (p), owner (held), view (p)
     {
         for (int n = 2; n <= MultibandProcessor::maxBands; ++n)
         {
@@ -351,13 +353,13 @@ public:
     }
 
     MultibandProcessor& proc;
-    OwnProcessor& owner;
+    DeviceInstance& owner;
     uikf::Carried<SpectrumView> view;   // Kalibre's own view (0197)
     OwnedArray<theme::HouseButton> counts;
     OwnedArray<Component> columns;
 };
 } // namespace
 
-AudioProcessorEditor* makeMultibandEditor (OwnProcessor& held, MultibandProcessor& p) { return new MultibandEditor (held, p); }
+DevicePanel* makeMultibandEditor (DeviceInstance& held, MultibandProcessor& p) { return new MultibandEditor (held, p); }
 
 } // namespace kal

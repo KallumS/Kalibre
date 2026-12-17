@@ -4,7 +4,8 @@
     part's, and the picture taker's (0138). A plug-in Kalibre hosts itself
     is held straight: the view the system draws it in (kf::ui::NativeChild)
     is a child of this window's, nothing of JUCE's between (0199 layer 4).
-    Any other plug-in's window (its AudioProcessorEditor) is held as JUCE's
+    Any other device's window (its DevicePanel, or JUCE's hosting's editor in
+    the tests that compare the two) is held as JUCE's
     part (uikf::Foreign, put in the window's native view by JUCE's embedding);
     the window takes its size as it changes, and resizes it if it's
     resizable, no smaller than it allows. With KALIBRE_JUCE_WINDOWS=on,
@@ -28,8 +29,9 @@ namespace kal
 class PluginWindow : public SettingsWindow, private juce::ComponentListener
 {
 public:
-    // The editor is the window's to close (editors::close: the plug-in told first).
-    PluginWindow (const kf::String& title, juce::AudioProcessorEditor* editor, std::function<void()> closed);
+    // The window is this one's to close (editors::close: the device told first): a device's
+    // panel (DevicePanel), or JUCE's hosting's editor (the tests comparing them, until piece 8).
+    PluginWindow (const kf::String& title, juce::Component* editor, std::function<void()> closed);
     // Shown first, the plug-in's window opened once it's on the screen (a
     // plug-in measures the window it's put in, 0110): the picture taker's,
     // in front, with no close button.
@@ -38,7 +40,7 @@ public:
 
     // The plug-in's window closed, while still in this one; this window empty.
     void empty();
-    juce::AudioProcessorEditor* getContentComponent() const { return content.get(); }   // its plug-in's window
+    juce::Component* getContentComponent() const { return content.get(); }   // its plug-in's window
     void closeButtonPressed();   // as its close button
     // Closed: its plug-in's window goes now, then it's hidden; the window itself a little later (0115).
     static void retire (std::unique_ptr<PluginWindow>, int afterMs = -1);
@@ -50,9 +52,9 @@ public:
     struct Held;   // the view holding the plug-in's window
 
 private:
-    editors::Owned content;
+    editors::AnyOwned content;
     bool placing = false;
-    void hold (juce::AudioProcessorEditor*);
+    void hold (juce::Component*);
     void componentMovedOrResized (juce::Component&, bool moved, bool resized) override;
     void follow (juce::Component&);   // takes its plug-in's window's size
     Held& held();

@@ -1,4 +1,6 @@
 #include "Base64.h"
+#include "DevicePanel.h"
+#include "DeviceInstance.h"
 #include "MidiFile.h"
 #include "Gain.h"
 #include "BuiltFor.h"   // KF_MAC, KF_WINDOWS, KF_LINUX (0199 layer 7)
@@ -47,7 +49,7 @@ Controller::Controller (Engine& e) : engine (e)
     engine.onMessage = [this] (const kf::String& m) { say (m, true); };
     PluginApart::onGone = [this] (PluginApart& p) { pluginStopped (engine.deviceOf (&p), p.getName(), p.whyGone()); };
     insertToolBlock = [this] (AudioPluginInstance& from, const ToolBlock& b) { return placeToolBlock (from, b); };
-    setJsfxExportHandler ([this] (AudioPluginInstance& from, const AudioBuffer<float>& audio, double rate) { printFromDevice (from, audio, rate); });
+    setJsfxExportHandler ([this] (AudioPluginInstance& from, const kf::audio::Buffer<float>& audio, double rate) { printFromDevice (from, audio, rate); });
     engine.cache.onReady = [this] { syncEngine(); sendChangeMessage(); };
     // Kalibre Drums (0105): each edit in its window one undo step; its Random Samples from the Sounds tab.
     DrumMachine::edit = [this] (DrumMachine& dm, const kf::String& label, std::function<void()> change)
@@ -180,7 +182,7 @@ Controller::Controller (Engine& e) : engine (e)
     engine.syncDevices.configure (studio);
     engine.onDevicePluginChanged = [this] { dirty = true; lastSineCheck = 0; };   // and SINE's map looked at soon (0182)
     MorphProcessor::choosePlugin = nullptr;
-    OwnProcessor::setPanel<NoteSplitterProcessor> (nullptr);
+    DeviceInstance::setPanel<NoteSplitterProcessor> (nullptr);
     newProject();
     beginWorkClock();
     reaperScripts = std::make_unique<ReaperScripts> (*this);
@@ -1540,7 +1542,7 @@ void Controller::setKeepActivityLog (bool on)
 // A device's sound printed into the song (Transient Shuffler's Print, 0094):
 // a 32-bit float WAV in the song's Audio folder, as a clip at the cursor on a
 // new track under the device's own, one undo step.
-bool Controller::printFromDevice (AudioPluginInstance& from, const AudioBuffer<float>& audio, double rate)
+bool Controller::printFromDevice (AudioPluginInstance& from, const kf::audio::Buffer<float>& audio, double rate)
 {
     Id track = 0;
     kf::String deviceName;
@@ -1653,7 +1655,7 @@ bool Controller::importFile (const kf::File& original, Id trackId, Tick at, std:
     size_t pieces = 0;
     if (splitAtTransients)
     {
-        AudioBuffer<float> buf;
+        kf::audio::Buffer<float> buf;
         double rate = 0;
         if (readAudio (original, buf, rate))
             for (int s : audiotools::transients (buf.getArrayOfReadPointers(), buf.getNumChannels(), buf.getNumSamples(), rate, sensitivity))
@@ -2156,7 +2158,7 @@ void Controller::bounceInPlace (const std::set<Id>& chosen)
             if (auto r = audiofile::open (out); r)
             {
                 rate = r->sampleRate;
-                AudioBuffer<float> b ((int) r->numChannels, (int) r->lengthInSamples);
+                kf::audio::Buffer<float> b ((int) r->numChannels, (int) r->lengthInSamples);
                 audiofile::read (*r, b, 0, b.getNumSamples(), 0, true, true);
                 int last = 0;
                 for (int i = b.getNumSamples(); --i >= 0;)

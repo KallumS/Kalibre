@@ -109,7 +109,7 @@ void askTransients (Controller& c, const kf::String& title, std::vector<Transien
     for (auto& s : sources)
     {
         const auto file = s.clip != 0 ? [&] { const auto* cl = c.project.clip (s.clip); return cl ? c.fileOf (*cl, false) : kf::File(); }() : s.file;
-        AudioBuffer<float> buf;
+        kf::audio::Buffer<float> buf;
         double rate = 0;
         if (! Controller::readAudio (file, buf, rate) || rate <= 0) continue;
         looked.push_back ({ s.clip, audiotools::hitCandidates (buf.getArrayOfReadPointers(), buf.getNumChannels(), buf.getNumSamples(), rate), rate });

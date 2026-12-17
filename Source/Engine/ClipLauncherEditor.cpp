@@ -2,6 +2,8 @@
 // each column and beside each row, and on each clip. Lit in the accent when
 // on; a line along a playing clip shows where in it the song is.
 #include "Maths.h"
+#include "DevicePanel.h"
+#include "DeviceInstance.h"
 #include "ClipLauncherDevice.h"
 #include "UiJuce.h"
 #include "OwnTypes.h"
@@ -313,11 +315,11 @@ public:
 };
 
 // The device's window: Kalibre's own view, filling it.
-class ClipLauncherEditor : public AudioProcessorEditor
+class ClipLauncherEditor : public DevicePanel
 {
 public:
     // `held` is the launcher as JUCE holds it (OwnProcessor), `p` the launcher itself.
-    ClipLauncherEditor (AudioProcessor& held, ClipLauncherProcessor& p) : AudioProcessorEditor (held), view (p)
+    ClipLauncherEditor (DeviceInstance& held, ClipLauncherProcessor& p) : DevicePanel (held), view (p)
     {
         addAndMakeVisible (view);
         setResizable (true, false);
@@ -332,6 +334,6 @@ public:
 } // namespace
 
 // Its panel, given to OwnProcessor by the launcher (so this file is always linked in).
-AudioProcessorEditor* makeClipLauncherEditor (AudioProcessor& held, ClipLauncherProcessor& p) { return new ClipLauncherEditor (held, p); }
+DevicePanel* makeClipLauncherEditor (DeviceInstance& held, ClipLauncherProcessor& p) { return new ClipLauncherEditor (held, p); }
 
 } // namespace kal

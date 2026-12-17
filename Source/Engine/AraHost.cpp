@@ -99,11 +99,21 @@ void AraSession::update (const Project& project, const Track& track, const kf::F
     apply (layout, whilePluginStopped);
 }
 
+std::unique_ptr<AraSession> startAra (DeviceInstance& device, const std::string& archive, std::function<void()> onReady,
+                                      WhilePluginStopped whilePluginStopped)
+{
+    if (auto* apart = kfOf<PluginApart> (&device))
+        return apart->startAra (archive, std::move (onReady));
+    if (auto* own = device.asPlugin())
+        return startAraHere (*own, archive, std::move (onReady), std::move (whilePluginStopped));
+    return nullptr;   // a device of Kalibre's own: no ARA
+}
+
 std::unique_ptr<AraSession> startAra (AudioPluginInstance& plugin, const std::string& archive, std::function<void()> onReady,
                                       WhilePluginStopped whilePluginStopped)
 {
-    if (auto* apart = kfOf<PluginApart> (&plugin))
-        return apart->startAra (archive, std::move (onReady));
+    if (auto* face = dynamic_cast<OwnProcessor*> (&plugin))
+        return startAra (face->device(), archive, std::move (onReady), std::move (whilePluginStopped));
     return startAraHere (plugin, archive, std::move (onReady), std::move (whilePluginStopped));
 }
 } // namespace kal
@@ -152,16 +162,16 @@ std::shared_ptr<const ARA::ARAFactory> sharedFactory (const ARA::ARAFactory* f)
     return made;
 }
 
-// The factory, from whichever hosting holds it.
-void araFactoryOf (AudioPluginInstance& plugin, std::function<void (ARAFactoryWrapper)> then)
+// The factory, from whichever hosting holds it: Kalibre's own (its plug-in), or JUCE's.
+void araFactoryOf (kf::plugins::Plugin* own, AudioPluginInstance* hosted, std::function<void (ARAFactoryWrapper)> then)
 {
-    if (auto* own = ownPlugin (plugin))
+    if (own != nullptr)
     {
         const auto* f = static_cast<const ARA::ARAFactory*> (own->araFactory());
         then (f != nullptr ? ARAFactoryWrapper (sharedFactory (f)) : ARAFactoryWrapper {});
         return;
     }
-    createARAFactoryAsync (plugin, std::move (then));
+    createARAFactoryAsync (*hosted, std::move (then));
 }
 //==============================================================================
 // What the musical context answers: tempo and bar signatures.
@@ -336,11 +346,11 @@ struct Playback final : public ARA::Host::PlaybackControllerInterface
 class Session final : public AraSession, private kf::Timer
 {
 public:
-    Session (AudioPluginInstance& p, const std::string& archiveText, std::function<void()> ready, WhilePluginStopped stopped)
-        : plugin (p), onReady (std::move (ready))
+    Session (kf::plugins::Plugin* o, AudioPluginInstance* p, const std::string& archiveText, std::function<void()> ready, WhilePluginStopped stopped)
+        : own (o), hosted (p), onReady (std::move (ready))
     {
         if (! archiveText.empty()) { std::string bytes; if (kf::base64::blockFromText (kf::String (archiveText), bytes)) pendingArchive = std::move (bytes); }
-        araFactoryOf (plugin, [this, alive = std::weak_ptr<int> (token), stopped = std::move (stopped)] (ARAFactoryWrapper factory)
+        araFactoryOf (own, hosted, [this, alive = std::weak_ptr<int> (token), stopped = std::move (stopped)] (ARAFactoryWrapper factory)
         {
             if (alive.expired() || factory.get() == nullptr) return;
             const char* archiveId = factory.get()->documentArchiveID;
@@ -355,10 +365,10 @@ public:
                 const auto roles = ARA::kARAPlaybackRendererRole | ARA::kARAEditorRendererRole | ARA::kARAEditorViewRole;
                 auto extension = [&]
                 {
-                    if (auto* own = ownPlugin (plugin))
+                    if (own != nullptr)
                         return ARAHostModel::PlugInExtensionInstance { static_cast<const ARA::ARAPlugInExtensionInstance*> (
                             own->joinAraDocument (document->getDocumentController().getRef(), roles, roles)) };
-                    return document->bindDocumentToPluginInstance (plugin, roles, roles);
+                    return document->bindDocumentToPluginInstance (*hosted, roles, roles);
                 }();
                 playbackRenderer = extension.getPlaybackRendererInterface();
                 editorRenderer = extension.getEditorRendererInterface();
@@ -480,7 +490,8 @@ private:
         if (document) document->getDocumentController().notifyModelUpdates();
     }
 
-    AudioPluginInstance& plugin;
+    kf::plugins::Plugin* own = nullptr;       // Kalibre's own hosting's plug-in
+    AudioPluginInstance* hosted = nullptr;    // or JUCE's
     std::function<void()> onReady;
     std::atomic<int> news { 0 };
     std::shared_ptr<int> token = std::make_shared<int> (0);
@@ -497,13 +508,22 @@ private:
 };
 } // namespace
 
+std::unique_ptr<AraSession> startAraHere (kf::plugins::Plugin& plugin, const std::string& archive, std::function<void()> onReady,
+                                          WhilePluginStopped whilePluginStopped)
+{
+    if (! plugin.describePlugin().hasARAExtension) return nullptr;
+    return std::make_unique<Session> (&plugin, nullptr, archive, std::move (onReady), std::move (whilePluginStopped));
+}
+
 std::unique_ptr<AraSession> startAraHere (AudioPluginInstance& plugin, const std::string& archive, std::function<void()> onReady,
                                           WhilePluginStopped whilePluginStopped)
 {
+    // Kalibre's own hosting seen through JUCE's face (a helper's, until part 4).
+    if (auto* own = ownPlugin (plugin)) return startAraHere (*own, archive, std::move (onReady), std::move (whilePluginStopped));
     PluginDescription d;
     plugin.fillInPluginDescription (d);
     if (! d.hasARAExtension) return nullptr;
-    return std::make_unique<Session> (plugin, archive, std::move (onReady), std::move (whilePluginStopped));
+    return std::make_unique<Session> (nullptr, &plugin, archive, std::move (onReady), std::move (whilePluginStopped));
 }
 
 } // namespace kal
@@ -514,6 +534,7 @@ namespace kal
 {
 bool araAvailable() { return false; }
 std::unique_ptr<AraSession> startAraHere (juce::AudioPluginInstance&, const std::string&, std::function<void()>, WhilePluginStopped) { return nullptr; }
+std::unique_ptr<AraSession> startAraHere (kf::plugins::Plugin&, const std::string&, std::function<void()>, WhilePluginStopped) { return nullptr; }
 } // namespace kal
 
 #endif

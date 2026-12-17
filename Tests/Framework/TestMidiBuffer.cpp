@@ -2,6 +2,7 @@
 // match with JUCE's own is proved in the app's tests (Tests/App/TestJuceGone.cpp).
 #include "Check.h"
 #include "MidiBuffer.h"
+#include "MidiMessage.h"
 
 #include <string>
 #include <vector>
@@ -87,4 +88,21 @@ TEST ("midi buffer (0199, layer 3): a stretch cleared, another's messages added 
     CHECK_EQ (other.room(), room);
     CHECK_EQ (other.getFirstEventTime(), 0);
     CHECK_EQ (other.getLastEventTime(), 0);
+}
+
+TEST ("midi buffer (0199 layer 7, piece 5c): a whole message added as JUCE's addEvent (const MidiMessage&, int) adds it: the same bytes as added by hand, a SysEx all of it")
+{
+    Buffer whole, byHand;
+    const auto on = Message::noteOn (1, 60, (std::uint8_t) 100);
+    const auto off = Message::noteOff (2, 61);
+    const std::uint8_t sysex[] { 0xf0, 0x7e, 0x01, 0x02, 0xf7 };
+    const auto ex = Message (sysex, (int) sizeof (sysex));
+    CHECK (whole.addEvent (on, 3));
+    CHECK (whole.addEvent (off, 3));
+    CHECK (whole.addEvent (ex, 9));
+    byHand.addEvent (on.getRawData(), on.getRawDataSize(), 3);
+    byHand.addEvent (off.getRawData(), off.getRawDataSize(), 3);
+    byHand.addEvent (sysex, (int) sizeof (sysex), 9);
+    CHECK_EQ (said (whole), said (byHand));
+    CHECK_EQ (whole.getNumEvents(), 3);
 }

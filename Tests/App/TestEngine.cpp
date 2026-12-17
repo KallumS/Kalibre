@@ -593,8 +593,8 @@ TEST ("jsfx: the family's JSFX load, each with its sliders as parameters, and ke
         again->setStateInformation (state.getData(), (int) state.getSize());
         CHECK (std::abs (again->getParameters()[0]->getValue() - p->getValue()) < 0.01f);
         // Its window opens.
-        editors::Owned e (editors::open (*inst));
-        CHECK (e != nullptr && dynamic_cast<GenericAudioProcessorEditor*> (e.get()) == nullptr);
+        testing::Shown e (testing::openWindow (*inst));
+        CHECK (e != nullptr && ! testing::generic (e.get()));
         if (e) CHECK (e->getWidth() >= s.minWidth && e->getHeight() >= s.minHeight);
     }
 }
@@ -698,7 +698,7 @@ TEST ("instant virtual instrument: built in, its parameters passed on, its windo
     // Its own window, inside the device's; open, close, open again.
     for (int k = 0; k < 2; ++k)
     {
-        editors::Owned e (editors::open (*inst));
+        testing::Shown e (testing::openWindow (*inst));
         CHECK (e != nullptr && e->getNumChildComponents() == 1);
         CHECK (e && e->getWidth() > 300 && e->getHeight() > 200);
     }
@@ -719,7 +719,7 @@ TEST ("lua tools: Starting Blocks, its Notation, Midi Catalogue, Good Idea and O
 
         // Its window: the script draws a frame at least once a size.
         {
-            editors::Owned e (editors::open (*inst));
+            testing::Shown e (testing::openWindow (*inst));
             CHECK (e != nullptr && e->getWidth() >= 320 && e->getHeight() >= 240);
             MessageManager::getInstance()->runDispatchLoopUntil (200);
             CHECK_EQ (luaToolError (*inst), String());
@@ -1417,7 +1417,7 @@ TEST ("32-bit float: imported audio that isn't is copied into the song's Audio f
     {
         auto w = audiofile::floatWav (rec, 48000, 2);
         CHECK (w != nullptr);
-        AudioBuffer<float> b (2, 10);
+        kf::audio::Buffer<float> b (2, 10);
         b.clear();
         b.setSample (0, 1, 1.5f);   // over 0 dB, kept
         if (w) audiofile::write (*w, b, 0, 10);
@@ -2241,7 +2241,7 @@ TEST ("themes: a JSFX's own window follows the theme: Reverberator's dark drawin
         theme::usePalette (palette);
         testing::Made inst = makeJsfx (jsfxRef (*rev));
         inst->prepareToPlay (48000, 512);
-        editors::Owned e (editors::open (*inst));
+        testing::Shown e (testing::openWindow (*inst));
         double mean = 0;
         std::set<uint32> colours;
         if (! e) return std::pair<double, size_t> (0, 0);
