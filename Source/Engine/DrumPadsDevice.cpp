@@ -49,7 +49,7 @@ DrumPadsProcessor::DrumPadsProcessor (PluginManager& pm)
 
 DrumPadsProcessor::~DrumPadsProcessor()
 {
-    for (auto& p : instances) if (p) editors::close (p->getActiveEditor());
+    for (auto& p : instances) if (p) editors::close (activeEditorOf (p.get()));
 }
 
 kf::audio::Processor::Description DrumPadsProcessor::describe() const
@@ -149,7 +149,7 @@ void DrumPadsProcessor::setKit (drumpads::Kit k, std::vector<kf::String>* proble
     }
     // Plug-ins let go: their windows closed. The audio thread may still hold them; they go when it's done.
     for (int j = 0; j < pads; ++j)
-        if (instances[(size_t) j] && ! taken[(size_t) j]) editors::close (instances[(size_t) j]->getActiveEditor());
+        if (instances[(size_t) j] && ! taken[(size_t) j]) editors::close (activeEditorOf (instances[(size_t) j].get()));
     instances = std::move (next);
     for (int i = 0; i < pads; ++i) instanceRefs[(size_t) i] = instances[(size_t) i] ? k.pads[(size_t) i].plugin : PluginRef {};
     samples = std::move (nextSamples);
@@ -167,7 +167,7 @@ void DrumPadsProcessor::setKit (drumpads::Kit k, std::vector<kf::String>* proble
 
 void DrumPadsProcessor::setView (int firstPad) { current.view = drumpads::clampView (firstPad); }
 
-AudioPluginInstance* DrumPadsProcessor::padPlugin (int i) const { return i >= 0 && i < pads ? instances[(size_t) i].get() : nullptr; }
+DeviceInstance* DrumPadsProcessor::padPlugin (int i) const { return i >= 0 && i < pads ? instances[(size_t) i].get() : nullptr; }
 
 bool DrumPadsProcessor::padSounds (int i) const
 {
@@ -371,7 +371,7 @@ void DrumPadsProcessor::processBlock (kf::audio::Buffer<float>& audio, kf::midi:
         const int channels = kf::smallest (scratch.getNumChannels(), kf::largest (2, plug->getTotalNumInputChannels(), plug->getTotalNumOutputChannels()));
         AudioBuffer<float> view (scratch.getArrayOfWritePointers(), channels, n);
         view.clear();
-        plug->processBlock (view, v.midi);
+        plug->juceFace().processBlock (view, v.midi);
         if (! d->heard[(size_t) i]) continue;
         const float* l = view.getReadPointer (0);
         const float* r = view.getReadPointer (channels > 1 ? 1 : 0);
@@ -397,9 +397,8 @@ std::vector<std::uint8_t> DrumPadsProcessor::getState() const
     for (int i = 0; i < pads; ++i)
         if (auto* plug = instances[(size_t) i].get())
         {
-            MemoryBlock m;
-            plug->getStateInformation (m);
-            k.pads[(size_t) i].pluginState = kf::base64::blockToText (m.getData(), m.getSize());
+            const auto m = plug->getStateInformation();
+                        k.pads[(size_t) i].pluginState = kf::base64::blockToText (m.data(), m.size());
         }
     const auto text = drumpads::toJson (k);
     return { text.begin(), text.end() };

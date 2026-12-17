@@ -22,6 +22,7 @@
 #pragma once
 
 #include "Locks.h"
+#include "DeviceInstance.h"
 #include "Parameter.h"
 #include "Processor.h"
 #include "Model.h"
@@ -52,7 +53,7 @@ public:
     struct Slot
     {
         PluginRef ref;                                       // no format: an empty place
-        std::unique_ptr<juce::AudioPluginInstance> plugin;   // null when its plug-in couldn't be loaded
+        std::unique_ptr<DeviceInstance> plugin;   // null when its plug-in couldn't be loaded
         bool used() const { return ! ref.format.empty(); }
     };
 

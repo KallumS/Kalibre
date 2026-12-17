@@ -18,6 +18,7 @@
 #pragma once
 
 #include "Model.h"
+#include "DeviceInstance.h"
 #include "Text.h"
 
 #include <juce_audio_processors/juce_audio_processors.h>
@@ -74,19 +75,19 @@ double jsfxVariable (juce::AudioPluginInstance&, const char* name);
 double jsfxMemory (juce::AudioPluginInstance&, unsigned int address);
 
 // The JSFX a reference names, made; nullptr if it names none.
-std::unique_ptr<juce::AudioPluginInstance> makeJsfx (const PluginRef&);
+std::unique_ptr<DeviceInstance> makeJsfx (const PluginRef&);
 
 // Instant Virtual Instrument, built in (decision 0067; InstantVirtualInstrument.cpp).
-std::unique_ptr<juce::AudioPluginInstance> makeInstantVirtualInstrument();
+std::unique_ptr<DeviceInstance> makeInstantVirtualInstrument();
 // Its own demo sound loaded, for the tests (and anyone wanting one to start from).
 bool loadInstantVirtualInstrumentDemo (juce::AudioPluginInstance&);
 PluginRef instantVirtualInstrumentRef();
 
 // ScaleView, built in (decision 0093; ScaleViewDevice.cpp): the scale, and the chord being played.
-std::unique_ptr<juce::AudioPluginInstance> makeScaleView();
+std::unique_ptr<DeviceInstance> makeScaleView();
 PluginRef scaleViewRef();
 // A ScaleView with nothing chosen yet set to the song's scale (Kalibre's root
 // and scale are numbered as ScaleView's, 0133).
-void startScaleViewOn (juce::AudioProcessor&, int root, int scale);
+void startScaleViewOn (DeviceInstance&, int root, int scale);
 
 } // namespace kal

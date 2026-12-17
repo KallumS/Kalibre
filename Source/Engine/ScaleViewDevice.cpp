@@ -13,14 +13,14 @@
 
 namespace kal
 {
-std::unique_ptr<juce::AudioPluginInstance> makeScaleView()
+std::unique_ptr<DeviceInstance> makeScaleView()
 {
-    return std::make_unique<OwnProcessor> (std::make_unique<ScaleViewDevice>());
+    return std::make_unique<DeviceInstance> (std::make_unique<ScaleViewDevice>());
 }
 
-void startScaleViewOn (juce::AudioProcessor& p, int root, int scale)
+void startScaleViewOn (DeviceInstance& p, int root, int scale)
 {
-    if (auto* view = kfOf<ScaleViewDevice> (&p))
+    if (auto* view = dynamic_cast<ScaleViewDevice*> (&p.get()))
         if (view->getRootIndex() < 0) view->setScale (root, scale);
 }
 

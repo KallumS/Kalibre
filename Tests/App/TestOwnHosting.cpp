@@ -4,6 +4,7 @@
 // added to the other, must leave exact silence; its MIDI out, parameters,
 // latency, programs and states must be the same too.
 #include "Check.h"
+#include "MadeDevice.h"
 #include "BuiltFor.h"   // KF_MAC, KF_WINDOWS, KF_LINUX (0199 layer 7)
 #include "Editors.h"
 #include "PluginApart.h"
@@ -70,7 +71,7 @@ std::unique_ptr<AudioPluginInstance> byJuce (const PluginDescription& d)
     return p;
 }
 
-std::unique_ptr<AudioPluginInstance> byKalibre (const PluginDescription& d)
+testing::Made byKalibre (const PluginDescription& d)
 {
     String error;
     auto p = d.pluginFormatName == "AudioUnit" ? kal::au::create (d, rate, block, error) : kal::vst3::create (d, rate, block, error);
@@ -389,7 +390,7 @@ void apartNullsAgainstJuce (const PluginDescription& d, std::function<void (std:
     {
         choose (own);
         String error;
-        auto p = pm.create (ref, rate, block, error);
+        testing::Made p = testing::create (pm, ref, rate, block, error);
         if (p == nullptr) std::printf ("    apart, %s hosting: %s\n", own ? "Kalibre's" : "JUCE's", error.toRawUTF8());
         return p;
     };
@@ -474,7 +475,7 @@ TEST ("own hosting (0199, layer 4): a latency the plug-in changes while it plays
                 if (d.pluginFormatName == "AudioUnit") au::choose (own); else vst3::choose (own);
                 PluginManager pm;
                 String error;
-                auto p = pm.create (ref, rate, block, error);
+                testing::Made p = testing::create (pm, ref, rate, block, error);
                 CHECK (p != nullptr);
                 if (p == nullptr) { std::printf ("    %s\n", error.toRawUTF8()); continue; }
                 CHECK_EQ (kfOf<PluginApart> (p.get()) != nullptr, apart);
@@ -649,7 +650,7 @@ Image pictureApart (bool own)
     PluginManager pm;
     vst3::choose (own);
     String error;
-    auto p = pm.create (ref, rate, block, error);
+    testing::Made p = testing::create (pm, ref, rate, block, error);
     vst3::choose ({});   // back to the default
     PluginApart::rule() = rule;
     auto* stand = kfOf<PluginApart> (p.get());
@@ -808,7 +809,7 @@ TEST ("own hosting, VST3: a plug-in's right-click menu is shown by Kalibre, as J
 
 namespace
 {
-std::unique_ptr<juce::AudioPluginInstance> testClap (juce::PluginDescription* described = nullptr)
+testing::Made testClap (juce::PluginDescription* described = nullptr)
 {
     const auto found = kal::clap::describe (KALIBRE_TEST_CLAP);   // CLAP's own format (0199 layer 7, piece 5c)
     if (found.size() != 1) return nullptr;
@@ -1186,7 +1187,7 @@ TEST ("stage 6 (0199, layer 7): VST3 and Audio Unit plug-ins open in Kalibre's o
             if (auto xml = d.createXml()) ref.description = xml->toString().toStdString();
             PluginManager pm;
             String error;
-            auto p = pm.create (ref, rate, block, error);
+            testing::Made p = testing::create (pm, ref, rate, block, error);
             CHECK (p != nullptr);
             if (p == nullptr) continue;
             const bool own = d.pluginFormatName == "VST3" ? vst3::isOwn (*p) : au::isOwn (*p);

@@ -869,7 +869,7 @@ String jsfxIdOf (AudioPluginInstance& p)
     return {};
 }
 
-std::unique_ptr<AudioPluginInstance> makeJsfx (const PluginRef& ref)
+std::unique_ptr<DeviceInstance> makeJsfx (const PluginRef& ref)
 {
     const kf::String id (ref.identifier);
     if (! id.startsWith ("jsfx:")) return nullptr;
@@ -878,8 +878,8 @@ std::unique_ptr<AudioPluginInstance> makeJsfx (const PluginRef& ref)
         {
             auto j = std::make_unique<JsfxProcessor> (s);
             auto* raw = j.get();
-            auto held = std::make_unique<OwnProcessor> (std::move (j));
-            raw->holder = held.get();
+            auto held = std::make_unique<DeviceInstance> (std::move (j));
+            raw->holder = &held->juceFace();
             return held;
         }
     return nullptr;

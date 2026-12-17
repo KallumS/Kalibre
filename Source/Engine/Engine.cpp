@@ -181,7 +181,7 @@ Engine::~Engine()
     playerOwn.setGraph (nullptr);
     araSessions.clear();
     for (auto& [id, node] : allDevices)
-        if (auto* p = pluginOf (node)) p->removeListener (this);
+        if (auto* d = deviceInstanceOf (node)) d->removeListener (this);
     graph.clear();
 }
 
@@ -540,7 +540,14 @@ Id Engine::deviceIdOf (AudioProcessor* p) const
     return 0;
 }
 
-void Engine::touched (AudioProcessor* p, int index, float value, int gesture)
+Id Engine::deviceIdOf (const DeviceInstance* d) const
+{
+    for (auto& [id, node] : deviceNodes)
+        if (node && deviceInstanceOf (node) == d) return id;
+    return 0;
+}
+
+void Engine::touched (DeviceInstance* p, int index, float value, int gesture)
 {
     auto send = [this, alive = std::weak_ptr<bool> (aliveToken), p, index, value, gesture]
     {
@@ -552,7 +559,7 @@ void Engine::touched (AudioProcessor* p, int index, float value, int gesture)
         t.param = index;
         t.value = value;
         t.gesture = gesture;
-        if (auto* prm = p->getParameters()[index]) t.name = prm->getName (64);
+        if (const auto& all = p->getParameters(); index >= 0 && index < (int) all.size()) t.name = all[(size_t) index]->getName (64);
         onTouched (t);
     };
     if (kf::messages::isThisTheMessageThread())
@@ -563,17 +570,19 @@ void Engine::touched (AudioProcessor* p, int index, float value, int gesture)
     else kf::messages::post (send);
 }
 
-void Engine::audioProcessorParameterChanged (AudioProcessor* p, int index, float value) { touched (p, index, value, 0); }
-void Engine::audioProcessorParameterChangeGestureBegin (AudioProcessor* p, int index)
+void Engine::audioProcessorParameterChanged (DeviceInstance* p, int index, float value) { touched (p, index, value, 0); }
+void Engine::audioProcessorParameterChangeGestureBegin (DeviceInstance* p, int index)
 {
-    touched (p, index, p->getParameters()[index] ? p->getParameters()[index]->getValue() : 0.0f, 1);
+    const auto& all = p->getParameters();
+    touched (p, index, index >= 0 && index < (int) all.size() ? all[(size_t) index]->getValue() : 0.0f, 1);
 }
-void Engine::audioProcessorParameterChangeGestureEnd (AudioProcessor* p, int index)
+void Engine::audioProcessorParameterChangeGestureEnd (DeviceInstance* p, int index)
 {
-    touched (p, index, p->getParameters()[index] ? p->getParameters()[index]->getValue() : 0.0f, 2);
+    const auto& all = p->getParameters();
+    touched (p, index, index >= 0 && index < (int) all.size() ? all[(size_t) index]->getValue() : 0.0f, 2);
 }
 
-void Engine::audioProcessorChanged (AudioProcessor* p, const ChangeDetails& d)
+void Engine::audioProcessorChanged (DeviceInstance* p, const DeviceInstance::ChangeDetails& d)
 {
     if (d.latencyChanged)
         kf::messages::post ([this, alive = std::weak_ptr<bool> (aliveToken), p]
@@ -581,7 +590,7 @@ void Engine::audioProcessorChanged (AudioProcessor* p, const ChangeDetails& d)
             if (alive.expired()) return;
             // The wrapper takes on the plug-in's new latency before the graph lines things up again.
             for (auto& [id, node] : deviceNodes)
-                if (pluginOf (node) == p)
+                if (deviceInstanceOf (node) == p)
                     if (auto* t = dynamic_cast<TimedPlugin*> (node->getProcessor())) t->latencyChanged();
             graph.rebuild();
         });
@@ -623,7 +632,7 @@ void Engine::newSong()
 {
     for (auto& [vid, node] : allDevices)
     {
-        if (auto* op = pluginOf (node)) op->removeListener (this);
+        if (auto* d = deviceInstanceOf (node)) d->removeListener (this);
         bury (node);
     }
     allDevices.clear();
@@ -691,6 +700,19 @@ AudioPluginInstance* Engine::pluginOf (const Node::Ptr& node)
     if (! node) return nullptr;
     if (auto* t = dynamic_cast<TimedPlugin*> (node->getProcessor())) return &t->plugin();
     return dynamic_cast<AudioPluginInstance*> (node->getProcessor());
+}
+
+DeviceInstance* Engine::deviceInstanceOf (const Node::Ptr& node)
+{
+    if (! node) return nullptr;
+    if (auto* t = dynamic_cast<TimedPlugin*> (node->getProcessor())) return &t->deviceInstance();
+    return nullptr;
+}
+
+DeviceInstance* Engine::deviceInstance (Id device) const
+{
+    auto it = deviceNodes.find (device);
+    return it == deviceNodes.end() ? nullptr : deviceInstanceOf (it->second);
 }
 
 AudioPluginInstance* Engine::instance (Id device) const
@@ -810,13 +832,13 @@ std::string Engine::stateOf (Id device) const
 
 // A plug-in with a second input (a sidechain) gets it switched on, stereo if
 // it takes stereo, otherwise mono (decision 0031).
-bool Engine::enableSidechain (AudioProcessor& p)
+bool Engine::enableSidechain (DeviceInstance& p)
 {
     if (p.getBusCount (true) < 2) return false;
     auto layout = p.getBusesLayout();
-    for (auto set : { AudioChannelSet::stereo(), AudioChannelSet::mono() })
+    for (int channels : { 2, 1 })   // stereo, else mono, as JUCE's sets were tried
     {
-        layout.inputBuses.getReference (1) = set;
+        layout.inputs[1] = channels;
         if (p.checkBusesLayoutSupported (layout) && p.setBusesLayout (layout)) return true;
     }
     return false;
@@ -857,7 +879,7 @@ Engine::Node::Ptr Engine::nodeForDevice (const Device& d, Id version, kf::String
             if (auto* bus = instance->getBus (false, i)) bus->enable (true);
     instance->addListener (this);
     auto node = graph.addNode (std::make_unique<TimedPlugin> (std::move (instance)));
-    if (auto old = allDevices[vid]) { if (auto* op = pluginOf (old)) op->removeListener (this); bury (old); }
+    if (auto old = allDevices[vid]) { if (auto* d = deviceInstanceOf (old)) d->removeListener (this); bury (old); }
     allDevices[vid] = node;
     allKeys[vid] = key;
     return node;
@@ -952,7 +974,7 @@ void Engine::sync (const Project& project, Id live, const kf::File& folder)
     for (auto it = allDevices.begin(); it != allDevices.end();)
     {
         if (wantedNodes.count (it->first)) { ++it; continue; }
-        if (auto* op = pluginOf (it->second)) op->removeListener (this);
+        if (auto* d = deviceInstanceOf (it->second)) d->removeListener (this);
         bury (it->second);
         allKeys.erase (it->first);
         it = allDevices.erase (it);
@@ -1893,7 +1915,7 @@ bool Engine::renderOfflineFx (const Clip& clip, const kf::File& source, const kf
     auto audio = cache.file (source);
     if (! audio) { error = "The clip's audio couldn't be read."; return false; }
     const int block = 512;
-    std::vector<std::unique_ptr<AudioPluginInstance>> chain;
+    std::vector<std::unique_ptr<DeviceInstance>> chain;
     for (auto& d : clip.offlineFx.chain)
     {
         if (! d.active) continue;
@@ -1920,8 +1942,8 @@ bool Engine::renderOfflineFx (const Clip& clip, const kf::File& source, const kf
     const int extra = clip.offlineFx.includeTail ? (int) (kf::smallest (tail, 10.0) * rate) : 0;
     AudioBuffer<float> result (2, frames + extra);
     result.clear();
-    AudioBuffer<float> buf (2, block);
-    MidiBuffer midi;
+    kf::audio::Buffer<float> buf (2, block);   // Kalibre's own devices, played straight (0199 layer 7, piece 5c)
+    kf::midi::Buffer midi;
     const kf::audio::ScopedNoDenormals noDenormals;   // as when playing (0142)
     for (int done = 0; done < frames + extra + latency; done += block)
     {

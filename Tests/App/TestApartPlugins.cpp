@@ -6,6 +6,7 @@
 // turned upside down and added to the other, must leave exact silence, for
 // the synth alone and for a whole song with heavy automation and modulation.
 #include "Check.h"
+#include "MadeDevice.h"
 #include "BuiltFor.h"   // KF_MAC, KF_WINDOWS, KF_LINUX (0199 layer 7)
 #include "Controller.h"
 #include "Theme.h"
@@ -48,12 +49,12 @@ struct SynthApart
     ~SynthApart() { PluginApart::rule() = before; PluginApart::deadlineMicros = deadline; }
 };
 
-std::unique_ptr<AudioPluginInstance> make (PluginManager& pm, bool apart)
+testing::Made make (PluginManager& pm, bool apart)
 {
     std::unique_ptr<SynthApart> scope;
     if (apart) scope = std::make_unique<SynthApart>();
     String error;
-    auto p = pm.create (synthRef(), rate, block, error);
+    testing::Made p = testing::create (pm, synthRef(), rate, block, error);
     if (p == nullptr) std::printf ("    couldn't make it: %s\n", error.toRawUTF8());
     if (p != nullptr) p->prepareToPlay (rate, block);
     return p;
@@ -323,8 +324,8 @@ void nullsApart (const String& identifier, std::function<void (AudioPluginInstan
 {
     PluginManager pm;
     String error;
-    auto together = pm.create (testDevice (identifier), rate, block, error);
-    std::unique_ptr<AudioPluginInstance> apart;
+    testing::Made together = testing::create (pm, testDevice (identifier), rate, block, error);
+    testing::Made apart;
     {
         SynthApart scope;
         PluginApart::rule() = [&] (const PluginRef& r) { return String (r.identifier) == identifier; };
@@ -675,7 +676,7 @@ TEST ("plug-ins apart: a block with automation goes to the helper in one call, c
     CHECK (kfOf<PluginApart> (apart.get()) != nullptr);
     if (apart == nullptr || together == nullptr) return;
     auto* stand = kfOf<PluginApart> (apart.get());
-    TimedPlugin a (std::move (apart)), t (std::move (together));
+    TimedPlugin a (std::move (apart.device)), t (std::move (together.device));
     AudioBuffer<float> results[2];
     int i = 0;
     for (auto* p : { &a, &t })
@@ -755,14 +756,14 @@ PluginRef testPluginRef()
     return r;
 }
 
-std::unique_ptr<AudioPluginInstance> makeTestPlugin (PluginManager& pm, bool apart)
+testing::Made makeTestPlugin (PluginManager& pm, bool apart)
 {
     const auto ref = testPluginRef();
     if (ref.identifier.empty()) return nullptr;
     SynthApart scope;
     PluginApart::rule() = [apart, id = ref.identifier] (const PluginRef& r) { return apart && r.identifier == id; };
     String error;
-    auto p = pm.create (ref, rate, block, error);
+    testing::Made p = testing::create (pm, ref, rate, block, error);
     if (p == nullptr) std::printf ("    couldn't make it: %s\n", error.toRawUTF8());
     CHECK (p == nullptr || (kfOf<PluginApart> (p.get()) != nullptr) == apart);
     return p;
@@ -835,8 +836,8 @@ TEST ("plug-ins apart: a plug-in that can't be opened says why in the same words
     missing.name = "No Such Plug-in";
     PluginManager pm;
     String together, apart;
-    auto a = pm.create (missing, rate, block, together);
-    std::unique_ptr<AudioPluginInstance> b;
+    testing::Made a = testing::create (pm, missing, rate, block, together);
+    testing::Made b;
     {
         SynthApart scope;
         PluginApart::rule() = [] (const PluginRef& r) { return r.name == "No Such Plug-in"; };

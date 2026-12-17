@@ -3,6 +3,7 @@
 // as an LV2 here and never installed, found and described both ways. JUCE's
 // LV2 hosting is built on the Mac too, for these tests only.
 #include "Check.h"
+#include "MadeDevice.h"
 #include "BuiltFor.h"   // KF_MAC, KF_WINDOWS, KF_LINUX (0199 layer 7)
 #include "Editors.h"
 #include "Lv2Host.h"
@@ -207,10 +208,10 @@ std::unique_ptr<juce::AudioPluginInstance> byJuce (const kf::plugins::Descriptio
 }
 
 // In a world of its own made with the test plug-in's folder in LV2_PATH, as JUCE's format above.
-std::unique_ptr<juce::AudioPluginInstance> byKalibre (const kf::plugins::Description& d = described())
+testing::Made byKalibre (const kf::plugins::Description& d = described())
 {
     kf::String error;
-    auto p = lv2::create (withLv2Path (folder, [] { return lv2::newWorld(); }), d, rate, block, error);
+    testing::Made p = lv2::create (withLv2Path (folder, [] { return lv2::newWorld(); }), d, rate, block, error);
     if (p == nullptr) std::printf ("    Kalibre couldn't make it: %s\n", error.toStdString().c_str());
     return p;
 }
@@ -684,7 +685,7 @@ TEST ("own LV2 (0199, layer 4): opened with Kalibre's own hosting (KALIBRE_JUCE_
         // would have been (its LV2 worlds, JUCE's and Kalibre's, are read as it's made).
         const auto pm = withLv2Path (folder, [] { return std::make_unique<PluginManager>(); });
         juce::String error;
-        auto p = withLv2Path (folder, [&] { return pm->create (ref, rate, block, error); });
+        auto p = withLv2Path (folder, [&] { return testing::create (*pm, ref, rate, block, error); });
         std::printf ("  %s: %s\n", asked != nullptr ? asked : "by default",
                      p == nullptr ? ("not opened: " + error).toRawUTF8() : lv2::isOwn (*p) ? "Kalibre's hosting" : "JUCE's hosting");
         if (! testAsks) CHECK (p != nullptr && lv2::isOwn (*p));
@@ -707,7 +708,7 @@ TEST ("own LV2 (0199, layer 4): opened with Kalibre's own hosting (KALIBRE_JUCE_
         const auto pm = withLv2Path (folder, [] { return std::make_unique<PluginManager>(); });   // as above
         lv2::choose (true);
         juce::String error;
-        auto apart = withLv2Path (folder, [&] { return pm->create (ref, rate, block, error); });
+        auto apart = withLv2Path (folder, [&] { return testing::create (*pm, ref, rate, block, error); });
         lv2::choose ({});
         auto* b = kfOf<PluginApart> (apart.get());
         CHECK (b != nullptr);

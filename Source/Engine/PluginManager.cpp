@@ -603,7 +603,7 @@ void PluginManager::finishControls()
         {
             // Kalibre's own devices: read here, they can't crash it.
             kf::String error;
-            if (auto inst = create (refFor (d), 48000.0, 512, error)) pc.controls = controlsOf (*inst);
+            if (auto inst = create (refFor (d), 48000.0, 512, error)) pc.controls = controlsOf (inst->juceFace());
             else pc.problem = error.isNotEmpty() ? error : kf::String ("it wouldn't open");
         }
         else if (list.isBlacklisted (d.fileOrIdentifier)) pc.problem = "it's turned off";
@@ -683,7 +683,7 @@ int PluginManager::runWorker (int argc, char* argv[])
                 e->setAttribute ("kalibreAudioIns", p->getTotalNumInputChannels());
                 e->setAttribute ("kalibreAudioOuts", p->getTotalNumOutputChannels());
                 if (readingControls)
-                    for (auto& ctl : controlsOf (*p))
+                    for (auto& ctl : controlsOf (p->juceFace()))
                     {
                         auto* x = e->createNewChildElement ("KALIBRE_CONTROL");
                         x->setAttribute ("name", ctl.name);
@@ -930,8 +930,7 @@ DeviceRole PluginManager::roleFor (const Description& d)
     return DeviceRole::AudioFx;
 }
 
-std::unique_ptr<juce::AudioPluginInstance> PluginManager::create (const PluginRef& ref, double sampleRate, int blockSize,
-                                                                  juce::String& error)
+std::unique_ptr<DeviceInstance> PluginManager::create (const PluginRef& ref, double sampleRate, int blockSize, juce::String& error)
 {
     kf::String why;
     auto made = create (ref, sampleRate, blockSize, why);
@@ -939,8 +938,29 @@ std::unique_ptr<juce::AudioPluginInstance> PluginManager::create (const PluginRe
     return made;
 }
 
-std::unique_ptr<juce::AudioPluginInstance> PluginManager::create (const PluginRef& ref, double sampleRate, int blockSize,
-                                                                  kf::String& error)
+std::unique_ptr<juce::AudioPluginInstance> PluginManager::createByJuceIfAsked (const PluginRef& ref, double sampleRate, int blockSize,
+                                                                               kf::String& error)
+{
+    Description d;
+    if (! juceAskedFor (ref) || ! descriptionFor (ref, d)) return nullptr;
+    return juceHostingForTests() (d, sampleRate, blockSize, error);
+}
+
+bool PluginManager::juceAskedFor (const PluginRef& ref) const
+{
+    if (! juceHostingForTests() || ref.format == "Kalibre") return false;
+    if (! PluginApart::inHelper() && PluginApart::rule() && PluginApart::rule() (ref)) return false;   // apart: the helper's to ask
+    Description d;
+    if (! descriptionFor (ref, d) || isBlocked (d.fileOrIdentifier)) return false;
+    return (d.pluginFormatName == "VST3" && ! vst3::chosen()) || (d.pluginFormatName == "AudioUnit" && ! au::chosen())
+        || (d.pluginFormatName == "LADSPA" && ! ladspa::chosen())
+       #if ! KF_WINDOWS
+        || (d.pluginFormatName == "LV2" && ! lv2::chosen())
+       #endif
+        ;
+}
+
+std::unique_ptr<DeviceInstance> PluginManager::create (const PluginRef& ref, double sampleRate, int blockSize, kf::String& error)
 {
     // A plug-in turned off isn't loaded: one that crashed a scan would crash Kalibre too.
     // Asked here, before a helper is (plug-ins apart): the helper has its own list, and
@@ -974,7 +994,7 @@ std::unique_ptr<juce::AudioPluginInstance> PluginManager::create (const PluginRe
     {
         // Held as every plug-in of Kalibre's own is (0199 layer 7, piece 5c).
         auto stand = PluginApart::create (ref, sampleRate, blockSize, error);
-        return stand != nullptr ? std::make_unique<OwnProcessor> (std::move (stand)) : nullptr;
+        return stand != nullptr ? std::make_unique<DeviceInstance> (std::move (stand)) : nullptr;
     }
     if (ref.format == "Kalibre")
         return makeBuiltIn (ref, *this);
@@ -983,15 +1003,6 @@ std::unique_ptr<juce::AudioPluginInstance> PluginManager::create (const PluginRe
         error = "Nothing is known about this plug-in.";
         return nullptr;
     }
-    // JUCE's hosting, which only a test can ask for now, to compare with (0199 layer 7,
-    // piece 5c: JUCE's formats gone from Kalibre; the test program hands its own in).
-    const bool juceAsked = (d.pluginFormatName == "VST3" && ! vst3::chosen()) || (d.pluginFormatName == "AudioUnit" && ! au::chosen())
-                        || (d.pluginFormatName == "LADSPA" && ! ladspa::chosen())
-                       #if ! KF_WINDOWS
-                        || (d.pluginFormatName == "LV2" && ! lv2::chosen())
-                       #endif
-                        ;
-    if (juceAsked && juceHostingForTests()) return juceHostingForTests() (d, sampleRate, blockSize, error);
     if (auto* format = findFormat (formatList, d.pluginFormatName))
         return format->create (d, sampleRate, blockSize, error);
 #if ! KF_WINDOWS

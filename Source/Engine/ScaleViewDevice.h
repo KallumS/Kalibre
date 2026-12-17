@@ -16,6 +16,7 @@
 #pragma once
 
 #include "Model.h"
+#include "DeviceInstance.h"
 #include "Processor.h"
 #include "ScaleModel.h"
 
@@ -31,10 +32,10 @@ namespace kal
 {
 
 PluginRef scaleViewRef();
-std::unique_ptr<juce::AudioPluginInstance> makeScaleView();
+std::unique_ptr<DeviceInstance> makeScaleView();
 // A ScaleView with nothing chosen yet set to the song's scale (Kalibre's root
 // and scale are numbered as ScaleView's, 0133).
-void startScaleViewOn (juce::AudioProcessor&, int root, int scale);
+void startScaleViewOn (DeviceInstance&, int root, int scale);
 
 class ScaleViewDevice : public kf::audio::Processor
 {

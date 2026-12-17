@@ -33,6 +33,8 @@
 #include <memory>
 #include <vector>
 
+namespace juce { class AudioPluginInstance; }
+
 namespace kal
 {
 
@@ -45,6 +47,12 @@ public:
     kf::audio::Processor& get() noexcept { return *own; }
     const kf::audio::Processor& get() const noexcept { return *own; }
     kf::plugins::Plugin* asPlugin() const noexcept { return plugin; }   // a hosted plug-in's extras, if it's one
+
+    // How JUCE sees it (an OwnProcessor borrowing it), made when first asked and kept
+    // with it: for what's still JUCE's, the graph's nodes and the windows (0199 layer 7,
+    // piece 5c, step 4, part 3). Gone with them.
+    juce::AudioPluginInstance& juceFace();
+    juce::AudioPluginInstance* juceFaceIfMade() const noexcept { return face.get(); }
 
     //==========================================================================
     // What it is.
@@ -170,6 +178,7 @@ public:
 
 private:
     std::unique_ptr<kf::audio::Processor> own;
+    std::unique_ptr<juce::AudioPluginInstance> face;   // destroyed first, by the destructor
     kf::plugins::Plugin* plugin = nullptr;
     std::vector<Bus> ins, outs;
     std::vector<Listener*> listeners;

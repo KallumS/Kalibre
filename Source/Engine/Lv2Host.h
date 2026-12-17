@@ -13,6 +13,7 @@
 */
 #pragma once
 #include "PluginDescription.h"
+#include "DeviceInstance.h"
 #include <juce_audio_processors/juce_audio_processors.h>
 #include <memory>
 #include <optional>
@@ -47,7 +48,7 @@ void choose (std::optional<bool>);
 
 // The plug-in a description's URI names in the world, opened as JUCE's LV2 hosting opens it
 // (the error, if it can't be, in JUCE's words); it keeps the world. Message thread.
-std::unique_ptr<juce::AudioPluginInstance> create (std::shared_ptr<World>, const kf::plugins::Description&, double sampleRate,
+std::unique_ptr<DeviceInstance> create (std::shared_ptr<World>, const kf::plugins::Description&, double sampleRate,
                                                    int blockSize, kf::String& error);
 // True for an instance made by create().
 bool isOwn (const juce::AudioPluginInstance&);

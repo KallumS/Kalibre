@@ -1,6 +1,7 @@
 // Kalibre Drums (decision 0105): its pads, its pattern with the song, choke,
 // plug-ins on pads, its state, undo, and its beat dragged to the timeline.
 #include "Check.h"
+#include "MadeDevice.h"
 #include "BuiltinInstruments.h"
 #include "Controller.h"
 #include "DrumMachine.h"
@@ -595,7 +596,7 @@ TEST ("built-in instruments: their knob panels draw the same every time: the gro
     {
         for (auto ref : { synthRef(), samplerRef(), tromboleseRef() })
         {
-            auto inst = makeInstrument (ref);
+            testing::Made inst = makeInstrument (ref);
             std::unique_ptr<AudioProcessorEditor> ed (inst->createEditorIfNeeded());
             ed->setSize (1000, 300);
             const auto first = ed->createComponentSnapshot (ed->getLocalBounds());
@@ -640,7 +641,7 @@ TEST ("drums: every pad can be reached in a short panel: the rows scroll (found 
 
 TEST ("synth: Kalibre Synth comes with factory presets, each a sound of its own that plays and doesn't clip (found in the UAT: none)")
 {
-    auto inst = makeInstrument (synthRef());
+    testing::Made inst = makeInstrument (synthRef());
     CHECK (inst->getNumPrograms() >= 8);
     std::set<String> names;
     std::vector<std::vector<float>> settings;

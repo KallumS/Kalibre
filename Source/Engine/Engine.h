@@ -19,6 +19,7 @@
 
 #pragma once
 
+#include "DeviceInstance.h"
 #include "Maths.h"
 #include "OwnMidi.h"
 #include "Messages.h"
@@ -46,7 +47,7 @@ namespace kal
 bool mustRunAlone (juce::AudioProcessor&);
 
 class Engine : public kf::audio::DeviceCallback,
-               private juce::AudioProcessorListener,
+               private DeviceInstance::Listener,
                private kf::Timer,
                private kf::ChangeListener,
                private juce::AudioPlayHead
@@ -67,7 +68,8 @@ public:
     // The project (message thread).
     void sync (const Project&, Id liveTrack, const kf::File& projectFolder);
 
-    juce::AudioPluginInstance* instance (Id device) const;
+    juce::AudioPluginInstance* instance (Id device) const;   // JUCE's face for it, while windows need one
+    DeviceInstance* deviceInstance (Id device) const;         // the device itself (0199 layer 7, piece 5c)
     // Where a parameter sits before its track's modulators move it (0148): their
     // base while modulated, else its value now.
     float modulationBase (Id track, Id device, int param, float fallback = 0.5f) const;
@@ -113,7 +115,7 @@ public:
     std::string araStateOf (Id device) const;
     // How many channels a plug-in's sidechain input has (0: none).
     int sidechainChannels (Id device) const;
-    static bool enableSidechain (juce::AudioProcessor&);
+    static bool enableSidechain (DeviceInstance&);
     bool playedByAra (Id track) const;
 
     //==========================================================================
@@ -328,11 +330,12 @@ private:
 
     void handleIncomingMidiMessage (const juce::MidiMessage& m) { incoming ({}, m); }
     void incoming (const juce::String& from, const juce::MidiMessage&);
-    void audioProcessorParameterChanged (juce::AudioProcessor*, int index, float value) override;
-    void audioProcessorParameterChangeGestureBegin (juce::AudioProcessor*, int index) override;
-    void audioProcessorParameterChangeGestureEnd (juce::AudioProcessor*, int index) override;
-    void audioProcessorChanged (juce::AudioProcessor*, const ChangeDetails&) override;
-    void touched (juce::AudioProcessor*, int index, float value, int gesture);
+    // Each device heard itself (0199 layer 7, piece 5c, step 4, part 3), not JUCE's face for it.
+    void audioProcessorParameterChanged (DeviceInstance*, int index, float value) override;
+    void audioProcessorParameterChangeGestureBegin (DeviceInstance*, int index) override;
+    void audioProcessorParameterChangeGestureEnd (DeviceInstance*, int index) override;
+    void audioProcessorChanged (DeviceInstance*, const DeviceInstance::ChangeDetails&) override;
+    void touched (DeviceInstance*, int index, float value, int gesture);
     void timerCallback() override;
     // The device manager changed (a card chosen on the Audio tab, its rate, its channels):
     // its state is kept in Audio.xml for the next start, as JUCE's apps keep it.
@@ -340,6 +343,7 @@ private:
 
     Node::Ptr nodeForDevice (const Device&, Id version, kf::String& error);
     static juce::AudioPluginInstance* pluginOf (const Node::Ptr&);
+    static DeviceInstance* deviceInstanceOf (const Node::Ptr&);   // the device a node plays, if it's one
     std::map<Id, std::vector<Id>> trackDevices;
     std::map<Id, juce::int64> lastBusy;
     std::map<Id, double> trackLoad;
@@ -350,6 +354,7 @@ private:
     void measureLoad();
     std::shared_ptr<bool> aliveToken = std::make_shared<bool> (true);   // for messages sent to the message thread
     Id deviceIdOf (juce::AudioProcessor*) const;
+    Id deviceIdOf (const DeviceInstance*) const;
     void bury (Node::Ptr);
 };
 

@@ -1073,7 +1073,7 @@ std::vector<kf::plugins::Description> describe (const kf::String& path)
 
 bool stillExists (const kf::plugins::Description& d) { return kf::File (d.fileOrIdentifier).exists(); }
 
-std::unique_ptr<juce::AudioPluginInstance> create (const kf::plugins::Description& desc, double sampleRate, int blockSize,
+std::unique_ptr<DeviceInstance> create (const kf::plugins::Description& desc, double sampleRate, int blockSize,
                                                    kf::String& error)
 {
     auto library = openLibrary (kf::File (desc.fileOrIdentifier));
@@ -1094,9 +1094,9 @@ std::unique_ptr<juce::AudioPluginInstance> create (const kf::plugins::Descriptio
             return nullptr;
         }
         auto* made = instance.get();
-        auto held = std::make_unique<OwnProcessor> (std::move (instance));
-        made->holder = held.get();
+        auto held = std::make_unique<DeviceInstance> (std::move (instance));
         held->setRateAndBufferSizeDetails (sampleRate, blockSize);
+        made->holder = &held->juceFace();
         made->setRateAndBlockSize (sampleRate, blockSize);
         return held;
     }

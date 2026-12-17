@@ -209,9 +209,9 @@ private:
     double seconds;
 };
 
-std::unique_ptr<AudioPluginInstance> held (std::unique_ptr<kf::audio::Processor> p)
+std::unique_ptr<DeviceInstance> held (std::unique_ptr<kf::audio::Processor> p)
 {
-    return std::make_unique<OwnProcessor> (std::move (p));
+    return std::make_unique<DeviceInstance> (std::move (p));
 }
 } // namespace
 
@@ -360,7 +360,7 @@ private:
 };
 } // namespace
 
-std::unique_ptr<AudioPluginInstance> makeBuiltIn (const PluginRef& ref, PluginManager& pm)
+std::unique_ptr<DeviceInstance> makeBuiltIn (const PluginRef& ref, PluginManager& pm)
 {
     if (ref.identifier == "test-arp") return held (std::make_unique<ArpTest>());
     if (ref.identifier == "test-sloppy") return held (std::make_unique<SloppyTest>());
@@ -437,7 +437,7 @@ kf::audio::Processor::Description MorphProcessor::describe() const
 static void dropEditor (MorphProcessor::Corner& c)
 {
     if (c.plugin)
-        editors::close (c.plugin->getActiveEditor());
+        editors::close (activeEditorOf (&*c.plugin));
 }
 
 //==============================================================================
@@ -450,7 +450,7 @@ void MorphProcessor::showCornerWindow (int c)
     if (plug == nullptr) return;
     if (! windows[(size_t) c])
     {
-        auto* editor = editors::open (*plug);
+        auto* editor = editors::open (plug->juceFace());
         std::weak_ptr<bool> token = alive;
         auto w = std::make_unique<PluginWindow> (toJuce ("X/Y Morph  " + kf::String (morph::cornerName (c)) + ": " + corners[(size_t) c].name()), editor,
                                                  [this, token, c] { if (! token.expired()) closeCornerWindow (c); });
@@ -655,7 +655,7 @@ void MorphProcessor::processBlock (kf::audio::Buffer<float>& audio, kf::midi::Bu
         for (int ch = 0; ch < 2; ++ch) scratch.copyFrom (ch, 0, buffer, kf::smallest (ch, buffer.getNumChannels() - 1), 0, n);
         scratchMidi.clear();
         scratchMidi.addEvents (midi, 0, n, 0);
-        corner.plugin->processBlock (scratch, scratchMidi);
+        corner.plugin->juceFace().processBlock (scratch, scratchMidi);
 
         // Held back by the difference to the slowest corner.
         const int hold = latency - corner.plugin->getLatencySamples();
@@ -699,9 +699,8 @@ std::vector<std::uint8_t> MorphProcessor::getState() const
             e->setAttribute ("identifier", kf::String (corner.ref.identifier));
             e->setAttribute ("name", kf::String (corner.ref.name));
             e->setAttribute ("uid", corner.ref.uid);
-            MemoryBlock state;
-            corner.plugin->getStateInformation (state);
-            e->setAttribute ("state", kf::base64::blockToText (state.getData(), state.getSize()));
+            const auto state = corner.plugin->getStateInformation();
+                        e->setAttribute ("state", kf::base64::blockToText (state.data(), state.size()));
         }
         else if (corner.kind == Corner::Kind::Sample)
         {

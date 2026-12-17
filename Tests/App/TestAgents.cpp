@@ -1,5 +1,6 @@
 // AI agents through MCP (decision 0099): the tools, the server on this Mac, the bridge.
 #include "Check.h"
+#include "MadeDevice.h"
 #include "AgentTools.h"
 #include "BuiltinInstruments.h"
 #include "Theme.h"
@@ -244,7 +245,7 @@ TEST ("agents: a parameter's value reads as it does on the knob: its unit once, 
     CHECK_EQ (kal::ui::number (502.246, 0), String ("502"));
     CHECK_EQ (kal::ui::number (27.9536, 0), String ("28"));
     CHECK_EQ (kal::ui::number (0.256, 2), String ("0.26"));
-    auto synth = makeInstrument (synthRef());
+    testing::Made synth = makeInstrument (synthRef());
     for (auto* p : synth->getParameters())
         if (p->getName (32) == "Cutoff")
         {
@@ -252,7 +253,7 @@ TEST ("agents: a parameter's value reads as it does on the knob: its unit once, 
             const auto text = p->getText (ranged->convertTo0to1 (502.246f), 32);
             CHECK_EQ (text, String ("502 Hz"));
         }
-    auto trom = makeInstrument (tromboleseRef());
+    testing::Made trom = makeInstrument (tromboleseRef());
     for (auto* p : trom->getParameters())
     {
         const auto text = readableValue (*p);

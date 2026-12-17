@@ -3300,14 +3300,14 @@ bool chosen()
 }
 void choose (std::optional<bool> own) { choice() = own.has_value() ? (*own ? 1 : 0) : -1; }
 
-std::unique_ptr<juce::AudioPluginInstance> create (std::shared_ptr<World> world, const kf::plugins::Description& desc, double sampleRate,
+std::unique_ptr<DeviceInstance> create (std::shared_ptr<World> world, const kf::plugins::Description& desc, double sampleRate,
                                                    int blockSize, kf::String& error)
 {
     auto instance = open (world, desc, sampleRate, blockSize, error);
     if (instance == nullptr) return nullptr;
     auto* made = instance.get();
-    auto held = std::make_unique<OwnProcessor> (std::move (instance));
-    made->holder = held.get();
+    auto held = std::make_unique<DeviceInstance> (std::move (instance));
+    made->holder = &held->juceFace();
     return held;
 }
 

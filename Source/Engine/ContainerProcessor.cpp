@@ -101,7 +101,7 @@ ContainerProcessor::~ContainerProcessor()
 {
     for (auto& s : slots)
         if (s.plugin)
-            editors::close (s.plugin->getActiveEditor());
+            editors::close (activeEditorOf (s.plugin.get()));
 }
 
 kf::audio::Processor::Description ContainerProcessor::describe() const
@@ -155,7 +155,7 @@ bool ContainerProcessor::loadPlugin (int i, const PluginRef& ref, kf::String& er
     {
         const kf::ScopedLock sl (slotLock);
         auto& s = slots[(size_t) i];
-        if (s.plugin) editors::close (s.plugin->getActiveEditor());
+        if (s.plugin) editors::close (activeEditorOf (s.plugin.get()));
         s.ref = ref;
         s.plugin = std::move (instance);
         prepareSlot (s);
@@ -171,7 +171,7 @@ void ContainerProcessor::clearSlot (int i)
     {
         const kf::ScopedLock sl (slotLock);
         auto& s = slots[(size_t) i];
-        if (s.plugin) editors::close (s.plugin->getActiveEditor());
+        if (s.plugin) editors::close (activeEditorOf (s.plugin.get()));
         s.plugin.reset();
         s.ref = {};
         prepareSlot (s);
@@ -236,7 +236,7 @@ void ContainerProcessor::releaseResources()
 }
 
 //==============================================================================
-void ContainerProcessor::processSlot (Slot& s, AudioBuffer<float>& x, int n, bool active)
+void ContainerProcessor::processSlot (Slot& s, kf::audio::Buffer<float>& x, int n, bool active)
 {
     auto* l = x.getWritePointer (0);
     auto* r = x.getWritePointer (1);
@@ -305,7 +305,7 @@ void ContainerProcessor::processSlot (Slot& s, AudioBuffer<float>& x, int n, boo
     }
 
     noMidi.clear();
-    AudioBuffer<float> view (toPlugin.getArrayOfWritePointers(), 2, n);
+    kf::audio::Buffer<float> view (toPlugin.getArrayOfWritePointers(), 2, n);
     s.plugin->processBlock (view, noMidi);
 
     // What the plug-in changed, at its volume and pan, joins what passed by.
@@ -328,8 +328,7 @@ void ContainerProcessor::processSlot (Slot& s, AudioBuffer<float>& x, int n, boo
 
 void ContainerProcessor::processBlock (kf::audio::Buffer<float>& audio, kf::midi::Buffer& midi)
 {
-    // JUCE's buffer over the very samples (no copy, no allocation): the plug-ins in it are JUCE's still.
-    AudioBuffer<float> buffer (audio.getArrayOfWritePointers(), audio.getNumChannels(), audio.getNumSamples());
+    auto& buffer = audio;   // the plug-ins in it are Kalibre's own devices (0199 layer 7, piece 5c)
     midi.clear();
     const int n = buffer.getNumSamples();
     const kf::ScopedTryLock tl (slotLock);
@@ -377,9 +376,8 @@ std::vector<std::uint8_t> ContainerProcessor::getState() const
         e->setAttribute ("uid", s.ref.uid);
         if (s.plugin)
         {
-            MemoryBlock state;
-            s.plugin->getStateInformation (state);
-            e->setAttribute ("state", kf::base64::blockToText (state.getData(), state.getSize()));
+            const auto state = s.plugin->getStateInformation();
+            e->setAttribute ("state", kf::base64::blockToText (state.data(), state.size()));
         }
     }
     const auto bytes = kf::xml::toBinary (xml);
@@ -651,9 +649,9 @@ public:
         shown = i;
         if (i >= 0)
             if (auto* plug = proc.slot (i).plugin.get())
-                if (plug->hasEditor())
+                if (plug->juceFace().hasEditor())
                 {
-                    inner = editors::open (*plug);
+                    inner = editors::open (plug->juceFace());
                     if (inner) { addAndMakeVisible (*inner); inner->addComponentListener (this); }
                 }
         for (auto* r : rows) (*r)->name.setToggleState ((*r)->i == shown && inner != nullptr, dontSendNotification);

@@ -1516,7 +1516,7 @@ std::atomic<int>& choice()
 } // namespace
 
 //==============================================================================
-std::unique_ptr<AudioPluginInstance> create (const PluginDescription& d, double rate, int block, String& error)
+std::unique_ptr<DeviceInstance> create (const PluginDescription& d, double rate, int block, String& error)
 {
     AudioComponentDescription cd {};
     String n, v, m;
@@ -1561,9 +1561,9 @@ std::unique_ptr<AudioPluginInstance> create (const PluginDescription& d, double 
         return nullptr;
     }
     auto* instance = p.get();
-    auto held = std::make_unique<OwnProcessor> (std::move (p));
-    instance->holder = held.get();
+    auto held = std::make_unique<DeviceInstance> (std::move (p));
     held->setRateAndBufferSizeDetails (rate, block);
+    instance->holder = &held->juceFace();
     return held;
 }
 
@@ -1630,9 +1630,7 @@ std::vector<kf::plugins::Description> describe (const kf::String& id)
     String error;
     auto p = create (named, 44100.0, 512, error);
     if (p == nullptr) return {};
-    PluginDescription found;
-    p->fillInPluginDescription (found);
-    return { own (found) };
+    return { p->getPluginDescription() };
 }
 
 bool needsRescanning (const kf::plugins::Description& desc)

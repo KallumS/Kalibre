@@ -13,6 +13,7 @@
 #pragma once
 
 #include "PluginDescription.h"
+#include "DeviceInstance.h"
 
 #include <juce_audio_processors/juce_audio_processors.h>
 
@@ -40,7 +41,7 @@ public:
     // What to call one in messages, from its file or identifier.
     virtual kf::String nameOf (const kf::String& fileOrIdentifier);
     // One opened, ready at this rate and block size; null, with why, if it won't open.
-    virtual std::unique_ptr<juce::AudioPluginInstance> create (const kf::plugins::Description&, double sampleRate,
+    virtual std::unique_ptr<DeviceInstance> create (const kf::plugins::Description&, double sampleRate,
                                                                int blockSize, kf::String& error) = 0;
 };
 

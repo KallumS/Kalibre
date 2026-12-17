@@ -5,6 +5,7 @@
 // it's the reference; apart, through Kalibre's own ARA calls between
 // processes, it must cancel against it to exact silence and keep the same edit.
 #include "Check.h"
+#include "MadeDevice.h"
 #include "BuiltFor.h"   // KF_MAC, KF_WINDOWS, KF_LINUX (0199 layer 7)
 #include "Controller.h"
 #include "Engine.h"
@@ -145,7 +146,7 @@ Played play (bool apart, const std::string& archive = {}, float edit = -1.0f, co
     PluginApart::rule() = [apart] (const PluginRef&) { return apart; };
     PluginManager pm;
     String error;
-    auto p = pm.create (ref, rate, block, error);
+    testing::Made p = testing::create (pm, ref, rate, block, error);
     PluginApart::rule() = before;
     CHECK (p != nullptr);
     if (p == nullptr) { std::printf ("    couldn't make it: %s\n", error.toRawUTF8()); return result; }
@@ -316,7 +317,7 @@ TEST ("ARA apart: its helper gone, Kalibre doesn't wait, and the edit it last ga
     PluginApart::rule() = [] (const PluginRef&) { return true; };
     PluginManager pm;
     String error;
-    auto p = pm.create (ref, rate, block, error);
+    testing::Made p = testing::create (pm, ref, rate, block, error);
     PluginApart::rule() = before;
     auto* stand = kfOf<PluginApart> (p.get());
     CHECK (stand != nullptr);
@@ -405,7 +406,7 @@ TEST ("ARA apart: its helper hung (not gone), Kalibre isn't held, and once it an
     PluginApart::rule() = [] (const PluginRef&) { return true; };
     PluginManager pm;
     String error;
-    auto p = pm.create (ref, rate, block, error);
+    testing::Made p = testing::create (pm, ref, rate, block, error);
     PluginApart::rule() = before;
     auto* stand = kfOf<PluginApart> (p.get());
     CHECK (stand != nullptr);

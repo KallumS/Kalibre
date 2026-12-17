@@ -22,6 +22,7 @@
 #include <juce_audio_processors/juce_audio_processors.h>
 
 #include "PluginDescription.h"
+#include "DeviceInstance.h"
 
 #include <memory>
 #include <vector>
@@ -37,7 +38,7 @@ std::vector<kf::String> findFiles();
 bool mightBe (const kf::String& file);
 std::vector<kf::plugins::Description> describe (const kf::String& file);
 bool stillExists (const kf::plugins::Description&);
-std::unique_ptr<juce::AudioPluginInstance> create (const kf::plugins::Description&, double sampleRate, int blockSize,
+std::unique_ptr<DeviceInstance> create (const kf::plugins::Description&, double sampleRate, int blockSize,
                                                    kf::String& error);
 
 

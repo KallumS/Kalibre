@@ -52,17 +52,20 @@ struct MidiTap
 class TimedPlugin : public juce::AudioPluginInstance
 {
 public:
-    explicit TimedPlugin (std::unique_ptr<juce::AudioPluginInstance> p)
-        : AudioPluginInstance (busesOf (*p)), inner (std::move (p))
+    // Kalibre's own device (0199 layer 7, piece 5c, step 4, part 3), played through JUCE's
+    // face for it until the graph holds Kalibre's own processors (part 4).
+    explicit TimedPlugin (std::unique_ptr<DeviceInstance> d)
+        : AudioPluginInstance (busesOf (d->juceFace())), device (std::move (d)), inner (&device->juceFace())
     {
         crashName = inner->getName().toStdString();
         setLatencySamples (inner->getLatencySamples());
-        apart = kfOf<PluginApart> (inner.get());
-        own = dynamic_cast<OwnProcessor*> (inner.get());
+        apart = kfOf<PluginApart> (inner);
+        own = dynamic_cast<OwnProcessor*> (inner);
         makeMidiRoom (8192);
     }
 
     juce::AudioPluginInstance& plugin() { return *inner; }
+    DeviceInstance& deviceInstance() { return *device; }
 
     // Audio-thread time spent in the plug-in, in high-resolution ticks.
     std::atomic<juce::int64> busyTicks { 0 };
@@ -388,7 +391,8 @@ private:
     }
 
 
-    std::unique_ptr<juce::AudioPluginInstance> inner;
+    std::unique_ptr<DeviceInstance> device;
+    juce::AudioPluginInstance* inner;   // JUCE's face for it, which the device keeps
     std::string crashName;
 
     static BusesProperties busesOf (const juce::AudioProcessor& p)

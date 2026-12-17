@@ -434,9 +434,9 @@ public:
         inner = nullptr;
         shown = i;
         shownPlugin = proc.padPlugin (i);
-        if (shownPlugin && shownPlugin->hasEditor())
+        if (shownPlugin && shownPlugin->juceFace().hasEditor())
         {
-            inner = editors::open (*shownPlugin);
+            inner = editors::open (shownPlugin->juceFace());
             if (inner) addAndMakeVisible (*inner);
         }
         resized();
@@ -565,7 +565,7 @@ public:
     OwnedArray<PadRow> rows;                  // after it: they go first
     theme::Viewport rowView;                  // Kalibre's own (0197 layer 4)
     Component::SafePointer<AudioProcessorEditor> inner;
-    AudioPluginInstance* shownPlugin = nullptr;
+    DeviceInstance* shownPlugin = nullptr;
     int shown = -1, lastStep = -2;
 };
 } // namespace

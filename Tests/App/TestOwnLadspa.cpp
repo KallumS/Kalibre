@@ -5,6 +5,7 @@
 // every answer is JUCE's own and the sound nulls against it; on the Mac the
 // answers JUCE's rules give, worked out here.
 #include "Check.h"
+#include "MadeDevice.h"
 #include "BuiltFor.h"   // KF_MAC, KF_WINDOWS, KF_LINUX (0199 layer 7)
 #include "LadspaHost.h"
 #include "OwnPlugins.h"
@@ -30,12 +31,12 @@ constexpr bool juceHostsLadspa =
 
 std::vector<kf::plugins::Description> ownFound() { return ladspa::describe (KALIBRE_TEST_LADSPA); }
 
-std::unique_ptr<juce::AudioPluginInstance> byKalibre (int index)
+testing::Made byKalibre (int index)
 {
     auto found = ownFound();
     if (index >= (int) found.size()) return nullptr;
     kf::String error;
-    auto p = ladspa::create (found[(size_t) index], rate, block, error);
+    testing::Made p = ladspa::create (found[(size_t) index], rate, block, error);
     if (p != nullptr) p->setPlayConfigDetails (2, 2, rate, block);   // as the engine does, before it plays
     return p;
 }

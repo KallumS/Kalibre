@@ -6,6 +6,7 @@
 // and a fresh device given that state saves the same bytes again.
 #include "OwnProcessor.h"
 #include "Check.h"
+#include "MadeDevice.h"
 #include "ContainerProcessor.h"
 #include "BuiltinInstruments.h"
 #include "Controller.h"
@@ -166,14 +167,14 @@ TEST ("state (0194, layer 6): the built-in instruments, Hardware Insert, Contain
     {
         for (const auto& ref : { synthRef(), samplerRef(), tromboleseRef() })
         {
-            auto inst = makeInstrument (ref);
+            testing::Made inst = makeInstrument (ref);
             moveSettings (*inst, rng);
             const auto state = stateOf (*inst);
             checkXmlState (*inst, state, ref.name.c_str());
-            checkRoundTrip ([&] { return makeInstrument (ref); }, state, ref.name.c_str());
+            checkRoundTrip ([&] { return testing::Made (makeInstrument (ref)); }, state, ref.name.c_str());
             ++checked;
         }
-        auto make = [&] (const PluginRef& r) { return makeBuiltIn (r, plugins); };
+        auto make = [&] (const PluginRef& r) { return testing::Made (makeBuiltIn (r, plugins)); };
         for (const auto& ref : { hardwareInsertRef(), containerRef(), multibandRef(), stereoSplitRef(), morphRef() })
         {
             auto dev = make (ref);
@@ -203,7 +204,7 @@ TEST ("state (0194, layer 6): the drum machine and drum pads keep the plug-ins i
     std::mt19937 rng (707);
     for (const auto& ref : { drumsRef(), drumPadsRef() })
     {
-        auto dev = makeBuiltIn (ref, plugins);
+        testing::Made dev = makeBuiltIn (ref, plugins);
         CHECK (dev != nullptr);
         if (dev == nullptr) continue;
         moveSettings (*dev, rng);
@@ -226,7 +227,7 @@ TEST ("state (0194, layer 6): the drum machine and drum pads keep the plug-ins i
         std::printf ("    %s: %d plug-ins' states inside\n", ref.name.c_str(), blocks);
         CHECK (blocks >= 1);
         // Loaded into a fresh one, the pad's synth comes back with it.
-        auto fresh = makeBuiltIn (ref, plugins);
+        testing::Made fresh = makeBuiltIn (ref, plugins);
         fresh->setStateInformation (state.getData(), (int) state.getSize());
         if (auto* d = kfOf<DrumMachine> (fresh.get())) CHECK (d->padPlugin (0) != nullptr);
         if (auto* d = kfOf<DrumPadsProcessor> (fresh.get())) CHECK (d->kit().pads[0].hasPlugin());
@@ -252,7 +253,7 @@ TEST ("state (0194, layer 6): every JSFX device and every Lua and Gfx tool saves
     };
     for (const auto& spec : jsfxDevices())
     {
-        auto inst = makeJsfx (jsfxRef (spec));
+        testing::Made inst = makeJsfx (jsfxRef (spec));
         if (inst == nullptr || jsfxLoadError (*inst).isNotEmpty()) continue;
         inst->prepareToPlay (48000, 512);
         moveSettings (*inst, rng);
@@ -272,12 +273,12 @@ TEST ("state (0194, layer 6): every JSFX device and every Lua and Gfx tool saves
             CHECK (Base64::convertFromBase64 (blob, tree.getProperty ("data").toString()));
             CHECK_EQ (Base64::toBase64 (blob.getData(), blob.getDataSize()), tree.getProperty ("data").toString());
         }
-        checkRoundTrip ([&] { return makeJsfx (jsfxRef (spec)); }, state, spec.name);
+        checkRoundTrip ([&] { return testing::Made (makeJsfx (jsfxRef (spec))); }, state, spec.name);
         ++checked;
     }
     for (const auto& spec : luaTools())
     {
-        auto inst = makeLuaTool (luaToolRef (spec));
+        testing::Made inst = makeLuaTool (luaToolRef (spec));
         if (inst == nullptr || luaToolError (*inst).isNotEmpty()) continue;
         const auto state = stateOf (*inst);
         const auto tree = checkTree (*inst, state, "KalibreTool", spec.id);
@@ -285,7 +286,7 @@ TEST ("state (0194, layer 6): every JSFX device and every Lua and Gfx tool saves
         for (auto item : tree.getChildWithName ("ext"))
             CHECK (item.hasType ("item") && item.getProperty ("key").isString() && item.getProperty ("value").isString());
         // A tool starts again on loading, so its settings may move on: loaded, it's the same tree.
-        auto fresh = makeLuaTool (luaToolRef (spec));
+        testing::Made fresh = makeLuaTool (luaToolRef (spec));
         fresh->setStateInformation (state.getData(), (int) state.getSize());
         MessageManager::getInstance()->runDispatchLoopUntil (50);
         const auto back = ValueTree::readFromData (stateOf (*fresh).getData(), stateOf (*fresh).getSize());

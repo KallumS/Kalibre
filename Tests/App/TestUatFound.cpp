@@ -2,6 +2,7 @@
 // test that failed.
 #include "OwnProcessor.h"
 #include "Check.h"
+#include "MadeDevice.h"
 #include "UiJuce.h"
 #include "Controller.h"
 #include "Edit.h"
@@ -328,7 +329,7 @@ TEST ("drum pads: in a short lower zone every one of the sixteen pads shown is w
     {
         PluginManager plugins;
         String error;
-        auto inst = plugins.create (drumPadsRef(), 48000, 512, error);
+        testing::Made inst = testing::create (plugins, drumPadsRef(), 48000, 512, error);
         CHECK (inst != nullptr);
         if (! inst) return;
         std::unique_ptr<AudioProcessorEditor> ed (inst->createEditorIfNeeded());
@@ -426,7 +427,7 @@ TEST ("sampler: in a short lower zone it lays itself out, its knobs in one row, 
     {
         PluginManager plugins;
         String error;
-        auto inst = plugins.create (samplerRef(), 48000, 512, error);
+        testing::Made inst = testing::create (plugins, samplerRef(), 48000, 512, error);
         CHECK (inst != nullptr);
         if (! inst) return;
         std::unique_ptr<AudioProcessorEditor> ed (inst->createEditorIfNeeded());
@@ -468,7 +469,7 @@ TEST ("sampler: an Off/On knob (Loop) switches with a short drag, not two hundre
     {
         PluginManager plugins;
         String error;
-        auto inst = plugins.create (samplerRef(), 48000, 512, error);
+        testing::Made inst = testing::create (plugins, samplerRef(), 48000, 512, error);
         CHECK (inst != nullptr);
         if (! inst) return;
         std::unique_ptr<AudioProcessorEditor> ed (inst->createEditorIfNeeded());
@@ -910,7 +911,7 @@ TEST ("ReaImGui tools: a script's window not on screen runs no frames, so tools 
     {
         PluginRef goodIdea;
         for (auto& d : pluginmenu::ownDevices()) if (d.name == "Good Idea") goodIdea = d.ref;
-        auto inst = makeLuaTool (goodIdea);
+        testing::Made inst = makeLuaTool (goodIdea);
         CHECK (inst != nullptr);
         if (inst)
         {

@@ -59,16 +59,16 @@ PluginRef luaToolRef (const LuaToolSpec& s)
     return r;
 }
 
-std::unique_ptr<AudioPluginInstance> makeLuaTool (const PluginRef& ref)
+std::unique_ptr<DeviceInstance> makeLuaTool (const PluginRef& ref)
 {
     for (const auto& s : luaTools())
     {
         if (ref.identifier != luaToolRef (s).identifier) continue;
-        if (s.gfx) return std::make_unique<OwnProcessor> (std::make_unique<tools::GfxProcessor> (s));
+        if (s.gfx) return std::make_unique<DeviceInstance> (std::make_unique<tools::GfxProcessor> (s));
         auto tool = std::make_unique<tools::ToolProcessor> (s);
         auto* inner = tool.get();
-        auto hosted = std::make_unique<OwnProcessor> (std::move (tool));
-        inner->owner = hosted.get();
+        auto hosted = std::make_unique<DeviceInstance> (std::move (tool));
+        inner->owner = &hosted->juceFace();
         return hosted;
     }
     return nullptr;

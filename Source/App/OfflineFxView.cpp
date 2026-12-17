@@ -45,7 +45,7 @@ void OfflineFxView::open (Id clipId)
             }
             slot->plugin->setPlayConfigDetails (2, 2, rate, 512);
             slot->plugin->prepareToPlay (rate, 512);
-            auto* e = editors::open (*slot->plugin);
+            auto* e = editors::open (slot->plugin->juceFace());
             slot->editor.reset (e);
             slot->natural = uikf::toKfInt (e->getBounds());   // the plug-in's JUCE window says
             stripPart.add (*e);
@@ -66,9 +66,8 @@ void OfflineFxView::keepSettings()
         std::string st;
         if (s->plugin)
         {
-            MemoryBlock m;
-            s->plugin->getStateInformation (m);
-            st = kf::base64::blockToText (m.getData(), m.getSize()).toStdString();
+            const auto m = s->plugin->getStateInformation();
+            st = kf::base64::blockToText (m.data(), m.size()).toStdString();
         }
         states.push_back (st);
     }

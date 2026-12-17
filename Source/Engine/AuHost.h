@@ -21,6 +21,7 @@
 #pragma once
 
 #include "PluginDescription.h"
+#include "DeviceInstance.h"
 
 #include <juce_audio_processors/juce_audio_processors.h>
 
@@ -31,7 +32,7 @@ namespace kal::au
 {
 // The Audio Unit a description names ("AudioUnit:Effects/aufx,Sub ,Mkr ", or
 // its .component), hosted by Kalibre's own code. Message thread.
-std::unique_ptr<juce::AudioPluginInstance> create (const juce::PluginDescription&, double sampleRate, int blockSize,
+std::unique_ptr<DeviceInstance> create (const juce::PluginDescription&, double sampleRate, int blockSize,
                                                    juce::String& error);
 
 // True for an instance made by create().

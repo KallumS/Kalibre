@@ -78,11 +78,10 @@ public:
     // Kalibre does this as it opens and as every scan starts.
     std::vector<kf::String> forgetUninstalled();
 
-    std::unique_ptr<juce::AudioPluginInstance> create (const PluginRef&, double sampleRate, int blockSize,
-                                                       kf::String& error);
+    // A device of Kalibre's own (0199 layer 7, piece 5c, step 4, part 3).
+    std::unique_ptr<DeviceInstance> create (const PluginRef&, double sampleRate, int blockSize, kf::String& error);
     // The same, saying why in JUCE's text (the tests, which keep JUCE's until layer 7).
-    std::unique_ptr<juce::AudioPluginInstance> create (const PluginRef&, double sampleRate, int blockSize,
-                                                       juce::String& error);
+    std::unique_ptr<DeviceInstance> create (const PluginRef&, double sampleRate, int blockSize, juce::String& error);
 
     static PluginRef refFor (const kf::plugins::Description&);
     static bool descriptionFor (const PluginRef&, kf::plugins::Description&);
@@ -142,12 +141,17 @@ public:
     // piece 5c). Tests add their own here.
     static PluginFormats makeFormats (std::shared_ptr<lv2::World>&);
     static std::function<void (PluginFormats&)>& extraFormats();
-    // JUCE's hosting, for a test to compare with: the test program hands it in, and
-    // it's used for a format a test asks for JUCE's of (vst3::choose (false), ...).
-    // Never set in Kalibre itself.
+    // JUCE's hosting, for a test to compare with: the test program hands it in. Never
+    // set in Kalibre itself.
     using JuceHosting = std::function<std::unique_ptr<juce::AudioPluginInstance> (const kf::plugins::Description&, double sampleRate,
                                                                                     int blockSize, kf::String& error)>;
     static JuceHosting& juceHostingForTests();
+    // JUCE's hosting of one, when a test has asked for JUCE's for its format
+    // (vst3::choose (false), ...) and it isn't to be apart: null otherwise, and always in
+    // Kalibre itself. For the tests' comparisons and the helpers they start (0199 layer 7,
+    // piece 5c: create gives Kalibre's own devices only).
+    std::unique_ptr<juce::AudioPluginInstance> createByJuceIfAsked (const PluginRef&, double sampleRate, int blockSize, kf::String& error);
+    bool juceAskedFor (const PluginRef&) const;   // whether it would be JUCE's (then null is JUCE's answer, not Kalibre's turn)
     // How long a plug-in may take to be looked at before it's given up on.
     int timeoutMs = 120000;
     // The program run as the helper: this one, unless a test says otherwise.

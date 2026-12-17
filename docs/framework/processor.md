@@ -41,9 +41,20 @@ Around the processor, the app keeps what JUCE's plug-in instance gave it in
 rules: turning one on finds JUCE's "next best" layout), latency, bypass,
 programs, state, play head, offline, suspension and its callback lock, and its
 listeners (JUCE's `AudioProcessorListener` calls, by their names). By JUCE's
-names, so callers change type more than words. `OwnProcessor` now holds one
-and shows it to JUCE, the sets kept the same on both sides, until the graph
-holds device instances itself.
+names, so callers change type more than words. Since part 3 (17 December)
+it's what every maker gives (`PluginManager::create`, every format's
+`create`, `makeBuiltIn` and the rest) and what owns the device; JUCE's view
+of it, an `OwnProcessor` borrowing it (`juceFace()`), is made when first
+asked and kept with it, for what's still JUCE's: the graph's node
+(`TimedPlugin` holds the device and plays the face) and the windows
+(`activeEditorOf` finds one open). As a device goes, its face lets go of
+it first (`OwnProcessor::letGo`: its stand-ins, while the parameters are
+there) but stays while the processor is deleted, so a plug-in can close its
+window through it, as JUCE's holder allowed; then the face goes. The engine
+listens to the device itself (`Engine` is a `DeviceInstance::Listener`), not
+to the face. The Container, X/Y Morph, the splits,
+the drum machines and Offline Effects hold devices and call them directly
+(on Kalibre's own buffers where theirs are).
 
 Its sets of channels are set by whoever plays it (`setBuses`, before
 `prepareToPlay`); when they change it's told (`busesChanged`, JUCE's
@@ -222,6 +233,16 @@ None yet: KalibreBench's graph measures once more devices have moved.
   and the metronome are processors of Kalibre's own…".
 - 16 December 2026: `busesChanged`, called by `setBuses` when the sets
   change (0199 layer 7, piece 5c), for the stand-in of a plug-in apart.
+- 17 December 2026: `DeviceInstance` owns the device; `juceFace()` and an
+  `OwnProcessor` that borrows one (`OwnProcessor::Borrowed`). Every maker
+  gives a `DeviceInstance`. The tests drive one through `testing::Made`
+  (`Tests/App/MadeDevice.h`, its face) and ask JUCE's hosting themselves
+  (`PluginManager::juceAskedFor`, `createByJuceIfAsked`; never in Kalibre),
+  JUCE's answer kept even when it's none. Two LV2 tests caught the first
+  try: the face went before the plug-in, which closes its window through
+  it ("own LV2 (0199, layer 4): the plug-in deleted with its window
+  open…"), and a test asking for JUCE's LV2 on the Mac was given Kalibre's
+  ("…opened with Kalibre's own hosting…"); both fixed as above.
 - 16 December 2026: `kal::DeviceInstance` (0199 layer 7, piece 5c, step 4's
   first part), held by `OwnProcessor`. Proved against JUCE's processor:
   "stage 6 (0199, layer 7): Kalibre's own device type keeps a device's sets

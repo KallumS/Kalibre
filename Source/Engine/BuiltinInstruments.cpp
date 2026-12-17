@@ -47,11 +47,11 @@ PluginRef samplerRef()
     return r;
 }
 
-std::unique_ptr<AudioPluginInstance> makeInstrument (const PluginRef& ref)
+std::unique_ptr<DeviceInstance> makeInstrument (const PluginRef& ref)
 {
-    if (ref.identifier == "synth") return std::make_unique<OwnProcessor> (std::make_unique<KalibreSynth>());
-    if (ref.identifier == "sampler") return std::make_unique<OwnProcessor> (std::make_unique<KalibreSampler>());
-    if (ref.identifier == "trombolese") return std::make_unique<OwnProcessor> (std::make_unique<TromboleseInstrument>());
+    if (ref.identifier == "synth") return std::make_unique<DeviceInstance> (std::make_unique<KalibreSynth>());
+    if (ref.identifier == "sampler") return std::make_unique<DeviceInstance> (std::make_unique<KalibreSampler>());
+    if (ref.identifier == "trombolese") return std::make_unique<DeviceInstance> (std::make_unique<TromboleseInstrument>());
     return nullptr;
 }
 

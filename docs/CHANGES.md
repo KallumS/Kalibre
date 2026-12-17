@@ -9,6 +9,10 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
 0145); those keep their names below. The decision records
 (`docs/decisions/`) say why.
 
+## 17 December 2026
+
+- For whoever works on Kalibre: every device is now made and owned as Kalibre's own (`kal::DeviceInstance`): the plug-in manager, every format (Audio Units, VST3, CLAP, LV2, LADSPA), the plug-in apart's stand-in and every built-in device give one, and the Container, X/Y Morph, the splits, Kalibre Drums, Drum Pads, Offline Effects, plug-in pictures and the graph's node for each device hold it, playing it straight on Kalibre's own buffers where they're Kalibre's; JUCE's view of a device is one it lends for what's still JUCE's (the graph and the windows). JUCE's hosting is only for the tests to compare with, which ask it themselves (0199 layer 7, piece 5c, step 4, part 3)
+
 ## 16 December 2026
 
 - For whoever works on Kalibre: the plug-ins the tests load (Kalibre Test Plugin as a VST3, an Audio Unit and an LV2, and Kalibre ARA Test Plugin) are written on each format's own interface, not made by JUCE: every answer a host gets and every sample they play are the same as JUCE's made ones, line for line, and each is about a fiftieth of the size (stage 6, 0199 layer 7, piece 4)

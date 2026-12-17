@@ -9,6 +9,7 @@
 #pragma once
 
 #include "Controller.h"
+#include "DeviceInstance.h"
 #include "Editors.h"
 #include "Theme.h"
 #include "UiJuce.h"
@@ -36,7 +37,7 @@ private:
     struct Slot
     {
         kf::String name;
-        std::unique_ptr<juce::AudioPluginInstance> plugin;
+        std::unique_ptr<DeviceInstance> plugin;
         editors::Owned editor;
         kf::draw::IntRect natural;
     };

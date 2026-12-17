@@ -6,7 +6,7 @@
 #if ! KF_MAC
 namespace kal::au
 {
-std::unique_ptr<juce::AudioPluginInstance> create (const juce::PluginDescription& d, double, int, juce::String& error)
+std::unique_ptr<DeviceInstance> create (const juce::PluginDescription& d, double, int, juce::String& error)
 {
     error = d.name + ": Audio Units are only on the Mac.";
     return nullptr;

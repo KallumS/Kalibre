@@ -378,9 +378,9 @@ public:
         editors::close (inner.getComponent());
         inner = nullptr;
         shownPlugin = proc.padPlugin (proc.selected);
-        if (shownPlugin && shownPlugin->hasEditor())
+        if (shownPlugin && shownPlugin->juceFace().hasEditor())
         {
-            inner = editors::open (*shownPlugin);
+            inner = editors::open (shownPlugin->juceFace());
             if (inner) addAndMakeVisible (*inner);
         }
         resized();
@@ -545,7 +545,7 @@ public:
     bool dragging = false;
     Rectangle<int> rangeArea, headArea, soundArea, volumeLabel, panLabel;
     Component::SafePointer<AudioProcessorEditor> inner;
-    AudioPluginInstance* shownPlugin = nullptr;
+    DeviceInstance* shownPlugin = nullptr;
     uikf::FilePanels chooser;
 };
 

@@ -1,6 +1,7 @@
 // The devices asked for on 19 November (decision 0093): Midular and MIDI Production
 // Center with their own REAPER scripts handing them a phrase.
 #include "Check.h"
+#include "MadeDevice.h"
 #include "BuiltFor.h"   // KF_MAC, KF_WINDOWS, KF_LINUX (0199 layer 7)
 #include "BuiltinInstruments.h"
 #include "Controller.h"
@@ -128,7 +129,7 @@ TEST ("family devices: Midular takes the chosen clip's notes through its own imp
     // Saved with the song: a fresh one from the state plays it too.
     MemoryBlock saved;
     inst->getStateInformation (saved);
-    auto again = makeJsfx (jsfxRef (spec ("midular")));
+    testing::Made again = makeJsfx (jsfxRef (spec ("midular")));
     again->prepareToPlay (48000, 512);
     again->setStateInformation (saved.getData(), (int) saved.getSize());
     // (It reads the phrase back only if @serialize's file_avail says how many
@@ -158,7 +159,7 @@ TEST ("family devices: MIDI Production Center loads the chosen clip, from its me
 
     // A new one plays its demo groove from the first pad, as in REAPER.
     {
-        auto fresh = makeJsfx (jsfxRef (spec ("midi-production-center")));
+        testing::Made fresh = makeJsfx (jsfxRef (spec ("midi-production-center")));
         fresh->prepareToPlay (48000, 512);
         play (*fresh, 4);
         CHECK (! play (*fresh, 100, { 36 }, true).empty());
@@ -310,7 +311,7 @@ AudioBuffer<float> renderSong (const Project& p, double seconds, const String& n
 TEST ("family devices: ScaleView names the chord played through it, and leaves the sound exactly as it was")
 {
     // The chord held, as its window reads it.
-    auto sv = makeScaleView();
+    testing::Made sv = makeScaleView();
     CHECK (sv != nullptr);
     sv->prepareToPlay (48000, 512);
     AudioBuffer<float> b (2, 512);
@@ -405,7 +406,7 @@ void sameKey (const scaleview::Key& a, const scaleview::Key& b)
 
 TEST ("stage 6 (0199, layer 4): ScaleView is a processor of Kalibre's own, as the original was seen from outside: described, sound and MIDI passed through, the held keys read, its settings saved and read back as the original's, on choices made by chance")
 {
-    auto made = makeScaleView();
+    testing::Made made = makeScaleView();
     CHECK (kfOf<ScaleViewDevice> (made.get()) != nullptr);
 
     auto was = originalScaleView();
@@ -705,7 +706,7 @@ TEST ("stage 6 (0199, layer 4): ScaleView's window is a view of Kalibre's own, d
 
 TEST ("family devices: Trombolese plays a phrase in a song: it speaks, slides between held notes, stays finite, and keeps its settings")
 {
-    auto inst = makeInstrument (tromboleseRef());
+    testing::Made inst = makeInstrument (tromboleseRef());
     CHECK (inst != nullptr);
     if (! inst) return;
     CHECK (inst->getParameters().size() >= 7);
@@ -747,7 +748,7 @@ TEST ("family devices: Trombolese plays a phrase in a song: it speaks, slides be
     inst->getParameters()[0]->setValueNotifyingHost (0.7f);
     MemoryBlock state;
     inst->getStateInformation (state);
-    auto again = makeInstrument (tromboleseRef());
+    testing::Made again = makeInstrument (tromboleseRef());
     again->setStateInformation (state.getData(), (int) state.getSize());
     CHECK (std::abs (again->getParameters()[0]->getValue() - 0.7f) < 1e-3f);
 
@@ -766,7 +767,7 @@ TEST ("family devices: each JSFX's window drawn on the screen for a while, then 
 {
     for (const char* id : { "midular", "midi-production-center", "reverberator" })
     {
-        auto inst = makeJsfx (jsfxRef (spec (id)));
+        testing::Made inst = makeJsfx (jsfxRef (spec (id)));
         inst->prepareToPlay (48000, 512);
         {
             editors::Owned e (editors::open (*inst));
@@ -1113,7 +1114,7 @@ TEST ("family devices: Trombolese's notes are about as loud as each other, held 
 
 TEST ("family devices: AutoCC plays its CC curves while a key is held: CC1 and CC11 rise and fall back, CC7 and CC21 held, the note passed on (0147)")
 {
-    auto inst = makeJsfx (jsfxRef (spec ("autocc")));
+    testing::Made inst = makeJsfx (jsfxRef (spec ("autocc")));
     CHECK (inst != nullptr);
     if (! inst) return;
     StoppedAt120 head;
@@ -1171,13 +1172,13 @@ namespace
 // eats the notes) the audio half with no MIDI, on that track, then the other track's.
 struct LegatoPair
 {
-    std::unique_ptr<AudioPluginInstance> midi, legato;
+    testing::Made midi, legato;
     StoppedAt120 head;
     LegatoPair()
     {
         for (const char* id : { "legato-creator-midi", "legato-creator" })
         {
-            auto inst = makeJsfx (jsfxRef (spec (id)));
+            testing::Made inst = makeJsfx (jsfxRef (spec (id)));
             if (inst) { inst->setPlayHead (&head); inst->prepareToPlay (48000, 512); }
             (String (id) == "legato-creator" ? legato : midi) = std::move (inst);
         }
@@ -1232,7 +1233,7 @@ TEST ("family devices: Legato Creator's two halves find each other by track; a s
     // Not a JSFX: no place to set.
     PluginManager plugins;
     String error;
-    auto synth = plugins.create (synthRef(), 48000, 512, error);
+    testing::Made synth = testing::create (plugins, synthRef(), 48000, 512, error);
     CHECK (synth && jsfxPlacement (*synth) == -100);
 }
 
@@ -1268,7 +1269,7 @@ TEST ("family devices: in a song the engine tells each JSFX its track and its pl
 
 TEST ("family devices: Audio Drawer plays the library's first shape, a sine, in tune from the keys (0153)")
 {
-    auto inst = makeJsfx (jsfxRef (spec ("audio-drawer")));
+    testing::Made inst = makeJsfx (jsfxRef (spec ("audio-drawer")));
     CHECK (inst != nullptr);
     if (! inst) return;
     StoppedAt120 head;
@@ -1305,7 +1306,7 @@ TEST ("family devices: a JSFX's sliders that REAPER would show are shown above i
     theme::LookAndFeel look;
     LookAndFeel::setDefaultLookAndFeel (&look);
     {
-        auto inst = makeJsfx (jsfxRef (spec ("legato-creator")));
+        testing::Made inst = makeJsfx (jsfxRef (spec ("legato-creator")));
         CHECK (inst != nullptr);
         if (! inst) return;
         inst->prepareToPlay (48000, 512);
@@ -1343,7 +1344,7 @@ TEST ("family devices: a JSFX's sliders that REAPER would show are shown above i
         CHECK_EQ (sliders.front()->getTextFromValue (sliders.front()->getValue()), String ("250"));
 
         // AutoCC hides all its sliders: its window alone, as before.
-        auto autocc = makeJsfx (jsfxRef (spec ("autocc")));
+        testing::Made autocc = makeJsfx (jsfxRef (spec ("autocc")));
         editors::Owned ed2 (editors::open (*autocc));
         sliders.clear();
         lists.clear();
@@ -1360,7 +1361,7 @@ TEST ("family devices: the Drawers load, and as they start (a flat filter, a fla
 {
     for (const char* id : { "filter-drawer", "eq-drawer", "waveshape-drawer" })
     {
-        auto inst = makeJsfx (jsfxRef (spec (id)));
+        testing::Made inst = makeJsfx (jsfxRef (spec (id)));
         CHECK (inst != nullptr);
         if (! inst) continue;
         CHECK_EQ (jsfxLoadError (*inst), String());
@@ -1434,7 +1435,7 @@ TEST ("family devices: a Drawer's window has its own controls, so REAPER's slide
             while (b.getButtonText() == was && Time::getMillisecondCounter() < end)
                 MessageManager::getInstance()->runDispatchLoopUntil (20);
         };
-        auto inst = makeJsfx (jsfxRef (spec ("filter-drawer")));
+        testing::Made inst = makeJsfx (jsfxRef (spec ("filter-drawer")));
         CHECK (inst != nullptr);
         if (! inst) return;
         inst->prepareToPlay (48000, 512);
@@ -1464,7 +1465,7 @@ TEST ("family devices: a Drawer's window has its own controls, so REAPER's slide
             inst->getStateInformation (saved);
         }
         // Opened again in a song that kept it open: open.
-        auto again = makeJsfx (jsfxRef (spec ("filter-drawer")));
+        testing::Made again = makeJsfx (jsfxRef (spec ("filter-drawer")));
         again->setStateInformation (saved.getData(), (int) saved.getSize());
         {
             editors::Owned ed (editors::open (*again));
@@ -1474,7 +1475,7 @@ TEST ("family devices: a Drawer's window has its own controls, so REAPER's slide
             CHECK (fold != nullptr && fold->getButtonText() == "Hide Sliders");
         }
         // EQ Drawer's 52, open: eight rows high, the rest scrolled to.
-        auto eq = makeJsfx (jsfxRef (spec ("eq-drawer")));
+        testing::Made eq = makeJsfx (jsfxRef (spec ("eq-drawer")));
         {
             editors::Owned ed (editors::open (*eq));
             theme::HouseButton* fold = nullptr;
@@ -1488,7 +1489,7 @@ TEST ("family devices: a Drawer's window has its own controls, so REAPER's slide
             CHECK (ed->getHeight() - before <= 8 * theme::px (26) + theme::px (8));
         }
         // Legato Creator draws none of its own: open from the start, as before.
-        auto lc = makeJsfx (jsfxRef (spec ("legato-creator")));
+        testing::Made lc = makeJsfx (jsfxRef (spec ("legato-creator")));
         {
             editors::Owned ed (editors::open (*lc));
             theme::HouseButton* fold = nullptr;
@@ -1507,7 +1508,7 @@ TEST ("family devices: EQ Drawer's bands, fitted to a drawing in its window, are
     theme::LookAndFeel look;
     LookAndFeel::setDefaultLookAndFeel (&look);
     {
-        auto inst = makeJsfx (jsfxRef (spec ("eq-drawer")));
+        testing::Made inst = makeJsfx (jsfxRef (spec ("eq-drawer")));
         CHECK (inst != nullptr);
         if (! inst) return;
         StoppedAt120 head;
@@ -1625,7 +1626,7 @@ float peakOfSide (const std::vector<float>& v)
 
 TEST ("family devices: Audio Gen loads as an instrument; its pads, notes 36 and 37, play the loop's kick and snare in stereo; still, it is silent; Volume starts at -10 dB (0156)")
 {
-    auto inst = makeJsfx (jsfxRef (spec ("audio-gen")));
+    testing::Made inst = makeJsfx (jsfxRef (spec ("audio-gen")));
     CHECK (inst != nullptr);
     if (! inst) return;
     CHECK_EQ (jsfxIdOf (*inst), String ("audio-gen"));
@@ -1651,7 +1652,7 @@ TEST ("family devices: Audio Gen loads as an instrument; its pads, notes 36 and 
 
 TEST ("family devices: Audio Gen's Loop with Project plays the loop in time with the song while it plays, and not when it stops (0156)")
 {
-    auto inst = makeJsfx (jsfxRef (spec ("audio-gen")));
+    testing::Made inst = makeJsfx (jsfxRef (spec ("audio-gen")));
     CHECK (inst != nullptr);
     if (! inst) return;
     PlayingAt120 head;
@@ -1685,7 +1686,7 @@ TEST ("family devices: Audio Gen's G in its window makes a new loop, and the son
     theme::LookAndFeel look;
     LookAndFeel::setDefaultLookAndFeel (&look);
     {
-        auto inst = makeJsfx (jsfxRef (spec ("audio-gen")));
+        testing::Made inst = makeJsfx (jsfxRef (spec ("audio-gen")));
         CHECK (inst != nullptr);
         if (! inst) return;
         PlayingAt120 head;
@@ -1721,7 +1722,7 @@ TEST ("family devices: Audio Gen's G in its window makes a new loop, and the son
         inst->getStateInformation (saved);
         screen.removeChildComponent (ed.get());
 
-        auto again = makeJsfx (jsfxRef (spec ("audio-gen")));
+        testing::Made again = makeJsfx (jsfxRef (spec ("audio-gen")));
         CHECK (again != nullptr);
         if (! again) return;
         PlayingAt120 head2;
@@ -1775,7 +1776,7 @@ TEST ("family devices: Audio Gen listens to a drum loop dropped on its window: i
     theme::LookAndFeel look;
     LookAndFeel::setDefaultLookAndFeel (&look);
     {
-        auto inst = makeJsfx (jsfxRef (spec ("audio-gen")));
+        testing::Made inst = makeJsfx (jsfxRef (spec ("audio-gen")));
         CHECK (inst != nullptr);
         if (! inst) return;
         PlayingAt120 head;

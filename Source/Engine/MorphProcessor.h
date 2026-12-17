@@ -15,6 +15,7 @@
 #pragma once
 
 #include "Locks.h"
+#include "DeviceInstance.h"
 #include "Maths.h"
 #include "Parameter.h"
 #include "Processor.h"
@@ -32,7 +33,7 @@ namespace kal
 
 class PluginManager;
 
-std::unique_ptr<juce::AudioPluginInstance> makeBuiltIn (const PluginRef&, PluginManager&);
+std::unique_ptr<DeviceInstance> makeBuiltIn (const PluginRef&, PluginManager&);
 PluginRef morphRef();
 
 // X and Y: plain 0-1 parameters a host can automate.
@@ -67,7 +68,7 @@ public:
         enum class Kind { Empty, Plugin, Sample };
         Kind kind = Kind::Empty;
         PluginRef ref;
-        std::unique_ptr<juce::AudioPluginInstance> plugin;
+        std::unique_ptr<DeviceInstance> plugin;
         kf::File file;
         juce::AudioBuffer<float> sample;
         double sampleRate = 48000;

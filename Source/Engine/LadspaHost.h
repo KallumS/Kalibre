@@ -21,6 +21,7 @@
 */
 #pragma once
 #include "PluginDescription.h"
+#include "DeviceInstance.h"
 #include <juce_audio_processors/juce_audio_processors.h>
 #include <optional>
 #include <vector>
@@ -34,7 +35,7 @@ void choose (std::optional<bool>);
 
 // The plug-in a description names (its library, its place in it), opened as JUCE's
 // LADSPA hosting opens it. Message thread.
-std::unique_ptr<juce::AudioPluginInstance> create (const kf::plugins::Description&, double sampleRate, int blockSize,
+std::unique_ptr<DeviceInstance> create (const kf::plugins::Description&, double sampleRate, int blockSize,
                                                    kf::String& error);
 // True for an instance made by create().
 bool isOwn (const juce::AudioPluginInstance&);

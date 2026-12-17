@@ -22,6 +22,7 @@
 #pragma once
 
 #include "Locks.h"
+#include "DeviceInstance.h"
 #include "Processor.h"
 #include "DrumKit.h"
 
@@ -56,7 +57,7 @@ public:
     // The kit as given: samples and plug-ins that changed are loaded, the rest kept.
     // A pad whose sample or plug-in can't be loaded keeps it, silent; `problems` says why.
     void setKit (drumkit::Kit, std::vector<kf::String>* problems = nullptr);
-    juce::AudioPluginInstance* padPlugin (int pad) const;
+    DeviceInstance* padPlugin (int pad) const;
     bool padSounds (int pad) const;           // its sample or plug-in is loaded
     void audition (int pad, int velocity = 110);
     PluginManager& pluginManager() { return plugins; }
@@ -92,7 +93,7 @@ private:
     {
         Sample sample;                                     // at the device's rate
         std::string samplePath;                            // what `sample` was read from
-        std::unique_ptr<juce::AudioPluginInstance> plugin;
+        std::unique_ptr<DeviceInstance> plugin;
         PluginRef pluginRef;
         // The audio thread's.
         double pos = -1;                                   // the sample voice; < 0 silent

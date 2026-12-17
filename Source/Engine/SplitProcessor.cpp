@@ -34,7 +34,7 @@ SplitProcessor::~SplitProcessor()
     for (auto& w : windows) w.reset();   // the plug-ins' windows go before them
     for (auto& p : partsArray)
         for (auto& s : p.slots)
-            if (s.plugin) editors::close (s.plugin->getActiveEditor());
+            if (s.plugin) editors::close (activeEditorOf (&*s.plugin));
 }
 
 void SplitProcessor::addPartParameters (int index, const kf::String& id, const kf::String& name)
@@ -108,7 +108,7 @@ bool SplitProcessor::loadPlugin (int p, int i, const PluginRef& ref, kf::String&
     {
         const kf::ScopedLock sl (lock);
         auto& s = partsArray[(size_t) p].slots[(size_t) i];
-        if (s.plugin) editors::close (s.plugin->getActiveEditor());
+        if (s.plugin) editors::close (activeEditorOf (&*s.plugin));
         s.ref = ref;
         s.plugin = std::move (instance);
     }
@@ -121,11 +121,11 @@ void SplitProcessor::clearSlot (int p, int i)
 {
     if (p < 0 || p >= maxParts || i < 0 || i >= perPart) return;
     closeWindow (p, i);
-    std::unique_ptr<AudioPluginInstance> gone;
+    std::unique_ptr<DeviceInstance> gone;
     {
         const kf::ScopedLock sl (lock);
         auto& slots = partsArray[(size_t) p].slots;
-        if (slots[(size_t) i].plugin) editors::close (slots[(size_t) i].plugin->getActiveEditor());
+        if (slots[(size_t) i].plugin) editors::close (activeEditorOf (&*slots[(size_t) i].plugin));
         gone = std::move (slots[(size_t) i].plugin);
         slots[(size_t) i] = Slot();
         // The ones after it move up, so the used ones stay together.
@@ -148,7 +148,7 @@ void SplitProcessor::showWindow (int p, int i)
     {
         std::weak_ptr<bool> token = alive;
         auto made = std::make_unique<PluginWindow> (toJuce (deviceName + "  " + partName (p) + ": " + kf::String (partsArray[(size_t) p].slots[(size_t) i].ref.name)),
-                                                  editors::open (*plug), [this, token, p, i] { if (! token.expired()) closeWindow (p, i); });
+                                                  editors::open (plug->juceFace()), [this, token, p, i] { if (! token.expired()) closeWindow (p, i); });
         if (auto* top = TopLevelWindow::getActiveTopLevelWindow())
             made->setTopLeftPosition (top->getScreenBounds().getCentre() + Point<int> (40 * (p * perPart + i) - made->getWidth() / 2, 30 * p - made->getHeight() / 2));
         else made->centreWithSize (made->getWidth(), made->getHeight());
@@ -280,7 +280,7 @@ void SplitProcessor::processBlock (kf::audio::Buffer<float>& audio, kf::midi::Bu
                 {
                     AudioBuffer<float> view (p.buffer.getArrayOfWritePointers(), 2, n);
                     MidiBuffer none;
-                    s.plugin->processBlock (view, none);
+                    s.plugin->juceFace().processBlock (view, none);
                 }
         const float g = (anySolo && ! p.solo->get()) ? 0.0f : kf::audio::decibelsToGain (p.gainDb->get(), -60.0f);
         const int size = p.held.getNumSamples();
@@ -324,9 +324,8 @@ std::vector<std::uint8_t> SplitProcessor::getState() const
             e->setAttribute ("uid", s.ref.uid);
             if (s.plugin)
             {
-                MemoryBlock state;
-                s.plugin->getStateInformation (state);
-                e->setAttribute ("state", kf::base64::blockToText (state.getData(), state.getSize()));
+                const auto state = s.plugin->getStateInformation();
+                                e->setAttribute ("state", kf::base64::blockToText (state.data(), state.size()));
             }
         }
     const auto bytes = kf::xml::toBinary (xml);

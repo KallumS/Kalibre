@@ -799,6 +799,28 @@ switch, as the window's and the audio files' do.
   Done before part 1, because with it the one device type has only one
   kind of thing to hold. `HostedProcessor` moved to the tests (only the
   IVI comparison used it).
+- Layer 7, piece 5c, step 4, part 3 begun (17 December): the device owns
+  itself. Every maker gives a `DeviceInstance` (the plug-in manager, every
+  format's `create`, the stand-in apart, every built-in device), which owns
+  the processor; JUCE's view of it is an `OwnProcessor` it lends
+  (`juceFace()`, made when first asked), for the graph's node and the
+  windows until they're Kalibre's own. The first group of callers moved:
+  the Container, X/Y Morph, the splits, Kalibre Drums, Drum Pads, Offline
+  Effects, plug-in pictures, the helper apart, the scan's look at each
+  plug-in, the sidechain and ScaleView's start, and `TimedPlugin`, which
+  holds the device. The Container and Offline Effects play devices straight
+  on Kalibre's own buffers; the others through the face until their
+  buffers are Kalibre's (step 5). JUCE's hosting is out of
+  `PluginManager::create`: the tests that compare with it ask for it
+  themselves (`createByJuceIfAsked`, which a helper a test starts asks
+  too; null in Kalibre), so every comparison still has JUCE's half. The
+  tests' fake format's plug-in is one of Kalibre's own now, its window the
+  panel for its kind (an API move). The engine hears each device itself
+  (knobs touched, latency, settings changed), not JUCE's face. Two LV2
+  tests caught two slips on the way: the face must outlive the plug-in
+  while it's deleted (a plug-in closes its window through its holder, as
+  with JUCE's), and a test asking for JUCE's hosting must get JUCE's
+  answer even when it's none (JUCE has no LV2 on the Mac).
 - Build 897's rerun (16 December): the Mac's buffer sizes were the same
   both ways this time (the extra lines said Kalibre reads 16 to 4096 where
   the device says 15 to 4096, as JUCE); the no-denormals test was already

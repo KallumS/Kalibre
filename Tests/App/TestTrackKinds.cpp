@@ -2,6 +2,7 @@
 // (decision 0052) and the Cue track (decision 0051), played through the live
 // audio path with a stand-in sound card, and exported.
 #include "Check.h"
+#include "MadeDevice.h"
 #include "BuiltFor.h"   // KF_MAC, KF_WINDOWS, KF_LINUX (0199 layer 7)
 #include "PluginWindow.h"
 
@@ -875,7 +876,7 @@ TEST ("plug-in windows: closed properly, so a plug-in opens its own window again
     {
         PluginRef r = synthRef();
         String error;
-        auto inst = plugins.create (r, 48000, 512, error);
+        testing::Made inst = testing::create (plugins, r, 48000, 512, error);
         CHECK (inst != nullptr);
         if (inst)
         {
@@ -965,7 +966,7 @@ TEST ("questions: plug-in windows in the main window step aside while Kalibre as
     // Kalibre draws, so it covered "Save the changes?" when quitting.
     PluginManager plugins;
     String error;
-    auto inst = plugins.create (synthRef(), 48000, 512, error);
+    testing::Made inst = testing::create (plugins, synthRef(), 48000, 512, error);
     CHECK (inst != nullptr);
     if (! inst) return;
     Component host;
@@ -3020,13 +3021,13 @@ TEST ("x/y morph: a corner's plug-in opens in a window of its own, from its lett
         CHECK_EQ (w->getWidth(), ed->getWidth());
         CHECK_EQ (w->getHeight(), ed->getHeight());
     }
-    CHECK (morph.corner (0).plugin->getActiveEditor() == w->getContentComponent());
+    CHECK (activeEditorOf (morph.corner (0).plugin.get()) == w->getContentComponent());
     CHECK (a->getToggleState());
     // Its close button: gone, the plug-in told first.
     w->closeButtonPressed();
     MessageManager::getInstance()->runDispatchLoopUntil (50);
     CHECK (! morph.cornerWindowOpen (0));
-    CHECK (morph.corner (0).plugin->getActiveEditor() == nullptr);
+    CHECK (activeEditorOf (morph.corner (0).plugin.get()) == nullptr);
     CHECK (! a->getToggleState());
 
     // Another plug-in in that corner, or Clear: the window goes before the plug-in does.

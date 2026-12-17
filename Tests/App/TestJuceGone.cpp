@@ -1,6 +1,7 @@
 // Stage 6, JUCE gone (decision 0199): Kalibre's own parts by default, JUCE's
 // way behind a switch until each is deleted.
 #include "Check.h"
+#include "MadeDevice.h"
 #include "BuiltFor.h"   // KF_MAC, KF_WINDOWS, KF_LINUX (0199 layer 7)
 #include "OwnAudioDevice.h"
 #include "OwnMidi.h"
@@ -853,7 +854,7 @@ TEST ("stage 6 (0199, layer 3): the built-in test devices (gain, latency, busy, 
         PluginRef ref;
         ref.format = "Kalibre";
         ref.identifier = id;
-        auto p = makeBuiltIn (ref, pm);
+        testing::Made p = makeBuiltIn (ref, pm);
         CHECK (p != nullptr);
         if (p == nullptr) continue;
         auto* held = dynamic_cast<OwnProcessor*> (p.get());
@@ -888,7 +889,7 @@ TEST ("stage 6 (0199, layer 3): the Note Splitter is a processor of Kalibre's ow
 {
     using namespace kal;
     PluginManager pm;
-    auto p = makeBuiltIn (noteSplitterRef(), pm);
+    testing::Made p = makeBuiltIn (noteSplitterRef(), pm);
     CHECK (p != nullptr);
     if (p == nullptr) return;
     auto* splitter = kfOf<NoteSplitterProcessor> (p.get());
@@ -932,7 +933,7 @@ TEST ("stage 6 (0199, layer 3): every JSFX device is a processor of Kalibre's ow
     using namespace kal;
     for (auto& s : jsfxDevices())
     {
-        auto p = makeJsfx (jsfxRef (s));
+        testing::Made p = makeJsfx (jsfxRef (s));
         CHECK (p != nullptr);
         if (p == nullptr) continue;
         const bool own = dynamic_cast<OwnProcessor*> (p.get()) != nullptr;
@@ -968,7 +969,7 @@ TEST ("stage 6 (0199, layer 3): every JSFX device is a processor of Kalibre's ow
         CHECK (setJsfxSlider (*params[0], want));
         juce::MemoryBlock kept;
         p->getStateInformation (kept);
-        auto back = makeJsfx (jsfxRef (s));
+        testing::Made back = makeJsfx (jsfxRef (s));
         back->setStateInformation (kept.getData(), (int) kept.getSize());
         double got = 0;
         CHECK (jsfxSliderValue (*back->getParameters()[0], got, lo, hi));
@@ -986,7 +987,7 @@ TEST ("stage 6 (0199, layer 3): Kalibre Drums is a processor of Kalibre's own, k
 {
     using namespace kal;
     PluginManager plugins;
-    auto p = makeBuiltIn (drumsRef(), plugins);
+    testing::Made p = makeBuiltIn (drumsRef(), plugins);
     CHECK (p != nullptr);
     if (p == nullptr) return;
     auto* drums = kfOf<DrumMachine> (p.get());
@@ -1028,7 +1029,7 @@ TEST ("stage 6 (0199, layer 3): Drum Pads is a processor of Kalibre's own, known
 {
     using namespace kal;
     PluginManager plugins;
-    auto p = makeBuiltIn (drumPadsRef(), plugins);
+    testing::Made p = makeBuiltIn (drumPadsRef(), plugins);
     CHECK (p != nullptr);
     if (p == nullptr) return;
     auto* pads = kfOf<DrumPadsProcessor> (p.get());
@@ -1068,7 +1069,7 @@ TEST ("stage 6 (0199, layer 3): the Clip Launcher is a processor of Kalibre's ow
 {
     using namespace kal;
     PluginManager plugins;
-    auto p = makeBuiltIn (clipLauncherRef(), plugins);
+    testing::Made p = makeBuiltIn (clipLauncherRef(), plugins);
     CHECK (p != nullptr);
     if (p == nullptr) return;
     CHECK (kfOf<ClipLauncherProcessor> (p.get()) != nullptr);
@@ -1153,7 +1154,7 @@ TEST ("stage 6 (0199, layer 3): Kalibre Synth, Kalibre Sampler and Trombolese ar
                            Want { samplerRef(), "Kalibre Sampler", "sampler", 4.0, 15021244687168419863ull },
                            Want { tromboleseRef(), "Trombolese", "trombolese", 1.0, 2106405044829824853ull } })
     {
-        auto p = makeBuiltIn (w.ref, plugins);
+        testing::Made p = makeBuiltIn (w.ref, plugins);
         CHECK (p != nullptr);
         if (p == nullptr) continue;
         CHECK (kfOf<BuiltinInstrument> (p.get()) != nullptr);
@@ -1191,7 +1192,7 @@ TEST ("stage 6 (0199, layer 3): the Multiband and Stereo Split are processors of
     for (const auto& w : { Want { multibandRef(), "Multiband", "multiband", 9857894980051025878ull },
                            Want { stereoSplitRef(), "Stereo Split", "stereo-split", 14992647595046168680ull } })
     {
-        auto p = makeBuiltIn (w.ref, plugins);
+        testing::Made p = makeBuiltIn (w.ref, plugins);
         CHECK (p != nullptr);
         if (p == nullptr) continue;
         CHECK (kfOf<SplitProcessor> (p.get()) != nullptr);
@@ -1220,7 +1221,7 @@ TEST ("stage 6 (0199, layer 3): the Container is a processor of Kalibre's own, s
 {
     using namespace kal;
     PluginManager plugins;
-    auto p = makeBuiltIn (containerRef(), plugins);
+    testing::Made p = makeBuiltIn (containerRef(), plugins);
     CHECK (p != nullptr);
     if (p == nullptr) return;
     CHECK (kfOf<ContainerProcessor> (p.get()) != nullptr);
@@ -1248,7 +1249,7 @@ TEST ("stage 6 (0199, layer 3): XY Morph is a processor of Kalibre's own, seen f
 {
     using namespace kal;
     PluginManager plugins;
-    auto p = makeBuiltIn (morphRef(), plugins);
+    testing::Made p = makeBuiltIn (morphRef(), plugins);
     CHECK (p != nullptr);
     if (p == nullptr) return;
     CHECK (kfOf<MorphProcessor> (p.get()) != nullptr);
@@ -1274,7 +1275,7 @@ TEST ("stage 6 (0199, layer 3): the tests' arpeggiator and sloppy library are pr
 {
     using namespace kal;
     PluginManager pm;
-    auto make = [&] (const char* id) { PluginRef r; r.format = "Kalibre"; r.identifier = id; return makeBuiltIn (r, pm); };
+    auto make = [&] (const char* id) { PluginRef r; r.format = "Kalibre"; r.identifier = id; return testing::Made (makeBuiltIn (r, pm)); };
     auto arp = make ("test-arp"), sloppy = make ("test-sloppy");
     CHECK (arp != nullptr && sloppy != nullptr);
     if (arp == nullptr || sloppy == nullptr) return;
@@ -1307,7 +1308,7 @@ TEST ("stage 6 (0199, layer 3): the Hardware Insert is a processor of Kalibre's 
 {
     using namespace kal;
     PluginManager plugins;
-    auto p = makeBuiltIn (hardwareInsertRef(), plugins);
+    testing::Made p = makeBuiltIn (hardwareInsertRef(), plugins);
     CHECK (p != nullptr);
     if (p == nullptr) return;
     CHECK (kfOf<HardwareInsert> (p.get()) != nullptr);
@@ -1315,7 +1316,7 @@ TEST ("stage 6 (0199, layer 3): the Hardware Insert is a processor of Kalibre's 
     PluginRef gain;
     gain.format = "Kalibre";
     gain.identifier = "test-gain:-6";
-    auto other = makeBuiltIn (gain, plugins);
+    testing::Made other = makeBuiltIn (gain, plugins);
     CHECK (other != nullptr && ! mustRunAlone (*other));
     juce::PluginDescription d;
     p->fillInPluginDescription (d);
@@ -1346,7 +1347,7 @@ TEST ("stage 6 (0199, layer 3): the family's ReaImGui and gfx tools are processo
     int made = 0;
     for (const auto& spec : luaTools())
     {
-        auto p = makeLuaTool (luaToolRef (spec));
+        testing::Made p = makeLuaTool (luaToolRef (spec));
         CHECK (p != nullptr);
         if (p == nullptr) continue;
         ++made;
@@ -1518,7 +1519,7 @@ TEST ("stage 6 (0199, layer 3): the Multiband, Stereo Split and Container sound 
     juce::String text;
     for (const auto& ref : { multibandRef(), stereoSplitRef(), containerRef() })
     {
-        auto p = makeBuiltIn (ref, plugins);
+        testing::Made p = makeBuiltIn (ref, plugins);
         CHECK (p != nullptr);
         if (p == nullptr) continue;
         std::mt19937 rng (7);
@@ -1563,7 +1564,7 @@ TEST ("stage 6 (0199, layer 3): the tests' multi-output, sidechain and arpeggiat
 {
     using namespace kal;
     PluginManager pm;
-    auto make = [&] (const char* id) { PluginRef r; r.format = "Kalibre"; r.identifier = id; return makeBuiltIn (r, pm); };
+    auto make = [&] (const char* id) { PluginRef r; r.format = "Kalibre"; r.identifier = id; return testing::Made (makeBuiltIn (r, pm)); };
     auto multi = make ("test-multiout"), side = make ("test-sidechain"), arp = make ("test-arp");
     CHECK (multi != nullptr && side != nullptr && arp != nullptr);
     if (multi == nullptr || side == nullptr || arp == nullptr) return;
@@ -2068,7 +2069,7 @@ TEST ("stage 6 (0199, layer 4): Kalibre's own VST3 and AU hosting makes Kalibre'
     for (auto& [d, isVst3] : made)
     {
         juce::String error;
-        auto p = isVst3 ? kal::vst3::create (d, 48000.0, 256, error) : kal::au::create (d, 48000.0, 256, error);
+        kal::testing::Made p = isVst3 ? kal::vst3::create (d, 48000.0, 256, error) : kal::au::create (d, 48000.0, 256, error);
         CHECK (p != nullptr);
         if (p == nullptr) continue;
         auto* own = kal::kfOf<kf::plugins::Plugin> (p.get());

@@ -1678,14 +1678,14 @@ tresult PLUGIN_API Handler::endEdit (Vst::ParamID id) { return owner.endGesture 
 tresult PLUGIN_API Handler::restartComponent (int32 flags) { owner.restart (flags); return kResultOk; }
 } // namespace
 
-std::unique_ptr<AudioPluginInstance> create (const PluginDescription& d, double rate, int block, String& error)
+std::unique_ptr<DeviceInstance> create (const PluginDescription& d, double rate, int block, String& error)
 {
     auto p = Instance::make (d, error);
     if (p == nullptr) return nullptr;
     auto* instance = p.get();
-    auto held = std::make_unique<OwnProcessor> (std::move (p));
-    instance->holder = held.get();
+    auto held = std::make_unique<DeviceInstance> (std::move (p));
     held->setRateAndBufferSizeDetails (rate, block);
+    instance->holder = &held->juceFace();
     instance->setRateAndBlockSize (rate, block);
     return held;
 }

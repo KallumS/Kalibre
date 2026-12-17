@@ -194,7 +194,7 @@ bool generic (const PluginWindow& w) { return dynamic_cast<GenericAudioProcessor
 struct Taker::Current
 {
     kf::plugins::Description desc;
-    std::unique_ptr<AudioPluginInstance> instance;
+    std::unique_ptr<DeviceInstance> instance;
     std::unique_ptr<PluginWindow> window;
 };
 
@@ -258,7 +258,7 @@ Taker::~Taker()
     marker().deleteFile();
 }
 
-void Taker::letGo (std::unique_ptr<AudioPluginInstance> p)
+void Taker::letGo (std::unique_ptr<DeviceInstance> p)
 {
     if (p == nullptr) return;
     p->releaseResources();
@@ -346,7 +346,7 @@ void Taker::next()
         return;
     }
     current->instance->prepareToPlay (rate, 512);
-    if (! current->instance->hasEditor())
+    if (! current->instance->juceFace().hasEditor())
     {
         ++summary.noWindow;
         letGo (std::move (current->instance));
@@ -355,7 +355,7 @@ void Taker::next()
         startTimer (10);
         return;
     }
-    current->window = pictureWindow (*current->instance);
+    current->window = pictureWindow (current->instance->juceFace());
     stage = Stage::Shoot;
     startTimer (settleMs);
 }

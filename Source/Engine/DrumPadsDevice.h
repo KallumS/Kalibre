@@ -22,6 +22,7 @@
 #pragma once
 
 #include "Processor.h"
+#include "DeviceInstance.h"
 #include "DrumPads.h"
 #include "Swap.h"
 
@@ -54,7 +55,7 @@ public:
     void setKit (drumpads::Kit, std::vector<kf::String>* problems = nullptr);
     // Which sixteen pads the window shows: kept with the song, not an undo step.
     void setView (int firstPad);
-    juce::AudioPluginInstance* padPlugin (int pad) const;
+    DeviceInstance* padPlugin (int pad) const;
     bool padSounds (int pad) const;           // its sample or plug-in is loaded
     void audition (int pad, int velocity = 110);
     bool takeHit (int pad);                   // played since last asked: the window lights it
@@ -87,7 +88,7 @@ public:
 
 private:
     using Sample = std::shared_ptr<const juce::AudioBuffer<float>>;
-    using Plugin = std::shared_ptr<juce::AudioPluginInstance>;
+    using Plugin = std::shared_ptr<DeviceInstance>;
     static constexpr int pads = drumpads::padCount;
 
     // What the audio thread plays, made whole on the message thread.

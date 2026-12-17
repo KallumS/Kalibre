@@ -22,6 +22,7 @@
 #pragma once
 
 #include "Locks.h"
+#include "DeviceInstance.h"
 #include "Envelope.h"
 #include "Maths.h"
 #include "Parameter.h"
@@ -41,7 +42,7 @@ namespace kal
 PluginRef synthRef();
 PluginRef samplerRef();
 PluginRef tromboleseRef();   // decision 0093
-std::unique_ptr<juce::AudioPluginInstance> makeInstrument (const PluginRef&);   // held by OwnProcessor
+std::unique_ptr<DeviceInstance> makeInstrument (const PluginRef&);   // held by OwnProcessor
 
 // What all three share: parameters by name, state as XML, a knob editor.
 // Kalibre's own processors (stage 6, 0199 layer 3), held as JUCE plug-ins by

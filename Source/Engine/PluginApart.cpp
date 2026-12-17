@@ -898,7 +898,9 @@ struct Helper : private AudioProcessorListener
     apart::Doorbell soundIn, soundOut, controlIn, controlOut;
     std::unique_ptr<apart::Answerer> sound, control;
     PluginManager* plugins = nullptr;
-    std::unique_ptr<AudioPluginInstance> plugin;
+    std::unique_ptr<DeviceInstance> device;   // the plug-in, Kalibre's own device
+    std::unique_ptr<AudioPluginInstance> byJuce;   // or JUCE's hosting of it, when a test that started this helper asked
+    AudioPluginInstance* plugin = nullptr;    // how JUCE sees it, until the helper's on Kalibre's own (0199 layer 7, piece 5c)
     int parameterCount = 0;
     std::atomic<bool> prepared { false };
     std::atomic<bool> inBlock { false };   // the sound thread is inside a block (the plug-in in use)
@@ -996,7 +998,9 @@ struct Helper : private AudioProcessorListener
 #endif
                 kf::String error;
                 kf::String (ref.name).copyToUTF8 (crashcontext::helperPlugin, sizeof (crashcontext::helperPlugin) - 1);   // a crash while it opens is its too
-                plugin = plugins->create (ref, rate, block, error);
+                if (plugins->juceAskedFor (ref)) byJuce = plugins->createByJuceIfAsked (ref, rate, block, error);
+                else device = plugins->create (ref, rate, block, error);
+                plugin = byJuce != nullptr ? byJuce.get() : device != nullptr ? &device->juceFace() : nullptr;
                 if (plugin == nullptr) { o.writeString (error.isNotEmpty() ? error : kf::String ("it couldn't be opened")); return false; }
                 plugin->getName().copyToUTF8 (crashcontext::helperPlugin, sizeof (crashcontext::helperPlugin) - 1);
                 parameterCount = kf::smallest (plugin->getParameters().size(), wire::maxParameters);

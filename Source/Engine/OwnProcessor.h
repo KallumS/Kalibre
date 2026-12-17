@@ -199,8 +199,12 @@ public:
     explicit OwnProcessor (std::unique_ptr<kf::audio::Processor> p) : OwnProcessor (std::make_unique<DeviceInstance> (std::move (p))) {}
     // A device of Kalibre's own (0199 layer 7, piece 5c, step 4) shown to JUCE: its sets of
     // channels, latency and changes are the device's, kept the same on both sides.
-    explicit OwnProcessor (std::unique_ptr<DeviceInstance> d)
-        : AudioPluginInstance (busesFor (*d)), held (std::move (d)), own (&held->get()),
+    explicit OwnProcessor (std::unique_ptr<DeviceInstance> d) : OwnProcessor (*d, Borrowed {}) { owned = std::move (d); }
+    // Borrowing one the device keeps for itself (DeviceInstance::juceFace), for what's
+    // still JUCE's: the graph's nodes and the windows (0199 layer 7, piece 5c, step 4, part 3).
+    struct Borrowed {};
+    OwnProcessor (DeviceInstance& d, Borrowed)
+        : AudioPluginInstance (busesFor (d)), held (&d), own (&held->get()),
           plugin (held->asPlugin())
     {
         syncFromDevice();
@@ -215,12 +219,21 @@ public:
         else
             for (auto* p : own->getParameters()) addHostedParameter (std::make_unique<HeldParameter> (*p));
     }
-    ~OwnProcessor() override
+    ~OwnProcessor() override { letGo(); }
+
+    // No longer the device's: its stand-ins go while the parameters they stand for are
+    // still here, and it hears nothing more. A device lending it does this before the
+    // device itself goes, which a plug-in's window is closed through (as JUCE's held
+    // its plug-in: the window told by the holder, still there).
+    void letGo()
     {
+        if (gone) return;
+        gone = true;
         held->removeListener (this);
         held->busesChanged = nullptr;
         held->parametersReplaced = nullptr;
-        // The stand-ins go first, while the parameters they stand for are still here.
+        bypass = nullptr;
+        bypassApart.reset();
         setHostedParameterTree ({});
     }
 
@@ -368,11 +381,13 @@ public:
     }
 
 private:
-    std::unique_ptr<DeviceInstance> held;
+    std::unique_ptr<DeviceInstance> owned;   // its own, unless borrowed (destroyed after the rest)
+    DeviceInstance* held;
     kf::audio::Processor* own;
     kf::plugins::Plugin* plugin;   // a hosted plug-in's extras
     bool syncing = false;   // JUCE's side being set to the device's
     juce::AudioProcessorParameter* bypass = nullptr;
+    bool gone = false;   // let go of its device (letGo)
     std::unique_ptr<juce::AudioProcessorParameter> bypassApart;   // its bypass when not among its parameters (an AU's)
 
     // A hosted plug-in's parameters: in its own groups, each as JUCE's hosting gives one;
@@ -494,6 +509,13 @@ private:
                                           .withNonParameterStateChanged (d.nonParameterStateChanged));
     }
 };
+
+// A device's window, if JUCE's face for it has one open (until windows are Kalibre's own).
+inline juce::AudioProcessorEditor* activeEditorOf (DeviceInstance* d) noexcept
+{
+    auto* face = d != nullptr ? d->juceFaceIfMade() : nullptr;
+    return face != nullptr ? face->getActiveEditor() : nullptr;
+}
 
 // The device of Kalibre's own a JUCE processor holds, if it's one and of this kind.
 template <typename T>

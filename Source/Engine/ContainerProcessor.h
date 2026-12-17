@@ -31,6 +31,7 @@
 #pragma once
 
 #include "Locks.h"
+#include "DeviceInstance.h"
 #include "Parameter.h"
 #include "Processor.h"
 #include "Loudness.h"
@@ -59,7 +60,7 @@ public:
     struct Slot
     {
         PluginRef ref;                                   // no format: an empty place
-        std::unique_ptr<juce::AudioPluginInstance> plugin;   // null when its plug-in couldn't be loaded
+        std::unique_ptr<DeviceInstance> plugin;   // null when its plug-in couldn't be loaded
 
         kf::audio::ParameterBool* on = nullptr;
         kf::audio::ParameterBool* solo = nullptr;
@@ -73,7 +74,7 @@ public:
         kf::audio::ParameterBool* mono = nullptr;
 
         // The audio thread's.
-        juce::AudioBuffer<float> held;                   // what passes by, held back by the plug-in's delay
+        kf::audio::Buffer<float> held;                   // what passes by, held back by the plug-in's delay
         int heldAt = 0, latency = 0;
         struct Filters;                                  // the band's Linkwitz-Riley split
         std::shared_ptr<Filters> filters;
@@ -116,8 +117,8 @@ private:
     std::array<Slot, slotCount> slots;
     kf::CriticalSection slotLock;   // taken by the audio thread only with tryEnter
 
-    juce::AudioBuffer<float> toPlugin, passing, input;
-    juce::MidiBuffer noMidi;
+    kf::audio::Buffer<float> toPlugin, passing, input;
+    kf::midi::Buffer noMidi;
     loudness::Meter inMeter, outMeter;
     double rate = 48000;
     int block = 512;
@@ -125,7 +126,7 @@ private:
 
     void prepareSlot (Slot&);
     void updateLatency();
-    void processSlot (Slot&, juce::AudioBuffer<float>&, int n, bool active);
+    void processSlot (Slot&, kf::audio::Buffer<float>&, int n, bool active);
 };
 
 } // namespace kal

@@ -1,4 +1,5 @@
 #include "Check.h"
+#include "MadeDevice.h"
 #include "BuiltFor.h"   // KF_MAC, KF_WINDOWS, KF_LINUX (0199 layer 7)
 #include "Demo.h"
 #include "Engine.h"
@@ -569,7 +570,7 @@ TEST ("jsfx: the family's JSFX load, each with its sliders as parameters, and ke
 {
     for (auto& s : jsfxDevices())
     {
-        auto inst = makeJsfx (jsfxRef (s));
+        testing::Made inst = makeJsfx (jsfxRef (s));
         CHECK (inst != nullptr);
         if (! inst) continue;
         const auto error = jsfxLoadError (*inst);
@@ -587,7 +588,7 @@ TEST ("jsfx: the family's JSFX load, each with its sliders as parameters, and ke
         inst->processBlock (b, m);
         MemoryBlock state;
         inst->getStateInformation (state);
-        auto again = makeJsfx (jsfxRef (s));
+        testing::Made again = makeJsfx (jsfxRef (s));
         again->setStateInformation (state.getData(), (int) state.getSize());
         CHECK (std::abs (again->getParameters()[0]->getValue() - p->getValue()) < 0.01f);
         // Its window opens.
@@ -661,7 +662,7 @@ TEST ("jsfx: Reese Basser and Instrument Creator play a note; Reverberator rings
 
 TEST ("instant virtual instrument: built in, its parameters passed on, its window, its demo played, its state kept")
 {
-    auto inst = makeInstantVirtualInstrument();
+    testing::Made inst = makeInstantVirtualInstrument();
     CHECK (inst != nullptr);
     if (! inst) return;
     CHECK (inst->getParameters().size() >= 15);
@@ -689,7 +690,7 @@ TEST ("instant virtual instrument: built in, its parameters passed on, its windo
     p->setValueNotifyingHost (0.25f);
     MemoryBlock state;
     inst->getStateInformation (state);
-    auto again = makeInstantVirtualInstrument();
+    testing::Made again = makeInstantVirtualInstrument();
     again->setStateInformation (state.getData(), (int) state.getSize());
     CHECK (std::abs (p->getValue() - 0.25f) < 0.01f);
     CHECK (std::abs (again->getParameters()[which]->getValue() - 0.25f) < 0.01f);
@@ -708,7 +709,7 @@ TEST ("lua tools: Starting Blocks, its Notation, Midi Catalogue, Good Idea and O
 {
     for (const auto& spec : luaTools())
     {
-        auto inst = makeLuaTool (luaToolRef (spec));
+        testing::Made inst = makeLuaTool (luaToolRef (spec));
         CHECK (inst != nullptr);
         if (! inst) continue;
         CHECK_EQ (luaToolError (*inst), String());
@@ -754,7 +755,7 @@ TEST ("lua tools: Starting Blocks, its Notation, Midi Catalogue, Good Idea and O
         luaToolRun (*inst, "reaper.SetExtState('kalibre-test', 'k', 'kept', true)");
         MemoryBlock state;
         inst->getStateInformation (state);
-        auto again = makeLuaTool (luaToolRef (spec));
+        testing::Made again = makeLuaTool (luaToolRef (spec));
         again->setStateInformation (state.getData(), (int) state.getSize());
         CHECK_EQ (luaToolRun (*again, "return reaper.GetExtState('kalibre-test', 'k')"), String ("kept"));
         CHECK_EQ (luaToolError (*again), String());
@@ -2282,7 +2283,7 @@ TEST ("themes: a JSFX's own window follows the theme: Reverberator's dark drawin
     auto look = [&] (int palette)
     {
         theme::usePalette (palette);
-        auto inst = makeJsfx (jsfxRef (*rev));
+        testing::Made inst = makeJsfx (jsfxRef (*rev));
         inst->prepareToPlay (48000, 512);
         editors::Owned e (editors::open (*inst));
         double mean = 0;

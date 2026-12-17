@@ -28,7 +28,7 @@ struct AudioUnits final : PluginFormat
     bool needsRescanning (const kf::plugins::Description& d) override { return au::needsRescanning (d); }
     bool stillExists (const kf::plugins::Description& d) override { return au::stillExists (d); }
     kf::String nameOf (const kf::String& id) override { return au::nameOf (id); }
-    std::unique_ptr<juce::AudioPluginInstance> create (const kf::plugins::Description& d, double rate, int block, kf::String& error) override
+    std::unique_ptr<DeviceInstance> create (const kf::plugins::Description& d, double rate, int block, kf::String& error) override
     {
         juce::String why;
         auto made = au::create (toJuce (d), rate, block, why);
@@ -45,7 +45,7 @@ struct Vst3 final : PluginFormat
     std::vector<kf::plugins::Description> describe (const kf::String& id) override { return vst3::describe (id); }
     bool needsRescanning (const kf::plugins::Description& d) override { return vst3::needsRescanning (d); }
     bool stillExists (const kf::plugins::Description& d) override { return vst3::stillExists (d); }
-    std::unique_ptr<juce::AudioPluginInstance> create (const kf::plugins::Description& d, double rate, int block, kf::String& error) override
+    std::unique_ptr<DeviceInstance> create (const kf::plugins::Description& d, double rate, int block, kf::String& error) override
     {
         juce::String why;
         auto made = vst3::create (toJuce (d), rate, block, why);
@@ -63,7 +63,7 @@ struct Ladspa final : PluginFormat
     bool needsRescanning (const kf::plugins::Description& d) override { return ladspa::needsRescanning (d); }
     bool stillExists (const kf::plugins::Description& d) override { return ladspa::stillExists (d); }
     kf::String nameOf (const kf::String& id) override { return id; }   // as the manager named them
-    std::unique_ptr<juce::AudioPluginInstance> create (const kf::plugins::Description& d, double rate, int block, kf::String& error) override
+    std::unique_ptr<DeviceInstance> create (const kf::plugins::Description& d, double rate, int block, kf::String& error) override
     {
         return ladspa::create (d, rate, block, error);
     }
@@ -82,7 +82,7 @@ struct Lv2 final : PluginFormat
     bool needsRescanning (const kf::plugins::Description& d) override { return lv2::needsRescanning (d); }
     bool stillExists (const kf::plugins::Description& d) override { return world != nullptr && lv2::stillExists (*world, d); }
     kf::String nameOf (const kf::String& id) override { return id; }
-    std::unique_ptr<juce::AudioPluginInstance> create (const kf::plugins::Description& d, double rate, int block, kf::String& error) override
+    std::unique_ptr<DeviceInstance> create (const kf::plugins::Description& d, double rate, int block, kf::String& error) override
     {
         if (world == nullptr) world = lv2::newWorld();
         return lv2::create (world, d, rate, block, error);
@@ -96,7 +96,7 @@ struct Clap final : PluginFormat
     std::vector<kf::String> findAll() override { return clap::findFiles(); }
     std::vector<kf::plugins::Description> describe (const kf::String& id) override { return clap::describe (id); }
     bool stillExists (const kf::plugins::Description& d) override { return clap::stillExists (d); }
-    std::unique_ptr<juce::AudioPluginInstance> create (const kf::plugins::Description& d, double rate, int block, kf::String& error) override
+    std::unique_ptr<DeviceInstance> create (const kf::plugins::Description& d, double rate, int block, kf::String& error) override
     {
         return clap::create (d, rate, block, error);
     }

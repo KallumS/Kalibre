@@ -18,6 +18,7 @@
 #pragma once
 
 #include "Model.h"
+#include "DeviceInstance.h"
 #include "OwnTypes.h"
 
 #include <juce_audio_processors/juce_audio_processors.h>
@@ -52,7 +53,7 @@ const std::vector<LuaToolSpec>& luaTools();
 PluginRef luaToolRef (const LuaToolSpec&);
 
 // The tool a reference names, made; nullptr if it names none.
-std::unique_ptr<juce::AudioPluginInstance> makeLuaTool (const PluginRef&);
+std::unique_ptr<DeviceInstance> makeLuaTool (const PluginRef&);
 
 // A block a tool hands to the song: one part per track, notes in quarter
 // notes from its start.

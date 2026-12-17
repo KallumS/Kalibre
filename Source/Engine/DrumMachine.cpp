@@ -48,7 +48,7 @@ DrumMachine::DrumMachine (PluginManager& pm)
 
 DrumMachine::~DrumMachine()
 {
-    for (auto& p : pads) if (p.plugin) editors::close (p.plugin->getActiveEditor());
+    for (auto& p : pads) if (p.plugin) editors::close (activeEditorOf (&*p.plugin));
 }
 
 kf::audio::Processor::Description DrumMachine::describe() const
@@ -109,7 +109,7 @@ void DrumMachine::setKit (drumkit::Kit k, std::vector<kf::String>* problems)
     drumkit::matchLanes (k);
     // What each pad needs, made before the audio thread is held up.
     std::array<Sample, drumkit::maxPads> samples;
-    std::array<std::unique_ptr<AudioPluginInstance>, drumkit::maxPads> made;
+    std::array<std::unique_ptr<DeviceInstance>, drumkit::maxPads> made;
     std::array<bool, drumkit::maxPads> reuse {};
     std::array<int, drumkit::maxPads> from;
     from.fill (-1);
@@ -163,7 +163,7 @@ void DrumMachine::setKit (drumkit::Kit k, std::vector<kf::String>* problems)
         current = std::move (k);
     }
     // What isn't used any more goes, off the audio thread.
-    for (auto& old : next) if (old.plugin) editors::close (old.plugin->getActiveEditor());
+    for (auto& old : next) if (old.plugin) editors::close (activeEditorOf (&*old.plugin));
     next = {};
     for (auto it = sampleCache.begin(); it != sampleCache.end();)
     {
@@ -182,7 +182,7 @@ void DrumMachine::setKit (drumkit::Kit k, std::vector<kf::String>* problems)
     if (onKitChanged) onKitChanged();
 }
 
-AudioPluginInstance* DrumMachine::padPlugin (int i) const { return i >= 0 && i < drumkit::maxPads ? pads[(size_t) i].plugin.get() : nullptr; }
+DeviceInstance* DrumMachine::padPlugin (int i) const { return i >= 0 && i < drumkit::maxPads ? pads[(size_t) i].plugin.get() : nullptr; }
 
 bool DrumMachine::padSounds (int i) const
 {
@@ -414,7 +414,7 @@ void DrumMachine::processBlock (kf::audio::Buffer<float>& audio, kf::midi::Buffe
         const int channels = kf::smallest (scratch.getNumChannels(), kf::largest (2, p.plugin->getTotalNumInputChannels(), p.plugin->getTotalNumOutputChannels()));
         AudioBuffer<float> view (scratch.getArrayOfWritePointers(), channels, n);
         view.clear();
-        p.plugin->processBlock (view, p.midi);
+        p.plugin->juceFace().processBlock (view, p.midi);
         if (pad.mute) continue;
         const float g = kf::audio::decibelsToGain ((float) pad.volumeDb);
         const float angle = (float) ((pad.pan + 1.0) * kf::pi<double> / 4.0);
@@ -430,9 +430,8 @@ std::vector<std::uint8_t> DrumMachine::getState() const
     for (size_t i = 0; i < k.pads.size(); ++i)
         if (auto* plug = pads[i].plugin.get())
         {
-            MemoryBlock m;
-            plug->getStateInformation (m);
-            k.pads[i].pluginState = kf::base64::blockToText (m.getData(), m.getSize());
+            const auto m = plug->getStateInformation();
+                        k.pads[i].pluginState = kf::base64::blockToText (m.data(), m.size());
         }
     const auto text = drumkit::toJson (k);
     return { text.begin(), text.end() };

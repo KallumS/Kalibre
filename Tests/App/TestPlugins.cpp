@@ -4,6 +4,7 @@
 // knows a "Fake" format whose plug-ins open, crash, hang or hold nothing.
 #include "Check.h"
 #include "BuiltFor.h"   // KF_MAC, KF_WINDOWS, KF_LINUX (0199 layer 7)
+#include "OwnProcessor.h"
 #include "PluginManager.h"
 
 #include <cstdlib>
@@ -29,17 +30,13 @@ StringArray& uninstalledFiles()
 // What a fake plug-in is when it's opened: "Riffer" sends MIDI and has
 // outputs (an instrument that only sends MIDI); "Arp" sends MIDI and has none.
 // A knob as a hosted plug-in has one (the report reads its name and unit, 0104).
-struct FakeKnob : public AudioPluginInstance::HostedParameter
+struct FakeKnob : public kf::plugins::PluginParameter
 {
-    FakeKnob (String n, String u) : name (std::move (n)), unit (std::move (u)) {}
-    String getParameterID() const override { return name; }
+    FakeKnob (const char* n, const char* u) : PluginParameter (n, 0, n, attributes (u)) {}
+    static Attributes attributes (const char* unit) { Attributes a; a.label = unit; return a; }
     float getValue() const override { return value; }
     void setValue (float v) override { value = v; }
     float getDefaultValue() const override { return 0.5f; }
-    String getName (int) const override { return name; }
-    String getLabel() const override { return unit; }
-    float getValueForText (const String& t) const override { return t.getFloatValue(); }
-    String name, unit;
     float value = 0.5f;
 };
 
@@ -53,28 +50,37 @@ int messageNumber = 0;   // counted by the tests as they turn the message loop
 
 namespace
 {
-struct FakeInstance : public AudioPluginInstance
+// One of Kalibre's own plug-ins (0199 layer 7, piece 5c, step 4, part 3: a format gives
+// Kalibre's own devices), answering as the JUCE one did.
+struct FakeInstance : public kf::plugins::Plugin
 {
     ~FakeInstance() override
     {
         if (desc.name == "Painter") { painterGone = juce::Time::getMillisecondCounter(); painterGoneIn = messageNumber; }
     }
-    FakeInstance (PluginDescription d, int outs)
-        : AudioPluginInstance (BusesProperties().withOutput ("Out", outs == 2 ? AudioChannelSet::stereo() : AudioChannelSet::disabled(), outs == 2)),
-          desc (std::move (d))
+    FakeInstance (PluginDescription d, int outs) : desc (std::move (d)), outputs (outs)
     {
         // "Knobs": the names a synth's controls have, Serum's and Sylenth1's among them.
         if (desc.name == "Knobs")
+        {
+            kf::plugins::ParameterGroup tree;
             for (auto [n, u] : { std::pair { "MasterVol", "dB" }, { "A Octave", "" }, { "Fil Cutoff", "Hz" }, { "Note A1", "" },
                                  { "Env1 Atk", "ms" }, { "Spread", "ct" }, { "Next Patch", "" } })
-                addHostedParameter (std::make_unique<FakeKnob> (n, u));
+                tree.add (std::make_unique<FakeKnob> (n, u));
+            setParameterTree (std::move (tree));
+        }
     }
-    void fillInPluginDescription (PluginDescription& d) const override { d = desc; }
-    const String getName() const override { return desc.name; }
-    void prepareToPlay (double, int) override {}
-    void releaseResources() override {}
-    void processBlock (AudioBuffer<float>&, MidiBuffer&) override {}
-    double getTailLengthSeconds() const override { return 0; }
+    kf::plugins::Description describePlugin() const override { return own (desc); }
+    kf::String getName() const override { return own (desc.name); }
+    Layout layout() const override
+    {
+        Layout l;
+        l.inputs = 0;
+        l.outputs = outputs;
+        l.outputOnAtFirst = outputs == 2;
+        return l;
+    }
+    void processBlock (kf::audio::Buffer<float>&, kf::midi::Buffer&) override {}
     bool acceptsMidi() const override { return true; }
     bool producesMidi() const override { return true; }
     // "Painter" has a window of its own (its picture is taken, 0138): blue, a light square in it.
@@ -90,16 +96,9 @@ struct FakeInstance : public AudioPluginInstance
         }
     };
     // "Kontakt Test" has one too, to load an .nki into (0187).
-    AudioProcessorEditor* createEditor() override { return hasEditor() ? new PainterEditor (*this) : nullptr; }
-    bool hasEditor() const override { return desc.name == "Painter" || desc.name == "Kontakt Test"; }
-    int getNumPrograms() override { return 1; }
-    int getCurrentProgram() override { return 0; }
-    void setCurrentProgram (int) override {}
-    const String getProgramName (int) override { return {}; }
-    void changeProgramName (int, const String&) override {}
-    void getStateInformation (MemoryBlock&) override {}
-    void setStateInformation (const void*, int) override {}
+    bool hasWindow() const override { return desc.name == "Painter" || desc.name == "Kontakt Test"; }
     PluginDescription desc;
+    int outputs;
 };
 
 // Kalibre's own format interface (0199 layer 7, piece 5c: JUCE's AudioPluginFormat gone).
@@ -134,12 +133,12 @@ struct FakeFormat : public PluginFormat
     }
     kf::String nameOf (const kf::String& id) override { return id.fromLastOccurrenceOf (":", false, false); }
     bool stillExists (const kf::plugins::Description& d) override { return ! uninstalledFiles().contains (toJuce (d.fileOrIdentifier)); }
-    std::unique_ptr<AudioPluginInstance> create (const kf::plugins::Description& own, double, int, kf::String& error) override
+    std::unique_ptr<DeviceInstance> create (const kf::plugins::Description& own, double, int, kf::String& error) override
     {
         const auto d = toJuce (own);
-        if (d.name == "Riffer") return std::make_unique<FakeInstance> (d, 2);
-        if (d.name == "Arp") return std::make_unique<FakeInstance> (d, 0);
-        if (d.name == "Knobs" || d.name == "Painter" || d.name == "Kontakt Test") return std::make_unique<FakeInstance> (d, 2);
+        if (d.name == "Riffer") return std::make_unique<DeviceInstance> (std::make_unique<FakeInstance> (d, 2));
+        if (d.name == "Arp") return std::make_unique<DeviceInstance> (std::make_unique<FakeInstance> (d, 0));
+        if (d.name == "Knobs" || d.name == "Painter" || d.name == "Kontakt Test") return std::make_unique<DeviceInstance> (std::make_unique<FakeInstance> (d, 2));
         error = "Fake plug-ins don't make sound.";
         return nullptr;
     }
@@ -191,6 +190,8 @@ const PluginManager::Blocked* find (const std::vector<PluginManager::Blocked>& a
 void installTestFormats()
 {
     PluginManager::extraFormats() = [] (PluginFormats& formats) { formats.push_back (std::make_unique<FakeFormat>()); };
+    // The fake plug-ins' windows, as their JUCE ones were made.
+    OwnProcessor::setPanel<FakeInstance> ([] (OwnProcessor& held, FakeInstance&) -> AudioProcessorEditor* { return new FakeInstance::PainterEditor (held); });
     // JUCE's own hosting, for the tests that compare Kalibre's with it (it's gone from
     // Kalibre itself, 0199 layer 7, piece 5c): JUCE's formats in JUCE's default order.
     PluginManager::juceHostingForTests() = [] (const kf::plugins::Description& d, double rate, int block, kf::String& error)

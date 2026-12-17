@@ -1,4 +1,5 @@
 #include "DeviceInstance.h"
+#include "OwnProcessor.h"
 
 #include <algorithm>
 #include <cstdlib>
@@ -57,13 +58,28 @@ DeviceInstance::DeviceInstance (std::unique_ptr<kf::audio::Processor> p) : own (
     listenToParameters (true);
 }
 
+juce::AudioPluginInstance& DeviceInstance::juceFace()
+{
+    if (face == nullptr)
+    {
+        face = std::make_unique<OwnProcessor> (*this, OwnProcessor::Borrowed {});
+        face->setRateAndBufferSizeDetails (getSampleRate(), getBlockSize());
+    }
+    return *face;
+}
+
 DeviceInstance::~DeviceInstance()
 {
+    // JUCE's face lets go of it (its stand-ins first), but stays while the device goes: a
+    // plug-in closes its window through its holder as it's deleted. Then the face goes.
+    if (face != nullptr) static_cast<OwnProcessor&> (*face).letGo();
     own->latencyChanged = nullptr;
     own->channelsAsked = nullptr;
     own->stateChanged = nullptr;
     if (plugin != nullptr) plugin->parametersReplaced = nullptr;
     listenToParameters (false);
+    own.reset();
+    face.reset();
 }
 
 void DeviceInstance::listenToParameters (bool listen)
