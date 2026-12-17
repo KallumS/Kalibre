@@ -129,7 +129,10 @@ their version and Linux's run loop, fixed; Build 896's Linux crash, the
 test plug-in's thread, fixed), piece 5a (the MIDI message, sequence and
 file, the envelope and the sound helpers as kf's), and piece 5b's devices
 (Kalibre's own device manager and Audio tab, compared with JUCE's; the
-chosen card kept in Audio.xml; `KALIBRE_JUCE_DEVICES` gone);
+chosen card kept in Audio.xml; `KALIBRE_JUCE_DEVICES` gone), and on 17
+December piece 5c's steps 1 to 4 (every device Kalibre's own
+`DeviceInstance`; the graph holds them and is no longer JUCE's, JUCE's
+answers kept as files in `Tests/App/References/graph/`);
 the session record's "Left, in order" says what's next.
 Build 890's Mac menu bar held only the Kalibre menu (fixed, ee5b3ca; a
 fixed app of 890's code is in `../Kalibre-890-menus`, removed once the

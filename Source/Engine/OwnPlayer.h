@@ -13,7 +13,7 @@
     nothing played while the graph is suspended. The graph has its own play
     head (the engine), so no other is given it.
 
-    Kalibre's graph uses it; JUCE's (KALIBRE_JUCE_GRAPH=on) JUCE's player.
+    The only player since 0199 layer 7, piece 5c.
 */
 
 #pragma once
@@ -23,8 +23,6 @@
 #include "MidiBuffer.h"
 #include "MidiCollector.h"
 #include "ParallelGraph.h"
-
-#include <juce_audio_devices/juce_audio_devices.h>
 
 #include <algorithm>
 #include <cstring>
@@ -126,26 +124,9 @@ public:
 private:
     struct Channels { int ins = 0, outs = 0; };
 
-    Channels suitableFor (const juce::AudioProcessor& p) const
-    {
-        // JUCE's findMostSuitableLayout.
-        if (p.isMidiEffect()) return {};
-        const Channels standard { p.getMainBusNumInputChannels(), p.getMainBusNumOutputChannels() };
-        std::vector<Channels> layouts { deviceChannels };
-        if (deviceChannels.ins == 0 || deviceChannels.ins == 1)
-        {
-            layouts.push_back ({ standard.ins, deviceChannels.outs });
-            layouts.push_back ({ deviceChannels.outs, deviceChannels.outs });
-        }
-        for (const auto& c : layouts)
-        {
-            juce::AudioProcessor::BusesLayout l;
-            l.inputBuses.add (juce::AudioChannelSet::canonicalChannelSet (c.ins));
-            l.outputBuses.add (juce::AudioChannelSet::canonicalChannelSet (c.outs));
-            if (p.checkBusesLayoutSupported (l)) return c;
-        }
-        return standard;
-    }
+    // JUCE's findMostSuitableLayout, for the graph: it takes any channels in its one
+    // set each way (JUCE's graph never said otherwise), so the device's own.
+    Channels suitableFor (const ParallelGraph&) const { return deviceChannels; }
 
     void resize()
     {

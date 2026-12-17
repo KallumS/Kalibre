@@ -1312,12 +1312,12 @@ TEST ("stage 6 (0199, layer 3): the Hardware Insert is a processor of Kalibre's 
     CHECK (p != nullptr);
     if (p == nullptr) return;
     CHECK (kfOf<HardwareInsert> (p.get()) != nullptr);
-    CHECK (mustRunAlone (*p));   // it shares the interface's channels: one at a time (0078)
+    CHECK (mustRunAlone (*p.device));   // it shares the interface's channels: one at a time (0078)
     PluginRef gain;
     gain.format = "Kalibre";
     gain.identifier = "test-gain:-6";
     testing::Made other = makeBuiltIn (gain, plugins);
-    CHECK (other != nullptr && ! mustRunAlone (*other));
+    CHECK (other != nullptr && ! mustRunAlone (*other.device));
     juce::PluginDescription d;
     p->fillInPluginDescription (d);
     CHECK_EQ (d.name, juce::String ("Hardware Insert"));
@@ -2091,25 +2091,20 @@ TEST ("stage 6 (0199, layer 4): Kalibre's own VST3 and AU hosting makes Kalibre'
 
 TEST ("stage 6 (0199, layer 7): Kalibre's own graph is the only one, on every system; KALIBRE_JUCE_GRAPH=on and KALIBRE_OWN_GRAPH=off no longer bring JUCE's back")
 {
-    const auto forced = kal::ParallelGraph::ownGraphForTests();
-    kal::ParallelGraph::ownGraphForTests().reset();
+    // JUCE's graph is gone from Kalibre (0199 layer 7, piece 5c, part 4): the switches change nothing.
     Switch own ("KALIBRE_OWN_GRAPH", nullptr), juce ("KALIBRE_JUCE_GRAPH", nullptr);
     auto engineIsOwn = []
     {
         kal::PluginManager plugins;
         kal::Engine engine (plugins);
-        return engine.audioGraph().isOwn();
+        return engine.ownPlayer();
     };
-    CHECK (kal::ParallelGraph::ownGraphWanted());
     CHECK (engineIsOwn());
     juce.set ("on");
-    CHECK (kal::ParallelGraph::ownGraphWanted());
     CHECK (engineIsOwn());
     juce.set (nullptr);
     own.set ("off");
-    CHECK (kal::ParallelGraph::ownGraphWanted());
     CHECK (engineIsOwn());
-    kal::ParallelGraph::ownGraphForTests() = forced;
 }
 
 #include "MidiCollector.h"
@@ -2290,25 +2285,48 @@ struct Device final : juce::AudioIODevice
 };
 
 // Each channel shaped its own way, a little of the block count added, and the notes it's sent counted.
-struct Shaper final : juce::AudioProcessor
+struct OwnShaper final : kf::audio::Processor
 {
-    Shaper() : AudioProcessor (BusesProperties().withInput ("In", juce::AudioChannelSet::stereo()).withOutput ("Out", juce::AudioChannelSet::stereo())) {}
     int blocks = 0;
     std::atomic<int> notes { 0 };
-    void prepareToPlay (double, int) override {}
-    void releaseResources() override {}
-    void processBlock (juce::AudioBuffer<float>& b, juce::MidiBuffer& m) override
+    kf::String getName() const override { return "Shaper"; }
+    bool acceptsMidi() const override { return true; }
+    void processBlock (kf::audio::Buffer<float>& b, kf::midi::Buffer& m) override
     {
-        for (const auto e : m) if (e.getMessage().isNoteOn()) notes.fetch_add (1);
+        for (const auto e : m) if (e.numBytes == 3 && (e.data[0] & 0xf0) == 0x90 && e.data[2] > 0) notes.fetch_add (1);
         for (int ch = 0; ch < b.getNumChannels(); ++ch)
             for (int i = 0; i < b.getNumSamples(); ++i)
                 b.setSample (ch, i, b.getSample (ch, i) * (0.5f + 0.25f * (float) ch) + 0.001f * (float) ((blocks * 7 + i) % 13));
         ++blocks;
     }
-    const juce::String getName() const override { return "Shaper"; }
+};
+
+// Kalibre's graph seen as a JUCE processor, as it was one before 0199 layer 7 (piece 5c,
+// part 4): JUCE's player plays it as it did, for its blocks to be compared with Kalibre's
+// player's. Its sets, a JUCE graph's (JUCE's AudioProcessor()).
+struct GraphForJuce final : juce::AudioProcessor
+{
+    explicit GraphForJuce (kal::ParallelGraph& g)
+        : AudioProcessor (BusesProperties().withInput ("Input", juce::AudioChannelSet::stereo(), false).withOutput ("Output", juce::AudioChannelSet::stereo(), false)), graph (g) {}
+    kal::ParallelGraph& graph;
+    kf::midi::Buffer midi;
+    void prepareToPlay (double r, int b) override
+    {
+        graph.setPlayConfigDetails (getTotalNumInputChannels(), getTotalNumOutputChannels(), r, b);
+        graph.prepareToPlay (r, b);
+    }
+    void releaseResources() override { graph.releaseResources(); }
+    void processBlock (juce::AudioBuffer<float>& b, juce::MidiBuffer& m) override
+    {
+        midi.clear();
+        for (const auto e : m) midi.addEvent (e.data, e.numBytes, e.samplePosition);
+        kf::audio::Buffer<float> view (b.getArrayOfWritePointers(), b.getNumChannels(), b.getNumSamples());
+        graph.playOwn (view, midi);
+    }
+    const juce::String getName() const override { return "Graph"; }
     double getTailLengthSeconds() const override { return 0; }
     bool acceptsMidi() const override { return true; }
-    bool producesMidi() const override { return false; }
+    bool producesMidi() const override { return true; }
     juce::AudioProcessorEditor* createEditor() override { return nullptr; }
     bool hasEditor() const override { return false; }
     int getNumPrograms() override { return 1; }
@@ -2323,15 +2341,17 @@ struct Shaper final : juce::AudioProcessor
 
 TEST ("stage 6 (0199, layer 3): Kalibre's own player plays the sound card's blocks through Kalibre's graph as JUCE's player does: the same samples out for one channel in, two or none and more out than the graph has, MIDI that came reaching it; the engine uses it with Kalibre's own graph, JUCE's with JUCE's")
 {
-    using Graph = kal::ParallelGraph;
-    struct Played { Graph graph { true }; Shaper* shaper = nullptr; };
+    // Each player plays a graph of Kalibre's own, holding the same shaper: JUCE's sees it
+    // as a JUCE processor, as it was one before 0199 layer 7 (piece 5c, part 4).
+    struct Played { kal::ParallelGraph graph; OwnShaper* shaper = nullptr; };
     auto build = [] (Played& p)
     {
+        using End = kal::GraphEnd;
         p.graph.setPlayConfigDetails (2, 2, 48000, 256);
-        auto in = p.graph.addNode (std::make_unique<juce::AudioProcessorGraph::AudioGraphIOProcessor> (juce::AudioProcessorGraph::AudioGraphIOProcessor::audioInputNode));
-        auto out = p.graph.addNode (std::make_unique<juce::AudioProcessorGraph::AudioGraphIOProcessor> (juce::AudioProcessorGraph::AudioGraphIOProcessor::audioOutputNode));
-        auto midi = p.graph.addNode (std::make_unique<juce::AudioProcessorGraph::AudioGraphIOProcessor> (juce::AudioProcessorGraph::AudioGraphIOProcessor::midiInputNode));
-        auto s = std::make_unique<Shaper>();
+        auto in = p.graph.addNode (std::make_unique<End> (End::audioInputNode));
+        auto out = p.graph.addNode (std::make_unique<End> (End::audioOutputNode));
+        auto midi = p.graph.addNode (std::make_unique<End> (End::midiInputNode));
+        auto s = std::make_unique<OwnShaper>();
         p.shaper = s.get();
         auto node = p.graph.addNode (std::move (s));
         for (int ch = 0; ch < 2; ++ch)
@@ -2339,7 +2359,7 @@ TEST ("stage 6 (0199, layer 3): Kalibre's own player plays the sound card's bloc
             p.graph.addConnection ({ { in->nodeID, ch }, { node->nodeID, ch } });
             p.graph.addConnection ({ { node->nodeID, ch }, { out->nodeID, ch } });
         }
-        p.graph.addConnection ({ { midi->nodeID, juce::AudioProcessorGraph::midiChannelIndex }, { node->nodeID, juce::AudioProcessorGraph::midiChannelIndex } });
+        p.graph.addConnection ({ { midi->nodeID, kal::ParallelGraph::midiChannelIndex }, { node->nodeID, kal::ParallelGraph::midiChannelIndex } });
     };
     const std::pair<int, int> layouts[] { { 2, 2 }, { 1, 2 }, { 0, 2 }, { 2, 4 }, { 1, 3 } };
     for (const auto& [ins, outs] : layouts)
@@ -2347,10 +2367,11 @@ TEST ("stage 6 (0199, layer 3): Kalibre's own player plays the sound card's bloc
         Played byJuce, byOwn;
         build (byJuce);
         build (byOwn);
+        GraphForJuce forJuce (byJuce.graph);
         Device device (ins, outs);
         juce::AudioProcessorPlayer juce;
         kal::OwnPlayer own;
-        juce.setProcessor (&byJuce.graph);
+        juce.setProcessor (&forJuce);
         own.setGraph (&byOwn.graph);
         juce.audioDeviceAboutToStart (&device);
         own.aboutToStart (48000, 256, ins, outs);
@@ -2398,24 +2419,10 @@ TEST ("stage 6 (0199, layer 3): Kalibre's own player plays the sound card's bloc
         own.setGraph (nullptr);
     }
 
-    // The engine: Kalibre's own player with Kalibre's own graph, JUCE's with JUCE's (which
-    // only a test can ask for now: its switch is gone, 0199 layer 7, piece 5c).
-    const auto forced = kal::ParallelGraph::ownGraphForTests();
-    kal::ParallelGraph::ownGraphForTests().reset();
-    {
-        {
-            kal::PluginManager plugins;
-            kal::Engine engine (plugins);
-            CHECK (engine.ownPlayer());
-        }
-        kal::ParallelGraph::ownGraphForTests() = false;
-        {
-            kal::PluginManager plugins;
-            kal::Engine engine (plugins);
-            CHECK (! engine.ownPlayer());
-        }
-    }
-    kal::ParallelGraph::ownGraphForTests() = forced;
+    // The engine: Kalibre's own player with Kalibre's own graph, the only ones (0199 layer 7, piece 5c).
+    kal::PluginManager plugins;
+    kal::Engine engine (plugins);
+    CHECK (engine.ownPlayer());
 }
 
 #include "Maths.h"

@@ -831,6 +831,28 @@ switch, as the window's and the audio files' do.
   values told and set, the same gestures). What's left of part 3: the
   windows themselves (JUCE's `AudioProcessorEditor` shells), which step 5
   replaces.
+- Layer 7, piece 5c, step 4, part 4 (17 December): the graph holds
+  Kalibre's own processors, and is no longer JUCE's graph. First JUCE's
+  graph's answers were kept as files (`Tests/App/References/graph/`: the
+  busy song's two renders, and what it said while parts were prepared,
+  connected and taken out), recorded with `KALIBRE_RECORD_REFERENCES=1`
+  and checked by a second run, to the last bit. Then `ParallelGraph` holds
+  `DeviceInstance` nodes with its own ids and connections (`kal::graph`,
+  JUCE's rules and order) and ends (`GraphEnd`); the mixer's parts are
+  Kalibre's processors wrapped by `DeviceInstance` (no `OwnProcessor`);
+  `TimedPlugin` is a `kf::audio::Processor` around the plug-in's device;
+  the engine is a `kf::audio::PlayHead`; the workers join the sound card's
+  `os_workgroup_t` themselves; JUCE's player and its sound card stand-in
+  are gone from the engine (`OwnPlayer` only, which picks the device's
+  channels, as JUCE's player did for a JUCE graph). Bypass and offline
+  moved up from `kf::plugins::Plugin` to `kf::audio::Processor`. The graph
+  tests compare with the kept files (the Mac to the last bit, elsewhere
+  within 1e-5); the player test lets JUCE's player play Kalibre's graph
+  through a JUCE processor around it, as before (JUCE's own graph feeds a
+  channel the sound card no longer has from whatever its buffer held, so it
+  can't be the reference there). What's left of JUCE in the graph's
+  neighbours: `pluginOf` lends JUCE's face for the windows and ARA (step
+  5).
 - Build 897's rerun (16 December): the Mac's buffer sizes were the same
   both ways this time (the extra lines said Kalibre reads 16 to 4096 where
   the device says 15 to 4096, as JUCE); the no-denormals test was already

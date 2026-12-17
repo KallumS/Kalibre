@@ -1183,7 +1183,7 @@ TEST ("engine: a plug-in taken out is deleted only once nothing else holds it an
     // Taken out while JUCE's graph still holds it (no block played since): kept, however long.
     // Kalibre's own graph (0193) holds nothing of it once its plan is replaced, which the
     // sync did, waiting for any block playing the old one: then it may go, and does.
-    const bool held = ! engine.audioGraph().isOwn();
+    const bool held = false;   // Kalibre's own graph, the only one (0199 layer 7, piece 5c)
     edit::removeDevice (p, a);
     engine.sync (p, 0, folder());
     CHECK (engine.instance (a) == nullptr);

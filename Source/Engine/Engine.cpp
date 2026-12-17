@@ -29,71 +29,29 @@
 #include "MorphProcessor.h"
 #include "SplitProcessor.h"
 
-#if KF_MAC
-#include <os/workgroup.h>
-// JUCE's own, from its Mac workgroup code. JUCE builds it as Objective-C++, where
-// os_workgroup_t is a pointer to OS_os_workgroup; here, in C++, it's os_workgroup_s:
-// declared by the name it was built with, so the two meet. Until the graph is kf's (5c).
-struct OS_os_workgroup;
-namespace juce { AudioWorkgroup makeRealAudioWorkgroup (OS_os_workgroup*); }
-#endif
 
 namespace kal
 {
 
-bool mustRunAlone (juce::AudioProcessor& p)
+bool mustRunAlone (DeviceInstance& p)
 {
-    if (auto* t = dynamic_cast<TimedPlugin*> (&p)) return kfOf<HardwareInsert> (&t->plugin()) != nullptr;
+    if (auto* t = kfOf<TimedPlugin> (&p)) return kfOf<HardwareInsert> (&t->deviceInstance()) != nullptr;
     return kfOf<HardwareInsert> (&p) != nullptr;
 }
 
 namespace
 {
-// The sound card's audio workgroup as JUCE's graph takes it (until piece 5c).
-juce::AudioWorkgroup workgroupOf (const kf::audio::Device& d)
+// The sound card's audio workgroup (an os_workgroup_t, retained), for the graph's workers.
+void* workgroupOf (const kf::audio::Device& d)
 {
    #if KF_MAC
-    auto* wg = static_cast<os_workgroup_t> (d.copyWorkgroup());
-    if (wg == nullptr) return {};
-    auto w = juce::makeRealAudioWorkgroup (reinterpret_cast<OS_os_workgroup*> (wg));
-    os_release (wg);
-    return w;
+    return d.copyWorkgroup();
    #else
     kf::ignoreUnused (d);
-    return {};
+    return nullptr;
    #endif
 }
 
-// The sound card as JUCE's AudioProcessorPlayer asks about it, for JUCE's graph
-// (KALIBRE_JUCE_GRAPH=on) until piece 5c takes that way out: its rate, size and channels.
-class CardForJuce final : public juce::AudioIODevice
-{
-public:
-    explicit CardForJuce (kf::audio::Device& d) : AudioIODevice (juce::String (d.getName().toStdString()), juce::String (d.getTypeName().toStdString())), card (d) {}
-    juce::StringArray getOutputChannelNames() override { return {}; }
-    juce::StringArray getInputChannelNames() override { return {}; }
-    juce::Array<double> getAvailableSampleRates() override { return {}; }
-    juce::Array<int> getAvailableBufferSizes() override { return {}; }
-    int getDefaultBufferSize() override { return card.getDefaultBufferSize(); }
-    juce::String open (const juce::BigInteger&, const juce::BigInteger&, double, int) override { return {}; }
-    void close() override {}
-    bool isOpen() override { return card.isOpen(); }
-    void start (juce::AudioIODeviceCallback*) override {}
-    void stop() override {}
-    bool isPlaying() override { return card.isPlaying(); }
-    juce::String getLastError() override { return {}; }
-    int getCurrentBufferSizeSamples() override { return card.getCurrentBufferSizeSamples(); }
-    double getCurrentSampleRate() override { return card.getCurrentSampleRate(); }
-    int getCurrentBitDepth() override { return card.getCurrentBitDepth(); }
-    juce::BigInteger getActiveOutputChannels() const override { return bits (card.getActiveOutputChannels()); }
-    juce::BigInteger getActiveInputChannels() const override { return bits (card.getActiveInputChannels()); }
-    int getOutputLatencyInSamples() override { return card.getOutputLatencyInSamples(); }
-    int getInputLatencyInSamples() override { return card.getInputLatencyInSamples(); }
-
-private:
-    kf::audio::Device& card;
-    static juce::BigInteger bits (const kf::audio::Channels& c) { juce::BigInteger b; for (int i = 0; i <= c.getHighestBit(); ++i) if (c[i]) b.setBit (i); return b; }
-};
 
 // The song's tracks by id, for the engine's sync: Project::track is a search of the
 // track list, and the sync asks for every track's output, place and folder. With
@@ -137,7 +95,7 @@ struct TrackLookup
 };
 } // namespace
 using namespace juce;
-using IOProc = AudioProcessorGraph::AudioGraphIOProcessor;
+using IOProc = GraphEnd;
 
 Engine::Engine (PluginManager& pm) : pluginManager (pm)
 {
@@ -146,13 +104,12 @@ Engine::Engine (PluginManager& pm) : pluginManager (pm)
     networkmidi::setReceiver ([this] (const MidiMessage& m) { incoming (networkmidi::portId, m); });
     graph.setPlayHead (this);
     // The hardware insert shares the interface's bus: one at a time (decision 0078).
-    graph.midiRoomOf = [] (AudioProcessor& p) { auto* s = kfOf<TrackSource> (&p); return s != nullptr ? s->midiRoom.load() : 0; };
-    graph.madeMidiRoom = [] (AudioProcessor& p, int room)
+    graph.midiRoomOf = [] (DeviceInstance& p) { auto* s = kfOf<TrackSource> (&p); return s != nullptr ? s->midiRoom.load() : 0; };
+    graph.madeMidiRoom = [] (DeviceInstance& p, int room)
     {
-        if (auto* t = dynamic_cast<TimedPlugin*> (&p)) t->makeMidiRoom (room);
-        if (auto* o = dynamic_cast<OwnProcessor*> (&p)) o->makeMidiRoom (room);   // Kalibre's own, its source among them (stage 6)
+        if (auto* t = kfOf<TimedPlugin> (&p)) t->makeMidiRoom (room);
     };
-    graph.runsAlone = [] (AudioProcessor& p) { return mustRunAlone (p); };
+    graph.runsAlone = [] (DeviceInstance& p) { return mustRunAlone (p); };
     tempo.post (std::make_unique<TempoMap>());
     // After every rebuild: how late each fader, send and plug-in hears its track (0096).
     graph.onRebuilt = [this] { lineUpAutomation(); };
@@ -163,9 +120,8 @@ Engine::Engine (PluginManager& pm) : pluginManager (pm)
     audioIn = graph.addNode (std::make_unique<IOProc> (IOProc::audioInputNode));
     audioOut = graph.addNode (std::make_unique<IOProc> (IOProc::audioOutputNode));
     midiIn = graph.addNode (std::make_unique<IOProc> (IOProc::midiInputNode));
-    metronomeNode = graph.addNode (std::make_unique<OwnProcessor> (std::make_unique<Metronome> (shared)));
-    if (graph.isOwn()) playerOwn.setGraph (&graph);   // ready for whatever sound card calls it
-    else player.setProcessor (&graph);
+    metronomeNode = graph.addNode (std::make_unique<Metronome> (shared));
+    playerOwn.setGraph (&graph);   // ready for whatever sound card calls it
     startTimerHz (20);
 }
 
@@ -177,7 +133,6 @@ Engine::~Engine()
     deviceManager.removeChangeListener (this);
     deviceManager.removeAudioCallback (this);
     ownMidiInputs.reset();
-    player.setProcessor (nullptr);
     playerOwn.setGraph (nullptr);
     araSessions.clear();
     for (auto& [id, node] : allDevices)
@@ -208,8 +163,7 @@ kf::String Engine::startAudioWith (std::vector<std::unique_ptr<kf::audio::Device
     if (ownmidi::wanted())
         ownMidiInputs = std::make_unique<ownmidi::Inputs> ([this] (const String& from, const MidiMessage& m) { incoming (from, m); });
 
-    if (graph.isOwn()) playerOwn.setGraph (&graph);
-    else player.setProcessor (&graph);
+    playerOwn.setGraph (&graph);
     deviceManager.addAudioCallback (this);
     shape.clear();   // rewire with the device's inputs known
     return error;
@@ -238,13 +192,7 @@ void Engine::audioDeviceAboutToStart (kf::audio::Device* device)
     apartworkgroup::setDevice (device->getName());   // and plug-ins' helpers' playing threads (0192, layer 5)
     shared.clock.rate = rate;
     cache.setSampleRate (rate);
-    if (graph.isOwn())
-        playerOwn.aboutToStart (rate, blockSize, startedInputs, device->getActiveOutputChannels().countNumberOfSetBits());
-    else
-    {
-        playerCard = std::make_unique<CardForJuce> (*device);
-        player.audioDeviceAboutToStart (playerCard.get());
-    }
+    playerOwn.aboutToStart (rate, blockSize, startedInputs, device->getActiveOutputChannels().countNumberOfSetBits());
     // The interface's channels may have changed: wire the outputs again.
     kf::messages::post ([this, alive = std::weak_ptr<bool> (aliveToken)]
     {
@@ -256,8 +204,7 @@ void Engine::audioDeviceAboutToStart (kf::audio::Device* device)
 
 void Engine::audioDeviceStopped()
 {
-    if (graph.isOwn()) playerOwn.stopped();
-    else player.audioDeviceStopped();
+    playerOwn.stopped();
 }
 
 void Engine::audioDeviceIOCallback (const float* const* ins, int numIns, float* const* outs, int numOuts, int n)
@@ -317,18 +264,18 @@ void Engine::audioDeviceIOCallback (const float* const* ins, int numIns, float* 
         c.ppq = ticks / PPQ;
         c.bpm = map->bpmAt ((Tick) ticks);
         const auto& m = map->meterAt ((Tick) ticks);
-        info.setBpm (c.bpm);
-        info.setTimeSignature (AudioPlayHead::TimeSignature { m.numerator, m.denominator });
-        info.setPpqPosition (c.ppq);
+        info.bpm = c.bpm;
+        info.metre = kf::audio::Position::Metre { m.numerator, m.denominator };
+        info.ppq = c.ppq;
         const int bar = map->barAt ((Tick) ticks);
-        info.setPpqPositionOfLastBarStart ((double) map->barStart (bar) / PPQ);
-        info.setBarCount (bar);
-        info.setTimeInSeconds (p);
-        info.setTimeInSamples ((int64) (p * rate));
-        info.setIsPlaying (c.playing);
-        info.setIsRecording (c.recording && c.playing);
-        info.setIsLooping (loopOn.load());
-        info.setLoopPoints (AudioPlayHead::LoopPoints { map->ticksAt (loopStart.load()) / PPQ, map->ticksAt (loopEnd.load()) / PPQ });
+        info.barStartPpq = (double) map->barStart (bar) / PPQ;
+        info.barCount = bar;
+        info.seconds = p;
+        info.samples = (int64) (p * rate);
+        info.playing = c.playing;
+        info.recording = c.recording && c.playing;
+        info.looping = loopOn.load();
+        info.loop = kf::audio::Position::Loop { map->ticksAt (loopStart.load()) / PPQ, map->ticksAt (loopEnd.load()) / PPQ };
         shared.songTicks = c.playing ? ticks : -1.0;
     }
     // Hardware inserts (decision 0040) read the inputs and add to the outputs.
@@ -340,8 +287,7 @@ void Engine::audioDeviceIOCallback (const float* const* ins, int numIns, float* 
     hw.live = true;
     if (hw.sends.getNumChannels() < numOuts || hw.sends.getNumSamples() < n) hw.sends.setSize (kf::largest (numOuts, 2), kf::largest (n, 4096), false, false, true);
     hw.sends.clear();
-    if (graph.isOwn()) playerOwn.play (ins, numIns, outs, numOuts, n);
-    else player.audioDeviceIOCallbackWithContext (ins, numIns, outs, numOuts, n, {});
+    playerOwn.play (ins, numIns, outs, numOuts, n);
     for (int ch = 0; ch < numOuts; ++ch)
         if (outs[ch]) kf::audio::vec::add (outs[ch], hw.sends.getReadPointer (ch), n);
     hw.live = false;
@@ -518,10 +464,7 @@ void Engine::audition (Id track, int pitch, int velocity, double seconds)
 
 void Engine::collect (const MidiMessage& m)
 {
-    if (graph.isOwn()) { playerOwn.getCollector().add (m.getRawData(), m.getRawDataSize()); return; }
-    auto queued = m;
-    queued.setTimeStamp (kf::time::msCounterHiRes() * 0.001);
-    player.getMidiMessageCollector().addMessageToQueue (queued);
+    playerOwn.getCollector().add (m.getRawData(), m.getRawDataSize());
 }
 
 //==============================================================================
@@ -529,7 +472,7 @@ Id Engine::deviceOf (const kf::audio::Processor* p) const
 {
     for (auto& [id, node] : deviceNodes)
         if (node)
-            if (auto* own = dynamic_cast<OwnProcessor*> (pluginOf (node)); own != nullptr && &own->get() == p) return id;
+            if (auto* d = deviceInstanceOf (node); d != nullptr && &d->get() == p) return id;
     return 0;
 }
 
@@ -591,7 +534,7 @@ void Engine::audioProcessorChanged (DeviceInstance* p, const DeviceInstance::Cha
             // The wrapper takes on the plug-in's new latency before the graph lines things up again.
             for (auto& [id, node] : deviceNodes)
                 if (deviceInstanceOf (node) == p)
-                    if (auto* t = dynamic_cast<TimedPlugin*> (node->getProcessor())) t->latencyChanged();
+                    if (auto* t = kfOf<TimedPlugin> (node->getProcessor())) t->latencyChanged();
             graph.rebuild();
         });
     if (d.nonParameterStateChanged && onDevicePluginChanged)
@@ -620,7 +563,7 @@ void Engine::lineUpAutomation()
         if (auto* gate = tn.gate ? kfOf<FxGate> (tn.gate->getProcessor()) : nullptr) gate->automationDelay = at (tn.gate);
     }
     for (auto& [id, node] : deviceNodes)
-        if (auto* tp = node ? dynamic_cast<TimedPlugin*> (node->getProcessor()) : nullptr)
+        if (auto* tp = node ? kfOf<TimedPlugin> (node->getProcessor()) : nullptr)
         {
             const auto t = trackOf.find (id);
             const auto s = t != trackOf.end() ? sourceOut.find (t->second) : sourceOut.end();
@@ -648,10 +591,10 @@ void Engine::bury (Node::Ptr node)
 {
     if (! node) return;
     // An X/Y Morph's corners' windows go with it, not when it's finally let go of (0114).
-    if (auto* morph = kfOf<MorphProcessor> (pluginOf (node)))
+    if (auto* morph = kfOf<MorphProcessor> (deviceInstanceOf (node)))
         for (int c = 0; c < 4; ++c) morph->closeCornerWindow (c);
     // So do the Multiband's and Stereo Split's parts' (0126, 0127).
-    if (auto* parts = kfOf<SplitProcessor> (pluginOf (node))) parts->closeWindows();
+    if (auto* parts = kfOf<SplitProcessor> (deviceInstanceOf (node))) parts->closeWindows();
     graph.removeNode (node->nodeID);
     graveyard.push_back ({ node, kf::time::msCounter() });
 }
@@ -666,9 +609,9 @@ void Engine::bury (Node::Ptr node)
 bool Engine::readyToGo (const Node& node, juce::uint32 buried, juce::uint32 now)
 {
     if (now - buried < 1500) return false;
-    if (node.stillHeld()) return false;   // by the graph, a plan, or JUCE's graph's last render
-    if (auto* t = dynamic_cast<TimedPlugin*> (node.getProcessor()))
-        if (t->plugin().getActiveEditor() != nullptr) return false;
+    if (node.stillHeld()) return false;   // by the graph, a plan, or a caller
+    if (auto* t = kfOf<TimedPlugin> (node.getProcessor()))
+        if (t->deviceInstance().getActiveEditor() != nullptr) return false;
     if (auto* p = node.getProcessor(); p != nullptr && p->getActiveEditor() != nullptr) return false;
     return true;
 }
@@ -695,17 +638,17 @@ void Engine::timerCallback()
 }
 
 //==============================================================================
+// JUCE's face for a device, for what still needs it (its window, ARA) until step 5.
 AudioPluginInstance* Engine::pluginOf (const Node::Ptr& node)
 {
-    if (! node) return nullptr;
-    if (auto* t = dynamic_cast<TimedPlugin*> (node->getProcessor())) return &t->plugin();
-    return dynamic_cast<AudioPluginInstance*> (node->getProcessor());
+    auto* d = deviceInstanceOf (node);
+    return d != nullptr ? &d->juceFace() : nullptr;
 }
 
 DeviceInstance* Engine::deviceInstanceOf (const Node::Ptr& node)
 {
     if (! node) return nullptr;
-    if (auto* t = dynamic_cast<TimedPlugin*> (node->getProcessor())) return &t->deviceInstance();
+    if (auto* t = kfOf<TimedPlugin> (node->getProcessor())) return &t->deviceInstance();
     return nullptr;
 }
 
@@ -744,7 +687,7 @@ void Engine::measureLoad()
         {
             auto it = deviceNodes.find (d);
             if (it == deviceNodes.end() || ! it->second) continue;
-            if (auto* t = dynamic_cast<TimedPlugin*> (it->second->getProcessor()))
+            if (auto* t = kfOf<TimedPlugin> (it->second->getProcessor()))
             {
                 const auto total = t->busyTicks.load();
                 busy += kf::time::ticksToSeconds (total - lastBusy[d]);
@@ -760,7 +703,7 @@ float Engine::matchingDb (Id device) const
 {
     auto it = deviceNodes.find (device);
     if (it == deviceNodes.end() || ! it->second) return 0;
-    auto* tp = dynamic_cast<TimedPlugin*> (it->second->getProcessor());
+    auto* tp = kfOf<TimedPlugin> (it->second->getProcessor());
     return tp ? tp->match.appliedDb.load() : 0.0f;
 }
 
@@ -897,7 +840,7 @@ void Engine::sync (const Project& project, Id live, const kf::File& folder)
 {
     songRoot = project.scale.root;
     songScale = project.scale.scale;
-    using Kind = AudioProcessorGraph::UpdateKind;
+    using Kind = ParallelGraph::UpdateKind;
     liveTrack = live;
     tempoCopy = project.tempo;
     tempo.post (std::make_unique<TempoMap> (project.tempo));
@@ -928,14 +871,14 @@ void Engine::sync (const Project& project, Id live, const kf::File& folder)
         wantedTracks.insert (t->id);
         for (auto& d : t->devices) trackDevices[t->id].push_back (d.id);
         auto& nodes = tracks[t->id];
-        if (! nodes.source) nodes.source = graph.addNode (std::make_unique<OwnProcessor> (std::make_unique<TrackSource> (shared, t->id)), {}, Kind::none);
-        if (! nodes.fader) nodes.fader = graph.addNode (std::make_unique<OwnProcessor> (std::make_unique<Fader>()), {}, Kind::none);
+        if (! nodes.source) nodes.source = graph.addNode (std::make_unique<TrackSource> (shared, t->id), {}, Kind::none);
+        if (! nodes.fader) nodes.fader = graph.addNode (std::make_unique<Fader>(), {}, Kind::none);
         if (t->kind == TrackKind::Summing && ! nodes.recorder)
-            nodes.recorder = graph.addNode (std::make_unique<OwnProcessor> (std::make_unique<TrackSource> (shared, t->id)), {}, Kind::none);
+            nodes.recorder = graph.addNode (std::make_unique<TrackSource> (shared, t->id), {}, Kind::none);
         if (t->isFx() && ! nodes.gate)
         {
-            nodes.gate = graph.addNode (std::make_unique<OwnProcessor> (std::make_unique<FxGate> (shared)), {}, Kind::none);
-            nodes.blend = graph.addNode (std::make_unique<OwnProcessor> (std::make_unique<FxBlend>()), {}, Kind::none);
+            nodes.gate = graph.addNode (std::make_unique<FxGate> (shared), {}, Kind::none);
+            nodes.blend = graph.addNode (std::make_unique<FxBlend>(), {}, Kind::none);
         }
         if (t->frozen) continue;   // a frozen track's plug-ins are unloaded
         const Id active = t->version().id;
@@ -949,7 +892,7 @@ void Engine::sync (const Project& project, Id live, const kf::File& folder)
                 wantedNodes.insert ({ active, d.id });
                 playing[d.id] = node;
                 trackOf[d.id] = t->id;
-                if (auto* tp = dynamic_cast<TimedPlugin*> (node->getProcessor())) tp->matchLoudness = d.matchLoudness;
+                if (auto* tp = kfOf<TimedPlugin> (node->getProcessor())) tp->matchLoudness = d.matchLoudness;
             }
             else if (onMessage) onMessage (kf::String (d.plugin.name) + " couldn't be loaded. " + error);
         }
@@ -1055,7 +998,7 @@ void Engine::sync (const Project& project, Id live, const kf::File& folder)
         };
         auto connectMidi = [&] (NodeID from, NodeID to)
         {
-            graph.addConnection ({ { from, AudioProcessorGraph::midiChannelIndex }, { to, AudioProcessorGraph::midiChannelIndex } }, Kind::none);
+            graph.addConnection ({ { from, ParallelGraph::midiChannelIndex }, { to, ParallelGraph::midiChannelIndex } }, Kind::none);
         };
 
         // Where sound going into a track goes: its first audio effect, or its fader.
@@ -1077,7 +1020,7 @@ void Engine::sync (const Project& project, Id live, const kf::File& folder)
                     if (! now || now->length != heldSamples (d))
                     {
                         if (held) bury (held);
-                        held = graph.addNode (std::make_unique<OwnProcessor> (std::make_unique<HeldDelay> (heldSamples (d))), {}, Kind::none);
+                        held = graph.addNode (std::make_unique<HeldDelay> (heldSamples (d)), {}, Kind::none);
                     }
                     keepHeld.insert (d.id);
                     fx.push_back (held->nodeID);
@@ -1226,7 +1169,7 @@ void Engine::sync (const Project& project, Id live, const kf::File& folder)
                 if (! lookup.track (s.target) || lookup.track (s.target)->isFx() || ! edit::canRoute (project, t->id, s.target)) continue;
                 keep.insert (s.target);
                 auto& sendNode = nodes.sends[s.target];
-                if (! sendNode) sendNode = graph.addNode (std::make_unique<OwnProcessor> (std::make_unique<SendGain>()), {}, Kind::none);
+                if (! sendNode) sendNode = graph.addNode (std::make_unique<SendGain>(), {}, Kind::none);
                 // In surround the fader's output is many channels: a post-fader send takes the
                 // stereo sound before it and follows the fader's level instead.
                 connectAudio (s.preFader || surroundMix ? preFader[t->id] : nodes.fader->nodeID, sendNode->nodeID);
@@ -1247,8 +1190,8 @@ void Engine::sync (const Project& project, Id live, const kf::File& folder)
             for (auto& d : t->devices)
             {
                 if (! d.active || d.midiTo.empty() || ! wantedDevices.count (d.id)) continue;
-                auto* timed = dynamic_cast<TimedPlugin*> (deviceNodes[d.id]->getProcessor());
-                auto* splitter = timed ? kfOf<NoteSplitterProcessor> (&timed->plugin()) : nullptr;
+                auto* timed = kfOf<TimedPlugin> (deviceNodes[d.id]->getProcessor());
+                auto* splitter = timed ? kfOf<NoteSplitterProcessor> (&timed->deviceInstance()) : nullptr;
                 if (! splitter) continue;
                 for (int k = 0; k < (int) d.midiTo.size(); ++k)
                 {
@@ -1257,7 +1200,7 @@ void Engine::sync (const Project& project, Id live, const kf::File& folder)
                     const auto to = target->second.source->nodeID, from = deviceNodes[d.id]->nodeID;
                     if (graph.isAnInputTo (to, from)) continue;
                     auto& node = splitNodes[{ d.id, k }];
-                    if (! node) node = graph.addNode (std::make_unique<OwnProcessor> (std::make_unique<NoteSplitOutput>()), {}, Kind::none);
+                    if (! node) node = graph.addNode (std::make_unique<NoteSplitOutput>(), {}, Kind::none);
                     if (auto* o = kfOf<NoteSplitOutput> (node->getProcessor())) o->set (splitter, k);
                     connectMidi (from, node->nodeID);
                     connectMidi (node->nodeID, to);
@@ -1284,8 +1227,8 @@ void Engine::sync (const Project& project, Id live, const kf::File& folder)
     for (auto* t : all)
         for (auto& d : t->devices)
             if (d.active && wantedDevices.count (d.id))
-                if (auto* timed = dynamic_cast<TimedPlugin*> (deviceNodes[d.id]->getProcessor()))
-                    if (auto* splitter = kfOf<NoteSplitterProcessor> (&timed->plugin()))
+                if (auto* timed = kfOf<TimedPlugin> (deviceNodes[d.id]->getProcessor()))
+                    if (auto* splitter = kfOf<NoteSplitterProcessor> (&timed->deviceInstance()))
                     {
                         splitter->outputCount = kf::largest (1, (int) d.midiTo.size());
                         splitter->deviceId = d.id;
@@ -1408,7 +1351,7 @@ void Engine::sync (const Project& project, Id live, const kf::File& folder)
                 if (! d.active || d.role == DeviceRole::AudioFx) continue;
                 auto it = deviceNodes.find (d.id);
                 if (it == deviceNodes.end() || ! it->second) continue;
-                auto* tp = dynamic_cast<TimedPlugin*> (it->second->getProcessor());
+                auto* tp = kfOf<TimedPlugin> (it->second->getProcessor());
                 if (! tp) continue;
                 tapAt = tp;
                 if (d.role == DeviceRole::Instrument) break;
@@ -1416,7 +1359,7 @@ void Engine::sync (const Project& project, Id live, const kf::File& folder)
         }
         for (auto& d : t.devices)
             if (auto it = deviceNodes.find (d.id); it != deviceNodes.end() && it->second)
-                if (auto* tp = dynamic_cast<TimedPlugin*> (it->second->getProcessor()))
+                if (auto* tp = kfOf<TimedPlugin> (it->second->getProcessor()))
                     tp->tap = tp == tapAt ? static_cast<MidiTap*> (&src) : nullptr;
         src.recordOutput = tapAt != nullptr;
     };
@@ -1524,7 +1467,7 @@ void Engine::sync (const Project& project, Id live, const kf::File& folder)
                         if (lane.points.size() > 1)
                         {
                             auto node = deviceNodes.find (lane.target.device);
-                            auto* host = node != deviceNodes.end() && node->second ? dynamic_cast<TimedPlugin*> (node->second->getProcessor()) : nullptr;
+                            auto* host = node != deviceNodes.end() && node->second ? kfOf<TimedPlugin> (node->second->getProcessor()) : nullptr;
                             data->params.push_back ({ lane, p, host });
                         }
                     break;
@@ -1547,7 +1490,7 @@ void Engine::sync (const Project& project, Id live, const kf::File& folder)
                 run.params.push_back (p);
                 {
                     auto node = deviceNodes.find (target.device);
-                    run.hosts.push_back (node != deviceNodes.end() && node->second ? dynamic_cast<TimedPlugin*> (node->second->getProcessor()) : nullptr);
+                    run.hosts.push_back (node != deviceNodes.end() && node->second ? kfOf<TimedPlugin> (node->second->getProcessor()) : nullptr);
                 }
                 // The base is where the parameter sits before any modulation;
                 // a parameter already modulated keeps the base it had.
@@ -1689,13 +1632,13 @@ bool Engine::render (const Project& project, const kf::File& folder, const kf::F
     int frames = kf::largest (passFrames, (int) std::ceil (((o.end - o.start) + o.tail) * renderRate - 1.0e-6));
     const int ringCap = o.ringOut ? (int) std::ceil (kf::largest (0.0, o.ringOutMax) * renderRate) : 0;
     const int capacity = frames + ringCap;
-    // How late the output is: the plan's count (what can be heard), else JUCE's graph's.
+    // How late the output is: the plan's count (what can be heard), else the graph's.
     int latency = graph.outputLatency();
     if (latency < 0) latency = graph.getLatencySamples();
     AudioBuffer<float> result (outChannels, capacity);
     result.clear();
     AudioBuffer<float> buf (outChannels, block);
-    MidiBuffer midi;
+    kf::midi::Buffer midi;
     auto& c = shared.clock;
     // Nothing the last play or export left ringing is carried in (0097).
     graph.reset();
@@ -1731,14 +1674,14 @@ bool Engine::render (const Project& project, const kf::File& folder, const kf::F
         first = false;
         c.ppq = project.tempo.ticksAt (c.start) / PPQ;
         c.bpm = project.tempo.bpmAt ((Tick) (c.ppq * PPQ));
-        info.setBpm (c.bpm);
-        info.setPpqPosition (c.ppq);
-        info.setIsPlaying (! ringing);
-        info.setTimeInSeconds (c.start);
-        AudioBuffer<float> piece (buf.getArrayOfWritePointers(), outChannels, n);
+        info.bpm = c.bpm;
+        info.ppq = c.ppq;
+        info.playing = ! ringing;
+        info.seconds = c.start;
+        kf::audio::Buffer<float> piece (buf.getArrayOfWritePointers(), outChannels, n);
         piece.clear();
         midi.clear();
-        graph.processBlock (piece, midi);
+        graph.playOwn (piece, midi);
         for (int i = 0; i < n; ++i)
         {
             const int at = done + i;

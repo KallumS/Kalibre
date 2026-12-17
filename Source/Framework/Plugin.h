@@ -131,13 +131,8 @@ public:
 
     // Its own bypass parameter, if it has one.
     virtual audio::Parameter* getBypassParameter() const { return nullptr; }
-    // A block while bypassed: false if it has no way of its own, and whoever plays it
-    // passes the sound through as for any processor.
-    virtual bool processBlockBypassed (audio::Buffer<float>& audio, midi::Buffer& midi) { (void) audio; (void) midi; return false; }
-
-    // Rendering faster than real time (a bounce): set by whoever plays it, before prepareToPlay.
-    virtual void setNonRealtime (bool offline) noexcept { nonRealtime = offline; }
-    bool isNonRealtime() const noexcept { return nonRealtime.load(); }
+    // A block while bypassed, and rendering faster than real time: every processor's
+    // (Processor.h), asked of a plug-in's own bypass only when it has one.
 
     // The rate and block size it was last set up for.
     double getSampleRate() const noexcept { return rate.load(); }
@@ -164,7 +159,6 @@ public:
 private:
     ParameterGroup tree;
     bool given = false;
-    std::atomic<bool> nonRealtime { false };
     std::atomic<double> rate { 0.0 };
     std::atomic<int> block { 0 };
 

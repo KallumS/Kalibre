@@ -5,10 +5,11 @@ how much to delay each path so everything meeting at a mix lines up.
 
 **Status:** layer 1 in use (the shape is Kalibre's own). Layer 2, the
 default since 0199 layer 2, the only one since layer 7: Kalibre
-holds, prepares and plays the parts itself, and JUCE's graph holds nothing;
-its parts of Kalibre's own played straight on Kalibre's buffers (0199,
-layer 3). Layer 3 in use both ways: a change
-remakes only what it touched.
+holds, prepares and plays the parts itself; since 0199 layer 7 (piece 5c,
+part 4) `ParallelGraph` is no longer JUCE's graph at all: its parts are
+Kalibre's own devices (`DeviceInstance`), its ends Kalibre's (`GraphEnd`),
+its ids and connections Kalibre's (`kal::graph::NodeID`, `Connection`), by
+JUCE's rules. Layer 3 in use: a change remakes only what it touched.
 **Code:** `Source/Framework/Graph.*`, used by `Source/Engine/ParallelGraph.*`
 (layer 2: `GraphNode`, and the own store in `ParallelGraph`) ·
 **Tests:** `Tests/Framework/TestGraph.cpp`; "own graph" and "quick changes" in `Tests/App/TestEngine.cpp`;
@@ -53,9 +54,11 @@ The same everywhere: plain C++.
 ## Switches and settings
 
 None: Kalibre's own is the only graph. `KALIBRE_JUCE_GRAPH` and
-`KALIBRE_OWN_GRAPH` are gone (0199 layer 7, piece 5c). A test can still set
-`ParallelGraph::ownGraphForTests()` false to have JUCE's graph hold and play
-the nodes as a reference, until the graph no longer sits on JUCE's.
+`KALIBRE_OWN_GRAPH` are gone (0199 layer 7, piece 5c), and with part 4 JUCE's
+graph is gone from under it too. What JUCE's graph played and said was kept
+first, as files in `Tests/App/References/graph/` (recorded with
+`KALIBRE_RECORD_REFERENCES=1` while it was there): the tests compare
+Kalibre's with them.
 
 ## When it goes wrong
 
@@ -69,9 +72,9 @@ the nodes as a reference, until the graph no longer sits on JUCE's.
 | Feature | Checked by | JUCE's way | Kalibre's own |
 | --- | --- | --- | --- |
 | The order, the delays, what's heard when rendering | the app's cancellation tests (`TestNeutral.cpp`, "a whole song", Latency Test) with it in use; core tests | passes | in use (layer 1): on CI |
-| Each node prepared and released when JUCE's graph would | "own graph: each node is prepared and released…" (`TestEngine.cpp`): the same steps both ways | passes | passes (Mac) |
-| A song rendered the same, no block played by JUCE's graph | "own graph: a busy song rendered…" (`TestEngine.cpp`): sample for sample | passes | passes (Mac) |
-| The parts and connections kept by JUCE's rules | "own graph: Kalibre keeps the parts and connections…": ids, 12 connections tried, what feeds what, taking out, the same both ways | passes | passes (Mac) |
+| Each node prepared and released when JUCE's graph would | "own graph: each node is prepared and released…" (`TestEngine.cpp`): the steps JUCE's took, kept (`References/graph/prepared-and-released.txt`) | passes | passes (Mac) |
+| A song rendered the same, no block played by JUCE's graph | "own graph: a busy song rendered…" and "multi-core: a song played on every core…" (`TestEngine.cpp`): against JUCE's renders, kept (`References/graph/*.wav`); the Mac to the last bit, elsewhere within 1e-5 | passes | passes (Mac) |
+| The parts and connections kept by JUCE's rules | "own graph: Kalibre keeps the parts and connections…": ids, 12 connections tried, what feeds what, taking out; JUCE's answers kept (`References/graph/parts-and-connections.txt`) | passes | passes (Mac) |
 | A change made while playing isn't heard | "own graph: a change made while playing isn't heard" | heard (lines start empty) | passes (Mac): not heard |
 | Every app test with it on | every app test, it being the default (CI's "App tests"); "stage 6 (0199, layer 2): Kalibre's own graph is used by default…" | passes | passes (Mac, the musician's: every group the rules allow); CI: Build 879 and after |
 | A change remakes only the tracks it touched | "quick changes: a change remakes what only the tracks it touched play…": seven changes, which tracks' data is new | in use (layer 3) | in use (layer 3) |
@@ -151,6 +154,13 @@ change, not the song.
 
 ## History
 
+- 17 December 2026: no longer JUCE's graph (0199 layer 7, piece 5c, part 4):
+  the nodes hold Kalibre's own devices (`DeviceInstance`), the mixer's parts
+  and the plug-ins' wrapper (`TimedPlugin`) are Kalibre's own processors, the
+  ends `GraphEnd`, the play head the engine's `kf::audio::PlayHead`, the
+  workers join the sound card's workgroup by its `os_workgroup_t`. JUCE's
+  player and its sound card stand-in gone from the engine. JUCE's answers
+  were kept as files first, and the tests compare with them.
 - 16 December 2026: the only graph: `KALIBRE_JUCE_GRAPH` and `KALIBRE_OWN_GRAPH`
   gone (0199 layer 7, piece 5c), from a test that failed first.
 - 14 December 2026: **the default** (0199, layer 2), `KALIBRE_JUCE_GRAPH=on`

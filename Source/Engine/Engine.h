@@ -1,7 +1,8 @@
 /*
     Engine - the audio graph, the transport, plug-in instances, MIDI in.
 
-    The project is turned into a juce::AudioProcessorGraph (decision 0016):
+    The project is turned into Kalibre's own audio graph (decision 0016; JUCE's
+    AudioProcessorGraph until 0199 layer 7, piece 5c):
     a source, devices and a fader for every track, folders summing what's
     inside them, sends feeding returns, everything into the master. The graph
     lines up every path that meets at a sum by delaying the quicker ones -
@@ -44,13 +45,13 @@ namespace kal
 
 // A processor the graph plays one at a time, never beside another: the
 // Hardware Insert, which shares the interface's channels (0078).
-bool mustRunAlone (juce::AudioProcessor&);
+bool mustRunAlone (DeviceInstance&);
 
 class Engine : public kf::audio::DeviceCallback,
                private DeviceInstance::Listener,
                private kf::Timer,
                private kf::ChangeListener,
-               private juce::AudioPlayHead
+               private kf::audio::PlayHead
 {
 public:
     explicit Engine (PluginManager&);
@@ -85,7 +86,7 @@ public:
     int audioThreads() const { return graph.workers() + 1; }
     ParallelGraph& audioGraph() { return graph; }   // tests
     // Kalibre's own player plays the sound card's blocks: with Kalibre's own graph (0199, layer 3).
-    bool ownPlayer() const { return graph.isOwn(); }
+    bool ownPlayer() const { return true; }   // Kalibre's own player and graph, the only ones (0199 layer 7, piece 5c)
     // Removed nodes are deleted a second and a half on, once nothing else holds them
     // and no window of theirs is open (the engine's timer calls it; tests give `now`).
     void letGoOfOld (juce::uint32 now);
@@ -245,13 +246,11 @@ private:
     std::vector<MidiMapping> mappings;
     kf::audio::DeviceManager deviceManager;   // Kalibre's own (0199 layer 7, piece 5b)
     ParallelGraph graph;   // played on every performance core (decision 0078)
-    juce::AudioProcessorPlayer player;   // JUCE's graph's (KALIBRE_JUCE_GRAPH=on)
-    std::unique_ptr<juce::AudioIODevice> playerCard;   // the sound card as JUCE's player asks for it (until 5c)
-    OwnPlayer playerOwn;                 // Kalibre's own graph's (0199, layer 3)
+    OwnPlayer playerOwn;                 // Kalibre's own player, the only one (0199 layer 7, piece 5c)
     // A message that's come in now, for the next block, whichever player plays it.
     void collect (const juce::MidiMessage&);
 
-    using NodeID = juce::AudioProcessorGraph::NodeID;
+    using NodeID = ParallelGraph::NodeID;
     using Node = ParallelGraph::Node;   // Kalibre's, standing for JUCE's unless the graph is its own (0193)
 
     struct TrackNodes
@@ -326,8 +325,8 @@ private:
     Id liveTrack = 0;
 
     // The audio thread's own reading of the transport, for plug-ins.
-    juce::AudioPlayHead::PositionInfo info;
-    juce::Optional<juce::AudioPlayHead::PositionInfo> getPosition() const override { return info; }
+    kf::audio::Position info;   // where the song is, for this block (Kalibre's own play head)
+    std::optional<kf::audio::Position> getPosition() const override { return info; }
 
     void handleIncomingMidiMessage (const juce::MidiMessage& m) { incoming ({}, m); }
     void incoming (const juce::String& from, const juce::MidiMessage&);

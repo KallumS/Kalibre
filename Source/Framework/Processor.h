@@ -140,6 +140,13 @@ public:
     virtual bool producesMidi() const { return false; }
     virtual bool isMidiEffect() const { return false; }   // MIDI in and out, no sound
     virtual Description describe() const { return {}; }
+    // A block while bypassed: false if it has no way of its own, and whoever plays it
+    // passes the sound through (JUCE's processBlockBypassed): a plug-in's own bypass, a
+    // wrapper keeping its plug-in's delay (TimedPlugin).
+    virtual bool processBlockBypassed (Buffer<float>& audio, midi::Buffer& midi) { (void) audio; (void) midi; return false; }
+    // Rendering faster than real time (a bounce): set by whoever plays it, before prepareToPlay.
+    virtual void setNonRealtime (bool offline) noexcept { nonRealtime = offline; }
+    bool isNonRealtime() const noexcept { return nonRealtime.load(); }
 
     // The transport, during a block; null when nothing says (set by whoever plays it).
     const PlayHead* getPlayHead() const noexcept { return playHead.load(); }
@@ -193,6 +200,7 @@ protected:
 
 private:
     std::atomic<int> latency { 0 };
+    std::atomic<bool> nonRealtime { false };
     std::atomic<const PlayHead*> playHead { nullptr };
     std::vector<std::unique_ptr<Parameter>> parameters;
     std::vector<Parameter*> pointers;

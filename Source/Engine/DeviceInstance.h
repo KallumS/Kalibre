@@ -204,4 +204,11 @@ private:
     template <typename Call> void tellListeners (Call&&);
 };
 
+// The processor a device holds, if it's of this kind (the graph's parts, 0199 layer 7, piece 5c).
+template <typename T>
+T* kfOf (DeviceInstance* d) noexcept
+{
+    return d != nullptr ? dynamic_cast<T*> (&d->get()) : nullptr;
+}
+
 } // namespace kal

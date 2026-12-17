@@ -9,13 +9,9 @@
     (ARA, VST3). Engine::instance() hands out the plug-in inside, so editors,
     parameters and state never see the wrapper.
 
-    A block is played on Kalibre's own buffers (stage 6, 0199, layer 3):
-    Kalibre's graph hands them straight to playOwn, and a plug-in of Kalibre's
-    own hosting (an OwnProcessor) is played on them with no JUCE buffer
-    between; one through JUCE's hosting, or apart, gets JUCE's views of the
-    same samples and a JUCE copy of the same MIDI bytes. JUCE's graph
-    (KALIBRE_JUCE_GRAPH=on) comes in through processBlock, its buffers seen
-    as Kalibre's the same way.
+    It's one of Kalibre's own processors around Kalibre's own device (0199
+    layer 7, piece 5c, step 4, part 4): the graph holds it in a device of its
+    own, and plays it on Kalibre's own buffers, which it hands straight on.
 */
 
 #pragma once
@@ -27,15 +23,15 @@
 #include "CrashContext.h"
 #include "LoudnessMatch.h"
 #include "MidiBuffer.h"
-#include "OwnProcessor.h"
+#include "DeviceInstance.h"
 #include "PluginApart.h"
 #include "ParallelGraph.h"
 #include "Swap.h"
 
-#include <juce_audio_processors/juce_audio_processors.h>
-
 #include <array>
 #include <atomic>
+#include <cstdint>
+#include <string>
 
 namespace kal
 {
@@ -49,26 +45,24 @@ struct MidiTap
     virtual void caught (const kf::midi::Buffer&, bool fromOutput) = 0;   // Kalibre's own (0199, layer 3)
 };
 
-class TimedPlugin : public juce::AudioPluginInstance
+class TimedPlugin : public kf::audio::Processor
 {
 public:
-    // Kalibre's own device (0199 layer 7, piece 5c, step 4, part 3), played through JUCE's
-    // face for it until the graph holds Kalibre's own processors (part 4).
+    // Kalibre's own device (0199 layer 7, piece 5c, step 4), played straight.
     explicit TimedPlugin (std::unique_ptr<DeviceInstance> d)
-        : AudioPluginInstance (busesOf (d->juceFace())), device (std::move (d)), inner (&device->juceFace())
+        : device (std::move (d)), made (layoutOf (*device))
     {
-        crashName = inner->getName().toStdString();
-        setLatencySamples (inner->getLatencySamples());
-        apart = kfOf<PluginApart> (inner);
-        own = dynamic_cast<OwnProcessor*> (inner);
+        crashName = device->getName().toStdString();
+        setLatencySamples (device->getLatencySamples());
+        apart = dynamic_cast<PluginApart*> (&device->get());
         makeMidiRoom (8192);
     }
 
-    juce::AudioPluginInstance& plugin() { return *inner; }
     DeviceInstance& deviceInstance() { return *device; }
+    const DeviceInstance& deviceInstance() const { return *device; }
 
     // Audio-thread time spent in the plug-in, in high-resolution ticks.
-    std::atomic<juce::int64> busyTicks { 0 };
+    std::atomic<std::int64_t> busyTicks { 0 };
 
     // The track's tap, on the device whose MIDI is recorded when armed for MIDI (decision 0064).
     std::atomic<MidiTap*> tap { nullptr };
@@ -99,32 +93,31 @@ public:
 
     void latencyChanged()
     {
-        setLatencySamples (inner->getLatencySamples());
+        setLatencySamples (device->getLatencySamples());
         makeBypassDelay();
     }
 
     //==========================================================================
-    const juce::String getName() const override { return inner->getName(); }
-    void fillInPluginDescription (juce::PluginDescription& d) const override { inner->fillInPluginDescription (d); }
-    juce::AudioPluginExtensions::ARAClient* getARAClient() override { return inner->getARAClient(); }
-    const juce::AudioPluginExtensions::ARAClient* getARAClient() const override { return inner->getARAClient(); }
-    juce::AudioPluginExtensions::AudioUnitClient* getAudioUnitClient() override { return inner->getAudioUnitClient(); }
-    const juce::AudioPluginExtensions::AudioUnitClient* getAudioUnitClient() const override { return inner->getAudioUnitClient(); }
-    juce::AudioPluginExtensions::VSTClient* getVSTClient() override { return inner->getVSTClient(); }
-    const juce::AudioPluginExtensions::VSTClient* getVSTClient() const override { return inner->getVSTClient(); }
-    juce::AudioPluginExtensions::VST3Client* getVST3Client() override { return inner->getVST3Client(); }
-    const juce::AudioPluginExtensions::VST3Client* getVST3Client() const override { return inner->getVST3Client(); }
+    kf::String getName() const override { return device->getName(); }
+    Description describe() const override { return device->get().describe(); }
+    // The layout is the plug-in's, fixed when it was wrapped (sidechain included, so the
+    // channel numbers are the same).
+    Layout layout() const override { return made; }
+    bool supportsBuses (const std::vector<int>& ins, const std::vector<int>& outs) const override
+    {
+        const auto l = device->getBusesLayout();
+        return ins == l.inputs && outs == l.outputs;
+    }
 
     void prepareToPlay (double rate, int block) override
     {
-        inner->setRateAndBufferSizeDetails (rate, block);
-        inner->prepareToPlay (rate, block);
-        setLatencySamples (inner->getLatencySamples());
+        device->setRateAndBufferSizeDetails (rate, block);
+        device->prepareToPlay (rate, block);
+        setLatencySamples (device->getLatencySamples());
         makeBypassDelay();
         match.prepare (rate, block);
-        const int chans = kf::largest (1, getTotalNumInputChannels(), getTotalNumOutputChannels());
-        juceView.setSize (chans, 1);    // their lists of channels made now, not while playing
-        pieceView.setSize (chans, 1);
+        const int chans = kf::largest (1, totalChannels (true), totalChannels (false));
+        pieceView.setSize (chans, 1);   // its list of channels made now, not while playing
         const int most = kf::largest (block, 8192);
         for (auto& c : curves) c.values.assign ((size_t) most, 0.0f);
         breaks.assign ((size_t) most, 0);
@@ -135,27 +128,25 @@ public:
         changeParams.assign ((size_t) PluginApart::maxChangesPerCall, 0);
         changeValues.assign ((size_t) PluginApart::maxChangesPerCall, 0.0f);
     }
-    void releaseResources() override { inner->releaseResources(); }
+    void releaseResources() override { device->releaseResources(); }
     // Everything it holds from what it last played let go: an export starts clean (0097).
     void reset() override
     {
-        inner->reset();
+        device->reset();
         if (auto* ring = bypassRing.load()) ring->clear();
         bypassAt = 0;
     }
 
-    // JUCE's graph (KALIBRE_JUCE_GRAPH=on): its buffers seen as Kalibre's, the very
-    // same samples (not copied) and MIDI bytes, then played as Kalibre's graph plays it.
-    void processBlock (juce::AudioBuffer<float>& audio, juce::MidiBuffer& midi) override { playJuce (audio, midi, false); }
+    // The block on Kalibre's own buffers. Its MIDI may grow as far as the room the graph
+    // made for it (midiRoomHere).
+    void processBlock (kf::audio::Buffer<float>& audio, kf::midi::Buffer& midi) override { playOwn (audio, midi, false); }
 
     // Bypassed, the plug-in is out of the signal flow (the audio engine's document):
     // it isn't called, its own bypass isn't trusted, and what comes in goes out
     // unchanged, MIDI too; only held back as long as the plug-in would hold it,
     // so delay compensation still lines everything up.
-    void processBlockBypassed (juce::AudioBuffer<float>& audio, juce::MidiBuffer& midi) override { playJuce (audio, midi, true); }
+    bool processBlockBypassed (kf::audio::Buffer<float>& audio, kf::midi::Buffer& midi) override { playOwn (audio, midi, true); return true; }
 
-    // Kalibre's own graph (0199, layer 3): the block on Kalibre's own buffers. Its
-    // MIDI may grow as far as the room the graph made for it (midiRoomHere).
     void playOwn (kf::audio::Buffer<float>& audio, kf::midi::Buffer& midi, bool bypassed)
     {
         if (bypassed) { playBypassed (audio, midi); return; }
@@ -167,9 +158,10 @@ public:
         auto* t = tap.load (std::memory_order_relaxed);
         if (t != nullptr) t->caught (midi, false);
         auto* pieces = midiPieces.take();
+        device->setPlayHead (getPlayHead());   // the graph's, lent on (as JUCE's TimedPlugin passed it)
         {
-            const kf::ScopedLock lock (inner->getCallbackLock());
-            if (inner->isSuspended()) { audio.clear(); midi.clear(); }
+            const kf::ScopedLock lock (device->getCallbackLock());
+            if (device->isSuspended()) { audio.clear(); midi.clear(); }
             else
             {
                 // Named for the crash report while it runs (decision 0073); put back after,
@@ -188,38 +180,25 @@ public:
                              std::memory_order_relaxed);
     }
 
-    juce::AudioProcessorParameter* getBypassParameter() const override { return nullptr; }
-    void setPlayHead (juce::AudioPlayHead* h) override { AudioPluginInstance::setPlayHead (h); inner->setPlayHead (h); }
-    void setNonRealtime (bool offline) noexcept override { AudioPluginInstance::setNonRealtime (offline); inner->setNonRealtime (offline); }
+    void setNonRealtime (bool offline) noexcept override { Processor::setNonRealtime (offline); device->setNonRealtime (offline); }
 
-    double getTailLengthSeconds() const override { return inner->getTailLengthSeconds(); }
-    bool acceptsMidi() const override { return inner->acceptsMidi(); }
-    bool producesMidi() const override { return inner->producesMidi(); }
-    bool isMidiEffect() const override { return inner->isMidiEffect(); }
-    bool supportsDoublePrecisionProcessing() const override { return false; }
+    double getTailLengthSeconds() const override { return device->getTailLengthSeconds(); }
+    bool acceptsMidi() const override { return device->acceptsMidi(); }
+    bool producesMidi() const override { return device->producesMidi(); }
+    bool isMidiEffect() const override { return device->isMidiEffect(); }
 
-    // The graph never shows editors; the window asks the plug-in itself.
-    juce::AudioProcessorEditor* createEditor() override { return nullptr; }
-    bool hasEditor() const override { return false; }
-
-    int getNumPrograms() override { return inner->getNumPrograms(); }
-    int getCurrentProgram() override { return inner->getCurrentProgram(); }
-    void setCurrentProgram (int i) override { inner->setCurrentProgram (i); }
-    const juce::String getProgramName (int i) override { return inner->getProgramName (i); }
-    void changeProgramName (int i, const juce::String& n) override { inner->changeProgramName (i, n); }
-    void getStateInformation (juce::MemoryBlock& m) override { inner->getStateInformation (m); }
-    void setStateInformation (const void* d, int n) override { inner->setStateInformation (d, n); }
-
-    // The layout is the plug-in's, fixed when it was wrapped.
-    bool isBusesLayoutSupported (const BusesLayout& l) const override { return l == inner->getBusesLayout(); }
+    int getNumPrograms() const override { return device->getNumPrograms(); }
+    int getCurrentProgram() const override { return device->getCurrentProgram(); }
+    void setCurrentProgram (int i) override { device->setCurrentProgram (i); }
+    kf::String getProgramName (int i) const override { return device->getProgramName (i); }
+    std::vector<std::uint8_t> getState() const override { return device->getStateInformation(); }
+    void setState (const std::uint8_t* d, std::size_t n) override { device->setStateInformation (d, (int) n); }
 
 private:
     // The block's MIDI in pieces and joined again, made as big as the graph says this
     // plug-in may be handed (stage 2, layer 5), on the message thread, and taken by
-    // the audio thread at its next block: never grown there. With them, JUCE's copy
-    // of the MIDI for a plug-in through JUCE's hosting, and Kalibre's of JUCE's
-    // graph's MIDI (0199, layer 3).
-    struct MidiPieces { kf::midi::Buffer piece, joined, outer; juce::MidiBuffer forJuce; int room = 0; };
+    // the audio thread at its next block: never grown there.
+    struct MidiPieces { kf::midi::Buffer piece, joined; int room = 0; };
     Swap<MidiPieces> midiPieces;
     int midiRoomMade = 0;   // message thread
 public:
@@ -230,47 +209,20 @@ public:
         auto m = std::make_unique<MidiPieces>();
         m->piece.ensureSize ((size_t) bytes);
         m->joined.ensureSize ((size_t) bytes);
-        m->outer.ensureSize ((size_t) bytes);
-        m->forJuce.ensureSize ((size_t) bytes);
         m->room = bytes;
         midiRoomMade = bytes;
         midiPieces.post (std::move (m));
     }
 private:
     PluginApart* apart = nullptr;   // a plug-in in its helper (0192): its pieces go in one call
-    OwnProcessor* own = nullptr;    // a plug-in of Kalibre's own hosting: played on Kalibre's buffers (0199)
-    kf::audio::Buffer<float> juceView, pieceView;   // JUCE's graph's block, and a piece of a block, seen as Kalibre's
+    kf::audio::Buffer<float> pieceView;   // a piece of a block
     std::vector<int> changeSamples, changeParams;
     std::vector<float> changeValues;
 
-    void playJuce (juce::AudioBuffer<float>& audio, juce::MidiBuffer& midi, bool bypassed)
+    // The plug-in itself, called on Kalibre's buffers.
+    void playInner (kf::audio::Buffer<float>& audio, kf::midi::Buffer& midi, MidiPieces*)
     {
-        auto* pieces = midiPieces.take();   // the same one playOwn takes this block
-        if (pieces == nullptr) return;      // never: room is made when it's wrapped
-        // JUCE's samples, not copied; read without unmarking them cleared (as OwnProcessor).
-        const bool wasClear = audio.hasBeenCleared();
-        juceView.setDataToReferTo (const_cast<float* const*> (audio.getArrayOfReadPointers()), audio.getNumChannels(), audio.getNumSamples());
-        if (wasClear) juceView.clear();
-        pieces->outer.setBytes (midi.data.begin(), (std::size_t) midi.data.size());
-        playOwn (juceView, pieces->outer, bypassed);
-        if (! juceView.hasBeenCleared()) audio.setNotClear();
-        else if (! wasClear) audio.clear();
-        midi.data.clearQuick();
-        midi.data.addArray (pieces->outer.bytes().data(), (int) pieces->outer.bytes().size());
-    }
-
-    // The plug-in itself, called: one of Kalibre's own hosting on Kalibre's buffers; one
-    // through JUCE's, on JUCE's views of the same samples and a JUCE copy of the bytes.
-    void playInner (kf::audio::Buffer<float>& audio, kf::midi::Buffer& midi, MidiPieces* pieces)
-    {
-        if (own != nullptr) { own->playOwn (audio, midi, false); return; }
-        juce::AudioBuffer<float> view (audio.getArrayOfWritePointers(), audio.getNumChannels(), audio.getNumSamples());
-        if (pieces == nullptr) { juce::MidiBuffer none; inner->processBlock (view, none); midi.clear(); return; }   // never: room is made when it's wrapped
-        auto& m = pieces->forJuce;
-        m.data.clearQuick();
-        m.data.addArray (midi.bytes().data(), (int) midi.bytes().size());
-        inner->processBlock (view, m);
-        midi.setBytes (m.data.begin(), (std::size_t) m.data.size());
+        device->processBlock (audio, midi);
     }
 
     // The block in pieces, each with its parameters' values at its start (0089).
@@ -340,7 +292,6 @@ private:
             for (int i = from + 1; i < to; ++i) if (breaks[(size_t) i] != 0) { to = i; break; }
             from = to;
         }
-        own->lendPlayHead();   // its holder's, as a block played through it would have
         apart->processBlockWithChanges (audio, midi, changeSamples.data(), changeParams.data(), changeValues.data(), count);
         return true;
     }
@@ -350,7 +301,7 @@ private:
     {
         if (auto* t = tap.load (std::memory_order_relaxed)) t->caught (midi, false);   // bypassed: what it would have played
         const int n = audio.getNumSamples();
-        const int passing = kf::smallest (getMainBusNumInputChannels(), getMainBusNumOutputChannels(), audio.getNumChannels());
+        const int passing = kf::smallest (busChannels (true, 0), busChannels (false, 0), audio.getNumChannels());
         for (int ch = passing; ch < audio.getNumChannels(); ++ch) audio.clear (ch, 0, n);
         auto* ring = bypassRing.load (std::memory_order_acquire);
         const int delay = getLatencySamples();
@@ -380,7 +331,7 @@ private:
     void makeBypassDelay()
     {
         const int want = getLatencySamples() + 1;
-        const int chans = kf::largest (1, getMainBusNumInputChannels());
+        const int chans = kf::largest (1, busChannels (true, 0));
         if (want <= 1 || (bypassOwned && bypassOwned->getNumSamples() >= want && bypassOwned->getNumChannels() >= chans)) return;
         auto next = std::make_unique<kf::audio::Buffer<float>>();
         next->setSize (chans, kf::nextPowerOfTwo (want));
@@ -392,17 +343,40 @@ private:
 
 
     std::unique_ptr<DeviceInstance> device;
-    juce::AudioPluginInstance* inner;   // JUCE's face for it, which the device keeps
+    const Layout made;
     std::string crashName;
 
-    static BusesProperties busesOf (const juce::AudioProcessor& p)
+    int totalChannels (bool input) const
     {
-        BusesProperties b;
-        for (int i = 0; i < p.getBusCount (true); ++i)
-            if (auto* bus = p.getBus (true, i)) b.addBus (true, bus->getName(), bus->getLastEnabledLayout(), bus->isEnabled());
-        for (int i = 0; i < p.getBusCount (false); ++i)
-            if (auto* bus = p.getBus (false, i)) b.addBus (false, bus->getName(), bus->getLastEnabledLayout(), bus->isEnabled());
-        return b;
+        int n = 0;
+        for (int c : input ? inputBuses() : outputBuses()) n += c;
+        return n;
+    }
+
+    // The device's sets as they are now, as its own layout: each set's channels when on
+    // (its last when off), whether it's on (JUCE's BusesProperties from its buses).
+    static Layout layoutOf (const DeviceInstance& d)
+    {
+        Layout l;
+        l.inputs = l.outputs = 0;
+        for (int dir = 0; dir < 2; ++dir)
+        {
+            const bool input = dir == 0;
+            for (int i = 0; i < d.getBusCount (input); ++i)
+            {
+                const auto* b = d.getBus (input, i);
+                if (b == nullptr) continue;
+                const int channels = b->isEnabled() ? b->getNumberOfChannels() : b->getLastEnabledChannels();
+                if (i == 0)
+                {
+                    (input ? l.inputs : l.outputs) = channels;
+                    (input ? l.inputName : l.outputName) = b->getName();
+                    (input ? l.inputOnAtFirst : l.outputOnAtFirst) = b->isEnabled();
+                }
+                else (input ? l.moreInputs : l.moreOutputs).push_back ({ b->getName(), channels, b->isEnabled() });
+            }
+        }
+        return l;
     }
 };
 

@@ -333,7 +333,9 @@ void DeviceInstance::processBlockBypassed (kf::audio::Buffer<float>& audio, kf::
 {
     const kf::ScopedLock sl (callbackLock);
     if (suspended.load()) { audio.clear(); midi.clear(); return; }
-    if (plugin != nullptr && plugin->getBypassParameter() != nullptr && plugin->processBlockBypassed (audio, midi)) return;
+    // A plug-in's own bypass, when it has one; any other device's own way, if it has one.
+    if (plugin != nullptr ? plugin->getBypassParameter() != nullptr && plugin->processBlockBypassed (audio, midi)
+                          : own->processBlockBypassed (audio, midi)) return;
     for (int ch = getMainBusNumInputChannels(); ch < std::min (getTotalNumOutputChannels(), audio.getNumChannels()); ++ch)
         audio.clear (ch, 0, audio.getNumSamples());
 }
@@ -341,7 +343,7 @@ void DeviceInstance::processBlockBypassed (kf::audio::Buffer<float>& audio, kf::
 void DeviceInstance::setNonRealtime (bool off) noexcept
 {
     offline = off;
-    if (plugin != nullptr) plugin->setNonRealtime (off);
+    own->setNonRealtime (off);
 }
 
 void DeviceInstance::suspendProcessing (bool shouldBeSuspended)

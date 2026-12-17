@@ -42,4 +42,11 @@ inline void keepText (const juce::String& name, const juce::String& juceSaid)
     }
     if (file (name).existsAsFile()) CHECK (file (name).loadFileAsString() == juceSaid);
 }
+// What was kept, once JUCE's graph is gone: it must be there (recorded before it went).
+inline juce::String kept (const juce::String& name)
+{
+    CHECK (file (name).existsAsFile());
+    return file (name).loadFileAsString();
+}
+
 } // namespace kal::testing::references

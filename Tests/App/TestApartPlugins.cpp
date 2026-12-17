@@ -676,13 +676,16 @@ TEST ("plug-ins apart: a block with automation goes to the helper in one call, c
     CHECK (kfOf<PluginApart> (apart.get()) != nullptr);
     if (apart == nullptr || together == nullptr) return;
     auto* stand = kfOf<PluginApart> (apart.get());
-    TimedPlugin a (std::move (apart.device)), t (std::move (together.device));
+    // Each held as the graph holds it (0199 layer 7, piece 5c): in a device of its own.
+    DeviceInstance a (std::make_unique<TimedPlugin> (std::move (apart.device))), t (std::make_unique<TimedPlugin> (std::move (together.device)));
     AudioBuffer<float> results[2];
     int i = 0;
-    for (auto* p : { &a, &t })
+    for (auto* d : { &a, &t })
     {
-        p->prepareToPlay (rate, block);
-        const int channels = channelsOf (*p);
+        auto* p = kfOf<TimedPlugin> (d);
+        d->setRateAndBufferSizeDetails (rate, block);
+        d->prepareToPlay (rate, block);
+        const int channels = jmax (d->getTotalNumInputChannels(), d->getTotalNumOutputChannels());
         AudioBuffer<float> all (channels, 8 * block), b (channels, block);
         for (int k = 0; k < 8; ++k)
         {
@@ -693,12 +696,13 @@ TEST ("plug-ins apart: a block with automation goes to the helper in one call, c
             std::fill (p->breaks.begin(), p->breaks.end(), (std::uint8_t) 0);
             p->curveCount = 1;
             p->curveSamples = block;
-            MidiBuffer midi;
-            if (k == 0) midi.addEvent (MidiMessage::noteOn (1, 48, (uint8) 100), 5);
+            kf::midi::Buffer midi;
+            if (k == 0) { const auto on = MidiMessage::noteOn (1, 48, (uint8) 100); midi.addEvent (on.getRawData(), on.getRawDataSize(), 5); }
             b.clear();
             const auto before = stand->soundCalls();
-            p->processBlock (b, midi);
-            if (p == &a) CHECK_EQ ((int) (stand->soundCalls() - before), 1);
+            kf::audio::Buffer<float> view (b.getArrayOfWritePointers(), channels, block);
+            d->processBlock (view, midi);
+            if (d == &a) CHECK_EQ ((int) (stand->soundCalls() - before), 1);
             for (int ch = 0; ch < channels; ++ch) all.copyFrom (ch, k * block, b, ch, 0, block);
         }
         results[i++] = all;

@@ -11,6 +11,8 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
 
 ## 17 December 2026
 
+- For whoever works on Kalibre: the audio graph is no longer JUCE's (0199 layer 7, piece 5c, step 4, part 4): it holds Kalibre's own devices, its ends, ids and connections are Kalibre's (by JUCE's rules), the plug-in wrapper (`TimedPlugin`) and the mixer's parts are Kalibre's own processors, the engine is Kalibre's own play head, and JUCE's player is gone from the engine. What JUCE's graph played and said was kept first (`Tests/App/References/graph/`), and the graph tests compare Kalibre's with it
+
 - For whoever works on Kalibre: the built-in devices' panels tie their knobs and buttons to the device's own controls through Kalibre's own attachment (`kf::audio::ParameterAttachment`, proved against JUCE's), and the rack, the plug-in windows, the Container, Split, X/Y Morph, Drum Machine, Drum Pads, offline effects and plug-in pictures open and find a device's window from the device (`DeviceInstance::hasEditor`, `getActiveEditor`, `editors::open (DeviceInstance&)`); the window itself is still JUCE's until step 5 (0199 layer 7, piece 5c, step 4, part 3)
 
 - For whoever works on Kalibre: automation, modulators, MIDI learn, Load Again's settings, Random Settings, the AI agents' parameter tools, the ReaScript functions, the modulator target menu and the plug-in report's list of controls read and move each device's own controls (`kf::audio::Parameter`), not JUCE's stand-ins for them; the same values, set the same way (0199 layer 7, piece 5c, step 4, part 3)

@@ -8,10 +8,11 @@ Kalibre's own instead of JUCE's `AudioProcessor`.
 every track's fader, every send's level, the metronome, an FX track's gate
 and blend, a switched-off plug-in's stand-in delay and the tests' simple
 devices, the Note Splitter, every JSFX device, Kalibre Drums, Drum Pads, the Clip Launcher, Kalibre
-Synth, Kalibre Sampler, Trombolese, the Multiband, the Stereo Split, the Container, XY Morph, the Hardware Insert, the family's ReaImGui and gfx tools and every track's source are Kalibre's own processors, held for JUCE's graph by
-`kal::OwnProcessor` (a JUCE plug-in instance, holding a `kal::DeviceInstance`,
-Kalibre's own device type, since 0199 layer 7), as is every plug-in Kalibre
-hosts, apart or not.
+Synth, Kalibre Sampler, Trombolese, the Multiband, the Stereo Split, the Container, XY Morph, the Hardware Insert, the family's ReaImGui and gfx tools and every track's source are Kalibre's own processors, as is every plug-in Kalibre
+hosts, apart or not, each held by `kal::DeviceInstance`, Kalibre's own device
+type; since 0199 layer 7 (piece 5c, part 4) the graph holds those devices
+itself. JUCE's view of one (`kal::OwnProcessor`) is lent only for the
+windows and ARA, until step 5.
 **Code:** `Source/Framework/Processor.h`, `Source/Engine/DeviceInstance.h`, `Source/Engine/OwnProcessor.h` ·
 **Tests:** `Tests/App/TestJuceGone.cpp` ("stage 6 (0199, layer 3)"), and
 every sound test of the devices moved ("fx tracks: ", 0086's, the
@@ -27,9 +28,9 @@ sound and MIDI to play in place. Until now each was a JUCE `AudioProcessor`.
 over by changing what it's made from and its buffers' types, its sound code
 unchanged.
 
-While the graph is still JUCE's (and Kalibre's own graph still plays JUCE's
-processors), the engine holds each moved device in `kal::OwnProcessor`, a
-JUCE processor that plays it: Kalibre's buffer points at JUCE's very
+Before 0199 layer 7 (piece 5c, part 4), while the graph was JUCE's, the
+engine held each moved device in `kal::OwnProcessor`, a JUCE processor that
+plays it (still lent for windows and ARA): Kalibre's buffer points at JUCE's very
 samples (nothing copied), the MIDI goes over as the same bytes, JUCE's
 "cleared" mark is carried in and back, and the device's latency is told to
 JUCE's graph whenever it changes. `kal::kfOf<T>` finds the device a JUCE
@@ -131,6 +132,12 @@ None yet: KalibreBench's graph measures once more devices have moved.
 
 ## History
 
+- 17 December 2026: bypass (`processBlockBypassed`, which says whether it
+  did it) and offline rendering (`setNonRealtime`, `isNonRealtime`) moved
+  up from `kf::plugins::Plugin` to every processor, for the graph's
+  plug-in wrapper (`TimedPlugin`), itself one now (0199 layer 7, piece 5c,
+  part 4). `kal::kfOf<T> (DeviceInstance*)` finds a device's processor of a
+  kind.
 - 14 December 2026: for hosted plug-ins (`kf::plugins::Plugin`, 0199 layer
   4): the main sets' names and whether they're on at first in `Layout`;
   `canApplyBuses` (a plug-in tries a layout on itself, as JUCE's
