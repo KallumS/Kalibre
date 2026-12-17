@@ -1,0 +1,26 @@
+ids 1 2 3 4 5 40 refused 41
+a0>b0: yes
+a0>b0 again: no
+a5>b0 (no such channel): no
+a0>b9: no
+b0>b1 (itself): no
+midi>b: yes
+midi>c (takes none): no
+a midi>b (makes none): no
+b0>c0: yes
+c1>out1: yes
+out0>a0 (out has no outputs): no
+a0>nobody: no
+a feeds out: yes
+out feeds a: no
+c feeds b: no
+connections 2:4096>4:4096 3:0>4:0 4:0>5:0 5:1>1:1
+take b0>c0 out: yes
+take it out again: no
+connections 2:4096>4:4096 3:0>4:0 5:1>1:1
+disconnect c: yes; again: no
+remove b: yes; again: no
+connections 
+parts 6; b found: no
+next id 42
+cleared: parts 0, connections 0
