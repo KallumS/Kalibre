@@ -10,6 +10,7 @@
 #include "Controller.h"
 #include "Engine.h"
 #include "AraHost.h"
+#include "JuceAra.h"
 #include "Edit.h"
 #include "PluginApart.h"
 #include "PluginManager.h"
@@ -155,7 +156,7 @@ Played play (bool apart, const std::string& archive = {}, float edit = -1.0f, co
     p->setPlayHead (&head);
     // Joined to its document before it's made ready to play, as ARA asks.
     // From the device when Kalibre made it (0199 layer 7, piece 5c, step 5), from JUCE's plug-in when JUCE's hosting did.
-    auto session = p.device != nullptr ? startAra (*p.device, archive, {}) : startAra (*p, archive, {});
+    auto session = p.device != nullptr ? startAra (*p.device, archive, {}) : testing::startJuceAra (*p, archive, {});
     CHECK (session != nullptr);
     if (session == nullptr) return result;
     CHECK (waitUntil ([&] { return session->ready(); }));

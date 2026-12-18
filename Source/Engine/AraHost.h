@@ -27,8 +27,7 @@
 #include "Streams.h"
 #include "Model.h"
 
-#include <juce_audio_processors/juce_audio_processors.h>
-
+#include <cstdint>
 #include <functional>
 #include <memory>
 #include <string>
@@ -48,7 +47,7 @@ struct AraLayout
     struct Bar { int numerator = 4, denominator = 4; double quarters = 0; };
     struct Region
     {
-        juce::int64 clip = 0;
+        std::int64_t clip = 0;
         std::string file;   // the recording's whole path
         double startInModification = 0, durationInModification = 0, startInPlayback = 0, duration = 0;
     };
@@ -100,16 +99,22 @@ bool araAvailable();
 // Kalibre hosts itself, from its own ARA factory (0199 layer 7, piece 5c, step 5).
 std::unique_ptr<AraSession> startAra (DeviceInstance&, const std::string& archive, std::function<void()> onReady,
                                       WhilePluginStopped whilePluginStopped = {});
-// JUCE's hosting's plug-in, for the tests comparing it with Kalibre's (until piece 8).
-std::unique_ptr<AraSession> startAra (juce::AudioPluginInstance&, const std::string& archive, std::function<void()> onReady,
-                                      WhilePluginStopped whilePluginStopped = {});
+// What a plug-in gives ARA (0199 layer 7, piece 5c, step 8): its ARA factory, set up
+// for use and kept for as long as it's held (given to `then`, now or later; null when
+// it has none), and its joining a document with roles (ARA's plug-in extension
+// instance, or null). Kalibre's own hosting's plug-in gives its own; the tests give
+// JUCE's hosting's this way (Tests/App/JuceAra.h), so Kalibre needs no JUCE for it.
+struct AraPlugin
+{
+    std::function<void (std::function<void (std::shared_ptr<const void> factory)> then)> factory;
+    std::function<const void* (const void* documentController, std::uint32_t knownRoles, std::uint32_t assignedRoles)> join;
+};
 
 // The session in the plug-in's own process (the helper's, or Kalibre's): what startAra
-// gives a plug-in that isn't apart. Kalibre's own hosting's plug-in, or JUCE's (a
-// plug-in apart's helper hosts through JUCE until part 4, and the tests comparing).
+// gives a plug-in that isn't apart.
 std::unique_ptr<AraSession> startAraHere (kf::plugins::Plugin&, const std::string& archive, std::function<void()> onReady,
                                           WhilePluginStopped whilePluginStopped = {});
-std::unique_ptr<AraSession> startAraHere (juce::AudioPluginInstance&, const std::string& archive, std::function<void()> onReady,
+std::unique_ptr<AraSession> startAraHere (AraPlugin, const std::string& archive, std::function<void()> onReady,
                                           WhilePluginStopped whilePluginStopped = {});
 
 } // namespace kal

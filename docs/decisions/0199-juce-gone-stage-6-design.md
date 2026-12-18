@@ -1034,14 +1034,32 @@ switch, as the window's and the audio files' do.
   hasn't made since 4d; it finds the device's panel now. Left of JUCE's
   plug-in side in Kalibre: ARA, and the windows (`PluginViewEditor` and
   the rest, piece 6).
-- Step 8, planned (18 December): ARA without JUCE. Kalibre's ARA document
-  (`AraHost.cpp`) is built on JUCE's ARA host model (`ARAHostModel`,
-  `ARAFactoryWrapper`, `createARAFactoryAsync`; `juce_ARAHosting`, 1,238
-  lines). They go the way the rest went: ported onto the ARA SDK's own
-  host interfaces as Kalibre's own, rule for rule (AGPLv3, as JUCE's), and
-  proved against JUCE's with the ARA test plug-in (its sound, its edit and
-  its archive, both ways); then the tests' ARA on a JUCE plug-in moves into
-  the test program as the rest of JUCE's hosting did.
+- Step 8 (18 December): ARA without JUCE. Kalibre's ARA document
+  (`AraHost.cpp`) was built on JUCE's ARA host model (`juce_ARAHosting`,
+  1,238 lines with its comments). It's Kalibre's own now, `kal::ara` in
+  `Source/Engine/AraModel.h`: JUCE's edit guard, its objects (audio
+  source, modification, playback region, musical context, region
+  sequence), its renderers' lists of regions and its document, ported rule
+  for rule onto ARA's own host library (AGPLv3, as JUCE's), down to the
+  order things are let go of. ARA's host library is still compiled by
+  JUCE's module while that's built; `AraModel.cpp` compiles it once JUCE's
+  ARA hosting is gone (piece 9). `AraHost` asks a plug-in for ARA through
+  `AraPlugin` (its factory, its join), with no JUCE in it; Kalibre's own
+  hosting gives its own, and the tests give JUCE's hosting's
+  (`Tests/App/JuceAra.cpp`: JUCE's `createARAFactoryAsync` and
+  `bindDocumentToPluginInstance`, ported there). A new test,
+  `TestAraModel.cpp`, tells JUCE's model and Kalibre's the same story on
+  a pretend plug-in document that writes down every call, and they must
+  match call for call; it was proved by breaking Kalibre's twice (an edit
+  begun for every change: 58 calls differ; every struct a byte longer: 6
+  checks fail). Found on the way, in JUCE's: a plug-in's renderer let go
+  while it still holds two or more regions crashes (its list of them is
+  changed while it's walked). Kalibre's own never lets one go first, so it
+  never met it; Kalibre's copy takes each out instead, from a test that
+  crashed first. Left of JUCE's plug-in side in Kalibre:
+  `OwnPlugins.h` (JUCE's description to Kalibre's and back), included by
+  three files that no longer use it, for step 9 to move into the tests,
+  which ends 5c; and the windows (piece 6).
 - Build 897's rerun (16 December): the Mac's buffer sizes were the same
   both ways this time (the extra lines said Kalibre reads 16 to 4096 where
   the device says 15 to 4096, as JUCE); the no-denormals test was already

@@ -58,7 +58,8 @@ beside it:
   audio clip its file and where it plays), and sends it (`AraUpdate`) only
   when it changes, with the plug-in stopped (`Release`, then `Prepare`), as
   ARA asks.
-- The helper makes the document with JUCE's ARA hosting, as Kalibre does in
+- The helper makes the document with Kalibre's own ARA model (`AraModel.h`,
+  JUCE's ported, since 0199 layer 7, piece 5c, step 8), as Kalibre does in
   its own process, joins the plug-in to it (stopped while it's joined),
   reads the recordings from the files itself, gives the tempo, and asks for
   the plug-in's news several times a second.

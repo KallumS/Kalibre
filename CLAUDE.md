@@ -143,7 +143,8 @@ Kalibre's own list of a device's controls, `editors::GenericPanel`),
 and step 6 (no JUCE in the VST3, AU and CLAP hosts but the VST3 window's
 frame; Kalibre's own message-thread lock, `kf::messages::MessageThreadLock`),
 and on 18 December step 7 (JUCE's hosting for the tests out of Kalibre,
-the test program's own in `Tests/App/JucePlayed.h`); ARA's host model next;
+the test program's own in `Tests/App/JucePlayed.h`) and step 8 (Kalibre's
+own ARA document model, `kal::ara`, JUCE's ported);
 the session record's "Left, in order" says what's next.
 Build 890's Mac menu bar held only the Kalibre menu (fixed, ee5b3ca; a
 fixed app of 890's code is in `../Kalibre-890-menus`, removed once the

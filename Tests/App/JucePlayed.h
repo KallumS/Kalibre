@@ -10,6 +10,7 @@
 #include "PluginApartWindow.h"
 #include "PluginManager.h"
 #include "AraHost.h"
+#include "JuceAra.h"
 #include "JuceEditors.h"
 #include "OwnTypes.h"
 #include "OwnPlugins.h"
@@ -138,7 +139,7 @@ struct JucePlayed final : apartplayed::Played, private juce::AudioProcessorListe
     std::unique_ptr<apartwindow::Host> openWindow (wire::Window& w) override { return apartwindow::Host::open ([p = plugin.get()] { return static_cast<juce::Component*> (editors::open (*p)); }, w); }
     std::unique_ptr<AraSession> startAra (const std::string& archive, std::function<void (std::function<void()>)> whileStopped) override
     {
-        return startAraHere (*plugin, archive, {}, std::move (whileStopped));
+        return startJuceAra (*plugin, archive, {}, std::move (whileStopped));
     }
     void setProgram (int i) override { plugin->setCurrentProgram (i); }
     void process (float* const* channels, int count, int samples, kf::midi::Buffer& m) override

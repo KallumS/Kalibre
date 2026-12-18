@@ -11,6 +11,8 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
 
 ## 18 December 2026
 
+- For whoever works on Kalibre: Kalibre's ARA (Melodyne and other plug-ins that read the track's audio themselves) keeps its document with its own code, `kal::ara` (`Source/Engine/AraModel.h`), in place of JUCE's, ported from it and held to it call for call by a test. Kalibre no longer needs JUCE for ARA; the tests that compare with JUCE's hosting start JUCE's plug-ins' ARA themselves. JUCE's version crashed if a plug-in's renderer was let go while still holding two or more clips; Kalibre never did that, and its copy doesn't crash there (0199 layer 7, piece 5c, step 8). Nothing changes in the sound or on screen.
+
 - For whoever works on Kalibre: Kalibre itself no longer carries JUCE's way of hosting plug-ins for the tests to compare with. The test program keeps it (JUCE's player in a plug-in's helper, its window, JUCE's plug-in windows), and Kalibre only knows whether it's there. Kalibre's render tool finds the Orchestration Helper's window again (it had looked for JUCE's kind since 17 December) (0199 layer 7, piece 5c, step 7). Nothing on screen or in the sound changes.
 
 ## 17 December 2026
