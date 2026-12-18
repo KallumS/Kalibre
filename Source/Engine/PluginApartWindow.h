@@ -59,8 +59,8 @@ public:
 };
 
 // Each system's own (PluginApartWindowMac.mm on the Mac; PluginApartWindow.cpp elsewhere).
-int64_t ownerOf (juce::ComponentPeer&);    // Kalibre's window, as the helper names it
-bool onShownSpace (juce::ComponentPeer&);  // the Mac: on the Space being shown (elsewhere, true)
+int64_t ownerOf (void* nativeView);    // Kalibre's window (its native view's), as the helper names it
+bool onShownSpace (void* nativeView);  // the Mac: on the Space being shown (elsewhere, true)
 #if KF_MAC
 void* makePanel();
 void* panelView (void* panel);

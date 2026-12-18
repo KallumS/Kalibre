@@ -650,7 +650,7 @@ public:
         // editor, and resized() records whatever size that is
         int w = p.editorWidth > 0 ? p.editorWidth : 860;
         int h = p.editorHeight > 0 ? p.editorHeight : 700;
-        addAndMakeVisible(view);
+        add (view);
         setResizable(true, true);
         ToolSession *s = p.session();
         int minW = s && s->minWidth() > 0 ? (int)s->minWidth() : 320;
@@ -658,9 +658,9 @@ public:
         setResizeLimits(kf::largest (320, minW), kf::largest (240, minH), 4096, 4096);
         setSize(w, h);
     }
-    void resized() override { view.setBounds(getLocalBounds()); }
+    void resized() override { view.setBounds (localBounds()); }
 
-    uikf::Carried<ImGuiView> view;   // Kalibre's own view (0197)
+    ImGuiView view;   // Kalibre's own view (0197)
 };
 
 DevicePanel* makeToolEditor (DeviceInstance& held, ToolProcessor& p) { return new Editor (held, p); }

@@ -155,6 +155,12 @@ View::View() = default;
 
 View::~View()
 {
+    if (! watchers.empty())
+    {
+        const auto told = watchers;   // a copy: one may stop watching
+        for (auto* w : told)
+            if (std::find (watchers.begin(), watchers.end(), w) != watchers.end()) w->viewBeingDeleted (*this);
+    }
     if (up != nullptr) up->remove (*this);
     for (auto* k : kids) k->up = nullptr;
 }
@@ -163,10 +169,27 @@ void View::setBounds (draw::Rect r)
 {
     if (r == box) return;
     const bool sized = r.w != box.w || r.h != box.h;
+    const bool moved = r.x != box.x || r.y != box.y;
     box = r;
     if (carrier != nullptr) carrier->placed();
     if (sized) resized();
     if (up != nullptr) up->childBoundsChanged (*this);
+    if (! watchers.empty())
+    {
+        const auto told = watchers;   // a copy: one may stop watching
+        for (auto* w : told)
+            if (std::find (watchers.begin(), watchers.end(), w) != watchers.end()) w->viewMovedOrResized (*this, moved, sized);
+    }
+}
+
+void View::addWatcher (Watcher* w)
+{
+    if (w != nullptr && std::find (watchers.begin(), watchers.end(), w) == watchers.end()) watchers.push_back (w);
+}
+
+void View::removeWatcher (Watcher* w)
+{
+    watchers.erase (std::remove (watchers.begin(), watchers.end(), w), watchers.end());
 }
 
 void View::setVisible (bool v)
@@ -183,8 +206,24 @@ void View::add (View& child, int index)
     if (child.up != nullptr) child.up->remove (child);
     child.up = this;
     if (index < 0 || index > (int) kids.size()) index = (int) kids.size();
+    // JUCE's rule: one that isn't always on top goes behind those that are.
+    if (! child.onTop)
+        while (index > 0 && kids[(size_t) index - 1]->onTop) --index;
     kids.insert (kids.begin() + index, &child);
     if (carrier != nullptr) carrier->childAdded (child, index);
+}
+
+void View::setAlwaysOnTop (bool on)
+{
+    if (on == onTop) return;
+    onTop = on;
+    // As JUCE's: brought to the front among its parent's children.
+    if (on && up != nullptr && up->kids.back() != this)
+    {
+        auto* parentView = up;
+        parentView->remove (*this);
+        parentView->add (*this);
+    }
 }
 
 void View::remove (View& child)

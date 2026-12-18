@@ -585,7 +585,7 @@ public:
     uikf::JuceChildren jucePart { *this };   // last: lets go of its JUCE controls first
 };
 
-class ContainerEditor : public DevicePanel, private kf::Timer, private ComponentListener
+class ContainerEditor : public DevicePanel, private kf::Timer, private kf::ui::View::Watcher
 {
 public:
     // `held` is the Container as the engine holds it (its DeviceInstance), `p` the Container itself.
@@ -593,8 +593,8 @@ public:
     {
         match.setClickingTogglesState (true);
         matchAttachment = std::make_unique<uikf::ButtonAttachment> (*proc.matchLoudness, match);
-        addAndMakeVisible (match.onScreen());
-        proc.onSlotsChanged = [sp = SafePointer<ContainerEditor> (this)] { if (sp) sp->rebuild(); };
+        addAndMakeVisible (match);
+        proc.onSlotsChanged = [this, alive = std::weak_ptr<bool> (alive)] { if (! alive.expired()) rebuild(); };
         setResizable (true, false);
         setSize (1000, 300);
         rebuild();
@@ -604,8 +604,16 @@ public:
     ~ContainerEditor() override
     {
         proc.onSlotsChanged = nullptr;
-        if (inner) inner->removeComponentListener (this);
-        editors::close (inner.getComponent());
+        letGoOfInner();
+    }
+
+    // The plug-in shown closed: told while it's still in its window (0186), then let go of.
+    void letGoOfInner()
+    {
+        if (inner == nullptr) return;
+        inner->removeWatcher (this);
+        auto* going = std::exchange (inner, nullptr);
+        editors::close (going);
     }
 
     // As big as the list beside the plug-in shown, at that plug-in's size (0118): asked
@@ -625,9 +633,9 @@ public:
     }
     bool fitting = false;
 
-    void componentMovedOrResized (Component& c, bool, bool wasResized) override
+    void viewMovedOrResized (kf::ui::View& v, bool, bool wasResized) override
     {
-        if (wasResized && &c == inner.getComponent() && ! placing) fitToInner();
+        if (wasResized && &v == inner && ! placing) fitToInner();
     }
     bool placing = false;
 
@@ -636,7 +644,7 @@ public:
         rows.clear();
         const int used = proc.firstEmpty();
         for (int i = 0; i < kf::smallest (ContainerProcessor::slotCount, used + 1); ++i)
-            addAndMakeVisible (rows.add (new uikf::Carried<SlotRow> (owner, proc, i, [this] (int k) { show (k); })));
+            addAndMakeVisible (*rows.add (new SlotRow (owner, proc, i, [this] (int k) { show (k); })));
         if (shown >= used || ! proc.slot (shown).plugin) shown = -1;
         if (shown < 0) for (int i = 0; i < used; ++i) if (proc.slot (i).plugin) { shown = i; break; }
         show (shown);
@@ -644,18 +652,16 @@ public:
 
     void show (int i)
     {
-        if (inner) inner->removeComponentListener (this);
-        editors::close (inner.getComponent());
-        inner = nullptr;
+        letGoOfInner();
         shown = i;
         if (i >= 0)
             if (auto* plug = proc.slot (i).plugin.get())
                 if (plug->hasEditor())
                 {
                     inner = editors::open (*plug);
-                    if (inner) { addAndMakeVisible (*inner); inner->addComponentListener (this); }
+                    if (inner) { addAndMakeVisible (*inner); inner->addWatcher (this); }
                 }
-        for (auto* r : rows) (*r)->name.setToggleState ((*r)->i == shown && inner != nullptr, dontSendNotification);
+        for (auto* r : rows) r->name.setToggleState (r->i == shown && inner != nullptr, dontSendNotification);
         fitToInner();
         repaint();
     }
@@ -667,27 +673,28 @@ public:
         if (now != reading) { reading = now; repaint(); }
     }
 
-    void paint (Graphics& g) override
+    void paint (kf::draw::Canvas& canvas) override
     {
+        Pen g (canvas);
         g.fillAll (juceColour (theme::sunken));
         g.setColour (juceColour (theme::textSecondary));
         g.setFont (theme::font (theme::smallPoints));
         g.drawText (reading.isNotEmpty() ? reading : String ("Plug-ins one after another; each on its band, the mid or the sides."),
                     readingArea, kf::draw::centredLeft, true);
         // Each column's name, centred over the first row's control.
-        if (! rows.isEmpty() && rows[0]->get().proc.slot (0).used())
+        if (! rows.isEmpty() && rows[0]->proc.slot (0).used())
         {
             g.setFont (theme::font (theme::smallPoints, true));
-            auto* carrier = rows[0];
-            const auto* row = &carrier->get();
+            const auto* row = rows[0];
+            const int rowX = uikf::boundsOf (*row).getX();
             auto put = [&] (const char* text, kf::draw::IntRect under, int j = kf::draw::centredBottom)
             {
-                const auto b = under.translated (carrier->getX(), 0);   // Kalibre's own rectangle, into JUCE's window below
-                g.drawText (text, Rectangle<int> (b.getCentreX() - 30, headArea.getY(), 60, headArea.getHeight()), j, false);
+                const auto b = under.translated (rowX, 0);   // the row's own rectangle, into the panel's
+                g.drawText (text, kf::draw::IntRect (b.getCentreX() - 30, headArea.getY(), 60, headArea.getHeight()), j, false);
             };
             put ("Low", row->low.getBounds());
             put ("High", row->high.getBounds());
-            g.drawText ("Band", uikf::toJuce (row->bandArea.translated (carrier->getX(), 0).withY (headArea.getY()).withHeight (headArea.getHeight())), kf::draw::bottomLeft, false);
+            g.drawText ("Band", row->bandArea.translated (rowX, 0).withY (headArea.getY()).withHeight (headArea.getHeight()), kf::draw::bottomLeft, false);
             put ("Volume", row->gain.getBounds());
             put ("Pan", row->pan.getBounds());
         }
@@ -703,13 +710,13 @@ public:
         readingArea = top;
         list.removeFromTop (4);
         headArea = list.removeFromTop (theme::px (16));
-        for (auto* row : rows) row->setBounds (list.removeFromTop (theme::px (30)));
+        for (auto* row : rows) row->setBounds (list.removeFromTop (theme::px (30)).toFloat());
         if (inner)
         {
             const ScopedValueSetter<bool> busy (placing, true);
             r.removeFromLeft (8);
             if (inner->isResizable()) inner->setBounds (r.withSize (inner->getWidth(), inner->getHeight()).constrainedWithin (r).withPosition (r.getTopLeft()));
-            else inner->setTopLeftPosition (r.getTopLeft());
+            else inner->setTopLeftPosition (r.getX(), r.getY());
         }
     }
 
@@ -717,11 +724,12 @@ public:
     DeviceInstance& owner;
     theme::HouseButton match { "Match Loudness", "Keep what comes out as loud as what goes in: short-term loudness (LUFS-S), K-weighted.", true };
     std::unique_ptr<uikf::ButtonAttachment> matchAttachment;
-    OwnedArray<uikf::Carried<SlotRow>> rows;   // Kalibre's own views (0197)
-    Component::SafePointer<DevicePanel> inner;
+    OwnedArray<SlotRow> rows;   // Kalibre's own views (0197)
+    DevicePanel* inner = nullptr;   // a child: the plug-in shown
     int shown = -1;
     String reading;
-    Rectangle<int> readingArea, headArea;
+    kf::draw::IntRect readingArea, headArea;
+    std::shared_ptr<bool> alive = std::make_shared<bool> (true);
 };
 } // namespace
 

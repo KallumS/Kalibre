@@ -6,7 +6,10 @@
 #include "KontaktLoad.h"
 #include "PluginApart.h"
 
-#include <juce_gui_extra/juce_gui_extra.h>   // NSViewComponent: a plug-in window JUCE holds (piece 6)
+#include "DevicePanel.h"
+#include "NativeChild.h"
+#include "UiJuce.h"
+#include "Window.h"
 
 #import <AppKit/AppKit.h>
 #include <functional>
@@ -85,7 +88,7 @@ NSView* innermostTakingFiles (NSView* v)
 }
 } // namespace
 
-bool dropFile (juce::Component& editor, const kf::File& file, juce::Point<float> where, kf::String& said)
+bool dropFile (DevicePanel& editor, const kf::File& file, juce::Point<float> where, kf::String& said)
 {
     // A plug-in apart (0192): its own view is in its helper, which drops it there, this same way.
     if (auto* apart = dynamic_cast<PluginApartEditor*> (&editor))
@@ -95,25 +98,31 @@ bool dropFile (juce::Component& editor, const kf::File& file, juce::Point<float>
         said = own (heard);
         return ok;
     }
-    auto* peer = editor.getPeer();
-    if (peer == nullptr) return false;
-    auto* root = (NSView*) peer->getNativeHandle();
-    if (root == nil || [root window] == nil) return false;
-
     // The plug-in's own view that takes files, inside this editor's (the window may be Kalibre's
     // main one, with other plug-ins' views in it); the point `where` across and down it.
-    NSView* own = nil;
-    std::function<void (juce::Component&)> find = [&] (juce::Component& comp)
+    // That's the native view in the panel (as JUCE's NSViewComponent was), the plug-in's views in it.
+    NSView* pluginsView = nil;
+    std::function<void (kf::ui::View&)> find = [&] (kf::ui::View& v)
     {
-        for (auto* ch : comp.getChildren())
+        for (auto* ch : v.children())
         {
-            if (own != nil) return;
-            if (auto* nv = dynamic_cast<juce::NSViewComponent*> (ch)) own = (NSView*) nv->getView();
+            if (pluginsView != nil) return;
+            if (auto* nc = dynamic_cast<kf::ui::NativeChild*> (ch); nc != nullptr && nc->handle() != nullptr) pluginsView = (__bridge NSView*) nc->handle();
             else find (*ch);
         }
     };
     find (editor);
-    NSView* target = innermostTakingFiles (own != nil ? own : root);
+    // Else the window it's in: Kalibre's own, or JUCE's where JUCE carries it (until step 5).
+    NSView* root = pluginsView;
+    if (root == nil)
+    {
+        if (auto* w = kf::ui::Window::holding (editor); w != nullptr && w->getSystem() != nullptr)
+            root = (__bridge NSView*) w->getSystem()->nativeParent();
+        else if (auto* carrier = uikf::componentOf (editor); carrier != nullptr && carrier->getPeer() != nullptr)
+            root = (__bridge NSView*) carrier->getPeer()->getNativeHandle();
+    }
+    if (root == nil || [root window] == nil) return false;
+    NSView* target = innermostTakingFiles (root);
     if (target == nil) { said = "no view in its window takes files"; return false; }
     const NSRect b = [target bounds];
     const NSPoint inTarget = NSMakePoint (b.origin.x + b.size.width * where.x,

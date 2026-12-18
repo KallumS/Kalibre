@@ -152,7 +152,11 @@ planned in eleven steps in 0199: step 1 (JUCE's windows gone), step 2
 (JUCE's menus gone; the menu bar on Windows and Linux Kalibre's own,
 `kf::ui::MenuBar`) and step 3 (JUCE's file panels gone; Kalibre's own
 drawn one on Linux without kdialog or zenity, `kf::ui::FileBrowser`)
-done on 18 December;
+done on 18 December, and step 4 (every device's window a
+view of Kalibre's own, `kal::DevicePanel`, its limits and corner
+`kf::ui::BoundsConstrainer` and `ResizableCorner`, and the list of a
+device's controls on Kalibre's own tree, `kf::ui::TreeView`, each proved
+against JUCE's);
 the session record's "Left, in order" says what's next.
 Build 890's Mac menu bar held only the Kalibre menu (fixed, ee5b3ca; a
 fixed app of 890's code is in `../Kalibre-890-menus`, removed once the

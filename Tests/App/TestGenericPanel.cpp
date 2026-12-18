@@ -1,5 +1,5 @@
 // Kalibre's own list of a device's controls (editors::GenericPanel, 0199 layer 7, piece 5c,
-// step 5, part 4d) against JUCE's GenericAudioProcessorEditor on JUCE's view of the same
+// step 5, part 4d; its own controls and tree since piece 6, step 4b) against JUCE's GenericAudioProcessorEditor on JUCE's view of the same
 // device, whose rules it ports: the same size, the same rows, each with the same control
 // in the same place showing the same thing; each control used on both sets the parameter
 // the same, with the same gestures; and each shows a change made elsewhere. For a device
@@ -15,6 +15,8 @@
 #include "Plugin.h"
 #include "PluginManager.h"
 #include "PluginMenu.h"
+#include "Theme.h"
+#include "TreeView.h"
 
 #include <juce_audio_processors/juce_audio_processors.h>
 
@@ -71,10 +73,45 @@ void describe (Component& c, Component& root, std::vector<std::string>& out)
     for (auto* child : c.getChildren()) describe (*child, root, out);
 }
 
+// Kalibre's, its own controls (since 0199 layer 7, piece 6, step 4b), told in the same words.
+std::string at (const kf::ui::View& v, const kf::ui::View& root)
+{
+    int x = 0, y = 0;
+    for (auto* p = &v; p != nullptr && p != &root; p = p->parent()) { x += (int) p->bounds().x; y += (int) p->bounds().y; }
+    return " @" + std::to_string (x) + "," + std::to_string (y) + " " + std::to_string (v.getWidth()) + "x" + std::to_string (v.getHeight());
+}
+void describe (const kf::ui::View& v, const kf::ui::View& root, std::vector<std::string>& out)
+{
+    if (&v != &root && ! v.isVisible()) return;
+    if (auto* t = dynamic_cast<const kf::ui::TickBox*> (&v))
+        out.push_back ("on/off " + std::string (t->getToggleState() ? "on" : "off") + at (v, root));
+    else if (auto* b = dynamic_cast<const kf::ui::Button*> (&v))
+        out.push_back ("button '" + b->getButtonText().toStdString() + "' " + (b->getToggleState() ? "down" : "up")
+                       + " edges " + std::to_string (b->getConnectedEdgeFlags()) + at (v, root));
+    else if (auto* m = dynamic_cast<const kf::ui::ComboBox*> (&v))
+    {
+        std::string items;
+        for (int i = 0; i < m->getNumItems(); ++i) items += "|" + m->getItemText (i).toStdString();
+        out.push_back ("menu " + items + " chosen " + std::to_string (m->getSelectedItemIndex()) + at (v, root));
+        return;
+    }
+    else if (auto* sl = dynamic_cast<const kf::ui::Slider*> (&v))
+    {
+        out.push_back ("slider " + String (sl->getValue(), 6).toStdString() + " of " + String (sl->getMinimum()).toStdString() + ".."
+                       + String (sl->getMaximum()).toStdString() + " by " + String (sl->getInterval(), 8).toStdString()
+                       + " default " + String (sl->getDoubleClickReturnValue(), 6).toStdString() + at (v, root));
+        return;
+    }
+    else if (auto* l = dynamic_cast<const kf::ui::Label*> (&v))
+        out.push_back ("words '" + l->getText().toStdString() + "' placed " + std::to_string (l->getJustificationType()) + at (v, root));
+    for (auto* child : v.children()) describe (*child, root, out);
+}
+
 std::vector<std::string> describeNow (Component& panel)
 {
     std::vector<std::string> out { "size " + std::to_string (panel.getWidth()) + "x" + std::to_string (panel.getHeight()) };
-    describe (panel, panel, out);
+    if (auto* own = editors::panelOf (&panel)) describe (*own, *own, out);
+    else describe (panel, panel, out);
     return out;
 }
 
@@ -106,6 +143,89 @@ void each (Component& c, std::vector<T*>& out, bool top = true)
     if (auto* t = dynamic_cast<T*> (&c)) { out.push_back (t); return; }
     for (auto* child : c.getChildren()) each (*child, out, false);
 }
+template <typename T>
+void each (kf::ui::View& v, std::vector<T*>& out, bool top = true)
+{
+    if (! top && ! v.isVisible()) return;
+    if (auto* t = dynamic_cast<T*> (&v)) { out.push_back (t); return; }
+    for (auto* child : v.children()) each (*child, out, false);
+}
+
+// One of the controls, counted as JUCE's are: on/off boxes, then buttons, menus and sliders.
+struct Controls
+{
+    std::vector<ToggleButton*> toggles;
+    std::vector<TextButton*> buttons;
+    std::vector<ComboBox*> menus;
+    std::vector<Slider*> sliders;
+    std::vector<kf::ui::TickBox*> ownToggles;
+    std::vector<kf::ui::Button*> ownButtons;   // not tick boxes
+    std::vector<kf::ui::ComboBox*> ownMenus;
+    std::vector<kf::ui::Slider*> ownSliders;
+
+    explicit Controls (Component& panel)
+    {
+        if (auto* own = editors::panelOf (&panel))
+        {
+            each (*own, ownToggles);
+            std::vector<kf::ui::Button*> all;
+            each (*own, all);
+            for (auto* b : all) if (dynamic_cast<kf::ui::TickBox*> (b) == nullptr) ownButtons.push_back (b);
+            each (*own, ownMenus);
+            each (*own, ownSliders);
+        }
+        else
+        {
+            each (panel, toggles);
+            each (panel, buttons);
+            each (panel, menus);
+            each (panel, sliders);
+        }
+    }
+    int count() const
+    {
+        return (int) (toggles.size() + buttons.size() + menus.size() + sliders.size()
+                      + ownToggles.size() + ownButtons.size() + ownMenus.size() + ownSliders.size());
+    }
+    // The which'th used as the musician would: what kind it was.
+    std::string use (int i)
+    {
+        const auto n = [] (auto& a, auto& b) { return (int) (a.size() + b.size()); };
+        if (i < n (toggles, ownToggles))
+        {
+            if (! toggles.empty()) toggles[(size_t) i]->setToggleState (! toggles[(size_t) i]->getToggleState(), sendNotificationSync);
+            else ownToggles[(size_t) i]->setToggleState (! ownToggles[(size_t) i]->getToggleState(), true);
+            return "on/off";
+        }
+        if ((i -= n (toggles, ownToggles)) < n (buttons, ownButtons))
+        {
+            if (! buttons.empty()) buttons[(size_t) i]->setToggleState (true, sendNotificationSync);
+            else ownButtons[(size_t) i]->setToggleState (true, true);
+            return "button";
+        }
+        if ((i -= n (buttons, ownButtons)) < n (menus, ownMenus))
+        {
+            if (! menus.empty())
+            {
+                auto* m = menus[(size_t) i];
+                m->setSelectedItemIndex ((m->getSelectedItemIndex() + 1) % std::max (1, m->getNumItems()), sendNotificationSync);
+            }
+            else
+            {
+                auto* m = ownMenus[(size_t) i];
+                m->setSelectedItemIndex ((m->getSelectedItemIndex() + 1) % std::max (1, m->getNumItems()), kf::ui::ComboBox::Notify::sync);
+            }
+            return "menu";
+        }
+        if ((i -= n (menus, ownMenus)) < n (sliders, ownSliders))
+        {
+            if (! sliders.empty()) { auto* sl = sliders[(size_t) i]; sl->setValue (sl->getValue() < 0.5 ? 0.73 : 0.21, sendNotificationSync); }
+            else { auto* sl = ownSliders[(size_t) i]; sl->setValue (sl->getValue() < 0.5 ? 0.73 : 0.21, kf::ui::Slider::Notify::sync); }
+            return "slider";
+        }
+        return "nothing";
+    }
+};
 
 struct Compare
 {
@@ -141,7 +261,7 @@ void compare (DeviceInstance& d, juce::AudioProcessor& view, const std::string& 
     auto make = [&] (bool juces) -> std::unique_ptr<Component>
     {
         if (juces) return std::unique_ptr<Component> (new GenericAudioProcessorEditor (view));
-        return std::unique_ptr<Component> (new editors::GenericPanel (d));
+        return std::unique_ptr<Component> (editors::carry (new editors::GenericPanel (d)));   // a view of Kalibre's own, carried (an API move)
     };
     // Made taller: every row made and shown (a tree makes only the rows in sight).
     const int tall = 40 * ((int) params.size() + 8);
@@ -149,6 +269,14 @@ void compare (DeviceInstance& d, juce::AudioProcessor& view, const std::string& 
         auto theirs = make (true), mine = make (false);
         const auto opened = shown (*mine);
         c.same (shown (*theirs), opened, name + ", opened");
+        // KALIBRE_GENERIC_PICTURES=<folder>: both kept as pictures, to be looked at side by side.
+        if (auto folder = SystemStats::getEnvironmentVariable ("KALIBRE_GENERIC_PICTURES", {}); folder.isNotEmpty())
+            for (auto [panel, who] : { std::pair<Component*, const char*> { theirs.get(), "juce" }, { mine.get(), "kalibre" } })
+            {
+                auto f = File (folder).getChildFile (String (name).replaceCharacter (' ', '-').replaceCharacter ('\'', '-') + "-" + who + ".png");
+                f.deleteFile();
+                if (auto out = f.createOutputStream()) PNGImageFormat().writeImageToStream (panel->createComponentSnapshot (panel->getLocalBounds(), true, 2.0f), *out);
+            }
         // Rows were made: a control for each automatable parameter in sight, and its words.
         int automatable = 0;
         for (auto* p : params) automatable += p->isAutomatable() ? 1 : 0;
@@ -170,26 +298,8 @@ void compare (DeviceInstance& d, juce::AudioProcessor& view, const std::string& 
         settle (panel);
         Heard heard;
         for (auto* p : params) p->addListener (&heard);
-        std::vector<ToggleButton*> toggles; each (panel, toggles);
-        std::vector<TextButton*> buttons; each (panel, buttons);
-        std::vector<ComboBox*> menus; each (panel, menus);
-        std::vector<Slider*> sliders; each (panel, sliders);
-        std::string did = "nothing";
-        int i = which;
-        if (i < (int) toggles.size()) { toggles[(size_t) i]->setToggleState (! toggles[(size_t) i]->getToggleState(), sendNotificationSync); did = "on/off"; }
-        else if ((i -= (int) toggles.size()) < (int) buttons.size()) { buttons[(size_t) i]->setToggleState (true, sendNotificationSync); did = "button"; }
-        else if ((i -= (int) buttons.size()) < (int) menus.size())
-        {
-            auto* m = menus[(size_t) i];
-            m->setSelectedItemIndex ((m->getSelectedItemIndex() + 1) % std::max (1, m->getNumItems()), sendNotificationSync);
-            did = "menu";
-        }
-        else if ((i -= (int) menus.size()) < (int) sliders.size())
-        {
-            auto* s = sliders[(size_t) i];
-            s->setValue (s->getValue() < 0.5 ? 0.73 : 0.21, sendNotificationSync);
-            did = "slider";
-        }
+        Controls controls (panel);   // JUCE's or Kalibre's own (an API move, 0199 layer 7, piece 6)
+        const std::string did = controls.use (which);
         for (auto* p : params) p->removeListener (&heard);
         std::vector<std::string> out { did };
         for (auto& h : heard.log) out.push_back (h);
@@ -204,11 +314,7 @@ void compare (DeviceInstance& d, juce::AudioProcessor& view, const std::string& 
         auto theirs = make (true);
         theirs->setSize (theirs->getWidth(), tall);
         settle (*theirs);
-        std::vector<ToggleButton*> toggles; each (*theirs, toggles);
-        std::vector<TextButton*> buttons; each (*theirs, buttons);
-        std::vector<ComboBox*> menus; each (*theirs, menus);
-        std::vector<Slider*> sliders; each (*theirs, sliders);
-        controls = (int) (toggles.size() + buttons.size() + menus.size() + sliders.size());
+        controls = Controls (*theirs).count();
     }
     for (int which = 0; which <= controls; ++which)
         c.same (use (true, which), use (false, which), name + ", control " + std::to_string (which) + " used");
@@ -302,6 +408,16 @@ struct Grouped final : public kf::plugins::Plugin
     void processBlock (kf::audio::Buffer<float>&, kf::midi::Buffer&) override {}
 };
 
+// Both lists in Kalibre's look, as in the app (an API move, 0199 layer 7, piece 6, step 4b):
+// Kalibre's own controls take their sizes from Kalibre's look (its scroll bar, its tree's
+// indent), JUCE's from JUCE's default one, which in the app is the same look.
+struct InKalibresLook
+{
+    kal::theme::LookAndFeel look;
+    InKalibresLook() { LookAndFeel::setDefaultLookAndFeel (&look); }
+    ~InKalibresLook() { LookAndFeel::setDefaultLookAndFeel (nullptr); }
+};
+
 void compareDevice (std::unique_ptr<DeviceInstance> d, const std::string& name, Compare& c)
 {
     testing::Made m (std::move (d));
@@ -311,6 +427,7 @@ void compareDevice (std::unique_ptr<DeviceInstance> d, const std::string& name, 
 
 TEST ("stage 6 (0199, layer 7, piece 5c): Kalibre's own list of a device's controls gives JUCE's: every kind of parameter, groups in groups, its size, each control used and each change shown")
 {
+    InKalibresLook inLook;
     Compare c;
     compareDevice (std::make_unique<DeviceInstance> (std::make_unique<EveryKind>()), "every kind", c);
     compareDevice (std::make_unique<DeviceInstance> (std::make_unique<Grouped>()), "a plug-in's groups", c);
@@ -320,6 +437,7 @@ TEST ("stage 6 (0199, layer 7, piece 5c): Kalibre's own list of a device's contr
 
 TEST ("stage 6 (0199, layer 7, piece 5c): Kalibre's own list of controls gives JUCE's for every one of Kalibre's own devices")
 {
+    InKalibresLook inLook;
     Compare c;
     PluginManager pm;
     int devices = 0;

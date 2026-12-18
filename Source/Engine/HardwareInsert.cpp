@@ -173,14 +173,14 @@ public:
                     });
                 uikf::show (m, b);
             };
-            addAndMakeVisible (b->onScreen());
+            addAndMakeVisible (*b);
         }
-        addAndMakeVisible (pingButton.onScreen());
+        addAndMakeVisible (pingButton);
         pingButton.onClick = [this] { proc.ping(); startTimerHz (10); refresh(); };
         gain.setSliderStyle (theme::Slider::RotaryHorizontalVerticalDrag);
         gain.setTextBoxStyle (theme::Slider::TextBoxBelow, false, 64, 14);
         gainAttachment = std::make_unique<uikf::SliderAttachment> (*proc.param (HardwareInsert::InputGain), gain);
-        addAndMakeVisible (gain.onScreen());
+        addAndMakeVisible (gain);
         setResizable (true, false);
         setResizeLimits (260, 160, 2000, 1200);
         setSize (420, 220);
@@ -196,8 +196,9 @@ public:
         repaint();
     }
 
-    void paint (Graphics& g) override
+    void paint (kf::draw::Canvas& canvas) override
     {
+        Pen g (canvas);
         g.fillAll (juceColour (theme::sunken));
         g.setColour (juceColour (theme::text));
         g.setFont (theme::font());

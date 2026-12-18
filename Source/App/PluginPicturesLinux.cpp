@@ -90,6 +90,11 @@ Image grabIn (::Window window, Rectangle<int> area, int pointsWide)
 
 } // namespace
 
+Image grabNativeIn (void* window, juce::Rectangle<int> area, int windowWidth)
+{
+    return grabIn ((::Window) (pointer_sized_uint) window, area, windowWidth);
+}
+
 Image grabNative (Component& c)
 {
     auto* peer = c.getPeer();

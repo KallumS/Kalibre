@@ -45,7 +45,7 @@ class ScaleViewEditor : public DevicePanel
 public:
     ScaleViewEditor (DeviceInstance& held, ScaleViewDevice& d) : DevicePanel (held), panel (d)
     {
-        addAndMakeVisible (panel);
+        add (panel);
         setResizable (true, true);
         if (auto* c = getConstrainer())
         {
@@ -55,10 +55,10 @@ public:
         const auto [w, h] = d.getEditorSize();
         setSize (w, h);
     }
-    void resized() override { panel.setBounds (getLocalBounds()); }
+    void resized() override { panel.setBounds (localBounds()); }
 
 private:
-    uikf::Carried<ScaleViewPanel> panel;
+    ScaleViewPanel panel;
 };
 } // namespace
 } // namespace kal

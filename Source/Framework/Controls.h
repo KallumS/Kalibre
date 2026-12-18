@@ -155,6 +155,29 @@ public:
         return fileChooserHeaderHeightPlain (title, instructions, width);
     }
     static float fileChooserHeaderHeightPlain (const String& title, const String& instructions, float width);
+    // The corner a panel is resized by (kf::ui::ResizableCorner), JUCE's
+    // LookAndFeel_V2::drawCornerResizer by default: light and dark grey stripes.
+    virtual void drawCornerResizer (draw::Canvas& c, float w, float h, bool over, bool dragging)
+    {
+        drawCornerResizerPlain (c, w, h, over, dragging);
+    }
+    static void drawCornerResizerPlain (draw::Canvas&, float w, float h, bool over, bool dragging);
+    // A tree (TreeView.h), as JUCE's TreeView asked its LookAndFeel: how far a
+    // row's indented for each level (LookAndFeel_V3's 20), whether lines join
+    // the rows (V3's: no), its colours (V4's: all clear), and a group's open
+    // button, the pointer over it or not (V3's triangle, pointing down when open).
+    virtual int treeIndent() { return 20; }
+    virtual bool treeLinesDrawn() { return false; }
+    struct TreeColours
+    {
+        draw::Colour background { 0u }, selected { 0u }, lines { 0u }, odd { 0u }, even { 0u };
+    };
+    virtual TreeColours treeColours() { return {}; }
+    virtual void drawTreeOpenButton (draw::Canvas& c, draw::Rect area, draw::Colour background, bool open, bool over)
+    {
+        drawTreeOpenButtonPlain (c, area, background, open, over);
+    }
+    static void drawTreeOpenButtonPlain (draw::Canvas&, draw::Rect area, draw::Colour background, bool open, bool over);
 };
 void setLook (Look*);   // the app's; nullptr: plain
 Look* look();
@@ -203,6 +226,16 @@ public:
     bool isOver() const { return over; }
     bool isDown() const { return down || flashing; }
 
+    // The edges it shares with a button beside it, which a look may draw square
+    // (JUCE's setConnectedEdges, its flags).
+    enum ConnectedEdgeFlags { ConnectedOnLeft = 1, ConnectedOnRight = 2, ConnectedOnTop = 4, ConnectedOnBottom = 8 };
+    void setConnectedEdges (int flags) { if (connected != flags) { connected = flags; repaint(); } }
+    int getConnectedEdgeFlags() const noexcept { return connected; }
+    bool isConnectedOnLeft() const noexcept { return (connected & ConnectedOnLeft) != 0; }
+    bool isConnectedOnRight() const noexcept { return (connected & ConnectedOnRight) != 0; }
+    bool isConnectedOnTop() const noexcept { return (connected & ConnectedOnTop) != 0; }
+    bool isConnectedOnBottom() const noexcept { return (connected & ConnectedOnBottom) != 0; }
+
     // Its own colours, for the Look: when on (an armed track's), and a second
     // "on" filling its right half (armed for audio and MIDI).
     std::optional<draw::Colour> onFill, onFillRight;
@@ -241,6 +274,7 @@ private:
     bool on = false, clickToggles = false, over = false, down = false, flashing = false;
     int group = 0;
     std::shared_ptr<bool> alive;   // for what's posted (triggerClick, the flash)
+    int connected = 0;
 
     void clicked();   // toggled if it toggles, else sendClick
     void sendClick();

@@ -4,20 +4,18 @@
     (DevicePanel, 0199 layer 7, piece 5c, step 5), for the rack, its zoom and
     the windows.
 
-    In a window of Kalibre's own the window holds the plug-in's view straight,
-    a view the system embeds (kal::PluginWindow): no JUCE between. Anywhere
-    else (JUCE's windows with KALIBRE_JUCE_WINDOWS=on, a test's backdrop) this
-    puts the view in its own JUCE peer itself, over where it is, as JUCE's
-    NSViewComponent did. Its size is the plug-in's: the plug-in's own changes
-    reach it (and the window holding it follows), and a size it's given is
-    passed on within what the plug-in allows (its constrainer).
+    A view of Kalibre's own since piece 6, step 4: the view the system draws the
+    plug-in in (its NativeChild) is its child, filling it, put in whatever
+    window it's in by that window (a window of Kalibre's own, or JUCE's carrying
+    it, as uikf::JuceView places what the system draws). Its size is the
+    plug-in's: the plug-in's own changes reach it (and the window holding it
+    follows), and a size it's given is passed on within what the plug-in allows
+    (its constrainer).
 */
 #pragma once
 
 #include "DevicePanel.h"
 #include "Plugin.h"
-
-#include <juce_gui_basics/juce_gui_basics.h>
 
 #include <algorithm>
 #include <functional>
@@ -26,99 +24,66 @@
 namespace kal
 {
 
-class PluginViewEditor final : public DevicePanel, private juce::ComponentMovementWatcher,
-                               private juce::ComponentBoundsConstrainer
+class PluginViewEditor final : public DevicePanel, private kf::ui::BoundsConstrainer
 {
 public:
     PluginViewEditor (DeviceInstance& holder, std::unique_ptr<kf::plugins::PluginView> v)
-        : DevicePanel (holder), ComponentMovementWatcher (this), view (std::move (v))
+        : DevicePanel (holder), view (std::move (v))
     {
         setOpaque (true);
         setConstrainer (this);
         setResizable (view->resizable(), false);
+        add (view->area());
         setSize (std::max (1, view->width()), std::max (1, view->height()));
         view->onResized = [this] (int w, int h)
         {
-            const juce::ScopedValueSetter<bool> told (fromPlugin, true);
+            const bool was = fromPlugin;
+            fromPlugin = true;
             setSize (std::max (1, w), std::max (1, h));
+            fromPlugin = was;
         };
-        setVisible (true);
     }
 
-    ~PluginViewEditor() override
+    ~PluginViewEditor() override { closing(); }
+
+    // The plug-in told its window's gone, while its view is still where it was (0186); then the view.
+    void closing() override
     {
+        if (view == nullptr) return;
         view->onResized = nullptr;
-        view.reset();   // the plug-in told its window's gone, while its view is still where it was (0186); then the view
+        view.reset();
     }
 
     kf::plugins::PluginView& pluginView() { return *view; }
 
-    // Held straight by a window of Kalibre's own (PluginWindow): it's placed there, not by this.
-    void holdStraight (bool straight)
+    void paint (kf::draw::Canvas& c) override
     {
-        if (straight == straightIn) return;
-        if (straight && placedInPeer) view->area().hostIn (nullptr, {}, false);
-        placedInPeer = false;
-        straightIn = straight;
-        view->area().setPixelsPerPoint (0);
-        if (! straight) place();
+        c.setColour (kf::draw::Colour (view != nullptr ? view->background() : 0xff000000u));
+        c.fillAll();
     }
-    bool heldStraight() const { return straightIn; }
-    // Where its view is on the screen: told by the window holding it straight, else its own place.
-    std::function<juce::Rectangle<int>()> whereHeld;
-    juce::Rectangle<int> viewOnScreen() const
-    {
-        if (straightIn && whereHeld) return whereHeld();
-        return getScreenBounds();
-    }
-
-    void paint (juce::Graphics& g) override { g.fillAll (juce::Colour (view->background())); }
     void resized() override
     {
+        if (view == nullptr) return;
         if (! fromPlugin) view->resize (getWidth(), getHeight());
-        place();
+        view->area().setBounds (localBounds());
     }
     void setScaleFactor (float s) override
     {
-        if (! view->setScale (s)) DevicePanel::setScaleFactor (s);
+        if (view == nullptr || ! view->setScale (s)) DevicePanel::setScaleFactor (s);
     }
-    void mouseWheelMove (const juce::MouseEvent&, const juce::MouseWheelDetails& w) override { view->wheel (w.deltaY); }
-    void focusGained (FocusChangeType) override { view->focus (true); }
-    void focusLost (FocusChangeType) override { view->focus (false); }
+    void mouseWheel (const kf::ui::Mouse&, const kf::ui::Wheel& w) override { if (view != nullptr) view->wheel (w.deltaY); }
+    void focusGained() override { if (view != nullptr) view->focus (true); }
+    void focusLost() override { if (view != nullptr) view->focus (false); }
 
 private:
     std::unique_ptr<kf::plugins::PluginView> view;
-    bool fromPlugin = false, straightIn = false, placedInPeer = false;
+    bool fromPlugin = false;
 
-    void checkBounds (juce::Rectangle<int>& bounds, const juce::Rectangle<int>&, const juce::Rectangle<int>&, bool, bool, bool, bool) override
+    void checkBounds (kf::draw::IntRect& bounds, const kf::draw::IntRect&, const kf::draw::IntRect&, bool, bool, bool, bool) override
     {
         int w = bounds.getWidth(), h = bounds.getHeight();
-        view->allowed (w, h);
+        if (view != nullptr) view->allowed (w, h);
         if (w != bounds.getWidth() || h != bounds.getHeight()) bounds.setSize (w, h);
-    }
-
-    using ComponentMovementWatcher::componentMovedOrResized;
-    void componentMovedOrResized (bool, bool) override { place(); }
-    void componentPeerChanged() override { place(); }
-    using ComponentMovementWatcher::componentVisibilityChanged;
-    void componentVisibilityChanged() override { place(); }
-
-    // In its own peer, over where it is (unless a window of Kalibre's own holds it).
-    void place()
-    {
-        if (straightIn || view == nullptr) return;
-        auto& a = view->area();
-        auto* peer = getPeer();
-        if (peer == nullptr)
-        {
-            if (placedInPeer) a.hostIn (nullptr, {}, false);
-            placedInPeer = false;
-            return;
-        }
-        const auto r = peer->getComponent().getLocalArea (this, getLocalBounds());
-        a.setPixelsPerPoint ((float) peer->getPlatformScaleFactor());
-        a.hostIn (peer->getNativeHandle(), { (float) r.getX(), (float) r.getY(), (float) r.getWidth(), (float) r.getHeight() }, isShowing());
-        placedInPeer = true;
     }
 };
 

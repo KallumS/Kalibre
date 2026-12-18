@@ -58,12 +58,28 @@ AudioBuffer<float> hit (AudioProcessor& d, std::vector<std::pair<int, int>> note
     return buf;
 }
 
-std::vector<DragAndDropTarget*> tilesOf (Component& ed)
+// The pads' tiles: the panel's children that take drops (Kalibre's own views since 0199 layer 7,
+// piece 6, step 4, where they were JUCE's components carrying them: an API move).
+std::vector<kf::ui::View*> tilesOf (kf::ui::View& ed)
 {
-    std::vector<DragAndDropTarget*> out;
-    for (auto* ch : ed.getChildren()) if (auto* t = dynamic_cast<DragAndDropTarget*> (ch)) out.push_back (t);
+    std::vector<kf::ui::View*> out;
+    for (auto* ch : ed.children()) if (dynamic_cast<kf::ui::DropTarget*> (ch) != nullptr) out.push_back (ch);
     return out;
 }
+std::vector<kf::ui::View*> tilesOf (Component& ed)
+{
+    if (auto* p = editors::panelOf (&ed)) return tilesOf (*p);
+    return {};
+}
+// A drag from within Kalibre (the Sounds tab's, the browser's), as Kalibre's own windows hand it on.
+kf::ui::DragItem dragOf (const String& description, kf::draw::Point at = {})
+{
+    kf::ui::DragItem item;
+    item.description = kf::String (description.toStdString());
+    item.at = at;
+    return item;
+}
+Point<int> centreOf (const kf::ui::View* v) { return uikf::toJuce (v->bounds()).getCentre().roundToInt(); }
 
 // In a view of Kalibre's own (0197), its controls are its children there.
 theme::HouseButton* buttonNamed (kf::ui::View& in, const String& text)
@@ -290,16 +306,16 @@ TEST ("drum pads: its window shows sixteen pads, the lowest at the bottom left; 
         auto tiles = tilesOf (*ed);
         CHECK_EQ (tiles.size(), (size_t) 16);
         if (tiles.size() != 16) return;
-        auto* first = dynamic_cast<Component*> (tiles[0]);
-        auto* last = dynamic_cast<Component*> (tiles[15]);
-        CHECK (first->getY() > last->getY() && first->getX() < last->getX());   // 36 at the bottom left, 51 at the top right
+        auto* first = tiles[0];
+        auto* last = tiles[15];
+        CHECK ((first->bounds().y > last->bounds().y && first->bounds().x < last->bounds().x));   // 36 at the bottom left, 51 at the top right
 
         // A sound from the Sounds tab dropped on the snare (the third pad shown: 38).
         const auto steps = c.history.size();
         const auto snare = flat ("Dropped Snare", 0.2, 0.3f);
-        DragAndDropTarget::SourceDetails drop (var ("file:" + snare.getFullPathName()), nullptr, {});
-        CHECK (tiles[2]->isInterestedInDragSource (drop));
-        tiles[2]->itemDropped (drop);
+        const auto drop = dragOf ("file:" + snare.getFullPathName());
+        CHECK (dynamic_cast<kf::ui::DropTarget*> (tiles[2])->interestedInDrag (drop));
+        dynamic_cast<kf::ui::DropTarget*> (tiles[2])->dropped (drop);
         CHECK_EQ (String (d->kit().pads[38].sample), snare.getFullPathName());
         CHECK (d->padSounds (38));
         CHECK_EQ (c.history.size(), steps + 1);
@@ -308,12 +324,12 @@ TEST ("drum pads: its window shows sixteen pads, the lowest at the bottom left; 
         // The top sixteen: the last pad shown is 127; three sounds from the Finder fill it and those above it, as far as there are pads.
         d->setView (200);
         CHECK_EQ (d->kit().view, 112);
-        auto* fd = dynamic_cast<FileDragAndDropTarget*> (tiles[13]);
+        auto* fd = dynamic_cast<kf::ui::FileDropTarget*> (tiles[13]);
         CHECK (fd != nullptr);
         if (! fd) return;
-        StringArray three { flat ("a", 0.1, 0.1f).getFullPathName(), flat ("b", 0.1, 0.1f).getFullPathName(), flat ("c", 0.1, 0.1f).getFullPathName(),
-                            flat ("d", 0.1, 0.1f).getFullPathName() };
-        fd->filesDropped (three, 0, 0);
+        std::vector<kf::String> three;
+        for (const char* n : { "a", "b", "c", "d" }) three.emplace_back (flat (n, 0.1, 0.1f).getFullPathName().toStdString());
+        fd->filesDropped (three, {});
         CHECK (String (d->kit().pads[125].sample).endsWith ("a.wav"));
         CHECK (String (d->kit().pads[127].sample).endsWith ("c.wav"));
         CHECK_EQ (c.history.size(), steps + 2);
@@ -327,7 +343,7 @@ TEST ("drum pads: its window shows sixteen pads, the lowest at the bottom left; 
         // M and S on a tile: one undo step each.
         d->setView (36);
         ed->resized();
-        auto* m = buttonNamed (*dynamic_cast<Component*> (tiles[0]), "M");
+        auto* m = buttonNamed (*tiles[0], "M");
         CHECK (m != nullptr);
         if (m) { m->triggerClick(); MessageManager::getInstance()->runDispatchLoopUntil (20); }
         CHECK (d->kit().pads[36].mute);
@@ -411,7 +427,7 @@ TEST ("drum pads: a sound dragged from the browser onto its window in the rack p
             if (target && tiles.size() == 16)
             {
                 const auto snare = flat ("Window Snare", 0.1, 0.3f);
-                const auto at = dynamic_cast<Component*> (tiles[2])->getBounds().getCentre();   // pad 38
+                const auto at = centreOf (tiles[2]);   // pad 38
                 DragAndDropTarget::SourceDetails drop (var ("file:" + snare.getFullPathName()), nullptr, at);
                 CHECK (target->isInterestedInDragSource (drop));
                 target->itemDropped (drop);
@@ -434,7 +450,7 @@ TEST ("drum pads: a sound dragged from the browser onto its window in the rack p
         CHECK (d != nullptr);
         // On the Mac the window sits in a native view: it's found through the plug-in, and the
         // point through the clip that shows it, as the panel will turn it back.
-        DragAndDropTarget* panel = nullptr;
+        DragAndDropTarget* panel = nullptr;   // the rack's panel, carried for JUCE's drags
         PluginClip* clip = nullptr;
         std::function<void (Component&)> walk = [&] (Component& comp)
         {
@@ -445,7 +461,7 @@ TEST ("drum pads: a sound dragged from the browser onto its window in the rack p
             for (auto* ch : comp.getChildren()) walk (*ch);
         };
         walk (rack);
-        auto* ed = d != nullptr ? testing::activeWindow (*engine.deviceInstance (dev)) : nullptr;
+        DevicePanel* ed = d != nullptr ? engine.deviceInstance (dev)->getActiveEditor() : nullptr;
         CHECK (panel != nullptr);
         CHECK (clip != nullptr);
         CHECK (ed != nullptr);
@@ -456,7 +472,7 @@ TEST ("drum pads: a sound dragged from the browser onto its window in the rack p
             if (tiles.size() == 16)
             {
                 // The kick's pad: its centre in the window's units, placed in the clip (toContent backwards), then in the panel.
-                const auto c = dynamic_cast<Component*> (tiles[0])->getBounds().getCentre().toFloat();
+                const auto c = centreOf (tiles[0]).toFloat();
                 const auto o = clip->toContent ({ 0.0f, 0.0f });
                 const float scale = 1.0f / jmax (1.0e-6f, clip->toContent ({ 1.0f, 0.0f }).x - o.x);
                 const auto inClip = (c - o) * scale;

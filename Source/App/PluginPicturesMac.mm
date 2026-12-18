@@ -76,17 +76,21 @@ juce::Image grabIn (NSView* view, NSRect inView)
 }
 } // namespace
 
+juce::Image grabNativeIn (void* window, juce::Rectangle<int> a, int windowWidth)
+{
+    auto* view = (NSView*) window;
+    if (view == nil) return {};
+    // Where it is in the view (counting from the top left), in points.
+    const double ratio = windowWidth > 0 ? [view bounds].size.width / (double) windowWidth : 1.0;
+    return grabIn (view, NSMakeRect (a.getX() * ratio, a.getY() * ratio, a.getWidth() * ratio, a.getHeight() * ratio));
+}
+
 juce::Image grabNative (juce::Component& c)
 {
     auto* peer = c.getPeer();
     if (peer == nullptr || ! c.isShowing()) return {};
-    auto* view = (NSView*) peer->getNativeHandle();
-    if (view == nil) return {};
-    // Where `c` is in the view (JUCE's views count from the top left), in points.
     auto& top = peer->getComponent();
-    const double ratio = top.getWidth() > 0 ? [view bounds].size.width / (double) top.getWidth() : 1.0;
-    const auto a = top.getLocalArea (&c, c.getLocalBounds());
-    return grabIn (view, NSMakeRect (a.getX() * ratio, a.getY() * ratio, a.getWidth() * ratio, a.getHeight() * ratio));
+    return grabNativeIn (peer->getNativeHandle(), top.getLocalArea (&c, c.getLocalBounds()), top.getWidth());
 }
 
 juce::Image grabNativeView (void* handle)

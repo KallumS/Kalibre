@@ -4,19 +4,17 @@
 namespace kal
 {
 
-// JUCE's AudioProcessorEditor (JUCE 9.0.5, AGPLv3), step for step: its initialise().
 DevicePanel::DevicePanel (DeviceInstance& d) : device (d)
 {
     attachConstrainer (&defaultConstrainer);
-    resizeListener = std::make_unique<Listener> (*this);
-    addComponentListener (resizeListener.get());
+    addWatcher (&watch);
 }
 
 DevicePanel::~DevicePanel()
 {
-    // What JUCE's editor asked its host to do (editorBeingDeleted): no longer the device's.
     device.panelGone (this);
-    removeComponentListener (resizeListener.get());
+    removeWatcher (&watch);
+    if (resizableCorner != nullptr) remove (*resizableCorner);
 }
 
 void DevicePanel::setResizable (bool allowHostToResize, bool useBottomRightCornerResizer)
@@ -26,13 +24,13 @@ void DevicePanel::setResizable (bool allowHostToResize, bool useBottomRightCorne
     if (useBottomRightCornerResizer != hasResizableCorner)
     {
         if (useBottomRightCornerResizer) attachResizableCornerComponent();
-        else resizableCorner = nullptr;
+        else { remove (*resizableCorner); resizableCorner = nullptr; }
     }
 }
 
 void DevicePanel::setResizeLimits (int newMinimumWidth, int newMinimumHeight, int newMaximumWidth, int newMaximumHeight) noexcept
 {
-    // With a constrainer of its own set, these have no effect (JUCE asserts).
+    // One of its own: these are ignored (JUCE asserts).
     if (constrainer != nullptr && constrainer != &defaultConstrainer) return;
     resizableByHost = (newMinimumWidth != newMaximumWidth || newMinimumHeight != newMaximumHeight);
     defaultConstrainer.setSizeLimits (newMinimumWidth, newMinimumHeight, newMaximumWidth, newMaximumHeight);
@@ -41,7 +39,7 @@ void DevicePanel::setResizeLimits (int newMinimumWidth, int newMinimumHeight, in
     setBoundsConstrained (getBounds());
 }
 
-void DevicePanel::setConstrainer (juce::ComponentBoundsConstrainer* newConstrainer)
+void DevicePanel::setConstrainer (kf::ui::BoundsConstrainer* newConstrainer)
 {
     if (constrainer != newConstrainer)
     {
@@ -53,24 +51,26 @@ void DevicePanel::setConstrainer (juce::ComponentBoundsConstrainer* newConstrain
     }
 }
 
-void DevicePanel::attachConstrainer (juce::ComponentBoundsConstrainer* newConstrainer)
+void DevicePanel::attachConstrainer (kf::ui::BoundsConstrainer* newConstrainer)
 {
     if (constrainer != newConstrainer)
     {
         constrainer = newConstrainer;
-        updatePeer();
+        if (onLimitsChanged) onLimitsChanged (constrainer);
     }
 }
 
 void DevicePanel::attachResizableCornerComponent()
 {
-    resizableCorner = std::make_unique<juce::ResizableCornerComponent> (this, constrainer);
-    Component::addChildComponent (resizableCorner.get());
+    if (resizableCorner != nullptr) remove (*resizableCorner);
+    resizableCorner = std::make_unique<kf::ui::ResizableCorner> (this, constrainer);
+    resizableCorner->setVisible (false);   // JUCE's addChildComponent
+    add (*resizableCorner);
     resizableCorner->setAlwaysOnTop (true);
     editorResized (true);
 }
 
-void DevicePanel::setBoundsConstrained (juce::Rectangle<int> newBounds)
+void DevicePanel::setBoundsConstrained (kf::draw::IntRect newBounds)
 {
     if (constrainer == nullptr)
     {
@@ -78,36 +78,28 @@ void DevicePanel::setBoundsConstrained (juce::Rectangle<int> newBounds)
         return;
     }
     auto currentBounds = getBounds();
-    constrainer->setBoundsForComponent (this, newBounds,
-                                        newBounds.getY() != currentBounds.getY() && newBounds.getBottom() == currentBounds.getBottom(),
-                                        newBounds.getX() != currentBounds.getX() && newBounds.getRight() == currentBounds.getRight(),
-                                        newBounds.getY() == currentBounds.getY() && newBounds.getBottom() != currentBounds.getBottom(),
-                                        newBounds.getX() == currentBounds.getX() && newBounds.getRight() != currentBounds.getRight());
+    constrainer->setBoundsForView (*this, newBounds,
+                                   newBounds.getY() != currentBounds.getY() && newBounds.getBottom() == currentBounds.getBottom(),
+                                   newBounds.getX() != currentBounds.getX() && newBounds.getRight() == currentBounds.getRight(),
+                                   newBounds.getY() == currentBounds.getY() && newBounds.getBottom() != currentBounds.getBottom(),
+                                   newBounds.getX() == currentBounds.getX() && newBounds.getRight() != currentBounds.getRight());
 }
 
 void DevicePanel::editorResized (bool wasResized)
 {
     if (! wasResized) return;
-    bool resizerHidden = false;
-    if (auto* peer = getPeer()) resizerHidden = peer->isFullScreen() || peer->isKioskMode();
+    // JUCE hid it when its window was full screen; a panel is never its own window here.
     if (resizableCorner != nullptr)
     {
-        resizableCorner->setVisible (! resizerHidden);
+        resizableCorner->setVisible (true);
         const int resizerSize = 18;
-        resizableCorner->setBounds (getWidth() - resizerSize, getHeight() - resizerSize, resizerSize, resizerSize);
+        resizableCorner->setBounds ((float) (getWidth() - resizerSize), (float) (getHeight() - resizerSize), (float) resizerSize, (float) resizerSize);
     }
-}
-
-void DevicePanel::updatePeer()
-{
-    if (isOnDesktop())
-        if (auto* peer = getPeer()) peer->setConstrainer (constrainer);
 }
 
 void DevicePanel::setScaleFactor (float newScale)
 {
-    hostScaleTransform = juce::AffineTransform::scale (newScale);
-    setTransform (hostScaleTransform);
+    hostScale = newScale;
     editorResized (true);
 }
 

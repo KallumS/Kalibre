@@ -47,10 +47,11 @@ std::string chainOf (NSView* v)
     return s;
 }
 
-struct Probe : juce::Component
+// A view of Kalibre's own, as the panel it's put on is since 0199 layer 7, piece 6 (an API move).
+struct Probe : kf::ui::View
 {
     int painted = 0;
-    void paint (Graphics& g) override { ++painted; g.fillAll (Colours::red); }
+    void paint (kf::draw::Canvas& g) override { ++painted; g.setColour (kf::draw::Colour (0xffff0000)); g.fillAll(); }
 };
 
 DeviceRack* findRack (kf::ui::View& v)
@@ -104,14 +105,15 @@ TEST ("UAT 16 December: in Kalibre's own main window a plug-in's window in the r
 
         // A probe over the plug-in's window: is anything of it drawn?
         Probe probe;
-        editor->addAndMakeVisible (probe);
+        editor->add (probe);
         probe.setBounds (0, 0, 24, 24);
         probe.repaint();
         for (int i = 0; i < 20 && probe.painted == 0; ++i) MessageManager::getInstance()->runDispatchLoopUntil (50);
         CHECK (probe.painted > 0);
         if (probe.painted == 0)   // what hides it, from the plug-in's view to the window
-            if (auto* peer = editor->getPeer()) std::printf ("%s", chainOf ((__bridge NSView*) peer->getNativeHandle()).c_str());
-        editor->removeChildComponent (&probe);
+            if (auto* carrier = uikf::componentOf (*editor); carrier != nullptr && carrier->getPeer() != nullptr)
+                std::printf ("%s", chainOf ((__bridge NSView*) carrier->getPeer()->getNativeHandle()).c_str());
+        editor->remove (probe);
         window.setVisible (false);
     }
     LookAndFeel::setDefaultLookAndFeel (nullptr);

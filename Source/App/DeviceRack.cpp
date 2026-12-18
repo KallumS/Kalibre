@@ -86,9 +86,10 @@ public:
 };
 
 //==============================================================================
-// Kalibre's own view (0197 layer 2): its buttons its own children; the plug-in's
-// window JUCE's part (a PluginClip in a uikf::Foreign) until stage 6.
-class RackPanel : public kf::ui::View, public kf::ui::DropTarget, private ComponentListener
+// Kalibre's own view (0197 layer 2): its buttons its own children; the device's
+// window (a view of Kalibre's own since 0199 layer 7, piece 6) shown in JUCE's part
+// (a PluginClip in a uikf::Foreign, carrying it) until piece 6's step 5.
+class RackPanel : public kf::ui::View, public kf::ui::DropTarget, private kf::ui::View::Watcher
 {
 public:
     RackPanel (Controller& ctrl, Id dev, DeviceRack& r) : c (ctrl), id (dev), rack (r)
@@ -146,31 +147,36 @@ public:
     // Something dragged over the device's window (a sound from the browser onto Kalibre
     // Sampler, or a Drums pad): handed to the window, at its own point (0116). On the Mac
     // the window is in a native view of its own (0058) that Kalibre's drags never reach.
-    // The window is JUCE's until stage 6, so it's handed JUCE's drag: the words, the
-    // JUCE part the drag came from (if any), the point in the window's own units
-    // (where the clip shows it, placed and scaled).
-    DragAndDropTarget* editorTarget() const { return editor ? dynamic_cast<DragAndDropTarget*> (editor.get()) : nullptr; }
-    DragAndDropTarget::SourceDetails forEditor (const kf::ui::DragItem& d) const
+    // The point in the window's own units (where the clip shows it, placed and scaled).
+    kf::ui::DropTarget* editorTarget() const { return editor ? dynamic_cast<kf::ui::DropTarget*> (editor.get()) : nullptr; }
+    kf::ui::DragItem forEditor (const kf::ui::DragItem& d) const
     {
         const auto inClip = kf::draw::Point (d.at.x - clipPart.bounds().x, d.at.y - clipPart.bounds().y);
-        const auto at = clip.toContent (uikf::toJuce (inClip)).roundToInt();   // JUCE's drop, for a plug-in's JUCE window
-        return DragAndDropTarget::SourceDetails (var (toJuce (d.description)), d.source != nullptr ? uikf::componentOf (*d.source) : nullptr, at);
+        const auto at = clip.toContent (uikf::toJuce (inClip)).roundToInt();   // as JUCE's drop was, in whole points
+        auto item = d;
+        item.at = { (float) at.x, (float) at.y };
+        return item;
     }
     bool interestedInDrag (const kf::ui::DragItem& d) override
     {
         auto* t = editorTarget();
-        return t != nullptr && t->isInterestedInDragSource (forEditor (d));
+        return t != nullptr && t->interestedInDrag (forEditor (d));
     }
-    void dragEnter (const kf::ui::DragItem& d) override { if (auto* t = editorTarget()) t->itemDragEnter (forEditor (d)); }
-    void dragMove (const kf::ui::DragItem& d) override { if (auto* t = editorTarget()) t->itemDragMove (forEditor (d)); }
-    void dragExit (const kf::ui::DragItem& d) override { if (auto* t = editorTarget()) t->itemDragExit (forEditor (d)); }
-    void dropped (const kf::ui::DragItem& d) override { if (auto* t = editorTarget()) t->itemDropped (forEditor (d)); }
+    void dragEnter (const kf::ui::DragItem& d) override { if (auto* t = editorTarget()) t->dragEnter (forEditor (d)); }
+    void dragMove (const kf::ui::DragItem& d) override { if (auto* t = editorTarget()) t->dragMove (forEditor (d)); }
+    void dragExit (const kf::ui::DragItem& d) override { if (auto* t = editorTarget()) t->dragExit (forEditor (d)); }
+    void dropped (const kf::ui::DragItem& d) override { if (auto* t = editorTarget()) t->dropped (forEditor (d)); }
 
     Device* device() { return c.project.device (id); }
 
     void dropEditor()
     {
-        if (editor) editor->removeComponentListener (this);
+        if (editor)
+        {
+            editor->removeWatcher (this);
+            editor->closing();   // the plug-in told while its window's still in the rack (0186)
+        }
+        carrier.reset();
         editor.reset();
         editorFor = nullptr;
         natural = {};
@@ -236,10 +242,11 @@ public:
             dropEditor();
             editorFor = inst;
             editor.reset (editors::open (*inst));
-            natural = uikf::toKfInt (editor->getBounds().withZeroOrigin());   // the plug-in's JUCE window says
+            natural = editor->getBounds().withZeroOrigin();   // the device's window says
             fittedBox = {};
-            holder.addAndMakeVisible (*editor);
-            editor->addComponentListener (this);
+            carrier = uikf::carrierFor (*editor);   // JUCE's drags reach a panel that takes them
+            holder.addAndMakeVisible (*carrier);
+            editor->addWatcher (this);
             rack.relayout();
         }
     }
@@ -315,20 +322,18 @@ public:
         if (editor->isResizable() && ! ownSize)
         {
             const float s = kf::smallest ((float) box.getWidth() / (float) natural.getWidth(), (float) box.getHeight() / (float) natural.getHeight());
-            // Asked of the plug-in's JUCE window, in JUCE's rectangles.
-            juce::Rectangle<int> want (0, 0, kf::largest (1, kf::roundToInt ((float) natural.getWidth() * s)), kf::largest (1, kf::roundToInt ((float) natural.getHeight() * s)));
+            kf::draw::IntRect want (0, 0, kf::largest (1, kf::roundToInt ((float) natural.getWidth() * s)), kf::largest (1, kf::roundToInt ((float) natural.getHeight() * s)));
             if (ours) want = { 0, 0, kf::smallest (natural.getWidth(), box.getWidth() - rack.sideWidth()), kf::smallest (box.getHeight(), natural.getHeight()) };
             // The family's ReaImGui tools scroll what they show: the panel's whole
             // height, and their usual width (the UAT: Good Idea a 400 x 300 box,
             // New Idea and Insert out of reach, 0133).
             if (ours && d->plugin.identifier.rfind ("tool:", 0) == 0)
                 want = { 0, 0, kf::smallest (kf::largest (natural.getWidth(), 860), box.getWidth() - rack.sideWidth()), box.getHeight() };
-            if (auto* k = editor->getConstrainer())
-                k->checkBounds (want, editor->getBounds(), juce::Rectangle<int> (0, 0, 100000, 100000), false, false, true, true);
+            editors::checkSize (*editor, want);
             editor->setBounds (want);
-            size = uikf::toKfInt (editor->getBounds().withZeroOrigin());   // what it took: some keep to sizes of their own
+            size = editor->getBounds().withZeroOrigin();   // what it took: some keep to sizes of their own
         }
-        else if (uikf::toKfInt (editor->getBounds().withZeroOrigin()) != natural) editor->setBounds (uikf::toJuce (natural));
+        else if (editor->getBounds().withZeroOrigin() != natural) editor->setBounds (natural);
        #if KF_WINDOWS
         // Windows can't shrink another program's window as the Mac does (0129): a VST3 that
         // can draw itself smaller is asked to, as Windows hosts do; one that can't is clipped.
@@ -340,7 +345,7 @@ public:
                 askedScale = s;
                 editor->setScaleFactor (s);
             }
-            size = uikf::toKfInt (editor->getBounds().withZeroOrigin());
+            size = editor->getBounds().withZeroOrigin();
         }
        #endif
         laying = false;
@@ -581,6 +586,7 @@ public:
     PluginClip clip;
     uikf::Foreign clipPart { clip };   // the clip in the panel: placed and shown as a view
     editors::Owned editor;
+    std::unique_ptr<uikf::JuceView> carrier;   // the device's window in the holder, until step 5
     DeviceInstance* editorFor = nullptr;   // the device whose window it shows
     kf::draw::IntRect natural;   // the size the plug-in's window asks for
     kf::draw::IntRect body;      // where it's shown, under the header
@@ -596,10 +602,10 @@ public:
 
     // The plug-in resized its own window (a bigger view, a panel opened, its
     // corner dragged): that's its size now, shown smaller if it must be.
-    void componentMovedOrResized (Component& comp, bool, bool wasResized) override
+    void viewMovedOrResized (kf::ui::View& v, bool, bool wasResized) override
     {
-        if (laying || ! wasResized || &comp != editor.get()) return;
-        natural = uikf::toKfInt (editor->getBounds().withZeroOrigin());
+        if (laying || ! wasResized || &v != editor.get()) return;
+        natural = editor->getBounds().withZeroOrigin();
         // Asked to draw itself smaller (Windows): its own size is this at full size.
         if (askedScale < 0.999f)
             natural = natural.withSize (kf::roundToInt ((float) natural.getWidth() / askedScale), kf::roundToInt ((float) natural.getHeight() / askedScale));
@@ -1145,7 +1151,7 @@ void DeviceRack::photograph (Id device)
         if (alive.expired()) return;
         auto found = safe->windows.find (device);
         if (found == safe->windows.end()) return;
-        auto* content = found->second->getContentComponent();
+        auto* content = found->second->panel();
         // A plug-in apart: its helper's picture, as Kalibre can't read another program's window (0192).
         auto* apart = dynamic_cast<PluginApartEditor*> (content);
         const auto img = apart != nullptr ? apart->picture() : content != nullptr ? pictures::grab (*content) : Image();

@@ -1174,6 +1174,12 @@ void LookAndFeel::drawLabel (kf::draw::Canvas& c, const kf::ui::Label& l)
 // A list's ground and outline, the theme's (read when drawn: themes change them).
 kf::draw::Colour LookAndFeel::listBackground() { return kf::draw::Colour (sunken.getARGB()); }
 kf::draw::Colour LookAndFeel::listOutline() { return kf::draw::Colour (rule.getARGB()); }
+kf::ui::Look::TreeColours LookAndFeel::treeColours()
+{
+    auto of = [this] (int id) { return kf::draw::Colour (findColour (id).getARGB()); };
+    return { of (TreeView::backgroundColourId), of (TreeView::selectedItemBackgroundColourId), of (TreeView::linesColourId),
+             of (TreeView::oddItemsColourId), of (TreeView::evenItemsColourId) };
+}
 
 // Kalibre's own text box (0197 layer 5), drawn as JUCE's TextEditor was in this look.
 void LookAndFeel::drawTextBoxBackground (kf::draw::Canvas& c, const kf::ui::TextBox& b)

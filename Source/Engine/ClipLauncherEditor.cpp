@@ -321,15 +321,15 @@ public:
     // `held` is the launcher as the engine holds it (its DeviceInstance), `p` the launcher itself.
     ClipLauncherEditor (DeviceInstance& held, ClipLauncherProcessor& p) : DevicePanel (held), view (p)
     {
-        addAndMakeVisible (view);
+        add (view);
         setResizable (true, false);
         // Eight by eight, each clip two lines high: its name and its length.
         setSize (theme::px (34) + 8 * theme::px (96) + theme::px (16),
                  theme::px (16) + theme::px (34) + theme::px (26) + 8 * theme::px (36));
     }
-    void resized() override { view.setBounds (getLocalBounds()); }
+    void resized() override { view.setBounds (localBounds()); }
 
-    uikf::Carried<ClipLauncherView> view;   // Kalibre's own view (0197)
+    ClipLauncherView view;   // Kalibre's own view (0197)
 };
 } // namespace
 

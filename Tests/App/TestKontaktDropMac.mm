@@ -7,6 +7,8 @@
 #include "BuiltinInstruments.h"
 #include "OwnProcessor.h"
 #include "KontaktLoad.h"
+#include "Editors.h"
+#include "NativeChild.h"
 
 #import <AppKit/AppKit.h>
 
@@ -38,14 +40,15 @@ using namespace kal;
 
 namespace
 {
-// A plug-in's editor as JUCE hosts a VST3's: the plug-in's views in a native view of the editor's.
-struct NativeEditor : AudioProcessorEditor
+// A plug-in's window as Kalibre hosts a VST3's: the plug-in's views in a native view of the
+// panel's (kf::ui::NativeChild, where JUCE's editor had an NSViewComponent, 0199 layer 7, piece 6).
+struct NativeEditor : DevicePanel
 {
-    NSViewComponent holder;
+    kf::ui::NativeChild holder;
     KalibreTestNiView* ni = nil;
     KalibreTestQtView* qt = nil;
 
-    NativeEditor (AudioProcessor& p, int w, int h) : AudioProcessorEditor (p)
+    NativeEditor (DeviceInstance& d, int w, int h) : DevicePanel (d)
     {
         NSView* own = [[NSView alloc] initWithFrame: NSMakeRect (0, 0, w, h)];
         // Kontakt sizes its own views however big the window around them is, 0×0 too.
@@ -55,11 +58,12 @@ struct NativeEditor : AudioProcessorEditor
         [qt registerForDraggedTypes: @[ NSPasteboardTypeFileURL, NSPasteboardTypeString ]];
         [ni addSubview: qt];
         [own addSubview: ni];
-        holder.setView ((__bridge void*) own);
-        addAndMakeVisible (holder);
+        [(__bridge NSView*) holder.handle() addSubview: own];
+        add (holder);
         setSize (w, h);
     }
-    void resized() override { holder.setBounds (getLocalBounds()); }
+    ~NativeEditor() override { remove (holder); }
+    void resized() override { holder.setBounds (localBounds()); }
 };
 } // namespace
 
@@ -69,22 +73,23 @@ TEST ("patches: a Kontakt .nki is dropped on Kontakt's own view, not Kalibre's, 
     const File nki ("/Volumes/Music/Strings/Test Strings.nki");   // only its path is handed on
     for (const int size : { 400, 0 })   // Build 489: Kontakt's hidden window was 0×0
     {
-        NativeEditor editor (processor, size, size == 0 ? 0 : 300);
+        auto* editor = new NativeEditor (processor.device(), size, size == 0 ? 0 : 300);
+        std::unique_ptr<juce::Component> carried (editors::carry (editor));   // carried by JUCE's window, as the rack's are until step 5
         juce::Component window;
         window.setSize (size, size == 0 ? 0 : 300);
-        window.addAndMakeVisible (editor);
+        window.addAndMakeVisible (*carried);
         window.addToDesktop (ComponentPeer::windowIsTemporary | ComponentPeer::windowIgnoresKeyPresses);
         window.setTopLeftPosition (-30000, -30000);
         window.setVisible (true);
         MessageManager::getInstance()->runDispatchLoopUntil (50);
 
         kf::String said;
-        CHECK (kontakt::dropFile (editor, nki, { 0.75f, 0.5f }, said));
-        CHECK (editor.qt.got != nil && String::fromUTF8 ([editor.qt.got UTF8String]) == nki.getFullPathName());
-        CHECK_EQ (editor.ni.entered, 0);
+        CHECK (kontakt::dropFile (*editor, nki, { 0.75f, 0.5f }, said));
+        CHECK (editor->qt.got != nil && String::fromUTF8 ([editor->qt.got UTF8String]) == nki.getFullPathName());
+        CHECK_EQ (editor->ni.entered, 0);
         CHECK (said.contains ("KalibreTestQtView"));
         // Across and down Kontakt's view, wherever the window is.
-        CHECK (std::abs (editor.qt.at.x - 300.0) < 1.0 && std::abs (editor.qt.at.y - 150.0) < 1.0);
-        window.removeChildComponent (&editor);
+        CHECK (std::abs (editor->qt.at.x - 300.0) < 1.0 && std::abs (editor->qt.at.y - 150.0) < 1.0);
+        window.removeChildComponent (carried.get());
     }
 }

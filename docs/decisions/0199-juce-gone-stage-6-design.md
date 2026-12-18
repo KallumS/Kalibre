@@ -1172,6 +1172,69 @@ switch, as the window's and the audio files' do.
   were dark grey on the dark panel), and the window has Kalibre's frame so
   it can be moved. `FilePanels::flagsFor` keeps JUCE's numbers, now
   `FileBrowser`'s. The folder is read when shown, not on a thread.
+- Piece 6, step 4, split in two (18 December): **4a**, every device's
+  window a view of Kalibre's own, with `GenericPanel`'s JUCE list held as
+  one JUCE part inside it for now; **4b**, `GenericPanel` on Kalibre's own
+  controls, held to JUCE's as now.
+- Piece 6, step 4a (18 December): `kal::DevicePanel` is a
+  `kf::ui::View`, its limits, corner and the host's scale ported from
+  JUCE's `AudioProcessorEditor` (`kf::ui::BoundsConstrainer` and
+  `kf::ui::ResizableCorner`, JUCE's `ComponentBoundsConstrainer` and
+  `ResizableCornerComponent`; docs/framework/resizing.md), and every
+  built-in device's window with it (the synth, sampler, Trombolese, Drums,
+  Drum Pads, Container, Multiband, Stereo Split, X/Y Morph, Scale View,
+  the JSFX, the hardware insert, the clip launcher, Instant Virtual
+  Instrument, the Lua and gfx tools, the Note Splitter, and a plug-in's
+  own, `PluginViewEditor`). The plug-in windows hold the panel straight;
+  the rack, a plug-in apart's helper and the tests carry it in JUCE
+  (`editors::Carrier`, a drop carrier, so a dragged sound still reaches the
+  sampler and the pads) until step 5. Added to every view, each proved
+  against JUCE's (`Tests/App/TestResizing.cpp`): a child kept on top
+  (`setAlwaysOnTop`), a view watched as it moves and goes
+  (`View::Watcher`), the diagonal resize pointer. A panel watched, not
+  owned, is `kf::WeakReference<DevicePanel>` (JUCE's `SafePointer`).
+  Kontakt's hidden window for the .nki drop is a window of Kalibre's own,
+  never given the keys; the drop finds the plug-in's native view in the
+  panel (`kf::ui::NativeChild`, where it looked for JUCE's
+  `NSViewComponent`), its test moved with it. Found by the generic list's
+  test, which failed first: a JUCE part in a view JUCE carries took its
+  place only once moved (empty); now at once. The panel parity test, the
+  generic list's and the hosting tests changed for the API move only (a
+  device's panel read through its own calls, carried for the tests by
+  `editors::carry`). Left as JUCE's was, for step 5: the host's scale is
+  kept (`DevicePanel::scale()`, compared with JUCE's transform) but not yet
+  drawn smaller (JUCE drew the panel scaled; used only for a plug-in that
+  can't scale itself, on Windows' rack, in the offline effects strip and a
+  helper's window, where the plug-in's own view was clipped either way);
+  the offline effects strip takes a plug-in's view out before closing it,
+  as before; the Drums' rows take a sound dragged onto them in a window of
+  Kalibre's own, not through the rack's panel, as before.
+  Its run of the 312 tests it touched, each alone: four failed on the
+  API move (a test finding the panel inside its carrier, the container's
+  inner panel through `editors::panelOf`, which now sees the rack's carrier
+  too) and one on a real change, "own LV2 (0199, layer 4): the plug-in
+  deleted with its window open…": the plug-in deleting its open panel
+  (0056) left JUCE's carrier standing, where the panel had been JUCE's
+  component itself; the carrier now goes with its panel. The fifth, "questions:
+  plug-ins in the rack step aside too…", is one of this Mac's known ones.
+  The resize corner's new test failed first on a drag by fractions (JUCE
+  rounds the whole move, Kalibre's cut it short); fixed from it.
+- Piece 6, step 4b (18 December): `GenericPanel` on Kalibre's own tree
+  (`kf::ui::TreeView`, JUCE's `TreeView` ported; docs/framework/tree-view.md)
+  and controls (`TickBox`, `Button` with JUCE's connected edges,
+  `ComboBox`, `Slider`, `Label`), the look's tree from Kalibre's look.
+  Held to JUCE's as before, both now in Kalibre's look as in the app (an
+  API move: Kalibre's controls take their sizes from Kalibre's look, JUCE's
+  from JUCE's default one, which in the test program wasn't Kalibre's): 0
+  differences for the device with every kind of parameter, a plug-in's
+  groups and all 34 of Kalibre's own devices; the tree alone held to JUCE's
+  over 130 steps (`Tests/App/TestTreeView.cpp`). Not ported, as Kalibre
+  never uses them: more than one row chosen, dragging rows, keeping which
+  are open, lines between rows. Seen side by side
+  (`KALIBRE_GENERIC_PICTURES`): the same, but the words a little larger
+  than JUCE's (Kalibre's label font is JUCE's 15 points without JUCE's
+  default metrics) and a long value not squeezed into its box: for step 5,
+  which measures and draws text as JUCE does.
 - Build 897's rerun (16 December): the Mac's buffer sizes were the same
   both ways this time (the extra lines said Kalibre reads 16 to 4096 where
   the device says 15 to 4096, as JUCE); the no-denormals test was already

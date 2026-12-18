@@ -15,6 +15,7 @@ struct Watch
 {
     std::function<std::optional<SwipeArea>()> place;   // where it is now, asked each time
     std::function<bool (juce::Component&)> holds;       // whether a JUCE part on screen is in it
+    std::function<bool (const kf::ui::View&)> holdsView;   // whether a view of Kalibre's own on screen is
     std::function<bool (float)> moved;
     std::shared_ptr<void> native;
 };
@@ -56,7 +57,7 @@ std::optional<SwipeArea> swipeAreaOf (juce::Component& c)
 static std::shared_ptr<void> watchArea (std::function<std::optional<SwipeArea>()> place, std::function<bool (juce::Component&)> holds,
                                         std::function<bool (float)> moved)
 {
-    auto* w = new Watch { place, std::move (holds), moved, watchNativeSwipes (place, moved) };
+    auto* w = new Watch { place, std::move (holds), {}, moved, watchNativeSwipes (place, moved) };
     watches().push_back (w);
     return std::shared_ptr<void> (w, [] (void* p)
     {
@@ -96,7 +97,15 @@ std::shared_ptr<void> watchSidewaysSwipes (kf::ui::View& area, std::function<boo
         if (auto* comp = uikf::componentOf (area)) return comp->isShowing() && (comp == &over || comp->isParentOf (&over));
         return kf::ui::Window::holding (area) != nullptr && area.isShowing() && heldIn (area, over);
     };
-    return watchArea (place, holds, std::move (moved));
+    auto made = watchArea (place, holds, std::move (moved));
+    static_cast<Watch*> (made.get())->holdsView = [&area] (const kf::ui::View& over)
+    {
+        if (! area.isShowing() || ! over.isShowing()) return false;
+        for (auto* v = &over; v != nullptr; v = v->parent())
+            if (v == &area) return true;
+        return false;
+    };
+    return made;
 }
 
 bool swipedOver (juce::Component& over, float px)
@@ -106,4 +115,24 @@ bool swipedOver (juce::Component& over, float px)
 }
 
 bool swipeWatched (juce::Component& over) { return watching (over) != nullptr; }
+
+namespace
+{
+Watch* watchingView (const kf::ui::View& over)
+{
+    // Carried by JUCE: the JUCE part's watch; else a view's whose area holds it.
+    if (auto* comp = uikf::componentOf (over)) return watching (*comp);
+    for (auto* w : watches())
+        if (w->holdsView && w->holdsView (over)) return w;
+    return nullptr;
+}
+} // namespace
+
+bool swipedOver (const kf::ui::View& over, float px)
+{
+    auto* w = watchingView (over);
+    return w != nullptr && w->moved && w->moved (px);
+}
+
+bool swipeWatched (const kf::ui::View& over) { return watchingView (over) != nullptr; }
 } // namespace kal

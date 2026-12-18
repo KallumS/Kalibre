@@ -16,15 +16,15 @@
 
 namespace kal::apartwindow
 {
-int64_t ownerOf (juce::ComponentPeer& peer)
+int64_t ownerOf (void* native)
 {
-    auto* view = (NSView*) peer.getNativeHandle();
+    auto* view = (NSView*) native;
     return view != nil && [view window] != nil ? (int64_t) [[view window] windowNumber] : 0;
 }
 
-bool onShownSpace (juce::ComponentPeer& peer)
+bool onShownSpace (void* native)
 {
-    auto* view = (NSView*) peer.getNativeHandle();
+    auto* view = (NSView*) native;
     return view != nil && [view window] != nil && [[view window] isOnActiveSpace];
 }
 

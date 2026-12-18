@@ -660,27 +660,28 @@ private:
     Image picture;
 };
 
-class JsfxEditor : public DevicePanel, public DragAndDropTarget
+class JsfxEditor : public DevicePanel, public kf::ui::DropTarget
 {
 public:
     // A sound dragged from the browser's Sounds tab arrives as a dropped file,
     // as one from the Finder does (Transient Shuffler's samples, 0094).
-    bool isInterestedInDragSource (const SourceDetails& d) override
+    bool interestedInDrag (const kf::ui::DragItem& d) override
     {
-        return view != nullptr && d.description.toString().startsWith ("file:");
+        return view != nullptr && d.description.startsWith ("file:");
     }
 
-    void itemDropped (const SourceDetails& d) override
+    void dropped (const kf::ui::DragItem& d) override
     {
         if (! view) return;
-        const auto p = d.localPosition - view->getPosition();   // under the slider panel, when there is one
+        // Under the slider panel, when there is one: where the JSFX's own drawing (JUCE's, until step 9) is.
+        const Point<int> p (kf::roundToInt (d.at.x - viewPart->bounds().x), kf::roundToInt (d.at.y - viewPart->bounds().y));
         // During Kalibre's own drag the mouse belongs to where it started, so the
         // window hasn't followed it: told where it was let go first, so a JSFX that
         // puts a file where it lands (Transient Shuffler's rows) puts it there.
         const MouseEvent moved (Desktop::getInstance().getMainMouseSource(), p.toFloat(), ModifierKeys(), MouseInputSource::defaultPressure,
                                 0.0f, 0.0f, 0.0f, 0.0f, view.get(), view.get(), Time::getCurrentTime(), p.toFloat(), Time::getCurrentTime(), 0, false);
         static_cast<MouseListener&> (*view).mouseMove (moved);
-        static_cast<FileDragAndDropTarget&> (*view).filesDropped ({ d.description.toString().fromFirstOccurrenceOf ("file:", false, false) }, p.x, p.y);
+        static_cast<FileDragAndDropTarget&> (*view).filesDropped ({ toJuce (d.description.fromFirstOccurrenceOf ("file:", false, false)) }, p.x, p.y);
     }
 
     // `held` is the JSFX as the engine holds it (its DeviceInstance), `p` the JSFX itself.
@@ -690,9 +691,9 @@ public:
         uint32_t dim[2] { (uint32_t) s.minWidth, (uint32_t) s.minHeight };
         if (p.loadError().isEmpty())
         {
-            sliders = std::make_unique<uikf::Carried<SliderPanel>> (p);
-            if ((*sliders)->count() > 0) addAndMakeVisible (*sliders);
-            (*sliders)->onFolded = [this]
+            sliders = std::make_unique<SliderPanel> (p);
+            if (sliders->count() > 0) addAndMakeVisible (*sliders);
+            sliders->onFolded = [this]
             {
                 const int drawing = drawingHeight;   // kept: the limits may resize the window first
                 setResizeLimits (proc.specification().minWidth, proc.specification().minHeight + panelHeight(), 4096, 4096);
@@ -700,7 +701,9 @@ public:
             };
             view = std::make_unique<ThemedGraphicsView>();
             view->setEffect (p.effect());
-            addAndMakeVisible (*view);
+            view->setVisible (true);
+            viewPart = std::make_unique<uikf::Foreign> (*view);   // ysfx's drawing, JUCE's until step 9
+            addAndMakeVisible (*viewPart);
             ysfx_get_gfx_dim (p.effect(), dim);
         }
         else
@@ -708,7 +711,7 @@ public:
             message.setText (toJuce (p.loadError()), dontSendNotification);
             message.setJustificationType (kf::draw::centred);
             message.setColour (theme::Label::textColourId, theme::text);
-            addAndMakeVisible (message.onScreen());
+            addAndMakeVisible (message);
         }
         const int top = panelHeight();
         const int w = p.editorWidth > 0 ? p.editorWidth : (int) kf::largest<uint32_t> (dim[0], (uint32_t) s.minWidth);
@@ -718,28 +721,35 @@ public:
         setResizeLimits (s.minWidth, s.minHeight + top, 4096, 4096);
         setSize (w, h);
     }
+    ~JsfxEditor() override { if (viewPart != nullptr) remove (*viewPart); }
 
-    void paint (Graphics& g) override { g.fillAll (juceColour (theme::deviceColour (kf::draw::Colour (proc.specification().background)))); }
+    void paint (kf::draw::Canvas& c) override
+    {
+        c.setColour (theme::deviceColour (kf::draw::Colour (proc.specification().background)));
+        c.fillAll();
+    }
     // Another theme (0132): the words in it.
-    void lookAndFeelChanged() override { message.setColour (theme::Label::textColourId, theme::text); }
+    void themeChanged() override { message.setColour (theme::Label::textColourId, theme::text); }
     void resized() override
     {
         auto r = getLocalBounds();
-        if (sliders && (*sliders)->count() > 0) sliders->setBounds (r.removeFromTop (panelHeight()));
-        if (view) view->setBounds (r);
+        if (sliders && sliders->count() > 0) sliders->setBounds (r.removeFromTop (panelHeight()).toFloat());
+        if (viewPart) viewPart->setBounds (r.toFloat());
         drawingHeight = r.getHeight();
         message.setBounds (getLocalBounds().reduced (24));
     }
 
-    int panelHeight() const { return sliders ? (*sliders)->idealHeight() : 0; }
+    int panelHeight() const { return sliders ? sliders->idealHeight() : 0; }
 
 private:
     JsfxProcessor& proc;
-    std::unique_ptr<uikf::Carried<SliderPanel>> sliders;   // Kalibre's own view (0197)
+    std::unique_ptr<SliderPanel> sliders;   // Kalibre's own view (0197)
     std::unique_ptr<YsfxGraphicsView> view;
+    std::unique_ptr<uikf::Foreign> viewPart;   // goes before the view it holds
     int drawingHeight = 0;   // the JSFX's own window, under the sliders
     theme::Label message;
 };
+
 
 // Its panel, for every JSFX (its device asks for it by kind).
 const bool jsfxPanel = (DeviceInstance::setPanel<JsfxProcessor> ([] (DeviceInstance& held, JsfxProcessor& p) -> DevicePanel* { return new JsfxEditor (held, p); }), true);

@@ -32,7 +32,21 @@ inline const bool juceEditorsKnown = []
     auto& o = otherWindows();
     o.is = [] (const juce::Component& c) { return dynamic_cast<const juce::AudioProcessorEditor*> (&c) != nullptr; };
     o.isResizable = [] (const juce::Component& c) { return static_cast<const juce::AudioProcessorEditor&> (c).isResizable(); };
-    o.constrainer = [] (juce::Component& c) { return static_cast<juce::AudioProcessorEditor&> (c).getConstrainer(); };
+    o.limits = [] (juce::Component& c) -> std::optional<Limits>
+    {
+        auto* k = static_cast<juce::AudioProcessorEditor&> (c).getConstrainer();
+        if (k == nullptr) return std::nullopt;
+        return Limits { k->getMinimumWidth(), k->getMinimumHeight(), k->getMaximumWidth(), k->getMaximumHeight(), k->getFixedAspectRatio() };
+    };
+    o.check = [] (juce::Component& c, kf::draw::IntRect& want)
+    {
+        if (auto* k = static_cast<juce::AudioProcessorEditor&> (c).getConstrainer())
+        {
+            juce::Rectangle<int> r (want.x, want.y, want.w, want.h);
+            k->checkBounds (r, c.getBounds(), juce::Rectangle<int> (0, 0, 100000, 100000), false, false, true, true);
+            want = { r.getX(), r.getY(), r.getWidth(), r.getHeight() };
+        }
+    };
     o.setScaleFactor = [] (juce::Component& c, float s) { static_cast<juce::AudioProcessorEditor&> (c).setScaleFactor (s); };
     o.close = [] (juce::Component* c) { close (static_cast<juce::AudioProcessorEditor*> (c)); };
     return true;

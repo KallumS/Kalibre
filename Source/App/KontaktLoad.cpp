@@ -4,6 +4,7 @@
 #include "Controller.h"
 #include "Players.h"
 #include "Editors.h"
+#include "SettingsWindow.h"
 
 using namespace juce;
 
@@ -33,18 +34,22 @@ void setState (DeviceInstance& p, const std::string& bytes)
 // when Kontakt has no window at all. Its view may be closed by others: the rack, opening Kontakt's
 // window for the new track, closes any other first, as a plug-in has one at a time. So it's
 // watched, not owned: Build 473 crashed closing a view the rack had closed already (0187).
-struct HiddenWindow : Component
+// Its holder, as big as Kontakt's view: Kontakt 8 says how big only once its view is open.
+struct HiddenHolder final : kf::ui::View, kf::ui::View::Watcher
 {
-    Component::SafePointer<DevicePanel> editor;
-    // As big as Kontakt's view: Kontakt 8 says how big only once its view is open.
-    void childBoundsChanged (Component* child) override
-    {
-        if (child != nullptr && child == editor.getComponent()) setSize (child->getWidth(), child->getHeight());
-    }
-    ~HiddenWindow() override
+    std::function<void (int, int)> follow;
+    void viewMovedOrResized (kf::ui::View& v, bool, bool wasResized) override { if (wasResized && follow) follow (v.getWidth(), v.getHeight()); }
+};
+struct HiddenWindow
+{
+    kf::WeakReference<DevicePanel> editor;
+    HiddenHolder* holder = nullptr;
+    std::unique_ptr<SettingsWindow> window;
+    ~HiddenWindow()
     {
         // Still ours: closed while it's still in its window, as VST3 asks (0186).
-        if (auto* e = editor.getComponent()) editors::close (e);
+        if (auto* e = editor.get()) { e->removeWatcher (holder); editors::close (e); }
+        window.reset();
     }
 };
 
@@ -82,7 +87,7 @@ private:
     std::string baseline, last;
     double began = 0, droppedAt = 0;
     int stable = 0, ticks = 0, drops = 0, shownAt = 0;
-    Component::SafePointer<DevicePanel> target;   // the window dropped on
+    kf::WeakReference<DevicePanel> target;   // the window dropped on
     enum class Phase { Wrap, Opening, Settling } phase = Phase::Wrap;
     std::unique_ptr<HiddenWindow> hidden;
     std::vector<kf::String> results;
@@ -124,12 +129,16 @@ private:
         auto* e = p->createEditorAndMakeActive();
         if (e == nullptr) return;
         hidden->editor = e;
-        hidden->setSize (e->getWidth(), e->getHeight());
-        hidden->addAndMakeVisible (*e);
-        hidden->setOpaque (true);
-        hidden->addToDesktop (ComponentPeer::windowIsTemporary | ComponentPeer::windowIgnoresKeyPresses);
-        hidden->setTopLeftPosition (-30000, -30000);
-        hidden->setVisible (true);
+        auto content = std::make_unique<HiddenHolder>();
+        hidden->holder = content.get();
+        content->add (*e);   // watched, not owned
+        e->addWatcher (content.get());
+        // A window of Kalibre's own, without a close button, never given the keys.
+        hidden->window = std::make_unique<SettingsWindow> ("Kontakt", std::move (content), e->getWidth(), e->getHeight(), 1, 1,
+                                                           SettingsWindow::Kind { false, false, false });
+        hidden->holder->follow = [w = hidden->window.get()] (int width, int height) { w->setSize (width, height); };
+        hidden->window->setTopLeftPosition ({ -30000, -30000 });
+        hidden->window->setVisible (true);
     }
 
     // Kontakt's window, there to drop on, given its time: nothing until then.
@@ -140,7 +149,7 @@ private:
         // None at all after a second (the rack hasn't one, its window isn't open): one of Kalibre's own.
         if (ed == nullptr && hidden == nullptr && ticks >= 10) { openHidden(); ed = p->getActiveEditor(); }
         if (ed == nullptr || ! ed->isShowing()) return nullptr;
-        if (ed != target.getComponent()) { target = ed; shownAt = ticks; }   // a new one: its view given time
+        if (ed != target.get()) { target = ed; shownAt = ticks; }   // a new one: its view given time
         return ticks - shownAt >= 20 ? ed : nullptr;
     }
 

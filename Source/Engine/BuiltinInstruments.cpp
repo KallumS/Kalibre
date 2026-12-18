@@ -216,26 +216,26 @@ class SynthEditor : public DevicePanel
 public:
     SynthEditor (DeviceInstance& held, KalibreSynth& p) : DevicePanel (held), knobs (p)
     {
-        addAndMakeVisible (knobs);
+        add (knobs);
         setResizable (true, false);
         setResizeLimits (360, 160, 3000, 1600);
         setSize (900, 260);
     }
-    void resized() override { knobs.setBounds (getLocalBounds()); }
+    void resized() override { knobs.setBounds (localBounds()); }
 
 private:
-    uikf::Carried<KnobPanel> knobs;   // Kalibre's own view (0197)
+    KnobPanel knobs;   // Kalibre's own view (0197)
 };
 
 class SamplerEditor : public DevicePanel,
-                      public FileDragAndDropTarget,
-                      public DragAndDropTarget,
+                      public kf::ui::FileDropTarget,
+                      public kf::ui::DropTarget,
                       private kf::Timer
 {
 public:
     SamplerEditor (DeviceInstance& held, KalibreSampler& p) : DevicePanel (held), proc (p), knobs (p)
     {
-        addAndMakeVisible (knobs);
+        add (knobs);
         // Keys, Slices, Granular along the top (0117): each shows its own knobs, and only those.
         const char* tips[] = { "Keys: the sample played across the keyboard from its Root Note, faster and higher up the keys.",
                                "Slices: the sample cut at its hits, a key each from the Root Note up: play a drum loop's hits from the keys.",
@@ -244,12 +244,12 @@ public:
         {
             auto* b = modes.add (new theme::HouseButton (modeNames[m], tips[m]));
             b->onClick = [this, m] { chooseMode (m); };
-            addAndMakeVisible (b->onScreen());
+            addAndMakeVisible (*b);
         }
-        knobs->shows = [this] (const kf::audio::RangedParameter& prm) { return showsKnob (prm.getParameterID()); };
+        knobs.shows = [this] (const kf::audio::RangedParameter& prm) { return showsKnob (prm.getParameterID()); };
         showMode();
-        addAndMakeVisible (loadButton.onScreen());
-        addAndMakeVisible (randomButton.onScreen());
+        addAndMakeVisible (loadButton);
+        addAndMakeVisible (randomButton);
         randomButton.onClick = [this]
         {
             kf::String said;
@@ -261,10 +261,10 @@ public:
         {
             chooser.open ({ kf::ui::FilePanel::Kind::open, "Choose a sample", own (proc.file().getParentDirectory()), "*.wav;*.aif;*.aiff;*.flac;*.mp3;*.ogg" }, [this] (const kf::ui::FilePanel::Chosen& fc)
             {
-                if (fc.getResult().existsAsFile()) loadFile (toJuce (fc.getResult()));
+                if (fc.getResult().existsAsFile()) loadFile (fc.getResult());
             });
         };
-        proc.onLoaded = [sp = SafePointer<SamplerEditor> (this)] { if (sp) sp->repaint(); };
+        proc.onLoaded = [this, alive = std::weak_ptr<bool> (alive)] { if (! alive.expired()) repaint(); };
         setResizable (true, false);
         setResizeLimits (360, 150, 3000, 1600);   // short, it lays itself out in one row of knobs (0133)
         setSize (1000, 300);
@@ -282,7 +282,7 @@ public:
         if (now != shown) { shown = now; slices = proc.mode() == KalibreSampler::PlayMode::Slices ? proc.slicePoints() : std::vector<int>(); showMode(); repaint(); }
         // The preview's line, while it plays.
         const float at = proc.auditionPosition();
-        if (at != previewShown) { previewShown = at; repaint (waveArea()); }
+        if (at != previewShown) { previewShown = at; repaint (waveArea().toFloat()); }
     }
 
     static constexpr const char* modeNames[3] { "Keys", "Slices", "Granular" };
@@ -312,12 +312,13 @@ public:
     {
         const int now = (int) proc.mode();
         for (int m = 0; m < 3; ++m) modes[m]->setToggleState (m == now, dontSendNotification);
-        if (now != modeShown) { modeShown = now; knobs->refresh(); }
+        if (now != modeShown) { modeShown = now; knobs.refresh(); }
     }
 
     // A click on the waveform plays the sample from there; another click cuts it off (0117).
-    void mouseDown (const MouseEvent& e) override
+    void mouseDown (const kf::ui::Mouse& m) override
     {
+        const uikf::Event e (m);
         const auto w = waveArea();
         if (! w.contains (e.getPosition()) || proc.sample().getNumSamples() == 0 || e.mods.isPopupMenu()) return;
         proc.audition ((float) (e.x - w.getX()) / (float) kf::largest (1, w.getWidth()));
@@ -338,8 +339,9 @@ public:
         repaint();
     }
 
-    void paint (Graphics& g) override
+    void paint (kf::draw::Canvas& canvas) override
     {
+        Pen g (canvas);
         g.fillAll (juceColour (theme::sunken));
         auto w = waveArea();
         g.setColour (juceColour (theme::roll));
@@ -349,7 +351,7 @@ public:
         if (data.getNumSamples() == 0)
         {
             g.setColour (juceColour (theme::textSecondary));
-            g.drawFittedText ("Drop a sample here, from the browser or " + String (ui::words().fileManager) + ", or click Load Sample or Random Sample.", w, kf::draw::centred, 2);
+            g.drawFittedText ("Drop a sample here, from the browser or " + kf::String (ui::words().fileManager) + ", or click Load Sample or Random Sample.", w, kf::draw::centred, 2);
             return;
         }
         const int n = data.getNumSamples();
@@ -375,8 +377,8 @@ public:
                 g.setColour (juceColour (theme::edge));
                 g.fillRect (x, (float) w.getY(), 1.0f, (float) w.getHeight());
                 g.setColour (juceColour (theme::textSecondary));
-                g.drawText (toJuce (kf::midi::Message::getMidiNoteName (kf::roundToInt (proc.value (KalibreSampler::Root)) + (int) k, true, true, notes::middleCOctave)),
-                            Rectangle<float> (x + 2.0f, (float) w.getBottom() - 16.0f, 40.0f, 14.0f), kf::draw::centredLeft, false);
+                g.drawText (kf::midi::Message::getMidiNoteName (kf::roundToInt (proc.value (KalibreSampler::Root)) + (int) k, true, true, notes::middleCOctave),
+                            kf::draw::Rect (x + 2.0f, (float) w.getBottom() - 16.0f, 40.0f, 14.0f), kf::draw::centredLeft, false);
             }
         if (how == KalibreSampler::PlayMode::Granular)
         {
@@ -389,16 +391,16 @@ public:
         // Where the preview is (clicked on the waveform), in the accent: it's playing.
         if (const float at = proc.auditionPosition(); at >= 0) mark (at, theme::accent);
         g.setColour (juceColour (theme::text));
-        const String modeName = how == KalibreSampler::PlayMode::Slices ? "Slices: " + String ((int) slices.size()) + ", a key each from the root"
-                              : how == KalibreSampler::PlayMode::Granular ? String ("Granular: the grains start at Position")
-                              : String ("Keys: across the keyboard from the root");
-        g.drawText (toJuce (proc.file().getFileName()) + "   " + modeName + "   (click to hear it from there)", w.reduced (6, 4), kf::draw::topLeft, true);
+        const kf::String modeName = how == KalibreSampler::PlayMode::Slices ? "Slices: " + kf::String ((int) slices.size()) + ", a key each from the root"
+                                  : how == KalibreSampler::PlayMode::Granular ? kf::String ("Granular: the grains start at Position")
+                                  : kf::String ("Keys: across the keyboard from the root");
+        g.drawText (proc.file().getFileName() + "   " + modeName + "   (click to hear it from there)", w.reduced (6, 4), kf::draw::topLeft, true);
     }
 
     // The top row: the modes on the left, Load Sample and Random Sample on the right;
     // the waveform under it, as wide as the panel.
-    Rectangle<int> topRow() const { return getLocalBounds().removeFromTop (waveHeight()).reduced (6).removeFromTop (theme::px (24)); }
-    Rectangle<int> waveArea() const
+    kf::draw::IntRect topRow() const { return getLocalBounds().removeFromTop (waveHeight()).reduced (6).removeFromTop (theme::px (24)); }
+    kf::draw::IntRect waveArea() const
     {
         return getLocalBounds().removeFromTop (waveHeight()).reduced (6).withTrimmedTop (theme::px (24) + 6);
     }
@@ -416,19 +418,19 @@ public:
         randomButton.setBounds (row.removeFromRight (randomButton.idealWidth (theme::smallControl)));
         row.removeFromRight (6);
         loadButton.setBounds (row.removeFromRight (loadButton.idealWidth (theme::smallControl)));
-        knobs.setBounds (getLocalBounds().withTrimmedTop (waveHeight()));
+        knobs.setBounds (getLocalBounds().withTrimmedTop (waveHeight()).toFloat());
     }
 
-    bool isInterestedInFileDrag (const StringArray& files) override { return files.size() == 1; }
-    void filesDropped (const StringArray& files, int, int) override { loadFile (File (files[0])); }
-    bool isInterestedInDragSource (const SourceDetails& d) override { return d.description.toString().startsWith ("file:"); }
-    void itemDropped (const SourceDetails& d) override { loadFile (File (d.description.toString().fromFirstOccurrenceOf ("file:", false, false))); }
+    bool interestedInFiles (const std::vector<kf::String>& files) override { return files.size() == 1; }
+    void filesDropped (const std::vector<kf::String>& files, kf::draw::Point) override { loadFile (kf::File (files[0])); }
+    bool interestedInDrag (const kf::ui::DragItem& d) override { return d.description.startsWith ("file:"); }
+    void dropped (const kf::ui::DragItem& d) override { loadFile (kf::File (d.description.fromFirstOccurrenceOf ("file:", false, false))); }
 
 private:
     KalibreSampler& proc;
     kf::String shown;
     std::vector<int> slices;
-    uikf::Carried<KnobPanel> knobs;   // Kalibre's own view (0197)
+    KnobPanel knobs;   // Kalibre's own view (0197)
     OwnedArray<theme::HouseButton> modes;
     int modeShown = -1;
     float previewShown = -1;
@@ -436,6 +438,7 @@ private:
     theme::HouseButton randomButton { "Random Sample", "Any sound from your Sounds folders: a loop, a one-shot, a note, a texture. "
                                                        "A melodic one plays in tune: its Root Note is set to the note it is. Click again for another." };
     uikf::FilePanels chooser;
+    std::shared_ptr<bool> alive = std::make_shared<bool> (true);
 };
 } // namespace
 
@@ -1093,15 +1096,15 @@ class TromboleseEditor : public DevicePanel
 public:
     TromboleseEditor (DeviceInstance& held, TromboleseInstrument& p) : DevicePanel (held), knobs (p)
     {
-        addAndMakeVisible (knobs);
+        add (knobs);
         setResizable (true, false);
         setResizeLimits (300, 160, 3000, 1600);
         setSize (620, 220);
     }
-    void resized() override { knobs.setBounds (getLocalBounds()); }
+    void resized() override { knobs.setBounds (localBounds()); }
 
 private:
-    uikf::Carried<KnobPanel> knobs;   // Kalibre's own view (0197)
+    KnobPanel knobs;   // Kalibre's own view (0197)
 };
 } // namespace
 

@@ -149,7 +149,7 @@ TEST ("pictures: Take Pictures opens each plug-in in a window, photographs it, c
         const PluginWindow* last = nullptr;
         runFor (15000, [&]
         {
-            if (auto* w = taker.window(); w != nullptr && w != last && w->getContentComponent() != nullptr)
+            if (auto* w = taker.window(); w != nullptr && w != last && w->hasContent())
             {
                 last = w;
                 ++windows;
@@ -723,7 +723,7 @@ TEST ("patches: a Kontakt patch dropped on the window the rack opens for its new
             runFor (100);
             auto* inRack = rack->editorOf (dev);
             CHECK (inRack != nullptr);
-            Component::SafePointer<Component> watch (inRack);
+            kf::WeakReference<DevicePanel> watch (inRack);
             runFor (60000, [] { return ! kontakt::busy(); });
             CHECK (! kontakt::busy());
             runFor (100);

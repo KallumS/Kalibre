@@ -146,6 +146,6 @@ private:
 // Solo, its volume, and its plug-ins (Add Plug-in…; click for its window,
 // right-click to replace or remove it).
 // `held` is the device as JUCE holds it: the column's buttons and knob turn its stand-ins.
-std::unique_ptr<juce::Component> makePartColumn (DeviceInstance& held, SplitProcessor&, int part);
+std::unique_ptr<kf::ui::View> makePartColumn (DeviceInstance& held, SplitProcessor&, int part);
 
 } // namespace kal

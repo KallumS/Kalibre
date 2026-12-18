@@ -22,7 +22,7 @@ public:
     // `held` is the splitter as the engine holds it (its DeviceInstance), `p` the splitter itself.
     NoteSplitterEditor (DeviceInstance& held, NoteSplitterProcessor& p, Controller&);
     ~NoteSplitterEditor() override;
-    void paint (juce::Graphics&) override;
+    void paint (kf::draw::Canvas&) override;
     void resized() override;
     void refresh();
 
@@ -38,7 +38,7 @@ private:
     theme::HouseButton makeTracks { "New Tracks", "Make a track for every output without one, just under this track." };
     juce::OwnedArray<theme::HouseButton> targets;
     int shown = -1;
-    juce::Rectangle<int> countArea, textArea;
+    kf::draw::IntRect countArea, textArea;
     void changeListenerCallback (kf::ChangeBroadcaster*) override { refresh(); }
 };
 

@@ -851,10 +851,10 @@ public:
                 if (! kf::ui::modifiersNow().isPopupMenu() && proc.corner (c).plugin != nullptr) proc.showCornerWindow (c);
                 else cornerMenu (c);
             };
-            addAndMakeVisible (b->onScreen());
+            addAndMakeVisible (*b);
         }
-        proc.onCornersChanged = [sp = SafePointer<MorphEditor> (this)] { if (sp) sp->refresh(); };
-        proc.onWindowsChanged = [sp = SafePointer<MorphEditor> (this)] { if (sp) sp->refresh(); };
+        proc.onCornersChanged = [this, alive = std::weak_ptr<bool> (alive)] { if (! alive.expired()) refresh(); };
+        proc.onWindowsChanged = [this, alive = std::weak_ptr<bool> (alive)] { if (! alive.expired()) refresh(); };
         setResizable (true, false);
         setSize (360, 300);
         refresh();
@@ -872,20 +872,20 @@ public:
         m.addItem (ui::u8 ("Load Plug-in\xe2\x80\xa6"), [this, c]
         {
             if (MorphProcessor::choosePlugin)
-                MorphProcessor::choosePlugin ([sp = SafePointer<MorphEditor> (this), c] (const PluginRef& r)
+                MorphProcessor::choosePlugin ([this, alive = std::weak_ptr<bool> (alive), c] (const PluginRef& r)
                 {
                     kf::String error;
                     // Loaded: its window opens, on its own.
-                    if (sp && sp->proc.loadPlugin (c, r, error)) sp->proc.showCornerWindow (c);
+                    if (! alive.expired() && proc.loadPlugin (c, r, error)) proc.showCornerWindow (c);
                 });
         });
         m.addItem (ui::u8 ("Load Sample\xe2\x80\xa6"), [this, c]
         {
             chooser.open ({ kf::ui::FilePanel::Kind::open, "Choose a sample", {}, "*.wav;*.aif;*.aiff;*.flac;*.mp3;*.ogg" },
-                                  [sp = SafePointer<MorphEditor> (this), c] (const kf::ui::FilePanel::Chosen& fc)
+                                  [this, alive = std::weak_ptr<bool> (alive), c] (const kf::ui::FilePanel::Chosen& fc)
             {
                 kf::String error;
-                if (sp && fc.getResult().existsAsFile()) sp->proc.loadSample (c, toJuce (fc.getResult()), error);
+                if (! alive.expired() && fc.getResult().existsAsFile()) proc.loadSample (c, toJuce (fc.getResult()), error);
             });
         });
         m.addItem ("Show Its Window", proc.corner (c).plugin != nullptr, false, [this, c] { proc.showCornerWindow (c); });
@@ -911,7 +911,7 @@ public:
         repaint();
     }
 
-    void paint (Graphics& g) override { g.fillAll (juceColour (theme::sunken)); }
+    void paint (kf::draw::Canvas& c) override { c.setColour (theme::sunken); c.fillAll(); }
 
     void resized() override
     {
@@ -920,13 +920,14 @@ public:
         const int w = (row.getWidth() - 3 * 6) / 4;
         for (int i = 0; i < 4; ++i) { buttons[i]->setBounds (row.removeFromLeft (w)); row.removeFromLeft (6); }
         r.removeFromBottom (8);
-        pad.setBounds (r);
+        pad.setBounds (r.toFloat());
     }
 
     MorphProcessor& proc;
-    uikf::Carried<Pad> pad;   // Kalibre's own view (0197)
+    Pad pad;   // Kalibre's own view (0197)
     OwnedArray<theme::HouseButton> buttons;
     uikf::FilePanels chooser;
+    std::shared_ptr<bool> alive = std::make_shared<bool> (true);
 };
 } // namespace
 

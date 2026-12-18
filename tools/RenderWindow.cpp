@@ -1352,19 +1352,23 @@ int main (int argc, char** argv)
             if (kf::String (id) == "orchestration-helper")
             {
                 // Typed into its search box, as from the keyboard.
-                std::function<Component* (Component&)> find = [&] (Component& in) -> Component*
+                // Its panel, Kalibre's own view, carried in the rack's JUCE clip (until piece 6's step 5).
+                std::function<kal::DevicePanel* (Component&)> find = [&] (Component& in) -> kal::DevicePanel*
                 {
                     for (auto* ch : in.getChildren())   // the innermost: the script's own window
                     {
                         if (auto* r = find (*ch)) return r;
-                        if (auto* ed = dynamic_cast<kal::DevicePanel*> (ch); ed && ed->device.getName() == "Orchestration Helper") return ed;
+                        if (auto* carrier = dynamic_cast<kal::uikf::JuceView*> (ch))
+                            if (auto* ed = dynamic_cast<kal::DevicePanel*> (&carrier->view); ed && ed->device.getName() == "Orchestration Helper") return ed;
                     }
                     return nullptr;
                 };
-                Component* ed = find (window);
+                auto* ed = find (window);
                 if (ed != nullptr)
                 {
-                    for (auto ch : juce::String ("trombone")) ed->keyPressed (KeyPress ((int) ch, 0, ch));
+                    // To the script's view, which takes the keys.
+                    for (auto ch : juce::String ("trombone"))
+                        for (auto* v : ed->children()) if (v->keyPressed (kal::uikf::toKf (KeyPress ((int) ch, 0, ch)))) break;
                     for (int i = 0; i < 12; ++i) MessageManager::getInstance()->runDispatchLoopUntil (40);
                     shoot ("23-orchestration-helper-search");
                 }

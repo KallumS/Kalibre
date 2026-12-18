@@ -4,6 +4,7 @@
 #include "DeviceInstance.h"
 #include "BuiltFor.h"   // KF_MAC, KF_WINDOWS, KF_LINUX (0199 layer 7)
 #include "PluginApartWindow.h"
+#include "Window.h"
 #include "OwnTypes.h"
 #include "Editors.h"
 #include "PluginApart.h"
@@ -99,7 +100,7 @@ public:
         if (stand.control ((uint32_t) wire::Op::SetWindowScale, o.bytes(), answer, 5'000'000)) take (answer);
     }
 
-    void paint (Graphics&) override {}   // the plug-in's window is over this: nothing of Kalibre's shows through
+    // Nothing painted: the plug-in's window is over this, nothing of Kalibre's shows through.
 
     Image picture() override
     {
@@ -151,24 +152,44 @@ private:
         passSwipesOn();
     }
 
-    Component* shownArea() const { return given ? area.getComponent() : const_cast<Editor*> (this); }
+    // Where it's shown: the rack's clip (JUCE's, given), else where this is: carried by
+    // JUCE (nullptr then), or in a window of Kalibre's own (ownWindow).
+    Component* shownArea() const { return given ? area.getComponent() : uikf::componentOf (*this); }
+    kf::ui::Window* ownWindow() const { return given ? nullptr : kf::ui::Window::holding (*this); }
 
     void place()
     {
         Placement now;
+        if (auto* own = ownWindow())
+        {
+            auto* system = own->getSystem();
+            void* native = system != nullptr ? system->nativeParent() : nullptr;
+            const bool front = native != nullptr && Process::isForegroundProcess() && own->isActive();
+            if (front && ! wasFront) ++raises;
+            wasFront = front;
+            if (native != nullptr && isShowing() && system->onScreen() && onShownSpace (native) && ! stand.hasGone())
+            {
+                now.onScreen = uikf::screenArea (*this).value_or (Rectangle<int>());
+                now.visible = ! now.onScreen.isEmpty();
+                now.owner = ownerOf (native);
+            }
+            now.raise = raises;
+            write (now);
+            return;
+        }
         auto* a = shownArea();
         auto* top = a != nullptr ? a->getTopLevelComponent() : nullptr;
         auto* peer = top != nullptr ? top->getPeer() : nullptr;
         const bool front = peer != nullptr && Process::isForegroundProcess() && peer->isFocused();
         if (front && ! wasFront) ++raises;
         wasFront = front;
-        if (peer != nullptr && a->isShowing() && ! peer->isMinimised() && onShownSpace (*peer) && ! stand.hasGone())
+        if (peer != nullptr && a->isShowing() && ! peer->isMinimised() && onShownSpace (peer->getNativeHandle()) && ! stand.hasGone())
         {
             now.onScreen = a->getScreenBounds();
             now.visible = ! now.onScreen.isEmpty();
             now.offset = given ? offset : Point<int>();
             now.scale = given ? shownScale : 1.0f;
-            now.owner = ownerOf (*peer);
+            now.owner = ownerOf (peer->getNativeHandle());
         }
         now.raise = raises;
         write (now);
@@ -214,10 +235,12 @@ private:
         {
             const auto k = win.keys[keysSeen % (uint32_t) wire::Window::maxKeys];
             ++keysSeen;
+            const KeyPress key (k.code, ModifierKeys (k.modifiers), (juce_wchar) k.character);
+            if (auto* own = ownWindow()) { own->key (uikf::toKf (key)); continue; }
             auto* a = shownArea();
             if (auto* top = a != nullptr ? a->getTopLevelComponent() : nullptr)
                 if (auto* peer = top->getPeer())
-                    peer->handleKeyPress (KeyPress (k.code, ModifierKeys (k.modifiers), (juce_wchar) k.character));
+                    peer->handleKeyPress (key);
         }
     }
 
@@ -231,7 +254,7 @@ private:
 
     PluginApart& stand;
     wire::Window& win;
-    ComponentBoundsConstrainer limits;
+    kf::ui::BoundsConstrainer limits;
     Component::SafePointer<Component> area;
     bool given = false, taking = false, wasFront = false;
     Point<int> offset;
@@ -336,25 +359,26 @@ public:
         o.writeInt (editor->getWidth());
         o.writeInt (editor->getHeight());
         o.writeBool (editors::isResizable (*editor));
-        auto* k = editors::constrainerOf (*editor);
-        o.writeBool (k != nullptr);
-        if (k != nullptr)
+        const auto k = editors::limitsOf (*editor);
+        o.writeBool (k.has_value());
+        if (k)
         {
-            o.writeInt (k->getMinimumWidth());
-            o.writeInt (k->getMinimumHeight());
-            o.writeInt (k->getMaximumWidth());
-            o.writeInt (k->getMaximumHeight());
-            o.writeDouble (k->getFixedAspectRatio());
+            o.writeInt (k->minWidth);
+            o.writeInt (k->minHeight);
+            o.writeInt (k->maxWidth);
+            o.writeInt (k->maxHeight);
+            o.writeDouble (k->aspect);
         }
     }
 
     void resize (int width, int height, kf::OutputStream& o) override
     {
         applying = true;
-        Rectangle<int> want (0, 0, kf::largest (1, width), kf::largest (1, height));
-        if (auto* k = editors::constrainerOf (*editor))
-            k->checkBounds (want, editor->getBounds(), Rectangle<int> (0, 0, 100000, 100000), false, false, true, true);
-        editor->setBounds (want.withZeroOrigin());
+        kf::draw::IntRect want (0, 0, kf::largest (1, width), kf::largest (1, height));
+        editors::checkSize (*editor, want);
+        // A panel's size is its own (its carrier follows it); JUCE's editor's is the component's.
+        if (auto* p = editors::panelOf (editor.get())) p->setBounds (want.withZeroOrigin());
+        else editor->setBounds (0, 0, want.getWidth(), want.getHeight());
         holder.setSize (editor->getWidth(), editor->getHeight());
         applying = false;
         o.writeInt (editor->getWidth());
@@ -462,7 +486,7 @@ private:
 
 std::unique_ptr<Host> Host::open (DeviceInstance& d, wire::Window& w)
 {
-    return std::make_unique<Shown> ([&d] { return static_cast<juce::Component*> (editors::open (d)); }, w);   // its own panel
+    return std::make_unique<Shown> ([&d] { return editors::carry (editors::open (d)); }, w);   // its own panel, carried for JUCE until step 5
 }
 std::unique_ptr<Host> Host::open (std::function<juce::Component*()> opener, wire::Window& w)
 {
@@ -487,8 +511,8 @@ std::unique_ptr<Host> Host::open (std::function<juce::Component*()> opener, wire
 namespace kal::apartwindow
 {
 #if ! KF_MAC
-int64_t ownerOf (juce::ComponentPeer& peer) { return (int64_t) (intptr_t) peer.getNativeHandle(); }
-bool onShownSpace (juce::ComponentPeer&) { return true; }
+int64_t ownerOf (void* native) { return (int64_t) (intptr_t) native; }
+bool onShownSpace (void*) { return true; }
 
 void setOwner (juce::ComponentPeer& peer, int64_t owner)
 {

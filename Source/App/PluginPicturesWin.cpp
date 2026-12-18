@@ -69,22 +69,26 @@ juce::Image capture (HWND hwnd, juce::Rectangle<int> area, bool fromScreen)
 }
 } // namespace
 
-juce::Image grabNative (juce::Component& c)
+juce::Image grabNativeIn (void* window, juce::Rectangle<int> a, int windowWidth)
 {
-    auto* peer = c.getPeer();
-    if (peer == nullptr || ! c.isShowing()) return {};
-    auto hwnd = (HWND) peer->getNativeHandle();
+    auto hwnd = (HWND) window;
     if (hwnd == nullptr) return {};
     RECT client {};
     GetClientRect (hwnd, &client);
-    auto& top = peer->getComponent();
-    // Where `c` is in the window, in the window's own pixels.
-    const double ratio = top.getWidth() > 0 ? (double) (client.right - client.left) / (double) top.getWidth() : 1.0;
-    const auto a = top.getLocalArea (&c, c.getLocalBounds());
+    // Where it is in the window, in the window's own pixels.
+    const double ratio = windowWidth > 0 ? (double) (client.right - client.left) / (double) windowWidth : 1.0;
     const juce::Rectangle<int> area (kf::roundToInt (a.getX() * ratio), kf::roundToInt (a.getY() * ratio), kf::roundToInt (a.getWidth() * ratio), kf::roundToInt (a.getHeight() * ratio));
     auto img = capture (hwnd, area, false);
     if (img.isNull() || looksBlank (img)) img = capture (hwnd, area, true);   // the window is in front of everything
     return img;
+}
+
+juce::Image grabNative (juce::Component& c)
+{
+    auto* peer = c.getPeer();
+    if (peer == nullptr || ! c.isShowing()) return {};
+    auto& top = peer->getComponent();
+    return grabNativeIn (peer->getNativeHandle(), top.getLocalArea (&c, c.getLocalBounds()), top.getWidth());
 }
 
 juce::Image grabNativeView (void* handle)

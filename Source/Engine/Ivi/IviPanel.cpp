@@ -1989,13 +1989,13 @@ class IviEditor : public DevicePanel
 public:
     IviEditor (DeviceInstance& held, IviDevice& d) : DevicePanel (held), panel (d)
     {
-        addAndMakeVisible (panel);
+        add (panel);
         setResizable (true, false);   // by the window's edges, as it was in Kalibre (no grip of its own)
-        panel->onPreferredSizeChanged = [this] (int w, int h) { fit (w, h); };
-        const auto pref = panel->preferredSize();
+        panel.onPreferredSizeChanged = [this] (int w, int h) { fit (w, h); };
+        const auto pref = panel.preferredSize();
         fit ((int) pref.x, (int) pref.y);
     }
-    void resized() override { panel.setBounds (getLocalBounds()); }
+    void resized() override { panel.setBounds (localBounds()); }
 
 private:
     // As the original's: within the main screen's room, never under its least.
@@ -2006,10 +2006,10 @@ private:
             w = std::min (w, d->userArea.getWidth() - 40);
             h = std::min (h, d->userArea.getHeight() - 80);
         }
-        setResizeLimits (panel->minimumWidth(), 400, 8000, 6000);
+        setResizeLimits (panel.minimumWidth(), 400, 8000, 6000);
         setSize (std::max (IviContent::minimumWidth, w), std::max (400, h));
     }
-    uikf::Carried<IviPanel> panel;
+    IviPanel panel;
 };
 } // namespace
 

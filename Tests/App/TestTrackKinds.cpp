@@ -901,7 +901,7 @@ TEST ("plug-in windows: closed properly, so a plug-in opens its own window again
     // On the Mac a plug-in's window is held in a native view of its own (decision 0058), so it's asked for by device.
     auto editorsIn = [&] (uikf::Carried<DeviceRack>& r)
     {
-        std::vector<juce::Component*> found;
+        std::vector<DevicePanel*> found;
         for (auto d : devices) if (auto* e = r->editorOf (d)) found.push_back (e);
         return found;
     };
@@ -3007,12 +3007,12 @@ TEST ("x/y morph: a corner's plug-in opens in a window of its own, from its lett
     CHECK (w->getName().contains ("A: Kalibre Synth"));
     // A window of Kalibre's own (0197 layer 7), the plug-in's own window in it.
     CHECK (w->ownWindow() != nullptr);
-    CHECK (editors::isDeviceWindow (w->getContentComponent()));
-    if (auto* ed = w->getContentComponent())
+    CHECK (w->panel() != nullptr);   // the device's panel, a view of Kalibre's own (0199 layer 7, piece 6: an API move)
+    if (auto* ed = w->panel())
     {
         // On the screen, filling the window, at its size.
         CHECK (ed->isShowing());
-        CHECK_EQ (ed->getScreenBounds().getTopLeft().toString(), w->getScreenBounds().getTopLeft().toString());
+        CHECK_EQ (uikf::screenArea (*ed).value_or (juce::Rectangle<int>()).getTopLeft().toString(), w->getScreenBounds().getTopLeft().toString());
         CHECK_EQ (w->getWidth(), ed->getWidth());
         CHECK_EQ (w->getHeight(), ed->getHeight());
         // The plug-in resizing its own window: the window follows.
@@ -3021,7 +3021,7 @@ TEST ("x/y morph: a corner's plug-in opens in a window of its own, from its lett
         CHECK_EQ (w->getWidth(), ed->getWidth());
         CHECK_EQ (w->getHeight(), ed->getHeight());
     }
-    CHECK (morph.corner (0).plugin->getActiveEditor() == w->getContentComponent());
+    CHECK (morph.corner (0).plugin->getActiveEditor() == w->panel());
     CHECK (a->getToggleState());
     // Its close button: gone, the plug-in told first.
     w->closeButtonPressed();
@@ -3066,7 +3066,7 @@ TEST ("x/y morph: taken out of the song, its corners' windows close at once (011
     c.apply ("Remove", [&] (Project& p) { edit::removeDevice (p, dev); });
     CHECK (engine.deviceInstance (dev) == nullptr);
     // Closed at once: nothing shown, and its plug-in's window gone (the window itself waits, 0115).
-    CHECK (window == nullptr || (! window->isVisible() && window->getContentComponent() == nullptr));
+    CHECK (window == nullptr || (! window->isVisible() && ! window->hasContent()));
 }
 
 TEST ("windows: a plug-in's own window closed is emptied and hidden at once, and deleted only seconds later (the macOS crash in a scroll's glide, 0115)")
@@ -3098,7 +3098,7 @@ TEST ("windows: a plug-in's own window closed is emptied and hidden at once, and
         // The plug-in's window has gone; the window that held it waits, hidden and empty.
         CHECK_EQ (editors::Retired::waiting(), before + 1);
         CHECK (! window->isVisible());
-        CHECK (window->getContentComponent() == nullptr);
+        CHECK (! window->hasContent());
         // Then it's gone itself (the windows of earlier tests may wait on).
         auto isOpen = [window] { const auto& all = PluginWindow::all(); return std::find (all.begin(), all.end(), window) != all.end(); };
         CHECK (isOpen());
@@ -3127,35 +3127,37 @@ TEST ("windows: a plug-in's own window is closed while it's still in its window,
     auto* w = rack->get().floatingWindow (dev);   // Kalibre's own (0197 layer 7)
     CHECK (w != nullptr);
     if (! w) return;
-    auto* editor = w->getContentComponent();
+    auto* editor = w->panel();
     CHECK (editor != nullptr);
     if (! editor) return;
     // What the plug-in's window had around it as it was deleted: its own teardown
     // (VST3's removed(), the plug-in letting go of its view) has run by then.
-    struct Watch : ComponentListener
+    // (A view of Kalibre's own since 0199 layer 7, piece 6, watched as JUCE's was: an API move.)
+    struct Watch : kf::ui::View::Watcher
     {
         bool gone = false, inWindow = false, showing = false;
-        // In its window: a JUCE child of it, or in its native view (Kalibre's own window, 0197 layer 7).
-        void componentBeingDeleted (Component& e) override { gone = true; inWindow = e.getParentComponent() != nullptr || e.isOnDesktop(); showing = e.isShowing(); }
+        void viewMovedOrResized (kf::ui::View&, bool, bool) override {}
+        // In its window: a child of the window's view.
+        void viewBeingDeleted (kf::ui::View& e) override { gone = true; inWindow = e.parent() != nullptr; showing = e.isShowing(); }
     } watch;
     const bool wasShowing = editor->isShowing();
-    editor->addComponentListener (&watch);
+    editor->addWatcher (&watch);
     rack->get().dock (dev);
     CHECK (watch.gone);
     CHECK (watch.inWindow);
     if (wasShowing) CHECK (watch.showing);
     // And the window is still emptied and hidden at once (0115).
     CHECK (! w->isVisible());
-    CHECK (w->getContentComponent() == nullptr);
+    CHECK (! w->hasContent());
 
     // The same when Kalibre closes with the window open.
     rack->get().float_ (dev);
     MessageManager::getInstance()->runDispatchLoopUntil (50);
     auto* w2 = rack->get().floatingWindow (dev);
-    CHECK (w2 != nullptr && w2->getContentComponent() != nullptr);
-    if (! w2 || ! w2->getContentComponent()) return;
+    CHECK (w2 != nullptr && w2->panel() != nullptr);
+    if (! w2 || ! w2->panel()) return;
     Watch atEnd;
-    w2->getContentComponent()->addComponentListener (&atEnd);
+    w2->panel()->addWatcher (&atEnd);
     rack.reset();
     CHECK (atEnd.gone);
     CHECK (atEnd.inWindow);

@@ -99,16 +99,16 @@ public:
 // A drop target itself, handing a drop to the pad under the point: on the Mac the
 // window sits in a native view of its own, which Kalibre's drags reach only
 // through its panel in the rack (0116).
-class DrumPadsEditor : public DevicePanel, public DragAndDropTarget, private kf::Timer
+class DrumPadsEditor : public DevicePanel, public kf::ui::DropTarget, private kf::Timer
 {
 public:
     // `held` is the pads as the engine holds them (their DeviceInstance), `p` the pads themselves.
     DrumPadsEditor (DeviceInstance& held, DrumPadsProcessor& p) : DevicePanel (held), proc (p), overview (*this)
     {
         addAndMakeVisible (overview);
-        for (int s = 0; s < drumpads::shown; ++s) addAndMakeVisible (tiles.add (new uikf::Carried<Tile> (*this, s)));
+        for (int s = 0; s < drumpads::shown; ++s) addAndMakeVisible (*tiles.add (new Tile (*this, s)));
         for (auto* b : { &randomSamples, &unsolo, &rename, &chooseSample, &pluginButton, &clearSound, &chokeButton, &pluginNote, &mute, &solo })
-            addAndMakeVisible (b->onScreen());
+            addAndMakeVisible (*b);
         randomSamples.onClick = [this] { fill(); };
         unsolo.onClick = [this] { kitChange ("Unsolo All", [] (drumpads::Kit& k) { for (auto& pad : k.pads) pad.solo = false; }); };
         rename.onClick = [this] { askName (proc.selected); };
@@ -133,7 +133,7 @@ public:
                 proc.setKit (before);
                 proc.perform ("Pad Volume and Pan", [this, after] { proc.setKit (after); });
             };
-            addAndMakeVisible (k->onScreen());
+            addAndMakeVisible (*k);
         }
         volume.setRange (-36.0, 12.0, 0.1);
         volume.setDoubleClickReturnValue (true, 0.0);
@@ -143,7 +143,7 @@ public:
         pan.setDoubleClickReturnValue (true, 0.0);
         pan.setTitle ("Pan");
         pan.setTooltip ("The chosen pad's pan. Double-click for the centre.");
-        proc.onKitChanged = [sp = SafePointer<DrumPadsEditor> (this)] { if (sp) sp->kitChanged(); };
+        proc.onKitChanged = [this, alive = std::weak_ptr<bool> (alive)] { if (! alive.expired()) kitChanged(); };
         setResizable (true, false);
         update();
         setSize (1120, theme::px (300));
@@ -153,7 +153,7 @@ public:
     ~DrumPadsEditor() override
     {
         proc.onKitChanged = nullptr;
-        editors::close (inner.getComponent());
+        editors::close (std::exchange (inner, nullptr));
     }
 
     //==========================================================================
@@ -240,8 +240,8 @@ public:
     void chooseFile (int pad)
     {
         chooser.open ({ kf::ui::FilePanel::Kind::open, own ("Choose a sample for " + padName (proc.kit(), pad)), {}, "*.wav;*.aif;*.aiff;*.flac;*.mp3;*.ogg" },
-                              [sp = SafePointer<DrumPadsEditor> (this), pad] (const kf::ui::FilePanel::Chosen& fc)
-                              { if (sp && fc.getResult().existsAsFile()) sp->setSample (pad, toJuce (fc.getResult().getFullPathName())); });
+                              [this, alive = std::weak_ptr<bool> (alive), pad] (const kf::ui::FilePanel::Chosen& fc)
+                              { if (! alive.expired() && fc.getResult().existsAsFile()) setSample (pad, toJuce (fc.getResult().getFullPathName())); });
     }
 
     void askName (int pad)
@@ -250,11 +250,11 @@ public:
         w.addText ("name", kf::String (padName (proc.kit(), pad)));
         w.addButton ("Rename", 1, kf::ui::Question::Key::returnKey);
         w.addButton ("Cancel", 0, kf::ui::Question::Key::escapeKey);
-        uikf::ask (w, [sp = SafePointer<DrumPadsEditor> (this), pad] (int r, const kf::ui::Question& asked)
+        uikf::ask (w, [this, alive = std::weak_ptr<bool> (alive), pad] (int r, const kf::ui::Question& asked)
         {
-            if (r != 1 || ! sp) return;
+            if (r != 1 || alive.expired()) return;
             const auto n = asked.text ("name").trim().toStdString();
-            sp->change (pad, "Rename Pad", [n] (drumpads::Pad& p) { p.name = n; });   // empty: its note's name again
+            change (pad, "Rename Pad", [n] (drumpads::Pad& p) { p.name = n; });   // empty: its note's name again
         });
     }
 
@@ -360,7 +360,7 @@ public:
     {
         const auto& k = proc.kit();
         const auto& p = k.pads[(size_t) proc.selected];
-        for (auto* t : tiles) t->get().update();
+        for (auto* t : tiles) t->update();
         unsolo.setEnabled (drumpads::anySolo (k));
         mute.setToggleState (p.mute, dontSendNotification);
         solo.setToggleState (p.solo, dontSendNotification);
@@ -377,8 +377,7 @@ public:
 
     void showPlugin()
     {
-        editors::close (inner.getComponent());
-        inner = nullptr;
+        editors::close (std::exchange (inner, nullptr));
         shownPlugin = proc.padPlugin (proc.selected);
         if (shownPlugin && shownPlugin->hasEditor())
         {
@@ -395,7 +394,7 @@ public:
         for (int i = 0; i < drumpads::padCount; ++i)
         {
             const bool hit = proc.takeHit (i);
-            auto& o = overview->lit[(size_t) i];
+            auto& o = overview.lit[(size_t) i];
             if (hit || o > 0)
             {
                 o = hit ? 4 : o - 1;
@@ -403,15 +402,16 @@ public:
             }
             if (i >= view && i < view + drumpads::shown)
             {
-                auto& t = tiles[i - view]->get();
+                auto& t = *tiles[i - view];
                 if (hit || t.lit > 0) { t.lit = hit ? 4 : t.lit - 1; t.repaint(); }
             }
         }
     }
 
     //==========================================================================
-    void paint (Graphics& g) override
+    void paint (kf::draw::Canvas& canvas) override
     {
+        Pen g (canvas);
         g.fillAll (juceColour (theme::sunken));
         const auto& k = proc.kit();
         g.setFont (theme::font (theme::smallPoints));
@@ -450,7 +450,7 @@ public:
         unsolo.setBounds (top.removeFromLeft (unsolo.idealWidth (theme::smallControl)));
         r.removeFromTop (8);
 
-        overview.setBounds (r.removeFromLeft (theme::px (48)));
+        overview.setBounds (r.removeFromLeft (theme::px (48)).toFloat());
         r.removeFromLeft (10);
         // As tall as four fit, down to 36 points: in a short zone the bottom
         // row (the kick, the snare) was cut off (the UAT, 0133).
@@ -460,7 +460,7 @@ public:
         for (int s = 0; s < drumpads::shown; ++s)
         {
             const int row = 3 - s / drumpads::perRow, col = s % drumpads::perRow;   // the lowest note at the bottom left
-            tiles[s]->setBounds (grid.getX() + col * (tileW + gap), grid.getY() + row * (tileH + gap), tileW, tileH);
+            tiles[s]->setBounds ((float) (grid.getX() + col * (tileW + gap)), (float) (grid.getY() + row * (tileH + gap)), (float) tileW, (float) tileH);
         }
         r.removeFromLeft (14);
 
@@ -498,39 +498,43 @@ public:
         {
             r.removeFromLeft (10);
             if (inner->isResizable()) inner->setBounds (r);
-            else inner->setTopLeftPosition (r.getTopLeft());
+            else inner->setTopLeftPosition (r.getX(), r.getY());
         }
     }
 
-    void mouseWheelMove (const MouseEvent&, const MouseWheelDetails& w) override { scroll (w.deltaY); }
+    void mouseWheel (const kf::ui::Mouse&, const kf::ui::Wheel& w) override { scroll (w.deltaY); }
 
-    uikf::Carried<Tile>* tileAt (Point<int> p) const
+    Tile* tileAt (kf::draw::Point p) const
     {
-        for (auto* t : tiles) if (t->getBounds().contains (p)) return t;
+        for (auto* t : tiles) if (t->bounds().contains (p)) return t;
         return nullptr;
     }
-    void lightDrop (uikf::Carried<Tile>* over)
+    void lightDrop (Tile* over)
     {
         for (auto* t : tiles)
-            if (t->get().dropping != (t == over)) { t->get().dropping = t == over; t->get().repaint(); }
+            if (t->dropping != (t == over)) { t->dropping = t == over; t->repaint(); }
     }
-    bool isInterestedInDragSource (const SourceDetails& d) override
+    bool interestedInDrag (const kf::ui::DragItem& d) override
     {
-        const auto t = d.description.toString();
-        return t.startsWith ("file:") || t.startsWith ("plugin:");
+        return d.description.startsWith ("file:") || d.description.startsWith ("plugin:");
     }
-    void itemDragEnter (const SourceDetails& d) override { lightDrop (tileAt (d.localPosition)); }
-    void itemDragMove (const SourceDetails& d) override { lightDrop (tileAt (d.localPosition)); }
-    void itemDragExit (const SourceDetails&) override { lightDrop (nullptr); }
-    void itemDropped (const SourceDetails& d) override
+    void dragEnter (const kf::ui::DragItem& d) override { lightDrop (tileAt (d.at)); }
+    void dragMove (const kf::ui::DragItem& d) override { lightDrop (tileAt (d.at)); }
+    void dragExit (const kf::ui::DragItem&) override { lightDrop (nullptr); }
+    void dropped (const kf::ui::DragItem& d) override
     {
         lightDrop (nullptr);
-        if (auto* t = tileAt (d.localPosition)) t->itemDropped (d);
+        if (auto* t = tileAt (d.at))
+        {
+            auto onTile = d;
+            onTile.at = d.at - t->bounds().getPosition();   // the tile's own place
+            t->dropped (onTile);
+        }
     }
 
     DrumPadsProcessor& proc;
-    uikf::Carried<Overview> overview;   // Kalibre's own view (0197)
-    OwnedArray<uikf::Carried<Tile>> tiles;   // Kalibre's own views (0197)
+    Overview overview;   // Kalibre's own view (0197)
+    OwnedArray<Tile> tiles;   // Kalibre's own views (0197)
     theme::HouseButton randomSamples { "Random Samples", "A drum sound for each of the sixteen pads shown, from your Sounds folders: a kick for the kick, "
                                                          "a snare for the snare. Pads playing plug-ins keep them. Click again for others." };
     theme::HouseButton unsolo { "Unsolo All", "Every pad heard again." };
@@ -545,10 +549,11 @@ public:
     theme::Slider volume, pan;
     drumpads::Kit before;
     bool dragging = false;
-    Rectangle<int> rangeArea, headArea, soundArea, volumeLabel, panLabel;
-    Component::SafePointer<DevicePanel> inner;
+    kf::draw::IntRect rangeArea, headArea, soundArea, volumeLabel, panLabel;
+    DevicePanel* inner = nullptr;   // a child: the chosen pad's plug-in
     DeviceInstance* shownPlugin = nullptr;
     uikf::FilePanels chooser;
+    std::shared_ptr<bool> alive = std::make_shared<bool> (true);
 };
 
 //==============================================================================

@@ -1659,14 +1659,15 @@ struct ContextMenu final : public Counted<Vst::IContextMenu>
         {
             auto* shown = dynamic_cast<PluginViewEditor*> (editor);
            #if KF_WINDOWS   // JUCE's per-monitor DPI awareness, on by default and never turned off
-            if (const float s = shown != nullptr ? shown->pluginView().area().pixelsPerPoint()
-                                                 : (editor->getPeer() != nullptr ? (float) editor->getPeer()->getPlatformScaleFactor() : 1.0f); s > 0)
+            if (const float s = shown != nullptr ? shown->pluginView().area().pixelsPerPoint() : editor->pixelScale(); s > 0)
             {
                 x = kf::roundToInt (x / s);
                 y = kf::roundToInt (y / s);
             }
            #endif
-            const auto at = shown != nullptr ? shown->viewOnScreen() : editor->getScreenBounds();
+            // Where its view is on the screen, in whatever window it's in.
+            const kf::ui::View& view = shown != nullptr ? (const kf::ui::View&) shown->pluginView().area() : (const kf::ui::View&) *editor;
+            const auto at = uikf::screenArea (view).value_or (juce::Rectangle<int>());
             uikf::showAt (menus.front(), at.translated ((int) x, (int) y).withSize (1, 1), chosen);
         }
         else

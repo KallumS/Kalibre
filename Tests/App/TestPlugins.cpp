@@ -89,11 +89,12 @@ struct FakeInstance : public kf::plugins::Plugin
     {
         explicit PainterEditor (DeviceInstance& p) : DevicePanel (p) { setSize (320, 200); }
         ~PainterEditor() override { painterWindowGone = juce::Time::getMillisecondCounter(); painterWindowGoneIn = messageNumber; }
-        void paint (Graphics& g) override
+        void paint (kf::draw::Canvas& g) override   // a view of Kalibre's own (an API move)
         {
-            g.fillAll (Colour (0xff2a7fd4));
-            g.setColour (Colour (0xfff0e0a0));
-            g.fillRect (getLocalBounds().reduced (100, 60));
+            g.setColour (kf::draw::Colour (0xff2a7fd4));
+            g.fillAll();
+            g.setColour (kf::draw::Colour (0xfff0e0a0));
+            g.fillRect (getLocalBounds().reduced (100, 60).toFloat());
         }
     };
     // "Kontakt Test" has one too, to load an .nki into (0187).

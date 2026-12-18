@@ -107,6 +107,7 @@ MouseCursor toJuce (const kf::ui::Cursor& c)
         case K::iBeam: return MouseCursor::IBeamCursor;
         case K::leftRightResize: return MouseCursor::LeftRightResizeCursor;
         case K::upDownResize: return MouseCursor::UpDownResizeCursor;
+        case K::bottomRightCornerResize: return MouseCursor::BottomRightCornerResizeCursor;
         case K::pointingHand: return MouseCursor::PointingHandCursor;
         case K::picture: break;
     }
@@ -248,7 +249,8 @@ void Foreign::hostIn (void* parent, kf::draw::Rect r, bool showing)
 
 struct JuceView::ForeignPeer : kf::ui::Peer
 {
-    explicit ForeignPeer (Foreign& f) : view (f) { view.setPeer (this); }
+    // Where it is and whether it shows, as the Foreign already says (a view laid out before it's carried).
+    explicit ForeignPeer (Foreign& f) : view (f) { view.setPeer (this); placed(); shown(); }
     ~ForeignPeer() override { if (view.peer() == this) view.setPeer (nullptr); }
     Foreign& view;
     void placed() override { view.component.setBounds (toJuce (view.bounds())); }

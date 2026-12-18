@@ -563,7 +563,7 @@ TEST ("plug-ins apart: its own window is shown where Kalibre shows it, follows i
     CHECK (testing::hasWindow (*apart));
 
     testing::Shown inKalibre (testing::openWindow (*together)), shown (testing::openRaw (*apart));
-    auto* standIn = dynamic_cast<PluginApartEditor*> (shown.get());
+    auto* standIn = dynamic_cast<PluginApartEditor*> (shown.panel());   // a view of Kalibre's own, carried (an API move)
     CHECK (standIn != nullptr);
     if (standIn == nullptr) return;
     CHECK_EQ (shown->getWidth(), inKalibre->getWidth());
@@ -1010,7 +1010,7 @@ TEST ("plug-ins apart: a file dropped on a plug-in's own window (Kontakt's .nki,
         }
         MessageManager::getInstance()->runDispatchLoopUntil (200);
         kf::String said;
-        const bool dropped = kontakt::dropFile (*shown, file, { 0.5f, 0.5f }, said);
+        const bool dropped = kontakt::dropFile (*shown.panel(), file, { 0.5f, 0.5f }, said);
         // JUCE gives a plug-in its drop a moment later, by a message (so a plug-in's own modal loop can't hold the system's drag).
         MemoryBlock state;
         // The plug-in's own state, as JUCE's VST3 hosting gives it: its bytes in base64 inside

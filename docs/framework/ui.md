@@ -815,6 +815,27 @@ typed 0.078 ms, JUCE's 0.102 ms. With the question window Kalibre's own
 
 ## History
 
+- 18 December 2026 (0199 layer 7, piece 6, step 4b): a button's edges shared
+  with one beside it (`Button::setConnectedEdges`, JUCE's flags; Kalibre's
+  look draws them round as before), and the look's tree (`Look::treeIndent`,
+  `treeColours`, `drawTreeOpenButton`, LookAndFeel_V3's and V4's) for
+  Kalibre's own tree ([tree-view.md](tree-view.md)). A panel JUCE carries
+  (`editors::Carrier`, the tests') goes when its panel's deleted by another
+  (a plug-in's own window closed with it, 0056), as JUCE's component did
+  when it was the panel; from "own LV2 (0199, layer 4): the plug-in deleted
+  with its window open…", which failed when the panel became a view.
+- 18 December 2026 (0199 layer 7, piece 6, step 4): every view can be kept
+  on top of its brothers and sisters (`View::setAlwaysOnTop`, JUCE's rule:
+  one added later goes behind it) and watched as it moves, resizes and goes
+  (`View::Watcher`, JUCE's `ComponentListener`: told it's going while it's
+  still in its parent); the diagonal resize pointer
+  (`Cursor::Kind::bottomRightCornerResize`); size limits and the resize
+  corner ([resizing.md](resizing.md)). Each proved against JUCE's
+  (`Tests/App/TestResizing.cpp`). A device's window is a view of Kalibre's
+  own now (`kal::DevicePanel`); where JUCE still carries one (the rack's
+  clip, a plug-in apart's helper, the tests), a JUCE part inside it takes
+  its place and showing as soon as it's carried (it waited to be moved:
+  the generic list of controls was empty, from its test).
 - 14 December 2026: a view's own look (`View::setLook`, `kf::ui::lookFor`,
   JUCE's `setLookAndFeel`), for Instant Virtual Instrument's window, which
   keeps the original's colours and Text Size inside Kalibre (0199 layer 4).

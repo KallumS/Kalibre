@@ -30,6 +30,8 @@ namespace kal
 class Controller;
 }
 
+namespace kal { class DevicePanel; }
+
 namespace kal::kontakt
 {
 
@@ -47,6 +49,6 @@ kf::File keptStateFor (const kf::File& folder, const kf::File& nki, const kf::St
 
 // A file handed to a plug-in's window as if dropped on it, at `where` (0-1 across and down).
 // Says what it did in `said`. False where nothing in the window takes files (and off the Mac).
-bool dropFile (juce::Component&, const kf::File&, juce::Point<float> where, kf::String& said);
+bool dropFile (DevicePanel&, const kf::File&, juce::Point<float> where, kf::String& said);
 
 } // namespace kal::kontakt

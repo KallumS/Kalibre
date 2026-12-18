@@ -105,10 +105,12 @@ inline Made create (PluginManager& pm, const PluginRef& ref, double rate, int bl
 // A device's window (0199 layer 7, piece 5c, step 5): its device's own panel when Kalibre
 // made it (JUCE's face for it opens none now), JUCE's editor when JUCE's hosting did, as
 // the tests opened either on the processor before (an API move). Either is a JUCE
-// component, asked whether it resizes through editors::isResizable.
+// component, asked whether it resizes through editors::isResizable. A device's panel is
+// a view of Kalibre's own since piece 6, step 4: carried for the tests by JUCE's
+// component (editors::carry), which closes it as it goes (another API move).
 inline juce::Component* openRaw (juce::AudioProcessor& p)
 {
-    if (auto* face = dynamic_cast<OwnProcessor*> (&p)) return editors::open (face->device());
+    if (auto* face = dynamic_cast<OwnProcessor*> (&p)) return editors::carry (editors::open (face->device()));
     return editors::open (p);
 }
 // Whether it has a window (JUCE's hasEditor): the device's answer, not its face's.
@@ -117,15 +119,29 @@ inline bool hasWindow (juce::AudioProcessor& p)
     if (auto* face = dynamic_cast<OwnProcessor*> (&p)) return face->device().hasEditor();
     return p.hasEditor();
 }
-// The one open (JUCE's getActiveEditor), and one made but not made active (createEditor).
-inline juce::Component* activeWindow (juce::AudioProcessor& p)
+// Which window is open (JUCE's getActiveEditor), to compare with one a test opened:
+// a device's panel, whether it's carried for the tests or shown in a window of Kalibre's own.
+struct OpenWindow
 {
-    if (auto* face = dynamic_cast<OwnProcessor*> (&p)) return face->device().getActiveEditor();
-    return p.getActiveEditor();
+    const void* which = nullptr;
+    static const void* of (const juce::Component* c)
+    {
+        if (auto* p = editors::panelOf (c)) return p;
+        return c;
+    }
+    bool operator== (std::nullptr_t) const { return which == nullptr; }
+    bool operator== (const juce::Component* c) const { return which == of (c); }
+    bool operator== (const DevicePanel* p) const { return which == p; }
+};
+inline OpenWindow activeWindow (juce::AudioProcessor& p)
+{
+    if (auto* face = dynamic_cast<OwnProcessor*> (&p)) return { face->device().getActiveEditor() };
+    return { OpenWindow::of (p.getActiveEditor()) };
 }
+// One made but not made active (createEditor), carried for the tests.
 inline std::unique_ptr<juce::Component> makeWindow (juce::AudioProcessor& p)
 {
-    if (auto* face = dynamic_cast<OwnProcessor*> (&p)) return std::unique_ptr<juce::Component> (face->device().createEditor());
+    if (auto* face = dynamic_cast<OwnProcessor*> (&p)) return std::unique_ptr<juce::Component> (editors::carry (face->device().createEditor()));
     return std::unique_ptr<juce::Component> (p.createEditorIfNeeded());
 }
 struct Shown : editors::AnyOwned
@@ -133,20 +149,22 @@ struct Shown : editors::AnyOwned
     using editors::AnyOwned::AnyOwned;
     Shown() = default;
     bool isResizable() const { return get() != nullptr && editors::isResizable (*get()); }
-    juce::ComponentBoundsConstrainer* getConstrainer() const { return get() != nullptr ? editors::constrainerOf (*get()) : nullptr; }
+    std::optional<editors::Limits> limits() const { return get() != nullptr ? editors::limitsOf (*get()) : std::nullopt; }
+    DevicePanel* panel() const { return editors::panelOf (get()); }
 };
 inline Shown openWindow (juce::AudioPluginInstance& p) { return Shown (openRaw (p)); }
 // A generic list of controls standing in for a window of its own, Kalibre's or JUCE's.
 inline bool generic (const juce::Component* c)
 {
-    return dynamic_cast<const editors::GenericPanel*> (c) != nullptr || dynamic_cast<const juce::GenericAudioProcessorEditor*> (c) != nullptr;
+    return dynamic_cast<const editors::GenericPanel*> (editors::panelOf (c)) != nullptr || dynamic_cast<const juce::GenericAudioProcessorEditor*> (c) != nullptr;
 }
+inline bool generic (const DevicePanel* p) { return dynamic_cast<const editors::GenericPanel*> (p) != nullptr; }
 inline Shown openWindow (const Made& m) { return openWindow (*m); }
 // The same for a device the engine holds (its window is its own).
-inline juce::Component* openRaw (DeviceInstance& d) { return editors::open (d); }
+inline juce::Component* openRaw (DeviceInstance& d) { return editors::carry (editors::open (d)); }
 inline bool hasWindow (DeviceInstance& d) { return d.hasEditor(); }
-inline juce::Component* activeWindow (DeviceInstance& d) { return d.getActiveEditor(); }
-inline std::unique_ptr<juce::Component> makeWindow (DeviceInstance& d) { return std::unique_ptr<juce::Component> (d.createEditor()); }
+inline OpenWindow activeWindow (DeviceInstance& d) { return { d.getActiveEditor() }; }
+inline std::unique_ptr<juce::Component> makeWindow (DeviceInstance& d) { return std::unique_ptr<juce::Component> (editors::carry (d.createEditor())); }
 inline Shown openWindow (DeviceInstance& d) { return Shown (openRaw (d)); }
 
 } // namespace kal::testing

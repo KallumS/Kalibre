@@ -468,6 +468,6 @@ public:
 };
 } // namespace
 
-std::unique_ptr<Component> makePartColumn (DeviceInstance& held, SplitProcessor& p, int part) { return std::make_unique<uikf::Carried<PartColumn>> (held, p, part); }
+std::unique_ptr<kf::ui::View> makePartColumn (DeviceInstance& held, SplitProcessor& p, int part) { return std::make_unique<PartColumn> (held, p, part); }
 
 } // namespace kal

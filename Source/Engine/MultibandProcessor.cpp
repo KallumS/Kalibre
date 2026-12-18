@@ -317,10 +317,10 @@ public:
         {
             auto* b = counts.add (new theme::HouseButton (String (n) + " Bands", "Split the sound into " + String (n) + " bands."));
             b->onClick = [this, n] { proc.setBands (n); };
-            addAndMakeVisible (b->onScreen());
+            addAndMakeVisible (*b);
         }
         addAndMakeVisible (view);
-        proc.onChanged = [sp = SafePointer<MultibandEditor> (this)] { if (sp) sp->rebuild(); };
+        proc.onChanged = [this, alive = std::weak_ptr<bool> (alive)] { if (! alive.expired()) rebuild(); };
         setResizable (true, false);
         setSize (900, 330);
         rebuild();
@@ -330,13 +330,13 @@ public:
     void rebuild()
     {
         columns.clear();
-        for (int b = 0; b < proc.bands(); ++b) addAndMakeVisible (columns.add (makePartColumn (owner, proc, b).release()));
+        for (int b = 0; b < proc.bands(); ++b) addAndMakeVisible (*columns.add (makePartColumn (owner, proc, b).release()));
         for (int i = 0; i < counts.size(); ++i) counts[i]->setToggleState (i + 2 == proc.bands(), dontSendNotification);
         resized();
         repaint();
     }
 
-    void paint (Graphics& g) override { g.fillAll (juceColour (theme::sunken)); }
+    void paint (kf::draw::Canvas& c) override { c.setColour (theme::sunken); c.fillAll(); }
 
     void resized() override
     {
@@ -344,18 +344,19 @@ public:
         auto top = r.removeFromTop (theme::px (24));
         for (auto* b : counts) { b->setBounds (top.removeFromLeft (b->idealWidth (theme::smallControl))); top.removeFromLeft (6); }
         r.removeFromTop (6);
-        view.setBounds (r.removeFromTop (kf::largest (70, r.getHeight() / 4)));
+        view.setBounds (r.removeFromTop (kf::largest (70, r.getHeight() / 4)).toFloat());
         r.removeFromTop (6);
         const int n = columns.size();
         const int w = n > 0 ? (r.getWidth() - 6 * (n - 1)) / n : 0;
-        for (auto* c : columns) { c->setBounds (r.removeFromLeft (w)); r.removeFromLeft (6); }
+        for (auto* c : columns) { c->setBounds (r.removeFromLeft (w).toFloat()); r.removeFromLeft (6); }
     }
 
     MultibandProcessor& proc;
     DeviceInstance& owner;
-    uikf::Carried<SpectrumView> view;   // Kalibre's own view (0197)
+    SpectrumView view;   // Kalibre's own view (0197)
     OwnedArray<theme::HouseButton> counts;
-    OwnedArray<Component> columns;
+    OwnedArray<kf::ui::View> columns;
+    std::shared_ptr<bool> alive = std::make_shared<bool> (true);
 };
 } // namespace
 

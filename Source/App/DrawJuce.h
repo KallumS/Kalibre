@@ -140,6 +140,13 @@ public:
     void drawText (const std::string& t, kf::draw::Rect r, int justify, bool ellipsis = true) { drawText (kf::String (t), r, justify, ellipsis); }
     // Words written in the code.
     void drawText (const char* t, kf::draw::IntRect r, int justify, bool ellipsis = true) { drawText (kf::String (t), r, justify, ellipsis); }
+    // JUCE's strings, while a panel's words are still JUCE's (0199 layer 7, piece 6).
+    void drawText (const juce::String& t, kf::draw::IntRect r, int justify, bool ellipsis = true) { drawText (kf::String (t.toStdString()), r, justify, ellipsis); }
+    void drawText (const juce::String& t, kf::draw::Rect r, int justify, bool ellipsis = true) { drawText (kf::String (t.toStdString()), r, justify, ellipsis); }
+    void drawFittedText (const juce::String& t, kf::draw::IntRect r, int justify, int maxLines, float minScale = 0.0f)
+    {
+        drawFittedText (kf::String (t.toStdString()), r, justify, maxLines, minScale);
+    }
     void drawText (const char* t, kf::draw::Rect r, int justify, bool ellipsis = true) { drawText (kf::String (t), r, justify, ellipsis); }
     void drawFittedText (const char* t, kf::draw::IntRect r, int justify, int maxLines, float minScale = 0.0f)
     {

@@ -207,6 +207,7 @@ public:
     int defaultScrollbarWidth() override { return 8; }   // JUCE's LookAndFeel_V4's
     kf::draw::Colour listBackground() override;
     kf::draw::Colour listOutline() override;
+    TreeColours treeColours() override;   // JUCE's TreeView colours in this look
     void drawTextBoxBackground (kf::draw::Canvas&, const kf::ui::TextBox&) override;
     void drawTextBoxOutline (kf::draw::Canvas&, const kf::ui::TextBox&) override;
     kf::draw::Font textBoxFont() override;

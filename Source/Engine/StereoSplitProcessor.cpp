@@ -504,10 +504,10 @@ public:
     {
         lmr.onClick = [this] { proc.setMode (StereoSplitProcessor::Mode::leftMiddleRight); };
         ms.onClick = [this] { proc.setMode (StereoSplitProcessor::Mode::middleSides); };
-        addAndMakeVisible (lmr.onScreen());
-        addAndMakeVisible (ms.onScreen());
+        addAndMakeVisible (lmr);
+        addAndMakeVisible (ms);
         addAndMakeVisible (scope);
-        proc.onChanged = [sp = SafePointer<StereoSplitEditor> (this)] { if (sp) sp->rebuild(); };
+        proc.onChanged = [this, alive = std::weak_ptr<bool> (alive)] { if (! alive.expired()) rebuild(); };
         setResizable (true, false);
         setSize (900, 330);
         rebuild();
@@ -517,14 +517,14 @@ public:
     void rebuild()
     {
         columns.clear();
-        for (int part : proc.partsInUse()) addAndMakeVisible (columns.add (makePartColumn (owner, proc, part).release()));
+        for (int part : proc.partsInUse()) addAndMakeVisible (*columns.add (makePartColumn (owner, proc, part).release()));
         lmr.setToggleState (proc.mode() == StereoSplitProcessor::Mode::leftMiddleRight, dontSendNotification);
         ms.setToggleState (proc.mode() == StereoSplitProcessor::Mode::middleSides, dontSendNotification);
         resized();
         repaint();
     }
 
-    void paint (Graphics& g) override { g.fillAll (juceColour (theme::sunken)); }
+    void paint (kf::draw::Canvas& c) override { c.setColour (theme::sunken); c.fillAll(); }
 
     void resized() override
     {
@@ -532,19 +532,20 @@ public:
         auto top = r.removeFromTop (theme::px (24));
         for (auto* b : { &lmr, &ms }) { b->setBounds (top.removeFromLeft (b->idealWidth (theme::smallControl))); top.removeFromLeft (6); }
         r.removeFromTop (6);
-        scope.setBounds (r.removeFromLeft (kf::smallest (380, r.getWidth() / 2)));
+        scope.setBounds (r.removeFromLeft (kf::smallest (380, r.getWidth() / 2)).toFloat());
         r.removeFromLeft (6);
         const int n = columns.size();
         const int w = n > 0 ? (r.getWidth() - 6 * (n - 1)) / n : 0;
-        for (auto* c : columns) { c->setBounds (r.removeFromLeft (w)); r.removeFromLeft (6); }
+        for (auto* c : columns) { c->setBounds (r.removeFromLeft (w).toFloat()); r.removeFromLeft (6); }
     }
 
     StereoSplitProcessor& proc;
     DeviceInstance& owner;
     theme::HouseButton lmr { "Left, Middle, Right", "Split by where each frequency sits: left of the left edge, between the edges, right of the right edge." };
     theme::HouseButton ms { "Middle and Sides", "Split into what both sides share and what differs between them." };
-    uikf::Carried<Scope> scope;   // Kalibre's own view (0197)
-    OwnedArray<Component> columns;
+    Scope scope;   // Kalibre's own view (0197)
+    OwnedArray<kf::ui::View> columns;
+    std::shared_ptr<bool> alive = std::make_shared<bool> (true);
 };
 } // namespace
 

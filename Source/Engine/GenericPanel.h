@@ -10,7 +10,8 @@
     for two steps, a menu for steps with words (fewer than 1000), else a slider and
     its value. Values read as JUCE's do (told of a change, then looked at at most
     every 20 ms; asleep up to a quarter second when nothing changes), set with a
-    gesture around them. Proved against JUCE's in Tests/App/TestGenericPanel.cpp.
+    gesture around them. Drawn with Kalibre's own tree and controls (0199 layer 7, piece 6,
+    step 4b). Proved against JUCE's in Tests/App/TestGenericPanel.cpp.
 */
 
 #pragma once
@@ -25,10 +26,12 @@ namespace kal::editors
 class GenericPanel final : public DevicePanel
 {
 public:
+    // A view of Kalibre's own since 0199 layer 7, piece 6; its list Kalibre's own tree
+    // (kf::ui::TreeView) and controls since step 4b.
     explicit GenericPanel (DeviceInstance&);
     ~GenericPanel() override;
 
-    void paint (juce::Graphics&) override;
+    void paint (kf::draw::Canvas&) override;
     void resized() override;
 
 private:

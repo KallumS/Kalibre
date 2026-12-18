@@ -326,6 +326,7 @@ unsigned int fontCursorFor (Cursor::Kind k)
         case K::iBeam: return XC_xterm;
         case K::leftRightResize: return XC_sb_h_double_arrow;
         case K::upDownResize: return XC_sb_v_double_arrow;
+        case K::bottomRightCornerResize: return XC_bottom_right_corner;
         case K::pointingHand: return XC_hand2;
         case K::picture: case K::normal: break;
     }

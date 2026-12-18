@@ -813,14 +813,14 @@ public:
         auto* s = p.session();
         const int w = p.editorWidth > 0 ? p.editorWidth : (s ? s->preferredWidth : 760);
         const int h = p.editorHeight > 0 ? p.editorHeight : (s ? s->preferredHeight : 680);
-        addAndMakeVisible (view);
+        add (view);
         setResizable (true, true);
         setResizeLimits (460, 360, 4096, 4096);
         setSize (w, h);
     }
-    void resized() override { view.setBounds (getLocalBounds()); }
+    void resized() override { view.setBounds (localBounds()); }
 
-    uikf::Carried<GfxView> view;   // Kalibre's own view (0197)
+    GfxView view;   // Kalibre's own view (0197)
 };
 } // namespace
 

@@ -69,6 +69,11 @@ size_t held();   // how many are in memory (tests)
 juce::Image grab (juce::Component& c);
 // The system's own reading of the screen: a null Image when it can't.
 juce::Image grabNative (juce::Component& c);
+// What's on the screen where a view of Kalibre's own is (a device's panel in a
+// window of Kalibre's own), the same way; drawn by Kalibre when it can't be read.
+juce::Image grab (kf::ui::View&);
+// The system's reading of an area (in points) of a window's native view, the window that wide in points.
+juce::Image grabNativeIn (void* window, juce::Rectangle<int> area, int windowWidth);
 // The same of a view the system draws (kf::ui::NativeChild's handle): all of it.
 juce::Image grabNativeView (void* handle);
 // One colour all over: the screen gave nothing worth keeping.

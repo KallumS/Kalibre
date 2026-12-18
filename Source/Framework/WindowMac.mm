@@ -92,6 +92,34 @@ Key keyOf (NSEvent* ev)
     return Key (code, mods, character);
 }
 
+// The Mac's diagonal resizing pointer, which AppKit doesn't name before macOS 15:
+// HIServices' own picture, as JUCE's MouseCursor reads it; the arrow if it's not there.
+NSCursor* cornerCursor()
+{
+    static NSCursor* made = []() -> NSCursor*
+    {
+        NSString* folder = @"/System/Library/Frameworks/ApplicationServices.framework/Versions/A/Frameworks/HIServices.framework/Versions/A/Resources/cursors/resizenorthwestsoutheast";
+        NSImage* original = [[NSImage alloc] initByReferencingFile: [folder stringByAppendingString: @"/cursor.pdf"]];
+        if (original == nil || ! [original isValid]) return nil;
+        const NSSize size = [original size];
+        NSImage* image = [[NSImage alloc] initWithSize: size];
+        for (int scale = 1; scale <= 4; ++scale)
+        {
+            NSAffineTransform* t = [NSAffineTransform transform];
+            [t scaleBy: (CGFloat) scale];
+            CGImageRef raster = [original CGImageForProposedRect: nil context: nil hints: @{ NSImageHintCTM: t }];
+            if (raster == nullptr) return nil;
+            NSBitmapImageRep* rep = [[NSBitmapImageRep alloc] initWithCGImage: raster];
+            [rep setSize: size];
+            [image addRepresentation: rep];
+        }
+        NSDictionary* info = [NSDictionary dictionaryWithContentsOfFile: [folder stringByAppendingString: @"/info.plist"]];
+        const CGFloat hotX = [[info valueForKey: @"hotx"] doubleValue], hotY = [[info valueForKey: @"hoty"] doubleValue];
+        return [[NSCursor alloc] initWithImage: image hotSpot: NSMakePoint (hotX, hotY)];
+    }();
+    return made != nil ? made : [NSCursor arrowCursor];
+}
+
 NSCursor* cursorFor (const Cursor& c)
 {
     using K = Cursor::Kind;
@@ -102,6 +130,7 @@ NSCursor* cursorFor (const Cursor& c)
         case K::iBeam: return [NSCursor IBeamCursor];
         case K::leftRightResize: return [NSCursor resizeLeftRightCursor];
         case K::upDownResize: return [NSCursor resizeUpDownCursor];
+        case K::bottomRightCornerResize: return cornerCursor();
         case K::pointingHand: return [NSCursor pointingHandCursor];
         case K::picture:
         {

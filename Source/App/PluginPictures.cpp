@@ -9,6 +9,8 @@
 #include "Editors.h"
 #include "PluginApart.h"
 #include "Theme.h"
+#include "DrawJuce.h"
+#include "Window.h"
 
 namespace kal::pictures
 {
@@ -159,10 +161,40 @@ bool looksBlank (const Image& img)
     return true;
 }
 
+Image grab (kf::ui::View& v)
+{
+    // A plug-in's own view: the view it draws in.
+    if (auto* own = dynamic_cast<PluginViewEditor*> (&v); own != nullptr && own->pluginView().area().handle() != nullptr)
+        return grabNativeView (own->pluginView().area().handle());
+    // In a window of Kalibre's own: the screen where it is there.
+    if (auto* w = kf::ui::Window::holding (v); w != nullptr && v.isShowing())
+        if (auto* system = w->getSystem())
+        {
+            const auto a = w->areaOf (v);
+            auto img = grabNativeIn (system->nativeParent(), { (int) a.x, (int) a.y, (int) a.w, (int) a.h }, w->content().getWidth());
+            if (img.isValid() && ! looksBlank (img)) return img;
+            // What Kalibre draws itself (its own devices), where the screen can't be read: the window drawn there.
+            const float scale = kf::largest (1.0f, v.pixelScale());
+            Image drawn (Image::ARGB, kf::largest (1, kf::roundToInt (a.w * scale)), kf::largest (1, kf::roundToInt (a.h * scale)), true);
+            {
+                Graphics g (drawn);
+                g.addTransform (AffineTransform::translation (-a.x, -a.y).scaled (scale));
+                JuceCanvas canvas (g);
+                w->paint (canvas, a);
+            }
+            if (! looksBlank (drawn)) return drawn;
+            return img.isValid() ? img : drawn;
+        }
+    // Carried by JUCE: its carrier's.
+    if (auto* c = uikf::componentOf (v)) return grab (*c);
+    return {};
+}
+
 Image grab (Component& c)
 {
     // A plug-in's window held straight in a window of Kalibre's own (0199 layer 4): the view it draws in.
-    if (auto* own = dynamic_cast<PluginViewEditor*> (&c); own != nullptr && own->heldStraight())
+    // (A view of Kalibre's own since 0199 layer 7, piece 6: wherever it's carried, the view it draws in.)
+    if (auto* own = dynamic_cast<PluginViewEditor*> (editors::panelOf (&c)); own != nullptr && own->pluginView().area().handle() != nullptr)
         return grabNativeView (own->pluginView().area().handle());
     auto img = grabNative (c);
     if (img.isValid() && ! looksBlank (img)) return img;
@@ -190,7 +222,7 @@ std::unique_ptr<PluginWindow> pictureWindow (DeviceInstance& p)
 }
 bool generic (const PluginWindow& w)
 {
-    return dynamic_cast<editors::GenericPanel*> (w.getContentComponent()) != nullptr;
+    return dynamic_cast<editors::GenericPanel*> (w.panel()) != nullptr;
 }
 } // namespace
 
@@ -370,7 +402,7 @@ void Taker::shoot()
     stage = Stage::Next;
     if (! current) { startTimer (10); return; }
     auto& w = *current->window;
-    if (generic (w) || w.getContentComponent() == nullptr) ++summary.noWindow;
+    if (generic (w) || w.panel() == nullptr) ++summary.noWindow;
     else
     {
         // A plug-in apart (0192) is shown by its helper, in a window of the helper's own
@@ -379,9 +411,9 @@ void Taker::shoot()
         // screen, the helper's window in front, as it always did.
         Image img;
        #if ! KF_LINUX
-        if (auto* apart = dynamic_cast<PluginApartEditor*> (w.getContentComponent())) img = apart->picture();
+        if (auto* apart = dynamic_cast<PluginApartEditor*> (w.panel())) img = apart->picture();
        #endif
-        if (img.isNull() || looksBlank (img)) img = grab (*w.getContentComponent());
+        if (img.isNull() || looksBlank (img)) img = grab (*w.panel());
         if (img.isValid() && ! looksBlank (img) && keep (img, current->desc)) ++summary.taken;
         else
         {

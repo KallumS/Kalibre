@@ -148,7 +148,7 @@ struct Wheel
 // Kalibre's (the tools' pencil, scissors...), its hot spot where it points.
 struct Cursor
 {
-    enum class Kind { normal, crosshair, draggingHand, iBeam, leftRightResize, upDownResize, pointingHand, picture };
+    enum class Kind { normal, crosshair, draggingHand, iBeam, leftRightResize, upDownResize, pointingHand, picture, bottomRightCornerResize };
     struct Picture
     {
         int width = 0, height = 0;          // in pixels
@@ -352,6 +352,22 @@ public:
     void setFocusCause (Focus f) { cause = f; }   // by what carries it, before focusGained
 
     void add (View&, int index = -1);   // a child, in front of those before it
+    // Kept in front of its brothers and sisters that aren't (JUCE's setAlwaysOnTop): one
+    // added later goes behind it. Turned on, it comes to the front.
+    void setAlwaysOnTop (bool);
+    bool isAlwaysOnTop() const { return onTop; }
+    // Told when it's moved or resized, after it and its parent are (JUCE's
+    // ComponentListener::componentMovedOrResized), and as it's deleted, while it's still
+    // in its parent (componentBeingDeleted: what's its own is gone by then, as in JUCE's).
+    // Not owned; removed before the watcher goes.
+    struct Watcher
+    {
+        virtual ~Watcher() = default;
+        virtual void viewMovedOrResized (View&, bool wasMoved, bool wasResized) = 0;
+        virtual void viewBeingDeleted (View&) {}
+    };
+    void addWatcher (Watcher*);
+    void removeWatcher (Watcher*);
     void remove (View&);
     View* parent() const { return up; }
     const std::vector<View*>& children() const { return kids; }
@@ -472,7 +488,8 @@ public:
 
 private:
     draw::Rect box;
-    bool visible = true, opaque = false, wantsKeys = false, mouseSelf = true, mouseChildren = true, card = false;
+    bool visible = true, opaque = false, wantsKeys = false, mouseSelf = true, mouseChildren = true, card = false, onTop = false;
+    std::vector<Watcher*> watchers;
     bool wheelPassed = false;
     bool enabled = true, clickKeys = true;
     Focus cause = Focus::asked;

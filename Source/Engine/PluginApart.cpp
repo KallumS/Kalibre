@@ -1150,7 +1150,9 @@ struct Helper
                 const float x = in.readFloat(), y = in.readFloat();
                 if (window == nullptr) { o.writeString ("its window isn't open"); return false; }
                 kf::String said;
-                const bool ok = kontakt::dropFile (window->shown(), file, { x, y }, said);
+                auto* panel = editors::panelOf (&window->shown());
+                const bool ok = panel != nullptr && kontakt::dropFile (*panel, file, { x, y }, said);
+                if (panel == nullptr) said = "its window isn't a panel";
                 o.writeString (said);
                 return ok;
             }

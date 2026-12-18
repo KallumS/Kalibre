@@ -659,7 +659,7 @@ Image pictureApart (bool own)
     CHECK (stand->hostedByKalibre() == own);
     CHECK (testing::hasWindow (*p));
     testing::Shown shown (testing::openWindow (*p));
-    auto* standIn = dynamic_cast<PluginApartEditor*> (shown.get());
+    auto* standIn = dynamic_cast<PluginApartEditor*> (shown.panel());   // a view of Kalibre's own, carried (an API move)
     CHECK (standIn != nullptr);
     if (standIn == nullptr) return {};
     CHECK_EQ (shown->getWidth(), 400);
@@ -1109,7 +1109,7 @@ TEST ("own hosting (0199, layer 4): a plug-in's own window is a view the system 
         CHECK_EQ (hosted, 1);
         CHECK_EQ (viaJuce, 0);   // in Kalibre's own window, nothing of JUCE's between
         // Drawn as JUCE's hosting draws it, where Kalibre puts it.
-        const auto picturesOf = [&] { return std::pair (pictures::grab (*a.getContentComponent()), pictures::grab (*b.getContentComponent())); };
+        const auto picturesOf = [&] { return std::pair (pictures::grab (*a.otherContent()), pictures::grab (*b.panel())); };
         CHECK (waitUntil ([&] { auto [x, y] = picturesOf(); return x.isValid() && ! pictures::looksBlank (x) && differing (x, y) == 0; }));
         auto [x, y] = picturesOf();
         std::printf ("  pictures: %dx%d and %dx%d, %d pixels differ\n", x.getWidth(), x.getHeight(), y.getWidth(), y.getHeight(), differing (x, y));
@@ -1117,8 +1117,8 @@ TEST ("own hosting (0199, layer 4): a plug-in's own window is a view the system 
         // Made bigger by its window: the plug-in takes what it allows, as through JUCE's hosting, and draws the same.
         a.setSize (a.getWidth() + 61, a.getHeight() + 37);
         b.setSize (b.getWidth() + 61, b.getHeight() + 37);
-        CHECK (waitUntil ([&] { return a.getContentComponent()->getWidth() == b.getContentComponent()->getWidth()
-                                       && a.getContentComponent()->getHeight() == b.getContentComponent()->getHeight(); }));
+        CHECK (waitUntil ([&] { return a.otherContent()->getWidth() == b.panel()->getWidth()
+                                       && a.otherContent()->getHeight() == b.panel()->getHeight(); }));
         CHECK (waitUntil ([&] { auto [p, q] = picturesOf(); return p.isValid() && ! pictures::looksBlank (p) && differing (p, q) == 0; }));
         {
             auto [p, q] = picturesOf();
@@ -1139,14 +1139,14 @@ TEST ("clap hosting (0199, layer 4): the test CLAP's window is a view the system
     CHECK (testing::hasWindow (*p));
     {
         PluginWindow w ("CLAP", testing::openRaw (*p), {});
-        CHECK (! testing::generic (w.getContentComponent()));   // its own window
+        CHECK (! testing::generic (w.panel()));   // its own window
         w.setTopLeftPosition ({ 140, 160 });
         w.setVisible (true);
         int hosted = 0, viaJuce = 0;
         hostedUnder (static_cast<SettingsWindow&> (w).content(), hosted, viaJuce);
         CHECK_EQ (hosted, 1);
         CHECK_EQ (viaJuce, 0);
-        auto* shown = w.getContentComponent();
+        auto* shown = w.panel();
         // It asked to be 340 by 220 when it was first shown: the window follows.
         CHECK (waitUntil ([&] { return shown->getWidth() == 340 && shown->getHeight() == 220 && w.getWidth() == 340 && w.getHeight() == 220; }));
         std::printf ("  its own size: %dx%d, the window %dx%d\n", shown->getWidth(), shown->getHeight(), w.getWidth(), w.getHeight());

@@ -1,12 +1,17 @@
 // kal::DevicePanel, a device's window of Kalibre's own (0199 layer 7, piece 5c, step 5),
 // against JUCE's AudioProcessorEditor, whose rules it ports: the same steps on each, every
 // answer the same (resizing, limits, the corner, the host's scale, the window's peer), and
-// a device's one active panel as JUCE's processor's one active editor.
+// a device's one active panel as JUCE's processor's one active editor. Kalibre's is a view of
+// Kalibre's own since piece 6, step 4 (its corner, limits and scale ported, kf::ui::ResizableCorner
+// and kf::ui::BoundsConstrainer): read through its own calls, the log's words the same (an API move).
 
 #include "Check.h"
 #include "DeviceInstance.h"
 #include "DevicePanel.h"
 #include "JuceEditors.h"
+#include "Resizing.h"
+
+#include <type_traits>
 
 #include <juce_audio_processors/juce_audio_processors.h>
 
@@ -61,30 +66,75 @@ struct Bare final : public kf::audio::Processor
 };
 
 std::string text (juce::Rectangle<int> r) { return r.toString().toStdString(); }
+std::string text (kf::draw::IntRect r) { return text (juce::Rectangle<int> (r.x, r.y, r.w, r.h)); }
 
-std::string limits (juce::ComponentBoundsConstrainer* c)
+template <typename Constrainer>
+std::string limits (Constrainer* c)
 {
     if (c == nullptr) return "none";
     return std::to_string (c->getMinimumWidth()) + "x" + std::to_string (c->getMinimumHeight()) + "-"
          + std::to_string (c->getMaximumWidth()) + "x" + std::to_string (c->getMaximumHeight());
 }
 
+// Its corners, as each holds them: JUCE's children, Kalibre's own views.
+std::string corners (JuceSide& p, int& n)
+{
+    std::string s;
+    for (auto* ch : p.getChildren())
+        if (auto* r = dynamic_cast<juce::ResizableCornerComponent*> (ch))
+        {
+            ++n;
+            s += ", corner " + text (r->getBounds()) + (r->isVisible() ? " shown" : " hidden") + (r->isAlwaysOnTop() ? " on top" : "");
+        }
+    return s;
+}
+std::string corners (OwnSide& p, int& n)
+{
+    std::string s;
+    for (auto* ch : p.children())
+        if (auto* r = dynamic_cast<kf::ui::ResizableCorner*> (ch))
+        {
+            ++n;
+            s += ", corner " + text (r->bounds().getSmallestIntegerContainer()) + (r->isVisible() ? " shown" : " hidden") + (r->isAlwaysOnTop() ? " on top" : "");
+        }
+    return s;
+}
+// The host's scale: JUCE's as its transform, Kalibre's as its scale.
+std::pair<float, float> scaleOf (JuceSide& p) { const auto t = p.getTransform(); return { t.mat00, t.mat11 }; }
+std::pair<float, float> scaleOf (OwnSide& p) { return { p.scale(), p.scale() }; }
+
 template <typename Panel>
 std::string state (Panel& p)
 {
     std::string s = "resizable " + std::to_string (p.isResizable()) + ", limits " + limits (p.getConstrainer())
                   + ", bounds " + text (p.getBounds());
-    int corners = 0;
-    for (auto* ch : p.getChildren())
-        if (auto* r = dynamic_cast<juce::ResizableCornerComponent*> (ch))
-        {
-            ++corners;
-            s += ", corner " + text (r->getBounds()) + (r->isVisible() ? " shown" : " hidden") + (r->isAlwaysOnTop() ? " on top" : "");
-        }
-    s += ", corners " + std::to_string (corners);
-    const auto t = p.getTransform();
-    s += ", transform " + std::to_string (t.mat00) + " " + std::to_string (t.mat11);
+    int n = 0;
+    s += corners (p, n);
+    s += ", corners " + std::to_string (n);
+    const auto [sx, sy] = scaleOf (p);
+    s += ", transform " + std::to_string (sx) + " " + std::to_string (sy);
     return s;
+}
+
+// The window it's shown in told its limits when it takes it, and told again when they change:
+// JUCE's peer, its own window on the desktop; Kalibre's, a window of Kalibre's own, holding it
+// (it reads them as it takes it, and hears onLimitsChanged).
+struct OnScreen
+{
+    std::function<const void*()> told;
+    std::function<void()> gone;
+};
+OnScreen show (JuceSide& p)
+{
+    p.addToDesktop (juce::ComponentPeer::windowIsTemporary | juce::ComponentPeer::windowIgnoresKeyPresses);
+    auto* peer = p.getPeer();
+    return { [peer] () -> const void* { return peer != nullptr ? peer->getConstrainer() : nullptr; }, [&p] { p.removeFromDesktop(); } };
+}
+OnScreen show (OwnSide& p)
+{
+    auto heard = std::make_shared<const void*> (p.getConstrainer());
+    p.onLimitsChanged = [heard] (kf::ui::BoundsConstrainer* c) { *heard = c; };
+    return { [heard] { return *heard; }, [&p] { p.onLimitsChanged = nullptr; } };
 }
 
 // The same steps on either.
@@ -124,7 +174,8 @@ std::vector<std::string> walk (Panel& p)
     p.setResizeLimits (300, 300, 300, 300);
     note ("one size only");
 
-    juce::ComponentBoundsConstrainer own;
+    using Constrainer = std::conditional_t<std::is_base_of_v<juce::Component, Panel>, juce::ComponentBoundsConstrainer, kf::ui::BoundsConstrainer>;
+    Constrainer own;
     own.setSizeLimits (100, 100, 400, 400);
     p.setConstrainer (&own);
     log.push_back ("custom is its: " + std::to_string (p.getConstrainer() == &own));
@@ -136,7 +187,7 @@ std::vector<std::string> walk (Panel& p)
     note ("corner with custom");
     p.setBoundsConstrained ({ 0, 0, 5000, 5000 });
     note ("custom clips");
-    juce::ComponentBoundsConstrainer fixed;
+    Constrainer fixed;
     fixed.setSizeLimits (250, 250, 250, 250);
     p.setConstrainer (&fixed);
     note ("custom of one size");
@@ -144,12 +195,11 @@ std::vector<std::string> walk (Panel& p)
     note ("limits ignored, one size");
 
     // On the desktop: its window's peer told its limits, and told again when they change.
-    p.addToDesktop (juce::ComponentPeer::windowIsTemporary | juce::ComponentPeer::windowIgnoresKeyPresses);
-    auto* peer = p.getPeer();
-    log.push_back ("peer told: " + std::to_string (peer != nullptr && peer->getConstrainer() == &fixed));
+    auto shown = show (p);
+    log.push_back ("peer told: " + std::to_string (shown.told() == &fixed));
     p.setConstrainer (&own);
-    log.push_back ("peer told again: " + std::to_string (peer != nullptr && peer->getConstrainer() == &own));
-    p.removeFromDesktop();
+    log.push_back ("peer told again: " + std::to_string (shown.told() == &own));
+    shown.gone();
 
     p.setResizable (false, false);
     p.setConstrainer (nullptr);

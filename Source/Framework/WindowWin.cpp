@@ -180,6 +180,7 @@ HCURSOR cursorFor (Cursor::Kind k)
         case K::iBeam: id = 32513; break;             // IDC_IBEAM
         case K::leftRightResize: id = 32644; break;   // IDC_SIZEWE
         case K::upDownResize: id = 32645; break;      // IDC_SIZENS
+        case K::bottomRightCornerResize: id = 32642; break;   // IDC_SIZENWSE
         case K::pointingHand: id = 32649; break;      // IDC_HAND
         case K::picture: case K::normal: break;
     }

@@ -361,7 +361,7 @@ public:
     // `held` is the drums as the engine holds them (their DeviceInstance), `p` the drums themselves.
     DrumMachineEditor (DeviceInstance& held, DrumMachine& p) : DevicePanel (held), proc (p), dragOut (p)
     {
-        for (auto* b : { &playPattern, &steps, &randomBeat, &randomSamples, &clear, &addPad, (theme::HouseButton*) &dragOut }) addAndMakeVisible (b->onScreen());
+        for (auto* b : { &playPattern, &steps, &randomBeat, &randomSamples, &clear, &addPad, (theme::HouseButton*) &dragOut }) addAndMakeVisible (*b);
         playPattern.setClickingTogglesState (false);
         playPattern.onClick = [this] { kitChange ("Play Pattern", [] (drumkit::Kit& k) { k.playsPattern = ! k.playsPattern; }); };
         steps.onClick = [this] { stepsMenu(); };
@@ -377,11 +377,11 @@ public:
         swing.onDragStart = [this] { swingBefore = proc.kit(); };
         swing.onValueChange = [this] { auto k = proc.kit(); k.pattern.swing = swing.getValue(); proc.setKit (k); };
         swing.onDragEnd = [this] { const auto after = proc.kit(); proc.setKit (swingBefore); proc.perform ("Swing", [this, after] { proc.setKit (after); }); };
-        addAndMakeVisible (swing.onScreen());
-        proc.onKitChanged = [sp = SafePointer<DrumMachineEditor> (this)] { if (sp) sp->kitChanged(); };
+        addAndMakeVisible (swing);
+        proc.onKitChanged = [this, alive = std::weak_ptr<bool> (alive)] { if (! alive.expired()) kitChanged(); };
         rowView.setViewedComponent (&rowHolder);
         rowView.setScrollBarsShown (true, false);
-        addAndMakeVisible (rowView.onScreen());
+        addAndMakeVisible (rowView);
         setResizable (true, false);
         rebuild();
         setSize (1100, preferredHeight());
@@ -391,7 +391,7 @@ public:
     ~DrumMachineEditor() override
     {
         proc.onKitChanged = nullptr;
-        editors::close (inner.getComponent());
+        editors::close (std::exchange (inner, nullptr));
     }
 
     int preferredHeight() const { return theme::px (40) + (int) proc.kit().pads.size() * theme::px (rowHeight) + 12; }
@@ -410,7 +410,7 @@ public:
     {
         // A pad added or taken out: the rows made again once the edit that did it has returned.
         if (rows.size() != (int) proc.kit().pads.size())
-            kf::messages::post ([sp = SafePointer<DrumMachineEditor> (this)] { if (sp) { sp->rebuild(); sp->setSize (sp->getWidth(), sp->preferredHeight()); } });
+            kf::messages::post ([this, alive = std::weak_ptr<bool> (alive)] { if (! alive.expired()) { rebuild(); setSize (getWidth(), preferredHeight()); } });
         else { for (auto* r : rows) r->update(); update(); }
         if (shown >= 0 && proc.padPlugin (shown) != shownPlugin) showPlugin (shown);
     }
@@ -431,8 +431,7 @@ public:
 
     void showPlugin (int i)
     {
-        editors::close (inner.getComponent());
-        inner = nullptr;
+        editors::close (std::exchange (inner, nullptr));
         shown = i;
         shownPlugin = proc.padPlugin (i);
         if (shownPlugin && shownPlugin->hasEditor())
@@ -509,12 +508,13 @@ public:
         proc.perform (label, [this, k] { proc.setKit (k); });
     }
 
-    void paint (Graphics& g) override
+    void paint (kf::draw::Canvas& canvas) override
     {
+        Pen g (canvas);
         g.fillAll (juceColour (theme::sunken));
         g.setColour (juceColour (theme::textSecondary));
         g.setFont (theme::font (theme::smallPoints));
-        g.drawText ("Swing", uikf::toJuce (swing.getBounds().translated (swing.getWidth() + 2, 0).withWidth (40)), kf::draw::centredLeft, false);
+        g.drawText ("Swing", swing.getBounds().translated (swing.getWidth() + 2, 0).withWidth (40), kf::draw::centredLeft, false);
     }
 
     void resized() override
@@ -545,7 +545,7 @@ public:
         {
             r.removeFromLeft (8);
             if (inner->isResizable()) inner->setBounds (r);
-            else inner->setTopLeftPosition (r.getTopLeft());
+            else inner->setTopLeftPosition (r.getX(), r.getY());
         }
     }
 
@@ -565,9 +565,10 @@ public:
     uikf::JuceChildren rowPart { rowHolder };   // Kalibre's own (0197 layer 2)
     OwnedArray<PadRow> rows;                  // after it: they go first
     theme::Viewport rowView;                  // Kalibre's own (0197 layer 4)
-    Component::SafePointer<DevicePanel> inner;
+    DevicePanel* inner = nullptr;   // a child: the chosen pad's plug-in
     DeviceInstance* shownPlugin = nullptr;
     int shown = -1, lastStep = -2;
+    std::shared_ptr<bool> alive = std::make_shared<bool> (true);
 };
 } // namespace
 

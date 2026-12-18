@@ -82,6 +82,9 @@ std::shared_ptr<void> watchSidewaysSwipes (kf::ui::View& area, std::function<boo
 // used it. `swipeWatched`: whether a watch's area holds `over` (the helper keeps the swipe then).
 bool swipedOver (juce::Component& over, float px);
 bool swipeWatched (juce::Component& over);
+// The same over a view of Kalibre's own (a device's panel, 0199 layer 7, piece 6).
+bool swipedOver (const kf::ui::View& over, float px);
+bool swipeWatched (const kf::ui::View& over);
 // Where a watched area is in the system's window: the system's view it's drawn
 // in (an NSView on the Mac) and its place there, in points down from its top left.
 struct SwipeArea { void* nativeView = nullptr; juce::Rectangle<float> area; };
