@@ -12,7 +12,7 @@
  #include "WindowMac.h"
 #elif KF_WINDOWS
  #include "WindowWin.h"
-#elif KF_HAS_OWN_WINDOW_LINUX
+#else
  #include "WindowLinux.h"
 #endif
 
@@ -216,26 +216,14 @@ ToolBox* ToolBox::open() { return openNow(); }
 
 namespace
 {
-// JUCE's small window for the box (KALIBRE_JUCE_WINDOWS=on): modal, as a menu, closed
-// by a click anywhere else; deleted once it's let go.
-struct ToolBoxWindow : public uikf::Carried<ToolBox>
-{
-    ToolBoxWindow (Controller& c, tools::Area area) : Carried (c, area)
-    {
-        get().closeWindow = [this] { if (isCurrentlyModal()) exitModalState (0); else delete this; };
-    }
-    void inputAttemptWhenModal() override { get().closeWindow(); }
-};
-
 #if KF_MAC
 using OwnSystemWindow = kf::ui::MacWindow;
 #elif KF_WINDOWS
 using OwnSystemWindow = kf::ui::WindowsWindow;
-#elif KF_HAS_OWN_WINDOW_LINUX
+#else
 using OwnSystemWindow = kf::ui::LinuxWindow;
 #endif
 
-#if KF_MAC || KF_WINDOWS || KF_HAS_OWN_WINDOW_LINUX
 // Kalibre's own (0197 layer 7): the box in a pop-up window, taking all the input
 // while it's open as JUCE's modal one did (kf::ui::Window::setPopup); gone a
 // moment after it's closed (it's closed from inside the box).
@@ -267,7 +255,6 @@ struct OwnToolBox
     OwnSystemWindow window;
     bool closing = false;
 };
-#endif
 } // namespace
 
 void ToolBox::show (Controller& c, tools::Area area, kf::draw::IntPoint screen)
@@ -277,31 +264,12 @@ void ToolBox::show (Controller& c, tools::Area area, kf::draw::IntPoint screen)
     auto r = kf::draw::IntRect (measure.getWidth(), measure.getHeight()).withPosition (screen.translated (-theme::px (24), -theme::px (20)));
     if (auto* d = Desktop::getInstance().getDisplays().getDisplayForPoint (uikf::toJuce (screen.toFloat())))   // JUCE's screens
         r = r.constrainedWithin (uikf::toKfInt (d->userBounds.toNearestInt()));
-   #if KF_MAC || KF_WINDOWS || KF_HAS_OWN_WINDOW_LINUX
-    if (! SettingsWindow::juceWindows())
-    {
-        auto* own = new OwnToolBox (c, area, r);
-       #if KF_HAS_OWN_WINDOW_LINUX && ! KF_MAC && ! KF_WINDOWS
-        if (! own->window.isConnected()) delete own;
-        else
-       #endif
-        {
-            if (auto* before = openNow()) before->close();
-            openNow() = &own->box;
-            kf::ui::Window::setPopup (&own->window.window(), [own] { own->box.close(); });
-            own->window.show (true);
-            own->box.grabKeyboardFocus();
-            return;
-        }
-    }
-   #endif
-    auto* box = new ToolBoxWindow (c, area);
-    openNow() = &box->get();
-    box->setBounds (uikf::toJuce (r));   // JUCE's window (KALIBRE_JUCE_WINDOWS)
-    box->addToDesktop (ComponentPeer::windowIsTemporary | ComponentPeer::windowHasDropShadow);
-    box->setVisible (true);
-    box->enterModalState (true, nullptr, true);
-    box->get().grabKeyboardFocus();
+    auto* own = new OwnToolBox (c, area, r);
+    if (auto* before = openNow()) before->close();
+    openNow() = &own->box;
+    kf::ui::Window::setPopup (&own->window.window(), [own] { own->box.close(); });
+    own->window.show (true);
+    own->box.grabKeyboardFocus();
 }
 
 kf::draw::IntRect ToolBox::cellBounds (int i) const

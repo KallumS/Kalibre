@@ -5,9 +5,9 @@
 
     Since layer 7 of stage 5b (0197) it's a window of Kalibre's own: the Mac's
     NSWindow (kf::ui::MacWindow), Win32's (kf::ui::WindowsWindow) or X11's
-    (kf::ui::LinuxWindow), no JUCE between the view and the screen. With
-    KALIBRE_JUCE_WINDOWS=on it's JUCE's DocumentWindow as before, the view
-    carried by a JuceView. Either way: its native title bar and close button,
+    (kf::ui::LinuxWindow), no JUCE between the view and the screen; JUCE's
+    DocumentWindow, the way back (KALIBRE_JUCE_WINDOWS=on), went in 0199's
+    layer 7 (piece 6). Its native title bar and close button,
     resized no smaller than it was made to allow, closed (hidden) with the
     close button, Command-W (Ctrl+W) or Esc, the theme's ground behind the view.
 */
@@ -68,12 +68,31 @@ public:
     // What it shows, as a picture this many pixels a point (the guide's, KalibreRender).
     juce::Image snapshot (float scale) const;
 
-    // Kalibre's own window (0197 layer 7), unless KALIBRE_JUCE_WINDOWS=on.
-    static bool juceWindows();
-    kf::ui::Window* ownWindow() const;           // nullptr when it's JUCE's
-    juce::Component* juceWindow() const;         // nullptr when it's Kalibre's own
+    kf::ui::Window* ownWindow() const;           // Kalibre's own (0197 layer 7); nullptr only in a test's other window
 
-    struct Shown;   // the window it's in: Kalibre's own or JUCE's
+    // The window it's in: Kalibre's own, or a test's (JUCE's DocumentWindow, to
+    // compare with until 0199's piece 8, Tests/App/JuceWindows.h).
+    struct Shown
+    {
+        virtual ~Shown() = default;
+        virtual void setVisible (bool) = 0;
+        virtual bool isVisible() const = 0;
+        virtual void toFront (bool takeKeys) = 0;
+        virtual juce::Rectangle<int> screenBounds() const = 0;
+        virtual void setScreenBounds (juce::Rectangle<int>) = 0;
+        virtual kf::ui::Window* own() { return nullptr; }
+        virtual juce::Image picture (float) const { return {}; }   // a test's other window's
+        bool escapeCloses = true;
+        bool closable = true;   // none: no close button, and Command-W and Esc don't close it
+        std::function<void()> closeAsked;   // none: hidden
+        void close() { if (closeAsked) closeAsked(); else setVisible (false); }
+        // Command-W (Ctrl+W elsewhere) or Esc: the window's closed (Esc only when it isn't left to the content).
+        static bool closes (const kf::ui::Key&, bool escapeToo);
+    };
+    // The test program's other window (JUCE's), made in place of Kalibre's own while
+    // it's set; never set in Kalibre: title, the view, size, smallest size, kind.
+    using OtherWindow = std::function<std::unique_ptr<Shown> (const kf::String&, kf::ui::View&, int, int, int, int, Kind)>;
+    static OtherWindow& otherWindowForTests();
 
 private:
     kf::String name;

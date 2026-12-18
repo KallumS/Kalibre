@@ -1657,7 +1657,7 @@ struct OwnQuestion
 
 bool askedInOwn (const kf::ui::Question& q, Answered& answer)
 {
-    if (SettingsWindow::juceWindows() || ui::host() != nullptr || ui::hostView() == nullptr) return false;
+    if (ui::host() != nullptr || ui::hostView() == nullptr) return false;
     if (! ui::ownQuestionPlace ({ 1, 1 })) return false;
     new OwnQuestion (q, questionScreen(), std::move (answer));   // it deletes itself once answered
     return true;

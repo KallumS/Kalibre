@@ -651,13 +651,15 @@ do), so it's left out under CI's Linux without one.
   either kind. Windows' and Linux's menus are JUCE's until stage 6's
   layer 5.
 
-- `KALIBRE_JUCE_WINDOWS=on` (layer 7): the settings windows (Studio, Keys,
-  the Plug-in Manager, Library Folders, the Articulation Manager, DAW Battle Pass) are
-  JUCE's `DocumentWindow`s again, as before layer 7. Unset, each is a
-  window of Kalibre's own (`kal::SettingsWindow`, `Source/App/SettingsWindow.*`:
-  `MacWindow`, `WindowsWindow` or `LinuxWindow`, the view drawn straight
-  onto the screen by the system's own drawing). Kept for a few builds, then
-  stage 6 takes it away. The browser and the main window aren't switched yet.
+- `KALIBRE_JUCE_WINDOWS=on` (layer 7) brought JUCE's `DocumentWindow`s back
+  for the settings windows, the plug-in windows, Battle Pass, the toolbox and
+  the main window. Gone in 0199's layer 7 (piece 6, step 1): every window is
+  Kalibre's own (`MacWindow`, `WindowsWindow` or `LinuxWindow`), whatever the
+  switch says (the test "stage 6 (0199, layer 7): every window is Kalibre's
+  own…"), and the app on Linux needs X11's, Cairo's and Pango's headers to
+  build. The tests that compare a settings window with JUCE's make JUCE's
+  themselves (`Tests/App/JuceWindows.h`, `testing::JuceWindows`, through
+  `SettingsWindow::otherWindowForTests`, never set in Kalibre) until piece 8.
 
 The keys, the views and the menus' contents are Kalibre's own with nothing to
 switch: they were proved the same as JUCE's (keys key for key, `Keys.json`

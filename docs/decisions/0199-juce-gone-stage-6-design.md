@@ -1073,6 +1073,67 @@ switch, as the window's and the audio files' do.
   (JUCE's script made each tab four spaces). JUCE's plug-in module is still
   built and linked, for the tests' JUCE hosting and ARA's host library,
   until pieces 8 and 9.
+- Layer 7, piece 6 measured and planned (18 December). JUCE's window and
+  drawing names left in Kalibre's code (not the tests): 1,326, of which the
+  bridges hold most (`UiJuce` 322, `Theme`'s look 301, `DrawJuce` 116);
+  then the windows' JUCE parts: every built-in device's panel is still a
+  JUCE component (`DevicePanel`, 20 kinds, and `GenericPanel` on JUCE's
+  sliders and tree), held in Kalibre's windows by `uikf::Foreign`, as are a
+  plug-in's view (`PluginViewEditor`, the VST3 frame, the rack's
+  `PluginClip`), the menu bar on Windows and Linux (JUCE's
+  `MenuBarComponent`) and the Kontakt drop (`NSViewComponent`); pictures
+  (`juce::Image` and its PNG, 13 files), text measured by JUCE's shaper
+  (`GlyphArrangement`, `juceMeasurer`); Lua's `gfx.showmenu`, ysfx's JUCE
+  view for JSFX drawing, drag and drop (`DragAndDropTarget`, 8 files) and
+  the screen reader's JUCE half (`AccessibilityHandler`). In eleven steps,
+  each built, tested and committed:
+  - **6a, the windows' JUCE parts.** (1) JUCE's windows gone
+    (`KALIBRE_JUCE_WINDOWS`: JUCE's `DocumentWindow` in the main, settings
+    and plug-in windows, the toolbox's box, Battle Pass). (2) JUCE's menus
+    gone (`KALIBRE_JUCE_MENUS`, `KALIBRE_OWN_MENUS=off`): every menu and
+    combo box list Kalibre's own (the Mac's own on the Mac, drawn on Windows
+    and Linux), the menu bar on Windows and Linux a drawn view of Kalibre's
+    own, and the menu bar's model Kalibre's own (names and menus, as the
+    Mac's menu bar already asks). (3) JUCE's file panels gone
+    (`KALIBRE_JUCE_FILE_PANELS`); on Linux with neither kdialog nor zenity,
+    where JUCE drew a browser of its own, a drawn panel of Kalibre's own.
+    (4) A device's panel a view of Kalibre's own: `DevicePanel` off JUCE's
+    component (its limits, corner and scale ported, held to JUCE's as
+    now), each built-in device's panel, and `GenericPanel` on Kalibre's
+    own controls (its layout and every control's use held to JUCE's as
+    now); the rack and the plug-in windows hold them as views, so the
+    render tool draws the rack's panels again. (5) A plug-in's own window
+    without JUCE: `PluginViewEditor` and the VST3 frame gone (the plug-in's
+    view straight in a `kf::ui::NativeChild`), `NativeChild` on each
+    system's own embedding (no `NSViewComponent`, `HWNDComponent`,
+    `XEmbedComponent`), the rack's `PluginClip`, the Kontakt drop and a
+    plug-in apart's window; `uikf::Foreign` gone. (6) Windows' film on
+    Media Foundation (`IMFMediaEngine`), `KALIBRE_JUCE_VIDEO` and
+    `juce_video` gone, its two tests run on CI's Windows.
+  - **6b, pictures and text.** (7) `kf::draw::Image`, PNG read and written
+    by each system's own (ImageIO, WIC, Cairo), proved against JUCE's
+    reader and writer; the plug-in pictures, the browser, the Lua tools,
+    the render tool and the tests' pictures on it. (8) One font type,
+    `kf::draw::Font`, and text measured by Core Text, DirectWrite and Pango
+    (the measurers the windows already draw with) in place of JUCE's shaper,
+    proved against JUCE's widths and carets.
+  - **6c, the look and the bridges.** (9) Lua's `gfx.showmenu` on
+    Kalibre's menus; JSFX drawing in a view of Kalibre's own in place of
+    ysfx's `graphics_view.cpp`. (10) Drag and drop and the screen reader
+    off JUCE. (11) The bridges gone: `JuceView` and the rest of `UiJuce`,
+    `DrawJuce` (pictures and tests drawn by each system's own canvas),
+    `Pen`'s JUCE half, `Theme`'s `LookAndFeel`.
+  The largest are 4, 5 and 11.
+- Piece 6, step 1 (18 December): JUCE's windows gone. `KALIBRE_JUCE_WINDOWS`
+  no longer brings back JUCE's `DocumentWindow` for the main window, the
+  settings and plug-in windows, Battle Pass or the toolbox, from a test that
+  failed first ("…every window is Kalibre's own…; KALIBRE_JUCE_WINDOWS=on
+  no longer brings JUCE's back"). On Linux the app needs its own window's
+  headers (X11, Cairo, Pango), as CI has. The tests comparing a settings
+  window with JUCE's make JUCE's in the test program
+  (`Tests/App/JuceWindows.h`, through `SettingsWindow::otherWindowForTests`)
+  until piece 8; tests that allowed JUCE's window when the switch was on
+  now ask for Kalibre's (an API move).
 - Build 897's rerun (16 December): the Mac's buffer sizes were the same
   both ways this time (the extra lines said Kalibre reads 16 to 4096 where
   the device says 15 to 4096, as JUCE); the no-denormals test was already

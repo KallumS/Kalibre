@@ -77,7 +77,7 @@ TEST ("UAT 16 December: in Kalibre's own main window a plug-in's window in the r
         c.refresh();
         MainWindow window (c, false);
         auto* own = window.ownWindow();
-        if (own == nullptr) { CHECK (SettingsWindow::juceWindows()); window.setVisible (false); LookAndFeel::setDefaultLookAndFeel (nullptr); return; }
+        if (own == nullptr) { CHECK (false); window.setVisible (false); LookAndFeel::setDefaultLookAndFeel (nullptr); return; }   // always Kalibre's own (JUCE's windows gone, 0199 layer 7)
         MainView& view = window.view();
         view.showLowerZone();
         MessageManager::getInstance()->runDispatchLoopUntil (200);

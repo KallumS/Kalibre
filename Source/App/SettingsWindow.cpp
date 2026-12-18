@@ -10,7 +10,7 @@
  #include "WindowMac.h"
 #elif KF_WINDOWS
  #include "WindowWin.h"
-#elif KF_HAS_OWN_WINDOW_LINUX
+#else
  #include "WindowLinux.h"
 #endif
 
@@ -24,19 +24,12 @@ namespace kal
 using OwnSystemWindow = kf::ui::MacWindow;
 #elif KF_WINDOWS
 using OwnSystemWindow = kf::ui::WindowsWindow;
-#elif KF_HAS_OWN_WINDOW_LINUX
+#else
 using OwnSystemWindow = kf::ui::LinuxWindow;
 #endif
 
 namespace
 {
-// Command-W (Ctrl+W elsewhere) or Esc: the window's closed, as it was in JUCE's
-// (Esc only when it isn't left to the content).
-bool closes (const kf::ui::Key& k, bool escapeToo)
-{
-    return k == kf::ui::Key ('W', kf::ui::Modifiers (kf::ui::Modifiers::command)) || (escapeToo && k.code() == kf::ui::Key::escape);
-}
-
 kf::ui::View* everyView (kf::ui::View& v, const std::function<void (kf::ui::View&)>& f)
 {
     f (v);
@@ -44,6 +37,11 @@ kf::ui::View* everyView (kf::ui::View& v, const std::function<void (kf::ui::View
     return &v;
 }
 } // namespace
+
+bool SettingsWindow::Shown::closes (const kf::ui::Key& k, bool escapeToo)
+{
+    return k == kf::ui::Key ('W', kf::ui::Modifiers (kf::ui::Modifiers::command)) || (escapeToo && k.code() == kf::ui::Key::escape);
+}
 
 // The theme's ground behind the view, which fills it.
 struct SettingsWindow::Ground : public kf::ui::View
@@ -59,80 +57,9 @@ struct SettingsWindow::Ground : public kf::ui::View
     kf::ui::View& content;
 };
 
-struct SettingsWindow::Shown
-{
-    virtual ~Shown() = default;
-    virtual void setVisible (bool) = 0;
-    virtual bool isVisible() const = 0;
-    virtual void toFront (bool takeKeys) = 0;
-    virtual juce::Rectangle<int> screenBounds() const = 0;
-    virtual void setScreenBounds (juce::Rectangle<int>) = 0;
-    virtual kf::ui::Window* own() { return nullptr; }
-    virtual juce::Component* juce() { return nullptr; }
-    bool escapeCloses = true;
-    bool closable = true;   // none: no close button, and Command-W and Esc don't close it
-    std::function<void()> closeAsked;   // none: hidden
-    void close() { if (closeAsked) closeAsked(); else setVisible (false); }
-};
 
 namespace
 {
-// JUCE's DocumentWindow (KALIBRE_JUCE_WINDOWS=on): as before layer 7.
-struct JuceShown : public juce::DocumentWindow
-{
-    JuceShown (const kf::String& title, kf::ui::View& root, int w, int h, int minW, int minH, SettingsWindow::Kind kind)
-        : DocumentWindow (toJuce (title), juceColour (theme::ground), kind.closable ? DocumentWindow::closeButton : 0), carrier (root)
-    {
-        setUsingNativeTitleBar (true);
-        setContentNonOwned (&carrier, false);
-        setResizable (kind.resizable, false);
-        setAlwaysOnTop (kind.inFront);
-        setResizeLimits (minW, minH, 10000, 10000);
-        setSize (w, h);
-    }
-    void closeButtonPressed() override { if (owner != nullptr) owner->close(); else setVisible (false); }
-    bool keyPressed (const juce::KeyPress& k) override
-    {
-        if ((owner == nullptr || owner->closable) && closes (uikf::toKf (k), owner == nullptr || owner->escapeCloses)) { closeButtonPressed(); return true; }
-        return DocumentWindow::keyPressed (k);
-    }
-    uikf::JuceView carrier;
-    SettingsWindow::Shown* owner = nullptr;
-};
-} // namespace
-
-namespace
-{
-struct ByJuce : public SettingsWindow::Shown
-{
-    ByJuce (const kf::String& title, kf::ui::View& root, int w, int h, int minW, int minH, SettingsWindow::Kind kind)
-        : window (title, root, w, h, minW, minH, kind)
-    {
-        window.owner = this;
-    }
-    ~ByJuce() override { window.clearContentComponent(); }
-    void setVisible (bool v) override { window.setVisible (v); }
-    bool isVisible() const override { return window.isVisible(); }
-    void toFront (bool takeKeys) override { window.toFront (takeKeys); }
-    juce::Rectangle<int> screenBounds() const override
-    {
-        if (auto* c = window.getContentComponent()) return c->getScreenBounds();
-        return window.getScreenBounds();
-    }
-    void setScreenBounds (juce::Rectangle<int> r) override
-    {
-        // The window's frame around content this big, here.
-        const auto border = window.getContentComponentBorder();
-        const auto frame = window.getPeer() != nullptr ? window.getPeer()->getFrameSize() : juce::BorderSize<int>();
-        window.setBounds (r.getX() - border.getLeft(), r.getY() - border.getTop(),
-                          r.getWidth() + border.getLeftAndRight(), r.getHeight() + border.getTopAndBottom());
-        (void) frame;
-    }
-    juce::Component* juce() override { return &window; }
-    mutable JuceShown window;
-};
-
-#if KF_MAC || KF_WINDOWS || KF_HAS_OWN_WINDOW_LINUX
 // Kalibre's own (0197 layer 7).
 struct ByKalibre : public SettingsWindow::Shown
 {
@@ -156,7 +83,7 @@ struct ByKalibre : public SettingsWindow::Shown
         window.onClose = [this] { close(); };
         window.window().keysLeft = [this] (const kf::ui::Key& k)
         {
-            if (! closable || ! closes (k, escapeCloses)) return false;
+            if (! closable || ! Shown::closes (k, escapeCloses)) return false;
             close();
             return true;
         };
@@ -176,18 +103,12 @@ struct ByKalibre : public SettingsWindow::Shown
     kf::ui::Window* own() override { return &window.window(); }
     mutable OwnSystemWindow window;
 };
-#endif
 } // namespace
 
-bool SettingsWindow::juceWindows()
+SettingsWindow::OtherWindow& SettingsWindow::otherWindowForTests()
 {
-    const char* v = std::getenv ("KALIBRE_JUCE_WINDOWS");
-    if (v != nullptr && std::strcmp (v, "on") == 0) return true;
-   #if KF_MAC || KF_WINDOWS || KF_HAS_OWN_WINDOW_LINUX
-    return false;
-   #else
-    return true;   // a system with no window of Kalibre's own yet
-   #endif
+    static OtherWindow other;
+    return other;
 }
 
 SettingsWindow::SettingsWindow (const kf::String& title, std::unique_ptr<kf::ui::View> content, int width, int height,
@@ -195,18 +116,8 @@ SettingsWindow::SettingsWindow (const kf::String& title, std::unique_ptr<kf::ui:
     : name (title), view (std::move (content)), ground (std::make_unique<Ground> (*view)), madeAs (kind)
 {
     ground->describe (kf::ui::Role::none, kf::String (title.toStdString()));
-   #if KF_MAC || KF_WINDOWS || KF_HAS_OWN_WINDOW_LINUX
-    if (! juceWindows())
-    {
-        auto own = std::make_unique<ByKalibre> (title, *ground, width, height, minWidth, minHeight, kind);
-       #if KF_HAS_OWN_WINDOW_LINUX && ! KF_MAC && ! KF_WINDOWS
-        if (own->window.isConnected())
-       #endif
-            shown = std::move (own);
-    }
-   #endif
-    if (shown == nullptr)
-        shown = std::make_unique<ByJuce> (title, *ground, width, height, minWidth, minHeight, kind);
+    if (auto& other = otherWindowForTests()) shown = other (title, *ground, width, height, minWidth, minHeight, kind);
+    else shown = std::make_unique<ByKalibre> (title, *ground, width, height, minWidth, minHeight, kind);
     shown->closable = kind.closable;
 }
 
@@ -269,9 +180,7 @@ void SettingsWindow::themeChanged()
 
 juce::Image SettingsWindow::snapshot (float scale) const
 {
-    if (auto* w = dynamic_cast<juce::DocumentWindow*> (shown->juce()))
-        if (auto* c = w->getContentComponent())
-            return c->createComponentSnapshot (c->getLocalBounds(), true, scale);
+    if (shown->own() == nullptr) return shown->picture (scale);   // a test's other window
     const int w = ground->getWidth(), h = ground->getHeight();
     juce::Image image (juce::Image::ARGB, kf::largest (1, kf::roundToInt ((float) w * scale)), kf::largest (1, kf::roundToInt ((float) h * scale)), true);
     juce::Graphics g (image);
@@ -282,6 +191,5 @@ juce::Image SettingsWindow::snapshot (float scale) const
 }
 
 kf::ui::Window* SettingsWindow::ownWindow() const { return shown->own(); }
-juce::Component* SettingsWindow::juceWindow() const { return shown->juce(); }
 
 } // namespace kal

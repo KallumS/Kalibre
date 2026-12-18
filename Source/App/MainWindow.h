@@ -4,8 +4,8 @@
     Since layer 7 of stage 5b (0197) it's a window of Kalibre's own: the Mac's
     NSWindow (kf::ui::MacWindow), Win32's (kf::ui::WindowsWindow) or X11's
     (kf::ui::LinuxWindow), MainView straight in it, no JUCE between the view
-    and the screen. With KALIBRE_JUCE_WINDOWS=on it's JUCE's DocumentWindow as
-    before, MainView carried by MainComponent. Either way: its native title
+    and the screen (JUCE's DocumentWindow, the way back with
+    KALIBRE_JUCE_WINDOWS=on, went in 0199's layer 7, piece 6). Its native title
     bar with the song's name, every button, no smaller than 900 by 560, its
     close button quitting (asking to save first), the keys Kalibre's.
 */
@@ -42,10 +42,9 @@ public:
     // closes): Kalibre's own keys, so a shortcut works without a click first.
     bool keyPressed (const kf::ui::Key&);
 
-    kf::ui::Window* ownWindow() const;           // nullptr when it's JUCE's
-    juce::Component* juceWindow() const;         // nullptr when it's Kalibre's own
+    kf::ui::Window* ownWindow() const;           // Kalibre's own window it's in
 
-    struct Shown;   // the window it's in: Kalibre's own or JUCE's
+    struct Shown;   // the window it's in
 
 private:
     std::unique_ptr<Shown> shown;

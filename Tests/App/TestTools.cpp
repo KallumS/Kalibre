@@ -651,7 +651,7 @@ TEST ("tools (0197, layer 7): the toolbox opens in a pop-up window of Kalibre's 
         c.refresh();
         MainWindow window (c, false);
         auto* main = window.ownWindow();
-        if (main == nullptr) { CHECK (SettingsWindow::juceWindows()); window.setVisible (false); return; }
+        if (main == nullptr) { CHECK (false); window.setVisible (false); return; }   // always Kalibre's own (JUCE's windows gone, 0199 layer 7)
         MessageManager::getInstance()->runDispatchLoopUntil (100);
         const auto area = uikf::screenArea (window.view());
         CHECK (area.has_value());

@@ -3006,7 +3006,7 @@ TEST ("x/y morph: a corner's plug-in opens in a window of its own, from its lett
     CHECK (w->isVisible());
     CHECK (w->getName().contains ("A: Kalibre Synth"));
     // A window of Kalibre's own (0197 layer 7), the plug-in's own window in it.
-    CHECK (w->ownWindow() != nullptr || SettingsWindow::juceWindows());
+    CHECK (w->ownWindow() != nullptr);
     CHECK (editors::isDeviceWindow (w->getContentComponent()));
     if (auto* ed = w->getContentComponent())
     {
@@ -3480,7 +3480,7 @@ TEST ("rack: a device put in a window of its own keeps its panel's width, so the
     MessageManager::getInstance()->runDispatchLoopUntil (200);
     CHECK (rack->isFloating (dev));
     // Out in a window of Kalibre's own (0197 layer 7), the plug-in's window in it.
-    if (auto* w = rack->floatingWindow (dev)) CHECK (w->ownWindow() != nullptr || SettingsWindow::juceWindows());
+    if (auto* w = rack->floatingWindow (dev)) CHECK (w->ownWindow() != nullptr);
     else CHECK (false);
     auto* after = findButton ("Put its window back");
     CHECK (after != nullptr);

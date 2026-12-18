@@ -1107,7 +1107,7 @@ TEST ("own hosting (0199, layer 4): a plug-in's own window is a view the system 
         hostedUnder (static_cast<SettingsWindow&> (b).content(), hosted, viaJuce);
         std::printf ("  %s: %d views the system draws, %d of them JUCE's part\n", d.pluginFormatName.toRawUTF8(), hosted, viaJuce);
         CHECK_EQ (hosted, 1);
-        if (! SettingsWindow::juceWindows()) CHECK_EQ (viaJuce, 0);   // in Kalibre's own window, nothing of JUCE's between
+        CHECK_EQ (viaJuce, 0);   // in Kalibre's own window, nothing of JUCE's between
         // Drawn as JUCE's hosting draws it, where Kalibre puts it.
         const auto picturesOf = [&] { return std::pair (pictures::grab (*a.getContentComponent()), pictures::grab (*b.getContentComponent())); };
         CHECK (waitUntil ([&] { auto [x, y] = picturesOf(); return x.isValid() && ! pictures::looksBlank (x) && differing (x, y) == 0; }));
@@ -1145,7 +1145,7 @@ TEST ("clap hosting (0199, layer 4): the test CLAP's window is a view the system
         int hosted = 0, viaJuce = 0;
         hostedUnder (static_cast<SettingsWindow&> (w).content(), hosted, viaJuce);
         CHECK_EQ (hosted, 1);
-        if (! SettingsWindow::juceWindows()) CHECK_EQ (viaJuce, 0);
+        CHECK_EQ (viaJuce, 0);
         auto* shown = w.getContentComponent();
         // It asked to be 340 by 220 when it was first shown: the window follows.
         CHECK (waitUntil ([&] { return shown->getWidth() == 340 && shown->getHeight() == 220 && w.getWidth() == 340 && w.getHeight() == 220; }));

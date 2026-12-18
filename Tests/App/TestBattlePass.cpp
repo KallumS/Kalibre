@@ -8,21 +8,13 @@
 #include "Window.h"
 #include "Edit.h"
 #include "MainComponent.h"
+#include "JuceWindows.h"
 
 using namespace kal;
 using namespace juce;
 
 namespace
 {
-void setJuceWindows (bool on)   // KALIBRE_JUCE_WINDOWS
-{
-   #if KF_WINDOWS
-    _putenv_s ("KALIBRE_JUCE_WINDOWS", on ? "on" : "");
-   #else
-    if (on) ::setenv ("KALIBRE_JUCE_WINDOWS", "on", 1);
-    else ::unsetenv ("KALIBRE_JUCE_WINDOWS");
-   #endif
-}
 // The game's state, from the script's own locals: `update`'s upvalues.
 const char* reach = R"(
     local function up(fn, name)
@@ -280,13 +272,12 @@ TEST ("battle pass (0197, layer 7): its window is Kalibre's own, the script's vi
     // Mac shrinking it to a smaller screen (CI's) as it does any window.
     int juceWidth = 0, juceHeight = 0;
     {
-        setJuceWindows (true);
+        testing::JuceWindows juce;   // JUCE's DocumentWindow, as KALIBRE_JUCE_WINDOWS=on gave (0199 layer 7)
         BattlePass theirs (c);
         theirs.show();
         MessageManager::getInstance()->runDispatchLoopUntil (50);
         if (auto* tw = theirs.window()) { juceWidth = tw->getWidth(); juceHeight = tw->getHeight(); }
         theirs.hide();
-        setJuceWindows (false);
     }
     CHECK (juceWidth > 0 && juceWidth <= 920);
     CHECK (juceHeight > 0 && juceHeight <= 780);
@@ -310,7 +301,7 @@ TEST ("battle pass (0197, layer 7): its window is Kalibre's own, the script's vi
         bp.show();
         CHECK (bp.isShown());
     }
-    else CHECK (SettingsWindow::juceWindows());   // Kalibre's own unless JUCE's were asked for
+    else CHECK (false);   // always Kalibre's own (JUCE's windows gone, 0199 layer 7)
     bp.hide();
     CHECK (! bp.isShown());
 }
@@ -328,7 +319,7 @@ TEST ("battle pass (UAT 16 December): Command-W closes its window after a click 
     auto* w = bp.window();
     CHECK (w != nullptr);
     auto* own = w != nullptr ? w->ownWindow() : nullptr;
-    if (own == nullptr) { CHECK (SettingsWindow::juceWindows()); bp.hide(); return; }
+    if (own == nullptr) { CHECK (false); bp.hide(); return; }   // always Kalibre's own (JUCE's windows gone, 0199 layer 7)
     // A click in the game: its view takes the keys, as clicking Not Now did.
     const kf::draw::Point middle { (float) w->getWidth() / 2, (float) w->getHeight() / 2 };
     own->mouseDown (middle, kf::ui::Modifiers (kf::ui::Modifiers::leftButton), 10.0);

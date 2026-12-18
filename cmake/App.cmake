@@ -439,6 +439,11 @@ else()
                                       Source/Engine/Lv2UiLinux.cpp)   # an LV2 plug-in's window's host window (0199 layer 4)
     find_package(X11 REQUIRED)
     target_link_libraries(KalibreApp PRIVATE X11::X11 X11::Xext)
+    # Kalibre's own window is the only one since JUCE's went (0199 layer 7, piece 6):
+    # the app needs X11's, Cairo's and Pango's headers (the core build doesn't).
+    if(NOT KF_OWN_WINDOW_FOUND)
+        message(FATAL_ERROR "Kalibre's window needs libx11-dev, libcairo2-dev and libpango1.0-dev (pangocairo, cairo-xlib, x11)")
+    endif()
     target_compile_definitions(KalibreApp PUBLIC JUCE_JACK=1)
 endif()
 

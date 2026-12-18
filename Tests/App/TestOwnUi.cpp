@@ -3239,19 +3239,13 @@ TEST ("ui (0197, layer 6): a screen reader moves through a text box's words as J
 #include "ArticulationManagerView.h"
 #include "PluginManagerView.h"
 #include "SettingsWindows.h"
+#include "JuceWindows.h"
 #include <cstdlib>
 
 namespace
 {
-void juceWindowsOn (bool on)   // KALIBRE_JUCE_WINDOWS
-{
-   #if KF_WINDOWS
-    _putenv_s ("KALIBRE_JUCE_WINDOWS", on ? "on" : "");
-   #else
-    if (on) ::setenv ("KALIBRE_JUCE_WINDOWS", "on", 1);
-    else ::unsetenv ("KALIBRE_JUCE_WINDOWS");
-   #endif
-}
+// JUCE's DocumentWindow, as KALIBRE_JUCE_WINDOWS=on gave until 0199's layer 7 (Tests/App/JuceWindows.h).
+void juceWindowsOn (bool on) { testing::JuceWindows::set (on); }
 } // namespace
 
 TEST ("ui (0197, layer 7): the settings windows are Kalibre's own: each drawn as in JUCE's window to the pixel, its title, closed with Command-W or Esc")
@@ -3290,12 +3284,11 @@ TEST ("ui (0197, layer 7): the settings windows are Kalibre's own: each drawn as
         CHECK_EQ (own->getName(), title);
        #if KF_MAC || KF_WINDOWS || KF_HAS_OWN_WINDOW_LINUX
         CHECK (own->ownWindow() != nullptr);
-        CHECK (own->juceWindow() == nullptr);
        #endif
         juceWindowsOn (true);
         auto theirs = make();
         juceWindowsOn (false);
-        CHECK (theirs->juceWindow() != nullptr);
+        CHECK (theirs->ownWindow() == nullptr);   // JUCE's
         CHECK_EQ (own->getWidth(), theirs->getWidth());
         CHECK_EQ (own->getHeight(), theirs->getHeight());
 
@@ -3422,7 +3415,7 @@ TEST ("ui (0197, layer 7): JUCE's part in a window of Kalibre's own (a plug-in's
         {
             SettingsWindow w ("Held", std::make_unique<Box> (part), 400, 300);
             auto& box = static_cast<Box&> (w.content());
-            if (w.ownWindow() == nullptr) { CHECK (SettingsWindow::juceWindows()); return; }
+            if (w.ownWindow() == nullptr) { CHECK (false); return; }   // always Kalibre's own (JUCE's windows gone, 0199 layer 7)
             w.setVisible (true);
             MessageManager::getInstance()->runDispatchLoopUntil (100);
             CHECK (part.isOnDesktop());
@@ -3482,7 +3475,7 @@ TEST ("ui (0197, layer 7): in a window of Kalibre's own a view knows its place o
             CHECK_EQ (area->getHeight(), 24);
         }
         auto* own = w.ownWindow();
-        if (own == nullptr) { CHECK (SettingsWindow::juceWindows()); w.setVisible (false); return; }
+        if (own == nullptr) { CHECK (false); w.setVisible (false); return; }   // always Kalibre's own (JUCE's windows gone, 0199 layer 7)
         CHECK (kf::ui::Window::holding (box.button) == own);
         // The toolbox open (a pop-up of Kalibre's own since layer 7): a press in Kalibre's own window closes it, and isn't the window's.
         PluginManager plugins;

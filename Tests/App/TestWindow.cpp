@@ -1136,8 +1136,7 @@ TEST ("window (0197, layer 7): the main window is Kalibre's own: its view straig
         c.selectedTracks = { t };
         MainWindow window (c, false);
         auto* own = window.ownWindow();
-        if (own == nullptr) { CHECK (SettingsWindow::juceWindows()); window.setVisible (false); return; }
-        CHECK (window.juceWindow() == nullptr);
+        if (own == nullptr) { CHECK (false); window.setVisible (false); return; }   // always Kalibre's own (JUCE's windows gone, 0199 layer 7)
         MainView& view = window.view();
         CHECK (uikf::componentOf (view) == nullptr);   // no JUCE between it and the screen
         CHECK (kf::ui::Window::holding (view) == own);
@@ -1213,7 +1212,7 @@ TEST ("window (0197, layer 7): in Kalibre's own main window a plug-in dragged wi
         c.refresh();
         MainWindow window (c, false);
         auto* own = window.ownWindow();
-        if (own == nullptr) { CHECK (SettingsWindow::juceWindows()); window.setVisible (false); return; }
+        if (own == nullptr) { CHECK (false); window.setVisible (false); return; }   // always Kalibre's own (JUCE's windows gone, 0199 layer 7)
         MainView& view = window.view();
         view.showLowerZone();
         view.showBrowser (Browser::Tab::Plugins);
@@ -1262,7 +1261,7 @@ TEST ("window (UAT 16 December): in Kalibre's own main window the browser's Audi
         c.refresh();
         MainWindow window (c, false);
         auto* own = window.ownWindow();
-        if (own == nullptr) { CHECK (SettingsWindow::juceWindows()); window.setVisible (false); LookAndFeel::setDefaultLookAndFeel (nullptr); return; }
+        if (own == nullptr) { CHECK (false); window.setVisible (false); LookAndFeel::setDefaultLookAndFeel (nullptr); return; }   // always Kalibre's own (JUCE's windows gone, 0199 layer 7)
         auto& browser = window.view().browserPanel();
         // The browser shown, as the musician had it: hidden at first unless an earlier test left it shown.
         window.view().showBrowser (Browser::Tab::Audio);

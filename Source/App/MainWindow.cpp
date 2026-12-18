@@ -10,7 +10,7 @@
  #include "WindowMac.h"
 #elif KF_WINDOWS
  #include "WindowWin.h"
-#elif KF_HAS_OWN_WINDOW_LINUX
+#else
  #include "WindowLinux.h"
 #endif
 
@@ -22,23 +22,9 @@ using namespace juce;
 using OwnSystemWindow = kf::ui::MacWindow;
 #elif KF_WINDOWS
 using OwnSystemWindow = kf::ui::WindowsWindow;
-#elif KF_HAS_OWN_WINDOW_LINUX
+#else
 using OwnSystemWindow = kf::ui::LinuxWindow;
 #endif
-
-struct MainWindow::Shown
-{
-    virtual ~Shown() = default;
-    virtual MainView& view() = 0;
-    virtual void setVisible (bool) = 0;
-    virtual bool isVisible() const = 0;
-    virtual void setTitle (const kf::String&) = 0;
-    virtual kf::String title() const = 0;
-    virtual bool key (const kf::ui::Key&) = 0;
-    virtual kf::ui::Window* own() { return nullptr; }
-    virtual Component* juce() { return nullptr; }
-    std::shared_ptr<bool> alive = std::make_shared<bool> (true);
-};
 
 namespace
 {
@@ -54,43 +40,10 @@ kf::draw::IntRect firstPlace()
 // The close button: Kalibre quits, asking to save first (Main.cpp).
 void quit() { if (auto* app = JUCEApplication::getInstance()) app->systemRequestedQuit(); }
 
-// JUCE's DocumentWindow (KALIBRE_JUCE_WINDOWS=on): as before layer 7.
-struct JuceMain : public DocumentWindow
-{
-    explicit JuceMain (Controller& c) : DocumentWindow ("Kalibre", juceColour (theme::ground), DocumentWindow::allButtons)
-    {
-        setUsingNativeTitleBar (true);
-        content = new MainComponent (c);
-        setContentOwned (content, true);
-        setResizable (true, true);
-        // The smallest the window goes: the transport and a track still fit.
-        setResizeLimits (900, 560, 10000, 10000);
-        const auto r = firstPlace();
-        centreWithSize (r.getWidth(), r.getHeight());
-    }
-    void closeButtonPressed() override { quit(); }
-    // Keys that reach the window with nothing in it focused (after a dialog closes) go to
-    // Kalibre's own: its shortcuts work without a click first (found in the UAT: ⇧⌘E did nothing).
-    bool keyPressed (const KeyPress& k) override { return content != nullptr && content->keyPressed (k); }
-    MainComponent* content = nullptr;
-};
+} // namespace
 
-struct ByJuce : public MainWindow::Shown
-{
-    explicit ByJuce (Controller& c) : window (c) {}
-    MainView& view() override { return window.content->get(); }
-    void setVisible (bool v) override { window.setVisible (v); }
-    bool isVisible() const override { return window.isVisible(); }
-    void setTitle (const kf::String& t) override { window.setName (toJuce (t)); }
-    kf::String title() const override { return kal::own (window.getName()); }
-    bool key (const kf::ui::Key& k) override { return window.keyPressed (uikf::toJuce (k)); }
-    Component* juce() override { return &window; }
-    mutable JuceMain window;
-};
-
-#if KF_MAC || KF_WINDOWS || KF_HAS_OWN_WINDOW_LINUX
 // Kalibre's own (0197 layer 7): the view straight in the system's window.
-struct ByKalibre : public MainWindow::Shown
+struct MainWindow::Shown
 {
     static OwnSystemWindow::Options options()
     {
@@ -103,7 +56,7 @@ struct ByKalibre : public MainWindow::Shown
         o.smallest = { 900, 560 };
         return o;
     }
-    explicit ByKalibre (Controller& c) : main (c), window (main, options())
+    explicit Shown (Controller& c) : main (c), window (main, options())
     {
         window.onClose = [] { quit(); };
         // A key nothing focused used went up to the view already; with nothing
@@ -112,37 +65,26 @@ struct ByKalibre : public MainWindow::Shown
         // Questions are asked over it, under its top bar (ui::present).
         ui::setHostView (&main, &main.topBar());
     }
-    ~ByKalibre() override
+    ~Shown()
     {
         if (ui::hostView() == &main) ui::setHostView (nullptr, nullptr);
     }
-    MainView& view() override { return main; }
-    void setVisible (bool v) override { if (v) window.show (true); else window.hide(); }
-    bool isVisible() const override { return window.isVisible(); }
-    void setTitle (const kf::String& t) override { name = t; window.setTitle (t); }
-    kf::String title() const override { return name; }
-    bool key (const kf::ui::Key& k) override { return window.window().key (k); }
-    kf::ui::Window* own() override { return &window.window(); }
+    MainView& view() { return main; }
+    void setVisible (bool v) { if (v) window.show (true); else window.hide(); }
+    bool isVisible() const { return window.isVisible(); }
+    void setTitle (const kf::String& t) { name = t; window.setTitle (t); }
+    kf::String title() const { return name; }
+    bool key (const kf::ui::Key& k) { return window.window().key (k); }
+    kf::ui::Window* own() { return &window.window(); }
     MainView main;
     mutable OwnSystemWindow window;
     kf::String name { "Kalibre" };
+    std::shared_ptr<bool> alive = std::make_shared<bool> (true);
 };
-#endif
-} // namespace
 
 MainWindow::MainWindow (Controller& c, bool askFirstRun)
 {
-   #if KF_MAC || KF_WINDOWS || KF_HAS_OWN_WINDOW_LINUX
-    if (! SettingsWindow::juceWindows())
-    {
-        auto byKalibre = std::make_unique<ByKalibre> (c);
-       #if KF_HAS_OWN_WINDOW_LINUX && ! KF_MAC && ! KF_WINDOWS
-        if (byKalibre->window.isConnected())
-       #endif
-            shown = std::move (byKalibre);
-    }
-   #endif
-    if (shown == nullptr) shown = std::make_unique<ByJuce> (c);
+    shown = std::make_unique<Shown> (c);
     // The song's name, and Edited, in its title bar.
     view().onTitle = [s = shown.get()] (const kf::String& t) { s->setTitle (t); };
     useMenuBar();
@@ -190,6 +132,5 @@ bool MainWindow::isVisible() const { return shown->isVisible(); }
 kf::String MainWindow::getName() const { return shown->title(); }
 bool MainWindow::keyPressed (const kf::ui::Key& k) { return shown->key (k); }
 kf::ui::Window* MainWindow::ownWindow() const { return shown->own(); }
-Component* MainWindow::juceWindow() const { return shown->juce(); }
 
 } // namespace kal

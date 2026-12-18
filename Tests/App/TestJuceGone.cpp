@@ -133,7 +133,7 @@ TEST ("stage 6 (0199, layer 5): a question over Kalibre's own main window is ask
         c.selectedTracks = { t };
         MainWindow window (c, false);
         auto* main = window.ownWindow();
-        if (main == nullptr) { CHECK (SettingsWindow::juceWindows()); window.setVisible (false); LookAndFeel::setDefaultLookAndFeel (nullptr); return; }
+        if (main == nullptr) { CHECK (false); window.setVisible (false); LookAndFeel::setDefaultLookAndFeel (nullptr); return; }   // always Kalibre's own (JUCE's windows gone, 0199 layer 7)
         MessageManager::getInstance()->runDispatchLoopUntil (100);
         kf::ui::Question q ("Rename the Track", {});
         q.addText ("name", "Track 1").addButton ("OK", 1, kf::ui::Question::Key::returnKey).addButton ("Cancel", 0, kf::ui::Question::Key::escapeKey);
@@ -3106,4 +3106,39 @@ TEST ("stage 6 (0199, layer 7): kf's names for the system and a debug build are 
     CHECK_EQ (KF_BSD, KF_TEST_JUCE_BSD);
     CHECK_EQ (KF_DEBUG, KF_TEST_JUCE_DEBUG);
     CHECK_EQ (KF_MAC + KF_WINDOWS + KF_LINUX + KF_BSD, 1);
+}
+
+#include "MainWindow.h"
+#include "SettingsWindow.h"
+#include "ToolPicker.h"
+#include "Window.h"
+
+TEST ("stage 6 (0199, layer 7): every window is Kalibre's own, on every system; KALIBRE_JUCE_WINDOWS=on no longer brings JUCE's back")
+{
+    // JUCE's DocumentWindow was the way back (0197 layer 7); layer 7's piece 6 took it
+    // away: the main window, a settings window and the toolbox are Kalibre's own whatever
+    // the switch says.
+    Switch juce ("KALIBRE_JUCE_WINDOWS", "on");
+    kal::theme::LookAndFeel look;
+    juce::LookAndFeel::setDefaultLookAndFeel (&look);
+    {
+        kal::SettingsWindow w ("Window", std::make_unique<kf::ui::View>(), 300, 200);
+        CHECK (w.ownWindow() != nullptr);
+    }
+    {
+        kal::PluginManager plugins;
+        kal::Engine engine (plugins);
+        kal::Controller c (engine);
+        c.project = kal::Project();
+        {
+            kal::MainWindow window (c, false);
+            CHECK (window.ownWindow() != nullptr);
+            window.setVisible (false);
+        }
+        kal::ToolBox::show (c, kal::tools::Area::Arrange, { 300, 300 });
+        CHECK (kf::ui::Window::popup() != nullptr);   // the toolbox in a pop-up of Kalibre's own
+        if (auto* box = kal::ToolBox::open(); box != nullptr && box->closeWindow) box->closeWindow();
+        juce::MessageManager::getInstance()->runDispatchLoopUntil (50);
+    }
+    juce::LookAndFeel::setDefaultLookAndFeel (nullptr);
 }

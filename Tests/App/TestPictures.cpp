@@ -153,7 +153,7 @@ TEST ("pictures: Take Pictures opens each plug-in in a window, photographs it, c
             {
                 last = w;
                 ++windows;
-                if (w->ownWindow() != nullptr || SettingsWindow::juceWindows()) ++own;
+                if (w->ownWindow() != nullptr) ++own;
                 if (w->kind().inFront) ++inFront;
                 if (w->kind().closable) ++closable;
             }
