@@ -6,9 +6,9 @@
     plays, jumps when it locates, and shows the frame at the cursor when
     stopped. Its own sound is silent; the track plays it, so it can be mixed.
 
-    The picture is drawn by the system: on the Mac AVFoundation's, through
-    Kalibre's own kf::ui::Video (0199 layer 6, no JUCE); on Windows
-    DirectShow's, through JUCE's video component still (decision 0129);
+    The picture is drawn by the system, through Kalibre's own kf::ui::Video
+    (no JUCE): on the Mac AVFoundation's (0199 layer 6), on Windows Media
+    Foundation's (layer 7, piece 6, in place of JUCE's DirectShow, 0129);
     elsewhere the tab says so.
 */
 
@@ -22,22 +22,16 @@
 
 #include "Video.h"
 
-#if KF_MAC
- #define KALIBRE_VIDEO 1
- #define KALIBRE_JUCE_VIDEO 0   // Kalibre's own (kf::ui::Video, 0199 layer 6)
-#elif KF_WINDOWS
- #define KALIBRE_VIDEO 1
- #define KALIBRE_JUCE_VIDEO 1   // JUCE's video component, for now
- #include <juce_video/juce_video.h>
+#if KF_MAC || KF_WINDOWS
+ #define KALIBRE_VIDEO 1   // Kalibre's own (kf::ui::Video: the Mac's since 0199 layer 6, Windows' since layer 7)
 #else
  #define KALIBRE_VIDEO 0
- #define KALIBRE_JUCE_VIDEO 0
 #endif
 
 namespace kal
 {
 
-// Kalibre's own view (kf::ui, 0197, layer 2); the film Kalibre's own on the Mac, JUCE's video component on Windows.
+// Kalibre's own view (kf::ui, 0197, layer 2), its film Kalibre's own (kf::ui::Video).
 class VideoView : public kf::ui::View, private kf::Timer
 {
 public:
@@ -47,17 +41,13 @@ public:
     void resized() override;
     void visibilityChanged() override;
 
-    // The film shown (the tests): Kalibre's own on the Mac, null elsewhere.
+    // The film shown (the tests): null where there's none (Linux).
     kf::ui::Video* film() const { return ownFilm.get(); }
 
 private:
     Controller& c;
     std::string loaded;
     std::unique_ptr<kf::ui::Video> ownFilm;
-   #if KALIBRE_JUCE_VIDEO
-    std::unique_ptr<juce::VideoComponent> video;
-   #endif
-    uikf::JuceChildren jucePart { *this };
     void timerCallback() override;
     void load();
 };

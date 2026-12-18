@@ -17,9 +17,6 @@ VideoView::~VideoView()
 {
     stopTimer();
     if (ownFilm) remove (*ownFilm);
-   #if KALIBRE_JUCE_VIDEO
-    if (video) jucePart.remove (*video);
-   #endif
 }
 
 void VideoView::visibilityChanged()
@@ -29,9 +26,6 @@ void VideoView::visibilityChanged()
     {
         stopTimer();
         if (ownFilm) ownFilm->stop();
-       #if KALIBRE_JUCE_VIDEO
-        if (video) video->stop();
-       #endif
     }
 }
 
@@ -39,7 +33,7 @@ void VideoView::load()
 {
     if (c.project.video.file == loaded) return;
     loaded = c.project.video.file;
-   #if KALIBRE_VIDEO && ! KALIBRE_JUCE_VIDEO
+   #if KALIBRE_VIDEO
     if (ownFilm) remove (*ownFilm);
     ownFilm.reset();
     if (loaded.empty()) { repaint(); return; }
@@ -54,21 +48,6 @@ void VideoView::load()
     }
     else ownFilm->setVolume (0.0f);   // its sound is on a track of its own
     resized();
-   #elif KALIBRE_JUCE_VIDEO
-    if (video) jucePart.remove (*video);
-    video.reset();
-    if (loaded.empty()) { repaint(); return; }
-    video = std::make_unique<VideoComponent> (false);
-    jucePart.add (*video);
-    const auto r = video->load (toJuce (c.resolve (loaded)));
-    if (r.failed())
-    {
-        c.say ("The video couldn't be opened. " + r.getErrorMessage(), true);
-        jucePart.remove (*video);
-        video.reset();
-    }
-    else video->setAudioVolume (0.0f);   // its sound is on a track of its own
-    resized();
    #endif
     repaint();
 }
@@ -79,20 +58,10 @@ void VideoView::timerCallback()
    #if KALIBRE_VIDEO
     // Where the picture should be: the song's time less where the film starts;
     // playing with the song inside it, still at the cursor outside it or when
-    // stopped (0046). Kalibre's own film, or JUCE's: the same calls.
+    // stopped (0046).
     struct Film
     {
         kf::ui::Video* ownFilm = nullptr;
-       #if KALIBRE_JUCE_VIDEO
-        juce::VideoComponent* juce = nullptr;
-        bool open() const { return juce != nullptr && juce->isVideoOpen(); }
-        bool playing() const { return juce->isPlaying(); }
-        void play() { juce->play(); }
-        void stop() { juce->stop(); }
-        double position() const { return juce->getPlayPosition(); }
-        void seek (double s) { juce->setPlayPosition (s); }
-        double length() const { return juce->getVideoDuration(); }
-       #else
         bool open() const { return ownFilm != nullptr && ownFilm->isOpen(); }
         bool playing() const { return ownFilm->isPlaying(); }
         void play() { ownFilm->play(); }
@@ -100,12 +69,8 @@ void VideoView::timerCallback()
         double position() const { return ownFilm->getPosition(); }
         void seek (double s) { ownFilm->setPosition (s); }
         double length() const { return ownFilm->getDuration(); }
-       #endif
     } film;
     film.ownFilm = ownFilm.get();
-   #if KALIBRE_JUCE_VIDEO
-    film.juce = video.get();
-   #endif
     if (! film.open()) return;
     const double offset = c.project.tempo.secondsAt (c.project.video.start);
     const double at = (c.engine.isPlaying() ? c.engine.heardPosition() : c.project.tempo.secondsAt (c.cursor)) - offset;
@@ -159,13 +124,6 @@ void VideoView::resized()
         const auto size = ownFilm->getNativeSize();
         ownFilm->setBounds (fit (size.width, size.height).toFloat());
     }
-   #if KALIBRE_JUCE_VIDEO
-    if (video)
-    {
-        const auto size = video->getVideoNativeSize();
-        video->setBounds (uikf::toJuce (fit (size.getWidth(), size.getHeight())));   // JUCE's video
-    }
-   #endif
 }
 
 } // namespace kal

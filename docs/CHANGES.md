@@ -16,6 +16,9 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
   over the rack; nothing to see. A plug-in's window and a plug-in apart's
   helper hold only Kalibre's own panels now: JUCE's editor, which only
   the tests used, is the tests' to hold.
+- On Windows the Video tab's picture is Kalibre's own now (Media
+  Foundation), not JUCE's DirectShow one: it should look and follow the
+  song as before.
 - Build 898 found Windows and Linux not building: the VST3 host's file
   watch on Linux (now through Kalibre's message-loop file,
   `watchFile`, JUCE's loop's until piece 7), a name used twice on Windows,

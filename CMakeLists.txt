@@ -238,7 +238,14 @@ if(APPLE)
 endif()
 if(NOT APPLE)
     target_sources(KalibreFramework PRIVATE Source/Framework/BluetoothMidi.cpp)
-    # No film of Kalibre's own (kf::ui::Video): Linux has none, Windows keeps JUCE's for now.
+endif()
+if(WIN32)
+    # The Video tab's film (kf::ui::Video, 0199 layer 7, piece 6): Media Foundation's media
+    # engine, opened when it's first wanted (mfplat isn't linked); its frames through WIC.
+    target_sources(KalibreFramework PRIVATE Source/Framework/VideoWin.cpp)
+    target_link_libraries(KalibreFramework PRIVATE mfuuid windowscodecs ole32 oleaut32)
+elseif(NOT APPLE)
+    # No film of Kalibre's own (kf::ui::Video): Linux has none, as JUCE has none.
     target_sources(KalibreFramework PRIVATE Source/Framework/VideoNone.cpp)
 endif()
 if(NOT APPLE AND NOT WIN32)

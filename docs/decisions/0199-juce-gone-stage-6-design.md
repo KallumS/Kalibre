@@ -1322,6 +1322,14 @@ switch, as the window's and the audio files' do.
   `uikf::Foreign` for JSFX's drawing (step 9) and the tests,
   `editors::Carrier` for the tests (piece 8), and Theme's questions
   hiding Foreign views (JSFX's, until step 9).
+- Piece 6, step 6 (18 December): Windows' film Kalibre's own, Media
+  Foundation's media engine serving frames (`VideoWin.cpp`), drawn into
+  the `NativeChild`'s window; opened at once as JUCE's DirectShow one
+  (length and size known, a missing file failing); `mfplat` opened when
+  wanted, not linked. `KALIBRE_JUCE_VIDEO` gone; `juce_video` linked by the
+  tests only. The two film tests run on Windows too, with a plain AVI the
+  test writes (DirectShow and Media Foundation both read it). Written
+  without a Windows machine: CI's Windows is its first try.
 - Build 897's rerun (16 December): the Mac's buffer sizes were the same
   both ways this time (the extra lines said Kalibre reads 16 to 4096 where
   the device says 15 to 4096, as JUCE); the no-denormals test was already

@@ -35,7 +35,7 @@
 
 #include <juce_events/juce_events.h>
 #include <juce_data_structures/juce_data_structures.h>
-#if KF_MAC
+#if KF_MAC || KF_WINDOWS
  #include <juce_video/juce_video.h>
 #endif
 
@@ -830,8 +830,9 @@ TEST ("stage 6 (0199, layer 6): Kalibre's window reads an older Kalibre's settin
 }
 
 //==============================================================================
-// The Video tab's film (piece 6's third part): the Mac's own, against JUCE's VideoComponent.
-#if KF_MAC
+// The Video tab's film (piece 6's third part): the Mac's own, against JUCE's VideoComponent;
+// Windows' own since layer 7, piece 6 (its film an AVI, which DirectShow and Media Foundation both read).
+#if KF_MAC || KF_WINDOWS
 namespace kaltest
 {
 bool makeTestFilm (const std::string& path, int seconds, int framesPerSecond, int width, int height, const std::vector<uint32_t>& colours);
@@ -842,7 +843,11 @@ namespace
 // Three seconds, ten frames a second, 160 by 90: red, then green, then blue.
 juce::File testFilm()
 {
+   #if KF_MAC
     const auto f = kf::folders::support().getChildFile ("leftovers film").getChildFile ("Three colours.mov");
+   #else
+    const auto f = kf::folders::support().getChildFile ("leftovers film").getChildFile ("Three colours.avi");
+   #endif
     if (! f.existsAsFile())
     {
         f.getParentDirectory().createDirectory();
@@ -878,7 +883,7 @@ char colourAt (kf::ui::Video& v, double seconds)
 }
 } // namespace
 
-TEST ("stage 6 (0199, layer 6): a film on the Mac, as JUCE's: length, size, seeks, play, its end")
+TEST ("stage 6 (0199, layer 6): a film on the Mac and Windows, as JUCE's: length, size, seeks, play, its end")
 {
     const auto file = testFilm();
     kf::ui::Video mine;
