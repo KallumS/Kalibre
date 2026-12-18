@@ -5,7 +5,6 @@
 #include "Maths.h"
 #include "StereoSplitProcessor.h"
 #include "Dsp.h"
-#include "OwnProcessor.h"
 
 #include "Theme.h"
 #include "UiJuce.h"
@@ -67,7 +66,7 @@ DevicePanel* makeStereoSplitEditor (DeviceInstance&, StereoSplitProcessor&);   /
 StereoSplitProcessor::StereoSplitProcessor (PluginManager& pm)
     : SplitProcessor (pm, "Stereo Split", "stereo-split"), stft (std::make_unique<Stft>())
 {
-    // Its panel, by kind (OwnProcessor asks for it), once.
+    // Its panel, by kind (its device asks for it), once.
     static const bool panel = (DeviceInstance::setPanel<StereoSplitProcessor> ([] (DeviceInstance& held, StereoSplitProcessor& p) { return makeStereoSplitEditor (held, p); }), true);
     (void) panel;
     auto m = std::make_unique<kf::audio::ParameterChoice> ("mode", 1, "Split", std::vector<kf::String> { "Left, Middle, Right", "Middle and Sides" }, 0);
@@ -500,7 +499,7 @@ private:
 class StereoSplitEditor : public DevicePanel
 {
 public:
-    // `held` is the Stereo Split as JUCE holds it (OwnProcessor), `p` the Stereo Split itself.
+    // `held` is the Stereo Split as the engine holds it (its DeviceInstance), `p` the Stereo Split itself.
     StereoSplitEditor (DeviceInstance& held, StereoSplitProcessor& p) : DevicePanel (held), proc (p), owner (held), scope (p)
     {
         lmr.onClick = [this] { proc.setMode (StereoSplitProcessor::Mode::leftMiddleRight); };

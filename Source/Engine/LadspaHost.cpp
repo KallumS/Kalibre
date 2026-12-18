@@ -1,6 +1,5 @@
 #include "LadspaHost.h"
 #include "LadspaAbi.h"
-#include "OwnProcessor.h"
 #include "Plugin.h"
 #include "Files.h"
 #include "Maths.h"
@@ -454,7 +453,6 @@ std::unique_ptr<DeviceInstance> create (const kf::plugins::Description& desc, do
     return held;
 }
 
-bool isOwn (const juce::AudioPluginInstance& p) { return kfOf<LadspaInstance> (const_cast<juce::AudioPluginInstance*> (&p)) != nullptr; }
 bool isOwn (DeviceInstance& d) { return kfOf<LadspaInstance> (&d) != nullptr; }
 
 bool mightBe (const kf::String& file)

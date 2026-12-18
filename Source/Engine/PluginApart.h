@@ -5,7 +5,7 @@
 
     To the rest of Kalibre (the graph, TimedPlugin, the mixer, automation,
     the rack, states) the stand-in is a plug-in of Kalibre's own
-    (kf::plugins::Plugin) like any other, held as they are (OwnProcessor;
+    (kf::plugins::Plugin) like any other, held as they are (DeviceInstance;
     0199 layer 7, piece 5c: until then it was a JUCE plug-in instance). Behind it, the real plug-in runs in a helper: Kalibre's own program
     started again with helperFlag. They meet through two kf::apart lines
     (PluginApartWire.h): the sound, once a call, and control.
@@ -144,7 +144,7 @@ public:
     bool producesMidi() const override { return midiOut; }
     bool isMidiEffect() const override { return midiEffect; }
     // Its window is the helper's (PluginApartWindow.h): shown through the panel the
-    // stand-in's holder makes for it (OwnProcessor), not a view of its own.
+    // stand-in's device makes for it (PluginApartWindow.h's makeEditor), not a view of its own.
     bool hasWindow() const override { return windowed; }
     int getNumPrograms() const override { return (int) programNames.size(); }
     int getCurrentProgram() const override { return currentProgram; }

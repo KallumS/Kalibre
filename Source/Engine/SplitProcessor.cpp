@@ -3,7 +3,6 @@
 #include "AudioBuffer.h"
 #include "Maths.h"
 #include "SplitProcessor.h"
-#include "OwnProcessor.h"
 #include "PluginWindow.h"
 #include "Messages.h"
 #include "Base64.h"

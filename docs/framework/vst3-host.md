@@ -5,8 +5,11 @@ Units, with its own code, straight on the two standards, sounding and
 behaving exactly as they do through JUCE's hosting.
 
 **Status:** Kalibre's own, used by default (0199, layer 4), the only one
-since layer 7 (`KALIBRE_JUCE_HOSTING` gone). Open: real plug-ins beyond Apple's by hand (the
-UAT), AUv3, and Windows' and Linux's run on CI.
+since layer 7 (`KALIBRE_JUCE_HOSTING` gone), and no JUCE in either but
+the VST3 window's frame (`DevicePanel`, until the windows are Kalibre's
+own): each takes and gives Kalibre's own description
+(`kf::plugins::Description`) and words (17 December). Open: real plug-ins
+beyond Apple's by hand (the UAT), AUv3, and Windows' and Linux's run on CI.
 **Code:** `Source/Engine/Vst3Host.*`, `Source/Engine/AuHost.*` (the Mac's
 in `AuHost.mm`) · **Tests:** `Tests/App/TestOwnHosting.cpp`, with the test
 plug-in `Tests/Plugin/TestPlugin.cpp` · **Decision:** 0192 (layer 6)
@@ -92,6 +95,11 @@ switch is on (below), so the rest of Kalibre needn't know.
   render under a spin lock and is parsed without allocating.
 - A plug-in's restart request, from any thread, is done on the message
   thread.
+- Made, prepared, let go, opened, or its state kept or set from another
+  thread (a bounce, a freeze), the VST3 host holds the message thread still
+  first, as JUCE's hosting does with its MessageManagerLock: Kalibre's own
+  `kf::messages::MessageThreadLock` ([threads.md](threads.md)), JUCE's way
+  step for step.
 
 ## Each system
 
@@ -154,6 +162,7 @@ every row passes on all three systems and by hand with real plug-ins.
 | Other real plug-ins (Kontakt, SINE, Serum, FabFilter, Valhalla…) | by hand on the Mac, then Windows and Linux (the UAT) | passes | to check |
 | A plug-in's right-click menu in its window (VST3 `IContextMenu`): its items, a group as a submenu, ticks, greyed ones, at its place in the window; the chosen one told to it | "own hosting, VST3: a plug-in's right-click menu…" (the test plug-in asks as FabFilter's and u-he's do); real plug-ins by hand | passes | passes (Mac); real plug-ins by hand |
 | 64-bit processing, note expression, surround layouts beyond mono and stereo (VST3) | — (Kalibre plays at 32 bits, its tracks in stereo; JUCE's hosting drops note expression from a plug-in too) | passes | not used by Kalibre |
+| No JUCE in the hosts: Kalibre's own description, words, message-thread lock, ARA switch (`KALIBRE_HOSTS_ARA`) | every row above, run again (0199 layer 7, piece 5c); the lock "messages (0199, layer 7, piece 5c): Kalibre's own lock of the message thread…"; an AU's identifier "AudioUnit:…" as JUCE's wrote it | passes | passes (Mac) |
 | ARA (Melodyne): the factory from the ARA class of the audio class's name, joined to Kalibre's document through the component (VST3) or the unit's property (AU), in Kalibre and apart | "ARA (0199, layer 4): through Kalibre's own VST3 hosting…" (the test plug-in cancels against JUCE's hosting to silence, the same edit, either's opens in the other); every "ARA" test with `KALIBRE_OWN_HOSTING=vst3,au`; both ways | passes | passes (Mac; the AU by hand with Melodyne) |
 
 ## Measures
@@ -163,6 +172,14 @@ it once plug-ins apart use it.
 
 ## History
 
+- 17 December 2026: no JUCE in either host (0199 layer 7, piece 5c): each
+  takes and gives Kalibre's own description, its words are `kf::String`
+  (an AU's identifier, names and units made as JUCE's String made them:
+  its four letters a byte each, a CFString read to its first nul), the
+  VST3 host holds the message thread with Kalibre's own lock, and both
+  are switched on for ARA by `KALIBRE_HOSTS_ARA`. The tests that compare
+  with JUCE's hosting keep JUCE's description through small stand-ins in
+  `Tests/App/MadeDevice.h` (until piece 8).
 - 16 December 2026: the only hosting: `KALIBRE_JUCE_HOSTING` gone (0199 layer
   7, piece 5c); the switch's test says so now, and that a test asking still
   gets JUCE's.

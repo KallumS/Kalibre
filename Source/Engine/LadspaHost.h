@@ -4,8 +4,8 @@
     Straight on the standard's interface (LadspaAbi.h), not through JUCE's
     hosting: the library loaded by hand (kept open while any of its plug-ins
     is), each of its plug-ins described, opened and played as a plug-in of
-    Kalibre's own (kf::plugins::Plugin), held for JUCE's graph as the CLAP
-    host's are (OwnProcessor).
+    Kalibre's own (kf::plugins::Plugin), held by its DeviceInstance as the CLAP
+    host's are.
     Every choice JUCE's LADSPA hosting makes, this makes the same: how it's
     found and named in the list (a library's plug-ins numbered by their place
     in it), its parameters (each control port, by its port number, the
@@ -38,7 +38,6 @@ void choose (std::optional<bool>);
 std::unique_ptr<DeviceInstance> create (const kf::plugins::Description&, double sampleRate, int blockSize,
                                                    kf::String& error);
 // True for an instance made by create().
-bool isOwn (const juce::AudioPluginInstance&);
 bool isOwn (DeviceInstance&);   // a device played by Kalibre's own hosting of this format
 
 // Finding them, as JUCE's: the .so files in LADSPA_PATH, ~/.ladspa,

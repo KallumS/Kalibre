@@ -4,7 +4,6 @@
 #include "DevicePanel.h"
 #include "DeviceInstance.h"
 #include "MidiMessage.h"
-#include "OwnProcessor.h"
 #include "DrumMachine.h"
 #include "UiJuce.h"
 #include "OwnTypes.h"
@@ -359,7 +358,7 @@ public:
 class DrumMachineEditor : public DevicePanel, private kf::Timer
 {
 public:
-    // `held` is the drums as JUCE holds them (OwnProcessor), `p` the drums themselves.
+    // `held` is the drums as the engine holds them (their DeviceInstance), `p` the drums themselves.
     DrumMachineEditor (DeviceInstance& held, DrumMachine& p) : DevicePanel (held), proc (p), dragOut (p)
     {
         for (auto* b : { &playPattern, &steps, &randomBeat, &randomSamples, &clear, &addPad, (theme::HouseButton*) &dragOut }) addAndMakeVisible (b->onScreen());
@@ -572,7 +571,7 @@ public:
 };
 } // namespace
 
-// Its panel, given to OwnProcessor by the drum machine (so this file is always linked in).
+// Its panel, given to its DeviceInstance by the drum machine (so this file is always linked in).
 DevicePanel* makeDrumMachineEditor (DeviceInstance& held, DrumMachine& p) { return new DrumMachineEditor (held, p); }
 
 } // namespace kal

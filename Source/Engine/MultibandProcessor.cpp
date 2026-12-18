@@ -4,7 +4,6 @@
 #include "Gain.h"
 #include "MultibandProcessor.h"
 #include "Dsp.h"
-#include "OwnProcessor.h"
 
 #include "Editors.h"
 #include "PluginManager.h"
@@ -55,7 +54,7 @@ DevicePanel* makeMultibandEditor (DeviceInstance&, MultibandProcessor&);   // be
 MultibandProcessor::MultibandProcessor (PluginManager& pm)
     : SplitProcessor (pm, "Multiband", "multiband"), dspState (std::make_unique<Dsp>())
 {
-    // Its panel, by kind (OwnProcessor asks for it), once.
+    // Its panel, by kind (its device asks for it), once.
     static const bool panel = (DeviceInstance::setPanel<MultibandProcessor> ([] (DeviceInstance& held, MultibandProcessor& p) { return makeMultibandEditor (held, p); }), true);
     (void) panel;
     auto count = std::make_unique<kf::audio::ParameterChoice> ("bands", 1, "Bands", std::vector<kf::String> { "2", "3", "4" }, 1);
@@ -311,7 +310,7 @@ private:
 class MultibandEditor : public DevicePanel
 {
 public:
-    // `held` is the Multiband as JUCE holds it (OwnProcessor), `p` the Multiband itself.
+    // `held` is the Multiband as the engine holds it (its DeviceInstance), `p` the Multiband itself.
     MultibandEditor (DeviceInstance& held, MultibandProcessor& p) : DevicePanel (held), proc (p), owner (held), view (p)
     {
         for (int n = 2; n <= MultibandProcessor::maxBands; ++n)

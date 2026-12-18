@@ -9,7 +9,6 @@
 #include "XmlElement.h"
 
 #include "DrumMachine.h"
-#include "OwnProcessor.h"
 #include "Editors.h"
 #include "PanLaw.h"
 #include "PluginManager.h"
@@ -40,7 +39,7 @@ DevicePanel* makeDrumPadsEditor (DeviceInstance&, DrumPadsProcessor&);   // Drum
 DrumPadsProcessor::DrumPadsProcessor (PluginManager& pm)
     : plugins (pm), current (drumpads::standard())
 {
-    // Its panel, by kind (OwnProcessor asks for it), once.
+    // Its panel, by kind (its device asks for it), once.
     static const bool panel = (DeviceInstance::setPanel<DrumPadsProcessor> ([] (DeviceInstance& held, DrumPadsProcessor& p) { return makeDrumPadsEditor (held, p); }), true);
     (void) panel;
     for (auto& v : voices) v.midi.ensureSize (2048);

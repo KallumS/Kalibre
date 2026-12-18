@@ -3,8 +3,8 @@
     decision 0199 layer 4; docs/framework/lv2-host.md): an LV2 plug-in opened
     and played, straight on lilv (LV2's own library, the copy that comes with
     JUCE), not through JUCE's hosting. The plug-in is one of Kalibre's own
-    (kf::plugins::Plugin), held for JUCE's graph as the CLAP and LADSPA hosts'
-    are (OwnProcessor).
+    (kf::plugins::Plugin), held by its DeviceInstance as the CLAP and LADSPA hosts'
+    are.
     Every choice JUCE's LV2 hosting makes, this makes the same, step for step:
     the features it offers (and a plug-in refused for one it needs and isn't
     offered), its ports (control, CV, audio, atom; any other kind refused), its
@@ -41,7 +41,6 @@
 #include "Lv2Host.h"
 #include "BuiltFor.h"   // KF_MAC, KF_WINDOWS, KF_LINUX (0199 layer 7)
 #include "Lv2World.h"
-#include "OwnProcessor.h"
 #include "DevicePanel.h"
 #include "Plugin.h"
 #include "Locks.h"
@@ -3308,6 +3307,5 @@ std::unique_ptr<DeviceInstance> create (std::shared_ptr<World> world, const kf::
     return held;
 }
 
-bool isOwn (const juce::AudioPluginInstance& p) { return kfOf<Lv2Instance> (const_cast<juce::AudioPluginInstance*> (&p)) != nullptr; }
 bool isOwn (DeviceInstance& d) { return kfOf<Lv2Instance> (&d) != nullptr; }
 } // namespace kal::lv2

@@ -46,8 +46,8 @@ class PluginManager;
 
 PluginRef containerRef();
 
-// Kalibre's own processor (stage 6, 0199 layer 3), held as a JUCE plug-in by
-// OwnProcessor; the plug-ins in it are JUCE's still (layer 4).
+// Kalibre's own processor (stage 6, 0199 layer 3), held by its DeviceInstance;
+// the plug-ins in it are JUCE's still (layer 4).
 class ContainerProcessor : public kf::audio::Processor
 {
 public:

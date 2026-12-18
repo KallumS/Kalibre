@@ -329,6 +329,7 @@ TEST ("files (0194, layer 3): the system's places are where JUCE says")
         { juce::File::globalApplicationsDirectory, kf::File::globalApplicationsDirectory },
        #if KF_WINDOWS
         { juce::File::windowsLocalAppData, kf::File::windowsLocalAppData },
+        { juce::File::windowsProgramFilesCommon, kf::File::windowsProgramFilesCommon },   // where VST3s go (0199 layer 7)
        #endif
     };
     for (auto [j, k] : places)

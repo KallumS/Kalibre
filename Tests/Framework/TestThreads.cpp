@@ -3,6 +3,7 @@
 // (this thread runs it). Against JUCE's: Tests/App/TestOwnThreads.cpp.
 #include "Check.h"
 #include "Messages.h"
+#include "Locks.h"
 
 #include <atomic>
 #include <chrono>
@@ -330,4 +331,26 @@ TEST ("change messages: every listener once, in the order added; one removed dur
     b.sendChangeMessage();
     messages::runDispatchLoopUntil (20);
     CHECK (order.empty());
+}
+
+TEST ("locks (0199, layer 7, piece 5c): a value set for a scope is put back after, as JUCE's ScopedValueSetter, or to what's asked")
+{
+    bool busy = false;
+    int depth = 3;
+    {
+        const kf::ScopedValueSetter<bool> b (busy, true);
+        CHECK (busy);
+        {
+            const kf::ScopedValueSetter<int> d (depth, 7);
+            CHECK_EQ (depth, 7);
+            depth = 9;   // changed inside: still put back to what it was when set
+        }
+        CHECK_EQ (depth, 3);
+        {
+            const kf::ScopedValueSetter<int> d (depth, 5, 11);   // put back to 11, not 3
+            CHECK_EQ (depth, 5);
+        }
+        CHECK_EQ (depth, 11);
+    }
+    CHECK (! busy);
 }

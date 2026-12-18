@@ -48,6 +48,17 @@ scanner, warped audio, plug-ins apart, the Stereo Split; none left).
 - **`kf::messages::post`**: a function run on the message thread (the
   window's), after everything already queued, as JUCE's
   `MessageManager::callAsync`.
+- **`kf::messages::MessageThreadLock`** (0199, layer 7): the message
+  thread held still while another thread works on what's its, as JUCE's
+  `MessageManagerLock`. On the message thread, or a thread already holding
+  it, it holds at once (nested as deep as asked); from another thread it
+  posts a message and waits until the message thread reaches it, after
+  what was queued before, and the message thread runs nothing more until
+  the last lock on that thread goes. Two threads asking take turns.
+  `currentThreadHoldsMessageThread()` says whether this thread may touch
+  the message thread's things now. The VST3 host uses it as JUCE's hosting
+  did. Never make one while the message thread waits for this thread: it
+  waits for ever (as JUCE's would).
 - **`kf::Timer`**: calls back on the message thread every so many
   milliseconds. JUCE's timer thread is kept step for step: one thread
   counts down every timer, and when the first is due it posts one message
@@ -169,6 +180,7 @@ Only stopping a thread by force writes anything, to stderr.
 | Change messages folded: many sent, sent at once, dispatched now, with no one listening, a listener gone, from 4 threads at once | "…change messages are folded into one call as JUCE's are…" | passes | passes |
 | An async update handled now, cancelled, asked for during its call and from another thread, gone while asked for | "…an async update handled now, cancelled…" | passes | passes |
 | Kalibre's own classes on these, none on JUCE's; the controller's change messages folded | "…Kalibre's timers, change messages and async updates are its own…" | — | passes |
+| The message thread held from it and from other threads: at once on it, after what's queued, nested, what's posted meanwhile run after, two threads in turn | "messages (0199, layer 7, piece 5c): Kalibre's own lock of the message thread holds it as JUCE's MessageManagerLock does…" (14 steps, JUCE's written out) | passes | the same steps, in the same order |
 | Weak references: found, gone, cleared, copies; made on 8 threads at once | "threads (0199, layer 6): Kalibre's own weak reference…" | passes | passes (80,000 made at once) |
 
 ## Measures
@@ -178,6 +190,9 @@ comparison above is its own measure of how on time they are.
 
 ## History
 
+- 17 December 2026: `kf::messages::MessageThreadLock` and
+  `currentThreadHoldsMessageThread` (0199 layer 7, piece 5c), JUCE's
+  MessageManagerLock ported step for step, for the VST3 host.
 - 12 December 2026: built and proved against JUCE's (0194, layer 4).
 - 14 December 2026: Kalibre's last threads on JUCE's moved here (0199,
   layer 6): the library scanner, the agents' server, the browser's and the

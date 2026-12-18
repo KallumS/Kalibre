@@ -57,6 +57,29 @@ private:
     ScopedUnlock& operator= (const ScopedUnlock&) = delete;
 };
 
+// A value set for as long as this is there, then put back as it was when set (or to
+// the value given), as JUCE's ScopedValueSetter (0199 layer 7, piece 5c).
+template <typename ValueType>
+class ScopedValueSetter
+{
+public:
+    ScopedValueSetter (ValueType& valueToSet, ValueType newValue) : value (valueToSet), originalValue (valueToSet)
+    {
+        valueToSet = newValue;
+    }
+    ScopedValueSetter (ValueType& valueToSet, ValueType newValue, ValueType valueWhenDeleted)
+        : value (valueToSet), originalValue (valueWhenDeleted)
+    {
+        valueToSet = newValue;
+    }
+    ~ScopedValueSetter() { value = originalValue; }
+private:
+    ValueType& value;
+    const ValueType originalValue;
+    ScopedValueSetter (const ScopedValueSetter&) = delete;
+    ScopedValueSetter& operator= (const ScopedValueSetter&) = delete;
+};
+
 // Takes the lock only if it's free; isLocked says whether it did.
 template <typename Lock>
 class ScopedTryLock

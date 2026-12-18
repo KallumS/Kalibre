@@ -117,8 +117,8 @@ while its idle says no.
 ## How to use it
 
 Through the plug-in manager, as any format: `lv2::findFiles`,
-`lv2::describe`, `lv2::stillExists`; `lv2::create` opens one (held for
-JUCE's graph by `OwnProcessor`), `lv2::isOwn` says whose hosting holds it,
+`lv2::describe`, `lv2::stillExists`; `lv2::create` opens one (a `DeviceInstance`), `lv2::isOwn` (of the device)
+says whether Kalibre's hosting holds it,
 `lv2::chosen`/`choose` which hosting opens them (a helper is told the
 choice, `PluginApart`).
 

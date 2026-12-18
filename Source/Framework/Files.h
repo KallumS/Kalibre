@@ -180,7 +180,8 @@ public:
         userHomeDirectory, userDocumentsDirectory, userDesktopDirectory, userMusicDirectory,
         userMoviesDirectory, userPicturesDirectory, userApplicationDataDirectory,
         commonApplicationDataDirectory, commonDocumentsDirectory, tempDirectory,
-        currentExecutableFile, currentApplicationFile, globalApplicationsDirectory, windowsLocalAppData
+        currentExecutableFile, currentApplicationFile, globalApplicationsDirectory, windowsLocalAppData,
+        windowsProgramFilesCommon   // "C:\\Program Files\\Common Files" (VST3s' place); nothing elsewhere
     };
     static File getSpecialLocation (SpecialLocationType type);
     static File getCurrentWorkingDirectory();

@@ -4,7 +4,6 @@
 #include "Gain.h"
 #include "Denormals.h"
 #include "ClipLauncherDevice.h"
-#include "OwnProcessor.h"
 #include "AudioFiles.h"
 
 #include "AudioTools.h"
@@ -25,7 +24,7 @@ DevicePanel* makeClipLauncherEditor (DeviceInstance&, ClipLauncherProcessor&);  
 
 ClipLauncherProcessor::ClipLauncherProcessor()
 {
-    // Its panel, by kind (OwnProcessor asks for it), once.
+    // Its panel, by kind (its device asks for it), once.
     static const bool panel = (DeviceInstance::setPanel<ClipLauncherProcessor> ([] (DeviceInstance& held, ClipLauncherProcessor& p) { return makeClipLauncherEditor (held, p); }), true);
     (void) panel;
     for (auto& s : sum) s.assign (8192, 0.0);

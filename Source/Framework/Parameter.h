@@ -11,9 +11,6 @@
     so a device moved onto them keeps its sound, its saved songs and its
     automation (the app test compares them on random values and words).
 
-    Until the hosts are Kalibre's own, a processor of Kalibre's own shows
-    them to JUCE through kal::OwnProcessor's stand-ins.
-
     No JUCE. getValue and setValue may be called from the audio thread (an
     atomic); listeners are told on the thread that changed it.
 */

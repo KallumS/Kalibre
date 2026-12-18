@@ -975,6 +975,48 @@ switch, as the window's and the audio files' do.
   JUCE's hosting when a test asks, until piece 8). What it tells Kalibre is
   what the face told (each set as JUCE's usual one for its count, each
   parameter as its stand-in said it), so Kalibre's side is unchanged.
+- 4d (17 December): JUCE's view of a device is out of the app.
+  `DeviceInstance::juceFace` is gone, and `OwnProcessor` (with its stand-in
+  parameters) moved to `Tests/App/`. Moving every test onto the device now
+  would rewrite them twice, since piece 8 takes them off JUCE anyway, so
+  the tests' `testing::Made` holds its own view of its device until then
+  (an API move). The hosts' `isOwn` and ARA ask the device; the tests ask
+  through their own `isOwn` for a view. A device with no window of its own
+  had JUCE's generic editor drawn on the view, so first came Kalibre's own,
+  `editors::GenericPanel` (`Source/Engine/GenericPanel.cpp`): JUCE's
+  `GenericAudioProcessorEditor` ported rule for rule onto the device's
+  parameters and a plug-in's groups. It is proved against JUCE's in
+  `Tests/App/TestGenericPanel.cpp`: size, every row's control, place and
+  words, each control used (the parameter's values and gestures), changes
+  shown. That covers a device with every kind of parameter, a plug-in with
+  groups in groups, and all 34 of Kalibre's own devices. No differences;
+  with the two-step rule broken on purpose, 184,860.
+- Step 6 (17 December): no JUCE in Kalibre's own hosts. The VST3, AU and
+  CLAP hosts take and give Kalibre's own description
+  (`kf::plugins::Description`) and words (`kf::String`), and the plug-in
+  manager hands them on without turning them into JUCE's and back. What
+  a song or the plug-in list keeps is made exactly as JUCE made it: an
+  AU's identifier (its four letters a byte each), names read from the
+  system to their first nul, and a CLAP's number, JUCE's hash of its id
+  read a byte a letter (a test with accented ids failed first with
+  Kalibre's own text hash, which reads UTF-8). The VST3 host held the
+  message thread with JUCE's `MessageManagerLock` while it set a plug-in
+  up from another thread; Kalibre's own `kf::messages::MessageThreadLock`
+  is JUCE's ported step for step, proved against it. Windows' Common Files
+  folder joined `kf::File`'s places. Kalibre's hosts are switched on for
+  ARA by their own `KALIBRE_HOSTS_ARA`. What's left of JUCE in them is the
+  VST3 window's frame (a `DevicePanel`, until the windows' piece). The
+  tests that compare with JUCE's hosting keep JUCE's description through
+  stand-ins in `Tests/App/MadeDevice.h` (an API move, until piece 8). The
+  full run also caught a test of plug-ins apart that held a device after
+  its view had let it go (a fault in the tests' own `Made` since 4d):
+  `Made::take` hands one over with its view gone first. And 4d's
+  every-device test took 6 minutes 42 seconds (past the run's limit): it
+  tried twice as many controls as a panel has, each with fixed waits. It
+  now tries each control once, and waits until the panel is still and
+  past its first look at the parameters (JUCE's 100 ms timer), not a
+  fixed time: 3 minutes 40 seconds, 0 differences twice. Kalibre's own
+  `kf::ScopedValueSetter` (JUCE's) joined `Locks.h` for the hosts.
 - Build 897's rerun (16 December): the Mac's buffer sizes were the same
   both ways this time (the extra lines said Kalibre reads 16 to 4096 where
   the device says 15 to 4096, as JUCE); the no-denormals test was already

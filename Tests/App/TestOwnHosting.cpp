@@ -896,6 +896,22 @@ TEST ("stage 6 (0199, layer 7): CLAP's own finding walks folders as JUCE's searc
     CHECK (! kal::clap::stillExists (gone));
 }
 
+TEST ("stage 6 (0199, layer 7, piece 5c): a CLAP's number in the plug-in list is the one JUCE's String gave its id, letters past ASCII and all")
+{
+    // JUCE read a C string a byte a letter; ids in the wild are ASCII, but a list keeps
+    // whatever number was made, so every byte must count as JUCE counted it.
+    const char* ids[] = { "", "a", "com.kalibre.test-clap", "org.surge-synth-team.surge-xt", "com.u-he.Diva",
+                          "caf\xc3\xa9.d\xc3\xa9j\xc3\xa0", "\xff\xfe\x80\x7f", "\xe2\x80\x94 dash", "\xf0\x9f\x8e\xb9.piano" };
+    int differ = 0;
+    for (auto* id : ids)
+        if (kal::clap::idNumber (id) != juce::String (id).hashCode())
+        {
+            std::printf ("  \"%s\": %d, JUCE's %d\n", id, kal::clap::idNumber (id), juce::String (id).hashCode());
+            ++differ;
+        }
+    CHECK_EQ (differ, 0);
+}
+
 TEST ("clap hosting: the test CLAP is found and described, its knobs, words, buses, latency and saved settings as it gives them")
 {
     juce::PluginDescription d;

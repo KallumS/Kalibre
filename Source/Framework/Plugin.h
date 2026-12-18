@@ -8,8 +8,8 @@
     AudioPluginInstance has it: how the plug-in list knows it, its parameters
     in the plug-in's own groups, a bypass parameter of its own, its sample
     rate and block size, whether it's rendering offline, and whether it has a
-    window. Until Kalibre's graph is its own, Kalibre's hosts hand it to JUCE's
-    graph held as the built-in devices are (kal::OwnProcessor).
+    window. Kalibre's graph holds it as it holds the built-in devices
+    (kal::DeviceInstance).
 
     PluginView is its own window (0199 layer 4): the plug-in draws in a view
     the system embeds (kf::ui::NativeChild), which Kalibre's window puts

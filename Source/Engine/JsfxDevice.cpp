@@ -4,7 +4,6 @@
 #include "Denormals.h"
 #include "Maths.h"
 #include "JsfxDevice.h"
-#include "OwnProcessor.h"
 #include "Messages.h"
 #include "Base64.h"
 #include "OwnTypes.h"
@@ -183,7 +182,7 @@ std::mutex liveLock;
 std::vector<JsfxProcessor*> live;   // every JSFX open, for their shared memory
 thread_local JsfxProcessor* running = nullptr;   // the one this thread is running now (no lock: the audio thread asks)
 
-// Kalibre's own processor (stage 6, 0199 layer 3), held as a JUCE plug-in by OwnProcessor.
+// Kalibre's own processor (stage 6, 0199 layer 3), held by its DeviceInstance.
 class JsfxProcessor : public kf::audio::Processor, private kf::Timer
 {
 public:
@@ -684,7 +683,7 @@ public:
         static_cast<FileDragAndDropTarget&> (*view).filesDropped ({ d.description.toString().fromFirstOccurrenceOf ("file:", false, false) }, p.x, p.y);
     }
 
-    // `held` is the JSFX as JUCE holds it (OwnProcessor), `p` the JSFX itself.
+    // `held` is the JSFX as the engine holds it (its DeviceInstance), `p` the JSFX itself.
     JsfxEditor (DeviceInstance& held, JsfxProcessor& p) : DevicePanel (held), proc (p)
     {
         const auto& s = p.specification();
@@ -742,7 +741,7 @@ private:
     theme::Label message;
 };
 
-// Its panel, for every JSFX (OwnProcessor asks for it by kind).
+// Its panel, for every JSFX (its device asks for it by kind).
 const bool jsfxPanel = (DeviceInstance::setPanel<JsfxProcessor> ([] (DeviceInstance& held, JsfxProcessor& p) -> DevicePanel* { return new JsfxEditor (held, p); }), true);
 
 JsfxExport exportHandler;

@@ -7,8 +7,8 @@
     its parameters (Kalibre's own), and who listens to it.
 
     By JUCE's names (AudioProcessor's), so callers change type more than words.
-    While the graph is still JUCE's, OwnProcessor shows a device to JUCE; once the
-    graph holds devices (step 4's last part) that goes.
+    Nothing of JUCE in it: the graph holds devices, and JUCE's view of one (OwnProcessor)
+    is the tests' only, until piece 8 (0199 layer 7, piece 5c, step 5, part 4d).
 
     - Sets of channels: each set's channels now (0: off), as JUCE's buses, set by
       whoever plays it, checked with the processor (supportsBuses, canApplyBuses)
@@ -35,7 +35,6 @@
 #include <typeindex>
 #include <vector>
 
-namespace juce { class AudioPluginInstance; }
 
 namespace kal
 {
@@ -51,12 +50,6 @@ public:
     kf::audio::Processor& get() noexcept { return *own; }
     const kf::audio::Processor& get() const noexcept { return *own; }
     kf::plugins::Plugin* asPlugin() const noexcept { return plugin; }   // a hosted plug-in's extras, if it's one
-
-    // How JUCE sees it (an OwnProcessor borrowing it), made when first asked and kept
-    // with it: for what's still JUCE's, the graph's nodes and the windows (0199 layer 7,
-    // piece 5c, step 4, part 3). Gone with them.
-    juce::AudioPluginInstance& juceFace();
-    juce::AudioPluginInstance* juceFaceIfMade() const noexcept { return face.get(); }
 
     // Its window, of Kalibre's own (0199 layer 7, piece 5c, step 5): whether it has one (a
     // plug-in's own, or the panel Kalibre gives its kind), the one open, if any, and making
@@ -140,7 +133,7 @@ public:
     int getChannelIndexInProcessBlockBuffer (bool input, int bus, int channel) const noexcept;
     // JUCE's setPlayConfigDetails: the main sets this many channels, the others off, and this rate.
     void setPlayConfigDetails (int inputs, int outputs, double sampleRate, int blockSize);
-    std::function<void()> busesChanged;   // its holder (OwnProcessor, while the graph is JUCE's)
+    std::function<void()> busesChanged;   // its holder, if one shows it elsewhere (the tests' JUCE view, until piece 8)
 
     //==========================================================================
     int getLatencySamples() const noexcept { return own->getLatencySamples(); }
@@ -202,7 +195,6 @@ public:
 
 private:
     std::unique_ptr<kf::audio::Processor> own;
-    std::unique_ptr<juce::AudioPluginInstance> face;   // destroyed first, by the destructor
     DevicePanel* activePanel = nullptr;
     static std::map<std::type_index, std::function<DevicePanel* (DeviceInstance&)>>& panels();
     kf::plugins::Plugin* plugin = nullptr;

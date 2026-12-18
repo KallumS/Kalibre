@@ -11,9 +11,10 @@ devices, the Note Splitter, every JSFX device, Kalibre Drums, Drum Pads, the Cli
 Synth, Kalibre Sampler, Trombolese, the Multiband, the Stereo Split, the Container, XY Morph, the Hardware Insert, the family's ReaImGui and gfx tools and every track's source are Kalibre's own processors, as is every plug-in Kalibre
 hosts, apart or not, each held by `kal::DeviceInstance`, Kalibre's own device
 type; since 0199 layer 7 (piece 5c, part 4) the graph holds those devices
-itself. JUCE's view of one (`kal::OwnProcessor`) is lent only for the
-windows and ARA, until step 5.
-**Code:** `Source/Framework/Processor.h`, `Source/Engine/DeviceInstance.h`, `Source/Engine/OwnProcessor.h` ·
+itself, and since step 5's part 4d (17 December) the app has no JUCE view of
+one at all: `kal::OwnProcessor` is the tests' own (`Tests/App/OwnProcessor.h`),
+until piece 8 moves them onto the device.
+**Code:** `Source/Framework/Processor.h`, `Source/Engine/DeviceInstance.h`; the tests' JUCE view `Tests/App/OwnProcessor.h` ·
 **Tests:** `Tests/App/TestJuceGone.cpp` ("stage 6 (0199, layer 3)"), and
 every sound test of the devices moved ("fx tracks: ", 0086's, the
 cancellation tests) · **Decision:** 0199
@@ -44,14 +45,14 @@ programs, state, play head, offline, suspension and its callback lock, and its
 listeners (JUCE's `AudioProcessorListener` calls, by their names). By JUCE's
 names, so callers change type more than words. Since part 3 (17 December)
 it's what every maker gives (`PluginManager::create`, every format's
-`create`, `makeBuiltIn` and the rest) and what owns the device; JUCE's view
-of it, an `OwnProcessor` borrowing it (`juceFace()`), is made when first
-asked and kept with it, for what's still JUCE's: the graph's node
-(`TimedPlugin` holds the device and plays the face) and the windows
-(`activeEditorOf` finds one open). As a device goes, its face lets go of
-it first (`OwnProcessor::letGo`: its stand-ins, while the parameters are
-there) but stays while the processor is deleted, so a plug-in can close its
-window through it, as JUCE's holder allowed; then the face goes. The engine
+`create`, `makeBuiltIn` and the rest) and what owns the device. Nothing in
+the app sees it through JUCE any more (part 4d): its window is its own
+(`DevicePanel`, or `editors::GenericPanel`, JUCE's generic list of controls
+ported onto its parameters), a plug-in apart's helper plays it, and ARA
+starts from it. The tests' `testing::Made` (`Tests/App/MadeDevice.h`) still
+drives one through JUCE's view (`OwnProcessor`, borrowing it), which lets go
+of it first as it goes (`OwnProcessor::letGo`: its stand-ins, while the
+parameters are there) and stays while the device is deleted. The engine
 listens to the device itself (`Engine` is a `DeviceInstance::Listener`), not
 to the face. The Container, X/Y Morph, the splits,
 the drum machines and Offline Effects hold devices and call them directly
@@ -132,6 +133,15 @@ None yet: KalibreBench's graph measures once more devices have moved.
 
 ## History
 
+- 17 December 2026: JUCE's view of a device out of the app (0199 layer 7,
+  piece 5c, step 5, part 4d): `DeviceInstance::juceFace` gone, `OwnProcessor`
+  moved to `Tests/App/` (the tests' `Made` holds one with its device), the
+  hosts' `isOwn` and ARA asked of the device, and a device with no window
+  given `editors::GenericPanel` (JUCE's `GenericAudioProcessorEditor`
+  ported onto its parameters, `Source/Engine/GenericPanel.cpp`). Test
+  first: "stage 6 (0199, layer 7, piece 5c): Kalibre's own list of a
+  device's controls gives JUCE's…" and "…for every one of Kalibre's own
+  devices".
 - 17 December 2026: bypass (`processBlockBypassed`, which says whether it
   did it) and offline rendering (`setNonRealtime`, `isNonRealtime`) moved
   up from `kf::plugins::Plugin` to every processor, for the graph's

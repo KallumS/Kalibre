@@ -14,7 +14,7 @@
 #include "Clock.h"
 #include "DeviceInstance.h"
 #include "DevicePanel.h"
-#include "OwnProcessor.h"
+#include "GenericPanel.h"
 #include <juce_audio_processors/juce_audio_processors.h>
 #include "Messages.h"
 
@@ -28,25 +28,6 @@ namespace kal::editors
 inline void close (DevicePanel* e) { delete e; }
 struct Closer { void operator() (DevicePanel* e) const { close (e); } };
 using Owned = std::unique_ptr<DevicePanel, Closer>;
-
-// A device with no window of its own: JUCE's generic list of its controls (made on JUCE's
-// view of it), in a panel of Kalibre's own, until JUCE's view goes (0199 layer 7, piece
-// 5c, step 5, part 4). Resizable, at the size JUCE's gives itself.
-class GenericPanel final : public DevicePanel
-{
-public:
-    explicit GenericPanel (DeviceInstance& d)
-        : DevicePanel (d), inner (std::make_unique<juce::GenericAudioProcessorEditor> (d.juceFace()))
-    {
-        setOpaque (true);
-        addAndMakeVisible (*inner);
-        setResizable (true, false);
-        setSize (inner->getWidth(), inner->getHeight());
-    }
-    void resized() override { inner->setBounds (getLocalBounds()); }
-private:
-    std::unique_ptr<juce::GenericAudioProcessorEditor> inner;
-};
 
 // A device's window, opened from the device (0199 layer 7, piece 5c, step 5): its own
 // (a plug-in's, or its kind's panel), or a generic one if it has none. A window it still
@@ -107,19 +88,6 @@ inline void setScaleFactor (juce::Component& c, float s)
     else if (auto* e = dynamic_cast<juce::AudioProcessorEditor*> (&c)) e->setScaleFactor (s);
 }
 
-// JUCE's processor, or JUCE's face for a device of Kalibre's own (a plug-in apart's helper
-// holds one, until part 4): whether it has a window, and opening it. The face opens none
-// itself now: its device's is asked.
-inline bool hasWindow (juce::AudioProcessor& p)
-{
-    if (auto* face = dynamic_cast<OwnProcessor*> (&p)) return face->device().hasEditor();
-    return p.hasEditor();
-}
-inline juce::Component* openAny (juce::AudioProcessor& p)
-{
-    if (auto* face = dynamic_cast<OwnProcessor*> (&p)) return open (face->device());
-    return open (p);
-}
 
 } // namespace kal::editors
 

@@ -3,11 +3,13 @@
     docs/framework/vst3-host.md).
 
     Straight on the VST3 standard's interfaces (the SDK's headers, MIT
-    licensed, as they come with JUCE), not through JUCE's hosting: the module
-    loaded by hand on each system, the component and its controller made,
-    joined and kept in step, and the plug-in given as a
-    juce::AudioPluginInstance, as the CLAP host is (0021), so the engine and
-    the stand-in treat it as any other.
+    licensed, Kalibre's copy in ThirdParty/), not through JUCE's hosting: the
+    module loaded by hand on each system, the component and its controller
+    made, joined and kept in step, and the plug-in given as Kalibre's own
+    device (DeviceInstance), as the CLAP and AU hosts are, so the engine and
+    the stand-in treat it as any other. No JUCE in it but its window's frame
+    (DevicePanel, until the windows are Kalibre's own); the message thread
+    held as JUCE's hosting holds it (kf::messages::MessageThreadLock).
 
     Where JUCE's hosting makes a choice the plug-in can hear (MIDI turned into
     events and controller changes, parameters sent at the block's start, the
@@ -23,8 +25,6 @@
 #include "PluginDescription.h"
 #include "DeviceInstance.h"
 
-#include <juce_audio_processors/juce_audio_processors.h>
-
 #include <optional>
 #include <vector>
 
@@ -32,11 +32,10 @@ namespace kal::vst3
 {
 // The plug-in a description names (a .vst3 file, the class by its name),
 // hosted by Kalibre's own code. Message thread.
-std::unique_ptr<DeviceInstance> create (const juce::PluginDescription&, double sampleRate, int blockSize,
-                                                   juce::String& error);
+std::unique_ptr<DeviceInstance> create (const kf::plugins::Description&, double sampleRate, int blockSize,
+                                        kf::String& error);
 
 // True for an instance made by create().
-bool isOwn (const juce::AudioPluginInstance&);
 bool isOwn (DeviceInstance&);   // a device played by Kalibre's own hosting of this format
 
 // Whether Kalibre opens VST3 plug-ins with this: always, unless a test asks for

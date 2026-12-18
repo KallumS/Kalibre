@@ -71,7 +71,44 @@ std::vector<int> play (AudioPluginInstance& p, int blocks, std::initializer_list
     return pitches;
 }
 
-std::vector<int> play (DeviceInstance& d, int blocks, std::initializer_list<int> held = {}, bool press = false) { return play (faceOf (d), blocks, held, press); }
+// The same for a device the engine holds, played on Kalibre's own buffers and play head
+// (0199 layer 7, piece 5c, step 5, part 4d: no JUCE view of it), as the engine plays it.
+struct StoppedAt120Own : kf::audio::PlayHead
+{
+    int64 samples = 0;
+    std::optional<kf::audio::Position> getPosition() const override
+    {
+        kf::audio::Position i;
+        i.bpm = 120.0;
+        i.metre = kf::audio::Position::Metre { 4, 4 };
+        i.samples = samples;
+        i.seconds = (double) samples / 48000.0;
+        i.ppq = (double) samples / 24000.0;
+        i.playing = false;
+        return i;
+    }
+};
+std::vector<int> play (DeviceInstance& p, int blocks, std::initializer_list<int> held = {}, bool press = false)
+{
+    static StoppedAt120Own head;
+    p.setPlayHead (&head);
+    std::vector<int> pitches;
+    kf::audio::Buffer<float> b (2, 512);
+    for (int i = 0; i < blocks; ++i)
+    {
+        kf::midi::Buffer m;
+        if (press && i == 0) for (int k : held) m.addEvent (kf::midi::Message::noteOn (1, k, (std::uint8_t) 100), 0);
+        b.clear();
+        p.processBlock (b, m);
+        head.samples += 512;
+        for (const auto md : m)
+        {
+            const kf::midi::Message msg (md.data, md.numBytes, md.samplePosition);
+            if (msg.isNoteOn()) pitches.push_back (msg.getNoteNumber());
+        }
+    }
+    return pitches;
+}
 
 // A script's deferred work run with the plug-in playing between, until it's done.
 void settle (ReaperScripts& scripts, AudioPluginInstance& p)
@@ -84,7 +121,16 @@ void settle (ReaperScripts& scripts, AudioPluginInstance& p)
         if (! waiting) return;
     }
 }
-void settle (ReaperScripts& scripts, DeviceInstance& d) { settle (scripts, faceOf (d)); }
+void settle (ReaperScripts& scripts, DeviceInstance& p)
+{
+    for (int i = 0; i < 100; ++i)
+    {
+        play (p, 1);
+        bool waiting = false;
+        for (auto& r : scripts.runs) { r->step(); waiting = waiting || r->waiting(); }
+        if (! waiting) return;
+    }
+}
 } // namespace
 
 TEST ("family devices: Midular takes the chosen clip's notes through its own importer, and plays them from a key")
@@ -792,7 +838,7 @@ TEST ("family devices: each JSFX's window drawn on the screen for a while, then 
 namespace
 {
 // A value in the JSFX's memory: `array[index]`, `array` a global holding its address.
-double jsfxArray (AudioPluginInstance& p, const char* array, int index)
+double jsfxArray (DeviceInstance& p, const char* array, int index)
 {
     return jsfxMemory (p, (unsigned int) (jsfxVariable (p, array) + index));
 }
@@ -801,12 +847,12 @@ double jsfxArray (AudioPluginInstance& p, const char* array, int index)
 // two to each of its view's points, and ysfx doubles a mouse event's position to match.
 // A place the JSFX gives, in the view's points, so a test's click lands where it's
 // meant on every screen, not twice as far on a Retina Mac (11 December).
-float inView (AudioPluginInstance& p, double gfx)
+float inView (DeviceInstance& p, double gfx)
 {
     return (float) (gfx / jmax (1.0, jsfxVariable (p, "gfx_ext_retina")));
 }
-double jsfxArray (DeviceInstance& d, const char* array, int index) { return jsfxArray (faceOf (d), array, index); }
-float inView (DeviceInstance& d, double gfx) { return inView (faceOf (d), gfx); }
+double jsfxArray (AudioPluginInstance& p, const char* array, int index) { return jsfxArray (deviceBehind (p), array, index); }
+float inView (AudioPluginInstance& p, double gfx) { return inView (deviceBehind (p), gfx); }
 
 template <typename T>
 T* findChild (Component& root)

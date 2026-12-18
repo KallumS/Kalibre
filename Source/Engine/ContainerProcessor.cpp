@@ -5,7 +5,6 @@
 #include "Maths.h"
 #include "ContainerProcessor.h"
 #include "Dsp.h"
-#include "OwnProcessor.h"
 #include "Base64.h"
 #include "OwnTypes.h"
 #include "XmlElement.h"
@@ -58,7 +57,7 @@ DevicePanel* makeContainerEditor (DeviceInstance&, ContainerProcessor&);   // be
 ContainerProcessor::ContainerProcessor (PluginManager& pm)
     : plugins (pm)
 {
-    // Its panel, by kind (OwnProcessor asks for it), once.
+    // Its panel, by kind (its device asks for it), once.
     static const bool panel = (DeviceInstance::setPanel<ContainerProcessor> ([] (DeviceInstance& held, ContainerProcessor& p) { return makeContainerEditor (held, p); }), true);
     (void) panel;
     using namespace kf::audio;
@@ -589,7 +588,7 @@ public:
 class ContainerEditor : public DevicePanel, private kf::Timer, private ComponentListener
 {
 public:
-    // `held` is the Container as JUCE holds it (OwnProcessor), `p` the Container itself.
+    // `held` is the Container as the engine holds it (its DeviceInstance), `p` the Container itself.
     ContainerEditor (DeviceInstance& held, ContainerProcessor& p) : DevicePanel (held), proc (p), owner (held)
     {
         match.setClickingTogglesState (true);

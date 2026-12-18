@@ -1512,6 +1512,7 @@ File File::getSpecialLocation (SpecialLocationType type)
         case commonDocumentsDirectory:       csidl = CSIDL_COMMON_DOCUMENTS; break;
         case globalApplicationsDirectory:    csidl = CSIDL_PROGRAM_FILES; break;
         case windowsLocalAppData:            csidl = CSIDL_LOCAL_APPDATA; break;
+        case windowsProgramFilesCommon:      csidl = CSIDL_PROGRAM_FILES_COMMON; break;
         case userMusicDirectory:             csidl = 0x0d; break;
         case userMoviesDirectory:            csidl = 0x0e; break;
         case userPicturesDirectory:          csidl = 0x27; break;
@@ -1543,7 +1544,8 @@ File File::getSpecialLocation (SpecialLocationType type)
         case commonApplicationDataDirectory: return File ("/Library");
         case commonDocumentsDirectory:       return File ("/Users/Shared");
         case globalApplicationsDirectory:    return File ("/Applications");
-        case windowsLocalAppData:            return {};
+        case windowsLocalAppData:
+        case windowsProgramFilesCommon:      return {};
         case tempDirectory:
         {
             const char* tmp = std::getenv ("TMPDIR");
@@ -1579,7 +1581,8 @@ File File::getSpecialLocation (SpecialLocationType type)
         case commonDocumentsDirectory:
         case commonApplicationDataDirectory: return File ("/opt");
         case globalApplicationsDirectory:    return File ("/usr");
-        case windowsLocalAppData:            return {};
+        case windowsLocalAppData:
+        case windowsProgramFilesCommon:      return {};
         case tempDirectory:
         {
             if (const char* tmp = std::getenv ("TMPDIR")) return File (String (tmp));

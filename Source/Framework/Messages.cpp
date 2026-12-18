@@ -9,7 +9,9 @@
 #include <cstdint>
 #include <deque>
 #include <limits>
+#include <memory>
 #include <mutex>
+#include <utility>
 
 namespace kf
 {
@@ -66,6 +68,117 @@ bool messages::isThisTheMessageThread()
 }
 
 void messages::becomeMessageThread() { own().thread = Thread::getCurrentThreadId(); }
+
+//==============================================================================
+// The message thread held (0199 layer 7, piece 5c), as JUCE's MessageManager::Lock:
+// a message posted that, when the message thread reaches it, says so and waits
+// there until it's let go.
+namespace
+{
+struct LockingMessage
+{
+    enum class State { pending, locked, aborted, unlocked };
+
+    void run()
+    {
+        std::unique_lock l (mutex);
+        if (state == State::aborted) return;
+        state = State::locked;
+        condition.notify_all();
+        condition.wait (l, [&] { return state != State::locked; });
+    }
+    State waitUntilLockedOrAborted()
+    {
+        std::unique_lock l (mutex);
+        condition.wait (l, [&] { return state == State::locked || state == State::aborted; });
+        return state;
+    }
+    void unlock()
+    {
+        const std::scoped_lock l (mutex);
+        state = State::unlocked;
+        condition.notify_all();
+    }
+
+    State state = State::pending;
+    std::mutex mutex;
+    std::condition_variable condition;
+};
+
+// JUCE's MessageManager's own: how many locks the holding thread has, which
+// thread, and the message the message thread waits in. Touched only by the
+// thread holding it (each hand-over goes through the messages' own locks).
+struct Held
+{
+    std::atomic<Thread::ThreadID> thread { nullptr };
+    int count = 0;
+    std::shared_ptr<LockingMessage> message;
+};
+
+Held& held()
+{
+    static auto* h = new Held();   // never deleted, as the loop isn't
+    return *h;
+}
+} // namespace
+
+bool messages::currentThreadHoldsMessageThread()
+{
+    return isThisTheMessageThread() || held().thread.load() == Thread::getCurrentThreadId();
+}
+
+// As JUCE's MessageManagerLock with no thread: tried until it holds (a try fails
+// only when the message couldn't be posted, and is tried again at once).
+messages::MessageThreadLock::MessageThreadLock()
+{
+    while (! tryEnter()) {}
+    locked = true;
+}
+
+messages::MessageThreadLock::~MessageThreadLock()
+{
+    while (depth > 0) exit();
+}
+
+bool messages::MessageThreadLock::tryEnter()
+{
+    std::unique_lock l (mutex);
+    auto& h = held();
+    if (currentThreadHoldsMessageThread())
+    {
+        ++depth;
+        ++h.count;
+        return true;
+    }
+    auto message = std::make_shared<LockingMessage>();
+    l.unlock();
+    const bool isLocked = post ([message] { message->run(); })
+                       && message->waitUntilLockedOrAborted() == LockingMessage::State::locked;
+    l.lock();
+    if (! isLocked) return false;
+    depth = 1;
+    h.count = 1;
+    h.message = message;
+    h.thread = Thread::getCurrentThreadId();
+    return true;
+}
+
+void messages::MessageThreadLock::exit()
+{
+    std::shared_ptr<LockingMessage> toUnlock;
+    {
+        const std::scoped_lock l (mutex);
+        if (depth <= 0) return;
+        --depth;
+        auto& h = held();
+        if (--h.count == 0)
+        {
+            h.thread = nullptr;
+            toUnlock = std::exchange (h.message, nullptr);
+        }
+    }
+    if (toUnlock != nullptr) toUnlock->unlock();
+}
 
 void messages::runDispatchLoopUntil (int milliseconds)
 {

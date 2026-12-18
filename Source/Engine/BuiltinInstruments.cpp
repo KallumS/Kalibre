@@ -9,7 +9,6 @@
 #include "AudioFiles.h"
 #include "Base64.h"
 #include "OwnTypes.h"
-#include "OwnProcessor.h"
 #include "XmlElement.h"
 #include "NoteNames.h"
 #include "Trombolese.h"
@@ -490,7 +489,7 @@ void BuiltinInstrument::setState (const std::uint8_t* data, std::size_t size)
 //==============================================================================
 KalibreSynth::KalibreSynth()
 {
-    // Its panel, by kind (OwnProcessor asks for it), once.
+    // Its panel, by kind (its device asks for it), once.
     static const bool panel = (DeviceInstance::setPanel<KalibreSynth> ([] (DeviceInstance& held, KalibreSynth& p) { return new SynthEditor (held, p); }), true);
     (void) panel;
     const std::vector<kf::String> waves { "Saw", "Square", "Triangle", "Sine" };

@@ -2,15 +2,14 @@
 #include "MidiMessage.h"
 #include "BuiltFor.h"   // KF_MAC, KF_WINDOWS, KF_LINUX (0199 layer 7)
 #include "Maths.h"
+#include "Locks.h"
 #include "Vst3Host.h"
 #include "ChannelSet.h"
 #include "Base64.h"
-#include "OwnTypes.h"
 #include "XmlElement.h"
 #include "Messages.h"
 #include "Apart.h"
 #include "UiJuce.h"      // the right-click menu a plug-in asks for, shown as Kalibre's
-#include "OwnProcessor.h" // held for JUCE's graph as Kalibre's own devices are (0199 layer 4)
 #include "DevicePanel.h"
 #include "PluginViewEditor.h"
 #include "Plugin.h"
@@ -35,7 +34,7 @@
 // The standard's own reader of a plug-in's moduleinfo.json (JUCE's build of it, for now).
 #include <public.sdk/source/vst/moduleinfo/moduleinfoparser.h>
 #include <public.sdk/source/vst/utility/uid.h>
-#if JUCE_PLUGINHOST_ARA
+#if KALIBRE_HOSTS_ARA
  #include <ARA_API/ARAVST3.h>
 #endif
 
@@ -62,7 +61,6 @@
 #include <variant>
 #include <vector>
 
-using namespace juce;
 using namespace Steinberg;
 
 namespace kal::vst3
@@ -353,7 +351,10 @@ Module& moduleFor (const kf::String& path)
        #endif
         f = f.getChildFile ("Contents").getChildFile (arch).getChildFile (f.getFileName());
     }
-    HMODULE dll = LoadLibraryW (toJuce (f.getFullPathName()).toWideCharPointer());
+    const auto path = f.getFullPathName();
+    std::vector<char16_t> wide (path.copyToUTF16 (nullptr, 0) / 2 + 1, 0);
+    path.copyToUTF16 (wide.data(), wide.size() * sizeof (char16_t));
+    HMODULE dll = LoadLibraryW (reinterpret_cast<const wchar_t*> (wide.data()));
     if (dll == nullptr) { m.error = "its file couldn't be loaded"; return m; }
     using Entry = bool (PLUGIN_API*)();
     if (auto entry = (Entry) GetProcAddress (dll, "InitDll"); entry != nullptr && ! entry()) { m.error = "it wouldn't start (InitDll)"; return m; }
@@ -425,7 +426,7 @@ struct Handler final : public Counted<Vst::IComponentHandler, Vst::IComponentHan
 };
 
 //==============================================================================
-// A VST3 as Kalibre's own plug-in (0199 layer 4): held for JUCE's graph by OwnProcessor.
+// A VST3 as Kalibre's own plug-in (0199 layer 4): held by its DeviceInstance.
 class Instance final : public kf::plugins::Plugin, private kf::AsyncUpdater
 {
 public:
@@ -452,7 +453,7 @@ public:
             owner.values[(size_t) index].store (v, std::memory_order_relaxed);
             owner.toProcessor[(size_t) index].store (true, std::memory_order_release);
             // The controller told at once on the message thread, else soon after (as JUCE's hosting).
-            if (auto* mm = MessageManager::getInstanceWithoutCreating(); mm != nullptr && mm->isThisTheMessageThread())
+            if (kf::messages::isThisTheMessageThread())
                 owner.controller->setParamNormalized (info.id, v);
             else
             {
@@ -490,10 +491,10 @@ public:
         std::vector<kf::String> getAllValueStrings() const override { return {}; }
     };
 
-    static std::unique_ptr<Instance> make (const PluginDescription& d, String& error)
+    static std::unique_ptr<Instance> make (const kf::plugins::Description& d, kf::String& error)
     {
         auto& module = moduleFor (d.fileOrIdentifier);
-        if (module.factory == nullptr) { error = d.name + ": " + toJuce (module.error); return nullptr; }
+        if (module.factory == nullptr) { error = d.name + ": " + module.error; return nullptr; }
         auto host = owned (new HostApplication());
         if (auto f3 = query<IPluginFactory3> (module.factory.get(), IPluginFactory3_iid)) f3->setHostContext (static_cast<FUnknown*> (host.get()));
         // The class: by its name, as JUCE describes it; else the first audio class.
@@ -503,8 +504,8 @@ public:
         {
             PClassInfo info {};
             if (module.factory->getClassInfo (i, &info) != kResultOk || std::strcmp (info.category, kVstAudioEffectClass) != 0) continue;
-            if (! found || String (info.name) == d.name) { chosen = info; found = true; }
-            if (String (info.name) == d.name) break;
+            if (! found || kf::String::fromUTF8 (info.name) == d.name) { chosen = info; found = true; }
+            if (kf::String::fromUTF8 (info.name) == d.name) break;
         }
         if (! found) { error = d.name + ": it has no audio class"; return nullptr; }
         IPtr<Vst::IComponent> component;
@@ -537,14 +538,14 @@ public:
         auto processor = query<Vst::IAudioProcessor> (component.get(), Vst::IAudioProcessor_iid);
         if (processor == nullptr) { error = d.name + ": it doesn't process sound"; return nullptr; }
         auto made = std::unique_ptr<Instance> (new Instance (d, std::move (host), std::move (component), std::move (controller), std::move (processor), single));
-        made->className = String (chosen.name).trim();
+        made->className = kf::String (chosen.name).trim();
         return made;
     }
 
     ~Instance() override
     {
         cancelPendingUpdate();
-        const MessageManagerLock lock;
+        const kf::messages::MessageThreadLock lock;
         deactivate();
         if (componentPoint != nullptr && controllerPoint != nullptr)
         {
@@ -554,7 +555,7 @@ public:
         controller->setComponentHandler (nullptr);
         if (! single) controller->terminate();
         component->terminate();
-       #if JUCE_PLUGINHOST_ARA
+       #if KALIBRE_HOSTS_ARA
         if (araMain != nullptr) araMain->release();
        #endif
     }
@@ -564,7 +565,7 @@ public:
     // of the same name as the audio class chosen, the binding from the component.
     const void* araFactory() override
     {
-       #if JUCE_PLUGINHOST_ARA
+       #if KALIBRE_HOSTS_ARA
         if (araMain == nullptr)
         {
             auto& module = moduleFor (description.fileOrIdentifier);
@@ -574,7 +575,7 @@ public:
             {
                 PClassInfo info {};
                 if (module.factory->getClassInfo (i, &info) != kResultOk || std::strcmp (info.category, kARAMainFactoryClass) != 0) continue;
-                if (String (info.name).trim() != className) continue;
+                if (kf::String (info.name).trim() != className) continue;
                 void* p = nullptr;
                 if (module.factory->createInstance (info.cid, mainFactory, &p) == kResultOk && p != nullptr) araMain = static_cast<ARA::IMainFactory*> (p);
                 break;
@@ -587,7 +588,7 @@ public:
     }
     const void* joinAraDocument (const void* documentController, std::uint32_t knownRoles, std::uint32_t assignedRoles) override
     {
-       #if JUCE_PLUGINHOST_ARA
+       #if KALIBRE_HOSTS_ARA
         static const TUID entryPoint2 = INLINE_UID (0xCD9A5913, 0xC9EB46D7, 0x96CA53AD, 0xD1DB89F5);   // ARA::IPlugInEntryPoint2
         void* p = nullptr;
         if (component->queryInterface (entryPoint2, &p) != kResultOk || p == nullptr) return nullptr;
@@ -603,8 +604,8 @@ public:
     }
 
     //==========================================================================
-    kf::String getName() const override { return own (description.name); }
-    kf::plugins::Description describePlugin() const override { return own (description); }
+    kf::String getName() const override { return description.name; }
+    kf::plugins::Description describePlugin() const override { return description; }
     Layout layout() const override { return busLayout; }
     bool acceptsMidi() const override { return component->getBusCount (Vst::kEvent, Vst::kInput) > 0; }
     bool producesMidi() const override { return component->getBusCount (Vst::kEvent, Vst::kOutput) > 0; }
@@ -625,7 +626,7 @@ public:
     std::unique_ptr<kf::plugins::PluginView> openView() override;
     IPtr<IPlugView> makeView() const
     {
-        const MessageManagerLock lock;
+        const kf::messages::MessageThreadLock lock;
         IPlugView* v = controller->createView (Vst::ViewType::kEditor);
         if (v == nullptr) v = controller->createView (nullptr);
         if (v == nullptr) controller->queryInterface (IPlugView_iid, (void**) &v);
@@ -637,7 +638,7 @@ public:
     // turned on as Kalibre has them, then active and processing.
     void prepareToPlay (double rate, int block) override
     {
-        const MessageManagerLock lock;
+        const kf::messages::MessageThreadLock lock;
         if (active && rate == getSampleRate() && block == getBlockSize()) return;
         deactivate();
         Vst::ProcessSetup setup { isNonRealtime() ? Vst::kOffline : Vst::kRealtime, Vst::kSample32, block, rate };
@@ -655,7 +656,7 @@ public:
         processor->setProcessing (true);
         active = true;
     }
-    void releaseResources() override { const MessageManagerLock lock; deactivate(); }
+    void releaseResources() override { const kf::messages::MessageThreadLock lock; deactivate(); }
     void reset() override
     {
         if (! active) return;
@@ -786,7 +787,7 @@ public:
     // other: XML, "VST3PluginState", the component's and the controller's in base 64.
     std::vector<std::uint8_t> getState() const override
     {
-        const MessageManagerLock lock;
+        const kf::messages::MessageThreadLock lock;
         auto* self = const_cast<Instance*> (this);
         self->flushToController();
         kf::XmlElement state ("VST3PluginState");
@@ -803,7 +804,7 @@ public:
     }
     void setState (const std::uint8_t* data, std::size_t size) override
     {
-        const MessageManagerLock lock;
+        const kf::messages::MessageThreadLock lock;
         flushToController();
         auto head = kf::xml::fromBinary (data, size);
         if (head == nullptr) return;
@@ -846,7 +847,7 @@ public:
     {
         if (flags == 0) return;
         restarts.fetch_or (flags);
-        if (auto* mm = MessageManager::getInstanceWithoutCreating(); mm != nullptr && mm->isThisTheMessageThread()) restartNow();
+        if (kf::messages::isThisTheMessageThread()) restartNow();
         else triggerAsyncUpdate();
     }
     void restartNow()
@@ -879,11 +880,11 @@ public:
 
 private:
     friend struct Handler;
-    PluginDescription description;
+    kf::plugins::Description description;
     IPtr<HostApplication> host;
     IPtr<Vst::IComponent> component;
-    String className;   // the audio class chosen, by its name (its ARA factory is found by it)
-   #if JUCE_PLUGINHOST_ARA
+    kf::String className;   // the audio class chosen, by its name (its ARA factory is found by it)
+   #if KALIBRE_HOSTS_ARA
     ARA::IMainFactory* araMain = nullptr;
    #endif
     IPtr<Vst::IEditController> controller;
@@ -914,7 +915,7 @@ private:
     std::array<std::vector<float*>, 2> pointers;
     std::array<std::vector<Vst::AudioBusBuffers>, 2> busBuffers;
 
-    Instance (const PluginDescription& d, IPtr<HostApplication> h, IPtr<Vst::IComponent> c, IPtr<Vst::IEditController> e,
+    Instance (const kf::plugins::Description& d, IPtr<HostApplication> h, IPtr<Vst::IComponent> c, IPtr<Vst::IEditController> e,
               IPtr<Vst::IAudioProcessor> p, bool isSingle)
         : description (d), host (std::move (h)), component (std::move (c)),
           controller (std::move (e)), processor (std::move (p)), single (isSingle)
@@ -1474,7 +1475,7 @@ public:
         view->checkSizeConstraint (&ok);
         if (ok.getWidth() != wanted.getWidth() || ok.getHeight() != wanted.getHeight())
         {
-            const ScopedValueSetter<bool> resizing (inResize, true);
+            const kf::ScopedValueSetter<bool> resizing (inResize, true);
             toPoints (ok, w, h);
             tell();
         }
@@ -1494,7 +1495,7 @@ public:
     tresult PLUGIN_API resizeView (IPlugView* from, ViewRect* size) override
     {
         if (from == nullptr || size == nullptr || from != view.get()) return kInvalidArgument;
-        const ScopedValueSetter<bool> resizing (inResize, true);
+        const kf::ScopedValueSetter<bool> resizing (inResize, true);
         const auto before = toPlugin (w, h);
         toPoints (*size, w, h);
         tell();
@@ -1502,7 +1503,7 @@ public:
         auto now = toPlugin (w, h);
         if (now.getWidth() != before.getWidth() || now.getHeight() != before.getHeight() || ! inOnSize)
         {
-            const ScopedValueSetter<bool> answering (inOnSize, true);
+            const kf::ScopedValueSetter<bool> answering (inOnSize, true);
             view->onSize (&now);
         }
         return kResultTrue;
@@ -1520,12 +1521,12 @@ private:
 
     ViewRect toPlugin (int width, int height) const
     {
-        const auto s = nativeScale * Desktop::getInstance().getGlobalScaleFactor();
+        const auto s = nativeScale;   // (JUCE's Desktop scale, which Kalibre never sets, was 1)
         return { 0, 0, kf::roundToInt ((float) width * s), kf::roundToInt ((float) height * s) };
     }
     void toPoints (const ViewRect& v, int& width, int& height) const
     {
-        const auto s = nativeScale * Desktop::getInstance().getGlobalScaleFactor();
+        const auto s = nativeScale;   // (JUCE's Desktop scale, which Kalibre never sets, was 1)
         width = kf::largest (10, kf::roundToInt ((float) v.right / s));
         height = kf::largest (10, kf::roundToInt ((float) v.bottom / s));
     }
@@ -1657,7 +1658,7 @@ struct ContextMenu final : public Counted<Vst::IContextMenu>
         if (auto* editor = owner.holder != nullptr ? owner.holder->getActiveEditor() : nullptr)
         {
             auto* shown = dynamic_cast<PluginViewEditor*> (editor);
-           #if KF_WINDOWS && JUCE_WIN_PER_MONITOR_DPI_AWARE
+           #if KF_WINDOWS   // JUCE's per-monitor DPI awareness, on by default and never turned off
             if (const float s = shown != nullptr ? shown->pluginView().area().pixelsPerPoint()
                                                  : (editor->getPeer() != nullptr ? (float) editor->getPeer()->getPlatformScaleFactor() : 1.0f); s > 0)
             {
@@ -1683,7 +1684,7 @@ tresult PLUGIN_API Handler::endEdit (Vst::ParamID id) { return owner.endGesture 
 tresult PLUGIN_API Handler::restartComponent (int32 flags) { owner.restart (flags); return kResultOk; }
 } // namespace
 
-std::unique_ptr<DeviceInstance> create (const PluginDescription& d, double rate, int block, String& error)
+std::unique_ptr<DeviceInstance> create (const kf::plugins::Description& d, double rate, int block, kf::String& error)
 {
     auto p = Instance::make (d, error);
     if (p == nullptr) return nullptr;
@@ -1695,7 +1696,6 @@ std::unique_ptr<DeviceInstance> create (const PluginDescription& d, double rate,
     return held;
 }
 
-bool isOwn (const AudioPluginInstance& p) { return kfOf<Instance> (const_cast<AudioPluginInstance*> (&p)) != nullptr; }
 bool isOwn (DeviceInstance& d) { return kfOf<Instance> (&d) != nullptr; }
 
 namespace
@@ -1743,7 +1743,7 @@ kf::String text8 (const char8* s) { return kf::String::fromUTF8 (s); }
 kf::String text16 (const char16* s) { return kf::String::fromUTF16 (reinterpret_cast<const char16_t*> (s)); }
 
 constexpr bool hostsAra =
-   #if JUCE_PLUGINHOST_ARA && (KF_MAC || KF_WINDOWS || KF_LINUX)
+   #if KALIBRE_HOSTS_ARA && (KF_MAC || KF_WINDOWS || KF_LINUX)
     true;
    #else
     false;
@@ -1960,7 +1960,7 @@ std::vector<kf::String> findFiles()
     if (const char* env = std::getenv ("VST3_PATH")) add (kf::String (env).replace (":", ";"));
    #if KF_WINDOWS
     add (kf::File::getSpecialLocation (kf::File::windowsLocalAppData).getFullPathName() + "\\Programs\\Common\\VST3;"
-         + own (juce::File::getSpecialLocation (juce::File::windowsProgramFilesCommon).getFullPathName()) + "\\VST3");
+         + kf::File::getSpecialLocation (kf::File::windowsProgramFilesCommon).getFullPathName() + "\\VST3");
    #elif KF_MAC
     add ("~/Library/Audio/Plug-Ins/VST3;/Library/Audio/Plug-Ins/VST3");
    #else

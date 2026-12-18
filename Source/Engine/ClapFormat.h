@@ -41,5 +41,10 @@ bool stillExists (const kf::plugins::Description&);
 std::unique_ptr<DeviceInstance> create (const kf::plugins::Description&, double sampleRate, int blockSize,
                                                    kf::String& error);
 
+// The number a CLAP plug-in is known by in the plug-in list and songs (its uniqueId),
+// from its id: as JUCE's String hashed it, so the lists and songs made before still
+// find it (0199 layer 7, piece 5c).
+int idNumber (const char* clapId);
+
 
 } // namespace kal::clap

@@ -136,8 +136,12 @@ answers kept as files in `Tests/App/References/graph/`) and step 5's
 parts 1 to 3 (the app's sound in Kalibre's own buffers; every device's
 window Kalibre's own `kal::DevicePanel`, proved against JUCE's editor, the
 rack's strip for a device now `RackPanel`; ARA started from the device),
-and part 4's 4a to 4c (the app asks the device; Kalibre's own channel set,
-`kf::audio::ChannelSet`; a plug-in apart's helper plays the device);
+and part 4 (the app asks the device; Kalibre's own channel set,
+`kf::audio::ChannelSet`; a plug-in apart's helper plays the device; JUCE's
+view of a device out of the app, the tests' own until piece 8, and
+Kalibre's own list of a device's controls, `editors::GenericPanel`),
+and step 6 (no JUCE in the VST3, AU and CLAP hosts but the VST3 window's
+frame; Kalibre's own message-thread lock, `kf::messages::MessageThreadLock`);
 the session record's "Left, in order" says what's next.
 Build 890's Mac menu bar held only the Kalibre menu (fixed, ee5b3ca; a
 fixed app of 890's code is in `../Kalibre-890-menus`, removed once the

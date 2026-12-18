@@ -41,7 +41,7 @@ struct HardwareBus
 
 PluginRef hardwareInsertRef();
 
-// Kalibre's own processor (stage 6, 0199 layer 3), held as a JUCE plug-in by OwnProcessor.
+// Kalibre's own processor (stage 6, 0199 layer 3), held by its DeviceInstance.
 class HardwareInsert : public kf::audio::Processor
 {
 public:

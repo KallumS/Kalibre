@@ -311,6 +311,7 @@ add_library(KalibreApp STATIC
     Source/Engine/DrumMachineEditor.cpp
     Source/Engine/DeviceInstance.cpp
     Source/Engine/DevicePanel.cpp
+    Source/Engine/GenericPanel.cpp
     Source/Engine/DrumPadsDevice.cpp
     Source/Engine/DrumPadsEditor.cpp
     Source/Engine/ClipLauncherDevice.cpp
@@ -477,6 +478,7 @@ target_compile_definitions(KalibreApp PUBLIC
     JUCE_PLUGINHOST_LV2=$<IF:$<PLATFORM_ID:Windows>,0,1>   # the Mac's for the tests only (PluginManager::addFormats)
     JUCE_PLUGINHOST_LADSPA=$<IF:$<PLATFORM_ID:Linux>,1,0>
     JUCE_PLUGINHOST_ARA=$<IF:$<BOOL:${KALIBRE_ARA}>,1,0>
+    KALIBRE_HOSTS_ARA=$<IF:$<BOOL:${KALIBRE_ARA}>,1,0>   # Kalibre's own hosts (0199 layer 7); JUCE's above for its, the tests' until piece 8
     JUCE_USE_MP3AUDIOFORMAT=1
     JUCE_USE_FLAC=1
     JUCE_USE_OGGVORBIS=1
@@ -554,7 +556,7 @@ if(KALIBRE_BUILD_TESTS)
     Tests/App/TestUatFound.cpp Tests/App/TestModulators.cpp Tests/App/TestClipLauncher.cpp Tests/App/TestActivityLog.cpp Tests/App/TestPictures.cpp
     Tests/App/TestApartPlugins.cpp Tests/App/TestOwnHosting.cpp Tests/App/TestOwnLadspa.cpp Tests/App/TestOwnLv2.cpp Tests/App/TestOwnDevices.cpp Tests/App/TestOwnDevicesLinux.cpp Tests/App/TestOwnDevicesWindows.cpp Tests/App/TestOwnMidi.cpp Tests/App/TestJuceGone.cpp Tests/App/TestText.cpp Tests/App/TestOwnFiles.cpp Tests/App/TestOwnThreads.cpp Tests/App/TestOwnXml.cpp Tests/App/TestOwnState.cpp Tests/App/TestOwnStreams.cpp Tests/App/TestOwnNetwork.cpp Tests/App/TestOwnLeftovers.cpp Tests/App/TestOwnTextFiles.cpp
     Tests/App/TestOwnAudioFiles.cpp Tests/App/TestOwnDraw.cpp Tests/App/TestOwnUi.cpp Tests/App/TestDrawnMenus.cpp Tests/App/TestOwnWindowLinux.cpp Tests/App/TestOwnWindowWin.cpp Tests/App/TestOwnFilePanels.cpp
-    Tests/App/TestAra.cpp Tests/App/TestOwnTestPlugins.cpp Tests/App/TestOwnSoundTypes.cpp Tests/App/TestOwnDeviceManager.cpp Tests/App/TestDeviceInstance.cpp Tests/App/TestDevicePanel.cpp Tests/App/TestChannelSet.cpp Tests/App/TestOwnParameterAttachment.cpp)
+    Tests/App/TestAra.cpp Tests/App/TestOwnTestPlugins.cpp Tests/App/TestOwnSoundTypes.cpp Tests/App/TestOwnDeviceManager.cpp Tests/App/TestDeviceInstance.cpp Tests/App/TestDevicePanel.cpp Tests/App/TestChannelSet.cpp Tests/App/TestGenericPanel.cpp Tests/App/TestOwnParameterAttachment.cpp)
     # Instant Virtual Instrument's original beside Kalibre's own copy (0199, layer 4).
     # HostedProcessor holds the original as a device, for the comparison: the tests' own
     # since 0199 layer 7, piece 5c (nothing in Kalibre used it any more).

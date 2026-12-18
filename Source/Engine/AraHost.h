@@ -100,8 +100,7 @@ bool araAvailable();
 // Kalibre hosts itself, from its own ARA factory (0199 layer 7, piece 5c, step 5).
 std::unique_ptr<AraSession> startAra (DeviceInstance&, const std::string& archive, std::function<void()> onReady,
                                       WhilePluginStopped whilePluginStopped = {});
-// JUCE's hosting's plug-in, for the tests comparing it with Kalibre's (JUCE's face for a
-// device is taken to its device).
+// JUCE's hosting's plug-in, for the tests comparing it with Kalibre's (until piece 8).
 std::unique_ptr<AraSession> startAra (juce::AudioPluginInstance&, const std::string& archive, std::function<void()> onReady,
                                       WhilePluginStopped whilePluginStopped = {});
 

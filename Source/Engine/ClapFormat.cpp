@@ -6,7 +6,8 @@
 #include "Maths.h"
 #include "ClapFormat.h"
 #include "OwnPlugins.h"
-#include "OwnProcessor.h"   // held for JUCE's graph as Kalibre's own devices are (0199 layer 4)
+#include "Clock.h"
+#include "Files.h"
 #include "DevicePanel.h"
 #include "Plugin.h"
 #include "Draw.h"
@@ -18,13 +19,8 @@
 #include <atomic>
 #include <map>
 
-#if KF_LINUX || KF_BSD
- #include <juce_gui_extra/juce_gui_extra.h>
-#endif
-
 namespace kal::clap
 {
-using namespace juce;
 
 namespace
 {
@@ -88,8 +84,20 @@ std::shared_ptr<Library> openLibrary (const kf::File& f)
     return made;
 }
 
-int idHash (const char* clapId) { return String (clapId).hashCode(); }
 
+} // namespace
+
+// JUCE's String (clapId).hashCode(): JUCE read a C string a byte a letter (as ASCII,
+// so a byte past 127 is that letter, not UTF-8), each 31 times the last plus the next.
+int idNumber (const char* clapId)
+{
+    std::uint32_t h = 0;
+    for (auto* p = clapId; p != nullptr && *p != 0; ++p) h = 31u * h + (std::uint32_t) (unsigned char) *p;
+    return (int) h;
+}
+
+namespace
+{
 bool hasFeature (const clap_plugin_descriptor_t* d, const char* feature)
 {
     if (! d->features) return false;
@@ -98,17 +106,17 @@ bool hasFeature (const clap_plugin_descriptor_t* d, const char* feature)
     return false;
 }
 
-void fillDescription (PluginDescription& p, const clap_plugin_descriptor_t* d, const File& file)
+void fillDescription (kf::plugins::Description& p, const clap_plugin_descriptor_t* d, const kf::File& file)
 {
-    p.name = String::fromUTF8 (d->name);
-    p.descriptiveName = String::fromUTF8 (d->description ? d->description : d->name);
-    p.manufacturerName = String::fromUTF8 (d->vendor ? d->vendor : "");
-    p.version = String::fromUTF8 (d->version ? d->version : "");
+    p.name = kf::String::fromUTF8 (d->name);
+    p.descriptiveName = kf::String::fromUTF8 (d->description ? d->description : d->name);
+    p.manufacturerName = kf::String::fromUTF8 (d->vendor ? d->vendor : "");
+    p.version = kf::String::fromUTF8 (d->version ? d->version : "");
     p.pluginFormatName = "CLAP";
     p.fileOrIdentifier = file.getFullPathName();
     p.lastFileModTime = file.getLastModificationTime();
-    p.lastInfoUpdateTime = Time::getCurrentTime();
-    p.uniqueId = p.deprecatedUid = idHash (d->id);
+    p.lastInfoUpdateTime = kf::time::nowMs();
+    p.uniqueId = p.deprecatedUid = idNumber (d->id);
     p.isInstrument = hasFeature (d, CLAP_PLUGIN_FEATURE_INSTRUMENT);
     p.category = p.isInstrument ? "Instrument"
                : hasFeature (d, CLAP_PLUGIN_FEATURE_NOTE_EFFECT) ? "Note Effect"
@@ -215,11 +223,11 @@ public:
 };
 
 //==============================================================================
-// A CLAP as Kalibre's own plug-in (0199 layer 4): held for JUCE's graph by OwnProcessor.
+// A CLAP as Kalibre's own plug-in (0199 layer 4): held by its DeviceInstance.
 class ClapInstance : public kf::plugins::Plugin, private kf::Timer
 {
 public:
-    ClapInstance (std::shared_ptr<Library> library, const clap_plugin_descriptor_t* d, const PluginDescription& desc)
+    ClapInstance (std::shared_ptr<Library> library, const clap_plugin_descriptor_t* d, const kf::plugins::Description& desc)
         : lib (std::move (library)), description (desc)
     {
         busLayout = busesFor (desc);
@@ -302,7 +310,7 @@ public:
 
     bool valid() const { return plugin != nullptr; }
 
-    static Layout busesFor (const PluginDescription& d)
+    static Layout busesFor (const kf::plugins::Description& d)
     {
         Layout l;
         l.inputs = d.numInputChannels > 0 ? 2 : 0;
@@ -317,8 +325,8 @@ public:
     static ClapInstance* self (const clap_host_t* h) { return static_cast<ClapInstance*> (h->host_data); }
 
     //==========================================================================
-    kf::String getName() const override { return own (description.name); }
-    kf::plugins::Description describePlugin() const override { return own (description); }
+    kf::String getName() const override { return description.name; }
+    kf::plugins::Description describePlugin() const override { return description; }
     bool acceptsMidi() const override { return true; }
     bool producesMidi() const override { return description.category == "Note Effect"; }
     bool isMidiEffect() const override { return description.category == "Note Effect"; }
@@ -812,7 +820,7 @@ public:
     std::unique_ptr<kf::plugins::PluginView> openView() override;
 
     std::shared_ptr<Library> lib;
-    PluginDescription description;
+    kf::plugins::Description description;
     clap_host_t host {};
     const clap_plugin_t* plugin = nullptr;
     const clap_plugin_params_t* params = nullptr;
@@ -925,7 +933,7 @@ public:
         // A size it can't be (smaller than it allows): whoever shows it takes the one it can, as a VST3's.
         if ((int) aw != w || (int) ah != h)
         {
-            const ScopedValueSetter<bool> svs (inResize, true);
+            const kf::ScopedValueSetter<bool> svs (inResize, true);
             w = kf::largest (1, (int) aw);
             h = kf::largest (1, (int) ah);
             if (onResized) onResized (w, h);
@@ -935,7 +943,7 @@ public:
     // The plug-in asking for another size.
     void pluginResize (uint32_t pw, uint32_t ph)
     {
-        const ScopedValueSetter<bool> svs (inResize, true);
+        const kf::ScopedValueSetter<bool> svs (inResize, true);
         w = kf::largest (1, (int) pw);
         h = kf::largest (1, (int) ph);
         if (onResized) onResized (w, h);
@@ -1052,8 +1060,8 @@ bool mightBe (const kf::String& file) { return kf::File (file).hasFileExtension 
 std::vector<kf::plugins::Description> describe (const kf::String& path)
 {
     std::vector<kf::plugins::Description> out;
-    const File file (toJuce (path));
-    auto library = openLibrary (own (file));
+    const kf::File file (path);
+    auto library = openLibrary (file);
     if (! library) return out;
     auto* factory = library->factory();
     if (! factory) return out;
@@ -1061,9 +1069,9 @@ std::vector<kf::plugins::Description> describe (const kf::String& path)
     {
         auto* d = factory->get_plugin_descriptor (factory, i);
         if (! d || ! clap_version_is_compatible (d->clap_version)) continue;
-        PluginDescription desc;
+        kf::plugins::Description desc;
         fillDescription (desc, d, file);
-        out.push_back (own (desc));
+        out.push_back (desc);
     }
     return out;
 }
@@ -1083,8 +1091,8 @@ std::unique_ptr<DeviceInstance> create (const kf::plugins::Description& desc, do
     for (uint32_t i = 0; i < factory->get_plugin_count (factory); ++i)
     {
         auto* d = factory->get_plugin_descriptor (factory, i);
-        if (! d || idHash (d->id) != desc.uniqueId) continue;
-        auto instance = std::make_unique<ClapInstance> (library, d, toJuce (desc));
+        if (! d || idNumber (d->id) != desc.uniqueId) continue;
+        auto instance = std::make_unique<ClapInstance> (library, d, desc);
         if (! instance->valid())
         {
             error = "The CLAP plug-in didn't start.";

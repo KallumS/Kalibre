@@ -9,7 +9,6 @@
 #include "Articulations.h"
 #include "Folders.h"
 #include "Instrument.h"
-#include "OwnProcessor.h"
 #include "UiJuce.h"
 
 #include <string_view>

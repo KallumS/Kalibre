@@ -6,7 +6,6 @@
 #include "Maths.h"
 #include "DrumMachine.h"
 #include "Gain.h"
-#include "OwnProcessor.h"
 #include "AudioFiles.h"
 #include "Base64.h"
 #include "OwnTypes.h"
@@ -43,7 +42,7 @@ DevicePanel* makeDrumMachineEditor (DeviceInstance&, DrumMachine&);   // DrumMac
 DrumMachine::DrumMachine (PluginManager& pm)
     : plugins (pm), current (drumkit::standard())
 {
-    // Its panel, by kind (OwnProcessor asks for it), once.
+    // Its panel, by kind (its device asks for it), once.
     static const bool panel = (DeviceInstance::setPanel<DrumMachine> ([] (DeviceInstance& held, DrumMachine& p) { return makeDrumMachineEditor (held, p); }), true);
     (void) panel;
 }

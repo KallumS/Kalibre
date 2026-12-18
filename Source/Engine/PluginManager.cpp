@@ -5,7 +5,6 @@
 #include "Threads.h"
 #include "MessageLoop.h"
 #include "PluginApart.h"
-#include "OwnProcessor.h"
 #include "Vst3Host.h"
 #include "AuHost.h"
 #include "LadspaHost.h"

@@ -3,7 +3,6 @@
 #include "DeviceInstance.h"
 #include "Gain.h"
 #include "HardwareInsert.h"
-#include "OwnProcessor.h"
 #include "UiJuce.h"
 #include "Messages.h"
 #include "Base64.h"
@@ -43,7 +42,7 @@ DevicePanel* makeInsertEditor (DeviceInstance&, HardwareInsert&);   // below
 
 HardwareInsert::HardwareInsert()
 {
-    // Its panel, by kind (OwnProcessor asks for it), once.
+    // Its panel, by kind (its device asks for it), once.
     static const bool panel = (DeviceInstance::setPanel<HardwareInsert> ([] (DeviceInstance& held, HardwareInsert& p) { return makeInsertEditor (held, p); }), true);
     (void) panel;
     auto add = [this] (auto p) { params.push_back (p.get()); addParameter (std::move (p)); };
@@ -157,7 +156,7 @@ namespace
 class InsertEditor : public DevicePanel, private kf::Timer
 {
 public:
-    // `held` is the insert as JUCE holds it (OwnProcessor), `p` the insert itself.
+    // `held` is the insert as the engine holds it (its DeviceInstance), `p` the insert itself.
     InsertEditor (DeviceInstance& held, HardwareInsert& p) : DevicePanel (held), proc (p)
     {
         for (int i : { (int) HardwareInsert::SendPair, (int) HardwareInsert::ReturnPair })

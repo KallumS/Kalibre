@@ -24,7 +24,6 @@
 #include "PluginApartWire.h"
 #include "ChannelSet.h"
 #include "PluginManager.h"
-#include "OwnProcessor.h"
 #include "Vst3Host.h"
 #include "LadspaHost.h"
 #include "AuHost.h"
@@ -105,7 +104,7 @@ AudioProcessor::BusesLayout readLayout (kf::InputStream& in)
             const int channels = in.readInt();
             auto set = channels == 0 ? AudioChannelSet::disabled() : AudioChannelSet::fromAbbreviatedString (arrangement);
             // Kalibre's side gives the plug-in's own arrangement for that count if it has one;
-            // else JUCE's usual set for it (as a processor of Kalibre's own is given: OwnProcessor).
+            // else JUCE's usual set for it (as JUCE's view of a device of Kalibre's own gave it).
             if (set.size() != channels)
                 set = channels == 1 ? AudioChannelSet::mono() : channels == 2 ? AudioChannelSet::stereo()
                                                                               : AudioChannelSet::discreteChannels (channels);
@@ -162,12 +161,8 @@ void writeInfo (kf::OutputStream& o, AudioPluginInstance& p, int parameterCount)
         o.writeBool (q->isOrientationInverted());
         o.writeInt ((int) q->getCategory());
     }
-    o.writeBool (editors::hasWindow (p));   // JUCE's face for a device: the device's answer
-#if ! KF_WINDOWS
-    o.writeBool (vst3::isOwn (p) || au::isOwn (p) || lv2::isOwn (p));
-#else
-    o.writeBool (vst3::isOwn (p) || au::isOwn (p));
-#endif
+    o.writeBool (p.hasEditor());   // JUCE's hosting, a test's: its own answer
+    o.writeBool (false);           // and not Kalibre's own hosting
 }
 
 // The same for Kalibre's own device, as JUCE's face for it said them (0199 layer 7, piece 5c,

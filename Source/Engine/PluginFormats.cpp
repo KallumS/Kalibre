@@ -30,10 +30,7 @@ struct AudioUnits final : PluginFormat
     kf::String nameOf (const kf::String& id) override { return au::nameOf (id); }
     std::unique_ptr<DeviceInstance> create (const kf::plugins::Description& d, double rate, int block, kf::String& error) override
     {
-        juce::String why;
-        auto made = au::create (toJuce (d), rate, block, why);
-        error = own (why);
-        return made;
+        return au::create (d, rate, block, error);
     }
 };
 #endif
@@ -47,10 +44,7 @@ struct Vst3 final : PluginFormat
     bool stillExists (const kf::plugins::Description& d) override { return vst3::stillExists (d); }
     std::unique_ptr<DeviceInstance> create (const kf::plugins::Description& d, double rate, int block, kf::String& error) override
     {
-        juce::String why;
-        auto made = vst3::create (toJuce (d), rate, block, why);
-        error = own (why);
-        return made;
+        return vst3::create (d, rate, block, error);
     }
 };
 

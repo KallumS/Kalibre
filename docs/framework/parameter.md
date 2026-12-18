@@ -6,11 +6,13 @@ with its value, its words and its steps, Kalibre's own instead of JUCE's
 `AudioProcessorParameter` family.
 
 **Status:** Kalibre's own, no JUCE (stage 6, decision 0199, layer 3). Ready
-for the built-in devices, which move onto it one at a time; a processor of
-Kalibre's own shows its parameters to JUCE through `kal::OwnProcessor`'s
-stand-ins (`kal::HeldParameter`).
+for every device; nothing in the app shows them to JUCE any more (0199 layer
+7, piece 5c, step 5, part 4d): a device's generic list of controls is
+Kalibre's own (`editors::GenericPanel`). The tests' JUCE view of a device
+(`Tests/App/OwnProcessor.h`) still shows them as stand-ins
+(`kal::HeldParameter`) until piece 8.
 **Code:** `Source/Framework/Parameter.h/.cpp`, `Source/Framework/Processor.h`
-(`addParameter`, `getParameters`), `Source/Engine/OwnProcessor.h` ·
+(`addParameter`, `getParameters`) ·
 **Tests:** `Tests/Framework/TestParameter.cpp` (core),
 `Tests/App/TestJuceGone.cpp` ("stage 6 (0199, layer 3): Kalibre's own
 parameters give JUCE's values, steps and words…", "…shows JUCE its

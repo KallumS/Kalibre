@@ -23,6 +23,9 @@ keep threads apart…" (`Tests/App/TestJuceGone.cpp`) · **Decision:** 0199
 - `ScopedLock`, `ScopedUnlock`, `ScopedTryLock`: hold a lock for a block.
   They take any lock with `enter`, `tryEnter` and `exit`, Kalibre's or
   JUCE's (a JUCE plug-in's own lock, until those plug-ins go).
+- `ScopedValueSetter` (0199 layer 7): a value set for a block and put
+  back after (as it was when set, or to the value given), as JUCE's: the
+  hosts' "resizing now" flags.
 - `AbstractFifo`: where one writer and one reader may use a ring of
   places, JUCE's sums to the letter. Holds no data; never waits.
 
@@ -78,3 +81,6 @@ None: the same system calls as JUCE's.
   code moved onto it: the engine's devices' locks (the audio thread only
   tries them), the built-in instruments' and AU hosting's spin locks, the
   recording, CLAP and network MIDI queues, `Swap`'s queue.
+- 17 December 2026: `ScopedValueSetter`, JUCE's, for the VST3 and CLAP
+  hosts (0199 layer 7, piece 5c); a core test ("locks (0199, layer 7,
+  piece 5c): a value set for a scope is put back after…").

@@ -318,7 +318,7 @@ public:
 class ClipLauncherEditor : public DevicePanel
 {
 public:
-    // `held` is the launcher as JUCE holds it (OwnProcessor), `p` the launcher itself.
+    // `held` is the launcher as the engine holds it (its DeviceInstance), `p` the launcher itself.
     ClipLauncherEditor (DeviceInstance& held, ClipLauncherProcessor& p) : DevicePanel (held), view (p)
     {
         addAndMakeVisible (view);
@@ -333,7 +333,7 @@ public:
 };
 } // namespace
 
-// Its panel, given to OwnProcessor by the launcher (so this file is always linked in).
+// Its panel, given to its DeviceInstance by the launcher (so this file is always linked in).
 DevicePanel* makeClipLauncherEditor (DeviceInstance& held, ClipLauncherProcessor& p) { return new ClipLauncherEditor (held, p); }
 
 } // namespace kal

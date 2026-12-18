@@ -19,7 +19,6 @@
 #include "Editors.h"
 #include "ContainerProcessor.h"
 #include "MultibandProcessor.h"
-#include "OwnProcessor.h"
 #include "Gain.h"
 #include <chrono>
 #include <cstring>
@@ -53,7 +52,7 @@ namespace
 {
 // An instrument with two stereo outputs: silence on the first, a steady 0.25
 // on the second (the tests use it for instruments' further outputs).
-// Kalibre's own processor (stage 6, 0199 layer 3), held by OwnProcessor.
+// Kalibre's own processor (stage 6, 0199 layer 3), held by its DeviceInstance.
 class MultiOutTest : public kf::audio::Processor
 {
 public:
@@ -87,7 +86,7 @@ public:
 // A device that only delays the sound by a fixed number of samples and says
 // so: the tests use it to hold plug-in delay compensation to account.
 // The tests' simple devices, Kalibre's own processors (stage 6, 0199 layer 3),
-// held as JUCE plug-ins by OwnProcessor.
+// held by their DeviceInstances.
 class LatencyTest : public kf::audio::Processor
 {
 public:
@@ -221,7 +220,7 @@ namespace
 {
 // A device with a sidechain input that plays only its sidechain: the tests use
 // it to hold sidechain routing to account.
-// Kalibre's own processor (stage 6, 0199 layer 3), held by OwnProcessor.
+// Kalibre's own processor (stage 6, 0199 layer 3), held by its DeviceInstance.
 class SidechainTest : public kf::audio::Processor
 {
 public:
@@ -256,7 +255,7 @@ namespace
 // amount (by key and velocity), its attack rising over a while; keys 64, 67
 // and 71 too loud or too quiet. CC7 is channel volume on the General MIDI
 // curve, 100 to begin with.
-// Kalibre's own processor (stage 6, 0199 layer 3), held by OwnProcessor.
+// Kalibre's own processor (stage 6, 0199 layer 3), held by its DeviceInstance.
 class SloppyTest : public kf::audio::Processor
 {
 public:
@@ -333,7 +332,7 @@ private:
 
 // For the tests: a free-running arpeggiator (decision 0064). Whatever comes
 // in is dropped; out comes a C5 every quarter of a second, a tenth long.
-// Kalibre's own processor (stage 6, 0199 layer 3), held by OwnProcessor.
+// Kalibre's own processor (stage 6, 0199 layer 3), held by its DeviceInstance.
 class ArpTest : public kf::audio::Processor
 {
 public:
@@ -409,7 +408,7 @@ DevicePanel* makeMorphEditor (DeviceInstance&, MorphProcessor&);   // below
 MorphProcessor::MorphProcessor (PluginManager& pm)
     : plugins (pm)
 {
-    // Its panel, by kind (OwnProcessor asks for it), once.
+    // Its panel, by kind (its device asks for it), once.
     static const bool panel = (DeviceInstance::setPanel<MorphProcessor> ([] (DeviceInstance& held, MorphProcessor& p) { return makeMorphEditor (held, p); }), true);
     (void) panel;
     auto px = std::make_unique<MorphParameter> ("x", "X", 0.0f);
@@ -839,7 +838,7 @@ public:
 class MorphEditor : public DevicePanel
 {
 public:
-    // `held` is the Morph as JUCE holds it (OwnProcessor), `p` the Morph itself.
+    // `held` is the Morph as the engine holds it (its DeviceInstance), `p` the Morph itself.
     MorphEditor (DeviceInstance& held, MorphProcessor& p) : DevicePanel (held), proc (p), pad (p)
     {
         addAndMakeVisible (pad);

@@ -7,7 +7,6 @@
 #include "MidiFile.h"
 #include "Maths.h"
 #include "UiJuce.h"
-#include "OwnProcessor.h"
 #include "Folders.h"
 #include "MessageLoop.h"
 #include "AudioFiles.h"

@@ -13,9 +13,8 @@
     AudioProcessor's names, so a device moves over by changing what it
     derives from and its buffers' types.
 
-    Until the graph is Kalibre's own, the engine holds each one in a JUCE
-    processor (Source/Engine/OwnProcessor.h) that hands it JUCE's samples and
-    MIDI as Kalibre's, the very same bytes.
+    The engine holds each one in a kal::DeviceInstance, which Kalibre's own graph
+    plays on Kalibre's own buffers (0199 layer 7, piece 5c).
 
     No JUCE. processBlock runs on the audio thread: it mustn't allocate, lock
     or wait. The rest on the message thread.

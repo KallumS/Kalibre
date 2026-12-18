@@ -11,7 +11,6 @@
 #include "ToolProcessor.h"
 #include "ToolSession.h"
 #include "GfxTool.h"
-#include "OwnProcessor.h"
 #include "Theme.h"
 #include "UiJuce.h"
 
@@ -111,7 +110,7 @@ DevicePanel* makeToolEditor (DeviceInstance&, ToolProcessor&);   // below
 ToolProcessor::ToolProcessor (const LuaToolSpec& s)
     : spec (s)
 {
-    // Its panel, by kind (OwnProcessor asks for it), once.
+    // Its panel, by kind (its device asks for it), once.
     static const bool panel = (DeviceInstance::setPanel<ToolProcessor> ([] (DeviceInstance& held, ToolProcessor& p) { return makeToolEditor (held, p); }), true);
     (void) panel;
     out.ensureSize (8192);
@@ -644,7 +643,7 @@ private:
 // The device's window: the view, filling it.
 class Editor : public DevicePanel {
 public:
-    // `held` is the tool as JUCE holds it (OwnProcessor), `p` the tool itself.
+    // `held` is the tool as the engine holds it (its DeviceInstance), `p` the tool itself.
     Editor(DeviceInstance& held, ToolProcessor &p) : DevicePanel (held), view(p)
     {
         // read the remembered size first: setting the limits resizes the

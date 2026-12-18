@@ -5,7 +5,6 @@
 #include "Base64.h"
 #include "Messages.h"
 #include "PluginApart.h"
-#include "OwnProcessor.h"
 
 namespace kal
 {
@@ -112,20 +111,17 @@ std::unique_ptr<AraSession> startAra (DeviceInstance& device, const std::string&
 std::unique_ptr<AraSession> startAra (AudioPluginInstance& plugin, const std::string& archive, std::function<void()> onReady,
                                       WhilePluginStopped whilePluginStopped)
 {
-    if (auto* face = dynamic_cast<OwnProcessor*> (&plugin))
-        return startAra (face->device(), archive, std::move (onReady), std::move (whilePluginStopped));
     return startAraHere (plugin, archive, std::move (onReady), std::move (whilePluginStopped));
 }
 } // namespace kal
 
-#if JUCE_PLUGINHOST_ARA && (KF_MAC || KF_WINDOWS || KF_LINUX)
+#if KALIBRE_HOSTS_ARA && (KF_MAC || KF_WINDOWS || KF_LINUX)
 
 #include <juce_audio_formats/juce_audio_formats.h>
 
 #include <ARA_API/ARAInterface.h>
 #include <ARA_Library/Dispatch/ARAHostDispatch.h>
 
-#include "OwnProcessor.h"
 #include "Plugin.h"
 
 #include <map>
@@ -140,10 +136,6 @@ bool araAvailable() { return true; }
 namespace
 {
 //==============================================================================
-// A plug-in in Kalibre's own hosting (0199, layer 4): its ARA factory and its
-// binding asked of it (kf::plugins::Plugin), not of JUCE's hosting.
-kf::plugins::Plugin* ownPlugin (AudioPluginInstance& p) { return kfOf<kf::plugins::Plugin> (&p); }
-
 // ARA set up once for each factory while anything uses it, and let go after, as
 // JUCE's hosting does (getOrCreateARAFactory): two documents of one plug-in share it.
 std::shared_ptr<const ARA::ARAFactory> sharedFactory (const ARA::ARAFactory* f)
@@ -518,8 +510,6 @@ std::unique_ptr<AraSession> startAraHere (kf::plugins::Plugin& plugin, const std
 std::unique_ptr<AraSession> startAraHere (AudioPluginInstance& plugin, const std::string& archive, std::function<void()> onReady,
                                           WhilePluginStopped whilePluginStopped)
 {
-    // Kalibre's own hosting seen through JUCE's face (a helper's, until part 4).
-    if (auto* own = ownPlugin (plugin)) return startAraHere (*own, archive, std::move (onReady), std::move (whilePluginStopped));
     PluginDescription d;
     plugin.fillInPluginDescription (d);
     if (! d.hasARAExtension) return nullptr;

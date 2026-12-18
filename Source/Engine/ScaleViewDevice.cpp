@@ -1,12 +1,11 @@
 // ScaleView as a built-in device (decision 0093): Kalibre's own copy (0199,
 // layer 4), its processor as the original's PluginProcessor.cpp does it, held
-// for JUCE's graph by OwnProcessor, its window a view of Kalibre's own
+// by its DeviceInstance, its window a view of Kalibre's own
 // (ScaleViewPanel). It passes sound and MIDI through and shows the scale,
 // naming the chord being played.
 #include "ScaleViewDevice.h"
 #include "DevicePanel.h"
 #include "DeviceInstance.h"
-#include "OwnProcessor.h"
 #include "ScaleViewPanel.h"
 #include "UiJuce.h"
 #include "XmlElement.h"
@@ -95,7 +94,7 @@ bool yesOrNo (const kf::XmlElement& e, const char* name, bool otherwise)
 
 ScaleViewDevice::ScaleViewDevice() : random (std::random_device{}())
 {
-    // Its window, by kind (OwnProcessor asks for it), once.
+    // Its window, by kind (its device asks for it), once.
     static const bool panel = (DeviceInstance::setPanel<ScaleViewDevice> ([] (DeviceInstance& held, ScaleViewDevice& d) -> DevicePanel* { return new ScaleViewEditor (held, d); }), true);
     (void) panel;
 }

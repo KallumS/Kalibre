@@ -43,11 +43,11 @@ namespace kal
 PluginRef synthRef();
 PluginRef samplerRef();
 PluginRef tromboleseRef();   // decision 0093
-std::unique_ptr<DeviceInstance> makeInstrument (const PluginRef&);   // held by OwnProcessor
+std::unique_ptr<DeviceInstance> makeInstrument (const PluginRef&);
 
 // What all three share: parameters by name, state as XML, a knob editor.
-// Kalibre's own processors (stage 6, 0199 layer 3), held as JUCE plug-ins by
-// OwnProcessor; their panels' knobs turn its stand-ins for their parameters.
+// Kalibre's own processors (stage 6, 0199 layer 3), held by their DeviceInstances;
+// their panels' knobs turn their parameters.
 class BuiltinInstrument : public kf::audio::Processor
 {
 public:

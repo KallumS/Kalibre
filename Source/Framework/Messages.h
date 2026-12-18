@@ -34,6 +34,7 @@
 #include <cstddef>
 #include <functional>
 #include <memory>
+#include <mutex>
 #include <vector>
 
 namespace kf
@@ -73,6 +74,35 @@ namespace messages
     // message thread and runs messages for this long.
     void runDispatchLoopUntil (int milliseconds);
     void becomeMessageThread();
+
+    // The message thread held still while another thread works on what's its
+    // (0199 layer 7, piece 5c), as JUCE's MessageManagerLock with no thread to
+    // watch: made on the message thread, or on a thread already holding it, it
+    // holds at once; made on another, it posts a message and waits until the
+    // message thread reaches it (after what was queued before) and stops there,
+    // running nothing more until the last lock on that thread goes. Two threads
+    // asking take turns. Never on the audio thread; never while the message
+    // thread waits for this one (it would wait for ever, as JUCE's would).
+    class MessageThreadLock
+    {
+    public:
+        MessageThreadLock();
+        ~MessageThreadLock();
+        MessageThreadLock (const MessageThreadLock&) = delete;
+        MessageThreadLock& operator= (const MessageThreadLock&) = delete;
+        bool lockWasGained() const noexcept { return locked; }
+
+    private:
+        bool tryEnter();
+        void exit();
+        std::mutex mutex;
+        int depth = 0;
+        bool locked = false;
+    };
+
+    // True on the message thread, or on the thread holding it with a
+    // MessageThreadLock (JUCE's currentThreadHasLockedMessageManager).
+    bool currentThreadHoldsMessageThread();
 }
 
 //==============================================================================

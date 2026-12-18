@@ -57,8 +57,8 @@ private:
     float initial;
 };
 
-// Kalibre's own processor (stage 6, 0199 layer 3), held as a JUCE plug-in by
-// OwnProcessor; its corners' plug-ins are JUCE's still (layer 4).
+// Kalibre's own processor (stage 6, 0199 layer 3), held by its DeviceInstance;
+// its corners' plug-ins are JUCE's still (layer 4).
 class MorphProcessor : public kf::audio::Processor
 {
 public:

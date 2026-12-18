@@ -4,7 +4,6 @@
 #include "BuiltFor.h"   // KF_MAC, KF_WINDOWS, KF_LINUX (0199 layer 7)
 #include "Maths.h"
 #include "GfxTool.h"
-#include "OwnProcessor.h"
 #include "UiJuce.h"
 #include "Messages.h"
 #include "OwnTypes.h"
@@ -577,7 +576,7 @@ DevicePanel* makeGfxEditor (DeviceInstance&, GfxProcessor&);   // below
 GfxProcessor::GfxProcessor (const LuaToolSpec& s)
     : spec (s)
 {
-    // Its panel, by kind (OwnProcessor asks for it), once.
+    // Its panel, by kind (its device asks for it), once.
     static const bool panel = (DeviceInstance::setPanel<GfxProcessor> ([] (DeviceInstance& held, GfxProcessor& p) { return makeGfxEditor (held, p); }), true);
     (void) panel;
     current = std::make_unique<GfxSession> (*this);
@@ -808,7 +807,7 @@ private:
 class GfxEditor : public DevicePanel
 {
 public:
-    // `held` is the tool as JUCE holds it (OwnProcessor), `p` the tool itself.
+    // `held` is the tool as the engine holds it (its DeviceInstance), `p` the tool itself.
     GfxEditor (DeviceInstance& held, GfxProcessor& p) : DevicePanel (held), view (p)
     {
         auto* s = p.session();

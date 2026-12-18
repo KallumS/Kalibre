@@ -11,6 +11,9 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
 
 ## 17 December 2026
 
+- For whoever works on Kalibre: Kalibre's own VST3, Audio Unit and CLAP hosting has no JUCE in it now but the VST3 window's frame: they describe plug-ins in Kalibre's own words, and the VST3 host pauses the window's thread with Kalibre's own lock, JUCE's way step for step. What songs and the plug-in list keep (an Audio Unit's name for itself, a CLAP's number) is made exactly as before, so nothing saved changes (0199 layer 7, piece 5c, step 6).
+- For whoever works on Kalibre: nothing in the app sees a device through JUCE any more. A device with no window of its own shows Kalibre's own list of its controls, the same as JUCE's (checked control by control on all 34 of Kalibre's own devices); JUCE's view of a device is kept only in the tests until they move off JUCE (0199 layer 7, piece 5c, step 5, part 4d). Nothing on screen or in the sound changes.
+
 - For whoever works on Kalibre: Kalibre's own channel set (`kf::audio::ChannelSet`, which speakers a plug-in's channels are for, and the Mac's speaker layouts), ported from JUCE's and compared with it answer for answer; the Audio Unit and VST3 hosts use it. A plug-in apart's helper plays Kalibre's own device rather than JUCE's view of it (0199 layer 7, piece 5c, step 5, parts 4b and 4c). Nothing on screen or in the sound changes.
 
 - For whoever works on Kalibre: the engine hands out its devices only as Kalibre's own (0199 layer 7, piece 5c, step 5, part 4a): JUCE's view of a device is gone from the app's lookups, a JSFX's print to the song, a Lua tool's block and the helpers that look inside them. Nothing on screen or in the sound changes.

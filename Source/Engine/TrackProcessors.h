@@ -30,7 +30,6 @@
 #include "Swap.h"
 #include "FxTracks.h"
 #include "TimedPlugin.h"
-#include "OwnProcessor.h"
 #include "Gain.h"
 
 #include <array>
@@ -76,7 +75,7 @@ struct Shared
 
 //==============================================================================
 // Eight channels, for up to 7.1 (decision 0040); a stereo mix uses the first two.
-// Kalibre's own processor (stage 6, 0199 layer 3), held for JUCE's graph by OwnProcessor.
+// Kalibre's own processor (stage 6, 0199 layer 3), held by its DeviceInstance.
 class Fader : public kf::audio::Processor
 {
 public:
@@ -171,7 +170,7 @@ private:
 // effect is heard there (its clips and their fades); the blend crossfades
 // the dry sound into the wet by it. Delay compensation lines all three up
 // at the blend, so an effect's latency never smears the crossfade.
-// Kalibre's own processors (stage 6, 0199 layer 3), held for JUCE's graph by OwnProcessor.
+// Kalibre's own processors (stage 6, 0199 layer 3), held by its DeviceInstance.
 class FxGate : public kf::audio::Processor
 {
 public:
@@ -321,7 +320,7 @@ private:
 void mixRegion (const playback::AudioRegion&, const kf::audio::Buffer<float>&, double rate,
                 long long first, int length, double* l, double* r);
 
-// Kalibre's own processor (stage 6, 0199 layer 3), held for the graph by OwnProcessor.
+// Kalibre's own processor (stage 6, 0199 layer 3), held by its DeviceInstance.
 class TrackSource : public kf::audio::Processor, public MidiTap
 {
 public:

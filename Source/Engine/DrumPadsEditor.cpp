@@ -102,7 +102,7 @@ public:
 class DrumPadsEditor : public DevicePanel, public DragAndDropTarget, private kf::Timer
 {
 public:
-    // `held` is the pads as JUCE holds them (OwnProcessor), `p` the pads themselves.
+    // `held` is the pads as the engine holds them (their DeviceInstance), `p` the pads themselves.
     DrumPadsEditor (DeviceInstance& held, DrumPadsProcessor& p) : DevicePanel (held), proc (p), overview (*this)
     {
         addAndMakeVisible (overview);
@@ -692,7 +692,7 @@ void Overview::moveTo (float y)
 void Overview::mouseWheel (const kf::ui::Mouse&, const kf::ui::Wheel& w) { ed.scroll (w.deltaY); }
 } // namespace
 
-// Its panel, given to OwnProcessor by Drum Pads (so this file is always linked in).
+// Its panel, given to its DeviceInstance by Drum Pads (so this file is always linked in).
 DevicePanel* makeDrumPadsEditor (DeviceInstance& held, DrumPadsProcessor& p) { return new DrumPadsEditor (held, p); }
 
 } // namespace kal

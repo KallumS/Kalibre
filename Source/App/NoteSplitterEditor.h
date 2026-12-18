@@ -11,7 +11,6 @@
 #include "DeviceInstance.h"
 #include "Controller.h"
 #include "NoteSplitter.h"
-#include "OwnProcessor.h"
 #include "Theme.h"
 
 namespace kal
@@ -20,7 +19,7 @@ namespace kal
 class NoteSplitterEditor : public DevicePanel, private kf::ChangeListener
 {
 public:
-    // `held` is the splitter as JUCE holds it (OwnProcessor), `p` the splitter itself.
+    // `held` is the splitter as the engine holds it (its DeviceInstance), `p` the splitter itself.
     NoteSplitterEditor (DeviceInstance& held, NoteSplitterProcessor& p, Controller&);
     ~NoteSplitterEditor() override;
     void paint (juce::Graphics&) override;

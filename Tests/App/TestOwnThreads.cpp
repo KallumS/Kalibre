@@ -497,6 +497,99 @@ PoolStory poolStory (ShouldExit shouldExit)
 }
 } // namespace
 
+namespace
+{
+// One telling of the message thread held, with JUCE's lock or Kalibre's: each step
+// noted, in the order it happened.
+template <typename Lock, typename Holds>
+std::vector<std::string> lockStory (Holds holds)
+{
+    std::mutex m;
+    std::vector<std::string> log;
+    auto note = [&] (std::string s) { const std::scoped_lock l (m); log.push_back (std::move (s)); };
+    auto yes = [] (bool b) { return std::string (b ? " yes" : " no"); };
+    auto pumpUntil = [] (juce::WaitableEvent& e) { for (int i = 0; i < 400 && ! e.wait (0); ++i) juce::MessageManager::getInstance()->runDispatchLoopUntil (5); };
+
+    // On the message thread: held at once, twice over.
+    {
+        Lock a;
+        Lock b;
+        note ("message thread holds" + yes (a.lockWasGained() && b.lockWasGained()) + yes (holds()));
+    }
+    note ("message thread after" + yes (holds()));
+
+    // A thread asks while a message waits: the message runs first, then the thread
+    // holds (and again, nested); what's posted while it holds runs once it lets go.
+    juce::WaitableEvent asked, done;
+    juce::MessageManager::callAsync ([&] { note ("1"); });
+    std::thread t ([&]
+    {
+        note ("thread before" + yes (holds()));
+        asked.signal();
+        {
+            Lock lock;
+            note ("thread holds" + yes (lock.lockWasGained()) + yes (holds()));
+            {
+                Lock inner;
+                note ("nested" + yes (inner.lockWasGained()) + yes (holds()));
+            }
+            note ("still holds" + yes (holds()));
+            juce::MessageManager::callAsync ([&] { note ("2"); });
+            juce::Thread::sleep (40);
+            note ("letting go");
+        }
+        done.signal();
+    });
+    asked.wait (-1);
+    pumpUntil (done);
+    t.join();
+    juce::MessageManager::getInstance()->runDispatchLoopUntil (30);
+
+    // Two threads: the second asks while the first holds, and holds once it lets go.
+    juce::WaitableEvent aHolds, bAsked, aDone, bDone;
+    std::thread a ([&]
+    {
+        {
+            Lock lock;
+            note ("A holds" + yes (holds()));
+            aHolds.signal();
+            bAsked.wait (-1);
+            juce::Thread::sleep (20);
+            note ("A lets go");
+        }
+        note ("A after" + yes (holds()));
+        aDone.signal();
+    });
+    std::thread b ([&]
+    {
+        aHolds.wait (-1);
+        note ("B asks" + yes (holds()));
+        bAsked.signal();
+        {
+            Lock lock;
+            aDone.wait (-1);
+            note ("B holds" + yes (holds()));
+        }
+        bDone.signal();
+    });
+    pumpUntil (bDone);
+    a.join();
+    b.join();
+    return log;
+}
+} // namespace
+
+TEST ("messages (0199, layer 7, piece 5c): Kalibre's own lock of the message thread holds it as JUCE's MessageManagerLock does: at once on it, after what's queued from another thread, nested, and in turns")
+{
+    const auto juce = lockStory<juce::MessageManagerLock> ([] { return juce::MessageManager::getInstance()->currentThreadHasLockedMessageManager(); });
+    const auto own = lockStory<kf::messages::MessageThreadLock> ([] { return kf::messages::currentThreadHoldsMessageThread(); });
+    CHECK_EQ (own, juce);
+    // What JUCE's does, written out (so the comparison isn't of two empty stories).
+    CHECK_EQ (juce, (std::vector<std::string> { "message thread holds yes yes", "message thread after yes", "thread before no", "1",
+                                                "thread holds yes yes", "nested yes yes", "still holds yes", "letting go", "2",
+                                                "A holds yes", "B asks no", "A lets go", "A after no", "B holds yes" }));
+}
+
 TEST ("threads (0199, layer 6): Kalibre's own thread pool runs, drops and waits for jobs as JUCE's ThreadPool does")
 {
     const auto juces = poolStory<juce::ThreadPool> ([] { auto* j = juce::ThreadPoolJob::getCurrentThreadPoolJob(); return j != nullptr && j->shouldExit(); });

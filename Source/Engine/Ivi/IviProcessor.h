@@ -8,7 +8,7 @@
     FLAC); the same messages; a sample analysed in the background, then
     built into an instrument the engine swaps in at the next block.
 
-    Held for JUCE's graph by OwnProcessor; its window is IviPanel.
+    Held by its DeviceInstance; its window is IviPanel.
     Change it as the original changes; Tests/App/TestIvi.cpp checks it.
 */
 #pragma once

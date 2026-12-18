@@ -41,8 +41,8 @@ namespace kal
 
 class PluginManager;
 
-// Kalibre's own processor (stage 6, 0199 layer 3), held as a JUCE plug-in by
-// OwnProcessor; the plug-ins in its parts are JUCE's still (layer 4).
+// Kalibre's own processor (stage 6, 0199 layer 3), held by its DeviceInstance;
+// the plug-ins in its parts are JUCE's still (layer 4).
 class SplitProcessor : public kf::audio::Processor
 {
 public:
@@ -146,7 +146,6 @@ private:
 // Solo, its volume, and its plug-ins (Add Plug-in…; click for its window,
 // right-click to replace or remove it).
 // `held` is the device as JUCE holds it: the column's buttons and knob turn its stand-ins.
-class OwnProcessor;
 std::unique_ptr<juce::Component> makePartColumn (DeviceInstance& held, SplitProcessor&, int part);
 
 } // namespace kal

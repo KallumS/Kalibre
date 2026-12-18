@@ -677,7 +677,7 @@ TEST ("plug-ins apart: a block with automation goes to the helper in one call, c
     if (apart == nullptr || together == nullptr) return;
     auto* stand = kfOf<PluginApart> (apart.get());
     // Each held as the graph holds it (0199 layer 7, piece 5c): in a device of its own.
-    DeviceInstance a (std::make_unique<TimedPlugin> (std::move (apart.device))), t (std::make_unique<TimedPlugin> (std::move (together.device)));
+    DeviceInstance a (std::make_unique<TimedPlugin> (apart.take())), t (std::make_unique<TimedPlugin> (together.take()));
     AudioBuffer<float> results[2];
     int i = 0;
     for (auto* d : { &a, &t })

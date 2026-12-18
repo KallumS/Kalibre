@@ -13,26 +13,27 @@
 #import <CoreMIDI/CoreMIDI.h>
 #include <mach/mach_time.h>
 
-#include "OwnPlugins.h"
-#include "OwnProcessor.h"   // held for JUCE's graph as Kalibre's own devices are (0199 layer 4)
+#include "Clock.h"
+#include "Files.h"
 #include "DevicePanel.h"
 #include "Plugin.h"
 
-#include <juce_gui_extra/juce_gui_extra.h>
 #include "ChannelSetCoreAudio.h"
-#if JUCE_PLUGINHOST_ARA
+#if KALIBRE_HOSTS_ARA
  #include <ARA_API/ARAAudioUnit.h>
 #endif
 
 #include <map>
 #include <algorithm>
+#include <cstring>
 #include <optional>
 #include <vector>
 
-using namespace juce;
-
 namespace kal::au
 {
+// The host's words are Kalibre's 0199 layer 7, piece 5c, step 6, each as JUCE's
+// String gave them: the identifiers songs save, names, units and preset names.
+using String = kf::String;
 namespace
 {
 using kf::audio::ChannelSet;
@@ -45,16 +46,33 @@ struct SetsLayout
     const ChannelSet& getChannelSet (bool in, int bus) const { return (in ? inputBuses : outputBuses)[(size_t) bus]; }
 };
 
-String toJuce (NSString* s) { return s != nil ? String::fromUTF8 ([s UTF8String]) : String(); }
+String fromNS (NSString* s) { return s != nil ? String::fromUTF8 ([s UTF8String]) : String(); }
 NSString* toNS (const String& s) { return [NSString stringWithUTF8String: s.toRawUTF8()]; }
+// As JUCE's String::fromCFString: its UTF-16, up to its end or a nul.
+String fromCF (CFStringRef cf)
+{
+    if (cf == nullptr) return {};
+    const auto n = CFStringGetLength (cf);
+    std::vector<UniChar> u ((size_t) n + 1, 0);
+    CFStringGetCharacters (cf, CFRangeMake (0, n), u.data());
+    return String::fromUTF16 (reinterpret_cast<const char16_t*> (u.data()));
+}
+// As JUCE's toCFString.
+CFStringRef toCF (const String& s) { return CFStringCreateWithCString (kCFAllocatorDefault, s.toRawUTF8(), kCFStringEncodingUTF8); }
 
 //==============================================================================
 // The four letters of a type, subtype or maker, as JUCE's hosting writes them.
 String letters (OSType t)
 {
-    const juce_wchar s[4] = { (juce_wchar) ((t >> 24) & 0xff), (juce_wchar) ((t >> 16) & 0xff), (juce_wchar) ((t >> 8) & 0xff),
-                              (juce_wchar) (t & 0xff) };
-    return String (s, 4);
+    // Each byte a character (as JUCE's, from four code points), up to the first nul.
+    std::u32string s;
+    for (int shift : { 24, 16, 8, 0 })
+    {
+        const auto c = (char32_t) ((t >> shift) & 0xff);
+        if (c == 0) break;
+        s += c;
+    }
+    return String::fromCharacters (s);
 }
 
 OSType osType (String s)
@@ -95,7 +113,7 @@ const char* categoryOf (OSType t)
 void nameAndMaker (AudioComponent c, String& name, String& maker)
 {
     CFStringRef cf = nullptr;
-    if (AudioComponentCopyName (c, &cf) == noErr && cf != nullptr) { name = String::fromCFString (cf); CFRelease (cf); }
+    if (AudioComponentCopyName (c, &cf) == noErr && cf != nullptr) { name = fromCF (cf); CFRelease (cf); }
     if (name.containsChar (':'))
     {
         maker = name.upToFirstOccurrenceOf (":", false, false).trim();
@@ -108,9 +126,18 @@ void nameAndMaker (AudioComponent c, String& name, String& maker)
 bool fromIdentifier (const String& id, AudioComponentDescription& d, String& name, String& version, String& maker)
 {
     if (! id.startsWithIgnoreCase ("AudioUnit:")) return false;
-    StringArray tokens;
-    tokens.addTokens (id.substring (kf::largest (id.lastIndexOfChar (':'), id.lastIndexOfChar ('/')) + 1), ",", StringRef());
-    tokens.removeEmptyStrings();
+    // Split at each comma, then those empty or only spaces dropped (JUCE's addTokens and
+    // removeEmptyStrings).
+    std::vector<String> tokens;
+    const auto rest = id.substring (kf::largest (id.lastIndexOfChar (':'), id.lastIndexOfChar ('/')) + 1);
+    for (int from = 0; rest.isNotEmpty();)
+    {
+        const int comma = rest.indexOfChar (from, ',');
+        const auto token = rest.substring (from, comma < 0 ? rest.length() : comma);
+        if (token.containsNonWhitespaceChars()) tokens.push_back (token);
+        if (comma < 0) break;
+        from = comma + 1;
+    }
     if (tokens.size() != 3) return false;
     d = {};
     d.componentType = osType (tokens[0]);
@@ -130,20 +157,20 @@ bool fromIdentifier (const String& id, AudioComponentDescription& d, String& nam
 bool fromFile (const String& path, AudioComponentDescription& d, String& name, String& version, String& maker)
 {
     d = {};
-    const File file (path);
+    const kf::File file (path);
     if (! file.hasFileExtension (".component") && ! file.hasFileExtension (".appex")) return false;
     NSBundle* bundle = [NSBundle bundleWithPath: toNS (path)];
     if (bundle == nil) return false;
-    if (NSString* n = [bundle objectForInfoDictionaryKey: @"CFBundleName"]; [n isKindOfClass: [NSString class]]) name = toJuce (n);
+    if (NSString* n = [bundle objectForInfoDictionaryKey: @"CFBundleName"]; [n isKindOfClass: [NSString class]]) name = fromNS (n);
     if (name.isEmpty()) name = file.getFileNameWithoutExtension();
-    if (NSString* v = [bundle objectForInfoDictionaryKey: @"CFBundleVersion"]; [v isKindOfClass: [NSString class]]) version = toJuce (v);
-    if (NSString* m = [bundle objectForInfoDictionaryKey: @"CFBundleGetInfoString"]; [m isKindOfClass: [NSString class]]) maker = toJuce (m);
+    if (NSString* v = [bundle objectForInfoDictionaryKey: @"CFBundleVersion"]; [v isKindOfClass: [NSString class]]) version = fromNS (v);
+    if (NSString* m = [bundle objectForInfoDictionaryKey: @"CFBundleGetInfoString"]; [m isKindOfClass: [NSString class]]) maker = fromNS (m);
     NSArray* components = [bundle objectForInfoDictionaryKey: @"AudioComponents"];
     if (! [components isKindOfClass: [NSArray class]] || [components count] == 0) return false;
     NSDictionary* dict = [components objectAtIndex: 0];
-    d.componentManufacturer = osType (toJuce ((NSString*) [dict valueForKey: @"manufacturer"]));
-    d.componentType = osType (toJuce ((NSString*) [dict valueForKey: @"type"]));
-    d.componentSubType = osType (toJuce ((NSString*) [dict valueForKey: @"subtype"]));
+    d.componentManufacturer = osType (fromNS ((NSString*) [dict valueForKey: @"manufacturer"]));
+    d.componentType = osType (fromNS ((NSString*) [dict valueForKey: @"type"]));
+    d.componentSubType = osType (fromNS ((NSString*) [dict valueForKey: @"subtype"]));
     return d.componentType != 0 && d.componentSubType != 0;
 }
 
@@ -189,7 +216,7 @@ void busOf (AudioUnit u, bool in, UInt32 i, String& name, ChannelSet& layout)
     UInt32 size = sizeof (cf);
     if (AudioUnitGetProperty (u, kAudioUnitProperty_ElementName, scope, i, &cf, &size) == noErr && cf != nullptr)
     {
-        name = toJuce ((NSString*) cf);
+        name = fromNS ((NSString*) cf);
         CFRelease (cf);
     }
     if (auto l = propertyData<AudioChannelLayout> (u, kAudioUnitProperty_AudioChannelLayout, scope, i))
@@ -294,7 +321,7 @@ class Instance;
 //==============================================================================
 namespace
 {
-// An Audio Unit as Kalibre's own plug-in (0199 layer 4): held for JUCE's graph by OwnProcessor.
+// An Audio Unit as Kalibre's own plug-in (0199 layer 4): held by its DeviceInstance.
 class Instance final : public kf::plugins::Plugin
 {
 public:
@@ -304,13 +331,13 @@ public:
         static kf::audio::ParameterAttributes attributesOf (const String& label, bool automatable)
         {
             kf::audio::ParameterAttributes a;
-            a.label = own (label);
+            a.label = label;
             a.automatable = automatable;
             return a;
         }
         Parameter (Instance& o, UInt32 i, const String& n, float lo, float hi, float def, bool automatable_, bool discrete_, int steps_,
                    bool boolean_, const String& label_, bool hasStrings_)
-            : PluginParameter (own (String (i)), 0, own (n), attributesOf (label_, automatable_)),
+            : PluginParameter (String (i), 0, n, attributesOf (label_, automatable_)),
               owner (o), id (i), name (n), minValue (lo), maxValue (hi), range (hi - lo), automatable (automatable_), discrete (discrete_),
               steps (steps_), hasStrings (hasStrings_), boolean (boolean_), label (label_), defaultValue (normalise (def))
         {
@@ -339,13 +366,13 @@ public:
         }
         float getDefaultValue() const override { return defaultValue; }
         // The whole name, whatever length is asked for (as JUCE's hosting).
-        kf::String getName (int) const override { return own (name); }
+        kf::String getName (int) const override { return name; }
         // Its name and unit read again (the unit said they changed).
-        void retitle (const String& n, const String& l) { name = n; label = l; setNameAndLabel (own (n), own (l)); }
-        kf::String getText (float v, int most) const override { return own (text (v, most)); }
+        void retitle (const String& n, const String& l) { name = n; label = l; setNameAndLabel (n, l); }
+        kf::String getText (float v, int most) const override { return text (v, most); }
         String text (float v, int most) const
         {
-            if (! strings.isEmpty()) return strings[kf::roundToInt (kf::limit (0.0f, 1.0f, v) * (float) (strings.size() - 1))];
+            if (! strings.empty()) return strings[(size_t) kf::roundToInt (kf::limit (0.0f, 1.0f, v) * (float) ((int) strings.size() - 1))];
             auto scaled = scale (v);
             if (hasStrings && owner.unit != nullptr)
             {
@@ -354,23 +381,24 @@ public:
                 if (AudioUnitGetProperty (owner.unit, kAudioUnitProperty_ParameterStringFromValue, kAudioUnitScope_Global, 0, &s, &size) == noErr
                     && s.outString != nullptr)
                 {
-                    const auto t = String::fromCFString (s.outString);
+                    const auto t = fromCF (s.outString);
                     CFRelease (s.outString);
                     return t.substring (0, most);
                 }
             }
-            return kal::toJuce (PluginParameter::getText (scaled, most));
+            return PluginParameter::getText (scaled, most);
         }
         float getValueForText (const kf::String& words) const override
         {
-            const auto t = kal::toJuce (words);
-            if (! strings.isEmpty())
-                if (auto i = strings.indexOf (t); i != -1) return (float) i / (float) (strings.size() - 1);
+            const auto& t = words;
+            if (! strings.empty())
+                if (auto i = std::find (strings.begin(), strings.end(), t); i != strings.end())
+                    return (float) (i - strings.begin()) / (float) ((int) strings.size() - 1);
             if (hasStrings && owner.unit != nullptr)
             {
                 AudioUnitParameterValueFromString s {};
                 s.inParamID = id;
-                CFStringRef cf = t.toCFString();
+                CFStringRef cf = toCF (t);
                 s.inString = cf;
                 UInt32 size = sizeof (s);
                 const auto err = AudioUnitGetProperty (owner.unit, kAudioUnitProperty_ParameterValueFromString, kAudioUnitScope_Global, 0, &s, &size);
@@ -385,7 +413,7 @@ public:
         std::vector<kf::String> getAllValueStrings() const override
         {
             std::vector<kf::String> all;
-            for (auto& w : ! strings.isEmpty() ? strings : discreteStrings()) all.push_back (own (w));
+            for (auto& w : ! strings.empty() ? strings : discreteStrings()) all.push_back (w);
             return all;
         }
 
@@ -402,15 +430,15 @@ public:
         String label;
         const float defaultValue;
         float cached = defaultValue;
-        StringArray strings;
+        std::vector<String> strings;
 
     private:
         static constexpr int maxStrings = 10'000;
-        StringArray discreteStrings() const
+        std::vector<String> discreteStrings() const
         {
             if (! isDiscrete()) return {};
-            StringArray s;
-            for (int i = 0; i < getNumSteps(); ++i) s.add (text ((float) i / (float) (getNumSteps() - 1), 1024));
+            std::vector<String> s;
+            for (int i = 0; i < getNumSteps(); ++i) s.push_back (text ((float) i / (float) (getNumSteps() - 1), 1024));
             return s;
         }
     };
@@ -444,18 +472,19 @@ public:
         }
         float getValueForText (const kf::String& words) const override
         {
-            const auto t = kal::toJuce (words);
+            // JUCE's words, untranslated (Kalibre gives JUCE no translations).
+            const auto& t = words;
             const auto lower = t.toLowerCase();
-            for (auto& s : { "on", "yes", "true" }) if (lower == TRANS (s)) return 1.0f;
-            for (auto& s : { "off", "no", "false" }) if (lower == TRANS (s)) return 0.0f;
+            for (auto* w : { "on", "yes", "true" }) if (lower == w) return 1.0f;
+            for (auto* w : { "off", "no", "false" }) if (lower == w) return 0.0f;
             return t.getIntValue() != 0 ? 1.0f : 0.0f;
         }
         float getDefaultValue() const override { return 0.0f; }
-        kf::String getText (float v, int) const override { return own (v != 0.0f ? TRANS ("On") : TRANS ("Off")); }
+        kf::String getText (float v, int) const override { return v != 0.0f ? "On" : "Off"; }
         bool isDiscrete() const override { return true; }
         bool isBoolean() const override { return true; }
         int getNumSteps() const override { return 2; }
-        std::vector<kf::String> getAllValueStrings() const override { return { own (TRANS ("Off")), own (TRANS ("On")) }; }
+        std::vector<kf::String> getAllValueStrings() const override { return { "Off", "On" }; }
         Instance& owner;
         bool on = false;
     };
@@ -562,13 +591,13 @@ public:
 
     kf::plugins::Description describePlugin() const override
     {
-        PluginDescription d;
+        kf::plugins::Description d;
         d.name = name;
         d.descriptiveName = name;
         d.fileOrIdentifier = identifierOf (desc);
         d.uniqueId = d.deprecatedUid = ((int) desc.componentType) ^ ((int) desc.componentSubType) ^ ((int) desc.componentManufacturer);
-        d.lastFileModTime = Time();
-        d.lastInfoUpdateTime = Time::getCurrentTime();
+        d.lastFileModTime = 0;
+        d.lastInfoUpdateTime = kf::time::nowMs();
         d.pluginFormatName = "AudioUnit";
         d.category = categoryOf (desc.componentType);
         d.manufacturerName = maker;
@@ -576,17 +605,17 @@ public:
         d.numInputChannels = totalChannels (true);
         d.numOutputChannels = totalChannels (false);
         d.isInstrument = desc.componentType == kAudioUnitType_MusicDevice;
-       #if JUCE_PLUGINHOST_ARA
+       #if KALIBRE_HOSTS_ARA
         // Whether it offers ARA, as JUCE's asks: the factory property there, read-only, its size.
         UInt32 size = sizeof (ARA::ARAAudioUnitFactory);
         Boolean writable = FALSE;
         d.hasARAExtension = AudioUnitGetPropertyInfo (unit, ARA::kAudioUnitProperty_ARAFactory, kAudioUnitScope_Global, 0, &size, &writable) == noErr
                          && size == sizeof (ARA::ARAAudioUnitFactory) && ! writable;
        #endif
-        return own (d);
+        return d;
     }
 
-    kf::String getName() const override { return own (name); }
+    kf::String getName() const override { return name; }
     Layout layout() const override { return busLayout; }
     double getTailLengthSeconds() const override
     {
@@ -715,7 +744,7 @@ public:
         }
         if (presets != nullptr) CFRelease (presets);
     }
-    kf::String getProgramName (int i) const override { return own (programName (i)); }
+    kf::String getProgramName (int i) const override { return programName (i); }
     String programName (int i) const
     {
         if (i == -1)
@@ -724,7 +753,7 @@ public:
             now.presetNumber = -1;
             UInt32 size = sizeof (now);
             AudioUnitGetProperty (unit, kAudioUnitProperty_PresentPreset, kAudioUnitScope_Global, 0, &now, &size);
-            String n = now.presetName != nullptr ? String::fromCFString (now.presetName) : String();
+            String n = now.presetName != nullptr ? fromCF (now.presetName) : String();
             if (now.presetName != nullptr) CFRelease (now.presetName);
             return n;
         }
@@ -735,7 +764,7 @@ public:
             for (CFIndex k = 0; k < CFArrayGetCount (presets); ++k)
                 if (auto* p = static_cast<const AUPreset*> (CFArrayGetValueAtIndex (presets, k)); p != nullptr && p->presetNumber == i)
                 {
-                    found = String::fromCFString (p->presetName);
+                    found = fromCF (p->presetName);
                     break;
                 }
             CFRelease (presets);
@@ -811,7 +840,7 @@ public:
                     if (auto g = groups.find (info.clumpID); g != groups.end()) g->second->add (std::move (p));
                     else
                     {
-                        auto& group = tree.addGroup (own (String (info.clumpID)), own (clumpName (info.clumpID)), {});
+                        auto& group = tree.addGroup (String (info.clumpID), clumpName (info.clumpID), {});
                         group.add (std::move (p));
                         groups[info.clumpID] = &group;
                     }
@@ -858,7 +887,7 @@ public:
     // the binding property with roles, each checked as JUCE checks it.
     const void* araFactory() override
     {
-       #if JUCE_PLUGINHOST_ARA
+       #if KALIBRE_HOSTS_ARA
         ARA::ARAAudioUnitFactory f { ARA::kARAAudioUnitMagic, nullptr };
         UInt32 size = sizeof (f);
         if (unit != nullptr && AudioUnitGetProperty (unit, ARA::kAudioUnitProperty_ARAFactory, kAudioUnitScope_Global, 0, &f, &size) == noErr
@@ -869,7 +898,7 @@ public:
     }
     const void* joinAraDocument (const void* documentController, std::uint32_t knownRoles, std::uint32_t assignedRoles) override
     {
-       #if JUCE_PLUGINHOST_ARA
+       #if KALIBRE_HOSTS_ARA
         const auto dc = (ARA::ARADocumentControllerRef) documentController;
         ARA::ARAAudioUnitPlugInExtensionBinding b { ARA::kARAAudioUnitMagic, dc, nullptr,
                                                     (ARA::ARAPlugInInstanceRoleFlags) knownRoles, (ARA::ARAPlugInInstanceRoleFlags) assignedRoles };
@@ -943,9 +972,9 @@ private:
                 if (i == 0)
                 {
                     (in ? busLayout.inputs : busLayout.outputs) = layout.size();
-                    (in ? busLayout.inputName : busLayout.outputName) = own (busName);
+                    (in ? busLayout.inputName : busLayout.outputName) = busName;
                 }
-                else (in ? busLayout.moreInputs : busLayout.moreOutputs).push_back ({ own (busName), layout.size(), true });
+                else (in ? busLayout.moreInputs : busLayout.moreOutputs).push_back ({ busName, layout.size(), true });
             }
         setBuses (on[0], on[1]);
     }
@@ -1173,7 +1202,7 @@ private:
         {
             const auto at = (int) inOrder.unitChannel (bus, (size_t) c);
             if (at < channels && first + c < input.getNumChannels()) std::memcpy (io->mBuffers[at].mData, input.getReadPointer (first + c), sizeof (float) * frames);
-            else zeromem (io->mBuffers[at].mData, sizeof (float) * frames);
+            else std::memset (io->mBuffers[at].mData, 0, sizeof (float) * frames);
         }
         return noErr;
     }
@@ -1360,7 +1389,7 @@ private:
         UInt32 size = sizeof (info);
         if (AudioUnitGetProperty (unit, kAudioUnitProperty_ParameterClumpName, kAudioUnitScope_Global, 0, &info, &size) == noErr)
         {
-            const auto n = String::fromCFString (info.outName);
+            const auto n = fromCF (info.outName);
             if (info.outName != nullptr) CFRelease (info.outName);
             return n;
         }
@@ -1369,12 +1398,12 @@ private:
 
     static String nameOf (const AudioUnitParameterInfo& i)
     {
-        if ((i.flags & kAudioUnitParameterFlag_HasCFNameString) == 0) return { i.name, sizeof (i.name) };
-        return String::fromCFString (i.cfNameString);
+        if ((i.flags & kAudioUnitParameterFlag_HasCFNameString) == 0) return String (i.name, strnlen (i.name, sizeof (i.name)));   // as JUCE's: to the first nul
+        return fromCF (i.cfNameString);
     }
     static String labelOf (const AudioUnitParameterInfo& i)
     {
-        if (i.unit == kAudioUnitParameterUnit_CustomUnit) return String::fromCFString (i.unitName);
+        if (i.unit == kAudioUnitParameterUnit_CustomUnit) return fromCF (i.unitName);
         if (i.unit == kAudioUnitParameterUnit_Percent) return "%";
         if (i.unit == kAudioUnitParameterUnit_Seconds) return "s";
         if (i.unit == kAudioUnitParameterUnit_Hertz) return "Hz";
@@ -1473,8 +1502,8 @@ private:
         Boolean writable = false;
         if (AudioUnitGetPropertyInfo (unit, kAudioUnitProperty_CocoaUI, kAudioUnitScope_Global, 0, &size, &writable) == noErr && size != 0)
         {
-            HeapBlock<AudioUnitCocoaViewInfo> info;
-            info.calloc (size, 1);
+            std::vector<std::uint64_t> room ((size + 7) / 8, 0);   // zeroed, aligned
+            auto* info = reinterpret_cast<AudioUnitCocoaViewInfo*> (room.data());
             if (AudioUnitGetProperty (unit, kAudioUnitProperty_CocoaUI, kAudioUnitScope_Global, 0, info, &size) == noErr)
             {
                 NSString* className = (NSString*) info->mCocoaAUViewClass[0];
@@ -1533,11 +1562,12 @@ std::atomic<int>& choice()
 } // namespace
 
 //==============================================================================
-std::unique_ptr<DeviceInstance> create (const PluginDescription& d, double rate, int block, String& error)
+std::unique_ptr<DeviceInstance> create (const kf::plugins::Description& d, double rate, int block, kf::String& error)
 {
     AudioComponentDescription cd {};
     String n, v, m;
-    if (! fromIdentifier (d.fileOrIdentifier, cd, n, v, m) && ! fromFile (d.fileOrIdentifier, cd, n, v, m))
+    const auto& where = d.fileOrIdentifier;
+    if (! fromIdentifier (where, cd, n, v, m) && ! fromFile (where, cd, n, v, m))
     {
         error = d.name + ": Cannot find AudioUnit from description";
         return nullptr;
@@ -1568,7 +1598,7 @@ std::unique_ptr<DeviceInstance> create (const PluginDescription& d, double rate,
     else err = AudioComponentInstanceNew (c, &unit);
     if (err != noErr || unit == nullptr)
     {
-        error = d.name + ": An OS error occurred during initialisation of the plug-in (" + String (err) + ")";
+        error = d.name + ": An OS error occurred during initialisation of the plug-in (" + kf::String (std::to_string ((int) err)) + ")";
         return nullptr;
     }
     auto p = std::make_unique<Instance> (unit);
@@ -1584,7 +1614,6 @@ std::unique_ptr<DeviceInstance> create (const PluginDescription& d, double rate,
     return held;
 }
 
-bool isOwn (const AudioPluginInstance& p) { return kfOf<Instance> (const_cast<AudioPluginInstance*> (&p)) != nullptr; }
 bool isOwn (DeviceInstance& d) { return kfOf<Instance> (&d) != nullptr; }
 bool chosen()
 {
@@ -1607,7 +1636,7 @@ std::vector<kf::String> findIdentifiers (bool withAUv3)
         {
             case kAudioUnitType_MusicDevice: case kAudioUnitType_MusicEffect: case kAudioUnitType_Effect:
             case kAudioUnitType_Generator: case kAudioUnitType_Panner: case kAudioUnitType_Mixer: case kAudioUnitType_MIDIProcessor:
-                if (withAUv3 || (d.componentFlags & kAudioComponentFlag_IsV3AudioUnit) == 0) out.push_back (own (identifierOf (d)));
+                if (withAUv3 || (d.componentFlags & kAudioComponentFlag_IsV3AudioUnit) == 0) out.push_back (identifierOf (d));
                 break;
             default: break;
         }
@@ -1619,7 +1648,7 @@ bool mightBe (const kf::String& id)
 {
     AudioComponentDescription d {};
     String n, v, m;
-    if (fromIdentifier (kal::toJuce (id), d, n, v, m)) return AudioComponentFindNext (nullptr, &d) != nullptr;
+    if (fromIdentifier (id, d, n, v, m)) return AudioComponentFindNext (nullptr, &d) != nullptr;
     const auto f = kf::File::createFileWithoutCheckingPath (id);
     return (f.hasFileExtension (".component") || f.hasFileExtension (".appex")) && f.isDirectory();
 }
@@ -1628,8 +1657,8 @@ kf::String nameOf (const kf::String& id)
 {
     AudioComponentDescription d {};
     String n, v, m;
-    fromIdentifier (kal::toJuce (id), d, n, v, m);
-    return n.isEmpty() ? id : own (n);
+    fromIdentifier (id, d, n, v, m);
+    return n.isEmpty() ? id : n;
 }
 
 std::vector<kf::plugins::Description> describe (const kf::String& id)
@@ -1639,13 +1668,13 @@ std::vector<kf::plugins::Description> describe (const kf::String& id)
     AudioComponentDescription d {};
     String n, v, m;
     if (kf::messages::isThisTheMessageThread()
-        && (fromIdentifier (kal::toJuce (id), d, n, v, m) || fromFile (kal::toJuce (id), d, n, v, m)))
+        && (fromIdentifier (id, d, n, v, m) || fromFile (id, d, n, v, m)))
         if (AudioComponent c = AudioComponentFindNext (nullptr, &d); c != nullptr && AudioComponentGetDescription (c, &d) == noErr
                                                                         && (d.componentFlags & kAudioComponentFlag_IsV3AudioUnit) != 0)
             return {};
-    PluginDescription named;
-    named.fileOrIdentifier = kal::toJuce (id);
-    String error;
+    kf::plugins::Description named;
+    named.fileOrIdentifier = id;
+    kf::String error;
     auto p = create (named, 44100.0, 512, error);
     if (p == nullptr) return {};
     return { p->getPluginDescription() };
@@ -1655,7 +1684,7 @@ bool needsRescanning (const kf::plugins::Description& desc)
 {
     AudioComponentDescription d {};
     String n, v, m;
-    return ! (fromIdentifier (kal::toJuce (desc.fileOrIdentifier), d, n, v, m) && own (v) == desc.version);
+    return ! (fromIdentifier (desc.fileOrIdentifier, d, n, v, m) && v == desc.version);
 }
 
 bool stillExists (const kf::plugins::Description& desc)
@@ -1664,9 +1693,9 @@ bool stillExists (const kf::plugins::Description& desc)
     return kf::File (desc.fileOrIdentifier).exists();
 }
 
-bool registerFile (const File& file, PluginDescription& found, String& error)
+bool registerFile (const kf::File& file, kf::plugins::Description& found, kf::String& error)
 {
-    NSBundle* bundle = [NSBundle bundleWithPath: toNS (file.getFullPathName())];
+    NSBundle* bundle = [NSBundle bundleWithPath: [NSString stringWithUTF8String: file.getFullPathName().toRawUTF8()]];
     NSArray* components = bundle != nil ? [bundle objectForInfoDictionaryKey: @"AudioComponents"] : nil;
     if (! [components isKindOfClass: [NSArray class]] || [components count] == 0) { error = "It lists no Audio Units."; return false; }
     NSDictionary* info = [components objectAtIndex: 0];
@@ -1680,9 +1709,9 @@ bool registerFile (const File& file, PluginDescription& found, String& error)
     auto factory = (AudioComponentFactoryFunction) CFBundleGetFunctionPointerForName (cf, (CFStringRef) factoryName);
     if (factory == nullptr) { error = "It has no factory function."; return false; }
     AudioComponentDescription d {};
-    d.componentType = osType (toJuce ([info valueForKey: @"type"]));
-    d.componentSubType = osType (toJuce ([info valueForKey: @"subtype"]));
-    d.componentManufacturer = osType (toJuce ([info valueForKey: @"manufacturer"]));
+    d.componentType = osType (fromNS ([info valueForKey: @"type"]));
+    d.componentSubType = osType (fromNS ([info valueForKey: @"subtype"]));
+    d.componentManufacturer = osType (fromNS ([info valueForKey: @"manufacturer"]));
     NSString* name = [info valueForKey: @"name"];
     const UInt32 version = (UInt32) [[info valueForKey: @"version"] unsignedIntValue];
     // Once a process: a second registration of the same unit would be a second component.

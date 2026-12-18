@@ -6,8 +6,9 @@
     hosting: the unit made from its component, its buses, parameters,
     factory presets, state, the song's position, MIDI in and out and its
     own window (its Cocoa view, an AUv3's view controller, or Apple's
-    generic view), given as a juce::AudioPluginInstance as the VST3 and
-    CLAP hosts are.
+    generic view), given as Kalibre's own device (DeviceInstance) as the
+    VST3 and CLAP hosts are, and described in Kalibre's own words and
+    description (no JUCE in it, 0199 layer 7, piece 5c).
 
     Where JUCE's hosting makes a choice the plug-in can hear or keep (its
     MIDI sent as it comes, a parameter set at once, the state as the unit's
@@ -22,8 +23,7 @@
 
 #include "PluginDescription.h"
 #include "DeviceInstance.h"
-
-#include <juce_audio_processors/juce_audio_processors.h>
+#include "Files.h"
 
 #include <optional>
 #include <vector>
@@ -32,11 +32,10 @@ namespace kal::au
 {
 // The Audio Unit a description names ("AudioUnit:Effects/aufx,Sub ,Mkr ", or
 // its .component), hosted by Kalibre's own code. Message thread.
-std::unique_ptr<DeviceInstance> create (const juce::PluginDescription&, double sampleRate, int blockSize,
-                                                   juce::String& error);
+std::unique_ptr<DeviceInstance> create (const kf::plugins::Description&, double sampleRate, int blockSize,
+                                        kf::String& error);
 
 // True for an instance made by create().
-bool isOwn (const juce::AudioPluginInstance&);
 bool isOwn (DeviceInstance&);   // a device played by Kalibre's own hosting of this format
 
 // Whether Kalibre opens Audio Units with this: always, unless a test asks for
@@ -47,7 +46,7 @@ void choose (std::optional<bool>);
 // An Audio Unit's .component made known to this program only, as if it were
 // installed, without installing it (the tests' Kalibre Test Plugin). Its
 // description, as JUCE's hosting would scan it, on success.
-bool registerFile (const juce::File& component, juce::PluginDescription& found, juce::String& error);
+bool registerFile (const kf::File& component, kf::plugins::Description& found, kf::String& error);
 
 // Finding them (stage 6, 0199 layer 4), as JUCE's scan does: every Audio Unit
 // the Mac knows of, by identifier ("AudioUnit:Synths/aumu,Abcd,Mkr "), AUv3s

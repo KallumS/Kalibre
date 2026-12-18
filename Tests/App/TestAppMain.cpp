@@ -42,9 +42,9 @@ int main (int argc, char** argv)
     {
        #ifdef KALIBRE_TEST_AU
         // The test AU, known in its helpers as in the tests (an installed one is known to every program).
-        juce::PluginDescription d;
-        juce::String error;
-        kal::au::registerFile (juce::File (KALIBRE_TEST_AU), d, error);
+        kf::plugins::Description d;
+        kf::String error;
+        kal::au::registerFile (kf::File (KALIBRE_TEST_AU), d, error);
        #endif
         return kal::PluginApart::runHelper (argc, argv);
     }
