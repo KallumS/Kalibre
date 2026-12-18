@@ -44,4 +44,9 @@ void useJuceMessageLoop()
     static auto* loop = new JuceLoop();   // never deleted: a thread may post while the program ends
     kf::messages::setLoop (loop);
 }
+
+#if KF_LINUX || KF_BSD
+void watchFile (int descriptor, std::function<void (int)> ready) { juce::LinuxEventLoop::registerFdCallback (descriptor, std::move (ready)); }
+void unwatchFile (int descriptor) { juce::LinuxEventLoop::unregisterFdCallback (descriptor); }
+#endif
 } // namespace kal

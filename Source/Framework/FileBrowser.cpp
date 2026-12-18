@@ -72,7 +72,7 @@ bool FileBrowser::Filter::folderSuits (const File& f) const { return matchesAny 
 
 struct FileBrowser::UpButton : public Button
 {
-    UpButton() : Button ({}) { describe (Role::button, "up"); }
+    UpButton() : Button (String()) { describe (Role::button, "up"); }
     void paint (draw::Canvas& c) override
     {
         Button::paint (c);

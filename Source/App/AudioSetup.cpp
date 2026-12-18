@@ -3,6 +3,7 @@
 #include "OwnMidi.h"
 #include "BluetoothMidi.h"
 
+#include <cwctype>
 #include <cmath>
 
 namespace kal

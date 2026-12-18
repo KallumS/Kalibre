@@ -326,9 +326,9 @@ TEST ("MIDI devices (0193, layer 6): Kalibre's own MIDI opens every output JUCE'
         CHECK_EQ (mine != nullptr, theyOpened);
         if (mine == nullptr) continue;
         mine->sendMessageNow (MidiMessage::noteOn (1, 60, (uint8) 1));
-        MidiBuffer block;
-        block.addEvent (MidiMessage::noteOff (1, 60), 480);
-        block.addEvent (MidiMessage::allNotesOff (1), 960);
+        kf::midi::Buffer block;   // Kalibre's own (an API move, 0199 layer 7, piece 5a)
+        block.addEvent (kf::midi::Message::noteOff (1, 60), 480);
+        block.addEvent (kf::midi::Message::allNotesOff (1), 960);
         mine->sendBlockOfMessages (block, Time::getMillisecondCounterHiRes() + 20.0, 48000.0);
         Thread::sleep (100);
     }

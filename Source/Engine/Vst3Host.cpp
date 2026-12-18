@@ -8,6 +8,7 @@
 #include "Base64.h"
 #include "XmlElement.h"
 #include "Messages.h"
+#include "MessageLoop.h"
 #include "Apart.h"
 #include "UiJuce.h"      // the right-click menu a plug-in asks for, shown as Kalibre's
 #include "DevicePanel.h"
@@ -351,9 +352,9 @@ Module& moduleFor (const kf::String& path)
        #endif
         f = f.getChildFile ("Contents").getChildFile (arch).getChildFile (f.getFileName());
     }
-    const auto path = f.getFullPathName();
-    std::vector<char16_t> wide (path.copyToUTF16 (nullptr, 0) / 2 + 1, 0);
-    path.copyToUTF16 (wide.data(), wide.size() * sizeof (char16_t));
+    const auto full = f.getFullPathName();
+    std::vector<char16_t> wide (full.copyToUTF16 (nullptr, 0) / 2 + 1, 0);
+    full.copyToUTF16 (wide.data(), wide.size() * sizeof (char16_t));
     HMODULE dll = LoadLibraryW (reinterpret_cast<const wchar_t*> (wide.data()));
     if (dll == nullptr) { m.error = "its file couldn't be loaded"; return m; }
     using Entry = bool (PLUGIN_API*)();
@@ -1359,7 +1360,7 @@ public:
         if (handler == nullptr) return kInvalidArgument;
         auto& handlers = (*map)[fd];
         if (handlers.empty())
-            LinuxEventLoop::registerFdCallback (fd, [weak = std::weak_ptr<Map> (map)] (int descriptor)
+            watchFile (fd, [weak = std::weak_ptr<Map> (map)] (int descriptor)
             {
                 if (auto strong = weak.lock())
                     if (auto it = strong->find (descriptor); it != strong->end())
@@ -1376,7 +1377,7 @@ public:
         {
             auto& handlers = it->second;
             handlers.erase (std::remove (handlers.begin(), handlers.end(), handler), handlers.end());
-            if (handlers.empty()) { LinuxEventLoop::unregisterFdCallback (it->first); it = map->erase (it); }
+            if (handlers.empty()) { unwatchFile (it->first); it = map->erase (it); }
             else ++it;
         }
         return kResultTrue;
@@ -1395,7 +1396,7 @@ public:
     }
     ~RunLoop()
     {
-        for (auto& [fd, handlers] : *map) LinuxEventLoop::unregisterFdCallback (fd);
+        for (auto& [fd, handlers] : *map) unwatchFile (fd);
     }
 
 private:

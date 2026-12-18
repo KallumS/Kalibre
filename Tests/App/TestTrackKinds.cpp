@@ -1058,7 +1058,14 @@ TEST ("plug-in panels: Kalibre's own keep their width and take the zone's height
         const auto area = uikf::toJuceFloat (rack->pluginArea (sampler).toFloat());
        #if ! KF_MAC
         // Off the Mac it's an ordinary child: where JUCE draws it is where the rack says.
-        const auto drawn = rack.getLocalArea (editor, editor->getLocalBounds().toFloat());
+        // (The panel's a view of Kalibre's own in the rack's clip, shrunk by its transform: an API move.)
+        auto box = editor->localBounds();
+        for (const kf::ui::View* v = editor; v != nullptr && v != rack.operator->(); v = v->parent())
+        {
+            const auto in = v->bounds();
+            box = v->getTransform().apply (kf::draw::Rect { box.x + in.x, box.y + in.y, box.w, box.h });
+        }
+        const auto drawn = uikf::toJuceFloat (box);
         CHECK (area.getPosition().getDistanceFrom (drawn.getPosition()) < 1.5f);
         CHECK (std::abs (area.getWidth() - drawn.getWidth()) < 1.5f && std::abs (area.getHeight() - drawn.getHeight()) < 1.5f);
        #endif
