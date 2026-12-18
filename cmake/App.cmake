@@ -77,8 +77,9 @@ set_source_files_properties(Source/Framework/AudioMp3.cpp PROPERTIES
     INCLUDE_DIRECTORIES "${CMAKE_CURRENT_SOURCE_DIR}/Source/Framework/codecs;${minimp3_SOURCE_DIR}")
 # Zip files and zlib (0199, layer 6, piece 4): on Kalibre's own copy of the zlib JUCE
 # carried (ThirdParty/zlib, codecs/KfZlib.c, its names "z_..."), the same on all three systems.
-target_sources(KalibreFramework PRIVATE Source/Framework/Zip.cpp)
-set_source_files_properties(Source/Framework/Zip.cpp PROPERTIES
+target_sources(KalibreFramework PRIVATE Source/Framework/Zip.cpp Source/Framework/Image.cpp)
+# PNG pictures (kf::draw::Image, 0199 layer 7, piece 6, step 7) on the same zlib.
+set_source_files_properties(Source/Framework/Zip.cpp Source/Framework/Image.cpp PROPERTIES
     INCLUDE_DIRECTORIES "${CMAKE_CURRENT_SOURCE_DIR}/Source/Framework/codecs;${CMAKE_CURRENT_SOURCE_DIR}/ThirdParty")
 target_compile_definitions(KalibreFramework PUBLIC KF_AUDIO_CODECS=1)
 target_link_libraries(KalibreFramework PUBLIC KalibreCodecs)
@@ -559,7 +560,7 @@ if(KALIBRE_BUILD_TESTS)
     Tests/App/TestFiles.cpp Tests/App/TestPlugins.cpp Tests/App/TestTrackKinds.cpp Tests/App/TestContainer.cpp Tests/App/TestTools.cpp Tests/App/TestFamilyDevices.cpp
     Tests/App/TestNeutral.cpp Tests/App/TestOrchestra.cpp Tests/App/TestPatches.cpp Tests/App/TestLibrary.cpp Tests/App/TestAgents.cpp Tests/App/TestRandom.cpp Tests/App/TestDrums.cpp Tests/App/TestDrumPads.cpp Tests/App/TestNetworkMidi.cpp
     Tests/App/TestUatFound.cpp Tests/App/TestModulators.cpp Tests/App/TestClipLauncher.cpp Tests/App/TestActivityLog.cpp Tests/App/TestPictures.cpp
-    Tests/App/TestApartPlugins.cpp Tests/App/TestOwnHosting.cpp Tests/App/TestOwnLadspa.cpp Tests/App/TestOwnLv2.cpp Tests/App/TestOwnDevices.cpp Tests/App/TestOwnDevicesLinux.cpp Tests/App/TestOwnDevicesWindows.cpp Tests/App/TestOwnMidi.cpp Tests/App/TestJuceGone.cpp Tests/App/TestText.cpp Tests/App/TestOwnFiles.cpp Tests/App/TestOwnThreads.cpp Tests/App/TestOwnXml.cpp Tests/App/TestOwnState.cpp Tests/App/TestOwnStreams.cpp Tests/App/TestOwnNetwork.cpp Tests/App/TestOwnLeftovers.cpp Tests/App/TestOwnTextFiles.cpp
+    Tests/App/TestApartPlugins.cpp Tests/App/TestOwnHosting.cpp Tests/App/TestOwnLadspa.cpp Tests/App/TestOwnLv2.cpp Tests/App/TestOwnDevices.cpp Tests/App/TestOwnDevicesLinux.cpp Tests/App/TestOwnDevicesWindows.cpp Tests/App/TestOwnMidi.cpp Tests/App/TestJuceGone.cpp Tests/App/TestText.cpp Tests/App/TestOwnFiles.cpp Tests/App/TestOwnThreads.cpp Tests/App/TestOwnXml.cpp Tests/App/TestOwnState.cpp Tests/App/TestOwnStreams.cpp Tests/App/TestOwnNetwork.cpp Tests/App/TestOwnLeftovers.cpp Tests/App/TestOwnTextFiles.cpp Tests/App/TestOwnImage.cpp
     Tests/App/TestOwnAudioFiles.cpp Tests/App/TestOwnDraw.cpp Tests/App/TestOwnUi.cpp Tests/App/TestDrawnMenus.cpp Tests/App/TestOwnWindowLinux.cpp Tests/App/TestOwnWindowWin.cpp Tests/App/TestOwnFilePanels.cpp
     Tests/App/TestAra.cpp Tests/App/TestOwnTestPlugins.cpp Tests/App/TestOwnSoundTypes.cpp Tests/App/TestOwnDeviceManager.cpp Tests/App/TestDeviceInstance.cpp Tests/App/TestDevicePanel.cpp Tests/App/TestResizing.cpp Tests/App/TestChannelSet.cpp Tests/App/TestGenericPanel.cpp Tests/App/TestTreeView.cpp Tests/App/TestTransform.cpp Tests/App/TestOwnParameterAttachment.cpp
     Tests/App/JuceAra.cpp Tests/App/TestAraModel.cpp)

@@ -1330,6 +1330,15 @@ switch, as the window's and the audio files' do.
   tests only. The two film tests run on Windows too, with a plain AVI the
   test writes (DirectShow and Media Foundation both read it). Written
   without a Windows machine: CI's Windows is its first try.
+- Piece 6, step 7 begun (18 December): `kf::draw::Image` (a handle to a
+  `Picture`, shared until changed) and PNG read and written by Kalibre on
+  its own zlib, as libpng does for JUCE, in place of the plan's ImageIO,
+  WIC and Cairo: those colour-manage and round premultiplying their own
+  ways, so no two systems would read a file alike; one reader matches
+  JUCE's libpng to the pixel everywhere. Proved by three tests (JUCE's
+  files, Kalibre's files from the same pixels, 41 kinds of PNG made byte by
+  byte, broken ones); on the Mac JUCE reads through Core Image, within one
+  shade there. Next: the app's pictures moved onto it.
 - Build 897's rerun (16 December): the Mac's buffer sizes were the same
   both ways this time (the extra lines said Kalibre reads 16 to 4096 where
   the device says 15 to 4096, as JUCE); the no-denormals test was already
