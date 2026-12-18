@@ -1075,6 +1075,7 @@ TEST ("clap hosting: a CLAP is Kalibre's own plug-in (kf::plugins::Plugin), held
 //==============================================================================
 // A plug-in's own window as a view the system embeds (0199 layer 4).
 #include "PluginWindow.h"
+#include "UiJuce.h"
 
 namespace
 {
@@ -1086,6 +1087,49 @@ void hostedUnder (kf::ui::View& v, int& hosted, int& juce)
     if (dynamic_cast<kf::ui::Hosted*> (&v) != nullptr) ++hosted;
     for (auto* k : v.children()) hostedUnder (*k, hosted, juce);
 }
+
+// JUCE's hosting's editor in a window of Kalibre's own, as Kalibre's PluginWindow held it
+// until 0199 layer 7, piece 6, step 5d (the tests' own now): JUCE's part (uikf::Foreign) in
+// the window's view, at the editor's size, given the window's when it's resizable. (In a
+// window of JUCE's own its screen picture differs by a shade: JUCE's windows are sRGB.)
+struct JuceEditorHeld final : kf::ui::View
+{
+    std::unique_ptr<juce::Component> editor;
+    std::unique_ptr<uikf::Foreign> part;
+    void resized() override
+    {
+        if (editor == nullptr || part == nullptr) return;
+        const auto r = editors::isResizable (*editor) ? kf::draw::Rect { 0, 0, bounds().w, bounds().h }
+                                                      : kf::draw::Rect { 0, 0, (float) editor->getWidth(), (float) editor->getHeight() };
+        part->setBounds (r);
+        if (! editor->isOnDesktop()) editor->setBounds (uikf::toJuce (r));
+    }
+};
+struct JuceEditorWindow final : SettingsWindow
+{
+    static SettingsWindow::Kind kindOf (juce::Component& e) { SettingsWindow::Kind k; k.resizable = editors::isResizable (e); return k; }
+    JuceEditorWindow (const kf::String& title, juce::Component* e)
+        : SettingsWindow (title, std::make_unique<JuceEditorHeld>(), e->getWidth(), e->getHeight(), 1, 1, kindOf (*e))
+    {
+        auto& h = held();
+        h.editor.reset (e);
+        h.part = std::make_unique<uikf::Foreign> (*e);
+        e->setVisible (true);
+        h.part->setBounds (kf::draw::Rect { 0, 0, (float) e->getWidth(), (float) e->getHeight() });
+        h.add (*h.part);
+    }
+    ~JuceEditorWindow() override { empty(); }
+    JuceEditorHeld& held() { return static_cast<JuceEditorHeld&> (content()); }
+    juce::Component* otherContent() { return held().editor.get(); }
+    void empty()
+    {
+        auto& h = held();
+        if (h.part == nullptr) return;
+        h.remove (*h.part);
+        h.part.reset();
+        h.editor.reset();
+    }
+};
 } // namespace
 
 TEST ("own hosting (0199, layer 4): a plug-in's own window is a view the system embeds, put straight in Kalibre's window, and drawn as JUCE's hosting's is")
@@ -1096,7 +1140,9 @@ TEST ("own hosting (0199, layer 4): a plug-in's own window is a view the system 
     auto own = byKalibre (d);
     if (juce == nullptr || own == nullptr) { CHECK (false); continue; }
     {
-        PluginWindow a ("JUCE's hosting", testing::openRaw (*juce), {}), b ("Kalibre's hosting", testing::openRaw (*own), {});
+        // JUCE's hosting's editor in a JUCE window of the test's own (0199 layer 7, piece 6, step 5d: an API move).
+        JuceEditorWindow a ("JUCE's hosting", testing::openRaw (*juce));
+        PluginWindow b ("Kalibre's hosting", editors::open (dynamic_cast<OwnProcessor&> (*own).device()), {});
         CHECK_EQ (b.getWidth(), a.getWidth());
         CHECK_EQ (b.getHeight(), a.getHeight());
         a.setTopLeftPosition ({ 120, 140 });
@@ -1138,7 +1184,7 @@ TEST ("clap hosting (0199, layer 4): the test CLAP's window is a view the system
     if (p == nullptr) { CHECK (false); return; }
     CHECK (testing::hasWindow (*p));
     {
-        PluginWindow w ("CLAP", testing::openRaw (*p), {});
+        PluginWindow w ("CLAP", editors::open (dynamic_cast<OwnProcessor&> (*p).device()), {});
         CHECK (! testing::generic (w.panel()));   // its own window
         w.setTopLeftPosition ({ 140, 160 });
         w.setVisible (true);

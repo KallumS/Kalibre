@@ -4,7 +4,6 @@
 #include "PluginViewEditor.h"
 #include "Window.h"
 #include "Theme.h"
-#include "UiJuce.h"
 
 namespace kal
 {
@@ -26,24 +25,12 @@ struct PluginWindow::Held : public kf::ui::View
         add (*shown);
         resized();
     }
-    void holdOther (juce::Component& e)
-    {
-        other = &e;
-        part = std::make_unique<uikf::Foreign> (e);
-        e.setVisible (true);
-        shown = part.get();
-        // Its place first: put in the window, it's given the view's.
-        shown->setBounds (kf::draw::Rect { 0, 0, (float) e.getWidth(), (float) e.getHeight() });
-        add (*shown);
-        resized();
-    }
     bool resizable() const
     {
-        if (panel != nullptr) return panel->isResizable();
-        return other != nullptr && editors::isResizable (*other);
+        return panel != nullptr && panel->isResizable();
     }
-    int contentWidth() const { return panel != nullptr ? panel->getWidth() : other != nullptr ? other->getWidth() : 0; }
-    int contentHeight() const { return panel != nullptr ? panel->getHeight() : other != nullptr ? other->getHeight() : 0; }
+    int contentWidth() const { return panel != nullptr ? panel->getWidth() : 0; }
+    int contentHeight() const { return panel != nullptr ? panel->getHeight() : 0; }
     void resized() override
     {
         if (shown == nullptr || gone) return;
@@ -52,11 +39,6 @@ struct PluginWindow::Held : public kf::ui::View
         const auto r = resizable() ? kf::draw::Rect { 0, 0, bounds().w, bounds().h }
                                    : kf::draw::Rect { 0, 0, (float) contentWidth(), (float) contentHeight() };
         if (panel != nullptr) panel->setBounds (r);
-        else
-        {
-            shown->setBounds (r);
-            if (! other->isOnDesktop()) other->setBounds (uikf::toJuce (r));
-        }
         if (owner != nullptr) owner->placing = was;
         // A panel that can't be this size (smaller than it allows): the window takes the one it took.
         if (owner != nullptr && ! was && ! gone && (contentWidth() != (int) r.w || contentHeight() != (int) r.h))
@@ -67,23 +49,17 @@ struct PluginWindow::Held : public kf::ui::View
     void letGo()
     {
         if (shown == nullptr || gone) return;
-        if (part != nullptr) part->forget();
         gone = true;
     }
     void takeOut()
     {
-        if (part != nullptr) remove (*part);
-        part.reset();
         shown = nullptr;
         panel = nullptr;
-        other = nullptr;
         gone = false;
     }
     PluginWindow* owner = nullptr;   // set once it's made
     DevicePanel* panel = nullptr;                 // the device's panel
-    juce::Component* other = nullptr;             // or JUCE's editor (the tests)
-    std::unique_ptr<uikf::Foreign> part;          // its JUCE part
-    kf::ui::View* shown = nullptr;                // whichever
+    kf::ui::View* shown = nullptr;                // it, while held
     bool gone = false;
 };
 
@@ -126,20 +102,6 @@ PluginWindow::PluginWindow (const kf::String& title, DevicePanel* panel, std::fu
     hold (panel);
 }
 
-PluginWindow::PluginWindow (const kf::String& title, juce::Component* editor, std::function<void()> closed)
-    : SettingsWindow (title, std::make_unique<Held>(), editor->getWidth(), editor->getHeight(),
-                      minimum (editors::limitsOf (*editor), true), minimum (editors::limitsOf (*editor), false), kindFor (editors::isResizable (*editor))),
-      onClosed (std::move (closed))
-{
-    windows().push_back (this);
-    held().owner = this;
-    setClosedByEscape (false);
-    setOnClose ([this] { closeButtonPressed(); });
-    // A device's panel the tests carried (testing::openRaw): held straight, as Kalibre holds it.
-    if (auto* panel = editors::Carrier::uncarry (editor)) hold (panel);
-    else holdOther (editor);
-}
-
 PluginWindow::PluginWindow (const kf::String& title, DeviceInstance& plugin, Kind kind)
     : SettingsWindow (title, std::make_unique<Held>(), 400, 300, 1, 1, kind)
 {
@@ -174,25 +136,12 @@ void PluginWindow::hold (DevicePanel* panel)
     panel->addWatcher (this);
 }
 
-void PluginWindow::holdOther (juce::Component* editor)
-{
-    if (editor == nullptr) return;
-    other.reset (editor);
-    placing = true;
-    setSize (editor->getWidth(), editor->getHeight());
-    placing = false;
-    held().holdOther (*editor);
-    editor->addComponentListener (this);
-}
-
 void PluginWindow::empty()
 {
     if (! hasContent()) return;
     if (devicePanel != nullptr) devicePanel->removeWatcher (this);
-    if (other != nullptr) other->removeComponentListener (this);
     held().letGo();
     devicePanel.reset();   // the plug-in told, its window deleted while still in this one (0186)
-    other.reset();
     held().takeOut();
 }
 
@@ -210,12 +159,6 @@ void PluginWindow::closeButtonPressed()
 }
 
 // The plug-in resized its own window: this one follows.
-void PluginWindow::componentMovedOrResized (juce::Component& c, bool, bool resized)
-{
-    if (! resized || placing || &c != other.get()) return;
-    follow (c.getWidth(), c.getHeight());
-}
-
 void PluginWindow::viewMovedOrResized (kf::ui::View& v, bool, bool resized)
 {
     if (! resized || placing || &v != devicePanel.get()) return;

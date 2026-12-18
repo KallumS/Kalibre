@@ -14,6 +14,7 @@
 #include "JuceEditors.h"
 #include "OwnTypes.h"
 #include "OwnPlugins.h"
+#include "UiJuce.h"
 
 #include <juce_audio_processors/juce_audio_processors.h>
 
@@ -103,6 +104,39 @@ inline void writeInfo (kf::OutputStream& o, AudioPluginInstance& p, int paramete
     o.writeBool (false);           // and not Kalibre's own hosting
 }
 
+// JUCE's hosting's editor in a plug-in apart's helper's window, as JUCE's part (uikf::Foreign):
+// the helper held it itself until 0199 layer 7, piece 6, step 5d; the tests' own now.
+struct JuceEditorShown final : apartwindow::Host::Other, private juce::ComponentListener
+{
+    explicit JuceEditorShown (juce::Component* e) : editor (e), part (*e)
+    {
+        editor->addComponentListener (this);
+        editor->setVisible (true);
+        follow();
+    }
+    ~JuceEditorShown() override { editor->removeComponentListener (this); }
+    kf::ui::View& view() override { return part; }
+    bool resizable() override { return editors::isResizable (*editor); }
+    std::optional<editors::Limits> limits() override { return editors::limitsOf (*editor); }
+    void setSize (kf::draw::IntRect& want) override
+    {
+        editors::checkSize (*editor, want);
+        editor->setBounds (0, 0, want.getWidth(), want.getHeight());
+        follow();
+    }
+    void setScale (float s) override { editors::setScaleFactor (*editor, s); }
+    void forget() override { part.forget(); }
+    void follow() { part.setBounds (kf::draw::Rect { 0, 0, (float) editor->getWidth(), (float) editor->getHeight() }); }
+    void componentMovedOrResized (juce::Component& c, bool, bool wasResized) override
+    {
+        if (&c != editor.get() || ! wasResized) return;
+        follow();
+        if (resizedItself) resizedItself();
+    }
+    editors::AnyOwned editor;
+    uikf::Foreign part;   // after the editor: goes first
+};
+
 struct JucePlayed final : apartplayed::Played, private juce::AudioProcessorListener
 {
     explicit JucePlayed (std::unique_ptr<AudioPluginInstance> p) : plugin (std::move (p))
@@ -136,7 +170,7 @@ struct JucePlayed final : apartplayed::Played, private juce::AudioProcessorListe
     void setState (const std::string& s) override { plugin->setStateInformation (s.data(), (int) s.size()); }
     bool checkLayout (kf::InputStream& in) override { return plugin->checkBusesLayoutSupported (readLayout (in)); }
     bool setLayout (kf::InputStream& in) override { return plugin->setBusesLayout (readLayout (in)); }
-    std::unique_ptr<apartwindow::Host> openWindow (wire::Window& w) override { return apartwindow::Host::open ([p = plugin.get()] { return static_cast<juce::Component*> (editors::open (*p)); }, w); }
+    std::unique_ptr<apartwindow::Host> openWindow (wire::Window& w) override { return apartwindow::Host::open ([p = plugin.get()] () -> std::unique_ptr<apartwindow::Host::Other> { return std::make_unique<JuceEditorShown> (editors::open (*p)); }, w); }
     std::unique_ptr<AraSession> startAra (const std::string& archive, std::function<void (std::function<void()>)> whileStopped) override
     {
         return startJuceAra (*plugin, archive, {}, std::move (whileStopped));

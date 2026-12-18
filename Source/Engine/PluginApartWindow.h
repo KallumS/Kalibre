@@ -26,6 +26,7 @@
 #include "PluginApartWire.h"
 #include "DevicePanel.h"
 #include "DeviceInstance.h"
+#include "Editors.h"
 #include "Streams.h"
 
 #include <juce_gui_basics/juce_gui_basics.h>
@@ -48,9 +49,20 @@ class Host
 public:
     virtual ~Host() = default;
     static std::unique_ptr<Host> open (DeviceInstance&, wire::Window&);            // Kalibre's own device
-    // Another window, made by the opener: JUCE's hosting's editor, when a test asked
-    // (Tests/App/JucePlayed.h, until piece 8); a device's panel or one editors:: knows.
-    static std::unique_ptr<Host> open (std::function<juce::Component*()> opener, wire::Window&);
+    // Another window, not a device's panel: JUCE's hosting's editor, when a test asked
+    // (Tests/App/JucePlayed.h holds it, until piece 8). Shown as it is, not shrunk.
+    struct Other
+    {
+        virtual ~Other() = default;
+        virtual kf::ui::View& view() = 0;                    // what's shown, at the window's size
+        virtual bool resizable() = 0;
+        virtual std::optional<editors::Limits> limits() = 0;
+        virtual void setSize (kf::draw::IntRect& want) = 0;  // kept to what it allows; `want` the size it took
+        virtual void setScale (float) = 0;
+        virtual void forget() {}                             // its window's about to go, still in this one
+        std::function<void()> resizedItself;                 // to tell when it's resized itself
+    };
+    static std::unique_ptr<Host> open (std::function<std::unique_ptr<Other>()> opener, wire::Window&);
     virtual void writeOpened (kf::OutputStream&) = 0;                       // its size and limits
     virtual void resize (int width, int height, kf::OutputStream& answer) = 0; // the size it took
     virtual void scale (float, kf::OutputStream& answer) = 0;

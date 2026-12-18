@@ -1312,9 +1312,16 @@ switch, as the window's and the audio files' do.
   ("plug-ins apart: its own window…" and "…a sideways swipe…") moved to a
   window of Kalibre's own (an API move): the first now expects only the
   part where the half-size plug-in shows, as Kalibre's window tells it.
-  Left of 5d: the tests' JUCE editor (`uikf::Foreign` in `PluginWindow`
-  and the helper, `editors::Carrier`), JSFX's drawing (step 9), and
-  `uikf::Foreign` itself.
+  Then the tests' JUCE editor out of the app: `PluginWindow` holds a
+  device's panel only (the one test that gave it JUCE's hosting's editor,
+  "own hosting (0199, layer 4): a plug-in's own window…", holds it in a
+  window of Kalibre's own of its own, `JuceEditorWindow`; in a JUCE
+  window its picture was a shade off, JUCE's windows being sRGB), and the
+  helper shows another window through `apartwindow::Host::Other`, the
+  tests' `JuceEditorShown` (`JucePlayed.h`). Left of JUCE's holders:
+  `uikf::Foreign` for JSFX's drawing (step 9) and the tests,
+  `editors::Carrier` for the tests (piece 8), and Theme's questions
+  hiding Foreign views (JSFX's, until step 9).
 - Build 897's rerun (16 December): the Mac's buffer sizes were the same
   both ways this time (the extra lines said Kalibre reads 16 to 4096 where
   the device says 15 to 4096, as JUCE); the no-denormals test was already

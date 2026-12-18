@@ -332,7 +332,7 @@ OwnSystemWindow::Options bareWindow()
     return o;
 }
 
-class Shown final : public Host, private kf::Timer, private ComponentListener, private kf::ui::View::Watcher
+class Shown final : public Host, private kf::Timer, private kf::ui::View::Watcher
 {
 public:
     // A device's own panel, held straight in the window.
@@ -346,16 +346,13 @@ public:
         panel->addWatcher (this);
         opened();
     }
-    // Another window (the tests' JUCE editor, until piece 8): JUCE's part in the window, not shrunk.
-    Shown (std::function<juce::Component*()> opener, wire::Window& w) : win (w), overlay (w)
+    // Another window (the tests' JUCE editor, until piece 8): in the window as it is, not shrunk.
+    Shown (std::function<std::unique_ptr<Other>()> opener, wire::Window& w) : win (w), overlay (w)
     {
         start();
-        other.reset (opener());
-        other->addComponentListener (this);
-        other->setVisible (true);
-        part = std::make_unique<uikf::Foreign> (*other);
-        shown = part.get();
-        shown->setBounds (kf::draw::Rect { 0, 0, (float) other->getWidth(), (float) other->getHeight() });
+        other = opener();
+        other->resizedItself = [this] { sizeChanged(); };
+        shown = &other->view();
         opened();
     }
 
@@ -365,12 +362,14 @@ public:
         win.open.store (0, std::memory_order_release);
         win.shownVisible.store (0);
         if (auto* p = devicePanel()) p->removeWatcher (this);
-        if (other != nullptr) other->removeComponentListener (this);
         // Closed while it's still in its window, as VST3 asks (0186).
-        if (part != nullptr) part->forget();
-        other.reset();
-        if (part != nullptr) overlay.remove (*part);
-        part.reset();
+        if (other != nullptr)
+        {
+            other->resizedItself = nullptr;
+            other->forget();
+            overlay.remove (other->view());
+            other.reset();
+        }
         panel.reset();   // a panel takes itself out of the window as it goes
         window.hide();
     }
@@ -380,8 +379,8 @@ public:
         o.writeInt (width());
         o.writeInt (height());
         auto* p = devicePanel();
-        o.writeBool (p != nullptr ? p->isResizable() : editors::isResizable (*other));
-        const auto k = p != nullptr ? editors::limitsOf (*p) : editors::limitsOf (*other);
+        o.writeBool (p != nullptr ? p->isResizable() : other->resizable());
+        const auto k = p != nullptr ? editors::limitsOf (*p) : other->limits();
         o.writeBool (k.has_value());
         if (k)
         {
@@ -402,12 +401,7 @@ public:
             editors::checkSize (*p, want);
             p->setBounds (want.withZeroOrigin());
         }
-        else
-        {
-            editors::checkSize (*other, want);
-            other->setBounds (0, 0, want.getWidth(), want.getHeight());
-            shown->setBounds (kf::draw::Rect { 0, 0, (float) other->getWidth(), (float) other->getHeight() });
-        }
+        else other->setSize (want);
         applying = false;
         o.writeInt (width());
         o.writeInt (height());
@@ -417,7 +411,7 @@ public:
     {
         applying = true;
         if (auto* p = devicePanel()) p->setScaleFactor (s);
-        else editors::setScaleFactor (*other, s);
+        else other->setScale (s);
         applying = false;
         o.writeInt (width());
         o.writeInt (height());
@@ -459,8 +453,8 @@ private:
     }
 
     DevicePanel* devicePanel() const { return panel.get(); }
-    int width() const { if (auto* p = devicePanel()) return p->getWidth(); return other != nullptr ? other->getWidth() : 0; }
-    int height() const { if (auto* p = devicePanel()) return p->getHeight(); return other != nullptr ? other->getHeight() : 0; }
+    int width() const { if (auto* p = devicePanel()) return p->getWidth(); return other != nullptr ? kf::roundToInt (other->view().bounds().w) : 0; }
+    int height() const { if (auto* p = devicePanel()) return p->getHeight(); return other != nullptr ? kf::roundToInt (other->view().bounds().h) : 0; }
 
     // The plug-in resized itself: Kalibre's told its new size.
     void sizeChanged()
@@ -469,12 +463,6 @@ private:
         win.naturalWidth.store (width());
         win.naturalHeight.store (height());
         win.resized.fetch_add (1, std::memory_order_release);
-    }
-    void componentMovedOrResized (Component& c, bool, bool wasResized) override
-    {
-        if (&c != other.get() || ! wasResized) return;
-        shown->setBounds (kf::draw::Rect { 0, 0, (float) other->getWidth(), (float) other->getHeight() });
-        sizeChanged();
     }
     void viewMovedOrResized (kf::ui::View& v, bool, bool wasResized) override
     {
@@ -538,8 +526,7 @@ private:
     OwnSystemWindow window { overlay, bareWindow() };   // after the view it shows
     std::shared_ptr<void> swipes;
     editors::Owned panel;                     // the device's panel
-    editors::AnyOwned other;                  // or JUCE's hosting's editor (the tests')
-    std::unique_ptr<uikf::Foreign> part;      // its JUCE part
+    std::unique_ptr<Other> other;             // or another window (the tests' JUCE editor)
     kf::ui::View* shown = nullptr;            // whichever
     bool applying = false;
     uint32_t seen = 0, raisedFor = 0;
@@ -551,7 +538,7 @@ std::unique_ptr<Host> Host::open (DeviceInstance& d, wire::Window& w)
 {
     return std::make_unique<Shown> (d, w);   // its own panel, held straight in the helper's window
 }
-std::unique_ptr<Host> Host::open (std::function<juce::Component*()> opener, wire::Window& w)
+std::unique_ptr<Host> Host::open (std::function<std::unique_ptr<Other>()> opener, wire::Window& w)
 {
     return std::make_unique<Shown> (std::move (opener), w);   // the tests' JUCE editor, JUCE's hosting
 }

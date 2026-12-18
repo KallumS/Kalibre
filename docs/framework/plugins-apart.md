@@ -159,8 +159,9 @@ built").
   piece 6), holding the device's panel straight, shrunk by a transform and
   cut by the window as the rack's is (`View::setTransform`,
   `Hosted::cutTo`), so the plug-in is shrunk and cut exactly as it is in
-  Kalibre (0058). (The tests' JUCE editor is held as JUCE's part,
-  `uikf::Foreign`, until piece 8: placed, not shrunk.)
+  Kalibre (0058). (The tests' JUCE editor is the tests' to hold,
+  `JuceEditorShown` in `Tests/App/JucePlayed.h`, through
+  `apartwindow::Host::Other`, until piece 8: placed, not shrunk.)
   - **Mac:** an `NSPanel` that doesn't make the helper the active app when
     clicked (Kalibre's menus stay), but takes the plug-in's typing. It's
     kept just over Kalibre's window (`orderWindow:relativeTo:`), so

@@ -13,7 +13,9 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
 
 - JUCE's clip for plug-ins in the rack is gone (Kalibre's own window does
   its work now), and so is the JUCE half of the watch for sideways swipes
-  over the rack; nothing to see.
+  over the rack; nothing to see. A plug-in's window and a plug-in apart's
+  helper hold only Kalibre's own panels now: JUCE's editor, which only
+  the tests used, is the tests' to hold.
 - A plug-in's own window in the rack is shrunk to fit and cut at the rack's
   edge by Kalibre's own window now, not JUCE's clip: on the Mac drawn
   smaller and clicked where it shows, as before; on Windows and Linux cut to

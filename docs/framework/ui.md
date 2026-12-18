@@ -226,8 +226,9 @@ Layer 2 gives the views their own kind (`kf::ui`):
   own window in a window of Kalibre's own (a `SettingsWindow`): the rack's
   ⧉ (0056), an X/Y Morph corner's (0114), a Split's part's, and the
   picture taker's (0138: in front, no close button, `SettingsWindow::Kind`;
-  shown first, the plug-in's window opened once it's on the screen, 0110). The plug-in's
-  window is held in a `uikf::Foreign`; the window takes its size when the
+  shown first, the plug-in's window opened once it's on the screen, 0110). The device's
+  panel is held straight (JUCE's hosting's editor, the tests', is held
+  by the tests themselves since stage 6, step 5d); the window takes its size when the
   plug-in resizes it, resizes it if it can be, no smaller than it allows;
   closed with the plug-in told first while still in it (0186), kept hidden
   a while before it's deleted (0115, `editors::retireOwn`). Esc is the
