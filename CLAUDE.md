@@ -146,14 +146,16 @@ and on 18 December step 7 (JUCE's hosting for the tests out of Kalibre,
 the test program's own in `Tests/App/JucePlayed.h`) and step 8 (Kalibre's
 own ARA document model, `kal::ara`, JUCE's ported) and step 9 (no app
 file includes JUCE's plug-in module; LV2's own descriptions built in,
-`Lv2Bundles.h`), which ended piece 5c; piece 6, the views, next;
+`Lv2Bundles.h`), which ended piece 5c; piece 6, the views, next, from
+[`docs/sessions/2026-12-18-piece-6-prompt.md`](docs/sessions/2026-12-18-piece-6-prompt.md);
 the session record's "Left, in order" says what's next.
 Build 890's Mac menu bar held only the Kalibre menu (fixed, ee5b3ca; a
 fixed app of 890's code is in `../Kalibre-890-menus`, removed once the
 musician is on layer 6's CI build).
 This chat is backed up in
 `docs/sessions/2026-12-14-juce-gone-chat-history.md`, `-part-2.md` and
-`-part-3.md`.
+`-part-3.md`, then layer 7's in `docs/sessions/2026-12-16-layer-7-chat-history.md`
+and `-part-2.md` (to 18 December, piece 5c's end).
 
 ## Working in it
 
