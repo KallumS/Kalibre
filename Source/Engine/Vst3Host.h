@@ -39,7 +39,7 @@ std::unique_ptr<DeviceInstance> create (const kf::plugins::Description&, double 
 bool isOwn (DeviceInstance&);   // a device played by Kalibre's own hosting of this format
 
 // Whether Kalibre opens VST3 plug-ins with this: always, unless a test asks for
-// JUCE's to compare with (PluginManager::juceHostingForTests; nothing: back to
+// JUCE's to compare with (the test program's own, Tests/App/JucePlayed.h; nothing: back to
 // Kalibre's); a helper is told the choice when it opens its plug-in.
 // KALIBRE_JUCE_HOSTING is gone (0199 layer 7, piece 5c).
 bool chosen();

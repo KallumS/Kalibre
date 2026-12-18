@@ -111,9 +111,11 @@ manager keeps a list of Kalibre's own formats (`Source/Engine/PluginFormats.*`:
 Audio Units on the Mac, VST3, LADSPA and LV2 on Linux, CLAP, in JUCE's
 order), each finding, describing and opening its own, where it kept JUCE's
 format manager. Tests add a made-up format (`PluginManager::extraFormats`),
-and hand in JUCE's hosting to compare with (`PluginManager::juceHostingForTests`,
-used for a kind a test asks JUCE's of with `vst3::choose (false)` and the
-like); Kalibre never sets it.
+and keep JUCE's hosting to compare with themselves (`testing::setJuceHosting`
+and `testing::juceIfAsked` in `Tests/App/JucePlayed.h`, used for a kind a
+test asks JUCE's of with `vst3::choose (false)` and the like): Kalibre knows
+only whether it's there (`PluginManager::juceToCompareForTests`, never set in
+Kalibre) and has no JUCE plug-in types since 0199 layer 7, piece 5c, step 7.
 
 ## When it goes wrong
 

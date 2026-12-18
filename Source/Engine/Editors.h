@@ -15,9 +15,9 @@
 #include "DeviceInstance.h"
 #include "DevicePanel.h"
 #include "GenericPanel.h"
-#include <juce_audio_processors/juce_audio_processors.h>
 #include "Messages.h"
 
+#include <functional>
 #include <memory>
 
 namespace kal::editors
@@ -39,45 +39,52 @@ inline DevicePanel* open (DeviceInstance& d)
     return e != nullptr ? e : new GenericPanel (d);
 }
 
-// JUCE's hosting's own windows, for the tests that compare Kalibre's with it (until piece 8):
-// the plug-in told first, as JUCE 9 leaves to the host.
-inline void close (juce::AudioProcessorEditor* e)
+// Windows that aren't a device's panel, which a window may still be given: in the test
+// program, JUCE's hosting's editors, for the tests that compare Kalibre's with it (until
+// piece 8). How to ask them is the test program's to say (Tests/App/JuceEditors.h);
+// nothing in Kalibre itself, which has no JUCE editors (0199 layer 7, piece 5c, step 7).
+struct OtherWindows
 {
-    if (e == nullptr) return;
-    e->processor.editorBeingDeleted (e);
-    delete e;
+    std::function<bool (const juce::Component&)> is;
+    std::function<bool (const juce::Component&)> isResizable;
+    std::function<juce::ComponentBoundsConstrainer* (juce::Component&)> constrainer;
+    std::function<void (juce::Component&, float)> setScaleFactor;
+    std::function<void (juce::Component*)> close;
+};
+inline OtherWindows& otherWindows()
+{
+    static OtherWindows w;
+    return w;
 }
-struct JuceCloser { void operator() (juce::AudioProcessorEditor* e) const { close (e); } };
-using JuceOwned = std::unique_ptr<juce::AudioProcessorEditor, JuceCloser>;
-inline juce::AudioProcessorEditor* open (juce::AudioProcessor& p)
+inline bool isOther (const juce::Component* c)
 {
-    if (auto* old = p.getActiveEditor()) close (old);
-    juce::AudioProcessorEditor* e = p.hasEditor() ? p.createEditorAndMakeActive() : nullptr;
-    return e != nullptr ? e : new juce::GenericAudioProcessorEditor (p);
+    auto& o = otherWindows();
+    return c != nullptr && o.is && o.is (*c);
 }
 
 // Either kind, where a window holds whichever it's given (kal::PluginWindow, the theme's
-// questions stepping plug-ins aside): a device's panel, or JUCE's hosting's editor.
+// questions stepping plug-ins aside, a plug-in apart's helper): a device's panel, or
+// another (the tests' JUCE editors).
 inline bool isDeviceWindow (const juce::Component* c)
 {
-    return dynamic_cast<const DevicePanel*> (c) != nullptr || dynamic_cast<const juce::AudioProcessorEditor*> (c) != nullptr;
+    return dynamic_cast<const DevicePanel*> (c) != nullptr || isOther (c);
 }
 inline bool isResizable (const juce::Component& c)
 {
     if (auto* p = dynamic_cast<const DevicePanel*> (&c)) return p->isResizable();
-    if (auto* e = dynamic_cast<const juce::AudioProcessorEditor*> (&c)) return e->isResizable();
+    if (isOther (&c)) return otherWindows().isResizable (c);
     return false;
 }
 inline juce::ComponentBoundsConstrainer* constrainerOf (juce::Component& c)
 {
     if (auto* p = dynamic_cast<DevicePanel*> (&c)) return p->getConstrainer();
-    if (auto* e = dynamic_cast<juce::AudioProcessorEditor*> (&c)) return e->getConstrainer();
+    if (isOther (&c)) return otherWindows().constrainer (c);
     return nullptr;
 }
 inline void close (juce::Component* c)
 {
     if (auto* p = dynamic_cast<DevicePanel*> (c)) close (p);
-    else if (auto* e = dynamic_cast<juce::AudioProcessorEditor*> (c)) close (e);
+    else if (isOther (c)) otherWindows().close (c);
     else delete c;
 }
 struct AnyCloser { void operator() (juce::Component* c) const { close (c); } };
@@ -85,7 +92,7 @@ using AnyOwned = std::unique_ptr<juce::Component, AnyCloser>;
 inline void setScaleFactor (juce::Component& c, float s)
 {
     if (auto* p = dynamic_cast<DevicePanel*> (&c)) p->setScaleFactor (s);
-    else if (auto* e = dynamic_cast<juce::AudioProcessorEditor*> (&c)) e->setScaleFactor (s);
+    else if (isOther (&c)) otherWindows().setScaleFactor (c, s);
 }
 
 

@@ -120,7 +120,9 @@ The window's native holder is the one Kalibre's CLAP hosting already uses
 - None. `KALIBRE_JUCE_HOSTING`, which opened VST3s and Audio Units with
   JUCE's hosting, is gone (0199 layer 7, piece 5c); a test that compares asks
   for JUCE's with `vst3::choose (false)` (or `au::`), and the test program
-  hands JUCE's hosting in (`PluginManager::juceHostingForTests`).
+  hands JUCE's hosting in and keeps it (`testing::setJuceHosting`,
+  `Tests/App/JucePlayed.h`; Kalibre knows only that it's there,
+  `PluginManager::juceToCompareForTests`).
 - Tests choose with `vst3::choose (bool)`, `au::choose (bool)`, and
   `choose ({})` goes back to the default.
 - Plug-ins apart: Kalibre tells each helper its choice when it opens its

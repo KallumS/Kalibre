@@ -68,10 +68,10 @@ std::function<void (PluginFormats&)>& PluginManager::extraFormats()
     return f;
 }
 
-PluginManager::JuceHosting& PluginManager::juceHostingForTests()
+bool& PluginManager::juceToCompareForTests()
 {
-    static JuceHosting h;
-    return h;
+    static bool there = false;
+    return there;
 }
 
 PluginFormats PluginManager::makeFormats (std::shared_ptr<lv2::World>& lv2World)
@@ -937,17 +937,9 @@ std::unique_ptr<DeviceInstance> PluginManager::create (const PluginRef& ref, dou
     return made;
 }
 
-std::unique_ptr<juce::AudioPluginInstance> PluginManager::createByJuceIfAsked (const PluginRef& ref, double sampleRate, int blockSize,
-                                                                               kf::String& error)
-{
-    Description d;
-    if (! juceAskedFor (ref) || ! descriptionFor (ref, d)) return nullptr;
-    return juceHostingForTests() (d, sampleRate, blockSize, error);
-}
-
 bool PluginManager::juceAskedFor (const PluginRef& ref) const
 {
-    if (! juceHostingForTests() || ref.format == "Kalibre") return false;
+    if (! juceToCompareForTests() || ref.format == "Kalibre") return false;
     if (! PluginApart::inHelper() && PluginApart::rule() && PluginApart::rule() (ref)) return false;   // apart: the helper's to ask
     Description d;
     if (! descriptionFor (ref, d) || isBlocked (d.fileOrIdentifier)) return false;

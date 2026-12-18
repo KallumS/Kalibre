@@ -190,8 +190,7 @@ std::unique_ptr<PluginWindow> pictureWindow (DeviceInstance& p)
 }
 bool generic (const PluginWindow& w)
 {
-    return dynamic_cast<editors::GenericPanel*> (w.getContentComponent()) != nullptr
-        || dynamic_cast<GenericAudioProcessorEditor*> (w.getContentComponent()) != nullptr;
+    return dynamic_cast<editors::GenericPanel*> (w.getContentComponent()) != nullptr;
 }
 } // namespace
 

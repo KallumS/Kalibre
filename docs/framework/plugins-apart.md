@@ -85,6 +85,14 @@ beside it:
   Its window is the device's panel for its kind (`DeviceInstance::setPanel`,
   set on the first `create`; `OwnProcessor::setPanel` until 17 December),
   so it's opened as before.
+- **What the helper plays** is an `apartplayed::Played`
+  (`Source/Engine/PluginApartPlayed.h`): Kalibre's own device. When a test
+  that started the helper asked for JUCE's hosting of the plug-in, it's the
+  test program's own JUCE player (`Tests/App/JucePlayed.h`, through
+  `PluginApart::otherPlayedForTests`, its window through
+  `apartwindow::Host::open (opener, …)`): Kalibre itself has none since
+  0199 layer 7, piece 5c, step 7, and writes the same bytes on the wire
+  either way.
 - **Its sets of channels** go over by count: Kalibre's side gives each
   set the plug-in's own arrangement for that many channels when it has one
   (as it made the set, or as it was at first), and the helper otherwise
@@ -407,3 +415,7 @@ Speed (layer 5), above.
   MIDI, play head, parameters (no JUCE category), states and sets of
   channels Kalibre's own. The tests find it with `kfOf` and play it
   through its holder (an API move).
+- 18 December 2026: JUCE's player for a helper (`JucePlayed`), its info and
+  layouts in JUCE's types and its window's opener moved out of Kalibre into
+  the test program (`Tests/App/JucePlayed.h`), behind
+  `PluginApart::otherPlayedForTests` (0199 layer 7, piece 5c, step 7).

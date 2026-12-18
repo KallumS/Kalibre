@@ -10,6 +10,9 @@
 #include "Folders.h"
 #include "MessageLoop.h"
 #include "AudioFiles.h"
+#include "AudioBuffer.h"
+#include "DevicePanel.h"
+#include "DeviceInstance.h"
 #include "../Tests/App/Demo.h"
 #include "BuiltinInstruments.h"
 #include "Modulation.h"
@@ -71,7 +74,7 @@ struct RenderDevice : public kf::audio::Device
 void playFor (Engine& e, double seconds)
 {
     const int n = 512, blocks = (int) std::ceil (seconds * 48000 / n);
-    AudioBuffer<float> block (2, n);
+    kf::audio::Buffer<float> block (2, n);
     for (int b = 0; b < blocks; ++b)
     {
         block.clear();
@@ -1354,7 +1357,7 @@ int main (int argc, char** argv)
                     for (auto* ch : in.getChildren())   // the innermost: the script's own window
                     {
                         if (auto* r = find (*ch)) return r;
-                        if (auto* ed = dynamic_cast<AudioProcessorEditor*> (ch); ed && ed->processor.getName() == "Orchestration Helper") return ed;
+                        if (auto* ed = dynamic_cast<kal::DevicePanel*> (ch); ed && ed->device.getName() == "Orchestration Helper") return ed;
                     }
                     return nullptr;
                 };

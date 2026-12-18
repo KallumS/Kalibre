@@ -9,6 +9,10 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
 0145); those keep their names below. The decision records
 (`docs/decisions/`) say why.
 
+## 18 December 2026
+
+- For whoever works on Kalibre: Kalibre itself no longer carries JUCE's way of hosting plug-ins for the tests to compare with. The test program keeps it (JUCE's player in a plug-in's helper, its window, JUCE's plug-in windows), and Kalibre only knows whether it's there. Kalibre's render tool finds the Orchestration Helper's window again (it had looked for JUCE's kind since 17 December) (0199 layer 7, piece 5c, step 7). Nothing on screen or in the sound changes.
+
 ## 17 December 2026
 
 - For whoever works on Kalibre: Kalibre's own VST3, Audio Unit and CLAP hosting has no JUCE in it now but the VST3 window's frame: they describe plug-ins in Kalibre's own words, and the VST3 host pauses the window's thread with Kalibre's own lock, JUCE's way step for step. What songs and the plug-in list keep (an Audio Unit's name for itself, a CLAP's number) is made exactly as before, so nothing saved changes (0199 layer 7, piece 5c, step 6).

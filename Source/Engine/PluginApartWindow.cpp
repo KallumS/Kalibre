@@ -464,9 +464,9 @@ std::unique_ptr<Host> Host::open (DeviceInstance& d, wire::Window& w)
 {
     return std::make_unique<Shown> ([&d] { return static_cast<juce::Component*> (editors::open (d)); }, w);   // its own panel
 }
-std::unique_ptr<Host> Host::open (AudioPluginInstance& p, wire::Window& w)
+std::unique_ptr<Host> Host::open (std::function<juce::Component*()> opener, wire::Window& w)
 {
-    return std::make_unique<Shown> ([&p] { return editors::open (p); }, w);   // JUCE's editor, JUCE's hosting
+    return std::make_unique<Shown> (std::move (opener), w);   // the tests' JUCE editor, JUCE's hosting
 }
 
 } // namespace kal::apartwindow

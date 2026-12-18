@@ -1017,6 +1017,31 @@ switch, as the window's and the audio files' do.
   past its first look at the parameters (JUCE's 100 ms timer), not a
   fixed time: 3 minutes 40 seconds, 0 differences twice. Kalibre's own
   `kf::ScopedValueSetter` (JUCE's) joined `Locks.h` for the hosts.
+- Step 7 (18 December): JUCE's hosting for the tests out of Kalibre.
+  Measured first: outside the windows (piece 6), JUCE's plug-in types were
+  left only where tests compare with JUCE's hosting, and in ARA. Now the
+  test program keeps JUCE's hosting itself (`Tests/App/JucePlayed.h`:
+  `testing::setJuceHosting`, `juceIfAsked`, the helper's `JucePlayed` with
+  JUCE's info and layouts on the wire, byte for byte as before;
+  `Tests/App/JuceEditors.h`: JUCE's editors). Kalibre keeps hooks with no
+  JUCE in them: `PluginManager::juceToCompareForTests` (whether it's
+  there), `PluginApart::otherPlayedForTests` (what a helper plays then,
+  an `apartplayed::Played`, its own header now),
+  `apartwindow::Host::open (opener, …)`, and `editors::otherWindows()` (how
+  a window asks one that isn't a device's panel). Presets read a
+  parameter's kind by JUCE's numbers, written out. The render tool's
+  Orchestration Helper picture looked for JUCE's editor, which Kalibre
+  hasn't made since 4d; it finds the device's panel now. Left of JUCE's
+  plug-in side in Kalibre: ARA, and the windows (`PluginViewEditor` and
+  the rest, piece 6).
+- Step 8, planned (18 December): ARA without JUCE. Kalibre's ARA document
+  (`AraHost.cpp`) is built on JUCE's ARA host model (`ARAHostModel`,
+  `ARAFactoryWrapper`, `createARAFactoryAsync`; `juce_ARAHosting`, 1,238
+  lines). They go the way the rest went: ported onto the ARA SDK's own
+  host interfaces as Kalibre's own, rule for rule (AGPLv3, as JUCE's), and
+  proved against JUCE's with the ARA test plug-in (its sound, its edit and
+  its archive, both ways); then the tests' ARA on a JUCE plug-in moves into
+  the test program as the rest of JUCE's hosting did.
 - Build 897's rerun (16 December): the Mac's buffer sizes were the same
   both ways this time (the extra lines said Kalibre reads 16 to 4096 where
   the device says 15 to 4096, as JUCE); the no-denormals test was already

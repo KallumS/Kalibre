@@ -45,7 +45,7 @@
 #include "PluginDescription.h"
 #include "Streams.h"
 
-#include <juce_audio_processors/juce_audio_processors.h>
+#include <juce_gui_basics/juce_gui_basics.h>   // its window side, until piece 6
 
 #include <atomic>
 #include <functional>
@@ -56,6 +56,9 @@ namespace kal
 {
 namespace wire { struct Window; }
 class AraSession;
+class PluginManager;
+struct PluginRef;
+namespace apartplayed { struct Played; }
 
 // The stand-in's editor (layer 3). The rack says where in it the plug-in is
 // shown, cut to `area` and shrunk to fit (0058); elsewhere (a window of its
@@ -90,6 +93,10 @@ public:
     // a file: VST3, AU, CLAP, LV2, LADSPA; never ARA ones yet) or "none" (the default).
     // Tests set their own rule.
     static std::function<bool (const PluginRef&)>& rule();
+    // In a helper, what to play where a test asked for JUCE's hosting (PluginManager::
+    // juceAskedFor): the test program's own (Tests/App/JucePlayed.h); empty in Kalibre.
+    static std::function<std::unique_ptr<apartplayed::Played> (PluginManager&, const PluginRef&, double sampleRate,
+                                                               int blockSize, kf::String& error)>& otherPlayedForTests();
 
     // How long the audio thread waits for an answer, in microseconds; 0 (the
     // default): the block's own length, or 60 s while offline. Tests that

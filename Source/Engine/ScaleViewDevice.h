@@ -26,7 +26,6 @@
 #include <utility>
 #include <vector>
 
-namespace juce { class AudioPluginInstance; class AudioProcessor; }
 
 namespace kal
 {

@@ -22,6 +22,7 @@
 #include "DrawnMenu.h"
 #include "DrawJuce.h"
 #include "Folders.h"
+#include "AudioBuffer.h"
 #include "Json.h"
 #include "MessageLoop.h"
 #include "BuiltinInstruments.h"
@@ -100,7 +101,7 @@ struct BenchDevice : public kf::audio::Device
 struct BlockRunner
 {
     explicit BlockRunner (int n) : buffer (2, n), n (n) {}
-    AudioBuffer<float> buffer;
+    kf::audio::Buffer<float> buffer;
     int n;
     double run (Engine& e)
     {

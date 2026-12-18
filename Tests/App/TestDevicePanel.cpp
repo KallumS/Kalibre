@@ -6,7 +6,7 @@
 #include "Check.h"
 #include "DeviceInstance.h"
 #include "DevicePanel.h"
-#include "Editors.h"
+#include "JuceEditors.h"
 
 #include <juce_audio_processors/juce_audio_processors.h>
 

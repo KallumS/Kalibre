@@ -11,7 +11,8 @@
 #pragma once
 
 #include "DeviceInstance.h"
-#include "Editors.h"
+#include "JucePlayed.h"    // JUCE's hosting, the tests' own (until piece 8)
+#include "JuceEditors.h"   // Kalibre's, and JUCE's editors for the tests (until piece 8)
 #include "JsfxDevice.h"
 #include "LuaTool/LuaTool.h"
 #include "OwnProcessor.h"
@@ -90,7 +91,7 @@ public:
 // Made as Kalibre makes it, or by JUCE's hosting if the test asked for JUCE's for its format.
 inline Made create (PluginManager& pm, const PluginRef& ref, double rate, int block, kf::String& error)
 {
-    if (pm.juceAskedFor (ref)) return Made (pm.createByJuceIfAsked (ref, rate, block, error));   // JUCE's answer, nothing included
+    if (pm.juceAskedFor (ref)) return Made (testing::juceIfAsked (pm, ref, rate, block, error));   // JUCE's answer, nothing included
     return Made (pm.create (ref, rate, block, error));
 }
 inline Made create (PluginManager& pm, const PluginRef& ref, double rate, int block, juce::String& error)

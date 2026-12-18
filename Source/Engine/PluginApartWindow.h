@@ -28,7 +28,8 @@
 #include "DeviceInstance.h"
 #include "Streams.h"
 
-#include <juce_audio_processors/juce_audio_processors.h>
+#include <juce_gui_basics/juce_gui_basics.h>
+#include <functional>
 
 #include <memory>
 
@@ -47,7 +48,9 @@ class Host
 public:
     virtual ~Host() = default;
     static std::unique_ptr<Host> open (DeviceInstance&, wire::Window&);            // Kalibre's own device
-    static std::unique_ptr<Host> open (juce::AudioPluginInstance&, wire::Window&); // JUCE's hosting, when a test asked
+    // Another window, made by the opener: JUCE's hosting's editor, when a test asked
+    // (Tests/App/JucePlayed.h, until piece 8); a device's panel or one editors:: knows.
+    static std::unique_ptr<Host> open (std::function<juce::Component*()> opener, wire::Window&);
     virtual void writeOpened (kf::OutputStream&) = 0;                       // its size and limits
     virtual void resize (int width, int height, kf::OutputStream& answer) = 0; // the size it took
     virtual void scale (float, kf::OutputStream& answer) = 0;

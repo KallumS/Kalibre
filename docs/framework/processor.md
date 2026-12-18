@@ -282,7 +282,8 @@ None yet: KalibreBench's graph measures once more devices have moved.
   `OwnProcessor` that borrows one (`OwnProcessor::Borrowed`). Every maker
   gives a `DeviceInstance`. The tests drive one through `testing::Made`
   (`Tests/App/MadeDevice.h`, its face) and ask JUCE's hosting themselves
-  (`PluginManager::juceAskedFor`, `createByJuceIfAsked`; never in Kalibre),
+  (`PluginManager::juceAskedFor`, and `testing::juceIfAsked` since step 7;
+  never in Kalibre),
   JUCE's answer kept even when it's none. Two LV2 tests caught the first
   try: the face went before the plug-in, which closes its window through
   it ("own LV2 (0199, layer 4): the plug-in deleted with its window

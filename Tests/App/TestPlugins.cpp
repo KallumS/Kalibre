@@ -195,7 +195,7 @@ void installTestFormats()
     DeviceInstance::setPanel<FakeInstance> ([] (DeviceInstance& held, FakeInstance&) -> DevicePanel* { return new FakeInstance::PainterEditor (held); });
     // JUCE's own hosting, for the tests that compare Kalibre's with it (it's gone from
     // Kalibre itself, 0199 layer 7, piece 5c): JUCE's formats in JUCE's default order.
-    PluginManager::juceHostingForTests() = [] (const kf::plugins::Description& d, double rate, int block, kf::String& error)
+    kal::testing::setJuceHosting ([] (const kf::plugins::Description& d, double rate, int block, kf::String& error)
     {
         static std::unique_ptr<AudioPluginFormatManager> fm;
         if (fm == nullptr)
@@ -216,7 +216,7 @@ void installTestFormats()
         auto made = fm->createPluginInstance (toJuce (d), rate, block, why);
         error = own (why);
         return made;
-    };
+    });
 }
 
 TEST ("plug-ins: one that crashes, hangs or holds nothing is turned off with its reason, and the scan carries on")

@@ -162,11 +162,13 @@ void Controller::copyToOther (Id deviceId)
 
 kf::String randomVerdict (const PluginManager::Control& c, const kf::String& plugin)
 {
-    using C = AudioProcessorParameter::Category;
+    // A parameter's kind, by JUCE's AudioProcessorParameter::Category numbers (the plug-in
+    // list keeps them from scans made with JUCE's hosting; Kalibre's own give 0).
+    constexpr int genericParameter = (0 << 16) | 0, inputGain = (1 << 16) | 0, outputGain = (1 << 16) | 1;
     if (c.bypass) return "not sound";
     if (c.meta || ! c.automatable) return "not sound";                    // a host can't set it, or it sets others
-    if (c.category == (int) C::inputGain || c.category == (int) C::outputGain) return "volume";
-    if (c.category != (int) C::genericParameter) return "not sound";     // meters only read
+    if (c.category == inputGain || c.category == outputGain) return "volume";
+    if (c.category != genericParameter) return "not sound";              // meters only read
     return kf::String (randomsong::whyKept (c.name.toStdString(), c.unit.toStdString(), plugin.toStdString()));
 }
 
