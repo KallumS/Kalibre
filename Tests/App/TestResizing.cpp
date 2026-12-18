@@ -274,3 +274,67 @@ TEST ("stage 6 (0199, layer 7, piece 6): a view watched is told it moved or was 
     same (mine, theirs, "watched");
     CHECK (mine.size() > 3);
 }
+
+// Told its parents changed (JUCE's parentHierarchyChanged): added, taken out, moved to
+// another parent, a parent added or taken out, brought to the front, in the same order.
+TEST ("stage 6 (0199, layer 7, piece 6): a view is told its parents changed as JUCE's parentHierarchyChanged tells it: added, taken out, moved, its parent added, brought to the front")
+{
+    struct JuceTold : juce::Component
+    {
+        JuceTold (const char* n, std::vector<std::string>& l) : log (l) { setName (n); }
+        std::vector<std::string>& log;
+        void parentHierarchyChanged() override
+        {
+            log.push_back (getName().toStdString() + " in " + (getParentComponent() != nullptr ? getParentComponent()->getName().toStdString() : std::string ("none")));
+        }
+    };
+    struct OwnTold : kf::ui::View
+    {
+        OwnTold (const char* n, std::vector<std::string>& l) : name (n), log (l) {}
+        std::string name;
+        std::vector<std::string>& log;
+        void parentHierarchyChanged() override
+        {
+            log.push_back (name + " in " + (parent() != nullptr ? static_cast<OwnTold*> (parent())->name : std::string ("none")));
+        }
+    };
+    std::vector<std::string> theirs, mine;
+    {
+        JuceTold p ("p", theirs), a ("a", theirs), b ("b", theirs), c ("c", theirs), d ("d", theirs);
+        a.addChildComponent (b);
+        b.addChildComponent (c);
+        b.addChildComponent (d);
+        p.addChildComponent (a);
+        a.removeChildComponent (&b);
+        p.addChildComponent (b);
+        a.addChildComponent (c);   // from b to a
+        p.addChildComponent (b);   // already there
+        b.setAlwaysOnTop (true);   // brought to the front
+        p.addChildComponent (d);   // from b, goes behind b
+        a.setAlwaysOnTop (true);
+        p.removeChildComponent (&a);
+        p.removeChildComponent (&b);
+        p.removeChildComponent (&d);
+        a.removeChildComponent (&c);
+    }
+    {
+        OwnTold p ("p", mine), a ("a", mine), b ("b", mine), c ("c", mine), d ("d", mine);
+        a.add (b);
+        b.add (c);
+        b.add (d);
+        p.add (a);
+        a.remove (b);
+        p.add (b);
+        a.add (c);
+        p.add (b);
+        b.setAlwaysOnTop (true);
+        p.add (d);
+        a.setAlwaysOnTop (true);
+        p.remove (a);
+        p.remove (b);
+        p.remove (d);
+        a.remove (c);
+    }
+    same (mine, theirs, "told");
+    CHECK (theirs.size() > 8);
+}

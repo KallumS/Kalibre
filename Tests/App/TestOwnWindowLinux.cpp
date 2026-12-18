@@ -434,4 +434,55 @@ TEST ("ui (0197, layer 7): a window of Kalibre's own on Linux can be kept in fro
     CHECK (above (inFront.xWindow()));
 }
 
+
+TEST ("stage 6 (0199, layer 7, piece 6): a bare window of Kalibre's own on Linux is JUCE's window with no flags: the same type, not in the taskbar, no frame (a plug-in apart's window)")
+{
+    std::vector<std::string> log;
+    Logged root ("root", log);
+    kf::ui::LinuxWindow::Options o;
+    o.frame = { 200, 200, 320, 160 };
+    o.bare = true;
+    kf::ui::LinuxWindow bare (root, o);   // never shown
+    if (! bare.isConnected())
+    {
+        std::printf ("    no X server (DISPLAY unset): not tried\n");
+        return;
+    }
+    struct Plain : juce::Component {} juceOne;
+    juceOne.setBounds (200, 200, 320, 160);
+    juceOne.addToDesktop (0);   // as the helper's window was
+    auto* d = (Display*) bare.xDisplay();
+    auto property = [d] (unsigned long w, const char* name)
+    {
+        std::vector<long> out;
+        const Atom a = XInternAtom (d, name, True);
+        if (a == None) return out;
+        Atom actual = 0;
+        int format = 0;
+        unsigned long count = 0, left = 0;
+        unsigned char* data = nullptr;
+        XGetWindowProperty (d, (::Window) w, a, 0, 16, False, AnyPropertyType, &actual, &format, &count, &left, &data);
+        for (unsigned long i = 0; data != nullptr && i < count; ++i) out.push_back (((long*) data)[i]);
+        if (data != nullptr) XFree (data);
+        return out;
+    };
+    const auto theirs = juceOne.getPeer() != nullptr ? (unsigned long) (uintptr_t) juceOne.getPeer()->getNativeHandle() : 0ul;
+    CHECK (theirs != 0);
+    for (const char* name : { "_NET_WM_WINDOW_TYPE", "_NET_WM_STATE" })
+    {
+        const auto a = property (bare.xWindow(), name), b = property (theirs, name);
+        CHECK_EQ (a.size(), b.size());
+        for (size_t i = 0; i < std::min (a.size(), b.size()); ++i) CHECK_EQ (a[i], b[i]);
+    }
+    // Motif's hints: no decorations, as JUCE's (it writes the first four of the five).
+    const auto mine = property (bare.xWindow(), "_MOTIF_WM_HINTS"), juces = property (theirs, "_MOTIF_WM_HINTS");
+    CHECK (mine.size() >= 3 && juces.size() >= 3);
+    if (mine.size() >= 3 && juces.size() >= 3)
+    {
+        CHECK_EQ (mine[0], juces[0]);
+        CHECK_EQ (mine[2], juces[2]);
+    }
+    juceOne.removeFromDesktop();
+}
+
 #endif

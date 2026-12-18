@@ -24,6 +24,7 @@
 #include "JsfxDevice.h"
 #include "LuaTool/LuaTool.h"
 #include "PluginClip.h"
+#include "Window.h"
 #include "PluginWindow.h"
 #include "PluginPictures.h"
 
@@ -87,8 +88,9 @@ public:
 
 //==============================================================================
 // Kalibre's own view (0197 layer 2): its buttons its own children; the device's
-// window (a view of Kalibre's own since 0199 layer 7, piece 6) shown in JUCE's part
-// (a PluginClip in a uikf::Foreign, carrying it) until piece 6's step 5.
+// window (a view of Kalibre's own since 0199 layer 7, piece 6) in its clip, a view
+// that cuts it, shrunk by a transform; a plug-in's own window in it is cut and
+// shrunk by Kalibre's window (kf::ui::Hosted::cutTo), as JUCE's PluginClip did (0058).
 class RackPanel : public kf::ui::View, public kf::ui::DropTarget, private kf::ui::View::Watcher
 {
 public:
@@ -127,15 +129,16 @@ public:
         match.onClick = [this] { c.apply ("Match Loudness", [this] (Project& p) { if (auto* d = p.device (id)) d->matchLoudness = ! d->matchLoudness; }); };
         window.onClick = [this] { if (rack.isFloating (id)) rack.dock (id); else rack.float_ (id); };
         menu.onClick = [this] { showMenu(); };
-        clipPart.setVisible (false);
-        kf::ui::View::add (clipPart);
-        clip.setContent (&holder);
-        // Put in a window (or taken out): its plug-in's window opens now if it waited.
-        clip.onHierarchyChanged = [this] { if (! editor) update(); };
+        clip.setVisible (false);
+        clip.setInterceptsMouseClicks (false, true);
+        kf::ui::View::add (clip);
         update();
     }
 
-    ~RackPanel() override { clip.onHierarchyChanged = nullptr; dropEditor(); }
+    ~RackPanel() override { dropEditor(); }
+
+    // Put in a window (or taken out): its plug-in's window opens now if it waited.
+    void parentHierarchyChanged() override { if (! editor) update(); }
 
     // Where it is, as JUCE's rectangles, for the layout code that works in them.
     int getX() const { return (int) bounds().x; }
@@ -151,8 +154,9 @@ public:
     kf::ui::DropTarget* editorTarget() const { return editor ? dynamic_cast<kf::ui::DropTarget*> (editor.get()) : nullptr; }
     kf::ui::DragItem forEditor (const kf::ui::DragItem& d) const
     {
-        const auto inClip = kf::draw::Point (d.at.x - clipPart.bounds().x, d.at.y - clipPart.bounds().y);
-        const auto at = clip.toContent (uikf::toJuce (inClip)).roundToInt();   // as JUCE's drop was, in whole points
+        const auto inClip = kf::draw::Point (d.at.x - clip.bounds().x, d.at.y - clip.bounds().y);
+        const auto p = editor->getTransform().undo (inClip);
+        const kf::draw::IntPoint at (kf::roundToInt (p.x), kf::roundToInt (p.y));   // as JUCE's drop was, in whole points
         auto item = d;
         item.at = { (float) at.x, (float) at.y };
         return item;
@@ -169,6 +173,13 @@ public:
 
     Device* device() { return c.project.device (id); }
 
+    bool inAWindow() const
+    {
+        if (kf::ui::Window::holding (*this) != nullptr) return true;
+        auto* carrier = uikf::componentOf (*this);
+        return carrier != nullptr && carrier->getPeer() != nullptr;
+    }
+
     void dropEditor()
     {
         if (editor)
@@ -176,7 +187,7 @@ public:
             editor->removeWatcher (this);
             editor->closing();   // the plug-in told while its window's still in the rack (0186)
         }
-        carrier.reset();
+        if (editor) clip.remove (*editor);
         editor.reset();
         editorFor = nullptr;
         natural = {};
@@ -235,8 +246,9 @@ public:
         // Not opened until the panel is in the window: on the Mac a plug-in given a
         // view with no window to measure set it to an impossible size, and AppKit
         // stopped Kalibre (HeartCore, a new panel opening its plug-in in its constructor).
-        // The clip, JUCE's part, says where the panel is: in a window (its peer), or at least in the rack's.
-        if (clip.getPeer() == nullptr && (DeviceRack::pluginsNeedAWindow || clip.getParentComponent() == nullptr)) return;
+        // In a window (Kalibre's own, or JUCE's carrying it), or at least in the rack's (told
+        // by parentHierarchyChanged when that changes).
+        if (! inAWindow() && (DeviceRack::pluginsNeedAWindow || parent() == nullptr)) return;
         if (! editor || editorFor != inst)
         {
             dropEditor();
@@ -244,8 +256,7 @@ public:
             editor.reset (editors::open (*inst));
             natural = editor->getBounds().withZeroOrigin();   // the device's window says
             fittedBox = {};
-            carrier = uikf::carrierFor (*editor);   // JUCE's drags reach a panel that takes them
-            holder.addAndMakeVisible (*carrier);
+            clip.add (*editor);   // shrunk and cut by the clip, a plug-in's own window too (0199 layer 7, piece 6)
             editor->addWatcher (this);
             rack.relayout();
         }
@@ -354,7 +365,7 @@ public:
         fitted = { size, kf::smallest (1.0f, (float) box.getWidth() / (float) size.getWidth(), (float) box.getHeight() / (float) size.getHeight()) };
        #if KF_LINUX
         // On Linux a plug-in's own window is an X window, which nothing can scale (0139):
-        // shown at its size, the part that fits (PluginClipLinux cuts it to the panel).
+        // shown at its size, the part that fits (its window cuts it to the panel, an X shape).
         // Asking a VST3 to draw smaller, as on Windows, sent one shrinking towards nothing.
         if (! ours) fitted.scale = 1.0f;
        #endif
@@ -363,18 +374,19 @@ public:
     }
 
     // Where the plug-in's window is drawn: centred in the panel, and only the
-    // part inside the rack's view (on the Mac nothing else would hide the rest).
+    // part inside the rack's view. The clip cuts it there, a plug-in's own
+    // window too (its window cuts and shrinks that, kf::ui::Hosted::cutTo); a
+    // plug-in apart's helper is told the same (0192, layer 3).
     void placeEditor()
     {
-        if (! editor || natural.isEmpty()) { clipPart.setVisible (false); return; }
+        if (! editor || natural.isEmpty()) { clip.setVisible (false); return; }
         const kf::draw::IntPoint at (body.getX() + (body.getWidth() - fitted.shownWidth()) / 2,
                              body.getY() + (body.getHeight() - fitted.shownHeight()) / 2);
         const auto shown = body.getIntersection (rack.shownArea (*this));
-        clipPart.setVisible (! shown.isEmpty());
-        uikf::place (clipPart, shown);
-        clip.setContentPlacement (uikf::toJuce (at - shown.getPosition()), fitted.scale);
-        // A plug-in apart (0192, layer 3): its helper shows it over the clip, placed and shrunk the same.
-        if (auto* apart = dynamic_cast<PluginApartEditor*> (editor.get())) apart->showIn (&clip, uikf::toJuce (at - shown.getPosition()), fitted.scale);
+        clip.setVisible (! shown.isEmpty());
+        uikf::place (clip, shown);
+        const auto off = at - shown.getPosition();
+        editor->setTransform (kf::draw::Transform::scaled (fitted.scale).translated ((float) off.x, (float) off.y));
     }
 
     void paint (kf::draw::Canvas& canvas) override
@@ -448,9 +460,8 @@ public:
         presets.setBounds (header.removeFromRight (presets.idealWidth (theme::smallControl)));
 
         body = getLocalBounds().withTrimmedTop (theme::px (30)).reduced (2);
-        if (! editor || natural.isEmpty()) { clipPart.setVisible (false); return; }
-        const auto f = fitInto (boxFor (getHeight()));
-        holder.setSize (f.editor.getWidth(), f.editor.getHeight());
+        if (! editor || natural.isEmpty()) { clip.setVisible (false); return; }
+        fitInto (boxFor (getHeight()));
         placeEditor();
         repaint();
         // A plug-in that took another size than expected needs another width.
@@ -582,11 +593,8 @@ public:
     theme::HouseButton match { "Match", "Match Loudness: keep what comes out as loud as what goes in, by short-term loudness (LUFS-S, K-weighted).", true };
     uikf::JuceChildren jucePart { *this };
     DeviceRack& rack;
-    Component holder;   // the plug-in's window, at (0, 0); before the clip, which shows it
-    PluginClip clip;
-    uikf::Foreign clipPart { clip };   // the clip in the panel: placed and shown as a view
+    kf::ui::View clip;   // the part of the panel the device's window shows in; the window in it, shrunk
     editors::Owned editor;
-    std::unique_ptr<uikf::JuceView> carrier;   // the device's window in the holder, until step 5
     DeviceInstance* editorFor = nullptr;   // the device whose window it shows
     kf::draw::IntRect natural;   // the size the plug-in's window asks for
     kf::draw::IntRect body;      // where it's shown, under the header
@@ -1379,7 +1387,14 @@ bool DeviceRack::nameFits (Id device) const
 bool DeviceRack::onScreen (Id device) const
 {
     for (auto* p : panels)
-        if (p->id == device) return p->editor != nullptr && p->clip.contentOnScreen();
+        if (p->id == device)
+        {
+            // Its clip is hidden when it's scrolled out of the rack's view (placeEditor).
+            if (p->editor == nullptr || ! p->editor->isShowing()) return false;
+            if (auto* carrier = uikf::componentOf (*p->editor)) return carrier->isShowing();   // carried by JUCE (tests)
+            auto* w = kf::ui::Window::holding (*p->editor);
+            return w != nullptr && ! w->shownOf (*p->editor).part.empty();
+        }
     return false;
 }
 

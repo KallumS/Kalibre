@@ -787,6 +787,15 @@ Modifiers modsOf (NSEvent* ev, bool withButtons)
 - (BOOL) canBecomeMainWindow { return NO; }
 @end
 
+// A bare window (Options::bare): a panel that takes the keys but never makes its app active.
+@interface KalibreOwnBarePanel : NSPanel
+@end
+
+@implementation KalibreOwnBarePanel
+- (BOOL) canBecomeKeyWindow { return YES; }
+- (BOOL) canBecomeMainWindow { return NO; }
+@end
+
 @implementation KalibreOwnWindowDelegate
 
 - (BOOL) windowShouldClose: (NSWindow*) sender
@@ -810,8 +819,10 @@ MacWindow::MacWindow (View& content, Options o) : own (content), native (std::ma
     if (o.minimisable) style |= NSWindowStyleMaskMiniaturizable;
     if (o.resizable) style |= NSWindowStyleMaskResizable;
     if (! o.titled || o.popup) style = NSWindowStyleMaskBorderless;
+    if (o.bare) style = NSWindowStyleMaskBorderless | NSWindowStyleMaskNonactivatingPanel;
     const NSRect frame = NSMakeRect (o.frame.x, mainScreenHeight() - o.frame.y - o.frame.h, o.frame.w, o.frame.h);
-    native->window = o.popup && o.takesKeys ? [[KalibreOwnPopupWindow alloc] initWithContentRect: frame styleMask: style backing: NSBackingStoreBuffered defer: NO]
+    native->window = o.bare ? [[KalibreOwnBarePanel alloc] initWithContentRect: frame styleMask: style backing: NSBackingStoreBuffered defer: NO]
+                   : o.popup && o.takesKeys ? [[KalibreOwnPopupWindow alloc] initWithContentRect: frame styleMask: style backing: NSBackingStoreBuffered defer: NO]
                              : [[KalibreOwnNSWindow alloc] initWithContentRect: frame styleMask: style backing: NSBackingStoreBuffered defer: NO];
     [native->window setReleasedWhenClosed: NO];
     [native->window setTitle: [NSString stringWithUTF8String: o.title.toRawUTF8()]];
@@ -825,6 +836,22 @@ MacWindow::MacWindow (View& content, Options o) : own (content), native (std::ma
         [native->window setLevel: NSPopUpMenuWindowLevel];
         [native->window setHasShadow: YES];
         [native->window setExcludedFromWindowsMenu: YES];
+    }
+    if (o.bare)
+    {
+        // As the helper's panel was (0192 layer 3): see-through, no shadow, at the usual level,
+        // wherever the other window is (another Space, full screen).
+        auto* panel = (NSPanel*) native->window;
+        [panel setHidesOnDeactivate: NO];
+        [panel setFloatingPanel: NO];
+        [panel setBecomesKeyOnlyIfNeeded: NO];
+        [panel setHasShadow: NO];
+        [panel setOpaque: NO];
+        [panel setBackgroundColor: [NSColor clearColor]];
+        [panel setLevel: NSNormalWindowLevel];
+        [panel setExcludedFromWindowsMenu: YES];
+        [panel setCollectionBehavior: NSWindowCollectionBehaviorCanJoinAllSpaces | NSWindowCollectionBehaviorFullScreenAuxiliary
+                                      | NSWindowCollectionBehaviorIgnoresCycle];
     }
     if (o.smallest.x > 0 || o.smallest.y > 0) [native->window setContentMinSize: NSMakeSize (o.smallest.x, o.smallest.y)];
     native->view = [[KalibreOwnView alloc] initWithFrame: NSMakeRect (0, 0, o.frame.w, o.frame.h)];

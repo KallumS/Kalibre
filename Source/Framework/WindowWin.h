@@ -42,6 +42,10 @@ public:
         // A pop-up that never takes the keys, nor the app's focus when clicked (a menu's
         // window, JUCE's windowIgnoresKeyPresses): the keys stay with the window they're in.
         bool takesKeys = true;
+        // Bare: no frame, title, shadow or place in the taskbar, not over the others, taking
+        // the keys; a window that sits over a place in another program's (JUCE's addToDesktop
+        // with no flags: a plug-in apart's window, 0192 layer 3; 0199 layer 7, piece 6).
+        bool bare = false;
     };
     WindowsWindow (View& content, Options);
     ~WindowsWindow() override;

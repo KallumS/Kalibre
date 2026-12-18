@@ -13,6 +13,7 @@
 #if KF_HAS_OWN_WINDOW_LINUX
  #include <X11/Xlib.h>
  #include <X11/Xutil.h>
+ #include <X11/extensions/shape.h>
 #endif
 
 namespace kf::ui
@@ -44,6 +45,31 @@ struct NativeChild::Native
     ::Window window = 0;
     ::Window parent = 0;
     float scale = 0;
+    draw::Rect at, part;   // where it is and the part that shows, as last told
+    bool partTold = false;
+    bool cutNow = false;   // a shape given
+
+    // Only the part that shows (0199 layer 7, piece 6, as the rack's PluginClip
+    // did, 0139): X's SHAPE extension, in the window's own pixels.
+    void cut (Display* d, float s)
+    {
+        if (window == 0) return;
+        int event = 0, error = 0;
+        if (! XShapeQueryExtension (d, &event, &error)) return;
+        const auto whole = ! partTold || (part.x <= at.x && part.y <= at.y && part.right() >= at.right() && part.bottom() >= at.bottom());
+        if (whole)
+        {
+            if (cutNow) XShapeCombineMask (d, window, ShapeBounding, 0, 0, None, ShapeSet);
+            cutNow = false;
+            return;
+        }
+        const int x = (int) std::lround (at.x * s), y = (int) std::lround (at.y * s);
+        const int l = (int) std::lround (part.x * s) - x, t = (int) std::lround (part.y * s) - y;
+        const int r = (int) std::lround (part.right() * s) - x, b = (int) std::lround (part.bottom() * s) - y;
+        XRectangle rect { (short) l, (short) t, (unsigned short) std::max (0, r - l), (unsigned short) std::max (0, b - t) };
+        XShapeCombineRectangles (d, window, ShapeBounding, 0, 0, &rect, rect.width > 0 && rect.height > 0 ? 1 : 0, ShapeSet, Unsorted);
+        cutNow = true;
+    }
 };
 
 NativeChild::NativeChild() : native (std::make_unique<Native>()) {}
@@ -66,11 +92,25 @@ bool NativeChild::inWindow() const { return native->window != 0 && native->paren
 void NativeChild::setPixelsPerPoint (float s) { native->scale = s; }
 float NativeChild::pixelsPerPoint() const { return native->scale > 0 ? native->scale : systemScale (display()); }
 
+void NativeChild::cutTo (draw::Rect shown, float)
+{
+    native->part = shown;
+    native->partTold = true;
+    if (auto* d = display(); d != nullptr && native->window != 0)
+    {
+        auto* before = XSetErrorHandler (quiet);
+        native->cut (d, pixelsPerPoint());
+        XSync (d, False);
+        XSetErrorHandler (before);
+    }
+}
+
 void NativeChild::hostIn (void* parentHandle, draw::Rect r, bool showing)
 {
     auto* d = display();
     if (d == nullptr) return;
     auto& n = *native;
+    n.at = r;
     const auto p = (::Window) (uintptr_t) parentHandle;
     auto* before = XSetErrorHandler (quiet);
     if (p == 0)
@@ -104,6 +144,7 @@ void NativeChild::hostIn (void* parentHandle, draw::Rect r, bool showing)
     if (n.window != 0)
     {
         XMoveResizeWindow (d, n.window, x, y, (unsigned) w, (unsigned) h);
+        n.cut (d, s);
         if (showing) { XMapRaised (d, n.window); }
         else XUnmapWindow (d, n.window);
     }
@@ -121,6 +162,7 @@ bool NativeChild::inWindow() const { return false; }
 void NativeChild::setPixelsPerPoint (float) {}
 float NativeChild::pixelsPerPoint() const { return 1; }
 void NativeChild::hostIn (void*, draw::Rect, bool) {}
+void NativeChild::cutTo (draw::Rect, float) {}
 #endif
 
 } // namespace kf::ui

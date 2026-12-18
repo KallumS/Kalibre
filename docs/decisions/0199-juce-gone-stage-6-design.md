@@ -1275,6 +1275,35 @@ switch, as the window's and the audio files' do.
   view's very edge found its parent. Run: every allowed app test, each
   alone (728): all pass but the four known on this Mac (the patches kept,
   the two plug-in scans, the rack's step aside); core 473.
+- Piece 6, step 5b (18 December): a native child cut and shrunk by what
+  holds it. The window tells a hosted view the part of it that shows and
+  how much it's shrunk (`Hosted::cutTo`, `Window::shownOf`: every view
+  holding it cuts it, every transform over it shrinks it), and
+  `kf::ui::NativeChild` cuts itself: on the Mac a clipping view whose
+  bounds are scaled around the view the plug-in is in (so the plug-in's
+  view is drawn smaller and clicked at its own points, never resized, as
+  `PluginClipMac` did); on Windows a window region; on Linux an X shape.
+  Every view is told JUCE's `parentHierarchyChanged` (when JUCE tells it,
+  kept on top included). The rack's panel holds the device's window in a
+  view of its own, shrunk by a transform: no JUCE clip, no carrier; it
+  opens the window once it's in one, told by that. A plug-in apart's
+  helper is told the part and scale from the same (`showIn` with a JUCE
+  part is the tests' until 5d). Questions hide the devices' windows in
+  Kalibre's views. Tests: the hook against JUCE's (failed first), what's
+  told on every system, the Mac's cut with a red stand-in (broken on
+  purpose twice); four tests moved off JUCE's clip. A view carried by JUCE
+  (the tests' racks) is told its parents changed when JUCE puts its
+  carrier on the desktop or in a part, as JUCE's clip was. Run: every allowed app test, each alone (730): the tests' racks fixed as above; then the failed ones, the piece 6 tests and the apart window's, each alone: all pass but the four known on this Mac (the patches kept, the two plug-in scans, the rack's step aside); core 473.
+- Piece 6, step 5c (18 December): a plug-in apart's window on Kalibre's
+  own. The helper's window is a bare window of Kalibre's own
+  (`Options::bare` on each system: JUCE's peer with no flags on Windows
+  and Linux, held to its styles and X properties by tests; on the Mac the
+  non-activating panel the helper made itself, now made by `MacWindow`),
+  holding the device's panel straight, shrunk by a transform and cut by
+  the window as in the rack; keys passed back as Kalibre's own keys; the
+  helper's `shown()` (a JUCE part) now `panelShown()`. The tests' JUCE
+  editor is held as JUCE's part (`uikf::Foreign`), placed but not shrunk,
+  until piece 8. The Mac's bare window and the helper's window ("plug-ins apart: its own window…", Kalibre Synth apart, shown, followed, cut and shrunk) pass here; Windows' and Linux's go to CI.
 - Build 897's rerun (16 December): the Mac's buffer sizes were the same
   both ways this time (the extra lines said Kalibre reads 16 to 4096 where
   the device says 15 to 4096, as JUCE); the no-denormals test was already

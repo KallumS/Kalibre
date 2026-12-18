@@ -440,6 +440,12 @@ public:
     virtual void paintOver (draw::Canvas&) {}
     virtual void resized() {}
     virtual void visibilityChanged() {}
+    // It, or a view holding it, was added to a parent or taken out (JUCE's
+    // parentHierarchyChanged, told to it and then to each it holds, the last first),
+    // or its window was made: what waits to be in a window can look now
+    // (kf::ui::Window::holding). Told once when it's kept on top or not, as JUCE's
+    // setAlwaysOnTop tells it (brought to the front isn't told apart).
+    virtual void parentHierarchyChanged() {}
     // A child moved or was resized (JUCE's childBoundsChanged): a scroll view's content.
     virtual void childBoundsChanged (View&) {}
     // The colours changed (another theme): what keeps a colour of its own takes the new one.
@@ -508,6 +514,13 @@ private:
     draw::Rect box;
     draw::Transform turned;
     bool visible = true, opaque = false, wantsKeys = false, mouseSelf = true, mouseChildren = true, card = false, onTop = false;
+    bool reordering = false;   // brought to the front: taken out and put back, not told
+    friend class Window;
+public:
+    // Tells it and each it holds that its parents changed (parentHierarchyChanged), for
+    // what carries a view (JUCE's carrier, put on the desktop or in a JUCE part) to say so.
+    void hierarchyChanged();
+private:
     std::vector<Watcher*> watchers;
     bool wheelPassed = false;
     bool enabled = true, clickKeys = true;
@@ -575,6 +588,11 @@ class Hosted : public View
 {
 public:
     virtual void hostIn (void* nativeParent, draw::Rect inWindow, bool showing) = 0;
+    // The part of it that shows, in the window's places (every view holding it cuts
+    // it, as it cuts what's drawn: the rack's edge), and how much it's shrunk (every
+    // transform over it): told before hostIn, whenever either changes (0199 layer 7,
+    // piece 6, as the rack's PluginClip did for a plug-in's window, 0058).
+    virtual void cutTo (draw::Rect shown, float scale) { (void) shown; (void) scale; }
 };
 
 // The modifier keys and mouse buttons held now (JUCE's

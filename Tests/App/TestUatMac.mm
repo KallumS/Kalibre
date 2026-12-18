@@ -90,17 +90,16 @@ TEST ("UAT 16 December: in Kalibre's own main window a plug-in's window in the r
         auto* editor = rack != nullptr ? rack->editorOf (dev) : nullptr;
         CHECK (editor != nullptr);
         if (editor == nullptr) { window.setVisible (false); LookAndFeel::setDefaultLookAndFeel (nullptr); return; }
-        // Its JUCE part: placed in the window where the panel shows it, and shown.
+        // Its window: in the panel, shown, and in the part of the window the panel shows
+        // (in the panel's clip, a view of Kalibre's own since 0199 layer 7, piece 6).
         if (auto* panel = rack->panelOf (dev))
-            for (auto* k : panel->children())
-                if (auto* f = dynamic_cast<uikf::Foreign*> (k); f != nullptr && dynamic_cast<PluginClip*> (&f->component) != nullptr)
-                {
-                    const auto a = own->areaOf (*f);
-                    CHECK (f->isVisible());
-                    CHECK (f->component.isVisible());
-                    CHECK_EQ (f->component.getWidth(), (int) a.w);
-                    CHECK_EQ (f->component.getHeight(), (int) a.h);
-                }
+        {
+            CHECK (editor->isShowing());
+            const auto s = own->shownOf (*editor);
+            const auto p = own->areaOf (*panel);
+            CHECK (! s.part.empty());
+            CHECK (s.part.x >= p.x && s.part.y >= p.y && s.part.right() <= p.right() && s.part.bottom() <= p.bottom());
+        }
         CHECK (rack->onScreen (dev));
 
         // A probe over the plug-in's window: is anything of it drawn?

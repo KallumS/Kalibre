@@ -10,6 +10,14 @@
 #include "PluginApart.h"
 #include "PluginClip.h"
 #include "PluginPictures.h"
+#include "UiJuce.h"
+#if KF_MAC
+ #include "WindowMac.h"
+#elif KF_WINDOWS
+ #include "WindowWin.h"
+#else
+ #include "WindowLinux.h"
+#endif
 
 
 namespace kal::apartwindow
@@ -169,8 +177,14 @@ private:
             wasFront = front;
             if (native != nullptr && isShowing() && system->onScreen() && onShownSpace (native) && ! stand.hasGone())
             {
-                now.onScreen = uikf::screenArea (*this).value_or (Rectangle<int>());
+                // The part that shows (the rack's clip cuts it) and how much it's shrunk, as
+                // the rack's JUCE clip said (0199 layer 7, piece 6).
+                const auto s = own->shownOf (*this);
+                const auto o = system->screenOrigin();
+                now.onScreen = Rectangle<float> (o.x + s.part.x, o.y + s.part.y, s.part.w, s.part.h).toNearestInt();
                 now.visible = ! now.onScreen.isEmpty();
+                now.offset = { kf::roundToInt (s.area.x - s.part.x), kf::roundToInt (s.area.y - s.part.y) };
+                now.scale = s.scale;
                 now.owner = ownerOf (native);
             }
             now.raise = raises;
@@ -235,12 +249,12 @@ private:
         {
             const auto k = win.keys[keysSeen % (uint32_t) wire::Window::maxKeys];
             ++keysSeen;
-            const KeyPress key (k.code, ModifierKeys (k.modifiers), (juce_wchar) k.character);
-            if (auto* own = ownWindow()) { own->key (uikf::toKf (key)); continue; }
+            const kf::ui::Key key (k.code, kf::ui::Modifiers (k.modifiers), (char32_t) k.character);   // Kalibre's, as the helper's window had it
+            if (auto* own = ownWindow()) { own->key (key); continue; }
             auto* a = shownArea();
             if (auto* top = a != nullptr ? a->getTopLevelComponent() : nullptr)
                 if (auto* peer = top->getPeer())
-                    peer->handleKeyPress (key);
+                    peer->handleKeyPress (uikf::toJuce (key));
         }
     }
 
@@ -271,18 +285,27 @@ DevicePanel* makeEditor (DeviceInstance& holder, PluginApart& p, wire::Window& w
 // The helper's side.
 namespace
 {
-// What the plug-in's window sits in. Keys it doesn't use come up to here, and go to Kalibre.
-class Overlay final : public Component
+#if KF_MAC
+using OwnSystemWindow = kf::ui::MacWindow;
+#elif KF_WINDOWS
+using OwnSystemWindow = kf::ui::WindowsWindow;
+#else
+using OwnSystemWindow = kf::ui::LinuxWindow;
+#endif
+
+// What the plug-in's window sits in, the helper's window's view of Kalibre's own (0199
+// layer 7, piece 6). Keys it doesn't use come up to here, and go to Kalibre.
+class Overlay final : public kf::ui::View
 {
 public:
-    explicit Overlay (wire::Window& w) : win (w) { setOpaque (false); }
-    bool keyPressed (const KeyPress& k) override
+    explicit Overlay (wire::Window& w) : win (w) { describe (kf::ui::Role::none, {}); }
+    bool keyPressed (const kf::ui::Key& k) override
     {
         const auto n = win.keysWritten.load (std::memory_order_relaxed);
         auto& slot = win.keys[n % (uint32_t) wire::Window::maxKeys];
-        slot.code = k.getKeyCode();
-        slot.modifiers = k.getModifiers().getRawFlags();
-        slot.character = (uint32_t) k.getTextCharacter();
+        slot.code = k.code();
+        slot.modifiers = k.modifiers().flags;
+        slot.character = (uint32_t) k.character();
         win.keysWritten.store (n + 1, std::memory_order_release);
         return true;
     }
@@ -299,10 +322,10 @@ public:
 
    #if ! KF_MAC
     // Off the Mac a wheel or trackpad the plug-in didn't use comes up to here (as in Kalibre's window).
-    void mouseWheelMove (const MouseEvent& e, const MouseWheelDetails& w) override
+    void mouseWheel (const kf::ui::Mouse& m, const kf::ui::Wheel& w) override
     {
         if (std::abs (w.deltaX) > std::abs (w.deltaY) && swiped (w.deltaX * 256.0f)) return;
-        Component::mouseWheelMove (e, w);
+        kf::ui::View::mouseWheel (m, w);
     }
    #endif
 
@@ -310,34 +333,44 @@ private:
     wire::Window& win;
 };
 
-class Shown final : public Host, private kf::Timer, private ComponentListener
+// The helper's window: bare (no frame, not in the taskbar, a panel on the Mac that
+// doesn't make the helper the active app), placed and owned as Kalibre says.
+OwnSystemWindow::Options bareWindow()
+{
+    OwnSystemWindow::Options o;
+    o.title = "Plug-in";
+    o.frame = { 0, 0, 16, 16 };
+    o.resizable = false;
+    o.closable = false;
+    o.bare = true;
+    return o;
+}
+
+class Shown final : public Host, private kf::Timer, private ComponentListener, private kf::ui::View::Watcher
 {
 public:
+    // A device's own panel, held straight in the window.
+    Shown (DeviceInstance& d, wire::Window& w) : win (w), overlay (w)
+    {
+        start();
+        // Opened once it has a window to measure (the Mac: HeartCore, DeviceRack.cpp).
+        panel.reset (editors::open (d));
+        shown = panel.get();
+        panel->setBounds (kf::draw::Rect { 0, 0, (float) panel->getWidth(), (float) panel->getHeight() });
+        panel->addWatcher (this);
+        opened();
+    }
+    // Another window (the tests' JUCE editor, until piece 8): JUCE's part in the window, not shrunk.
     Shown (std::function<juce::Component*()> opener, wire::Window& w) : win (w), overlay (w)
     {
-        overlay.addAndMakeVisible (clip);
-       #if KF_MAC
-        panel = makePanel();
-        overlay.addToDesktop (0, panelView (panel));
-        overlay.setVisible (true);
-        // Sideways swipes over the plug-in, seen here as Kalibre sees them over its own window.
-        swipes = watchNativeSwipes ([this] { return swipeAreaOf (overlay); }, [this] (float px) { return overlay.swiped (px); });
-       #else
-        overlay.addToDesktop (0);   // no frame, not on the taskbar; shown once Kalibre says where
-       #endif
-        // Opened once it has a window to measure (the Mac: HeartCore, DeviceRack.cpp).
-        editor.reset (opener());
-        holder.addAndMakeVisible (*editor);
-        holder.setSize (editor->getWidth(), editor->getHeight());
-        editor->addComponentListener (this);
-        clip.setContent (&holder);
-        clip.setContentPlacement ({}, 1.0f);
-        win.naturalWidth.store (editor->getWidth());
-        win.naturalHeight.store (editor->getHeight());
-        win.shownVisible.store (0);
-        win.open.store (1, std::memory_order_release);
-        seen = win.placed.load (std::memory_order_acquire) - 2;   // whatever Kalibre has written is read on the first tick
-        startTimerHz (60);
+        start();
+        other.reset (opener());
+        other->addComponentListener (this);
+        other->setVisible (true);
+        part = std::make_unique<uikf::Foreign> (*other);
+        shown = part.get();
+        shown->setBounds (kf::draw::Rect { 0, 0, (float) other->getWidth(), (float) other->getHeight() });
+        opened();
     }
 
     ~Shown() override
@@ -345,21 +378,24 @@ public:
         stopTimer();
         win.open.store (0, std::memory_order_release);
         win.shownVisible.store (0);
-        if (editor != nullptr) editor->removeComponentListener (this);
-        editor.reset();   // closed while it's still in its window, as VST3 asks (0186)
-        clip.setContent (nullptr);
-        overlay.removeFromDesktop();
-       #if KF_MAC
-        closePanel (panel);
-       #endif
+        if (auto* p = devicePanel()) p->removeWatcher (this);
+        if (other != nullptr) other->removeComponentListener (this);
+        // Closed while it's still in its window, as VST3 asks (0186).
+        if (part != nullptr) part->forget();
+        other.reset();
+        if (part != nullptr) overlay.remove (*part);
+        part.reset();
+        panel.reset();   // a panel takes itself out of the window as it goes
+        window.hide();
     }
 
     void writeOpened (kf::OutputStream& o) override
     {
-        o.writeInt (editor->getWidth());
-        o.writeInt (editor->getHeight());
-        o.writeBool (editors::isResizable (*editor));
-        const auto k = editors::limitsOf (*editor);
+        o.writeInt (width());
+        o.writeInt (height());
+        auto* p = devicePanel();
+        o.writeBool (p != nullptr ? p->isResizable() : editors::isResizable (*other));
+        const auto k = p != nullptr ? editors::limitsOf (*p) : editors::limitsOf (*other);
         o.writeBool (k.has_value());
         if (k)
         {
@@ -371,31 +407,37 @@ public:
         }
     }
 
-    void resize (int width, int height, kf::OutputStream& o) override
+    void resize (int w, int h, kf::OutputStream& o) override
     {
         applying = true;
-        kf::draw::IntRect want (0, 0, kf::largest (1, width), kf::largest (1, height));
-        editors::checkSize (*editor, want);
-        // A panel's size is its own (its carrier follows it); JUCE's editor's is the component's.
-        if (auto* p = editors::panelOf (editor.get())) p->setBounds (want.withZeroOrigin());
-        else editor->setBounds (0, 0, want.getWidth(), want.getHeight());
-        holder.setSize (editor->getWidth(), editor->getHeight());
+        kf::draw::IntRect want (0, 0, kf::largest (1, w), kf::largest (1, h));
+        if (auto* p = devicePanel())
+        {
+            editors::checkSize (*p, want);
+            p->setBounds (want.withZeroOrigin());
+        }
+        else
+        {
+            editors::checkSize (*other, want);
+            other->setBounds (0, 0, want.getWidth(), want.getHeight());
+            shown->setBounds (kf::draw::Rect { 0, 0, (float) other->getWidth(), (float) other->getHeight() });
+        }
         applying = false;
-        o.writeInt (editor->getWidth());
-        o.writeInt (editor->getHeight());
+        o.writeInt (width());
+        o.writeInt (height());
     }
 
     void scale (float s, kf::OutputStream& o) override
     {
         applying = true;
-        editors::setScaleFactor (*editor, s);
-        holder.setSize (editor->getWidth(), editor->getHeight());
+        if (auto* p = devicePanel()) p->setScaleFactor (s);
+        else editors::setScaleFactor (*other, s);
         applying = false;
-        o.writeInt (editor->getWidth());
-        o.writeInt (editor->getHeight());
+        o.writeInt (width());
+        o.writeInt (height());
     }
 
-    Component& shown() override { return *editor; }
+    DevicePanel* panelShown() override { return devicePanel(); }
 
     // What's on the screen in its window: the plug-in's view as shown, cut and shrunk.
     void picture (kf::OutputStream& o) override
@@ -406,14 +448,51 @@ public:
     }
 
 private:
+    void start()
+    {
+       #if KF_MAC
+        // Sideways swipes over the plug-in, seen here as Kalibre sees them over its own window.
+        swipes = watchNativeSwipes ([this]() -> std::optional<SwipeArea>
+                                    {
+                                        if (! window.isVisible()) return std::nullopt;
+                                        return SwipeArea { window.nativeParent(), { 0.0f, 0.0f, overlay.bounds().w, overlay.bounds().h } };
+                                    },
+                                    [this] (float px) { return overlay.swiped (px); });
+       #endif
+    }
+
+    void opened()
+    {
+        overlay.add (*shown);
+        win.naturalWidth.store (width());
+        win.naturalHeight.store (height());
+        win.shownVisible.store (0);
+        win.open.store (1, std::memory_order_release);
+        seen = win.placed.load (std::memory_order_acquire) - 2;   // whatever Kalibre has written is read on the first tick
+        startTimerHz (60);
+    }
+
+    DevicePanel* devicePanel() const { return panel.get(); }
+    int width() const { if (auto* p = devicePanel()) return p->getWidth(); return other != nullptr ? other->getWidth() : 0; }
+    int height() const { if (auto* p = devicePanel()) return p->getHeight(); return other != nullptr ? other->getHeight() : 0; }
+
+    // The plug-in resized itself: Kalibre's told its new size.
+    void sizeChanged()
+    {
+        if (applying) return;
+        win.naturalWidth.store (width());
+        win.naturalHeight.store (height());
+        win.resized.fetch_add (1, std::memory_order_release);
+    }
     void componentMovedOrResized (Component& c, bool, bool wasResized) override
     {
-        if (&c != editor.get() || ! wasResized) return;
-        holder.setSize (editor->getWidth(), editor->getHeight());
-        if (applying) return;
-        win.naturalWidth.store (editor->getWidth());
-        win.naturalHeight.store (editor->getHeight());
-        win.resized.fetch_add (1, std::memory_order_release);
+        if (&c != other.get() || ! wasResized) return;
+        shown->setBounds (kf::draw::Rect { 0, 0, (float) other->getWidth(), (float) other->getHeight() });
+        sizeChanged();
+    }
+    void viewMovedOrResized (kf::ui::View& v, bool, bool wasResized) override
+    {
+        if (&v == devicePanel() && wasResized) sizeChanged();
     }
 
     void timerCallback() override
@@ -445,25 +524,24 @@ private:
         raisedFor = raise;
         if (visible)
         {
-            clip.setBounds (0, 0, onScreen.getWidth(), onScreen.getHeight());
-            clip.setContentPlacement (offset, s > 0.01f ? s : 1.0f);
+            // The window is the part that shows; the plug-in's window in it placed and shrunk as in Kalibre.
+            overlay.setBounds (kf::draw::Rect { 0, 0, (float) onScreen.getWidth(), (float) onScreen.getHeight() });
+            window.window().setSize ((float) onScreen.getWidth(), (float) onScreen.getHeight());
+            shown->setTransform (kf::draw::Transform::scaled (s > 0.01f ? s : 1.0f).translated ((float) offset.x, (float) offset.y));
            #if KF_MAC
-            overlay.setBounds (0, 0, onScreen.getWidth(), onScreen.getHeight());
-            placePanel (panel, onScreen, owner, true, raising);
+            placePanel (window.nsWindow(), onScreen, owner, true, raising);
            #else
-            overlay.setBounds (onScreen);
-            if (owner != ownerNow)
-                if (auto* peer = overlay.getPeer()) setOwner (*peer, owner);
-            overlay.setVisible (true);
-            if (raising) overlay.toFront (false);
+            window.setFrame ({ (float) onScreen.getX(), (float) onScreen.getY(), (float) onScreen.getWidth(), (float) onScreen.getHeight() });
+            if (owner != ownerNow) setOwner (window.nativeParent(), owner);
+            if (raising || ! window.isVisible()) window.show (false);
            #endif
         }
         else
         {
            #if KF_MAC
-            placePanel (panel, onScreen, owner, false, false);
+            placePanel (window.nsWindow(), onScreen, owner, false, false);
            #else
-            overlay.setVisible (false);
+            window.hide();
            #endif
         }
         ownerNow = owner;
@@ -471,13 +549,12 @@ private:
 
     wire::Window& win;
     Overlay overlay;
+    OwnSystemWindow window { overlay, bareWindow() };   // after the view it shows
     std::shared_ptr<void> swipes;
-    PluginClip clip;
-    Component holder;
-    editors::AnyOwned editor;   // the device's panel, or JUCE's hosting's editor
-   #if KF_MAC
-    void* panel = nullptr;
-   #endif
+    editors::Owned panel;                     // the device's panel
+    editors::AnyOwned other;                  // or JUCE's hosting's editor (the tests')
+    std::unique_ptr<uikf::Foreign> part;      // its JUCE part
+    kf::ui::View* shown = nullptr;            // whichever
     bool applying = false;
     uint32_t seen = 0, raisedFor = 0;
     int64_t ownerNow = 0;
@@ -486,7 +563,7 @@ private:
 
 std::unique_ptr<Host> Host::open (DeviceInstance& d, wire::Window& w)
 {
-    return std::make_unique<Shown> ([&d] { return editors::carry (editors::open (d)); }, w);   // its own panel, carried for JUCE until step 5
+    return std::make_unique<Shown> (d, w);   // its own panel, held straight in the helper's window
 }
 std::unique_ptr<Host> Host::open (std::function<juce::Component*()> opener, wire::Window& w)
 {
@@ -514,19 +591,19 @@ namespace kal::apartwindow
 int64_t ownerOf (void* native) { return (int64_t) (intptr_t) native; }
 bool onShownSpace (void*) { return true; }
 
-void setOwner (juce::ComponentPeer& peer, int64_t owner)
+void setOwner (void* native, int64_t owner)
 {
    #if KF_WINDOWS
     // An owned window: always over its owner, hidden with it when it's minimised.
-    SetWindowLongPtrW ((HWND) peer.getNativeHandle(), GWLP_HWNDPARENT, (LONG_PTR) owner);
+    SetWindowLongPtrW ((HWND) native, GWLP_HWNDPARENT, (LONG_PTR) owner);
    #elif KF_LINUX
     static Display* display = XOpenDisplay (nullptr);
-    if (display == nullptr) return;
+    if (display == nullptr || native == nullptr) return;
     keepXErrorsQuiet();
-    XSetTransientForHint (display, (::Window) (uintptr_t) peer.getNativeHandle(), (::Window) owner);
+    XSetTransientForHint (display, (::Window) (uintptr_t) native, (::Window) owner);
     XFlush (display);
    #else
-    kf::ignoreUnused (peer, owner);
+    kf::ignoreUnused (native, owner);
    #endif
 }
 #endif

@@ -662,4 +662,31 @@ TEST ("ui (0197, layer 7): a window of Kalibre's own on Windows can be kept in f
     CHECK ((GetWindowLongPtrW ((HWND) inFront.hwnd(), GWL_EXSTYLE) & WS_EX_TOPMOST) != 0);
 }
 
+
+TEST ("stage 6 (0199, layer 7, piece 6): a bare window of Kalibre's own on Windows is JUCE's window with no flags: a popup with no frame, not in the taskbar, not over the others (a plug-in apart's window)")
+{
+    struct Plain : juce::Component {} juceOne;
+    juceOne.setBounds (200, 200, 320, 160);
+    juceOne.addToDesktop (0);   // as the helper's window was
+    std::vector<std::string> log;
+    Logged root ("root", log);
+    kf::ui::WindowsWindow::Options o;
+    o.frame = { 200, 200, 320, 160 };
+    o.bare = true;
+    kf::ui::WindowsWindow bare (root, o);   // never shown
+    auto* theirs = juceOne.getPeer() != nullptr ? (HWND) juceOne.getPeer()->getNativeHandle() : nullptr;
+    CHECK (theirs != nullptr && bare.hwnd() != nullptr);
+    if (theirs != nullptr && bare.hwnd() != nullptr)
+    {
+        const LONG_PTR styles = WS_POPUP | WS_CAPTION | WS_THICKFRAME | WS_SYSMENU | WS_MINIMIZEBOX | WS_MAXIMIZEBOX | WS_CHILD;
+        const LONG_PTR exStyles = WS_EX_TOOLWINDOW | WS_EX_APPWINDOW | WS_EX_TOPMOST | WS_EX_NOACTIVATE | WS_EX_DLGMODALFRAME;
+        CHECK_EQ ((long long) (GetWindowLongPtrW ((HWND) bare.hwnd(), GWL_STYLE) & styles),
+                  (long long) (GetWindowLongPtrW (theirs, GWL_STYLE) & styles));
+        CHECK_EQ ((long long) (GetWindowLongPtrW ((HWND) bare.hwnd(), GWL_EXSTYLE) & exStyles),
+                  (long long) (GetWindowLongPtrW (theirs, GWL_EXSTYLE) & exStyles));
+        CHECK ((GetWindowLongPtrW ((HWND) bare.hwnd(), GWL_EXSTYLE) & WS_EX_TOOLWINDOW) != 0);
+    }
+    juceOne.removeFromDesktop();
+}
+
 #endif

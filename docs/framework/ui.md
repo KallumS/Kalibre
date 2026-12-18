@@ -248,7 +248,20 @@ Layer 2 gives the views their own kind (`kf::ui`):
   one it has now (UAT 16 December). A Foreign follows its JUCE part's own
   `setBounds` and `setVisible` (a holder laying it out, as before), so the
   window puts it at the holder's place; its places within `hostIn` are the
-  window's and aren't followed.
+  window's and aren't followed. Before its place it's told the part of it
+  that shows and how much it's shrunk (`Hosted::cutTo`, 0199 layer 7,
+  piece 6), and again whenever either changes: every view holding it cuts
+  it, as each cuts what's drawn in it, and every transform over it shrinks
+  it (`Window::shownOf` says the same for any view: its area in the window,
+  the part showing, its scale). A plug-in's own window in the rack is cut at
+  the rack's edge and shrunk to fit this way, as JUCE's `PluginClip` did it
+  (0058).
+- A view is told when it, or a view holding it, is added to a parent or
+  taken out, or its window is made (`View::parentHierarchyChanged`, JUCE's:
+  told to it, then to each it holds, the last first; told once when it's
+  kept on top or not, as JUCE's `setAlwaysOnTop` tells it). What waits to
+  be in a window looks then (`Window::holding`): the rack's panel opens its
+  plug-in's window once it's in one.
 - The tip goes when the system says the pointer's not over the window
   (`WindowSystem::pointerHere`: another window above it, a Save panel, a
   Hosted view's native child), told it left or not, as JUCE's TooltipWindow
@@ -270,7 +283,15 @@ Layer 2 gives the views their own kind (`kf::ui`):
   unmapped), so the plug-in's window in it lives on. Deleted, it's taken
   out of its view first. Its pixels a point are the window's (Windows'
   DPI, Linux's as Kalibre's own window counts them), or told by whoever
-  holds it (`setPixelsPerPoint`: a JUCE peer's scale).
+  holds it (`setPixelsPerPoint`: a JUCE peer's scale). Cut and shrunk as
+  its window tells it (`cutTo`, 0199 layer 7, piece 6): on the Mac it sits
+  in a clipping view of its own (cutting its layer too) whose bounds are
+  scaled, so AppKit draws the plug-in's view smaller and hands it the mouse
+  in its own points, and the view the plug-in is in keeps its own size, never
+  resized by being shrunk (as JUCE's `PluginClip` did); on Windows a window
+  region; on Linux an X shape (X's SHAPE extension, `libxext-dev`). Neither
+  of those can scale another program's window: there the rack asks a VST3
+  to draw smaller, or shows it at its size (0129, 0139), as before.
 - `kf::ui::TextBox` (layer 5, `Source/Framework/TextBox.*`): a line to type
   into, JUCE's `TextEditor` line for line (and its `TextEditorKeyMapper`):
   the arrow keys, Home and End, with Shift to choose, by words with Option
@@ -466,7 +487,13 @@ Layer 2 gives the views their own kind (`kf::ui`):
   without taking the keys unless asked. Kept in front of the others when
   asked (`Options::inFront`, JUCE's `setAlwaysOnTop`: the floating level
   on the Mac, `WS_EX_TOPMOST` on Windows, `_NET_WM_STATE_ABOVE` on Linux;
-  layer 7, a plug-in's picture being taken). Its tip (`Window::setTipDelay`,
+  layer 7, a plug-in's picture being taken). Bare when asked
+  (`Options::bare`, 0199 layer 7, piece 6: a plug-in apart's helper's
+  window): no frame, title, shadow or place in the taskbar, not over the
+  others, taking the keys, as JUCE's peer with no flags (Windows: a popup
+  tool window; Linux: Motif's no-decorations hint, not in the taskbar,
+  JUCE's window type for it); on the Mac a non-activating panel,
+  see-through, on every Space, as the helper's own panel was. Its tip (`Window::setTipDelay`,
   `WindowSystem::showTip`): JUCE's `TooltipWindow`'s rules, looked at
   every 123 ms (shown once the pointer rests 600 ms, not where it was
   pressed, hidden by a press, the wheel or leaving; the next at once
@@ -783,6 +810,10 @@ they moved.
 | A question's keys: a button's own key, Escape with none, Return with one button, other keys passed on; drawn the same | app test "ui (0197, layer 6): a question's window of Kalibre's own answers Return, Escape and its buttons' keys as JUCE's AlertWindow did..." (each key sent to both) | `AlertWindow::keyPressed`, `drawAlertBox` | 9 keys answered the same; 0 pixels apart (fields), 32 of 162,900 (more words: a line breaks a pixel apart) |
 | A question's first box ready, its words chosen, typing replaces them and no key reaches the shortcuts (the UAT, 0133) | app test "ui (0197, layer 6): a question's window of Kalibre's own has its field ready..." | `ui::present` with JUCE's | passes |
 | A view's transform: what's under the pointer, points each way, areas, the part drawn again, a native child's place, what's told, the pixels | app test "stage 6 (0199, layer 7, piece 6): a view's transform is JUCE's…" (six transforms, a part in a part, by halves, three quarters and fractions) | `Component::setTransform` | the same; 25 of 60,000 pixels a shade apart at the edges, none further. Broken on purpose six ways (finding, drawing, drawing again, telling, the whole place in the parent, the cut) and seen to fail |
+| A view told its parents changed: added, taken out, moved to another parent, its parent added or taken out, kept on top, in the same order | app test "stage 6 (0199, layer 7, piece 6): a view is told its parents changed as JUCE's parentHierarchyChanged tells it…" | `Component::parentHierarchyChanged` | 22 tellings identical (it failed first: setAlwaysOnTop's telling) |
+| A native child in a view shrunk and cut: told the part that shows and its scale before its place, again when either changes, scrolled out told nothing shows | app test "stage 6 (0199, layer 7, piece 6): a native child in a view that's shrunk and cut is told the part of it that shows…" | JUCE's `PluginClip` (0058), what it cut and scaled | passes |
+| On the Mac, a plug-in's view in a view shrunk and cut: drawn shrunk, only where it shows, clicked there at its own point, never stretched; hidden with what holds it | app test "stage 6 (0199, layer 7, piece 6): a plug-in's view on the Mac in a view that's shrunk and cut…" (a red stand-in that stretches with what holds it) | JUCE's `PluginClipMac` (`KalibrePluginClipView`) | passes; broken on purpose (no cut, no clipping) and seen to fail |
+| A bare window: JUCE's with no flags on Windows (styles) and Linux (type, state, Motif's hints); the helper's own panel on the Mac | app tests "stage 6 (0199, layer 7, piece 6): a bare window of Kalibre's own on …" | JUCE's peer, side by side (the Mac's: the panel the helper made) | Windows and Linux checked by CI |
 | A button draws quickly | the same rig, 2,000 draws (Debug) | 29 µs | 31 µs |
 
 ## Measures
@@ -816,6 +847,15 @@ typed 0.078 ms, JUCE's 0.102 ms. With the question window Kalibre's own
 
 ## History
 
+- 18 December 2026 (0199 layer 7, piece 6, step 5b): a plug-in's own window
+  cut and shrunk by Kalibre's window (`Hosted::cutTo`, `Window::shownOf`;
+  `NativeChild` on each system: the Mac's clipping view with scaled bounds,
+  Windows' region, Linux's X shape), and JUCE's `parentHierarchyChanged`
+  for every view. The rack holds a device's window in a view of its own,
+  shrunk by a transform: no JUCE clip, no carrier; a plug-in apart's helper
+  is told the part that shows and its scale from the same. Questions hide
+  the devices' windows in Kalibre's own views. Found by the hook's test:
+  JUCE tells a view when it's kept on top or not.
 - 18 December 2026 (0199 layer 7, piece 6, step 5a): a view's transform
   (`View::setTransform`, `draw::Transform`: JUCE's `setTransform`, scaled
   and moved, as Kalibre uses it), for the rack to shrink a device's window

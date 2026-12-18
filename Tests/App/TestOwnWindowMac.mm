@@ -540,3 +540,32 @@ TEST ("ui (0197, layer 6): a window of Kalibre's own that has gone ignores the M
     (void) [view performKeyEquivalent: keyEvent (win, @"a", @"a", 0, NSEventModifierFlagCommand)];
     CHECK (log.empty());
 }
+
+TEST ("stage 6 (0199, layer 7, piece 6): a bare window of Kalibre's own on the Mac is the panel a plug-in apart's helper made: no frame or shadow, see-through, at the usual level, taking the keys but never making its app the active one, on every Space")
+{
+    std::vector<std::string> log;
+    Logged root ("root", log);
+    kf::ui::MacWindow::Options o;
+    o.frame = { 200, 200, 320, 160 };
+    o.bare = true;
+    kf::ui::MacWindow bare (root, o);   // never shown
+    auto* w = (__bridge NSWindow*) bare.nsWindow();
+    CHECK ([w isKindOfClass: [NSPanel class]]);
+    CHECK (([w styleMask] & NSWindowStyleMaskNonactivatingPanel) != 0);
+    CHECK (([w styleMask] & (NSWindowStyleMaskTitled | NSWindowStyleMaskResizable | NSWindowStyleMaskClosable)) == 0);
+    CHECK ([w canBecomeKeyWindow]);
+    CHECK (! [w canBecomeMainWindow]);
+    CHECK (! [w hasShadow]);
+    CHECK (! [w isOpaque]);
+    CHECK (! [w hidesOnDeactivate]);
+    CHECK ([w level] == NSNormalWindowLevel);
+    const auto all = NSWindowCollectionBehaviorCanJoinAllSpaces | NSWindowCollectionBehaviorFullScreenAuxiliary | NSWindowCollectionBehaviorIgnoresCycle;
+    CHECK (([w collectionBehavior] & all) == all);
+    // The usual window is none of that.
+    kf::ui::MacWindow::Options usualOptions;
+    usualOptions.frame = o.frame;
+    Logged other ("other", log);
+    kf::ui::MacWindow usual (other, usualOptions);
+    CHECK (! [(__bridge NSWindow*) usual.nsWindow() isKindOfClass: [NSPanel class]]);
+}
+

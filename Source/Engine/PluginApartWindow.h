@@ -55,19 +55,17 @@ public:
     virtual void resize (int width, int height, kf::OutputStream& answer) = 0; // the size it took
     virtual void scale (float, kf::OutputStream& answer) = 0;
     virtual void picture (kf::OutputStream& answer) = 0;                     // a PNG of it as shown
-    virtual juce::Component& shown() = 0;                        // the plug-in's own window
+    virtual DevicePanel* panelShown() = 0;                       // the device's panel it shows (none: the tests' JUCE editor)
 };
 
 // Each system's own (PluginApartWindowMac.mm on the Mac; PluginApartWindow.cpp elsewhere).
 int64_t ownerOf (void* nativeView);    // Kalibre's window (its native view's), as the helper names it
 bool onShownSpace (void* nativeView);  // the Mac: on the Space being shown (elsewhere, true)
 #if KF_MAC
-void* makePanel();
-void* panelView (void* panel);
-void placePanel (void* panel, juce::Rectangle<int> onScreen, int64_t above, bool visible, bool reorder);
-void closePanel (void* panel);
+// The helper's window (a bare kf::ui::MacWindow, a panel) placed just over Kalibre's.
+void placePanel (void* nsWindow, juce::Rectangle<int> onScreen, int64_t above, bool visible, bool reorder);
 #else
-void setOwner (juce::ComponentPeer&, int64_t owner);
+void setOwner (void* nativeWindow, int64_t owner);   // kept over Kalibre's window, hidden with it
 #endif
 } // namespace apartwindow
 } // namespace kal

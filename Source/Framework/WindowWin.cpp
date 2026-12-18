@@ -459,6 +459,12 @@ WindowsWindow::WindowsWindow (View& content, Options o) : own (content), native 
         native->exStyle = WS_EX_TOOLWINDOW | WS_EX_TOPMOST;
         if (! o.takesKeys) native->exStyle |= WS_EX_NOACTIVATE;
     }
+    if (o.bare)
+    {
+        // As JUCE's peer with no flags: a popup, no frame, a tool window (not in the taskbar).
+        native->style = WS_POPUP | WS_CLIPSIBLINGS | WS_CLIPCHILDREN;
+        native->exStyle = WS_EX_TOOLWINDOW;
+    }
     native->takesKeys = ! o.popup || o.takesKeys;
     const auto t = wide (o.title.toStdString());
     native->h = CreateWindowExW (native->exStyle, o.popup ? popupClass : windowClass, t.c_str(), native->style, CW_USEDEFAULT, CW_USEDEFAULT, 100, 100,

@@ -1427,6 +1427,20 @@ struct PluginsAside : public juce::ModalComponentManager::Callback
     std::unique_ptr<juce::ModalComponentManager::Callback> inner;
     std::vector<juce::Component::SafePointer<juce::Component>> hidden;
     std::vector<PluginWindow*> hiddenWindows;   // Kalibre's own (0197 layer 7): shown again if they're still there
+    // Devices' windows in the rack's views (0199 layer 7, piece 6): shown again if they're still there.
+    struct HiddenViews : kf::ui::View::Watcher
+    {
+        std::vector<kf::ui::View*> views;
+        ~HiddenViews() override { for (auto* v : views) v->removeWatcher (this); }
+        void add (kf::ui::View& v) { v.setVisible (false); v.addWatcher (this); views.push_back (&v); }
+        void viewMovedOrResized (kf::ui::View&, bool, bool) override {}
+        void viewBeingDeleted (kf::ui::View& v) override { views.erase (std::remove (views.begin(), views.end(), &v), views.end()); }
+        void showAgain()
+        {
+            for (auto* v : views) { v->removeWatcher (this); v->setVisible (true); }
+            views.clear();
+        }
+    } hiddenViews;
 
     void hideIn (juce::Component& c)
     {
@@ -1451,6 +1465,8 @@ struct PluginsAside : public juce::ModalComponentManager::Callback
         for (auto* child : v.children())
         {
             if (! child->isVisible()) continue;
+            // A device's window in the rack: its plug-in's own view is in it, cut by the rack (0058).
+            if (dynamic_cast<DevicePanel*> (child) != nullptr) { hiddenViews.add (*child); continue; }
             if (auto* f = dynamic_cast<uikf::Foreign*> (child))
             {
                 hideIn (f->component);
@@ -1489,6 +1505,7 @@ struct PluginsAside : public juce::ModalComponentManager::Callback
     void modalStateFinished (int result) override
     {
         for (auto& h : hidden) if (h) h->setVisible (true);
+        hiddenViews.showAgain();
         const auto& still = PluginWindow::all();
         for (auto* w : hiddenWindows)
             if (std::find (still.begin(), still.end(), w) != still.end()) w->setVisible (true);

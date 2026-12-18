@@ -154,17 +154,29 @@ built").
   shrunk, and Kalibre's window. Never a call: Kalibre's window never waits
   for a helper.
 - **The helper's side** reads that 60 times a second and moves its window
-  there. Inside, it uses the rack's own `PluginClip`, so the plug-in is
-  shrunk and cut exactly as it is in Kalibre (0058).
+  there. Its window is a bare window of Kalibre's own (`kf::ui::MacWindow`,
+  `WindowsWindow` or `LinuxWindow` with `Options::bare`, since 0199 layer 7,
+  piece 6), holding the device's panel straight, shrunk by a transform and
+  cut by the window as the rack's is (`View::setTransform`,
+  `Hosted::cutTo`), so the plug-in is shrunk and cut exactly as it is in
+  Kalibre (0058). (The tests' JUCE editor is held as JUCE's part,
+  `uikf::Foreign`, until piece 8: placed, not shrunk.)
   - **Mac:** an `NSPanel` that doesn't make the helper the active app when
     clicked (Kalibre's menus stay), but takes the plug-in's typing. It's
     kept just over Kalibre's window (`orderWindow:relativeTo:`), so
     Kalibre's other windows and other apps cover it as they cover
     Kalibre's. A click in Kalibre, or Kalibre coming forward, puts it back
     over. Hidden when Kalibre's window is minimised or on another Space.
-  - **Windows:** a window owned by Kalibre's: always over it, minimised
+  - **Windows:** a popup tool window (no frame, not in the taskbar, as
+    JUCE's with no flags) owned by Kalibre's: always over it, minimised
     with it.
-  - **Linux:** a window transient for Kalibre's.
+  - **Linux:** a window with no frame (Motif's hints), not in the taskbar,
+    of JUCE's type for it, transient for Kalibre's.
+- **Where Kalibre shows it**: in the rack the device's window is a view
+  in the panel's clip, shrunk by a transform; the stand-in's editor asks
+  Kalibre's window the part of it that shows and how much it's shrunk
+  (`Window::shownOf`) and writes those, as the rack's JUCE clip told it
+  before.
 - **Keys** the plug-in doesn't use go back to Kalibre's window: Space
   plays, as when the plug-in is in Kalibre.
 - **Sizes:** a plug-in resizing itself is told to Kalibre, which fits it
@@ -390,6 +402,13 @@ Speed (layer 5), above.
 
 ## History
 
+- 18 December 2026 (0199 layer 7, piece 6, steps 5b and 5c): Kalibre's
+  side tells the helper the part showing and the scale from Kalibre's own
+  window (`Window::shownOf`), the rack no longer a JUCE clip; the helper's
+  window a bare window of Kalibre's own on each system (`Options::bare`,
+  held to JUCE's peer's styles and X properties, and on the Mac to the
+  panel it made itself), the device's panel held straight in it, keys
+  passed back as Kalibre's own keys.
 - 11 December 2026: designed (0192); layer 1, the channel, made and
   tested. Layer 2, the helper and the stand-in, made; Kalibre Synth, a
   whole automated song and five test devices null against JUCE's way.

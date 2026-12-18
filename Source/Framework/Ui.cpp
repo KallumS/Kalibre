@@ -229,6 +229,15 @@ void View::add (View& child, int index)
         while (index > 0 && kids[(size_t) index - 1]->onTop) --index;
     kids.insert (kids.begin() + index, &child);
     if (carrier != nullptr) carrier->childAdded (child, index);
+    if (! child.reordering) child.hierarchyChanged();
+}
+
+// JUCE's internalHierarchyChanged: it, then each it holds, the last first.
+void View::hierarchyChanged()
+{
+    parentHierarchyChanged();
+    for (size_t i = kids.size(); i-- > 0;)
+        if (i < kids.size()) kids[i]->hierarchyChanged();
 }
 
 void View::setAlwaysOnTop (bool on)
@@ -239,9 +248,12 @@ void View::setAlwaysOnTop (bool on)
     if (on && up != nullptr && up->kids.back() != this)
     {
         auto* parentView = up;
+        reordering = true;
         parentView->remove (*this);
         parentView->add (*this);
+        reordering = false;
     }
+    hierarchyChanged();   // JUCE's setAlwaysOnTop tells it, once, either way
 }
 
 void View::remove (View& child)
@@ -251,6 +263,7 @@ void View::remove (View& child)
     kids.erase (it);
     child.up = nullptr;
     if (carrier != nullptr) carrier->childRemoved (child);
+    if (! child.reordering) child.hierarchyChanged();
 }
 
 void View::repaint() { repaint (localBounds()); }

@@ -1099,10 +1099,12 @@ TEST ("questions: plug-ins in the rack step aside too, though on the Mac they're
     rack.setBounds (0, 200, 1400, 400);
     c.apply ("Add", [t] (Project& p) { edit::addDevice (p, t, synthRef(), DeviceRole::Instrument); });
     MessageManager::getInstance()->runDispatchLoopUntil (50);
-    std::vector<PluginClip*> clips;
+    // The device's window in the rack (in its panel's clip, a view of Kalibre's own since
+    // 0199 layer 7, piece 6), carried here by JUCE.
+    std::vector<Component*> clips;
     std::function<void (Component&)> walk = [&] (Component& comp)
     {
-        if (auto* p = dynamic_cast<PluginClip*> (&comp)) clips.push_back (p);
+        if (editors::isDeviceWindow (&comp)) { clips.push_back (&comp); return; }
         for (auto* child : comp.getChildren()) walk (*child);
     };
     walk (host);
@@ -3242,12 +3244,12 @@ TEST ("rack (0197, layer 2): the rack, its panels and their buttons are Kalibre'
             CHECK (titles.count (want) == 1);
     }
 
-    // On screen, every JUCE part is a carrier of Kalibre's own views but the plug-ins' windows,
-    // each in its clip (PluginClip, until stage 6).
+    // On screen, every JUCE part is a carrier of Kalibre's own views, the plug-ins' windows
+    // too (each in its panel's clip, a view of Kalibre's own since 0199 layer 7, piece 6).
     int clips = 0, others = 0;
     std::function<void (Component&)> walk = [&] (Component& comp)
     {
-        if (dynamic_cast<PluginClip*> (&comp) != nullptr) { ++clips; return; }
+        if (editors::isDeviceWindow (&comp)) ++clips;
         if (dynamic_cast<uikf::JuceView*> (&comp) == nullptr)
         {
             ++others;

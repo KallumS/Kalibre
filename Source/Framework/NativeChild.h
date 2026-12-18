@@ -43,6 +43,12 @@ public:
     std::function<void()> onFirstPlaced;   // told the first time it's put in one
 
     void hostIn (void* nativeParent, draw::Rect inWindow, bool showing) override;
+    // Cut to what shows and shrunk, as the rack's PluginClip did (0058): on the Mac
+    // inside a clipping view whose bounds are scaled (AppKit draws the plug-in's view
+    // smaller and hands it the mouse in its own points, never resizing it); on
+    // Windows a window region, on Linux an X shape (what can't be scaled is shown at
+    // its size there, as before).
+    void cutTo (draw::Rect shown, float scale) override;
 
     // The system's pixels for each of the window's points: told by whoever
     // holds it, else the window's own (the Mac counts in points: 1).

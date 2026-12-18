@@ -11,6 +11,13 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
 
 ## 18 December 2026
 
+- A plug-in's own window in the rack is shrunk to fit and cut at the rack's
+  edge by Kalibre's own window now, not JUCE's clip: on the Mac drawn
+  smaller and clicked where it shows, as before; on Windows and Linux cut to
+  the part that shows. A plug-in kept apart is told the same, and its
+  helper's window is a window of Kalibre's own now, not JUCE's. Nothing
+  should look different.
+
 - Kalibre's own views can be drawn shrunk and moved, as JUCE's could (a
   view's transform), proved against JUCE's: for the rack to fit Kalibre's
   own devices without JUCE. And a point exactly half way across a view's

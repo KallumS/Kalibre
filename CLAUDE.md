@@ -156,8 +156,11 @@ done on 18 December, and step 4 (every device's window a
 view of Kalibre's own, `kal::DevicePanel`, its limits and corner
 `kf::ui::BoundsConstrainer` and `ResizableCorner`, and the list of a
 device's controls on Kalibre's own tree, `kf::ui::TreeView`, each proved
-against JUCE's), and step 5's first part (a view's transform,
-`View::setTransform`, proved against JUCE's);
+against JUCE's), and step 5's first three parts (a view's transform,
+`View::setTransform`, proved against JUCE's; a plug-in's own window cut
+and shrunk by Kalibre's window, `Hosted::cutTo`, the rack's clip a view
+of Kalibre's own; a plug-in apart's helper's window Kalibre's own,
+`Options::bare`);
 the session record's "Left, in order" says what's next.
 Build 890's Mac menu bar held only the Kalibre menu (fixed, ee5b3ca; a
 fixed app of 890's code is in `../Kalibre-890-menus`, removed once the
@@ -165,7 +168,9 @@ musician is on layer 6's CI build).
 This chat is backed up in
 `docs/sessions/2026-12-14-juce-gone-chat-history.md`, `-part-2.md` and
 `-part-3.md`, then layer 7's in `docs/sessions/2026-12-16-layer-7-chat-history.md`
-and `-part-2.md` (to 18 December, piece 5c's end).
+and `-part-2.md` (to 18 December, piece 5c's end), then piece 6's in
+`docs/sessions/2026-12-18-piece-6-chat-history.md` (to step 5c). The next
+session starts from [`docs/sessions/2026-12-18-step-5d-prompt.md`](docs/sessions/2026-12-18-step-5d-prompt.md).
 
 ## Working in it
 

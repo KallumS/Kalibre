@@ -519,6 +519,31 @@ LinuxWindow::LinuxWindow (View& content, Options o) : own (content), native (std
             const Atom above = XInternAtom (d, "_NET_WM_STATE_ABOVE", False);
             XChangeProperty (d, native->win, XInternAtom (d, "_NET_WM_STATE", False), XA_ATOM, 32, PropModeReplace, (const unsigned char*) &above, 1);
         }
+        if (o.bare)
+        {
+            // As JUCE's peer with no flags (setWindowType, then removeWindowDecorations):
+            // a combo's type where windows can be see-through (a compositing window manager
+            // and a 32-bit visual, as JUCE asks), else a normal one; not in the taskbar; no frame.
+            const std::string cm = "_NET_WM_CM_S" + std::to_string (screen);
+            XVisualInfo want {};
+            want.screen = screen;
+            want.depth = 32;
+            int found = 0;
+            XVisualInfo* deep = XGetVisualInfo (d, VisualScreenMask | VisualDepthMask, &want, &found);
+            if (deep != nullptr) XFree (deep);
+            const bool seeThrough = XGetSelectionOwner (d, XInternAtom (d, cm.c_str(), False)) != None && found > 0;
+            if (const Atom type = XInternAtom (d, seeThrough ? "_NET_WM_WINDOW_TYPE_COMBO" : "_NET_WM_WINDOW_TYPE_NORMAL", True); type != None)
+                XChangeProperty (d, native->win, XInternAtom (d, "_NET_WM_WINDOW_TYPE", False), XA_ATOM, 32, PropModeReplace, (const unsigned char*) &type, 1);
+            if (const Atom skip = XInternAtom (d, "_NET_WM_STATE_SKIP_TASKBAR", True); skip != None)
+                XChangeProperty (d, native->win, XInternAtom (d, "_NET_WM_STATE", False), XA_ATOM, 32, PropModeReplace, (const unsigned char*) &skip, 1);
+            if (const Atom motif = XInternAtom (d, "_MOTIF_WM_HINTS", True); motif != None)
+            {
+                const long hints[5] { 2 /* decorations */, 0, 0 /* none */, 0, 0 };
+                XChangeProperty (d, native->win, motif, motif, 32, PropModeReplace, (const unsigned char*) hints, 5);
+            }
+            if (const Atom kde = XInternAtom (d, "_KDE_NET_WM_WINDOW_TYPE_OVERRIDE", True); kde != None)
+                XChangeProperty (d, native->win, XInternAtom (d, "_NET_WM_WINDOW_TYPE", False), XA_ATOM, 32, PropModeReplace, (const unsigned char*) &kde, 1);
+        }
         const Atom xdndVersion = 5;   // files may be dragged in (XDND)
         XChangeProperty (d, native->win, conn.xdndAware, XA_ATOM, 32, PropModeReplace, (const unsigned char*) &xdndVersion, 1);
         XSizeHints* hints = XAllocSizeHints();

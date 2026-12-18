@@ -341,3 +341,58 @@ TEST ("stage 6 (0199, layer 7, piece 6): a view's transform is JUCE's: drawn, fo
     same (mine, theirs, "told");
     compare (s, "after the telling");
 }
+
+// A native child (a plug-in's own window) in a view that's shrunk and cut: its window
+// tells it the part of it that shows and how much it's shrunk, before where it is, and
+// again whenever either changes, on every system (0199 layer 7, piece 6, as the rack's
+// PluginClip cut and shrank a plug-in's window, 0058). The Mac's own cut is proved in
+// TestNativeCutMac.mm; Windows' region and Linux's X shape are made from what's told here.
+TEST ("stage 6 (0199, layer 7, piece 6): a native child in a view that's shrunk and cut is told the part of it that shows and how much it's shrunk, before its place, and again when either changes")
+{
+    struct Cut : kf::ui::Hosted
+    {
+        std::vector<std::string> told;
+        static std::string text (kf::draw::Rect r)
+        {
+            char b[80];
+            std::snprintf (b, sizeof (b), "%g,%g %gx%g", r.x, r.y, r.w, r.h);
+            return b;
+        }
+        void hostIn (void* p, kf::draw::Rect r, bool s) override { told.push_back ("at " + (p != nullptr ? text (r) : std::string ("none")) + (s ? "" : " hidden")); }
+        void cutTo (kf::draw::Rect shown, float scale) override { char b[24]; std::snprintf (b, sizeof (b), " x%g", scale); told.push_back ("cut " + text (shown) + b); }
+    };
+    kf::ui::View top, clip, panel;
+    Cut child;
+    top.add (clip);
+    clip.add (panel);
+    panel.add (child);
+    clip.setBounds ({ 50, 40, 200, 150 });
+    panel.setBounds ({ 0, 0, 300, 200 });
+    child.setBounds ({ 0, 0, 300, 200 });
+    kf::ui::Window window (top);
+    window.setSize (400, 300);
+    Noting system;
+    auto step = [&] (std::function<void()> f, std::vector<std::string> want, const char* what)
+    {
+        child.told.clear();
+        f();
+        CHECK_EQ (child.told.size(), want.size());
+        for (size_t i = 0; i < std::min (want.size(), child.told.size()); ++i)
+        {
+            if (child.told[i] != want[i]) std::printf ("  %s, %d: told \"%s\", wanted \"%s\"\n", what, (int) i, child.told[i].c_str(), want[i].c_str());
+            CHECK_EQ (child.told[i], want[i]);
+        }
+    };
+    step ([&] { window.setSystem (&system); }, { "cut 50,40 200x150 x1", "at 50,40 300x200" }, "first");
+    step ([] {}, {}, "nothing changed");
+    step ([&] { panel.setTransform (kf::draw::Transform::scaled (0.5f).translated (-20, -10)); },
+          { "cut 50,40 130x90 x0.5", "at 30,30 150x100" }, "halved, moved up and left");
+    step ([&] { panel.setTransform (kf::draw::Transform::scaled (0.75f).translated (10, 20)); },
+          { "cut 60,60 190x130 x0.75", "at 60,60 225x150" }, "three quarters, inside");
+    step ([&] { clip.setBounds ({ 50, 40, 100, 150 }); }, { "cut 60,60 90x130 x0.75", "at 60,60 225x150" }, "its clip narrower");
+    step ([&] { top.setBounds ({ 0, 0, 400, 300 }); clip.setBounds ({ 50, 40, 400, 150 }); }, { "cut 60,60 225x130 x0.75", "at 60,60 225x150" }, "its clip wider than it");
+    step ([&] { panel.setTransform (kf::draw::Transform::scaled (0.5f).translated (-400, 0)); },
+          { "cut 0,0 0x0 x0.5", "at -350,40 150x100" }, "scrolled right out");
+    step ([&] { panel.setTransform ({}); }, { "cut 50,40 300x150 x1", "at 50,40 300x200" }, "whole again");
+    window.setSystem (nullptr);
+}

@@ -123,6 +123,10 @@ public:
     // What's under a point (the window's), by JUCE's getComponentAt.
     View* viewAt (draw::Point) const;
     // A view's place in the window, and back.
+    // Where a view is in the window, the part of that every view holding it leaves
+    // showing, and how much it's shrunk by the transforms over it (0199 layer 7, piece 6).
+    struct Shown { draw::Rect area, part; float scale = 1.0f; };
+    Shown shownOf (const View&) const;
     static draw::Point toWindow (const View&, draw::Point);
     static draw::Point fromWindow (const View&, draw::Point);
     draw::Rect areaOf (const View&) const;   // its bounds in the window
@@ -267,7 +271,7 @@ private:
     View& root;
     WindowSystem* system = nullptr;
     std::map<const View*, std::unique_ptr<Carrier>> carriers;
-    struct HostedPlace { void* parent = nullptr; draw::Rect at; bool showing = false; };
+    struct HostedPlace { void* parent = nullptr; draw::Rect at, part; float scale = 1.0f; bool showing = false; };
     std::map<Hosted*, HostedPlace> hosted;   // what each was last told
     bool placingHosted = false, placeHostedAgain = false;   // placeHosted's round under way, and asked for again in it
     View* focus = nullptr;

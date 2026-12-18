@@ -344,6 +344,7 @@ Window::Window (View& content) : root (content)
     attach (root);
     attach (*overlay);
     allWindows().push_back (this);
+    root.hierarchyChanged();   // as JUCE's addToDesktop tells it: in a window now
 }
 
 Window::~Window()
@@ -451,10 +452,15 @@ void Window::placeHosted()
             if (it == hosted.end()) continue;   // taken out of the window meanwhile
             HostedPlace now;
             if (parent != nullptr && carrierOf (*h) != nullptr)
-                now = { parent, areaOf (*h), showing (*h) };
+            {
+                const auto s = shownOf (*h);
+                now = { parent, s.area, s.part, s.scale, showing (*h) };
+            }
             auto& told = it->second;
-            if (now.parent == told.parent && now.at == told.at && now.showing == told.showing) continue;
+            if (now.parent == told.parent && now.at == told.at && now.part == told.part && now.scale == told.scale && now.showing == told.showing) continue;
+            const bool cut = now.part != told.part || now.scale != told.scale;
             told = now;
+            if (cut && now.parent != nullptr) h->cutTo (now.part, now.scale);
             h->hostIn (now.parent, now.at, now.showing);
         }
         if (! placeHostedAgain) break;
@@ -556,6 +562,17 @@ draw::Point Window::fromWindow (const View& v, draw::Point p)
     for (auto* at = &v; at->parent() != nullptr; at = at->parent()) way.push_back (at);
     for (auto it = way.rbegin(); it != way.rend(); ++it) p = intoChild (**it, p);
     return p;
+}
+
+Window::Shown Window::shownOf (const View& v) const
+{
+    Shown s;
+    s.area = areaOf (v);
+    s.part = s.area;
+    for (auto* at = v.parent(); at != nullptr && ! s.part.empty(); at = at->parent())
+        s.part = intersect (s.part, areaOf (*at));
+    for (auto* at = &v; at->parent() != nullptr; at = at->parent()) s.scale *= at->getTransform().scale;
+    return s;
 }
 
 // Its corners in the window: a transform only scales and moves.

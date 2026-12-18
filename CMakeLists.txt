@@ -250,10 +250,11 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
     target_sources(KalibreFramework PRIVATE Source/Framework/GpuOpenGL.cpp)
     target_link_libraries(KalibreFramework PUBLIC ${CMAKE_DL_LIBS})
     # Kalibre's own window on Linux (0197 layer 6): X11, Cairo and Pango, when
-    # their headers are there (libx11-dev libcairo2-dev libpango1.0-dev).
+    # their headers are there (libx11-dev libxext-dev libcairo2-dev libpango1.0-dev);
+    # X's SHAPE extension cuts a plug-in's window to what shows (0199 layer 7, piece 6).
     find_package(PkgConfig)
     if(PKG_CONFIG_FOUND)
-        pkg_check_modules(KF_OWN_WINDOW IMPORTED_TARGET pangocairo cairo-xlib x11)
+        pkg_check_modules(KF_OWN_WINDOW IMPORTED_TARGET pangocairo cairo-xlib x11 xext)
     endif()
     if(KF_OWN_WINDOW_FOUND)
         target_sources(KalibreFramework PRIVATE Source/Framework/DrawLinux.cpp Source/Framework/WindowLinux.cpp)
