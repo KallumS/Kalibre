@@ -182,6 +182,24 @@ void View::setBounds (draw::Rect r)
     }
 }
 
+// JUCE's setTransform: the old place and the new drawn again, then told as a move that wasn't one.
+void View::setTransform (draw::Transform t)
+{
+    if (t == turned) return;
+    if (t.scale <= 0.0f) t.scale = 1.0f;   // JUCE's asserts a transform has an inverse
+    repaint();
+    turned = t;
+    if (carrier != nullptr) carrier->placed();
+    repaint();
+    if (up != nullptr) up->childBoundsChanged (*this);
+    if (! watchers.empty())
+    {
+        const auto told = watchers;
+        for (auto* w : told)
+            if (std::find (watchers.begin(), watchers.end(), w) != watchers.end()) w->viewMovedOrResized (*this, false, false);
+    }
+}
+
 void View::addWatcher (Watcher* w)
 {
     if (w != nullptr && std::find (watchers.begin(), watchers.end(), w) == watchers.end()) watchers.push_back (w);

@@ -11,6 +11,11 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
 
 ## 18 December 2026
 
+- Kalibre's own views can be drawn shrunk and moved, as JUCE's could (a
+  view's transform), proved against JUCE's: for the rack to fit Kalibre's
+  own devices without JUCE. And a point exactly half way across a view's
+  edge now finds what JUCE found there (it found the view behind).
+
 - When a device has no window of its own (a plug-in without one, or any device shown as a list of its controls), the list is drawn by Kalibre's own tree and controls now, not JUCE's: the same rows, controls and places, a plug-in's groups opening and closing with the same small triangles, the same keys. The words in it are a little larger than before, until the step that draws text as JUCE did. For whoever works on Kalibre: `kf::ui::TreeView` (JUCE's `TreeView` ported, [tree-view.md](framework/tree-view.md)) is held to JUCE's over 130 steps of clicks, keys and changes, and the list to JUCE's for every one of Kalibre's 34 devices; the resize corner now rounds a drag as JUCE's does (it cut a fraction short, caught by its new test before anyone used it).
 
 - For whoever works on Kalibre: every device's window (Kalibre Synth's, Sampler's, the Drums', a plug-in's own, and the rest) is a view of Kalibre's own now, not a JUCE part; its size limits and the striped corner to resize it by are Kalibre's own, held to JUCE's by tests. Nothing should look or behave differently. Found on the way and fixed: a device with no window of its own showed an empty list of controls where JUCE still holds it (the rack's).

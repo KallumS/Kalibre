@@ -203,7 +203,7 @@ public:
         if (! view->isVisible()) return false;
         for (auto* v = view; v->parent() != nullptr; v = v->parent())
         {
-            const auto b = v->bounds(), p = v->parent()->localBounds();
+            const auto b = v->boundsInParent(), p = v->parent()->localBounds();   // through its transform, as JUCE's getBoundsInParent
             if (b.right() <= p.x || b.x >= p.right() || b.bottom() <= p.y || b.y >= p.bottom() || b.w <= 0 || b.h <= 0) return false;
         }
         const auto a = access->window().areaOf (*view);

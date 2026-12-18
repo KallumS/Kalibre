@@ -637,6 +637,75 @@ private:
     }
 };
 
+// How a view is drawn in its parent beyond its place (JUCE's AffineTransform,
+// as Kalibre uses it: 0199 layer 7, piece 6): scaled the same both ways about
+// the parent's top left, then moved. A point p in its parent's place is at
+// p * scale + (x, y), as JUCE's AffineTransform::scale (s).translated (x, y).
+struct Transform
+{
+    float scale = 1.0f, x = 0.0f, y = 0.0f;
+    static Transform scaled (float s) { return { s, 0.0f, 0.0f }; }
+    Transform translated (float dx, float dy) const { return { scale, x + dx, y + dy }; }
+    bool isIdentity() const { return scale == 1.0f && x == 0.0f && y == 0.0f; }
+    Point apply (Point p) const { return { p.x * scale + x, p.y * scale + y }; }
+    Point undo (Point p) const { return { (p.x - x) / scale, (p.y - y) / scale }; }
+    Rect apply (Rect r) const { return { r.x * scale + x, r.y * scale + y, r.w * scale, r.h * scale }; }
+    Rect undo (Rect r) const { return { (r.x - x) / scale, (r.y - y) / scale, r.w / scale, r.h / scale }; }
+    bool operator== (const Transform&) const = default;
+};
+
+// Every call passed on through a transform (as JUCE's Graphics::addTransform):
+// placed, and made larger or smaller, lines, corners and the font's height too.
+class Transformed : public Canvas
+{
+public:
+    Transformed (Canvas& to, Transform t) : target (to), k (t) {}
+
+    void setColour (Colour c) override { target.setColour (c); }
+    void setFont (Font f) override { f.height *= k.scale; target.setFont (f); }
+    void fillAll() override { target.fillAll(); }
+    void fillRect (Rect r) override { target.fillRect (k.apply (r)); }
+    void drawRect (Rect r, float t) override { target.drawRect (k.apply (r), t * k.scale); }
+    void fillRoundedRect (Rect r, float c) override { target.fillRoundedRect (k.apply (r), c * k.scale); }
+    void drawRoundedRect (Rect r, float c, float t) override { target.drawRoundedRect (k.apply (r), c * k.scale, t * k.scale); }
+    void fillEllipse (Rect r) override { target.fillEllipse (k.apply (r)); }
+    void drawEllipse (Rect r, float t) override { target.drawEllipse (k.apply (r), t * k.scale); }
+    void drawLine (Point a, Point b, float t) override { target.drawLine (k.apply (a), k.apply (b), t * k.scale); }
+    void fillPath (const Path& p) override { target.fillPath (m (p)); }
+    void strokePath (const Path& p, Stroke s) override { s.thickness *= k.scale; target.strokePath (m (p), s); }
+    void drawText (const String& t, Rect r, int j, bool e) override { target.drawText (t, k.apply (r), j, e); }
+    void drawFittedText (const String& t, Rect r, int j, int l, float s) override { target.drawFittedText (t, k.apply (r), j, l, s); }
+    void save() override { target.save(); }
+    void restore() override { target.restore(); }
+    // JUCE's clipToRectangle through a transform that doesn't turn: the smallest
+    // whole rectangle around it (its Rectangle<int>::transformedBy), never shaded.
+    void clipTo (Rect r) override
+    {
+        const auto t = k.apply (r);
+        const float x = std::floor (t.x), y = std::floor (t.y);
+        target.clipTo ({ x, y, std::ceil (t.right()) - x, std::ceil (t.bottom()) - y });
+    }
+    float textWidth (const String& t, Font f) override { f.height *= k.scale; return target.textWidth (t, f) / k.scale; }
+    void drawPicture (const PictureRef& p, Rect r, float o) override { target.drawPicture (p, k.apply (r), o); }
+
+private:
+    Canvas& target;
+    Transform k;
+    Path made;   // kept, so a path's points aren't made again each time
+    const Path& m (const Path& p)
+    {
+        made.pieces.resize (p.pieces.size());
+        for (size_t i = 0; i < p.pieces.size(); ++i)
+        {
+            auto& to = made.pieces[i];
+            to.closed = p.pieces[i].closed;
+            to.points.resize (p.pieces[i].points.size());
+            for (size_t n = 0; n < to.points.size(); ++n) to.points[n] = k.apply (p.pieces[i].points[n]);
+        }
+        return made;
+    }
+};
+
 // The calls kept, in order: drawn again onto any Canvas.
 class List : public Canvas
 {

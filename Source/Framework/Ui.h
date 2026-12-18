@@ -23,6 +23,7 @@
 #include "Draw.h"
 #include "Text.h"
 
+#include <cmath>
 #include <cstdint>
 #include <functional>
 #include <optional>
@@ -316,6 +317,23 @@ public:
     int getWidth() const { return (int) box.w; }
     int getHeight() const { return (int) box.h; }
     void setSize (int w, int h) { setBounds (draw::Rect { box.x, box.y, (float) w, (float) h }); }
+    // Drawn scaled and moved in its parent beyond its place (JUCE's setTransform,
+    // 0199 layer 7, piece 6): drawn, found under the pointer, its points, its area in
+    // the window and a native child in it all through it. Told as a move (JUCE's
+    // sendMovedResizedMessages (false, false)): its watchers, and its parent's
+    // childBoundsChanged.
+    void setTransform (draw::Transform);
+    draw::Transform getTransform() const { return turned; }
+    bool isTransformed() const { return ! turned.isIdentity(); }
+    // Its place in its parent through its transform (JUCE's getBoundsInParent: a
+    // transformed place is the smallest whole one around it).
+    draw::Rect boundsInParent() const
+    {
+        if (turned.isIdentity()) return box;
+        const auto r = turned.apply (box);
+        const float x = std::floor (r.x), y = std::floor (r.y);
+        return { x, y, std::ceil (r.right()) - x, std::ceil (r.bottom()) - y };
+    }
 
     // Virtual, as JUCE's: a scroll bar keeps its own say (asked for, and only when there's somewhere to go).
     virtual void setVisible (bool);
@@ -488,6 +506,7 @@ public:
 
 private:
     draw::Rect box;
+    draw::Transform turned;
     bool visible = true, opaque = false, wantsKeys = false, mouseSelf = true, mouseChildren = true, card = false, onTop = false;
     std::vector<Watcher*> watchers;
     bool wheelPassed = false;

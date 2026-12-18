@@ -7,7 +7,9 @@ software today, the graphics card next) can change without them changing.
 **Status:** the heavy views draw through `kf::draw`; JUCE's `Graphics`
 makes the pixels, or the graphics card when it's the quicker, on all three
 systems ([gpu.md](gpu.md), layers 3 to 6). `Counted` passes calls on and
-counts them; `Moved` passes them on moved, for a picture of part of a view.
+counts them; `Moved` passes them on moved, for a picture of part of a view;
+`Transformed` passes them on through a `Transform` (scaled and moved, as
+JUCE's `Graphics::addTransform`), for a view drawn shrunk.
 **Code:** `Source/Framework/Draw.*`, `Source/App/DrawJuce.*` · **Tests:**
 `Tests/App/TestOwnDraw.cpp` · **Decision:** 0196
 
@@ -153,6 +155,13 @@ it and the graphics card's.
 | A picture stretched to a rectangle | core test "draw (0197, layer 2): a picture is kept by a list, moved, and drawn by the graphics card..."; app test "draw (0197, layer 2): the sample editor..." | `drawImage`, stretched | the card's, its spectrum within 2 of 255 of JUCE's |
 
 ## History
+
+- 18 December 2026 (0199 layer 7, piece 6, step 5a): `Transform` and
+  `Transformed`, for a view's transform ([ui.md](ui.md)): every call
+  through it, lines, corners and the font's height scaled; a cut through
+  it is the whole pixels around it, as JUCE's `clipToRectangle` through a
+  transform that doesn't turn (its `Rectangle<int>::transformedBy`), never
+  shaded.
 
 - 15 December 2026: geometry, colours, shapes and strokes of kf's own in
   Kalibre's views (0199, layer 5), JUCE's sums kept; `withMultipliedAlpha`

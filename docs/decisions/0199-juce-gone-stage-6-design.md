@@ -1233,8 +1233,48 @@ switch, as the window's and the audio files' do.
   are open, lines between rows. Seen side by side
   (`KALIBRE_GENERIC_PICTURES`): the same, but the words a little larger
   than JUCE's (Kalibre's label font is JUCE's 15 points without JUCE's
-  default metrics) and a long value not squeezed into its box: for step 5,
+  default metrics) and a long value not squeezed into its box: for step 8,
   which measures and draws text as JUCE does.
+- Piece 6, step 5 measured and planned (18 December). What's left of JUCE
+  around a device's window: the rack shows it in `PluginClip`, a JUCE
+  component (on the Mac a clipping, scaling native view; on Windows and
+  Linux JUCE's transform, the plug-in's own child window cut by a window
+  region or an X shape), holding the panel in a JUCE carrier
+  (`editors::Carrier`); a plug-in apart's helper shows it in a JUCE window
+  (`Overlay`) with the same clip; the plug-in window holds JUCE's editor
+  for the tests (`uikf::Foreign`); the swipe watch, the Kontakt drop
+  (`NSViewComponent`) and JSFX's view still know JUCE's parts. Kalibre's
+  own views can't be drawn shrunk, which the rack needs for its own
+  devices. In four parts:
+  - **5a. A view's transform**, JUCE's `setTransform` (scaled and moved),
+    for Kalibre's views: drawn, found under the pointer, its points and
+    area in the window, redrawn and a native child in it placed through
+    it; held to JUCE's.
+  - **5b. A native child cut and shrunk by what holds it**: the window
+    tells a `kf::ui::NativeChild` the part of it that shows and its scale,
+    and it cuts itself to that (the Mac: a clipping, scaling view around
+    it; Windows: a window region; Linux: an X shape), as `PluginClip` did
+    for the rack; the rack's clip a view of Kalibre's own, holding the
+    panel itself (no carrier), so the render tool draws its panels again.
+  - **5c. A plug-in apart's window Kalibre's own**: the helper's frameless
+    window a `kf::ui::Window` (on the Mac in its panel), the clip as in
+    the rack; JUCE's editor for the tests held there until piece 8.
+  - **5d. The last JUCE holders gone**: the plug-in window's JUCE editor
+    (the tests', until piece 8, in the tests' own holder), the swipe
+    watch's JUCE areas, the Kontakt drop's `NSViewComponent`, JSFX's;
+    `uikf::Foreign` and `editors::Carrier` gone.
+- Piece 6, step 5a (18 December): a view's transform, `View::setTransform`
+  (`draw::Transform`, `draw::Transformed`), held to JUCE's `setTransform`
+  (`Tests/App/TestTransform.cpp`, broken on purpose six ways, each seen to
+  fail). Two of JUCE's ways kept that looked like faults: what a shrunk
+  view holds isn't cut at its edge (cut once more, its edges were shaded
+  fainter than JUCE's), and the cut through a transform is the whole
+  pixels around it. One of Kalibre's fixed, from the same test with
+  nothing transformed: the window rounded a point half way between two
+  away from 0 (JUCE's rounds a half to the even one), so a point at a
+  view's very edge found its parent. Run: every allowed app test, each
+  alone (728): all pass but the four known on this Mac (the patches kept,
+  the two plug-in scans, the rack's step aside); core 473.
 - Build 897's rerun (16 December): the Mac's buffer sizes were the same
   both ways this time (the extra lines said Kalibre reads 16 to 4096 where
   the device says 15 to 4096, as JUCE); the no-denormals test was already

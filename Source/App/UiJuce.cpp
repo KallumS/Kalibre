@@ -296,6 +296,8 @@ JuceView::JuceView (kf::ui::View& v) : view (v)
     view.setPeer (this);
     placing = true;
     setBounds (toJuce (view.bounds()));
+    if (view.isTransformed())
+        setTransform (juce::AffineTransform::scale (view.getTransform().scale).translated (view.getTransform().x, view.getTransform().y));
     placing = false;
     Component::setVisible (view.isVisible());
     flagsChanged();
@@ -652,6 +654,8 @@ void JuceView::placed()
     if (placing) return;
     placing = true;
     setBounds (toJuce (view.bounds()));
+    const auto t = view.getTransform();   // scaled and moved (0199 layer 7, piece 6)
+    setTransform (juce::AffineTransform::scale (t.scale).translated (t.x, t.y));
     placing = false;
 }
 

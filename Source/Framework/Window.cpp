@@ -8,6 +8,7 @@
 */
 
 #include "Window.h"
+#include "Maths.h"
 #include "Messages.h"
 #include "TextBox.h"
 
@@ -35,9 +36,26 @@ draw::Rect intersect (draw::Rect a, draw::Rect b)
     return { x, y, r - x, bo - y };
 }
 
+// Its place in its parent through its transform, in whole points (JUCE's
+// getBoundsInParent: a transformed rectangle's smallest whole container).
+draw::Rect inParent (const View& v)
+{
+    const auto b = whole (v.bounds());
+    return v.isTransformed() ? whole (v.getTransform().apply (b)) : b;
+}
+
+// A point in a parent's place, in its child's (JUCE's convertFromParentSpace).
+draw::Point intoChild (const View& k, draw::Point p)
+{
+    const auto b = whole (k.bounds());
+    if (k.isTransformed()) p = k.getTransform().undo (p);
+    return { p.x - b.x, p.y - b.y };
+}
+
 bool containsWhole (draw::Rect size, draw::Point p)
 {
-    const auto x = (int) std::lround (p.x), y = (int) std::lround (p.y);
+    // JUCE's Point::roundToInt: a half to the even whole point (-0.5 is 0), not away from 0.
+    const auto x = kf::roundToInt (p.x), y = kf::roundToInt (p.y);
     return x >= 0 && y >= 0 && x < (int) size.w && y < (int) size.h;
 }
 
@@ -69,21 +87,21 @@ draw::Rect unite (draw::Rect a, draw::Rect b)
 
 struct Window::Carrier : Peer
 {
-    Carrier (Window& w, View& v) : window (w), view (v), was (whole (v.bounds())) {}
+    Carrier (Window& w, View& v) : window (w), view (v), was (inParent (v)) {}
     Window& window;
     View& view;
     draw::Rect was;
 
     void placed() override
     {
-        const auto now = whole (view.bounds());
+        const auto now = inParent (view);
         if (auto* p = view.parent()) { window.invalidate (*p, was); window.invalidate (*p, now); }
         was = now;
         window.placeHosted();
     }
     void shown() override
     {
-        if (auto* p = view.parent()) window.invalidate (*p, whole (view.bounds()));
+        if (auto* p = view.parent()) window.invalidate (*p, inParent (view));
         // JUCE's setVisible (false) and setEnabled (false): the keys go to the parent, or nowhere.
         if (! view.isVisible()) keysAway();
         if (window.system != nullptr) window.system->heard (view, WindowSystem::Heard::shown);
@@ -99,13 +117,13 @@ struct Window::Carrier : Peer
     void childAdded (View& child, int) override
     {
         window.attach (child);
-        window.invalidate (view, whole (child.bounds()));
+        window.invalidate (view, inParent (child));
     }
     void childRemoved (View& child) override
     {
         window.forgetIn (child);
         window.detach (child);
-        window.invalidate (view, whole (child.bounds()));
+        window.invalidate (view, inParent (child));
     }
     void giveKeys() override { window.grabFocus (view, View::Focus::asked, true); }
     bool holdsKeys() const override { return window.focus == &view; }
@@ -520,27 +538,33 @@ void Window::forgetIn (View& top)
     if (wheelTarget != nullptr && within (wheelTarget, top)) wheelTarget = nullptr;
 }
 
+// Through each transform on the way (JUCE's convertToParentSpace, up to the window).
 draw::Point Window::toWindow (const View& v, draw::Point p)
 {
-    for (auto* at = &v; at != nullptr; at = at->parent())
+    for (auto* at = &v; at->parent() != nullptr; at = at->parent())
     {
         const auto b = whole (at->bounds());
-        if (at->parent() != nullptr) { p.x += b.x; p.y += b.y; }
+        p = { p.x + b.x, p.y + b.y };
+        if (at->isTransformed()) p = at->getTransform().apply (p);
     }
     return p;
 }
 
 draw::Point Window::fromWindow (const View& v, draw::Point p)
 {
-    const auto o = toWindow (v, {});
-    return { p.x - o.x, p.y - o.y };
+    std::vector<const View*> way;
+    for (auto* at = &v; at->parent() != nullptr; at = at->parent()) way.push_back (at);
+    for (auto it = way.rbegin(); it != way.rend(); ++it) p = intoChild (**it, p);
+    return p;
 }
 
+// Its corners in the window: a transform only scales and moves.
 draw::Rect Window::areaOf (const View& v) const
 {
-    const auto o = toWindow (v, {});
     const auto b = whole (v.bounds());
-    return { o.x, o.y, b.w, b.h };
+    const auto o = toWindow (v, {});
+    const auto e = toWindow (v, { b.w, b.h });
+    return { o.x, o.y, e.x - o.x, e.y - o.y };
 }
 
 void Window::invalidate (const View& v, draw::Rect local)
@@ -553,6 +577,7 @@ void Window::invalidate (const View& v, draw::Rect local)
         const auto b = whole (at->bounds());
         r.x += b.x;
         r.y += b.y;
+        if (at->isTransformed()) r = whole (at->getTransform().apply (r));   // JUCE's convertToParentSpace
         const auto pb = whole (at->parent()->bounds());
         r = intersect (r, { 0, 0, pb.w, pb.h });
     }
@@ -572,20 +597,44 @@ void Window::paintView (View& v, draw::Canvas& c, draw::Rect area)
 {
     const auto size = whole (v.bounds());
     const auto inside = intersect (area, { 0, 0, size.w, size.h });
-    if (inside.empty()) return;
+    // A transformed view, as JUCE's paintComponentAndChildren draws one: its own
+    // drawing cut to its place, what it holds cut only to their own (JUCE draws
+    // them past its edge, where they can't be clicked; each cut of an exact edge
+    // shades it again, so one more would draw its edges fainter than JUCE's).
+    const bool turned = v.isTransformed();
+    if (! turned && inside.empty()) return;
+    const auto forChildren = turned ? area : inside;
     c.save();
     c.clipTo ({ 0, 0, size.w, size.h });
     v.paint (c);
+    if (turned) c.restore();
     for (auto* k : v.children())
     {
         if (! k->isVisible()) continue;
         const auto kb = whole (k->bounds());
-        if (intersect (kb, inside).empty()) continue;
+        if (k->isTransformed())
+        {
+            // JUCE's addTransform: drawn through it, and not cut to its place here.
+            if (intersect (inParent (*k), forChildren).empty()) continue;
+            const auto t = k->getTransform();
+            const draw::Transform toParent { t.scale, kb.x * t.scale + t.x, kb.y * t.scale + t.y };
+            c.save();
+            draw::Transformed through (c, toParent);
+            paintView (*k, through, whole (toParent.undo (forChildren)));
+            c.restore();
+            continue;
+        }
+        if (intersect (kb, forChildren).empty()) continue;
         c.save();
         c.clipTo (kb);
         draw::Moved moved (c, -kb.x, -kb.y);
-        paintView (*k, moved, { inside.x - kb.x, inside.y - kb.y, inside.w, inside.h });
+        paintView (*k, moved, { forChildren.x - kb.x, forChildren.y - kb.y, forChildren.w, forChildren.h });
         c.restore();
+    }
+    if (turned)
+    {
+        c.save();
+        c.clipTo ({ 0, 0, size.w, size.h });
     }
     v.paintOver (c);
     c.restore();
@@ -598,15 +647,14 @@ void Window::paintView (View& v, draw::Canvas& c, draw::Rect area)
 bool Window::hits (View& v, draw::Point local) const
 {
     if (! containsWhole (whole (v.bounds()), local)) return false;
-    const draw::Point p { (float) std::lround (local.x), (float) std::lround (local.y) };
+    const draw::Point p { (float) kf::roundToInt (local.x), (float) kf::roundToInt (local.y) };
     if (! v.hitTest (p)) return false;
     if (v.takesMouse()) return true;
     if (v.childrenTakeMouse())
         for (auto it = v.children().rbegin(); it != v.children().rend(); ++it)
         {
             auto& k = **it;
-            const auto kb = whole (k.bounds());
-            if (k.isVisible() && hits (k, { p.x - kb.x, p.y - kb.y })) return true;
+            if (k.isVisible() && hits (k, intoChild (k, p))) return true;
         }
     return false;
 }
@@ -616,10 +664,7 @@ View* Window::viewAtIn (View& v, draw::Point local) const
 {
     if (! v.isVisible() || ! hits (v, local)) return nullptr;
     for (auto it = v.children().rbegin(); it != v.children().rend(); ++it)
-    {
-        const auto kb = whole ((*it)->bounds());
-        if (auto* found = viewAtIn (**it, { local.x - kb.x, local.y - kb.y })) return found;
-    }
+        if (auto* found = viewAtIn (**it, intoChild (**it, local))) return found;
     return &v;
 }
 

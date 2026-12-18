@@ -782,6 +782,7 @@ they moved.
 | A key held and let go: to the view with the keys, then its parents; held whatever a letter's case, with just its modifiers; forgotten when the window gives up the keys | core test "window (0199, layer 4): a key held and let go is told to the view with the keys…" | `ComponentPeer::handleKeyUpOrDown`, `KeyPress::isCurrentlyDown`, read | passes; Instant Virtual Instrument's keyboard on it takes JUCE's 33 keys, plays JUCE's notes |
 | A question's keys: a button's own key, Escape with none, Return with one button, other keys passed on; drawn the same | app test "ui (0197, layer 6): a question's window of Kalibre's own answers Return, Escape and its buttons' keys as JUCE's AlertWindow did..." (each key sent to both) | `AlertWindow::keyPressed`, `drawAlertBox` | 9 keys answered the same; 0 pixels apart (fields), 32 of 162,900 (more words: a line breaks a pixel apart) |
 | A question's first box ready, its words chosen, typing replaces them and no key reaches the shortcuts (the UAT, 0133) | app test "ui (0197, layer 6): a question's window of Kalibre's own has its field ready..." | `ui::present` with JUCE's | passes |
+| A view's transform: what's under the pointer, points each way, areas, the part drawn again, a native child's place, what's told, the pixels | app test "stage 6 (0199, layer 7, piece 6): a view's transform is JUCE's…" (six transforms, a part in a part, by halves, three quarters and fractions) | `Component::setTransform` | the same; 25 of 60,000 pixels a shade apart at the edges, none further. Broken on purpose six ways (finding, drawing, drawing again, telling, the whole place in the parent, the cut) and seen to fail |
 | A button draws quickly | the same rig, 2,000 draws (Debug) | 29 µs | 31 µs |
 
 ## Measures
@@ -815,6 +816,21 @@ typed 0.078 ms, JUCE's 0.102 ms. With the question window Kalibre's own
 
 ## History
 
+- 18 December 2026 (0199 layer 7, piece 6, step 5a): a view's transform
+  (`View::setTransform`, `draw::Transform`: JUCE's `setTransform`, scaled
+  and moved, as Kalibre uses it), for the rack to shrink a device's window
+  to fit: drawn through it (`draw::Transformed`), found under the pointer,
+  its points and area in the window, drawn again and a native child in it
+  placed through it, and told as a move that wasn't one; held to JUCE's
+  (`Tests/App/TestTransform.cpp`: six transforms, a grid of points every
+  3.5, every part's points, area and redrawn part, what's told, the
+  pixels). As JUCE's, what a shrunk view holds isn't cut at its edge (JUCE
+  draws it there though it can't be clicked: cutting it once more shaded
+  the edges fainter than JUCE's), and its cut is the whole pixels around
+  it. Found by the same test: the window rounded a point half way between
+  two away from 0 (-0.5 to -1) to find what's under the pointer; JUCE's
+  rounds a half to the even one (-0.5 to 0), as Kalibre's does now
+  (`kf::roundToInt`): a point at a view's very edge found its parent.
 - 18 December 2026 (0199 layer 7, piece 6, step 4b): a button's edges shared
   with one beside it (`Button::setConnectedEdges`, JUCE's flags; Kalibre's
   look draws them round as before), and the look's tree (`Look::treeIndent`,

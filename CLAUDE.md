@@ -156,7 +156,8 @@ done on 18 December, and step 4 (every device's window a
 view of Kalibre's own, `kal::DevicePanel`, its limits and corner
 `kf::ui::BoundsConstrainer` and `ResizableCorner`, and the list of a
 device's controls on Kalibre's own tree, `kf::ui::TreeView`, each proved
-against JUCE's);
+against JUCE's), and step 5's first part (a view's transform,
+`View::setTransform`, proved against JUCE's);
 the session record's "Left, in order" says what's next.
 Build 890's Mac menu bar held only the Kalibre menu (fixed, ee5b3ca; a
 fixed app of 890's code is in `../Kalibre-890-menus`, removed once the
