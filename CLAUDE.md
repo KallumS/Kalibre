@@ -146,8 +146,11 @@ and on 18 December step 7 (JUCE's hosting for the tests out of Kalibre,
 the test program's own in `Tests/App/JucePlayed.h`) and step 8 (Kalibre's
 own ARA document model, `kal::ara`, JUCE's ported) and step 9 (no app
 file includes JUCE's plug-in module; LV2's own descriptions built in,
-`Lv2Bundles.h`), which ended piece 5c; piece 6, the views, next, from
-[`docs/sessions/2026-12-18-piece-6-prompt.md`](docs/sessions/2026-12-18-piece-6-prompt.md);
+`Lv2Bundles.h`), which ended piece 5c; then piece 6, the views, from
+[`docs/sessions/2026-12-18-piece-6-prompt.md`](docs/sessions/2026-12-18-piece-6-prompt.md),
+planned in eleven steps in 0199: step 1 (JUCE's windows gone) and step 2
+(JUCE's menus gone; the menu bar on Windows and Linux Kalibre's own,
+`kf::ui::MenuBar`) done on 18 December;
 the session record's "Left, in order" says what's next.
 Build 890's Mac menu bar held only the Kalibre menu (fixed, ee5b3ca; a
 fixed app of 890's code is in `../Kalibre-890-menus`, removed once the

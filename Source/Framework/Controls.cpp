@@ -349,6 +349,33 @@ draw::Point Look::menuItemSize (const String& measured, bool separator, int stan
     return { (float) ((int) std::lround (w) + h * 2), (float) h };
 }
 
+// JUCE's LookAndFeel_V2: the menu font (0.7 of the bar's height) measured, and the bar's height.
+int Look::menuBarItemWidth (const String& name, int barHeight)
+{
+    const auto w = draw::measurer().layOut (name, draw::Font { (float) barHeight * 0.7f }).width;
+    return (int) std::lround (w) + barHeight;
+}
+
+void Look::drawMenuBarBackground (draw::Canvas& c, float w, float h, bool)
+{
+    c.setColour (draw::Colour (0xffeeeeeeu));
+    c.fillAll();
+    c.setColour (draw::Colour (0x33000000u));
+    c.fillRect ({ 0, h - 1, w, 1 });
+}
+
+void Look::drawMenuBarItem (draw::Canvas& c, float w, float h, int, const String& name, bool over, bool open, bool)
+{
+    if (over || open)
+    {
+        c.setColour (draw::Colour (0x22000000u));
+        c.fillRect ({ 0, 0, w, h });
+    }
+    c.setColour (draw::Colour (0xff000000u));
+    c.setFont (draw::Font { h * 0.7f });
+    c.drawFittedText (name, { 0, 0, w, h }, draw::centred, 1, 0.0f);
+}
+
 draw::Point Look::menuHeaderSize (const String& t)
 {
     const auto s = menuItemSize (t, false, 0);

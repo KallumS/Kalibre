@@ -823,6 +823,34 @@ void LookAndFeel::drawMenuBarBackground (Graphics& g, int w, int h, bool, MenuBa
     g.fillRect (0, h - 1, w, 1);
 }
 
+// Kalibre's own menu bar: JUCE's LookAndFeel_V2's width (the menu bar's font, its
+// words' width, and the bar's height), and the drawing above through Kalibre's canvas.
+int LookAndFeel::menuBarItemWidth (const kf::String& t, int barHeight)
+{
+    return GlyphArrangement::getStringWidthInt (font(), toJuce (t)) + barHeight;
+}
+
+void LookAndFeel::drawMenuBarBackground (kf::draw::Canvas& c, float w, float h, bool)
+{
+    Pen g (c);
+    g.fillAll (ground);
+    g.setColour (rule);
+    g.fillRect (0, (int) h - 1, (int) w, 1);
+}
+
+void LookAndFeel::drawMenuBarItem (kf::draw::Canvas& c, float w, float h, int, const kf::String& t, bool over, bool open, bool)
+{
+    Pen g (c);
+    if (open || over)
+    {
+        g.setColour (raised);
+        g.fillRect (0, 0, (int) w, (int) h - 1);
+    }
+    g.setColour (text);
+    g.setFont (font());
+    g.drawFittedText (t, kf::draw::IntRect (0, 0, (int) w, (int) h), kf::draw::centred, 1);
+}
+
 void LookAndFeel::drawMenuBarItem (Graphics& g, int w, int h, int, const juce::String& t, bool over, bool open, bool,
                                    MenuBarComponent& bar)
 {

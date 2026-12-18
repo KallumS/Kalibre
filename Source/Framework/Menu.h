@@ -3,10 +3,10 @@
     what a right-click, a button's menu or the menu bar offers, as a list of
     items, separators, headings and submenus. docs/framework/ui.md explains it.
 
-    It's only what the menu holds; it's shown by the window's side: today
-    JUCE's PopupMenu, built from it (Source/App/UiJuce.h, uikf::show), or the
-    Mac's own menu (NSMenu) when KALIBRE_OWN_MENUS=on; Kalibre's own window
-    later (layer 6). Its rules are JUCE's, so a menu built either way holds
+    It's only what the menu holds; it's shown by the window's side
+    (Source/App/UiJuce.h, uikf::show): the Mac's own menu (NSMenu) there, drawn
+    by Kalibre on Windows and Linux (kf::ui::DrawnMenu), and the menu bar's by
+    kf::ui::MenuBar (0199 layers 5 and 7). Its rules are JUCE's, so a menu built either way holds
     the same: a separator never first nor twice running, a submenu with
     nothing in it greyed, the number of items not counting separators.
 

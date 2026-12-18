@@ -747,27 +747,14 @@ PopupMenu toJuce (const kf::ui::Menu& menu)
 namespace
 {
 bool switched (const char* name, const char* value) { return kf::system::environment (name).equalsIgnoreCase (value); }
-bool juceMenusAsked()
-{
-    return switched ("KALIBRE_JUCE_MENUS", "on") || switched ("KALIBRE_JUCE_MENUS", "1")
-        || switched ("KALIBRE_OWN_MENUS", "off") || switched ("KALIBRE_OWN_MENUS", "0");
-}
 } // namespace
 
-bool ownMenus()
-{
-    // Kalibre's own by default: the Mac's (0199 layer 2), drawn by Kalibre on
-    // Windows and Linux (layer 5); JUCE's when asked.
-   #if KF_MAC || KF_WINDOWS || KF_HAS_OWN_WINDOW_LINUX
-    return ! juceMenusAsked();
-   #else
-    return false;
-   #endif
-}
+// Kalibre's own always (0199 layer 7): the Mac's (0199 layer 2), drawn by Kalibre on
+// Windows and Linux (layer 5); KALIBRE_JUCE_MENUS and KALIBRE_OWN_MENUS no longer change it.
+bool ownMenus() { return true; }
 
 bool drawnMenus()
 {
-    if (! ownMenus()) return false;
    #if KF_MAC
     // The Mac keeps its own; Kalibre's drawn ones there only when asked (the tests).
     return switched ("KALIBRE_DRAWN_MENUS", "on") || switched ("KALIBRE_DRAWN_MENUS", "1");
@@ -776,10 +763,12 @@ bool drawnMenus()
    #endif
 }
 
+OtherMenus& otherMenusForTests() { static OtherMenus other; return other; }
+
 bool macMenusOn()
 {
    #if KF_MAC
-    return ownMenus() && ! drawnMenus();
+    return ! drawnMenus();
    #else
     return false;
    #endif
@@ -788,7 +777,6 @@ bool macMenusOn()
 namespace
 {
 struct Held { std::shared_ptr<kf::ui::Menu> menu; Answer answer; };
-int& juceMenusOpen() { static int n = 0; return n; }   // JUCE's shown and not yet answered
 bool& holding() { static bool h = false; return h; }
 std::optional<Held>& held() { static std::optional<Held> h; return h; }
 
@@ -819,14 +807,15 @@ void chooseInHeldMenu (int id) { answerHeld (id); }
 
 bool menuOpen()
 {
-    return held() || juceMenusOpen() > 0 || kf::ui::DrawnMenu::isOpen();
+    auto& other = otherMenusForTests();
+    return held() || kf::ui::DrawnMenu::isOpen() || (other.open && other.open());
 }
 
 void dismissMenus()
 {
     answerHeld (0);
     kf::ui::DrawnMenu::dismissAll();
-    PopupMenu::dismissAllActiveMenus();
+    if (auto& other = otherMenusForTests(); other.dismiss) other.dismiss();
    #if KF_MAC
     dismissMacMenus();
    #endif
@@ -840,20 +829,19 @@ void showMacList (const kf::ui::Menu&, Rectangle<int> box, const kf::ui::MenuSha
 
 namespace
 {
-PopupMenu::Options listOptions (PopupMenu::Options options, const kf::ui::MenuShape& shape)
+// A test's other menu (JUCE's), in place of Kalibre's own while it's set.
+bool shownOther (const kf::ui::Menu& menu, const MenuPlace& place, Answer& answer)
 {
-    options = options.withItemThatMustBeVisible (shape.chosen)
-                     .withInitiallySelectedItem (shape.chosen)
-                     .withMinimumWidth (shape.minimumWidth);
-    if (shape.oneColumn) options = options.withMaximumNumColumns (1);
-    if (shape.itemHeight > 0) options = options.withStandardItemHeight (shape.itemHeight);
-    return options;
+    auto& other = otherMenusForTests();
+    if (! other.show) return false;
+    other.show (menu, place, std::move (answer));
+    return true;
 }
 
-void showJuce (const kf::ui::Menu& menu, PopupMenu::Options options, Answer answer)
+// None of Kalibre's could be shown (Linux with no screen): answered 0, as a menu let go of.
+void notShown (Answer& answer)
 {
-    ++juceMenusOpen();
-    toJuce (menu).showMenuAsync (options, [answer = std::move (answer)] (int r) { --juceMenusOpen(); if (answer) answer (r); });
+    if (answer) MessageManager::callAsync ([a = std::move (answer)] { a (0); });
 }
 
 // ---- Kalibre's drawn menu (0199 layer 5): Windows' and Linux's own ----
@@ -1035,7 +1023,6 @@ bool shownDrawn (const kf::ui::Menu& menu, const DrawnPlace& place, Answer& answ
     if (! connects) return false;
    #endif
     answerHeld (0);
-    PopupMenu::dismissAllActiveMenus();
     kf::ui::DrawnMenu::show (menu, drawnOptions (place), std::move (answer));
     return true;
 }
@@ -1085,16 +1072,16 @@ bool shownOwnList (const kf::ui::Menu& menu, Rectangle<int> box, const kf::ui::M
 
 void show (const kf::ui::Menu& menu, Answer answer)
 {
-    if (shownDrawn (menu, {}, answer)) return;
-    if (! shownOwn (menu, std::nullopt, answer)) showJuce (menu, PopupMenu::Options(), std::move (answer));
+    if (shownOther (menu, {}, answer) || shownDrawn (menu, {}, answer) || shownOwn (menu, std::nullopt, answer)) return;
+    notShown (answer);
 }
 
 void show (const kf::ui::Menu& menu, Component* beside, Answer answer)
 {
     if (beside == nullptr) { show (menu, std::move (answer)); return; }
+    if (shownOther (menu, { beside->getScreenBounds(), beside }, answer)) return;
     if (shownDrawn (menu, { beside->getScreenBounds(), beside }, answer)) return;
-    if (! shownOwn (menu, beside->getScreenBounds(), answer))
-        showJuce (menu, PopupMenu::Options().withTargetComponent (beside), std::move (answer));
+    if (! shownOwn (menu, beside->getScreenBounds(), answer)) notShown (answer);
 }
 
 void show (const kf::ui::Menu& menu, const kf::ui::View* beside, Answer answer)
@@ -1107,17 +1094,16 @@ void show (const kf::ui::Menu& menu, const kf::ui::View* beside, Answer answer)
 
 void showAt (const kf::ui::Menu& menu, Rectangle<int> screenArea, Answer answer)
 {
-    if (shownDrawn (menu, { screenArea }, answer)) return;
-    if (! shownOwn (menu, screenArea, answer))
-        showJuce (menu, PopupMenu::Options().withTargetScreenArea (screenArea), std::move (answer));
+    if (shownOther (menu, { screenArea }, answer) || shownDrawn (menu, { screenArea }, answer)) return;
+    if (! shownOwn (menu, screenArea, answer)) notShown (answer);
 }
 
 void showAtPointer (const kf::ui::Menu& menu, Component* over, Answer answer)
 {
     if (over == nullptr) { show (menu, std::move (answer)); return; }
+    if (shownOther (menu, { std::nullopt, over, nullptr, true }, answer)) return;
     if (shownDrawn (menu, { std::nullopt, over }, answer)) return;
-    if (! shownOwn (menu, std::nullopt, answer))
-        showJuce (menu, PopupMenu::Options().withTargetComponent (over).withMousePosition(), std::move (answer));
+    if (! shownOwn (menu, std::nullopt, answer)) notShown (answer);
 }
 
 // A view's menu beside it (a combo box's list), laid out as JUCE's
@@ -1127,23 +1113,22 @@ void JuceView::showMenu (const kf::ui::Menu& menu, const kf::ui::MenuShape& shap
     Answer once = [safe = Component::SafePointer<JuceView> (this), answer = std::move (answer)] (int r) { if (safe != nullptr && answer) answer (r); };
     if (shape.atPointer)
     {
+        if (shownOther (menu, { std::nullopt, this, nullptr, true }, once)) return;
         if (shownDrawn (menu, { std::nullopt, this }, once)) return;
-        if (shownOwn (menu, std::nullopt, once)) return;
-        auto at = PopupMenu::Options().withTargetComponent (this).withMousePosition();
-        showJuce (menu, at, std::move (once));
+        if (! shownOwn (menu, std::nullopt, once)) notShown (once);
         return;
     }
     // A list (a combo box's) as the Mac's pop-up button's; other menus beside the view.
+    if (shownOther (menu, { getScreenBounds(), this, &shape }, once)) return;
     if (shownDrawn (menu, { getScreenBounds(), this, &shape }, once)) return;
-    if (shape.oneColumn ? shownOwnList (menu, getScreenBounds(), shape, once) : shownOwn (menu, getScreenBounds(), once)) return;
-    showJuce (menu, listOptions (PopupMenu::Options().withTargetComponent (this), shape), std::move (once));
+    if (! (shape.oneColumn ? shownOwnList (menu, getScreenBounds(), shape, once) : shownOwn (menu, getScreenBounds(), once))) notShown (once);
 }
 
 void showList (const kf::ui::Menu& menu, juce::Rectangle<int> screenArea, const kf::ui::MenuShape& shape, Answer answer)
 {
+    if (shownOther (menu, { screenArea, nullptr, &shape }, answer)) return;
     if (shownDrawn (menu, { screenArea, nullptr, &shape }, answer)) return;
-    if (shownOwnList (menu, screenArea, shape, answer)) return;
-    showJuce (menu, listOptions (PopupMenu::Options().withTargetScreenArea (screenArea), shape), std::move (answer));
+    if (! shownOwnList (menu, screenArea, shape, answer)) notShown (answer);
 }
 
 void JuceView::dismissMenus() { uikf::dismissMenus(); }

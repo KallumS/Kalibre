@@ -32,7 +32,7 @@ public:
     MainView& view();
 
     // The Mac's menu bar: Kalibre's menus (MainView::menuFor), shown by the Mac
-    // itself with KALIBRE_OWN_MENUS=on (0197, layer 3), otherwise by JUCE's.
+    // itself (0197 layer 3; JUCE's way back gone in 0199's layer 7).
     void useMenuBar();
 
     void setVisible (bool);
@@ -48,7 +48,6 @@ public:
 
 private:
     std::unique_ptr<Shown> shown;
-    juce::PopupMenu extraAppMenu;
 };
 
 } // namespace kal

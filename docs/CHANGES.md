@@ -11,6 +11,8 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
 
 ## 18 December 2026
 
+- For whoever works on Kalibre: JUCE's menus are gone from Kalibre. `KALIBRE_JUCE_MENUS=on` and `KALIBRE_OWN_MENUS=off` no longer bring back JUCE's pop-up menus; on Windows and Linux the menu bar along the top of the main window (File, Edit, Track…) is Kalibre's own now, `kf::ui::MenuBar`, JUCE's ported rule for rule and checked against it: each name's place, the bar drawn the same to the pixel, a menu opening under its name, Left and Right, the pointer moving to another name, a click off the names closing it. Nothing looks different; on the Mac the menu bar was already the Mac's own.
+
 - For whoever works on Kalibre: JUCE's windows are gone from Kalibre. `KALIBRE_JUCE_WINDOWS=on` no longer brings back JUCE's main window, settings windows, plug-in windows, toolbox or Battle Pass window: every window is Kalibre's own, as it has been by default since 14 December. On Linux the app now needs X11's, Cairo's and Pango's headers to build. The tests that compare a window with JUCE's make JUCE's themselves (0199 layer 7, piece 6, step 1). Nothing on screen changes.
 
 - For whoever works on Kalibre: no part of Kalibre includes JUCE's plug-in module any more; JUCE's plug-in description conversions live with the tests. The LV2 standard's own descriptions, which Kalibre's LV2 hosting gives to every LV2 plug-in's world, are built in from Kalibre's own copy of LV2 (`Source/Engine/Lv2Bundles.h`, written by `tools/lv2_bundles.py`) in place of JUCE's, the same to the byte (0199 layer 7, piece 5c, step 9). Nothing changes in the sound or on screen.

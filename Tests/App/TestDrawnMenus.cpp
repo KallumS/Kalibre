@@ -14,8 +14,10 @@
 #include "Check.h"
 #include "BuiltFor.h"   // KF_MAC, KF_WINDOWS, KF_LINUX (0199 layer 7)
 #include "UiJuce.h"
+#include "JuceMenus.h"
 #include "Theme.h"
 #include "DrawnMenu.h"
+#include "MenuBar.h"
 #include "DrawJuce.h"
 #include "Window.h"
 
@@ -61,8 +63,7 @@ void settle (int ms = 80) { MessageManager::getInstance()->runDispatchLoopUntil 
 struct Showing
 {
     explicit Showing (bool drawnOne)
-        : juceOnes ("KALIBRE_JUCE_MENUS", drawnOne ? nullptr : "on"), own ("KALIBRE_OWN_MENUS", nullptr),
-          drawnOnes ("KALIBRE_DRAWN_MENUS", drawnOne ? "on" : nullptr)
+        : juceOnes (! drawnOne), drawnOnes ("KALIBRE_DRAWN_MENUS", drawnOne ? "on" : nullptr)
     {
         uikf::holdMenusForTests (false);
     }
@@ -73,7 +74,8 @@ struct Showing
         settle (120);
         uikf::holdMenusForTests (true);
     }
-    Switch juceOnes, own, drawnOnes;
+    kal::testing::JuceMenus juceOnes;   // JUCE's PopupMenu, as KALIBRE_JUCE_MENUS=on gave (0199 layer 7)
+    Switch drawnOnes;
 };
 
 bool drawnAvailable()
@@ -401,7 +403,7 @@ void waitForAnswer (Told& t, size_t count)
 } // namespace
 
 //==============================================================================
-TEST ("stage 6 (0199, layer 5): Windows' and Linux's menus are Kalibre's own, drawn by it, by default; JUCE's with KALIBRE_JUCE_MENUS=on; the Mac keeps its own (drawn ones there only with KALIBRE_DRAWN_MENUS=on), and the test program holds Kalibre's open as it does the Mac's")
+TEST ("stage 6 (0199, layer 5): Windows' and Linux's menus are Kalibre's own, drawn by it (JUCE's way back, KALIBRE_JUCE_MENUS=on, gone in layer 7); the Mac keeps its own (drawn ones there only with KALIBRE_DRAWN_MENUS=on), and the test program holds Kalibre's open as it does the Mac's")
 {
     kal::theme::LookAndFeel look;
     LookAndFeel::setDefaultLookAndFeel (&look);
@@ -428,14 +430,11 @@ TEST ("stage 6 (0199, layer 5): Windows' and Linux's menus are Kalibre's own, dr
         waitForAnswer (told, 2);
         CHECK_EQ (told.all(), std::string ("action 4, answer 4"));
         CHECK (! uikf::menuOpen());
-        // JUCE's when asked: KALIBRE_JUCE_MENUS=on, or KALIBRE_OWN_MENUS=off.
+        // JUCE's way back is gone (layer 7): KALIBRE_JUCE_MENUS=on and KALIBRE_OWN_MENUS=off change nothing
+        // ("stage 6 (0199, layer 2): a menu Kalibre opens is Kalibre's own…" in TestJuceGone.cpp).
         theirs.set ("on");
-        CHECK (! uikf::ownMenus());
-        CHECK (! uikf::drawnMenus());
-        theirs.set (nullptr);
         own.set ("off");
-        CHECK (! uikf::ownMenus());
-        CHECK (! uikf::drawnMenus());
+        CHECK (uikf::ownMenus());
     }
     LookAndFeel::setDefaultLookAndFeel (nullptr);
 }
@@ -955,5 +954,206 @@ TEST ("stage 6 (0199, layer 5): with the pointer over Kalibre's drawn menu and K
         }
         DrawnMenu::setSystem (before);
     }
+    LookAndFeel::setDefaultLookAndFeel (nullptr);
+}
+
+//==============================================================================
+// Kalibre's own menu bar, for Windows and Linux (0199 layer 7, piece 6): JUCE's
+// MenuBarComponent ported. Both shown at the same place on the screen with the
+// same names and menus; JUCE's told of the pointer as its global listener tells
+// it (its own calls), Kalibre's through its window, as the system tells it.
+namespace
+{
+const std::vector<kf::String> barNames { "File", "Edit", "Track", "Help" };
+kf::ui::Menu barMenu (int index)   // a menu of its own length, to tell which is open
+{
+    kf::ui::Menu m;
+    for (int k = 0; k < index + 2; ++k) m.addItem (k + 1, "Item " + std::to_string (index) + "." + std::to_string (k));
+    return m;
+}
+struct JuceBarModel : MenuBarModel
+{
+    StringArray getMenuBarNames() override { StringArray a; for (auto& n : barNames) a.add (juce::String::fromUTF8 (n.toStdString().c_str())); return a; }
+    PopupMenu getMenuForIndex (int index, const juce::String&) override { return uikf::toJuce (barMenu (index)); }
+    void menuItemSelected (int, int) override {}
+};
+struct ScreenAt : kf::ui::WindowSystem
+{
+    kf::draw::Point origin;
+    void redraw (kf::draw::Rect) override {}
+    kf::draw::Point screenOrigin() const override { return origin; }
+};
+} // namespace
+
+TEST ("stage 6 (0199, layer 7): Kalibre's own menu bar (Windows and Linux) is JUCE's MenuBarComponent: each name's place, drawn alike with Kalibre's look, a name's menu opened under it at least as wide, Left and Right going round, the pointer over another name opening that one, a press on the bar where there's no name closing it")
+{
+    kal::theme::LookAndFeel look;
+    LookAndFeel::setDefaultLookAndFeel (&look);
+    auto* lookBefore = kf::ui::look();
+    kf::ui::setLook (&look);
+    if (drawnAvailable())
+    {
+        const auto half = awayFromPointer();
+        const Point<int> origin (half.getX() + 40, half.getY() + 120);
+        const int width = 600, height = 24;
+        std::string said[2];
+        Image pictures[2];
+        bool juceTakesPointer = true;
+        std::pair<std::string, std::string> juceMenuAt;   // JUCE's first menu and third, where they opened
+        for (bool drawn : { false, true })
+        {
+            Showing s (drawn);
+            std::string steps;
+            JuceBarModel juceModel;
+            MenuBarComponent juceBar (&juceModel);
+            ScreenAt screen;
+            screen.origin = { (float) origin.x, (float) origin.y };
+            kf::ui::MenuBar bar ({ [] { return barNames; }, [] (int i) { return barMenu (i); }, {} });
+            kf::ui::Window window (bar);
+            window.setSystem (&screen);
+            window.setSize ((float) width, (float) height);
+            if (! drawn)
+            {
+                juceBar.setBounds (origin.x, origin.y, width, height);
+                juceBar.addToDesktop (ComponentPeer::windowIsTemporary);
+                juceBar.setVisible (true);
+                // JUCE's menu goes once no window of the program has the keys
+                // (MenuWindow::doesAnyJuceCompHaveFocus); in the app the main window has them.
+                juceBar.setWantsKeyboardFocus (true);
+                juceBar.grabKeyboardFocus();
+            }
+            settle (60);
+
+            // Each name's place.
+            for (int i = 0; i < (int) barNames.size(); ++i)
+            {
+                const auto r = drawn ? Rectangle<int> (bar.itemBounds (i).x, bar.itemBounds (i).y, bar.itemBounds (i).w, bar.itemBounds (i).h)
+                                     : juceBar.getChildComponent (i)->getBounds();
+                steps += place (r) + " ";
+            }
+            // What's open: its menu's window, from the bar's place, and how many items it has.
+            // JUCE's is read at once, before its timer looks: it closes whenever the test program
+            // isn't the one in front (MenuWindow::doesAnyJuceCompHaveFocus), as the layout test reads it.
+            auto open = [&]
+            {
+                if (drawn)
+                {
+                    if (DrawnMenu::levels() == 0) return std::string ("none");
+                    return place (toInt (DrawnMenu::frameOf (0)) - origin) + " of " + std::to_string (DrawnMenu::itemsOf (0).size());
+                }
+                const auto all = juceWindows();
+                if (all.empty()) return std::string ("none");
+                return place (all[0]->getScreenBounds() - origin) + " of " + std::to_string (all[0]->getNumChildComponents());
+            };
+            auto key = [&] (bool right)
+            {
+                if (drawn) bar.keyPressed (kf::ui::Key (right ? kf::ui::Key::right : kf::ui::Key::left));
+                else juceBar.keyPressed (KeyPress (right ? KeyPress::rightKey : KeyPress::leftKey));
+            };
+            auto pointer = [&] (Hand::Kind kind, Point<int> local)
+            {
+                const auto mods = kind == Hand::Kind::down ? ModifierKeys (ModifierKeys::leftButtonModifier) : ModifierKeys();
+                ModifierKeys::currentModifiers = mods;
+                if (drawn)
+                {
+                    const double t = Time::getMillisecondCounterHiRes() / 1000.0;
+                    const kf::draw::Point p { (float) local.x, (float) local.y };
+                    if (kind == Hand::Kind::move) window.mouseMove (p, uikf::toKf (mods), t);
+                    else if (kind == Hand::Kind::down) window.mouseDown (p, uikf::toKf (mods), t);
+                    else window.mouseUp (p, uikf::toKf (mods), t);
+                    return;
+                }
+                const auto& source = Desktop::getInstance().getMainMouseSource();
+                const MouseEvent e (source, local.toFloat(), mods, MouseInputSource::defaultPressure, 0, 0, 0, 0, &juceBar, &juceBar,
+                                    Time::getCurrentTime(), local.toFloat(), Time::getCurrentTime(), 1, false);
+                if (kind == Hand::Kind::move) juceBar.mouseMove (e);
+                else if (kind == Hand::Kind::down) juceBar.mouseDown (e);
+                else juceBar.mouseUp (e);
+            };
+            auto centreOf = [&] (int i)
+            {
+                const auto r = drawn ? Rectangle<int> (bar.itemBounds (i).x, 0, bar.itemBounds (i).w, height) : juceBar.getChildComponent (i)->getBounds();
+                return r.getCentre();
+            };
+
+            steps += "| " + open();
+            if (drawn) bar.showMenu (1); else juceBar.showMenu (1);
+            steps += " | " + open();
+            // The bar, its second name open.
+            if (drawn)
+            {
+                Image img (Image::ARGB, width, height, true);
+                {
+                    Graphics g (img);
+                    kal::JuceCanvas c (g);
+                    window.paint (c, { 0, 0, (float) width, (float) height });
+                }
+                pictures[1] = img;
+            }
+            else pictures[0] = juceBar.createComponentSnapshot (juceBar.getLocalBounds(), true, 1.0f);
+            key (true);
+            const auto third = open();
+            steps += " | right " + third;
+            std::string first;
+            for (int k = 0; k < 3; ++k) { key (false); const auto now = open(); if (k == 1) first = now; steps += " | left " + now; }
+            if (! drawn) juceMenuAt = { first, third };
+            // JUCE's bar takes the pointer only where the system says its window is the one
+            // at that point (Component::reallyContains): another program's window over it, it
+            // can't be asked, and those steps are left out on both sides.
+            if (! drawn)
+                for (auto p : { centreOf (0), centreOf (2), Point<int> (width - 10, height / 2) })
+                    juceTakesPointer = juceTakesPointer && juceBar.reallyContains (p, true);
+            steps += " ||";
+            pointer (Hand::Kind::move, centreOf (0));
+            steps += " | over 0 " + open();
+            pointer (Hand::Kind::move, centreOf (2) + Point<int> (2, 0));
+            steps += " | over 2 " + open();
+            pointer (Hand::Kind::move, { width - 10, height / 2 });
+            steps += " | past the names " + open();
+            pointer (Hand::Kind::down, { width - 10, height / 2 });
+            pointer (Hand::Kind::up, { width - 10, height / 2 });
+            steps += " | pressed there " + open();
+            said[drawn ? 1 : 0] = steps;
+            if (drawn) DrawnMenu::dismissAll(); else PopupMenu::dismissAllActiveMenus();
+            settle (60);
+            window.setSystem (nullptr);
+        }
+        if (! juceTakesPointer)
+        {
+            // Held against JUCE's rule instead (MenuBarComponent::mouseMove opens the menu of the
+            // name under the pointer while one's open; mouseUp on the bar off the names closes it),
+            // with JUCE's own menus where they opened from the keys.
+            std::printf ("  (another window over JUCE's bar here: its pointer's steps held against its rule)\n");
+            said[0] = said[0].substr (0, said[0].find (" ||")) + " || | over 0 " + juceMenuAt.first + " | over 2 " + juceMenuAt.second
+                    + " | past the names " + juceMenuAt.second + " | pressed there none";
+        }
+        CHECK_EQ (said[1], said[0]);
+        std::printf ("  %s\n", said[0].c_str());
+        CHECK (pictures[0].isValid() && pictures[1].isValid());
+        if (pictures[0].isValid() && pictures[1].isValid())
+        {
+            int apart = 0, worst = 0;
+            for (int y = 0; y < height; ++y)
+                for (int x = 0; x < width; ++x)
+                {
+                    const auto a = pictures[0].getPixelAt (x, y), b = pictures[1].getPixelAt (x, y);
+                    const int d = std::max ({ std::abs (a.getRed() - b.getRed()), std::abs (a.getGreen() - b.getGreen()), std::abs (a.getBlue() - b.getBlue()) });
+                    worst = std::max (worst, d);
+                    if (d > 8) ++apart;
+                }
+            // Words' edges may be smoothed a little differently; nothing else.
+            std::printf ("  pixels apart by more than 8/255: %d (the most %d)\n", apart, worst);
+            if (auto* dir = std::getenv ("KALIBRE_TEST_PICTURES"))
+                for (int k = 0; k < 2; ++k)
+                {
+                    File f (juce::String (dir) + (k == 0 ? "/menubar-juce.png" : "/menubar-kalibre.png"));
+                    f.deleteFile();
+                    FileOutputStream out (f);
+                    PNGImageFormat().writeImageToStream (pictures[k], out);
+                }
+            CHECK (apart <= 40);
+        }
+    }
+    kf::ui::setLook (lookBefore);
     LookAndFeel::setDefaultLookAndFeel (nullptr);
 }

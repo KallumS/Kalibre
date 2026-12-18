@@ -32,6 +32,7 @@
 #include "Surfaces.h"
 #include "TopBar.h"
 #include "UiJuce.h"
+#include "MenuBar.h"
 
 namespace kal
 {
@@ -55,7 +56,6 @@ struct ActivityWatch : public juce::MouseListener
 // The window's contents: Kalibre's own view (0197, layer 2), carried by
 // MainComponent in a JUCE window, or by a window of Kalibre's own.
 class MainView : public kf::ui::View,
-                 public juce::MenuBarModel,
                  private kf::ChangeListener
 {
 public:
@@ -75,11 +75,12 @@ public:
     // The sizes a double-click on a handle's dots brings back (0095).
     static constexpr int defaultLowerHeight = 320, defaultBrowserWidth = 320;
 
-    // MenuBarModel (Menus.cpp): File, Edit, Track, Transport, Automation, View, Scripts, Help.
-    juce::StringArray getMenuBarNames() override;
-    juce::PopupMenu getMenuForIndex (int, const juce::String&) override;
-    kf::ui::Menu menuFor (int index);   // the menu bar's menus, Kalibre's own (layer 3)
-    void menuItemSelected (int, int) override {}
+    // The menu bar's (Menus.cpp): File, Edit, Track, Transport, Automation, View, Scripts, Help,
+    // and each one's menu, Kalibre's own (0197 layer 3), made as it opens.
+    static std::vector<kf::String> menuBarNames();
+    kf::ui::Menu menuFor (int index);
+    // The menu bar along the top on Windows and Linux (Kalibre's own, 0199 layer 7); the Mac's is its own.
+    kf::ui::MenuBar* menuBarView() { return menuBar.get(); }
     kf::ui::Menu appMenu();
     // About Kalibre: its version (1.0.0 and on; every change goes up, docs/CHANGES.md).
     static kf::String aboutText();
@@ -156,9 +157,8 @@ private:
     LowerZone lower;
     Browser browser;
     Surfaces surfaces;
-    // On Linux and Windows, JUCE's, in the view (until its own, stage 6); the Mac uses its own.
-    std::unique_ptr<juce::MenuBarComponent> menuBar;
-    std::unique_ptr<uikf::Foreign> menuBarPart;
+    // On Linux and Windows, Kalibre's own along the top (0199 layer 7, piece 6); the Mac uses its own.
+    std::unique_ptr<kf::ui::MenuBar> menuBar;
     uikf::FilePanels chooser;
     std::unique_ptr<PluginManagerWindow> pluginWindow;
     std::unique_ptr<ArticulationManagerWindow> articulationWindow;

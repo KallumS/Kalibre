@@ -65,9 +65,9 @@ MainView::MainView (Controller& ctrl) : c (ctrl), top (ctrl), transport (ctrl), 
     browser.setVisible (false);
     add (browser);
    #if ! KF_MAC
-    menuBar = std::make_unique<MenuBarComponent> (this);
-    menuBarPart = std::make_unique<uikf::Foreign> (*menuBar);
-    add (*menuBarPart);
+    menuBar = std::make_unique<kf::ui::MenuBar> (kf::ui::MenuBar::Model { [] { return menuBarNames(); },
+                                                                         [this] (int i) { return menuFor (i); }, {} });
+    add (*menuBar);
    #endif
     if (auto* s = settings())
     {
@@ -158,7 +158,7 @@ MainView::~MainView()
         s->setValue ("theme", theme::currentPalette());
         settingsFile().reset();   // saved as it goes
     }
-    if (menuBarPart) remove (*menuBarPart);
+    if (menuBar) remove (*menuBar);
 }
 
 void MainView::changeListenerCallback (kf::ChangeBroadcaster*)
@@ -327,7 +327,7 @@ void MainView::paint (kf::draw::Canvas& canvas)
 void MainView::resized()
 {
     auto r = uikf::area (*this);
-    if (menuBarPart) uikf::place (*menuBarPart, r.removeFromTop (theme::px (24)));
+    if (menuBar) uikf::place (*menuBar, r.removeFromTop (theme::px (24)));
     uikf::place (top, kf::draw::IntRect { r.getX(), r.getY(), r.getWidth(), 1 });
     uikf::place (top, r.removeFromTop (top.preferredHeight()));
     // The transport, along the bottom under everything (asked for, 0095).

@@ -958,6 +958,9 @@ void DrawnMenu::pointerEvent (const Window::Pointer& e)
     // Each window, the menu's first, then each submenu's, as JUCE's global
     // listeners are told in the order they were added; those gone meanwhile skipped.
     if (e.kind != Window::Pointer::Kind::wheel) Level::buttonsTold() = e.mods.isAnyButtonDown();
+    // What it was opened for, first (it listened before the menu showed).
+    if (auto& open = openMenu(); open != nullptr && open->options.heardToo)
+        if (auto heard = open->options.heardToo) heard (e);
     std::vector<std::pair<Level*, std::shared_ptr<bool>>> now;
     for (auto* l = openMenu().get(); l != nullptr; l = l->activeSubMenu.get()) now.push_back ({ l, l->alive });
     if (e.kind == Window::Pointer::Kind::wheel)

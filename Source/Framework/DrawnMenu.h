@@ -51,6 +51,9 @@ public:
         std::function<bool()> targetGone;
         std::function<bool (draw::Point screen)> overTarget;
         std::function<bool (const Key&)> targetKey;
+        // Told of the pointer wherever it is while the menu is open, before the
+        // menu is (JUCE's menu bar, a global mouse listener while its menu's open).
+        std::function<void (const Window::Pointer&)> heardToo;
     };
 
     // What it needs of the system around it (the app's; a test may change parts).

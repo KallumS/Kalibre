@@ -118,6 +118,14 @@ public:
     virtual void drawMenuHeader (draw::Canvas&, draw::Rect area, const String&);
     virtual void drawMenuColumnGap (draw::Canvas&, draw::Rect) {}
     virtual void drawMenuScrollArrow (draw::Canvas&, draw::Rect area, bool up);
+    // The menu bar along a window's top (Windows' and Linux's; the Mac's is its
+    // own), as JUCE's MenuBarComponent asks its LookAndFeel: a name's width at
+    // the bar's height (its font's width and the bar's height, JUCE's), the bar
+    // behind the names (the pointer over it, or a menu open), and each name, the
+    // one under the pointer and the one whose menu is open.
+    virtual int menuBarItemWidth (const String& name, int barHeight);
+    virtual void drawMenuBarBackground (draw::Canvas&, float width, float height, bool overBar);
+    virtual void drawMenuBarItem (draw::Canvas&, float width, float height, int index, const String& name, bool over, bool open, bool overBar);
 };
 void setLook (Look*);   // the app's; nullptr: plain
 Look* look();

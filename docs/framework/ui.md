@@ -71,9 +71,10 @@ Layer 2 gives the views their own kind (`kf::ui`):
   ticked, a key written beside it, a colour, a submenu), separators and
   headings, by JUCE's rules: no separator first or twice running, a submenu
   with nothing in it greyed, separators not counted. Every menu in Kalibre
-  is one, the menu bar's too. `uikf::show` shows it: today as JUCE's
-  `PopupMenu` (`uikf::toJuce`), or on the Mac as the Mac's own menu
-  (`NSMenu`, `Source/App/MenusMac.mm`) with `KALIBRE_OWN_MENUS=on`.
+  is one, the menu bar's too. `uikf::show` shows it: on Windows and Linux as Kalibre's drawn
+  menu (`kf::ui::DrawnMenu`, drawn-menu.md), on the Mac as the Mac's own
+  (`NSMenu`, `Source/App/MenusMac.mm`); JUCE's `PopupMenu` only in the
+  tests (`uikf::toJuce`, `Tests/App/JuceMenus.h`) since layer 7.
 - `kf::ui::Question` (layer 3, `Source/Framework/Question.*`): what a question
   holds: its title and words, its fields (words to type, a list to choose
   from, a tick, a list of ticks that scrolls, a list of lines read through, a
@@ -186,7 +187,9 @@ Layer 2 gives the views their own kind (`kf::ui`):
   children; it draws the divider and the browser's edge, follows their
   drags, takes the window's keys (step input's numbers, then `Keys`), and
   says the song's name and Edited through `onTitle`. On Windows and Linux
-  JUCE's menu bar sits in it in a `uikf::Foreign` until stage 6.
+  its menu bar is Kalibre's own `kf::ui::MenuBar` (layer 7; JUCE's sat in a
+  `uikf::Foreign` before), its menus from `MainView::menuFor`, its names
+  from `MainView::menuBarNames` (the Mac's menu bar has the same).
   `MainComponent` is its JUCE carrier, which is also what carries drags
   within the window JUCE's way (`DragAndDropContainer`) and where
   questions are asked (`ui::setHost`); `MainWindow` holds it until layer 7.
@@ -634,8 +637,10 @@ do), so it's left out under CI's Linux without one.
 
 ## Switches and settings
 
-- The Mac's own menus, by default since 14 December (0199 layer 2;
-  `KALIBRE_JUCE_MENUS=on`, or `KALIBRE_OWN_MENUS=off`, for JUCE's): every
+- The Mac's own menus, by default since 14 December (0199 layer 2; JUCE's
+  way back, `KALIBRE_JUCE_MENUS=on` or `KALIBRE_OWN_MENUS=off`, gone on 18
+  December, layer 7: the tests compare with JUCE's through
+  `Tests/App/JuceMenus.h`): every
   menu Kalibre opens (right-clicks,
   buttons' menus) is the Mac's own, drawn by the Mac, in place of JUCE's
   drawn one, and so is the menu bar (`uikf::setMacMenuBar`): Kalibre's
@@ -710,7 +715,7 @@ they moved.
 | A screen reader finds every control and can say its name | app test "ui (0197, layer 1)" | 74 controls in the demo song's window (the browser on Plug-ins, the lower zone on Devices), 72 named (the arrangement's two scroll bars aren't) | passes with the Meters tab Kalibre's (it says "Meters" as before) |
 | A menu holds what JUCE's does: words, numbers, greyed, ticked, keys, colours, headings, separators, submenus (an empty one greyed) | core test "ui (0197, layer 3): a menu keeps JUCE's rules..."; app test "ui (0197, layer 3): a menu of Kalibre's own, shown by JUCE, holds what the same calls on JUCE's PopupMenu hold..." | `PopupMenu` | the same, item for item; the Mac's own menu reads back the same |
 | A menu shown, let go of, answers 0 and does nothing | the same app test | passes | passes |
-| The Mac's own menu (`KALIBRE_OWN_MENUS=on`): opened, chosen in, its item's action done and then the answer given; let go of, 0 | app test "ui (0197, layer 3): the Mac's own menu, chosen in..." (failed first: the answer came before the action) | the order | the same order |
+| The Mac's own menu: opened, chosen in, its item's action done and then the answer given; let go of, 0 | app test "ui (0197, layer 3): the Mac's own menu, chosen in..." (failed first: the answer came before the action) | the order | the same order |
 | Every menu in Kalibre (the arrangement's, the rack's, the browser's, the piano roll's, the devices', the menu bar's) | app tests "window: " (13), "plug-in slots", "drums: " (11), "top bar" (6), "iano roll" (12), "articulation" (3), "pictures: " (4), "tools: " (11), "device rack" (2), "rack: " (4), "modulator" (8), "scale" (4), "song version" (2), "sampler: " (9), "x/y morph: " (2), "container: " (8), "clip launcher" (9), "lower zone" (7), "drum pads: " (9), "CC lane", "mixer" (3), "presets" (3); the plug-in menus' "plug-ins: " tests on CI | passes | passes |
 | A question holds what JUCE's AlertWindow does, part for part (words, lists, ticks, buttons, greyed, keys), and answers what was typed, chosen and ticked; a panel's own button closes it | core test "ui (0197, layer 3): a question holds its fields and buttons..."; app test "ui (0197, layer 3): a question of Kalibre's own is JUCE's AlertWindow built by the same calls..." | `AlertWindow` | the same, part for part |
 | Every question in Kalibre: the export and import windows, Save the changes?, the renames, Track Delay, Tempo, Time Signature, Insert Bars, the export queue, Give To, runs, chords, presets, templates, workspaces, Fix Note Timings, Split at Transients, Link maps, a Lua tool's message | app tests "export: " (7), "import: ", "split at transients: " (2), "window: " (13), "UAT" (60), "UAT 9 December: the export queue" (2), "track presets: ", "fix note timings" (4), "tools: " (11), "sampler: " (9), "drum pads: " (9), "drums: " (11), "lua" (2), "folder" (16), "arrangement" (11), "top bar" (6), "random: " (12), "agents: " (8); KalibreRender's question pictures, with JUCE drawing (`KALIBRE_SOFTWARE_DRAWING=on`) | the pictures | the same, byte for byte |
@@ -720,7 +725,7 @@ they moved.
 | A file panel opens on the Mac near the top of the screen, above plug-ins' windows | by hand (a panel can't be driven by a test) | `FilePanelsMac.mm` | the same: still the system's own panel |
 | The Mac's panel, made by Kalibre, is set as JUCE's set it (title, message, kinds of file, files or folders, several, aliases, new folders, where it starts, the name, the level), greys other kinds, and Kalibre's windows wait while it's open (0199 layer 5) | app test "stage 6 (0199, layer 5): on the Mac an Open or Save panel is the Mac's own…" | `juce_FileChooser_mac.mm` | the same settings, read back from the panel; by hand in the UAT |
 | A combo box's list: on the Mac the Mac's own, placed as an `NSPopUpButton`'s (over the box, the chosen item or the first where the box is, at least as wide), the keys the Mac's; JUCE's list, as wide as the box, on Windows and Linux and with `KALIBRE_JUCE_MENUS=on` (0199 layer 5) | app tests "ui (0197, layer 4): Kalibre's own combo box…" (the list's place and width read on the screen; failed with it below the box), "stage 6 (0199, layer 2): a combo box's list…" | JUCE's `ComboBox` | the same, the Mac's list as the Mac's |
-| The Mac's menu bar (`KALIBRE_OWN_MENUS=on`): Kalibre's menus, made again as each opens, keys written beside them, the items doing what they say, the app menu's Hide and Quit | app test "ui (0197, layer 3): the Mac's own menu bar holds Kalibre's menus..." | JUCE's (no keys written) | passes; keys written |
+| The Mac's menu bar: Kalibre's menus, made again as each opens, keys written beside them, the items doing what they say, the app menu's Hide and Quit | app test "ui (0197, layer 3): the Mac's own menu bar holds Kalibre's menus..." | JUCE's (no keys written) | passes; keys written |
 | A menu opens quickly | `ui.menu` | 10.6 ms | 8.2 ms (Kalibre's menu, shown by JUCE's) |
 | A question opens quickly | `ui.question` | 13.6 ms | 12.7 ms (Kalibre's question, asked as JUCE's) |
 | A settings window opens quickly | `ui.settingsWindow` | 17.3 ms | not yet |

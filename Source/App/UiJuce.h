@@ -304,33 +304,51 @@ public:
     V* operator->() { return &get(); }
     const V* operator->() const { return &get(); }
 };
-// Menus (layer 3): a kf::ui::Menu shown, on the Mac as its own menu (NSMenu; by
-// default since 0199 layer 2, JUCE's with KALIBRE_JUCE_MENUS=on), elsewhere as
-// JUCE's PopupMenu built from it. `answer` is told the chosen item's id, 0 for
-// none, after its action; either may be left out.
+// Menus (layer 3): a kf::ui::Menu shown, on the Mac as its own menu (NSMenu),
+// elsewhere drawn by Kalibre (kf::ui::DrawnMenu, 0199 layer 5); JUCE's way back
+// (KALIBRE_JUCE_MENUS=on) went in 0199's layer 7, piece 6. `answer` is told the
+// chosen item's id, 0 for none, after its action; either may be left out.
 using Answer = std::function<void (int)>;
-juce::PopupMenu toJuce (const kf::ui::Menu&);
+juce::PopupMenu toJuce (const kf::ui::Menu&);   // the tests' JUCE half, until 0199's piece 8
 void show (const kf::ui::Menu&, Answer = {});                                // at the pointer
 void show (const kf::ui::Menu&, juce::Component* beside, Answer = {});       // beside it (at the pointer if none)
 void show (const kf::ui::Menu&, const kf::ui::View* beside, Answer = {});    // beside a view on screen
 void showAt (const kf::ui::Menu&, juce::Rectangle<int> screenArea, Answer = {});
 inline void showAt (const kf::ui::Menu& m, kf::draw::IntRect screenArea, Answer a = {}) { showAt (m, toJuce (screenArea), std::move (a)); }
 void showAtPointer (const kf::ui::Menu&, juce::Component* over, Answer = {}); // at the pointer, in this one's look
-// A list's menu (a combo box's), at its place on the screen: JUCE's, as wide as it, the
-// chosen one shown, on every system; the Mac's own menu doesn't yet match a list (0199).
+// A list's menu (a combo box's), at its place on the screen: as wide as it, the
+// chosen one shown (on the Mac as its own pop-up button's).
 void showList (const kf::ui::Menu&, juce::Rectangle<int> screenArea, const kf::ui::MenuShape&, Answer = {});
-// Kalibre's own menus, by default (JUCE's with KALIBRE_JUCE_MENUS=on, or KALIBRE_OWN_MENUS=off):
-// on the Mac its own, on Windows and Linux drawn by Kalibre (kf::ui::DrawnMenu, 0199 layer 5),
-// and on the Mac drawn too with KALIBRE_DRAWN_MENUS=on (the tests).
+// Kalibre's own menus, always (0199 layer 7): on the Mac its own, on Windows and Linux drawn
+// by Kalibre (kf::ui::DrawnMenu, 0199 layer 5), and on the Mac drawn too with
+// KALIBRE_DRAWN_MENUS=on (the tests).
 bool ownMenus();
 bool drawnMenus();
+// Where a menu was asked for, as JUCE's PopupMenu::Options said it.
+struct MenuPlace
+{
+    std::optional<juce::Rectangle<int>> area;   // on the screen; none: at the pointer
+    juce::Component* attached = nullptr;          // what it's for (JUCE's target component)
+    const kf::ui::MenuShape* list = nullptr;      // a list's (a combo box's)
+    bool atPointer = false;                       // at the pointer, over `attached`
+};
+// The test program's other menus (JUCE's PopupMenu, to compare with until 0199's
+// piece 8, Tests/App/JuceMenus.h): shown in place of Kalibre's own while `show` is
+// set; never set in Kalibre.
+struct OtherMenus
+{
+    std::function<void (const kf::ui::Menu&, const MenuPlace&, Answer)> show;
+    std::function<bool()> open;      // one of them open now
+    std::function<void()> dismiss;   // every one open let go of
+};
+OtherMenus& otherMenusForTests();
 // The test program: the Mac's own menus held open, not put on the screen (an NSMenu
 // holds the program until a person answers it). The one held is answered 0 when
 // another opens or it's let go of, as JUCE's open menu is.
 void holdMenusForTests (bool);
 const kf::ui::Menu* heldMenu();     // the one held open now, if one is
 void chooseInHeldMenu (int id);     // its item chosen: the action, then the answer
-bool menuOpen();                    // JUCE's on the screen, Kalibre's drawn one, or one of Kalibre's own held
+bool menuOpen();                    // Kalibre's drawn one, one of Kalibre's own held, or a test's other one
 void dismissMenus();                // every menu open let go of, answering 0
 
 // Questions (0197, layer 3): Kalibre's own, asked inside the main window
@@ -391,14 +409,14 @@ int openMacMenuHighlighted();        // tests: the item under the keys, or -1
 // if the menus are dismissed first, `pick` is dropped, not kept for the next one.
 void answerMacMenuWhenOpen (std::function<int()> pick);
 void dismissMacMenus();   // the open one let go, and a list asked for (and a test's answer waiting) not opened
-bool macMenusOn();        // the Mac's own menus are Kalibre's (by default; not with KALIBRE_JUCE_MENUS=on, nor KALIBRE_DRAWN_MENUS=on)
+bool macMenusOn();        // the Mac's own menus are Kalibre's (always, but with KALIBRE_DRAWN_MENUS=on)
 // Tests: after ms, chooses the open Mac menu's item at index (-1 lets go of it).
 void chooseInMacMenu (int index, int ms);
 // Tests and KalibreBench: as soon as a Mac menu is open on screen, `opened` is
 // called and the menu let go of (a Mac menu waits for a click; with none, for ever).
 void closeMacMenuWhenOpen (std::function<void()> opened);
 
-// The menu bar, the Mac's own (by default, 0199 layer 2): Kalibre's menus, each made
+// The menu bar, the Mac's own (0199 layer 2): Kalibre's menus, each made
 // as it opens, and the app's own menu (Kalibre's items, then Hide, Quit...).
 struct MacMenuBar
 {

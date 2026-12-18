@@ -12,6 +12,17 @@
 using namespace kal;
 using namespace juce;
 
+namespace
+{
+// The menu bar's names, as JUCE's MenuBarModel gave them (an API move, 0199 layer 7).
+StringArray barNames()
+{
+    StringArray names;
+    for (auto& n : kal::MainView::menuBarNames()) names.add (kal::toJuce (n));
+    return names;
+}
+} // namespace
+
 TEST ("window: every word is 7:1 on what it sits on")
 {
     CHECK (theme::contrast (theme::text, theme::ground) >= 7.0);
@@ -147,7 +158,7 @@ TEST ("themes: View > Themes sets every colour and the window's look, and draws 
         CHECK (look.findColour (PopupMenu::backgroundColourId) == juceColour (theme::raised));
         CHECK (theme::luminance (theme::ground) > theme::luminance (theme::text));   // dark words on a light ground
         // The View menu lists them, the one in use ticked.
-        const auto view = w->getMenuForIndex (5, "View");
+        const auto view = uikf::toJuce (w->menuFor (5));
         PopupMenu::MenuItemIterator it (view);
         const PopupMenu* themes = nullptr;
         while (it.next()) if (it.getItem().text == "Themes") themes = it.getItem().subMenu.get();
@@ -218,10 +229,10 @@ TEST ("window: the menus are all there")
     Engine engine (plugins);
     Controller c (engine);
     MainComponent w (c);
-    const auto names = w->getMenuBarNames();
+    const auto names = barNames();
     CHECK (names.contains ("File") && names.contains ("Edit") && names.contains ("Track") && names.contains ("Transport")
            && names.contains ("Automation") && names.contains ("View") && names.contains ("Scripts"));
-    for (int i = 0; i < names.size(); ++i) CHECK (w->getMenuForIndex (i, names[i]).getNumItems() > 0);
+    for (int i = 0; i < names.size(); ++i) CHECK (uikf::toJuce (w->menuFor (i)).getNumItems() > 0);
 }
 
 TEST ("window: a key can be given to another command, the menus say so, and a workspace brings a layout back")
@@ -542,8 +553,8 @@ TEST ("export: File > Export... is one item; its window holds every export, each
         MainComponent w (c);
         w.setSize (1440, 900);
         // The File menu has Export... and no other export of its own.
-        const auto bar = w->getMenuBarNames();
-        const auto file = w->getMenuForIndex (bar.indexOf ("File"), "File");
+        const auto bar = barNames();
+        const auto file = uikf::toJuce (w->menuFor (bar.indexOf ("File")));
         StringArray items;
         for (PopupMenu::MenuItemIterator it (file); it.next();) items.add (it.getItem().text);
         CHECK (items.contains (toJuce (ui::u8 ("Export\xe2\x80\xa6"))));
@@ -619,8 +630,8 @@ TEST ("import: File > Import... is one item; its window holds every import, DAWp
         c.project = Project();
         MainComponent w (c);
         w.setSize (1440, 900);
-        const auto bar = w->getMenuBarNames();
-        const auto file = w->getMenuForIndex (bar.indexOf ("File"), "File");
+        const auto bar = barNames();
+        const auto file = uikf::toJuce (w->menuFor (bar.indexOf ("File")));
         StringArray items;
         for (PopupMenu::MenuItemIterator it (file); it.next();) items.add (it.getItem().text);
         CHECK (items.contains (toJuce (ui::u8 ("Import\xe2\x80\xa6"))));
@@ -758,8 +769,8 @@ TEST ("window: the keys are under Help and the studio in the File menu, each a w
             for (PopupMenu::MenuItemIterator it (m); it.next();) s.add (it.getItem().text);
             return s;
         };
-        const auto bar = w->getMenuBarNames();
-        const auto file = w->getMenuForIndex (bar.indexOf ("File"), "File");
+        const auto bar = barNames();
+        const auto file = uikf::toJuce (w->menuFor (bar.indexOf ("File")));
         const PopupMenu* studio = nullptr;
         for (PopupMenu::MenuItemIterator it (file); it.next();)
             if (it.getItem().text == "Studio") studio = it.getItem().subMenu.get();
@@ -770,7 +781,7 @@ TEST ("window: the keys are under Help and the studio in the File menu, each a w
             CHECK (items.contains (toJuce (ui::u8 ("Sync and Control Surfaces\xe2\x80\xa6"))));
             CHECK (items.contains (toJuce (ui::u8 ("AI Agents\xe2\x80\xa6"))));
         }
-        CHECK (names (w->getMenuForIndex (bar.indexOf ("Help"), "Help")).contains (toJuce (ui::u8 ("Keys\xe2\x80\xa6"))));
+        CHECK (names (uikf::toJuce (w->menuFor (bar.indexOf ("Help")))).contains (toJuce (ui::u8 ("Keys\xe2\x80\xa6"))));
         // Not in the Kalibre menu as well: one place each.
         const auto app = names (uikf::toJuce (w->appMenu()));
         CHECK (! app.contains (toJuce (ui::u8 ("AI Agents\xe2\x80\xa6"))));
@@ -973,12 +984,12 @@ TEST ("window: View > Text Size offers 50%, 75%, 90%, 100%, 110%, 125%, 150% and
         c.refresh();
         MainComponent w (c);
         // The View menu's Text Size lists them in order.
-        const auto names = w->getMenuBarNames();
+        const auto names = barNames();
         StringArray sizes;
         for (int i = 0; i < names.size(); ++i)
             if (names[i] == "View")
             {
-                const auto view = w->getMenuForIndex (i, names[i]);   // kept: the iterator holds on to it
+                const auto view = uikf::toJuce (w->menuFor (i));   // kept: the iterator holds on to it
                 for (PopupMenu::MenuItemIterator it (view); it.next();)
                     if (it.getItem().text == "Text Size" && it.getItem().subMenu)
                         for (PopupMenu::MenuItemIterator s (*it.getItem().subMenu); s.next();) sizes.add (s.getItem().text);
@@ -1034,7 +1045,7 @@ TEST ("window: Kalibre is numbered by its build (Build 372, CI's run number, 015
     Controller c (engine);
     MainComponent w (c);
    #if ! KF_MAC
-    const auto app = w->getMenuForIndex (7, "Help");   // Windows and Linux keep it in Help (0139)
+    const auto app = uikf::toJuce (w->menuFor (7));   // Windows and Linux keep it in Help (0139)
    #else
     const auto app = uikf::toJuce (w->appMenu());
    #endif

@@ -1134,6 +1134,23 @@ switch, as the window's and the audio files' do.
   (`Tests/App/JuceWindows.h`, through `SettingsWindow::otherWindowForTests`)
   until piece 8; tests that allowed JUCE's window when the switch was on
   now ask for Kalibre's (an API move).
+- Piece 6, step 2 (18 December): JUCE's menus gone. `KALIBRE_JUCE_MENUS`
+  and `KALIBRE_OWN_MENUS` no longer bring back JUCE's `PopupMenu`, from a
+  test that failed first ("…KALIBRE_JUCE_MENUS=on and KALIBRE_OWN_MENUS=off
+  no longer bring JUCE's back (layer 7)"); the Mac always sets its own menu
+  bar. On Windows and Linux the menu bar is Kalibre's own
+  (`kf::ui::MenuBar`, JUCE's `MenuBarComponent` ported, its look in
+  `Look::menuBarItemWidth`, `drawMenuBarBackground`, `drawMenuBarItem`),
+  and `MainView` is no longer JUCE's `MenuBarModel` (`menuBarNames`,
+  `menuFor`). Its test against JUCE's on the screen beside it failed first
+  (the names after the first drawn off to the left: `draw::Moved` moves by
+  minus its offset) and with Right going two along and the pointer not
+  switching; the bar's picture is 0 pixels apart. JUCE's own pointer steps
+  can't be asked when another window lies over its bar (it asks the system
+  which window is at the point): then they're held against its rule. The
+  tests comparing menus with JUCE's show it through `Tests/App/JuceMenus.h`
+  (`uikf::otherMenusForTests`) until piece 8. Left for piece 7: MenusMac.mm
+  still clears JUCE's Mac menu model for `JUCEApplication`.
 - Build 897's rerun (16 December): the Mac's buffer sizes were the same
   both ways this time (the extra lines said Kalibre reads 16 to 4096 where
   the device says 15 to 4096, as JUCE); the no-denormals test was already

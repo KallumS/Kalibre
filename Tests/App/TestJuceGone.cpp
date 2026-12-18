@@ -52,7 +52,7 @@ TEST ("stage 6 (0199, layer 7): Kalibre's own sound and MIDI ports are the only 
 #include "UiJuce.h"
 #include "Theme.h"
 
-TEST ("stage 6 (0199, layer 2): a menu Kalibre opens is Kalibre's own by default, the Mac's own there and drawn by Kalibre on Windows and Linux (layer 5) (in the tests held open, not put on the screen, as JUCE's waits); KALIBRE_JUCE_MENUS=on brings JUCE's back")
+TEST ("stage 6 (0199, layer 2): a menu Kalibre opens is Kalibre's own, the Mac's own there and drawn by Kalibre on Windows and Linux (layer 5) (in the tests held open, not put on the screen, as JUCE's waits); KALIBRE_JUCE_MENUS=on and KALIBRE_OWN_MENUS=off no longer bring JUCE's back (layer 7)")
 {
     using namespace juce;
     Switch own ("KALIBRE_OWN_MENUS", nullptr), theirs ("KALIBRE_JUCE_MENUS", nullptr);
@@ -69,42 +69,40 @@ TEST ("stage 6 (0199, layer 2): a menu Kalibre opens is Kalibre's own by default
             for (int i = 0; i < 40 && ! kal::uikf::menuOpen(); ++i) MessageManager::getInstance()->runDispatchLoopUntil (25);
         };
         int answered = -1;
-       #if KF_MAC || KF_WINDOWS || KF_HAS_OWN_WINDOW_LINUX
-        // Kalibre's own by default: the Mac's own there, drawn by Kalibre on Windows and
-        // Linux (0199 layer 5; turned round with the musician's OK, 15 December).
-        CHECK (kal::uikf::ownMenus());
-       #if KF_MAC
-        CHECK (kal::uikf::macMenusOn() || kal::uikf::drawnMenus());   // drawn when KALIBRE_DRAWN_MENUS=on
-       #else
-        CHECK (kal::uikf::drawnMenus());
-       #endif
-        open (answered);
-        CHECK (kal::uikf::menuOpen());
-        CHECK (Component::getCurrentlyModalComponent() == nullptr);   // not JUCE's
-        CHECK (kal::uikf::heldMenu() != nullptr);
-        if (auto* held = kal::uikf::heldMenu()) CHECK_EQ (held->describe().size(), m.describe().size());
-        // Another opens: the first is let go of, answering 0, as JUCE's.
-        int second = -1;
-        kal::uikf::show (m, [&second] (int r) { second = r; });
-        MessageManager::getInstance()->runDispatchLoopUntil (50);
-        CHECK_EQ (answered, 0);
-        CHECK (kal::uikf::menuOpen());
-        // Chosen in.
-        kal::uikf::chooseInHeldMenu (4);
-        for (int i = 0; i < 40 && second < 0; ++i) MessageManager::getInstance()->runDispatchLoopUntil (25);
-        CHECK_EQ (second, 4);
-        CHECK (! kal::uikf::menuOpen());
+        // Kalibre's own: the Mac's own there, drawn by Kalibre on Windows and Linux (0199
+        // layer 5; turned round with the musician's OK, 15 December); JUCE's way back,
+        // KALIBRE_JUCE_MENUS=on or KALIBRE_OWN_MENUS=off, gone in layer 7 (piece 6).
+        auto ownAndHeld = [&]
+        {
+            CHECK (kal::uikf::ownMenus());
+           #if KF_MAC
+            CHECK (kal::uikf::macMenusOn() || kal::uikf::drawnMenus());   // drawn when KALIBRE_DRAWN_MENUS=on
+           #else
+            CHECK (kal::uikf::drawnMenus());
+           #endif
+            open (answered);
+            CHECK (kal::uikf::menuOpen());
+            CHECK (Component::getCurrentlyModalComponent() == nullptr);   // not JUCE's
+            CHECK (kal::uikf::heldMenu() != nullptr);
+            if (auto* held = kal::uikf::heldMenu()) CHECK_EQ (held->describe().size(), m.describe().size());
+            // Another opens: the first is let go of, answering 0, as JUCE's.
+            int second = -1;
+            kal::uikf::show (m, [&second] (int r) { second = r; });
+            MessageManager::getInstance()->runDispatchLoopUntil (50);
+            CHECK_EQ (answered, 0);
+            CHECK (kal::uikf::menuOpen());
+            // Chosen in.
+            kal::uikf::chooseInHeldMenu (4);
+            for (int i = 0; i < 40 && second < 0; ++i) MessageManager::getInstance()->runDispatchLoopUntil (25);
+            CHECK_EQ (second, 4);
+            CHECK (! kal::uikf::menuOpen());
+        };
+        ownAndHeld();
         theirs.set ("on");
-       #endif
-        // JUCE's: its PopupMenu, on top.
-        CHECK (! kal::uikf::ownMenus());
-        open (answered);
-        CHECK (kal::uikf::menuOpen());
-        CHECK (Component::getCurrentlyModalComponent() != nullptr);
-        kal::uikf::dismissMenus();
-        for (int i = 0; i < 40 && answered < 0; ++i) MessageManager::getInstance()->runDispatchLoopUntil (25);
-        CHECK_EQ (answered, 0);
-        CHECK (! kal::uikf::menuOpen());
+        ownAndHeld();
+        theirs.set (nullptr);
+        own.set ("off");
+        ownAndHeld();
     }
     LookAndFeel::setDefaultLookAndFeel (nullptr);
 }
@@ -251,7 +249,7 @@ TEST ("stage 6 (0199, layer 5): on the Mac an Open or Save panel is the Mac's ow
 #include "Controls.h"
 #include "WindowMac.h"
 
-TEST ("stage 6 (0199, layer 2): a combo box's list in a window of Kalibre's own is the Mac's own, as a pop-up button's (0199 layer 5); JUCE's list, as wide as the box, with KALIBRE_JUCE_MENUS=on")
+TEST ("stage 6 (0199, layer 2): a combo box's list in a window of Kalibre's own is the Mac's own, as a pop-up button's (0199 layer 5); with KALIBRE_DRAWN_MENUS=on Kalibre's drawn one, held the same in the tests (JUCE's list, KALIBRE_JUCE_MENUS=on, gone in layer 7)")
 {
     using namespace juce;
     using namespace kal;
@@ -273,21 +271,11 @@ TEST ("stage 6 (0199, layer 2): a combo box's list in a window of Kalibre's own 
             box.showPopup();
             for (int i = 0; i < 100 && ! uikf::menuOpen(); ++i) MessageManager::getInstance()->runDispatchLoopUntil (10);
             CHECK (uikf::menuOpen());
-            if (uikf::macMenusOn())
-            {
-                // The Mac's own (held off the screen in the tests; its place and width are
-                // checked on the screen by "Kalibre's own combo box is clicked…").
-                CHECK (uikf::heldMenu() != nullptr);
-                if (auto* held = uikf::heldMenu()) CHECK_EQ ((int) held->items().size(), 3);
-            }
-            else
-            {
-                CHECK (uikf::heldMenu() == nullptr);   // JUCE's
-                auto* mm = ModalComponentManager::getInstance();
-                auto* list = mm->getNumModalComponents() > 0 ? mm->getModalComponent (0) : nullptr;
-                CHECK (list != nullptr);
-                if (list != nullptr) CHECK (list->getWidth() >= 220);
-            }
+            // The Mac's own, or Kalibre's drawn one with KALIBRE_DRAWN_MENUS=on: either is held
+            // off the screen in the tests (its place and width are checked on the screen by
+            // "Kalibre's own combo box is clicked…" and the drawn menus' own tests).
+            CHECK (uikf::heldMenu() != nullptr);
+            if (auto* held = uikf::heldMenu()) CHECK_EQ ((int) held->items().size(), 3);
             uikf::dismissMenus();
             for (int i = 0; i < 100 && uikf::menuOpen(); ++i) MessageManager::getInstance()->runDispatchLoopUntil (10);
             CHECK (! uikf::menuOpen());

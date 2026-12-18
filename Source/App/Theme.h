@@ -219,6 +219,10 @@ public:
     int menuBorder() override;
     int menuColumnGap() override;
     void drawMenuBackground (kf::draw::Canvas&, float width, float height) override;
+    // Kalibre's own menu bar (Windows and Linux, 0199 layer 7), as JUCE's MenuBarComponent asked this look.
+    int menuBarItemWidth (const kf::String&, int barHeight) override;
+    void drawMenuBarBackground (kf::draw::Canvas&, float width, float height, bool overBar) override;
+    void drawMenuBarItem (kf::draw::Canvas&, float width, float height, int index, const kf::String&, bool over, bool open, bool overBar) override;
     void drawMenuItem (kf::draw::Canvas&, kf::draw::Rect, const kf::ui::Menu::Item&, bool highlighted, bool hasSubMenu) override;
     void drawMenuHeader (kf::draw::Canvas&, kf::draw::Rect, const kf::String&) override;
     void drawMenuScrollArrow (kf::draw::Canvas&, kf::draw::Rect, bool up) override;

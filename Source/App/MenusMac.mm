@@ -1,7 +1,7 @@
-// The Mac's own menus for Kalibre's (stage 5b, layer 3, decision 0197), when
-// KALIBRE_OWN_MENUS=on: a kf::ui::Menu made an NSMenu, shown where JUCE's
-// PopupMenu would have been, its chosen item's action done after it has gone,
-// as JUCE does. Built with ARC.
+// The Mac's own menus for Kalibre's (stage 5b, layer 3, decision 0197; the only
+// ones on the Mac since 0199's layer 7): a kf::ui::Menu made an NSMenu, shown where
+// JUCE's PopupMenu was, its chosen item's action done after it has gone, as JUCE
+// does. Built with ARC.
 
 #include "UiJuce.h"
 

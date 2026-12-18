@@ -50,7 +50,7 @@ kf::String shiftCmd (const char* k)
 }
 } // namespace
 
-StringArray MainView::getMenuBarNames()
+std::vector<kf::String> MainView::menuBarNames()
 {
     return { "File", "Edit", "Track", "Transport", "Automation", "View", "Scripts", "Help" };
 }
@@ -119,8 +119,6 @@ kf::ui::Menu MainView::appMenu()
 }
 
 // JUCE's menu bar asks for a menu by its place: Kalibre's own, made JUCE's (layer 3).
-PopupMenu MainView::getMenuForIndex (int index, const juce::String&) { return uikf::toJuce (menuFor (index)); }
-
 kf::ui::Menu MainView::menuFor (int index)
 {
     kf::ui::Menu m;

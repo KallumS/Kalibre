@@ -2,8 +2,8 @@
 
 **In one sentence:** on Windows and Linux, every menu Kalibre opens (a right-click, a choice box's list, the menu bar's menus there) is drawn by Kalibre itself in a pop-up window of its own, behaving as JUCE's menus did.
 
-**Status:** Kalibre's own, the default on Windows and Linux since 15 December 2026; the Mac keeps the Mac's own menus (`MenusMac.mm`).
-**Code:** `Source/Framework/DrawnMenu.h/.cpp`; the look in `Source/App/Theme.*` (`Look`'s menu calls, `Source/Framework/Controls.*`); the bridge in `Source/App/UiJuce.cpp` · **Tests:** `Tests/App/TestDrawnMenus.cpp` · **Decision:** 0199 (stage 6, layer 5)
+**Status:** Kalibre's own, the default on Windows and Linux since 15 December 2026, and the only menus there since 18 December (JUCE's `PopupMenu` and menu bar gone, 0199 layer 7); the Mac keeps the Mac's own menus (`MenusMac.mm`).
+**Code:** `Source/Framework/DrawnMenu.h/.cpp`, the menu bar `Source/Framework/MenuBar.h/.cpp`; the look in `Source/App/Theme.*` (`Look`'s menu calls, `Source/Framework/Controls.*`); the bridge in `Source/App/UiJuce.cpp` · **Tests:** `Tests/App/TestDrawnMenus.cpp` · **Decision:** 0199 (stage 6, layer 5)
 
 ## What it does
 
@@ -35,6 +35,19 @@ JUCE's `PopupMenu` does with Kalibre's look:
 
 One menu is open at a time: opening another closes the first, answering 0,
 as the Mac's own do (JUCE's would leave both).
+
+**The menu bar** (Windows and Linux; `kf::ui::MenuBar`, layer 7): the row
+of names along the top of the main window (File, Edit, Track…), JUCE's
+`MenuBarComponent` ported rule for rule. Each name as wide as the look
+says (its words and the bar's height, `Look::menuBarItemWidth`), from the
+left; a press on one opens its menu below it, at least as wide as the
+name; while a menu is open the pointer over another name opens that one,
+Left and Right go round, and a press on the bar where there's no name
+closes it; the name under the pointer and the open one lit. Each menu is
+asked of the main view as it opens (`MainView::menuFor`), so it shows
+what's true then. While a menu's open the bar hears the pointer through
+it (`DrawnMenu::Options::heardToo`), as JUCE's listened to every window.
+The Mac's menu bar is the Mac's own (`uikf::setMacMenuBar`).
 
 ## How to use it
 
@@ -73,16 +86,20 @@ The message thread only. Nothing here touches the audio thread.
 
 | Switch | What it does |
 | --- | --- |
-| `KALIBRE_JUCE_MENUS=on` (or `KALIBRE_OWN_MENUS=off`) | JUCE's `PopupMenu` everywhere, as before |
-| `KALIBRE_DRAWN_MENUS=on` | the drawn menu on the Mac too, in place of the Mac's own |
+| `KALIBRE_DRAWN_MENUS=on` | the drawn menu on the Mac too, in place of the Mac's own (its pop-ups, not its menu bar) |
+
+`KALIBRE_JUCE_MENUS=on` and `KALIBRE_OWN_MENUS=off`, which brought JUCE's
+`PopupMenu` back, are gone (layer 7, 18 December): the tests that compare
+with JUCE's show it themselves (`Tests/App/JuceMenus.h`, until piece 8).
 
 ## When it goes wrong
 
 | What you see | Why it happens | What to do |
 | --- | --- | --- |
-| A menu opens and shuts at once | Kalibre isn't the app in front: drawn menus, like JUCE's, close when another app is | Click Kalibre's window first; `KALIBRE_JUCE_MENUS=on` to compare |
-| A menu appears on the wrong screen, or scaled oddly | Mixed screen scales on Windows, or HiDPI on Linux, not yet tried by hand | `KALIBRE_JUCE_MENUS=on`, and say where it opened |
-| Typing goes to the menu's window rather than the song | The window took the keys (it shouldn't) | `KALIBRE_JUCE_MENUS=on`; report the system and window manager |
+| A menu opens and shuts at once | Kalibre isn't the app in front: drawn menus, like JUCE's, close when another app is | Click Kalibre's window first |
+| A menu appears on the wrong screen, or scaled oddly | Mixed screen scales on Windows, or HiDPI on Linux, not yet tried by hand | Say where it opened, and the screens' scales |
+| Typing goes to the menu's window rather than the song | The window took the keys (it shouldn't) | Report the system and window manager |
+| The menu bar's names drawn on top of each other, or a menu opening under the wrong name | `MenuBar::paint` or `resized` (each name's place) | The menu bar's test below |
 
 Look for `DrawnMenu::show`, `Level` and `pointerEvent` in a crash report
 from inside it.
@@ -98,9 +115,9 @@ from inside it.
 | Going: a press off it, Escape, press-drag-let go | "Kalibre's drawn menu goes as JUCE's…" (from a JUCE opener and from a view of Kalibre's own) | passes | passes |
 | Drawn with Kalibre's look | "…drawn as JUCE's with Kalibre's look…" (each item's pixels: 0 apart but the item with keys' words, 90, a pixel or two apart; failed with no tick) | passes | passes, but for the keys' words |
 | As on a real screen: a click in a submenu, let go off it, closed when Kalibre isn't in front | "with the pointer over Kalibre's drawn menu and Kalibre in front…" | passes | passes |
+| The menu bar (Windows and Linux): each name's place, drawn with Kalibre's look, a name's menu under it at least as wide, Left and Right round, the pointer over another name opening it, a press off the names closing it | "Kalibre's own menu bar (Windows and Linux) is JUCE's MenuBarComponent…" (layer 7; JUCE's `MenuBarComponent` on the screen beside it; the bar's picture 0 pixels apart; failed first with the names after the first drawn off to the left, and with Right going two along and the pointer not switching; JUCE's pointer steps held against its rule when another window lies over its bar) | passes | passes |
 | The keys' words squeezed to fit | by eye | 95% wide | a pixel or two apart: Kalibre's canvas can't squeeze words |
 | The scroll arrows' band | by eye | fades to nothing | flat, partly see-through |
-| In JUCE's windows (`KALIBRE_JUCE_WINDOWS=on` only) | by hand | a click off it is swallowed | it reaches what's under it; keys there don't reach the menu |
 
 ## Measures
 
@@ -112,3 +129,7 @@ Mac, a Debug build, 15 December 2026: the drawn menu 11.2 ms, JUCE's
 
 - 15 December 2026: made (0199 layer 5), the default on Windows and Linux;
   the combo box's test and `ui.menu` taught to drive it.
+- 18 December 2026: the only menus off the Mac (0199 layer 7, piece 6,
+  step 2): `KALIBRE_JUCE_MENUS` and `KALIBRE_OWN_MENUS` gone, and the menu
+  bar on Windows and Linux Kalibre's own (`kf::ui::MenuBar`), JUCE's
+  `MenuBarComponent` ported and proved against it.

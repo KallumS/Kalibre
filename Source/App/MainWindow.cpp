@@ -96,8 +96,7 @@ MainWindow::MainWindow (Controller& c, bool askFirstRun)
 MainWindow::~MainWindow()
 {
    #if KF_MAC
-    if (uikf::ownMenus()) uikf::setMacMenuBar (nullptr);
-    else MenuBarModel::setMacMainMenu (nullptr);
+    uikf::setMacMenuBar (nullptr);
    #endif
     if (shown != nullptr) view().onTitle = nullptr;
     shown.reset();
@@ -108,22 +107,11 @@ MainView& MainWindow::view() { return shown->view(); }
 void MainWindow::useMenuBar()
 {
    #if KF_MAC
-    if (uikf::ownMenus())
-    {
-        uikf::MacMenuBar bar;
-        bar.names = [c = &view()]
-        {
-            std::vector<kf::String> names;
-            for (auto& n : c->getMenuBarNames()) names.push_back (own (n));
-            return names;
-        };
-        bar.menu = [c = &view()] (int index) { return c->menuFor (index); };
-        bar.app = view().appMenu();
-        uikf::setMacMenuBar (&bar);
-        return;
-    }
-    extraAppMenu = uikf::toJuce (view().appMenu());
-    MenuBarModel::setMacMainMenu (&view(), &extraAppMenu);
+    uikf::MacMenuBar bar;
+    bar.names = [] { return MainView::menuBarNames(); };
+    bar.menu = [c = &view()] (int index) { return c->menuFor (index); };
+    bar.app = view().appMenu();
+    uikf::setMacMenuBar (&bar);
    #endif
 }
 
