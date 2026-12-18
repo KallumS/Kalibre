@@ -60,14 +60,13 @@ class PluginManager;
 struct PluginRef;
 namespace apartplayed { struct Played; }
 
-// The stand-in's editor (layer 3). The rack says where in it the plug-in is
-// shown, cut to `area` and shrunk to fit (0058); elsewhere (a window of its
-// own) it's shown where the editor is, as it is.
+// The stand-in's editor (layer 3): its helper shows the plug-in's window where
+// this is, cut to the part of it that shows and shrunk as it is (in the rack's
+// clip, 0058), as Kalibre's window says (kf::ui::Window::shownOf).
 class PluginApartEditor : public DevicePanel
 {
 public:
     using DevicePanel::DevicePanel;
-    virtual void showIn (juce::Component* area, juce::Point<int> offset, float scale) = 0;
     // A picture of the plug-in's window as its helper shows it (Kalibre can't read another
     // program's window from the screen): for the browser's pictures (0138). Null if it can't.
     virtual juce::Image picture() = 0;

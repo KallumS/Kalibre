@@ -5,7 +5,7 @@
 #include "OwnTypes.h"
 #include "MainComponent.h"
 #include "MainWindow.h"
-#include "PluginClip.h"
+#include "SwipeWatch.h"
 #include "PluginPictures.h"
 #include "McpServer.h"
 #include "MessageLoop.h"

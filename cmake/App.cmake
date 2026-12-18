@@ -416,14 +416,14 @@ target_sources(KalibreApp PRIVATE ${IVI_OWN_SOURCES} Source/Engine/InstantVirtua
 file(GLOB_RECURSE IVI_SOURCES CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/ThirdParty/InstantVirtualInstrument/Source/*.cpp)
 
 if(APPLE)
-    target_sources(KalibreApp PRIVATE Source/Engine/NetworkMidiMac.mm Source/App/PluginClipMac.mm Source/Engine/PluginApartWindowMac.mm Source/Engine/AuHost.mm Source/Engine/Lv2UiMac.mm Source/App/FilePanelsMac.mm
+    target_sources(KalibreApp PRIVATE Source/Engine/NetworkMidiMac.mm Source/App/SwipeWatchMac.mm Source/Engine/PluginApartWindowMac.mm Source/Engine/AuHost.mm Source/Engine/Lv2UiMac.mm Source/App/FilePanelsMac.mm
                                       Source/App/PluginPicturesMac.mm Source/App/KontaktDropMac.mm Source/App/MenusMac.mm Source/App/OwnFilePanelsMac.mm)
     set_source_files_properties(Source/App/MenusMac.mm Source/App/OwnFilePanelsMac.mm PROPERTIES COMPILE_FLAGS "-fobjc-arc")
     target_link_libraries(KalibreApp PRIVATE "-framework CoreMIDI" sqlite3)   # the players' own lists (0183)
     # The Video tab's film is Kalibre's own here (kf::ui::Video, 0199 layer 6): no juce_video; the tests link it, to compare.
 elseif(WIN32)
     # Windows (decision 0129): the scanner's helper and crash reports of its own.
-    target_sources(KalibreApp PRIVATE Source/Engine/NetworkMidiRtp.cpp Source/Engine/NetworkMidiDnsWin.cpp Source/App/PluginClipWin.cpp
+    target_sources(KalibreApp PRIVATE Source/Engine/NetworkMidiRtp.cpp Source/Engine/NetworkMidiDnsWin.cpp Source/App/SwipeWatchWin.cpp
                                       Source/App/FilePanelsOther.cpp Source/Engine/HelperProcessWin.cpp
                                       Source/App/CrashReportsWin.cpp Source/App/PluginPicturesWin.cpp Source/App/KontaktDropOther.cpp)
     target_link_libraries(KalibreApp PRIVATE dnsapi winsqlite3)   # the network MIDI session announced (0129); the players' own lists (0183)
@@ -434,7 +434,7 @@ else()
     # Linux (decision 0139): plug-in windows cut to their panel with X's SHAPE,
     # pictures read from the screen through X11 (0138); LV2 and LADSPA plug-ins
     # besides VST3 and CLAP; JACK (and PipeWire's JACK) besides ALSA.
-    target_sources(KalibreApp PRIVATE Source/Engine/NetworkMidiRtp.cpp Source/App/PluginClipLinux.cpp Source/App/FilePanelsOther.cpp
+    target_sources(KalibreApp PRIVATE Source/Engine/NetworkMidiRtp.cpp Source/App/SwipeWatchLinux.cpp Source/App/FilePanelsOther.cpp
                                       Source/App/PluginPicturesLinux.cpp Source/App/KontaktDropOther.cpp
                                       Source/Engine/Lv2UiLinux.cpp)   # an LV2 plug-in's window's host window (0199 layer 4)
     find_package(X11 REQUIRED)

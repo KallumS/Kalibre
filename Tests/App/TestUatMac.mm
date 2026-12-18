@@ -11,7 +11,7 @@
 #include "MainWindow.h"
 #include "MainComponent.h"
 #include "SettingsWindow.h"
-#include "PluginClip.h"
+#include "SwipeWatch.h"
 #include "PluginManager.h"
 #include "Theme.h"
 #include "UiJuce.h"

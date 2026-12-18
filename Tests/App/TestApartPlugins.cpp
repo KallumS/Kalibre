@@ -23,7 +23,15 @@
 #include "TimedPlugin.h"
 #include "Folders.h"
 #include "KontaktLoad.h"
-#include "PluginClip.h"
+#include "SwipeWatch.h"
+#include "Window.h"
+#if KF_MAC
+ #include "WindowMac.h"
+#elif KF_WINDOWS
+ #include "WindowWin.h"
+#else
+ #include "WindowLinux.h"
+#endif
 
 #include <algorithm>
 #include <chrono>
@@ -520,6 +528,35 @@ bool waitFor (std::function<bool()> done, int ms = 5000)
     return done();
 }
 
+// A window of Kalibre's own on the screen, as Kalibre's main window holds the rack (0199
+// layer 7, piece 6): its view drawn dark, things put in it at their places.
+#if KF_MAC
+using OwnSystemWindow = kf::ui::MacWindow;
+#elif KF_WINDOWS
+using OwnSystemWindow = kf::ui::WindowsWindow;
+#else
+using OwnSystemWindow = kf::ui::LinuxWindow;
+#endif
+struct Backdrop : kf::ui::View
+{
+    void paint (kf::draw::Canvas& c) override { c.setColour (kf::draw::Colour (0xff2f4f4f)); c.fillRect (localBounds()); }
+};
+OwnSystemWindow::Options at (kf::draw::Rect frame)
+{
+    OwnSystemWindow::Options o;
+    o.title = "Plug-in apart";
+    o.frame = frame;
+    return o;
+}
+struct OwnScreen
+{
+    explicit OwnScreen (kf::draw::Rect frame) : window (root, at (frame)) { window.show (false); }
+    ~OwnScreen() { window.hide(); }
+    Rectangle<int> screenAreaOf (const kf::ui::View& v) { const auto r = window.window().screenAreaOf (v); return Rectangle<float> (r.x, r.y, r.w, r.h).toNearestInt(); }
+    Backdrop root;
+    OwnSystemWindow window;
+};
+
 // What the helper last showed is what Kalibre last asked for, there.
 bool shownAt (wire::Window& w, Rectangle<int> r)
 {
@@ -563,61 +600,74 @@ TEST ("plug-ins apart: its own window is shown where Kalibre shows it, follows i
     CHECK (testing::hasWindow (*apart));
 
     testing::Shown inKalibre (testing::openWindow (*together)), shown (testing::openRaw (*apart));
-    auto* standIn = dynamic_cast<PluginApartEditor*> (shown.panel());   // a view of Kalibre's own, carried (an API move)
-    CHECK (standIn != nullptr);
-    if (standIn == nullptr) return;
+    CHECK (dynamic_cast<PluginApartEditor*> (shown.panel()) != nullptr);   // a view of Kalibre's own, carried (an API move)
     CHECK_EQ (shown->getWidth(), inKalibre->getWidth());
     CHECK_EQ (shown->getHeight(), inKalibre->getHeight());
     CHECK (shown.isResizable() == inKalibre.isResizable());
     auto& w = stand->windowShared();
     CHECK_EQ (w.open.load(), 1);
 
+    // Kalibre's side as Kalibre holds it: the device's panel, a view of Kalibre's own (0199 layer 7, piece 6).
+    shown.reset();
+    CHECK (waitFor ([&] { return w.open.load() == 0; }));
+    editors::Owned own (editors::open (dynamic_cast<OwnProcessor&> (*apart).device()));
+    auto* standIn = dynamic_cast<PluginApartEditor*> (own.get());
+    CHECK (standIn != nullptr);
+    if (standIn == nullptr) return;
+    CHECK (waitFor ([&] { return w.open.load() == 1; }));
+    const int width = standIn->getWidth(), height = standIn->getHeight();
+
     // In a window of its own: where the editor is.
-    struct Backdrop : Component { void paint (Graphics& g) override { g.fillAll (Colours::darkslategrey); } } window;
-    window.setOpaque (true);
-    window.setBounds (140, 160, shown->getWidth() + 80, shown->getHeight() + 100);
-    window.addToDesktop (0);
-    window.setVisible (true);
-    window.addAndMakeVisible (*shown);
-    shown->setTopLeftPosition (30, 40);
-    CHECK (waitFor ([&] { return shownAt (w, shown->getScreenBounds()); }));
+    OwnScreen window ({ 140, 160, (float) width + 80, (float) height + 100 });
+    window.root.add (*standIn);
+    standIn->setBounds (kf::draw::Rect { 30, 40, (float) width, (float) height });
+    CHECK (waitFor ([&] { return shownAt (w, window.screenAreaOf (*standIn)); }));
     lookFor ("whole, in a window of its own");
     CHECK (pictured (*standIn, "whole"));
 
     // The window moved: it follows.
-    window.setTopLeftPosition (260, 210);
-    CHECK (waitFor ([&] { return shownAt (w, shown->getScreenBounds()); }));
+    window.window.setFrame ({ 260, 210, (float) width + 80, (float) height + 100 });
+    CHECK (waitFor ([&] { return shownAt (w, window.screenAreaOf (*standIn)); }));
 
-    // In the rack: cut to the part showing, and shrunk to fit (0058).
-    struct Part : Component { void paint (Graphics& g) override { g.fillAll (Colours::orange); } } part;
-    window.addAndMakeVisible (part);
-    part.setBounds (20, 30, shown->getWidth() / 2, shown->getHeight() / 2);
-    standIn->showIn (&part, { -15, -25 }, 0.5f);
-    CHECK (waitFor ([&] { return shownAt (w, part.getScreenBounds()); }));
+    // In the rack: cut to the part showing, and shrunk to fit (0058), as the rack's clip holds it.
+    struct Part : kf::ui::View
+    {
+        void paint (kf::draw::Canvas& c) override { c.setColour (kf::draw::Colour (0xffffa500)); c.fillRect (localBounds()); }
+    } part;
+    window.root.add (part);
+    part.setBounds (kf::draw::Rect { 20, 30, (float) (width / 2), (float) (height / 2) });
+    window.root.remove (*standIn);
+    part.add (*standIn);
+    standIn->setBounds (kf::draw::Rect { 0, 0, (float) width, (float) height });
+    standIn->setTransform (kf::draw::Transform::scaled (0.5f).translated (-15, -25));
+    // What shows: the part, but for what the half-size plug-in, moved up and left, leaves empty.
+    const auto showing = [&] { return window.screenAreaOf (part).withTrimmedRight (15).withTrimmedBottom (25); };
+    CHECK (waitFor ([&] { return shownAt (w, showing()); }));
     CHECK_EQ (w.offsetX.load(), -15);
+    CHECK_EQ (w.offsetY.load(), -25);
     CHECK_EQ (w.scale.load(), 0.5f);
     lookFor ("cut and shrunk to half, as in the rack");
     CHECK (pictured (*standIn, "cut-and-shrunk"));
 
     // Hidden with what it's in; shown again with it.
-    window.setVisible (false);
+    part.setVisible (false);
     CHECK (waitFor ([&] { return hidden (w); }));
-    window.setVisible (true);
-    CHECK (waitFor ([&] { return shownAt (w, part.getScreenBounds()); }));
+    part.setVisible (true);
+    CHECK (waitFor ([&] { return shownAt (w, showing()); }));
 
     // Asked for another size, it takes what the plug-in takes in Kalibre.
     if (inKalibre.isResizable())
     {
-        const int width = inKalibre->getWidth() + 60, height = inKalibre->getHeight() + 30;
-        inKalibre->setSize (width, height);
-        shown->setSize (width, height);
-        CHECK_EQ (shown->getWidth(), inKalibre->getWidth());
-        CHECK_EQ (shown->getHeight(), inKalibre->getHeight());
+        const int wider = inKalibre->getWidth() + 60, taller = inKalibre->getHeight() + 30;
+        inKalibre->setSize (wider, taller);
+        standIn->setBounds (kf::draw::Rect { 0, 0, (float) wider, (float) taller });
+        CHECK_EQ (standIn->getWidth(), inKalibre->getWidth());
+        CHECK_EQ (standIn->getHeight(), inKalibre->getHeight());
     }
 
     // Closed: the helper's window goes.
-    window.removeChildComponent (shown.get());
-    shown.reset();
+    part.remove (*standIn);
+    own.reset();
     CHECK (waitFor ([&] { return w.open.load() == 0; }));
 }
 
@@ -1051,17 +1101,18 @@ TEST ("plug-ins apart: a sideways swipe over a plug-in apart moves what holds it
     if (p == nullptr) return;
     auto* stand = kfOf<PluginApart> (p.get());
     p->prepareToPlay (rate, block);
-    testing::Shown shown (testing::openWindow (*p));
+    if (stand == nullptr) return;
+    // In a window of Kalibre's own, in a rack's view (0199 layer 7, piece 6).
+    editors::Owned shown (editors::open (dynamic_cast<OwnProcessor&> (*p).device()));
     CHECK (shown != nullptr);
-    if (shown == nullptr || stand == nullptr) return;
-    Component window, rack;
-    window.setBounds (160, 160, shown->getWidth() + 40, shown->getHeight() + 40);
-    window.addToDesktop (0);
-    window.setVisible (true);
-    window.addAndMakeVisible (rack);
-    rack.setBounds (window.getLocalBounds());
-    rack.addAndMakeVisible (*shown);
-    shown->setTopLeftPosition (20, 20);
+    if (shown == nullptr) return;
+    const float width = (float) shown->getWidth(), height = (float) shown->getHeight();
+    OwnScreen window ({ 160, 160, width + 40, height + 40 });
+    kf::ui::View rack;
+    window.root.add (rack);
+    rack.setBounds (kf::draw::Rect { 0, 0, width + 40, height + 40 });
+    rack.add (*shown);
+    shown->setBounds (kf::draw::Rect { 20, 20, width, height });
     float moved = 0;
     auto watch = watchSidewaysSwipes (rack, [&] (float px) { moved += px; return true; });
     auto& w = stand->windowShared();
@@ -1079,5 +1130,5 @@ TEST ("plug-ins apart: a sideways swipe over a plug-in apart moves what holds it
     CHECK_EQ (moved, 7.0f);
     watch.reset();
     CHECK (waitFor ([&] { return w.swipesWanted.load() == 0; }));   // no watch: the plug-in keeps them
-    rack.removeChildComponent (shown.get());
+    rack.remove (*shown);
 }

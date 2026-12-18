@@ -6,7 +6,6 @@
 #include "OwnTypes.h"
 #include "DrawJuce.h"
 #include "UiJuce.h"
-#include "PluginClip.h"
 #include "PluginWindow.h"
 #include "Editors.h"
 #include "Window.h"
@@ -1449,7 +1448,7 @@ struct PluginsAside : public juce::ModalComponentManager::Callback
             if (! child->isVisible()) continue;
             // A plug-in's window, or what shows one in the rack (decision 0058:
             // on the Mac that holds it in a native view of its own, outside this tree).
-            if (editors::isDeviceWindow (child) || dynamic_cast<PluginClip*> (child) != nullptr)
+            if (editors::isDeviceWindow (child))
             {
                 child->setVisible (false);
                 hidden.emplace_back (child);
@@ -1471,7 +1470,7 @@ struct PluginsAside : public juce::ModalComponentManager::Callback
             {
                 hideIn (f->component);
                 auto* c = &f->component;
-                if (c->isVisible() && (editors::isDeviceWindow (c) || dynamic_cast<PluginClip*> (c) != nullptr))
+                if (c->isVisible() && (editors::isDeviceWindow (c)))
                 {
                     c->setVisible (false);
                     hidden.emplace_back (c);

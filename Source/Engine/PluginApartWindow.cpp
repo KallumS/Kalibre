@@ -8,7 +8,7 @@
 #include "OwnTypes.h"
 #include "Editors.h"
 #include "PluginApart.h"
-#include "PluginClip.h"
+#include "SwipeWatch.h"
 #include "PluginPictures.h"
 #include "UiJuce.h"
 #if KF_MAC
@@ -78,15 +78,6 @@ public:
         write ({});
         std::string nothing, answer;
         stand.control ((uint32_t) wire::Op::CloseWindow, nothing, answer, 10'000'000);
-    }
-
-    void showIn (Component* a, Point<int> o, float s) override
-    {
-        given = true;
-        area = a;
-        offset = o;
-        shownScale = s;
-        place();
     }
 
     // The rack asking a plug-in that can be resized for a size: the plug-in's answer is the size taken.
@@ -160,10 +151,10 @@ private:
         passSwipesOn();
     }
 
-    // Where it's shown: the rack's clip (JUCE's, given), else where this is: carried by
-    // JUCE (nullptr then), or in a window of Kalibre's own (ownWindow).
-    Component* shownArea() const { return given ? area.getComponent() : uikf::componentOf (*this); }
-    kf::ui::Window* ownWindow() const { return given ? nullptr : kf::ui::Window::holding (*this); }
+    // Where it's shown: in a window of Kalibre's own (ownWindow: the rack's clip cuts and
+    // shrinks it there), or carried by JUCE (the tests', until the bridges go).
+    Component* shownArea() const { return uikf::componentOf (*this); }
+    kf::ui::Window* ownWindow() const { return kf::ui::Window::holding (*this); }
 
     void place()
     {
@@ -201,8 +192,6 @@ private:
         {
             now.onScreen = a->getScreenBounds();
             now.visible = ! now.onScreen.isEmpty();
-            now.offset = given ? offset : Point<int>();
-            now.scale = given ? shownScale : 1.0f;
             now.owner = ownerOf (peer->getNativeHandle());
         }
         now.raise = raises;
@@ -269,10 +258,7 @@ private:
     PluginApart& stand;
     wire::Window& win;
     kf::ui::BoundsConstrainer limits;
-    Component::SafePointer<Component> area;
-    bool given = false, taking = false, wasFront = false;
-    Point<int> offset;
-    float shownScale = 1.0f;
+    bool taking = false, wasFront = false;
     uint32_t raises = 0, resizesSeen = 0, keysSeen = 0, swipesSeen = 0;
     Placement last;
     Clicks clicks { *this };

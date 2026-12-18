@@ -175,11 +175,10 @@ Layer 2 gives the views their own kind (`kf::ui`):
   browser; a panel is one too, handing what's dropped on it to the
   plug-in's window (JUCE's `DragAndDropTarget` until stage 6: the words, the
   JUCE part it came from, the point in the window's own units, 0116). The
-  plug-in's window stays JUCE's, in its `PluginClip` (0058), held in the
-  panel by a `uikf::Foreign` and placed by it, so a window of Kalibre's own
-  places it the same way; the clip says when it's put in a window
-  (`PluginClip::onHierarchyChanged`), and the plug-in's window opens then
-  (0110). Sideways swipes over the rack are watched over a view
+  plug-in's window is held in the rack's clip, a view of Kalibre's own,
+  shrunk by a transform and cut by the window (0058; JUCE's `PluginClip`
+  until stage 6, step 5d); the panel's told when it's put in a window
+  (`parentHierarchyChanged`), and the plug-in's window opens then (0110). Sideways swipes over the rack are watched over a view
   (`watchSidewaysSwipes (kf::ui::View&, ...)`, whatever carries it on screen
   at the time).
 - The main window's frame (layer 2, `Source/App/MainComponent.*`, 0002):
@@ -288,7 +287,7 @@ Layer 2 gives the views their own kind (`kf::ui`):
   in a clipping view of its own (cutting its layer too) whose bounds are
   scaled, so AppKit draws the plug-in's view smaller and hands it the mouse
   in its own points, and the view the plug-in is in keeps its own size, never
-  resized by being shrunk (as JUCE's `PluginClip` did); on Windows a window
+  resized by being shrunk (as JUCE's `PluginClip` did, gone in step 5d); on Windows a window
   region; on Linux an X shape (X's SHAPE extension, `libxext-dev`). Neither
   of those can scale another program's window: there the rack asks a VST3
   to draw smaller, or shows it at its size (0129, 0139), as before.

@@ -848,7 +848,7 @@ TEST ("match loudness: a plug-in that turns the sound down 10 dB is brought back
 #include "BuiltinInstruments.h"
 #include "DeviceRack.h"
 #include "Editors.h"
-#include "PluginClip.h"
+#include "SwipeWatch.h"
 
 namespace
 {

@@ -109,7 +109,7 @@
 | `App/ReaperScripts.*` | The family's REAPER scripts that hand a JSFX its phrase (Midular's importer, MIDI Production Center's loaders), run unchanged with a `reaper` for this song (0093). |
 | `App/NoteOptions.h` | Velocity, note chance, random velocity range and random timing: the menu shared by the piano roll, steps and drums (0061). |
 | `App/CcLanes.*` | The CC lanes under the piano roll and notation (0060). |
-| `App/PluginClip.*` | A plug-in's window clipped to what the rack shows and scaled to fit: a native view on the Mac; window regions on Windows (`PluginClipWin.cpp`, 0129); X's SHAPE on Linux (`PluginClipLinux.cpp`, 0139); sideways swipes over the rack (0058). |
+| `App/SwipeWatch.*` | Sideways swipes over the rack, a plug-in's window included (the Mac's own watch; a plug-in apart's helper passes its own on); on Linux X's errors kept from ending Kalibre (0139). The rack's `PluginClip` (0058) went in 0199 layer 7: Kalibre's window cuts and shrinks a plug-in's window itself (`kf::ui::Hosted::cutTo`). |
 | `App/NoteSplitterEditor.*` | The Note Splitter's panel: its outputs and their tracks (0083). |
 | `App/PluginManagerView.*` | The Plug-in Manager and its window (0047); File As (0069); Take Pictures (0138). |
 | `App/PluginPictures.*` | Plug-ins' pictures for the browser (0138): kept in Kalibre's library by maker and name, read from the screen (`PluginPicturesMac.mm`, `PluginPicturesWin.cpp`, `PluginPicturesLinux.cpp`), and `Taker`, which opens, photographs and closes each plug-in in turn. |
@@ -201,7 +201,7 @@ performance core, each as soon as what feeds it is done (0078).
 - A plug-in's window is deleted before its instance: the engine keeps a removed node at least a second and a half, and deletes it (`Engine::letGoOfOld`) only once it holds the last reference (JUCE's graph and the plan have let go) and no window of it is open (0110). Never let JUCE's graph be the one to delete a plug-in.
 - A plug-in's window in the rack is opened only once its panel is in a window on the screen (`DeviceRack::pluginsNeedAWindow`, on the Mac): a plug-in given a native view with no window set an impossible size and AppKit stopped Kalibre (0110).
 - Anything drawn over the plug-ins' windows must be its own window or go through `ui::present`, which hides them meanwhile (those in their own windows too) and puts the question near the top, under the top bar (0110): on the Mac they're native views, drawn above everything Kalibre draws (0056).
-- On the Mac nothing Kalibre draws clips a plug-in's window, and a `Viewport` doesn't either: a plug-in in the rack is shown through a `PluginClip` (0058).
+- On the Mac nothing Kalibre draws clips a plug-in's window, and a `Viewport` doesn't either: a plug-in in the rack is cut and shrunk by Kalibre's own window (`kf::ui::Hosted::cutTo`, 0058; once JUCE's `PluginClip`).
 - A window that closes is emptied and hidden, and handed to `editors::retire`, never deleted at once: macOS sends a scroll's glide to a freed window (0115).
 - A device's window is opened and closed with `editors::open` and `editors::close` (0056). It's a `kal::DevicePanel` (0199 layer 7), which tells its device as it goes, so the device will open another; JUCE's hosting's own editors, left only in tests, need the plug-in told first (`editors::close`).
 - Graph channels are set before connecting to them: a connection to a channel that doesn't exist yet is silently refused (that cost a render).

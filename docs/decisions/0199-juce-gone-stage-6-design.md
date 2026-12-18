@@ -1304,6 +1304,17 @@ switch, as the window's and the audio files' do.
   helper's `shown()` (a JUCE part) now `panelShown()`. The tests' JUCE
   editor is held as JUCE's part (`uikf::Foreign`), placed but not shrunk,
   until piece 8. The Mac's bare window and the helper's window ("plug-ins apart: its own window…", Kalibre Synth apart, shown, followed, cut and shrunk) pass here; Windows' and Linux's go to CI.
+- Piece 6, step 5d begun (18 December): JUCE's `PluginClip` gone, its
+  files now `SwipeWatch*` (the swipe watch, on Kalibre's views only: its
+  JUCE areas gone; Linux's X error handler); Theme's questions no longer
+  look for it; `PluginApartEditor::showIn` (a JUCE area) gone, the
+  helper told only by Kalibre's window. The two tests that used them
+  ("plug-ins apart: its own window…" and "…a sideways swipe…") moved to a
+  window of Kalibre's own (an API move): the first now expects only the
+  part where the half-size plug-in shows, as Kalibre's window tells it.
+  Left of 5d: the tests' JUCE editor (`uikf::Foreign` in `PluginWindow`
+  and the helper, `editors::Carrier`), JSFX's drawing (step 9), and
+  `uikf::Foreign` itself.
 - Build 897's rerun (16 December): the Mac's buffer sizes were the same
   both ways this time (the extra lines said Kalibre reads 16 to 4096 where
   the device says 15 to 4096, as JUCE); the no-denormals test was already

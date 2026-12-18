@@ -23,7 +23,7 @@
 #include "PluginApart.h"
 #include "JsfxDevice.h"
 #include "LuaTool/LuaTool.h"
-#include "PluginClip.h"
+#include "SwipeWatch.h"
 #include "Window.h"
 #include "PluginWindow.h"
 #include "PluginPictures.h"

@@ -4,7 +4,7 @@
 
 #include "Maths.h"
 #include "PluginPictures.h"
-#include "PluginClip.h"
+#include "SwipeWatch.h"
 
 #include <X11/Xlib.h>
 #include <X11/Xutil.h>
