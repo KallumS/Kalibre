@@ -10,9 +10,9 @@ extern "C"
 #include "lv2/core/lv2.h"
 #include "serd/serd/serd.h"
 }
-// The LV2 standard's own descriptions of itself (its .ttl files, as JUCE's hosting
-// carries them): what plug-in kinds are called, which are kinds of which.
-#include <juce_audio_processors_headless/format_types/juce_LV2Resources.h>
+// The LV2 standard's own descriptions of itself (its .ttl files, built in as JUCE's
+// hosting built them in): what plug-in kinds are called, which are kinds of which.
+#include "Lv2Bundles.h"
 
 #include <climits>
 #include <cstdlib>
@@ -106,7 +106,7 @@ World::World() : world (lilv_world_new())
                  .getChildFile ("kalibre_lv2_" + kf::String ((int) kf::Time::now().toMilliseconds() & 0x7fffffff)
                                 + "_" + kf::String ((int) std::rand()));
     if (folder.createDirectory().wasOk())
-        for (const auto& bundle : juce::lv2::Bundle::getAllBundles())
+        for (const auto& bundle : lv2bundles::all())
         {
             const auto path = folder.getChildFile (kf::String (bundle.name) + ".lv2");
             if (! path.createDirectory().wasOk()) continue;

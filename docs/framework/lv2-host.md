@@ -175,6 +175,7 @@ piece 5c).
 | Closed and opened again; made again at prepare | "…its window closed and opened again…" | passes | passes |
 | The plug-in deleted with its window open | "…the plug-in deleted with its window open…" (Kalibre's only: JUCE's asserts) | asserts | passes |
 | Linux's window | CI's Linux tests | passes | first tried there |
+| The LV2 standard's own descriptions, built in (`Lv2Bundles.h`, from `ThirdParty/lv2` by `tools/lv2_bundles.py`, JUCE's script ported) | "own LV2 (0199, layer 7, piece 5c, step 9): the LV2 standard's descriptions Kalibre carries are JUCE's…" (74 files, 24 bundles, byte for byte; failed first on JUCE's tabs, four spaces each) | passes | passes |
 
 ## Measures
 
@@ -187,3 +188,10 @@ None yet.
   too"); then opening and playing them, JUCE's `LV2AudioPluginInstance`
   step for step, by default; then its window, JUCE's `createEditor` step
   for step.
+- 18 December 2026: the LV2 standard's own descriptions (its .ttl files,
+  what plug-in kinds are called) built in from Kalibre's own copy of LV2,
+  `Source/Engine/Lv2Bundles.h`, written by `tools/lv2_bundles.py` (JUCE's
+  `generate_lv2_bundle_sources.py`, ported), in place of JUCE's
+  `juce_LV2Resources.h` (0199 layer 7, piece 5c, step 9). The test held it
+  to JUCE's and failed first on every file: JUCE's script made each tab
+  four spaces, which Kalibre's now does too.

@@ -1060,6 +1060,19 @@ switch, as the window's and the audio files' do.
   `OwnPlugins.h` (JUCE's description to Kalibre's and back), included by
   three files that no longer use it, for step 9 to move into the tests,
   which ends 5c; and the windows (piece 6).
+- Step 9 (18 December): the end of 5c. `OwnPlugins.h` moved into the
+  tests (`Tests/App/OwnPlugins.h`); no app file used it. No app file
+  includes JUCE's plug-in module any more: the 20 that did needed only
+  JUCE's window module (`juce_gui_basics`), and the Kontakt drop on the
+  Mac JUCE's `NSViewComponent` (`juce_gui_extra`, piece 6's). Found on the
+  way: piece 1 had kept Kalibre's own LV2 settings but not the LV2
+  standard's own descriptions, which the LV2 host still took from JUCE's
+  `juce_LV2Resources.h`. They're built in from Kalibre's own copy of LV2
+  now (`Lv2Bundles.h`, by `tools/lv2_bundles.py`, JUCE's script ported),
+  held to JUCE's byte for byte by a test that failed first on every file
+  (JUCE's script made each tab four spaces). JUCE's plug-in module is still
+  built and linked, for the tests' JUCE hosting and ARA's host library,
+  until pieces 8 and 9.
 - Build 897's rerun (16 December): the Mac's buffer sizes were the same
   both ways this time (the extra lines said Kalibre reads 16 to 4096 where
   the device says 15 to 4096, as JUCE); the no-denormals test was already

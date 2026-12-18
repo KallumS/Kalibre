@@ -291,7 +291,7 @@ Kalibre itself is AGPLv3 (LICENSE). Nothing below is incompatible with AGPLv3 Ka
 | zlib 1.3.2 | JUCE's tree, codecs/KfZlib.c | zlib | fetch only | Recorded for layer 7 (zip.md:78) |
 | VST3 SDK pluginterfaces | JUCE's tree | MIT (Steinberg) | fetch only | **Breaks without JUCE**; needs an MIT notice |
 | lilv, serd, sord, sratom, lv2 | JUCE's tree, compiled only by JUCE | ISC | fetch only | **Breaks without JUCE**; ISC notices |
-| juce_lv2_config.h, juce_LV2Resources.h | JUCE | AGPLv3 or commercial | fetch | JUCE code still included |
+| juce_lv2_config.h, juce_LV2Resources.h | JUCE | AGPLv3 or commercial | fetch | Gone: Kalibre's own settings (piece 1) and `Lv2Bundles.h`, written from `ThirdParty/lv2` (0199 layer 7, piece 5c, step 9) |
 | minimp3 4d4fc5c | fetch | CC0 | fetch | KfMp3.c is modified with JUCE's decoder's ways (JUCE-derived) |
 | CLAP 1.2.9 | fetch | MIT | fetch | notice |
 | ARA SDK 2.3.0 | fetch | Apache-2.0, plus NOTICE.txt | fetch | Licence and NOTICE must ship |

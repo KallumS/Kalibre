@@ -1524,3 +1524,33 @@ TEST ("own LV2 (0199, layer 4): the plug-in deleted with its window open: its wi
     CHECK_EQ (spy::of (spy::ownHost, spy::Event::cleanedUp).size(), spy::of (spy::ownHost, spy::Event::made).size());
 }
 #endif
+
+//==============================================================================
+// The LV2 standard's own descriptions Kalibre builds in (Lv2Bundles.h, written from
+// ThirdParty/lv2 by tools/lv2_bundles.py, 0199 layer 7, piece 5c, step 9) are the
+// ones JUCE's LV2 hosting built in (juce_LV2Resources.h): the same bundles, the same
+// files in each, the same text to the byte.
+#include "Lv2Bundles.h"
+#include <juce_audio_processors_headless/format_types/juce_LV2Resources.h>
+
+TEST ("own LV2 (0199, layer 7, piece 5c, step 9): the LV2 standard's descriptions Kalibre carries are JUCE's, bundle for bundle, file for file, byte for byte")
+{
+    std::map<std::string, std::string> juces, owns;
+    for (const auto& b : juce::lv2::Bundle::getAllBundles())
+        for (const auto& r : b.contents) juces[std::string (b.name) + "/" + r.name] = r.contents;
+    for (const auto& b : kal::lv2bundles::all())
+        for (const auto& r : b.contents) owns[std::string (b.name) + "/" + r.name] = r.contents;
+    CHECK_EQ (juces.size(), (size_t) 74);
+    CHECK_EQ (owns.size(), juces.size());
+    int differ = 0;
+    for (const auto& [name, text] : juces)
+    {
+        const auto it = owns.find (name);
+        if (it == owns.end()) { ++differ; std::printf ("    Kalibre hasn't %s\n", name.c_str()); }
+        else if (it->second != text) { ++differ; std::printf ("    %s differs (%zu bytes, JUCE's %zu)\n", name.c_str(), it->second.size(), text.size()); }
+    }
+    for (const auto& [name, text] : owns)
+        if (juces.count (name) == 0) { ++differ; std::printf ("    JUCE hasn't %s\n", name.c_str()); }
+    CHECK_EQ (differ, 0);
+    CHECK_EQ (kal::lv2bundles::all().size(), juce::lv2::Bundle::getAllBundles().size());
+}

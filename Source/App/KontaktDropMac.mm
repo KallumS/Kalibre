@@ -6,6 +6,8 @@
 #include "KontaktLoad.h"
 #include "PluginApart.h"
 
+#include <juce_gui_extra/juce_gui_extra.h>   // NSViewComponent: a plug-in window JUCE holds (piece 6)
+
 #import <AppKit/AppKit.h>
 #include <functional>
 

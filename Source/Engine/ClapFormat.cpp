@@ -5,7 +5,6 @@
 #include "System.h"
 #include "Maths.h"
 #include "ClapFormat.h"
-#include "OwnPlugins.h"
 #include "Clock.h"
 #include "Files.h"
 #include "DevicePanel.h"

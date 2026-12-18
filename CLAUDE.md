@@ -144,7 +144,9 @@ and step 6 (no JUCE in the VST3, AU and CLAP hosts but the VST3 window's
 frame; Kalibre's own message-thread lock, `kf::messages::MessageThreadLock`),
 and on 18 December step 7 (JUCE's hosting for the tests out of Kalibre,
 the test program's own in `Tests/App/JucePlayed.h`) and step 8 (Kalibre's
-own ARA document model, `kal::ara`, JUCE's ported);
+own ARA document model, `kal::ara`, JUCE's ported) and step 9 (no app
+file includes JUCE's plug-in module; LV2's own descriptions built in,
+`Lv2Bundles.h`), which ended piece 5c; piece 6, the views, next;
 the session record's "Left, in order" says what's next.
 Build 890's Mac menu bar held only the Kalibre menu (fixed, ee5b3ca; a
 fixed app of 890's code is in `../Kalibre-890-menus`, removed once the

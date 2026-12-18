@@ -20,7 +20,6 @@
 
 #include "Model.h"
 #include "Messages.h"
-#include "OwnPlugins.h"
 #include "PluginFormats.h"
 #include "PluginList.h"
 

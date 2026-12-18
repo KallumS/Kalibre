@@ -5,7 +5,6 @@
 #include "ClapFormat.h"
 #include "LadspaHost.h"
 #include "Lv2Host.h"
-#include "OwnPlugins.h"
 #include "Vst3Host.h"
 
 namespace kal

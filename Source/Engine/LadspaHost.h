@@ -22,7 +22,7 @@
 #pragma once
 #include "PluginDescription.h"
 #include "DeviceInstance.h"
-#include <juce_audio_processors/juce_audio_processors.h>
+#include <juce_gui_basics/juce_gui_basics.h>
 #include <optional>
 #include <vector>
 
