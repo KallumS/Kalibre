@@ -1701,7 +1701,7 @@ FilePanels::~FilePanels()
 
 int FilePanels::flagsFor (const kf::ui::FilePanel& p)
 {
-    using F = FileBrowserComponent;
+    using F = kf::ui::FileBrowser;
     switch (p.kind)
     {
         case kf::ui::FilePanel::Kind::save: return F::saveMode | F::warnAboutOverwriting;
@@ -1717,15 +1717,96 @@ int& panelsOpen() { static int n = 0; return n; }
 bool& holdingPanels() { static bool h = false; return h; }
 struct HeldPanel { kf::ui::FilePanel panel; FilePanels::Answer answer; };
 std::optional<HeldPanel>& heldPanel() { static std::optional<HeldPanel> h; return h; }
+
+// Kalibre's drawn panel (JUCE's FileChooser::NonNative): the browser, with the
+// files asked for (any, "*", when none are) when files can be chosen and any
+// folder when folders can, in its box, filling a window of its own.
+struct DrawnPanelView : public kf::ui::View
+{
+    DrawnPanelView (int flags, const kf::ui::FilePanel& p)
+        : filter ((flags & kf::ui::FileBrowser::canSelectFiles) != 0 ? (p.patterns.trim().isEmpty() ? kf::String ("*") : p.patterns) : kf::String(),
+                  (flags & kf::ui::FileBrowser::canSelectDirectories) != 0 ? kf::String ("*") : kf::String()),
+          browser (flags, p.start, &filter),
+          box (p.title, {}, browser, (flags & kf::ui::FileBrowser::warnAboutOverwriting) != 0)
+    {
+        add (box);
+    }
+    void resized() override { box.setBounds (localBounds()); }
+    kf::ui::FileBrowser::Filter filter;
+    kf::ui::FileBrowser browser;
+    kf::ui::FileChooserBox box;
+};
+struct DrawnPanel
+{
+    std::unique_ptr<SettingsWindow> window;
+    DrawnPanelView* view = nullptr;
+    FilePanels::Answer answer;
+};
+std::unique_ptr<DrawnPanel>& drawnPanel() { static std::unique_ptr<DrawnPanel> d; return d; }
+
+// Gone (answered or not): its window taken off the screen now, let go of a message later
+// (it may be what's being clicked).
+void closeDrawnPanel (bool tell, const kf::ui::FilePanel::Chosen& chosen)
+{
+    auto gone = std::move (drawnPanel());
+    if (gone == nullptr) return;
+    if (auto* w = gone->window->ownWindow()) kf::ui::Window::removeModal (*w);
+    gone->window->setVisible (false);
+    auto answer = std::move (gone->answer);
+    std::shared_ptr<DrawnPanel> later (gone.release());
+    kf::messages::post ([later] {});
+    if (tell && answer) answer (chosen);
+}
 } // namespace
 
-bool ownFilePanels()
+kf::ui::FileChooserBox* drawnFilePanel() { return drawnPanel() != nullptr ? &drawnPanel()->view->box : nullptr; }
+
+std::function<void()> showDrawnFilePanel (const kf::ui::FilePanel& p, FilePanels::Answer answer)
 {
-    const auto j = kf::system::environment ("KALIBRE_JUCE_FILE_PANELS");
-    return ! (j.equalsIgnoreCase ("on") || j == "1");
+    closeDrawnPanel (false, {});
+    const int flags = FilePanels::flagsFor (p);
+    auto view = std::make_unique<DrawnPanelView> (flags, p);
+    auto* v = view.get();
+    auto panel = std::make_unique<DrawnPanel>();
+    panel->view = v;
+    panel->answer = std::move (answer);
+    // JUCE's: resizable from 300 by 300 to 1200 by 1000, 600 by 500 in the middle of the screen.
+    panel->window = std::make_unique<SettingsWindow> (p.title, std::move (view), kf::ui::FileChooserBox::defaultWidth(),
+                                                      kf::ui::FileChooserBox::defaultHeight(), 300, 300);
+    auto* raw = panel.get();
+    raw->window->setOnClose ([] { if (auto* box = drawnFilePanel()) box->cancelPressed(); });
+    v->box.finished = [raw, v] (bool chosen)
+    {
+        if (drawnPanel().get() != raw) return;
+        kf::ui::FilePanel::Chosen c;
+        if (chosen)
+            for (int i = 0; i < v->browser.getNumSelectedFiles(); ++i) c.files.push_back (v->browser.getSelectedFile (i));
+        closeDrawnPanel (true, c);
+    };
+    v->box.ask = [] (const kf::ui::FileChooserBox::Asked& q, std::function<void (bool, const kf::String&)> told)
+    {
+        kf::ui::Question w (q.title, q.message);
+        if (q.field.isNotEmpty()) w.addText ("field", {});
+        w.addButton (q.okText.isEmpty() ? kf::String ("OK") : q.okText, 1, kf::ui::Question::Key::returnKey);
+        if (q.okText.isNotEmpty()) w.addButton ("Cancel", 0, kf::ui::Question::Key::escapeKey);
+        ask (w, [told = std::move (told), field = q.field.isNotEmpty()] (int r, const kf::ui::Question& asked)
+        {
+            if (told) told (r == 1, field ? asked.text ("field") : kf::String());
+        });
+    };
+    drawnPanel() = std::move (panel);
+    raw->window->centreWithSize (kf::ui::FileChooserBox::defaultWidth(), kf::ui::FileChooserBox::defaultHeight());
+    raw->window->setVisible (true);
+    raw->window->toFront (true);
+    // It takes all the input while it's open, as JUCE's modal dialog box: a press in
+    // another of Kalibre's windows brings it forward.
+    if (auto* w = raw->window->ownWindow())
+        kf::ui::Window::addModal (*w, { [] { if (drawnPanel() != nullptr) drawnPanel()->window->toFront (true); } });
+    return [raw] { if (drawnPanel().get() == raw) closeDrawnPanel (false, {}); };
 }
 
-bool filePanelOpen() { return panelsOpen() > 0; }
+bool filePanelOpen() { return panelsOpen() > 0 || drawnPanel() != nullptr; }
+bool systemFilePanelOpen() { return panelsOpen() > 0; }
 void holdFilePanelsForTests (bool h) { holdingPanels() = h; }
 const kf::ui::FilePanel* heldFilePanel() { return heldPanel() ? &heldPanel()->panel : nullptr; }
 
@@ -1741,11 +1822,9 @@ void answerHeldFilePanel (const kf::ui::FilePanel::Chosen& chosen)
 #if ! KF_MAC
 namespace
 {
-// The window an own panel is over: Kalibre's main window (JUCE's in front, if
-// one of JUCE's is, as JUCE's FileChooser asked).
+// The window an own panel is over: Kalibre's main window.
 void* panelOwner()
 {
-    if (auto* top = TopLevelWindow::getActiveTopLevelWindow()) return top->getWindowHandle();
     if (auto* v = ui::hostView())
         if (auto* w = kf::ui::Window::holding (*v))
             if (auto* s = w->getSystem()) return s->nativeParent();
@@ -1758,58 +1837,49 @@ void FilePanels::open (const kf::ui::FilePanel& p, Answer answer)
 {
     // One at a time, as JUCE's: the one open before closed, unanswered.
     if (auto close = std::exchange (closeOwn, nullptr)) close();
-    chooser.reset();
-   #if KF_LINUX
-    const bool own = ownFilePanels() && (holdingPanels() || linuxPanelProgramThere());
-   #else
-    const bool own = ownFilePanels();
-   #endif
-    if (own)
+    if (holdingPanels())
     {
         ++panelsOpen();
-        if (holdingPanels())
-        {
-            if (heldPanel()) answerHeldFilePanel ({});   // one at a time: the one before, cancelled
-            heldPanel() = HeldPanel { p, std::move (answer) };
-            return;
-        }
-       #if KF_MAC
-        showMacPanel (p, [answer = std::move (answer)] (const kf::ui::FilePanel::Chosen& c)
-        {
-            --panelsOpen();
-            if (answer) answer (c);
-        });
-       #else
-        // Windows' or Linux's own (OwnFilePanelsWin.cpp, OwnFilePanelsLinux.cpp): answered
-        // once, whether chosen, cancelled or closed with this.
-        auto open = std::make_shared<bool> (true);
-        auto done = [open, answer = std::move (answer)] (const kf::ui::FilePanel::Chosen& c)
-        {
-            if (! std::exchange (*open, false)) return;
-            --panelsOpen();
-            if (answer) answer (c);
-        };
-        #if KF_WINDOWS
-        auto close = showWinPanel (p, panelOwner(), done);
-        #else
-        auto close = showLinuxPanel (p, (std::uint64_t) (uintptr_t) panelOwner(), done);
-        #endif
-        closeOwn = [open, close]
-        {
-            close();
-            if (std::exchange (*open, false)) --panelsOpen();
-        };
-       #endif
+        if (heldPanel()) answerHeldFilePanel ({});   // one at a time: the one before, cancelled
+        heldPanel() = HeldPanel { p, std::move (answer) };
         return;
     }
-    chooser = std::make_unique<FileChooser> (kal::toJuce (p.title), kal::toJuce (p.start), kal::toJuce (p.patterns));
-    chooser->launchAsync (flagsFor (p), [answer = std::move (answer)] (const FileChooser& fc)
+   #if KF_LINUX
+    // Neither kdialog nor zenity: Kalibre's drawn one, as JUCE drew its own then.
+    if (! linuxPanelProgramThere())
     {
-        kf::ui::FilePanel::Chosen chosen;
-        for (auto& f : fc.getResults())
-            if (f != juce::File()) chosen.files.push_back (kal::own (f));
-        if (answer) answer (chosen);
+        closeOwn = showDrawnFilePanel (p, std::move (answer));
+        return;
+    }
+   #endif
+    ++panelsOpen();
+   #if KF_MAC
+    showMacPanel (p, [answer = std::move (answer)] (const kf::ui::FilePanel::Chosen& c)
+    {
+        --panelsOpen();
+        if (answer) answer (c);
     });
+   #else
+    // Windows' or Linux's own (OwnFilePanelsWin.cpp, OwnFilePanelsLinux.cpp): answered
+    // once, whether chosen, cancelled or closed with this.
+    auto open = std::make_shared<bool> (true);
+    auto done = [open, answer = std::move (answer)] (const kf::ui::FilePanel::Chosen& c)
+    {
+        if (! std::exchange (*open, false)) return;
+        --panelsOpen();
+        if (answer) answer (c);
+    };
+    #if KF_WINDOWS
+    auto close = showWinPanel (p, panelOwner(), done);
+    #else
+    auto close = showLinuxPanel (p, (std::uint64_t) (uintptr_t) panelOwner(), done);
+    #endif
+    closeOwn = [open, close]
+    {
+        close();
+        if (std::exchange (*open, false)) --panelsOpen();
+    };
+   #endif
 }
 } // namespace kal::uikf
 

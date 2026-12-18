@@ -126,6 +126,35 @@ public:
     virtual int menuBarItemWidth (const String& name, int barHeight);
     virtual void drawMenuBarBackground (draw::Canvas&, float width, float height, bool overBar);
     virtual void drawMenuBarItem (draw::Canvas&, float width, float height, int index, const String& name, bool over, bool open, bool overBar);
+    // Kalibre's drawn Open and Save panel (FileBrowser.h; Linux with neither kdialog
+    // nor zenity, 0199 layer 7), as JUCE's FileBrowserComponent asked its
+    // LookAndFeel: a row of the folder's list (its name, and for a file its size
+    // and when it changed, beside them when the row's wide enough), the up
+    // button's arrow, and the panel's title and instructions at its top, with
+    // their height at a width (LookAndFeel_V2's createFileChooserHeaderText).
+    virtual void drawFileBrowserRow (draw::Canvas& c, float width, float height, const String& filename, const String& size,
+                                     const String& time, bool isDirectory, bool chosen)
+    {
+        drawFileBrowserRowPlain (c, width, height, filename, size, time, isDirectory, chosen);
+    }
+    static void drawFileBrowserRowPlain (draw::Canvas&, float width, float height, const String& filename, const String& size,
+                                         const String& time, bool isDirectory, bool chosen, draw::Colour highlight = draw::Colour (0x401111eeu),
+                                         draw::Colour text = draw::Colour (0xff000000u), draw::Colour dim = draw::Colour (0xff555555u),
+                                         draw::Colour icon = draw::Colour (0xff000000u));
+    virtual draw::Colour fileBrowserArrow() { return draw::Colour (0x66000000u); }
+    virtual void drawFileChooserHeader (draw::Canvas& c, draw::Rect area, const String& title, const String& instructions)
+    {
+        drawFileChooserHeaderPlain (c, area, title, instructions);
+    }
+    static void drawFileChooserHeaderPlain (draw::Canvas&, draw::Rect area, const String& title, const String& instructions,
+                                            draw::Colour text = draw::Colour (0xff000000u));
+    // The panel's ground (JUCE's: AlertWindow's background colour).
+    virtual draw::Colour fileChooserBackground() { return questionStyle().background; }
+    virtual float fileChooserHeaderHeight (const String& title, const String& instructions, float width)
+    {
+        return fileChooserHeaderHeightPlain (title, instructions, width);
+    }
+    static float fileChooserHeaderHeightPlain (const String& title, const String& instructions, float width);
 };
 void setLook (Look*);   // the app's; nullptr: plain
 Look* look();
@@ -462,6 +491,12 @@ public:
     const String& getTextWhenNothingSelected() const { return nothingWords; }
     void setTextWhenNoChoicesAvailable (const String& t) { noChoicesWords = t; }
     void setScrollWheelEnabled (bool e) { wheelEnabled = e; }
+    // Its words typed into, as JUCE's setEditableText: a click on them (or a
+    // double-click) gives a box to type in; Return or the keys going elsewhere
+    // sets them, onChange told a message later; the arrow beside them still
+    // opens its list. getSelectedId is then 0 unless they're an item's.
+    void setEditableText (bool);
+    bool isTextEditable() const { return typed != nullptr; }
     void setTitle (const String&);
     const String& getTitle() const { return titleText; }
 
@@ -476,7 +511,7 @@ public:
     std::function<void()> onChange;
 
     void paint (draw::Canvas&) override;
-    void resized() override {}
+    void resized() override;
     void mouseEnter (const Mouse&) override;
     void mouseExit (const Mouse&) override;
     void mouseDown (const Mouse&) override;
@@ -494,6 +529,8 @@ public:
 private:
     struct Entry { int id = 0; String text; bool enabled = true; int kind = 0; };   // kind: 0 item, 1 separator, 2 heading
     std::vector<Entry> entries;
+    class Typed;
+    std::unique_ptr<Typed> typed;
     int currentId = 0;
     String words, nothingWords, noChoicesWords, titleText;
     bool buttonDown = false, menuActive = false, wheelEnabled = false, over = false;

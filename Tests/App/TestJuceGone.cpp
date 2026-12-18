@@ -171,12 +171,11 @@ TEST ("stage 6 (0199, layer 5): a question over Kalibre's own main window is ask
 #if KF_MAC
 #include "Controls.h"
 
-TEST ("stage 6 (0199, layer 5): on the Mac an Open or Save panel is the Mac's own, set as JUCE's set it, with no JUCE; Kalibre's windows wait while it's open; held open in the tests and answered with what was chosen; KALIBRE_JUCE_FILE_PANELS=on brings JUCE's back")
+TEST ("stage 6 (0199, layer 5): on the Mac an Open or Save panel is the Mac's own, set as JUCE's set it, with no JUCE; Kalibre's windows wait while it's open; held open in the tests and answered with what was chosen (JUCE's way back, KALIBRE_JUCE_FILE_PANELS=on, gone in layer 7)")
 {
     using namespace juce;
     using namespace kal;
     using P = kf::ui::FilePanel;
-    Switch theirs ("KALIBRE_JUCE_FILE_PANELS", nullptr);
     const auto dir = File::getSpecialLocation (File::tempDirectory).getChildFile ("kalibre-panels-" + String (Time::currentTimeMillis()));
     dir.createDirectory();
     const auto path = dir.getFullPathName();
@@ -201,7 +200,6 @@ TEST ("stage 6 (0199, layer 5): on the Mac an Open or Save panel is the Mac's ow
     CHECK (uikf::macPanelEnables (audio, kal::own (dir)));
 
     // Opened: held in the tests; Kalibre's own windows wait meanwhile; answered with what was chosen.
-    CHECK (uikf::ownFilePanels());
     theme::LookAndFeel look;
     LookAndFeel::setDefaultLookAndFeel (&look);
     {
@@ -239,8 +237,6 @@ TEST ("stage 6 (0199, layer 5): on the Mac an Open or Save panel is the Mac's ow
         CHECK_EQ (clicked, 1);
     }
     LookAndFeel::setDefaultLookAndFeel (nullptr);
-    theirs.set ("on");
-    CHECK (! uikf::ownFilePanels());
     dir.deleteRecursively();
 }
 #endif
@@ -3129,4 +3125,91 @@ TEST ("stage 6 (0199, layer 7): every window is Kalibre's own, on every system; 
         juce::MessageManager::getInstance()->runDispatchLoopUntil (50);
     }
     juce::LookAndFeel::setDefaultLookAndFeel (nullptr);
+}
+
+//==============================================================================
+TEST ("stage 6 (0199, layer 7): an Open or Save panel is never JUCE's: KALIBRE_JUCE_FILE_PANELS=on no longer brings JUCE's FileChooser back; Linux with neither kdialog nor zenity has Kalibre's drawn one, which holds the other windows back until it's answered")
+{
+    using namespace juce;
+    using namespace kal;
+    using P = kf::ui::FilePanel;
+    Switch theirs ("KALIBRE_JUCE_FILE_PANELS", "on");
+    const auto dir = File::getSpecialLocation (File::tempDirectory).getChildFile ("kalibre-panels-layer-7");
+    dir.createDirectory();
+    {
+        uikf::FilePanels panels;
+        bool answered = false;
+        const auto song = kal::own (dir.getChildFile ("song.wav"));
+        panels.open ({ P::Kind::save, "Export", song, "*.wav" }, [&] (const P::Chosen&) { answered = true; });
+        // Kalibre's own, held open in the tests as every other is.
+        CHECK (uikf::heldFilePanel() != nullptr);
+        if (uikf::heldFilePanel() != nullptr) uikf::answerHeldFilePanel ({ { song } });
+        CHECK (answered);
+        CHECK (! uikf::filePanelOpen());
+    }
+    // Kalibre's drawn one, which Linux shows with neither kdialog nor zenity (as JUCE drew
+    // its own then): shown here on any system, in a window of its own that holds the others back.
+    {
+        theme::LookAndFeel look;
+        LookAndFeel::setDefaultLookAndFeel (&look);
+        auto* lookBefore = kf::ui::look();
+        kf::ui::setLook (&look);
+        const auto take = dir.getChildFile ("take.wav");
+        take.replaceWithText ("x");
+        kf::ui::View root;
+        kf::ui::Button go ("Go");
+        int clicked = 0;
+        go.onClick = [&] { ++clicked; };
+        root.add (go);
+        go.setBounds (0, 0, 60, 24);
+        kf::ui::Window other (root);
+        other.setSize (100, 100);
+        auto click = [&] (double at)
+        {
+            other.mouseDown ({ 10, 10 }, kf::ui::Modifiers (kf::ui::Modifiers::leftButton), at);
+            other.mouseUp ({ 10, 10 }, {}, at + 0.05);
+        };
+        bool answered = false;
+        P::Chosen got;
+        const P importing { P::Kind::open, "Import Audio", kal::own (dir), "*.wav" };
+        auto close = uikf::showDrawnFilePanel (importing, [&] (const P::Chosen& c) { got = c; answered = true; });
+        CHECK (uikf::drawnFilePanel() != nullptr);
+        CHECK (uikf::filePanelOpen());
+        CHECK (! uikf::systemFilePanelOpen());
+        click (1.0);
+        CHECK_EQ (clicked, 0);
+        if (auto* box = uikf::drawnFilePanel())
+        {
+            CHECK_EQ (String (box->okButton().getButtonText()), String ("Open"));
+            CHECK (! box->okButton().isEnabledItself());
+            box->browser().list().selectRow (0);
+            CHECK (box->okButton().isEnabledItself());
+            box->okPressed();
+        }
+        CHECK (answered);
+        CHECK_EQ (got.files.size(), size_t (1));
+        CHECK (got.getResult() == kal::own (take));
+        CHECK (uikf::drawnFilePanel() == nullptr);
+        CHECK (! uikf::filePanelOpen());
+        click (2.0);
+        CHECK_EQ (clicked, 1);
+        // Cancelled: answered with nothing.
+        answered = false;
+        got = { { kal::own (take) } };
+        uikf::showDrawnFilePanel (importing, [&] (const P::Chosen& c) { got = c; answered = true; });
+        if (auto* box = uikf::drawnFilePanel()) box->cancelPressed();
+        CHECK (answered);
+        CHECK (got.files.empty());
+        // Closed by what asked for it: not answered.
+        answered = false;
+        auto closeIt = uikf::showDrawnFilePanel (importing, [&] (const P::Chosen&) { answered = true; });
+        closeIt();
+        CHECK (! answered);
+        CHECK (uikf::drawnFilePanel() == nullptr);
+        MessageManager::getInstance()->runDispatchLoopUntil (50);
+        (void) close;
+        kf::ui::setLook (lookBefore);
+        LookAndFeel::setDefaultLookAndFeel (nullptr);
+    }
+    dir.deleteRecursively();
 }

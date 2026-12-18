@@ -441,13 +441,13 @@ LookAndFeel::LookAndFeel()
     // windows did (0197 layer 7): a click elsewhere closes the toolbox; the
     // question's keys stay the question's.
     kf::ui::Window::setGate ({
-        [] { return juce::Component::getCurrentlyModalComponent() != nullptr || uikf::filePanelOpen(); },
+        [] { return juce::Component::getCurrentlyModalComponent() != nullptr || uikf::systemFilePanelOpen(); },
         []
         {
            #if KF_MAC
-            if (uikf::filePanelOpen()) { uikf::frontMacPanel(); return; }   // the Mac's own Open or Save panel (0199 layer 5)
+            if (uikf::systemFilePanelOpen()) { uikf::frontMacPanel(); return; }   // the Mac's own Open or Save panel (0199 layer 5)
            #elif KF_WINDOWS
-            if (uikf::filePanelOpen()) { uikf::frontWinPanel(); return; }   // Windows' own (0199 layer 5)
+            if (uikf::systemFilePanelOpen()) { uikf::frontWinPanel(); return; }   // Windows' own (0199 layer 5)
            #endif
             if (auto* modal = juce::Component::getCurrentlyModalComponent())
             {
@@ -457,7 +457,7 @@ LookAndFeel::LookAndFeel()
         },
         [] (const kf::ui::Key& k)
         {
-            if (uikf::filePanelOpen()) return true;
+            if (uikf::systemFilePanelOpen()) return true;
             const auto key = uikf::toJuce (k);
             for (auto* comp = juce::Component::getCurrentlyModalComponent(); comp != nullptr; comp = comp->getParentComponent())
                 if (comp->keyPressed (key)) return true;
@@ -821,6 +821,19 @@ void LookAndFeel::drawMenuBarBackground (Graphics& g, int w, int h, bool, MenuBa
     g.fillAll (juceColour (ground));
     g.setColour (juceColour (rule));
     g.fillRect (0, h - 1, w, 1);
+}
+
+void LookAndFeel::drawFileBrowserRow (kf::draw::Canvas& c, float w, float h, const kf::String& filename, const kf::String& size,
+                                      const kf::String& time, bool isDirectory, bool chosen)
+{
+    kf::ui::Look::drawFileBrowserRowPlain (c, w, h, filename, size, time, isDirectory, chosen, rule, text, textOnRaised, text);
+}
+
+kf::draw::Colour LookAndFeel::fileBrowserArrow() { return text; }
+
+void LookAndFeel::drawFileChooserHeader (kf::draw::Canvas& c, kf::draw::Rect area, const kf::String& title, const kf::String& instructions)
+{
+    kf::ui::Look::drawFileChooserHeaderPlain (c, area, title, instructions, text);
 }
 
 // Kalibre's own menu bar: JUCE's LookAndFeel_V2's width (the menu bar's font, its

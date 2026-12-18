@@ -189,6 +189,8 @@ public:
     // drive ("C:\\", "D:\\"...) on Windows, sorted with case ignored (0199, layer 6).
     static std::vector<File> findFileSystemRoots();
     static File createTempFile (const String& fileNameEnding);
+    // A size in words, as JUCE's: "1 byte", "512 bytes", "1.5 KB", "2.0 MB", "3.1 GB".
+    static String descriptionOfSizeInBytes (std::int64_t bytes);
 
 private:
     String fullPath;

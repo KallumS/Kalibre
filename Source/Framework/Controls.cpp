@@ -350,6 +350,112 @@ draw::Point Look::menuItemSize (const String& measured, bool separator, int stan
 }
 
 // JUCE's LookAndFeel_V2: the menu font (0.7 of the bar's height) measured, and the bar's height.
+// LookAndFeel_V2's drawFileBrowserRow: the row lit when chosen; an icon in the
+// first 32 points (a folder's or a page's); the name, and for a file in a row
+// wider than 450 its size and when it changed, smaller, at its right.
+void Look::drawFileBrowserRowPlain (draw::Canvas& c, float width, float height, const String& filename, const String& size,
+                                    const String& time, bool isDirectory, bool chosen, draw::Colour highlight, draw::Colour text,
+                                    draw::Colour dim, draw::Colour icon)
+{
+    if (chosen) { c.setColour (highlight); c.fillAll(); }
+    const int x = 32;
+    {
+        // The icon, within 2, 2, 28 wide, the row less 4 high, kept to its shape and centred.
+        const float boxW = (float) x - 4.0f, boxH = height - 4.0f;
+        const float aspect = isDirectory ? 0.8f : 1.25f;   // height over width
+        float w = std::min (boxW, boxH / aspect), h = w * aspect;
+        w = std::min (w, 18.0f);
+        h = w * aspect;
+        const float ix = 2.0f + (boxW - w) * 0.5f, iy = 2.0f + (boxH - h) * 0.5f;
+        draw::Path p;
+        if (isDirectory)
+        {
+            p.startNewSubPath (ix, iy + h * 0.15f);
+            p.lineTo (ix + w * 0.4f, iy + h * 0.15f);
+            p.lineTo (ix + w * 0.5f, iy + h * 0.3f);
+            p.lineTo (ix + w, iy + h * 0.3f);
+            p.lineTo (ix + w, iy + h);
+            p.lineTo (ix, iy + h);
+            p.closeSubPath();
+        }
+        else
+        {
+            p.startNewSubPath (ix, iy);
+            p.lineTo (ix + w * 0.65f, iy);
+            p.lineTo (ix + w, iy + h * 0.28f);
+            p.lineTo (ix + w, iy + h);
+            p.lineTo (ix, iy + h);
+            p.closeSubPath();
+        }
+        c.setColour (icon.withMultipliedAlpha (isDirectory ? 0.55f : 0.35f));
+        c.fillPath (p);
+    }
+    c.setColour (text);
+    c.setFont (draw::Font { height * 0.7f });
+    if (width > 450 && ! isDirectory)
+    {
+        const auto sizeX = (int) std::lround (width * 0.7f);
+        const auto dateX = (int) std::lround (width * 0.8f);
+        c.drawFittedText (filename, { (float) x, 0, (float) (sizeX - x), height }, draw::Justify::centredLeft, 1, 0.7f);
+        c.setFont (draw::Font { height * 0.5f });
+        c.setColour (dim);
+        c.drawFittedText (size, { (float) sizeX, 0, (float) (dateX - sizeX - 8), height }, draw::Justify::centredRight, 1, 0.7f);
+        c.drawFittedText (time, { (float) dateX, 0, width - 8.0f - (float) dateX, height }, draw::Justify::centredRight, 1, 0.7f);
+    }
+    else
+        c.drawFittedText (filename, { (float) x, 0, width - (float) x, height }, draw::Justify::centredLeft, 1, 0.7f);
+}
+
+// LookAndFeel_V2's createFileChooserHeaderText: the title bold at 17, then (when
+// there are any) a line left empty and the instructions at 14, centred, each line
+// as tall as its font (JUCE's layout makes no line of the newlines at the end).
+namespace
+{
+int wrappedLines (const String& words, draw::Font f, float width)
+{
+    if (words.isEmpty()) return 0;
+    int lines = 1;
+    float x = 0;
+    const auto space = draw::measurer().layOut (" ", f).width;
+    String word;
+    auto place = [&]
+    {
+        if (word.isEmpty()) return;
+        const auto w = draw::measurer().layOut (word, f).width;
+        if (x > 0 && x + w > width) { ++lines; x = 0; }
+        x += w + space;
+        word = {};
+    };
+    for (auto ch : words.toStdString())
+    {
+        if (ch == '\n') { place(); ++lines; x = 0; continue; }
+        if (ch == ' ') { place(); continue; }
+        word += String (std::string (1, ch));
+    }
+    place();
+    return lines;
+}
+} // namespace
+
+float Look::fileChooserHeaderHeightPlain (const String& title, const String& instructions, float width)
+{
+    const draw::Font titleFont { 17.0f, true }, words { 14.0f };
+    const int lines = wrappedLines (instructions, words, width);
+    return titleFont.height + (lines > 0 ? titleFont.height + (float) lines * words.height : 0.0f);
+}
+
+void Look::drawFileChooserHeaderPlain (draw::Canvas& c, draw::Rect area, const String& title, const String& instructions, draw::Colour text)
+{
+    const draw::Font titleFont { 17.0f, true }, words { 14.0f };
+    c.setColour (text);
+    c.setFont (titleFont);
+    c.drawText (title, area.withHeight (titleFont.height), draw::Justify::centred, true);
+    if (instructions.isEmpty()) return;
+    c.setFont (words);
+    const auto rest = area.withTrimmedTop (2.0f * titleFont.height);
+    c.drawFittedText (instructions, rest, draw::Justify::centredTop, std::max (1, (int) (rest.h / words.height)), 1.0f);
+}
+
 int Look::menuBarItemWidth (const String& name, int barHeight)
 {
     const auto w = draw::measurer().layOut (name, draw::Font { (float) barHeight * 0.7f }).width;
@@ -998,6 +1104,41 @@ draw::Rect Look::comboBoxTextAreaPlain (const ComboBox& b)
     return { 1.0f, 1.0f, (float) (b.getWidth() + 3 - b.getHeight()), (float) (b.getHeight() - 2) };
 }
 
+// Its words when they can be typed into (JUCE's editable Label in the box): drawn
+// as the box draws them, a box to type in on a click or a double-click.
+class ComboBox::Typed : public Label
+{
+public:
+    explicit Typed (ComboBox& b) : box (b)
+    {
+        setEditable (true, true);
+        describe (Role::none, {});
+        onTextChange = [this]
+        {
+            if (box.words == getText()) return;
+            box.words = getText();
+            box.repaint();
+            box.sendChange (Notify::async);
+        };
+    }
+    void paint (draw::Canvas& c) override
+    {
+        if (isBeingEdited()) return;
+        const auto area = localBounds();
+        if (auto* l = lookFor (box))
+        {
+            if (! box.nothingWords.isEmpty() && box.words.isEmpty()) l->drawComboBoxText (c, box, area, box.nothingWords, true);
+            if (! box.words.isEmpty()) l->drawComboBoxText (c, box, area, box.words, false);
+            return;
+        }
+        c.setColour (draw::Colour (0xffffffffu));
+        c.drawText (box.words.isEmpty() ? box.nothingWords : box.words, area, draw::Justify::centredLeft, true);
+    }
+    void mouseUp (const Mouse& m) override { setText (box.words); Label::mouseUp (m); }
+    void mouseDoubleClick (const Mouse& m) override { setText (box.words); Label::mouseDoubleClick (m); }
+    ComboBox& box;
+};
+
 ComboBox::ComboBox (const String& title)
     : noChoicesWords ("(no choices)"), titleText (title), alive (std::make_shared<bool> (true))
 {
@@ -1009,6 +1150,7 @@ ComboBox::~ComboBox()
 {
     *alive = false;
     hidePopup();
+    if (typed != nullptr) remove (*typed);
 }
 
 void ComboBox::setTitle (const String& t)
@@ -1236,12 +1378,36 @@ void ComboBox::handleAsyncUpdate()
     if (auto* p = peer()) p->valueSaid();
 }
 
+void ComboBox::setEditableText (bool on)
+{
+    if (on == (typed != nullptr)) return;
+    if (on)
+    {
+        typed = std::make_unique<Typed> (*this);
+        add (*typed);
+        resized();
+    }
+    else
+    {
+        remove (*typed);
+        typed.reset();
+    }
+    repaint();
+}
+
+void ComboBox::resized()
+{
+    if (typed == nullptr) return;
+    typed->setBounds (lookFor (*this) != nullptr ? lookFor (*this)->comboBoxTextArea (*this) : Look::comboBoxTextAreaPlain (*this));
+}
+
 void ComboBox::paint (draw::Canvas& c)
 {
     const auto area = lookFor (*this) != nullptr ? lookFor (*this)->comboBoxTextArea (*this) : Look::comboBoxTextAreaPlain (*this);
     if (auto* l = lookFor (*this))
     {
         l->drawComboBox (c, *this, buttonDown);
+        if (typed != nullptr) return;   // its words are drawn by what's typed into
         if (! nothingWords.isEmpty() && words.isEmpty()) l->drawComboBoxText (c, *this, area, nothingWords, true);
         if (! words.isEmpty()) l->drawComboBoxText (c, *this, area, words, false);
         return;

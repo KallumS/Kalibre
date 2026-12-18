@@ -1151,6 +1151,27 @@ switch, as the window's and the audio files' do.
   tests comparing menus with JUCE's show it through `Tests/App/JuceMenus.h`
   (`uikf::otherMenusForTests`) until piece 8. Left for piece 7: MenusMac.mm
   still clears JUCE's Mac menu model for `JUCEApplication`.
+- Piece 6, step 3 (18 December): JUCE's file panels gone.
+  `KALIBRE_JUCE_FILE_PANELS` no longer brings JUCE's `FileChooser` back,
+  from a test that failed first ("an Open or Save panel is never JUCE's…").
+  The Mac, Windows and Linux with kdialog or zenity were already the
+  system's own (layer 5); on Linux with neither, where JUCE drew its own
+  browser, Kalibre draws it (`kf::ui::FileBrowser` and
+  `kf::ui::FileChooserBox`, JUCE's `FileBrowserComponent`,
+  `FileListComponent`, `DirectoryContentsList` and `FileChooserDialogBox`
+  ported; docs/framework/file-panel.md), in a window of its own that holds
+  the others back (`uikf::showDrawnFilePanel`), its questions Kalibre's.
+  Its tests beside JUCE's on the same folder (6 panels, 27 steps; the box's
+  buttons, places and questions) failed first: the name box's label 4
+  points too wide, the title's height, the Open button 16 too narrow; and
+  with a plain sort in place of JUCE's natural one. Added for it: a combo
+  box typed into (`ComboBox::setEditableText`, proved against JUCE's and
+  failing with its change not told) and JUCE's size words
+  (`File::descriptionOfSizeInBytes`). Two differences, both for the
+  better: the size and date are drawn in Kalibre's secondary words (JUCE's
+  were dark grey on the dark panel), and the window has Kalibre's frame so
+  it can be moved. `FilePanels::flagsFor` keeps JUCE's numbers, now
+  `FileBrowser`'s. The folder is read when shown, not on a thread.
 - Build 897's rerun (16 December): the Mac's buffer sizes were the same
   both ways this time (the extra lines said Kalibre reads 16 to 4096 where
   the device says 15 to 4096, as JUCE); the no-denormals test was already

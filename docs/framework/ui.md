@@ -101,14 +101,15 @@ Layer 2 gives the views their own kind (`kf::ui`):
   On the Mac Kalibre makes the panel itself since stage 6 (0199 layer 5,
   `Source/App/OwnFilePanelsMac.mm`, no JUCE), set as JUCE's set it
   (`uikf::describeMacPanel` says how), Kalibre's windows waiting while it's
-  open (a press there brings it forward); `KALIBRE_JUCE_FILE_PANELS=on`
-  for JUCE's. On Windows and Linux too since 15 December
+  open (a press there brings it forward); JUCE's way back
+  (`KALIBRE_JUCE_FILE_PANELS=on`) gone in layer 7. On Windows and Linux too since 15 December
   (`Source/App/OwnFilePanelsWin.cpp`, `OwnFilePanelsLinux.cpp`, no JUCE):
   Windows' own dialog (`IFileOpenDialog`, `IFileSaveDialog`) on a thread of
   its own, set as JUCE's (`describeWinPanel` says how); on Linux zenity or
   kdialog, chosen and given its arguments as JUCE did
   (`describeLinuxPanel`), run by Kalibre on a thread of its own, closed
-  with its panel; neither installed, JUCE's own drawn browser, as before.
+  with its panel; neither installed, Kalibre's drawn one (layer 7,
+  `kf::ui::FileBrowser`, JUCE's drawn browser ported: [file-panel.md](file-panel.md)).
   Two differences, both for the better: Windows' dialog has Kalibre's
   window as its owner (JUCE's had none, so Kalibre's windows didn't wait),
   and on Linux the program gets Kalibre's main window to sit over, and the

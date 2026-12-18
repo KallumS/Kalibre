@@ -223,6 +223,13 @@ public:
     int menuBarItemWidth (const kf::String&, int barHeight) override;
     void drawMenuBarBackground (kf::draw::Canvas&, float width, float height, bool overBar) override;
     void drawMenuBarItem (kf::draw::Canvas&, float width, float height, int index, const kf::String&, bool over, bool open, bool overBar) override;
+    // Kalibre's drawn Open and Save panel (Linux with neither kdialog nor zenity, 0199
+    // layer 7): JUCE's rows with Kalibre's colours, the size and date readable
+    // (JUCE drew them dark grey on its dark panel).
+    void drawFileBrowserRow (kf::draw::Canvas&, float width, float height, const kf::String& filename, const kf::String& size,
+                             const kf::String& time, bool isDirectory, bool chosen) override;
+    kf::draw::Colour fileBrowserArrow() override;
+    void drawFileChooserHeader (kf::draw::Canvas&, kf::draw::Rect, const kf::String& title, const kf::String& instructions) override;
     void drawMenuItem (kf::draw::Canvas&, kf::draw::Rect, const kf::ui::Menu::Item&, bool highlighted, bool hasSubMenu) override;
     void drawMenuHeader (kf::draw::Canvas&, kf::draw::Rect, const kf::String&) override;
     void drawMenuScrollArrow (kf::draw::Canvas&, kf::draw::Rect, bool up) override;

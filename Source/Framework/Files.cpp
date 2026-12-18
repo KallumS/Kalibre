@@ -1616,4 +1616,16 @@ File File::createTempFile (const String& ending)
 // JUCE's way of reading a file's text, for bytes from anywhere (Streams.h).
 String textFromBytes (const std::string& bytes) { return bytesAsText (bytes); }
 
+String File::descriptionOfSizeInBytes (std::int64_t bytes)
+{
+    const char* suffix;
+    double divisor = 0;
+    if (bytes == 1)                                  suffix = " byte";
+    else if (bytes < 1024)                           suffix = " bytes";
+    else if (bytes < 1024 * 1024)                    { suffix = " KB"; divisor = 1024.0; }
+    else if (bytes < (std::int64_t) 1024 * 1024 * 1024) { suffix = " MB"; divisor = 1024.0 * 1024.0; }
+    else                                             { suffix = " GB"; divisor = 1024.0 * 1024.0 * 1024.0; }
+    return (divisor > 0 ? String ((double) bytes / divisor, 1) : String (std::to_string (bytes))) + suffix;
+}
+
 } // namespace kf

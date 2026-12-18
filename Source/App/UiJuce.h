@@ -10,6 +10,7 @@
 #include "QuestionView.h"
 #include "DrawJuce.h"
 #include "FilePanel.h"
+#include "FileBrowser.h"
 #include "OwnFilePanels.h"
 #include "Menu.h"
 #include "Question.h"
@@ -374,20 +375,27 @@ public:
     FilePanels();
     ~FilePanels();
     void open (const kf::ui::FilePanel&, Answer);
-    // JUCE's flags for a panel (tests).
+    // JUCE's FileChooser's flags for a panel (kf::ui::FileBrowser's, the same numbers),
+    // which the system's own panels are set from as JUCE set them.
     static int flagsFor (const kf::ui::FilePanel&);
 private:
-    std::unique_ptr<juce::FileChooser> chooser;
-    std::function<void()> closeOwn;   // Windows' or Linux's own, while one is open: closes it unanswered
+    std::function<void()> closeOwn;   // the one open, while one is: closes it unanswered
 };
 // The system's own panels, made by Kalibre (0199 layer 5: OwnFilePanelsMac.mm,
-// OwnFilePanelsWin.cpp, OwnFilePanelsLinux.cpp), by default; JUCE's FileChooser
-// with KALIBRE_JUCE_FILE_PANELS=on (and on Linux when neither kdialog nor zenity
-// is there, JUCE's own drawn browser then).
-bool ownFilePanels();
+// OwnFilePanelsWin.cpp, OwnFilePanelsLinux.cpp); on Linux with neither kdialog
+// nor zenity, Kalibre's drawn one (kf::ui::FileBrowser, as JUCE drew its own
+// then). Never JUCE's FileChooser (KALIBRE_JUCE_FILE_PANELS gone, layer 7).
+// Kalibre's drawn panel, shown in a window of its own taking all the input until
+// it's answered (any system: Linux uses it, the tests show it everywhere); what
+// closes it unanswered. The one open now, if one is.
+std::function<void()> showDrawnFilePanel (const kf::ui::FilePanel&, FilePanels::Answer);
+kf::ui::FileChooserBox* drawnFilePanel();
 // While one is open Kalibre's own windows wait, as with JUCE's (its modal
-// component): a press there brings the panel forward.
+// component): a press there brings the panel forward. systemFilePanelOpen: one
+// of the system's (or held in the tests), not Kalibre's drawn one, which holds
+// the windows back itself (kf::ui::Window::addModal).
 bool filePanelOpen();
+bool systemFilePanelOpen();
 // The test program: the Mac's own panels held open, not put on the screen.
 void holdFilePanelsForTests (bool);
 const kf::ui::FilePanel* heldFilePanel();

@@ -1162,7 +1162,7 @@ TEST ("stage 6 (0199, layer 4): Instant Virtual Instrument's window, Kalibre's o
 
        #if KF_MAC
         // The export menu, held as the tests hold the Mac's own, and the folder it asks for.
-        if (uikf::ownMenus() && uikf::ownFilePanels())
+        if (uikf::ownMenus())
         {
             panel.showExportMenu();
             auto* menu = uikf::heldMenu();
