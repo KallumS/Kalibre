@@ -41,8 +41,8 @@ public:
     const std::vector<Row>& shownRows() const { return rows; }
     void choose (int row);
     void chooseArticulation (int row) { arts.selectRow (row); }
-    void typeDelay (const kf::String& ms) { delayField.setText (ms, juce::dontSendNotification); applyDelay(); }   // tests
-    void search (const kf::String& words) { searchField.setText (words, juce::dontSendNotification); refresh(); }   // tests
+    void typeDelay (const kf::String& ms) { delayField.setText (ms, false); applyDelay(); }   // tests
+    void search (const kf::String& words) { searchField.setText (words, false); refresh(); }   // tests
     void importFolders (const std::vector<kf::File>&);   // asks first when there are thousands; read in the background
 
 private:

@@ -288,9 +288,9 @@ TEST ("browser: a heading folds its plug-ins away and back; while searching, eve
         CHECK_EQ (rows().joinIntoString ("|"), String ("Instruments|Alpha Synth|Audio Effects|Zeta Verb"));
 
         // Click Instruments: folded away, the heading stays with its count.
-        model->listBoxItemClicked (0, uikf::toKf (MouseEvent (Desktop::getInstance().getMainMouseSource(), {}, ModifierKeys (ModifierKeys::leftButtonModifier),
-                                                   MouseInputSource::defaultPressure, 0.0f, 0.0f, 0.0f, 0.0f, &list.onScreen(), &list.onScreen(),
-                                                   Time::getCurrentTime(), {}, Time::getCurrentTime(), 1, false)));
+        kf::ui::Mouse leftClick;
+        leftClick.mods = kf::ui::Modifiers::leftButton;
+        model->listBoxItemClicked (0, leftClick);
         CHECK_EQ (rows().joinIntoString ("|"), String ("Instruments, folded|Audio Effects|Zeta Verb"));
         CHECK (browser->shutHeadings()[1]);
         // Searching shows what's found, folded or not.
@@ -312,9 +312,9 @@ TEST ("browser: a heading folds its plug-ins away and back; while searching, eve
         // Choosing the picture chooses the plug-in, and dragging it drags the plug-in.
         list.selectRow (3);
         CHECK (list.isRowSelected (1));
-        SparseSet<int> picture;
-        picture.addRange ({ 2, 3 });
-        CHECK (model->getDragSourceDescription (picture).toString().startsWith ("plugin:"));
+        kf::ui::RowSet picture;
+        picture.addRange (2, 3);
+        CHECK (model->getDragSourceDescription (picture).startsWith ("plugin:"));
         // Pictures off (the Pictures button): names only, and back.
         browser->showPictures (false);
         CHECK_EQ (rows().joinIntoString ("|"), String ("Instruments|Alpha Synth|Audio Effects|Zeta Verb"));
@@ -551,11 +551,10 @@ TEST ("browser: plug-ins by developer, a star for favourites, only those, A to Z
     };
     auto click = [] (theme::ListBox& list, int row, int x, bool right = false)   // Kalibre's own list (0197 layer 4)
     {
-        auto* comp = &list.onScreen();
-        list.getListBoxModel()->listBoxItemClicked (row, uikf::toKf (MouseEvent (Desktop::getInstance().getMainMouseSource(), { (float) x, 5.0f },
-                                                                     ModifierKeys (right ? ModifierKeys::rightButtonModifier : ModifierKeys::leftButtonModifier),
-                                                                     MouseInputSource::defaultPressure, 0.0f, 0.0f, 0.0f, 0.0f, comp, comp,
-                                                                     Time::getCurrentTime(), { (float) x, 5.0f }, Time::getCurrentTime(), 1, false)));
+        kf::ui::Mouse m;
+        m.position = m.downPosition = { (float) x, 5.0f };
+        m.mods = right ? kf::ui::Modifiers::rightButton : kf::ui::Modifiers::leftButton;
+        list.getListBoxModel()->listBoxItemClicked (row, m);
     };
     {
         PluginManager plugins (folder);

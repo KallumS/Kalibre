@@ -113,14 +113,14 @@ public:
     {
         const auto* t = c.project.track (id);
         if (! t) return;
-        fader.setValue (t->volumeDb, dontSendNotification);
-        pan.setValue (t->pan, dontSendNotification);
-        depth.setValue (t->frontBack, dontSendNotification);
+        fader.setValue (t->volumeDb, kf::ui::Slider::Notify::none);
+        pan.setValue (t->pan, kf::ui::Slider::Notify::none);
+        depth.setValue (t->frontBack, kf::ui::Slider::Notify::none);
         depth.setVisible (c.project.surround != SurroundFormat::Stereo && t->kind != TrackKind::Master && ! t->isFolder());
-        mute.setToggleState (t->mute, dontSendNotification);
-        solo.setToggleState (t->solo, dontSendNotification);
-        phase.setToggleState (t->phaseInvert, dontSendNotification);
-        mono.setToggleState (t->mono, dontSendNotification);
+        mute.setToggleState (t->mute, false);
+        solo.setToggleState (t->solo, false);
+        phase.setToggleState (t->phaseInvert, false);
+        mono.setToggleState (t->mono, false);
         solo.setVisible (t->kind != TrackKind::Master && ! t->isCue());
         phase.setVisible (! t->isCue());
         for (int i = 0; i < versions.size(); ++i)
@@ -128,7 +128,7 @@ public:
             auto* b = versions[i];
             b->setVisible (t->holdsClips());
             b->setEnabled (i < (int) t->versions.size());
-            b->setToggleState (i == t->activeVersion, dontSendNotification);
+            b->setToggleState (i == t->activeVersion, false);
         }
         if (t->isCue())
         {
@@ -142,7 +142,7 @@ public:
         {
             auto* k = sends.add (new theme::Slider (theme::Slider::RotaryHorizontalVerticalDrag, theme::Slider::NoTextBox));
             k->setRange (-60.0, 6.0, 0.1);
-            k->setValue (s.gainDb, dontSendNotification);
+            k->setValue (s.gainDb, kf::ui::Slider::Notify::none);
             const auto* target = c.project.track (s.target);
             k->setTitle ("Send to " + kf::String (target ? target->name : "?"));
             k->setTooltip (k->getTitle());

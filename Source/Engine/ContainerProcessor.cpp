@@ -661,7 +661,7 @@ public:
                     inner = editors::open (*plug);
                     if (inner) { addAndMakeVisible (*inner); inner->addWatcher (this); }
                 }
-        for (auto* r : rows) r->name.setToggleState (r->i == shown && inner != nullptr, dontSendNotification);
+        for (auto* r : rows) r->name.setToggleState (r->i == shown && inner != nullptr, false);
         fitToInner();
         repaint();
     }

@@ -92,7 +92,7 @@ private:
     void paintListBoxItem (int row, Pen&, int w, int h, bool selected) override;
     void selectedRowsChanged (int) override;
     void listBoxItemClicked (int row, const uikf::Event&) override;
-    juce::SparseSet<int> selectionNow, selectionBefore;   // Option-click adds to the one before (decision 0053)
+    kf::ui::RowSet selectionNow, selectionBefore;   // Option-click adds to the one before (decision 0053)
     kf::String getNameForRow (int row) override;
     void changeListenerCallback (kf::ChangeBroadcaster*) override;   // the controller and the plug-in list
     uikf::Children jucePart { *this };   // last: lets go of the list and buttons first

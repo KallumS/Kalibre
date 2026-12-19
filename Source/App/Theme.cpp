@@ -889,30 +889,6 @@ void ListBoxModel::paintListBoxItem (int row, kf::draw::Canvas& c, int w, int h,
 void ListBoxModel::listBoxItemClicked (int row, const kf::ui::Mouse& m) { listBoxItemClicked (row, uikf::Event (m)); }
 void ListBoxModel::listBoxItemDoubleClicked (int row, const kf::ui::Mouse& m) { listBoxItemDoubleClicked (row, uikf::Event (m)); }
 
-static juce::SparseSet<int> toJuce (const kf::ui::RowSet& r)
-{
-    juce::SparseSet<int> s;
-    for (auto& run : r.ranges()) s.addRange ({ run.first, run.second });
-    return s;
-}
-
-kf::String ListBoxModel::getDragSourceDescription (const kf::ui::RowSet& r)
-{
-    const auto v = getDragSourceDescription (toJuce (r));
-    return v.isString() ? kf::String (v.toString().toStdString()) : kf::String();
-}
-
-bool ListBox::keyPressed (const juce::KeyPress& k) { return keyPressed (uikf::toKf (k)); }
-
-void ListBox::setSelectedRows (const juce::SparseSet<int>& s, juce::NotificationType n)
-{
-    kf::ui::RowSet r;
-    for (int i = 0; i < s.getNumRanges(); ++i) r.addRange (s.getRange (i).getStart(), s.getRange (i).getEnd());
-    kf::ui::ListBox::setSelectedRows (r, n != juce::dontSendNotification);
-}
-
-juce::SparseSet<int> ListBox::getSelectedRows() const { return toJuce (kf::ui::ListBox::getSelectedRows()); }
-
 // A scroll bar as drawScrollbar drew JUCE's, above.
 void LookAndFeel::drawScrollbar (kf::draw::Canvas& c, const kf::ui::ScrollBar&, kf::draw::Rect a, bool vertical,
                                  int thumbStart, int thumbSize, bool over, bool down)
@@ -947,15 +923,6 @@ kf::ui::TextEditStyle LookAndFeel::sliderTyping (const kf::ui::Slider&)
 }
 
 //==============================================================================
-Carrier::Carrier() = default;
-Carrier::~Carrier() = default;
-
-juce::Component& Carrier::of (kf::ui::View& v)
-{
-    if (held == nullptr) held = std::make_unique<uikf::JuceView> (v);
-    return *held;
-}
-
 HouseButton::HouseButton (const kf::String& label, const kf::String& tip, bool toggles) : JuceNamed (label)
 {
     setMouseClickGrabsKeyboardFocus (false);

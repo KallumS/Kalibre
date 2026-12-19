@@ -102,9 +102,9 @@ void LowerZone::changeListenerCallback (kf::ChangeBroadcaster*)
                                && t && c.project.articulationMap (t->articulationMap) != nullptr;
     if (c.zoneTab != shownTab || c.editor != shownEditor || audioChosen() != shownAudio || c.offlineClip != offline.shown()
         || videoTab.isVisible() == c.project.video.file.empty() || byLength.isVisible() != wantsByLength) show();
-    byLength.setToggleState (t && t->articulateByLength, dontSendNotification);
-    snapButton.setToggleState (c.snap, dontSendNotification);
-    stepButton.setToggleState (c.stepInput, dontSendNotification);
+    byLength.setToggleState (t && t->articulateByLength, false);
+    snapButton.setToggleState (c.snap, false);
+    stepButton.setToggleState (c.stepInput, false);
     updateAuto();
 }
 
@@ -130,15 +130,15 @@ void LowerZone::show()
     shownTab = c.zoneTab;
     shownEditor = c.editor;
     shownAudio = audioChosen();
-    devicesTab.setToggleState (c.zoneTab == ZoneTab::Devices, dontSendNotification);
-    editorTab.setToggleState (c.zoneTab == ZoneTab::Editor, dontSendNotification);
-    mixerTab.setToggleState (c.zoneTab == ZoneTab::Mixer, dontSendNotification);
-    metersTab.setToggleState (c.zoneTab == ZoneTab::Meters, dontSendNotification);
+    devicesTab.setToggleState (c.zoneTab == ZoneTab::Devices, false);
+    editorTab.setToggleState (c.zoneTab == ZoneTab::Editor, false);
+    mixerTab.setToggleState (c.zoneTab == ZoneTab::Mixer, false);
+    metersTab.setToggleState (c.zoneTab == ZoneTab::Meters, false);
     meters.setVisible (c.zoneTab == ZoneTab::Meters);
     // The Video tab is there when the song has a video (decision 0046).
     if (c.zoneTab == ZoneTab::Video && c.project.video.file.empty()) c.zoneTab = ZoneTab::Devices;
     videoTab.setVisible (! c.project.video.file.empty());
-    videoTab.setToggleState (c.zoneTab == ZoneTab::Video, dontSendNotification);
+    videoTab.setToggleState (c.zoneTab == ZoneTab::Video, false);
     videoView.setVisible (c.zoneTab == ZoneTab::Video);
     // An audio clip is edited in the sample editor; the note editors are for MIDI.
     const bool audio = c.zoneTab == ZoneTab::Editor && shownAudio;
@@ -154,21 +154,21 @@ void LowerZone::show()
         const auto* t = c.focus();
         const bool mapped = t && c.project.articulationMap (t->articulationMap) != nullptr;
         byLength.setVisible (withLanes && mapped);
-        byLength.setToggleState (t && t->articulateByLength, dontSendNotification);
+        byLength.setToggleState (t && t->articulateByLength, false);
     }
     if (! stepping && c.stepInput) c.setStepInput (false);
-    stepButton.setToggleState (c.stepInput, dontSendNotification);
+    stepButton.setToggleState (c.stepInput, false);
     ccLanes.setVisible (withLanes);
     autoCc.setVisible (withLanes);
     updateAuto();
     sample.setVisible (audio);
     if (audio) sample.load();
-    rollTab.setToggleState (c.editor == EditorKind::PianoRoll, dontSendNotification);
-    drumsTab.setToggleState (c.editor == EditorKind::Drums, dontSendNotification);
-    stepsTab.setToggleState (c.editor == EditorKind::Steps, dontSendNotification);
-    euclidTab.setToggleState (c.editor == EditorKind::Euclid, dontSendNotification);
-    notationTab.setToggleState (c.editor == EditorKind::Notation, dontSendNotification);
-    snapButton.setToggleState (c.snap, dontSendNotification);
+    rollTab.setToggleState (c.editor == EditorKind::PianoRoll, false);
+    drumsTab.setToggleState (c.editor == EditorKind::Drums, false);
+    stepsTab.setToggleState (c.editor == EditorKind::Steps, false);
+    euclidTab.setToggleState (c.editor == EditorKind::Euclid, false);
+    notationTab.setToggleState (c.editor == EditorKind::Notation, false);
+    snapButton.setToggleState (c.snap, false);
 
     // A clip's offline effects take the Devices tab while they're being set (decision 0039).
     if (c.offlineClip != 0 && ! c.project.clip (c.offlineClip)) c.offlineClip = 0;

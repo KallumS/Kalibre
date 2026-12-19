@@ -362,10 +362,10 @@ public:
         const auto& p = k.pads[(size_t) proc.selected];
         for (auto* t : tiles) t->update();
         unsolo.setEnabled (drumpads::anySolo (k));
-        mute.setToggleState (p.mute, dontSendNotification);
-        solo.setToggleState (p.solo, dontSendNotification);
-        volume.setValue (p.volumeDb, dontSendNotification);
-        pan.setValue (p.pan, dontSendNotification);
+        mute.setToggleState (p.mute, false);
+        solo.setToggleState (p.solo, false);
+        volume.setValue (p.volumeDb, kf::ui::Slider::Notify::none);
+        pan.setValue (p.pan, kf::ui::Slider::Notify::none);
         chokeButton.setButtonText ((p.choke == 0 ? String ("No Choke Group") : "Choke Group " + String (p.choke)) + ui::u8 (" \xe2\x96\xbe"));
         pluginNote.setButtonText ("Sends " + String (drumpads::noteName (p.pluginNote)) + ui::u8 (" \xe2\x96\xbe"));
         pluginNote.setVisible (p.hasPlugin());
@@ -576,8 +576,8 @@ void Tile::update()
 {
     const auto& k = ed.proc.kit();
     const auto& p = k.pads[(size_t) pad()];
-    mute.setToggleState (p.mute, dontSendNotification);
-    solo.setToggleState (p.solo, dontSendNotification);
+    mute.setToggleState (p.mute, false);
+    solo.setToggleState (p.solo, false);
     describe (kf::ui::Role::none, "Pad " + padName (k, pad()));
     repaint();
 }

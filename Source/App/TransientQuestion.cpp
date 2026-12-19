@@ -31,7 +31,7 @@ public:
         slider.setSliderStyle (theme::Slider::LinearHorizontal);
         slider.setTextBoxStyle (theme::Slider::NoTextBox, false, 0, 0);
         slider.setRange (0.0, 100.0, 1.0);
-        slider.setValue (c.transientSensitivity * 100.0, dontSendNotification);
+        slider.setValue (c.transientSensitivity * 100.0, kf::ui::Slider::Notify::none);
         slider.setDoubleClickReturnValue (true, 50.0);
         slider.setTitle ("Sensitivity");
         slider.setTooltip (theme::wrapTip ("Higher finds more hits, the quiet ones too; lower, only the strongest. Double-click for the middle."));

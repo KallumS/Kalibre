@@ -47,8 +47,8 @@ FeelControls::FeelControls()
 
 void FeelControls::set (const PatternFeel& f)
 {
-    swing.setValue (std::round (f.swing * 100.0), dontSendNotification);
-    gate.setValue (std::round (f.gate * 100.0), dontSendNotification);
+    swing.setValue (std::round (f.swing * 100.0), kf::ui::Slider::Notify::none);
+    gate.setValue (std::round (f.gate * 100.0), kf::ui::Slider::Notify::none);
     repaint();
 }
 
@@ -783,7 +783,7 @@ void EuclidEditor::build()
             {
                 auto s = std::make_unique<theme::Slider> (theme::Slider::RotaryHorizontalVerticalDrag, theme::Slider::TextBoxBelow);
                 s->setRange (lo, hi, 1);
-                s->setValue (value, dontSendNotification);
+                s->setValue (value, kf::ui::Slider::Notify::none);
                 s->setTitle (name);
                 s->setTooltip (name);
                 s->setTextBoxStyle (theme::Slider::TextBoxBelow, false, theme::px (40), theme::px (16));
@@ -821,9 +821,9 @@ void EuclidEditor::random()
         rp->steps = e.steps;
         rp->pulses = e.pulses;
         rp->rotation = e.rotation;
-        rp->stepsKnob->setValue (e.steps, dontSendNotification);
-        rp->pulsesKnob->setValue (e.pulses, dontSendNotification);
-        rp->rotationKnob->setValue (e.rotation, dontSendNotification);
+        rp->stepsKnob->setValue (e.steps, kf::ui::Slider::Notify::none);
+        rp->pulsesKnob->setValue (e.pulses, kf::ui::Slider::Notify::none);
+        rp->rotationKnob->setValue (e.rotation, kf::ui::Slider::Notify::none);
     }
     applyAll ("Random Rhythms");
     c.say ("Random: new rhythms for every drum. Click Random again for others.", false, true);

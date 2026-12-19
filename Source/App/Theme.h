@@ -22,7 +22,6 @@
 #pragma once
 
 #include "Maths.h"
-#include <juce_gui_basics/juce_gui_basics.h>
 
 #include <vector>
 
@@ -41,11 +40,11 @@ inline const platform::Words& words() { return platform::words(); }
 inline kf::String optionClick (const char* what = "click") { return kf::String (platform::optionClick (what)); }
 inline kf::String commandKey (const char* what) { return kf::String (platform::commandKey (what)); }
 
-// Text beyond ASCII (the ellipsis, dashes, key symbols) goes through here, so
-// juce::String reads it as UTF-8.
+// Text beyond ASCII (the ellipsis, dashes, key symbols) goes through here, read
+// as UTF-8.
 inline kf::String u8 (const char* utf8) { return kf::String::fromUTF8 (utf8); }
-// A number with so many decimals; none is rounded to a whole number. (juce::String's
-// own takes 0 to mean every decimal there is: the UAT read "502.246 Hz" and "27.9536%".)
+// A number with so many decimals; none is rounded to a whole number. (JUCE's
+// String took 0 to mean every decimal there is: the UAT read "502.246 Hz" and "27.9536%".)
 inline kf::String number (double v, int places)
 {
     return places <= 0 ? kf::String (kf::roundToInt (v)) : kf::String (v, places);
@@ -53,11 +52,11 @@ inline kf::String number (double v, int places)
 } // namespace kal::ui
 
 namespace kal { class Pen; }
-namespace kal::uikf { class JuceView; struct Event; }
+namespace kal::uikf { struct Event; }
 
 namespace kal::theme
 {
-// Kalibre's own colours (0199, layer 5): a JUCE part takes one through juceColour (DrawJuce.h).
+// Kalibre's own colours (0199, layer 5): a JUCE part (the tests') takes one through juceColour (DrawJuce.h).
 using kf::draw::Colour;
 
 // The four that carry it.
@@ -142,9 +141,9 @@ uint32_t deviceColourOpaque (uint32_t argb);
 void deviceColours (kf::draw::Image&);
 
 // Track colours offered (all R < G < B except the warm ones, which are content).
-inline const juce::Array<Colour>& trackColours()
+inline const std::vector<Colour>& trackColours()
 {
-    static const juce::Array<Colour> c {
+    static const std::vector<Colour> c {
         Colour (0xffA9AFBA), Colour (0xff6FA8DC), Colour (0xff7FC8B6), Colour (0xff9DCB7A),
         Colour (0xffE3C26F), Colour (0xffE89A6B), Colour (0xffE07A86), Colour (0xffB892D9),
     };
@@ -260,30 +259,15 @@ public:
 };
 
 //==============================================================================
-// What carries one of Kalibre's own controls in a JUCE Component (made once).
-class Carrier
-{
-public:
-    Carrier();
-    ~Carrier();
-    juce::Component& of (kf::ui::View&);
-private:
-    std::unique_ptr<uikf::JuceView> held;
-};
-
-// One of Kalibre's own controls (0197 layer 4) with JUCE's names, taking JUCE's
-// strings and rectangles while the code around it is JUCE's. In a Kalibre view
-// it's a child like any other (add (it), or jucePart.add (it) beside JUCE's
-// children); in a JUCE Component, addAndMakeVisible (it.onScreen()). Like
-// JUCE's, it's hidden until added.
+// One of Kalibre's own controls (0197 layer 4) with JUCE's names for what the
+// views call (its place in whole numbers, its words, its tip). A child like any
+// other (add (it), or jucePart.add (it)). Like JUCE's, it's hidden until added.
 template <typename Control>
 class JuceNamed : public Control
 {
 public:
     template <typename... Args>
     explicit JuceNamed (Args&&... args) : Control (std::forward<Args> (args)...) { this->setVisible (false); }
-
-    juce::Component& onScreen() { return carrier.of (*this); }
 
     void setButtonText (const kf::String& t) { Control::setButtonText (t); }
     kf::String getButtonText() const { return Control::getButtonText(); }
@@ -293,10 +277,8 @@ public:
         kf::ui::View::setTooltip (t);
         this->setHelp (t);   // a screen reader's help is the tip, as JUCE's buttons'
     }
-    template <typename C = Control> void setToggleState (bool on, juce::NotificationType n) { C::setToggleState (on, n != juce::dontSendNotification); }
     template <typename C = Control> void setToggleState (bool on, bool notify) { C::setToggleState (on, notify); }
     using kf::ui::View::setBounds;
-    void setBounds (juce::Rectangle<int> r) { kf::ui::View::setBounds (kf::draw::Rect { (float) r.getX(), (float) r.getY(), (float) r.getWidth(), (float) r.getHeight() }); }
     void setBounds (kf::draw::IntRect r) { kf::ui::View::setBounds (r.toFloat()); }
     void setBounds (int x, int y, int w, int h) { setBounds (kf::draw::IntRect (x, y, w, h)); }
     kf::draw::IntRect getBounds() const { return { getX(), getY(), this->getWidth(), this->getHeight() }; }
@@ -305,9 +287,6 @@ public:
     int getY() const { return (int) this->bounds().y; }
     int getRight() const { return getX() + this->getWidth(); }
     int getBottom() const { return getY() + this->getHeight(); }
-
-private:
-    Carrier carrier;   // goes before the control it carries
 };
 
 //==============================================================================
@@ -356,17 +335,12 @@ public:
 
     explicit Slider (Style s = LinearHorizontal, Box b = TextBoxLeft) : JuceNamed (s, b) {}
 
-    using kf::ui::Slider::setValue;
-    void setValue (double v, juce::NotificationType n)
-    {
-        kf::ui::Slider::setValue (v, n == juce::dontSendNotification ? Notify::none : n == juce::sendNotificationAsync ? Notify::async : Notify::sync);
-    }
     void setTitle (const kf::String& t) { kf::ui::Slider::setTitle (t); }
     void setTextValueSuffix (const kf::String& s) { kf::ui::Slider::setTextValueSuffix (s); }
 };
 
 // Words in a box, Kalibre's own (kf::ui::Label, 0197 layer 4), with JUCE's
-// names: JUCE's Label's colour ids, its fonts and justification.
+// Label's font (15 high) and names.
 class Label : public JuceNamed<kf::ui::Label>
 {
 public:
@@ -375,20 +349,9 @@ public:
         (void) name;
         setFont (kf::draw::ofHeight (15.0f));   // JUCE's Label's own: 15 high, not 15 points
     }
-    void setText (const kf::String& t, juce::NotificationType) { kf::ui::Label::setText (t); }
     kf::String getText() const { return kf::ui::Label::getText(); }
     void setFont (const kf::draw::Font& f) { kf::ui::Label::setFont (f); }
     void setJustificationType (int justify) { kf::ui::Label::setJustificationType (justify); }   // kf::draw::Justify
-    // JUCE's colour ids, by their JUCE names.
-    enum ColourIds { backgroundColourId = juce::Label::backgroundColourId, textColourId = juce::Label::textColourId,
-                     outlineColourId = juce::Label::outlineColourId };
-    void setColour (int id, juce::Colour c) { setColour (id, Colour (c.getARGB())); }
-    void setColour (int id, Colour k)
-    {
-        if (id == juce::Label::textColourId) setTextColour (k);
-        else if (id == juce::Label::backgroundColourId) setBackgroundColour (k);
-        else if (id == juce::Label::outlineColourId) setOutlineColour (k);
-    }
 };
 
 // A box to type a line into, Kalibre's own (kf::ui::TextBox, 0197 layer 5),
@@ -398,7 +361,6 @@ class TextBox : public JuceNamed<kf::ui::TextBox>
 public:
     TextBox() = default;
     void setText (const kf::String& t, bool sendTextChangeMessage = true) { kf::ui::TextBox::setText (t, sendTextChangeMessage); }
-    void setText (const kf::String& t, juce::NotificationType n) { setText (t, n != juce::dontSendNotification); }
     kf::String getText() const { return kf::ui::TextBox::getText(); }
     kf::String getHighlightedText() const { return kf::ui::TextBox::getHighlightedText(); }
     void setTextToShowWhenEmpty (const kf::String& t, Colour c) { kf::ui::TextBox::setTextToShowWhenEmpty (t, c); }
@@ -410,65 +372,35 @@ public:
     bool hasKeyboardFocus (bool) const { return kf::ui::View::hasKeyboardFocus(); }
     // A tip: shown when the pointer rests on it, and a screen reader's help (JUCE's editor's).
     void setTooltip (const kf::String& t) { kf::ui::View::setTooltip (t); }
-    // JUCE's colour ids, by their JUCE names.
-    void setColour (int id, juce::Colour c) { setColour (id, Colour (c.getARGB())); }
-    void setColour (int id, Colour k)
-    {
-        auto own = getColours();
-        if (id == juce::TextEditor::backgroundColourId) own.background = k;
-        else if (id == juce::TextEditor::textColourId) own.text = k;
-        else if (id == juce::TextEditor::outlineColourId) own.outline = k;
-        else if (id == juce::TextEditor::focusedOutlineColourId) own.focusedOutline = k;
-        else if (id == juce::TextEditor::highlightColourId) own.highlight = k;
-        else if (id == juce::TextEditor::highlightedTextColourId) own.highlightedText = k;
-        else if (id == juce::CaretComponent::caretColourId) own.caret = k;
-        setColours (own);
-    }
 };
 
 // A scroll bar and a scroll view, Kalibre's own (kf::ui::ScrollBar and
 // kf::ui::Viewport, 0197 layer 4), with JUCE's names.
-inline kf::ui::ScrollBar::Notify notifyOf (juce::NotificationType n)
-{
-    using N = kf::ui::ScrollBar::Notify;
-    return n == juce::dontSendNotification ? N::none : n == juce::sendNotificationSync ? N::sync : N::async;
-}
-
 class ScrollBar : public JuceNamed<kf::ui::ScrollBar>
 {
 public:
     explicit ScrollBar (bool vertical) : JuceNamed (vertical) {}
-    void setRangeLimits (double lo, double hi, juce::NotificationType n = juce::sendNotificationAsync) { kf::ui::ScrollBar::setRangeLimits (lo, hi, notifyOf (n)); }
-    bool setCurrentRange (double start, double size, juce::NotificationType n = juce::sendNotificationAsync) { return kf::ui::ScrollBar::setCurrentRange (start, size, notifyOf (n)); }
-    void setCurrentRangeStart (double s, juce::NotificationType n = juce::sendNotificationAsync) { kf::ui::ScrollBar::setCurrentRangeStart (s, notifyOf (n)); }
 };
 
 // A list, Kalibre's own (kf::ui::ListBox, 0197 layer 4), with JUCE's names:
-// its model draws with a Pen, hears clicks as JUCE's MouseEvent's names, and
-// gives a drag JUCE's var and SparseSet.
+// its model draws with a Pen and hears clicks as JUCE's MouseEvent's names; a
+// drag is described as Kalibre's list's are (its words, from the rows chosen).
 class ListBoxModel : public kf::ui::ListBoxModel
 {
 public:
     virtual void paintListBoxItem (int row, Pen&, int width, int height, bool selected) = 0;
     virtual void listBoxItemClicked (int, const uikf::Event&) {}
     virtual void listBoxItemDoubleClicked (int, const uikf::Event&) {}
-    virtual juce::var getDragSourceDescription (const juce::SparseSet<int>&) { return {}; }
 
     void paintListBoxItem (int, kf::draw::Canvas&, int, int, bool) final;
     void listBoxItemClicked (int, const kf::ui::Mouse&) final;
     void listBoxItemDoubleClicked (int, const kf::ui::Mouse&) final;
-    kf::String getDragSourceDescription (const kf::ui::RowSet&) final;
 };
 
 class ListBox : public JuceNamed<kf::ui::ListBox>
 {
 public:
     explicit ListBox (const kf::String& name = {}, ListBoxModel* m = nullptr) : JuceNamed (name, m) {}
-    using kf::ui::ListBox::keyPressed;
-    bool keyPressed (const juce::KeyPress&);
-    using kf::ui::ListBox::setSelectedRows;
-    void setSelectedRows (const juce::SparseSet<int>&, juce::NotificationType = juce::sendNotification);
-    juce::SparseSet<int> getSelectedRows() const;
     using kf::ui::ListBox::selectRangeOfRows;
     void setTitle (const kf::String& t) { describe (kf::ui::Role::list, t); }
     ListBoxModel* getListBoxModel() const { return dynamic_cast<ListBoxModel*> (kf::ui::ListBox::getListBoxModel()); }
@@ -497,17 +429,10 @@ class ComboBox : public JuceNamed<kf::ui::ComboBox>
 public:
     explicit ComboBox (const kf::String& title = {}) : JuceNamed (title) {}
 
-    static Notify notify (juce::NotificationType n)
-    {
-        return n == juce::dontSendNotification ? Notify::none : n == juce::sendNotificationAsync || n == juce::sendNotification ? Notify::async : Notify::sync;
-    }
     using kf::ui::ComboBox::addItem;
     void addItem (const kf::String& t, int id) { kf::ui::ComboBox::addItem (t, id); }
     void addItem (const char* t, int id) { addItem (kf::String (t), id); }
     using kf::ui::ComboBox::addItemList;
-    void clear (juce::NotificationType n = juce::sendNotificationAsync) { kf::ui::ComboBox::clear (notify (n)); }
-    void setSelectedId (int id, juce::NotificationType n = juce::sendNotificationAsync) { kf::ui::ComboBox::setSelectedId (id, notify (n)); }
-    void setSelectedItemIndex (int i, juce::NotificationType n = juce::sendNotificationAsync) { kf::ui::ComboBox::setSelectedItemIndex (i, notify (n)); }
     void setTitle (const kf::String& t) { kf::ui::ComboBox::setTitle (t); }
     kf::String getTitle() const { return kf::ui::ComboBox::getTitle(); }
     kf::String getText() const { return kf::ui::ComboBox::getText(); }

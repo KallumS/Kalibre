@@ -507,8 +507,8 @@ public:
             if (param == nullptr || ! ysfx_slider_is_initially_visible (p.effect(), (uint32_t) i)) continue;
             auto* row = rows.add (new Row());
             row->param = param;
-            row->name.setText (toJuce (param->getName (64)), dontSendNotification);
-            row->name.setColour (theme::Label::textColourId, theme::textSecondary);
+            row->name.setText (toJuce (param->getName (64)));
+            row->name.setTextColour (theme::textSecondary);
             row->name.setFont (theme::font (theme::smallPoints));
             row->name.setVisible (true);
             content.add (row->name);
@@ -625,8 +625,8 @@ private:
         for (auto* row : rows)
         {
             row->syncing = true;
-            if (row->knob && ! row->knob->isMouseButtonDown()) row->knob->setValue (row->param->getValue(), dontSendNotification);
-            if (row->list) row->list->setSelectedItemIndex ((int) std::lround (row->param->toYsfx (row->param->getValue())), dontSendNotification);
+            if (row->knob && ! row->knob->isMouseButtonDown()) row->knob->setValue (row->param->getValue(), kf::ui::Slider::Notify::none);
+            if (row->list) row->list->setSelectedItemIndex ((int) std::lround (row->param->toYsfx (row->param->getValue())), kf::ui::ComboBox::Notify::none);
             row->syncing = false;
         }
     }
@@ -677,9 +677,9 @@ public:
         }
         else
         {
-            message.setText (toJuce (p.loadError()), dontSendNotification);
+            message.setText (toJuce (p.loadError()));
             message.setJustificationType (kf::draw::centred);
-            message.setColour (theme::Label::textColourId, theme::text);
+            message.setTextColour (theme::text);
             addAndMakeVisible (message);
         }
         const int top = panelHeight();
@@ -697,7 +697,7 @@ public:
         c.fillAll();
     }
     // Another theme (0132): the words in it.
-    void themeChanged() override { message.setColour (theme::Label::textColourId, theme::text); }
+    void themeChanged() override { message.setTextColour (theme::text); }
     void resized() override
     {
         auto r = getLocalBounds();

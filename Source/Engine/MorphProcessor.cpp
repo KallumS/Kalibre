@@ -904,7 +904,7 @@ public:
             auto* b = buttons[c];
             const bool plug = corner.plugin != nullptr;
             b->setButtonText (plug ? name : name + ui::u8 ("\xe2\x80\xa6"));
-            b->setToggleState (proc.cornerWindowOpen (c), dontSendNotification);
+            b->setToggleState (proc.cornerWindowOpen (c), false);
             b->setTip (plug ? "Corner " + name + ": " + toJuce (corner.name()) + ". Click to open its window; right-click to change what it plays."
                             : "Choose what corner " + name + " plays: a plug-in or a sample.");
         }

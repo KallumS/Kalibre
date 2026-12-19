@@ -228,15 +228,15 @@ void PluginManagerView::refresh()
         return sortUp ? d < 0 : d > 0;
     });
 
-    allKinds.setToggleState (! showKind, dontSendNotification);
-    midiKind.setToggleState (showKind == DeviceRole::MidiFx, dontSendNotification);
-    instrumentKind.setToggleState (showKind == DeviceRole::Instrument, dontSendNotification);
-    effectKind.setToggleState (showKind == DeviceRole::AudioFx, dontSendNotification);
+    allKinds.setToggleState (! showKind, false);
+    midiKind.setToggleState (showKind == DeviceRole::MidiFx, false);
+    instrumentKind.setToggleState (showKind == DeviceRole::Instrument, false);
+    effectKind.setToggleState (showKind == DeviceRole::AudioFx, false);
     list.updateContent();
-    SparseSet<int> sel;
+    kf::ui::RowSet sel;
     for (int i = 0; i < (int) rows.size(); ++i)
-        if (keep.count (rows[(size_t) i].format + "|" + rows[(size_t) i].file + "|" + rows[(size_t) i].name) > 0) sel.addRange ({ i, i + 1 });
-    list.setSelectedRows (sel, dontSendNotification);
+        if (keep.count (rows[(size_t) i].format + "|" + rows[(size_t) i].file + "|" + rows[(size_t) i].name) > 0) sel.addRange (i, i + 1);
+    list.setSelectedRows (sel, false);
     selectionNow = selectionBefore = sel;
     updateButtons();
     list.repaint();
@@ -295,8 +295,8 @@ void PluginManagerView::listBoxItemClicked (int row, const uikf::Event& e)
     if (! e.mods.isAltDown() || row < 0) return;
     auto s = selectionBefore;
     // Shift-Option-click takes it out.
-    if (e.mods.isShiftDown()) s.removeRange ({ row, row + 1 });
-    else s.addRange ({ row, row + 1 });
+    if (e.mods.isShiftDown()) s.removeRange (row, row + 1);
+    else s.addRange (row, row + 1);
     list.setSelectedRows (s);
 }
 

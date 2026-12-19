@@ -223,14 +223,14 @@ void AudioSetup::timerCallback()
 
 void AudioSetup::fillDeviceBox (theme::ComboBox& box, bool inputs)
 {
-    box.clear (juce::dontSendNotification);
+    box.clear (kf::ui::ComboBox::Notify::none);
     if (auto* k = currentKind())
     {
         const auto names = k->getDeviceNames (inputs);
         for (size_t i = 0; i < names.size(); ++i) box.addItem (names[i], (int) i + 1);
     }
     box.addItem (noDeviceWords, noDevice);
-    box.setSelectedId (noDevice, juce::dontSendNotification);
+    box.setSelectedId (noDevice, kf::ui::ComboBox::Notify::none);
 }
 
 void AudioSetup::showDeviceName (theme::ComboBox& box, bool inputs)
@@ -243,7 +243,7 @@ void AudioSetup::showDeviceName (theme::ComboBox& box, bool inputs)
         const auto& name = inputs ? setup.inputDeviceName : setup.outputDeviceName;
         for (size_t i = 0; i < names.size(); ++i) if (names[i] == name) { index = (int) i; break; }
     }
-    box.setSelectedId (index < 0 ? index : index + 1, juce::dontSendNotification);
+    box.setSelectedId (index < 0 ? index : index + 1, kf::ui::ComboBox::Notify::none);
     if (! inputs) test.setEnabled (index >= 0);
 }
 
@@ -251,7 +251,7 @@ void AudioSetup::fillRates()
 {
     auto* d = dm.getCurrentAudioDevice();
     rate.onChange = nullptr;
-    rate.clear (juce::dontSendNotification);
+    rate.clear (kf::ui::ComboBox::Notify::none);
     for (double r : d->getAvailableSampleRates())
         rate.addItem (kf::String (kf::roundToInt (r)) + " Hz", kf::roundToInt (r));
     rate.setText (kf::String (kf::roundToInt (d->getCurrentSampleRate())) + " Hz", kf::ui::ComboBox::Notify::none);
@@ -262,7 +262,7 @@ void AudioSetup::fillSizes()
 {
     auto* d = dm.getCurrentAudioDevice();
     size.onChange = nullptr;
-    size.clear (juce::dontSendNotification);
+    size.clear (kf::ui::ComboBox::Notify::none);
     auto now = d->getCurrentSampleRate();
     if (now == 0.0) now = 48000.0;
     for (int s : d->getAvailableBufferSizes()) size.addItem (bufferSizeText (s, now), s);

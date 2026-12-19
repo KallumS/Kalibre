@@ -16,6 +16,9 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
 - What the views ask of the system (menus, questions, file panels) is apart
   from JUCE's carriers (0199 layer 7, piece 6, step 11): `Uikf.h`, with no
   JUCE, and `UiJuce.h`, the tests' and tools' JUCE half.
+- The theme's controls take no JUCE (0199 layer 7, piece 6, step 11):
+  their own ways to set a value quietly or not, their own colours, rows
+  and keys; `Theme.h` no longer includes JUCE. Nothing changes on screen.
 - The theme's look is Kalibre's own (0199 layer 7, piece 6, step 11): the
   menus' sizes, the questions' fonts, the tips' layout and every colour
   JUCE's colour ids gave it, each proved the same as JUCE's in every

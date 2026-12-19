@@ -854,7 +854,7 @@ struct Choices : kf::ui::View
         if (tickSpec.beside != 0)
         {
             tick.setButtonText (ui::u8 (tickSpec.name));
-            tick.setToggleState (tickSpec.on, dontSendNotification);
+            tick.setToggleState (tickSpec.on, false);
             tick.setTooltip (ui::u8 (tickSpec.tip));
             tick.onClick = [this] { if (tickSpec.changed) tickSpec.changed (tick.getToggleState()); };
             tick.setVisible (true);

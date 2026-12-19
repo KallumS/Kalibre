@@ -19,7 +19,7 @@ SampleEditor::SampleEditor (Controller& ctrl) : c (ctrl)
         b->setRadioGroupId (7);
         b->setClickingTogglesState (true);
     }
-    waveButton.setToggleState (true, dontSendNotification);
+    waveButton.setToggleState (true, false);
     waveButton.onClick = [this] { spectral = false; repaint(); };
     spectrumButton.onClick = [this] { spectral = true; if (spectrogram == nullptr) makeSpectrogram(); repaint(); };
     for (auto* b : { &waveButton, &spectrumButton, &normalise, &gainButton, &silenceButton, &reverseButton, &fadeInButton,
@@ -27,7 +27,7 @@ SampleEditor::SampleEditor (Controller& ctrl) : c (ctrl)
         jucePart.add (*b);
     zeroButton.setClickingTogglesState (false);
     zeroButton.onClick = [this] { c.zeroCrossings = ! c.zeroCrossings; c.viewChanged(); };
-    zeroButton.setToggleState (c.zeroCrossings, dontSendNotification);
+    zeroButton.setToggleState (c.zeroCrossings, false);
 
     normalise.onClick = [this] { c.normaliseClip (c.selectedClip); };
     stripButton.onClick = [this] { c.stripSilence (c.selectedClip); };
@@ -66,7 +66,7 @@ SampleEditor::~SampleEditor() { c.removeChangeListener (this); }
 
 void SampleEditor::changeListenerCallback (kf::ChangeBroadcaster*)
 {
-    zeroButton.setToggleState (c.zeroCrossings, dontSendNotification);
+    zeroButton.setToggleState (c.zeroCrossings, false);
     if (isVisible()) load();
 }
 

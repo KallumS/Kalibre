@@ -395,7 +395,7 @@ public:
             auto* button = slots.add (new theme::HouseButton (filled ? String (part.slots[(size_t) i].ref.name) : ui::u8 ("Add Plug-in\xe2\x80\xa6"),
                                                               filled ? "Click to open its window; right-click to replace or remove it."
                                                                      : toJuce ("Put an audio effect on " + proc.partName (b) + ".")));
-            button->setToggleState (filled && proc.windowOpen (b, i), dontSendNotification);
+            button->setToggleState (filled && proc.windowOpen (b, i), false);
             button->onClick = [this, i, filled]
             {
                 if (! filled) { choose (i); return; }

@@ -861,11 +861,11 @@ TEST ("browser: plug-ins under MIDI Effects, Instruments and Audio Effects; righ
         CHECK (rows.indexOf ("Beta Comp") == fx + 1 && rows.indexOf ("Zeta Verb") == fx + 2);
         CHECK (! rows.contains ("MIDI Effects"));   // none of those here: no heading
         // A heading can't be dragged; a plug-in can.
-        SparseSet<int> heading, plugin;
-        heading.addRange ({ inst, inst + 1 });
-        plugin.addRange ({ inst + 1, inst + 2 });
-        CHECK (model->getDragSourceDescription (heading).isVoid());
-        CHECK (model->getDragSourceDescription (plugin).toString().startsWith ("plugin:"));
+        kf::ui::RowSet heading, plugin;
+        heading.addRange (inst, inst + 1);
+        plugin.addRange (inst + 1, inst + 2);
+        CHECK (model->getDragSourceDescription (heading).isEmpty());
+        CHECK (model->getDragSourceDescription (plugin).startsWith ("plugin:"));
 
         // Add to a New Track: a track named for it, with it on, one undo step.
         const auto tracks = c.project.tracks.size();

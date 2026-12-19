@@ -89,21 +89,21 @@ void StudioPanel::build()
     for (auto& d : outs)
     {
         auto* t = clockOuts.add (new theme::TickBox (kf::String (d.name)));
-        t->setToggleState (std::find (s.clockOut.begin(), s.clockOut.end(), d.identifier) != s.clockOut.end(), dontSendNotification);
+        t->setToggleState (std::find (s.clockOut.begin(), s.clockOut.end(), d.identifier) != s.clockOut.end(), false);
         t->onClick = [this] { store(); };
         jucePart.add (*t);
     }
-    sendClock.setToggleState (s.sendClock, dontSendNotification);
-    sendMtc.setToggleState (s.sendMtc, dontSendNotification);
-    mtcRate.setSelectedItemIndex (s.mtcRate, dontSendNotification);
+    sendClock.setToggleState (s.sendClock, false);
+    sendMtc.setToggleState (s.sendMtc, false);
+    mtcRate.setSelectedItemIndex (s.mtcRate, kf::ui::ComboBox::Notify::none);
     auto fill = [] (theme::ComboBox& box, const std::vector<ownmidi::PortInfo>& list, const std::string& chosen)
     {
-        box.clear (dontSendNotification);
+        box.clear (kf::ui::ComboBox::Notify::none);
         box.addItem ("None", 1);
         for (int i = 0; i < (int) list.size(); ++i) box.addItem (kf::String (list[(size_t) i].name), i + 2);
-        box.setSelectedId (1, dontSendNotification);
+        box.setSelectedId (1, kf::ui::ComboBox::Notify::none);
         for (int i = 0; i < (int) list.size(); ++i)
-            if (list[(size_t) i].identifier == chosen) box.setSelectedId (i + 2, dontSendNotification);
+            if (list[(size_t) i].identifier == chosen) box.setSelectedId (i + 2, kf::ui::ComboBox::Notify::none);
     };
     fill (follow, ins, s.followClock);
     fill (mackieIn, ins, s.mackieIn);
@@ -111,14 +111,14 @@ void StudioPanel::build()
     fill (followMtc, ins, s.followMtc);
     fill (huiIn, ins, s.huiIn);
     fill (huiOut, outs, s.huiOut);
-    sendMmc.setToggleState (s.sendMmc, dontSendNotification);
-    followMmc.setToggleState (s.followMmc, dontSendNotification);
-    networkMidi.setToggleState (s.networkMidi, dontSendNotification);
+    sendMmc.setToggleState (s.sendMmc, false);
+    followMmc.setToggleState (s.followMmc, false);
+    networkMidi.setToggleState (s.networkMidi, false);
     networkMidi.setEnabled (networkmidi::available());
-    link.setToggleState (s.link, dontSendNotification);
-    linkStartStop.setToggleState (s.linkStartStop, dontSendNotification);
-    oscOn.setToggleState (s.oscOn, dontSendNotification);
-    agentsOn.setToggleState (s.mcpOn, dontSendNotification);
+    link.setToggleState (s.link, false);
+    linkStartStop.setToggleState (s.linkStartStop, false);
+    oscOn.setToggleState (s.oscOn, false);
+    agentsOn.setToggleState (s.mcpOn, false);
     agentsPort.setText (kf::String (s.mcpPort), false);
     oscPort.setText (kf::String (s.oscPort), false);
     replyHost.setText (kf::String (s.oscReplyHost), false);
@@ -190,7 +190,7 @@ void StudioPanel::timerCallback()
         p << (p.isEmpty() ? "" : " ") << "Network MIDI: " << (n == 0 ? kf::String ("no one connected yet.") : n == 1 ? kf::String ("1 connected.") : kf::String (n) + " connected.");
     }
     if (toJuce (p) != peers) { peers = toJuce (p); repaint(); }
-    if (agentsOn.getToggleState() != c.studio.mcpOn) agentsOn.setToggleState (c.studio.mcpOn, dontSendNotification);
+    if (agentsOn.getToggleState() != c.studio.mcpOn) agentsOn.setToggleState (c.studio.mcpOn, false);
     const kf::String a = c.agentsListening > 0 ? "Listening on this " + kf::String (ui::words().computer) + ", port " + kf::String (c.agentsListening) + "." : kf::String ("Off.");
     if (toJuce (a) != agentsStatus) { agentsStatus = toJuce (a); repaint(); }
 }

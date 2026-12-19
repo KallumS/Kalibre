@@ -38,7 +38,7 @@ struct Heard
         fader.setValue (-12);
         list.addItem ("Timecode 25", 1);
         list.addItem ("Timecode 30", 2);
-        list.setSelectedId (1, juce::dontSendNotification);
+        list.setSelectedId (1, kf::ui::ComboBox::Notify::none);
         search.setText ("Cello", false);
         for (kf::ui::View* v : std::initializer_list<kf::ui::View*> { &play, &loop, &greyed, &metronome, &fader, &list, &name, &search, &box, &list2 })
         {

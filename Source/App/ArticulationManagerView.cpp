@@ -193,7 +193,7 @@ void ArticulationManagerView::articulationsChosen()
     const bool any = r != nullptr && first >= 0 && first < (int) r->map.articulations.size();
     delayField.setEnabled (any);
     delayLabel.setEnabled (any);
-    delayField.setText (any ? ui::number (r->map.articulations[(size_t) first].delayMs, 0) : kf::String(), dontSendNotification);
+    delayField.setText (any ? ui::number (r->map.articulations[(size_t) first].delayMs, 0) : kf::String(), false);
 }
 
 void ArticulationManagerView::applyDelay()

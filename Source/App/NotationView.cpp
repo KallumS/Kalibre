@@ -25,7 +25,7 @@ NotationView::NotationView (Controller& ctrl) : c (ctrl), lanes (ctrl)
         b->onClick = [this, i] { value = (Value) i; };
         jucePart.add (*b);
     }
-    values[2]->setToggleState (true, dontSendNotification);
+    values[2]->setToggleState (true, false);
     for (auto* b : { &dotted, &triplet, &rest }) jucePart.add (*b);
     rest.onClick = [this]
     {

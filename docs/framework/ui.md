@@ -382,11 +382,13 @@ Layer 2 gives the views their own kind (`kf::ui`):
   `kf::ui::Button` with the house's rules over it: Space and Return press it
   only when Tab brought it the keys (a click doesn't take them), Escape lets
   them go, a right-click can do something of its own. It keeps JUCE's names
-  and takes JUCE's strings and rectangles while the code around it is
-  JUCE's. In a Kalibre view it's a child like any other (`add (button)`, or
-  `jucePart.add (button)` beside JUCE's children); in a JUCE Component,
-  `addAndMakeVisible (button.onScreen())`. Like JUCE's, it's hidden until
-  added.
+  for what the views call, but takes nothing of JUCE's (step 11: a value
+  set quietly is the control's own `false` or `Notify::none`, not JUCE's
+  `dontSendNotification`; a list's rows chosen are `kf::ui::RowSet` and a
+  drag's description its words; a label's colours its own setters). A
+  child like any other (`add (button)`, or `jucePart.add (button)`); a
+  test that puts one in a JUCE Component carries it in a `uikf::JuceView`
+  of its own. Like JUCE's, it's hidden until added.
 - `View::mouseWheel`: a wheel a view doesn't use goes on to its parent, as
   JUCE's (a view that uses only some calls `passWheelOn()`).
 - `View::setEnabled` (layer 4): greyed, it and its children (JUCE's
@@ -893,6 +895,9 @@ typed 0.078 ms, JUCE's 0.102 ms. With the question window Kalibre's own
 
 ## History
 
+- 19 December 2026 (0199 layer 7, piece 6, step 11): the theme's
+  controls without JUCE's notifications, colour ids, `SparseSet`, `var`,
+  `KeyPress` and `onScreen`; `Theme.h` includes no JUCE.
 - 19 December 2026 (0199 layer 7, piece 6, step 11): `UiJuce` split:
   `Uikf.h` (Kalibre's half, no JUCE) and `UiJuce.h` (JUCE's, for the
   tests and tools), told apart through `uikf::carriers()`;

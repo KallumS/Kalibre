@@ -1574,8 +1574,8 @@ TEST ("family devices: a JSFX's sliders that REAPER would show are shown above i
         CHECK_EQ (lists.front()->getNumItems(), 3);
         CHECK_EQ (lists.front()->getItemText (1), String ("Slide"));
         // Moved: the JSFX's own slider follows, as a hand on it would move it (in its next block).
-        sliders.front()->setValue (1.0, sendNotificationSync);
-        lists.front()->setSelectedItemIndex (1, sendNotificationSync);
+        sliders.front()->setValue (1.0, kf::ui::Slider::Notify::sync);
+        lists.front()->setSelectedItemIndex (1, kf::ui::ComboBox::Notify::sync);
         MidiBuffer m;
         AudioBuffer<float> b (2, 512);
         b.clear();

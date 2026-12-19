@@ -1060,7 +1060,7 @@ struct SliderRig
         ownParent.setBounds ({ 0, 0, 600, 400 });
         own.setVisible (true);
         ownParent.add (own);
-        own.setBounds (where);
+        own.setBounds (uikf::toKfInt (where));
         ownCarrier = std::make_unique<uikf::JuceView> (ownParent);
         holder.addAndMakeVisible (*ownCarrier);
         ownCarrier->toBack();
@@ -1204,7 +1204,7 @@ TEST ("ui (0197, layer 4): Kalibre's own slider is dragged, wheeled, typed into,
         rig.juce.setTooltip ("The level.");
         rig.own.setTooltip ("The level.");
         rig.juce.setValue (k.dflt, dontSendNotification);
-        rig.own.setValue (k.dflt, dontSendNotification);
+        rig.own.setValue (k.dflt, kf::ui::Slider::Notify::none);
         auto same = [&] (const char* what)
         {
             const auto sj = rig.juceSaid.joinIntoString (", "), so = rig.ownSaid.joinIntoString (", ");
@@ -1230,7 +1230,7 @@ TEST ("ui (0197, layer 4): Kalibre's own slider is dragged, wheeled, typed into,
         rig.juceSaid.clear(); rig.ownSaid.clear();
         rig.gesture ({ { R::down, { w * 0.2f, h * 0.8f }, altLeft }, { R::up, { w * 0.2f, h * 0.8f }, altLeft } });
         same ("Option-click");
-        rig.both ([] (Slider& s) { s.setValue (s.getMaximum(), dontSendNotification); }, [] (theme::Slider& s) { s.setValue (s.getMaximum(), dontSendNotification); });
+        rig.both ([] (Slider& s) { s.setValue (s.getMaximum(), dontSendNotification); }, [] (theme::Slider& s) { s.setValue (s.getMaximum(), kf::ui::Slider::Notify::none); });
         rig.gesture ({ { R::dbl, { w * 0.5f, h * 0.5f }, left } });
         same ("a double-click");
         // The wheel, up and down, and the same moment twice (once).
@@ -1247,7 +1247,7 @@ TEST ("ui (0197, layer 4): Kalibre's own slider is dragged, wheeled, typed into,
         rig.settle();
         same ("arrow keys");
         // Set by the code: told when asked, at once or a moment later.
-        rig.both ([] (Slider& s) { s.setValue (s.getMinimum(), sendNotificationSync); }, [] (theme::Slider& s) { s.setValue (s.getMinimum(), sendNotificationSync); });
+        rig.both ([] (Slider& s) { s.setValue (s.getMinimum(), sendNotificationSync); }, [] (theme::Slider& s) { s.setValue (s.getMinimum(), kf::ui::Slider::Notify::sync); });
         rig.both ([] (Slider& s) { s.setValue (s.getMaximum()); }, [] (theme::Slider& s) { s.setValue (s.getMaximum()); });
         rig.settle();
         same ("set by the code");
@@ -1290,7 +1290,7 @@ TEST ("ui (0197, layer 4): Kalibre's own slider is dragged, wheeled, typed into,
         {
             const auto v = rig.juce.proportionOfLengthToValue (p);
             rig.juce.setValue (v, dontSendNotification);
-            rig.own.setValue (v, dontSendNotification);
+            rig.own.setValue (v, kf::ui::Slider::Notify::none);
             const auto differ = rig.pixelsApart();
             CHECK_EQ (differ, 0);
             if (differ != 0) std::printf ("    %s at %g: %d pixels differ\n", k.name, p, differ);
@@ -1332,7 +1332,7 @@ struct ComboRig
         ownParent.setBounds ({ 0, 0, 600, 300 });
         own.setVisible (true);
         ownParent.add (own);
-        own.setBounds (where);
+        own.setBounds (uikf::toKfInt (where));
         ownCarrier = std::make_unique<uikf::JuceView> (ownParent);
         holder.addAndMakeVisible (*ownCarrier);
         ownCarrier->toBack();
@@ -1597,13 +1597,13 @@ TEST ("ui (0197, layer 4): Kalibre's own combo box is clicked, chosen from, keye
         r.juce.setTooltip ("Frames a second"); r.own.setTooltip ("Frames a second");
         r.state();
         // Set from code: at once, a moment later (once however many), or not told.
-        r.juce.setSelectedId (2, sendNotificationSync); r.own.setSelectedId (2, sendNotificationSync);
+        r.juce.setSelectedId (2, sendNotificationSync); r.own.setSelectedId (2, kf::ui::ComboBox::Notify::sync);
         r.said ("set sync");
-        r.juce.setSelectedId (1, sendNotificationAsync); r.own.setSelectedId (1, sendNotificationAsync);
+        r.juce.setSelectedId (1, sendNotificationAsync); r.own.setSelectedId (1, kf::ui::ComboBox::Notify::async);
         r.juce.setSelectedItemIndex (2); r.own.setSelectedItemIndex (2);
         r.said ("set async twice");
         r.settle();
-        r.juce.setSelectedId (4, dontSendNotification); r.own.setSelectedId (4, dontSendNotification);
+        r.juce.setSelectedId (4, dontSendNotification); r.own.setSelectedId (4, kf::ui::ComboBox::Notify::none);
         r.juce.setSelectedId (4); r.own.setSelectedId (4);
         r.settle();
         r.state();
@@ -1613,7 +1613,7 @@ TEST ("ui (0197, layer 4): Kalibre's own combo box is clicked, chosen from, keye
         r.settle();
         r.state();
         // The keys: the next item that can be chosen, a modifier held not this box's.
-        r.juce.setSelectedItemIndex (0, dontSendNotification); r.own.setSelectedItemIndex (0, dontSendNotification);
+        r.juce.setSelectedItemIndex (0, dontSendNotification); r.own.setSelectedItemIndex (0, kf::ui::ComboBox::Notify::none);
         for (auto kp : { KeyPress (KeyPress::downKey), KeyPress (KeyPress::downKey), KeyPress (KeyPress::rightKey), KeyPress (KeyPress::upKey),
                          KeyPress (KeyPress::leftKey), KeyPress (KeyPress::downKey, ModifierKeys::shiftModifier, 0), KeyPress (KeyPress::spaceKey) })
             r.key (kp);
@@ -1648,7 +1648,7 @@ TEST ("ui (0197, layer 4): Kalibre's own combo box is clicked, chosen from, keye
         r.juce.hidePopup(); r.own.hidePopup();
         r.settle();
         // Cleared: nothing chosen; the menu says so.
-        r.juce.clear (dontSendNotification); r.own.clear (dontSendNotification);
+        r.juce.clear (dontSendNotification); r.own.clear (kf::ui::ComboBox::Notify::none);
         r.state();
         r.choose (0, true);
         CHECK_EQ (r.ownSaid.joinIntoString (" | "), r.juceSaid.joinIntoString (" | "));
@@ -1665,17 +1665,17 @@ TEST ("ui (0197, layer 4): Kalibre's own combo box is clicked, chosen from, keye
 
         // Heard by a screen reader the same.
         k.fill (r);
-        r.juce.setSelectedId (2, dontSendNotification); r.own.setSelectedId (2, dontSendNotification);
+        r.juce.setSelectedId (2, dontSendNotification); r.own.setSelectedId (2, kf::ui::ComboBox::Notify::none);
         CHECK_EQ (ComboRig::heard (r.ownComp()), ComboRig::heard (r.juce));
 
         // Drawn: chosen, words not an item's, nothing chosen with words for that, greyed, the pointer over it.
         CHECK_EQ (r.pixelsApart(), 0);
         r.juce.setText ("Free words"); r.own.kf::ui::ComboBox::setText ("Free words");
         CHECK_EQ (r.pixelsApart(), 0);
-        r.juce.setSelectedId (0, dontSendNotification); r.own.setSelectedId (0, dontSendNotification);
+        r.juce.setSelectedId (0, dontSendNotification); r.own.setSelectedId (0, kf::ui::ComboBox::Notify::none);
         r.juce.setTextWhenNothingSelected ("Choose..."); r.own.setTextWhenNothingSelected ("Choose...");
         CHECK_EQ (r.pixelsApart(), 0);
-        r.juce.setSelectedId (3, dontSendNotification); r.own.setSelectedId (3, dontSendNotification);
+        r.juce.setSelectedId (3, dontSendNotification); r.own.setSelectedId (3, kf::ui::ComboBox::Notify::none);
         CHECK_EQ (r.pixelsApart (true), 0);   // holding the keys
         r.juce.juce::Component::setEnabled (false); r.own.setEnabled (false);
         CHECK_EQ (r.pixelsApart(), 0);
@@ -1697,19 +1697,19 @@ TEST ("ui (0197, layer 4): Kalibre's own label draws its words as JUCE's did, sq
         { "an instrument knob's name", { 10, 10, 64, 14 }, "Filter Envelope Amount", [] (Label& j, theme::Label& o)
           {
               j.setJustificationType (Justification::centred); j.setFont (kal::JuceCanvas::fontFor (theme::font (theme::smallPoints))); j.setColour (Label::textColourId, juceColour (theme::textSecondary));
-              o.setJustificationType (Justification::centred); o.setFont (theme::font (theme::smallPoints)); o.setColour (Label::textColourId, theme::textSecondary);
+              o.setJustificationType (Justification::centred); o.setFont (theme::font (theme::smallPoints)); o.setTextColour (theme::textSecondary);
           } },
         { "a JSFX setting's name", { 10, 10, 140, 22 }, "Transition time (ms)", [] (Label& j, theme::Label& o)
           {
               j.setColour (Label::textColourId, juceColour (theme::textSecondary)); j.setFont (kal::JuceCanvas::fontFor (theme::font (theme::smallPoints)));
-              o.setColour (Label::textColourId, theme::textSecondary); o.setFont (theme::font (theme::smallPoints));
+              o.setTextColour (theme::textSecondary); o.setFont (theme::font (theme::smallPoints));
           } },
         { "a JSFX's load error", { 10, 10, 360, 160 }, "This JSFX couldn't be loaded: line 12: unknown function 'gfx_blurt' in @gfx, and its "
                                                          "@init section refers to a file that isn't in its folder (Effects/Data/missing.wav).",
           [] (Label& j, theme::Label& o)
           {
               j.setJustificationType (Justification::centred); j.setColour (Label::textColourId, juceColour (theme::text));
-              o.setJustificationType (Justification::centred); o.setColour (Label::textColourId, theme::text);
+              o.setJustificationType (Justification::centred); o.setTextColour (theme::text);
           } },
     };
     for (auto& k : kinds)
@@ -1729,7 +1729,7 @@ TEST ("ui (0197, layer 4): Kalibre's own label draws its words as JUCE's did, sq
         ownParent.setBounds ({ 0, 0, 600, 300 });
         own.setVisible (true);
         ownParent.add (own);
-        own.setBounds (k.where);
+        own.setBounds (uikf::toKfInt (k.where));
         uikf::JuceView ownCarrier (ownParent);
         holder.addAndMakeVisible (ownCarrier);
         ownCarrier.toBack();
@@ -1750,13 +1750,13 @@ TEST ("ui (0197, layer 4): Kalibre's own label draws its words as JUCE's did, sq
             return differ;
         };
         CHECK_EQ (apart(), 0);
-        own.setText ("Something else", dontSendNotification);
+        own.setText ("Something else");
         CHECK (apart() > 20);   // the comparison sees the words
-        own.setText (k.words, dontSendNotification);
+        own.setText (k.words);
         juce.setEnabled (false); own.setEnabled (false);
         CHECK_EQ (apart(), 0);
         juce.setEnabled (true); own.setEnabled (true);
-        juce.setText ("Changed", dontSendNotification); own.setText ("Changed", dontSendNotification);
+        juce.setText ("Changed", dontSendNotification); own.setText ("Changed");
         CHECK_EQ (apart(), 0);
         juce.setTooltip ("A tip"); own.setTooltip ("A tip");
         CHECK_EQ (ComboRig::heard (*uikf::componentOf (own)), ComboRig::heard (juce));
@@ -1825,7 +1825,7 @@ struct ViewportRig
         ownParent.setBounds ({ 0, 0, 700, 500 });
         own.setVisible (true);
         ownParent.add (own);
-        own.setBounds (where);
+        own.setBounds (uikf::toKfInt (where));
         own.onVisibleAreaChanged = [this] (kf::draw::Rect r) { ownSaid.add ("seen " + Rectangle<int> ((int) r.x, (int) r.y, (int) r.w, (int) r.h).toString()); };
         ownContent.setSize (w, h);
         own.setViewedComponent (&ownContent);
@@ -2037,6 +2037,12 @@ struct ListData
         for (int i = 0; i < s.getNumRanges(); ++i) out << s.getRange (i).getStart() << "-" << s.getRange (i).getEnd() << " ";
         return out.trim();
     }
+    static String rowsOf (const kf::ui::RowSet& s)
+    {
+        String out;
+        for (auto& r : s.ranges()) out << r.first << "-" << r.second << " ";
+        return out.trim();
+    }
 };
 
 struct JuceListModel : ListBoxModel, ListData
@@ -2064,7 +2070,7 @@ struct OwnListModel : theme::ListBoxModel, ListData
     void deleteKeyPressed (int row) override { log->add ("delete " + String (row)); }
     void returnKeyPressed (int row) override { log->add ("return " + String (row)); }
     void listWasScrolled() override { log->add ("scrolled"); }
-    var getDragSourceDescription (const SparseSet<int>& r) override { log->add ("drag? " + rowsOf (r)); return {}; }
+    kf::String getDragSourceDescription (const kf::ui::RowSet& r) override { log->add ("drag? " + rowsOf (r)); return {}; }
     kf::String getTooltipForRow (int row) override { return row == 2 ? kf::String ("The second's tip") : kf::String(); }
     kf::String getNameForRow (int row) override { return row == 1 ? kf::String ("Called one") : kf::ui::ListBoxModel::getNameForRow (row); }
 };
@@ -2095,7 +2101,7 @@ struct ListRig
         ownParent.setBounds ({ 0, 0, 500, 400 });
         own.setVisible (true);
         ownParent.add (own);
-        own.setBounds (place);
+        own.setBounds (uikf::toKfInt (place));
         ownCarrier = std::make_unique<uikf::JuceView> (ownParent);
         holder.addAndMakeVisible (*ownCarrier);
         ownCarrier->toBack();
@@ -2124,7 +2130,7 @@ struct ListRig
     void key (KeyPress k)
     {
         both ("key " + k.getTextDescription(), [&] (ListBox& l) { juceSaid.add (l.keyPressed (k) ? "  used" : "  not used"); },
-              [&] (theme::ListBox& l) { ownSaid.add (l.keyPressed (k) ? "  used" : "  not used"); });
+              [&] (theme::ListBox& l) { ownSaid.add (l.keyPressed (uikf::toKf (k)) ? "  used" : "  not used"); });
     }
     // Pressed on a row at a point in the list, let go there (or dragged to another, or a double-click).
     void click (Point<int> at, ModifierKeys mods, Point<int> dragTo = {}, bool twice = false)
@@ -2256,7 +2262,7 @@ TEST ("ui (0197, layer 4): Kalibre's own list is chosen from by clicks, keys and
         r.click ({ 40, 52 }, none);
         r.click ({ 40, 96 }, none, { 40, 140 });
         r.both ("several chosen", [] (ListBox& l) { SparseSet<int> s; s.addRange ({ 2, 5 }); s.addRange ({ 30, 33 }); l.setSelectedRows (s); },
-                [] (theme::ListBox& l) { SparseSet<int> s; s.addRange ({ 2, 5 }); s.addRange ({ 30, 33 }); l.setSelectedRows (s); });
+                [] (theme::ListBox& l) { kf::ui::RowSet s; s.addRange (2, 5); s.addRange (30, 33); l.setSelectedRows (s); });
         r.both ("fewer rows", [&] (ListBox& l) { r.juceModel.rows = 4; l.updateContent(); }, [&] (theme::ListBox& l) { r.ownModel.rows = 4; l.updateContent(); });
         CHECK_EQ (r.pixelsApart(), 0);
         CHECK_EQ (ListRig::heard (r.ownComp()), ListRig::heard (r.juce));
@@ -2328,7 +2334,7 @@ struct TextBoxRig
         ownParent.setBounds ({ 0, 0, 600, 200 });
         own.setVisible (true);
         ownParent.add (own);
-        own.setBounds (where);
+        own.setBounds (uikf::toKfInt (where));
         ownCarrier = std::make_unique<uikf::JuceView> (ownParent);
         holder.addAndMakeVisible (*ownCarrier);
         ownCarrier->toBack();
@@ -3123,7 +3129,7 @@ TEST ("draw (0197, layer 6): the system's own drawing draws Kalibre's controls, 
         knob.setValue (0.3);
         search.setTextToShowWhenEmpty ("Search", ownColour (Colours::grey));
         list.addItem ("Timecode 25", 1);
-        list.setSelectedId (1, dontSendNotification);
+        list.setSelectedId (1, kf::ui::ComboBox::Notify::none);
         for (kf::ui::View* v : std::initializer_list<kf::ui::View*> { &play, &loop, &fader, &knob, &name, &search, &list })
         {
             v->setVisible (true);

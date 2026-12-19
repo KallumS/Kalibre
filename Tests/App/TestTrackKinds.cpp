@@ -1434,7 +1434,7 @@ TEST ("swing and gate: a drag of the drum grid's or step sequencer's slider move
                 f->began();
                 int k = 0;
                 for (auto* s : uikf::componentOf (*f)->getChildren())
-                    if (auto* slider = uikf::viewIn<theme::Slider> (s); slider && k++ == which) slider->setValue (to, sendNotificationSync);   // as a mouse drag does
+                    if (auto* slider = uikf::viewIn<theme::Slider> (s); slider && k++ == which) slider->setValue (to, kf::ui::Slider::Notify::sync);   // as a mouse drag does
                 f->ended();
             }
         MessageManager::getInstance()->runDispatchLoopUntil (20);

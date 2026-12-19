@@ -343,8 +343,8 @@ void TopBar::update()
         // Song versions (0103): the one playing lit; 2 in the quieter grey until it's made.
         const int playing = p.songVersion;
         const bool two = p.songVersions() == 2;
-        songOne.setToggleState (playing == 0, dontSendNotification);
-        songTwo.setToggleState (playing == 1, dontSendNotification);
+        songOne.setToggleState (playing == 0, false);
+        songTwo.setToggleState (playing == 1, false);
         const kf::String tipOne = playing == 0 ? "Song version 1, playing." : "Song version 1. Click to play it: its plug-ins load again as they were, and version 2's are unloaded.";
         const kf::String tipTwo = ! two ? "Song version 2. Click to make it: a copy of the whole song to change freely, with 1 kept as it is. "
                                       "The version not playing has its plug-ins unloaded and its audio let go of, so it costs almost nothing."
@@ -377,8 +377,8 @@ void TopBar::update()
     if (acts && actMessage.getButtonText() != c.messageAction) { actMessage.setButtonText (c.messageAction); resized(); }
     if (actMessage.isVisible() != acts) { actMessage.setVisible (acts); resized(); }
 
-    follow.setToggleState (c.followPlayback, dontSendNotification);
-    playChords.setToggleState (c.playChords, dontSendNotification);
+    follow.setToggleState (c.followPlayback, false);
+    playChords.setToggleState (c.playChords, false);
     const auto followText = c.followPlayback && c.followPages ? kf::String ("Follow: Page") : kf::String ("Follow");
     if (follow.getButtonText() != toJuce (followText)) { follow.setButtonText (toJuce (followText)); resized(); }
     {
@@ -501,14 +501,14 @@ void TransportBar::mouseDown (const kf::ui::Mouse& m)
 void TransportBar::update()
 {
     const auto& p = c.project;
-    playButton.setToggleState (c.engine.isPlaying(), dontSendNotification);
+    playButton.setToggleState (c.engine.isPlaying(), false);
     playButton.setTitle ("Play");   // always ▶, lit while playing: Stop (■) is its own button (0107)
     const bool recording = c.engine.isRecording();
-    if (recordButton.getToggleState() != recording) { recordButton.setToggleState (recording, dontSendNotification); repaint(); }
-    loop.setToggleState (p.loop.on, dontSendNotification);
-    punch.setToggleState (p.punch.on, dontSendNotification);
-    click.setToggleState (p.metronome.on, dontSendNotification);
-    countIn.setToggleState (p.metronome.countIn, dontSendNotification);
+    if (recordButton.getToggleState() != recording) { recordButton.setToggleState (recording, false); repaint(); }
+    loop.setToggleState (p.loop.on, false);
+    punch.setToggleState (p.punch.on, false);
+    click.setToggleState (p.metronome.on, false);
+    countIn.setToggleState (p.metronome.countIn, false);
     bool changed = false;
     for (auto* b : { &loop, &punch, &click, &countIn })
         changed |= b->isVisible() == kf::contains (c.hiddenInTopBar, b->getButtonText());

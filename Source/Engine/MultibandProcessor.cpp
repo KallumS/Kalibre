@@ -331,7 +331,7 @@ public:
     {
         columns.clear();
         for (int b = 0; b < proc.bands(); ++b) addAndMakeVisible (*columns.add (makePartColumn (owner, proc, b).release()));
-        for (int i = 0; i < counts.size(); ++i) counts[i]->setToggleState (i + 2 == proc.bands(), dontSendNotification);
+        for (int i = 0; i < counts.size(); ++i) counts[i]->setToggleState (i + 2 == proc.bands(), false);
         resized();
         repaint();
     }

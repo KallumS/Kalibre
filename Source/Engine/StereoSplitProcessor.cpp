@@ -519,8 +519,8 @@ public:
     {
         columns.clear();
         for (int part : proc.partsInUse()) addAndMakeVisible (*columns.add (makePartColumn (owner, proc, part).release()));
-        lmr.setToggleState (proc.mode() == StereoSplitProcessor::Mode::leftMiddleRight, dontSendNotification);
-        ms.setToggleState (proc.mode() == StereoSplitProcessor::Mode::middleSides, dontSendNotification);
+        lmr.setToggleState (proc.mode() == StereoSplitProcessor::Mode::leftMiddleRight, false);
+        ms.setToggleState (proc.mode() == StereoSplitProcessor::Mode::middleSides, false);
         resized();
         repaint();
     }

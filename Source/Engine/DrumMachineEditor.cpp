@@ -94,9 +94,9 @@ public:
         name.setButtonText (String (pad.name));
         name.setTip (String (pad.name) + " (" + String (patterns::drumName (pad.note)) + ", note " + String (pad.note)
                      + "): click to hear it. Right-click to rename it, choose its note, a sample or a plug-in, its choke group, or take it out.");
-        mute.setToggleState (pad.mute, dontSendNotification);
-        volume.setValue (pad.volumeDb, dontSendNotification);
-        pan.setValue (pad.pan, dontSendNotification);
+        mute.setToggleState (pad.mute, false);
+        volume.setValue (pad.volumeDb, kf::ui::Slider::Notify::none);
+        pan.setValue (pad.pan, kf::ui::Slider::Notify::none);
         setTooltip (kf::String (theme::wrapTip ("Drag a sound from the Sounds tab, or a plug-in from the browser, onto the row: it plays this pad.").toStdString()));
         repaint();
     }
@@ -419,9 +419,9 @@ public:
     void update()
     {
         const auto& k = proc.kit();
-        playPattern.setToggleState (k.playsPattern, dontSendNotification);
+        playPattern.setToggleState (k.playsPattern, false);
         steps.setButtonText (String (k.pattern.steps) + " Steps " + ui::u8 ("\xe2\x96\xbe"));
-        swing.setValue (k.pattern.swing, dontSendNotification);
+        swing.setValue (k.pattern.swing, kf::ui::Slider::Notify::none);
     }
 
     void timerCallback() override

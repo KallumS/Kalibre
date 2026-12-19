@@ -10,6 +10,7 @@
 #include "Controller.h"
 #include "Edit.h"
 #include "Engine.h"
+#include "UiJuce.h"
 #include "LibraryFolders.h"
 #include "LibraryView.h"
 #include "PluginManager.h"
@@ -405,19 +406,19 @@ TEST ("sounds: Up and Down hear the next sound; folders open and shut; a star ma
     view.hear (first);
     CHECK_EQ (view.list().getSelectedRow(), first);
     CHECK_EQ (view.player().playingPath(), pathOf (dir, "Drums/Beat 120bpm.wav"));
-    view.list().keyPressed (KeyPress (KeyPress::downKey));
+    view.list().keyPressed (uikf::toKf (KeyPress (KeyPress::downKey)));
     CHECK_EQ (view.list().getSelectedRow(), first + 1);
     CHECK_EQ (view.player().playingPath(), pathOf (dir, "Drums/Groove.wav"));
-    view.list().keyPressed (KeyPress (KeyPress::downKey));   // onto the Keys folder: nothing new heard
+    view.list().keyPressed (uikf::toKf (KeyPress (KeyPress::downKey)));   // onto the Keys folder: nothing new heard
     CHECK_EQ (view.player().playingPath(), pathOf (dir, "Drums/Groove.wav"));
-    view.list().keyPressed (KeyPress (KeyPress::leftKey));   // shuts it
+    view.list().keyPressed (uikf::toKf (KeyPress (KeyPress::leftKey)));   // shuts it
     CHECK_EQ ((int) view.shown().size(), 5);
-    view.list().keyPressed (KeyPress (KeyPress::rightKey));  // opens it again
+    view.list().keyPressed (uikf::toKf (KeyPress (KeyPress::rightKey)));  // opens it again
     CHECK_EQ ((int) view.shown().size(), 8);
-    view.list().keyPressed (KeyPress (KeyPress::downKey));
+    view.list().keyPressed (uikf::toKf (KeyPress (KeyPress::downKey)));
     CHECK_EQ (view.player().playingPath(), pathOf (dir, "Keys/Chords.mid"));
-    view.list().keyPressed (KeyPress (KeyPress::upKey));
-    view.list().keyPressed (KeyPress (KeyPress::upKey));
+    view.list().keyPressed (uikf::toKf (KeyPress (KeyPress::upKey)));
+    view.list().keyPressed (uikf::toKf (KeyPress (KeyPress::upKey)));
     CHECK_EQ (view.player().playingPath(), pathOf (dir, "Drums/Groove.wav"));
 
     // A favourite, kept in the settings saved; Favourites Only shows just it.
@@ -505,10 +506,10 @@ TEST ("sounds: right-click makes a new track with Kalibre Sampler or Synth, as o
     // Dragged, a sound is a file, as the arrangement takes it.
     view.settings().flat = true;
     view.refreshRows();
-    juce::SparseSet<int> rows;
-    rows.addRange ({ 0, 1 });
+    kf::ui::RowSet rows;
+    rows.addRange (0, 1);
     auto* model = view.list().getListBoxModel();
-    CHECK (model->getDragSourceDescription (rows).toString().startsWith ("file:"));
+    CHECK (model->getDragSourceDescription (rows).startsWith ("file:"));
 }
 
 TEST ("sounds: Library Folders takes a folder out of the search; its sounds leave the list")
@@ -610,7 +611,6 @@ TEST ("sounds: a sample put on the timeline split at transients is a clip for ea
 }
 
 #include "TransientQuestion.h"
-#include "UiJuce.h"   // the tests' JUCE half (0199 layer 7, piece 6, step 11)
 
 TEST ("split at transients: a Sensitivity, said with how many clips it makes as it moves: higher finds the quiet hits too; the choice is kept (0130)")
 {
@@ -658,9 +658,9 @@ TEST ("split at transients: a Sensitivity, said with how many clips it makes as 
     if (asked && slider)
     {
         auto* panel = uikf::componentOf (*slider)->getParentComponent();
-        slider->setValue (0.0, sendNotificationSync);
+        slider->setValue (0.0, kf::ui::Slider::Notify::sync);
         CHECK_EQ (panel->getDescription(), String ("Makes 2 clips, one for each hit."));
-        slider->setValue (100.0, sendNotificationSync);
+        slider->setValue (100.0, kf::ui::Slider::Notify::sync);
         CHECK_EQ (panel->getDescription(), String ("Makes 4 clips, one for each hit."));
         asked->answer (1);
         MessageManager::getInstance()->runDispatchLoopUntil (50);

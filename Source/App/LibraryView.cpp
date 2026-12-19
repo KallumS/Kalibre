@@ -254,11 +254,11 @@ struct LibraryView::Model : public theme::ListBoxModel
         else view.toggleOpen (row);
     }
 
-    var getDragSourceDescription (const SparseSet<int>& rows) override
+    kf::String getDragSourceDescription (const kf::ui::RowSet& rows) override
     {
         if (rows.isEmpty() || rows[0] >= (int) view.rows.size()) return {};
         const auto& r = view.rows[(size_t) rows[0]];
-        return r.type == library::Row::Type::Item ? var (toJuce ("file:" + kf::String (r.path))) : var();
+        return r.type == library::Row::Type::Item ? "file:" + kf::String (r.path) : kf::String();
     }
 
     kf::String getTooltipForRow (int row) override
@@ -453,13 +453,13 @@ void LibraryView::refreshRows()
     for (size_t i = 0; i < rows.size(); ++i) if (rows[i].path == chosen) { again = (int) i; break; }
     if (again >= 0) listBox.selectRow (again, true, true);
     else listBox.deselectAllRows();
-    foldersView.setToggleState (! s.flat, dontSendNotification);
-    flatView.setToggleState (s.flat, dontSendNotification);
-    favouritesOnly.setToggleState (s.favouritesOnly, dontSendNotification);
-    drumsButton.setToggleState (s.drumsOnly, dontSendNotification);
+    foldersView.setToggleState (! s.flat, false);
+    flatView.setToggleState (s.flat, false);
+    favouritesOnly.setToggleState (s.favouritesOnly, false);
+    drumsButton.setToggleState (s.drumsOnly, false);
     drumsButton.setButtonText ((s.drumsOnly && s.drumKind >= 0 ? kf::String (drumsound::nameOf ((drumsound::Kind) s.drumKind)) : kf::String ("Drums")) + u8 (" \xe2\x96\xbe"));
-    syncButton.setToggleState (s.sync, dontSendNotification);
-    autoPlayButton.setToggleState (s.autoPlay, dontSendNotification);
+    syncButton.setToggleState (s.sync, false);
+    autoPlayButton.setToggleState (s.autoPlay, false);
     {
         // Short, to fit its quarter of the row; the menu says them in full.
         static const char* names[] { "A to Z", "Z to A", "Longest", "Shortest", "Slowest", "Fastest" };

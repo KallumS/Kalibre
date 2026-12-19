@@ -200,8 +200,8 @@ public:
     {
         auto* d = device();
         if (! d) return;
-        power.setToggleState (d->active, dontSendNotification);
-        bypass.setToggleState (d->bypassed, dontSendNotification);
+        power.setToggleState (d->active, false);
+        bypass.setToggleState (d->bypassed, false);
         {
             // Pitch tools and utilities have no Random (0104): all their controls are volume or pitch.
             const auto why = c.whyNoRandom (id);
@@ -216,7 +216,7 @@ public:
             if (random.getTooltip() != theme::wrapTip (tip)) random.setTip (tip);
             random.setTitle ("Random Settings");
         }
-        match.setToggleState (d->matchLoudness, dontSendNotification);
+        match.setToggleState (d->matchLoudness, false);
         // Effects only; the Container has its own, for everything in it.
         const bool matchShown = match.isVisible();
         match.setVisible (d->role == DeviceRole::AudioFx && d->plugin.identifier != "container");
@@ -229,7 +229,7 @@ public:
         // Window Off (0142): plug-ins only, as the camera.
         const bool eyeShown = windowOff.isVisible();
         windowOff.setVisible (d->plugin.format != "Kalibre");
-        windowOff.setToggleState (d->windowOff, dontSendNotification);
+        windowOff.setToggleState (d->windowOff, false);
         const kf::String eyeTip = d->windowOff ? "Its window is off, to save memory and the processor's time: it still plays. Click to show it again."
                                            : "Turn its window off, to save memory and the processor's time: it still plays, with its settings. Click again to see it.";
         if (windowOff.getTooltip() != theme::wrapTip (eyeTip)) windowOff.setTip (eyeTip);
@@ -237,7 +237,7 @@ public:
         ab.setButtonText (d->onB ? "Set B" : "Set A");
         ab.setTitle (d->onB ? "Settings B" : "Settings A");
         const bool floating = rack.isFloating (id);
-        window.setToggleState (floating, dontSendNotification);
+        window.setToggleState (floating, false);
         window.setTip (floating ? "Put its window back here, in the rack." : "Move its window out of the rack, into a window of its own.");
         auto* inst = c.engine.deviceInstance (id);
         window.setEnabled (! d->windowOff);
@@ -722,25 +722,25 @@ public:
         {
             case ModKind::Lfo:
             case ModKind::Wavetable:
-                a.setValue (m->sync ? kf::map (std::log2 (m->syncBeats), -3.0, 4.0, 0.0, 1.0) : kf::map (std::log2 (m->rateHz), -4.0, 5.0, 0.0, 1.0), dontSendNotification);
-                b.setValue (m->phase, dontSendNotification);
-                s3.setValue (m->bipolar ? 1.0 : 0.0, dontSendNotification);
+                a.setValue (m->sync ? kf::map (std::log2 (m->syncBeats), -3.0, 4.0, 0.0, 1.0) : kf::map (std::log2 (m->rateHz), -4.0, 5.0, 0.0, 1.0), kf::ui::Slider::Notify::none);
+                b.setValue (m->phase, kf::ui::Slider::Notify::none);
+                s3.setValue (m->bipolar ? 1.0 : 0.0, kf::ui::Slider::Notify::none);
                 break;
             case ModKind::Adsr:
             case ModKind::Adr:
-                a.setValue (std::sqrt (m->attack / 2.0), dontSendNotification);
-                b.setValue (std::sqrt (m->decay / 4.0), dontSendNotification);
-                s3.setValue (m->sustain, dontSendNotification);
+                a.setValue (std::sqrt (m->attack / 2.0), kf::ui::Slider::Notify::none);
+                b.setValue (std::sqrt (m->decay / 4.0), kf::ui::Slider::Notify::none);
+                s3.setValue (m->sustain, kf::ui::Slider::Notify::none);
                 break;
             case ModKind::EnvelopeFollower:
-                a.setValue (std::sqrt (m->followAttack / 0.5), dontSendNotification);
-                b.setValue (std::sqrt (m->followRelease / 2.0), dontSendNotification);
-                s3.setValue (m->followGain / 4.0, dontSendNotification);
+                a.setValue (std::sqrt (m->followAttack / 0.5), kf::ui::Slider::Notify::none);
+                b.setValue (std::sqrt (m->followRelease / 2.0), kf::ui::Slider::Notify::none);
+                s3.setValue (m->followGain / 4.0, kf::ui::Slider::Notify::none);
                 break;
         }
-        if (! m->targets.empty()) amount.setValue (m->targets.front().amount, dontSendNotification);
+        if (! m->targets.empty()) amount.setValue (m->targets.front().amount, kf::ui::Slider::Notify::none);
         kind.setButtonText (kf::String (m->name) + ui::u8 (" \xe2\x96\xbe"));
-        power.setToggleState (m->on, dontSendNotification);
+        power.setToggleState (m->on, false);
         targetsButton.setButtonText (targetsText (*m));
         print.setEnabled (modulation::printable (m->kind));
         static const char* shapes[] { "Sine", "Triangle", "Saw Up", "Saw Down", "Square", "Random" };

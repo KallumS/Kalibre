@@ -799,19 +799,20 @@ void uiTimes (Results& r, const Project& song, int times)
     // The same, into Kalibre's own text box (kf::ui::TextBox, 0197 layer 5).
     theme::TextBox own;
     own.setBounds (20, 60, 300, 28);
-    w.addAndMakeVisible (own.onScreen());
+    uikf::JuceView ownOnScreen (own);   // carried in the bench's JUCE window
+    w.addAndMakeVisible (ownOnScreen);
     own.setVisible (true);
     own.grabKeyboardFocus();
     measure ("ui.typeOwn", "a character typed into Kalibre's own text box and the box drawn again", [&]
     {
         const auto t0 = SteadyClock::now();
-        own.onScreen().keyPressed (KeyPress ('a', ModifierKeys(), 'a'));
-        (void) own.onScreen().createComponentSnapshot (own.onScreen().getLocalBounds(), true, 1.0f);
+        ownOnScreen.keyPressed (KeyPress ('a', ModifierKeys(), 'a'));
+        (void) ownOnScreen.createComponentSnapshot (ownOnScreen.getLocalBounds(), true, 1.0f);
         const double ms = msSince (t0);
         if (own.getTotalNumChars() > 200) own.clear();
         return ms;
     });
-    w.removeChildComponent (&own.onScreen());
+    w.removeChildComponent (&ownOnScreen);
 
     // A device's frame (a JSFX's, 760 by 480 on a Retina screen) turned into the theme
     // (theme::deviceColours): its ground, words in a few greys, a meter's gradient.

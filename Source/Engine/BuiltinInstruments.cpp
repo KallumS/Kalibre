@@ -102,7 +102,7 @@ class KnobPanel : public kf::ui::View
 {
 public:
     // Another theme (0132): the knobs' names take its colour.
-    void themeChanged() override { for (auto* l : labels) l->setColour (theme::Label::textColourId, theme::textSecondary); }
+    void themeChanged() override { for (auto* l : labels) l->setTextColour (theme::textSecondary); }
 
     // The knobs turn `p`'s own parameters (0199 layer 7, piece 5c).
     explicit KnobPanel (BuiltinInstrument& p)
@@ -129,7 +129,7 @@ public:
                 auto* l = labels.add (new theme::Label ({}, prm->getName (32)));
                 l->setJustificationType (kf::draw::centred);
                 l->setFont (theme::font (theme::smallPoints));
-                l->setColour (theme::Label::textColourId, theme::textSecondary);
+                l->setTextColour (theme::textSecondary);
                 jucePart.add (*l);
                 group.indices.push_back (knobs.size() - 1);
             }
@@ -312,7 +312,7 @@ public:
     void showMode()
     {
         const int now = (int) proc.mode();
-        for (int m = 0; m < 3; ++m) modes[m]->setToggleState (m == now, dontSendNotification);
+        for (int m = 0; m < 3; ++m) modes[m]->setToggleState (m == now, false);
         if (now != modeShown) { modeShown = now; knobs.refresh(); }
     }
 

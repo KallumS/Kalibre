@@ -173,10 +173,10 @@ struct Browser::PluginList : public theme::ListBoxModel
         box->repaint();
     }
 
-    var getDragSourceDescription (const SparseSet<int>& rows) override
+    kf::String getDragSourceDescription (const kf::ui::RowSet& rows) override
     {
         if (rows.isEmpty() || ! at (rows[0])) return {};
-        return toJuce ("plugin:" + kf::String (lines[(size_t) rows[0]].type));
+        return "plugin:" + kf::String (lines[(size_t) rows[0]].type);
     }
 
     void addToChosen (const kf::plugins::Description& d)
@@ -721,7 +721,7 @@ Browser::Browser (Controller& ctrl) : c (ctrl)
     jucePart.add (scan);
     scan.onClick = [this] { c.scanPlugins(); };
     jucePart.add (picturesButton);
-    picturesButton.setToggleState (true, dontSendNotification);
+    picturesButton.setToggleState (true, false);
     picturesButton.onClick = [this] { showPictures (picturesButton.getToggleState()); };
 
     // How the two lists are ordered, and their favourites (0185).
@@ -872,9 +872,9 @@ void Browser::showOrder()
 {
     const auto& o = shownOrder();
     byType.setButtonText (tab == Tab::Patches ? "By Player" : "By Type");
-    byType.setToggleState (o.grouping == browse::Grouping::ByType, dontSendNotification);
-    byDeveloper.setToggleState (o.grouping == browse::Grouping::ByDeveloper, dontSendNotification);
-    favouritesOnly.setToggleState (o.favouritesOnly, dontSendNotification);
+    byType.setToggleState (o.grouping == browse::Grouping::ByType, false);
+    byDeveloper.setToggleState (o.grouping == browse::Grouping::ByDeveloper, false);
+    favouritesOnly.setToggleState (o.favouritesOnly, false);
     // Short, to fit its quarter of the row; the menu says them in full.
     const kf::String name = o.shuffled ? "Shuffled" : o.order == browse::Order::ZToA ? "Z to A" : o.order == browse::Order::Listed ? "As Listed" : "A to Z";
     orderButton.setButtonText (toJuce (name) + kf::String::fromUTF8 (" \xe2\x96\xbe"));
@@ -911,7 +911,7 @@ bool Browser::picturesShown() const { return plugins->showPictures; }
 void Browser::showPictures (bool on)
 {
     plugins->showPictures = on;
-    picturesButton.setToggleState (on, dontSendNotification);
+    picturesButton.setToggleState (on, false);
     refreshPlugins();
 }
 
@@ -941,11 +941,11 @@ void Browser::showTab (Tab t)
 {
     tab = t;
     if (t != Tab::Plugins) pictures::letGo();   // none shown elsewhere (0144)
-    pluginsTab.setToggleState (t == Tab::Plugins, dontSendNotification);
-    filesTab.setToggleState (t == Tab::Files, dontSendNotification);
-    audioTab.setToggleState (t == Tab::Audio, dontSendNotification);
-    presetsTab.setToggleState (t == Tab::Presets, dontSendNotification);
-    patchesTab.setToggleState (t == Tab::Patches, dontSendNotification);
+    pluginsTab.setToggleState (t == Tab::Plugins, false);
+    filesTab.setToggleState (t == Tab::Files, false);
+    audioTab.setToggleState (t == Tab::Audio, false);
+    presetsTab.setToggleState (t == Tab::Presets, false);
+    patchesTab.setToggleState (t == Tab::Patches, false);
     patchBox.setVisible (t == Tab::Patches);
     readAgain.setVisible (t == Tab::Patches);
     if (t == Tab::Patches && ! patches->read && ! showKeptPatches()) readPatches();
@@ -958,7 +958,7 @@ void Browser::showTab (Tab t)
     sounds->setVisible (t == Tab::Files);
     search.setVisible (t != Tab::Audio);
     cores.setVisible (t == Tab::Audio);
-    cores.setToggleState (c.engine.isParallel(), dontSendNotification);
+    cores.setToggleState (c.engine.isParallel(), false);
     cores.setButtonText ("Use Every Core (" + kf::String (ParallelGraph::coresToUse()) + ")");
     if (t == Tab::Audio && ! audio)
     {

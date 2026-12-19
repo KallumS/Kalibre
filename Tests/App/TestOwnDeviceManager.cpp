@@ -895,7 +895,7 @@ TEST ("stage 6 (0199, layer 7): the Audio tab's own chooser shows, offers and ch
     auto choose = [&] (const std::string& label, kal::theme::ComboBox& mine, int id)
     {
         if (auto* b = jbox (label)) b->setSelectedId (id, juce::sendNotificationSync);
-        mine.setSelectedId (id, juce::sendNotificationSync);
+        mine.setSelectedId (id, kf::ui::ComboBox::Notify::sync);
         settle();
         look ("'" + label + "' set to " + std::to_string (id));
     };

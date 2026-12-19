@@ -1544,6 +1544,17 @@ switch, as the window's and the audio files' do.
   messages still ride JUCE's loop until piece 7). `uikf::JuceChildren`
   became `uikf::Children` (no JUCE part was left in one), the questions'
   places and the Mac's menus' Kalibre's rectangles.
+- Step 11, the theme's controls (19 December): `Theme.h` includes no
+  JUCE. The about 160 places that set a control with JUCE's
+  `dontSendNotification` (and the rest) take the control's own (`false`, or
+  `Notify::none`, `sync`, `async`: JUCE's `sendNotification` was async,
+  and so is Kalibre's default); JUCE's colour ids on a label or text box
+  became their own setters; a list's chosen rows are `kf::ui::RowSet`
+  and a drag's description Kalibre's words, not JUCE's `SparseSet` and
+  `var`; the track colours a `std::vector`; `onScreen()` and its
+  `Carrier` gone (a test or the bench carries a control in a
+  `uikf::JuceView` itself). The app's own files built unchanged but for
+  those calls; the tests' changes are API moves.
 - Build 897's rerun (16 December): the Mac's buffer sizes were the same
   both ways this time (the extra lines said Kalibre reads 16 to 4096 where
   the device says 15 to 4096, as JUCE); the no-denormals test was already

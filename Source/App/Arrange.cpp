@@ -73,11 +73,11 @@ void TrackHeader::update (const Track& t)
 {
     // Not while it's being typed: setting a label's text closes its editor, and the
     // arrangement refreshes just after the double-click that opened it (found in the UAT).
-    if (! name.isBeingEdited()) name.setText (t.name, dontSendNotification);
+    if (! name.isBeingEdited()) name.setText (t.name);
     name.setFont (theme::font());
-    mute.setToggleState (t.mute, dontSendNotification);
-    solo.setToggleState (t.solo, dontSendNotification);
-    arm.setToggleState (t.armed, dontSendNotification);
+    mute.setToggleState (t.mute, false);
+    solo.setToggleState (t.solo, false);
+    arm.setToggleState (t.armed, false);
     // Red for audio, blue for MIDI, half each for both; "In" for MIDI input (decisions 0064, 0065).
     const auto how = t.armFor;
     arm.setOnColour (how == ArmFor::Audio || how == ArmFor::Both ? theme::armAudio : theme::armMidi,
@@ -99,7 +99,7 @@ void TrackHeader::update (const Track& t)
     io.setTip (routingWords (t));
     fold.setVisible (t.isFolder());
     keep.setVisible (c.mayUnload (t));
-    keep.setToggleState (t.keepLoaded, dontSendNotification);
+    keep.setToggleState (t.keepLoaded, false);
     keep.setTip (t.keepLoaded ? "Keep Loaded. On: this track's plug-ins are never unloaded or frozen for you. Click to let them be again."
                               : "Keep Loaded. Click so this track's plug-ins are never unloaded or frozen for you.");
     fold.setButtonText (t.collapsed ? kf::String::fromUTF8 ("\xe2\x96\xb8") : kf::String::fromUTF8 ("\xe2\x96\xbe"));
@@ -606,10 +606,10 @@ void Arrange::layoutRows()
     }
     const auto lanes = laneArea();
     vbar.setRangeLimits (0, kf::largest (contentHeight + theme::px (80), lanes.getHeight()));
-    vbar.setCurrentRange (scrollY, lanes.getHeight(), dontSendNotification);
+    vbar.setCurrentRange (scrollY, lanes.getHeight(), kf::ui::ScrollBar::Notify::none);
     const double end = (double) kf::largest (c.project.endTick(), c.project.tempo.barStart (8)) + c.project.tempo.barStart (8);
     hbar.setRangeLimits (0, end);
-    hbar.setCurrentRange (timeline.startTick, lanes.getWidth() / timeline.pixelsPerTick, dontSendNotification);
+    hbar.setCurrentRange (timeline.startTick, lanes.getWidth() / timeline.pixelsPerTick, kf::ui::ScrollBar::Notify::none);
 }
 
 void Arrange::resized()
