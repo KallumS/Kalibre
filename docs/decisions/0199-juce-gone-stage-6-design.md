@@ -1744,7 +1744,12 @@ switch, as the window's and the audio files' do.
      `Tests/App/References/containers/` (`references::differingWords`).
      Then the two XML tests: each tree from its own seed, one piece of
      code for either side; the tree, JSON and base64 tests in the same
-     file still ask JUCE live.) Each
+     file still ask JUCE live.)
+     Build 905, CI at piece 7's end, failed on Linux on the Engine library
+     search's Windows-and-Linux part (JUCE's list calls on a
+     `std::vector`); `tools/other_systems.py` now compiles a file's
+     Windows or Linux part on the Mac, and found two more, in the MIDI
+     devices test's Windows part. Each
      framework page says what was proved against JUCE and where its
      answers are kept.
   c. **The tests' windows**: tests that put Kalibre's views in JUCE's

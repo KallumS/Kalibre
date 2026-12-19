@@ -45,6 +45,10 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
   (`Tests/App/References/text/`), the way the rest will (docs/framework/
   README.md, "Proving parity" 6); the network MIDI test, built only on
   Windows and Linux, would have failed there (found and fixed first).
+- Build 905 (CI at piece 7's end) failed on Linux: the Engine libraries'
+  search, Linux's and Windows' own part, still used JUCE's list. Fixed;
+  `tools/other_systems.py` now builds Windows' and Linux's parts of a file
+  on the Mac, and found two more for Windows, in the MIDI devices test.
 - Samples at another rate are brought to the project's by Kalibre's own
   resampler (`kf::dsp::LagrangeInterpolator`, 0199 layer 7, piece 6, step
   11): the Drum Machine's and the Clip Launcher's samples, Warp, a sound

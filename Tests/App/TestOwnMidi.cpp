@@ -329,7 +329,7 @@ TEST ("MIDI devices (0193, layer 6): Kalibre's own MIDI opens every output JUCE'
                      theyOpened ? "opened" : "didn't open", mine != nullptr ? "opened" : "didn't open");
         CHECK_EQ (mine != nullptr, theyOpened);
         if (mine == nullptr) continue;
-        mine->sendMessageNow (MidiMessage::noteOn (1, 60, (uint8) 1));
+        mine->sendMessageNow (kf::midi::Message::noteOn (1, 60, (uint8) 1));   // Kalibre's own (an API move, piece 5a)
         kf::midi::Buffer block;   // Kalibre's own (an API move, 0199 layer 7, piece 5a)
         block.addEvent (kf::midi::Message::noteOff (1, 60), 480);
         block.addEvent (kf::midi::Message::allNotesOff (1), 960);
@@ -340,7 +340,7 @@ TEST ("MIDI devices (0193, layer 6): Kalibre's own MIDI opens every output JUCE'
 
 TEST ("MIDI devices (0193, layer 6): with Kalibre's own, every MIDI input there is listened to")
 {
-    ownmidi::Inputs inputs ([] (const String&, const MidiMessage&) {});
+    ownmidi::Inputs inputs ([] (const kf::String&, const kf::midi::Message&) {});   // an API move (piece 5a)
     std::printf ("  %d inputs, %d listened to\n", MidiInput::getAvailableDevices().size(), inputs.count());
     CHECK_EQ (inputs.count(), MidiInput::getAvailableDevices().size());
 }

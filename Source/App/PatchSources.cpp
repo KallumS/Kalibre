@@ -1,3 +1,4 @@
+#include <algorithm>
 #include "PatchSources.h"
 #include "BuiltFor.h"   // KF_MAC, KF_WINDOWS, KF_LINUX (0199 layer 7)
 #include "OwnTypes.h"
@@ -197,15 +198,15 @@ std::vector<kf::File> engineLibraries()
     return found;   // Engine isn't installed
 #else
     std::vector<kf::File> roots;
-    for (auto& r : kf::File::findFileSystemRoots()) roots.add (r);
+    for (auto& r : kf::File::findFileSystemRoots()) roots.push_back (r);
     const auto home = kf::File::getSpecialLocation (kf::File::userHomeDirectory);
-    for (auto* sub : { "Music", "Documents", "Desktop" }) roots.add (home.getChildFile (sub));
+    for (auto* sub : { "Music", "Documents", "Desktop" }) roots.push_back (home.getChildFile (sub));
 
     auto consider = [&found] (const kf::File& dir)
     {
         if (dir.getFileName().endsWith (" Library") && dir.getChildFile ("instruments").isDirectory()
-            && ! dir.findChildFiles (kf::File::findFiles, false, "*.content").empty() && ! found.contains (dir))
-            found.add (dir);
+            && ! dir.findChildFiles (kf::File::findFiles, false, "*.content").empty() && std::find (found.begin(), found.end(), dir) == found.end())
+            found.push_back (dir);
     };
     for (auto& root : roots)
     {
