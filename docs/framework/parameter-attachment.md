@@ -69,6 +69,10 @@ JUCE's `ParameterAttachment` beside it until layer 7, piece 9.
 | Clicks and drags set the same values with the same gestures, the same value never twice | the same test, three ranges (skewed, stepped, symmetric) | passes | passes |
 | The panels' knobs and buttons | the Container, Split, Hardware Insert and instruments' tests | passes | passes |
 
+JUCE's log of the steps is kept (0199 layer 7, piece 8),
+`Tests/App/References/parameters/attachment.txt`, 153 lines, its values to
+six figures; asked live only while JUCE is here.
+
 ## Measures
 
 None: it runs only when a control moves.

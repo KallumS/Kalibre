@@ -49,7 +49,11 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
   answers kept as files (`Tests/App/References/xml/`), each case made from
   its own seed; JUCE's kept answers are the Mac's, which Kalibre gives on
   every system. So do the channel set's tests
-  (`Tests/App/References/channels/`).
+  (`Tests/App/References/channels/`), the parameter attachment's, the
+  screens' made-up layouts, and the shapes' and placements' (the shapes'
+  kept a file per system, as they rest on each system's sines and
+  cosines). The activity log's test uses Kalibre's own text, files and
+  clock.
 - Build 905 (CI at piece 7's end) failed on Linux: the Engine libraries'
   search, Linux's and Windows' own part, still used JUCE's list. Fixed;
   `tools/other_systems.py` now builds Windows' and Linux's parts of a file
@@ -58,6 +62,12 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
   including it (JUCE's headers brought it in before step 11 took them out
   of Kalibre's); `tools/std_includes.py` finds every such file, and 14
   now include what they use.
+- Build 905 on the Mac: Kalibre's resampler left 14 of 91,800 samples a
+  last bit apart from JUCE's in CI's optimised build (its sum was folded
+  into the loop, where JUCE's is a function of its own; now it is too),
+  and the X/Y Morph's and the splits' plug-in windows were placed before
+  they took their plug-in's size on CI's Mac (now placed from the
+  plug-in's own size).
 - Samples at another rate are brought to the project's by Kalibre's own
   resampler (`kf::dsp::LagrangeInterpolator`, 0199 layer 7, piece 6, step
   11): the Drum Machine's and the Clip Launcher's samples, Warp, a sound

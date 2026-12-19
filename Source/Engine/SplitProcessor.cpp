@@ -148,12 +148,16 @@ void SplitProcessor::showWindow (int p, int i)
     if (! w)
     {
         std::weak_ptr<bool> token = alive;
+        auto* editor = editors::open (*plug);
         auto made = std::make_unique<PluginWindow> (deviceName + "  " + partName (p) + ": " + kf::String (partsArray[(size_t) p].slots[(size_t) i].ref.name),
-                                                  editors::open (*plug), [this, token, p, i] { if (! token.expired()) closeWindow (p, i); });
+                                                  editor, [this, token, p, i] { if (! token.expired()) closeWindow (p, i); });
         if (auto* top = kf::ui::Window::activeWindow())   // Kalibre's own (JUCE's saw none of them)
         {
             const auto middle = top->screenArea().toNearestInt().getCentre();
-            made->setTopLeftPosition ({ middle.x + 40 * (p * perPart + i) - made->getWidth() / 2, middle.y + 30 * p - made->getHeight() / 2 });
+            // From its plug-in's own size: the window can take it a moment later (Build 905:
+            // on CI's Mac it was 784 by 510 here, the plug-in's 900 by 260 soon after).
+            const int width = editor != nullptr ? editor->getWidth() : made->getWidth(), height = editor != nullptr ? editor->getHeight() : made->getHeight();
+            made->setTopLeftPosition ({ middle.x + 40 * (p * perPart + i) - width / 2, middle.y + 30 * p - height / 2 });
         }
         else made->centreWithSize (made->getWidth(), made->getHeight());
         w = std::move (made);

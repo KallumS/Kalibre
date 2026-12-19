@@ -27,7 +27,11 @@ tests alone, until JUCE's modules leave.
   it: the Drum Machine's and the Clip Launcher's samples, Warp, a sound
   previewed in the browser, and an MP3 written at another rate
   (0199 layer 7, piece 6, step 11; JUCE's `LagrangeInterpolator`, from its
-  `GenericInterpolator`).
+  `GenericInterpolator`). Its sum of the five is a function of its own,
+  never inlined, as JUCE's `valueAtOffset` is: a compiler that fuses
+  multiplies and adds then fuses both alike. Inlined, CI's Xcode 16 build
+  left 14 of 91,800 samples a last bit apart (Build 905); here, built with
+  `-ffp-contract=fast`, thousands were, and none are now.
 
 All three do JUCE's arithmetic in JUCE's order and types, so the samples are
 identical to the bit; replaced from `juce::dsp::LinkwitzRileyFilter`,

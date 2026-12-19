@@ -135,4 +135,39 @@ inline int differingLines (const kf::String& name, const std::vector<std::string
     return apart;
 }
 
+// Answers that rest on the system's own maths library (sines, cosines, roots: each system's
+// rounds its last bit its own way) are kept a file per system, "<part>/<name>-mac.txt" and
+// the rest. Where this system's isn't recorded yet, Kalibre's are checked against JUCE's live
+// answers, as before piece 8. (Windows' and Linux's are to be recorded by a CI run before
+// JUCE's fetch goes: 0199 layer 7, piece 9.)
+inline const char* systemName()
+{
+   #if KF_MAC
+    return "mac";
+   #elif KF_WINDOWS
+    return "windows";
+   #else
+    return "linux";
+   #endif
+}
+inline kf::String perSystem (const kf::String& name) { return name + "-" + systemName() + ".txt"; }
+
+// How many of Kalibre's cases differ from JUCE's for this system: its kept file if there is
+// one, else JUCE's live lines (empty once JUCE has gone: then every case counts).
+inline int differingOnThisSystem (const kf::String& name, const std::vector<std::string>& ours, const std::vector<std::string>& juceLive)
+{
+    if (recording() || file (perSystem (name)).existsAsFile()) return differingLines (perSystem (name), ours);
+    std::printf ("  no answers of JUCE's kept for this system (%s): checked against JUCE's live\n", perSystem (name).toRawUTF8());
+    int apart = 0;
+    for (size_t i = 0; i < std::max (ours.size(), juceLive.size()); ++i)
+        if (i >= ours.size() || i >= juceLive.size() || ours[i] != juceLive[i])
+            if (++apart <= 5)
+                std::printf ("  case %d differs from JUCE's: %s\n", (int) i, i < ours.size() ? ours[i].substr (0, 300).c_str() : "(none)");
+    return apart;
+}
+inline void keepOnThisSystem (const kf::String& name, const std::vector<std::string>& juceSaid)
+{
+    if (recording() || file (perSystem (name)).existsAsFile()) keepLines (perSystem (name), juceSaid);
+}
+
 } // namespace kal::testing::references

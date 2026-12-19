@@ -846,6 +846,13 @@ they moved.
 | A settings window opens quickly | `ui.settingsWindow` | 17.3 ms | not yet |
 | Typing shows at once | `ui.type` | 0.08 ms a character | not yet |
 
+The made-up layouts' test keeps JUCE's answers (0199 layer 7, piece 8),
+in `Tests/App/References/screens/`: the screens and lookups as lines, the
+pixels-to-points as numbers, held within a thousandth as before. This
+computer's own screens can't be kept (they're the machine's): that test
+asks JUCE while it's here, and after, checks Kalibre's answers agree with
+each other (one main screen, found at its own middle).
+
 | A button clicks as JUCE's: a click, let go off it, dragged off and back, a right-click of its own, greyed, `triggerClick` a moment later | core test "ui (0197, layer 4): a button clicks as JUCE's..."; app test "ui (0197, layer 4): Kalibre's own button takes clicks, drags off, keys, toggles and radio groups as JUCE's did" (against `HouseButton` as it was, on `TextButton`) | `TextButton` | the same, click for click (JUCE's drags are judged by the screen's real pointer, so those are held to JUCE's rule as its code writes it) |
 | A button's keys: Space and Return only when Tab brought the keys, Shift-Return as JUCE's, Escape lets them go | the same app test | `HouseButton` on `TextButton` | the same |
 | Toggles and radio groups, by click and by the code, told in JUCE's order | the same app test; the core test | `TextButton` | the same order |

@@ -461,7 +461,10 @@ void MorphProcessor::showCornerWindow (int c)
         if (auto* top = kf::ui::Window::activeWindow())   // Kalibre's own (JUCE's saw none of them)
         {
             const auto middle = top->screenArea().toNearestInt().getCentre();
-            w->setTopLeftPosition ({ middle.x + 40 * c - w->getWidth() / 2, middle.y + 30 * c - w->getHeight() / 2 });
+            // From its plug-in's own size: the window can take it a moment later (Build 905:
+            // on CI's Mac it was 784 by 510 here, the plug-in's 900 by 260 soon after).
+            const int width = editor != nullptr ? editor->getWidth() : w->getWidth(), height = editor != nullptr ? editor->getHeight() : w->getHeight();
+            w->setTopLeftPosition ({ middle.x + 40 * c - width / 2, middle.y + 30 * c - height / 2 });
         }
         else w->centreWithSize (w->getWidth(), w->getHeight());
         windows[(size_t) c] = std::move (w);

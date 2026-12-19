@@ -492,6 +492,14 @@ template <int k> float lagrangeCoefficient (float input, float offset) noexcept
     return input;
 }
 
+// Not inlined, as JUCE's valueAtOffset isn't (it's in JUCE's own file): a compiler that fuses
+// multiplies and adds (CI's Xcode 16) then fuses both the same way, so the samples are JUCE's
+// to the last bit whatever it does (Build 905: 14 of 91,800 apart when this was inlined).
+#if defined (_MSC_VER)
+__declspec (noinline)
+#else
+__attribute__ ((noinline))
+#endif
 float lagrangeAt (const float* inputs, float offset, int index) noexcept
 {
     float result = 0.0f;

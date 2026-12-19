@@ -193,6 +193,13 @@ it and the graphics card's.
 | A font's height and ascent | app test "…a font's height and ascent by Kalibre's own measuring are JUCE's Font::getHeight and getAscent…" (both measurers) | `getHeight`, `getAscent` | within 0.0001 on the Mac |
 | A picture stretched to a rectangle | core test "draw (0197, layer 2): a picture is kept by a list, moved, and drawn by the graphics card..."; app test "draw (0197, layer 2): the sample editor..." | `drawImage`, stretched | the card's, its spectrum within 2 of 255 of JUCE's |
 
+The shapes' and placements' tests keep JUCE's answers (0199 layer 7,
+piece 8), in `Tests/App/References/shapes/`: one scene for either side
+(`KfShapes`, `JuceShapes`). The shapes' are kept a file per system
+(`shapes-mac.txt`), as arcs and ellipses rest on the system's own sines
+and cosines; where a system's isn't kept yet the test asks JUCE live. The
+font test waits for JUCE's drawing to go (piece 8, step e).
+
 ## History
 
 - 19 December 2026 (step 11): `asShaped`: tabs and line breaks in a line

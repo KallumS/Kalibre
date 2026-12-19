@@ -1,6 +1,9 @@
 // The activity log (decision 0135): what was done in a song, kept beside it
 // as text, for record labels that ask for evidence it was made by hand.
 #include "Check.h"
+#include "Clock.h"
+#include "Files.h"
+#include "Text.h"
 #include "Controller.h"
 #include "Edit.h"
 #include "Engine.h"
@@ -11,18 +14,17 @@
 #include "JuceLook.h"
 
 using namespace kal;
-using namespace juce;
 
 namespace
 {
-File songFolder (const String& name)
+kf::File songFolder (const kf::String& name)
 {
-    auto dir = File::getSpecialLocation (File::tempDirectory).getChildFile ("kalibre-activity-" + name);
+    auto dir = kf::File::getSpecialLocation (kf::File::tempDirectory).getChildFile ("kalibre-activity-" + name);
     dir.deleteRecursively();
     dir.createDirectory();
     return dir;
 }
-int count (const String& text, const String& what)
+int count (const kf::String& text, const kf::String& what)
 {
     int n = 0;
     for (int at = text.indexOf (what); at >= 0; at = text.indexOf (at + 1, what)) ++n;
@@ -53,7 +55,7 @@ TEST ("activity log: saving writes what was done beside the song, each edit, und
     CHECK (text.contains ("Redo      Add Track"));
     CHECK (text.contains ("Save      Saved My Song"));
     // Each line starts with when: the date and time.
-    const auto today = Time::getCurrentTime().formatted ("%Y-%m-%d");
+    const auto today = kf::Time::now().formatted ("%Y-%m-%d");
     CHECK (count (text, today + " ") >= 5);
 
     // Another edit, saved again: added after, nothing written twice.
@@ -76,7 +78,7 @@ TEST ("activity log: an AI agent's edits say so; playing and stopping are there;
     c.setKeepActivityLog (true);
     c.newProject();
     theme::JuceLook look;
-    LookAndFeel::setDefaultLookAndFeel (&look);
+    juce::LookAndFeel::setDefaultLookAndFeel (&look);
     auto window = std::make_unique<MainComponent> (c);   // it shows an export's progress
     window->setSize (1440, 900);
     auto server = makeAgentServer (c);
@@ -94,7 +96,7 @@ TEST ("activity log: an AI agent's edits say so; playing and stopping are there;
     CHECK (text.contains ("Stop      "));
     CHECK (! text.contains ("%"));
     window.reset();
-    LookAndFeel::setDefaultLookAndFeel (nullptr);
+    juce::LookAndFeel::setDefaultLookAndFeel (nullptr);
     c.setKeepActivityLog (was);
 }
 

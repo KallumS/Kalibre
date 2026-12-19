@@ -576,7 +576,12 @@ switch, as the window's and the audio files' do.
      it went.
   9. **JUCE gone**: its fetch out of `cmake/App.cmake`, the last `JUCE_*`
      settings, the CI steps and docs that name `KALIBRE_JUCE_*`, README's
-     licence line; `--everything` at 0.
+     licence line; `--everything` at 0. First, while JUCE is still
+     fetched, one CI run with `KALIBRE_RECORD_REFERENCES=1` on Windows and
+     Linux, its `Tests/App/References/` kept as an artifact, and the
+     answers kept a file per system (those resting on the system's own
+     sines and cosines, `references::perSystem`: the shapes') committed
+     from it, so those tests still check Kalibre on every system after.
   The largest are 5 and 6 (each about a third of what's left), then 8.
   Kalibre Player follows: it needs pieces 1 and 2 (its CMake), 5 and 7.
 - Layer 7, piece 1 (16 December): what JUCE's download carried that Kalibre
@@ -1749,7 +1754,13 @@ switch, as the window's and the audio files' do.
      failed (`references::keepText`), as Kalibre answers as the Mac's
      JUCE on every system, the choice made for JSON's "-+3" in layer 5.
      Then the channel set's two, one scene on either set, as the two have
-     the same calls.)
+     the same calls; the parameter attachment's; the screens' made-up
+     layouts (this computer's own screens can't be kept: after JUCE, that
+     test checks Kalibre's answers agree with each other); and the
+     shapes' and placements', the shapes' a file per system as they rest
+     on the system's sines and cosines (`references::perSystem`; the
+     Mac's kept now, Windows' and Linux's from CI before the fetch goes,
+     piece 9).)
      Build 905, CI at piece 7's end, failed on Linux on the Engine library
      search's Windows-and-Linux part (JUCE's list calls on a
      `std::vector`); `tools/other_systems.py` now compiles a file's
@@ -1757,7 +1768,11 @@ switch, as the window's and the audio files' do.
      devices test's Windows part. Windows failed also on `std::array`
      without its header (JUCE's headers brought it, until step 11);
      `tools/std_includes.py` found 14 files so, now including what they
-     use. Each
+     use. On the Mac, the resampler's sum inlined left 14 samples a last
+     bit apart from JUCE's under CI's Xcode 16 (kept a function of its
+     own now, as JUCE's is), and the Morph's and splits' windows were
+     placed from their size before the plug-in's (now from the
+     plug-in's). Each
      framework page says what was proved against JUCE and where its
      answers are kept.
   c. **The tests' windows**: tests that put Kalibre's views in JUCE's

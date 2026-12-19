@@ -1,0 +1,153 @@
+made
+told 1000
+begin
+told 20
+set 0
+end
+begin
+told 20000
+set 1
+end
+begin
+told 10010
+set 0.812252
+end
+begin
+told 2018
+set 0.501187
+end
+begin
+told 20000
+set 1
+end
+begin
+told 20
+set 0
+end
+begin
+told 1000
+set 0.404752
+told 20
+set 0
+told 20000
+set 1
+told 10010
+set 0.812252
+told 2018
+set 0.501187
+told 20000
+set 1
+told 20
+set 0
+end
+told 216.666
+set 0.25
+from another thread
+set 0.5
+set 0.75
+not yet: 47
+told 7678.31
+pending, then gone
+set 0.125
+made
+told 0
+begin
+told -24
+set 0
+end
+begin
+told 24
+set 1
+end
+begin
+told 0
+set 0.5
+end
+begin
+told -19
+set 0.104167
+end
+begin
+told 24
+set 1
+end
+begin
+told -24
+set 0
+end
+begin
+told 0
+set 0.5
+told -24
+set 0
+told 24
+set 1
+told 0
+set 0.5
+told -19
+set 0.104167
+told 24
+set 1
+told -24
+set 0
+end
+told -12
+set 0.25
+from another thread
+set 0.5
+set 0.75
+not yet: 47
+told 12
+pending, then gone
+set 0.125
+made
+told 0
+begin
+told -1
+set 0
+end
+begin
+told 1
+set 1
+end
+begin
+told 0
+set 0.5
+end
+begin
+told -0.8
+set 0.0527864
+end
+begin
+told 1
+set 1
+end
+begin
+told -1
+set 0
+end
+begin
+told 0
+set 0.5
+told -1
+set 0
+told 1
+set 1
+told 0
+set 0.5
+told -0.8
+set 0.0527864
+told 1
+set 1
+told -1
+set 0
+end
+told -0.25
+set 0.25
+from another thread
+set 0.5
+set 0.75
+not yet: 47
+told 0.25
+pending, then gone
+set 0.125
