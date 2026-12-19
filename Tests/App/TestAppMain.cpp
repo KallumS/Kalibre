@@ -16,6 +16,7 @@
 #include <cstring>
 
 void installTestFormats();   // TestPlugins.cpp
+void forgetTestPlugins();    // TestPlugins.cpp: the fake plug-ins a test left
 #if KF_WINDOWS
 void installTestCrashPrinter();   // TestCrashWin.cpp: how and where, if the tests end early (0129)
 void testsFinished();
@@ -77,6 +78,7 @@ int main (int argc, char** argv)
         // Each test named as it starts, so a crash in CI's log says where it was.
         std::printf ("- %s\n", t.name);
         std::fflush (stdout);
+        forgetTestPlugins();
         t.fn();
         ++ran;
     }

@@ -473,6 +473,8 @@ Measurer& macMeasurer()
     return m;
 }
 
+Measurer& systemMeasurer() { return macMeasurer(); }
+
 std::vector<uint32_t> macPicture (int width, int height, float scale, const std::function<void (Canvas&)>& paint)
 {
     const int pw = (int) std::lround (width * scale), ph = (int) std::lround (height * scale);

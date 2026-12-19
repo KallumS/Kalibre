@@ -244,6 +244,14 @@ Measurer& measurer()
     return appMeasurer != nullptr ? *appMeasurer : plain;
 }
 
+Font ofHeight (float height, Font f)
+{
+    f.height = 100.0f;
+    const auto l = measurer().layOut ({}, f);
+    f.height = l.height() > 0 ? height * 100.0f / l.height() : height;
+    return f;
+}
+
 float List::textWidth (const String& t, Font f)
 {
     return measurer != nullptr ? measurer->textWidth (t, f) : 0.0f;

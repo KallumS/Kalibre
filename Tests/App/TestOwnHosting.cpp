@@ -874,7 +874,11 @@ TEST ("stage 6 (0199, layer 7): CLAP's own finding walks folders as JUCE's searc
     CHECK (theirs == mine);
     int inRoot = 0;
     for (auto& f : mine) inRoot += f.startsWith (root.getFullPathName()) ? 1 : 0;
+   #if KF_LINUX
+    CHECK_EQ (inRoot, 3);   // A.clap, sub/B.clap, .hidden.clap: JUCE's "*.clap" counts case on Linux, as its files do
+   #else
     CHECK_EQ (inRoot, 4);   // A.clap, sub/B.clap, sub/deeper/D.CLAP, .hidden.clap
+   #endif
     CHECK (kal::clap::mightBe ("/x/Y.clap"));
     CHECK (! kal::clap::mightBe ("/x/Y.vst3"));
 

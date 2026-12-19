@@ -525,6 +525,8 @@ Measurer& linuxMeasurer()
     return m;
 }
 
+Measurer& systemMeasurer() { return linuxMeasurer(); }
+
 std::vector<uint32_t> linuxPicture (int width, int height, float scale, const std::function<void (Canvas&)>& paint)
 {
     const int pw = (int) std::lround (width * scale), ph = (int) std::lround (height * scale);

@@ -141,9 +141,9 @@ FileBrowser::FileBrowser (int f, const File& initialFileOrDirectory, const Filte
     nameBox.onFocusLost = [this] { if (! isSaveMode()) listSelectionChanged(); };
     nameBox.setReadOnly ((flags & (filenameBoxIsReadOnly | canSelectMultipleItems)) != 0);
 
-    // JUCE's Label's own font, 15 high: 12.75 points (JUCE's heights are 0.85 of a point
-    // size, as QuestionStyle has them).
-    fileLabel.setFont (draw::Font { 15.0f * 0.85f });
+    // JUCE's Label's own font, 15 high (JUCE's kind of height: its points from the
+    // typeface, placeLabel), set again as it's placed, once the app's measurer is there.
+    fileLabel.setFont (draw::ofHeight (15.0f));
     add (fileLabel);
 
     goUpButton = std::make_unique<UpButton>();
@@ -321,7 +321,9 @@ void FileBrowser::getRoots (std::vector<String>& names, std::vector<String>& pat
     {
         auto name = drive.getFullPathName();
         paths.push_back (name);
-        const auto root = wide (name);
+        // The drive's root with its backslash (D:\ not D:): Windows' calls want it (JUCE's getDriveFromPath
+        // adds it); asked "D:", the label came back only for the drive Kalibre was on (Build 901).
+        const auto root = wide (name.length() == 2 && name[1] == ':' ? name + "\\" : name);
         const auto type = GetDriveTypeW (root.c_str());
         if (type != DRIVE_REMOVABLE && type != DRIVE_CDROM && type != DRIVE_REMOTE && type != DRIVE_NO_ROOT_DIR)
         {
@@ -396,6 +398,7 @@ void FileBrowser::resized()
 
 void FileBrowser::placeLabel()
 {
+    fileLabel.setFont (draw::ofHeight (15.0f));
     const auto font = fileLabel.getFont();
     const auto border = fileLabel.getBorderSize();
     const auto box = nameBox.bounds();

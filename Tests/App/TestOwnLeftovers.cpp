@@ -888,6 +888,12 @@ TEST ("stage 6 (0199, layer 6): a film on the Mac and Windows, as JUCE's: length
     const auto file = testFilm();
     kf::ui::Video mine;
     juce::VideoComponent theirs (false);
+   #if KF_WINDOWS
+    // JUCE's DirectShow film is drawn in a child of its window's: it opens only on a
+    // window ("Can't create window" otherwise), as the Video tab's always was.
+    theirs.setBounds (0, 0, 160, 90);
+    theirs.addToDesktop (0);
+   #endif
     CHECK (kf::ui::Video::available());
     const auto r = mine.load (kal::own (file));
     const auto j = theirs.load (file);

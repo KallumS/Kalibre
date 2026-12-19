@@ -1984,6 +1984,12 @@ TEST ("stage 6 (0199, layer 4): the plug-in manager scans with Kalibre's own VST
         formats.push_back (std::make_unique<juce::AudioUnitPluginFormat>());
        #endif
         formats.push_back (std::make_unique<juce::VST3PluginFormat>());
+       #if KF_LINUX && JUCE_PLUGINHOST_LADSPA && JUCE_PLUGINHOST_LV2
+        // Linux's LADSPA and LV2, after VST3 as JUCE's default formats were in the
+        // manager (0199 layer 7: CI's Linux has LADSPA's own examples installed).
+        formats.push_back (std::make_unique<juce::LADSPAPluginFormat>());
+        formats.push_back (std::make_unique<juce::LV2PluginFormat>());
+       #endif
         for (auto& f : formats)
             for (auto& id : f->searchPathsForPlugins (f->getDefaultLocationsToSearch(), true, false))
                 seen.items.push_back (f->getName() + " " + id + " "

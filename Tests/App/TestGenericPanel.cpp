@@ -119,23 +119,33 @@ std::vector<std::string> describeNow (Component& panel)
 // either list's), and a control shows its parameter's value on its timer, first 100 ms
 // after it's made (JUCE's rule, kept): waited for until the panel stays the same for
 // 30 ms, and not before `notBefore` (half a second more at most, a busy Mac).
-// Settled: unchanged for longer than JUCE's panel's own look at its parameters (a 100 ms
-// timer): CI's busy Mac drew one a little later than a 30 ms stillness waited for (Build 898).
+// Settled by the clock, not by rounds (a round of the loop is 16 ms on Windows, more on a
+// busy Mac): `notBefore` is past JUCE's panel's own look at its parameters (a 100 ms timer)
+// after what changed, then unchanged for 30 ms; 1.5 s at most. CI's busy Mac drew one a
+// little later than a 30 ms stillness alone waited for (Build 898); waiting 150 ms of
+// stillness after every step took 42 minutes there and 3 on Windows' watchdog (Build 901).
+int& unsettled() { static int n = 0; return n; }
 std::vector<std::string> settled (Component& panel, juce::uint32 notBefore = 0)
 {
+    const auto giveUp = Time::getMillisecondCounter() + 1500;
     auto last = describeNow (panel);
-    for (int still = 0, waited = 0; (still < 15 || Time::getMillisecondCounter() < notBefore) && waited < 1500; waited += 10)
+    auto stillSince = Time::getMillisecondCounter();
+    for (;;)
     {
+        const auto t = Time::getMillisecondCounter();
+        if (t >= notBefore && t >= stillSince + 30) break;
+        if (t >= giveUp) { ++unsettled(); break; }
         MessageManager::getInstance()->runDispatchLoopUntil (10);
         auto now = describeNow (panel);
-        still = now == last ? still + 1 : 0;
+        if (now != last) stillSince = Time::getMillisecondCounter();
         last = std::move (now);
     }
     return last;
 }
 
 void settle (Component& panel) { settled (panel); }
-std::vector<std::string> shown (Component& panel) { return settled (panel); }
+// Just made, resized or changed: past its next look at the parameters.
+std::vector<std::string> shown (Component& panel) { return settled (panel, Time::getMillisecondCounter() + 120); }
 
 // Each control of a kind, in order, to use.
 template <typename T>
@@ -302,11 +312,12 @@ void compare (DeviceInstance& d, juce::AudioProcessor& view, const std::string& 
         for (auto* p : params) p->addListener (&heard);
         Controls controls (panel);   // JUCE's or Kalibre's own (an API move, 0199 layer 7, piece 6)
         const std::string did = controls.use (which);
+        const auto usedAt = Time::getMillisecondCounter();
         for (auto* p : params) p->removeListener (&heard);
         std::vector<std::string> out { did };
         for (auto& h : heard.log) out.push_back (h);
         for (auto* p : params) out.push_back (String (p->getValue(), 5).toStdString());
-        auto now = settled (panel, madeAt + 120);   // past its first look at the parameters
+        auto now = settled (panel, std::max (madeAt, usedAt) + 120);   // past its next look at the parameters
         out.insert (out.end(), now.begin(), now.end());
         return out;
     };
@@ -431,9 +442,10 @@ TEST ("stage 6 (0199, layer 7, piece 5c): Kalibre's own list of a device's contr
 {
     InKalibresLook inLook;
     Compare c;
+    unsettled() = 0;
     compareDevice (std::make_unique<DeviceInstance> (std::make_unique<EveryKind>()), "every kind", c);
     compareDevice (std::make_unique<DeviceInstance> (std::make_unique<Grouped>()), "a plug-in's groups", c);
-    std::printf ("  %d differences\n", c.differences);
+    std::printf ("  %d differences; %d looks never still for 30 ms\n", c.differences, unsettled());
     CHECK_EQ (c.differences, 0);
 }
 
@@ -441,6 +453,7 @@ TEST ("stage 6 (0199, layer 7, piece 5c): Kalibre's own list of controls gives J
 {
     InKalibresLook inLook;
     Compare c;
+    unsettled() = 0;
     PluginManager pm;
     int devices = 0;
     for (const auto& d : pluginmenu::ownDevices())
@@ -451,7 +464,7 @@ TEST ("stage 6 (0199, layer 7, piece 5c): Kalibre's own list of controls gives J
         ++devices;
         compareDevice (std::move (made), d.shortName.toStdString(), c);
     }
-    std::printf ("  %d devices, %d differences\n", devices, c.differences);
+    std::printf ("  %d devices, %d differences; %d looks never still for 30 ms\n", devices, c.differences, unsettled());
     CHECK (devices > 20);
     CHECK_EQ (c.differences, 0);
 }

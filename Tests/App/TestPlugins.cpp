@@ -189,6 +189,15 @@ const PluginManager::Blocked* find (const std::vector<PluginManager::Blocked>& a
 }
 } // namespace
 
+// Before every test (TestAppMain.cpp): no fake plug-ins left on the computer by the
+// test before, so a later test's scan sees only the real ones (0199 layer 7: the
+// Random Settings Report's three were seen by the manager's comparison with JUCE's).
+void forgetTestPlugins()
+{
+    fakeFiles().clear();
+    uninstalledFiles().clear();
+}
+
 void installTestFormats()
 {
     PluginManager::extraFormats() = [] (PluginFormats& formats) { formats.push_back (std::make_unique<FakeFormat>()); };
@@ -198,10 +207,17 @@ void installTestFormats()
     // Kalibre itself, 0199 layer 7, piece 5c): JUCE's formats in JUCE's default order.
     kal::testing::setJuceHosting ([] (const kf::plugins::Description& d, double rate, int block, kf::String& error)
     {
-        static std::unique_ptr<AudioPluginFormatManager> fm;
-        if (fm == nullptr)
+        // JUCE's LV2 format reads LV2_PATH as it's made: made again when that's changed (a
+        // test adds its plug-in's folder), the ones before kept for what they made (Build 901).
+        static std::vector<std::unique_ptr<AudioPluginFormatManager>> made;
+        static std::string madeFor;
+        const char* lv2Path = std::getenv ("LV2_PATH");
+        const std::string path = lv2Path != nullptr ? lv2Path : "";
+        if (made.empty() || path != madeFor)
         {
-            fm = std::make_unique<AudioPluginFormatManager>();
+            madeFor = path;
+            made.push_back (std::make_unique<AudioPluginFormatManager>());
+            auto& fm = made.back();
            #if JUCE_PLUGINHOST_AU && KF_MAC
             fm->addFormat (std::make_unique<AudioUnitPluginFormat>());
            #endif
@@ -214,9 +230,9 @@ void installTestFormats()
            #endif
         }
         String why;
-        auto made = fm->createPluginInstance (toJuce (d), rate, block, why);
+        auto instance = made.back()->createPluginInstance (toJuce (d), rate, block, why);
         error = own (why);
-        return made;
+        return instance;
     });
 }
 

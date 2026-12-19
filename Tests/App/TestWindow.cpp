@@ -1079,7 +1079,7 @@ TEST ("stage 6 (0199, layer 7): About Kalibre says Kalibre's licence, and its Li
    #endif
 }
 
-TEST ("window (0197, layer 2): the main window's frame is Kalibre's own view, and everything in it; only the menu bar on Windows and Linux is JUCE's, in it")
+TEST ("window (0197, layer 2): the main window's frame is Kalibre's own view, and everything in it; the menu bar on Windows and Linux too (0199 layer 7, piece 6, step 2)")
 {
     theme::LookAndFeel look;
     LookAndFeel::setDefaultLookAndFeel (&look);
@@ -1098,7 +1098,8 @@ TEST ("window (0197, layer 2): the main window's frame is Kalibre's own view, an
         for (kf::ui::View* part : { (kf::ui::View*) &view.topBar(), (kf::ui::View*) &view.transportBar(), (kf::ui::View*) &view.browserPanel() })
             CHECK (part->parent() == &view);
         CHECK_EQ (view.title(), kf::String ("Kalibre"));
-        // Every JUCE component under it is a carrier of a view of Kalibre's own, but the menu bar's.
+        // Every JUCE component under it is a carrier of a view of Kalibre's own; JUCE's menu
+        // bar is gone (0199 layer 7, piece 6, step 2), Kalibre's own drawn in its place.
         int foreign = 0, menuBars = 0;
         std::function<void (Component&)> walk = [&] (Component& comp)
         {
@@ -1111,10 +1112,11 @@ TEST ("window (0197, layer 2): the main window's frame is Kalibre's own view, an
         };
         walk (w);
         CHECK_EQ (foreign, 0);
-       #if KF_MAC
         CHECK_EQ (menuBars, 0);
+       #if KF_MAC
+        CHECK (w.get().menuBarView() == nullptr);   // the Mac's own, at the top of the screen
        #else
-        CHECK_EQ (menuBars, 1);
+        CHECK (w.get().menuBarView() != nullptr && w.get().menuBarView()->parent() == &view);
        #endif
         // Its handles still work as the musician's: a click on the shut browser's bar opens it.
         view.hideBrowser();

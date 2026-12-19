@@ -9,6 +9,28 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
 0145); those keep their names below. The decision records
 (`docs/decisions/`) say why.
 
+## 19 December 2026
+
+- On Windows, a second drive's name in the drawn Open and Save panel's
+  list of places is its own (as "D: [Temporary Storage]"), not "Hard
+  Drive": Windows was asked without the drive's backslash (Build 901).
+- The drawn Open and Save panel's "file:" label is as wide as JUCE's on
+  every system: a font given by JUCE's kind of height is turned into points
+  from the typeface's own ascent and descent, as JUCE does, not by the
+  Mac's font's 0.85 (a pixel out on Linux, Build 901).
+- CI's tests corrected (Build 901), none of them a change to Kalibre: the
+  pretend plug-ins one test made are forgotten before the next, so the
+  scan comparison sees only real ones; JUCE's side of it asks LADSPA and
+  LV2 on Linux, as Kalibre's does; the graph's kept answers are checked out
+  as recorded on Windows (its git turned their line ends into CR LF); the
+  main window's test looks for Kalibre's own menu bar, not JUCE's (gone in
+  step 2); JUCE's Windows film is given a window (it opens only on one);
+  CLAP's search counts case on Linux, as JUCE's did; JUCE's LV2 hosting in
+  the tests reads the test plug-in's folder; JUCE's X window is sent to the
+  server before it's read; the controls' panels are waited for by the
+  clock, not by rounds (42 minutes on CI's Mac, past Windows' 3-minute
+  watchdog).
+
 ## 18 December 2026
 
 - JUCE's clip for plug-ins in the rack is gone (Kalibre's own window does

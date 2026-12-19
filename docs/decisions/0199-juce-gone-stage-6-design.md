@@ -1352,6 +1352,28 @@ switch, as the window's and the audio files' do.
   step 8's text) and the toolbox's cursors (their icons are JUCE paths
   drawn by JUCE) in step 8; gfx's picture, JSFX's and `theme::deviceColours`
   in step 9.
+- Builds 899 to 901 read (19 December): all three systems build; the Mac
+  passed but one, Windows and Linux had a dozen between them. Kalibre's
+  side had two: a drive's label on Windows asked without its backslash
+  (D:\ ), and a font given by JUCE's kind of height turned into points
+  by the Mac's 0.85, where JUCE uses the typeface's own ascent and descent
+  (`kf::draw::ofHeight`), a pixel out on Linux. The rest were the tests':
+  a test's pretend plug-ins left for the next (forgotten before each test
+  now), LADSPA and LV2 missing from JUCE's side of the scan comparison,
+  the kept graph answers' line ends on Windows (`.gitattributes`), the
+  main window's test still counting JUCE's menu bar, JUCE's Windows film
+  given no window, CLAP's count on Linux (JUCE's "*.clap" counts case
+  there, as Kalibre's), JUCE's LV2 in the tests made before the test
+  plug-in's folder was on LV2_PATH, JUCE's X window not yet sent to the
+  server when read, and the controls' panels waited for by rounds (42
+  minutes on CI's Mac, over Windows' 3-minute watchdog), now by the clock.
+- Step 8 begun (19 December): `kf::draw::systemMeasurer()`, each system's
+  own (Core Text, DirectWrite, Pango), held to JUCE's shaper over 16 lines
+  in 22 fonts: on the Mac within a thousandth of a pixel in width, every
+  caret, ascent and descent. One difference kept: bold and italic in a
+  typeface with no bold italic (the Mac's Lucida Grande), where JUCE falls
+  back to the plain face and loses the bold; Kalibre's keeps it bold and
+  slanted, as it draws it (the CC lanes' marks).
 - Build 897's rerun (16 December): the Mac's buffer sizes were the same
   both ways this time (the extra lines said Kalibre reads 16 to 4096 where
   the device says 15 to 4096, as JUCE); the no-denormals test was already

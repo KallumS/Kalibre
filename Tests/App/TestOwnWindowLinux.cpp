@@ -451,6 +451,9 @@ TEST ("stage 6 (0199, layer 7, piece 6): a bare window of Kalibre's own on Linux
     struct Plain : juce::Component {} juceOne;
     juceOne.setBounds (200, 200, 320, 160);
     juceOne.addToDesktop (0);   // as the helper's window was
+    // JUCE's window is made on JUCE's own connection to the X server, its properties still
+    // waiting in it: a question asked on it (where the pointer is) sends them first.
+    juce::Desktop::getMousePosition();
     auto* d = (Display*) bare.xDisplay();
     auto property = [d] (unsigned long w, const char* name)
     {

@@ -538,6 +538,8 @@ Measurer& windowsMeasurer()
     return m;
 }
 
+Measurer& systemMeasurer() { return windowsMeasurer(); }
+
 std::vector<uint32_t> windowsPicture (int width, int height, float scale, const std::function<void (Canvas&)>& paint)
 {
     const int pw = (int) std::lround (width * scale), ph = (int) std::lround (height * scale);

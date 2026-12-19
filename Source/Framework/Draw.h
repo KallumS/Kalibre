@@ -451,6 +451,14 @@ public:
 };
 void setMeasurer (Measurer*);   // the app's; nullptr: the plain one
 Measurer& measurer();
+// The system's own: Core Text on the Mac, DirectWrite on Windows, Pango on Linux (the app's).
+Measurer& systemMeasurer();
+
+// A font by JUCE's height (its ascent and descent together: JUCE's Font (15.0f) and
+// FontOptions (15.0f)) rather than its points: the points worked out from the
+// typeface's own ascent and descent, as JUCE's getHeightToPointsFactor does (0199 layer
+// 7, piece 6, step 8: a fixed 0.85 was the Mac's font's, a pixel out on Linux's and Windows').
+Font ofHeight (float height, Font f = {});
 
 // A shape of lines (and curves already made into lines): moves start a new piece.
 struct Path
