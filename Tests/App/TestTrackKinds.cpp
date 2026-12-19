@@ -3022,7 +3022,7 @@ TEST ("x/y morph: a corner's plug-in opens in a window of its own, from its lett
     {
         // On the screen, filling the window, at its size.
         CHECK (ed->isShowing());
-        CHECK_EQ (uikf::screenArea (*ed).value_or (juce::Rectangle<int>()).getTopLeft().toString(), w->getScreenBounds().getTopLeft().toString());
+        CHECK_EQ (uikf::toJuce (uikf::screenArea (*ed).value_or (kf::draw::IntRect())).getTopLeft().toString(), w->getScreenBounds().getTopLeft().toString());
         CHECK_EQ (w->getWidth(), ed->getWidth());
         CHECK_EQ (w->getHeight(), ed->getHeight());
         // The plug-in resizing its own window: the window follows.

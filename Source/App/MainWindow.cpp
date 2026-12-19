@@ -5,7 +5,7 @@
 
 #include "OwnTypes.h"
 #include "SettingsWindow.h"
-#include "UiJuce.h"
+#include "Uikf.h"
 #include "Window.h"
 #if KF_MAC
  #include "WindowMac.h"

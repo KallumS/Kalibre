@@ -6,7 +6,7 @@
 #include "ToolProcessor.h"
 #include "EmbeddedLua.h"
 #include "Theme.h"
-#include "UiJuce.h"
+#include "Uikf.h"
 
 #include "imgui.h"
 #include "imgui_internal.h"

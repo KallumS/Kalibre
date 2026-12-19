@@ -16,7 +16,7 @@
 #include "Maths.h"
 #include "DeviceManager.h"
 #include "Theme.h"
-#include "UiJuce.h"
+#include "Uikf.h"
 
 #include <functional>
 #include <memory>
@@ -107,7 +107,7 @@ private:
     void fillMidi();
     kf::audio::DeviceType* currentKind() const;
 
-    uikf::JuceChildren parts { *this };
+    uikf::Children parts { *this };
 };
 
 } // namespace kal

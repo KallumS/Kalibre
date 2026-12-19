@@ -12,7 +12,7 @@
 #include "DeviceInstance.h"
 #include "Editors.h"
 #include "Theme.h"
-#include "UiJuce.h"
+#include "Uikf.h"
 
 namespace kal
 {
@@ -43,11 +43,11 @@ private:
     };
     std::vector<std::unique_ptr<Slot>> slots;
     kf::ui::View strip;                       // the plug-ins' windows, side by side
-    uikf::JuceChildren stripPart { strip };   // they're JUCE's (the plug-ins')
+    uikf::Children stripPart { strip };   // they're JUCE's (the plug-ins')
     theme::Viewport viewport;                 // Kalibre's own (0197 layer 4): scrolls them
     theme::HouseButton render { "Render", "Keep these settings and render the clip through its effects." };
     theme::HouseButton done { "Done", "Keep these settings and go back to the track's plug-ins." };
-    uikf::JuceChildren jucePart { *this };
+    uikf::Children jucePart { *this };
     void keepSettings();
 };
 

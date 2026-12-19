@@ -670,7 +670,7 @@ TEST ("stage 6 (0199, layer 5): the pointer in Kalibre's drawn menu is JUCE's: t
             shape.minimumWidth = 150;
             shape.itemHeight = 20;
             shape.oneColumn = true;
-            uikf::showList (numbered (200), { half.getCentreX() - 75, half.getCentreY(), 150, 20 }, shape);
+            uikf::showList (numbered (200), juce::Rectangle<int> { half.getCentreX() - 75, half.getCentreY(), 150, 20 }, shape);
             Hand hand (drawn);
             const auto middle = drawn ? toInt (DrawnMenu::frameOf (0)).getCentre() : juceWindows()[0]->getScreenBounds().getCentre();
             std::string steps = seen (drawn).substr (0, 120) + " ";

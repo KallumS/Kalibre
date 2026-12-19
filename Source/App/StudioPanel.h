@@ -11,7 +11,7 @@
 #include "Maths.h"
 #include "Controller.h"
 #include "Theme.h"
-#include "UiJuce.h"
+#include "Uikf.h"
 
 namespace kal
 {
@@ -54,7 +54,7 @@ private:
     void timerCallback() override;
     std::vector<std::pair<kf::String, kf::draw::IntRect>> headings;
     std::shared_ptr<int> alive = std::make_shared<int> (0);   // for what's called later, once it's gone
-    uikf::JuceChildren jucePart { *this };
+    uikf::Children jucePart { *this };
 };
 
 } // namespace kal

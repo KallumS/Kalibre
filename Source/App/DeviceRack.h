@@ -32,7 +32,7 @@
 #include "Maths.h"
 #include "Controller.h"
 #include "Theme.h"
-#include "UiJuce.h"
+#include "Uikf.h"
 
 namespace kal
 {

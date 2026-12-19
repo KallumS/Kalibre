@@ -1,11 +1,12 @@
 #include "Maths.h"
 #include "TransientQuestion.h"
 #include "OwnTypes.h"
-#include "UiJuce.h"
+#include "Uikf.h"
 
 #include "AudioTools.h"
 #include "Edit.h"
 #include "Theme.h"
+#include "Pen.h"
 
 namespace kal
 {
@@ -72,7 +73,7 @@ private:
     std::vector<Looked> looked;
     theme::Slider slider;
     kf::String said;
-    uikf::JuceChildren jucePart { *this };   // last: lets go of the slider first
+    uikf::Children jucePart { *this };   // last: lets go of the slider first
 
     // How many clips it makes at this sensitivity: the cuts the split itself would make.
     void count()

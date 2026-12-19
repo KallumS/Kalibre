@@ -19,7 +19,7 @@
 #include "Text.h"
 #include "Theme.h"
 #include "PluginPictures.h"
-#include "UiJuce.h"
+#include "Uikf.h"
 
 #include <optional>
 
@@ -95,7 +95,7 @@ private:
     juce::SparseSet<int> selectionNow, selectionBefore;   // Option-click adds to the one before (decision 0053)
     kf::String getNameForRow (int row) override;
     void changeListenerCallback (kf::ChangeBroadcaster*) override;   // the controller and the plug-in list
-    uikf::JuceChildren jucePart { *this };   // last: lets go of the list and buttons first
+    uikf::Children jucePart { *this };   // last: lets go of the list and buttons first
 };
 
 // The window it's shown in: closed with its close button, Command-W or Esc.

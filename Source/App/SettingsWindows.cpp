@@ -1,6 +1,7 @@
 #include "Maths.h"
 #include "SettingsWindows.h"
 #include "OwnTypes.h"
+#include "Pen.h"
 
 namespace kal
 {

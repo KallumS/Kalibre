@@ -807,7 +807,7 @@ TEST ("window: the keys are under Help and the studio in the File menu, each a w
 
 TEST ("questions: shown near the top, under the top bar, across the middle (the musician's choice: a plug-in covered Save lower down)")
 {
-    const Rectangle<int> host (0, 0, 1440, 900), top (0, 0, 1440, 80), q (0, 0, 400, 200);
+    const kf::draw::IntRect host (0, 0, 1440, 900), top (0, 0, 1440, 80), q (0, 0, 400, 200);
     const auto r = ui::questionBounds (host, top, q);
     CHECK_EQ (r.getY(), 92);
     CHECK_EQ (r.getCentreX(), 720);
@@ -1176,7 +1176,10 @@ TEST ("window (0197, layer 7): the main window is Kalibre's own: its view straig
         uikf::ask (q, [&] (int r, const kf::ui::Question&) { result = r; });
         auto* asked = uikf::askedOnScreen();
         CHECK (asked != nullptr);
-        const auto area = uikf::screenArea (view), top = uikf::screenArea (view.topBar());
+        const auto ownArea = uikf::screenArea (view), ownTop = uikf::screenArea (view.topBar());
+        std::optional<Rectangle<int>> area, top;
+        if (ownArea) area = uikf::toJuce (*ownArea);
+        if (ownTop) top = uikf::toJuce (*ownTop);
         // Its window: Kalibre's own since stage 6 (0199 layer 5), JUCE's before.
         std::optional<Rectangle<int>> askedArea;
         if (auto* w = kf::ui::Window::modal(); w != nullptr && asked != nullptr)

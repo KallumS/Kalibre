@@ -14,7 +14,7 @@
 #include "NoteOptions.h"
 #include "Patterns.h"
 #include "Theme.h"
-#include "UiJuce.h"
+#include "Uikf.h"
 
 namespace kal
 {
@@ -36,7 +36,7 @@ public:
 
 private:
     theme::Slider swing, gate;
-    uikf::JuceChildren jucePart { *this };
+    uikf::Children jucePart { *this };
     int labelWidth() const { return theme::px (44); }
     int valueWidth() const { return theme::px (40); }
     int sliderWidth() const { return theme::px (90); }
@@ -84,7 +84,7 @@ protected:
     int lit = -1;   // the step being played, or -1
     void changeListenerCallback (kf::ChangeBroadcaster*) override;
     void timerCallback() override;
-    uikf::JuceChildren jucePart { *this };
+    uikf::Children jucePart { *this };
 };
 
 // Steps: one note a step. Click to switch a step on or off, drag up or down
@@ -126,7 +126,7 @@ private:
     int lit = -1;
     void changeListenerCallback (kf::ChangeBroadcaster*) override;
     void timerCallback() override;
-    uikf::JuceChildren jucePart { *this };
+    uikf::Children jucePart { *this };
 };
 
 // Euclidean: for each drum, how many steps, how many hits spread as evenly as
@@ -167,7 +167,7 @@ private:
     std::vector<int> litSteps() const;
     void changeListenerCallback (kf::ChangeBroadcaster*) override;
     void timerCallback() override;
-    uikf::JuceChildren jucePart { *this };
+    uikf::Children jucePart { *this };
 };
 
 } // namespace kal

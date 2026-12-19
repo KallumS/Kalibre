@@ -1,10 +1,11 @@
 #include "Maths.h"
 #include "PatternEditors.h"
-#include "UiJuce.h"
+#include "Uikf.h"
 #include "OwnTypes.h"
 
 #include "Harmony.h"
 #include "Ideas.h"
+#include "Pen.h"
 
 namespace kal
 {

@@ -26,7 +26,7 @@
 #include "LibraryView.h"
 #include "AudioSetup.h"
 #include "Theme.h"
-#include "UiJuce.h"
+#include "Uikf.h"
 
 #include <juce_audio_utils/juce_audio_utils.h>
 
@@ -119,7 +119,7 @@ private:
 
     void refreshPlugins();
     void changeListenerCallback (kf::ChangeBroadcaster*) override;   // the controller, the plug-in list and the pictures
-    uikf::JuceChildren jucePart { *this };
+    uikf::Children jucePart { *this };
 };
 
 } // namespace kal

@@ -25,7 +25,10 @@ slider's value, a track's name, a question's fields).
 `Source/Framework/Window.*`, `Source/Framework/WindowMac.*`,
 `Source/Framework/WindowWin.*`, `Source/Framework/WindowLinux.*`,
 `Source/Framework/QuestionView.*` (no JUCE),
-`Source/App/UiJuce.*` (the bridge to JUCE's windows), `Source/App/MenusMac.mm`
+`Source/App/Uikf.*` (what the views ask of the system around them: menus,
+questions, file panels, controls tied to settings; no JUCE),
+`Source/App/UiJuce.*` (the bridge to JUCE's windows, the tests' and tools'
+alone since 0199 layer 7, piece 6, step 11), `Source/App/MenusMac.mm`
 (the Mac's own menus); the counting in `tools/juce_uses.py --ui`, the measures in
 `tools/Bench.cpp` (`uiTimes`) · **Tests:** `Tests/Framework/TestUi.cpp`,
 `Tests/App/TestOwnUi.cpp` · **Decision:** 0197
@@ -583,9 +586,10 @@ view says so itself, `setDrawnOnCard (true)`, and is drawn on the graphics
 card when that's quicker, carried alone or inside another view (the lower
 zone's piano roll and meters).
 A view's children are carried by children of the carrier, made as they're
-added. JUCE controls inside a Kalibre view (buttons, until layer 4 makes
-them Kalibre's) go in through a `uikf::JuceChildren jucePart { *this };`
-member, declared after them: `jucePart.add (button)` in place of
+added. The controls that were JUCE's inside a Kalibre view (until layer 4
+made them Kalibre's) go in through a `uikf::Children jucePart { *this };`
+member, declared after them (`uikf::JuceChildren`, which held JUCE's own,
+went with step 11): `jucePart.add (button)` in place of
 `addAndMakeVisible`, `jucePart.add (button, false)` in place of
 `addChildComponent`; the layout goes on calling `button.setBounds` and
 `setVisible` as before. `uikf::area (view)` gives a view's place as JUCE's
@@ -599,6 +603,17 @@ picture of its own: the tools' pencil, scissors and so on), asks for each
 refresh of the screen with `onEachFrame` (a playhead), and in a test or the
 benchmark `uikf::find<PianoRoll> (window)` finds a view, carried or not. `uikf::toKf` and `uikf::toJuce` turn keys, modifiers and the mouse
 from JUCE's into Kalibre's and back, at the edges still JUCE's.
+Since step 11 the two halves are apart: `Uikf.h` is Kalibre's (the `Event`,
+`area` and `place`, menus shown at a place, beside a view or as a list,
+questions, file panels, the attachments, `screenArea`), with no JUCE;
+`UiJuce.h` is JUCE's (the carriers, menus beside a JUCE Component, JUCE's
+questions to compare with, `ui::setHost` and `ui::present` for a JUCE main
+window). The JUCE half tells Kalibre's what it carries through
+`uikf::carriers()`, once a JUCE carrier or `theme::JuceLook` is made
+(`carryByJuce`): a carried view's place, its menus beside its carrier,
+questions asked in a JUCE window, plug-ins JUCE holds stepping aside, JUCE's
+windows told of the pointer while a drawn menu is open. In Kalibre alone
+those are empty, and Kalibre's own answer holds.
 
 A view keeps JUCE's names where it has JUCE's meaning (`getWidth`,
 `getHeight`, `setSize`, `setVisible`, `repaint`), so a view's code moves
@@ -877,6 +892,13 @@ typed 0.078 ms, JUCE's 0.102 ms. With the question window Kalibre's own
 (`uikf::toJuce` of a question) and the theme's colours for it.
 
 ## History
+
+- 19 December 2026 (0199 layer 7, piece 6, step 11): `UiJuce` split:
+  `Uikf.h` (Kalibre's half, no JUCE) and `UiJuce.h` (JUCE's, for the
+  tests and tools), told apart through `uikf::carriers()`;
+  `uikf::JuceChildren` became `uikf::Children`, `Event::mods` Kalibre's
+  `Modifiers`, the menus' places and the questions' bounds Kalibre's
+  rectangles.
 
 - 19 December 2026 (0199 layer 7, piece 6, step 11): the theme's look
   (`theme::LookAndFeel`) JUCE-free: its menu sizes, question fonts, tips

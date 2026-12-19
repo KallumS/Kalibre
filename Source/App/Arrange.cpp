@@ -1,7 +1,7 @@
 #include "Maths.h"
 #include "Arrange.h"
 #include "OwnMidi.h"
-#include "UiJuce.h"
+#include "Uikf.h"
 #include "OwnTypes.h"
 
 #include <unordered_map>
@@ -1659,7 +1659,7 @@ void Arrange::mouseDown (const kf::ui::Mouse& mouse)
         // Select's Click Adds or Takes Away: a plain click is a Command-click (decision 0092).
         const bool adds = c.arrangeTool.tool == tools::Tool::Select && c.arrangeTool.mode() == tools::selectmode::ClickAddsOrRemoves
                           && ! (e.mods.isShiftDown() || e.mods.isAltDown() || e.mods.isCommandDown());
-        c.chooseClip (clip->id, kf::ui::Modifiers (e.mods.getRawFlags() | (adds ? kf::ui::Modifiers::command : 0)));
+        c.chooseClip (clip->id, kf::ui::Modifiers (e.mods.flags | (adds ? kf::ui::Modifiers::command : 0)));
         c.focusOn (owner->id);
         if (owner->locked || clip->locked) return;
         if (! clip->isMidi() || owner->isFx())
@@ -1724,7 +1724,7 @@ void Arrange::mouseDown (const kf::ui::Mouse& mouse)
     const bool adds = e.mods.isShiftDown() || e.mods.isAltDown() || e.mods.isCommandDown();
     boxBefore = c.selectedClips;
     boxAdds = e.mods.isShiftDown() || e.mods.isCommandDown();
-    c.chooseTrack (row->track, kf::ui::Modifiers (e.mods.getRawFlags()), c.arrangeOrder());
+    c.chooseTrack (row->track, kf::ui::Modifiers (e.mods.flags), c.arrangeOrder());
     if (! adds) c.selectedClips.clear();
     if (e.mods.isPopupMenu()) { laneMenu (*row, e.getPosition()); return; }
     c.locate (c.arrangeSnap (tickAt ((float) e.x)));

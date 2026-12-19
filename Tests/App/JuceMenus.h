@@ -20,8 +20,8 @@ struct JuceMenus
     static juce::PopupMenu::Options optionsFor (const uikf::MenuPlace& place)
     {
         auto o = juce::PopupMenu::Options();
-        if (place.attached != nullptr) o = o.withTargetComponent (place.attached);
-        else if (place.area) o = o.withTargetScreenArea (*place.area);
+        if (place.attached != nullptr) o = o.withTargetComponent (static_cast<juce::Component*> (place.attached));
+        else if (place.area) o = o.withTargetScreenArea (uikf::toJuce (*place.area));
         if (place.atPointer) o = o.withMousePosition();
         if (auto* shape = place.list)
         {

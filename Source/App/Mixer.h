@@ -14,7 +14,7 @@
 
 #include "Controller.h"
 #include "Theme.h"
-#include "UiJuce.h"
+#include "Uikf.h"
 
 namespace kal
 {
@@ -39,7 +39,7 @@ private:
     std::vector<float> history;   // short-term, once a tick
     double m = -100, s = -100, i = -100, lra = 0, tp = -100, corr = 0;
     float heldPeak = -100;
-    uikf::JuceChildren jucePart { *this };
+    uikf::Children jucePart { *this };
 };
 
 class Mixer : public kf::ui::View, private kf::ChangeListener, private kf::Timer
@@ -71,7 +71,7 @@ private:
     void choose (Id, kf::ui::Modifiers);
     void changeListenerCallback (kf::ChangeBroadcaster*) override;
     void timerCallback() override;
-    uikf::JuceChildren jucePart { *this };
+    uikf::Children jucePart { *this };
 };
 
 } // namespace kal

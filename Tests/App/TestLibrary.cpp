@@ -610,6 +610,7 @@ TEST ("sounds: a sample put on the timeline split at transients is a clip for ea
 }
 
 #include "TransientQuestion.h"
+#include "UiJuce.h"   // the tests' JUCE half (0199 layer 7, piece 6, step 11)
 
 TEST ("split at transients: a Sensitivity, said with how many clips it makes as it moves: higher finds the quiet hits too; the choice is kept (0130)")
 {

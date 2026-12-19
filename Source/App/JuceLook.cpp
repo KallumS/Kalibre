@@ -45,6 +45,7 @@ JuceLook::JuceLook()
 {
     useThemeColours();
     setPaletteWatcher (&paletteChanged);
+    uikf::carryByJuce();   // what JUCE carries told to Kalibre's own half (UiJuce.h)
     // The text box copies through the system's clipboard (JUCE's, until piece 7).
     struct SystemClip : kf::ui::Clipboard
     {

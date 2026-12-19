@@ -1,25 +1,16 @@
 // kf::ui carried by JUCE (stage 5b, layer 2, decision 0197): JUCE's keys and
 // mouse turned into Kalibre's, and JuceView, the JUCE Component that puts a
-// kf::ui::View on screen while the windows are JUCE's (layer 6 replaces it).
-// docs/framework/ui.md.
+// kf::ui::View on screen in a JUCE window. Since 0199 layer 7, piece 6, step 11
+// the tests' and tools' JUCE half alone (JUCE's windows, its menus beside a JUCE
+// Component, JUCE's questions to compare with), until piece 8; Kalibre's own half,
+// which the app's views use, is Uikf.h. docs/framework/ui.md.
 
 #pragma once
 #include "BuiltFor.h"   // KF_MAC, KF_WINDOWS, KF_LINUX (0199 layer 7)
 
-#include "Maths.h"
-#include "QuestionView.h"
+#include "Uikf.h"
 #include "DrawJuce.h"
-#include "FilePanel.h"
-#include "FileBrowser.h"
-#include "OwnFilePanels.h"
-#include "Menu.h"
-#include "Question.h"
-#include "Ui.h"
 
-#include "Controls.h"
-#include "ParameterAttachment.h"
-
-#include <juce_gui_basics/juce_gui_basics.h>
 #include <juce_gui_basics/juce_gui_basics.h>
 
 #include <memory>
@@ -82,72 +73,7 @@ private:
     void componentBeingDeleted (juce::Component&) override { forgotten = true; hostedIn = nullptr; }
 };
 
-// A Kalibre view's JUCE children (its buttons and lists until layer 4), each
-// in a Foreign. Placed and shown by their own setBounds and setVisible, as
-// before: `JuceChildren jucePart { *this }; jucePart.add (button);` in place of
-// addAndMakeVisible (button), jucePart.add (list, false) of addChildComponent.
-// Declared after the components it holds (it goes first).
-class JuceChildren
-{
-public:
-    explicit JuceChildren (kf::ui::View& owner) : owner (owner) {}
-    ~JuceChildren() { for (auto& f : held) owner.remove (*f); }
-    // A view of Kalibre's own (its controls, as they move): a child of the owner.
-    void add (kf::ui::View& v, bool visible = true)
-    {
-        v.setVisible (visible);
-        owner.add (v);
-    }
-    void remove (kf::ui::View& v) { owner.remove (v); }
-    void add (juce::Component& c, bool visible = true)
-    {
-        c.setVisible (visible);
-        held.push_back (std::make_unique<Foreign> (c));
-        held.back()->setVisible (visible);
-        owner.add (*held.back());
-    }
-    void remove (juce::Component& c)
-    {
-        for (auto it = held.begin(); it != held.end(); ++it)
-            if (&(*it)->component == &c) { owner.remove (**it); held.erase (it); return; }
-    }
-
-private:
-    kf::ui::View& owner;
-    std::vector<std::unique_ptr<Foreign>> held;
-};
-
-// JUCE's MouseEvent's names over Kalibre's Mouse, so a view's mouse code (the
-// piano roll's rules are the musician's, 0009) moves across unchanged:
-// `void mouseDown (const kf::ui::Mouse& m) override { const uikf::Event e (m); ... }`.
-// Whole-pixel x and y as JUCE rounds them.
-struct Event
-{
-    explicit Event (const kf::ui::Mouse&);
-    const kf::ui::Mouse& mouse;
-    kf::draw::Point position, mouseDownPosition;
-    int x = 0, y = 0;
-    juce::ModifierKeys mods;
-    float pressure = 0;
-    kf::draw::IntPoint getPosition() const { return { x, y }; }
-    kf::draw::IntPoint getMouseDownPosition() const { return mouseDownPosition.roundToInt(); }
-    int getMouseDownX() const { return getMouseDownPosition().x; }
-    int getMouseDownY() const { return getMouseDownPosition().y; }
-    kf::draw::IntPoint getOffsetFromDragStart() const { return getPosition() - getMouseDownPosition(); }
-    int getDistanceFromDragStart() const { return kf::roundToInt (position.getDistanceFrom (mouseDownPosition)); }
-    int getDistanceFromDragStartX() const { return getOffsetFromDragStart().x; }
-    int getDistanceFromDragStartY() const { return getOffsetFromDragStart().y; }
-    kf::draw::IntPoint getScreenPosition() const { return mouse.screenPosition.roundToInt(); }
-    int getNumberOfClicks() const { return mouse.clicks; }
-    bool mouseWasDraggedSinceMouseDown() const { return mouse.movedSinceDown; }
-};
-
-// Where a view is in whole numbers (its own place, from 0, 0), for a view's
-// layout code: Kalibre's own rectangle, with JUCE's Rectangle's calls (0199, layer 5).
-inline kf::draw::IntRect area (const kf::ui::View& v) { return { 0, 0, v.getWidth(), v.getHeight() }; }
-// Its place in its parent, the same way; and set from one (or from JUCE's, where a JUCE part says where).
-inline kf::draw::IntRect boundsOf (const kf::ui::View& v) { return v.bounds().getSmallestIntegerContainer(); }
-inline void place (kf::ui::View& v, kf::draw::IntRect r) { v.setBounds (r.toFloat()); }
+// A view placed from JUCE's rectangle (where a JUCE part says where).
 inline void place (kf::ui::View& v, juce::Rectangle<int> r) { v.setBounds (toKf (r)); }
 
 // A kf::ui::View on screen in a JUCE Component, and its children each in one of
@@ -308,176 +234,41 @@ public:
     V* operator->() { return &get(); }
     const V* operator->() const { return &get(); }
 };
-// Menus (layer 3): a kf::ui::Menu shown, on the Mac as its own menu (NSMenu),
-// elsewhere drawn by Kalibre (kf::ui::DrawnMenu, 0199 layer 5); JUCE's way back
-// (KALIBRE_JUCE_MENUS=on) went in 0199's layer 7, piece 6. `answer` is told the
-// chosen item's id, 0 for none, after its action; either may be left out.
-using Answer = std::function<void (int)>;
+// Menus (Uikf.h) shown beside a JUCE Component, or at a place in JUCE's rectangle.
 juce::PopupMenu toJuce (const kf::ui::Menu&);   // the tests' JUCE half, until 0199's piece 8
-void show (const kf::ui::Menu&, Answer = {});                                // at the pointer
 void show (const kf::ui::Menu&, juce::Component* beside, Answer = {});       // beside it (at the pointer if none)
-void show (const kf::ui::Menu&, const kf::ui::View* beside, Answer = {});    // beside a view on screen
-void showAt (const kf::ui::Menu&, juce::Rectangle<int> screenArea, Answer = {});
-inline void showAt (const kf::ui::Menu& m, kf::draw::IntRect screenArea, Answer a = {}) { showAt (m, toJuce (screenArea), std::move (a)); }
 void showAtPointer (const kf::ui::Menu&, juce::Component* over, Answer = {}); // at the pointer, in this one's look
-// A list's menu (a combo box's), at its place on the screen: as wide as it, the
-// chosen one shown (on the Mac as its own pop-up button's).
-void showList (const kf::ui::Menu&, juce::Rectangle<int> screenArea, const kf::ui::MenuShape&, Answer = {});
-// Kalibre's own menus, always (0199 layer 7): on the Mac its own, on Windows and Linux drawn
-// by Kalibre (kf::ui::DrawnMenu, 0199 layer 5), and on the Mac drawn too with
-// KALIBRE_DRAWN_MENUS=on (the tests).
-bool ownMenus();
-bool drawnMenus();
-// Where a menu was asked for, as JUCE's PopupMenu::Options said it.
-struct MenuPlace
-{
-    std::optional<juce::Rectangle<int>> area;   // on the screen; none: at the pointer
-    juce::Component* attached = nullptr;          // what it's for (JUCE's target component)
-    const kf::ui::MenuShape* list = nullptr;      // a list's (a combo box's)
-    bool atPointer = false;                       // at the pointer, over `attached`
-};
-// The test program's other menus (JUCE's PopupMenu, to compare with until 0199's
-// piece 8, Tests/App/JuceMenus.h): shown in place of Kalibre's own while `show` is
-// set; never set in Kalibre.
-struct OtherMenus
-{
-    std::function<void (const kf::ui::Menu&, const MenuPlace&, Answer)> show;
-    std::function<bool()> open;      // one of them open now
-    std::function<void()> dismiss;   // every one open let go of
-};
-OtherMenus& otherMenusForTests();
-// The test program: the Mac's own menus held open, not put on the screen (an NSMenu
-// holds the program until a person answers it). The one held is answered 0 when
-// another opens or it's let go of, as JUCE's open menu is.
-void holdMenusForTests (bool);
-const kf::ui::Menu* heldMenu();     // the one held open now, if one is
-void chooseInHeldMenu (int id);     // its item chosen: the action, then the answer
-bool menuOpen();                    // Kalibre's drawn one, one of Kalibre's own held, or a test's other one
-void dismissMenus();                // every menu open let go of, answering 0
+inline void showAt (const kf::ui::Menu& m, juce::Rectangle<int> screenArea, Answer a = {}) { showAt (m, toKfInt (screenArea), std::move (a)); }
+inline void showList (const kf::ui::Menu& m, juce::Rectangle<int> screenArea, const kf::ui::MenuShape& s, Answer a = {}) { showList (m, toKfInt (screenArea), s, std::move (a)); }
 
-// Questions (0197, layer 3): Kalibre's own, asked inside the main window
-// (ui::present), in a window of Kalibre's own since layer 6 (kf::ui::QuestionView,
-// laid out as JUCE's AlertWindow was). The answer is the button's number and the
-// question as it was left: what was typed, chosen and ticked.
-using Answered = std::function<void (int, const kf::ui::Question&)>;
-void ask (const kf::ui::Question&, Answered = {});
 // JUCE's window for the same question, not shown (the parity tests); it owns what it holds.
 std::unique_ptr<juce::AlertWindow> toJuce (const kf::ui::Question&);
 // The question asked over this window now, Kalibre's own (0197 layer 6), or none.
 kf::ui::QuestionView* askedIn (juce::Component& host);
-// The question asked now over a window of Kalibre's own (a small window of its own, layer 7), or none.
-kf::ui::QuestionView* askedOnScreen();
 
-// File panels (layer 3): the system's own Open and Save panels, asked for
-// Kalibre's FilePanel. Kept by what asks (a member, as JUCE's FileChooser
-// was): when it goes, so does a panel still open, unanswered.
-class FilePanels
-{
-public:
-    using Answer = std::function<void (const kf::ui::FilePanel::Chosen&)>;
-    FilePanels();
-    ~FilePanels();
-    void open (const kf::ui::FilePanel&, Answer);
-    // JUCE's FileChooser's flags for a panel (kf::ui::FileBrowser's, the same numbers),
-    // which the system's own panels are set from as JUCE set them.
-    static int flagsFor (const kf::ui::FilePanel&);
-private:
-    std::function<void()> closeOwn;   // the one open, while one is: closes it unanswered
-};
-// The system's own panels, made by Kalibre (0199 layer 5: OwnFilePanelsMac.mm,
-// OwnFilePanelsWin.cpp, OwnFilePanelsLinux.cpp); on Linux with neither kdialog
-// nor zenity, Kalibre's drawn one (kf::ui::FileBrowser, as JUCE drew its own
-// then). Never JUCE's FileChooser (KALIBRE_JUCE_FILE_PANELS gone, layer 7).
-// Kalibre's drawn panel, shown in a window of its own taking all the input until
-// it's answered (any system: Linux uses it, the tests show it everywhere); what
-// closes it unanswered. The one open now, if one is.
-std::function<void()> showDrawnFilePanel (const kf::ui::FilePanel&, FilePanels::Answer);
-kf::ui::FileChooserBox* drawnFilePanel();
-// While one is open Kalibre's own windows wait, as with JUCE's (its modal
-// component): a press there brings the panel forward. systemFilePanelOpen: one
-// of the system's (or held in the tests), not Kalibre's drawn one, which holds
-// the windows back itself (kf::ui::Window::addModal).
-bool filePanelOpen();
-bool systemFilePanelOpen();
-// The test program: the Mac's own panels held open, not put on the screen.
-void holdFilePanelsForTests (bool);
-const kf::ui::FilePanel* heldFilePanel();
-void answerHeldFilePanel (const kf::ui::FilePanel::Chosen&);
-#if KF_MAC
-std::vector<kf::String> describeMacPanel (const kf::ui::FilePanel&);   // how the panel's set, a line each (tests)
-bool macPanelEnables (const kf::ui::FilePanel&, const kf::File&);        // whether it lets this be chosen (tests)
-void showMacPanel (const kf::ui::FilePanel&, std::function<void (const kf::ui::FilePanel::Chosen&)>);
-void frontMacPanel();
-#endif
-#if KF_MAC
-std::vector<kf::String> describeMacMenu (const kf::ui::Menu&);   // the NSMenu made for it, as Menu::describe writes it (tests)
-void showMacMenu (const kf::ui::Menu&, std::optional<juce::Rectangle<int>> screenArea, Answer);
-// A combo box's list, as the Mac's pop-up button's (0199 layer 5): `box` on the screen, in JUCE's points.
-void showMacList (const kf::ui::Menu&, juce::Rectangle<int> box, const kf::ui::MenuShape&, Answer);
-kf::draw::Rect openMacMenuFrame();   // tests: the open menu's place on the screen, in JUCE's points
-int openMacMenuHighlighted();        // tests: the item under the keys, or -1
-// Tests: as soon as a Mac menu is open, `pick` says which item's id to choose (0: none), and it's let go;
-// if the menus are dismissed first, `pick` is dropped, not kept for the next one.
-void answerMacMenuWhenOpen (std::function<int()> pick);
-void dismissMacMenus();   // the open one let go, and a list asked for (and a test's answer waiting) not opened
-bool macMenusOn();        // the Mac's own menus are Kalibre's (always, but with KALIBRE_DRAWN_MENUS=on)
-// Tests: after ms, chooses the open Mac menu's item at index (-1 lets go of it).
-void chooseInMacMenu (int index, int ms);
-// Tests and KalibreBench: as soon as a Mac menu is open on screen, `opened` is
-// called and the menu let go of (a Mac menu waits for a click; with none, for ever).
-void closeMacMenuWhenOpen (std::function<void()> opened);
+// Kalibre's own half told what JUCE carries (Uikf.h's carriers()): done once, by
+// the first JUCE carrier made and by theme::JuceLook.
+void carryByJuce();
+} // namespace kal::uikf
 
-// The menu bar, the Mac's own (0199 layer 2): Kalibre's menus, each made
-// as it opens, and the app's own menu (Kalibre's items, then Hide, Quit...).
-struct MacMenuBar
+namespace kal::ui
 {
-    std::function<std::vector<kf::String>()> names;
-    std::function<kf::ui::Menu (int)> menu;
-    kf::ui::Menu app;
-};
-void setMacMenuBar (const MacMenuBar*);   // nullptr: the app's own menu alone
-std::vector<kf::String> describeMacMenuBar();   // tests: "File > New (⌘N)", each menu as when it opens
-bool chooseInMacMenuBar (const kf::String& menu, const kf::String& item);   // tests
-kf::String macAppName();   // the app menu's title
-#endif
+// Questions in a JUCE window (the tests' JUCE main window, MainComponent): it
+// registers itself as the host; questions are shown in it near the top, just
+// under this (the top bar), across the middle; plug-ins' windows step aside
+// meanwhile, in the rack and their own (ui::pluginsAside).
+void setHost (juce::Component*);
+juce::Component* host();
+void present (juce::Component*, juce::ModalComponentManager::Callback*, bool deleteWhenDismissed);
+void setQuestionsBelow (juce::Component*);
+} // namespace kal::ui
 
-// Controls (layer 4): a device's on/off setting tied to Kalibre's own button,
-// as JUCE's ButtonParameterAttachment ties it to JUCE's: the button follows
-// the setting, and a click sets it, one gesture. The device's own parameter
-// (0199 layer 7, piece 5c), through Kalibre's own attachment.
-class ButtonAttachment
+namespace kal::uikf
 {
-public:
-    ButtonAttachment (kf::audio::RangedParameter&, kf::ui::Button&);
-    ~ButtonAttachment();
-    void sendInitialUpdate();
-private:
-    kf::ui::Button& button;
-    kf::audio::ParameterAttachment attachment;
-    bool ignoring = false;
-};
-
-// A device's setting tied to one of Kalibre's own sliders, as JUCE's
-// SliderParameterAttachment: its range, its words, its default on a
-// double-click, a drag one gesture.
-class SliderAttachment
-{
-public:
-    SliderAttachment (kf::audio::RangedParameter&, kf::ui::Slider&);
-    ~SliderAttachment();
-    void sendInitialUpdate();
-private:
-    kf::ui::Slider& slider;
-    kf::audio::ParameterAttachment attachment;
-    bool ignoring = false;
-};
 
 // The JUCE Component on screen for a view (its carrier), for what still needs
 // one: a menu shown beside it, a call-out. nullptr if it isn't on screen.
 juce::Component* componentOf (const kf::ui::View&);
-// Where a view is on the screen, whatever carries it (JUCE's Component or a
-// window of Kalibre's own, 0197 layer 7); none if it isn't on the screen.
-std::optional<juce::Rectangle<int>> screenArea (const kf::ui::View&);
 
 // The view a JUCE Component carries, if it's one of this kind (tests: Kalibre's
 // own button among a window's children, where JUCE's Button was).

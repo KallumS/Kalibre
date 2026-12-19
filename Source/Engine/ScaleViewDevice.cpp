@@ -7,7 +7,7 @@
 #include "DevicePanel.h"
 #include "DeviceInstance.h"
 #include "ScaleViewPanel.h"
-#include "UiJuce.h"
+#include "Uikf.h"
 #include "XmlElement.h"
 
 #include <cctype>

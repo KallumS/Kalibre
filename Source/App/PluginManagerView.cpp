@@ -1,7 +1,8 @@
 #include "Maths.h"
 #include "PluginManagerView.h"
-#include "UiJuce.h"
+#include "Uikf.h"
 #include "OwnTypes.h"
+#include "Pen.h"
 #include <set>
 
 namespace kal

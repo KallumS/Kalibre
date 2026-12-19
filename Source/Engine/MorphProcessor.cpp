@@ -30,7 +30,7 @@
 #include "Morph.h"
 #include "PluginManager.h"
 #include "Theme.h"
-#include "UiJuce.h"
+#include "Uikf.h"
 
 namespace kal
 {

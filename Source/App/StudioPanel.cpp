@@ -5,6 +5,7 @@
 
 #include "NetworkMidi.h"
 #include "McpServer.h"
+#include "Pen.h"
 
 namespace kal
 {

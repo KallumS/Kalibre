@@ -16,7 +16,7 @@
 #include "Messages.h"
 #include "Controller.h"
 #include "Theme.h"
-#include "UiJuce.h"
+#include "Uikf.h"
 
 namespace kal
 {
@@ -74,7 +74,7 @@ private:
     std::pair<int, int> range() const;
     void run (const kf::String& label, std::function<void (kf::audio::Buffer<float>&, int, int)>);
     void changeListenerCallback (kf::ChangeBroadcaster*) override;
-    uikf::JuceChildren jucePart { *this };
+    uikf::Children jucePart { *this };
 };
 
 } // namespace kal

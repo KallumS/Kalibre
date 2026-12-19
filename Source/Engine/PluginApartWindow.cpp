@@ -11,7 +11,7 @@
 #include "PluginApart.h"
 #include "SwipeWatch.h"
 #include "PluginPictures.h"
-#include "UiJuce.h"
+#include "Uikf.h"
 #if KF_MAC
  #include "WindowMac.h"
 #elif KF_WINDOWS

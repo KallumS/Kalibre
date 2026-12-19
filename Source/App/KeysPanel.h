@@ -6,7 +6,7 @@
 
 #pragma once
 
-#include "UiJuce.h"
+#include "Uikf.h"
 
 #include "Controller.h"
 #include "Keys.h"
@@ -31,7 +31,7 @@ private:
     theme::HouseButton resetOne { "Default Key", "Give the chosen command its usual key back." };
     theme::HouseButton resetAll { "All Defaults", "Every command back to its usual key." };
     int capturing = -1;
-    uikf::JuceChildren jucePart { *this };
+    uikf::Children jucePart { *this };
 
     int getNumRows() override { return (int) keys.all().size(); }
     void paintListBoxItem (int row, Pen&, int w, int h, bool selected) override;

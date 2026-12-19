@@ -1,5 +1,6 @@
 #include "LibraryFolders.h"
 #include "OwnTypes.h"
+#include "Pen.h"
 
 namespace kal
 {

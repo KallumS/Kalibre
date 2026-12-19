@@ -4,7 +4,7 @@
 #include "BuiltFor.h"   // KF_MAC, KF_WINDOWS, KF_LINUX (0199 layer 7)
 #include "Maths.h"
 #include "DeviceRack.h"
-#include "UiJuce.h"
+#include "Uikf.h"
 #include "AudioFiles.h"
 #include "OwnTypes.h"
 #include "PluginMenu.h"
@@ -591,7 +591,7 @@ public:
     CameraButton camera;
     EyeButton windowOff;
     theme::HouseButton match { "Match", "Match Loudness: keep what comes out as loud as what goes in, by short-term loudness (LUFS-S, K-weighted).", true };
-    uikf::JuceChildren jucePart { *this };
+    uikf::Children jucePart { *this };
     DeviceRack& rack;
     kf::ui::View clip;   // the part of the panel the device's window shows in; the window in it, shrunk
     editors::Owned editor;
@@ -1053,7 +1053,7 @@ public:
     theme::HouseButton remove { ui::u8 ("\xc3\x97"), "Remove this modulator." };
     uikf::FilePanels chooser;
     Project before;
-    uikf::JuceChildren jucePart { *this };
+    uikf::Children jucePart { *this };
 };
 
 //==============================================================================

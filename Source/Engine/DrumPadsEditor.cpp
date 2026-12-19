@@ -10,7 +10,7 @@
 #include "PluginManager.h"
 #include "PluginMenu.h"
 #include "Theme.h"
-#include "UiJuce.h"
+#include "Uikf.h"
 #include "OwnTypes.h"
 
 namespace kal
@@ -72,7 +72,7 @@ public:
     theme::HouseButton solo { "S", "Solo this pad: only soloed pads are heard.", true };
     int lit = 0;          // frames left of its light after a hit
     bool dropping = false;
-    uikf::JuceChildren controls { *this };   // last: lets go of M and S first
+    uikf::Children controls { *this };   // last: lets go of M and S first
 };
 
 // All 128 pads, a row of four to a line, the highest at the top: those with a

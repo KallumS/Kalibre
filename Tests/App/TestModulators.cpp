@@ -12,6 +12,7 @@
 #include "JuceLook.h"
 #include "BuiltinInstruments.h"
 #include "Modulation.h"
+#include "UiJuce.h"   // the tests' JUCE half (0199 layer 7, piece 6, step 11)
 
 using namespace kal;
 using namespace juce;

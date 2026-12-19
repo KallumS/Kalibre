@@ -5,6 +5,7 @@
 
 #include "Articulations.h"
 #include "Browse.h"
+#include "Pen.h"
 
 #include <map>
 

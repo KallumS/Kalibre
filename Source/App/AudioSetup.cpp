@@ -2,6 +2,7 @@
 #include "AudioSetup.h"
 #include "OwnMidi.h"
 #include "BluetoothMidi.h"
+#include "Pen.h"
 
 #include <cwctype>
 #include <cmath>

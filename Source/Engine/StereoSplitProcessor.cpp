@@ -7,8 +7,9 @@
 #include "Dsp.h"
 
 #include "Theme.h"
-#include "UiJuce.h"
+#include "Uikf.h"
 #include "Messages.h"
+#include "Pen.h"
 
 
 namespace kal

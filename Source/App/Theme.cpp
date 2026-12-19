@@ -6,7 +6,7 @@
 #include <unordered_map>
 #include "OwnTypes.h"
 #include "DrawJuce.h"
-#include "UiJuce.h"
+#include "Uikf.h"
 #include "PluginWindow.h"
 #include "Editors.h"
 #include "Window.h"
@@ -1044,18 +1044,13 @@ Colour pitchColour (int pitch)
 
 namespace kal::ui
 {
-static juce::Component::SafePointer<juce::Component> hostComponent, aboveQuestions;
-
-void setHost (juce::Component* c) { hostComponent = c; }
-juce::Component* host() { return hostComponent.getComponent(); }
-void setQuestionsBelow (juce::Component* c) { aboveQuestions = c; }
-
 static kf::ui::View* hostOwn = nullptr;
 static kf::ui::View* aboveOwn = nullptr;
 void setHostView (kf::ui::View* host, kf::ui::View* below) { hostOwn = host; aboveOwn = below; }
 kf::ui::View* hostView() { return hostOwn; }
+kf::ui::View* questionsBelowView() { return aboveOwn; }
 
-juce::Rectangle<int> questionBounds (juce::Rectangle<int> host, juce::Rectangle<int> above, juce::Rectangle<int> question)
+kf::draw::IntRect questionBounds (kf::draw::IntRect host, kf::draw::IntRect above, kf::draw::IntRect question)
 {
     // Near the top, across the middle (the musician's choice: a plug-in's window
     // lower down covered the Save question): just under the top bar.
@@ -1070,10 +1065,11 @@ namespace
 // Plug-ins' windows step aside while a question is asked: on the Mac each is a
 // native view, drawn over anything Kalibre draws, so it could cover the
 // question ("Save the changes?" when quitting) with no way to bring it forward.
-struct PluginsAside : public juce::ModalComponentManager::Callback
+// What JUCE holds (its windows, the tests' JUCE main window) steps aside through
+// the JUCE half (uikf::carriers().pluginsAside, JuceLook.cpp).
+struct PluginsAside
 {
-    std::unique_ptr<juce::ModalComponentManager::Callback> inner;
-    std::vector<juce::Component::SafePointer<juce::Component>> hidden;
+    std::function<void()> juceBack;
     std::vector<PluginWindow*> hiddenWindows;   // Kalibre's own (0197 layer 7): shown again if they're still there
     // Devices' windows in the rack's views (0199 layer 7, piece 6): shown again if they're still there.
     struct HiddenViews : kf::ui::View::Watcher
@@ -1090,42 +1086,15 @@ struct PluginsAside : public juce::ModalComponentManager::Callback
         }
     } hiddenViews;
 
-    void hideIn (juce::Component& c)
-    {
-        for (auto* child : c.getChildren())
-        {
-            if (! child->isVisible()) continue;
-            // A plug-in's window, or what shows one in the rack (decision 0058:
-            // on the Mac that holds it in a native view of its own, outside this tree).
-            if (editors::isDeviceWindow (child))
-            {
-                child->setVisible (false);
-                hidden.emplace_back (child);
-            }
-            else hideIn (*child);
-        }
-    }
-
-    // The same in Kalibre's own window (0197 layer 7): JUCE's parts are held by
-    // uikf::Foreign views, each on the screen in a native view of its own.
+    // In Kalibre's own window (0197 layer 7): a device's window in the rack, its
+    // plug-in's own view in it, cut by the rack (0058).
     void hideIn (kf::ui::View& v)
     {
         for (auto* child : v.children())
         {
             if (! child->isVisible()) continue;
-            // A device's window in the rack: its plug-in's own view is in it, cut by the rack (0058).
             if (dynamic_cast<DevicePanel*> (child) != nullptr) { hiddenViews.add (*child); continue; }
-            if (auto* f = dynamic_cast<uikf::Foreign*> (child))
-            {
-                hideIn (f->component);
-                auto* c = &f->component;
-                if (c->isVisible() && (editors::isDeviceWindow (c)))
-                {
-                    c->setVisible (false);
-                    hidden.emplace_back (c);
-                }
-            }
-            else hideIn (*child);
+            hideIn (*child);
         }
     }
 
@@ -1133,15 +1102,6 @@ struct PluginsAside : public juce::ModalComponentManager::Callback
     // front of Kalibre's window, wherever on the screen the question is.
     void hideOwnWindows()
     {
-        auto& desktop = juce::Desktop::getInstance();
-        for (int i = 0; i < desktop.getNumComponents(); ++i)
-            if (auto* w = dynamic_cast<juce::DocumentWindow*> (desktop.getComponent (i)))
-                if (w->isVisible() && editors::isDeviceWindow (w->getContentComponent()))
-                {
-                    w->setVisible (false);
-                    hidden.emplace_back (w);
-                }
-        // Windows of Kalibre's own holding a plug-in (0197 layer 7), and JUCE's with KALIBRE_JUCE_WINDOWS=on.
         for (auto* w : PluginWindow::all())
             if (w->isVisible())
             {
@@ -1150,80 +1110,39 @@ struct PluginsAside : public juce::ModalComponentManager::Callback
             }
     }
 
-    void modalStateFinished (int result) override
+    void showAgain()
     {
-        for (auto& h : hidden) if (h) h->setVisible (true);
+        if (auto back = std::exchange (juceBack, nullptr)) back();
         hiddenViews.showAgain();
         const auto& still = PluginWindow::all();
         for (auto* w : hiddenWindows)
             if (std::find (still.begin(), still.end(), w) != still.end()) w->setVisible (true);
-        if (inner) inner->modalStateFinished (result);
+        hiddenWindows.clear();
     }
 };
+
+bool juceHostsQuestions() { auto& h = uikf::carriers().hostsQuestions; return h && h(); }
 } // namespace
 
-std::optional<juce::Rectangle<int>> ownQuestionPlace (juce::Rectangle<int> size)
+std::optional<kf::draw::IntRect> ownQuestionPlace (int width, int height)
 {
-    if (host() != nullptr) return std::nullopt;
+    if (juceHostsQuestions()) return std::nullopt;
     auto* hv = hostView();
     if (hv == nullptr) return std::nullopt;
     const auto area = uikf::screenArea (*hv);
     if (! area) return std::nullopt;
-    std::optional<juce::Rectangle<int>> above;
+    std::optional<kf::draw::IntRect> above;
     if (aboveOwn != nullptr && aboveOwn->isShowing()) above = uikf::screenArea (*aboveOwn);
-    return questionBounds (*area, above.value_or (juce::Rectangle<int>()), size);
+    return questionBounds (*area, above.value_or (kf::draw::IntRect()), { 0, 0, width, height });
 }
 
 std::function<void()> pluginsAside()
 {
     auto aside = std::make_shared<PluginsAside>();
-    if (auto* h = host()) aside->hideIn (*h);
-    else if (auto* hv = hostView()) aside->hideIn (*hv);
+    const bool juceHost = juceHostsQuestions();
+    if (auto& juce = uikf::carriers().pluginsAside) aside->juceBack = juce (juceHost ? nullptr : hostView());
+    if (auto* hv = hostView(); hv != nullptr && ! juceHost) aside->hideIn (*hv);
     aside->hideOwnWindows();
-    return [aside] { aside->modalStateFinished (0); };
-}
-
-void present (juce::Component* w, juce::ModalComponentManager::Callback* cb, bool deleteWhenDismissed)
-{
-    auto aside = std::make_unique<PluginsAside>();
-    aside->inner.reset (cb);
-    if (auto* h = host())
-    {
-        aside->hideIn (*h);
-        aside->hideOwnWindows();
-        h->addAndMakeVisible (w);
-        w->setAlwaysOnTop (true);
-        auto* a = aboveQuestions.getComponent();
-        const auto above = a != nullptr && a->isVisible() && h->isParentOf (a) ? h->getLocalArea (a, a->getLocalBounds()) : juce::Rectangle<int>();
-        w->setBounds (questionBounds (h->getLocalBounds(), above, w->getBounds()));
-    }
-    else if (auto* hv = hostView())
-    {
-        // Over Kalibre's own main window: a small window of its own, placed as it
-        // would be inside it; the window waits meanwhile (kf::ui::Window's gate).
-        aside->hideIn (*hv);
-        aside->hideOwnWindows();
-        if (const auto area = uikf::screenArea (*hv))
-        {
-            std::optional<juce::Rectangle<int>> above;
-            if (aboveOwn != nullptr && aboveOwn->isShowing()) above = uikf::screenArea (*aboveOwn);
-            w->setBounds (questionBounds (*area, above.value_or (juce::Rectangle<int>()), w->getBounds()));
-        }
-        w->setAlwaysOnTop (true);
-        w->addToDesktop (juce::ComponentPeer::windowHasDropShadow);
-        w->setVisible (true);
-        w->toFront (true);
-    }
-    w->enterModalState (true, aside.release(), deleteWhenDismissed);
-    // A field to type in is ready, its text chosen, so typing replaces it:
-    // otherwise the keys went to the window's shortcuts (the UAT typed a
-    // section's name, and R started recording, decision 0133).
-    for (auto* child : w->getChildren())
-        if (auto* field = dynamic_cast<juce::TextEditor*> (child); field != nullptr && field->isVisible())
-        {
-            field->grabKeyboardFocus();
-            field->selectAll();
-            break;
-        }
+    return [aside] { aside->showAgain(); };
 }
 } // namespace kal::ui

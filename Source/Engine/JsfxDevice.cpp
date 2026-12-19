@@ -10,11 +10,12 @@
 #include "Tree.h"
 #include "Folders.h"
 #include "Theme.h"
-#include "UiJuce.h"
+#include "Uikf.h"
 
 #include "EmbeddedLua.h"
 #include "JsfxView.h"
 #include "ysfx.h"
+#include "Pen.h"
 
 #include <array>
 #include <atomic>
@@ -630,7 +631,7 @@ private:
         }
     }
     void timerCallback() override { pull(); }
-    uikf::JuceChildren jucePart { *this };   // last: lets go of its JUCE controls first
+    uikf::Children jucePart { *this };   // last: lets go of its JUCE controls first
 };
 
 class JsfxEditor : public DevicePanel, public kf::ui::DropTarget

@@ -1527,6 +1527,23 @@ switch, as the window's and the audio files' do.
   JUCE's clipboard, keys held, modal gate and menus; the palette's change
   tells it through `setPaletteWatcher`. Everything that made the old look
   (the app, the tools, 30 test files) makes a `JuceLook` (an API move).
+- Step 11, `UiJuce` split (19 December): what the views ask of the system
+  around them is `Source/App/Uikf.*`, Kalibre's half with no JUCE (the
+  `Event`, now with Kalibre's `Modifiers`; a view's place; menus shown at a
+  place, beside a view or as a list, the drawn menu's system; questions in
+  a window of Kalibre's own; file panels; the controls' attachments;
+  `screenArea`). `UiJuce.*` is JUCE's half, for the tests and tools: the
+  carriers, a menu beside a JUCE Component, JUCE's questions, and
+  `ui::setHost` and `ui::present` (from Theme.h) for a JUCE main window.
+  The JUCE half tells Kalibre's what it carries through
+  `uikf::carriers()` (a carried view's place and menus, questions in a
+  JUCE window, plug-ins JUCE holds stepping aside, JUCE's windows told of
+  the pointer while a drawn menu's open), set once a JUCE carrier or
+  `JuceLook` is made: in Kalibre alone they're empty. Nothing changes for
+  what's on the screen: the same calls in the same order (Kalibre's
+  messages still ride JUCE's loop until piece 7). `uikf::JuceChildren`
+  became `uikf::Children` (no JUCE part was left in one), the questions'
+  places and the Mac's menus' Kalibre's rectangles.
 - Build 897's rerun (16 December): the Mac's buffer sizes were the same
   both ways this time (the extra lines said Kalibre reads 16 to 4096 where
   the device says 15 to 4096, as JUCE); the no-denormals test was already

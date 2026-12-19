@@ -20,7 +20,7 @@
 #include "BattlePass.h"
 #include "Controller.h"
 #include "Theme.h"
-#include "UiJuce.h"
+#include "Uikf.h"
 
 namespace kal
 {
@@ -68,7 +68,7 @@ private:
     Controller& c;
     void changeListenerCallback (kf::ChangeBroadcaster*) override { update(); }
     void timerCallback() override { update(); }
-    uikf::JuceChildren jucePart { *this };
+    uikf::Children jucePart { *this };
 };
 
 // Kalibre's own view (kf::ui, 0197, layer 2), its readouts too; its buttons JUCE's until layer 4.
@@ -172,7 +172,7 @@ private:
     struct Item { kf::ui::View* view = nullptr; theme::HouseButton* button = nullptr; };
     Item itemNamed (const kf::String&);
     int lineHeight() const;
-    uikf::JuceChildren jucePart { *this };
+    uikf::Children jucePart { *this };
 };
 
 } // namespace kal

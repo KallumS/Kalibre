@@ -3,7 +3,9 @@
 // JUCE's PopupMenu was, its chosen item's action done after it has gone, as JUCE
 // does. Built with ARC.
 
-#include "UiJuce.h"
+#include "Uikf.h"
+#include "Messages.h"
+#include <juce_gui_basics/juce_gui_basics.h>   // JUCE's own menu bar made first (setMacMenuBar), until its application goes (piece 7)
 
 #import <AppKit/AppKit.h>
 
@@ -127,11 +129,11 @@ static std::vector<const kf::ui::Menu::Item*> openItems;
 // Counted up when Kalibre's menus are dismissed: a list asked for before then doesn't open.
 static int dismissals = 0;
 
-void showMacMenu (const kf::ui::Menu& menu, std::optional<juce::Rectangle<int>> screenArea, Answer answer)
+void showMacMenu (const kf::ui::Menu& menu, std::optional<kf::draw::IntRect> screenArea, Answer answer)
 {
     // After the call that asked for it, as JUCE's showMenuAsync is: the caller finishes first.
     auto held = std::make_shared<kf::ui::Menu> (menu);
-    juce::MessageManager::callAsync ([held, screenArea, answer = std::move (answer)]
+    kf::messages::post ([held, screenArea, answer = std::move (answer)]
     {
         KalibreMenuTarget* target = [[KalibreMenuTarget alloc] init];
         target.chosen = -1;
@@ -151,8 +153,8 @@ void showMacMenu (const kf::ui::Menu& menu, std::optional<juce::Rectangle<int>> 
         openItems.clear();
         const auto* chosen = target.chosen >= 0 && target.chosen < (NSInteger) items.size() ? items[(size_t) target.chosen] : nullptr;
         // As JUCE's: the item's action, then the answer, each after the menu has gone.
-        if (chosen != nullptr && chosen->action) juce::MessageManager::callAsync (chosen->action);
-        if (answer) juce::MessageManager::callAsync ([answer, id = chosen != nullptr ? chosen->id : 0] { answer (id); });
+        if (chosen != nullptr && chosen->action) kf::messages::post (chosen->action);
+        if (answer) kf::messages::post ([answer, id = chosen != nullptr ? chosen->id : 0] { answer (id); });
     });
 }
 
@@ -160,10 +162,10 @@ void showMacMenu (const kf::ui::Menu& menu, std::optional<juce::Rectangle<int>> 
 // at least as wide as the box, its chosen item over the box, or its first item
 // there when nothing's chosen (as an NSPopUpButton with nothing selected puts it,
 // measured on macOS 26: not below the box). The keys move through it, as the Mac's.
-void showMacList (const kf::ui::Menu& menu, juce::Rectangle<int> box, const kf::ui::MenuShape& shape, Answer answer)
+void showMacList (const kf::ui::Menu& menu, kf::draw::IntRect box, const kf::ui::MenuShape& shape, Answer answer)
 {
     auto held = std::make_shared<kf::ui::Menu> (menu);
-    juce::MessageManager::callAsync ([held, box, shape, answer = std::move (answer), asked = dismissals]
+    kf::messages::post ([held, box, shape, answer = std::move (answer), asked = dismissals]
     {
         if (asked != dismissals) { if (answer) answer (0); return; }   // dismissed before it opened
         KalibreMenuTarget* target = [[KalibreMenuTarget alloc] init];
@@ -189,8 +191,8 @@ void showMacList (const kf::ui::Menu& menu, juce::Rectangle<int> box, const kf::
         openMenu = nil;
         openItems.clear();
         const auto* chosen = target.chosen >= 0 && target.chosen < (NSInteger) items.size() ? items[(size_t) target.chosen] : nullptr;
-        if (chosen != nullptr && chosen->action) juce::MessageManager::callAsync (chosen->action);
-        if (answer) juce::MessageManager::callAsync ([answer, id = chosen != nullptr ? chosen->id : 0] { answer (id); });
+        if (chosen != nullptr && chosen->action) kf::messages::post (chosen->action);
+        if (answer) kf::messages::post ([answer, id = chosen != nullptr ? chosen->id : 0] { answer (id); });
     });
 }
 
@@ -411,7 +413,7 @@ void takeWords (NSMenu* a, NSMenu* b)
 - (void) choose: (NSMenuItem*) item
 {
     if (item.tag < 0 || item.tag >= (NSInteger) items.size()) return;
-    if (auto action = items[(size_t) item.tag]->action) juce::MessageManager::callAsync (action);
+    if (auto action = items[(size_t) item.tag]->action) kf::messages::post (action);
 }
 @end
 

@@ -9,7 +9,7 @@
 
 #include "SettingsWindow.h"
 #include "LibraryView.h"
-#include "UiJuce.h"
+#include "Uikf.h"
 
 namespace kal
 {
@@ -31,7 +31,7 @@ private:
     theme::HouseButton add { kf::String::fromUTF8 ("Add Folder\xe2\x80\xa6"), "Choose another folder to look in for sounds." };
     theme::HouseButton removeButton { "Remove", "Stop looking in the chosen folder. Its files aren't touched." };
     theme::HouseButton again { "Look Again", "Look through every folder again for sounds added or changed since." };
-    uikf::JuceChildren jucePart { *this };
+    uikf::Children jucePart { *this };
 
     int getNumRows() override;
     void paintListBoxItem (int, Pen&, int, int, bool) override;

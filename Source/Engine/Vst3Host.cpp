@@ -10,7 +10,7 @@
 #include "Messages.h"
 #include "MessageLoop.h"
 #include "Apart.h"
-#include "UiJuce.h"      // the right-click menu a plug-in asks for, shown as Kalibre's
+#include "Uikf.h"      // the right-click menu a plug-in asks for, shown as Kalibre's
 #include "DevicePanel.h"
 #include "PluginViewEditor.h"
 #include "Plugin.h"
@@ -1668,7 +1668,7 @@ struct ContextMenu final : public Counted<Vst::IContextMenu>
            #endif
             // Where its view is on the screen, in whatever window it's in.
             const kf::ui::View& view = shown != nullptr ? (const kf::ui::View&) shown->pluginView().area() : (const kf::ui::View&) *editor;
-            const auto at = uikf::screenArea (view).value_or (juce::Rectangle<int>());
+            const auto at = uikf::screenArea (view).value_or (kf::draw::IntRect());
             uikf::showAt (menus.front(), at.translated ((int) x, (int) y).withSize (1, 1), chosen);
         }
         else

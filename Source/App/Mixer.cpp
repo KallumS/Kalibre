@@ -1,8 +1,9 @@
 #include "Maths.h"
 #include "Gain.h"
 #include "Mixer.h"
-#include "UiJuce.h"
+#include "Uikf.h"
 #include "OwnTypes.h"
+#include "Pen.h"
 
 namespace kal
 {
@@ -309,7 +310,7 @@ public:
     float held = 0;
     double cpu = 0;
     Project before;
-    uikf::JuceChildren jucePart { *this };
+    uikf::Children jucePart { *this };
 };
 
 //==============================================================================
@@ -474,7 +475,7 @@ bool Mixer::inSight (const Strip& s) const
 {
     if (s.parent() != &strip) return true;   // the master and Cue, always
     const auto seen = viewport.getViewArea();
-    const auto b = uikf::toJuce (s.bounds());
+    const auto b = s.bounds().getSmallestIntegerContainer();
     return b.getRight() >= seen.getX() && b.getX() <= seen.getRight();
 }
 

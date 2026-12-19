@@ -7,7 +7,7 @@
 #include "Programs.h"   // kf::openDocument: About Kalibre's Licences…
 #include "Maths.h"
 #include "KontaktLoad.h"
-#include "UiJuce.h"
+#include "Uikf.h"
 #include "OwnTypes.h"
 #include "DeviceRack.h"
 #include "MidiLearn.h"

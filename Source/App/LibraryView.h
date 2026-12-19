@@ -27,7 +27,7 @@
 #include "LibraryScanner.h"
 #include "PreviewPlayer.h"
 #include "Theme.h"
-#include "UiJuce.h"
+#include "Uikf.h"
 
 namespace kal
 {
@@ -124,7 +124,7 @@ private:
     std::unique_ptr<theme::ListBox> makeList();
     friend struct Model;
     friend struct List;
-    uikf::JuceChildren jucePart { *this };
+    uikf::Children jucePart { *this };
 };
 
 } // namespace kal

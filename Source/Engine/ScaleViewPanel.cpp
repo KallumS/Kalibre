@@ -3,7 +3,7 @@
 #include "ScaleViewPanel.h"
 #include "BuiltFor.h"   // KF_MAC, KF_WINDOWS, KF_LINUX (0199 layer 7)
 #include "Menu.h"
-#include "UiJuce.h"
+#include "Uikf.h"
 
 #include <algorithm>
 #include <cmath>

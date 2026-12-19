@@ -1,7 +1,7 @@
 #include "Base64.h"
 #include "Maths.h"
 #include "LibraryView.h"
-#include "UiJuce.h"
+#include "Uikf.h"
 #include "OwnTypes.h"
 #include "Folders.h"
 #include "TransientQuestion.h"
@@ -9,6 +9,7 @@
 #include "BuiltinInstruments.h"
 #include "Edit.h"
 #include "Engine.h"
+#include "Pen.h"
 
 namespace kal
 {

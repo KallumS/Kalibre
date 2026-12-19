@@ -5,11 +5,12 @@
 #include "DevicePanel.h"
 #include "DeviceInstance.h"
 #include "ClipLauncherDevice.h"
-#include "UiJuce.h"
+#include "Uikf.h"
 #include "OwnTypes.h"
 
 #include "Platform.h"
 #include "Theme.h"
+#include "Pen.h"
 
 namespace kal
 {

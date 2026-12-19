@@ -2,8 +2,9 @@
 #include "DevicePanel.h"
 #include "DeviceInstance.h"
 #include "NoteSplitterEditor.h"
-#include "UiJuce.h"
+#include "Uikf.h"
 #include "OwnTypes.h"
+#include "Pen.h"
 
 namespace kal
 {

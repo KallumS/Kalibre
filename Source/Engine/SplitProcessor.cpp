@@ -12,7 +12,7 @@
 #include "Editors.h"
 #include "PluginManager.h"
 #include "Theme.h"
-#include "UiJuce.h"
+#include "Uikf.h"
 
 namespace kal
 {
@@ -464,7 +464,7 @@ public:
     std::unique_ptr<uikf::SliderAttachment> gainAttachment;
     OwnedArray<uikf::ButtonAttachment> attachments;
     OwnedArray<theme::HouseButton> slots;
-    uikf::JuceChildren jucePart { *this };   // last: lets go of its JUCE controls first
+    uikf::Children jucePart { *this };   // last: lets go of its JUCE controls first
 };
 } // namespace
 

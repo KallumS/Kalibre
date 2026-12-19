@@ -11,7 +11,7 @@
 #include "Controller.h"
 #include "DeviceRack.h"
 #include "MetersView.h"
-#include "UiJuce.h"
+#include "Uikf.h"
 #include "Mixer.h"
 #include "VideoView.h"
 #include "OfflineFxView.h"
@@ -89,7 +89,7 @@ private:
     void gridMenu();
     void selectMenu();
     void changeListenerCallback (kf::ChangeBroadcaster*) override;
-    uikf::JuceChildren jucePart { *this };
+    uikf::Children jucePart { *this };
 };
 
 } // namespace kal

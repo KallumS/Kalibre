@@ -29,7 +29,7 @@
 #include "Harmony.h"
 #include "Theme.h"
 #include "Timeline.h"
-#include "UiJuce.h"
+#include "Uikf.h"
 
 namespace kal
 {
@@ -84,7 +84,7 @@ public:
     void routingMenu();
     kf::String routingWords (const Track&) const;
 private:
-    uikf::JuceChildren jucePart { *this };   // last: lets go of the buttons first
+    uikf::Children jucePart { *this };   // last: lets go of the buttons first
 };
 
 // Kalibre's own view (kf::ui, 0197 layer 2), carried by a JuceView in the

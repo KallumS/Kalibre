@@ -340,6 +340,7 @@ add_library(KalibreApp STATIC
     Source/App/JuceLook.cpp
     Source/App/DrawJuce.cpp
     Source/App/UiJuce.cpp
+    Source/App/Uikf.cpp
     Source/App/OwnFilePanelsWin.cpp     # Windows' own Open and Save panels (0199 layer 5); what they set, on every system
     Source/App/OwnFilePanelsLinux.cpp   # Linux's (kdialog or zenity); what they run, on every system
     Source/App/Controller.cpp

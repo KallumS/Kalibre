@@ -18,7 +18,7 @@
 #include "SettingsWindow.h"
 #include "Controller.h"
 #include "Theme.h"
-#include "UiJuce.h"
+#include "Uikf.h"
 
 namespace kal
 {
@@ -84,7 +84,7 @@ private:
     const Row* chosenRow() const;
     void chosenChanged();
     void changeListenerCallback (kf::ChangeBroadcaster*) override;
-    uikf::JuceChildren jucePart { *this };
+    uikf::Children jucePart { *this };
 };
 
 class ArticulationManagerWindow : public SettingsWindow

@@ -14,8 +14,9 @@
 #include "Trombolese.h"
 
 #include "Theme.h"
-#include "UiJuce.h"
+#include "Uikf.h"
 #include "Messages.h"
+#include "Pen.h"
 
 namespace kal
 {
@@ -208,7 +209,7 @@ private:
     OwnedArray<theme::Slider> knobs;
     OwnedArray<theme::Label> labels;
     OwnedArray<uikf::SliderAttachment> attachments;
-    uikf::JuceChildren jucePart { *this };   // last: lets go of its JUCE controls first
+    uikf::Children jucePart { *this };   // last: lets go of its JUCE controls first
 };
 
 class SynthEditor : public DevicePanel

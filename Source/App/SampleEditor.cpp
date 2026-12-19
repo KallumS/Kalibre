@@ -1,10 +1,11 @@
 #include "Maths.h"
 #include "Gain.h"
 #include "SampleEditor.h"
-#include "UiJuce.h"
+#include "Uikf.h"
 #include "OwnTypes.h"
 
 #include "AudioTools.h"
+#include "Pen.h"
 
 namespace kal
 {

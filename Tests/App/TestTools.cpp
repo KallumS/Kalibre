@@ -657,7 +657,7 @@ TEST ("tools (0197, layer 7): the toolbox opens in a pop-up window of Kalibre's 
         const auto area = uikf::screenArea (window.view());
         CHECK (area.has_value());
         if (! area) { window.setVisible (false); return; }
-        ToolBox::show (c, tools::Area::Arrange, uikf::toKf (area->getCentre()));
+        ToolBox::show (c, tools::Area::Arrange, area->getCentre());
         auto* box = ToolBox::open();
         CHECK (box != nullptr);
         if (box == nullptr) { window.setVisible (false); return; }
@@ -686,7 +686,7 @@ TEST ("tools (0197, layer 7): the toolbox opens in a pop-up window of Kalibre's 
         CHECK (! view.browserShown);
         const auto bar = view.browserHandle().getCentre();
         const kf::draw::Point at { (float) bar.x, (float) bar.y };
-        ToolBox::show (c, tools::Area::Arrange, uikf::toKf (area->getCentre()));
+        ToolBox::show (c, tools::Area::Arrange, area->getCentre());
         CHECK (ToolBox::open() != nullptr);
         main->mouseDown (at, kf::ui::Modifiers (kf::ui::Modifiers::leftButton), 1.0);
         main->mouseUp (at, {}, 1.1);

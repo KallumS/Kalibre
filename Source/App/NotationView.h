@@ -15,7 +15,7 @@
 #include "Notation.h"
 #include "Theme.h"
 #include "Ui.h"
-#include "UiJuce.h"
+#include "Uikf.h"
 
 namespace kal
 {
@@ -51,7 +51,7 @@ private:
     int stepAt (float y) const;
     Tick tickAtX (float x) const;
     CcLanes lanes;
-    uikf::JuceChildren jucePart { *this };   // the JUCE ones above (after them: it goes first)
+    uikf::Children jucePart { *this };   // the JUCE ones above (after them: it goes first)
     int lanesHeight() const;
     float xOfClipTick (Tick) const;       // where a clip tick falls, between the glyphs either side
     Tick clipTickAt (float x) const;

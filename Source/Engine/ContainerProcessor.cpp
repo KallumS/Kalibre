@@ -13,7 +13,7 @@
 #include "PanLaw.h"
 #include "PluginManager.h"
 #include "Theme.h"
-#include "UiJuce.h"
+#include "Uikf.h"
 #include "Messages.h"
 
 
@@ -582,7 +582,7 @@ public:
     OwnedArray<uikf::SliderAttachment> sliderAttachments;
     std::shared_ptr<bool> alive = std::make_shared<bool> (true);   // a plug-in chosen reaches only a row still here
     ~SlotRow() override { *alive = false; }
-    uikf::JuceChildren jucePart { *this };   // last: lets go of its JUCE controls first
+    uikf::Children jucePart { *this };   // last: lets go of its JUCE controls first
 };
 
 class ContainerEditor : public DevicePanel, private kf::Timer, private kf::ui::View::Watcher

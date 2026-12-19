@@ -518,24 +518,20 @@ public:
 
 namespace kal::ui
 {
-// Small questions (a tempo, a name) are asked inside the main window, over
-// it, never in a window of their own (decision 0002). The main component
-// registers itself as the host.
-void setHost (juce::Component*);
-juce::Component* host();
-// Questions are shown near the top, just under this (the top bar), across the
-// middle; plug-ins' windows step aside meanwhile, in the rack and their own.
-void present (juce::Component*, juce::ModalComponentManager::Callback*, bool deleteWhenDismissed);
-void setQuestionsBelow (juce::Component*);
-// The main window when it's Kalibre's own (0197 layer 7): its view, and the view
-// questions sit below. A question is then a small window of its own over it,
-// placed the same way, and Kalibre's own windows wait while it's asked (their gate).
+// Small questions (a tempo, a name) are asked over the main window, never in a
+// window of their own inside it (decision 0002). The main window when it's
+// Kalibre's own (0197 layer 7): its view, and the view questions sit below. A
+// question is a small window of its own over it, near the top, just under the
+// top bar, across the middle, and Kalibre's own windows wait while it's asked
+// (their gate). JUCE's main window in the tests: JuceLook.h's setHost.
 void setHostView (kf::ui::View* host, kf::ui::View* questionsBelow);
 kf::ui::View* hostView();
-juce::Rectangle<int> questionBounds (juce::Rectangle<int> host, juce::Rectangle<int> above, juce::Rectangle<int> question);
+kf::ui::View* questionsBelowView();
+kf::draw::IntRect questionBounds (kf::draw::IntRect host, kf::draw::IntRect above, kf::draw::IntRect question);
 // Over Kalibre's own main window (0199 layer 5): where on the screen a question
 // of this size goes (nothing if there's no own main window on the screen), and
-// plug-ins' windows stepping aside while it's asked: the answer brings them back.
-std::optional<juce::Rectangle<int>> ownQuestionPlace (juce::Rectangle<int> size);
+// plug-ins' windows, in the rack and their own, stepping aside while it's
+// asked: the answer brings them back.
+std::optional<kf::draw::IntRect> ownQuestionPlace (int width, int height);
 std::function<void()> pluginsAside();
 } // namespace kal::ui

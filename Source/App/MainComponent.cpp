@@ -485,7 +485,7 @@ bool MainView::keyPressed (const kf::ui::Key& k)
 // A settings window centred on the main window, wherever it is (JUCE's or Kalibre's own), else on the main screen.
 void MainView::centre (SettingsWindow& w) const
 {
-    if (const auto area = uikf::screenArea (*this)) w.centreAround (*area, w.getWidth(), w.getHeight());
+    if (const auto area = uikf::screenArea (*this)) w.centreAround (uikf::toJuce (*area), w.getWidth(), w.getHeight());
     else w.centreAroundComponent (nullptr, w.getWidth(), w.getHeight());
 }
 

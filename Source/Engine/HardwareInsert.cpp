@@ -3,13 +3,14 @@
 #include "DeviceInstance.h"
 #include "Gain.h"
 #include "HardwareInsert.h"
-#include "UiJuce.h"
+#include "Uikf.h"
 #include "Messages.h"
 #include "Base64.h"
 #include "OwnTypes.h"
 #include "XmlElement.h"
 
 #include "Theme.h"
+#include "Pen.h"
 
 namespace kal
 {

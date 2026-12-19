@@ -5,7 +5,7 @@
 #include "DeviceInstance.h"
 #include "MidiMessage.h"
 #include "DrumMachine.h"
-#include "UiJuce.h"
+#include "Uikf.h"
 #include "OwnTypes.h"
 #include "Messages.h"
 #include "NoteNames.h"
@@ -328,7 +328,7 @@ public:
     bool dropping = false;
     uikf::FilePanels chooser;
     std::shared_ptr<bool> alive = std::make_shared<bool> (true);
-    uikf::JuceChildren controls { *this };   // last: lets go of the controls first
+    uikf::Children controls { *this };   // last: lets go of the controls first
 
 public:
     ~PadRow() override { *alive = false; }
@@ -563,7 +563,7 @@ public:
     theme::Slider swing;
     drumkit::Kit swingBefore;
     kf::ui::View rowHolder;                   // the pads' rows, one under another
-    uikf::JuceChildren rowPart { rowHolder };   // Kalibre's own (0197 layer 2)
+    uikf::Children rowPart { rowHolder };   // Kalibre's own (0197 layer 2)
     OwnedArray<PadRow> rows;                  // after it: they go first
     theme::Viewport rowView;                  // Kalibre's own (0197 layer 4)
     DevicePanel* inner = nullptr;   // a child: the chosen pad's plug-in

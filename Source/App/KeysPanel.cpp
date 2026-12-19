@@ -1,6 +1,7 @@
 #include "KeysPanel.h"
-#include "UiJuce.h"
+#include "Uikf.h"
 #include "OwnTypes.h"
+#include "Pen.h"
 
 namespace kal
 {
