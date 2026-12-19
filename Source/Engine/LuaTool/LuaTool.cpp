@@ -396,21 +396,20 @@ namespace
 // made once a glyph and colour: as JUCE's getClippedImage drawn with its alpha.
 struct Tinted
 {
-    juce::Image atlas;                       // whose (kept, so it's still the same one)
+    kf::draw::Image atlas;                   // whose (kept, so it's still the same one)
+    uint64_t atlasId = 0;                    // its pixels' number (new when they change)
     std::vector<uint8_t> alpha;              // its alpha, row by row
     std::map<std::tuple<uint32_t, int, int, int, int>, kf::draw::PictureRef> glyphs;
 
-    const kf::draw::PictureRef& of (const juce::Image& from, uint32_t argb, juce::Rectangle<int> src)
+    const kf::draw::PictureRef& of (const kf::draw::Image& from, uint32_t argb, juce::Rectangle<int> src)
     {
-        if (!(from == atlas)) {
+        if (!(from == atlas) || (atlas.get() != nullptr && atlas.get()->id != atlasId)) {
             atlas = from;
+            atlasId = from.get() != nullptr ? from.get()->id : 0;
             glyphs.clear();
-            const auto a = from.convertedToFormat(juce::Image::ARGB);
-            const juce::Image::BitmapData data(a, juce::Image::BitmapData::readOnly);
-            alpha.resize((size_t)a.getWidth() * (size_t)a.getHeight());
-            for (int y = 0; y < a.getHeight(); ++y)
-                for (int x = 0; x < a.getWidth(); ++x)
-                    alpha[(size_t)y * (size_t)a.getWidth() + (size_t)x] = data.getLinePointer(y)[x * 4 + 3];
+            const auto& px = from.get()->pixels;
+            alpha.resize(px.size());
+            for (size_t i = 0; i < px.size(); ++i) alpha[i] = (uint8_t)(px[i] >> 24);
         }
         if (glyphs.size() > 4096) glyphs.clear();
         auto& p = glyphs[{argb, src.getX(), src.getY(), src.getWidth(), src.getHeight()}];
@@ -431,7 +430,7 @@ struct Tinted
 };
 } // namespace
 
-void drawImGui(kf::draw::Canvas &g, ImDrawData *dd, const juce::Image &atlas)
+void drawImGui(kf::draw::Canvas &g, ImDrawData *dd, const kf::draw::Image &atlas)
 {
     if (!dd || !atlas.isValid()) return;
     static Tinted tinted;   // the message thread's

@@ -448,10 +448,9 @@ void ToolSession::buildFonts (float scale)
     unsigned char* pixels = nullptr;
     int w = 0, h = 0;
     io.Fonts->GetTexDataAsAlpha8 (&pixels, &w, &h);
-    fontAtlas = Image (Image::SingleChannel, w, h, false);
-    Image::BitmapData bd (fontAtlas, Image::BitmapData::writeOnly);
-    for (int y = 0; y < h; ++y)
-        for (int x = 0; x < w; ++x) *bd.getPixelPointer (x, y) = pixels[y * w + x];
+    fontAtlas = kf::draw::Image (w, h, true);
+    auto& to = fontAtlas.edit();
+    for (size_t i = 0; i < to.pixels.size(); ++i) to.pixels[i] = (uint32_t) pixels[i] * 0x01010101u;   // white at its alpha, premultiplied
     io.Fonts->SetTexID ((ImTextureID) 1);
 }
 

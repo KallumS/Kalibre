@@ -13,6 +13,7 @@
 */
 
 #pragma once
+#include "Image.h"
 
 #include "ImGuiLua.h"
 #include "OwnTypes.h"
@@ -39,7 +40,7 @@ public:
     int framesRun = 0;
 
     ImDrawData* drawData() const;
-    const juce::Image& atlas() const { return fontAtlas; }
+    const kf::draw::Image& atlas() const { return fontAtlas; }
     const kf::String& error() const { return failure; }
 
     // input, in points (between frames)
@@ -69,7 +70,7 @@ private:
     ImGuiContext* context = nullptr;
     ImGuiLuaState state;
     float fontScale = 0;
-    juce::Image fontAtlas;
+    kf::draw::Image fontAtlas;   // white, each pixel's alpha the font's (as JUCE's single-channel image made ARGB)
     kf::String failure;
 };
 
@@ -79,6 +80,6 @@ private:
 int embeddedDofile (lua_State*);
 
 // Draws a finished ImGui frame on Kalibre's own canvas (0197 layer 2).
-void drawImGui (kf::draw::Canvas&, ImDrawData*, const juce::Image& atlas);
+void drawImGui (kf::draw::Canvas&, ImDrawData*, const kf::draw::Image& atlas);
 
 } // namespace kal::tools
