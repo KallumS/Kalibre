@@ -647,7 +647,10 @@ questions asked in a JUCE window, plug-ins JUCE holds stepping aside, JUCE's
 windows told of the pointer while a drawn menu is open, the system's
 window and area a carried view is in (`nativePlace`: Kontakt's drop, a
 sideways swipe, the rack's clip), drawn at once (`drawNow`: the top bar),
-told the theme changed JUCE's way (`lookChanged`: the text size). In
+told the theme changed JUCE's way (`lookChanged`: the text size), a key
+typed in its window (`keyToWindow`: a plug-in apart's unused keys); JUCE's
+windows' presses are counted with Kalibre's own
+(`Window::notePressElsewhere`). In
 Kalibre alone those are empty, and Kalibre's own answer holds. A device's
 panel carried by JUCE (`editors::Carrier`, the test program's JUCE
 editors, JUCE's windows retired) is `Source/App/EditorsJuce.h`;
@@ -932,7 +935,8 @@ typed 0.078 ms, JUCE's 0.102 ms. With the question window Kalibre's own
 ## History
 
 - 19 December 2026 (0199 layer 7, piece 6, step 11): the carriers'
-  `nativePlace`, `drawNow` and `lookChanged`; JUCE's half of `editors::`
+  `nativePlace`, `drawNow`, `lookChanged` and `keyToWindow`;
+  `Window::notePressElsewhere`; JUCE's half of `editors::`
   in `EditorsJuce.h`.
 - 19 December 2026 (0199 layer 7, piece 6, step 11):
   `Window::activeWindow()` and `Window::screenArea()` (JUCE's

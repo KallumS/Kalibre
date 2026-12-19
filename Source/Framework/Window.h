@@ -188,6 +188,8 @@ public:
     // not (0199 layer 7, piece 6, step 11): what a JUCE global mouse listener heard
     // as mouseDown. A plug-in apart's window goes back over Kalibre's on each.
     static uint32_t pressesSoFar();
+    // A press elsewhere counted with them (JUCE's windows, where JUCE carries a view: the tests').
+    static void notePressElsewhere();
     // The same, with where on the screen and what's held: a drawn menu follows the
     // pointer wherever it is, as JUCE's PopupMenu listened to every window (0199
     // layer 5). A press held back is told after the window on top is.

@@ -312,6 +312,7 @@ void Window::attempted()
 void Window::setInputWatch (std::function<void()> w) { inputWatch() = std::move (w); }
 namespace { std::atomic<uint32_t> pressesInAll { 0 }; }
 uint32_t Window::pressesSoFar() { return pressesInAll.load (std::memory_order_relaxed); }
+void Window::notePressElsewhere() { pressesInAll.fetch_add (1, std::memory_order_relaxed); }
 void Window::setPointerWatch (std::function<void (const Pointer&)> w) { pointerWatch() = std::move (w); }
 
 void Window::tellPointer (Pointer::Kind kind, draw::Point p, Modifiers mods, const Wheel* w)

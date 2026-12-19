@@ -1317,8 +1317,31 @@ void carryByJuce()
         auto* peer = comp != nullptr ? comp->getPeer() : nullptr;
         if (peer == nullptr) return std::nullopt;
         const auto r = peer->getAreaCoveredBy (*comp).toFloat();
-        return Carriers::NativePlace { peer->getNativeHandle(), { r.getX(), r.getY(), r.getWidth(), r.getHeight() }, comp->isShowing() };
+        Carriers::NativePlace p { peer->getNativeHandle(), { r.getX(), r.getY(), r.getWidth(), r.getHeight() }, comp->isShowing() };
+        auto* top = comp->getTopLevelComponent();
+        if (auto* topPeer = top != nullptr ? top->getPeer() : nullptr)
+        {
+            p.topNative = topPeer->getNativeHandle();
+            p.front = Process::isForegroundProcess() && topPeer->isFocused();
+            p.minimised = topPeer->isMinimised();
+        }
+        p.screen = toKfInt (comp->getScreenBounds());
+        return p;
     };
+    c.keyToWindow = [] (const kf::ui::View& v, const kf::ui::Key& k)
+    {
+        auto* comp = componentOf (v);
+        auto* top = comp != nullptr ? comp->getTopLevelComponent() : nullptr;
+        auto* peer = top != nullptr ? top->getPeer() : nullptr;
+        if (peer == nullptr) return false;
+        peer->handleKeyPress (toJuce (k));
+        return true;
+    };
+    // Presses in JUCE's windows counted with Kalibre's own (a plug-in apart's window goes
+    // back over on each, as JUCE's global listener had it).
+    struct Presses : MouseListener { void mouseDown (const MouseEvent&) override { kf::ui::Window::notePressElsewhere(); } };
+    static Presses presses;
+    Desktop::getInstance().addGlobalMouseListener (&presses);
     c.lookChanged = [] (kf::ui::View& v)
     {
         auto* comp = componentOf (v);

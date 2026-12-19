@@ -1,6 +1,6 @@
 // A plug-in's own window when it plays apart: see PluginApartWindow.h (0192, layer 3).
 #include "Maths.h"
-#include "UiJuce.h"   // JUCE carrying its panel (the tests', until piece 8), and its global mouse listener
+#include "Uikf.h"
 #include "Screens.h"
 #include "DevicePanel.h"
 #include "DeviceInstance.h"
@@ -69,14 +69,12 @@ public:
         resizesSeen = win.resized.load (std::memory_order_acquire);
         keysSeen = win.keysWritten.load (std::memory_order_acquire);
         swipesSeen = win.swipesWritten.load (std::memory_order_acquire);
-        Desktop::getInstance().addGlobalMouseListener (&clicks);
         startTimerHz (60);
     }
 
     ~Editor() override
     {
         stopTimer();
-        Desktop::getInstance().removeGlobalMouseListener (&clicks);
         write ({});
         std::string nothing, answer;
         stand.control ((uint32_t) wire::Op::CloseWindow, nothing, answer, 10'000'000);
@@ -155,12 +153,18 @@ private:
 
     // Where it's shown: in a window of Kalibre's own (ownWindow: the rack's clip cuts and
     // shrinks it there), or carried by JUCE (the tests', until the bridges go).
-    Component* shownArea() const { return uikf::componentOf (*this); }
+    std::optional<uikf::Carriers::NativePlace> shownArea() const
+    {
+        auto& juce = uikf::carriers().nativePlace;
+        return juce ? juce (*this) : std::nullopt;
+    }
     kf::ui::Window* ownWindow() const { return kf::ui::Window::holding (*this); }
 
     void place()
     {
         Placement now;
+        // A press in any window of Kalibre's (it came forward, over the helper's).
+        if (const auto p = kf::ui::Window::pressesSoFar(); p != pressesSeen) { pressesSeen = p; ++raises; }
         if (auto* own = ownWindow())
         {
             auto* system = own->getSystem();
@@ -168,8 +172,6 @@ private:
             const bool front = native != nullptr && kf::ui::inFront() && own->isActive();
             if (front && ! wasFront) ++raises;
             wasFront = front;
-            // A press in any window of Kalibre's own (it came forward, over the helper's).
-            if (const auto p = kf::ui::Window::pressesSoFar(); p != pressesSeen) { pressesSeen = p; ++raises; }
             if (native != nullptr && isShowing() && system->onScreen() && onShownSpace (native) && ! stand.hasGone())
             {
                 // The part that shows (the rack's clip cuts it) and how much it's shrunk, as
@@ -186,17 +188,16 @@ private:
             write (now);
             return;
         }
-        auto* a = shownArea();
-        auto* top = a != nullptr ? a->getTopLevelComponent() : nullptr;
-        auto* peer = top != nullptr ? top->getPeer() : nullptr;
-        const bool front = peer != nullptr && Process::isForegroundProcess() && peer->isFocused();
+        const auto a = shownArea();   // carried by JUCE (the tests')
+        const bool hasTop = a && a->topNative != nullptr;
+        const bool front = hasTop && a->front;
         if (front && ! wasFront) ++raises;
         wasFront = front;
-        if (peer != nullptr && a->isShowing() && ! peer->isMinimised() && onShownSpace (peer->getNativeHandle()) && ! stand.hasGone())
+        if (hasTop && a->showing && ! a->minimised && onShownSpace (a->topNative) && ! stand.hasGone())
         {
-            now.onScreen = a->getScreenBounds();
+            now.onScreen = { a->screen.x, a->screen.y, a->screen.w, a->screen.h };
             now.visible = ! now.onScreen.isEmpty();
-            now.owner = ownerOf (peer->getNativeHandle());
+            now.owner = ownerOf (a->topNative);
         }
         now.raise = raises;
         write (now);
@@ -244,20 +245,9 @@ private:
             ++keysSeen;
             const kf::ui::Key key (k.code, kf::ui::Modifiers (k.modifiers), (char32_t) k.character);   // Kalibre's, as the helper's window had it
             if (auto* own = ownWindow()) { own->key (key); continue; }
-            auto* a = shownArea();
-            if (auto* top = a != nullptr ? a->getTopLevelComponent() : nullptr)
-                if (auto* peer = top->getPeer())
-                    peer->handleKeyPress (uikf::toJuce (key));
+            if (auto& juce = uikf::carriers().keyToWindow) juce (*this, key);
         }
     }
-
-    // A click anywhere in Kalibre brings its window forward, over the helper's: it goes back over.
-    struct Clicks : MouseListener
-    {
-        explicit Clicks (Editor& e) : owner (e) {}
-        void mouseDown (const MouseEvent&) override { ++owner.raises; }
-        Editor& owner;
-    };
 
     PluginApart& stand;
     wire::Window& win;
@@ -265,7 +255,6 @@ private:
     bool taking = false, wasFront = false;
     uint32_t raises = 0, resizesSeen = 0, keysSeen = 0, swipesSeen = 0, pressesSeen = kf::ui::Window::pressesSoFar();
     Placement last;
-    Clicks clicks { *this };
 };
 } // namespace
 

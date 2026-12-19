@@ -1608,6 +1608,10 @@ switch, as the window's and the audio files' do.
   editors and windows are `Source/App/EditorsJuce.h`, for JUCE's half
   and the tests. Kontakt's drop, swipes, the toolbox, the top bar, the
   rack and the text size ask JUCE only through `uikf::carriers()`.
+  A plug-in apart's window too: JUCE's presses are counted with
+  Kalibre's (`Window::notePressElsewhere`, from JUCE's half's one global
+  listener), and JUCE's window's place and keys come through the
+  carriers. No app file outside JUCE's half includes `UiJuce.h`.
 - Build 897's rerun (16 December): the Mac's buffer sizes were the same
   both ways this time (the extra lines said Kalibre reads 16 to 4096 where
   the device says 15 to 4096, as JUCE); the no-denormals test was already
