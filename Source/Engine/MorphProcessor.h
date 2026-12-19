@@ -23,6 +23,7 @@
 #include "Processor.h"
 #include "Model.h"
 #include "Files.h"
+#include <array>
 
 
 namespace kal { class PluginWindow; }

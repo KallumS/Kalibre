@@ -10,6 +10,7 @@
 #include <csignal>
 #include <cstring>
 #include <ctime>
+#include <algorithm>
 #if ! KF_WINDOWS   // Windows' handler is in CrashReportsWin.cpp (decision 0129)
  #include <execinfo.h>
  #include <fcntl.h>

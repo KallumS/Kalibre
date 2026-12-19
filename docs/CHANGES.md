@@ -53,6 +53,10 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
   search, Linux's and Windows' own part, still used JUCE's list. Fixed;
   `tools/other_systems.py` now builds Windows' and Linux's parts of a file
   on the Mac, and found two more for Windows, in the MIDI devices test.
+  On Windows it also failed on three files using `std::array` without
+  including it (JUCE's headers brought it in before step 11 took them out
+  of Kalibre's); `tools/std_includes.py` finds every such file, and 14
+  now include what they use.
 - Samples at another rate are brought to the project's by Kalibre's own
   resampler (`kf::dsp::LagrangeInterpolator`, 0199 layer 7, piece 6, step
   11): the Drum Machine's and the Clip Launcher's samples, Warp, a sound

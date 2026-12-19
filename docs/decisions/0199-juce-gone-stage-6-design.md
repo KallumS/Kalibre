@@ -1752,7 +1752,10 @@ switch, as the window's and the audio files' do.
      search's Windows-and-Linux part (JUCE's list calls on a
      `std::vector`); `tools/other_systems.py` now compiles a file's
      Windows or Linux part on the Mac, and found two more, in the MIDI
-     devices test's Windows part. Each
+     devices test's Windows part. Windows failed also on `std::array`
+     without its header (JUCE's headers brought it, until step 11);
+     `tools/std_includes.py` found 14 files so, now including what they
+     use. Each
      framework page says what was proved against JUCE and where its
      answers are kept.
   c. **The tests' windows**: tests that put Kalibre's views in JUCE's

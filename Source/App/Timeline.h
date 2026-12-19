@@ -8,6 +8,7 @@
 
 #include "Maths.h"
 #include "TempoMap.h"
+#include <algorithm>
 
 
 namespace kal

@@ -218,7 +218,7 @@ xvfb-run -a -s "-screen 0 1600x1000x24 -extension MIT-SHM" ./build/KalibreRender
 ```
 
 - Look at a render after any drawing change (0023).
-- Before CI, check Windows' and Linux's parts build: `tools/other_systems.py` (on the Mac, without their own headers).
+- Before CI, check Windows' and Linux's parts build: `tools/other_systems.py` (on the Mac, without their own headers), and `tools/std_includes.py` (standard headers Windows doesn't bring in by the way).
 - Drive the real app headless: `Xvfb :99`, `DISPLAY=:99`, `xdotool` (mousedown, several mousemoves, mouseup), `import -window root`.
 - Linux needs: ladspa-sdk libjack-jackd2-dev libasound2-dev libfreetype-dev libfontconfig1-dev libx11-dev libxrandr-dev libxinerama-dev libxcursor-dev libxext-dev libxcomposite-dev libxi-dev libgl1-mesa-dev libcairo2-dev libpango1.0-dev.
 - The Mac app is built and tested on CI. CI runs once a layer is

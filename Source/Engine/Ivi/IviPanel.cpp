@@ -15,6 +15,7 @@
 #include <string_view>
 #include <algorithm>
 #include <cmath>
+#include <tuple>
 
 namespace kal::ivi
 {

@@ -18,6 +18,7 @@
 
 #include <atomic>
 #include <map>
+#include <array>
 
 namespace kal::clap
 {

@@ -6,6 +6,7 @@
 
 #include <cwctype>
 #include <cmath>
+#include <tuple>
 
 namespace kal
 {

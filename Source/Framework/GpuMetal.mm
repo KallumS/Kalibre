@@ -16,6 +16,7 @@ namespace
 // edge for the rest.
 const char* const shaders = R"(
 #include <metal_stdlib>
+#include <algorithm>
 using namespace metal;
 
 struct Shape { float4 quad; float4 shape; float4 colour; float corner; float thickness; uint kind; uint picture; };

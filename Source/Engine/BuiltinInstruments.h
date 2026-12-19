@@ -32,6 +32,7 @@
 #include "AudioTools.h"
 #include "Library.h"
 #include "XmlElement.h"
+#include <array>
 
 
 namespace kal

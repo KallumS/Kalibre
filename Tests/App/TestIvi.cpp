@@ -690,6 +690,7 @@ TEST ("stage 6 (0199, layer 4): Instant Virtual Instrument's processor, Kalibre'
 #include "Ivi/IviPanel.h"          // Kalibre's own copy
 #include "UiJuce.h"
 #include "DrawJuce.h"
+#include <tuple>
 
 namespace uikf = kal::uikf;
 

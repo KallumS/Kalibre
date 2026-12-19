@@ -7,6 +7,7 @@
 #include <cstdint>
 #include <set>
 #include <sstream>
+#include <tuple>
 
 namespace kal::patches
 {
