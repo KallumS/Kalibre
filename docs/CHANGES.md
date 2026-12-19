@@ -46,6 +46,28 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
   JUCE drew them; its words sit up to a pixel lower, on a whole pixel, as
   Kalibre's own windows' words have since 14 December. Its words are
   measured by the system that draws them, so none is cut short.
+- A JSFX's own window (Reverberator's, Transient Shuffler's, the Drawers')
+  is shown by Kalibre's own view, not ysfx's JUCE one: the same picture
+  pixel for pixel, the same keys, pointer and buttons, its menus Kalibre's
+  own. A menu asked for just as its window closes no longer waits forever.
+- A Lua tool's keys and the keys held are told it in Kalibre's own words,
+  not JUCE's (nothing changes for it).
+- On Linux, words are laid out with each letter where the typeface puts
+  it, not rounded to a whole pixel (Pango's way since 1.44; JUCE never
+  rounded): a line measured up to 12 pixels from JUCE's (Build 902).
+- On Windows, words in italic are in the typeface's own italic (Verdana
+  Italic), as JUCE's, not Verdana slanted by Windows; a character Verdana
+  lacks (a note sign) is drawn from the font Windows falls back to as
+  JUCE drew it, not thickened in bold, and the line's height above and
+  below counts that font, as JUCE's does (Build 902).
+- CI's tests corrected (Build 902), none of them a change to Kalibre: a
+  bare window's hints compared with JUCE's rule where Linux's test screen
+  has no window manager to make JUCE write them; the test LV2's change
+  made later on its own thread compared in the block after, where JUCE's
+  and Kalibre's land either side by chance; the controls' panels looked at
+  again, waiting longer, when CI's busy Mac caught one before its look at
+  the parameters; Windows' film's volume not compared with JUCE's, which
+  reads a silent film's volume from memory left over (185262).
 - KalibreRender opens the devices' panels in the rack on the Mac too (they
   waited for a window on the screen, which the renderer's never is).
 

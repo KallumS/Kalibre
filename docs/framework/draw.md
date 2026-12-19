@@ -167,6 +167,13 @@ it and the graphics card's.
 
 ## History
 
+- 19 December 2026 (Build 902): Pango's letters not rounded to whole
+  pixels (`pango_context_set_round_glyph_positions` off, as JUCE never
+  rounded); on Windows the typeface's own italic, a line's ascent and
+  descent from every font drawn in it (a fallback's among them), and a
+  fallback font without Windows' bold simulation (`PlainFallback` in
+  DrawWin.cpp), as JUCE through HarfBuzz.
+
 - 19 December 2026 (0199 layer 7, piece 6, step 8): `systemMeasurer`, the
   app's measurer now; `textWidth`, `textWidthInt`, `ofHeight`; the app's
   16 measurings on JUCE's `GlyphArrangement` moved onto them.

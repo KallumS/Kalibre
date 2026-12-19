@@ -526,7 +526,7 @@ ImDrawData* ToolSession::drawData() const
 void ToolSession::mouseMove (float x, float y) { use(); ImGui::GetIO().AddMousePosEvent (x, y); }
 void ToolSession::mouseButton (int b, bool down) { use(); ImGui::GetIO().AddMouseButtonEvent (b, down); }
 void ToolSession::mouseWheel (float dx, float dy) { use(); ImGui::GetIO().AddMouseWheelEvent (dx, dy); }
-void ToolSession::modifiers (const ModifierKeys& m)
+void ToolSession::modifiers (kf::ui::Modifiers m)
 {
     use();
     auto& io = ImGui::GetIO();
@@ -540,7 +540,7 @@ void ToolSession::modifiers (const ModifierKeys& m)
     io.AddKeyEvent (ImGuiMod_Alt, m.isAltDown());
 }
 void ToolSession::key (int k, bool down) { use(); ImGui::GetIO().AddKeyEvent ((ImGuiKey) k, down); }
-void ToolSession::character (juce_wchar c) { use(); ImGui::GetIO().AddInputCharacter ((unsigned int) c); }
+void ToolSession::character (char32_t c) { use(); ImGui::GetIO().AddInputCharacter ((unsigned int) c); }
 void ToolSession::focus (bool has) { use(); ImGui::GetIO().AddFocusEvent (has); }
 bool ToolSession::wantsKeyboard() const
 {

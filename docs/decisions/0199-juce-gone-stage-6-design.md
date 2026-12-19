@@ -1390,6 +1390,46 @@ switch, as the window's and the audio files' do.
   JUCE left in it but `uikf`'s bridges (step 11). Its words are measured
   by `systemMeasurer`, what draws them, not the app's measurer (the tests'
   stand-in measured bold "WOODWIND" 115 px for 147, and the box cut its D).
+  A JSFX's own drawing is `kal::JsfxView` (Source/Engine/JsfxView.cpp), in
+  place of ysfx's JUCE `YsfxGraphicsView` (now built only into the tests, to
+  compare with): its @gfx on a thread of its own, frames into a
+  `kf::draw::Image`, keys, pointer, wheel, focus, cursor, menus
+  (`kf::ui::Menu`) and dropped files as ysfx's, Kalibre's drop fix kept.
+  Proved: Reverberator, Transient Shuffler, MIDI Production Center and
+  Midular drawn 0 pixels apart from ysfx's view, the pointer and buttons
+  the same; a test JSFX given F3, Ctrl+A, x and the left arrow got the
+  same codes from both (13158, 257, 120, "left"); its menu Kalibre's, item
+  by item, the choice answered on the JSFX's thread (tests broken on
+  purpose to see them fail). Differences: a frame's repaint answered once
+  each (ysfx's coalesced ones could leave a frame counted as waited for);
+  the screen's density known before the first paint; a menu asked for as
+  the view closes answers 0 at once (ysfx's could wait for ever); cursors
+  Kalibre lacks (wait, four-way, north-east) are the arrow, none used by the
+  family's JSFX. Two JSFX drawing at once in different views crash in
+  SWELL's text (ysfx's issue 44): each view keeps its own JSFX from it,
+  and the app has only Kalibre's view, so the test runs them one at a time.
+  The Lua tools' keys and held keys are `kf::ui` types and the atlas's
+  rectangles `kf::draw`'s: step 9 done (`uikf::Foreign` goes with the
+  bridges, step 11).
+- Build 902 (19 December, f1ea35b) read on all three. Kalibre's, each from
+  the measuring test that failed: Pango (1.44 on) rounds each letter's
+  place to a whole pixel unless told not to (up to 12 px from JUCE's on
+  CI's Linux), now off, as JUCE never rounded; on Windows italic asks for
+  the typeface's own italic, as JUCE's "Italic" style (Windows' oblique
+  is Verdana slanted, 4.4 px narrower at 13 px), the line's ascent and
+  descent count every font the line is drawn in (the note sign from
+  Segoe UI Symbol, as JUCE's line metrics do), and a fallback font is
+  drawn from its own file without Windows' bold simulation, as JUCE's
+  through HarfBuzz (bold lines were 0.02 of the height wider). The
+  tests': the bare window's hints held to JUCE's rule (setWindowType,
+  removeWindowDecorations) where the screen has no window manager and
+  JUCE wrote none; the test LV2's Brightness, set later on its own
+  thread, compared in the block after (JUCE's and Kalibre's land either
+  side by chance); the controls' panels looked at again, waiting 600 ms,
+  when they differ (a late 100 ms look on CI's Mac); and Windows' film's
+  volume: JUCE's DirectShow `getVolume` doesn't look at `get_Volume`'s
+  answer, so a silent film gives whatever was in memory; Kalibre's gives
+  the volume set (a difference kept).
 - Build 897's rerun (16 December): the Mac's buffer sizes were the same
   both ways this time (the extra lines said Kalibre reads 16 to 4096 where
   the device says 15 to 4096, as JUCE); the no-denormals test was already

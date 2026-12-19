@@ -409,7 +409,7 @@ struct Tinted
     std::vector<uint8_t> alpha;              // its alpha, row by row
     std::map<std::tuple<uint32_t, int, int, int, int>, kf::draw::PictureRef> glyphs;
 
-    const kf::draw::PictureRef& of (const kf::draw::Image& from, uint32_t argb, juce::Rectangle<int> src)
+    const kf::draw::PictureRef& of (const kf::draw::Image& from, uint32_t argb, kf::draw::IntRect src)
     {
         if (!(from == atlas) || (atlas.get() != nullptr && atlas.get()->id != atlasId)) {
             atlas = from;
@@ -456,7 +456,7 @@ void drawImGui(kf::draw::Canvas &g, ImDrawData *dd, const kf::draw::Image &atlas
         for (const ImDrawCmd &cmd : list->CmdBuffer) {
             if (cmd.UserCallback) continue;
             g.save();
-            const auto clip = juce::Rectangle<float>(cmd.ClipRect.x, cmd.ClipRect.y, cmd.ClipRect.z - cmd.ClipRect.x,
+            const auto clip = kf::draw::Rect(cmd.ClipRect.x, cmd.ClipRect.y, cmd.ClipRect.z - cmd.ClipRect.x,
                                                      cmd.ClipRect.w - cmd.ClipRect.y).getSmallestIntegerContainer();
             g.clipTo({(float)clip.getX(), (float)clip.getY(), (float)clip.getWidth(), (float)clip.getHeight()});
             kf::draw::Path path;
@@ -492,7 +492,7 @@ void drawImGui(kf::draw::Canvas &g, ImDrawData *dd, const kf::draw::Image &atlas
                 float y0 = std::min({a.pos.y, b.pos.y, c.pos.y}), y1 = std::max({a.pos.y, b.pos.y, c.pos.y});
                 float u0 = std::min({a.uv.x, b.uv.x, c.uv.x}), u1 = std::max({a.uv.x, b.uv.x, c.uv.x});
                 float v0 = std::min({a.uv.y, b.uv.y, c.uv.y}), v1 = std::max({a.uv.y, b.uv.y, c.uv.y});
-                const juce::Rectangle<int> src((int)std::lround(u0 * aw), (int)std::lround(v0 * ah),
+                const kf::draw::IntRect src((int)std::lround(u0 * aw), (int)std::lround(v0 * ah),
                                                (int)std::lround((u1 - u0) * aw), (int)std::lround((v1 - v0) * ah));
                 if (src.isEmpty() || x1 <= x0 || y1 <= y0) continue;
                 g.drawPicture(tinted.of(atlas, colour(a.col), src), {x0, y0, x1 - x0, y1 - y0}, 1.0f);
@@ -596,7 +596,7 @@ public:
         }
         const char32_t c = k.character();
         if (c >= 32 && !k.modifiers().isCommandDown() && !k.modifiers().isCtrlDown())
-            s->character((juce::juce_wchar)c);
+            s->character((char32_t)c);
         // Space with nothing focused is left to the host (play/stop)
         if (key == ImGuiKey_Space && !s->wantsKeyboard()) return false;
         return true;
@@ -626,7 +626,7 @@ private:
     {
         if (m.withoutButtons() == m_mods) return;
         m_mods = m.withoutButtons();
-        s->modifiers(juce::ModifierKeys(m.flags));   // the same flags as JUCE's
+        s->modifiers(m);
     }
     double m_nextFrameAt = 0;
     kf::ui::Modifiers m_mods { -1 };

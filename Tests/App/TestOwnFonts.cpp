@@ -82,7 +82,11 @@ TEST ("stage 6 (0199, layer 7, piece 6, step 8): each system's own measurer lays
                 ++boldLost;
                 continue;
             }
-            here.take (between (a, b));
+            const auto d = between (a, b);
+            if (d.width >= 0.01f || d.caret >= 0.01f || d.ascent >= 0.01f || d.descent >= 0.01f)
+                std::printf ("    apart at %.2f%s%s in \"%s\": width %.3f (%.3f, JUCE's %.3f), caret %.3f, ascent %.3f, descent %.3f\n", f.height, f.bold ? " bold" : "",
+                             f.italic ? " italic" : "", w.toRawUTF8(), d.width, a.width, b.width, d.caret, d.ascent, d.descent);
+            here.take (d);
             ++lines;
         }
         std::printf ("    %5.2f%s%s: width %.3f, caret %.3f, ascent %.3f, descent %.3f\n", f.height, f.bold ? " bold" : "", f.italic ? " italic" : "",

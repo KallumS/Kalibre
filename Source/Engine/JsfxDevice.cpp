@@ -13,7 +13,7 @@
 #include "UiJuce.h"
 
 #include "EmbeddedLua.h"
-#include "components/graphics_view.h"
+#include "JsfxView.h"
 #include "ysfx.h"
 
 #include <array>
@@ -633,33 +633,6 @@ private:
     uikf::JuceChildren jucePart { *this };   // last: lets go of its JUCE controls first
 };
 
-// The JSFX's own drawing (ysfx's view), in the theme now: drawn into a picture
-// as ysfx draws it, each colour turned to the theme's (theme::deviceColours),
-// then onto the screen. The JSFX and ysfx are as they were.
-class ThemedGraphicsView : public YsfxGraphicsView
-{
-public:
-    void paint (Graphics& g) override
-    {
-        const float scale = kf::largest (1.0f, g.getInternalContext().getPhysicalPixelScaleFactor());
-        const int w = kf::largest (1, kf::roundToInt ((float) getWidth() * scale)), h = kf::largest (1, kf::roundToInt ((float) getHeight() * scale));
-        if (! picture.isValid() || picture.getWidth() != w || picture.getHeight() != h)
-            picture = Image (Image::ARGB, w, h, true, SoftwareImageType());
-        else
-            picture.clear (picture.getBounds());
-        {
-            Graphics into (picture);
-            into.addTransform (AffineTransform::scale (scale));
-            YsfxGraphicsView::paint (into);
-        }
-        theme::deviceColours (picture);
-        g.drawImageTransformed (picture, AffineTransform::scale (1.0f / scale));
-    }
-
-private:
-    Image picture;
-};
-
 class JsfxEditor : public DevicePanel, public kf::ui::DropTarget
 {
 public:
@@ -673,15 +646,12 @@ public:
     void dropped (const kf::ui::DragItem& d) override
     {
         if (! view) return;
-        // Under the slider panel, when there is one: where the JSFX's own drawing (JUCE's, until step 9) is.
-        const Point<int> p (kf::roundToInt (d.at.x - viewPart->bounds().x), kf::roundToInt (d.at.y - viewPart->bounds().y));
+        // Under the slider panel, when there is one: where the JSFX's own drawing is.
         // During Kalibre's own drag the mouse belongs to where it started, so the
-        // window hasn't followed it: told where it was let go first, so a JSFX that
-        // puts a file where it lands (Transient Shuffler's rows) puts it there.
-        const MouseEvent moved (Desktop::getInstance().getMainMouseSource(), p.toFloat(), ModifierKeys(), MouseInputSource::defaultPressure,
-                                0.0f, 0.0f, 0.0f, 0.0f, view.get(), view.get(), Time::getCurrentTime(), p.toFloat(), Time::getCurrentTime(), 0, false);
-        static_cast<MouseListener&> (*view).mouseMove (moved);
-        static_cast<FileDragAndDropTarget&> (*view).filesDropped ({ toJuce (d.description.fromFirstOccurrenceOf ("file:", false, false)) }, p.x, p.y);
+        // window hasn't followed it: told where it was let go, so a JSFX that puts
+        // a file where it lands (Transient Shuffler's rows) puts it there.
+        const kf::draw::Point p { d.at.x - view->bounds().x, d.at.y - view->bounds().y };
+        view->filesDropped ({ d.description.fromFirstOccurrenceOf ("file:", false, false) }, kf::draw::Point { (float) kf::roundToInt (p.x), (float) kf::roundToInt (p.y) });
     }
 
     // `held` is the JSFX as the engine holds it (its DeviceInstance), `p` the JSFX itself.
@@ -699,11 +669,9 @@ public:
                 setResizeLimits (proc.specification().minWidth, proc.specification().minHeight + panelHeight(), 4096, 4096);
                 setSize (getWidth(), drawing + panelHeight());
             };
-            view = std::make_unique<ThemedGraphicsView>();
+            view = std::make_unique<JsfxView>();   // Kalibre's own (0199 layer 7, piece 6, step 9)
+            addAndMakeVisible (*view);
             view->setEffect (p.effect());
-            view->setVisible (true);
-            viewPart = std::make_unique<uikf::Foreign> (*view);   // ysfx's drawing, JUCE's until step 9
-            addAndMakeVisible (*viewPart);
             ysfx_get_gfx_dim (p.effect(), dim);
         }
         else
@@ -721,7 +689,6 @@ public:
         setResizeLimits (s.minWidth, s.minHeight + top, 4096, 4096);
         setSize (w, h);
     }
-    ~JsfxEditor() override { if (viewPart != nullptr) remove (*viewPart); }
 
     void paint (kf::draw::Canvas& c) override
     {
@@ -734,7 +701,7 @@ public:
     {
         auto r = getLocalBounds();
         if (sliders && sliders->count() > 0) sliders->setBounds (r.removeFromTop (panelHeight()).toFloat());
-        if (viewPart) viewPart->setBounds (r.toFloat());
+        if (view) view->setBounds (r.toFloat());
         drawingHeight = r.getHeight();
         message.setBounds (getLocalBounds().reduced (24));
     }
@@ -744,8 +711,7 @@ public:
 private:
     JsfxProcessor& proc;
     std::unique_ptr<SliderPanel> sliders;   // Kalibre's own view (0197)
-    std::unique_ptr<YsfxGraphicsView> view;
-    std::unique_ptr<uikf::Foreign> viewPart;   // goes before the view it holds
+    std::unique_ptr<JsfxView> view;   // the JSFX's own drawing, Kalibre's own view
     int drawingHeight = 0;   // the JSFX's own window, under the sliders
     theme::Label message;
 };
@@ -857,6 +823,12 @@ bool setJsfxSlider (kf::audio::Parameter& p, double value)
     // Set as the plug-in's own value, not as a hand on a control: not "last touched".
     s->setValue ((float) s->fromYsfx (value));
     return true;
+}
+
+ysfx_s* jsfxEffect (DeviceInstance& p)
+{
+    auto* j = kfOf<JsfxProcessor> (&p);
+    return j != nullptr ? j->effect() : nullptr;
 }
 
 double jsfxVariable (DeviceInstance& p, const char* name)

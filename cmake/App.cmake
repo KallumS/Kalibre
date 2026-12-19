@@ -318,14 +318,12 @@ add_library(KalibreApp STATIC
     Source/Engine/ClipLauncherDevice.cpp
     Source/Engine/ClipLauncherEditor.cpp
     Source/Engine/JsfxDevice.cpp
+    Source/Engine/JsfxView.cpp
     Source/Engine/NoteSplitter.cpp
     Source/Engine/LuaTool/LuaTool.cpp
     Source/Engine/LuaTool/ToolSession.cpp
     Source/Engine/LuaTool/ImGuiLua.cpp
     Source/Engine/LuaTool/GfxTool.cpp
-    ${ysfx_SOURCE_DIR}/plugin/components/graphics_view.cpp
-    ${ysfx_SOURCE_DIR}/plugin/utility/async_updater.cpp
-    ${ysfx_SOURCE_DIR}/plugin/utility/rt_semaphore.cpp
     Source/Engine/BuiltinInstruments.cpp
     Source/Engine/HardwareInsert.cpp
     Source/Engine/Mp3Writer.cpp
@@ -577,6 +575,10 @@ if(KALIBRE_BUILD_TESTS)
         INCLUDE_DIRECTORIES ${CMAKE_CURRENT_SOURCE_DIR}/ThirdParty/ScaleView/Source
         COMPILE_DEFINITIONS "JucePlugin_Name=\"ScaleView\";createPluginFilter=scaleViewPluginFilter")
     target_include_directories(KalibreAppTests PRIVATE Tests)
+    # ysfx's own JUCE view of a JSFX's drawing, to compare Kalibre's own with (0199
+    # layer 7, piece 6, step 9): the tests' until piece 8, with Kalibre's drop fix.
+    target_sources(KalibreAppTests PRIVATE ${ysfx_SOURCE_DIR}/plugin/components/graphics_view.cpp
+        ${ysfx_SOURCE_DIR}/plugin/utility/async_updater.cpp ${ysfx_SOURCE_DIR}/plugin/utility/rt_semaphore.cpp)
     if(APPLE)
         target_sources(KalibreAppTests PRIVATE Tests/App/TestKontaktDropMac.mm Tests/App/TestOwnWindowMac.mm Tests/App/TestNativeCutMac.mm Tests/App/TestOwnLeftoversMac.mm Tests/App/TestUatMac.mm)
         set_source_files_properties(Tests/App/TestKontaktDropMac.mm Tests/App/TestOwnWindowMac.mm Tests/App/TestNativeCutMac.mm Tests/App/TestOwnLeftoversMac.mm Tests/App/TestUatMac.mm PROPERTIES COMPILE_FLAGS "-fobjc-arc")

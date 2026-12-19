@@ -1094,6 +1094,195 @@ TEST ("family devices: Transient Shuffler's window drawing leaves its 8 voices a
     CHECK_EQ (jsfxVariable (*inst, "N_VOICES"), 8.0);
 }
 
+#include "JsfxView.h"
+#include "DrawJuce.h"
+#include "components/graphics_view.h"   // ysfx's own JUCE view, the tests' until piece 8
+
+TEST ("stage 6 (0199, layer 7, piece 6, step 9): a JSFX's own drawing in Kalibre's own view is ysfx's JUCE view's, pixel for pixel, the pointer, its buttons and the wheel told it as ysfx told them")
+{
+    // What each view told the JSFX and what it drew. One view at a time: two JSFX
+    // drawing at once share LICE's fonts (ysfx's issue 44: SWELL's text crashed), and
+    // each view keeps only its own JSFX from that.
+    struct Seen { double x = 0, y = 0, capDown = 0, wheel = 0, capUp = -1; kf::draw::Image picture; };
+    int compared = 0;
+    for (const char* id : { "reverberator", "transient-shuffler", "midi-production-center", "midular" })
+    {
+        auto drive = [&] (bool juceView)
+        {
+            Seen seen;
+            testing::Made inst = makeJsfx (jsfxRef (spec (id)));
+            CHECK (inst != nullptr);
+            if (! inst) return seen;
+            inst->prepareToPlay (48000, 512);
+            auto run = [&] (int ms)
+            {
+                const auto until = Time::getMillisecondCounter() + (uint32) ms;
+                while (Time::getMillisecondCounter() < until)
+                {
+                    MessageManager::getInstance()->runDispatchLoopUntil (20);
+                    play (*inst, 1);
+                }
+            };
+            const Point<float> at (151.0f, 97.0f);
+            std::unique_ptr<YsfxGraphicsView> theirs;
+            std::unique_ptr<kal::JsfxView> mine;
+            auto juceMouse = [&] (ModifierKeys m)
+            {
+                return MouseEvent (Desktop::getInstance().getMainMouseSource(), at, m, MouseInputSource::defaultPressure,
+                                   0.0f, 0.0f, 0.0f, 0.0f, theirs.get(), theirs.get(), Time::getCurrentTime(), at, Time::getCurrentTime(), 1, false);
+            };
+            kf::ui::Mouse ours;
+            ours.position = { at.x, at.y };
+            // The same size, off the screen.
+            if (juceView) { theirs = std::make_unique<YsfxGraphicsView>(); theirs->setSize (640, 400); theirs->setEffect (jsfxEffect (*inst)); }
+            else { mine = std::make_unique<kal::JsfxView>(); mine->setBounds ({ 0, 0, 640, 400 }); mine->setEffect (jsfxEffect (*inst)); }
+            run (1200);
+            // The pointer over it.
+            if (theirs) static_cast<MouseListener&> (*theirs).mouseMove (juceMouse ({}));
+            else mine->mouseMove (ours);
+            run (300);
+            seen.x = jsfxVariable (*inst, "mouse_x");
+            seen.y = jsfxVariable (*inst, "mouse_y");
+            // What it drew, before the theme: ysfx's view as JUCE draws it, Kalibre's as the JSFX drew it.
+            seen.picture = theirs ? kfImageOf (theirs->createComponentSnapshot (theirs->getLocalBounds(), true, 1.0f)) : mine->frame();
+            // A button down and the wheel turned, then the button up.
+            if (theirs)
+            {
+                static_cast<MouseListener&> (*theirs).mouseDown (juceMouse (ModifierKeys (ModifierKeys::leftButtonModifier)));
+                static_cast<MouseListener&> (*theirs).mouseWheelMove (juceMouse ({}), MouseWheelDetails { 0.0f, 0.5f, false, false, false });
+            }
+            else
+            {
+                auto down = ours;
+                down.mods = kf::ui::Modifiers (kf::ui::Modifiers::leftButton);
+                mine->mouseDown (down);
+                mine->mouseWheel (ours, kf::ui::Wheel { 0.0f, 0.5f });
+            }
+            run (300);
+            seen.capDown = jsfxVariable (*inst, "mouse_cap");
+            seen.wheel = jsfxVariable (*inst, "mouse_wheel");
+            if (theirs) static_cast<MouseListener&> (*theirs).mouseUp (juceMouse ({}));
+            else mine->mouseUp (ours);
+            run (300);
+            seen.capUp = jsfxVariable (*inst, "mouse_cap");
+            theirs.reset();   // the view goes first, then the JSFX
+            mine.reset();
+            return seen;
+        };
+        const auto t = drive (true);
+        const auto m = drive (false);
+        std::printf ("  %s: the pointer %.0f, %.0f and %.0f, %.0f; mouse_cap %.0f and %.0f, then %.0f and %.0f; mouse_wheel %.0f and %.0f\n",
+                     id, t.x, t.y, m.x, m.y, t.capDown, m.capDown, t.capUp, m.capUp, t.wheel, m.wheel);
+        CHECK_EQ (m.x, t.x);
+        CHECK_EQ (m.y, t.y);
+        CHECK (m.x > 0);
+        CHECK_EQ (m.capDown, t.capDown);
+        CHECK_EQ (m.capUp, t.capUp);
+        CHECK_EQ (m.wheel, t.wheel);
+        CHECK (m.picture.isValid() && m.picture.getWidth() == 640 && m.picture.getHeight() == 400);
+        CHECK (t.picture.getWidth() == 640 && t.picture.getHeight() == 400);
+        if (m.picture.getWidth() == 640 && t.picture.getWidth() == 640)
+        {
+            // A JSFX that moves by the clock (a meter, a blink) may differ a little.
+            int apart = 0;
+            for (int py = 0; py < 400; ++py)
+                for (int px = 0; px < 640; ++px)
+                    apart += m.picture.pixel (px, py) != t.picture.pixel (px, py) ? 1 : 0;
+            std::printf ("  %s: %d of 256000 pixels apart\n", id, apart);
+            CHECK (apart * 100 < 256000);
+            ++compared;
+        }
+    }
+    CHECK_EQ (compared, 4);
+}
+
+#include "ysfx.h"
+
+TEST ("stage 6 (0199, layer 7, piece 6, step 9): a JSFX's keys reach it from Kalibre's own view as from ysfx's, and its gfx_showmenu is Kalibre's own menu, the one chosen answered on the JSFX's thread")
+{
+    // A JSFX of the test's own: the keys it's given, in turn, and a menu on a right-click.
+    const auto file = File::getSpecialLocation (File::tempDirectory).getChildFile ("kalibre-view-test.jsfx");
+    file.replaceWithText ("desc:Kalibre's view test\n"
+                          "@init\nn = 0; chosen = -1; was = 0;\n"
+                          "@gfx 320 200\n"
+                          "gfx_r = gfx_g = gfx_b = 1; gfx_rect (10, 10, 30, 20);\n"
+                          "while (c = gfx_getchar(); c > 0 ? (n == 0 ? k0 = c : n == 1 ? k1 = c : n == 2 ? k2 = c : n == 3 ? k3 = c : k4 = c; n += 1;); c > 0;);\n"
+                          "(mouse_cap & 2) ? (was == 0 ? (was = 1; gfx_x = mouse_x; gfx_y = mouse_y;\n"
+                          "    chosen = gfx_showmenu (\"First|!Second|#Greyed||>Sub|Inner|<Last|Third\");)) : was = 0;\n");
+    auto load = [&]
+    {
+        ysfx_config_u config { ysfx_config_new() };
+        ysfx_u fx { ysfx_new (config.get()) };
+        CHECK (ysfx_load_file (fx.get(), file.getFullPathName().toRawUTF8(), 0) && ysfx_compile (fx.get(), 0));
+        ysfx_set_sample_rate (fx.get(), 48000);
+        ysfx_set_block_size (fx.get(), 512);
+        ysfx_init (fx.get());
+        return fx;
+    };
+    auto var = [] (ysfx_t* fx, const char* name) { const auto* v = ysfx_find_var (fx, name); return v != nullptr ? (double) *v : -99.0; };
+    auto run = [] (int ms) { const auto until = Time::getMillisecondCounter() + (uint32) ms; while (Time::getMillisecondCounter() < until) MessageManager::getInstance()->runDispatchLoopUntil (20); };
+    auto keysOf = [&] (ysfx_t* fx) { return kf::String (var (fx, "n")) + ": " + kf::String (var (fx, "k0")) + " " + kf::String (var (fx, "k1")) + " " + kf::String (var (fx, "k2")) + " " + kf::String (var (fx, "k3")); };
+
+    // F3, Ctrl+A, x, the left arrow: ysfx's view, then Kalibre's (one at a time: ysfx's issue 44).
+    kf::String theirKeys, myKeys;
+    {
+        auto fx = load();
+        YsfxGraphicsView theirs;
+        theirs.setSize (320, 200);
+        theirs.setEffect (fx.get());
+        run (300);
+        auto& c = static_cast<Component&> (theirs);
+        c.keyPressed (KeyPress (KeyPress::F3Key));
+        c.keyPressed (KeyPress ('A', ModifierKeys::ctrlModifier, 1));
+        c.keyPressed (KeyPress ('X', ModifierKeys(), 'x'));
+        c.keyPressed (KeyPress (KeyPress::leftKey));
+        run (400);
+        theirKeys = keysOf (fx.get());
+    }
+    {
+        auto fx = load();
+        kal::JsfxView mine;
+        mine.setBounds ({ 0, 0, 320, 200 });
+        mine.setEffect (fx.get());
+        run (300);
+        using K = kf::ui::Key;
+        mine.keyPressed (K (K::F1 + 2));
+        mine.keyPressed (K ('A', kf::ui::Modifiers (kf::ui::Modifiers::ctrl), 1));
+        mine.keyPressed (K ('X', {}, 'x'));
+        mine.keyPressed (K (K::left));
+        run (400);
+        myKeys = keysOf (fx.get());
+        std::printf ("  keys: ysfx's view gave %s; Kalibre's %s\n", theirKeys.toRawUTF8(), myKeys.toRawUTF8());
+        CHECK (myKeys == theirKeys);
+        CHECK (myKeys.startsWith ("4: "));
+
+        // A right-click: the JSFX asks for its menu (on its own thread, which waits); chosen once it's open.
+        std::string seen;
+        std::function<void (const kf::ui::Menu&, const std::string&)> describe = [&] (const kf::ui::Menu& m, const std::string& in)
+        {
+            for (auto& i : m.items())
+            {
+                if (i.isSeparator()) { seen += in + "---|"; continue; }
+                seen += in + i.text.toStdString() + (i.sub ? "" : " " + std::to_string (i.id)) + (i.ticked ? " ticked" : "") + (i.enabled ? "" : " greyed") + "|";
+                if (i.sub) describe (*i.sub, in + "  ");
+            }
+        };
+        kf::ui::Mouse right;
+        right.position = { 40, 30 };
+        right.mods = kf::ui::Modifiers (kf::ui::Modifiers::rightButton);
+        mine.mouseDown (right);
+        const auto until = Time::getMillisecondCounter() + 3000;
+        while (uikf::heldMenu() == nullptr && Time::getMillisecondCounter() < until) MessageManager::getInstance()->runDispatchLoopUntil (10);
+        CHECK (uikf::heldMenu() != nullptr);
+        if (auto* m = uikf::heldMenu()) { describe (*m, ""); uikf::chooseInHeldMenu (5); }
+        mine.mouseUp (right);
+        run (300);
+        CHECK_EQ (seen, std::string ("First 1|Second 2 ticked|Greyed 3 greyed|---|Sub|  Inner 4|  Last 5|Third 6|"));
+        CHECK_EQ (var (fx.get(), "chosen"), 5.0);
+    }
+    file.deleteFile();
+}
+
 TEST ("family devices: Trombolese plays the UAT's melody (A4 to G5, at 100 BPM) without blowing up: no louder at its end than through it (found in the UAT)")
 {
     Project p;

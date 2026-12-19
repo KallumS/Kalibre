@@ -27,6 +27,8 @@
 #include <memory>
 #include <vector>
 
+struct ysfx_s;   // ysfx.h's effect
+
 namespace kal
 {
 
@@ -74,6 +76,8 @@ juce::String jsfxLoadError (DeviceInstance&);
 // One of a JSFX's own variables, for the tests to look inside it.
 double jsfxVariable (DeviceInstance&, const char* name);
 double jsfxMemory (DeviceInstance&, unsigned int address);
+// The effect ysfx runs (tests: to give a view of its drawing); null for no JSFX.
+ysfx_s* jsfxEffect (DeviceInstance&);
 
 // The JSFX a reference names, made; nullptr if it names none.
 std::unique_ptr<DeviceInstance> makeJsfx (const PluginRef&);

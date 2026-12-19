@@ -20,15 +20,19 @@
 #include <windows.h>
 #include <d2d1.h>
 #include <dwrite.h>
+#include <dwrite_2.h>
 #include <wincodec.h>
 #include <wrl/client.h>
 
 #include <algorithm>
+#include <atomic>
 #include <cmath>
+#include <cwctype>
 #include <cstring>
 #include <map>
 #include <string>
 #include <tuple>
+#include <vector>
 
 #pragma comment (lib, "d2d1.lib")
 #pragma comment (lib, "dwrite.lib")
@@ -78,6 +82,137 @@ std::wstring wide (const std::string& u)
 // JUCE's sans-serif on Windows.
 constexpr const wchar_t* sansSerif = L"Verdana";
 
+// The same font from its own file, without Windows' bold or slant made up for it.
+ComPtr<IDWriteFont> withoutSimulations (IDWriteFont* font)
+{
+    ComPtr<IDWriteFontFace> face;
+    if (FAILED (font->CreateFontFace (&face)) || face == nullptr) return {};
+    UINT32 n = 0;
+    face->GetFiles (&n, nullptr);
+    std::vector<IDWriteFontFile*> files (n, nullptr);
+    if (n == 0 || FAILED (face->GetFiles (&n, files.data()))) return {};
+    ComPtr<IDWriteFontFace> plain;
+    dw()->CreateFontFace (face->GetType(), n, files.data(), face->GetIndex(), DWRITE_FONT_SIMULATIONS_NONE, &plain);
+    for (auto* file : files) if (file != nullptr) file->Release();
+    ComPtr<IDWriteFontCollection> fonts;
+    ComPtr<IDWriteFont> out;
+    if (plain != nullptr && SUCCEEDED (dw()->GetSystemFontCollection (&fonts, FALSE)))
+        fonts->GetFontFromFontFace (plain.Get(), &out);
+    if (out == nullptr || out->GetSimulations() != DWRITE_FONT_SIMULATIONS_NONE) return {};
+    return out;
+}
+
+std::wstring familyNameOf (IDWriteFont* font)
+{
+    ComPtr<IDWriteFontFamily> family;
+    ComPtr<IDWriteLocalizedStrings> names;
+    if (FAILED (font->GetFontFamily (&family)) || FAILED (family->GetFamilyNames (&names)) || names == nullptr) return {};
+    UINT32 index = 0, length = 0;
+    BOOL exists = FALSE;
+    names->FindLocaleName (L"en-us", &index, &exists);
+    if (! exists) index = 0;
+    names->GetStringLength (index, &length);
+    std::wstring name ((size_t) length + 1, L'\0');
+    names->GetString (index, name.data(), length + 1);
+    name.resize (length);
+    return name;
+}
+
+// Windows' own fallback (a character the typeface lacks, as the note sign in Verdana,
+// from Segoe UI Symbol), the font it falls back to drawn from its own file, as JUCE draws one through
+// HarfBuzz: in bold, a fallback with no bold of its own isn't thickened and widened by
+// Windows (JUCE's createSystemFallback; Build 902 measured bold lines 0.02 of the height
+// wider than JUCE's). The typeface asked for keeps Windows' bold and slant where it has none.
+class PlainFallback final : public IDWriteFontFallback
+{
+public:
+    explicit PlainFallback (ComPtr<IDWriteFontFallback> s) : system (std::move (s)) {}
+
+    HRESULT STDMETHODCALLTYPE QueryInterface (REFIID id, void** out) override
+    {
+        if (id == __uuidof (IUnknown) || id == __uuidof (IDWriteFontFallback)) { *out = this; AddRef(); return S_OK; }
+        *out = nullptr;
+        return E_NOINTERFACE;
+    }
+    ULONG STDMETHODCALLTYPE AddRef() override { return ++refs; }
+    ULONG STDMETHODCALLTYPE Release() override { return --refs; }   // kept for the program's life
+
+    HRESULT STDMETHODCALLTYPE MapCharacters (IDWriteTextAnalysisSource* source, UINT32 position, UINT32 length,
+                                             IDWriteFontCollection* base, const wchar_t* family, DWRITE_FONT_WEIGHT weight,
+                                             DWRITE_FONT_STYLE style, DWRITE_FONT_STRETCH stretch,
+                                             UINT32* mappedLength, IDWriteFont** mappedFont, FLOAT* scale) override
+    {
+        const auto r = system->MapCharacters (source, position, length, base, family, weight, style, stretch, mappedLength, mappedFont, scale);
+        if (FAILED (r) || mappedFont == nullptr || *mappedFont == nullptr || (*mappedFont)->GetSimulations() == DWRITE_FONT_SIMULATIONS_NONE)
+            return r;
+        if (family != nullptr && sameName (familyNameOf (*mappedFont), family)) return r;
+        if (auto plain = withoutSimulations (*mappedFont))
+        {
+            (*mappedFont)->Release();
+            *mappedFont = plain.Detach();
+        }
+        return r;
+    }
+
+private:
+    static bool sameName (const std::wstring& a, const wchar_t* b)
+    {
+        const std::wstring other (b);
+        return a.size() == other.size() && std::equal (a.begin(), a.end(), other.begin(), [] (wchar_t x, wchar_t y) { return std::towlower (x) == std::towlower (y); });
+    }
+    ComPtr<IDWriteFontFallback> system;
+    std::atomic<ULONG> refs { 1 };
+};
+
+IDWriteFontFallback* plainFallback()
+{
+    static PlainFallback* f = [] () -> PlainFallback*
+    {
+        ComPtr<IDWriteFactory2> factory;
+        ComPtr<IDWriteFontFallback> system;
+        if (FAILED (dw()->QueryInterface (__uuidof (IDWriteFactory2), reinterpret_cast<void**> (factory.GetAddressOf()))) || FAILED (factory->GetSystemFontFallback (&system)) || system == nullptr)
+            return nullptr;
+        return new PlainFallback (system);
+    }();
+    return f;
+}
+
+// The tallest above and below the line of the fonts a line is drawn in (a fallback's
+// among them), as JUCE's line metrics take them.
+class FontsUsed final : public IDWriteTextRenderer
+{
+public:
+    float ascent = 0, descent = 0;
+
+    HRESULT STDMETHODCALLTYPE QueryInterface (REFIID id, void** out) override
+    {
+        if (id == __uuidof (IUnknown) || id == __uuidof (IDWritePixelSnapping) || id == __uuidof (IDWriteTextRenderer)) { *out = this; return S_OK; }
+        *out = nullptr;
+        return E_NOINTERFACE;
+    }
+    ULONG STDMETHODCALLTYPE AddRef() override { return 1; }    // on the stack
+    ULONG STDMETHODCALLTYPE Release() override { return 1; }
+    HRESULT STDMETHODCALLTYPE IsPixelSnappingDisabled (void*, BOOL* no) override { *no = TRUE; return S_OK; }
+    HRESULT STDMETHODCALLTYPE GetCurrentTransform (void*, DWRITE_MATRIX* m) override { *m = { 1, 0, 0, 1, 0, 0 }; return S_OK; }
+    HRESULT STDMETHODCALLTYPE GetPixelsPerDip (void*, FLOAT* p) override { *p = 1; return S_OK; }
+    HRESULT STDMETHODCALLTYPE DrawGlyphRun (void*, FLOAT, FLOAT, DWRITE_MEASURING_MODE, const DWRITE_GLYPH_RUN* run,
+                                            const DWRITE_GLYPH_RUN_DESCRIPTION*, IUnknown*) override
+    {
+        if (run != nullptr && run->fontFace != nullptr)
+        {
+            DWRITE_FONT_METRICS m {};
+            run->fontFace->GetMetrics (&m);
+            const float unit = run->fontEmSize / (float) std::max<UINT16> (1, m.designUnitsPerEm);
+            ascent = std::max (ascent, (float) m.ascent * unit);
+            descent = std::max (descent, (float) m.descent * unit);
+        }
+        return S_OK;
+    }
+    HRESULT STDMETHODCALLTYPE DrawUnderline (void*, FLOAT, FLOAT, const DWRITE_UNDERLINE*, IUnknown*) override { return S_OK; }
+    HRESULT STDMETHODCALLTYPE DrawStrikethrough (void*, FLOAT, FLOAT, const DWRITE_STRIKETHROUGH*, IUnknown*) override { return S_OK; }
+    HRESULT STDMETHODCALLTYPE DrawInlineObject (void*, FLOAT, FLOAT, IDWriteInlineObject*, BOOL, BOOL, IUnknown*) override { return S_OK; }
+};
+
 ComPtr<IDWriteTextFormat> formatOf (Font f)
 {
     static std::map<std::tuple<float, bool, bool, std::string>, ComPtr<IDWriteTextFormat>> made;
@@ -86,13 +221,16 @@ ComPtr<IDWriteTextFormat> formatOf (Font f)
     ComPtr<IDWriteTextFormat> format;
     const auto family = f.face.isEmpty() ? std::wstring (sansSerif) : wide (f.face.toStdString());
     dw()->CreateTextFormat (family.c_str(), nullptr, f.bold ? DWRITE_FONT_WEIGHT_BOLD : DWRITE_FONT_WEIGHT_NORMAL,
-                            f.italic ? DWRITE_FONT_STYLE_OBLIQUE : DWRITE_FONT_STYLE_NORMAL, DWRITE_FONT_STRETCH_NORMAL,
+                            f.italic ? DWRITE_FONT_STYLE_ITALIC : DWRITE_FONT_STYLE_NORMAL, DWRITE_FONT_STRETCH_NORMAL,
                             f.height, L"en-us", &format);
     if (format != nullptr)
     {
         format->SetWordWrapping (DWRITE_WORD_WRAPPING_NO_WRAP);
         format->SetParagraphAlignment (DWRITE_PARAGRAPH_ALIGNMENT_NEAR);
         format->SetTextAlignment (DWRITE_TEXT_ALIGNMENT_LEADING);
+        ComPtr<IDWriteTextFormat1> withFallback;
+        if (auto* fallback = plainFallback(); fallback != nullptr && SUCCEEDED (format.As (&withFallback)))
+            withFallback->SetFontFallback (fallback);
     }
     made[key] = format;
     return format;
@@ -117,7 +255,7 @@ Metrics metricsOf (Font f)
         ComPtr<IDWriteFont> font;
         if (exists && SUCCEEDED (fonts->GetFontFamily (index, &family))
             && SUCCEEDED (family->GetFirstMatchingFont (f.bold ? DWRITE_FONT_WEIGHT_BOLD : DWRITE_FONT_WEIGHT_NORMAL, DWRITE_FONT_STRETCH_NORMAL,
-                                                       f.italic ? DWRITE_FONT_STYLE_OBLIQUE : DWRITE_FONT_STYLE_NORMAL, &font)))
+                                                       f.italic ? DWRITE_FONT_STYLE_ITALIC : DWRITE_FONT_STYLE_NORMAL, &font)))
         {
             DWRITE_FONT_METRICS m {};
             font->GetMetrics (&m);
@@ -501,6 +639,13 @@ struct DirectWriteMeasurer : Measurer
         const auto& u = text.toStdString();
         TextLine l (wide (u), f);
         out.width = l.width (true);
+        if (l.layout != nullptr)
+        {
+            FontsUsed used;
+            l.layout->Draw (nullptr, &used, 0, 0);
+            out.ascent = std::max (out.ascent, used.ascent);
+            out.descent = std::max (out.descent, used.descent);
+        }
         // Each character's left edge: where the caret stands before it.
         UINT32 at = 0;   // in UTF-16
         for (size_t i = 0; i < u.size();)

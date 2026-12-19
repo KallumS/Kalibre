@@ -582,6 +582,22 @@ std::vector<std::string> played (const std::string& bundle)
     blockOf ("note 126", [] (Events& e) { e.midi (20, { 0x90, 126, 64 }); });
     settle (100);
     blockOf ("after note 126", [] (Events&) {});
+    // Note 126 asks for Brightness to be set later, on the plug-in's own message thread (on
+    // Linux a thread of its own, JUCE's and Kalibre's alike): told the host in the block that
+    // asked or the next, as that thread runs in time or not (Build 902: JUCE's in the first,
+    // Kalibre's in the next). Kept in the next, so both are compared alike.
+    {
+        const auto header = [] (const std::string& l) { return ! l.empty() && l[0] != ' '; };
+        size_t at = 0;
+        while (at < out.size() && out[at].rfind ("after note 126", 0) != 0) ++at;
+        std::vector<std::string> early;
+        for (size_t i = at; i > 0 && ! header (out[i - 1]);)
+        {
+            --i;
+            if (out[i].find ("urn:kalibre:testplugin:brightness") != std::string::npos) { early.insert (early.begin(), out[i]); out.erase (out.begin() + (std::ptrdiff_t) i); --at; }
+        }
+        if (at + 1 < out.size()) out.insert (out.begin() + (std::ptrdiff_t) at + 2, early.begin(), early.end());
+    }
     blockOf ("the same width again", [] (Events& e) { e.set (0, "urn:kalibre:testplugin:width", 100.0f / 127.0f); });
     p.enabled = 0;
     blockOf ("not enabled", [] (Events& e) { e.midi (5, { 0x90, 62, 90 }); e.midi (7, { 0xf0, 0x7e, 0x01, 0xf7 }); e.midi (9, { 0xe0, 0, 64 }); });

@@ -907,7 +907,14 @@ TEST ("stage 6 (0199, layer 6): a film on the Mac and Windows, as JUCE's: length
     CHECK_EQ (mine.getNativeSize().height, theirs.getVideoNativeSize().getHeight());
     CHECK_EQ (mine.getNativeSize().width, 160);
     mine.setVolume (0.0f); theirs.setAudioVolume (0.0f);
+   #if KF_WINDOWS
+    // JUCE's DirectShow film reads its volume without looking at the answer: a film with no
+    // sound (this one) has none to give, and JUCE's is whatever was in its memory (185262,
+    // Build 902). Kalibre's gives the volume it was set to (a difference kept, in 0199).
+    CHECK_EQ (mine.getVolume(), 0.0f);
+   #else
     CHECK_EQ (mine.getVolume(), theirs.getAudioVolume());
+   #endif
     // Sought to a place, each lands on it, to the frame.
     for (const double at : { 1.5, 0.25, 2.75, 0.0, 2.05 })
     {

@@ -18,6 +18,7 @@
 #include "ImGuiLua.h"
 #include "OwnTypes.h"
 #include "Draw.h"
+#include "Ui.h"
 
 #include <juce_gui_basics/juce_gui_basics.h>
 
@@ -47,9 +48,9 @@ public:
     void mouseMove (float x, float y);
     void mouseButton (int button, bool down);
     void mouseWheel (float dx, float dy);
-    void modifiers (const juce::ModifierKeys&);
+    void modifiers (kf::ui::Modifiers);
     void key (int imguiKey, bool down);
-    void character (juce::juce_wchar);
+    void character (char32_t);
     void focus (bool has);
     bool wantsKeyboard() const;
     bool typing() const;   // a text field of the script's being typed in

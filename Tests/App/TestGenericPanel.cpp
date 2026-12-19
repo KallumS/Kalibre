@@ -300,7 +300,7 @@ void compare (DeviceInstance& d, juce::AudioProcessor& view, const std::string& 
 
     // Each control used, as the musician would, one panel open at a time (both would hear
     // each other's changes): the parameter told the same, and the panel showing the same.
-    auto use = [&] (bool juces, int which) -> std::vector<std::string>
+    auto use = [&] (bool juces, int which, juce::uint32 after) -> std::vector<std::string>
     {
         restore();
         auto opened = make (juces);
@@ -317,7 +317,7 @@ void compare (DeviceInstance& d, juce::AudioProcessor& view, const std::string& 
         std::vector<std::string> out { did };
         for (auto& h : heard.log) out.push_back (h);
         for (auto* p : params) out.push_back (String (p->getValue(), 5).toStdString());
-        auto now = settled (panel, std::max (madeAt, usedAt) + 120);   // past its next look at the parameters
+        auto now = settled (panel, std::max (madeAt, usedAt) + after);   // past its next look at the parameters
         out.insert (out.end(), now.begin(), now.end());
         return out;
     };
@@ -329,8 +329,15 @@ void compare (DeviceInstance& d, juce::AudioProcessor& view, const std::string& 
         settle (*theirs);
         controls = Controls (*theirs).count();
     }
+    // Looked at again, waiting longer, when the two differ: CI's busy Mac ran a panel's
+    // 100 ms look at its parameters late, and one was caught still showing what was set,
+    // not the parameter's own value (Build 902).
     for (int which = 0; which <= controls; ++which)
-        c.same (use (true, which), use (false, which), name + ", control " + std::to_string (which) + " used");
+    {
+        auto theirs = use (true, which, 120), mine = use (false, which, 120);
+        if (theirs != mine) { theirs = use (true, which, 600); mine = use (false, which, 600); }
+        c.same (theirs, mine, name + ", control " + std::to_string (which) + " used");
+    }
 
     // A change made elsewhere (automation, another window): both show it, soon.
     restore();

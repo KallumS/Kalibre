@@ -471,14 +471,25 @@ TEST ("stage 6 (0199, layer 7, piece 6): a bare window of Kalibre's own on Linux
     };
     const auto theirs = juceOne.getPeer() != nullptr ? (unsigned long) (uintptr_t) juceOne.getPeer()->getNativeHandle() : 0ul;
     CHECK (theirs != 0);
+    // JUCE writes these only where the X server knew their names when JUCE started (a window
+    // manager makes them): with none (CI's Xvfb, Build 902) its window has none to compare,
+    // and Kalibre's is held to JUCE's rule for a window with no flags instead
+    // (XWindowSystem::setWindowType and removeWindowDecorations).
+    auto atom = [d] (const char* name) { return (long) XInternAtom (d, name, False); };
+    const bool juceWrote = ! property (theirs, "_NET_WM_WINDOW_TYPE").empty();
+    std::printf ("    JUCE's window %s\n", juceWrote ? "has its hints: compared" : "has no hints (no window manager): JUCE's rule instead");
+    const std::vector<long> typeByRule { atom (juce::Desktop::canUseSemiTransparentWindows() ? "_NET_WM_WINDOW_TYPE_COMBO" : "_NET_WM_WINDOW_TYPE_NORMAL") };
+    const std::vector<long> stateByRule { atom ("_NET_WM_STATE_SKIP_TASKBAR") };
     for (const char* name : { "_NET_WM_WINDOW_TYPE", "_NET_WM_STATE" })
     {
-        const auto a = property (bare.xWindow(), name), b = property (theirs, name);
+        const auto a = property (bare.xWindow(), name);
+        const auto b = juceWrote ? property (theirs, name) : (std::string (name) == "_NET_WM_WINDOW_TYPE" ? typeByRule : stateByRule);
         CHECK_EQ (a.size(), b.size());
         for (size_t i = 0; i < std::min (a.size(), b.size()); ++i) CHECK_EQ (a[i], b[i]);
     }
-    // Motif's hints: no decorations, as JUCE's (it writes the first four of the five).
-    const auto mine = property (bare.xWindow(), "_MOTIF_WM_HINTS"), juces = property (theirs, "_MOTIF_WM_HINTS");
+    // Motif's hints: no decorations, as JUCE's (it writes the first four of the five: flags 2, decorations 0).
+    const auto mine = property (bare.xWindow(), "_MOTIF_WM_HINTS");
+    const auto juces = juceWrote ? property (theirs, "_MOTIF_WM_HINTS") : std::vector<long> { 2, 0, 0, 0 };
     CHECK (mine.size() >= 3 && juces.size() >= 3);
     if (mine.size() >= 3 && juces.size() >= 3)
     {

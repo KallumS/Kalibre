@@ -68,6 +68,9 @@ void plainWords (PangoContext* c)
     cairo_font_options_set_hint_metrics (o, CAIRO_HINT_METRICS_OFF);
     pango_cairo_context_set_font_options (c, o);
     cairo_font_options_destroy (o);
+    // Pango 1.44 on rounds each glyph's place to a whole pixel unless told not to: a line
+    // measured up to 12 pixels from JUCE's (Build 902), which never rounded.
+    pango_context_set_round_glyph_positions (c, FALSE);
 }
 
 PangoContext* measuring()
