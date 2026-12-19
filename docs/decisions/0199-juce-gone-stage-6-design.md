@@ -1741,7 +1741,10 @@ switch, as the window's and the audio files' do.
      `String` reads plain bytes as Latin-1: the `<<` test gives it the same
      characters as Kalibre's, as UTF-8, where before both sides appended
      JUCE's text. Then `kf::OwnedArray`'s, JUCE's log kept whole in
-     `Tests/App/References/containers/` (`references::differingWords`).) Each
+     `Tests/App/References/containers/` (`references::differingWords`).
+     Then the two XML tests: each tree from its own seed, one piece of
+     code for either side; the tree, JSON and base64 tests in the same
+     file still ask JUCE live.) Each
      framework page says what was proved against JUCE and where its
      answers are kept.
   c. **The tests' windows**: tests that put Kalibre's views in JUCE's

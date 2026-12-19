@@ -148,6 +148,12 @@ of the views, the tests and the tools include it.
 | XML written: header, indents, wrapping, escapes, numbers, every format option | "xml (0194, layer 5): trees made by chance, written…": 12,000 trees in random formats | passes | passes (byte for byte) |
 | A device's XML state (copyXmlToBinary, getXmlFromBinary) | the same test: 4,000 states | passes | passes (byte for byte) |
 | XML read: what JUCE wrote, and that damaged | "xml (0194, layer 5): what JUCE wrote…": 3,000 files, 24,000 spoilt (comments, CDATA, entities, cuts) | passes | passes (the same answer every time) |
+
+The two XML tests keep JUCE's answers (0199 layer 7, piece 8): each tree or
+document is made from its own seed by one piece of code for either side
+(`KfXml`, `JuceXml`), its answers a line, JUCE's kept as fingerprints in
+`Tests/App/References/xml/`. They pass with JUCE not asked, and fail with
+Kalibre writing `>` bare (2,660 trees and 768 documents differ).
 | JSON read as JUCE's `var` read it: whole numbers, decimals, words, true and false, lists and objects as numbers, switches and words (`kf::json::toInt`, `toBool`, `toDouble`, `toText`, `has`, `property`) | "stage 6 (0199, layer 6): JSON is read as JUCE's var reads it: …": 20,000 objects by chance | passes | passes (an object as words is "" where JUCE's gives its address in memory; Kalibre never asks) |
 | The workspace, the editing file, crash reports and bench.json written and read with kf (0199, layer 6) | "window: a key can be given to another command, …", "lower zone: the clip launcher is gone; …", "UAT 9 December: editing choices are read back …", "crash reports: " (3) | passes | passes |
 | ValueTree bytes written and read, cut short | "tree (0194, layer 5)…": 3,000 trees, 15,769 cuts; every value read as int, int64, double, bool and text | passes | passes |

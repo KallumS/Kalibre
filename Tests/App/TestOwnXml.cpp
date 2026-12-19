@@ -9,6 +9,7 @@
 #include "Json.h"
 #include "Tree.h"
 #include "XmlElement.h"
+#include "References.h"
 
 #include <juce_audio_processors/juce_audio_processors.h>
 
@@ -17,6 +18,7 @@
 
 namespace
 {
+namespace refs = kal::testing::references;
 int failures = 0;
 void same (bool ok, const char* what, const std::string& a, const std::string& b = {})
 {
@@ -61,7 +63,63 @@ double randomDouble (std::mt19937& rng)
 }
 
 //==============================================================================
-void build (juce::XmlElement& j, kf::XmlElement& k, std::mt19937& rng, int depth)
+// Each side's XML, so one piece of code builds, writes and reads either (piece 8): JUCE's
+// answers are kept (Tests/App/References/xml/), asked live only while JUCE is here.
+struct KfXml
+{
+    using Element = kf::XmlElement;
+    using Format = kf::XmlTextFormat;
+    static void attribute (Element& e, const char* n, int v) { e.setAttribute (n, v); }
+    static void attribute (Element& e, const char* n, double v) { e.setAttribute (n, v); }
+    static void attribute (Element& e, const char* n, const std::string& v) { e.setAttribute (n, kf::String (v)); }
+    static void text (Element& e, const std::string& t) { e.addTextElement (kf::String (t)); }
+    static Element& child (Element& e, const char* tag) { return *e.createNewChildElement (tag); }
+    static std::string written (const Element& e, const Format& f) { return e.toString (f).toStdString(); }
+    static std::string binary (const Element& e) { return kf::xml::toBinary (e); }
+    static std::string fromBinary (const std::string& b)
+    {
+        auto back = kf::xml::fromBinary (b.data(), b.size());
+        return back != nullptr ? back->toString().toStdString() : std::string ("(none)");
+    }
+    static std::string parsed (const std::string& text)
+    {
+        auto e = kf::parseXML (kf::String (text));
+        return e != nullptr ? e->toString().toStdString() : std::string ("(none)");
+    }
+};
+#if KALIBRE_TESTS_ASK_JUCE
+struct JuceXml
+{
+    using Element = juce::XmlElement;
+    using Format = juce::XmlElement::TextFormat;
+    static juce::String utf8 (const std::string& s) { return juce::String::fromUTF8 (s.data(), (int) s.size()); }
+    static void attribute (Element& e, const char* n, int v) { e.setAttribute (juce::String::fromUTF8 (n), v); }
+    static void attribute (Element& e, const char* n, double v) { e.setAttribute (juce::String::fromUTF8 (n), v); }
+    static void attribute (Element& e, const char* n, const std::string& v) { e.setAttribute (juce::String::fromUTF8 (n), utf8 (v)); }
+    static void text (Element& e, const std::string& t) { e.addTextElement (utf8 (t)); }
+    static Element& child (Element& e, const char* tag) { return *e.createNewChildElement (juce::String::fromUTF8 (tag)); }
+    static std::string written (const Element& e, const Format& f) { return e.toString (f).toStdString(); }
+    static std::string binary (const Element& e)
+    {
+        juce::MemoryBlock mb;
+        juce::AudioProcessor::copyXmlToBinary (e, mb);
+        return std::string (static_cast<const char*> (mb.getData()), mb.getSize());
+    }
+    static std::string fromBinary (const std::string& b)
+    {
+        auto back = juce::AudioProcessor::getXmlFromBinary (b.data(), (int) b.size());
+        return back != nullptr ? back->toString().toStdString() : std::string ("(none)");
+    }
+    static std::string parsed (const std::string& text)
+    {
+        auto e = juce::parseXML (utf8 (text));
+        return e != nullptr ? e->toString().toStdString() : std::string ("(none)");
+    }
+};
+#endif
+
+template <typename X>
+void build (typename X::Element& e, std::mt19937& rng, int depth)
 {
     const int numAttributes = (int) (rng() % 6);
     for (int i = 0; i < numAttributes; ++i)
@@ -69,48 +127,63 @@ void build (juce::XmlElement& j, kf::XmlElement& k, std::mt19937& rng, int depth
         const char* name = tagNames[rng() % std::size (tagNames)];
         switch (rng() % 4)
         {
-            case 0: { const auto v = (int) (rng() % 200000) - 100000; j.setAttribute (juce::String::fromUTF8 (name), v); k.setAttribute (name, v); break; }
-            case 1: { const auto v = randomDouble (rng); j.setAttribute (juce::String::fromUTF8 (name), v); k.setAttribute (name, v); break; }
-            default:
-            {
-                const auto v = randomText (rng);
-                j.setAttribute (juce::String::fromUTF8 (name), juce::String::fromUTF8 (v.data(), (int) v.size()));
-                k.setAttribute (name, kf::String (v));
-            }
+            case 0: X::attribute (e, name, (int) (rng() % 200000) - 100000); break;
+            case 1: X::attribute (e, name, randomDouble (rng)); break;
+            default: X::attribute (e, name, randomText (rng));
         }
     }
     if (depth >= 4) return;
     const int numChildren = (int) (rng() % 5);
     for (int i = 0; i < numChildren; ++i)
     {
-        if (rng() % 3 == 0)
-        {
-            const auto t = randomText (rng);
-            j.addTextElement (juce::String::fromUTF8 (t.data(), (int) t.size()));
-            k.addTextElement (kf::String (t));
-        }
+        if (rng() % 3 == 0) X::text (e, randomText (rng));
         else
         {
             const char* tag = tagNames[rng() % std::size (tagNames)];
-            build (*j.createNewChildElement (juce::String::fromUTF8 (tag)), *k.createNewChildElement (tag), rng, depth + 1);
+            build<X> (X::child (e, tag), rng, depth + 1);
         }
     }
 }
 
-struct Formats { juce::XmlElement::TextFormat j; kf::XmlTextFormat k; };
-
-Formats randomFormat (std::mt19937& rng)
+template <typename X>
+typename X::Format randomFormat (std::mt19937& rng)
 {
-    Formats f;
-    if (rng() % 3 == 0) { f.j = f.j.singleLine(); f.k = f.k.singleLine(); }
-    else if (rng() % 3 == 0) { f.j.newLineChars = "\n"; f.k.newLineChars = "\n"; }
-    if (rng() % 3 == 0) { f.j = f.j.withoutHeader(); f.k = f.k.withoutHeader(); }
+    typename X::Format f;
+    if (rng() % 3 == 0) f = f.singleLine();
+    else if (rng() % 3 == 0) f.newLineChars = "\n";
+    if (rng() % 3 == 0) f = f.withoutHeader();
     const int wraps[] = { 60, 0, 10, 200 };
-    f.j.lineWrapLength = f.k.lineWrapLength = wraps[rng() % 4];
-    if (rng() % 6 == 0) { f.j.dtd = "<!DOCTYPE thing>"; f.k.dtd = "<!DOCTYPE thing>"; }
-    if (rng() % 8 == 0) { f.j.customHeader = "<?xml version=\"1.0\"?>"; f.k.customHeader = "<?xml version=\"1.0\"?>"; }
-    if (rng() % 8 == 0) { f.j.customEncoding = "ISO-8859-1"; f.k.customEncoding = "ISO-8859-1"; }
+    f.lineWrapLength = wraps[rng() % 4];
+    if (rng() % 6 == 0) f.dtd = "<!DOCTYPE thing>";
+    if (rng() % 8 == 0) f.customHeader = "<?xml version=\"1.0\"?>";
+    if (rng() % 8 == 0) f.customEncoding = "ISO-8859-1";
     return f;
+}
+
+// A round's answers as one line (as the text tests' are).
+std::string line (const std::vector<std::string>& answers)
+{
+    std::string s;
+    for (auto& a : answers) { s += a; s += '\x1f'; }
+    return s;
+}
+
+// A tree made by chance from its own seed, written in three formats, as a device's state,
+// and that read back.
+template <typename X>
+std::string writtenTree (std::uint32_t seed)
+{
+    std::mt19937 rng (seed);
+    const char* tag = tagNames[rng() % std::size (tagNames)];
+    typename X::Element e (tag);
+    build<X> (e, rng, 0);
+    std::vector<std::string> said;
+    for (int f = 0; f < 3; ++f) said.push_back (X::written (e, randomFormat<X> (rng)));
+    const auto b = X::binary (e);
+    said.push_back (b);
+    // (JUCE can't read back an accented name: the system's iswalnum says "\xc3\xa9" isn't a letter. Nor can kf.)
+    said.push_back (X::fromBinary (b));
+    return line (said);
 }
 
 // Characters changed, added and taken away; JUCE's own reader is left out of the one
@@ -152,83 +225,75 @@ bool juceReadsPastTheEnd (const std::string& s)
     return false;
 }
 
-void compareParsed (const std::string& text, const char* what)
+// A document made by chance from its own seed, written, read, and spoilt eight times
+// and read: what each reading gave, as one line; how many spoilt ones were still XML.
+template <typename X>
+std::string readDocument (std::uint32_t seed, int& spoilt, int& accepted, int& skipped)
 {
-    auto j = juce::parseXML (juce::String::fromUTF8 (text.data(), (int) text.size()));
-    auto k = kf::parseXML (kf::String (text));
-    same ((j == nullptr) == (k == nullptr), what, text, j == nullptr ? "(JUCE: none)" : "(kf: none)");
-    if (j != nullptr && k != nullptr)
+    std::mt19937 rng (seed);
+    typename X::Element e ("ROOT");
+    build<X> (e, rng, 0);
+    const auto text = X::written (e, randomFormat<X> (rng));
+    std::vector<std::string> said { X::parsed (text) };
+    for (int s = 0; s < 8; ++s)
     {
-        const auto a = bytesOf (j->toString()), b = bytesOf (k->toString());
-        same (a == b, what, a, b);
+        const auto bad = spoil (text, rng, spoilers, std::size (spoilers));
+        if (juceReadsPastTheEnd (bad)) { ++skipped; said.push_back ("(left out)"); continue; }
+        said.push_back (X::parsed (bad));
+        ++spoilt;
+        if (said.back() != "(none)") ++accepted;
     }
+    return line (said);
+}
+
+std::vector<std::uint32_t> seeds (std::uint32_t first, int n)
+{
+    std::mt19937 rng (first);
+    std::vector<std::uint32_t> all;
+    for (int i = 0; i < n; ++i) all.push_back ((std::uint32_t) rng());
+    return all;
 }
 } // namespace
 
 TEST ("xml (0194, layer 5): trees made by chance, written by kf and by JUCE in every format, byte for byte")
 {
-    failures = 0;
-    std::mt19937 rng (5150);
-    int written = 0, binaries = 0, readBack = 0;
-    for (int i = 0; i < 4000; ++i)
+    const auto all = seeds (5150, 4000);
+    std::vector<std::string> ours;
+    for (auto seed : all) ours.push_back (writtenTree<KfXml> (seed));
+   #if KALIBRE_TESTS_ASK_JUCE
     {
-        const char* tag = tagNames[rng() % std::size (tagNames)];
-        juce::XmlElement j (juce::String::fromUTF8 (tag));
-        kf::XmlElement k (tag);
-        build (j, k, rng, 0);
-        for (int f = 0; f < 3; ++f)
-        {
-            const auto formats = randomFormat (rng);
-            const auto a = bytesOf (j.toString (formats.j)), b = bytesOf (k.toString (formats.k));
-            same (a == b, "written", a, b);
-            ++written;
-        }
-        juce::MemoryBlock mb;
-        juce::AudioProcessor::copyXmlToBinary (j, mb);
-        const auto kb = kf::xml::toBinary (k);
-        same (std::string (static_cast<const char*> (mb.getData()), mb.getSize()) == kb, "binary state", bytesOf (j.toString()), bytesOf (k.toString()));
-        auto jb = juce::AudioProcessor::getXmlFromBinary (mb.getData(), (int) mb.getSize());
-        auto kbk = kf::xml::fromBinary (mb.getData(), mb.getSize());
-        // (JUCE can't read back an accented name: the system's iswalnum says "\xc3\xa9" isn't a letter. Nor can kf.)
-        same ((jb == nullptr) == (kbk == nullptr) && (jb == nullptr || bytesOf (jb->toString()) == bytesOf (kbk->toString())), "binary state read back",
-              jb != nullptr ? bytesOf (jb->toString()) : std::string ("(none)"), kbk != nullptr ? bytesOf (kbk->toString()) : std::string ("(none)"));
-        if (jb != nullptr) ++readBack;
-        ++binaries;
+        std::vector<std::string> juces;
+        for (auto seed : all) juces.push_back (writtenTree<JuceXml> (seed));
+        refs::keepLines ("xml/trees-written.txt", juces);
     }
-    std::printf ("    %d trees written, %d device states (%d readable by JUCE), %d differences\n", written, binaries, readBack, failures);
-    CHECK_EQ (failures, 0);
+   #endif
+    const int apart = refs::differingLines ("xml/trees-written.txt", ours);
+    std::printf ("    4000 trees, each written three ways and as a device's state, read back: %d differences\n", apart);
+    CHECK_EQ (apart, 0);
 }
 
 TEST ("xml (0194, layer 5): what JUCE wrote, and that spoilt by chance, read by kf and by JUCE the same")
 {
-    failures = 0;
-    std::mt19937 rng (1984);
-    int read = 0, spoilt = 0, skipped = 0, accepted = 0;
-    for (int i = 0; i < 3000; ++i)
+    const auto all = seeds (1984, 3000);
+    int spoilt = 0, accepted = 0, skipped = 0;
+    std::vector<std::string> ours;
+    for (auto seed : all) ours.push_back (readDocument<KfXml> (seed, spoilt, accepted, skipped));
+   #if KALIBRE_TESTS_ASK_JUCE
     {
-        juce::XmlElement j ("ROOT");
-        kf::XmlElement k ("ROOT");
-        build (j, k, rng, 0);
-        const auto formats = randomFormat (rng);
-        const auto text = bytesOf (j.toString (formats.j));
-        compareParsed (text, "read");
-        ++read;
-        for (int s = 0; s < 8; ++s)
-        {
-            const auto bad = spoil (text, rng, spoilers, std::size (spoilers));
-            if (juceReadsPastTheEnd (bad)) { ++skipped; continue; }
-            compareParsed (bad, "read, spoilt");
-            ++spoilt;
-            if (juce::parseXML (juce::String::fromUTF8 (bad.data(), (int) bad.size())) != nullptr) ++accepted;
-        }
+        int a = 0, b = 0, c = 0;
+        std::vector<std::string> juces;
+        for (auto seed : all) juces.push_back (readDocument<JuceXml> (seed, a, b, c));
+        refs::keepLines ("xml/documents-read.txt", juces);
     }
-    std::printf ("    %d documents read, %d spoilt ones (%d still XML to both), %d left out, %d differences\n", read, spoilt, accepted, skipped, failures);
-    CHECK_EQ (failures, 0);
+   #endif
+    const int apart = refs::differingLines ("xml/documents-read.txt", ours);
+    std::printf ("    3000 documents read, %d spoilt ones (%d still XML), %d left out, %d differences\n", spoilt, accepted, skipped, apart);
+    CHECK_EQ (apart, 0);
 }
 
-//==============================================================================
 namespace
 {
+//==============================================================================
 std::pair<juce::var, kf::var> randomVar (std::mt19937& rng, int depth)
 {
     switch (rng() % (depth < 2 ? 10 : 9))
