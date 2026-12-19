@@ -3,6 +3,7 @@
 // line by line where it can be; JUCE's MidiKeyboardComponent's geometry and
 // mouse handling where the original leaned on it.
 #include "Maths.h"
+#include "Screens.h"
 #include "DevicePanel.h"
 #include "DeviceInstance.h"
 #include "IviPanel.h"
@@ -1999,10 +2000,10 @@ private:
     // As the original's: within the main screen's room, never under its least.
     void fit (int w, int h)
     {
-        if (auto* d = juce::Desktop::getInstance().getDisplays().getPrimaryDisplay())
+        if (auto d = kf::ui::mainScreen())
         {
-            w = std::min (w, d->userArea.getWidth() - 40);
-            h = std::min (h, d->userArea.getHeight() - 80);
+            w = std::min (w, d->usable().w - 40);
+            h = std::min (h, d->usable().h - 80);
         }
         setResizeLimits (panel.minimumWidth(), 400, 8000, 6000);
         setSize (std::max (IviContent::minimumWidth, w), std::max (400, h));

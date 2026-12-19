@@ -1,4 +1,5 @@
 #include "System.h"
+#include "Screens.h"
 #include "BuiltFor.h"   // KF_MAC, KF_WINDOWS, KF_LINUX (0199 layer 7)
 #include "Maths.h"
 #include "UiJuce.h"
@@ -929,25 +930,23 @@ kf::ui::DrawnMenu::System drawnMenuSystem()
         return w;
     };
    #endif
-    s.pointer = []
-    {
-        const auto p = Desktop::getInstance().getMainMouseSource().getScreenPosition();
-        return kf::draw::Point { p.x, p.y };
-    };
-    s.buttonsDown = []
-    {
-        return ModifierKeys::getCurrentModifiers().isAnyMouseButtonDown() || ComponentPeer::getCurrentModifiersRealtime().isAnyMouseButtonDown();
-    };
+    s.pointer = [] { return kf::ui::pointerNow(); };
+    // The buttons as the last event told them, or as the system says now (JUCE's two).
+    s.buttonsDown = [] { return kf::ui::modifiersNow().isAnyButtonDown() || kf::ui::buttonsHeldNow(); };
+    // The usable area less a notch's (JUCE's userBounds within its safe area), in whole points.
     s.screenArea = [] (kf::draw::Point at) -> kf::draw::Rect
     {
-        const auto* display = Desktop::getInstance().getDisplays().getDisplayForPoint (Point<float> (at.x, at.y));
-        if (display == nullptr) return kf::draw::Rect { 0, 0, 1920, 1080 };
-        const auto i = display->safeAreaInsets;
-        const BorderSize<float> border ((float) i.getTop(), (float) i.getLeft(), (float) i.getBottom(), (float) i.getRight());
-        const auto r = display->userBounds.getIntersection (border.subtractedFrom (display->logicalBounds)).toNearestInt();
-        return kf::draw::Rect { (float) r.getX(), (float) r.getY(), (float) r.getWidth(), (float) r.getHeight() };
+        const auto d = kf::ui::screenAt (at);
+        if (! d) return kf::draw::Rect { 0, 0, 1920, 1080 };
+        const auto& a = d->area;
+        const kf::draw::Rect safe { a.x + (float) d->safe.left, a.y + (float) d->safe.top,
+                                    a.w - (float) (d->safe.left + d->safe.right), a.h - (float) (d->safe.top + d->safe.bottom) };
+        const auto& u = d->userArea;
+        const float x = std::max (u.x, safe.x), y = std::max (u.y, safe.y);
+        const float w = std::max (0.0f, std::min (u.x + u.w, safe.x + safe.w) - x), h = std::max (0.0f, std::min (u.y + u.h, safe.y + safe.h) - y);
+        return kf::draw::Rect { x, y, w, h }.toNearestInt().toFloat();
     };
-    s.inFront = [] { return Process::isForegroundProcess(); };
+    s.inFront = [] { return kf::ui::inFront(); };
     s.now = [] { return Time::getMillisecondCounter(); };
     // Only while a menu is open: JUCE's Desktop looks at the pointer every few
     // milliseconds while anything listens, and JUCE's own menus shown meanwhile
@@ -983,8 +982,8 @@ kf::ui::DrawnMenu::Options drawnOptions (const DrawnPlace& place)
     if (place.area) o.target = { (float) place.area->getX(), (float) place.area->getY(), (float) place.area->getWidth(), (float) place.area->getHeight() };
     else
     {
-        const auto p = Desktop::getMousePosition();   // JUCE's Options(): an empty area at the pointer
-        o.target = { (float) p.getX(), (float) p.getY(), 0.0f, 0.0f };
+        const auto p = kf::ui::pointerNow().roundToInt();   // JUCE's Options(): an empty area at the pointer
+        o.target = { (float) p.x, (float) p.y, 0.0f, 0.0f };
     }
     if (auto* shape = place.list)
     {
@@ -1564,7 +1563,7 @@ struct AnsweringOwn : public ModalComponentManager::Callback
 
 juce::Rectangle<int> questionScreen()
 {
-    if (auto* d = Desktop::getInstance().getDisplays().getPrimaryDisplay()) return d->userArea;
+    if (auto d = kf::ui::mainScreen()) return toJuce (d->usable());
     if (auto* h = ui::host()) return h->getLocalBounds();
     return { 0, 0, 1440, 900 };
 }

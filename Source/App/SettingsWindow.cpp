@@ -1,4 +1,5 @@
 #include "Maths.h"
+#include "Screens.h"
 #include "BuiltFor.h"   // KF_MAC, KF_WINDOWS, KF_LINUX (0199 layer 7)
 #include "SettingsWindow.h"
 
@@ -156,18 +157,18 @@ void SettingsWindow::centreAroundComponent (juce::Component* c, int width, int h
 void SettingsWindow::centreWithSize (int width, int height)
 {
     // As JUCE's Component::centreWithSize: the middle of the screen it's on, not kept to it.
-    const auto& displays = juce::Desktop::getInstance().getDisplays();
-    const auto* d = displays.getDisplayForPoint (shown->screenBounds().getCentre());
-    if (d == nullptr) d = displays.getPrimaryDisplay();
-    const auto screen = d != nullptr ? d->userArea : juce::Rectangle<int> (width, height);
+    const auto middle = shown->screenBounds().getCentre();
+    auto d = kf::ui::screenAt ({ (float) middle.x, (float) middle.y });
+    if (! d) d = kf::ui::mainScreen();
+    const auto screen = d ? uikf::toJuce (d->usable()) : juce::Rectangle<int> (width, height);
     shown->setScreenBounds ({ screen.getCentreX() - width / 2, screen.getCentreY() - height / 2, width, height });
 }
 
 void SettingsWindow::centreAround (juce::Rectangle<int> around, int width, int height)
 {
     auto r = juce::Rectangle<int> (around.getCentreX() - width / 2, around.getCentreY() - height / 2, width, height);
-    if (auto* d = juce::Desktop::getInstance().getDisplays().getDisplayForPoint (around.getCentre()))
-        r = r.constrainedWithin (d->userArea.reduced (12, 12));
+    if (auto d = kf::ui::screenAt ({ (float) around.getCentreX(), (float) around.getCentreY() }))
+        r = r.constrainedWithin (uikf::toJuce (d->usable()).reduced (12, 12));
     shown->setScreenBounds (r);
 }
 

@@ -1,4 +1,5 @@
 #include "Maths.h"
+#include "Screens.h"
 #include "BuiltFor.h"   // KF_MAC, KF_WINDOWS, KF_LINUX (0199 layer 7)
 #include "BattlePass.h"
 #include "SettingsWindow.h"
@@ -90,14 +91,14 @@ int r_GetPlayState (lua_State* L)
 int r_GetCursorPosition (lua_State* L) { lua_pushnumber (L, song().tempo.secondsAt (ctl->cursor)); return 1; }
 int r_GetMousePosition (lua_State* L)
 {
-    const auto m = Desktop::getInstance().getMainMouseSource().getScreenPosition().roundToInt();
+    const auto m = kf::ui::pointerNow().roundToInt();
     lua_pushinteger (L, m.x);
     lua_pushinteger (L, m.y);
     return 2;
 }
 // js_ReaScriptAPI's: Kalibre is "REAPER" when it's the app in front, as the battle pass asks.
 int r_GetMainHwnd (lua_State* L) { lua_pushlightuserdata (L, handle (1)); return 1; }
-int r_JS_Window_GetForeground (lua_State* L) { lua_pushlightuserdata (L, handle (Process::isForegroundProcess() ? 1 : 2)); return 1; }
+int r_JS_Window_GetForeground (lua_State* L) { lua_pushlightuserdata (L, handle (kf::ui::inFront() ? 1 : 2)); return 1; }
 int r_JS_Window_GetParent (lua_State* L) { lua_pushnil (L); return 1; }
 int r_JS_Window_GetTitle (lua_State* L) { lua_pushstring (L, ""); return 1; }
 // The keyboard: a key down since the last look, standing for anything Kalibre counts as
@@ -529,7 +530,7 @@ void BattlePass::frameNow()
 {
     // At the screen's density, as its window draws: its fonts are made once, not again on opening.
     float scale = 1.0f;
-    if (auto* d = Desktop::getInstance().getDisplays().getPrimaryDisplay()) scale = kf::largest (1.0f, (float) d->scale);
+    if (auto d = kf::ui::mainScreen()) scale = kf::largest (1.0f, (float) d->scale);
     if (auto* s = tool->session())
         s->frame ((float) (tool->editorWidth > 0 ? tool->editorWidth : 920), (float) (tool->editorHeight > 0 ? tool->editorHeight : 780), scale);
 }

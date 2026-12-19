@@ -8,6 +8,7 @@
 */
 
 #include "Window.h"
+#include "Screens.h"
 #include "Maths.h"
 #include "Messages.h"
 #include "TextBox.h"
@@ -1081,6 +1082,7 @@ bool Window::keyState (bool isKeyDown)
 
 void Window::activeChanged (bool now)
 {
+    noteActive (now);   // kf::ui::inFront on Linux, as JUCE's peers told it
     if (now == active) return;
     active = now;
     // Keys held while it had them are forgotten (JUCE's Mac and its focus lost):

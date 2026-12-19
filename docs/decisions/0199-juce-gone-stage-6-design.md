@@ -1445,6 +1445,22 @@ switch, as the window's and the audio files' do.
   system's own in Kalibre's windows (0197); what's left of JUCE's for both
   is in the bridge that carries Kalibre's views in JUCE's (`JuceView`,
   `DropCarrier`), which goes in step 11.
+- Step 11 begun (19 December): the bridges. First what Kalibre asked
+  JUCE's `Desktop` itself: `kf::ui::screens` (`Screens.h`), each system's
+  own as JUCE's `Displays` read them (NSScreen; monitors and their work
+  areas scaled by their dots per inch and laid out side by side by JUCE's
+  `updateToLogical`, ported; XRandR's outputs on Linux, `libxrandr-dev`),
+  the pointer, the buttons held and Kalibre in front. Proved: this Mac's
+  screen and 4,000 points and rectangles as JUCE's; seven made-up layouts
+  of one to three screens at 1 to 2 times laid out and searched by
+  JUCE's own code in the test (its private `updateToLogical` reached
+  through an explicit instantiation), 0 apart (4,661 with Kalibre's broken
+  on purpose). Differences: Linux's scale is Kalibre's own window's
+  (GDK_SCALE, else the dots per inch over 96), where JUCE's also reads
+  GNOME's settings (dconf, gsettings); and on Linux "in front" is whether
+  one of Kalibre's own windows was given the keys last, as JUCE's was of
+  its own. The app's main, settings and toolbox windows, Battle Pass,
+  IVI's window, the drawn menus and the questions ask it now.
 - Build 897's rerun (16 December): the Mac's buffer sizes were the same
   both ways this time (the extra lines said Kalibre reads 16 to 4096 where
   the device says 15 to 4096, as JUCE); the no-denormals test was already

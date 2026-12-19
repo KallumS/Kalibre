@@ -538,6 +538,23 @@ Layer 2 gives the views their own kind (`kf::ui`):
   rest waits for the answer, the first box to type in ready with its words
   chosen, 0133); `uikf::askedIn` finds it (tests, renders).
 
+The screens (`Screens.h`, 0199 layer 7, piece 6, step 11), as JUCE's
+`Desktop::getDisplays` found them: `kf::ui::screens()`, the main one
+first, each a `Screen` with its whole area and usable area in points
+(`area`, `userArea`; `usable()` in whole points, JUCE's `userArea`), its
+pixels, scale, dots per inch, whether it's the main one and its notch's
+insets (`safe`); `mainScreen()`, `screenAt (point)` (the one it's on, or
+the nearest middle) and `screenFor (rectangle)` (the one most of it is
+on). `pointerNow()` is where the pointer is in points, `buttonsHeldNow()`
+whether a button is held, asked of the system, and `inFront()` whether
+Kalibre is the program in front. On the Mac, NSScreen's (flipped from the
+main screen's top, its visible frame usable); on Windows each monitor and
+its work area in pixels, scaled by its dots per inch over 96 and laid out
+in points side by side as JUCE lays them (`inPoints`, JUCE's
+`updateToLogical`: the one at 0, 0 first, each touching it placed from
+it); on Linux XRandR's outputs (`libxrandr-dev`; else the work area, else
+the whole display), the whole screen usable, as JUCE's.
+
 ## How to use it
 
 A view of Kalibre's own:
@@ -713,6 +730,8 @@ they moved.
 
 | Feature | Checked by | JUCE's way | Kalibre's own |
 | --- | --- | --- | --- |
+| The screens: each one's areas, pixels, scale, dots per inch, the main one, its notch; a screen for 4,000 points and rectangles; the pointer; in front | app test "stage 6 (0199, layer 7, piece 6, step 11): Kalibre's own screens are JUCE's Displays…" | passes | passes on the Mac (one screen, 0 apart); Windows and Linux by CI |
+| Screens side by side at different densities laid out in points, found for a point, a rectangle and a pixel | app test "…screens side by side at different densities are laid out in points as JUCE's Displays lay them out…" (seven layouts, JUCE's own `updateToLogical` reached in the test) | passes | passes: 0 differences (broken on purpose: 4,661) |
 | Every key, written and read as JUCE's, matching as JUCE's | app test "ui (0197, layer 2): every key is written and read as JUCE's KeyPress writes and reads it" | passes | passes: 2,324 keys (every named key, letter, digit and sign, with seven sets of modifiers), none different |
 | The keys the musician chose, kept and read back | app test "ui (0197, layer 2): the keys the musician chose are kept in Keys.json as JUCE kept them" | passes | passes: byte for byte |
 | Keys run their commands; one given to another command is taken from the first | app tests "window: a key can be given to another command...", "keys: Home and End...", "tools: " | passes | passes |
@@ -846,6 +865,12 @@ typed 0.078 ms, JUCE's 0.102 ms. With the question window Kalibre's own
 (`uikf::toJuce` of a question) and the theme's colours for it.
 
 ## History
+
+- 19 December 2026 (0199 layer 7, piece 6, step 11): `kf::ui::screens`,
+  `pointerNow`, `buttonsHeldNow`, `inFront` (Screens.h, ScreensMac.mm),
+  in place of JUCE's `Desktop` for the main window's first place, the
+  settings windows', the toolbox's, Battle Pass, IVI's window, the drawn
+  menus and the questions.
 
 - 18 December 2026 (0199 layer 7, piece 6, step 5b): a plug-in's own window
   cut and shrunk by Kalibre's window (`Hosted::cutTo`, `Window::shownOf`;

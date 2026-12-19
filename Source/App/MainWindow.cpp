@@ -1,4 +1,5 @@
 #include "Maths.h"
+#include "Screens.h"
 #include "BuiltFor.h"   // KF_MAC, KF_WINDOWS, KF_LINUX (0199 layer 7)
 #include "MainWindow.h"
 
@@ -32,7 +33,7 @@ namespace
 kf::draw::IntRect firstPlace()
 {
     kf::draw::IntRect screen (0, 0, 1480, 940);
-    if (auto* d = Desktop::getInstance().getDisplays().getPrimaryDisplay()) screen = uikf::toKfInt (d->userArea);   // JUCE's screen
+    if (auto d = kf::ui::mainScreen()) screen = d->usable();
     const int w = kf::smallest (1440, screen.getWidth() - 40), h = kf::smallest (900, screen.getHeight() - 40);
     return kf::draw::IntRect (w, h).withCentre (screen.getCentre());
 }

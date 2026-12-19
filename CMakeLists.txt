@@ -202,7 +202,8 @@ add_library(KalibreFramework STATIC
     Source/Framework/Controls.cpp
     Source/Framework/TextBox.cpp
     Source/Framework/Window.cpp Source/Framework/QuestionView.cpp Source/Framework/DrawnMenu.cpp Source/Framework/MenuBar.cpp
-    Source/Framework/FileBrowser.cpp Source/Framework/Resizing.cpp Source/Framework/TreeView.cpp)
+    Source/Framework/FileBrowser.cpp Source/Framework/Resizing.cpp Source/Framework/TreeView.cpp
+    Source/Framework/Screens.cpp)
 target_include_directories(KalibreFramework PUBLIC Source/Framework ThirdParty)
 target_link_libraries(KalibreFramework PUBLIC Threads::Threads)
 # kf::audio::Buffer's sums never fuse a multiply and an add, as JUCE's SSE doesn't (0199 layer 3).
@@ -220,7 +221,8 @@ if(APPLE)
     target_sources(KalibreFramework PRIVATE Source/Framework/GpuMetal.mm)
     set_source_files_properties(Source/Framework/GpuMetal.mm PROPERTIES COMPILE_FLAGS "-fobjc-arc")
     # Kalibre's own window on the Mac (0197 layer 6): Core Graphics, Core Text and AppKit.
-    target_sources(KalibreFramework PRIVATE Source/Framework/DrawMac.mm Source/Framework/WindowMac.mm Source/Framework/NativeChildMac.mm)
+    target_sources(KalibreFramework PRIVATE Source/Framework/DrawMac.mm Source/Framework/WindowMac.mm Source/Framework/NativeChildMac.mm
+                                             Source/Framework/ScreensMac.mm)
     set_source_files_properties(Source/Framework/WindowMac.mm Source/Framework/NativeChildMac.mm PROPERTIES COMPILE_FLAGS "-fobjc-arc")
     target_link_libraries(KalibreFramework PUBLIC "-framework CoreGraphics" "-framework CoreText")
     # The Video tab's film (kf::ui::Video, 0199 layer 6): AVFoundation, as JUCE's VideoComponent.
@@ -267,6 +269,12 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
         target_sources(KalibreFramework PRIVATE Source/Framework/DrawLinux.cpp Source/Framework/WindowLinux.cpp)
         target_link_libraries(KalibreFramework PUBLIC PkgConfig::KF_OWN_WINDOW)
         target_compile_definitions(KalibreFramework PUBLIC KF_HAS_OWN_WINDOW_LINUX=1)
+        # The screens as JUCE found them (XRandR's outputs, kf::ui::screens), when its headers are there (libxrandr-dev).
+        pkg_check_modules(KF_XRANDR IMPORTED_TARGET xrandr)
+        if(KF_XRANDR_FOUND)
+            target_link_libraries(KalibreFramework PUBLIC PkgConfig::KF_XRANDR)
+            target_compile_definitions(KalibreFramework PUBLIC KF_HAS_XRANDR=1)
+        endif()
     endif()
 endif()
 if(WIN32)

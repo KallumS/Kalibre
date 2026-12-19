@@ -1,5 +1,6 @@
 // A plug-in's own window when it plays apart: see PluginApartWindow.h (0192, layer 3).
 #include "Maths.h"
+#include "Screens.h"
 #include "DevicePanel.h"
 #include "DeviceInstance.h"
 #include "BuiltFor.h"   // KF_MAC, KF_WINDOWS, KF_LINUX (0199 layer 7)
@@ -163,7 +164,7 @@ private:
         {
             auto* system = own->getSystem();
             void* native = system != nullptr ? system->nativeParent() : nullptr;
-            const bool front = native != nullptr && Process::isForegroundProcess() && own->isActive();
+            const bool front = native != nullptr && kf::ui::inFront() && own->isActive();
             if (front && ! wasFront) ++raises;
             wasFront = front;
             if (native != nullptr && isShowing() && system->onScreen() && onShownSpace (native) && ! stand.hasGone())

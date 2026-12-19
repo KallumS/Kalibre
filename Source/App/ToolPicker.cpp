@@ -1,4 +1,5 @@
 #include "Maths.h"
+#include "Screens.h"
 #include "BuiltFor.h"   // KF_MAC, KF_WINDOWS, KF_LINUX (0199 layer 7)
 #include "ToolPicker.h"
 #include "DrawJuce.h"
@@ -262,8 +263,8 @@ void ToolBox::show (Controller& c, tools::Area area, kf::draw::IntPoint screen)
     // Its top left a little up and left of the pointer, inside the screen.
     const ToolBox measure (c, area);
     auto r = kf::draw::IntRect (measure.getWidth(), measure.getHeight()).withPosition (screen.translated (-theme::px (24), -theme::px (20)));
-    if (auto* d = Desktop::getInstance().getDisplays().getDisplayForPoint (uikf::toJuce (screen.toFloat())))   // JUCE's screens
-        r = r.constrainedWithin (uikf::toKfInt (d->userBounds.toNearestInt()));
+    if (auto d = kf::ui::screenAt (screen.toFloat()))
+        r = r.constrainedWithin (d->usable());
     auto* own = new OwnToolBox (c, area, r);
     if (auto* before = openNow()) before->close();
     openNow() = &own->box;
