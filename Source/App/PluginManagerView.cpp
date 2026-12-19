@@ -78,7 +78,7 @@ PluginManagerView::PluginManagerView (Controller& ctrl) : c (ctrl)
             if (r->on && seen.count (r->file) == 0)
             {
                 seen.insert (r->file);
-                c.engine.plugins().turnOff (toJuce (r->format == "AU" ? kf::String ("AudioUnit") : r->format), toJuce (r->file));
+                c.engine.plugins().turnOff (r->format == "AU" ? kf::String ("AudioUnit") : r->format, r->file);
                 ++n;
             }
         if (n > 0) c.say (n == 1 ? "Turned off " + chosen().front()->name + ". Projects that use it open without it."
@@ -91,7 +91,7 @@ PluginManagerView::PluginManagerView (Controller& ctrl) : c (ctrl)
         for (auto* r : chosen())
         {
             if (r->on) continue;
-            if (r->reason == PluginManager::Reason::TurnedOff) c.engine.plugins().turnOn (toJuce (r->file));
+            if (r->reason == PluginManager::Reason::TurnedOff) c.engine.plugins().turnOn (r->file);
             else again.push_back ({ r->format == "AU" ? kf::String ("AudioUnit") : r->format, r->file });
         }
         if (! again.empty()) c.scanPlugins (again);
@@ -179,13 +179,13 @@ void PluginManagerView::refresh()
     auto& pm = c.engine.plugins();
     std::vector<Row> all;
     for (auto& d : pm.known().getTypes())
-        all.push_back ({ toJuce (d.name), toJuce (d.manufacturerName), toJuce (formatName (d.pluginFormatName)), toJuce (kindOf (pm, d)), toJuce (d.fileOrIdentifier), true, {}, {}, d, pm.roleOf (d), pm.sendsMidi (d) });
+        all.push_back ({ d.name, d.manufacturerName, formatName (d.pluginFormatName), kindOf (pm, d), d.fileOrIdentifier, true, {}, {}, d, pm.roleOf (d), pm.sendsMidi (d) });
     for (auto& b : pm.blocked())
     {
         if (! b.types.empty())
         {
             for (auto& d : b.types)
-                all.push_back ({ toJuce (d.name), toJuce (d.manufacturerName), toJuce (formatName (d.pluginFormatName)), toJuce (kindOf (pm, d)), toJuce (b.file), false, b.reason, toJuce (b.detail), d, pm.roleOf (d), pm.sendsMidi (d) });
+                all.push_back ({ d.name, d.manufacturerName, formatName (d.pluginFormatName), kindOf (pm, d), b.file, false, b.reason, b.detail, d, pm.roleOf (d), pm.sendsMidi (d) });
             continue;
         }
         // A file's name, or what an Audio Unit's identifier says it is.
@@ -195,7 +195,7 @@ void PluginManagerView::refresh()
             name = b.file.fromFirstOccurrenceOf (":", false, false);
             if (auto* f = findFormat (pm.formats(), b.format)) name = f->nameOf (b.file);
         }
-        all.push_back ({ toJuce (name), {}, toJuce (formatName (b.format)), {}, toJuce (b.file), false, b.reason, toJuce (b.detail) });
+        all.push_back ({ name, {}, formatName (b.format), {}, b.file, false, b.reason, b.detail });
     }
 
     const auto text = search.getText().trim();
@@ -347,7 +347,7 @@ kf::String PluginManagerView::getNameForRow (int row)
 {
     if (row < 0 || row >= (int) rows.size()) return {};
     const auto& r = rows[(size_t) row];
-    return toJuce (r.name + ", " + r.format + ", " + status (r));
+    return r.name + ", " + r.format + ", " + status (r);
 }
 
 std::vector<int> PluginManagerView::columnEdges (int width) const
@@ -374,7 +374,7 @@ void PluginManagerView::paintListBoxItem (int row, Pen& g, int w, int h, bool se
         if (i == 4) col = r.on ? theme::textSecondary : r.reason == PluginManager::Reason::TurnedOff ? theme::text : theme::warnText;
         g.setColour (col);
         g.setFont (theme::font (i == 5 ? theme::smallPoints : theme::bodyPoints, i == 4 && ! r.on));
-        g.drawText (toJuce (cells[i]), x[(size_t) i] + 8, 0, x[(size_t) i + 1] - x[(size_t) i] - 12, h, kf::draw::centredLeft, true);
+        g.drawText (cells[i], x[(size_t) i] + 8, 0, x[(size_t) i + 1] - x[(size_t) i] - 12, h, kf::draw::centredLeft, true);
     }
 }
 
@@ -419,7 +419,7 @@ void PluginManagerView::paint (kf::draw::Canvas& canvas)
     }
     g.setColour (theme::textSecondary);
     g.setFont (theme::font (theme::smallPoints));
-    g.drawFittedText (toJuce (info), infoArea, kf::draw::centredLeft, 2);
+    g.drawFittedText (info, infoArea, kf::draw::centredLeft, 2);
 
     // The column heads: click one to sort by it.
     g.setColour (theme::sunken);

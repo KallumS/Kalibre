@@ -29,8 +29,6 @@ std::unique_ptr<kf::audio::Reader> open (const kf::File&);
 bool read (kf::audio::Reader&, kf::audio::Buffer<float>& buffer, int startSample, int numSamples,
            juce::int64 readerStartSample, bool useLeft, bool useRight);
 
-// A file's tags under JUCE's names, for the code that reads them as JUCE's.
-juce::StringPairArray metadataOf (const kf::audio::Reader&);
 
 // "*.wav;*.bwf;..." for every kind Kalibre reads, as JUCE's
 // AudioFormatManager::getWildcardForAllFormats gives it.

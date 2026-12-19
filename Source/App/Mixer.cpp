@@ -368,7 +368,7 @@ void LoudnessPanel::paint (kf::draw::Canvas& canvas)
         g.setColour (kf::String (line.name) == "True peak" && heldPeak > -1.0f ? theme::warnText : theme::text);
         g.setFont (theme::font (theme::bodyPoints, true));
         const bool none = line.text == ui::u8 ("\xe2\x80\x94");
-        g.drawText (toJuce (line.text) + (kf::String (line.unit).isEmpty() || none ? kf::String() : " " + kf::String (line.unit)), row, kf::draw::centredRight, false);
+        g.drawText (line.text + (kf::String (line.unit).isEmpty() || none ? kf::String() : " " + kf::String (line.unit)), row, kf::draw::centredRight, false);
     }
     // Correlation: a bar from -1 to +1; left of centre is out of phase.
     r.removeFromTop (theme::px (4));

@@ -340,13 +340,13 @@ int r_GetFocusedFX (lua_State* L)
 int r_gmem_attach (lua_State* L) { self (L).gmemName = kf::String::fromUTF8 (luaL_checkstring (L, 1)); return 0; }
 int r_gmem_read (lua_State* L)
 {
-    const auto* v = jsfxGmem (toJuce (self (L).gmemName), (unsigned int) kf::largest<lua_Integer> (0, luaL_checkinteger (L, 1)));
+    const auto* v = jsfxGmem (self (L).gmemName, (unsigned int) kf::largest<lua_Integer> (0, luaL_checkinteger (L, 1)));
     lua_pushnumber (L, v ? *v : 0.0);
     return 1;
 }
 int r_gmem_write (lua_State* L)
 {
-    if (auto* v = jsfxGmem (toJuce (self (L).gmemName), (unsigned int) kf::largest<lua_Integer> (0, luaL_checkinteger (L, 1)))) *v = luaL_checknumber (L, 2);
+    if (auto* v = jsfxGmem (self (L).gmemName, (unsigned int) kf::largest<lua_Integer> (0, luaL_checkinteger (L, 1)))) *v = luaL_checknumber (L, 2);
     return 0;
 }
 

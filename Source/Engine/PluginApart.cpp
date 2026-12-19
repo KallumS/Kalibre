@@ -657,10 +657,10 @@ std::vector<std::pair<int, float>> PluginApart::changedSinceKept() const
 kf::String PluginApart::whyGone()
 {
     if (report.existsAsFile())
-        if (const auto what = crash::what (toJuce (report)); what.isNotEmpty()) return what;
+        if (const auto what = crash::what (report); what.isNotEmpty()) return what;
     for (int i = 0; i < 100 && helper.started() && helper.running(); ++i) std::this_thread::sleep_for (std::chrono::milliseconds (10));
     if (report.existsAsFile())
-        if (const auto what = crash::what (toJuce (report)); what.isNotEmpty()) return what;
+        if (const auto what = crash::what (report); what.isNotEmpty()) return what;
     if (! helper.started() || helper.running()) return "it stopped answering";
     const int code = helper.exitCode();
     if (code == -9 || code == -15) return "it was ended";   // ended from outside (Activity Monitor's Quit or Force Quit)
@@ -1085,7 +1085,7 @@ struct Helper
                 rate = in.readDouble();
                 block = in.readInt();
                 const bool offline = in.readBool();
-                const auto service = toJuce (in.readString());
+                const auto service = in.readString();
                 const auto version = (uint32) in.readInt();
                 // Kalibre's audio workgroup, asked for again when its device has changed.
                 if (! offline && version != workgroupVersion && apartworkgroup::fetch (service)) workgroupVersion = version;

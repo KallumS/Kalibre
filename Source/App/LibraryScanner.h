@@ -30,7 +30,7 @@ namespace kal
 
 // The tempo an audio file was made at: written in its name ("Drums 96bpm")
 // or carried in it (a WAV's ACID chunk, unless it's a one-shot). 0 when unknown.
-double audioFileTempo (const kf::String& fileName, const juce::StringPairArray& metadata);
+double audioFileTempo (const kf::String& fileName, const kf::audio::Metadata& metadata);
 
 class LibraryScanner : private kf::Thread, private kf::AsyncUpdater
 {

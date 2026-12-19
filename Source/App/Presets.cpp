@@ -43,8 +43,8 @@ static kf::String stateIn (const kf::File& f)
 
 kf::File Controller::presetsFolder (const PluginRef& r) const
 {
-    return toJuce (own (scriptsFolder()).getParentDirectory().getChildFile ("Presets")
-                       .getChildFile (safeName (r.manufacturer)).getChildFile (safeName (r.name)));
+    return own (scriptsFolder()).getParentDirectory().getChildFile ("Presets")
+               .getChildFile (safeName (r.manufacturer)).getChildFile (safeName (r.name));
 }
 
 std::vector<kf::File> Controller::presetsFor (const PluginRef& r) const
@@ -179,9 +179,9 @@ kf::String Controller::whyNoRandom (Id deviceId) const
         for (auto& d : t.devices) if (d.id == deviceId) return kf::String (randomsong::whyNoRandom (d.plugin.name));
         return {};
     };
-    for (auto& t : project.tracks) if (auto w = in (t); w.isNotEmpty()) return toJuce (w);
-    for (auto& t : project.cue) if (auto w = in (t); w.isNotEmpty()) return toJuce (w);
-    return toJuce (in (project.master));
+    for (auto& t : project.tracks) if (auto w = in (t); w.isNotEmpty()) return w;
+    for (auto& t : project.cue) if (auto w = in (t); w.isNotEmpty()) return w;
+    return in (project.master);
 }
 
 int Controller::randomSettings (Id deviceId, unsigned seed)

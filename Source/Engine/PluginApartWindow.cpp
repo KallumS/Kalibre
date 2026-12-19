@@ -108,7 +108,7 @@ public:
         return kf::draw::Image::readPng (png.data(), png.size());
     }
 
-    bool dropFile (const File& file, Point<float> where, String& said) override
+    bool dropFile (const kf::File& file, kf::draw::Point where, kf::String& said) override
     {
         kf::MemoryOutputStream o;
         o.writeString (file.getFullPathName());
@@ -117,7 +117,7 @@ public:
         std::string answer;
         const bool ok = stand.control ((uint32_t) wire::Op::DropFile, o.bytes(), answer, 30'000'000);
         kf::MemoryInputStream in (answer, false);
-        said = in.isExhausted() ? String() : toJuce (in.readString());
+        said = in.isExhausted() ? kf::String() : in.readString();
         if (! ok && said.isEmpty()) said = "its helper didn't answer";
         return ok;
     }

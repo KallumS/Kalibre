@@ -5,6 +5,7 @@
 #pragma once
 
 #include "DrawJuce.h"
+#include "OwnTypesJuce.h"
 #include "SettingsWindow.h"
 #include "Theme.h"
 #include "UiJuce.h"

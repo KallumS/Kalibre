@@ -204,9 +204,9 @@ public:
         g.setColour (theme::text);
         g.setFont (theme::font());
         const int lat = proc.getLatencySamples();
-        String status = proc.pinging() ? String ("Listening for the click") + toJuce (ui::u8 ("\xe2\x80\xa6"))
-                      : proc.pingResult.load() == -1 ? String ("No click came back. Check the cables and the channels.")
-                      : "Round trip: " + String (lat) + " samples (" + String (lat * 1000.0 / kf::largest (1.0, proc.sampleRate()), 1) + " ms)";
+        kf::String status = proc.pinging() ? kf::String ("Listening for the click") + ui::u8 ("\xe2\x80\xa6")
+                      : proc.pingResult.load() == -1 ? kf::String ("No click came back. Check the cables and the channels.")
+                      : "Round trip: " + kf::String (lat) + " samples (" + kf::String (lat * 1000.0 / kf::largest (1.0, proc.sampleRate()), 1) + " ms)";
         g.drawFittedText (status, getLocalBounds().reduced (12).removeFromBottom (40), kf::draw::centredLeft, 2);
         g.setColour (theme::textSecondary);
         g.setFont (theme::font (theme::smallPoints));

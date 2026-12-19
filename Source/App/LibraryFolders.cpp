@@ -53,7 +53,7 @@ void LibraryFoldersView::paintListBoxItem (int row, Pen& g, int w, int h, bool s
     const kf::File f (folders[(size_t) row]);
     g.setColour (f.isDirectory() ? theme::text : theme::textSecondary);
     g.setFont (theme::font());
-    g.drawText (toJuce (f.getFullPathName()) + (f.isDirectory() ? kf::String() : kf::String ("  (not found)")), 10, 0, w - 20, h, kf::draw::centredLeft, true);
+    g.drawText (f.getFullPathName() + (f.isDirectory() ? kf::String() : kf::String ("  (not found)")), 10, 0, w - 20, h, kf::draw::centredLeft, true);
 }
 
 void LibraryFoldersView::paint (kf::draw::Canvas& canvas)

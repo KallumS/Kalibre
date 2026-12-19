@@ -38,7 +38,7 @@ void renameTracks (Controller& c)
     // "Horn 1" suggests "Horn".
     base = base.trimCharactersAtEnd ("0123456789").trim();
     kf::ui::Question w (own (ids.size() == 1 ? "Rename the Track" : "Rename " + kf::String ((int) ids.size()) + " Tracks"), own (ids.size() == 1 ? kf::String ("Its new name:") : "One name for them all, numbered in their order: Horn becomes Horn 1, Horn 2" + ellipsis));
-    w.addText ("name", own (toJuce (base)));
+    w.addText ("name", own (base));
     w.addButton ("Rename", 1, kf::ui::Question::Key::returnKey);
     w.addButton ("Cancel", 0, kf::ui::Question::Key::escapeKey);
     uikf::ask (w, [&c, ids] (int r, const kf::ui::Question& asked)
@@ -137,7 +137,7 @@ void typeChord (Controller& c, Tick start, Tick end, const kf::String& now)
 {
     kf::ui::Question w ("Type a Chord", own ("From " + kf::String (c.project.tempo.formatBarBeat (start)) + " to " + kf::String (c.project.tempo.formatBarBeat (end))
                    + ": Cm7, F#dim, Bbsus4, G7b9, C/E. Empty gives it back to the chords Kalibre hears."));
-    w.addText ("chord", own (toJuce (now)));
+    w.addText ("chord", own (now));
     w.addButton ("Type", 1, kf::ui::Question::Key::returnKey);
     w.addButton ("Cancel", 0, kf::ui::Question::Key::escapeKey);
     uikf::ask (w, [&c, start, end] (int r, const kf::ui::Question& asked)
@@ -354,7 +354,7 @@ void saveTrackPreset (Controller& c)
     uikf::ask (w, [&c, ids] (int r, const kf::ui::Question& asked)
     {
         const auto name = kf::File::createLegalFileName (asked.text ("name").trim());
-        if (r == 1 && name.isNotEmpty()) c.saveTrackPreset (ids, c.trackPresetsFolder().getChildFile (toJuce (name + ".kalibretrack")));
+        if (r == 1 && name.isNotEmpty()) c.saveTrackPreset (ids, c.trackPresetsFolder().getChildFile (name + ".kalibretrack"));
     });
 }
 

@@ -3,6 +3,7 @@
 // held to JUCE's shaper (juceMeasurer: JUCE's TextEditor's way) while it's still here.
 
 #include "Check.h"
+#include "OwnTypesJuce.h"
 #include "BuiltFor.h"
 #include "Draw.h"
 #include "DrawJuce.h"

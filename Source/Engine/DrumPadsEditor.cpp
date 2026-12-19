@@ -242,7 +242,7 @@ public:
     {
         chooser.open ({ kf::ui::FilePanel::Kind::open, own ("Choose a sample for " + padName (proc.kit(), pad)), {}, "*.wav;*.aif;*.aiff;*.flac;*.mp3;*.ogg" },
                               [this, alive = std::weak_ptr<bool> (alive), pad] (const kf::ui::FilePanel::Chosen& fc)
-                              { if (! alive.expired() && fc.getResult().existsAsFile()) setSample (pad, toJuce (fc.getResult().getFullPathName())); });
+                              { if (! alive.expired() && fc.getResult().existsAsFile()) setSample (pad, fc.getResult().getFullPathName()); });
     }
 
     void askName (int pad)
@@ -425,20 +425,20 @@ public:
         auto h = headArea;
         g.setColour (theme::text);
         g.setFont (theme::font (theme::bodyPoints, true));
-        g.drawFittedText (toJuce (padName (k, proc.selected)), h.removeFromTop (h.getHeight() / 2), kf::draw::centredLeft, 1);
+        g.drawFittedText (padName (k, proc.selected), h.removeFromTop (h.getHeight() / 2), kf::draw::centredLeft, 1);
         g.setFont (theme::font (theme::smallPoints));
         g.setColour (theme::textSecondary);
-        g.drawFittedText (toJuce ("Played by " + noteText (proc.selected)), h, kf::draw::centredLeft, 1);
+        g.drawFittedText ("Played by " + noteText (proc.selected), h, kf::draw::centredLeft, 1);
         const auto said = soundOf (p);
         g.setColour (said.isEmpty() ? theme::textSecondary : proc.padSounds (proc.selected) ? theme::text : theme::warnText);
-        g.drawFittedText (said.isEmpty() ? String ("No sound: drop one on the pad") : toJuce (said) + (proc.padSounds (proc.selected) ? String() : String (" (missing)")),
+        g.drawFittedText (said.isEmpty() ? String ("No sound: drop one on the pad") : said + (proc.padSounds (proc.selected) ? String() : String (" (missing)")),
                           soundArea, kf::draw::centredLeft, 1);
         g.setColour (theme::textSecondary);
         g.drawFittedText ("Volume", volumeLabel.withHeight (volumeLabel.getHeight() / 2), kf::draw::centredLeft, 1);
         g.drawFittedText ("Pan", panLabel.withHeight (panLabel.getHeight() / 2), kf::draw::centredLeft, 1);
         g.setColour (theme::text);
-        g.drawFittedText (toJuce (volumeText (p.volumeDb)), volumeLabel.withTrimmedTop (volumeLabel.getHeight() / 2), kf::draw::centredLeft, 1);
-        g.drawFittedText (toJuce (panText (p.pan)), panLabel.withTrimmedTop (panLabel.getHeight() / 2), kf::draw::centredLeft, 1);
+        g.drawFittedText (volumeText (p.volumeDb), volumeLabel.withTrimmedTop (volumeLabel.getHeight() / 2), kf::draw::centredLeft, 1);
+        g.drawFittedText (panText (p.pan), panLabel.withTrimmedTop (panLabel.getHeight() / 2), kf::draw::centredLeft, 1);
     }
 
     void resized() override

@@ -315,7 +315,7 @@ TEST ("plug-ins: turned off by hand, it isn't loaded or listed; turned on, it's 
 
     pm.turnOff ("Fake", "fake:ok:Good Synth");
     CHECK_EQ (fakeTypes (pm), 0);
-    String error;
+    kf::String error;   // Kalibre's text (an API move)
     CHECK (pm.create (ref, 48000, 512, error) == nullptr);
     CHECK (error.contains ("turned off"));
     const auto off = pm.blocked();

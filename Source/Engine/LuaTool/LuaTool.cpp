@@ -82,17 +82,17 @@ static P* toolOf (DeviceInstance& instance)
     return kfOf<P> (&instance);
 }
 
-juce::String luaToolError (DeviceInstance& instance)
+kf::String luaToolError (DeviceInstance& instance)
 {
-    if (auto* t = toolOf<tools::ToolProcessor> (instance)) return t->session() ? toJuce (t->session()->error()) : juce::String ("no session");
-    if (auto* t = toolOf<tools::GfxProcessor> (instance)) return t->session() ? toJuce (t->session()->error()) : juce::String ("no session");
+    if (auto* t = toolOf<tools::ToolProcessor> (instance)) return t->session() ? t->session()->error() : kf::String ("no session");
+    if (auto* t = toolOf<tools::GfxProcessor> (instance)) return t->session() ? t->session()->error() : kf::String ("no session");
     return "not a tool";
 }
 
-juce::String luaToolRun (DeviceInstance& instance, const juce::String& lua)
+kf::String luaToolRun (DeviceInstance& instance, const kf::String& lua)
 {
-    if (auto* t = toolOf<tools::ToolProcessor> (instance); t && t->session()) return toJuce (t->session()->run (own (lua)));
-    if (auto* t = toolOf<tools::GfxProcessor> (instance); t && t->session()) return toJuce (t->session()->run (own (lua)));
+    if (auto* t = toolOf<tools::ToolProcessor> (instance); t && t->session()) return t->session()->run (lua);
+    if (auto* t = toolOf<tools::GfxProcessor> (instance); t && t->session()) return t->session()->run (lua);
     return "not a tool";
 }
 

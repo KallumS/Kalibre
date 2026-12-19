@@ -72,7 +72,7 @@ void setJsfxExportHandler (JsfxExport);
 void setJsfxPlacement (DeviceInstance&, int track, int chain);
 int jsfxPlacement (DeviceInstance&);   // tests; -100 when it isn't a JSFX
 // Why a JSFX didn't load or compile, or empty when it did (or it isn't one).
-juce::String jsfxLoadError (DeviceInstance&);
+kf::String jsfxLoadError (DeviceInstance&);
 // One of a JSFX's own variables, for the tests to look inside it.
 double jsfxVariable (DeviceInstance&, const char* name);
 double jsfxMemory (DeviceInstance&, unsigned int address);

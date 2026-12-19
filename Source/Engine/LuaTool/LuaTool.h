@@ -74,8 +74,8 @@ extern std::function<bool (DeviceInstance&, const ToolBlock&)> insertToolBlock;
 // For the tests: the error the tool's script stopped with ("" while it runs),
 // and a line of Lua run in its state (what it returns, as text).
 // In JUCE's text for the app and the tests until their folders move (0194, layer 6).
-juce::String luaToolError (DeviceInstance&);
-juce::String luaToolRun (DeviceInstance&, const juce::String& lua);
+kf::String luaToolError (DeviceInstance&);
+kf::String luaToolRun (DeviceInstance&, const kf::String& lua);
 // How many frames a tool's script has drawn (tests: none while its window isn't on screen).
 int luaToolFrames (DeviceInstance&);
 // One frame of a gfx tool's script drawn on a picture this many pixels across (tests);

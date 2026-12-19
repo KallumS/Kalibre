@@ -16,6 +16,7 @@
 
 #include "AudioFormats.h"
 #include "AudioFiles.h"
+#include "OwnTypesJuce.h"
 #include "AudioWriting.h"
 #include "Mp3Writer.h"
 
@@ -2273,7 +2274,11 @@ TEST ("audio files (0195, layer 6): Kalibre's way in reads into buffers as JUCE'
         if (j == nullptr) continue;
         if (j->getFormatName() == "AIFF file" && ! juceFindsAiffSound (bytesOf (m.file))) continue;   // JUCE reads memory it never set
         ++compared;
-        if (kal::audiofile::metadataOf (*k) != j->metadataValues) say (m.file, "tags differ");
+        {
+            StringPairArray kept;   // Kalibre's tags as JUCE's (the app's metadataOf was, until 0199 layer 7, piece 6, step 11: an API move)
+            for (const auto& [key, value] : k->metadata) kept.set (kal::toJuce (key), kal::toJuce (value));
+            if (kept != j->metadataValues) say (m.file, "tags differ");
+        }
         for (int t = 0; t < 12; ++t)
         {
             const int channels = 1 + (int) (rng() % 4);

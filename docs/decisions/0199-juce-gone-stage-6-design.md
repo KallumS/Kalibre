@@ -1618,6 +1618,14 @@ switch, as the window's and the audio files' do.
   JUCE's `MidiMessage`; the tests that play into the engine moved with it
   (an API move). The 71 MIDI, surface, sync and recording tests allowed
   here pass.
+- Step 11, JUCE's text and files (19 December): `OwnTypes.h` holds no
+  JUCE; its crossings are `OwnTypesJuce.h`, included only by JUCE's half,
+  the tests and the tools. The app's and engine's 71 `toJuce` calls into
+  what takes Kalibre's own now went, and the rest that handed JUCE's text,
+  files, points or tags across (the Kontakt drop, audio files' tags as
+  `kf::audio::Metadata`, JSFX's and Lua's messages, UVI's settings read
+  by `kf::parseXML`, the Studio panel's Copy through the app's clipboard,
+  `PluginManager::create`'s JUCE-text overload).
 - Build 897's rerun (16 December): the Mac's buffer sizes were the same
   both ways this time (the extra lines said Kalibre reads 16 to 4096 where
   the device says 15 to 4096, as JUCE); the no-denormals test was already

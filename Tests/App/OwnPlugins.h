@@ -6,6 +6,7 @@
 #pragma once
 
 #include "PluginDescription.h"
+#include "OwnTypesJuce.h"
 #include "OwnTypes.h"
 
 #include <juce_audio_processors/juce_audio_processors.h>

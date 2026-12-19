@@ -224,7 +224,7 @@ TEST ("plug-in slots: with nothing scanned, a slot's menu offers Kalibre's own d
     PluginRef chosen;
     for (const auto& d : pluginmenu::ownDevices())
         if (d.name == "Reverberator") chosen = d.ref;
-    String error;
+    kf::String error;   // Kalibre's text (an API move)
     CHECK (plugins.create (chosen, 48000, 512, error) != nullptr);
 }
 

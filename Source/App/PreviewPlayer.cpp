@@ -91,7 +91,7 @@ std::unique_ptr<kf::audio::Buffer<float>> PreviewPlayer::render (const library::
         return out;
     }
 
-    auto r = audiofile::open (toJuce (file));
+    auto r = audiofile::open (file);
     if (! r || r->sampleRate <= 0) return nullptr;
     const int fileFrames = (int) kf::smallest<int64> (r->lengthInSamples, (int64) (longest * r->sampleRate));
     if (fileFrames <= 0) return nullptr;

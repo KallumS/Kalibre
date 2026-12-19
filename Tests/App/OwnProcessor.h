@@ -26,6 +26,7 @@
 #include <juce_audio_processors/juce_audio_processors.h>
 
 #include "DeviceInstance.h"
+#include "OwnTypesJuce.h"
 #include "OwnTypes.h"
 #include "Processor.h"
 #include "Plugin.h"

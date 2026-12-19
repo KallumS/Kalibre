@@ -7,6 +7,7 @@
 // are tried from a program of the test's own, on its own connection). On the
 // Mac what was on the pasteboard is put back afterwards.
 #include "Check.h"
+#include "OwnTypesJuce.h"
 #include "JuceLook.h"
 #include "OwnTypes.h"
 #include "Ui.h"

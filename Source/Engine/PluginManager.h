@@ -79,8 +79,6 @@ public:
 
     // A device of Kalibre's own (0199 layer 7, piece 5c, step 4, part 3).
     std::unique_ptr<DeviceInstance> create (const PluginRef&, double sampleRate, int blockSize, kf::String& error);
-    // The same, saying why in JUCE's text (the tests, which keep JUCE's until layer 7).
-    std::unique_ptr<DeviceInstance> create (const PluginRef&, double sampleRate, int blockSize, juce::String& error);
 
     static PluginRef refFor (const kf::plugins::Description&);
     static bool descriptionFor (const PluginRef&, kf::plugins::Description&);

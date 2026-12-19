@@ -14,12 +14,14 @@ namespace kal
 {
 using namespace juce;
 
-double audioFileTempo (const kf::String& fileName, const StringPairArray& metadata)
+double audioFileTempo (const kf::String& fileName, const kf::audio::Metadata& metadata)
 {
     if (const double named = library::tempoFromName (kf::File::createFileWithoutCheckingPath (fileName).getFileNameWithoutExtension().toStdString()); named > 0)
         return named;
-    if (metadata.getValue (kf::audio::tags::acidOneShot, "0").getIntValue() != 0) return 0;
-    const double acid = metadata.getValue (kf::audio::tags::acidTempo, "0").getDoubleValue();
+    // As JUCE's StringPairArray::getValue: the value, or the default when there's no such key.
+    auto value = [&metadata] (const char* key) { auto it = metadata.find (key); return it != metadata.end() ? it->second : kf::String ("0"); };
+    if (value (kf::audio::tags::acidOneShot).getIntValue() != 0) return 0;
+    const double acid = value (kf::audio::tags::acidTempo).getDoubleValue();
     return acid >= 40 && acid <= 300 ? acid : 0;
 }
 
@@ -180,7 +182,7 @@ bool LibraryScanner::analyse (const kf::File& f, library::Item& it)
     it.sampleRate = r->sampleRate;
     it.channels = (int) r->numChannels;
     it.seconds = (double) r->lengthInSamples / r->sampleRate;
-    it.bpm = audioFileTempo (f.getFileName(), audiofile::metadataOf (*r));
+    it.bpm = audioFileTempo (f.getFileName(), r->metadata);
     // The waveform: the loudest of each of twice as many stretches as columns.
     // A long file is sampled a window at a time, so a whole album scans quickly.
     const int stretches = library::peakColumns * 2;

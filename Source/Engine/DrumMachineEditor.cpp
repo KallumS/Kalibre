@@ -258,7 +258,7 @@ public:
         m.addItem ("Choose a Sample...", [this]
         {
             chooser.open ({ kf::ui::FilePanel::Kind::open, own ("Choose a sample for " + kf::String (proc.kit().pads[(size_t) i].name)), {}, "*.wav;*.aif;*.aiff;*.flac;*.mp3;*.ogg" },
-                                  [this, alive = alive] (const kf::ui::FilePanel::Chosen& fc) { if (*alive && fc.getResult().existsAsFile()) setSample (toJuce (fc.getResult().getFullPathName())); });
+                                  [this, alive = alive] (const kf::ui::FilePanel::Chosen& fc) { if (*alive && fc.getResult().existsAsFile()) setSample (fc.getResult().getFullPathName()); });
         });
         // Instruments, under their heading, by maker (0131).
         m.addSubMenu ("Play It with a Plug-in", pluginmenu::forSlot (proc.pluginManager(), { DeviceRole::Instrument },

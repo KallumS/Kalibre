@@ -929,14 +929,6 @@ DeviceRole PluginManager::roleFor (const Description& d)
     return DeviceRole::AudioFx;
 }
 
-std::unique_ptr<DeviceInstance> PluginManager::create (const PluginRef& ref, double sampleRate, int blockSize, juce::String& error)
-{
-    kf::String why;
-    auto made = create (ref, sampleRate, blockSize, why);
-    error = toJuce (why);
-    return made;
-}
-
 bool PluginManager::juceAskedFor (const PluginRef& ref) const
 {
     if (! juceToCompareForTests() || ref.format == "Kalibre") return false;

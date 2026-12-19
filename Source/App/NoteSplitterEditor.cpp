@@ -102,7 +102,7 @@ void NoteSplitterEditor::paint (kf::draw::Canvas& canvas)
         g.drawText (juce::String (k + 1), label.withWidth (theme::px (22)), kf::draw::centredLeft, false);
         g.setColour (theme::textSecondary);
         g.setFont (theme::font (theme::smallPoints));
-        g.drawText (toJuce (noteName (k, targets.size())), label.withTrimmedLeft (theme::px (22)), kf::draw::centredLeft, true);
+        g.drawText (noteName (k, targets.size()), label.withTrimmedLeft (theme::px (22)), kf::draw::centredLeft, true);
     }
 }
 

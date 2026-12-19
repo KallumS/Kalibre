@@ -256,7 +256,7 @@ kf::String readEngine (std::vector<Patch>& out)
 kf::String readUvi (std::vector<Patch>& out)
 {
     Array<kf::File> folders;
-    if (auto xml = juce::parseXML (toJuce (appData().getChildFile ("UVI Portal/UVI Portal.settings"))))
+    if (auto xml = kf::parseXML (appData().getChildFile ("UVI Portal/UVI Portal.settings")))
         for (auto* v : xml->getChildWithTagNameIterator ("VALUE"))
             if (v->getStringAttribute ("name") == "InstallFolder") folders.addIfNotAlreadyThere (kf::File (v->getStringAttribute ("val")));
    #if KF_MAC

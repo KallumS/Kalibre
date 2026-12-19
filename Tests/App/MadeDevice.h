@@ -179,13 +179,13 @@ inline DeviceInstance& deviceBehind (juce::AudioPluginInstance& p) { return dyna
 inline juce::String jsfxIdOf (juce::AudioPluginInstance& p) { return jsfxIdOf (deviceBehind (p)); }
 inline void setJsfxPlacement (juce::AudioPluginInstance& p, int track, int chain) { setJsfxPlacement (deviceBehind (p), track, chain); }
 inline int jsfxPlacement (juce::AudioPluginInstance& p) { return jsfxPlacement (deviceBehind (p)); }
-inline juce::String jsfxLoadError (juce::AudioPluginInstance& p) { return jsfxLoadError (deviceBehind (p)); }
+inline juce::String jsfxLoadError (juce::AudioPluginInstance& p) { return toJuce (jsfxLoadError (deviceBehind (p))); }
 inline double jsfxVariable (juce::AudioPluginInstance& p, const char* name) { return jsfxVariable (deviceBehind (p), name); }
 inline ysfx_s* jsfxEffect (juce::AudioPluginInstance& p) { return jsfxEffect (deviceBehind (p)); }
 inline double jsfxMemory (juce::AudioPluginInstance& p, unsigned int address) { return jsfxMemory (deviceBehind (p), address); }
 inline bool loadInstantVirtualInstrumentDemo (juce::AudioPluginInstance& p) { return loadInstantVirtualInstrumentDemo (deviceBehind (p)); }
-inline juce::String luaToolError (juce::AudioPluginInstance& p) { return luaToolError (deviceBehind (p)); }
-inline juce::String luaToolRun (juce::AudioPluginInstance& p, const juce::String& lua) { return luaToolRun (deviceBehind (p), lua); }
+inline juce::String luaToolError (juce::AudioPluginInstance& p) { return toJuce (luaToolError (deviceBehind (p))); }
+inline juce::String luaToolRun (juce::AudioPluginInstance& p, const juce::String& lua) { return toJuce (luaToolRun (deviceBehind (p), own (lua))); }
 inline int luaToolFrames (juce::AudioPluginInstance& p) { return luaToolFrames (deviceBehind (p)); }
 inline kf::draw::Image luaToolFrame (juce::AudioPluginInstance& p, int w, int h, double scale) { return luaToolFrame (deviceBehind (p), w, h, scale); }
 

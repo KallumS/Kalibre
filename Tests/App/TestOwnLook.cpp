@@ -3,6 +3,7 @@
 // a menu's sizes, a question's fonts and colours, a tip laid out, and the colours JUCE's
 // colour ids gave the tree, the text box and a slider's box, in every palette.
 #include "Check.h"
+#include "OwnTypesJuce.h"
 #include "DrawJuce.h"
 #include "JuceLook.h"
 #include "OwnTypes.h"

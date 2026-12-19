@@ -433,7 +433,7 @@ void Controller::say (const kf::String& said, bool warning, bool canUndo, bool l
 {
     // What a refused command would have said next doesn't cover the refusal (0088).
     if (refusedAt != 0 && kf::time::msCounter() - refusedAt < 250) return;
-    const auto m = toJuce (said);   // the message line is JUCE's, for now
+    const auto m = said;   // the message line is JUCE's, for now
     if (logged) logActivity (activity::Kind::Message, m);
     message = m;
     messageIsWarning = warning;
@@ -1367,7 +1367,7 @@ bool Controller::backup()
     auto nameAt = [&] (kf::Time t) { return folder.getChildFile (stem + " " + t.formatted ("%Y-%m-%d %H.%M.%S.") + kf::String (t.getMilliseconds()).paddedLeft ('0', 3) + ".kalibre"); };
     while (nameAt (when).exists()) when += 1;   // a millisecond
     const auto f = nameAt (when);
-    if (! f.replaceWithText (toJuce (text))) return false;
+    if (! f.replaceWithText (text)) return false;
     lastBackupText = text;
     auto all = backups();
     for (size_t i = backupsKept; i < all.size(); ++i) all[i].deleteFile();
@@ -1579,7 +1579,7 @@ bool Controller::printFromDevice (DeviceInstance& from, const kf::audio::Buffer<
 double Controller::tempoOfAudioFile (const kf::File& f)
 {
     auto r = audiofile::open (f);
-    return audioFileTempo (toJuce (f.getFileName()), r ? audiofile::metadataOf (*r) : StringPairArray());
+    return audioFileTempo (f.getFileName(), r ? r->metadata : kf::audio::Metadata());
 }
 
 bool Controller::importFile (const kf::File& original, Id trackId, Tick at, std::function<Id (Project&)> makeTrack, const kf::String& label,
@@ -1665,7 +1665,7 @@ bool Controller::importFile (const kf::File& original, Id trackId, Tick at, std:
     if (! audiofile::isFloatWav (f))
     {
         const auto copy = recordingsFolder().getNonexistentChildFile (f.getFileNameWithoutExtension(), ".wav");
-        if (! audiofile::convertToFloatWav (toJuce (f), copy)) { say ("Kalibre couldn't copy " + f.getFileName() + " into the song's Audio folder.", true); return false; }
+        if (! audiofile::convertToFloatWav (f, copy)) { say ("Kalibre couldn't copy " + f.getFileName() + " into the song's Audio folder.", true); return false; }
         f = copy;
     }
     apply (label.isNotEmpty() ? label : kf::String ("Import Audio"), [&] (Project& p)

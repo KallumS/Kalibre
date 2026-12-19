@@ -4,6 +4,7 @@
 // Kalibre's half what JUCE carries (uikf::carryByJuce) and sets up what Kalibre's own
 // windows ask of the app (uikf::setUpSystem: the clipboard, the modal gate, the menus).
 #include "JuceLook.h"
+#include "OwnTypesJuce.h"
 #include "BuiltFor.h"
 #include "DrawJuce.h"
 #include "OwnTypes.h"

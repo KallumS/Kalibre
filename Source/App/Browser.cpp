@@ -664,7 +664,7 @@ struct Browser::PresetList : public theme::ListBoxModel
         m.addItem (ui::words().showInFiles, [en] { en.file.revealToUser(); });
         m.addItem (ui::u8 ("Delete\xe2\x80\xa6"), [this, en]
         {
-            kf::ui::Question w (own (toJuce ("Delete the preset " + en.file.getFileNameWithoutExtension().quoted() + "?")), own ("It goes to " + kf::String (ui::words().trash) + "."));
+            kf::ui::Question w (own ("Delete the preset " + en.file.getFileNameWithoutExtension().quoted() + "?"), own ("It goes to " + kf::String (ui::words().trash) + "."));
             w.addButton ("Delete", 1, kf::ui::Question::Key::returnKey);
             w.addButton ("Cancel", 0, kf::ui::Question::Key::escapeKey);
             uikf::ask (w, [this, en] (int r, const kf::ui::Question& asked)
@@ -877,7 +877,7 @@ void Browser::showOrder()
     favouritesOnly.setToggleState (o.favouritesOnly, false);
     // Short, to fit its quarter of the row; the menu says them in full.
     const kf::String name = o.shuffled ? "Shuffled" : o.order == browse::Order::ZToA ? "Z to A" : o.order == browse::Order::Listed ? "As Listed" : "A to Z";
-    orderButton.setButtonText (toJuce (name) + kf::String::fromUTF8 (" \xe2\x96\xbe"));
+    orderButton.setButtonText (name + kf::String::fromUTF8 (" \xe2\x96\xbe"));
 }
 
 kf::ui::Menu Browser::orderMenu()

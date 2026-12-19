@@ -29,7 +29,7 @@ using namespace juce;
 
 kf::File Controller::resolve (const std::string& path) const
 {
-    return toJuce (kf::File::isAbsolutePath (path) ? kf::File (path) : own (projectFolder()).getChildFile (kf::String (path)));
+    return kf::File::isAbsolutePath (path) ? kf::File (path) : own (projectFolder()).getChildFile (kf::String (path));
 }
 
 std::vector<std::string> Controller::missingFiles() const
@@ -250,18 +250,18 @@ bool Controller::exportBatch (const kf::File& folder, const Batch& b)
     o.secondPass = b.secondPass;
     bool ok = true;
     int made = 0;
-    if (b.mixWav) { o.format = "wav"; ok = exportAudio (toJuce (folder.getChildFile (song + ".wav")), o, false) && ok; ++made; }
-    if (b.mixMp3) { o.format = "mp3"; ok = exportAudio (toJuce (folder.getChildFile (song + ".mp3")), o, false) && ok; ++made; }
+    if (b.mixWav) { o.format = "wav"; ok = exportAudio (folder.getChildFile (song + ".wav"), o, false) && ok; ++made; }
+    if (b.mixMp3) { o.format = "mp3"; ok = exportAudio (folder.getChildFile (song + ".mp3"), o, false) && ok; ++made; }
     if (b.stems)
     {
         auto stemsFolder = folder.getChildFile ("Tracks");
         stemsFolder.createDirectory();
         o.format = "wav";
         o.loudnessTarget = 0;
-        ok = exportAudio (toJuce (stemsFolder.getChildFile (song + ".wav")), o, true) && ok;
+        ok = exportAudio (stemsFolder.getChildFile (song + ".wav"), o, true) && ok;
         ++made;
     }
-    if (b.midi) { ok = exportMidi (toJuce (folder.getChildFile (song + ".mid"))) && ok; ++made; }
+    if (b.midi) { ok = exportMidi (folder.getChildFile (song + ".mid")) && ok; ++made; }
     if (ok) say ("Exported " + kf::String (made) + (made == 1 ? " thing" : " things") + " into " + folder.getFullPathName() + ".");
     return ok;
 }
@@ -272,8 +272,8 @@ bool Controller::importVideo (const kf::File& f, Tick at)
     const auto path = f.getFullPathName().toStdString();
     apply ("Import Video", [path, at] (Project& p) { p.video.file = path; p.video.start = at; });
     // Its sound, on a track of its own, if the Mac can read it.
-    const Id t = addTrack (TrackKind::Track, toJuce (f.getFileNameWithoutExtension() + " Sound"));
-    const bool sound = importFile (toJuce (f), t, at);
+    const Id t = addTrack (TrackKind::Track, f.getFileNameWithoutExtension() + " Sound");
+    const bool sound = importFile (f, t, at);
     if (! sound) apply ("Remove Empty Track", [t] (Project& p) { edit::removeTrack (p, t); });
     zoneTab = ZoneTab::Video;
     say ("The video starts at the cursor, in the Video tab." + kf::String (sound ? " Its sound is on its own track." : " Its sound couldn't be read: export it as WAV from the video program and import that."), ! sound);
@@ -372,7 +372,7 @@ bool Controller::importMusicXml (const kf::File& f)
 // Articulation maps (decision 0072).
 kf::File Controller::articulationLibraryFile() const
 {
-    const auto folder = articulationFolder != kf::File() ? articulationFolder : toJuce (engine.plugins().listFile().getParentDirectory());
+    const auto folder = articulationFolder != kf::File() ? articulationFolder : engine.plugins().listFile().getParentDirectory();
     return folder.getChildFile ("Articulation Maps.json");
 }
 
@@ -630,11 +630,11 @@ std::optional<Project> Controller::readDawProject (const kf::File& f, int& unmat
                 if (out.openedOk()) out.writeFromInputStream (*in, -1);
             }
             // Kept as 32-bit float WAV, as all Kalibre's audio (decision 0079).
-            if (! audiofile::isFloatWav (toJuce (dest)))
+            if (! audiofile::isFloatWav (dest))
             {
                 const auto wav = dest.getSiblingFile (dest.getFileNameWithoutExtension() + ".wav").getNonexistentSibling (false);
                 const auto converted = dest.hasFileExtension ("wav") ? dest.getSiblingFile (dest.getFileNameWithoutExtension() + " float.wav") : wav;
-                if (audiofile::convertToFloatWav (toJuce (dest), toJuce (converted))) { dest.deleteFile(); dest = converted; }
+                if (audiofile::convertToFloatWav (dest, converted)) { dest.deleteFile(); dest = converted; }
             }
             extracted[c.audio.file] = dest.getFullPathName().toStdString();
             c.audio.file = dest.getFullPathName().toStdString();

@@ -507,7 +507,7 @@ public:
             if (param == nullptr || ! ysfx_slider_is_initially_visible (p.effect(), (uint32_t) i)) continue;
             auto* row = rows.add (new Row());
             row->param = param;
-            row->name.setText (toJuce (param->getName (64)));
+            row->name.setText (param->getName (64));
             row->name.setTextColour (theme::textSecondary);
             row->name.setFont (theme::font (theme::smallPoints));
             row->name.setVisible (true);
@@ -515,7 +515,7 @@ public:
             if (! param->choices().empty())
             {
                 row->list = std::make_unique<theme::ComboBox>();
-                row->list->setTitle (toJuce (param->getName (64)));
+                row->list->setTitle (param->getName (64));
                 for (int k = 0; k < (int) param->choices().size(); ++k) row->list->addItem (param->choices()[(size_t) k], k + 1);
                 row->list->onChange = [row]
                 {
@@ -532,7 +532,7 @@ public:
             {
                 row->knob = std::make_unique<theme::Slider> (theme::Slider::LinearHorizontal, theme::Slider::TextBoxRight);
                 auto* s = row->knob.get();
-                s->setTitle (toJuce (param->getName (64)));
+                s->setTitle (param->getName (64));
                 s->setRange (0.0, 1.0, 0.0);
                 s->setTextBoxStyle (theme::Slider::TextBoxRight, false, theme::px (64), theme::px (20));
                 s->textFromValueFunction = [row] (double v) { return kf::String (row->param->getText ((float) v, 0)); };
@@ -677,7 +677,7 @@ public:
         }
         else
         {
-            message.setText (toJuce (p.loadError()));
+            message.setText (p.loadError());
             message.setJustificationType (kf::draw::centred);
             message.setTextColour (theme::text);
             addAndMakeVisible (message);
@@ -780,10 +780,10 @@ void setJsfxPlacement (DeviceInstance& p, int track, int chain)
     }
 }
 
-String jsfxLoadError (DeviceInstance& p)
+kf::String jsfxLoadError (DeviceInstance& p)
 {
     auto* j = kfOf<JsfxProcessor> (&p);
-    return j != nullptr ? toJuce (j->loadError()) : String();
+    return j != nullptr ? j->loadError() : kf::String();
 }
 
 int jsfxPlacement (DeviceInstance& p)

@@ -43,7 +43,7 @@ PluginRef containerRef()
 
 namespace
 {
-String hz (float f) { return f >= 1000.0f ? toJuce (ui::number (f / 1000.0f, f >= 10000.0f ? 0 : 1)) + " kHz" : String (kf::roundToInt (f)) + " Hz"; }
+kf::String hz (float f) { return f >= 1000.0f ? ui::number (f / 1000.0f, f >= 10000.0f ? 0 : 1) + " kHz" : kf::String (kf::roundToInt (f)) + " Hz"; }
 
 kf::audio::Range<float> hzRange()
 {
@@ -517,7 +517,7 @@ public:
     {
         auto& s = proc.slot (i);
         if (! s.used()) return;
-        width.setButtonText (s.mono->get() ? String ("Mono") : toJuce (s.width->getCurrentChoiceName()));
+        width.setButtonText (s.mono->get() ? String ("Mono") : s.width->getCurrentChoiceName());
         band = s.hasLowEdge() || s.hasHighEdge() ? hz (s.low->get()) + ui::u8 (" \xe2\x80\x93 ") + hz (s.high->get()) : String ("All");
         low.setTooltip ("The band's low edge: " + hz (s.low->get()) + (s.hasLowEdge() ? String() : String (" (none)")) + ". Double-click for none.");
         high.setTooltip ("The band's high edge: " + hz (s.high->get()) + (s.hasHighEdge() ? String() : String (" (none)")) + ". Double-click for none.");

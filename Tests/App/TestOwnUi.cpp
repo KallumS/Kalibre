@@ -2,6 +2,7 @@
 // windows, held to JUCE's. Layer 1: what a screen reader finds, counted.
 
 #include "Check.h"
+#include "OwnTypesJuce.h"
 #include "BuiltFor.h"   // KF_MAC, KF_WINDOWS, KF_LINUX (0199 layer 7)
 #include "Demo.h"
 #include "MainComponent.h"

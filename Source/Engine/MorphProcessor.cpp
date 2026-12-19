@@ -455,7 +455,7 @@ void MorphProcessor::showCornerWindow (int c)
     {
         auto* editor = editors::open (*plug);
         std::weak_ptr<bool> token = alive;
-        auto w = std::make_unique<PluginWindow> (toJuce ("X/Y Morph  " + kf::String (morph::cornerName (c)) + ": " + corners[(size_t) c].name()), editor,
+        auto w = std::make_unique<PluginWindow> ("X/Y Morph  " + kf::String (morph::cornerName (c)) + ": " + corners[(size_t) c].name(), editor,
                                                  [this, token, c] { if (! token.expired()) closeCornerWindow (c); });
         // Each corner a step further along, beside Kalibre's window.
         if (auto* top = kf::ui::Window::activeWindow())   // Kalibre's own (JUCE's saw none of them)
@@ -887,7 +887,7 @@ public:
                                   [this, alive = std::weak_ptr<bool> (alive), c] (const kf::ui::FilePanel::Chosen& fc)
             {
                 kf::String error;
-                if (! alive.expired() && fc.getResult().existsAsFile()) proc.loadSample (c, toJuce (fc.getResult()), error);
+                if (! alive.expired() && fc.getResult().existsAsFile()) proc.loadSample (c, fc.getResult(), error);
             });
         });
         m.addItem ("Show Its Window", proc.corner (c).plugin != nullptr, false, [this, c] { proc.showCornerWindow (c); });
@@ -907,7 +907,7 @@ public:
             const bool plug = corner.plugin != nullptr;
             b->setButtonText (plug ? name : name + ui::u8 ("\xe2\x80\xa6"));
             b->setToggleState (proc.cornerWindowOpen (c), false);
-            b->setTip (plug ? "Corner " + name + ": " + toJuce (corner.name()) + ". Click to open its window; right-click to change what it plays."
+            b->setTip (plug ? "Corner " + name + ": " + corner.name() + ". Click to open its window; right-click to change what it plays."
                             : "Choose what corner " + name + " plays: a plug-in or a sample.");
         }
         repaint();

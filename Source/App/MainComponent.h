@@ -10,6 +10,7 @@
 #pragma once
 
 #include "MainView.h"
+#include "OwnTypesJuce.h"
 #include "UiJuce.h"
 
 namespace kal

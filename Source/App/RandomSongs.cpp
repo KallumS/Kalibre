@@ -207,9 +207,9 @@ bool Controller::randomSong (const library::Index& sounds, unsigned seed, bool a
             if (! c.isMidi())
             {
                 const kf::File f (kf::String (c.audio.file));
-                if (audiofile::isFloatWav (toJuce (f))) continue;
-                const auto copy = recordingsFolder().getNonexistentChildFile (toJuce (f.getFileNameWithoutExtension()), ".wav");
-                if (audiofile::convertToFloatWav (toJuce (f), copy)) c.audio.file = copy.getFullPathName().toStdString();
+                if (audiofile::isFloatWav (f)) continue;
+                const auto copy = recordingsFolder().getNonexistentChildFile (f.getFileNameWithoutExtension(), ".wav");
+                if (audiofile::convertToFloatWav (f, copy)) c.audio.file = copy.getFullPathName().toStdString();
             }
     // Each Sampler with its sound loaded, saved in its state as the browser's New Track does.
     for (auto& [device, path] : made.samplerSamples)

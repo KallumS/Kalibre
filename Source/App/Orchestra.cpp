@@ -318,7 +318,7 @@ const Run* Controller::chosenRun() const
 kf::File Controller::trackPresetsFolder() const
 {
     const auto folder = presetsFolderForTracks != kf::File() ? presetsFolderForTracks
-                                                   : toJuce (engine.plugins().listFile().getParentDirectory().getChildFile ("Track Presets"));
+                                                   : engine.plugins().listFile().getParentDirectory().getChildFile ("Track Presets");
     folder.createDirectory();
     return folder;
 }

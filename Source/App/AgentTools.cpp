@@ -779,7 +779,7 @@ void addAgentTools (mcp::Server& server, Controller& c)
                     if (lo >= 0 && hi >= lo) { x->rangeLow = lo; x->rangeHigh = hi; }
                 }
                 if (t.contains ("colour") && t["colour"].is_string())
-                    x->colour = Colour::fromString (toJuce ("ff" + kf::String (t["colour"].get<std::string>()).trimCharactersAtStart ("#"))).getARGB();
+                    x->colour = (std::uint32_t) ("ff" + kf::String (t["colour"].get<std::string>()).trimCharactersAtStart ("#")).getHexValue32();   // JUCE's Colour::fromString
                 if (t.contains ("sends") && t["sends"].is_array()) sends.push_back ({ id, t["sends"] });
             }
             for (auto& [from, list] : sends)

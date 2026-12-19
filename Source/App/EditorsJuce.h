@@ -10,6 +10,7 @@
 #pragma once
 
 #include "Editors.h"
+#include "OwnTypesJuce.h"
 #include "UiJuce.h"
 
 #include <juce_gui_basics/juce_gui_basics.h>

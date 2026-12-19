@@ -5,6 +5,7 @@
 // on its own system and kept in a class of its own, so it's ported here, line
 // for line on JUCE's own File and String: that's the answer wanted.
 #include "Check.h"
+#include "OwnTypesJuce.h"
 #include "BuiltFor.h"   // KF_MAC, KF_WINDOWS, KF_LINUX (0199 layer 7)
 #include "OwnTypes.h"
 #include "UiJuce.h"

@@ -23,6 +23,7 @@
 
 #include "Maths.h"
 
+#include <cassert>
 #include <vector>
 
 #include "Platform.h"
@@ -411,7 +412,7 @@ class Viewport : public JuceNamed<kf::ui::Viewport>
 public:
     Viewport() = default;
     // Not owned: Kalibre never handed JUCE's its content to delete.
-    void setViewedComponent (kf::ui::View* v, bool owned = false) { jassert (! owned); (void) owned; kf::ui::Viewport::setViewedComponent (v); }
+    void setViewedComponent (kf::ui::View* v, bool owned = false) { assert (! owned); (void) owned; kf::ui::Viewport::setViewedComponent (v); }
     kf::draw::IntRect getViewArea() const
     {
         const auto r = kf::ui::Viewport::getViewArea();

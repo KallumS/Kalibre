@@ -318,7 +318,7 @@ void TopBar::update()
     tempo.value = kf::String (p.tempo.bpmAt (now), p.tempo.bpmAt (now) == std::floor (p.tempo.bpmAt (now)) ? 0 : 2);
     if (const kf::String label = p.tempo.tempos().size() > 1 ? "Tempo (changes)" : "Tempo"; label != tempo.label)
     {
-        tempo.label = toJuce (label);
+        tempo.label = label;
         resized();
     }
     const auto& m = p.tempo.meterAt (now);
@@ -329,12 +329,12 @@ void TopBar::update()
     const auto pitches = heldPitches();
     auto name = kf::String (harmony::chordName (pitches, p.scale));
     if (name.isEmpty() && pitches.size() == 1) name = kf::String (harmony::noteName (p.scale, pitches.front()));
-    chord.value = name.isEmpty() ? ui::u8 ("\xe2\x80\x94") : toJuce (name);
+    chord.value = name.isEmpty() ? ui::u8 ("\xe2\x80\x94") : name;
     {
         // The timer (0091): a stopwatch of the song's music-making; "Paused" while away.
         const kf::String shown (WorkClock::format (c.workClock.active));
         const kf::String label = c.workClock.idle ? "Paused" : "Making Music";
-        if (timer.value != toJuce (shown) || timer.label != toJuce (label)) { timer.value = toJuce (shown); timer.label = toJuce (label); timer.repaint(); }
+        if (timer.value != shown || timer.label != label) { timer.value = shown; timer.label = label; timer.repaint(); }
     }
     chord.describe (kf::ui::Role::none, "Chord: " + (name.isEmpty() ? kf::String ("none") : name));
     {
@@ -348,8 +348,8 @@ void TopBar::update()
                                       "The version not playing has its plug-ins unloaded and its audio let go of, so it costs almost nothing."
                             : playing == 1 ? "Song version 2, playing."
                                            : "Song version 2. Click to play it: its plug-ins load again as they were, and version 1's are unloaded.";
-        if (songOne.getTooltip() != theme::wrapTip (toJuce (tipOne + " Right-click for more."))) songOne.setTip (toJuce (tipOne + " Right-click for more."));
-        if (songTwo.getTooltip() != theme::wrapTip (toJuce (tipTwo + " Right-click for more."))) songTwo.setTip (toJuce (tipTwo + " Right-click for more."));
+        if (songOne.getTooltip() != theme::wrapTip (tipOne + " Right-click for more.")) songOne.setTip (tipOne + " Right-click for more.");
+        if (songTwo.getTooltip() != theme::wrapTip (tipTwo + " Right-click for more.")) songTwo.setTip (tipTwo + " Right-click for more.");
     }
 
     const int latency = c.engine.latencySamples();
@@ -368,7 +368,7 @@ void TopBar::update()
     // The message line: a message until things move on, then what's chosen or pointed at.
     c.retireMessage();
     lineIsMessage = c.message.isNotEmpty();
-    line = lineIsMessage ? c.message : toJuce (c.infoLine());
+    line = lineIsMessage ? c.message : c.infoLine();
     const bool undoable = lineIsMessage && c.messageCanUndo && c.history.canUndo();
     if (undoMessage.isVisible() != undoable) { undoMessage.setVisible (undoable); resized(); }
     const bool acts = lineIsMessage && c.messageAction.isNotEmpty() && c.onMessageAction != nullptr;
@@ -378,7 +378,7 @@ void TopBar::update()
     follow.setToggleState (c.followPlayback, false);
     playChords.setToggleState (c.playChords, false);
     const auto followText = c.followPlayback && c.followPages ? kf::String ("Follow: Page") : kf::String ("Follow");
-    if (follow.getButtonText() != toJuce (followText)) { follow.setButtonText (toJuce (followText)); resized(); }
+    if (follow.getButtonText() != followText) { follow.setButtonText (followText); resized(); }
     {
         const char* names[] { "1/1", "1/2", "1/4", "1/8", "1/16", "1/32", "1/64" };
         kf::String g = kf::String (c.arrangeGrid) + " ticks";
@@ -388,7 +388,7 @@ void TopBar::update()
             if (v == c.arrangeGrid) g = names[i];
             else if (v * 2 / 3 == c.arrangeGrid) g = kf::String (names[i]) + "T";
         }
-        grid.value = c.snap ? toJuce (g) : kf::String ("Off");
+        grid.value = c.snap ? g : kf::String ("Off");
     }
     for (auto* r : { &position, &tempo, &signature, &grid, &scale, &chord, &cpu, &load }) r->repaint();
     repaint();
@@ -592,7 +592,7 @@ void TopBar::editTempo()
     {
         if (r == 1)
         {
-            const double bpm = toJuce (asked.text ("bpm")).getDoubleValue();
+            const double bpm = asked.text ("bpm").getDoubleValue();
             if (bpm >= TempoMap::minBpm && bpm <= TempoMap::maxBpm)
             {
                 const Tick at = c.cursor <= 0 ? 0 : c.snapDown (c.cursor);
@@ -612,7 +612,7 @@ void TopBar::editSignature()
     uikf::ask (w, [this] (int r, const kf::ui::Question& asked)
     {
         if (r != 1) return;
-        const auto t = toJuce (asked.text ("sig"));
+        const auto t = asked.text ("sig");
         const int num = t.upToFirstOccurrenceOf ("/", false, false).getIntValue();
         const int den = t.fromFirstOccurrenceOf ("/", false, false).getIntValue();
         const int bar = c.project.tempo.barAt (c.cursor);

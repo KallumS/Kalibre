@@ -73,7 +73,7 @@ public:
     virtual kf::draw::Image picture() = 0;
     // A file handed to the plug-in's own view, in its helper, as if dropped on it (Kontakt's
     // .nki, 0190): where it's shown, not Kalibre's window. `said` is what it did.
-    virtual bool dropFile (const juce::File&, juce::Point<float> where, juce::String& said) = 0;
+    virtual bool dropFile (const kf::File&, kf::draw::Point where, kf::String& said) = 0;
 };
 
 class PluginApart : public kf::plugins::Plugin,

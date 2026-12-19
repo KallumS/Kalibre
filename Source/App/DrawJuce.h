@@ -6,6 +6,7 @@
 
 #pragma once
 #include "Image.h"
+#include "OwnTypesJuce.h"
 
 #include <cstdint>
 

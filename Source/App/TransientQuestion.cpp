@@ -58,7 +58,7 @@ public:
         g.drawText ("More hits", ends, kf::draw::centredRight);
         g.setFont (theme::font());
         g.setColour (theme::text);
-        g.drawText (toJuce (said), r, kf::draw::centredLeft);
+        g.drawText (said, r, kf::draw::centredLeft);
     }
 
     void resized() override

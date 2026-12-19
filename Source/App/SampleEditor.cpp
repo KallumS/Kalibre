@@ -246,7 +246,7 @@ void SampleEditor::paint (kf::draw::Canvas& canvas)
     g.setFont (theme::font (theme::smallPoints));
     const auto [a, b] = range();
     const kf::String what = selStart >= 0 && selEnd > selStart ? "Chosen: " : "The clip's part: ";
-    g.drawText (toJuce (what) + kf::String ((b - a) / rate, 3) + " s  " + ui::u8 ("\xc2\xb7") + "  " + kf::String ((int) hits.size()) + " hits  "
+    g.drawText (what + kf::String ((b - a) / rate, 3) + " s  " + ui::u8 ("\xc2\xb7") + "  " + kf::String ((int) hits.size()) + " hits  "
                     + ui::u8 ("\xc2\xb7") + "  " + kf::String (rate / 1000.0, 1) + " kHz, " + kf::String (audio.getNumChannels()) + " ch",
                 area.reduced (6, 4), kf::draw::bottomLeft, false);
 }

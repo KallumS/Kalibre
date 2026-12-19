@@ -88,15 +88,12 @@ NSView* innermostTakingFiles (NSView* v)
 }
 } // namespace
 
-bool dropFile (DevicePanel& editor, const kf::File& file, juce::Point<float> where, kf::String& said)
+bool dropFile (DevicePanel& editor, const kf::File& file, kf::draw::Point where, kf::String& said)
 {
     // A plug-in apart (0192): its own view is in its helper, which drops it there, this same way.
     if (auto* apart = dynamic_cast<PluginApartEditor*> (&editor))
     {
-        juce::String heard;   // the engine's editor is JUCE's
-        const bool ok = apart->dropFile (toJuce (file), where, heard);
-        said = own (heard);
-        return ok;
+        return apart->dropFile (file, where, said);
     }
     // The plug-in's own view that takes files, inside this editor's (the window may be Kalibre's
     // main one, with other plug-ins' views in it); the point `where` across and down it.

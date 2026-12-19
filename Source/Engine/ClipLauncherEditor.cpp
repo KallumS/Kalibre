@@ -242,7 +242,7 @@ public:
         chooser.open ({ kf::ui::FilePanel::Kind::open, "Choose a sound for the Clip Launcher", {}, "*.wav;*.aif;*.aiff;*.flac;*.mp3;*.ogg" },
                       [this, alive = alive, column, row] (const kf::ui::FilePanel::Chosen& fc)
         {
-            if (*alive && fc.getResult().existsAsFile()) proc.dropFile (column, row, toJuce (fc.getResult().getFullPathName()));
+            if (*alive && fc.getResult().existsAsFile()) proc.dropFile (column, row, fc.getResult().getFullPathName());
         });
     }
 

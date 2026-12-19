@@ -14,6 +14,7 @@
 // scratch folder first (kf::folders, 0191) and that folder is deleted after.
 
 #include "OwnTypes.h"
+#include "OwnTypesJuce.h"
 #include "BuiltFor.h"   // KF_MAC, KF_WINDOWS, KF_LINUX (0199 layer 7)
 #include "System.h"
 #include "Clock.h"

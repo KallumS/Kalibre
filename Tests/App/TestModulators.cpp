@@ -2,6 +2,7 @@
 // and targets chosen in the rack, printed into automation over a clip.
 
 #include "Check.h"
+#include "OwnTypesJuce.h"
 #include "Controller.h"
 #include "DeviceRack.h"
 #include "Edit.h"

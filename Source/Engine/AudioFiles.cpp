@@ -49,13 +49,6 @@ bool read (kf::audio::Reader& r, kf::audio::Buffer<float>& buffer, int startSamp
     return r.read (chans.data(), targets, readerStartSample, numSamples, true);
 }
 
-StringPairArray metadataOf (const kf::audio::Reader& r)
-{
-    StringPairArray out;
-    for (const auto& [key, value] : r.metadata)
-        out.set (toJuce (key), toJuce (value));
-    return out;
-}
 
 kf::String wildcardForAll()
 {

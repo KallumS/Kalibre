@@ -4,6 +4,7 @@
 //   KalibreRender out-folder [scale]
 
 #include "Clock.h"
+#include "OwnTypesJuce.h"
 #include "JuceLook.h"
 #include "MidiFile.h"
 #include "Maths.h"

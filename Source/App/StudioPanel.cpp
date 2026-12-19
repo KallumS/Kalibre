@@ -58,12 +58,12 @@ StudioPanel::StudioPanel (Controller& ctrl) : c (ctrl)
     for (auto* b : { &copyDesktop, &copyCode }) jucePart.add (*b);
     copyDesktop.onClick = [this]
     {
-        SystemClipboard::copyTextToClipboard (toJuce (McpServer::desktopSetup()));
+        kf::ui::clipboard().copyText (McpServer::desktopSetup());
         c.say ("Copied. In Claude Desktop: Settings > Developer > Edit Config, paste it in (inside any \"mcpServers\" there already), save, and open Claude again.");
     };
     copyCode.onClick = [this]
     {
-        SystemClipboard::copyTextToClipboard (toJuce (McpServer::claudeCodeSetup()));
+        kf::ui::clipboard().copyText (McpServer::claudeCodeSetup());
         c.say ("Copied. Paste it into " + kf::String (ui::words().terminal) + " and press " + ui::words().returnKey + ": Claude Code can then reach Kalibre.");
     };
     jucePart.add (rescan);
@@ -189,10 +189,10 @@ void StudioPanel::timerCallback()
         const int n = networkmidi::peers();
         p << (p.isEmpty() ? "" : " ") << "Network MIDI: " << (n == 0 ? kf::String ("no one connected yet.") : n == 1 ? kf::String ("1 connected.") : kf::String (n) + " connected.");
     }
-    if (toJuce (p) != peers) { peers = toJuce (p); repaint(); }
+    if (p != peers) { peers = p; repaint(); }
     if (agentsOn.getToggleState() != c.studio.mcpOn) agentsOn.setToggleState (c.studio.mcpOn, false);
     const kf::String a = c.agentsListening > 0 ? "Listening on this " + kf::String (ui::words().computer) + ", port " + kf::String (c.agentsListening) + "." : kf::String ("Off.");
-    if (toJuce (a) != agentsStatus) { agentsStatus = toJuce (a); repaint(); }
+    if (a != agentsStatus) { agentsStatus = a; repaint(); }
 }
 
 int StudioPanel::preferredHeight() const
@@ -234,7 +234,7 @@ void StudioPanel::resized()
     auto labelled = [&] (const kf::String& label, auto& comp)
     {
         auto line = r.removeFromTop (row);
-        headings.push_back ({ toJuce ("~" + label), line.removeFromLeft (theme::px (70)) });
+        headings.push_back ({ "~" + label, line.removeFromLeft (theme::px (70)) });
         comp.setBounds (line.reduced (0, 2));
     };
     heading ("Sync");

@@ -338,7 +338,7 @@ void nullsApart (const String& identifier, std::function<void (AudioPluginInstan
     {
         SynthApart scope;
         PluginApart::rule() = [&] (const PluginRef& r) { return String (r.identifier) == identifier; };
-        apart = pm.create (testDevice (identifier), rate, block, error);
+        { kf::String e; apart = pm.create (testDevice (identifier), rate, block, e); error = toJuce (e); }   // Kalibre's text (an API move)
     }
     CHECK (together != nullptr && apart != nullptr && kfOf<PluginApart> (apart.get()) != nullptr);
     if (together == nullptr || apart == nullptr) { std::printf ("    %s: %s\n", identifier.toRawUTF8(), error.toRawUTF8()); return; }
@@ -925,7 +925,7 @@ TEST ("plug-ins apart: a plug-in that can't be opened says why in the same words
     {
         SynthApart scope;
         PluginApart::rule() = [] (const PluginRef& r) { return r.name == "No Such Plug-in"; };
-        b = pm.create (missing, rate, block, apart);
+        { kf::String e; b = pm.create (missing, rate, block, e); apart = toJuce (e); }   // Kalibre's text (an API move)
     }
     std::printf ("  in Kalibre: \"%s\"; apart: \"%s\"\n", together.toRawUTF8(), apart.toRawUTF8());
     CHECK (a == nullptr && b == nullptr);
