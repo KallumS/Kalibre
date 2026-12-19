@@ -21,6 +21,7 @@
 #pragma once
 
 #include "DeviceInstance.h"
+#include "MidiMessage.h"
 #include "Maths.h"
 #include "OwnMidi.h"
 #include "Messages.h"
@@ -88,7 +89,7 @@ public:
     bool ownPlayer() const { return true; }   // Kalibre's own player and graph, the only ones (0199 layer 7, piece 5c)
     // Removed nodes are deleted a second and a half on, once nothing else holds them
     // and no window of theirs is open (the engine's timer calls it; tests give `now`).
-    void letGoOfOld (juce::uint32 now);
+    void letGoOfOld (std::uint32_t now);
     size_t waitingToGo() const { return graveyard.size(); }   // tests
     int dropouts() const;
     void resetDropouts();
@@ -138,10 +139,10 @@ public:
     //==========================================================================
     // Playing a note to hear it (clicking in the piano roll).
     // A message as if played on a keyboard (the tests play notes in with it).
-    void playIn (const juce::MidiMessage& m) { handleIncomingMidiMessage (m); }
+    void playIn (const kf::midi::Message& m) { handleIncomingMidiMessage (m); }
     // MIDI from a port that isn't a system one (Kalibre's own network session, 0129), as if from a device of that id.
-    void playInFrom (const juce::String& from, const juce::MidiMessage& m) { incoming (from, m); }
-    std::atomic<juce::uint32> notesPlayedIn { 0 };   // notes from MIDI keyboards, for the top bar's timer (0091)
+    void playInFrom (const kf::String& from, const kf::midi::Message& m) { incoming (from, m); }
+    std::atomic<std::uint32_t> notesPlayedIn { 0 };   // notes from MIDI keyboards, for the top bar's timer (0091)
     void audition (Id track, int pitch, int velocity = 100, double seconds = 0.3);
 
     //==========================================================================
@@ -178,8 +179,8 @@ public:
     std::function<void (const MidiMapping&, double value)> onMapped;
 
     // Messages for control surfaces and sync, taken out before the tracks hear them.
-    std::function<bool (const juce::String& device, const juce::MidiMessage&)> surfaceInput;
-    std::function<void (const juce::String& device, const juce::MidiMessage&)> syncInput;
+    std::function<bool (const kf::String& device, const kf::midi::Message&)> surfaceInput;
+    std::function<void (const kf::String& device, const kf::midi::Message&)> syncInput;
     std::function<void (const kf::String&)> onMessage;
     std::function<void()> onAudioReady;
     std::function<void()> onDevicePluginChanged;   // a plug-in's own state changed
@@ -246,7 +247,7 @@ private:
     ParallelGraph graph;   // played on every performance core (decision 0078)
     OwnPlayer playerOwn;                 // Kalibre's own player, the only one (0199 layer 7, piece 5c)
     // A message that's come in now, for the next block, whichever player plays it.
-    void collect (const juce::MidiMessage&);
+    void collect (const kf::midi::Message&);
 
     using NodeID = ParallelGraph::NodeID;
     using Node = ParallelGraph::Node;   // Kalibre's, standing for JUCE's unless the graph is its own (0193)
@@ -283,9 +284,9 @@ private:
     std::unique_ptr<ownmidi::Inputs> ownMidiInputs;
     std::set<Id> araTracks;
     Node::Ptr audioIn, audioOut, midiIn, metronomeNode;
-    std::vector<std::pair<Node::Ptr, juce::uint32>> graveyard;   // let go of later (letGoOfOld)
-    static bool readyToGo (const Node&, juce::uint32 buried, juce::uint32 now);
-    std::vector<juce::int64> shape;   // the wiring last built, as numbers (Engine::sync)
+    std::vector<std::pair<Node::Ptr, std::uint32_t>> graveyard;   // let go of later (letGoOfOld)
+    static bool readyToGo (const Node&, std::uint32_t buried, std::uint32_t now);
+    std::vector<std::int64_t> shape;   // the wiring last built, as numbers (Engine::sync)
     // What each track's playing data was last made from (Engine::sync, layer 3): a track
     // that, and everything around it, hasn't changed since keeps its data.
     struct Synced
@@ -312,7 +313,7 @@ private:
     int songRoot = 0, songScale = 0;
     // When the last block played began, and where (0121): written by the audio thread
     // between two counts of `stampSeq` (odd while writing), read without a lock.
-    std::atomic<juce::uint32> stampSeq { 0 };
+    std::atomic<std::uint32_t> stampSeq { 0 };
     std::atomic<double> stampPos { 0 }, stampMs { 0 };
     std::atomic<bool> loopOn { false };
     std::atomic<double> loopStart { 0 }, loopEnd { 0 };
@@ -326,8 +327,8 @@ private:
     kf::audio::Position info;   // where the song is, for this block (Kalibre's own play head)
     std::optional<kf::audio::Position> getPosition() const override { return info; }
 
-    void handleIncomingMidiMessage (const juce::MidiMessage& m) { incoming ({}, m); }
-    void incoming (const juce::String& from, const juce::MidiMessage&);
+    void handleIncomingMidiMessage (const kf::midi::Message& m) { incoming ({}, m); }
+    void incoming (const kf::String& from, const kf::midi::Message&);
     // Each device heard itself (0199 layer 7, piece 5c, step 4, part 3), not JUCE's face for it.
     void audioProcessorParameterChanged (DeviceInstance*, int index, float value) override;
     void audioProcessorParameterChangeGestureBegin (DeviceInstance*, int index) override;
@@ -342,9 +343,9 @@ private:
     Node::Ptr nodeForDevice (const Device&, Id version, kf::String& error);
     static DeviceInstance* deviceInstanceOf (const Node::Ptr&);   // the device a node plays, if it's one
     std::map<Id, std::vector<Id>> trackDevices;
-    std::map<Id, juce::int64> lastBusy;
+    std::map<Id, std::int64_t> lastBusy;
     std::map<Id, double> trackLoad;
-    juce::int64 lastLoadTicks = 0;
+    std::int64_t lastLoadTicks = 0;
     int loadCountdown = 0;
     std::atomic<int> late { 0 };
     int dropoutBase = 0;

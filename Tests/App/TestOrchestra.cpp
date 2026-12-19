@@ -163,9 +163,9 @@ TEST ("half time record: the song plays at half speed while recording; the notes
     CHECK (c.halfTimeTake());
     CHECK (std::abs (c.project.tempo.bpmAt (0) - 60.0) < 1e-9);
     playLive (engine, 0.5);                               // half a beat at 60 BPM
-    engine.playIn (MidiMessage::noteOn (1, 72, (uint8) 100));
+    engine.playIn (kf::midi::Message::noteOn (1, 72, (uint8) 100));
     playLive (engine, 1.0);                               // a beat
-    engine.playIn (MidiMessage::noteOff (1, 72));
+    engine.playIn (kf::midi::Message::noteOff (1, 72));
     playLive (engine, 0.5);
     c.stop();
     CHECK (! c.halfTimeTake());
@@ -201,9 +201,9 @@ TEST ("quick sample record: what's played on an instrument becomes audio on its 
     c.cursor = 0;
     c.quickSampleRecord();
     playLive (engine, 0.25);
-    engine.playIn (MidiMessage::noteOn (1, 60, (uint8) 110));
+    engine.playIn (kf::midi::Message::noteOn (1, 60, (uint8) 110));
     playLive (engine, 0.5);
-    engine.playIn (MidiMessage::noteOff (1, 60));
+    engine.playIn (kf::midi::Message::noteOff (1, 60));
     playLive (engine, 0.25);
     c.stop();
     CHECK (! c.quickSampleTake);
@@ -489,8 +489,8 @@ TEST ("play chords: chords played on a keyboard revoice the chosen clip's chords
     CHECK (engine.chordInputOn.load());
     auto play = [&] (std::vector<int> keys)
     {
-        for (int k : keys) engine.playIn (MidiMessage::noteOn (1, k, (uint8) 100));
-        for (int k : keys) engine.playIn (MidiMessage::noteOff (1, k));
+        for (int k : keys) engine.playIn (kf::midi::Message::noteOn (1, k, (uint8) 100));
+        for (int k : keys) engine.playIn (kf::midi::Message::noteOff (1, k));
         MessageManager::getInstance()->runDispatchLoopUntil (50);
     };
     auto classesAt = [&] (Tick start)

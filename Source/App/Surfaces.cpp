@@ -12,7 +12,7 @@ namespace note = mackie::note;
 
 Surfaces::Surfaces (Controller& ctrl) : c (ctrl)
 {
-    c.engine.surfaceInput = [this] (const kf::String& device, const MidiMessage& m)
+    c.engine.surfaceInput = [this] (const kf::String& device, const kf::midi::Message& m)
     {
         bool isMackie = false, isHui = false;
         {
@@ -95,7 +95,7 @@ Track* Surfaces::stripTrack (int strip)
     return strip >= 0 && strip < 8 ? c.project.track (ids[(size_t) strip]) : nullptr;
 }
 
-void Surfaces::send (const MidiMessage& m)
+void Surfaces::send (const kf::midi::Message& m)
 {
     if (sendToSurface) sendToSurface (m);
     else if (mackieOut) mackieOut->sendMessageNow (m);
@@ -103,11 +103,11 @@ void Surfaces::send (const MidiMessage& m)
 
 void Surfaces::sendBytes (const std::uint8_t* data, int size)
 {
-    send (MidiMessage (data, size));
+    send (kf::midi::Message (data, size));
 }
 
 //==============================================================================
-void Surfaces::mackie (const MidiMessage& m)
+void Surfaces::mackie (const kf::midi::Message& m)
 {
     if (m.getRawDataSize() > 3) return;
     std::uint8_t bytes[3] {};
@@ -281,7 +281,7 @@ void Surfaces::feedback (bool everything)
 
 //==============================================================================
 // HUI (decision 0043): the same controls as Mackie Control, in HUI's words.
-void Surfaces::hui (const MidiMessage& m)
+void Surfaces::hui (const kf::midi::Message& m)
 {
     if (m.getRawDataSize() > 3) return;
     std::uint8_t bytes[3] {};
@@ -369,7 +369,7 @@ void Surfaces::hui (const MidiMessage& m)
 
 void Surfaces::huiSend (const std::uint8_t* data, int size)
 {
-    const MidiMessage msg (data, size);
+    const kf::midi::Message msg (data, size);
     if (sendToHui) sendToHui (msg);
     else if (huiOut) huiOut->sendMessageNow (msg);
 }

@@ -1612,6 +1612,12 @@ switch, as the window's and the audio files' do.
   Kalibre's (`Window::notePressElsewhere`, from JUCE's half's one global
   listener), and JUCE's window's place and keys come through the
   carriers. No app file outside JUCE's half includes `UiJuce.h`.
+- Step 11, MIDI in (19 December): what Kalibre's own MIDI inputs, the
+  network session, the control surfaces and sync hand on is
+  `kf::midi::Message` (piece 5a's, JUCE's calls one for one), no longer
+  JUCE's `MidiMessage`; the tests that play into the engine moved with it
+  (an API move). The 71 MIDI, surface, sync and recording tests allowed
+  here pass.
 - Build 897's rerun (16 December): the Mac's buffer sizes were the same
   both ways this time (the extra lines said Kalibre reads 16 to 4096 where
   the device says 15 to 4096, as JUCE); the no-denormals test was already

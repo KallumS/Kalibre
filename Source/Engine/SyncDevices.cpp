@@ -168,11 +168,11 @@ void SyncDevices::send (double heardAtMs, double rate)
     if (scratch.isEmpty()) return;
     for (auto& out : outputs) out->sendBlockOfMessages (scratch, heardAtMs, rate);
     if (toNetwork)
-        for (const auto m : scratch) networkmidi::sendAt (juce::MidiMessage (m.data, m.numBytes), heardAtMs + 1000.0 * m.samplePosition / rate);
+        for (const auto m : scratch) networkmidi::sendAt (kf::midi::Message (m.data, m.numBytes), heardAtMs + 1000.0 * m.samplePosition / rate);
 }
 
 //==============================================================================
-void SyncDevices::input (const String& device, const MidiMessage& m)
+void SyncDevices::input (const kf::String& device, const kf::midi::Message& m)
 {
     // MMC from anywhere, when it's obeyed.
     if (m.isSysEx() && settings.followMmc)

@@ -28,6 +28,9 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
   this song) and the rack's Random (devices added to the track's) had
   acted as a plain click since Kalibre's own windows came in, because the
   app asked JUCE, which knew nothing of them (0199 layer 7, piece 6, step 11).
+- MIDI from keyboards, the network session and control surfaces reaches
+  the engine as Kalibre's own MIDI messages, not JUCE's (0199 layer 7,
+  piece 6, step 11; nothing to notice).
 - The X/Y Morph's corner windows and the Multiband's and the splits' slot
   windows open beside Kalibre's window, each a step further along, as
   before Kalibre's own windows came in; they had all opened in the middle

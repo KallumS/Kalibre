@@ -1,6 +1,7 @@
 #pragma once
 
 #include "MidiBuffer.h"
+#include "MidiMessage.h"
 // Kalibre's own MIDI ports (decision 0193, layer 6 of stage 2): kf::coremidi on
 // the Mac, kf::winmidi on Windows, kf::alsamidi on Linux, in place of JUCE's
 // MIDI devices (0199 layer 2; JUCE's inputs gone in layer 7, piece 5b).
@@ -29,7 +30,7 @@ bool wanted();
 class Inputs
 {
 public:
-    using Heard = std::function<void (const juce::String& identifier, const juce::MidiMessage&)>;
+    using Heard = std::function<void (const kf::String& identifier, const kf::midi::Message&)>;
     explicit Inputs (Heard);
     ~Inputs();
     void refresh();                   // message thread: open what's new, close what went
@@ -38,9 +39,9 @@ public:
     // Every port there now, in the system's order, and whether it's listened to: all are,
     // unless one is switched off (the Audio tab's Active MIDI Inputs, as JUCE's device
     // manager's were), until Kalibre is quit.
-    struct Port { juce::String name, identifier; bool on = true; };
+    struct Port { kf::String name, identifier; bool on = true; };
     std::vector<Port> ports() const;
-    void setOn (const juce::String& identifier, bool on);
+    void setOn (const kf::String& identifier, bool on);
 
 private:
     struct Impl;
@@ -59,7 +60,7 @@ class Output
 {
 public:
     virtual ~Output() = default;
-    virtual void sendMessageNow (const juce::MidiMessage&) = 0;
+    virtual void sendMessageNow (const kf::midi::Message&) = 0;
     // Each message at `startMs` (juce::Time::getMillisecondCounterHiRes) plus its
     // sample position at `rate`: Kalibre's own hold them until then without locking.
     virtual void sendBlockOfMessages (const kf::midi::Buffer&, double startMs, double rate) = 0;
@@ -67,6 +68,6 @@ public:
 
 // The output with this identifier; nullptr if it isn't there (or there's no MIDI).
 // JUCE's outputs, the way back, are gone (0199 layer 7, piece 5b).
-std::unique_ptr<Output> openOutput (const juce::String& identifier);
+std::unique_ptr<Output> openOutput (const kf::String& identifier);
 
 } // namespace kal::ownmidi

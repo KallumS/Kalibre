@@ -17,6 +17,7 @@
 #pragma once
 
 #include "Messages.h"
+#include "MidiMessage.h"
 #include "Locks.h"
 #include "OwnMidi.h"
 #include "Controller.h"
@@ -39,15 +40,15 @@ public:
     void configure();   // from the controller's studio settings
 
     // What a surface did, as the controller sees it; public for the tests.
-    void mackie (const juce::MidiMessage&);
-    void hui (const juce::MidiMessage&);       // a HUI surface (decision 0043)
+    void mackie (const kf::midi::Message&);
+    void hui (const kf::midi::Message&);       // a HUI surface (decision 0043)
     void osc (const kf::osc::Message&);
     std::vector<Id> strips() const;   // the tracks on the eight strips now
     int bank = 0;
 
     // What would be sent to the Mackie surface (the tests read it; otherwise it goes out).
-    std::function<void (const juce::MidiMessage&)> sendToSurface;
-    std::function<void (const juce::MidiMessage&)> sendToHui;
+    std::function<void (const kf::midi::Message&)> sendToSurface;
+    std::function<void (const kf::midi::Message&)> sendToHui;
 
     // AI agents through MCP (decision 0099), on and off with the studio's settings.
     McpServer& agents() { return mcp; }
@@ -84,7 +85,7 @@ private:
     bool oscConnected = false;
     std::map<kf::String, kf::String> oscShown;
 
-    void send (const juce::MidiMessage&);
+    void send (const kf::midi::Message&);
     void sendBytes (const std::uint8_t* data, int size);
     void feedback (bool everything);
     void oscFeedback();

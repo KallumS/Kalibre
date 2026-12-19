@@ -93,7 +93,7 @@ public:
     }
 
     // Any thread: queued for the session's thread, which sends it when it's due.
-    void push (const MidiMessage& m, double whenMs)
+    void push (const kf::midi::Message& m, double whenMs)
     {
         if (! on || m.getRawDataSize() > 3 || m.getRawDataSize() < 1) return;
         const auto scope = fifo.write (1);
@@ -104,7 +104,7 @@ public:
         o.when = whenMs;
     }
 
-    std::function<void (const MidiMessage&)> receiver;
+    std::function<void (const kf::midi::Message&)> receiver;
     std::mutex receiverLock;
     std::atomic<int> peerCount { 0 };
     std::atomic<bool> on { false };
@@ -207,7 +207,7 @@ private:
         const std::lock_guard<std::mutex> l (receiverLock);
         if (! receiver) return;
         for (auto& m : midi->messages)
-            receiver (MidiMessage (m.data(), (int) m.size(), kf::time::msCounterHiRes() * 0.001));
+            receiver (kf::midi::Message (m.data(), (int) m.size(), kf::time::msCounterHiRes() * 0.001));
     }
 
     // What's due now, in one packet to each computer connected.
@@ -256,14 +256,14 @@ juce::String portName() { return "Network Session (Kalibre)"; }
 int peers() { return session().peerCount.load(); }
 int port() { return session().on ? session().controlPort : 0; }
 
-void setReceiver (std::function<void (const juce::MidiMessage&)> f)
+void setReceiver (std::function<void (const kf::midi::Message&)> f)
 {
     auto& s = session();
     const std::lock_guard<std::mutex> l (s.receiverLock);
     s.receiver = std::move (f);
 }
 
-void sendAt (const juce::MidiMessage& m, double whenMs) { session().push (m, whenMs); }
+void sendAt (const kf::midi::Message& m, double whenMs) { session().push (m, whenMs); }
 
 #if ! KF_WINDOWS
 // Linux: no system service to announce it with; other computers connect by its address.

@@ -15,6 +15,7 @@
 #pragma once
 
 #include "MidiBuffer.h"
+#include "MidiMessage.h"
 #include "Locks.h"
 #include "OwnMidi.h"
 #include "ControlSettings.h"
@@ -45,7 +46,7 @@ public:
     void block (const Clock&, const TempoMap&, double heardAtMs, int quantumBeats);
 
     // MIDI thread: a clock, Start, Stop, Continue or Song Position arrived.
-    void input (const juce::String& device, const juce::MidiMessage&);
+    void input (const kf::String& device, const kf::midi::Message&);
 
     struct Command
     {
@@ -71,9 +72,9 @@ private:
 
     sync::ClockFollower follower;
     sync::MtcReader mtc;
-    juce::String mtcId;
+    kf::String mtcId;
     std::atomic<double> lastMtcMs { -1.0 };   // when timecode last came in, while chasing
-    juce::String followId;
+    kf::String followId;
     int pulsesSinceTempo = 0;
 
     struct LinkState;

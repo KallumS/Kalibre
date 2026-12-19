@@ -76,10 +76,10 @@ void Inputs::refresh()
     {
         if (m.open.count (p.identifier) > 0 || m.off.count (p.identifier) > 0) continue;
         auto in = std::make_unique<md::Input>();
-        const auto id = String::fromUTF8 (p.identifier.c_str());
+        const auto id = kf::String (p.identifier);
         auto* heard = &m.heard;
         if (in->open (p.identifier, [heard, id] (const std::uint8_t* b, int n, double seconds)
-                      { (*heard) (id, MidiMessage (b, n, seconds)); }).empty())
+                      { (*heard) (id, kf::midi::Message (b, n, seconds)); }).empty())
             m.open[p.identifier] = std::move (in);
     }
    #endif
@@ -90,12 +90,12 @@ std::vector<Inputs::Port> Inputs::ports() const
     std::vector<Port> list;
    #if KAL_OWN_MIDI
     for (auto& p : md::sources())
-        list.push_back ({ String::fromUTF8 (p.name.c_str()), String::fromUTF8 (p.identifier.c_str()), impl->off.count (p.identifier) == 0 });
+        list.push_back ({ kf::String (p.name), kf::String (p.identifier), impl->off.count (p.identifier) == 0 });
    #endif
     return list;
 }
 
-void Inputs::setOn (const String& identifier, bool on)
+void Inputs::setOn (const kf::String& identifier, bool on)
 {
     if (on) impl->off.erase (identifier.toStdString());
     else impl->off.insert (identifier.toStdString());
@@ -118,7 +118,7 @@ namespace
 struct OwnOutput final : public Output
 {
     md::Output out;
-    void sendMessageNow (const MidiMessage& m) override { out.send (m.getRawData(), m.getRawDataSize()); }
+    void sendMessageNow (const kf::midi::Message& m) override { out.send (m.getRawData(), m.getRawDataSize()); }
     void sendBlockOfMessages (const kf::midi::Buffer& b, double startMs, double rate) override
     {
         // The same clock as JUCE's, so a time in milliseconds is a time the output holds it to
@@ -155,7 +155,7 @@ std::vector<PortInfo> outputPorts()
    #endif
 }
 
-std::unique_ptr<Output> openOutput (const String& identifier)
+std::unique_ptr<Output> openOutput (const kf::String& identifier)
 {
    #if KAL_OWN_MIDI
     auto o = std::make_unique<OwnOutput>();

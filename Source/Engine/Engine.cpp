@@ -99,9 +99,9 @@ using IOProc = GraphEnd;
 
 Engine::Engine (PluginManager& pm) : pluginManager (pm)
 {
-    syncInput = [this] (const String& device, const MidiMessage& m) { syncDevices.input (device, m); };
+    syncInput = [this] (const kf::String& device, const kf::midi::Message& m) { syncDevices.input (device, m); };
     // Kalibre's own network MIDI session (off the Mac, 0129): played in as a port of its own.
-    networkmidi::setReceiver ([this] (const MidiMessage& m) { incoming (networkmidi::portId, m); });
+    networkmidi::setReceiver ([this] (const kf::midi::Message& m) { incoming (networkmidi::portId, m); });
     graph.setPlayHead (this);
     // The hardware insert shares the interface's bus: one at a time (decision 0078).
     graph.midiRoomOf = [] (DeviceInstance& p) { auto* s = kfOf<TrackSource> (&p); return s != nullptr ? s->midiRoom.load() : 0; };
@@ -161,7 +161,7 @@ kf::String Engine::startAudioWith (std::vector<std::unique_ptr<kf::audio::Device
     // port by JUCE's identifier. Every message comes here first: learned controllers, control
     // surfaces and sync are taken out; the rest is played into the tracks.
     if (ownmidi::wanted())
-        ownMidiInputs = std::make_unique<ownmidi::Inputs> ([this] (const String& from, const MidiMessage& m) { incoming (from, m); });
+        ownMidiInputs = std::make_unique<ownmidi::Inputs> ([this] (const kf::String& from, const kf::midi::Message& m) { incoming (from, m); });
 
     playerOwn.setGraph (&graph);
     deviceManager.addAudioCallback (this);
@@ -384,7 +384,7 @@ void Engine::setMappings (std::vector<MidiMapping> maps)
     mappings = std::move (maps);
 }
 
-void Engine::incoming (const String& from, const MidiMessage& m)
+void Engine::incoming (const kf::String& from, const kf::midi::Message& m)
 {
     if (m.isActiveSense()) return;
     if (m.isNoteOn()) notesPlayedIn.fetch_add (1, std::memory_order_relaxed);
@@ -453,16 +453,16 @@ void Engine::audition (Id track, int pitch, int velocity, double seconds)
     // The track's source passes on whatever arrives at the MIDI input node only
     // for the live track, so an audition goes through the collector to the live one,
     // which the window makes the track being edited.
-    collect (MidiMessage::noteOn (1, pitch, (uint8) kf::limit (1, 127, velocity)));
+    collect (kf::midi::Message::noteOn (1, pitch, (uint8) kf::limit (1, 127, velocity)));
     // The note-off comes later: only if this engine is still there then.
     kf::Timer::callAfterDelay ((int) (seconds * 1000), [this, pitch, life = std::weak_ptr<bool> (aliveToken)]
     {
         if (life.expired()) return;
-        collect (MidiMessage::noteOff (1, pitch));
+        collect (kf::midi::Message::noteOff (1, pitch));
     });
 }
 
-void Engine::collect (const MidiMessage& m)
+void Engine::collect (const kf::midi::Message& m)
 {
     playerOwn.getCollector().add (m.getRawData(), m.getRawDataSize());
 }

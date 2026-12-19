@@ -1583,9 +1583,9 @@ TEST ("autocc: keys played from the keyboard through AutoCC reach the instrument
     c.cursor = 0;
     c.record();
     playLive (engine, 0.25);
-    engine.playIn (MidiMessage::noteOn (1, 60, (uint8) 100));     // C3 on the musician's keyboard, held a second and a half
+    engine.playIn (kf::midi::Message::noteOn (1, 60, (uint8) 100));     // C3 on the musician's keyboard, held a second and a half
     playLive (engine, 1.5);
-    engine.playIn (MidiMessage::noteOff (1, 60));
+    engine.playIn (kf::midi::Message::noteOff (1, 60));
     playLive (engine, 1.5);
     c.stop();
     const auto& clips = c.project.track (t)->clips();
@@ -1643,9 +1643,9 @@ TEST ("arming for both records the sound coming in and the instrument's MIDI; fo
     c.cursor = c.project.tempo.tickAt (4.0);
     c.record();
     playLive (engine, 0.25);
-    engine.playIn (MidiMessage::noteOn (1, 64, (uint8) 90));
+    engine.playIn (kf::midi::Message::noteOn (1, 64, (uint8) 90));
     playLive (engine, 0.5);
-    engine.playIn (MidiMessage::noteOff (1, 64));
+    engine.playIn (kf::midi::Message::noteOff (1, 64));
     playLive (engine, 0.25);
     c.stop();
     CHECK_EQ (count (false), 1);
@@ -2104,12 +2104,12 @@ TEST ("step input: keys from a MIDI keyboard, a number for the length, written a
     CHECK (c.stepDigit (9));
     CHECK (c.stepDigit (5));                       // a dotted 1/8
     const auto steps = c.history.size();
-    engine.playIn (MidiMessage::noteOn (1, 60, (uint8) 100));
-    engine.playIn (MidiMessage::noteOn (1, 64, (uint8) 90));
-    engine.playIn (MidiMessage::noteOff (1, 60));
+    engine.playIn (kf::midi::Message::noteOn (1, 60, (uint8) 100));
+    engine.playIn (kf::midi::Message::noteOn (1, 64, (uint8) 90));
+    engine.playIn (kf::midi::Message::noteOff (1, 60));
     MessageManager::getInstance()->runDispatchLoopUntil (50);
     CHECK_EQ (c.project.clip (clip)->midi.notes.size(), size_t (0));   // one key still held
-    engine.playIn (MidiMessage::noteOff (1, 64));
+    engine.playIn (kf::midi::Message::noteOff (1, 64));
     MessageManager::getInstance()->runDispatchLoopUntil (50);
     const auto& notes = c.project.clip (clip)->midi.notes;
     CHECK_EQ (notes.size(), size_t (2));
@@ -2119,8 +2119,8 @@ TEST ("step input: keys from a MIDI keyboard, a number for the length, written a
     // Past the clip's end it grows; in the drum grid the notes are the drums'.
     c.editor = EditorKind::Drums;
     c.stepDigit (8);
-    engine.playIn (MidiMessage::noteOn (10, 36, (uint8) 110));
-    engine.playIn (MidiMessage::noteOff (10, 36));
+    engine.playIn (kf::midi::Message::noteOn (10, 36, (uint8) 110));
+    engine.playIn (kf::midi::Message::noteOff (10, 36));
     MessageManager::getInstance()->runDispatchLoopUntil (50);
     const auto* cl = c.project.clip (clip);
     CHECK_EQ (cl->length, Tick (PPQ * 8));
@@ -2138,8 +2138,8 @@ TEST ("step input: keys from a MIDI keyboard, a number for the length, written a
     CHECK (c.stepRest());                            // a dotted 1/4
     CHECK_EQ (c.cursor, Tick (PPQ * 8 + PPQ * 3 / 2));
     CHECK_EQ (c.project.clip (clip)->length, Tick (PPQ * 12));
-    engine.playIn (MidiMessage::noteOn (1, 72, (uint8) 100));
-    engine.playIn (MidiMessage::noteOff (1, 72));
+    engine.playIn (kf::midi::Message::noteOn (1, 72, (uint8) 100));
+    engine.playIn (kf::midi::Message::noteOff (1, 72));
     MessageManager::getInstance()->runDispatchLoopUntil (50);
     CHECK_EQ (c.project.clip (clip)->midi.notes.size(), notesBefore + 1);
     bool after = false;
@@ -2147,8 +2147,8 @@ TEST ("step input: keys from a MIDI keyboard, a number for the length, written a
     CHECK (after);
     // Off: keys are only heard.
     c.setStepInput (false);
-    engine.playIn (MidiMessage::noteOn (1, 70, (uint8) 100));
-    engine.playIn (MidiMessage::noteOff (1, 70));
+    engine.playIn (kf::midi::Message::noteOn (1, 70, (uint8) 100));
+    engine.playIn (kf::midi::Message::noteOff (1, 70));
     MessageManager::getInstance()->runDispatchLoopUntil (50);
     CHECK_EQ (c.project.clip (clip)->midi.notes.size(), notesBefore + 1);
     CHECK (! c.stepDigit (4));

@@ -831,7 +831,7 @@ TEST ("stage 6 (0199, layer 7): the Audio tab's own chooser shows, offers and ch
     kdm.initialise (2, 2, nullptr, true);
     juce::AudioDeviceSelectorComponent jsel (jdm, 0, 16, 2, 16, true, true, true, false);
     // JUCE's MIDI inputs, named as the own list names them: the same ports (0193 layer 6).
-    kal::ownmidi::Inputs midi ([] (const kf::String&, const juce::MidiMessage&) {});
+    kal::ownmidi::Inputs midi ([] (const kf::String&, const kf::midi::Message&) {});
     kal::AudioSetup own (kdm, &midi);
     jsel.setBounds (0, 0, 520, 700);
     own.setBounds (0, 0, 520, 700);

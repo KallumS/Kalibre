@@ -242,8 +242,8 @@ TEST ("MIDI devices (0193, layer 6): with Kalibre's own, every input is listened
 {
     if (! ready()) return;
     std::mutex lock;
-    std::vector<std::pair<String, MidiMessage>> heard;
-    ownmidi::Inputs inputs ([&] (const String& id, const MidiMessage& m) { std::lock_guard<std::mutex> l (lock); heard.push_back ({ id, m }); });
+    std::vector<std::pair<kf::String, kf::midi::Message>> heard;
+    ownmidi::Inputs inputs ([&] (const kf::String& id, const kf::midi::Message& m) { std::lock_guard<std::mutex> l (lock); heard.push_back ({ id, m }); });
     const int before = inputs.count();
     md::VirtualSource keyboard ("Kalibre Test Keyboard 3");   // plugged in now
     for (int t = 0; t < 3000 && inputs.count() == before; t += 10) MessageManager::getInstance()->runDispatchLoopUntil (10);

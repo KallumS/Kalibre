@@ -14,26 +14,26 @@ TEST ("surfaces: a Mackie fader, knob and buttons move the tracks; the surface h
     c.project = demo::song();
     c.refresh();
     Surfaces s (c);
-    std::vector<MidiMessage> sent;
-    s.sendToSurface = [&sent] (const MidiMessage& m) { sent.push_back (m); };
+    std::vector<kf::midi::Message> sent;
+    s.sendToSurface = [&sent] (const kf::midi::Message& m) { sent.push_back (m); };
 
     const auto ids = s.strips();
     CHECK (ids[0] == c.project.tracks[0].id);
     // Strip 2's fader to 0 dB, touched and let go: one undo step.
     const auto undoBefore = c.history.size();
-    s.mackie (MidiMessage::noteOn (1, mackie::note::faderTouch + 1, (uint8) 127));
+    s.mackie (kf::midi::Message::noteOn (1, mackie::note::faderTouch + 1, (uint8) 127));
     const auto f = mackie::fader (1, mackie::dbToFader (-12.0));
-    s.mackie (MidiMessage (f[0], f[1], f[2]));
-    s.mackie (MidiMessage::noteOn (1, mackie::note::faderTouch + 1, (uint8) 0));
+    s.mackie (kf::midi::Message (f[0], f[1], f[2]));
+    s.mackie (kf::midi::Message::noteOn (1, mackie::note::faderTouch + 1, (uint8) 0));
     CHECK (std::abs (c.project.track (ids[1])->volumeDb + 12.0) < 0.05);
     CHECK_EQ (c.history.size(), undoBefore + 1);
     // The V-Pot pans; Mute toggles.
-    s.mackie (MidiMessage::controllerEvent (1, 16 + 1, 0x45));   // five clicks left
+    s.mackie (kf::midi::Message::controllerEvent (1, 16 + 1, 0x45));   // five clicks left
     CHECK (c.project.track (ids[1])->pan < -0.05);
-    s.mackie (MidiMessage::noteOn (1, mackie::note::mute + 1, (uint8) 127));
+    s.mackie (kf::midi::Message::noteOn (1, mackie::note::mute + 1, (uint8) 127));
     CHECK (c.project.track (ids[1])->mute);
     // Banks move the strips along.
-    s.mackie (MidiMessage::noteOn (1, mackie::note::channelRight, (uint8) 127));
+    s.mackie (kf::midi::Message::noteOn (1, mackie::note::channelRight, (uint8) 127));
     CHECK (s.strips()[0] == c.project.tracks[1].id);
     // Feedback: the mute light, the names on the display.
     bool muteLight = false, display = false;
@@ -76,10 +76,10 @@ TEST ("surfaces: a HUI fader, mute and play move Kalibre; the surface is pinged 
     c.project = demo::song();
     c.refresh();
     Surfaces s (c);
-    std::vector<MidiMessage> sent;
-    s.sendToHui = [&sent] (const MidiMessage& m) { sent.push_back (m); };
+    std::vector<kf::midi::Message> sent;
+    s.sendToHui = [&sent] (const kf::midi::Message& m) { sent.push_back (m); };
     const auto ids = s.strips();
-    auto feed = [&s] (std::uint8_t a, std::uint8_t b, std::uint8_t v) { s.hui (MidiMessage (a, b, v)); };
+    auto feed = [&s] (std::uint8_t a, std::uint8_t b, std::uint8_t v) { s.hui (kf::midi::Message (a, b, v)); };
     // Touch strip 1, move it to -12 dB, let go.
     const auto undoBefore = c.history.size();
     feed (0xB0, 0x0F, 0x01); feed (0xB0, 0x2F, 0x40);
