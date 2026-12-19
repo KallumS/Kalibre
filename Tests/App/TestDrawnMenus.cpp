@@ -12,6 +12,9 @@
 // with the pointer over a menu and the program in front is held against
 // JUCE's rules on Kalibre's alone, its questions answered by the test.
 #include "Check.h"
+#include "Threads.h"
+#include "Clock.h"
+#include "Messages.h"
 #include "BuiltFor.h"   // KF_MAC, KF_WINDOWS, KF_LINUX (0199 layer 7)
 #include "UiJuce.h"
 #include "JuceMenus.h"
@@ -56,7 +59,7 @@ struct Switch
     std::string was;
 };
 
-void settle (int ms = 80) { MessageManager::getInstance()->runDispatchLoopUntil (ms); }
+void settle (int ms = 80) { kf::messages::runDispatchLoopUntil (ms); }
 
 // The menus the bridge shows, one kind or the other: JUCE's PopupMenu, or
 // Kalibre's drawn one (on the Mac only when asked, KALIBRE_DRAWN_MENUS=on);
@@ -247,7 +250,7 @@ struct Hand
             auto* peer = grabbed->getPeer();
             if (peer != nullptr)
                 peer->handleMouseEvent (MouseInputSource::InputSourceType::mouse, peer->globalToLocal (p.toFloat()), mods,
-                                        MouseInputSource::defaultPressure, MouseInputSource::defaultOrientation, Time::currentTimeMillis());
+                                        MouseInputSource::defaultPressure, MouseInputSource::defaultOrientation, kf::time::nowMs());
             if (kind == Kind::up) grabbed = nullptr;
             return;
         }
@@ -266,7 +269,7 @@ struct Hand
                     break;
                 }
             }
-            const double t = Time::getMillisecondCounterHiRes() / 1000.0;
+            const double t = kf::time::msCounterHiRes() / 1000.0;
             const auto m = uikf::toKf (mods);
             if (kind == Kind::move) w->mouseMove (local, m, t);
             else if (kind == Kind::down) w->mouseDown (local, m, t);
@@ -281,7 +284,7 @@ struct Hand
         if (under == nullptr)
         {
             // Off the menus: a window of Kalibre's own (the press goes to what's modal there).
-            const double t = Time::getMillisecondCounterHiRes() / 1000.0;
+            const double t = kf::time::msCounterHiRes() / 1000.0;
             const kf::draw::Point local { (float) p.x, (float) p.y };
             if (kind == Kind::down) elsewhere.mouseDown (local, uikf::toKf (mods), t);
             else if (kind == Kind::up) elsewhere.mouseUp (local, {}, t);
@@ -290,7 +293,7 @@ struct Hand
         }
         if (auto* peer = under->getPeer())
             peer->handleMouseEvent (MouseInputSource::InputSourceType::mouse, peer->globalToLocal (p.toFloat()), mods,
-                                    MouseInputSource::defaultPressure, MouseInputSource::defaultOrientation, Time::currentTimeMillis());
+                                    MouseInputSource::defaultPressure, MouseInputSource::defaultOrientation, kf::time::nowMs());
     }
     void move (Point<int> p) { at (Kind::move, p); }
     void click (Point<int> p) { at (Kind::down, p); at (Kind::up, p); }
@@ -305,7 +308,7 @@ struct Hand
                     auto* w = DrawnMenu::windowOf (i);
                     const auto o = w->getSystem() != nullptr ? w->getSystem()->screenOrigin() : kf::draw::Point {};
                     w->wheel ({ (float) p.x - o.x, (float) p.y - o.y }, kf::ui::Wheel { 0.0f, deltaY, false, false, false }, {},
-                              Time::getMillisecondCounterHiRes() / 1000.0);
+                              kf::time::msCounterHiRes() / 1000.0);
                     return;
                 }
             return;
@@ -319,7 +322,7 @@ struct Hand
                 d.deltaY = deltaY;
                 d.isReversed = d.isSmooth = d.isInertial = false;
                 if (auto* peer = (*it)->getPeer())
-                    peer->handleMouseWheel (MouseInputSource::InputSourceType::mouse, peer->globalToLocal (p.toFloat()), Time::currentTimeMillis(), d);
+                    peer->handleMouseWheel (MouseInputSource::InputSourceType::mouse, peer->globalToLocal (p.toFloat()), kf::time::nowMs(), d);
                 return;
             }
     }
@@ -631,7 +634,7 @@ TEST ("stage 6 (0199, layer 5): the pointer in Kalibre's drawn menu is JUCE's: t
                 move (itemAt (drawn, 0, 1)); step();
                 move (itemAt (drawn, 0, 2)); step();
                 move (itemAt (drawn, 0, 5)); step();
-                Thread::sleep (150);   // JUCE's 100 ms on the item
+                kf::Thread::sleep (150);   // JUCE's 100 ms on the item
                 const auto from = itemAt (drawn, 0, 5, 1);
                 move (from); step();
                 // Toward the submenu, half way to it, over the item below: kept.
@@ -643,7 +646,7 @@ TEST ("stage 6 (0199, layer 5): the pointer in Kalibre's drawn menu is JUCE's: t
                 move ({ from.x + (edge - from.x) / 2, below }); step();
                 // Straight down, away from it: the submenu goes, the item there lit.
                 move (itemAt (drawn, 0, 6)); step();
-                Thread::sleep (260);   // a click counts 250 ms after the menu opened, as JUCE's
+                kf::Thread::sleep (260);   // a click counts 250 ms after the menu opened, as JUCE's
                 click (itemAt (drawn, 0, 2)); step();   // greyed: nothing
                 click (itemAt (drawn, 0, 0)); step();   // the heading: nothing
                 click (itemAt (drawn, 0, 3)); step();   // the separator: nothing
@@ -765,7 +768,7 @@ TEST ("stage 6 (0199, layer 5): Kalibre's drawn menu goes as JUCE's: a press off
                 opener.opened = [&] { uikf::show (m, &opener, told.answer()); };
                 pointable = opener.getPeer() != nullptr && opener.getPeer()->contains ({ 5, 5 }, true);
             }
-            const auto t = [] { return Time::getMillisecondCounterHiRes() / 1000.0; };
+            const auto t = [] { return kf::time::msCounterHiRes() / 1000.0; };
             const kf::ui::Modifiers left (kf::ui::Modifiers::leftButton);
             auto press = [&] (Hand::Kind kind, Point<int> p)
             {
@@ -792,7 +795,7 @@ TEST ("stage 6 (0199, layer 5): Kalibre's drawn menu goes as JUCE's: a press off
             pointTo (itemAt (drawn, 0, 6));
             press (Hand::Kind::drag, itemAt (drawn, 0, 6));
             steps += litOnly (drawn) + " ";
-            Thread::sleep (260);   // a let go counts 250 ms after the menu opened, as JUCE's
+            kf::Thread::sleep (260);   // a let go counts 250 ms after the menu opened, as JUCE's
             pointTo (itemAt (drawn, 0, 6, 1));
             press (Hand::Kind::drag, itemAt (drawn, 0, 6, 1));
             press (Hand::Kind::up, itemAt (drawn, 0, 6, 1));
@@ -916,7 +919,7 @@ TEST ("stage 6 (0199, layer 5): with the pointer over Kalibre's drawn menu and K
             const auto m = mixed (told);
             uikf::showAt (m, area, told.answer());
             moveTo (itemAt (true, 0, 5));
-            Thread::sleep (150);
+            kf::Thread::sleep (150);
             moveTo (itemAt (true, 0, 5, 1));
             CHECK_EQ (DrawnMenu::levels(), 2);
             moveTo (itemAt (true, 1, 0));
@@ -924,7 +927,7 @@ TEST ("stage 6 (0199, layer 5): with the pointer over Kalibre's drawn menu and K
             settle (60);   // its looks round, 20 a second: still open with the pointer over it
             CHECK_EQ (DrawnMenu::levels(), 2);
             CHECK_EQ (DrawnMenu::litOf (1), 2);
-            Thread::sleep (260);
+            kf::Thread::sleep (260);
             clickAt (itemAt (true, 1, 2));
             waitForAnswer (told, 2);
             CHECK_EQ (told.all(), std::string ("answer 13, action 13"));
@@ -934,7 +937,7 @@ TEST ("stage 6 (0199, layer 5): with the pointer over Kalibre's drawn menu and K
             Told told;
             uikf::showAt (numbered (4), area, told.answer());
             moveTo (itemAt (true, 0, 1));
-            Thread::sleep (260);
+            kf::Thread::sleep (260);
             pointer = itemAt (true, 0, 1);
             hand.at (Hand::Kind::down, pointer);
             pointer = { half.getCentreX(), half.getBottom() - 10 };
@@ -1057,7 +1060,7 @@ TEST ("stage 6 (0199, layer 7): Kalibre's own menu bar (Windows and Linux) is JU
                 ModifierKeys::currentModifiers = mods;
                 if (drawn)
                 {
-                    const double t = Time::getMillisecondCounterHiRes() / 1000.0;
+                    const double t = kf::time::msCounterHiRes() / 1000.0;
                     const kf::draw::Point p { (float) local.x, (float) local.y };
                     if (kind == Hand::Kind::move) window.mouseMove (p, uikf::toKf (mods), t);
                     else if (kind == Hand::Kind::down) window.mouseDown (p, uikf::toKf (mods), t);

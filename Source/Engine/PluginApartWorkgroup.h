@@ -11,7 +11,6 @@
 
 #include "Text.h"
 
-#include <juce_core/juce_core.h>
 
 namespace kal::apartworkgroup
 {

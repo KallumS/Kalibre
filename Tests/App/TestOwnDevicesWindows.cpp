@@ -4,6 +4,7 @@
 // virtual cable: what's played into "CABLE Input" comes back on "CABLE
 // Output"); on a machine with no sound device they say so and stop.
 #include "Check.h"
+#include "Threads.h"
 #include "BuiltFor.h"   // KF_MAC, KF_WINDOWS, KF_LINUX (0199 layer 7)
 #include "OwnAudioDevice.h"
 #include "OwnDeviceAsJuce.h"
@@ -163,7 +164,7 @@ TEST ("devices (0193, layer 6): Kalibre's own WASAPI plays an output and an inpu
             if (errors[w].isNotEmpty()) continue;
             Counter counter;
             d->start (&counter);
-            Thread::sleep (1000);
+            kf::Thread::sleep (1000);
             d->stop();
             latencyIn[w] = d->getInputLatencyInSamples(); latencyOut[w] = d->getOutputLatencyInSamples();
             sizes[w] = d->getCurrentBufferSizeSamples(); rates[w] = d->getCurrentSampleRate();
@@ -207,10 +208,10 @@ TEST ("devices (0193, layer 6): what Kalibre's own WASAPI plays into VB-CABLE co
     CHECK (d->open (two, two, 0, 0).isEmpty());
     Counter counter;
     d->start (&counter);
-    Thread::sleep (500);
+    kf::Thread::sleep (500);
     const float quiet = counter.loudestIn.load();
     counter.tone = true;
-    Thread::sleep (1000);
+    kf::Thread::sleep (1000);
     const float heard = counter.loudestIn.load();
     d->close();
     std::printf ("  before the tone the input's loudest was %.3f; with it, %.3f (played at 0.5)\n", quiet, heard);
@@ -230,7 +231,7 @@ TEST ("devices (0193, layer 6): with KALIBRE_OWN_DEVICES on Windows, the device 
     CHECK_EQ (dm.getCurrentAudioDevice()->getTypeName(), String (owndevices::wasapiTypeName));
     Counter counter;
     dm.addAudioCallback (&counter);
-    Thread::sleep (500);
+    kf::Thread::sleep (500);
     dm.removeAudioCallback (&counter);
     std::printf ("  %s: %d blocks in half a second\n", dm.getCurrentAudioDevice()->getName().toRawUTF8(), counter.blocks.load());
     CHECK (counter.blocks.load() > 5);

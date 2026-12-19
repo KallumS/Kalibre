@@ -7,7 +7,6 @@
 #include "OrchestraDialogs.h"
 #include "Runs.h"
 
-using namespace juce;
 
 namespace kal
 {

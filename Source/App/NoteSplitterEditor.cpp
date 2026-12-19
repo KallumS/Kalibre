@@ -8,7 +8,6 @@
 
 namespace kal
 {
-using namespace juce;
 
 kf::String NoteSplitterEditor::noteName (int output, int outputs)
 {
@@ -91,7 +90,7 @@ void NoteSplitterEditor::paint (kf::draw::Canvas& canvas)
                       "The chord still goes on to this track's own instruments.", textArea, kf::draw::topLeft, 3);
     g.setColour (theme::text);
     g.setFont (theme::font());
-    g.drawText (juce::String (shown) + (shown == 1 ? " output" : " outputs"), countArea, kf::draw::centredLeft, false);
+    g.drawText (kf::String (shown) + (shown == 1 ? " output" : " outputs"), countArea, kf::draw::centredLeft, false);
     // Each output's number and which note it takes.
     for (int k = 0; k < targets.size(); ++k)
     {
@@ -99,7 +98,7 @@ void NoteSplitterEditor::paint (kf::draw::Canvas& canvas)
         const kf::draw::IntRect label (textArea.getX(), b.getY(), b.getX() - textArea.getX() - theme::px (8), b.getHeight());
         g.setColour (theme::text);
         g.setFont (theme::font());
-        g.drawText (juce::String (k + 1), label.withWidth (theme::px (22)), kf::draw::centredLeft, false);
+        g.drawText (kf::String (k + 1), label.withWidth (theme::px (22)), kf::draw::centredLeft, false);
         g.setColour (theme::textSecondary);
         g.setFont (theme::font (theme::smallPoints));
         g.drawText (noteName (k, targets.size()), label.withTrimmedLeft (theme::px (22)), kf::draw::centredLeft, true);

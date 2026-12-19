@@ -9,7 +9,6 @@
 
 namespace kal
 {
-using namespace juce;
 
 SampleEditor::SampleEditor (Controller& ctrl) : c (ctrl)
 {
@@ -129,7 +128,7 @@ void SampleEditor::makePeaks()
     if (n == 0 || w <= 0) return;
     for (int x = 0; x < w; ++x)
     {
-        const int a = (int) ((int64) x * n / w), b = kf::largest (a + 1, (int) ((int64) (x + 1) * n / w));
+        const int a = (int) ((std::int64_t) x * n / w), b = kf::largest (a + 1, (int) ((std::int64_t) (x + 1) * n / w));
         float lo = 0, hi = 0;
         for (int ch = 0; ch < audio.getNumChannels(); ++ch)
         {
@@ -155,7 +154,7 @@ void SampleEditor::makeSpectrogram()
     const double top = rate / 2, bottom = 30.0;
     for (int x = 0; x < columns; ++x)
     {
-        const int start = kf::limit (0, n - size, (int) ((int64) x * (n - size) / kf::largest (1, columns - 1)));
+        const int start = kf::limit (0, n - size, (int) ((std::int64_t) x * (n - size) / kf::largest (1, columns - 1)));
         for (int i = 0; i < size; ++i)
         {
             float v = 0;
@@ -169,7 +168,7 @@ void SampleEditor::makeSpectrogram()
             const int bin = kf::limit (0, (int) db.size() - 1, (int) (hz / rate * size));
             const float level = kf::limit (0.0f, 1.0f, (db[(size_t) bin] + 96.0f) / 96.0f);
             // From the ground to the controls' grey: brightness is loudness (never the accent).
-            picture->pixels[(size_t) y * (size_t) columns + (size_t) x] = theme::roll.interpolatedWith (theme::playhead, level * level).withAlpha ((uint8) 255).getARGB();
+            picture->pixels[(size_t) y * (size_t) columns + (size_t) x] = theme::roll.interpolatedWith (theme::playhead, level * level).withAlpha ((std::uint8_t) 255).getARGB();
         }
     }
     spectrogram = std::move (picture);

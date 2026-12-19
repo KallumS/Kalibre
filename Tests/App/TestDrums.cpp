@@ -1,6 +1,8 @@
 // Kalibre Drums (decision 0105): its pads, its pattern with the song, choke,
 // plug-ins on pads, its state, undo, and its beat dragged to the timeline.
 #include "Check.h"
+#include "JuceForTests.h"   // JUCE, which Kalibre's headers no longer bring (an API move)
+#include "Messages.h"
 #include "MadeDevice.h"
 #include "BuiltinInstruments.h"
 #include "Controller.h"
@@ -332,7 +334,7 @@ TEST ("drums: on a track playing Kalibre Drums the drum grid's rows are the kit'
         CHECK (random != nullptr);
         if (! random) return;
         random->triggerClick();
-        MessageManager::getInstance()->runDispatchLoopUntil (50);
+        kf::messages::runDispatchLoopUntil (50);
         std::set<int> pads;
         for (auto& p : d->kit().pads) pads.insert (p.note);
         const auto& notes = c.project.clip (clip)->midi.notes;
@@ -375,7 +377,7 @@ TEST ("drums: Random Samples gives each pad a sound of its kind from the Sounds 
         if (! fill) return;
         const auto steps = c.history.size();
         fill->triggerClick();
-        MessageManager::getInstance()->runDispatchLoopUntil (50);
+        kf::messages::runDispatchLoopUntil (50);
         CHECK_EQ (c.history.size(), steps + 1);
         const auto& kit = d->kit();
         CHECK (String (kit.pads[0].sample).contains ("Kick"));
@@ -428,7 +430,7 @@ TEST ("drums: the pattern dragged from its window and let go over the drums' tra
         Arrange arrange (c);
         arrange.setSize (1200, 600);
         c.refresh();
-        MessageManager::getInstance()->runDispatchLoopUntil (50);
+        kf::messages::runDispatchLoopUntil (50);
         // What the window's Drag to Timeline button sends, let go below the tracks: on the device's own track.
         const String what = "drums:" + String::toHexString ((pointer_sized_int) d);
         const kf::ui::DragItem drop { kf::String (what.toStdString()), nullptr, { 700.0f, 590.0f } };
@@ -585,7 +587,7 @@ TEST ("engine: a message a plug-in sent arrives safely after its controller, or 
             kf::String error;
             CHECK (s->load (flatSound ("Late", 0.2, 0.3f), error));   // tells the engine, by a message
         }
-        MessageManager::getInstance()->runDispatchLoopUntil (50);
+        kf::messages::runDispatchLoopUntil (50);
         CHECK_EQ (calls, 0);
     }
 }

@@ -1,5 +1,6 @@
 // PluginApart: the stand-in (Kalibre's side) and the helper (the plug-in's
 #include "Threads.h"
+#include <cassert>
 #include "DevicePanel.h"
 #include "DeviceInstance.h"
 #include "BuiltFor.h"   // KF_MAC, KF_WINDOWS, KF_LINUX (0199 layer 7)
@@ -7,7 +8,7 @@
 #include "System.h"
 #include "Clock.h"
 #include "Maths.h"
-#include "MessageLoop.h"
+#include "App.h"
 #include "Messages.h"
 // side), in one file so the two never disagree about what they write.
 // See PluginApart.h, PluginApartWire.h and docs/framework/plugins-apart.md (0192).
@@ -42,7 +43,6 @@
 
 namespace kal
 {
-using namespace juce;
 namespace apart = kf::apart;
 
 namespace
@@ -886,9 +886,9 @@ private:
     std::function<void()> onReady;
     mutable bool isReady = false;
     mutable int news = 0;
-    mutable uint32 quietUntil = 0;
+    mutable std::uint32_t quietUntil = 0;
     bool told = false;
-    uint32 fetchedAt = 0;
+    std::uint32_t fetchedAt = 0;
 };
 } // namespace
 
@@ -978,7 +978,7 @@ struct Helper
     }
     std::vector<uint32_t> fromKalibreSeen;
     uint32_t kalibreChangesSeen = 0;
-    uint32 workgroupVersion = 0;   // of Kalibre's audio workgroup, as last fetched (layer 5)
+    std::uint32_t workgroupVersion = 0;   // of Kalibre's audio workgroup, as last fetched (layer 5)
     kf::midi::Buffer midi, piece, out;
     std::string request, answer;
     std::thread soundThread;
@@ -1086,7 +1086,7 @@ struct Helper
                 block = in.readInt();
                 const bool offline = in.readBool();
                 const auto service = in.readString();
-                const auto version = (uint32) in.readInt();
+                const auto version = (std::uint32_t) in.readInt();
                 // Kalibre's audio workgroup, asked for again when its device has changed.
                 if (! offline && version != workgroupVersion && apartworkgroup::fetch (service)) workgroupVersion = version;
                 stop();
@@ -1353,18 +1353,17 @@ struct Helper
 int PluginApart::runHelper (int argc, char* argv[])
 {
     runningAsHelper = true;
-    useJuceMessageLoop();   // kf's messages, here too (0194, layer 6)
+    kf::app::useSystemLoop (argc, (const char**) argv);   // kf's messages on the system's own loop (0199 layer 7, piece 7)
     std::vector<std::string> args (argv, argv + argc);
     std::vector<std::string> rest (args.begin() + 1, args.end());
     // Its crash written where Kalibre said, naming its plug-in (layer 4, 0073).
     for (size_t i = 0; i + 1 < rest.size(); ++i)
-        if (rest[i] == "--crash-report") crash::installForHelper (File (String (rest[i + 1])), KALIBRE_VERSION);
+        if (rest[i] == "--crash-report") crash::installForHelper (kf::File (kf::String (rest[i + 1])), KALIBRE_VERSION);
     const auto soundHanded = apart::handedOver (rest, soundLine, lineCount);
     const auto controlHanded = apart::handedOver (rest, controlLine, lineCount);
 
-    ScopedJuceInitialiser_GUI gui;
    #if KF_MAC
-    Process::setDockIconVisible (false);
+    kf::app::setDockIconVisible (false);
    #endif
     auto* h = new Helper();   // never deleted: the helper ends with _Exit, as the scanner's does (0047)
     std::string why;
@@ -1383,7 +1382,7 @@ int PluginApart::runHelper (int argc, char* argv[])
     h->control->ready();
     // Run in steps, not runDispatchLoop: in a program with no app around it (the
     // tests', the benchmark's) AppKit's own loop returns at once on the Mac.
-    for (;;) MessageManager::getInstance()->runDispatchLoopUntil (1000);
+    for (;;) kf::messages::runDispatchLoopUntil (1000);
     std::_Exit (0);
 }
 

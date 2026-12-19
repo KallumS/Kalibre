@@ -2,6 +2,9 @@
 // computer invites it, syncs its clock, plays into it, and hears its clock;
 // spoken here as an iPad or a Mac's session would, over the loopback.
 #include "Check.h"
+#include "JuceForTests.h"   // JUCE, which Kalibre's headers no longer bring (an API move)
+#include "Threads.h"
+#include "Clock.h"
 #include "BuiltFor.h"   // KF_MAC, KF_WINDOWS, KF_LINUX (0199 layer 7)
 #include "Engine.h"
 #include "NetworkMidi.h"
@@ -68,12 +71,12 @@ TEST ("network midi: another computer joins Kalibre's own session, syncs its clo
     const auto before = engine.notesPlayedIn.load();
     const auto note = rtpmidi::writeMidi ({ { 0x90, 60, 100 } }, 1, 0, 0x1234);
     data.write ("127.0.0.1", 21005, note.data(), (int) note.size());
-    for (int i = 0; i < 100 && engine.notesPlayedIn.load() == before; ++i) Thread::sleep (10);
+    for (int i = 0; i < 100 && engine.notesPlayedIn.load() == before; ++i) kf::Thread::sleep (10);
     CHECK_EQ (engine.notesPlayedIn.load(), before + 1);
 
     // What Kalibre sends the port (its clock) arrives at the computer's data port, when it's due.
-    networkmidi::sendAt (MidiMessage::midiClock(), Time::getMillisecondCounterHiRes());
-    networkmidi::sendAt (MidiMessage::midiStart(), Time::getMillisecondCounterHiRes() + 20);
+    networkmidi::sendAt (MidiMessage::midiClock(), kf::time::msCounterHiRes());
+    networkmidi::sendAt (MidiMessage::midiStart(), kf::time::msCounterHiRes() + 20);
     std::vector<rtpmidi::Bytes> heard;
     for (int i = 0; i < 20 && heard.size() < 2 && data.waitUntilReady (true, 200) == 1; ++i)
     {
@@ -92,7 +95,7 @@ TEST ("network midi: another computer joins Kalibre's own session, syncs its clo
     by.ssrc = 0x1234;
     const auto bye = rtpmidi::write (by);
     control.write ("127.0.0.1", 21004, bye.data(), (int) bye.size());
-    for (int i = 0; i < 100 && networkmidi::peers() > 0; ++i) Thread::sleep (10);
+    for (int i = 0; i < 100 && networkmidi::peers() > 0; ++i) kf::Thread::sleep (10);
     CHECK_EQ (networkmidi::peers(), 0);
     CHECK (networkmidi::setEnabled (false));
     CHECK (! networkmidi::ownPort());

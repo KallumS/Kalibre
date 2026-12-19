@@ -22,7 +22,6 @@
 #include "DeviceInstance.h"
 #include "Text.h"
 
-#include <juce_gui_basics/juce_gui_basics.h>
 
 #include <memory>
 #include <vector>

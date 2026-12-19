@@ -1,4 +1,5 @@
 #include "Locks.h"
+#include "Dsp.h"
 #include "DevicePanel.h"
 #include "DeviceInstance.h"
 #include "MidiMessage.h"
@@ -20,7 +21,6 @@
 
 namespace kal
 {
-using namespace juce;
 
 PluginRef drumsRef()
 {
@@ -74,7 +74,7 @@ std::shared_ptr<const kf::audio::Buffer<float>> readDrumSound (const std::string
     if (path.empty()) return nullptr;
     auto r = audiofile::open (kf::File (kf::String (path)));
     if (! r || r->sampleRate <= 0) { error = kf::File (kf::String (path)).getFileName() + " isn't an audio file Kalibre can read."; return nullptr; }
-    if (r->lengthInSamples > (int64) r->sampleRate * 30) { error = kf::File (kf::String (path)).getFileName() + " is longer than 30 seconds: a drum is a short sound."; return nullptr; }
+    if (r->lengthInSamples > (std::int64_t) r->sampleRate * 30) { error = kf::File (kf::String (path)).getFileName() + " is longer than 30 seconds: a drum is a short sound."; return nullptr; }
     kf::audio::Buffer<float> raw (2, (int) r->lengthInSamples);
     audiofile::read (*r, raw, 0, raw.getNumSamples(), 0, true, true);
     if (r->numChannels == 1) raw.copyFrom (1, 0, raw, 0, 0, raw.getNumSamples());
@@ -89,7 +89,7 @@ std::shared_ptr<const kf::audio::Buffer<float>> readDrumSound (const std::string
         out->setSize (2, frames);
         for (int c = 0; c < 2; ++c)
         {
-            LagrangeInterpolator interp;
+            kf::dsp::LagrangeInterpolator interp;
             interp.process (ratio, raw.getReadPointer (c), out->getWritePointer (c), frames, raw.getNumSamples(), 0);
         }
     }
@@ -262,7 +262,7 @@ void DrumMachine::schedulePattern (int n)
     auto segment = [&] (double qa, double qb, int base)
     {
         const double a = qa * PPQ - eps, b = qb * PPQ - eps;
-        for (auto c = (int64) std::floor (a / len); (double) c * len < b; ++c)
+        for (auto c = (std::int64_t) std::floor (a / len); (double) c * len < b; ++c)
             for (int s = 0; s < g.steps; ++s)
             {
                 double t = (double) c * len + (double) s * (double) g.stepTicks;
@@ -379,7 +379,7 @@ void DrumMachine::processBlock (kf::audio::Buffer<float>& audio, kf::midi::Buffe
                 }
         if (p.heldNote >= 0) p.midi.addEvent (kf::midi::Message::noteOff (1, p.heldNote), tr.at);
         p.heldNote = pad.pluginNote;
-        p.midi.addEvent (kf::midi::Message::noteOn (1, pad.pluginNote, (uint8) kf::limit (1, 127, tr.velocity)), tr.at);
+        p.midi.addEvent (kf::midi::Message::noteOn (1, pad.pluginNote, (std::uint8_t) kf::limit (1, 127, tr.velocity)), tr.at);
         if (tr.gate >= 0)
         {
             const int off = tr.at + tr.gate;

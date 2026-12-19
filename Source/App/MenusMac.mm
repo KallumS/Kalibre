@@ -5,7 +5,6 @@
 
 #include "Uikf.h"
 #include "Messages.h"
-#include <juce_gui_basics/juce_gui_basics.h>   // JUCE's own menu bar made first (setMacMenuBar), until its application goes (piece 7)
 
 #import <AppKit/AppKit.h>
 
@@ -437,12 +436,6 @@ NSMenuItem* standard (NSMenu* menu, NSString* title, SEL action, NSString* key, 
 
 void setMacMenuBar (const MacMenuBar* bar)
 {
-    // JUCE makes its own menu bar the first time it's asked for one, and puts it up:
-    // as it finishes starting, after Kalibre's initialise has put Kalibre's up, which
-    // it took the place of (Build 890). Made first here, so it's never new after.
-    if (juce::JUCEApplicationBase::isStandaloneApp() && juce::JUCEApplicationBase::getInstance() != nullptr
-        && juce::MenuBarModel::getMacMainMenu() == nullptr)
-        juce::MenuBarModel::setMacMainMenu (nullptr);
     [NSApplication sharedApplication];   // made if not yet (a test run alone), as a running app has
 
     NSMenu* main = [[NSMenu alloc] initWithTitle: @"Main"];

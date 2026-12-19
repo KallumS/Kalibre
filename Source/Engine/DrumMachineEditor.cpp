@@ -22,7 +22,6 @@
 
 namespace kal
 {
-using namespace juce;
 
 namespace
 {
@@ -93,8 +92,8 @@ public:
         const auto& k = proc.kit();
         if (i >= (int) k.pads.size()) return;
         const auto& pad = k.pads[(size_t) i];
-        name.setButtonText (String (pad.name));
-        name.setTip (String (pad.name) + " (" + String (patterns::drumName (pad.note)) + ", note " + String (pad.note)
+        name.setButtonText (kf::String (pad.name));
+        name.setTip (kf::String (pad.name) + " (" + kf::String (patterns::drumName (pad.note)) + ", note " + kf::String (pad.note)
                      + "): click to hear it. Right-click to rename it, choose its note, a sample or a plug-in, its choke group, or take it out.");
         mute.setToggleState (pad.mute, false);
         volume.setValue (pad.volumeDb, kf::ui::Slider::Notify::none);
@@ -352,7 +351,7 @@ public:
         // button's picture see-through, held where it was pressed, as JUCE's startDragging
         // with no picture of its own. One at a time, as JUCE's isDragAndDropActive.
         if (auto* carrier = peer())
-            carrier->startDrag (kf::String (("drums:" + String::toHexString ((pointer_sized_int) static_cast<const kf::audio::Processor*> (&proc))).toStdString()),
+            carrier->startDrag (kf::String (("drums:" + kf::String::toHexString ((long long) (std::intptr_t) static_cast<const kf::audio::Processor*> (&proc))).toStdString()),
                                 { this }, e.position);
     }
     DrumMachine& proc;
@@ -422,7 +421,7 @@ public:
     {
         const auto& k = proc.kit();
         playPattern.setToggleState (k.playsPattern, false);
-        steps.setButtonText (String (k.pattern.steps) + " Steps " + ui::u8 ("\xe2\x96\xbe"));
+        steps.setButtonText (kf::String (k.pattern.steps) + " Steps " + ui::u8 ("\xe2\x96\xbe"));
         swing.setValue (k.pattern.swing, kf::ui::Slider::Notify::none);
     }
 

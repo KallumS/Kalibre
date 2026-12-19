@@ -5,7 +5,6 @@
 
 namespace kal
 {
-using namespace juce;
 using notation::Value;
 
 NotationView::NotationView (Controller& ctrl) : c (ctrl), lanes (ctrl)

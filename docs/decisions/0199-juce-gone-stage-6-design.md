@@ -1642,6 +1642,94 @@ switch, as the window's and the audio files' do.
   JUCE's tags gone (a test's only), JUCE's leak-detector macro off the
   clip launcher; the 95 crash, JSFX, clip, audio file, Studio, notation
   and mixer tests pass.
+- Step 11, `using namespace juce` out (19 December): 77 of the app's and
+  engine's files no longer open JUCE's names (a script took the line out
+  and turned JUCE's integers, waits, checks, `ScopedValueSetter` and
+  `MessageManager` calls into kf's; the build found the rest, 97 places).
+  JUCE's `LagrangeInterpolator` ported as `kf::dsp::LagrangeInterpolator`
+  (the Drum Machine, Clip Launcher, Warp, browser preview and MP3 writer
+  resample with it), proved against JUCE's: 91,800 samples at ten speeds,
+  past the end as silence or wrapped, added with a gain, five calls in a
+  row and a reset, 0 apart (71,413 apart with one of its coefficients
+  nudged, restored). Quit by Linux's ⌘Q, Windows' Exit and the main
+  window's close button asks `MainView::askedToQuit`, which `Main.cpp`
+  points at the app (JUCE's until piece 7). Windows' network MIDI
+  announcement is on Kalibre's text, widened as the system wants it, and
+  the RTP session's name and port name are `kf::String`: the MIDI step's
+  header said so but the Windows and Linux file still said JUCE's, which
+  would have failed CI (Mac builds never compile it; found by compiling
+  it here alone). The same for Windows' and Linux's Kontakt drop
+  (`KontaktDropOther.cpp` still took JUCE's point and text after the drop
+  moved to Kalibre's own). The plug-in pictures' JUCE half
+  (`PluginPicturesJuce.*`: a JUCE component's picture, the tests' and
+  tools') apart from Kalibre's, asked through `uikf::carriers().pictureOf`;
+  the per-system grabs on Kalibre's rectangles. JUCE's includes out of
+  every header but the JUCE half's. Left with JUCE in the app: the JUCE
+  half and `MessageLoop.cpp` (the tests' and tools' loop until piece 8).
+- Piece 7, part 1, the app on its own loop (19 December): `kf::app`
+  (`Source/Framework/App.*`, docs/framework/app.md), JUCE's
+  `JUCEApplicationBase` and each system's `MessageManager` ported: the
+  Mac's `NSApplication` with its delegate (Quit asks the app, songs from
+  the Finder, a URL, four messages at a time through a run-loop source),
+  Windows' hidden window and message pump (WM_QUIT, the plug-in window's
+  focus on a click), Linux's poll loop over a socket pair and the watched
+  files (`kf::messages::watchFile`, VST3's run loop; JUCE's
+  `LinuxEventLoop` for the tests' loop), Ctrl+C. `Main.cpp` is a
+  `kf::app::Application`; JUCE's look and tip window are gone from the app
+  (`uikf::setUpSystem` called itself; no JUCE view is left in the app).
+  The scanner's and a plug-in apart's helpers take the system's loop
+  (`useSystemLoop`) and hide their Dock icon (`setDockIconVisible`). The
+  tools wait on kf's loop (JUCE's underneath until piece 8). One at a
+  time: JUCE's lock was in `~/Library/Caches/com.juce.locks` or
+  `/var/tmp` and its broadcast named after the program's path; Kalibre's
+  lock is `Kalibre.lock` in its own folder (`kf::folders`) and its
+  broadcast named after that, so a test's copy never meets the musician's
+  (the difference, chosen). Linux's second copy still hands nothing on,
+  as JUCE's (never written there). Proved against JUCE's loop by the same
+  scenes run on both, line for line (`Tests/App/TestOwnApp.cpp`, 7 tests):
+  each failed with Kalibre's side broken (posts out of order, posts taken
+  after quit, arguments unquoted, the lock not taken, the loop 20 ms late
+  to deliver: 16 calls of the 50 ms timer in a second to JUCE's 19,
+  another program's broadcast taken) and passed restored; the watched
+  file's is first run on Linux by CI. The built app started on a scratch
+  folder, showed its window, quit in a second when asked as ⌘Q asks, and
+  a second copy handed on and ended at once. JUCE's includes left
+  Kalibre's headers with it: the tests that still use JUCE include it
+  themselves (`Tests/App/JuceForTests.h`, an API move), and JUCE's `DBG`
+  is a debug build's `fprintf`. The full allowed app tests, run each
+  alone before piece 7 was built: 760 of 766, the others the known ones
+  on this Mac.
+- Piece 8 planned (19 December), measured (`tools/juce_uses.py
+  --everything`: 7,553 uses left in 200 files, 6,496 of them in 90 test
+  files, 94 in the two tools, 765 in the app's JUCE half). The most used:
+  `juce::String` 384, `File` 109, `Component` 96, `AudioPluginInstance` 62,
+  `Image` 55, `PluginDescription` 48, the loop's waits 328. In five steps,
+  each building and passing:
+  a. **The mechanical part**: the tests' waits, posts, clock and sleeps on
+     kf's (`kf::messages::runDispatchLoopUntil`, which runs JUCE's loop
+     underneath until e), then their text, files, lists, JSON, XML and
+     streams where nothing compares them with JUCE's. (Begun: the waits,
+     posts, clock and sleeps, in 65 files; the files that compare the loop
+     and the clock with JUCE's left for b.)
+  b. **The parity tests keep Kalibre's side**: where a test still asks
+     JUCE live, JUCE's answers are recorded first (files in
+     `Tests/App/References/<part>/`, as the graph's were in piece 5c, made
+     by the test itself while JUCE is there, and checked to fail when
+     Kalibre's side is broken), then the test checks Kalibre's against
+     them; a property (a timer's rate) is checked on Kalibre's alone. Each
+     framework page says what was proved against JUCE and where its
+     answers are kept.
+  c. **The tests' windows**: tests that put Kalibre's views in JUCE's
+     windows (`MainComponent`, `JuceView`, `JuceWindows.h`, `JuceMenus.h`)
+     use Kalibre's own; `TestOwnUi.cpp` (1,097 uses) is the largest.
+  d. **The hosting tests' JUCE side** (`JucePlayed.h`, `OwnProcessor.h`,
+     `MadeDevice.h`, the ARA host model, the JUCE-made ARA test plug-in):
+     recorded as in b.
+  e. **The test program and the tools on Kalibre's own loop**
+     (`kf::app::useSystemLoop`); the JUCE half deleted (`UiJuce`,
+     `JuceLook`, `DrawJuce`, `MainComponent`, `EditorsJuce.h`,
+     `OwnTypesJuce.h`, `PluginPicturesJuce`, `MessageLoop`); KalibreRender
+     and KalibreBench draw the main view in Kalibre's own window.
 - Build 897's rerun (16 December): the Mac's buffer sizes were the same
   both ways this time (the extra lines said Kalibre reads 16 to 4096 where
   the device says 15 to 4096, as JUCE); the no-denormals test was already

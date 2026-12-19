@@ -7,6 +7,7 @@
 // patch:Set, its "enabled" and "latency" ports, its sidechain and second output
 // left unconnected, programs and state. As TestOwnTestPlugins.cpp does for VST3.
 #include "Check.h"
+#include "Messages.h"
 #include "BuiltFor.h"   // KF_MAC, KF_WINDOWS, KF_LINUX (0199 layer 7)
 
 #if defined (KALIBRE_JUCE_MADE_TEST_LV2) && defined (KALIBRE_TEST_LV2) && ! KF_WINDOWS
@@ -84,7 +85,7 @@ std::string hashOf (const float* d, size_t n)
     return hex (&h, 8);
 }
 
-void settle (int ms) { juce::MessageManager::getInstance()->runDispatchLoopUntil (ms); }
+void settle (int ms) { kf::messages::runDispatchLoopUntil (ms); }
 
 // ---- a host's URIDs: each plug-in its own, so what it maps can be listed ----
 

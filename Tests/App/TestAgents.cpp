@@ -1,5 +1,6 @@
 // AI agents through MCP (decision 0099): the tools, the server on this Mac, the bridge.
 #include "Check.h"
+#include "Messages.h"
 #include "MadeDevice.h"
 #include "AgentTools.h"
 #include "BuiltinInstruments.h"
@@ -135,7 +136,7 @@ template <typename F> void whilePumping (F f)
 {
     std::atomic<bool> done { false };
     std::thread t ([&] { f(); done = true; });
-    while (! done) MessageManager::getInstance()->runDispatchLoopUntil (10);
+    while (! done) kf::messages::runDispatchLoopUntil (10);
     t.join();
 }
 } // namespace
@@ -154,7 +155,7 @@ TEST ("agents: a request Kalibre can't get to in time is answered so, and doesn'
     CHECK (postToKalibre (port, R"({"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"get_song","arguments":{}}})", reply, error));
     const auto busy = json::parse (reply, nullptr, false);
     CHECK (! busy.is_discarded() && busy.contains ("error"));
-    MessageManager::getInstance()->runDispatchLoopUntil (50);
+    kf::messages::runDispatchLoopUntil (50);
     bool ok = false;
     whilePumping ([&] { ok = postToKalibre (port, R"({"jsonrpc":"2.0","id":2,"method":"ping"})", reply, error); });
     CHECK (ok);

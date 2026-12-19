@@ -3,6 +3,8 @@
 // computer's own: on a machine with none (some CI runners) these say so and
 // check what they can. Nothing is heard: silence is played.
 #include "Check.h"
+#include "Threads.h"
+#include "Messages.h"
 #include "BuiltFor.h"   // KF_MAC, KF_WINDOWS, KF_LINUX (0199 layer 7)
 #include "OwnAudioDevice.h"
 #include "OwnDeviceAsJuce.h"
@@ -159,7 +161,7 @@ TEST ("devices (0193, layer 6): Kalibre's own CoreAudio plays the Mac's chosen o
     // same sizes, so both open at the same size; and say what each device of the name offers.
     if (std::unique_ptr<AudioIODevice> probe (theirs->createDevice (name, {})); probe != nullptr)
     {
-        for (int i = 0; i < 50 && m->getAvailableBufferSizes() != probe->getAvailableBufferSizes(); ++i) Thread::sleep (100);
+        for (int i = 0; i < 50 && m->getAvailableBufferSizes() != probe->getAvailableBufferSizes(); ++i) kf::Thread::sleep (100);
         std::printf ("  sizes offered at the start: Kalibre's [%s], JUCE's [%s]\n", join (m->getAvailableBufferSizes()).toRawUTF8(), join (probe->getAvailableBufferSizes()).toRawUTF8());
         for (auto& d : kf::coreaudio::devices())
             if (name.startsWith (String::fromUTF8 (d.name.c_str())))
@@ -187,7 +189,7 @@ TEST ("devices (0193, layer 6): Kalibre's own CoreAudio plays the Mac's chosen o
     Counter counter;
     m->start (&counter);
     const double seconds = 1.0;
-    Thread::sleep ((int) (seconds * 1000));
+    kf::Thread::sleep ((int) (seconds * 1000));
     m->stop();
     const int blocks = counter.blocks.load();
     const double expected = seconds * m->getCurrentSampleRate() / m->getCurrentBufferSizeSamples();
@@ -246,7 +248,7 @@ TEST ("devices (0193, layer 6): with KALIBRE_OWN_DEVICES the device manager play
     CHECK_EQ (d->getTypeName(), String (owndevices::typeName));
     Counter counter;
     dm.addAudioCallback (&counter);
-    Thread::sleep (500);
+    kf::Thread::sleep (500);
     dm.removeAudioCallback (&counter);
     std::printf ("  %s: %d blocks in half a second\n", d->getName().toRawUTF8(), counter.blocks.load());
     CHECK (counter.blocks.load() > 0);
@@ -314,7 +316,7 @@ TEST ("devices (0193, layer 6): an output and an input on different devices open
             void audioDeviceStopped() override {}
         } counter;
         m->start (&counter);
-        Thread::sleep (500);
+        kf::Thread::sleep (500);
         m->stop();
         std::printf ("  played joined: %d blocks, %d in, %d out\n", counter.blocks.load(), counter.ins.load(), counter.outs.load());
         CHECK (counter.blocks.load() > 0);
@@ -324,7 +326,7 @@ TEST ("devices (0193, layer 6): an output and an input on different devices open
     const double rate = m->getCurrentSampleRate();
     m->close();
     m.reset();
-    for (int k = 0; k < 100 && privateOnes() != before; ++k) Thread::sleep (10);   // the Mac takes it away a moment later
+    for (int k = 0; k < 100 && privateOnes() != before; ++k) kf::Thread::sleep (10);   // the Mac takes it away a moment later
     CHECK_EQ (privateOnes(), before);   // taken away again
     std::unique_ptr<AudioIODevice> t (theirs->createDevice (o, i));
     if (t != nullptr && t->open (1, 3, rate, 256).isEmpty())
@@ -390,7 +392,7 @@ struct Played final : public AudioIODeviceCallback
 
 bool turnUntil (std::function<bool()> done, int ms = 3000)
 {
-    for (int t = 0; t < ms && ! done(); t += 10) MessageManager::getInstance()->runDispatchLoopUntil (10);
+    for (int t = 0; t < ms && ! done(); t += 10) kf::messages::runDispatchLoopUntil (10);
     return done();
 }
 } // namespace
@@ -413,14 +415,14 @@ TEST ("devices (0193, layer 6): a device unplugged while playing goes quiet and 
     CHECK (d->open ({}, 3, 0, 256).isEmpty());
     Played played;
     d->start (&played);
-    Thread::sleep (300);
+    kf::Thread::sleep (300);
     const int before = played.blocks.load();
     CHECK (before > 0);
     device.unplug();
     CHECK (turnUntil ([&] { return played.errors.load() > 0; }));
     CHECK (! d->isPlaying());
     const int after = played.blocks.load();
-    Thread::sleep (200);
+    kf::Thread::sleep (200);
     CHECK_EQ (played.blocks.load(), after);   // quiet
     CHECK (turnUntil ([&] { return ! mine->getDeviceNames (false).contains (TestDevice::name); }));
     std::printf ("  unplugged: %d blocks before, told once, taken off the list\n", before);
@@ -444,11 +446,11 @@ TEST ("devices (0193, layer 6): the device manager playing through Kalibre's own
     CHECK (dm.getCurrentAudioDevice() != nullptr && dm.getCurrentAudioDevice()->getName() == TestDevice::name);
     Played played;
     dm.addAudioCallback (&played);
-    Thread::sleep (200);
+    kf::Thread::sleep (200);
     device.unplug();
     CHECK (turnUntil ([&] { auto* d = dm.getCurrentAudioDevice(); return d != nullptr && d->getName() != TestDevice::name; }));
     const int moved = played.blocks.load();
-    Thread::sleep (300);
+    kf::Thread::sleep (300);
     std::printf ("  now on %s; %d blocks after moving\n", dm.getCurrentAudioDevice() != nullptr ? dm.getCurrentAudioDevice()->getName().toRawUTF8() : "nothing",
                  played.blocks.load() - moved);
     CHECK (played.blocks.load() > moved);   // playing again, on the other
@@ -466,7 +468,7 @@ TEST ("devices (0193, layer 6): another app changing the device's sample rate: K
     CHECK (d->open ({}, 3, 0, 256).isEmpty());
     Played played;
     d->start (&played);
-    Thread::sleep (200);
+    kf::Thread::sleep (200);
     // The musician's own rate isn't changed here: the device is told it was (the Mac's
     // own notice), and starts again at whatever it runs at.
     auto* own = dynamic_cast<AudioIODevice*> (d.get());
@@ -474,7 +476,7 @@ TEST ("devices (0193, layer 6): another app changing the device's sample rate: K
     owndevices::simulateRateChange (testing::ownOf (*d));
     CHECK (turnUntil ([&] { return played.starts.load() == 2; }));
     const int restarted = played.blocks.load();
-    Thread::sleep (300);
+    kf::Thread::sleep (300);
     std::printf ("  started %d times, stopped %d, %d blocks after\n", played.starts.load(), played.stops.load(), played.blocks.load() - restarted);
     CHECK_EQ (played.stops.load(), 1);
     CHECK (played.blocks.load() > restarted);

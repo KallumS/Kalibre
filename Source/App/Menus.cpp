@@ -19,7 +19,6 @@
 
 namespace kal
 {
-using namespace juce;
 
 namespace
 {
@@ -219,12 +218,12 @@ kf::ui::Menu MainView::menuFor (int index)
             // Windows' words (decision 0129): settings in File > Settings, and Exit on Alt+F4.
             m.addSeparator();
             m.addSubMenu ("Settings", appMenu());
-            m.addItem (item ("Exit", [] { JUCEApplication::getInstance()->systemRequestedQuit(); }, "Alt+F4"));
+            m.addItem (item ("Exit", [] { if (MainView::askedToQuit) MainView::askedToQuit(); }, "Alt+F4"));
            #elif ! KF_MAC
             // Linux (decision 0139): settings in File > Settings too; Quit on Ctrl+Q, as Linux programs have it.
             m.addSeparator();
             m.addSubMenu ("Settings", appMenu());
-            m.addItem (item ("Quit", [] { JUCEApplication::getInstance()->systemRequestedQuit(); }, cmd ("Q")));
+            m.addItem (item ("Quit", [] { if (MainView::askedToQuit) MainView::askedToQuit(); }, cmd ("Q")));
            #endif
             break;
         }

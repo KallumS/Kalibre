@@ -4,6 +4,7 @@
 //   KalibreRender out-folder [scale]
 
 #include "Clock.h"
+#include "Messages.h"
 #include "OwnTypesJuce.h"
 #include "JuceLook.h"
 #include "MidiFile.h"
@@ -239,7 +240,7 @@ int main (int argc, char** argv)
         auto shoot = [&] (const kf::String& name)
         {
             window->resized();
-            MessageManager::getInstance()->runDispatchLoopUntil (50);
+            kf::messages::runDispatchLoopUntil (50);
             auto image = window.createComponentSnapshot (window.getLocalBounds(), true, scale);
             PNGImageFormat png;
             const auto f = out.getChildFile (name + ".png");
@@ -252,7 +253,7 @@ int main (int argc, char** argv)
         auto shootArea = [&] (const kf::String& name, Rectangle<int> area)
         {
             window->resized();
-            MessageManager::getInstance()->runDispatchLoopUntil (50);
+            kf::messages::runDispatchLoopUntil (50);
             auto image = window.createComponentSnapshot (area.getIntersection (window.getLocalBounds()), true, scale);
             PNGImageFormat png;
             const auto f = out.getChildFile (name + ".png");
@@ -278,7 +279,7 @@ int main (int argc, char** argv)
             for (int i = 0; i < n; ++i)
             {
                 window->setTheme (i);
-                MessageManager::getInstance()->runDispatchLoopUntil (50);
+                kf::messages::runDispatchLoopUntil (50);
                 const kf::String name (theme::palettes()[(size_t) i].name);
                 shoot ("theme-" + kf::String (i) + "-" + name.toLowerCase().replace (" ", "-"));
                 window->resized();
@@ -436,7 +437,7 @@ int main (int argc, char** argv)
             uikf::JuceView w (queue);
             w.setBounds (uikf::toJuce (queue.bounds()));
             w.setVisible (true);
-            MessageManager::getInstance()->runDispatchLoopUntil (50);
+            kf::messages::runDispatchLoopUntil (50);
             auto image = w.createComponentSnapshot (w.getLocalBounds(), true, scale);
             PNGImageFormat png;
             const auto f = out.getChildFile ("61-export-queue.png");
@@ -472,7 +473,7 @@ int main (int argc, char** argv)
             for (size_t i = 0; i < armed.size(); ++i) { auto* t = c.project.track (armed[i]); t->armed = true; t->armFor = ways[i]; }
             c.refresh();
             window->resized();
-            MessageManager::getInstance()->runDispatchLoopUntil (50);
+            kf::messages::runDispatchLoopUntil (50);
             Rectangle<int> headers;
             std::function<void (Component&)> find = [&] (Component& comp)
             {
@@ -523,7 +524,7 @@ int main (int argc, char** argv)
                 // Playing: the step being played lit, as the homepage shows it.
                 RenderDevice device;
                 c.engine.audioDeviceAboutToStart (&device);
-                MessageManager::getInstance()->runDispatchLoopUntil (20);
+                kf::messages::runDispatchLoopUntil (20);
                 c.refresh();
                 c.cursor = c.project.clip (c.selectedClip)->start;
                 c.play();
@@ -603,7 +604,7 @@ int main (int argc, char** argv)
             uikf::ask (q);
             shoot ("44-question-at-the-top");
             q.closer() (0);
-            MessageManager::getInstance()->runDispatchLoopUntil (50);
+            kf::messages::runDispatchLoopUntil (50);
         }
         // Split at Transients' question (decision 0130): its Sensitivity, and how many clips it makes.
         {
@@ -614,10 +615,10 @@ int main (int argc, char** argv)
             if (vocalClip != 0)
             {
                 askTransients (c, "Split at Transients", { { vocalClip, {} } }, [] (double) {});
-                MessageManager::getInstance()->runDispatchLoopUntil (50);
+                kf::messages::runDispatchLoopUntil (50);
                 shoot ("51-split-at-transients");
                 if (auto* m = Component::getCurrentlyModalComponent()) m->exitModalState (0);
-                MessageManager::getInstance()->runDispatchLoopUntil (50);
+                kf::messages::runDispatchLoopUntil (50);
             }
         }
         window->showBrowser (Browser::Tab::Presets);
@@ -627,13 +628,13 @@ int main (int argc, char** argv)
         // Every sampler player's patches (0183): those on this computer, read in the background.
         window->showBrowser (Browser::Tab::Patches);
         for (int i = 0; i < 100 && window->browserPanel().patchList().getListBoxModel()->getNumRows() <= 1; ++i)
-            MessageManager::getInstance()->runDispatchLoopUntil (50);
+            kf::messages::runDispatchLoopUntil (50);
         shoot ("10b-patches");
         // The studio and the keys: windows of their own (0110).
         auto shootWindow = [&] (SettingsWindow& w, const kf::String& name)
         {
             w.setVisible (true);
-            MessageManager::getInstance()->runDispatchLoopUntil (100);
+            kf::messages::runDispatchLoopUntil (100);
             const auto image = w.snapshot (scale);   // Kalibre's own picture and PNG (0199 layer 7, piece 6, step 8)
             const auto f = out.getChildFile (name + ".png");
             f.deleteFile();
@@ -677,7 +678,7 @@ int main (int argc, char** argv)
             auto* w = pass.window();
             auto shootPass = [&] (const kf::String& name, int wait = 900)
             {
-                MessageManager::getInstance()->runDispatchLoopUntil (wait);
+                kf::messages::runDispatchLoopUntil (wait);
                 const auto image = w->snapshot (scale);   // Kalibre's own window (0197 layer 7), its own picture and PNG
                 const auto f = out.getChildFile (name + ".png");
                 f.deleteFile();
@@ -710,7 +711,7 @@ int main (int argc, char** argv)
             c.setStudio (on);
             window->browserWidth = 360;
             window->showAgents();
-            MessageManager::getInstance()->runDispatchLoopUntil (700);
+            kf::messages::runDispatchLoopUntil (700);
             window->showAgents();
             shootWindow (window->showStudio(), "39-ai-agents");
             c.setStudio (was);
@@ -833,14 +834,14 @@ int main (int argc, char** argv)
             }
         c.zoneTab = ZoneTab::Meters;
         c.viewChanged();
-        MessageManager::getInstance()->runDispatchLoopUntil (200);
+        kf::messages::runDispatchLoopUntil (200);
         shoot ("14-meters");
         // The Plug-in Manager's window (decision 0047), its contents drawn on their own.
         {
             uikf::Carried<PluginManagerView> manager (c);   // Kalibre's own view (0197)
             manager.setSize (1040, 560);
             manager->refresh();
-            MessageManager::getInstance()->runDispatchLoopUntil (50);
+            kf::messages::runDispatchLoopUntil (50);
             auto image = manager.createComponentSnapshot (manager.getLocalBounds(), true, scale);
             PNGImageFormat png;
             const auto f = out.getChildFile ("15-plugin-manager.png");
@@ -865,7 +866,7 @@ int main (int argc, char** argv)
             for (int i = 0; i < (int) manager->shownRows().size(); ++i)
                 if (manager->shownRows()[(size_t) i].map.name == "Violins") manager->choose (i);
             manager->chooseArticulation (0);
-            MessageManager::getInstance()->runDispatchLoopUntil (50);
+            kf::messages::runDispatchLoopUntil (50);
             auto image = manager.createComponentSnapshot (manager.getLocalBounds(), true, scale);
             PNGImageFormat png;
             const auto f = out.getChildFile ("24-articulation-manager.png");
@@ -887,7 +888,7 @@ int main (int argc, char** argv)
                 manager->refresh();
                 for (int i = 0; i < (int) manager->shownRows().size(); ++i)
                     if (kf::String (manager->shownRows()[(size_t) i].map.folder).contains ("Albion")) { manager->choose (i); break; }
-                MessageManager::getInstance()->runDispatchLoopUntil (50);
+                kf::messages::runDispatchLoopUntil (50);
                 const auto folders = manager.createComponentSnapshot (manager.getLocalBounds(), true, scale);
                 const auto g = out.getChildFile ("24b-articulation-folders.png");
                 g.deleteFile();
@@ -1043,7 +1044,7 @@ int main (int argc, char** argv)
         {
             auto w = uikf::toJuce (Arrange::fixNotesDialog ({}));
             w->setVisible (true);
-            MessageManager::getInstance()->runDispatchLoopUntil (50);
+            kf::messages::runDispatchLoopUntil (50);
             auto image = w->createComponentSnapshot (w->getLocalBounds(), true, scale);
             PNGImageFormat png;
             const auto f = out.getChildFile ("27-fix-note-timings-and-volume.png");
@@ -1066,7 +1067,7 @@ int main (int argc, char** argv)
                 uikf::Carried<PianoRoll> roll (c);
                 roll.setSize (1100, 420);
                 roll->showLane (-6);
-                MessageManager::getInstance()->runDispatchLoopUntil (50);
+                kf::messages::runDispatchLoopUntil (50);
                 auto image = roll.createComponentSnapshot (roll.getLocalBounds(), true, scale);
                 PNGImageFormat png;
                 const auto f = out.getChildFile ("26-note-delay-lane.png");
@@ -1082,7 +1083,7 @@ int main (int argc, char** argv)
         {
             auto snap = [&] (Component& comp, const kf::String& name)
             {
-                MessageManager::getInstance()->runDispatchLoopUntil (50);
+                kf::messages::runDispatchLoopUntil (50);
                 auto image = comp.createComponentSnapshot (comp.getLocalBounds(), true, scale);
                 PNGImageFormat png;
                 const auto f = out.getChildFile (name + ".png");
@@ -1164,7 +1165,7 @@ int main (int argc, char** argv)
             c.zoneTab = ZoneTab::Devices;
             c.refresh();
             window->lowerHeight = 420;
-            for (int i = 0; i < 10; ++i) MessageManager::getInstance()->runDispatchLoopUntil (40);
+            for (int i = 0; i < 10; ++i) kf::messages::runDispatchLoopUntil (40);
             shoot ("64-fx-track");
             window->lowerHeight = 320;
             edit::removeTrack (c.project, ft);
@@ -1180,7 +1181,7 @@ int main (int argc, char** argv)
             c.zoneTab = ZoneTab::Devices;
             c.refresh();
             window->lowerHeight = 480;
-            for (int i = 0; i < 10; ++i) MessageManager::getInstance()->runDispatchLoopUntil (40);   // their windows draw on a timer
+            for (int i = 0; i < 10; ++i) kf::messages::runDispatchLoopUntil (40);   // their windows draw on a timer
             shoot ("21-jsfx-devices");
             window->lowerHeight = 320;
             edit::removeTrack (c.project, jt);
@@ -1209,7 +1210,7 @@ int main (int argc, char** argv)
                     inst->processBlock (b, m);
                 }
             }
-            for (int i = 0; i < 12; ++i) MessageManager::getInstance()->runDispatchLoopUntil (40);   // its window draws on a timer
+            for (int i = 0; i < 12; ++i) kf::messages::runDispatchLoopUntil (40);   // its window draws on a timer
             shoot ("21b-autocc");
             window->lowerHeight = 320;
             edit::removeTrack (c.project, at);
@@ -1253,7 +1254,7 @@ int main (int argc, char** argv)
             c.addModulatorTarget (mt, chance, synth, 7, name (7));
             window->lowerHeight = 420;
             c.refresh();
-            for (int i = 0; i < 6; ++i) MessageManager::getInstance()->runDispatchLoopUntil (40);
+            for (int i = 0; i < 6; ++i) kf::messages::runDispatchLoopUntil (40);
             shoot ("21c-modulators");
             window->lowerHeight = 320;
             edit::removeTrack (c.project, mt);
@@ -1277,7 +1278,7 @@ int main (int argc, char** argv)
             c.zoneTab = ZoneTab::Devices;
             c.refresh();
             window->lowerHeight = legato ? 420 : 720;
-            for (int i = 0; i < 12; ++i) MessageManager::getInstance()->runDispatchLoopUntil (40);   // their windows draw on a timer
+            for (int i = 0; i < 12; ++i) kf::messages::runDispatchLoopUntil (40);   // their windows draw on a timer
             const kf::String w (which);
             shoot (legato ? "21e-legato-creator" : w == "drawer" ? "21f-audio-drawer" : "21g-" + w);
             window->lowerHeight = 320;
@@ -1318,7 +1319,7 @@ int main (int argc, char** argv)
             }
             window->lowerHeight = 420;
             c.refresh();
-            for (int i = 0; i < 6; ++i) MessageManager::getInstance()->runDispatchLoopUntil (40);
+            for (int i = 0; i < 6; ++i) kf::messages::runDispatchLoopUntil (40);
             shoot ("21d-clip-launcher");
             window->lowerHeight = 320;
             edit::removeTrack (c.project, lt);
@@ -1333,7 +1334,7 @@ int main (int argc, char** argv)
             c.refresh();
             if (auto* inst = engine.deviceInstance (dev)) loadInstantVirtualInstrumentDemo (*inst);
             window->lowerHeight = 520;
-            for (int i = 0; i < 40; ++i) MessageManager::getInstance()->runDispatchLoopUntil (50);   // its analysis, in the background
+            for (int i = 0; i < 40; ++i) kf::messages::runDispatchLoopUntil (50);   // its analysis, in the background
             shoot ("22-instant-virtual-instrument");
             window->lowerHeight = 320;
             edit::removeTrack (c.project, it);
@@ -1349,7 +1350,7 @@ int main (int argc, char** argv)
             c.zoneTab = ZoneTab::Devices;
             c.refresh();
             window->lowerHeight = 560;
-            for (int i = 0; i < 12; ++i) MessageManager::getInstance()->runDispatchLoopUntil (40);   // the script draws on a timer
+            for (int i = 0; i < 12; ++i) kf::messages::runDispatchLoopUntil (40);   // the script draws on a timer
             shoot ("23-" + kf::String (id));
             if (kf::String (id) == "orchestration-helper")
             {
@@ -1371,7 +1372,7 @@ int main (int argc, char** argv)
                     // To the script's view, which takes the keys.
                     for (auto ch : juce::String ("trombone"))
                         for (auto* v : ed->children()) if (v->keyPressed (kal::uikf::toKf (KeyPress ((int) ch, 0, ch)))) break;
-                    for (int i = 0; i < 12; ++i) MessageManager::getInstance()->runDispatchLoopUntil (40);
+                    for (int i = 0; i < 12; ++i) kf::messages::runDispatchLoopUntil (40);
                     shoot ("23-orchestration-helper-search");
                 }
                 else std::printf ("no Orchestration Helper window found\n");
@@ -1395,21 +1396,21 @@ int main (int argc, char** argv)
             window->exportChoices();
             shoot ("38-export-window");
             if (auto* a = uikf::askedIn (window)) a->answer (0);
-            MessageManager::getInstance()->runDispatchLoopUntil (50);
+            kf::messages::runDispatchLoopUntil (50);
         }
         // File > Import...: every import in one window (0189).
         {
             window->importChoices();
             shoot ("38-import-window");
             if (auto* a = uikf::askedIn (window)) a->answer (0);
-            MessageManager::getInstance()->runDispatchLoopUntil (50);
+            kf::messages::runDispatchLoopUntil (50);
         }
         // What Export the Mix asks first (0097).
         {
             window->exportAudio (false);
             shoot ("38-export-question");
             if (auto* a = uikf::askedIn (window)) a->answer (0);
-            MessageManager::getInstance()->runDispatchLoopUntil (50);
+            kf::messages::runDispatchLoopUntil (50);
         }
             // Kalibre Sampler cutting a drum loop at its hits, a key each (0095).
             {
@@ -1417,7 +1418,7 @@ int main (int argc, char** argv)
                 const Id dev = edit::addDevice (c.project, slicer, samplerRef(), DeviceRole::Instrument);
                 c.focusTrack = slicer;
                 c.refresh();
-                MessageManager::getInstance()->runDispatchLoopUntil (100);
+                kf::messages::runDispatchLoopUntil (100);
                 const auto loopFile = kf::File::getSpecialLocation (kf::File::tempDirectory).getChildFile ("kalibre-render-break.wav");
                 {
                     kf::audio::Buffer<float> b (2, 96000);
@@ -1443,7 +1444,7 @@ int main (int argc, char** argv)
                     auto& mode = sampler->parameter (KalibreSampler::Mode);
                     mode.setValueNotifyingHost (mode.convertTo0to1 (1.0f));
                 }
-                MessageManager::getInstance()->runDispatchLoopUntil (300);
+                kf::messages::runDispatchLoopUntil (300);
                 shoot ("37-sampler-slices");
                 edit::removeTrack (c.project, slicer);
                 c.focusTrack = synthTrack;
@@ -1487,7 +1488,7 @@ int main (int argc, char** argv)
                 c.zoneTab = ZoneTab::Devices;
                 window->lowerHeight = 380;
                 c.refresh();
-                MessageManager::getInstance()->runDispatchLoopUntil (300);
+                kf::messages::runDispatchLoopUntil (300);
                 shoot ("42-kalibre-drums");
                 edit::removeTrack (c.project, drumTrack);
                 c.focusTrack = synthTrack;
@@ -1531,7 +1532,7 @@ int main (int argc, char** argv)
                 c.zoneTab = ZoneTab::Devices;
                 window->lowerHeight = 380;
                 c.refresh();
-                MessageManager::getInstance()->runDispatchLoopUntil (300);
+                kf::messages::runDispatchLoopUntil (300);
                 shoot ("50-drum-pads");
                 edit::removeTrack (c.project, padTrack);
                 c.focusTrack = synthTrack;
@@ -1564,7 +1565,7 @@ int main (int argc, char** argv)
         window->lowerHeight = 300;
         c.zoneTab = ZoneTab::Mixer;
         c.viewChanged();
-        MessageManager::getInstance()->runDispatchLoopUntil (300);
+        kf::messages::runDispatchLoopUntil (300);
         shoot ("40-random-song");
     }
     LookAndFeel::setDefaultLookAndFeel (nullptr);

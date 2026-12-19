@@ -7,6 +7,8 @@
 // Kalibre's own devices.
 
 #include "Check.h"
+#include "Clock.h"
+#include "Messages.h"
 #include "DeviceInstance.h"
 #include "EditorsJuce.h"
 #include "GenericPanel.h"
@@ -35,7 +37,7 @@ namespace
 bool waitUntil (std::function<bool()> done, int ms = 3000)
 {
     for (int waited = 0; waited < ms && ! done(); waited += 10)
-        MessageManager::getInstance()->runDispatchLoopUntil (10);
+        kf::messages::runDispatchLoopUntil (10);
     return done();
 }
 
@@ -128,17 +130,17 @@ std::vector<std::string> describeNow (Component& panel)
 int& unsettled() { static int n = 0; return n; }
 std::vector<std::string> settled (Component& panel, juce::uint32 notBefore = 0)
 {
-    const auto giveUp = Time::getMillisecondCounter() + 1500;
+    const auto giveUp = kf::time::msCounter() + 1500;
     auto last = describeNow (panel);
-    auto stillSince = Time::getMillisecondCounter();
+    auto stillSince = kf::time::msCounter();
     for (;;)
     {
-        const auto t = Time::getMillisecondCounter();
+        const auto t = kf::time::msCounter();
         if (t >= notBefore && t >= stillSince + 30) break;
         if (t >= giveUp) { ++unsettled(); break; }
-        MessageManager::getInstance()->runDispatchLoopUntil (10);
+        kf::messages::runDispatchLoopUntil (10);
         auto now = describeNow (panel);
-        if (now != last) stillSince = Time::getMillisecondCounter();
+        if (now != last) stillSince = kf::time::msCounter();
         last = std::move (now);
     }
     return last;
@@ -146,7 +148,7 @@ std::vector<std::string> settled (Component& panel, juce::uint32 notBefore = 0)
 
 void settle (Component& panel) { settled (panel); }
 // Just made, resized or changed: past its next look at the parameters.
-std::vector<std::string> shown (Component& panel) { return settled (panel, Time::getMillisecondCounter() + 120); }
+std::vector<std::string> shown (Component& panel) { return settled (panel, kf::time::msCounter() + 120); }
 
 // Each control of a kind, in order, to use.
 template <typename T>
@@ -305,7 +307,7 @@ void compare (DeviceInstance& d, juce::AudioProcessor& view, const std::string& 
     {
         restore();
         auto opened = make (juces);
-        const auto madeAt = Time::getMillisecondCounter();
+        const auto madeAt = kf::time::msCounter();
         auto& panel = *opened;
         panel.setSize (panel.getWidth(), tall);
         settle (panel);
@@ -313,7 +315,7 @@ void compare (DeviceInstance& d, juce::AudioProcessor& view, const std::string& 
         for (auto* p : params) p->addListener (&heard);
         Controls controls (panel);   // JUCE's or Kalibre's own (an API move, 0199 layer 7, piece 6)
         const std::string did = controls.use (which);
-        const auto usedAt = Time::getMillisecondCounter();
+        const auto usedAt = kf::time::msCounter();
         for (auto* p : params) p->removeListener (&heard);
         std::vector<std::string> out { did };
         for (auto& h : heard.log) out.push_back (h);

@@ -23,7 +23,6 @@
 #include "PluginFormats.h"
 #include "PluginList.h"
 
-#include <juce_core/juce_core.h>   // its String, for the callers not yet moved (0199 layer 6)
 
 #include <atomic>
 #include <functional>

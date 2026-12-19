@@ -1,4 +1,5 @@
 #include "Maths.h"
+#include "Dsp.h"
 #include "DevicePanel.h"
 #include "DeviceInstance.h"
 #include "Gain.h"
@@ -11,7 +12,6 @@
 
 namespace kal
 {
-using namespace juce;
 
 std::function<void (ClipLauncherProcessor&, const kf::String&, std::function<void()>)> ClipLauncherProcessor::edit;
 std::function<void (ClipLauncherProcessor&, Id, int, int)> ClipLauncherProcessor::dropClip;
@@ -72,7 +72,7 @@ std::shared_ptr<const kf::audio::Buffer<float>> ClipLauncherProcessor::readSound
         out->setSize (2, frames);
         for (int c = 0; c < 2; ++c)
         {
-            LagrangeInterpolator interp;
+            kf::dsp::LagrangeInterpolator interp;
             interp.process (ratio, raw.getReadPointer (c), out->getWritePointer (c), frames, raw.getNumSamples(), 0);
         }
     }

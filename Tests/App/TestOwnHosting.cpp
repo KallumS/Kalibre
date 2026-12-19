@@ -4,6 +4,8 @@
 // added to the other, must leave exact silence; its MIDI out, parameters,
 // latency, programs and states must be the same too.
 #include "Check.h"
+#include "Clock.h"
+#include "Messages.h"
 #include "MadeDevice.h"
 #include "BuiltFor.h"   // KF_MAC, KF_WINDOWS, KF_LINUX (0199 layer 7)
 #include "EditorsJuce.h"
@@ -315,7 +317,7 @@ TEST ("own hosting: a knob the plug-in turns itself reaches Kalibre as through J
             p->processBlock (buffer, midi);
         }
     }
-    MessageManager::getInstance()->runDispatchLoopUntil (200);
+    kf::messages::runDispatchLoopUntil (200);
     const float wa = juce->getParameters()[a.index]->getValue(), wb = own->getParameters()[b.index]->getValue();
     std::printf ("  %s: Width now %.4f and %.4f; Kalibre told %d and %d times\n", d.pluginFormatName.toRawUTF8(), wa, wb, (int) a.values.size(), (int) b.values.size());
     CHECK_EQ (wb, wa);
@@ -414,7 +416,7 @@ void apartNullsAgainstJuce (const PluginDescription& d, std::function<void (std:
                  } })
         {
             const auto x = play (*byJuceApart, setUp), y = play (*ownApart, setUp);
-            MessageManager::getInstance()->runDispatchLoopUntil (100);   // a latency the plug-in changed, passed on
+            kf::messages::runDispatchLoopUntil (100);   // a latency the plug-in changed, passed on
             const double left = leftAfterCancelling (x.audio, y.audio);
             std::printf ("  apart: what's left cancelling: %g; loudest %.3f; %d MIDI out both ways; latency %d and %d\n", left,
                          x.audio.getMagnitude (0, x.audio.getNumSamples()), (int) x.midi.size(), byJuceApart->getLatencySamples(), ownApart->getLatencySamples());
@@ -487,15 +489,15 @@ TEST ("own hosting (0199, layer 4): a latency the plug-in changes while it plays
                 MidiBuffer m;
                 for (auto* q : p->getParameters()) if (q->getName (64) == "Latency") q->setValue (1.0f);
                 int blocks = 0;
-                const auto t0 = Time::getMillisecondCounterHiRes();
+                const auto t0 = kf::time::msCounterHiRes();
                 for (; blocks < 300 && p->getLatencySamples() != 300; ++blocks)
                 {
                     b.clear();
                     p->processBlock (b, m);
-                    MessageManager::getInstance()->runDispatchLoopUntil (10);
+                    kf::messages::runDispatchLoopUntil (10);
                 }
                 std::printf ("  %s, %s, %s hosting: latency %d after %d blocks, %.0f ms\n", d.pluginFormatName.toRawUTF8(), apart ? "apart" : "in Kalibre",
-                             own ? "Kalibre's" : "JUCE's", p->getLatencySamples(), blocks, Time::getMillisecondCounterHiRes() - t0);
+                             own ? "Kalibre's" : "JUCE's", p->getLatencySamples(), blocks, kf::time::msCounterHiRes() - t0);
                 CHECK_EQ (p->getLatencySamples(), 300);
                 // Kalibre's hosting hears it within a few blocks. JUCE's hears an Audio Unit's
                 // through the Mac's notice, which waits until the message thread wakes by
@@ -516,7 +518,7 @@ namespace
 bool waitUntil (std::function<bool()> done, int ms = 5000)
 {
     for (int waited = 0; waited < ms && ! done(); waited += 10)
-        MessageManager::getInstance()->runDispatchLoopUntil (10);
+        kf::messages::runDispatchLoopUntil (10);
     return done();
 }
 
@@ -742,14 +744,14 @@ TEST ("own hosting, VST3: a plug-in's right-click menu is shown by Kalibre, as J
     } letGo;
     letGo.startTimer (50);
     ask (*juce);
-    MessageManager::getInstance()->runDispatchLoopUntil (400);
+    kf::messages::runDispatchLoopUntil (400);
     letGo.stopTimer();
     CHECK (letGo.saw);
     CHECK_EQ (param (*juce, "Brightness")->getValue(), 1.0f);
 
     // Kalibre's gives one too.
     ask (*own);
-    MessageManager::getInstance()->runDispatchLoopUntil (300);
+    kf::messages::runDispatchLoopUntil (300);
     CHECK_EQ (param (*own, "Brightness")->getValue(), 1.0f);
     if (kal::uikf::ownMenus())   // the Mac's own, held by the test program
     {
@@ -778,14 +780,14 @@ TEST ("own hosting, VST3: a plug-in's right-click menu is shown by Kalibre, as J
     CHECK_EQ (seen, String ("0 Width [2147483647 Half Width|]|---|7 Full Width (ticked)|8 Unavailable (greyed)|"));
     // The ticked one chosen: told to the plug-in (Width all the way up).
     kal::uikf::chooseInHeldMenu (7);
-    MessageManager::getInstance()->runDispatchLoopUntil (300);
+    kf::messages::runDispatchLoopUntil (300);
     CHECK_EQ (param (*own, "Width")->getValue(), 1.0f);
     // The one tagged 0, chosen from its submenu: told as 0 (Width half way).
     ask (*own);
-    MessageManager::getInstance()->runDispatchLoopUntil (300);
+    kf::messages::runDispatchLoopUntil (300);
     CHECK (kal::uikf::heldMenu() != nullptr);
     kal::uikf::chooseInHeldMenu (0x7fffffff);
-    MessageManager::getInstance()->runDispatchLoopUntil (300);
+    kf::messages::runDispatchLoopUntil (300);
     CHECK_EQ (param (*own, "Width")->getValue(), 0.5f);
     }
     else
@@ -793,7 +795,7 @@ TEST ("own hosting, VST3: a plug-in's right-click menu is shown by Kalibre, as J
     // Elsewhere (and with JUCE's menus) JUCE's menu, built from Kalibre's, is on screen, unless
     // JUCE's let it go at once (it does when the program isn't the one in front): let go of.
     kal::uikf::dismissMenus();
-    MessageManager::getInstance()->runDispatchLoopUntil (100);
+    kf::messages::runDispatchLoopUntil (100);
     }
     for (auto* p : { juce.get(), own.get() }) p->releaseResources();
   }
@@ -989,7 +991,7 @@ TEST ("clap hosting: the test CLAP is found and described, its knobs, words, bus
     // Its state: Gain set while it isn't playing reaches it, is saved, and comes back.
     gain->setValue (0.25f);
     mode->setValue (1.0f);
-    juce::MessageManager::getInstance()->runDispatchLoopUntil (200);
+    kf::messages::runDispatchLoopUntil (200);
     juce::MemoryBlock state;
     p->getStateInformation (state);
     CHECK_EQ ((int) state.getSize(), 16);
@@ -1041,7 +1043,7 @@ TEST ("clap hosting: the test CLAP's sound, its sidechain switched on, notes thr
         ++notes;
     }
     CHECK_EQ (notes, 1);
-    for (int i = 0; i < 20 && heard.ended == 0; ++i) juce::MessageManager::getInstance()->runDispatchLoopUntil (50);
+    for (int i = 0; i < 20 && heard.ended == 0; ++i) kf::messages::runDispatchLoopUntil (50);
     CHECK_EQ (heard.began, 1);
     CHECK_EQ (heard.ended, 1);
     CHECK (! heard.values.empty() && heard.values.back() == 1.0f);

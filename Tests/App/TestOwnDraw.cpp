@@ -2,6 +2,9 @@
 // canvas, the same pictures as JUCE's Graphics drew, and only what's seen.
 
 #include "Check.h"
+#include "JuceForTests.h"   // JUCE, which Kalibre's headers no longer bring (an API move)
+#include "Clock.h"
+#include "Messages.h"
 #include "JuceLook.h"
 
 #include <chrono>
@@ -103,7 +106,7 @@ TEST ("draw (0196, layer 2): the piano roll, the arrangement and the meters draw
     arrange.timeline.startTick = 0;
     arrange.timeline.pixelsPerTick = 100.0 / PPQ;
     s.c.refresh();
-    MessageManager::getInstance()->runDispatchLoopUntil (20);
+    kf::messages::runDispatchLoopUntil (20);
     CHECK (sameThroughList (arrange));
 
     MetersView meters (s.c);
@@ -137,7 +140,7 @@ TEST ("draw (0196, layer 2): the piano roll and the arrangement draw only the no
     arrange.timeline.startTick = PPQ * 1000;
     arrange.timeline.pixelsPerTick = 100.0 / PPQ;
     s.c.refresh();
-    MessageManager::getInstance()->runDispatchLoopUntil (20);
+    kf::messages::runDispatchLoopUntil (20);
     kf::draw::List lanes;
     {
         Pen pen (lanes);
@@ -213,7 +216,7 @@ TEST ("draw (0196, layer 3): the piano roll, the arrangement and the meters draw
     arrange.timeline.startTick = 0;
     arrange.timeline.pixelsPerTick = 100.0 / PPQ;
     s.c.refresh();
-    MessageManager::getInstance()->runDispatchLoopUntil (20);
+    kf::messages::runDispatchLoopUntil (20);
     const auto a = cardAgainstJuce (arrange, "arrangement");
 
     MetersView meters (s.c);
@@ -410,13 +413,13 @@ TEST ("draw (0196, layer 6): the window isn't held while the graphics card gets 
         Controller c (engine);
         MainComponent w (c);
         std::atomic<bool> answered { false };
-        const auto t0 = Time::getMillisecondCounterHiRes();
-        MessageManager::callAsync ([&] { answered = true; });
+        const auto t0 = kf::time::msCounterHiRes();
+        kf::messages::post ([&] { answered = true; });
         double ms = 0;
         while (! answered && ms < 2000)
         {
-            MessageManager::getInstance()->runDispatchLoopUntil (1);
-            ms = Time::getMillisecondCounterHiRes() - t0;
+            kf::messages::runDispatchLoopUntil (1);
+            ms = kf::time::msCounterHiRes() - t0;
         }
         std::printf ("    answered after %.1f ms\n", ms);
         CHECK (answered.load());
@@ -445,7 +448,7 @@ TEST ("arrangement: audio and MIDI clips are drawn at 85% opacity, so the grid s
     arrange.setSize (1400, 600);
     arrange.timeline.startTick = 0;
     arrange.timeline.pixelsPerTick = 60.0 / PPQ;
-    MessageManager::getInstance()->runDispatchLoopUntil (20);
+    kf::messages::runDispatchLoopUntil (20);
     kf::draw::List list;
     {
         Pen pen (list);

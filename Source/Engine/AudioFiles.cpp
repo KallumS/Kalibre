@@ -5,7 +5,6 @@
 
 namespace kal::audiofile
 {
-using namespace juce;
 
 // Kalibre's own reader, chosen as JUCE's AudioFormatManager chooses; JUCE's
 // readers, the way back (KALIBRE_JUCE_AUDIO_FILES), are gone (0199 layer 7, piece 5c).
@@ -15,7 +14,7 @@ std::unique_ptr<kf::audio::Reader> open (const kf::File& f)
 }
 
 bool read (kf::audio::Reader& r, kf::audio::Buffer<float>& buffer, int startSample, int numSamples,
-           int64 readerStartSample, bool useLeft, bool useRight)
+           std::int64_t readerStartSample, bool useLeft, bool useRight)
 {
     // AudioFormatReader::read (kf::audio::Buffer<float>*, ...), step for step.
     if (numSamples <= 0) return true;
@@ -115,9 +114,9 @@ bool convertToFloatWav (const kf::File& source, const kf::File& destination)
         const int channels = (int) w->getNumChannels();
         const int block = kf::limit (1, 16384, (1 << 20) / kf::largest (1, channels));
         kf::audio::Buffer<float> buffer (channels, block);
-        for (int64 at = 0; at < r->lengthInSamples; at += block)
+        for (std::int64_t at = 0; at < r->lengthInSamples; at += block)
         {
-            const int n = (int) kf::smallest<int64> (block, r->lengthInSamples - at);
+            const int n = (int) kf::smallest<std::int64_t> (block, r->lengthInSamples - at);
             if (! r->read (buffer.getArrayOfWritePointers(), channels, at, n)
                 || ! writeBlock (buffer, n))
             {

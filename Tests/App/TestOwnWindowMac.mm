@@ -3,6 +3,7 @@
 // a view, never shown (so nothing on the musician's screen moves or loses the keys).
 
 #include "Check.h"
+#include "Messages.h"
 #include "DrawMac.h"
 #include "TextBox.h"
 #include "Theme.h"
@@ -452,7 +453,7 @@ TEST ("ui (0197, layer 6): the Mac's screen reader finds a window of Kalibre's o
             NSArray* rows = [outline accessibilityRows];
             [outline setAccessibilitySelectedRows: @[rows[5]]];
         });
-        juce::MessageManager::getInstance()->runDispatchLoopUntil (20);
+        kf::messages::runDispatchLoopUntil (20);
         compare ("after pressing, stepping, typing");
         CHECK (! viaOwn.loop.getToggleState());
         CHECK_EQ (viaOwn.fader.getValue(), -11.5);

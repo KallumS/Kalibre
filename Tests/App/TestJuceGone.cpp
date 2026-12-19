@@ -1,6 +1,8 @@
 // Stage 6, JUCE gone (decision 0199): Kalibre's own parts by default, JUCE's
 // way behind a switch until each is deleted.
 #include "Check.h"
+#include "JuceForTests.h"   // JUCE, which Kalibre's headers no longer bring (an API move)
+#include "Messages.h"
 #include "MadeDevice.h"
 #include "BuiltFor.h"   // KF_MAC, KF_WINDOWS, KF_LINUX (0199 layer 7)
 #include "OwnAudioDevice.h"
@@ -67,7 +69,7 @@ TEST ("stage 6 (0199, layer 2): a menu Kalibre opens is Kalibre's own, the Mac's
         {
             answered = -1;
             kal::uikf::show (m, [&answered] (int r) { answered = r; });
-            for (int i = 0; i < 40 && ! kal::uikf::menuOpen(); ++i) MessageManager::getInstance()->runDispatchLoopUntil (25);
+            for (int i = 0; i < 40 && ! kal::uikf::menuOpen(); ++i) kf::messages::runDispatchLoopUntil (25);
         };
         int answered = -1;
         // Kalibre's own: the Mac's own there, drawn by Kalibre on Windows and Linux (0199
@@ -89,12 +91,12 @@ TEST ("stage 6 (0199, layer 2): a menu Kalibre opens is Kalibre's own, the Mac's
             // Another opens: the first is let go of, answering 0, as JUCE's.
             int second = -1;
             kal::uikf::show (m, [&second] (int r) { second = r; });
-            MessageManager::getInstance()->runDispatchLoopUntil (50);
+            kf::messages::runDispatchLoopUntil (50);
             CHECK_EQ (answered, 0);
             CHECK (kal::uikf::menuOpen());
             // Chosen in.
             kal::uikf::chooseInHeldMenu (4);
-            for (int i = 0; i < 40 && second < 0; ++i) MessageManager::getInstance()->runDispatchLoopUntil (25);
+            for (int i = 0; i < 40 && second < 0; ++i) kf::messages::runDispatchLoopUntil (25);
             CHECK_EQ (second, 4);
             CHECK (! kal::uikf::menuOpen());
         };
@@ -133,7 +135,7 @@ TEST ("stage 6 (0199, layer 5): a question over Kalibre's own main window is ask
         MainWindow window (c, false);
         auto* main = window.ownWindow();
         if (main == nullptr) { CHECK (false); window.setVisible (false); LookAndFeel::setDefaultLookAndFeel (nullptr); return; }   // always Kalibre's own (JUCE's windows gone, 0199 layer 7)
-        MessageManager::getInstance()->runDispatchLoopUntil (100);
+        kf::messages::runDispatchLoopUntil (100);
         kf::ui::Question q ("Rename the Track", {});
         q.addText ("name", "Track 1").addButton ("OK", 1, kf::ui::Question::Key::returnKey).addButton ("Cancel", 0, kf::ui::Question::Key::escapeKey);
         int result = -1;
@@ -155,7 +157,7 @@ TEST ("stage 6 (0199, layer 5): a question over Kalibre's own main window is ask
             CHECK (result < 0);
             // Return answers it, with what was typed.
             CHECK (own->key (uikf::toKf (KeyPress (KeyPress::returnKey))));
-            for (int i = 0; i < 100 && result < 0; ++i) MessageManager::getInstance()->runDispatchLoopUntil (20);
+            for (int i = 0; i < 100 && result < 0; ++i) kf::messages::runDispatchLoopUntil (20);
             CHECK_EQ (result, 1);
             CHECK_EQ (String (typed), String ("m"));
             CHECK (kf::ui::Window::modal() == nullptr);
@@ -222,14 +224,14 @@ TEST ("stage 6 (0199, layer 5): on the Mac an Open or Save panel is the Mac's ow
         P::Chosen got;
         const auto song = kal::own (dir.getChildFile ("song.wav"));
         panels.open ({ P::Kind::save, "Export", song, "*.wav" }, [&] (const P::Chosen& c) { got = c; answered = true; });
-        for (int i = 0; i < 20 && ! uikf::filePanelOpen(); ++i) MessageManager::getInstance()->runDispatchLoopUntil (10);
+        for (int i = 0; i < 20 && ! uikf::filePanelOpen(); ++i) kf::messages::runDispatchLoopUntil (10);
         CHECK (uikf::filePanelOpen());
         CHECK (uikf::heldFilePanel() != nullptr);
         if (auto* held = uikf::heldFilePanel()) CHECK_EQ (String (held->title), String ("Export"));
         click (1.0);
         CHECK_EQ (clicked, 0);
         uikf::answerHeldFilePanel ({ { song } });
-        for (int i = 0; i < 40 && ! answered; ++i) MessageManager::getInstance()->runDispatchLoopUntil (10);
+        for (int i = 0; i < 40 && ! answered; ++i) kf::messages::runDispatchLoopUntil (10);
         CHECK (answered);
         CHECK_EQ (got.files.size(), size_t (1));
         CHECK (got.getResult() == song);
@@ -264,9 +266,9 @@ TEST ("stage 6 (0199, layer 2): a combo box's list in a window of Kalibre's own 
         kf::ui::MacWindow screen (root, o);
         screen.show (false);
         {
-            MessageManager::getInstance()->runDispatchLoopUntil (50);
+            kf::messages::runDispatchLoopUntil (50);
             box.showPopup();
-            for (int i = 0; i < 100 && ! uikf::menuOpen(); ++i) MessageManager::getInstance()->runDispatchLoopUntil (10);
+            for (int i = 0; i < 100 && ! uikf::menuOpen(); ++i) kf::messages::runDispatchLoopUntil (10);
             CHECK (uikf::menuOpen());
             // The Mac's own, or Kalibre's drawn one with KALIBRE_DRAWN_MENUS=on: either is held
             // off the screen in the tests (its place and width are checked on the screen by
@@ -274,7 +276,7 @@ TEST ("stage 6 (0199, layer 2): a combo box's list in a window of Kalibre's own 
             CHECK (uikf::heldMenu() != nullptr);
             if (auto* held = uikf::heldMenu()) CHECK_EQ ((int) held->items().size(), 3);
             uikf::dismissMenus();
-            for (int i = 0; i < 100 && uikf::menuOpen(); ++i) MessageManager::getInstance()->runDispatchLoopUntil (10);
+            for (int i = 0; i < 100 && uikf::menuOpen(); ++i) kf::messages::runDispatchLoopUntil (10);
             CHECK (! uikf::menuOpen());
             screen.hide();
         }
@@ -1354,6 +1356,46 @@ TEST ("stage 6 (0199, layer 3): the family's ReaImGui and gfx tools are processo
 #include "Dsp.h"
 #include <juce_dsp/juce_dsp.h>
 
+TEST ("stage 6 (0199 layer 7, piece 6, step 11): Kalibre's own Lagrange resampler gives JUCE's samples to the last bit: every speed, the end wrapped or read as silence, added with a gain, call after call")
+{
+    std::mt19937 rng (7);
+    std::uniform_real_distribution<float> sample (-1.0f, 1.0f);
+    std::vector<float> in (6000);
+    for (auto& v : in) v = sample (rng);
+    long compared = 0, apart = 0, usedApart = 0;
+    auto same = [&] (const std::vector<float>& a, const std::vector<float>& b)
+    {
+        for (size_t i = 0; i < a.size(); ++i, ++compared)
+            if (std::memcmp (&a[i], &b[i], sizeof (float)) != 0) ++apart;
+    };
+    for (double ratio : { 0.25, 0.5, 0.731, 1.0, 1.0001, 1.25, 44100.0 / 48000.0, 48000.0 / 44100.0, 2.0, 3.7 })
+        for (int kind = 0; kind < 4; ++kind)
+        {
+            juce::LagrangeInterpolator theirs;
+            kf::dsp::LagrangeInterpolator ours;
+            const float* at = in.data();
+            for (int call = 0; call < 5; ++call)
+            {
+                const int numOut = 37 + call * 211;
+                const int available = kind == 0 ? (int) in.size() : 50 + call * 97;   // past the end in most
+                const int wrap = kind == 2 ? 17 : 0;
+                std::vector<float> a ((size_t) numOut, 0.25f), b ((size_t) numOut, 0.25f);
+                int ua = 0, ub = 0;
+                if (kind == 3) { ua = theirs.processAdding (ratio, at, a.data(), numOut, available, wrap, 0.7f); ub = ours.processAdding (ratio, at, b.data(), numOut, available, wrap, 0.7f); }
+                else if (kind == 0 && call % 2 == 1) { ua = theirs.process (ratio, at, a.data(), numOut); ub = ours.process (ratio, at, b.data(), numOut); }
+                else { ua = theirs.process (ratio, at, a.data(), numOut, available, wrap); ub = ours.process (ratio, at, b.data(), numOut, available, wrap); }
+                same (a, b);
+                if (ua != ub) ++usedApart;
+                at += kind == 0 ? ua : 0;
+                if (call == 2) { theirs.reset(); ours.reset(); }
+            }
+        }
+    std::printf ("    %ld samples compared, %ld apart; %ld counts of input used apart\n", compared, apart, usedApart);
+    CHECK (compared > 50000);
+    CHECK_EQ (apart, 0L);
+    CHECK_EQ (usedApart, 0L);
+}
+
 TEST ("stage 6 (0199, layer 3): Kalibre's own crossover filter gives JUCE's Linkwitz-Riley samples to the last bit: low, high, all-pass and both at once, cutoffs moving, in float and double")
 {
     auto differ = [] (auto zero, unsigned seed)
@@ -1966,7 +2008,7 @@ TEST ("stage 6 (0199, layer 4): the plug-in manager scans with Kalibre's own VST
             pm.rescan (files, [&] (float p, const kf::String&) { if (p >= 1.0f) finished = true; });
             const auto until = juce::Time::getMillisecondCounter() + 60000;
             while (! finished && juce::Time::getMillisecondCounter() < until)
-                juce::MessageManager::getInstance()->runDispatchLoopUntil (20);
+                kf::messages::runDispatchLoopUntil (20);
             CHECK (finished);
             seen.types = pm.known().getTypes();
         }
@@ -2376,7 +2418,7 @@ TEST ("stage 6 (0199, layer 3): Kalibre's own player plays the sound card's bloc
         own.setGraph (&byOwn.graph);
         juce.audioDeviceAboutToStart (&device);
         own.aboutToStart (48000, 256, ins, outs);
-        juce::MessageManager::getInstance()->runDispatchLoopUntil (50);
+        kf::messages::runDispatchLoopUntil (50);
         juce::AudioBuffer<float> in (2, 256), outJuce (4, 256), outOwn (4, 256);
         int differ = 0, sounding = 0;
         for (int b = 0; b < 40; ++b)
@@ -2406,7 +2448,7 @@ TEST ("stage 6 (0199, layer 3): Kalibre's own player plays the sound card's bloc
                     differ += outJuce.getSample (ch, i) != outOwn.getSample (ch, i) ? 1 : 0;
                     sounding += outOwn.getSample (ch, i) != 0.0f ? 1 : 0;
                 }
-            juce::MessageManager::getInstance()->runDispatchLoopUntil (1);
+            kf::messages::runDispatchLoopUntil (1);
         }
         std::printf ("    %d in, %d out: %d samples differ, %d sounding; notes heard: JUCE's %d, Kalibre's %d\n",
                      ins, outs, differ, sounding, byJuce.shaper->notes.load(), byOwn.shaper->notes.load());
@@ -3139,7 +3181,7 @@ TEST ("stage 6 (0199, layer 7): every window is Kalibre's own, on every system; 
         kal::ToolBox::show (c, kal::tools::Area::Arrange, { 300, 300 });
         CHECK (kf::ui::Window::popup() != nullptr);   // the toolbox in a pop-up of Kalibre's own
         if (auto* box = kal::ToolBox::open(); box != nullptr && box->closeWindow) box->closeWindow();
-        juce::MessageManager::getInstance()->runDispatchLoopUntil (50);
+        kf::messages::runDispatchLoopUntil (50);
     }
     juce::LookAndFeel::setDefaultLookAndFeel (nullptr);
 }
@@ -3223,7 +3265,7 @@ TEST ("stage 6 (0199, layer 7): an Open or Save panel is never JUCE's: KALIBRE_J
         closeIt();
         CHECK (! answered);
         CHECK (uikf::drawnFilePanel() == nullptr);
-        MessageManager::getInstance()->runDispatchLoopUntil (50);
+        kf::messages::runDispatchLoopUntil (50);
         (void) close;
         kf::ui::setLook (lookBefore);
         LookAndFeel::setDefaultLookAndFeel (nullptr);

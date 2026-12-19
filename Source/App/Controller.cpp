@@ -41,7 +41,6 @@
 
 namespace kal
 {
-using namespace juce;
 
 Controller::Controller (Engine& e) : engine (e)
 {
@@ -635,9 +634,9 @@ void Controller::explodeChords (const std::set<Id>& clips)
 kf::String Controller::choiceKey() const
 {
     kf::String k;
-    for (auto id : selectedNotes) k << (int64) id << ",";
+    for (auto id : selectedNotes) k << (std::int64_t) id << ",";
     k << "|";
-    for (auto id : selectedClips) k << (int64) id << ",";
+    for (auto id : selectedClips) k << (std::int64_t) id << ",";
     return k;
 }
 
@@ -1382,7 +1381,7 @@ bool Controller::openBackup (const kf::File& f)
     file = keep;
     dirty = true;
     syncEngine();
-    say ("Opened the backup from " + Time (f.getLastModificationTime()).toString (true, true, false) + ". Save to keep it.");
+    say ("Opened the backup from " + kf::Time (f.getLastModificationTime()).toString (true, true, false) + ". Save to keep it.");
     return true;
 }
 
@@ -1806,7 +1805,7 @@ Id Controller::addTrack (TrackKind kind, const kf::String& name)
                : kind == TrackKind::Launcher ? kf::String ("Clip Launcher")
                : kind == TrackKind::Fx ? kf::String ("FX")
                : kind == TrackKind::Cue ? kf::String ("Cue")
-               : kind == TrackKind::Return ? kf::String ("Return " + kf::String::charToString ((juce_wchar) ('A' + (int) std::count_if (project.tracks.begin(), project.tracks.end(), [] (const Track& t) { return t.kind == TrackKind::Return; }))))
+               : kind == TrackKind::Return ? kf::String ("Return " + kf::String::charToString ((char32_t) ('A' + (int) std::count_if (project.tracks.begin(), project.tracks.end(), [] (const Track& t) { return t.kind == TrackKind::Return; }))))
                                            : kf::String ("Track " + kf::String ((int) project.tracks.size() + 1));
     if (! apply ("Add Track", [&] (Project& p)
     {
@@ -3356,7 +3355,7 @@ void Controller::timerCallback()
     }
     // A backup every 15 minutes, while it has changed (decision 0073).
     if (lastBackup == 0) lastBackup = now;
-    if (now - lastBackup > (uint32) backupMinutes * 60000 && ! wasRecording)
+    if (now - lastBackup > (std::uint32_t) backupMinutes * 60000 && ! wasRecording)
     {
         lastBackup = now;
         if (dirty) backup();

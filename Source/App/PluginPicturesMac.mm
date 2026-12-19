@@ -85,15 +85,6 @@ kf::draw::Image grabNativeIn (void* window, kf::draw::IntRect a, int windowWidth
     return grabIn (view, NSMakeRect (a.x * ratio, a.y * ratio, a.w * ratio, a.h * ratio));
 }
 
-kf::draw::Image grabNative (juce::Component& c)
-{
-    auto* peer = c.getPeer();
-    if (peer == nullptr || ! c.isShowing()) return {};
-    auto& top = peer->getComponent();
-    const auto r = top.getLocalArea (&c, c.getLocalBounds());
-    return grabNativeIn (peer->getNativeHandle(), { r.getX(), r.getY(), r.getWidth(), r.getHeight() }, top.getWidth());
-}
-
 kf::draw::Image grabNativeView (void* handle)
 {
     auto* view = (NSView*) handle;

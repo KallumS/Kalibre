@@ -4,7 +4,6 @@
 
 namespace kal
 {
-using namespace juce;
 
 LibraryFoldersView::LibraryFoldersView (LibraryView& v) : library (v)
 {

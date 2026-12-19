@@ -14,7 +14,6 @@
 #pragma once
 #include "PluginDescription.h"
 #include "DeviceInstance.h"
-#include <juce_gui_basics/juce_gui_basics.h>
 #include <memory>
 #include <optional>
 #include <vector>

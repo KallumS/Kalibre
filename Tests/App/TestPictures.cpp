@@ -1,5 +1,8 @@
 // Plug-ins' pictures in the browser, and its headings folded away (decision 0138).
 #include "Check.h"
+#include "Threads.h"
+#include "Clock.h"
+#include "Messages.h"
 #include "MadeDevice.h"
 
 #include "Browser.h"
@@ -72,12 +75,12 @@ Image twoColours (int w, int h)
 
 void runFor (int ms, std::function<bool()> until = {})
 {
-    const auto end = Time::getMillisecondCounter() + (uint32) ms;
-    while (Time::getMillisecondCounter() < end && ! (until && until()))
+    const auto end = kf::time::msCounter() + (uint32) ms;
+    while (kf::time::msCounter() < end && ! (until && until()))
     {
         // Each turn of the loop a message of its own, numbered, so a test can tell whether two things happened in one.
-        MessageManager::callAsync ([] { ++messageNumber; });
-        MessageManager::getInstance()->runDispatchLoopUntil (20);
+        kf::messages::post ([] { ++messageNumber; });
+        kf::messages::runDispatchLoopUntil (20);
     }
 }
 
@@ -368,7 +371,7 @@ TEST ("crash reports: a run that ended without quitting and wrote no report brin
     CHECK (started.has_value());
 
     // macOS's report of it, as the musician's Mac wrote it (an .ips: a line about it, then the report).
-    Thread::sleep (1100);   // newer than the start, by the file's clock
+    kf::Thread::sleep (1100);   // newer than the start, by the file's clock
     system.getChildFile ("Kalibre-2026-11-26-111219.ips").replaceWithText (
         "{\"app_name\":\"Kalibre\",\"app_version\":\"1.3.0\",\"name\":\"Kalibre\"}\n"
         "{\"procName\":\"Kalibre\",\"exception\":{\"type\":\"EXC_BAD_ACCESS\",\"signal\":\"SIGSEGV\",\"subtype\":\"KERN_INVALID_ADDRESS at 0x0\"},"
@@ -459,11 +462,11 @@ TEST ("devices: Window Off lets go of a plug-in's window, which stays gone, save
         uikf::Carried<DeviceRack> rack (c);
         rack.setSize (1200, 320);
         rack->rebuild();
-        MessageManager::getInstance()->runDispatchLoopUntil (50);
+        kf::messages::runDispatchLoopUntil (50);
         CHECK (rack->editorOf (dev) != nullptr);
         const auto steps = c.history.size();
         c.apply ("Plug-in Window Off", [dev] (Project& p) { p.device (dev)->windowOff = true; });
-        MessageManager::getInstance()->runDispatchLoopUntil (50);
+        kf::messages::runDispatchLoopUntil (50);
         CHECK (rack->editorOf (dev) == nullptr);
         CHECK (engine.deviceInstance (dev) != nullptr);              // still loaded, still playing
         CHECK_EQ (c.history.size(), steps + 1);
@@ -471,10 +474,10 @@ TEST ("devices: Window Off lets go of a plug-in's window, which stays gone, save
         auto back = file::load (file::save (c.project));
         CHECK (back.has_value() && back->device (dev)->windowOff);
         rack->rebuild();
-        MessageManager::getInstance()->runDispatchLoopUntil (50);
+        kf::messages::runDispatchLoopUntil (50);
         CHECK (rack->editorOf (dev) == nullptr);
         c.undo();
-        MessageManager::getInstance()->runDispatchLoopUntil (50);
+        kf::messages::runDispatchLoopUntil (50);
         CHECK (rack->editorOf (dev) != nullptr);
         DeviceRack::pluginsNeedAWindow = needed;
     }
@@ -506,7 +509,7 @@ TEST ("devices: a plug-in's window scrolled out of the rack's view isn't shown, 
         win.setContentOwned (rack, true);
         win.setVisible (true);
         rack->get().rebuild();
-        MessageManager::getInstance()->runDispatchLoopUntil (100);
+        kf::messages::runDispatchLoopUntil (100);
         theme::Viewport* view = nullptr;   // Kalibre's own (0197 layer 4)
         for (auto* ch : rack->getChildren()) if (auto* v = uikf::viewIn<theme::Viewport> (ch)) view = v;
         CHECK (view != nullptr);
@@ -519,17 +522,17 @@ TEST ("devices: a plug-in's window scrolled out of the rack's view isn't shown, 
         {
             // Scrolled to the far end: the last shown, the first not.
             view->setViewPosition (view->getViewedComponent()->getWidth(), 0);
-            MessageManager::getInstance()->runDispatchLoopUntil (100);
+            kf::messages::runDispatchLoopUntil (100);
             CHECK (shown (devs.back()));
             CHECK (! shown (devs.front()));
             view->setViewPosition (0, 0);
-            MessageManager::getInstance()->runDispatchLoopUntil (100);
+            kf::messages::runDispatchLoopUntil (100);
             CHECK (shown (devs.front()));
             CHECK (! shown (devs.back()));
         }
         // The rack itself hidden (another tab in the lower zone): none shown.
         rack->setVisible (false);
-        MessageManager::getInstance()->runDispatchLoopUntil (400);   // within a moment, on every system
+        kf::messages::runDispatchLoopUntil (400);   // within a moment, on every system
         for (auto d : devs) CHECK (! shown (d));
         win.setVisible (false);
     }
@@ -580,7 +583,7 @@ TEST ("browser: plug-ins by developer, a star for favourites, only those, A to Z
 
         // By developer: a heading for each maker, A to Z; under each, what it is.
         browser->byDeveloperButton().triggerClick();
-        MessageManager::getInstance()->runDispatchLoopUntil (50);
+        kf::messages::runDispatchLoopUntil (50);
         CHECK (browser->byDeveloperButton().getToggleState());
         CHECK_EQ (rowsOf (*browser), String ("Acme|Mid Synth|Zeta Verb|Zed Audio|Alpha Synth"));
         // Z to A: the makers too.
@@ -601,7 +604,7 @@ TEST ("browser: plug-ins by developer, a star for favourites, only those, A to Z
         CHECK (! rowsOf (*browser).contains ("Zeta Verb, favourite"));
         // ★ Only: just the favourites.
         browser->favouritesOnlyButton().triggerClick();
-        MessageManager::getInstance()->runDispatchLoopUntil (50);
+        kf::messages::runDispatchLoopUntil (50);
         CHECK_EQ (rowsOf (*browser), String ("Acme|Mid Synth, favourite"));
         // The order menu: A to Z, Z to A, Shuffle; As Listed only for patches.
         auto menu = uikf::toJuce (browser->orderMenu());

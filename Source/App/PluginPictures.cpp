@@ -22,7 +22,6 @@
 
 namespace kal::pictures
 {
-using namespace juce;
 
 namespace
 {
@@ -37,10 +36,10 @@ kf::File& folderOverride()
 // drawn let go of first (0142); all let go of when the browser's list changes (0144).
 struct Cache
 {
-    struct Entry { kf::draw::Image image; uint32 used = 0; };
+    struct Entry { kf::draw::Image image; std::uint32_t used = 0; };
     std::map<kf::String, Entry> images;     // by file
     std::map<kf::String, bool> exists;      // by file
-    uint32 clock = 0;
+    std::uint32_t clock = 0;
 };
 Cache& cache()
 {
@@ -193,25 +192,9 @@ kf::draw::Image grab (kf::ui::View& v)
             if (! looksBlank (drawn)) return drawn;
             return img.isValid() ? img : drawn;
         }
-    // Carried by JUCE: its carrier's.
-    if (auto* c = uikf::componentOf (v)) return grab (*c);
+    // Carried by JUCE (the tests' and the tools'): its carrier's.
+    if (auto& carried = uikf::carriers().pictureOf) return carried (v);
     return {};
-}
-
-kf::draw::Image grab (Component& c)
-{
-    // A plug-in's window held straight in a window of Kalibre's own (0199 layer 4): the view it draws in.
-    // (A view of Kalibre's own since 0199 layer 7, piece 6: wherever it's carried, the view it draws in.)
-    if (auto* own = dynamic_cast<PluginViewEditor*> (editors::panelOf (&c)); own != nullptr && own->pluginView().area().handle() != nullptr)
-        return grabNativeView (own->pluginView().area().handle());
-    auto img = grabNative (c);
-    if (img.isValid() && ! looksBlank (img)) return img;
-    // What Kalibre draws itself: its own devices, and windows the screen can't be read for.
-    const float scale = kf::largest (1.0f, (float) Component::getApproximateScaleFactorForComponent (&c)
-                                    * (float) Desktop::getInstance().getDisplays().getDisplayForRect (c.getScreenBounds())->scale);
-    auto drawn = kfImageOf (c.createComponentSnapshot (c.getLocalBounds(), true, scale));
-    if (drawn.isValid() && ! looksBlank (drawn)) return drawn;
-    return img.isValid() ? img : drawn;
 }
 
 //==============================================================================
@@ -305,13 +288,13 @@ void Taker::letGo (std::unique_ptr<DeviceInstance> p)
 {
     if (p == nullptr) return;
     p->releaseResources();
-    leaving.push_back ({ std::move (p), kf::time::msCounter() + (uint32) letGoAfterMs });
+    leaving.push_back ({ std::move (p), kf::time::msCounter() + (std::uint32_t) letGoAfterMs });
 }
 
 void Taker::letGoOfOld (bool all)
 {
     const auto now = kf::time::msCounter();
-    leaving.erase (std::remove_if (leaving.begin(), leaving.end(), [&] (const Leaving& l) { return all || (int32) (now - l.at) >= 0; }),
+    leaving.erase (std::remove_if (leaving.begin(), leaving.end(), [&] (const Leaving& l) { return all || (std::int32_t) (now - l.at) >= 0; }),
                    leaving.end());
 }
 

@@ -1,6 +1,8 @@
 // The browser's Sounds tab (decision 0094): scanning the chosen folders,
 // hearing a sound in time with the song, and bringing it into the song.
 #include "Check.h"
+#include "JuceForTests.h"   // JUCE, which Kalibre's headers no longer bring (an API move)
+#include "Messages.h"
 #include <fstream>
 #include <functional>
 #include <map>
@@ -372,7 +374,7 @@ TEST ("sounds: the player plays the preview through the audio device, starting o
     if (! beat) return;
     player.nextBeat = [] { return 0.1; };   // the song's next beat: 0.1 s away
     player.play (*beat, true, 120);
-    for (int i = 0; i < 200 && player.progress() < 0; ++i) MessageManager::getInstance()->runDispatchLoopUntil (10);
+    for (int i = 0; i < 200 && player.progress() < 0; ++i) kf::messages::runDispatchLoopUntil (10);
     CHECK (player.progress() >= 0);
     CHECK_EQ (player.playingPath(), pathOf (dir, "Drums/Beat 120bpm.wav"));
     AudioBuffer<float> out (2, 2400);   // 0.05 s at 48 kHz
@@ -663,7 +665,7 @@ TEST ("split at transients: a Sensitivity, said with how many clips it makes as 
         slider->setValue (100.0, kf::ui::Slider::Notify::sync);
         CHECK_EQ (panel->getDescription(), String ("Makes 4 clips, one for each hit."));
         asked->answer (1);
-        MessageManager::getInstance()->runDispatchLoopUntil (50);
+        kf::messages::runDispatchLoopUntil (50);
         CHECK_EQ (c.project.track (t)->clips().size(), (size_t) 4);
         CHECK_EQ (c.transientSensitivity, 1.0);
     }
@@ -681,7 +683,7 @@ TEST ("sounds: looked through once as Kalibre opens, not again on its own: a fil
     const auto added = dir.getChildFile ("Keys/Saved Meanwhile.wav");
     writeAudio (added, wav, 1.0);
     // A while on, with the window in front again or not: nothing looks.
-    MessageManager::getInstance()->runDispatchLoopUntil (300);
+    kf::messages::runDispatchLoopUntil (300);
     CHECK (! lib.view.scanner().scanning());
     CHECK (find (lib.view.scanner().index(), added) == nullptr);
     // Look Again finds it.
@@ -707,7 +709,7 @@ TEST ("sounds: Sync switched while a sound plays changes it at once, carrying on
     if (! beat) return;
     player.nextBeat = [] { return 0.1; };
     player.play (*beat, false, 60);   // Sync off: its own tempo
-    for (int i = 0; i < 200 && player.progress() < 0; ++i) MessageManager::getInstance()->runDispatchLoopUntil (10);
+    for (int i = 0; i < 200 && player.progress() < 0; ++i) kf::messages::runDispatchLoopUntil (10);
     CHECK (player.progress() >= 0);
     AudioBuffer<float> out (2, 2400);
     auto block = [&]
@@ -725,7 +727,7 @@ TEST ("sounds: Sync switched while a sound plays changes it at once, carrying on
     // Sync on, at 60 BPM: twice as long, made again, carrying on from the same place in it.
     const int ownLength = player.soundLength();
     player.remake (*beat, true, 60);
-    for (int i = 0; i < 300 && player.soundLength() == ownLength; ++i) MessageManager::getInstance()->runDispatchLoopUntil (10);
+    for (int i = 0; i < 300 && player.soundLength() == ownLength; ++i) kf::messages::runDispatchLoopUntil (10);
     CHECK_EQ (player.soundLength(), ownLength * 2);
     CHECK (std::abs (player.progress() - through) < 0.05);
     // Straight on, no wait for the next beat, no start again; at the new tempo, a block

@@ -3,6 +3,7 @@
 // that loads the file (and answers no). Around them, Kalibre's own views, which take files too.
 // Touches nothing on disk: windows and views only.
 #include "Check.h"
+#include "Messages.h"
 
 #include "BuiltinInstruments.h"
 #include "OwnProcessor.h"
@@ -81,7 +82,7 @@ TEST ("patches: a Kontakt .nki is dropped on Kontakt's own view, not Kalibre's, 
         window.addToDesktop (ComponentPeer::windowIsTemporary | ComponentPeer::windowIgnoresKeyPresses);
         window.setTopLeftPosition (-30000, -30000);
         window.setVisible (true);
-        MessageManager::getInstance()->runDispatchLoopUntil (50);
+        kf::messages::runDispatchLoopUntil (50);
 
         kf::String said;
         CHECK (kontakt::dropFile (*editor, nki, { 0.75f, 0.5f }, said));

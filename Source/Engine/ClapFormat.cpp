@@ -1,3 +1,4 @@
+#include <cstdio>
 #include "Weak.h"
 #include "MidiMessage.h"
 #include "BuiltFor.h"   // KF_MAC, KF_WINDOWS, KF_LINUX (0199 layer 7)
@@ -727,7 +728,9 @@ public:
     {
         static const clap_host_log_t log { [] (const clap_host_t*, clap_log_severity, const char* msg)
         {
-            DBG ("CLAP: " << msg);
+           #if ! defined (NDEBUG)
+            std::fprintf (stderr, "CLAP: %s\n", msg);   // as JUCE's DBG: debug builds only
+           #endif
             kf::ignoreUnused (msg);
         } };
         static const clap_host_thread_check_t threadCheck {

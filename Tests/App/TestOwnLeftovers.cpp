@@ -4,6 +4,7 @@
 // from another thread, JUCE's intervals; change messages folded into one; an update
 // handled now or cancelled), and Kalibre's own classes on them, none on JUCE's.
 #include "Check.h"
+#include "Clock.h"
 #include "OwnTypesJuce.h"
 #include "BuiltFor.h"   // KF_MAC, KF_WINDOWS, KF_LINUX (0199 layer 7)
 #include "Folders.h"
@@ -54,8 +55,8 @@
 
 namespace
 {
-double nowMs() { return juce::Time::getMillisecondCounterHiRes(); }
-void pump (int ms) { juce::MessageManager::getInstance()->runDispatchLoopUntil (ms); }
+double nowMs() { return kf::time::msCounterHiRes(); }
+void pump (int ms) { kf::messages::runDispatchLoopUntil (ms); }
 
 // A timer of either kind that notes its calls.
 template <typename Base>
@@ -68,7 +69,7 @@ struct Noted final : public Base
     void timerCallback() override
     {
         calls.push_back (nowMs());
-        onMessageThread = onMessageThread && juce::MessageManager::existsAndIsCurrentThread() && kf::messages::isThisTheMessageThread();
+        onMessageThread = onMessageThread && kf::messages::isThisTheMessageThread();
         if (onCall) onCall();
     }
 };
@@ -370,7 +371,7 @@ struct Updated final : public Base
     void handleAsyncUpdate() override
     {
         log->push_back ("update");
-        onMessageThread = onMessageThread && juce::MessageManager::existsAndIsCurrentThread();
+        onMessageThread = onMessageThread && kf::messages::isThisTheMessageThread();
         if (auto d = std::exchange (during, nullptr)) d();
     }
 };

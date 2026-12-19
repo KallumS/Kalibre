@@ -35,7 +35,6 @@ extern "C" double (*kalibre_get_host_placement) (void* fx, double* chain, double
 
 namespace kal
 {
-using namespace juce;
 
 const std::vector<JsfxSpec>& jsfxDevices()
 {
@@ -614,7 +613,7 @@ private:
 
     void update()
     {
-        fold.setButtonText (open ? "Hide Sliders" : "Show Sliders (" + String (rows.size()) + ")");
+        fold.setButtonText (open ? "Hide Sliders" : "Show Sliders (" + kf::String (rows.size()) + ")");
         viewport.setVisible (open);
         resized();
     }

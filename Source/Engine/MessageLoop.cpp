@@ -36,6 +36,14 @@ struct JuceLoop final : public kf::messages::Loop
     {
         return std::make_unique<Prepared> (std::move (f));
     }
+   #if KF_LINUX || KF_BSD
+    bool watch (int descriptor, std::function<void (int)> ready) override
+    {
+        juce::LinuxEventLoop::registerFdCallback (descriptor, std::move (ready));
+        return true;
+    }
+    void unwatch (int descriptor) override { juce::LinuxEventLoop::unregisterFdCallback (descriptor); }
+   #endif
 };
 } // namespace
 
@@ -45,8 +53,4 @@ void useJuceMessageLoop()
     kf::messages::setLoop (loop);
 }
 
-#if KF_LINUX || KF_BSD
-void watchFile (int descriptor, std::function<void (int)> ready) { juce::LinuxEventLoop::registerFdCallback (descriptor, std::move (ready)); }
-void unwatchFile (int descriptor) { juce::LinuxEventLoop::unregisterFdCallback (descriptor); }
-#endif
 } // namespace kal

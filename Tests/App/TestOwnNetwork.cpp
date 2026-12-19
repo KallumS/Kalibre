@@ -7,6 +7,7 @@
 // codes as JUCE's ChildProcess; system libraries opened as JUCE's DynamicLibrary; addresses
 // read, escaped and unescaped as JUCE's URL; JSON read as JUCE's var reads it.
 #include "Check.h"
+#include "Messages.h"
 #include "BuiltFor.h"   // KF_MAC, KF_WINDOWS, KF_LINUX (0199 layer 7)
 #include "Json.h"
 #include "Osc.h"
@@ -490,7 +491,7 @@ TEST ("stage 6 (0199, layer 6): kf's OSC sender and receiver talk to JUCE's on t
         else { auto m = randomMessage (g); sent.push_back (describe (m.second)); CHECK (kfSender.send (m.second)); }
         std::this_thread::sleep_for (std::chrono::milliseconds (2));
     }
-    for (int i = 0; i < 200 && heard.said.size() < sent.size(); ++i) juce::MessageManager::getInstance()->runDispatchLoopUntil (10);
+    for (int i = 0; i < 200 && heard.said.size() < sent.size(); ++i) kf::messages::runDispatchLoopUntil (10);
     same (heard.said == sent, "JUCE hearing kf's sender", std::to_string (heard.said.size()));
     juceReceiver.disconnect();
 
@@ -501,7 +502,7 @@ TEST ("stage 6 (0199, layer 6): kf's OSC sender and receiver talk to JUCE's on t
     std::vector<std::string> addressed;
     kfReceiver.onMessageNow = [&] (const kf::osc::Message& m) { const std::lock_guard<std::mutex> l (nowLock); now.push_back (describe (m)); };
     kfReceiver.onBundleNow = [&] (const kf::osc::Bundle& b) { const std::lock_guard<std::mutex> l (nowLock); now.push_back (describe (b)); };
-    kfReceiver.onMessage = [&] (const kf::osc::Message& m) { CHECK (juce::MessageManager::getInstance()->isThisTheMessageThread()); later.push_back (describe (m)); };
+    kfReceiver.onMessage = [&] (const kf::osc::Message& m) { CHECK (kf::messages::isThisTheMessageThread()); later.push_back (describe (m)); };
     kfReceiver.onBundle = [&] (const kf::osc::Bundle& b) { later.push_back (describe (b)); };
     kfReceiver.addListener ("/kalibre/play", [&] (const kf::osc::Message& m) { addressed.push_back (describe (m)); });
     kf::DatagramSocket kfIn (false);
@@ -520,7 +521,7 @@ TEST ("stage 6 (0199, layer 6): kf's OSC sender and receiver talk to JUCE's on t
     CHECK (juceSender.send (juce::OSCMessage ("/kalibre/stop", 1.0f)));
     sent.push_back (describe (kf::osc::Message ("/kalibre/p*", 1.0f)));
     sent.push_back (describe (kf::osc::Message ("/kalibre/stop", 1.0f)));
-    for (int i = 0; i < 200 && later.size() < sent.size(); ++i) juce::MessageManager::getInstance()->runDispatchLoopUntil (10);
+    for (int i = 0; i < 200 && later.size() < sent.size(); ++i) kf::messages::runDispatchLoopUntil (10);
     {
         const std::lock_guard<std::mutex> l (nowLock);
         same (now == sent, "kf's receiver at once", std::to_string (now.size()));

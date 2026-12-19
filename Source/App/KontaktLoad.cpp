@@ -6,7 +6,6 @@
 #include "Editors.h"
 #include "SettingsWindow.h"
 
-using namespace juce;
 
 namespace kal::kontakt
 {
@@ -277,7 +276,7 @@ void Loader::finish (const kf::String& message, bool warning)
     c.say (message, warning);
     c.sendChangeMessage();
     // Let go of this loader once its own call has returned.
-    MessageManager::callAsync ([] { running = nullptr; });
+    kf::messages::post ([] { running = nullptr; });
 }
 } // namespace
 

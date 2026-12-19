@@ -8,6 +8,7 @@
 // programs, the window's size, the state) and the sound and MIDI it makes,
 // sample for sample. The hosting tests then use the copy.
 #include "Check.h"
+#include "Messages.h"
 #include "BuiltFor.h"   // KF_MAC, KF_WINDOWS, KF_LINUX (0199 layer 7)
 
 #include <pluginterfaces/base/funknown.h>
@@ -364,11 +365,11 @@ void settle (int ms)
                 if ((fds[i].revents & POLLIN) != 0)
                     for (auto& w : std::vector (watched))
                         if (w.second == fds[i].fd) { w.first->onFDIsSet (w.second); break; }
-        juce::MessageManager::getInstance()->runDispatchLoopUntil (1);
+        kf::messages::runDispatchLoopUntil (1);
     }
     while (std::chrono::steady_clock::now() < until);
    #else
-    juce::MessageManager::getInstance()->runDispatchLoopUntil (ms);
+    kf::messages::runDispatchLoopUntil (ms);
    #endif
 }
 

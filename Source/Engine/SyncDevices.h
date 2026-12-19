@@ -22,7 +22,6 @@
 #include "Sync.h"
 #include "TempoMap.h"
 
-#include <juce_audio_devices/juce_audio_devices.h>
 
 #include <functional>
 #include <atomic>

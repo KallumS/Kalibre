@@ -5,6 +5,8 @@
 // JACK a server of its own with the dummy driver (jackd, from the jackd2
 // package; without it the JACK tests say so and stop). Nothing is heard.
 #include "Check.h"
+#include "Threads.h"
+#include "Messages.h"
 #include "BuiltFor.h"   // KF_MAC, KF_WINDOWS, KF_LINUX (0199 layer 7)
 #include "OwnAudioDevice.h"
 #include "OwnDeviceAsJuce.h"
@@ -53,7 +55,7 @@ struct Counter final : public AudioIODeviceCallback
 
 bool turnUntil (std::function<bool()> done, int ms = 5000)
 {
-    for (int t = 0; t < ms && ! done(); t += 10) MessageManager::getInstance()->runDispatchLoopUntil (10);
+    for (int t = 0; t < ms && ! done(); t += 10) kf::messages::runDispatchLoopUntil (10);
     return done();
 }
 
@@ -166,7 +168,7 @@ TEST ("devices (0193, layer 6): Kalibre's own ALSA plays an output and an input 
         if (error.isNotEmpty()) return;
         Counter counter;
         d->start (&counter);
-        Thread::sleep (300);
+        kf::Thread::sleep (300);
         d->stop();
         latencyIn[k] = d->getInputLatencyInSamples(); latencyOut[k] = d->getOutputLatencyInSamples(); bits[k] = d->getCurrentBitDepth();
         activeIn[k] = d->getActiveInputChannels(); activeOut[k] = d->getActiveOutputChannels();
@@ -211,7 +213,7 @@ TEST ("devices (0193, layer 6): with KALIBRE_OWN_DEVICES on Linux, the device ma
     CHECK_EQ (dm.getCurrentAudioDevice()->getTypeName(), String (owndevices::alsaTypeName));
     Counter counter;
     dm.addAudioCallback (&counter);
-    Thread::sleep (300);
+    kf::Thread::sleep (300);
     dm.removeAudioCallback (&counter);
     std::printf ("  %s: %d blocks\n", dm.getCurrentAudioDevice()->getName().toRawUTF8(), counter.blocks.load());
     CHECK (counter.blocks.load() > 5);
@@ -247,7 +249,7 @@ struct JackTestServer
         {
             const auto l = kf::jack::list();
             running = std::find (l.outputs.begin(), l.outputs.end(), "system") != l.outputs.end();
-            if (! running) Thread::sleep (50);
+            if (! running) kf::Thread::sleep (50);
         }
         if (! running) std::printf ("  jackd didn't start\n");
     }
@@ -306,7 +308,7 @@ TEST ("devices (0193, layer 6): Kalibre's own JACK plays in JACK's own callback:
         if (error.isNotEmpty()) return;
         Counter counter;
         d->start (&counter);
-        Thread::sleep (1000);
+        kf::Thread::sleep (1000);
         d->stop();
         latencyIn[k] = d->getInputLatencyInSamples(); latencyOut[k] = d->getOutputLatencyInSamples();
         activeIn[k] = d->getActiveInputChannels(); activeOut[k] = d->getActiveOutputChannels();
@@ -345,7 +347,7 @@ TEST ("devices (0193, layer 6): when the JACK server stops while Kalibre's own p
     CHECK (d->open ({}, two, 48000, 256).isEmpty());
     Counter counter;
     d->start (&counter);
-    Thread::sleep (300);
+    kf::Thread::sleep (300);
     CHECK (counter.blocks.load() > 0);
     server.stop();
     CHECK (turnUntil ([&] { return counter.stops.load() > 0; }));

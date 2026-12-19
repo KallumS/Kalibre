@@ -20,7 +20,6 @@
 #include "Draw.h"
 #include "Ui.h"
 
-#include <juce_gui_basics/juce_gui_basics.h>
 
 struct ImGuiContext;
 struct ImDrawData;

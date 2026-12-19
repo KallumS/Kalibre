@@ -24,9 +24,6 @@
 #include "Model.h"
 #include "Files.h"
 
-#include <juce_gui_basics/juce_gui_basics.h>
-#include <juce_gui_basics/juce_gui_basics.h>
-#include <juce_audio_formats/juce_audio_formats.h>
 
 namespace kal { class PluginWindow; }
 

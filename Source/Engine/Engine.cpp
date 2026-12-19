@@ -94,7 +94,6 @@ struct TrackLookup
     }
 };
 } // namespace
-using namespace juce;
 using IOProc = GraphEnd;
 
 Engine::Engine (PluginManager& pm) : pluginManager (pm)
@@ -178,7 +177,7 @@ void Engine::changeListenerCallback (kf::ChangeBroadcaster*)
         const auto file = kf::folders::support().getChildFile ("Audio.xml");
         const auto now = state->toString().toStdString();
         if (! file.existsAsFile() || file.loadFileAsString().toStdString() != now)
-            file.replaceWithText (juce::String::fromUTF8 (now.c_str()));
+            file.replaceWithText (kf::String::fromUTF8 (now.c_str()));
     }
 }
 
@@ -271,7 +270,7 @@ void Engine::audioDeviceIOCallback (const float* const* ins, int numIns, float* 
         info.barStartPpq = (double) map->barStart (bar) / PPQ;
         info.barCount = bar;
         info.seconds = p;
-        info.samples = (int64) (p * rate);
+        info.samples = (std::int64_t) (p * rate);
         info.playing = c.playing;
         info.recording = c.recording && c.playing;
         info.looping = loopOn.load();
@@ -453,7 +452,7 @@ void Engine::audition (Id track, int pitch, int velocity, double seconds)
     // The track's source passes on whatever arrives at the MIDI input node only
     // for the live track, so an audition goes through the collector to the live one,
     // which the window makes the track being edited.
-    collect (kf::midi::Message::noteOn (1, pitch, (uint8) kf::limit (1, 127, velocity)));
+    collect (kf::midi::Message::noteOn (1, pitch, (std::uint8_t) kf::limit (1, 127, velocity)));
     // The note-off comes later: only if this engine is still there then.
     kf::Timer::callAfterDelay ((int) (seconds * 1000), [this, pitch, life = std::weak_ptr<bool> (aliveToken)]
     {
@@ -928,36 +927,36 @@ void Engine::sync (const Project& project, Id live, const kf::File& folder)
     // The wiring, as numbers: rebuilt only when it changes. Each part after a mark of its
     // own (no id or setting is ever one), so no two wirings give the same list. Numbers,
     // not text: with thousands of tracks the text took longer than all the rest (layer 3).
-    std::vector<int64> newShape;
+    std::vector<std::int64_t> newShape;
     newShape.reserve (all.size() * 24 + 16);
-    constexpr int64 mark = std::numeric_limits<int64>::min();
-    struct M { enum : int64 { format = mark, source, trackStart, device, off, split, splitTo, send, trackEnd }; };
+    constexpr std::int64_t mark = std::numeric_limits<std::int64_t>::min();
+    struct M { enum : std::int64_t { format = mark, source, trackStart, device, off, split, splitTo, send, trackEnd }; };
     const int busChannels = surround::channels (project.surround);
     const bool surroundMix = busChannels > 2;
     // Rendering one track (freeze, bounce, decision 0080): only it goes out, straight from its fader.
     const Id only = rendering ? renderOnlyTrack : 0;
-    newShape.insert (newShape.end(), { M::format, busChannels, graph.getTotalNumOutputChannels(), cue ? 1 : 0, (int64) only });
+    newShape.insert (newShape.end(), { M::format, busChannels, graph.getTotalNumOutputChannels(), cue ? 1 : 0, (std::int64_t) only });
     for (auto* t : all)
     {
         if (t->sourceDevice != 0)
             if (auto it = deviceNodes.find (t->sourceDevice); it != deviceNodes.end() && it->second)
-                newShape.insert (newShape.end(), { M::source, (int64) t->sourceDevice, t->sourcePair, (int64) it->second->nodeID.uid });
-        newShape.insert (newShape.end(), { M::trackStart, (int64) t->id, (int) t->kind, (int64) lookup.outputOf (t->id), t->id == live ? 1 : 0,
+                newShape.insert (newShape.end(), { M::source, (std::int64_t) t->sourceDevice, t->sourcePair, (std::int64_t) it->second->nodeID.uid });
+        newShape.insert (newShape.end(), { M::trackStart, (std::int64_t) t->id, (int) t->kind, (std::int64_t) lookup.outputOf (t->id), t->id == live ? 1 : 0,
                                            t->armed ? 1 : 0, t->armed ? (int) t->armFor : 0, (int) t->monitor, t->input.audioChannel });
         // The node's own number too: a device replaced by another under the same id is rewired.
         for (auto& d : t->devices)
             if (d.active && wantedDevices.count (d.id))
-                newShape.insert (newShape.end(), { M::device, (int64) d.id, (int64) deviceNodes[d.id]->nodeID.uid, (int) d.role, d.bypassed ? 1 : 0, (int64) d.sidechainFrom });
+                newShape.insert (newShape.end(), { M::device, (std::int64_t) d.id, (std::int64_t) deviceNodes[d.id]->nodeID.uid, (int) d.role, d.bypassed ? 1 : 0, (std::int64_t) d.sidechainFrom });
         for (auto& d : t->devices)
-            if (! d.active && d.role == DeviceRole::AudioFx && d.offLatency > 0) newShape.insert (newShape.end(), { M::off, (int64) d.id, heldSamples (d) });
+            if (! d.active && d.role == DeviceRole::AudioFx && d.offLatency > 0) newShape.insert (newShape.end(), { M::off, (std::int64_t) d.id, heldSamples (d) });
         // The Note Splitter's outputs (decision 0083).
         for (auto& d : t->devices)
             if (! d.midiTo.empty() && d.active && wantedDevices.count (d.id))
             {
-                newShape.insert (newShape.end(), { M::split, (int64) d.id });
-                for (auto to : d.midiTo) newShape.insert (newShape.end(), { M::splitTo, (int64) to });
+                newShape.insert (newShape.end(), { M::split, (std::int64_t) d.id });
+                for (auto to : d.midiTo) newShape.insert (newShape.end(), { M::splitTo, (std::int64_t) to });
             }
-        for (auto& s : t->sends) newShape.insert (newShape.end(), { M::send, (int64) s.target, s.preFader ? 1 : 0 });
+        for (auto& s : t->sends) newShape.insert (newShape.end(), { M::send, (std::int64_t) s.target, s.preFader ? 1 : 0 });
         newShape.push_back (M::trackEnd);
     }
     const bool rewired = newShape != shape;

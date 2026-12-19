@@ -9,7 +9,6 @@
 
 namespace kal
 {
-using namespace juce;
 
 MetersView::MetersView (Controller& ctrl) : c (ctrl)
 {

@@ -11,7 +11,6 @@
 
 namespace kal
 {
-using namespace juce;
 
 ArticulationManagerView::ArticulationManagerView (Controller& ctrl) : c (ctrl)
 {
@@ -112,7 +111,7 @@ void ArticulationManagerView::importFolders (const std::vector<kf::File>& folder
         kf::Thread::launch ([this, alive = alive, folders]
         {
             auto read = std::make_shared<Controller::ReadMaps> (Controller::readArticulationFiles (folders));
-            MessageManager::callAsync ([this, alive, read]
+            kf::messages::post ([this, alive, read]
             {
                 if (! *alive) return;
                 c.addToArticulationLibrary (*read);

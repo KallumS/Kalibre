@@ -1,6 +1,7 @@
 // The toolbox (decision 0092): Control-right-click opens it over the arrangement
 // and the piano roll; each tool, driven with the mouse, is one undo step.
 #include "Check.h"
+#include "Messages.h"
 #include "JuceLook.h"
 #include "UiJuce.h"
 #include "Arrange.h"
@@ -75,7 +76,7 @@ struct ArrangeView
         view->timeline.startTick = 0;
         view->timeline.pixelsPerTick = 100.0 / PPQ;   // a beat is 100 points
         c.refresh();
-        MessageManager::getInstance()->runDispatchLoopUntil (20);
+        kf::messages::runDispatchLoopUntil (20);
     }
     // The middle of a track's lane (the tracks are 64 points tall, first to last).
     Point<int> at (Tick t, int track) const
@@ -109,10 +110,10 @@ TEST ("tools: Control-right-click opens the toolbox over the arrangement; a clic
     click.position = click.downPosition = { (float) p.x, (float) p.y };
     click.mods = kf::ui::Modifiers (kf::ui::Modifiers::leftButton);
     box->mouseUp (click);
-    MessageManager::getInstance()->runDispatchLoopUntil (50);
+    kf::messages::runDispatchLoopUntil (50);
     CHECK (s.c.arrangeTool.tool == Tool::Split);
     // JUCE lets a modal window go a moment after it's dismissed: waited for (the toolbox flake, 13 December).
-    for (int ms = 0; openToolBox() != nullptr && ms < 2000; ms += 10) MessageManager::getInstance()->runDispatchLoopUntil (10);
+    for (int ms = 0; openToolBox() != nullptr && ms < 2000; ms += 10) kf::messages::runDispatchLoopUntil (10);
     CHECK (openToolBox() == nullptr);
     CHECK (s.c.message.contains ("Split"));
     // The piano roll keeps its own tool.
@@ -138,7 +139,7 @@ TEST ("tools (0197, layer 2): the toolbox is Kalibre's own view: the piano roll'
     CHECK_EQ (box->hovered, -1);
     // Esc: gone, the tool unchanged.
     CHECK (box->keyPressed (kf::ui::Key (kf::ui::Key::escape)));
-    for (int ms = 0; openToolBox() != nullptr && ms < 2000; ms += 10) MessageManager::getInstance()->runDispatchLoopUntil (10);
+    for (int ms = 0; openToolBox() != nullptr && ms < 2000; ms += 10) kf::messages::runDispatchLoopUntil (10);
     CHECK (openToolBox() == nullptr);
     CHECK (s.c.rollTool.tool == Tool::Select);
 }
@@ -444,7 +445,7 @@ TEST ("tools: the Run tool draws a run along the scale; its ends and its line dr
     auto* asked = Component::getCurrentlyModalComponent();
     CHECK (asked != nullptr);
     if (asked) asked->exitModalState (0);
-    MessageManager::getInstance()->runDispatchLoopUntil (20);
+    kf::messages::runDispatchLoopUntil (20);
     CHECK_EQ (runs().size(), size_t (2));
 }
 
@@ -653,7 +654,7 @@ TEST ("tools (0197, layer 7): the toolbox opens in a pop-up window of Kalibre's 
         MainWindow window (c, false);
         auto* main = window.ownWindow();
         if (main == nullptr) { CHECK (false); window.setVisible (false); return; }   // always Kalibre's own (JUCE's windows gone, 0199 layer 7)
-        MessageManager::getInstance()->runDispatchLoopUntil (100);
+        kf::messages::runDispatchLoopUntil (100);
         const auto area = uikf::screenArea (window.view());
         CHECK (area.has_value());
         if (! area) { window.setVisible (false); return; }
@@ -675,14 +676,14 @@ TEST ("tools (0197, layer 7): the toolbox opens in a pop-up window of Kalibre's 
         // A key in the main window is the box's: Esc closes it, the tool unchanged.
         const auto tool = c.arrangeTool.tool;
         CHECK (main->key (kf::ui::Key (kf::ui::Key::escape)));
-        for (int ms = 0; ToolBox::open() != nullptr && ms < 2000; ms += 10) MessageManager::getInstance()->runDispatchLoopUntil (10);
+        for (int ms = 0; ToolBox::open() != nullptr && ms < 2000; ms += 10) kf::messages::runDispatchLoopUntil (10);
         CHECK (ToolBox::open() == nullptr);
         CHECK (kf::ui::Window::popup() == nullptr);
         CHECK (c.arrangeTool.tool == tool);
         // Open again: a click on the shut browser's bar closes it, and isn't the window's (the browser stays shut).
         auto& view = window.view();
         view.hideBrowser();
-        MessageManager::getInstance()->runDispatchLoopUntil (50);
+        kf::messages::runDispatchLoopUntil (50);
         CHECK (! view.browserShown);
         const auto bar = view.browserHandle().getCentre();
         const kf::draw::Point at { (float) bar.x, (float) bar.y };
@@ -690,7 +691,7 @@ TEST ("tools (0197, layer 7): the toolbox opens in a pop-up window of Kalibre's 
         CHECK (ToolBox::open() != nullptr);
         main->mouseDown (at, kf::ui::Modifiers (kf::ui::Modifiers::leftButton), 1.0);
         main->mouseUp (at, {}, 1.1);
-        for (int ms = 0; ToolBox::open() != nullptr && ms < 2000; ms += 10) MessageManager::getInstance()->runDispatchLoopUntil (10);
+        for (int ms = 0; ToolBox::open() != nullptr && ms < 2000; ms += 10) kf::messages::runDispatchLoopUntil (10);
         CHECK (ToolBox::open() == nullptr);
         CHECK (! view.browserShown);
         // Closed: the same click opens the browser, as ever.

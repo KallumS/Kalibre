@@ -32,7 +32,6 @@
 #include "Patches.h"
 #include "Model.h"
 
-#include <juce_core/juce_core.h>
 
 #include <optional>
 

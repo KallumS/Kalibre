@@ -10,7 +10,7 @@
 #include "Maths.h"
 #include "TreeView.h"
 
-#include <juce_gui_basics/juce_gui_basics.h>
+#include "Theme.h"
 
 #include <atomic>
 #include <cmath>
@@ -428,7 +428,8 @@ GenericPanel::~GenericPanel() { remove (pimpl->view); }
 
 void GenericPanel::paint (kf::draw::Canvas& c)
 {
-    c.setColour (kf::draw::Colour (juce::LookAndFeel::getDefaultLookAndFeel().findColour (juce::ResizableWindow::backgroundColourId).getARGB()));
+    // JUCE's took the look's window colour, which Kalibre's look sets to the theme's ground (JuceLook.cpp).
+    c.setColour (theme::ground);
     c.fillAll();
 }
 void GenericPanel::resized() { pimpl->view.setBounds (localBounds()); }

@@ -25,12 +25,11 @@
 
 namespace kal::networkmidi
 {
-using namespace juce;
 
 namespace detail
 {
 // Announced on the network as an AppleMIDI session (_apple-midi._udp), where the system can.
-bool announce (const String& name, int port);
+bool announce (const kf::String& name, int port);
 void withdraw();
 } // namespace detail
 
@@ -66,7 +65,7 @@ public:
         fifo.reset();
         on = true;
         startThread (Priority::high);
-        detail::announce (toJuce (name), controlPort);
+        detail::announce (name, controlPort);
         return true;
     }
 
@@ -250,9 +249,9 @@ bool setEnabledOn (bool on, int firstPort)
 }
 
 bool setEnabled (bool on) { return setEnabledOn (on, 0); }
-juce::String sessionName() { return session().on ? toJuce (session().name) : String(); }
+kf::String sessionName() { return session().on ? kf::String (session().name) : kf::String(); }
 bool ownPort() { return session().on.load(); }
-juce::String portName() { return "Network Session (Kalibre)"; }
+kf::String portName() { return "Network Session (Kalibre)"; }
 int peers() { return session().peerCount.load(); }
 int port() { return session().on ? session().controlPort : 0; }
 
@@ -269,7 +268,7 @@ void sendAt (const kf::midi::Message& m, double whenMs) { session().push (m, whe
 // Linux: no system service to announce it with; other computers connect by its address.
 namespace detail
 {
-bool announce (const String&, int) { return false; }
+bool announce (const kf::String&, int) { return false; }
 void withdraw() {}
 } // namespace detail
 #endif

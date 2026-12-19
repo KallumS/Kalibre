@@ -77,4 +77,32 @@ private:
     int size;
 };
 
+// JUCE's LagrangeInterpolator (GenericInterpolator with its Lagrange traits), ported
+// (0199 layer 7, piece 6, step 11): a stream of floats resampled through a fourth-order
+// Lagrange curve, `speedRatio` input samples to each output one, the same arithmetic in
+// the same order as JUCE's so its samples are JUCE's to the bit. Stateful: one per
+// channel, reset() where the stream breaks. Each process returns the input samples used.
+// With `available` and `wrapAround`, past the end it wraps back that many samples, or
+// (wrapAround 0) reads zeros. No allocation, no lock: fine on the audio thread.
+class LagrangeInterpolator
+{
+public:
+    LagrangeInterpolator() noexcept { reset(); }
+    static constexpr float getBaseLatency() noexcept { return 2.0f; }
+    void reset() noexcept;
+    int process (double speedRatio, const float* in, float* out, int numOut) noexcept;
+    int process (double speedRatio, const float* in, float* out, int numOut, int available, int wrapAround) noexcept;
+    int processAdding (double speedRatio, const float* in, float* out, int numOut, float gain) noexcept;
+    int processAdding (double speedRatio, const float* in, float* out, int numOut, int available, int wrapAround, float gain) noexcept;
+
+private:
+    static constexpr int memorySize = 5;
+    template <typename Combine, typename Push> void run (double speedRatio, float* out, int numOut, Combine, Push);
+    template <typename Combine> int runFrom (double speedRatio, const float* in, float* out, int numOut, int available, int wrap, Combine);
+    void push (float v) noexcept { last[indexBuffer] = v; if (++indexBuffer == memorySize) indexBuffer = 0; }
+    float last[memorySize];
+    double subSamplePos = 1.0;
+    int indexBuffer = 0;
+};
+
 } // namespace kf::dsp

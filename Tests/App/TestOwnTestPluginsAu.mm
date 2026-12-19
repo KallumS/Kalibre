@@ -12,6 +12,7 @@
 // parameters, latency, bypass, presets, what it told the host) and its state
 // given to a fresh one.
 #include "Check.h"
+#include "Messages.h"
 #include "BuiltFor.h"
 
 #if KF_MAC && defined (KALIBRE_JUCE_MADE_TEST_AU) && defined (KALIBRE_TEST_AU)
@@ -66,7 +67,7 @@ std::string fourCC (UInt32 v)
     return s;
 }
 
-void settle (int ms) { juce::MessageManager::getInstance()->runDispatchLoopUntil (ms); }
+void settle (int ms) { kf::messages::runDispatchLoopUntil (ms); }
 
 // A property list written out, its dictionaries' keys in order; the code it was registered under as "subtype".
 std::string describe (CFTypeRef v, OSType subtype)

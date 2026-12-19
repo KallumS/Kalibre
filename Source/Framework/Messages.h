@@ -59,6 +59,11 @@ namespace messages
         virtual void runDispatchLoopUntil (int milliseconds) = 0;
         // The message to post for an async update; nullptr: each post a function.
         virtual std::unique_ptr<Prepared> prepare (std::function<void()>) { return nullptr; }
+        // A file (a socket) read on the message thread when it has something
+        // (Linux's, as JUCE's LinuxEventLoop::registerFdCallback); false where
+        // the loop can't.
+        virtual bool watch (int /*descriptor*/, std::function<void (int)>) { return false; }
+        virtual void unwatch (int /*descriptor*/) {}
     };
 
     // The loop to use; nullptr: kf's own.
@@ -69,6 +74,11 @@ namespace messages
     // False if there's no loop to take it (shutting down).
     bool post (std::function<void()>);
     bool isThisTheMessageThread();
+
+    // ready is called on the message thread whenever the file has something to
+    // read, until unwatched (the app's loop's; false with kf's own or none).
+    bool watchFile (int descriptor, std::function<void (int)> ready);
+    void unwatchFile (int descriptor);
 
     // kf's own loop, where the app gave none: the calling thread becomes the
     // message thread and runs messages for this long.

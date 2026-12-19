@@ -28,6 +28,24 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
   this song) and the rack's Random (devices added to the track's) had
   acted as a plain click since Kalibre's own windows came in, because the
   app asked JUCE, which knew nothing of them (0199 layer 7, piece 6, step 11).
+- Kalibre starts, runs and quits as a program of its own on each system
+  (0199 layer 7, piece 7; `kf::app`, docs/framework/app.md): its message
+  loop is the Mac's, Windows' or Linux's own, not JUCE's, and so are Quit
+  from the Dock and the menus, songs opened from the Finder or File
+  Explorer, and one Kalibre at a time (its lock now in Kalibre's own
+  folder). The plug-in scanner's and a plug-in apart's helpers run on it
+  too. Nothing should look different; it's in "To try on the Mac".
+- Samples at another rate are brought to the project's by Kalibre's own
+  resampler (`kf::dsp::LagrangeInterpolator`, 0199 layer 7, piece 6, step
+  11): the Drum Machine's and the Clip Launcher's samples, Warp, a sound
+  previewed in the browser and MP3s written at another rate. Proved the
+  same as JUCE's to the last bit, so nothing sounds different.
+- No more `using namespace juce` in 77 of the app's and engine's files:
+  their sizes, waits, checks and messages are Kalibre's own (0199 layer 7,
+  piece 6, step 11; nothing to notice). On Windows, the network MIDI
+  session's announced name and Linux's network MIDI port name are
+  Kalibre's own text, and so is Windows' and Linux's Kontakt drop: neither
+  would have built since the changes above (found before CI).
 - MIDI from keyboards, the network session and control surfaces reaches
   the engine as Kalibre's own MIDI messages, not JUCE's (0199 layer 7,
   piece 6, step 11; nothing to notice).

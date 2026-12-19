@@ -1,5 +1,6 @@
 // The window's and the engine's tests: JUCE is up, no audio device is needed.
 #include "Check.h"
+#include "Clock.h"
 #include "Editors.h"
 #include "BuiltFor.h"   // KF_MAC, KF_WINDOWS, KF_LINUX (0199 layer 7)
 
@@ -33,7 +34,7 @@ int main (int argc, char** argv)
                                      || std::strcmp (argv[1], kal::PluginApart::helperFlag) == 0
                                      || std::strcmp (argv[1], "--kalibre-crash") == 0);
     const auto scratch = juce::File::getSpecialLocation (juce::File::tempDirectory)
-                             .getChildFile ("kalibre-app-tests-" + juce::String (juce::Time::currentTimeMillis()));
+                             .getChildFile ("kalibre-app-tests-" + juce::String (kf::time::nowMs()));
     if (! helper && kf::folders::movedTo() == juce::File()) kf::folders::useInstead (scratch);
     // The plug-in scanner runs this program again as its helper (decision 0047).
     installTestFormats();

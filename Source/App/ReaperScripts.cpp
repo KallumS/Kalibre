@@ -11,7 +11,6 @@
 #include <lualib.h>
 #include <lauxlib.h>
 
-using namespace juce;
 
 namespace kal
 {

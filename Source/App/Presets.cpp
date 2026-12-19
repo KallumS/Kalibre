@@ -23,7 +23,6 @@
 
 namespace kal
 {
-using namespace juce;
 
 static kf::String safeName (const std::string& s)
 {
@@ -196,9 +195,9 @@ int Controller::randomSettings (Id deviceId, unsigned seed)
         return 0;
     }
     const Project before = project;
-    kf::Random rng (seed != 0 ? (int64) seed : kf::time::nowMs());
+    kf::Random rng (seed != 0 ? (std::int64_t) seed : kf::time::nowMs());
     int changed = 0, kept = 0;
-    const ScopedValueSetter<bool> quiet (settingByChance, true);   // not touches: no automation written, nothing "last touched"
+    const kf::ScopedValueSetter<bool> quiet (settingByChance, true);   // not touches: no automation written, nothing "last touched"
     const auto controls = PluginManager::controlsOf (*inst);
     const auto& params = inst->getParameters();
     for (int i = 0; i < (int) params.size() && i < (int) controls.size(); ++i)

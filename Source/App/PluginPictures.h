@@ -29,8 +29,6 @@
 #include "Files.h"
 #include "Image.h"   // kf::draw::Image: the pictures are Kalibre's own (0199 layer 7, piece 6, step 7)
 
-#include <juce_gui_basics/juce_gui_basics.h>
-
 #include <functional>
 #include <map>
 #include <memory>
@@ -65,11 +63,7 @@ kf::ChangeBroadcaster& changes();
 void letGo();
 size_t held();   // how many are in memory (tests)
 
-// What's on the screen where `c` is: a plug-in's window and every native view
-// in it. Falls back to Kalibre drawing `c` itself when the screen can't be read.
-kf::draw::Image grab (juce::Component& c);
-// The system's own reading of the screen: a null Image when it can't.
-kf::draw::Image grabNative (juce::Component& c);
+// (A JUCE component's picture, the tests' and the tools': PluginPicturesJuce.h.)
 // What's on the screen where a view of Kalibre's own is (a device's panel in a
 // window of Kalibre's own), the same way; drawn by Kalibre when it can't be read.
 kf::draw::Image grab (kf::ui::View&);

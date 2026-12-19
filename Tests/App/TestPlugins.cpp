@@ -3,6 +3,9 @@
 // The helper here is this test program, run again with --kalibre-scan; it
 // knows a "Fake" format whose plug-ins open, crash, hang or hold nothing.
 #include "Check.h"
+#include "Threads.h"
+#include "Clock.h"
+#include "Messages.h"
 #include "MadeDevice.h"
 #include "BuiltFor.h"   // KF_MAC, KF_WINDOWS, KF_LINUX (0199 layer 7)
 #include "OwnProcessor.h"
@@ -57,7 +60,7 @@ struct FakeInstance : public kf::plugins::Plugin
 {
     ~FakeInstance() override
     {
-        if (desc.name == "Painter") { painterGone = juce::Time::getMillisecondCounter(); painterGoneIn = messageNumber; }
+        if (desc.name == "Painter") { painterGone = kf::time::msCounter(); painterGoneIn = messageNumber; }
     }
     FakeInstance (PluginDescription d, int outs) : desc (std::move (d)), outputs (outs)
     {
@@ -88,7 +91,7 @@ struct FakeInstance : public kf::plugins::Plugin
     struct PainterEditor : public DevicePanel
     {
         explicit PainterEditor (DeviceInstance& p) : DevicePanel (p) { setSize (320, 200); }
-        ~PainterEditor() override { painterWindowGone = juce::Time::getMillisecondCounter(); painterWindowGoneIn = messageNumber; }
+        ~PainterEditor() override { painterWindowGone = kf::time::msCounter(); painterWindowGoneIn = messageNumber; }
         void paint (kf::draw::Canvas& g) override   // a view of Kalibre's own (an API move)
         {
             g.setColour (kf::draw::Colour (0xff2a7fd4));
@@ -118,7 +121,7 @@ struct FakeFormat : public PluginFormat
         const auto id = toJuce (file);
         std::vector<kf::plugins::Description> out;
         if (id == "fake:crash") std::abort();
-        if (id == "fake:hang") for (;;) Thread::sleep (1000);
+        if (id == "fake:hang") for (;;) kf::Thread::sleep (1000);
         if (id.startsWith ("fake:ok:"))
         {
             PluginDescription d;
@@ -160,9 +163,9 @@ String waitFor (PluginManager& pm, std::function<void (PluginManager::Progress)>
     bool finished = false;
     String summary;
     begin ([&] (float p, const kf::String& what) { if (p >= 1.0f) { finished = true; summary = toJuce (what); } });
-    const auto until = Time::getMillisecondCounter() + 60000;
-    while (! finished && Time::getMillisecondCounter() < until)
-        MessageManager::getInstance()->runDispatchLoopUntil (20);
+    const auto until = kf::time::msCounter() + 60000;
+    while (! finished && kf::time::msCounter() < until)
+        kf::messages::runDispatchLoopUntil (20);
     CHECK (finished);
     return summary;
 }
@@ -292,9 +295,9 @@ TEST ("plug-ins: a second scan skips what's known and what's turned off")
     PluginManager pm (folder);
     waitFor (pm, [&] (auto p) { pm.scan (p); });
     CHECK_EQ (fakeTypes (pm), 1);
-    const auto started = Time::getMillisecondCounter();
+    const auto started = kf::time::msCounter();
     const auto summary = waitFor (pm, [&] (auto p) { pm.scan (p); });
-    CHECK (Time::getMillisecondCounter() - started < 1000);    // no helper was run
+    CHECK (kf::time::msCounter() - started < 1000);    // no helper was run
     CHECK (! summary.contains ("Turned off"));
     CHECK_EQ (fakeTypes (pm), 1);
     CHECK_EQ (fakeBlocked (pm), size_t (1));
@@ -539,7 +542,7 @@ TEST ("plug-ins: every list to choose from is in three parts, MIDI Effects, Inst
                 }
                 return nullptr;
             };
-            if (auto* b = find (view)) { b->triggerClick(); MessageManager::getInstance()->runDispatchLoopUntil (20); }
+            if (auto* b = find (view)) { b->triggerClick(); kf::messages::runDispatchLoopUntil (20); }
         };
         click ("MIDI Effects");
         CHECK_EQ (names().joinIntoString (","), String ("Arp,Riffer"));
@@ -617,7 +620,7 @@ TEST ("plug-ins: the Random Settings Report reads every plug-in's controls in th
     bool finished = false;
     std::vector<PluginManager::PluginControls> got;
     pm.readControls ({}, [&] (std::vector<PluginManager::PluginControls> all) { got = std::move (all); finished = true; });
-    for (int i = 0; i < 3000 && ! finished; ++i) MessageManager::getInstance()->runDispatchLoopUntil (20);
+    for (int i = 0; i < 3000 && ! finished; ++i) kf::messages::runDispatchLoopUntil (20);
     CHECK (finished);
     const PluginManager::PluginControls* knobs = nullptr;
     for (auto& pc : got) if (pc.type.name == "Knobs") knobs = &pc;
@@ -650,10 +653,10 @@ TEST ("plug-ins: the Random Settings Report of a big library (300 plug-ins, 1,50
         for (int c = 0; c < 1500; ++c)
             all[p].controls.push_back ({ c % 3 == 0 ? "Osc " + String (c) + " Fine" : "Filter " + String (c) + " Cutoff", c % 7 == 0 ? "Hz" : "" });
     }
-    const auto started = Time::getMillisecondCounter();
+    const auto started = kf::time::msCounter();
     int plugins = 0, controls = 0;
     const auto text = randomReportText (all, &plugins, &controls);
-    const auto took = Time::getMillisecondCounter() - started;
+    const auto took = kf::time::msCounter() - started;
     std::printf ("    %d plug-ins, %d controls, %d characters, in %u ms\n", plugins, controls, text.length(), took);
     CHECK_EQ (plugins, 300);
     CHECK_EQ (controls, 450000);

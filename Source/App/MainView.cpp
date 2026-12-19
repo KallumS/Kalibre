@@ -15,7 +15,6 @@
 
 namespace kal
 {
-using namespace juce;
 
 // Kalibre.settings: Kalibre's own settings file, JUCE's PropertiesFile's to the byte
 // (0199 layer 6), where JUCE's put it (kf::folders::settingsFile; moved for a test or
@@ -569,7 +568,7 @@ void MainView::registerKeys()
     keys.add ("undo", "Undo", K ('z', cmd, 0), [this] { c.undo(); });
     keys.add ("redo", "Redo", K ('z', cmd | shift, 0), [this] { c.redo(); });
     // Linux's Quit, as its programs have it (0139); the Mac's is the system's, Windows' Alt+F4.
-    if (platform::linuxOs) keys.add ("quit", "Quit Kalibre", K ('q', cmd, 0), [] { JUCEApplication::getInstance()->systemRequestedQuit(); });
+    if (platform::linuxOs) keys.add ("quit", "Quit Kalibre", K ('q', cmd, 0), [] { if (askedToQuit) askedToQuit(); });
     if (! platform::macOs) keys.add ("redo2", "Redo (Ctrl+Y)", K ('y', cmd, 0), [this] { c.redo(); });   // Windows' and Linux's own (0129, 0139)
     keys.add ("save", "Save", K ('s', cmd, 0), [this] { saveFile(); });
     keys.add ("saveAs", "Save As", K ('s', cmd | shift, 0), [this] { c.file = kf::File(); saveFile(); });
@@ -613,7 +612,7 @@ void MainView::registerKeys()
     {
         const auto tool = (tools::Tool) i;
         const kf::String name (tools::info (tool).name);
-        keys.add ("tool" + name.removeCharacters (" "), "Tool: " + name, i < 9 ? K ((juce_wchar) ('1' + i)) : K(),
+        keys.add ("tool" + name.removeCharacters (" "), "Tool: " + name, i < 9 ? K ((char32_t) ('1' + i)) : K(),
                   [this, tool] { c.chooseToolEverywhere (tool); });
     }
     keys.file = settings()->getFile().getSiblingFile ("Keys.json");
@@ -714,7 +713,7 @@ void MainView::exportAudioTo (bool stems, double loudnessTarget, bool ringOut, b
         o.loudnessTarget = loudnessTarget;
         c.say ("Exporting" + ui::u8 ("\xe2\x80\xa6"));
         // After the save panel has gone and the message shows, not inside its callback.
-        MessageManager::callAsync ([this, alive = std::weak_ptr<bool> (alive), f, o, stems]
+        kf::messages::post ([this, alive = std::weak_ptr<bool> (alive), f, o, stems]
         {
             if (! alive.expired()) c.exportAudio (f, o, stems);
         });

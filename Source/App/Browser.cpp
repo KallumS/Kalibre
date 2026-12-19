@@ -11,7 +11,6 @@
 
 namespace kal
 {
-using namespace juce;
 
 // The plug-ins under three headings (0125): MIDI Effects, Instruments, Audio
 // Effects. A heading folds its plug-ins away when clicked (0138); a plug-in
@@ -825,7 +824,7 @@ void Browser::readPatches()
     kf::Thread::launch ([this, alive = alive, folders = patches->links.folders]
     {
         auto found = std::make_shared<patchsources::Found> (patchsources::scan (folders));
-        MessageManager::callAsync ([this, alive, found]
+        kf::messages::post ([this, alive, found]
         {
             if (! *alive) return;
             if (found->mapsFolderFound.isNotEmpty())   // Art Conductor's, found: kept as the maps folder

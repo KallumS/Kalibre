@@ -9,6 +9,7 @@
 #include "BuiltFor.h"   // KF_MAC, KF_WINDOWS, KF_LINUX (0199 layer 7)
 
 #include "Maths.h"
+#include "Image.h"
 #include "QuestionView.h"
 #include "FilePanel.h"
 #include "FileBrowser.h"
@@ -281,6 +282,9 @@ struct Carriers
     std::function<bool (kf::ui::View&)> lookChanged;
     // A key given to the window JUCE carries the view in, as if typed there; false: none.
     std::function<bool (const kf::ui::View&, const kf::ui::Key&)> keyToWindow;
+    // What's on the screen where a view JUCE carries is (PluginPicturesJuce.cpp); unset or
+    // empty: JUCE doesn't carry it.
+    std::function<kf::draw::Image (kf::ui::View&)> pictureOf;
 };
 Carriers& carriers();
 

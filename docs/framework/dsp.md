@@ -1,7 +1,8 @@
-# Crossover filter and FFT (`kf::dsp`)
+# Crossover filter, FFT and resampler (`kf::dsp`)
 
-**In one sentence:** the two sound-shaping tools inside the Multiband, the
-Container and the Stereo Split, giving the same sound as JUCE's to the last bit.
+**In one sentence:** the sound-shaping tools inside the Multiband, the
+Container and the Stereo Split, and the resampler that plays a sample at
+another rate, giving the same sound as JUCE's to the last bit.
 
 **Status:** Kalibre's own, no JUCE (stage 6, 0199 layer 3); the only users of
 JUCE's `juce_dsp` moved to it. `juce_dsp` is still linked, for the parity
@@ -20,10 +21,17 @@ tests alone, until JUCE's modules leave.
   way, real forward and back, and magnitudes. The Stereo Split shares
   sound between left, middle and right by frequency with it, and the
   Multiband's and Stereo Split's panels draw their spectra with it.
+- **`LagrangeInterpolator`**, a resampler: a stream of samples read at
+  another speed through a fourth-order Lagrange curve (five samples a
+  point). A sound loaded at another rate is brought to the project's with
+  it: the Drum Machine's and the Clip Launcher's samples, Warp, a sound
+  previewed in the browser, and an MP3 written at another rate
+  (0199 layer 7, piece 6, step 11; JUCE's `LagrangeInterpolator`, from its
+  `GenericInterpolator`).
 
-Both do JUCE's arithmetic in JUCE's order and types, so the samples are
-identical to the bit; replaced from `juce::dsp::LinkwitzRileyFilter` and
-`juce::dsp::FFT`.
+All three do JUCE's arithmetic in JUCE's order and types, so the samples are
+identical to the bit; replaced from `juce::dsp::LinkwitzRileyFilter`,
+`juce::dsp::FFT` and `juce::LagrangeInterpolator`.
 
 ## How to use it
 
@@ -38,12 +46,17 @@ split.processSample (0, x, low, high);   // both bands of one sample
 kf::dsp::FFT fft (11);                // 2,048 points
 std::vector<float> data (2 * 2048);   // the sound in the first half
 fft.performRealOnlyForwardTransform (data.data());   // interleaved complex out
+
+kf::dsp::LagrangeInterpolator resample;   // one a channel; reset() where the stream breaks
+// 44.1 kHz read as 48 kHz: ratio = input samples for each output one; past `available`
+// it reads silence (or, with wrapAround > 0, wraps back that many samples).
+const int used = resample.process (44100.0 / 48000.0, in, out, outCount, inCount, 0);
 ```
 
 ## Threads
 
 `prepare()` allocates: on the message thread, before playing.
-`processSample()` and every FFT call don't allocate or wait on the system:
+`processSample()`, the resampler and every FFT call don't allocate or wait on the system:
 safe on the audio thread. One FFT is used by one thread at a time; a second
 caller spins until the first is done (as JUCE's own FFT does).
 
@@ -73,6 +86,7 @@ there's nothing to choose between.
 | --- | --- | --- | --- |
 | The crossover's samples, every type, both bands, cutoffs moving, float and double | "stage 6 (0199, layer 3): Kalibre's own crossover filter gives JUCE's Linkwitz-Riley samples to the last bit…" | passes | passes (identical) |
 | The FFT's results, every size from 1 to 8,192 | "…Kalibre's own FFT gives JUCE's results to the last bit…" (on the Mac vDSP against vDSP; on Windows and Linux Kalibre's own against JUCE's own, on CI) | passes | passes on the Mac and Linux (CI's release builds too); **on Windows 4 results apart** (layer 3's CI run; where, printed by the test next run) |
+| The resampler's samples and the input it uses: ten speeds, past the end as silence or wrapped, added with a gain, five calls in a row and a reset | "stage 6 (0199 layer 7, piece 6, step 11): Kalibre's own Lagrange resampler gives JUCE's samples to the last bit…" (91,800 samples; broken, 71,413 apart) | passes | passes (identical) |
 | Kalibre's own FFT near JUCE's on the Mac too | "…Kalibre's own mixed-radix FFT, used on Windows and Linux, agrees with JUCE's FFT here too…" (7 × 10⁻⁷ apart at most) | — | passes |
 | The Multiband, Stereo Split and Container's sound | "…sound as they did with JUCE's crossover and FFT, to the last bit…" (recorded with JUCE's in the Mac's debug build, and checked only there: other builds round the same sums differently, JUCE's as Kalibre's; the two tests above stand for them), "multiband", "stereo split", "container", "neutral: " | passes | passes (identical) in the Mac's debug build |
 

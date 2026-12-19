@@ -28,7 +28,6 @@
 #include "Theme.h"
 #include "Uikf.h"
 
-#include <juce_audio_utils/juce_audio_utils.h>
 
 #include <array>
 

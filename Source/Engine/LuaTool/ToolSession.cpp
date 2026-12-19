@@ -1,4 +1,6 @@
+#include <cstdio>
 #include "Clock.h"
+#include "Ui.h"
 #include "BuiltFor.h"   // KF_MAC, KF_WINDOWS, KF_LINUX (0199 layer 7)
 #include "Maths.h"
 #include "ToolSession.h"
@@ -15,7 +17,6 @@
 
 namespace kal::tools
 {
-using namespace juce;
 
 // The scripts' files, carried inside Kalibre (Engines/tools/). A script asks
 // for "<embedded>/tools/<tool>/x.lua"; a name not in the tool's own folder is
@@ -57,7 +58,9 @@ static lua_State* running = nullptr;
 void kalToolImAssertFailed (const char* expr)
 {
     if (kal::tools::running) luaL_error (kal::tools::running, "ImGui check failed: %s", expr);
-    DBG ("ImGui check failed: " << expr);
+   #if ! defined (NDEBUG)
+    std::fprintf (stderr, "ImGui check failed: %s\n", expr);   // as JUCE's DBG: debug builds only
+   #endif
 }
 
 namespace kal::tools
@@ -318,7 +321,7 @@ ToolSession::ToolSession (ToolProcessor& p) : processor (p)
     // Copy (DAW Battle Pass's ideas): to the system's clipboard.
     ImGui::GetPlatformIO().Platform_SetClipboardTextFn = [] (ImGuiContext*, const char* text)
     {
-        SystemClipboard::copyTextToClipboard (juce::String::fromUTF8 (text));
+        kf::ui::clipboard().copyText (kf::String (text));   // the app's clipboard: the system's
     };
 
     L = luaL_newstate();

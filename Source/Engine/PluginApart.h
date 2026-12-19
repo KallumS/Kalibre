@@ -46,7 +46,6 @@
 #include "PluginDescription.h"
 #include "Streams.h"
 
-#include <juce_gui_basics/juce_gui_basics.h>   // its window side, until piece 6
 
 #include <atomic>
 #include <functional>

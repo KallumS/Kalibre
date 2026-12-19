@@ -21,7 +21,6 @@
 #include "Parameter.h"
 #include "Processor.h"
 
-#include <juce_gui_basics/juce_gui_basics.h>
 
 namespace kal
 {

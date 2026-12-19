@@ -1,4 +1,5 @@
 #include "Locks.h"
+#include "Dsp.h"
 #include "Maths.h"
 #include "Warp.h"
 #include "AudioFiles.h"
@@ -9,7 +10,6 @@
 
 namespace kal
 {
-using namespace juce;
 
 AudioCache::AudioCache() = default;
 
@@ -62,7 +62,7 @@ std::shared_ptr<const CachedAudio> AudioCache::load (const kf::File& f)
 {
     auto r = audiofile::open (f);
     if (! r || r->sampleRate <= 0) return nullptr;
-    const auto frames = (int) kf::smallest<int64> (r->lengthInSamples, (int64) (r->sampleRate * 60 * 30));
+    const auto frames = (int) kf::smallest<std::int64_t> (r->lengthInSamples, (std::int64_t) (r->sampleRate * 60 * 30));
     kf::audio::Buffer<float> raw (2, frames);
     audiofile::read (*r, raw, 0, frames, 0, true, r->numChannels > 1);
     if (r->numChannels == 1) raw.copyFrom (1, 0, raw, 0, 0, frames);
@@ -78,7 +78,7 @@ std::shared_ptr<const CachedAudio> AudioCache::load (const kf::File& f)
         out->buffer.setSize (2, outFrames);
         for (int c = 0; c < 2; ++c)
         {
-            LagrangeInterpolator interp;
+            kf::dsp::LagrangeInterpolator interp;
             interp.process (ratio, raw.getReadPointer (c), out->buffer.getWritePointer (c), outFrames, frames, 0);
         }
     }

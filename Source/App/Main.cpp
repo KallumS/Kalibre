@@ -1,8 +1,9 @@
 // Kalibre: the app, its one window, and opening projects from the Finder.
 
+#include "App.h"
 #include "CrashReports.h"
 #include "Editors.h"
-#include "JuceLook.h"
+#include "Uikf.h"
 #include "BuiltFor.h"   // KF_MAC, KF_WINDOWS, KF_LINUX (0199 layer 7)
 #include "OwnTypes.h"
 #include "MainView.h"
@@ -10,7 +11,6 @@
 #include "SwipeWatch.h"
 #include "PluginPictures.h"
 #include "McpServer.h"
-#include "MessageLoop.h"
 #include "PluginApart.h"
 #include <iostream>
 
@@ -21,18 +21,18 @@
 
 namespace kal
 {
-using namespace juce;
-
-class Application : public JUCEApplication
+// Kalibre's own application (kf::app, 0199 layer 7, piece 7; JUCE's JUCEApplication before):
+// kf's messages and timers on the system's own loop.
+class Application : public kf::app::Application
 {
 public:
-    const juce::String getApplicationName() override { return "Kalibre"; }
-    const juce::String getApplicationVersion() override { return KALIBRE_VERSION; }
+    kf::String getApplicationName() override { return "Kalibre"; }
+    static kf::String getApplicationVersion() { return KALIBRE_VERSION; }
     bool moreThanOneInstanceAllowed() override { return false; }
 
-    void initialise (const juce::String& commandLine) override
+    void initialise (const kf::String& commandLine) override
     {
-        useJuceMessageLoop();   // kf's messages and timers (0194, layer 4)
+        MainView::askedToQuit = [] { if (auto* app = kf::app::current()) app->systemRequestedQuit(); };
         // A crash leaves a report of where (decision 0073); the last start's is told of below.
         const auto reports = crash::folder();
         // The last run ended without quitting, and wrote no report: a plug-in had put its own
@@ -43,9 +43,7 @@ public:
         const auto seenMarker = reports.getChildFile ("Shown.txt");
         const auto unread = crash::since (reports, seenMarker.existsAsFile() ? kf::Time (seenMarker.getLastModificationTime()) : kf::Time());
         crash::install (reports, getApplicationVersion());
-        LookAndFeel::setDefaultLookAndFeel (&look);
-        // What a control does, shown when the pointer rests on it, in every window.
-        tips = std::make_unique<TooltipWindow> (nullptr, 600);
+        uikf::setUpSystem();   // what Kalibre's own windows ask of the app (the clipboard, the modal gate, the menus)
         plugins = std::make_unique<PluginManager>();
         // Plug-ins uninstalled since they were scanned leave the list as Kalibre opens (0186).
         const auto uninstalled = plugins->forgetUninstalled();
@@ -107,17 +105,15 @@ public:
         controller.reset();
         engine.reset();
         plugins.reset();
-        tips.reset();
-        LookAndFeel::setDefaultLookAndFeel (nullptr);
     }
 
     void systemRequestedQuit() override
     {
-        if (! window) { quit(); return; }
-        window->view().checkSaved ([] { JUCEApplication::getInstance()->quit(); });
+        if (! window) { kf::app::quit(); return; }
+        window->view().checkSaved ([] { kf::app::quit(); });
     }
 
-    void anotherInstanceStarted (const juce::String& commandLine) override
+    void anotherInstanceStarted (const kf::String& commandLine) override
     {
         const kf::File f (commandLine.unquoted());
         if (f.hasFileExtension ("kalibre") && window)
@@ -125,8 +121,6 @@ public:
     }
 
 private:
-    theme::JuceLook look;
-    std::unique_ptr<TooltipWindow> tips;
     std::unique_ptr<PluginManager> plugins;
     std::unique_ptr<Engine> engine;
     std::unique_ptr<Controller> controller;
@@ -149,12 +143,7 @@ int kalibreMain (int argc, char* argv[])
     // An AI agent's MCP server on stdin and stdout, passing on to the open Kalibre (decision 0099).
     if (argc > 1 && std::strcmp (argv[1], kal::McpServer::bridgeFlag) == 0)
         return kal::runMcpBridge (std::cin, std::cout);
-    juce::JUCEApplicationBase::createInstance = [] () -> juce::JUCEApplicationBase* { return new kal::Application(); };
-   #if KF_WINDOWS
-    return juce::JUCEApplicationBase::main();   // Windows' takes its arguments from the system
-   #else
-    return juce::JUCEApplicationBase::main (argc, (const char**) argv);
-   #endif
+    return kf::app::run ([] { return std::make_unique<kal::Application>(); }, argc, (const char**) argv);
 }
 
 #if ! KF_WINDOWS

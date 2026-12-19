@@ -60,6 +60,17 @@ bool messages::post (std::function<void()> f)
     return true;
 }
 
+bool messages::watchFile (int descriptor, std::function<void (int)> ready)
+{
+    if (auto* loop = appLoop.load()) return loop->watch (descriptor, std::move (ready));
+    return false;
+}
+
+void messages::unwatchFile (int descriptor)
+{
+    if (auto* loop = appLoop.load()) loop->unwatch (descriptor);
+}
+
 bool messages::isThisTheMessageThread()
 {
     if (auto* loop = appLoop.load()) return loop->isMessageThread();

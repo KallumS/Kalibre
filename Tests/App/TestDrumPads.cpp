@@ -1,6 +1,8 @@
 // Drum Pads (decision 0128): 128 pads, a note each; samples and plug-ins;
 // volume, pan, mute, solo and choke groups; its window of sixteen; undo.
 #include "Check.h"
+#include "JuceForTests.h"   // JUCE, which Kalibre's headers no longer bring (an API move)
+#include "Messages.h"
 #include "EditorsJuce.h"
 #include "MadeDevice.h"
 #include "BuiltinInstruments.h"
@@ -347,7 +349,7 @@ TEST ("drum pads: its window shows sixteen pads, the lowest at the bottom left; 
         ed->resized();
         auto* m = buttonNamed (*tiles[0], "M");
         CHECK (m != nullptr);
-        if (m) { m->triggerClick(); MessageManager::getInstance()->runDispatchLoopUntil (20); }
+        if (m) { m->triggerClick(); kf::messages::runDispatchLoopUntil (20); }
         CHECK (d->kit().pads[36].mute);
         CHECK_EQ (c.history.size(), steps + 3);
         auto* unsolo = buttonNamed (*ed, "Unsolo All");
@@ -388,7 +390,7 @@ TEST ("drum pads: Random Samples gives each of the sixteen pads shown a drum of 
         if (! fill) return;
         const auto steps = c.history.size();
         fill->triggerClick();
-        MessageManager::getInstance()->runDispatchLoopUntil (50);
+        kf::messages::runDispatchLoopUntil (50);
         CHECK_EQ (c.history.size(), steps + 1);
         const auto& kit = d->kit();
         CHECK (String (kit.pads[36].sample).contains ("Kick"));
@@ -448,7 +450,7 @@ TEST ("drum pads: a sound dragged from the browser onto its window in the rack p
         rack.setVisible (true);
         Id dev = 0;
         c.apply ("Add", [&] (Project& p) { dev = edit::addDevice (p, t, drumPadsRef(), DeviceRole::Instrument); });
-        MessageManager::getInstance()->runDispatchLoopUntil (300);   // on the Mac its window waits until the panel is on the screen
+        kf::messages::runDispatchLoopUntil (300);   // on the Mac its window waits until the panel is on the screen
         auto* d = kfOf<DrumPadsProcessor> (engine.deviceInstance (dev));
         CHECK (d != nullptr);
         // The point is found through the views that show the window (placed and shrunk in the

@@ -1,4 +1,5 @@
 #include "Maths.h"
+#include "Dsp.h"
 #include "MidiFile.h"
 #include "AudioBuffer.h"
 #include "DeviceInstance.h"
@@ -13,7 +14,6 @@
 
 namespace kal
 {
-using namespace juce;
 
 PreviewPlayer::PreviewPlayer (Engine& e) : engine (e)
 {
@@ -93,7 +93,7 @@ std::unique_ptr<kf::audio::Buffer<float>> PreviewPlayer::render (const library::
 
     auto r = audiofile::open (file);
     if (! r || r->sampleRate <= 0) return nullptr;
-    const int fileFrames = (int) kf::smallest<int64> (r->lengthInSamples, (int64) (longest * r->sampleRate));
+    const int fileFrames = (int) kf::smallest<std::int64_t> (r->lengthInSamples, (std::int64_t) (longest * r->sampleRate));
     if (fileFrames <= 0) return nullptr;
     kf::audio::Buffer<float> raw (2, fileFrames);
     audiofile::read (*r, raw, 0, fileFrames, 0, true, r->numChannels > 1);
@@ -108,7 +108,7 @@ std::unique_ptr<kf::audio::Buffer<float>> PreviewPlayer::render (const library::
     for (int c = 0; c < 2; ++c)
     {
         if (std::abs (ratio - 1.0) < 1e-9) { source.buffer.copyFrom (c, 0, raw, c, 0, frames); continue; }
-        LagrangeInterpolator li;
+        kf::dsp::LagrangeInterpolator li;
         li.process (ratio, raw.getReadPointer (c), source.buffer.getWritePointer (c), frames, fileFrames, 0);
     }
 
@@ -147,7 +147,7 @@ void PreviewPlayer::play (const library::Item& item, bool sync, double songBpm)
     pool.addJob ([this, item, sync, songBpm, rate, id, alivePtr]
     {
         auto buffer = render (item, sync, songBpm, rate);
-        MessageManager::callAsync ([this, buffer = std::shared_ptr<kf::audio::Buffer<float>> (std::move (buffer)), id, sync, rate, alivePtr]
+        kf::messages::post ([this, buffer = std::shared_ptr<kf::audio::Buffer<float>> (std::move (buffer)), id, sync, rate, alivePtr]
         {
             if (! *alivePtr || id != requested.load()) return;   // gone, or another was asked for since
             auto s = std::make_unique<Sound>();
@@ -170,7 +170,7 @@ void PreviewPlayer::remake (const library::Item& item, bool sync, double songBpm
     pool.addJob ([this, item, sync, songBpm, rate, id, alivePtr]
     {
         auto buffer = render (item, sync, songBpm, rate);
-        MessageManager::callAsync ([this, buffer = std::shared_ptr<kf::audio::Buffer<float>> (std::move (buffer)), id, alivePtr]
+        kf::messages::post ([this, buffer = std::shared_ptr<kf::audio::Buffer<float>> (std::move (buffer)), id, alivePtr]
         {
             if (! *alivePtr || id != requested.load()) return;
             // How far through it is now, while the new one was being made.

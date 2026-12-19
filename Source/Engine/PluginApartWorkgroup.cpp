@@ -13,7 +13,6 @@
  #include <thread>
  #include <vector>
 
-using namespace juce;
 
 namespace kal::apartworkgroup
 {
@@ -21,7 +20,7 @@ namespace
 {
 std::mutex deviceLock;
 kf::String deviceName;
-std::atomic<uint32> deviceVersion { 1 };
+std::atomic<std::uint32_t> deviceVersion { 1 };
 
 // A name from the system, as JUCE's String::fromCFString reads it: its UTF-8 bytes, whole.
 kf::String fromCF (CFStringRef s)
@@ -134,7 +133,7 @@ void setDevice (const kf::String& name)
     deviceVersion.fetch_add (1);
 }
 
-uint32 version() { return deviceVersion.load(); }
+std::uint32_t version() { return deviceVersion.load(); }
 
 kf::String serviceName()
 {

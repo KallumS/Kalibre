@@ -1,4 +1,5 @@
 #include "System.h"
+#include "PluginPicturesJuce.h"
 #include "OwnTypesJuce.h"
 #include "Screens.h"
 #include "BuiltFor.h"   // KF_MAC, KF_WINDOWS, KF_LINUX (0199 layer 7)
@@ -462,16 +463,16 @@ struct TextReader : AccessibilityTextInterface
     bool isDisplayingProtectedText() const override { return in().hidesText(); }
     bool isReadOnly() const override { return in().readOnly(); }
     int getTotalNumCharacters() const override { return in().characterCount(); }
-    Range<int> getSelection() const override { return carrier.getHighlightedRegion(); }
-    void setSelection (Range<int> r) override { carrier.setHighlightedRegion (r); }
-    String getText (Range<int> r) const override
+    juce::Range<int> getSelection() const override { return carrier.getHighlightedRegion(); }
+    void setSelection (juce::Range<int> r) override { carrier.setHighlightedRegion (r); }
+    String getText (juce::Range<int> r) const override
     {
         if (isDisplayingProtectedText()) return String::repeatedString ("*", getTotalNumCharacters());
         return carrier.getTextInRange (r);
     }
     void setText (const String& t) override { in().setAllText (kal::own (t)); }
     int getTextInsertionOffset() const override { return in().caretIndex(); }
-    RectangleList<int> getTextBounds (Range<int> r) const override
+    RectangleList<int> getTextBounds (juce::Range<int> r) const override
     {
         RectangleList<int> global;
         for (auto& a : carrier.getTextBounds (r)) global.add (carrier.localAreaToGlobal (a));
@@ -840,7 +841,7 @@ void JuceView::endComposing()
 }
 
 // The system's typing, passed to the text box (TextInput's places are JUCE's).
-Range<int> JuceView::getHighlightedRegion() const
+juce::Range<int> JuceView::getHighlightedRegion() const
 {
     auto* t = textInput();
     if (t == nullptr) return {};
@@ -848,12 +849,12 @@ Range<int> JuceView::getHighlightedRegion() const
     return { r.start, r.end };
 }
 
-void JuceView::setHighlightedRegion (const Range<int>& r)
+void JuceView::setHighlightedRegion (const juce::Range<int>& r)
 {
     if (auto* t = textInput()) t->chooseText ({ r.getStart(), r.getEnd() });
 }
 
-void JuceView::setTemporaryUnderlining (const Array<Range<int>>& ranges)
+void JuceView::setTemporaryUnderlining (const Array<juce::Range<int>>& ranges)
 {
     auto* t = textInput();
     if (t == nullptr) return;
@@ -862,7 +863,7 @@ void JuceView::setTemporaryUnderlining (const Array<Range<int>>& ranges)
     t->underline (std::move (under));
 }
 
-String JuceView::getTextInRange (const Range<int>& r) const
+String JuceView::getTextInRange (const juce::Range<int>& r) const
 {
     auto* t = textInput();
     return t != nullptr ? kal::toJuce (t->textIn ({ r.getStart(), r.getEnd() })) : String();
@@ -897,7 +898,7 @@ int JuceView::getCharIndexForPoint (Point<int> p) const
     return t != nullptr ? t->indexAt (toKf (p.toFloat())) : 0;
 }
 
-RectangleList<int> JuceView::getTextBounds (Range<int> r) const
+RectangleList<int> JuceView::getTextBounds (juce::Range<int> r) const
 {
     RectangleList<int> list;
     if (auto* t = textInput())
@@ -1343,6 +1344,11 @@ void carryByJuce()
     struct Presses : MouseListener { void mouseDown (const MouseEvent&) override { kf::ui::Window::notePressElsewhere(); } };
     static Presses presses;
     Desktop::getInstance().addGlobalMouseListener (&presses);
+    c.pictureOf = [] (kf::ui::View& v) -> kf::draw::Image
+    {
+        if (auto* comp = componentOf (v)) return pictures::grab (*comp);
+        return {};
+    };
     c.lookChanged = [] (kf::ui::View& v)
     {
         auto* comp = componentOf (v);

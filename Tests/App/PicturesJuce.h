@@ -4,6 +4,7 @@
 #pragma once
 #include "DrawJuce.h"
 #include "PluginPictures.h"
+#include "PluginPicturesJuce.h"   // a JUCE component's picture (an API move)
 
 namespace kal::pictures
 {

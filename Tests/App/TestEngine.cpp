@@ -1,4 +1,6 @@
 #include "References.h"
+#include "JuceForTests.h"   // JUCE, which Kalibre's headers no longer bring (an API move)
+#include "Clock.h"
 #include "Check.h"
 #include "MadeDevice.h"
 #include "BuiltFor.h"   // KF_MAC, KF_WINDOWS, KF_LINUX (0199 layer 7)
@@ -674,7 +676,7 @@ TEST ("instant virtual instrument: built in, its parameters passed on, its windo
     float heard = 0;
     for (int i = 0; i < 400 && heard < 0.01f; ++i)
     {
-        MessageManager::getInstance()->runDispatchLoopUntil (50);
+        kf::messages::runDispatchLoopUntil (50);
         MidiBuffer m;
         if (i % 20 == 0) m.addEvent (MidiMessage::noteOn (1, 60, (uint8) 110), 0);
         b.clear();
@@ -721,7 +723,7 @@ TEST ("lua tools: Starting Blocks, its Notation, Midi Catalogue, Good Idea and O
         {
             testing::Shown e (testing::openWindow (*inst));
             CHECK (e != nullptr && e->getWidth() >= 320 && e->getHeight() >= 240);
-            MessageManager::getInstance()->runDispatchLoopUntil (200);
+            kf::messages::runDispatchLoopUntil (200);
             CHECK_EQ (luaToolError (*inst), String());
         }
 
@@ -776,7 +778,7 @@ TEST ("stage 6 (0199, layer 7, piece 6, step 9): a Lua tool's gfx.showmenu is Ka
         CHECK (inst != nullptr);
         if (! inst) continue;
         testing::Shown e (testing::openWindow (*inst));
-        MessageManager::getInstance()->runDispatchLoopUntil (100);
+        kf::messages::runDispatchLoopUntil (100);
         std::string seen;
         std::function<void (const kf::ui::Menu&, const std::string&)> describe = [&] (const kf::ui::Menu& m, const std::string& in)
         {
@@ -1331,9 +1333,9 @@ TEST ("multi-core: Use Every Core switched on and straight off again, many times
     for (int i = 0; i < 200; ++i)
     {
         engine.setParallel (true);
-        const auto start = Time::getMillisecondCounterHiRes();
+        const auto start = kf::time::msCounterHiRes();
         engine.setParallel (false);
-        const double took = Time::getMillisecondCounterHiRes() - start;
+        const double took = kf::time::msCounterHiRes() - start;
         if (took > 500) { CHECK (took < 500); std::printf ("  stop %d took %.0f ms\n", i, took); return; }
     }
 }
@@ -1356,9 +1358,9 @@ TEST ("multi-core: heavy plug-ins on several tracks are played on several thread
     auto timed = [&] (bool parallel)
     {
         engine.setParallel (parallel);
-        const auto start = Time::getMillisecondCounterHiRes();
+        const auto start = kf::time::msCounterHiRes();
         CHECK (engine.render (p, tempFolder(), tempFolder().getChildFile ("busy.wav"), o, {}, error));
-        return Time::getMillisecondCounterHiRes() - start;
+        return kf::time::msCounterHiRes() - start;
     };
     // The fastest of three each, taken in turn: on a shared machine (the CI's Mac) one
     // render can be held up by whatever else is running, and a single timing says so.
@@ -1414,9 +1416,9 @@ TEST ("multi-core: with one long chain and nothing beside it, the helpers sleep 
     kf::String error;
     const int parksBefore = engine.audioGraph().parks.load();
     const double cpu0 = processCpuSeconds();
-    const auto wall0 = Time::getMillisecondCounterHiRes();
+    const auto wall0 = kf::time::msCounterHiRes();
     CHECK (engine.render (p, tempFolder(), tempFolder().getChildFile ("chain.wav"), o, {}, error));
-    const double wall = (Time::getMillisecondCounterHiRes() - wall0) / 1000.0, cpu = processCpuSeconds() - cpu0;
+    const double wall = (kf::time::msCounterHiRes() - wall0) / 1000.0, cpu = processCpuSeconds() - cpu0;
     std::printf ("  %d threads; one chain of 2 x 1 ms a block: %.2f s taken, %.2f s of processor time (%.1f x)\n",
                  engine.audioThreads(), wall, cpu, cpu / wall);
     // Spinning, every helper burned a core for the whole render: (threads) times the time taken.
@@ -1637,7 +1639,7 @@ TEST ("audition: the note-off it schedules is let go if the engine has gone by t
         engine.audition (t, 60, 100, 0.05);
     }
     // The engine is gone; its note-off comes due here, and must touch nothing.
-    MessageManager::getInstance()->runDispatchLoopUntil (300);
+    kf::messages::runDispatchLoopUntil (300);
     CHECK (true);
 }
 
@@ -1825,7 +1827,7 @@ TEST ("192 kHz: an interface running at 192 kHz plays and exports the song at 19
     Engine engine (plugins);
     FakeDevice device (192000);
     engine.audioDeviceAboutToStart (&device);
-    MessageManager::getInstance()->runDispatchLoopUntil (50);
+    kf::messages::runDispatchLoopUntil (50);
     CHECK_EQ (engine.sampleRate(), 192000.0);
     Project p;
     const Id t = edit::addTrack (p, TrackKind::Track, "Sampler");
@@ -1866,7 +1868,7 @@ namespace
 void startWith (Engine& engine, FakeDevice& device, const Project& p)
 {
     engine.audioDeviceAboutToStart (&device);
-    MessageManager::getInstance()->runDispatchLoopUntil (50);
+    kf::messages::runDispatchLoopUntil (50);
     for (int tries = 0; tries < 100; ++tries)
     {
         engine.sync (p, 0, tempFolder());
@@ -1876,7 +1878,7 @@ void startWith (Engine& engine, FakeDevice& device, const Project& p)
                 if (auto* d = src->data.latest())
                     for (auto& a : d->regionAudio) waiting = waiting || a == nullptr;
         if (! waiting) break;
-        MessageManager::getInstance()->runDispatchLoopUntil (50);
+        kf::messages::runDispatchLoopUntil (50);
     }
 }
 
@@ -2043,7 +2045,7 @@ TEST ("quick changes (0193, layer 3): a song changed many times, a track at a ti
     {
         change();
         engine.sync (p, 0, tempFolder());
-        MessageManager::getInstance()->runDispatchLoopUntil (20);
+        kf::messages::runDispatchLoopUntil (20);
     }
     Engine::RenderOptions o;
     o.start = 0; o.end = 4.0; o.tail = 0.5; o.dither = false; o.bitDepth = 32;
@@ -2401,7 +2403,7 @@ TEST ("themes: a JSFX's own window follows the theme: Reverberator's dark drawin
         double opaque = 0;
         for (int i = 0; i < 200 && (colours.size() < 16 || opaque < 0.95); ++i)
         {
-            MessageManager::getInstance()->runDispatchLoopUntil (50);
+            kf::messages::runDispatchLoopUntil (50);
             const auto im = e->createComponentSnapshot (e->getLocalBounds(), true, 1.0f);
             colours.clear();
             mean = 0;
@@ -2425,9 +2427,9 @@ TEST ("themes: a JSFX's own window follows the theme: Reverberator's dark drawin
             auto big = e->createComponentSnapshot (e->getLocalBounds(), true, 2.0f).convertedToFormat (Image::ARGB);
             theme::deviceColours (big);   // the colours met once
             auto again = big.createCopy();
-            const double t0 = Time::getMillisecondCounterHiRes();
+            const double t0 = kf::time::msCounterHiRes();
             theme::deviceColours (again);
-            std::printf ("    a %dx%d frame into the theme: %.2f ms\n", again.getWidth(), again.getHeight(), Time::getMillisecondCounterHiRes() - t0);
+            std::printf ("    a %dx%d frame into the theme: %.2f ms\n", again.getWidth(), again.getHeight(), kf::time::msCounterHiRes() - t0);
         }
         // KALIBRE_TEST_PICTURES=<folder>: the window as it looked, to see (on CI, KALIBRE_OWN_PICTURES's folder, kept).
         auto folder = SystemStats::getEnvironmentVariable ("KALIBRE_TEST_PICTURES", {});

@@ -3,6 +3,7 @@
 // Kalibre's own main window, and a menu of the menu bar emptied while open.
 
 #include "Check.h"
+#include "Messages.h"
 #include "BuiltinInstruments.h"
 #include "Controller.h"
 #include "DeviceRack.h"
@@ -82,9 +83,9 @@ TEST ("UAT 16 December: in Kalibre's own main window a plug-in's window in the r
         if (own == nullptr) { CHECK (false); window.setVisible (false); LookAndFeel::setDefaultLookAndFeel (nullptr); return; }   // always Kalibre's own (JUCE's windows gone, 0199 layer 7)
         MainView& view = window.view();
         view.showLowerZone();
-        MessageManager::getInstance()->runDispatchLoopUntil (200);
+        kf::messages::runDispatchLoopUntil (200);
         c.apply ("Add", [t] (Project& p) { edit::addDevice (p, t, synthRef(), DeviceRole::Instrument); });
-        MessageManager::getInstance()->runDispatchLoopUntil (300);
+        kf::messages::runDispatchLoopUntil (300);
         auto* rack = findRack (view);
         CHECK (rack != nullptr);
         const Id dev = c.project.track (t)->devices.empty() ? Id() : c.project.track (t)->devices.front().id;
@@ -108,7 +109,7 @@ TEST ("UAT 16 December: in Kalibre's own main window a plug-in's window in the r
         editor->add (probe);
         probe.setBounds (0, 0, 24, 24);
         probe.repaint();
-        for (int i = 0; i < 20 && probe.painted == 0; ++i) MessageManager::getInstance()->runDispatchLoopUntil (50);
+        for (int i = 0; i < 20 && probe.painted == 0; ++i) kf::messages::runDispatchLoopUntil (50);
         CHECK (probe.painted > 0);
         if (probe.painted == 0)   // what hides it, from the plug-in's view to the window
             if (auto* carrier = uikf::componentOf (*editor); carrier != nullptr && carrier->getPeer() != nullptr)
@@ -154,7 +155,7 @@ TEST ("UAT 16 December: a menu of the Mac's menu bar asked to be made again whil
     CHECK ([menu itemAtIndex: 0] == was);
     CHECK (kf::String ([menu itemAtIndex: 0].title.UTF8String) == kf::String ("Automate Cutoff"));
     [menu performActionForItemAtIndex: 0];
-    for (int i = 0; i < 20 && chosen == 0; ++i) MessageManager::getInstance()->runDispatchLoopUntil (10);
+    for (int i = 0; i < 20 && chosen == 0; ++i) kf::messages::runDispatchLoopUntil (10);
     CHECK_EQ (chosen, 2);   // what it says now
     if ([d respondsToSelector: @selector (menuDidClose:)]) [d menuDidClose: menu];
     // Closed, it's made again whole as it opens next, whatever its shape.

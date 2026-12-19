@@ -1,4 +1,5 @@
 #include "Check.h"
+#include "Messages.h"
 #include "OwnTypesJuce.h"
 #include "JuceLook.h"
 #include "BuiltFor.h"   // KF_MAC, KF_WINDOWS, KF_LINUX (0199 layer 7)
@@ -447,7 +448,7 @@ TEST ("transport: Go to End goes to where the last clip ends; Stop stops and goe
         CHECK (t.playButton.getRight() < t.recordButton.getX());
 
         t.end.triggerClick();
-        MessageManager::getInstance()->runDispatchLoopUntil (20);
+        kf::messages::runDispatchLoopUntil (20);
         CHECK_EQ (c.cursor, PPQ * 16);
 
         c.locate (PPQ * 2);
@@ -456,7 +457,7 @@ TEST ("transport: Go to End goes to where the last clip ends; Stop stops and goe
         t.update();
         CHECK (t.playButton.getToggleState());   // lit while playing, still ▶
         t.stopButton.triggerClick();
-        MessageManager::getInstance()->runDispatchLoopUntil (20);
+        kf::messages::runDispatchLoopUntil (20);
         CHECK (! engine.isPlaying());
         CHECK_EQ (c.cursor, (Tick) 0);
         // Stopped already: back to the start too.
@@ -497,7 +498,7 @@ TEST ("transport: Go to Start, Play, Record, Loop, Punch, Click and Count-in sit
         // They do what they did at the top.
         CHECK (! c.project.metronome.on);
         t.click.triggerClick();
-        MessageManager::getInstance()->runDispatchLoopUntil (20);
+        kf::messages::runDispatchLoopUntil (20);
         CHECK (c.project.metronome.on);
         // Hidden from the bars' right-click menu, it leaves the row, still centred.
         c.hiddenInTopBar = { "Punch", "Count-in" };
@@ -537,7 +538,7 @@ TEST ("export: Export the Mix asks first, with Record the Tail and Export the Se
         }
         // The question is let go of on the message loop: a busy machine (the Mac on CI) takes longer.
         auto asking = [&w] { return uikf::askedIn (w) != nullptr; };
-        for (int i = 0; i < 100 && asking(); ++i) MessageManager::getInstance()->runDispatchLoopUntil (20);
+        for (int i = 0; i < 100 && asking(); ++i) kf::messages::runDispatchLoopUntil (20);
         CHECK (! asking());
     }
     LookAndFeel::setDefaultLookAndFeel (nullptr);
@@ -605,7 +606,7 @@ TEST ("export: File > Export... is one item; its window holds every export, each
         if (mix) mix->triggerClick();
         for (int i = 0; i < 100; ++i)
         {
-            MessageManager::getInstance()->runDispatchLoopUntil (20);
+            kf::messages::runDispatchLoopUntil (20);
             if (auto* a = asked(); a && toJuce (a->question().title) == "Export the Mix") break;
         }
         auto* next = asked();
@@ -615,7 +616,7 @@ TEST ("export: File > Export... is one item; its window holds every export, each
             CHECK_EQ (toJuce (next->question().title), String ("Export the Mix"));
             next->answer (0);
         }
-        for (int i = 0; i < 100 && asked(); ++i) MessageManager::getInstance()->runDispatchLoopUntil (20);
+        for (int i = 0; i < 100 && asked(); ++i) kf::messages::runDispatchLoopUntil (20);
         CHECK (asked() == nullptr);
     }
     LookAndFeel::setDefaultLookAndFeel (nullptr);
@@ -679,7 +680,7 @@ TEST ("import: File > Import... is one item; its window holds every import, DAWp
             off->setToggleState (was, true);
         }
         x->answer (0);
-        for (int i = 0; i < 100 && asked(); ++i) MessageManager::getInstance()->runDispatchLoopUntil (20);
+        for (int i = 0; i < 100 && asked(); ++i) kf::messages::runDispatchLoopUntil (20);
         CHECK (asked() == nullptr);
     }
     LookAndFeel::setDefaultLookAndFeel (nullptr);
@@ -942,7 +943,7 @@ TEST ("window: Space plays even when a button holds the keyboard focus, as one d
         w.setVisible (true);
         c.zoneTab = ZoneTab::Editor;
         c.viewChanged();
-        MessageManager::getInstance()->runDispatchLoopUntil (50);
+        kf::messages::runDispatchLoopUntil (50);
         // The lower zone's Devices tab, given the focus as the window gives it back (not by Tab).
         theme::HouseButton* devices = nullptr;
         std::function<void (Component&)> find = [&] (Component& comp)
@@ -965,7 +966,7 @@ TEST ("window: Space plays even when a button holds the keyboard focus, as one d
             w.getPeer()->handleKeyPress (KeyPress (KeyPress::spaceKey));
             // The click is posted: a loaded Mac runner can take a while to deliver it.
             for (int i = 0; i < 40 && c.zoneTab != ZoneTab::Devices; ++i)
-                MessageManager::getInstance()->runDispatchLoopUntil (25);
+                kf::messages::runDispatchLoopUntil (25);
             CHECK (c.zoneTab == ZoneTab::Devices);
             CHECK (! c.engine.isPlaying());
         }
@@ -1157,7 +1158,7 @@ TEST ("window (0197, layer 7): the main window is Kalibre's own: its view straig
         CHECK (kf::ui::Window::holding (view) == own);
         CHECK (kf::ui::Window::holding (view.browserPanel()) == own);
         CHECK (window.isVisible());
-        MessageManager::getInstance()->runDispatchLoopUntil (100);
+        kf::messages::runDispatchLoopUntil (100);
         CHECK (view.getWidth() >= 900);
         CHECK (view.getHeight() >= 560);
         // Its title: the song's name, and Edited once it's changed.
@@ -1200,7 +1201,7 @@ TEST ("window (0197, layer 7): the main window is Kalibre's own: its view straig
         CHECK (window.keyPressed (uikf::toKf (KeyPress ('m'))));   // the question's, not the window's
         CHECK_EQ (c.project.track (t)->mute, mutedNow);
         if (asked != nullptr) asked->answer (0);
-        for (int i = 0; i < 100 && result < 0; ++i) MessageManager::getInstance()->runDispatchLoopUntil (20);
+        for (int i = 0; i < 100 && result < 0; ++i) kf::messages::runDispatchLoopUntil (20);
         CHECK_EQ (result, 0);
         CHECK (uikf::askedOnScreen() == nullptr);
         window.setVisible (false);
@@ -1234,7 +1235,7 @@ TEST ("window (0197, layer 7): in Kalibre's own main window a plug-in dragged wi
         MainView& view = window.view();
         view.showLowerZone();
         view.showBrowser (Browser::Tab::Plugins);
-        MessageManager::getInstance()->runDispatchLoopUntil (200);
+        kf::messages::runDispatchLoopUntil (200);
         // The synth's row in the browser's list, and the rack.
         auto& list = view.browserPanel().pluginList();
         kf::ui::View* row = nullptr;
@@ -1292,7 +1293,7 @@ TEST ("stage 6 (0199, layer 7, piece 6, step 10): in Kalibre's own main window t
         // is laid out 0 wide (Build 904; the test corrected, being new).
         view.hideBrowser();
         view.showLowerZone();
-        MessageManager::getInstance()->runDispatchLoopUntil (300);
+        kf::messages::runDispatchLoopUntil (300);
         std::function<kf::ui::View* (kf::ui::View&, const std::function<bool (kf::ui::View&)>&)> find =
             [&] (kf::ui::View& v, const std::function<bool (kf::ui::View&)>& is) -> kf::ui::View*
         {
@@ -1319,7 +1320,7 @@ TEST ("stage 6 (0199, layer 7, piece 6, step 10): in Kalibre's own main window t
         CHECK (own->isDragging());
         CHECK (own->dragTarget() == arrange);
         own->mouseUp (b, {}, 11.0);
-        MessageManager::getInstance()->runDispatchLoopUntil (100);
+        kf::messages::runDispatchLoopUntil (100);
         CHECK_EQ (c.project.track (t)->clips().size(), (size_t) 1);
         window.setVisible (false);
     }
@@ -1343,14 +1344,14 @@ TEST ("window (UAT 16 December): in Kalibre's own main window the browser's Audi
         auto& browser = window.view().browserPanel();
         // The browser shown, as the musician had it: hidden at first unless an earlier test left it shown.
         window.view().showBrowser (Browser::Tab::Audio);
-        MessageManager::getInstance()->runDispatchLoopUntil (100);
+        kf::messages::runDispatchLoopUntil (100);
         browser.showTab (Browser::Tab::Audio);
-        MessageManager::getInstance()->runDispatchLoopUntil (200);
+        kf::messages::runDispatchLoopUntil (200);
         // Shown again later, as the musician did: placed where the browser says each time.
         browser.showTab (Browser::Tab::Plugins);
-        MessageManager::getInstance()->runDispatchLoopUntil (100);
+        kf::messages::runDispatchLoopUntil (100);
         browser.showTab (Browser::Tab::Audio);
-        MessageManager::getInstance()->runDispatchLoopUntil (200);
+        kf::messages::runDispatchLoopUntil (200);
         // Kalibre's own chooser since 0199 layer 7, piece 5b (JUCE's was a foreign view in it).
         auto* chooser = browser.audioSetup();
         CHECK (chooser != nullptr);
@@ -1358,7 +1359,7 @@ TEST ("window (UAT 16 December): in Kalibre's own main window the browser's Audi
         {
             // Placed as the window lays out, which a busy Mac takes longer to get to.
             for (int i = 0; i < 40 && own->areaOf (*chooser).y < own->areaOf (browser).y + 60; ++i)
-                MessageManager::getInstance()->runDispatchLoopUntil (50);
+                kf::messages::runDispatchLoopUntil (50);
             const auto where = own->areaOf (*chooser), panel = own->areaOf (browser);
             CHECK (chooser->isVisible());
             CHECK (chooser->isShowing());

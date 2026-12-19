@@ -1,4 +1,5 @@
 #include "Check.h"
+#include "JuceForTests.h"   // JUCE, which Kalibre's headers no longer bring (an API move)
 #include "Demo.h"
 #include "Mackie.h"
 #include "Surfaces.h"

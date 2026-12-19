@@ -5,7 +5,6 @@
 
 namespace kal
 {
-using namespace juce;
 
 //==============================================================================
 // The studio's settings are taller than most screens: they scroll.

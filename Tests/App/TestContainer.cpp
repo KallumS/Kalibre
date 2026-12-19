@@ -1,6 +1,7 @@
 // The Container device (decision 0055): plug-ins one after another, each on
 // a band, the mid or the sides, with on, solo, volume and pan, and Match Loudness.
 #include "Check.h"
+#include "Messages.h"
 #include "OwnProcessor.h"
 #include "ContainerProcessor.h"
 #include "PluginManager.h"
@@ -286,7 +287,7 @@ TEST ("container: it takes the size of the plug-in shown, when one is added and 
     if (! editor) return;
     kf::String e;
     CHECK (r.c.loadPlugin (0, synthRef(), e));
-    MessageManager::getInstance()->runDispatchLoopUntil (20);
+    kf::messages::runDispatchLoopUntil (20);
     auto innerOf = [&]() -> juce::Component*
     {
         for (auto* ch : editor->getChildren()) if (editors::isDeviceWindow (ch)) return ch;
@@ -301,7 +302,7 @@ TEST ("container: it takes the size of the plug-in shown, when one is added and 
     CHECK (editor->getWidth() >= synthWindow->getWidth() + 620);
     // Another added: it's shown, and the container takes its size.
     CHECK (r.c.loadPlugin (1, samplerRef(), e));
-    MessageManager::getInstance()->runDispatchLoopUntil (20);
+    kf::messages::runDispatchLoopUntil (20);
     // Chosen by its name: shown whole.
     theme::HouseButton* samplerName = nullptr;
     std::function<void (Component&)> walk = [&] (Component& c)
@@ -313,7 +314,7 @@ TEST ("container: it takes the size of the plug-in shown, when one is added and 
     CHECK (samplerName != nullptr);
     if (! samplerName) return;
     samplerName->triggerClick();
-    MessageManager::getInstance()->runDispatchLoopUntil (50);
+    kf::messages::runDispatchLoopUntil (50);
     auto* samplerWindow = innerOf();
     CHECK (samplerWindow != nullptr && samplerWindow != synthWindow);
     if (! samplerWindow) return;
@@ -597,7 +598,7 @@ TEST ("multiband: a slot's window opens beside Kalibre's window in front, each a
     main.setVisible (true);
     main.toFront (true);
     auto active = [&] { return main.ownWindow() != nullptr && main.ownWindow()->isActive(); };
-    for (int i = 0; i < 100 && ! active(); ++i) MessageManager::getInstance()->runDispatchLoopUntil (20);
+    for (int i = 0; i < 100 && ! active(); ++i) kf::messages::runDispatchLoopUntil (20);
     CHECK (active());
     const auto middle = main.getScreenBounds().getCentre();
     const int perPart = SplitProcessor::perPart;
@@ -612,6 +613,6 @@ TEST ("multiband: a slot's window opens beside Kalibre's window in front, each a
         CHECK (std::abs (at.x - (middle.x + 40 * (p * perPart) - at.w / 2)) <= 1);
         CHECK (std::abs (at.y - (middle.y + 30 * p - at.h / 2)) <= 1);
         main.toFront (true);
-        for (int i = 0; i < 100 && ! active(); ++i) MessageManager::getInstance()->runDispatchLoopUntil (20);
+        for (int i = 0; i < 100 && ! active(); ++i) kf::messages::runDispatchLoopUntil (20);
     }
 }

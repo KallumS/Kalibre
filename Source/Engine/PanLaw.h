@@ -8,7 +8,6 @@
 #pragma once
 
 #include "Maths.h"
-#include <juce_core/juce_core.h>
 
 #include <cmath>
 #include <utility>

@@ -3,6 +3,7 @@
 // as an LV2 here and never installed, found and described both ways. JUCE's
 // LV2 hosting is built on the Mac too, for these tests only.
 #include "Check.h"
+#include "Messages.h"
 #include "MadeDevice.h"
 #include "BuiltFor.h"   // KF_MAC, KF_WINDOWS, KF_LINUX (0199 layer 7)
 #include "Editors.h"
@@ -588,7 +589,7 @@ TEST ("own LV2 (0199, layer 4): a knob the plug-in turns itself reaches Kalibre 
             p->processBlock (buffer, midi);
         }
     }
-    juce::MessageManager::getInstance()->runDispatchLoopUntil (200);
+    kf::messages::runDispatchLoopUntil (200);
     const float wa = juce->getParameters()[a.index]->getValue(), wb = own->getParameters()[b.index]->getValue();
     std::printf ("  Width now %.4f and %.4f; Kalibre told %d and %d times, last %.4f and %.4f\n", wa, wb, (int) a.values.size(), (int) b.values.size(),
                  a.values.empty() ? -1.0f : a.values.back(), b.values.empty() ? -1.0f : b.values.back());
@@ -726,7 +727,7 @@ TEST ("own LV2 (0199, layer 4): opened with Kalibre's own hosting (KALIBRE_JUCE_
             {
                 if (juce == nullptr) break;
                 const auto x = play (*juce, setUp), y = play (*apart, setUp);
-                juce::MessageManager::getInstance()->runDispatchLoopUntil (100);   // a latency the plug-in changed, passed on
+                kf::messages::runDispatchLoopUntil (100);   // a latency the plug-in changed, passed on
                 std::printf ("  apart: %d samples, %d differ; what's left cancelling: %g; %d MIDI out both ways; latency %d and %d\n",
                              x.audio.getNumSamples() * x.audio.getNumChannels(), samplesThatDiffer (x.audio, y.audio), leftAfterCancelling (x.audio, y.audio),
                              (int) x.midi.size(), juce->getLatencySamples(), b->getLatencySamples());
@@ -973,10 +974,10 @@ std::vector<std::string> distinctMessages (int host, std::size_t from = 0)
 bool waitFor (std::function<bool()> done, int ms = 5000)
 {
     for (int waited = 0; waited < ms && ! done(); waited += 10)
-        juce::MessageManager::getInstance()->runDispatchLoopUntil (10);
+        kf::messages::runDispatchLoopUntil (10);
     return done();
 }
-void pump (int ms) { juce::MessageManager::getInstance()->runDispatchLoopUntil (ms); }
+void pump (int ms) { kf::messages::runDispatchLoopUntil (ms); }
 
 testing::Shown openWindow (juce::AudioPluginInstance& p, int host)
 {

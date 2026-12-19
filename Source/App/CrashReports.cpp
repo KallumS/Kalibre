@@ -18,7 +18,6 @@
 
 namespace kal::crash
 {
-using namespace juce;
 
 #if ! KF_WINDOWS
 namespace

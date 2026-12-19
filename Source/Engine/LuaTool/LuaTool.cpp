@@ -23,7 +23,6 @@
 
 namespace kal
 {
-using namespace juce;
 
 std::function<bool (DeviceInstance&, const ToolBlock&)> insertToolBlock;
 
@@ -239,7 +238,7 @@ void ToolProcessor::play (Voices& vs, const PlayBlock& b, double from, double to
                         break;
                     }
                 // On its own channel (Good Idea's drums on 10, decision 0093).
-                o.addEvent (kf::midi::Message::noteOn (n.chan + 1, n.pitch, (uint8) n.vel), s);
+                o.addEvent (kf::midi::Message::noteOn (n.chan + 1, n.pitch, (std::uint8_t) n.vel), s);
                 if (vs.n < (int) vs.v.size()) vs.v[(size_t) (vs.n++)] = { n.pitch, t + kf::largest (0.001, n.len), n.chan };
             }
         }

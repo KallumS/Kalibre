@@ -20,7 +20,6 @@ namespace md = kf::alsamidi;
  #define KAL_OWN_MIDI 0
 #endif
 
-using namespace juce;
 
 namespace kal::ownmidi
 {

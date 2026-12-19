@@ -10,7 +10,6 @@
 
 namespace kal
 {
-using namespace juce;
 
 //==============================================================================
 void Fader::processBlock (kf::audio::Buffer<float>& b, kf::midi::Buffer& m)

@@ -6,7 +6,6 @@
 
 namespace kal
 {
-using namespace juce;
 
 OfflineFxView::OfflineFxView (Controller& ctrl) : c (ctrl)
 {

@@ -4,6 +4,7 @@
 // what it sets reaches the parameter as the same values and gestures.
 
 #include "Check.h"
+#include "Messages.h"
 #include "Parameter.h"
 #include "ParameterAttachment.h"
 
@@ -46,11 +47,11 @@ std::vector<std::string> steps (Param& p, std::vector<float> settings)
     log.push_back ("from another thread");
     std::thread ([&p] { p.setValueNotifyingHost (0.5f); p.setValueNotifyingHost (0.75f); }).join();
     log.push_back ("not yet: " + std::to_string (log.size()));
-    juce::MessageManager::getInstance()->runDispatchLoopUntil (50);
+    kf::messages::runDispatchLoopUntil (50);
     log.push_back ("pending, then gone");
     std::thread ([&p] { p.setValueNotifyingHost (0.125f); }).join();
     a.reset();
-    juce::MessageManager::getInstance()->runDispatchLoopUntil (50);
+    kf::messages::runDispatchLoopUntil (50);
     p.removeListener (&heard);
     return log;
 }

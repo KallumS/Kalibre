@@ -9,7 +9,6 @@
 
 namespace kal
 {
-using namespace juce;
 
 StudioPanel::StudioPanel (Controller& ctrl) : c (ctrl)
 {
@@ -153,7 +152,7 @@ void StudioPanel::store()
     {
         s.networkMidi = networkMidi.getToggleState();
         if (networkmidi::ownPort() != networkMidiListed || s.networkMidi != networkMidiListed)   // its port in the lists, or out of them
-            MessageManager::callAsync ([this, there = std::weak_ptr<int> (alive)] { if (! there.expired()) { build(); resized(); } });
+            kf::messages::post ([this, there = std::weak_ptr<int> (alive)] { if (! there.expired()) { build(); resized(); } });
         if (! networkmidi::setEnabled (s.networkMidi)) c.say ("The network MIDI session couldn't be switched " + kf::String (s.networkMidi ? "on." : "off."), true);
         else if (! s.networkMidi) {}
         else if (networkmidi::ownPort())

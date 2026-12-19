@@ -24,7 +24,6 @@
 #include "Files.h"
 #include "Draw.h"
 
-#include <juce_gui_basics/juce_gui_basics.h>
 
 namespace kal
 {

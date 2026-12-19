@@ -31,7 +31,6 @@
 
 namespace kal
 {
-using namespace juce;
 
 //==============================================================================
 // The camera button (0138): a picture of the plug-in's window for the browser.
@@ -895,7 +894,7 @@ public:
                     if (! f.existsAsFile()) return;
                     auto r = audiofile::open (f);
                     if (! r) return;
-                    kf::audio::Buffer<float> buf (1, (int) kf::smallest<int64> (r->lengthInSamples, (int64) r->sampleRate * 30));
+                    kf::audio::Buffer<float> buf (1, (int) kf::smallest<std::int64_t> (r->lengthInSamples, (std::int64_t) r->sampleRate * 30));
                     audiofile::read (*r, buf, 0, buf.getNumSamples(), 0, true, false);
                     auto table = modulation::tableFromSamples (buf.getReadPointer (0), buf.getNumSamples());
                     c.apply ("Wavetable from Sample", [this, table, f] (Project&) { if (auto* x = mod()) { x->table = table; x->tableFile = f.getFullPathName().toStdString(); } });
@@ -1255,10 +1254,10 @@ void DeviceRack::changeListenerCallback (kf::ChangeBroadcaster*)
     kf::String shape;
     if (auto* t = c.focus())
     {
-        shape << (int64) t->id << ":";
-        for (auto& d : t->devices) shape << (int64) d.id << (d.active ? "a" : "o") << (c.engine.deviceInstance (d.id) ? "i" : "-") << ",";
+        shape << (std::int64_t) t->id << ":";
+        for (auto& d : t->devices) shape << (std::int64_t) d.id << (d.active ? "a" : "o") << (c.engine.deviceInstance (d.id) ? "i" : "-") << ",";
         shape << "|";
-        for (auto& m : t->modulators) shape << (int64) m.id << (m.on ? "+" : "-") << (int) m.kind << "/" << (int) m.targets.size() << ",";
+        for (auto& m : t->modulators) shape << (std::int64_t) m.id << (m.on ? "+" : "-") << (int) m.kind << "/" << (int) m.targets.size() << ",";
     }
     closeStaleWindows();
     if (shape != shownShape) rebuild();
@@ -1284,7 +1283,7 @@ void DeviceRack::rebuild()
     Id fresh = 0;
     if (t)
     {
-        shape << (int64) t->id << ":";
+        shape << (std::int64_t) t->id << ":";
         for (auto& d : t->devices)
         {
             RackPanel* p = nullptr;
@@ -1297,14 +1296,14 @@ void DeviceRack::rebuild()
             panels.add (p);
             strip.add (*p);
             p->update();
-            shape << (int64) d.id << (d.active ? "a" : "o") << (c.engine.deviceInstance (d.id) ? "i" : "-") << ",";
+            shape << (std::int64_t) d.id << (d.active ? "a" : "o") << (c.engine.deviceInstance (d.id) ? "i" : "-") << ",";
         }
         shape << "|";
         for (auto& m : t->modulators)
         {
             auto* p = modulators.add (new ModulatorPanel (c, t->id, m.id));
             strip.add (*p);
-            shape << (int64) m.id << (m.on ? "+" : "-") << (int) m.kind << "/" << (int) m.targets.size() << ",";
+            shape << (std::int64_t) m.id << (m.on ? "+" : "-") << (int) m.kind << "/" << (int) m.targets.size() << ",";
         }
     }
     shownShape = shape;

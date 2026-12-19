@@ -15,7 +15,6 @@
 
 namespace kal
 {
-using namespace juce;
 
 HardwareBus& HardwareBus::get()
 {
@@ -130,7 +129,7 @@ void HardwareInsert::processBlock (kf::audio::Buffer<float>& audio, kf::midi::Bu
                 });
                 break;
             }
-        if (pingState.load() == 2 && sampleClock - pingSent > (int64) rate) { pingResult = -1; pingState = 0; }
+        if (pingState.load() == 2 && sampleClock - pingSent > (std::int64_t) rate) { pingResult = -1; pingState = 0; }
         audio.clear();
     }
     sampleClock += n;
@@ -193,8 +192,8 @@ public:
 
     void refresh()
     {
-        choosers[0]->setButtonText ("Out " + String (proc.pair (0) * 2 + 1) + "-" + String (proc.pair (0) * 2 + 2));
-        choosers[1]->setButtonText ("In " + String (proc.pair (1) * 2 + 1) + "-" + String (proc.pair (1) * 2 + 2));
+        choosers[0]->setButtonText ("Out " + kf::String (proc.pair (0) * 2 + 1) + "-" + kf::String (proc.pair (0) * 2 + 2));
+        choosers[1]->setButtonText ("In " + kf::String (proc.pair (1) * 2 + 1) + "-" + kf::String (proc.pair (1) * 2 + 2));
         repaint();
     }
 

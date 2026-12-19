@@ -16,7 +16,6 @@
 
 namespace kal
 {
-using namespace juce;
 
 // Linkwitz-Riley (24 dB an octave) crossovers, as multiband processors split: at each
 // crossover the rest splits into below and above; each band below is turned by an
@@ -317,7 +316,7 @@ public:
     {
         for (int n = 2; n <= MultibandProcessor::maxBands; ++n)
         {
-            auto* b = counts.add (new theme::HouseButton (String (n) + " Bands", "Split the sound into " + String (n) + " bands."));
+            auto* b = counts.add (new theme::HouseButton (kf::String (n) + " Bands", "Split the sound into " + kf::String (n) + " bands."));
             b->onClick = [this, n] { proc.setBands (n); };
             addAndMakeVisible (*b);
         }

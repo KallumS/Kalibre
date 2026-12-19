@@ -2,6 +2,10 @@
 // (decision 0052) and the Cue track (decision 0051), played through the live
 // audio path with a stand-in sound card, and exported.
 #include "Check.h"
+#include "JuceForTests.h"   // JUCE, which Kalibre's headers no longer bring (an API move)
+#include "Threads.h"
+#include "Clock.h"
+#include "Messages.h"
 #include "JuceLook.h"
 #include "MadeDevice.h"
 #include "BuiltFor.h"   // KF_MAC, KF_WINDOWS, KF_LINUX (0199 layer 7)
@@ -110,7 +114,7 @@ AudioBuffer<float> playLive (Engine& e, double seconds)
 void startLive (Engine& e, FakeDevice& device, const Project& p)
 {
     e.audioDeviceAboutToStart (&device);
-    MessageManager::getInstance()->runDispatchLoopUntil (20);
+    kf::messages::runDispatchLoopUntil (20);
     e.sync (p, 0, folder());
     // Clips' audio loads in the background: wait for it, as an export does.
     for (int tries = 0; tries < 200; ++tries)
@@ -120,7 +124,7 @@ void startLive (Engine& e, FakeDevice& device, const Project& p)
             for (auto& c : t.clips())
                 if (! c.isMidi() && ! e.cache.forClip (c, p.tempo, folder())) waiting = true;
         if (! waiting) break;
-        Thread::sleep (20);
+        kf::Thread::sleep (20);
     }
     e.sync (p, 0, folder());
 }
@@ -411,7 +415,7 @@ TEST ("recording MIDI: a track armed for MIDI records what's played in, not its 
     c.record();
     playLive (engine, 2.5);
     c.stop();
-    MessageManager::getInstance()->runDispatchLoopUntil (50);
+    kf::messages::runDispatchLoopUntil (50);
     CHECK_EQ (c.project.track (t)->clips().size(), size_t (1));
 }
 
@@ -575,7 +579,7 @@ TEST ("song versions: the one not playing has no plug-ins loaded and no audio in
     c.refresh();
     auto waitForAudio = [&]
     {
-        for (int i = 0; i < 100 && engine.cache.bytesHeld() == 0; ++i) MessageManager::getInstance()->runDispatchLoopUntil (50);
+        for (int i = 0; i < 100 && engine.cache.bytesHeld() == 0; ++i) kf::messages::runDispatchLoopUntil (50);
         return engine.cache.bytesHeld() > 0;
     };
     auto setting = [&]() -> float
@@ -769,7 +773,7 @@ TEST ("zero crossings: with the option on, a cut lands on the very sample where 
     const Id t = edit::addTrack (c.project, TrackKind::Track, "Sine");
     const Id id = edit::addClip (c.project, t, audioClip (f, 0, c.project.tempo.tickAt (2.0)));
     c.refresh();
-    for (int i = 0; i < 200 && ! engine.cache.forClip (*c.project.clip (id), c.project.tempo, c.projectFolder()); ++i) Thread::sleep (20);
+    for (int i = 0; i < 200 && ! engine.cache.forClip (*c.project.clip (id), c.project.tempo, c.projectFolder()); ++i) kf::Thread::sleep (20);
     const auto audio = engine.cache.forClip (*c.project.clip (id), c.project.tempo, c.projectFolder());
     CHECK (audio != nullptr);
     if (! audio) return;
@@ -898,7 +902,7 @@ TEST ("plug-in windows: closed properly, so a plug-in opens its own window again
     OnScreen shown (rack);
     std::vector<Id> devices;
     c.apply ("Add", [&] (Project& p) { devices.push_back (edit::addDevice (p, t, synthRef(), DeviceRole::Instrument)); devices.push_back (edit::addDevice (p, t, samplerRef(), DeviceRole::Instrument)); });
-    MessageManager::getInstance()->runDispatchLoopUntil (50);
+    kf::messages::runDispatchLoopUntil (50);
     // On the Mac a plug-in's window is held in a native view of its own (decision 0058), so it's asked for by device.
     auto editorsIn = [&] (uikf::Carried<DeviceRack>& r)
     {
@@ -908,12 +912,12 @@ TEST ("plug-in windows: closed properly, so a plug-in opens its own window again
     };
     // A plug-in's window can take more than a moment to open on a busy machine (CI's Mac, 2 December):
     // waited for, up to two seconds, rather than a fixed 50 ms.
-    auto waitFor = [&] (size_t n) { for (int i = 0; i < 40 && editorsIn (rack).size() < n; ++i) MessageManager::getInstance()->runDispatchLoopUntil (50); };
+    auto waitFor = [&] (size_t n) { for (int i = 0; i < 40 && editorsIn (rack).size() < n; ++i) kf::messages::runDispatchLoopUntil (50); };
     waitFor (2);
     const auto before = editorsIn (rack);
     CHECK_EQ (before.size(), size_t (2));
     c.apply ("Add", [&] (Project& p) { devices.push_back (edit::addDevice (p, t, synthRef(), DeviceRole::Instrument)); });
-    MessageManager::getInstance()->runDispatchLoopUntil (50);
+    kf::messages::runDispatchLoopUntil (50);
     waitFor (3);
     const auto after = editorsIn (rack);
     CHECK_EQ (after.size(), size_t (3));
@@ -982,7 +986,7 @@ TEST ("questions: plug-in windows in the main window step aside while Kalibre as
     ui::present (w, ModalCallbackFunction::create ([&answered] (int r) { answered = r; }), true);
     CHECK (! editor->isVisible());
     w->exitModalState (1);
-    MessageManager::getInstance()->runDispatchLoopUntil (50);
+    kf::messages::runDispatchLoopUntil (50);
     CHECK_EQ (answered, 1);
     CHECK (editor->isVisible());
     host.removeChildComponent (editor);
@@ -1047,8 +1051,8 @@ TEST ("plug-in panels: Kalibre's own keep their width and take the zone's height
     c.apply ("Add", [&] (Project& p) { sampler = edit::addDevice (p, t, samplerRef(), DeviceRole::Instrument); });
     // Its panel opens once the rack has a place on screen for it: about 90 ms in a
     // Debug build on a busy Mac, so waited for (up to 3 s), not a fixed 50 ms.
-    MessageManager::getInstance()->runDispatchLoopUntil (50);
-    for (int i = 0; i < 150 && rack->editorOf (sampler) == nullptr; ++i) MessageManager::getInstance()->runDispatchLoopUntil (20);
+    kf::messages::runDispatchLoopUntil (50);
+    for (int i = 0; i < 150 && rack->editorOf (sampler) == nullptr; ++i) kf::messages::runDispatchLoopUntil (20);
 
     auto* editor = rack->editorOf (sampler);
     CHECK (editor != nullptr);
@@ -1082,7 +1086,7 @@ TEST ("plug-in panels: Kalibre's own keep their width and take the zone's height
 
     // A tall zone: as tall as it is, not made bigger; as wide as the zone.
     rack.setSize (1400, 1400);
-    MessageManager::getInstance()->runDispatchLoopUntil (20);
+    kf::messages::runDispatchLoopUntil (20);
     shown = shownIn();
     CHECK (std::abs (shown.getHeight() - (float) editor->getHeight()) < 1.5f);
     CHECK (editor->getHeight() <= 400);
@@ -1106,7 +1110,7 @@ TEST ("questions: plug-ins in the rack step aside too, though on the Mac they're
     host.addAndMakeVisible (rack);
     rack.setBounds (0, 200, 1400, 400);
     c.apply ("Add", [t] (Project& p) { edit::addDevice (p, t, synthRef(), DeviceRole::Instrument); });
-    MessageManager::getInstance()->runDispatchLoopUntil (50);
+    kf::messages::runDispatchLoopUntil (50);
     // The device's window in the rack (in its panel's clip, a view of Kalibre's own since
     // 0199 layer 7, piece 6), carried here by JUCE.
     std::vector<Component*> clips;
@@ -1125,7 +1129,7 @@ TEST ("questions: plug-ins in the rack step aside too, though on the Mac they're
     ui::present (w, ModalCallbackFunction::create ([] (int) {}), true);
     CHECK (! clips[0]->isVisible());
     w->exitModalState (1);
-    MessageManager::getInstance()->runDispatchLoopUntil (50);
+    kf::messages::runDispatchLoopUntil (50);
     CHECK (clips[0]->isVisible());
     host.removeChildComponent (&rack);
     ui::setHost (nullptr);
@@ -1151,10 +1155,10 @@ TEST ("questions: a plug-in in a window of its own steps aside too, and the ques
     host.addAndMakeVisible (rack);
     rack.setBounds (0, 500, 1400, 400);
     c.apply ("Add", [t] (Project& p) { edit::addDevice (p, t, synthRef(), DeviceRole::Instrument); });
-    MessageManager::getInstance()->runDispatchLoopUntil (50);
+    kf::messages::runDispatchLoopUntil (50);
     const Id dev = c.project.track (t)->devices.front().id;
     rack->float_ (dev);
-    MessageManager::getInstance()->runDispatchLoopUntil (50);
+    kf::messages::runDispatchLoopUntil (50);
     auto* own = rack->floatingWindow (dev);   // a window of Kalibre's own since 0197 layer 7
     CHECK (own != nullptr);
     if (! own) { ui::setHost (nullptr); ui::setQuestionsBelow (nullptr); return; }
@@ -1167,7 +1171,7 @@ TEST ("questions: a plug-in in a window of its own steps aside too, and the ques
     CHECK_EQ (w->getY(), 82);   // just under the top bar
     CHECK (std::abs (w->getBounds().getCentreX() - 700) <= 1);
     w->exitModalState (1);
-    MessageManager::getInstance()->runDispatchLoopUntil (50);
+    kf::messages::runDispatchLoopUntil (50);
     CHECK (own->isVisible());
     rack->dock (dev);
     host.removeChildComponent (&rack);
@@ -1188,7 +1192,7 @@ TEST ("engine: a plug-in taken out is deleted only once nothing else holds it an
     engine.play();
     playLive (engine, 0.05);
     const auto before = engine.waitingToGo();
-    const auto later = [] { return Time::getMillisecondCounter() + 60000; };
+    const auto later = [] { return kf::time::msCounter() + 60000; };
 
     // Taken out while JUCE's graph still holds it (no block played since): kept, however long.
     // Kalibre's own graph (0193) holds nothing of it once its plan is replaced, which the
@@ -1202,7 +1206,7 @@ TEST ("engine: a plug-in taken out is deleted only once nothing else holds it an
     CHECK_EQ (engine.waitingToGo(), before + (held ? 1 : 0));
     // A block played, and JUCE's graph's timer: now it goes.
     playLive (engine, 0.05);
-    MessageManager::getInstance()->runDispatchLoopUntil (700);
+    kf::messages::runDispatchLoopUntil (700);
     engine.letGoOfOld (later());
     CHECK_EQ (engine.waitingToGo(), before);
 
@@ -1214,7 +1218,7 @@ TEST ("engine: a plug-in taken out is deleted only once nothing else holds it an
     edit::removeDevice (p, b);
     engine.sync (p, 0, folder());
     playLive (engine, 0.05);
-    MessageManager::getInstance()->runDispatchLoopUntil (700);
+    kf::messages::runDispatchLoopUntil (700);
     engine.letGoOfOld (later());
     CHECK_EQ (engine.waitingToGo(), before + 1);
     window.reset();
@@ -1241,7 +1245,7 @@ TEST ("rack: on the Mac a plug-in's window waits until its panel is in a window 
         host.addAndMakeVisible (rack);
         rack.setBounds (0, 200, 1400, 400);
         c.apply ("Add", [t] (Project& p) { edit::addDevice (p, t, synthRef(), DeviceRole::Instrument); });
-        MessageManager::getInstance()->runDispatchLoopUntil (50);
+        kf::messages::runDispatchLoopUntil (50);
         const Id dev = c.project.track (t)->devices.front().id;
         auto* inst = engine.deviceInstance (dev);
         CHECK (inst != nullptr);
@@ -1252,7 +1256,7 @@ TEST ("rack: on the Mac a plug-in's window waits until its panel is in a window 
             // On the screen: it opens.
             host.addToDesktop (0);
             host.setVisible (true);
-            MessageManager::getInstance()->runDispatchLoopUntil (50);
+            kf::messages::runDispatchLoopUntil (50);
             CHECK (testing::activeWindow (*inst) != nullptr);
             host.removeFromDesktop();
         }
@@ -1297,7 +1301,7 @@ TEST ("auto cc: only on a track named for an instrument AutoCC knows; then the c
     // In the piano roll: a lane for each, under the notes.
     PianoRoll roll (c);
     roll.setSize (1000, 700);
-    MessageManager::getInstance()->runDispatchLoopUntil (20);
+    kf::messages::runDispatchLoopUntil (20);
     CcLanes* lanes = nullptr;
     for (auto* child : roll.children()) if (auto* l = dynamic_cast<CcLanes*> (child)) lanes = l;
     CHECK (lanes != nullptr);
@@ -1326,7 +1330,7 @@ TEST ("random: each pattern editor's Random writes a new pattern of its own each
     {
         for (auto* child : editor.getChildren())
             if (auto* b = uikf::viewIn<theme::HouseButton> (child); b && b->getButtonText() == "Random") { b->triggerClick(); break; }
-        MessageManager::getInstance()->runDispatchLoopUntil (20);
+        kf::messages::runDispatchLoopUntil (20);
     };
     auto mine = [&] (NoteFrom who)
     {
@@ -1437,7 +1441,7 @@ TEST ("swing and gate: a drag of the drum grid's or step sequencer's slider move
                     if (auto* slider = uikf::viewIn<theme::Slider> (s); slider && k++ == which) slider->setValue (to, kf::ui::Slider::Notify::sync);   // as a mouse drag does
                 f->ended();
             }
-        MessageManager::getInstance()->runDispatchLoopUntil (20);
+        kf::messages::runDispatchLoopUntil (20);
     };
     auto hatAt = [&] (int step)
     {
@@ -1782,12 +1786,12 @@ TEST ("top bar: right-click hides what isn't wanted; the Grid is the arrangement
     if (! follow) return;
     c.followPlayback = false;
     follow->triggerClick();
-    MessageManager::getInstance()->runDispatchLoopUntil (20);
+    kf::messages::runDispatchLoopUntil (20);
     CHECK (c.followPlayback && ! c.followPages);
     c.followPages = true;      // as a Shift-click leaves it
     bar.resized();
     // The bar's timer shows it; a busy machine (the Mac on CI) can take longer than a few ticks.
-    for (int i = 0; i < 50 && follow->getButtonText() != "Follow: Page"; ++i) MessageManager::getInstance()->runDispatchLoopUntil (20);
+    for (int i = 0; i < 50 && follow->getButtonText() != "Follow: Page"; ++i) kf::messages::runDispatchLoopUntil (20);
     CHECK (follow->getButtonText() == "Follow: Page");
 }
 
@@ -2045,7 +2049,7 @@ TEST ("track headers: an I/O button beside M, S and R says where the track liste
     uikf::Carried<Arrange> arrange (c);
     arrange.setSize (1200, 600);
     c.refresh();
-    MessageManager::getInstance()->runDispatchLoopUntil (50);
+    kf::messages::runDispatchLoopUntil (50);
     std::function<theme::HouseButton* (Component&)> find = [&] (Component& p) -> theme::HouseButton*
     {
         for (auto* ch : p.getChildren())
@@ -2107,10 +2111,10 @@ TEST ("step input: keys from a MIDI keyboard, a number for the length, written a
     engine.playIn (kf::midi::Message::noteOn (1, 60, (uint8) 100));
     engine.playIn (kf::midi::Message::noteOn (1, 64, (uint8) 90));
     engine.playIn (kf::midi::Message::noteOff (1, 60));
-    MessageManager::getInstance()->runDispatchLoopUntil (50);
+    kf::messages::runDispatchLoopUntil (50);
     CHECK_EQ (c.project.clip (clip)->midi.notes.size(), size_t (0));   // one key still held
     engine.playIn (kf::midi::Message::noteOff (1, 64));
-    MessageManager::getInstance()->runDispatchLoopUntil (50);
+    kf::messages::runDispatchLoopUntil (50);
     const auto& notes = c.project.clip (clip)->midi.notes;
     CHECK_EQ (notes.size(), size_t (2));
     for (auto& n : notes) { CHECK_EQ (n.start, Tick (PPQ)); CHECK_EQ (n.length, Tick (PPQ * 3 / 4)); }
@@ -2121,7 +2125,7 @@ TEST ("step input: keys from a MIDI keyboard, a number for the length, written a
     c.stepDigit (8);
     engine.playIn (kf::midi::Message::noteOn (10, 36, (uint8) 110));
     engine.playIn (kf::midi::Message::noteOff (10, 36));
-    MessageManager::getInstance()->runDispatchLoopUntil (50);
+    kf::messages::runDispatchLoopUntil (50);
     const auto* cl = c.project.clip (clip);
     CHECK_EQ (cl->length, Tick (PPQ * 8));
     bool drum = false;
@@ -2140,7 +2144,7 @@ TEST ("step input: keys from a MIDI keyboard, a number for the length, written a
     CHECK_EQ (c.project.clip (clip)->length, Tick (PPQ * 12));
     engine.playIn (kf::midi::Message::noteOn (1, 72, (uint8) 100));
     engine.playIn (kf::midi::Message::noteOff (1, 72));
-    MessageManager::getInstance()->runDispatchLoopUntil (50);
+    kf::messages::runDispatchLoopUntil (50);
     CHECK_EQ (c.project.clip (clip)->midi.notes.size(), notesBefore + 1);
     bool after = false;
     for (auto& n : c.project.clip (clip)->midi.notes) after |= n.pitch == 72 && n.start == PPQ * 8 + PPQ * 3 / 2 && n.length == PPQ;
@@ -2149,7 +2153,7 @@ TEST ("step input: keys from a MIDI keyboard, a number for the length, written a
     c.setStepInput (false);
     engine.playIn (kf::midi::Message::noteOn (1, 70, (uint8) 100));
     engine.playIn (kf::midi::Message::noteOff (1, 70));
-    MessageManager::getInstance()->runDispatchLoopUntil (50);
+    kf::messages::runDispatchLoopUntil (50);
     CHECK_EQ (c.project.clip (clip)->midi.notes.size(), notesBefore + 1);
     CHECK (! c.stepDigit (4));
     CHECK (! c.stepRest());
@@ -2455,7 +2459,7 @@ TEST ("note splitter: a chord's notes, top to bottom, into four tracks' MIDI inp
     c.record();
     playLive (engine, 1.5);
     c.stop();
-    MessageManager::getInstance()->runDispatchLoopUntil (50);
+    kf::messages::runDispatchLoopUntil (50);
 
     const int want[] { 64, 60, 55, 48 };
     for (size_t i = 0; i < voices.size(); ++i)
@@ -2743,7 +2747,7 @@ TEST ("the timer: the song's music-making time beside the chord, counting while 
     CHECK (c.open (f));
     CHECK (std::abs (c.workClock.active - 3660) < 0.01);
     // Ten minutes of work, a tick every quarter second, then twenty minutes away.
-    double t = Time::getMillisecondCounterHiRes() / 1000.0;
+    double t = kf::time::msCounterHiRes() / 1000.0;
     c.beginWorkClock();
     for (int i = 0; i < 2400; ++i) { t += 0.25; if (i % 8 == 0 || i == 2399) c.noteActivity(); c.tickWorkClock (t); }
     CHECK (std::abs (c.workClock.active - (3660 + 600)) < 1);
@@ -2758,7 +2762,7 @@ TEST ("the timer: the song's music-making time beside the chord, counting while 
     // On the top bar, beside the chord.
     uikf::Carried<TopBar> bar (c);
     bar.setSize (1600, 60);
-    MessageManager::getInstance()->runDispatchLoopUntil (120);
+    kf::messages::runDispatchLoopUntil (120);
     Component* timer = nullptr;
     Component* chord = nullptr;
     for (auto* ch : bar.getChildren())
@@ -3010,7 +3014,7 @@ TEST ("x/y morph: a corner's plug-in opens in a window of its own, from its lett
 
     // Clicking A opens its window: the plug-in's own, in a window of its own.
     a->triggerClick();
-    MessageManager::getInstance()->runDispatchLoopUntil (50);
+    kf::messages::runDispatchLoopUntil (50);
     CHECK (morph.cornerWindowOpen (0));
     auto* w = morph.cornerWindow (0);
     CHECK (w != nullptr);
@@ -3029,7 +3033,7 @@ TEST ("x/y morph: a corner's plug-in opens in a window of its own, from its lett
         CHECK_EQ (w->getHeight(), ed->getHeight());
         // The plug-in resizing its own window: the window follows.
         ed->setSize (ed->getWidth() + 40, ed->getHeight() + 20);
-        MessageManager::getInstance()->runDispatchLoopUntil (50);
+        kf::messages::runDispatchLoopUntil (50);
         CHECK_EQ (w->getWidth(), ed->getWidth());
         CHECK_EQ (w->getHeight(), ed->getHeight());
     }
@@ -3037,7 +3041,7 @@ TEST ("x/y morph: a corner's plug-in opens in a window of its own, from its lett
     CHECK (a->getToggleState());
     // Its close button: gone, the plug-in told first.
     w->closeButtonPressed();
-    MessageManager::getInstance()->runDispatchLoopUntil (50);
+    kf::messages::runDispatchLoopUntil (50);
     CHECK (! morph.cornerWindowOpen (0));
     CHECK (morph.corner (0).plugin->getActiveEditor() == nullptr);
     CHECK (! a->getToggleState());
@@ -3073,7 +3077,7 @@ TEST ("x/y morph: a corner's window opens beside Kalibre's window in front, each
     main.setVisible (true);
     main.toFront (true);
     for (int i = 0; i < 100 && ! (main.ownWindow() != nullptr && main.ownWindow()->isActive()); ++i)
-        MessageManager::getInstance()->runDispatchLoopUntil (20);
+        kf::messages::runDispatchLoopUntil (20);
     CHECK (main.ownWindow() != nullptr && main.ownWindow()->isActive());
     const auto middle = main.getScreenBounds().getCentre();
     for (int c = 0; c < 2; ++c)
@@ -3087,7 +3091,7 @@ TEST ("x/y morph: a corner's window opens beside Kalibre's window in front, each
         CHECK (std::abs (at.x - (middle.x + 40 * c - at.w / 2)) <= 1);
         CHECK (std::abs (at.y - (middle.y + 30 * c - at.h / 2)) <= 1);
         main.toFront (true);   // as the musician clicks back in Kalibre's window for the next letter
-        for (int i = 0; i < 100 && ! main.ownWindow()->isActive(); ++i) MessageManager::getInstance()->runDispatchLoopUntil (20);
+        for (int i = 0; i < 100 && ! main.ownWindow()->isActive(); ++i) kf::messages::runDispatchLoopUntil (20);
     }
     morph.clearCorner (0);
     morph.clearCorner (1);
@@ -3131,7 +3135,7 @@ TEST ("windows: a closed window still waiting goes when Kalibre quits, its list 
     bool again = false;
     editors::Retired::add (std::make_shared<Gone> (again), 0);
     CHECK_EQ (editors::Retired::waiting(), (size_t) 1);
-    for (int i = 0; i < 50 && editors::Retired::waiting() > 0; ++i) MessageManager::getInstance()->runDispatchLoopUntil (20);
+    for (int i = 0; i < 50 && editors::Retired::waiting() > 0; ++i) kf::messages::runDispatchLoopUntil (20);
     CHECK (again);
 }
 
@@ -3151,7 +3155,7 @@ TEST ("windows: a plug-in's own window closed is emptied and hidden at once, and
         rack.setSize (1400, 360);
         Id dev = 0;
         c.apply ("Add", [&] (Project& p) { dev = edit::addDevice (p, t, synthRef(), DeviceRole::Instrument); });
-        MessageManager::getInstance()->runDispatchLoopUntil (50);
+        kf::messages::runDispatchLoopUntil (50);
         const size_t before = editors::Retired::waiting();
         rack->float_ (dev);
         auto* inst = engine.deviceInstance (dev);
@@ -3168,7 +3172,7 @@ TEST ("windows: a plug-in's own window closed is emptied and hidden at once, and
         // Then it's gone itself (the windows of earlier tests may wait on).
         auto isOpen = [window] { const auto& all = PluginWindow::all(); return std::find (all.begin(), all.end(), window) != all.end(); };
         CHECK (isOpen());
-        MessageManager::getInstance()->runDispatchLoopUntil (900);
+        kf::messages::runDispatchLoopUntil (900);
         CHECK (! isOpen());
     }
     editors::Retired::delayMs = was;
@@ -3187,9 +3191,9 @@ TEST ("windows: a plug-in's own window is closed while it's still in its window,
     rack->setSize (1400, 360);
     Id dev = 0;
     c.apply ("Add", [&] (Project& p) { dev = edit::addDevice (p, t, synthRef(), DeviceRole::Instrument); });
-    MessageManager::getInstance()->runDispatchLoopUntil (50);
+    kf::messages::runDispatchLoopUntil (50);
     rack->get().float_ (dev);
-    MessageManager::getInstance()->runDispatchLoopUntil (50);
+    kf::messages::runDispatchLoopUntil (50);
     auto* w = rack->get().floatingWindow (dev);   // Kalibre's own (0197 layer 7)
     CHECK (w != nullptr);
     if (! w) return;
@@ -3218,7 +3222,7 @@ TEST ("windows: a plug-in's own window is closed while it's still in its window,
 
     // The same when Kalibre closes with the window open.
     rack->get().float_ (dev);
-    MessageManager::getInstance()->runDispatchLoopUntil (50);
+    kf::messages::runDispatchLoopUntil (50);
     auto* w2 = rack->get().floatingWindow (dev);
     CHECK (w2 != nullptr && w2->panel() != nullptr);
     if (! w2 || ! w2->panel()) return;
@@ -3243,7 +3247,7 @@ TEST ("sampler: a sound dragged from the browser onto Kalibre Sampler in the rac
     OnScreen shown (rack);
     Id dev = 0;
     c.apply ("Add", [&] (Project& p) { dev = edit::addDevice (p, t, samplerRef(), DeviceRole::Instrument); });
-    MessageManager::getInstance()->runDispatchLoopUntil (50);
+    kf::messages::runDispatchLoopUntil (50);
     auto* sampler = kfOf<KalibreSampler> (engine.deviceInstance (dev));
     CHECK (sampler != nullptr);
     if (! sampler) return;
@@ -3258,7 +3262,7 @@ TEST ("sampler: a sound dragged from the browser onto Kalibre Sampler in the rac
     // Made when the rack hears of the change, after its first drawing (the font's first
     // loading, about 20 ms in a test build) when it's just been put on screen: waited for.
     for (int i = 0; i < 40 && (walk (rack), panel == nullptr); ++i)
-        MessageManager::getInstance()->runDispatchLoopUntil (50);
+        kf::messages::runDispatchLoopUntil (50);
     CHECK (panel != nullptr);
     if (! panel) return;
     const auto wav = clickFile (0.25);
@@ -3289,7 +3293,7 @@ TEST ("rack (0197, layer 2): the rack, its panels and their buttons are Kalibre'
     });
     c.addModulator (t, ModKind::Lfo);
     for (int i = 0; i < 40 && (rack->editorOf (sampler) == nullptr || rack->editorOf (synth) == nullptr); ++i)
-        MessageManager::getInstance()->runDispatchLoopUntil (50);
+        kf::messages::runDispatchLoopUntil (50);
     CHECK (rack->editorOf (sampler) != nullptr);
     CHECK (rack->editorOf (synth) != nullptr);
 
@@ -3426,7 +3430,7 @@ TEST ("sampler: Keys, Slices and Granular are buttons along its top; each shows 
     CHECK (! keys.contains ("Slice Sensitivity") && ! keys.contains ("Grain Size"));
 
     button ("Slices")->triggerClick();
-    MessageManager::getInstance()->runDispatchLoopUntil (50);
+    kf::messages::runDispatchLoopUntil (50);
     CHECK (s.mode() == KalibreSampler::PlayMode::Slices);
     CHECK (button ("Slices")->getToggleState() && ! button ("Keys")->getToggleState());
     auto slices = visibleKnobs();
@@ -3434,7 +3438,7 @@ TEST ("sampler: Keys, Slices and Granular are buttons along its top; each shows 
     CHECK (! slices.contains ("Loop") && ! slices.contains ("Grain Size"));
 
     button ("Granular")->triggerClick();
-    MessageManager::getInstance()->runDispatchLoopUntil (50);
+    kf::messages::runDispatchLoopUntil (50);
     CHECK (s.mode() == KalibreSampler::PlayMode::Granular);
     auto grains = visibleKnobs();
     for (auto* k : { "Grain Size", "Density", "Spray", "Position", "Loop" }) CHECK (grains.contains (k));
@@ -3493,17 +3497,17 @@ TEST ("playhead: between the audio's blocks it moves on with the clock, evenly, 
     engine.play();
     playLive (engine, 0.05);   // a few blocks
     const double heard = engine.heardPosition();
-    const double t0 = Time::getMillisecondCounterHiRes();
+    const double t0 = kf::time::msCounterHiRes();
     const double a = engine.smoothPosition();
-    Thread::sleep (30);
+    kf::Thread::sleep (30);
     const double b = engine.smoothPosition();
-    const double gone = (Time::getMillisecondCounterHiRes() - t0) / 1000.0;   // however long the sleep really was
+    const double gone = (kf::time::msCounterHiRes() - t0) / 1000.0;   // however long the sleep really was
     // No block since: the block-by-block position hasn't moved, the smooth one has, by the time gone.
     CHECK (std::abs (engine.heardPosition() - heard) < 1.0e-12);
     CHECK (b > a);
     if (gone < 0.2) CHECK (std::abs ((b - a) - gone) < 0.005);
     // The audio stops coming: the playhead stops a quarter of a second on, at most.
-    Thread::sleep (400);
+    kf::Thread::sleep (400);
     CHECK (engine.smoothPosition() - a <= 0.26);
     engine.stop();
     CHECK (std::abs (engine.smoothPosition() - engine.position()) < 1.0e-12);
@@ -3525,7 +3529,7 @@ TEST ("rack: a device put in a window of its own keeps its panel's width, so the
     host.addAndMakeVisible (rack);
     rack.setBounds (0, 400, 1400, 500);
     c.apply ("Add", [t] (Project& p) { edit::addDevice (p, t, synthRef(), DeviceRole::Instrument); });
-    MessageManager::getInstance()->runDispatchLoopUntil (100);
+    kf::messages::runDispatchLoopUntil (100);
     const Id dev = c.project.track (t)->devices.front().id;
     auto findButton = [&] (const String& title) -> theme::HouseButton*
     {
@@ -3545,7 +3549,7 @@ TEST ("rack: a device put in a window of its own keeps its panel's width, so the
     if (! button) { ui::setHost (nullptr); return; }
     const auto before = uikf::componentOf (*button)->getScreenBounds();
     button->triggerClick();
-    MessageManager::getInstance()->runDispatchLoopUntil (200);
+    kf::messages::runDispatchLoopUntil (200);
     CHECK (rack->isFloating (dev));
     // Out in a window of Kalibre's own (0197 layer 7), the plug-in's window in it.
     if (auto* w = rack->floatingWindow (dev)) CHECK (w->ownWindow() != nullptr);
@@ -3556,7 +3560,7 @@ TEST ("rack: a device put in a window of its own keeps its panel's width, so the
     auto* random = findButton ("Random Settings");
     if (random) CHECK (! uikf::componentOf (*random)->getScreenBounds().contains (before.getCentre()));
     rack->dock (dev);
-    MessageManager::getInstance()->runDispatchLoopUntil (50);
+    kf::messages::runDispatchLoopUntil (50);
     host.removeChildComponent (&rack);
     ui::setHost (nullptr);
 }
@@ -3576,11 +3580,11 @@ TEST ("rack: a device just added is scrolled into view, not left off the right o
     uikf::Carried<DeviceRack> rack (c);
     host.addAndMakeVisible (rack);
     rack.setBounds (0, 400, 1400, 500);
-    MessageManager::getInstance()->runDispatchLoopUntil (50);
+    kf::messages::runDispatchLoopUntil (50);
     for (int i = 0; i < 3; ++i)
     {
         c.apply ("Add", [t] (Project& p) { edit::addDevice (p, t, synthRef(), DeviceRole::Instrument); });
-        MessageManager::getInstance()->runDispatchLoopUntil (300);
+        kf::messages::runDispatchLoopUntil (300);
         const Id dev = c.project.track (t)->devices.back().id;
         auto area = rack->panelArea (dev);   // its panel, in the rack (its window is a native view on the Mac)
         std::printf ("    device %d: its panel at %s in a rack %d wide\n", i + 1, uikf::toJuce (area).toString().toRawUTF8(), rack.getWidth());

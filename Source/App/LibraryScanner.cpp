@@ -12,7 +12,6 @@
 
 namespace kal
 {
-using namespace juce;
 
 double audioFileTempo (const kf::String& fileName, const kf::audio::Metadata& metadata)
 {
@@ -25,7 +24,7 @@ double audioFileTempo (const kf::String& fileName, const kf::audio::Metadata& me
     return acid >= 40 && acid <= 300 ? acid : 0;
 }
 
-LibraryScanner::LibraryScanner (kf::File f, int64 openLaterOver) : Thread ("Kalibre library scan"), indexFile (std::move (f))
+LibraryScanner::LibraryScanner (kf::File f, std::int64_t openLaterOver) : Thread ("Kalibre library scan"), indexFile (std::move (f))
 {
     // A big index (tens of thousands of sounds) is opened on the scan's thread when
     // it starts, so Kalibre isn't held up opening; a small one at once.
@@ -87,7 +86,7 @@ void LibraryScanner::scan (const std::vector<std::string>& toScan)
 // don't say, its tempo. The first minute is enough.
 void LibraryScanner::listen (kf::audio::Reader& r, library::Item& it)
 {
-    const int n = (int) kf::smallest<int64> (r.lengthInSamples, (int64) (r.sampleRate * 60.0));
+    const int n = (int) kf::smallest<std::int64_t> (r.lengthInSamples, (std::int64_t) (r.sampleRate * 60.0));
     kf::audio::Buffer<float> buf (kf::largest (1, kf::smallest (2, (int) r.numChannels)), n);
     if (! audiofile::read (r, buf, 0, n, 0, true, buf.getNumChannels() > 1)) return;
     if (buf.getNumChannels() == 2 && r.numChannels == 1) buf.copyFrom (1, 0, buf, 0, 0, n);
@@ -124,7 +123,7 @@ bool LibraryScanner::topUp (const kf::File& f, library::Item& it)
 {
     auto r = audiofile::open (f);
     if (! r || r->sampleRate <= 0 || r->lengthInSamples <= 0) return false;
-    const int n = (int) kf::smallest<int64> (r->lengthInSamples, (int64) (r->sampleRate * 8.5));
+    const int n = (int) kf::smallest<std::int64_t> (r->lengthInSamples, (std::int64_t) (r->sampleRate * 8.5));
     kf::audio::Buffer<float> buf (kf::largest (1, kf::smallest (2, (int) r->numChannels)), n);
     if (! audiofile::read (*r, buf, 0, n, 0, true, buf.getNumChannels() > 1)) return false;
     std::vector<float> mono ((size_t) n);
@@ -195,7 +194,7 @@ bool LibraryScanner::analyse (const kf::File& f, library::Item& it)
     {
         const auto from = total * i / stretches;
         auto count = total * (i + 1) / stretches - from;
-        if (sampled) count = kf::smallest<int64> (count, 4096);
+        if (sampled) count = kf::smallest<std::int64_t> (count, 4096);
         kf::audio::Reader::Levels levels[2];
         r->readMaxLevels (from, count, levels, channels);
         float m = 0;
@@ -244,7 +243,7 @@ void LibraryScanner::run()
     const auto pattern = wildcard();
 
     // Every readable file under the folders, with its size and date.
-    std::map<std::string, std::pair<int64, int64>> files;
+    std::map<std::string, std::pair<std::int64_t, std::int64_t>> files;
     for (auto& folder : folders)
     {
         const kf::File dir (folder);   // JUCE's walk, with its guard against links that loop
@@ -277,7 +276,7 @@ void LibraryScanner::run()
     };
     auto save = [this, &work] { saveIndex (work, indexFile); };
     // Only what's new or changed is read; the rest was only checked.
-    std::vector<std::pair<std::string, std::pair<int64, int64>>> pending;
+    std::vector<std::pair<std::string, std::pair<std::int64_t, std::int64_t>>> pending;
     for (auto& [path, info] : files)
     {
         const auto cached = work.items.find (path);
@@ -286,7 +285,7 @@ void LibraryScanner::run()
     toRead = (int) pending.size();
     handOver();
     // A big library is handed to the list less often: each hand-over copies it.
-    const uint32 handOverEvery = work.items.size() + pending.size() > 20000 ? 15000u : 400u;
+    const std::uint32_t handOverEvery = work.items.size() + pending.size() > 20000 ? 15000u : 400u;
     auto lastHandOver = kf::time::msCounter();
     int n = 0, sinceSave = 0;
     for (auto& [path, info] : pending)
@@ -326,9 +325,9 @@ void LibraryScanner::handleAsyncUpdate()
 
 bool LibraryScanner::waitUntilDone (int ms)
 {
-    const auto until = kf::time::msCounter() + (uint32) ms;
+    const auto until = kf::time::msCounter() + (std::uint32_t) ms;
     while (isThreadRunning() && kf::time::msCounter() < until)
-        MessageManager::getInstance()->runDispatchLoopUntil (20);
+        kf::messages::runDispatchLoopUntil (20);
     handleUpdateNowIfNeeded();
     return ! isThreadRunning();
 }

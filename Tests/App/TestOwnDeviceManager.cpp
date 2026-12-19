@@ -6,6 +6,7 @@
 // sound they made. Every line must be the same.
 
 #include "Check.h"
+#include "Messages.h"
 #include "DeviceManager.h"
 #include "Engine.h"
 #include "Folders.h"
@@ -643,7 +644,7 @@ TEST ("stage 6 (0199, layer 7): the sound card chosen is kept in Audio.xml, as J
         setup.outputDeviceName = "Interface";
         setup.sampleRate = 96000;
         CHECK (engine.devices().setAudioDeviceSetup (setup, true).isEmpty());
-        juce::MessageManager::getInstance()->runDispatchLoopUntil (200);
+        kf::messages::runDispatchLoopUntil (200);
         CHECK (file.existsAsFile());
         const auto written = kf::parseXML (file);
         const auto wanted = engine.devices().createStateXml();
@@ -835,7 +836,7 @@ TEST ("stage 6 (0199, layer 7): the Audio tab's own chooser shows, offers and ch
     kal::AudioSetup own (kdm, &midi);
     jsel.setBounds (0, 0, 520, 700);
     own.setBounds (0, 0, 520, 700);
-    auto settle = [] { juce::MessageManager::getInstance()->runDispatchLoopUntil (150); };
+    auto settle = [] { kf::messages::runDispatchLoopUntil (150); };
     settle();
 
     int differ = 0, steps = 0;

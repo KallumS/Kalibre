@@ -5,7 +5,6 @@
 
 namespace kal
 {
-using namespace juce;
 
 VideoView::VideoView (Controller& ctrl) : c (ctrl)
 {

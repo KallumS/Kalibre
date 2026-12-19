@@ -10,11 +10,5 @@
 namespace kal
 {
 void useJuceMessageLoop();
-
-#if KF_LINUX || KF_BSD
-// A file (a plug-in's window's, a VST3's IRunLoop) watched on the message thread: `ready`
-// called there when it can be read. JUCE's loop's until 0199 layer 7, piece 7.
-void watchFile (int descriptor, std::function<void (int)> ready);
-void unwatchFile (int descriptor);
-#endif
+// (A file watched on the message thread: kf::messages::watchFile, 0199 layer 7, piece 7.)
 }

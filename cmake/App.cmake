@@ -340,6 +340,7 @@ add_library(KalibreApp STATIC
     Source/App/JuceLook.cpp
     Source/App/DrawJuce.cpp
     Source/App/UiJuce.cpp
+    Source/App/PluginPicturesJuce.cpp
     Source/App/Uikf.cpp
     Source/App/OwnFilePanelsWin.cpp     # Windows' own Open and Save panels (0199 layer 5); what they set, on every system
     Source/App/OwnFilePanelsLinux.cpp   # Linux's (kdialog or zenity); what they run, on every system
@@ -561,7 +562,7 @@ if(KALIBRE_BUILD_TESTS)
     Tests/App/TestNeutral.cpp Tests/App/TestOrchestra.cpp Tests/App/TestPatches.cpp Tests/App/TestLibrary.cpp Tests/App/TestAgents.cpp Tests/App/TestRandom.cpp Tests/App/TestDrums.cpp Tests/App/TestDrumPads.cpp Tests/App/TestNetworkMidi.cpp
     Tests/App/TestUatFound.cpp Tests/App/TestModulators.cpp Tests/App/TestClipLauncher.cpp Tests/App/TestActivityLog.cpp Tests/App/TestPictures.cpp
     Tests/App/TestApartPlugins.cpp Tests/App/TestOwnHosting.cpp Tests/App/TestOwnLadspa.cpp Tests/App/TestOwnLv2.cpp Tests/App/TestOwnDevices.cpp Tests/App/TestOwnDevicesLinux.cpp Tests/App/TestOwnDevicesWindows.cpp Tests/App/TestOwnMidi.cpp Tests/App/TestJuceGone.cpp Tests/App/TestText.cpp Tests/App/TestOwnFiles.cpp Tests/App/TestOwnThreads.cpp Tests/App/TestOwnXml.cpp Tests/App/TestOwnState.cpp Tests/App/TestOwnStreams.cpp Tests/App/TestOwnNetwork.cpp Tests/App/TestOwnLeftovers.cpp Tests/App/TestOwnTextFiles.cpp Tests/App/TestOwnImage.cpp
-    Tests/App/TestOwnAudioFiles.cpp Tests/App/TestOwnDraw.cpp Tests/App/TestOwnUi.cpp Tests/App/TestOwnSystem.cpp Tests/App/TestOwnContainers.cpp Tests/App/TestDrawnMenus.cpp Tests/App/TestOwnWindowLinux.cpp Tests/App/TestOwnWindowWin.cpp Tests/App/TestOwnFilePanels.cpp Tests/App/TestOwnFonts.cpp Tests/App/TestOwnScreens.cpp Tests/App/TestOwnShapes.cpp Tests/App/TestOwnLook.cpp
+    Tests/App/TestOwnAudioFiles.cpp Tests/App/TestOwnDraw.cpp Tests/App/TestOwnUi.cpp Tests/App/TestOwnSystem.cpp Tests/App/TestOwnContainers.cpp Tests/App/TestOwnApp.cpp Tests/App/TestDrawnMenus.cpp Tests/App/TestOwnWindowLinux.cpp Tests/App/TestOwnWindowWin.cpp Tests/App/TestOwnFilePanels.cpp Tests/App/TestOwnFonts.cpp Tests/App/TestOwnScreens.cpp Tests/App/TestOwnShapes.cpp Tests/App/TestOwnLook.cpp
     Tests/App/TestAra.cpp Tests/App/TestOwnTestPlugins.cpp Tests/App/TestOwnSoundTypes.cpp Tests/App/TestOwnDeviceManager.cpp Tests/App/TestDeviceInstance.cpp Tests/App/TestDevicePanel.cpp Tests/App/TestResizing.cpp Tests/App/TestChannelSet.cpp Tests/App/TestGenericPanel.cpp Tests/App/TestTreeView.cpp Tests/App/TestTransform.cpp Tests/App/TestOwnParameterAttachment.cpp
     Tests/App/JuceAra.cpp Tests/App/TestAraModel.cpp)
     # Instant Virtual Instrument's original beside Kalibre's own copy (0199, layer 4).

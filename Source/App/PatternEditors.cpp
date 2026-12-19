@@ -9,7 +9,6 @@
 
 namespace kal
 {
-using namespace juce;
 
 // The menu of what to set, on the button that shows it (decisions 0061, 0063).
 static void optionMenu (theme::HouseButton& b, noteopt::Kind now, std::function<void()> relayout, std::function<void (noteopt::Kind)> pick)

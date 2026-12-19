@@ -39,7 +39,7 @@ kf::draw::Image fromBitmap (HDC dc, HBITMAP bmp, int w, int h)
     return out;
 }
 
-kf::draw::Image capture (HWND hwnd, juce::Rectangle<int> area, bool fromScreen)
+kf::draw::Image capture (HWND hwnd, kf::draw::IntRect area, bool fromScreen)
 {
     HDC windowDc = GetDC (fromScreen ? nullptr : hwnd);
     if (windowDc == nullptr) return {};
@@ -75,19 +75,10 @@ kf::draw::Image grabNativeIn (void* window, kf::draw::IntRect a, int windowWidth
     GetClientRect (hwnd, &client);
     // Where it is in the window, in the window's own pixels.
     const double ratio = windowWidth > 0 ? (double) (client.right - client.left) / (double) windowWidth : 1.0;
-    const juce::Rectangle<int> area (kf::roundToInt (a.x * ratio), kf::roundToInt (a.y * ratio), kf::roundToInt (a.w * ratio), kf::roundToInt (a.h * ratio));
+    const kf::draw::IntRect area (kf::roundToInt (a.x * ratio), kf::roundToInt (a.y * ratio), kf::roundToInt (a.w * ratio), kf::roundToInt (a.h * ratio));
     auto img = capture (hwnd, area, false);
     if (img.isNull() || looksBlank (img)) img = capture (hwnd, area, true);   // the window is in front of everything
     return img;
-}
-
-kf::draw::Image grabNative (juce::Component& c)
-{
-    auto* peer = c.getPeer();
-    if (peer == nullptr || ! c.isShowing()) return {};
-    auto& top = peer->getComponent();
-    const auto r = top.getLocalArea (&c, c.getLocalBounds());
-    return grabNativeIn (peer->getNativeHandle(), { r.getX(), r.getY(), r.getWidth(), r.getHeight() }, top.getWidth());
 }
 
 kf::draw::Image grabNativeView (void* handle)
@@ -96,7 +87,7 @@ kf::draw::Image grabNativeView (void* handle)
     if (hwnd == nullptr || ! IsWindowVisible (hwnd)) return {};
     RECT client {};
     GetClientRect (hwnd, &client);
-    const juce::Rectangle<int> area (0, 0, client.right - client.left, client.bottom - client.top);
+    const kf::draw::IntRect area (0, 0, client.right - client.left, client.bottom - client.top);
     auto img = capture (hwnd, area, false);
     if (img.isNull() || looksBlank (img)) img = capture (hwnd, area, true);   // the window is in front of everything
     return img;

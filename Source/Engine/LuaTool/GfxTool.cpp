@@ -20,7 +20,6 @@
 
 namespace kal::tools
 {
-using namespace juce;
 
 static GfxSession* self (lua_State* L) { return static_cast<GfxSession*> (lua_touserdata (L, lua_upvalueindex (1))); }
 

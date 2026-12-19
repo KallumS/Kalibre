@@ -18,7 +18,7 @@ bool onShownSpace (void* native)
 }
 
 // JUCE counts from the top left of the main screen; AppKit from its bottom left.
-void placePanel (void* window, juce::Rectangle<int> r, int64_t above, bool visible, bool reorder)
+void placePanel (void* window, kf::draw::IntRect r, int64_t above, bool visible, bool reorder)
 {
     auto* p = (NSWindow*) window;
     if (! visible) { [p orderOut: nil]; return; }

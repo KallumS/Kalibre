@@ -35,7 +35,6 @@
 #include "SyncDevices.h"
 #include "TrackProcessors.h"
 
-#include <juce_audio_utils/juce_audio_utils.h>
 
 #include <map>
 #include <mutex>

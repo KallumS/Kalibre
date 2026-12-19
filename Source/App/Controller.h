@@ -34,7 +34,6 @@
 #include "Harmony.h"
 #include "LibraryDb.h"
 
-#include <juce_gui_basics/juce_gui_basics.h>
 
 namespace kal
 {

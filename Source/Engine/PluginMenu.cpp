@@ -20,7 +20,6 @@
 
 namespace kal::pluginmenu
 {
-using namespace juce;
 
 const char* heading (DeviceRole r)
 {

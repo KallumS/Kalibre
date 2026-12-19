@@ -29,7 +29,6 @@
 #include "Editors.h"
 #include "Streams.h"
 
-#include <juce_gui_basics/juce_gui_basics.h>
 #include <functional>
 
 #include <memory>
@@ -75,7 +74,7 @@ int64_t ownerOf (void* nativeView);    // Kalibre's window (its native view's), 
 bool onShownSpace (void* nativeView);  // the Mac: on the Space being shown (elsewhere, true)
 #if KF_MAC
 // The helper's window (a bare kf::ui::MacWindow, a panel) placed just over Kalibre's.
-void placePanel (void* nsWindow, juce::Rectangle<int> onScreen, int64_t above, bool visible, bool reorder);
+void placePanel (void* nsWindow, kf::draw::IntRect onScreen, int64_t above, bool visible, bool reorder);
 #else
 void setOwner (void* nativeWindow, int64_t owner);   // kept over Kalibre's window, hidden with it
 #endif

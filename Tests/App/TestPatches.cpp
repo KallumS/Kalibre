@@ -2,6 +2,7 @@
 // SINE, Kontakt or Engine, each says so and nothing is found; on one with them (the
 // musician's Mac), what's read is checked.
 #include "Check.h"
+#include "JuceForTests.h"   // JUCE, which Kalibre's headers no longer bring (an API move)
 
 #include "Patches.h"
 #include "PatchSources.h"

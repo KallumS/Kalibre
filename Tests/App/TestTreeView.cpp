@@ -6,6 +6,7 @@
 // the same one chosen, the same groups open, the same row numbers and places.
 
 #include "Check.h"
+#include "Messages.h"
 #include "Theme.h"
 #include "JuceLook.h"
 #include "TreeView.h"
@@ -20,7 +21,7 @@
 
 namespace
 {
-void pump (int ms) { juce::MessageManager::getInstance()->runDispatchLoopUntil (ms); }
+void pump (int ms) { kf::messages::runDispatchLoopUntil (ms); }
 
 struct InKalibresLook
 {

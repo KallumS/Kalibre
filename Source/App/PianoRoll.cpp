@@ -15,7 +15,6 @@
 
 namespace kal
 {
-using namespace juce;
 
 static bool isBlack (int pitch)
 {
@@ -766,7 +765,7 @@ void PianoRoll::setVelocityAt (const uikf::Event& e)
     const auto va = velocityArea();
     const auto kind = noteKind();
     const double v = noteopt::lowest (kind) + (noteopt::highest (kind) - noteopt::lowest (kind))
-                   * jlimit (0.0, 1.0, (double) (va.getBottom() - 2 - e.y) / (va.getHeight() - 6));
+                   * kf::limit (0.0, 1.0, (double) (va.getBottom() - 2 - e.y) / (va.getHeight() - 6));
     // The note under the pointer, or every chosen note when the pointer is over one of them.
     const Tick at = relAt ((float) e.x);
     const Tick reach = timeline.ticksFor (4.0f);

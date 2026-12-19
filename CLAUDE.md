@@ -179,7 +179,13 @@ without JUCE, the system's clipboard Kalibre's own
 that failed first, Shift-clicks seen in Kalibre's own windows, a plug-in
 apart's window raised on every press, and the Morph's and splits'
 windows a step along from Kalibre's (`Window::activeWindow`); each
-proved against JUCE's;
+proved against JUCE's; then the JUCE half in files of its own
+(`EditorsJuce.h`, `OwnTypesJuce.h`), MIDI in on Kalibre's own message,
+`kf::OwnedArray` (JUCE's ported, `docs/framework/containers.md`),
+`kf::folders` giving `kf::File`, crash reports' times `kf::Time`,
+Kalibre's own resampler (`kf::dsp::LagrangeInterpolator`, to the bit),
+and `using namespace juce` out of 77 files (`tools/nojuce.py` checks a
+file builds without JUCE);
 the session record's "Left, in order" says what's next.
 Build 890's Mac menu bar held only the Kalibre menu (fixed, ee5b3ca; a
 fixed app of 890's code is in `../Kalibre-890-menus`, removed once the

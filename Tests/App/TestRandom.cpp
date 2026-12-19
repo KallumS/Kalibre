@@ -1,5 +1,7 @@
 // The Random button (decision 0101): a whole song by chance, that plays.
 #include "OwnProcessor.h"
+#include "JuceForTests.h"   // JUCE, which Kalibre's headers no longer bring (an API move)
+#include "Messages.h"
 #include "Check.h"
 #include "BuiltinInstruments.h"
 #include "Controller.h"
@@ -141,12 +143,12 @@ TEST ("random: the Random button is at the top right of the top bar, and asks to
             // A changed song: the question comes first, and the song stays until it's answered.
             c.apply ("Change", [] (Project& p) { p.tempo.setTempoAt (0, 99); });
             random->triggerClick();
-            MessageManager::getInstance()->runDispatchLoopUntil (50);
+            kf::messages::runDispatchLoopUntil (50);
             auto* asked = uikf::askedIn (w);
             CHECK (asked != nullptr);
             CHECK_EQ (c.project.tempo.bpmAt (0), 99.0);
             if (asked) asked->answer (2);   // Don't Save: the random song comes
-            for (int i = 0; i < 100 && c.project.tracks.size() < 4; ++i) MessageManager::getInstance()->runDispatchLoopUntil (20);
+            for (int i = 0; i < 100 && c.project.tracks.size() < 4; ++i) kf::messages::runDispatchLoopUntil (20);
             CHECK (c.project.tracks.size() >= 4);
         }
     }
@@ -351,12 +353,12 @@ TEST ("song versions: 1 and 2 sit left of Random in the top bar; clicking 2 make
             CHECK (bar->songOne.getToggleState() && ! bar->songTwo.getToggleState());
 
             bar->songTwo.triggerClick();
-            MessageManager::getInstance()->runDispatchLoopUntil (50);
+            kf::messages::runDispatchLoopUntil (50);
             CHECK_EQ (c.project.songVersions(), 2);
             CHECK_EQ (c.project.songVersion, 1);
             CHECK (bar->songTwo.getToggleState() && ! bar->songOne.getToggleState());
             bar->songOne.triggerClick();
-            MessageManager::getInstance()->runDispatchLoopUntil (50);
+            kf::messages::runDispatchLoopUntil (50);
             CHECK_EQ (c.project.songVersion, 0);
             CHECK (c.message.contains ("Song version 1"));
 
@@ -464,7 +466,7 @@ TEST ("random settings: the Random button sits in each plug-in's header, beside 
             CHECK (std::abs (random->getRight() - bypass->getX()) <= 6);
             const auto steps = c.history.size();
             random->triggerClick();
-            MessageManager::getInstance()->runDispatchLoopUntil (50);
+            kf::messages::runDispatchLoopUntil (50);
             CHECK_EQ (c.history.size(), steps + 1);
         }
     }
@@ -493,7 +495,7 @@ TEST ("random settings: a utility has no Random, and the button says why; the re
     const auto out = File::getSpecialLocation (File::tempDirectory).getChildFile ("Kalibre Random Settings Report.txt");
     out.deleteFile();
     c.randomSettingsReport (out);
-    for (int i = 0; i < 3000 && ! out.existsAsFile(); ++i) MessageManager::getInstance()->runDispatchLoopUntil (20);
+    for (int i = 0; i < 3000 && ! out.existsAsFile(); ++i) kf::messages::runDispatchLoopUntil (20);
     CHECK (out.existsAsFile());
     const auto text = out.loadFileAsString();
     CHECK (text.contains ("== Kalibre Synth"));

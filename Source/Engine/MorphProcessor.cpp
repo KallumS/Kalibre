@@ -37,7 +37,6 @@
 
 namespace kal
 {
-using namespace juce;
 
 std::function<void (std::function<void (const PluginRef&)>)> MorphProcessor::choosePlugin;
 
@@ -264,7 +263,7 @@ class SloppyTest : public kf::audio::Processor
 public:
     static double hash (int n)
     {
-        uint32 x = (uint32) n ^ 0x9e3779b9u;
+        std::uint32_t x = (std::uint32_t) n ^ 0x9e3779b9u;
         x *= 0x85ebca6bu; x ^= x >> 13; x *= 0xc2b2ae35u; x ^= x >> 16;
         return x / 4294967296.0;
     }
@@ -327,7 +326,7 @@ public:
     bool producesMidi() const override { return false; }
 
 private:
-    struct Voice { bool on = false; int pitch = 0, vel = 0; int64 age = 0, off = -1; };
+    struct Voice { bool on = false; int pitch = 0, vel = 0; std::int64_t age = 0, off = -1; };
     std::array<Voice, 32> voices {};
     double rate = 48000;
     int cc7 = 100;
@@ -345,7 +344,7 @@ public:
     void processBlock (kf::audio::Buffer<float>& b, kf::midi::Buffer& m) override
     {
         m.clear();
-        const auto every = (int64) (rate * 0.25), length = (int64) (rate * 0.1);
+        const auto every = (std::int64_t) (rate * 0.25), length = (std::int64_t) (rate * 0.1);
         const std::uint8_t on[] { 0x90, 72, 100 }, off[] { 0x80, 72, 0 };
         for (int i = 0; i < b.getNumSamples(); ++i, ++at)
         {
@@ -360,7 +359,7 @@ public:
 
 private:
     double rate = 48000;
-    int64 at = 0;
+    std::int64_t at = 0;
 };
 } // namespace
 
@@ -506,7 +505,7 @@ bool MorphProcessor::loadSample (int c, const kf::File& f, kf::String& error)
 {
     auto reader = audiofile::open (f);
     if (! reader) { error = "That file isn't audio Kalibre can read."; return false; }
-    const auto frames = (int) kf::smallest<int64> (reader->lengthInSamples, (int64) (reader->sampleRate * 60));
+    const auto frames = (int) kf::smallest<std::int64_t> (reader->lengthInSamples, (std::int64_t) (reader->sampleRate * 60));
     kf::audio::Buffer<float> buf (2, frames);
     audiofile::read (*reader, buf, 0, frames, 0, true, true);
     closeCornerWindow (c);
@@ -847,7 +846,7 @@ public:
         addAndMakeVisible (pad);
         for (int c = 0; c < 4; ++c)
         {
-            auto* b = buttons.add (new theme::HouseButton (String (morph::cornerName (c))));
+            auto* b = buttons.add (new theme::HouseButton (kf::String (morph::cornerName (c))));
             // A corner with a plug-in: its window. Empty or a sample, or a right-click: what it plays.
             b->onClick = [this, c]
             {
@@ -903,7 +902,7 @@ public:
         for (int c = 0; c < 4; ++c)
         {
             const auto& corner = proc.corner (c);
-            const String name (morph::cornerName (c));
+            const kf::String name (morph::cornerName (c));
             auto* b = buttons[c];
             const bool plug = corner.plugin != nullptr;
             b->setButtonText (plug ? name : name + ui::u8 ("\xe2\x80\xa6"));

@@ -6,6 +6,9 @@
 // turned upside down and added to the other, must leave exact silence, for
 // the synth alone and for a whole song with heavy automation and modulation.
 #include "Check.h"
+#include "JuceForTests.h"   // JUCE, which Kalibre's headers no longer bring (an API move)
+#include "Clock.h"
+#include "Messages.h"
 #include "MadeDevice.h"
 #include "BuiltFor.h"   // KF_MAC, KF_WINDOWS, KF_LINUX (0199 layer 7)
 #include "Controller.h"
@@ -425,7 +428,7 @@ TEST ("plug-ins apart: a plug-in that crashes stops only itself: the message lin
         p.processBlock (b, m);
         return b.getSample (0, block - 1);
     };
-    auto settle = [] (int ms) { MessageManager::getInstance()->runDispatchLoopUntil (ms); };
+    auto settle = [] (int ms) { kf::messages::runDispatchLoopUntil (ms); };
 
     stand->getParameters()[0]->setValue (0.5f);   // its gain
     through (*held);
@@ -525,7 +528,7 @@ namespace
 bool waitFor (std::function<bool()> done, int ms = 5000)
 {
     for (int waited = 0; waited < ms && ! done(); waited += 10)
-        MessageManager::getInstance()->runDispatchLoopUntil (10);
+        kf::messages::runDispatchLoopUntil (10);
     return done();
 }
 
@@ -587,7 +590,7 @@ void lookFor (const char* what)
     if (ms <= 0) return;
     std::printf ("    look: %s\n", what);
     std::fflush (stdout);
-    MessageManager::getInstance()->runDispatchLoopUntil (ms);
+    kf::messages::runDispatchLoopUntil (ms);
 }
 } // namespace
 
@@ -726,9 +729,9 @@ TEST ("plug-ins apart: plug-ins apart beside each other play at once, even on on
         double best = 1.0e9;
         for (int i = 0; i < 3; ++i)
         {
-            const auto start = Time::getMillisecondCounterHiRes();
+            const auto start = kf::time::msCounterHiRes();
             CHECK (engine.render (p, folder, folder.getChildFile ("busy-apart.wav"), o, {}, error));
-            best = jmin (best, Time::getMillisecondCounterHiRes() - start);
+            best = jmin (best, kf::time::msCounterHiRes() - start);
         }
         return best;
     };
@@ -950,7 +953,7 @@ TEST ("plug-ins apart: programs: the list, the one chosen, renamed, and the soun
         p->changeProgramName (1, "Renamed");
         p->prepareToPlay (rate, block);
     }
-    MessageManager::getInstance()->runDispatchLoopUntil (100);   // a latency the program changed, passed on
+    kf::messages::runDispatchLoopUntil (100);   // a latency the program changed, passed on
     CHECK_EQ (apart->getCurrentProgram(), together->getCurrentProgram());
     CHECK (apart->getProgramName (1) == together->getProgramName (1));
     CHECK_EQ (apart->getLatencySamples(), together->getLatencySamples());
@@ -1006,7 +1009,7 @@ TEST ("plug-ins apart: a knob the plug-in turns itself reaches Kalibre's listene
             p->processBlock (buffer, midi);
         }
     }
-    MessageManager::getInstance()->runDispatchLoopUntil (200);
+    kf::messages::runDispatchLoopUntil (200);
     std::printf ("  Width: %.4f and %.4f; told %d and %d times; gestures %d/%d and %d/%d\n",
                  together->getParameters()[a.index]->getValue(), apart->getParameters()[b.index]->getValue(),
                  (int) a.values.size(), (int) b.values.size(), a.begun, a.ended, b.begun, b.ended);
@@ -1045,7 +1048,7 @@ TEST ("plug-ins apart: last touched and MIDI learn: a knob turned on a plug-in a
         p->beginChangeGesture();
         p->setValueNotifyingHost (0.3f);
         p->endChangeGesture();
-        MessageManager::getInstance()->runDispatchLoopUntil (20);
+        kf::messages::runDispatchLoopUntil (20);
         CHECK_EQ (c.lastTouched.param, cutoff);
         CHECK (c.lastTouched.device == dev);
         c.learnLastTouched();
@@ -1055,7 +1058,7 @@ TEST ("plug-ins apart: last touched and MIDI learn: a knob turned on a plug-in a
         CHECK_EQ (c.project.midiMappings.size(), size_t (1));
         if (c.project.midiMappings.empty()) continue;
         c.mapped (c.project.midiMappings[0], 0.75);
-        MessageManager::getInstance()->runDispatchLoopUntil (20);
+        kf::messages::runDispatchLoopUntil (20);
         std::printf ("  %s: last touched %d (Cutoff %d); the learned controller set it to %.3f\n", apart ? "apart" : "in Kalibre",
                      c.lastTouched.param, cutoff, p->getValue());
         CHECK (std::abs (p->getValue() - 0.75f) < 1.0e-6f);
@@ -1088,7 +1091,7 @@ TEST ("plug-ins apart: a file dropped on a plug-in's own window (Kontakt's .nki,
             auto& w = stand->windowShared();
             CHECK (waitFor ([&] { return w.open.load() == 1 && w.shownVisible.load() == 1; }));
         }
-        MessageManager::getInstance()->runDispatchLoopUntil (200);
+        kf::messages::runDispatchLoopUntil (200);
         kf::String said;
         const bool dropped = kontakt::dropFile (*shown.panel(), file, { 0.5f, 0.5f }, said);
         // JUCE gives a plug-in its drop a moment later, by a message (so a plug-in's own modal loop can't hold the system's drag).
@@ -1155,7 +1158,7 @@ TEST ("plug-ins apart: a sideways swipe over a plug-in apart moves what holds it
         w.swipesWritten.store (n + 1);
     }
     CHECK (waitFor ([&] { return moved != 0; }));
-    MessageManager::getInstance()->runDispatchLoopUntil (50);
+    kf::messages::runDispatchLoopUntil (50);
     std::printf ("  the rack moved %.0f pixels (12 then -5 sent)\n", moved);
     CHECK_EQ (moved, 7.0f);
     watch.reset();

@@ -20,7 +20,6 @@
 
 namespace kal
 {
-using namespace juce;
 
 namespace
 {

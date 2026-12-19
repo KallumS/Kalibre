@@ -14,6 +14,7 @@
 // scratch folder first (kf::folders, 0191) and that folder is deleted after.
 
 #include "OwnTypes.h"
+#include "Messages.h"
 #include "OwnTypesJuce.h"
 #include "BuiltFor.h"   // KF_MAC, KF_WINDOWS, KF_LINUX (0199 layer 7)
 #include "System.h"
@@ -251,9 +252,9 @@ struct Rig
         c.project = std::move (song);
         device = std::make_unique<BenchDevice> (blockSize);
         engine.audioDeviceAboutToStart (device.get());
-        MessageManager::getInstance()->runDispatchLoopUntil (20);
+        kf::messages::runDispatchLoopUntil (20);
         c.refresh();
-        MessageManager::getInstance()->runDispatchLoopUntil (50);
+        kf::messages::runDispatchLoopUntil (50);
     }
     void stop()
     {
@@ -359,7 +360,7 @@ void changesWhilePlaying (Results& r, int tracks, int changes, bool synths = tru
             rig.c.refresh();
             ms.push_back (msSince (t0));
             changing = false;
-            MessageManager::getInstance()->runDispatchLoopUntil (30);
+            kf::messages::runDispatchLoopUntil (30);
         }
         return statsOf (ms);
     };
@@ -432,7 +433,7 @@ void window (Results& r, const Project& song, int frames)
     auto time = [&] (const kf::String& name, const kf::String& about)
     {
         w->resized();
-        MessageManager::getInstance()->runDispatchLoopUntil (50);
+        kf::messages::runDispatchLoopUntil (50);
         (void) w.createComponentSnapshot (w.getLocalBounds(), true, 1.0f);   // the first, warming caches, not counted
         std::vector<double> ms;
         for (int i = 0; i < frames; ++i)
@@ -545,20 +546,20 @@ void screen (Results& r, const Project& song, double seconds)
     timed.addToDesktop (ComponentPeer::windowAppearsOnTaskbar);
     timed.setTopLeftPosition (40, 40);
     timed.setVisible (true);
-    MessageManager::getInstance()->runDispatchLoopUntil (500);
+    kf::messages::runDispatchLoopUntil (500);
 
     // step: moves the view a little, as a frame of a scroll would.
     auto measure = [&] (const kf::String& name, const kf::String& about, std::function<void()> step)
     {
         timed.resized();
-        MessageManager::getInstance()->runDispatchLoopUntil (200);
+        kf::messages::runDispatchLoopUntil (200);
         timed.frames.clear();
         timed.lastRefresh = -1;
         int refreshes = 0;
         // Once a screen refresh, as JUCE's own animations are driven.
         VBlankAttachment vblank (&timed, [&] { timed.refresh = ++refreshes; step(); });
         const auto t0 = SteadyClock::now();
-        MessageManager::getInstance()->runDispatchLoopUntil ((int) (seconds * 1000.0));
+        kf::messages::runDispatchLoopUntil ((int) (seconds * 1000.0));
         const double took = msSince (t0) / 1000.0;
         const auto s = statsOf (timed.frames);
         auto d = detailOf (s);
@@ -593,7 +594,7 @@ void screen (Results& r, const Project& song, double seconds)
         rig.c.editor = EditorKind::PianoRoll;
         rig.c.zoneTab = ZoneTab::Editor;
         rig.c.viewChanged();
-        MessageManager::getInstance()->runDispatchLoopUntil (200);
+        kf::messages::runDispatchLoopUntil (200);
         if (auto* roll = findView<PianoRoll> (w))
         {
             int frame = 0;
@@ -609,7 +610,7 @@ void screen (Results& r, const Project& song, double seconds)
     }
     rig.c.zoneTab = ZoneTab::Mixer;
     rig.c.viewChanged();
-    MessageManager::getInstance()->runDispatchLoopUntil (200);
+    kf::messages::runDispatchLoopUntil (200);
     // The mixer drawn again every refresh, as its meters are while playing.
     measure ("screen.mixer", "the mixer, its meters drawn every refresh", [&] { w.repaint(); });
     timed.removeFromDesktop();
@@ -692,8 +693,8 @@ void uiTimes (Results& r, const Project& song, int times)
     w.addToDesktop (ComponentPeer::windowAppearsOnTaskbar);
     w.setTopLeftPosition (40, 40);
     w.setVisible (true);
-    MessageManager::getInstance()->runDispatchLoopUntil (300);
-    auto settle = [] { MessageManager::getInstance()->runDispatchLoopUntil (30); };
+    kf::messages::runDispatchLoopUntil (300);
+    auto settle = [] { kf::messages::runDispatchLoopUntil (30); };
     auto measure = [&] (const kf::String& name, const kf::String& about, std::function<double()> once)
     {
         (void) once();   // the first warms caches: not counted
@@ -711,7 +712,7 @@ void uiTimes (Results& r, const Project& song, int times)
         {
             using kf::ui::DrawnMenu;
             uikf::show (w->menuFor (1), &w);
-            for (int i = 0; i < 500 && DrawnMenu::levels() == 0; ++i) MessageManager::getInstance()->runDispatchLoopUntil (1);
+            for (int i = 0; i < 500 && DrawnMenu::levels() == 0; ++i) kf::messages::runDispatchLoopUntil (1);
             if (DrawnMenu::levels() > 0)   // drawn once, as JUCE's snapshot below draws its window
             {
                 const auto f = DrawnMenu::frameOf (0);
@@ -731,7 +732,7 @@ void uiTimes (Results& r, const Project& song, int times)
             double opened = -1.0;
             uikf::closeMacMenuWhenOpen ([&] { opened = msSince (t0); });
             uikf::show (w->menuFor (1), &w);
-            for (int i = 0; i < 5000 && opened < 0; ++i) MessageManager::getInstance()->runDispatchLoopUntil (1);
+            for (int i = 0; i < 5000 && opened < 0; ++i) kf::messages::runDispatchLoopUntil (1);
             settle();
             return opened;
         }
@@ -741,7 +742,7 @@ void uiTimes (Results& r, const Project& song, int times)
         Component* shown = nullptr;
         for (int i = 0; i < 500 && shown == nullptr; ++i)
         {
-            MessageManager::getInstance()->runDispatchLoopUntil (1);
+            kf::messages::runDispatchLoopUntil (1);
             if (Desktop::getInstance().getNumComponents() > before)
                 shown = Desktop::getInstance().getComponent (Desktop::getInstance().getNumComponents() - 1);
         }

@@ -1,6 +1,8 @@
 // What the full UAT of 23 November found (decision 0133), each first as a
 // test that failed.
 #include "OwnProcessor.h"
+#include "JuceForTests.h"   // JUCE, which Kalibre's headers no longer bring (an API move)
+#include "Messages.h"
 #include "Check.h"
 #include "MadeDevice.h"
 #include "UiJuce.h"
@@ -47,7 +49,7 @@ TEST ("questions: a question with a field to type in has the field ready, its te
     w->addButton ("Rename", 1);
     w->addButton ("Cancel", 0);
     ui::present (w, ModalCallbackFunction::create ([] (int) {}), true);
-    MessageManager::getInstance()->runDispatchLoopUntil (50);
+    kf::messages::runDispatchLoopUntil (50);
     auto* field = w->getTextEditor ("name");
     CHECK (field != nullptr);
     if (field != nullptr)
@@ -56,7 +58,7 @@ TEST ("questions: a question with a field to type in has the field ready, its te
         CHECK_EQ (field->getHighlightedText(), String ("Section 1"));
     }
     w->exitModalState (0);
-    MessageManager::getInstance()->runDispatchLoopUntil (50);
+    kf::messages::runDispatchLoopUntil (50);
     ui::setHost (nullptr);
     host.removeFromDesktop();
 }
@@ -84,15 +86,15 @@ TEST ("last touched: switching to B and back, loading a preset or a state, isn't
     p->beginChangeGesture();
     p->setValueNotifyingHost (0.3f);
     p->endChangeGesture();
-    MessageManager::getInstance()->runDispatchLoopUntil (20);
+    kf::messages::runDispatchLoopUntil (20);
     CHECK_EQ (c.lastTouched.param, cutoff);
     c.switchAB (dev);
-    MessageManager::getInstance()->runDispatchLoopUntil (20);
+    kf::messages::runDispatchLoopUntil (20);
     c.switchAB (dev);
-    MessageManager::getInstance()->runDispatchLoopUntil (20);
+    kf::messages::runDispatchLoopUntil (20);
     CHECK_EQ (c.lastTouched.param, cutoff);
     c.undo();
-    MessageManager::getInstance()->runDispatchLoopUntil (20);
+    kf::messages::runDispatchLoopUntil (20);
     CHECK_EQ (c.lastTouched.param, cutoff);
 }
 
@@ -137,7 +139,7 @@ TEST ("top bar: with tempo changes its label 'Tempo (changes)' fits its box, not
         w.setSize (1440, 900);
         CHECK (w->topBar().tempoLabelFits());
         c.apply ("Tempo", [] (Project& p) { p.tempo.setTempoAt (PPQ * 32, 90.0); });
-        MessageManager::getInstance()->runDispatchLoopUntil (100);
+        kf::messages::runDispatchLoopUntil (100);
         CHECK (w->topBar().tempoLabelFits());
     }
     LookAndFeel::setDefaultLookAndFeel (nullptr);
@@ -259,10 +261,10 @@ TEST ("drums: right-clicking a pad's name opens its menu, as right-clicking the 
             uikf::componentOf (*name)->mouseDown (e);
             // The menu comes up asynchronously: a loaded Mac runner can take a while.
             for (int i = 0; i < 40 && ! uikf::menuOpen(); ++i)
-                MessageManager::getInstance()->runDispatchLoopUntil (25);
+                kf::messages::runDispatchLoopUntil (25);
             CHECK (uikf::menuOpen());
             uikf::dismissMenus();
-            MessageManager::getInstance()->runDispatchLoopUntil (50);
+            kf::messages::runDispatchLoopUntil (50);
         }
     }
     LookAndFeel::setDefaultLookAndFeel (nullptr);
@@ -369,11 +371,11 @@ TEST ("device rack: every device's name shows over its panel: X/Y Morph, ScaleVi
         c.apply ("Add", [&] (Project& p) { ids[3] = edit::addDevice (p, t2, synthRef(), DeviceRole::Instrument); p.device (ids[3])->active = false; });
         uikf::Carried<DeviceRack> rack (c);
         rack.setSize (1400, 300);
-        MessageManager::getInstance()->runDispatchLoopUntil (50);
+        kf::messages::runDispatchLoopUntil (50);
         for (int i = 0; i < 3; ++i) CHECK (rack->nameFits (ids[i]));
         c.focusTrack = t2;
         c.sendChangeMessage();
-        MessageManager::getInstance()->runDispatchLoopUntil (50);
+        kf::messages::runDispatchLoopUntil (50);
         CHECK (rack->nameFits (ids[3]));
     }
     LookAndFeel::setDefaultLookAndFeel (nullptr);
@@ -399,11 +401,11 @@ TEST ("modulators: an LFO's knobs are named Rate, Phase, Both Ways and Amount, o
         p->beginChangeGesture();
         p->setValueNotifyingHost (0.4f);
         p->endChangeGesture();
-        MessageManager::getInstance()->runDispatchLoopUntil (20);
+        kf::messages::runDispatchLoopUntil (20);
         c.modulateLastTouched (ModKind::Lfo);
         uikf::Carried<DeviceRack> rack (c);
         rack.setSize (1400, 300);
-        MessageManager::getInstance()->runDispatchLoopUntil (50);
+        kf::messages::runDispatchLoopUntil (50);
         StringArray titles;
         std::function<void (Component&)> find = [&] (Component& in)
         {
@@ -512,7 +514,7 @@ TEST ("ReaImGui tools: Good Idea in the rack fills its panel's height, its New I
         host.addToDesktop (0);
         host.setVisible (true);
         for (int i = 0; i < 40 && rack->editorOf (dev) == nullptr; ++i)
-            MessageManager::getInstance()->runDispatchLoopUntil (25);
+            kf::messages::runDispatchLoopUntil (25);
         rack->resized();
         auto* ed = rack->editorOf (dev);
         CHECK (ed != nullptr);
@@ -541,7 +543,7 @@ TEST ("editor bar: at 1110 points wide (1440 with the browser open) every button
         uikf::Carried<LowerZone> zone (c);
         zone.setSize (1110, 400);
         c.sendChangeMessage();
-        MessageManager::getInstance()->runDispatchLoopUntil (50);
+        kf::messages::runDispatchLoopUntil (50);
         zone->resized();
         int shown = 0;
         for (auto* ch : zone.getChildren())
@@ -604,7 +606,7 @@ TEST ("notation: four bars fill the staff's width, not a tenth of it each (UAT)"
         uikf::Carried<NotationView> view (c);   // on screen as the lower zone has it (0197)
         view.setSize (1400, 500);
         c.sendChangeMessage();
-        MessageManager::getInstance()->runDispatchLoopUntil (50);
+        kf::messages::runDispatchLoopUntil (50);
         view.createComponentSnapshot (view.getLocalBounds());
         const float end = view->xOfTick (PPQ * 16);
         CHECK (end > 1400 * 0.75f);
@@ -882,17 +884,17 @@ TEST ("mixer with thousands of tracks: strips are kept when one is added; those 
         // Both muted: the one in sight shows it at once.
         const Id a = c.project.tracks[0].id, b = c.project.tracks[50].id;
         c.apply ("Mute", [&] (Project& p) { p.track (a)->mute = true; p.track (b)->mute = true; });
-        MessageManager::getInstance()->runDispatchLoopUntil (20);
+        kf::messages::runDispatchLoopUntil (20);
         CHECK (muteOf (first)->getToggleState());
         // Scrolled to the far one: it shows it too.
         view->setViewPosition ((int) far->bounds().x, 0);
         // (Up to 3 s for CI's slow Mac, where 150 ms wasn't always enough.)
-        MessageManager::getInstance()->runDispatchLoopUntil (150);
-        for (int i = 0; i < 60 && ! muteOf (far)->getToggleState(); ++i) MessageManager::getInstance()->runDispatchLoopUntil (50);
+        kf::messages::runDispatchLoopUntil (150);
+        for (int i = 0; i < 60 && ! muteOf (far)->getToggleState(); ++i) kf::messages::runDispatchLoopUntil (50);
         CHECK (muteOf (far)->getToggleState());
         // A track added: the strips already there are kept, not made again.
         c.addTrack (TrackKind::Track);
-        MessageManager::getInstance()->runDispatchLoopUntil (20);
+        kf::messages::runDispatchLoopUntil (20);
         bool kept = false;
         for (auto* ch : row->children()) kept |= ch == first;
         CHECK (kept);
@@ -916,14 +918,14 @@ TEST ("ReaImGui tools: a script's window not on screen runs no frames, so tools 
             std::unique_ptr<juce::Component> ed (testing::makeWindow (*inst));
             CHECK (ed != nullptr);
             const int first = luaToolFrames (*inst);       // the one that learns its size
-            MessageManager::getInstance()->runDispatchLoopUntil (300);
+            kf::messages::runDispatchLoopUntil (300);
             CHECK_EQ (luaToolFrames (*inst), first);        // not shown: none more
             Component host;
             host.setSize (900, 700);
             host.addAndMakeVisible (*ed);
             host.addToDesktop (0);
             host.setVisible (true);
-            MessageManager::getInstance()->runDispatchLoopUntil (1000);
+            kf::messages::runDispatchLoopUntil (1000);
             CHECK (ed->isShowing());
             CHECK (luaToolFrames (*inst) > first);          // shown: it draws
             host.removeChildComponent (ed.get());
@@ -951,7 +953,7 @@ TEST ("steps: Random on a bass track writes its tune down where the bass plays, 
     steps.setSize (900, 400);
     for (auto* ch : steps.getChildren())
         if (auto* b = uikf::viewIn<theme::HouseButton> (ch); b && b->getButtonText() == "Random") b->triggerClick();
-    MessageManager::getInstance()->runDispatchLoopUntil (50);
+    kf::messages::runDispatchLoopUntil (50);
     std::vector<int> pitches;
     for (auto& n : c.project.clip (fresh)->midi.notes) if (n.from == NoteFrom::Steps) pitches.push_back (n.pitch);
     CHECK (! pitches.empty());

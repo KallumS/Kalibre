@@ -17,7 +17,6 @@
 
 namespace kal
 {
-using namespace juce;
 
 PluginRef drumPadsRef()
 {
@@ -346,7 +345,7 @@ void DrumPadsProcessor::processBlock (kf::audio::Buffer<float>& audio, kf::midi:
             const int note = d->pluginNote[(size_t) tr.pad];
             if (v.heldNote >= 0) v.midi.addEvent (kf::midi::Message::noteOff (1, v.heldNote), tr.at);
             v.heldNote = note;
-            v.midi.addEvent (kf::midi::Message::noteOn (1, note, (uint8) kf::limit (1, 127, tr.velocity)), tr.at);
+            v.midi.addEvent (kf::midi::Message::noteOn (1, note, (std::uint8_t) kf::limit (1, 127, tr.velocity)), tr.at);
             v.offIn = -1;
             if (tr.gate >= 0)
             {

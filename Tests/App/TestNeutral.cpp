@@ -2,6 +2,7 @@
 // Kalibre does that never changes the sound, each proved by a render that
 // cancels exactly against what went in; and the few rules for what does.
 #include "Check.h"
+#include "JuceForTests.h"   // JUCE, which Kalibre's headers no longer bring (an API move)
 #include "Controller.h"
 #include "Edit.h"
 #include "Engine.h"

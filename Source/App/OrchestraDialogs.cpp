@@ -9,7 +9,6 @@
 
 namespace kal::orchestra
 {
-using namespace juce;
 
 namespace
 {
@@ -256,7 +255,7 @@ void exportQueue (Controller& c, uikf::FilePanels& chooser)
             {
                 if (! fc.getResult().isDirectory()) return;
                 c.say ("Exporting" + ellipsis);
-                MessageManager::callAsync ([&c, f = fc.getResult()] { c.runExportQueue (f); });
+                kf::messages::post ([&c, f = fc.getResult()] { c.runExportQueue (f); });
             });
         }
     });

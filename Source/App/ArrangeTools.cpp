@@ -5,7 +5,6 @@
 #include "OwnTypes.h"
 #include "ToolPicker.h"
 
-using namespace juce;
 
 namespace kal
 {

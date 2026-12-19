@@ -3,7 +3,7 @@
 #include "PluginManager.h"
 #include "Messages.h"
 #include "Threads.h"
-#include "MessageLoop.h"
+#include "App.h"
 #include "PluginApart.h"
 #include "Vst3Host.h"
 #include "AuHost.h"
@@ -625,7 +625,7 @@ void PluginManager::finishControls()
 int PluginManager::runWorker (int argc, char* argv[])
 {
     if (argc < 5) return 2;
-    useJuceMessageLoop();   // kf's messages, here too (0194, layer 6)
+    kf::app::useSystemLoop (argc, (const char**) argv);   // kf's messages on the system's own loop (0199 layer 7, piece 7)
     const bool readingControls = argc > 5 && kf::String::fromUTF8 (argv[5]) == "controls";   // the Random Settings Report (0104)
     const kf::String format = kf::String::fromUTF8 (argv[2]);
     const kf::String id = kf::String::fromUTF8 (argv[3]);
@@ -637,9 +637,8 @@ int PluginManager::runWorker (int argc, char* argv[])
     };
     say ("looking at it (" + format + ")");
 
-    juce::ScopedJuceInitialiser_GUI gui;
    #if KF_MAC
-    juce::Process::setDockIconVisible (false);
+    kf::app::setDockIconVisible (false);
    #endif
     // Kalibre's own formats, and LV2's world, as in the manager.
     std::shared_ptr<lv2::World> lv2World;

@@ -5,6 +5,8 @@
 // on its own system and kept in a class of its own, so it's ported here, line
 // for line on JUCE's own File and String: that's the answer wanted.
 #include "Check.h"
+#include "Clock.h"
+#include "Messages.h"
 #include "OwnTypesJuce.h"
 #include "BuiltFor.h"   // KF_MAC, KF_WINDOWS, KF_LINUX (0199 layer 7)
 #include "OwnTypes.h"
@@ -67,7 +69,7 @@ String joined (const std::vector<kf::String>& lines)
 // A scratch folder (not Kalibre's own files): a folder of takes with one in it.
 File scratch (const char* name)
 {
-    const auto dir = File::getSpecialLocation (File::tempDirectory).getChildFile (String (name) + "-" + String (Time::currentTimeMillis()));
+    const auto dir = File::getSpecialLocation (File::tempDirectory).getChildFile (String (name) + "-" + String (kf::time::nowMs()));
     dir.getChildFile ("Takes").createDirectory();
     dir.getChildFile ("Takes").getChildFile ("take 1.wav").replaceWithText ("x");
     return dir;
@@ -260,7 +262,7 @@ String saidChosen (const P::Chosen& c)
 // Waits for a program's answer (a few seconds at most).
 bool waitFor (const bool& answered, int ms = 5000)
 {
-    for (int i = 0; i < ms / 10 && ! answered; ++i) MessageManager::getInstance()->runDispatchLoopUntil (10);
+    for (int i = 0; i < ms / 10 && ! answered; ++i) kf::messages::runDispatchLoopUntil (10);
     return answered;
 }
 #endif
@@ -433,7 +435,7 @@ TEST ("stage 6 (0199, layer 5): on Linux an Open or Save panel is kdialog or zen
         answered = false;
         const auto made = dir.getChildFile ("made");
         auto close = uikf::runLinuxPanel (run ({ "sh", "-c", "sleep 1; echo x > made; echo /late" }, false, kal::own (dir).getFullPathName()), keep);
-        MessageManager::getInstance()->runDispatchLoopUntil (200);
+        kf::messages::runDispatchLoopUntil (200);
         close();
         CHECK (! waitFor (answered, 2000));
         CHECK (! made.exists());
@@ -499,8 +501,8 @@ struct JuceBrowser
     {
         // Its list is read on a thread, a piece at a time; then a message tells the list.
         for (int i = 0; i < 200 && list->directoryContentsList.isStillLoading(); ++i)
-            MessageManager::getInstance()->runDispatchLoopUntil (10);
-        MessageManager::getInstance()->runDispatchLoopUntil (30);
+            kf::messages::runDispatchLoopUntil (10);
+        kf::messages::runDispatchLoopUntil (30);
     }
     WildcardFileFilter filter;
     FileBrowserComponent browser;
@@ -741,7 +743,7 @@ TEST ("stage 6 (0199, layer 7): the box around Kalibre's drawn Open and Save pan
                 const int r = rowNamed (browser.entries(), "c9.wav");
                 browser.list().selectRow (r);
                 browser.list().keyPressed (kf::ui::Key (kf::ui::Key::enter));
-                MessageManager::getInstance()->runDispatchLoopUntil (150);   // the button's click comes a moment later, as JUCE's triggerClick
+                kf::messages::runDispatchLoopUntil (150);   // the button's click comes a moment later, as JUCE's triggerClick
                 CHECK_EQ (finished, 1);
                 CHECK_EQ (asked, saving ? 1 : 0);
                 if (auto* dirPictures = std::getenv ("KALIBRE_TEST_PICTURES"))
@@ -798,7 +800,7 @@ TEST ("stage 6 (0199, layer 7): a combo box typed into (the drawn panel's path b
                     typed->setText (t);
                     if (typed->onTextChange) typed->onTextChange();
                     s += " | typed " + std::string (t) + ": '" + box.getText().toStdString() + "' id " + std::to_string (box.getSelectedId()) + " told " + std::to_string (told);
-                    MessageManager::getInstance()->runDispatchLoopUntil (30);
+                    kf::messages::runDispatchLoopUntil (30);
                     s += " then " + std::to_string (told);
                 };
                 type ("/somewhere");
@@ -819,7 +821,7 @@ TEST ("stage 6 (0199, layer 7): a combo box typed into (the drawn panel's path b
                 {
                     label->setText (t, sendNotification);
                     s += " | typed " + std::string (t) + ": '" + box.getText().toStdString() + "' id " + std::to_string (box.getSelectedId()) + " told " + std::to_string (told);
-                    MessageManager::getInstance()->runDispatchLoopUntil (30);
+                    kf::messages::runDispatchLoopUntil (30);
                     s += " then " + std::to_string (told);
                 };
                 type ("/somewhere");

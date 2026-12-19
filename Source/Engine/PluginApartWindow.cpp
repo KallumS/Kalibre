@@ -24,7 +24,6 @@
 
 namespace kal::apartwindow
 {
-using namespace juce;
 
 //==============================================================================
 // Kalibre's side.
@@ -33,8 +32,8 @@ namespace
 struct Placement
 {
     bool visible = false;
-    Rectangle<int> onScreen;
-    Point<int> offset;
+    kf::draw::IntRect onScreen;
+    kf::draw::IntPoint offset;
     float scale = 1.0f;
     int64_t owner = 0;
     uint32_t raise = 0;
@@ -178,7 +177,7 @@ private:
                 // the rack's JUCE clip said (0199 layer 7, piece 6).
                 const auto s = own->shownOf (*this);
                 const auto o = system->screenOrigin();
-                now.onScreen = Rectangle<float> (o.x + s.part.x, o.y + s.part.y, s.part.w, s.part.h).toNearestInt();
+                now.onScreen = kf::draw::Rect { o.x + s.part.x, o.y + s.part.y, s.part.w, s.part.h }.toNearestInt();
                 now.visible = ! now.onScreen.isEmpty();
                 now.offset = { kf::roundToInt (s.area.x - s.part.x), kf::roundToInt (s.area.y - s.part.y) };
                 now.scale = s.scale;
@@ -466,9 +465,9 @@ private:
         const auto first = win.placed.load (std::memory_order_acquire);
         if (first == seen || (first & 1) != 0) return;
         const bool visible = win.visible.load (std::memory_order_relaxed) != 0;
-        const Rectangle<int> onScreen (win.x.load (std::memory_order_relaxed), win.y.load (std::memory_order_relaxed),
+        const kf::draw::IntRect onScreen (win.x.load (std::memory_order_relaxed), win.y.load (std::memory_order_relaxed),
                                        win.width.load (std::memory_order_relaxed), win.height.load (std::memory_order_relaxed));
-        const Point<int> offset (win.offsetX.load (std::memory_order_relaxed), win.offsetY.load (std::memory_order_relaxed));
+        const kf::draw::IntPoint offset (win.offsetX.load (std::memory_order_relaxed), win.offsetY.load (std::memory_order_relaxed));
         const float s = win.scale.load (std::memory_order_relaxed);
         const int64_t owner = win.owner.load (std::memory_order_relaxed);
         const uint32_t raise = win.raise.load (std::memory_order_relaxed);
@@ -484,7 +483,7 @@ private:
         win.shown.store (first, std::memory_order_release);
     }
 
-    void show (bool visible, Rectangle<int> onScreen, Point<int> offset, float s, int64_t owner, uint32_t raise)
+    void show (bool visible, kf::draw::IntRect onScreen, kf::draw::IntPoint offset, float s, int64_t owner, uint32_t raise)
     {
         const bool raising = raise != raisedFor || owner != ownerNow;
         raisedFor = raise;

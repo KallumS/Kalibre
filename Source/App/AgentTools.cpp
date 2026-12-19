@@ -21,7 +21,6 @@
 
 namespace kal
 {
-using namespace juce;
 using json = mcp::json;
 using mcp::Reply;
 
@@ -205,7 +204,7 @@ void addAgentTools (mcp::Server& server, Controller& c)
         t.run = [&c, run = std::move (run), name = t.name, readOnly] (const json& a)
         {
             if (! readOnly) c.logActivity (activity::Kind::Agent, "Used " + kf::String (name));
-            const ScopedValueSetter<bool> marked (c.agentActing, true);
+            const kf::ScopedValueSetter<bool> marked (c.agentActing, true);
             return run (a);
         };
         t.readOnly = readOnly;

@@ -69,6 +69,8 @@ public:
     void mouseDoubleClick (const kf::ui::Mouse&) override;
     // Told when the song's name or its edited state changes: the window's title.
     std::function<void (const kf::String&)> onTitle;
+    // The app's Quit, asking to save first (Main.cpp sets it; nothing where there's no app).
+    static inline std::function<void()> askedToQuit;
     // The sizes a double-click on a handle's dots brings back (0095).
     static constexpr int defaultLowerHeight = 320, defaultBrowserWidth = 320;
 

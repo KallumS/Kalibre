@@ -4,6 +4,8 @@
 // bit; elsewhere Kalibre's FFT is within a ten-thousandth of JUCE's, not the
 // same bits, so the sound is held close instead.
 #include "Check.h"
+#include "Clock.h"
+#include "Messages.h"
 #include "BuiltFor.h"   // KF_MAC, KF_WINDOWS, KF_LINUX (0199 layer 7)
 
 #include "Core/DemoSource.h"            // the original's (ThirdParty/InstantVirtualInstrument/Source)
@@ -310,11 +312,11 @@ String savedBy (AudioProcessor& p)
 // Messages run until both have finished what they started (analysis, export).
 void settle (IVIProcessor& w, own::IviDevice& o)
 {
-    MessageManager::getInstance()->runDispatchLoopUntil (20);
-    const auto until = Time::getMillisecondCounter() + 120000;
-    while ((w.isAnalysing() || o.isAnalysing() || w.isExporting() || o.isExporting()) && Time::getMillisecondCounter() < until)
-        MessageManager::getInstance()->runDispatchLoopUntil (10);
-    MessageManager::getInstance()->runDispatchLoopUntil (20);
+    kf::messages::runDispatchLoopUntil (20);
+    const auto until = kf::time::msCounter() + 120000;
+    while ((w.isAnalysing() || o.isAnalysing() || w.isExporting() || o.isExporting()) && kf::time::msCounter() < until)
+        kf::messages::runDispatchLoopUntil (10);
+    kf::messages::runDispatchLoopUntil (20);
 }
 
 String messageOf (const IVIProcessor::Message& m) { return m.text + (m.warning ? " [warning]" : "") + (m.canUndo ? " [undo]" : ""); }
@@ -554,8 +556,8 @@ TEST ("stage 6 (0199, layer 4): Instant Virtual Instrument's processor, Kalibre'
     // corrected 15 December, the test new).
     const auto justAfterATick = []
     {
-        const auto now = Time::getMillisecondCounter();
-        while (Time::getMillisecondCounter() == now) {}
+        const auto now = kf::time::msCounter();
+        while (kf::time::msCounter() == now) {}
     };
     for (int round = 0; round < 160; ++round)
     {
@@ -628,7 +630,7 @@ TEST ("stage 6 (0199, layer 4): Instant Virtual Instrument's processor, Kalibre'
         // SynthEngine::swapInstrumentIfPending, the same in both): a time for both to
         // have run, or one takes it a block before the other (CI's Mac, Release;
         // corrected 15 December, the test new).
-        if (mayRebuild) MessageManager::getInstance()->runDispatchLoopUntil (250);
+        if (mayRebuild) kf::messages::runDispatchLoopUntil (250);
         sameState (*was, own, w, o, what);
 
         // A block or two of notes, pedal, bends and controllers.
@@ -1157,7 +1159,7 @@ TEST ("stage 6 (0199, layer 4): Instant Virtual Instrument's window, Kalibre's o
         }
         panel.filesDropped ({ "/no/such/sound.txt" }, {});
         w.loadSampleFile (File ("/no/such/sound.txt"));
-        MessageManager::getInstance()->runDispatchLoopUntil (50);
+        kf::messages::runDispatchLoopUntil (50);
         CHECK_EQ (messageOf (o.getMessage()), messageOf (w.getMessage()));
 
        #if KF_MAC
@@ -1175,7 +1177,7 @@ TEST ("stage 6 (0199, layer 4): Instant Virtual Instrument's window, Kalibre's o
                 CHECK_EQ (said (menu->items()[1].text), String::fromUTF8 ("Export All Articulations…"));
                 CHECK_EQ (menu->items()[1].id, 2);
                 uikf::chooseInHeldMenu (2);
-                MessageManager::getInstance()->runDispatchLoopUntil (20);
+                kf::messages::runDispatchLoopUntil (20);
                 auto* asked = uikf::heldFilePanel();
                 CHECK (asked != nullptr);
                 if (asked != nullptr)
@@ -1186,7 +1188,7 @@ TEST ("stage 6 (0199, layer 4): Instant Virtual Instrument's window, Kalibre's o
                 }
             }
             panel.getContent().loadButton.triggerClick();
-            MessageManager::getInstance()->runDispatchLoopUntil (20);
+            kf::messages::runDispatchLoopUntil (20);
             auto* asked = uikf::heldFilePanel();
             CHECK (asked != nullptr);
             if (asked != nullptr)

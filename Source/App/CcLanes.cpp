@@ -9,7 +9,6 @@
 
 namespace kal
 {
-using namespace juce;
 
 static const Track* ownerOf (const Controller& c)
 {

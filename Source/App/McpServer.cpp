@@ -9,7 +9,6 @@
 
 namespace kal
 {
-using namespace juce;
 
 namespace
 {
@@ -143,11 +142,11 @@ void McpServer::answer (kf::StreamingSocket& s)
 // The tools touch the song: they run where a click would, and this waits for them.
 std::string McpServer::onMessageThread (const std::string& body)
 {
-    if (MessageManager::existsAndIsCurrentThread()) return server->handle (body);
+    if (kf::messages::isThisTheMessageThread()) return server->handle (body);
     struct Job { std::string in, out; kf::WaitableEvent done; };
     auto job = std::make_shared<Job>();
     job->in = body;
-    MessageManager::callAsync ([this, job]
+    kf::messages::post ([this, job]
     {
         job->out = server->handle (job->in);
         job->done.signal();

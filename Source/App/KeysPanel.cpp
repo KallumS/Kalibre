@@ -5,7 +5,6 @@
 
 namespace kal
 {
-using namespace juce;
 
 KeysPanel::KeysPanel (Keys& k) : keys (k)
 {

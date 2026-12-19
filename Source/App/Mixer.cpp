@@ -8,7 +8,6 @@
 
 namespace kal
 {
-using namespace juce;
 
 class ChannelStrip : public kf::ui::View
 {
@@ -459,7 +458,7 @@ void Mixer::rebuild()
     {
         if (t.hidden) continue;
         strip.add (*strips.add (take (t)));
-        shape << (int64) t.id << (int) t.sends.size() << ",";
+        shape << (std::int64_t) t.id << (int) t.sends.size() << ",";
     }
     // The master, and the Cue track after it (decision 0051), stay in sight
     // beside the loudness, however many tracks scroll (the UAT: the master's
@@ -486,7 +485,7 @@ void Mixer::changeListenerCallback (kf::ChangeBroadcaster*)
     // each time, and thousands of tracks made that the mixer's slowest part (0175).
     kf::String s;
     s.preallocateBytes (c.project.tracks.size() * 24 + 64);
-    for (auto& t : c.project.tracks) if (! t.hidden) s << (int64) t.id << (int) t.sends.size() << ",";
+    for (auto& t : c.project.tracks) if (! t.hidden) s << (std::int64_t) t.id << (int) t.sends.size() << ",";
     for (auto& t : c.project.cue) { (void) t; s << "cue"; }
     if (s != shape) rebuild();
     else

@@ -190,6 +190,7 @@ add_library(KalibreFramework STATIC
     Source/Framework/Threads.cpp
     Source/Framework/Tree.cpp
     Source/Framework/Messages.cpp
+    Source/Framework/App.cpp
     Source/Framework/Properties.cpp
     Source/Framework/Wasapi.cpp
     Source/Framework/WinMidi.cpp
@@ -227,6 +228,9 @@ if(APPLE)
     target_link_libraries(KalibreFramework PUBLIC "-framework CoreGraphics" "-framework CoreText")
     # The Video tab's film (kf::ui::Video, 0199 layer 6): AVFoundation, as JUCE's VideoComponent.
     target_sources(KalibreFramework PRIVATE Source/Framework/VideoMac.mm)
+    # Kalibre's own application and message loop (kf::app, 0199 layer 7, piece 7): NSApplication's.
+    target_sources(KalibreFramework PRIVATE Source/Framework/AppMac.mm)
+    set_source_files_properties(Source/Framework/AppMac.mm PROPERTIES COMPILE_FLAGS "-fobjc-arc")
     # The Audio tab's Bluetooth MIDI pairing window (0199 layer 7, piece 5b), CoreAudioKit's.
     target_sources(KalibreFramework PRIVATE Source/Framework/BluetoothMidiMac.mm)
     set_source_files_properties(Source/Framework/BluetoothMidiMac.mm PROPERTIES COMPILE_FLAGS "-fobjc-arc")
@@ -242,11 +246,13 @@ if(NOT APPLE)
     target_sources(KalibreFramework PRIVATE Source/Framework/BluetoothMidi.cpp)
 endif()
 if(WIN32)
+    target_sources(KalibreFramework PRIVATE Source/Framework/AppWin.cpp)   # kf::app: the hidden window and the message pump
     # The Video tab's film (kf::ui::Video, 0199 layer 7, piece 6): Media Foundation's media
     # engine, opened when it's first wanted (mfplat isn't linked); its frames through WIC.
     target_sources(KalibreFramework PRIVATE Source/Framework/VideoWin.cpp)
     target_link_libraries(KalibreFramework PRIVATE mfuuid windowscodecs ole32 oleaut32)
 elseif(NOT APPLE)
+    target_sources(KalibreFramework PRIVATE Source/Framework/AppLinux.cpp)   # kf::app: the poll loop
     # No film of Kalibre's own (kf::ui::Video): Linux has none, as JUCE has none.
     target_sources(KalibreFramework PRIVATE Source/Framework/VideoNone.cpp)
 endif()

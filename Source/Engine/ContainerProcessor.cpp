@@ -21,7 +21,6 @@
 
 namespace kal
 {
-using namespace juce;
 
 // A three-way Linkwitz-Riley split, as multiband processors do it: below
 // the band, the band, above it. The three add up to the input's level at
@@ -518,11 +517,11 @@ public:
     {
         auto& s = proc.slot (i);
         if (! s.used()) return;
-        width.setButtonText (s.mono->get() ? String ("Mono") : s.width->getCurrentChoiceName());
-        band = s.hasLowEdge() || s.hasHighEdge() ? hz (s.low->get()) + ui::u8 (" \xe2\x80\x93 ") + hz (s.high->get()) : String ("All");
-        low.setTooltip ("The band's low edge: " + hz (s.low->get()) + (s.hasLowEdge() ? String() : String (" (none)")) + ". Double-click for none.");
-        high.setTooltip ("The band's high edge: " + hz (s.high->get()) + (s.hasHighEdge() ? String() : String (" (none)")) + ". Double-click for none.");
-        gain.setTooltip ("Volume: " + String (s.gainDb->get(), 1) + " dB. Double-click for 0 dB.");
+        width.setButtonText (s.mono->get() ? kf::String ("Mono") : s.width->getCurrentChoiceName());
+        band = s.hasLowEdge() || s.hasHighEdge() ? hz (s.low->get()) + ui::u8 (" \xe2\x80\x93 ") + hz (s.high->get()) : kf::String ("All");
+        low.setTooltip ("The band's low edge: " + hz (s.low->get()) + (s.hasLowEdge() ? kf::String() : kf::String (" (none)")) + ". Double-click for none.");
+        high.setTooltip ("The band's high edge: " + hz (s.high->get()) + (s.hasHighEdge() ? kf::String() : kf::String (" (none)")) + ". Double-click for none.");
+        gain.setTooltip ("Volume: " + kf::String (s.gainDb->get(), 1) + " dB. Double-click for 0 dB.");
         pan.setTooltip ("Pan. Double-click for the centre.");
         repaint();
     }
@@ -571,7 +570,7 @@ public:
     ContainerProcessor& proc;
     int i;
     std::function<void (int)> showWindow;
-    theme::HouseButton name { proc.slot (i).used() ? String (proc.slot (i).ref.name) : ui::u8 ("Add Plug-in\xe2\x80\xa6"),
+    theme::HouseButton name { proc.slot (i).used() ? kf::String (proc.slot (i).ref.name) : ui::u8 ("Add Plug-in\xe2\x80\xa6"),
                               proc.slot (i).used() ? "Click to see its window here." : "Put an audio effect in the container." };
     theme::HouseButton on { "On", "Switch it on or off: off, the sound passes it by." , true };
     theme::HouseButton solo { "S", "Solo: with any soloed, only those play.", true };
@@ -624,7 +623,7 @@ public:
     void fitToInner()
     {
         if (fitting) return;
-        const ScopedValueSetter<bool> busy (fitting, true);
+        const kf::ScopedValueSetter<bool> busy (fitting, true);
         const int listW = theme::px (620) + 16;
         const int listH = 16 + theme::px (24) + 4 + theme::px (16) + rows.size() * theme::px (30);
         int w = listW, h = kf::largest (300, listH);
@@ -671,7 +670,7 @@ public:
     void timerCallback() override
     {
         const float g = proc.appliedGainDb.load();
-        const String now = proc.matchLoudness->get() ? "Matching: " + String (g >= 0 ? "+" : "") + String (g, 1) + " dB" : String();
+        const kf::String now = proc.matchLoudness->get() ? "Matching: " + kf::String (g >= 0 ? "+" : "") + kf::String (g, 1) + " dB" : kf::String();
         if (now != reading) { reading = now; repaint(); }
     }
 
@@ -681,7 +680,7 @@ public:
         g.fillAll (theme::sunken);
         g.setColour (theme::textSecondary);
         g.setFont (theme::font (theme::smallPoints));
-        g.drawText (reading.isNotEmpty() ? reading : String ("Plug-ins one after another; each on its band, the mid or the sides."),
+        g.drawText (reading.isNotEmpty() ? reading : kf::String ("Plug-ins one after another; each on its band, the mid or the sides."),
                     readingArea, kf::draw::centredLeft, true);
         // Each column's name, centred over the first row's control.
         if (! rows.isEmpty() && rows[0]->proc.slot (0).used())
@@ -715,7 +714,7 @@ public:
         for (auto* row : rows) row->setBounds (list.removeFromTop (theme::px (30)).toFloat());
         if (inner)
         {
-            const ScopedValueSetter<bool> busy (placing, true);
+            const kf::ScopedValueSetter<bool> busy (placing, true);
             r.removeFromLeft (8);
             if (inner->isResizable()) inner->setBounds (r.withSize (inner->getWidth(), inner->getHeight()).constrainedWithin (r).withPosition (r.getTopLeft()));
             else inner->setTopLeftPosition (r.getX(), r.getY());
@@ -729,7 +728,7 @@ public:
     kf::OwnedArray<SlotRow> rows;   // Kalibre's own views (0197)
     DevicePanel* inner = nullptr;   // a child: the plug-in shown
     int shown = -1;
-    String reading;
+    kf::String reading;
     kf::draw::IntRect readingArea, headArea;
     std::shared_ptr<bool> alive = std::make_shared<bool> (true);
 };

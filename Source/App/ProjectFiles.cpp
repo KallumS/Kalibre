@@ -25,7 +25,6 @@
 
 namespace kal
 {
-using namespace juce;
 
 kf::File Controller::resolve (const std::string& path) const
 {

@@ -26,7 +26,6 @@
 
 #include "Osc.h"
 
-#include <juce_audio_devices/juce_audio_devices.h>
 
 namespace kal
 {

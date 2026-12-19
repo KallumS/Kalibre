@@ -1,4 +1,5 @@
 #include "Locks.h"
+#include <cassert>
 #include "OwnedArray.h"
 #include "DevicePanel.h"
 #include "DeviceInstance.h"
@@ -21,7 +22,6 @@
 
 namespace kal
 {
-using namespace juce;
 
 PluginRef synthRef()
 {
@@ -360,7 +360,7 @@ public:
         g.setColour (theme::control);
         for (int x = 0; x < w.getWidth(); ++x)
         {
-            const int a = (int) ((int64) x * n / w.getWidth()), b = kf::largest (a + 1, (int) ((int64) (x + 1) * n / w.getWidth()));
+            const int a = (int) ((std::int64_t) x * n / w.getWidth()), b = kf::largest (a + 1, (int) ((std::int64_t) (x + 1) * n / w.getWidth()));
             auto mm = data.findMinMax (0, a, kf::smallest (b, n) - a);
             g.drawVerticalLine (w.getX() + x, (float) w.getCentreY() - mm.getEnd() * (float) w.getHeight() * 0.48f,
                                 (float) w.getCentreY() - mm.getStart() * (float) w.getHeight() * 0.48f + 1.0f);
@@ -712,7 +712,7 @@ KalibreSampler::KalibreSampler()
     addFloat ("Grains", "density", "Density", { 2.0f, 100.0f, 0.0f, 0.5f }, 24.0f, "/s");
     addFloat ("Grains", "spray", "Spray", { 0.0f, 1.0f }, 0.1f);
     addFloat ("Grains", "position", "Position", { 0.0f, 1.0f }, 0.0f);
-    jassert ((int) params.size() == Count);
+    assert ((int) params.size() == Count);
 }
 
 std::vector<int> KalibreSampler::slicePoints()
@@ -761,14 +761,14 @@ void KalibreSampler::prepareToPlay (double r, int)
 // an export comes out the same every time (0097). Each voice its own sequence.
 void KalibreSampler::seedGrains()
 {
-    for (size_t i = 0; i < voices.size(); ++i) voices[i].random.setSeed ((int64) i + 1);
+    for (size_t i = 0; i < voices.size(); ++i) voices[i].random.setSeed ((std::int64_t) i + 1);
 }
 
 bool KalibreSampler::load (const kf::File& f, kf::String& error)
 {
     auto reader = audiofile::open (f);
     if (! reader) { error = "It isn't an audio file Kalibre can read."; return false; }
-    if (reader->lengthInSamples > (int64) reader->sampleRate * 600) { error = "It's longer than ten minutes."; return false; }
+    if (reader->lengthInSamples > (std::int64_t) reader->sampleRate * 600) { error = "It's longer than ten minutes."; return false; }
     kf::audio::Buffer<float> b (2, (int) reader->lengthInSamples);
     audiofile::read (*reader, b, 0, b.getNumSamples(), 0, true, true);
     if (reader->numChannels == 1) b.copyFrom (1, 0, b, 0, 0, b.getNumSamples());

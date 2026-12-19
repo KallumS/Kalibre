@@ -20,7 +20,6 @@
  #define KALIBRE_SQLITE 0
 #endif
 
-using namespace juce;
 
 namespace kal::patchsources
 {
@@ -29,6 +28,12 @@ using patches::Player;
 
 namespace
 {
+// Added unless it's there already (JUCE's Array::addIfNotAlreadyThere).
+void addOnce (std::vector<kf::File>& list, const kf::File& f)
+{
+    if (std::find (list.begin(), list.end(), f) == list.end()) list.push_back (f);
+}
+
 const kf::String ellipsis = kf::String::fromUTF8 ("\xe2\x80\xa6");
 const kf::String chevron = kf::String::fromUTF8 (" \xe2\x80\xba ");
 
@@ -178,20 +183,20 @@ kf::String readKontakt (std::vector<Patch>& out)
 // folder and its "<Name>.content", looked for two folders down on each drive and in Music,
 // Documents and Desktop: never through the whole home folder (Pictures holds the Photos
 // library, and macOS asks about it).
-Array<kf::File> engineLibraries()
+std::vector<kf::File> engineLibraries()
 {
-    Array<kf::File> found;
+    std::vector<kf::File> found;
     const auto list = engineList();
     if (list.existsAsFile())
     {
         for (auto& where : patches::engineLibraries (list.loadFileAsString().toStdString()))
-            found.addIfNotAlreadyThere (kf::File (kf::String::fromUTF8 (where.c_str())));
+            addOnce (found, kf::File (kf::String::fromUTF8 (where.c_str())));
         return found;
     }
 #if KF_MAC
     return found;   // Engine isn't installed
 #else
-    Array<kf::File> roots;
+    std::vector<kf::File> roots;
     for (auto& r : kf::File::findFileSystemRoots()) roots.add (r);
     const auto home = kf::File::getSpecialLocation (kf::File::userHomeDirectory);
     for (auto* sub : { "Music", "Documents", "Desktop" }) roots.add (home.getChildFile (sub));
@@ -242,7 +247,7 @@ kf::String readEngine (std::vector<Patch>& out)
             out.push_back (std::move (p));
         }
     }
-    if (libraries.isEmpty()) return engineList().existsAsFile() ? "Engine Player: no libraries in its list." : "Engine Player: not installed.";
+    if (libraries.empty()) return engineList().existsAsFile() ? "Engine Player: no libraries in its list." : "Engine Player: not installed.";
     kf::String said = "Engine Player: " + kf::String ((int) (out.size() - before)) + " instruments in " + kf::String (read)
                 + (read == 1 ? " library." : " libraries.");
     if (read < libraries.size())
@@ -255,17 +260,17 @@ kf::String readEngine (std::vector<Patch>& out)
 // value read there), and any "UVI" folder at the top of a drive or in Music.
 kf::String readUvi (std::vector<Patch>& out)
 {
-    Array<kf::File> folders;
+    std::vector<kf::File> folders;
     if (auto xml = kf::parseXML (appData().getChildFile ("UVI Portal/UVI Portal.settings")))
         for (auto* v : xml->getChildWithTagNameIterator ("VALUE"))
-            if (v->getStringAttribute ("name") == "InstallFolder") folders.addIfNotAlreadyThere (kf::File (v->getStringAttribute ("val")));
+            if (v->getStringAttribute ("name") == "InstallFolder") addOnce (folders, kf::File (v->getStringAttribute ("val")));
    #if KF_MAC
     for (auto& v : kf::File ("/Volumes").findChildFiles (kf::File::findDirectories, false))
-        if (! v.getFileName().startsWith ("com.apple")) folders.addIfNotAlreadyThere (v.getChildFile ("UVI"));
+        if (! v.getFileName().startsWith ("com.apple")) addOnce (folders, v.getChildFile ("UVI"));
    #else
-    for (auto& r : kf::File::findFileSystemRoots()) folders.addIfNotAlreadyThere (r.getChildFile ("UVI"));
+    for (auto& r : kf::File::findFileSystemRoots()) addOnce (folders, r.getChildFile ("UVI"));
    #endif
-    folders.addIfNotAlreadyThere (kf::File::getSpecialLocation (kf::File::userMusicDirectory).getChildFile ("UVI"));
+    addOnce (folders, kf::File::getSpecialLocation (kf::File::userMusicDirectory).getChildFile ("UVI"));
 
     size_t before = out.size();
     std::set<kf::String> seen;
@@ -450,7 +455,7 @@ std::vector<std::unique_ptr<Check>> checks;
 void Check::finish()
 {
     stopTimer();
-    MessageManager::callAsync ([this]
+    kf::messages::post ([this]
     {
         checks.erase (std::remove_if (checks.begin(), checks.end(), [this] (auto& p) { return p.get() == this; }), checks.end());
     });
@@ -490,7 +495,7 @@ kf::File kontaktDatabase()
 // snapshots and presets), and only one holding expression maps.
 kf::File artConductorFolder()
 {
-    Array<kf::File> found;
+    std::vector<kf::File> found;
     for (auto where : { kf::File::userHomeDirectory, kf::File::userDocumentsDirectory, kf::File::userMusicDirectory })
     {
         const auto base = kf::File::getSpecialLocation (where);
@@ -498,7 +503,7 @@ kf::File artConductorFolder()
         {
             const auto dir = kf::String (sub).isEmpty() ? base : base.getChildFile (sub);
             if (dir.isDirectory())
-                for (auto& f : dir.findChildFiles (kf::File::findDirectories, false, "*Art Conductor*")) found.addIfNotAlreadyThere (f);
+                for (auto& f : dir.findChildFiles (kf::File::findDirectories, false, "*Art Conductor*")) addOnce (found, f);
         }
     }
     std::stable_sort (found.begin(), found.end(), [] (const kf::File& a, const kf::File& b)

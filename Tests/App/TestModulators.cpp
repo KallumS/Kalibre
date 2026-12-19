@@ -2,6 +2,7 @@
 // and targets chosen in the rack, printed into automation over a clip.
 
 #include "Check.h"
+#include "Messages.h"
 #include "OwnTypesJuce.h"
 #include "Controller.h"
 #include "DeviceRack.h"
@@ -160,7 +161,7 @@ TEST ("modulators: a follower isn't printed; the rack shows each modulator's kin
         c.setModulatorKind (t, mod, ModKind::Lfo);
         uikf::Carried<DeviceRack> rack (c);
         rack.setSize (1400, 300);
-        MessageManager::getInstance()->runDispatchLoopUntil (50);
+        kf::messages::runDispatchLoopUntil (50);
         std::map<String, String> buttons;   // title: text
         std::function<void (Component&)> find = [&] (Component& in)
         {
@@ -215,7 +216,7 @@ TEST ("modulators: a Drawn Wavetable's shape is drawn with the mouse, each drag 
         c.addModulator (t, ModKind::Wavetable);
         uikf::Carried<DeviceRack> rack (c);
         rack.setSize (1400, 420);
-        MessageManager::getInstance()->runDispatchLoopUntil (50);
+        kf::messages::runDispatchLoopUntil (50);
         auto* view = findTitled (rack, "Shape Picture");
         CHECK (view != nullptr);
         if (! view) return;
@@ -257,7 +258,7 @@ TEST ("modulators: a Drawn Wavetable's shape is drawn with the mouse, each drag 
 
         // An LFO's shape isn't drawn on.
         c.setModulatorKind (t, firstModulator (c, t)->id, ModKind::Lfo);
-        MessageManager::getInstance()->runDispatchLoopUntil (50);
+        kf::messages::runDispatchLoopUntil (50);
         view = findTitled (rack, "Shape Picture");
         if (! view) return;
         const auto lfoBefore = c.project;

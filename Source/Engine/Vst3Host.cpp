@@ -1360,7 +1360,7 @@ public:
         if (handler == nullptr) return kInvalidArgument;
         auto& handlers = (*map)[fd];
         if (handlers.empty())
-            watchFile (fd, [weak = std::weak_ptr<Map> (map)] (int descriptor)
+            kf::messages::watchFile (fd, [weak = std::weak_ptr<Map> (map)] (int descriptor)
             {
                 if (auto strong = weak.lock())
                     if (auto it = strong->find (descriptor); it != strong->end())
@@ -1377,7 +1377,7 @@ public:
         {
             auto& handlers = it->second;
             handlers.erase (std::remove (handlers.begin(), handlers.end(), handler), handlers.end());
-            if (handlers.empty()) { unwatchFile (it->first); it = map->erase (it); }
+            if (handlers.empty()) { kf::messages::unwatchFile (it->first); it = map->erase (it); }
             else ++it;
         }
         return kResultTrue;
@@ -1396,7 +1396,7 @@ public:
     }
     ~RunLoop()
     {
-        for (auto& [fd, handlers] : *map) unwatchFile (fd);
+        for (auto& [fd, handlers] : *map) kf::messages::unwatchFile (fd);
     }
 
 private:

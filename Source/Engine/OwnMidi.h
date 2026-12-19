@@ -8,7 +8,6 @@
 // The same names and identifiers as JUCE's, so songs and settings that name a
 // port find it either way. docs/framework/coremidi.md.
 
-#include <juce_audio_devices/juce_audio_devices.h>
 
 #include <functional>
 #include <map>

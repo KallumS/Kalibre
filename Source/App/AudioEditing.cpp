@@ -15,7 +15,6 @@
 
 namespace kal
 {
-using namespace juce;
 
 kf::File Controller::fileOf (const Clip& c, bool rendered) const
 {
@@ -26,7 +25,7 @@ kf::File Controller::fileOf (const Clip& c, bool rendered) const
 bool Controller::readAudio (const kf::File& f, kf::audio::Buffer<float>& out, double& rate)
 {
     auto r = audiofile::open (f);
-    if (! r || r->lengthInSamples <= 0 || r->lengthInSamples > (int64) 48000 * 60 * 60) return false;
+    if (! r || r->lengthInSamples <= 0 || r->lengthInSamples > (std::int64_t) 48000 * 60 * 60) return false;
     out.setSize ((int) kf::limit (1u, 2u, r->numChannels), (int) r->lengthInSamples);
     audiofile::read (*r, out, 0, (int) r->lengthInSamples, 0, true, out.getNumChannels() > 1);
     rate = r->sampleRate;

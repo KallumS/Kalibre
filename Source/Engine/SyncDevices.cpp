@@ -12,7 +12,6 @@
 
 namespace kal
 {
-using namespace juce;
 
 struct SyncDevices::LinkState
 {
@@ -43,11 +42,11 @@ void SyncDevices::configure (const ControlSettings& s)
     toNetwork = false;
     for (auto& id : s.clockOut)
         if (id == networkmidi::portId) toNetwork = true;   // Kalibre's own session (0129)
-        else if (auto out = ownmidi::openOutput (String (id)))   // Kalibre's own or JUCE's (0193, layer 6)
+        else if (auto out = ownmidi::openOutput (kf::String (id)))   // Kalibre's own or JUCE's (0193, layer 6)
             outputs.push_back (std::move (out));
-    followId = String (s.followClock);
+    followId = kf::String (s.followClock);
     follower.reset();
-    mtcId = String (s.followMtc);
+    mtcId = kf::String (s.followMtc);
     mtc.reset();
     lastMtcMs = -1.0;
     if (s.link && ! link) link = std::make_unique<LinkState>();

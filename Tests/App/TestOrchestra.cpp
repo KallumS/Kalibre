@@ -3,6 +3,8 @@
 // Carry On in the Same Combination, track presets. Played through the live path with a
 // stand-in sound card, and rendered.
 #include "Check.h"
+#include "JuceForTests.h"   // JUCE, which Kalibre's headers no longer bring (an API move)
+#include "Messages.h"
 
 #include "AudioFiles.h"
 #include "BuiltinInstruments.h"
@@ -65,14 +67,14 @@ void playLive (Engine& e, double seconds)
         const float* ins[] { in.getReadPointer (0), in.getReadPointer (1) };
         float* outs[] { block.getWritePointer (0), block.getWritePointer (1) };
         e.audioDeviceIOCallback (ins, 2, outs, 2, n);
-        MessageManager::getInstance()->runDispatchLoopUntil (1);
+        kf::messages::runDispatchLoopUntil (1);
     }
 }
 
 void startLive (Engine& e, FakeDevice& device, Controller& c)
 {
     e.audioDeviceAboutToStart (&device);
-    MessageManager::getInstance()->runDispatchLoopUntil (20);
+    kf::messages::runDispatchLoopUntil (20);
     c.refresh();
 }
 
@@ -491,7 +493,7 @@ TEST ("play chords: chords played on a keyboard revoice the chosen clip's chords
     {
         for (int k : keys) engine.playIn (kf::midi::Message::noteOn (1, k, (uint8) 100));
         for (int k : keys) engine.playIn (kf::midi::Message::noteOff (1, k));
-        MessageManager::getInstance()->runDispatchLoopUntil (50);
+        kf::messages::runDispatchLoopUntil (50);
     };
     auto classesAt = [&] (Tick start)
     {
@@ -727,7 +729,7 @@ TEST ("keep loaded: a track's header button stops it being unloaded or frozen fo
     uikf::Carried<Arrange> arrange (c);
     arrange.setSize (1200, 500);
     arrange.resized();
-    MessageManager::getInstance()->runDispatchLoopUntil (20);
+    kf::messages::runDispatchLoopUntil (20);
     auto button = [&] (Id track) -> theme::HouseButton*
     {
         theme::HouseButton* found = nullptr;
@@ -749,14 +751,14 @@ TEST ("keep loaded: a track's header button stops it being unloaded or frozen fo
     if (! keep) return;
     CHECK (! keep->isVisible());   // only while loading or freezing as needed is on
     c.setAdaptiveLoading (true);
-    MessageManager::getInstance()->runDispatchLoopUntil (20);
+    kf::messages::runDispatchLoopUntil (20);
     CHECK (keep->isVisible());
     CHECK (! keep->getToggleState());
     // Only where it could act: the Piano has clips, and freezing is off.
     CHECK (button (playing) != nullptr && ! button (playing)->isVisible());
     CHECK (engine.deviceInstance (d2) == nullptr);
     keep->triggerClick();
-    MessageManager::getInstance()->runDispatchLoopUntil (20);
+    kf::messages::runDispatchLoopUntil (20);
     CHECK (c.project.track (empty)->keepLoaded);
     CHECK (keep->getToggleState());
     CHECK (c.parked.empty());
@@ -778,7 +780,7 @@ TEST ("keep loaded: a track's header button stops it being unloaded or frozen fo
     c.adaptiveFreezing = false;
     c.undo();
     c.undo();
-    MessageManager::getInstance()->runDispatchLoopUntil (20);
+    kf::messages::runDispatchLoopUntil (20);
     CHECK (! c.project.track (empty)->keepLoaded);
     CHECK (engine.deviceInstance (d2) == nullptr);
     c.setAdaptiveLoading (false);
@@ -1045,7 +1047,7 @@ TEST ("UAT 9 December: the piano roll scrolls to show notes moved or added out o
     c.selectClip (clip);
     PianoRoll roll (c);
     roll.setSize (1000, 700);
-    MessageManager::getInstance()->runDispatchLoopUntil (20);
+    kf::messages::runDispatchLoopUntil (20);
     roll.showClip();
     roll.timeline.pixelsPerTick = 0.2;   // zoomed in: about four bars shown
     roll.timeline.startTick = 0;
@@ -1060,7 +1062,7 @@ TEST ("UAT 9 December: the piano roll scrolls to show notes moved or added out o
     auto change = [&] (const char* what, std::function<void (MidiData&)> f)
     {
         c.apply (what, [&] (Project& p) { f (p.clip (clip)->midi); });
-        MessageManager::getInstance()->runDispatchLoopUntil (20);
+        kf::messages::runDispatchLoopUntil (20);
     };
     CHECK (shown (0, 60));
     const Id first = c.project.clip (clip)->midi.notes.front().id;

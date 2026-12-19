@@ -17,7 +17,6 @@
 
 namespace kal
 {
-using namespace juce;
 
 namespace
 {
@@ -368,8 +367,8 @@ public:
         solo.setToggleState (p.solo, false);
         volume.setValue (p.volumeDb, kf::ui::Slider::Notify::none);
         pan.setValue (p.pan, kf::ui::Slider::Notify::none);
-        chokeButton.setButtonText ((p.choke == 0 ? String ("No Choke Group") : "Choke Group " + String (p.choke)) + ui::u8 (" \xe2\x96\xbe"));
-        pluginNote.setButtonText ("Sends " + String (drumpads::noteName (p.pluginNote)) + ui::u8 (" \xe2\x96\xbe"));
+        chokeButton.setButtonText ((p.choke == 0 ? kf::String ("No Choke Group") : "Choke Group " + kf::String (p.choke)) + ui::u8 (" \xe2\x96\xbe"));
+        pluginNote.setButtonText ("Sends " + kf::String (drumpads::noteName (p.pluginNote)) + ui::u8 (" \xe2\x96\xbe"));
         pluginNote.setVisible (p.hasPlugin());
         clearSound.setEnabled (p.hasSound());
         overview.repaint();
@@ -418,8 +417,8 @@ public:
         const auto& k = proc.kit();
         g.setFont (theme::font (theme::smallPoints));
         g.setColour (theme::textSecondary);
-        g.drawText ("Pads " + String (drumpads::noteName (k.view)) + " to " + String (drumpads::noteName (k.view + drumpads::shown - 1))
-                        + "  (" + String (k.view) + " to " + String (k.view + drumpads::shown - 1) + ")",
+        g.drawText ("Pads " + kf::String (drumpads::noteName (k.view)) + " to " + kf::String (drumpads::noteName (k.view + drumpads::shown - 1))
+                        + "  (" + kf::String (k.view) + " to " + kf::String (k.view + drumpads::shown - 1) + ")",
                     rangeArea, kf::draw::centredLeft, true);
         // The chosen pad: its name, its note, its sound.
         const auto& p = k.pads[(size_t) proc.selected];
@@ -432,7 +431,7 @@ public:
         g.drawFittedText ("Played by " + noteText (proc.selected), h, kf::draw::centredLeft, 1);
         const auto said = soundOf (p);
         g.setColour (said.isEmpty() ? theme::textSecondary : proc.padSounds (proc.selected) ? theme::text : theme::warnText);
-        g.drawFittedText (said.isEmpty() ? String ("No sound: drop one on the pad") : said + (proc.padSounds (proc.selected) ? String() : String (" (missing)")),
+        g.drawFittedText (said.isEmpty() ? kf::String ("No sound: drop one on the pad") : said + (proc.padSounds (proc.selected) ? kf::String() : kf::String (" (missing)")),
                           soundArea, kf::draw::centredLeft, 1);
         g.setColour (theme::textSecondary);
         g.drawFittedText ("Volume", volumeLabel.withHeight (volumeLabel.getHeight() / 2), kf::draw::centredLeft, 1);

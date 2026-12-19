@@ -1,6 +1,8 @@
 #include "Dsp.h"
 
+#include <algorithm>
 #include <array>
+#include <iterator>
 #include <cassert>
 #include <cmath>
 #include <cstring>
@@ -470,6 +472,105 @@ void FFT::performFrequencyOnlyForwardTransform (float* data, bool ignoreNegative
     const auto limit = ignoreNegativeFreqs ? (size / 2) + 1 : size;
     for (int i = 0; i < limit; ++i) data[i] = std::abs (out[i]);
     std::memset (data + limit, 0, (size_t) (size * 2 - limit) * sizeof (float));
+}
+
+//==============================================================================
+// LagrangeInterpolator: JUCE 9.0.5's juce_GenericInterpolator.h and
+// juce_LagrangeInterpolator.cpp, step for step.
+namespace
+{
+template <int k> struct LagrangeStep { static inline void calc (float& a, float b) noexcept { a *= b * (1.0f / k); } };
+template <> struct LagrangeStep<0> { static inline void calc (float&, float) noexcept {} };
+
+template <int k> float lagrangeCoefficient (float input, float offset) noexcept
+{
+    LagrangeStep<0 - k>::calc (input, -2.0f - offset);
+    LagrangeStep<1 - k>::calc (input, -1.0f - offset);
+    LagrangeStep<2 - k>::calc (input,  0.0f - offset);
+    LagrangeStep<3 - k>::calc (input,  1.0f - offset);
+    LagrangeStep<4 - k>::calc (input,  2.0f - offset);
+    return input;
+}
+
+float lagrangeAt (const float* inputs, float offset, int index) noexcept
+{
+    float result = 0.0f;
+    result += lagrangeCoefficient<0> (inputs[index], offset); if (++index == 5) index = 0;
+    result += lagrangeCoefficient<1> (inputs[index], offset); if (++index == 5) index = 0;
+    result += lagrangeCoefficient<2> (inputs[index], offset); if (++index == 5) index = 0;
+    result += lagrangeCoefficient<3> (inputs[index], offset); if (++index == 5) index = 0;
+    result += lagrangeCoefficient<4> (inputs[index], offset);
+    return result;
+}
+} // namespace
+
+void LagrangeInterpolator::reset() noexcept
+{
+    indexBuffer = 0;
+    subSamplePos = 1.0;
+    std::fill (std::begin (last), std::end (last), 0.0f);
+}
+
+template <typename Combine, typename Push>
+void LagrangeInterpolator::run (double speedRatio, float* out, int numOut, Combine combine, Push pushSample)
+{
+    auto pos = subSamplePos;
+    for (int i = 0; i < numOut; ++i)
+    {
+        while (pos >= 1.0)
+        {
+            pushSample();
+            pos -= 1.0;
+        }
+        *out = combine (*out, lagrangeAt (last, (float) pos, indexBuffer));
+        ++out;
+        pos += speedRatio;
+    }
+    subSamplePos = pos;
+}
+
+template <typename Combine>
+int LagrangeInterpolator::runFrom (double speedRatio, const float* in, float* out, int numOut, int available, int wrap, Combine combine)
+{
+    const auto* originalIn = in;
+    bool exceeded = false;
+    auto pushSample = [&]
+    {
+        if (exceeded) { push (0.0f); return; }
+        push (*in++);
+        if (--available <= 0)
+        {
+            if (wrap > 0) { in -= wrap; available += wrap; }
+            else exceeded = true;
+        }
+    };
+    run (speedRatio, out, numOut, combine, pushSample);
+    if (wrap == 0) return (int) (in - originalIn);
+    return ((int) (in - originalIn) + wrap) % wrap;
+}
+
+int LagrangeInterpolator::process (double speedRatio, const float* in, float* out, int numOut) noexcept
+{
+    int used = 0;
+    run (speedRatio, out, numOut, [] (float, float v) { return v; }, [this, in, &used] { push (in[used++]); });
+    return used;
+}
+
+int LagrangeInterpolator::process (double speedRatio, const float* in, float* out, int numOut, int available, int wrapAround) noexcept
+{
+    return runFrom (speedRatio, in, out, numOut, available, wrapAround, [] (float, float v) { return v; });
+}
+
+int LagrangeInterpolator::processAdding (double speedRatio, const float* in, float* out, int numOut, float gain) noexcept
+{
+    int used = 0;
+    run (speedRatio, out, numOut, [gain] (float old, float v) { return old + gain * v; }, [this, in, &used] { push (in[used++]); });
+    return used;
+}
+
+int LagrangeInterpolator::processAdding (double speedRatio, const float* in, float* out, int numOut, int available, int wrapAround, float gain) noexcept
+{
+    return runFrom (speedRatio, in, out, numOut, available, wrapAround, [gain] (float old, float v) { return old + gain * v; });
 }
 
 } // namespace kf::dsp

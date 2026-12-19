@@ -11,7 +11,6 @@
 
 namespace kal
 {
-using namespace juce;
 
 void TopBar::Readout::paint (kf::draw::Canvas& canvas)
 {
@@ -312,7 +311,7 @@ void TopBar::update()
     {
         case TimeFormat::BarsBeats: position.label = "Bar.Beat"; position.value = p.tempo.formatBarBeat (now); break;
         case TimeFormat::Minutes:   position.label = "Minutes";  position.value = TempoMap::formatMinutes (seconds); break;
-        case TimeFormat::Samples:   position.label = "Samples";  position.value = kf::String ((int64) std::llround (seconds * c.engine.sampleRate())); break;
+        case TimeFormat::Samples:   position.label = "Samples";  position.value = kf::String ((std::int64_t) std::llround (seconds * c.engine.sampleRate())); break;
         case TimeFormat::Timecode:  position.label = "Timecode"; position.value = TempoMap::formatTimecode (seconds, 25.0); break;
     }
     tempo.value = kf::String (p.tempo.bpmAt (now), p.tempo.bpmAt (now) == std::floor (p.tempo.bpmAt (now)) ? 0 : 2);
@@ -357,7 +356,7 @@ void TopBar::update()
     // Measured as often as before; shown as the highest of the last few seconds, changed only that often.
     cpuPeak = kf::largest (cpuPeak, c.engine.cpu());
     const auto nowMs = kf::time::msCounter();
-    if (cpuSince == 0 || nowMs - cpuSince >= (uint32) (1000 * kf::largest (1, c.cpuEverySeconds)))
+    if (cpuSince == 0 || nowMs - cpuSince >= (std::uint32_t) (1000 * kf::largest (1, c.cpuEverySeconds)))
     {
         cpuShown = cpuPeak;
         cpuPeak = 0;
@@ -624,7 +623,7 @@ void TopBar::editSignature()
 
 void TopBar::randomScale (unsigned seed)
 {
-    kf::Random rng (seed != 0 ? (int64) seed : kf::time::nowMs());
+    kf::Random rng (seed != 0 ? (std::int64_t) seed : kf::time::nowMs());
     const auto was = c.project.scale;
     auto now = was;
     for (int tries = 0; tries < 20 && now.root == was.root && now.scale == was.scale; ++tries)

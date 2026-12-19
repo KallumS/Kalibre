@@ -1,6 +1,7 @@
 // DAW Battle Pass inside Kalibre (decision 0111): the musician's script, unchanged,
 // on Kalibre's ReaImGui and a `reaper` answered from the song.
 #include "Check.h"
+#include "Messages.h"
 #include "JuceLook.h"
 #include "BuiltFor.h"   // KF_MAC, KF_WINDOWS, KF_LINUX (0199 layer 7)
 #include <cstdlib>
@@ -94,7 +95,7 @@ TEST ("battle pass: a new track and notes in the song are seen, and earn XP (011
         edit::addNote (p, clip, n);
     });
     // The watcher looks at most twice a second.
-    MessageManager::getInstance()->runDispatchLoopUntil (700);
+    kf::messages::runDispatchLoopUntil (700);
     bp.frameNow();
     CHECK_EQ (bp.error(), String());
     CHECK_EQ (bp.run ("return st.stats.tracks").getIntValue(), tracksBefore + 1);
@@ -276,7 +277,7 @@ TEST ("battle pass (0197, layer 7): its window is Kalibre's own, the script's vi
         testing::JuceWindows juce;   // JUCE's DocumentWindow, as KALIBRE_JUCE_WINDOWS=on gave (0199 layer 7)
         BattlePass theirs (c);
         theirs.show();
-        MessageManager::getInstance()->runDispatchLoopUntil (50);
+        kf::messages::runDispatchLoopUntil (50);
         if (auto* tw = theirs.window()) { juceWidth = tw->getWidth(); juceHeight = tw->getHeight(); }
         theirs.hide();
     }
@@ -284,7 +285,7 @@ TEST ("battle pass (0197, layer 7): its window is Kalibre's own, the script's vi
     CHECK (juceHeight > 0 && juceHeight <= 780);
     BattlePass bp (c);
     bp.show();
-    MessageManager::getInstance()->runDispatchLoopUntil (50);
+    kf::messages::runDispatchLoopUntil (50);
     CHECK (bp.isShown());
     auto* w = bp.window();
     CHECK (w != nullptr);
@@ -316,7 +317,7 @@ TEST ("battle pass (UAT 16 December): Command-W closes its window after a click 
     c.project = Project();
     BattlePass bp (c);
     bp.show();
-    MessageManager::getInstance()->runDispatchLoopUntil (100);
+    kf::messages::runDispatchLoopUntil (100);
     auto* w = bp.window();
     CHECK (w != nullptr);
     auto* own = w != nullptr ? w->ownWindow() : nullptr;
@@ -325,7 +326,7 @@ TEST ("battle pass (UAT 16 December): Command-W closes its window after a click 
     const kf::draw::Point middle { (float) w->getWidth() / 2, (float) w->getHeight() / 2 };
     own->mouseDown (middle, kf::ui::Modifiers (kf::ui::Modifiers::leftButton), 10.0);
     own->mouseUp (middle, {}, 10.1);
-    MessageManager::getInstance()->runDispatchLoopUntil (50);
+    kf::messages::runDispatchLoopUntil (50);
     CHECK (own->focused() != nullptr);
     // A letter is still the game's; Esc too.
     own->key (kf::ui::Key ('q'));

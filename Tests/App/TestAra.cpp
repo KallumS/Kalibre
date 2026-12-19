@@ -5,6 +5,8 @@
 // it's the reference; apart, through Kalibre's own ARA calls between
 // processes, it must cancel against it to exact silence and keep the same edit.
 #include "Check.h"
+#include "Clock.h"
+#include "Messages.h"
 #include "MadeDevice.h"
 #include "BuiltFor.h"   // KF_MAC, KF_WINDOWS, KF_LINUX (0199 layer 7)
 #include "Controller.h"
@@ -122,7 +124,7 @@ bool waitUntil (const std::function<bool()>& done, int ms = 10000)
     for (int waited = 0; waited < ms; waited += 10)
     {
         if (done()) return true;
-        MessageManager::getInstance()->runDispatchLoopUntil (10);
+        kf::messages::runDispatchLoopUntil (10);
     }
     return done();
 }
@@ -343,12 +345,12 @@ TEST ("ARA apart: its helper gone, Kalibre doesn't wait, and the edit it last ga
     CHECK (! edited.empty());
 
     stand->helperProcess().stop();   // as if it crashed
-    const auto t0 = Time::getMillisecondCounterHiRes();
+    const auto t0 = kf::time::msCounterHiRes();
     CHECK (waitUntil ([&] { return ! session->ready(); }, 2000));
     const auto kept = session->archive();
     session->update (s, s.tracks.back(), folder(), stopped);   // nothing to do, and no wait
     p->processBlock (buffer, midi);
-    const auto took = Time::getMillisecondCounterHiRes() - t0;
+    const auto took = kf::time::msCounterHiRes() - t0;
     std::printf ("  gone: noticed and answered in %.0f ms; archive kept: %s\n", took, kept == edited ? "the same" : "not the same");
     CHECK (stand->hasGone());
     CHECK (kept == edited);
@@ -370,7 +372,7 @@ TEST ("ARA apart: Load Again after its helper crashed brings back the edit it la
     const Id t = c.project.tracks.back().id;
     const Id dev = edit::addDevice (c.project, t, ref, DeviceRole::AudioFx);
     c.refresh();
-    auto settle = [] (int ms) { MessageManager::getInstance()->runDispatchLoopUntil (ms); };
+    auto settle = [] (int ms) { kf::messages::runDispatchLoopUntil (ms); };
     auto* stand = kfOf<PluginApart> (engine.deviceInstance (dev));
     CHECK (stand != nullptr);
     if (stand == nullptr) { PluginApart::rule() = before; return; }
@@ -423,14 +425,14 @@ TEST ("ARA apart: its helper hung (not gone), Kalibre isn't held, and once it an
 
     const int pid = stand->helperProcess().processId();
     ::kill (pid, SIGSTOP);   // hung: there, but answering nothing
-    const auto t0 = Time::getMillisecondCounterHiRes();
+    const auto t0 = kf::time::msCounterHiRes();
     const bool readyWhileHung = session->ready();
-    const auto first = Time::getMillisecondCounterHiRes() - t0;
+    const auto first = kf::time::msCounterHiRes() - t0;
     // Asked again and again, as Kalibre's syncs and timer would: not held each time.
-    const auto t1 = Time::getMillisecondCounterHiRes();
+    const auto t1 = kf::time::msCounterHiRes();
     for (int i = 0; i < 20; ++i) { session->ready(); session->heard(); }
     const auto archiveWhileHung = session->archive();
-    const auto again = Time::getMillisecondCounterHiRes() - t1;
+    const auto again = kf::time::msCounterHiRes() - t1;
     std::printf ("  hung: the first question took %.0f ms; 40 more and the archive, %.0f ms\n", first, again);
     CHECK (! readyWhileHung);
     CHECK (first < 600.0);

@@ -1,4 +1,5 @@
 #include "Maths.h"
+#include "Dsp.h"
 #include "Mp3Writer.h"
 #include "Streams.h"
 
@@ -11,7 +12,6 @@ extern "C"
 
 namespace kal
 {
-using namespace juce;
 
 bool writeMp3 (const kf::File& f, const kf::audio::Buffer<float>& source, double rate, const Metadata& meta, int kbps, kf::String& error)
 {
@@ -26,7 +26,7 @@ bool writeMp3 (const kf::File& f, const kf::audio::Buffer<float>& source, double
         audio.setSize (2, frames);
         for (int ch = 0; ch < 2; ++ch)
         {
-            LagrangeInterpolator resampler;
+            kf::dsp::LagrangeInterpolator resampler;
             resampler.process (ratio, source.getReadPointer (kf::smallest (ch, source.getNumChannels() - 1)), audio.getWritePointer (ch), frames);
         }
     }

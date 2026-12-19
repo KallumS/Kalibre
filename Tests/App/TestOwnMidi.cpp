@@ -5,6 +5,10 @@
 // can't, so on Windows the ports already there are used (CI's has Microsoft's
 // GS Wavetable Synth, an output, and no inputs).
 #include "Check.h"
+#include "JuceForTests.h"   // JUCE, which Kalibre's headers no longer bring (an API move)
+#include "Threads.h"
+#include "Clock.h"
+#include "Messages.h"
 #include "MidiBuffer.h"
 #include "MidiMessage.h"
 #include "BuiltFor.h"   // KF_MAC, KF_WINDOWS, KF_LINUX (0199 layer 7)
@@ -49,7 +53,7 @@ bool ready()
 
 TEST ("MIDI devices (0193, layer 6): Kalibre's own MIDI is on the same clock as JUCE's")
 {
-    const double mine = md::now() * 1000.0, theirs = Time::getMillisecondCounterHiRes();
+    const double mine = md::now() * 1000.0, theirs = kf::time::msCounterHiRes();
     std::printf ("  Kalibre's %.3f ms, JUCE's %.3f ms\n", mine, theirs);
     CHECK (std::abs (mine - theirs) < 1.0);
 }
@@ -120,7 +124,7 @@ TEST ("MIDI devices (0193, layer 6): Kalibre's own MIDI lists the system's ports
     md::VirtualSource source ("Kalibre Test Keyboard");
     md::VirtualDestination destination ("Kalibre Test Synth", [] (const std::uint8_t*, int, double) {});
    #endif
-    MessageManager::getInstance()->runDispatchLoopUntil (300);
+    kf::messages::runDispatchLoopUntil (300);
     for (bool inputs : { true, false })
     {
         const auto theirs = sorted (inputs ? MidiInput::getAvailableDevices() : MidiOutput::getAvailableDevices());
@@ -146,7 +150,7 @@ TEST ("stage 6 (0199, layer 7): the MIDI ports the track menus and the Studio pa
     md::VirtualSource source ("Kalibre Test Keyboard");
     md::VirtualDestination destination ("Kalibre Test Synth", [] (const std::uint8_t*, int, double) {});
    #endif
-    MessageManager::getInstance()->runDispatchLoopUntil (300);
+    kf::messages::runDispatchLoopUntil (300);
     for (bool inputs : { true, false })
     {
         std::vector<std::string> theirs, mine;
@@ -174,7 +178,7 @@ TEST ("MIDI devices (0193, layer 6): Kalibre's own MIDI hears a source's every m
         for (auto& d : MidiInput::getAvailableDevices()) if (d.identifier == String (source.identifier().c_str())) return true;
         return false;
     };
-    for (int t = 0; t < 3000 && ! listedByJuce(); t += 10) MessageManager::getInstance()->runDispatchLoopUntil (10);
+    for (int t = 0; t < 3000 && ! listedByJuce(); t += 10) kf::messages::runDispatchLoopUntil (10);
     Heard mine;
     md::Input in;
     const auto error = in.open (source.identifier(), [&] (const std::uint8_t* b, int n, double) { mine.add (b, n); });
@@ -184,9 +188,9 @@ TEST ("MIDI devices (0193, layer 6): Kalibre's own MIDI hears a source's every m
     CHECK (juceIn != nullptr);
     if (juceIn) juceIn->start();
     const auto sent = testMessages();
-    for (auto& m : sent) { source.send (m.data(), (int) m.size()); Thread::sleep (2); }
+    for (auto& m : sent) { source.send (m.data(), (int) m.size()); kf::Thread::sleep (2); }
     for (int t = 0; t < 2000 && (mine.count() < sent.size() || theirs.heard.count() < sent.size()); t += 10)
-        MessageManager::getInstance()->runDispatchLoopUntil (10);
+        kf::messages::runDispatchLoopUntil (10);
     std::printf ("  sent %d, Kalibre's heard %d, JUCE's %d\n", (int) sent.size(), (int) mine.count(), (int) theirs.heard.count());
     CHECK_EQ (mine.count(), sent.size());
     for (size_t k = 0; k < std::min (mine.count(), sent.size()); ++k)
@@ -201,14 +205,14 @@ TEST ("MIDI devices (0193, layer 6): Kalibre's own MIDI sends whole messages to 
     Heard heard;
     std::atomic<double> lastAt { 0 };
     md::VirtualDestination destination ("Kalibre Test Synth", [&] (const std::uint8_t* b, int n, double) { heard.add (b, n); lastAt = md::now(); });
-    MessageManager::getInstance()->runDispatchLoopUntil (200);
+    kf::messages::runDispatchLoopUntil (200);
     md::Output out;
     CHECK (out.open (destination.identifier()).empty());
     const auto sent = testMessages();
     Bytes all;
     for (auto& m : sent) all.insert (all.end(), m.begin(), m.end());
     out.send (all.data(), (int) all.size());   // all of them in one call
-    for (int t = 0; t < 2000 && heard.count() < sent.size(); t += 10) MessageManager::getInstance()->runDispatchLoopUntil (10);
+    for (int t = 0; t < 2000 && heard.count() < sent.size(); t += 10) kf::messages::runDispatchLoopUntil (10);
     CHECK_EQ (heard.count(), sent.size());
     for (size_t k = 0; k < std::min (heard.count(), sent.size()); ++k)
         if (heard.messages[k] != sent[k]) { std::printf ("    %d: sent %s, arrived %s\n", (int) k, show (sent[k]).toRawUTF8(), show (heard.messages[k]).toRawUTF8()); CHECK (false); }
@@ -216,7 +220,7 @@ TEST ("MIDI devices (0193, layer 6): Kalibre's own MIDI sends whole messages to 
     const double when = md::now() + 0.1;
     const std::uint8_t clock[] { 0xF8 };
     out.send (clock, 1, when);
-    for (int t = 0; t < 2000 && heard.count() < sent.size() + 1; t += 5) MessageManager::getInstance()->runDispatchLoopUntil (5);
+    for (int t = 0; t < 2000 && heard.count() < sent.size() + 1; t += 5) kf::messages::runDispatchLoopUntil (5);
     std::printf ("  %d arrived whole; the held clock arrived %.1f ms after its time\n", (int) heard.count() - 1, (lastAt.load() - when) * 1000.0);
     CHECK_EQ (heard.count(), sent.size() + 1);
     CHECK (lastAt.load() > when - 0.002);
@@ -230,11 +234,11 @@ TEST ("MIDI devices (0193, layer 6): Kalibre's own MIDI is told when a port come
     auto watch = md::watchPorts ([&] { told.fetch_add (1); });
     {
         md::VirtualSource source ("Kalibre Test Keyboard 2");
-        for (int t = 0; t < 2000 && told.load() == 0; t += 10) MessageManager::getInstance()->runDispatchLoopUntil (10);
+        for (int t = 0; t < 2000 && told.load() == 0; t += 10) kf::messages::runDispatchLoopUntil (10);
         CHECK (told.load() > 0);
     }
     const int before = told.load();
-    for (int t = 0; t < 2000 && told.load() == before; t += 10) MessageManager::getInstance()->runDispatchLoopUntil (10);
+    for (int t = 0; t < 2000 && told.load() == before; t += 10) kf::messages::runDispatchLoopUntil (10);
     std::printf ("  told %d times as a port came and went\n", told.load());
     CHECK (told.load() > before);
 }
@@ -246,14 +250,14 @@ TEST ("MIDI devices (0193, layer 6): with Kalibre's own, every input is listened
     ownmidi::Inputs inputs ([&] (const kf::String& id, const kf::midi::Message& m) { std::lock_guard<std::mutex> l (lock); heard.push_back ({ id, m }); });
     const int before = inputs.count();
     md::VirtualSource keyboard ("Kalibre Test Keyboard 3");   // plugged in now
-    for (int t = 0; t < 3000 && inputs.count() == before; t += 10) MessageManager::getInstance()->runDispatchLoopUntil (10);
+    for (int t = 0; t < 3000 && inputs.count() == before; t += 10) kf::messages::runDispatchLoopUntil (10);
     CHECK_EQ (inputs.count(), before + 1);
     const std::uint8_t note[] { 0x91, 64, 90 };
     keyboard.send (note, 3);
     for (int t = 0; t < 2000; t += 10)
     {
         { std::lock_guard<std::mutex> l (lock); if (! heard.empty()) break; }
-        MessageManager::getInstance()->runDispatchLoopUntil (10);
+        kf::messages::runDispatchLoopUntil (10);
     }
     std::lock_guard<std::mutex> l (lock);
     std::printf ("  listening to %d, then %d; heard %d\n", before, inputs.count(), (int) heard.size());
@@ -263,7 +267,7 @@ TEST ("MIDI devices (0193, layer 6): with Kalibre's own, every input is listened
         CHECK_EQ (heard[0].first, String (keyboard.identifier().c_str()));
         CHECK (heard[0].second.isNoteOn() && heard[0].second.getNoteNumber() == 64 && heard[0].second.getChannel() == 2);
         // Timed by JUCE's clock: within a moment of now.
-        CHECK (std::abs (heard[0].second.getTimeStamp() - Time::getMillisecondCounterHiRes() * 0.001) < 1.0);
+        CHECK (std::abs (heard[0].second.getTimeStamp() - kf::time::msCounterHiRes() * 0.001) < 1.0);
     }
 }
 
@@ -277,7 +281,7 @@ TEST ("MIDI devices (0193, layer 6): Kalibre's own output sends a block of MIDI 
         juce::ignoreUnused (at);   // the time it was meant for: when it really came is what's checked
         if (n == 1 && b[0] == 0xF8) { std::lock_guard<std::mutex> l (lock); arrived.push_back (md::now()); }
     });
-    MessageManager::getInstance()->runDispatchLoopUntil (200);
+    kf::messages::runDispatchLoopUntil (200);
     // Kalibre's own and JUCE's (its background thread), the same block each, timed the
     // same way: on a busy machine (CI's) both are late, so Kalibre's is held to JUCE's.
     double worst[2] { 0, 0 };
@@ -295,13 +299,13 @@ TEST ("MIDI devices (0193, layer 6): Kalibre's own output sends a block of MIDI 
         MidiBuffer block;   // JUCE's for its output, Kalibre's for Kalibre's: the same clocks
         kf::midi::Buffer ownBlock;
         for (int k = 0; k < 6; ++k) { block.addEvent (MidiMessage::midiClock(), k * 960); ownBlock.addEvent (kf::midi::Message::midiClock(), k * 960); }   // every 20 ms at 48 kHz
-        const double startMs = Time::getMillisecondCounterHiRes() + 50.0;
+        const double startMs = kf::time::msCounterHiRes() + 50.0;
         if (out != nullptr) out->sendBlockOfMessages (ownBlock, startMs, 48000.0);
         else theirs->sendBlockOfMessages (block, startMs, 48000.0);
         for (int t = 0; t < 2000; t += 5)
         {
             { std::lock_guard<std::mutex> l (lock); if (arrived.size() == 6) break; }
-            MessageManager::getInstance()->runDispatchLoopUntil (5);
+            kf::messages::runDispatchLoopUntil (5);
         }
         std::lock_guard<std::mutex> l (lock);
         CHECK_EQ ((int) arrived.size(), 6);
@@ -329,8 +333,8 @@ TEST ("MIDI devices (0193, layer 6): Kalibre's own MIDI opens every output JUCE'
         kf::midi::Buffer block;   // Kalibre's own (an API move, 0199 layer 7, piece 5a)
         block.addEvent (kf::midi::Message::noteOff (1, 60), 480);
         block.addEvent (kf::midi::Message::allNotesOff (1), 960);
-        mine->sendBlockOfMessages (block, Time::getMillisecondCounterHiRes() + 20.0, 48000.0);
-        Thread::sleep (100);
+        mine->sendBlockOfMessages (block, kf::time::msCounterHiRes() + 20.0, 48000.0);
+        kf::Thread::sleep (100);
     }
 }
 

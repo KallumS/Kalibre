@@ -17,7 +17,6 @@
 
 namespace kal
 {
-using namespace juce;
 
 #if KF_MAC
 using OwnSystemWindow = kf::ui::MacWindow;
@@ -39,7 +38,7 @@ kf::draw::IntRect firstPlace()
 }
 
 // The close button: Kalibre quits, asking to save first (Main.cpp).
-void quit() { if (auto* app = JUCEApplication::getInstance()) app->systemRequestedQuit(); }
+void quit() { if (MainView::askedToQuit) MainView::askedToQuit(); }
 
 } // namespace
 
@@ -91,7 +90,7 @@ MainWindow::MainWindow (Controller& c, bool askFirstRun)
     useMenuBar();
     setVisible (true);
     if (askFirstRun)
-        MessageManager::callAsync ([this, alive = std::weak_ptr<bool> (shown->alive)] { if (! alive.expired()) view().firstRun(); });
+        kf::messages::post ([this, alive = std::weak_ptr<bool> (shown->alive)] { if (! alive.expired()) view().firstRun(); });
 }
 
 MainWindow::~MainWindow()

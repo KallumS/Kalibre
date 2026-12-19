@@ -1,11 +1,11 @@
 #include "Maths.h"
 #include "BuiltFor.h"   // KF_MAC, KF_WINDOWS, KF_LINUX (0199 layer 7)
 #include "Theme.h"
+#include "Pen.h"
 
 #include <optional>
 #include <unordered_map>
 #include "OwnTypes.h"
-#include "DrawJuce.h"
 #include "Uikf.h"
 #include "PluginWindow.h"
 #include "Editors.h"
@@ -18,11 +18,8 @@
  #include "WindowLinux.h"
 #endif
 
-#include <juce_gui_basics/juce_gui_basics.h>
-
 namespace kal::theme
 {
-using namespace juce;
 
 namespace
 {
@@ -230,10 +227,10 @@ Colour themedForDevice (Colour c)
 struct DeviceColours
 {
     int palette = -1;
-    std::unordered_map<uint32, uint32> made;
+    std::unordered_map<std::uint32_t, std::uint32_t> made;
     // In front of it, a table of the last colour met at each of 64K places (a frame
     // meets the same few thousand over and over): most pixels found in one look.
-    std::vector<uint64> quick = std::vector<uint64> (65536, 0);
+    std::vector<std::uint64_t> quick = std::vector<std::uint64_t> (65536, 0);
     void fresh()
     {
         if (palette == paletteNow) return;
@@ -241,16 +238,16 @@ struct DeviceColours
         std::fill (quick.begin(), quick.end(), 0);
         palette = paletteNow;
     }
-    uint32 get (uint32 argb)   // opaque
+    std::uint32_t get (std::uint32_t argb)   // opaque
     {
-        const uint32 slot = ((argb * 2654435761u) >> 16) & 0xffffu;
-        const uint64 q = quick[slot];
-        if ((uint32) (q >> 32) == argb) return (uint32) q;
+        const std::uint32_t slot = ((argb * 2654435761u) >> 16) & 0xffffu;
+        const std::uint64_t q = quick[slot];
+        if ((std::uint32_t) (q >> 32) == argb) return (std::uint32_t) q;
         if (made.size() > 65536) made.clear();
-        uint32 out;
+        std::uint32_t out;
         if (auto it = made.find (argb); it != made.end()) out = it->second;
         else made.emplace (argb, out = themedForDevice (Colour (argb)).getARGB());
-        quick[slot] = ((uint64) argb << 32) | out;
+        quick[slot] = ((std::uint64_t) argb << 32) | out;
         return out;
     }
 };
@@ -284,7 +281,7 @@ void deviceColours (kf::draw::Image& image)
     if (! image.isValid()) return;
     auto& cache = deviceColourCache();
     cache.fresh();
-    uint32 lastIn = 0, lastOut = 0;
+    std::uint32_t lastIn = 0, lastOut = 0;
     for (auto& word : image.edit().pixels)
     {
         // Opaque (nearly all): the word as it is (0xAARRGGBB, premultiplied).
@@ -297,7 +294,7 @@ void deviceColours (kf::draw::Image& image)
         if ((word >> 24) == 0) continue;
         uint8_t a, r, g, b;
         kf::draw::unpremultiplied (word, a, r, g, b);
-        const uint32 in = 0xff000000u | ((uint32) r << 16) | ((uint32) g << 8) | b;
+        const std::uint32_t in = 0xff000000u | ((std::uint32_t) r << 16) | ((std::uint32_t) g << 8) | b;
         if (in != lastIn) { lastIn = in; lastOut = cache.get (in); }
         word = kf::draw::premultiplied (a, (uint8_t) ((lastOut >> 16) & 255), (uint8_t) ((lastOut >> 8) & 255), (uint8_t) (lastOut & 255));
     }
@@ -336,7 +333,7 @@ void setScale (float s) { textScale = kf::limit (textSizes().front() / 100.0f, t
 
 double luminance (Colour c)
 {
-    auto lin = [] (uint8 v)
+    auto lin = [] (std::uint8_t v)
     {
         const auto s = v / 255.0;
         return s <= 0.04045 ? s / 12.92 : std::pow ((s + 0.055) / 1.055, 2.4);
@@ -425,7 +422,7 @@ void LookAndFeel::drawButton (kf::draw::Canvas& c, const kf::ui::Button& b, bool
 
     g.setFont (font (b.getHeight() < px (24) ? smallPoints : bodyPoints));
     g.setColour (b.isEnabled() ? ink : edge);
-    g.drawText (toJuce (b.getButtonText()), kf::draw::IntRect (0, 0, b.getWidth(), b.getHeight()).reduced (2, 0), kf::draw::centred, true);
+    g.drawText (b.getButtonText(), kf::draw::IntRect (0, 0, b.getWidth(), b.getHeight()).reduced (2, 0), kf::draw::centred, true);
 }
 
 float LookAndFeel::buttonWidth (const kf::ui::Button& b, float height)
@@ -457,7 +454,7 @@ void LookAndFeel::drawTickBox (kf::draw::Canvas& c, const kf::ui::TickBox& b, bo
     if (b.hasKeyboardFocus()) drawFocusRing (g, box.expanded (3.0f), 4.0f);
     g.setColour (enabled ? text : textSecondary);
     g.setFont (font());
-    g.drawFittedText (toJuce (b.getButtonText()), kf::draw::IntRect (0, 0, b.getWidth(), b.getHeight()).withTrimmedLeft (kf::roundToInt (w) + 8),
+    g.drawFittedText (b.getButtonText(), kf::draw::IntRect (0, 0, b.getWidth(), b.getHeight()).withTrimmedLeft (kf::roundToInt (w) + 8),
                       kf::draw::centredLeft, 1);
 }
 
@@ -527,7 +524,7 @@ void LookAndFeel::drawMenuItem (kf::draw::Canvas& c, kf::draw::Rect a, const kf:
     if (item.isSeparator())
     {
         auto r = area.reduced (5, 0);
-        r.removeFromTop (roundToInt (((float) r.getHeight() * 0.5f) - 0.5f));
+        r.removeFromTop (kf::roundToInt (((float) r.getHeight() * 0.5f) - 0.5f));
         g.setColour (text.withAlpha (0.3f));
         g.fillRect (r.removeFromTop (1));
         return;
@@ -542,12 +539,12 @@ void LookAndFeel::drawMenuItem (kf::draw::Canvas& c, kf::draw::Rect a, const kf:
     }
     else
         g.setColour (textColour.withMultipliedAlpha (item.enabled ? 1.0f : 0.5f));
-    r.reduce (jmin (5, area.getWidth() / 20), 0);
+    r.reduce (kf::smallest (5, area.getWidth() / 20), 0);
     auto f = font();   // getPopupMenuFont's
     const auto maxFontHeight = (float) r.getHeight() / 1.3f;
     if (kf::draw::heightOf (f) > maxFontHeight) f = kf::draw::ofHeight (maxFontHeight, f);
     g.setFont (f);
-    const auto iconArea = r.removeFromLeft (roundToInt (maxFontHeight)).toFloat();
+    const auto iconArea = r.removeFromLeft (kf::roundToInt (maxFontHeight)).toFloat();
     if (item.ticked)
     {
         auto tick = tickShape (1.0f);
@@ -568,12 +565,12 @@ void LookAndFeel::drawMenuItem (kf::draw::Canvas& c, kf::draw::Rect a, const kf:
         g.strokePath (path, kf::draw::Stroke (2.0f));
     }
     r.removeFromRight (3);
-    g.drawFittedText (toJuce (item.text), r, Justification::centredLeft, 1);
+    g.drawFittedText (item.text, r, kf::draw::centredLeft, 1);
     if (item.keys.isNotEmpty())
     {
         // (JUCE squeezes the keys' words to 95% wide; Kalibre's canvas writes them as they are.)
         g.setFont (kf::draw::ofHeight (kf::draw::heightOf (f) * 0.75f, f));
-        g.drawText (toJuce (item.keys), r, Justification::centredRight, true);
+        g.drawText (item.keys, r, kf::draw::centredRight, true);
     }
 }
 
@@ -582,7 +579,7 @@ void LookAndFeel::drawMenuHeader (kf::draw::Canvas& c, kf::draw::Rect a, const k
     Pen g (c);
     g.setFont (font (bodyPoints, true));   // getPopupMenuFont, bold
     g.setColour (textOnRaised);
-    g.drawFittedText (toJuce (t), (int) a.x + 12, (int) a.y, (int) a.w - 16, (int) (a.h * 0.8f), Justification::bottomLeft, 1);
+    g.drawFittedText (t, (int) a.x + 12, (int) a.y, (int) a.w - 16, (int) (a.h * 0.8f), kf::draw::bottomLeft, 1);
 }
 
 void LookAndFeel::drawMenuScrollArrow (kf::draw::Canvas& c, kf::draw::Rect a, bool up)
@@ -775,7 +772,7 @@ void LookAndFeel::drawSliderValue (kf::draw::Canvas& c, const kf::ui::Slider& s,
     g.setColour (text.withMultipliedAlpha (s.isEnabled() ? 1.0f : 0.5f));
     g.setFont (f);
     const auto area = kf::draw::IntRect ((int) box.x, (int) box.y, (int) box.w, (int) box.h).reduced (5, 1);
-    g.drawFittedText (toJuce (words), area, kf::draw::centred, kf::largest (1, (int) ((float) area.getHeight() / kf::draw::heightOf (f))), 0.0f);
+    g.drawFittedText (words, area, kf::draw::centred, kf::largest (1, (int) ((float) area.getHeight() / kf::draw::heightOf (f))), 0.0f);
 }
 
 // A combo box as drawComboBox drew JUCE's, above.
@@ -812,7 +809,7 @@ void LookAndFeel::drawComboBoxText (kf::draw::Canvas& c, const kf::ui::ComboBox&
     g.setFont (f);
     // JUCE's draws the nothing-chosen words in the label's own place from the box's corner.
     const auto area = (nothingChosen ? kf::draw::IntRect ((int) at.w, (int) at.h) : kf::draw::IntRect ((int) at.x, (int) at.y, (int) at.w, (int) at.h)).reduced (5, 1);
-    g.drawFittedText (toJuce (words), area, kf::draw::centredLeft, kf::largest (1, (int) ((float) area.getHeight() / kf::draw::heightOf (f))), 0.0f);
+    g.drawFittedText (words, area, kf::draw::centredLeft, kf::largest (1, (int) ((float) area.getHeight() / kf::draw::heightOf (f))), 0.0f);
 }
 
 // A label as JUCE's LookAndFeel_V2::drawLabel drew it in this look (its
@@ -831,7 +828,7 @@ void LookAndFeel::drawLabel (kf::draw::Canvas& c, const kf::ui::Label& l)
     const auto a = l.textArea();
     const auto area = kf::draw::IntRect ((int) a.x, (int) a.y, (int) a.w, (int) a.h);
     if (! l.isBeingEdited())   // the box typed into covers it, as JUCE's Label
-        g.drawFittedText (toJuce (l.getText()), area, l.getJustificationType(),
+        g.drawFittedText (l.getText(), area, l.getJustificationType(),
                           kf::largest (1, (int) ((float) area.getHeight() / kf::draw::heightOf (f))), l.getMinimumHorizontalScale());
     g.setColour ((l.getOutlineColour() ? Colour (l.getOutlineColour()->argb) : Colour (0u)).withMultipliedAlpha (alpha));
     g.drawRect (bounds);

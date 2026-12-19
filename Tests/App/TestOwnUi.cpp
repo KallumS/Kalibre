@@ -2,6 +2,8 @@
 // windows, held to JUCE's. Layer 1: what a screen reader finds, counted.
 
 #include "Check.h"
+#include "Clock.h"
+#include "Messages.h"
 #include "OwnTypesJuce.h"
 #include "BuiltFor.h"   // KF_MAC, KF_WINDOWS, KF_LINUX (0199 layer 7)
 #include "Demo.h"
@@ -95,7 +97,7 @@ TEST ("ui (0197, layer 1): a screen reader finds the window's controls, and can 
         // JUCE gives a view's screen-reader side only once it's in a window on screen.
         w.addToDesktop (ComponentPeer::windowAppearsOnTaskbar);
         w.setVisible (true);
-        MessageManager::getInstance()->runDispatchLoopUntil (100);
+        kf::messages::runDispatchLoopUntil (100);
         ReaderView v;
         if (auto* h = w.getAccessibilityHandler()) walk (*h, v);
         String roles;
@@ -394,10 +396,10 @@ TEST ("ui (0197, layer 3): a menu of Kalibre's own, shown by JUCE, holds what th
         int answered = -1;
         uikf::show (own, &beside, [&] (int r) { answered = r; });
         for (int i = 0; i < 40 && ! uikf::menuOpen(); ++i)
-            MessageManager::getInstance()->runDispatchLoopUntil (25);
+            kf::messages::runDispatchLoopUntil (25);
         CHECK (uikf::menuOpen());
         uikf::dismissMenus();
-        for (int i = 0; i < 40 && answered < 0; ++i) MessageManager::getInstance()->runDispatchLoopUntil (25);
+        for (int i = 0; i < 40 && answered < 0; ++i) kf::messages::runDispatchLoopUntil (25);
         CHECK_EQ (answered, 0);
         CHECK_EQ (done, 0);
     }
@@ -417,8 +419,8 @@ TEST ("ui (0197, layer 3): the Mac's own menu, chosen in, does the item's action
         bool answered = false;
         uikf::chooseInMacMenu (index, 150);
         uikf::showMacMenu (m, std::nullopt, [&] (int r) { said.push_back ("answered " + String (r)); answered = true; });
-        for (int i = 0; i < 80 && ! answered; ++i) MessageManager::getInstance()->runDispatchLoopUntil (25);
-        MessageManager::getInstance()->runDispatchLoopUntil (50);
+        for (int i = 0; i < 80 && ! answered; ++i) kf::messages::runDispatchLoopUntil (25);
+        kf::messages::runDispatchLoopUntil (50);
         return StringArray (said.data(), (int) said.size()).joinIntoString (", ");
     };
     CHECK_EQ (open (0), String ("acted, answered -1"));
@@ -497,7 +499,7 @@ TEST ("ui (0197, layer 3): a question of Kalibre's own is JUCE's AlertWindow bui
             asked->tick ("Tail")->setToggleState (true, false);
             asked->answer (1);
         }
-        for (int i = 0; i < 100 && result < 0; ++i) MessageManager::getInstance()->runDispatchLoopUntil (20);
+        for (int i = 0; i < 100 && result < 0; ++i) kf::messages::runDispatchLoopUntil (20);
         CHECK_EQ (result, 1);
         CHECK_EQ (String (answered.text ("ms")), String ("-40"));
         CHECK_EQ (answered.chosen ("Scale"), 1);
@@ -507,7 +509,7 @@ TEST ("ui (0197, layer 3): a question of Kalibre's own is JUCE's AlertWindow bui
         result = -1;
         uikf::ask (q, [&] (int r, const kf::ui::Question&) { result = r; });
         q.closer() (7);
-        for (int i = 0; i < 100 && result < 0; ++i) MessageManager::getInstance()->runDispatchLoopUntil (20);
+        for (int i = 0; i < 100 && result < 0; ++i) kf::messages::runDispatchLoopUntil (20);
         CHECK_EQ (result, 7);
         CHECK_EQ (String (q.text ("ms")), String ("12"));
     }
@@ -573,7 +575,7 @@ TEST ("ui (0197, layer 3): the Mac's own menu bar holds Kalibre's menus, made ag
     // Chosen: its action, after; opened again, its tick is as it is now.
     CHECK (uikf::chooseInMacMenuBar ("File", "Open"));
     CHECK (uikf::chooseInMacMenuBar ("Transport", "Loop"));
-    for (int i = 0; i < 20 && (opened == 0 || ! looping); ++i) MessageManager::getInstance()->runDispatchLoopUntil (10);
+    for (int i = 0; i < 20 && (opened == 0 || ! looping); ++i) kf::messages::runDispatchLoopUntil (10);
     CHECK_EQ (opened, 1);
     CHECK (looping);
     said = uikf::describeMacMenuBar();
@@ -724,7 +726,7 @@ struct ButtonRig
         if (juceToo) send (*juce[i]);
         send (*uikf::componentOf (*own[(size_t) i]));
     }
-    void settle() { MessageManager::getInstance()->runDispatchLoopUntil (150); }
+    void settle() { kf::messages::runDispatchLoopUntil (150); }
     String compare() { return juceSaid.joinIntoString (", ") + " | " + ownSaid.joinIntoString (", "); }
     void forget() { juceSaid.clear(); ownSaid.clear(); }
 };
@@ -939,7 +941,7 @@ TEST ("ui (0197, layer 4): Kalibre's own tick box clicks, takes Return, is heard
             comp.mouseUp (e);
             comp.mouseExit (e);
         };
-        auto settle = [] { MessageManager::getInstance()->runDispatchLoopUntil (150); };
+        auto settle = [] { kf::messages::runDispatchLoopUntil (150); };
         // Clicked twice: on, then off; Return: on; greyed, nothing.
         for (auto* comp : { (Component*) &juce, &ownComp }) { click (*comp, { 8, 12 }); click (*comp, { 100, 12 }); }
         static_cast<Component&> (juce).keyPressed (KeyPress (KeyPress::returnKey));
@@ -1143,7 +1145,7 @@ struct SliderRig
         }
         settle();
     }
-    void settle() { MessageManager::getInstance()->runDispatchLoopUntil (60); }
+    void settle() { kf::messages::runDispatchLoopUntil (60); }
     int pixelsApart()
     {
         // Each alone on a solid ground: what one doesn't paint shows the ground, not the other.
@@ -1342,7 +1344,7 @@ struct ComboRig
     }
     ~ComboRig() { PopupMenu::dismissAllActiveMenus(); settle(); holder.removeFromDesktop(); }
     Component& ownComp() { return *uikf::componentOf (own); }
-    void settle() { MessageManager::getInstance()->runDispatchLoopUntil (60); }
+    void settle() { kf::messages::runDispatchLoopUntil (60); }
     void said (const String& what) { juceSaid.add (what); ownSaid.add (what); }
 
     void key (KeyPress k)
@@ -1396,9 +1398,9 @@ struct ComboRig
         // Looked for every few milliseconds, and used at once: when the tests' app isn't in front (CI's
         // Windows always, CI's Mac now and then) JUCE's PopupMenu shuts itself on its first look
         // round, 50 ms after it opens (MenuWindow::checkButtonState), JUCE's menus and Kalibre's alike.
-        const auto until = Time::getMillisecondCounter() + 3000;
-        while ((menuWindow() != nullptr) != shown && Time::getMillisecondCounter() < until)
-            MessageManager::getInstance()->runDispatchLoopUntil (2);
+        const auto until = kf::time::msCounter() + 3000;
+        while ((menuWindow() != nullptr) != shown && kf::time::msCounter() < until)
+            kf::messages::runDispatchLoopUntil (2);
         if (! shown) settle();
     }
     // Kalibre's list as the Mac's own pop-up button's (0199 layer 5): answered as the
@@ -1439,9 +1441,9 @@ struct ComboRig
                             0.0f, 0.0f, 0.0f, 0.0f, &comp, &comp, Time (3000000), { 10.0f, 8.0f }, Time (3000000), 1, false);
         comp.mouseDown (e);
         comp.mouseUp (e);
-        const auto until = Time::getMillisecondCounter() + 3000;
-        while (comp.isEnabled() && ! opened && Time::getMillisecondCounter() < until)
-            MessageManager::getInstance()->runDispatchLoopUntil (2);
+        const auto until = kf::time::msCounter() + 3000;
+        while (comp.isEnabled() && ! opened && kf::time::msCounter() < until)
+            kf::messages::runDispatchLoopUntil (2);
         if (! opened) uikf::dismissMacMenus();
         uikf::holdMenusForTests (true);
         if (! opened) { log.add ("no menu"); return; }
@@ -1472,9 +1474,9 @@ struct ComboRig
         comp.mouseUp (e);
         // Looked for every few milliseconds and used at once, as JUCE's is (waitForMenu):
         // with the tests' app not in front it shuts itself on its first look round.
-        const auto until = Time::getMillisecondCounter() + 3000;
-        while (comp.isEnabled() && DrawnMenu::levels() == 0 && Time::getMillisecondCounter() < until)
-            MessageManager::getInstance()->runDispatchLoopUntil (2);
+        const auto until = kf::time::msCounter() + 3000;
+        while (comp.isEnabled() && DrawnMenu::levels() == 0 && kf::time::msCounter() < until)
+            kf::messages::runDispatchLoopUntil (2);
         uikf::holdMenusForTests (true);
         const bool shown = DrawnMenu::levels() > 0;
         log.add (shown ? "a menu " + String (DrawnMenu::frameOf (0).w >= (float) comp.getWidth() ? "as wide" : "narrower") : "no menu");
@@ -1487,9 +1489,9 @@ struct ComboRig
         for (int i = 0; i < downs; ++i) press (kf::ui::Key::down);
         press (escape ? kf::ui::Key::escape : kf::ui::Key::enter);
         // Gone, then answered (the answer comes once its windows are).
-        const auto gone = Time::getMillisecondCounter() + 3000;
-        while (DrawnMenu::isOpen() && Time::getMillisecondCounter() < gone)
-            MessageManager::getInstance()->runDispatchLoopUntil (2);
+        const auto gone = kf::time::msCounter() + 3000;
+        while (DrawnMenu::isOpen() && kf::time::msCounter() < gone)
+            kf::messages::runDispatchLoopUntil (2);
         settle();
         log.add (DrawnMenu::levels() == 0 ? "menu gone" : "menu still there");
         log.add (comp.hasKeyboardFocus (true) ? "has the keys" : "hasn't the keys");
@@ -1837,7 +1839,7 @@ struct ViewportRig
         juceSaid.clear(); ownSaid.clear();
     }
     ~ViewportRig() { holder.removeFromDesktop(); }
-    void settle (int ms = 60) { MessageManager::getInstance()->runDispatchLoopUntil (ms); }
+    void settle (int ms = 60) { kf::messages::runDispatchLoopUntil (ms); }
     void state (const String& after)
     {
         auto say = [&] (StringArray& log, Point<int> pos, bool vb, bool hb, int vs, int vl, int hs, int hl, Rectangle<int> area)
@@ -2110,7 +2112,7 @@ struct ListRig
         juceSaid.clear(); ownSaid.clear();
     }
     ~ListRig() { juce.setModel (nullptr); own.setModel (nullptr); holder.removeFromDesktop(); }
-    void settle (int ms = 80) { MessageManager::getInstance()->runDispatchLoopUntil (ms); }
+    void settle (int ms = 80) { kf::messages::runDispatchLoopUntil (ms); }
     Component& ownComp() { return *uikf::componentOf (own); }
     void both (const String& what, std::function<void (ListBox&)> j, std::function<void (theme::ListBox&)> o)
     {
@@ -2406,7 +2408,7 @@ struct TextBoxRig
         }
         settle();
     }
-    void settle() { MessageManager::getInstance()->runDispatchLoopUntil (40); }
+    void settle() { kf::messages::runDispatchLoopUntil (40); }
     int pixelsApart()
     {
         ownCarrier->setVisible (false);
@@ -2719,7 +2721,7 @@ TEST ("ui (0197, layer 6): a window of Kalibre's own sends the mouse where JUCE'
             }
         }
     }
-    MessageManager::getInstance()->runDispatchLoopUntil (50);
+    kf::messages::runDispatchLoopUntil (50);
     std::printf ("    JUCE's: %s\n    Kalibre's: %s\n", juceTree.log.joinIntoString (" | ").toRawUTF8(), ownTree.log.joinIntoString (" | ").toRawUTF8());
     CHECK_EQ (ownTree.log.size(), juceTree.log.size());
     for (int i = 0; i < jmin (ownTree.log.size(), juceTree.log.size()); ++i)
@@ -2852,11 +2854,11 @@ TEST ("ui (0197, layer 6): a drag in a window of Kalibre's own is told to the vi
                 default: own.mouseUp (p, {}, s); break;
             }
         }
-        MessageManager::getInstance()->runDispatchLoopUntil (300);   // JUCE's drag is gone 200 ms after (its timer)
+        kf::messages::runDispatchLoopUntil (300);   // JUCE's drag is gone 200 ms after (its timer)
         // Up to 5 s more for it: on CI's busy Mac (Build 883) its timer came later, and
         // the next drag didn't start in JUCE's window while the last was still there.
         for (int i = 0; i < 250 && window.isDragAndDropActive(); ++i)
-            MessageManager::getInstance()->runDispatchLoopUntil (20);
+            kf::messages::runDispatchLoopUntil (20);
     };
     // A clip: over the lanes, into a lane (and the view in it), over the rack (not for clips), back, dropped in the lane.
     run ({ { 'm', { 20, 20 } }, { 'd', { 20, 20 } }, { 'g', { 22, 20 } }, { 'g', { 30, 22 } }, { 'g', { 150, 20 } },
@@ -2867,7 +2869,7 @@ TEST ("ui (0197, layer 6): a drag in a window of Kalibre's own is told to the vi
     // Let go over nothing.
     source.what = "clip"; ownSource.what = "clip";
     run ({ { 'm', { 20, 20 } }, { 'd', { 20, 20 } }, { 'g', { 30, 20 } }, { 'g', { 150, 70 } }, { 'g', { 50, 250 } }, { 'u', { 50, 250 } } });
-    MessageManager::getInstance()->runDispatchLoopUntil (400);
+    kf::messages::runDispatchLoopUntil (400);
     std::printf ("    JUCE's: %s\n    Kalibre's: %s\n", juceLog.joinIntoString (" | ").toRawUTF8(), ownLog.joinIntoString (" | ").toRawUTF8());
     CHECK_EQ (ownLog.size(), juceLog.size());
     for (int i = 0; i < jmin (ownLog.size(), juceLog.size()); ++i)
@@ -2898,7 +2900,7 @@ TEST ("ui (0197, layer 6): a question's window of Kalibre's own has its field re
         int result = -1;
         String typed;
         uikf::ask (q, [&] (int r, const kf::ui::Question& a) { result = r; typed = toJuce (a.text ("name")); });
-        MessageManager::getInstance()->runDispatchLoopUntil (50);
+        kf::messages::runDispatchLoopUntil (50);
         auto* asked = uikf::askedIn (host);
         CHECK (asked != nullptr);
         if (asked != nullptr)
@@ -2911,11 +2913,11 @@ TEST ("ui (0197, layer 6): a question's window of Kalibre's own has its field re
             for (auto ch : String ("Verse"))
                 peer->handleKeyPress (KeyPress ((int) ch, {}, ch));
             peer->handleKeyPress (KeyPress (KeyPress::returnKey));
-            for (int i = 0; i < 100 && result < 0; ++i) MessageManager::getInstance()->runDispatchLoopUntil (20);
+            for (int i = 0; i < 100 && result < 0; ++i) kf::messages::runDispatchLoopUntil (20);
             CHECK_EQ (result, 1);
             CHECK_EQ (typed, String ("Verse"));
         }
-        for (int i = 0; i < 100 && uikf::askedIn (host) != nullptr; ++i) MessageManager::getInstance()->runDispatchLoopUntil (20);
+        for (int i = 0; i < 100 && uikf::askedIn (host) != nullptr; ++i) kf::messages::runDispatchLoopUntil (20);
         CHECK (uikf::askedIn (host) == nullptr);
         ui::setHost (nullptr);
         host.removeFromDesktop();
@@ -3003,7 +3005,7 @@ TEST ("ui (0197, layer 6): a question's window of Kalibre's own answers Return, 
     {
         using Q = kf::ui::Question;
         const auto screen = Desktop::getInstance().getDisplays().getPrimaryDisplay()->userArea;
-        auto settle = [] { MessageManager::getInstance()->runDispatchLoopUntil (60); };
+        auto settle = [] { kf::messages::runDispatchLoopUntil (60); };
         struct Case { Q q; KeyPress key; const char* what; };
         std::vector<Case> cases;
         auto okCancel = [] { Q q ("Rename the Section", {}); q.addText ("name", "Chorus").addButton ("OK", 1, Q::Key::returnKey).addButton ("Cancel", 0, Q::Key::escapeKey); return q; };
@@ -3292,7 +3294,7 @@ TEST ("ui (0197, layer 7): the settings windows are Kalibre's own: each drawn as
         const auto at = juce::Desktop::getMousePosition() + juce::Point<int> (40, 40);
         w.setTopLeftPosition ({ at.x, at.y });
         w.setVisible (true);
-        MessageManager::getInstance()->runDispatchLoopUntil (50);
+        kf::messages::runDispatchLoopUntil (50);
         // Kalibre's window drawn by JUCE's canvas, to hold it to JUCE's window to the pixel;
         // its own snapshot (the system's canvas, as on screen) is held to this below.
         if (w.ownWindow() == nullptr) return juceImageOf (w.snapshot (1.0f));
@@ -3465,7 +3467,7 @@ TEST ("ui (0197, layer 7): JUCE's part in a window of Kalibre's own (a plug-in's
             auto& box = static_cast<Box&> (w.content());
             if (w.ownWindow() == nullptr) { CHECK (false); return; }   // always Kalibre's own (JUCE's windows gone, 0199 layer 7)
             w.setVisible (true);
-            MessageManager::getInstance()->runDispatchLoopUntil (100);
+            kf::messages::runDispatchLoopUntil (100);
             CHECK (part.isOnDesktop());
             CHECK (part.isVisible());
             CHECK_EQ (part.getWidth(), 100);
@@ -3511,7 +3513,7 @@ TEST ("ui (0197, layer 7): in a window of Kalibre's own a view knows its place o
         SettingsWindow w ("Placed", std::make_unique<Box>(), 400, 300);
         auto& box = static_cast<Box&> (w.content());
         w.setVisible (true);
-        MessageManager::getInstance()->runDispatchLoopUntil (100);
+        kf::messages::runDispatchLoopUntil (100);
         const auto area = uikf::screenArea (box.button);
         CHECK (area.has_value());
         if (area)
@@ -3533,7 +3535,7 @@ TEST ("ui (0197, layer 7): in a window of Kalibre's own a view knows its place o
         CHECK (ToolBox::open() != nullptr);
         own->mouseDown ({ 50, 50 }, kf::ui::Modifiers (kf::ui::Modifiers::leftButton), 1.0);
         own->mouseUp ({ 50, 50 }, {}, 1.1);
-        for (int ms = 0; ToolBox::open() != nullptr && ms < 2000; ms += 10) MessageManager::getInstance()->runDispatchLoopUntil (10);
+        for (int ms = 0; ToolBox::open() != nullptr && ms < 2000; ms += 10) kf::messages::runDispatchLoopUntil (10);
         CHECK (Component::getCurrentlyModalComponent() == nullptr);
         CHECK (ToolBox::open() == nullptr);
         w.setVisible (false);

@@ -2,6 +2,8 @@
 // song, chosen by buttons; samples and arrangement clips dragged in.
 
 #include "Check.h"
+#include "JuceForTests.h"   // JUCE, which Kalibre's headers no longer bring (an API move)
+#include "Messages.h"
 #include "MadeDevice.h"
 #include "Arrange.h"
 #include "BuiltinInstruments.h"
@@ -300,7 +302,7 @@ TEST ("clip launcher: a clip dragged down out of the arrangement goes as a drag 
         Arrange arrange (c);
         arrange.setSize (1200, 400);
         arrange.resized();
-        MessageManager::getInstance()->runDispatchLoopUntil (30);
+        kf::messages::runDispatchLoopUntil (30);
         // The clip's name bar: the top of where it is.
         juce::Point<int> on;
         for (int y = 0; y < 400 && on.y == 0; ++y)

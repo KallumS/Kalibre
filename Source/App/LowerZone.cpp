@@ -7,7 +7,6 @@
 
 namespace kal
 {
-using namespace juce;
 
 LowerZone::LowerZone (Controller& ctrl)
     : c (ctrl), devices (ctrl), roll (ctrl), drums (ctrl), steps (ctrl), euclid (ctrl), notation (ctrl), mixer (ctrl), sample (ctrl), offline (ctrl), meters (ctrl), videoView (ctrl)

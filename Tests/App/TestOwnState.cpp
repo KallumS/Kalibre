@@ -5,6 +5,7 @@
 // and MemoryBlock write for what's in it, each value of the kind and in the form JUCE gave it;
 // and a fresh device given that state saves the same bytes again.
 #include "OwnProcessor.h"
+#include "Messages.h"
 #include "Check.h"
 #include "MadeDevice.h"
 #include "ContainerProcessor.h"
@@ -288,7 +289,7 @@ TEST ("state (0194, layer 6): every JSFX device and every Lua and Gfx tool saves
         // A tool starts again on loading, so its settings may move on: loaded, it's the same tree.
         testing::Made fresh = makeLuaTool (luaToolRef (spec));
         fresh->setStateInformation (state.getData(), (int) state.getSize());
-        MessageManager::getInstance()->runDispatchLoopUntil (50);
+        kf::messages::runDispatchLoopUntil (50);
         const auto back = ValueTree::readFromData (stateOf (*fresh).getData(), stateOf (*fresh).getSize());
         CHECK (back.hasType ("KalibreTool") && back.getProperty ("tool") == tree.getProperty ("tool"));
         ++checked;

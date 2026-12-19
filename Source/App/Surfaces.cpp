@@ -7,7 +7,6 @@
 
 namespace kal
 {
-using namespace juce;
 namespace note = mackie::note;
 
 Surfaces::Surfaces (Controller& ctrl) : c (ctrl)
@@ -20,8 +19,8 @@ Surfaces::Surfaces (Controller& ctrl) : c (ctrl)
             isMackie = mackieIn.isNotEmpty() && device == mackieIn;
             isHui = huiIn.isNotEmpty() && device == huiIn;
         }
-        if (isMackie) MessageManager::callAsync ([this, m] { mackie (m); });
-        else if (isHui) MessageManager::callAsync ([this, m] { hui (m); });
+        if (isMackie) kf::messages::post ([this, m] { mackie (m); });
+        else if (isHui) kf::messages::post ([this, m] { hui (m); });
         return isMackie || isHui;
     };
     c.onStudioChanged = [this] { configure(); };
@@ -46,12 +45,12 @@ void Surfaces::configure()
         huiIn = kf::String (s.huiIn);
     }
     huiOut.reset();
-    if (! s.huiOut.empty()) huiOut = ownmidi::openOutput (juce::String (s.huiOut));   // the engine's MIDI takes JUCE's text
+    if (! s.huiOut.empty()) huiOut = ownmidi::openOutput (kf::String (s.huiOut));
     huiShown = {};
     huiPlayShown = huiStopShown = huiRecordShown = -1;
     if (huiOut) huiFeedback (true);
     mackieOut.reset();
-    if (! s.mackieOut.empty()) mackieOut = ownmidi::openOutput (juce::String (s.mackieOut));
+    if (! s.mackieOut.empty()) mackieOut = ownmidi::openOutput (kf::String (s.mackieOut));
     shown = {};
     playShown = recordShown = cycleShown = -1;
     timeShown.clear();
@@ -480,8 +479,8 @@ void Surfaces::oscFeedback()
         oscShown[address] = key;
         oscOut.send (kf::osc::Message (kf::osc::AddressPattern (kf::String (address)), value));
     };
-    sendIfChanged ("/kalibre/playing", kf::osc::Argument ((int32) c.engine.isPlaying()), kf::String ((int) c.engine.isPlaying()));
-    sendIfChanged ("/kalibre/recording", kf::osc::Argument ((int32) c.engine.isRecording()), kf::String ((int) c.engine.isRecording()));
+    sendIfChanged ("/kalibre/playing", kf::osc::Argument ((std::int32_t) c.engine.isPlaying()), kf::String ((int) c.engine.isPlaying()));
+    sendIfChanged ("/kalibre/recording", kf::osc::Argument ((std::int32_t) c.engine.isRecording()), kf::String ((int) c.engine.isRecording()));
     const auto pos = kf::String (c.project.tempo.formatBarBeat (c.playhead()));
     sendIfChanged ("/kalibre/position", kf::osc::Argument (kf::String (pos)), pos);
     const auto bpm = (float) c.project.tempo.bpmAt (c.playhead());
@@ -493,8 +492,8 @@ void Surfaces::oscFeedback()
         sendIfChanged (base + "name", kf::osc::Argument (kf::String (t.name)), kf::String (t.name));
         sendIfChanged (base + "volume", kf::osc::Argument ((float) mackie::dbToFader (t.volumeDb)), kf::String (t.volumeDb, 2));
         sendIfChanged (base + "pan", kf::osc::Argument ((float) t.pan), kf::String (t.pan, 2));
-        sendIfChanged (base + "mute", kf::osc::Argument ((int32) t.mute), kf::String ((int) t.mute));
-        sendIfChanged (base + "solo", kf::osc::Argument ((int32) t.solo), kf::String ((int) t.solo));
+        sendIfChanged (base + "mute", kf::osc::Argument ((std::int32_t) t.mute), kf::String ((int) t.mute));
+        sendIfChanged (base + "solo", kf::osc::Argument ((std::int32_t) t.solo), kf::String ((int) t.solo));
     }
 }
 

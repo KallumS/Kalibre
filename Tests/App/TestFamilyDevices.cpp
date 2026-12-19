@@ -1,6 +1,9 @@
 // The devices asked for on 19 November (decision 0093): Midular and MIDI Production
 // Center with their own REAPER scripts handing them a phrase.
 #include "Check.h"
+#include "JuceForTests.h"   // JUCE, which Kalibre's headers no longer bring (an API move)
+#include "Clock.h"
+#include "Messages.h"
 #include "MadeDevice.h"
 #include "BuiltFor.h"   // KF_MAC, KF_WINDOWS, KF_LINUX (0199 layer 7)
 #include "BuiltinInstruments.h"
@@ -713,7 +716,7 @@ TEST ("stage 6 (0199, layer 4): ScaleView's window is a view of Kalibre's own, d
         panel.setBounds (0, 0, 400, 200);
         uikf::JuceView carrier (panel);
         // An item's action comes once the menu has gone, as the Mac's own menu does it.
-        auto choose = [] (int id) { uikf::chooseInHeldMenu (id); MessageManager::getInstance()->runDispatchLoopUntil (20); };
+        auto choose = [] (int id) { uikf::chooseInHeldMenu (id); kf::messages::runDispatchLoopUntil (20); };
         CHECK (panel.keyPressed (kf::ui::Key ('S', {}, U's')));
         auto* menu = uikf::heldMenu();
         CHECK (menu != nullptr);
@@ -825,14 +828,14 @@ TEST ("family devices: each JSFX's window drawn on the screen for a while, then 
             if (! e) continue;
             e->addToDesktop (ComponentPeer::windowHasTitleBar);
             e->setVisible (true);
-            const auto until = Time::getMillisecondCounter() + 1500;
-            while (Time::getMillisecondCounter() < until)
+            const auto until = kf::time::msCounter() + 1500;
+            while (kf::time::msCounter() < until)
             {
-                MessageManager::getInstance()->runDispatchLoopUntil (20);
+                kf::messages::runDispatchLoopUntil (20);
                 play (*inst, 2);
             }
         }
-        MessageManager::getInstance()->runDispatchLoopUntil (50);
+        kf::messages::runDispatchLoopUntil (50);
     }
 }
 
@@ -909,10 +912,10 @@ TEST ("family devices: Transient Shuffler takes samples dragged in from the Soun
     e->setVisible (true);
     auto waitFor = [&] (std::function<bool()> done, int ms)
     {
-        const auto until = Time::getMillisecondCounter() + (uint32) ms;
-        while (! done() && Time::getMillisecondCounter() < until)
+        const auto until = kf::time::msCounter() + (uint32) ms;
+        while (! done() && kf::time::msCounter() < until)
         {
-            MessageManager::getInstance()->runDispatchLoopUntil (20);
+            kf::messages::runDispatchLoopUntil (20);
             play (*inst, 1);
         }
         return done();
@@ -1014,10 +1017,10 @@ TEST ("family devices: Transient Shuffler puts a sample dropped on a row in that
     e->setVisible (true);
     auto waitFor = [&] (std::function<bool()> done, int ms)
     {
-        const auto until = Time::getMillisecondCounter() + (uint32) ms;
-        while (! done() && Time::getMillisecondCounter() < until)
+        const auto until = kf::time::msCounter() + (uint32) ms;
+        while (! done() && kf::time::msCounter() < until)
         {
-            MessageManager::getInstance()->runDispatchLoopUntil (5);
+            kf::messages::runDispatchLoopUntil (5);
             play (*inst, 1);
         }
         return done();
@@ -1085,10 +1088,10 @@ TEST ("family devices: Transient Shuffler's window drawing leaves its 8 voices a
     e->addToDesktop (ComponentPeer::windowHasTitleBar);
     e->setVisible (true);
     const double frame = jsfxVariable (*inst, "gfx_seen");
-    const auto until = Time::getMillisecondCounter() + 5000;
-    while (jsfxVariable (*inst, "gfx_seen") < frame + 3 && Time::getMillisecondCounter() < until)
+    const auto until = kf::time::msCounter() + 5000;
+    while (jsfxVariable (*inst, "gfx_seen") < frame + 3 && kf::time::msCounter() < until)
     {
-        MessageManager::getInstance()->runDispatchLoopUntil (20);
+        kf::messages::runDispatchLoopUntil (20);
         play (*inst, 1);
     }
     CHECK (jsfxVariable (*inst, "gfx_seen") >= frame + 3);   // drawn
@@ -1117,10 +1120,10 @@ TEST ("stage 6 (0199, layer 7, piece 6, step 9): a JSFX's own drawing in Kalibre
             inst->prepareToPlay (48000, 512);
             auto run = [&] (int ms)
             {
-                const auto until = Time::getMillisecondCounter() + (uint32) ms;
-                while (Time::getMillisecondCounter() < until)
+                const auto until = kf::time::msCounter() + (uint32) ms;
+                while (kf::time::msCounter() < until)
                 {
-                    MessageManager::getInstance()->runDispatchLoopUntil (20);
+                    kf::messages::runDispatchLoopUntil (20);
                     play (*inst, 1);
                 }
             };
@@ -1221,7 +1224,7 @@ TEST ("stage 6 (0199, layer 7, piece 6, step 9): a JSFX's keys reach it from Kal
         return fx;
     };
     auto var = [] (ysfx_t* fx, const char* name) { const auto* v = ysfx_find_var (fx, name); return v != nullptr ? (double) *v : -99.0; };
-    auto run = [] (int ms) { const auto until = Time::getMillisecondCounter() + (uint32) ms; while (Time::getMillisecondCounter() < until) MessageManager::getInstance()->runDispatchLoopUntil (20); };
+    auto run = [] (int ms) { const auto until = kf::time::msCounter() + (uint32) ms; while (kf::time::msCounter() < until) kf::messages::runDispatchLoopUntil (20); };
     auto keysOf = [&] (ysfx_t* fx) { return kf::String (var (fx, "n")) + ": " + kf::String (var (fx, "k0")) + " " + kf::String (var (fx, "k1")) + " " + kf::String (var (fx, "k2")) + " " + kf::String (var (fx, "k3")); };
 
     // F3, Ctrl+A, x, the left arrow: ysfx's view, then Kalibre's (one at a time: ysfx's issue 44).
@@ -1272,8 +1275,8 @@ TEST ("stage 6 (0199, layer 7, piece 6, step 9): a JSFX's keys reach it from Kal
         right.position = { 40, 30 };
         right.mods = kf::ui::Modifiers (kf::ui::Modifiers::rightButton);
         mine.mouseDown (right);
-        const auto until = Time::getMillisecondCounter() + 3000;
-        while (uikf::heldMenu() == nullptr && Time::getMillisecondCounter() < until) MessageManager::getInstance()->runDispatchLoopUntil (10);
+        const auto until = kf::time::msCounter() + 3000;
+        while (uikf::heldMenu() == nullptr && kf::time::msCounter() < until) kf::messages::runDispatchLoopUntil (10);
         CHECK (uikf::heldMenu() != nullptr);
         if (auto* m = uikf::heldMenu()) { describe (*m, ""); uikf::chooseInHeldMenu (5); }
         mine.mouseUp (right);
@@ -1672,9 +1675,9 @@ TEST ("family devices: a Drawer's window has its own controls, so REAPER's slide
         {
             const auto was = b.getButtonText();
             b.triggerClick();
-            const auto end = Time::getMillisecondCounter() + 5000;
-            while (b.getButtonText() == was && Time::getMillisecondCounter() < end)
-                MessageManager::getInstance()->runDispatchLoopUntil (20);
+            const auto end = kf::time::msCounter() + 5000;
+            while (b.getButtonText() == was && kf::time::msCounter() < end)
+                kf::messages::runDispatchLoopUntil (20);
         };
         testing::Made inst = makeJsfx (jsfxRef (spec ("filter-drawer")));
         CHECK (inst != nullptr);
@@ -1769,7 +1772,7 @@ TEST ("family devices: EQ Drawer's bands, fitted to a drawing in its window, are
         {
             for (int t = 0; t < ms; t += 20)
             {
-                MessageManager::getInstance()->runDispatchLoopUntil (20);
+                kf::messages::runDispatchLoopUntil (20);
                 AudioBuffer<float> b (2, 512);
                 b.clear();
                 MidiBuffer m;
@@ -1948,7 +1951,7 @@ TEST ("family devices: Audio Gen's G in its window makes a new loop, and the son
         {
             for (int t = 0; t < ms; t += 20)
             {
-                MessageManager::getInstance()->runDispatchLoopUntil (20);
+                kf::messages::runDispatchLoopUntil (20);
                 runGen (*inst, head, 1);
             }
         };
@@ -2037,10 +2040,10 @@ TEST ("family devices: Audio Gen listens to a drum loop dropped on its window: i
         if (! target || ! view) return;
         auto frames = [&] (std::function<bool()> done, int ms)
         {
-            const auto until = Time::getMillisecondCounter() + (uint32) ms;
-            while (! done() && Time::getMillisecondCounter() < until)
+            const auto until = kf::time::msCounter() + (uint32) ms;
+            while (! done() && kf::time::msCounter() < until)
             {
-                MessageManager::getInstance()->runDispatchLoopUntil (20);
+                kf::messages::runDispatchLoopUntil (20);
                 runGen (*inst, head, 1);
             }
         };
@@ -2092,7 +2095,7 @@ TEST ("themes: the family's Lua tools follow the theme, ImGui's (Midi Catalogue)
             // A gfx tool draws only on screen (as the UAT found): the window shown for the test.
             e->addToDesktop (0);
             e->setVisible (true);
-            for (int k = 0; k < 10; ++k) MessageManager::getInstance()->runDispatchLoopUntil (50);
+            for (int k = 0; k < 10; ++k) kf::messages::runDispatchLoopUntil (50);
             const auto im = e->createComponentSnapshot (e->getLocalBounds(), true, 1.0f);
             mean = 0;
             int n = 0;

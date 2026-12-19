@@ -17,7 +17,6 @@
  #include "WindowLinux.h"
 #endif
 
-using namespace juce;
 
 namespace kal
 {
@@ -248,7 +247,7 @@ struct OwnToolBox
             closing = true;
             if (kf::ui::Window::popup() == &window.window()) kf::ui::Window::setPopup (nullptr, {});
             window.hide();
-            MessageManager::callAsync ([this] { delete this; });
+            kf::messages::post ([this] { delete this; });
         };
         window.window().keysLeft = [this] (const kf::ui::Key& k) { return box.keyPressed (k); };
     }

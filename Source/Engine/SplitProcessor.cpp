@@ -19,7 +19,6 @@
 
 namespace kal
 {
-using namespace juce;
 
 std::function<void (std::function<void (const PluginRef&)>)> SplitProcessor::choosePlugin;
 
@@ -391,14 +390,14 @@ public:
         gain.setTitle (proc.partName (b) + " Volume");
         gain.setDoubleClickReturnValue (true, 0.0);
         gainAttachment = std::make_unique<uikf::SliderAttachment> (*part.gainDb, gain);
-        gain.onValueChange = [this] { gain.setTooltip ("Volume: " + String (proc.part (b).gainDb->get(), 1) + " dB. Double-click for 0 dB."); };
+        gain.onValueChange = [this] { gain.setTooltip ("Volume: " + kf::String (proc.part (b).gainDb->get(), 1) + " dB. Double-click for 0 dB."); };
         gain.onValueChange();
         jucePart.add (gain);
         const int used = part.used();
         for (int i = 0; i < kf::smallest (SplitProcessor::perPart, used + 1); ++i)
         {
             const bool filled = part.slots[(size_t) i].used();
-            auto* button = slots.add (new theme::HouseButton (filled ? String (part.slots[(size_t) i].ref.name) : ui::u8 ("Add Plug-in\xe2\x80\xa6"),
+            auto* button = slots.add (new theme::HouseButton (filled ? kf::String (part.slots[(size_t) i].ref.name) : ui::u8 ("Add Plug-in\xe2\x80\xa6"),
                                                               filled ? "Click to open its window; right-click to replace or remove it."
                                                                      : "Put an audio effect on " + proc.partName (b) + "."));
             button->setToggleState (filled && proc.windowOpen (b, i), false);
