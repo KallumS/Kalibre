@@ -7,8 +7,10 @@ read and written by Kalibre itself, in place of JUCE's `Image` and
 **Status:** begun (0199 layer 7, piece 6, step 7): the type, its PNG
 reading and writing, made smaller or bigger and a part cut out, each proved
 against JUCE's; the plug-in pictures (taken, kept, read for the browser, a
-plug-in apart's helper's) are on it. Next: the Lua tools, the render tool,
-the settings windows' pictures. **Code:** `Source/Framework/Image.h`, `Image.cpp` · **Tests:** the
+plug-in apart's helper's) are on it, and the Lua tools' font atlas. What's
+left is drawn by JUCE's `Graphics` and moves with it: the settings windows'
+snapshot and the toolbox's cursors (step 8), gfx's and JSFX's pictures
+(step 9). **Code:** `Source/Framework/Image.h`, `Image.cpp` · **Tests:** the
 three "stage 6 (0199, layer 7, piece 6): pictures: …" app tests
 (`Tests/App/TestOwnImage.cpp`).
 

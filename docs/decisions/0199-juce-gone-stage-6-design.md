@@ -1345,8 +1345,13 @@ switch, as the window's and the audio files' do.
   the Mac within 4 shades of JUCE's on average, exact against sums worked
   by hand: the look needn't match JUCE's) and cut by `clipped`; a view
   Kalibre draws, where the screen can't be read, drawn off the screen by
-  the system's own canvas. Left of step 7: the Lua tools' pictures, the
-  render tool's, the settings windows', JSFX's (with step 9).
+  the system's own canvas. The Lua tools' font atlas too (white at the
+  font's alpha, as JUCE's single-channel image made ARGB). What's left is
+  drawn by JUCE's `Graphics` and moves with that drawing: the settings
+  windows' snapshot (compared with JUCE's windows to 8 of 255, so with
+  step 8's text) and the toolbox's cursors (their icons are JUCE paths
+  drawn by JUCE) in step 8; gfx's picture, JSFX's and `theme::deviceColours`
+  in step 9.
 - Build 897's rerun (16 December): the Mac's buffer sizes were the same
   both ways this time (the extra lines said Kalibre reads 16 to 4096 where
   the device says 15 to 4096, as JUCE); the no-denormals test was already
