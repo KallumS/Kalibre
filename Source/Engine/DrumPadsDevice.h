@@ -21,11 +21,15 @@
 
 #pragma once
 
+#include "AudioBuffer.h"
+#include "MidiBuffer.h"
+#include "Processor.h"
+#include "DeviceInstance.h"
 #include "DrumPads.h"
 #include "Swap.h"
 
 #include <juce_audio_formats/juce_audio_formats.h>
-#include <juce_audio_processors/juce_audio_processors.h>
+#include <juce_gui_basics/juce_gui_basics.h>
 
 #include <array>
 #include <functional>
@@ -38,7 +42,9 @@ class PluginManager;
 
 PluginRef drumPadsRef();
 
-class DrumPadsProcessor : public juce::AudioPluginInstance
+// Kalibre's own processor (stage 6, 0199 layer 3), held by its DeviceInstance;
+// its pads' plug-ins are JUCE's still (layer 4).
+class DrumPadsProcessor : public kf::audio::Processor
 {
 public:
     explicit DrumPadsProcessor (PluginManager&);
@@ -48,10 +54,10 @@ public:
     const drumpads::Kit& kit() const { return current; }
     // The kit as given: samples and plug-ins that changed are loaded, the rest kept.
     // A pad whose sample or plug-in can't be loaded keeps it, silent; `problems` says why.
-    void setKit (drumpads::Kit, juce::StringArray* problems = nullptr);
+    void setKit (drumpads::Kit, std::vector<kf::String>* problems = nullptr);
     // Which sixteen pads the window shows: kept with the song, not an undo step.
     void setView (int firstPad);
-    juce::AudioPluginInstance* padPlugin (int pad) const;
+    DeviceInstance* padPlugin (int pad) const;
     bool padSounds (int pad) const;           // its sample or plug-in is loaded
     void audition (int pad, int velocity = 110);
     bool takeHit (int pad);                   // played since last asked: the window lights it
@@ -61,36 +67,30 @@ public:
     std::function<void()> onKitChanged;      // its window's
 
     // Set by the app. An edit in its window as one undo step; without it, done at once.
-    static std::function<void (DrumPadsProcessor&, const juce::String& label, std::function<void()> change)> edit;
+    static std::function<void (DrumPadsProcessor&, const kf::String& label, std::function<void()> change)> edit;
     // The musician's scanned sounds, for Random Samples.
     static std::function<const library::Index*()> sounds;
     // Says something in the message line.
-    static std::function<void (const juce::String&, bool warning)> say;
-    void perform (const juce::String& label, std::function<void()> change);
+    static std::function<void (const kf::String&, bool warning)> say;
+    void perform (const kf::String& label, std::function<void()> change);
 
     //==========================================================================
-    const juce::String getName() const override { return "Drum Pads"; }
-    void fillInPluginDescription (juce::PluginDescription&) const override;
+    kf::String getName() const override { return "Drum Pads"; }
+    Layout layout() const override { return { 0, 2 }; }
+    Description describe() const override;
     void prepareToPlay (double, int) override;
     void releaseResources() override;
     void reset() override;
-    void processBlock (juce::AudioBuffer<float>&, juce::MidiBuffer&) override;
+    void processBlock (kf::audio::Buffer<float>&, kf::midi::Buffer&) override;
     double getTailLengthSeconds() const override { return 2.0; }
     bool acceptsMidi() const override { return true; }
     bool producesMidi() const override { return false; }
-    bool hasEditor() const override { return true; }
-    juce::AudioProcessorEditor* createEditor() override;
-    int getNumPrograms() override { return 1; }
-    int getCurrentProgram() override { return 0; }
-    void setCurrentProgram (int) override {}
-    const juce::String getProgramName (int) override { return {}; }
-    void changeProgramName (int, const juce::String&) override {}
-    void getStateInformation (juce::MemoryBlock&) override;
-    void setStateInformation (const void*, int) override;
+    std::vector<std::uint8_t> getState() const override;
+    void setState (const std::uint8_t*, std::size_t) override;
 
 private:
-    using Sample = std::shared_ptr<const juce::AudioBuffer<float>>;
-    using Plugin = std::shared_ptr<juce::AudioPluginInstance>;
+    using Sample = std::shared_ptr<const kf::audio::Buffer<float>>;
+    using Plugin = std::shared_ptr<DeviceInstance>;
     static constexpr int pads = drumpads::padCount;
 
     // What the audio thread plays, made whole on the message thread.
@@ -113,7 +113,7 @@ private:
         double gain = 0;
         int fade = -1;                         // samples left of a choke's fade; -1 none
         int heldNote = -1, offIn = -1;         // the plug-in's held note; samples to its note-off
-        juce::MidiBuffer midi;
+        kf::midi::Buffer midi;
     };
     struct Trigger { int at = 0, pad = 0, velocity = 0, gate = -1; bool off = false; };
 
@@ -131,12 +131,12 @@ private:
     int triggerCount = 0;
     std::array<std::atomic<bool>, pads> hits {};
     std::atomic<int> auditionPad { -1 }, auditionVelocity { 0 };
-    juce::AudioBuffer<float> scratch;
+    kf::audio::Buffer<float> scratch;
     std::array<std::vector<double>, 2> sum;
     double rate = 48000;
     int block = 512, fadeLength = 96;
 
-    Sample loadSample (const std::string& path, juce::String& error);
+    Sample loadSample (const std::string& path, kf::String& error);
     void post();
     void addTrigger (const Trigger&);
     void render (const Data&, int from, int to);

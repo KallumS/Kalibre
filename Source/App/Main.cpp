@@ -1,11 +1,15 @@
 // Kalibre: the app, its one window, and opening projects from the Finder.
 
 #include "CrashReports.h"
+#include "JuceLook.h"
+#include "BuiltFor.h"   // KF_MAC, KF_WINDOWS, KF_LINUX (0199 layer 7)
+#include "OwnTypes.h"
 #include "MainComponent.h"
 #include "MainWindow.h"
-#include "PluginClip.h"
+#include "SwipeWatch.h"
 #include "PluginPictures.h"
 #include "McpServer.h"
+#include "MessageLoop.h"
 #include "PluginApart.h"
 #include <iostream>
 
@@ -21,21 +25,22 @@ using namespace juce;
 class Application : public JUCEApplication
 {
 public:
-    const String getApplicationName() override { return "Kalibre"; }
-    const String getApplicationVersion() override { return KALIBRE_VERSION; }
+    const juce::String getApplicationName() override { return "Kalibre"; }
+    const juce::String getApplicationVersion() override { return KALIBRE_VERSION; }
     bool moreThanOneInstanceAllowed() override { return false; }
 
-    void initialise (const String& commandLine) override
+    void initialise (const juce::String& commandLine) override
     {
+        useJuceMessageLoop();   // kf's messages and timers (0194, layer 4)
         // A crash leaves a report of where (decision 0073); the last start's is told of below.
         const auto reports = crash::folder();
         // The last run ended without quitting, and wrote no report: a plug-in had put its own
         // crash handler in Kalibre's place. macOS's report is brought in instead (0140).
         const auto lastStart = crash::markRunning (reports);
-        if (lastStart && crash::since (reports, *lastStart).isEmpty())
+        if (lastStart && crash::since (reports, *lastStart).empty())
             crash::bringInSystemReport (reports, crash::systemReports(), *lastStart, getApplicationVersion());
         const auto seenMarker = reports.getChildFile ("Shown.txt");
-        const auto unread = crash::since (reports, seenMarker.existsAsFile() ? seenMarker.getLastModificationTime() : Time());
+        const auto unread = crash::since (reports, seenMarker.existsAsFile() ? Time (seenMarker.getLastModificationTime()) : Time());
         crash::install (reports, getApplicationVersion());
         LookAndFeel::setDefaultLookAndFeel (&look);
         // What a control does, shown when the pointer rests on it, in every window.
@@ -47,22 +52,21 @@ public:
         const auto error = engine->startAudio();
         controller = std::make_unique<Controller> (*engine);
         window = std::make_unique<MainWindow> (*controller);
-        window->content->startBattlePass();   // unseen until its secret (0111)
-       #if JUCE_LINUX
+        window->view().startBattlePass();   // unseen until its secret (0111)
+       #if KF_LINUX
         keepXErrorsQuiet();   // an X error is noted, never the end of Kalibre (0139)
        #endif
-       #if JUCE_MAC
-        window->extraAppMenu = window->content->appMenu();
-        MenuBarModel::setMacMainMenu (window->content, &window->extraAppMenu);
+       #if KF_MAC
+        window->useMenuBar();
        #endif
         if (error.isNotEmpty()) controller->say ("The audio device didn't start: " + error + " Choose one under Audio in the browser.", true);
         else if (plugins->known().getNumTypes() == 0)
-            controller->say ("Welcome. Kalibre hasn't looked for your plug-ins yet: choose Plug-in Manager from " + String (ui::words().settingsMenu) + " and click Scan for New Plug-ins.");
-        else if (! uninstalled.isEmpty())
-            controller->say ("Taken off the plug-in list, as they're no longer installed: " + uninstalled.joinIntoString (", ") + ".");
+            controller->say ("Welcome. Kalibre hasn't looked for your plug-ins yet: choose Plug-in Manager from " + kf::String (ui::words().settingsMenu) + " and click Scan for New Plug-ins.");
+        else if (! uninstalled.empty())
+            controller->say ("Taken off the plug-in list, as they're no longer installed: " + kf::join (uninstalled, ", ") + ".");
         else if (plugins->needingAnotherLook() > 0)
             controller->say ("Kalibre now opens each plug-in as it scans, to learn which send MIDI (Riffer, Scaler) and file them as MIDI effects. "
-                             "Choose Plug-in Manager from " + String (ui::words().settingsMenu) + " and click Scan for New Plug-ins: it looks at yours again.");
+                             "Choose Plug-in Manager from " + kf::String (ui::words().settingsMenu) + " and click Scan for New Plug-ins: it looks at yours again.");
         else if (! plugins->blocked().empty())
         {
             // Left by the old scanner, which crashed with the plug-in (decision 0047).
@@ -70,22 +74,22 @@ public:
             for (auto& b : plugins->blocked()) crashed += b.detail == "it closed Kalibre while being scanned" ? 1 : 0;
             if (crashed > 0)
                 controller->say ("A plug-in closed Kalibre while it was being scanned. It's turned off now, and scans look at each plug-in "
-                                 "in a helper, so a crash can't close Kalibre again. " + String (platform::inSettings ("Plug-in Manager")) + " shows it.");
+                                 "in a helper, so a crash can't close Kalibre again. " + kf::String (platform::inSettings ("Plug-in Manager")) + " shows it.");
         }
         // Taking a plug-in's picture when it happened (0138): that plug-in is left out from now on.
         const auto photographing = pictures::Taker::closedKalibre();
-        const auto during = photographing.isEmpty() ? String()
+        const auto during = photographing.isEmpty() ? kf::String()
                           : " It was taking the picture of " + photographing + ", which Take Pictures leaves out from now on.";
-        if (! unread.isEmpty())
+        if (! unread.empty())
         {
-            controller->say ("Kalibre quit unexpectedly last time (" + crash::summary (unread.getFirst()) + ")." + during + " Help > Show Crash Reports has the report; "
+            controller->say ("Kalibre quit unexpectedly last time (" + crash::summary (unread.front()) + ")." + during + " Help > Show Crash Reports has the report; "
                              "File > Open a Backup has your song from up to 15 minutes before.", true);
-            seenMarker.replaceWithText (unread.getFirst().getFileName());
+            seenMarker.replaceWithText (unread.front().getFileName());
         }
         else if (lastStart)
             controller->say ("Kalibre quit unexpectedly last time, and no report of it was found." + during
                              + " File > Open a Backup has your song from up to 15 minutes before.", true);
-        const auto file = File::getCurrentWorkingDirectory().getChildFile (commandLine.unquoted());
+        const auto file = kf::File::getCurrentWorkingDirectory().getChildFile (commandLine.unquoted());
         if (commandLine.isNotEmpty() && file.hasFileExtension ("kalibre")) controller->open (file);
     }
 
@@ -108,18 +112,18 @@ public:
     void systemRequestedQuit() override
     {
         if (! window) { quit(); return; }
-        window->content->checkSaved ([] { JUCEApplication::getInstance()->quit(); });
+        window->view().checkSaved ([] { JUCEApplication::getInstance()->quit(); });
     }
 
-    void anotherInstanceStarted (const String& commandLine) override
+    void anotherInstanceStarted (const juce::String& commandLine) override
     {
-        const File f (commandLine.unquoted());
+        const kf::File f (commandLine.unquoted());
         if (f.hasFileExtension ("kalibre") && window)
-            window->content->checkSaved ([this, f] { controller->open (f); });
+            window->view().checkSaved ([this, f] { controller->open (f); });
     }
 
 private:
-    theme::LookAndFeel look;
+    theme::JuceLook look;
     std::unique_ptr<TooltipWindow> tips;
     std::unique_ptr<PluginManager> plugins;
     std::unique_ptr<Engine> engine;
@@ -144,13 +148,13 @@ int kalibreMain (int argc, char* argv[])
     if (argc > 1 && std::strcmp (argv[1], kal::McpServer::bridgeFlag) == 0)
         return kal::runMcpBridge (std::cin, std::cout);
     juce::JUCEApplicationBase::createInstance = [] () -> juce::JUCEApplicationBase* { return new kal::Application(); };
-   #if JUCE_WINDOWS
+   #if KF_WINDOWS
     return juce::JUCEApplicationBase::main();   // Windows' takes its arguments from the system
    #else
     return juce::JUCEApplicationBase::main (argc, (const char**) argv);
    #endif
 }
 
-#if ! JUCE_WINDOWS
+#if ! KF_WINDOWS
 int main (int argc, char* argv[]) { return kalibreMain (argc, argv); }
 #endif

@@ -9,22 +9,27 @@
 
 #pragma once
 
+#include "Messages.h"
 #include "CcLanes.h"
 #include "Controller.h"
 #include "Notation.h"
 #include "Theme.h"
+#include "Ui.h"
+#include "Uikf.h"
 
 namespace kal
 {
 
-class NotationView : public juce::Component, private juce::ChangeListener, private juce::Timer
+// Kalibre's own view (kf::ui, 0197, layer 2), on screen in a uikf::JuceView
+// (LowerZone's Carried<NotationView>); its buttons and CC lanes still JUCE's.
+class NotationView : public kf::ui::View, private kf::ChangeListener, private kf::Timer
 {
 public:
     explicit NotationView (Controller&);
     ~NotationView() override;
-    void paint (juce::Graphics&) override;
+    void paint (kf::draw::Canvas&) override;
     void resized() override;
-    void mouseDown (const juce::MouseEvent&) override;
+    void mouseDown (const kf::ui::Mouse&) override;
 
 private:
     Controller& c;
@@ -36,20 +41,21 @@ private:
     std::vector<notation::Bar> bars;
     notation::Clef clef = notation::Clef::Treble;
 
-    struct Placed { Tick start; int pitch; juce::Rectangle<float> r; };
+    struct Placed { Tick start; int pitch; kf::draw::Rect r; };
     std::vector<Placed> placed;
     std::vector<std::pair<Tick, float>> tickX;   // where each glyph went, for clicking
 
     float lineGap() const { return (float) theme::px (8); }
-    juce::Rectangle<int> staffArea() const;
+    kf::draw::IntRect staffArea() const;
     float yOfStep (int step) const;
     int stepAt (float y) const;
     Tick tickAtX (float x) const;
     CcLanes lanes;
+    uikf::Children jucePart { *this };   // the JUCE ones above (after them: it goes first)
     int lanesHeight() const;
     float xOfClipTick (Tick) const;       // where a clip tick falls, between the glyphs either side
     Tick clipTickAt (float x) const;
-    void changeListenerCallback (juce::ChangeBroadcaster*) override;
+    void changeListenerCallback (kf::ChangeBroadcaster*) override;
     void timerCallback() override;
 public:
     // Where the playhead is drawn, or below zero when it isn't (stopped, or outside the clip).

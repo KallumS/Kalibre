@@ -1,5 +1,6 @@
 // kf::folders: see Folders.h and docs/framework/folders.md (decision 0191).
 #include "Folders.h"
+#include "BuiltFor.h"   // KF_MAC, KF_WINDOWS, KF_LINUX (0199 layer 7)
 
 #include <cstdlib>
 
@@ -18,10 +19,20 @@ juce::File support()
     // JUCE's folder for this is ~/Library on the Mac, AppData\Roaming on Windows,
     // ~/.config on Linux (or where ~/.config/user-dirs.dirs puts XDG_CONFIG_HOME).
     return juce::File::getSpecialLocation (juce::File::userApplicationDataDirectory)
-          #if JUCE_MAC
+          #if KF_MAC
                .getChildFile ("Application Support")
           #endif
                .getChildFile ("Kalibre");
+}
+
+juce::File settingsFile()
+{
+    // As JUCE's PropertiesFile::Options::getDefaultFile with Kalibre's options (folder
+    // "Kalibre", or the moved folder's whole path, which JUCE took as it is).
+   #if KF_LINUX || KF_BSD
+    if (movedTo() == juce::File()) return juce::File ("~").getChildFile ("Kalibre").getChildFile ("Kalibre.settings");
+   #endif
+    return support().getChildFile ("Kalibre.settings");
 }
 
 juce::File music()
@@ -33,7 +44,7 @@ juce::File music()
 void useInstead (const juce::File& root)
 {
     const auto path = root == juce::File() ? juce::String() : root.getFullPathName();
-   #if JUCE_WINDOWS
+   #if KF_WINDOWS
     _putenv_s (environmentName, path.toRawUTF8());
    #else
     if (path.isEmpty()) unsetenv (environmentName);

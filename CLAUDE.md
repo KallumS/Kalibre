@@ -2,8 +2,9 @@
 
 A DAW for Apple silicon Macs, Windows PCs and Linux (JUCE 9, C++20),
 everything in one window. One branch, `main`, holds all three (0137, 0139):
-what's only one system's is behind `JUCE_MAC`, `JUCE_WINDOWS` or
-`JUCE_LINUX`, and CI builds and tests each.
+what's only one system's is behind `KF_MAC`, `KF_WINDOWS` or
+`KF_LINUX` (`Source/Framework/BuiltFor.h`; JUCE's `JUCE_MAC` and the rest
+until 0199's layer 7), and CI builds and tests each.
 Built for one musician, who is not a developer: explain in plain words, show
 renders of what changed, and make sure every change reaches them as the CI's
 `.dmg` (Actions > Build > Kalibre-macOS), on Windows its `.zip`
@@ -82,6 +83,108 @@ Kalibre's own VST3 and AU hosting (`Vst3Host`, `AuHost`, off unless
 `KALIBRE_OWN_HOSTING`), proved with a test plug-in the build makes, on
 `claude/framework-stage-1-layer-6` (KallumS/Kalibre#64);
 its record is [`docs/sessions/2026-12-11-framework.md`](docs/sessions/2026-12-11-framework.md).
+Then stage 5b, Kalibre's own window (0197), on `claude/framework-stage-1-layer-7`
+(KallumS/Kalibre#65): all seven layers done (layer 2's last, 14 December:
+the rack, the toolbox and the main window's frame, `MainView`; layer 7,
+switching over: the settings windows, Battle Pass, every plug-in's own
+window, `kal::PluginWindow`, the main window with the browser,
+`kal::MainWindow`, and the toolbox in a pop-up, `Window::setPopup`);
+JUCE's window side 664 uses (`tools/juce_uses.py --ui`). Its
+record, with what's left and what to try on the Mac, is
+[`docs/sessions/2026-12-13-window.md`](docs/sessions/2026-12-13-window.md).
+After stage 5b, the musician said (14 December): go straight on to stage 6
+(JUCE gone) and then the full UAT, no check-in between. Stage 6 begun the
+same day (0199): measured (`tools/juce_uses.py --everything`, 12,096 uses),
+the Mac's own sound and MIDI devices on by default; its record is
+[`docs/sessions/2026-12-14-juce-gone.md`](docs/sessions/2026-12-14-juce-gone.md).
+By 15 December layers 1 to 5 were done (Kalibre's own devices, graph,
+hosting with LV2 and LADSPA, windows, menus drawn on Windows and Linux,
+file panels, drawing types) and layer 6 to piece 7 (maths, clock, locks,
+streams and zips, network and OSC, timers and settings, the engine's text
+and files). The plan was audited
+([`docs/research/STAGE-6-PLAN-AUDIT.md`](docs/research/STAGE-6-PLAN-AUDIT.md)),
+and the musician chose: **the full UAT before layer 7**, which removes
+JUCE's fetch and every `KALIBRE_JUCE_*` way back. Finish layer 6, then stop
+for it (the musician will wait for layer 6 to be finished, 15 December).
+Build 890 passed on all three. On 16 December layer 6 was finished:
+piece 7's app and tools on kf (the library scan on kf's own walk, JUCE's
+rule for links; what's left of JUCE's text and files in the app is at
+JUCE parts still there). Layer 6's CI run, Build 892, passed on all
+three; the UAT followed on the Mac the same day
+([`docs/uat/2026-12-16/`](docs/uat/2026-12-16/README.md)): most of it
+works, and its fix list (plug-ins' panels blank in the rack with
+Kalibre's own windows, a crash on quitting with one shown, and the rest)
+came before layer 7, and was fixed the same day (the rack's plug-ins
+drawn, the quit crash, which was Pro-Q 4's CLAP file unloaded, ⌘W in
+Battle Pass, the Audio tab, tips, an open menu), each from a test that
+failed first, and Build 893 passed on all three; two found once (the
+first launch's silence, XO's slow first load) are to try again on a fresh
+copy. Layer 7 began the same day, from
+[`docs/sessions/2026-12-16-layer-7-prompt.md`](docs/sessions/2026-12-16-layer-7-prompt.md),
+planned in nine pieces in 0199: pieces 1 to 4 done (the libraries JUCE
+carried kept in `ThirdParty/`, `KF_MAC` and CMake making the app,
+Licences.txt and About Kalibre's Licences…, the test plug-ins written on
+the formats' own interfaces, `Tests/Plugin/Own`; CI's Build 894 found
+their version and Linux's run loop, fixed; Build 896's Linux crash, the
+test plug-in's thread, fixed), piece 5a (the MIDI message, sequence and
+file, the envelope and the sound helpers as kf's), and piece 5b's devices
+(Kalibre's own device manager and Audio tab, compared with JUCE's; the
+chosen card kept in Audio.xml; `KALIBRE_JUCE_DEVICES` gone), and on 17
+December piece 5c's steps 1 to 4 (every device Kalibre's own
+`DeviceInstance`; the graph holds them and is no longer JUCE's, JUCE's
+answers kept as files in `Tests/App/References/graph/`) and step 5's
+parts 1 to 3 (the app's sound in Kalibre's own buffers; every device's
+window Kalibre's own `kal::DevicePanel`, proved against JUCE's editor, the
+rack's strip for a device now `RackPanel`; ARA started from the device),
+and part 4 (the app asks the device; Kalibre's own channel set,
+`kf::audio::ChannelSet`; a plug-in apart's helper plays the device; JUCE's
+view of a device out of the app, the tests' own until piece 8, and
+Kalibre's own list of a device's controls, `editors::GenericPanel`),
+and step 6 (no JUCE in the VST3, AU and CLAP hosts but the VST3 window's
+frame; Kalibre's own message-thread lock, `kf::messages::MessageThreadLock`),
+and on 18 December step 7 (JUCE's hosting for the tests out of Kalibre,
+the test program's own in `Tests/App/JucePlayed.h`) and step 8 (Kalibre's
+own ARA document model, `kal::ara`, JUCE's ported) and step 9 (no app
+file includes JUCE's plug-in module; LV2's own descriptions built in,
+`Lv2Bundles.h`), which ended piece 5c; then piece 6, the views, from
+[`docs/sessions/2026-12-18-piece-6-prompt.md`](docs/sessions/2026-12-18-piece-6-prompt.md),
+planned in eleven steps in 0199: step 1 (JUCE's windows gone), step 2
+(JUCE's menus gone; the menu bar on Windows and Linux Kalibre's own,
+`kf::ui::MenuBar`) and step 3 (JUCE's file panels gone; Kalibre's own
+drawn one on Linux without kdialog or zenity, `kf::ui::FileBrowser`)
+done on 18 December, and step 4 (every device's window a
+view of Kalibre's own, `kal::DevicePanel`, its limits and corner
+`kf::ui::BoundsConstrainer` and `ResizableCorner`, and the list of a
+device's controls on Kalibre's own tree, `kf::ui::TreeView`, each proved
+against JUCE's), and step 5's first three parts (a view's transform,
+`View::setTransform`, proved against JUCE's; a plug-in's own window cut
+and shrunk by Kalibre's window, `Hosted::cutTo`, the rack's clip a view
+of Kalibre's own; a plug-in apart's helper's window Kalibre's own,
+`Options::bare`), 5d (JUCE's clip and the tests' JUCE editor out of
+Kalibre's windows), step 6 (Windows' film on Media Foundation, first tried
+by CI) and step 7 (`kf::draw::Image`, PNG on Kalibre's own zlib, the
+plug-in pictures and the Lua font atlas on it; the rest of the pictures
+move with JUCE's drawing in steps 8 and 9); on 19 December step 8 (every
+word measured by each system's own, `kf::draw::systemMeasurer`, held to
+JUCE's shaper), step 9 (Lua's and JSFX's drawing Kalibre's own), step 10
+(drag and drop), and step 11 begun: Kalibre's own screens
+(`kf::ui::screens`), curves (`kf::draw::Shape`, JUCE's `Path` ported),
+`Pen` on Kalibre's types alone, and the theme's look Kalibre's own (its
+JUCE half `theme::JuceLook`), with tabs measured as JUCE did
+(`kf::draw::asShaped`), and `UiJuce` split (`Uikf.h` Kalibre's half,
+`UiJuce.h` the tests' JUCE half); each proved against JUCE's;
+the session record's "Left, in order" says what's next.
+Build 890's Mac menu bar held only the Kalibre menu (fixed, ee5b3ca; a
+fixed app of 890's code is in `../Kalibre-890-menus`, removed once the
+musician is on layer 6's CI build).
+This chat is backed up in
+`docs/sessions/2026-12-14-juce-gone-chat-history.md`, `-part-2.md` and
+`-part-3.md`, then layer 7's in `docs/sessions/2026-12-16-layer-7-chat-history.md`
+and `-part-2.md` (to 18 December, piece 5c's end), then piece 6's in
+`docs/sessions/2026-12-18-piece-6-chat-history.md` (to step 5c) and
+`-part-2.md` (step 5d, step 6's Windows film, step 7's pictures), then
+`docs/sessions/2026-12-19-step-8-chat-history.md` (steps 8 to 11).
+The next session starts from [`docs/sessions/2026-12-19-step-11-prompt.md`](docs/sessions/2026-12-19-step-11-prompt.md).
 
 ## Working in it
 
@@ -96,11 +199,16 @@ xvfb-run -a -s "-screen 0 1600x1000x24 -extension MIT-SHM" ./build/KalibreRender
 
 - Look at a render after any drawing change (0023).
 - Drive the real app headless: `Xvfb :99`, `DISPLAY=:99`, `xdotool` (mousedown, several mousemoves, mouseup), `import -window root`.
-- Linux needs: ladspa-sdk libjack-jackd2-dev libasound2-dev libfreetype-dev libfontconfig1-dev libx11-dev libxrandr-dev libxinerama-dev libxcursor-dev libxext-dev libxcomposite-dev libxi-dev libgl1-mesa-dev.
-- The Mac app is built and tested on CI. After pushing, check the run.
+- Linux needs: ladspa-sdk libjack-jackd2-dev libasound2-dev libfreetype-dev libfontconfig1-dev libx11-dev libxrandr-dev libxinerama-dev libxcursor-dev libxext-dev libxcomposite-dev libxi-dev libgl1-mesa-dev libcairo2-dev libpango1.0-dev.
+- The Mac app is built and tested on CI. CI runs once a layer is
+  finished, not on every push (the musician's choice, 14 December):
+  commits in the middle of a layer end their first line with `[skip ci]`
+  and are still pushed early; the layer's last push leaves it out, and
+  then its run is checked. One run per push: the working branch is built
+  by its pull request only (`.github/workflows/build.yml`).
 - **`main` and one working branch**, the musician's way (11 December): all
   work goes on the one branch and its one pull request, whatever it is
-  (today `claude/framework-stage-1-layer-6`, #64), not a branch per piece. A new one
+  (today `claude/framework-stage-1-layer-7`, #65), not a branch per piece. A new one
   only once that's merged.
 - When fixing a bug, have a test fail first. Commit and push early.
 

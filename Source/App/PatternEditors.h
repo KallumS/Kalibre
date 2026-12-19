@@ -9,10 +9,12 @@
 
 #pragma once
 
+#include "Messages.h"
 #include "Controller.h"
 #include "NoteOptions.h"
 #include "Patterns.h"
 #include "Theme.h"
+#include "Uikf.h"
 
 namespace kal
 {
@@ -20,7 +22,8 @@ namespace kal
 // Swing and gate for a pattern (decision 0063): two small sliders, each
 // named and showing its value. A drag is one undo step: `began`, `changed`
 // as it moves, `ended`.
-class FeelControls : public juce::Component
+// Kalibre's own views (kf::ui, 0197, layer 2); their sliders and buttons JUCE's until layer 4.
+class FeelControls : public kf::ui::View
 {
 public:
     FeelControls();
@@ -28,11 +31,12 @@ public:
     std::function<void (double swing, double gate)> changed;
     void set (const PatternFeel&);
     int idealWidth() const;
-    void paint (juce::Graphics&) override;
+    void paint (kf::draw::Canvas&) override;
     void resized() override;
 
 private:
-    juce::Slider swing, gate;
+    theme::Slider swing, gate;
+    uikf::Children jucePart { *this };
     int labelWidth() const { return theme::px (44); }
     int valueWidth() const { return theme::px (40); }
     int sliderWidth() const { return theme::px (90); }
@@ -43,17 +47,18 @@ private:
 // Shift-click for an accent, right-click to clear it, drag up or down on a
 // hit to change how hard - or, chosen from the menu at the top left, its
 // chance of playing, random velocity range or random timing (decision 0061).
-class DrumGrid : public juce::Component, private juce::ChangeListener, private juce::Timer
+class DrumGrid : public kf::ui::View, private kf::ChangeListener, private kf::Timer
 {
 public:
     explicit DrumGrid (Controller&);
     ~DrumGrid() override;
     int preferredHeight() const { return (int) grid.lanes.size() * theme::px (24) + 8 + topHeight(); }
+    std::function<void()> onTaller;   // preferredHeight changed: the viewport it's in sizes it again
     void resized() override;
-    void paint (juce::Graphics&) override;
-    void mouseDown (const juce::MouseEvent&) override;
-    void mouseDrag (const juce::MouseEvent&) override;
-    void mouseUp (const juce::MouseEvent&) override;
+    void paint (kf::draw::Canvas&) override;
+    void mouseDown (const kf::ui::Mouse&) override;
+    void mouseDrag (const kf::ui::Mouse&) override;
+    void mouseUp (const kf::ui::Mouse&) override;
 
 protected:
     Controller& c;
@@ -61,7 +66,7 @@ protected:
     int dragLane = -1, dragStep = -1;
     double dragStartValue = 0;
     noteopt::Kind kind = noteopt::Kind::Velocity;
-    theme::HouseButton option { juce::String::fromUTF8 ("Velocity \xe2\x96\xbe"), "What dragging a hit sets: its velocity, its chance of playing, or how far its velocity or timing may wander." };
+    theme::HouseButton option { kf::String::fromUTF8 ("Velocity \xe2\x96\xbe"), "What dragging a hit sets: its velocity, its chance of playing, or how far its velocity or timing may wander." };
     theme::HouseButton randomise { "Random", "A new drum groove from Good Idea, every click: replaces this grid's hits (Undo puts them back)." };
     void random();
     FeelControls feel;
@@ -71,14 +76,15 @@ protected:
     Project before;
 
     void read();
-    void write (const juce::String& label);
+    void write (const kf::String& label);
     std::vector<patterns::Lane> kitLanes (int steps) const;
     int stepsFor (const Clip&) const;
-    juce::Rectangle<int> cellArea() const;
+    kf::draw::IntRect cellArea() const;
     int nameWidth() const { return theme::px (96); }
     int lit = -1;   // the step being played, or -1
-    void changeListenerCallback (juce::ChangeBroadcaster*) override;
+    void changeListenerCallback (kf::ChangeBroadcaster*) override;
     void timerCallback() override;
+    uikf::Children jucePart { *this };
 };
 
 // Steps: one note a step. Click to switch a step on or off, drag up or down
@@ -87,16 +93,16 @@ protected:
 // left chooses what Option-drag sets: velocity, chance of playing, random
 // velocity range or random timing; with any but velocity, a plain drag sets
 // it too (decision 0061).
-class StepSequencer : public juce::Component, private juce::ChangeListener, private juce::Timer
+class StepSequencer : public kf::ui::View, private kf::ChangeListener, private kf::Timer
 {
 public:
     explicit StepSequencer (Controller&);
     ~StepSequencer() override;
-    void paint (juce::Graphics&) override;
-    void mouseDown (const juce::MouseEvent&) override;
-    void mouseDrag (const juce::MouseEvent&) override;
-    void mouseUp (const juce::MouseEvent&) override;
-    void mouseDoubleClick (const juce::MouseEvent&) override;
+    void paint (kf::draw::Canvas&) override;
+    void mouseDown (const kf::ui::Mouse&) override;
+    void mouseDrag (const kf::ui::Mouse&) override;
+    void mouseUp (const kf::ui::Mouse&) override;
+    void mouseDoubleClick (const kf::ui::Mouse&) override;
 
 private:
     Controller& c;
@@ -104,8 +110,8 @@ private:
     int dragStep = -1, dragPitch = 60, dragVelocity = 100;
     double dragValue = 0;
     noteopt::Kind kind = noteopt::Kind::Velocity;
-    theme::HouseButton option { juce::String::fromUTF8 ("Velocity \xe2\x96\xbe"), "What " + ui::optionClick ("drag") + " sets on a step: its velocity, its chance of playing, or how far its velocity or timing may wander." };
-    juce::Rectangle<int> cellsArea() const;
+    theme::HouseButton option { kf::String::fromUTF8 ("Velocity \xe2\x96\xbe"), "What " + ui::optionClick ("drag") + " sets on a step: its velocity, its chance of playing, or how far its velocity or timing may wander." };
+    kf::draw::IntRect cellsArea() const;
     void resized() override;
     theme::HouseButton randomise { "Random", "A new tune from Good Idea in the song's key, every click: replaces these steps (Undo puts them back)." };
     void random();
@@ -115,24 +121,26 @@ private:
     Project before;
     size_t historyAtClick = 0;   // a double-click's first click undone, so it is one step (the UAT)
     void read();
-    void write (const juce::String&);
+    void write (const kf::String&);
     int stepAt (int x) const;
     int lit = -1;
-    void changeListenerCallback (juce::ChangeBroadcaster*) override;
+    void changeListenerCallback (kf::ChangeBroadcaster*) override;
     void timerCallback() override;
+    uikf::Children jucePart { *this };
 };
 
 // Euclidean: for each drum, how many steps, how many hits spread as evenly as
 // they go, and where the pattern starts. Shown as a circle and written to the
 // clip as you turn the dials. Random rolls them all (decision 0062).
-class EuclidEditor : public juce::Component, private juce::ChangeListener, private juce::Timer
+class EuclidEditor : public kf::ui::View, private kf::ChangeListener, private kf::Timer
 {
 public:
     explicit EuclidEditor (Controller&);
     ~EuclidEditor() override;
     // The top line, its gaps and the margins (60), then a row each: the last row whole (0133).
     int preferredHeight() const { return theme::px (60) + (int) rows.size() * theme::px (90); }
-    void paint (juce::Graphics&) override;
+    std::function<void()> onTaller;   // preferredHeight changed: the viewport it's in sizes it again
+    void paint (kf::draw::Canvas&) override;
     void resized() override;
 
 private:
@@ -140,16 +148,16 @@ private:
     struct Row
     {
         int pitch = 36;
-        juce::String name;
+        kf::String name;
         int steps = 16, pulses = 4, rotation = 0, velocity = 100;
-        std::unique_ptr<juce::Slider> stepsKnob, pulsesKnob, rotationKnob;
+        std::unique_ptr<theme::Slider> stepsKnob, pulsesKnob, rotationKnob;
         std::unique_ptr<theme::HouseButton> drum;
     };
     std::vector<std::unique_ptr<Row>> rows;
     theme::HouseButton addRow { "Add Drum", "Add another Euclidean rhythm on another drum." };
     theme::HouseButton randomise { "Random", "New steps, hits and rotation for every drum, every click: written into the clip (Undo puts back what was there)." };
     void random();
-    void applyAll (const juce::String& label);   // empty: no undo step (a drag in progress)
+    void applyAll (const kf::String& label);   // empty: no undo step (a drag in progress)
     FeelControls feel;
     Project before;
     patterns::Grid gridFor (const Row&, const PatternFeel&) const;
@@ -157,8 +165,9 @@ private:
     void apply (Row&);
     std::vector<int> lit;   // each row's step being played
     std::vector<int> litSteps() const;
-    void changeListenerCallback (juce::ChangeBroadcaster*) override;
+    void changeListenerCallback (kf::ChangeBroadcaster*) override;
     void timerCallback() override;
+    uikf::Children jucePart { *this };
 };
 
 } // namespace kal

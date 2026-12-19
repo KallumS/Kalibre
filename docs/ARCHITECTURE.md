@@ -75,6 +75,7 @@
 | `Engine/DrumPadsDevice.*`, `DrumPadsEditor.cpp`; `Core/DrumPads.*` | Drum Pads: 128 pads, a note each, of samples or hosted plug-ins; volume, pan, mute, solo, choke groups with a 2 ms fade; the kit handed to the audio thread through `Swap`, the pads summed at 64 bits (0128). |
 | `Engine/ClipLauncherDevice.*`, `ClipLauncherEditor.cpp`; `Core/ClipLauncher.*` | The Clip Launcher, a Clip Launcher track's fixed instrument (`TrackKind::Launcher`, `edit::isFixed`): a grid of sound files that loop locked to the song's beats while it plays, chosen by the buttons of clips, columns and rows; read into memory, handed over through `Swap`, summed at 64 bits; an arrangement clip dropped in is rendered by the Controller (`clipIntoLauncher`) (0152). |
 | `Engine/AraHost.*` | ARA documents for plug-ins like Melodyne (0028). |
+| `Engine/AraModel.*` | Kalibre's own ARA document model, `kal::ara`: JUCE's ported (0199 layer 7, piece 5c, step 8). |
 | `Engine/SyncDevices.*` | Clock and timecode out, clock in, Ableton Link (0034). |
 | `Engine/Warp.*` | Audio in memory, and warping (0022); what no clip asked for at the last sync is let go of (0103). |
 | `Engine/ParallelGraph.*` | The graph played on every performance core: a plan made after each rebuild, nodes taken by the audio thread and workers as their inputs finish (0078). |
@@ -85,11 +86,11 @@
 | `Engine/CrashContext.h` | The plug-in the audio thread is in, for the crash report (0073). |
 | `Engine/TimedPlugin.h` | Wraps every plug-in in the graph to time it; `Engine::instance` hands out the plug-in inside (0038). On a track armed for MIDI catches what its instrument is played (`MidiTap`, 0064). |
 | `Engine/BuiltinInstruments.*`, `HardwareInsert.*` | Kalibre Synth and Sampler (0039); the hardware insert and the interface's channels it shares (0040). |
-| `Engine/JsfxDevice.*` | The family's JSFX as devices (AutoCC, Legato Creator, Audio Drawer, Audio Gen among them, 0147, 0153, 0156), run by ysfx (0066): Kalibre's own file drags taken as dropped files; `export_buffer_to_project` (filled in when CMake fetches ysfx) handed to the Controller, which prints it onto a new track (0066 amended); `get_host_placement` answered with the track the engine says it's on (`setJsfxPlacement`, 0153); the sliders a JSFX shows, above its window (`SliderPanel`, 0153), folded to start for a JSFX whose window has its own controls (`JsfxSpec::ownControls`, the Drawers, 0154). |
+| `Engine/JsfxDevice.*` | The family's JSFX as devices (AutoCC, Legato Creator, Audio Drawer, Audio Gen among them, 0147, 0153, 0156), run by ysfx (0066): Kalibre's own file drags taken as dropped files, handed to the JSFX's drawing with the pointer's place in the same frame (mended when CMake fetches ysfx, 0199 layer 4); `export_buffer_to_project` (filled in when CMake fetches ysfx) handed to the Controller, which prints it onto a new track (0066 amended); `get_host_placement` answered with the track the engine says it's on (`setJsfxPlacement`, 0153); the sliders a JSFX shows, above its window (`SliderPanel`, 0153), folded to start for a JSFX whose window has its own controls (`JsfxSpec::ownControls`, the Drawers, 0154). |
 | `Engine/NoteSplitter.*` | The Note Splitter device, and its outputs' nodes into other tracks' Sources (0083). |
 | `Engine/PanLaw.h` | Constant power, sine curves, exactly 0 dB in the middle (0081). |
-| `Engine/ScaleViewDevice.cpp` | ScaleView's own processor in a HostedProcessor, passing the notes on (0093). |
-| `Engine/HostedProcessor.*` | A plain JUCE `AudioProcessor` compiled into Kalibre as a device: parameters passed on, its window inside the device's (0067). |
+| `Engine/DeviceInstance.*` | Kalibre's own device type: a processor with its sets of channels (JUCE's rules), latency, bypass, programs, state, listeners (0199 layer 7); `Engine/OwnProcessor.h` shows one to JUCE's graph until the graph holds them. |
+| `Engine/ScaleViewDevice.cpp` | ScaleView as Kalibre's own processor, passing the notes on (0093, 0199 layer 4). |
 | `Engine/LuaTool/` | The family's ReaScripts as devices (0068): `ImGuiLua` (ReaImGui on Dear ImGui), `ToolSession` (a script's Lua, `reaper` and `host`), `LuaTool` (the processor, the window); `GfxTool` (gfx, for Orchestration Helper). |
 | `Engine/Mp3Writer.*` | MP3 export through Shine (0041). |
 | `Engine/NetworkMidi*` | The Mac's network MIDI session (0043). |
@@ -108,7 +109,7 @@
 | `App/ReaperScripts.*` | The family's REAPER scripts that hand a JSFX its phrase (Midular's importer, MIDI Production Center's loaders), run unchanged with a `reaper` for this song (0093). |
 | `App/NoteOptions.h` | Velocity, note chance, random velocity range and random timing: the menu shared by the piano roll, steps and drums (0061). |
 | `App/CcLanes.*` | The CC lanes under the piano roll and notation (0060). |
-| `App/PluginClip.*` | A plug-in's window clipped to what the rack shows and scaled to fit: a native view on the Mac; window regions on Windows (`PluginClipWin.cpp`, 0129); X's SHAPE on Linux (`PluginClipLinux.cpp`, 0139); sideways swipes over the rack (0058). |
+| `App/SwipeWatch.*` | Sideways swipes over the rack, a plug-in's window included (the Mac's own watch; a plug-in apart's helper passes its own on); on Linux X's errors kept from ending Kalibre (0139). The rack's `PluginClip` (0058) went in 0199 layer 7: Kalibre's window cuts and shrinks a plug-in's window itself (`kf::ui::Hosted::cutTo`). |
 | `App/NoteSplitterEditor.*` | The Note Splitter's panel: its outputs and their tracks (0083). |
 | `App/PluginManagerView.*` | The Plug-in Manager and its window (0047); File As (0069); Take Pictures (0138). |
 | `App/PluginPictures.*` | Plug-ins' pictures for the browser (0138): kept in Kalibre's library by maker and name, read from the screen (`PluginPicturesMac.mm`, `PluginPicturesWin.cpp`, `PluginPicturesLinux.cpp`), and `Taker`, which opens, photographs and closes each plug-in in turn. |
@@ -183,7 +184,11 @@ performance core, each as soon as what feeds it is done (0078).
 - Automation is drawn sample by sample by the track's Source, which plays
   before everything it moves (0089). A plug-in's block is cut into pieces at
   its lanes' points by `TimedPlugin`; anything that adds automation reads the
-  Source's ticks (`ticksFor`, with its delay), never once a block.
+  Source's ticks (`ticksFor`, with its delay), never once a block. Lanes
+  are read on from where they were (`edit::valueAtTicks` with a hint the
+  Data keeps, stage 2 layer 4); a plug-in's values only where its pieces
+  start. A modulator glides its plug-in parameters through the block in the
+  same pieces (`TrackSource::glide`), not one jump a block.
 - At most 5000 tracks (`edit::maxTracks`, 0175), checked in `Controller::apply` (0088): a change that
   adds tracks some other way (a script, opening a file) checks too.
 - A gesture is one `Controller::apply` (one undo step). A tool's drag that shows its change as it goes ends in `Controller::applyLive` (0092).
@@ -196,11 +201,11 @@ performance core, each as soon as what feeds it is done (0078).
 - A plug-in's window is deleted before its instance: the engine keeps a removed node at least a second and a half, and deletes it (`Engine::letGoOfOld`) only once it holds the last reference (JUCE's graph and the plan have let go) and no window of it is open (0110). Never let JUCE's graph be the one to delete a plug-in.
 - A plug-in's window in the rack is opened only once its panel is in a window on the screen (`DeviceRack::pluginsNeedAWindow`, on the Mac): a plug-in given a native view with no window set an impossible size and AppKit stopped Kalibre (0110).
 - Anything drawn over the plug-ins' windows must be its own window or go through `ui::present`, which hides them meanwhile (those in their own windows too) and puts the question near the top, under the top bar (0110): on the Mac they're native views, drawn above everything Kalibre draws (0056).
-- On the Mac nothing Kalibre draws clips a plug-in's window, and a `Viewport` doesn't either: a plug-in in the rack is shown through a `PluginClip` (0058).
+- On the Mac nothing Kalibre draws clips a plug-in's window, and a `Viewport` doesn't either: a plug-in in the rack is cut and shrunk by Kalibre's own window (`kf::ui::Hosted::cutTo`, 0058; once JUCE's `PluginClip`).
 - A window that closes is emptied and hidden, and handed to `editors::retire`, never deleted at once: macOS sends a scroll's glide to a freed window (0115).
-- A plug-in's window is opened and closed with `editors::open` and `editors::close`, never `delete`: JUCE 9 needs the plug-in told first, or it won't open another (0056).
+- A device's window is opened and closed with `editors::open` and `editors::close` (0056). It's a `kal::DevicePanel` (0199 layer 7), which tells its device as it goes, so the device will open another; JUCE's hosting's own editors, left only in tests, need the plug-in told first (`editors::close`).
 - Graph channels are set before connecting to them: a connection to a channel that doesn't exist yet is silently refused (that cost a render).
-- Every colour comes from `Theme.h`; every word is 7:1, in every theme (0132). Read a theme colour when drawing, never keep a copy: a `setColour` on a component is set again in `lookAndFeelChanged`. Words on a track's colour go on `theme::underWords`.
+- Every colour comes from `Theme.h`; every word is 7:1, in every theme (0132). Read a theme colour when drawing, never keep a copy: a `setColour` on a component is set again in `lookAndFeelChanged`. Words on a track's colour go on `theme::underWords`. A device that draws with colours of its own (a JSFX, a Lua tool) has them turned into the theme's as they reach the screen, `theme::deviceColour` and `deviceColours` (0198): never draw its picture without them.
 - The graph's ends take their channel count when it's prepared: prepare it before wiring a different number of outputs (a surround render was silent until it did).
 - The wiring's key holds each device node's own number, so a device replaced under the same id is rewired.
 - Thousands of tracks (0175): the arrangement makes and updates headers only for rows in sight, and draws only those; the mixer keeps its strips by track (made only for new ones) and updates and meters only those in sight, catching the rest up when scrolled to. Anything new that walks every track on each change or each frame does the same, and never searches the track list inside a loop over it (`Project::track` is a search).

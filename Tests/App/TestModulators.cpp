@@ -9,8 +9,10 @@
 #include "PluginManager.h"
 #include "PluginMenu.h"
 #include "Theme.h"
+#include "JuceLook.h"
 #include "BuiltinInstruments.h"
 #include "Modulation.h"
+#include "UiJuce.h"   // the tests' JUCE half (0199 layer 7, piece 6, step 11)
 
 using namespace kal;
 using namespace juce;
@@ -85,7 +87,7 @@ TEST ("modulators: printed over the chosen clip into a lane, switched off, the c
     c.project.track (t)->clips().push_back (clip);
     c.focusTrack = t;
     c.refresh();
-    auto* inst = engine.instance (dev);
+    auto* inst = engine.deviceInstance (dev);
     CHECK (inst != nullptr);
     if (! inst) return;
     auto* param = inst->getParameters()[6];
@@ -132,7 +134,7 @@ TEST ("modulators: printed over the chosen clip into a lane, switched off, the c
 
 TEST ("modulators: a follower isn't printed; the rack shows each modulator's kind, targets by plug-in, and Print")
 {
-    theme::LookAndFeel look;
+    theme::JuceLook look;
     LookAndFeel::setDefaultLookAndFeel (&look);
     {
         PluginManager plugins;
@@ -155,7 +157,7 @@ TEST ("modulators: a follower isn't printed; the rack shows each modulator's kin
         CHECK (firstModulator (c, t)->on);
 
         c.setModulatorKind (t, mod, ModKind::Lfo);
-        DeviceRack rack (c);
+        uikf::Carried<DeviceRack> rack (c);
         rack.setSize (1400, 300);
         MessageManager::getInstance()->runDispatchLoopUntil (50);
         std::map<String, String> buttons;   // title: text
@@ -163,7 +165,7 @@ TEST ("modulators: a follower isn't printed; the rack shows each modulator's kin
         {
             for (auto* ch : in.getChildren())
             {
-                if (auto* b = dynamic_cast<Button*> (ch); b && b->isVisible()) buttons[b->getTitle()] = b->getButtonText();
+                if (auto* b = uikf::viewIn<theme::HouseButton> (ch); b && b->isVisible()) buttons[toJuce (b->getTitle())] = toJuce (b->getButtonText());
                 find (*ch);
             }
         };
@@ -197,7 +199,7 @@ Component* findTitled (Component& in, const String& title)
 
 TEST ("modulators: a Drawn Wavetable's shape is drawn with the mouse, each drag one undo step; Shift draws a straight line (0149)")
 {
-    theme::LookAndFeel look;
+    theme::JuceLook look;
     LookAndFeel::setDefaultLookAndFeel (&look);
     {
         PluginManager plugins;
@@ -210,7 +212,7 @@ TEST ("modulators: a Drawn Wavetable's shape is drawn with the mouse, each drag 
         c.refresh();
         CHECK_EQ (Controller::modulatorKindName (ModKind::Wavetable), String ("Drawn Wavetable"));
         c.addModulator (t, ModKind::Wavetable);
-        DeviceRack rack (c);
+        uikf::Carried<DeviceRack> rack (c);
         rack.setSize (1400, 420);
         MessageManager::getInstance()->runDispatchLoopUntil (50);
         auto* view = findTitled (rack, "Shape Picture");

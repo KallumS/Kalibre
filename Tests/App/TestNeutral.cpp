@@ -113,7 +113,7 @@ AudioBuffer<float> render (Engine& engine, const Project& p, double seconds, int
     Engine::RenderOptions o;
     o.start = start; o.end = start + seconds; o.tail = 0; o.dither = dither; o.bitDepth = bits;
     const auto out = folder().getChildFile ("render.wav");
-    String error;
+    kf::String error;
     CHECK (engine.render (p, folder(), out, o, {}, error));
     return read (out);
 }
@@ -600,7 +600,7 @@ TEST ("a switched-off (unloaded) plug-in still delays as much as it did, so the 
     const Id dev = edit::addDevice (c.project, b, { "Kalibre", "test-latency:300", "Latency" }, DeviceRole::AudioFx);
     c.refresh();
     c.setDeviceActive (dev, false);
-    CHECK (engine.instance (dev) == nullptr);              // unloaded
+    CHECK (engine.deviceInstance (dev) == nullptr);              // unloaded
     CHECK_EQ (c.project.device (dev)->offLatency, 300);   // its delay remembered
     const auto out = render (engine, c.project, 1.0);
     int clicks = 0;
@@ -612,7 +612,7 @@ TEST ("a switched-off (unloaded) plug-in still delays as much as it did, so the 
     CHECK (back.has_value());
     if (back) CHECK_EQ (back->device (dev)->offLatency, 300);
     c.setDeviceActive (dev, true);
-    CHECK (engine.instance (dev) != nullptr);
+    CHECK (engine.deviceInstance (dev) != nullptr);
     CHECK_EQ (render (engine, c.project, 1.0).getSample (0, 12000), 1.0f);
 }
 
@@ -712,6 +712,37 @@ TEST ("sample accurate: a plug-in's parameter changes on the very sample of a st
     CHECK_EQ (out.getSample (0, r1 + 100), 0.5f);
 }
 
+TEST ("modulation (0193, layer 4): a modulator moves a plug-in's parameter smoothly through the block, never in a jump at a block's start")
+{
+    PluginManager plugins;
+    Engine engine (plugins);
+    Id t = 0;
+    auto p = dcTrack (t, "dc-lfo");
+    const Id dev = edit::addDevice (p, t, { "Kalibre", "test-param-gain", "Gain" }, DeviceRole::AudioFx);
+    // A 4 Hz LFO taking the gain between 1 and 0.5: about 0.07 of it in each 512-sample
+    // block. Set once a block, the sound jumped that much at each block's start.
+    Modulator m;
+    m.id = p.newId();
+    m.kind = ModKind::Lfo;
+    m.sync = false;
+    m.rateHz = 4.0;
+    m.bipolar = false;
+    m.targets = { { dev, 0, -0.5, "Gain" } };
+    p.track (t)->modulators.push_back (m);
+    const auto out = render (engine, p, 1.5);
+    float jump = 0, low = 1, high = 0;
+    for (int i = (int) (0.25 * rate); i < (int) (1.25 * rate); ++i)
+    {
+        jump = jmax (jump, std::abs (out.getSample (0, i) - out.getSample (0, i - 1)));
+        low = jmin (low, out.getSample (0, i));
+        high = jmax (high, out.getSample (0, i));
+    }
+    std::printf ("  the sound between %.3f and %.3f; its largest jump from one sample to the next %.5f\n", (double) low, (double) high, (double) jump);
+    CHECK (high - low > 0.2f);   // it's moving
+    // In 16-sample steps: a 32nd of a block's movement at most, with room.
+    CHECK (jump < 0.005f);
+}
+
 // Plug-in delay compensation and automation (asked 19 November, night): the
 // sound reaching a fader or a plug-in is late by the plug-ins before it, so
 // its automation is read that much later too, and lands on the very sample
@@ -787,12 +818,14 @@ TEST ("delay compensation: a send's lane after a 300-sample plug-in steps on the
 }
 
 #include "DrumPadsDevice.h"
+#include "OwnProcessor.h"
 
 TEST ("neutral: a Drum Pads pad at 0 dB in the centre, hit at full velocity, cancels against its sample; two pads at once are their sum rounded once (0128)")
 {
     PluginManager plugins;
-    DrumPadsProcessor d (plugins);
-    d.prepareToPlay (rate, 512);
+    OwnProcessor held (std::make_unique<DrumPadsProcessor> (plugins));   // as the engine holds it (stage 6)
+    auto& d = *kfOf<DrumPadsProcessor> (&held);
+    held.prepareToPlay (rate, 512);
     const auto a = make (Signal::Noise, 32, 11, 0.05), b = make (Signal::Sine, 24, 12, 0.05);
     auto k = d.kit();
     k.pads[36].sample = write (a, 32, "pad a").getFullPathName().toStdString();
@@ -801,14 +834,14 @@ TEST ("neutral: a Drum Pads pad at 0 dB in the centre, hit at full velocity, can
     AudioBuffer<float> out (2, 512);
     MidiBuffer m;
     m.addEvent (MidiMessage::noteOn (1, 36, (uint8) 127), 0);
-    d.processBlock (out, m);
+    held.processBlock (out, m);
     for (int ch = 0; ch < 2; ++ch)
         for (int i = 0; i < 512; ++i) CHECK_EQ (out.getSample (ch, i) - a.getSample (ch, i), 0.0f);
     d.reset();
     MidiBuffer both;
     both.addEvent (MidiMessage::noteOn (1, 36, (uint8) 127), 0);
     both.addEvent (MidiMessage::noteOn (1, 38, (uint8) 127), 0);
-    d.processBlock (out, both);
+    held.processBlock (out, both);
     for (int ch = 0; ch < 2; ++ch)
         for (int i = 0; i < 512; ++i)
             CHECK_EQ (out.getSample (ch, i), (float) ((double) a.getSample (ch, i) + (double) b.getSample (ch, i)));

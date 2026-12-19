@@ -10,6 +10,7 @@
 
 #pragma once
 
+#include "Locks.h"
 #include <juce_core/juce_core.h>
 
 #include <array>
@@ -79,7 +80,7 @@ public:
 private:
     std::atomic<T*> pending { nullptr };
     T* current = nullptr;
-    juce::AbstractFifo fifo { 64 };
+    kf::AbstractFifo fifo { 64 };
     std::array<T*, 64> bin {};
 };
 

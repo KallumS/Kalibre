@@ -13,8 +13,12 @@
 */
 
 #pragma once
+#include "Image.h"
 
 #include "ImGuiLua.h"
+#include "OwnTypes.h"
+#include "Draw.h"
+#include "Ui.h"
 
 #include <juce_gui_basics/juce_gui_basics.h>
 
@@ -37,21 +41,22 @@ public:
     int framesRun = 0;
 
     ImDrawData* drawData() const;
-    const juce::Image& atlas() const { return fontAtlas; }
-    const juce::String& error() const { return failure; }
+    const kf::draw::Image& atlas() const { return fontAtlas; }
+    const kf::String& error() const { return failure; }
 
     // input, in points (between frames)
     void mouseMove (float x, float y);
     void mouseButton (int button, bool down);
     void mouseWheel (float dx, float dy);
-    void modifiers (const juce::ModifierKeys&);
+    void modifiers (kf::ui::Modifiers);
     void key (int imguiKey, bool down);
-    void character (juce::juce_wchar);
+    void character (char32_t);
     void focus (bool has);
     bool wantsKeyboard() const;
+    bool typing() const;   // a text field of the script's being typed in
 
     // A chunk of Lua run in the script's state: what it returns, as text (tests).
-    juce::String run (const juce::String& lua);
+    kf::String run (const kf::String& lua);
 
     float minWidth() const { return state.minW; }
     float minHeight() const { return state.minH; }
@@ -66,8 +71,8 @@ private:
     ImGuiContext* context = nullptr;
     ImGuiLuaState state;
     float fontScale = 0;
-    juce::Image fontAtlas;
-    juce::String failure;
+    kf::draw::Image fontAtlas;   // white, each pixel's alpha the font's (as JUCE's single-channel image made ARGB)
+    kf::String failure;
 };
 
 // `dofile` for the scripts: "<embedded>/tools/<tool>/x.lua" is the file
@@ -75,7 +80,7 @@ private:
 // upvalue 1).
 int embeddedDofile (lua_State*);
 
-// Draws a finished ImGui frame with JUCE.
-void drawImGui (juce::Graphics&, ImDrawData*, const juce::Image& atlas);
+// Draws a finished ImGui frame on Kalibre's own canvas (0197 layer 2).
+void drawImGui (kf::draw::Canvas&, ImDrawData*, const kf::draw::Image& atlas);
 
 } // namespace kal::tools

@@ -1,11 +1,21 @@
+#include "Locks.h"
+#include "DevicePanel.h"
+#include "DeviceInstance.h"
+#include "Gain.h"
+#include "Maths.h"
 #include "ContainerProcessor.h"
+#include "Dsp.h"
+#include "Base64.h"
+#include "OwnTypes.h"
+#include "XmlElement.h"
 
 #include "Editors.h"
 #include "PanLaw.h"
 #include "PluginManager.h"
 #include "Theme.h"
+#include "Uikf.h"
+#include "Messages.h"
 
-#include <juce_dsp/juce_dsp.h>
 
 namespace kal
 {
@@ -16,7 +26,7 @@ using namespace juce;
 // every frequency (only the phase turns, near the edges).
 struct ContainerProcessor::Slot::Filters
 {
-    dsp::LinkwitzRileyFilter<float> atLow, atHigh, alignLow;   // splits at each edge; the low part turned as the high split turns the rest
+    kf::dsp::LinkwitzRiley<float> atLow, atHigh, alignLow;   // splits at each edge; the low part turned as the high split turns the rest
 };
 
 std::function<void (std::function<void (const PluginRef&)>)> ContainerProcessor::choosePlugin;
@@ -32,55 +42,59 @@ PluginRef containerRef()
 
 namespace
 {
-String hz (float f) { return f >= 1000.0f ? ui::number (f / 1000.0f, f >= 10000.0f ? 0 : 1) + " kHz" : String (roundToInt (f)) + " Hz"; }
+String hz (float f) { return f >= 1000.0f ? toJuce (ui::number (f / 1000.0f, f >= 10000.0f ? 0 : 1)) + " kHz" : String (kf::roundToInt (f)) + " Hz"; }
 
-NormalisableRange<float> hzRange()
+kf::audio::Range<float> hzRange()
 {
-    NormalisableRange<float> r (20.0f, 20000.0f);
+    kf::audio::Range<float> r (20.0f, 20000.0f);
     r.setSkewForCentre (632.0f);   // the middle of the knob is the middle of the spectrum, in octaves
     return r;
 }
 } // namespace
 
+DevicePanel* makeContainerEditor (DeviceInstance&, ContainerProcessor&);   // below
+
 ContainerProcessor::ContainerProcessor (PluginManager& pm)
-    : AudioPluginInstance (BusesProperties().withInput ("Input", AudioChannelSet::stereo(), true)
-                                            .withOutput ("Output", AudioChannelSet::stereo(), true)),
-      plugins (pm)
+    : plugins (pm)
 {
-    auto match = std::make_unique<AudioParameterBool> (ParameterID { "match", 1 }, "Match Loudness", false);
+    // Its panel, by kind (its device asks for it), once.
+    static const bool panel = (DeviceInstance::setPanel<ContainerProcessor> ([] (DeviceInstance& held, ContainerProcessor& p) { return makeContainerEditor (held, p); }), true);
+    (void) panel;
+    using namespace kf::audio;
+    auto match = std::make_unique<ParameterBool> ("match", 1, "Match Loudness", false);
     matchLoudness = match.get();
-    addHostedParameter (std::move (match));
+    addParameter (std::move (match));
     for (int i = 0; i < slotCount; ++i)
     {
         auto& s = slots[(size_t) i];
-        const String n (i + 1), id ("s" + n + "_");
-        auto on = std::make_unique<AudioParameterBool> (ParameterID { id + "on", 1 }, n + " On", true);
-        auto solo = std::make_unique<AudioParameterBool> (ParameterID { id + "solo", 1 }, n + " Solo", false);
-        auto width = std::make_unique<AudioParameterChoice> (ParameterID { id + "width", 1 }, n + " Stereo, Mid or Side",
-                                                             StringArray { "Stereo", "Mid", "Side" }, 0);
-        auto low = std::make_unique<AudioParameterFloat> (ParameterID { id + "low", 1 }, n + " Band Low", hzRange(), 20.0f,
-                                                          AudioParameterFloatAttributes().withStringFromValueFunction ([] (float v, int) { return hz (v); }));
-        auto high = std::make_unique<AudioParameterFloat> (ParameterID { id + "high", 1 }, n + " Band High", hzRange(), 20000.0f,
-                                                           AudioParameterFloatAttributes().withStringFromValueFunction ([] (float v, int) { return hz (v); }));
-        auto gain = std::make_unique<AudioParameterFloat> (ParameterID { id + "gain", 1 }, n + " Volume", NormalisableRange<float> (-60.0f, 12.0f, 0.1f, 2.5f), 0.0f,
-                                                           AudioParameterFloatAttributes().withLabel ("dB"));
-        auto pan = std::make_unique<AudioParameterFloat> (ParameterID { id + "pan", 1 }, n + " Pan", NormalisableRange<float> (-1.0f, 1.0f, 0.01f), 0.0f);
+        const kf::String n (i + 1), id ("s" + n + "_");
+        auto hzText = [] (float v, int) { return own (hz (v)); };
+        ParameterAttributes db;
+        db.label = "dB";
+        auto on = std::make_unique<ParameterBool> (own (id + "on"), 1, own (n + " On"), true);
+        auto solo = std::make_unique<ParameterBool> (own (id + "solo"), 1, own (n + " Solo"), false);
+        auto width = std::make_unique<ParameterChoice> (own (id + "width"), 1, own (n + " Stereo, Mid or Side"),
+                                                        std::vector<kf::String> { "Stereo", "Mid", "Side" }, 0);
+        auto low = std::make_unique<ParameterFloat> (own (id + "low"), 1, own (n + " Band Low"), hzRange(), 20.0f, ParameterAttributes {}, hzText);
+        auto high = std::make_unique<ParameterFloat> (own (id + "high"), 1, own (n + " Band High"), hzRange(), 20000.0f, ParameterAttributes {}, hzText);
+        auto gain = std::make_unique<ParameterFloat> (own (id + "gain"), 1, own (n + " Volume"), kf::audio::Range<float> (-60.0f, 12.0f, 0.1f, 2.5f), 0.0f, db);
+        auto pan = std::make_unique<ParameterFloat> (own (id + "pan"), 1, own (n + " Pan"), kf::audio::Range<float> (-1.0f, 1.0f, 0.01f), 0.0f);
         s.on = on.get(); s.solo = solo.get(); s.width = width.get(); s.low = low.get(); s.high = high.get(); s.gainDb = gain.get(); s.pan = pan.get();
-        addHostedParameter (std::move (on));
-        addHostedParameter (std::move (solo));
-        addHostedParameter (std::move (width));
-        addHostedParameter (std::move (low));
-        addHostedParameter (std::move (high));
-        addHostedParameter (std::move (gain));
-        addHostedParameter (std::move (pan));
+        addParameter (std::move (on));
+        addParameter (std::move (solo));
+        addParameter (std::move (width));
+        addParameter (std::move (low));
+        addParameter (std::move (high));
+        addParameter (std::move (gain));
+        addParameter (std::move (pan));
     }
     // Mono (0118) last, after every parameter there was before it.
     for (int i = 0; i < slotCount; ++i)
     {
-        const String n (i + 1);
-        auto mono = std::make_unique<AudioParameterBool> (ParameterID { "s" + n + "_mono", 1 }, n + " Mono", false);
+        const kf::String n (i + 1);
+        auto mono = std::make_unique<kf::audio::ParameterBool> (own ("s" + n + "_mono"), 1, own (n + " Mono"), false);
         slots[(size_t) i].mono = mono.get();
-        addHostedParameter (std::move (mono));
+        addParameter (std::move (mono));
     }
 }
 
@@ -91,21 +105,19 @@ ContainerProcessor::~ContainerProcessor()
             editors::close (s.plugin->getActiveEditor());
 }
 
-void ContainerProcessor::fillInPluginDescription (PluginDescription& d) const
+kf::audio::Processor::Description ContainerProcessor::describe() const
 {
-    d.name = "Container";
-    d.pluginFormatName = "Kalibre";
-    d.manufacturerName = "Kalibre";
-    d.fileOrIdentifier = "container";
+    Description d;
+    d.manufacturer = "Kalibre";
+    d.identifier = "container";
     d.category = "Effect";
-    d.numInputChannels = 2;
-    d.numOutputChannels = 2;
+    return d;
 }
 
 double ContainerProcessor::getTailLengthSeconds() const
 {
     double tail = 0;
-    for (auto& s : slots) if (s.plugin) tail = jmax (tail, s.plugin->getTailLengthSeconds());
+    for (auto& s : slots) if (s.plugin) tail = kf::largest (tail, s.plugin->getTailLengthSeconds());
     return tail;
 }
 
@@ -123,9 +135,8 @@ void ContainerProcessor::prepareSlot (Slot& s)
     s.held.clear();
     s.heldAt = 0;
     if (! s.filters) s.filters = std::make_shared<Slot::Filters>();
-    dsp::ProcessSpec spec { rate, (uint32) block, 2 };
-    for (auto* f : { &s.filters->atLow, &s.filters->atHigh, &s.filters->alignLow }) f->prepare (spec);
-    s.filters->alignLow.setType (dsp::LinkwitzRileyFilterType::allpass);
+    for (auto* f : { &s.filters->atLow, &s.filters->atHigh, &s.filters->alignLow }) f->prepare (rate, 2);
+    s.filters->alignLow.setType (kf::dsp::LinkwitzRiley<float>::Type::allpass);
 }
 
 void ContainerProcessor::updateLatency()
@@ -135,7 +146,7 @@ void ContainerProcessor::updateLatency()
     if (total != getLatencySamples()) setLatencySamples (total);
 }
 
-bool ContainerProcessor::loadPlugin (int i, const PluginRef& ref, String& error)
+bool ContainerProcessor::loadPlugin (int i, const PluginRef& ref, kf::String& error)
 {
     if (i < 0 || i >= slotCount) return false;
     auto instance = plugins.create (ref, rate, block, error);
@@ -143,7 +154,7 @@ bool ContainerProcessor::loadPlugin (int i, const PluginRef& ref, String& error)
     instance->setPlayConfigDetails (2, 2, rate, block);
     instance->prepareToPlay (rate, block);
     {
-        const ScopedLock sl (slotLock);
+        const kf::ScopedLock sl (slotLock);
         auto& s = slots[(size_t) i];
         if (s.plugin) editors::close (s.plugin->getActiveEditor());
         s.ref = ref;
@@ -159,7 +170,7 @@ void ContainerProcessor::clearSlot (int i)
 {
     if (i < 0 || i >= slotCount) return;
     {
-        const ScopedLock sl (slotLock);
+        const kf::ScopedLock sl (slotLock);
         auto& s = slots[(size_t) i];
         if (s.plugin) editors::close (s.plugin->getActiveEditor());
         s.plugin.reset();
@@ -168,9 +179,10 @@ void ContainerProcessor::clearSlot (int i)
     }
     // The places after it move up, so the used ones stay together.
     for (int k = i; k + 1 < slotCount; ++k) moveSlot (k + 1, k);
-    for (auto* p : { (RangedAudioParameter*) slots.back().on, (RangedAudioParameter*) slots.back().solo, (RangedAudioParameter*) slots.back().width,
-                     (RangedAudioParameter*) slots.back().low, (RangedAudioParameter*) slots.back().high, (RangedAudioParameter*) slots.back().gainDb,
-                     (RangedAudioParameter*) slots.back().pan, (RangedAudioParameter*) slots.back().mono })
+    using Ranged = kf::audio::RangedParameter;
+    for (auto* p : { (Ranged*) slots.back().on, (Ranged*) slots.back().solo, (Ranged*) slots.back().width,
+                     (Ranged*) slots.back().low, (Ranged*) slots.back().high, (Ranged*) slots.back().gainDb,
+                     (Ranged*) slots.back().pan, (Ranged*) slots.back().mono })
         p->setValueNotifyingHost (p->getDefaultValue());
     updateLatency();
     if (onSlotsChanged) onSlotsChanged();
@@ -179,13 +191,13 @@ void ContainerProcessor::clearSlot (int i)
 void ContainerProcessor::moveSlot (int from, int to)
 {
     if (from == to || from < 0 || to < 0 || from >= slotCount || to >= slotCount) return;
-    const ScopedLock sl (slotLock);
+    const kf::ScopedLock sl (slotLock);
     auto& a = slots[(size_t) from];
     auto& b = slots[(size_t) to];
     std::swap (a.ref, b.ref);
     std::swap (a.plugin, b.plugin);
     // The settings go with the plug-in; the parameters stay where they are.
-    for (auto [pa, pb] : { std::pair<RangedAudioParameter*, RangedAudioParameter*> { a.on, b.on }, { a.solo, b.solo }, { a.width, b.width },
+    for (auto [pa, pb] : { std::pair<kf::audio::RangedParameter*, kf::audio::RangedParameter*> { a.on, b.on }, { a.solo, b.solo }, { a.width, b.width },
                            { a.low, b.low }, { a.high, b.high }, { a.gainDb, b.gainDb }, { a.pan, b.pan }, { a.mono, b.mono } })
     {
         const float va = pa->getValue(), vb = pb->getValue();
@@ -206,7 +218,7 @@ void ContainerProcessor::prepareToPlay (double sr, int bs)
     input.setSize (2, bs);
     inMeter.prepare (sr);
     outMeter.prepare (sr);
-    const ScopedLock sl (slotLock);
+    const kf::ScopedLock sl (slotLock);
     for (auto& s : slots)
     {
         if (s.plugin)
@@ -225,7 +237,7 @@ void ContainerProcessor::releaseResources()
 }
 
 //==============================================================================
-void ContainerProcessor::processSlot (Slot& s, AudioBuffer<float>& x, int n, bool active)
+void ContainerProcessor::processSlot (Slot& s, kf::audio::Buffer<float>& x, int n, bool active)
 {
     auto* l = x.getWritePointer (0);
     auto* r = x.getWritePointer (1);
@@ -252,8 +264,8 @@ void ContainerProcessor::processSlot (Slot& s, AudioBuffer<float>& x, int n, boo
     auto& atLow = s.filters->atLow;
     auto& atHigh = s.filters->atHigh;
     auto& alignLow = s.filters->alignLow;
-    if (lowEdge) atLow.setCutoffFrequency (jmin (s.low->get(), (float) rate * 0.45f));
-    if (highEdge) { atHigh.setCutoffFrequency (jmin (s.high->get(), (float) rate * 0.45f)); alignLow.setCutoffFrequency (atHigh.getCutoffFrequency()); }
+    if (lowEdge) atLow.setCutoffFrequency (kf::smallest (s.low->get(), (float) rate * 0.45f));
+    if (highEdge) { atHigh.setCutoffFrequency (kf::smallest (s.high->get(), (float) rate * 0.45f)); alignLow.setCutoffFrequency (atHigh.getCutoffFrequency()); }
     const auto width = (Width) s.width->getIndex();
     const bool mono = s.mono->get();
 
@@ -294,11 +306,11 @@ void ContainerProcessor::processSlot (Slot& s, AudioBuffer<float>& x, int n, boo
     }
 
     noMidi.clear();
-    AudioBuffer<float> view (toPlugin.getArrayOfWritePointers(), 2, n);
+    kf::audio::Buffer<float> view (toPlugin.getArrayOfWritePointers(), 2, n);
     s.plugin->processBlock (view, noMidi);
 
     // What the plug-in changed, at its volume and pan, joins what passed by.
-    const float g = Decibels::decibelsToGain (s.gainDb->get(), -60.0f);
+    const float g = kf::audio::decibelsToGain (s.gainDb->get(), -60.0f);
     const float pan = s.pan->get();
     const auto [panL, panR] = panGains (pan);
     const float gl = g * panL, gr = g * panR;
@@ -315,11 +327,12 @@ void ContainerProcessor::processSlot (Slot& s, AudioBuffer<float>& x, int n, boo
     }
 }
 
-void ContainerProcessor::processBlock (AudioBuffer<float>& buffer, MidiBuffer& midi)
+void ContainerProcessor::processBlock (kf::audio::Buffer<float>& audio, kf::midi::Buffer& midi)
 {
+    auto& buffer = audio;   // the plug-ins in it are Kalibre's own devices (0199 layer 7, piece 5c)
     midi.clear();
     const int n = buffer.getNumSamples();
-    const ScopedTryLock tl (slotLock);
+    const kf::ScopedTryLock tl (slotLock);
     if (! tl.isLocked() || n > toPlugin.getNumSamples() || buffer.getNumChannels() < 2) return;   // passes through
 
     for (int ch = 0; ch < 2; ++ch) input.copyFrom (ch, 0, buffer, ch, 0, n);
@@ -336,74 +349,72 @@ void ContainerProcessor::processBlock (AudioBuffer<float>& buffer, MidiBuffer& m
     const bool on = matchLoudness->get();
     float target = compensationDb;
     if (! on) target = 0;
-    else if (in > -70 && out > -70) target = (float) jlimit (-24.0, 24.0, in - out);
+    else if (in > -70 && out > -70) target = (float) kf::limit (-24.0, 24.0, in - out);
     // Moved there over about a second, so it never pumps.
     const float before = compensationDb;
     compensationDb += (target - compensationDb) * (1.0f - std::exp (-(float) n / (float) rate));
     appliedGainDb = compensationDb;
     if (std::abs (before) > 0.001f || std::abs (compensationDb) > 0.001f)
-        buffer.applyGainRamp (0, n, Decibels::decibelsToGain (before), Decibels::decibelsToGain (compensationDb));
+        buffer.applyGainRamp (0, n, kf::audio::decibelsToGain (before), kf::audio::decibelsToGain (compensationDb));
 }
 
 //==============================================================================
-void ContainerProcessor::getStateInformation (MemoryBlock& out)
+std::vector<std::uint8_t> ContainerProcessor::getState() const
 {
-    XmlElement xml ("Container");
+    kf::XmlElement xml ("Container");
     for (auto* p : getParameters())
-        if (auto* withId = dynamic_cast<AudioProcessorParameterWithID*> (p))
-            xml.setAttribute (withId->paramID, (double) p->getValue());
+        xml.setAttribute (p->getParameterID(), (double) p->getValue());
     for (int i = 0; i < slotCount; ++i)
     {
         const auto& s = slots[(size_t) i];
         if (! s.used()) continue;
         auto* e = xml.createNewChildElement ("Slot");
         e->setAttribute ("index", i);
-        e->setAttribute ("ref", String (s.ref.description));
-        e->setAttribute ("format", String (s.ref.format));
-        e->setAttribute ("identifier", String (s.ref.identifier));
-        e->setAttribute ("name", String (s.ref.name));
+        e->setAttribute ("ref", kf::String (s.ref.description));
+        e->setAttribute ("format", kf::String (s.ref.format));
+        e->setAttribute ("identifier", kf::String (s.ref.identifier));
+        e->setAttribute ("name", kf::String (s.ref.name));
         e->setAttribute ("uid", s.ref.uid);
         if (s.plugin)
         {
-            MemoryBlock state;
-            s.plugin->getStateInformation (state);
-            e->setAttribute ("state", state.toBase64Encoding());
+            const auto state = s.plugin->getStateInformation();
+            e->setAttribute ("state", kf::base64::blockToText (state.data(), state.size()));
         }
     }
-    copyXmlToBinary (xml, out);
+    const auto bytes = kf::xml::toBinary (xml);
+    return { bytes.begin(), bytes.end() };
 }
 
-void ContainerProcessor::setStateInformation (const void* data, int size)
+void ContainerProcessor::setState (const std::uint8_t* data, std::size_t size)
 {
-    auto xml = getXmlFromBinary (data, size);
+    auto xml = kf::xml::fromBinary (data, size);
     if (! xml || ! xml->hasTagName ("Container")) return;
     for (auto* e : xml->getChildWithTagNameIterator ("Slot"))
     {
-        const int i = jlimit (0, slotCount - 1, e->getIntAttribute ("index"));
+        const int i = kf::limit (0, slotCount - 1, e->getIntAttribute ("index"));
         PluginRef r;
         r.description = e->getStringAttribute ("ref").toStdString();
         r.format = e->getStringAttribute ("format").toStdString();
         r.identifier = e->getStringAttribute ("identifier").toStdString();
         r.name = e->getStringAttribute ("name").toStdString();
         r.uid = e->getIntAttribute ("uid");
-        String error;
+        kf::String error;
         if (loadPlugin (i, r, error))
         {
-            MemoryBlock state;
-            state.fromBase64Encoding (e->getStringAttribute ("state"));
-            if (state.getSize() > 0) slots[(size_t) i].plugin->setStateInformation (state.getData(), (int) state.getSize());
+            std::string state;
+            kf::base64::blockFromText (e->getStringAttribute ("state"), state);
+            if (! state.empty()) slots[(size_t) i].plugin->setStateInformation (state.data(), (int) state.size());
         }
         else
         {
             // A plug-in that's missing keeps its place: the sound passes it by.
-            const ScopedLock sl (slotLock);
+            const kf::ScopedLock sl (slotLock);
             slots[(size_t) i].ref = r;
         }
     }
     for (auto* p : getParameters())
-        if (auto* withId = dynamic_cast<AudioProcessorParameterWithID*> (p))
-            if (xml->hasAttribute (withId->paramID))
-                p->setValueNotifyingHost ((float) xml->getDoubleAttribute (withId->paramID));
+        if (xml->hasAttribute (p->getParameterID()))
+            p->setValueNotifyingHost ((float) xml->getDoubleAttribute (p->getParameterID()));
     updateLatency();
     if (onSlotsChanged) onSlotsChanged();
 }
@@ -413,21 +424,23 @@ namespace
 {
 // One plug-in's row: its name (click to see its window), On, Solo, Stereo/Mid/Side,
 // the band's two edges, its volume and pan, and a menu.
-class SlotRow : public Component
+// Kalibre's own view (kf::ui, 0197, layer 2), its buttons and knobs JUCE's inside it.
+class SlotRow : public kf::ui::View
 {
 public:
-    SlotRow (ContainerProcessor& p, int index, std::function<void (int)> show) : proc (p), i (index), showWindow (std::move (show))
+    // `held` is the Container as JUCE holds it: the row's buttons and knobs turn its stand-ins.
+    SlotRow (DeviceInstance& held, ContainerProcessor& p, int index, std::function<void (int)> show) : proc (p), i (index), showWindow (std::move (show))
     {
         auto& s = proc.slot (i);
         name.onClick = [this] { if (proc.slot (i).used()) showWindow (i); else choose(); };
-        addAndMakeVisible (name);
+        jucePart.add (name);
         if (! s.used()) return;
-        for (auto* b : { &on, &solo }) { b->setClickingTogglesState (true); addAndMakeVisible (b); }
-        attachments.add (new ButtonParameterAttachment (*s.on, on));
-        attachments.add (new ButtonParameterAttachment (*s.solo, solo));
+        for (auto* b : { &on, &solo }) { b->setClickingTogglesState (true); jucePart.add (*b); }
+        attachments.add (new uikf::ButtonAttachment (*s.on, on));
+        attachments.add (new uikf::ButtonAttachment (*s.solo, solo));
         width.onClick = [this]
         {
-            PopupMenu m;
+            kf::ui::Menu m;
             const auto* w = proc.slot (i).width;
             const char* tips[] { "Stereo: all of it", "Mid: only the middle (what both sides share)", "Side: only the sides (where they differ)" };
             const bool isMono = proc.slot (i).mono->get();
@@ -444,40 +457,40 @@ public:
                 proc.slot (i).mono->setValueNotifyingHost (1.0f);
                 update();
             });
-            m.showMenuAsync (PopupMenu::Options().withTargetComponent (&width));
+            uikf::show (m, &width);
         };
-        addAndMakeVisible (width);
+        jucePart.add (width);
         for (auto* k : { &low, &high, &gain, &pan })
         {
-            k->setSliderStyle (Slider::RotaryHorizontalVerticalDrag);
-            k->setTextBoxStyle (Slider::NoTextBox, false, 0, 0);
+            k->setSliderStyle (theme::Slider::RotaryHorizontalVerticalDrag);
+            k->setTextBoxStyle (theme::Slider::NoTextBox, false, 0, 0);
             k->onValueChange = [this] { update(); };
-            addAndMakeVisible (k);
+            jucePart.add (*k);
         }
         low.setTitle ("Band Low");
         high.setTitle ("Band High");
         gain.setTitle ("Volume");
         pan.setTitle ("Pan");
-        sliderAttachments.add (new SliderParameterAttachment (*s.low, low));
-        sliderAttachments.add (new SliderParameterAttachment (*s.high, high));
-        sliderAttachments.add (new SliderParameterAttachment (*s.gainDb, gain));
-        sliderAttachments.add (new SliderParameterAttachment (*s.pan, pan));
+        sliderAttachments.add (new uikf::SliderAttachment (*s.low, low));
+        sliderAttachments.add (new uikf::SliderAttachment (*s.high, high));
+        sliderAttachments.add (new uikf::SliderAttachment (*s.gainDb, gain));
+        sliderAttachments.add (new uikf::SliderAttachment (*s.pan, pan));
         low.setDoubleClickReturnValue (true, 20.0);
         high.setDoubleClickReturnValue (true, 20000.0);
         gain.setDoubleClickReturnValue (true, 0.0);
         pan.setDoubleClickReturnValue (true, 0.0);
         menu.onClick = [this] { rowMenu(); };
-        addAndMakeVisible (menu);
+        jucePart.add (menu);
         update();
     }
 
     void choose()
     {
         if (! ContainerProcessor::choosePlugin) return;
-        ContainerProcessor::choosePlugin ([sp = SafePointer<SlotRow> (this)] (const PluginRef& r)
+        ContainerProcessor::choosePlugin ([sp = this, alive = alive] (const PluginRef& r)
         {
-            if (! sp) return;
-            String error;
+            if (! *alive) return;
+            kf::String error;
             auto& proc = sp->proc;
             const int at = sp->i;
             auto show = sp->showWindow;
@@ -488,7 +501,7 @@ public:
 
     void rowMenu()
     {
-        PopupMenu m;
+        kf::ui::Menu m;
         m.addItem ("Show Its Window", proc.slot (i).plugin != nullptr, false, [this] { showWindow (i); });
         m.addItem (ui::u8 ("Replace\xe2\x80\xa6"), [this] { choose(); });
         m.addSeparator();
@@ -496,14 +509,14 @@ public:
         m.addItem ("Move Down", i + 1 < proc.firstEmpty(), false, [this] { proc.moveSlot (i, i + 1); });
         m.addSeparator();
         m.addItem ("Remove", [this] { proc.clearSlot (i); });
-        m.showMenuAsync (PopupMenu::Options().withTargetComponent (&menu));
+        uikf::show (m, &menu);
     }
 
     void update()
     {
         auto& s = proc.slot (i);
         if (! s.used()) return;
-        width.setButtonText (s.mono->get() ? String ("Mono") : s.width->getCurrentChoiceName());
+        width.setButtonText (s.mono->get() ? String ("Mono") : toJuce (s.width->getCurrentChoiceName()));
         band = s.hasLowEdge() || s.hasHighEdge() ? hz (s.low->get()) + ui::u8 (" \xe2\x80\x93 ") + hz (s.high->get()) : String ("All");
         low.setTooltip ("The band's low edge: " + hz (s.low->get()) + (s.hasLowEdge() ? String() : String (" (none)")) + ". Double-click for none.");
         high.setTooltip ("The band's high edge: " + hz (s.high->get()) + (s.hasHighEdge() ? String() : String (" (none)")) + ". Double-click for none.");
@@ -512,24 +525,25 @@ public:
         repaint();
     }
 
-    void paint (Graphics& g) override
+    void paint (kf::draw::Canvas& canvas) override
     {
+        Pen g (canvas);
         g.setColour (theme::rule);
         g.fillRect (0, getHeight() - 1, getWidth(), 1);
         if (! proc.slot (i).used()) return;
         g.setColour (theme::textSecondary);
         g.setFont (theme::font (theme::smallPoints));
-        g.drawText (band, bandArea, Justification::centredLeft, true);
+        g.drawText (band, bandArea, kf::draw::centredLeft, true);
         if (proc.slot (i).plugin == nullptr)
         {
             g.setColour (theme::warnText);
-            g.drawText ("Missing: passes the sound by", name.getBounds().translated (0, 0), Justification::centredRight, true);
+            g.drawText ("Missing: passes the sound by", name.getBounds().translated (0, 0), kf::draw::centredRight, true);
         }
     }
 
     void resized() override
     {
-        auto r = getLocalBounds().reduced (2, 3);
+        auto r = uikf::area (*this).reduced (2, 3);
         const int k = r.getHeight(), gap = theme::px (14);
         menu.setBounds (r.removeFromRight (theme::px (26)));
         r.removeFromRight (gap);
@@ -561,22 +575,26 @@ public:
     theme::HouseButton solo { "S", "Solo: with any soloed, only those play.", true };
     theme::HouseButton width { "Stereo", "What it hears and changes: all of it, only the middle, only the sides, or both sides as one (Mono)." };
     theme::HouseButton menu { ui::u8 ("\xe2\x8b\xaf"), "Show its window, replace, move or remove it." };
-    Slider low, high, gain, pan;
-    Rectangle<int> bandArea;
-    String band;
-    OwnedArray<ButtonParameterAttachment> attachments;
-    OwnedArray<SliderParameterAttachment> sliderAttachments;
+    theme::Slider low, high, gain, pan;
+    kf::draw::IntRect bandArea;
+    kf::String band;
+    OwnedArray<uikf::ButtonAttachment> attachments;
+    OwnedArray<uikf::SliderAttachment> sliderAttachments;
+    std::shared_ptr<bool> alive = std::make_shared<bool> (true);   // a plug-in chosen reaches only a row still here
+    ~SlotRow() override { *alive = false; }
+    uikf::Children jucePart { *this };   // last: lets go of its JUCE controls first
 };
 
-class ContainerEditor : public AudioProcessorEditor, private Timer, private ComponentListener
+class ContainerEditor : public DevicePanel, private kf::Timer, private kf::ui::View::Watcher
 {
 public:
-    explicit ContainerEditor (ContainerProcessor& p) : AudioProcessorEditor (p), proc (p)
+    // `held` is the Container as the engine holds it (its DeviceInstance), `p` the Container itself.
+    ContainerEditor (DeviceInstance& held, ContainerProcessor& p) : DevicePanel (held), proc (p), owner (held)
     {
         match.setClickingTogglesState (true);
-        matchAttachment = std::make_unique<ButtonParameterAttachment> (*proc.matchLoudness, match);
+        matchAttachment = std::make_unique<uikf::ButtonAttachment> (*proc.matchLoudness, match);
         addAndMakeVisible (match);
-        proc.onSlotsChanged = [sp = SafePointer<ContainerEditor> (this)] { if (sp) sp->rebuild(); };
+        proc.onSlotsChanged = [this, alive = std::weak_ptr<bool> (alive)] { if (! alive.expired()) rebuild(); };
         setResizable (true, false);
         setSize (1000, 300);
         rebuild();
@@ -586,8 +604,16 @@ public:
     ~ContainerEditor() override
     {
         proc.onSlotsChanged = nullptr;
-        if (inner) inner->removeComponentListener (this);
-        editors::close (inner.getComponent());
+        letGoOfInner();
+    }
+
+    // The plug-in shown closed: told while it's still in its window (0186), then let go of.
+    void letGoOfInner()
+    {
+        if (inner == nullptr) return;
+        inner->removeWatcher (this);
+        auto* going = std::exchange (inner, nullptr);
+        editors::close (going);
     }
 
     // As big as the list beside the plug-in shown, at that plug-in's size (0118): asked
@@ -599,17 +625,17 @@ public:
         const ScopedValueSetter<bool> busy (fitting, true);
         const int listW = theme::px (620) + 16;
         const int listH = 16 + theme::px (24) + 4 + theme::px (16) + rows.size() * theme::px (30);
-        int w = listW, h = jmax (300, listH);
-        if (inner) { w += 8 + inner->getWidth(); h = jmax (h, inner->getHeight() + 16); }
-        else w = jmax (w, 1000);
+        int w = listW, h = kf::largest (300, listH);
+        if (inner) { w += 8 + inner->getWidth(); h = kf::largest (h, inner->getHeight() + 16); }
+        else w = kf::largest (w, 1000);
         if (w != getWidth() || h != getHeight()) setSize (w, h);
         else resized();
     }
     bool fitting = false;
 
-    void componentMovedOrResized (Component& c, bool, bool wasResized) override
+    void viewMovedOrResized (kf::ui::View& v, bool, bool wasResized) override
     {
-        if (wasResized && &c == inner.getComponent() && ! placing) fitToInner();
+        if (wasResized && &v == inner && ! placing) fitToInner();
     }
     bool placing = false;
 
@@ -617,8 +643,8 @@ public:
     {
         rows.clear();
         const int used = proc.firstEmpty();
-        for (int i = 0; i < jmin (ContainerProcessor::slotCount, used + 1); ++i)
-            addAndMakeVisible (rows.add (new SlotRow (proc, i, [this] (int k) { show (k); })));
+        for (int i = 0; i < kf::smallest (ContainerProcessor::slotCount, used + 1); ++i)
+            addAndMakeVisible (*rows.add (new SlotRow (owner, proc, i, [this] (int k) { show (k); })));
         if (shown >= used || ! proc.slot (shown).plugin) shown = -1;
         if (shown < 0) for (int i = 0; i < used; ++i) if (proc.slot (i).plugin) { shown = i; break; }
         show (shown);
@@ -626,18 +652,16 @@ public:
 
     void show (int i)
     {
-        if (inner) inner->removeComponentListener (this);
-        editors::close (inner.getComponent());
-        inner = nullptr;
+        letGoOfInner();
         shown = i;
         if (i >= 0)
             if (auto* plug = proc.slot (i).plugin.get())
                 if (plug->hasEditor())
                 {
                     inner = editors::open (*plug);
-                    if (inner) { addAndMakeVisible (*inner); inner->addComponentListener (this); }
+                    if (inner) { addAndMakeVisible (*inner); inner->addWatcher (this); }
                 }
-        for (auto* r : rows) r->name.setToggleState (r->i == shown && inner != nullptr, dontSendNotification);
+        for (auto* r : rows) r->name.setToggleState (r->i == shown && inner != nullptr, false);
         fitToInner();
         repaint();
     }
@@ -649,26 +673,28 @@ public:
         if (now != reading) { reading = now; repaint(); }
     }
 
-    void paint (Graphics& g) override
+    void paint (kf::draw::Canvas& canvas) override
     {
+        Pen g (canvas);
         g.fillAll (theme::sunken);
         g.setColour (theme::textSecondary);
         g.setFont (theme::font (theme::smallPoints));
         g.drawText (reading.isNotEmpty() ? reading : String ("Plug-ins one after another; each on its band, the mid or the sides."),
-                    readingArea, Justification::centredLeft, true);
+                    readingArea, kf::draw::centredLeft, true);
         // Each column's name, centred over the first row's control.
         if (! rows.isEmpty() && rows[0]->proc.slot (0).used())
         {
             g.setFont (theme::font (theme::smallPoints, true));
             const auto* row = rows[0];
-            auto put = [&] (const char* text, Rectangle<int> under, Justification j = Justification::centredBottom)
+            const int rowX = uikf::boundsOf (*row).getX();
+            auto put = [&] (const char* text, kf::draw::IntRect under, int j = kf::draw::centredBottom)
             {
-                const auto b = under.translated (row->getX(), 0);
-                g.drawText (text, Rectangle<int> (b.getCentreX() - 30, headArea.getY(), 60, headArea.getHeight()), j, false);
+                const auto b = under.translated (rowX, 0);   // the row's own rectangle, into the panel's
+                g.drawText (text, kf::draw::IntRect (b.getCentreX() - 30, headArea.getY(), 60, headArea.getHeight()), j, false);
             };
             put ("Low", row->low.getBounds());
             put ("High", row->high.getBounds());
-            g.drawText ("Band", row->bandArea.translated (row->getX(), 0).withY (headArea.getY()).withHeight (headArea.getHeight()), Justification::bottomLeft, false);
+            g.drawText ("Band", row->bandArea.translated (rowX, 0).withY (headArea.getY()).withHeight (headArea.getHeight()), kf::draw::bottomLeft, false);
             put ("Volume", row->gain.getBounds());
             put ("Pan", row->pan.getBounds());
         }
@@ -677,34 +703,36 @@ public:
     void resized() override
     {
         auto r = getLocalBounds().reduced (8);
-        auto list = r.removeFromLeft (jmin (r.getWidth(), theme::px (620)));
+        auto list = r.removeFromLeft (kf::smallest (r.getWidth(), theme::px (620)));
         auto top = list.removeFromTop (theme::px (24));
         match.setBounds (top.removeFromLeft (match.idealWidth (theme::smallControl)));
         top.removeFromLeft (8);
         readingArea = top;
         list.removeFromTop (4);
         headArea = list.removeFromTop (theme::px (16));
-        for (auto* row : rows) row->setBounds (list.removeFromTop (theme::px (30)));
+        for (auto* row : rows) row->setBounds (list.removeFromTop (theme::px (30)).toFloat());
         if (inner)
         {
             const ScopedValueSetter<bool> busy (placing, true);
             r.removeFromLeft (8);
             if (inner->isResizable()) inner->setBounds (r.withSize (inner->getWidth(), inner->getHeight()).constrainedWithin (r).withPosition (r.getTopLeft()));
-            else inner->setTopLeftPosition (r.getTopLeft());
+            else inner->setTopLeftPosition (r.getX(), r.getY());
         }
     }
 
     ContainerProcessor& proc;
+    DeviceInstance& owner;
     theme::HouseButton match { "Match Loudness", "Keep what comes out as loud as what goes in: short-term loudness (LUFS-S), K-weighted.", true };
-    std::unique_ptr<ButtonParameterAttachment> matchAttachment;
-    OwnedArray<SlotRow> rows;
-    Component::SafePointer<AudioProcessorEditor> inner;
+    std::unique_ptr<uikf::ButtonAttachment> matchAttachment;
+    OwnedArray<SlotRow> rows;   // Kalibre's own views (0197)
+    DevicePanel* inner = nullptr;   // a child: the plug-in shown
     int shown = -1;
     String reading;
-    Rectangle<int> readingArea, headArea;
+    kf::draw::IntRect readingArea, headArea;
+    std::shared_ptr<bool> alive = std::make_shared<bool> (true);
 };
 } // namespace
 
-AudioProcessorEditor* ContainerProcessor::createEditor() { return new ContainerEditor (*this); }
+DevicePanel* makeContainerEditor (DeviceInstance& held, ContainerProcessor& p) { return new ContainerEditor (held, p); }
 
 } // namespace kal

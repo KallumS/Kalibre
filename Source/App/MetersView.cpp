@@ -1,4 +1,7 @@
+#include "Maths.h"
+#include "MidiMessage.h"
 #include "MetersView.h"
+#include "OwnTypes.h"
 #include "NoteNames.h"
 
 #include "AudioTools.h"
@@ -10,12 +13,13 @@ using namespace juce;
 
 MetersView::MetersView (Controller& ctrl) : c (ctrl)
 {
-    setTitle ("Meters");
+    describe (kf::ui::Role::none, "Meters");
+    setVisible (false);   // as a JUCE Component begins: the lower zone shows it
 }
 
 void MetersView::timerCallback()
 {
-    const double rate = jmax (8000.0, c.engine.sampleRate());
+    const double rate = kf::largest (8000.0, c.engine.sampleRate());
     if (auto* f = c.engine.fader (c.project.master.id))
     {
         // Spectrum: 4096 points, mono.
@@ -31,11 +35,11 @@ void MetersView::timerCallback()
         {
             // 20 Hz to 20 kHz, log; the loudest bin in each column.
             const double f0 = 20.0 * std::pow (1000.0, (double) x / columns), f1 = 20.0 * std::pow (1000.0, (double) (x + 1) / columns);
-            const int b0 = jlimit (1, (int) db.size() - 1, (int) (f0 / rate * n)), b1 = jlimit (b0, (int) db.size() - 1, (int) (f1 / rate * n));
+            const int b0 = kf::limit (1, (int) db.size() - 1, (int) (f0 / rate * n)), b1 = kf::limit (b0, (int) db.size() - 1, (int) (f1 / rate * n));
             float v = -120.0f;
-            for (int b = b0; b <= b1; ++b) v = jmax (v, db[(size_t) b]);
+            for (int b = b0; b <= b1; ++b) v = kf::largest (v, db[(size_t) b]);
             spectrum[(size_t) x] = v;
-            held[(size_t) x] = jmax (v, held[(size_t) x] - 0.6f);
+            held[(size_t) x] = kf::largest (v, held[(size_t) x] - 0.6f);
         }
         // Oscilloscope: 40 ms from a rising zero.
         const int span = (int) (rate * 0.04);
@@ -65,19 +69,25 @@ void MetersView::timerCallback()
     repaint();
 }
 
-void MetersView::panel (Graphics& g, Rectangle<float> r, const String& title)
+void MetersView::panel (Pen& g, kf::draw::Rect r, const kf::String& title)
 {
     g.setColour (theme::roll);
     g.fillRoundedRectangle (r, 5.0f);
     g.setColour (theme::textSecondary);
     g.setFont (theme::font (theme::smallPoints, true));
-    g.drawText (title, r.reduced (8, 4).removeFromTop (16), Justification::topLeft, false);
+    g.drawText (title, r.reduced (8, 4).removeFromTop (16), kf::draw::topLeft, false);
 }
 
-void MetersView::paint (Graphics& g)
+void MetersView::paint (kf::draw::Canvas& canvas)
+{
+    Pen g (canvas);
+    draw (g);
+}
+
+void MetersView::draw (Pen& g)
 {
     g.fillAll (theme::sunken);
-    auto r = getLocalBounds().toFloat().reduced (8);
+    auto r = kf::draw::Rect (0, 0, (float) getWidth(), (float) getHeight()).reduced (8);
     auto top = r.removeFromTop (r.getHeight() * 0.55f);
     drawSpectrum (g, top.removeFromLeft (top.getWidth() * 0.62f));
     top.removeFromLeft (8);
@@ -88,7 +98,7 @@ void MetersView::paint (Graphics& g)
     drawTuner (g, r);
 }
 
-void MetersView::drawSpectrum (Graphics& g, Rectangle<float> r)
+void MetersView::drawSpectrum (Pen& g, kf::draw::Rect r)
 {
     panel (g, r, "Spectrum (master)");
     auto area = r.reduced (10).withTrimmedTop (14).withTrimmedBottom (12);
@@ -99,11 +109,11 @@ void MetersView::drawSpectrum (Graphics& g, Rectangle<float> r)
         g.setColour (theme::lane);
         g.drawVerticalLine ((int) x, area.getY(), area.getBottom());
         g.setColour (theme::textSecondary);
-        g.drawText (hz >= 1000 ? ui::number (hz / 1000.0, 0) + "k" : String ((int) hz), (int) x - 14, (int) area.getBottom(), 28, 12, Justification::centred, false);
+        g.drawText (hz >= 1000 ? ui::number (hz / 1000.0, 0) + "k" : kf::String ((int) hz), (int) x - 14, (int) area.getBottom(), 28, 12, kf::draw::centred, false);
     }
     if (spectrum.empty()) return;
-    auto yOf = [&] (float db) { return area.getBottom() - jlimit (0.0f, 1.0f, (db + 90.0f) / 90.0f) * area.getHeight(); };
-    Path fill, peak;
+    auto yOf = [&] (float db) { return area.getBottom() - kf::limit (0.0f, 1.0f, (db + 90.0f) / 90.0f) * area.getHeight(); };
+    kf::draw::Path fill, peak;
     fill.startNewSubPath (area.getX(), area.getBottom());
     for (size_t x = 0; x < spectrum.size(); ++x)
     {
@@ -116,10 +126,10 @@ void MetersView::drawSpectrum (Graphics& g, Rectangle<float> r)
     g.setColour (theme::control.withAlpha (0.35f));
     g.fillPath (fill);
     g.setColour (theme::control);
-    g.strokePath (peak, PathStrokeType (1.2f));
+    g.strokePath (peak, kf::draw::Stroke (1.2f));
 }
 
-void MetersView::drawScope (Graphics& g, Rectangle<float> r)
+void MetersView::drawScope (Pen& g, kf::draw::Rect r)
 {
     panel (g, r, "Oscilloscope (master)");
     auto area = r.reduced (10).withTrimmedTop (14);
@@ -129,23 +139,23 @@ void MetersView::drawScope (Graphics& g, Rectangle<float> r)
     {
         const auto& s = ch == 0 ? scopeL : scopeR;
         if (s.size() < 2) continue;
-        Path p;
+        kf::draw::Path p;
         for (size_t i = 0; i < s.size(); ++i)
         {
             const float x = area.getX() + (float) i / (float) (s.size() - 1) * area.getWidth();
-            const float y = area.getCentreY() - jlimit (-1.0f, 1.0f, s[i]) * area.getHeight() * 0.48f;
+            const float y = area.getCentreY() - kf::limit (-1.0f, 1.0f, s[i]) * area.getHeight() * 0.48f;
             if (i == 0) p.startNewSubPath (x, y); else p.lineTo (x, y);
         }
         g.setColour (ch == 0 ? theme::control : theme::edge);
-        g.strokePath (p, PathStrokeType (1.0f));
+        g.strokePath (p, kf::draw::Stroke (1.0f));
     }
 }
 
-void MetersView::drawPhase (Graphics& g, Rectangle<float> r)
+void MetersView::drawPhase (Pen& g, kf::draw::Rect r)
 {
     panel (g, r, "Phase (master)");
     auto area = r.reduced (10).withTrimmedTop (14).withTrimmedBottom (18);
-    const float size = jmin (area.getWidth(), area.getHeight());
+    const float size = kf::smallest (area.getWidth(), area.getHeight());
     auto sq = area.withSizeKeepingCentre (size, size);
     g.setColour (theme::lane);
     g.drawLine (sq.getCentreX(), sq.getY(), sq.getCentreX(), sq.getBottom());
@@ -155,7 +165,7 @@ void MetersView::drawPhase (Graphics& g, Rectangle<float> r)
     {
         // Mid up, side across.
         const float side = (phaseR[i] - phaseL[i]) * 0.7071f, mid = (phaseL[i] + phaseR[i]) * 0.7071f;
-        g.fillRect (sq.getCentreX() + jlimit (-1.0f, 1.0f, side) * size * 0.48f, sq.getCentreY() - jlimit (-1.0f, 1.0f, mid) * size * 0.48f, 1.5f, 1.5f);
+        g.fillRect (sq.getCentreX() + kf::limit (-1.0f, 1.0f, side) * size * 0.48f, sq.getCentreY() - kf::limit (-1.0f, 1.0f, mid) * size * 0.48f, 1.5f, 1.5f);
     }
     // Correlation: -1 to +1 along the bottom.
     auto bar = r.reduced (10).removeFromBottom (12);
@@ -166,38 +176,38 @@ void MetersView::drawPhase (Graphics& g, Rectangle<float> r)
     g.fillRect (x - 2, bar.getY(), 4.0f, bar.getHeight());
     g.setColour (theme::textSecondary);
     g.setFont (theme::font (theme::smallPoints));
-    g.drawText ("-1", bar.translated (0, -14), Justification::centredLeft, false);
-    g.drawText ("+1", bar.translated (0, -14), Justification::centredRight, false);
+    g.drawText ("-1", bar.translated (0, -14), kf::draw::centredLeft, false);
+    g.drawText ("+1", bar.translated (0, -14), kf::draw::centredRight, false);
 }
 
-void MetersView::drawTuner (Graphics& g, Rectangle<float> r)
+void MetersView::drawTuner (Pen& g, kf::draw::Rect r)
 {
     const auto* t = c.project.track (c.focusTrack);
-    panel (g, r, "Tuner (" + (t ? String (t->name) : String ("no track chosen")) + ")");
+    panel (g, r, "Tuner (" + (t ? kf::String (t->name) : kf::String ("no track chosen")) + ")");
     auto area = r.reduced (10).withTrimmedTop (16);
     if (tunerHz <= 0)
     {
         g.setColour (theme::textSecondary);
         g.setFont (theme::font());
-        g.drawFittedText ("Play a single note into the chosen track (arm it to hear its input).", area.toNearestInt(), Justification::centred, 3);
+        g.drawFittedText ("Play a single note into the chosen track (arm it to hear its input).", area.toNearestInt(), kf::draw::centred, 3);
         return;
     }
     const bool inTune = std::abs (tunerCents) < 3.0;
     g.setColour (theme::text);
     g.setFont (theme::font (theme::bodyPoints * 2.4f, true));
-    const auto name = MidiMessage::getMidiNoteName (tunerNote, true, true, notes::middleCOctave);
-    g.drawText (name, area.removeFromTop (area.getHeight() * 0.5f), Justification::centred, false);
+    const auto name = kf::midi::Message::getMidiNoteName (tunerNote, true, true, notes::middleCOctave);
+    g.drawText (name, area.removeFromTop (area.getHeight() * 0.5f), kf::draw::centred, false);
     g.setFont (theme::font (theme::smallPoints));
     g.setColour (theme::textSecondary);
-    g.drawText (String (tunerHz, 1) + " Hz  " + ui::u8 ("\xc2\xb7") + "  " + (tunerCents >= 0 ? "+" : "") + ui::number (tunerCents, 0) + " cents",
-                area.removeFromBottom (16), Justification::centred, false);
+    g.drawText (kf::String (tunerHz, 1) + " Hz  " + ui::u8 ("\xc2\xb7") + "  " + (tunerCents >= 0 ? "+" : "") + ui::number (tunerCents, 0) + " cents",
+                area.removeFromBottom (16), kf::draw::centred, false);
     // The needle: -50 to +50 cents; in tune is lit.
     auto scale = area.reduced (area.getWidth() * 0.08f, area.getHeight() * 0.25f);
     g.setColour (theme::lane);
     g.fillRect (scale);
     g.setColour (theme::edge);
     g.fillRect (scale.getCentreX() - 1, scale.getY(), 2.0f, scale.getHeight());
-    const float x = scale.getCentreX() + (float) jlimit (-50.0, 50.0, tunerCents) / 50.0f * scale.getWidth() * 0.5f;
+    const float x = scale.getCentreX() + (float) kf::limit (-50.0, 50.0, tunerCents) / 50.0f * scale.getWidth() * 0.5f;
     g.setColour (inTune ? theme::accent : theme::control);
     g.fillRect (x - 3, scale.getY() - 4, 6.0f, scale.getHeight() + 8);
 }

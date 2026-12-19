@@ -1,7 +1,16 @@
+#include "Clock.h"
+#include "BuiltFor.h"   // KF_MAC, KF_WINDOWS, KF_LINUX (0199 layer 7)
+#include "Maths.h"
 #include "MainComponent.h"
+#include "DrawJuce.h"
+#include "UiJuce.h"
+#include "OwnTypes.h"
+#include "Json.h"
 #include "Folders.h"
+#include "Properties.h"
 #include "FilePanels.h"
 #include "OrchestraDialogs.h"
+#include "Window.h"
 
 #include <set>
 
@@ -9,56 +18,58 @@ namespace kal
 {
 using namespace juce;
 
-static ApplicationProperties& settingsStore()
+// Kalibre.settings: Kalibre's own settings file, JUCE's PropertiesFile's to the byte
+// (0199 layer 6), where JUCE's put it (kf::folders::settingsFile; moved for a test or
+// the benchmark, 0191). Read the first time it's asked for, saved and let go of as the
+// window goes (read again by the next), as JUCE's application properties was.
+static std::unique_ptr<kf::PropertiesFile>& settingsFile()
 {
-    static ApplicationProperties p;
-    static bool made = false;
-    if (! made)
-    {
-        PropertiesFile::Options o;
-        o.applicationName = "Kalibre";
-        o.filenameSuffix = ".settings";
-        o.osxLibrarySubFolder = "Application Support";
-        o.folderName = "Kalibre";
-        // Moved for a test or the benchmark (0191): the whole path, which JUCE takes as it is.
-        // (Unmoved, Linux keeps this one file in ~/Kalibre, not ~/.config/Kalibre: as it always has.)
-        if (kf::folders::movedTo() != File()) o.folderName = kf::folders::support().getFullPathName();
-        p.setStorageParameters (o);
-        made = true;
-    }
+    static std::unique_ptr<kf::PropertiesFile> p;
     return p;
 }
 
-MainComponent::MainComponent (Controller& ctrl) : c (ctrl), top (ctrl), transport (ctrl), arrange (ctrl), lower (ctrl), browser (ctrl), surfaces (ctrl)
+static kf::PropertiesFile* settings()
 {
-    ui::setHost (this);
-    ui::setQuestionsBelow (&top);
+    auto& p = settingsFile();
+    if (p == nullptr) p = std::make_unique<kf::PropertiesFile> (own (kf::folders::settingsFile()));
+    return p.get();
+}
+
+MainView::MainView (Controller& ctrl) : c (ctrl), top (ctrl), transport (ctrl), arrange (ctrl), lower (ctrl), browser (ctrl), surfaces (ctrl)
+{
     ui::placeFilePanelsAtTop();   // Open and Save near the top, over plug-ins' windows
+    // The graphics card made ready once the window is up, not on the first heavy
+    // frame (its shaders compiled: 30 ms or so, 0196 layer 6).
+    CardDrawing::getReady();
     // An export counts up in the message line as it's written (the UAT).
     c.onExportProgress = [this, shownPercent = -1] (float p) mutable
     {
-        const int percent = jlimit (0, 100, (int) (p * 100.0f));
+        const int percent = kf::limit (0, 100, (int) (p * 100.0f));
         if (percent == shownPercent) return;
         shownPercent = percent == 100 ? -1 : percent;
-        c.say ("Exporting" + String (ui::u8 ("\xe2\x80\xa6 ")) + String (percent) + "%", false, false, false);   // not a line each in the activity log
+        c.say ("Exporting" + kf::String (ui::u8 ("\xe2\x80\xa6 ")) + kf::String (percent) + "%", false, false, false);   // not a line each in the activity log
         top.showNow();
     };
     // The top bar's timer (0091): the mouse moving or clicking in any of Kalibre's
     // windows is someone there; over another app, it isn't.
     Desktop::getInstance().addGlobalMouseListener (&activity);
-    addAndMakeVisible (top);
-    addAndMakeVisible (transport);
+    kf::ui::Window::setInputWatch ([this] { if (ActivityWatch::inFront()) c.noteActivity(); });   // and in windows of Kalibre's own (0197 layer 7)
+    add (top);
+    top.onLayout = [this] { resized(); };
+    add (transport);
     transport.onMenu = [this] { top.showMenu(); };
     c.onRandomSong = [this] (bool addTo) { randomSong (addTo); };
     c.soundsIndex = [this] { return &library().scanner().index(); };
-    addAndMakeVisible (arrange);
-    addAndMakeVisible (lower);
-    addChildComponent (browser);
-   #if ! JUCE_MAC
-    menuBar = std::make_unique<MenuBarComponent> (this);
-    addAndMakeVisible (*menuBar);
+    add (arrange);
+    add (lower);
+    browser.setVisible (false);
+    add (browser);
+   #if ! KF_MAC
+    menuBar = std::make_unique<kf::ui::MenuBar> (kf::ui::MenuBar::Model { [] { return menuBarNames(); },
+                                                                         [this] (int i) { return menuFor (i); }, {} });
+    add (*menuBar);
    #endif
-    if (auto* s = settingsStore().getUserSettings())
+    if (auto* s = settings())
     {
         lowerHeight = s->getIntValue ("lowerHeight", defaultLowerHeight);
         lowerShown = s->getBoolValue ("lowerShown", true);
@@ -72,10 +83,10 @@ MainComponent::MainComponent (Controller& ctrl) : c (ctrl), top (ctrl), transpor
         }
         c.zeroCrossings = s->getBoolValue ("zeroCrossings", false);
         c.workClock.setAwayMinutes (s->getIntValue ("awayMinutes", 3));
-        c.hiddenInTopBar.addTokens (s->getValue ("hiddenInTopBar"), "|", {});
-        c.hiddenInTopBar.removeEmptyStrings();
-        c.cpuEverySeconds = jlimit (1, 5, s->getIntValue ("cpuEverySeconds", 2));
-        c.arrangeGrid = jmax<Tick> (PPQ / 32, (Tick) s->getIntValue ("arrangeGrid", PPQ / 4));
+        for (auto& name : kf::fromTokens (s->getValue ("hiddenInTopBar"), "|", "")) c.hiddenInTopBar.push_back (name);
+        kf::removeEmptyStrings (c.hiddenInTopBar);
+        c.cpuEverySeconds = kf::limit (1, 5, s->getIntValue ("cpuEverySeconds", 2));
+        c.arrangeGrid = kf::largest<Tick> (PPQ / 32, (Tick) s->getIntValue ("arrangeGrid", PPQ / 4));
         c.followPages = s->getBoolValue ("followPages", false);
         c.engine.setParallel (s->getBoolValue ("everyCore", true));   // decision 0078
         setTextSize ((float) s->getDoubleValue ("textSize", 1.0));
@@ -85,7 +96,7 @@ MainComponent::MainComponent (Controller& ctrl) : c (ctrl), top (ctrl), transpor
     lower.setVisible (lowerShown);
     shownZoneTab = c.zoneTab;
     setWantsKeyboardFocus (true);
-    setTitle ("Kalibre");
+    describe (kf::ui::Role::none, "Kalibre");
     registerKeys();
     c.onShowPluginManager = [this] { showPluginManager(); };
     c.onShowArticulationManager = [this] { showArticulationManager(); };
@@ -94,11 +105,26 @@ MainComponent::MainComponent (Controller& ctrl) : c (ctrl), top (ctrl), transpor
     setSize (1440, 900);
 }
 
+MainComponent::MainComponent (Controller& c) : uikf::Carried<MainView> (c)
+{
+    // Questions are asked in this window, under its top bar (ui::present).
+    ui::setHost (this);
+    ui::setQuestionsBelow (uikf::componentOf (get().topBar()));
+    setSize (1440, 900);
+}
+
 MainComponent::~MainComponent()
+{
+    ui::setHost (nullptr);
+    ui::setQuestionsBelow (nullptr);
+}
+
+MainView::~MainView()
 {
     top.onSecret = nullptr;
     battlePass.reset();   // its script saves as it goes, while the song is still here
     Desktop::getInstance().removeGlobalMouseListener (&activity);
+    kf::ui::Window::setInputWatch ({});
     c.onRandomSong = nullptr;
     c.soundsIndex = nullptr;
     c.keys.all().clear();   // their actions point at this window
@@ -108,14 +134,14 @@ MainComponent::~MainComponent()
     articulationWindow.reset();
     libraryWindow.reset();
     c.removeChangeListener (this);
-    if (auto* s = settingsStore().getUserSettings())
+    if (auto* s = settings())
     {
         s->setValue ("lowerHeight", lowerHeight);
         s->setValue ("lowerShown", lowerShown);
         s->setValue ("browserWidth", browserWidth);
         s->setValue ("browser", browserShown);
         {
-            String shut;
+            kf::String shut;
             const auto h = browser.shutHeadings();
             for (int i = 0; i < 3; ++i) if (h[(size_t) i]) shut << i;
             s->setValue ("pluginHeadingsShut", shut);
@@ -123,21 +149,19 @@ MainComponent::~MainComponent()
         }
         s->setValue ("zeroCrossings", c.zeroCrossings);
         s->setValue ("awayMinutes", (int) std::lround (c.workClock.awayAfter / 60.0));
-        s->setValue ("hiddenInTopBar", c.hiddenInTopBar.joinIntoString ("|"));
+        s->setValue ("hiddenInTopBar", kf::join (c.hiddenInTopBar, "|"));
         s->setValue ("cpuEverySeconds", c.cpuEverySeconds);
         s->setValue ("arrangeGrid", (int) c.arrangeGrid);
         s->setValue ("followPages", c.followPages);
         s->setValue ("everyCore", c.engine.isParallel());
         s->setValue ("textSize", (double) theme::scale());
         s->setValue ("theme", theme::currentPalette());
-        settingsStore().saveIfNeeded();
-        settingsStore().closeFiles();
+        settingsFile().reset();   // saved as it goes
     }
-    ui::setHost (nullptr);
-    ui::setQuestionsBelow (nullptr);
+    if (menuBar) remove (*menuBar);
 }
 
-void MainComponent::changeListenerCallback (ChangeBroadcaster*)
+void MainView::changeListenerCallback (kf::ChangeBroadcaster*)
 {
     // Shut, the lower zone opens when one of its tabs is asked for (a key, a menu, a new plug-in).
     if (c.zoneTab != shownZoneTab)
@@ -145,12 +169,11 @@ void MainComponent::changeListenerCallback (ChangeBroadcaster*)
         shownZoneTab = c.zoneTab;
         if (! lowerShown) showLowerZone();
     }
-    if (auto* w = findParentComponentOfClass<DocumentWindow>())
-        w->setName ((c.file.existsAsFile() ? c.file.getFileNameWithoutExtension() : String ("Untitled")) + (c.dirty ? ui::u8 (" \xe2\x80\x94 Edited") : String()));
+    if (onTitle) onTitle (own ((c.file.existsAsFile() ? c.file.getFileNameWithoutExtension() : kf::String ("Untitled")) + (c.dirty ? ui::u8 (" \xe2\x80\x94 Edited") : kf::String())));
     resized();
 }
 
-void MainComponent::showBrowser (Browser::Tab tab)
+void MainView::showBrowser (Browser::Tab tab)
 {
     browserShown = true;
     browser.setVisible (true);
@@ -160,86 +183,98 @@ void MainComponent::showBrowser (Browser::Tab tab)
 
 // Settings may have a window of their own (decision 0002, amended); the
 // plug-ins are managed in one (decision 0047).
-void MainComponent::showPluginManager()
+void MainView::showPluginManager()
 {
     if (! pluginWindow)
     {
         pluginWindow = std::make_unique<PluginManagerWindow> (c);
-        if (auto* top = getTopLevelComponent()) pluginWindow->centreAroundComponent (top, pluginWindow->getWidth(), pluginWindow->getHeight());
+        centre (*pluginWindow);
     }
-    if (auto* view = dynamic_cast<PluginManagerView*> (pluginWindow->getContentComponent())) view->refresh();
+    if (auto* view = pluginWindow->manager) view->refresh();
     pluginWindow->setVisible (true);
     pluginWindow->toFront (true);
 }
 
-void MainComponent::showLibraryFolders()
+void MainView::showLibraryFolders()
 {
     if (! libraryWindow)
     {
         libraryWindow = std::make_unique<LibraryFoldersWindow> (browser.library());
-        if (auto* top = getTopLevelComponent()) libraryWindow->centreAroundComponent (top, libraryWindow->getWidth(), libraryWindow->getHeight());
+        centre (*libraryWindow);
     }
-    if (auto* view = dynamic_cast<LibraryFoldersView*> (libraryWindow->getContentComponent())) view->refresh();
+    libraryWindow->view().refresh();
     libraryWindow->setVisible (true);
     libraryWindow->toFront (true);
 }
 
-void MainComponent::startBattlePass (int afterMs)
+void MainView::startBattlePass (int afterMs)
 {
     // A few seconds after Kalibre opens: making its fonts takes a moment, which opening shouldn't wait for.
-    Component::SafePointer<MainComponent> safe (this);
-    auto start = [safe]
+    auto start = [this, alive = std::weak_ptr<bool> (alive)]
     {
-        if (safe == nullptr || safe->battlePass) return;
-        safe->battlePass = std::make_unique<BattlePass> (safe->c);
-        safe->top.onSecret = [p = safe.getComponent()] { if (p->battlePass) p->battlePass->show(); };
+        if (alive.expired() || battlePass) return;
+        battlePass = std::make_unique<BattlePass> (c);
+        top.onSecret = [this] { if (battlePass) battlePass->show(); };
     };
     if (afterMs <= 0) start();
-    else Timer::callAfterDelay (afterMs, start);
+    else kf::Timer::callAfterDelay (afterMs, start);
 }
 
-void MainComponent::firstRun()
+void MainView::firstRun()
 {
     // Which folders to look in for sounds, asked once (decision 0094).
     browser.library().askOnFirstRun ([this] { showBrowser (Browser::Tab::Files); });
 }
 
-void MainComponent::showArticulationManager()
+void MainView::showArticulationManager()
 {
     if (! articulationWindow)
     {
         articulationWindow = std::make_unique<ArticulationManagerWindow> (c);
-        if (auto* top = getTopLevelComponent()) articulationWindow->centreAroundComponent (top, articulationWindow->getWidth(), articulationWindow->getHeight());
+        centre (*articulationWindow);
     }
-    if (auto* view = dynamic_cast<ArticulationManagerView*> (articulationWindow->getContentComponent())) view->refresh();
+    articulationWindow->view().refresh();
     articulationWindow->setVisible (true);
     articulationWindow->toFront (true);
 }
 
-void MainComponent::setTheme (int index)
+void MainView::setTheme (int index)
 {
     theme::usePalette (index);
     resized();
     repaint();
-    c.say ("Theme: " + String (theme::palettes()[(size_t) theme::currentPalette()].name) + ".");
+    settingsChanged();
+    c.say ("Theme: " + kf::String (theme::palettes()[(size_t) theme::currentPalette()].name) + ".");
 }
 
-void MainComponent::setTextSize (float s)
+void MainView::setTextSize (float s)
 {
     theme::setScale (s);
-    sendLookAndFeelChange();
+    // Every view told (JUCE's way while JUCE carries them: its own controls too).
+    if (auto* comp = uikf::componentOf (*this)) comp->sendLookAndFeelChange();
+    else forEveryView (*this, [] (kf::ui::View& v) { v.themeChanged(); });
     resized();
     repaint();
+    settingsChanged();
 }
 
-Rectangle<int> MainComponent::dividerArea() const
+// The settings windows (each a window of its own since 0197 layer 7) drawn in the new colours and size.
+void MainView::settingsChanged()
 {
-    // Shut, the zone leaves a bar along the bottom to open it again from (0094).
-    if (! lowerShown) return { arrange.getX(), transport.getY() - theme::px (6), getWidth() - arrange.getX(), theme::px (6) };
-    return { lower.getX(), lower.getY() - theme::px (6), lower.getWidth(), theme::px (6) };
+    for (SettingsWindow* w : { (SettingsWindow*) pluginWindow.get(), (SettingsWindow*) articulationWindow.get(), (SettingsWindow*) libraryWindow.get(),
+                               (SettingsWindow*) studioWindow.get(), (SettingsWindow*) keysWindow.get() })
+        if (w != nullptr) w->themeChanged();
 }
 
-void MainComponent::showLowerZone()
+kf::draw::IntRect MainView::dividerArea() const
+{
+    const auto arrangeAt = uikf::boundsOf (arrange), lowerAt = uikf::boundsOf (lower), transportAt = uikf::boundsOf (transport);
+    // Shut, the zone leaves a bar along the bottom to open it again from (0094).
+    if (! lowerShown) return { arrangeAt.getX(), transportAt.getY() - theme::px (6), getWidth() - arrangeAt.getX(), theme::px (6) };
+    return { lowerAt.getX(), lowerAt.getY() - theme::px (6), lowerAt.getWidth(), theme::px (6) };
+}
+
+void MainView::showLowerZone()
 {
     lowerShown = true;
     lower.setVisible (true);
@@ -247,7 +282,7 @@ void MainComponent::showLowerZone()
     repaint();
 }
 
-void MainComponent::hideLowerZone()
+void MainView::hideLowerZone()
 {
     lowerShown = false;
     lower.setVisible (false);
@@ -255,8 +290,9 @@ void MainComponent::hideLowerZone()
     repaint();
 }
 
-void MainComponent::paint (Graphics& g)
+void MainView::paint (kf::draw::Canvas& canvas)
 {
+    Pen g (canvas);
     g.fillAll (theme::ground);
     const auto d = dividerArea();
     if (! lowerShown)
@@ -273,7 +309,7 @@ void MainComponent::paint (Graphics& g)
     }
     g.setColour (draggingDivider ? theme::control : theme::edge);
     for (int i = -1; i <= 1; ++i)
-        g.fillEllipse (Rectangle<float> (3.0f, 3.0f).withCentre (d.getCentre().toFloat().translated ((float) i * 6.0f, 0.0f)));
+        g.fillEllipse (kf::draw::Rect (3.0f, 3.0f).withCentre (d.getCentre().toFloat().translated ((float) i * 6.0f, 0.0f)));
     // The browser's handle: three dots down its edge, or, shut, down the bar at the left.
     const auto h = browserHandle();
     if (! browserShown)
@@ -285,49 +321,52 @@ void MainComponent::paint (Graphics& g)
     }
     g.setColour (draggingBrowserEdge ? theme::control : theme::edge);
     for (int i = -1; i <= 1; ++i)
-        g.fillEllipse (Rectangle<float> (3.0f, 3.0f).withCentre (browserHandle().getCentre().toFloat().translated (0.0f, (float) i * 6.0f)));
+        g.fillEllipse (kf::draw::Rect (3.0f, 3.0f).withCentre (browserHandle().getCentre().toFloat().translated (0.0f, (float) i * 6.0f)));
 }
 
-void MainComponent::resized()
+void MainView::resized()
 {
-    auto r = getLocalBounds();
-    if (menuBar) menuBar->setBounds (r.removeFromTop (theme::px (24)));
-    top.setBounds (r.getX(), r.getY(), r.getWidth(), 1);
-    top.setBounds (r.removeFromTop (top.preferredHeight()));
+    auto r = uikf::area (*this);
+    if (menuBar) uikf::place (*menuBar, r.removeFromTop (theme::px (24)));
+    uikf::place (top, kf::draw::IntRect { r.getX(), r.getY(), r.getWidth(), 1 });
+    uikf::place (top, r.removeFromTop (top.preferredHeight()));
     // The transport, along the bottom under everything (asked for, 0095).
-    transport.setBounds (r.removeFromBottom (transport.preferredHeight()));
+    uikf::place (transport, r.removeFromBottom (transport.preferredHeight()));
     if (browserShown)
     {
         // Its width is the musician's: drag its edge (decision 0094).
-        browser.setBounds (r.removeFromLeft (jlimit (theme::px (240), jmax (theme::px (240), r.getWidth() / 2), browserWidth)));
+        uikf::place (browser, r.removeFromLeft (kf::limit (theme::px (240), kf::largest (theme::px (240), r.getWidth() / 2), browserWidth)));
         r.removeFromLeft (theme::px (5));
     }
     else r.removeFromLeft (theme::px (6));   // the bar it's opened again from
     // The zone keeps the height it was given; only what's shown is limited by the window.
     if (lowerShown)
     {
-        const int zone = jlimit (theme::px (120), jmax (theme::px (120), r.getHeight() - theme::px (160)), lowerHeight);
-        lower.setBounds (r.removeFromBottom (zone));
+        const int zone = kf::limit (theme::px (120), kf::largest (theme::px (120), r.getHeight() - theme::px (160)), lowerHeight);
+        uikf::place (lower, r.removeFromBottom (zone));
     }
     r.removeFromBottom (theme::px (6));   // the divider, or shut, the bar
-    arrange.setBounds (r);
+    uikf::place (arrange, r);
 }
 
-Rectangle<int> MainComponent::browserHandle() const
+kf::draw::IntRect MainView::browserHandle() const
 {
-    const int y = top.getBottom();
-    if (! browserShown) return { 0, y, theme::px (6), transport.getY() - y };
-    return { browser.getRight(), browser.getY(), theme::px (5), browser.getHeight() };
+    const auto topAt = uikf::boundsOf (top), browserAt = uikf::boundsOf (browser);
+    const int y = topAt.getBottom();
+    if (! browserShown) return { 0, y, theme::px (6), uikf::boundsOf (transport).getY() - y };
+    return { browserAt.getRight(), browserAt.getY(), theme::px (5), browserAt.getHeight() };
 }
 
-void MainComponent::mouseMove (const MouseEvent& e)
+void MainView::mouseMove (const kf::ui::Mouse& m)
 {
-    setMouseCursor (dividerArea().expanded (0, 2).contains (e.getPosition()) ? MouseCursor::UpDownResizeCursor
-                    : browserHandle().contains (e.getPosition()) ? MouseCursor::LeftRightResizeCursor : MouseCursor::NormalCursor);
+    const uikf::Event e (m);
+    setMouseCursor (dividerArea().expanded (0, 2).contains (e.getPosition()) ? kf::ui::Cursor::Kind::upDownResize
+                    : browserHandle().contains (e.getPosition()) ? kf::ui::Cursor::Kind::leftRightResize : kf::ui::Cursor::Kind::normal);
 }
 
-void MainComponent::mouseDown (const MouseEvent& e)
+void MainView::mouseDown (const kf::ui::Mouse& m)
 {
+    const uikf::Event e (m);
     draggingDivider = dividerArea().expanded (0, 2).contains (e.getPosition());
     draggingBrowserEdge = ! draggingDivider && browserHandle().contains (e.getPosition());
     browserWasShown = browserShown;
@@ -338,7 +377,7 @@ void MainComponent::mouseDown (const MouseEvent& e)
     dragStartWidth = browserShown ? browser.getWidth() : 0;
 }
 
-void MainComponent::mouseUp (const MouseEvent&)
+void MainView::mouseUp (const kf::ui::Mouse&)
 {
     // A click on the bar, not a drag, opens the browser as wide as it was.
     if (draggingBrowserEdge && ! browserDragMoved && ! browserWasShown)
@@ -357,8 +396,9 @@ void MainComponent::mouseUp (const MouseEvent&)
 
 // A double-click on the dots (the divider, or a shut panel's bar) opens that
 // panel at its first size (0095): the way back from a drag gone too far.
-void MainComponent::mouseDoubleClick (const MouseEvent& e)
+void MainView::mouseDoubleClick (const kf::ui::Mouse& m)
 {
+    const uikf::Event e (m);
     if (dividerArea().expanded (0, 2).contains (e.getPosition()))
     {
         lowerHeight = defaultLowerHeight;
@@ -374,8 +414,9 @@ void MainComponent::mouseDoubleClick (const MouseEvent& e)
     }
 }
 
-void MainComponent::mouseDrag (const MouseEvent& e)
+void MainView::mouseDrag (const kf::ui::Mouse& m)
 {
+    const uikf::Event e (m);
     if (draggingBrowserEdge)
     {
         // It follows the drag down to its smallest, stops there, and past
@@ -390,7 +431,7 @@ void MainComponent::mouseDrag (const MouseEvent& e)
         }
         else
         {
-            browserWidth = jlimit (least, jmax (least, getWidth() / 2), wanted);
+            browserWidth = kf::limit (least, kf::largest (least, getWidth() / 2), wanted);
             browserShown = true;
             browser.setVisible (true);
         }
@@ -411,7 +452,7 @@ void MainComponent::mouseDrag (const MouseEvent& e)
     }
     else
     {
-        lowerHeight = jlimit (least, jmax (least, getHeight() - theme::px (300)), wanted);
+        lowerHeight = kf::limit (least, kf::largest (least, getHeight() - theme::px (300)), wanted);
         lowerShown = true;
         lower.setVisible (true);
     }
@@ -421,116 +462,134 @@ void MainComponent::mouseDrag (const MouseEvent& e)
 
 //==============================================================================
 
-bool MainComponent::keyPressed (const KeyPress& k)
+bool MainView::keyPressed (const kf::ui::Key& k)
 {
     c.noteActivity();   // a key is someone there (0091)
     // Step input takes the numbers while it's on (decision 0076).
-    if (c.stepInput && ! k.getModifiers().isCommandDown() && ! k.getModifiers().isCtrlDown() && ! k.getModifiers().isAltDown())
+    const auto mods = k.modifiers();
+    if (c.stepInput && ! mods.isCommandDown() && ! mods.isCtrlDown() && ! mods.isAltDown())
     {
         int digit = -1;
-        const auto ch = k.getTextCharacter();
+        const auto ch = k.character();
         if (ch >= '0' && ch <= '9') digit = (int) (ch - '0');
-        else if (k.getKeyCode() >= '0' && k.getKeyCode() <= '9') digit = k.getKeyCode() - '0';
-        else if (k.getKeyCode() >= KeyPress::numberPad0 && k.getKeyCode() <= KeyPress::numberPad9) digit = k.getKeyCode() - KeyPress::numberPad0;
+        else if (k.code() >= '0' && k.code() <= '9') digit = k.code() - '0';
+        else if (k.code() >= kf::ui::Key::numberPad0 && k.code() <= kf::ui::Key::numberPad0 + 9) digit = k.code() - kf::ui::Key::numberPad0;
         if (digit >= 0 && c.stepDigit (digit)) return true;
         // The - key (or the keypad's): a rest.
-        if ((ch == '-' || k.getKeyCode() == '-' || k.getKeyCode() == KeyPress::numberPadSubtract) && c.stepRest()) return true;
+        if ((ch == '-' || k.code() == '-' || k.code() == kf::ui::Key::numberPadSubtract) && c.stepRest()) return true;
     }
     // Every key is the user's to change (decision 0045), in Help > Keys...
-    return c.keys.handle (KeyPress (k.getKeyCode(), k.getModifiers().withoutMouseButtons(), 0));
+    return c.keys.handle (k.withoutCharacter());
 }
 
-File MainComponent::workspacesFolder() const
+// A settings window centred on the main window, wherever it is (JUCE's or Kalibre's own), else on the main screen.
+void MainView::centre (SettingsWindow& w) const
+{
+    if (const auto area = uikf::screenArea (*this)) w.centreAround (uikf::toJuce (*area), w.getWidth(), w.getHeight());
+    else w.centreAroundComponent (nullptr, w.getWidth(), w.getHeight());
+}
+
+void MainView::forEveryView (kf::ui::View& v, const std::function<void (kf::ui::View&)>& f)
+{
+    f (v);
+    for (auto* k : v.children()) forEveryView (*k, f);
+}
+
+kf::File MainView::workspacesFolder() const
 {
     auto f = c.scriptsFolder().getParentDirectory().getChildFile ("Workspaces");
     f.createDirectory();
     return f;
 }
 
-bool MainComponent::saveWorkspace (const String& name)
+bool MainView::saveWorkspace (const kf::String& name)
 {
-    DynamicObject::Ptr o = new DynamicObject();
-    o->setProperty ("browser", browserShown);
-    o->setProperty ("browserTab", (int) browser.shownTab());
-    o->setProperty ("lowerHeight", lowerHeight);
-    o->setProperty ("lowerShown", lowerShown);
-    o->setProperty ("browserWidth", browserWidth);
-    o->setProperty ("zoneTab", (int) c.zoneTab);
-    o->setProperty ("editor", (int) c.editor);
-    o->setProperty ("textSize", (double) theme::scale());
-    o->setProperty ("chordLane", c.showChordLane);
-    o->setProperty ("tempoLane", c.showTempoLane);
-    o->setProperty ("sectionLane", c.showSectionLane);
-    o->setProperty ("follow", c.followPlayback);
-    o->setProperty ("zoom", arrange.timeline.pixelsPerTick);
-    const auto f = workspacesFolder().getChildFile (File::createLegalFileName (name) + ".json");
-    if (! f.replaceWithText (JSON::toString (var (o.get())))) { c.say ("The workspace couldn't be saved.", true); return false; }
+    // Written as JUCE's JSON wrote it (kf::json, its keys in this order).
+    kf::json::Value o = kf::json::Value::object();
+    o["browser"] = browserShown;
+    o["browserTab"] = (int) browser.shownTab();
+    o["lowerHeight"] = lowerHeight;
+    o["lowerShown"] = lowerShown;
+    o["browserWidth"] = browserWidth;
+    o["zoneTab"] = (int) c.zoneTab;
+    o["editor"] = (int) c.editor;
+    o["textSize"] = (double) theme::scale();
+    o["chordLane"] = c.showChordLane;
+    o["tempoLane"] = c.showTempoLane;
+    o["sectionLane"] = c.showSectionLane;
+    o["follow"] = c.followPlayback;
+    o["zoom"] = arrange.timeline.pixelsPerTick;
+    const auto f = workspacesFolder().getChildFile (kf::File::createLegalFileName (name) + ".json");
+    if (! f.replaceWithText (kf::json::toString (o))) { c.say ("The workspace couldn't be saved.", true); return false; }
     c.say ("Saved the workspace " + name.quoted() + ": View > Workspaces brings it back.");
     return true;
 }
 
-bool MainComponent::loadWorkspace (const File& f)
+bool MainView::loadWorkspace (const kf::File& f)
 {
-    const auto v = JSON::parse (f.loadFileAsString());
-    if (! v.isObject()) return false;
-    browserShown = (bool) v.getProperty ("browser", browserShown);
+    const auto v = kf::json::parse (own (f.loadFileAsString()));
+    if (! v.is_object()) return false;
+    // Each read as JUCE's var read it, or what it was if it isn't there.
+    auto flag = [&v] (const char* name, bool otherwise) { return kf::json::has (v, name) ? kf::json::toBool (kf::json::property (v, name)) : otherwise; };
+    auto whole = [&v] (const char* name, int otherwise) { return kf::json::has (v, name) ? kf::json::toInt (kf::json::property (v, name)) : otherwise; };
+    auto number = [&v] (const char* name, double otherwise) { return kf::json::has (v, name) ? kf::json::toDouble (kf::json::property (v, name)) : otherwise; };
+    browserShown = flag ("browser", browserShown);
     browser.setVisible (browserShown);
-    browser.showTab (Browser::tabFromNumber ((int) v.getProperty ("browserTab", 0)));
-    lowerHeight = (int) v.getProperty ("lowerHeight", lowerHeight);
-    lowerShown = (bool) v.getProperty ("lowerShown", true);
+    browser.showTab (Browser::tabFromNumber (whole ("browserTab", 0)));
+    lowerHeight = whole ("lowerHeight", lowerHeight);
+    lowerShown = flag ("lowerShown", true);
     lower.setVisible (lowerShown);
-    browserWidth = (int) v.getProperty ("browserWidth", browserWidth);
+    browserWidth = whole ("browserWidth", browserWidth);
     {
         // A workspace saved with the clip launcher showing (3, taken out, 0098) opens on Devices.
-        const int tab = (int) v.getProperty ("zoneTab", 0);
+        const int tab = whole ("zoneTab", 0);
         c.zoneTab = tab == 1 || tab == 2 || tab == 4 || tab == 5 ? (ZoneTab) tab : ZoneTab::Devices;
     }
-    c.editor = (EditorKind) jlimit (0, 4, (int) v.getProperty ("editor", 0));
-    c.showChordLane = (bool) v.getProperty ("chordLane", c.showChordLane);
-    c.showTempoLane = (bool) v.getProperty ("tempoLane", c.showTempoLane);
-    c.showSectionLane = (bool) v.getProperty ("sectionLane", c.showSectionLane);
-    c.followPlayback = (bool) v.getProperty ("follow", c.followPlayback);
-    const double zoom = (double) v.getProperty ("zoom", 0.0);
+    c.editor = (EditorKind) kf::limit (0, 4, whole ("editor", 0));
+    c.showChordLane = flag ("chordLane", c.showChordLane);
+    c.showTempoLane = flag ("tempoLane", c.showTempoLane);
+    c.showSectionLane = flag ("sectionLane", c.showSectionLane);
+    c.followPlayback = flag ("follow", c.followPlayback);
+    const double zoom = number ("zoom", 0.0);
     if (zoom > 0) arrange.timeline.pixelsPerTick = zoom;
-    setTextSize ((float) (double) v.getProperty ("textSize", (double) theme::scale()));
+    setTextSize ((float) number ("textSize", (double) theme::scale()));
     c.viewChanged();
     c.say ("The workspace " + f.getFileNameWithoutExtension().quoted() + ".");
     return true;
 }
 
-void MainComponent::importFiles()
+void MainView::importFiles()
 {
-    chooser = std::make_unique<FileChooser> ("Import", File::getSpecialLocation (File::userMusicDirectory), "*.wav;*.aif;*.aiff;*.flac;*.mp3;*.ogg;*.mid;*.midi");
-    chooser->launchAsync (FileBrowserComponent::openMode | FileBrowserComponent::canSelectFiles | FileBrowserComponent::canSelectMultipleItems,
-                          [this] (const FileChooser& fc)
+    chooser.open ({ kf::ui::FilePanel::Kind::open, "Import", own (kf::File::getSpecialLocation (kf::File::userMusicDirectory)), "*.wav;*.aif;*.aiff;*.flac;*.mp3;*.ogg;*.mid;*.midi", true },
+                          [this] (const kf::ui::FilePanel::Chosen& fc)
     {
         Id track = c.focusTrack;
         for (auto& f : fc.getResults()) { c.importFile (f, track, c.cursor); track = 0; }
     });
 }
 
-void MainComponent::registerKeys()
+void MainView::registerKeys()
 {
-    using K = KeyPress;
-    const auto cmd = ModifierKeys::commandModifier, shift = ModifierKeys::shiftModifier;
+    using K = kf::ui::Key;   // Kalibre's own keys (0197)
+    const int cmd = kf::ui::Modifiers::command, shift = kf::ui::Modifiers::shift;
     auto& keys = c.keys;
     auto zone = [this] (ZoneTab t) { return [this, t] { c.zoneTab = t; shownZoneTab = t; showLowerZone(); c.viewChanged(); }; };
-    keys.add ("play", "Play or Stop", K (K::spaceKey), [this] { c.togglePlay(); });
-    keys.add ("start", "Go to the Start", K (K::returnKey), [this] { c.goToStart(); });
-    keys.add ("end", "Go to the End", K (K::endKey), [this] { c.goToEnd(); });
-    keys.add ("stopStart", "Stop and Go to the Start", K (K::homeKey), [this] { c.stopAndGoToStart(); });
+    keys.add ("play", "Play or Stop", K (K::space), [this] { c.togglePlay(); });
+    keys.add ("start", "Go to the Start", K (K::enter), [this] { c.goToStart(); });
+    keys.add ("end", "Go to the End", K (K::end), [this] { c.goToEnd(); });
+    keys.add ("stopStart", "Stop and Go to the Start", K (K::home), [this] { c.stopAndGoToStart(); });
     keys.add ("record", "Record", K ('r'), [this] { c.record(); });
     keys.add ("loop", "Loop", K ('l'), [this] { c.toggleLoop(); });
-    keys.add ("dismiss", "Let Go of the Choice", K (K::escapeKey), [this] { c.selectedNotes.clear(); c.selectedClips.clear(); c.range = {}; c.dismiss(); });
-    keys.add ("delete", "Delete", K (K::backspaceKey), [this] { c.deleteSelection(); });
-    keys.add ("delete2", "Delete (Forward)", K (K::deleteKey), [this] { c.deleteSelection(); });
+    keys.add ("dismiss", "Let Go of the Choice", K (K::escape), [this] { c.selectedNotes.clear(); c.selectedClips.clear(); c.range = {}; c.dismiss(); });
+    keys.add ("delete", "Delete", K (K::backspace), [this] { c.deleteSelection(); });
+    keys.add ("delete2", "Delete (Forward)", K (K::deleteForward), [this] { c.deleteSelection(); });
     keys.add ("undo", "Undo", K ('z', cmd, 0), [this] { c.undo(); });
     keys.add ("redo", "Redo", K ('z', cmd | shift, 0), [this] { c.redo(); });
     // Linux's Quit, as its programs have it (0139); the Mac's is the system's, Windows' Alt+F4.
     if (platform::linuxOs) keys.add ("quit", "Quit Kalibre", K ('q', cmd, 0), [] { JUCEApplication::getInstance()->systemRequestedQuit(); });
     if (! platform::macOs) keys.add ("redo2", "Redo (Ctrl+Y)", K ('y', cmd, 0), [this] { c.redo(); });   // Windows' and Linux's own (0129, 0139)
     keys.add ("save", "Save", K ('s', cmd, 0), [this] { saveFile(); });
-    keys.add ("saveAs", "Save As", K ('s', cmd | shift, 0), [this] { c.file = File(); saveFile(); });
+    keys.add ("saveAs", "Save As", K ('s', cmd | shift, 0), [this] { c.file = kf::File(); saveFile(); });
     keys.add ("open", "Open", K ('o', cmd, 0), [this] { openFile(); });
     keys.add ("new", "New", K ('n', cmd, 0), [this] { checkSaved ([this] { c.newProject(); }); });
     keys.add ("addTrack", "Add Track", K ('t', cmd, 0), [this] { c.addTrack (TrackKind::Track); });
@@ -547,7 +606,7 @@ void MainComponent::registerKeys()
     auto nextSize = [] (int way)
     {
         const auto& sizes = theme::textSizes();
-        const int now = roundToInt (theme::scale() * 100.0f);
+        const int now = kf::roundToInt (theme::scale() * 100.0f);
         if (way > 0) { for (int s : sizes) if (s > now) return (float) s / 100.0f; }
         else for (auto it = sizes.rbegin(); it != sizes.rend(); ++it) if (*it < now) return (float) *it / 100.0f;
         return theme::scale();
@@ -570,52 +629,50 @@ void MainComponent::registerKeys()
     for (int i = 0; i < tools::toolCount; ++i)
     {
         const auto tool = (tools::Tool) i;
-        const String name (tools::info (tool).name);
+        const kf::String name (tools::info (tool).name);
         keys.add ("tool" + name.removeCharacters (" "), "Tool: " + name, i < 9 ? K ((juce_wchar) ('1' + i)) : K(),
                   [this, tool] { c.chooseToolEverywhere (tool); });
     }
-    keys.file = settingsStore().getUserSettings() ? settingsStore().getUserSettings()->getFile().getSiblingFile ("Keys.json") : File();
+    keys.file = settings()->getFile().getSiblingFile ("Keys.json");
     keys.load();
 }
 
 //==============================================================================
-void MainComponent::checkSaved (std::function<void()> then)
+void MainView::checkSaved (std::function<void()> then)
 {
     if (! c.dirty) { then(); return; }
-    auto* w = new AlertWindow ("Save the changes to this project?", "If you don't, they're lost.", MessageBoxIconType::NoIcon);
-    w->addButton ("Save", 1, KeyPress (KeyPress::returnKey));
-    w->addButton ("Don't Save", 2);
-    w->addButton ("Cancel", 0, KeyPress (KeyPress::escapeKey));
-    ui::present (w, ModalCallbackFunction::create ([this, then] (int r)
+    kf::ui::Question w ("Save the changes to this project?", "If you don't, they're lost.");
+    w.addButton ("Save", 1, kf::ui::Question::Key::returnKey);
+    w.addButton ("Don't Save", 2);
+    w.addButton ("Cancel", 0, kf::ui::Question::Key::escapeKey);
+    uikf::ask (w, [this, then] (int r, const kf::ui::Question& asked)
     {
         if (r == 1) saveFile (then);
         else if (r == 2) then();
-    }), true);
+    });
 }
 
-void MainComponent::openFile()
+void MainView::openFile()
 {
     checkSaved ([this]
     {
-        chooser = std::make_unique<FileChooser> ("Open a project", c.projectFolder(), "*.kalibre");
-        chooser->launchAsync (FileBrowserComponent::openMode | FileBrowserComponent::canSelectFiles, [this] (const FileChooser& fc)
+        chooser.open ({ kf::ui::FilePanel::Kind::open, "Open a project", own (c.projectFolder()), "*.kalibre" }, [this] (const kf::ui::FilePanel::Chosen& fc)
         {
             if (fc.getResult().existsAsFile()) c.open (fc.getResult());
         });
     });
 }
 
-void MainComponent::saveFile (std::function<void()> then)
+void MainView::saveFile (std::function<void()> then)
 {
     if (c.file.existsAsFile())
     {
         if (c.save() && then) then();
         return;
     }
-    chooser = std::make_unique<FileChooser> ("Save the project", c.projectFolder().getChildFile ("Untitled.kalibre"), "*.kalibre");
-    chooser->launchAsync (FileBrowserComponent::saveMode | FileBrowserComponent::warnAboutOverwriting, [this, then] (const FileChooser& fc)
+    chooser.open ({ kf::ui::FilePanel::Kind::save, "Save the project", own (c.projectFolder().getChildFile ("Untitled.kalibre")), "*.kalibre" }, [this, then] (const kf::ui::FilePanel::Chosen& fc)
     {
-        if (fc.getResult() == File()) return;
+        if (fc.getResult() == kf::File()) return;
         fc.getResult().getParentDirectory().createDirectory();
         if (c.saveAs (fc.getResult()) && then) then();
     });
@@ -623,15 +680,9 @@ void MainComponent::saveFile (std::function<void()> then)
 
 // Record the Tail and Export the Second Pass (0097): asked before every export
 // of audio, remembered for the next.
-static ToggleButton* exportTick (AlertWindow* w, const String& name, bool on)
+static void exportTick (kf::ui::Question& w, const kf::String& name, bool on)
 {
-    auto* b = new ToggleButton (name);
-    b->setName ({});   // the window would print its name again above it
-    b->setTitle (name);
-    b->setToggleState (on, dontSendNotification);
-    b->setSize (420, 24);
-    w->addCustomComponent (b);
-    return b;
+    w.addTick (name, on, 420);
 }
 
 static const char* tailHelp = "Record the Tail: after the end nothing new plays, and what's still sounding (releases, reverbs, delays) "
@@ -639,38 +690,33 @@ static const char* tailHelp = "Record the Tail: after the end nothing new plays,
 static const char* passHelp = "Export the Second Pass: the range is played through once unheard, then recorded the second time, "
                               "so what rings past its end is heard at its start: a loop that loops seamlessly.";
 
-void MainComponent::exportAudio (bool stems, double loudnessTarget)
+void MainView::exportAudio (bool stems, double loudnessTarget)
 {
-    auto* s = settingsStore().getUserSettings();
+    auto* s = settings();
     const bool tailWas = s ? s->getBoolValue ("exportTail", true) : true;
     const bool passWas = s ? s->getBoolValue ("exportSecondPass", false) : false;
-    auto* w = new AlertWindow (stems ? "Export Every Track" : "Export the Mix",
-                               String (c.project.loop.on ? "The loop range." : "The whole song.") + "\n\n" + tailHelp + "\n\n" + passHelp,
-                               MessageBoxIconType::NoIcon);
-    auto* tail = exportTick (w, "Record the Tail", tailWas);
-    auto* pass = exportTick (w, "Export the Second Pass", passWas);
-    w->addButton (ui::u8 ("Choose Where\xe2\x80\xa6"), 1, KeyPress (KeyPress::returnKey));
-    w->addButton ("Cancel", 0, KeyPress (KeyPress::escapeKey));
-    ui::present (w, ModalCallbackFunction::create ([this, w, tail, pass, stems, loudnessTarget] (int r)
+    kf::ui::Question w (stems ? "Export Every Track" : "Export the Mix",
+                        kf::String (c.project.loop.on ? "The loop range." : "The whole song.") + "\n\n" + tailHelp + "\n\n" + passHelp);
+    exportTick (w, "Record the Tail", tailWas);
+    exportTick (w, "Export the Second Pass", passWas);
+    w.addButton (ui::u8 ("Choose Where\xe2\x80\xa6"), 1, kf::ui::Question::Key::returnKey);
+    w.addButton ("Cancel", 0, kf::ui::Question::Key::escapeKey);
+    uikf::ask (w, [this, stems, loudnessTarget] (int r, const kf::ui::Question& asked)
     {
-        const bool ringOut = tail->getToggleState(), secondPass = pass->getToggleState();
-        for (int i = w->getNumCustomComponents(); --i >= 0;) delete w->getCustomComponent (i);
+        const bool ringOut = asked.ticked ("Record the Tail"), secondPass = asked.ticked ("Export the Second Pass");
         if (r != 1) return;
-        if (auto* st = settingsStore().getUserSettings()) { st->setValue ("exportTail", ringOut); st->setValue ("exportSecondPass", secondPass); }
+        if (auto* st = settings()) { st->setValue ("exportTail", ringOut); st->setValue ("exportSecondPass", secondPass); }
         exportAudioTo (stems, loudnessTarget, ringOut, secondPass);
-    }), true);
+    });
 }
 
-void MainComponent::exportAudioTo (bool stems, double loudnessTarget, bool ringOut, bool secondPass)
+void MainView::exportAudioTo (bool stems, double loudnessTarget, bool ringOut, bool secondPass)
 {
-    chooser = std::make_unique<FileChooser> (stems ? "Export every track" : "Export the mix",
-                                             c.projectFolder().getChildFile ((c.file.existsAsFile() ? c.file.getFileNameWithoutExtension() : String ("Mix")) + ".wav"),
-                                             "*.wav;*.aiff;*.flac;*.mp3");
-    chooser->launchAsync (FileBrowserComponent::saveMode | FileBrowserComponent::warnAboutOverwriting,
-                          [this, stems, loudnessTarget, ringOut, secondPass] (const FileChooser& fc)
+    chooser.open ({ kf::ui::FilePanel::Kind::save, kf::String (stems ? "Export every track" : "Export the mix"), own (c.projectFolder().getChildFile ((c.file.existsAsFile() ? c.file.getFileNameWithoutExtension() : kf::String ("Mix")) + ".wav")), "*.wav;*.aiff;*.flac;*.mp3" },
+                          [this, stems, loudnessTarget, ringOut, secondPass] (const kf::ui::FilePanel::Chosen& fc)
     {
         auto f = fc.getResult();
-        if (f == File()) return;
+        if (f == kf::File()) return;
         Engine::RenderOptions o;
         o.tail = 0;
         o.ringOut = ringOut;
@@ -683,39 +729,39 @@ void MainComponent::exportAudioTo (bool stems, double loudnessTarget, bool ringO
         if (o.format != "aiff" && o.format != "flac" && o.format != "mp3") o.format = "wav";
         if (o.format == "flac") o.bitDepth = 24;
         o.loudnessTarget = loudnessTarget;
-        c.say ("Exporting" + String (ui::u8 ("\xe2\x80\xa6")));
+        c.say ("Exporting" + ui::u8 ("\xe2\x80\xa6"));
         // After the save panel has gone and the message shows, not inside its callback.
-        MessageManager::callAsync ([safe = Component::SafePointer<MainComponent> (this), f, o, stems]
+        MessageManager::callAsync ([this, alive = std::weak_ptr<bool> (alive), f, o, stems]
         {
-            if (safe) safe->c.exportAudio (f, o, stems);
+            if (! alive.expired()) c.exportAudio (f, o, stems);
         });
     });
 }
 
 // The studio and the keys: settings windows of their own (they were the browser's tabs).
-StudioWindow& MainComponent::showStudio()
+StudioWindow& MainView::showStudio()
 {
     if (! studioWindow)
     {
         studioWindow = std::make_unique<StudioWindow> (c);
-        if (auto* top = getTopLevelComponent()) studioWindow->centreAroundComponent (top, studioWindow->getWidth(), studioWindow->getHeight());
+        centre (*studioWindow);
     }
     studioWindow->setVisible (true);
     studioWindow->toFront (true);
     return *studioWindow;
 }
 
-void MainComponent::showAgents()
+void MainView::showAgents()
 {
     showStudio().showAgents();
 }
 
-KeysWindow& MainComponent::showKeys()
+KeysWindow& MainView::showKeys()
 {
     if (! keysWindow)
     {
         keysWindow = std::make_unique<KeysWindow> (c.keys);
-        if (auto* top = getTopLevelComponent()) keysWindow->centreAroundComponent (top, keysWindow->getWidth(), keysWindow->getHeight());
+        centre (*keysWindow);
     }
     keysWindow->refresh();
     keysWindow->setVisible (true);
@@ -724,9 +770,9 @@ KeysWindow& MainComponent::showKeys()
 }
 
 // The Random button (decision 0101): the song as it is kept or let go of, then a new one by chance.
-void MainComponent::randomSong (bool addTo)
+void MainView::randomSong (bool addTo)
 {
-    const auto seed = (unsigned) Random::getSystemRandom().nextInt (1 << 30) + 1u;
+    const auto seed = (unsigned) kf::Random::system().nextInt (1 << 30) + 1u;
     // Added to this song (Shift-click, 0119): nothing is lost, so nothing to ask.
     if (addTo) { c.randomSong (library().scanner().index(), seed, true); showLowerZone(); return; }
     checkSaved ([this, seed]
@@ -736,62 +782,49 @@ void MainComponent::randomSong (bool addTo)
     });
 }
 
-void MainComponent::exportMidi()
+void MainView::exportMidi()
 {
-    chooser = std::make_unique<FileChooser> ("Export MIDI", c.projectFolder().getChildFile ("Song.mid"), "*.mid");
-    chooser->launchAsync (FileBrowserComponent::saveMode | FileBrowserComponent::warnAboutOverwriting, [this] (const FileChooser& fc)
+    chooser.open ({ kf::ui::FilePanel::Kind::save, "Export MIDI", own (c.projectFolder().getChildFile ("Song.mid")), "*.mid" }, [this] (const kf::ui::FilePanel::Chosen& fc)
     {
-        if (fc.getResult() != File()) c.exportMidi (fc.getResult().withFileExtension (".mid"));
+        if (fc.getResult() != kf::File()) c.exportMidi (fc.getResult().withFileExtension (".mid"));
     });
 }
 
 // Several exports in one go (decision 0041): chosen with ticks, into a folder.
-void MainComponent::exportBatch()
+void MainView::exportBatch()
 {
-    auto* w = new AlertWindow ("Export Several at Once", "Into one folder, named after the song. The loop range when it's on, otherwise the whole song.", MessageBoxIconType::NoIcon);
-    auto tick = [w] (const String& name, bool on)
-    {
-        auto* b = new ToggleButton (name);
-        b->setName ({});   // the window would print its name again above it
-        b->setTitle (name);
-        b->setToggleState (on, dontSendNotification);
-        b->setSize (300, 24);
-        w->addCustomComponent (b);
-        return b;
-    };
-    auto* wav = tick ("The Mix as WAV", true);
-    auto* mp3 = tick ("The Mix as MP3 (320 kb/s)", true);
-    auto* stems = tick ("Every Track as WAV", false);
-    auto* midi = tick ("The MIDI", false);
-    auto* loud = tick ("The Mix at -14 LUFS (for streaming)", false);
-    auto* settings = settingsStore().getUserSettings();
-    auto* tail = exportTick (w, "Record the Tail", settings ? settings->getBoolValue ("exportTail", true) : true);
-    auto* pass = exportTick (w, "Export the Second Pass", settings ? settings->getBoolValue ("exportSecondPass", false) : false);
-    w->addButton (ui::u8 ("Choose the Folder\xe2\x80\xa6"), 1, KeyPress (KeyPress::returnKey));
-    w->addButton ("Cancel", 0, KeyPress (KeyPress::escapeKey));
-    ui::present (w, ModalCallbackFunction::create ([this, w, wav, mp3, stems, midi, loud, tail, pass] (int r)
+    kf::ui::Question w ("Export Several at Once", "Into one folder, named after the song. The loop range when it's on, otherwise the whole song.");
+    w.addTick ("The Mix as WAV", true, 300);
+    w.addTick ("The Mix as MP3 (320 kb/s)", true, 300);
+    w.addTick ("Every Track as WAV", false, 300);
+    w.addTick ("The MIDI", false, 300);
+    w.addTick ("The Mix at -14 LUFS (for streaming)", false, 300);
+    auto* kept = settings();
+    exportTick (w, "Record the Tail", kept->getBoolValue ("exportTail", true));
+    exportTick (w, "Export the Second Pass", kept->getBoolValue ("exportSecondPass", false));
+    w.addButton (ui::u8 ("Choose the Folder\xe2\x80\xa6"), 1, kf::ui::Question::Key::returnKey);
+    w.addButton ("Cancel", 0, kf::ui::Question::Key::escapeKey);
+    uikf::ask (w, [this] (int r, const kf::ui::Question& asked)
     {
         Controller::Batch b;
-        b.ringOut = tail->getToggleState();
-        b.secondPass = pass->getToggleState();
+        b.ringOut = asked.ticked ("Record the Tail");
+        b.secondPass = asked.ticked ("Export the Second Pass");
         if (r == 1)
-            if (auto* st = settingsStore().getUserSettings()) { st->setValue ("exportTail", b.ringOut); st->setValue ("exportSecondPass", b.secondPass); }
-        b.mixWav = wav->getToggleState();
-        b.mixMp3 = mp3->getToggleState();
-        b.stems = stems->getToggleState();
-        b.midi = midi->getToggleState();
-        b.loudness = loud->getToggleState() ? -14.0 : 0.0;
-        for (int i = w->getNumCustomComponents(); --i >= 0;) delete w->getCustomComponent (i);
+            if (auto* st = settings()) { st->setValue ("exportTail", b.ringOut); st->setValue ("exportSecondPass", b.secondPass); }
+        b.mixWav = asked.ticked ("The Mix as WAV");
+        b.mixMp3 = asked.ticked ("The Mix as MP3 (320 kb/s)");
+        b.stems = asked.ticked ("Every Track as WAV");
+        b.midi = asked.ticked ("The MIDI");
+        b.loudness = asked.ticked ("The Mix at -14 LUFS (for streaming)") ? -14.0 : 0.0;
         if (r != 1) return;
-        chooser = std::make_unique<FileChooser> ("Choose where the exports go", c.projectFolder());
-        chooser->launchAsync (FileBrowserComponent::openMode | FileBrowserComponent::canSelectDirectories, [this, b] (const FileChooser& fc)
+        chooser.open ({ kf::ui::FilePanel::Kind::folder, "Choose where the exports go", own (c.projectFolder()) }, [this, b] (const kf::ui::FilePanel::Chosen& fc)
         {
             if (! fc.getResult().isDirectory()) return;
-            const String song = c.file.existsAsFile() ? c.file.getFileNameWithoutExtension() : String ("Mix");
-            c.say ("Exporting" + String (ui::u8 ("\xe2\x80\xa6")));
-            c.exportBatch (fc.getResult().getChildFile (song + " " + Time::getCurrentTime().formatted ("%Y-%m-%d %H.%M")), b);
+            const kf::String song = c.file.existsAsFile() ? c.file.getFileNameWithoutExtension() : kf::String ("Mix");
+            c.say ("Exporting" + ui::u8 ("\xe2\x80\xa6"));
+            c.exportBatch (fc.getResult().getChildFile (toJuce (song) + " " + toJuce (kf::Time::now().formatted ("%Y-%m-%d %H.%M"))), b);
         });
-    }), true);
+    });
 }
 
 // File > Export... (0181) and File > Import... (0189): every export, and every import,
@@ -799,7 +832,8 @@ void MainComponent::exportBatch()
 // and starts that one, which asks what it asked before.
 namespace
 {
-struct Choices : Component
+// Kalibre's own view (kf::ui, 0197, layer 2), its buttons and tick Kalibre's own (layer 4).
+struct Choices : kf::ui::View
 {
     struct Group { const char* heading; std::vector<std::pair<const char*, int>> choices; };
     // A tick beside one of the buttons (the last of its group, so the row's other half is free).
@@ -812,18 +846,19 @@ struct Choices : Component
         for (auto& grp : groups)
             for (auto& [name, code] : grp.choices)
             {
-                auto* b = buttons.add (new TextButton (ui::u8 (name)));
+                auto* b = buttons.add (new kf::ui::Button (kf::String (name)));
                 b->onClick = [choose, code = code] { choose (code); };
                 b->setEnabled (dimmed.count (code) == 0);
-                addAndMakeVisible (b);
+                add (*b);
             }
         if (tickSpec.beside != 0)
         {
-            tick.setButtonText (tickSpec.name);
-            tick.setToggleState (tickSpec.on, dontSendNotification);
-            tick.setTooltip (tickSpec.tip);
+            tick.setButtonText (ui::u8 (tickSpec.name));
+            tick.setToggleState (tickSpec.on, false);
+            tick.setTooltip (ui::u8 (tickSpec.tip));
             tick.onClick = [this] { if (tickSpec.changed) tickSpec.changed (tick.getToggleState()); };
-            addAndMakeVisible (tick);
+            tick.setVisible (true);
+            add (tick);
         }
         int h = 0;
         for (auto& grp : groups) h += headingHeight + (int) ((grp.choices.size() + 1) / 2) * (rowHeight + gap);
@@ -844,18 +879,19 @@ struct Choices : Component
                 buttons[i]->setBounds (col * (columnWidth + gap), y, columnWidth, rowHeight);
                 if (col == 1 || k + 1 == grp.choices.size()) y += rowHeight + gap;
                 if (tickSpec.beside != 0 && grp.choices[k].second == tickSpec.beside)   // the tick sits beside its button
-                    tick.setBounds (columnWidth + gap, buttons[i]->getY(), columnWidth, rowHeight);
+                    tick.setBounds (columnWidth + gap, (int) buttons[i]->bounds().y, columnWidth, rowHeight);
             }
         }
     }
 
-    void paint (Graphics& g) override
+    void paint (kf::draw::Canvas& canvas) override
     {
-        g.setFont (FontOptions (theme::smallPoints, Font::bold));
+        Pen g (canvas);
+        g.setFont (kf::draw::ofHeight (theme::smallPoints, { 0, true }));   // JUCE's FontOptions (11, bold): 11 high, not 11 points
         for (auto& [name, y] : headings)
         {
             g.setColour (theme::textOnRaised);   // 7.8:1 on a raised panel
-            g.drawText (name, 0, y + 4, getWidth(), headingHeight - 6, Justification::bottomLeft);
+            g.drawText (name, 0, y + 4, getWidth(), headingHeight - 6, kf::draw::bottomLeft);
             g.setColour (theme::rule);
             g.fillRect (0, y + headingHeight - 2, getWidth(), 1);
         }
@@ -863,15 +899,15 @@ struct Choices : Component
 
     std::vector<Group> groups;
     Tick tickSpec;
-    OwnedArray<TextButton> buttons;
-    ToggleButton tick;
+    OwnedArray<kf::ui::Button> buttons;
+    theme::TickBox tick;
     std::vector<std::pair<const char*, int>> headings;
 };
 }
 
-void MainComponent::exportChoices()
+void MainView::exportChoices()
 {
-    auto* w = new AlertWindow ("Export", "Choose what to export: each asks where it goes.", MessageBoxIconType::NoIcon);
+    kf::ui::Question w ("Export", "Choose what to export: each asks where it goes.");
     std::vector<Choices::Group> groups {
         { "The Mix",            { { "The Mix\xe2\x80\xa6", 1 }, { "For Streaming (-14 LUFS)\xe2\x80\xa6", 2 },
                                   { "For Apple Music (-16 LUFS)\xe2\x80\xa6", 3 }, { "For Broadcast (-23 LUFS)\xe2\x80\xa6", 4 } } },
@@ -881,11 +917,10 @@ void MainComponent::exportChoices()
     Choices::Tick clean { 7, "Clean Up MusicXML's Timing",
                           "Clean Up MusicXML's Timing: written beat by beat, straight or triplets as played nearer, with the CC1 line's dynamics. Off: as played, squared to 1/32s.",
                           c.cleanMusicXml, [this] (bool on) { c.cleanMusicXml = on; c.storeEditingChoices(); } };
-    w->addCustomComponent (new Choices (std::move (groups), [w] (int code) { w->exitModalState (code); }, std::move (clean)));
-    w->addButton ("Cancel", 0, KeyPress (KeyPress::escapeKey));
-    ui::present (w, ModalCallbackFunction::create ([this, w] (int r)
+    w.addView (std::make_shared<Choices> (std::move (groups), w.closer(), std::move (clean)));
+    w.addButton ("Cancel", 0, kf::ui::Question::Key::escapeKey);
+    uikf::ask (w, [this] (int r, const kf::ui::Question&)
     {
-        for (int i = w->getNumCustomComponents(); --i >= 0;) delete w->getCustomComponent (i);
         switch (r)
         {
             case 1:  exportAudio (false); break;
@@ -901,12 +936,12 @@ void MainComponent::exportChoices()
             case 11: orchestra::exportQueue (c, chooser); break;   // 0165
             default: break;
         }
-    }), true);
+    });
 }
 
-void MainComponent::importChoices()
+void MainView::importChoices()
 {
-    auto* w = new AlertWindow ("Import", "Choose what to bring in: each asks for its files.", MessageBoxIconType::NoIcon);
+    kf::ui::Question w ("Import", "Choose what to bring in: each asks for its files.");
     std::vector<Choices::Group> groups {
         { "Audio and Notes",      { { "Audio or MIDI\xe2\x80\xa6", 1 }, { "MusicXML\xe2\x80\xa6", 2 } } },
         { "From Other Programs",  { { "A DAWproject as a New Song\xe2\x80\xa6", 3 }, { "Final Cut XML\xe2\x80\xa6", 4 },
@@ -916,11 +951,10 @@ void MainComponent::importChoices()
                         "DAWproject Tracks: their plug-ins not loaded, so a big template takes no memory or processor time; their settings kept. "
                         "Choose tracks and Track > Activate Plug-ins to hear them.",
                         c.importTurnedOff, [this] (bool on) { c.importTurnedOff = on; c.storeEditingChoices(); } };
-    w->addCustomComponent (new Choices (std::move (groups), [w] (int code) { w->exitModalState (code); }, std::move (off)));
-    w->addButton ("Cancel", 0, KeyPress (KeyPress::escapeKey));
-    ui::present (w, ModalCallbackFunction::create ([this, w] (int r)
+    w.addView (std::make_shared<Choices> (std::move (groups), w.closer(), std::move (off)));
+    w.addButton ("Cancel", 0, kf::ui::Question::Key::escapeKey);
+    uikf::ask (w, [this] (int r, const kf::ui::Question&)
     {
-        for (int i = w->getNumCustomComponents(); --i >= 0;) delete w->getCustomComponent (i);
         switch (r)
         {
             case 1: importFiles(); break;
@@ -931,127 +965,115 @@ void MainComponent::importChoices()
             case 6: importVideo(); break;
             default: break;
         }
-    }), true);
+    });
 }
 
-void MainComponent::importMusicXml()
+void MainView::importMusicXml()
 {
-    chooser = std::make_unique<FileChooser> ("Import a score: each part becomes a track", File::getSpecialLocation (File::userDocumentsDirectory), "*.musicxml;*.xml;*.mxl");
-    chooser->launchAsync (FileBrowserComponent::openMode | FileBrowserComponent::canSelectFiles, [this] (const FileChooser& fc)
+    chooser.open ({ kf::ui::FilePanel::Kind::open, "Import a score: each part becomes a track", own (kf::File::getSpecialLocation (kf::File::userDocumentsDirectory)), "*.musicxml;*.xml;*.mxl" }, [this] (const kf::ui::FilePanel::Chosen& fc)
     {
         if (fc.getResult().existsAsFile()) c.importMusicXml (fc.getResult());
     });
 }
 
-void MainComponent::openDawProject()
+void MainView::openDawProject()
 {
-    chooser = std::make_unique<FileChooser> ("Open a song from Bitwig, Studio One, Cubase or another program, as a new song",
-                                             File::getSpecialLocation (File::userDocumentsDirectory), "*.dawproject");
-    chooser->launchAsync (FileBrowserComponent::openMode | FileBrowserComponent::canSelectFiles, [this] (const FileChooser& fc)
+    chooser.open ({ kf::ui::FilePanel::Kind::open, "Open a song from Bitwig, Studio One, Cubase or another program, as a new song", own (kf::File::getSpecialLocation (kf::File::userDocumentsDirectory)), "*.dawproject" }, [this] (const kf::ui::FilePanel::Chosen& fc)
     {
         if (fc.getResult().existsAsFile()) checkSaved ([this, f = fc.getResult()] { c.importDawProject (f); });
     });
 }
 
 // Several at once, turned off or on as the Import window's tick says (0188, 0189).
-void MainComponent::importDawProjectTracks()
+void MainView::importDawProjectTracks()
 {
     const bool off = c.importTurnedOff;
-    chooser = std::make_unique<FileChooser> (off ? "Choose one or more DAWprojects: their tracks are added to this song, turned off"
-                                                 : "Choose one or more DAWprojects: their tracks are added to this song",
-                                             File::getSpecialLocation (File::userDocumentsDirectory), "*.dawproject");
-    chooser->launchAsync (FileBrowserComponent::openMode | FileBrowserComponent::canSelectFiles | FileBrowserComponent::canSelectMultipleItems,
-                          [this, off] (const FileChooser& fc)
+    chooser.open ({ kf::ui::FilePanel::Kind::open, kf::String (off ? "Choose one or more DAWprojects: their tracks are added to this song, turned off"
+                                                        : "Choose one or more DAWprojects: their tracks are added to this song"), own (kf::File::getSpecialLocation (kf::File::userDocumentsDirectory)), "*.dawproject", true },
+                          [this, off] (const kf::ui::FilePanel::Chosen& fc)
     {
-        Array<File> files;
-        for (auto& f : fc.getResults()) if (f.existsAsFile()) files.add (f);
-        if (! files.isEmpty()) c.importDawProjectTracks (files, off);
+        std::vector<kf::File> files;
+        for (auto& f : fc.getResults()) if (f.existsAsFile()) files.push_back (f);
+        if (! files.empty()) c.importDawProjectTracks (files, off);
     });
 }
 
-void MainComponent::importFinalCut()
+void MainView::importFinalCut()
 {
-    chooser = std::make_unique<FileChooser> ("Import a Final Cut XML", File::getSpecialLocation (File::userHomeDirectory), "*.xml;*.fcpxml");
-    chooser->launchAsync (FileBrowserComponent::openMode | FileBrowserComponent::canSelectFiles, [this] (const FileChooser& fc)
+    chooser.open ({ kf::ui::FilePanel::Kind::open, "Import a Final Cut XML", own (kf::File::getSpecialLocation (kf::File::userHomeDirectory)), "*.xml;*.fcpxml" }, [this] (const kf::ui::FilePanel::Chosen& fc)
     {
         if (fc.getResult().existsAsFile()) c.importXml (fc.getResult());
     });
 }
 
-void MainComponent::importVideo()
+void MainView::importVideo()
 {
-    chooser = std::make_unique<FileChooser> ("Import a video", File::getSpecialLocation (File::userMoviesDirectory), "*.mov;*.mp4;*.m4v");
-    chooser->launchAsync (FileBrowserComponent::openMode | FileBrowserComponent::canSelectFiles, [this] (const FileChooser& fc)
+    chooser.open ({ kf::ui::FilePanel::Kind::open, "Import a video", own (kf::File::getSpecialLocation (kf::File::userMoviesDirectory)), "*.mov;*.mp4;*.m4v" }, [this] (const kf::ui::FilePanel::Chosen& fc)
     {
         if (fc.getResult().existsAsFile()) c.importVideo (fc.getResult(), c.cursor);
     });
 }
 
-void MainComponent::exportMusicXml()
+void MainView::exportMusicXml()
 {
-    chooser = std::make_unique<FileChooser> ("Export the notes as MusicXML, for Dorico, MuseScore, Sibelius or Finale",
-                                             c.projectFolder().getChildFile ((c.file.existsAsFile() ? c.file.getFileNameWithoutExtension() : String ("Song")) + ".musicxml"), "*.musicxml");
-    chooser->launchAsync (FileBrowserComponent::saveMode | FileBrowserComponent::warnAboutOverwriting, [this] (const FileChooser& fc)
+    chooser.open ({ kf::ui::FilePanel::Kind::save, "Export the notes as MusicXML, for Dorico, MuseScore, Sibelius or Finale", own (c.projectFolder().getChildFile ((c.file.existsAsFile() ? c.file.getFileNameWithoutExtension() : kf::String ("Song")) + ".musicxml")), "*.musicxml" }, [this] (const kf::ui::FilePanel::Chosen& fc)
     {
-        if (fc.getResult() != File()) c.exportMusicXml (fc.getResult().withFileExtension (".musicxml"));
+        if (fc.getResult() != kf::File()) c.exportMusicXml (fc.getResult().withFileExtension (".musicxml"));
     });
 }
 
-void MainComponent::exportDawProject()
+void MainView::exportDawProject()
 {
-    chooser = std::make_unique<FileChooser> ("Export the song as a DAWproject, for Bitwig, Studio One, Cubase and others",
-                                             c.projectFolder().getChildFile ((c.file.existsAsFile() ? c.file.getFileNameWithoutExtension() : String ("Song")) + ".dawproject"), "*.dawproject");
-    chooser->launchAsync (FileBrowserComponent::saveMode | FileBrowserComponent::warnAboutOverwriting, [this] (const FileChooser& fc)
+    chooser.open ({ kf::ui::FilePanel::Kind::save, "Export the song as a DAWproject, for Bitwig, Studio One, Cubase and others", own (c.projectFolder().getChildFile ((c.file.existsAsFile() ? c.file.getFileNameWithoutExtension() : kf::String ("Song")) + ".dawproject")), "*.dawproject" }, [this] (const kf::ui::FilePanel::Chosen& fc)
     {
-        if (fc.getResult() != File()) c.exportDawProject (fc.getResult().withFileExtension (".dawproject"));
+        if (fc.getResult() != kf::File()) c.exportDawProject (fc.getResult().withFileExtension (".dawproject"));
     });
 }
 
-void MainComponent::exportFinalCut()
+void MainView::exportFinalCut()
 {
-    chooser = std::make_unique<FileChooser> ("Export the audio clips as Final Cut XML", c.projectFolder().getChildFile ("Song.xml"), "*.xml");
-    chooser->launchAsync (FileBrowserComponent::saveMode | FileBrowserComponent::warnAboutOverwriting, [this] (const FileChooser& fc)
+    chooser.open ({ kf::ui::FilePanel::Kind::save, "Export the audio clips as Final Cut XML", own (c.projectFolder().getChildFile ("Song.xml")), "*.xml" }, [this] (const kf::ui::FilePanel::Chosen& fc)
     {
-        if (fc.getResult() != File()) c.exportXml (fc.getResult().withFileExtension (".xml"));
+        if (fc.getResult() != kf::File()) c.exportXml (fc.getResult().withFileExtension (".xml"));
     });
 }
 
 // The song's details, written into every export (decision 0041).
-void MainComponent::songDetails()
+void MainView::songDetails()
 {
     const auto& m = c.project.metadata;
-    auto* w = new AlertWindow ("Song Details", "Written into exported WAV and MP3 files.", MessageBoxIconType::NoIcon);
-    w->addTextEditor ("title", String (m.title), "Title");
-    w->addTextEditor ("artist", String (m.artist), "Artist");
-    w->addTextEditor ("album", String (m.album), "Album");
-    w->addTextEditor ("year", m.year > 0 ? String (m.year) : String(), "Year");
-    w->addTextEditor ("track", m.trackNumber > 0 ? String (m.trackNumber) : String(), "Track Number");
-    w->addTextEditor ("genre", String (m.genre), "Genre");
-    w->addTextEditor ("isrc", String (m.isrc), "ISRC");
-    w->addTextEditor ("comment", String (m.comment), "Comment");
-    w->addButton ("Keep", 1, KeyPress (KeyPress::returnKey));
-    w->addButton ("Cancel", 0, KeyPress (KeyPress::escapeKey));
-    ui::present (w, ModalCallbackFunction::create ([this, w] (int r)
+    kf::ui::Question w ("Song Details", "Written into exported WAV and MP3 files.");
+    w.addText ("title", own (kf::String (m.title)), "Title");
+    w.addText ("artist", own (kf::String (m.artist)), "Artist");
+    w.addText ("album", own (kf::String (m.album)), "Album");
+    w.addText ("year", own (m.year > 0 ? kf::String (m.year) : kf::String()), "Year");
+    w.addText ("track", own (m.trackNumber > 0 ? kf::String (m.trackNumber) : kf::String()), "Track Number");
+    w.addText ("genre", own (kf::String (m.genre)), "Genre");
+    w.addText ("isrc", own (kf::String (m.isrc)), "ISRC");
+    w.addText ("comment", own (kf::String (m.comment)), "Comment");
+    w.addButton ("Keep", 1, kf::ui::Question::Key::returnKey);
+    w.addButton ("Cancel", 0, kf::ui::Question::Key::escapeKey);
+    uikf::ask (w, [this] (int r, const kf::ui::Question& asked)
     {
         if (r != 1) return;
         Metadata m;
-        m.title = w->getTextEditorContents ("title").trim().toStdString();
-        m.artist = w->getTextEditorContents ("artist").trim().toStdString();
-        m.album = w->getTextEditorContents ("album").trim().toStdString();
-        m.year = w->getTextEditorContents ("year").getIntValue();
-        m.trackNumber = w->getTextEditorContents ("track").getIntValue();
-        m.genre = w->getTextEditorContents ("genre").trim().toStdString();
-        m.isrc = w->getTextEditorContents ("isrc").trim().toStdString();
-        m.comment = w->getTextEditorContents ("comment").trim().toStdString();
+        m.title = asked.text ("title").trim().toStdString();
+        m.artist = asked.text ("artist").trim().toStdString();
+        m.album = asked.text ("album").trim().toStdString();
+        m.year = asked.text ("year").getIntValue();
+        m.trackNumber = asked.text ("track").getIntValue();
+        m.genre = asked.text ("genre").trim().toStdString();
+        m.isrc = asked.text ("isrc").trim().toStdString();
+        m.comment = asked.text ("comment").trim().toStdString();
         c.apply ("Song Details", [m] (Project& p) { p.metadata = m; });
-    }), true);
+    });
 }
 
-void MainComponent::showShortcuts()
+void MainView::showShortcuts()
 {
     c.say ("Space play/stop " + ui::u8 ("\xc2\xb7") + " R record " + ui::u8 ("\xc2\xb7") + " L loop " + ui::u8 ("\xc2\xb7")
            + " " + ui::words().returnKey + " to start " + ui::u8 ("\xc2\xb7") + " Q quantise " + ui::u8 ("\xc2\xb7") + " D/E/X devices, editor, mixer "
-           + ui::u8 ("\xc2\xb7") + " F fit " + ui::u8 ("\xc2\xb7") + " M/S mute, solo " + ui::u8 ("\xc2\xb7") + " " + (! platform::macOs ? String ("Ctrl+Shift+R") : String ("Shift-Command-R")) + " capture MIDI");
+           + ui::u8 ("\xc2\xb7") + " F fit " + ui::u8 ("\xc2\xb7") + " M/S mute, solo " + ui::u8 ("\xc2\xb7") + " " + (! platform::macOs ? kf::String ("Ctrl+Shift+R") : kf::String ("Shift-Command-R")) + " capture MIDI");
 }
 
 } // namespace kal

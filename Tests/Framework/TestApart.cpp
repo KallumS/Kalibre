@@ -212,12 +212,22 @@ TEST ("apart: a helper that hangs holds each call no longer than its deadline")
     CHECK (caller.waitForHelper (10'000'000) == Caller::Result::Answered);
     for (int i = 0; i < 3; ++i) CHECK (caller.call (2'000'000) == Caller::Result::Answered);
     std::vector<double> late;
-    for (int i = 0; i < 20; ++i)
+    int notLate = 0;
+    // Called from a thread standing in for the audio thread, which makes these
+    // calls in Kalibre: real-time, as it is (refused on Linux without the right).
+    // On an ordinary thread a busy CI Mac woke the caller 3 ms late (6 ms median).
+    std::thread audio ([&]
     {
-        const auto t = nowMicros();
-        CHECK (caller.call (3000) == Caller::Result::Late);   // a 3 ms deadline, as a block's would be
-        late.push_back ((double) (nowMicros() - t));
-    }
+        makeRealtime (1333);
+        for (int i = 0; i < 20; ++i)
+        {
+            const auto t = nowMicros();
+            if (caller.call (3000) != Caller::Result::Late) ++notLate;   // a 3 ms deadline, as a block's would be
+            late.push_back ((double) (nowMicros() - t));
+        }
+    });
+    audio.join();
+    CHECK_EQ (notLate, 0);
     // Over by no more than a shared machine's scheduling (the deadline itself is 3 ms).
     CHECK (percentile (late, 0.5) < 3000 + 2000);
     std::printf ("  a call to a hung helper returned after %.2f ms (median), %.2f ms (slowest)\n",

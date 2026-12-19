@@ -1,18 +1,23 @@
 // The window's and the engine's tests: JUCE is up, no audio device is needed.
 #include "Check.h"
+#include "BuiltFor.h"   // KF_MAC, KF_WINDOWS, KF_LINUX (0199 layer 7)
 
 #include <juce_gui_basics/juce_gui_basics.h>
 
 #include "PluginManager.h"
 #include "Folders.h"
+#include "MessageLoop.h"
 #include "PluginApart.h"
+#include "AuHost.h"
 #include "CrashReports.h"
 #include "CrashContext.h"
+#include "UiJuce.h"
 
 #include <cstring>
 
 void installTestFormats();   // TestPlugins.cpp
-#if JUCE_WINDOWS
+void forgetTestPlugins();    // TestPlugins.cpp: the fake plug-ins a test left
+#if KF_WINDOWS
 void installTestCrashPrinter();   // TestCrashWin.cpp: how and where, if the tests end early (0129)
 void testsFinished();
 void testStarting (const char*);
@@ -35,7 +40,15 @@ int main (int argc, char** argv)
         return kal::PluginManager::runWorker (argc, argv);
     // The plug-ins-apart tests' helpers are this program again (decision 0192).
     if (argc > 1 && std::strcmp (argv[1], kal::PluginApart::helperFlag) == 0)
+    {
+       #ifdef KALIBRE_TEST_AU
+        // The test AU, known in its helpers as in the tests (an installed one is known to every program).
+        kf::plugins::Description d;
+        kf::String error;
+        kal::au::registerFile (kf::File (KALIBRE_TEST_AU), d, error);
+       #endif
         return kal::PluginApart::runHelper (argc, argv);
+    }
     // The crash reports' test runs this program again to crash it (on Windows, which can't fork: 0129).
     if (argc > 2 && std::strcmp (argv[1], "--kalibre-crash") == 0)
     {
@@ -45,25 +58,31 @@ int main (int argc, char** argv)
         *nothing = 1;   // a bad memory access
         return 0;
     }
-   #if JUCE_WINDOWS
+   #if KF_WINDOWS
     installTestCrashPrinter();
    #endif
     juce::ScopedJuceInitialiser_GUI gui;
+    kal::useJuceMessageLoop();   // kf's messages and timers (0194, layer 4)
+    // The Mac's own menus are held open, not put on the screen: an NSMenu holds the
+    // program until a person answers it, and no one answers here (0199 layer 2).
+    kal::uikf::holdMenusForTests (true);
+    kal::uikf::holdFilePanelsForTests (true);   // the same for the Mac's own Open and Save panels
     int ran = 0;
     for (const auto& t : check::all())
     {
         if (argc > 1 && std::strstr (t.name, argv[1]) == nullptr) continue;
         check::current() = t.name;
-       #if JUCE_WINDOWS
+       #if KF_WINDOWS
         testStarting (t.name);   // a watchdog: a test that hangs says where (0129)
        #endif
         // Each test named as it starts, so a crash in CI's log says where it was.
         std::printf ("- %s\n", t.name);
         std::fflush (stdout);
+        forgetTestPlugins();
         t.fn();
         ++ran;
     }
-   #if JUCE_WINDOWS
+   #if KF_WINDOWS
     testsFinished();
    #endif
     if (kf::folders::movedTo() == scratch) scratch.deleteRecursively();

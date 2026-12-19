@@ -1,6 +1,8 @@
 // The toolbox (decision 0092): Control-right-click opens it over the arrangement
 // and the piano roll; each tool, driven with the mouse, is one undo step.
 #include "Check.h"
+#include "JuceLook.h"
+#include "UiJuce.h"
 #include "Arrange.h"
 #include "Controller.h"
 #include "Edit.h"
@@ -8,6 +10,9 @@
 #include "PianoRoll.h"
 #include "PluginManager.h"
 #include "ToolPicker.h"
+#include "MainWindow.h"
+#include "SettingsWindow.h"
+#include "Window.h"
 
 using namespace kal;
 using namespace juce;
@@ -43,9 +48,7 @@ void drag (Component& comp, Point<int> from, Point<int> to, ModifierKeys mods = 
 
 ToolBox* openToolBox()
 {
-    for (int i = 0; i < Desktop::getInstance().getNumComponents(); ++i)
-        if (auto* b = dynamic_cast<ToolBox*> (Desktop::getInstance().getComponent (i))) return b;
-    return nullptr;
+    return ToolBox::open();   // in Kalibre's own window or JUCE's (0197 layer 7)
 }
 
 struct Song
@@ -65,24 +68,24 @@ struct Song
 
 struct ArrangeView
 {
-    Arrange view;
+    uikf::Carried<Arrange> view;
     explicit ArrangeView (Controller& c) : view (c)
     {
         view.setSize (1400, 600);
-        view.timeline.startTick = 0;
-        view.timeline.pixelsPerTick = 100.0 / PPQ;   // a beat is 100 points
+        view->timeline.startTick = 0;
+        view->timeline.pixelsPerTick = 100.0 / PPQ;   // a beat is 100 points
         c.refresh();
         MessageManager::getInstance()->runDispatchLoopUntil (20);
     }
     // The middle of a track's lane (the tracks are 64 points tall, first to last).
     Point<int> at (Tick t, int track) const
     {
-        return { view.headerWidth() + roundToInt (view.timeline.x (t)), view.rulerHeight() + track * theme::px (64) + theme::px (32) };
+        return { view->headerWidth() + roundToInt (view->timeline.x (t)), view->rulerHeight() + track * theme::px (64) + theme::px (32) };
     }
     // A clip's name bar, where dragging moves it (0141); the upper and lower halves of a lane.
-    Point<int> bar (Tick t, int track) const { return at (t, track).withY (view.rulerHeight() + track * theme::px (64) + theme::px (9)); }
-    Point<int> upper (Tick t, int track) const { return at (t, track).withY (view.rulerHeight() + track * theme::px (64) + theme::px (14)); }
-    Point<int> lower (Tick t, int track) const { return at (t, track).withY (view.rulerHeight() + track * theme::px (64) + theme::px (50)); }
+    Point<int> bar (Tick t, int track) const { return at (t, track).withY (view->rulerHeight() + track * theme::px (64) + theme::px (9)); }
+    Point<int> upper (Tick t, int track) const { return at (t, track).withY (view->rulerHeight() + track * theme::px (64) + theme::px (14)); }
+    Point<int> lower (Tick t, int track) const { return at (t, track).withY (view->rulerHeight() + track * theme::px (64) + theme::px (50)); }
 };
 } // namespace
 
@@ -102,12 +105,41 @@ TEST ("tools: Control-right-click opens the toolbox over the arrangement; a clic
     // Clicking Split picks it, and the toolbox goes.
     const int split = (int) (std::find (box->shown.begin(), box->shown.end(), Tool::Split) - box->shown.begin());
     const auto p = box->cellBounds (split).getCentre();
-    box->mouseUp (event (*box, p, left, p, false));
+    kf::ui::Mouse click;
+    click.position = click.downPosition = { (float) p.x, (float) p.y };
+    click.mods = kf::ui::Modifiers (kf::ui::Modifiers::leftButton);
+    box->mouseUp (click);
     MessageManager::getInstance()->runDispatchLoopUntil (50);
     CHECK (s.c.arrangeTool.tool == Tool::Split);
+    // JUCE lets a modal window go a moment after it's dismissed: waited for (the toolbox flake, 13 December).
+    for (int ms = 0; openToolBox() != nullptr && ms < 2000; ms += 10) MessageManager::getInstance()->runDispatchLoopUntil (10);
     CHECK (openToolBox() == nullptr);
     CHECK (s.c.message.contains ("Split"));
     // The piano roll keeps its own tool.
+    CHECK (s.c.rollTool.tool == Tool::Select);
+}
+
+TEST ("tools (0197, layer 2): the toolbox is Kalibre's own view: the piano roll's tools, the one under the pointer lit, Esc closes it")
+{
+    Song s;
+    ToolBox::show (s.c, tools::Area::Roll, { 300, 300 });
+    auto* box = openToolBox();
+    CHECK (box != nullptr);
+    if (! box) return;
+    CHECK_EQ (box->title(), kf::String ("Tools"));
+    CHECK (std::find (box->shown.begin(), box->shown.end(), Tool::Drumstick) != box->shown.end());   // the roll's
+    // The pointer over the second tool lights it.
+    kf::ui::Mouse over;
+    const auto p = box->cellBounds (1).getCentre();
+    over.position = { (float) p.x, (float) p.y };
+    box->mouseMove (over);
+    CHECK_EQ (box->hovered, 1);
+    box->mouseExit (over);
+    CHECK_EQ (box->hovered, -1);
+    // Esc: gone, the tool unchanged.
+    CHECK (box->keyPressed (kf::ui::Key (kf::ui::Key::escape)));
+    for (int ms = 0; openToolBox() != nullptr && ms < 2000; ms += 10) MessageManager::getInstance()->runDispatchLoopUntil (10);
+    CHECK (openToolBox() == nullptr);
     CHECK (s.c.rollTool.tool == Tool::Select);
 }
 
@@ -134,7 +166,7 @@ TEST ("fx tracks: added from the menu, a clip by double-clicking its lane, its f
     CHECK (c.zoneTab == ZoneTab::Devices);
     // Its fade in dragged from its top left corner, a beat (half a second) in, one undo step.
     const auto steps = c.history.size();
-    const int top = a.view.rulerHeight() + 2 * theme::px (64) + 2 + 16 + 4;
+    const int top = a.view->rulerHeight() + 2 * theme::px (64) + 2 + 16 + 4;
     drag (a.view, { a.at (PPQ * 4, 2).x, top }, { a.at (PPQ * 5, 2).x, top });
     CHECK (std::abs (c.project.track (fx)->clips().front().audio.fadeIn - 0.5) < 0.02);
     CHECK_EQ (c.history.size(), steps + 1);
@@ -239,16 +271,16 @@ TEST ("tools: Time Warp moves a beat to where it's let go; Zoom and Hand only ch
     CHECK (std::abs (c.project.tempo.bpmAt (PPQ * 8) - 120.0) < 1e-6);
 
     c.chooseTool (tools::Area::Arrange, Tool::Zoom);
-    const double before = a.view.timeline.pixelsPerTick;
+    const double before = a.view->timeline.pixelsPerTick;
     click (a.view, a.at (PPQ * 4, 0));
-    CHECK (std::abs (a.view.timeline.pixelsPerTick - before * 2) < 1e-9);
+    CHECK (std::abs (a.view->timeline.pixelsPerTick - before * 2) < 1e-9);
     click (a.view, a.at (PPQ * 4, 0), ModifierKeys (ModifierKeys::leftButtonModifier | ModifierKeys::altModifier));
-    CHECK (std::abs (a.view.timeline.pixelsPerTick - before) < 1e-9);
+    CHECK (std::abs (a.view->timeline.pixelsPerTick - before) < 1e-9);
 
     c.chooseTool (tools::Area::Arrange, Tool::Hand);
-    a.view.timeline.startTick = PPQ * 8;
+    a.view->timeline.startTick = PPQ * 8;
     drag (a.view, a.at (PPQ * 10, 0), a.at (PPQ * 10, 0) + Point<int> (100, 0));
-    CHECK (std::abs (a.view.timeline.startTick - PPQ * 7) < 2);
+    CHECK (std::abs (a.view->timeline.startTick - PPQ * 7) < 2);
     CHECK_EQ (c.history.size(), steps + 1);
 }
 
@@ -261,15 +293,15 @@ TEST ("tools: in the piano roll, Draw, Erase, Mute, Split, Drumstick and Line; S
     c.grid = PPQ / 2;
     c.refresh();
     c.selectClip (clip);
-    PianoRoll roll (c);
+    uikf::Carried<PianoRoll> roll (c);
     roll.setSize (1200, 700);
-    roll.timeline.startTick = 0;
-    roll.timeline.pixelsPerTick = 100.0 / PPQ;
-    roll.rowHeight = 12;
-    roll.scrollPitch = 72;
+    roll->timeline.startTick = 0;
+    roll->timeline.pixelsPerTick = 100.0 / PPQ;
+    roll->rowHeight = 12;
+    roll->scrollPitch = 72;
     auto at = [&] (Tick t, int pitch)
     {
-        return Point<int> (theme::px (56) + roundToInt (roll.timeline.x (t)), theme::px (20) + roundToInt ((72.0f - (float) pitch) * 12.0f) + 6);
+        return Point<int> (theme::px (56) + roundToInt (roll->timeline.x (t)), theme::px (20) + roundToInt ((72.0f - (float) pitch) * 12.0f) + 6);
     };
     auto notes = [&] { return c.project.clip (clip)->midi.notes; };
 
@@ -328,15 +360,15 @@ TEST ("tools: the Run tool draws a run along the scale; its ends and its line dr
     c.project.scale = {};   // C major
     c.refresh();
     c.selectClip (clip);
-    PianoRoll roll (c);
+    uikf::Carried<PianoRoll> roll (c);
     roll.setSize (1400, 700);
-    roll.timeline.startTick = 0;
-    roll.timeline.pixelsPerTick = 100.0 / PPQ;
-    roll.rowHeight = 12;
-    roll.scrollPitch = 84;
+    roll->timeline.startTick = 0;
+    roll->timeline.pixelsPerTick = 100.0 / PPQ;
+    roll->rowHeight = 12;
+    roll->scrollPitch = 84;
     auto at = [&] (Tick t, int pitch)
     {
-        return Point<int> (theme::px (56) + roundToInt (roll.timeline.x (t)), theme::px (20) + roundToInt ((84.0f - (float) pitch) * 12.0f) + 6);
+        return Point<int> (theme::px (56) + roundToInt (roll->timeline.x (t)), theme::px (20) + roundToInt ((84.0f - (float) pitch) * 12.0f) + 6);
     };
     auto runs = [&] () -> const std::vector<Run>& { return c.project.clip (clip)->midi.runs; };
     auto notes = [&] () -> const std::vector<Note>& { return c.project.clip (clip)->midi.notes; };
@@ -420,26 +452,26 @@ TEST ("tools: the Run tool draws a run along the scale; its ends and its line dr
 
 TEST ("tools: the number keys choose tools in Cubase's order, in each area that has the tool")
 {
-    theme::LookAndFeel look;
+    theme::JuceLook look;
     LookAndFeel::setDefaultLookAndFeel (&look);
     {
         Song s;
         MainComponent w (s.c);
         s.c.keys.file = File();   // not kept
         s.c.keys.resetAll();
-        CHECK (s.c.keys.handle (KeyPress ('3')));
+        CHECK (s.c.keys.handle (uikf::toKf (KeyPress ('3'))));
         CHECK (s.c.arrangeTool.tool == Tool::Split);
         CHECK (s.c.rollTool.tool == Tool::Split);
-        CHECK (s.c.keys.handle (KeyPress ('8')));
+        CHECK (s.c.keys.handle (uikf::toKf (KeyPress ('8'))));
         CHECK (s.c.arrangeTool.tool == Tool::Draw);
-        CHECK (s.c.keys.handle (KeyPress ('1')));
+        CHECK (s.c.keys.handle (uikf::toKf (KeyPress ('1'))));
         CHECK (s.c.arrangeTool.tool == Tool::Select && s.c.rollTool.tool == Tool::Select);
         // Every tool is in the Keys tab; the Drumstick, given a key, is the piano roll's alone.
         int listed = 0;
         for (auto& k : s.c.keys.all()) listed += k.name.startsWith ("Tool: ") ? 1 : 0;
         CHECK_EQ (listed, tools::toolCount);
-        s.c.keys.set ("toolDrumstick", KeyPress ('k'));
-        CHECK (s.c.keys.handle (KeyPress ('k')));
+        s.c.keys.set ("toolDrumstick", uikf::toKf (KeyPress ('k')));
+        CHECK (s.c.keys.handle (uikf::toKf (KeyPress ('k'))));
         CHECK (s.c.rollTool.tool == Tool::Drumstick);
         CHECK (s.c.arrangeTool.tool == Tool::Select);
         s.c.keys.resetAll();
@@ -605,4 +637,67 @@ TEST ("join: the chosen clips on each track become one clip there, notes where t
     const auto now = s.c.history.size();
     s.c.join ({ s.c.project.track (s.one)->clips().front().id, s.c.project.track (s.two)->clips().front().id });
     CHECK_EQ (s.c.history.size(), now);
+}
+
+TEST ("tools (0197, layer 7): the toolbox opens in a pop-up window of Kalibre's own, not JUCE's: over the main window, taking its keys (Esc closes it), a click on the main window closes it and does nothing there")
+{
+    theme::JuceLook look;
+    LookAndFeel::setDefaultLookAndFeel (&look);
+    {
+        PluginManager plugins;
+        Engine engine (plugins);
+        Controller c (engine);
+        c.project = Project();
+        edit::addTrack (c.project, TrackKind::Track, "Track 1");
+        c.refresh();
+        MainWindow window (c, false);
+        auto* main = window.ownWindow();
+        if (main == nullptr) { CHECK (false); window.setVisible (false); return; }   // always Kalibre's own (JUCE's windows gone, 0199 layer 7)
+        MessageManager::getInstance()->runDispatchLoopUntil (100);
+        const auto area = uikf::screenArea (window.view());
+        CHECK (area.has_value());
+        if (! area) { window.setVisible (false); return; }
+        ToolBox::show (c, tools::Area::Arrange, area->getCentre());
+        auto* box = ToolBox::open();
+        CHECK (box != nullptr);
+        if (box == nullptr) { window.setVisible (false); return; }
+        auto* boxWindow = kf::ui::Window::holding (*box);
+        CHECK (boxWindow != nullptr);              // Kalibre's own,
+        CHECK (boxWindow != main);
+        CHECK (kf::ui::Window::popup() == boxWindow);   // taking all the input,
+        CHECK (Component::getCurrentlyModalComponent() == nullptr);   // not JUCE's modal window
+        CHECK (uikf::componentOf (*box) == nullptr);
+        if (boxWindow != nullptr)
+        {
+            const auto b = boxWindow->screenAreaOf (*box);
+            CHECK (std::abs (b.x - (float) (area->getCentreX() - theme::px (24))) <= 1);
+        }
+        // A key in the main window is the box's: Esc closes it, the tool unchanged.
+        const auto tool = c.arrangeTool.tool;
+        CHECK (main->key (kf::ui::Key (kf::ui::Key::escape)));
+        for (int ms = 0; ToolBox::open() != nullptr && ms < 2000; ms += 10) MessageManager::getInstance()->runDispatchLoopUntil (10);
+        CHECK (ToolBox::open() == nullptr);
+        CHECK (kf::ui::Window::popup() == nullptr);
+        CHECK (c.arrangeTool.tool == tool);
+        // Open again: a click on the shut browser's bar closes it, and isn't the window's (the browser stays shut).
+        auto& view = window.view();
+        view.hideBrowser();
+        MessageManager::getInstance()->runDispatchLoopUntil (50);
+        CHECK (! view.browserShown);
+        const auto bar = view.browserHandle().getCentre();
+        const kf::draw::Point at { (float) bar.x, (float) bar.y };
+        ToolBox::show (c, tools::Area::Arrange, area->getCentre());
+        CHECK (ToolBox::open() != nullptr);
+        main->mouseDown (at, kf::ui::Modifiers (kf::ui::Modifiers::leftButton), 1.0);
+        main->mouseUp (at, {}, 1.1);
+        for (int ms = 0; ToolBox::open() != nullptr && ms < 2000; ms += 10) MessageManager::getInstance()->runDispatchLoopUntil (10);
+        CHECK (ToolBox::open() == nullptr);
+        CHECK (! view.browserShown);
+        // Closed: the same click opens the browser, as ever.
+        main->mouseDown (at, kf::ui::Modifiers (kf::ui::Modifiers::leftButton), 2.0);
+        main->mouseUp (at, {}, 2.1);
+        CHECK (view.browserShown);
+        window.setVisible (false);
+    }
+    LookAndFeel::setDefaultLookAndFeel (nullptr);
 }

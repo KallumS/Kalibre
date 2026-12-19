@@ -23,7 +23,12 @@
 
 #pragma once
 
+#include "AudioBuffer.h"
+#include "Messages.h"
+#include "Threads.h"
+#include "Locks.h"
 #include "Model.h"
+#include "Files.h"
 
 #include <juce_audio_formats/juce_audio_formats.h>
 #include <juce_events/juce_events.h>
@@ -41,11 +46,11 @@ struct AudioData;
 
 struct CachedAudio
 {
-    juce::AudioBuffer<float> buffer;   // stereo, at the project's rate
+    kf::audio::Buffer<float> buffer;   // stereo, at the project's rate
     double sampleRate = 48000;
 };
 
-class AudioCache : private juce::AsyncUpdater
+class AudioCache : private kf::AsyncUpdater
 {
 public:
     AudioCache();
@@ -56,10 +61,10 @@ public:
     // The audio for a clip as the engine plays it: warped if it is warped.
     // Nothing until it is ready; `onReady` is called (message thread) when
     // anything finishes, so the engine can pick it up.
-    std::shared_ptr<const CachedAudio> forClip (const Clip&, const TempoMap&, const juce::File& projectFolder);
+    std::shared_ptr<const CachedAudio> forClip (const Clip&, const TempoMap&, const kf::File& projectFolder);
 
     // The file as it is, at the project's rate (for drawing and for offline effects).
-    std::shared_ptr<const CachedAudio> file (const juce::File&);
+    std::shared_ptr<const CachedAudio> file (const kf::File&);
 
     std::function<void()> onReady;
     void clear();
@@ -70,7 +75,7 @@ public:
     size_t bytesHeld() const;   // what's in memory, in bytes (tests)
 
     // Reading audio info without loading it.
-    static bool describe (const juce::File&, double& seconds, double& sampleRate, int& channels);
+    static bool describe (const kf::File&, double& seconds, double& sampleRate, int& channels);
 
     // Exposed for tests: render a warp synchronously.
     static std::shared_ptr<CachedAudio> render (const CachedAudio& source, const Clip&, const TempoMap&, double rate);
@@ -81,13 +86,13 @@ public:
 
 private:
     double rate = 48000;
-    juce::ThreadPool pool { 2 };
-    mutable juce::CriticalSection lock;
-    std::map<juce::String, std::shared_ptr<const CachedAudio>> ready;
-    std::map<juce::String, bool> working;
-    std::set<juce::String> asked;   // since the last forgetUnused
+    kf::ThreadPool pool { 2 };
+    mutable kf::CriticalSection lock;
+    std::map<kf::String, std::shared_ptr<const CachedAudio>> ready;
+    std::map<kf::String, bool> working;
+    std::set<kf::String> asked;   // since the last forgetUnused
 
-    std::shared_ptr<const CachedAudio> load (const juce::File&);
+    std::shared_ptr<const CachedAudio> load (const kf::File&);
     void handleAsyncUpdate() override;
 };
 

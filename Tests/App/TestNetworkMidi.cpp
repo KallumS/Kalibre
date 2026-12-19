@@ -2,6 +2,7 @@
 // computer invites it, syncs its clock, plays into it, and hears its clock;
 // spoken here as an iPad or a Mac's session would, over the loopback.
 #include "Check.h"
+#include "BuiltFor.h"   // KF_MAC, KF_WINDOWS, KF_LINUX (0199 layer 7)
 #include "Engine.h"
 #include "NetworkMidi.h"
 #include "PluginManager.h"
@@ -10,7 +11,7 @@
 using namespace kal;
 using namespace juce;
 
-#if ! JUCE_MAC
+#if ! KF_MAC
 namespace
 {
 rtpmidi::Bytes ask (DatagramSocket& s, int port, const rtpmidi::Bytes& b)

@@ -15,6 +15,9 @@
 
 #pragma once
 
+#include "AudioBuffer.h"
+#include "AudioDevice.h"
+#include "Threads.h"
 #include "Library.h"
 #include "Swap.h"
 #include "TempoMap.h"
@@ -27,7 +30,7 @@ namespace kal
 
 class Engine;
 
-class PreviewPlayer : public juce::AudioIODeviceCallback
+class PreviewPlayer : public kf::audio::DeviceCallback
 {
 public:
     explicit PreviewPlayer (Engine&);
@@ -41,39 +44,38 @@ public:
     void stop();
     bool isPlaying() const { return length.load() > 0 && position.load() < length.load(); }
     double progress() const;                  // 0-1 through what's playing, -1 when nothing is
-    juce::String playingPath() const { return path; }
+    kf::String playingPath() const { return path; }
     int soundLength() const { return length.load(); }   // frames of what's playing (tests)
 
     // The sound a preview plays, at `rate` (tests, and the background job).
-    static std::unique_ptr<juce::AudioBuffer<float>> render (const library::Item&, bool sync, double songBpm, double rate);
+    static std::unique_ptr<kf::audio::Buffer<float>> render (const library::Item&, bool sync, double songBpm, double rate);
     static constexpr double longest = 60.0;   // seconds: a long file previews its start
 
     // How long until the next beat when the song is playing and the preview syncs.
     static double secondsToNextBeat (const Engine&, const TempoMap&);
     std::function<double()> nextBeat;         // set by the window; 0 when not playing or not synced
 
-    void audioDeviceIOCallbackWithContext (const float* const*, int, float* const*, int, int,
-                                           const juce::AudioIODeviceCallbackContext&) override;
-    void audioDeviceAboutToStart (juce::AudioIODevice*) override;
+    void audioDeviceIOCallback (const float* const*, int, float* const*, int, int) override;
+    void audioDeviceAboutToStart (kf::audio::Device*) override;
     void audioDeviceStopped() override {}
 
 private:
     struct Sound
     {
-        juce::AudioBuffer<float> buffer;
+        kf::audio::Buffer<float> buffer;
         int delay = 0;
         int id = 0;
         int startAt = -1;   // remade: where in it to carry on from
     };
     Engine& engine;
     Swap<Sound> swap;
-    juce::ThreadPool pool { 1 };
+    kf::ThreadPool pool { 1 };
     std::atomic<int> requested { 0 };
     int playingId = -1;                        // audio thread
     int pos = 0;                               // audio thread
     std::atomic<int> position { 0 }, length { 0 };
     std::atomic<double> deviceRate { 48000 };
-    juce::String path;
+    kf::String path;
     std::shared_ptr<bool> alive = std::make_shared<bool> (true);
 };
 

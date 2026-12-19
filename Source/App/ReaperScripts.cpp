@@ -1,4 +1,7 @@
+#include "Clock.h"
+#include "Maths.h"
 #include "ReaperScripts.h"
+#include "OwnTypes.h"
 #include "Folders.h"
 #include "Controller.h"
 #include "EmbeddedLua.h"
@@ -63,12 +66,10 @@ const Device* deviceAt (Controller& c, Id track, int fx)
     if (! t || fx < 0 || fx >= (int) t->devices.size()) return nullptr;
     return &t->devices[(size_t) fx];
 }
-AudioProcessorParameter* paramAt (Controller& c, Id track, int fx, int param)
+kf::audio::Parameter* paramAt (Controller& c, Id track, int fx, int param)
 {
     const auto* d = deviceAt (c, track, fx);
-    auto* inst = d ? c.engine.instance (d->id) : nullptr;
-    if (! inst || param < 0 || param >= inst->getParameters().size()) return nullptr;
-    return inst->getParameters()[param];
+    return d ? c.engine.parameterOf (d->id, param) : nullptr;
 }
 
 double seconds (Controller& c, Tick t) { return c.project.tempo.secondsAt (t); }
@@ -95,7 +96,7 @@ int r_GetMediaTrackInfo_Value (lua_State* L)
 {
     auto& s = self (L);
     const Id t = idOf (L, 1, trackKind);
-    const String what (luaL_checkstring (L, 2));
+    const kf::String what (luaL_checkstring (L, 2));
     double v = 0;
     if (what == "IP_TRACKNUMBER") v = t == masterOf (s.c.project) ? -1 : indexOf (s.c.project, t) + 1;
     lua_pushnumber (L, v);
@@ -148,7 +149,7 @@ int r_GetMediaItemInfo_Value (lua_State* L)
 {
     auto& s = self (L);
     const auto* clip = s.c.project.clip (idOf (L, 1, itemKind));
-    const String what (luaL_checkstring (L, 2));
+    const kf::String what (luaL_checkstring (L, 2));
     double v = 0;
     if (clip)
     {
@@ -162,7 +163,7 @@ int r_GetMediaItemInfo_Value (lua_State* L)
 }
 int r_GetMediaItemTakeInfo_Value (lua_State* L)
 {
-    const String what (luaL_checkstring (L, 2));
+    const kf::String what (luaL_checkstring (L, 2));
     lua_pushnumber (L, what == "D_PLAYRATE" ? 1.0 : 0.0);
     return 1;
 }
@@ -267,8 +268,8 @@ int r_TrackFX_GetNumParams (lua_State* L)
 {
     auto& s = self (L);
     const auto* d = deviceAt (s.c, idOf (L, 1, trackKind), (int) luaL_checkinteger (L, 2));
-    auto* inst = d ? s.c.engine.instance (d->id) : nullptr;
-    lua_pushinteger (L, inst ? inst->getParameters().size() : 0);
+    auto* inst = d ? s.c.engine.deviceInstance (d->id) : nullptr;
+    lua_pushinteger (L, inst ? (lua_Integer) inst->getParameters().size() : 0);
     return 1;
 }
 int r_TrackFX_GetParamName (lua_State* L)
@@ -292,14 +293,14 @@ int r_TrackFX_SetParam (lua_State* L)
 {
     auto* p = paramAt (self (L).c, idOf (L, 1, trackKind), (int) luaL_checkinteger (L, 2), (int) luaL_checkinteger (L, 3));
     const double v = luaL_checknumber (L, 4);
-    if (p && ! setJsfxSlider (*p, v)) p->setValue ((float) jlimit (0.0, 1.0, v));
+    if (p && ! setJsfxSlider (*p, v)) p->setValue ((float) kf::limit (0.0, 1.0, v));
     lua_pushboolean (L, p != nullptr);
     return 1;
 }
 int r_TrackFX_SetParamNormalized (lua_State* L)
 {
     auto* p = paramAt (self (L).c, idOf (L, 1, trackKind), (int) luaL_checkinteger (L, 2), (int) luaL_checkinteger (L, 3));
-    if (p) p->setValue ((float) jlimit (0.0, 1.0, luaL_checknumber (L, 4)));
+    if (p) p->setValue ((float) kf::limit (0.0, 1.0, luaL_checknumber (L, 4)));
     lua_pushboolean (L, p != nullptr);
     return 1;
 }
@@ -336,16 +337,16 @@ int r_GetFocusedFX (lua_State* L)
 }
 
 //==============================================================================
-int r_gmem_attach (lua_State* L) { self (L).gmemName = String::fromUTF8 (luaL_checkstring (L, 1)); return 0; }
+int r_gmem_attach (lua_State* L) { self (L).gmemName = kf::String::fromUTF8 (luaL_checkstring (L, 1)); return 0; }
 int r_gmem_read (lua_State* L)
 {
-    const auto* v = jsfxGmem (self (L).gmemName, (unsigned int) jmax<lua_Integer> (0, luaL_checkinteger (L, 1)));
+    const auto* v = jsfxGmem (toJuce (self (L).gmemName), (unsigned int) kf::largest<lua_Integer> (0, luaL_checkinteger (L, 1)));
     lua_pushnumber (L, v ? *v : 0.0);
     return 1;
 }
 int r_gmem_write (lua_State* L)
 {
-    if (auto* v = jsfxGmem (self (L).gmemName, (unsigned int) jmax<lua_Integer> (0, luaL_checkinteger (L, 1)))) *v = luaL_checknumber (L, 2);
+    if (auto* v = jsfxGmem (toJuce (self (L).gmemName), (unsigned int) kf::largest<lua_Integer> (0, luaL_checkinteger (L, 1)))) *v = luaL_checknumber (L, 2);
     return 0;
 }
 
@@ -363,11 +364,11 @@ int r_atexit (lua_State* L)
     self (L).atExit.push_back (luaL_ref (L, LUA_REGISTRYINDEX));
     return 0;
 }
-int r_time_precise (lua_State* L) { lua_pushnumber (L, Time::getMillisecondCounterHiRes() / 1000.0); return 1; }
+int r_time_precise (lua_State* L) { lua_pushnumber (L, kf::time::msCounterHiRes() / 1000.0); return 1; }
 // A message box is a message in the message line.
 int r_MB (lua_State* L)
 {
-    const String text = String::fromUTF8 (luaL_checkstring (L, 1)).replace ("\n\n", " ").replace ("\n", " ");
+    const kf::String text = kf::String::fromUTF8 (luaL_checkstring (L, 1)).replace ("\n\n", " ").replace ("\n", " ");
     self (L).c.say (text, true);
     lua_pushinteger (L, 1);
     return 1;
@@ -375,14 +376,14 @@ int r_MB (lua_State* L)
 int r_cancelled (lua_State* L) { lua_pushboolean (L, 0); return 1; }
 int r_MarkProjectDirty (lua_State* L) { self (L).c.dirty = true; return 0; }
 int r_nothing (lua_State*) { return 0; }
-File resourceFolder()
+kf::File resourceFolder()
 {
     return kf::folders::support().getChildFile ("JSFX");
 }
 int r_GetResourcePath (lua_State* L) { lua_pushstring (L, resourceFolder().getFullPathName().toRawUTF8()); return 1; }
 int r_RecursiveCreateDirectory (lua_State* L)
 {
-    lua_pushinteger (L, File (String::fromUTF8 (luaL_checkstring (L, 1))).createDirectory().wasOk() ? 1 : 0);
+    lua_pushinteger (L, kf::File (kf::String::fromUTF8 (luaL_checkstring (L, 1))).createDirectory().wasOk() ? 1 : 0);
     return 1;
 }
 int r_get_action_context (lua_State* L)
@@ -397,10 +398,10 @@ int r_get_action_context (lua_State* L)
 // dofile of a script's own files: from those carried in the app.
 int r_dofile (lua_State* L)
 {
-    const String path = String::fromUTF8 (luaL_checkstring (L, 1));
-    const String name = path.fromFirstOccurrenceOf ("<embedded>/", false, false);
+    const kf::String path = kf::String::fromUTF8 (luaL_checkstring (L, 1));
+    const kf::String name = path.fromFirstOccurrenceOf ("<embedded>/", false, false);
     for (const auto& f : embedded::files())
-        if (name.isNotEmpty() && String (f.name) == name)
+        if (name.isNotEmpty() && kf::String (f.name) == name)
         {
             const int base = lua_gettop (L);
             if (luaL_loadbuffer (L, f.data, (size_t) f.size, ("@" + name.fromLastOccurrenceOf ("/", false, false)).toRawUTF8()) != LUA_OK) return lua_error (L);
@@ -415,7 +416,7 @@ int r_dofile (lua_State* L)
 } // namespace
 
 //==============================================================================
-ReaperScript::ReaperScript (Controller& ctl, const String& p, Id f) : c (ctl), focus (f), path (p) {}
+ReaperScript::ReaperScript (Controller& ctl, const kf::String& p, Id f) : c (ctl), focus (f), path (p) {}
 
 ReaperScript::~ReaperScript()
 {
@@ -429,7 +430,7 @@ ReaperScript::~ReaperScript()
     lua_close (L);
 }
 
-void ReaperScript::fail (const String& e)
+void ReaperScript::fail (const kf::String& e)
 {
     error = e;
     deferred.clear();
@@ -440,7 +441,7 @@ void ReaperScript::fail (const String& e)
 bool ReaperScript::start()
 {
     const embedded::File* file = nullptr;
-    for (const auto& f : embedded::files()) if (String (f.name) == path) file = &f;
+    for (const auto& f : embedded::files()) if (kf::String (f.name) == path) file = &f;
     if (! file) { fail ("it isn't in Kalibre."); return false; }
 
     L = luaL_newstate();
@@ -494,7 +495,7 @@ bool ReaperScript::start()
     if (luaL_loadbuffer (L, file->data, (size_t) file->size, chunk.toRawUTF8()) != LUA_OK
         || lua_pcall (L, 0, 0, 0) != LUA_OK)
     {
-        fail (String::fromUTF8 (lua_tostring (L, -1)));
+        fail (kf::String::fromUTF8 (lua_tostring (L, -1)));
         lua_pop (L, 1);
         return false;
     }
@@ -513,7 +514,7 @@ void ReaperScript::step()
         luaL_unref (L, LUA_REGISTRYINDEX, ref);
         if (lua_pcall (L, 0, 0, 0) != LUA_OK)
         {
-            fail (String::fromUTF8 (lua_tostring (L, -1)));
+            fail (kf::String::fromUTF8 (lua_tostring (L, -1)));
             lua_pop (L, 1);
             return;
         }
@@ -542,7 +543,7 @@ bool ReaperScripts::loadChosenClips (Id device)
 {
     const auto* d = c.project.device (device);
     if (! d) return false;
-    String path;
+    kf::String path;
     if (d->plugin.identifier == "jsfx:midular") path = "scripts/midular/midular_import.lua";
     else if (d->plugin.identifier == "jsfx:midi-production-center") path = "scripts/midi-production-center/MPC - Load selected MIDI item.lua";
     else return false;

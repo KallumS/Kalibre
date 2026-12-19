@@ -23,7 +23,11 @@
 
 #pragma once
 
+#include "Messages.h"
+#include "DeviceInstance.h"
 #include "PluginManager.h"
+#include "Files.h"
+#include "Image.h"   // kf::draw::Image: the pictures are Kalibre's own (0199 layer 7, piece 6, step 7)
 
 #include <juce_gui_basics/juce_gui_basics.h>
 
@@ -32,27 +36,29 @@
 #include <memory>
 #include <vector>
 
+namespace kal { class PluginWindow; }
+
 namespace kal::pictures
 {
 
 // Where they're kept. Tests give another folder.
-juce::File folder();
-void setFolder (const juce::File&);
+kf::File folder();
+void setFolder (const kf::File&);
 
 // A plug-in's picture's file, whether there is one or not.
-juce::File fileFor (const juce::String& name, const juce::String& maker);
-juce::File fileFor (const juce::PluginDescription&);
+kf::File fileFor (const kf::String& name, const kf::String& maker);
+kf::File fileFor (const kf::plugins::Description&);
 
-bool has (const juce::PluginDescription&);
+bool has (const kf::plugins::Description&);
 // The picture, read once and kept; a null Image when there's none.
-juce::Image of (const juce::PluginDescription&);
+kf::draw::Image of (const kf::plugins::Description&);
 // The size a picture is kept at: what the browser shows it at, at twice the
 // screen's resolution (a picture is four rows tall there), no bigger (0143).
 inline constexpr int widest = 600, tallest = 280;
 // Writes it (made smaller to fit widest by tallest, its shape kept), and the browser shows it at once.
-bool keep (const juce::Image&, const juce::PluginDescription&);
+bool keep (const kf::draw::Image&, const kf::plugins::Description&);
 // Told when a picture is kept or forgotten.
-juce::ChangeBroadcaster& changes();
+kf::ChangeBroadcaster& changes();
 // Lets go of every picture held in memory (0144): the browser does when the
 // pictures it showed aren't on screen any more (a heading folded, a search, the
 // tab or the browser shut). Those shown again are read again, quickly.
@@ -61,11 +67,18 @@ size_t held();   // how many are in memory (tests)
 
 // What's on the screen where `c` is: a plug-in's window and every native view
 // in it. Falls back to Kalibre drawing `c` itself when the screen can't be read.
-juce::Image grab (juce::Component& c);
+kf::draw::Image grab (juce::Component& c);
 // The system's own reading of the screen: a null Image when it can't.
-juce::Image grabNative (juce::Component& c);
+kf::draw::Image grabNative (juce::Component& c);
+// What's on the screen where a view of Kalibre's own is (a device's panel in a
+// window of Kalibre's own), the same way; drawn by Kalibre when it can't be read.
+kf::draw::Image grab (kf::ui::View&);
+// The system's reading of an area (in points) of a window's native view, the window that wide in points.
+kf::draw::Image grabNativeIn (void* window, kf::draw::IntRect area, int windowWidth);
+// The same of a view the system draws (kf::ui::NativeChild's handle): all of it.
+kf::draw::Image grabNativeView (void* handle);
 // One colour all over: the screen gave nothing worth keeping.
-bool looksBlank (const juce::Image&);
+bool looksBlank (const kf::draw::Image&);
 
 // A plug-in's window in a window of its own, for its picture.
 class PictureWindow;
@@ -74,32 +87,34 @@ class PictureWindow;
 // picture taken once it has drawn, the window closed and the plug-in let go
 // of, then the next. One that closes Kalibre is noted (`Skipped.txt`) and
 // passed over the next time.
-class Taker : private juce::Timer
+class Taker : private kf::Timer
 {
 public:
     Taker (PluginManager&, double sampleRate);
     ~Taker() override;
 
-    struct Summary { int taken = 0, noWindow = 0, failed = 0, skipped = 0; juce::StringArray problems; bool stopped = false; };
-    using Progress = std::function<void (int done, int total, const juce::String& name)>;
-    void start (std::vector<juce::PluginDescription>, Progress, std::function<void (const Summary&)> finished);
+    struct Summary { int taken = 0, noWindow = 0, failed = 0, skipped = 0; std::vector<kf::String> problems; bool stopped = false; };
+    using Progress = std::function<void (int done, int total, const kf::String& name)>;
+    void start (std::vector<kf::plugins::Description>, Progress, std::function<void (const Summary&)> finished);
     void stop();
     bool busy() const { return stage != Stage::Idle; }
 
     // How long a plug-in is given to draw before its picture is taken.
     static inline int settleMs = 1500;
     // The plug-ins that closed Kalibre while being photographed: left out next time.
-    static juce::StringArray skipped();
+    static std::vector<kf::String> skipped();
     // The one being photographed when Kalibre last closed, by name; empty when none.
     // Read once, as Kalibre starts (the message line says so).
-    static juce::String closedKalibre();
+    static kf::String closedKalibre();
     // How long a plug-in is kept after its window has closed, before it's let go of.
     static inline int letGoAfterMs = 2000;
+    // The window a plug-in is being photographed in, if one is open (tests).
+    const PluginWindow* window() const;
 
 private:
     PluginManager& plugins;
     double rate;
-    std::vector<juce::PluginDescription> queue;
+    std::vector<kf::plugins::Description> queue;
     int total = 0, done = 0;
     Summary summary;
     Progress onProgress;
@@ -109,9 +124,9 @@ private:
     // Plug-ins whose window has closed, let go of a while later (0138): on the Mac the
     // window's last pieces are released after the message that closed it, and a
     // plug-in deleted with its window crashed Kalibre there.
-    struct Leaving { std::unique_ptr<juce::AudioPluginInstance> instance; juce::uint32 at; };
+    struct Leaving { std::unique_ptr<DeviceInstance> instance; juce::uint32 at; };
     std::vector<Leaving> leaving;
-    void letGo (std::unique_ptr<juce::AudioPluginInstance>);
+    void letGo (std::unique_ptr<DeviceInstance>);
     void letGoOfOld (bool all);
     enum class Stage { Next, Shoot, Close, Idle } stage = Stage::Idle;
 

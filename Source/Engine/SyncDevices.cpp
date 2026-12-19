@@ -1,4 +1,9 @@
+#include "Locks.h"
+#include "Clock.h"
+#include "Maths.h"
 #include "SyncDevices.h"
+#include "MidiMessage.h"
+#include "Messages.h"
 
 #include "NetworkMidi.h"
 #include "TrackProcessors.h"
@@ -25,24 +30,21 @@ SyncDevices::SyncDevices()
 
 SyncDevices::~SyncDevices()
 {
-    const ScopedLock sl (outputLock);
+    const kf::ScopedLock sl (outputLock);
     outputs.clear();
     if (link) link->session.enable (false);
 }
 
 void SyncDevices::configure (const ControlSettings& s)
 {
-    const ScopedLock sl (outputLock);
+    const kf::ScopedLock sl (outputLock);
     settings = s;
     outputs.clear();
     toNetwork = false;
     for (auto& id : s.clockOut)
         if (id == networkmidi::portId) toNetwork = true;   // Kalibre's own session (0129)
-        else if (auto out = MidiOutput::openDevice (String (id)))
-        {
-            out->startBackgroundThread();
+        else if (auto out = ownmidi::openOutput (String (id)))   // Kalibre's own or JUCE's (0193, layer 6)
             outputs.push_back (std::move (out));
-        }
     followId = String (s.followClock);
     follower.reset();
     mtcId = String (s.followMtc);
@@ -62,7 +64,7 @@ int SyncDevices::linkPeers() const { return link ? (int) link->session.numPeers(
 
 void SyncDevices::command (Command::Kind kind, double value)
 {
-    MessageManager::callAsync ([this, kind, value] { if (onCommand) onCommand ({ kind, value }); });
+    kf::messages::post ([this, kind, value] { if (onCommand) onCommand ({ kind, value }); });
 }
 
 //==============================================================================
@@ -70,13 +72,13 @@ void SyncDevices::block (const Clock& c, const TempoMap& tempo, double heardAtMs
 {
     if (link && link->session.isEnabled()) runLink (c, tempo, quantumBeats);
     // Chasing timecode (decision 0043): when it stops coming, Kalibre stops.
-    if (const double last = lastMtcMs.load(); last > 0 && c.playing && Time::getMillisecondCounterHiRes() - last > 300.0)
+    if (const double last = lastMtcMs.load(); last > 0 && c.playing && kf::time::msCounterHiRes() - last > 300.0)
     {
         lastMtcMs = -1.0;
         command (Command::Kind::Stop, 0);
     }
 
-    const ScopedTryLock sl (outputLock);
+    const kf::ScopedTryLock sl (outputLock);
     if (! sl.isLocked() || (outputs.empty() && ! toNetwork))
     {
         wasPlaying = c.playing;
@@ -88,7 +90,7 @@ void SyncDevices::block (const Clock& c, const TempoMap& tempo, double heardAtMs
     auto sendPosition = [&] (int at, double seconds)
     {
         const int spp = sync::songPosition (ppqAt (seconds));
-        scratch.addEvent (MidiMessage::songPositionPointer (spp), at);
+        scratch.addEvent (kf::midi::Message::songPositionPointer (spp), at);
         if (settings.sendMtc)
         {
             const auto ff = sync::fullFrame (seconds, settings.mtcRate);
@@ -110,12 +112,12 @@ void SyncDevices::block (const Clock& c, const TempoMap& tempo, double heardAtMs
     }
     if (c.playing && (! wasPlaying || c.jumped))
     {
-        if (wasPlaying) scratch.addEvent (MidiMessage::midiStop(), 0);
+        if (wasPlaying) scratch.addEvent (kf::midi::Message::midiStop(), 0);
         sendPosition (0, c.start);
-        scratch.addEvent (c.start <= 0.0001 ? MidiMessage::midiStart() : MidiMessage::midiContinue(), 0);
+        scratch.addEvent (c.start <= 0.0001 ? kf::midi::Message::midiStart() : kf::midi::Message::midiContinue(), 0);
     }
     else if (! c.playing && wasPlaying)
-        scratch.addEvent (MidiMessage::midiStop(), 0);
+        scratch.addEvent (kf::midi::Message::midiStop(), 0);
 
     if (c.playing)
     {
@@ -129,7 +131,7 @@ void SyncDevices::block (const Clock& c, const TempoMap& tempo, double heardAtMs
                 {
                     const double ppq = (double) (pulses.first + k) / sync::pulsesPerQuarter;
                     const double at = tempo.secondsAt ((Tick) std::llround (ppq * PPQ)) - from;
-                    scratch.addEvent (MidiMessage::midiClock(), offset + jlimit (0, c.samples - 1, (int) (at * rate)));
+                    scratch.addEvent (kf::midi::Message::midiClock(), offset + kf::limit (0, c.samples - 1, (int) (at * rate)));
                 }
             }
             if (settings.sendMtc)
@@ -139,8 +141,8 @@ void SyncDevices::block (const Clock& c, const TempoMap& tempo, double heardAtMs
                 while (sync::quarterFrameTime (nextQuarterFrame, settings.mtcRate) < to)
                 {
                     const double at = sync::quarterFrameTime (nextQuarterFrame, settings.mtcRate) - from;
-                    scratch.addEvent (MidiMessage::quarterFrame ((nextQuarterFrame % 8), sync::quarterFrame (nextQuarterFrame, settings.mtcRate) & 15),
-                                      offset + jlimit (0, c.samples - 1, (int) (at * rate)));
+                    scratch.addEvent (kf::midi::Message::quarterFrame ((nextQuarterFrame % 8), sync::quarterFrame (nextQuarterFrame, settings.mtcRate) & 15),
+                                      offset + kf::limit (0, c.samples - 1, (int) (at * rate)));
                     ++nextQuarterFrame;
                 }
             }
@@ -149,9 +151,9 @@ void SyncDevices::block (const Clock& c, const TempoMap& tempo, double heardAtMs
         {
             stretch (c.start, c.start + c.wrapAt / rate, 0);
             // Round the loop: stop, the new position, carry on.
-            scratch.addEvent (MidiMessage::midiStop(), c.wrapAt);
+            scratch.addEvent (kf::midi::Message::midiStop(), c.wrapAt);
             sendPosition (c.wrapAt, c.wrapTo);
-            scratch.addEvent (MidiMessage::midiContinue(), c.wrapAt);
+            scratch.addEvent (kf::midi::Message::midiContinue(), c.wrapAt);
             stretch (c.wrapTo, c.wrapTo + (c.samples - c.wrapAt) / rate, c.wrapAt);
         }
         else
@@ -166,7 +168,7 @@ void SyncDevices::send (double heardAtMs, double rate)
     if (scratch.isEmpty()) return;
     for (auto& out : outputs) out->sendBlockOfMessages (scratch, heardAtMs, rate);
     if (toNetwork)
-        for (const auto m : scratch) networkmidi::sendAt (m.getMessage(), heardAtMs + 1000.0 * m.samplePosition / rate);
+        for (const auto m : scratch) networkmidi::sendAt (juce::MidiMessage (m.data, m.numBytes), heardAtMs + 1000.0 * m.samplePosition / rate);
 }
 
 //==============================================================================
@@ -192,7 +194,7 @@ void SyncDevices::input (const String& device, const MidiMessage& m)
         {
             if (mtc.quarterFrame ((std::uint8_t) ((m.getQuarterFrameSequenceNumber() << 4) | m.getQuarterFrameValue())))
             {
-                lastMtcMs = Time::getMillisecondCounterHiRes();
+                lastMtcMs = kf::time::msCounterHiRes();
                 command (Command::Kind::Chase, mtc.seconds());
             }
             return;
@@ -206,7 +208,7 @@ void SyncDevices::input (const String& device, const MidiMessage& m)
     if (followId.isEmpty() || (device.isNotEmpty() && device != followId)) return;
     if (m.isMidiClock())
     {
-        follower.pulse (Time::getMillisecondCounterHiRes() / 1000.0);
+        follower.pulse (kf::time::msCounterHiRes() / 1000.0);
         // Once a beat, the tempo is passed on when it's steady.
         if (++pulsesSinceTempo >= sync::pulsesPerQuarter && follower.steady())
         {

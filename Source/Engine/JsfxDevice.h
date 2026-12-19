@@ -17,12 +17,17 @@
 
 #pragma once
 
+#include "AudioBuffer.h"
 #include "Model.h"
+#include "DeviceInstance.h"
+#include "Text.h"
 
-#include <juce_audio_processors/juce_audio_processors.h>
+#include <juce_gui_basics/juce_gui_basics.h>
 
 #include <memory>
 #include <vector>
+
+struct ysfx_s;   // ysfx.h's effect
 
 namespace kal
 {
@@ -49,43 +54,45 @@ PluginRef jsfxRef (const JsfxSpec&);
 // (decision 0093): a slot of the memory named `name`, made if need be;
 // nullptr while no JSFX using that name is open. Midular's and MIDI
 // Production Center's own scripts hand phrases over through it.
-double* jsfxGmem (const juce::String& name, unsigned int index);
+double* jsfxGmem (const kf::String& name, unsigned int index);
 // The JSFX a device is ("midular"), or empty if it isn't one.
-juce::String jsfxIdOf (juce::AudioPluginInstance&);
+juce::String jsfxIdOf (DeviceInstance&);
 // A JSFX parameter in its slider's own units, as REAPER's TrackFX_GetParam and
 // TrackFX_SetParam take them. False if it isn't a JSFX's slider.
-bool jsfxSliderValue (juce::AudioProcessorParameter&, double& value, double& min, double& max);
-bool setJsfxSlider (juce::AudioProcessorParameter&, double value);
+bool jsfxSliderValue (kf::audio::Parameter&, double& value, double& min, double& max);
+bool setJsfxSlider (kf::audio::Parameter&, double value);
 // What a JSFX exports to the song (REAPER's export_buffer_to_project, as
 // Transient Shuffler's Print does), handed to the message thread (0094).
-using JsfxExport = std::function<void (juce::AudioPluginInstance&, const juce::AudioBuffer<float>&, double sampleRate)>;
+using JsfxExport = std::function<void (DeviceInstance&, const kf::audio::Buffer<float>&, double sampleRate)>;
 void setJsfxExportHandler (JsfxExport);
 
 // Which track a JSFX is on, and where in its chain, as REAPER's get_host_placement
 // answers (decision 0153): Legato Creator's two halves find each other by it. Set by
 // the engine on each sync; the track from 0, -1 the master. Not a JSFX: nothing.
-void setJsfxPlacement (juce::AudioPluginInstance&, int track, int chain);
-int jsfxPlacement (juce::AudioPluginInstance&);   // tests; -100 when it isn't a JSFX
+void setJsfxPlacement (DeviceInstance&, int track, int chain);
+int jsfxPlacement (DeviceInstance&);   // tests; -100 when it isn't a JSFX
 // Why a JSFX didn't load or compile, or empty when it did (or it isn't one).
-juce::String jsfxLoadError (juce::AudioPluginInstance&);
+juce::String jsfxLoadError (DeviceInstance&);
 // One of a JSFX's own variables, for the tests to look inside it.
-double jsfxVariable (juce::AudioPluginInstance&, const char* name);
-double jsfxMemory (juce::AudioPluginInstance&, unsigned int address);
+double jsfxVariable (DeviceInstance&, const char* name);
+double jsfxMemory (DeviceInstance&, unsigned int address);
+// The effect ysfx runs (tests: to give a view of its drawing); null for no JSFX.
+ysfx_s* jsfxEffect (DeviceInstance&);
 
 // The JSFX a reference names, made; nullptr if it names none.
-std::unique_ptr<juce::AudioPluginInstance> makeJsfx (const PluginRef&);
+std::unique_ptr<DeviceInstance> makeJsfx (const PluginRef&);
 
 // Instant Virtual Instrument, built in (decision 0067; InstantVirtualInstrument.cpp).
-std::unique_ptr<juce::AudioPluginInstance> makeInstantVirtualInstrument();
+std::unique_ptr<DeviceInstance> makeInstantVirtualInstrument();
 // Its own demo sound loaded, for the tests (and anyone wanting one to start from).
-bool loadInstantVirtualInstrumentDemo (juce::AudioPluginInstance&);
+bool loadInstantVirtualInstrumentDemo (DeviceInstance&);
 PluginRef instantVirtualInstrumentRef();
 
 // ScaleView, built in (decision 0093; ScaleViewDevice.cpp): the scale, and the chord being played.
-std::unique_ptr<juce::AudioPluginInstance> makeScaleView();
+std::unique_ptr<DeviceInstance> makeScaleView();
 PluginRef scaleViewRef();
 // A ScaleView with nothing chosen yet set to the song's scale (Kalibre's root
 // and scale are numbered as ScaleView's, 0133).
-void startScaleViewOn (juce::AudioProcessor&, int root, int scale);
+void startScaleViewOn (DeviceInstance&, int root, int scale);
 
 } // namespace kal

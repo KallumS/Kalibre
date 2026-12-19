@@ -166,6 +166,10 @@ AutomationLane& laneFor (Track&, const AutoTarget&, double defaultValue);
 double valueAt (const AutomationLane&, Tick, double fallback);
 // Between ticks too: the audio thread follows a curve sample by sample.
 double valueAtTicks (const AutomationLane&, double ticks, double fallback);
+// The same, read on from `hint` (the point it was last between, kept by the caller): a
+// lane read sample by sample finds its place at once, not by a search each sample
+// (stage 2, layer 4). Exactly the value above; a hint from anywhere is safe.
+double valueAtTicks (const AutomationLane&, double ticks, double fallback, size_t& hint);
 void addPoint (AutomationLane&, AutoPoint);
 void removePointsIn (AutomationLane&, Tick from, Tick to);
 // Writes a value at a tick as a performer would: Touch and Latch replace what

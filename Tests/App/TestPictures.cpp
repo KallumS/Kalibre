@@ -1,5 +1,6 @@
 // Plug-ins' pictures in the browser, and its headings folded away (decision 0138).
 #include "Check.h"
+#include "MadeDevice.h"
 
 #include "Browser.h"
 #include "Controller.h"
@@ -9,11 +10,14 @@
 #include "KontaktLoad.h"
 #include "MainComponent.h"
 #include "PatchMaps.h"
+#include "PluginApart.h"
+#include "PluginWindow.h"
 #include "PatchSources.h"
 #include "PluginManagerView.h"
-#include "PluginPictures.h"
+#include "PicturesJuce.h"   // the plug-in pictures, with JUCE images (an API move)
 #include "ProjectFile.h"
 #include "Theme.h"
+#include "JuceLook.h"
 
 using namespace juce;
 using namespace kal;
@@ -32,9 +36,9 @@ File pictureFolder()
     return f;
 }
 
-PluginDescription fake (const String& name, const String& format = "Fake", bool instrument = true)
+kf::plugins::Description fake (const String& name, const String& format = "Fake", bool instrument = true)
 {
-    PluginDescription d;
+    kf::plugins::Description d;
     d.name = name;
     d.manufacturerName = "Tests";
     d.pluginFormatName = format;
@@ -85,8 +89,7 @@ bool near (Colour a, Colour b)
 
 Browser* browserOf (MainComponent& w)
 {
-    for (auto* ch : w.getChildren()) if (auto* b = dynamic_cast<Browser*> (ch)) return b;
-    return nullptr;
+    return &w->browserPanel();
 }
 } // namespace
 
@@ -103,18 +106,18 @@ TEST ("pictures: kept by maker and name, one for every format of a plug-in, read
     CHECK (pictures::keep (twoColours (2400, 1200), vst3));
     CHECK (pictures::has (clap));
     // Kept only as big as the browser shows it (0143): 600 by 280 at most, its shape kept.
-    const auto written = ImageFileFormat::loadFrom (pictures::fileFor (vst3));
+    const auto written = ImageFileFormat::loadFrom (toJuce (pictures::fileFor (vst3)));
     CHECK_EQ (written.getWidth(), 560);
     CHECK_EQ (written.getHeight(), 280);
     CHECK (pictures::fileFor (vst3).getSize() < 100 * 1024);
     // One taken big before then is written again at that size when it's first shown.
     {
         const auto big = fake ("Old Big");
-        FileOutputStream out (pictures::fileFor (big));
+        FileOutputStream out (toJuce (pictures::fileFor (big)));
         PNGImageFormat().writeImageToStream (twoColours (1600, 1000), out);
     }
     CHECK (pictures::of (fake ("Old Big")).getHeight() == 280);
-    CHECK_EQ (ImageFileFormat::loadFrom (pictures::fileFor (fake ("Old Big"))).getWidth(), 448);
+    CHECK_EQ (ImageFileFormat::loadFrom (toJuce (pictures::fileFor (fake ("Old Big")))).getWidth(), 448);
     const auto shown = pictures::of (clap);
     CHECK (shown.isValid() && shown.getWidth() <= 600 && shown.getHeight() <= 280);
     CHECK (std::abs (shown.getWidth() - shown.getHeight() * 2) <= 2);
@@ -126,7 +129,7 @@ TEST ("pictures: kept by maker and name, one for every format of a plug-in, read
 
 TEST ("pictures: Take Pictures opens each plug-in in a window, photographs it, closes it; one with no window is passed over (0138)")
 {
-    theme::LookAndFeel look;
+    theme::JuceLook look;
     LookAndFeel::setDefaultLookAndFeel (&look);
     pictureFolder();
     {
@@ -139,10 +142,28 @@ TEST ("pictures: Take Pictures opens each plug-in in a window, photographs it, c
         pictures::Taker::Summary result;
         std::vector<String> seen;
         taker.start ({ painter, riffer, broken },
-                     [&] (int done, int total, const String& name) { CHECK_EQ (total, 3); seen.push_back (String (done) + " " + name); },
+                     [&] (int done, int total, const kf::String& name) { CHECK_EQ (total, 3); seen.push_back (String (done) + " " + toJuce (name)); },
                      [&] (const pictures::Taker::Summary& s) { result = s; finished = true; });
         CHECK (taker.busy());
-        runFor (15000, [&] { return finished; });
+        // Each plug-in's window in a window of Kalibre's own (0197 layer 7): in front, no close button.
+        int windows = 0, own = 0, inFront = 0, closable = 0;
+        const PluginWindow* last = nullptr;
+        runFor (15000, [&]
+        {
+            if (auto* w = taker.window(); w != nullptr && w != last && w->hasContent())
+            {
+                last = w;
+                ++windows;
+                if (w->ownWindow() != nullptr) ++own;
+                if (w->kind().inFront) ++inFront;
+                if (w->kind().closable) ++closable;
+            }
+            return finished;
+        });
+        CHECK_EQ (windows, 1);   // Painter's (Riffer has none, Broken doesn't open)
+        CHECK_EQ (own, windows);
+        CHECK_EQ (inFront, windows);
+        CHECK_EQ (closable, 0);
         CHECK (finished);
         CHECK_EQ ((int) seen.size(), 3);
         CHECK_EQ (result.taken, 1);
@@ -151,7 +172,7 @@ TEST ("pictures: Take Pictures opens each plug-in in a window, photographs it, c
         CHECK (! taker.busy());
         // The picture is the plug-in's window as it drew itself: blue, a light square in the middle.
         CHECK (pictures::has (painter));
-        const auto img = ImageFileFormat::loadFrom (pictures::fileFor (painter));
+        const auto img = ImageFileFormat::loadFrom (toJuce (pictures::fileFor (painter)));
         CHECK (img.isValid());
         if (img.isValid())
         {
@@ -163,16 +184,27 @@ TEST ("pictures: Take Pictures opens each plug-in in a window, photographs it, c
         // The plug-in is let go of well after its window, never in the same message: on the Mac
         // the window's last pieces are let go of after the message, and crashed when the
         // plug-in had gone with them (the musician's Mac, 26 November).
-        runFor (3000, [&] { return painterGone != 0; });
-        CHECK (painterWindowGone != 0 && painterGone != 0);
-        CHECK (painterGoneIn > painterWindowGoneIn);
-        CHECK ((juce::int32) (painterGone - painterWindowGone) >= 1500);
+        if (PluginApart::rule() && PluginApart::rule() (PluginManager::refFor (painter)))
+        {
+            // Apart (0192), the plug-in and its window are in its helper, which ends whole
+            // (_Exit) once Kalibre lets go of the stand-in: neither is deleted at all, so
+            // neither can go with the other.
+            runFor (2000);
+            CHECK_EQ (painterGone, (juce::uint32) 0);
+        }
+        else
+        {
+            runFor (3000, [&] { return painterGone != 0; });
+            CHECK (painterWindowGone != 0 && painterGone != 0);
+            CHECK (painterGoneIn > painterWindowGoneIn);
+            CHECK ((juce::int32) (painterGone - painterWindowGone) >= 1500);
+        }
         // Nothing left noted as having closed Kalibre.
-        CHECK (pictures::Taker::skipped().isEmpty());
+        CHECK (pictures::Taker::skipped().empty());
 
         // One being photographed when Kalibre closed is left out from then on.
-        pictures::folder().getChildFile ("Taking.txt").replaceWithText (painter.createIdentifierString());
-        CHECK (pictures::Taker::skipped().contains (painter.createIdentifierString()));
+        pictures::folder().getChildFile ("Taking.txt").replaceWithText (toJuce (painter.createIdentifierString()));
+        CHECK (kf::contains (pictures::Taker::skipped(), painter.createIdentifierString()));
         finished = false;
         taker.start ({ painter }, {}, [&] (const pictures::Taker::Summary& s) { result = s; finished = true; });
         runFor (5000, [&] { return finished; });
@@ -186,7 +218,7 @@ TEST ("pictures: Take Pictures opens each plug-in in a window, photographs it, c
 
 TEST ("pictures: the camera button on a plug-in's panel photographs its window and puts it back in the rack (0138)")
 {
-    theme::LookAndFeel look;
+    theme::JuceLook look;
     LookAndFeel::setDefaultLookAndFeel (&look);
     pictureFolder();
     {
@@ -205,18 +237,18 @@ TEST ("pictures: the camera button on a plug-in's panel photographs its window a
         if (track != nullptr && track->devices.size() == 1)
         {
             const Id dev = track->devices.front().id;
-            CHECK (engine.instance (dev) != nullptr);
-            DeviceRack rack (c);
+            CHECK (engine.deviceInstance (dev) != nullptr);
+            uikf::Carried<DeviceRack> rack (c);
             rack.setSize (1200, 320);
-            rack.rebuild();
+            rack->rebuild();
             pictures::Taker::settleMs = 400;
             int told = -1;
-            rack.onPhotographed = [&] (bool ok) { told = ok ? 1 : 0; };
-            rack.photograph (dev);
-            CHECK (rack.isFloating (dev));    // shown at its own size meanwhile
+            rack->onPhotographed = [&] (bool ok) { told = ok ? 1 : 0; };
+            rack->photograph (dev);
+            CHECK (rack->isFloating (dev));    // shown at its own size meanwhile
             runFor (8000, [&] { return told >= 0; });
             CHECK_EQ (told, 1);
-            CHECK (! rack.isFloating (dev));  // and back in the rack
+            CHECK (! rack->isFloating (dev));  // and back in the rack
             CHECK (pictures::has (painter));
             pictures::Taker::settleMs = 1500;
         }
@@ -227,7 +259,7 @@ TEST ("pictures: the camera button on a plug-in's panel photographs its window a
 
 TEST ("browser: a heading folds its plug-ins away and back; while searching, everything found shows; a picture sits under its plug-in (0138)")
 {
-    theme::LookAndFeel look;
+    theme::JuceLook look;
     LookAndFeel::setDefaultLookAndFeel (&look);
     pictureFolder();
     {
@@ -239,7 +271,7 @@ TEST ("browser: a heading folds its plug-ins away and back; while searching, eve
         plugins.known().addType (fake ("Zeta Verb", "Fake", false));
         MainComponent w (c);
         w.setSize (1440, 900);
-        w.showBrowser (Browser::Tab::Plugins);
+        w->showBrowser (Browser::Tab::Plugins);
         auto* browser = browserOf (w);
         CHECK (browser != nullptr);
         if (! browser) return;
@@ -250,24 +282,24 @@ TEST ("browser: a heading folds its plug-ins away and back; while searching, eve
         auto rows = [&]
         {
             StringArray r;
-            for (int i = 0; i < model->getNumRows(); ++i) r.add (model->getNameForRow (i));
+            for (int i = 0; i < model->getNumRows(); ++i) r.add (String::fromUTF8 (model->getNameForRow (i).toRawUTF8()));
             return r;
         };
         CHECK_EQ (rows().joinIntoString ("|"), String ("Instruments|Alpha Synth|Audio Effects|Zeta Verb"));
 
         // Click Instruments: folded away, the heading stays with its count.
-        model->listBoxItemClicked (0, MouseEvent (Desktop::getInstance().getMainMouseSource(), {}, ModifierKeys (ModifierKeys::leftButtonModifier),
-                                                   MouseInputSource::defaultPressure, 0.0f, 0.0f, 0.0f, 0.0f, &list, &list,
-                                                   Time::getCurrentTime(), {}, Time::getCurrentTime(), 1, false));
+        kf::ui::Mouse leftClick;
+        leftClick.mods = kf::ui::Modifiers::leftButton;
+        model->listBoxItemClicked (0, leftClick);
         CHECK_EQ (rows().joinIntoString ("|"), String ("Instruments, folded|Audio Effects|Zeta Verb"));
         CHECK (browser->shutHeadings()[1]);
         // Searching shows what's found, folded or not.
-        for (auto* ch : browser->getChildren())
-            if (auto* ed = dynamic_cast<TextEditor*> (ch)) { ed->setText ("alpha", true); }
+        for (auto* ch : browser->children())
+            if (auto* ed = dynamic_cast<kf::ui::TextBox*> (ch)) { ed->setText ("alpha", true); }
         runFor (200);
         CHECK_EQ (rows().joinIntoString ("|"), String ("Instruments|Alpha Synth"));
-        for (auto* ch : browser->getChildren())
-            if (auto* ed = dynamic_cast<TextEditor*> (ch)) { ed->setText ({}, true); }
+        for (auto* ch : browser->children())
+            if (auto* ed = dynamic_cast<kf::ui::TextBox*> (ch)) { ed->setText ({}, true); }
         runFor (200);
         browser->toggleHeading (1);
         CHECK_EQ (rows().joinIntoString ("|"), String ("Instruments|Alpha Synth|Audio Effects|Zeta Verb"));
@@ -280,9 +312,9 @@ TEST ("browser: a heading folds its plug-ins away and back; while searching, eve
         // Choosing the picture chooses the plug-in, and dragging it drags the plug-in.
         list.selectRow (3);
         CHECK (list.isRowSelected (1));
-        SparseSet<int> picture;
-        picture.addRange ({ 2, 3 });
-        CHECK (model->getDragSourceDescription (picture).toString().startsWith ("plugin:"));
+        kf::ui::RowSet picture;
+        picture.addRange (2, 3);
+        CHECK (model->getDragSourceDescription (picture).startsWith ("plugin:"));
         // Pictures off (the Pictures button): names only, and back.
         browser->showPictures (false);
         CHECK_EQ (rows().joinIntoString ("|"), String ("Instruments|Alpha Synth|Audio Effects|Zeta Verb"));
@@ -353,7 +385,8 @@ TEST ("crash reports: a run that ended without quitting and wrote no report brin
     CHECK (reports.getChildFile ("Kalibre-2026-11-26-111219.ips").existsAsFile());   // macOS's, beside it
     CHECK (! reports.getChildFile ("Kalibre-2026-11-20-090000.ips").existsAsFile());
     // Told on the next start as any crash is: in Kalibre's words, the version that crashed.
-    CHECK (crash::since (reports, Time()).contains (report));
+    const auto told = crash::since (reports, Time());
+    CHECK (std::find (told.begin(), told.end(), kf::File (report)) != told.end());
     CHECK_EQ (crash::summary (report), String ("a bad memory access"));
     const auto text = report.loadFileAsString();
     CHECK (text.startsWith ("Kalibre 1.3.0 quit unexpectedly"));
@@ -399,13 +432,13 @@ TEST ("pictures: the plug-in being photographed when Kalibre closed is named onc
     pictures::folder().getChildFile ("Taking.txt").replaceWithText ("VST3-Active Equalizer-1-2\nActive Equalizer\n");
     CHECK_EQ (pictures::Taker::closedKalibre(), String ("Active Equalizer"));
     CHECK (pictures::Taker::closedKalibre().isEmpty());   // once
-    CHECK (pictures::Taker::skipped().contains ("VST3-Active Equalizer-1-2"));
+    CHECK (kf::contains (pictures::Taker::skipped(), "VST3-Active Equalizer-1-2"));
     pictures::setFolder ({});
 }
 
 TEST ("devices: Window Off lets go of a plug-in's window, which stays gone, saved with the song, until it's turned on; it's off by default; one undo step (0142)")
 {
-    theme::LookAndFeel look;
+    theme::JuceLook look;
     LookAndFeel::setDefaultLookAndFeel (&look);
     {
         PluginManager plugins (listFolder ("WindowOffList"));
@@ -423,26 +456,26 @@ TEST ("devices: Window Off lets go of a plug-in's window, which stays gone, save
         // Off the screen here: on the Mac the rack would wait for a window to open the plug-in's (0110).
         const bool needed = DeviceRack::pluginsNeedAWindow;
         DeviceRack::pluginsNeedAWindow = false;
-        DeviceRack rack (c);
+        uikf::Carried<DeviceRack> rack (c);
         rack.setSize (1200, 320);
-        rack.rebuild();
+        rack->rebuild();
         MessageManager::getInstance()->runDispatchLoopUntil (50);
-        CHECK (rack.editorOf (dev) != nullptr);
+        CHECK (rack->editorOf (dev) != nullptr);
         const auto steps = c.history.size();
         c.apply ("Plug-in Window Off", [dev] (Project& p) { p.device (dev)->windowOff = true; });
         MessageManager::getInstance()->runDispatchLoopUntil (50);
-        CHECK (rack.editorOf (dev) == nullptr);
-        CHECK (engine.instance (dev) != nullptr);              // still loaded, still playing
+        CHECK (rack->editorOf (dev) == nullptr);
+        CHECK (engine.deviceInstance (dev) != nullptr);              // still loaded, still playing
         CHECK_EQ (c.history.size(), steps + 1);
         // Kept in the song.
         auto back = file::load (file::save (c.project));
         CHECK (back.has_value() && back->device (dev)->windowOff);
-        rack.rebuild();
+        rack->rebuild();
         MessageManager::getInstance()->runDispatchLoopUntil (50);
-        CHECK (rack.editorOf (dev) == nullptr);
+        CHECK (rack->editorOf (dev) == nullptr);
         c.undo();
         MessageManager::getInstance()->runDispatchLoopUntil (50);
-        CHECK (rack.editorOf (dev) != nullptr);
+        CHECK (rack->editorOf (dev) != nullptr);
         DeviceRack::pluginsNeedAWindow = needed;
     }
     LookAndFeel::setDefaultLookAndFeel (nullptr);
@@ -450,7 +483,7 @@ TEST ("devices: Window Off lets go of a plug-in's window, which stays gone, save
 
 TEST ("devices: a plug-in's window scrolled out of the rack's view isn't shown, so it isn't drawn; scrolled back, it is (0142)")
 {
-    theme::LookAndFeel look;
+    theme::JuceLook look;
     LookAndFeel::setDefaultLookAndFeel (&look);
     {
         PluginManager plugins (listFolder ("OutOfViewList"));
@@ -468,18 +501,18 @@ TEST ("devices: a plug-in's window scrolled out of the rack's view isn't shown, 
         CHECK_EQ (devs.size(), (size_t) 5);
         // In a window on the screen, only wide enough for two or so of them.
         DocumentWindow win ("Rack", Colours::black, 0);
-        auto* rack = new DeviceRack (c);
+        auto* rack = new uikf::Carried<DeviceRack> (c);
         rack->setSize (800, 300);
         win.setContentOwned (rack, true);
         win.setVisible (true);
-        rack->rebuild();
+        rack->get().rebuild();
         MessageManager::getInstance()->runDispatchLoopUntil (100);
-        Viewport* view = nullptr;
-        for (auto* ch : rack->getChildren()) if (auto* v = dynamic_cast<Viewport*> (ch)) view = v;
+        theme::Viewport* view = nullptr;   // Kalibre's own (0197 layer 4)
+        for (auto* ch : rack->getChildren()) if (auto* v = uikf::viewIn<theme::Viewport> (ch)) view = v;
         CHECK (view != nullptr);
         // Can it be drawn: on the Mac, its own view with nothing above it hidden.
-        auto shown = [&] (Id d) { return rack->onScreen (d); };
-        CHECK (rack->editorOf (devs.back()) != nullptr);   // made, but not shown
+        auto shown = [&] (Id d) { return rack->get().onScreen (d); };
+        CHECK (rack->get().editorOf (devs.back()) != nullptr);   // made, but not shown
         CHECK (shown (devs.front()));
         CHECK (! shown (devs.back()));
         if (view != nullptr)
@@ -505,7 +538,7 @@ TEST ("devices: a plug-in's window scrolled out of the rack's view isn't shown, 
 
 TEST ("browser: plug-ins by developer, a star for favourites, only those, A to Z or Z to A, kept for next time (0185)")
 {
-    theme::LookAndFeel look;
+    theme::JuceLook look;
     LookAndFeel::setDefaultLookAndFeel (&look);
     pictureFolder();
     const auto folder = listFolder ("OrderList");
@@ -513,15 +546,15 @@ TEST ("browser: plug-ins by developer, a star for favourites, only those, A to Z
     {
         auto* model = b.pluginList().getListBoxModel();
         StringArray r;
-        for (int i = 0; i < model->getNumRows(); ++i) r.add (model->getNameForRow (i));
+        for (int i = 0; i < model->getNumRows(); ++i) r.add (String::fromUTF8 (model->getNameForRow (i).toRawUTF8()));
         return r.joinIntoString ("|");
     };
-    auto click = [] (ListBox& list, int row, int x, bool right = false)
+    auto click = [] (theme::ListBox& list, int row, int x, bool right = false)   // Kalibre's own list (0197 layer 4)
     {
-        list.getListBoxModel()->listBoxItemClicked (row, MouseEvent (Desktop::getInstance().getMainMouseSource(), { (float) x, 5.0f },
-                                                                     ModifierKeys (right ? ModifierKeys::rightButtonModifier : ModifierKeys::leftButtonModifier),
-                                                                     MouseInputSource::defaultPressure, 0.0f, 0.0f, 0.0f, 0.0f, &list, &list,
-                                                                     Time::getCurrentTime(), { (float) x, 5.0f }, Time::getCurrentTime(), 1, false));
+        kf::ui::Mouse m;
+        m.position = m.downPosition = { (float) x, 5.0f };
+        m.mods = right ? kf::ui::Modifiers::rightButton : kf::ui::Modifiers::leftButton;
+        list.getListBoxModel()->listBoxItemClicked (row, m);
     };
     {
         PluginManager plugins (folder);
@@ -535,7 +568,7 @@ TEST ("browser: plug-ins by developer, a star for favourites, only those, A to Z
         for (auto& d : { a, z, m }) plugins.known().addType (d);
         MainComponent w (c);
         w.setSize (1440, 900);
-        w.showBrowser (Browser::Tab::Plugins);
+        w->showBrowser (Browser::Tab::Plugins);
         auto* browser = browserOf (w);
         CHECK (browser != nullptr);
         if (! browser) return;
@@ -571,7 +604,7 @@ TEST ("browser: plug-ins by developer, a star for favourites, only those, A to Z
         MessageManager::getInstance()->runDispatchLoopUntil (50);
         CHECK_EQ (rowsOf (*browser), String ("Acme|Mid Synth, favourite"));
         // The order menu: A to Z, Z to A, Shuffle; As Listed only for patches.
-        auto menu = browser->orderMenu();
+        auto menu = uikf::toJuce (browser->orderMenu());
         StringArray items;
         for (PopupMenu::MenuItemIterator it (menu); it.next();) if (it.getItem().text.isNotEmpty()) items.add (it.getItem().text);
         CHECK_EQ (items.joinIntoString ("|"), String ("A to Z|Z to A|Shuffle"));
@@ -579,7 +612,7 @@ TEST ("browser: plug-ins by developer, a star for favourites, only those, A to Z
         CHECK_EQ (browser->byTypeButton().getButtonText(), String ("By Player"));
         CHECK (browser->byTypeButton().getToggleState());   // the Patches tab's own
         CHECK (! browser->favouritesOnlyButton().getToggleState());
-        menu = browser->orderMenu();
+        menu = uikf::toJuce (browser->orderMenu());
         CHECK (PopupMenu::MenuItemIterator (menu).next());
         browser->showTab (Browser::Tab::Plugins);
     }
@@ -595,7 +628,7 @@ TEST ("browser: plug-ins by developer, a star for favourites, only those, A to Z
         plugins.known().addType (m);
         MainComponent w (c);
         w.setSize (1440, 900);
-        w.showBrowser (Browser::Tab::Plugins);
+        w->showBrowser (Browser::Tab::Plugins);
         auto* browser = browserOf (w);
         CHECK (browser != nullptr);
         if (browser)
@@ -611,7 +644,7 @@ TEST ("browser: plug-ins by developer, a star for favourites, only those, A to Z
 
 TEST ("browser: the patches found are kept, and shown at once next time with nothing read, as the plug-ins are (0187)")
 {
-    theme::LookAndFeel look;
+    theme::JuceLook look;
     LookAndFeel::setDefaultLookAndFeel (&look);
     pictureFolder();
     const auto folder = listFolder ("KeptPatches");
@@ -630,14 +663,14 @@ TEST ("browser: the patches found are kept, and shown at once next time with not
     CHECK (patchsources::keptFile (c) == folder.getChildFile ("Patches.json"));
     MainComponent w (c);
     w.setSize (1440, 900);
-    w.showBrowser (Browser::Tab::Patches);
+    w->showBrowser (Browser::Tab::Patches);
     auto* browser = browserOf (w);
     CHECK (browser != nullptr);
     if (! browser) return;
     // At once: no waiting for the players' lists or the drives (none here has the Engine patch).
     auto* model = browser->patchList().getListBoxModel();
     StringArray rows;
-    for (int i = 0; i < model->getNumRows(); ++i) rows.add (model->getNameForRow (i));
+    for (int i = 0; i < model->getNumRows(); ++i) rows.add (String::fromUTF8 (model->getNameForRow (i).toRawUTF8()));
     CHECK (rows.contains ("Violins I, Berlin Symphonic Strings"));
     CHECK (rows.contains ("Anvil, Dark Era 2"));
     CHECK (browser->lookAgainButton().isEnabled());   // not reading
@@ -654,7 +687,7 @@ TEST ("browser: the patches found are kept, and shown at once next time with not
 
 TEST ("patches: a Kontakt patch dropped on the window the rack opens for its new track; a window the rack closed isn't closed again (Build 473's crash, 0187)")
 {
-    theme::LookAndFeel look;
+    theme::JuceLook look;
     LookAndFeel::setDefaultLookAndFeel (&look);
     {
         const auto folder = listFolder ("KontaktDrop");
@@ -679,27 +712,50 @@ TEST ("patches: a Kontakt patch dropped on the window the rack opens for its new
         const bool needed = DeviceRack::pluginsNeedAWindow;
         DeviceRack::pluginsNeedAWindow = false;
         // Kalibre's own hidden window opened, a second on, as no rack showed Kontakt's (longer on a busy computer).
-        auto* inst = engine.instance (dev);
+        auto* inst = engine.deviceInstance (dev);
         CHECK (inst != nullptr);
-        runFor (10000, [inst] { return inst == nullptr || inst->getActiveEditor() != nullptr; });
-        if (inst) CHECK (inst->getActiveEditor() != nullptr);
+        runFor (10000, [inst] { return inst == nullptr || testing::activeWindow (*inst) != nullptr; });
+        if (inst) CHECK (testing::activeWindow (*inst) != nullptr);
         {
-            DeviceRack rack (c);   // then the rack shows the track: its window for Kontakt closes the other
+            uikf::Carried<DeviceRack> rack (c);   // then the rack shows the track: its window for Kontakt closes the other
             rack.setSize (1200, 320);
-            rack.rebuild();
+            rack->rebuild();
             runFor (100);
-            auto* inRack = rack.editorOf (dev);
+            auto* inRack = rack->editorOf (dev);
             CHECK (inRack != nullptr);
-            Component::SafePointer<Component> watch (inRack);
+            kf::WeakReference<DevicePanel> watch (inRack);
             runFor (60000, [] { return ! kontakt::busy(); });
             CHECK (! kontakt::busy());
             runFor (100);
             // The loader finished (nothing here takes a dropped file) and closed nothing of the rack's.
             CHECK (watch != nullptr);
-            CHECK (rack.editorOf (dev) == inRack);
-            if (inst) CHECK (inst->getActiveEditor() == inRack);
+            CHECK (rack->editorOf (dev) == inRack);
+            if (inst) CHECK (testing::activeWindow (*inst) == inRack);
         }
         DeviceRack::pluginsNeedAWindow = needed;
+    }
+    LookAndFeel::setDefaultLookAndFeel (nullptr);
+}
+
+TEST ("stage 6 (0199, layer 6): a right-click in the Plug-in Manager is headed \"File Riffer As\" or \"File 2 Plug-ins As\", in Kalibre's words, not the code's")
+{
+    theme::JuceLook look;
+    LookAndFeel::setDefaultLookAndFeel (&look);
+    {
+        PluginManager plugins (listFolder ("FileAsList"));
+        const auto riffer = fake ("Riffer"), echo = fake ("Echo", "Fake", false);
+        for (auto& d : { riffer, echo }) plugins.known().addType (d);
+        Engine engine (plugins);
+        Controller c (engine);
+        uikf::Carried<PluginManagerView> view (c);
+        view.setSize (1100, 500);
+        auto heading = [&view] (const std::vector<kf::plugins::Description>& ds)
+        {
+            const auto m = view->fileAsMenu (ds);
+            return m.items().empty() || ! m.items().front().isHeader() ? kf::String() : m.items().front().text;
+        };
+        CHECK_EQ (toJuce (heading ({ riffer })), String ("File Riffer As"));
+        CHECK_EQ (toJuce (heading ({ riffer, echo })), String ("File 2 Plug-ins As"));
     }
     LookAndFeel::setDefaultLookAndFeel (nullptr);
 }

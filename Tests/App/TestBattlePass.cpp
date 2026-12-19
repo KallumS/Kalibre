@@ -1,9 +1,15 @@
 // DAW Battle Pass inside Kalibre (decision 0111): the musician's script, unchanged,
 // on Kalibre's ReaImGui and a `reaper` answered from the song.
 #include "Check.h"
+#include "JuceLook.h"
+#include "BuiltFor.h"   // KF_MAC, KF_WINDOWS, KF_LINUX (0199 layer 7)
+#include <cstdlib>
 #include "BattlePass.h"
+#include "SettingsWindow.h"
+#include "Window.h"
 #include "Edit.h"
 #include "MainComponent.h"
+#include "JuceWindows.h"
 
 using namespace kal;
 using namespace juce;
@@ -188,7 +194,7 @@ TEST ("battle pass: seven left clicks in a row on the Making Music timer open it
     CHECK (s.click (t += 300));
 
     Rig rig;
-    theme::LookAndFeel look;
+    theme::JuceLook look;
     LookAndFeel::setDefaultLookAndFeel (&look);
     {
         PluginManager plugins;
@@ -197,26 +203,26 @@ TEST ("battle pass: seven left clicks in a row on the Making Music timer open it
         c.project = Project();
         MainComponent w (c);
         w.setSize (1440, 900);
-        w.startBattlePass (0);
-        CHECK (w.battlePass != nullptr);
-        if (w.battlePass)
+        w->startBattlePass (0);
+        CHECK (w->battlePass != nullptr);
+        if (w->battlePass)
         {
-            CHECK (! w.battlePass->isShown());
-            auto& timer = w.topBar().timerReadout();
+            CHECK (! w->battlePass->isShown());
+            auto& timer = w->topBar().timerReadout();
             auto click = [&]
             {
-                const auto at = timer.getLocalBounds().getCentre().toFloat();
-                MouseEvent e (Desktop::getInstance().getMainMouseSource(), at, ModifierKeys (ModifierKeys::leftButtonModifier), 1.0f,
-                              0, 0, 0, 0, &timer, &timer, Time::getCurrentTime(), at, Time::getCurrentTime(), 1, false);
+                kf::ui::Mouse e;
+                e.position = e.downPosition = { (float) timer.getWidth() / 2, (float) timer.getHeight() / 2 };
+                e.mods.flags = kf::ui::Modifiers::leftButton;
                 timer.mouseDown (e);
             };
             for (int i = 0; i < 6; ++i) click();
-            CHECK (! w.battlePass->isShown());
+            CHECK (! w->battlePass->isShown());
             click();
-            CHECK (w.battlePass->isShown());
-            if (auto* win = w.battlePass->window()) CHECK_EQ (win->getName(), String ("DAW Battle Pass"));
-            w.battlePass->hide();
-            CHECK (! w.battlePass->isShown());
+            CHECK (w->battlePass->isShown());
+            if (auto* win = w->battlePass->window()) CHECK_EQ (win->getName(), String ("DAW Battle Pass"));
+            w->battlePass->hide();
+            CHECK (! w->battlePass->isShown());
         }
     }
     LookAndFeel::setDefaultLookAndFeel (nullptr);
@@ -254,4 +260,78 @@ TEST ("battle pass: says Kalibre, song, clip and section, never REAPER, project,
     bp.frameNow();
     CHECK_EQ (bp.error(), String());
     CHECK (! BattlePass::resourceFolder().getChildFile ("Scripts/__startup.lua").exists());
+}
+
+TEST ("battle pass (0197, layer 7): its window is Kalibre's own, the script's view in it; Command-W closes it, Esc is the game's")
+{
+    Rig rig;
+    PluginManager plugins;
+    Engine engine (plugins);
+    Controller c (engine);
+    c.project = Project();
+    // The size JUCE's window has, as the script asks (SetNextWindowSize 920 x 780), the
+    // Mac shrinking it to a smaller screen (CI's) as it does any window.
+    int juceWidth = 0, juceHeight = 0;
+    {
+        testing::JuceWindows juce;   // JUCE's DocumentWindow, as KALIBRE_JUCE_WINDOWS=on gave (0199 layer 7)
+        BattlePass theirs (c);
+        theirs.show();
+        MessageManager::getInstance()->runDispatchLoopUntil (50);
+        if (auto* tw = theirs.window()) { juceWidth = tw->getWidth(); juceHeight = tw->getHeight(); }
+        theirs.hide();
+    }
+    CHECK (juceWidth > 0 && juceWidth <= 920);
+    CHECK (juceHeight > 0 && juceHeight <= 780);
+    BattlePass bp (c);
+    bp.show();
+    MessageManager::getInstance()->runDispatchLoopUntil (50);
+    CHECK (bp.isShown());
+    auto* w = bp.window();
+    CHECK (w != nullptr);
+    if (w == nullptr) return;
+    CHECK_EQ (w->getName(), String ("DAW Battle Pass"));
+    CHECK_EQ (w->getWidth(), juceWidth);
+    CHECK_EQ (w->getHeight(), juceHeight);
+    if (auto* own = w->ownWindow())
+    {
+        // Esc skips a celebration in the game, and never closes the window.
+        own->key (kf::ui::Key (kf::ui::Key::escape));
+        CHECK (bp.isShown());
+        CHECK (own->key (kf::ui::Key ('W', kf::ui::Modifiers (kf::ui::Modifiers::command))));
+        CHECK (! bp.isShown());
+        bp.show();
+        CHECK (bp.isShown());
+    }
+    else CHECK (false);   // always Kalibre's own (JUCE's windows gone, 0199 layer 7)
+    bp.hide();
+    CHECK (! bp.isShown());
+}
+
+TEST ("battle pass (UAT 16 December): Command-W closes its window after a click in the game too, the game's view holding the keys (the musician's report: ⌘W did nothing after Not Now)")
+{
+    Rig rig;
+    PluginManager plugins;
+    Engine engine (plugins);
+    Controller c (engine);
+    c.project = Project();
+    BattlePass bp (c);
+    bp.show();
+    MessageManager::getInstance()->runDispatchLoopUntil (100);
+    auto* w = bp.window();
+    CHECK (w != nullptr);
+    auto* own = w != nullptr ? w->ownWindow() : nullptr;
+    if (own == nullptr) { CHECK (false); bp.hide(); return; }   // always Kalibre's own (JUCE's windows gone, 0199 layer 7)
+    // A click in the game: its view takes the keys, as clicking Not Now did.
+    const kf::draw::Point middle { (float) w->getWidth() / 2, (float) w->getHeight() / 2 };
+    own->mouseDown (middle, kf::ui::Modifiers (kf::ui::Modifiers::leftButton), 10.0);
+    own->mouseUp (middle, {}, 10.1);
+    MessageManager::getInstance()->runDispatchLoopUntil (50);
+    CHECK (own->focused() != nullptr);
+    // A letter is still the game's; Esc too.
+    own->key (kf::ui::Key ('q'));
+    own->key (kf::ui::Key (kf::ui::Key::escape));
+    CHECK (bp.isShown());
+    CHECK (own->key (kf::ui::Key ('W', kf::ui::Modifiers (kf::ui::Modifiers::command))));
+    CHECK (! bp.isShown());
+    bp.hide();
 }

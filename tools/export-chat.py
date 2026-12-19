@@ -2,7 +2,8 @@
 # python3 -I tools/export-chat.py <transcript.jsonl> docs/sessions/<date>-chat-history.md ["Title" "What this part covers."]
 # Without a title and description, the second part's heading is used.
 # A fifth argument, a date (2026-12-01), keeps only what was said from that day on:
-# a session that ran over several days, backed up in parts.
+# a session that ran over several days, backed up in parts. A time too (2026-12-15T23:08,
+# UTC, as the transcript keeps it) starts where an earlier part stopped.
 import json, re, sys
 src, out = sys.argv[1], sys.argv[2]
 since = sys.argv[5] if len(sys.argv) > 5 else ''
@@ -38,7 +39,7 @@ mine = replies = tools = 0
 open_claude = False
 for raw in open(src):
     d = json.loads(raw)
-    if since and d.get('timestamp', '')[:10] < since: continue
+    if since and d.get('timestamp', '')[:len(since)] < since: continue
     t = d.get('type')
     if t == 'user' and not d.get('isMeta') and not d.get('isCompactSummary'):
         c = d['message']['content']

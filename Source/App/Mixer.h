@@ -8,11 +8,13 @@
 
 #pragma once
 
+#include "Messages.h"
 #include <map>
 #include <set>
 
 #include "Controller.h"
 #include "Theme.h"
+#include "Uikf.h"
 
 namespace kal
 {
@@ -21,11 +23,13 @@ class ChannelStrip;
 
 // The master's loudness (decision 0033): momentary, short-term, integrated,
 // range, true peak and correlation, with the history of the short-term reading.
-class LoudnessPanel : public juce::Component
+// Kalibre's own views (kf::ui, 0197, layer 2), the mixer and its strips; their
+// controls, and the scrolling strip of tracks, JUCE's until layer 4.
+class LoudnessPanel : public kf::ui::View
 {
 public:
     explicit LoudnessPanel (Controller&);
-    void paint (juce::Graphics&) override;
+    void paint (kf::draw::Canvas&) override;
     void resized() override;
     void tick();
 
@@ -35,36 +39,39 @@ private:
     std::vector<float> history;   // short-term, once a tick
     double m = -100, s = -100, i = -100, lra = 0, tp = -100, corr = 0;
     float heldPeak = -100;
+    uikf::Children jucePart { *this };
 };
 
-class Mixer : public juce::Component, private juce::ChangeListener, private juce::Timer
+class Mixer : public kf::ui::View, private kf::ChangeListener, private kf::Timer
 {
 public:
     explicit Mixer (Controller&);
     ~Mixer() override;
-    void paint (juce::Graphics&) override;
+    void paint (kf::draw::Canvas&) override;
     void resized() override;
     // Where a track's strip can be seen in the mixer: clipped to the scrolling
     // part when it's in it (tests: the master's is always all there, the UAT).
-    juce::Rectangle<int> stripShown (Id) const;
+    kf::draw::IntRect stripShown (Id) const;
 
 private:
     Controller& c;
-    juce::Viewport viewport;
-    juce::Component strip;
-    juce::OwnedArray<ChannelStrip> strips;
+    kf::ui::View strip;          // the tracks' strips, side by side
+    theme::Viewport viewport;    // Kalibre's own (0197 layer 4): scrolls them
+    using Strip = ChannelStrip;
+    juce::OwnedArray<Strip> strips;
     LoudnessPanel loudness;
-    juce::String shape;
+    kf::String shape;
     // Thousands of tracks (0175): strips are kept by track and made only for new ones;
     // only those in sight are updated and metered, the rest when scrolled to.
     std::map<Id, int> sendsOf;                 // each strip's sends when it was made
     std::set<Id> stale;                        // out of sight when the song changed
-    juce::Range<int> lastSeen;
-    bool inSight (const ChannelStrip&) const;
+    std::pair<int, int> lastSeen;   // the strip's part seen, left to right
+    bool inSight (const Strip&) const;
     void rebuild();
-    void choose (Id, const juce::ModifierKeys&);
-    void changeListenerCallback (juce::ChangeBroadcaster*) override;
+    void choose (Id, kf::ui::Modifiers);
+    void changeListenerCallback (kf::ChangeBroadcaster*) override;
     void timerCallback() override;
+    uikf::Children jucePart { *this };
 };
 
 } // namespace kal

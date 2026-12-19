@@ -30,10 +30,14 @@
 
 #pragma once
 
+#include "Locks.h"
+#include "DeviceInstance.h"
+#include "Parameter.h"
+#include "Processor.h"
 #include "Loudness.h"
 #include "Model.h"
 
-#include <juce_audio_processors/juce_audio_processors.h>
+#include <juce_gui_basics/juce_gui_basics.h>
 
 namespace kal
 {
@@ -42,7 +46,9 @@ class PluginManager;
 
 PluginRef containerRef();
 
-class ContainerProcessor : public juce::AudioPluginInstance
+// Kalibre's own processor (stage 6, 0199 layer 3), held by its DeviceInstance;
+// the plug-ins in it are JUCE's still (layer 4).
+class ContainerProcessor : public kf::audio::Processor
 {
 public:
     static constexpr int slotCount = 8;
@@ -54,21 +60,21 @@ public:
     struct Slot
     {
         PluginRef ref;                                   // no format: an empty place
-        std::unique_ptr<juce::AudioPluginInstance> plugin;   // null when its plug-in couldn't be loaded
+        std::unique_ptr<DeviceInstance> plugin;   // null when its plug-in couldn't be loaded
 
-        juce::AudioParameterBool* on = nullptr;
-        juce::AudioParameterBool* solo = nullptr;
-        juce::AudioParameterChoice* width = nullptr;
-        juce::AudioParameterFloat* low = nullptr;        // Hz; 20 is no low edge
-        juce::AudioParameterFloat* high = nullptr;       // Hz; 20 000 is no high edge
-        juce::AudioParameterFloat* gainDb = nullptr;
-        juce::AudioParameterFloat* pan = nullptr;
+        kf::audio::ParameterBool* on = nullptr;
+        kf::audio::ParameterBool* solo = nullptr;
+        kf::audio::ParameterChoice* width = nullptr;
+        kf::audio::ParameterFloat* low = nullptr;        // Hz; 20 is no low edge
+        kf::audio::ParameterFloat* high = nullptr;       // Hz; 20 000 is no high edge
+        kf::audio::ParameterFloat* gainDb = nullptr;
+        kf::audio::ParameterFloat* pan = nullptr;
         // Mono (0118): its own parameter, made after every other, so songs saved before keep
         // their Stereo, Mid and Side (choices are saved as fractions) and their automation.
-        juce::AudioParameterBool* mono = nullptr;
+        kf::audio::ParameterBool* mono = nullptr;
 
         // The audio thread's.
-        juce::AudioBuffer<float> held;                   // what passes by, held back by the plug-in's delay
+        kf::audio::Buffer<float> held;                   // what passes by, held back by the plug-in's delay
         int heldAt = 0, latency = 0;
         struct Filters;                                  // the band's Linkwitz-Riley split
         std::shared_ptr<Filters> filters;
@@ -79,14 +85,14 @@ public:
     };
 
     // Message thread.
-    bool loadPlugin (int slot, const PluginRef&, juce::String& error);
+    bool loadPlugin (int slot, const PluginRef&, kf::String& error);
     void clearSlot (int slot);
     void moveSlot (int from, int to);
     const Slot& slot (int i) const { return slots[(size_t) i]; }
     Slot& slot (int i) { return slots[(size_t) i]; }
     int firstEmpty() const;   // slotCount when full
 
-    juce::AudioParameterBool* matchLoudness = nullptr;
+    kf::audio::ParameterBool* matchLoudness = nullptr;
     std::atomic<float> appliedGainDb { 0 };   // what Match Loudness is doing now
 
     // Shown by the app: choose a plug-in for a place (set by the device rack).
@@ -94,31 +100,25 @@ public:
     std::function<void()> onSlotsChanged;
 
     //==========================================================================
-    const juce::String getName() const override { return "Container"; }
-    void fillInPluginDescription (juce::PluginDescription&) const override;
+    kf::String getName() const override { return "Container"; }
+    Layout layout() const override { return { 2, 2 }; }
+    Description describe() const override;
     void prepareToPlay (double, int) override;
     void releaseResources() override;
-    void processBlock (juce::AudioBuffer<float>&, juce::MidiBuffer&) override;
+    void processBlock (kf::audio::Buffer<float>&, kf::midi::Buffer&) override;
     double getTailLengthSeconds() const override;
     bool acceptsMidi() const override { return false; }
     bool producesMidi() const override { return false; }
-    bool hasEditor() const override { return true; }
-    juce::AudioProcessorEditor* createEditor() override;
-    int getNumPrograms() override { return 1; }
-    int getCurrentProgram() override { return 0; }
-    void setCurrentProgram (int) override {}
-    const juce::String getProgramName (int) override { return {}; }
-    void changeProgramName (int, const juce::String&) override {}
-    void getStateInformation (juce::MemoryBlock&) override;
-    void setStateInformation (const void*, int) override;
+    std::vector<std::uint8_t> getState() const override;
+    void setState (const std::uint8_t*, std::size_t) override;
 
 private:
     PluginManager& plugins;
     std::array<Slot, slotCount> slots;
-    juce::CriticalSection slotLock;   // taken by the audio thread only with tryEnter
+    kf::CriticalSection slotLock;   // taken by the audio thread only with tryEnter
 
-    juce::AudioBuffer<float> toPlugin, passing, input;
-    juce::MidiBuffer noMidi;
+    kf::audio::Buffer<float> toPlugin, passing, input;
+    kf::midi::Buffer noMidi;
     loudness::Meter inMeter, outMeter;
     double rate = 48000;
     int block = 512;
@@ -126,7 +126,7 @@ private:
 
     void prepareSlot (Slot&);
     void updateLatency();
-    void processSlot (Slot&, juce::AudioBuffer<float>&, int n, bool active);
+    void processSlot (Slot&, kf::audio::Buffer<float>&, int n, bool active);
 };
 
 } // namespace kal

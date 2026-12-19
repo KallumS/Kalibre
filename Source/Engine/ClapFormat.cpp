@@ -1,17 +1,25 @@
+#include "Weak.h"
+#include "MidiMessage.h"
+#include "BuiltFor.h"   // KF_MAC, KF_WINDOWS, KF_LINUX (0199 layer 7)
+#include "Locks.h"
+#include "System.h"
+#include "Maths.h"
 #include "ClapFormat.h"
+#include "Clock.h"
+#include "Files.h"
+#include "DevicePanel.h"
+#include "Plugin.h"
+#include "Draw.h"
+#include "Messages.h"
+#include "Programs.h"
 
 #include <clap/clap.h>
 
 #include <atomic>
 #include <map>
 
-#if JUCE_LINUX || JUCE_BSD
- #include <juce_gui_extra/juce_gui_extra.h>
-#endif
-
 namespace kal::clap
 {
-using namespace juce;
 
 namespace
 {
@@ -21,15 +29,15 @@ thread_local bool onAudioThread = false;
 // One loaded .clap: its entry is initialised once however many plug-ins use it.
 struct Library
 {
-    explicit Library (const File& bundle)
+    explicit Library (const kf::File& bundle)
     {
-        File binary = bundle;
-       #if JUCE_MAC
+        kf::File binary = bundle;
+       #if KF_MAC
         if (bundle.isDirectory())
         {
             auto macos = bundle.getChildFile ("Contents/MacOS");
-            auto files = macos.findChildFiles (File::findFiles, false);
-            if (! files.isEmpty()) binary = files.getFirst();
+            auto files = macos.findChildFiles (kf::File::findFiles, false);
+            if (! files.empty()) binary = files.front();
         }
        #endif
         if (! lib.open (binary.getFullPathName())) return;
@@ -51,26 +59,44 @@ struct Library
         return entry ? static_cast<const clap_plugin_factory_t*> (entry->get_factory (CLAP_PLUGIN_FACTORY_ID)) : nullptr;
     }
 
-    DynamicLibrary lib;
+    kf::DynamicLibrary lib;
     const clap_plugin_entry_t* entry = nullptr;
     bool initialised = false;
 };
 
-std::shared_ptr<Library> openLibrary (const File& f)
+// Loaded once a process and kept, as VST3's modules are (and JUCE's hosting keeps
+// them): unloaded with its last plug-in, something of it the system still held
+// outlived its code, and Kalibre crashed as it quit with Pro-Q 4 in the rack (the
+// UAT of 16 December: the Mac's pool of objects to let go of, emptied after).
+// Never let go, not even as the process ends: its deinit and unloading would come
+// after everything else of it, where nothing waits for them.
+std::shared_ptr<Library> openLibrary (const kf::File& f)
 {
-    static std::map<String, std::weak_ptr<Library>> open;
-    static CriticalSection lock;
-    const ScopedLock sl (lock);
+    static auto& open = *new std::map<kf::String, std::shared_ptr<Library>>();
+    static kf::CriticalSection lock;
+    const kf::ScopedLock sl (lock);
     auto& slot = open[f.getFullPathName()];
-    if (auto existing = slot.lock()) return existing;
+    if (slot != nullptr) return slot;
     auto made = std::make_shared<Library> (f);
     if (! made->entry) return nullptr;
     slot = made;
     return made;
 }
 
-int idHash (const char* clapId) { return String (clapId).hashCode(); }
 
+} // namespace
+
+// JUCE's String (clapId).hashCode(): JUCE read a C string a byte a letter (as ASCII,
+// so a byte past 127 is that letter, not UTF-8), each 31 times the last plus the next.
+int idNumber (const char* clapId)
+{
+    std::uint32_t h = 0;
+    for (auto* p = clapId; p != nullptr && *p != 0; ++p) h = 31u * h + (std::uint32_t) (unsigned char) *p;
+    return (int) h;
+}
+
+namespace
+{
 bool hasFeature (const clap_plugin_descriptor_t* d, const char* feature)
 {
     if (! d->features) return false;
@@ -79,17 +105,17 @@ bool hasFeature (const clap_plugin_descriptor_t* d, const char* feature)
     return false;
 }
 
-void fillDescription (PluginDescription& p, const clap_plugin_descriptor_t* d, const File& file)
+void fillDescription (kf::plugins::Description& p, const clap_plugin_descriptor_t* d, const kf::File& file)
 {
-    p.name = String::fromUTF8 (d->name);
-    p.descriptiveName = String::fromUTF8 (d->description ? d->description : d->name);
-    p.manufacturerName = String::fromUTF8 (d->vendor ? d->vendor : "");
-    p.version = String::fromUTF8 (d->version ? d->version : "");
-    p.pluginFormatName = ClapPluginFormat::formatName();
+    p.name = kf::String::fromUTF8 (d->name);
+    p.descriptiveName = kf::String::fromUTF8 (d->description ? d->description : d->name);
+    p.manufacturerName = kf::String::fromUTF8 (d->vendor ? d->vendor : "");
+    p.version = kf::String::fromUTF8 (d->version ? d->version : "");
+    p.pluginFormatName = "CLAP";
     p.fileOrIdentifier = file.getFullPathName();
     p.lastFileModTime = file.getLastModificationTime();
-    p.lastInfoUpdateTime = Time::getCurrentTime();
-    p.uniqueId = p.deprecatedUid = idHash (d->id);
+    p.lastInfoUpdateTime = kf::time::nowMs();
+    p.uniqueId = p.deprecatedUid = idNumber (d->id);
     p.isInstrument = hasFeature (d, CLAP_PLUGIN_FEATURE_INSTRUMENT);
     p.category = p.isInstrument ? "Instrument"
                : hasFeature (d, CLAP_PLUGIN_FEATURE_NOTE_EFFECT) ? "Note Effect"
@@ -155,7 +181,8 @@ struct EventList
 class ClapInstance;
 
 //==============================================================================
-class ClapParameter : public HostedAudioProcessorParameter
+// A CLAP's parameter as Kalibre's own (0199 layer 4), shown to JUCE's graph as a hosted one.
+class ClapParameter : public kf::plugins::PluginParameter
 {
 public:
     ClapParameter (ClapInstance& o, const clap_param_info_t& info, double value);
@@ -163,40 +190,46 @@ public:
     float getValue() const override { return normalised.load(); }
     void setValue (float v) override;
     float getDefaultValue() const override { return toNormal (defaultValue); }
-    String getName (int maximumStringLength) const override { return name.substring (0, maximumStringLength); }
-    String getLabel() const override { return {}; }
-    String getText (float v, int) const override;
-    float getValueForText (const String&) const override;
-    bool isAutomatable() const override { return (flags & CLAP_PARAM_IS_AUTOMATABLE) != 0; }
+    kf::String getName (int maximumStringLength) const override { return name.substring (0, maximumStringLength); }
+    kf::String getText (float v, int) const override;
+    float getValueForText (const kf::String&) const override;
     bool isDiscrete() const override { return (flags & CLAP_PARAM_IS_STEPPED) != 0; }
     bool isBoolean() const override { return isDiscrete() && max - min == 1.0; }
     int getNumSteps() const override
     {
-        return isDiscrete() ? jmax (2, (int) (max - min) + 1) : AudioProcessor::getDefaultNumParameterSteps();
+        return isDiscrete() ? kf::largest (2, (int) (max - min) + 1) : defaultNumSteps();
     }
-    String getParameterID() const override { return String ((int64) id); }
+    std::vector<kf::String> getAllValueStrings() const override { return {}; }   // as JUCE's hosted parameter gives
+    static kf::audio::ParameterAttributes attributesOf (const clap_param_info_t& info)
+    {
+        kf::audio::ParameterAttributes a;
+        a.automatable = (info.flags & CLAP_PARAM_IS_AUTOMATABLE) != 0;
+        return a;
+    }
 
-    float toNormal (double plain) const { return max > min ? (float) jlimit (0.0, 1.0, (plain - min) / (max - min)) : 0.0f; }
+    float toNormal (double plain) const { return max > min ? (float) kf::limit (0.0, 1.0, (plain - min) / (max - min)) : 0.0f; }
     double toPlain (float n) const { return min + (double) n * (max - min); }
 
     ClapInstance& owner;
     clap_id id;
     void* cookie;
-    String name;
+    kf::String name;
     double min, max, defaultValue;
     uint32_t flags;
     std::atomic<float> normalised { 0.0f };
     std::atomic<bool> changedByPlugin { false };
-    std::atomic<int> gesture { 0 };   // 1 began, 2 ended, from the plug-in
+    std::atomic<int> gesture { 0 };   // from the plug-in: 1 began, 2 ended, both kept when one block has both
 };
 
 //==============================================================================
-class ClapInstance : public AudioPluginInstance, private Timer
+// A CLAP as Kalibre's own plug-in (0199 layer 4): held by its DeviceInstance.
+class ClapInstance : public kf::plugins::Plugin, private kf::Timer
 {
 public:
-    ClapInstance (std::shared_ptr<Library> library, const clap_plugin_descriptor_t* d, const PluginDescription& desc)
-        : AudioPluginInstance (busesFor (desc)), lib (std::move (library)), description (desc)
+    ClapInstance (std::shared_ptr<Library> library, const clap_plugin_descriptor_t* d, const kf::plugins::Description& desc)
+        : lib (std::move (library)), description (desc)
     {
+        busLayout = busesFor (desc);
         host.clap_version = CLAP_VERSION;
         host.host_data = this;
         host.name = "Kalibre";
@@ -209,7 +242,7 @@ public:
         host.request_callback = [] (const clap_host_t* h)
         {
             auto* s = self (h);
-            MessageManager::callAsync ([w = WeakReference<ClapInstance> (s)]
+            kf::messages::post ([w = kf::WeakReference<ClapInstance> (s)]
             {
                 if (auto* i = w.get()) i->plugin->on_main_thread (i->plugin);
             });
@@ -239,8 +272,8 @@ public:
             clap_audio_port_info_t info {};
             if (audioPorts->get (plugin, 1, true, &info) && info.channel_count > 0)
             {
-                sidechainPortChannels = (int) jmin (2u, info.channel_count);
-                addBus (true);
+                sidechainPortChannels = (int) kf::smallest (2u, info.channel_count);
+                busLayout.moreInputs.push_back ({ "Sidechain", sidechainPortChannels, false });
             }
         }
 
@@ -251,6 +284,12 @@ public:
                 prefersClapNotes = (info.preferred_dialect == CLAP_NOTE_DIALECT_CLAP);
         }
 
+        // Its buses as they are at first: the main ones on, the sidechain off.
+        std::vector<int> in, out;
+        if (busLayout.inputs > 0) in.push_back (busLayout.inputs);
+        for (size_t i = 0; i < busLayout.moreInputs.size(); ++i) in.push_back (0);
+        if (busLayout.outputs > 0) out.push_back (busLayout.outputs);
+        setBuses (std::move (in), std::move (out));
         buildParameters();
         startTimerHz (30);
     }
@@ -270,65 +309,54 @@ public:
 
     bool valid() const { return plugin != nullptr; }
 
-    static BusesProperties busesFor (const PluginDescription& d)
+    static Layout busesFor (const kf::plugins::Description& d)
     {
-        BusesProperties b;
-        if (d.numInputChannels > 0) b = b.withInput ("Input", AudioChannelSet::stereo(), true);
-        if (d.numOutputChannels > 0) b = b.withOutput ("Output", AudioChannelSet::stereo(), true);
-        return b;
+        Layout l;
+        l.inputs = d.numInputChannels > 0 ? 2 : 0;
+        l.outputs = d.numOutputChannels > 0 ? 2 : 0;
+        l.inputName = "Input";
+        l.outputName = "Output";
+        return l;
     }
+    Layout layout() const override { return busLayout; }
+    int totalChannels (bool in) const noexcept { int n = 0; for (auto c : in ? inputBuses() : outputBuses()) n += c; return n; }
 
     static ClapInstance* self (const clap_host_t* h) { return static_cast<ClapInstance*> (h->host_data); }
 
     //==========================================================================
-    const String getName() const override { return description.name; }
-    void fillInPluginDescription (PluginDescription& d) const override { d = description; }
+    kf::String getName() const override { return description.name; }
+    kf::plugins::Description describePlugin() const override { return description; }
     bool acceptsMidi() const override { return true; }
     bool producesMidi() const override { return description.category == "Note Effect"; }
     bool isMidiEffect() const override { return description.category == "Note Effect"; }
     double getTailLengthSeconds() const override
     {
-        return (tail && plugin && active) ? (double) tail->get (plugin) / jmax (1.0, getSampleRate()) : 0.0;
+        return (tail && plugin && active) ? (double) tail->get (plugin) / kf::largest (1.0, getSampleRate()) : 0.0;
     }
-    int getNumPrograms() override { return 1; }
-    int getCurrentProgram() override { return 0; }
-    void setCurrentProgram (int) override {}
-    const String getProgramName (int) override { return {}; }
-    void changeProgramName (int, const String&) override {}
-    bool hasEditor() const override
+    bool hasWindow() const override
     {
         if (! gui || ! plugin) return false;
-       #if JUCE_MAC
+       #if KF_MAC
         return gui->is_api_supported (plugin, CLAP_WINDOW_API_COCOA, false);
-       #elif JUCE_LINUX || JUCE_BSD
+       #elif KF_LINUX || KF_BSD
         return gui->is_api_supported (plugin, CLAP_WINDOW_API_X11, false);
        #else
         return false;
        #endif
     }
-    AudioProcessorEditor* createEditor() override;
+    // Whoever holds it for JUCE's graph (its window is that one's editor), set when it's made.
+    DeviceInstance* holder = nullptr;   // the device holding it
 
-    bool canAddBus (bool isInput) const override { return isInput && getBusCount (true) == 1 && sidechainPortChannels > 0; }
-
-    bool canApplyBusCountChange (bool isInput, bool adding, BusProperties& props) override
+    // Stereo in and out, the sidechain its own port's channels; any of them off.
+    bool supportsBuses (const std::vector<int>& in, const std::vector<int>& out) const override
     {
-        if (! adding || ! canAddBus (isInput)) return false;
-        props.busName = "Sidechain";
-        props.defaultLayout = sidechainPortChannels == 1 ? AudioChannelSet::mono() : AudioChannelSet::stereo();
-        props.isActivatedByDefault = false;
-        return true;
-    }
-
-    bool isBusesLayoutSupported (const BusesLayout& l) const override
-    {
-        for (int i = 0; i < l.inputBuses.size(); ++i)
+        for (size_t i = 0; i < in.size(); ++i)
         {
-            const auto& set = l.inputBuses.getReference (i);
-            if (set.isDisabled()) continue;
-            if (i == 1) { if (set.size() != sidechainPortChannels) return false; continue; }
-            if (set != AudioChannelSet::stereo()) return false;
+            if (in[i] == 0) continue;
+            if (i == 1) { if (in[i] != sidechainPortChannels) return false; continue; }
+            if (in[i] != 2) return false;
         }
-        for (auto& set : l.outputBuses) if (! set.isDisabled() && set != AudioChannelSet::stereo()) return false;
+        for (auto n : out) if (n != 0 && n != 2) return false;
         return true;
     }
 
@@ -339,10 +367,11 @@ public:
         if (active) { stopProcessing(); plugin->deactivate (plugin); active = false; }
         lastRate = sampleRate;
         lastBlock = blockSize;
-        active = plugin->activate (plugin, sampleRate, 1, (uint32_t) jmax (1, blockSize));
-        scratchIn.setSize (2, jmax (1, blockSize));
-        scratchSide.setSize (2, jmax (1, blockSize));
-        scratchOut.setSize (2, jmax (1, blockSize));
+        setRateAndBlockSize (sampleRate, blockSize);
+        active = plugin->activate (plugin, sampleRate, 1, (uint32_t) kf::largest (1, blockSize));
+        scratchIn.setSize (2, kf::largest (1, blockSize));
+        scratchSide.setSize (2, kf::largest (1, blockSize));
+        scratchOut.setSize (2, kf::largest (1, blockSize));
         if (latency && active) setLatencySamples ((int) latency->get (plugin));
     }
 
@@ -370,7 +399,7 @@ public:
         paramFifo.finishedWrite (n1 + n2);
     }
 
-    void processBlock (AudioBuffer<float>& buffer, MidiBuffer& midi) override
+    void processBlock (kf::audio::Buffer<float>& buffer, kf::midi::Buffer& midi) override
     {
         onAudioThread = true;
         const int frames = buffer.getNumSamples();
@@ -408,8 +437,8 @@ public:
 
         for (const auto m : midi)
         {
-            const auto msg = m.getMessage();
-            const auto time = (uint32_t) jlimit (0, frames - 1, m.samplePosition);
+            const kf::midi::Message msg (m.data, m.numBytes, m.samplePosition);
+            const auto time = (uint32_t) kf::limit (0, frames - 1, m.samplePosition);
             if (prefersClapNotes && (msg.isNoteOn() || msg.isNoteOff()))
             {
                 clap_event_note_t e {};
@@ -434,9 +463,9 @@ public:
         inEvents.sortByTime();
 
         // Audio: the input is copied, since a plug-in may not expect to work in place.
-        const int inChannels = getTotalNumInputChannels(), outChannels = getTotalNumOutputChannels();
+        const int inChannels = totalChannels (true), outChannels = totalChannels (false);
         for (int c = 0; c < 2; ++c)
-            scratchIn.copyFrom (c, 0, buffer, jmin (c, jmax (0, buffer.getNumChannels() - 1)), 0, frames);
+            scratchIn.copyFrom (c, 0, buffer.getReadPointer (kf::smallest (c, kf::largest (0, buffer.getNumChannels() - 1))), frames);
         float* inPtrs[2] { scratchIn.getWritePointer (0), scratchIn.getWritePointer (1) };
         float* outPtrs[2] { scratchOut.getWritePointer (0), scratchOut.getWritePointer (1) };
         clap_audio_buffer_t ins[2] {}, out {};
@@ -446,11 +475,11 @@ public:
         // The sidechain, when it's switched on: the buffer's channels after the main input's.
         float* sidePtrs[2] { scratchSide.getWritePointer (0), scratchSide.getWritePointer (1) };
         bool side = false;
-        if (getBusCount (true) > 1 && getBus (true, 1)->isEnabled())
+        if (busChannels (true, 1) > 0)
         {
-            const int first = getChannelIndexInProcessBlockBuffer (true, 1, 0);
+            const int first = busChannel (true, 1);
             for (int c = 0; c < sidechainPortChannels; ++c)
-                if (first + c < buffer.getNumChannels()) scratchSide.copyFrom (c, 0, buffer, first + c, 0, frames);
+                if (first + c < buffer.getNumChannels()) scratchSide.copyFrom (c, 0, buffer.getReadPointer (first + c), frames);
             ins[1].data32 = sidePtrs;
             ins[1].channel_count = (uint32_t) sidechainPortChannels;
             side = true;
@@ -479,7 +508,7 @@ public:
             buffer.clear();
         else if (outChannels > 0)
             for (int c = 0; c < buffer.getNumChannels(); ++c)
-                buffer.copyFrom (c, 0, scratchOut, jmin (c, 1), 0, frames);
+                buffer.copyFrom (c, 0, scratchOut.getReadPointer (kf::smallest (c, 1)), frames);
 
         midi.clear();
         for (uint32_t i = 0; i < outEvents.size(); ++i)
@@ -487,7 +516,7 @@ public:
         onAudioThread = false;
     }
 
-    void handleOutput (const clap_event_header_t* h, MidiBuffer& midi)
+    void handleOutput (const clap_event_header_t* h, kf::midi::Buffer& midi)
     {
         if (h->space_id != CLAP_CORE_EVENT_SPACE_ID) return;
         switch (h->type)
@@ -496,16 +525,16 @@ public:
             case CLAP_EVENT_NOTE_OFF:
             {
                 auto* e = reinterpret_cast<const clap_event_note_t*> (h);
-                const int ch = jlimit (1, 16, e->channel + 1);
-                midi.addEvent (h->type == CLAP_EVENT_NOTE_ON ? MidiMessage::noteOn (ch, e->key, (float) e->velocity)
-                                                             : MidiMessage::noteOff (ch, e->key, (float) e->velocity),
-                               (int) h->time);
+                const int ch = kf::limit (1, 16, e->channel + 1);
+                const auto msg = h->type == CLAP_EVENT_NOTE_ON ? kf::midi::Message::noteOn (ch, e->key, (float) e->velocity)
+                                                               : kf::midi::Message::noteOff (ch, e->key, (float) e->velocity);
+                midi.addEvent (msg.getRawData(), msg.getRawDataSize(), (int) h->time);
                 break;
             }
             case CLAP_EVENT_MIDI:
             {
                 auto* e = reinterpret_cast<const clap_event_midi_t*> (h);
-                midi.addEvent (e->data, MidiMessage::getMessageLengthFromFirstByte (e->data[0]), (int) h->time);
+                midi.addEvent (e->data, kf::midi::Message::getMessageLengthFromFirstByte (e->data[0]), (int) h->time);
                 break;
             }
             case CLAP_EVENT_PARAM_VALUE:
@@ -523,7 +552,7 @@ public:
             {
                 auto* e = reinterpret_cast<const clap_event_param_gesture_t*> (h);
                 if (auto* prm = parameterFor (e->param_id))
-                    prm->gesture = h->type == CLAP_EVENT_PARAM_GESTURE_BEGIN ? 1 : 2;
+                    prm->gesture.fetch_or (h->type == CLAP_EVENT_PARAM_GESTURE_BEGIN ? 1 : 2);
                 break;
             }
             default: break;
@@ -537,64 +566,67 @@ public:
         if (! head) return;
         const auto pos = head->getPosition();
         if (! pos) return;
-        if (auto bpm = pos->getBpm()) { t.flags |= CLAP_TRANSPORT_HAS_TEMPO; t.tempo = *bpm; }
-        if (auto ppq = pos->getPpqPosition())
+        if (pos->bpm) { t.flags |= CLAP_TRANSPORT_HAS_TEMPO; t.tempo = *pos->bpm; }
+        if (pos->ppq)
         {
             t.flags |= CLAP_TRANSPORT_HAS_BEATS_TIMELINE;
-            t.song_pos_beats = (clap_beattime) std::llround (*ppq * (double) CLAP_BEATTIME_FACTOR);
-            if (auto bar = pos->getPpqPositionOfLastBarStart()) t.bar_start = (clap_beattime) std::llround (*bar * (double) CLAP_BEATTIME_FACTOR);
-            if (auto bars = pos->getBarCount()) t.bar_number = (int32_t) *bars;
+            t.song_pos_beats = (clap_beattime) std::llround (*pos->ppq * (double) CLAP_BEATTIME_FACTOR);
+            if (pos->barStartPpq) t.bar_start = (clap_beattime) std::llround (*pos->barStartPpq * (double) CLAP_BEATTIME_FACTOR);
+            if (pos->barCount) t.bar_number = (int32_t) *pos->barCount;
         }
-        if (auto secs = pos->getTimeInSeconds())
+        if (pos->seconds)
         {
             t.flags |= CLAP_TRANSPORT_HAS_SECONDS_TIMELINE;
-            t.song_pos_seconds = (clap_sectime) std::llround (*secs * (double) CLAP_SECTIME_FACTOR);
+            t.song_pos_seconds = (clap_sectime) std::llround (*pos->seconds * (double) CLAP_SECTIME_FACTOR);
         }
-        if (auto sig = pos->getTimeSignature())
+        if (pos->metre)
         {
             t.flags |= CLAP_TRANSPORT_HAS_TIME_SIGNATURE;
-            t.tsig_num = (uint16_t) sig->numerator;
-            t.tsig_denom = (uint16_t) sig->denominator;
+            t.tsig_num = (uint16_t) pos->metre->numerator;
+            t.tsig_denom = (uint16_t) pos->metre->denominator;
         }
-        if (pos->getIsPlaying()) t.flags |= CLAP_TRANSPORT_IS_PLAYING;
-        if (pos->getIsRecording()) t.flags |= CLAP_TRANSPORT_IS_RECORDING;
-        if (pos->getIsLooping())
+        if (pos->playing) t.flags |= CLAP_TRANSPORT_IS_PLAYING;
+        if (pos->recording) t.flags |= CLAP_TRANSPORT_IS_RECORDING;
+        if (pos->looping)
         {
             t.flags |= CLAP_TRANSPORT_IS_LOOP_ACTIVE;
-            if (auto loop = pos->getLoopPoints())
+            if (pos->loop)
             {
-                t.loop_start_beats = (clap_beattime) std::llround (loop->ppqStart * (double) CLAP_BEATTIME_FACTOR);
-                t.loop_end_beats = (clap_beattime) std::llround (loop->ppqEnd * (double) CLAP_BEATTIME_FACTOR);
+                t.loop_start_beats = (clap_beattime) std::llround (pos->loop->ppqStart * (double) CLAP_BEATTIME_FACTOR);
+                t.loop_end_beats = (clap_beattime) std::llround (pos->loop->ppqEnd * (double) CLAP_BEATTIME_FACTOR);
             }
         }
     }
 
     //==========================================================================
-    struct Stream { MemoryBlock* block; size_t read = 0; };
+    struct Stream { std::vector<std::uint8_t>* block; size_t read = 0; };
 
-    void getStateInformation (MemoryBlock& out) override
+    std::vector<std::uint8_t> getState() const override
     {
-        if (! state || ! plugin) return;
+        std::vector<std::uint8_t> out;
+        if (! state || ! plugin) return {};
         Stream s { &out };
         clap_ostream_t os { &s, [] (const clap_ostream_t* st, const void* data, uint64_t size) -> int64_t
         {
-            static_cast<Stream*> (st->ctx)->block->append (data, (size_t) size);
+            auto* bytes = static_cast<const std::uint8_t*> (data);
+            static_cast<Stream*> (st->ctx)->block->insert (static_cast<Stream*> (st->ctx)->block->end(), bytes, bytes + size);
             return (int64_t) size;
         } };
         state->save (plugin, &os);
+        return out;
     }
 
-    void setStateInformation (const void* data, int size) override
+    void setState (const std::uint8_t* data, std::size_t size) override
     {
         if (! state || ! plugin) return;
-        MemoryBlock block (data, (size_t) size);
+        std::vector<std::uint8_t> block (data, data + size);
         Stream s { &block };
         clap_istream_t is { &s, [] (const clap_istream_t* st, void* buffer, uint64_t size) -> int64_t
         {
             auto* str = static_cast<Stream*> (st->ctx);
-            const auto left = str->block->getSize() - str->read;
-            const auto n = (size_t) jmin<uint64_t> (size, left);
-            std::memcpy (buffer, static_cast<const char*> (str->block->getData()) + str->read, n);
+            const auto left = str->block->size() - str->read;
+            const auto n = (size_t) kf::smallest<uint64_t> (size, left);
+            if (n > 0) std::memcpy (buffer, str->block->data() + str->read, n);
             str->read += n;
             return (int64_t) n;
         } };
@@ -606,9 +638,8 @@ public:
     void buildParameters()
     {
         if (! params) return;
-        Array<AudioProcessorParameter*> none;
         const auto count = params->count (plugin);
-        auto tree = std::make_unique<AudioProcessorParameterGroup>();
+        kf::plugins::ParameterGroup tree;
         for (uint32_t i = 0; i < count; ++i)
         {
             clap_param_info_t info {};
@@ -618,9 +649,9 @@ public:
             params->get_value (plugin, info.id, &v);
             auto p = std::make_unique<ClapParameter> (*this, info, v);
             byId[info.id] = p.get();
-            tree->addChild (std::move (p));
+            tree.add (std::move (p));
         }
-        setHostedParameterTree (std::move (*tree));
+        setParameterTree (std::move (tree));
     }
 
     ClapParameter* parameterFor (clap_id id)
@@ -643,14 +674,14 @@ public:
         }
     }
 
-    String valueToText (clap_id id, double v) const
+    kf::String valueToText (clap_id id, double v) const
     {
         char buf[256] {};
-        if (params && params->value_to_text (plugin, id, v, buf, sizeof buf)) return String::fromUTF8 (buf);
-        return String (v, 2);
+        if (params && params->value_to_text (plugin, id, v, buf, sizeof buf)) return kf::String::fromUTF8 (buf);
+        return kf::String (v, 2);
     }
 
-    double textToValue (clap_id id, const String& t, double fallback) const
+    double textToValue (clap_id id, const kf::String& t, double fallback) const
     {
         double v = fallback;
         if (params && params->text_to_value (plugin, id, t.toRawUTF8(), &v)) return v;
@@ -663,9 +694,9 @@ public:
         for (auto& [id, p] : byId)
         {
             const auto g = p->gesture.exchange (0);
-            if (g == 1) p->beginChangeGesture();
+            if ((g & 1) != 0) p->beginChangeGesture();
             if (p->changedByPlugin.exchange (false)) p->sendValueChangedMessageToListeners (p->normalised.load());
-            if (g == 2) p->endChangeGesture();
+            if ((g & 2) != 0) p->endChangeGesture();
         }
         // While stopped and not processing, parameters still need flushing.
         if (params && plugin && ! processing.load() && paramFifo.getNumReady() > 0)
@@ -697,10 +728,10 @@ public:
         static const clap_host_log_t log { [] (const clap_host_t*, clap_log_severity, const char* msg)
         {
             DBG ("CLAP: " << msg);
-            ignoreUnused (msg);
+            kf::ignoreUnused (msg);
         } };
         static const clap_host_thread_check_t threadCheck {
-            [] (const clap_host_t*) { return MessageManager::existsAndIsCurrentThread(); },
+            [] (const clap_host_t*) { return kf::messages::isThisTheMessageThread(); },
             [] (const clap_host_t*) { return onAudioThread; } };
         static const clap_host_params_t hostParams {
             [] (const clap_host_t* h, clap_param_rescan_flags) { self (h)->refreshParameterValues(); },
@@ -709,9 +740,9 @@ public:
         static const clap_host_latency_t hostLatency { [] (const clap_host_t* h) { self (h)->requestRestart(); } };
         static const clap_host_state_t hostState { [] (const clap_host_t* h)
         {
-            MessageManager::callAsync ([w = WeakReference<ClapInstance> (self (h))]
+            kf::messages::post ([w = kf::WeakReference<ClapInstance> (self (h))]
             {
-                if (auto* i = w.get()) i->updateHostDisplay (ChangeDetails().withNonParameterStateChanged (true));
+                if (auto* i = w.get()) i->tellStateChanged (Changed::settings);
             });
         } };
         static const clap_host_gui_t hostGui {
@@ -730,7 +761,7 @@ public:
             [] (const clap_host_t*) -> uint32_t { return CLAP_NOTE_DIALECT_CLAP | CLAP_NOTE_DIALECT_MIDI; },
             [] (const clap_host_t*, uint32_t) {} };
 
-        const String ext (id);
+        const kf::String ext (id);
         if (ext == CLAP_EXT_LOG) return &log;
         if (ext == CLAP_EXT_THREAD_CHECK) return &threadCheck;
         if (ext == CLAP_EXT_PARAMS) return &hostParams;
@@ -746,20 +777,18 @@ public:
     // A restart (after a latency change) is done on the message thread.
     void requestRestart()
     {
-        MessageManager::callAsync ([w = WeakReference<ClapInstance> (this)]
+        kf::messages::post ([w = kf::WeakReference<ClapInstance> (this)]
         {
             auto* i = w.get();
-            if (! i || ! i->plugin || ! i->active) return;
-            const auto before = i->getLatencySamples();
-            i->suspendProcessing (true);
+            if (! i || ! i->plugin || ! i->active || i->holder == nullptr) return;
+            // Its holder told of a new latency (the graph's delays follow) by setLatencySamples.
+            i->holder->suspendProcessing (true);
             i->prepareToPlay (i->lastRate, i->lastBlock);
-            i->suspendProcessing (false);
-            if (i->getLatencySamples() != before)
-                i->updateHostDisplay (ChangeDetails().withLatencyChanged (true));
+            i->holder->suspendProcessing (false);
         });
     }
 
-    struct PluginTimer : public Timer
+    struct PluginTimer : public kf::Timer
     {
         PluginTimer (ClapInstance& o, clap_id i) : owner (o), id (i) {}
         void timerCallback() override { if (owner.timers) owner.timers->on_timer (owner.plugin, id); }
@@ -771,7 +800,7 @@ public:
     {
         *id = nextTimer++;
         auto t = std::make_unique<PluginTimer> (*this, *id);
-        t->startTimer ((int) jmax (1u, period));
+        t->startTimer ((int) kf::largest (1u, period));
         timerObjects[*id] = std::move (t);
         return true;
     }
@@ -787,9 +816,10 @@ public:
 
     bool requestResize (uint32_t w, uint32_t h);
     void editorClosing();
+    std::unique_ptr<kf::plugins::PluginView> openView() override;
 
     std::shared_ptr<Library> lib;
-    PluginDescription description;
+    kf::plugins::Description description;
     clap_host_t host {};
     const clap_plugin_t* plugin = nullptr;
     const clap_plugin_params_t* params = nullptr;
@@ -807,27 +837,29 @@ public:
     int lastBlock = 512;
     uint64_t steadyTime = 0;
 
-    AudioBuffer<float> scratchIn, scratchOut, scratchSide;
+    kf::audio::Buffer<float> scratchIn, scratchOut, scratchSide;
+    Layout busLayout;
     const clap_plugin_audio_ports_t* audioPorts = nullptr;
     int sidechainPortChannels = 0;   // the second input port's channels, 0 for none
     EventList inEvents, outEvents;
 
     struct PendingParam { clap_id id; double value; };
-    AbstractFifo paramFifo { 4096 };
+    kf::AbstractFifo paramFifo { 4096 };
     std::array<PendingParam, 4096> paramQueue {};
     std::map<clap_id, ClapParameter*> byId;
 
     std::map<clap_id, std::unique_ptr<PluginTimer>> timerObjects;
     clap_id nextTimer = 1;
 
-    Component::SafePointer<AudioProcessorEditor> editorWindow;
+    class ClapView* view = nullptr;   // its window, while it's open
 
-    JUCE_DECLARE_WEAK_REFERENCEABLE (ClapInstance)
+    KF_DECLARE_WEAK_REFERENCEABLE (ClapInstance)
 };
 
 //==============================================================================
 ClapParameter::ClapParameter (ClapInstance& o, const clap_param_info_t& info, double value)
-    : owner (o), id (info.id), cookie (info.cookie), name (String::fromUTF8 (info.name)),
+    : PluginParameter (kf::String ((long long) info.id), 0, kf::String::fromUTF8 (info.name), attributesOf (info)),
+      owner (o), id (info.id), cookie (info.cookie), name (kf::String::fromUTF8 (info.name)),
       min (info.min_value), max (info.max_value), defaultValue (info.default_value), flags (info.flags)
 {
     normalised = toNormal (value);
@@ -835,82 +867,116 @@ ClapParameter::ClapParameter (ClapInstance& o, const clap_param_info_t& info, do
 
 void ClapParameter::setValue (float v)
 {
-    normalised = jlimit (0.0f, 1.0f, v);
+    normalised = kf::limit (0.0f, 1.0f, v);
     owner.queueParameter (id, toPlain (normalised));
 }
 
-String ClapParameter::getText (float v, int) const { return owner.valueToText (id, toPlain (v)); }
-float ClapParameter::getValueForText (const String& t) const { return toNormal (owner.textToValue (id, t, toPlain (normalised))); }
+kf::String ClapParameter::getText (float v, int) const { return owner.valueToText (id, toPlain (v)); }
+float ClapParameter::getValueForText (const kf::String& t) const { return toNormal (owner.textToValue (id, t, toPlain (normalised))); }
 
 //==============================================================================
-// The plug-in's own window, inside the lower zone.
-class ClapEditor : public AudioProcessorEditor
+// The plug-in's own window (0199 layer 4): made by the plug-in in the view
+// Kalibre made for it (kf::ui::NativeChild), which Kalibre's window puts where
+// it shows it. Its size in the plug-in's own numbers, as before (scale 1 off
+// the Mac). A plug-in whose window can't be made has none: its knobs are shown.
+class ClapView final : public kf::plugins::PluginView
 {
 public:
-    explicit ClapEditor (ClapInstance& i) : AudioProcessorEditor (i), owner (i), native (makeNativeHost())
+    explicit ClapView (ClapInstance& i) : owner (i)
     {
-        addAndMakeVisible (native->component());
-        created = owner.gui->create (owner.plugin, native->api(), false);
-        if (! created) { setSize (300, 120); return; }
-       #if ! JUCE_MAC
+        created = owner.gui->create (owner.plugin, api(), false);
+        if (! created) return;
+       #if ! KF_MAC
         owner.gui->set_scale (owner.plugin, 1.0);
        #endif
-        uint32_t w = 400, h = 300;
-        owner.gui->get_size (owner.plugin, &w, &h);
-        resizable = owner.gui->can_resize (owner.plugin);
-        setResizable (resizable, false);
-        setSize ((int) w, (int) h);
-        attach();
+        uint32_t gw = 400, gh = 300;
+        owner.gui->get_size (owner.plugin, &gw, &gh);
+        w = kf::largest (1, (int) gw);
+        h = kf::largest (1, (int) gh);
+        canResize = owner.gui->can_resize (owner.plugin);
+        owner.view = this;
+        area().onMade = [this] { attach(); };
+        attach();   // the Mac's view is there at once; Windows' and Linux's once it's in a window
     }
 
-    ~ClapEditor() override
+    ~ClapView() override
     {
+        area().onMade = nullptr;
+        if (owner.view == this) owner.view = nullptr;
         if (created && owner.plugin)
         {
             owner.gui->hide (owner.plugin);
-            owner.gui->destroy (owner.plugin);
+            owner.gui->destroy (owner.plugin);   // while its view is still where it was (0186)
         }
     }
 
-    void paint (Graphics& g) override
+    bool made() const { return created; }
+    int width() const override { return w; }
+    int height() const override { return h; }
+    bool resizable() const override { return canResize; }
+    void allowed (int& width, int& height) override
     {
-        if (! created)
-        {
-            g.fillAll (Colour (0xff1A1D23));
-            g.setColour (Colour (0xffB0B6C0));
-            g.drawFittedText ("This plug-in's window can't be shown here.", getLocalBounds(), Justification::centred, 2);
-        }
+        if (! canResize) { width = w; height = h; return; }
+        auto aw = (uint32_t) kf::largest (1, width), ah = (uint32_t) kf::largest (1, height);
+        if (owner.gui->adjust_size (owner.plugin, &aw, &ah)) { width = (int) aw; height = (int) ah; }
     }
-
-    void resized() override
+    void resize (int width, int height) override
     {
-        native->component().setBounds (getLocalBounds());
-        if (! created || ! attached || inResize) return;
-        if (resizable)
+        if (! created || inResize || ! canResize) return;
+        w = kf::largest (1, width);
+        h = kf::largest (1, height);
+        if (! attached) return;
+        auto aw = (uint32_t) w, ah = (uint32_t) h;
+        owner.gui->adjust_size (owner.plugin, &aw, &ah);
+        owner.gui->set_size (owner.plugin, aw, ah);
+        // A size it can't be (smaller than it allows): whoever shows it takes the one it can, as a VST3's.
+        if ((int) aw != w || (int) ah != h)
         {
-            auto w = (uint32_t) jmax (1, getWidth()), h = (uint32_t) jmax (1, getHeight());
-            owner.gui->adjust_size (owner.plugin, &w, &h);
-            owner.gui->set_size (owner.plugin, w, h);
+            const kf::ScopedValueSetter<bool> svs (inResize, true);
+            w = kf::largest (1, (int) aw);
+            h = kf::largest (1, (int) ah);
+            if (onResized) onResized (w, h);
         }
     }
 
-    void parentHierarchyChanged() override { attach(); }
-    void visibilityChanged() override { attach(); }
+    // The plug-in asking for another size.
+    void pluginResize (uint32_t pw, uint32_t ph)
+    {
+        const kf::ScopedValueSetter<bool> svs (inResize, true);
+        w = kf::largest (1, (int) pw);
+        h = kf::largest (1, (int) ph);
+        if (onResized) onResized (w, h);
+    }
+
+private:
+    ClapInstance& owner;
+    bool created = false, attached = false, canResize = false, inResize = false;
+    int w = 400, h = 300;
+
+    static const char* api()
+    {
+       #if KF_MAC
+        return CLAP_WINDOW_API_COCOA;
+       #elif KF_WINDOWS
+        return CLAP_WINDOW_API_WIN32;
+       #else
+        return CLAP_WINDOW_API_X11;
+       #endif
+    }
 
     void attach()
     {
         if (! created || attached) return;
+        void* handle = area().handle();
+        if (handle == nullptr) return;
         clap_window_t window {};
-        window.api = native->api();
-       #if JUCE_MAC
-        window.cocoa = native->handle();
-       #elif JUCE_WINDOWS
-        if (! native->component().isShowing()) return;
-        window.win32 = native->handle();
-        if (window.win32 == nullptr) return;
+        window.api = api();
+       #if KF_MAC
+        window.cocoa = handle;
+       #elif KF_WINDOWS
+        window.win32 = handle;
        #else
-        if (! native->component().isShowing() || native->x11Window() == 0) return;
-        window.x11 = native->x11Window();
+        window.x11 = (clap_xwnd) (uintptr_t) handle;
        #endif
         if (owner.gui->set_parent (owner.plugin, &window))
         {
@@ -918,170 +984,128 @@ public:
             owner.gui->show (owner.plugin);
         }
     }
-
-    bool pluginResize (uint32_t w, uint32_t h)
-    {
-        const ScopedValueSetter<bool> svs (inResize, true);
-        setSize ((int) w, (int) h);
-        return true;
-    }
-
-    ClapInstance& owner;
-    std::unique_ptr<NativeHost> native;
-    bool created = false, attached = false, resizable = false, inResize = false;
 };
 
-AudioProcessorEditor* ClapInstance::createEditor()
+std::unique_ptr<kf::plugins::PluginView> ClapInstance::openView()
 {
-    if (! hasEditor()) return nullptr;
-    auto* e = new ClapEditor (*this);
-    editorWindow = e;
-    return e;
+    auto v = std::make_unique<ClapView> (*this);
+    if (! v->made()) return nullptr;
+    return v;
 }
 
 bool ClapInstance::requestResize (uint32_t w, uint32_t h)
 {
-    MessageManager::callAsync ([sp = editorWindow, w, h]
+    kf::messages::post ([i = kf::WeakReference<ClapInstance> (this), w, h]
     {
-        if (auto* e = dynamic_cast<ClapEditor*> (sp.getComponent())) e->pluginResize (w, h);
+        if (auto* p = i.get(); p != nullptr && p->view != nullptr) p->view->pluginResize (w, h);
     });
     return true;
 }
 
+// Its window closed with it (decision 0056: its device's panel deleted, which tells the device).
 void ClapInstance::editorClosing()
 {
-    if (auto* e = editorWindow.getComponent()) { editorBeingDeleted (e); delete e; }   // told first (decision 0056)
+    if (holder == nullptr) return;
+    delete holder->getActiveEditor();   // the panel tells its device it's gone
 }
 
 } // namespace
 
 //==============================================================================
-#if ! JUCE_MAC && ! JUCE_WINDOWS   // the Mac's is in ClapGuiMac.mm, Windows' in ClapGuiWin.cpp (0129)
+// Kalibre's own (0199 layer 7, piece 5c).
 namespace
 {
-class GenericHost : public NativeHost
+std::vector<kf::File> searchedFolders()
 {
-public:
-   #if JUCE_LINUX || JUCE_BSD
-    GenericHost() : embed (true, true) {}
-    Component& component() override { return embed; }
-    void* handle() override { return nullptr; }
-    unsigned long x11Window() override { return embed.getHostWindowID(); }
-    const char* api() const override { return CLAP_WINDOW_API_X11; }
-    XEmbedComponent embed;
+    std::vector<kf::File> folders;
+    auto add = [&] (const kf::File& f) { if (f.isDirectory() && std::find (folders.begin(), folders.end(), f) == folders.end()) folders.push_back (f); };
+   #if KF_MAC
+    add (kf::File ("~/Library/Audio/Plug-Ins/CLAP"));
+    add (kf::File ("/Library/Audio/Plug-Ins/CLAP"));
+   #elif KF_WINDOWS
+    add (kf::File::getSpecialLocation (kf::File::globalApplicationsDirectory).getChildFile ("Common Files/CLAP"));
+    // CLAP's own per-user place on Windows: %LOCALAPPDATA%\Programs\Common\CLAP.
+    add (kf::File (kf::system::environment ("LOCALAPPDATA")).getChildFile ("Programs/Common/CLAP"));
    #else
-    Component& component() override { return blank; }
-    void* handle() override { return nullptr; }
-    const char* api() const override { return CLAP_WINDOW_API_WIN32; }
-    Component blank;
+    add (kf::File ("~/.clap"));
+    add (kf::File ("/usr/lib/clap"));
    #endif
-};
+    const auto env = kf::system::environment ("CLAP_PATH");
+   #if KF_WINDOWS
+    for (auto& dir : kf::fromTokens (env, ";", ""))   // Windows parts a path list at ";" (C:\ has a colon)
+   #else
+    for (auto& dir : kf::fromTokens (env, ":", ""))
+   #endif
+        if (dir.isNotEmpty() && kf::File::isAbsolutePath (dir)) add (kf::File (dir));
+    return folders;
+}
 } // namespace
 
-std::unique_ptr<NativeHost> makeNativeHost() { return std::make_unique<GenericHost>(); }
-#endif
-
-//==============================================================================
-ClapPluginFormat::ClapPluginFormat() = default;
-ClapPluginFormat::~ClapPluginFormat() = default;
-
-void ClapPluginFormat::findAllTypesForFile (OwnedArray<PluginDescription>& results, const String& path)
+std::vector<kf::String> findFiles()
 {
-    const File file (path);
+    std::vector<kf::String> found;
+    for (auto& dir : searchedFolders())
+        dir.findChildFiles (kf::File::findFilesAndDirectories, true, "*.clap", kf::File::FollowSymlinks::yes, [&] (const kf::File::Found& f)
+        {
+            const auto path = f.file.getFullPathName();
+            if (f.file.hasFileExtension (".clap") && std::find (found.begin(), found.end(), path) == found.end()) found.push_back (path);
+            return true;
+        });
+    return found;
+}
+
+bool mightBe (const kf::String& file) { return kf::File (file).hasFileExtension (".clap"); }
+
+std::vector<kf::plugins::Description> describe (const kf::String& path)
+{
+    std::vector<kf::plugins::Description> out;
+    const kf::File file (path);
     auto library = openLibrary (file);
-    if (! library) return;
+    if (! library) return out;
     auto* factory = library->factory();
-    if (! factory) return;
+    if (! factory) return out;
     for (uint32_t i = 0; i < factory->get_plugin_count (factory); ++i)
     {
         auto* d = factory->get_plugin_descriptor (factory, i);
         if (! d || ! clap_version_is_compatible (d->clap_version)) continue;
-        auto* desc = results.add (new PluginDescription());
-        fillDescription (*desc, d, file);
+        kf::plugins::Description desc;
+        fillDescription (desc, d, file);
+        out.push_back (desc);
     }
+    return out;
 }
 
-bool ClapPluginFormat::fileMightContainThisPluginType (const String& path)
-{
-    return File (path).hasFileExtension (".clap");
-}
+bool stillExists (const kf::plugins::Description& d) { return kf::File (d.fileOrIdentifier).exists(); }
 
-String ClapPluginFormat::getNameOfPluginFromIdentifier (const String& path)
+std::unique_ptr<DeviceInstance> create (const kf::plugins::Description& desc, double sampleRate, int blockSize,
+                                                   kf::String& error)
 {
-    return File (path).getFileNameWithoutExtension();
-}
-
-bool ClapPluginFormat::doesPluginStillExist (const PluginDescription& d)
-{
-    return File (d.fileOrIdentifier).exists();
-}
-
-StringArray ClapPluginFormat::searchPathsForPlugins (const FileSearchPath& paths, bool recursive, bool)
-{
-    StringArray found;
-    for (int i = 0; i < paths.getNumPaths(); ++i)
-    {
-        const auto dir = paths.getRawString (i);
-        for (const auto& entry : RangedDirectoryIterator (File (dir), recursive, "*.clap",
-                                                          File::findFilesAndDirectories))
-        {
-            const auto f = entry.getFile();
-            if (f.hasFileExtension (".clap")) found.addIfNotAlreadyThere (f.getFullPathName());
-        }
-    }
-    return found;
-}
-
-FileSearchPath ClapPluginFormat::getDefaultLocationsToSearch()
-{
-    FileSearchPath p;
-   #if JUCE_MAC
-    p.add (File ("~/Library/Audio/Plug-Ins/CLAP"));
-    p.add (File ("/Library/Audio/Plug-Ins/CLAP"));
-   #elif JUCE_WINDOWS
-    p.add (File::getSpecialLocation (File::globalApplicationsDirectory).getChildFile ("Common Files/CLAP"));
-    // CLAP's own per-user place on Windows: %LOCALAPPDATA%\Programs\Common\CLAP.
-    p.add (File (SystemStats::getEnvironmentVariable ("LOCALAPPDATA", {})).getChildFile ("Programs/Common/CLAP"));
-   #else
-    p.add (File ("~/.clap"));
-    p.add (File ("/usr/lib/clap"));
-   #endif
-    const auto env = SystemStats::getEnvironmentVariable ("CLAP_PATH", {});
-   #if JUCE_WINDOWS
-    for (auto& dir : StringArray::fromTokens (env, ";", ""))   // Windows parts a path list at ";" (C:\ has a colon)
-   #else
-    for (auto& dir : StringArray::fromTokens (env, ":", ""))
-   #endif
-        if (dir.isNotEmpty()) p.add (File (dir));
-    p.removeNonExistentPaths();
-    return p;
-}
-
-void ClapPluginFormat::createPluginInstance (const PluginDescription& desc, double sampleRate, int blockSize,
-                                             PluginCreationCallback callback)
-{
-    auto library = openLibrary (File (desc.fileOrIdentifier));
+    auto library = openLibrary (kf::File (desc.fileOrIdentifier));
     if (! library || ! library->factory())
     {
-        callback (nullptr, "The CLAP plug-in couldn't be opened.");
-        return;
+        error = "The CLAP plug-in couldn't be opened.";
+        return nullptr;
     }
     auto* factory = library->factory();
     for (uint32_t i = 0; i < factory->get_plugin_count (factory); ++i)
     {
         auto* d = factory->get_plugin_descriptor (factory, i);
-        if (! d || idHash (d->id) != desc.uniqueId) continue;
+        if (! d || idNumber (d->id) != desc.uniqueId) continue;
         auto instance = std::make_unique<ClapInstance> (library, d, desc);
         if (! instance->valid())
         {
-            callback (nullptr, "The CLAP plug-in didn't start.");
-            return;
+            error = "The CLAP plug-in didn't start.";
+            return nullptr;
         }
-        instance->setRateAndBufferSizeDetails (sampleRate, blockSize);
-        callback (std::move (instance), {});
-        return;
+        auto* made = instance.get();
+        auto held = std::make_unique<DeviceInstance> (std::move (instance));
+        held->setRateAndBufferSizeDetails (sampleRate, blockSize);
+        made->holder = held.get();
+        made->setRateAndBlockSize (sampleRate, blockSize);
+        return held;
     }
-    callback (nullptr, "That plug-in isn't in its file any more.");
+    error = "That plug-in isn't in its file any more.";
+    return nullptr;
 }
 
 } // namespace kal::clap

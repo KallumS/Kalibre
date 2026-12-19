@@ -138,6 +138,29 @@ ARA (Melodyne), and its window in the rack or a window of its own (0056,
   pixels), in Kalibre and, for VST3, in a helper. The helper is told
   Kalibre's choice (`KALIBRE_OWN_HOSTING`), which stays off by default
   until real plug-ins pass by hand: `docs/framework/vst3-host.md`.
+- Layer 7 as built (12 December): ARA's session runs in the helper,
+  beside the plug-in, not in Kalibre with ARA's calls passed across.
+  Celemony's own IPC library was ruled out on 11 December (an unreleased
+  draft that waits forever for a crashed helper), and the musician chose
+  "Kalibre's own, no draft". The first design passed each of ARA's
+  sixty-odd calls between the processes, with a second line back from the
+  helper for the plug-in's calls to Kalibre (reading the audio, the tempo,
+  archiving). Built instead, still Kalibre's own: Kalibre's ARA session
+  was already one small interface (the track's clips and tempo in; the
+  archive and the plug-in's news out), and everything the plug-in asks of
+  the host in between (the recordings, the tempo map, archiving) the
+  helper can answer itself, on the same computer with the same files. So
+  Kalibre works out the track's layout (`AraLayout`: tempo, bars, each
+  clip's file and where it plays) and sends it; the helper makes the
+  document, reads the recordings and answers the plug-in there. Five
+  requests on the control line instead of sixty calls and a line back; a
+  plug-in analysing for a long time never holds Kalibre's thread, and a
+  crash leaves Kalibre the last archive it was given. What's given up: the
+  plug-in's content (Melodyne's notes) can't be read by Kalibre itself
+  without a request added for it, which nothing in Kalibre needs yet.
+  Found on the way, and fixed both ways: Kalibre joined an ARA plug-in to
+  its document while it was ready to play, which ARA forbids; it's now
+  stopped while it's joined, as it already was for a change of regions.
 - The full design, the parity list (every feature above, how it's checked,
   its state) and what to do when it goes wrong:
   `docs/framework/plugins-apart.md`; the channel's own page,

@@ -1,4 +1,7 @@
 #include "KeysPanel.h"
+#include "Uikf.h"
+#include "OwnTypes.h"
+#include "Pen.h"
 
 namespace kal
 {
@@ -6,14 +9,14 @@ using namespace juce;
 
 KeysPanel::KeysPanel (Keys& k) : keys (k)
 {
-    setTitle ("Keys");
+    describe (kf::ui::Role::none, "Keys");
     setWantsKeyboardFocus (true);
     list.setModel (this);
     list.setRowHeight (theme::px (24));
     list.setTitle ("Commands and their keys");
     list.setWantsKeyboardFocus (false);
-    addAndMakeVisible (list);
-    for (auto* b : { &resetOne, &resetAll }) addAndMakeVisible (b);
+    jucePart.add (list);
+    for (auto* b : { &resetOne, &resetAll }) jucePart.add (*b);
     resetOne.onClick = [this]
     {
         const int row = list.getSelectedRow();
@@ -30,50 +33,52 @@ void KeysPanel::refresh()
     repaint();
 }
 
-void KeysPanel::paintListBoxItem (int row, Graphics& g, int w, int h, bool selected)
+void KeysPanel::paintListBoxItem (int row, Pen& g, int w, int h, bool selected)
 {
     if (row < 0 || row >= (int) keys.all().size()) return;
     const auto& c = keys.all()[(size_t) row];
     if (selected) { g.setColour (theme::rule); g.fillRect (0, 0, w, h); }
     g.setColour (theme::text);
     g.setFont (theme::font());
-    g.drawText (c.name, 8, 0, w - 90, h, Justification::centredLeft, true);
+    g.drawText (c.name, 8, 0, w - 90, h, kf::draw::centredLeft, true);
     g.setColour (row == capturing ? theme::text : theme::textSecondary);
-    const auto key = row == capturing ? String ("Press a key") + ui::u8 ("\xe2\x80\xa6") : keys.textFor (c.id);
-    g.drawText (key.isEmpty() ? ui::u8 ("\xe2\x80\x94") : key, w - 88, 0, 80, h, Justification::centredRight, false);
+    const auto key = row == capturing ? kf::String ("Press a key") + ui::u8 ("\xe2\x80\xa6") : keys.textFor (c.id);
+    g.drawText (key.isEmpty() ? ui::u8 ("\xe2\x80\x94") : key, w - 88, 0, 80, h, kf::draw::centredRight, false);
 }
 
-void KeysPanel::listBoxItemClicked (int row, const MouseEvent&)
+void KeysPanel::listBoxItemClicked (int row, const uikf::Event&)
 {
     capturing = row;
     grabKeyboardFocus();
     refresh();
 }
 
-bool KeysPanel::keyPressed (const KeyPress& k)
+bool KeysPanel::keyPressed (const kf::ui::Key& k)
 {
+    using K = kf::ui::Key;
     if (capturing < 0 || capturing >= (int) keys.all().size()) return false;
     const auto id = keys.all()[(size_t) capturing].id;
     capturing = -1;
-    if (k.getKeyCode() == KeyPress::escapeKey) { refresh(); return true; }
-    if (k.getKeyCode() == KeyPress::deleteKey || k.getKeyCode() == KeyPress::backspaceKey) keys.set (id, {});
-    else keys.set (id, KeyPress (k.getKeyCode(), k.getModifiers().withoutMouseButtons(), 0));
+    if (k.code() == K::escape) { refresh(); return true; }
+    if (k.code() == K::deleteForward || k.code() == K::backspace) keys.set (id, {});
+    else keys.set (id, k.withoutCharacter());
     refresh();
     return true;
 }
 
-void KeysPanel::paint (Graphics& g)
+void KeysPanel::paint (kf::draw::Canvas& canvas)
 {
+    Pen g (canvas);
     g.fillAll (theme::ground);
     g.setColour (theme::textSecondary);
     g.setFont (theme::font (theme::smallPoints));
     g.drawFittedText ("Click a command, then press its new key. Esc leaves it; Delete takes its key away.",
-                      getLocalBounds().removeFromTop (theme::px (34)), Justification::topLeft, 2);
+                      uikf::area (*this).removeFromTop (theme::px (34)), kf::draw::topLeft, 2);
 }
 
 void KeysPanel::resized()
 {
-    auto r = getLocalBounds();
+    auto r = uikf::area (*this);
     r.removeFromTop (theme::px (36));
     auto bottom = r.removeFromBottom (theme::px (28));
     resetOne.setBounds (bottom.removeFromLeft (resetOne.idealWidth (theme::smallControl)));

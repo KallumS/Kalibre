@@ -10,8 +10,10 @@
 #pragma once
 
 #include "Model.h"
+#include "Menu.h"
+#include "PluginDescription.h"
 
-#include <juce_audio_processors/juce_audio_processors.h>
+#include <juce_gui_basics/juce_gui_basics.h>
 
 #include <functional>
 #include <initializer_list>
@@ -25,8 +27,8 @@ namespace pluginmenu
 {
 // The scanned plug-ins of these kinds; `chosen` gets the one clicked, with the kind it was chosen as.
 // Nothing scanned (or none of these kinds): a line saying where to scan.
-juce::PopupMenu make (PluginManager&, std::initializer_list<DeviceRole> kinds,
-                      std::function<void (const juce::PluginDescription&, DeviceRole)> chosen);
+kf::ui::Menu make (PluginManager&, std::initializer_list<DeviceRole> kinds,
+                      std::function<void (const kf::plugins::Description&, DeviceRole)> chosen);
 // The heading each kind has.
 const char* heading (DeviceRole);
 
@@ -35,8 +37,8 @@ const char* heading (DeviceRole);
 // X/Y Morph, Kalibre Drums, Drum Pads) say so: a slot doesn't offer them.
 struct OwnDevice
 {
-    juce::String name;      // as + Add lists it: "Kalibre Drums (a Kit of Samples and Plug-ins, with Steps)"
-    juce::String shortName; // as a slot lists it: "Kalibre Drums"
+    kf::String name;        // as + Add lists it: "Kalibre Drums (a Kit of Samples and Plug-ins, with Steps)"
+    kf::String shortName;   // as a slot lists it: "Kalibre Drums"
     PluginRef ref;
     DeviceRole role;
     bool holdsPlugins = false;
@@ -47,7 +49,7 @@ const std::vector<OwnDevice>& ownDevices();
 // Multiband and Stereo Split, an X/Y Morph corner): the scanned plug-ins of
 // these kinds, then Kalibre's own (not those that hold plug-ins themselves),
 // under "Kalibre". `chosen` gets the one clicked (the musician asked, 0133).
-juce::PopupMenu forSlot (PluginManager&, std::initializer_list<DeviceRole> kinds,
+kf::ui::Menu forSlot (PluginManager&, std::initializer_list<DeviceRole> kinds,
                          std::function<void (const PluginRef&, DeviceRole)> chosen);
 } // namespace pluginmenu
 

@@ -14,43 +14,52 @@
 
 #pragma once
 
+#include "AudioBuffer.h"
+#include "MidiBuffer.h"
+#include "Locks.h"
+#include "DeviceInstance.h"
+#include "Maths.h"
+#include "Parameter.h"
+#include "Processor.h"
 #include "Model.h"
+#include "Files.h"
 
-#include <juce_audio_processors/juce_audio_processors.h>
+#include <juce_gui_basics/juce_gui_basics.h>
 #include <juce_gui_basics/juce_gui_basics.h>
 #include <juce_audio_formats/juce_audio_formats.h>
+
+namespace kal { class PluginWindow; }
 
 namespace kal
 {
 
 class PluginManager;
 
-std::unique_ptr<juce::AudioPluginInstance> makeBuiltIn (const PluginRef&, PluginManager&);
+std::unique_ptr<DeviceInstance> makeBuiltIn (const PluginRef&, PluginManager&);
 PluginRef morphRef();
 
 // X and Y: plain 0-1 parameters a host can automate.
-class MorphParameter : public juce::HostedAudioProcessorParameter
+// X or Y: 0 to 1, said as a percentage. Kalibre's own (stage 6, 0199 layer 3).
+class MorphParameter : public kf::audio::Parameter
 {
 public:
-    MorphParameter (juce::String i, juce::String n, float v) : id (std::move (i)), name (std::move (n)), value (v), initial (v) {}
+    MorphParameter (kf::String i, kf::String n, float v) : Parameter (std::move (i), 0, std::move (n)), value (v), initial (v) {}
     float get() const { return value.load(); }
-    void operator= (float v) { value = juce::jlimit (0.0f, 1.0f, v); }
+    void operator= (float v) { value = kf::limit (0.0f, 1.0f, v); }
     float getValue() const override { return value.load(); }
-    void setValue (float v) override { value = juce::jlimit (0.0f, 1.0f, v); }
+    void setValue (float v) override { value = kf::limit (0.0f, 1.0f, v); }
     float getDefaultValue() const override { return initial; }
-    juce::String getName (int max) const override { return name.substring (0, max); }
-    juce::String getLabel() const override { return {}; }
-    juce::String getText (float v, int) const override { return juce::String (juce::roundToInt (v * 100)) + "%"; }
-    float getValueForText (const juce::String& t) const override { return t.getFloatValue() / 100.0f; }
-    juce::String getParameterID() const override { return id; }
+    kf::String getText (float v, int) const override { return kf::String (kf::roundToInt (v * 100)) + "%"; }
+    float getValueForText (const kf::String& t) const override { return t.getFloatValue() / 100.0f; }
 
 private:
-    juce::String id, name;
     std::atomic<float> value;
     float initial;
 };
 
-class MorphProcessor : public juce::AudioPluginInstance
+// Kalibre's own processor (stage 6, 0199 layer 3), held by its DeviceInstance;
+// its corners' plug-ins are JUCE's still (layer 4).
+class MorphProcessor : public kf::audio::Processor
 {
 public:
     explicit MorphProcessor (PluginManager&);
@@ -61,16 +70,16 @@ public:
         enum class Kind { Empty, Plugin, Sample };
         Kind kind = Kind::Empty;
         PluginRef ref;
-        std::unique_ptr<juce::AudioPluginInstance> plugin;
-        juce::File file;
-        juce::AudioBuffer<float> sample;
+        std::unique_ptr<DeviceInstance> plugin;
+        kf::File file;
+        kf::audio::Buffer<float> sample;
         double sampleRate = 48000;
-        juce::String name() const;
+        kf::String name() const;
     };
 
     // Message thread.
-    bool loadPlugin (int corner, const PluginRef&, juce::String& error);
-    bool loadSample (int corner, const juce::File&, juce::String& error);
+    bool loadPlugin (int corner, const PluginRef&, kf::String& error);
+    bool loadSample (int corner, const kf::File&, kf::String& error);
     void clearCorner (int corner);
     const Corner& corner (int i) const { return corners[(size_t) i]; }
 
@@ -81,23 +90,17 @@ public:
     static std::function<void (std::function<void (const PluginRef&)>)> choosePlugin;
 
     //==========================================================================
-    const juce::String getName() const override { return "X/Y Morph"; }
-    void fillInPluginDescription (juce::PluginDescription&) const override;
+    kf::String getName() const override { return "X/Y Morph"; }
+    Layout layout() const override { return { 2, 2 }; }
+    Description describe() const override;
     void prepareToPlay (double, int) override;
     void releaseResources() override;
-    void processBlock (juce::AudioBuffer<float>&, juce::MidiBuffer&) override;
+    void processBlock (kf::audio::Buffer<float>&, kf::midi::Buffer&) override;
     double getTailLengthSeconds() const override { return 2.0; }
     bool acceptsMidi() const override { return true; }
     bool producesMidi() const override { return false; }
-    bool hasEditor() const override { return true; }
-    juce::AudioProcessorEditor* createEditor() override;
-    int getNumPrograms() override { return 1; }
-    int getCurrentProgram() override { return 0; }
-    void setCurrentProgram (int) override {}
-    const juce::String getProgramName (int) override { return {}; }
-    void changeProgramName (int, const juce::String&) override {}
-    void getStateInformation (juce::MemoryBlock&) override;
-    void setStateInformation (const void*, int) override;
+    std::vector<std::uint8_t> getState() const override;
+    void setState (const std::uint8_t*, std::size_t) override;
 
     std::function<void()> onCornersChanged;
 
@@ -107,28 +110,28 @@ public:
     void showCornerWindow (int corner);
     void closeCornerWindow (int corner);
     bool cornerWindowOpen (int corner) const { return windows[(size_t) corner] != nullptr; }
-    juce::DocumentWindow* cornerWindow (int corner) { return windows[(size_t) corner].get(); }   // tests
+    PluginWindow* cornerWindow (int corner) { return windows[(size_t) corner].get(); }   // tests
     std::function<void()> onWindowsChanged;
 
 private:
     PluginManager& plugins;
     std::array<Corner, 4> corners;
-    std::array<std::unique_ptr<juce::DocumentWindow>, 4> windows;
+    std::array<std::unique_ptr<PluginWindow>, 4> windows;   // Kalibre's own (0197 layer 7)
     std::shared_ptr<bool> alive = std::make_shared<bool> (true);
-    juce::CriticalSection cornerLock;   // taken by the audio thread only with tryEnter
+    kf::CriticalSection cornerLock;   // taken by the audio thread only with tryEnter
 
     struct Voice { int corner = -1; int note = -1; double pos = 0, step = 1; float gain = 0; bool releasing = false; float fade = 1; };
     std::array<Voice, 32> voices;
 
-    juce::AudioBuffer<float> scratch, sum;
-    juce::MidiBuffer scratchMidi;
-    std::array<juce::AudioBuffer<float>, 4> delayLines;
+    kf::audio::Buffer<float> scratch, sum;
+    kf::midi::Buffer scratchMidi;
+    std::array<kf::audio::Buffer<float>, 4> delayLines;
     std::array<int, 4> delayWrite {};
     double rate = 48000;
     int block = 512;
 
     void updateLatency();
-    void renderSamples (juce::AudioBuffer<float>&, const juce::MidiBuffer&, const std::array<float, 4>& w);
+    void renderSamples (kf::audio::Buffer<float>&, const kf::midi::Buffer&, const std::array<float, 4>& w);
 };
 
 } // namespace kal

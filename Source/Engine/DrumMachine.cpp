@@ -1,4 +1,15 @@
+#include "Locks.h"
+#include "DevicePanel.h"
+#include "DeviceInstance.h"
+#include "MidiMessage.h"
+#include "Denormals.h"
+#include "Maths.h"
 #include "DrumMachine.h"
+#include "Gain.h"
+#include "AudioFiles.h"
+#include "Base64.h"
+#include "OwnTypes.h"
+#include "XmlElement.h"
 
 #include "Editors.h"
 #include "Ideas.h"
@@ -22,13 +33,18 @@ PluginRef drumsRef()
     return r;
 }
 
-std::function<void (DrumMachine&, const String&, std::function<void()>)> DrumMachine::edit;
+std::function<void (DrumMachine&, const kf::String&, std::function<void()>)> DrumMachine::edit;
 std::function<const library::Index*()> DrumMachine::sounds;
-std::function<void (const String&, bool)> DrumMachine::say;
+std::function<void (const kf::String&, bool)> DrumMachine::say;
+
+DevicePanel* makeDrumMachineEditor (DeviceInstance&, DrumMachine&);   // DrumMachineEditor.cpp
 
 DrumMachine::DrumMachine (PluginManager& pm)
-    : AudioPluginInstance (BusesProperties().withOutput ("Output", AudioChannelSet::stereo(), true)), plugins (pm), current (drumkit::standard())
+    : plugins (pm), current (drumkit::standard())
 {
+    // Its panel, by kind (its device asks for it), once.
+    static const bool panel = (DeviceInstance::setPanel<DrumMachine> ([] (DeviceInstance& held, DrumMachine& p) { return makeDrumMachineEditor (held, p); }), true);
+    (void) panel;
 }
 
 DrumMachine::~DrumMachine()
@@ -36,37 +52,33 @@ DrumMachine::~DrumMachine()
     for (auto& p : pads) if (p.plugin) editors::close (p.plugin->getActiveEditor());
 }
 
-void DrumMachine::fillInPluginDescription (PluginDescription& d) const
+kf::audio::Processor::Description DrumMachine::describe() const
 {
-    d.name = getName();
+    Description d;
     d.descriptiveName = "Kalibre Drums: a kit of samples and plug-ins, and a step pattern";
-    d.pluginFormatName = "Kalibre";
-    d.manufacturerName = "Kalibre";
-    d.fileOrIdentifier = "drums";
-    d.isInstrument = true;
-    d.numInputChannels = 0;
-    d.numOutputChannels = 2;
+    d.manufacturer = "Kalibre";
+    d.identifier = "drums";
+    d.instrument = true;
+    return d;
 }
 
-void DrumMachine::perform (const String& label, std::function<void()> change)
+void DrumMachine::perform (const kf::String& label, std::function<void()> change)
 {
     if (edit) edit (*this, label, std::move (change));
     else change();
 }
 
 //==============================================================================
-std::shared_ptr<const AudioBuffer<float>> readDrumSound (const std::string& path, double rate, String& error)
+std::shared_ptr<const kf::audio::Buffer<float>> readDrumSound (const std::string& path, double rate, kf::String& error)
 {
     if (path.empty()) return nullptr;
-    AudioFormatManager fm;
-    fm.registerBasicFormats();
-    std::unique_ptr<AudioFormatReader> r (fm.createReaderFor (File (String (path))));
-    if (! r || r->sampleRate <= 0) { error = File (String (path)).getFileName() + " isn't an audio file Kalibre can read."; return nullptr; }
-    if (r->lengthInSamples > (int64) r->sampleRate * 30) { error = File (String (path)).getFileName() + " is longer than 30 seconds: a drum is a short sound."; return nullptr; }
-    AudioBuffer<float> raw (2, (int) r->lengthInSamples);
-    r->read (&raw, 0, raw.getNumSamples(), 0, true, true);
+    auto r = audiofile::open (kf::File (kf::String (path)));
+    if (! r || r->sampleRate <= 0) { error = kf::File (kf::String (path)).getFileName() + " isn't an audio file Kalibre can read."; return nullptr; }
+    if (r->lengthInSamples > (int64) r->sampleRate * 30) { error = kf::File (kf::String (path)).getFileName() + " is longer than 30 seconds: a drum is a short sound."; return nullptr; }
+    kf::audio::Buffer<float> raw (2, (int) r->lengthInSamples);
+    audiofile::read (*r, raw, 0, raw.getNumSamples(), 0, true, true);
     if (r->numChannels == 1) raw.copyFrom (1, 0, raw, 0, 0, raw.getNumSamples());
-    auto out = std::make_shared<AudioBuffer<float>>();
+    auto out = std::make_shared<kf::audio::Buffer<float>>();
     if (std::abs (r->sampleRate - rate) < 0.5)
         *out = std::move (raw);
     else
@@ -84,7 +96,7 @@ std::shared_ptr<const AudioBuffer<float>> readDrumSound (const std::string& path
     return out;
 }
 
-DrumMachine::Sample DrumMachine::loadSample (const std::string& path, String& error)
+DrumMachine::Sample DrumMachine::loadSample (const std::string& path, kf::String& error)
 {
     if (path.empty()) return nullptr;
     if (auto it = sampleCache.find (path); it != sampleCache.end()) return it->second;
@@ -93,12 +105,12 @@ DrumMachine::Sample DrumMachine::loadSample (const std::string& path, String& er
     return s;
 }
 
-void DrumMachine::setKit (drumkit::Kit k, StringArray* problems)
+void DrumMachine::setKit (drumkit::Kit k, std::vector<kf::String>* problems)
 {
     drumkit::matchLanes (k);
     // What each pad needs, made before the audio thread is held up.
     std::array<Sample, drumkit::maxPads> samples;
-    std::array<std::unique_ptr<AudioPluginInstance>, drumkit::maxPads> made;
+    std::array<std::unique_ptr<DeviceInstance>, drumkit::maxPads> made;
     std::array<bool, drumkit::maxPads> reuse {};
     std::array<int, drumkit::maxPads> from;
     from.fill (-1);
@@ -106,11 +118,11 @@ void DrumMachine::setKit (drumkit::Kit k, StringArray* problems)
     for (size_t i = 0; i < k.pads.size(); ++i)
     {
         auto& pad = k.pads[i];
-        String error;
+        kf::String error;
         if (! pad.sample.empty())
         {
             samples[i] = loadSample (pad.sample, error);
-            if (! samples[i] && problems) problems->add (error);
+            if (! samples[i] && problems) problems->push_back (error);
         }
         if (pad.hasPlugin())
         {
@@ -131,13 +143,13 @@ void DrumMachine::setKit (drumkit::Kit k, StringArray* problems)
                     inst->prepareToPlay (rate, block);
                     made[i] = std::move (inst);
                 }
-                else if (problems) problems->add (String (pad.plugin.name) + " couldn't be loaded: " + error);
+                else if (problems) problems->push_back (kf::String (pad.plugin.name) + " couldn't be loaded: " + error);
             }
         }
     }
     std::array<Pad, drumkit::maxPads> next;
     {
-        const ScopedLock sl (lock);
+        const kf::ScopedLock sl (lock);
         for (size_t i = 0; i < k.pads.size(); ++i)
         {
             auto& n = next[i];
@@ -164,14 +176,14 @@ void DrumMachine::setKit (drumkit::Kit k, StringArray* problems)
     for (size_t i = 0; i < current.pads.size(); ++i)
         if (pads[i].plugin && ! current.pads[i].pluginState.empty() && ! reuse[i])
         {
-            MemoryBlock m;
-            if (m.fromBase64Encoding (current.pads[i].pluginState)) pads[i].plugin->setStateInformation (m.getData(), (int) m.getSize());
+            std::string m;
+            if (kf::base64::blockFromText (kf::String (current.pads[i].pluginState), m)) pads[i].plugin->setStateInformation (m.data(), (int) m.size());
         }
-    updateHostDisplay (ChangeDetails().withNonParameterStateChanged (true));
+    tellStateChanged (Changed::settings);
     if (onKitChanged) onKitChanged();
 }
 
-AudioPluginInstance* DrumMachine::padPlugin (int i) const { return i >= 0 && i < drumkit::maxPads ? pads[(size_t) i].plugin.get() : nullptr; }
+DeviceInstance* DrumMachine::padPlugin (int i) const { return i >= 0 && i < drumkit::maxPads ? pads[(size_t) i].plugin.get() : nullptr; }
 
 bool DrumMachine::padSounds (int i) const
 {
@@ -191,7 +203,7 @@ void DrumMachine::prepareToPlay (double r, int b)
     const bool newRate = std::abs (r - rate) > 0.5;
     rate = r;
     block = b;
-    scratch.setSize (4, jmax (b, 4096));
+    scratch.setSize (4, kf::largest (b, 4096));
     if (newRate)
     {
         sampleCache.clear();
@@ -237,15 +249,15 @@ void DrumMachine::schedulePattern (int n)
     auto* ph = getPlayHead();
     if (ph == nullptr) { playingStep = -1; return; }
     const auto pos = ph->getPosition();
-    if (! pos || ! pos->getIsPlaying()) { playingStep = -1; return; }
-    const auto q = pos->getPpqPosition();
-    const auto bpm = pos->getBpm();
+    if (! pos || ! pos->playing) { playingStep = -1; return; }
+    const auto q = pos->ppq;
+    const auto bpm = pos->bpm;
     if (! q || ! bpm || *bpm <= 0) return;
     const auto& g = current.pattern;
     const double len = (double) drumkit::patternLength (current);
     if (len <= 0) return;
     const double perQ = rate * 60.0 / *bpm;
-    const int gate = jmax (1, (int) std::lround (g.gate * (double) g.stepTicks / PPQ * perQ));
+    const int gate = kf::largest (1, (int) std::lround (g.gate * (double) g.stepTicks / PPQ * perQ));
     constexpr double eps = 0.01;   // ticks: a hit on the edge of two blocks plays once
     auto segment = [&] (double qa, double qb, int base)
     {
@@ -256,7 +268,7 @@ void DrumMachine::schedulePattern (int n)
                 double t = (double) c * len + (double) s * (double) g.stepTicks;
                 if (s % 2 == 1) t += std::round (g.swing * (double) g.stepTicks);
                 if (t < a || t >= b) continue;
-                const int at = jlimit (0, n - 1, base + (int) std::lround ((t / PPQ - qa) * perQ));
+                const int at = kf::limit (0, n - 1, base + (int) std::lround ((t / PPQ - qa) * perQ));
                 playingStep = s;
                 for (size_t l = 0; l < g.lanes.size() && l < current.pads.size(); ++l)
                 {
@@ -266,8 +278,8 @@ void DrumMachine::schedulePattern (int n)
             }
     };
     const double qEnd = *q + n / perQ;
-    const auto loop = pos->getLoopPoints();
-    if (pos->getIsLooping() && loop && loop->ppqEnd > loop->ppqStart && *q < loop->ppqEnd && qEnd > loop->ppqEnd)
+    const auto loop = pos->loop;
+    if (pos->looping && loop && loop->ppqEnd > loop->ppqStart && *q < loop->ppqEnd && qEnd > loop->ppqEnd)
     {
         const int k = (int) std::lround ((loop->ppqEnd - *q) * perQ);
         segment (*q, loop->ppqEnd, 0);
@@ -276,7 +288,7 @@ void DrumMachine::schedulePattern (int n)
     else segment (*q, qEnd, 0);
 }
 
-void DrumMachine::renderSamples (AudioBuffer<float>& out, int from, int to)
+void DrumMachine::renderSamples (kf::audio::Buffer<float>& out, int from, int to)
 {
     if (to <= from) return;
     for (size_t i = 0; i < current.pads.size(); ++i)
@@ -284,28 +296,28 @@ void DrumMachine::renderSamples (AudioBuffer<float>& out, int from, int to)
         auto& p = pads[i];
         if (p.pos < 0 || ! p.sample || current.pads[i].hasPlugin()) continue;
         const auto& pad = current.pads[i];
-        const float g = p.gain * Decibels::decibelsToGain ((float) pad.volumeDb);
-        const float angle = (float) ((pad.pan + 1.0) * MathConstants<double>::pi / 4.0);   // constant power
-        const float gl = g * std::cos (angle) * MathConstants<float>::sqrt2, gr = g * std::sin (angle) * MathConstants<float>::sqrt2;
+        const float g = p.gain * kf::audio::decibelsToGain ((float) pad.volumeDb);
+        const float angle = (float) ((pad.pan + 1.0) * kf::pi<double> / 4.0);   // constant power
+        const float gl = g * std::cos (angle) * kf::sqrt2<float>, gr = g * std::sin (angle) * kf::sqrt2<float>;
         const auto& s = *p.sample;
         int at = (int) p.pos;
-        const int count = jmin (to - from, s.getNumSamples() - at);
+        const int count = kf::smallest (to - from, s.getNumSamples() - at);
         if (count > 0)
         {
-            out.addFrom (0, from, s, 0, at, count, gl);
-            out.addFrom (1, from, s, 1, at, count, gr);
+            out.addFrom (0, from, s.getReadPointer (0, at), count, gl);
+            out.addFrom (1, from, s.getReadPointer (1, at), count, gr);
         }
-        at += jmax (0, count);
+        at += kf::largest (0, count);
         p.pos = at >= s.getNumSamples() ? -1 : (double) at;
     }
 }
 
-void DrumMachine::processBlock (AudioBuffer<float>& audio, MidiBuffer& midi)
+void DrumMachine::processBlock (kf::audio::Buffer<float>& audio, kf::midi::Buffer& midi)
 {
-    ScopedNoDenormals noDenormals;
+    kf::audio::ScopedNoDenormals noDenormals;
     audio.clear();
     const int n = audio.getNumSamples();
-    const ScopedTryLock sl (lock);
+    const kf::ScopedTryLock sl (lock);
     if (! sl.isLocked()) { midi.clear(); return; }
     triggerCount = 0;
     const int padCount = (int) current.pads.size();
@@ -315,8 +327,8 @@ void DrumMachine::processBlock (AudioBuffer<float>& audio, MidiBuffer& midi)
     // Notes played to it: the pads on those notes.
     for (const auto m : midi)
     {
-        const auto msg = m.getMessage();
-        const int at = jlimit (0, n - 1, m.samplePosition);
+        const kf::midi::Message msg (m.data, m.numBytes, (double) m.samplePosition);
+        const int at = kf::limit (0, n - 1, m.samplePosition);
         if (msg.isNoteOn())
         {
             for (int i = 0; i < padCount; ++i)
@@ -344,7 +356,7 @@ void DrumMachine::processBlock (AudioBuffer<float>& audio, MidiBuffer& midi)
     {
         auto& p = pads[(size_t) i];
         p.midi.clear();
-        if (p.offIn >= 0 && p.offIn < n && p.heldNote >= 0) { p.midi.addEvent (MidiMessage::noteOff (1, p.heldNote), p.offIn); p.heldNote = -1; p.offIn = -1; }
+        if (p.offIn >= 0 && p.offIn < n && p.heldNote >= 0) { p.midi.addEvent (kf::midi::Message::noteOff (1, p.heldNote), p.offIn); p.heldNote = -1; p.offIn = -1; }
         else if (p.offIn >= n) p.offIn -= n;
     }
     for (int t = 0; t < triggerCount; ++t)
@@ -354,7 +366,7 @@ void DrumMachine::processBlock (AudioBuffer<float>& audio, MidiBuffer& midi)
         const auto& pad = current.pads[(size_t) tr.pad];
         if (tr.off)
         {
-            if (p.heldNote >= 0 && p.offIn < 0) { p.midi.addEvent (MidiMessage::noteOff (1, p.heldNote), tr.at); p.heldNote = -1; }
+            if (p.heldNote >= 0 && p.offIn < 0) { p.midi.addEvent (kf::midi::Message::noteOff (1, p.heldNote), tr.at); p.heldNote = -1; }
             continue;
         }
         // A choke group: the others in it stop here.
@@ -363,15 +375,15 @@ void DrumMachine::processBlock (AudioBuffer<float>& audio, MidiBuffer& midi)
                 if (j != tr.pad && current.pads[(size_t) j].choke == pad.choke)
                 {
                     auto& o = pads[(size_t) j];
-                    if (o.heldNote >= 0) { o.midi.addEvent (MidiMessage::noteOff (1, o.heldNote), tr.at); o.heldNote = -1; o.offIn = -1; }
+                    if (o.heldNote >= 0) { o.midi.addEvent (kf::midi::Message::noteOff (1, o.heldNote), tr.at); o.heldNote = -1; o.offIn = -1; }
                 }
-        if (p.heldNote >= 0) p.midi.addEvent (MidiMessage::noteOff (1, p.heldNote), tr.at);
+        if (p.heldNote >= 0) p.midi.addEvent (kf::midi::Message::noteOff (1, p.heldNote), tr.at);
         p.heldNote = pad.pluginNote;
-        p.midi.addEvent (MidiMessage::noteOn (1, pad.pluginNote, (uint8) jlimit (1, 127, tr.velocity)), tr.at);
+        p.midi.addEvent (kf::midi::Message::noteOn (1, pad.pluginNote, (uint8) kf::limit (1, 127, tr.velocity)), tr.at);
         if (tr.gate >= 0)
         {
             const int off = tr.at + tr.gate;
-            if (off < n) { p.midi.addEvent (MidiMessage::noteOff (1, pad.pluginNote), off); p.heldNote = -1; p.offIn = -1; }
+            if (off < n) { p.midi.addEvent (kf::midi::Message::noteOff (1, pad.pluginNote), off); p.heldNote = -1; p.offIn = -1; }
             else p.offIn = off - n;
         }
         else p.offIn = -1;   // played in: its own note-off ends it
@@ -400,36 +412,35 @@ void DrumMachine::processBlock (AudioBuffer<float>& audio, MidiBuffer& midi)
         auto& p = pads[(size_t) i];
         if (! p.plugin || n > scratch.getNumSamples()) continue;
         const auto& pad = current.pads[(size_t) i];
-        const int channels = jmin (scratch.getNumChannels(), jmax (2, p.plugin->getTotalNumInputChannels(), p.plugin->getTotalNumOutputChannels()));
-        AudioBuffer<float> view (scratch.getArrayOfWritePointers(), channels, n);
+        const int channels = kf::smallest (scratch.getNumChannels(), kf::largest (2, p.plugin->getTotalNumInputChannels(), p.plugin->getTotalNumOutputChannels()));
+        kf::audio::Buffer<float> view (scratch.getArrayOfWritePointers(), channels, n);
         view.clear();
         p.plugin->processBlock (view, p.midi);
         if (pad.mute) continue;
-        const float g = Decibels::decibelsToGain ((float) pad.volumeDb);
-        const float angle = (float) ((pad.pan + 1.0) * MathConstants<double>::pi / 4.0);
-        audio.addFrom (0, 0, view, 0, 0, n, g * std::cos (angle) * MathConstants<float>::sqrt2);
-        audio.addFrom (1, 0, view, view.getNumChannels() > 1 ? 1 : 0, 0, n, g * std::sin (angle) * MathConstants<float>::sqrt2);
+        const float g = kf::audio::decibelsToGain ((float) pad.volumeDb);
+        const float angle = (float) ((pad.pan + 1.0) * kf::pi<double> / 4.0);
+        audio.addFrom (0, 0, view.getReadPointer (0), n, g * std::cos (angle) * kf::sqrt2<float>);
+        audio.addFrom (1, 0, view.getReadPointer (view.getNumChannels() > 1 ? 1 : 0), n, g * std::sin (angle) * kf::sqrt2<float>);
     }
 }
 
 //==============================================================================
-void DrumMachine::getStateInformation (MemoryBlock& out)
+std::vector<std::uint8_t> DrumMachine::getState() const
 {
     auto k = current;
     for (size_t i = 0; i < k.pads.size(); ++i)
         if (auto* plug = pads[i].plugin.get())
         {
-            MemoryBlock m;
-            plug->getStateInformation (m);
-            k.pads[i].pluginState = m.toBase64Encoding().toStdString();
+            const auto m = plug->getStateInformation();
+                        k.pads[i].pluginState = kf::base64::blockToText (m.data(), m.size());
         }
     const auto text = drumkit::toJson (k);
-    out.replaceAll (text.data(), text.size());
+    return { text.begin(), text.end() };
 }
 
-void DrumMachine::setStateInformation (const void* data, int size)
+void DrumMachine::setState (const std::uint8_t* data, std::size_t size)
 {
-    auto k = drumkit::fromJson (std::string (static_cast<const char*> (data), (size_t) jmax (0, size)));
+    auto k = drumkit::fromJson (std::string (reinterpret_cast<const char*> (data), size));
     if (! k) return;
     // A plug-in kept by setKit gets its settings put back too (Undo of a change inside it).
     auto kit = *k;
@@ -437,8 +448,8 @@ void DrumMachine::setStateInformation (const void* data, int size)
     for (size_t i = 0; i < kit.pads.size(); ++i)
         if (pads[i].plugin && ! kit.pads[i].pluginState.empty())
         {
-            MemoryBlock m;
-            if (m.fromBase64Encoding (kit.pads[i].pluginState)) pads[i].plugin->setStateInformation (m.getData(), (int) m.getSize());
+            std::string m;
+            if (kf::base64::blockFromText (kf::String (kit.pads[i].pluginState), m)) pads[i].plugin->setStateInformation (m.data(), (int) m.size());
         }
 }
 

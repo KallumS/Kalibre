@@ -1,11 +1,15 @@
 // What the full UAT of 23 November found (decision 0133), each first as a
 // test that failed.
+#include "OwnProcessor.h"
 #include "Check.h"
+#include "MadeDevice.h"
+#include "UiJuce.h"
 #include "Controller.h"
 #include "Edit.h"
 #include "Engine.h"
 #include "PluginManager.h"
 #include "Theme.h"
+#include "JuceLook.h"
 #include "BuiltinInstruments.h"
 #include "AgentTools.h"
 #include "Keys.h"
@@ -68,7 +72,7 @@ TEST ("last touched: switching to B and back, loading a preset or a state, isn't
     const Id t = edit::addTrack (c.project, TrackKind::Track, "Bass");
     const Id dev = edit::addDevice (c.project, t, synthRef(), DeviceRole::Instrument);
     c.refresh();
-    auto* inst = engine.instance (dev);
+    auto* inst = engine.deviceInstance (dev);
     CHECK (inst != nullptr);
     if (! inst) return;
     int cutoff = -1;
@@ -95,10 +99,10 @@ TEST ("last touched: switching to B and back, loading a preset or a state, isn't
 TEST ("keys: Home and End are named as the Mac names them, not 'home' and 'end'; forward Delete isn't shown as Delete (UAT)")
 {
     Keys k;
-    k.add ("a", "Stop and Go to the Start", KeyPress (KeyPress::homeKey), [] {});
-    k.add ("b", "Go to the End", KeyPress (KeyPress::endKey), [] {});
-    k.add ("c", "Delete", KeyPress (KeyPress::backspaceKey), [] {});
-    k.add ("d", "Delete (Forward)", KeyPress (KeyPress::deleteKey), [] {});
+    k.add ("a", "Stop and Go to the Start", uikf::toKf (KeyPress (KeyPress::homeKey)), [] {});
+    k.add ("b", "Go to the End", uikf::toKf (KeyPress (KeyPress::endKey)), [] {});
+    k.add ("c", "Delete", uikf::toKf (KeyPress (KeyPress::backspaceKey)), [] {});
+    k.add ("d", "Delete (Forward)", uikf::toKf (KeyPress (KeyPress::deleteKey)), [] {});
     CHECK (k.textFor ("a") != "home" && k.textFor ("a").isNotEmpty());
     CHECK (k.textFor ("b") != "end" && k.textFor ("b").isNotEmpty());
     CHECK (k.textFor ("a").substring (0, 1) != "h");
@@ -122,7 +126,7 @@ TEST ("agents: one note added is 'Added 1 note', not '1 notes' (UAT)")
 
 TEST ("top bar: with tempo changes its label 'Tempo (changes)' fits its box, not 'Tempo (chan' (UAT)")
 {
-    theme::LookAndFeel look;
+    theme::JuceLook look;
     LookAndFeel::setDefaultLookAndFeel (&look);
     {
         PluginManager plugins;
@@ -131,10 +135,10 @@ TEST ("top bar: with tempo changes its label 'Tempo (changes)' fits its box, not
         c.project = Project();
         MainComponent w (c);
         w.setSize (1440, 900);
-        CHECK (w.topBar().tempoLabelFits());
+        CHECK (w->topBar().tempoLabelFits());
         c.apply ("Tempo", [] (Project& p) { p.tempo.setTempoAt (PPQ * 32, 90.0); });
         MessageManager::getInstance()->runDispatchLoopUntil (100);
-        CHECK (w.topBar().tempoLabelFits());
+        CHECK (w->topBar().tempoLabelFits());
     }
     LookAndFeel::setDefaultLookAndFeel (nullptr);
 }
@@ -204,14 +208,14 @@ TEST ("plug-in slots: with nothing scanned, a slot's menu offers Kalibre's own d
         walk (m);
         return out;
     };
-    const auto instruments = names (pluginmenu::forSlot (plugins, { DeviceRole::Instrument }, [] (const PluginRef&, DeviceRole) {}));
+    const auto instruments = names (uikf::toJuce (pluginmenu::forSlot (plugins, { DeviceRole::Instrument }, [] (const PluginRef&, DeviceRole) {})));
     CHECK (instruments.contains ("Kalibre Synth"));
     CHECK (instruments.contains ("Kalibre Sampler"));
     CHECK (instruments.contains ("Trombolese"));
     CHECK (! instruments.joinIntoString ("|").contains ("Drum Pads"));
     CHECK (! instruments.joinIntoString ("|").contains ("X/Y Morph"));
     CHECK (! instruments.joinIntoString ("|").contains ("Scan for plug-ins first"));
-    const auto effects = names (pluginmenu::forSlot (plugins, { DeviceRole::AudioFx }, [] (const PluginRef&, DeviceRole) {}));
+    const auto effects = names (uikf::toJuce (pluginmenu::forSlot (plugins, { DeviceRole::AudioFx }, [] (const PluginRef&, DeviceRole) {})));
     CHECK (effects.contains ("Reverberator"));
     CHECK (! effects.joinIntoString ("|").contains ("Container"));
     CHECK (! effects.joinIntoString ("|").contains ("Multiband"));
@@ -226,21 +230,21 @@ TEST ("plug-in slots: with nothing scanned, a slot's menu offers Kalibre's own d
 
 TEST ("drums: right-clicking a pad's name opens its menu, as right-clicking the row does (UAT)")
 {
-    theme::LookAndFeel look;
+    theme::JuceLook look;
     LookAndFeel::setDefaultLookAndFeel (&look);
     {
         PluginManager plugins;
-        DrumMachine d (plugins);
-        std::unique_ptr<AudioProcessorEditor> ed (d.createEditor());
+        OwnProcessor d (std::make_unique<DrumMachine> (plugins));   // as the engine holds it
+        std::unique_ptr<juce::Component> ed (testing::makeWindow (d));
         ed->setSize (1100, 400);
         ed->addToDesktop (0);
         ed->setVisible (true);
-        Button* name = nullptr;
+        theme::HouseButton* name = nullptr;
         std::function<void (Component&)> find = [&] (Component& in)
         {
             for (auto* ch : in.getChildren())
             {
-                if (auto* b = dynamic_cast<Button*> (ch); b && b->getButtonText() == "Kick" && ! name) name = b;
+                if (auto* b = uikf::viewIn<theme::HouseButton> (ch); b && b->getButtonText() == "Kick" && ! name) name = b;
                 find (*ch);
             }
         };
@@ -250,17 +254,16 @@ TEST ("drums: right-clicking a pad's name opens its menu, as right-clicking the 
         {
             const MouseEvent e (Desktop::getInstance().getMainMouseSource(), { 5.0f, 5.0f },
                                 ModifierKeys (ModifierKeys::rightButtonModifier | ModifierKeys::popupMenuClickModifier),
-                                MouseInputSource::defaultPressure, 0, 0, 0, 0, name, name, Time::getCurrentTime(), { 5.0f, 5.0f },
+                                MouseInputSource::defaultPressure, 0, 0, 0, 0, uikf::componentOf (*name), uikf::componentOf (*name), Time::getCurrentTime(), { 5.0f, 5.0f },
                                 Time::getCurrentTime(), 1, false);
-            static_cast<Component*> (name)->mouseDown (e);
+            uikf::componentOf (*name)->mouseDown (e);
             // The menu comes up asynchronously: a loaded Mac runner can take a while.
-            for (int i = 0; i < 40 && Component::getCurrentlyModalComponent() == nullptr; ++i)
+            for (int i = 0; i < 40 && ! uikf::menuOpen(); ++i)
                 MessageManager::getInstance()->runDispatchLoopUntil (25);
-            CHECK (Component::getCurrentlyModalComponent() != nullptr);
-            PopupMenu::dismissAllActiveMenus();
+            CHECK (uikf::menuOpen());
+            uikf::dismissMenus();
             MessageManager::getInstance()->runDispatchLoopUntil (50);
         }
-        d.editorBeingDeleted (ed.get());
     }
     LookAndFeel::setDefaultLookAndFeel (nullptr);
 }
@@ -274,7 +277,7 @@ TEST ("drums: the pattern dragged to the timeline keeps its swing and gate, so t
     const Id t = edit::addTrack (c.project, TrackKind::Track, "Drums");
     const Id dev = edit::addDevice (c.project, t, drumsRef(), DeviceRole::Instrument);
     c.refresh();
-    auto* d = dynamic_cast<DrumMachine*> (engine.instance (dev));
+    auto* d = kfOf<DrumMachine> (engine.deviceInstance (dev));
     CHECK (d != nullptr);
     if (! d) return;
     auto k = d->kit();
@@ -292,24 +295,24 @@ TEST ("drums: the pattern dragged to the timeline keeps its swing and gate, so t
 
 TEST ("euclidean: every row's dials line up and fit, each named (Steps, Hits, Rotate) (UAT)")
 {
-    theme::LookAndFeel look;
+    theme::JuceLook look;
     LookAndFeel::setDefaultLookAndFeel (&look);
     {
         PluginManager plugins;
         Engine engine (plugins);
         Controller c (engine);
         c.project = Project();
-        EuclidEditor euclid (c);
-        euclid.setSize (1100, euclid.preferredHeight());
-        std::vector<Slider*> dials;
+        uikf::Carried<EuclidEditor> euclid (c);   // Kalibre's own view (0197)
+        euclid.setSize (1100, euclid->preferredHeight());
+        std::vector<theme::Slider*> dials;
         for (auto* ch : euclid.getChildren())
-            if (auto* s = dynamic_cast<Slider*> (ch)) dials.push_back (s);
+            if (auto* s = uikf::viewIn<theme::Slider> (ch)) dials.push_back (s);
         CHECK (dials.size() >= 6);
         std::set<int> xs;
         for (auto* d : dials)
         {
             xs.insert (d->getX());
-            CHECK (euclid.getLocalBounds().contains (d->getBounds()));
+            CHECK (euclid.getLocalBounds().contains (uikf::toJuce (d->getBounds())));
             CHECK (d->getHeight() == dials.front()->getHeight());
             CHECK (d->getTitle() == "Steps" || d->getTitle() == "Hits" || d->getTitle() == "Rotate");
             CHECK (d->getY() >= theme::px (16));   // room for its name over it
@@ -321,33 +324,32 @@ TEST ("euclidean: every row's dials line up and fit, each named (Steps, Hits, Ro
 
 TEST ("drum pads: in a short lower zone every one of the sixteen pads shown is whole, the bottom row too (UAT)")
 {
-    theme::LookAndFeel look;
+    theme::JuceLook look;
     LookAndFeel::setDefaultLookAndFeel (&look);
     {
         PluginManager plugins;
         String error;
-        auto inst = plugins.create (drumPadsRef(), 48000, 512, error);
+        testing::Made inst = testing::create (plugins, drumPadsRef(), 48000, 512, error);
         CHECK (inst != nullptr);
         if (! inst) return;
-        std::unique_ptr<AudioProcessorEditor> ed (inst->createEditorIfNeeded());
+        std::unique_ptr<juce::Component> ed (testing::makeWindow (*inst));
         ed->setSize (1120, 220);
         int tiles = 0;
         for (auto* ch : ed->getChildren())
             if (ch->getWidth() >= theme::px (100) && ch->getHeight() >= theme::px (30) && ch->getHeight() < theme::px (100)
-                && dynamic_cast<Button*> (ch) == nullptr && dynamic_cast<Slider*> (ch) == nullptr)
+                && uikf::viewIn<theme::HouseButton> (ch) == nullptr && uikf::viewIn<theme::Slider> (ch) == nullptr)
             {
                 ++tiles;
                 CHECK (ed->getLocalBounds().contains (ch->getBounds()));
             }
         CHECK (tiles >= 16);
-        inst->editorBeingDeleted (ed.get());
     }
     LookAndFeel::setDefaultLookAndFeel (nullptr);
 }
 
 TEST ("device rack: every device's name shows over its panel: X/Y Morph, ScaleView, the Note Splitter, and one switched off (UAT)")
 {
-    theme::LookAndFeel look;
+    theme::JuceLook look;
     LookAndFeel::setDefaultLookAndFeel (&look);
     {
         PluginManager plugins;
@@ -365,21 +367,21 @@ TEST ("device rack: every device's name shows over its panel: X/Y Morph, ScaleVi
         });
         const Id t2 = edit::addTrack (c.project, TrackKind::Track, "Off");
         c.apply ("Add", [&] (Project& p) { ids[3] = edit::addDevice (p, t2, synthRef(), DeviceRole::Instrument); p.device (ids[3])->active = false; });
-        DeviceRack rack (c);
+        uikf::Carried<DeviceRack> rack (c);
         rack.setSize (1400, 300);
         MessageManager::getInstance()->runDispatchLoopUntil (50);
-        for (int i = 0; i < 3; ++i) CHECK (rack.nameFits (ids[i]));
+        for (int i = 0; i < 3; ++i) CHECK (rack->nameFits (ids[i]));
         c.focusTrack = t2;
         c.sendChangeMessage();
         MessageManager::getInstance()->runDispatchLoopUntil (50);
-        CHECK (rack.nameFits (ids[3]));
+        CHECK (rack->nameFits (ids[3]));
     }
     LookAndFeel::setDefaultLookAndFeel (nullptr);
 }
 
 TEST ("modulators: an LFO's knobs are named Rate, Phase, Both Ways and Amount, over each (UAT)")
 {
-    theme::LookAndFeel look;
+    theme::JuceLook look;
     LookAndFeel::setDefaultLookAndFeel (&look);
     {
         PluginManager plugins;
@@ -390,7 +392,7 @@ TEST ("modulators: an LFO's knobs are named Rate, Phase, Both Ways and Amount, o
         const Id dev = edit::addDevice (c.project, t, synthRef(), DeviceRole::Instrument);
         c.focusTrack = t;
         c.refresh();
-        auto* inst = engine.instance (dev);
+        auto* inst = engine.deviceInstance (dev);
         CHECK (inst != nullptr);
         if (! inst) return;
         auto* p = inst->getParameters()[0];
@@ -399,7 +401,7 @@ TEST ("modulators: an LFO's knobs are named Rate, Phase, Both Ways and Amount, o
         p->endChangeGesture();
         MessageManager::getInstance()->runDispatchLoopUntil (20);
         c.modulateLastTouched (ModKind::Lfo);
-        DeviceRack rack (c);
+        uikf::Carried<DeviceRack> rack (c);
         rack.setSize (1400, 300);
         MessageManager::getInstance()->runDispatchLoopUntil (50);
         StringArray titles;
@@ -407,7 +409,7 @@ TEST ("modulators: an LFO's knobs are named Rate, Phase, Both Ways and Amount, o
         {
             for (auto* ch : in.getChildren())
             {
-                if (auto* s = dynamic_cast<Slider*> (ch)) titles.add (s->getTitle());
+                if (auto* s = uikf::viewIn<theme::Slider> (ch)) titles.add (toJuce (s->getTitle()));
                 find (*ch);
             }
         };
@@ -419,77 +421,76 @@ TEST ("modulators: an LFO's knobs are named Rate, Phase, Both Ways and Amount, o
 
 TEST ("sampler: in a short lower zone it lays itself out, its knobs in one row, big enough to turn, names clear of the knobs (UAT)")
 {
-    theme::LookAndFeel look;
+    theme::JuceLook look;
     LookAndFeel::setDefaultLookAndFeel (&look);
     {
         PluginManager plugins;
         String error;
-        auto inst = plugins.create (samplerRef(), 48000, 512, error);
+        testing::Made inst = testing::create (plugins, samplerRef(), 48000, 512, error);
         CHECK (inst != nullptr);
         if (! inst) return;
-        std::unique_ptr<AudioProcessorEditor> ed (inst->createEditorIfNeeded());
+        std::unique_ptr<juce::Component> ed (testing::makeWindow (*inst));
         // As short as the rack gives it in a short zone: it takes the size, not shown smaller.
         ed->setSize (900, 170);
         CHECK_EQ (ed->getHeight(), 170);
-        std::vector<Slider*> knobs;
-        std::vector<Label*> labels;
+        std::vector<theme::Slider*> knobs;
+        std::vector<Component*> labels;   // their carriers (Kalibre's own, 0197)
         std::function<void (Component&)> find = [&] (Component& in)
         {
             for (auto* ch : in.getChildren())
             {
                 if (! ch->isVisible()) continue;
-                if (auto* s = dynamic_cast<Slider*> (ch)) knobs.push_back (s);
-                if (auto* l = dynamic_cast<Label*> (ch); l && dynamic_cast<Slider*> (l->getParentComponent()) == nullptr) labels.push_back (l);
+                if (auto* s = uikf::viewIn<theme::Slider> (ch)) knobs.push_back (s);
+                if (uikf::viewIn<theme::Label> (ch) != nullptr) labels.push_back (ch);
                 find (*ch);
             }
         };
         find (*ed);
         CHECK (knobs.size() >= 8);
+        CHECK (labels.size() >= 8);
         for (auto* k : knobs)
         {
             CHECK (k->getHeight() >= 40);   // a dial and its value
-            const auto kb = ed->getLocalArea (k->getParentComponent(), k->getBounds());
+            const auto kb = ed->getLocalArea (uikf::componentOf (*k)->getParentComponent(), uikf::toJuce (k->getBounds()));
             CHECK (ed->getLocalBounds().contains (kb));
             for (auto* l : labels)
                 CHECK (! ed->getLocalArea (l->getParentComponent(), l->getBounds()).intersects (kb));
         }
-        inst->editorBeingDeleted (ed.get());
     }
     LookAndFeel::setDefaultLookAndFeel (nullptr);
 }
 
 TEST ("sampler: an Off/On knob (Loop) switches with a short drag, not two hundred points (UAT)")
 {
-    theme::LookAndFeel look;
+    theme::JuceLook look;
     LookAndFeel::setDefaultLookAndFeel (&look);
     {
         PluginManager plugins;
         String error;
-        auto inst = plugins.create (samplerRef(), 48000, 512, error);
+        testing::Made inst = testing::create (plugins, samplerRef(), 48000, 512, error);
         CHECK (inst != nullptr);
         if (! inst) return;
-        std::unique_ptr<AudioProcessorEditor> ed (inst->createEditorIfNeeded());
+        std::unique_ptr<juce::Component> ed (testing::makeWindow (*inst));
         ed->setSize (1000, 300);
-        Slider* loop = nullptr;
+        theme::Slider* loop = nullptr;
         std::function<void (Component&)> find = [&] (Component& in)
         {
             for (auto* ch : in.getChildren())
             {
-                if (auto* s = dynamic_cast<Slider*> (ch); s && s->getTitle() == "Loop") loop = s;
+                if (auto* s = uikf::viewIn<theme::Slider> (ch); s && s->getTitle() == "Loop") loop = s;
                 find (*ch);
             }
         };
         find (*ed);
         CHECK (loop != nullptr);
         if (loop) CHECK (loop->getMouseDragSensitivity() <= 60);
-        inst->editorBeingDeleted (ed.get());
     }
     LookAndFeel::setDefaultLookAndFeel (nullptr);
 }
 
 TEST ("ReaImGui tools: Good Idea in the rack fills its panel's height, its New Idea and Insert in reach (UAT)")
 {
-    theme::LookAndFeel look;
+    theme::JuceLook look;
     LookAndFeel::setDefaultLookAndFeel (&look);
     {
         PluginManager plugins;
@@ -505,17 +506,17 @@ TEST ("ReaImGui tools: Good Idea in the rack fills its panel's height, its New I
         // On the screen: on the Mac a plug-in's panel waits for a window to be in.
         Component host;
         host.setSize (1400, 600);
-        DeviceRack rack (c);
+        uikf::Carried<DeviceRack> rack (c);
         host.addAndMakeVisible (rack);
         rack.setBounds (0, 0, 1400, 600);
         host.addToDesktop (0);
         host.setVisible (true);
-        for (int i = 0; i < 40 && rack.editorOf (dev) == nullptr; ++i)
+        for (int i = 0; i < 40 && rack->editorOf (dev) == nullptr; ++i)
             MessageManager::getInstance()->runDispatchLoopUntil (25);
-        rack.resized();
-        auto* ed = rack.editorOf (dev);
+        rack->resized();
+        auto* ed = rack->editorOf (dev);
         CHECK (ed != nullptr);
-        if (ed) CHECK (rack.pluginArea (dev).getHeight() >= 600 - theme::px (30) - 40);
+        if (ed) CHECK (rack->pluginArea (dev).getHeight() >= 600 - theme::px (30) - 40);
         host.removeFromDesktop();
         host.removeChildComponent (&rack);
     }
@@ -524,7 +525,7 @@ TEST ("ReaImGui tools: Good Idea in the rack fills its panel's height, its New I
 
 TEST ("editor bar: at 1110 points wide (1440 with the browser open) every button shows, CC Lanes and Auto too (UAT)")
 {
-    theme::LookAndFeel look;
+    theme::JuceLook look;
     LookAndFeel::setDefaultLookAndFeel (&look);
     {
         PluginManager plugins;
@@ -537,17 +538,17 @@ TEST ("editor bar: at 1110 points wide (1440 with the browser open) every button
         c.selectClip (clip);
         c.zoneTab = ZoneTab::Editor;
         c.editor = EditorKind::PianoRoll;
-        LowerZone zone (c);
+        uikf::Carried<LowerZone> zone (c);
         zone.setSize (1110, 400);
         c.sendChangeMessage();
         MessageManager::getInstance()->runDispatchLoopUntil (50);
-        zone.resized();
+        zone->resized();
         int shown = 0;
         for (auto* ch : zone.getChildren())
-            if (auto* b = dynamic_cast<Button*> (ch); b && b->isVisible())
+            if (auto* b = uikf::viewIn<theme::HouseButton> (ch); b && b->isVisible())
             {
                 ++shown;
-                CHECK (zone.getLocalBounds().contains (b->getBounds()));
+                CHECK (zone.getLocalBounds().contains (uikf::toJuce (b->getBounds())));
                 CHECK (b->getWidth() >= 30);   // not squeezed to nothing at the end
             }
         CHECK (shown >= 15);
@@ -588,7 +589,7 @@ TEST ("piano roll: the lane under the notes, set to Pitch Bend, can be cleared f
 
 TEST ("notation: four bars fill the staff's width, not a tenth of it each (UAT)")
 {
-    theme::LookAndFeel look;
+    theme::JuceLook look;
     LookAndFeel::setDefaultLookAndFeel (&look);
     {
         PluginManager plugins;
@@ -600,12 +601,12 @@ TEST ("notation: four bars fill the staff's width, not a tenth of it each (UAT)"
         for (int b = 0; b < 4; ++b) edit::addNote (c.project, clip, { 0, PPQ * 4 * b, PPQ * 4, 72, 90 });
         c.refresh();
         c.selectClip (clip);
-        NotationView view (c);
+        uikf::Carried<NotationView> view (c);   // on screen as the lower zone has it (0197)
         view.setSize (1400, 500);
         c.sendChangeMessage();
         MessageManager::getInstance()->runDispatchLoopUntil (50);
         view.createComponentSnapshot (view.getLocalBounds());
-        const float end = view.xOfTick (PPQ * 16);
+        const float end = view->xOfTick (PPQ * 16);
         CHECK (end > 1400 * 0.75f);
         CHECK (end <= 1400.0f);
     }
@@ -623,7 +624,7 @@ TEST ("steps: a double-click to tie a step is one undo step, the step left on (U
     c.grid = PPQ / 4;
     c.refresh();
     c.selectClip (clip);
-    StepSequencer steps (c);
+    uikf::Carried<StepSequencer> steps (c);   // Kalibre's own view (0197)
     steps.setSize (900, 400);
     const auto cells = steps.getLocalBounds().reduced (theme::px (12)).withTrimmedTop (theme::px (30));
     const Point<int> at (cells.getX() + cells.getWidth() * 7 / 32, cells.getCentreY());
@@ -704,7 +705,7 @@ TEST ("articulation lane: its names read at 7:1 on every articulation's colour, 
 
 TEST ("frozen tracks: the header says Frozen, and stops saying it when unfrozen (UAT)")
 {
-    theme::LookAndFeel look;
+    theme::JuceLook look;
     LookAndFeel::setDefaultLookAndFeel (&look);
     {
         PluginManager plugins;
@@ -714,15 +715,15 @@ TEST ("frozen tracks: the header says Frozen, and stops saying it when unfrozen 
         const Id t = edit::addTrack (c.project, TrackKind::Track, "Pad");
         c.project.track (t)->frozen = true;
         c.refresh();
-        Arrange arrange (c);
+        uikf::Carried<Arrange> arrange (c);
         arrange.setSize (1200, 500);
         arrange.resized();
-        TrackHeader* header = nullptr;
+        uikf::JuceView* header = nullptr;
         std::function<void (Component&)> find = [&] (Component& comp)
         {
             for (auto* ch : comp.getChildren())
             {
-                if (auto* h = dynamic_cast<TrackHeader*> (ch); h && h->id == t) header = h;
+                if (auto* h = dynamic_cast<uikf::JuceView*> (ch); h && uikf::viewIn<TrackHeader> (h) != nullptr && uikf::viewIn<TrackHeader> (h)->id == t) header = h;
                 else find (*ch);
             }
         };
@@ -730,9 +731,9 @@ TEST ("frozen tracks: the header says Frozen, and stops saying it when unfrozen 
         CHECK (header != nullptr);
         if (header)
         {
-            CHECK_EQ (header->footnote(), String ("Frozen"));
+            CHECK_EQ (uikf::viewIn<TrackHeader> (header)->footnote(), String ("Frozen"));
             c.project.track (t)->frozen = false;
-            CHECK (header->footnote().isEmpty());
+            CHECK (uikf::viewIn<TrackHeader> (header)->footnote().isEmpty());
         }
     }
     LookAndFeel::setDefaultLookAndFeel (nullptr);
@@ -740,7 +741,7 @@ TEST ("frozen tracks: the header says Frozen, and stops saying it when unfrozen 
 
 TEST ("ruler: a marker's name at a bar line is written after the bar's number, not over it (UAT)")
 {
-    theme::LookAndFeel look;
+    theme::JuceLook look;
     LookAndFeel::setDefaultLookAndFeel (&look);
     {
         PluginManager plugins;
@@ -771,7 +772,7 @@ TEST ("ruler: a marker's name at a bar line is written after the bar's number, n
 
 TEST ("themes: choosing one says so without an Undo beside it, which would undo something else (UAT)")
 {
-    theme::LookAndFeel look;
+    theme::JuceLook look;
     LookAndFeel::setDefaultLookAndFeel (&look);
     {
         PluginManager plugins;
@@ -780,17 +781,17 @@ TEST ("themes: choosing one says so without an Undo beside it, which would undo 
         c.project = Project();
         MainComponent w (c);
         w.setSize (1440, 900);
-        w.setTheme (4);
+        w->setTheme (4);
         CHECK (c.message.startsWith ("Theme: "));
         CHECK (! c.messageCanUndo);
-        w.setTheme (0);
+        w->setTheme (0);
     }
     LookAndFeel::setDefaultLookAndFeel (nullptr);
 }
 
 TEST ("export: the message line counts up while the mix is written, so Kalibre isn't seen frozen (UAT)")
 {
-    theme::LookAndFeel look;
+    theme::JuceLook look;
     LookAndFeel::setDefaultLookAndFeel (&look);
     {
         PluginManager plugins;
@@ -829,7 +830,7 @@ TEST ("export: the message line counts up while the mix is written, so Kalibre i
 
 TEST ("mixer: with more tracks than fit, the Master's strip is all there, meter and all, beside the loudness (UAT)")
 {
-    theme::LookAndFeel look;
+    theme::JuceLook look;
     LookAndFeel::setDefaultLookAndFeel (&look);
     {
         PluginManager plugins;
@@ -838,21 +839,21 @@ TEST ("mixer: with more tracks than fit, the Master's strip is all there, meter 
         c.project = Project();
         for (int i = 0; i < 12; ++i) edit::addTrack (c.project, TrackKind::Track, "Track " + std::to_string (i + 1));
         c.refresh();
-        Mixer mixer (c);
+        uikf::Carried<Mixer> mixer (c);   // Kalibre's own view (0197)
         mixer.setSize (1100, 300);
         mixer.resized();
-        const auto master = mixer.stripShown (c.project.master.id);
+        const auto master = mixer->stripShown (c.project.master.id);
         CHECK_EQ (master.getWidth(), theme::px (84));
         CHECK (master.getRight() <= mixer.getWidth() - theme::px (220));
         // A track's strip, scrolled out of sight at the far end: not all there.
-        CHECK (mixer.stripShown (c.project.tracks.back().id).getWidth() < theme::px (84));
+        CHECK (mixer->stripShown (c.project.tracks.back().id).getWidth() < theme::px (84));
     }
     LookAndFeel::setDefaultLookAndFeel (nullptr);
 }
 
 TEST ("mixer with thousands of tracks: strips are kept when one is added; those out of sight catch up when scrolled to (0175)")
 {
-    theme::LookAndFeel look;
+    theme::JuceLook look;
     LookAndFeel::setDefaultLookAndFeel (&look);
     {
         PluginManager plugins;
@@ -861,21 +862,21 @@ TEST ("mixer with thousands of tracks: strips are kept when one is added; those 
         c.project = Project();
         for (int i = 0; i < 60; ++i) edit::addTrack (c.project, TrackKind::Track, "Track " + std::to_string (i + 1));
         c.refresh();
-        Mixer mixer (c);
+        uikf::Carried<Mixer> mixer (c);   // Kalibre's own view (0197)
         mixer.setSize (1100, 300);
         mixer.resized();
-        Viewport* view = nullptr;
-        for (auto* ch : mixer.getChildren()) if (auto* v = dynamic_cast<Viewport*> (ch)) view = v;
+        theme::Viewport* view = nullptr;   // Kalibre's own (0197 layer 4)
+        for (auto* ch : mixer->children()) if (auto* v = dynamic_cast<theme::Viewport*> (ch)) view = v;
         CHECK (view != nullptr);
         if (! view) return;
         auto* row = view->getViewedComponent();
-        auto muteOf = [] (Component* strip) -> Button*
+        auto muteOf = [] (kf::ui::View* strip) -> theme::HouseButton*
         {
-            for (auto* ch : strip->getChildren()) if (auto* b = dynamic_cast<Button*> (ch); b && b->getTitle() == "Mute") return b;
+            for (auto* ch : strip->children()) if (auto* b = dynamic_cast<theme::HouseButton*> (ch); b && b->getTitle() == "Mute") return b;
             return nullptr;
         };
-        auto* first = row->getChildComponent (0);
-        auto* far = row->getChildComponent (50);
+        auto* first = row->children()[0];
+        auto* far = row->children()[50];
         CHECK (muteOf (first) != nullptr && muteOf (far) != nullptr);
         if (! muteOf (first) || ! muteOf (far)) return;
         // Both muted: the one in sight shows it at once.
@@ -884,33 +885,35 @@ TEST ("mixer with thousands of tracks: strips are kept when one is added; those 
         MessageManager::getInstance()->runDispatchLoopUntil (20);
         CHECK (muteOf (first)->getToggleState());
         // Scrolled to the far one: it shows it too.
-        view->setViewPosition (far->getX(), 0);
+        view->setViewPosition ((int) far->bounds().x, 0);
+        // (Up to 3 s for CI's slow Mac, where 150 ms wasn't always enough.)
         MessageManager::getInstance()->runDispatchLoopUntil (150);
+        for (int i = 0; i < 60 && ! muteOf (far)->getToggleState(); ++i) MessageManager::getInstance()->runDispatchLoopUntil (50);
         CHECK (muteOf (far)->getToggleState());
         // A track added: the strips already there are kept, not made again.
         c.addTrack (TrackKind::Track);
         MessageManager::getInstance()->runDispatchLoopUntil (20);
         bool kept = false;
-        for (auto* ch : row->getChildren()) kept |= ch == first;
+        for (auto* ch : row->children()) kept |= ch == first;
         CHECK (kept);
-        CHECK_EQ (row->getNumChildComponents(), 61);
+        CHECK_EQ ((int) row->children().size(), 61);
     }
     LookAndFeel::setDefaultLookAndFeel (nullptr);
 }
 
 TEST ("ReaImGui tools: a script's window not on screen runs no frames, so tools in the rack don't hold up Kalibre (UAT)")
 {
-    theme::LookAndFeel look;
+    theme::JuceLook look;
     LookAndFeel::setDefaultLookAndFeel (&look);
     {
         PluginRef goodIdea;
         for (auto& d : pluginmenu::ownDevices()) if (d.name == "Good Idea") goodIdea = d.ref;
-        auto inst = makeLuaTool (goodIdea);
+        testing::Made inst = makeLuaTool (goodIdea);
         CHECK (inst != nullptr);
         if (inst)
         {
             inst->prepareToPlay (48000, 512);
-            std::unique_ptr<AudioProcessorEditor> ed (inst->createEditorIfNeeded());
+            std::unique_ptr<juce::Component> ed (testing::makeWindow (*inst));
             CHECK (ed != nullptr);
             const int first = luaToolFrames (*inst);       // the one that learns its size
             MessageManager::getInstance()->runDispatchLoopUntil (300);
@@ -924,7 +927,6 @@ TEST ("ReaImGui tools: a script's window not on screen runs no frames, so tools 
             CHECK (ed->isShowing());
             CHECK (luaToolFrames (*inst) > first);          // shown: it draws
             host.removeChildComponent (ed.get());
-            inst->editorBeingDeleted (ed.get());
             ed.reset();
             inst->releaseResources();
         }
@@ -945,10 +947,10 @@ TEST ("steps: Random on a bass track writes its tune down where the bass plays, 
     c.grid = PPQ / 4;
     c.refresh();
     c.selectClip (fresh);
-    StepSequencer steps (c);
+    uikf::Carried<StepSequencer> steps (c);   // Kalibre's own view (0197)
     steps.setSize (900, 400);
     for (auto* ch : steps.getChildren())
-        if (auto* b = dynamic_cast<Button*> (ch); b && b->getButtonText() == "Random") b->triggerClick();
+        if (auto* b = uikf::viewIn<theme::HouseButton> (ch); b && b->getButtonText() == "Random") b->triggerClick();
     MessageManager::getInstance()->runDispatchLoopUntil (50);
     std::vector<int> pitches;
     for (auto& n : c.project.clip (fresh)->midi.notes) if (n.from == NoteFrom::Steps) pitches.push_back (n.pitch);

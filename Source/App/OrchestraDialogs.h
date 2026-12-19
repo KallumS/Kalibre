@@ -10,6 +10,10 @@
 #pragma once
 
 #include "Controller.h"
+#include "Menu.h"
+#include "Question.h"
+
+namespace kal::uikf { class FilePanels; }
 
 namespace kal::orchestra
 {
@@ -20,23 +24,23 @@ void playableRange (Controller&);
 // A new run at the cursor in the chosen clip, or the chosen run changed.
 void runDialog (Controller&, bool editChosen);
 // A chord typed over [start, end); `now` what's there.
-void typeChord (Controller&, Tick start, Tick end, const juce::String& now);
+void typeChord (Controller&, Tick start, Tick end, const kf::String& now);
 // Revoicing what's under [from, to), as a menu: Invert Up, Down, Open, Close, Fit, Voice Leading.
-juce::PopupMenu revoiceMenu (Controller&, Tick from, Tick to, bool typed);
+kf::ui::Menu revoiceMenu (Controller&, Tick from, Tick to, bool typed);
 // The export queue: what's in it, to add to, take from, or do.
-void exportQueue (Controller&, std::unique_ptr<juce::FileChooser>&);
+void exportQueue (Controller&, uikf::FilePanels&);
 // Its window, not yet shown: the same size and the same buttons in the same
 // places however long the queue or its names (the UAT: a blind click landed on
 // Take the Last One Out once the list had widened it). Delete its custom
 // components with it.
-juce::AlertWindow* exportQueueWindow (const Controller&);
+kf::ui::Question exportQueueWindow (const Controller&);
 void rememberLibrary (Controller&);
-void importLibrary (Controller&, std::unique_ptr<juce::FileChooser>&);
-void shareLibrary (Controller&, std::unique_ptr<juce::FileChooser>&);
+void importLibrary (Controller&, uikf::FilePanels&);
+void shareLibrary (Controller&, uikf::FilePanels&);
 void saveTrackPreset (Controller&);
 // Give To (0178): the chosen notes to the tracks ticked, copied or moved.
 void giveNotes (Controller&);
 // The Track Presets menu: save, each preset to load, the folder.
-juce::PopupMenu trackPresetsMenu (Controller&);
+kf::ui::Menu trackPresetsMenu (Controller&);
 
 } // namespace kal::orchestra

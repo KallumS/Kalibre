@@ -1,7 +1,8 @@
 /*
     Engine - the audio graph, the transport, plug-in instances, MIDI in.
 
-    The project is turned into a juce::AudioProcessorGraph (decision 0016):
+    The project is turned into Kalibre's own audio graph (decision 0016; JUCE's
+    AudioProcessorGraph until 0199 layer 7, piece 5c):
     a source, devices and a fader for every track, folders summing what's
     inside them, sends feeding returns, everything into the master. The graph
     lines up every path that meets at a sum by delaying the quicker ones -
@@ -19,9 +20,15 @@
 
 #pragma once
 
+#include "DeviceInstance.h"
+#include "Maths.h"
+#include "OwnMidi.h"
+#include "Messages.h"
 #include "AraHost.h"
 #include "Loudness.h"
+#include "DeviceManager.h"
 #include "MidiLearn.h"
+#include "OwnPlayer.h"
 #include "ParallelGraph.h"
 #include "PluginManager.h"
 #include "SyncDevices.h"
@@ -36,26 +43,34 @@
 namespace kal
 {
 
-class Engine : public juce::AudioIODeviceCallback,
-               private juce::MidiInputCallback,
-               private juce::AudioProcessorListener,
-               private juce::Timer,
-               private juce::AudioPlayHead
+// A processor the graph plays one at a time, never beside another: the
+// Hardware Insert, which shares the interface's channels (0078).
+bool mustRunAlone (DeviceInstance&);
+
+class Engine : public kf::audio::DeviceCallback,
+               private DeviceInstance::Listener,
+               private kf::Timer,
+               private kf::ChangeListener,
+               private kf::audio::PlayHead
 {
 public:
     explicit Engine (PluginManager&);
     ~Engine() override;
 
     // Opens the audio device (the last one used, or the default). Returns an error, if any.
-    juce::String startAudio (bool withInputs = true);
-    juce::AudioDeviceManager& devices() { return deviceManager; }
+    kf::String startAudio (bool withInputs = true);
+    // The same on the kinds of device given (tests: made-up cards).
+    kf::String startAudioWith (std::vector<std::unique_ptr<kf::audio::DeviceType>> kinds, bool withInputs);
+    kf::audio::DeviceManager& devices() { return deviceManager; }
+    ownmidi::Inputs* midiInputs() { return ownMidiInputs.get(); }   // null until startAudio, or with no MIDI
     PluginManager& plugins() { return pluginManager; }
 
     //==========================================================================
     // The project (message thread).
-    void sync (const Project&, Id liveTrack, const juce::File& projectFolder);
+    void sync (const Project&, Id liveTrack, const kf::File& projectFolder);
 
-    juce::AudioPluginInstance* instance (Id device) const;
+    DeviceInstance* deviceInstance (Id device) const;         // the device itself (0199 layer 7, piece 5c)
+    kf::audio::Parameter* parameterOf (Id device, int index) const;   // one of its controls, or null
     // Where a parameter sits before its track's modulators move it (0148): their
     // base while modulated, else its value now.
     float modulationBase (Id track, Id device, int param, float fallback = 0.5f) const;
@@ -69,6 +84,8 @@ public:
     bool isParallel() const { return graph.isParallel(); }
     int audioThreads() const { return graph.workers() + 1; }
     ParallelGraph& audioGraph() { return graph; }   // tests
+    // Kalibre's own player plays the sound card's blocks: with Kalibre's own graph (0199, layer 3).
+    bool ownPlayer() const { return true; }   // Kalibre's own player and graph, the only ones (0199 layer 7, piece 5c)
     // Removed nodes are deleted a second and a half on, once nothing else holds them
     // and no window of theirs is open (the engine's timer calls it; tests give `now`).
     void letGoOfOld (juce::uint32 now);
@@ -93,12 +110,12 @@ public:
     std::string stateOf (Id device) const;
     // Its plug-in made afresh at the next sync, from the song's state (Load Again, 0192).
     void remake (Id device);
-    Id deviceOf (juce::AudioProcessor* p) const { return deviceIdOf (p); }   // the song's device playing it, or 0
+    Id deviceOf (const kf::audio::Processor* p) const;   // the song's device playing it, or 0
     std::string stateOf (Id device, Id version) const;
     std::string araStateOf (Id device) const;
     // How many channels a plug-in's sidechain input has (0: none).
     int sidechainChannels (Id device) const;
-    static bool enableSidechain (juce::AudioProcessor&);
+    static bool enableSidechain (DeviceInstance&);
     bool playedByAra (Id track) const;
 
     //==========================================================================
@@ -121,7 +138,7 @@ public:
     //==========================================================================
     // Playing a note to hear it (clicking in the piano roll).
     // A message as if played on a keyboard (the tests play notes in with it).
-    void playIn (const juce::MidiMessage& m) { handleIncomingMidiMessage (nullptr, m); }
+    void playIn (const juce::MidiMessage& m) { handleIncomingMidiMessage (m); }
     // MIDI from a port that isn't a system one (Kalibre's own network session, 0129), as if from a device of that id.
     void playInFrom (const juce::String& from, const juce::MidiMessage& m) { incoming (from, m); }
     std::atomic<juce::uint32> notesPlayedIn { 0 };   // notes from MIDI keyboards, for the top bar's timer (0091)
@@ -133,7 +150,7 @@ public:
     {
         Id device = 0;
         int param = -1;
-        juce::String name;
+        kf::String name;
         float value = 0;
         int gesture = 0;   // 1 began, 0 a change, 2 ended
     };
@@ -163,7 +180,7 @@ public:
     // Messages for control surfaces and sync, taken out before the tracks hear them.
     std::function<bool (const juce::String& device, const juce::MidiMessage&)> surfaceInput;
     std::function<void (const juce::String& device, const juce::MidiMessage&)> syncInput;
-    std::function<void (const juce::String&)> onMessage;
+    std::function<void (const kf::String&)> onMessage;
     std::function<void()> onAudioReady;
     std::function<void()> onDevicePluginChanged;   // a plug-in's own state changed
 
@@ -185,29 +202,29 @@ public:
         double loudnessTarget = 0;          // LUFS (e.g. -14); 0 leaves the level alone
         double truePeakCeiling = -1.0;      // dBTP the loudness gain may not push past
         bool dither = true;
-        juce::String format = "wav";        // wav, aiff, flac, mp3
+        kf::String format = "wav";        // wav, aiff, flac, mp3
         int mp3Kbps = 320;
         Metadata metadata;                  // the song's details, written into the file (decision 0041)
     };
     // Renders the project as it would play (not in real time) into a file.
     // The device is paused while it works. `progress` returning false cancels.
-    bool render (const Project&, const juce::File& folder, const juce::File& out, const RenderOptions&,
-                 std::function<bool (float)> progress, juce::String& error);
+    bool render (const Project&, const kf::File& folder, const kf::File& out, const RenderOptions&,
+                 std::function<bool (float)> progress, kf::String& error);
 
     // One track, through its own plug-ins, into a 32-bit float WAV (freeze and bounce,
     // decision 0080). The others' plug-ins stay loaded but aren't played.
-    bool renderTrack (const Project&, Id track, const juce::File& folder, const juce::File& out,
-                      double start, double end, double tail, juce::String& error);
+    bool renderTrack (const Project&, Id track, const kf::File& folder, const kf::File& out,
+                      double start, double end, double tail, kf::String& error);
 
     // Offline effects on one audio clip: its audio through a chain, into a new file.
-    bool renderOfflineFx (const Clip&, const juce::File& source, const juce::File& out, juce::String& error);
+    bool renderOfflineFx (const Clip&, const kf::File& source, const kf::File& out, kf::String& error);
 
     // Consolidate (decision 0081): some of a track's audio clips, as they play (gain,
     // fades, warping, loops; no plug-ins), mixed at 64 bits from `from` to `to` into a
     // new 32-bit float WAV at the song's rate, normalised to 0 dBFS. `peak` is the
     // level it was turned up from: the new clip's gain, so it plays as loud as before.
     bool renderClips (const Project&, Id track, const std::set<Id>& clips, Tick from, Tick to,
-                      const juce::File& folder, const juce::File& out, double& peak, juce::String& error);
+                      const kf::File& folder, const kf::File& out, double& peak, kf::String& error);
 
     Shared shared;
     AudioCache cache;
@@ -216,22 +233,23 @@ public:
     float lastExportPeak = 0;                        // its loudest sample, as written (1 is full scale, 0133)
     bool lastExportWhole = false;                    // written in whole numbers (16 or 24 bits, MP3): over 1 clips
 
-    // AudioIODeviceCallback (the audio thread)
-    void audioDeviceIOCallbackWithContext (const float* const*, int, float* const*, int, int,
-                                           const juce::AudioIODeviceCallbackContext&) override;
-    void audioDeviceAboutToStart (juce::AudioIODevice*) override;
+    // The sound card's callback (the audio thread)
+    void audioDeviceIOCallback (const float* const*, int, float* const*, int, int) override;
+    void audioDeviceAboutToStart (kf::audio::Device*) override;
     void audioDeviceStopped() override;
 
 private:
     PluginManager& pluginManager;
     std::mutex mappingLock;
     std::vector<MidiMapping> mappings;
-    juce::AudioDeviceManager deviceManager;
+    kf::audio::DeviceManager deviceManager;   // Kalibre's own (0199 layer 7, piece 5b)
     ParallelGraph graph;   // played on every performance core (decision 0078)
-    juce::AudioProcessorPlayer player;
+    OwnPlayer playerOwn;                 // Kalibre's own player, the only one (0199 layer 7, piece 5c)
+    // A message that's come in now, for the next block, whichever player plays it.
+    void collect (const juce::MidiMessage&);
 
-    using NodeID = juce::AudioProcessorGraph::NodeID;
-    using Node = juce::AudioProcessorGraph::Node;
+    using NodeID = ParallelGraph::NodeID;
+    using Node = ParallelGraph::Node;   // Kalibre's, standing for JUCE's unless the graph is its own (0193)
 
     struct TrackNodes
     {
@@ -254,18 +272,32 @@ private:
     int heldSamples (const Device& d) const
     {
         if (d.offLatency <= 0) return 0;
-        return d.offLatencyRate > 0 ? juce::roundToInt (d.offLatency * rate / d.offLatencyRate) : d.offLatency;
+        return d.offLatencyRate > 0 ? kf::roundToInt (d.offLatency * rate / d.offLatencyRate) : d.offLatency;
     }   // the Note Splitters' outputs, by (device, output) (decision 0083)
-    std::map<Id, juce::AudioPluginInstance*> araOwner;   // the instance each ARA session was started on
+    std::map<Id, DeviceInstance*> araOwner;   // the device each ARA session was started on
     bool rendering = false;   // exporting: the Cue track is left out (decision 0051)
     std::atomic<int> startedInputs { 0 };   // the input channels of the device last started
     Id renderOnlyTrack = 0;   // rendering one track alone (decision 0080)
     std::map<Id, std::unique_ptr<AraSession>> araSessions;
+    // Kalibre's own MIDI inputs, when its own devices are asked for (0193, layer 6).
+    std::unique_ptr<ownmidi::Inputs> ownMidiInputs;
     std::set<Id> araTracks;
     Node::Ptr audioIn, audioOut, midiIn, metronomeNode;
     std::vector<std::pair<Node::Ptr, juce::uint32>> graveyard;   // let go of later (letGoOfOld)
     static bool readyToGo (const Node&, juce::uint32 buried, juce::uint32 now);
-    juce::String shape;   // the wiring last built
+    std::vector<juce::int64> shape;   // the wiring last built, as numbers (Engine::sync)
+    // What each track's playing data was last made from (Engine::sync, layer 3): a track
+    // that, and everything around it, hasn't changed since keeps its data.
+    struct Synced
+    {
+        Track track;
+        std::vector<const void*> uses;   // the nodes its data points at, by address: not held
+    };
+    std::map<Id, Synced> syncedTracks;
+    TempoMap syncedTempo;
+    std::vector<ArticulationMap> syncedMaps;
+    kf::File syncedFolder;
+    std::set<Id> syncedAra;
 
     double rate = 48000;
     int blockSize = 512;
@@ -291,20 +323,24 @@ private:
     Id liveTrack = 0;
 
     // The audio thread's own reading of the transport, for plug-ins.
-    juce::AudioPlayHead::PositionInfo info;
-    juce::Optional<juce::AudioPlayHead::PositionInfo> getPosition() const override { return info; }
+    kf::audio::Position info;   // where the song is, for this block (Kalibre's own play head)
+    std::optional<kf::audio::Position> getPosition() const override { return info; }
 
-    void handleIncomingMidiMessage (juce::MidiInput*, const juce::MidiMessage&) override;
+    void handleIncomingMidiMessage (const juce::MidiMessage& m) { incoming ({}, m); }
     void incoming (const juce::String& from, const juce::MidiMessage&);
-    void audioProcessorParameterChanged (juce::AudioProcessor*, int index, float value) override;
-    void audioProcessorParameterChangeGestureBegin (juce::AudioProcessor*, int index) override;
-    void audioProcessorParameterChangeGestureEnd (juce::AudioProcessor*, int index) override;
-    void audioProcessorChanged (juce::AudioProcessor*, const ChangeDetails&) override;
-    void touched (juce::AudioProcessor*, int index, float value, int gesture);
+    // Each device heard itself (0199 layer 7, piece 5c, step 4, part 3), not JUCE's face for it.
+    void audioProcessorParameterChanged (DeviceInstance*, int index, float value) override;
+    void audioProcessorParameterChangeGestureBegin (DeviceInstance*, int index) override;
+    void audioProcessorParameterChangeGestureEnd (DeviceInstance*, int index) override;
+    void audioProcessorChanged (DeviceInstance*, const DeviceInstance::ChangeDetails&) override;
+    void touched (DeviceInstance*, int index, float value, int gesture);
     void timerCallback() override;
+    // The device manager changed (a card chosen on the Audio tab, its rate, its channels):
+    // its state is kept in Audio.xml for the next start, as JUCE's apps keep it.
+    void changeListenerCallback (kf::ChangeBroadcaster*) override;
 
-    Node::Ptr nodeForDevice (const Device&, Id version, juce::String& error);
-    static juce::AudioPluginInstance* pluginOf (const Node::Ptr&);
+    Node::Ptr nodeForDevice (const Device&, Id version, kf::String& error);
+    static DeviceInstance* deviceInstanceOf (const Node::Ptr&);   // the device a node plays, if it's one
     std::map<Id, std::vector<Id>> trackDevices;
     std::map<Id, juce::int64> lastBusy;
     std::map<Id, double> trackLoad;
@@ -314,7 +350,7 @@ private:
     int dropoutBase = 0;
     void measureLoad();
     std::shared_ptr<bool> aliveToken = std::make_shared<bool> (true);   // for messages sent to the message thread
-    Id deviceIdOf (juce::AudioProcessor*) const;
+    Id deviceIdOf (const DeviceInstance*) const;
     void bury (Node::Ptr);
 };
 

@@ -1,9 +1,9 @@
 /*
-    ClapFormat - CLAP plug-ins, hosted as if JUCE knew them (decision 0021).
+    ClapFormat - CLAP plug-ins, hosted by Kalibre itself (decision 0021; a
+    format of Kalibre's own, PluginFormats.h, since 0199 layer 7, piece 5c).
 
-    JUCE hosts AU and VST3 but not CLAP, so this wraps a CLAP plug-in as a
-    juce::AudioPluginInstance: the engine, the device rack and the scanner
-    treat all three formats alike. It speaks CLAP's C API directly (the SDK
+    The engine, the device rack and the scanner treat it as every other
+    format. It speaks CLAP's C API directly (the SDK
     is headers only, MIT licensed).
 
     Supported: audio in and out (the main stereo ports), notes and MIDI in
@@ -19,48 +19,32 @@
 
 #pragma once
 
-#include <juce_audio_processors/juce_audio_processors.h>
+#include <juce_gui_basics/juce_gui_basics.h>
+
+#include "PluginDescription.h"
+#include "DeviceInstance.h"
+
+#include <memory>
+#include <vector>
 
 namespace kal::clap
 {
 
-class ClapPluginFormat : public juce::AudioPluginFormat
-{
-public:
-    ClapPluginFormat();
-    ~ClapPluginFormat() override;
+// Kalibre's own (0199 layer 7, piece 5c), as the plug-in manager asks every format:
+// the .clap files in the usual places and CLAP_PATH (a folder walked as JUCE's
+// RangedDirectoryIterator walks it), each one's plug-ins, whether one's still there,
+// and one opened. The same answers the JUCE format below gave.
+std::vector<kf::String> findFiles();
+bool mightBe (const kf::String& file);
+std::vector<kf::plugins::Description> describe (const kf::String& file);
+bool stillExists (const kf::plugins::Description&);
+std::unique_ptr<DeviceInstance> create (const kf::plugins::Description&, double sampleRate, int blockSize,
+                                                   kf::String& error);
 
-    static juce::String formatName() { return "CLAP"; }
+// The number a CLAP plug-in is known by in the plug-in list and songs (its uniqueId),
+// from its id: as JUCE's String hashed it, so the lists and songs made before still
+// find it (0199 layer 7, piece 5c).
+int idNumber (const char* clapId);
 
-    juce::String getName() const override { return formatName(); }
-    void findAllTypesForFile (juce::OwnedArray<juce::PluginDescription>&, const juce::String& file) override;
-    bool fileMightContainThisPluginType (const juce::String& file) override;
-    juce::String getNameOfPluginFromIdentifier (const juce::String& file) override;
-    bool pluginNeedsRescanning (const juce::PluginDescription&) override { return false; }
-    bool doesPluginStillExist (const juce::PluginDescription&) override;
-    bool canScanForPlugins() const override { return true; }
-    bool isTrivialToScan() const override { return false; }
-    juce::StringArray searchPathsForPlugins (const juce::FileSearchPath&, bool recursive, bool allowAsync) override;
-    juce::FileSearchPath getDefaultLocationsToSearch() override;
-
-private:
-    void createPluginInstance (const juce::PluginDescription&, double sampleRate, int blockSize,
-                               PluginCreationCallback) override;
-    bool requiresUnblockedMessageThreadDuringCreation (const juce::PluginDescription&) const override { return false; }
-};
-
-// Where a CLAP plug-in's own window lives: a native view the plug-in draws
-// into. Made per platform (ClapGuiMac.mm on the Mac).
-class NativeHost
-{
-public:
-    virtual ~NativeHost() = default;
-    virtual juce::Component& component() = 0;
-    virtual void* handle() = 0;           // NSView* on the Mac
-    virtual unsigned long x11Window() { return 0; }
-    virtual const char* api() const = 0;  // CLAP_WINDOW_API_*
-};
-
-std::unique_ptr<NativeHost> makeNativeHost();
 
 } // namespace kal::clap

@@ -17,7 +17,9 @@
 
 #pragma once
 
+#include "Messages.h"
 #include "Model.h"
+#include "Text.h"
 
 #include <juce_gui_basics/juce_gui_basics.h>
 
@@ -31,31 +33,31 @@ namespace kal
 
 class Controller;
 
-class ReaperScript : private juce::Timer
+class ReaperScript : private kf::Timer
 {
 public:
     // `path`: the script among the embedded ones ("scripts/midular/midular_import.lua").
     // `focus`: the device it was run from, REAPER's focused FX; 0 for none.
-    ReaperScript (Controller&, const juce::String& path, Id focus);
+    ReaperScript (Controller&, const kf::String& path, Id focus);
     ~ReaperScript() override;
 
     bool start();                         // runs it; false (and `error`) if it failed
     bool waiting() const { return ! deferred.empty(); }   // deferred work still to do
     void step();                          // one round of deferred calls (REAPER's ~30 a second)
-    juce::String error;
+    kf::String error;
 
     // For the `reaper` functions (ReaperScripts.cpp).
     Controller& c;
     Id focus = 0;
-    juce::String path;
-    juce::String gmemName;
+    kf::String path;
+    kf::String gmemName;
     std::vector<int> deferred;            // Lua references to functions to call next
     std::vector<int> atExit;
 
 private:
     lua_State* L = nullptr;
     void timerCallback() override { step(); }
-    void fail (const juce::String&);
+    void fail (const kf::String&);
 };
 
 // The scripts a song needs running: the background loader while it has a MIDI

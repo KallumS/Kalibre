@@ -1,0 +1,2614 @@
+#include "Controls.h"
+
+#include "Maths.h"
+#include "Messages.h"
+
+#include <algorithm>
+#include <cmath>
+#include <limits>
+#include <vector>
+
+namespace kf::ui
+{
+namespace
+{
+Look* current = nullptr;
+}
+
+void setLook (Look* l) { current = l; }
+Look* look() { return current; }
+Look* lookFor (const View& v)
+{
+    for (auto* at = &v; at != nullptr; at = at->parent())
+        if (auto* own = at->getLook()) return own;
+    return current;
+}
+
+// ---- Button ----
+
+Button::Button (const String& text) : words (text), alive (std::make_shared<bool> (true))
+{
+    setWantsKeyboardFocus (true);
+    describeAgain();
+}
+
+Button::~Button() { *alive = false; }
+
+void Button::setButtonText (const String& t)
+{
+    if (t == words) return;
+    words = t;
+    describeAgain();
+    repaint();
+}
+
+void Button::setTitle (const String& t) { givenTitle = t; describeAgain(); }
+void Button::setDescription (const String& d) { givenDescription = d; describeAgain(); }
+
+void Button::describeAgain()
+{
+    // JUCE's: a radio button in a group, else a button (one that toggles has a tick).
+    const auto r = group != 0 ? Role::radio : ownRole;
+    describe (r, givenTitle.isEmpty() ? words : givenTitle, givenDescription);
+}
+
+void Button::setClickingTogglesState (bool t)
+{
+    clickToggles = t;
+    describeAgain();
+    if (peer() != nullptr) peer()->described();   // a tick now, or none: heard again
+}
+
+void Button::setRadioGroupId (int id, bool notify)
+{
+    if (id == group) return;
+    group = id;
+    if (on) turnOffOthers (notify);
+    describeAgain();
+}
+
+void Button::setOnColours (std::optional<draw::Colour> left, std::optional<draw::Colour> right)
+{
+    onFill = left;
+    onFillRight = right;
+    repaint();
+}
+
+void Button::turnOffOthers (bool notify)
+{
+    if (group == 0 || parent() == nullptr) return;
+    const auto watch = alive;
+    for (auto* v : std::vector<View*> (parent()->children()))
+        if (auto* b = dynamic_cast<Button*> (v); b != nullptr && b != this && b->group == group)
+        {
+            b->setToggleState (false, notify);
+            if (! *watch) return;
+        }
+}
+
+void Button::setToggleState (bool shouldBeOn, bool notify)
+{
+    if (shouldBeOn == on) return;
+    const auto watch = alive;
+    if (shouldBeOn)
+    {
+        turnOffOthers (notify);
+        if (! *watch) return;
+    }
+    on = shouldBeOn;
+    repaint();
+    if (notify)
+    {
+        sendClick();
+        if (! *watch) return;
+        if (onStateChange) onStateChange();
+        if (! *watch) return;
+    }
+    if (auto* p = peer()) p->valueSaid();   // as JUCE's Button tells a screen reader
+}
+
+void Button::clicked()
+{
+    if (clickToggles)
+    {
+        const bool shouldBeOn = group != 0 || ! on;
+        if (shouldBeOn != on) { setToggleState (shouldBeOn, true); return; }
+    }
+    sendClick();
+}
+
+void Button::sendClick()
+{
+    const auto watch = alive;
+    if (clickHeard) clickHeard();
+    if (*watch && onClick) onClick();
+}
+
+void Button::click()
+{
+    if (isEnabled()) clicked();
+}
+
+void Button::triggerClick()
+{
+    messages::post ([watch = alive, this]
+    {
+        if (! *watch || ! isEnabled()) return;
+        // Shown held for a moment, as JUCE's.
+        flashing = true;
+        repaint();
+        Timer::callAfterDelay (100, [watch, this] { if (*watch) { flashing = false; repaint(); } });
+        clicked();
+    });
+}
+
+bool Button::activate()
+{
+    triggerClick();
+    return true;
+}
+
+bool Button::toggle()
+{
+    if (! isToggleable()) return false;
+    if (isEnabled()) setToggleState (! on, true);
+    return true;
+}
+
+bool Button::keyPressed (const Key& k)
+{
+    if (isEnabled() && k.code() == Key::enter)
+    {
+        triggerClick();
+        return true;
+    }
+    return false;
+}
+
+void Button::mouseEnter (const Mouse&) { over = true; repaint(); }
+void Button::mouseExit (const Mouse&) { over = false; down = false; repaint(); }
+
+void Button::mouseDown (const Mouse& m)
+{
+    over = true;
+    down = isEnabled() && isVisible();
+    (void) m;
+    repaint();
+}
+
+void Button::mouseDrag (const Mouse& m)
+{
+    const bool now = hitTest (m.position);
+    if (now != over) { over = now; repaint(); }
+}
+
+void Button::mouseUp (const Mouse& m)
+{
+    const bool wasDown = down, wasOver = over;
+    over = hitTest (m.position);
+    down = false;
+    repaint();
+    if (wasDown && wasOver && isEnabled())
+    {
+        const auto watch = alive;
+        clicked();
+        if (! *watch) return;
+    }
+}
+
+void Button::enablementChanged()
+{
+    if (! isEnabled()) down = false;
+    repaint();
+}
+
+void Button::visibilityChanged()
+{
+    flashing = false;
+    down = false;
+}
+
+void Button::paint (draw::Canvas& c)
+{
+    if (auto* l = lookFor (*this)) { l->drawButton (c, *this, over, isDown()); return; }
+    // Plain: a box and its words.
+    c.setColour (draw::Colour (on ? 0xff4a7bd0u : 0xff3a3a3au));
+    c.fillRect (localBounds());
+    c.setColour (draw::Colour (0xffffffffu));
+    c.drawText (words, localBounds(), draw::centred, true);
+}
+
+float Button::idealWidth (float height)
+{
+    if (auto* l = lookFor (*this)) return l->buttonWidth (*this, height);
+    return height;
+}
+
+// ---- TickBox ----
+
+TickBox::TickBox (const String& text) : Button (text)
+{
+    setClickingTogglesState (true);
+    ownRole = Role::toggle;   // JUCE's ToggleButton's
+    describeAgain();
+}
+
+void TickBox::paint (draw::Canvas& c)
+{
+    if (auto* l = lookFor (*this)) { l->drawTickBox (c, *this, isOver(), isDown()); return; }
+    const float s = std::min (16.0f, localBounds().h - 4.0f);
+    c.setColour (draw::Colour (getToggleState() ? 0xff4a7bd0u : 0xff3a3a3au));
+    c.fillRect ({ 2.0f, (localBounds().h - s) * 0.5f, s, s });
+    c.setColour (draw::Colour (0xffffffffu));
+    c.drawText (getButtonText(), { s + 10.0f, 0.0f, localBounds().w - s - 10.0f, localBounds().h }, draw::centredLeft, true);
+}
+
+} // namespace kf::ui
+
+namespace kf::ui
+{
+// ---- ValueRange (JUCE's NormalisableRange<double>) ----
+
+namespace
+{
+double clamp01 (double v) { return v < 0 ? 0 : (v > 1 ? 1 : v); }
+}
+
+double ValueRange::convertTo0to1 (double v) const
+{
+    if (to0to1) return clamp01 (to0to1 (start, end, v));
+    const auto proportion = clamp01 ((v - start) / (end - start));
+    if (skew == 1.0) return proportion;
+    if (! symmetricSkew) return std::pow (proportion, skew);
+    const auto fromMiddle = 2.0 * proportion - 1.0;
+    return (1.0 + std::pow (std::abs (fromMiddle), skew) * (fromMiddle < 0 ? -1.0 : 1.0)) / 2.0;
+}
+
+double ValueRange::convertFrom0to1 (double proportion) const
+{
+    proportion = clamp01 (proportion);
+    if (from0to1) return from0to1 (start, end, proportion);
+    if (! symmetricSkew)
+    {
+        if (skew != 1.0 && proportion > 0) proportion = std::exp (std::log (proportion) / skew);
+        return start + (end - start) * proportion;
+    }
+    auto fromMiddle = 2.0 * proportion - 1.0;
+    if (skew != 1.0 && fromMiddle != 0)
+        fromMiddle = std::exp (std::log (std::abs (fromMiddle)) / skew) * (fromMiddle < 0 ? -1.0 : 1.0);
+    return start + (end - start) / 2.0 * (1.0 + fromMiddle);
+}
+
+double ValueRange::snapToLegalValue (double v) const
+{
+    if (snap) return snap (start, end, v);
+    if (interval > 0) v = start + interval * std::floor ((v - start) / interval + 0.5);
+    return (v <= start || end <= start) ? start : (v >= end ? end : v);
+}
+
+void ValueRange::setSkewForCentre (double centre)
+{
+    symmetricSkew = false;
+    skew = std::log (0.5) / std::log ((centre - start) / (end - start));
+}
+
+namespace
+{
+std::vector<String> tipLines (const String& t)
+{
+    std::vector<String> lines;
+    std::string line;
+    for (char c : t.toStdString())
+    {
+        if (c == '\n') { lines.push_back (String (line)); line.clear(); }
+        else if (c != '\r') line += c;
+    }
+    lines.push_back (String (line));
+    return lines;
+}
+}
+
+// JUCE's LookAndFeel_V2 tip: its words and 14 by 6 points round them.
+draw::Point Look::tipSize (const String& t)
+{
+    float w = 0, h = 0;
+    for (auto& line : tipLines (t))
+    {
+        const auto l = draw::measurer().layOut (line, draw::Font { 13.0f });
+        w = std::max (w, l.width);
+        h += l.height();
+    }
+    return { std::ceil (w) + 14.0f, std::ceil (h) + 6.0f };
+}
+
+void Look::drawTip (draw::Canvas& c, const String& t, draw::Rect area)
+{
+    c.setColour (draw::Colour (0xffeeeebbu));
+    c.fillRect (area);
+    c.setColour (draw::Colour (0xff000000u));
+    c.drawRect (area, 1.0f);
+    float y = area.y + 3.0f;
+    for (auto& line : tipLines (t))
+    {
+        const auto l = draw::measurer().layOut (line, draw::Font { 13.0f });
+        c.setFont (draw::Font { 13.0f });
+        c.drawText (line, { area.x + 7.0f, y, area.w - 14.0f, l.height() }, draw::Justify::centredLeft, false);
+        y += l.height();
+    }
+}
+
+// A drawn menu's plain look (0199 layer 5): LookAndFeel_V4's sums, its font 17
+// high and black on white; the app's look draws Kalibre's.
+draw::Point Look::menuItemSize (const String& measured, bool separator, int standardHeight)
+{
+    if (separator) return { 50.0f, (float) (standardHeight > 0 ? standardHeight / 10 : 10) };
+    float fontHeight = 17.0f;
+    if (standardHeight > 0 && fontHeight > (float) standardHeight / 1.3f) fontHeight = (float) standardHeight / 1.3f;
+    const int h = standardHeight > 0 ? standardHeight : (int) std::lround (fontHeight * 1.3f);
+    const auto w = draw::measurer().layOut (measured, draw::Font { fontHeight }).width;
+    return { (float) ((int) std::lround (w) + h * 2), (float) h };
+}
+
+// JUCE's LookAndFeel_V2: the menu font (0.7 of the bar's height) measured, and the bar's height.
+// LookAndFeel_V2's drawFileBrowserRow: the row lit when chosen; an icon in the
+// first 32 points (a folder's or a page's); the name, and for a file in a row
+// wider than 450 its size and when it changed, smaller, at its right.
+void Look::drawFileBrowserRowPlain (draw::Canvas& c, float width, float height, const String& filename, const String& size,
+                                    const String& time, bool isDirectory, bool chosen, draw::Colour highlight, draw::Colour text,
+                                    draw::Colour dim, draw::Colour icon)
+{
+    if (chosen) { c.setColour (highlight); c.fillAll(); }
+    const int x = 32;
+    {
+        // The icon, within 2, 2, 28 wide, the row less 4 high, kept to its shape and centred.
+        const float boxW = (float) x - 4.0f, boxH = height - 4.0f;
+        const float aspect = isDirectory ? 0.8f : 1.25f;   // height over width
+        float w = std::min (boxW, boxH / aspect), h = w * aspect;
+        w = std::min (w, 18.0f);
+        h = w * aspect;
+        const float ix = 2.0f + (boxW - w) * 0.5f, iy = 2.0f + (boxH - h) * 0.5f;
+        draw::Path p;
+        if (isDirectory)
+        {
+            p.startNewSubPath (ix, iy + h * 0.15f);
+            p.lineTo (ix + w * 0.4f, iy + h * 0.15f);
+            p.lineTo (ix + w * 0.5f, iy + h * 0.3f);
+            p.lineTo (ix + w, iy + h * 0.3f);
+            p.lineTo (ix + w, iy + h);
+            p.lineTo (ix, iy + h);
+            p.closeSubPath();
+        }
+        else
+        {
+            p.startNewSubPath (ix, iy);
+            p.lineTo (ix + w * 0.65f, iy);
+            p.lineTo (ix + w, iy + h * 0.28f);
+            p.lineTo (ix + w, iy + h);
+            p.lineTo (ix, iy + h);
+            p.closeSubPath();
+        }
+        c.setColour (icon.withMultipliedAlpha (isDirectory ? 0.55f : 0.35f));
+        c.fillPath (p);
+    }
+    c.setColour (text);
+    c.setFont (draw::Font { height * 0.7f });
+    if (width > 450 && ! isDirectory)
+    {
+        const auto sizeX = (int) std::lround (width * 0.7f);
+        const auto dateX = (int) std::lround (width * 0.8f);
+        c.drawFittedText (filename, { (float) x, 0, (float) (sizeX - x), height }, draw::Justify::centredLeft, 1, 0.7f);
+        c.setFont (draw::Font { height * 0.5f });
+        c.setColour (dim);
+        c.drawFittedText (size, { (float) sizeX, 0, (float) (dateX - sizeX - 8), height }, draw::Justify::centredRight, 1, 0.7f);
+        c.drawFittedText (time, { (float) dateX, 0, width - 8.0f - (float) dateX, height }, draw::Justify::centredRight, 1, 0.7f);
+    }
+    else
+        c.drawFittedText (filename, { (float) x, 0, width - (float) x, height }, draw::Justify::centredLeft, 1, 0.7f);
+}
+
+// LookAndFeel_V2's createFileChooserHeaderText: the title bold at 17, then (when
+// there are any) a line left empty and the instructions at 14, centred, each line
+// as tall as its font (JUCE's layout makes no line of the newlines at the end).
+namespace
+{
+int wrappedLines (const String& words, draw::Font f, float width)
+{
+    if (words.isEmpty()) return 0;
+    int lines = 1;
+    float x = 0;
+    const auto space = draw::measurer().layOut (" ", f).width;
+    String word;
+    auto place = [&]
+    {
+        if (word.isEmpty()) return;
+        const auto w = draw::measurer().layOut (word, f).width;
+        if (x > 0 && x + w > width) { ++lines; x = 0; }
+        x += w + space;
+        word = {};
+    };
+    for (auto ch : words.toStdString())
+    {
+        if (ch == '\n') { place(); ++lines; x = 0; continue; }
+        if (ch == ' ') { place(); continue; }
+        word += String (std::string (1, ch));
+    }
+    place();
+    return lines;
+}
+} // namespace
+
+float Look::fileChooserHeaderHeightPlain (const String& title, const String& instructions, float width)
+{
+    const draw::Font titleFont { 17.0f, true }, words { 14.0f };
+    const int lines = wrappedLines (instructions, words, width);
+    return titleFont.height + (lines > 0 ? titleFont.height + (float) lines * words.height : 0.0f);
+}
+
+void Look::drawFileChooserHeaderPlain (draw::Canvas& c, draw::Rect area, const String& title, const String& instructions, draw::Colour text)
+{
+    const draw::Font titleFont { 17.0f, true }, words { 14.0f };
+    c.setColour (text);
+    c.setFont (titleFont);
+    c.drawText (title, area.withHeight (titleFont.height), draw::Justify::centred, true);
+    if (instructions.isEmpty()) return;
+    c.setFont (words);
+    const auto rest = area.withTrimmedTop (2.0f * titleFont.height);
+    c.drawFittedText (instructions, rest, draw::Justify::centredTop, std::max (1, (int) (rest.h / words.height)), 1.0f);
+}
+
+int Look::menuBarItemWidth (const String& name, int barHeight)
+{
+    const auto w = draw::measurer().layOut (name, draw::Font { (float) barHeight * 0.7f }).width;
+    return (int) std::lround (w) + barHeight;
+}
+
+void Look::drawMenuBarBackground (draw::Canvas& c, float w, float h, bool)
+{
+    c.setColour (draw::Colour (0xffeeeeeeu));
+    c.fillAll();
+    c.setColour (draw::Colour (0x33000000u));
+    c.fillRect ({ 0, h - 1, w, 1 });
+}
+
+void Look::drawMenuBarItem (draw::Canvas& c, float w, float h, int, const String& name, bool over, bool open, bool)
+{
+    if (over || open)
+    {
+        c.setColour (draw::Colour (0x22000000u));
+        c.fillRect ({ 0, 0, w, h });
+    }
+    c.setColour (draw::Colour (0xff000000u));
+    c.setFont (draw::Font { h * 0.7f });
+    c.drawFittedText (name, { 0, 0, w, h }, draw::centred, 1, 0.0f);
+}
+
+draw::Point Look::menuHeaderSize (const String& t)
+{
+    const auto s = menuItemSize (t, false, 0);
+    const int w = (int) s.x, h = (int) s.y;
+    return { (float) (w + w / 4), (float) (h + h / 2) };
+}
+
+void Look::drawMenuBackground (draw::Canvas& c, float w, float h)
+{
+    c.setColour (draw::Colour (0xffffffffu));
+    c.fillAll();
+    c.setColour (draw::Colour (0x99000000u));
+    c.drawRect ({ 0, 0, w, h }, 1.0f);
+}
+
+void Look::drawMenuItem (draw::Canvas& c, draw::Rect a, const Menu::Item& item, bool highlighted, bool hasSubMenu)
+{
+    if (item.isSeparator())
+    {
+        c.setColour (draw::Colour (0x4d000000u));
+        c.fillRect ({ a.x + 5.0f, a.y + std::round (a.h * 0.5f - 0.5f), a.w - 10.0f, 1.0f });
+        return;
+    }
+    const draw::Rect r { a.x + 1.0f, a.y + 1.0f, a.w - 2.0f, a.h - 2.0f };
+    if (highlighted && item.enabled)
+    {
+        c.setColour (draw::Colour (0x991111aau));
+        c.fillRect (r);
+        c.setColour (draw::Colour (0xffffffffu));
+    }
+    else
+        c.setColour (draw::Colour (item.coloured ? item.colour : 0xff000000u).withMultipliedAlpha (item.enabled ? 1.0f : 0.5f));
+    const float font = std::min (17.0f, r.h / 1.3f);
+    c.setFont (draw::Font { font });
+    const float left = r.x + std::min (5.0f, a.w / 20.0f) + font;
+    if (item.ticked) c.fillEllipse ({ r.x + 5.0f + font * 0.3f, r.y + r.h * 0.5f - font * 0.2f, font * 0.4f, font * 0.4f });
+    const float right = r.right() - 5.0f - (hasSubMenu ? 10.0f : 0.0f) - 3.0f;
+    if (hasSubMenu) c.drawText (">", { right, r.y, 10.0f, r.h }, draw::Justify::centred, false);
+    c.drawFittedText (item.text, { left, r.y, right - left, r.h }, draw::Justify::centredLeft, 1, 0.0f);
+    if (item.keys.isNotEmpty())
+    {
+        c.setFont (draw::Font { font * 0.75f });
+        c.drawText (item.keys, { left, r.y, right - left, r.h }, draw::Justify::centredRight, true);
+    }
+}
+
+void Look::drawMenuHeader (draw::Canvas& c, draw::Rect a, const String& t)
+{
+    c.setColour (draw::Colour (0xff000000u));
+    c.setFont (draw::Font { 17.0f, true });
+    c.drawFittedText (t, { a.x + 12.0f, a.y, a.w - 16.0f, (float) (int) (a.h * 0.8f) }, draw::Justify::bottomLeft, 1, 0.0f);
+}
+
+void Look::drawMenuScrollArrow (draw::Canvas& c, draw::Rect a, bool up)
+{
+    const float h = a.h, hw = a.x + a.w * 0.5f, arrowW = h * 0.3f, y1 = a.y + h * (up ? 0.6f : 0.3f), y2 = a.y + h * (up ? 0.3f : 0.6f);
+    draw::Path p;
+    p.moveTo (hw - arrowW, y1);
+    p.lineTo (hw + arrowW, y1);
+    p.lineTo (hw, y2);
+    p.close();
+    c.setColour (draw::Colour (0x80000000u));
+    c.fillPath (p);
+}
+
+int Look::sliderThumbRadius (const Slider& s)
+{
+    return std::min ({ 7, s.getHeight() / 2, s.getWidth() / 2 }) + 2;   // JUCE's LookAndFeel_V2's
+}
+
+// ---- Slider ----
+
+namespace
+{
+constexpr double pi = 3.14159265358979323846;
+bool nearly (double a, double b)   // JUCE's approximatelyEqual
+{
+    if (a == b) return true;
+    const auto diff = std::abs (a - b);
+    return diff < std::numeric_limits<double>::min() || diff < std::numeric_limits<double>::epsilon() * std::max (std::abs (a), std::abs (b));
+}
+double smallestAngleBetween (double a1, double a2)
+{
+    return std::min ({ std::abs (a1 - a2), std::abs (a1 + 2 * pi - a2), std::abs (a2 + 2 * pi - a1) });
+}
+}
+
+// Its value in words, typed into on a click (JUCE's slider's Label): the
+// screen reader passes over it, and the wheel over it does nothing, as JUCE's.
+class Slider::ValueBox : public View
+{
+public:
+    explicit ValueBox (Slider& s) : slider (s) { setWantsKeyboardFocus (false); }
+    void paint (draw::Canvas& c) override
+    {
+        if (peer() != nullptr && peer()->typing()) return;   // the box typed into covers it
+        if (auto* l = lookFor (*this)) { l->drawSliderValue (c, slider, localBounds(), slider.boxText()); return; }
+        c.setColour (draw::Colour (slider.isEnabled() ? 0xffffffffu : 0x80ffffffu));
+        c.drawFittedText (slider.boxText(), localBounds(), draw::centred, 1, 0.0f);
+    }
+    void mouseWheel (const Mouse&, const Wheel&) override {}
+    void mouseUp (const Mouse& m) override
+    {
+        if (slider.editable && isEnabled() && hitTest (m.position) && ! (m.movedSinceDown || m.isPopupMenu()))
+            startTyping();
+    }
+    void startTyping()
+    {
+        if (peer() == nullptr || peer()->typing()) return;
+        const auto style = lookFor (*this) != nullptr ? lookFor (*this)->sliderTyping (slider) : TextEditStyle {};
+        peer()->startTyping (slider.boxText(), style, [watch = slider.alive, this] (const String& t)
+        {
+            if (*watch) slider.textTyped (t);
+        });
+    }
+    void endTyping (bool discard) { if (peer() != nullptr && peer()->typing()) peer()->endTyping (discard); }
+    Slider& slider;
+};
+
+struct Slider::DragNote
+{
+    explicit DragNote (Slider& s) : slider (s), watch (s.alive) { slider.sendDragStart(); }
+    ~DragNote() { if (*watch) slider.sendDragEnd(); }
+    Slider& slider;
+    std::shared_ptr<bool> watch;
+};
+
+// The knob's angles worked out as JUCE's (MathConstants<float>::pi * 1.2f), to the bit.
+Slider::Slider (Style s, TextBox t)
+    : style (s), boxPlace (t), startAngle ((float) pi * 1.2f), endAngle ((float) pi * 2.8f), alive (std::make_shared<bool> (true))
+{
+    setWantsKeyboardFocus (false);
+    makeBox();
+    updateText();
+    describeAgain();
+}
+
+Slider::~Slider()
+{
+    *alive = false;
+    if (box != nullptr) remove (*box);
+}
+
+void Slider::describeAgain() { describe (Role::slider, titleText, descriptionText); }
+
+void Slider::makeBox()
+{
+    if (box != nullptr) { remove (*box); box.reset(); }
+    if (boxPlace != TextBox::none)
+    {
+        box = std::make_unique<ValueBox> (*this);
+        add (*box);
+    }
+    resized();
+    repaint();
+}
+
+void Slider::setSliderStyle (Style s)
+{
+    if (style == s) return;
+    style = s;
+    makeBox();
+}
+
+void Slider::setRange (double minimum, double maximum, double interval)
+{
+    auto r = range;
+    r.start = minimum;
+    r.end = maximum;
+    r.interval = interval;
+    r.from0to1 = r.to0to1 = r.snap = nullptr;
+    range = r;
+    updateRange();
+}
+
+void Slider::setNormalisableRange (ValueRange r) { range = std::move (r); updateRange(); }
+void Slider::setSkewFactor (double f, bool symmetric) { range.skew = f; range.symmetricSkew = symmetric; }
+void Slider::setSkewFactorFromMidPoint (double v) { range.setSkewForCentre (v); }
+
+void Slider::updateRange()
+{
+    if (fixedPlaces == -1)
+    {
+        // As JUCE's: the places needed to show every value at this interval.
+        places = 7;
+        if (! nearly (range.interval, 0.0))
+        {
+            int v = std::abs ((int) std::lround (range.interval * 10000000));
+            while ((v % 10) == 0 && places > 0) { --places; v /= 10; }
+        }
+    }
+    setValue (getValue(), Notify::none);
+    updateText();
+}
+
+void Slider::setValue (double v, Notify n)
+{
+    v = constrained (v);
+    if (nearly (v, value)) return;
+    if (box != nullptr) box->endTyping (true);
+    value = v;
+    updateText();
+    repaint();
+    tell (n);
+}
+
+void Slider::tell (Notify n)
+{
+    if (n == Notify::none) return;
+    if (n == Notify::sync) { sendValueChanged(); return; }
+    messages::post ([watch = alive, this] { if (*watch) sendValueChanged(); });
+}
+
+void Slider::sendValueChanged()
+{
+    auto watch = alive;
+    if (valueHeard) valueHeard();
+    if (! *watch) return;
+    if (onValueChange) onValueChange();
+    if (! *watch) return;
+    if (auto* p = peer()) p->valueSaid();   // as JUCE's Slider tells a screen reader
+}
+
+void Slider::sendDragStart()
+{
+    auto watch = alive;
+    if (dragStartHeard) dragStartHeard();
+    if (! *watch) return;
+    if (onDragStart) onDragStart();
+}
+
+void Slider::sendDragEnd()
+{
+    dragging = false;
+    auto watch = alive;
+    if (dragEndHeard) dragEndHeard();
+    if (! *watch) return;
+    if (onDragEnd) onDragEnd();
+}
+
+void Slider::setDoubleClickReturnValue (bool enabled, double v, Modifiers singleClick)
+{
+    doubleClickToValue = enabled;
+    doubleClickValue = v;
+    singleClickMods = singleClick;
+}
+
+void Slider::setTextBoxStyle (TextBox place, bool readOnly, int width, int height)
+{
+    if (boxPlace == place && editable == ! readOnly && boxWidth == width && boxHeight == height) return;
+    boxPlace = place;
+    editable = ! readOnly;
+    boxWidth = width;
+    boxHeight = height;
+    makeBox();
+}
+
+void Slider::setTextBoxIsEditable (bool e) { editable = e; }
+void Slider::showTextBox() { if (box != nullptr) box->startTyping(); }
+void Slider::hideTextBox (bool discard) { if (box != nullptr) { box->endTyping (discard); if (discard) updateText(); } }
+
+void Slider::setTextValueSuffix (const String& s)
+{
+    if (suffix == s) return;
+    suffix = s;
+    updateText();
+}
+
+void Slider::setNumDecimalPlacesToDisplay (int p)
+{
+    fixedPlaces = std::max (0, p);
+    places = fixedPlaces;
+    updateText();
+}
+
+String Slider::getTextFromValue (double v) const
+{
+    if (textFromValueFunction) return textFromValueFunction (v) + suffix;
+    const int dp = getNumDecimalPlacesToDisplay();
+    if (dp > 0) return String (v, dp) + suffix;
+    return String (kf::roundToInt (v)) + suffix;   // JUCE's roundToInt: halves to even
+}
+
+double Slider::getValueFromText (const String& text) const
+{
+    auto t = text.trimStart();
+    if (t.endsWith (suffix)) t = t.substring (0, t.length() - suffix.length());
+    if (valueFromTextFunction) return valueFromTextFunction (t);
+    while (t.startsWithChar ('+')) t = t.substring (1).trimStart();
+    return t.initialSectionContainingOnly ("0123456789.,-").getDoubleValue();
+}
+
+String Slider::boxText() const { return getTextFromValue (value); }
+void Slider::updateText() { if (box != nullptr) box->repaint(); }
+
+void Slider::textTyped (const String& t)
+{
+    // As JUCE's: a value typed is a gesture of its own.
+    const auto v = getValueFromText (t);
+    if (! nearly (v, value))
+    {
+        DragNote note (*this);
+        setValue (v, Notify::sync);
+    }
+    updateText();
+}
+
+void Slider::setMouseDragSensitivity (int p) { pixelsForFull = std::max (1, p); }
+
+void Slider::setVelocityModeParameters (double sensitivity, int threshold, double offset, bool userCanPressKeyToSwapMode, int modifiers)
+{
+    velocitySensitivity = sensitivity;
+    velocityThreshold = threshold;
+    velocityOffset = offset;
+    userKeySwaps = userCanPressKeyToSwapMode;
+    swapModifiers = modifiers;
+}
+
+void Slider::setRotaryParameters (float start, float end, bool stop)
+{
+    startAngle = start;
+    endAngle = end;
+    stopAtEnd = stop;
+}
+
+draw::Rect Slider::boxArea() const { return box != nullptr ? box->bounds() : draw::Rect {}; }
+
+// JUCE's LookAndFeel_V2::getSliderLayout.
+void Slider::resized()
+{
+    const int w = getWidth(), h = getHeight();
+    const bool sideways = boxPlace == TextBox::left || boxPlace == TextBox::right;
+    const int minX = sideways ? 30 : 0, minY = sideways ? 0 : 15;
+    const int tw = std::max (0, std::min (boxWidth, w - minX)), th = std::max (0, std::min (boxHeight, h - minY));
+    int ax = 0, ay = 0, aw = w, ah = h;
+    if (box != nullptr)
+    {
+        int bx = boxPlace == TextBox::left ? 0 : (boxPlace == TextBox::right ? w - tw : (w - tw) / 2);
+        int by = boxPlace == TextBox::above ? 0 : (boxPlace == TextBox::below ? h - th : (h - th) / 2);
+        box->setBounds ((float) bx, (float) by, (float) tw, (float) th);
+    }
+    if (boxPlace == TextBox::left) { ax += tw; aw -= tw; }
+    else if (boxPlace == TextBox::right) aw -= tw;
+    else if (boxPlace == TextBox::above) { ay += th; ah -= th; }
+    else if (boxPlace == TextBox::below) ah -= th;
+    const int indent = lookFor (*this) != nullptr ? lookFor (*this)->sliderThumbRadius (*this) : std::min ({ 7, h / 2, w / 2 }) + 2;
+    if (isHorizontal()) { ax += indent; aw -= 2 * indent; }
+    else if (isVertical()) { ay += indent; ah -= 2 * indent; }
+    // JUCE's Rectangle::reduce stops at nothing.
+    aw = std::max (0, aw);
+    ah = std::max (0, ah);
+    area = { (float) ax, (float) ay, (float) aw, (float) ah };
+    if (isHorizontal()) { regionStart = (float) ax; regionSize = (float) aw; }
+    else if (isVertical()) { regionStart = (float) ay; regionSize = (float) ah; }
+}
+
+float Slider::linearPos (double v) const
+{
+    double pos;
+    if (range.end <= range.start) pos = 0.5;
+    else if (v < range.start) pos = 0.0;
+    else if (v > range.end) pos = 1.0;
+    else pos = valueToProportionOfLength (v);
+    if (isVertical()) pos = 1.0 - pos;
+    return (float) (regionStart + pos * regionSize);
+}
+
+float Slider::getPositionOfValue (double v) const { return linearPos (v); }
+
+void Slider::paint (draw::Canvas& c)
+{
+    if (isRotary())
+    {
+        const auto pos = (float) valueToProportionOfLength (value);
+        if (auto* l = lookFor (*this)) { l->drawRotarySlider (c, *this, area, pos, startAngle, endAngle); return; }
+        c.setColour (draw::Colour (0xff3a3a3au));
+        c.fillEllipse (area);
+        return;
+    }
+    if (auto* l = lookFor (*this)) { l->drawLinearSlider (c, *this, area, linearPos (value)); return; }
+    c.setColour (draw::Colour (0xff3a3a3au));
+    c.fillRect (area);
+}
+
+void Slider::mouseEnter (const Mouse&) { over = true; repaint(); }
+void Slider::mouseExit (const Mouse&) { over = false; repaint(); }
+
+bool Slider::isAbsoluteDragMode (Modifiers m) const
+{
+    return velocityBased == (userKeySwaps && (m.flags & swapModifiers) != 0);
+}
+
+bool Slider::canDoubleClickToValue() const
+{
+    return doubleClickToValue && range.start <= doubleClickValue && range.end >= doubleClickValue;
+}
+
+void Slider::returnToDefault()
+{
+    if (! canDoubleClickToValue()) return;
+    DragNote note (*this);
+    setValue (doubleClickValue, Notify::sync);
+}
+
+void Slider::mouseDown (const Mouse& m)
+{
+    useDragEvents = false;
+    dragStart = lastDragged = m.position;
+    if (dragging) sendDragEnd();   // a drag never let go of (JUCE's currentDrag.reset())
+    if (! isEnabled()) return;
+    if (canDoubleClickToValue() && singleClickMods.flags != 0 && m.mods.withoutButtons().flags == singleClickMods.flags)
+    {
+        returnToDefault();
+        return;
+    }
+    if (range.end > range.start)
+    {
+        useDragEvents = true;
+        if (box != nullptr) box->endTyping (true);
+        lastAngle = startAngle + (endAngle - startAngle) * valueToProportionOfLength (value);
+        valueWhenLastDragged = value;
+        valueOnMouseDown = valueWhenLastDragged;
+        dragging = true;
+        sendDragStart();
+        repaint();
+        mouseDrag (m);
+    }
+}
+
+void Slider::handleRotaryDrag (const Mouse& m)
+{
+    const auto dx = m.position.x - (area.x + std::floor (area.w / 2));
+    const auto dy = m.position.y - (area.y + std::floor (area.h / 2));
+    if (dx * dx + dy * dy <= 25.0f) return;
+    auto angle = std::atan2 ((double) dx, (double) -dy);
+    while (angle < 0.0) angle += 2 * pi;
+    if (stopAtEnd && m.movedSinceDown)
+    {
+        if (std::abs (angle - lastAngle) > pi) angle += angle >= lastAngle ? -2 * pi : 2 * pi;
+        if (angle >= lastAngle) angle = std::min (angle, (double) std::max (startAngle, endAngle));
+        else angle = std::max (angle, (double) std::min (startAngle, endAngle));
+    }
+    else
+    {
+        while (angle < startAngle) angle += 2 * pi;
+        if (angle > endAngle)
+            angle = smallestAngleBetween (angle, startAngle) <= smallestAngleBetween (angle, endAngle) ? startAngle : endAngle;
+    }
+    const auto proportion = (angle - startAngle) / (endAngle - startAngle);
+    valueWhenLastDragged = proportionOfLengthToValue (clamp01 (proportion));
+    lastAngle = angle;
+}
+
+void Slider::handleAbsoluteDrag (const Mouse& m)
+{
+    const auto mousePos = (isHorizontal() || style == Style::rotaryHorizontalDrag) ? m.position.x : m.position.y;
+    double newPos = 0;
+    if (style == Style::rotaryHorizontalDrag || style == Style::rotaryVerticalDrag || ((isHorizontal() || isVertical()) && ! snapsToMouse))
+    {
+        const auto diff = (style == Style::rotaryHorizontalDrag || isHorizontal()) ? m.position.x - dragStart.x : dragStart.y - m.position.y;
+        newPos = valueToProportionOfLength (valueOnMouseDown) + diff * (1.0 / pixelsForFull);
+    }
+    else if (style == Style::rotaryHorizontalVerticalDrag)
+    {
+        const auto diff = (m.position.x - dragStart.x) + (dragStart.y - m.position.y);
+        newPos = valueToProportionOfLength (valueOnMouseDown) + diff * (1.0 / pixelsForFull);
+    }
+    else
+    {
+        newPos = (mousePos - regionStart) / (double) regionSize;
+        if (isVertical()) newPos = 1.0 - newPos;
+    }
+    newPos = (isRotary() && ! stopAtEnd) ? newPos - std::floor (newPos) : clamp01 (newPos);
+    valueWhenLastDragged = proportionOfLengthToValue (newPos);
+}
+
+void Slider::handleVelocityDrag (const Mouse& m)
+{
+    const bool horizontal = isHorizontal() || style == Style::rotaryHorizontalDrag;
+    const auto diff = style == Style::rotaryHorizontalVerticalDrag
+                          ? (m.position.x - lastDragged.x) + (lastDragged.y - m.position.y)
+                          : (horizontal ? m.position.x - lastDragged.x : m.position.y - lastDragged.y);
+    const auto maxSpeed = std::max (200.0, (double) regionSize);
+    auto speed = std::clamp ((double) std::abs (diff), 0.0, maxSpeed);
+    if (nearly (speed, 0.0)) return;
+    speed = 0.2 * velocitySensitivity
+              * (1.0 + std::sin (pi * (1.5 + std::min (0.5, velocityOffset + std::max (0.0, speed - velocityThreshold) / maxSpeed))));
+    if (diff < 0) speed = -speed;
+    if (isVertical() || style == Style::rotaryVerticalDrag) speed = -speed;
+    auto newPos = valueToProportionOfLength (valueWhenLastDragged) + speed;
+    newPos = (isRotary() && ! stopAtEnd) ? newPos - std::floor (newPos) : clamp01 (newPos);
+    valueWhenLastDragged = proportionOfLengthToValue (newPos);
+    if (peer() != nullptr) peer()->setPointerUnbounded (true);
+}
+
+void Slider::mouseDrag (const Mouse& m)
+{
+    if (! isEnabled() || ! useDragEvents || ! (range.end > range.start)) return;
+    auto mode = DragMode::notDragging;
+    if (style == Style::rotary) handleRotaryDrag (m);
+    else if (isAbsoluteDragMode (m.mods) || (range.end - range.start) / regionSize < range.interval)
+    {
+        mode = DragMode::absoluteDrag;
+        handleAbsoluteDrag (m);
+    }
+    else
+    {
+        mode = DragMode::velocityDrag;
+        handleVelocityDrag (m);
+    }
+    (void) mode;   // JUCE's snapValue does nothing with it
+    valueWhenLastDragged = std::clamp (valueWhenLastDragged, range.start, range.end);
+    setValue (valueWhenLastDragged, onlyOnRelease ? Notify::none : Notify::sync);
+    lastDragged = m.position;
+}
+
+void Slider::restoreMouseIfHidden()
+{
+    auto* p = peer();
+    if (p == nullptr || ! p->pointerUnbounded()) return;
+    p->setPointerUnbounded (false);
+    if (isRotary())
+    {
+        const auto delta = (float) (pixelsForFull * (valueToProportionOfLength (valueOnMouseDown) - valueToProportionOfLength (value)));
+        auto at = dragStart;
+        if (style == Style::rotaryHorizontalDrag) at.x -= delta;
+        else if (style == Style::rotaryVerticalDrag) at.y += delta;
+        else { at.x += delta / -2.0f; at.y += delta / 2.0f; }
+        at.x = std::clamp (at.x, 4.0f, std::max (4.0f, (float) getWidth() - 4.0f));
+        at.y = std::clamp (at.y, 4.0f, std::max (4.0f, (float) getHeight() - 4.0f));
+        dragStart = lastDragged = at;
+        valueOnMouseDown = valueWhenLastDragged;
+        p->movePointerTo (at);
+    }
+    else
+    {
+        const auto pos = linearPos (value);
+        p->movePointerTo ({ isHorizontal() ? pos : (float) getWidth() / 2.0f, isVertical() ? pos : (float) getHeight() / 2.0f });
+    }
+}
+
+void Slider::mouseUp (const Mouse&)
+{
+    if (isEnabled() && useDragEvents && range.end > range.start)
+    {
+        restoreMouseIfHidden();
+        if (onlyOnRelease && ! nearly (valueOnMouseDown, value)) tell (Notify::async);
+    }
+    if (dragging) sendDragEnd();
+    repaint();
+}
+
+void Slider::mouseDoubleClick (const Mouse&)
+{
+    if (isEnabled()) returnToDefault();
+}
+
+void Slider::mouseWheel (const Mouse& m, const Wheel& w)
+{
+    if (! isEnabled() || ! wheelEnabled) { passWheelOn(); return; }
+    // Some systems send a wheel twice: one a moment.
+    if (m.time == lastWheelTime) return;
+    lastWheelTime = m.time;
+    if (! (range.end > range.start) || m.mods.isAnyButtonDown()) return;
+    if (box != nullptr) box->endTyping (false);
+    const auto amount = (std::abs (w.deltaX) > std::abs (w.deltaY) ? -w.deltaX : w.deltaY) * (w.reversed ? -1.0f : 1.0f);
+    auto newPos = valueToProportionOfLength (value) + amount * 0.15;
+    newPos = (isRotary() && ! stopAtEnd) ? newPos - std::floor (newPos) : clamp01 (newPos);
+    const auto delta = proportionOfLengthToValue (newPos) - value;
+    if (nearly (delta, 0.0)) return;
+    const auto v = value + std::max (range.interval, std::abs (delta)) * (delta < 0 ? -1.0 : 1.0);
+    DragNote note (*this);
+    setValue (v, Notify::sync);
+}
+
+bool Slider::keyPressed (const Key& k)
+{
+    if (k.modifiers().isAnyKeyDown()) return false;
+    const auto step = ! nearly (range.interval, 0.0) ? range.interval : (range.end - range.start) * 0.01;
+    double change = 0;
+    if (k.code() == Key::right || k.code() == Key::up) change = step;
+    else if (k.code() == Key::left || k.code() == Key::down) change = -step;
+    if (nearly (change, 0.0)) return false;
+    setValue (value + change, Notify::sync);
+    return true;
+}
+
+void Slider::enablementChanged() { repaint(); }
+
+std::optional<View::Number> Slider::number() const
+{
+    Number n;
+    n.value = value;
+    n.minimum = range.start;
+    n.maximum = range.end;
+    n.step = ! nearly (range.interval, 0.0) ? range.interval : (range.end - range.start) * 0.01;
+    n.text = getTextFromValue (value);
+    return n;
+}
+
+void Slider::setNumber (double v)
+{
+    DragNote note (*this);
+    setValue (v, Notify::sync);
+}
+
+void Slider::setNumberText (const String& t) { setNumber (getValueFromText (t)); }
+
+} // namespace kf::ui
+
+
+// ---- ComboBox: JUCE's ComboBox's rules (juce_ComboBox.cpp) ----
+
+namespace kf::ui
+{
+
+draw::Rect Look::comboBoxTextAreaPlain (const ComboBox& b)
+{
+    // JUCE's LookAndFeel_V2::positionComboBoxText.
+    return { 1.0f, 1.0f, (float) (b.getWidth() + 3 - b.getHeight()), (float) (b.getHeight() - 2) };
+}
+
+// Its words when they can be typed into (JUCE's editable Label in the box): drawn
+// as the box draws them, a box to type in on a click or a double-click.
+class ComboBox::Typed : public Label
+{
+public:
+    explicit Typed (ComboBox& b) : box (b)
+    {
+        setEditable (true, true);
+        describe (Role::none, {});
+        onTextChange = [this]
+        {
+            if (box.words == getText()) return;
+            box.words = getText();
+            box.repaint();
+            box.sendChange (Notify::async);
+        };
+    }
+    void paint (draw::Canvas& c) override
+    {
+        if (isBeingEdited()) return;
+        const auto area = localBounds();
+        if (auto* l = lookFor (box))
+        {
+            if (! box.nothingWords.isEmpty() && box.words.isEmpty()) l->drawComboBoxText (c, box, area, box.nothingWords, true);
+            if (! box.words.isEmpty()) l->drawComboBoxText (c, box, area, box.words, false);
+            return;
+        }
+        c.setColour (draw::Colour (0xffffffffu));
+        c.drawText (box.words.isEmpty() ? box.nothingWords : box.words, area, draw::Justify::centredLeft, true);
+    }
+    void mouseUp (const Mouse& m) override { setText (box.words); Label::mouseUp (m); }
+    void mouseDoubleClick (const Mouse& m) override { setText (box.words); Label::mouseDoubleClick (m); }
+    ComboBox& box;
+};
+
+ComboBox::ComboBox (const String& title)
+    : noChoicesWords ("(no choices)"), titleText (title), alive (std::make_shared<bool> (true))
+{
+    setWantsKeyboardFocus (true);   // its words can't be typed in
+    describe (Role::comboBox, titleText);
+}
+
+ComboBox::~ComboBox()
+{
+    *alive = false;
+    hidePopup();
+    if (typed != nullptr) remove (*typed);
+}
+
+void ComboBox::setTitle (const String& t)
+{
+    titleText = t;
+    describe (Role::comboBox, titleText, description());
+}
+
+void ComboBox::addItem (const String& text, int id)
+{
+    if (! text.isEmpty() && id != 0)
+        entries.push_back ({ id, text, true, 0 });
+}
+
+void ComboBox::addItemList (const std::vector<String>& texts, int firstId)
+{
+    for (auto& t : texts) entries.push_back ({ firstId++, t, true, 0 });
+}
+
+void ComboBox::addSeparator() { entries.push_back ({ 0, {}, true, 1 }); }
+
+void ComboBox::addSectionHeading (const String& t)
+{
+    if (! t.isEmpty()) entries.push_back ({ 0, t, true, 2 });
+}
+
+ComboBox::Entry* ComboBox::entryFor (int id)
+{
+    if (id != 0)
+        for (auto& e : entries)
+            if (e.kind == 0 && e.id == id) return &e;
+    return nullptr;
+}
+
+const ComboBox::Entry* ComboBox::entryFor (int id) const { return const_cast<ComboBox*> (this)->entryFor (id); }
+
+const ComboBox::Entry* ComboBox::entryAt (int index) const
+{
+    int n = 0;
+    for (auto& e : entries)
+        if (e.kind == 0 && n++ == index) return &e;
+    return nullptr;
+}
+
+void ComboBox::setItemEnabled (int id, bool on)
+{
+    if (auto* e = entryFor (id)) e->enabled = on;
+}
+
+bool ComboBox::isItemEnabled (int id) const
+{
+    auto* e = entryFor (id);
+    return e != nullptr && e->enabled;
+}
+
+void ComboBox::changeItemText (int id, const String& t)
+{
+    if (auto* e = entryFor (id)) e->text = t;
+}
+
+void ComboBox::clear (Notify n)
+{
+    entries.clear();
+    setSelectedItemIndex (-1, n);
+}
+
+int ComboBox::getNumItems() const
+{
+    int n = 0;
+    for (auto& e : entries) n += e.kind == 0 ? 1 : 0;
+    return n;
+}
+
+String ComboBox::getItemText (int index) const
+{
+    auto* e = entryAt (index);
+    return e != nullptr ? e->text : String();
+}
+
+int ComboBox::getItemId (int index) const
+{
+    auto* e = entryAt (index);
+    return e != nullptr ? e->id : 0;
+}
+
+int ComboBox::indexOfItemId (int id) const
+{
+    if (id == 0) return -1;
+    int n = 0;
+    for (auto& e : entries)
+    {
+        if (e.kind != 0) continue;
+        if (e.id == id) return n;
+        ++n;
+    }
+    return -1;
+}
+
+int ComboBox::getSelectedId() const
+{
+    if (auto* e = entryFor (currentId))
+        if (words == e->text) return e->id;
+    return 0;
+}
+
+int ComboBox::getSelectedItemIndex() const
+{
+    auto index = indexOfItemId (currentId);
+    if (words != getItemText (index)) index = -1;
+    return index;
+}
+
+void ComboBox::setSelectedItemIndex (int index, Notify n) { setSelectedId (getItemId (index), n); }
+
+void ComboBox::setSelectedId (int id, Notify n)
+{
+    auto* e = entryFor (id);
+    const auto newWords = e != nullptr ? e->text : String();
+    if (currentId != id || words != newWords)
+    {
+        words = newWords;
+        currentId = id;
+        repaint();
+        sendChange (n);
+    }
+}
+
+bool ComboBox::selectIfEnabled (int index)
+{
+    if (auto* e = entryAt (index); e != nullptr && e->enabled)
+    {
+        setSelectedItemIndex (index);
+        return true;
+    }
+    return false;
+}
+
+bool ComboBox::nudge (int delta)
+{
+    for (int i = getSelectedItemIndex() + delta; i >= 0 && i < getNumItems(); i += delta)
+        if (selectIfEnabled (i)) return true;
+    return false;
+}
+
+void ComboBox::setText (const String& t, Notify n)
+{
+    for (auto& e : entries)
+        if (e.kind == 0 && e.text == t) { setSelectedId (e.id, n); return; }
+    currentId = 0;
+    repaint();
+    if (words != t)
+    {
+        words = t;
+        sendChange (n);
+    }
+}
+
+void ComboBox::setTextWhenNothingSelected (const String& t)
+{
+    if (nothingWords != t) { nothingWords = t; repaint(); }
+}
+
+Menu ComboBox::popupMenu() const
+{
+    Menu m;
+    const auto chosen = getSelectedId();
+    for (auto& e : entries)
+    {
+        if (e.kind == 1) m.addSeparator();
+        else if (e.kind == 2) m.addSectionHeader (e.text);
+        else m.addItem (e.id, e.text, e.enabled, e.id == chosen);
+    }
+    if (m.getNumItems() == 0) m.addItem (1, noChoicesWords, false, false);
+    return m;
+}
+
+void ComboBox::showPopupIfNotActive()
+{
+    if (menuActive) return;
+    menuActive = true;
+    // A moment later, as JUCE's: the click that asked may be closing another menu.
+    messages::post ([watch = alive, this] { if (*watch) showPopup(); });
+    repaint();
+}
+
+void ComboBox::showPopup()
+{
+    if (! isEnabled()) return;
+    menuActive = true;
+    auto* p = peer();
+    if (p == nullptr) { menuActive = false; return; }
+    MenuShape shape;
+    shape.minimumWidth = getWidth();
+    shape.itemHeight = (int) (lookFor (*this) != nullptr ? lookFor (*this)->comboBoxTextArea (*this) : Look::comboBoxTextAreaPlain (*this)).h;
+    shape.chosen = getSelectedId();
+    shape.oneColumn = true;
+    p->showMenu (popupMenu(), shape, [watch = alive, this] (int result)
+    {
+        if (! *watch) return;
+        hidePopup();
+        if (result != 0) setSelectedId (result);
+        if (*watch && getWantsKeyboardFocus() && ! hasKeyboardFocus()) grabKeyboardFocus();
+    });
+}
+
+void ComboBox::hidePopup()
+{
+    if (! menuActive) return;
+    menuActive = false;
+    if (auto* p = peer()) p->dismissMenus();
+    repaint();
+}
+
+void ComboBox::sendChange (Notify n)
+{
+    if (n != Notify::none) triggerAsyncUpdate();
+    if (n == Notify::sync) handleUpdateNowIfNeeded();
+}
+
+void ComboBox::handleAsyncUpdate()
+{
+    auto watch = alive;
+    if (onChange) onChange();
+    if (! *watch) return;
+    if (auto* p = peer()) p->valueSaid();
+}
+
+void ComboBox::setEditableText (bool on)
+{
+    if (on == (typed != nullptr)) return;
+    if (on)
+    {
+        typed = std::make_unique<Typed> (*this);
+        add (*typed);
+        resized();
+    }
+    else
+    {
+        remove (*typed);
+        typed.reset();
+    }
+    repaint();
+}
+
+void ComboBox::resized()
+{
+    if (typed == nullptr) return;
+    typed->setBounds (lookFor (*this) != nullptr ? lookFor (*this)->comboBoxTextArea (*this) : Look::comboBoxTextAreaPlain (*this));
+}
+
+void ComboBox::paint (draw::Canvas& c)
+{
+    const auto area = lookFor (*this) != nullptr ? lookFor (*this)->comboBoxTextArea (*this) : Look::comboBoxTextAreaPlain (*this);
+    if (auto* l = lookFor (*this))
+    {
+        l->drawComboBox (c, *this, buttonDown);
+        if (typed != nullptr) return;   // its words are drawn by what's typed into
+        if (! nothingWords.isEmpty() && words.isEmpty()) l->drawComboBoxText (c, *this, area, nothingWords, true);
+        if (! words.isEmpty()) l->drawComboBoxText (c, *this, area, words, false);
+        return;
+    }
+    c.setColour (draw::Colour (buttonDown ? 0xff4a4a4au : 0xff3a3a3au));
+    c.fillRect (localBounds());
+    c.setColour (draw::Colour (0xffffffffu));
+    c.drawText (words.isEmpty() ? nothingWords : words, area, draw::Justify::centredLeft, true);
+}
+
+void ComboBox::mouseEnter (const Mouse&) { over = true; repaint(); }
+void ComboBox::mouseExit (const Mouse&) { over = false; repaint(); }
+
+void ComboBox::mouseDown (const Mouse& m)
+{
+    buttonDown = isEnabled() && ! m.isPopupMenu();
+    repaint();
+    if (buttonDown) showPopupIfNotActive();
+}
+
+void ComboBox::mouseDrag (const Mouse& m)
+{
+    if (buttonDown && m.movedSinceDown) showPopupIfNotActive();
+}
+
+void ComboBox::mouseUp (const Mouse& m)
+{
+    if (! buttonDown) { repaint(); return; }
+    buttonDown = false;
+    repaint();
+    if (hitTest (m.position)) showPopupIfNotActive();
+}
+
+void ComboBox::mouseWheel (const Mouse&, const Wheel& w)
+{
+    if (menuActive || ! wheelEnabled || w.deltaY == 0.0f) { passWheelOn(); return; }
+    wheelSum += w.deltaY * 5.0f;
+    while (wheelSum > 1.0f) { wheelSum -= 1.0f; nudge (-1); }
+    while (wheelSum < -1.0f) { wheelSum += 1.0f; nudge (1); }
+}
+
+bool ComboBox::keyPressed (const Key& k)
+{
+    // JUCE's KeyPress == keyCode: no modifier held.
+    if (k.modifiers().isAnyKeyDown()) return false;
+    if (k.code() == Key::up || k.code() == Key::left) { nudge (-1); return true; }
+    if (k.code() == Key::down || k.code() == Key::right) { nudge (1); return true; }
+    if (k.code() == Key::enter) { showPopupIfNotActive(); return true; }
+    return false;
+}
+
+void ComboBox::enablementChanged()
+{
+    if (! isEnabled()) hidePopup();
+    repaint();
+}
+
+} // namespace kf::ui
+
+
+// ---- Label: JUCE's Label, its words only (juce_Label.cpp) ----
+
+namespace kf::ui
+{
+
+Label::Label (const String& text) : words (text)
+{
+    describe (Role::label, words);
+}
+
+void Label::setText (const String& t)
+{
+    if (t == words) return;
+    words = t;
+    describe (isEditable() ? Role::textBox : Role::label, words, description());
+    repaint();
+}
+
+// JUCE's LabelAccessibilityHandler: editableText when editable, else label.
+void Label::setEditable (bool onSingleClick, bool onDoubleClick)
+{
+    editSingle = onSingleClick;
+    editDouble = onDoubleClick;
+    describe (isEditable() ? Role::textBox : Role::label, words, description());
+}
+
+bool Label::activate()
+{
+    if (! isEditable()) return false;
+    showEditor();
+    return true;
+}
+
+draw::Rect Label::textArea() const
+{
+    return { (float) border.left, (float) border.top,
+             (float) (getWidth() - border.left - border.right), (float) (getHeight() - border.top - border.bottom) };
+}
+
+bool Label::isBeingEdited() const { return peer() != nullptr && peer()->typing(); }
+
+void Label::showEditor()
+{
+    if (peer() == nullptr || isBeingEdited()) return;
+    TextEditStyle style;
+    style.font = font;
+    peer()->startTyping (words, style, [watch = alive, this] (const String& t)
+    {
+        if (! *watch) return;
+        setText (t);
+        if (onTextChange) onTextChange();
+    });
+    repaint();
+}
+
+void Label::hideEditor (bool discard)
+{
+    if (isBeingEdited()) peer()->endTyping (discard);
+    repaint();
+}
+
+void Label::mouseUp (const Mouse& m)
+{
+    // JUCE's: a click (not a drag, not held long) on it, when editable by a click.
+    if (editSingle && isEnabled() && hitTest (m.position) && ! (m.movedSinceDown || m.isPopupMenu()))
+        showEditor();
+}
+
+void Label::mouseDoubleClick (const Mouse& m)
+{
+    if (editDouble && isEnabled() && ! m.isPopupMenu()) showEditor();
+}
+
+void Label::paint (draw::Canvas& c)
+{
+    if (auto* l = lookFor (*this)) { l->drawLabel (c, *this); return; }
+    if (backColour) { c.setColour (*backColour); c.fillRect (localBounds()); }
+    if (isBeingEdited()) return;
+    c.setColour (textColour.value_or (draw::Colour (0xff000000u)).withMultipliedAlpha (isEnabled() ? 1.0f : 0.5f));
+    c.setFont (font);
+    const auto area = textArea();
+    c.drawFittedText (words, area, justify, std::max (1, (int) (area.h / font.height)), minScale);
+}
+
+} // namespace kf::ui
+
+// ---- ScrollBar and Viewport: JUCE's (juce_ScrollBar.cpp, juce_Viewport.cpp) ----
+
+namespace kf::ui
+{
+
+int Look::minimumScrollbarThumbSize (const ScrollBar& s) { return std::min (s.getWidth(), s.getHeight()) * 2; }
+
+static int minimumThumb (const ScrollBar& s)
+{
+    return lookFor (s) != nullptr ? lookFor (s)->minimumScrollbarThumbSize (s) : std::min (s.getWidth(), s.getHeight()) * 2;
+}
+
+ScrollBar::ScrollBar (bool v) : vertical (v)
+{
+    describe (Role::scrollBar, {});
+    View::setVisible (false);   // JUCE's: shown once asked for
+}
+
+ScrollBar::~ScrollBar() = default;
+
+void ScrollBar::removeListener (Listener* l)
+{
+    listeners.erase (std::remove (listeners.begin(), listeners.end(), l), listeners.end());
+}
+
+void ScrollBar::setOrientation (bool v)
+{
+    if (vertical == v) return;
+    vertical = v;
+    updateThumbPosition();
+}
+
+void ScrollBar::setRangeLimits (double mn, double mx, Notify n)
+{
+    const double e = std::max (mn, mx);
+    if (totalStart != mn || totalEnd != e)
+    {
+        totalStart = mn;
+        totalEnd = e;
+        setRange (seenStart, seenEnd, n);
+        updateThumbPosition();
+    }
+}
+
+bool ScrollBar::setRange (double start, double end, Notify n)
+{
+    end = std::max (start, end);
+    const double len = end - start;
+    double cs = totalStart, ce = totalEnd;   // JUCE's Range::constrainRange
+    if (totalEnd - totalStart > len)
+    {
+        const double lo = totalStart, hi = totalEnd - len;
+        cs = start < lo ? lo : (hi < start ? hi : start);
+        ce = cs + len;
+    }
+    if (seenStart == cs && seenEnd == ce) return false;
+    seenStart = cs;
+    seenEnd = ce;
+    updateThumbPosition();
+    if (n != Notify::none) triggerAsyncUpdate();
+    if (n == Notify::sync) handleUpdateNowIfNeeded();
+    return true;
+}
+
+bool ScrollBar::setCurrentRange (double start, double size, Notify n) { return setRange (start, start + size, n); }
+void ScrollBar::setCurrentRangeStart (double s, Notify n) { setRange (s, s + (seenEnd - seenStart), n); }
+bool ScrollBar::moveScrollbarInSteps (int k, Notify n) { return setRange (seenStart + k * singleStep, seenEnd + k * singleStep, n); }
+
+bool ScrollBar::moveScrollbarInPages (int k, Notify n)
+{
+    const double len = seenEnd - seenStart;
+    return setRange (seenStart + k * len, seenEnd + k * len, n);
+}
+
+bool ScrollBar::scrollToTop (Notify n) { return setRange (totalStart, totalStart + (seenEnd - seenStart), n); }
+bool ScrollBar::scrollToBottom (Notify n) { return setRange (totalEnd - (seenEnd - seenStart), totalEnd, n); }
+
+void ScrollBar::setAutoHide (bool h)
+{
+    autohides = h;
+    updateThumbPosition();
+}
+
+void ScrollBar::setVisible (bool v)
+{
+    if (userVisible == v) return;
+    userVisible = v;
+    View::setVisible (shouldShow());
+}
+
+bool ScrollBar::shouldShow() const
+{
+    if (! userVisible) return false;
+    const double seenLen = seenEnd - seenStart;
+    return ! autohides || (totalEnd - totalStart > seenLen && seenLen > 0.0);
+}
+
+void ScrollBar::updateThumbPosition()
+{
+    const int minThumb = minimumThumb (*this);
+    const double total = totalEnd - totalStart, seenLen = seenEnd - seenStart;
+    int newSize = kf::roundToInt (total > 0 ? (seenLen * thumbAreaSize) / total : thumbAreaSize);
+    if (newSize < minThumb) newSize = std::min (minThumb, thumbAreaSize - 1);
+    if (newSize > thumbAreaSize) newSize = thumbAreaSize;
+    int newStart = thumbAreaStart;
+    if (total > seenLen)
+        newStart += kf::roundToInt (((seenStart - totalStart) * (thumbAreaSize - newSize)) / (total - seenLen));
+    View::setVisible (shouldShow());
+    if (thumbStart != newStart || thumbSize != newSize)
+    {
+        thumbStart = newStart;
+        thumbSize = newSize;
+        repaint();
+    }
+}
+
+void ScrollBar::resized()
+{
+    // Kalibre's look shows no arrow buttons (JUCE's LookAndFeel_V3 and V4).
+    const int length = vertical ? getHeight() : getWidth();
+    if (length < 32 + minimumThumb (*this)) { thumbAreaStart = length / 2; thumbAreaSize = 0; }
+    else { thumbAreaStart = 0; thumbAreaSize = length; }
+    updateThumbPosition();
+}
+
+void ScrollBar::paint (draw::Canvas& c)
+{
+    if (thumbAreaSize <= 0) return;
+    const int thumb = thumbAreaSize > minimumThumb (*this) ? thumbSize : 0;
+    const draw::Rect area = vertical ? draw::Rect { 0.0f, (float) thumbAreaStart, (float) getWidth(), (float) thumbAreaSize }
+                                     : draw::Rect { (float) thumbAreaStart, 0.0f, (float) thumbAreaSize, (float) getHeight() };
+    const bool down = peer() != nullptr ? peer()->mouseHeld() : held;   // JUCE's isMouseButtonDown
+    if (auto* l = lookFor (*this)) { l->drawScrollbar (c, *this, area, vertical, thumbStart, thumb, over, down); return; }
+    c.setColour (draw::Colour (0xff202020u));
+    c.fillRect (area);
+    c.setColour (draw::Colour (0xff808080u));
+    if (thumb > 0)
+        c.fillRect (vertical ? draw::Rect { 0.0f, (float) thumbStart, (float) getWidth(), (float) thumb }
+                             : draw::Rect { (float) thumbStart, 0.0f, (float) thumb, (float) getHeight() });
+}
+
+void ScrollBar::mouseDown (const Mouse& m)
+{
+    held = true;
+    repaint();
+    isDraggingThumb = false;
+    lastMousePos = kf::roundToInt (vertical ? m.position.y : m.position.x);   // JUCE's MouseEvent's whole x and y
+    dragStartMousePos = lastMousePos;
+    dragStartRange = seenStart;
+    if (dragStartMousePos < thumbStart) { moveScrollbarInPages (-1); startTimer (400); }
+    else if (dragStartMousePos >= thumbStart + thumbSize) { moveScrollbarInPages (1); startTimer (400); }
+    else isDraggingThumb = thumbAreaSize > minimumThumb (*this) && thumbAreaSize > thumbSize;
+}
+
+void ScrollBar::mouseDrag (const Mouse& m)
+{
+    const int pos = kf::roundToInt (vertical ? m.position.y : m.position.x);
+    if (isDraggingThumb && lastMousePos != pos && thumbAreaSize > thumbSize)
+    {
+        const int delta = pos - dragStartMousePos;
+        setCurrentRangeStart (dragStartRange + delta * ((totalEnd - totalStart) - (seenEnd - seenStart)) / (thumbAreaSize - thumbSize));
+    }
+    lastMousePos = pos;
+}
+
+void ScrollBar::mouseUp (const Mouse&)
+{
+    isDraggingThumb = false;
+    held = false;
+    stopTimer();
+    repaint();
+}
+
+void ScrollBar::mouseWheel (const Mouse&, const Wheel& w)
+{
+    float increment = 10.0f * (vertical ? w.deltaY : w.deltaX);
+    if (increment < 0) increment = std::min (increment, -1.0f);
+    else if (increment > 0) increment = std::max (increment, 1.0f);
+    setRange (seenStart - singleStep * increment, seenEnd - singleStep * increment, Notify::async);
+}
+
+void ScrollBar::timerCallback()
+{
+    // JUCE's isMouseButtonDown: the pointer's button really held on it.
+    if (! (peer() != nullptr ? peer()->mouseHeld() : held)) { stopTimer(); return; }
+    startTimer (40);
+    const double len = seenEnd - seenStart;
+    if (lastMousePos < thumbStart) setRange (seenStart - len, seenEnd - len, Notify::async);
+    else if (lastMousePos > thumbStart + thumbSize) setCurrentRangeStart (seenEnd);
+}
+
+bool ScrollBar::keyPressed (const Key& k)
+{
+    if (! isVisible() || k.modifiers().isAnyKeyDown()) return false;
+    switch (k.code())
+    {
+        case Key::up: case Key::left: return moveScrollbarInSteps (-1);
+        case Key::down: case Key::right: return moveScrollbarInSteps (1);
+        case Key::pageUp: return moveScrollbarInPages (-1);
+        case Key::pageDown: return moveScrollbarInPages (1);
+        case Key::home: return scrollToTop();
+        case Key::end: return scrollToBottom();
+        default: return false;
+    }
+}
+
+std::optional<View::Number> ScrollBar::number() const
+{
+    Number n;
+    n.value = seenStart;
+    n.minimum = totalStart;
+    n.maximum = totalEnd;
+    n.step = singleStep;
+    n.text = String (seenStart);
+    return n;
+}
+
+void ScrollBar::handleAsyncUpdate()
+{
+    const double start = seenStart;
+    for (auto* l : std::vector<Listener*> (listeners))
+        if (std::find (listeners.begin(), listeners.end(), l) != listeners.end()) l->scrollBarMoved (this, start);
+}
+
+// ---- Viewport ----
+
+Viewport::Viewport() : holder (*this)
+{
+    add (holder);
+    add (vbar);
+    add (hbar);
+    setInterceptsMouseClicks (false, true);
+    setWantsKeyboardFocus (true);
+    vbar.addListener (this);
+    hbar.addListener (this);
+    updateVisibleArea();
+}
+
+Viewport::~Viewport()
+{
+    if (content != nullptr) holder.remove (*content);
+}
+
+void Viewport::setViewedComponent (View* v)
+{
+    if (content == v) return;
+    if (content != nullptr) holder.remove (*content);
+    content = v;
+    if (content != nullptr)
+    {
+        holder.add (*content);
+        content->setVisible (true);
+        setViewPosition (0, 0);
+    }
+    updateVisibleArea();
+}
+
+int Viewport::getScrollBarThickness() const
+{
+    if (thickness > 0) return thickness;
+    return lookFor (*this) != nullptr ? lookFor (*this)->defaultScrollbarWidth() : 18;
+}
+
+void Viewport::setScrollBarThickness (int t)
+{
+    const int before = getScrollBarThickness();
+    thickness = std::max (0, t);
+    if (getScrollBarThickness() != before) updateVisibleArea();
+}
+
+int Viewport::getViewPositionX() const { return (int) seen.x; }
+int Viewport::getViewPositionY() const { return (int) seen.y; }
+
+draw::Point Viewport::toContentPosition (int x, int y) const
+{
+    const auto cb = content->bounds();
+    return { (float) std::max (std::min (0, holder.getWidth() - (int) cb.w), std::min (0, -x)),
+             (float) std::max (std::min (0, holder.getHeight() - (int) cb.h), std::min (0, -y)) };
+}
+
+void Viewport::setViewPosition (int x, int y)
+{
+    if (content == nullptr) return;
+    const auto p = toContentPosition (x, y);
+    const auto b = content->bounds();
+    content->setBounds ({ p.x, p.y, b.w, b.h });
+}
+
+void Viewport::setScrollBarsShown (bool v, bool h, bool av, bool ah)
+{
+    allowV = av;
+    allowH = ah;
+    if (showV != v || showH != h)
+    {
+        showV = v;
+        showH = h;
+        updateVisibleArea();
+    }
+}
+
+void Viewport::setSingleStepSizes (int x, int y)
+{
+    if (stepX != x || stepY != y)
+    {
+        stepX = x;
+        stepY = y;
+        updateVisibleArea();
+    }
+}
+
+void Viewport::updateVisibleArea()
+{
+    const int bar = getScrollBarThickness();
+    const int w = getWidth(), h = getHeight();
+    const bool canShowAny = w > bar && h > bar;
+    const bool canShowH = showH && canShowAny, canShowV = showV && canShowAny;
+    bool hVisible = false, vVisible = false;
+    draw::Rect area;
+    auto contains = [] (draw::Rect outer, draw::Rect inner)
+    {
+        return inner.x >= outer.x && inner.y >= outer.y && inner.x + inner.w <= outer.x + outer.w && inner.y + inner.h <= outer.y + outer.h;
+    };
+    for (int i = 3; --i >= 0;)
+    {
+        hVisible = canShowH && ! hbar.autoHides();
+        vVisible = canShowV && ! vbar.autoHides();
+        area = { 0.0f, 0.0f, (float) w, (float) h };
+        if (content != nullptr && ! contains (area, content->bounds()))
+        {
+            const auto cb = content->bounds();
+            hVisible = canShowH && (hVisible || cb.x < 0 || cb.x + cb.w > area.w);
+            vVisible = canShowV && (vVisible || cb.y < 0 || cb.y + cb.h > area.h);
+            if (vVisible) area.w = (float) (w - bar);
+            if (hVisible) area.h = (float) (h - bar);
+            if (! contains (area, cb))
+            {
+                hVisible = canShowH && (hVisible || cb.x + cb.w > area.w);
+                vVisible = canShowV && (vVisible || cb.y + cb.h > area.h);
+            }
+        }
+        if (vVisible) area.w = (float) (w - bar);
+        if (hVisible) area.h = (float) (h - bar);
+        if (content == nullptr) { holder.setBounds (area); break; }
+        const auto before = content->bounds();
+        holder.setBounds (area);
+        if (before == content->bounds()) break;   // the content changed its size: again
+    }
+    const auto cb = content != nullptr ? content->bounds() : draw::Rect {};
+    int originX = -(int) cb.x, originY = -(int) cb.y;
+    hbar.setBounds ({ area.x, area.h, area.w, (float) bar });
+    hbar.setRangeLimits (0.0, cb.w);
+    hbar.setCurrentRange (originX, area.w);
+    hbar.setSingleStepSize (stepX);
+    if (canShowH && ! hVisible) originX = 0;
+    vbar.setBounds ({ area.w, area.y, (float) bar, area.h });
+    vbar.setRangeLimits (0.0, cb.h);
+    vbar.setCurrentRange (originY, area.h);
+    vbar.setSingleStepSize (stepY);
+    if (canShowV && ! vVisible) originY = 0;
+    // Shown after the ranges are set, as JUCE's (no flicker at the edges).
+    hbar.setVisible (hVisible);
+    vbar.setVisible (vVisible);
+    if (content != nullptr)
+    {
+        const auto p = toContentPosition (originX, originY);
+        if (p.x != cb.x || p.y != cb.y)
+        {
+            content->setBounds ({ p.x, p.y, cb.w, cb.h });   // comes back here
+            return;
+        }
+    }
+    const draw::Rect visible { (float) originX, (float) originY,
+                               std::min (cb.w - (float) originX, area.w), std::min (cb.h - (float) originY, area.h) };
+    if (! (visible == seen))
+    {
+        seen = visible;
+        if (onVisibleAreaChanged) onVisibleAreaChanged (visible);
+    }
+    hbar.tellNow();
+    vbar.tellNow();
+}
+
+void Viewport::scrollBarMoved (ScrollBar* moved, double start)
+{
+    const auto cb = content != nullptr ? content->bounds() : draw::Rect {};
+    const int n = kf::roundToInt (start);
+    if (moved == &hbar)
+    {
+        if (-(int) cb.x == n) return;
+        setViewPosition (n, getViewPositionY());
+    }
+    else if (moved == &vbar)
+    {
+        if (-(int) cb.y == n) return;
+        setViewPosition (getViewPositionX(), n);
+    }
+}
+
+static int rescaleWheel (float distance, int step)
+{
+    if (std::abs (distance) <= std::numeric_limits<float>::min()) return 0;
+    distance *= 14.0f * (float) step;
+    return kf::roundToInt ((double) (distance < 0 ? std::min (distance, -1.0f) : std::max (distance, 1.0f)));
+}
+
+bool Viewport::useWheel (const Mouse& m, const Wheel& w)
+{
+    if (m.mods.isAltDown() || m.mods.isCtrlDown() || m.mods.isCommandDown()) return false;
+    const bool canV = allowV || vbar.isVisible(), canH = allowH || hbar.isVisible();
+    if (! canH && ! canV) return false;
+    const int dx = rescaleWheel (w.deltaX, stepX), dy = rescaleWheel (w.deltaY, stepY);
+    int x = getViewPositionX(), y = getViewPositionY();
+    if (dx != 0 && dy != 0 && canH && canV) { x -= dx; y -= dy; }
+    else if (canH && (dx != 0 || m.mods.isShiftDown() || ! canV)) x -= dx != 0 ? dx : dy;
+    else if (canV && dy != 0) y -= dy;
+    if (x == getViewPositionX() && y == getViewPositionY()) return false;
+    setViewPosition (x, y);
+    return true;
+}
+
+void Viewport::mouseWheel (const Mouse& m, const Wheel& w)
+{
+    if (! useWheel (m, w)) passWheelOn();
+}
+
+bool Viewport::keyPressed (const Key& k)
+{
+    if (k.modifiers().isAnyKeyDown()) return false;
+    const int c = k.code();
+    const bool upDown = c == Key::up || c == Key::down || c == Key::pageUp || c == Key::pageDown || c == Key::home || c == Key::end;
+    if (vbar.isVisible() && upDown) return vbar.keyPressed (k);
+    const bool leftRight = c == Key::left || c == Key::right;
+    if (hbar.isVisible() && (upDown || leftRight)) return hbar.keyPressed (k);
+    return false;
+}
+
+} // namespace kf::ui
+
+// ---- ListBox: JUCE's (juce_ListBox.cpp) ----
+
+namespace kf::ui
+{
+
+int RowSet::size() const
+{
+    int n = 0;
+    for (auto& r : runs) n += r.second - r.first;
+    return n;
+}
+
+int RowSet::operator[] (int index) const
+{
+    if (index < 0) return 0;
+    for (auto& r : runs)
+    {
+        const int len = r.second - r.first;
+        if (index < len) return r.first + index;
+        index -= len;
+    }
+    return 0;
+}
+
+bool RowSet::contains (int v) const
+{
+    auto it = std::upper_bound (runs.begin(), runs.end(), v, [] (int x, const std::pair<int, int>& r) { return x < r.first; });
+    if (it == runs.begin()) return false;
+    --it;
+    return v >= it->first && v < it->second;
+}
+
+void RowSet::addRange (int start, int end)
+{
+    if (end <= start) return;
+    std::vector<std::pair<int, int>> out;
+    out.reserve (runs.size() + 1);
+    bool placed = false;
+    for (auto& r : runs)
+    {
+        if (r.second < start) out.push_back (r);            // before, apart
+        else if (end < r.first)                                // after, apart
+        {
+            if (! placed) { out.push_back ({ start, end }); placed = true; }
+            out.push_back (r);
+        }
+        else { start = std::min (start, r.first); end = std::max (end, r.second); }   // touching: joined
+    }
+    if (! placed) out.push_back ({ start, end });
+    runs = std::move (out);
+}
+
+void RowSet::removeRange (int start, int end)
+{
+    if (end <= start) return;
+    std::vector<std::pair<int, int>> out;
+    out.reserve (runs.size() + 1);
+    for (auto& r : runs)
+    {
+        if (r.second <= start || r.first >= end) { out.push_back (r); continue; }
+        if (r.first < start) out.push_back ({ r.first, start });
+        if (r.second > end) out.push_back ({ end, r.second });
+    }
+    runs = std::move (out);
+}
+
+// A row on screen (JUCE's RowComponent and ComponentWithListRowMouseBehaviours).
+class ListBox::Row final : public View
+{
+public:
+    explicit Row (ListBox& lb) : owner (lb) { describe (Role::listItem, {}); }
+
+    void update (int newRow, bool nowSelected)
+    {
+        const bool rowChanged = std::exchange (row, newRow) != newRow;
+        const bool selectionChanged = std::exchange (selected, nowSelected) != nowSelected;
+        if (rowChanged || selectionChanged) repaint();
+    }
+    int getRow() const { return row; }
+    bool isSelected() const { return selected; }
+
+    void paint (draw::Canvas& c) override
+    {
+        if (auto* m = owner.model) m->paintListBoxItem (row, c, getWidth(), getHeight(), selected);
+    }
+    void mouseDown (const Mouse& e) override
+    {
+        isDragging = false;
+        selectRowOnMouseUp = false;
+        if (! isEnabled()) return;
+        if (owner.getRowSelectedOnMouseDown() && ! selected) performSelection (e, false);
+        else selectRowOnMouseUp = true;
+    }
+    void mouseUp (const Mouse& e) override
+    {
+        if (isEnabled() && selectRowOnMouseUp && ! isDragging) performSelection (e, true);
+    }
+    void mouseDrag (const Mouse& e) override
+    {
+        auto* m = owner.model;
+        if (m == nullptr || ! isEnabled() || ! e.movedSinceDown || isDragging) return;
+        RowSet rowsToDrag;
+        if (owner.getRowSelectedOnMouseDown() || owner.isRowSelected (row)) rowsToDrag = owner.getSelectedRows();
+        else rowsToDrag.addRange (row, row + 1);
+        if (rowsToDrag.isEmpty()) return;
+        const auto description = m->getDragSourceDescription (rowsToDrag);
+        if (description.isEmpty()) return;
+        isDragging = true;
+        owner.startDragAndDrop (*this, e, rowsToDrag, description);
+    }
+    void mouseDoubleClick (const Mouse& e) override
+    {
+        if (isEnabled())
+            if (auto* m = owner.model) m->listBoxItemDoubleClicked (row, e);
+    }
+    String getTooltip() const override { return owner.model != nullptr ? owner.model->getTooltipForRow (row) : String(); }
+    String heardTitle() const override { return owner.model != nullptr ? owner.model->getNameForRow (row) : String(); }
+    String heardHelp() const override { return getTooltip(); }
+    int chosenState() const override { return selected ? 1 : 0; }
+    bool choosesSeveral() const override { return owner.multipleSelection; }
+    bool unheard() const override { return owner.model != nullptr && row >= owner.model->getNumRows(); }
+    bool focusAction() override
+    {
+        owner.scrollToEnsureRowIsOnscreen (row);
+        owner.selectRow (row);
+        return true;
+    }
+    bool activate() override
+    {
+        focusAction();
+        owner.keyPressed (Key (Key::enter));
+        return true;
+    }
+    bool toggle() override
+    {
+        owner.flipRowSelection (row);
+        return true;
+    }
+
+private:
+    ListBox& owner;
+    int row = -1;
+    bool selected = false, isDragging = false, selectRowOnMouseUp = false;
+
+    void performSelection (const Mouse& e, bool isMouseUp)
+    {
+        owner.selectRowsBasedOnModifierKeys (row, e.mods, isMouseUp);
+        if (auto* m = owner.model) m->listBoxItemClicked (row, e);
+    }
+};
+
+// The rows' scroll view (JUCE's ListViewport).
+class ListBox::Rows final : public Viewport, private Timer
+{
+public:
+    explicit Rows (ListBox& lb) : owner (lb)
+    {
+        setWantsKeyboardFocus (false);
+        content.setWantsKeyboardFocus (false);
+        setViewedComponent (&content);
+        onVisibleAreaChanged = [this] (draw::Rect)
+        {
+            updateVisibleArea (true);
+            if (auto* m = owner.model) m->listWasScrolled();
+            startTimer (50);
+        };
+    }
+    ~Rows() override
+    {
+        stopTimer();
+        rows.clear();
+        setViewedComponent (nullptr);
+    }
+
+    int getIndexOfFirstVisibleRow() const { return std::max (0, firstIndex - 1); }
+
+    Row* getComponentForRowIfOnscreen (int row) const
+    {
+        const int startIndex = getIndexOfFirstVisibleRow();
+        return (startIndex <= row && row < startIndex + (int) rows.size())
+                   ? rows[(size_t) (row % std::max (1, (int) rows.size()))].get()
+                   : nullptr;
+    }
+
+    int getRowNumberOfComponent (const View* rowView) const
+    {
+        const auto iter = std::find_if (rows.begin(), rows.end(), [=] (auto& p) { return p.get() == rowView; });
+        if (iter == rows.end()) return -1;
+        const int index = (int) std::distance (rows.begin(), iter);
+        const int mod = std::max (1, (int) rows.size());
+        const int startIndex = getIndexOfFirstVisibleRow();
+        return index + mod * ((startIndex / mod) + (index < (startIndex % mod) ? 1 : 0));
+    }
+
+    void updateVisibleArea (bool makeSureItUpdatesContent)
+    {
+        hasUpdated = false;
+        const auto b = content.bounds();
+        float newY = b.y;
+        const int newW = std::max (owner.minimumRowWidth, getMaximumVisibleWidth());
+        const int newH = owner.totalItems * owner.getRowHeight();
+        if (newY + (float) newH < (float) getMaximumVisibleHeight() && newH > getMaximumVisibleHeight())
+            newY = (float) (getMaximumVisibleHeight() - newH);
+        content.setBounds ({ b.x, newY, (float) newW, (float) newH });
+        if (makeSureItUpdatesContent && ! hasUpdated) updateContents();
+    }
+
+    void updateContents()
+    {
+        hasUpdated = true;
+        const int rowH = owner.getRowHeight();
+        if (rowH > 0)
+        {
+            const int y = getViewPositionY();
+            const int w = content.getWidth();
+            const auto numNeeded = (size_t) (4 + getMaximumVisibleHeight() / rowH);
+            rows.resize (std::min (numNeeded, rows.size()));
+            while (numNeeded > rows.size())
+            {
+                rows.emplace_back (std::make_unique<Row> (owner));
+                rows.back()->setVisible (true);
+                content.add (*rows.back());
+            }
+            firstIndex = y / rowH;
+            firstWholeIndex = (y + rowH - 1) / rowH;
+            lastWholeIndex = (y + getMaximumVisibleHeight() - 1) / rowH;
+            const int startIndex = getIndexOfFirstVisibleRow();
+            const int lastIndex = startIndex + (int) rows.size();
+            for (int row = startIndex; row < lastIndex; ++row)
+                if (auto* rowComp = getComponentForRowIfOnscreen (row))
+                {
+                    rowComp->setBounds (0, row * rowH, w, rowH);
+                    rowComp->update (row, owner.isRowSelected (row));
+                }
+        }
+    }
+
+    void selectRow (int row, int rowH, bool dontScroll, int lastSelectedRow, int totalRows, bool isMouseClick)
+    {
+        hasUpdated = false;
+        if (row < firstWholeIndex && ! dontScroll)
+            setViewPosition (getViewPositionX(), row * rowH);
+        else if (row >= lastWholeIndex && ! dontScroll)
+        {
+            const int rowsOnScreen = lastWholeIndex - firstWholeIndex;
+            if (row >= lastSelectedRow + rowsOnScreen && rowsOnScreen < totalRows - 1 && ! isMouseClick)
+                setViewPosition (getViewPositionX(), std::clamp (row, 0, std::max (0, totalRows - rowsOnScreen)) * rowH);
+            else
+                setViewPosition (getViewPositionX(), std::max (0, (row + 1) * rowH - getMaximumVisibleHeight()));
+        }
+        if (! hasUpdated) updateContents();
+    }
+
+    void scrollToEnsureRowIsOnscreen (int row, int rowH)
+    {
+        if (row < firstWholeIndex) setViewPosition (getViewPositionX(), row * rowH);
+        else if (row >= lastWholeIndex) setViewPosition (getViewPositionX(), std::max (0, (row + 1) * rowH - getMaximumVisibleHeight()));
+    }
+
+    bool keyPressed (const Key& key) override
+    {
+        const int c = key.code();
+        const bool responds = c == Key::up || c == Key::down || c == Key::left || c == Key::right
+                           || c == Key::pageUp || c == Key::pageDown || c == Key::home || c == Key::end;
+        if (responds)
+        {
+            const unsigned allowable = owner.multipleSelection ? (unsigned) Modifiers::shift : 0u;
+            if ((key.modifiers().flags & ~allowable & (unsigned) Modifiers::allKeys) == 0) return false;
+        }
+        return Viewport::keyPressed (key);
+    }
+
+    struct Unheard final : View { bool unheard() const override { return true; } };
+    Unheard content;   // JUCE's IgnoredComponent
+    bool unheard() const override { return true; }   // JUCE's ListViewport's, as its
+
+private:
+    ListBox& owner;
+    std::vector<std::unique_ptr<Row>> rows;
+    int firstIndex = 0, firstWholeIndex = 0, lastWholeIndex = 0;
+    bool hasUpdated = false;
+
+    void timerCallback() override
+    {
+        stopTimer();
+        if (auto* p = owner.peer()) p->structureSaid();
+    }
+};
+
+ListBox::ListBox (const String& name, ListBoxModel* m) : listName (name)
+{
+    describe (Role::list, {});   // the name isn't heard (JUCE's Component name): setTitle is
+    rows = std::make_unique<Rows> (*this);
+    rows->setVisible (true);
+    add (*rows);
+    setWantsKeyboardFocus (true);
+    model = m;
+}
+
+ListBox::~ListBox()
+{
+    remove (*rows);
+    rows.reset();
+}
+
+void ListBox::setModel (ListBoxModel* m)
+{
+    if (model == m) return;
+    model = m;
+    repaint();
+    updateContent();
+}
+
+draw::Colour ListBox::backgroundColour() const
+{
+    if (background) return *background;
+    return lookFor (*this) != nullptr ? lookFor (*this)->listBackground() : draw::Colour (0xffffffffu);
+}
+
+draw::Colour ListBox::outlineColour() const
+{
+    if (outline) return *outline;
+    return lookFor (*this) != nullptr ? lookFor (*this)->listOutline() : draw::Colour (0xff000000u);
+}
+
+void ListBox::paint (draw::Canvas& c)
+{
+    if (! hasDoneInitialUpdate) updateContent();
+    c.setColour (backgroundColour());
+    c.fillRect ({ 0.0f, 0.0f, (float) getWidth(), (float) getHeight() });
+}
+
+void ListBox::paintOver (draw::Canvas& c)
+{
+    if (outlineThickness <= 0) return;
+    // JUCE's drawRect: four bars inside the edge.
+    const float w = (float) getWidth(), h = (float) getHeight(), t = (float) outlineThickness;
+    c.setColour (outlineColour());
+    c.fillRect ({ 0.0f, 0.0f, w, t });
+    c.fillRect ({ 0.0f, t, t, h - t * 2.0f });
+    c.fillRect ({ w - t, t, t, h - t * 2.0f });
+    c.fillRect ({ 0.0f, h - t, w, t });
+}
+
+void ListBox::resized()
+{
+    const int t = outlineThickness;
+    rows->setBounds ({ (float) t, (float) t, (float) std::max (0, getWidth() - t * 2), (float) std::max (0, getHeight() - t * 2) });
+    rows->setSingleStepSizes (20, getRowHeight());
+    rows->updateVisibleArea (false);
+}
+
+void ListBox::visibilityChanged() { rows->updateVisibleArea (true); }
+
+Viewport& ListBox::getViewport() { return *rows; }
+
+void ListBox::updateContent()
+{
+    hasDoneInitialUpdate = true;
+    totalItems = model != nullptr ? model->getNumRows() : 0;
+    bool selectionChanged = false;
+    if (selected.size() > 0 && selected[selected.size() - 1] >= totalItems)
+    {
+        selected.removeRange (totalItems, std::numeric_limits<int>::max());
+        lastRowSelected = getSelectedRow (0);
+        selectionChanged = true;
+    }
+    rows->updateVisibleArea (isVisible());
+    rows->resized();
+    if (selectionChanged)
+    {
+        if (model != nullptr) model->selectedRowsChanged (lastRowSelected);
+        if (auto* p = peer()) p->rowsChosenSaid();
+    }
+}
+
+void ListBox::selectRow (int row, bool dontScroll, bool deselectOthersFirst)
+{
+    selectRowInternal (row, dontScroll, deselectOthersFirst, false);
+}
+
+void ListBox::selectRowInternal (int row, bool dontScroll, bool deselectOthersFirst, bool isMouseClick)
+{
+    if (! multipleSelection) deselectOthersFirst = true;
+    if (! isRowSelected (row) || (deselectOthersFirst && getNumSelectedRows() > 1))
+    {
+        if (row >= 0 && row < totalItems)
+        {
+            if (deselectOthersFirst) selected.clear();
+            selected.addRange (row, row + 1);
+            if (getHeight() == 0 || getWidth() == 0) dontScroll = true;
+            rows->selectRow (row, getRowHeight(), dontScroll, lastRowSelected, totalItems, isMouseClick);
+            lastRowSelected = row;
+            model->selectedRowsChanged (row);
+            if (auto* p = peer()) p->rowsChosenSaid();
+        }
+        else if (deselectOthersFirst)
+            deselectAllRows();
+    }
+}
+
+void ListBox::deselectRow (int row)
+{
+    if (! selected.contains (row)) return;
+    selected.removeRange (row, row + 1);
+    if (row == lastRowSelected) lastRowSelected = getSelectedRow (0);
+    rows->updateContents();
+    model->selectedRowsChanged (lastRowSelected);
+    if (auto* p = peer()) p->rowsChosenSaid();
+}
+
+void ListBox::setSelectedRows (const RowSet& set, bool tellModel)
+{
+    selected = set;
+    selected.removeRange (totalItems, std::numeric_limits<int>::max());
+    if (! isRowSelected (lastRowSelected)) lastRowSelected = getSelectedRow (0);
+    rows->updateContents();
+    if (model != nullptr && tellModel) model->selectedRowsChanged (lastRowSelected);
+    if (auto* p = peer()) p->rowsChosenSaid();
+}
+
+void ListBox::selectRangeOfRows (int firstRow, int lastRow, bool dontScroll)
+{
+    if (multipleSelection && firstRow != lastRow)
+    {
+        const int numRows = totalItems - 1;
+        firstRow = std::clamp (firstRow, 0, std::max (0, numRows));
+        lastRow = std::clamp (lastRow, 0, std::max (0, numRows));
+        selected.addRange (std::min (firstRow, lastRow), std::max (firstRow, lastRow) + 1);
+        selected.removeRange (lastRow, lastRow + 1);
+    }
+    selectRowInternal (lastRow, dontScroll, false, true);
+}
+
+void ListBox::flipRowSelection (int row)
+{
+    if (isRowSelected (row)) deselectRow (row);
+    else selectRowInternal (row, false, false, true);
+}
+
+void ListBox::deselectAllRows()
+{
+    if (selected.isEmpty()) return;
+    selected.clear();
+    lastRowSelected = -1;
+    rows->updateContents();
+    if (model != nullptr) model->selectedRowsChanged (lastRowSelected);
+    if (auto* p = peer()) p->rowsChosenSaid();
+}
+
+void ListBox::selectRowsBasedOnModifierKeys (int row, Modifiers mods, bool isMouseUpEvent)
+{
+    if (multipleSelection && (mods.isCommandDown() || alwaysFlipSelection))
+        flipRowSelection (row);
+    else if (multipleSelection && mods.isShiftDown() && lastRowSelected >= 0)
+        selectRangeOfRows (lastRowSelected, row);
+    else if (! mods.isPopupMenu() || ! isRowSelected (row))
+        selectRowInternal (row, false, ! (multipleSelection && ! isMouseUpEvent && isRowSelected (row)), true);
+}
+
+int ListBox::getSelectedRow (int index) const
+{
+    return index >= 0 && index < selected.size() ? selected[index] : -1;
+}
+
+int ListBox::getRowContainingPosition (int x, int y) const
+{
+    if (x >= 0 && x < getWidth())
+    {
+        const int row = (rows->getViewPositionY() + y - (int) rows->bounds().y) / rowHeight;
+        if (row >= 0 && row < totalItems) return row;
+    }
+    return -1;
+}
+
+int ListBox::getInsertionIndexForPosition (int x, int y) const
+{
+    if (x >= 0 && x < getWidth())
+        return std::clamp ((rows->getViewPositionY() + y + rowHeight / 2 - (int) rows->bounds().y) / rowHeight, 0, totalItems);
+    return -1;
+}
+
+draw::Rect ListBox::getRowPosition (int rowNumber, bool relativeToComponentTopLeft) const
+{
+    int y = (int) rows->bounds().y + rowHeight * rowNumber;
+    if (relativeToComponentTopLeft) y -= rows->getViewPositionY();
+    return { rows->bounds().x, (float) y, (float) rows->content.getWidth(), (float) rowHeight };
+}
+
+void ListBox::setVerticalPosition (double proportion)
+{
+    const int offscreen = rows->content.getHeight() - rows->getHeight();
+    rows->setViewPosition (rows->getViewPositionX(), std::max (0, (int) std::nearbyint (proportion * offscreen)));
+}
+
+double ListBox::getVerticalPosition() const
+{
+    const int offscreen = rows->content.getHeight() - rows->getHeight();
+    return offscreen > 0 ? rows->getViewPositionY() / (double) offscreen : 0;
+}
+
+int ListBox::getVisibleRowWidth() const { return rows->getViewWidth(); }
+int ListBox::getVisibleContentWidth() const { return rows->getMaximumVisibleWidth(); }
+void ListBox::scrollToEnsureRowIsOnscreen (int row) { rows->scrollToEnsureRowIsOnscreen (row, getRowHeight()); }
+ScrollBar& ListBox::getVerticalScrollBar() { return rows->getVerticalScrollBar(); }
+ScrollBar& ListBox::getHorizontalScrollBar() { return rows->getHorizontalScrollBar(); }
+
+bool ListBox::keyPressed (const Key& key)
+{
+    const int numVisibleRows = rows->getHeight() / getRowHeight();
+    const bool multiple = multipleSelection && lastRowSelected >= 0 && key.modifiers().isShiftDown();
+    const int c = key.code();
+    if (c == Key::up)
+    {
+        if (multiple) selectRangeOfRows (lastRowSelected, lastRowSelected - 1);
+        else selectRow (std::max (0, lastRowSelected - 1));
+    }
+    else if (c == Key::down)
+    {
+        if (multiple) selectRangeOfRows (lastRowSelected, lastRowSelected + 1);
+        else selectRow (std::min (totalItems - 1, std::max (0, lastRowSelected + 1)));
+    }
+    else if (c == Key::pageUp)
+    {
+        if (multiple) selectRangeOfRows (lastRowSelected, lastRowSelected - numVisibleRows);
+        else selectRow (std::max (0, std::max (0, lastRowSelected) - numVisibleRows));
+    }
+    else if (c == Key::pageDown)
+    {
+        if (multiple) selectRangeOfRows (lastRowSelected, lastRowSelected + numVisibleRows);
+        else selectRow (std::min (totalItems - 1, std::max (0, lastRowSelected) + numVisibleRows));
+    }
+    else if (c == Key::home)
+    {
+        if (multiple) selectRangeOfRows (lastRowSelected, 0);
+        else selectRow (0);
+    }
+    else if (c == Key::end)
+    {
+        if (multiple) selectRangeOfRows (lastRowSelected, totalItems - 1);
+        else selectRow (totalItems - 1);
+    }
+    else if (c == Key::enter && isRowSelected (lastRowSelected))
+    {
+        if (model != nullptr) model->returnKeyPressed (lastRowSelected);
+    }
+    else if ((c == Key::deleteForward || c == Key::backspace) && isRowSelected (lastRowSelected))
+    {
+        if (model != nullptr) model->deleteKeyPressed (lastRowSelected);
+    }
+    // Command-A alone, as JUCE's KeyPress ('a', commandModifier): Ctrl-A on Windows and Linux,
+    // where Command is Ctrl (asking for Command and no Ctrl there missed it).
+    else if (multipleSelection && (c == 'A' || c == 'a') && (key.modifiers().flags & Modifiers::allKeys) == Modifiers::command)
+    {
+        selectRangeOfRows (0, std::numeric_limits<int>::max());
+    }
+    else
+        return false;
+    return true;
+}
+
+void ListBox::mouseWheel (const Mouse& m, const Wheel& w)
+{
+    bool used = false;
+    if (w.deltaX != 0.0f && getHorizontalScrollBar().isVisible()) { used = true; getHorizontalScrollBar().mouseWheel (m, w); }
+    if (w.deltaY != 0.0f && getVerticalScrollBar().isVisible()) { used = true; getVerticalScrollBar().mouseWheel (m, w); }
+    if (! used) passWheelOn();
+}
+
+void ListBox::mouseUp (const Mouse& m)
+{
+    if (! m.movedSinceDown && model != nullptr) model->backgroundClicked (m);
+}
+
+void ListBox::setRowHeight (int h)
+{
+    rowHeight = std::max (1, h);
+    rows->setSingleStepSizes (20, rowHeight);
+    updateContent();
+}
+
+int ListBox::getNumRowsOnScreen() const { return rows->getMaximumVisibleHeight() / rowHeight; }
+
+void ListBox::setMinimumContentWidth (int w)
+{
+    minimumRowWidth = w;
+    updateContent();
+}
+
+void ListBox::setOutlineThickness (int t)
+{
+    outlineThickness = t;
+    resized();
+}
+
+void ListBox::repaintRow (int row) { repaint (getRowPosition (row, true)); }
+
+int ListBox::listRowCount() const { return model != nullptr ? model->getNumRows() : 0; }
+View* ListBox::listRowView (int row) const { return rows->getComponentForRowIfOnscreen (row); }
+int ListBox::listRowOf (const View& v) const { return rows->getRowNumberOfComponent (&v); }
+
+void ListBox::startDragAndDrop (const View& from, const Mouse& e, const RowSet& rowsToDrag, const String& description)
+{
+    // JUCE's createSnapshotOfRows: the rows dragged that are on screen.
+    std::vector<const View*> pictured;
+    const int firstRow = getRowContainingPosition (0, (int) rows->bounds().y);
+    for (int i = getNumRowsOnScreen() + 2; --i >= 0;)
+        if (rowsToDrag.contains (firstRow + i))
+            if (auto* r = rows->getComponentForRowIfOnscreen (firstRow + i)) pictured.push_back (r);
+    // The pointer, in the list's place (from the row's, up through what holds it).
+    draw::Point at = e.position;
+    for (const View* v = &from; v != nullptr && v != this; v = v->parent())
+    {
+        at.x += v->bounds().x;
+        at.y += v->bounds().y;
+    }
+    if (auto* p = peer()) p->startDrag (description, pictured, at);
+}
+
+} // namespace kf::ui

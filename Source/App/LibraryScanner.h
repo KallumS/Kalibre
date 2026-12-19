@@ -13,7 +13,12 @@
 
 #pragma once
 
+#include "Messages.h"
+#include "Threads.h"
+#include "Locks.h"
 #include "Library.h"
+#include "AudioFormats.h"
+#include "Files.h"
 
 #include <juce_audio_formats/juce_audio_formats.h>
 #include <juce_events/juce_events.h>
@@ -25,12 +30,12 @@ namespace kal
 
 // The tempo an audio file was made at: written in its name ("Drums 96bpm")
 // or carried in it (a WAV's ACID chunk, unless it's a one-shot). 0 when unknown.
-double audioFileTempo (const juce::String& fileName, const juce::StringPairArray& metadata);
+double audioFileTempo (const kf::String& fileName, const juce::StringPairArray& metadata);
 
-class LibraryScanner : private juce::Thread, private juce::AsyncUpdater
+class LibraryScanner : private kf::Thread, private kf::AsyncUpdater
 {
 public:
-    explicit LibraryScanner (juce::File indexFile, juce::int64 openLaterOver = bigIndex);
+    explicit LibraryScanner (kf::File indexFile, juce::int64 openLaterOver = bigIndex);
     ~LibraryScanner() override;
 
     // Message thread. The index as found so far.
@@ -48,24 +53,24 @@ public:
     // stopped), so a scan cut short (Kalibre quit mid-way) carries on where it
     // was next time; each save of half a million sounds takes a few seconds.
     int saveEvery = 50000;
-    static bool saveIndex (const library::Index&, const juce::File&);
+    static bool saveIndex (const library::Index&, const kf::File&);
     std::function<void()> afterEach;   // tests: called on the scan's thread after each sound read
     std::function<void()> onChange;
 
     // "*.wav;*.flac;...;*.mid;*.midi": every file this Mac's Kalibre can read.
-    static juce::String wildcard();
+    static kf::String wildcard();
     // What the browser shows about one file; false if it can't be read.
-    static bool analyse (const juce::File&, library::Item&, juce::AudioFormatManager&);
-    static void listen (juce::AudioFormatReader&, library::Item&);
-    static bool topUp (const juce::File&, library::Item&, juce::AudioFormatManager&);
+    static bool analyse (const kf::File&, library::Item&);
+    static void listen (kf::audio::Reader&, library::Item&);
+    static bool topUp (const kf::File&, library::Item&);
 
     // Tests: wait for the scan to finish, handing its results over.
     bool waitUntilDone (int milliseconds);
 
 private:
-    juce::File indexFile;
+    kf::File indexFile;
     library::Index live;                 // message thread
-    juce::CriticalSection lock;
+    kf::CriticalSection lock;
     library::Index shared;               // the thread's latest, handed over
     bool fresh = false;
     std::vector<std::string> folders;    // set before the thread starts, or while it opens the index (under `lock`)

@@ -12,26 +12,31 @@
 
 #pragma once
 
+#include "AudioBuffer.h"
+#include "Messages.h"
 #include "Controller.h"
 #include "Theme.h"
+#include "Uikf.h"
 
 namespace kal
 {
 
-class SampleEditor : public juce::Component, private juce::ChangeListener
+// Kalibre's own view (kf::ui, 0197, layer 2); its buttons JUCE's until layer 4.
+class SampleEditor : public kf::ui::View, private kf::ChangeListener
 {
 public:
     explicit SampleEditor (Controller&);
     ~SampleEditor() override;
 
-    void paint (juce::Graphics&) override;
+    void paint (kf::draw::Canvas&) override;
     void resized() override;
-    void mouseDown (const juce::MouseEvent&) override;
-    void mouseDrag (const juce::MouseEvent&) override;
-    void mouseUp (const juce::MouseEvent&) override;
+    void mouseDown (const kf::ui::Mouse&) override;
+    void mouseDrag (const kf::ui::Mouse&) override;
+    void mouseUp (const kf::ui::Mouse&) override;
 
     bool spectral = false;
     void load();   // read the chosen clip's file again
+    std::pair<int, int> chosen() const { return { selStart, selEnd }; }   // the range dragged across, in samples (-1: none; tests)
 
 private:
     Controller& c;
@@ -52,23 +57,24 @@ private:
     Id loadedClip = 0;
     std::string loadedFile;
     double loadedSensitivity = -1;   // the hits marked were found at this (0130)
-    juce::AudioBuffer<float> audio;
+    kf::audio::Buffer<float> audio;
     double rate = 48000;
     std::vector<float> peaks;      // two a pixel column, at the last width
     int peaksWidth = 0;
     std::vector<int> hits;         // samples
-    juce::Image spectrogram;
+    kf::draw::PictureRef spectrogram;
     int selStart = -1, selEnd = -1, dragFrom = -1;
 
-    juce::Rectangle<int> waveArea() const;
+    kf::draw::IntRect waveArea() const;
     int sampleAt (float x) const;
     float xOf (int sample) const;
     void makePeaks();
     void makeSpectrogram();
     // The chosen range, or the part the clip plays.
     std::pair<int, int> range() const;
-    void run (const juce::String& label, std::function<void (juce::AudioBuffer<float>&, int, int)>);
-    void changeListenerCallback (juce::ChangeBroadcaster*) override;
+    void run (const kf::String& label, std::function<void (kf::audio::Buffer<float>&, int, int)>);
+    void changeListenerCallback (kf::ChangeBroadcaster*) override;
+    uikf::Children jucePart { *this };
 };
 
 } // namespace kal

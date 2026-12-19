@@ -16,9 +16,11 @@
 
 #pragma once
 
+#include "Messages.h"
 #include "BattlePass.h"
 #include "Controller.h"
 #include "Theme.h"
+#include "Uikf.h"
 
 namespace kal
 {
@@ -28,8 +30,8 @@ struct BarButton : public theme::HouseButton
 {
     using theme::HouseButton::HouseButton;
     std::function<void()> onRightClick;
-    void mouseDown (const juce::MouseEvent& e) override { if (e.mods.isPopupMenu()) { if (onRightClick) onRightClick(); return; } HouseButton::mouseDown (e); }
-    void mouseUp (const juce::MouseEvent& e) override { if (! e.mods.isPopupMenu()) HouseButton::mouseUp (e); }
+    void mouseDown (const kf::ui::Mouse& e) override { if (e.mods.isPopupMenu()) { if (onRightClick) onRightClick(); return; } HouseButton::mouseDown (e); }
+    void mouseUp (const kf::ui::Mouse& e) override { if (! e.mods.isPopupMenu()) HouseButton::mouseUp (e); }
 };
 
 /*
@@ -39,23 +41,24 @@ struct BarButton : public theme::HouseButton
     in, and the message line). Right-click it for the same menu as the top
     bar's: Loop, Punch, Click and Count-in can be hidden.
 */
-class TransportBar : public juce::Component, private juce::ChangeListener, private juce::Timer
+// Kalibre's own view (kf::ui, 0197, layer 2); its buttons JUCE's until layer 4.
+class TransportBar : public kf::ui::View, private kf::ChangeListener, private kf::Timer
 {
 public:
     explicit TransportBar (Controller&);
     ~TransportBar() override;
-    void paint (juce::Graphics&) override;
+    void paint (kf::draw::Canvas&) override;
     void resized() override;
-    void mouseDown (const juce::MouseEvent&) override;
+    void mouseDown (const kf::ui::Mouse&) override;
     int preferredHeight() const { return theme::px (44); }
     std::function<void()> onMenu;   // the bar's right-click menu (the top bar's)
     void update();
 
-    BarButton start { juce::String::fromUTF8 ("\xe2\x8f\xae"), "Go to the start. (" + juce::String (ui::words().returnKey) + ")" };
-    BarButton end { juce::String::fromUTF8 ("\xe2\x8f\xad"), "Go to the end: where the last clip on the timeline ends. (End)" };
-    BarButton stopButton { juce::String::fromUTF8 ("\xe2\x96\xa0"), "Stop, and go back to the start of the song." };
-    BarButton playButton { juce::String::fromUTF8 ("\xe2\x96\xb6"), "Play from the cursor; lit while it plays. Click again to stop where playing began. (Space)" };
-    BarButton recordButton { juce::String::fromUTF8 ("\xe2\x97\x8f"), "Record onto the armed tracks, or the chosen one. (R)" };
+    BarButton start { kf::String::fromUTF8 ("\xe2\x8f\xae"), "Go to the start. (" + kf::String (ui::words().returnKey) + ")" };
+    BarButton end { kf::String::fromUTF8 ("\xe2\x8f\xad"), "Go to the end: where the last clip on the timeline ends. (End)" };
+    BarButton stopButton { kf::String::fromUTF8 ("\xe2\x96\xa0"), "Stop, and go back to the start of the song." };
+    BarButton playButton { kf::String::fromUTF8 ("\xe2\x96\xb6"), "Play from the cursor; lit while it plays. Click again to stop where playing began. (Space)" };
+    BarButton recordButton { kf::String::fromUTF8 ("\xe2\x97\x8f"), "Record onto the armed tracks, or the chosen one. (R)" };
     BarButton loop { "Loop", "Repeat the loop range while playing. (L)", true };
     BarButton punch { "Punch", "Record only inside the punch range.", true };
     BarButton click { "Click", "The metronome, while playing.", true };
@@ -63,32 +66,35 @@ public:
 
 private:
     Controller& c;
-    void changeListenerCallback (juce::ChangeBroadcaster*) override { update(); }
+    void changeListenerCallback (kf::ChangeBroadcaster*) override { update(); }
     void timerCallback() override { update(); }
+    uikf::Children jucePart { *this };
 };
 
-class TopBar : public juce::Component, private juce::ChangeListener, private juce::Timer
+// Kalibre's own view (kf::ui, 0197, layer 2), its readouts too; its buttons JUCE's until layer 4.
+class TopBar : public kf::ui::View, private kf::ChangeListener, private kf::Timer
 {
 public:
     explicit TopBar (Controller&);
     ~TopBar() override;
 
-    void paint (juce::Graphics&) override;
+    void paint (kf::draw::Canvas&) override;
     void resized() override;
     int preferredHeight() const;
-    void mouseDown (const juce::MouseEvent&) override;
+    void mouseDown (const kf::ui::Mouse&) override;
+    std::function<void()> onLayout;   // its height may have changed: the window lays out again
     // The message line drawn now, not when the message thread is next free:
     // while it's busy writing an export (the UAT).
     void showNow();
 
     // What can be hidden, by the names the right-click menu uses.
-    static const juce::StringArray& hideable();
-    static bool inTransport (const juce::String& name);   // Loop, Punch, Click, Count-in: in the TransportBar (0095)
+    static const std::vector<kf::String>& hideable();
+    static bool inTransport (const kf::String& name);   // Loop, Punch, Click, Count-in: in the TransportBar (0095)
     void showMenu();
-    juce::String shownLine() const { return line; }    // what the message line says (tests)
+    kf::String shownLine() const { return line; }    // what the message line says (tests)
     // The timer clicked seven times in a row: the secret (DAW Battle Pass, 0111).
     std::function<void()> onSecret;
-    juce::Component& timerReadout() { return timer; }   // tests
+    kf::ui::View& timerReadout() { return timer; }   // tests
 
     enum class TimeFormat { BarsBeats, Minutes, Samples, Timecode };
     TimeFormat timeFormat = TimeFormat::BarsBeats;
@@ -110,27 +116,29 @@ public:
     // Whether the tempo's label fits its box (the UAT, 0133).
     bool tempoLabelFits() const
     {
-        return juce::GlyphArrangement::getStringWidth (theme::font (theme::smallPoints), tempo.label) <= (float) (tempo.getWidth() - 16);
+        return kf::draw::textWidth (tempo.label, theme::drawFont (theme::smallPoints)) <= (float) (tempo.getWidth() - 16);
     }
 private:
     void songVersionMenu (int index);
 
-    struct Readout : public juce::Component, public juce::SettableTooltipClient
+    struct Readout : public kf::ui::View
     {
-        juce::String label, value;
-        std::function<void (const juce::MouseEvent&)> onDown, onDrag, onDouble;
-        std::function<void (const juce::MouseWheelDetails&)> onWheel;
+        kf::String label, value;
+        std::function<void (const uikf::Event&)> onDown, onDrag, onDouble;
+        std::function<void (const kf::ui::Wheel&)> onWheel;
         std::function<void()> onRightClick;
-        bool big = false;
-        void paint (juce::Graphics&) override;
-        void mouseDown (const juce::MouseEvent& e) override
+        bool big = false, over = false;   // over: the pointer is (its edge drawn)
+        void paint (kf::draw::Canvas&) override;
+        void mouseEnter (const kf::ui::Mouse&) override { over = true; repaint(); }
+        void mouseExit (const kf::ui::Mouse&) override { over = false; repaint(); }
+        void mouseDown (const kf::ui::Mouse& m) override
         {
-            if (e.mods.isPopupMenu() && onRightClick) { onRightClick(); return; }
-            if (onDown) onDown (e);
+            if (m.isPopupMenu() && onRightClick) { onRightClick(); return; }
+            if (onDown) onDown (uikf::Event (m));
         }
-        void mouseDrag (const juce::MouseEvent& e) override { if (onDrag) onDrag (e); }
-        void mouseDoubleClick (const juce::MouseEvent& e) override { if (onDouble) onDouble (e); }
-        void mouseWheelMove (const juce::MouseEvent&, const juce::MouseWheelDetails& w) override { if (onWheel) onWheel (w); }
+        void mouseDrag (const kf::ui::Mouse& m) override { if (onDrag) onDrag (uikf::Event (m)); }
+        void mouseDoubleClick (const kf::ui::Mouse& m) override { if (onDouble) onDouble (uikf::Event (m)); }
+        void mouseWheel (const kf::ui::Mouse&, const kf::ui::Wheel& w) override { if (onWheel) onWheel (w); }
     };
     Readout position, tempo, signature, grid, scale, chord, timer, cpu, load;
     SecretClicks secret;
@@ -139,7 +147,7 @@ private:
     theme::HouseButton undoMessage { "Undo", "Undo what the message describes." };
     // What the message offers to do (Load Again, 0192), when it offers something.
     theme::HouseButton actMessage { "Load Again", "Start the stopped plug-in again, with its settings as last kept." };
-    juce::String line;          // what the message line shows now
+    kf::String line;          // what the message line shows now
     bool lineIsMessage = false;
 
     // The CPU reading: the highest of the last few seconds, changed only that often.
@@ -147,9 +155,9 @@ private:
     juce::uint32 cpuSince = 0;
 
     double dragStartBpm = 120;
-    juce::String lastChord;
+    kf::String lastChord;
 
-    void changeListenerCallback (juce::ChangeBroadcaster*) override;
+    void changeListenerCallback (kf::ChangeBroadcaster*) override;
     void timerCallback() override;
     void update();
     void editTempo();
@@ -161,8 +169,10 @@ public:
 private:
     void chooseGrid();
     std::vector<int> heldPitches() const;
-    juce::Component* itemNamed (const juce::String&);
+    struct Item { kf::ui::View* view = nullptr; theme::HouseButton* button = nullptr; };
+    Item itemNamed (const kf::String&);
     int lineHeight() const;
+    uikf::Children jucePart { *this };
 };
 
 } // namespace kal

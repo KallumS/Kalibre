@@ -1,8 +1,18 @@
+#include "Locks.h"
+#include "Gain.h"
+#include "AudioBuffer.h"
+#include "Maths.h"
 #include "SplitProcessor.h"
+#include "PluginWindow.h"
+#include "Messages.h"
+#include "Base64.h"
+#include "OwnTypes.h"
+#include "XmlElement.h"
 
 #include "Editors.h"
 #include "PluginManager.h"
 #include "Theme.h"
+#include "Uikf.h"
 
 namespace kal
 {
@@ -10,35 +20,10 @@ using namespace juce;
 
 std::function<void (std::function<void (const PluginRef&)>)> SplitProcessor::choosePlugin;
 
-namespace
-{
-// A part's plug-in in a window of its own: "Multiband  Low: Pro-C 2".
-class PartWindow : public DocumentWindow
-{
-public:
-    PartWindow (const String& title, AudioProcessorEditor* editor, std::function<void()> closed)
-        : DocumentWindow (title, theme::ground, DocumentWindow::closeButton), onClosed (std::move (closed))
-    {
-        setUsingNativeTitleBar (true);
-        setContentNonOwned (editor, true);
-        content.reset (editor);
-        setResizable (editor->isResizable(), false);
-        if (auto* k = editor->getConstrainer()) setConstrainer (k);
-    }
-    ~PartWindow() override { empty(); }
-    void empty() { editors::empty (*this, content); }   // the plug-in told first, in its window (0056, 0186)
-    void closeButtonPressed() override { MessageManager::callAsync ([f = onClosed] { if (f) f(); }); }
-    std::function<void()> onClosed;
+// A part's plug-in in a window of its own: "Multiband  Low: Pro-C 2" (a PluginWindow, 0197 layer 7).
 
-private:
-    editors::Owned content;
-};
-} // namespace
-
-SplitProcessor::SplitProcessor (PluginManager& pm, const String& name, const String& id)
-    : AudioPluginInstance (BusesProperties().withInput ("Input", AudioChannelSet::stereo(), true)
-                                            .withOutput ("Output", AudioChannelSet::stereo(), true)),
-      plugins (pm), deviceName (name), identifier (id)
+SplitProcessor::SplitProcessor (PluginManager& pm, const kf::String& name, const kf::String& id)
+    : plugins (pm), deviceName (name), identifier (id)
 {
 }
 
@@ -51,30 +36,29 @@ SplitProcessor::~SplitProcessor()
             if (s.plugin) editors::close (s.plugin->getActiveEditor());
 }
 
-void SplitProcessor::addPartParameters (int index, const String& id, const String& name)
+void SplitProcessor::addPartParameters (int index, const kf::String& id, const kf::String& name)
 {
     auto& p = partsArray[(size_t) index];
-    auto on = std::make_unique<AudioParameterBool> (ParameterID { id + "on", 1 }, name + " On", true);
-    auto solo = std::make_unique<AudioParameterBool> (ParameterID { id + "solo", 1 }, name + " Solo", false);
-    auto gain = std::make_unique<AudioParameterFloat> (ParameterID { id + "gain", 1 }, name + " Volume", NormalisableRange<float> (-60.0f, 12.0f, 0.1f, 2.5f), 0.0f,
-                                                       AudioParameterFloatAttributes().withLabel ("dB"));
+    kf::audio::ParameterAttributes db;
+    db.label = "dB";
+    auto on = std::make_unique<kf::audio::ParameterBool> (own (id + "on"), 1, own (name + " On"), true);
+    auto solo = std::make_unique<kf::audio::ParameterBool> (own (id + "solo"), 1, own (name + " Solo"), false);
+    auto gain = std::make_unique<kf::audio::ParameterFloat> (own (id + "gain"), 1, own (name + " Volume"), kf::audio::Range<float> (-60.0f, 12.0f, 0.1f, 2.5f), 0.0f, db);
     p.on = on.get();
     p.solo = solo.get();
     p.gainDb = gain.get();
-    addHostedParameter (std::move (on));
-    addHostedParameter (std::move (solo));
-    addHostedParameter (std::move (gain));
+    addParameter (std::move (on));
+    addParameter (std::move (solo));
+    addParameter (std::move (gain));
 }
 
-void SplitProcessor::fillInPluginDescription (PluginDescription& d) const
+kf::audio::Processor::Description SplitProcessor::describe() const
 {
-    d.name = deviceName;
-    d.pluginFormatName = "Kalibre";
-    d.manufacturerName = "Kalibre";
-    d.fileOrIdentifier = identifier;
+    Description d;
+    d.manufacturer = "Kalibre";
+    d.identifier = own (identifier);
     d.category = "Effect";
-    d.numInputChannels = 2;
-    d.numOutputChannels = 2;
+    return d;
 }
 
 void SplitProcessor::changed() { if (onChanged) onChanged(); }
@@ -95,13 +79,13 @@ void SplitProcessor::updateLatency()
         p.latency = 0;
         for (auto& s : p.slots) if (s.plugin) p.latency += s.plugin->getLatencySamples();
     }
-    for (int i : partsInUse()) most = jmax (most, partsArray[(size_t) i].latency);
+    for (int i : partsInUse()) most = kf::largest (most, partsArray[(size_t) i].latency);
     const int total = splitLatency() + most;
     {
-        const ScopedLock sl (lock);
+        const kf::ScopedLock sl (lock);
         for (auto& p : partsArray)
         {
-            p.held.setSize (2, jmax (1, most + block + 1));
+            p.held.setSize (2, kf::largest (1, most + block + 1));
             p.held.clear();
             p.heldAt = 0;
         }
@@ -112,7 +96,7 @@ void SplitProcessor::updateLatency()
     if (total != getLatencySamples()) setLatencySamples (total);
 }
 
-bool SplitProcessor::loadPlugin (int p, int i, const PluginRef& ref, String& error)
+bool SplitProcessor::loadPlugin (int p, int i, const PluginRef& ref, kf::String& error)
 {
     if (p < 0 || p >= maxParts || i < 0 || i >= perPart) return false;
     auto instance = plugins.create (ref, rate, block, error);
@@ -121,7 +105,7 @@ bool SplitProcessor::loadPlugin (int p, int i, const PluginRef& ref, String& err
     instance->prepareToPlay (rate, block);
     closeWindow (p, i);
     {
-        const ScopedLock sl (lock);
+        const kf::ScopedLock sl (lock);
         auto& s = partsArray[(size_t) p].slots[(size_t) i];
         if (s.plugin) editors::close (s.plugin->getActiveEditor());
         s.ref = ref;
@@ -136,9 +120,9 @@ void SplitProcessor::clearSlot (int p, int i)
 {
     if (p < 0 || p >= maxParts || i < 0 || i >= perPart) return;
     closeWindow (p, i);
-    std::unique_ptr<AudioPluginInstance> gone;
+    std::unique_ptr<DeviceInstance> gone;
     {
-        const ScopedLock sl (lock);
+        const kf::ScopedLock sl (lock);
         auto& slots = partsArray[(size_t) p].slots;
         if (slots[(size_t) i].plugin) editors::close (slots[(size_t) i].plugin->getActiveEditor());
         gone = std::move (slots[(size_t) i].plugin);
@@ -162,7 +146,7 @@ void SplitProcessor::showWindow (int p, int i)
     if (! w)
     {
         std::weak_ptr<bool> token = alive;
-        auto made = std::make_unique<PartWindow> (deviceName + "  " + partName (p) + ": " + String (partsArray[(size_t) p].slots[(size_t) i].ref.name),
+        auto made = std::make_unique<PluginWindow> (toJuce (deviceName + "  " + partName (p) + ": " + kf::String (partsArray[(size_t) p].slots[(size_t) i].ref.name)),
                                                   editors::open (*plug), [this, token, p, i] { if (! token.expired()) closeWindow (p, i); });
         if (auto* top = TopLevelWindow::getActiveTopLevelWindow())
             made->setTopLeftPosition (top->getScreenBounds().getCentre() + Point<int> (40 * (p * perPart + i) - made->getWidth() / 2, 30 * p - made->getHeight() / 2));
@@ -180,8 +164,8 @@ void SplitProcessor::closeWindow (int p, int i)
     auto& w = windows[(size_t) (p * perPart + i)];
     if (! w) return;
     // Its plug-in's window goes now; the window itself a little later (0115).
-    if (auto* pw = dynamic_cast<PartWindow*> (w.get())) { pw->onClosed = nullptr; pw->empty(); pw->setVisible (false); }
-    editors::retire (std::move (w));
+    if (auto* pw = w.get()) { pw->onClosed = nullptr; pw->empty(); pw->setVisible (false); }
+    editors::retireOwn (std::move (w));
     changed();
 }
 
@@ -196,7 +180,7 @@ void SplitProcessor::prepareToPlay (double sr, int bs)
     rate = sr;
     block = bs;
     {
-        const ScopedLock sl (lock);
+        const kf::ScopedLock sl (lock);
         prepareSplit (sr, bs);
         for (auto& p : partsArray)
         {
@@ -214,7 +198,7 @@ void SplitProcessor::releaseResources()
 
 void SplitProcessor::reset()
 {
-    const ScopedLock sl (lock);
+    const kf::ScopedLock sl (lock);
     resetSplit();
     dry.clear();
     dryAt = 0;
@@ -229,16 +213,17 @@ void SplitProcessor::reset()
 double SplitProcessor::getTailLengthSeconds() const
 {
     double tail = 0;
-    for (auto& p : partsArray) for (auto& s : p.slots) if (s.plugin) tail = jmax (tail, s.plugin->getTailLengthSeconds());
+    for (auto& p : partsArray) for (auto& s : p.slots) if (s.plugin) tail = kf::largest (tail, s.plugin->getTailLengthSeconds());
     return tail;
 }
 
-void SplitProcessor::processBlock (AudioBuffer<float>& buffer, MidiBuffer& midi)
+void SplitProcessor::processBlock (kf::audio::Buffer<float>& audio, kf::midi::Buffer& midi)
 {
+    auto& buffer = audio;
     midi.clear();
     const int n = buffer.getNumSamples();
     listen (buffer, n);
-    const ScopedTryLock tl (lock);
+    const kf::ScopedTryLock tl (lock);
     if (! tl.isLocked() || buffer.getNumChannels() < 2 || n > partsArray[0].buffer.getNumSamples()) return;   // passes through
     const auto inUse = partsInUse();
     bool anySolo = false, anything = false;
@@ -281,8 +266,8 @@ void SplitProcessor::processBlock (AudioBuffer<float>& buffer, MidiBuffer& midi)
     dryAt = (dryAt + n) % drySize;
 
     // Each part through its plug-ins (On), held back to the slowest part, at its volume; summed at 64 bits (0081).
-    const int most = jmax (0, latency - splitLatency());
-    for (int ch = 0; ch < 2; ++ch) FloatVectorOperations::clear (buffer.getWritePointer (ch), n);
+    const int most = kf::largest (0, latency - splitLatency());
+    for (int ch = 0; ch < 2; ++ch) kf::audio::vec::clear (buffer.getWritePointer (ch), n);
     for (int index : inUse)
     {
         auto& p = partsArray[(size_t) index];
@@ -291,13 +276,13 @@ void SplitProcessor::processBlock (AudioBuffer<float>& buffer, MidiBuffer& midi)
             for (auto& s : p.slots)
                 if (s.plugin)
                 {
-                    AudioBuffer<float> view (p.buffer.getArrayOfWritePointers(), 2, n);
-                    MidiBuffer none;
+                    kf::audio::Buffer<float> view (p.buffer.getArrayOfWritePointers(), 2, n);
+                    kf::midi::Buffer none;   // audio effects: none goes in (as JUCE's empty one)
                     s.plugin->processBlock (view, none);
                 }
-        const float g = (anySolo && ! p.solo->get()) ? 0.0f : Decibels::decibelsToGain (p.gainDb->get(), -60.0f);
+        const float g = (anySolo && ! p.solo->get()) ? 0.0f : kf::audio::decibelsToGain (p.gainDb->get(), -60.0f);
         const int size = p.held.getNumSamples();
-        const int hold = jlimit (0, size - 1, most - (on ? p.latency : 0));
+        const int hold = kf::limit (0, size - 1, most - (on ? p.latency : 0));
         for (int ch = 0; ch < 2; ++ch)
         {
             auto* in = p.buffer.getReadPointer (ch);
@@ -317,12 +302,11 @@ void SplitProcessor::processBlock (AudioBuffer<float>& buffer, MidiBuffer& midi)
 }
 
 //==============================================================================
-void SplitProcessor::getStateInformation (MemoryBlock& out)
+std::vector<std::uint8_t> SplitProcessor::getState() const
 {
-    XmlElement xml (deviceName.removeCharacters (" "));
+    kf::XmlElement xml (own (deviceName.removeCharacters (" ")));
     for (auto* p : getParameters())
-        if (auto* withId = dynamic_cast<AudioProcessorParameterWithID*> (p))
-            xml.setAttribute (withId->paramID, (double) p->getValue());
+        xml.setAttribute (p->getParameterID(), (double) p->getValue());
     for (int b = 0; b < maxParts; ++b)
         for (int i = 0; i < perPart; ++i)
         {
@@ -331,50 +315,49 @@ void SplitProcessor::getStateInformation (MemoryBlock& out)
             auto* e = xml.createNewChildElement ("Slot");
             e->setAttribute ("band", b);   // the part (the Multiband's name for it, kept)
             e->setAttribute ("index", i);
-            e->setAttribute ("ref", String (s.ref.description));
-            e->setAttribute ("format", String (s.ref.format));
-            e->setAttribute ("identifier", String (s.ref.identifier));
-            e->setAttribute ("name", String (s.ref.name));
+            e->setAttribute ("ref", kf::String (s.ref.description));
+            e->setAttribute ("format", kf::String (s.ref.format));
+            e->setAttribute ("identifier", kf::String (s.ref.identifier));
+            e->setAttribute ("name", kf::String (s.ref.name));
             e->setAttribute ("uid", s.ref.uid);
             if (s.plugin)
             {
-                MemoryBlock state;
-                s.plugin->getStateInformation (state);
-                e->setAttribute ("state", state.toBase64Encoding());
+                const auto state = s.plugin->getStateInformation();
+                                e->setAttribute ("state", kf::base64::blockToText (state.data(), state.size()));
             }
         }
-    copyXmlToBinary (xml, out);
+    const auto bytes = kf::xml::toBinary (xml);
+    return { bytes.begin(), bytes.end() };
 }
 
-void SplitProcessor::setStateInformation (const void* data, int size)
+void SplitProcessor::setState (const std::uint8_t* data, std::size_t size)
 {
-    auto xml = getXmlFromBinary (data, size);
-    if (! xml || ! xml->hasTagName (deviceName.removeCharacters (" "))) return;
+    auto xml = kf::xml::fromBinary (data, size);
+    if (! xml || ! xml->hasTagName (own (deviceName.removeCharacters (" ")))) return;
     for (auto* p : getParameters())
-        if (auto* withId = dynamic_cast<AudioProcessorParameterWithID*> (p))
-            if (xml->hasAttribute (withId->paramID))
-                p->setValueNotifyingHost ((float) xml->getDoubleAttribute (withId->paramID));
+        if (xml->hasAttribute (p->getParameterID()))
+            p->setValueNotifyingHost ((float) xml->getDoubleAttribute (p->getParameterID()));
     for (auto* e : xml->getChildWithTagNameIterator ("Slot"))
     {
-        const int b = jlimit (0, maxParts - 1, e->getIntAttribute ("band"));
-        const int i = jlimit (0, perPart - 1, e->getIntAttribute ("index"));
+        const int b = kf::limit (0, maxParts - 1, e->getIntAttribute ("band"));
+        const int i = kf::limit (0, perPart - 1, e->getIntAttribute ("index"));
         PluginRef r;
         r.description = e->getStringAttribute ("ref").toStdString();
         r.format = e->getStringAttribute ("format").toStdString();
         r.identifier = e->getStringAttribute ("identifier").toStdString();
         r.name = e->getStringAttribute ("name").toStdString();
         r.uid = e->getIntAttribute ("uid");
-        String error;
+        kf::String error;
         if (loadPlugin (b, i, r, error))
         {
-            MemoryBlock state;
-            state.fromBase64Encoding (e->getStringAttribute ("state"));
-            if (state.getSize() > 0) partsArray[(size_t) b].slots[(size_t) i].plugin->setStateInformation (state.getData(), (int) state.getSize());
+            std::string state;
+            kf::base64::blockFromText (e->getStringAttribute ("state"), state);
+            if (! state.empty()) partsArray[(size_t) b].slots[(size_t) i].plugin->setStateInformation (state.data(), (int) state.size());
         }
         else
         {
             // A plug-in that's missing keeps its place: the part passes it by.
-            const ScopedLock sl (lock);
+            const kf::ScopedLock sl (lock);
             partsArray[(size_t) b].slots[(size_t) i].ref = r;
         }
     }
@@ -387,38 +370,39 @@ void SplitProcessor::setStateInformation (const void* data, int size)
 namespace
 {
 // One part's column: its name and range, On, Solo, its volume, and its plug-ins.
-class PartColumn : public Component
+// Kalibre's own view (kf::ui, 0197, layer 2), its buttons and knob JUCE's inside it.
+class PartColumn : public kf::ui::View
 {
 public:
-    PartColumn (SplitProcessor& p, int index) : proc (p), b (index)
+    PartColumn (DeviceInstance& held, SplitProcessor& p, int index) : proc (p), b (index)
     {
         const auto& part = proc.part (b);
-        for (auto* x : { &on, &solo }) { x->setClickingTogglesState (true); addAndMakeVisible (x); }
-        attachments.add (new ButtonParameterAttachment (*part.on, on));
-        attachments.add (new ButtonParameterAttachment (*part.solo, solo));
-        gain.setSliderStyle (Slider::RotaryHorizontalVerticalDrag);
-        gain.setTextBoxStyle (Slider::NoTextBox, false, 0, 0);
-        gain.setTitle (proc.partName (b) + " Volume");
+        for (auto* x : { &on, &solo }) { x->setClickingTogglesState (true); jucePart.add (*x); }
+        attachments.add (new uikf::ButtonAttachment (*part.on, on));
+        attachments.add (new uikf::ButtonAttachment (*part.solo, solo));
+        gain.setSliderStyle (theme::Slider::RotaryHorizontalVerticalDrag);
+        gain.setTextBoxStyle (theme::Slider::NoTextBox, false, 0, 0);
+        gain.setTitle (toJuce (proc.partName (b) + " Volume"));
         gain.setDoubleClickReturnValue (true, 0.0);
-        gainAttachment = std::make_unique<SliderParameterAttachment> (*part.gainDb, gain);
+        gainAttachment = std::make_unique<uikf::SliderAttachment> (*part.gainDb, gain);
         gain.onValueChange = [this] { gain.setTooltip ("Volume: " + String (proc.part (b).gainDb->get(), 1) + " dB. Double-click for 0 dB."); };
         gain.onValueChange();
-        addAndMakeVisible (gain);
+        jucePart.add (gain);
         const int used = part.used();
-        for (int i = 0; i < jmin (SplitProcessor::perPart, used + 1); ++i)
+        for (int i = 0; i < kf::smallest (SplitProcessor::perPart, used + 1); ++i)
         {
             const bool filled = part.slots[(size_t) i].used();
             auto* button = slots.add (new theme::HouseButton (filled ? String (part.slots[(size_t) i].ref.name) : ui::u8 ("Add Plug-in\xe2\x80\xa6"),
                                                               filled ? "Click to open its window; right-click to replace or remove it."
-                                                                     : "Put an audio effect on " + proc.partName (b) + "."));
-            button->setToggleState (filled && proc.windowOpen (b, i), dontSendNotification);
+                                                                     : toJuce ("Put an audio effect on " + proc.partName (b) + ".")));
+            button->setToggleState (filled && proc.windowOpen (b, i), false);
             button->onClick = [this, i, filled]
             {
                 if (! filled) { choose (i); return; }
-                if (ModifierKeys::currentModifiers.isPopupMenu()) { slotMenu (i); return; }
+                if (kf::ui::modifiersNow().isPopupMenu()) { slotMenu (i); return; }
                 proc.showWindow (b, i);
             };
-            addAndMakeVisible (button);
+            jucePart.add (*button);
         }
     }
 
@@ -429,37 +413,38 @@ public:
         const int part = b;
         SplitProcessor::choosePlugin ([&p, part, i] (const PluginRef& r)
         {
-            String error;
+            kf::String error;
             if (p.loadPlugin (part, i, r, error)) p.showWindow (part, i);   // added: its window opens
         });
     }
 
     void slotMenu (int i)
     {
-        PopupMenu m;
+        kf::ui::Menu m;
         m.addItem ("Show Its Window", proc.part (b).slots[(size_t) i].plugin != nullptr, false, [this, i] { proc.showWindow (b, i); });
         m.addItem (ui::u8 ("Replace\xe2\x80\xa6"), [this, i] { choose (i); });
         m.addSeparator();
         m.addItem ("Remove", [this, i] { proc.clearSlot (b, i); });
-        m.showMenuAsync (PopupMenu::Options().withTargetComponent (slots[i]));
+        uikf::show (m, slots[i]);
     }
 
-    void paint (Graphics& g) override
+    void paint (kf::draw::Canvas& canvas) override
     {
+        Pen g (canvas);
         g.setColour (theme::lane);
-        g.fillRoundedRectangle (getLocalBounds().toFloat(), theme::cornerRadius);
+        g.fillRoundedRectangle (uikf::area (*this).toFloat(), theme::cornerRadius);
         g.setColour (theme::text);
         g.setFont (theme::font (theme::bodyPoints, true));
-        auto r = getLocalBounds().reduced (8, 6);
-        g.drawText (proc.partName (b), r.removeFromTop (18), Justification::centredLeft, false);
+        auto r = uikf::area (*this).reduced (8, 6);
+        g.drawText (proc.partName (b), r.removeFromTop (18), kf::draw::centredLeft, false);
         g.setColour (theme::textSecondary);
         g.setFont (theme::font (theme::smallPoints));
-        g.drawText (proc.partDetail (b), r.removeFromTop (14), Justification::centredLeft, true);
+        g.drawText (proc.partDetail (b), r.removeFromTop (14), kf::draw::centredLeft, true);
     }
 
     void resized() override
     {
-        auto r = getLocalBounds().reduced (8, 6);
+        auto r = uikf::area (*this).reduced (8, 6);
         r.removeFromTop (36);
         auto row = r.removeFromTop (theme::px (24));
         on.setBounds (row.removeFromLeft (theme::px (36)));
@@ -475,13 +460,14 @@ public:
     int b;
     theme::HouseButton on { "On", "Its plug-ins on, or passed by.", true };
     theme::HouseButton solo { "S", "Solo: with any part soloed, only those are heard.", true };
-    Slider gain;
-    std::unique_ptr<SliderParameterAttachment> gainAttachment;
-    OwnedArray<ButtonParameterAttachment> attachments;
+    theme::Slider gain;
+    std::unique_ptr<uikf::SliderAttachment> gainAttachment;
+    OwnedArray<uikf::ButtonAttachment> attachments;
     OwnedArray<theme::HouseButton> slots;
+    uikf::Children jucePart { *this };   // last: lets go of its JUCE controls first
 };
 } // namespace
 
-std::unique_ptr<Component> makePartColumn (SplitProcessor& p, int part) { return std::make_unique<PartColumn> (p, part); }
+std::unique_ptr<kf::ui::View> makePartColumn (DeviceInstance& held, SplitProcessor& p, int part) { return std::make_unique<PartColumn> (held, p, part); }
 
 } // namespace kal

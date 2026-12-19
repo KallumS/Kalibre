@@ -13,17 +13,24 @@
 
 #pragma once
 
+#include "DrawJuce.h"
 #include "Controller.h"
+#include "Messages.h"
 #include "Theme.h"
+#include "Ui.h"
 
 namespace kal
 {
 
-class MetersView : public juce::Component, private juce::Timer
+// Kalibre's own view (kf::ui, 0197, layer 2): on screen in a uikf::JuceView
+// (LowerZone's Carried<MetersView>), on the graphics card when it's quicker.
+class MetersView : public kf::ui::View, private kf::Timer
 {
 public:
     explicit MetersView (Controller&);
-    void paint (juce::Graphics&) override;
+    void paint (kf::draw::Canvas&) override;
+    // What paint draws, onto any canvas (kf::draw, 0196).
+    void draw (Pen&);
     void visibilityChanged() override { if (isVisible()) startTimerHz (30); else stopTimer(); }
 
 private:
@@ -36,11 +43,11 @@ private:
     double correlation = 0;
 
     void timerCallback() override;
-    void drawSpectrum (juce::Graphics&, juce::Rectangle<float>);
-    void drawScope (juce::Graphics&, juce::Rectangle<float>);
-    void drawPhase (juce::Graphics&, juce::Rectangle<float>);
-    void drawTuner (juce::Graphics&, juce::Rectangle<float>);
-    void panel (juce::Graphics&, juce::Rectangle<float>, const juce::String& title);
+    void drawSpectrum (Pen&, kf::draw::Rect);
+    void drawScope (Pen&, kf::draw::Rect);
+    void drawPhase (Pen&, kf::draw::Rect);
+    void drawTuner (Pen&, kf::draw::Rect);
+    void panel (Pen&, kf::draw::Rect, const kf::String& title);
 };
 
 } // namespace kal

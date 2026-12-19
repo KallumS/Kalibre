@@ -1,8 +1,16 @@
+#include "Locks.h"
+#include "DevicePanel.h"
+#include "DeviceInstance.h"
+#include "Gain.h"
+#include "Maths.h"
 #include "StereoSplitProcessor.h"
+#include "Dsp.h"
 
 #include "Theme.h"
+#include "Uikf.h"
+#include "Messages.h"
+#include "Pen.h"
 
-#include <juce_dsp/juce_dsp.h>
 
 namespace kal
 {
@@ -24,10 +32,10 @@ PluginRef stereoSplitRef()
 // up to 1.5 everywhere: a sample comes out exactly one window later.
 struct StereoSplitProcessor::Stft
 {
-    dsp::FFT fft { fftOrder };
+    kf::dsp::FFT fft { fftOrder };
     std::array<float, fftSize> window {};
-    AudioBuffer<float> in { 2, fftSize };
-    std::array<AudioBuffer<float>, 3> out;   // Left, Middle, Right
+    kf::audio::Buffer<float> in { 2, fftSize };
+    std::array<kf::audio::Buffer<float>, 3> out;   // Left, Middle, Right
     std::array<std::vector<float>, 2> spectrum;
     std::vector<float> work;
     std::array<std::array<float, fftSize / 2 + 1>, 3> mask {};
@@ -35,7 +43,7 @@ struct StereoSplitProcessor::Stft
 
     Stft()
     {
-        for (int i = 0; i < fftSize; ++i) window[(size_t) i] = 0.5f - 0.5f * std::cos (MathConstants<float>::twoPi * (float) i / (float) fftSize);
+        for (int i = 0; i < fftSize; ++i) window[(size_t) i] = 0.5f - 0.5f * std::cos (kf::twoPi<float> * (float) i / (float) fftSize);
         for (auto& o : out) o.setSize (2, fftSize);
         for (auto& s : spectrum) s.assign (fftSize * 2, 0.0f);
         work.assign (fftSize * 2, 0.0f);
@@ -51,23 +59,28 @@ struct StereoSplitProcessor::Stft
 
 namespace
 {
-String hzText (float f) { return f >= 1000.0f ? ui::number (f / 1000.0f, f >= 10000.0f ? 0 : 1) + " kHz" : String (roundToInt (f)) + " Hz"; }
+kf::String hzText (float f) { return f >= 1000.0f ? ui::number (f / 1000.0f, f >= 10000.0f ? 0 : 1) + " kHz" : kf::String (kf::roundToInt (f)) + " Hz"; }
 } // namespace
+
+DevicePanel* makeStereoSplitEditor (DeviceInstance&, StereoSplitProcessor&);   // below
 
 StereoSplitProcessor::StereoSplitProcessor (PluginManager& pm)
     : SplitProcessor (pm, "Stereo Split", "stereo-split"), stft (std::make_unique<Stft>())
 {
-    auto m = std::make_unique<AudioParameterChoice> (ParameterID { "mode", 1 }, "Split", StringArray { "Left, Middle, Right", "Middle and Sides" }, 0);
+    // Its panel, by kind (its device asks for it), once.
+    static const bool panel = (DeviceInstance::setPanel<StereoSplitProcessor> ([] (DeviceInstance& held, StereoSplitProcessor& p) { return makeStereoSplitEditor (held, p); }), true);
+    (void) panel;
+    auto m = std::make_unique<kf::audio::ParameterChoice> ("mode", 1, "Split", std::vector<kf::String> { "Left, Middle, Right", "Middle and Sides" }, 0);
     modeParam = m.get();
-    addHostedParameter (std::move (m));
+    addParameter (std::move (m));
     const char* ids[] { "leftEdge", "rightEdge" };
     const char* names[] { "Left Edge", "Right Edge" };
     for (int k = 0; k < 2; ++k)
     {
-        auto e = std::make_unique<AudioParameterFloat> (ParameterID { ids[k], 1 }, names[k], NormalisableRange<float> (-1.0f, 1.0f), k == 0 ? -0.3f : 0.3f,
-                                                        AudioParameterFloatAttributes().withStringFromValueFunction ([] (float v, int) { return panText (v); }));
+        auto e = std::make_unique<kf::audio::ParameterFloat> (ids[k], 1, names[k], kf::audio::Range<float> (-1.0f, 1.0f), k == 0 ? -0.3f : 0.3f,
+                                                              kf::audio::ParameterAttributes {}, [] (float v, int) { return own (panText (v)); });
         edgeParam[(size_t) k] = e.get();
-        addHostedParameter (std::move (e));
+        addParameter (std::move (e));
     }
     addPartParameters (left, "left_", "Left");
     addPartParameters (middle, "middle_", "Middle");
@@ -83,10 +96,10 @@ StereoSplitProcessor::~StereoSplitProcessor()
     cancelPendingUpdate();
 }
 
-String StereoSplitProcessor::panText (float p)
+kf::String StereoSplitProcessor::panText (float p)
 {
     if (std::abs (p) < 0.005f) return "Centre";
-    return String (roundToInt (std::abs (p) * 100.0f)) + (p < 0 ? "% L" : "% R");
+    return kf::String (kf::roundToInt (std::abs (p) * 100.0f)) + (p < 0 ? "% L" : "% R");
 }
 
 float StereoSplitProcessor::pointHz (int i) { return 30.0f * std::pow (16000.0f / 30.0f, (float) i / (float) (points - 1)); }
@@ -100,13 +113,13 @@ SplitProcessor::InUse StereoSplitProcessor::partsInUse() const
     return u;
 }
 
-String StereoSplitProcessor::partName (int p) const
+kf::String StereoSplitProcessor::partName (int p) const
 {
     const char* names[] { "Left", "Middle", "Right", "Sides" };
-    return names[jlimit (0, 3, p)];
+    return names[kf::limit (0, 3, p)];
 }
 
-String StereoSplitProcessor::partDetail (int p) const
+kf::String StereoSplitProcessor::partDetail (int p) const
 {
     if (mode() == Mode::middleSides) return p == sides ? "What differs between the sides" : "What both sides share";
     if (p == left) return "Left of " + panText (edge (0));
@@ -117,9 +130,9 @@ String StereoSplitProcessor::partDetail (int p) const
 float StereoSplitProcessor::edge (int k) const
 {
     // In order and apart, whatever automation asks.
-    const float e0 = jlimit (-1.0f, 1.0f - softness, edgeParam[0]->get());
+    const float e0 = kf::limit (-1.0f, 1.0f - softness, edgeParam[0]->get());
     if (k == 0) return e0;
-    return jlimit (e0 + softness, 1.0f, edgeParam[1]->get());
+    return kf::limit (e0 + softness, 1.0f, edgeParam[1]->get());
 }
 
 void StereoSplitProcessor::setEdge (int k, float wanted)
@@ -129,7 +142,7 @@ void StereoSplitProcessor::setEdge (int k, float wanted)
     const float hi = k == 0 ? edge (1) - softness : 1.0f;
     auto* p = edgeParam[(size_t) k];
     p->beginChangeGesture();
-    p->setValueNotifyingHost (p->convertTo0to1 (jlimit (lo, jmax (lo, hi), wanted)));
+    p->setValueNotifyingHost (p->convertTo0to1 (kf::limit (lo, kf::largest (lo, hi), wanted)));
     p->endChangeGesture();
     changed();
 }
@@ -152,7 +165,7 @@ void StereoSplitProcessor::modeChanged()
     const int wanted = modeParam->getIndex();
     if (wanted == modeInPlay.load()) return;
     {
-        const ScopedLock sl (lock);
+        const kf::ScopedLock sl (lock);
         modeInPlay = wanted;
         stft->clear();
     }
@@ -169,7 +182,7 @@ void StereoSplitProcessor::modeChanged()
 void StereoSplitProcessor::prepareSplit (double, int) { stft->clear(); }
 void StereoSplitProcessor::resetSplit() { stft->clear(); }
 
-void StereoSplitProcessor::listen (const AudioBuffer<float>& buffer, int n)
+void StereoSplitProcessor::listen (const kf::audio::Buffer<float>& buffer, int n)
 {
     int at = ringAt.load (std::memory_order_relaxed);
     const bool stereo = buffer.getNumChannels() > 1;
@@ -182,7 +195,7 @@ void StereoSplitProcessor::listen (const AudioBuffer<float>& buffer, int n)
     ringAt.store (at, std::memory_order_release);
 }
 
-void StereoSplitProcessor::split (const AudioBuffer<float>& input, int n)
+void StereoSplitProcessor::split (const kf::audio::Buffer<float>& input, int n)
 {
     if (mode() == Mode::middleSides)
     {
@@ -238,8 +251,8 @@ void StereoSplitProcessor::frame()
         const float ml = std::hypot (L[(size_t) (2 * j)], L[(size_t) (2 * j + 1)]);
         const float mr = std::hypot (R[(size_t) (2 * j)], R[(size_t) (2 * j + 1)]);
         const float p = ml + mr > 1.0e-20f ? (mr - ml) / (ml + mr) : 0.0f;
-        const float toLeft = jlimit (0.0f, 1.0f, (e0 + 0.5f * w - p) / w);
-        const float toRight = jlimit (0.0f, 1.0f, (p - (e1 - 0.5f * w)) / w);
+        const float toLeft = kf::limit (0.0f, 1.0f, (e0 + 0.5f * w - p) / w);
+        const float toRight = kf::limit (0.0f, 1.0f, (p - (e1 - 0.5f * w)) / w);
         st.mask[0][(size_t) j] = toLeft;
         st.mask[2][(size_t) j] = toRight;
         st.mask[1][(size_t) j] = 1.0f - toLeft - toRight;
@@ -270,7 +283,7 @@ void StereoSplitProcessor::picture (Picture& out)
     const int at = ringAt.load (std::memory_order_acquire);
     for (int i = 0; i < fftSize; ++i)
     {
-        const float w = 0.5f - 0.5f * std::cos (MathConstants<float>::twoPi * (float) i / (float) fftSize);
+        const float w = 0.5f - 0.5f * std::cos (kf::twoPi<float> * (float) i / (float) fftSize);
         l[(size_t) i] = ringL[(size_t) ((at + i) & (fftSize - 1))] * w;
         r[(size_t) i] = ringR[(size_t) ((at + i) & (fftSize - 1))] * w;
     }
@@ -280,21 +293,21 @@ void StereoSplitProcessor::picture (Picture& out)
         out.samples[(size_t) (2 * s)] = ringL[(size_t) k];
         out.samples[(size_t) (2 * s + 1)] = ringR[(size_t) k];
     }
-    dsp::FFT fft (fftOrder);
+    kf::dsp::FFT fft (fftOrder);
     fft.performFrequencyOnlyForwardTransform (l.data());
     fft.performFrequencyOnlyForwardTransform (r.data());
     for (int p = 0; p < points; ++p)
     {
         const double bin = pointHz (p) / rate * fftSize;
-        const int b0 = jlimit (1, fftSize / 2 - 1, (int) bin), b1 = jlimit (b0, fftSize / 2 - 1, (int) (bin * 1.07) + 1);
+        const int b0 = kf::limit (1, fftSize / 2 - 1, (int) bin), b1 = kf::limit (b0, fftSize / 2 - 1, (int) (bin * 1.07) + 1);
         float sumL = 0, sumR = 0, most = 0;
         for (int k = b0; k <= b1; ++k)
         {
             sumL += l[(size_t) k];
             sumR += r[(size_t) k];
-            most = jmax (most, l[(size_t) k], r[(size_t) k]);
+            most = kf::largest (most, l[(size_t) k], r[(size_t) k]);
         }
-        const float db = Decibels::gainToDecibels (most / (fftSize * 0.25f), -96.0f);
+        const float db = kf::audio::gainToDecibels (most / (fftSize * 0.25f), -96.0f);
         // Falls slowly, rises at once, so it reads calmly.
         shownLevel[(size_t) p] = db > shownLevel[(size_t) p] ? db : shownLevel[(size_t) p] - 1.5f;
         out.level[(size_t) p] = shownLevel[(size_t) p];
@@ -306,54 +319,55 @@ void StereoSplitProcessor::picture (Picture& out)
 namespace
 {
 // Low to high, through the track colours (content, not words).
-Colour frequencyColour (float t)
+kf::draw::Colour frequencyColour (float t)
 {
-    static const Colour stops[] { Colour (0xffE07A86), Colour (0xffE89A6B), Colour (0xffE3C26F), Colour (0xff9DCB7A),
-                                  Colour (0xff7FC8B6), Colour (0xff6FA8DC), Colour (0xffB892D9) };
-    const float x = jlimit (0.0f, 1.0f, t) * 6.0f;
-    const int i = jmin (5, (int) x);
+    static const kf::draw::Colour stops[] { kf::draw::Colour (0xffE07A86), kf::draw::Colour (0xffE89A6B), kf::draw::Colour (0xffE3C26F), kf::draw::Colour (0xff9DCB7A),
+                                  kf::draw::Colour (0xff7FC8B6), kf::draw::Colour (0xff6FA8DC), kf::draw::Colour (0xffB892D9) };
+    const float x = kf::limit (0.0f, 1.0f, t) * 6.0f;
+    const int i = kf::smallest (5, (int) x);
     return stops[i].interpolatedWith (stops[i + 1], x - (float) i);
 }
 
 // The vectorscope: the middle straight up, left and right on the diagonals, louder
 // further out; each frequency a dot at its place; the parts shaded behind, and
 // (Left, Middle, Right) their edges to drag, never past one another.
-class Scope : public Component, private Timer
+class Scope : public kf::ui::View, private kf::Timer
 {
 public:
     explicit Scope (StereoSplitProcessor& p) : proc (p) { picture.level.fill (-96.0f); startTimerHz (30); }
 
     static constexpr float floorDb = -60.0f;
-    float radius() const { return jmax (20.0f, jmin ((float) getWidth() * 0.5f - 22.0f, (float) getHeight() - 52.0f)); }
-    Point<float> centre() const { return { (float) getWidth() * 0.5f, (float) getHeight() - 26.0f }; }
-    Point<float> at (float angle, float r) const { return centre() + Point<float> (r * std::sin (angle), -r * std::cos (angle)); }
-    static float angleOf (float pan) { return std::atan (jlimit (-1.0f, 1.0f, pan)); }   // a sound's place: as on the scope
-    float out (float db) const { return radius() * jlimit (0.0f, 1.0f, (db - floorDb) / -floorDb); }
+    float radius() const { return kf::largest (20.0f, kf::smallest ((float) getWidth() * 0.5f - 22.0f, (float) getHeight() - 52.0f)); }
+    kf::draw::Point centre() const { return { (float) getWidth() * 0.5f, (float) getHeight() - 26.0f }; }
+    kf::draw::Point at (float angle, float r) const { return centre() + kf::draw::Point (r * std::sin (angle), -r * std::cos (angle)); }
+    static float angleOf (float pan) { return std::atan (kf::limit (-1.0f, 1.0f, pan)); }   // a sound's place: as on the scope
+    float out (float db) const { return radius() * kf::limit (0.0f, 1.0f, (db - floorDb) / -floorDb); }
 
-    void paint (Graphics& g) override
+    void paint (kf::draw::Canvas& canvas) override
     {
-        const auto bounds = getLocalBounds().toFloat();
+        Pen g (canvas);
+        const auto bounds = uikf::area (*this).toFloat();
         g.setColour (theme::roll);
         g.fillRoundedRectangle (bounds, theme::cornerRadius);
         const float R = radius();
         const auto c = centre();
-        const auto disc = Rectangle<float> (2 * R, 2 * R).withCentre (c);
+        const auto disc = kf::draw::Rect (2 * R, 2 * R).withCentre (c);
         const bool lmr = proc.mode() == StereoSplitProcessor::Mode::leftMiddleRight;
-        const float half = MathConstants<float>::halfPi;
+        const float half = kf::halfPi<float>;
         g.setFont (theme::font (theme::smallPoints));
 
         // The parts.
-        auto wedge = [&] (float from, float to, Colour colour)
+        auto wedge = [&] (float from, float to, kf::draw::Colour colour)
         {
-            Path p;
+            kf::draw::Shape p;   // a pie's slice, as JUCE's addPieSegment
             p.addPieSegment (disc, from, to, 0.0f);
             g.setColour (colour);
             g.fillPath (p);
         };
-        auto label = [&] (const String& text, float angle, float r)
+        auto label = [&] (const kf::String& text, float angle, float r)
         {
             g.setColour (theme::textSecondary);
-            g.drawText (text, Rectangle<float> (80, 14).withCentre (at (angle, r)), Justification::centred, false);
+            g.drawText (text, kf::draw::Rect (80, 14).withCentre (at (angle, r)), kf::draw::centred, false);
         };
         if (lmr)
         {
@@ -376,16 +390,16 @@ public:
         g.setColour (theme::rule);
         for (float db = -48.0f; db <= 0.0f; db += 12.0f)
         {
-            Path arc;
-            arc.addCentredArc (c.x, c.y, out (db), out (db), 0.0f, -half, half, true);
-            g.strokePath (arc, PathStrokeType (1.0f));
+            kf::draw::Shape arc;
+            arc.addCentredArc (c.x, c.y, out (db), out (db), -half, half, true);
+            g.strokePath (arc, kf::draw::Stroke (1.0f));
         }
         g.drawLine (c.x - R, c.y, c.x + R, c.y, 1.0f);
-        for (float a : { -half * 0.5f, 0.0f, half * 0.5f }) g.drawLine (Line<float> (c, at (a, R)), 1.0f);
+        for (float a : { -half * 0.5f, 0.0f, half * 0.5f }) { const auto e = at (a, R); g.drawLine (c.x, c.y, e.x, e.y, 1.0f); }
         g.setColour (theme::textSecondary);
-        g.drawText ("L", Rectangle<float> (14, 14).withCentre (at (-half * 0.5f, R + 9)), Justification::centred, false);
-        g.drawText ("M", Rectangle<float> (14, 14).withCentre (at (0.0f, R + 9)), Justification::centred, false);
-        g.drawText ("R", Rectangle<float> (14, 14).withCentre (at (half * 0.5f, R + 9)), Justification::centred, false);
+        g.drawText ("L", kf::draw::Rect (14, 14).withCentre (at (-half * 0.5f, R + 9)), kf::draw::centred, false);
+        g.drawText ("M", kf::draw::Rect (14, 14).withCentre (at (0.0f, R + 9)), kf::draw::centred, false);
+        g.drawText ("R", kf::draw::Rect (14, 14).withCentre (at (half * 0.5f, R + 9)), kf::draw::centred, false);
 
         // The samples: a sound panned to one side on its diagonal, the opposite of each other out at the sides.
         g.setColour (theme::scrollGrab);
@@ -396,7 +410,7 @@ public:
             if (size < 0.001f) continue;
             float x = (r - l), y = (l + r);
             if (y < 0) { x = -x; y = -y; }   // the lower half folded up
-            const auto p = at (std::atan2 (x, y), out (Decibels::gainToDecibels (size)));
+            const auto p = at (std::atan2 (x, y), out (kf::audio::gainToDecibels (size)));
             g.fillRect (p.x - 0.75f, p.y - 0.75f, 1.5f, 1.5f);
         }
         // Each frequency at its place.
@@ -406,7 +420,7 @@ public:
             if (db <= floorDb) continue;
             const auto p = at (angleOf (picture.pan[(size_t) i]), out (db));
             g.setColour (frequencyColour ((float) i / (StereoSplitProcessor::points - 1)));
-            g.fillEllipse (Rectangle<float> (5.0f, 5.0f).withCentre (p));
+            g.fillEllipse (kf::draw::Rect (5.0f, 5.0f).withCentre (p));
         }
         // The edges, to drag.
         if (lmr)
@@ -415,16 +429,17 @@ public:
                 const float a = angleOf (proc.edge (k));
                 const bool hot = k == dragging || k == hovering;
                 g.setColour (hot ? theme::accent : theme::control);
-                g.drawLine (Line<float> (c, at (a, R)), 2.0f);
-                g.fillEllipse (Rectangle<float> (12.0f, 12.0f).withCentre (at (a, R * 0.8f)));
+                const auto e = at (a, R);
+                g.drawLine (c.x, c.y, e.x, e.y, 2.0f);
+                g.fillEllipse (kf::draw::Rect (12.0f, 12.0f).withCentre (at (a, R * 0.8f)));
                 g.setColour (theme::text);
-                const auto tp = at (a, R * 0.8f) + Point<float> (k == 0 ? -46.0f : 46.0f, -12.0f);
-                g.drawText (StereoSplitProcessor::panText (proc.edge (k)), Rectangle<float> (70, 14).withCentre (tp), Justification::centred, false);
+                const auto tp = at (a, R * 0.8f) + kf::draw::Point (k == 0 ? -46.0f : 46.0f, -12.0f);
+                g.drawText (StereoSplitProcessor::panText (proc.edge (k)), kf::draw::Rect (70, 14).withCentre (tp), kf::draw::centred, false);
             }
         // What the dots are.
         auto key = bounds.reduced (10, 4).removeFromBottom (14);
         g.setColour (theme::textSecondary);
-        g.drawText ("Low", key.removeFromLeft (28), Justification::centredLeft, false);
+        g.drawText ("Low", key.removeFromLeft (28), kf::draw::centredLeft, false);
         for (int i = 0; i < 7; ++i)
         {
             g.setColour (frequencyColour ((float) i / 6.0f));
@@ -432,11 +447,11 @@ public:
         }
         g.setColour (theme::textSecondary);
         key.removeFromLeft (4);
-        g.drawText ("High", key.removeFromLeft (32), Justification::centredLeft, false);
-        g.drawText ("Louder further out", key, Justification::centredRight, false);
+        g.drawText ("High", key.removeFromLeft (32), kf::draw::centredLeft, false);
+        g.drawText ("Louder further out", key, kf::draw::centredRight, false);
     }
 
-    int edgeNear (Point<float> m) const
+    int edgeNear (kf::draw::Point m) const
     {
         if (proc.mode() != StereoSplitProcessor::Mode::leftMiddleRight) return -1;
         const auto c = centre();
@@ -450,23 +465,25 @@ public:
         return best;
     }
 
-    void mouseMove (const MouseEvent& e) override
+    void mouseMove (const kf::ui::Mouse& m) override
     {
+        const uikf::Event e (m);
         const int near = edgeNear (e.position);
         if (near != hovering) { hovering = near; repaint(); }
-        setMouseCursor (near >= 0 ? MouseCursor::DraggingHandCursor : MouseCursor::NormalCursor);
+        setMouseCursor (near >= 0 ? kf::ui::Cursor::Kind::draggingHand : kf::ui::Cursor::Kind::normal);
     }
-    void mouseExit (const MouseEvent&) override { hovering = -1; repaint(); }
-    void mouseDown (const MouseEvent& e) override { dragging = edgeNear (e.position); }
-    void mouseDrag (const MouseEvent& e) override
+    void mouseExit (const kf::ui::Mouse&) override { hovering = -1; repaint(); }
+    void mouseDown (const kf::ui::Mouse& m) override { const uikf::Event e (m); dragging = edgeNear (e.position); }
+    void mouseDrag (const kf::ui::Mouse& m) override
     {
+        const uikf::Event e (m);
         if (dragging < 0) return;
         const auto c = centre();
-        const float a = jlimit (-MathConstants<float>::halfPi * 0.5f, MathConstants<float>::halfPi * 0.5f, std::atan2 (e.position.x - c.x, c.y - e.position.y));
+        const float a = kf::limit (-kf::halfPi<float> * 0.5f, kf::halfPi<float> * 0.5f, std::atan2 (e.position.x - c.x, c.y - e.position.y));
         proc.setEdge (dragging, std::tan (a));   // kept apart from the other
         repaint();
     }
-    void mouseUp (const MouseEvent&) override { dragging = -1; repaint(); }
+    void mouseUp (const kf::ui::Mouse&) override { dragging = -1; repaint(); }
 
     StereoSplitProcessor& proc;
     StereoSplitProcessor::Picture picture;
@@ -480,17 +497,18 @@ private:
     }
 };
 
-class StereoSplitEditor : public AudioProcessorEditor
+class StereoSplitEditor : public DevicePanel
 {
 public:
-    explicit StereoSplitEditor (StereoSplitProcessor& p) : AudioProcessorEditor (p), proc (p), scope (p)
+    // `held` is the Stereo Split as the engine holds it (its DeviceInstance), `p` the Stereo Split itself.
+    StereoSplitEditor (DeviceInstance& held, StereoSplitProcessor& p) : DevicePanel (held), proc (p), owner (held), scope (p)
     {
         lmr.onClick = [this] { proc.setMode (StereoSplitProcessor::Mode::leftMiddleRight); };
         ms.onClick = [this] { proc.setMode (StereoSplitProcessor::Mode::middleSides); };
         addAndMakeVisible (lmr);
         addAndMakeVisible (ms);
         addAndMakeVisible (scope);
-        proc.onChanged = [sp = SafePointer<StereoSplitEditor> (this)] { if (sp) sp->rebuild(); };
+        proc.onChanged = [this, alive = std::weak_ptr<bool> (alive)] { if (! alive.expired()) rebuild(); };
         setResizable (true, false);
         setSize (900, 330);
         rebuild();
@@ -500,14 +518,14 @@ public:
     void rebuild()
     {
         columns.clear();
-        for (int part : proc.partsInUse()) addAndMakeVisible (columns.add (makePartColumn (proc, part).release()));
-        lmr.setToggleState (proc.mode() == StereoSplitProcessor::Mode::leftMiddleRight, dontSendNotification);
-        ms.setToggleState (proc.mode() == StereoSplitProcessor::Mode::middleSides, dontSendNotification);
+        for (int part : proc.partsInUse()) addAndMakeVisible (*columns.add (makePartColumn (owner, proc, part).release()));
+        lmr.setToggleState (proc.mode() == StereoSplitProcessor::Mode::leftMiddleRight, false);
+        ms.setToggleState (proc.mode() == StereoSplitProcessor::Mode::middleSides, false);
         resized();
         repaint();
     }
 
-    void paint (Graphics& g) override { g.fillAll (theme::sunken); }
+    void paint (kf::draw::Canvas& c) override { c.setColour (theme::sunken); c.fillAll(); }
 
     void resized() override
     {
@@ -515,21 +533,23 @@ public:
         auto top = r.removeFromTop (theme::px (24));
         for (auto* b : { &lmr, &ms }) { b->setBounds (top.removeFromLeft (b->idealWidth (theme::smallControl))); top.removeFromLeft (6); }
         r.removeFromTop (6);
-        scope.setBounds (r.removeFromLeft (jmin (380, r.getWidth() / 2)));
+        scope.setBounds (r.removeFromLeft (kf::smallest (380, r.getWidth() / 2)).toFloat());
         r.removeFromLeft (6);
         const int n = columns.size();
         const int w = n > 0 ? (r.getWidth() - 6 * (n - 1)) / n : 0;
-        for (auto* c : columns) { c->setBounds (r.removeFromLeft (w)); r.removeFromLeft (6); }
+        for (auto* c : columns) { c->setBounds (r.removeFromLeft (w).toFloat()); r.removeFromLeft (6); }
     }
 
     StereoSplitProcessor& proc;
+    DeviceInstance& owner;
     theme::HouseButton lmr { "Left, Middle, Right", "Split by where each frequency sits: left of the left edge, between the edges, right of the right edge." };
     theme::HouseButton ms { "Middle and Sides", "Split into what both sides share and what differs between them." };
-    Scope scope;
-    OwnedArray<Component> columns;
+    Scope scope;   // Kalibre's own view (0197)
+    OwnedArray<kf::ui::View> columns;
+    std::shared_ptr<bool> alive = std::make_shared<bool> (true);
 };
 } // namespace
 
-AudioProcessorEditor* StereoSplitProcessor::createEditor() { return new StereoSplitEditor (*this); }
+DevicePanel* makeStereoSplitEditor (DeviceInstance& held, StereoSplitProcessor& p) { return new StereoSplitEditor (held, p); }
 
 } // namespace kal

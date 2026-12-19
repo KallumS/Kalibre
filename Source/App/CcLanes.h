@@ -15,12 +15,16 @@
 #pragma once
 
 #include "Controller.h"
+#include "Menu.h"
 #include "Theme.h"
+#include "Ui.h"
 
 namespace kal
 {
 
-class CcLanes : public juce::Component
+// Kalibre's own view (kf::ui, 0197, layer 2): a child of the notation editor's,
+// and in the piano roll (still JUCE's) carried by a uikf::Carried<CcLanes>.
+class CcLanes : public kf::ui::View
 {
 public:
     explicit CcLanes (Controller&);
@@ -35,14 +39,14 @@ public:
     // How tall the lanes want to be, given at most `room`.
     int heightFor (int room) const;
 
-    void paint (juce::Graphics&) override;
-    void mouseDown (const juce::MouseEvent&) override;
-    void mouseDrag (const juce::MouseEvent&) override;
-    void mouseUp (const juce::MouseEvent&) override;
+    void paint (kf::draw::Canvas&) override;
+    void mouseDown (const kf::ui::Mouse&) override;
+    void mouseDrag (const kf::ui::Mouse&) override;
+    void mouseUp (const kf::ui::Mouse&) override;
 
     // The menu of lanes to show or hide on the chosen clip's track.
-    static void lanesMenu (Controller&, juce::Component* target);
-    static juce::PopupMenu lanesOf (Controller&);
+    static void lanesMenu (Controller&, const kf::ui::View* target);
+    static kf::ui::Menu lanesOf (Controller&);
 
 private:
     Controller& c;
@@ -50,9 +54,9 @@ private:
     Tick lastTick = -1;
     Project before;
 
-    juce::Rectangle<int> laneArea (int index) const;
+    kf::draw::IntRect laneArea (int index) const;
     int laneAt (int y) const;
-    void drawAt (const juce::MouseEvent&);
+    void drawAt (const kf::ui::Mouse&);
     void laneMenu (int cc);
 };
 

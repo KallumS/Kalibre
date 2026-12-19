@@ -3,7 +3,15 @@
 // (5004 and 5005 unless taken). Other computers invite it; it says yes to
 // anyone, answers their clock sync, plays what they send, and sends them
 // what Kalibre sends the port (its clock), each at its time.
+#include "Locks.h"
+#include "BuiltFor.h"   // KF_MAC, KF_WINDOWS, KF_LINUX (0199 layer 7)
+#include "System.h"
+#include "Clock.h"
+#include "Maths.h"
+#include "Sockets.h"
 #include "NetworkMidi.h"
+#include "OwnTypes.h"
+#include "Threads.h"
 
 #include "RtpMidi.h"
 
@@ -28,9 +36,9 @@ void withdraw();
 
 namespace
 {
-std::uint64_t now100us() { return (std::uint64_t) (Time::getMillisecondCounterHiRes() * 10.0); }
+std::uint64_t now100us() { return (std::uint64_t) (kf::time::msCounterHiRes() * 10.0); }
 
-class Session : private Thread
+class Session : private kf::Thread
 {
 public:
     Session() : Thread ("Kalibre network MIDI") {}
@@ -41,7 +49,7 @@ public:
         close();
         for (int p = first > 0 ? first : 5004; p < (first > 0 ? first + 2 : 5100); p += 2)
         {
-            auto c = std::make_unique<DatagramSocket> (false), d = std::make_unique<DatagramSocket> (false);
+            auto c = std::make_unique<kf::DatagramSocket> (false), d = std::make_unique<kf::DatagramSocket> (false);
             if (c->bindToPort (p) && d->bindToPort (p + 1))
             {
                 control = std::move (c);
@@ -51,14 +59,14 @@ public:
             }
         }
         if (! control) return false;
-        ssrc = (std::uint32_t) Random::getSystemRandom().nextInt64();
-        name = "Kalibre on " + SystemStats::getComputerName();
+        ssrc = (std::uint32_t) kf::Random::system().nextInt64();
+        name = "Kalibre on " + kf::system::computerName();
         peerList.clear();
         peerCount = 0;
         fifo.reset();
         on = true;
         startThread (Priority::high);
-        detail::announce (name, controlPort);
+        detail::announce (toJuce (name), controlPort);
         return true;
     }
 
@@ -101,23 +109,23 @@ public:
     std::atomic<int> peerCount { 0 };
     std::atomic<bool> on { false };
     int controlPort = 0;
-    String name;
+    kf::String name;
 
 private:
     struct Peer
     {
         std::uint32_t ssrc = 0;
-        String address;
+        kf::String address;
         int controlPort = 0, dataPort = 0;
     };
     struct Outgoing { std::uint8_t bytes[3] {}; int size = 0; double when = 0; };
 
-    std::unique_ptr<DatagramSocket> control, data;
+    std::unique_ptr<kf::DatagramSocket> control, data;
     std::uint32_t ssrc = 0;
     std::uint16_t sequence = 0;
     std::vector<Peer> peerList;   // the session's thread's
     std::array<Outgoing, 2048> queue;
-    AbstractFifo fifo { 2048 };
+    kf::AbstractFifo fifo { 2048 };
     std::vector<rtpmidi::Bytes> due;
 
     void run() override
@@ -129,7 +137,7 @@ private:
             for (auto* socket : { control.get(), data.get() })
                 if (socket != nullptr && socket->waitUntilReady (true, 1) == 1)
                 {
-                    String from;
+                    kf::String from;
                     int fromPort = 0;
                     const int n = socket->read (buffer.data(), (int) buffer.size(), false, from, fromPort);
                     if (n > 0) handle (socket == data.get(), rtpmidi::Bytes (buffer.begin(), buffer.begin() + n), from, fromPort);
@@ -145,7 +153,7 @@ private:
         return peerList.back();
     }
 
-    void reply (DatagramSocket& socket, const rtpmidi::Session& s, const String& to, int toPort)
+    void reply (kf::DatagramSocket& socket, const rtpmidi::Session& s, const kf::String& to, int toPort)
     {
         const auto b = rtpmidi::write (s);
         socket.write (to, toPort, b.data(), (int) b.size());
@@ -158,7 +166,7 @@ private:
         peerCount = connected;
     }
 
-    void handle (bool onData, const rtpmidi::Bytes& b, const String& from, int fromPort)
+    void handle (bool onData, const rtpmidi::Bytes& b, const kf::String& from, int fromPort)
     {
         auto& socket = onData ? *data : *control;
         if (const auto s = rtpmidi::readSession (b))
@@ -178,7 +186,7 @@ private:
                     ok.command = rtpmidi::Command::Accepted;
                     ok.token = s->token;
                     ok.ssrc = ssrc;
-                    ok.name = name.toStdString();
+                    ok.name = name;
                     reply (socket, ok, from, fromPort);
                     break;
                 }
@@ -199,13 +207,13 @@ private:
         const std::lock_guard<std::mutex> l (receiverLock);
         if (! receiver) return;
         for (auto& m : midi->messages)
-            receiver (MidiMessage (m.data(), (int) m.size(), Time::getMillisecondCounterHiRes() * 0.001));
+            receiver (MidiMessage (m.data(), (int) m.size(), kf::time::msCounterHiRes() * 0.001));
     }
 
     // What's due now, in one packet to each computer connected.
     void sendDue()
     {
-        const double now = Time::getMillisecondCounterHiRes();
+        const double now = kf::time::msCounterHiRes();
         due.clear();
         while (fifo.getNumReady() > 0)
         {
@@ -242,7 +250,7 @@ bool setEnabledOn (bool on, int firstPort)
 }
 
 bool setEnabled (bool on) { return setEnabledOn (on, 0); }
-juce::String sessionName() { return session().on ? session().name : String(); }
+juce::String sessionName() { return session().on ? toJuce (session().name) : String(); }
 bool ownPort() { return session().on.load(); }
 juce::String portName() { return "Network Session (Kalibre)"; }
 int peers() { return session().peerCount.load(); }
@@ -257,7 +265,7 @@ void setReceiver (std::function<void (const juce::MidiMessage&)> f)
 
 void sendAt (const juce::MidiMessage& m, double whenMs) { session().push (m, whenMs); }
 
-#if ! JUCE_WINDOWS
+#if ! KF_WINDOWS
 // Linux: no system service to announce it with; other computers connect by its address.
 namespace detail
 {

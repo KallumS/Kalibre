@@ -6,6 +6,8 @@
 #include <functional>
 #include <sstream>
 #include <string>
+#include <type_traits>
+#include <utility>
 #include <vector>
 
 namespace check
@@ -48,6 +50,14 @@ std::string describe (const A& a, const B& b)
     show (s, b);
     return s.str();
 }
+template <typename T>
+decltype (auto) kept (T&& v)
+{
+    if constexpr (std::is_copy_constructible_v<std::decay_t<T>>)
+        return std::decay_t<T> (std::forward<T> (v));
+    else
+        return std::forward<T> (v);
+}
 } // namespace check
 
 #define CHECK_CAT2(a, b) a##b
@@ -57,5 +67,10 @@ std::string describe (const A& a, const B& b)
     static check::Register CHECK_CAT (reg_, __LINE__) (name, CHECK_CAT (test_, __LINE__)); \
     static void CHECK_CAT (test_, __LINE__)()
 #define CHECK(cond) do { if (! (cond)) check::fail (__FILE__, __LINE__, #cond); } while (0)
-#define CHECK_EQ(a, b) do { const auto& va_ = (a); const auto& vb_ = (b); \
+// What CHECK_EQ compares is copied where it can be: (a) may give a
+// reference into a temporary that's gone at the end of its line
+// (valueOf (...).toStdString()), which Windows' CI read back as nothing and
+// the address sanitizer calls use after scope. What can't be copied (an
+// atomic) is kept by reference.
+#define CHECK_EQ(a, b) do { const auto& va_ = check::kept (a); const auto& vb_ = check::kept (b); \
     if (! (va_ == vb_)) check::fail (__FILE__, __LINE__, std::string (#a " == " #b ": ") + check::describe (va_, vb_)); } while (0)

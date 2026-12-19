@@ -6,7 +6,9 @@
 
 #include "AudioFiles.h"
 #include "BuiltinInstruments.h"
+#include "OwnProcessor.h"
 #include "Controller.h"
+#include "UiJuce.h"
 #include "Edit.h"
 #include "Engine.h"
 #include "OrchestraDialogs.h"
@@ -21,26 +23,26 @@ using namespace juce;
 
 namespace
 {
-struct FakeDevice : public AudioIODevice
+struct FakeDevice : public kf::audio::Device
 {
-    FakeDevice() : AudioIODevice ("Test", "Test") {}
-    StringArray getOutputChannelNames() override { return { "L", "R" }; }
-    StringArray getInputChannelNames() override { return { "L", "R" }; }
-    Array<double> getAvailableSampleRates() override { return { 48000.0 }; }
-    Array<int> getAvailableBufferSizes() override { return { 512 }; }
+    FakeDevice() : kf::audio::Device ("Test", "Test") {}
+    std::vector<kf::String> getOutputChannelNames() override { return { "L", "R" }; }
+    std::vector<kf::String> getInputChannelNames() override { return { "L", "R" }; }
+    std::vector<double> getAvailableSampleRates() override { return { 48000.0 }; }
+    std::vector<int> getAvailableBufferSizes() override { return { 512 }; }
     int getDefaultBufferSize() override { return 512; }
-    String open (const BigInteger&, const BigInteger&, double, int) override { return {}; }
+    kf::String open (const kf::audio::Channels&, const kf::audio::Channels&, double, int) override { return {}; }
     void close() override {}
     bool isOpen() override { return true; }
-    void start (AudioIODeviceCallback*) override {}
+    void start (kf::audio::DeviceCallback*) override {}
     void stop() override {}
     bool isPlaying() override { return true; }
-    String getLastError() override { return {}; }
+    kf::String getLastError() override { return {}; }
     int getCurrentBufferSizeSamples() override { return 512; }
     double getCurrentSampleRate() override { return 48000.0; }
     int getCurrentBitDepth() override { return 32; }
-    BigInteger getActiveOutputChannels() const override { return 3; }
-    BigInteger getActiveInputChannels() const override { return 3; }
+    kf::audio::Channels getActiveOutputChannels() const override { kf::audio::Channels c; c.setRange (0, 2, true); return c; }
+    kf::audio::Channels getActiveInputChannels() const override { kf::audio::Channels c; c.setRange (0, 2, true); return c; }
     int getOutputLatencyInSamples() override { return 0; }
     int getInputLatencyInSamples() override { return 0; }
 };
@@ -62,7 +64,7 @@ void playLive (Engine& e, double seconds)
         block.clear();
         const float* ins[] { in.getReadPointer (0), in.getReadPointer (1) };
         float* outs[] { block.getWritePointer (0), block.getWritePointer (1) };
-        e.audioDeviceIOCallbackWithContext (ins, 2, outs, 2, n, {});
+        e.audioDeviceIOCallback (ins, 2, outs, 2, n);
         MessageManager::getInstance()->runDispatchLoopUntil (1);
     }
 }
@@ -88,7 +90,7 @@ AudioBuffer<float> read (const File& f)
 File clickFile (const String& name, double at, float level = 1.0f)
 {
     const auto f = folder().getChildFile (name + ".wav");
-    AudioBuffer<float> b (2, 48000 * 2);
+    kf::audio::Buffer<float> b (2, 48000 * 2);
     b.clear();
     for (int i = 0; i < 2400; ++i)   // a short burst, so a gain shows in it
     {
@@ -96,7 +98,7 @@ File clickFile (const String& name, double at, float level = 1.0f)
         b.setSample (1, (int) (at * 48000) + i, level * std::sin ((float) i * 0.1f));
     }
     auto w = audiofile::floatWav (f, 48000, 2);
-    w->writeFromAudioSampleBuffer (b, 0, b.getNumSamples());
+    audiofile::write (*w, b, 0, b.getNumSamples());
     return f;
 }
 
@@ -244,7 +246,7 @@ TEST ("stems that add up: every track and the rest, played together, are the mix
     // The mix, rendered as it plays.
     Engine::RenderOptions o;
     o.start = 0; o.end = c.project.tempo.secondsAt (c.project.songEnd()); o.tail = 0; o.dither = false; o.bitDepth = 32;
-    String error;
+    kf::String error;
     const auto mixFile = folder().getChildFile ("Stems").getChildFile ("mix.wav");
     CHECK (engine.render (c.project, folder().getChildFile ("Stems"), mixFile, o, {}, error));
     const auto mix = read (mixFile);
@@ -275,11 +277,11 @@ TEST ("fx tracks: a clip turns the track's effects on over the master while it l
     // Four seconds of a steady tone.
     const auto toneFile = folder().getChildFile ("FxTrack").getChildFile ("tone.wav");
     {
-        AudioBuffer<float> b (2, 48000 * 4);
+        kf::audio::Buffer<float> b (2, 48000 * 4);
         for (int i = 0; i < b.getNumSamples(); ++i)
             for (int ch = 0; ch < 2; ++ch) b.setSample (ch, i, 0.5f * std::sin ((float) i * 0.05f));
         auto w = audiofile::floatWav (toneFile, 48000, 2);
-        w->writeFromAudioSampleBuffer (b, 0, b.getNumSamples());
+        audiofile::write (*w, b, 0, b.getNumSamples());
     }
     const Id keys = edit::addTrack (c.project, TrackKind::Track, "Keys");
     auto clip = audioClip (toneFile, 0, PPQ * 8);
@@ -290,7 +292,7 @@ TEST ("fx tracks: a clip turns the track's effects on over the master while it l
         c.refresh();
         Engine::RenderOptions o;
         o.start = 0; o.end = 4.0; o.tail = 0; o.dither = false; o.bitDepth = 32;
-        String error;
+        kf::String error;
         const auto f = folder().getChildFile ("FxTrack").getChildFile (name + ".wav");
         CHECK (engine.render (c.project, folder().getChildFile ("FxTrack"), f, o, {}, error));
         return read (f);
@@ -377,11 +379,11 @@ TEST ("fx tracks: each clip has its own automation of the track's effects, and t
     songIn (c, "FxAutomation");
     const auto toneFile = folder().getChildFile ("FxAutomation").getChildFile ("tone.wav");
     {
-        AudioBuffer<float> b (2, 48000 * 4);
+        kf::audio::Buffer<float> b (2, 48000 * 4);
         for (int i = 0; i < b.getNumSamples(); ++i)
             for (int ch = 0; ch < 2; ++ch) b.setSample (ch, i, 0.5f * std::sin ((float) i * 0.05f));
         auto w = audiofile::floatWav (toneFile, 48000, 2);
-        w->writeFromAudioSampleBuffer (b, 0, b.getNumSamples());
+        audiofile::write (*w, b, 0, b.getNumSamples());
     }
     const Id keys = edit::addTrack (c.project, TrackKind::Track, "Keys");
     auto clip = audioClip (toneFile, 0, PPQ * 8);
@@ -411,7 +413,7 @@ TEST ("fx tracks: each clip has its own automation of the track's effects, and t
     {
         Engine::RenderOptions o;
         o.start = 0; o.end = 4.0; o.tail = 0; o.dither = false; o.bitDepth = 32;
-        String error;
+        kf::String error;
         const auto f = folder().getChildFile ("FxAutomation").getChildFile (name + ".wav");
         CHECK (engine.render (c.project, folder().getChildFile ("FxAutomation"), f, o, {}, error));
         return read (f);
@@ -640,20 +642,20 @@ TEST ("loading as needed: an empty track's instrument waits unloaded until it's 
     c.focusTrack = playing;
     c.selectedTracks = { playing };
     c.refresh();
-    CHECK (engine.instance (d2) != nullptr);
+    CHECK (engine.deviceInstance (d2) != nullptr);
     c.adaptiveLoading = true;
     c.refresh();
-    CHECK (engine.instance (d1) != nullptr);
-    CHECK (engine.instance (d2) == nullptr);
+    CHECK (engine.deviceInstance (d1) != nullptr);
+    CHECK (engine.deviceInstance (d2) == nullptr);
     CHECK (c.parked == std::set<Id> { empty });
     CHECK (c.project.device (d2)->active);   // the song itself is unchanged
     c.focusOn (empty);
-    CHECK (engine.instance (d2) != nullptr);
+    CHECK (engine.deviceInstance (d2) != nullptr);
     c.focusOn (playing);
-    CHECK (engine.instance (d2) == nullptr);
+    CHECK (engine.deviceInstance (d2) == nullptr);
     c.newMidiClip (empty, 0, PPQ * 4);
     c.focusOn (playing);
-    CHECK (engine.instance (d2) != nullptr);
+    CHECK (engine.deviceInstance (d2) != nullptr);
     c.adaptiveLoading = false;
 }
 
@@ -678,17 +680,17 @@ TEST ("loading as needed: a plug-in, patch or preset put on a new track from the
     };
 
     // The Plug-ins tab's + Track, and the Patches tab's (a state given): loaded at once, the new track chosen.
-    PluginDescription d;
+    kf::plugins::Description d;
     CHECK (PluginManager::descriptionFor (synth(), d));
     const Id t = c.addPluginOnNewTrack (d, "Celesta");
     CHECK (t != 0);
     CHECK (c.focusTrack == t);
     CHECK (c.selectedTracks == std::vector<Id> { t });
     CHECK (! c.parked.count (t));
-    CHECK (engine.instance (instrumentOf (t)) != nullptr);
+    CHECK (engine.deviceInstance (instrumentOf (t)) != nullptr);
 
     // A preset's Load on a New Track, the same.
-    KalibreSynth synthNow;
+    OwnProcessor synthNow (std::make_unique<KalibreSynth>());   // as the engine holds it (stage 6)
     MemoryBlock state;
     synthNow.getStateInformation (state);
     DynamicObject::Ptr o = new DynamicObject();
@@ -699,11 +701,11 @@ TEST ("loading as needed: a plug-in, patch or preset put on a new track from the
     f.deleteFile();
     CHECK (u != 0 && c.focusTrack == u);
     CHECK (! c.parked.count (u));
-    CHECK (engine.instance (instrumentOf (u)) != nullptr);
+    CHECK (engine.deviceInstance (instrumentOf (u)) != nullptr);
 
     // The one before, no longer chosen and with nothing to play, waits unloaded again.
     CHECK (c.parked.count (t));
-    CHECK (engine.instance (instrumentOf (t)) == nullptr);
+    CHECK (engine.deviceInstance (instrumentOf (t)) == nullptr);
     c.adaptiveLoading = false;
 }
 
@@ -722,20 +724,20 @@ TEST ("keep loaded: a track's header button stops it being unloaded or frozen fo
     c.selectedTracks = { playing };
     c.adaptiveLoading = c.adaptiveFreezing = false;   // whatever was kept from before
     c.refresh();
-    Arrange arrange (c);
+    uikf::Carried<Arrange> arrange (c);
     arrange.setSize (1200, 500);
     arrange.resized();
     MessageManager::getInstance()->runDispatchLoopUntil (20);
-    auto button = [&] (Id track) -> Button*
+    auto button = [&] (Id track) -> theme::HouseButton*
     {
-        Button* found = nullptr;
+        theme::HouseButton* found = nullptr;
         std::function<void (Component&)> find = [&] (Component& comp)
         {
             for (auto* ch : comp.getChildren())
-                if (auto* h = dynamic_cast<TrackHeader*> (ch); h && h->id == track)
+                if (auto* h = dynamic_cast<uikf::JuceView*> (ch); h && uikf::viewIn<TrackHeader> (h) != nullptr && uikf::viewIn<TrackHeader> (h)->id == track)
                 {
                     for (auto* b : h->getChildren())
-                        if (auto* btn = dynamic_cast<Button*> (b); btn && btn->getTitle() == "Keep Loaded") found = btn;
+                        if (auto* btn = uikf::viewIn<theme::HouseButton> (b); btn && btn->getTitle() == "Keep Loaded") found = btn;
                 }
                 else find (*ch);
         };
@@ -752,13 +754,13 @@ TEST ("keep loaded: a track's header button stops it being unloaded or frozen fo
     CHECK (! keep->getToggleState());
     // Only where it could act: the Piano has clips, and freezing is off.
     CHECK (button (playing) != nullptr && ! button (playing)->isVisible());
-    CHECK (engine.instance (d2) == nullptr);
+    CHECK (engine.deviceInstance (d2) == nullptr);
     keep->triggerClick();
     MessageManager::getInstance()->runDispatchLoopUntil (20);
     CHECK (c.project.track (empty)->keepLoaded);
     CHECK (keep->getToggleState());
     CHECK (c.parked.empty());
-    CHECK (engine.instance (d2) != nullptr);
+    CHECK (engine.deviceInstance (d2) != nullptr);
     CHECK_EQ (c.history.undoLabel(), std::string ("Keep Loaded"));
     CHECK (c.trackFootnote (empty) != "Unloaded until chosen");
     // Kept with the song.
@@ -778,7 +780,7 @@ TEST ("keep loaded: a track's header button stops it being unloaded or frozen fo
     c.undo();
     MessageManager::getInstance()->runDispatchLoopUntil (20);
     CHECK (! c.project.track (empty)->keepLoaded);
-    CHECK (engine.instance (d2) == nullptr);
+    CHECK (engine.deviceInstance (d2) == nullptr);
     c.setAdaptiveLoading (false);
 }
 
@@ -837,7 +839,7 @@ TEST ("patch maps: a patch's own map goes on with its new track, one undo step, 
     e.map = mapNamed ("The Library's Map");
     db.entries = { e };
     c.saveLibraryDatabase (db);
-    PluginDescription d;
+    kf::plugins::Description d;
     CHECK (PluginManager::descriptionFor (synth(), d));
 
     const auto patchMap = mapNamed ("OTSYS Violin 1 Attribute");
@@ -921,7 +923,7 @@ TEST ("track presets: saved from the song and loaded into another, beside the ch
     const auto& loaded = c.project.tracks[(size_t) at];
     CHECK_EQ (loaded.name, std::string ("Strings"));
     CHECK_EQ (loaded.delayMs, -80.0);
-    CHECK (! loaded.devices.empty() && engine.instance (loaded.devices.front().id) != nullptr);
+    CHECK (! loaded.devices.empty() && engine.deviceInstance (loaded.devices.front().id) != nullptr);
     CHECK_EQ (c.history.undoLabel(), std::string ("Load Track Preset My Strings"));
 }
 
@@ -1001,7 +1003,7 @@ TEST ("UAT 9 December: the export queue's window and its buttons stay put howeve
     struct Shape { juce::Rectangle<int> window; std::vector<juce::Rectangle<int>> buttons; std::vector<bool> on; };
     auto shape = [&c]
     {
-        std::unique_ptr<AlertWindow> w (orchestra::exportQueueWindow (c));
+        auto w = uikf::toJuce (orchestra::exportQueueWindow (c));
         Shape s;
         s.window = w->getBounds();
         for (int i = 0; i < w->getNumChildComponents(); ++i)
@@ -1010,7 +1012,6 @@ TEST ("UAT 9 December: the export queue's window and its buttons stay put howeve
                 s.buttons.push_back (b->getBounds());
                 s.on.push_back (b->isEnabled());
             }
-        for (int i = w->getNumCustomComponents(); --i >= 0;) delete w->getCustomComponent (i);
         return s;
     };
     const auto empty = shape();

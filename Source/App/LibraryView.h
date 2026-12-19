@@ -27,25 +27,27 @@
 #include "LibraryScanner.h"
 #include "PreviewPlayer.h"
 #include "Theme.h"
+#include "Uikf.h"
 
 namespace kal
 {
 
 // A favourite's star, filled when it is one: the Sounds tab's, the Plug-ins and Patches tabs' too (0185).
-void drawFavouriteStar (juce::Graphics&, juce::Rectangle<float>, bool on);
+void drawFavouriteStar (Pen&, kf::draw::Rect, bool on);
 
-class LibraryView : public juce::Component, private juce::Timer
+// Kalibre's own view (kf::ui, 0197, layer 2); its list and buttons JUCE's until layer 4.
+class LibraryView : public kf::ui::View, private kf::Timer
 {
 public:
     explicit LibraryView (Controller&);
     ~LibraryView() override;
-    void paint (juce::Graphics&) override;
+    void paint (kf::draw::Canvas&) override;
     void resized() override;
 
-    void setFilter (const juce::String&);
+    void setFilter (const kf::String&);
     // Where the settings and the index live: Kalibre's own folder, or another (tests).
-    static juce::File defaultStore();
-    void useStore (const juce::File&);
+    static kf::File defaultStore();
+    void useStore (const kf::File&);
 
     library::Settings& settings() { return s; }
     void saveSettings();
@@ -64,8 +66,8 @@ public:
 
     // What's shown, and doing what a click or a key does (also for tests).
     const std::vector<library::Row>& shown() const { return rows; }
-    juce::ListBox& list() { return listBox; }
-    juce::Button& autoPlayToggle() { return autoPlayButton; }
+    theme::ListBox& list() { return listBox; }
+    theme::HouseButton& autoPlayToggle() { return autoPlayButton; }
     void refreshRows();
     // Chooses the row's sound and, with Auto-Play on (or `play`), plays it.
     void hear (int row, bool play = false);
@@ -81,47 +83,48 @@ public:
 
 private:
     Controller& c;
-    juce::File store;
+    kf::File store;
     library::Settings s;
     std::unique_ptr<LibraryScanner> scan;
     std::unique_ptr<PreviewPlayer> preview;
     std::vector<library::Row> rows;
-    juce::String filter;
-    juce::String lastStatus;
+    kf::String filter;
+    kf::String lastStatus;
 
     theme::HouseButton foldersView { "Folders", "Show the sounds in their folders." };
     theme::HouseButton flatView { "All Items", "Every sound in one list, without folders." };
-    theme::HouseButton favouritesOnly { juce::String::fromUTF8 ("\xe2\x98\x85 Only"), "Show only favourites: sounds and folders marked with a star.", true };
-    theme::HouseButton drumsButton { juce::String::fromUTF8 ("Drums \xe2\x96\xbe"), "Show only drum sounds, or one kind of them: kicks, snares, hats... "
+    theme::HouseButton favouritesOnly { kf::String::fromUTF8 ("\xe2\x98\x85 Only"), "Show only favourites: sounds and folders marked with a star.", true };
+    theme::HouseButton drumsButton { kf::String::fromUTF8 ("Drums \xe2\x96\xbe"), "Show only drum sounds, or one kind of them: kicks, snares, hats... "
                                                                                     "A drum is short, starts with a hit and dies away; its kind is read from its name or folder, "
                                                                                     "or heard when they don't say.", true };
     drumsound::Cache drumCache;          // each sound's verdict, kept between filterings (0106)
     void drumsMenu();
-    theme::HouseButton orderButton { juce::String::fromUTF8 ("A to Z \xe2\x96\xbe"), "The order: A to Z, or shuffled (within each folder, or the whole list)." };
+    theme::HouseButton orderButton { kf::String::fromUTF8 ("A to Z \xe2\x96\xbe"), "The order: A to Z, or shuffled (within each folder, or the whole list)." };
     theme::HouseButton syncButton { "Sync", "Previews play at the song's tempo: MIDI always, a sample when its tempo is known "
                                             "(in its name, like \"Drums 96bpm\", or in the file). Off: as they were made.", true };
     theme::HouseButton autoPlayButton { "Auto-Play", "Choosing a sound plays it. Off: choosing is silent; click the sound's picture above the list to hear it.", true };
-    theme::HouseButton editFolders { juce::String::fromUTF8 ("Folders\xe2\x80\xa6"), "Choose the folders Kalibre looks in for sounds, or take one out." };
-    theme::HouseButton chooseButton { juce::String::fromUTF8 ("Choose Folders\xe2\x80\xa6"), "Choose the folders with your samples and MIDI files." };
-    std::unique_ptr<juce::FileChooser> chooser;
+    theme::HouseButton editFolders { kf::String::fromUTF8 ("Folders\xe2\x80\xa6"), "Choose the folders Kalibre looks in for sounds, or take one out." };
+    theme::HouseButton chooseButton { kf::String::fromUTF8 ("Choose Folders\xe2\x80\xa6"), "Choose the folders with your samples and MIDI files." };
+    uikf::FilePanels chooser;
 
     struct Strip;
     struct Model;
     struct List;
     std::unique_ptr<Strip> strip;
     std::unique_ptr<Model> model;
-    std::unique_ptr<juce::ListBox> listPtr;
-    juce::ListBox& listBox;
+    std::unique_ptr<theme::ListBox> listPtr;
+    theme::ListBox& listBox;
 
     double songBpm() const;
     void orderMenu();
     void itemMenu (int row);
     void folderMenu (int row);
     void timerCallback() override;
-    juce::String status() const;
-    std::unique_ptr<juce::ListBox> makeList();
+    kf::String status() const;
+    std::unique_ptr<theme::ListBox> makeList();
     friend struct Model;
     friend struct List;
+    uikf::Children jucePart { *this };
 };
 
 } // namespace kal

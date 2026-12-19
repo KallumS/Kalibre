@@ -6,9 +6,11 @@
 #include <map>
 #include "DrumSounds.h"
 #include "BuiltinInstruments.h"
+#include "OwnProcessor.h"
 #include "Controller.h"
 #include "Edit.h"
 #include "Engine.h"
+#include "UiJuce.h"
 #include "LibraryFolders.h"
 #include "LibraryView.h"
 #include "PluginManager.h"
@@ -97,7 +99,8 @@ const library::Item* find (const library::Index& ix, const File& f)
     return it != ix.items.end() ? &it->second : nullptr;
 }
 
-float loudest (const AudioBuffer<float>& b, int from = 0, int to = -1)
+template <typename AnyBuffer>   // JUCE's or Kalibre's
+float loudest (const AnyBuffer& b, int from = 0, int to = -1)
 {
     if (to < 0) to = b.getNumSamples();
     float m = 0;
@@ -335,7 +338,7 @@ TEST ("sounds: a preview follows the song's tempo with Sync on, a sample when it
     CHECK (beat && pad && chords);
     if (! (beat && pad && chords)) return;
     const double rate = 48000;
-    auto seconds = [rate] (const std::unique_ptr<AudioBuffer<float>>& b) { return b ? b->getNumSamples() / rate : -1.0; };
+    auto seconds = [rate] (const std::unique_ptr<kf::audio::Buffer<float>>& b) { return b ? b->getNumSamples() / rate : -1.0; };
 
     // A 120 BPM loop in a 60 BPM song: twice as long, synced; as it was, not.
     const auto synced = PreviewPlayer::render (*beat, true, 60, rate);
@@ -376,7 +379,7 @@ TEST ("sounds: the player plays the preview through the audio device, starting o
     auto block = [&]
     {
         out.clear();
-        player.audioDeviceIOCallbackWithContext (nullptr, 0, out.getArrayOfWritePointers(), 2, out.getNumSamples(), {});
+        player.audioDeviceIOCallback (nullptr, 0, out.getArrayOfWritePointers(), 2, out.getNumSamples());
         return loudest (out);
     };
     CHECK_EQ (block(), 0.0f);    // waiting for the beat
@@ -403,19 +406,19 @@ TEST ("sounds: Up and Down hear the next sound; folders open and shut; a star ma
     view.hear (first);
     CHECK_EQ (view.list().getSelectedRow(), first);
     CHECK_EQ (view.player().playingPath(), pathOf (dir, "Drums/Beat 120bpm.wav"));
-    view.list().keyPressed (KeyPress (KeyPress::downKey));
+    view.list().keyPressed (uikf::toKf (KeyPress (KeyPress::downKey)));
     CHECK_EQ (view.list().getSelectedRow(), first + 1);
     CHECK_EQ (view.player().playingPath(), pathOf (dir, "Drums/Groove.wav"));
-    view.list().keyPressed (KeyPress (KeyPress::downKey));   // onto the Keys folder: nothing new heard
+    view.list().keyPressed (uikf::toKf (KeyPress (KeyPress::downKey)));   // onto the Keys folder: nothing new heard
     CHECK_EQ (view.player().playingPath(), pathOf (dir, "Drums/Groove.wav"));
-    view.list().keyPressed (KeyPress (KeyPress::leftKey));   // shuts it
+    view.list().keyPressed (uikf::toKf (KeyPress (KeyPress::leftKey)));   // shuts it
     CHECK_EQ ((int) view.shown().size(), 5);
-    view.list().keyPressed (KeyPress (KeyPress::rightKey));  // opens it again
+    view.list().keyPressed (uikf::toKf (KeyPress (KeyPress::rightKey)));  // opens it again
     CHECK_EQ ((int) view.shown().size(), 8);
-    view.list().keyPressed (KeyPress (KeyPress::downKey));
+    view.list().keyPressed (uikf::toKf (KeyPress (KeyPress::downKey)));
     CHECK_EQ (view.player().playingPath(), pathOf (dir, "Keys/Chords.mid"));
-    view.list().keyPressed (KeyPress (KeyPress::upKey));
-    view.list().keyPressed (KeyPress (KeyPress::upKey));
+    view.list().keyPressed (uikf::toKf (KeyPress (KeyPress::upKey)));
+    view.list().keyPressed (uikf::toKf (KeyPress (KeyPress::upKey)));
     CHECK_EQ (view.player().playingPath(), pathOf (dir, "Drums/Groove.wav"));
 
     // A favourite, kept in the settings saved; Favourites Only shows just it.
@@ -471,7 +474,7 @@ TEST ("sounds: right-click makes a new track with Kalibre Sampler or Synth, as o
     CHECK_EQ (t->devices[0].plugin.identifier, samplerRef().identifier);
     CHECK (t->clips().empty());
     c.refresh();
-    auto* sampler = dynamic_cast<KalibreSampler*> (lib.engine.instance (t->devices[0].id));
+    auto* sampler = kfOf<KalibreSampler> (lib.engine.deviceInstance (t->devices[0].id));
     CHECK (sampler != nullptr);
     if (sampler) CHECK_EQ (sampler->file().getFullPathName().toStdString(), beat);
     const Id made = t->id;
@@ -503,10 +506,10 @@ TEST ("sounds: right-click makes a new track with Kalibre Sampler or Synth, as o
     // Dragged, a sound is a file, as the arrangement takes it.
     view.settings().flat = true;
     view.refreshRows();
-    juce::SparseSet<int> rows;
-    rows.addRange ({ 0, 1 });
+    kf::ui::RowSet rows;
+    rows.addRange (0, 1);
     auto* model = view.list().getListBoxModel();
-    CHECK (model->getDragSourceDescription (rows).toString().startsWith ("file:"));
+    CHECK (model->getDragSourceDescription (rows).startsWith ("file:"));
 }
 
 TEST ("sounds: Library Folders takes a folder out of the search; its sounds leave the list")
@@ -646,21 +649,20 @@ TEST ("split at transients: a Sensitivity, said with how many clips it makes as 
     host.setSize (1000, 700);
     ui::setHost (&host);
     askTransients (c, "Split at Transients", { { one, {} } }, [&c, one] (double s) { c.splitAtTransients (one, s); });
-    AlertWindow* asked = nullptr;
-    for (auto* ch : host.getChildren()) if (auto* a = dynamic_cast<AlertWindow*> (ch)) asked = a;
+    auto* asked = uikf::askedIn (host);
     CHECK (asked != nullptr);
-    Slider* slider = nullptr;
-    std::function<void (Component&)> find = [&] (Component& comp) { for (auto* ch : comp.getChildren()) { if (auto* s = dynamic_cast<Slider*> (ch)) slider = s; else find (*ch); } };
-    if (asked) find (*asked);
+    theme::Slider* slider = nullptr;
+    std::function<void (Component&)> find = [&] (Component& comp) { for (auto* ch : comp.getChildren()) { if (auto* s = uikf::viewIn<theme::Slider> (ch)) slider = s; else find (*ch); } };
+    if (asked) find (*uikf::componentOf (*asked));
     CHECK (slider != nullptr);
     if (asked && slider)
     {
-        auto* panel = slider->getParentComponent();
-        slider->setValue (0.0, sendNotificationSync);
+        auto* panel = uikf::componentOf (*slider)->getParentComponent();
+        slider->setValue (0.0, kf::ui::Slider::Notify::sync);
         CHECK_EQ (panel->getDescription(), String ("Makes 2 clips, one for each hit."));
-        slider->setValue (100.0, sendNotificationSync);
+        slider->setValue (100.0, kf::ui::Slider::Notify::sync);
         CHECK_EQ (panel->getDescription(), String ("Makes 4 clips, one for each hit."));
-        asked->exitModalState (1);
+        asked->answer (1);
         MessageManager::getInstance()->runDispatchLoopUntil (50);
         CHECK_EQ (c.project.track (t)->clips().size(), (size_t) 4);
         CHECK_EQ (c.transientSensitivity, 1.0);
@@ -711,7 +713,7 @@ TEST ("sounds: Sync switched while a sound plays changes it at once, carrying on
     auto block = [&]
     {
         out.clear();
-        player.audioDeviceIOCallbackWithContext (nullptr, 0, out.getArrayOfWritePointers(), 2, out.getNumSamples(), {});
+        player.audioDeviceIOCallback (nullptr, 0, out.getArrayOfWritePointers(), 2, out.getNumSamples());
         return loudest (out);
     };
     for (int i = 0; i < 9; ++i) block();   // nearly half a second in

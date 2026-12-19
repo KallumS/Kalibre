@@ -13,17 +13,17 @@ namespace kal::pictures
 {
 namespace
 {
-juce::Image fromCG (CGImageRef cg)
+kf::draw::Image fromCG (CGImageRef cg)
 {
     if (cg == nullptr) return {};
     const auto w = (int) CGImageGetWidth (cg), h = (int) CGImageGetHeight (cg);
     if (w <= 0 || h <= 0) return {};
-    juce::Image out (juce::Image::ARGB, w, h, true);
+    kf::draw::Image out (w, h, true);
     {
-        juce::Image::BitmapData px (out, juce::Image::BitmapData::readWrite);
+        auto& px = out.edit();
         auto space = CGColorSpaceCreateWithName (kCGColorSpaceSRGB);
-        // JUCE's ARGB is premultiplied, blue first in memory.
-        auto ctx = CGBitmapContextCreate (px.data, (size_t) w, (size_t) h, 8, (size_t) px.lineStride, space,
+        // Premultiplied 0xAARRGGBB words: blue first in memory.
+        auto ctx = CGBitmapContextCreate (px.pixels.data(), (size_t) w, (size_t) h, 8, (size_t) w * 4, space,
                                           (uint32_t) kCGImageAlphaPremultipliedFirst | (uint32_t) kCGBitmapByteOrder32Little);
         if (ctx != nullptr)
         {
@@ -43,21 +43,14 @@ WindowListImage windowListImage()
 }
 } // namespace
 
-juce::Image grabNative (juce::Component& c)
+namespace
 {
-    auto* peer = c.getPeer();
-    if (peer == nullptr || ! c.isShowing()) return {};
-    auto* view = (NSView*) peer->getNativeHandle();
+// What's on the screen where `inView` is in `view` (in its own points).
+kf::draw::Image grabIn (NSView* view, NSRect inView)
+{
     NSWindow* window = [view window];
     if (view == nil || window == nil) return {};
-
-    // Where `c` is in the view (JUCE's views count from the top left), in points.
-    auto& top = peer->getComponent();
-    const double ratio = top.getWidth() > 0 ? [view bounds].size.width / (double) top.getWidth() : 1.0;
-    const auto a = top.getLocalArea (&c, c.getLocalBounds());
-    const NSRect inView = NSMakeRect (a.getX() * ratio, a.getY() * ratio, a.getWidth() * ratio, a.getHeight() * ratio);
-
-    juce::Image img;
+    kf::draw::Image img;
     if (auto fn = windowListImage())
     {
         // In the screen's coordinates as the window server counts them: from the top left of the main screen.
@@ -80,6 +73,32 @@ juce::Image grabNative (juce::Component& c)
         }
     }
     return img;
+}
+} // namespace
+
+kf::draw::Image grabNativeIn (void* window, kf::draw::IntRect a, int windowWidth)
+{
+    auto* view = (NSView*) window;
+    if (view == nil) return {};
+    // Where it is in the view (counting from the top left), in points.
+    const double ratio = windowWidth > 0 ? [view bounds].size.width / (double) windowWidth : 1.0;
+    return grabIn (view, NSMakeRect (a.x * ratio, a.y * ratio, a.w * ratio, a.h * ratio));
+}
+
+kf::draw::Image grabNative (juce::Component& c)
+{
+    auto* peer = c.getPeer();
+    if (peer == nullptr || ! c.isShowing()) return {};
+    auto& top = peer->getComponent();
+    const auto r = top.getLocalArea (&c, c.getLocalBounds());
+    return grabNativeIn (peer->getNativeHandle(), { r.getX(), r.getY(), r.getWidth(), r.getHeight() }, top.getWidth());
+}
+
+kf::draw::Image grabNativeView (void* handle)
+{
+    auto* view = (NSView*) handle;
+    if (view == nil || [view isHiddenOrHasHiddenAncestor]) return {};
+    return grabIn (view, [view bounds]);
 }
 
 } // namespace kal::pictures

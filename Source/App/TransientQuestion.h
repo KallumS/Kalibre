@@ -9,6 +9,7 @@
 #pragma once
 
 #include "Controller.h"
+#include "Text.h"
 
 namespace kal
 {
@@ -17,14 +18,14 @@ namespace kal
 struct TransientSource
 {
     Id clip = 0;
-    juce::File file;
+    kf::File file;
 };
 
 // "4 clips: one for each of the 3 hits, and one for what comes before the
 // first", or "4 clips, one for each hit": the clips counted as the Sample
 // Editor counts the hits (the UAT).
-juce::String clipsForHits (int clips, int hits);
+kf::String clipsForHits (int clips, int hits);
 
-void askTransients (Controller&, const juce::String& title, std::vector<TransientSource>, std::function<void (double sensitivity)> go);
+void askTransients (Controller&, const kf::String& title, std::vector<TransientSource>, std::function<void (double sensitivity)> go);
 
 } // namespace kal

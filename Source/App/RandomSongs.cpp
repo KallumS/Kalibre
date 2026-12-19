@@ -1,6 +1,8 @@
 // The Random button's song (decision 0101): what Kalibre has to choose from,
 // the song made by Core's RandomSong, its sounds made ready, put in its place.
+#include "Base64.h"
 #include "Controller.h"
+#include "OwnTypes.h"
 
 #include "AudioFiles.h"
 #include "BuiltinInstruments.h"
@@ -18,14 +20,14 @@ using namespace juce;
 namespace
 {
 // Plug-ins that measure or route rather than sound: not chosen by chance.
-bool notForChance (const String& name)
+bool notForChance (const kf::String& name)
 {
     for (auto* w : { "analy", "meter", "tuner", "scope", "spectrum", "loudness", "test", "utility", "monitor", "midi learn", "router" })
         if (name.containsIgnoreCase (w)) return true;
     return false;
 }
 
-bool soundsLikeDrums (const String& text)
+bool soundsLikeDrums (const kf::String& text)
 {
     for (auto* w : { "drum", "kit", "808", "909", "beat", "battery", "percuss", "kick", "snare" })
         if (text.containsIgnoreCase (w)) return true;
@@ -37,12 +39,12 @@ bool soundsLikeDrums (const String& text)
 int dropUnloaded (Project& p, Engine& engine, const std::set<Id>& added)
 {
     std::vector<Id> dead;
-    for (auto id : added) if (p.device (id) && ! engine.instance (id)) dead.push_back (id);
+    for (auto id : added) if (p.device (id) && ! engine.deviceInstance (id)) dead.push_back (id);
     for (auto id : dead) edit::removeDevice (p, id);
     return (int) dead.size();
 }
 
-randomsong::Choice own (const String& name, PluginRef ref, DeviceRole role, bool wantsSample = false)
+randomsong::Choice own (const kf::String& name, PluginRef ref, DeviceRole role, bool wantsSample = false)
 {
     randomsong::Choice c;
     c.name = name.toStdString();
@@ -80,7 +82,7 @@ randomsong::Catalogue Controller::randomCatalogue (const library::Index& sounds)
     }
     for (auto& s : jsfxDevices())
     {
-        const String id (s.id);
+        const kf::String id (s.id);
         if (id == "reese-basser") cat.instruments.push_back (own (s.name, jsfxRef (s), s.role));
         if (id == "reverberator") cat.effects.push_back (own (s.name, jsfxRef (s), s.role));
         if (id == "midi-evolver") cat.midiEffects.push_back (own (s.name, jsfxRef (s), s.role));
@@ -88,15 +90,15 @@ randomsong::Catalogue Controller::randomCatalogue (const library::Index& sounds)
     // The musician's sounds, as the Sounds tab's scan knows them.
     for (auto& [path, it] : sounds.items)
     {
-        if (! it.readable || it.kind != library::Kind::Audio || ! File (String (path)).existsAsFile()) continue;
+        if (! it.readable || it.kind != library::Kind::Audio || ! kf::File (kf::String (path)).existsAsFile()) continue;
         randomsong::Sample s;
         s.path = path;
-        s.name = File (String (path)).getFileNameWithoutExtension().toStdString();
+        s.name = kf::File (kf::String (path)).getFileNameWithoutExtension().toStdString();
         s.seconds = it.seconds;
         s.sampleRate = it.sampleRate > 0 ? it.sampleRate : 48000;
         s.channels = it.channels > 0 ? it.channels : 2;
         s.bpm = it.tempoTrusted() ? it.bpm : 0;
-        s.drums = soundsLikeDrums (String (s.name));
+        s.drums = soundsLikeDrums (kf::String (s.name));
         s.note = it.note;
         cat.samples.push_back (s);
     }
@@ -122,10 +124,10 @@ bool Controller::randomDevices (Id trackId, unsigned seed, bool replace)
     if (t->holdsClips()) for (auto& cl : t->clips()) (cl.isMidi() ? hasMidi : hasAudio) = true;
     const bool notes = t->kind == TrackKind::Track && (hasMidi || ! hasAudio);
     const bool instrument = notes && ! hasInstrument;
-    const bool drums = String (t->name).containsIgnoreCase ("drum") || String (t->name).containsIgnoreCase ("beat")
-                    || String (t->name).containsIgnoreCase ("perc");
+    const bool drums = kf::String (t->name).containsIgnoreCase ("drum") || kf::String (t->name).containsIgnoreCase ("beat")
+                    || kf::String (t->name).containsIgnoreCase ("perc");
     const auto picks = randomsong::devices (randomCatalogue (sounds ? *sounds : none), seed, instrument, drums, notes && (instrument || hasInstrument));
-    if (picks.empty()) { say ("There's nothing to add: scan for plug-ins in " + String (platform::inSettings ("Plug-in Manager")) + "."); return false; }
+    if (picks.empty()) { say ("There's nothing to add: scan for plug-ins in " + kf::String (platform::inSettings ("Plug-in Manager")) + "."); return false; }
     // Each Sampler's sound loaded before it goes in.
     std::vector<std::string> states;
     for (auto& pk : picks)
@@ -134,18 +136,17 @@ bool Controller::randomDevices (Id trackId, unsigned seed, bool replace)
         if (! pk.sample.empty())
         {
             KalibreSampler sampler;
-            String error;
-            if (sampler.load (File (String (pk.sample)), error))
+            kf::String error;   // the sampler's
+            if (sampler.load (kf::File (kf::String (pk.sample)), error))
             {
-                MemoryBlock m;
-                sampler.getStateInformation (m);
-                state = m.toBase64Encoding().toStdString();
+                const auto kept = sampler.getState();
+                state = kf::base64::blockToText (kept.data(), kept.size()).toStdString();
             }
         }
         states.push_back (state);
     }
-    StringArray names;
-    for (auto& pk : picks) names.add (String (pk.choice.name));
+    std::vector<kf::String> names;
+    for (auto& pk : picks) names.push_back (pk.choice.name);
     if (t->isCue())
     {
         bool any = false;
@@ -172,14 +173,14 @@ bool Controller::randomDevices (Id trackId, unsigned seed, bool replace)
             if (auto* dev = p.device (d); dev && ! states[i].empty()) dev->state = states[i];
         }
     });
-    StringArray kept;
-    for (auto id : added) if (auto* d = project.device (id); d && engine.instance (id)) kept.add (String (d->plugin.name));
+    std::vector<kf::String> kept;
+    for (auto id : added) if (auto* d = project.device (id); d && engine.deviceInstance (id)) kept.push_back (d->plugin.name);
     // Taken out within the same undo step: Undo still goes back to before the click.
     const int gone = dropUnloaded (project, engine, added);
     if (gone > 0) syncEngine();
     zoneTab = ZoneTab::Devices;
-    say ("Random devices on " + String (project.track (trackId)->name) + ": " + (kept.isEmpty() ? String ("none") : kept.joinIntoString (", "))
-         + (gone > 0 ? " (" + String (gone) + (gone == 1 ? " plug-in couldn't" : " plug-ins couldn't") + " be loaded, and " + (gone == 1 ? "was" : "were") + " left out)." : String (".")),
+    say ("Random devices on " + kf::String (project.track (trackId)->name) + ": " + (kept.empty() ? kf::String ("none") : kf::join (kept, ", "))
+         + (gone > 0 ? " (" + kf::String (gone) + (gone == 1 ? " plug-in couldn't" : " plug-ins couldn't") + " be loaded, and " + (gone == 1 ? "was" : "were") + " left out)." : kf::String (".")),
          gone > 0, true);
     sendChangeMessage();
     return true;
@@ -205,21 +206,20 @@ bool Controller::randomSong (const library::Index& sounds, unsigned seed, bool a
         for (auto& c : t.clips())
             if (! c.isMidi())
             {
-                const File f (String (c.audio.file));
-                if (audiofile::isFloatWav (f)) continue;
-                const auto copy = recordingsFolder().getNonexistentChildFile (f.getFileNameWithoutExtension(), ".wav");
-                if (audiofile::convertToFloatWav (f, copy)) c.audio.file = copy.getFullPathName().toStdString();
+                const kf::File f (kf::String (c.audio.file));
+                if (audiofile::isFloatWav (toJuce (f))) continue;
+                const auto copy = recordingsFolder().getNonexistentChildFile (toJuce (f.getFileNameWithoutExtension()), ".wav");
+                if (audiofile::convertToFloatWav (toJuce (f), copy)) c.audio.file = copy.getFullPathName().toStdString();
             }
     // Each Sampler with its sound loaded, saved in its state as the browser's New Track does.
     for (auto& [device, path] : made.samplerSamples)
         if (auto* d = p.device (device))
         {
             KalibreSampler sampler;
-            String error;
-            if (! sampler.load (File (String (path)), error)) continue;
-            MemoryBlock state;
-            sampler.getStateInformation (state);
-            d->state = state.toBase64Encoding().toStdString();
+            kf::String error;   // the sampler's
+            if (! sampler.load (kf::File (kf::String (path)), error)) continue;
+            const auto kept = sampler.getState();
+            d->state = kf::base64::blockToText (kept.data(), kept.size()).toStdString();
         }
     // Each Kalibre Drums with a drum hit of its kind on each pad; the drums clip plays it, not its own steps.
     for (auto id : made.drumKits)
@@ -232,9 +232,8 @@ bool Controller::randomSong (const library::Index& sounds, unsigned seed, bool a
             for (size_t i = 0; i < k.pads.size() && i < chosen.size(); ++i)
                 if (! chosen[i].empty()) k.pads[i].sample = chosen[i];
             kit.setKit (k);
-            MemoryBlock state;
-            kit.getStateInformation (state);
-            d->state = state.toBase64Encoding().toStdString();
+            const auto kept = kit.getState();
+            d->state = kf::base64::blockToText (kept.data(), kept.size()).toStdString();
         }
     // The house colours, a track each.
     auto& colours = theme::trackColours();
@@ -268,7 +267,7 @@ bool Controller::randomSong (const library::Index& sounds, unsigned seed, bool a
         focusTrack = first;
         selectedTracks = { focusTrack };
         sendChangeMessage();
-        say ("Random tracks added: " + String (made.summary) + "." + (gone > 0 ? " (" + String (gone) + (gone == 1 ? " plug-in couldn't be loaded and was left out.)" : " plug-ins couldn't be loaded and were left out.)") : String()),
+        say ("Random tracks added: " + kf::String (made.summary) + "." + (gone > 0 ? " (" + kf::String (gone) + (gone == 1 ? " plug-in couldn't be loaded and was left out.)" : " plug-ins couldn't be loaded and were left out.)") : kf::String()),
              false, true);
         lastRandomParts = made.parts;
         return true;
@@ -282,8 +281,8 @@ bool Controller::randomSong (const library::Index& sounds, unsigned seed, bool a
     history.clear();
     // The activity log says it began by chance, with what was made (0135).
     activityLog.clear();
-    logActivity (activity::Kind::New, "A new random song (the Random button), in Kalibre " + String (KALIBRE_VERSION) + ": " + String (made.summary));
-    file = File();
+    logActivity (activity::Kind::New, "A new random song (the Random button), in Kalibre " + kf::String (KALIBRE_VERSION) + ": " + kf::String (made.summary));
+    file = kf::File();
     dirty = true;
     focusTrack = project.tracks.front().id;
     selectedTracks = { focusTrack };
@@ -296,8 +295,8 @@ bool Controller::randomSong (const library::Index& sounds, unsigned seed, bool a
     const int gone = dropUnloaded (project, engine, every);
     if (gone > 0) syncEngine();
     sendChangeMessage();
-    say ("A random song: " + String (made.summary) + ". Press Space to hear it; click Random again for another."
-         + (gone > 0 ? " (" + String (gone) + (gone == 1 ? " plug-in couldn't be loaded and was left out.)" : " plug-ins couldn't be loaded and were left out.)") : String()));
+    say ("A random song: " + kf::String (made.summary) + ". Press Space to hear it; click Random again for another."
+         + (gone > 0 ? " (" + kf::String (gone) + (gone == 1 ? " plug-in couldn't be loaded and was left out.)" : " plug-ins couldn't be loaded and were left out.)") : kf::String()));
     lastRandomParts = made.parts;
     return true;
 }

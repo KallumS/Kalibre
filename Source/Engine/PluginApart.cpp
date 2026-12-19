@@ -1,18 +1,40 @@
 // PluginApart: the stand-in (Kalibre's side) and the helper (the plug-in's
+#include "Threads.h"
+#include "DevicePanel.h"
+#include "DeviceInstance.h"
+#include "BuiltFor.h"   // KF_MAC, KF_WINDOWS, KF_LINUX (0199 layer 7)
+#include "OwnTypes.h"
+#include "System.h"
+#include "Clock.h"
+#include "Maths.h"
+#include "MessageLoop.h"
+#include "Messages.h"
 // side), in one file so the two never disagree about what they write.
 // See PluginApart.h, PluginApartWire.h and docs/framework/plugins-apart.md (0192).
 #include "PluginApart.h"
+#include "Editors.h"
+#include "Streams.h"
+#include "AraHost.h"
+#include "KontaktLoad.h"
 #include "PluginApartWorkgroup.h"
 #include "CrashReports.h"
 #include "CrashContext.h"
 #include "Folders.h"
 #include "PluginApartWindow.h"
 #include "PluginApartWire.h"
+#include "PluginApartPlayed.h"
+#include "ChannelSet.h"
 #include "PluginManager.h"
 #include "Vst3Host.h"
+#include "LadspaHost.h"
 #include "AuHost.h"
+#if ! KF_WINDOWS
+ #include "Lv2Host.h"
+#endif
 
+#include <algorithm>
 #include <cstdio>
+#include <functional>
 #include <cstdlib>
 #include <cstring>
 #include <new>
@@ -29,67 +51,73 @@ std::atomic<bool> runningAsHelper { false };
 
 //==============================================================================
 // What's written to each other on the control line: a plug-in's ref, and what it is.
-void writeRef (OutputStream& o, const PluginRef& r)
+void writeRef (kf::OutputStream& o, const PluginRef& r)
 {
-    o.writeString (String::fromUTF8 (r.format.c_str()));
-    o.writeString (String::fromUTF8 (r.identifier.c_str()));
-    o.writeString (String::fromUTF8 (r.name.c_str()));
-    o.writeString (String::fromUTF8 (r.manufacturer.c_str()));
+    o.writeString (kf::String::fromUTF8 (r.format.c_str()));
+    o.writeString (kf::String::fromUTF8 (r.identifier.c_str()));
+    o.writeString (kf::String::fromUTF8 (r.name.c_str()));
+    o.writeString (kf::String::fromUTF8 (r.manufacturer.c_str()));
     o.writeInt (r.uid);
     o.writeBool (r.isInstrument);
-    o.writeString (String::fromUTF8 (r.description.c_str()));
+    o.writeString (kf::String::fromUTF8 (r.description.c_str()));
 }
 
-PluginRef readRef (InputStream& in)
+PluginRef readRef (kf::InputStream& in)
 {
     PluginRef r;
-    r.format = in.readString().toStdString();
-    r.identifier = in.readString().toStdString();
-    r.name = in.readString().toStdString();
-    r.manufacturer = in.readString().toStdString();
+    r.format = in.readString();
+    r.identifier = in.readString();
+    r.name = in.readString();
+    r.manufacturer = in.readString();
     r.uid = in.readInt();
     r.isInstrument = in.readBool();
-    r.description = in.readString().toStdString();
+    r.description = in.readString();
     return r;
 }
 
 struct ParameterInfo
 {
-    String id, name, label;
+    kf::String id, name, label;
     float defaultValue = 0, value = 0;
     int steps = 0x7fffffff;
     bool discrete = false, boolean = false, automatable = true, meta = false, inverted = false;
     int category = 0;
 };
 
-void writeLayout (OutputStream& o, const AudioProcessor::BusesLayout& l)
+// The same for Kalibre's own device, as JUCE's face for it said them (0199 layer 7, piece 5c,
+// step 5, part 4c): each set as JUCE's usual one for its channels (none, mono, stereo, else
+// numbered), each parameter as its stand-in said it.
+kf::audio::ChannelSet setOfCount (int n)
 {
-    for (auto* sets : { &l.inputBuses, &l.outputBuses })
+    using S = kf::audio::ChannelSet;
+    return n == 0 ? S::disabled() : n == 1 ? S::mono() : n == 2 ? S::stereo() : S::discreteChannels (n);
+}
+
+void writeLayout (kf::OutputStream& o, const DeviceInstance::Layout& l)
+{
+    for (auto* sets : { &l.inputs, &l.outputs })
     {
-        o.writeInt (sets->size());
-        for (auto& set : *sets) { o.writeString (set.getSpeakerArrangementAsString()); o.writeInt (set.size()); }
+        o.writeInt ((int) sets->size());
+        for (int n : *sets) { o.writeString (setOfCount (n).getSpeakerArrangementAsString()); o.writeInt (n); }
     }
 }
 
-AudioProcessor::BusesLayout readLayout (InputStream& in)
+DeviceInstance::Layout readOwnLayout (kf::InputStream& in)
 {
-    AudioProcessor::BusesLayout l;
-    for (auto* sets : { &l.inputBuses, &l.outputBuses })
+    DeviceInstance::Layout l;
+    for (auto* sets : { &l.inputs, &l.outputs })
     {
         const int n = in.readInt();
         for (int b = 0; b < n; ++b)
         {
-            const auto arrangement = in.readString();
-            const int channels = in.readInt();
-            auto set = channels == 0 ? AudioChannelSet::disabled() : AudioChannelSet::fromAbbreviatedString (arrangement);
-            if (set.size() != channels) set = AudioChannelSet::discreteChannels (channels);
-            sets->add (set);
+            in.readString();   // its arrangement: a device of Kalibre's own takes channels by count
+            sets->push_back (in.readInt());
         }
     }
     return l;
 }
 
-void writeInfo (OutputStream& o, AudioPluginInstance& p, int parameterCount)
+void writeInfo (kf::OutputStream& o, DeviceInstance& p, int parameterCount)
 {
     o.writeString (p.getName());
     if (auto xml = p.getPluginDescription().createXml()) o.writeString (xml->toString());
@@ -100,11 +128,10 @@ void writeInfo (OutputStream& o, AudioPluginInstance& p, int parameterCount)
         o.writeInt (n);
         for (int b = 0; b < n; ++b)
         {
-            // Each bus as it's made (its default layout, never "disabled"), then the layout it has now.
             auto* bus = p.getBus (input, b);
             o.writeString (bus->getName());
-            o.writeString (bus->getDefaultLayout().getSpeakerArrangementAsString());
-            o.writeInt (bus->getDefaultLayout().size());
+            o.writeString (setOfCount (bus->getDefaultChannels()).getSpeakerArrangementAsString());
+            o.writeInt (bus->getDefaultChannels());
             o.writeBool (bus->isEnabledByDefault());
         }
     }
@@ -121,9 +148,8 @@ void writeInfo (OutputStream& o, AudioPluginInstance& p, int parameterCount)
     auto& params = p.getParameters();
     for (int i = 0; i < parameterCount; ++i)
     {
-        auto* q = params[i];
-        auto* hosted = dynamic_cast<HostedAudioProcessorParameter*> (q);
-        o.writeString (hosted != nullptr ? hosted->getParameterID() : String (i));
+        auto* q = params[(size_t) i];
+        o.writeString (q->getParameterID());
         o.writeString (q->getName (1024));
         o.writeString (q->getLabel());
         o.writeFloat (q->getDefaultValue());
@@ -134,10 +160,14 @@ void writeInfo (OutputStream& o, AudioPluginInstance& p, int parameterCount)
         o.writeBool (q->isAutomatable());
         o.writeBool (q->isMetaParameter());
         o.writeBool (q->isOrientationInverted());
-        o.writeInt ((int) q->getCategory());
+        o.writeInt (0);   // JUCE's generic category: its stand-in had no other
     }
     o.writeBool (p.hasEditor());
+#if ! KF_WINDOWS
+    o.writeBool (vst3::isOwn (p) || au::isOwn (p) || lv2::isOwn (p));
+#else
     o.writeBool (vst3::isOwn (p) || au::isOwn (p));
+#endif
 }
 
 // Which layer of control the program's helper runs is chosen by its first argument;
@@ -159,30 +189,36 @@ std::function<void (PluginApart&)> PluginApart::onGone;
 
 bool PluginApart::inHelper() { return runningAsHelper.load(); }
 
+std::function<std::unique_ptr<apartplayed::Played> (PluginManager&, const PluginRef&, double, int, kf::String&)>&
+PluginApart::otherPlayedForTests()
+{
+    static std::function<std::unique_ptr<apartplayed::Played> (PluginManager&, const PluginRef&, double, int, kf::String&)> f;
+    return f;
+}
+
 std::function<bool (const PluginRef&)>& PluginApart::rule()
 {
     static std::function<bool (const PluginRef&)> r = [] (const PluginRef& ref)
     {
-        const auto wanted = SystemStats::getEnvironmentVariable ("KALIBRE_PLUGINS_APART", "none");
-        if (wanted != "all" || ref.format == "Kalibre") return false;
-        PluginDescription d;
-        if (PluginManager::descriptionFor (ref, d) && d.hasARAExtension) return false;   // ARA stays in Kalibre for now (layer 7)
-        return true;
+        const auto wanted = kf::system::environment ("KALIBRE_PLUGINS_APART", "none");
+        return wanted == "all" && ref.format != "Kalibre";   // ARA ones too, their session in their helper (layer 7)
     };
     return r;
 }
 
 //==============================================================================
 // The stand-in's parameter: its value is the mirrored one; setting it is seen by the helper on its next call.
-class PluginApart::Parameter : public HostedAudioProcessorParameter
+// (Its kind, JUCE's category, isn't carried: Kalibre's parameters have none, as its own hosting's.)
+class PluginApart::Parameter : public kf::plugins::PluginParameter
 {
 public:
-    Parameter (PluginApart& o, int i, ParameterInfo info) : owner (o), index (i), p (std::move (info)) {}
+    Parameter (PluginApart& o, int i, ParameterInfo info)
+        : PluginParameter (info.id, 0, info.name, attributesOf (info)), owner (o), index (i), p (std::move (info)) {}
 
     float getValue() const override { return mirror().value.load (std::memory_order_relaxed); }
     void setValue (float v) override
     {
-        changedAt.store (Time::getMillisecondCounter(), std::memory_order_relaxed);
+        changedAt.store (kf::time::msCounter(), std::memory_order_relaxed);
         auto& m = mirror();
         m.wanted.store (v, std::memory_order_relaxed);
         m.value.store (v, std::memory_order_relaxed);   // as set, until the plug-in's had it (after its next block)
@@ -190,38 +226,33 @@ public:
         wire::soundOf (owner.lines->sound).kalibreChanged.fetch_add (1, std::memory_order_release);
     }
     float getDefaultValue() const override { return p.defaultValue; }
-    String getName (int most) const override { return p.name.substring (0, most); }
-    String getLabel() const override { return p.label; }
+    kf::String getName (int most) const override { return most > 0 ? p.name.substring (0, most) : p.name; }
     int getNumSteps() const override { return p.steps; }
     bool isDiscrete() const override { return p.discrete; }
     bool isBoolean() const override { return p.boolean; }
-    bool isAutomatable() const override { return p.automatable; }
-    bool isMetaParameter() const override { return p.meta; }
-    bool isOrientationInverted() const override { return p.inverted; }
-    Category getCategory() const override { return (Category) p.category; }
-    String getParameterID() const override { return p.id; }
 
     // Its words for a value are the plug-in's: asked for on the message thread; elsewhere a number.
-    String getText (float v, int most) const override
+    kf::String getText (float v, int most) const override
     {
-        if (owner.hasGone() || ! MessageManager::existsAndIsCurrentThread()) return String (v, 3);
-        MemoryOutputStream o;
+        if (owner.hasGone() || ! kf::messages::isThisTheMessageThread()) return kf::String (v, 3);
+        kf::MemoryOutputStream o;
         o.writeInt (index);
         o.writeFloat (v);
-        MemoryBlock answer;
-        if (! owner.control ((uint32_t) wire::Op::ParameterText, o.getMemoryBlock(), answer, 2'000'000)) return String (v, 3);
-        MemoryInputStream in (answer, false);
+        std::string answer;
+        if (! owner.control ((uint32_t) wire::Op::ParameterText, o.bytes(), answer, 2'000'000)) return kf::String (v, 3);
+        kf::MemoryInputStream in (answer, false);
         return in.readString().substring (0, most);
     }
-    float getValueForText (const String& text) const override
+    kf::String getCurrentValueAsText() const override { return getText (getValue(), 1024); }
+    float getValueForText (const kf::String& text) const override
     {
         if (owner.hasGone()) return text.getFloatValue();
-        MemoryOutputStream o;
+        kf::MemoryOutputStream o;
         o.writeInt (index);
         o.writeString (text);
-        MemoryBlock answer;
-        if (! owner.control ((uint32_t) wire::Op::ParameterFromText, o.getMemoryBlock(), answer, 2'000'000)) return text.getFloatValue();
-        MemoryInputStream in (answer, false);
+        std::string answer;
+        if (! owner.control ((uint32_t) wire::Op::ParameterFromText, o.bytes(), answer, 2'000'000)) return text.getFloatValue();
+        kf::MemoryInputStream in (answer, false);
         return in.readFloat();
     }
 
@@ -229,14 +260,30 @@ public:
 
 private:
     wire::Parameter& mirror() const { return wire::parametersOf (owner.lines->sound)[index]; }
+    static kf::audio::ParameterAttributes attributesOf (const ParameterInfo& i)
+    {
+        kf::audio::ParameterAttributes a;
+        a.label = i.label;
+        a.automatable = i.automatable;
+        a.meta = i.meta;
+        a.inverted = i.inverted;
+        return a;
+    }
     PluginApart& owner;
     int index;
     ParameterInfo p;
 };
 
 //==============================================================================
-std::unique_ptr<PluginApart> PluginApart::create (const PluginRef& ref, double sampleRate, int blockSize, String& error)
+std::unique_ptr<PluginApart> PluginApart::create (const PluginRef& ref, double sampleRate, int blockSize, kf::String& error)
 {
+    // Its holder's panel for it: the plug-in's size, its helper's window over it (layer 3).
+    static const bool panel = []
+    {
+        DeviceInstance::setPanel<PluginApart> ([] (DeviceInstance& o, PluginApart& p) { return p.createEditor (o); });
+        return true;
+    }();
+    (void) panel;
     auto lines = std::make_unique<Lines>();
     std::string why;
     lines->sound = apart::Memory::create (wire::soundBytes, why);
@@ -245,7 +292,7 @@ std::unique_ptr<PluginApart> PluginApart::create (const PluginRef& ref, double s
     if (why.empty()) lines->soundToKalibre = apart::Doorbell::create (why);
     if (why.empty()) lines->controlToHelper = apart::Doorbell::create (why);
     if (why.empty()) lines->controlToKalibre = apart::Doorbell::create (why);
-    if (! why.empty()) { error = "Its helper couldn't be made ready: " + String (why); return nullptr; }
+    if (! why.empty()) { error = "Its helper couldn't be made ready: " + kf::String (why); return nullptr; }
 
     new (lines->sound.data()) apart::Header();
     new (apart::payloadOf (lines->sound)) wire::Sound();
@@ -259,14 +306,14 @@ std::unique_ptr<PluginApart> PluginApart::create (const PluginRef& ref, double s
     // Where its helper writes a report if it crashes, beside Kalibre's own (0073): named
     // here, so Kalibre knows which is whose; "Plug-in" so the next start doesn't take it for Kalibre's.
     static std::atomic<int> helpers { 0 };
-    const auto report = kf::folders::support().getChildFile ("Crash Reports")
-                            .getChildFile ("Kalibre Plug-in Crash " + Time::getCurrentTime().formatted ("%Y-%m-%d %H%M%S")
-                                           + " " + String (helpers++) + " " + File::createLegalFileName (String (ref.name)) + ".txt");
+    const auto report = own (kf::folders::support()).getChildFile ("Crash Reports")
+                            .getChildFile ("Kalibre Plug-in Crash " + kf::Time::now().formatted ("%Y-%m-%d %H%M%S")
+                                           + " " + kf::String (helpers++) + " " + kf::File::createLegalFileName (kf::String (ref.name)) + ".txt");
     report.getParentDirectory().createDirectory();
-    auto helper = apart::Helper::start (apart::thisProgram(), { helperFlag, "--crash-report", report.getFullPathName().toStdString() },
+    auto helper = apart::Helper::start (apart::thisProgram(), { helperFlag, "--crash-report", report.getFullPathName() },
                                         { { &lines->sound, &lines->soundToHelper, &lines->soundToKalibre },
                                           { &lines->control, &lines->controlToHelper, &lines->controlToKalibre } }, why);
-    if (! helper.started()) { error = "Its helper couldn't be started: " + String (why); return nullptr; }
+    if (! helper.started()) { error = "Its helper couldn't be started: " + kf::String (why); return nullptr; }
     if (lines->controlCall->waitForHelper (30'000'000) != apart::Caller::Result::Answered)
     {
         error = "Its helper didn't start.";
@@ -274,44 +321,31 @@ std::unique_ptr<PluginApart> PluginApart::create (const PluginRef& ref, double s
     }
 
     // Opened as the scanner's helper opens a plug-in: two minutes for one that's slow to start (0047).
-    MemoryOutputStream request;
+    kf::MemoryOutputStream request;
     writeRef (request, ref);
     request.writeDouble (sampleRate);
-    request.writeInt (jmin (blockSize, wire::maxSamples));
+    request.writeInt (kf::smallest (blockSize, wire::maxSamples));
     request.writeBool (vst3::chosen());   // which hosting opens a VST3, and an AU: Kalibre's choice
     request.writeBool (au::chosen());
-    auto* raw = new PluginApart (std::move (lines), std::move (helper), {}, BusesProperties());
+    request.writeBool (ladspa::chosen());
+#if ! KF_WINDOWS
+    request.writeBool (lv2::chosen());
+#endif
+    auto* raw = new PluginApart (std::move (lines), std::move (helper), {});
     std::unique_ptr<PluginApart> opening (raw);
-    MemoryBlock info;
-    if (! opening->control ((uint32_t) wire::Op::Open, request.getMemoryBlock(), info, 120'000'000))
+    std::string info;
+    if (! opening->control ((uint32_t) wire::Op::Open, request.bytes(), info, 120'000'000))
     {
-        error = info.toString().isNotEmpty() ? info.toString() : String ("Its helper couldn't open it.");
+        const auto said = kf::String::fromUTF8 (info.data(), (int) info.size());   // as JUCE's MemoryBlock::toString
+        error = said.isNotEmpty() ? said : kf::String ("Its helper couldn't open it.");
         // How it ended, if it did: for the troubleshooting page (docs/framework/plugins-apart.md).
         auto& h = opening->helper;
         for (int i = 0; i < 20 && h.running(); ++i) std::this_thread::sleep_for (std::chrono::milliseconds (10));
         if (! h.running()) error << " (its helper ended with " << h.exitCode() << ")";
         return nullptr;
     }
-    // Made again with what it is, now that's known (its buses are fixed when it's made).
-    MemoryInputStream in (info, false);
-    in.readString();
-    in.readString();
-    BusesProperties buses;
-    for (bool input : { true, false })
-    {
-        const int n = in.readInt();
-        for (int b = 0; b < n; ++b)
-        {
-            const auto name = in.readString();
-            const auto arrangement = in.readString();
-            const int channels = in.readInt();
-            const bool enabled = in.readBool();
-            auto set = AudioChannelSet::fromAbbreviatedString (arrangement);
-            if (set.size() != channels) set = AudioChannelSet::discreteChannels (channels);
-            buses.addBus (input, name, set, enabled);
-        }
-    }
-    auto made = std::unique_ptr<PluginApart> (new PluginApart (std::move (opening->lines), std::move (opening->helper), info, buses));
+    // Made again with what it is, now that's known.
+    auto made = std::unique_ptr<PluginApart> (new PluginApart (std::move (opening->lines), std::move (opening->helper), info));
     made->ref = ref;
     made->report = report;
     opening->gone = true;   // the first stand-in, emptied, has nothing to stop
@@ -319,20 +353,57 @@ std::unique_ptr<PluginApart> PluginApart::create (const PluginRef& ref, double s
     return made;
 }
 
-PluginApart::PluginApart (std::unique_ptr<Lines> l, apart::Helper h, const MemoryBlock& info, const BusesProperties& buses)
-    : AudioPluginInstance (buses), lines (std::move (l)), helper (std::move (h))
+PluginApart::PluginApart (std::unique_ptr<Lines> l, apart::Helper h, const std::string& info)
+    : lines (std::move (l)), helper (std::move (h))
 {
-    if (info.isEmpty()) return;
-    MemoryInputStream in (info, false);
+    if (info.empty()) return;
+    kf::MemoryInputStream in (info, false);
     description.name = in.readString();
-    if (auto xml = parseXML (in.readString())) description.loadFromXml (*xml);
-    description.name = description.name.isNotEmpty() ? description.name : String ("Plug-in");
+    if (auto xml = kf::parseXML (in.readString())) description.loadFromXml (*xml);
+    description.name = description.name.isNotEmpty() ? description.name : kf::String ("Plug-in");
+    // Its sets as it makes them (each its default arrangement), then as it has them now: a set
+    // on now is on at first, with the channels it has now.
+    struct Made { kf::String name, arrangement; int channels; };
+    std::vector<Made> asMade[2];
     for (int pass = 0; pass < 2; ++pass)
     {
         const int n = in.readInt();
-        for (int b = 0; b < n; ++b) { in.readString(); in.readString(); in.readInt(); in.readBool(); }
+        for (int b = 0; b < n; ++b)
+        {
+            Made m;
+            m.name = in.readString();
+            m.arrangement = in.readString();
+            m.channels = in.readInt();
+            in.readBool();
+            asMade[pass].push_back (std::move (m));
+        }
     }
-    setBusesLayout (readLayout (in));   // as the plug-in has them now (taken as it is: `made` isn't set yet)
+    buses = {};
+    buses.inputs = buses.outputs = 0;
+    for (int pass = 0; pass < 2; ++pass)
+    {
+        const bool input = pass == 0;
+        auto& arrangements = input ? arrangementsIn : arrangementsOut;
+        const int n = in.readInt();
+        for (int b = 0; b < n; ++b)
+        {
+            const auto arrangement = in.readString();
+            const int now = in.readInt();
+            const auto& m = asMade[pass][(size_t) b];
+            arrangements.push_back ({ { m.channels, m.arrangement } });
+            if (now > 0 && now != m.channels) arrangements.back().push_back ({ now, arrangement });
+            layoutSent[pass].push_back (now);
+            const int channels = now > 0 ? now : m.channels;
+            if (b == 0)
+            {
+                (input ? buses.inputs : buses.outputs) = channels;
+                (input ? buses.inputName : buses.outputName) = m.name;
+                (input ? buses.inputOnAtFirst : buses.outputOnAtFirst) = now > 0;
+            }
+            else
+                (input ? buses.moreInputs : buses.moreOutputs).push_back ({ m.name, channels, now > 0 });
+        }
+    }
     midiIn = in.readBool();
     midiOut = in.readBool();
     midiEffect = in.readBool();
@@ -341,8 +412,9 @@ PluginApart::PluginApart (std::unique_ptr<Lines> l, apart::Helper h, const Memor
     setLatencySamples (latencyHeard);
     const int programs = in.readInt();
     currentProgram = in.readInt();
-    for (int i = 0; i < programs; ++i) programNames.add (in.readString());
+    for (int i = 0; i < programs; ++i) programNames.push_back (in.readString());
     const int count = in.readInt();
+    kf::plugins::ParameterGroup ps;
     for (int i = 0; i < count; ++i)
     {
         ParameterInfo p;
@@ -359,8 +431,9 @@ PluginApart::PluginApart (std::unique_ptr<Lines> l, apart::Helper h, const Memor
         p.inverted = in.readBool();
         p.category = in.readInt();
         wire::parametersOf (lines->sound)[i].value.store (p.value);
-        addHostedParameter (std::make_unique<Parameter> (*this, i, std::move (p)));
+        ps.add (std::make_unique<Parameter> (*this, i, std::move (p)));
     }
+    setParameterTree (std::move (ps));
     fromPluginSeen.assign ((size_t) count, 0);
     gesturesSeen.assign ((size_t) count, 0);
     for (int i = 0; i < count; ++i)
@@ -370,41 +443,61 @@ PluginApart::PluginApart (std::unique_ptr<Lines> l, apart::Helper h, const Memor
         gesturesSeen[(size_t) i] = m.gestures.load();
     }
     pluginChangesSeen = wire::soundOf (lines->sound).pluginChanged.load();
-    midiAnswer.ensureSize (8192);
-    hasWindow = in.readBool();
+    midiAnswer.ensureSize ((size_t) wire::maxMidiBytes);   // the most an answer carries: never grown on the audio thread
+    windowed = in.readBool();
     ownHosting = in.readBool();
     made = true;
 }
 
 wire::Window& PluginApart::windowShared() { return wire::soundOf (lines->sound).window; }
 
-AudioProcessorEditor* PluginApart::createEditor()
+DevicePanel* PluginApart::createEditor (DeviceInstance& holder)
 {
-    if (! hasWindow || gone.load()) return nullptr;
-    MemoryBlock nothing, opened;
+    if (! windowed || gone.load()) return nullptr;
+    std::string nothing, opened;
     // As long as a plug-in takes to open its window in Kalibre (Kontakt: seconds).
     if (! control ((uint32_t) wire::Op::OpenWindow, nothing, opened, 60'000'000)) return nullptr;
-    return apartwindow::makeEditor (*this, wire::soundOf (lines->sound).window, opened);
+    return apartwindow::makeEditor (holder, *this, wire::soundOf (lines->sound).window, opened);
 }
 
-bool PluginApart::isBusesLayoutSupported (const BusesLayout& l) const
+void PluginApart::writeCounts (kf::OutputStream& o, const std::vector<int>& inputs, const std::vector<int>& outputs) const
 {
-    if (l == getBusesLayout() || ! made) return true;
-    MemoryOutputStream o;
-    writeLayout (o, l);
-    MemoryBlock answer;
-    if (! const_cast<PluginApart*> (this)->control ((uint32_t) wire::Op::CheckLayout, o.getMemoryBlock(), answer)) return false;
-    MemoryInputStream in (answer, false);
+    for (int pass = 0; pass < 2; ++pass)
+    {
+        const auto& counts = pass == 0 ? inputs : outputs;
+        const auto& arrangements = pass == 0 ? arrangementsIn : arrangementsOut;
+        o.writeInt ((int) counts.size());
+        for (size_t b = 0; b < counts.size(); ++b)
+        {
+            kf::String arrangement;
+            if (b < arrangements.size())
+                for (auto& [n, a] : arrangements[b]) if (n == counts[b]) { arrangement = a; break; }
+            o.writeString (arrangement);
+            o.writeInt (counts[b]);
+        }
+    }
+}
+
+bool PluginApart::supportsBuses (const std::vector<int>& inputs, const std::vector<int>& outputs) const
+{
+    if (! made || (inputs == layoutSent[0] && outputs == layoutSent[1])) return true;
+    kf::MemoryOutputStream o;
+    writeCounts (o, inputs, outputs);
+    std::string answer;
+    if (! const_cast<PluginApart*> (this)->control ((uint32_t) wire::Op::CheckLayout, o.bytes(), answer)) return false;
+    kf::MemoryInputStream in (answer, false);
     return in.readBool();
 }
 
-void PluginApart::processorLayoutsChanged()
+void PluginApart::busesChanged()
 {
-    if (! made) return;
-    MemoryOutputStream o;
-    writeLayout (o, getBusesLayout());
-    MemoryBlock answer;
-    control ((uint32_t) wire::Op::SetLayout, o.getMemoryBlock(), answer);
+    if (! made || (inputBuses() == layoutSent[0] && outputBuses() == layoutSent[1])) return;
+    layoutSent[0] = inputBuses();
+    layoutSent[1] = outputBuses();
+    kf::MemoryOutputStream o;
+    writeCounts (o, inputBuses(), outputBuses());
+    std::string answer;
+    control ((uint32_t) wire::Op::SetLayout, o.bytes(), answer);
 }
 
 PluginApart::~PluginApart()
@@ -413,7 +506,7 @@ PluginApart::~PluginApart()
     if (lines == nullptr) return;
     if (! gone.load() && helper.started())
     {
-        MemoryBlock nothing, answer;
+        std::string nothing, answer;
         control ((uint32_t) wire::Op::Stop, nothing, answer, 2'000'000);
     }
     // The helper is given a few seconds to end by itself (the plug-in let go of
@@ -427,9 +520,9 @@ PluginApart::~PluginApart()
 }
 
 //==============================================================================
-bool PluginApart::control (uint32_t op, const MemoryBlock& in, MemoryBlock& out, int64_t timeoutMicros)
+bool PluginApart::control (uint32_t op, const std::string& in, std::string& out, int64_t timeoutMicros)
 {
-    out.reset();
+    out.clear();
     if (lines == nullptr || gone.load()) { out.append ("its helper has gone", 19); return false; }
     std::lock_guard<std::mutex> hold (controlLock);
     auto& c = wire::controlOf (lines->control);
@@ -437,33 +530,37 @@ bool PluginApart::control (uint32_t op, const MemoryBlock& in, MemoryBlock& out,
     auto fail = [&] (apart::Caller::Result r)
     {
         if (r == apart::Caller::Result::Gone) wentAway();
-        const String why = r == apart::Caller::Result::Gone ? "its helper has gone" : "its helper didn't answer in time";
-        out.reset();
+        const kf::String why = r == apart::Caller::Result::Gone ? "its helper has gone" : "its helper didn't answer in time";
+        out.clear();
         out.append (why.toRawUTF8(), why.getNumBytesAsUTF8());
         return false;
     };
-    const size_t room = sizeof (c.data), total = in.getSize();
+    // A call before this one that missed its deadline: its answer may still come, and would
+    // land over this request. Wait for it first (no longer than this call may wait).
+    if (! call.answered())
+        if (const auto r = call.catchUp (timeoutMicros); r != apart::Caller::Result::Answered) return fail (r);
+    const size_t room = sizeof (c.data), total = in.size();
     size_t sent = 0;
     // A request bigger than the line goes in parts; the last carries the op.
     while (total - sent > room)
     {
         c.op = (uint32_t) wire::Op::Part; c.partOf = op; c.total = total; c.offset = sent; c.bytes = (uint32_t) room;
-        std::memcpy (c.data, static_cast<const char*> (in.getData()) + sent, room);
+        std::memcpy (c.data, in.data() + sent, room);
         if (auto r = call.call (timeoutMicros); r != apart::Caller::Result::Answered) return fail (r);
         sent += room;
     }
     c.op = op; c.partOf = 0; c.total = total; c.offset = sent; c.bytes = (uint32_t) (total - sent);
-    if (c.bytes > 0) std::memcpy (c.data, static_cast<const char*> (in.getData()) + sent, c.bytes);
+    if (c.bytes > 0) std::memcpy (c.data, in.data() + sent, c.bytes);
     if (auto r = call.call (timeoutMicros); r != apart::Caller::Result::Answered) return fail (r);
     const bool ok = c.ok != 0;
     const uint64_t whole = c.total;
-    out.append (c.data, c.bytes);
-    while (out.getSize() < whole)
+    out.append ((const char*) c.data, c.bytes);
+    while (out.size() < whole)
     {
-        c.op = (uint32_t) wire::Op::More; c.offset = out.getSize(); c.bytes = 0;
+        c.op = (uint32_t) wire::Op::More; c.offset = out.size(); c.bytes = 0;
         if (auto r = call.call (timeoutMicros); r != apart::Caller::Result::Answered) return fail (r);
         if (c.bytes == 0) break;
-        out.append (c.data, c.bytes);
+        out.append ((const char*) c.data, c.bytes);
     }
     return ok;
 }
@@ -471,80 +568,72 @@ bool PluginApart::control (uint32_t op, const MemoryBlock& in, MemoryBlock& out,
 void PluginApart::prepareToPlay (double r, int block)
 {
     rate = r;
-    MemoryOutputStream o;
+    kf::MemoryOutputStream o;
     o.writeDouble (r);
-    o.writeInt (jmin (block, wire::maxSamples));
+    o.writeInt (kf::smallest (block, wire::maxSamples));
     o.writeBool (offline.load());
     // Where to ask for Kalibre's audio workgroup (the Mac; layer 5), and which device's.
     o.writeString (apartworkgroup::serviceName());
     o.writeInt ((int) apartworkgroup::version());
-    MemoryBlock answer;
-    if (control ((uint32_t) wire::Op::Prepare, o.getMemoryBlock(), answer))
+    std::string answer;
+    if (control ((uint32_t) wire::Op::Prepare, o.bytes(), answer))
     {
-        MemoryInputStream in (answer, false);
+        kf::MemoryInputStream in (answer, false);
         latencyHeard = in.readInt();
         setLatencySamples (latencyHeard);
     }
-    midiAnswer.ensureSize (8192);
+    midiAnswer.ensureSize ((size_t) wire::maxMidiBytes);   // the most an answer carries: never grown on the audio thread
 }
 
 void PluginApart::releaseResources()
 {
-    MemoryBlock nothing, answer;
+    std::string nothing, answer;
     control ((uint32_t) wire::Op::Release, nothing, answer);
 }
 
 void PluginApart::reset()
 {
-    MemoryBlock nothing, answer;
+    std::string nothing, answer;
     control ((uint32_t) wire::Op::Reset, nothing, answer);
 }
 
 void PluginApart::setNonRealtime (bool off) noexcept
 {
-    AudioPluginInstance::setNonRealtime (off);
+    Plugin::setNonRealtime (off);
     offline = off;
-    MemoryOutputStream o;
+    kf::MemoryOutputStream o;
     o.writeBool (off);
-    MemoryBlock answer;
-    control ((uint32_t) wire::Op::SetOffline, o.getMemoryBlock(), answer);
+    std::string answer;
+    control ((uint32_t) wire::Op::SetOffline, o.bytes(), answer);
 }
 
 void PluginApart::setCurrentProgram (int i)
 {
-    MemoryOutputStream o;
+    kf::MemoryOutputStream o;
     o.writeInt (i);
-    MemoryBlock answer;
-    if (control ((uint32_t) wire::Op::SetProgram, o.getMemoryBlock(), answer)) currentProgram = i;
-}
-
-void PluginApart::changeProgramName (int i, const String& name)
-{
-    MemoryOutputStream o;
-    o.writeInt (i);
-    o.writeString (name);
-    MemoryBlock answer;
-    if (control ((uint32_t) wire::Op::ChangeProgramName, o.getMemoryBlock(), answer)) programNames.set (i, name);
+    std::string answer;
+    if (control ((uint32_t) wire::Op::SetProgram, o.bytes(), answer)) currentProgram = i;
 }
 
 // Its helper gone, the settings last kept are given (layer 4): a save after a
 // crash keeps them, and Load Again starts from them.
-void PluginApart::getStateInformation (MemoryBlock& state)
+std::vector<std::uint8_t> PluginApart::getState() const
 {
-    MemoryBlock nothing;
-    if (control ((uint32_t) wire::Op::GetState, nothing, state, 60'000'000))
+    std::string got;
+    if (const_cast<PluginApart*> (this)->control ((uint32_t) wire::Op::GetState, {}, got, 60'000'000))
     {
-        kept = state;
+        kept = got;
         keptValues.clear();
         for (auto* p : getParameters()) keptValues.push_back (p->getValue());
-        return;
+        return std::vector<std::uint8_t> (got.begin(), got.end());
     }
-    state = gone.load() ? kept : MemoryBlock();
+    if (! gone.load()) return {};
+    return std::vector<std::uint8_t> (kept.begin(), kept.end());
 }
 
-void PluginApart::setStateInformation (const void* data, int size)
+void PluginApart::setState (const std::uint8_t* data, std::size_t size)
 {
-    MemoryBlock state (data, (size_t) jmax (0, size)), answer;
+    std::string state = data != nullptr && size > 0 ? std::string ((const char*) data, size) : std::string(), answer;
     kept = state;
     keptValues.clear();   // what its parameters are now is the plug-in's to say, after its next block
     control ((uint32_t) wire::Op::SetState, state, answer, 120'000'000);
@@ -555,7 +644,7 @@ std::vector<std::pair<int, float>> PluginApart::changedSinceKept() const
     std::vector<std::pair<int, float>> out;
     const auto& params = getParameters();
     const uint32_t went = goneAt.load();
-    for (int i = 0; i < params.size() && i < (int) keptValues.size(); ++i)
+    for (int i = 0; i < (int) params.size() && i < (int) keptValues.size(); ++i)
     {
         auto* p = static_cast<Parameter*> (params[i]);
         const float v = p->getValue();
@@ -565,24 +654,24 @@ std::vector<std::pair<int, float>> PluginApart::changedSinceKept() const
     return out;
 }
 
-String PluginApart::whyGone()
+kf::String PluginApart::whyGone()
 {
     if (report.existsAsFile())
-        if (const auto what = crash::what (report); what.isNotEmpty()) return what;
+        if (const auto what = crash::what (toJuce (report)); what.isNotEmpty()) return what;
     for (int i = 0; i < 100 && helper.started() && helper.running(); ++i) std::this_thread::sleep_for (std::chrono::milliseconds (10));
     if (report.existsAsFile())
-        if (const auto what = crash::what (report); what.isNotEmpty()) return what;
+        if (const auto what = crash::what (toJuce (report)); what.isNotEmpty()) return what;
     if (! helper.started() || helper.running()) return "it stopped answering";
     const int code = helper.exitCode();
     if (code == -9 || code == -15) return "it was ended";   // ended from outside (Activity Monitor's Quit or Force Quit)
-    if (code < 0) return "it crashed (signal " + String (-code) + ")";
-    return "it ended by itself (with " + String (code) + ")";
+    if (code < 0) return "it crashed (signal " + kf::String (-code) + ")";
+    return "it ended by itself (with " + kf::String (code) + ")";
 }
 
 void PluginApart::wentAway()
 {
     if (gone.exchange (true)) return;
-    goneAt = jmax<uint32_t> (1, Time::getMillisecondCounter());
+    goneAt = kf::largest<uint32_t> (1, kf::time::msCounter());
     triggerAsyncUpdate();
 }
 
@@ -591,30 +680,30 @@ bool PluginApart::inWorkgroup() const { return lines != nullptr && wire::soundOf
 
 uint32_t PluginApart::soundCalls() const { return lines != nullptr && lines->soundCall != nullptr ? lines->soundCall->lastCall() : 0; }
 
-void PluginApart::processBlock (AudioBuffer<float>& audio, MidiBuffer& midi)
+void PluginApart::processBlock (kf::audio::Buffer<float>& audio, kf::midi::Buffer& midi)
 {
     processBlockWithChanges (audio, midi, nullptr, nullptr, nullptr, 0);
 }
 
-void PluginApart::processBlockWithChanges (AudioBuffer<float>& audio, MidiBuffer& midi, const int* samples,
+void PluginApart::processBlockWithChanges (kf::audio::Buffer<float>& audio, kf::midi::Buffer& midi, const int* samples,
                                            const int* parameters, const float* values, int count)
 {
     const int n = audio.getNumSamples();
     if (gone.load()) { audio.clear(); midi.clear(); return; }
     midiAnswer.clear();
     for (int start = 0; start < n; start += wire::maxSamples)
-        playPart (audio, midi, start, jmin (wire::maxSamples, n - start), samples, parameters, values, count);
+        playPart (audio, midi, start, kf::smallest (wire::maxSamples, n - start), samples, parameters, values, count);
     // What the plug-in left in its MIDI buffer is what follows it, as in Kalibre.
     midi.clear();
-    midi.addEvents (midiAnswer, 0, -1, 0);
+    midi.addEvents (midiAnswer, 0, -1, 0);   // within the room the graph made (wire::maxMidiBytes at most)
     noticeThePluginsChanges();
 }
 
-void PluginApart::playPart (AudioBuffer<float>& audio, MidiBuffer& midi, int start, int length,
+void PluginApart::playPart (kf::audio::Buffer<float>& audio, kf::midi::Buffer& midi, int start, int length,
                             const int* samples, const int* parameters, const float* values, int count)
 {
     auto& s = wire::soundOf (lines->sound);
-    const int channels = jmin (audio.getNumChannels(), wire::maxChannels);
+    const int channels = kf::smallest (audio.getNumChannels(), wire::maxChannels);
     s.samples = (uint32_t) length;
     s.channels = (uint32_t) channels;
     for (int c = 0; c < channels; ++c)
@@ -627,15 +716,15 @@ void PluginApart::playPart (AudioBuffer<float>& audio, MidiBuffer& midi, int sta
         if (auto pos = head->getPosition())
         {
             t.has = wire::Transport::HasAny;
-            t.playing = pos->getIsPlaying(); t.recording = pos->getIsRecording(); t.looping = pos->getIsLooping();
-            if (auto v = pos->getBpm()) { t.bpm = *v; t.has |= wire::Transport::HasBpm; }
-            if (auto v = pos->getPpqPosition()) { t.ppq = *v; t.has |= wire::Transport::HasPpq; }
-            if (auto v = pos->getPpqPositionOfLastBarStart()) { t.ppqOfBar = *v; t.has |= wire::Transport::HasBar; }
-            if (auto v = pos->getTimeInSeconds()) { t.seconds = *v; t.has |= wire::Transport::HasSeconds; }
-            if (auto v = pos->getTimeInSamples()) { t.samples = *v; t.has |= wire::Transport::HasSamples; }
-            if (auto v = pos->getTimeSignature()) { t.numerator = v->numerator; t.denominator = v->denominator; t.has |= wire::Transport::HasSignature; }
-            if (auto v = pos->getLoopPoints()) { t.loopStart = v->ppqStart; t.loopEnd = v->ppqEnd; t.has |= wire::Transport::HasLoop; }
-            if (auto v = pos->getHostTimeNs()) { t.hostTimeNs = *v; t.has |= wire::Transport::HasHostTime; }
+            t.playing = pos->playing; t.recording = pos->recording; t.looping = pos->looping;
+            if (auto v = pos->bpm) { t.bpm = *v; t.has |= wire::Transport::HasBpm; }
+            if (auto v = pos->ppq) { t.ppq = *v; t.has |= wire::Transport::HasPpq; }
+            if (auto v = pos->barStartPpq) { t.ppqOfBar = *v; t.has |= wire::Transport::HasBar; }
+            if (auto v = pos->seconds) { t.seconds = *v; t.has |= wire::Transport::HasSeconds; }
+            if (auto v = pos->samples) { t.samples = *v; t.has |= wire::Transport::HasSamples; }
+            if (auto v = pos->metre) { t.numerator = v->numerator; t.denominator = v->denominator; t.has |= wire::Transport::HasSignature; }
+            if (auto v = pos->loop) { t.loopStart = v->ppqStart; t.loopEnd = v->ppqEnd; t.has |= wire::Transport::HasLoop; }
+            if (auto v = pos->hostTimeNs) { t.hostTimeNs = *v; t.has |= wire::Transport::HasHostTime; }
         }
 
     auto& in = s.midiIn;
@@ -655,7 +744,7 @@ void PluginApart::playPart (AudioBuffer<float>& audio, MidiBuffer& midi, int sta
             s.changes[s.changeCount++] = { samples[i] - start, parameters[i], values[i] };
 
     int64_t deadline = deadlineMicros.load();
-    if (deadline <= 0) deadline = offline.load() ? 60'000'000 : jmax<int64_t> (1000, (int64_t) (1.0e6 * length / rate));
+    if (deadline <= 0) deadline = offline.load() ? 60'000'000 : kf::largest<int64_t> (1000, (int64_t) (1.0e6 * length / rate));
     switch (lines->soundCall->call (deadline))
     {
         case apart::Caller::Result::Answered:
@@ -688,16 +777,16 @@ void PluginApart::noticeThePluginsChanges()
     pluginChangesSeen = changed;
     auto& params = getParameters();
     auto* mirror = wire::parametersOf (lines->sound);
-    for (size_t i = 0; i < fromPluginSeen.size(); ++i)
+    for (size_t i = 0; i < fromPluginSeen.size() && i < params.size(); ++i)
     {
-        auto* p = params[(int) i];
+        auto* p = params[i];
         const uint32_t g = mirror[i].gestures.load (std::memory_order_acquire);
         const uint32_t f = mirror[i].fromPlugin.load (std::memory_order_acquire);
         if (g != gesturesSeen[i] && (gesturesSeen[i] & 1) == 0) { p->beginChangeGesture(); ++gesturesSeen[i]; }
         if (f != fromPluginSeen[i])
         {
             fromPluginSeen[i] = f;
-            static_cast<Parameter*> (p)->changedAt.store (Time::getMillisecondCounter(), std::memory_order_relaxed);
+            static_cast<Parameter*> (p)->changedAt.store (kf::time::msCounter(), std::memory_order_relaxed);
             p->sendValueChangedMessageToListeners (mirror[i].value.load());
         }
         while (gesturesSeen[i] != g)
@@ -716,47 +805,219 @@ void PluginApart::handleAsyncUpdate()
 }
 
 //==============================================================================
+// ARA apart (layer 7): Kalibre's side of a session that runs in the helper. It
+// sends the layout Kalibre works out and asks for the archive and the news;
+// the helper reads the recordings and answers the plug-in's ARA calls itself.
+namespace
+{
+class ApartAra final : public AraSession, private kf::Timer
+{
+public:
+    ApartAra (PluginApart& s, std::string startedWith, std::function<void()> ready)
+        : stand (s), kept (std::move (startedWith)), onReady (std::move (ready))
+    {
+        startTimer (50);
+    }
+
+    ~ApartAra() override
+    {
+        stopTimer();
+        std::string none, answer;
+        if (! stand.hasGone()) stand.control ((uint32_t) wire::Op::AraEnd, none, answer, 10'000'000);
+    }
+
+    // Not ready while its helper isn't answering (hung, or busy for long): the song's layout waits.
+    bool ready() const override { poll(); return isReady && ! stand.hasGone() && ! quiet(); }
+    int heard() const override { poll(); return news; }
+
+    void apply (const AraLayout& layout, const WhilePluginStopped& whilePluginStopped) override
+    {
+        kf::MemoryOutputStream o;
+        layout.write (o);
+        const auto send = [&]
+        {
+            std::string answer;
+            stand.control ((uint32_t) wire::Op::AraUpdate, o.bytes(), answer, 60'000'000);
+        };
+        if (whilePluginStopped) whilePluginStopped (send); else send();
+        fetchArchive();
+    }
+
+    // Asked of the helper; if it has gone, the last one it gave (a save after a crash keeps the edit).
+    std::string archive() override { fetchArchive(); return kept; }
+
+private:
+    // A helper that doesn't answer is asked again only after two seconds, and never held
+    // for long: Kalibre's window doesn't wait on a plug-in (AraHost.h).
+    bool quiet() const { return kf::time::msCounter() < quietUntil; }
+    void wentQuiet() const { quietUntil = kf::time::msCounter() + 2000; }
+
+    void poll() const
+    {
+        if (stand.hasGone() || quiet()) return;
+        std::string none, answer;
+        if (! stand.control ((uint32_t) wire::Op::AraState, none, answer, 250'000)) { wentQuiet(); return; }
+        kf::MemoryInputStream in (answer, false);
+        isReady = in.readBool();
+        news = in.readInt();
+    }
+
+    void fetchArchive()
+    {
+        if (stand.hasGone() || ! isReady || quiet()) return;
+        std::string none, answer;
+        if (! stand.control ((uint32_t) wire::Op::AraArchive, none, answer, 30'000'000)) { wentQuiet(); return; }
+        kf::MemoryInputStream in (answer, false);
+        kept = in.readString();
+        fetchedAt = kf::time::msCounter();
+    }
+
+    void timerCallback() override
+    {
+        const int before = news;
+        poll();
+        if (isReady && ! told) { told = true; if (onReady) onReady(); }
+        // Its news may be an edit: kept here too (at most once a second), in case its helper goes.
+        if (news != before && kf::time::msCounter() - fetchedAt > 1000) fetchArchive();
+    }
+
+    PluginApart& stand;
+    std::string kept;
+    std::function<void()> onReady;
+    mutable bool isReady = false;
+    mutable int news = 0;
+    mutable uint32 quietUntil = 0;
+    bool told = false;
+    uint32 fetchedAt = 0;
+};
+} // namespace
+
+std::unique_ptr<AraSession> PluginApart::startAra (const std::string& archive, std::function<void()> onReady)
+{
+    kf::MemoryOutputStream o;
+    o.writeString (kf::String::fromUTF8 (archive.c_str()));
+    std::string answer;
+    if (gone.load() || ! control ((uint32_t) wire::Op::AraStart, o.bytes(), answer, 30'000'000)) return nullptr;
+    return std::make_unique<ApartAra> (*this, archive, std::move (onReady));
+}
+
+//==============================================================================
 // The helper: the real plug-in, played as Kalibre asks.
 namespace
 {
-struct Helper : private AudioProcessorListener
+using apartplayed::Played;
+
+struct OwnPlayed final : Played, private DeviceInstance::Listener
+{
+    explicit OwnPlayed (std::unique_ptr<DeviceInstance> d) : device (std::move (d)) { device->addListener (this); }
+    ~OwnPlayed() override { device->removeListener (this); }
+
+    kf::String name() const override { return device->getName(); }
+    int parameters() const override { return (int) device->getParameters().size(); }
+    float value (int i) const override { return device->getParameters()[(size_t) i]->getValue(); }
+    void setValue (int i, float v) override { device->getParameters()[(size_t) i]->setValue (v); }
+    kf::String text (int i, float v) const override { return device->getParameters()[(size_t) i]->getText (v, 1024); }
+    float valueForText (int i, const kf::String& t) const override { return device->getParameters()[(size_t) i]->getValueForText (t); }
+    void writeInfo (kf::OutputStream& o, int parameterCount) override { kal::writeInfo (o, *device, parameterCount); }
+    void setPlayHead (const kf::audio::PlayHead* h) override { device->setPlayHead (h); }
+    void setNonRealtime (bool b) override { device->setNonRealtime (b); }
+    void setRateAndBufferSizeDetails (double r, int b) override { device->setRateAndBufferSizeDetails (r, b); }
+    void prepareToPlay (double r, int b) override
+    {
+        audio.setSize (std::max ({ device->getTotalNumInputChannels(), device->getTotalNumOutputChannels(), 1 }), std::max (1, b));
+        device->prepareToPlay (r, b);
+    }
+    void releaseResources() override { device->releaseResources(); }
+    void reset() override { device->reset(); }
+    int latency() const override { return device->getLatencySamples(); }
+    std::vector<std::uint8_t> state() override { return device->getStateInformation(); }
+    void setState (const std::string& s) override { device->setStateInformation (s.data(), (int) s.size()); }
+    bool checkLayout (kf::InputStream& in) override { return device->checkBusesLayoutSupported (readOwnLayout (in)); }
+    bool setLayout (kf::InputStream& in) override { return device->setBusesLayout (readOwnLayout (in)); }
+    std::unique_ptr<apartwindow::Host> openWindow (wire::Window& w) override { return apartwindow::Host::open (*device, w); }
+    std::unique_ptr<AraSession> startAra (const std::string& archive, std::function<void (std::function<void()>)> whileStopped) override
+    {
+        auto* plugin = device->asPlugin();
+        return plugin != nullptr ? startAraHere (*plugin, archive, {}, std::move (whileStopped)) : nullptr;
+    }
+    void setProgram (int i) override { device->setCurrentProgram (i); }
+    void process (float* const* channels, int count, int samples, kf::midi::Buffer& midi) override
+    {
+        audio.setDataToReferTo (channels, count, samples);
+        device->processBlock (audio, midi);
+    }
+
+    std::unique_ptr<DeviceInstance> device;
+    kf::audio::Buffer<float> audio;
+
+private:
+    void audioProcessorParameterChanged (DeviceInstance*, int index, float v) override { if (changed) changed (index, v); }
+    void audioProcessorChanged (DeviceInstance*, const DeviceInstance::ChangeDetails&) override {}
+    void audioProcessorParameterChangeGestureBegin (DeviceInstance*, int index) override { if (gestured) gestured (index); }
+    void audioProcessorParameterChangeGestureEnd (DeviceInstance*, int index) override { if (gestured) gestured (index); }
+};
+
+struct Helper
 {
     apart::Memory soundMemory, controlMemory;
     apart::Doorbell soundIn, soundOut, controlIn, controlOut;
     std::unique_ptr<apart::Answerer> sound, control;
     PluginManager* plugins = nullptr;
-    std::unique_ptr<AudioPluginInstance> plugin;
+    std::unique_ptr<Played> plugin;   // the plug-in: Kalibre's own device, or JUCE's hosting when a test asked
     int parameterCount = 0;
     std::atomic<bool> prepared { false };
+    std::atomic<bool> inBlock { false };   // the sound thread is inside a block (the plug-in in use)
+
+    // Not played from here on, and any block being played finished first: so the plug-in can be
+    // released, re-laid-out or joined to its ARA session safely. Whether it had been prepared.
+    bool stop()
+    {
+        const bool was = prepared.exchange (false);
+        while (inBlock.load()) std::this_thread::yield();
+        return was;
+    }
     std::vector<uint32_t> fromKalibreSeen;
     uint32_t kalibreChangesSeen = 0;
     uint32 workgroupVersion = 0;   // of Kalibre's audio workgroup, as last fetched (layer 5)
-    MidiBuffer midi, piece, out;
-    MemoryBlock request, answer;
+    kf::midi::Buffer midi, piece, out;
+    std::string request, answer;
     std::thread soundThread;
     std::unique_ptr<apartwindow::Host> window;   // its window, while Kalibre shows it
+    std::unique_ptr<AraSession> ara;             // its ARA session (layer 7): ended before the plug-in
+
+    // A change ARA asks to be made with the plug-in stopped (joining it, ending its session),
+    // when Kalibre hasn't stopped it already.
+    void whileStopped (const std::function<void()>& change)
+    {
+        const bool was = stop();
+        if (was) plugin->releaseResources();
+        change();
+        if (was) plugin->prepareToPlay (rate, block);
+        prepared = was;
+    }
     double rate = 48000;
     int block = 512;
 
     // Kalibre's own sets, applied here, aren't told back as the plug-in's.
     static bool& applying() { static thread_local bool a = false; return a; }
 
-    struct Head : AudioPlayHead
+    // Where Kalibre's song is, as it sent it with the block.
+    struct Head : kf::audio::PlayHead
     {
         const wire::Transport* t = nullptr;
-        Optional<PositionInfo> getPosition() const override
+        std::optional<kf::audio::Position> getPosition() const override
         {
-            if (t == nullptr || (t->has & wire::Transport::HasAny) == 0) return {};
-            PositionInfo p;
-            p.setIsPlaying (t->playing != 0); p.setIsRecording (t->recording != 0); p.setIsLooping (t->looping != 0);
-            if (t->has & wire::Transport::HasBpm) p.setBpm (t->bpm);
-            if (t->has & wire::Transport::HasPpq) p.setPpqPosition (t->ppq);
-            if (t->has & wire::Transport::HasBar) p.setPpqPositionOfLastBarStart (t->ppqOfBar);
-            if (t->has & wire::Transport::HasSeconds) p.setTimeInSeconds (t->seconds);
-            if (t->has & wire::Transport::HasSamples) p.setTimeInSamples (t->samples);
-            if (t->has & wire::Transport::HasSignature) p.setTimeSignature (TimeSignature { t->numerator, t->denominator });
-            if (t->has & wire::Transport::HasLoop) p.setLoopPoints (LoopPoints { t->loopStart, t->loopEnd });
-            if (t->has & wire::Transport::HasHostTime) p.setHostTimeNs (t->hostTimeNs);
+            if (t == nullptr || (t->has & wire::Transport::HasAny) == 0) return std::nullopt;
+            kf::audio::Position p;
+            p.playing = t->playing != 0; p.recording = t->recording != 0; p.looping = t->looping != 0;
+            if (t->has & wire::Transport::HasBpm) p.bpm = t->bpm;
+            if (t->has & wire::Transport::HasPpq) p.ppq = t->ppq;
+            if (t->has & wire::Transport::HasBar) p.barStartPpq = t->ppqOfBar;
+            if (t->has & wire::Transport::HasSeconds) p.seconds = t->seconds;
+            if (t->has & wire::Transport::HasSamples) p.samples = t->samples;
+            if (t->has & wire::Transport::HasSignature) p.metre = kf::audio::Position::Metre { t->numerator, t->denominator };
+            if (t->has & wire::Transport::HasLoop) p.loop = kf::audio::Position::Loop { t->loopStart, t->loopEnd };
+            if (t->has & wire::Transport::HasHostTime) p.hostTimeNs = t->hostTimeNs;
             return p;
         }
     } head;
@@ -764,7 +1025,7 @@ struct Helper : private AudioProcessorListener
     wire::Sound& s() const { return wire::soundOf (soundMemory); }
     wire::Parameter* mirror() const { return wire::parametersOf (soundMemory); }
 
-    void audioProcessorParameterChanged (AudioProcessor*, int index, float value) override
+    void parameterChanged (int index, float value)
     {
         if (index < 0 || index >= parameterCount) return;
         mirror()[index].value.store (value, std::memory_order_relaxed);
@@ -772,9 +1033,6 @@ struct Helper : private AudioProcessorListener
         mirror()[index].fromPlugin.fetch_add (1, std::memory_order_release);
         s().pluginChanged.fetch_add (1, std::memory_order_release);
     }
-    void audioProcessorChanged (AudioProcessor*, const ChangeDetails&) override {}
-    void audioProcessorParameterChangeGestureBegin (AudioProcessor*, int index) override { gesture (index); }
-    void audioProcessorParameterChangeGestureEnd (AudioProcessor*, int index) override { gesture (index); }
     void gesture (int index)
     {
         if (index < 0 || index >= parameterCount || applying()) return;
@@ -784,7 +1042,7 @@ struct Helper : private AudioProcessorListener
 
     //==========================================================================
     // A control request, run on the message thread, as plug-ins expect.
-    bool handle (wire::Op op, MemoryInputStream& in, MemoryOutputStream& o)
+    bool handle (wire::Op op, kf::MemoryInputStream& in, kf::MemoryOutputStream& o)
     {
         switch (op)
         {
@@ -795,19 +1053,29 @@ struct Helper : private AudioProcessorListener
                 block = in.readInt();
                 vst3::choose (in.readBool());
                 au::choose (in.readBool());
-                String error;
-                String (ref.name).copyToUTF8 (crashcontext::helperPlugin, sizeof (crashcontext::helperPlugin) - 1);   // a crash while it opens is its too
-                plugin = plugins->create (ref, rate, block, error);
-                if (plugin == nullptr) { o.writeString (error.isNotEmpty() ? error : String ("it couldn't be opened")); return false; }
-                plugin->getName().copyToUTF8 (crashcontext::helperPlugin, sizeof (crashcontext::helperPlugin) - 1);
-                parameterCount = jmin (plugin->getParameters().size(), wire::maxParameters);
-                for (int i = 0; i < parameterCount; ++i) mirror()[i].value.store (plugin->getParameters()[i]->getValue());
+                ladspa::choose (in.readBool());
+#if ! KF_WINDOWS
+                lv2::choose (in.readBool());
+#endif
+                kf::String error;
+                kf::String (ref.name).copyToUTF8 (crashcontext::helperPlugin, sizeof (crashcontext::helperPlugin) - 1);   // a crash while it opens is its too
+                if (plugins->juceAskedFor (ref))
+                {
+                    // JUCE's hosting, a test's (Tests/App/JucePlayed.h, until piece 8).
+                    if (auto& other = PluginApart::otherPlayedForTests()) plugin = other (*plugins, ref, rate, block, error);
+                }
+                else if (auto d = plugins->create (ref, rate, block, error)) plugin = std::make_unique<OwnPlayed> (std::move (d));
+                if (plugin == nullptr) { o.writeString (error.isNotEmpty() ? error : kf::String ("it couldn't be opened")); return false; }
+                plugin->name().copyToUTF8 (crashcontext::helperPlugin, sizeof (crashcontext::helperPlugin) - 1);
+                parameterCount = kf::smallest (plugin->parameters(), wire::maxParameters);
+                for (int i = 0; i < parameterCount; ++i) mirror()[i].value.store (plugin->value (i));
                 s().parameterCount = (uint32_t) parameterCount;
                 fromKalibreSeen.assign ((size_t) parameterCount, 0);
-                plugin->addListener (this);
-                plugin->setPlayHead (&head);
+                plugin->changed = [this] (int i, float v) { parameterChanged (i, v); };
+                plugin->gestured = [this] (int i) { gesture (i); };
                 head.t = &s().transport;
-                writeInfo (o, *plugin, parameterCount);
+                plugin->setPlayHead (&head);
+                plugin->writeInfo (o, parameterCount);
                 // The plug-in's own thread for its sound, real-time as Kalibre's audio thread is.
                 soundThread = std::thread ([this] { playing(); });
                 return true;
@@ -817,48 +1085,47 @@ struct Helper : private AudioProcessorListener
                 rate = in.readDouble();
                 block = in.readInt();
                 const bool offline = in.readBool();
-                const auto service = in.readString();
+                const auto service = toJuce (in.readString());
                 const auto version = (uint32) in.readInt();
                 // Kalibre's audio workgroup, asked for again when its device has changed.
                 if (! offline && version != workgroupVersion && apartworkgroup::fetch (service)) workgroupVersion = version;
-                prepared = false;
+                stop();
                 plugin->setNonRealtime (offline);
                 plugin->setRateAndBufferSizeDetails (rate, block);
                 plugin->prepareToPlay (rate, block);
                 midi.ensureSize (8192); piece.ensureSize (8192); out.ensureSize (8192);
                 prepared = true;
-                o.writeInt (plugin->getLatencySamples());
+                o.writeInt (plugin->latency());
                 return true;
             }
-            case wire::Op::Release: prepared = false; plugin->releaseResources(); return true;
+            case wire::Op::Release: stop(); plugin->releaseResources(); return true;
             case wire::Op::Reset: plugin->reset(); return true;
             case wire::Op::SetOffline: plugin->setNonRealtime (in.readBool()); return true;
             case wire::Op::GetState:
             {
-                MemoryBlock state;
-                plugin->getStateInformation (state);
-                o.write (state.getData(), state.getSize());
+                const auto state = plugin->state();
+                o.write (state.data(), state.size());
                 return true;
             }
             case wire::Op::SetState:
             {
-                MemoryBlock state;
-                in.readIntoMemoryBlock (state);
-                plugin->setStateInformation (state.getData(), (int) state.getSize());
+                std::string state;
+                in.readIntoString (state);
+                plugin->setState (state);
                 return true;
             }
-            case wire::Op::CheckLayout: o.writeBool (plugin->checkBusesLayoutSupported (readLayout (in))); return true;
+            case wire::Op::CheckLayout: o.writeBool (plugin->checkLayout (in)); return true;
             case wire::Op::SetLayout:
             {
-                const bool was = prepared.exchange (false);   // not played while its buses change
-                const bool ok = plugin->setBusesLayout (readLayout (in));
+                const bool was = stop();   // not played while its buses change
+                const bool ok = plugin->setLayout (in);
                 if (was) plugin->prepareToPlay (rate, block);
                 prepared = was;
                 return ok;
             }
             case wire::Op::OpenWindow:
                 window.reset();
-                window = apartwindow::Host::open (*plugin, s().window);
+                window = plugin->openWindow (s().window);
                 window->writeOpened (o);
                 return true;
             case wire::Op::CloseWindow: window.reset(); return true;
@@ -877,14 +1144,49 @@ struct Helper : private AudioProcessorListener
                 if (window == nullptr) return false;
                 window->picture (o);
                 return true;
-            case wire::Op::SetProgram: plugin->setCurrentProgram (in.readInt()); o.writeInt (plugin->getLatencySamples()); return true;
-            case wire::Op::ChangeProgramName: { const int i = in.readInt(); plugin->changeProgramName (i, in.readString()); return true; }
+            case wire::Op::DropFile:
+            {
+                const kf::File file (in.readString());   // dropped on the plug-in's JUCE view
+                const float x = in.readFloat(), y = in.readFloat();
+                if (window == nullptr) { o.writeString ("its window isn't open"); return false; }
+                kf::String said;
+                auto* panel = window->panelShown();
+                const bool ok = panel != nullptr && kontakt::dropFile (*panel, file, { x, y }, said);
+                if (panel == nullptr) said = "its window isn't a panel";
+                o.writeString (said);
+                return ok;
+            }
+            case wire::Op::AraStart:
+            {
+                const std::string archive = in.readString();
+                if (ara != nullptr) whileStopped ([this] { ara.reset(); });
+                ara = plugin->startAra (archive, [this] (std::function<void()> change) { whileStopped (change); });
+                if (ara == nullptr) { o.writeString (araAvailable() ? "it doesn't offer ARA" : "this Kalibre is built without ARA"); return false; }
+                return true;
+            }
+            case wire::Op::AraState:
+                o.writeBool (ara != nullptr && ara->ready());
+                o.writeInt (ara != nullptr ? ara->heard() : 0);
+                return true;
+            case wire::Op::AraUpdate:
+                // Kalibre has stopped the plug-in for it (Release), as ARA asks.
+                if (ara == nullptr) return false;
+                ara->apply (AraLayout::read (in), {});
+                return true;
+            case wire::Op::AraArchive:
+                if (ara == nullptr) return false;
+                o.writeString (kf::String::fromUTF8 (ara->archive().c_str()));
+                return true;
+            case wire::Op::AraEnd:
+                if (ara != nullptr) whileStopped ([this] { ara.reset(); });
+                return true;
+            case wire::Op::SetProgram: plugin->setProgram (in.readInt()); o.writeInt (plugin->latency()); return true;
             case wire::Op::ParameterText:
             {
                 const int i = in.readInt();
                 const float v = in.readFloat();
                 if (i < 0 || i >= parameterCount) return false;
-                o.writeString (plugin->getParameters()[i]->getText (v, 1024));
+                o.writeString (plugin->text (i, v));
                 return true;
             }
             case wire::Op::ParameterFromText:
@@ -892,7 +1194,7 @@ struct Helper : private AudioProcessorListener
                 const int i = in.readInt();
                 const auto text = in.readString();
                 if (i < 0 || i >= parameterCount) return false;
-                o.writeFloat (plugin->getParameters()[i]->getValueForText (text));
+                o.writeFloat (plugin->valueForText (i, text));
                 return true;
             }
             default: return false;
@@ -903,7 +1205,7 @@ struct Helper : private AudioProcessorListener
     void controlling()
     {
         auto& c = wire::controlOf (controlMemory);
-        MemoryBlock reply;
+        std::string reply;
         for (;;)
         {
             const auto next = control->next();
@@ -911,8 +1213,8 @@ struct Helper : private AudioProcessorListener
             const auto op = (wire::Op) c.op;
             if (op == wire::Op::Part)
             {
-                if (c.offset == 0) request.reset();
-                request.append (c.data, c.bytes);
+                if (c.offset == 0) request.clear();
+                request.append ((const char*) c.data, c.bytes);
                 c.ok = 1; c.total = 0; c.bytes = 0;
                 control->answered();
                 continue;
@@ -920,37 +1222,37 @@ struct Helper : private AudioProcessorListener
             if (op == wire::Op::More)
             {
                 const auto at = (size_t) c.offset;
-                const auto n = at < reply.getSize() ? jmin (reply.getSize() - at, sizeof (c.data)) : (size_t) 0;
-                if (n > 0) std::memcpy (c.data, static_cast<const char*> (reply.getData()) + at, n);
+                const auto n = at < reply.size() ? kf::smallest (reply.size() - at, sizeof (c.data)) : (size_t) 0;
+                if (n > 0) std::memcpy (c.data, reply.data() + at, n);
                 c.bytes = (uint32_t) n;
                 control->answered();
                 continue;
             }
-            if (c.offset == 0) request.reset();
-            request.append (c.data, c.bytes);
+            if (c.offset == 0) request.clear();
+            request.append ((const char*) c.data, c.bytes);
             bool ok = false;
-            reply.reset();
+            reply.clear();
             if (op == wire::Op::Stop)
             {
                 c.ok = 1; c.total = 0; c.bytes = 0;
                 control->answered();
                 std::_Exit (0);   // as the scanner's helper: a plug-in that crashes as it's let go of can't spoil anything
             }
-            WaitableEvent done;
-            MessageManager::callAsync ([&]
+            kf::WaitableEvent done;
+            kf::messages::post ([&]
             {
-                MemoryInputStream in (request, false);
-                MemoryOutputStream o (reply, false);
+                kf::MemoryInputStream in (request, false);
+                kf::MemoryOutputStream o (reply, false);
                 ok = plugin != nullptr || op == wire::Op::Open ? handle (op, in, o) : false;
-                if (! ok && reply.isEmpty()) o.writeString ("not done");
+                if (! ok && reply.empty()) o.writeString ("not done");
                 o.flush();
                 done.signal();
             });
             done.wait();
             c.ok = ok ? 1 : 0;
-            c.total = reply.getSize();
-            const auto n = jmin (reply.getSize(), sizeof (c.data));
-            if (n > 0) std::memcpy (c.data, reply.getData(), n);
+            c.total = reply.size();
+            const auto n = kf::smallest (reply.size(), sizeof (c.data));
+            if (n > 0) std::memcpy (c.data, reply.data(), n);
             c.bytes = (uint32_t) n;
             control->answered();
         }
@@ -962,16 +1264,17 @@ struct Helper : private AudioProcessorListener
     {
         apart::makeRealtime ((int64_t) (1.0e6 * block / rate));
         float* pointers[wire::maxChannels];
-        AudioBuffer<float> view;
         for (;;)
         {
             const auto next = sound->next();
             if (next != apart::Answerer::Next::Call) std::_Exit (0);
             auto& w = s();
             w.inWorkgroup = apartworkgroup::joinNewest() ? 1 : 0;   // joined (again) before it plays
-            const int n = jmin ((int) w.samples, wire::maxSamples), channels = jmin ((int) w.channels, wire::maxChannels);
+            const int n = kf::smallest ((int) w.samples, wire::maxSamples), channels = kf::smallest ((int) w.channels, wire::maxChannels);
+            inBlock = true;   // said before looking, so stop() either sees it or this sees it stopped
             if (! prepared.load() || plugin == nullptr)
             {
+                inBlock = false;
                 for (int c = 0; c < channels; ++c) std::fill (w.audio[c], w.audio[c] + n, 0.0f);
                 w.midiOut.count = 0; w.midiOut.bytes = 0;
                 sound->answered();
@@ -981,17 +1284,16 @@ struct Helper : private AudioProcessorListener
             if (const auto k = w.kalibreChanged.load (std::memory_order_acquire); k != kalibreChangesSeen)
             {
                 kalibreChangesSeen = k;
-                auto& params = plugin->getParameters();
                 applying() = true;
                 for (int i = 0; i < parameterCount; ++i)
                     if (const auto f = mirror()[i].fromKalibre.load (std::memory_order_acquire); f != fromKalibreSeen[(size_t) i])
                     {
                         fromKalibreSeen[(size_t) i] = f;
-                        params[i]->setValue (mirror()[i].wanted.load (std::memory_order_relaxed));
+                        plugin->setValue (i, mirror()[i].wanted.load (std::memory_order_relaxed));
                         // Read back as the plug-in has it (rounded to its steps), as Kalibre would see it in
                         // Kalibre; unless Kalibre has set it again meanwhile: that's applied next call.
                         if (mirror()[i].fromKalibre.load (std::memory_order_acquire) == f)
-                            mirror()[i].value.store (params[i]->getValue(), std::memory_order_relaxed);
+                            mirror()[i].value.store (plugin->value (i), std::memory_order_relaxed);
                     }
                 applying() = false;
             }
@@ -1002,7 +1304,6 @@ struct Helper : private AudioProcessorListener
             // Cut where Kalibre's changes fall, each set at its sample (0089).
             int at = 0;
             uint32_t ci = 0;
-            auto& params = plugin->getParameters();
             while (at < n)
             {
                 applying() = true;
@@ -1011,24 +1312,23 @@ struct Helper : private AudioProcessorListener
                     const auto& ch = w.changes[ci++];
                     if (ch.parameter >= 0 && ch.parameter < parameterCount)
                     {
-                        params[ch.parameter]->setValue (ch.value);
-                        mirror()[ch.parameter].value.store (params[ch.parameter]->getValue(), std::memory_order_relaxed);
+                        plugin->setValue (ch.parameter, ch.value);
+                        mirror()[ch.parameter].value.store (plugin->value (ch.parameter), std::memory_order_relaxed);
                     }
                 }
                 applying() = false;
-                const int end = ci < w.changeCount ? jlimit (at + 1, n, (int) w.changes[ci].sample) : n;
+                const int end = ci < w.changeCount ? kf::limit (at + 1, n, (int) w.changes[ci].sample) : n;
                 for (int c = 0; c < channels; ++c) pointers[c] = w.audio[c] + at;
-                view.setDataToReferTo (pointers, channels, end - at);
                 if (at == 0 && end == n)
                 {
-                    plugin->processBlock (view, midi);
+                    plugin->process (pointers, channels, end - at, midi);
                     out.swapWith (midi);
                 }
                 else
                 {
                     piece.clear();
                     piece.addEvents (midi, at, end - at, -at);
-                    plugin->processBlock (view, piece);
+                    plugin->process (pointers, channels, end - at, piece);
                     out.addEvents (piece, 0, -1, at);
                 }
                 at = end;
@@ -1042,7 +1342,8 @@ struct Helper : private AudioProcessorListener
                 std::memcpy (mo.data + mo.bytes, m.data, (size_t) m.numBytes);
                 mo.bytes += (uint32_t) m.numBytes;
             }
-            w.latency = plugin->getLatencySamples();
+            w.latency = plugin->latency();
+            inBlock = false;
             sound->answered();
         }
     }
@@ -1052,6 +1353,7 @@ struct Helper : private AudioProcessorListener
 int PluginApart::runHelper (int argc, char* argv[])
 {
     runningAsHelper = true;
+    useJuceMessageLoop();   // kf's messages, here too (0194, layer 6)
     std::vector<std::string> args (argv, argv + argc);
     std::vector<std::string> rest (args.begin() + 1, args.end());
     // Its crash written where Kalibre said, naming its plug-in (layer 4, 0073).
@@ -1061,7 +1363,7 @@ int PluginApart::runHelper (int argc, char* argv[])
     const auto controlHanded = apart::handedOver (rest, controlLine, lineCount);
 
     ScopedJuceInitialiser_GUI gui;
-   #if JUCE_MAC
+   #if KF_MAC
     Process::setDockIconVisible (false);
    #endif
     auto* h = new Helper();   // never deleted: the helper ends with _Exit, as the scanner's does (0047)
@@ -1075,6 +1377,7 @@ int PluginApart::runHelper (int argc, char* argv[])
     h->controlOut = apart::Doorbell::adoptRinging (controlHanded.toKalibre);
     h->sound = std::make_unique<apart::Answerer> (h->soundMemory, h->soundIn, h->soundOut);
     h->control = std::make_unique<apart::Answerer> (h->controlMemory, h->controlIn, h->controlOut);
+    if (! h->sound->agrees() || ! h->control->agrees()) { std::fprintf (stderr, "plug-in helper: not the same channel as Kalibre's\n"); return 3; }
     h->plugins = new PluginManager();   // its own list, read from Kalibre's folder (never saved: _Exit)
     std::thread ([h] { h->controlling(); }).detach();
     h->control->ready();

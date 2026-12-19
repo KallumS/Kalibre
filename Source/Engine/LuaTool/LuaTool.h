@@ -18,8 +18,11 @@
 #pragma once
 
 #include "Model.h"
+#include "DeviceInstance.h"
+#include "OwnTypes.h"
+#include "Image.h"
 
-#include <juce_audio_processors/juce_audio_processors.h>
+#include <juce_gui_basics/juce_gui_basics.h>
 
 #include <functional>
 #include <memory>
@@ -51,7 +54,7 @@ const std::vector<LuaToolSpec>& luaTools();
 PluginRef luaToolRef (const LuaToolSpec&);
 
 // The tool a reference names, made; nullptr if it names none.
-std::unique_ptr<juce::AudioPluginInstance> makeLuaTool (const PluginRef&);
+std::unique_ptr<DeviceInstance> makeLuaTool (const PluginRef&);
 
 // A block a tool hands to the song: one part per track, notes in quarter
 // notes from its start.
@@ -66,13 +69,17 @@ struct ToolBlock
 
 // Set by the app (the Controller): puts a tool's block into the song, given
 // the device instance it came from. Message thread. False if it couldn't.
-extern std::function<bool (juce::AudioPluginInstance&, const ToolBlock&)> insertToolBlock;
+extern std::function<bool (DeviceInstance&, const ToolBlock&)> insertToolBlock;
 
 // For the tests: the error the tool's script stopped with ("" while it runs),
 // and a line of Lua run in its state (what it returns, as text).
-juce::String luaToolError (juce::AudioPluginInstance&);
-juce::String luaToolRun (juce::AudioPluginInstance&, const juce::String& lua);
+// In JUCE's text for the app and the tests until their folders move (0194, layer 6).
+juce::String luaToolError (DeviceInstance&);
+juce::String luaToolRun (DeviceInstance&, const juce::String& lua);
 // How many frames a tool's script has drawn (tests: none while its window isn't on screen).
-int luaToolFrames (juce::AudioPluginInstance&);
+int luaToolFrames (DeviceInstance&);
+// One frame of a gfx tool's script drawn on a picture this many pixels across (tests);
+// none from a tool that doesn't draw with gfx.
+kf::draw::Image luaToolFrame (DeviceInstance&, int width, int height, double scale);
 
 } // namespace kal

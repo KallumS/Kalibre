@@ -6,6 +6,7 @@
 
 #pragma once
 
+#include "Maths.h"
 #include "TempoMap.h"
 
 #include <juce_gui_basics/juce_gui_basics.h>
@@ -36,7 +37,7 @@ struct Timeline
     void zoomAround (float px, double factor)
     {
         const double at = startTick + px / pixelsPerTick;
-        pixelsPerTick = juce::jlimit (0.0005, 2.0, pixelsPerTick * factor);
+        pixelsPerTick = kf::limit (0.0005, 2.0, pixelsPerTick * factor);
         startTick = std::max (0.0, at - px / pixelsPerTick);
     }
 };

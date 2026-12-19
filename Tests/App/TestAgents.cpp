@@ -1,5 +1,6 @@
 // AI agents through MCP (decision 0099): the tools, the server on this Mac, the bridge.
 #include "Check.h"
+#include "MadeDevice.h"
 #include "AgentTools.h"
 #include "BuiltinInstruments.h"
 #include "Theme.h"
@@ -82,7 +83,7 @@ TEST ("agents: an agent makes a track with an instrument, writes a clip of notes
     auto params = s.result ("get_plugin_parameters", { { "device", d }, { "search", "root" } });
     CHECK_EQ (params.size(), (size_t) 1);
     s.result ("set_plugin_parameter", { { "device", d }, { "parameter", "Root Note" }, { "value", 0.5 } });
-    CHECK (std::abs (s.c.engine.instance (d)->getParameters()[0]->getValue() - 0.5f) < 0.01f);
+    CHECK (std::abs (s.c.engine.deviceInstance (d)->getParameters()[0]->getValue() - 0.5f) < 0.01f);
 
     // The song as the agent sees it.
     auto song = s.result ("get_song");
@@ -244,7 +245,7 @@ TEST ("agents: a parameter's value reads as it does on the knob: its unit once, 
     CHECK_EQ (kal::ui::number (502.246, 0), String ("502"));
     CHECK_EQ (kal::ui::number (27.9536, 0), String ("28"));
     CHECK_EQ (kal::ui::number (0.256, 2), String ("0.26"));
-    auto synth = makeInstrument (synthRef());
+    testing::Made synth = makeInstrument (synthRef());
     for (auto* p : synth->getParameters())
         if (p->getName (32) == "Cutoff")
         {
@@ -252,8 +253,8 @@ TEST ("agents: a parameter's value reads as it does on the knob: its unit once, 
             const auto text = p->getText (ranged->convertTo0to1 (502.246f), 32);
             CHECK_EQ (text, String ("502 Hz"));
         }
-    auto trom = makeInstrument (tromboleseRef());
-    for (auto* p : trom->getParameters())
+    testing::Made trom = makeInstrument (tromboleseRef());
+    for (auto* p : trom.device->getParameters())   // the device's own (0199 layer 7, piece 5c)
     {
         const auto text = readableValue (*p);
         CHECK (! text.contains ("Pa  Pa") && ! text.contains ("s  s") && ! text.contains ("dB  dB"));

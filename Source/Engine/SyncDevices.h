@@ -14,6 +14,9 @@
 
 #pragma once
 
+#include "MidiBuffer.h"
+#include "Locks.h"
+#include "OwnMidi.h"
 #include "ControlSettings.h"
 #include "Sync.h"
 #include "TempoMap.h"
@@ -58,13 +61,13 @@ public:
     double followedBpm() const { return follower.bpm(); }
 
 private:
-    juce::CriticalSection outputLock;
-    std::vector<std::unique_ptr<juce::MidiOutput>> outputs;
+    kf::CriticalSection outputLock;
+    std::vector<std::unique_ptr<ownmidi::Output>> outputs;
     bool toNetwork = false;   // the clock to Kalibre's own network session too (0129)
     ControlSettings settings;
     bool wasPlaying = false;
     std::int64_t nextQuarterFrame = 0;
-    juce::MidiBuffer scratch;
+    kf::midi::Buffer scratch;
 
     sync::ClockFollower follower;
     sync::MtcReader mtc;

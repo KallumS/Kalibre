@@ -23,6 +23,7 @@
 
 #pragma once
 
+#include "AudioBuffer.h"
 #include "SplitProcessor.h"
 
 #include <array>
@@ -44,14 +45,14 @@ public:
     ~MultibandProcessor() override;
 
     using Band = Part;
-    juce::AudioParameterChoice* bandCount = nullptr;          // 2, 3 or 4
-    std::array<juce::AudioParameterFloat*, maxBands - 1> crossover {};   // Hz, low to high
+    kf::audio::ParameterChoice* bandCount = nullptr;          // 2, 3 or 4
+    std::array<kf::audio::ParameterFloat*, maxBands - 1> crossover {};   // Hz, low to high
     int bands() const { return bandCount->getIndex() + 2; }
     const Band& band (int i) const { return part (i); }
 
     InUse partsInUse() const override;
-    juce::String partName (int b) const override { return bandName (b, bands()); }
-    juce::String partDetail (int b) const override;
+    kf::String partName (int b) const override { return bandName (b, bands()); }
+    kf::String partDetail (int b) const override;
 
     // Message thread.
     void setBands (int count);
@@ -60,24 +61,22 @@ public:
     float crossoverHz (int index) const;              // as played: in order, apart
     float bandLow (int b) const { return b == 0 ? 20.0f : crossoverHz (b - 1); }
     float bandHigh (int b) const { return b == bands() - 1 ? 20000.0f : crossoverHz (b); }
-    static juce::String bandName (int b, int count);
+    static kf::String bandName (int b, int count);
 
     // The input's spectrum for the picture: magnitudes (dB) at `points` frequencies, 20 Hz to 20 kHz, evenly in octaves.
     static constexpr int points = 160;
     void spectrum (std::array<float, points>&);
 
-    juce::AudioProcessorEditor* createEditor() override;
-
 protected:
-    void split (const juce::AudioBuffer<float>&, int n) override;
+    void split (const kf::audio::Buffer<float>&, int n) override;
     void prepareSplit (double, int) override;
     void resetSplit() override;
-    void listen (const juce::AudioBuffer<float>&, int) override;
+    void listen (const kf::audio::Buffer<float>&, int) override;
 
 private:
-    struct Dsp;                     // the crossovers' filters and the picture's FFT (juce_dsp, kept out of this header)
+    struct Dsp;                     // the crossovers' filters and the picture's FFT (kf::dsp, kept out of this header)
     std::unique_ptr<Dsp> dspState;
-    juce::AudioBuffer<float> rest;
+    kf::audio::Buffer<float> rest;
 
     // The input, for the picture: a ring the audio thread writes and the window reads.
     static constexpr int fftOrder = 11, fftSize = 1 << fftOrder;

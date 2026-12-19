@@ -1,4 +1,7 @@
+#include "Maths.h"
 #include "VideoView.h"
+#include "DrawJuce.h"
+#include "OwnTypes.h"
 
 namespace kal
 {
@@ -6,10 +9,15 @@ using namespace juce;
 
 VideoView::VideoView (Controller& ctrl) : c (ctrl)
 {
-    setTitle ("Video");
+    describe (kf::ui::Role::none, "Video");
+    setVisible (false);   // as a JUCE Component begins: the lower zone shows it
 }
 
-VideoView::~VideoView() { stopTimer(); }
+VideoView::~VideoView()
+{
+    stopTimer();
+    if (ownFilm) remove (*ownFilm);
+}
 
 void VideoView::visibilityChanged()
 {
@@ -17,9 +25,7 @@ void VideoView::visibilityChanged()
     else
     {
         stopTimer();
-       #if KALIBRE_VIDEO
-        if (video) video->stop();
-       #endif
+        if (ownFilm) ownFilm->stop();
     }
 }
 
@@ -28,13 +34,19 @@ void VideoView::load()
     if (c.project.video.file == loaded) return;
     loaded = c.project.video.file;
    #if KALIBRE_VIDEO
-    video.reset();
+    if (ownFilm) remove (*ownFilm);
+    ownFilm.reset();
     if (loaded.empty()) { repaint(); return; }
-    video = std::make_unique<VideoComponent> (false);
-    addAndMakeVisible (*video);
-    const auto r = video->load (c.resolve (loaded));
-    if (r.failed()) { c.say ("The video couldn't be opened. " + r.getErrorMessage(), true); video.reset(); }
-    else video->setAudioVolume (0.0f);   // its sound is on a track of its own
+    ownFilm = std::make_unique<kf::ui::Video>();
+    add (*ownFilm);
+    const auto r = ownFilm->load (own (c.resolve (loaded)));
+    if (r.failed())
+    {
+        c.say ("The video couldn't be opened. " + r.getErrorMessage(), true);
+        remove (*ownFilm);
+        ownFilm.reset();
+    }
+    else ownFilm->setVolume (0.0f);   // its sound is on a track of its own
     resized();
    #endif
     repaint();
@@ -44,29 +56,44 @@ void VideoView::timerCallback()
 {
     load();
    #if KALIBRE_VIDEO
-    if (! video || ! video->isVideoOpen()) return;
-    // Where the picture should be: the song's time less where the film starts.
+    // Where the picture should be: the song's time less where the film starts;
+    // playing with the song inside it, still at the cursor outside it or when
+    // stopped (0046).
+    struct Film
+    {
+        kf::ui::Video* ownFilm = nullptr;
+        bool open() const { return ownFilm != nullptr && ownFilm->isOpen(); }
+        bool playing() const { return ownFilm->isPlaying(); }
+        void play() { ownFilm->play(); }
+        void stop() { ownFilm->stop(); }
+        double position() const { return ownFilm->getPosition(); }
+        void seek (double s) { ownFilm->setPosition (s); }
+        double length() const { return ownFilm->getDuration(); }
+    } film;
+    film.ownFilm = ownFilm.get();
+    if (! film.open()) return;
     const double offset = c.project.tempo.secondsAt (c.project.video.start);
     const double at = (c.engine.isPlaying() ? c.engine.heardPosition() : c.project.tempo.secondsAt (c.cursor)) - offset;
-    const bool inside = at >= 0 && at < video->getVideoDuration();
+    const bool inside = at >= 0 && at < film.length();
     if (c.engine.isPlaying() && inside)
     {
-        if (! video->isPlaying()) { video->setPlayPosition (at); video->play(); }
-        else if (std::abs (video->getPlayPosition() - at) > 0.08) video->setPlayPosition (at);
+        if (! film.playing()) { film.seek (at); film.play(); }
+        else if (std::abs (film.position() - at) > 0.08) film.seek (at);
     }
     else
     {
-        if (video->isPlaying()) video->stop();
-        const double still = jlimit (0.0, video->getVideoDuration(), at);
-        if (std::abs (video->getPlayPosition() - still) > 0.02) video->setPlayPosition (still);
+        if (film.playing()) film.stop();
+        const double still = kf::limit (0.0, film.length(), at);
+        if (std::abs (film.position() - still) > 0.02) film.seek (still);
     }
    #endif
 }
 
-void VideoView::paint (Graphics& g)
+void VideoView::paint (kf::draw::Canvas& canvas)
 {
+    Pen g (canvas);
     g.fillAll (theme::roll);
-    String note;
+    kf::String note;
     if (c.project.video.file.empty()) note = "No video yet: File > Import Video.";
    #if ! KALIBRE_VIDEO
     else note = "The video's picture is shown on the Mac and Windows; here only its sound plays.";
@@ -75,26 +102,28 @@ void VideoView::paint (Graphics& g)
     {
         g.setColour (theme::textSecondary);
         g.setFont (theme::font());
-        g.drawFittedText (note, getLocalBounds().reduced (20), Justification::centred, 2);
+        g.drawFittedText (toJuce (note), uikf::area (*this).reduced (20), kf::draw::centred, 2);
     }
 }
 
 void VideoView::resized()
 {
-   #if KALIBRE_VIDEO
-    if (video)
+    // The film's own shape, as big as fits.
+    auto fit = [this] (int w, int h)
     {
-        // The film's own shape, as big as fits.
-        auto r = getLocalBounds().reduced (6);
-        const auto size = video->getVideoNativeSize();
-        if (! size.isEmpty())
+        auto r = uikf::area (*this).reduced (6);
+        if (w > 0 && h > 0)
         {
-            const float k = jmin ((float) r.getWidth() / (float) size.getWidth(), (float) r.getHeight() / (float) size.getHeight());
-            r = r.withSizeKeepingCentre (roundToInt ((float) size.getWidth() * k), roundToInt ((float) size.getHeight() * k));
+            const float k = kf::smallest ((float) r.getWidth() / (float) w, (float) r.getHeight() / (float) h);
+            r = r.withSizeKeepingCentre (kf::roundToInt ((float) w * k), kf::roundToInt ((float) h * k));
         }
-        video->setBounds (r);
+        return r;
+    };
+    if (ownFilm)
+    {
+        const auto size = ownFilm->getNativeSize();
+        ownFilm->setBounds (fit (size.width, size.height).toFloat());
     }
-   #endif
 }
 
 } // namespace kal

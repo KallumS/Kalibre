@@ -134,10 +134,10 @@ void onAbort (int)
 }
 } // namespace
 
-void install (const juce::File& f, const juce::String& version)
+void install (const kf::File& f, const kf::String& version)
 {
     f.createDirectory();
-    f.getFullPathName().copyToUTF16 ((juce::CharPointer_UTF16::CharType*) reportFolder, (int) sizeof (reportFolder) - 2);
+    f.getFullPathName().copyToUTF16 ((char16_t*) reportFolder, sizeof (reportFolder) - 2);   // wchar_t is UTF-16 on Windows
     version.copyToUTF8 (versionText, sizeof (versionText) - 1);
     SetUnhandledExceptionFilter (filter);
     std::signal (SIGABRT, onAbort);
@@ -146,10 +146,10 @@ void install (const juce::File& f, const juce::String& version)
     SetThreadStackGuarantee (&keep);
 }
 
-void installForHelper (const juce::File& report, const juce::String& version)
+void installForHelper (const kf::File& report, const kf::String& version)
 {
     report.getParentDirectory().createDirectory();
-    report.getFullPathName().copyToUTF16 ((juce::CharPointer_UTF16::CharType*) helperReport, (int) sizeof (helperReport) - 2);
+    report.getFullPathName().copyToUTF16 ((char16_t*) helperReport, sizeof (helperReport) - 2);
     install (report.getParentDirectory(), version);
 }
 

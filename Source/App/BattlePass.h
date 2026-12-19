@@ -22,6 +22,7 @@
 
 #pragma once
 
+#include "Messages.h"
 #include "Controller.h"
 
 #include <juce_gui_basics/juce_gui_basics.h>
@@ -29,8 +30,9 @@
 namespace kal
 {
 namespace tools { class ToolProcessor; }
+class SettingsWindow;
 
-class BattlePass : private juce::Timer
+class BattlePass : private kf::Timer
 {
 public:
     explicit BattlePass (Controller&);
@@ -41,23 +43,23 @@ public:
     void show();
     void hide();
     bool isShown() const;
-    juce::DocumentWindow* window() { return shownIn.get(); }
+    SettingsWindow* window() { return shownIn.get(); }   // Kalibre's own (0197 layer 7)
 
     // Where REAPER's resource folder is, for the script: Kalibre's own folder (tests set it).
-    static juce::File& resourceFolder();
+    static kf::File& resourceFolder();
     // REAPER's own, where a save from REAPER would be (tests set it).
-    static juce::File& reaperFolder();
+    static kf::File& reaperFolder();
 
     // Tests: the error the script stopped with ("" while it runs), a line of Lua run
     // in its state, and one unseen frame now.
-    juce::String error() const;
-    juce::String run (const juce::String& lua);
+    kf::String error() const;
+    kf::String run (const kf::String& lua);
     void frameNow();
 
 private:
     Controller& c;
     std::unique_ptr<tools::ToolProcessor> tool;
-    std::unique_ptr<juce::DocumentWindow> shownIn;
+    std::unique_ptr<SettingsWindow> shownIn;
     void timerCallback() override;
     static void bringOverReapersSave();
 };

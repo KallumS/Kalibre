@@ -1,41 +1,45 @@
+#include "Maths.h"
 #include "PatternEditors.h"
+#include "Uikf.h"
+#include "OwnTypes.h"
 
 #include "Harmony.h"
 #include "Ideas.h"
+#include "Pen.h"
 
 namespace kal
 {
 using namespace juce;
 
 // The menu of what to set, on the button that shows it (decisions 0061, 0063).
-static void optionMenu (theme::HouseButton& b, noteopt::Kind now, std::function<void (noteopt::Kind)> pick)
+static void optionMenu (theme::HouseButton& b, noteopt::Kind now, std::function<void()> relayout, std::function<void (noteopt::Kind)> pick)
 {
-    PopupMenu m;
-    noteopt::addTo (m, now, [&b, pick] (noteopt::Kind k)
+    kf::ui::Menu m;
+    noteopt::addTo (m, now, [&b, pick, relayout] (noteopt::Kind k)
     {
-        b.setButtonText (noteopt::name (k) + String::fromUTF8 (" \xe2\x96\xbe"));
+        b.setButtonText (noteopt::name (k) + kf::String::fromUTF8 (" \xe2\x96\xbe"));
         b.setTip (noteopt::tip (k));
         b.setSize (b.idealWidth (theme::smallControl), b.getHeight());   // the new name, whole
-        if (auto* parent = b.getParentComponent()) parent->resized();     // what's beside it moves along
+        relayout();                                                       // what's beside it moves along
         pick (k);
     }, true);
-    m.showMenuAsync (PopupMenu::Options().withTargetComponent (&b));
+    uikf::show (m, &b);
 }
 
 //==============================================================================
 FeelControls::FeelControls()
 {
-    auto setUp = [this] (Slider& s, double lo, double hi, const String& name, const String& tip)
+    auto setUp = [this] (theme::Slider& s, double lo, double hi, const kf::String& name, const kf::String& tip)
     {
-        s.setSliderStyle (Slider::LinearHorizontal);
-        s.setTextBoxStyle (Slider::NoTextBox, false, 0, 0);
+        s.setSliderStyle (theme::Slider::LinearHorizontal);
+        s.setTextBoxStyle (theme::Slider::NoTextBox, false, 0, 0);
         s.setRange (lo, hi, 1.0);
         s.setTitle (name);
         s.setTooltip (tip);
         s.onDragStart = [this] { if (began) began(); };
         s.onValueChange = [this] { repaint(); if (changed) changed (swing.getValue() / 100.0, gate.getValue() / 100.0); };
         s.onDragEnd = [this] { if (ended) ended(); };
-        addAndMakeVisible (s);
+        jucePart.add (s);
     };
     setUp (swing, 0, 75, "Swing", "Swing: every second step played late, by up to three quarters of a step.");
     setUp (gate, 5, 100, "Gate", "Gate: how long each note sounds, as a share of its step.");
@@ -43,8 +47,8 @@ FeelControls::FeelControls()
 
 void FeelControls::set (const PatternFeel& f)
 {
-    swing.setValue (std::round (f.swing * 100.0), dontSendNotification);
-    gate.setValue (std::round (f.gate * 100.0), dontSendNotification);
+    swing.setValue (std::round (f.swing * 100.0), kf::ui::Slider::Notify::none);
+    gate.setValue (std::round (f.gate * 100.0), kf::ui::Slider::Notify::none);
     repaint();
 }
 
@@ -52,7 +56,7 @@ int FeelControls::idealWidth() const { return 2 * (labelWidth() + sliderWidth() 
 
 void FeelControls::resized()
 {
-    auto r = getLocalBounds();
+    auto r = uikf::area (*this);
     for (auto* s : { &swing, &gate })
     {
         r.removeFromLeft (labelWidth());
@@ -61,15 +65,16 @@ void FeelControls::resized()
     }
 }
 
-void FeelControls::paint (Graphics& g)
+void FeelControls::paint (kf::draw::Canvas& canvas)
 {
+    Pen g (canvas);
     g.setFont (theme::font (theme::smallPoints));
     for (auto* s : { &swing, &gate })
     {
         g.setColour (theme::textSecondary);
-        g.drawText (s->getTitle(), Rectangle<int> (s->getX() - labelWidth(), 0, labelWidth() - theme::px (4), getHeight()), Justification::centredRight, false);
+        g.drawText (s->getTitle(), kf::draw::IntRect (s->getX() - labelWidth(), 0, labelWidth() - theme::px (4), getHeight()), kf::draw::centredRight, false);
         g.setColour (theme::text);
-        g.drawText (String (roundToInt (s->getValue())) + "%", Rectangle<int> (s->getRight() + theme::px (4), 0, valueWidth(), getHeight()), Justification::centredLeft, false);
+        g.drawText (kf::String (kf::roundToInt (s->getValue())) + "%", kf::draw::IntRect (s->getRight() + theme::px (4), 0, valueWidth(), getHeight()), kf::draw::centredLeft, false);
     }
 }
 
@@ -81,7 +86,7 @@ static double stepValue (const patterns::Step& s, noteopt::Kind k)
 
 static void setStepValue (patterns::Step& s, noteopt::Kind k, double v)
 {
-    const int i = jlimit (noteopt::lowest (k), noteopt::highest (k), roundToInt (v));
+    const int i = kf::limit (noteopt::lowest (k), noteopt::highest (k), kf::roundToInt (v));
     if (k == noteopt::Kind::Chance) s.chance = i;
     else if (k == noteopt::Kind::VelocityRange) s.velocityRange = i;
     else if (k == noteopt::Kind::Timing) s.timingMs = i;
@@ -92,11 +97,11 @@ static void setStepValue (patterns::Step& s, noteopt::Kind k, double v)
 // A drag of `dy` pixels up, in the option's own units: its whole range over 127 pixels.
 static double perPixel (noteopt::Kind k) { return (noteopt::highest (k) - noteopt::lowest (k)) / 127.0; }
 
-static void emptyMessage (Graphics& g, Rectangle<int> r, const String& text)
+static void emptyMessage (Pen& g, kf::draw::IntRect r, const kf::String& text)
 {
     g.setColour (theme::textSecondary);
     g.setFont (theme::font());
-    g.drawFittedText (text, r.reduced (20), Justification::centred, 3);
+    g.drawFittedText (text, r.reduced (20), kf::draw::centred, 3);
 }
 
 // The step of a pattern `steps` long being played in the chosen clip, or -1.
@@ -116,7 +121,7 @@ static int playingStep (Controller& c, Tick stepTicks, int steps)
 }
 
 // The column being played: lit behind its cells.
-static void lightColumn (Graphics& g, Rectangle<float> column)
+static void lightColumn (Pen& g, kf::draw::Rect column)
 {
     g.setColour (theme::playhead.withAlpha (0.22f));
     g.fillRoundedRectangle (column, 4.0f);
@@ -125,19 +130,19 @@ static void lightColumn (Graphics& g, Rectangle<float> column)
 //==============================================================================
 DrumGrid::DrumGrid (Controller& ctrl) : c (ctrl)
 {
-    setTitle ("Drum grid");
+    describe (kf::ui::Role::none, "Drum grid");
     // Swing and gate: a drag is one undo step (decision 0063).
     feel.began = [this] { before = c.project; };
     feel.changed = [this] (double sw, double gt) { grid.swing = sw; grid.gate = gt; if (c.project.clip (c.selectedClip)) write ({}); };
     feel.ended = [this] { if (! (before == c.project)) c.history.push (before, "Swing and Gate"); c.refresh(); };
-    addAndMakeVisible (option);
-    option.onClick = [this] { optionMenu (option, kind, [this] (noteopt::Kind k) { kind = k; repaint(); }); };
-    addAndMakeVisible (randomise);
+    jucePart.add (option);
+    option.onClick = [this] { optionMenu (option, kind, [this] { resized(); }, [this] (noteopt::Kind k) { kind = k; repaint(); }); };
+    jucePart.add (randomise);
     randomise.onClick = [this] { random(); };
-    addAndMakeVisible (feel);
+    add (feel);
     c.addChangeListener (this);
     read();
-    startTimerHz (30);
+    startTimer (33);
 }
 
 DrumGrid::~DrumGrid() { c.removeChangeListener (this); }
@@ -150,7 +155,7 @@ void DrumGrid::timerCallback()
 
 int DrumGrid::stepsFor (const Clip& clip) const
 {
-    return jlimit (1, 64, (int) (patterns::windowOf (clip).length / jmax<Tick> (1, c.grid)));
+    return kf::limit (1, 64, (int) (patterns::windowOf (clip).length / kf::largest<Tick> (1, c.grid)));
 }
 
 // The rows: the pads of the track's Kalibre Drums, named as they're named there (0105); else General MIDI's usual kit.
@@ -181,7 +186,7 @@ void DrumGrid::read()
     feel.set (clip->drumsFeel);
 }
 
-void DrumGrid::write (const String& label)
+void DrumGrid::write (const kf::String& label)
 {
     const Id id = c.selectedClip;
     auto g = grid;
@@ -198,7 +203,7 @@ void DrumGrid::write (const String& label)
     else c.apply (label, doWrite);
 }
 
-Rectangle<int> DrumGrid::cellArea() const { return getLocalBounds().withTrimmedTop (topHeight()).withTrimmedLeft (nameWidth()).reduced (0, 4); }
+kf::draw::IntRect DrumGrid::cellArea() const { return uikf::area (*this).withTrimmedTop (topHeight()).withTrimmedLeft (nameWidth()).reduced (0, 4); }
 
 void DrumGrid::resized()
 {
@@ -208,46 +213,67 @@ void DrumGrid::resized()
 }
 
 // A new idea number each click (decision 0062): Good Idea's numbers run 1 to 99,999.
-static int newSeed() { return Random::getSystemRandom().nextInt (ideas::maxSeed) + 1; }
+static int newSeed() { return kf::Random::system().nextInt (ideas::maxSeed) + 1; }
 
-static String said (const ideas::Idea& idea)
+static kf::String said (const ideas::Idea& idea)
 {
-    String s = "Random: " + String (idea.name);
-    if (! idea.summary.empty()) s << " (" << String (idea.summary).replace ("  /  ", ", ") << ")";
+    kf::String s = "Random: " + kf::String (idea.name);
+    if (! idea.summary.empty()) s << " (" << kf::String (idea.summary).replace ("  /  ", ", ") << ")";
     return s + ". Click Random again for another.";
 }
 
 // Good Idea's drums for as many bars as the grid shows, snapped onto its steps.
+// The hits a grid plays, by pitch and step: what a click of Random must change.
+static std::vector<std::pair<int, int>> hitsOf (const patterns::Grid& g)
+{
+    std::vector<std::pair<int, int>> hits;
+    for (auto& lane : g.lanes)
+        for (size_t i = 0; i < lane.velocity.size(); ++i)
+            if (lane.velocity[i] > 0) hits.push_back ({ lane.pitch, (int) i });
+    std::sort (hits.begin(), hits.end());
+    return hits;
+}
+
 void DrumGrid::random()
 {
     const auto* clip = c.project.clip (c.selectedClip);
     if (! clip || ! clip->isMidi()) { c.say ("Choose a MIDI clip to draw drums into."); return; }
     const auto& meter = c.project.tempo.meterAt (clip->start);
-    const int bars = jlimit (1, 16, (int) (grid.stepTicks * grid.steps / jmax<Tick> (1, meter.barTicks())));
-    const auto idea = ideas::drums (bars, meter.numerator, meter.denominator, newSeed());
-    if (! idea.error.empty()) { c.say ("Good Idea's engine failed: " + String (idea.error), true); return; }
-    MidiData made;
+    const int bars = kf::limit (1, 16, (int) (grid.stepTicks * grid.steps / kf::largest<Tick> (1, meter.barTicks())));
     const Track* owner = nullptr;
     c.project.clip (clip->id, &owner);
     const auto kit = owner ? c.drumKitOn (owner->id) : std::nullopt;
-    for (auto n : idea.notes)
-    {
-        n.from = NoteFrom::Drums;
-        // Played by Kalibre Drums: each hit on the pad nearest its kind (0105).
-        if (kit)
-        {
-            const int pad = drumkit::padFor (*kit, n.pitch);
-            if (pad < 0) continue;
-            n.pitch = kit->pads[(size_t) pad].note;
-        }
-        made.notes.push_back (n);
-    }
     auto layout = grid;
     layout.lanes = kitLanes (grid.steps);
-    grid = patterns::readGrid (made, layout, 0, NoteFrom::Drums);
+    // A new groove every click, as it says: two of Good Idea's ideas can make the same
+    // one (about one click in a thousand for a bar), so another is asked for then.
+    const auto had = hitsOf (grid);
+    ideas::Idea idea;
+    patterns::Grid next;
+    for (int tries = 0; tries < 20; ++tries)
+    {
+        idea = ideas::drums (bars, meter.numerator, meter.denominator, newSeed());
+        if (! idea.error.empty()) { c.say ("Good Idea's engine failed: " + kf::String (idea.error), true); return; }
+        MidiData made;
+        for (auto n : idea.notes)
+        {
+            n.from = NoteFrom::Drums;
+            // Played by Kalibre Drums: each hit on the pad nearest its kind (0105).
+            if (kit)
+            {
+                const int pad = drumkit::padFor (*kit, n.pitch);
+                if (pad < 0) continue;
+                n.pitch = kit->pads[(size_t) pad].note;
+            }
+            made.notes.push_back (n);
+        }
+        next = patterns::readGrid (made, layout, 0, NoteFrom::Drums);
+        if (hitsOf (next) != had) break;
+    }
+    grid = next;
     write ("Random Drums");
     c.say (said (idea), false, true);
-    if (auto* parent = getParentComponent()) setSize (getWidth(), jmax (parent->getHeight(), preferredHeight()));
+    if (onTaller) onTaller();
     repaint();
 }
 
@@ -269,7 +295,7 @@ void DrumGrid::setValueAt (int l, int s, double v)
 {
     auto& lane = grid.lanes[(size_t) l];
     const auto i = (size_t) s;
-    const int n = jlimit (noteopt::lowest (kind), noteopt::highest (kind), roundToInt (v));
+    const int n = kf::limit (noteopt::lowest (kind), noteopt::highest (kind), kf::roundToInt (v));
     const auto steps = lane.velocity.size();
     if (lane.chance.size() < steps) lane.chance.resize (steps, 100);
     if (lane.velocityRange.size() < steps) lane.velocityRange.resize (steps, 0);
@@ -285,31 +311,32 @@ void DrumGrid::setValueAt (int l, int s, double v)
     }
 }
 
-void DrumGrid::paint (Graphics& g)
+void DrumGrid::paint (kf::draw::Canvas& canvas)
 {
+    Pen g (canvas);
     g.fillAll (theme::roll);
     const auto* clip = c.project.clip (c.selectedClip);
-    if (! clip || ! clip->isMidi()) { emptyMessage (g, getLocalBounds(), "Choose a MIDI clip to draw drums into."); return; }
+    if (! clip || ! clip->isMidi()) { emptyMessage (g, uikf::area (*this), "Choose a MIDI clip to draw drums into."); return; }
     const auto area = cellArea();
     const int lanes = (int) grid.lanes.size();
     if (lanes == 0) return;
     const float rowH = (float) theme::px (24);
     const float colW = (float) area.getWidth() / (float) grid.steps;
-    const int stepsPerBeat = (int) jmax<Tick> (1, c.project.tempo.meterAt (clip->start).beatTicks() / grid.stepTicks);
+    const int stepsPerBeat = (int) kf::largest<Tick> (1, c.project.tempo.meterAt (clip->start).beatTicks() / grid.stepTicks);
     // Where the playhead is, step-wise.
     const int playing = playingStep (c, grid.stepTicks, grid.steps);
     if (playing >= 0)
-        lightColumn (g, Rectangle<float> ((float) area.getX() + (float) playing * colW, (float) area.getY(), colW, rowH * (float) lanes));
+        lightColumn (g, kf::draw::Rect ((float) area.getX() + (float) playing * colW, (float) area.getY(), colW, rowH * (float) lanes));
     for (int l = 0; l < lanes; ++l)
     {
         const auto& lane = grid.lanes[(size_t) l];
         const float y = (float) area.getY() + (float) l * rowH;
         g.setColour (theme::text);
         g.setFont (theme::font (theme::smallPoints));
-        g.drawText (lane.name, Rectangle<float> (6.0f, y, (float) nameWidth() - 10.0f, rowH).toNearestInt(), Justification::centredLeft, true);
+        g.drawText (lane.name, kf::draw::Rect (6.0f, y, (float) nameWidth() - 10.0f, rowH).toNearestInt(), kf::draw::centredLeft, true);
         for (int s = 0; s < grid.steps; ++s)
         {
-            auto cell = Rectangle<float> ((float) area.getX() + (float) s * colW, y, colW, rowH).reduced (1.5f);
+            auto cell = kf::draw::Rect ((float) area.getX() + (float) s * colW, y, colW, rowH).reduced (1.5f);
             const int v = lane.velocity[(size_t) s];
             const bool beat = s % stepsPerBeat == 0;
             g.setColour (v > 0 ? theme::fade (theme::accent, 0.55f + 0.45f * (float) v / 127.0f)
@@ -329,7 +356,7 @@ void DrumGrid::paint (Graphics& g)
                 if (kind != noteopt::Kind::Velocity && noteopt::notPlain (kind, value) && colW >= (float) theme::px (34))
                 {
                     g.setFont (theme::font (theme::smallPoints));
-                    g.drawText (noteopt::format (kind, value), cell.withTrimmedLeft (5).toNearestInt(), Justification::centred, false);
+                    g.drawText (noteopt::format (kind, value), cell.withTrimmedLeft (5).toNearestInt(), kf::draw::centred, false);
                 }
             }
             if (s == playing)
@@ -347,16 +374,17 @@ void DrumGrid::paint (Graphics& g)
         for (auto& n : clip->midi.notes)
         {
             if (n.from != NoteFrom::Drums || ! c.selectedNotes.count (n.id) || grid.stepTicks <= 0) continue;
-            const int s = (int) (((n.start - w.from) / grid.stepTicks) % jmax (1, grid.steps));
+            const int s = (int) (((n.start - w.from) / grid.stepTicks) % kf::largest (1, grid.steps));
             for (int l = 0; l < lanes; ++l)
                 if (grid.lanes[(size_t) l].pitch == n.pitch)
-                    g.drawRoundedRectangle (Rectangle<float> ((float) area.getX() + (float) s * colW, (float) area.getY() + (float) l * rowH, colW, rowH).reduced (0.5f), 3.0f, 2.0f);
+                    g.drawRoundedRectangle (kf::draw::Rect ((float) area.getX() + (float) s * colW, (float) area.getY() + (float) l * rowH, colW, rowH).reduced (0.5f), 3.0f, 2.0f);
         }
     }
 }
 
-void DrumGrid::mouseDown (const MouseEvent& e)
+void DrumGrid::mouseDown (const kf::ui::Mouse& mouse)
 {
+    const uikf::Event e (mouse);
     const auto area = cellArea();
     const int lanes = (int) grid.lanes.size();
     if (lanes == 0 || ! area.contains (e.getPosition())) return;
@@ -377,16 +405,18 @@ void DrumGrid::mouseDown (const MouseEvent& e)
     repaint();
 }
 
-void DrumGrid::mouseDrag (const MouseEvent& e)
+void DrumGrid::mouseDrag (const kf::ui::Mouse& mouse)
 {
+    const uikf::Event e (mouse);
     if (dragLane < 0) return;
     setValueAt (dragLane, dragStep, dragStartValue - e.getDistanceFromDragStartY() * perPixel (kind));
     write ({});
     repaint();
 }
 
-void DrumGrid::mouseUp (const MouseEvent& e)
+void DrumGrid::mouseUp (const kf::ui::Mouse& mouse)
 {
+    const uikf::Event e (mouse);
     if (dragLane >= 0)
     {
         if (e.getDistanceFromDragStart() < 3)
@@ -401,7 +431,7 @@ void DrumGrid::mouseUp (const MouseEvent& e)
     dragLane = -1;
 }
 
-void DrumGrid::changeListenerCallback (ChangeBroadcaster*)
+void DrumGrid::changeListenerCallback (kf::ChangeBroadcaster*)
 {
     read();
     repaint();
@@ -410,7 +440,7 @@ void DrumGrid::changeListenerCallback (ChangeBroadcaster*)
 //==============================================================================
 StepSequencer::StepSequencer (Controller& ctrl) : c (ctrl)
 {
-    setTitle ("Step sequencer");
+    describe (kf::ui::Role::none, "Step sequencer");
     // Swing, and a gate every step takes: a drag is one undo step (decision 0063).
     feel.began = [this] { before = c.project; };
     feel.changed = [this] (double sw, double gt)
@@ -421,14 +451,14 @@ StepSequencer::StepSequencer (Controller& ctrl) : c (ctrl)
         if (c.project.clip (c.selectedClip)) write ({});
     };
     feel.ended = [this] { if (! (before == c.project)) c.history.push (before, "Swing and Gate"); c.refresh(); };
-    addAndMakeVisible (option);
-    option.onClick = [this] { optionMenu (option, kind, [this] (noteopt::Kind k) { kind = k; repaint(); }); };
-    addAndMakeVisible (randomise);
+    jucePart.add (option);
+    option.onClick = [this] { optionMenu (option, kind, [this] { resized(); }, [this] (noteopt::Kind k) { kind = k; repaint(); }); };
+    jucePart.add (randomise);
     randomise.onClick = [this] { random(); };
-    addAndMakeVisible (feel);
+    add (feel);
     c.addChangeListener (this);
     read();
-    startTimerHz (30);
+    startTimer (33);
 }
 
 StepSequencer::~StepSequencer() { c.removeChangeListener (this); }
@@ -443,7 +473,7 @@ void StepSequencer::read()
 {
     const auto* clip = c.project.clip (c.selectedClip);
     if (! clip || ! clip->isMidi()) { seq = {}; return; }
-    const int count = jlimit (1, 64, (int) (patterns::windowOf (*clip).length / jmax<Tick> (1, c.grid)));
+    const int count = kf::limit (1, 64, (int) (patterns::windowOf (*clip).length / kf::largest<Tick> (1, c.grid)));
     seq = patterns::readSteps (clip->midi, c.grid, count, patterns::windowOf (*clip).from, NoteFrom::Steps);
     seq.swing = clip->stepsFeel.swing;
     gateSetting = clip->stepsFeel.gate;
@@ -451,7 +481,7 @@ void StepSequencer::read()
     feel.set (clip->stepsFeel);
 }
 
-void StepSequencer::write (const String& label)
+void StepSequencer::write (const kf::String& label)
 {
     const Id id = c.selectedClip;
     auto s = seq;
@@ -469,9 +499,9 @@ void StepSequencer::write (const String& label)
     else c.apply (label, doWrite);
 }
 
-Rectangle<int> StepSequencer::cellsArea() const
+kf::draw::IntRect StepSequencer::cellsArea() const
 {
-    return getLocalBounds().reduced (theme::px (12), theme::px (12)).withTrimmedTop (theme::px (30));
+    return uikf::area (*this).reduced (theme::px (12), theme::px (12)).withTrimmedTop (theme::px (30));
 }
 
 void StepSequencer::resized()
@@ -487,9 +517,9 @@ void StepSequencer::random()
     const auto* clip = c.project.clip (c.selectedClip);
     if (! clip || ! clip->isMidi() || seq.steps.empty()) { c.say ("Choose a MIDI clip to sequence."); return; }
     const auto& meter = c.project.tempo.meterAt (clip->start);
-    const int bars = jlimit (1, 4, (int) (seq.stepTicks * (Tick) seq.steps.size() / jmax<Tick> (1, meter.barTicks())));
+    const int bars = kf::limit (1, 4, (int) (seq.stepTicks * (Tick) seq.steps.size() / kf::largest<Tick> (1, meter.barTicks())));
     const auto idea = ideas::motif (c.project.scale, bars, meter.numerator, meter.denominator, newSeed());
-    if (! idea.error.empty()) { c.say ("Good Idea's engine failed: " + String (idea.error), true); return; }
+    if (! idea.error.empty()) { c.say ("Good Idea's engine failed: " + kf::String (idea.error), true); return; }
     // Moved by whole octaves to where the track already plays: a bass's tune stays
     // down with the bass (the UAT). Its other notes, not the steps about to be replaced.
     std::vector<int> tune, track;
@@ -503,7 +533,7 @@ void StepSequencer::random()
                     if (! (cl.id == clip->id && n.from == NoteFrom::Steps)) track.push_back (n.pitch);
     const int shift = patterns::octavesToward (tune, track);
     MidiData made;
-    for (auto n : idea.notes) { n.from = NoteFrom::Steps; n.pitch = jlimit (0, 127, n.pitch + shift); made.notes.push_back (n); }
+    for (auto n : idea.notes) { n.from = NoteFrom::Steps; n.pitch = kf::limit (0, 127, n.pitch + shift); made.notes.push_back (n); }
     const auto stepTicks = seq.stepTicks;
     seq = patterns::readSteps (made, stepTicks, (int) seq.steps.size(), 0, NoteFrom::Steps);
     write ("Random Steps");
@@ -520,11 +550,12 @@ int StepSequencer::stepAt (int x) const
     return s >= 0 && s < n ? s : -1;
 }
 
-void StepSequencer::paint (Graphics& g)
+void StepSequencer::paint (kf::draw::Canvas& canvas)
 {
+    Pen g (canvas);
     g.fillAll (theme::roll);
     const auto* clip = c.project.clip (c.selectedClip);
-    if (! clip || ! clip->isMidi()) { emptyMessage (g, getLocalBounds(), "Choose a MIDI clip to sequence."); return; }
+    if (! clip || ! clip->isMidi()) { emptyMessage (g, uikf::area (*this), "Choose a MIDI clip to sequence."); return; }
     const auto area = cellsArea();
     const int n = (int) seq.steps.size();
     const float w = (float) area.getWidth() / (float) n;
@@ -533,7 +564,7 @@ void StepSequencer::paint (Graphics& g)
     for (int i = 0; i < n; ++i)
     {
         const auto& s = seq.steps[(size_t) i];
-        auto cell = Rectangle<float> ((float) area.getX() + (float) i * w, (float) area.getY(), w, (float) area.getHeight()).reduced (2.0f);
+        auto cell = kf::draw::Rect ((float) area.getX() + (float) i * w, (float) area.getY(), w, (float) area.getHeight()).reduced (2.0f);
         g.setColour (theme::sunken);
         g.fillRoundedRectangle (cell, 4.0f);
         // A chosen step (Select, decision 0075): ringed.
@@ -542,7 +573,7 @@ void StepSequencer::paint (Graphics& g)
             const auto win = patterns::windowOf (*clip);
             for (auto& n : clip->midi.notes)
                 if (n.from == NoteFrom::Steps && c.selectedNotes.count (n.id)
-                    && (int) ((n.start - win.from) / seq.stepTicks) % jmax (1, (int) seq.steps.size()) == i)
+                    && (int) ((n.start - win.from) / seq.stepTicks) % kf::largest (1, (int) seq.steps.size()) == i)
                 {
                     g.setColour (theme::text);
                     g.drawRoundedRectangle (cell.expanded (1.0f), 4.0f, 2.0f);
@@ -559,7 +590,7 @@ void StepSequencer::paint (Graphics& g)
         {
             // Height is pitch; the bar inside is velocity.
             const float h = cell.getHeight() * (0.15f + 0.85f * (float) (s.pitch - 24) / 84.0f);
-            auto bar = cell.withTop (cell.getBottom() - jlimit (8.0f, cell.getHeight(), h));
+            auto bar = cell.withTop (cell.getBottom() - kf::limit (8.0f, cell.getHeight(), h));
             g.setColour (theme::accent);
             g.fillRoundedRectangle (bar, 4.0f);
             // The chosen option's value, as a bar inside (velocity unless another is chosen), and in figures.
@@ -568,14 +599,14 @@ void StepSequencer::paint (Graphics& g)
             g.fillRect (bar.getX() + 3, bar.getBottom() - 4 - (bar.getHeight() - 8) * share, 3.0f, (bar.getHeight() - 8) * share);
             // Repeats: the bar cut into as many (decision 0063).
             for (int k = 1; k < s.repeat; ++k)
-                g.fillRect (bar.getX() + bar.getWidth() * (float) k / (float) s.repeat - 0.5f, bar.getY() + 18.0f, 1.0f, jmax (0.0f, bar.getHeight() - 22.0f));
+                g.fillRect (bar.getX() + bar.getWidth() * (float) k / (float) s.repeat - 0.5f, bar.getY() + 18.0f, 1.0f, kf::largest (0.0f, bar.getHeight() - 22.0f));
             if (kind != noteopt::Kind::Velocity)
             {
                 g.setFont (theme::font (theme::smallPoints));
-                g.drawText (noteopt::format (kind, stepValue (s, kind)), bar.withTrimmedBottom (4).toNearestInt().removeFromBottom (16), Justification::centred, false);
+                g.drawText (noteopt::format (kind, stepValue (s, kind)), bar.withTrimmedBottom (4).toNearestInt().removeFromBottom (16), kf::draw::centred, false);
             }
             g.setFont (theme::font (theme::smallPoints));
-            g.drawText (String (harmony::noteName (scale, s.pitch)), bar.removeFromTop (16).toNearestInt(), Justification::centred, false);
+            g.drawText (kf::String (harmony::noteName (scale, s.pitch)), bar.removeFromTop (16).toNearestInt(), kf::draw::centred, false);
             if (s.tie)
             {
                 g.setColour (theme::accent);
@@ -584,12 +615,13 @@ void StepSequencer::paint (Graphics& g)
         }
         g.setColour (theme::textSecondary);
         g.setFont (theme::font (theme::smallPoints));
-        g.drawText (String (i + 1), cell.toNearestInt().removeFromTop (14), Justification::centred, false);
+        g.drawText (kf::String (i + 1), cell.toNearestInt().removeFromTop (14), kf::draw::centred, false);
     }
 }
 
-void StepSequencer::mouseDown (const MouseEvent& e)
+void StepSequencer::mouseDown (const kf::ui::Mouse& mouse)
 {
+    const uikf::Event e (mouse);
     const int s = stepAt (e.x);
     if (s < 0) return;
     // A double-click's second press: the tie, in mouseDoubleClick.
@@ -615,8 +647,9 @@ void StepSequencer::mouseDown (const MouseEvent& e)
     dragValue = stepValue (step, kind);
 }
 
-void StepSequencer::mouseDrag (const MouseEvent& e)
+void StepSequencer::mouseDrag (const kf::ui::Mouse& mouse)
 {
+    const uikf::Event e (mouse);
     if (dragStep < 0) return;
     auto& step = seq.steps[(size_t) dragStep];
     const int d = -e.getDistanceFromDragStartY() / 6;
@@ -624,7 +657,7 @@ void StepSequencer::mouseDrag (const MouseEvent& e)
         setStepValue (step, kind, dragValue - e.getDistanceFromDragStartY() * perPixel (kind));
     else
     {
-        int p = jlimit (0, 127, dragPitch + d);
+        int p = kf::limit (0, 127, dragPitch + d);
         // In the scale, when it is shaded.
         if (c.project.scale.highlight)
         {
@@ -644,8 +677,9 @@ void StepSequencer::mouseDrag (const MouseEvent& e)
     repaint();
 }
 
-void StepSequencer::mouseUp (const MouseEvent& e)
+void StepSequencer::mouseUp (const kf::ui::Mouse& mouse)
 {
+    const uikf::Event e (mouse);
     if (dragStep >= 0 && ! changed && e.getDistanceFromDragStart() < 3)
     {
         seq.steps[(size_t) dragStep].on = false;
@@ -656,8 +690,9 @@ void StepSequencer::mouseUp (const MouseEvent& e)
     c.refresh();
 }
 
-void StepSequencer::mouseDoubleClick (const MouseEvent& e)
+void StepSequencer::mouseDoubleClick (const kf::ui::Mouse& mouse)
 {
+    const uikf::Event e (mouse);
     const int s = stepAt (e.x);
     if (s < 0) return;
     // What the first click did (on or off) is undone: the tie is the one step.
@@ -672,7 +707,7 @@ void StepSequencer::mouseDoubleClick (const MouseEvent& e)
     write ("Tie");
 }
 
-void StepSequencer::changeListenerCallback (ChangeBroadcaster*)
+void StepSequencer::changeListenerCallback (kf::ChangeBroadcaster*)
 {
     if (dragStep < 0) read();
     repaint();
@@ -689,11 +724,11 @@ EuclidEditor::EuclidEditor (Controller& ctrl) : c (ctrl)
         if (auto* clip = c.project.clip (c.selectedClip)) { clip->euclidFeel = { sw, gt }; applyAll ({}); }
     };
     feel.ended = [this] { if (! (before == c.project)) c.history.push (before, "Swing and Gate"); c.refresh(); };
-    setTitle ("Euclidean sequencer");
-    addAndMakeVisible (addRow);
-    addAndMakeVisible (randomise);
+    describe (kf::ui::Role::none, "Euclidean sequencer");
+    jucePart.add (addRow);
+    jucePart.add (randomise);
     randomise.onClick = [this] { random(); };
-    addAndMakeVisible (feel);
+    add (feel);
     addRow.onClick = [this]
     {
         auto r = std::make_unique<Row>();
@@ -701,7 +736,7 @@ EuclidEditor::EuclidEditor (Controller& ctrl) : c (ctrl)
         r->pitch = pitches[rows.size() % 8];
         rows.push_back (std::move (r));
         build();
-        if (auto* p2 = getParentComponent()) setSize (getWidth(), jmax (p2->getHeight(), preferredHeight()));
+        if (onTaller) onTaller();
     };
     // Kick, snare and hat to start.
     for (auto [p, steps, pulses, rot] : { std::tuple { 36, 16, 4, 0 }, { 38, 16, 2, 4 }, { 42, 16, 7, 0 } })
@@ -711,12 +746,12 @@ EuclidEditor::EuclidEditor (Controller& ctrl) : c (ctrl)
         rows.push_back (std::move (r));
     }
     build();
-    startTimerHz (30);
+    startTimer (33);
 }
 
 EuclidEditor::~EuclidEditor() { c.removeChangeListener (this); }
 
-void EuclidEditor::changeListenerCallback (ChangeBroadcaster*)
+void EuclidEditor::changeListenerCallback (kf::ChangeBroadcaster*)
 {
     if (const auto* clip = c.project.clip (c.selectedClip)) feel.set (clip->euclidFeel);
 }
@@ -741,20 +776,20 @@ void EuclidEditor::build()
     {
         auto& r = *rp;
         for (auto& k : kit) if (k.pitch == r.pitch) r.name = k.name;
-        if (r.name.isEmpty()) r.name = "Note " + String (r.pitch);
+        if (r.name.isEmpty()) r.name = "Note " + kf::String (r.pitch);
         if (! r.stepsKnob)
         {
-            auto make = [this, &r] (int lo, int hi, int value, const String& name)
+            auto make = [this, &r] (int lo, int hi, int value, const kf::String& name)
             {
-                auto s = std::make_unique<Slider> (Slider::RotaryHorizontalVerticalDrag, Slider::TextBoxBelow);
+                auto s = std::make_unique<theme::Slider> (theme::Slider::RotaryHorizontalVerticalDrag, theme::Slider::TextBoxBelow);
                 s->setRange (lo, hi, 1);
-                s->setValue (value, dontSendNotification);
+                s->setValue (value, kf::ui::Slider::Notify::none);
                 s->setTitle (name);
                 s->setTooltip (name);
-                s->setTextBoxStyle (Slider::TextBoxBelow, false, theme::px (40), theme::px (16));
+                s->setTextBoxStyle (theme::Slider::TextBoxBelow, false, theme::px (40), theme::px (16));
                 s->onDragEnd = [this, &r] { apply (r); };
-                s->onValueChange = [this, &r] { r.steps = (int) r.stepsKnob->getValue(); r.pulses = jmin ((int) r.pulsesKnob->getValue(), r.steps); r.rotation = (int) r.rotationKnob->getValue(); repaint(); };
-                addAndMakeVisible (*s);
+                s->onValueChange = [this, &r] { r.steps = (int) r.stepsKnob->getValue(); r.pulses = kf::smallest ((int) r.pulsesKnob->getValue(), r.steps); r.rotation = (int) r.rotationKnob->getValue(); repaint(); };
+                jucePart.add (*s);
                 return s;
             };
             r.stepsKnob = make (1, 32, r.steps, "Steps");
@@ -763,12 +798,12 @@ void EuclidEditor::build()
             r.drum = std::make_unique<theme::HouseButton> (r.name, "Choose the drum this rhythm plays.");
             r.drum->onClick = [this, &r]
             {
-                PopupMenu m;
+                kf::ui::Menu m;
                 for (auto& k : patterns::standardKit (1))
                     m.addItem (k.name, true, k.pitch == r.pitch, [this, &r, k] { r.pitch = k.pitch; r.name = k.name; r.drum->setButtonText (k.name); apply (r); });
-                m.showMenuAsync (PopupMenu::Options().withTargetComponent (r.drum.get()));
+                uikf::show (m, r.drum.get());
             };
-            addAndMakeVisible (*r.drum);
+            jucePart.add (*r.drum);
         }
     }
     resized();
@@ -786,9 +821,9 @@ void EuclidEditor::random()
         rp->steps = e.steps;
         rp->pulses = e.pulses;
         rp->rotation = e.rotation;
-        rp->stepsKnob->setValue (e.steps, dontSendNotification);
-        rp->pulsesKnob->setValue (e.pulses, dontSendNotification);
-        rp->rotationKnob->setValue (e.rotation, dontSendNotification);
+        rp->stepsKnob->setValue (e.steps, kf::ui::Slider::Notify::none);
+        rp->pulsesKnob->setValue (e.pulses, kf::ui::Slider::Notify::none);
+        rp->rotationKnob->setValue (e.rotation, kf::ui::Slider::Notify::none);
     }
     applyAll ("Random Rhythms");
     c.say ("Random: new rhythms for every drum. Click Random again for others.", false, true);
@@ -809,7 +844,7 @@ patterns::Grid EuclidEditor::gridFor (const Row& r, const PatternFeel& f) const
     return one;
 }
 
-void EuclidEditor::applyAll (const String& label)
+void EuclidEditor::applyAll (const kf::String& label)
 {
     const Id id = c.selectedClip;
     const auto* clip = c.project.clip (id);
@@ -848,13 +883,13 @@ void EuclidEditor::apply (Row& r)
 
 void EuclidEditor::resized()
 {
-    auto area = getLocalBounds().reduced (theme::px (12));
+    auto area = uikf::area (*this).reduced (theme::px (12));
     auto top = area.removeFromTop (theme::px (28));
     addRow.setBounds (top.removeFromRight (addRow.idealWidth()));
     top.removeFromRight (theme::px (6));
     randomise.setBounds (top.removeFromRight (randomise.idealWidth()));
     top.removeFromRight (theme::px (18));
-    feel.setBounds (top.removeFromRight (feel.idealWidth()));
+    uikf::place (feel, top.removeFromRight (feel.idealWidth()));
     area.removeFromTop (theme::px (8));
     const int rowH = theme::px (90);
     for (auto& rp : rows)
@@ -871,15 +906,16 @@ void EuclidEditor::resized()
     }
 }
 
-void EuclidEditor::paint (Graphics& g)
+void EuclidEditor::paint (kf::draw::Canvas& canvas)
 {
+    Pen g (canvas);
     g.fillAll (theme::roll);
-    auto area = getLocalBounds().reduced (theme::px (12));
+    auto area = uikf::area (*this).reduced (theme::px (12));
     g.setColour (theme::textSecondary);
     g.setFont (theme::font (theme::smallPoints));
     g.drawText (c.project.clip (c.selectedClip) ? "Turn a dial and let go: the rhythm is written into the chosen clip, one step per grid line."
                                                 : "Choose a MIDI clip for the rhythms to go into.",
-                area.removeFromTop (theme::px (28)).withRight (feel.getX() - theme::px (8)), Justification::centredLeft, true);
+                area.removeFromTop (theme::px (28)).withRight ((int) feel.bounds().x - theme::px (8)), kf::draw::centredLeft, true);
     area.removeFromTop (theme::px (8));
     const int rowH = theme::px (90);
     const auto playing = litSteps();
@@ -895,18 +931,18 @@ void EuclidEditor::paint (Graphics& g)
         g.setColour (theme::textSecondary);
         g.setFont (theme::font (theme::smallPoints));
         for (auto* k : { rp->stepsKnob.get(), rp->pulsesKnob.get(), rp->rotationKnob.get() })
-            if (k) g.drawText (k->getTitle(), k->getX(), k->getY() - theme::px (16), k->getWidth(), theme::px (16), Justification::centred, false);
+            if (k) g.drawText (k->getTitle(), k->getX(), k->getY() - theme::px (16), k->getWidth(), theme::px (16), kf::draw::centred, false);
         const auto hits = patterns::euclid (rp->steps, rp->pulses, rp->rotation);
         const auto centre = circle.getCentre();
         const float radius = circle.getWidth() * 0.5f;
         g.setColour (theme::rule);
         g.drawEllipse (circle, 1.0f);
-        Path poly;
+        kf::draw::Path poly;
         bool first = true;
         for (int i = 0; i < (int) hits.size(); ++i)
         {
-            const float a = MathConstants<float>::twoPi * (float) i / (float) hits.size() - MathConstants<float>::halfPi;
-            const Point<float> p (centre.x + radius * std::cos (a), centre.y + radius * std::sin (a));
+            const float a = kf::twoPi<float> * (float) i / (float) hits.size() - kf::halfPi<float>;
+            const kf::draw::Point p (centre.x + radius * std::cos (a), centre.y + radius * std::sin (a));
             g.setColour (hits[(size_t) i] ? theme::accent : theme::edge);
             const float d = hits[(size_t) i] ? 7.0f : 4.0f;
             g.fillEllipse (p.x - d / 2, p.y - d / 2, d, d);
@@ -915,13 +951,13 @@ void EuclidEditor::paint (Graphics& g)
                 // The step being played: ringed, with a hand from the middle.
                 g.setColour (theme::playhead);
                 g.drawEllipse (p.x - 7.0f, p.y - 7.0f, 14.0f, 14.0f, 1.5f);
-                g.drawLine (Line<float> (centre, p), 1.0f);
+                g.drawLine (kf::draw::Line (centre, p), 1.0f);
             }
             if (hits[(size_t) i]) { if (first) { poly.startNewSubPath (p); first = false; } else poly.lineTo (p); }
         }
         poly.closeSubPath();
         g.setColour (theme::accent.withAlpha (0.4f));
-        g.strokePath (poly, PathStrokeType (1.0f));
+        g.strokePath (poly, kf::draw::Stroke (1.0f));
     }
 }
 

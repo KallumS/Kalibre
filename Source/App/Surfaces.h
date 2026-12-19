@@ -16,18 +16,21 @@
 
 #pragma once
 
+#include "Messages.h"
+#include "Locks.h"
+#include "OwnMidi.h"
 #include "Controller.h"
 #include "Hui.h"
 #include "McpServer.h"
 
+#include "Osc.h"
+
 #include <juce_audio_devices/juce_audio_devices.h>
-#include <juce_osc/juce_osc.h>
 
 namespace kal
 {
 
-class Surfaces : private juce::Timer,
-                 private juce::OSCReceiver::Listener<juce::OSCReceiver::MessageLoopCallback>
+class Surfaces : private kf::Timer
 {
 public:
     explicit Surfaces (Controller&);
@@ -38,7 +41,7 @@ public:
     // What a surface did, as the controller sees it; public for the tests.
     void mackie (const juce::MidiMessage&);
     void hui (const juce::MidiMessage&);       // a HUI surface (decision 0043)
-    void osc (const juce::OSCMessage&);
+    void osc (const kf::osc::Message&);
     std::vector<Id> strips() const;   // the tracks on the eight strips now
     int bank = 0;
 
@@ -52,11 +55,11 @@ public:
 private:
     Controller& c;
     McpServer mcp { c };
-    juce::SpinLock inputLock;
-    juce::String mackieIn;
-    std::unique_ptr<juce::MidiOutput> mackieOut;
-    juce::String huiIn;
-    std::unique_ptr<juce::MidiOutput> huiOut;
+    kf::SpinLock inputLock;
+    kf::String mackieIn;
+    std::unique_ptr<ownmidi::Output> mackieOut;
+    kf::String huiIn;
+    std::unique_ptr<ownmidi::Output> huiOut;
     hui::Decoder huiDecoder;
     std::array<bool, 8> huiTouched {};
     int huiPlayShown = -1, huiStopShown = -1, huiRecordShown = -1, huiPingCountdown = 0;
@@ -76,17 +79,16 @@ private:
     int playShown = -1, recordShown = -1, cycleShown = -1;
     std::string timeShown;
 
-    std::unique_ptr<juce::OSCReceiver> oscIn;
-    juce::OSCSender oscOut;
+    std::unique_ptr<kf::osc::Receiver> oscIn;
+    kf::osc::Sender oscOut;
     bool oscConnected = false;
-    std::map<juce::String, juce::String> oscShown;
+    std::map<kf::String, kf::String> oscShown;
 
     void send (const juce::MidiMessage&);
     void sendBytes (const std::uint8_t* data, int size);
     void feedback (bool everything);
     void oscFeedback();
     void timerCallback() override;
-    void oscMessageReceived (const juce::OSCMessage& m) override { osc (m); }
     Track* stripTrack (int strip);
 };
 

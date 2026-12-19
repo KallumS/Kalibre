@@ -12,20 +12,28 @@
 //   Latency (0, 100 or 300 samples, told to the host and kept as a delay);
 // - the song's position: the play head's beat added, very quietly;
 // - three programs; its state (every parameter and a word of its own);
-// - a window, a plain one, 400 x 300, resizable.
+// - a window, a plain one, 400 x 300, resizable;
+// - (VST3) note 126 asks the host for a right-click menu, as FabFilter's
+//   and u-he's do, fills it with its own items and has the host show it:
+//   Brightness says whether the host gave one (1) or not (0), and an item
+//   chosen sets Width (Full Width 1, Half Width, tagged 0, 0.5).
 //
 // It's never installed: the tests load it from the build's own folder.
 #include <juce_audio_processors/juce_audio_processors.h>
 #include <juce_gui_basics/juce_gui_basics.h>
 
+#include <pluginterfaces/vst/ivstcontextmenu.h>
+#include <pluginterfaces/vst/ivsteditcontroller.h>
+
 #include <array>
+#include <atomic>
 #include <cmath>
 
 using namespace juce;
 
 namespace
 {
-class TestPlugin : public AudioProcessor
+class TestPlugin : public AudioProcessor, private VST3ClientExtensions
 {
 public:
     TestPlugin()
@@ -101,6 +109,11 @@ public:
                     width->setValueNotifyingHost (msg.getFloatVelocity());
                     continue;
                 }
+                if (msg.isNoteOn() && msg.getNoteNumber() == 126)
+                {
+                    MessageManager::callAsync ([this] { askForMenu(); });
+                    continue;
+                }
                 if (msg.isNoteOn())
                 {
                     voices[(size_t) msg.getNoteNumber()] = { true, 0, msg.getFloatVelocity() };
@@ -166,6 +179,7 @@ public:
         o.writeBool (invert->get());
         o.writeInt (latency->getIndex());
         o.writeInt (program);
+        if (dropped.isNotEmpty()) o.writeString (dropped);   // only when one was: states before stay the same bytes
     }
     void setStateInformation (const void* d, int size) override
     {
@@ -176,14 +190,20 @@ public:
         *invert = in.readBool();
         *latency = in.readInt();
         program = in.readInt();
+        dropped = in.isExhausted() ? String() : in.readString();
     }
+    String dropped;   // the last file dropped on its window
 
     bool hasEditor() const override { return true; }
     AudioProcessorEditor* createEditor() override
     {
-        struct Editor : AudioProcessorEditor
+        // It takes a file dropped on it, as Kontakt takes an .nki (0190), and keeps its path in its state.
+        struct Editor : AudioProcessorEditor, FileDragAndDropTarget
         {
-            explicit Editor (AudioProcessor& p) : AudioProcessorEditor (p) { setResizable (true, false); setSize (400, 300); }
+            explicit Editor (TestPlugin& p) : AudioProcessorEditor (p), owner (p) { setResizable (true, false); setSize (400, 300); }
+            TestPlugin& owner;
+            bool isInterestedInFileDrag (const StringArray&) override { return true; }
+            void filesDropped (const StringArray& files, int, int) override { if (! files.isEmpty()) owner.dropped = files[0]; }
             // A bar, a frame and its size written in it: a window shown blank, cut or at the wrong size is seen.
             void paint (Graphics& g) override
             {
@@ -199,7 +219,80 @@ public:
         return new Editor (*this);
     }
 
+    VST3ClientExtensions* getVST3ClientExtensions() override { return this; }
+
 private:
+    void setIComponentHandler (Steinberg::FUnknown* h) override { handler = h; }
+
+    // What a plug-in that draws its menus through the host does (Steinberg's way): the host's
+    // menu asked for, its own items put in (a group, a separator, a ticked one, a greyed one),
+    // shown at a place in its view; the chosen one is told to it.
+    struct Target final : Steinberg::Vst::IContextMenuTarget
+    {
+        TestPlugin& owner;
+        std::atomic<Steinberg::uint32> refs { 1 };
+        explicit Target (TestPlugin& o) : owner (o) {}
+        Steinberg::tresult PLUGIN_API executeMenuItem (Steinberg::int32 tag) override
+        {
+            owner.width->setValueNotifyingHost (tag == 7 ? 1.0f : tag == 0 ? 0.5f : 0.0f);
+            return Steinberg::kResultOk;
+        }
+        Steinberg::tresult PLUGIN_API queryInterface (const Steinberg::TUID iid, void** obj) override
+        {
+            if (std::memcmp (iid, Steinberg::Vst::IContextMenuTarget_iid, sizeof (Steinberg::TUID)) == 0
+                || std::memcmp (iid, Steinberg::FUnknown_iid, sizeof (Steinberg::TUID)) == 0)
+            {
+                *obj = this;
+                addRef();
+                return Steinberg::kResultOk;
+            }
+            *obj = nullptr;
+            return Steinberg::kNoInterface;
+        }
+        Steinberg::uint32 PLUGIN_API addRef() override { return ++refs; }
+        Steinberg::uint32 PLUGIN_API release() override { const auto r = --refs; if (r == 0) delete this; return r; }
+    };
+
+    void askForMenu()
+    {
+        Steinberg::Vst::IComponentHandler3* h3 = nullptr;
+        if (handler == nullptr || handler->queryInterface (Steinberg::Vst::IComponentHandler3_iid, (void**) &h3) != Steinberg::kResultOk || h3 == nullptr)
+        {
+            brightness().setValueNotifyingHost (0.0f);
+            return;
+        }
+        auto* menu = h3->createContextMenu (nullptr, nullptr);
+        h3->release();
+        brightness().setValueNotifyingHost (menu != nullptr ? 1.0f : 0.0f);
+        if (menu == nullptr) return;
+        auto* target = new Target (*this);
+        auto add = [&] (const char16_t* name, Steinberg::int32 tag, Steinberg::int32 flags)
+        {
+            Steinberg::Vst::IContextMenuItem item {};
+            for (int i = 0; name[i] != 0 && i < 127; ++i) item.name[i] = (Steinberg::Vst::TChar) name[i];
+            item.tag = tag;
+            item.flags = flags;
+            menu->addItem (item, target);
+        };
+        using Item = Steinberg::Vst::IContextMenuItem;
+        add (u"Width", 1, Item::kIsGroupStart & ~Item::kIsDisabled);
+        add (u"Half Width", 0, 0);
+        add (u"", 2, Item::kIsGroupEnd);
+        add (u"", 3, Item::kIsSeparator);
+        add (u"Full Width", 7, Item::kIsChecked);
+        add (u"Unavailable", 8, Item::kIsDisabled);
+        add (u"Taken Out", 9, 0);
+        Item gone {};
+        gone.tag = 9;
+        menu->removeItem (gone, target);
+        menu->popup (10, 20);
+        target->release();
+        menu->release();
+    }
+
+    AudioParameterFloat& brightness() { return *static_cast<AudioParameterFloat*> (getParameters()[4]); }
+
+    Steinberg::FUnknown* handler = nullptr;
     struct Voice { bool on = false; int64 samples = 0; float velocity = 0; };
     std::array<Voice, 128> voices {};
     AudioParameterFloat* gain = nullptr;

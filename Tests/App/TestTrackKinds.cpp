@@ -2,6 +2,10 @@
 // (decision 0052) and the Cue track (decision 0051), played through the live
 // audio path with a stand-in sound card, and exported.
 #include "Check.h"
+#include "JuceLook.h"
+#include "MadeDevice.h"
+#include "BuiltFor.h"   // KF_MAC, KF_WINDOWS, KF_LINUX (0199 layer 7)
+#include "PluginWindow.h"
 
 #include <array>
 #include <set>
@@ -11,6 +15,7 @@
 #include "ProjectFile.h"
 #include "PluginManager.h"
 #include "BuiltinInstruments.h"
+#include "OwnProcessor.h"
 
 using namespace kal;
 using namespace juce;
@@ -18,26 +23,26 @@ using namespace juce;
 namespace
 {
 // A sound card that's only called by hand: the engine's live path, without hardware.
-struct FakeDevice : public AudioIODevice
+struct FakeDevice : public kf::audio::Device
 {
-    FakeDevice() : AudioIODevice ("Test", "Test") {}
-    StringArray getOutputChannelNames() override { return { "L", "R" }; }
-    StringArray getInputChannelNames() override { return { "L", "R" }; }
-    Array<double> getAvailableSampleRates() override { return { 48000.0 }; }
-    Array<int> getAvailableBufferSizes() override { return { 512 }; }
+    FakeDevice() : kf::audio::Device ("Test", "Test") {}
+    std::vector<kf::String> getOutputChannelNames() override { return { "L", "R" }; }
+    std::vector<kf::String> getInputChannelNames() override { return { "L", "R" }; }
+    std::vector<double> getAvailableSampleRates() override { return { 48000.0 }; }
+    std::vector<int> getAvailableBufferSizes() override { return { 512 }; }
     int getDefaultBufferSize() override { return 512; }
-    String open (const BigInteger&, const BigInteger&, double, int) override { return {}; }
+    kf::String open (const kf::audio::Channels&, const kf::audio::Channels&, double, int) override { return {}; }
     void close() override {}
     bool isOpen() override { return true; }
-    void start (AudioIODeviceCallback*) override {}
+    void start (kf::audio::DeviceCallback*) override {}
     void stop() override {}
     bool isPlaying() override { return true; }
-    String getLastError() override { return {}; }
+    kf::String getLastError() override { return {}; }
     int getCurrentBufferSizeSamples() override { return 512; }
     double getCurrentSampleRate() override { return 48000.0; }
     int getCurrentBitDepth() override { return 32; }
-    BigInteger getActiveOutputChannels() const override { return 3; }
-    BigInteger getActiveInputChannels() const override { return 3; }
+    kf::audio::Channels getActiveOutputChannels() const override { kf::audio::Channels c; c.setRange (0, 2, true); return c; }
+    kf::audio::Channels getActiveInputChannels() const override { kf::audio::Channels c; c.setRange (0, 2, true); return c; }
     int getOutputLatencyInSamples() override { return 0; }
     int getInputLatencyInSamples() override { return 0; }
 };
@@ -96,7 +101,7 @@ AudioBuffer<float> playLive (Engine& e, double seconds)
         block.clear();
         const float* ins[] { in.getReadPointer (0), in.getReadPointer (1) };
         float* outs[] { block.getWritePointer (0), block.getWritePointer (1) };
-        e.audioDeviceIOCallbackWithContext (ins, 2, outs, 2, n, {});
+        e.audioDeviceIOCallback (ins, 2, outs, 2, n);
         for (int ch = 0; ch < 2; ++ch) out.copyFrom (ch, b * n, block, ch, 0, n);
     }
     return out;
@@ -155,23 +160,23 @@ TEST ("versions: each plays its own plug-ins; the others are unloaded, and come 
     const Id v1 = p.track (t)->versions[0].id, v2 = p.track (t)->versions[1].id;
 
     engine.sync (p, 0, folder());
-    auto* second = engine.instance (fx);
+    auto* second = engine.deviceInstance (fx);
     CHECK (second != nullptr);
     CHECK (engine.stateOf (fx, v1).empty());   // version 1's isn't loaded (0103)
     edit::selectVersion (p, t, 0);
     engine.sync (p, 0, folder());
-    auto* first = engine.instance (fx);
+    auto* first = engine.deviceInstance (fx);
     CHECK (first != nullptr && first != second);
     edit::selectVersion (p, t, 1);
     engine.sync (p, 0, folder());
-    CHECK (engine.instance (fx) != nullptr);
+    CHECK (engine.deviceInstance (fx) != nullptr);
     CHECK (engine.stateOf (fx, v1).empty());   // version 1's let go again
     (void) v2;
 
     // Each version is heard through its own plug-in.
     Engine::RenderOptions o;
     o.start = 0; o.end = 1.0; o.tail = 0; o.dither = false; o.bitDepth = 32;
-    String error;
+    kf::String error;
     const auto out2 = folder().getChildFile ("v2.wav");
     CHECK (engine.render (p, folder(), out2, o, {}, error));
     edit::selectVersion (p, t, 0);
@@ -208,7 +213,7 @@ TEST ("cue: its plug-ins, pan and mono are heard live, and left out of an export
 
     Engine::RenderOptions o;
     o.start = 0; o.end = 0.5; o.tail = 0; o.dither = false; o.bitDepth = 32;
-    String error;
+    kf::String error;
     const auto out = folder().getChildFile ("cue-export.wav");
     CHECK (engine.render (p, folder(), out, o, {}, error));
     const auto exported = read (out);
@@ -486,7 +491,7 @@ TEST ("recording: what the interface sends is written as it came, sample for sam
     {
         const float* ins[] { sent.getReadPointer (0, b * n), sent.getReadPointer (1, b * n) };
         float* outs[] { out.getWritePointer (0), out.getWritePointer (1) };
-        engine.audioDeviceIOCallbackWithContext (ins, 2, outs, 2, n, {});
+        engine.audioDeviceIOCallback (ins, 2, outs, 2, n);
     }
     c.stop();
     const auto* tr = c.project.track (t);
@@ -525,10 +530,10 @@ TEST ("versions: a version not playing keeps its plug-ins' settings, not the plu
     c.refresh();
     auto setting = [&]() -> float
     {
-        auto* inst = engine.instance (synth);
+        auto* inst = engine.deviceInstance (synth);
         return inst ? inst->getParameters()[3]->getValue() : -1.0f;   // Osc 2 Fine, a knob that goes smoothly
     };
-    auto set = [&] (float v) { if (auto* inst = engine.instance (synth)) inst->getParameters()[3]->setValueNotifyingHost (v); };
+    auto set = [&] (float v) { if (auto* inst = engine.deviceInstance (synth)) inst->getParameters()[3]->setValueNotifyingHost (v); };
     set (0.73f);
     const float first = setting();
     c.newVersion (t);   // version 2, chosen, a copy
@@ -575,21 +580,21 @@ TEST ("song versions: the one not playing has no plug-ins loaded and no audio in
     };
     auto setting = [&]() -> float
     {
-        auto* inst = engine.instance (synth);
+        auto* inst = engine.deviceInstance (synth);
         return inst ? inst->getParameters()[3]->getValue() : -1.0f;
     };
-    auto set = [&] (float v) { if (auto* inst = engine.instance (synth)) inst->getParameters()[3]->setValueNotifyingHost (v); };
+    auto set = [&] (float v) { if (auto* inst = engine.deviceInstance (synth)) inst->getParameters()[3]->setValueNotifyingHost (v); };
     CHECK (waitForAudio());
     CHECK_EQ (engine.loadedPlugins(), 2);
     set (0.73f);
     const float first = setting();
 
     // Version 2: a copy, chosen. Nothing loads again to make it.
-    auto* before = engine.instance (synth);
+    auto* before = engine.deviceInstance (synth);
     c.newSongVersion();
     CHECK_EQ (c.project.songVersions(), 2);
     CHECK_EQ (c.project.songVersion, 1);
-    CHECK (engine.instance (synth) == before);
+    CHECK (engine.deviceInstance (synth) == before);
     // Version 2 without the drums and the pad: their plug-in and audio let go of.
     c.apply ("Delete", [&] (Project& p) { edit::removeTrack (p, drums); edit::removeTrack (p, pad); });
     CHECK_EQ (engine.loadedPlugins(), 1);
@@ -680,7 +685,7 @@ TEST ("choosing: Shift-click a range of tracks, Option-click adds, Command-click
     std::vector<Id> t;
     for (int i = 0; i < 5; ++i) t.push_back (edit::addTrack (c.project, TrackKind::Track, "T" + std::to_string (i)));
     c.refresh();
-    const ModifierKeys none, shift (ModifierKeys::shiftModifier), option (ModifierKeys::altModifier), cmd (ModifierKeys::commandModifier);
+    const kf::ui::Modifiers none, shift (kf::ui::Modifiers::shift), option (kf::ui::Modifiers::alt), cmd (kf::ui::Modifiers::command);
     const auto order = c.arrangeOrder();
     auto chosen = [&c] { auto s = c.selectedTracks; std::sort (s.begin(), s.end()); return s; };
 
@@ -701,7 +706,7 @@ TEST ("choosing: Shift-click a range of tracks, Option-click adds, Command-click
     c.chooseTrack (t[3], cmd, order);
     CHECK (chosen() == (std::vector<Id> { t[2], t[4] }));
     // Shift-Option takes one out.
-    c.chooseTrack (t[4], ModifierKeys (ModifierKeys::shiftModifier | ModifierKeys::altModifier), order);
+    c.chooseTrack (t[4], kf::ui::Modifiers (kf::ui::Modifiers::shift | kf::ui::Modifiers::alt), order);
     CHECK (chosen() == (std::vector<Id> { t[2] }));
     // A plain click chooses only that one.
     c.chooseTrack (t[0], none, order);
@@ -729,7 +734,7 @@ TEST ("choosing: Shift-click clips takes every clip between the two, across trac
     const Id b1 = edit::addMidiClip (c.project, b, PPQ * 4, PPQ * 4);
     const Id c1 = edit::addMidiClip (c.project, d, PPQ * 12, PPQ * 4);
     c.refresh();
-    const ModifierKeys none, shift (ModifierKeys::shiftModifier), option (ModifierKeys::altModifier);
+    const kf::ui::Modifiers none, shift (kf::ui::Modifiers::shift), option (kf::ui::Modifiers::alt);
 
     c.chooseClip (a1, none);
     c.chooseClip (c1, shift);
@@ -737,7 +742,7 @@ TEST ("choosing: Shift-click clips takes every clip between the two, across trac
     CHECK (! c.selectedClips.count (a3));
     c.chooseClip (a3, option);
     CHECK_EQ (c.selectedClips.size(), size_t (5));
-    c.chooseClip (a2, ModifierKeys (ModifierKeys::shiftModifier | ModifierKeys::altModifier));
+    c.chooseClip (a2, kf::ui::Modifiers (kf::ui::Modifiers::shift | kf::ui::Modifiers::alt));
     CHECK (c.selectedClips == (std::set<Id> { a1, a3, b1, c1 }));
     c.chooseClip (b1, none);
     CHECK (c.selectedClips == (std::set<Id> { b1 }));
@@ -823,7 +828,7 @@ TEST ("match loudness: a plug-in that turns the sound down 10 dB is brought back
 
     Engine::RenderOptions o;
     o.start = 0; o.end = 8.0; o.tail = 0; o.dither = false; o.bitDepth = 32;
-    String error;
+    kf::String error;
     auto rmsOfLast = [] (const AudioBuffer<float>& b, double seconds)
     {
         const int n = (int) (seconds * 48000), from = b.getNumSamples() - n;
@@ -844,7 +849,7 @@ TEST ("match loudness: a plug-in that turns the sound down 10 dB is brought back
 #include "BuiltinInstruments.h"
 #include "DeviceRack.h"
 #include "Editors.h"
-#include "PluginClip.h"
+#include "SwipeWatch.h"
 
 namespace
 {
@@ -872,33 +877,33 @@ TEST ("plug-in windows: closed properly, so a plug-in opens its own window again
     {
         PluginRef r = synthRef();
         String error;
-        auto inst = plugins.create (r, 48000, 512, error);
+        testing::Made inst = testing::create (plugins, r, 48000, 512, error);
         CHECK (inst != nullptr);
         if (inst)
         {
             for (int i = 0; i < 3; ++i)
             {
-                auto* e = editors::open (*inst);
-                CHECK (dynamic_cast<GenericAudioProcessorEditor*> (e) == nullptr);
-                CHECK (inst->getActiveEditor() == e);
+                auto* e = testing::openRaw (*inst);
+                CHECK (! testing::generic (e));
+                CHECK (testing::activeWindow (*inst) == e);
                 editors::close (e);
-                CHECK (inst->getActiveEditor() == nullptr);
+                CHECK (testing::activeWindow (*inst) == nullptr);
             }
         }
     }
 
     // In the rack: a third device added; the first two keep the very windows they had.
-    DeviceRack rack (c);
+    uikf::Carried<DeviceRack> rack (c);
     rack.setSize (1400, 360);
     OnScreen shown (rack);
     std::vector<Id> devices;
     c.apply ("Add", [&] (Project& p) { devices.push_back (edit::addDevice (p, t, synthRef(), DeviceRole::Instrument)); devices.push_back (edit::addDevice (p, t, samplerRef(), DeviceRole::Instrument)); });
     MessageManager::getInstance()->runDispatchLoopUntil (50);
     // On the Mac a plug-in's window is held in a native view of its own (decision 0058), so it's asked for by device.
-    auto editorsIn = [&] (DeviceRack& r)
+    auto editorsIn = [&] (uikf::Carried<DeviceRack>& r)
     {
-        std::vector<AudioProcessorEditor*> found;
-        for (auto d : devices) if (auto* e = r.editorOf (d)) found.push_back (e);
+        std::vector<DevicePanel*> found;
+        for (auto d : devices) if (auto* e = r->editorOf (d)) found.push_back (e);
         return found;
     };
     // A plug-in's window can take more than a moment to open on a busy machine (CI's Mac, 2 December):
@@ -913,7 +918,7 @@ TEST ("plug-in windows: closed properly, so a plug-in opens its own window again
     const auto after = editorsIn (rack);
     CHECK_EQ (after.size(), size_t (3));
     for (auto* e : before) CHECK (std::find (after.begin(), after.end(), e) != after.end());
-    for (auto* e : after) CHECK (dynamic_cast<GenericAudioProcessorEditor*> (e) == nullptr);
+    for (auto* e : after) CHECK (! testing::generic (e));
 }
 
 TEST ("musicxml: out of one song and, zipped as .mxl, into an empty one, with its tempo and key")
@@ -962,13 +967,13 @@ TEST ("questions: plug-in windows in the main window step aside while Kalibre as
     // Kalibre draws, so it covered "Save the changes?" when quitting.
     PluginManager plugins;
     String error;
-    auto inst = plugins.create (synthRef(), 48000, 512, error);
+    testing::Made inst = testing::create (plugins, synthRef(), 48000, 512, error);
     CHECK (inst != nullptr);
     if (! inst) return;
     Component host;
     host.setSize (800, 600);
     ui::setHost (&host);
-    auto* editor = editors::open (*inst);
+    auto* editor = testing::openRaw (*inst);
     host.addAndMakeVisible (editor);
 
     auto* w = new AlertWindow ("Save the changes to this project?", {}, MessageBoxIconType::NoIcon);
@@ -988,7 +993,7 @@ TEST ("questions: plug-in windows in the main window step aside while Kalibre as
 TEST ("plug-ins: a VST3 effect is an audio effect, though its description has no channel counts (BitFuzzer was filed as a MIDI effect)")
 {
     // JUCE reads a VST3's moduleinfo.json for its description: no channel counts, 0 in and 0 out.
-    PluginDescription d;
+    kf::plugins::Description d;
     d.pluginFormatName = "VST3";
     d.name = "BitFuzzer";
     d.category = "Fx|Distortion";
@@ -1035,23 +1040,33 @@ TEST ("plug-in panels: Kalibre's own keep their width and take the zone's height
     const Id t = edit::addTrack (c.project, TrackKind::Track, "Synths");
     c.focusTrack = t;
     c.refresh();
-    DeviceRack rack (c);
+    uikf::Carried<DeviceRack> rack (c);
     rack.setSize (1400, 200);   // a short lower zone
     OnScreen onScreen (rack);
     Id sampler = 0;
     c.apply ("Add", [&] (Project& p) { sampler = edit::addDevice (p, t, samplerRef(), DeviceRole::Instrument); });
+    // Its panel opens once the rack has a place on screen for it: about 90 ms in a
+    // Debug build on a busy Mac, so waited for (up to 3 s), not a fixed 50 ms.
     MessageManager::getInstance()->runDispatchLoopUntil (50);
+    for (int i = 0; i < 150 && rack->editorOf (sampler) == nullptr; ++i) MessageManager::getInstance()->runDispatchLoopUntil (20);
 
-    auto* editor = rack.editorOf (sampler);
+    auto* editor = rack->editorOf (sampler);
     CHECK (editor != nullptr);
     if (! editor) return;
     auto shownIn = [&]
     {
-        rack.resized();
-        const auto area = rack.pluginArea (sampler).toFloat();
-       #if ! JUCE_MAC
+        rack->resized();
+        const auto area = uikf::toJuceFloat (rack->pluginArea (sampler).toFloat());
+       #if ! KF_MAC
         // Off the Mac it's an ordinary child: where JUCE draws it is where the rack says.
-        const auto drawn = rack.getLocalArea (editor, editor->getLocalBounds().toFloat());
+        // (The panel's a view of Kalibre's own in the rack's clip, shrunk by its transform: an API move.)
+        auto box = editor->localBounds();
+        for (const kf::ui::View* v = editor; v != nullptr && v != rack.operator->(); v = v->parent())
+        {
+            const auto in = v->bounds();
+            box = v->getTransform().apply (kf::draw::Rect { box.x + in.x, box.y + in.y, box.w, box.h });
+        }
+        const auto drawn = uikf::toJuceFloat (box);
         CHECK (area.getPosition().getDistanceFrom (drawn.getPosition()) < 1.5f);
         CHECK (std::abs (area.getWidth() - drawn.getWidth()) < 1.5f && std::abs (area.getHeight() - drawn.getHeight()) < 1.5f);
        #endif
@@ -1063,7 +1078,7 @@ TEST ("plug-in panels: Kalibre's own keep their width and take the zone's height
     CHECK (editor->getWidth() > 950);                                     // its own width, not shrunk to its shape
     CHECK (shown.getHeight() / (float) editor->getHeight() > 0.6f);       // drawn at least 60%: its words still read
     // + Add and Random beside it, in view.
-    CHECK (rack.pluginArea (sampler).getRight() + 60 < rack.getWidth());
+    CHECK (rack->pluginArea (sampler).getRight() + 60 < rack.getWidth());
 
     // A tall zone: as tall as it is, not made bigger; as wide as the zone.
     rack.setSize (1400, 1400);
@@ -1087,15 +1102,17 @@ TEST ("questions: plug-ins in the rack step aside too, though on the Mac they're
     host.setSize (1400, 600);
     OnScreen shown (host);
     ui::setHost (&host);
-    DeviceRack rack (c);
+    uikf::Carried<DeviceRack> rack (c);
     host.addAndMakeVisible (rack);
     rack.setBounds (0, 200, 1400, 400);
     c.apply ("Add", [t] (Project& p) { edit::addDevice (p, t, synthRef(), DeviceRole::Instrument); });
     MessageManager::getInstance()->runDispatchLoopUntil (50);
-    std::vector<PluginClip*> clips;
+    // The device's window in the rack (in its panel's clip, a view of Kalibre's own since
+    // 0199 layer 7, piece 6), carried here by JUCE.
+    std::vector<Component*> clips;
     std::function<void (Component&)> walk = [&] (Component& comp)
     {
-        if (auto* p = dynamic_cast<PluginClip*> (&comp)) clips.push_back (p);
+        if (editors::isDeviceWindow (&comp)) { clips.push_back (&comp); return; }
         for (auto* child : comp.getChildren()) walk (*child);
     };
     walk (host);
@@ -1130,18 +1147,15 @@ TEST ("questions: a plug-in in a window of its own steps aside too, and the ques
     top.setBounds (0, 0, 1400, 70);
     ui::setHost (&host);
     ui::setQuestionsBelow (&top);
-    DeviceRack rack (c);
+    uikf::Carried<DeviceRack> rack (c);
     host.addAndMakeVisible (rack);
     rack.setBounds (0, 500, 1400, 400);
     c.apply ("Add", [t] (Project& p) { edit::addDevice (p, t, synthRef(), DeviceRole::Instrument); });
     MessageManager::getInstance()->runDispatchLoopUntil (50);
     const Id dev = c.project.track (t)->devices.front().id;
-    rack.float_ (dev);
+    rack->float_ (dev);
     MessageManager::getInstance()->runDispatchLoopUntil (50);
-    DocumentWindow* own = nullptr;
-    for (int i = 0; i < Desktop::getInstance().getNumComponents(); ++i)
-        if (auto* w = dynamic_cast<DocumentWindow*> (Desktop::getInstance().getComponent (i)))
-            if (dynamic_cast<AudioProcessorEditor*> (w->getContentComponent()) != nullptr) own = w;
+    auto* own = rack->floatingWindow (dev);   // a window of Kalibre's own since 0197 layer 7
     CHECK (own != nullptr);
     if (! own) { ui::setHost (nullptr); ui::setQuestionsBelow (nullptr); return; }
     CHECK (own->isVisible());
@@ -1155,7 +1169,7 @@ TEST ("questions: a plug-in in a window of its own steps aside too, and the ques
     w->exitModalState (1);
     MessageManager::getInstance()->runDispatchLoopUntil (50);
     CHECK (own->isVisible());
-    rack.dock (dev);
+    rack->dock (dev);
     host.removeChildComponent (&rack);
     ui::setHost (nullptr);
     ui::setQuestionsBelow (nullptr);
@@ -1177,12 +1191,15 @@ TEST ("engine: a plug-in taken out is deleted only once nothing else holds it an
     const auto later = [] { return Time::getMillisecondCounter() + 60000; };
 
     // Taken out while JUCE's graph still holds it (no block played since): kept, however long.
+    // Kalibre's own graph (0193) holds nothing of it once its plan is replaced, which the
+    // sync did, waiting for any block playing the old one: then it may go, and does.
+    const bool held = false;   // Kalibre's own graph, the only one (0199 layer 7, piece 5c)
     edit::removeDevice (p, a);
     engine.sync (p, 0, folder());
-    CHECK (engine.instance (a) == nullptr);
+    CHECK (engine.deviceInstance (a) == nullptr);
     CHECK_EQ (engine.waitingToGo(), before + 1);
     engine.letGoOfOld (later());
-    CHECK_EQ (engine.waitingToGo(), before + 1);
+    CHECK_EQ (engine.waitingToGo(), before + (held ? 1 : 0));
     // A block played, and JUCE's graph's timer: now it goes.
     playLive (engine, 0.05);
     MessageManager::getInstance()->runDispatchLoopUntil (700);
@@ -1190,10 +1207,10 @@ TEST ("engine: a plug-in taken out is deleted only once nothing else holds it an
     CHECK_EQ (engine.waitingToGo(), before);
 
     // Taken out with its window open: kept until the window is closed.
-    auto* inst = engine.instance (b);
+    auto* inst = engine.deviceInstance (b);
     CHECK (inst != nullptr);
     if (! inst) return;
-    editors::Owned window (editors::open (*inst));
+    testing::Shown window (testing::openWindow (*inst));
     edit::removeDevice (p, b);
     engine.sync (p, 0, folder());
     playLive (engine, 0.05);
@@ -1220,23 +1237,23 @@ TEST ("rack: on the Mac a plug-in's window waits until its panel is in a window 
         c.refresh();
         Component host;
         host.setSize (1400, 600);
-        DeviceRack rack (c);
+        uikf::Carried<DeviceRack> rack (c);
         host.addAndMakeVisible (rack);
         rack.setBounds (0, 200, 1400, 400);
         c.apply ("Add", [t] (Project& p) { edit::addDevice (p, t, synthRef(), DeviceRole::Instrument); });
         MessageManager::getInstance()->runDispatchLoopUntil (50);
         const Id dev = c.project.track (t)->devices.front().id;
-        auto* inst = engine.instance (dev);
+        auto* inst = engine.deviceInstance (dev);
         CHECK (inst != nullptr);
         if (inst)
         {
             // Not on the screen: no window asked of the plug-in yet.
-            CHECK (inst->getActiveEditor() == nullptr);
+            CHECK (testing::activeWindow (*inst) == nullptr);
             // On the screen: it opens.
             host.addToDesktop (0);
             host.setVisible (true);
             MessageManager::getInstance()->runDispatchLoopUntil (50);
-            CHECK (inst->getActiveEditor() != nullptr);
+            CHECK (testing::activeWindow (*inst) != nullptr);
             host.removeFromDesktop();
         }
         host.removeChildComponent (&rack);
@@ -1282,11 +1299,11 @@ TEST ("auto cc: only on a track named for an instrument AutoCC knows; then the c
     roll.setSize (1000, 700);
     MessageManager::getInstance()->runDispatchLoopUntil (20);
     CcLanes* lanes = nullptr;
-    for (auto* child : roll.getChildren()) if (auto* l = dynamic_cast<CcLanes*> (child)) lanes = l;
+    for (auto* child : roll.children()) if (auto* l = dynamic_cast<CcLanes*> (child)) lanes = l;
     CHECK (lanes != nullptr);
     if (! lanes) return;
     CHECK (lanes->shown() == std::vector<int> ({ 1, 11, 7, 21 }));
-    CHECK (lanes->getHeight() > 0 && lanes->getBottom() == roll.getHeight());
+    CHECK (lanes->getHeight() > 0 && (int) lanes->bounds().bottom() == roll.getHeight());
 }
 
 #include "PatternEditors.h"
@@ -1308,7 +1325,7 @@ TEST ("random: each pattern editor's Random writes a new pattern of its own each
     auto press = [] (Component& editor)
     {
         for (auto* child : editor.getChildren())
-            if (auto* b = dynamic_cast<TextButton*> (child); b && b->getButtonText() == "Random") { b->triggerClick(); break; }
+            if (auto* b = uikf::viewIn<theme::HouseButton> (child); b && b->getButtonText() == "Random") { b->triggerClick(); break; }
         MessageManager::getInstance()->runDispatchLoopUntil (20);
     };
     auto mine = [&] (NoteFrom who)
@@ -1320,7 +1337,7 @@ TEST ("random: each pattern editor's Random writes a new pattern of its own each
     auto rollKept = [&] { return std::any_of (c.project.clip (clip)->midi.notes.begin(), c.project.clip (clip)->midi.notes.end(),
                                               [] (const Note& n) { return n.from == NoteFrom::Roll && n.pitch == 48; }); };
 
-    DrumGrid drums (c);
+    uikf::Carried<DrumGrid> drums (c);   // Kalibre's own view (0197)
     drums.setSize (900, 400);
     press (drums);
     const auto first = mine (NoteFrom::Drums);
@@ -1332,7 +1349,7 @@ TEST ("random: each pattern editor's Random writes a new pattern of its own each
     c.undo();
     CHECK (mine (NoteFrom::Drums) == first);               // one undo step each
 
-    StepSequencer steps (c);
+    uikf::Carried<StepSequencer> steps (c);   // Kalibre's own view (0197)
     steps.setSize (900, 400);
     press (steps);
     const auto tune = mine (NoteFrom::Steps);
@@ -1341,12 +1358,53 @@ TEST ("random: each pattern editor's Random writes a new pattern of its own each
     CHECK (rollKept());
     CHECK (! mine (NoteFrom::Drums).empty());               // the drums are still there
 
-    EuclidEditor euclid (c);
+    uikf::Carried<EuclidEditor> euclid (c);   // Kalibre's own view (0197)
     euclid.setSize (900, 400);
     press (euclid);
     const auto rhythm = mine (NoteFrom::Euclid);
     CHECK (! rhythm.empty());
     CHECK (rollKept() && ! mine (NoteFrom::Steps).empty());
+}
+
+TEST ("random: the drum grid's Random never gives the groove already there: 6,000 clicks, each one new (CI's Linux, bdfac40)")
+{
+    // Two of Good Idea's 99,999 seeds can make the same one-bar groove (about one
+    // click in a thousand): the click then changed nothing, and the test above
+    // failed now and then.
+    PluginManager plugins;
+    Engine engine (plugins);
+    Controller c (engine);
+    c.project = Project();
+    const Id t = edit::addTrack (c.project, TrackKind::Track, "Beat");
+    const Id clip = edit::addMidiClip (c.project, t, 0, PPQ * 4);
+    c.refresh();
+    c.selectClip (clip);
+    c.grid = PPQ / 4;
+    auto drums = [&]
+    {
+        std::vector<std::pair<Tick, int>> out;
+        for (auto& n : c.project.clip (clip)->midi.notes) if (n.from == NoteFrom::Drums) out.push_back ({ n.start, n.pitch });
+        std::sort (out.begin(), out.end());
+        return out;
+    };
+    uikf::Carried<DrumGrid> grid (c);   // Kalibre's own view (0197)
+    grid.setSize (900, 400);
+    theme::HouseButton* random = nullptr;
+    for (auto* child : grid.getChildren())
+        if (auto* b = uikf::viewIn<theme::HouseButton> (child); b && b->getButtonText() == "Random") random = b;
+    CHECK (random != nullptr);
+    if (random == nullptr) return;
+    int same = 0;
+    auto before = drums();
+    for (int i = 0; i < 6000; ++i)
+    {
+        random->onClick();
+        const auto after = drums();
+        if (after == before) ++same;
+        before = after;
+    }
+    std::printf ("  6,000 clicks: %d gave the groove already there\n", same);
+    CHECK_EQ (same, 0);
 }
 
 TEST ("swing and gate: a drag of the drum grid's or step sequencer's slider moves their notes, is saved with the clip, and is one undo step")
@@ -1371,13 +1429,12 @@ TEST ("swing and gate: a drag of the drum grid's or step sequencer's slider move
 
     auto drag = [] (Component& editor, int which, double to)
     {
-        for (auto* child : editor.getChildren())
-            if (auto* f = dynamic_cast<FeelControls*> (child))
+        if (auto* f = uikf::find<FeelControls> (editor))   // Kalibre's own view (0197): its sliders in its carrier
             {
                 f->began();
                 int k = 0;
-                for (auto* s : f->getChildren())
-                    if (auto* slider = dynamic_cast<Slider*> (s); slider && k++ == which) slider->setValue (to, sendNotificationSync);   // as a mouse drag does
+                for (auto* s : uikf::componentOf (*f)->getChildren())
+                    if (auto* slider = uikf::viewIn<theme::Slider> (s); slider && k++ == which) slider->setValue (to, kf::ui::Slider::Notify::sync);   // as a mouse drag does
                 f->ended();
             }
         MessageManager::getInstance()->runDispatchLoopUntil (20);
@@ -1388,7 +1445,7 @@ TEST ("swing and gate: a drag of the drum grid's or step sequencer's slider move
         return Note {};
     };
 
-    DrumGrid drums (c);
+    uikf::Carried<DrumGrid> drums (c);   // Kalibre's own view (0197)
     drums.setSize (1000, 400);
     drag (drums, 0, 50);                                   // swing 50%
     CHECK_EQ (hatAt (1).start, PPQ / 4 + PPQ / 8);           // the off-step half a step late
@@ -1402,7 +1459,7 @@ TEST ("swing and gate: a drag of the drum grid's or step sequencer's slider move
     c.undo();
     CHECK_EQ (hatAt (1).start, PPQ / 4);
 
-    StepSequencer steps (c);
+    uikf::Carried<StepSequencer> steps (c);   // Kalibre's own view (0197)
     steps.setSize (1000, 400);
     {
         // Two steps on.
@@ -1614,7 +1671,7 @@ TEST ("notation: the playhead moves across the staff while playing, round a loop
     for (int i = 0; i < 4; ++i) { Note n; n.start = PPQ * i; n.length = PPQ; n.pitch = 72; edit::addNote (c.project, clip, n); }
     c.refresh();
     c.selectClip (clip);
-    NotationView view (c);
+    uikf::Carried<NotationView> view (c);   // on screen as the lower zone has it (0197)
     view.setSize (1000, 400);
     bool on = false;
     auto drawnAt = [&] (double beats)
@@ -1624,7 +1681,7 @@ TEST ("notation: the playhead moves across the staff while playing, round a loop
         engine.locate (c.project.tempo.secondsAt ((Tick) (beats * PPQ)));
         if (on) engine.play();
         view.createComponentSnapshot (view.getLocalBounds());
-        return view.shownPlayheadX;
+        return view->shownPlayheadX;
     };
     CHECK (drawnAt (1.0) < 0);                 // stopped: none
     on = true;
@@ -1655,8 +1712,8 @@ TEST ("message line: a message gives way to what's chosen, or what the pointer i
     c.selectedClips.clear();
     c.selectedNotes.clear();
 
-    TopBar bar (c);
-    bar.setSize (1600, bar.preferredHeight());
+    uikf::Carried<TopBar> bar (c);
+    bar.setSize (1600, bar->preferredHeight());
     c.say ("Deleted the track.");
     c.retireMessage();
     CHECK_EQ (c.message, String ("Deleted the track."));
@@ -1692,24 +1749,24 @@ TEST ("top bar: right-click hides what isn't wanted; the Grid is the arrangement
     Engine engine (plugins);
     Controller c (engine);
     c.project = Project();
-    TopBar bar (c);
+    uikf::Carried<TopBar> bar (c);
     bar.setSize (1800, 200);
-    TransportBar transport (c);   // Loop, Punch, Click and Count-in are along the bottom (0095)
+    uikf::Carried<TransportBar> transport (c);   // Loop, Punch, Click and Count-in are along the bottom (0095)
     transport.setSize (1800, 44);
     auto shownNamed = [&] (const String& text)
     {
         for (auto* parent : { (Component*) &bar, (Component*) &transport })
             for (auto* ch : parent->getChildren())
-                if (auto* b = dynamic_cast<Button*> (ch); b && b->getButtonText() == text) return b->isVisible();
+                if (auto* b = uikf::viewIn<theme::HouseButton> (ch); b && b->getButtonText() == text) return b->isVisible();
         return false;
     };
     CHECK (shownNamed ("Tap") && shownNamed ("Punch") && shownNamed ("Count-in"));
     c.hiddenInTopBar = { "Tap", "Punch", "Count-in" };
-    bar.resized();
-    transport.resized();
+    bar->resized();
+    transport->resized();
     CHECK (! shownNamed ("Tap") && ! shownNamed ("Punch") && ! shownNamed ("Count-in"));
     CHECK (shownNamed ("Loop"));
-    CHECK (TopBar::hideable().contains ("Grid"));
+    CHECK (kf::contains (TopBar::hideable(), "Grid"));
 
     // The arrangement snaps to its own grid; the editors keep theirs.
     c.grid = PPQ / 4;
@@ -1718,9 +1775,9 @@ TEST ("top bar: right-click hides what isn't wanted; the Grid is the arrangement
     CHECK_EQ (c.snapTick (PPQ * 3), Tick (PPQ * 3));
 
     // Follow: a click scrolls, a Shift-click turns pages, and each clicked again stops following.
-    Button* follow = nullptr;
+    theme::HouseButton* follow = nullptr;
     for (auto* ch : bar.getChildren())
-        if (auto* b = dynamic_cast<Button*> (ch); b && b->getButtonText().startsWith ("Follow")) follow = b;
+        if (auto* b = uikf::viewIn<theme::HouseButton> (ch); b && b->getButtonText().startsWith ("Follow")) follow = b;
     CHECK (follow != nullptr);
     if (! follow) return;
     c.followPlayback = false;
@@ -1749,7 +1806,7 @@ TEST ("articulation manager: maps imported into the library, used on a track fro
     c.refresh();
 
     const File fixtures = File (KALIBRE_SOURCE_DIR).getChildFile ("Tests/fixtures/articulations");
-    Array<File> files { fixtures.getChildFile ("Test Strings.expressionmap"), fixtures.getChildFile ("Test Strings.reabank"), fixtures.getChildFile ("Test Strings.plist") };
+    std::vector<kf::File> files { fixtures.getChildFile ("Test Strings.expressionmap"), fixtures.getChildFile ("Test Strings.reabank"), fixtures.getChildFile ("Test Strings.plist") };
     CHECK_EQ (c.importArticulationMaps (files), 4);
     CHECK (c.message.contains ("Imported"));
     const auto library = c.articulationLibrary();
@@ -1765,7 +1822,7 @@ TEST ("articulation manager: maps imported into the library, used on a track fro
     // From the piano roll's Velocity menu: the library's maps are there.
     PianoRoll roll (c);
     roll.setSize (900, 500);
-    auto menu = roll.articulationMenu();
+    auto menu = uikf::toJuce (roll.articulationMenu());
     bool listed = false;
     for (PopupMenu::MenuItemIterator it (menu); it.next();) listed |= it.getItem().text == "Violins";
     CHECK (listed);
@@ -1872,7 +1929,7 @@ TEST ("articulation manager: a folder imported with its folders, each map keepin
     // The piano roll's menu: a submenu for each folder, down to the maps.
     PianoRoll roll (c);
     roll.setSize (900, 500);
-    auto menu = roll.articulationMenu();
+    auto menu = uikf::toJuce (roll.articulationMenu());
     bool art = false, spitfire = false, albionMenu = false;
     for (PopupMenu::MenuItemIterator it (menu); it.next();)
         if (it.getItem().text == "Art Conductor" && it.getItem().subMenu)
@@ -1894,7 +1951,7 @@ TEST ("articulation manager: a folder imported with its folders, each map keepin
 #include "CrashReports.h"
 #include "CrashContext.h"
 #include <csignal>
-#if ! JUCE_WINDOWS
+#if ! KF_WINDOWS
  #include <sys/wait.h>
  #include <unistd.h>
 #endif
@@ -1905,7 +1962,7 @@ TEST ("crash reports: a crash writes what went wrong and the plug-in that was pl
     reports.deleteRecursively();
     reports.createDirectory();
     const auto before = Time::getCurrentTime() - RelativeTime::seconds (2);
-   #if JUCE_WINDOWS
+   #if KF_WINDOWS
     // No fork on Windows (0129): this program run again, crashing on a bad memory access.
     ChildProcess child;
     CHECK (child.start (StringArray { File::getSpecialLocation (File::currentExecutableFile).getFullPathName(), "--kalibre-crash", reports.getFullPathName() }, 0));
@@ -1926,10 +1983,10 @@ TEST ("crash reports: a crash writes what went wrong and the plug-in that was pl
    #endif
     const auto found = crash::since (reports, before);
     CHECK_EQ (found.size(), 1);
-    if (found.isEmpty()) return;
-    CHECK_EQ (crash::summary (found.getFirst()), String ("a bad memory access, in Riffer"));
-    CHECK (found.getFirst().loadFileAsString().contains ("Where, the newest call first"));
-    CHECK (crash::since (reports, Time::getCurrentTime() + RelativeTime::seconds (5)).isEmpty());
+    if (found.empty()) return;
+    CHECK_EQ (crash::summary (found.front()), String ("a bad memory access, in Riffer"));
+    CHECK (found.front().loadFileAsString().contains ("Where, the newest call first"));
+    CHECK (crash::since (reports, Time::getCurrentTime() + RelativeTime::seconds (5)).empty());
 }
 
 TEST ("backups: one while it has changed, none when it hasn't; the newest 48 kept; opened as the song, unsaved (0073)")
@@ -1951,7 +2008,7 @@ TEST ("backups: one while it has changed, none when it hasn't; the newest 48 kep
         CHECK (c.backup());
     }
     CHECK_EQ (c.backups().size(), Controller::backupsKept);
-    const auto newest = c.backups().getFirst();
+    const auto newest = c.backups().empty() ? kf::File() : c.backups().front();
     CHECK (newest.loadFileAsString().contains ("More 49"));
 
     // A saved song's backups go beside it, in Backups.
@@ -1963,7 +2020,7 @@ TEST ("backups: one while it has changed, none when it hasn't; the newest 48 kep
     edit::addTrack (c.project, TrackKind::Track, "Strings");
     CHECK (c.backup());
     CHECK (song.getParentDirectory().getChildFile ("Backups").isDirectory());
-    const auto b = c.backups().getFirst();
+    const auto b = c.backups().empty() ? kf::File() : c.backups().front();
     edit::addTrack (c.project, TrackKind::Track, "Later");
     CHECK (c.openBackup (b));
     CHECK (c.file == song);                   // saved over the song, not the backup
@@ -1985,15 +2042,15 @@ TEST ("track headers: an I/O button beside M, S and R says where the track liste
     const Id ret = edit::addTrack (c.project, TrackKind::Return, "Reverb");
     c.project.track (t)->output = ret;
     c.refresh();
-    Arrange arrange (c);
+    uikf::Carried<Arrange> arrange (c);
     arrange.setSize (1200, 600);
     c.refresh();
     MessageManager::getInstance()->runDispatchLoopUntil (50);
-    std::function<Button* (Component&)> find = [&] (Component& p) -> Button*
+    std::function<theme::HouseButton* (Component&)> find = [&] (Component& p) -> theme::HouseButton*
     {
         for (auto* ch : p.getChildren())
         {
-            if (auto* b = dynamic_cast<Button*> (ch); b && b->getButtonText() == "I/O" && b->isVisible()
+            if (auto* b = uikf::viewIn<theme::HouseButton> (ch); b && b->getButtonText() == "I/O" && b->isVisible()
                 && b->getTooltip().contains ("Reverb")) return b;
             if (auto* f = find (*ch)) return f;
         }
@@ -2278,7 +2335,7 @@ TEST ("dawproject: several files' tracks imported at once, one undo step, turned
     c.selectedTracks = { piano };
     c.focusTrack = piano;
     const auto steps = c.history.size();
-    CHECK (c.importDawProjectTracks (Array<File> { strings, brass }, true));
+    CHECK (c.importDawProjectTracks (std::vector<kf::File> { strings, brass }, true));
     CHECK_EQ (c.history.size(), steps + 1);   // both files, one step
     CHECK_EQ (c.project.tracks.size(), size_t (6));
     CHECK ((c.selectedTracks == std::vector<Id> { piano }));
@@ -2291,7 +2348,7 @@ TEST ("dawproject: several files' tracks imported at once, one undo step, turned
         for (auto& d : t.devices)
         {
             (d.active ? on : off) += 1;
-            CHECK (engine.instance (d.id) == nullptr);   // turned off: nothing loaded
+            CHECK (engine.deviceInstance (d.id) == nullptr);   // turned off: nothing loaded
         }
     }
     CHECK (off >= 5);   // every instrument, and the gains if they came through
@@ -2313,7 +2370,7 @@ TEST ("dawproject: several files' tracks imported at once, one undo step, turned
         for (auto& d : c.project.track (id)->devices)
         {
             CHECK_EQ (d.active, chosen);
-            CHECK_EQ (engine.instance (d.id) != nullptr, chosen);
+            CHECK_EQ (engine.deviceInstance (d.id) != nullptr, chosen);
         }
     }
     CHECK (! c.chosenHavePlugins (false));
@@ -2327,13 +2384,13 @@ TEST ("dawproject: several files' tracks imported at once, one undo step, turned
     c.selectedTracks = { piano };
     c.focusTrack = piano;
     c.setAdaptiveLoading (true);
-    CHECK (c.importDawProjectTracks (Array<File> { strings, brass }, false));
+    CHECK (c.importDawProjectTracks (std::vector<kf::File> { strings, brass }, false));
     for (auto& t : c.project.tracks)
     {
         if (t.id == piano) continue;
         CHECK (c.parked.count (t.id) == 1);
         for (auto& d : t.devices)
-            if (d.role == DeviceRole::Instrument) { CHECK (d.active); CHECK (engine.instance (d.id) == nullptr); }
+            if (d.role == DeviceRole::Instrument) { CHECK (d.active); CHECK (engine.deviceInstance (d.id) == nullptr); }
     }
     c.setAdaptiveLoading (false);
 }
@@ -2412,13 +2469,13 @@ TEST ("note splitter: a chord's notes, top to bottom, into four tracks' MIDI inp
     }
     // Its panel: an output each, top note first; fewer and more, one undo step each;
     // New Tracks makes a track for each output without one.
-    auto* splitter = dynamic_cast<NoteSplitterProcessor*> (engine.instance (dev));
+    auto* splitter = kfOf<NoteSplitterProcessor> (engine.deviceInstance (dev));
     CHECK (splitter != nullptr);
     if (! splitter) return;
     CHECK_EQ (NoteSplitterEditor::noteName (0, 4), String ("Top note"));
     CHECK_EQ (NoteSplitterEditor::noteName (1, 4), String ("2nd note down"));
     CHECK_EQ (NoteSplitterEditor::noteName (3, 4), String ("Bottom note"));
-    NoteSplitterEditor panel (*splitter, c);
+    NoteSplitterEditor panel (*engine.deviceInstance (dev), *splitter, c);
     const auto steps = c.history.size();
     c.setSplitterOutputs (dev, 6);
     CHECK_EQ (c.history.size(), steps + 1);
@@ -2585,7 +2642,8 @@ TEST ("fix note timings and volume: with a track delay, each note's own delay ma
 TEST ("tracks: a track's playback starts no thread of its own until it records, so thousands of tracks open and close quickly (0175)")
 {
     Shared shared;
-    TrackSource source (shared, 1);
+    OwnProcessor held (std::make_unique<TrackSource> (shared, 1));   // as the engine holds it (stage 6)
+    auto& source = *kfOf<TrackSource> (&held);
     CHECK (! source.writerRunning());
     const auto f = folder().getChildFile ("writer-thread.wav");
     source.startRecording (f, 48000.0);
@@ -2698,7 +2756,7 @@ TEST ("the timer: the song's music-making time beside the chord, counting while 
     c.tickWorkClock (t);
     CHECK (! c.workClock.idle);
     // On the top bar, beside the chord.
-    TopBar bar (c);
+    uikf::Carried<TopBar> bar (c);
     bar.setSize (1600, 60);
     MessageManager::getInstance()->runDispatchLoopUntil (120);
     Component* timer = nullptr;
@@ -2797,9 +2855,9 @@ TEST ("piano roll: in a short lower zone the notes keep the most room: at least 
     }
 }
 
-TEST ("track names: double-click opens the name to type, and it stays open while the arrangement refreshes (found in the UAT)")
+TEST ("track names: a click on a track's name goes to its header, to choose and drag the track (the name lets clicks through, as JUCE's Label did)")
 {
-    theme::LookAndFeel look;
+    theme::JuceLook look;
     LookAndFeel::setDefaultLookAndFeel (&look);
     {
         PluginManager plugins;
@@ -2808,23 +2866,63 @@ TEST ("track names: double-click opens the name to type, and it stays open while
         c.project = Project();
         const Id t = edit::addTrack (c.project, TrackKind::Track, "Track 1");
         c.refresh();
-        Arrange arrange (c);
+        uikf::Carried<Arrange> arrange (c);
         arrange.setSize (1200, 500);
         arrange.resized();
-        TrackHeader* header = nullptr;
+        uikf::JuceView* header = nullptr;
         std::function<void (Component&)> find = [&] (Component& comp)
         {
             for (auto* ch : comp.getChildren())
             {
-                if (auto* h = dynamic_cast<TrackHeader*> (ch); h && h->id == t) header = h;
+                if (auto* h = dynamic_cast<uikf::JuceView*> (ch); h && uikf::viewIn<TrackHeader> (h) != nullptr && uikf::viewIn<TrackHeader> (h)->id == t) header = h;
                 else find (*ch);
             }
         };
         find (arrange);
         CHECK (header != nullptr);
         if (! header) return;
-        Label* name = nullptr;
-        for (auto* ch : header->getChildren()) if (auto* l = dynamic_cast<Label*> (ch)) name = l;
+        kf::ui::Label* name = nullptr;
+        for (auto* ch : uikf::viewIn<TrackHeader> (header)->children()) if (auto* l = dynamic_cast<kf::ui::Label*> (ch)) name = l;
+        CHECK (name != nullptr);
+        if (! name) return;
+        const auto b = name->bounds();
+        const auto at = Point<float> (b.x + b.w / 2, b.y + b.h / 2);
+        auto* under = header->getComponentAt (at);
+        CHECK (under != nullptr);
+        CHECK (under != uikf::componentOf (*name));
+        CHECK (under == header);
+    }
+    LookAndFeel::setDefaultLookAndFeel (nullptr);
+}
+
+TEST ("track names: double-click opens the name to type, and it stays open while the arrangement refreshes (found in the UAT)")
+{
+    theme::JuceLook look;
+    LookAndFeel::setDefaultLookAndFeel (&look);
+    {
+        PluginManager plugins;
+        Engine engine (plugins);
+        Controller c (engine);
+        c.project = Project();
+        const Id t = edit::addTrack (c.project, TrackKind::Track, "Track 1");
+        c.refresh();
+        uikf::Carried<Arrange> arrange (c);
+        arrange.setSize (1200, 500);
+        arrange.resized();
+        uikf::JuceView* header = nullptr;
+        std::function<void (Component&)> find = [&] (Component& comp)
+        {
+            for (auto* ch : comp.getChildren())
+            {
+                if (auto* h = dynamic_cast<uikf::JuceView*> (ch); h && uikf::viewIn<TrackHeader> (h) != nullptr && uikf::viewIn<TrackHeader> (h)->id == t) header = h;
+                else find (*ch);
+            }
+        };
+        find (arrange);
+        CHECK (header != nullptr);
+        if (! header) return;
+        kf::ui::Label* name = nullptr;
+        for (auto* ch : uikf::viewIn<TrackHeader> (header)->children()) if (auto* l = dynamic_cast<kf::ui::Label*> (ch)) name = l;
         CHECK (name != nullptr);
         if (! name) return;
         name->showEditor();                                     // as the double-click does
@@ -2832,7 +2930,7 @@ TEST ("track names: double-click opens the name to type, and it stays open while
         // The first click chose the track; the arrangement refreshes after.
         c.chooseTrack (t, {}, c.arrangeOrder());
         arrange.resized();
-        if (auto* tr = c.project.track (t)) header->update (*tr);
+        if (auto* tr = c.project.track (t)) uikf::viewIn<TrackHeader> (header)->update (*tr);
         CHECK (name->isBeingEdited());
         name->hideEditor (true);
     }
@@ -2841,7 +2939,7 @@ TEST ("track names: double-click opens the name to type, and it stays open while
 
 TEST ("piano roll: a clip's notes wear its own track's colour, whichever track is chosen (found in the UAT)")
 {
-    theme::LookAndFeel look;
+    theme::JuceLook look;
     LookAndFeel::setDefaultLookAndFeel (&look);
     {
         PluginManager plugins;
@@ -2857,9 +2955,9 @@ TEST ("piano roll: a clip's notes wear its own track's colour, whichever track i
         c.refresh();
         c.selectClip (clip);
         c.focusTrack = chords;   // a track added or chosen since: the clip still open
-        PianoRoll roll (c);
+        uikf::Carried<PianoRoll> roll (c);
         roll.setSize (1100, 400);
-        roll.showClip();
+        roll->showClip();
         const auto image = roll.createComponentSnapshot (roll.getLocalBounds());
         int red = 0, blue = 0;
         for (int y = 0; y < image.getHeight(); ++y)
@@ -2880,16 +2978,17 @@ TEST ("piano roll: a clip's notes wear its own track's colour, whichever track i
 TEST ("x/y morph: a corner's plug-in opens in a window of its own, from its letter or when loaded, never inside the device; it goes with its plug-in (0114)")
 {
     PluginManager plugins;
-    MorphProcessor morph (plugins);
-    morph.setPlayConfigDetails (2, 2, 48000, 512);
-    morph.prepareToPlay (48000, 512);
-    String error;
+    OwnProcessor held (std::make_unique<MorphProcessor> (plugins));   // as the engine holds it (stage 6)
+    auto& morph = *kfOf<MorphProcessor> (&held);
+    held.setPlayConfigDetails (2, 2, 48000, 512);
+    held.prepareToPlay (48000, 512);
+    kf::String error;
     // Loaded with a song: no window by itself.
     CHECK (morph.loadPlugin (0, synthRef(), error));
     CHECK (! morph.cornerWindowOpen (0));
 
     // The device's window: the pad and four letters, no plug-in's window inside it.
-    editors::Owned editor (editors::open (morph));
+    testing::Shown editor (testing::openWindow (held));
     CHECK (editor != nullptr);
     if (! editor) return;
     editor->setSize (360, 300);
@@ -2900,9 +2999,9 @@ TEST ("x/y morph: a corner's plug-in opens in a window of its own, from its lett
     };
     std::vector<Component*> inside;
     all (*editor, inside);
-    for (auto* comp : inside) CHECK (comp == editor.get() || dynamic_cast<AudioProcessorEditor*> (comp) == nullptr);
-    Button* a = nullptr;
-    for (auto* comp : inside) if (auto* b = dynamic_cast<Button*> (comp); b && b->getButtonText() == "A") a = b;
+    for (auto* comp : inside) CHECK (comp == editor.get() || ! editors::isDeviceWindow (comp));
+    theme::HouseButton* a = nullptr;
+    for (auto* comp : inside) if (auto* b = uikf::viewIn<theme::HouseButton> (comp); b && b->getButtonText() == "A") a = b;
     CHECK (a != nullptr);
     if (! a) return;
     CHECK (! a->getToggleState());
@@ -2916,8 +3015,23 @@ TEST ("x/y morph: a corner's plug-in opens in a window of its own, from its lett
     if (! w) return;
     CHECK (w->isVisible());
     CHECK (w->getName().contains ("A: Kalibre Synth"));
-    CHECK (dynamic_cast<AudioProcessorEditor*> (w->getContentComponent()) != nullptr);
-    CHECK (morph.corner (0).plugin->getActiveEditor() == w->getContentComponent());
+    // A window of Kalibre's own (0197 layer 7), the plug-in's own window in it.
+    CHECK (w->ownWindow() != nullptr);
+    CHECK (w->panel() != nullptr);   // the device's panel, a view of Kalibre's own (0199 layer 7, piece 6: an API move)
+    if (auto* ed = w->panel())
+    {
+        // On the screen, filling the window, at its size.
+        CHECK (ed->isShowing());
+        CHECK_EQ (uikf::toJuce (uikf::screenArea (*ed).value_or (kf::draw::IntRect())).getTopLeft().toString(), w->getScreenBounds().getTopLeft().toString());
+        CHECK_EQ (w->getWidth(), ed->getWidth());
+        CHECK_EQ (w->getHeight(), ed->getHeight());
+        // The plug-in resizing its own window: the window follows.
+        ed->setSize (ed->getWidth() + 40, ed->getHeight() + 20);
+        MessageManager::getInstance()->runDispatchLoopUntil (50);
+        CHECK_EQ (w->getWidth(), ed->getWidth());
+        CHECK_EQ (w->getHeight(), ed->getHeight());
+    }
+    CHECK (morph.corner (0).plugin->getActiveEditor() == w->panel());
     CHECK (a->getToggleState());
     // Its close button: gone, the plug-in told first.
     w->closeButtonPressed();
@@ -2951,18 +3065,18 @@ TEST ("x/y morph: taken out of the song, its corners' windows close at once (011
     c.refresh();
     Id dev = 0;
     c.apply ("Add", [&] (Project& p) { dev = edit::addDevice (p, t, morphRef(), DeviceRole::Instrument); });
-    auto* morph = dynamic_cast<MorphProcessor*> (engine.instance (dev));
+    auto* morph = kfOf<MorphProcessor> (engine.deviceInstance (dev));
     CHECK (morph != nullptr);
     if (! morph) return;
-    String error;
+    kf::String error;
     CHECK (morph->loadPlugin (0, synthRef(), error));
     morph->showCornerWindow (0);
     CHECK (morph->cornerWindowOpen (0));
-    Component::SafePointer<DocumentWindow> window (morph->cornerWindow (0));
+    auto* window = morph->cornerWindow (0);   // kept a while once closed (0115)
     c.apply ("Remove", [&] (Project& p) { edit::removeDevice (p, dev); });
-    CHECK (engine.instance (dev) == nullptr);
+    CHECK (engine.deviceInstance (dev) == nullptr);
     // Closed at once: nothing shown, and its plug-in's window gone (the window itself waits, 0115).
-    CHECK (window == nullptr || (! window->isVisible() && window->getContentComponent() == nullptr));
+    CHECK (window == nullptr || (! window->isVisible() && ! window->hasContent()));
 }
 
 TEST ("windows: a plug-in's own window closed is emptied and hidden at once, and deleted only seconds later (the macOS crash in a scroll's glide, 0115)")
@@ -2977,28 +3091,29 @@ TEST ("windows: a plug-in's own window closed is emptied and hidden at once, and
         const Id t = edit::addTrack (c.project, TrackKind::Track, "Synths");
         c.focusTrack = t;
         c.refresh();
-        DeviceRack rack (c);
+        uikf::Carried<DeviceRack> rack (c);
         rack.setSize (1400, 360);
         Id dev = 0;
         c.apply ("Add", [&] (Project& p) { dev = edit::addDevice (p, t, synthRef(), DeviceRole::Instrument); });
         MessageManager::getInstance()->runDispatchLoopUntil (50);
-        const int before = Desktop::getInstance().getNumComponents();
-        rack.float_ (dev);
-        CHECK_EQ (Desktop::getInstance().getNumComponents(), before + 1);
-        auto* inst = engine.instance (dev);
-        CHECK (inst != nullptr && inst->getActiveEditor() != nullptr);
-        Component::SafePointer<Component> window (Desktop::getInstance().getComponent (Desktop::getInstance().getNumComponents() - 1));
-        CHECK (dynamic_cast<DocumentWindow*> (window.getComponent()) != nullptr);
-        rack.dock (dev);
-        // The plug-in's window has gone; the window that held it waits, hidden and empty.
+        const size_t before = editors::Retired::waiting();
+        rack->float_ (dev);
+        auto* inst = engine.deviceInstance (dev);
+        CHECK (inst != nullptr && testing::activeWindow (*inst) != nullptr);
+        auto* window = rack->floatingWindow (dev);   // Kalibre's own (0197 layer 7)
         CHECK (window != nullptr);
-        if (auto* w = dynamic_cast<DocumentWindow*> (window.getComponent()))
-        {
-            CHECK (! w->isVisible());
-            CHECK (w->getContentComponent() == nullptr);
-        }
+        if (window == nullptr) return;
+        CHECK (window->isVisible());
+        rack->dock (dev);
+        // The plug-in's window has gone; the window that held it waits, hidden and empty.
+        CHECK_EQ (editors::Retired::waiting(), before + 1);
+        CHECK (! window->isVisible());
+        CHECK (! window->hasContent());
+        // Then it's gone itself (the windows of earlier tests may wait on).
+        auto isOpen = [window] { const auto& all = PluginWindow::all(); return std::find (all.begin(), all.end(), window) != all.end(); };
+        CHECK (isOpen());
         MessageManager::getInstance()->runDispatchLoopUntil (900);
-        CHECK (window == nullptr);
+        CHECK (! isOpen());
     }
     editors::Retired::delayMs = was;
 }
@@ -3012,44 +3127,47 @@ TEST ("windows: a plug-in's own window is closed while it's still in its window,
     const Id t = edit::addTrack (c.project, TrackKind::Track, "Synths");
     c.focusTrack = t;
     c.refresh();
-    auto rack = std::make_unique<DeviceRack> (c);
+    auto rack = std::make_unique<uikf::Carried<DeviceRack>> (c);
     rack->setSize (1400, 360);
     Id dev = 0;
     c.apply ("Add", [&] (Project& p) { dev = edit::addDevice (p, t, synthRef(), DeviceRole::Instrument); });
     MessageManager::getInstance()->runDispatchLoopUntil (50);
-    rack->float_ (dev);
+    rack->get().float_ (dev);
     MessageManager::getInstance()->runDispatchLoopUntil (50);
-    auto* w = dynamic_cast<DocumentWindow*> (Desktop::getInstance().getComponent (Desktop::getInstance().getNumComponents() - 1));
+    auto* w = rack->get().floatingWindow (dev);   // Kalibre's own (0197 layer 7)
     CHECK (w != nullptr);
     if (! w) return;
-    auto* editor = w->getContentComponent();
+    auto* editor = w->panel();
     CHECK (editor != nullptr);
     if (! editor) return;
     // What the plug-in's window had around it as it was deleted: its own teardown
     // (VST3's removed(), the plug-in letting go of its view) has run by then.
-    struct Watch : ComponentListener
+    // (A view of Kalibre's own since 0199 layer 7, piece 6, watched as JUCE's was: an API move.)
+    struct Watch : kf::ui::View::Watcher
     {
         bool gone = false, inWindow = false, showing = false;
-        void componentBeingDeleted (Component& e) override { gone = true; inWindow = e.getParentComponent() != nullptr; showing = e.isShowing(); }
+        void viewMovedOrResized (kf::ui::View&, bool, bool) override {}
+        // In its window: a child of the window's view.
+        void viewBeingDeleted (kf::ui::View& e) override { gone = true; inWindow = e.parent() != nullptr; showing = e.isShowing(); }
     } watch;
     const bool wasShowing = editor->isShowing();
-    editor->addComponentListener (&watch);
-    rack->dock (dev);
+    editor->addWatcher (&watch);
+    rack->get().dock (dev);
     CHECK (watch.gone);
     CHECK (watch.inWindow);
     if (wasShowing) CHECK (watch.showing);
     // And the window is still emptied and hidden at once (0115).
     CHECK (! w->isVisible());
-    CHECK (w->getContentComponent() == nullptr);
+    CHECK (! w->hasContent());
 
     // The same when Kalibre closes with the window open.
-    rack->float_ (dev);
+    rack->get().float_ (dev);
     MessageManager::getInstance()->runDispatchLoopUntil (50);
-    auto* w2 = dynamic_cast<DocumentWindow*> (Desktop::getInstance().getComponent (Desktop::getInstance().getNumComponents() - 1));
-    CHECK (w2 != nullptr && w2->getContentComponent() != nullptr);
-    if (! w2 || ! w2->getContentComponent()) return;
+    auto* w2 = rack->get().floatingWindow (dev);
+    CHECK (w2 != nullptr && w2->panel() != nullptr);
+    if (! w2 || ! w2->panel()) return;
     Watch atEnd;
-    w2->getContentComponent()->addComponentListener (&atEnd);
+    w2->panel()->addWatcher (&atEnd);
     rack.reset();
     CHECK (atEnd.gone);
     CHECK (atEnd.inWindow);
@@ -3064,24 +3182,27 @@ TEST ("sampler: a sound dragged from the browser onto Kalibre Sampler in the rac
     const Id t = edit::addTrack (c.project, TrackKind::Track, "Sampler");
     c.focusTrack = t;
     c.refresh();
-    DeviceRack rack (c);
+    uikf::Carried<DeviceRack> rack (c);
     rack.setSize (1400, 360);
     OnScreen shown (rack);
     Id dev = 0;
     c.apply ("Add", [&] (Project& p) { dev = edit::addDevice (p, t, samplerRef(), DeviceRole::Instrument); });
     MessageManager::getInstance()->runDispatchLoopUntil (50);
-    auto* sampler = dynamic_cast<KalibreSampler*> (engine.instance (dev));
+    auto* sampler = kfOf<KalibreSampler> (engine.deviceInstance (dev));
     CHECK (sampler != nullptr);
     if (! sampler) return;
     // The device's panel: the drop target Kalibre's drag finds when the window itself is out of its reach.
     DragAndDropTarget* panel = nullptr;
     std::function<void (Component&)> walk = [&] (Component& comp)
     {
-        if (panel == nullptr && &comp != &rack && dynamic_cast<AudioProcessorEditor*> (&comp) == nullptr)
+        if (panel == nullptr && &comp != &rack && ! editors::isDeviceWindow (&comp))
             if (auto* d = dynamic_cast<DragAndDropTarget*> (&comp)) panel = d;
         for (auto* ch : comp.getChildren()) walk (*ch);
     };
-    walk (rack);
+    // Made when the rack hears of the change, after its first drawing (the font's first
+    // loading, about 20 ms in a test build) when it's just been put on screen: waited for.
+    for (int i = 0; i < 40 && (walk (rack), panel == nullptr); ++i)
+        MessageManager::getInstance()->runDispatchLoopUntil (50);
     CHECK (panel != nullptr);
     if (! panel) return;
     const auto wav = clickFile (0.25);
@@ -3092,10 +3213,82 @@ TEST ("sampler: a sound dragged from the browser onto Kalibre Sampler in the rac
     CHECK_EQ (sampler->sample().getNumSamples() > 0, true);
 }
 
+TEST ("rack (0197, layer 2): the rack, its panels and their buttons are Kalibre's own views; only a plug-in's own window is JUCE's, in its panel; a sound dropped on a panel reaches it")
+{
+    PluginManager plugins;
+    Engine engine (plugins);
+    Controller c (engine);
+    c.project = Project();
+    const Id t = edit::addTrack (c.project, TrackKind::Track, "Sampler");
+    c.focusTrack = t;
+    c.refresh();
+    uikf::Carried<DeviceRack> rack (c);
+    rack.setSize (1400, 360);
+    OnScreen shown (rack);
+    Id sampler = 0, synth = 0;
+    c.apply ("Add", [&] (Project& p)
+    {
+        sampler = edit::addDevice (p, t, samplerRef(), DeviceRole::Instrument);
+        synth = edit::addDevice (p, t, synthRef(), DeviceRole::Instrument);
+    });
+    c.addModulator (t, ModKind::Lfo);
+    for (int i = 0; i < 40 && (rack->editorOf (sampler) == nullptr || rack->editorOf (synth) == nullptr); ++i)
+        MessageManager::getInstance()->runDispatchLoopUntil (50);
+    CHECK (rack->editorOf (sampler) != nullptr);
+    CHECK (rack->editorOf (synth) != nullptr);
+
+    // Each device's panel is a view of Kalibre's own that takes drops, its buttons its own children.
+    for (auto dev : { sampler, synth })
+    {
+        auto* panel = rack->panelOf (dev);
+        CHECK (panel != nullptr);
+        if (panel == nullptr) continue;
+        CHECK (dynamic_cast<kf::ui::DropTarget*> (panel) != nullptr);
+        std::set<std::string> titles;
+        for (auto* ch : panel->children())
+            if (auto* b = dynamic_cast<theme::HouseButton*> (ch); b != nullptr && b->isVisible()) titles.insert (b->title().toStdString());
+        // (The window button's name follows its tip, as a short label's does: "Move its window out...".)
+        for (const char* want : { "Plug-in On", "Bypass", "Random Settings", "Plug-in Menu", "Presets" })
+            CHECK (titles.count (want) == 1);
+    }
+
+    // On screen, every JUCE part is a carrier of Kalibre's own views, the plug-ins' windows
+    // too (each in its panel's clip, a view of Kalibre's own since 0199 layer 7, piece 6).
+    int clips = 0, others = 0;
+    std::function<void (Component&)> walk = [&] (Component& comp)
+    {
+        if (editors::isDeviceWindow (&comp)) ++clips;
+        if (dynamic_cast<uikf::JuceView*> (&comp) == nullptr)
+        {
+            ++others;
+            std::printf ("      a JUCE part in the rack: %s\n", typeid (comp).name());
+        }
+        for (auto* ch : comp.getChildren()) walk (*ch);
+    };
+    walk (rack);
+    CHECK_EQ (clips, 2);
+    CHECK_EQ (others, 0);
+
+    // A sound dropped through Kalibre's own drop, over the sampler's window in its panel: loaded.
+    auto* sound = kfOf<KalibreSampler> (engine.deviceInstance (sampler));
+    auto* panel = dynamic_cast<kf::ui::DropTarget*> (rack->panelOf (sampler));
+    CHECK (sound != nullptr);
+    if (sound == nullptr || panel == nullptr) return;
+    const auto wav = clickFile (0.25);
+    const auto inRack = rack->pluginArea (sampler).getCentre();
+    const auto panelAt = rack->panelArea (sampler).getPosition();
+    kf::ui::DragItem item;
+    item.description = kf::String (("file:" + wav.getFullPathName()).toStdString());
+    item.at = { (float) (inRack.x - panelAt.x), (float) (inRack.y - panelAt.y) };
+    CHECK (panel->interestedInDrag (item));
+    panel->dropped (item);
+    CHECK_EQ (sound->file(), wav);
+}
+
 namespace
 {
 // The sampler run for `seconds` with no notes: what its preview plays.
-AudioBuffer<float> runSampler (KalibreSampler& s, double seconds, std::function<void (int block)> each = {})
+AudioBuffer<float> runSampler (AudioProcessor& s, double seconds, std::function<void (int block)> each = {})   // the sampler as the engine holds it
 {
     const int n = 480, blocks = (int) (seconds * 48000 / n);
     AudioBuffer<float> out (2, blocks * n), b (2, n);
@@ -3114,14 +3307,15 @@ AudioBuffer<float> runSampler (KalibreSampler& s, double seconds, std::function<
 
 TEST ("sampler: a click on the waveform plays the sample from there; a second click cuts the first off, never on top of it (0117)")
 {
-    KalibreSampler s;
-    s.setPlayConfigDetails (0, 2, 48000, 480);
-    s.prepareToPlay (48000, 480);
-    String error;
+    OwnProcessor held (std::make_unique<KalibreSampler>());   // as the engine holds it (stage 6)
+    auto& s = *kfOf<KalibreSampler> (&held);
+    held.setPlayConfigDetails (0, 2, 48000, 480);
+    held.prepareToPlay (48000, 480);
+    kf::String error;
     CHECK (s.load (clickFile (1.0), error));   // a click one second in, in two seconds
     // Clicked at a quarter (half a second in): the click is heard half a second later.
     s.audition (0.25f);
-    auto out = runSampler (s, 1.0);
+    auto out = runSampler (held, 1.0);
     const auto [at, level] = peak (out, 0);
     CHECK (std::abs (at - 24000) <= 2);
     CHECK (level > 0.3f);
@@ -3130,37 +3324,38 @@ TEST ("sampler: a click on the waveform plays the sample from there; a second cl
     // the first is cut off (its click, a second in, never heard); the second starts past it.
     s.reset();
     s.audition (0.0f);
-    out = runSampler (s, 1.5, [&] (int block) { if (block == 50) s.audition (0.75f); });   // half a second in
+    out = runSampler (held, 1.5, [&] (int block) { if (block == 50) s.audition (0.75f); });   // half a second in
     CHECK (peak (out, 0).second < 0.01f);
     // Back from a quarter again: one click, at the same place.
     s.reset();
     s.audition (0.25f);
-    out = runSampler (s, 1.0);
+    out = runSampler (held, 1.0);
     CHECK (std::abs (peak (out, 0).first - 24000) <= 2);
 }
 
 TEST ("sampler: Keys, Slices and Granular are buttons along its top; each shows its own knobs and hides the rest (0117)")
 {
-    KalibreSampler s;
-    editors::Owned editor (editors::open (s));
+    OwnProcessor held (std::make_unique<KalibreSampler>());   // as the engine holds it (stage 6)
+    auto& s = *kfOf<KalibreSampler> (&held);
+    testing::Shown editor (testing::openWindow (held));
     editor->setSize (1000, 300);
     auto visibleKnobs = [&]
     {
         StringArray names;
         std::function<void (Component&)> walk = [&] (Component& c)
         {
-            if (auto* k = dynamic_cast<Slider*> (&c); k && k->isVisible()) names.add (k->getTitle());
+            if (auto* k = uikf::viewIn<theme::Slider> (&c); k && k->isVisible()) names.add (toJuce (k->getTitle()));
             for (auto* ch : c.getChildren()) walk (*ch);
         };
         walk (*editor);
         return names;
     };
-    auto button = [&] (const String& name) -> Button*
+    auto button = [&] (const String& name) -> theme::HouseButton*
     {
-        Button* found = nullptr;
+        theme::HouseButton* found = nullptr;
         std::function<void (Component&)> walk = [&] (Component& c)
         {
-            if (auto* b = dynamic_cast<Button*> (&c); b && b->getButtonText() == name) found = b;
+            if (auto* b = uikf::viewIn<theme::HouseButton> (&c); b && b->getButtonText() == name) found = b;
             for (auto* ch : c.getChildren()) walk (*ch);
         };
         walk (*editor);
@@ -3199,21 +3394,23 @@ TEST ("arrangement: scrolled down, the tracks' headers never cover the Sections 
     for (int i = 0; i < 12; ++i) edit::addTrack (c.project, TrackKind::Track, "Track " + std::to_string (i + 1));
     c.showSectionLane = c.showChordLane = true;
     c.refresh();
-    Arrange arrange (c);
+    uikf::Carried<Arrange> arrange (c);
     arrange.setSize (1200, 500);
     arrange.resized();
     // Scrolled down by a track and a half.
-    arrange.mouseWheelMove (MouseEvent (Desktop::getInstance().getMainMouseSource(), { 600.0f, 300.0f }, {}, 1.0f, 0, 0, 0, 0,
-                                        &arrange, &arrange, Time::getCurrentTime(), { 600.0f, 300.0f }, Time::getCurrentTime(), 1, false),
-                            MouseWheelDetails { 0.0f, -0.3f, false, false, false });
-    const int lanesBottom = arrange.rulerHeight();
+    kf::ui::Mouse at;
+    at.position = at.downPosition = { 600.0f, 300.0f };
+    kf::ui::Wheel wheel;
+    wheel.deltaY = -0.3f;
+    arrange->mouseWheel (at, wheel);
+    const int lanesBottom = arrange->rulerHeight();
     CHECK (lanesBottom > 60);
     int shown = 0;
     std::function<void (Component&)> walk = [&] (Component& comp)
     {
         for (auto* ch : comp.getChildren())
         {
-            if (auto* h = dynamic_cast<TrackHeader*> (ch); h && h->isVisible())
+            if (auto* h = dynamic_cast<uikf::JuceView*> (ch); h && uikf::viewIn<TrackHeader> (h) != nullptr && h->isVisible())
             {
                 ++shown;
                 // Where it's drawn in the arrangement, cut to what shows of it.
@@ -3268,19 +3465,19 @@ TEST ("rack: a device put in a window of its own keeps its panel's width, so the
     Component host;
     host.setSize (1400, 900);
     ui::setHost (&host);
-    DeviceRack rack (c);
+    uikf::Carried<DeviceRack> rack (c);
     host.addAndMakeVisible (rack);
     rack.setBounds (0, 400, 1400, 500);
     c.apply ("Add", [t] (Project& p) { edit::addDevice (p, t, synthRef(), DeviceRole::Instrument); });
     MessageManager::getInstance()->runDispatchLoopUntil (100);
     const Id dev = c.project.track (t)->devices.front().id;
-    auto findButton = [&] (const String& title) -> Button*
+    auto findButton = [&] (const String& title) -> theme::HouseButton*
     {
-        std::function<Button* (Component&)> look = [&] (Component& from) -> Button*
+        std::function<theme::HouseButton* (Component&)> look = [&] (Component& from) -> theme::HouseButton*
         {
             for (auto* ch : from.getChildren())
             {
-                if (auto* b = dynamic_cast<Button*> (ch)) if (b->getTitle().startsWith (title) && b->isVisible()) return b;
+                if (auto* b = uikf::viewIn<theme::HouseButton> (ch)) if (b->getTitle().startsWith (title) && b->isVisible()) return b;
                 if (auto* b = look (*ch)) return b;
             }
             return nullptr;
@@ -3290,16 +3487,19 @@ TEST ("rack: a device put in a window of its own keeps its panel's width, so the
     auto* button = findButton ("Move its window out");
     CHECK (button != nullptr);
     if (! button) { ui::setHost (nullptr); return; }
-    const auto before = button->getScreenBounds();
+    const auto before = uikf::componentOf (*button)->getScreenBounds();
     button->triggerClick();
     MessageManager::getInstance()->runDispatchLoopUntil (200);
-    CHECK (rack.isFloating (dev));
+    CHECK (rack->isFloating (dev));
+    // Out in a window of Kalibre's own (0197 layer 7), the plug-in's window in it.
+    if (auto* w = rack->floatingWindow (dev)) CHECK (w->ownWindow() != nullptr);
+    else CHECK (false);
     auto* after = findButton ("Put its window back");
     CHECK (after != nullptr);
-    if (after) CHECK_EQ (after->getScreenBounds().toString(), before.toString());
+    if (after) CHECK_EQ (uikf::componentOf (*after)->getScreenBounds().toString(), before.toString());
     auto* random = findButton ("Random Settings");
-    if (random) CHECK (! random->getScreenBounds().contains (before.getCentre()));
-    rack.dock (dev);
+    if (random) CHECK (! uikf::componentOf (*random)->getScreenBounds().contains (before.getCentre()));
+    rack->dock (dev);
     MessageManager::getInstance()->runDispatchLoopUntil (50);
     host.removeChildComponent (&rack);
     ui::setHost (nullptr);
@@ -3317,7 +3517,7 @@ TEST ("rack: a device just added is scrolled into view, not left off the right o
     Component host;
     host.setSize (1400, 900);
     ui::setHost (&host);
-    DeviceRack rack (c);
+    uikf::Carried<DeviceRack> rack (c);
     host.addAndMakeVisible (rack);
     rack.setBounds (0, 400, 1400, 500);
     MessageManager::getInstance()->runDispatchLoopUntil (50);
@@ -3326,8 +3526,8 @@ TEST ("rack: a device just added is scrolled into view, not left off the right o
         c.apply ("Add", [t] (Project& p) { edit::addDevice (p, t, synthRef(), DeviceRole::Instrument); });
         MessageManager::getInstance()->runDispatchLoopUntil (300);
         const Id dev = c.project.track (t)->devices.back().id;
-        auto area = rack.panelArea (dev);   // its panel, in the rack (its window is a native view on the Mac)
-        std::printf ("    device %d: its panel at %s in a rack %d wide\n", i + 1, area.toString().toRawUTF8(), rack.getWidth());
+        auto area = rack->panelArea (dev);   // its panel, in the rack (its window is a native view on the Mac)
+        std::printf ("    device %d: its panel at %s in a rack %d wide\n", i + 1, uikf::toJuce (area).toString().toRawUTF8(), rack.getWidth());
         CHECK (! area.isEmpty());
         CHECK (area.getX() >= 0 && area.getRight() <= rack.getWidth());
     }

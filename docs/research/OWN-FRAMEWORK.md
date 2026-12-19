@@ -162,7 +162,18 @@ devices null exactly against JUCE's way. Layer 3, its window, is done:
 the helper's window kept over Kalibre's place for it. Layer 4, crashes, is
 done: the message line names the plug-in that stopped and why, Load Again
 brings it back as it was, and its helper writes a report naming it.
-
+Layer 5, speed: the graph lends a helper's wait to other work, an
+automated block goes in one call, helpers join the Mac's audio workgroup;
+one helper each (the musician's choice). Layer 6: Kalibre's own VST3 and AU
+hosting, off unless `KALIBRE_OWN_HOSTING`. Layer 7 (12 December): ARA apart,
+its session in the helper. Most rows of the parity list now have a test
+both ways (not yet: typed keys passed back, state versions and presets
+apart, CLAP), and CI runs every app test again with plug-ins apart and
+Kalibre's own hosting. Still open: Kalibre's own ARA hosting; CLAP and AU
+apart with a plug-in the build makes; Linux's pictures of a window in a
+helper; and speed at small blocks (64 synths at 64 samples: 8% in Kalibre,
+77% apart; the floor for a helper each is about 14%,
+[plugins-apart.md](../framework/plugins-apart.md), Speed).
 
 Each plug-in (or each player, as the musician chooses) runs in a helper
 process, as the scanner already does (0047); sound and MIDI pass through
@@ -180,7 +191,27 @@ have them); the time per block no more than a few percent higher. Plug-ins
 that must share a process (ARA, multi-output players feeding others) can be
 grouped into one helper.
 
-### Stage 2. The engine's own (L)
+### Stage 2. The engine's own (L): built 12 December (0193)
+
+Designed in decision 0193, in six layers, followed in
+[`docs/framework/graph.md`](../framework/graph.md). Layer 1, the graph's
+shape (order, delays, what's heard), is Kalibre's own and in use. Layer 2
+built behind `KALIBRE_OWN_GRAPH`: Kalibre holds, prepares and plays the
+graph's parts, and a change while playing isn't heard. Layer 3 done: a
+change remakes only what it touched (a note moved in a 2,000-track song,
+25 ms to 5 ms). Layer 4 done: automation costs a third
+of what it did, and modulators glide. Layer 5 done: each block's MIDI room
+made beforehand from the song (`kf::events`), so a dense burst no longer
+makes the audio thread ask for memory (a test counts every allocation there:
+none); the nodes still take JUCE's buffer types until stage 3. Layer 6
+built, behind `KALIBRE_OWN_DEVICES`: on the Mac, Kalibre's own
+CoreAudio (`kf::coreaudio`: the same devices, sizes, latency and workgroup
+as JUCE's, an input on another device joined, devices followed in and out)
+and CoreMIDI (`kf::coremidi`); on Linux, ALSA and JACK (`kf::alsa`,
+`kf::jack`) and ALSA's MIDI (`kf::alsamidi`); on Windows, WASAPI's three
+ways (`kf::wasapi`, tested on CI through a virtual sound card) and WinMM's
+MIDI (`kf::winmidi`). The switches stay off by default until each parity
+list is green.
 
 - **The graph**: Kalibre's own nodes, connections and delay compensation,
   built off the audio thread and swapped in whole (`Swap`), so adding a
@@ -202,12 +233,19 @@ than JUCE's, at 64 samples; a rebuild never heard.
 
 ### Stage 3. The foundation types (M, mostly mechanical)
 
+Begun 12 December, once stage 2 was green on every system: the design is
+0194 (six layers, measured first; `tools/juce_uses.py` counts what's left:
+4,950 uses of JUCE's foundation types to begin with). Layers 2 to 5,
+`kf::String`, `kf::File`, threads, timers and messages, and XML, JSON and
+device state, are built and proved against JUCE's. Layer 6 is moving the
+code onto them: every built-in device's state first.
+
 `kf::String` (UTF-8, as Core's `std::string` is), files and folders,
 threads, timers and the message loop, JSON and XML. Core's own types meet
 the App's without conversions. Done file by file, a folder per pull request.
 Measure: build time, and the app tests.
 
-### Stage 4. Audio files (M)
+### Stage 4. Audio files (M): done 13 December (0195)
 
 WAV, AIFF and Broadcast WAV of Kalibre's own (simple formats, and the ones
 most used); FLAC, Ogg and MP3 reading through small, permissively licensed
@@ -216,7 +254,16 @@ Reading straight from memory-mapped files for the sampler and the
 arrangement's waveforms. Measure: every file in the test set read the same,
 sample for sample; waveform drawing and song loading faster.
 
+Designed in decision 0195 (12 December): six layers, measured first on a
+test set the tests write with JUCE's own writers, then WAV and AIFF of
+Kalibre's own, read from memory, FLAC and Ogg through the BSD decoders
+already in JUCE's source, the systems' own decoders for MP3 and M4A
+(minimp3 on Linux, if the musician agrees to the download), and switched
+over once every parity list is green.
+
 ### Stage 5. The window (XL): last, and in two parts
+
+Begun 13 December (0196): measured on screen first.
 
 The largest job by far (JUCE's drawing, windows and controls are about
 260,000 lines), with the most risk: text input in every language,
@@ -232,7 +279,20 @@ panels that look native.
   on each system's own (AppKit, Win32, X11 and Wayland), with accessibility
   from the start. Only when 5a is done and the gain is clear.
 
-### Stage 6. JUCE gone (S, once the rest is done)
+5a was done on 13 December (0196, layers 1 to 6: the card on by default on
+all three systems). 5b was begun the same day (0197): seven layers, the
+first counting what's left (2,024 uses of JUCE's window side in 115 files)
+and measuring JUCE's (`ui.*`, and what a screen reader finds).
+
+### Stage 6. JUCE gone (L, not S: begun 14 December, 0199)
+
+Measured on 14 December (`tools/juce_uses.py --everything`): 12,096 uses
+of JUCE in 277 of Kalibre's files, most of Kalibre's own parts still built
+beside JUCE's rather than in its place. Decision 0199 takes it in seven
+layers: measured; Kalibre's own on by default as each parity list goes
+green; sound and MIDI types; plug-ins without JUCE; the window's
+leftovers; the foundation's leftovers; the app around it, and JUCE's fetch
+taken out.
 
 The CMake fetch removed. Kalibre no longer needs JUCE's licence. (It stays
 AGPLv3 by its own choice; a closed build would still need the libraries'

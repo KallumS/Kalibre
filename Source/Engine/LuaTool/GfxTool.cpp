@@ -1,4 +1,13 @@
+#include "Clock.h"
+#include "DevicePanel.h"
+#include "DeviceInstance.h"
+#include "BuiltFor.h"   // KF_MAC, KF_WINDOWS, KF_LINUX (0199 layer 7)
+#include "Maths.h"
 #include "GfxTool.h"
+#include "Uikf.h"
+#include "Messages.h"
+#include "OwnTypes.h"
+#include "Tree.h"
 #include "ToolSession.h"
 #include "Theme.h"
 
@@ -7,6 +16,7 @@
 #include "lualib.h"
 
 #include <cfloat>
+#include <optional>
 
 namespace kal::tools
 {
@@ -41,10 +51,10 @@ void GfxSession::setnum (const char* field, double v)
     lua_pop (L, 1);
 }
 
-static Colour colourNow (GfxSession& s)
+static kf::draw::Colour colourNow (GfxSession& s)
 {
-    auto c = [] (double v) { return (uint8) jlimit (0, 255, (int) std::lround (v * 255)); };
-    return Colour (c (s.getnum ("r", 1)), c (s.getnum ("g", 1)), c (s.getnum ("b", 1))).withAlpha ((float) jlimit (0.0, 1.0, s.getnum ("a", 1)));
+    auto c = [] (double v) { return (uint8_t) kf::limit (0, 255, (int) std::lround (v * 255)); };
+    return kf::draw::Colour::fromRGB (c (s.getnum ("r", 1)), c (s.getnum ("g", 1)), c (s.getnum ("b", 1))).withAlpha ((float) kf::limit (0.0, 1.0, s.getnum ("a", 1)));
 }
 
 // The first drawing of a frame clears to gfx.clear as the script set it for
@@ -56,8 +66,10 @@ void GfxSession::clearIfNeeded()
     const double c = getnum ("clear", 0);
     if (c >= 0)
     {
-        const auto v = (int64) c;
-        g->fillAll (Colour ((uint8) (v & 255), (uint8) ((v >> 8) & 255), (uint8) ((v >> 16) & 255)));
+        cleared = true;
+        const auto v = (int64_t) c;
+        g->setColour (kf::draw::Colour::fromRGB ((uint8_t) (v & 255), (uint8_t) ((v >> 8) & 255), (uint8_t) ((v >> 16) & 255)));
+        g->fillAll();
     }
 }
 
@@ -74,13 +86,19 @@ static GfxSession::Font& fontAt (GfxSession& s, int slot)
     auto it = s.fonts.find (slot);
     if (it != s.fonts.end()) return it->second;
     auto& f = s.fonts[slot];
-    f.font = Font (FontOptions().withPointHeight (13.0f * (float) s.scale));
+    f.font = kf::draw::Font { 13.0f * (float) s.scale };
     f.face = "System";
     return f;
 }
 
-static double lineHeight (GfxSession& s, int slot) { return std::ceil (fontAt (s, slot).font.getHeight()); }
-static double measure (GfxSession& s, int slot, const String& text) { return GlyphArrangement::getStringWidth (fontAt (s, slot).font, text); }
+// Measured by the system that draws them (as JUCE's GlyphArrangement measured what JUCE
+// drew), whatever measurer the app has set. A line's height: the font's ascent and
+// descent (JUCE's Font::getHeight), rounded up.
+static double lineHeight (GfxSession& s, int slot) { return std::ceil (kf::draw::systemMeasurer().layOut ({}, fontAt (s, slot).font).height()); }
+static double measure (GfxSession& s, int slot, const kf::String& text)
+{
+    return text.isEmpty() ? 0.0 : (double) kf::draw::systemMeasurer().layOut (text, fontAt (s, slot).font).width;
+}
 
 // ---- gfx ---------------------------------------------------------------------
 
@@ -120,7 +138,7 @@ static int g_rect (lua_State* L)
     if (w <= 0 || h <= 0 || s.g == nullptr) return 0;
     s.clearIfNeeded();
     s.g->setColour (colourNow (s));
-    const Rectangle<float> r ((float) x, (float) y, (float) w, (float) h);
+    const kf::draw::Rect r ((float) x, (float) y, (float) w, (float) h);
     if (filled) s.g->fillRect (r);
     else s.g->drawRect (r, 1.0f);   // a one-pixel frame inside it
     return 0;
@@ -129,16 +147,16 @@ static int g_rect (lua_State* L)
 static int g_triangle (lua_State* L)
 {
     auto& s = *self (L);
-    const int n = jmin (32, lua_gettop (L) / 2);
+    const int n = kf::smallest (32, lua_gettop (L) / 2);
     if (n < 3 || s.g == nullptr) return 0;
-    Path p;
+    kf::draw::Path p;
     for (int i = 0; i < n; ++i)
     {
         const auto px = (float) luaL_checknumber (L, i * 2 + 1), py = (float) luaL_checknumber (L, i * 2 + 2);
-        if (i == 0) p.startNewSubPath (px, py);
+        if (i == 0) p.moveTo (px, py);
         else p.lineTo (px, py);
     }
-    p.closeSubPath();
+    p.close();
     s.clearIfNeeded();
     s.g->setColour (colourNow (s));
     s.g->fillPath (p);
@@ -154,8 +172,8 @@ static int g_setfont (lua_State* L)
     s.currentFont = slot;
     if (lua_isstring (L, 2))
     {
-        const String face = String::fromUTF8 (lua_tostring (L, 2));
-        const double size = jmax (1.0, luaL_optnumber (L, 3, 14));
+        const kf::String face = kf::String::fromUTF8 (lua_tostring (L, 2));
+        const double size = kf::largest (1.0, luaL_optnumber (L, 3, 14));
         int flags = (int) luaL_optinteger (L, 4, 0);
         bool bold = false, italic = false;
         for (; flags != 0; flags >>= 8)
@@ -164,9 +182,7 @@ static int g_setfont (lua_State* L)
             italic = italic || (flags & 255) == 'i';
         }
         auto& f = s.fonts[slot];
-        auto options = FontOptions().withPointHeight ((float) size);
-        if (bold || italic) options = options.withStyle (bold && italic ? "Bold Italic" : bold ? "Bold" : "Italic");
-        f.font = Font (options);
+        f.font = kf::draw::Font { (float) size, bold, italic };
         f.face = face;
     }
     s.setnum ("texth", lineHeight (s, slot));
@@ -185,7 +201,7 @@ static int g_getfont (lua_State* L)
 static int g_measurestr (lua_State* L)
 {
     auto& s = *self (L);
-    const auto text = String::fromUTF8 (luaL_tolstring (L, 1, nullptr));
+    const auto text = kf::String::fromUTF8 (luaL_tolstring (L, 1, nullptr));
     lua_pushnumber (L, measure (s, s.currentFont, text));
     lua_pushnumber (L, lineHeight (s, s.currentFont));
     return 2;
@@ -200,7 +216,7 @@ static int g_drawstr (lua_State* L)
     const int flags = (int) luaL_optinteger (L, 2, 0);
     const bool box = ! lua_isnoneornil (L, 3) && ! lua_isnoneornil (L, 4);
     const double right = box ? luaL_checknumber (L, 3) : 0, bottom = box ? luaL_checknumber (L, 4) : 0;
-    const auto text = String::fromUTF8 (luaL_tolstring (L, 1, nullptr));
+    const auto text = kf::String::fromUTF8 (luaL_tolstring (L, 1, nullptr));
     const double x0 = s.getnum ("x", 0), y0 = s.getnum ("y", 0);
     auto& f = fontAt (s, s.currentFont);
     const double w = measure (s, s.currentFont, text), h = lineHeight (s, s.currentFont);
@@ -215,14 +231,15 @@ static int g_drawstr (lua_State* L)
     if (s.g != nullptr)
     {
         s.clearIfNeeded();
-        Graphics::ScopedSaveState keep (*s.g);
+        s.g->save();
         if (box && ! (flags & 256))
-            s.g->reduceClipRegion (Rectangle<double> (x0, y0, right - x0, bottom - y0).toNearestInt());
+            s.g->clipTo (kf::draw::RectOf<double> (x0, y0, right - x0, bottom - y0).toNearestInt().toFloat());
         s.g->setColour (colourNow (s));
         s.g->setFont (f.font);
-        GlyphArrangement ga;
-        ga.addLineOfText (f.font, text, (float) x, (float) y + f.font.getAscent());
-        ga.draw (*s.g);
+        // On one line from (x, y), its top there: a box as tall as the line and wide
+        // enough for it, the words at its top left, never cut short.
+        s.g->drawText (text, kf::draw::Rect ((float) x, (float) y, (float) w + (float) h, (float) h * 3), kf::draw::topLeft, false);
+        s.g->restore();
     }
     s.setnum ("x", x + w);
     return 0;
@@ -258,11 +275,19 @@ static int g_getchar (lua_State* L)
 static int g_showmenu (lua_State* L)
 {
     auto& s = *self (L);
-    const auto items = StringArray::fromTokens (String::fromUTF8 (luaL_checkstring (L, 1)), "|", "");
-    std::vector<PopupMenu> stack (1);
-    std::vector<String> titles (1);
+    const auto items = kf::fromTokens (kf::String (luaL_checkstring (L, 1)), "|", "");
+    // Kalibre's own menu (0199 layer 7, piece 6, step 9; JUCE's PopupMenu before).
+    std::vector<kf::ui::Menu> stack (1);
+    std::vector<kf::String> titles (1);   // a submenu's words
+    auto closeSub = [&]
+    {
+        auto m = std::move (stack.back());
+        stack.pop_back();
+        stack.back().addSubMenu (titles.back(), std::move (m));
+        titles.pop_back();
+    };
     int n = 0;
-    for (auto field : items)
+    for (const auto& field : items)
     {
         if (field.isEmpty()) { stack.back().addSeparator(); continue; }
         bool grey = false, check = false, sub = false, last = false;
@@ -279,33 +304,24 @@ static int g_showmenu (lua_State* L)
         const auto label = field.substring (i);
         if (sub) { stack.emplace_back(); titles.push_back (label); }
         else stack.back().addItem (++n, label, ! grey, check);
-        if (last && stack.size() > 1)
-        {
-            auto m = stack.back();
-            stack.pop_back();
-            stack.back().addSubMenu (titles.back(), m);
-            titles.pop_back();
-        }
+        if (last && stack.size() > 1) closeSub();
     }
-    while (stack.size() > 1)
+    while (stack.size() > 1) closeSub();
+    // Answered before Lua goes on: the message loop runs meanwhile (the Mac's own menu
+    // answers as it closes; a drawn one when it's clicked).
+    auto pick = std::make_shared<std::optional<int>>();
+    const auto answer = [pick] (int chosen) { *pick = chosen; };
+    // At gfx.x, gfx.y in the window (its pixels, the screen's points over its density).
+    const auto area = s.menuParent != nullptr ? uikf::screenArea (*s.menuParent) : std::nullopt;
+    if (area)
     {
-        auto m = stack.back();
-        stack.pop_back();
-        stack.back().addSubMenu (titles.back(), m);
-        titles.pop_back();
+        const auto x = area->getX() + (int) (s.getnum ("x", 0) / s.scale), y = area->getY() + (int) (s.getnum ("y", 0) / s.scale);
+        uikf::showAt (stack.front(), kf::draw::IntRect (x, y, 1, 1), answer);
     }
-    int pick = 0;
-#if JUCE_MODAL_LOOPS_PERMITTED
-    auto options = PopupMenu::Options();
-    if (s.menuParent != nullptr)
-    {
-        const auto at = s.menuParent->localPointToGlobal ((Point<double> (s.getnum ("x", 0), s.getnum ("y", 0)) / s.scale).toFloat()).toInt();
-        options = options.withTargetScreenArea (Rectangle<int> (at.x, at.y, 1, 1));
-    }
-    pick = stack.front().showMenu (options);
-#endif
+    else uikf::show (stack.front(), answer);
+    while (! pick->has_value()) kf::messages::runDispatchLoopUntil (10);
     s.input.buttons = 0;   // the mouse went up inside the menu; the window never heard it
-    lua_pushinteger (L, pick);
+    lua_pushinteger (L, **pick);
     return 1;
 }
 
@@ -348,13 +364,13 @@ static int r_get_action_context (lua_State* L)
 {
     const auto& spec = self (L)->processor.spec;
     lua_pushboolean (L, 0);
-    lua_pushstring (L, (String ("<embedded>/tools/") + spec.id + "/" + spec.script).toRawUTF8());
+    lua_pushstring (L, (kf::String ("<embedded>/tools/") + spec.id + "/" + spec.script).toRawUTF8());
     for (int i = 0; i < 5; ++i) lua_pushinteger (L, -1);
     lua_pushstring (L, "");
     return 8;
 }
 
-static String extKey (lua_State* L) { return String (luaL_checkstring (L, 1)) + "/" + luaL_checkstring (L, 2); }
+static kf::String extKey (lua_State* L) { return kf::String (luaL_checkstring (L, 1)) + "/" + luaL_checkstring (L, 2); }
 
 static int r_getext (lua_State* L)
 {
@@ -366,7 +382,7 @@ static int r_getext (lua_State* L)
 
 static int r_setext (lua_State* L)
 {
-    self (L)->processor.ext[extKey (L)] = String::fromUTF8 (luaL_checkstring (L, 3));
+    self (L)->processor.ext[extKey (L)] = kf::String::fromUTF8 (luaL_checkstring (L, 3));
     return 0;
 }
 
@@ -382,21 +398,20 @@ static int r_hasext (lua_State* L)
 // waiting for the click, which on Windows JUCE's own box did, so a script stopped there.
 static int r_message (lua_State* L)
 {
-    auto* w = new AlertWindow (String::fromUTF8 (luaL_optstring (L, 2, self (L)->processor.spec.name)),
-                               String::fromUTF8 (luaL_checkstring (L, 1)), MessageBoxIconType::NoIcon);
-    w->addButton ("OK", 1, KeyPress (KeyPress::returnKey));
-    ui::present (w, nullptr, true);
+    kf::ui::Question w (kf::String (luaL_optstring (L, 2, self (L)->processor.spec.name)), kf::String (luaL_checkstring (L, 1)));
+    w.addButton ("OK", 1, kf::ui::Question::Key::returnKey);
+    uikf::ask (w);
     lua_pushinteger (L, 1);
     return 1;
 }
 
-static int r_time_precise (lua_State* L) { lua_pushnumber (L, Time::getMillisecondCounterHiRes() / 1000.0); return 1; }
+static int r_time_precise (lua_State* L) { lua_pushnumber (L, kf::time::msCounterHiRes() / 1000.0); return 1; }
 
 static int r_getos (lua_State* L)
 {
-#if JUCE_MAC
+#if KF_MAC
     lua_pushstring (L, "macOS-arm64");
-#elif JUCE_WINDOWS
+#elif KF_WINDOWS
     lua_pushstring (L, "Win64");
 #else
     lua_pushstring (L, "Other");
@@ -406,7 +421,7 @@ static int r_getos (lua_State* L)
 
 static int r_resource (lua_State* L)
 {
-    const auto d = File::getSpecialLocation (File::userApplicationDataDirectory).getChildFile ("Kalibre").getChildFile (self (L)->processor.spec.name);
+    const auto d = kf::File::getSpecialLocation (kf::File::userApplicationDataDirectory).getChildFile ("Kalibre").getChildFile (self (L)->processor.spec.name);
     lua_pushstring (L, d.getFullPathName().toRawUTF8());
     return 1;
 }
@@ -430,7 +445,7 @@ bool GfxSession::call (int nargs, int nresults)
     lua_remove (L, base);
     if (rc != LUA_OK)
     {
-        failure = String::fromUTF8 (lua_tostring (L, -1) ? lua_tostring (L, -1) : "Unknown error.");
+        failure = kf::String::fromUTF8 (lua_tostring (L, -1) ? lua_tostring (L, -1) : "Unknown error.");
         lua_pop (L, 1);
         return false;
     }
@@ -479,7 +494,7 @@ GfxSession::GfxSession (GfxProcessor& p) : processor (p)
     for (auto& [name, fn] : reaperFns) reg (L, this, name, fn);
     lua_setglobal (L, "reaper");
 
-    const auto path = String ("<embedded>/tools/") + p.spec.id + "/" + p.spec.script;
+    const auto path = kf::String ("<embedded>/tools/") + p.spec.id + "/" + p.spec.script;
     lua_pushcfunction (L, [] (lua_State* l) -> int
     {
         lua_getglobal (l, "dofile");
@@ -510,17 +525,18 @@ void GfxSession::key (int code, int mods)
     if (keys.size() < 256) keys.push_back ({ code, mods });
 }
 
-void GfxSession::frame (int w, int h, double density, Component* menuOver)
+void GfxSession::frame (int w, int h, double density, kf::ui::View* menuOver)
 {
     if (L == nullptr || inFrame || failure.isNotEmpty() || deferredRef == LUA_NOREF) return;
-    w = jmax (1, w);
-    h = jmax (1, h);
+    w = kf::largest (1, w);
+    h = kf::largest (1, h);
     if (! image.isValid() || image.getWidth() != w || image.getHeight() != h)
-        image = Image (Image::ARGB, w, h, true);
+        image = kf::draw::Image (w, h);
     scale = density;
     menuParent = menuOver;
-    g = std::make_unique<Graphics> (image);
+    g = std::make_unique<kf::draw::List>();
     needsClear = true;
+    cleared = false;
 
     refreshSize();
     setnum ("mouse_x", input.x);
@@ -542,65 +558,89 @@ void GfxSession::frame (int w, int h, double density, Component* menuOver)
     inFrame = false;
     if (deferredRef == LUA_NOREF && ok) deferredRef = fn;
     else luaL_unref (L, LUA_REGISTRYINDEX, fn);
+    // The frame drawn by the system's own canvas, over the last where the script didn't
+    // clear it (REAPER's gfx keeps its picture).
+    if (! g->calls.empty())
+    {
+        const auto last = image;
+        auto drawing = std::move (g);
+        image = kf::draw::Image::drawn (w, h, 1.0f, [&] (kf::draw::Canvas& c)
+        {
+            if (last.isValid() && ! cleared) c.drawPicture (last.shared(), { 0, 0, (float) w, (float) h }, 1.0f);
+            drawing->playTo (c);
+        });
+    }
     g.reset();
 }
 
-String GfxSession::run (const String& lua)
+kf::String GfxSession::run (const kf::String& lua)
 {
     if (L == nullptr) return "no script";
     if (luaL_loadstring (L, lua.toRawUTF8()) != LUA_OK)
     {
-        String e = String::fromUTF8 (lua_tostring (L, -1));
+        kf::String e = kf::String::fromUTF8 (lua_tostring (L, -1));
         lua_pop (L, 1);
         return e;
     }
     const auto before = failure;
     if (! call (0, 1)) { auto e = failure; failure = before; return e; }
-    String result = String::fromUTF8 (luaL_tolstring (L, -1, nullptr));
+    kf::String result = kf::String::fromUTF8 (luaL_tolstring (L, -1, nullptr));
     lua_pop (L, 2);
     return result;
 }
 
 // ---- the device ----------------------------------------------------------------
 
+DevicePanel* makeGfxEditor (DeviceInstance&, GfxProcessor&);   // below
+
 GfxProcessor::GfxProcessor (const LuaToolSpec& s)
-    : AudioProcessor (BusesProperties()
-                          .withInput ("Input", AudioChannelSet::stereo(), true)
-                          .withOutput ("Output", AudioChannelSet::stereo(), true)),
-      spec (s)
+    : spec (s)
 {
+    // Its panel, by kind (its device asks for it), once.
+    static const bool panel = (DeviceInstance::setPanel<GfxProcessor> ([] (DeviceInstance& held, GfxProcessor& p) { return makeGfxEditor (held, p); }), true);
+    (void) panel;
     current = std::make_unique<GfxSession> (*this);
 }
 
 GfxProcessor::~GfxProcessor() { current.reset(); }
 
-void GfxProcessor::getStateInformation (MemoryBlock& dest)
+kf::audio::Processor::Description GfxProcessor::describe() const
 {
-    ValueTree root ("KalibreTool");
+    Description d;
+    d.manufacturer = "Kalibre";
+    d.identifier = kf::String ("tool:") + kf::String (spec.id);
+    d.category = "MIDI Effect";
+    d.descriptiveName = spec.name;
+    return d;
+}
+
+std::vector<std::uint8_t> GfxProcessor::getState() const
+{
+    kf::ValueTree root ("KalibreTool");
     root.setProperty ("tool", spec.id, nullptr);
     root.setProperty ("editorWidth", editorWidth, nullptr);
     root.setProperty ("editorHeight", editorHeight, nullptr);
-    ValueTree e ("ext");
+    kf::ValueTree e ("ext");
     for (auto& kv : ext)
     {
-        ValueTree item ("item");
+        kf::ValueTree item ("item");
         item.setProperty ("key", kv.first, nullptr);
         item.setProperty ("value", kv.second, nullptr);
         e.addChild (item, -1, nullptr);
     }
     root.addChild (e, -1, nullptr);
-    MemoryOutputStream stream (dest, false);
-    root.writeToStream (stream);
+    const auto bytes = root.toBytes();
+    return { bytes.begin(), bytes.end() };
 }
 
-void GfxProcessor::setStateInformation (const void* data, int size)
+void GfxProcessor::setState (const std::uint8_t* data, std::size_t size)
 {
-    const auto root = ValueTree::readFromData (data, (size_t) size);
+    const auto root = kf::ValueTree::readFromData (data, size);
     if (! root.hasType ("KalibreTool")) return;
     editorWidth = root.getProperty ("editorWidth", 0);
     editorHeight = root.getProperty ("editorHeight", 0);
-    std::map<String, String> keep;
-    for (auto item : root.getChildWithName ("ext"))
+    std::map<kf::String, kf::String> keep;
+    for (const auto& item : root.getChildWithName ("ext"))
         keep[item.getProperty ("key").toString()] = item.getProperty ("value").toString();
     // The script reads its settings when it starts, so it starts again.
     auto restart = [this, keep] {
@@ -608,42 +648,43 @@ void GfxProcessor::setStateInformation (const void* data, int size)
         ext = keep;
         current = std::make_unique<GfxSession> (*this);
     };
-    if (MessageManager::getInstance()->isThisTheMessageThread()) restart();
-    else MessageManager::callAsync (restart);
+    if (kf::messages::isThisTheMessageThread()) restart();
+    else kf::messages::post (restart);
 }
 
 namespace
 {
 // The script's window: a picture it draws each frame, and the mouse and keys
-// handed to it as gfx has them.
-class GfxEditor : public AudioProcessorEditor, private Timer
+// handed to it as gfx has them. Kalibre's own view (kf::ui, 0197 layer 2).
+class GfxView : public kf::ui::View, private kf::Timer
 {
 public:
-    explicit GfxEditor (GfxProcessor& p) : AudioProcessorEditor (p), proc (p)
+    explicit GfxView (GfxProcessor& p) : proc (p)
     {
-        auto* s = p.session();
-        const int w = p.editorWidth > 0 ? p.editorWidth : (s ? s->preferredWidth : 760);
-        const int h = p.editorHeight > 0 ? p.editorHeight : (s ? s->preferredHeight : 680);
+        describe (kf::ui::Role::none, kf::String (p.spec.name));
         setWantsKeyboardFocus (true);
-        setResizable (true, true);
-        setResizeLimits (460, 360, 4096, 4096);
-        setSize (w, h);
         startTimerHz (30);
-        timerCallback();
     }
 
-    void paint (Graphics& gr) override
+    void paint (kf::draw::Canvas& canvas) override
     {
-        gr.fillAll (theme::ground);
+        canvas.setColour (theme::ground);
+        canvas.fillAll();
         if (auto* s = proc.session())
         {
+            const kf::draw::Rect all (0, 0, (float) getWidth(), (float) getHeight());
             if (s->picture().isValid())
-                gr.drawImage (s->picture(), getLocalBounds().toFloat(), RectanglePlacement::stretchToFit);
+            {
+                // In the theme now: a copy (made as it's changed), each colour turned to the theme's.
+                auto themed = s->picture();
+                theme::deviceColours (themed);
+                canvas.drawPicture (themed.shared(), all, 1.0f);
+            }
             if (s->error().isNotEmpty())
             {
-                gr.setColour (theme::control);
-                gr.setFont (FontOptions (14.0f));
-                gr.drawFittedText (String (proc.spec.name) + " stopped:\n\n" + s->error(), getLocalBounds().reduced (16), Justification::topLeft, 40);
+                canvas.setColour (theme::control);
+                canvas.setFont (kf::draw::ofHeight (14.0f));
+                canvas.drawFittedText (kf::String (proc.spec.name) + " stopped:\n\n" + s->error(), all.reduced (16), kf::draw::topLeft, 40, 0.0f);
             }
         }
     }
@@ -654,25 +695,25 @@ public:
         proc.editorHeight = getHeight();
     }
 
-    void mouseMove (const MouseEvent& e) override { at (e); }
-    void mouseEnter (const MouseEvent& e) override { at (e); }
-    void mouseDrag (const MouseEvent& e) override { at (e); }
-    void mouseExit (const MouseEvent&) override
+    void mouseMove (const kf::ui::Mouse& e) override { at (e); }
+    void mouseEnter (const kf::ui::Mouse& e) override { at (e); }
+    void mouseDrag (const kf::ui::Mouse& e) override { at (e); }
+    void mouseExit (const kf::ui::Mouse&) override
     {
         if (auto* s = proc.session(); s && s->input.buttons == 0) s->input.x = s->input.y = -10000;
     }
-    void mouseDown (const MouseEvent& e) override
+    void mouseDown (const kf::ui::Mouse& e) override
     {
         grabKeyboardFocus();
         at (e);
         if (auto* s = proc.session())
         {
-            const int b = button (e);
+            const int b = button (e.mods);
             s->input.buttons |= b;
             fresh |= b;
         }
     }
-    void mouseUp (const MouseEvent& e) override
+    void mouseUp (const kf::ui::Mouse& e) override
     {
         at (e);
         // A click can come and go between two frames; the button then stays
@@ -687,48 +728,45 @@ public:
                 }
         }
     }
-    void mouseWheelMove (const MouseEvent& e, const MouseWheelDetails& w) override
+    void mouseWheel (const kf::ui::Mouse& e, const kf::ui::Wheel& w) override
     {
         at (e);
         if (auto* s = proc.session()) s->input.wheel += w.deltaY / 0.14 * 120.0;   // a notch of a mouse wheel is about 0.14
     }
-    void modifierKeysChanged (const ModifierKeys& m) override
+    bool keyPressed (const kf::ui::Key& k) override
     {
-        if (auto* s = proc.session()) s->input.mods = mods (m);
-    }
-    bool keyPressed (const KeyPress& k) override
-    {
+        using K = kf::ui::Key;
         auto* s = proc.session();
         if (s == nullptr) return false;
-        const int m = mods (k.getModifiers());
+        const int m = mods (k.modifiers());
         s->input.mods = m;
-        const int c = k.getKeyCode();
+        const int c = k.code();
         int code = 0;
-        if (c == KeyPress::upKey) code = packed ("up");
-        else if (c == KeyPress::downKey) code = packed ("down");
-        else if (c == KeyPress::leftKey) code = packed ("left");
-        else if (c == KeyPress::rightKey) code = packed ("rght");
-        else if (c == KeyPress::pageUpKey) code = packed ("pgup");
-        else if (c == KeyPress::pageDownKey) code = packed ("pgdn");
-        else if (c == KeyPress::homeKey) code = packed ("home");
-        else if (c == KeyPress::endKey) code = packed ("end");
-        else if (c == KeyPress::insertKey) code = packed ("ins");
-        else if (c == KeyPress::deleteKey) code = packed ("del");
-        else if (c == KeyPress::backspaceKey) code = 8;
-        else if (c == KeyPress::returnKey) code = 13;
-        else if (c == KeyPress::tabKey) code = 9;
-        else if (c == KeyPress::escapeKey) code = 27;
-        else if (c >= KeyPress::F1Key && c <= KeyPress::F12Key) code = packed (("f" + String (c - KeyPress::F1Key + 1)).toRawUTF8());
+        if (c == K::up) code = packed ("up");
+        else if (c == K::down) code = packed ("down");
+        else if (c == K::left) code = packed ("left");
+        else if (c == K::right) code = packed ("rght");
+        else if (c == K::pageUp) code = packed ("pgup");
+        else if (c == K::pageDown) code = packed ("pgdn");
+        else if (c == K::home) code = packed ("home");
+        else if (c == K::end) code = packed ("end");
+        else if (c == K::insert) code = packed ("ins");
+        else if (c == K::deleteForward) code = packed ("del");
+        else if (c == K::backspace) code = 8;
+        else if (c == K::enter) code = 13;
+        else if (c == K::tab) code = 9;
+        else if (c == K::escape) code = 27;
+        else if (c >= K::F1 && c < K::F1 + 12) code = packed (("f" + kf::String (c - K::F1 + 1)).toRawUTF8());
         if (code != 0) { s->key (code, m); return true; }
         if (m & (4 | 32))
         {
             // Command or Control: letters arrive as 1..26, as REAPER gives Ctrl+A
-            const auto l = (juce_wchar) CharacterFunctions::toLowerCase ((juce_wchar) c);
-            if (l >= 'a' && l <= 'z') s->key ((int) (l - 'a' + 1), m);
+            const int l = c >= 'A' && c <= 'Z' ? c - 'A' + 'a' : c;
+            if (l >= 'a' && l <= 'z') s->key (l - 'a' + 1, m);
             else s->key (c, m);
             return true;
         }
-        const auto t = k.getTextCharacter();
+        const auto t = k.character();
         if (t >= 32 && t < 127) s->key ((int) t, m);
         else if (t >= 160) s->key (0x75000000 + (int) t, m);   // 'u' + code point
         else return false;
@@ -739,15 +777,9 @@ private:
     GfxProcessor& proc;
     int fresh = 0, letGo = 0;
 
-    double density() const
-    {
-        double d = 1;
-        if (auto* peer = getPeer()) d = peer->getPlatformScaleFactor();
-        if (auto* disp = Desktop::getInstance().getDisplays().getDisplayForRect (getScreenBounds())) d = jmax (d, disp->scale);
-        return d;
-    }
+    double density() const { return pixelScale(); }
 
-    void at (const MouseEvent& e)
+    void at (const kf::ui::Mouse& e)
     {
         if (auto* s = proc.session())
         {
@@ -757,21 +789,21 @@ private:
         }
     }
 
-    static int button (const MouseEvent& e)
+    static int button (kf::ui::Modifiers m)
     {
-        if (e.mods.isPopupMenu() || e.mods.isRightButtonDown()) return 2;
-        if (e.mods.isMiddleButtonDown()) return 64;
+        if (m.isPopupMenu() || m.isRightButtonDown()) return 2;
+        if (m.isMiddleButtonDown()) return 64;
         return 1;
     }
 
     // gfx's mouse_cap bits: 4 Command (Ctrl elsewhere), 8 Shift, 16 Option, 32 Control
-    static int mods (const ModifierKeys& m)
+    static int mods (kf::ui::Modifiers m)
     {
         int v = 0;
         if (m.isCommandDown()) v |= 4;
         if (m.isShiftDown()) v |= 8;
         if (m.isAltDown()) v |= 16;
-#if JUCE_MAC
+#if KF_MAC
         if (m.isCtrlDown()) v |= 32;
 #endif
         return v;
@@ -781,6 +813,8 @@ private:
     {
         auto* s = proc.session();
         if (s == nullptr || ! isShowing()) return;   // nothing to draw off screen (the UAT)
+        // The keys held as they change, as JUCE's modifierKeysChanged told it.
+        s->input.mods = mods (kf::ui::modifiersNow());
         const double d = density();
         s->frame ((int) std::lround (getWidth() * d), (int) std::lround (getHeight() * d), d, this);
         s->input.buttons &= ~letGo;
@@ -789,8 +823,28 @@ private:
         repaint();
     }
 };
+
+// The device's window: the view, filling it.
+class GfxEditor : public DevicePanel
+{
+public:
+    // `held` is the tool as the engine holds it (its DeviceInstance), `p` the tool itself.
+    GfxEditor (DeviceInstance& held, GfxProcessor& p) : DevicePanel (held), view (p)
+    {
+        auto* s = p.session();
+        const int w = p.editorWidth > 0 ? p.editorWidth : (s ? s->preferredWidth : 760);
+        const int h = p.editorHeight > 0 ? p.editorHeight : (s ? s->preferredHeight : 680);
+        add (view);
+        setResizable (true, true);
+        setResizeLimits (460, 360, 4096, 4096);
+        setSize (w, h);
+    }
+    void resized() override { view.setBounds (localBounds()); }
+
+    GfxView view;   // Kalibre's own view (0197)
+};
 } // namespace
 
-AudioProcessorEditor* GfxProcessor::createEditor() { return new GfxEditor (*this); }
+DevicePanel* makeGfxEditor (DeviceInstance& held, GfxProcessor& p) { return new GfxEditor (held, p); }
 
 } // namespace kal::tools

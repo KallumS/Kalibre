@@ -1,4 +1,7 @@
+#include "Locks.h"
+#include "Maths.h"
 #include "Warp.h"
+#include "AudioFiles.h"
 
 #include "AudioTools.h"
 
@@ -24,13 +27,13 @@ void AudioCache::setSampleRate (double r)
 
 void AudioCache::clear()
 {
-    const ScopedLock sl (lock);
+    const kf::ScopedLock sl (lock);
     ready.clear();
 }
 
 void AudioCache::forgetUnused()
 {
-    const ScopedLock sl (lock);
+    const kf::ScopedLock sl (lock);
     for (auto it = ready.begin(); it != ready.end();)
         it = asked.count (it->first) ? std::next (it) : ready.erase (it);
     asked.clear();
@@ -38,18 +41,16 @@ void AudioCache::forgetUnused()
 
 size_t AudioCache::bytesHeld() const
 {
-    const ScopedLock sl (lock);
+    const kf::ScopedLock sl (lock);
     size_t total = 0;
     for (auto& [key, audio] : ready)
         if (audio) total += (size_t) audio->buffer.getNumChannels() * (size_t) audio->buffer.getNumSamples() * sizeof (float);
     return total;
 }
 
-bool AudioCache::describe (const File& f, double& seconds, double& sampleRate, int& channels)
+bool AudioCache::describe (const kf::File& f, double& seconds, double& sampleRate, int& channels)
 {
-    AudioFormatManager fm;
-    fm.registerBasicFormats();
-    std::unique_ptr<AudioFormatReader> r (fm.createReaderFor (f));
+    auto r = audiofile::open (f);
     if (! r || r->sampleRate <= 0) return false;
     seconds = (double) r->lengthInSamples / r->sampleRate;
     sampleRate = r->sampleRate;
@@ -57,15 +58,13 @@ bool AudioCache::describe (const File& f, double& seconds, double& sampleRate, i
     return true;
 }
 
-std::shared_ptr<const CachedAudio> AudioCache::load (const File& f)
+std::shared_ptr<const CachedAudio> AudioCache::load (const kf::File& f)
 {
-    AudioFormatManager fm;
-    fm.registerBasicFormats();
-    std::unique_ptr<AudioFormatReader> r (fm.createReaderFor (f));
+    auto r = audiofile::open (f);
     if (! r || r->sampleRate <= 0) return nullptr;
-    const auto frames = (int) jmin<int64> (r->lengthInSamples, (int64) (r->sampleRate * 60 * 30));
-    AudioBuffer<float> raw (2, frames);
-    r->read (&raw, 0, frames, 0, true, r->numChannels > 1);
+    const auto frames = (int) kf::smallest<int64> (r->lengthInSamples, (int64) (r->sampleRate * 60 * 30));
+    kf::audio::Buffer<float> raw (2, frames);
+    audiofile::read (*r, raw, 0, frames, 0, true, r->numChannels > 1);
     if (r->numChannels == 1) raw.copyFrom (1, 0, raw, 0, 0, frames);
 
     auto out = std::make_shared<CachedAudio>();
@@ -86,16 +85,16 @@ std::shared_ptr<const CachedAudio> AudioCache::load (const File& f)
     return out;
 }
 
-std::shared_ptr<const CachedAudio> AudioCache::file (const File& f)
+std::shared_ptr<const CachedAudio> AudioCache::file (const kf::File& f)
 {
-    const auto key = "file:" + f.getFullPathName() + "@" + String (rate);
+    const auto key = "file:" + f.getFullPathName() + "@" + kf::String (rate);
     {
-        const ScopedLock sl (lock);
+        const kf::ScopedLock sl (lock);
         asked.insert (key);
         if (auto it = ready.find (key); it != ready.end()) return it->second;
     }
     auto loaded = load (f);
-    const ScopedLock sl (lock);
+    const kf::ScopedLock sl (lock);
     if (loaded) ready[key] = loaded;
     return loaded;
 }
@@ -142,11 +141,11 @@ std::shared_ptr<CachedAudio> AudioCache::render (const CachedAudio& src, const C
     const Tick contentLength = clip.loopLength > 0 ? clip.loopLength : clip.offset + clip.length;
     const double t0 = tempo.secondsAt (contentStart);
     const double seconds = tempo.secondsAt (contentStart + contentLength) - t0;
-    const int frames = jmax (1, (int) std::ceil (seconds * rate));
+    const int frames = kf::largest (1, (int) std::ceil (seconds * rate));
     out->buffer.setSize (2, frames);
     out->buffer.clear();
 
-    AudioBuffer<float> source (src.buffer);
+    kf::audio::Buffer<float> source (src.buffer);
     if (a.reversed) source.reverse (0, source.getNumSamples());
     const int srcFrames = source.getNumSamples();
 
@@ -201,14 +200,14 @@ std::shared_ptr<CachedAudio> AudioCache::render (const CachedAudio& src, const C
         case WarpMode::Granular:
         {
             // 50 ms Hann grains every 25 ms: the windows sum to one.
-            const int grain = jmax (64, (int) (0.05 * rate));
+            const int grain = kf::largest (64, (int) (0.05 * rate));
             const int hop = grain / 2;
             const double pitch = std::pow (2.0, a.transpose / 12.0);
             std::vector<float> window ((size_t) grain);
-            for (int i = 0; i < grain; ++i) window[(size_t) i] = 0.5f - 0.5f * std::cos (MathConstants<float>::twoPi * (float) i / (float) grain);
+            for (int i = 0; i < grain; ++i) window[(size_t) i] = 0.5f - 0.5f * std::cos (kf::twoPi<float> * (float) i / (float) grain);
             for (int start = -hop; start < frames; start += hop)
             {
-                const int centre = jlimit (0, frames - 1, start + grain / 2);
+                const int centre = kf::limit (0, frames - 1, start + grain / 2);
                 const double from = sourceFrameAt (centre) - grain / 2 * pitch;
                 for (int i = 0; i < grain; ++i)
                 {
@@ -234,7 +233,7 @@ std::shared_ptr<CachedAudio> AudioCache::render (const CachedAudio& src, const C
             stretch.setTransposeSemitones ((float) a.transpose);
             // Chunks of a sixteenth note, each stretched by its own ratio, so
             // tempo ramps and warp markers are followed as they go.
-            const int chunk = jmax (256, (int) (rate * 0.03));
+            const int chunk = kf::largest (256, (int) (rate * 0.03));
             std::vector<std::vector<float>> in (2), outBuf (2, std::vector<float> ((size_t) chunk));
             const int latencyIn = stretch.inputLatency(), latencyOut = stretch.outputLatency();
             // Prime with the audio just before the start so the first chunk isn't late.
@@ -249,12 +248,12 @@ std::shared_ptr<CachedAudio> AudioCache::render (const CachedAudio& src, const C
                     }
                 stretch.seek (pre, latencyIn, 1.0);
             }
-            std::vector<std::vector<float>> skip (2, std::vector<float> ((size_t) jmax (1, latencyOut)));
+            std::vector<std::vector<float>> skip (2, std::vector<float> ((size_t) kf::largest (1, latencyOut)));
             int written = -latencyOut;
             for (int o = 0; o < frames + latencyOut; o += chunk)
             {
-                const double next = sourceFrameAt (jmin (frames - 1, o + chunk));
-                const int inCount = jmax (1, (int) std::llround (next - readPos));
+                const double next = sourceFrameAt (kf::smallest (frames - 1, o + chunk));
+                const int inCount = kf::largest (1, (int) std::llround (next - readPos));
                 for (int c = 0; c < 2; ++c)
                 {
                     in[(size_t) c].resize ((size_t) inCount);
@@ -280,19 +279,19 @@ std::shared_ptr<CachedAudio> AudioCache::render (const CachedAudio& src, const C
     return out;
 }
 
-std::shared_ptr<const CachedAudio> AudioCache::forClip (const Clip& clip, const TempoMap& tempo, const File& folder)
+std::shared_ptr<const CachedAudio> AudioCache::forClip (const Clip& clip, const TempoMap& tempo, const kf::File& folder)
 {
     const auto& a = clip.audio;
-    File f = File::isAbsolutePath (a.renderedFile.empty() ? a.file : a.renderedFile)
-                 ? File (a.renderedFile.empty() ? a.file : a.renderedFile)
+    kf::File f = kf::File::isAbsolutePath (a.renderedFile.empty() ? a.file : a.renderedFile)
+                 ? kf::File (a.renderedFile.empty() ? a.file : a.renderedFile)
                  : folder.getChildFile (a.renderedFile.empty() ? a.file : a.renderedFile);
     const bool warped = a.warp != WarpMode::Off || a.reversed || std::abs (a.transpose) > 1e-6;
 
-    String key = "file:" + f.getFullPathName() + "@" + String (rate);
+    kf::String key = "file:" + f.getFullPathName() + "@" + kf::String (rate);
     if (warped)
     {
         // Everything the render depends on.
-        String k;
+        kf::String k;
         k << "warp:" << f.getFullPathName() << "@" << rate << ":" << (int) a.warp << ":" << a.sourceStart << ":"
           << a.sourceBpm << ":" << a.transpose << ":" << (int) a.reversed << ":" << clip.start << ":" << clip.offset
           << ":" << clip.length << ":" << clip.loopLength;
@@ -301,9 +300,9 @@ std::shared_ptr<const CachedAudio> AudioCache::forClip (const Clip& clip, const 
         key = k;
     }
     {
-        const ScopedLock sl (lock);
+        const kf::ScopedLock sl (lock);
         asked.insert (key);
-        asked.insert ("file:" + f.getFullPathName() + "@" + String (rate));   // what it's made from, drawn in the arrangement
+        asked.insert ("file:" + f.getFullPathName() + "@" + kf::String (rate));   // what it's made from, drawn in the arrangement
         if (auto it = ready.find (key); it != ready.end()) return it->second;
         if (working[key]) return nullptr;
         working[key] = true;
@@ -315,7 +314,7 @@ std::shared_ptr<const CachedAudio> AudioCache::forClip (const Clip& clip, const 
         std::shared_ptr<const CachedAudio> result = plain;
         if (plain && warped) result = render (*plain, clip, tempo, r);
         {
-            const ScopedLock sl (lock);
+            const kf::ScopedLock sl (lock);
             if (result) ready[key] = result;
             working.erase (key);
         }

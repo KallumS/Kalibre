@@ -1,10 +1,12 @@
 // The Random button (decision 0101): a whole song by chance, that plays.
+#include "OwnProcessor.h"
 #include "Check.h"
 #include "BuiltinInstruments.h"
 #include "Controller.h"
 #include "MainComponent.h"
 #include "TopBar.h"
 #include "Theme.h"
+#include "JuceLook.h"
 #include "DrumMachine.h"
 
 #include <set>
@@ -74,12 +76,12 @@ TEST ("random: the Random button's song has 4 to 8 tracks, every instrument load
         {
             for (auto& d : t.devices)
             {
-                CHECK (engine.instance (d.id) != nullptr);   // loaded
+                CHECK (engine.deviceInstance (d.id) != nullptr);   // loaded
                 effects += d.role == DeviceRole::AudioFx;
                 if (d.plugin.name == "Kalibre Sampler")
                 {
                     sawSampler = true;
-                    auto* s = dynamic_cast<KalibreSampler*> (engine.instance (d.id));
+                    auto* s = kfOf<KalibreSampler> (engine.deviceInstance (d.id));
                     CHECK (s != nullptr && s->sample().getNumSamples() > 0);   // its sound loaded
                 }
             }
@@ -115,7 +117,7 @@ TEST ("random: the Random button's song has 4 to 8 tracks, every instrument load
 
 TEST ("random: the Random button is at the top right of the top bar, and asks to save a changed song first (0101)")
 {
-    theme::LookAndFeel look;
+    theme::JuceLook look;
     LookAndFeel::setDefaultLookAndFeel (&look);
     {
         PluginManager plugins;
@@ -124,27 +126,26 @@ TEST ("random: the Random button is at the top right of the top bar, and asks to
         c.newProject();
         MainComponent w (c);
         w.setSize (1440, 900);
-        Button* random = nullptr;
+        theme::HouseButton* random = nullptr;
         // The top bar's (the pattern editors have Random buttons of their own).
         for (auto* ch : w.getChildren())
-            if (dynamic_cast<TopBar*> (ch))
+            if (ch == uikf::componentOf (w->topBar()))
                 for (auto* b : ch->getChildren())
-                    if (auto* btn = dynamic_cast<Button*> (b); btn && btn->getButtonText() == "Random") random = btn;
+                    if (auto* btn = uikf::viewIn<theme::HouseButton> (b); btn && btn->getButtonText() == "Random") random = btn;
         CHECK (random != nullptr);
         if (random)
         {
-            const auto at = w.getLocalArea (random->getParentComponent(), random->getBounds());
+            const auto at = w.getLocalArea (uikf::componentOf (*random)->getParentComponent(), uikf::toJuce (random->getBounds()));
             CHECK (at.getRight() > w.getWidth() - 40);
             CHECK (at.getY() < 80);
             // A changed song: the question comes first, and the song stays until it's answered.
             c.apply ("Change", [] (Project& p) { p.tempo.setTempoAt (0, 99); });
             random->triggerClick();
             MessageManager::getInstance()->runDispatchLoopUntil (50);
-            AlertWindow* asked = nullptr;
-            for (auto* ch : w.getChildren()) if (auto* a = dynamic_cast<AlertWindow*> (ch)) asked = a;
+            auto* asked = uikf::askedIn (w);
             CHECK (asked != nullptr);
             CHECK_EQ (c.project.tempo.bpmAt (0), 99.0);
-            if (asked) asked->exitModalState (2);   // Don't Save: the random song comes
+            if (asked) asked->answer (2);   // Don't Save: the random song comes
             for (int i = 0; i < 100 && c.project.tracks.size() < 4; ++i) MessageManager::getInstance()->runDispatchLoopUntil (20);
             CHECK (c.project.tracks.size() >= 4);
         }
@@ -166,7 +167,7 @@ TEST ("files: opening a song never keeps the last song's plug-ins, though their 
         Project p;
         const Id t = edit::addTrack (p, TrackKind::Track, "Synth");
         const Id d = edit::addDevice (p, t, synthRef(), DeviceRole::Instrument);
-        KalibreSynth s;
+        OwnProcessor s (std::make_unique<KalibreSynth>());   // as the engine holds it (stage 6)
         s.getParameters()[KalibreSynth::Cutoff]->setValue (cutoff);
         MemoryBlock m;
         s.getStateInformation (m);
@@ -182,12 +183,12 @@ TEST ("files: opening a song never keeps the last song's plug-ins, though their 
     fa.replaceWithText (String (file::save (a)));
     fb.replaceWithText (String (file::save (b)));
     CHECK (c.open (fa));
-    CHECK (std::abs (engine.instance (da)->getParameters()[KalibreSynth::Cutoff]->getValue() - 0.2f) < 0.01f);
+    CHECK (std::abs (engine.deviceInstance (da)->getParameters()[KalibreSynth::Cutoff]->getValue() - 0.2f) < 0.01f);
     CHECK (c.open (fb));
-    CHECK (std::abs (engine.instance (db)->getParameters()[KalibreSynth::Cutoff]->getValue() - 0.8f) < 0.01f);   // B's, not A's
+    CHECK (std::abs (engine.deviceInstance (db)->getParameters()[KalibreSynth::Cutoff]->getValue() - 0.8f) < 0.01f);   // B's, not A's
     // And a new song starts with none of them.
     c.newProject();
-    CHECK (engine.instance (db) == nullptr);
+    CHECK (engine.deviceInstance (db) == nullptr);
 }
 
 TEST ("random: the plug-ins scanned are in the pool, but not those that measure, nor Kalibre's own twice (0102)")
@@ -197,7 +198,7 @@ TEST ("random: the plug-ins scanned are in the pool, but not those that measure,
     Controller c (engine);
     auto scanned = [&] (const String& name, bool instrument, const String& category = {})
     {
-        PluginDescription d;
+        kf::plugins::Description d;
         d.name = name;
         d.pluginFormatName = "VST3";
         d.fileOrIdentifier = "/Library/Audio/Plug-Ins/VST3/" + name + ".vst3";
@@ -235,7 +236,7 @@ TEST ("random: a scanned plug-in that can't be loaded (gone since its scan) is l
     Engine engine (plugins);
     Controller c (engine);
     c.newProject();
-    PluginDescription d;
+    kf::plugins::Description d;
     d.name = "Gone Reverb";
     d.pluginFormatName = "VST3";
     d.fileOrIdentifier = "/nowhere/Gone Reverb.vst3";
@@ -247,7 +248,7 @@ TEST ("random: a scanned plug-in that can't be loaded (gone since its scan) is l
     for (unsigned seed = 1; seed <= 30; ++seed)
     {
         CHECK (c.randomDevices (t, seed));
-        for (auto& x : c.project.track (t)->devices) CHECK (engine.instance (x.id) != nullptr);
+        for (auto& x : c.project.track (t)->devices) CHECK (engine.deviceInstance (x.id) != nullptr);
         sawGone |= c.message.contains ("couldn't be loaded");
         c.undo();
     }
@@ -271,7 +272,7 @@ TEST ("random: the device rack's Random adds an instrument where notes have none
     {
         instruments += d.role == DeviceRole::Instrument;
         effects += d.role == DeviceRole::AudioFx;
-        CHECK (engine.instance (d.id) != nullptr);
+        CHECK (engine.deviceInstance (d.id) != nullptr);
     }
     CHECK_EQ (instruments, 1);
     CHECK (effects >= 1 && effects <= 2);
@@ -298,10 +299,10 @@ TEST ("random: the Scale menu's Random Scale chooses another root and scale, one
     Engine engine (plugins);
     Controller c (engine);
     c.newProject();
-    TopBar bar (c);
+    uikf::Carried<TopBar> bar (c);
     const auto was = c.project.scale;
     const auto before = c.history.size();
-    bar.randomScale (7);
+    bar->randomScale (7);
     CHECK (! (c.project.scale.root == was.root && c.project.scale.scale == was.scale));
     CHECK_EQ (c.history.size(), before + 1);
     CHECK (c.message.contains ("The scale is now"));
@@ -326,7 +327,7 @@ TEST ("random: the master gets nothing by chance: the rack's Random isn't offere
 
 TEST ("song versions: 1 and 2 sit left of Random in the top bar; clicking 2 makes it, then each click chooses; 2 is hidden with the rest (0103)")
 {
-    theme::LookAndFeel look;
+    theme::JuceLook look;
     LookAndFeel::setDefaultLookAndFeel (&look);
     {
         PluginManager plugins;
@@ -335,14 +336,13 @@ TEST ("song versions: 1 and 2 sit left of Random in the top bar; clicking 2 make
         c.newProject();
         MainComponent w (c);
         w.setSize (1440, 900);
-        TopBar* bar = nullptr;
-        for (auto* ch : w.getChildren()) if (auto* b = dynamic_cast<TopBar*> (ch)) bar = b;
+        TopBar* bar = &w->topBar();
         CHECK (bar != nullptr);
         if (bar)
         {
-            Button* random = nullptr;
-            for (auto* b : bar->getChildren())
-                if (auto* btn = dynamic_cast<Button*> (b); btn && btn->getButtonText() == "Random") random = btn;
+            theme::HouseButton* random = nullptr;
+            for (auto* b : uikf::componentOf (*bar)->getChildren())
+                if (auto* btn = uikf::viewIn<theme::HouseButton> (b); btn && btn->getButtonText() == "Random") random = btn;
             CHECK (random != nullptr);
             CHECK (bar->songOne.isVisible() && bar->songTwo.isVisible());
             CHECK (bar->songOne.getRight() < bar->songTwo.getX());
@@ -360,9 +360,10 @@ TEST ("song versions: 1 and 2 sit left of Random in the top bar; clicking 2 make
             CHECK_EQ (c.project.songVersion, 0);
             CHECK (c.message.contains ("Song version 1"));
 
-            c.hiddenInTopBar.add ("Song Versions");
+            c.hiddenInTopBar.push_back ("Song Versions");
             bar->resized();
             CHECK (! bar->songOne.isVisible() && ! bar->songTwo.isVisible());
+            kf::removeString (c.hiddenInTopBar, "Song Versions");   // not kept in the settings for the tests after
         }
     }
     LookAndFeel::setDefaultLookAndFeel (nullptr);
@@ -370,7 +371,7 @@ TEST ("song versions: 1 and 2 sit left of Random in the top bar; clicking 2 make
 
 namespace
 {
-std::vector<float> valuesOf (AudioPluginInstance& inst)
+std::vector<float> valuesOf (DeviceInstance& inst)
 {
     std::vector<float> v;
     for (auto* p : inst.getParameters()) v.push_back (p->getValue());
@@ -391,7 +392,7 @@ TEST ("random settings: a device's Random sets its controls by chance, but not v
     c.refresh();
     for (Id dev : { synth, sampler })
     {
-        auto* inst = engine.instance (dev);
+        auto* inst = engine.deviceInstance (dev);
         CHECK (inst != nullptr);
         if (! inst) continue;
         const auto was = valuesOf (*inst);
@@ -416,7 +417,7 @@ TEST ("random settings: a device's Random sets its controls by chance, but not v
                 if (p->getName (100) == name) CHECK (p->getValue() == was[(size_t) p->getParameterIndex()]);
         CHECK (c.message.contains ("left as they were"));
         c.undo();
-        const auto back = valuesOf (*engine.instance (dev));
+        const auto back = valuesOf (*engine.deviceInstance (dev));
         CHECK_EQ (back.size(), was.size());
         float worst = 0;
         for (size_t i = 0; i < back.size() && i < was.size(); ++i) worst = std::max (worst, std::abs (back[i] - was[i]));
@@ -429,7 +430,7 @@ TEST ("random settings: a device's Random sets its controls by chance, but not v
 
 TEST ("random settings: the Random button sits in each plug-in's header, beside B (0104)")
 {
-    theme::LookAndFeel look;
+    theme::JuceLook look;
     LookAndFeel::setDefaultLookAndFeel (&look);
     {
         PluginManager plugins;
@@ -440,15 +441,15 @@ TEST ("random settings: the Random button sits in each plug-in's header, beside 
         edit::addDevice (c.project, t, synthRef(), DeviceRole::Instrument);
         c.focusTrack = t;
         c.refresh();
-        DeviceRack rack (c);
+        uikf::Carried<DeviceRack> rack (c);
         rack.setSize (1200, 400);
-        rack.rebuild();
-        rack.resized();
-        std::function<Button* (Component&, const String&)> find = [&] (Component& comp, const String& title) -> Button*
+        rack->rebuild();
+        rack->resized();
+        std::function<theme::HouseButton* (Component&, const String&)> find = [&] (Component& comp, const String& title) -> theme::HouseButton*
         {
             for (auto* ch : comp.getChildren())
             {
-                if (auto* b = dynamic_cast<Button*> (ch); b && b->getTitle() == title) return b;
+                if (auto* b = uikf::viewIn<theme::HouseButton> (ch); b && b->getTitle() == title) return b;
                 if (auto* b = find (*ch, title)) return b;
             }
             return nullptr;
@@ -600,7 +601,7 @@ TEST ("random: Shift-Random's tracks never share a name with the song's own (Dru
             if (d.plugin.identifier == drumsRef().identifier)
             {
                 sawKit = true;
-                auto* dm = dynamic_cast<DrumMachine*> (engine.instance (d.id));
+                auto* dm = kfOf<DrumMachine> (engine.deviceInstance (d.id));
                 CHECK (dm != nullptr);
                 int sounded = 0;
                 if (dm) for (auto& pad : dm->kit().pads) sounded += ! pad.sample.empty();
