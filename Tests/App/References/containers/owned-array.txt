@@ -1,0 +1,36 @@
+added: 1 2 3 4 5 6 
+inserted: 1 2 10 3 4 5 6 11 12 
+deleted 1 (still listed: 8)
+removed 0: 2 10 3 4 5 6 11 12 
+removed 99: 2 10 3 4 5 6 11 12 
+deleted 4 (still listed: 7)
+removed the fourth: 2 10 3 5 6 11 12 
+deleted 10 (still listed: 4)
+deleted 3 (still listed: 4)
+deleted 5 (still listed: 4)
+removed a range: 2 6 11 12 
+deleted 2 (still listed: 4)
+set: 20 6 11 12 21 
+the first, the last, out of range: 20 21 1 1
+index of the second: 1, contains it: 1
+kept apart: 6
+deleted 6 (still listed: 4)
+swapped: 11 20 12 21 
+deleted 33 (still listed: 7)
+deleted 34 (still listed: 7)
+removed the last two: 11 20 12 21 30 31 32 
+size 7, empty 0
+deleted 32 (still listed: 6)
+deleted 31 (still listed: 5)
+deleted 30 (still listed: 4)
+deleted 21 (still listed: 3)
+deleted 12 (still listed: 2)
+deleted 20 (still listed: 1)
+deleted 11 (still listed: 0)
+cleared: empty 1
+before it goes: 40 41 42 43 
+deleted 43 (still listed: 3)
+deleted 42 (still listed: 2)
+deleted 41 (still listed: 1)
+deleted 40 (still listed: 0)
+gone

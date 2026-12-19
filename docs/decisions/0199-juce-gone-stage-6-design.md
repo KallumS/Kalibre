@@ -1740,7 +1740,8 @@ switch, as the window's and the audio files' do.
      written in docs/framework/README.md, "Proving parity" 6. JUCE's
      `String` reads plain bytes as Latin-1: the `<<` test gives it the same
      characters as Kalibre's, as UTF-8, where before both sides appended
-     JUCE's text.) Each
+     JUCE's text. Then `kf::OwnedArray`'s, JUCE's log kept whole in
+     `Tests/App/References/containers/` (`references::differingWords`).) Each
      framework page says what was proved against JUCE and where its
      answers are kept.
   c. **The tests' windows**: tests that put Kalibre's views in JUCE's

@@ -1,9 +1,15 @@
 // kf::OwnedArray against JUCE's OwnedArray (0199 layer 7, piece 6, step 11): the same
-// steps on each, what each holds and the order what goes is deleted in.
+// steps on each, what each holds and the order what goes is deleted in. JUCE's log is
+// kept (Tests/App/References/containers/, piece 8), asked live only while JUCE is here.
 #include "Check.h"
 #include "OwnedArray.h"
+#include "References.h"
 
-#include <juce_core/juce_core.h>
+#if KALIBRE_TESTS_ASK_JUCE
+ #include <juce_core/juce_core.h>
+#endif
+
+#include <functional>
 
 #include <string>
 #include <vector>
@@ -73,16 +79,12 @@ std::vector<std::string> run()
 
 TEST ("kf::OwnedArray (0199 layer 7, piece 6, step 11): what it holds and the order it deletes in, step for step as JUCE's OwnedArray")
 {
-    const auto juce = run<juce::OwnedArray<Item>>();
+    namespace refs = kal::testing::references;
+   #if KALIBRE_TESTS_ASK_JUCE
+    refs::keepText ("containers/owned-array.txt", refs::joined (run<juce::OwnedArray<Item>>()));
+   #endif
     const auto own = run<kf::OwnedArray<Item>>();
-    CHECK_EQ (own.size(), juce.size());
-    int apart = 0;
-    for (size_t i = 0; i < std::max (own.size(), juce.size()); ++i)
-    {
-        const auto a = i < juce.size() ? juce[i] : std::string ("(none)");
-        const auto b = i < own.size() ? own[i] : std::string ("(none)");
-        if (a != b) { ++apart; std::printf ("    %zu: JUCE \"%s\", Kalibre's \"%s\"\n", i, a.c_str(), b.c_str()); }
-    }
-    std::printf ("    %zu lines, %d apart\n", juce.size(), apart);
+    const int apart = refs::differingWords ("containers/owned-array.txt", own);
+    std::printf ("    %zu lines, %d apart\n", own.size(), apart);
     CHECK_EQ (apart, 0);
 }

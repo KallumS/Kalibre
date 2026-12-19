@@ -88,6 +88,29 @@ inline void keepLines (const kf::String& name, const std::vector<std::string>& j
     keepText (name, fingerprints (juceSaid));
 }
 
+// A short log kept whole, a line each (the words themselves: a difference shows).
+inline kf::String joined (const std::vector<std::string>& lines)
+{
+    std::string s;
+    for (auto& l : lines) s += l + "\n";
+    return kf::String (s);
+}
+
+// How many of Kalibre's lines differ from JUCE's kept whole, each shown.
+inline int differingWords (const kf::String& name, const std::vector<std::string>& ours)
+{
+    auto kept = kf::fromLines (references::kept (name));
+    if (! kept.empty() && kept.back().isEmpty()) kept.pop_back();
+    int apart = 0;
+    for (size_t i = 0; i < std::max (ours.size(), kept.size()); ++i)
+    {
+        const auto a = i < kept.size() ? kept[i].toStdString() : std::string ("(none)");
+        const auto b = i < ours.size() ? ours[i] : std::string ("(none)");
+        if (a != b) { ++apart; std::printf ("    %zu: JUCE \"%s\", Kalibre's \"%s\"\n", i, a.c_str(), b.c_str()); }
+    }
+    return apart;
+}
+
 // How many of Kalibre's cases differ from JUCE's kept ones (a case missing counts); the
 // first few named by their number.
 inline int differingLines (const kf::String& name, const std::vector<std::string>& ours)

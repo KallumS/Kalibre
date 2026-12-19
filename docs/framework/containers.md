@@ -61,7 +61,7 @@ None.
 
 | Feature | Checked by | JUCE's way | Kalibre's own |
 | --- | --- | --- | --- |
-| Adding, inserting (in range, before the start, past the end), removing by index and by pointer, a range, the last few, set, swap, taking one out kept | "kf::OwnedArray (0199 layer 7, piece 6, step 11)…": the same steps on both, every line of what each holds compared (36 lines, 0 apart; with Kalibre's deleting from the first instead, 10 apart) | passes | passes |
+| Adding, inserting (in range, before the start, past the end), removing by index and by pointer, a range, the last few, set, swap, taking one out kept | "kf::OwnedArray (0199 layer 7, piece 6, step 11)…": the same steps on both, every line of what each holds compared (36 lines, 0 apart; with Kalibre's deleting from the first instead, 10 apart); JUCE's lines kept in `Tests/App/References/containers/` (piece 8), passing with JUCE not asked, failing with `removeLast` broken | passes | passes |
 | The order things are deleted in: one removed taken out first, a range from its first to its last, clearing and the list going from the last to the first | the same test, each deletion logged with how many the list still held | passes | passes |
 
 ## Measures
