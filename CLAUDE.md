@@ -185,7 +185,12 @@ proved against JUCE's; then the JUCE half in files of its own
 `kf::folders` giving `kf::File`, crash reports' times `kf::Time`,
 Kalibre's own resampler (`kf::dsp::LagrangeInterpolator`, to the bit),
 and `using namespace juce` out of 77 files (`tools/nojuce.py` checks a
-file builds without JUCE);
+file builds without JUCE), JUCE's includes out of Kalibre's headers;
+then piece 7, Kalibre's own application and message loop on each system
+(`kf::app`, docs/framework/app.md: no `JUCEApplication`, JuceLook or tip
+window in the app), proved against JUCE's loop; and piece 8 planned in
+five steps in 0199 and begun (the tests' waits, posts, clock and sleeps
+on kf's; `Tests/App/JuceForTests.h` for the tests that still use JUCE);
 the session record's "Left, in order" says what's next.
 Build 890's Mac menu bar held only the Kalibre menu (fixed, ee5b3ca; a
 fixed app of 890's code is in `../Kalibre-890-menus`, removed once the
@@ -196,8 +201,9 @@ This chat is backed up in
 and `-part-2.md` (to 18 December, piece 5c's end), then piece 6's in
 `docs/sessions/2026-12-18-piece-6-chat-history.md` (to step 5c) and
 `-part-2.md` (step 5d, step 6's Windows film, step 7's pictures), then
-`docs/sessions/2026-12-19-step-8-chat-history.md` (steps 8 to 11) and
-`-part-2.md` (step 11 continued).
+`docs/sessions/2026-12-19-step-8-chat-history.md` (steps 8 to 11),
+`-part-2.md` (step 11 continued) and `-part-3.md` (step 11's end, piece 7,
+piece 8 begun, CI at piece 7's end).
 The next session starts from [`docs/sessions/2026-12-19-step-11-prompt.md`](docs/sessions/2026-12-19-step-11-prompt.md).
 
 ## Working in it
