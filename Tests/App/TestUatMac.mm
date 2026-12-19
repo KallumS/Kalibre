@@ -14,6 +14,7 @@
 #include "SwipeWatch.h"
 #include "PluginManager.h"
 #include "Theme.h"
+#include "JuceLook.h"
 #include "UiJuce.h"
 #include "Window.h"
 #include "NativeChild.h"
@@ -64,7 +65,7 @@ DeviceRack* findRack (kf::ui::View& v)
 
 TEST ("UAT 16 December: in Kalibre's own main window a plug-in's window in the rack is drawn, not left blank (the musician's report: every panel empty)")
 {
-    theme::LookAndFeel look;
+    theme::JuceLook look;
     LookAndFeel::setDefaultLookAndFeel (&look);
     {
         PluginManager plugins;

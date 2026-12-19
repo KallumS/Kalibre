@@ -290,6 +290,7 @@ TEST ("drums: an edit in its window is one undo step; its beat dragged to its tr
 
 #include "PatternEditors.h"
 #include "Theme.h"
+#include "JuceLook.h"
 
 namespace
 {
@@ -306,7 +307,7 @@ theme::HouseButton* buttonNamed (Component& in, const String& text)
 
 TEST ("drums: on a track playing Kalibre Drums the drum grid's rows are the kit's pads, as named; its Random puts each hit on a pad (0105)")
 {
-    theme::LookAndFeel look;
+    theme::JuceLook look;
     LookAndFeel::setDefaultLookAndFeel (&look);
     {
         PluginManager plugins;
@@ -343,7 +344,7 @@ TEST ("drums: on a track playing Kalibre Drums the drum grid's rows are the kit'
 
 TEST ("drums: Random Samples gives each pad a sound of its kind from the Sounds folders, one undo step; a sound dropped on a pad's row plays it (0105)")
 {
-    theme::LookAndFeel look;
+    theme::JuceLook look;
     LookAndFeel::setDefaultLookAndFeel (&look);
     {
         PluginManager plugins;
@@ -411,7 +412,7 @@ TEST ("drums: Random Samples gives each pad a sound of its kind from the Sounds 
 
 TEST ("drums: the pattern dragged from its window and let go over the drums' track in the arrangement is a clip where it's let go (0105)")
 {
-    theme::LookAndFeel look;
+    theme::JuceLook look;
     LookAndFeel::setDefaultLookAndFeel (&look);
     {
         PluginManager plugins;
@@ -456,7 +457,7 @@ TEST ("drums: the pattern dragged from its window and let go over the drums' tra
 
 TEST ("sampler: Random Sample loads any sound from the Sounds folders, a new one each click, its Root Note the note it is; each one undo step, as is Load Sample (0108)")
 {
-    theme::LookAndFeel look;
+    theme::JuceLook look;
     LookAndFeel::setDefaultLookAndFeel (&look);
     {
         PluginManager plugins;
@@ -591,7 +592,7 @@ TEST ("engine: a message a plug-in sent arrives safely after its controller, or 
 
 TEST ("built-in instruments: their knob panels draw the same every time: the group headings stay at the top (found in the UAT)")
 {
-    theme::LookAndFeel look;
+    theme::JuceLook look;
     LookAndFeel::setDefaultLookAndFeel (&look);
     {
         for (auto ref : { synthRef(), samplerRef(), tromboleseRef() })
@@ -616,7 +617,7 @@ TEST ("built-in instruments: their knob panels draw the same every time: the gro
 
 TEST ("drums: every pad can be reached in a short panel: the rows scroll (found in the UAT: the 8th was cut off)")
 {
-    theme::LookAndFeel look;
+    theme::JuceLook look;
     LookAndFeel::setDefaultLookAndFeel (&look);
     {
         PluginManager plugins;

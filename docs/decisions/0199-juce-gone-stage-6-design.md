@@ -1452,7 +1452,7 @@ switch, as the window's and the audio files' do.
   1/65536ths of a point), two of 703 rounded up to another whole pixel,
   a text box's chosen words drawn a pixel's edge apart, and the question
   windows a pixel short (their lines were "Ag" measured, a hair under
-  JUCE's 15 and 16.5). Fixed: each of Pango's runs shaped again by
+  the heights of JUCE's fonts, 16 and 18: LookAndFeel_V4's). Fixed: each of Pango's runs shaped again by
   HarfBuzz itself in the font file Pango chose, its font made as JUCE's
   (`exactly` in DrawLinux.cpp; only HarfBuzz's own objects, as JUCE still
   carries its own copy); a question's lines JUCE's fonts' heights
@@ -1501,6 +1501,32 @@ switch, as the window's and the audio files' do.
   controls, makes JUCE's fonts from it (`jf`). Tests moved with the API:
   JUCE's colours and rectangles in their `Pen` drawing are Kalibre's, and
   their JUCE labels are given `JuceCanvas::fontFor`.
+- Step 11, the theme's look (19 December): `theme::LookAndFeel` is a
+  `kf::ui::Look` alone. Its own half asked JUCE for: a menu's sizes (now
+  LookAndFeel_V4's and V2's sums), a question's fonts (V4's, 18 bold, 16
+  and 14 high, by `ofHeight`; the old reading of V2's 15 and 16.5 had been
+  a mistake of mine, the test found it), a tip's layout (JUCE's
+  `TextLayout` with balanced lines at 10,000 wide, which never wraps: a
+  line at each new line, its words' width without trailing spaces, its
+  union of bounds kept as JUCE's, `theme::layOutTip`), and the colours
+  JUCE's colour ids held (the theme's own, JUCE's scheme's for the rest:
+  clear, and the fill at 0.4). Proved against the JUCE half: 266 menu
+  sizes, 28 tips, every palette's colours and the fonts, 0 apart; broken
+  four ways, each seen to fail. One difference kept: words shrunk to fit a
+  small item (a combo box's list under 20 pixels) with a fallback font's
+  letters (4 of 270: "♯"): JUCE gives every font in the words the same
+  height, where Kalibre's fonts are in points. The tip test found one of
+  Kalibre's own: the Mac's measuring laid a tab out to its tab stops (up
+  to 21 pixels wider than JUCE, which shapes a tab, a return and a line
+  feed in a line as a no-break space); the measuring test now has a tab,
+  failed first, and every system's measuring and drawing take a line as
+  JUCE's did (`kf::draw::asShaped`). The JUCE half moved to
+  `theme::JuceLook` (`Source/App/JuceLook.*`, until the app's JUCE
+  application goes in piece 7): LookAndFeel_V4's calls in the theme, the
+  device colours of a JUCE picture, and the wiring of Kalibre's views to
+  JUCE's clipboard, keys held, modal gate and menus; the palette's change
+  tells it through `setPaletteWatcher`. Everything that made the old look
+  (the app, the tools, 30 test files) makes a `JuceLook` (an API move).
 - Build 897's rerun (16 December): the Mac's buffer sizes were the same
   both ways this time (the extra lines said Kalibre reads 16 to 4096 where
   the device says 15 to 4096, as JUCE); the no-denormals test was already

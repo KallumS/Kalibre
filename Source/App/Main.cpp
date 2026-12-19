@@ -1,6 +1,7 @@
 // Kalibre: the app, its one window, and opening projects from the Finder.
 
 #include "CrashReports.h"
+#include "JuceLook.h"
 #include "BuiltFor.h"   // KF_MAC, KF_WINDOWS, KF_LINUX (0199 layer 7)
 #include "OwnTypes.h"
 #include "MainComponent.h"
@@ -122,7 +123,7 @@ public:
     }
 
 private:
-    theme::LookAndFeel look;
+    theme::JuceLook look;
     std::unique_ptr<TooltipWindow> tips;
     std::unique_ptr<PluginManager> plugins;
     std::unique_ptr<Engine> engine;

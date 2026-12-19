@@ -11,6 +11,7 @@
 #include "MidiMessage.h"
 #include "PluginManager.h"
 #include "Theme.h"
+#include "JuceLook.h"
 #include "UiJuce.h"
 #include "ReaperScripts.h"
 #include "Theme.h"
@@ -602,7 +603,7 @@ TEST ("stage 6 (0199, layer 4): ScaleView is a processor of Kalibre's own, as th
 TEST ("stage 6 (0199, layer 4): ScaleView's window is a view of Kalibre's own, drawn as the original's: each scale, its names shown, hidden or simplified, each highlight, held keys, sizes; its keys open the same menus, and a screen reader hears the same")
 {
     // Kalibre's look, as the app has it: its words are laid out by JUCE's shaper.
-    theme::LookAndFeel look;
+    theme::JuceLook look;
     LookAndFeel::setDefaultLookAndFeel (&look);
     struct Unset { ~Unset() { LookAndFeel::setDefaultLookAndFeel (nullptr); } } unset;
     struct Case { int root, scale, highlight; bool names, simple; std::vector<int> held; int width, height; };
@@ -1543,7 +1544,7 @@ TEST ("family devices: Audio Drawer plays the library's first shape, a sine, in 
 
 TEST ("family devices: a JSFX's sliders that REAPER would show are shown above its window, and move it; one with none shows none (0153)")
 {
-    theme::LookAndFeel look;
+    theme::JuceLook look;
     LookAndFeel::setDefaultLookAndFeel (&look);
     {
         testing::Made inst = makeJsfx (jsfxRef (spec ("legato-creator")));
@@ -1650,7 +1651,7 @@ TEST ("family devices: the Drawers load, and as they start (a flat filter, a fla
 
 TEST ("family devices: a Drawer's window has its own controls, so REAPER's sliders start folded away: one click shows them, and the song keeps which (0154)")
 {
-    theme::LookAndFeel look;
+    theme::JuceLook look;
     LookAndFeel::setDefaultLookAndFeel (&look);
     {
         auto controls = [] (Component& root, std::vector<theme::Slider*>& sliders, theme::HouseButton*& fold)
@@ -1745,7 +1746,7 @@ TEST ("family devices: EQ Drawer's bands, fitted to a drawing in its window, are
 {
     // The UAT: a smile drawn, the fit made eight bands (as REAPER's EEL2 makes them
     // outside Kalibre), and five came out switched off.
-    theme::LookAndFeel look;
+    theme::JuceLook look;
     LookAndFeel::setDefaultLookAndFeel (&look);
     {
         testing::Made inst = makeJsfx (jsfxRef (spec ("eq-drawer")));
@@ -1923,7 +1924,7 @@ TEST ("family devices: Audio Gen's Loop with Project plays the loop in time with
 
 TEST ("family devices: Audio Gen's G in its window makes a new loop, and the song keeps it: opened again, its pads play the same sounds (0156)")
 {
-    theme::LookAndFeel look;
+    theme::JuceLook look;
     LookAndFeel::setDefaultLookAndFeel (&look);
     {
         testing::Made inst = makeJsfx (jsfxRef (spec ("audio-gen")));
@@ -2013,7 +2014,7 @@ TEST ("family devices: Audio Gen listens to a drum loop dropped on its window: i
         if (auto w = wav.createWriterFor (os, AudioFormatWriterOptions().withSampleRate (48000).withNumChannels (1).withBitsPerSample (24)))
             w->writeFromAudioSampleBuffer (b, 0, b.getNumSamples());
     }
-    theme::LookAndFeel look;
+    theme::JuceLook look;
     LookAndFeel::setDefaultLookAndFeel (&look);
     {
         testing::Made inst = makeJsfx (jsfxRef (spec ("audio-gen")));

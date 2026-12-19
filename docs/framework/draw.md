@@ -49,7 +49,10 @@ bounds and its fit into a box (`transformToFit`, `scaleToFit`), moved by
 `Shape::lines()` makes it the lines the canvas draws, as JUCE's own
 drawing did: a shape of lines kept as it is, one with a curve cut into
 lines as JUCE's `PathFlatteningIterator` cuts it. `kf::draw::Placement` is
-JUCE's `RectanglePlacement`. `heightOf` and `ascentOf` give a font's height
+JUCE's `RectanglePlacement`. `asShaped` gives a line as JUCE's shaper took it (a tab or a line break a
+no-break space), which each system's measuring and drawing use: the Mac
+had laid a tab out to its tab stops, up to 21 pixels wider. `heightOf` and
+`ascentOf` give a font's height
 and ascent as JUCE's `Font::getHeight` and `getAscent` did (the other way
 from `ofHeight`). `kal::Pen` (`Pen.h`) takes only Kalibre's types now: its
 colours, fonts, rectangles and shapes. `theme::font` is Kalibre's font; the
@@ -186,11 +189,14 @@ it and the graphics card's.
 | A font by JUCE's height | app test "Kalibre's drawn Open and Save panel…" (its label's width) | `Font (15.0f)` | the same points, from the typeface |
 | Curves and shapes: every call the views use, cut into lines, their bounds and fit | app test "stage 6 (0199, layer 7, piece 6, step 11): Kalibre's own shapes are JUCE's paths…" (20,000 made by chance, moved too) | JUCE's `Path`, `PathFlatteningIterator`, `getTransformToScaleToFit` | the same lines, point for point; the same bounds and transforms |
 | The menus' tick; a rectangle placed in another | app test "…the menus' tick is LookAndFeel_V4's, and a rectangle placed…" (20,000 placements) | `getTickShape`, `RectanglePlacement` | the same |
+| A tab, a return or a line feed in a line | app test "stage 6 (0199, layer 7, piece 6, step 8): each system's own measurer…" (its words now with a tab) | shaped as a no-break space | the same (`asShaped`); it failed first on the Mac, 21 pixels apart |
 | A font's height and ascent | app test "…a font's height and ascent by Kalibre's own measuring are JUCE's Font::getHeight and getAscent…" (both measurers) | `getHeight`, `getAscent` | within 0.0001 on the Mac |
 | A picture stretched to a rectangle | core test "draw (0197, layer 2): a picture is kept by a list, moved, and drawn by the graphics card..."; app test "draw (0197, layer 2): the sample editor..." | `drawImage`, stretched | the card's, its spectrum within 2 of 255 of JUCE's |
 
 ## History
 
+- 19 December 2026 (step 11): `asShaped`: tabs and line breaks in a line
+  measured and drawn as JUCE shaped them, on all three systems.
 - 19 December 2026 (step 11): `Shape`, `Affine`, `Placement` (`Shape.h`),
   `heightOf` and `ascentOf`; `Pen` (`Pen.h`) on Kalibre's types alone, its
   JUCE half gone (`pathOf` and `strokeOf` stay in `DrawJuce.h` for the

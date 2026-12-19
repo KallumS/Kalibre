@@ -135,8 +135,9 @@ Colour fade (Colour, float depth);
 // hue, light or dark enough to read on the theme's ground; their yellow, Kalibre's
 // first accent, is the theme's accent. In Midnight Yellow, very nearly as they were.
 Colour deviceColour (Colour);
-// The same for each pixel of a picture a device drew (JUCE's premultiplied ARGB).
-void deviceColours (juce::Image&);
+// One opaque colour (0xffRRGGBB) as deviceColours turns it (its cache, this thread's;
+// JuceLook's deviceColours for a JUCE picture asks it).
+uint32_t deviceColourOpaque (uint32_t argb);
 // The same for a picture of Kalibre's own (0199 layer 7, piece 6, step 9): the same colours, pixel for pixel.
 void deviceColours (kf::draw::Image&);
 
@@ -182,12 +183,13 @@ inline int px (int points) { return kf::roundToInt ((float) points * scale()); }
 // The theme's font, at the Text Size: Kalibre's own (0199 layer 7, piece 6, step 11; JUCE's
 // FontOptions().withPointHeight before), what it's measured and drawn in.
 kf::draw::Font font (float points = bodyPoints, bool bold = false);
+// Called when the palette changes (JuceLook's: what JUCE draws, drawn again).
+void setPaletteWatcher (void (*)());
 // JUCE's tick (LookAndFeel_V4::getTickShape), a menu item's when it's chosen.
 kf::draw::Shape tickShape (float height);
 inline kf::draw::Font drawFont (float points = bodyPoints, bool bold = false) { return font (points, bold); }
 
 // A control reached with Tab is ringed in focusRing, inside its bounds.
-void drawFocusRing (juce::Graphics&, juce::Rectangle<float>, float radius = cornerRadius);
 void drawFocusRing (Pen&, kf::draw::Rect, float radius = cornerRadius);   // the same, in Kalibre's own view
 
 // Tooltips broken into lines of about 64 characters.
@@ -195,7 +197,19 @@ kf::String wrapTip (const kf::String&);
 
 // JUCE's look for what JUCE still draws, and Kalibre's own controls' (kf::ui::Look,
 // 0197 layer 4): made, it's the look of Kalibre's own controls until it goes.
-class LookAndFeel : public juce::LookAndFeel_V4, public kf::ui::Look
+// A tip's lines as JUCE's TextLayout laid them out: each line's words and where they
+// go (from the top left), and the size of the whole.
+struct TipLayout
+{
+    struct Line { kf::String words; kf::draw::Rect area; };
+    std::vector<Line> lines;
+    float width = 0, height = 0;
+};
+TipLayout layOutTip (const kf::String&);
+
+// The theme's look for Kalibre's own controls, menus, tips and questions (kf::ui::Look).
+// What JUCE still draws is given it by JuceLook (JuceLook.h).
+class LookAndFeel : public kf::ui::Look
 {
 public:
     LookAndFeel();
@@ -243,45 +257,6 @@ public:
     void drawMenuItem (kf::draw::Canvas&, kf::draw::Rect, const kf::ui::Menu::Item&, bool highlighted, bool hasSubMenu) override;
     void drawMenuHeader (kf::draw::Canvas&, kf::draw::Rect, const kf::String&) override;
     void drawMenuScrollArrow (kf::draw::Canvas&, kf::draw::Rect, bool up) override;
-    void useThemeColours();   // the theme's colours for everything JUCE draws (0132)
-
-    juce::Font getTextButtonFont (juce::TextButton&, int) override;
-    int getTextButtonWidthToFitText (juce::TextButton&, int buttonHeight) override;
-    void drawButtonBackground (juce::Graphics&, juce::Button&, const juce::Colour&, bool highlighted, bool down) override;
-    void drawButtonText (juce::Graphics&, juce::TextButton&, bool highlighted, bool down) override;
-    void drawToggleButton (juce::Graphics&, juce::ToggleButton&, bool highlighted, bool down) override;
-    void drawTickBox (juce::Graphics&, juce::Component&, float x, float y, float w, float h, bool ticked, bool enabled,
-                      bool highlighted, bool down) override;
-
-    juce::Font getPopupMenuFont() override;
-    void drawPopupMenuBackgroundWithOptions (juce::Graphics&, int w, int h, const juce::PopupMenu::Options&) override;
-    juce::Font getMenuBarFont (juce::MenuBarComponent&, int, const juce::String&) override;
-    void drawMenuBarBackground (juce::Graphics&, int w, int h, bool, juce::MenuBarComponent&) override;
-    void drawMenuBarItem (juce::Graphics&, int w, int h, int, const juce::String&, bool over, bool open, bool,
-                          juce::MenuBarComponent&) override;
-
-    juce::Rectangle<int> getTooltipBounds (const juce::String&, juce::Point<int>, juce::Rectangle<int>) override;
-    void drawTooltip (juce::Graphics&, const juce::String&, int w, int h) override;
-
-    void drawScrollbar (juce::Graphics&, juce::ScrollBar&, int x, int y, int w, int h, bool vertical,
-                        int thumbStart, int thumbSize, bool over, bool down) override;
-    void drawCornerResizer (juce::Graphics&, int w, int h, bool over, bool dragging) override;
-    void drawStretchableLayoutResizerBar (juce::Graphics&, int w, int h, bool vertical, bool over, bool dragging) override;
-
-    void drawComboBox (juce::Graphics&, int w, int h, bool down, int, int, int, int, juce::ComboBox&) override;
-    juce::Font getComboBoxFont (juce::ComboBox&) override;
-    void positionComboBoxText (juce::ComboBox&, juce::Label&) override;
-
-    void drawLinearSlider (juce::Graphics&, int x, int y, int w, int h, float pos, float minPos, float maxPos,
-                           juce::Slider::SliderStyle, juce::Slider&) override;
-    void drawRotarySlider (juce::Graphics&, int x, int y, int w, int h, float pos, float start, float end,
-                           juce::Slider&) override;
-    juce::Label* createSliderTextBox (juce::Slider&) override;
-
-    void fillTextEditorBackground (juce::Graphics&, int w, int h, juce::TextEditor&) override;
-    void drawTextEditorOutline (juce::Graphics&, int w, int h, juce::TextEditor&) override;
-
-    juce::Font getLabelFont (juce::Label&) override;
 };
 
 //==============================================================================

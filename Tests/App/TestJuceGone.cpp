@@ -51,12 +51,13 @@ TEST ("stage 6 (0199, layer 7): Kalibre's own sound and MIDI ports are the only 
 
 #include "UiJuce.h"
 #include "Theme.h"
+#include "JuceLook.h"
 
 TEST ("stage 6 (0199, layer 2): a menu Kalibre opens is Kalibre's own, the Mac's own there and drawn by Kalibre on Windows and Linux (layer 5) (in the tests held open, not put on the screen, as JUCE's waits); KALIBRE_JUCE_MENUS=on and KALIBRE_OWN_MENUS=off no longer bring JUCE's back (layer 7)")
 {
     using namespace juce;
     Switch own ("KALIBRE_OWN_MENUS", nullptr), theirs ("KALIBRE_JUCE_MENUS", nullptr);
-    kal::theme::LookAndFeel look;
+    kal::theme::JuceLook look;
     LookAndFeel::setDefaultLookAndFeel (&look);
     {
         kf::ui::Menu m;
@@ -119,7 +120,7 @@ TEST ("stage 6 (0199, layer 5): a question over Kalibre's own main window is ask
 {
     using namespace juce;
     using namespace kal;
-    theme::LookAndFeel look;
+    theme::JuceLook look;
     LookAndFeel::setDefaultLookAndFeel (&look);
     {
         PluginManager plugins;
@@ -200,7 +201,7 @@ TEST ("stage 6 (0199, layer 5): on the Mac an Open or Save panel is the Mac's ow
     CHECK (uikf::macPanelEnables (audio, kal::own (dir)));
 
     // Opened: held in the tests; Kalibre's own windows wait meanwhile; answered with what was chosen.
-    theme::LookAndFeel look;
+    theme::JuceLook look;
     LookAndFeel::setDefaultLookAndFeel (&look);
     {
         kf::ui::View root;
@@ -249,7 +250,7 @@ TEST ("stage 6 (0199, layer 2): a combo box's list in a window of Kalibre's own 
 {
     using namespace juce;
     using namespace kal;
-    theme::LookAndFeel look;
+    theme::JuceLook look;
     LookAndFeel::setDefaultLookAndFeel (&look);
     {
         kf::ui::View root;
@@ -3119,7 +3120,7 @@ TEST ("stage 6 (0199, layer 7): every window is Kalibre's own, on every system; 
     // away: the main window, a settings window and the toolbox are Kalibre's own whatever
     // the switch says.
     Switch juce ("KALIBRE_JUCE_WINDOWS", "on");
-    kal::theme::LookAndFeel look;
+    kal::theme::JuceLook look;
     juce::LookAndFeel::setDefaultLookAndFeel (&look);
     {
         kal::SettingsWindow w ("Window", std::make_unique<kf::ui::View>(), 300, 200);
@@ -3166,7 +3167,7 @@ TEST ("stage 6 (0199, layer 7): an Open or Save panel is never JUCE's: KALIBRE_J
     // Kalibre's drawn one, which Linux shows with neither kdialog nor zenity (as JUCE drew
     // its own then): shown here on any system, in a window of its own that holds the others back.
     {
-        theme::LookAndFeel look;
+        theme::JuceLook look;
         LookAndFeel::setDefaultLookAndFeel (&look);
         auto* lookBefore = kf::ui::look();
         kf::ui::setLook (&look);

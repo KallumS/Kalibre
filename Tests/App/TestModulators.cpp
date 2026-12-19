@@ -9,6 +9,7 @@
 #include "PluginManager.h"
 #include "PluginMenu.h"
 #include "Theme.h"
+#include "JuceLook.h"
 #include "BuiltinInstruments.h"
 #include "Modulation.h"
 
@@ -132,7 +133,7 @@ TEST ("modulators: printed over the chosen clip into a lane, switched off, the c
 
 TEST ("modulators: a follower isn't printed; the rack shows each modulator's kind, targets by plug-in, and Print")
 {
-    theme::LookAndFeel look;
+    theme::JuceLook look;
     LookAndFeel::setDefaultLookAndFeel (&look);
     {
         PluginManager plugins;
@@ -197,7 +198,7 @@ Component* findTitled (Component& in, const String& title)
 
 TEST ("modulators: a Drawn Wavetable's shape is drawn with the mouse, each drag one undo step; Shift draws a straight line (0149)")
 {
-    theme::LookAndFeel look;
+    theme::JuceLook look;
     LookAndFeel::setDefaultLookAndFeel (&look);
     {
         PluginManager plugins;

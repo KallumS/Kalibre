@@ -9,6 +9,7 @@
 #include "OwnTypes.h"
 #include "UiJuce.h"
 #include "Theme.h"
+#include "JuceLook.h"
 #include "FileBrowser.h"
 #include "Window.h"
 #include "DrawJuce.h"
@@ -565,7 +566,7 @@ int rowNamed (const std::vector<kf::ui::FileBrowser::Entry>& rows, const char* n
 
 TEST ("stage 6 (0199, layer 7): Kalibre's drawn Open and Save panel (Linux with neither kdialog nor zenity) is JUCE's FileBrowserComponent: the folder's rows (sorted, hidden ones and unsuitable files left out, sizes and dates), the path box's places, a click, Return into a folder, up, a path typed in the name box or the path box, Ctrl+H, saving, folders, several, each part's place")
 {
-    kal::theme::LookAndFeel look;
+    kal::theme::JuceLook look;
     LookAndFeel::setDefaultLookAndFeel (&look);
     auto* lookBefore = kf::ui::look();
     kf::ui::setLook (&look);
@@ -682,7 +683,7 @@ TEST ("stage 6 (0199, layer 7): Kalibre's drawn Open and Save panel (Linux with 
 
 TEST ("stage 6 (0199, layer 7): the box around Kalibre's drawn Open and Save panel is JUCE's FileChooserDialogBox: its buttons' words, places and keys, Open or Save greyed until there's a file to choose, New Folder when saving, a double-click choosing, asked before writing over a file")
 {
-    kal::theme::LookAndFeel look;
+    kal::theme::JuceLook look;
     LookAndFeel::setDefaultLookAndFeel (&look);
     auto* lookBefore = kf::ui::look();
     kf::ui::setLook (&look);
@@ -768,7 +769,7 @@ TEST ("stage 6 (0199, layer 7): the box around Kalibre's drawn Open and Save pan
 
 TEST ("stage 6 (0199, layer 7): a combo box typed into (the drawn panel's path box) is JUCE's setEditableText: its words where JUCE's label is, typed words set and told once a moment later, no item chosen then, an item's words choosing it")
 {
-    kal::theme::LookAndFeel look;
+    kal::theme::JuceLook look;
     LookAndFeel::setDefaultLookAndFeel (&look);
     auto* lookBefore = kf::ui::look();
     kf::ui::setLook (&look);

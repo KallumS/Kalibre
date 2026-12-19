@@ -29,6 +29,7 @@
 #include "Controller.h"
 #include "MainComponent.h"
 #include "Theme.h"
+#include "JuceLook.h"
 #include "ProjectFile.h"
 #include "Edit.h"
 #include "PluginManager.h"
@@ -855,7 +856,7 @@ int main (int argc, char** argv)
 
     ScopedJuceInitialiser_GUI gui;
     kal::useJuceMessageLoop();   // kf's messages and timers (0194, layer 4)
-    theme::LookAndFeel look;
+    theme::JuceLook look;
     LookAndFeel::setDefaultLookAndFeel (&look);
     const kf::File out = argc > 1 ? kf::File::getCurrentWorkingDirectory().getChildFile (argv[1]) : kf::File::getCurrentWorkingDirectory();
     out.createDirectory();

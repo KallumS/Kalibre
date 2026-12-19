@@ -164,7 +164,14 @@ of Kalibre's own; a plug-in apart's helper's window Kalibre's own,
 Kalibre's windows), step 6 (Windows' film on Media Foundation, first tried
 by CI) and step 7 (`kf::draw::Image`, PNG on Kalibre's own zlib, the
 plug-in pictures and the Lua font atlas on it; the rest of the pictures
-move with JUCE's drawing in steps 8 and 9);
+move with JUCE's drawing in steps 8 and 9); on 19 December step 8 (every
+word measured by each system's own, `kf::draw::systemMeasurer`, held to
+JUCE's shaper), step 9 (Lua's and JSFX's drawing Kalibre's own), step 10
+(drag and drop), and step 11 begun: Kalibre's own screens
+(`kf::ui::screens`), curves (`kf::draw::Shape`, JUCE's `Path` ported),
+`Pen` on Kalibre's types alone, and the theme's look Kalibre's own (its
+JUCE half `theme::JuceLook`), with tabs measured as JUCE did
+(`kf::draw::asShaped`); each proved against JUCE's;
 the session record's "Left, in order" says what's next.
 Build 890's Mac menu bar held only the Kalibre menu (fixed, ee5b3ca; a
 fixed app of 890's code is in `../Kalibre-890-menus`, removed once the
@@ -174,7 +181,8 @@ This chat is backed up in
 `-part-3.md`, then layer 7's in `docs/sessions/2026-12-16-layer-7-chat-history.md`
 and `-part-2.md` (to 18 December, piece 5c's end), then piece 6's in
 `docs/sessions/2026-12-18-piece-6-chat-history.md` (to step 5c) and
-`-part-2.md` (step 5d, step 6's Windows film, step 7's pictures).
+`-part-2.md` (step 5d, step 6's Windows film, step 7's pictures), then
+`docs/sessions/2026-12-19-step-8-chat-history.md` (steps 8 to 11).
 The next session starts from [`docs/sessions/2026-12-18-step-7-prompt.md`](docs/sessions/2026-12-18-step-7-prompt.md).
 
 ## Working in it

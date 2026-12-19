@@ -34,7 +34,7 @@ const std::vector<kf::String>& wordsToTry()
         "Kalibre", "file:", "Hamburgefonstiv", "AVAVA To Ty WA", "0123456789", "Wy., ;:!?",
         "Instant Virtual Instrument", "Audio buffer size:", "fi fl ffi", "  two spaces  ",
         "caf\xc3\xa9 \xe2\x99\xab", "Grid|Tap", "128 samples (2.9 ms)", "-12.0 dB", "C#4 Db4",
-        "A long name for a track in the arrangement",
+        "A long name for a track in the arrangement", "Tab\tin it",
     };
     return words;
 }
@@ -138,12 +138,13 @@ TEST ("stage 6 (0199, layer 7, piece 6, step 8): a line's width by Kalibre's own
 
 #include "ToolPicker.h"
 #include "Theme.h"
+#include "JuceLook.h"
 
 using namespace kal;
 
 TEST ("stage 6 (0199, layer 7, piece 6, step 8): the toolbox's pointers are drawn by the system's own canvas, as JUCE's canvas draws them but for their edges' smoothing; the same size, sharpness and points")
 {
-    theme::LookAndFeel look;
+    theme::JuceLook look;
     int pictures = 0;
     for (const auto& i : tools::all())
     {

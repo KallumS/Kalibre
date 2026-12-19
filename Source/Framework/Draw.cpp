@@ -256,6 +256,13 @@ Font ofHeight (float height, Font f)
     return f;
 }
 
+String asShaped (const String& t)
+{
+    if (! t.containsAnyOf ("\t\r\n")) return t;
+    const auto nbsp = String::fromUTF8 ("\xc2\xa0"), joiner = String::fromUTF8 ("\xe2\x81\xa0");
+    return t.replace ("\r\n", joiner + "\n").replace ("\t", nbsp).replace ("\r", nbsp).replace ("\n", nbsp);
+}
+
 float heightOf (Font f) { return measurer().layOut ({}, f).height(); }
 float ascentOf (Font f) { return measurer().layOut ({}, f).ascent; }
 

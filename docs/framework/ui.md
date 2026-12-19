@@ -360,6 +360,15 @@ Layer 2 gives the views their own kind (`kf::ui`):
 - `kf::ui::Look`: how controls look and measure, the app's: `theme::LookAndFeel`
   is one, made the look of Kalibre's controls when it's made, so a button
   is drawn as JUCE's `TextButton` was in Kalibre's theme, pixel for pixel.
+  Since 0199 layer 7, piece 6, step 11 it asks JUCE for nothing: a menu's
+  sizes are LookAndFeel_V4's sums, a question's fonts V4's (18 bold, 16,
+  14 high, by `ofHeight`), a tip is laid out as JUCE's `TextLayout` laid it
+  out (`theme::layOutTip`), and the colours JUCE's colour ids gave it are
+  the theme's own. What JUCE still draws (the tests' and tools' JUCE
+  controls, and the app's JUCE application class until piece 7) has
+  `theme::JuceLook` (`JuceLook.h`): Kalibre's look and JUCE's
+  LookAndFeel_V4 in the theme, which also wires Kalibre's views to JUCE's
+  clipboard, keys held, modal gate and menus while JUCE carries them.
 - A view's own look (`View::setLook`, JUCE's `Component::setLookAndFeel`):
   it and what it holds are drawn with it in place of the app's; a control
   asks `kf::ui::lookFor`, which finds the nearest view up from it that has
@@ -730,6 +739,9 @@ they moved.
 
 | Feature | Checked by | JUCE's way | Kalibre's own |
 | --- | --- | --- | --- |
+| The theme's look: a menu's item and header sizes, its border and gap | app test "stage 6 (0199, layer 7, piece 6, step 11): the theme's own look gives a menu's sizes as JUCE's LookAndFeel_V4 gave them…" (both measurers) | `getIdealPopupMenuItemSizeWithOptions` and the rest | the same, but for a fallback font's letters in words shrunk to fit a small item (a combo box's list under 20 pixels): JUCE shrinks every font to one height, Kalibre's fonts are in points, so the fallback's is the main font's points (a difference kept) |
+| A tip laid out: its lines, their places, its window's size | app test "…the theme's own look lays a tip out as JUCE's TextLayout laid it out…" (14 tips, blank and spaced lines too) | `createLayoutWithBalancedLineLengths`, `getTooltipBounds` | the same |
+| A question's fonts and colours; the tree's, the text box's and a slider's box's colours | app test "…the theme's own look gives a question's fonts and colours…" (every palette) | `getAlertWindow*Font`, `findColour` | the same |
 | The screens: each one's areas, pixels, scale, dots per inch, the main one, its notch; a screen for 4,000 points and rectangles; the pointer; in front | app test "stage 6 (0199, layer 7, piece 6, step 11): Kalibre's own screens are JUCE's Displays…" | passes | passes on the Mac (one screen, 0 apart); Windows and Linux by CI |
 | Screens side by side at different densities laid out in points, found for a point, a rectangle and a pixel | app test "…screens side by side at different densities are laid out in points as JUCE's Displays lay them out…" (seven layouts, JUCE's own `updateToLogical` reached in the test) | passes | passes: 0 differences (broken on purpose: 4,661) |
 | Every key, written and read as JUCE's, matching as JUCE's | app test "ui (0197, layer 2): every key is written and read as JUCE's KeyPress writes and reads it" | passes | passes: 2,324 keys (every named key, letter, digit and sign, with seven sets of modifiers), none different |
@@ -865,6 +877,10 @@ typed 0.078 ms, JUCE's 0.102 ms. With the question window Kalibre's own
 (`uikf::toJuce` of a question) and the theme's colours for it.
 
 ## History
+
+- 19 December 2026 (0199 layer 7, piece 6, step 11): the theme's look
+  (`theme::LookAndFeel`) JUCE-free: its menu sizes, question fonts, tips
+  and colours its own; the JUCE half moved to `theme::JuceLook`.
 
 - 19 December 2026 (0199 layer 7, piece 6, step 11): `kf::ui::screens`,
   `pointerNow`, `buttonsHeldNow`, `inFront` (Screens.h, ScreensMac.mm),

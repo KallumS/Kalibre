@@ -1,4 +1,5 @@
 #include "Check.h"
+#include "JuceLook.h"
 #include "BuiltFor.h"   // KF_MAC, KF_WINDOWS, KF_LINUX (0199 layer 7)
 #include "UiJuce.h"
 
@@ -140,7 +141,7 @@ TEST ("themes: the family's devices (their JSFX and Lua tools) follow the theme:
 
 TEST ("themes: View > Themes sets every colour and the window's look, and draws it again; kept for next time (0132)")
 {
-    theme::LookAndFeel look;
+    theme::JuceLook look;
     LookAndFeel::setDefaultLookAndFeel (&look);
     {
         PluginManager plugins;
@@ -179,7 +180,7 @@ TEST ("themes: View > Themes sets every colour and the window's look, and draws 
 
 TEST ("window: lays out at its smallest and at 200% text without anything off the edge")
 {
-    theme::LookAndFeel look;
+    theme::JuceLook look;
     LookAndFeel::setDefaultLookAndFeel (&look);
     {
         PluginManager plugins;
@@ -237,7 +238,7 @@ TEST ("window: the menus are all there")
 
 TEST ("window: a key can be given to another command, the menus say so, and a workspace brings a layout back")
 {
-    theme::LookAndFeel look;
+    theme::JuceLook look;
     LookAndFeel::setDefaultLookAndFeel (&look);
     {
         PluginManager plugins;
@@ -290,7 +291,7 @@ void dragBy (Component& comp, Point<int> from, int dx)
 
 TEST ("browser: dragged narrower than its smallest it shuts, leaving a bar at the left; dragging the bar, or a click, opens it again (0094)")
 {
-    theme::LookAndFeel look;
+    theme::JuceLook look;
     LookAndFeel::setDefaultLookAndFeel (&look);
     {
         PluginManager plugins;
@@ -344,7 +345,7 @@ void dragUpBy (Component& comp, Point<int> from, int dy)
 
 TEST ("lower zone: dragged lower than its smallest it shuts, leaving a bar at the bottom; dragging the bar, a click, or asking for a tab opens it")
 {
-    theme::LookAndFeel look;
+    theme::JuceLook look;
     LookAndFeel::setDefaultLookAndFeel (&look);
     {
         PluginManager plugins;
@@ -391,7 +392,7 @@ TEST ("lower zone: dragged lower than its smallest it shuts, leaving a bar at th
 
 TEST ("lower zone and browser: a double-click on their dots opens them at their first size, shut or not (0095)")
 {
-    theme::LookAndFeel look;
+    theme::JuceLook look;
     LookAndFeel::setDefaultLookAndFeel (&look);
     {
         PluginManager plugins;
@@ -424,7 +425,7 @@ TEST ("lower zone and browser: a double-click on their dots opens them at their 
 
 TEST ("transport: Go to End goes to where the last clip ends; Stop stops and goes back to the start; Go to Start, Go to End, Stop, Play, Record in that order (0107)")
 {
-    theme::LookAndFeel look;
+    theme::JuceLook look;
     LookAndFeel::setDefaultLookAndFeel (&look);
     {
         PluginManager plugins;
@@ -470,7 +471,7 @@ TEST ("transport: Go to End goes to where the last clip ends; Stop stops and goe
 
 TEST ("transport: Go to Start, Play, Record, Loop, Punch, Click and Count-in sit in the middle along the bottom, under the lower zone (0095)")
 {
-    theme::LookAndFeel look;
+    theme::JuceLook look;
     LookAndFeel::setDefaultLookAndFeel (&look);
     {
         PluginManager plugins;
@@ -514,7 +515,7 @@ TEST ("transport: Go to Start, Play, Record, Loop, Punch, Click and Count-in sit
 
 TEST ("export: Export the Mix asks first, with Record the Tail and Export the Second Pass, as last chosen (0097)")
 {
-    theme::LookAndFeel look;
+    theme::JuceLook look;
     LookAndFeel::setDefaultLookAndFeel (&look);
     {
         PluginManager plugins;
@@ -543,7 +544,7 @@ TEST ("export: Export the Mix asks first, with Record the Tail and Export the Se
 
 TEST ("export: File > Export... is one item; its window holds every export, each opening as before (0181)")
 {
-    theme::LookAndFeel look;
+    theme::JuceLook look;
     LookAndFeel::setDefaultLookAndFeel (&look);
     {
         PluginManager plugins;
@@ -621,7 +622,7 @@ TEST ("export: File > Export... is one item; its window holds every export, each
 
 TEST ("import: File > Import... is one item; its window holds every import, DAWproject Tracks' Turned Off tick beside it, kept (0189)")
 {
-    theme::LookAndFeel look;
+    theme::JuceLook look;
     LookAndFeel::setDefaultLookAndFeel (&look);
     {
         PluginManager plugins;
@@ -685,7 +686,7 @@ TEST ("import: File > Import... is one item; its window holds every import, DAWp
 
 TEST ("lower zone: the clip launcher is gone; a workspace saved showing it opens on Devices (0098)")
 {
-    theme::LookAndFeel look;
+    theme::JuceLook look;
     LookAndFeel::setDefaultLookAndFeel (&look);
     {
         PluginManager plugins;
@@ -741,7 +742,7 @@ TEST ("window: a shortcut works with nothing focused, as after a dialog closes (
 
 TEST ("window: the keys are under Help and the studio in the File menu, each a window of its own, not tabs of the browser (the musician's choice)")
 {
-    theme::LookAndFeel look;
+    theme::JuceLook look;
     LookAndFeel::setDefaultLookAndFeel (&look);
     {
         PluginManager plugins;
@@ -819,7 +820,7 @@ TEST ("questions: shown near the top, under the top bar, across the middle (the 
 
 TEST ("browser: plug-ins under MIDI Effects, Instruments and Audio Effects; right-click Add to a New Track is one undo step (0125)")
 {
-    theme::LookAndFeel look;
+    theme::JuceLook look;
     LookAndFeel::setDefaultLookAndFeel (&look);
     {
         PluginManager plugins;
@@ -925,7 +926,7 @@ TEST ("browser: a preset's Load on a New Track puts its plug-in on a new track w
 
 TEST ("window: Space plays even when a button holds the keyboard focus, as one does after clicking in a plug-in's own view on the Mac; only a button reached with Tab takes it (the musician's report: Space switched to Devices)")
 {
-    theme::LookAndFeel look;
+    theme::JuceLook look;
     LookAndFeel::setDefaultLookAndFeel (&look);
     {
         PluginManager plugins;
@@ -974,7 +975,7 @@ TEST ("window: Space plays even when a button holds the keyboard focus, as one d
 
 TEST ("window: View > Text Size offers 50%, 75%, 90%, 100%, 110%, 125%, 150% and 200%; each is used, laid out with nothing off the edge; Bigger and Smaller step through them (the musician's ask)")
 {
-    theme::LookAndFeel look;
+    theme::JuceLook look;
     LookAndFeel::setDefaultLookAndFeel (&look);
     {
         PluginManager plugins;
@@ -1081,7 +1082,7 @@ TEST ("stage 6 (0199, layer 7): About Kalibre says Kalibre's licence, and its Li
 
 TEST ("window (0197, layer 2): the main window's frame is Kalibre's own view, and everything in it; the menu bar on Windows and Linux too (0199 layer 7, piece 6, step 2)")
 {
-    theme::LookAndFeel look;
+    theme::JuceLook look;
     LookAndFeel::setDefaultLookAndFeel (&look);
     {
         PluginManager plugins;
@@ -1137,7 +1138,7 @@ TEST ("window (0197, layer 2): the main window's frame is Kalibre's own view, an
 
 TEST ("window (0197, layer 7): the main window is Kalibre's own: its view straight in it, the song's name its title, a key with nothing focused Kalibre's, a question asked over it under the top bar while it waits")
 {
-    theme::LookAndFeel look;
+    theme::JuceLook look;
     LookAndFeel::setDefaultLookAndFeel (&look);
     {
         PluginManager plugins;
@@ -1208,7 +1209,7 @@ TEST ("window (0197, layer 7): the main window is Kalibre's own: its view straig
 
 TEST ("window (0197, layer 7): in Kalibre's own main window a plug-in dragged with the mouse from the browser's list onto the rack is added to the track (Kalibre's own drag, no JUCE)")
 {
-    theme::LookAndFeel look;
+    theme::JuceLook look;
     LookAndFeel::setDefaultLookAndFeel (&look);
     {
         PluginManager plugins;
@@ -1266,7 +1267,7 @@ TEST ("window (0197, layer 7): in Kalibre's own main window a plug-in dragged wi
 
 TEST ("stage 6 (0199, layer 7, piece 6, step 10): in Kalibre's own main window the Drum Machine's Drag to Timeline, dragged onto the arrangement, carries its pattern there as a clip (Kalibre's own drag, not JUCE's)")
 {
-    theme::LookAndFeel look;
+    theme::JuceLook look;
     LookAndFeel::setDefaultLookAndFeel (&look);
     {
         PluginManager plugins;
@@ -1318,7 +1319,7 @@ TEST ("stage 6 (0199, layer 7, piece 6, step 10): in Kalibre's own main window t
 
 TEST ("window (UAT 16 December): in Kalibre's own main window the browser's Audio tab shows the device chooser under the tabs, where the browser puts it, not over them (the musician's report: its rows drawn over the browser's buttons)")
 {
-    theme::LookAndFeel look;
+    theme::JuceLook look;
     LookAndFeel::setDefaultLookAndFeel (&look);
     {
         PluginManager plugins;

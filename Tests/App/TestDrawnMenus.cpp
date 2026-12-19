@@ -16,6 +16,7 @@
 #include "UiJuce.h"
 #include "JuceMenus.h"
 #include "Theme.h"
+#include "JuceLook.h"
 #include "DrawnMenu.h"
 #include "MenuBar.h"
 #include "DrawJuce.h"
@@ -405,7 +406,7 @@ void waitForAnswer (Told& t, size_t count)
 //==============================================================================
 TEST ("stage 6 (0199, layer 5): Windows' and Linux's menus are Kalibre's own, drawn by it (JUCE's way back, KALIBRE_JUCE_MENUS=on, gone in layer 7); the Mac keeps its own (drawn ones there only with KALIBRE_DRAWN_MENUS=on), and the test program holds Kalibre's open as it does the Mac's")
 {
-    kal::theme::LookAndFeel look;
+    kal::theme::JuceLook look;
     LookAndFeel::setDefaultLookAndFeel (&look);
     {
         Switch theirs ("KALIBRE_JUCE_MENUS", nullptr), own ("KALIBRE_OWN_MENUS", nullptr), drawn ("KALIBRE_DRAWN_MENUS", nullptr);
@@ -442,7 +443,7 @@ TEST ("stage 6 (0199, layer 5): Windows' and Linux's menus are Kalibre's own, dr
 //==============================================================================
 TEST ("stage 6 (0199, layer 5): Kalibre's drawn menu is laid out as JUCE's PopupMenu: its window's size and place below or above an area, at a point, beside the screen's edges, every item's place (headings, separators, keys' words), columns, and a menu taller than the screen")
 {
-    kal::theme::LookAndFeel look;
+    kal::theme::JuceLook look;
     LookAndFeel::setDefaultLookAndFeel (&look);
     if (! drawnAvailable()) { std::printf ("  (no window of Kalibre's own here: skipped)\n"); LookAndFeel::setDefaultLookAndFeel (nullptr); return; }
     {
@@ -502,7 +503,7 @@ TEST ("stage 6 (0199, layer 5): Kalibre's drawn menu is laid out as JUCE's Popup
 //==============================================================================
 TEST ("stage 6 (0199, layer 5): a list's menu (a combo box's) drawn by Kalibre is JUCE's: as wide as its box, one column, items its box's height, the chosen item over the box and lit, scrolled to it in a long list, kept on the screen")
 {
-    kal::theme::LookAndFeel look;
+    kal::theme::JuceLook look;
     LookAndFeel::setDefaultLookAndFeel (&look);
     if (! drawnAvailable()) { LookAndFeel::setDefaultLookAndFeel (nullptr); return; }
     {
@@ -544,7 +545,7 @@ TEST ("stage 6 (0199, layer 5): a list's menu (a combo box's) drawn by Kalibre i
 //==============================================================================
 TEST ("stage 6 (0199, layer 5): the keys in Kalibre's drawn menu are JUCE's: Up and Down past what can't be chosen and round, Right into a submenu and Left out, Return and Space choose, Escape closes; the answer, then the item's action, once it's gone")
 {
-    kal::theme::LookAndFeel look;
+    kal::theme::JuceLook look;
     LookAndFeel::setDefaultLookAndFeel (&look);
     if (! drawnAvailable()) { LookAndFeel::setDefaultLookAndFeel (nullptr); return; }
     {
@@ -590,7 +591,7 @@ TEST ("stage 6 (0199, layer 5): the keys in Kalibre's drawn menu are JUCE's: Up 
 //==============================================================================
 TEST ("stage 6 (0199, layer 5): the pointer in Kalibre's drawn menu is JUCE's: the item under it lit (a greyed one not), a submenu opened after a moment on its item and kept while the pointer heads for it, a click choosing (not a greyed item, a heading or a separator), the wheel scrolling a long menu")
 {
-    kal::theme::LookAndFeel look;
+    kal::theme::JuceLook look;
     LookAndFeel::setDefaultLookAndFeel (&look);
     if (! drawnAvailable()) { LookAndFeel::setDefaultLookAndFeel (nullptr); return; }
     {
@@ -690,7 +691,7 @@ TEST ("stage 6 (0199, layer 5): the pointer in Kalibre's drawn menu is JUCE's: t
 //==============================================================================
 TEST ("stage 6 (0199, layer 5): Kalibre's drawn menu goes as JUCE's: a press off it or Escape closes it and answers 0, and a press on what opens it, dragged to an item and let go, chooses it (let go at once, it stays open)")
 {
-    kal::theme::LookAndFeel look;
+    kal::theme::JuceLook look;
     LookAndFeel::setDefaultLookAndFeel (&look);
     if (! drawnAvailable()) { LookAndFeel::setDefaultLookAndFeel (nullptr); return; }
     {
@@ -820,7 +821,7 @@ TEST ("stage 6 (0199, layer 5): Kalibre's drawn menu goes as JUCE's: a press off
 //==============================================================================
 TEST ("stage 6 (0199, layer 5): Kalibre's drawn menu is drawn as JUCE's with Kalibre's look: its background and edge, the lit item, a tick, greyed words fainter, the heading, a separator, a submenu's arrow, each item within a few pixels of JUCE's")
 {
-    kal::theme::LookAndFeel look;
+    kal::theme::JuceLook look;
     LookAndFeel::setDefaultLookAndFeel (&look);
     if (! drawnAvailable()) { LookAndFeel::setDefaultLookAndFeel (nullptr); return; }
     {
@@ -891,7 +892,7 @@ TEST ("stage 6 (0199, layer 5): Kalibre's drawn menu is drawn as JUCE's with Kal
 //==============================================================================
 TEST ("stage 6 (0199, layer 5): with the pointer over Kalibre's drawn menu and Kalibre in front (as on a person's screen), it keeps JUCE's rules: into a submenu and a click there chooses its item; let go off it after a press on it, it closes; Kalibre no longer in front, it closes")
 {
-    kal::theme::LookAndFeel look;
+    kal::theme::JuceLook look;
     LookAndFeel::setDefaultLookAndFeel (&look);
     if (! drawnAvailable()) { LookAndFeel::setDefaultLookAndFeel (nullptr); return; }
     {
@@ -987,7 +988,7 @@ struct ScreenAt : kf::ui::WindowSystem
 
 TEST ("stage 6 (0199, layer 7): Kalibre's own menu bar (Windows and Linux) is JUCE's MenuBarComponent: each name's place, drawn alike with Kalibre's look, a name's menu opened under it at least as wide, Left and Right going round, the pointer over another name opening that one, a press on the bar where there's no name closing it")
 {
-    kal::theme::LookAndFeel look;
+    kal::theme::JuceLook look;
     LookAndFeel::setDefaultLookAndFeel (&look);
     auto* lookBefore = kf::ui::look();
     kf::ui::setLook (&look);

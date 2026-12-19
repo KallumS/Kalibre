@@ -459,6 +459,11 @@ Measurer& systemMeasurer();
 // typeface's own ascent and descent, as JUCE's getHeightToPointsFactor does (0199 layer
 // 7, piece 6, step 8: a fixed 0.85 was the Mac's font's, a pixel out on Linux's and Windows').
 Font ofHeight (float height, Font f = {});
+// A line of text as JUCE's shaper takes it (its SanitisedString): a tab, a carriage
+// return or a line feed shaped as a no-break space, the return of a return and line
+// feed as a word joiner, one character for each, so every caret stays where it was
+// (0199 layer 7, piece 6, step 11: the Mac laid a tab out to its tab stops).
+String asShaped (const String&);
 // The other way: a font's height as JUCE's Font::getHeight gives it (its ascent and
 // descent together), and its ascent (getAscent), by the app's measurer.
 float heightOf (Font);

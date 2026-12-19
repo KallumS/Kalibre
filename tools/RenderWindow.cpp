@@ -4,6 +4,7 @@
 //   KalibreRender out-folder [scale]
 
 #include "Clock.h"
+#include "JuceLook.h"
 #include "MidiFile.h"
 #include "Maths.h"
 #include "UiJuce.h"
@@ -97,7 +98,7 @@ int main (int argc, char** argv)
     kf::folders::useInstead (toJuce (scratch));
     ScopedJuceInitialiser_GUI gui;
     kal::useJuceMessageLoop();   // kf's messages and timers (0194, layer 4)
-    theme::LookAndFeel look;
+    theme::JuceLook look;
     LookAndFeel::setDefaultLookAndFeel (&look);
     const kf::File out = argc > 1 ? kf::File::getCurrentWorkingDirectory().getChildFile (argv[1]) : kf::File::getCurrentWorkingDirectory();
     const float scale = argc > 2 ? (float) atof (argv[2]) : 1.0f;

@@ -6,6 +6,7 @@
 #include "Demo.h"
 #include "MainComponent.h"
 #include "Theme.h"
+#include "JuceLook.h"
 #include "Window.h"
 
 #include <map>
@@ -73,7 +74,7 @@ void walk (AccessibilityHandler& h, ReaderView& v, int depth = 0)
 
 TEST ("ui (0197, layer 1): a screen reader finds the window's controls, and can say a name for at least as many as with JUCE's")
 {
-    theme::LookAndFeel look;
+    theme::JuceLook look;
     LookAndFeel::setDefaultLookAndFeel (&look);
     {
         PluginManager plugins;
@@ -382,7 +383,7 @@ TEST ("ui (0197, layer 3): a menu of Kalibre's own, shown by JUCE, holds what th
    #endif
 
     // Shown (the Mac's own, held in the tests, or JUCE's on top); let go of, the answer is 0, nothing done.
-    theme::LookAndFeel look;
+    theme::JuceLook look;
     LookAndFeel::setDefaultLookAndFeel (&look);
     {
         Component beside;
@@ -427,7 +428,7 @@ TEST ("ui (0197, layer 3): the Mac's own menu, chosen in, does the item's action
 
 TEST ("ui (0197, layer 3): a question of Kalibre's own is JUCE's AlertWindow built by the same calls, part for part, and answers what was typed, chosen and ticked")
 {
-    theme::LookAndFeel look;
+    theme::JuceLook look;
     LookAndFeel::setDefaultLookAndFeel (&look);
     {
         kf::ui::Question q ("Track Delay", "Milliseconds. Negative plays the track early.");
@@ -730,7 +731,7 @@ struct ButtonRig
 
 TEST ("ui (0197, layer 4): Kalibre's own button takes clicks, drags off, keys, toggles and radio groups as JUCE's did")
 {
-    theme::LookAndFeel look;
+    theme::JuceLook look;
     LookAndFeel::setDefaultLookAndFeel (&look);
     const ModifierKeys left (ModifierKeys::leftButtonModifier), none;
     const ModifierKeys right (ModifierKeys::rightButtonModifier | ModifierKeys::popupMenuClickModifier);
@@ -847,7 +848,7 @@ TEST ("ui (0197, layer 4): Kalibre's own button takes clicks, drags off, keys, t
 
 TEST ("ui (0197, layer 4): a screen reader hears Kalibre's own button as JUCE's, and it's drawn as JUCE's was")
 {
-    theme::LookAndFeel look;
+    theme::JuceLook look;
     LookAndFeel::setDefaultLookAndFeel (&look);
     for (bool toggles : { false, true })
     {
@@ -903,7 +904,7 @@ TEST ("ui (0197, layer 4): a screen reader hears Kalibre's own button as JUCE's,
 
 TEST ("ui (0197, layer 4): Kalibre's own tick box clicks, takes Return, is heard by a screen reader and is drawn as JUCE's ToggleButton was")
 {
-    theme::LookAndFeel look;
+    theme::JuceLook look;
     LookAndFeel::setDefaultLookAndFeel (&look);
     {
         Component holder;
@@ -1162,7 +1163,7 @@ struct SliderRig
 
 TEST ("ui (0197, layer 4): Kalibre's own slider is dragged, wheeled, typed into, reset and keyed as JUCE's, heard and drawn the same")
 {
-    theme::LookAndFeel look;
+    theme::JuceLook look;
     LookAndFeel::setDefaultLookAndFeel (&look);
     const ModifierKeys left (ModifierKeys::leftButtonModifier), none;
     const ModifierKeys altLeft (ModifierKeys::leftButtonModifier | ModifierKeys::altModifier);
@@ -1562,7 +1563,7 @@ struct ComboRig
 
 TEST ("ui (0197, layer 4): Kalibre's own combo box is clicked, chosen from, keyed, wheeled and set as JUCE's, heard and drawn the same")
 {
-    theme::LookAndFeel look;
+    theme::JuceLook look;
     LookAndFeel::setDefaultLookAndFeel (&look);
     struct Kind { const char* name; Rectangle<int> where; std::function<void (ComboRig&)> fill; };
     const Kind kinds[] {
@@ -1684,7 +1685,7 @@ TEST ("ui (0197, layer 4): Kalibre's own combo box is clicked, chosen from, keye
 
 TEST ("ui (0197, layer 4): Kalibre's own label draws its words as JUCE's did, squeezed, wrapped, greyed, and is heard the same")
 {
-    theme::LookAndFeel look;
+    theme::JuceLook look;
     LookAndFeel::setDefaultLookAndFeel (&look);
     struct Kind { const char* name; Rectangle<int> where; const char* words; std::function<void (Label&, theme::Label&)> set; };
     const Kind kinds[] {
@@ -1922,7 +1923,7 @@ struct ViewportRig
 
 TEST ("ui (0197, layer 4): Kalibre's own scroll view and scroll bars scroll by the wheel, the keys, dragging and clicking as JUCE's, told, heard and drawn the same")
 {
-    theme::LookAndFeel look;
+    theme::JuceLook look;
     LookAndFeel::setDefaultLookAndFeel (&look);
     struct Kind { const char* name; Rectangle<int> where; int w, h; bool vertical, horizontal; };
     const Kind kinds[] {
@@ -2212,7 +2213,7 @@ struct ListRig
 
 TEST ("ui (0197, layer 4): Kalibre's own list is chosen from by clicks, keys and a screen reader, scrolled and drawn as JUCE's, its model told the same")
 {
-    theme::LookAndFeel look;
+    theme::JuceLook look;
     LookAndFeel::setDefaultLookAndFeel (&look);
     {
         ListRig r;
@@ -2418,7 +2419,7 @@ struct TextBoxRig
 
 TEST ("ui (0197, layer 5): Kalibre's own text box is typed into, keyed, clicked, undone and typed into by the system as JUCE's TextEditor, told, heard and drawn the same")
 {
-    theme::LookAndFeel look;
+    theme::JuceLook look;
     LookAndFeel::setDefaultLookAndFeel (&look);
     const ModifierKeys left (ModifierKeys::leftButtonModifier), shiftLeft (ModifierKeys::leftButtonModifier | ModifierKeys::shiftModifier);
     using R = TextBoxRig;
@@ -2877,7 +2878,7 @@ TEST ("ui (0197, layer 6): a drag in a window of Kalibre's own is told to the vi
 // the field is ready and its words chosen; typing replaces them.
 TEST ("ui (0197, layer 6): a question's window of Kalibre's own has its field ready, its words chosen, so typing replaces them and no key reaches the shortcuts (0133)")
 {
-    theme::LookAndFeel look;
+    theme::JuceLook look;
     LookAndFeel::setDefaultLookAndFeel (&look);
     {
         StandInWindow host;   // no window shown, none takes the keys from the musician's apps
@@ -2919,7 +2920,7 @@ TEST ("ui (0197, layer 6): a question's window of Kalibre's own has its field re
 // same question: the window's size, and every part's place.
 TEST ("ui (0197, layer 6): a question's window of Kalibre's own is laid out as JUCE's AlertWindow was, part for part")
 {
-    theme::LookAndFeel look;
+    theme::JuceLook look;
     LookAndFeel::setDefaultLookAndFeel (&look);
     {
         const auto screen = Desktop::getInstance().getDisplays().getPrimaryDisplay()->userArea;
@@ -2990,7 +2991,7 @@ TEST ("ui (0197, layer 6): a question's window of Kalibre's own is laid out as J
 // The same question asked both ways, a key pressed in each: the answer each gives.
 TEST ("ui (0197, layer 6): a question's window of Kalibre's own answers Return, Escape and its buttons' keys as JUCE's AlertWindow did, and is drawn as it was")
 {
-    theme::LookAndFeel look;
+    theme::JuceLook look;
     LookAndFeel::setDefaultLookAndFeel (&look);
     {
         using Q = kf::ui::Question;
@@ -3102,7 +3103,7 @@ static std::vector<uint32_t> systemPicture (int w, int h, float s, const std::fu
 // side by side.
 TEST ("draw (0197, layer 6): the system's own drawing draws Kalibre's controls, in a window of Kalibre's own, as JUCE's drawing did")
 {
-    theme::LookAndFeel look;
+    theme::JuceLook look;
     LookAndFeel::setDefaultLookAndFeel (&look);
     {
         struct Ground : kf::ui::View
@@ -3264,7 +3265,7 @@ TEST ("ui (0197, layer 7): the settings windows are Kalibre's own: each drawn as
     Engine engine (plugins);
     Controller c (engine);
     c.project = Project();
-    theme::LookAndFeel look;
+    theme::JuceLook look;
     LookAndFeel::setDefaultLookAndFeel (&look);
     Keys keys;
     keys.add ("play", "Play or Stop", kf::ui::Key (kf::ui::Key::space), [] {});
@@ -3438,7 +3439,7 @@ TEST ("ui (0197, layer 2): what's dragged in JUCE's window, and files from the s
 
 TEST ("ui (0197, layer 7): JUCE's part in a window of Kalibre's own (a plug-in's window, until stage 6): shown where its view is, following it, hidden with it, gone with it")
 {
-    theme::LookAndFeel look;
+    theme::JuceLook look;
     LookAndFeel::setDefaultLookAndFeel (&look);
     {
         struct Painted : public juce::Component { void paint (Graphics& g) override { g.fillAll (Colours::red); } };
@@ -3488,7 +3489,7 @@ TEST ("ui (0197, layer 7): JUCE's part in a window of Kalibre's own (a plug-in's
 
 TEST ("ui (0197, layer 7): in a window of Kalibre's own a view knows its place on the screen (a menu shows beside it there), and a click on it while the toolbox is open closes the toolbox, as on JUCE's")
 {
-    theme::LookAndFeel look;
+    theme::JuceLook look;
     LookAndFeel::setDefaultLookAndFeel (&look);
     {
         struct Box : public kf::ui::View

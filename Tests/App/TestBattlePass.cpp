@@ -1,6 +1,7 @@
 // DAW Battle Pass inside Kalibre (decision 0111): the musician's script, unchanged,
 // on Kalibre's ReaImGui and a `reaper` answered from the song.
 #include "Check.h"
+#include "JuceLook.h"
 #include "BuiltFor.h"   // KF_MAC, KF_WINDOWS, KF_LINUX (0199 layer 7)
 #include <cstdlib>
 #include "BattlePass.h"
@@ -193,7 +194,7 @@ TEST ("battle pass: seven left clicks in a row on the Making Music timer open it
     CHECK (s.click (t += 300));
 
     Rig rig;
-    theme::LookAndFeel look;
+    theme::JuceLook look;
     LookAndFeel::setDefaultLookAndFeel (&look);
     {
         PluginManager plugins;

@@ -2,6 +2,7 @@
 // (decision 0052) and the Cue track (decision 0051), played through the live
 // audio path with a stand-in sound card, and exported.
 #include "Check.h"
+#include "JuceLook.h"
 #include "MadeDevice.h"
 #include "BuiltFor.h"   // KF_MAC, KF_WINDOWS, KF_LINUX (0199 layer 7)
 #include "PluginWindow.h"
@@ -2856,7 +2857,7 @@ TEST ("piano roll: in a short lower zone the notes keep the most room: at least 
 
 TEST ("track names: a click on a track's name goes to its header, to choose and drag the track (the name lets clicks through, as JUCE's Label did)")
 {
-    theme::LookAndFeel look;
+    theme::JuceLook look;
     LookAndFeel::setDefaultLookAndFeel (&look);
     {
         PluginManager plugins;
@@ -2896,7 +2897,7 @@ TEST ("track names: a click on a track's name goes to its header, to choose and 
 
 TEST ("track names: double-click opens the name to type, and it stays open while the arrangement refreshes (found in the UAT)")
 {
-    theme::LookAndFeel look;
+    theme::JuceLook look;
     LookAndFeel::setDefaultLookAndFeel (&look);
     {
         PluginManager plugins;
@@ -2938,7 +2939,7 @@ TEST ("track names: double-click opens the name to type, and it stays open while
 
 TEST ("piano roll: a clip's notes wear its own track's colour, whichever track is chosen (found in the UAT)")
 {
-    theme::LookAndFeel look;
+    theme::JuceLook look;
     LookAndFeel::setDefaultLookAndFeel (&look);
     {
         PluginManager plugins;

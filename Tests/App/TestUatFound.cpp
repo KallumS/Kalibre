@@ -9,6 +9,7 @@
 #include "Engine.h"
 #include "PluginManager.h"
 #include "Theme.h"
+#include "JuceLook.h"
 #include "BuiltinInstruments.h"
 #include "AgentTools.h"
 #include "Keys.h"
@@ -125,7 +126,7 @@ TEST ("agents: one note added is 'Added 1 note', not '1 notes' (UAT)")
 
 TEST ("top bar: with tempo changes its label 'Tempo (changes)' fits its box, not 'Tempo (chan' (UAT)")
 {
-    theme::LookAndFeel look;
+    theme::JuceLook look;
     LookAndFeel::setDefaultLookAndFeel (&look);
     {
         PluginManager plugins;
@@ -229,7 +230,7 @@ TEST ("plug-in slots: with nothing scanned, a slot's menu offers Kalibre's own d
 
 TEST ("drums: right-clicking a pad's name opens its menu, as right-clicking the row does (UAT)")
 {
-    theme::LookAndFeel look;
+    theme::JuceLook look;
     LookAndFeel::setDefaultLookAndFeel (&look);
     {
         PluginManager plugins;
@@ -294,7 +295,7 @@ TEST ("drums: the pattern dragged to the timeline keeps its swing and gate, so t
 
 TEST ("euclidean: every row's dials line up and fit, each named (Steps, Hits, Rotate) (UAT)")
 {
-    theme::LookAndFeel look;
+    theme::JuceLook look;
     LookAndFeel::setDefaultLookAndFeel (&look);
     {
         PluginManager plugins;
@@ -323,7 +324,7 @@ TEST ("euclidean: every row's dials line up and fit, each named (Steps, Hits, Ro
 
 TEST ("drum pads: in a short lower zone every one of the sixteen pads shown is whole, the bottom row too (UAT)")
 {
-    theme::LookAndFeel look;
+    theme::JuceLook look;
     LookAndFeel::setDefaultLookAndFeel (&look);
     {
         PluginManager plugins;
@@ -348,7 +349,7 @@ TEST ("drum pads: in a short lower zone every one of the sixteen pads shown is w
 
 TEST ("device rack: every device's name shows over its panel: X/Y Morph, ScaleView, the Note Splitter, and one switched off (UAT)")
 {
-    theme::LookAndFeel look;
+    theme::JuceLook look;
     LookAndFeel::setDefaultLookAndFeel (&look);
     {
         PluginManager plugins;
@@ -380,7 +381,7 @@ TEST ("device rack: every device's name shows over its panel: X/Y Morph, ScaleVi
 
 TEST ("modulators: an LFO's knobs are named Rate, Phase, Both Ways and Amount, over each (UAT)")
 {
-    theme::LookAndFeel look;
+    theme::JuceLook look;
     LookAndFeel::setDefaultLookAndFeel (&look);
     {
         PluginManager plugins;
@@ -420,7 +421,7 @@ TEST ("modulators: an LFO's knobs are named Rate, Phase, Both Ways and Amount, o
 
 TEST ("sampler: in a short lower zone it lays itself out, its knobs in one row, big enough to turn, names clear of the knobs (UAT)")
 {
-    theme::LookAndFeel look;
+    theme::JuceLook look;
     LookAndFeel::setDefaultLookAndFeel (&look);
     {
         PluginManager plugins;
@@ -461,7 +462,7 @@ TEST ("sampler: in a short lower zone it lays itself out, its knobs in one row, 
 
 TEST ("sampler: an Off/On knob (Loop) switches with a short drag, not two hundred points (UAT)")
 {
-    theme::LookAndFeel look;
+    theme::JuceLook look;
     LookAndFeel::setDefaultLookAndFeel (&look);
     {
         PluginManager plugins;
@@ -489,7 +490,7 @@ TEST ("sampler: an Off/On knob (Loop) switches with a short drag, not two hundre
 
 TEST ("ReaImGui tools: Good Idea in the rack fills its panel's height, its New Idea and Insert in reach (UAT)")
 {
-    theme::LookAndFeel look;
+    theme::JuceLook look;
     LookAndFeel::setDefaultLookAndFeel (&look);
     {
         PluginManager plugins;
@@ -524,7 +525,7 @@ TEST ("ReaImGui tools: Good Idea in the rack fills its panel's height, its New I
 
 TEST ("editor bar: at 1110 points wide (1440 with the browser open) every button shows, CC Lanes and Auto too (UAT)")
 {
-    theme::LookAndFeel look;
+    theme::JuceLook look;
     LookAndFeel::setDefaultLookAndFeel (&look);
     {
         PluginManager plugins;
@@ -588,7 +589,7 @@ TEST ("piano roll: the lane under the notes, set to Pitch Bend, can be cleared f
 
 TEST ("notation: four bars fill the staff's width, not a tenth of it each (UAT)")
 {
-    theme::LookAndFeel look;
+    theme::JuceLook look;
     LookAndFeel::setDefaultLookAndFeel (&look);
     {
         PluginManager plugins;
@@ -704,7 +705,7 @@ TEST ("articulation lane: its names read at 7:1 on every articulation's colour, 
 
 TEST ("frozen tracks: the header says Frozen, and stops saying it when unfrozen (UAT)")
 {
-    theme::LookAndFeel look;
+    theme::JuceLook look;
     LookAndFeel::setDefaultLookAndFeel (&look);
     {
         PluginManager plugins;
@@ -740,7 +741,7 @@ TEST ("frozen tracks: the header says Frozen, and stops saying it when unfrozen 
 
 TEST ("ruler: a marker's name at a bar line is written after the bar's number, not over it (UAT)")
 {
-    theme::LookAndFeel look;
+    theme::JuceLook look;
     LookAndFeel::setDefaultLookAndFeel (&look);
     {
         PluginManager plugins;
@@ -771,7 +772,7 @@ TEST ("ruler: a marker's name at a bar line is written after the bar's number, n
 
 TEST ("themes: choosing one says so without an Undo beside it, which would undo something else (UAT)")
 {
-    theme::LookAndFeel look;
+    theme::JuceLook look;
     LookAndFeel::setDefaultLookAndFeel (&look);
     {
         PluginManager plugins;
@@ -790,7 +791,7 @@ TEST ("themes: choosing one says so without an Undo beside it, which would undo 
 
 TEST ("export: the message line counts up while the mix is written, so Kalibre isn't seen frozen (UAT)")
 {
-    theme::LookAndFeel look;
+    theme::JuceLook look;
     LookAndFeel::setDefaultLookAndFeel (&look);
     {
         PluginManager plugins;
@@ -829,7 +830,7 @@ TEST ("export: the message line counts up while the mix is written, so Kalibre i
 
 TEST ("mixer: with more tracks than fit, the Master's strip is all there, meter and all, beside the loudness (UAT)")
 {
-    theme::LookAndFeel look;
+    theme::JuceLook look;
     LookAndFeel::setDefaultLookAndFeel (&look);
     {
         PluginManager plugins;
@@ -852,7 +853,7 @@ TEST ("mixer: with more tracks than fit, the Master's strip is all there, meter 
 
 TEST ("mixer with thousands of tracks: strips are kept when one is added; those out of sight catch up when scrolled to (0175)")
 {
-    theme::LookAndFeel look;
+    theme::JuceLook look;
     LookAndFeel::setDefaultLookAndFeel (&look);
     {
         PluginManager plugins;
@@ -902,7 +903,7 @@ TEST ("mixer with thousands of tracks: strips are kept when one is added; those 
 
 TEST ("ReaImGui tools: a script's window not on screen runs no frames, so tools in the rack don't hold up Kalibre (UAT)")
 {
-    theme::LookAndFeel look;
+    theme::JuceLook look;
     LookAndFeel::setDefaultLookAndFeel (&look);
     {
         PluginRef goodIdea;

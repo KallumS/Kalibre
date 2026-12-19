@@ -2,6 +2,7 @@
 // canvas, the same pictures as JUCE's Graphics drew, and only what's seen.
 
 #include "Check.h"
+#include "JuceLook.h"
 
 #include <chrono>
 #include <thread>
@@ -401,7 +402,7 @@ TEST ("draw (0196, layer 6): the window isn't held while the graphics card gets 
         std::this_thread::sleep_for (std::chrono::milliseconds (300));
         return kf::gpu::makeRenderer();
     });
-    theme::LookAndFeel look;
+    theme::JuceLook look;
     LookAndFeel::setDefaultLookAndFeel (&look);
     {
         PluginManager plugins;

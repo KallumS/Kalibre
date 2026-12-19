@@ -386,6 +386,7 @@ TEST ("stage 6 (0199, layer 7, piece 6): pictures: made smaller or bigger as JUC
 }
 
 #include "Theme.h"
+#include "JuceLook.h"
 #include <random>
 
 using namespace kal;

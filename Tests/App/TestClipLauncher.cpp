@@ -12,6 +12,7 @@
 #include "Engine.h"
 #include "PluginManager.h"
 #include "Theme.h"
+#include "JuceLook.h"
 
 using namespace kal;
 using namespace juce;
@@ -226,7 +227,7 @@ TEST ("clip launcher: a Clip Launcher track, its launcher loaded; a MIDI clip dr
 
 TEST ("clip launcher: its window: eight by eight; a click on a clip, a column's number, a row's letter chooses what plays; Option-click a row plays only it")
 {
-    theme::LookAndFeel look;
+    theme::JuceLook look;
     LookAndFeel::setDefaultLookAndFeel (&look);
     {
         Launcher launcher;
@@ -283,7 +284,7 @@ TEST ("clip launcher: its window: eight by eight; a click on a clip, a column's 
 
 TEST ("clip launcher: a clip dragged down out of the arrangement goes as a drag of its own, and stays where it was")
 {
-    theme::LookAndFeel look;
+    theme::JuceLook look;
     LookAndFeel::setDefaultLookAndFeel (&look);
     {
         PluginManager plugins;

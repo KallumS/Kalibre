@@ -6,6 +6,7 @@
 #include "Check.h"
 #include "TextBox.h"
 #include "Theme.h"
+#include "JuceLook.h"
 #include "UiJuce.h"
 
 #if KF_HAS_OWN_WINDOW_LINUX
@@ -170,7 +171,7 @@ TEST ("ui (0197, layer 6): a window of Kalibre's own on Linux takes X11's mouse,
 
 TEST ("ui (0197, layer 6): the tip in a window of Kalibre's own on Linux: a window of its own after the pointer rests, its size the look's, gone on a press")
 {
-    kal::theme::LookAndFeel look;
+    kal::theme::JuceLook look;
     juce::LookAndFeel::setDefaultLookAndFeel (&look);
     {
         std::vector<std::string> log;

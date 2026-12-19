@@ -446,9 +446,10 @@ void CairoCanvas::strokePath (const Path& p, Stroke s)
     cairo_stroke (ctx (cr));
 }
 
-void CairoCanvas::drawText (const String& t, Rect r, int justify, bool ellipsis)
+void CairoCanvas::drawText (const String& given, Rect r, int justify, bool ellipsis)
 {
-    if (t.isEmpty()) return;
+    if (given.isEmpty()) return;
+    const auto t = asShaped (given);
     auto* pc = drawingContext (ctx (cr));
     Layout l (pc, t.toStdString(), now().font);
     pango_layout_set_single_paragraph_mode (l.l, TRUE);
@@ -575,8 +576,9 @@ void CairoCanvas::clipTo (Rect r)
     cairo_clip (ctx (cr));
 }
 
-float CairoCanvas::textWidth (const String& t, Font f)
+float CairoCanvas::textWidth (const String& given, Font f)
 {
+    const auto t = asShaped (given);
     const auto u = t.toStdString();
     Layout l (measuring(), u, f);
     pango_layout_set_single_paragraph_mode (l.l, TRUE);
@@ -607,8 +609,9 @@ namespace
 {
 struct PangoMeasurer : Measurer
 {
-    LineLayout layOut (const String& text, Font f) override
+    LineLayout layOut (const String& given, Font f) override
     {
+        const auto text = asShaped (given);
         LineLayout out;
         const auto m = metricsOf (f);
         out.ascent = m.ascent;

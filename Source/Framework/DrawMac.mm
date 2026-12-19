@@ -259,9 +259,10 @@ std::vector<CTLineRef> wrapped (CFStringRef text, CTFontRef font, float width)
 void release (std::vector<CTLineRef>& lines) { for (auto* l : lines) CFRelease (l); lines.clear(); }
 } // namespace
 
-void MacCanvas::drawText (const String& t, Rect r, int justify, bool ellipsis)
+void MacCanvas::drawText (const String& given, Rect r, int justify, bool ellipsis)
 {
-    if (t.isEmpty()) return;
+    if (given.isEmpty()) return;
+    const auto t = asShaped (given);
     CTFontRef font = makeFont (now().font);
     CFStringRef s = cfString (t);
     CTLineRef line = makeLine (s, font);
@@ -399,8 +400,9 @@ void MacCanvas::clipTo (Rect r)
     CGContextClipToRect (ctx (context), CGRectMake (x, y, std::round (r.right()) - x, std::round (r.bottom()) - y));
 }
 
-float MacCanvas::textWidth (const String& t, Font f)
+float MacCanvas::textWidth (const String& given, Font f)
 {
+    const auto t = asShaped (given);
     CTFontRef font = makeFont (f);
     CFStringRef s = cfString (t);
     CTLineRef line = makeLine (s, font);
@@ -438,8 +440,9 @@ namespace
 {
 struct CoreTextMeasurer : Measurer
 {
-    LineLayout layOut (const String& text, Font f) override
+    LineLayout layOut (const String& given, Font f) override
     {
+        const auto text = asShaped (given);
         LineLayout out;
         CTFontRef font = makeFont (f);
         out.ascent = (float) CTFontGetAscent (font);

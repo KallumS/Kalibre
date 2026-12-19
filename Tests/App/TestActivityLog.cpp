@@ -8,6 +8,7 @@
 #include "AgentTools.h"
 #include "MainComponent.h"
 #include "Theme.h"
+#include "JuceLook.h"
 
 using namespace kal;
 using namespace juce;
@@ -74,7 +75,7 @@ TEST ("activity log: an AI agent's edits say so; playing and stopping are there;
     const bool was = c.keepActivityLog;
     c.setKeepActivityLog (true);
     c.newProject();
-    theme::LookAndFeel look;
+    theme::JuceLook look;
     LookAndFeel::setDefaultLookAndFeel (&look);
     auto window = std::make_unique<MainComponent> (c);   // it shows an export's progress
     window->setSize (1440, 900);

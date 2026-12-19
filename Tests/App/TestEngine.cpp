@@ -2371,6 +2371,7 @@ TEST ("export: one engine exporting the same song twice makes the same file, sam
 }
 
 #include "Theme.h"
+#include "JuceLook.h"
 #include <set>
 
 TEST ("themes: a JSFX's own window follows the theme: Reverberator's dark drawing comes out light in a light theme, and as it was in Kalibre's first")

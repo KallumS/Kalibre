@@ -11,6 +11,14 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
 
 ## 19 December 2026
 
+- A tab in a line of words is as wide as JUCE made it (a space's width) on
+  the Mac, Windows and Linux; the Mac had stretched it to its next tab stop.
+- The theme's look is Kalibre's own (0199 layer 7, piece 6, step 11): the
+  menus' sizes, the questions' fonts, the tips' layout and every colour
+  JUCE's colour ids gave it, each proved the same as JUCE's in every
+  palette; JUCE's half of it is kept apart (`JuceLook`) for what JUCE still
+  draws.
+
 - Kalibre draws its own curves (0199 layer 7, piece 6, step 11): the rack's
   camera and eye, the library's stars, the stereo split's pie and rings, a
   tie in the notation, the toolbox's icons, the arranger's arrows, the

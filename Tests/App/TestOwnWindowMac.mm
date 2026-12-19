@@ -6,6 +6,7 @@
 #include "DrawMac.h"
 #include "TextBox.h"
 #include "Theme.h"
+#include "JuceLook.h"
 #include "UiJuce.h"
 #include "WindowMac.h"
 #include "HeardRig.h"
@@ -185,7 +186,7 @@ TEST ("ui (0197, layer 6): a window of Kalibre's own on the Mac takes the Mac's 
 
 TEST ("ui (0197, layer 6): the tip in a window of Kalibre's own on the Mac: shown by the pointer after it rests, in the theme's look, gone on a press")
 {
-    kal::theme::LookAndFeel look;
+    kal::theme::JuceLook look;
     juce::LookAndFeel::setDefaultLookAndFeel (&look);
     {
         std::vector<std::string> log;
@@ -402,7 +403,7 @@ std::vector<std::string> describeAll (NSArray* elements)
 
 TEST ("ui (0197, layer 6): the Mac's screen reader finds a window of Kalibre's own as it found JUCE's, control for control: roles, names, values, what it can do")
 {
-    kal::theme::LookAndFeel look;
+    kal::theme::JuceLook look;
     juce::LookAndFeel::setDefaultLookAndFeel (&look);
     {
         Heard viaJuce, viaOwn;

@@ -10,6 +10,7 @@
 #include "BuiltFor.h"   // KF_MAC, KF_WINDOWS, KF_LINUX (0199 layer 7)
 #include "Controller.h"
 #include "Theme.h"
+#include "JuceLook.h"
 #include "TopBar.h"
 #include "BuiltinInstruments.h"
 #include "Edit.h"
@@ -480,7 +481,7 @@ TEST ("plug-ins apart: a plug-in that crashes stops only itself: the message lin
     // The message line shows it, with Load Again beside it; clicked: a new helper,
     // the settings last kept and the knob turned since; not the Crash that was
     // set in its last second.
-    theme::LookAndFeel look;
+    theme::JuceLook look;
     LookAndFeel::setDefaultLookAndFeel (&look);
     {
         uikf::Carried<TopBar> bar (c);

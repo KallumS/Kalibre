@@ -456,6 +456,7 @@ TEST ("plug-ins: the scan opens each one; an instrument that only sends MIDI is 
 #include "Engine.h"
 #include "PluginManagerView.h"
 #include "PluginMenu.h"
+#include "JuceLook.h"
 
 TEST ("plug-ins: every list to choose from is in three parts, MIDI Effects, Instruments and Audio Effects, each by maker; the Plug-in Manager shows one at a time (0131)")
 {
@@ -512,7 +513,7 @@ TEST ("plug-ins: every list to choose from is in three parts, MIDI Effects, Inst
     CHECK (picked == DeviceRole::MidiFx);
 
     // The Plug-in Manager: All Kinds, or one at a time.
-    theme::LookAndFeel look;
+    theme::JuceLook look;
     LookAndFeel::setDefaultLookAndFeel (&look);
     {
         Engine engine (pm);
@@ -559,10 +560,11 @@ TEST ("plug-ins: every list to choose from is in three parts, MIDI Effects, Inst
 #include "Edit.h"
 #include "Engine.h"
 #include "Theme.h"
+#include "JuceLook.h"
 
 TEST ("devices: a plug-in dragged from the browser onto the rack is added to the shown track where it's dropped (0095)")
 {
-    theme::LookAndFeel look;
+    theme::JuceLook look;
     juce::LookAndFeel::setDefaultLookAndFeel (&look);
     {
         kal::PluginManager plugins;

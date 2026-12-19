@@ -1,6 +1,7 @@
 // The toolbox (decision 0092): Control-right-click opens it over the arrangement
 // and the piano roll; each tool, driven with the mouse, is one undo step.
 #include "Check.h"
+#include "JuceLook.h"
 #include "UiJuce.h"
 #include "Arrange.h"
 #include "Controller.h"
@@ -451,7 +452,7 @@ TEST ("tools: the Run tool draws a run along the scale; its ends and its line dr
 
 TEST ("tools: the number keys choose tools in Cubase's order, in each area that has the tool")
 {
-    theme::LookAndFeel look;
+    theme::JuceLook look;
     LookAndFeel::setDefaultLookAndFeel (&look);
     {
         Song s;
@@ -640,7 +641,7 @@ TEST ("join: the chosen clips on each track become one clip there, notes where t
 
 TEST ("tools (0197, layer 7): the toolbox opens in a pop-up window of Kalibre's own, not JUCE's: over the main window, taking its keys (Esc closes it), a click on the main window closes it and does nothing there")
 {
-    theme::LookAndFeel look;
+    theme::JuceLook look;
     LookAndFeel::setDefaultLookAndFeel (&look);
     {
         PluginManager plugins;

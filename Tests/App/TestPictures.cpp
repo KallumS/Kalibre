@@ -17,6 +17,7 @@
 #include "PicturesJuce.h"   // the plug-in pictures, with JUCE images (an API move)
 #include "ProjectFile.h"
 #include "Theme.h"
+#include "JuceLook.h"
 
 using namespace juce;
 using namespace kal;
@@ -128,7 +129,7 @@ TEST ("pictures: kept by maker and name, one for every format of a plug-in, read
 
 TEST ("pictures: Take Pictures opens each plug-in in a window, photographs it, closes it; one with no window is passed over (0138)")
 {
-    theme::LookAndFeel look;
+    theme::JuceLook look;
     LookAndFeel::setDefaultLookAndFeel (&look);
     pictureFolder();
     {
@@ -217,7 +218,7 @@ TEST ("pictures: Take Pictures opens each plug-in in a window, photographs it, c
 
 TEST ("pictures: the camera button on a plug-in's panel photographs its window and puts it back in the rack (0138)")
 {
-    theme::LookAndFeel look;
+    theme::JuceLook look;
     LookAndFeel::setDefaultLookAndFeel (&look);
     pictureFolder();
     {
@@ -258,7 +259,7 @@ TEST ("pictures: the camera button on a plug-in's panel photographs its window a
 
 TEST ("browser: a heading folds its plug-ins away and back; while searching, everything found shows; a picture sits under its plug-in (0138)")
 {
-    theme::LookAndFeel look;
+    theme::JuceLook look;
     LookAndFeel::setDefaultLookAndFeel (&look);
     pictureFolder();
     {
@@ -437,7 +438,7 @@ TEST ("pictures: the plug-in being photographed when Kalibre closed is named onc
 
 TEST ("devices: Window Off lets go of a plug-in's window, which stays gone, saved with the song, until it's turned on; it's off by default; one undo step (0142)")
 {
-    theme::LookAndFeel look;
+    theme::JuceLook look;
     LookAndFeel::setDefaultLookAndFeel (&look);
     {
         PluginManager plugins (listFolder ("WindowOffList"));
@@ -482,7 +483,7 @@ TEST ("devices: Window Off lets go of a plug-in's window, which stays gone, save
 
 TEST ("devices: a plug-in's window scrolled out of the rack's view isn't shown, so it isn't drawn; scrolled back, it is (0142)")
 {
-    theme::LookAndFeel look;
+    theme::JuceLook look;
     LookAndFeel::setDefaultLookAndFeel (&look);
     {
         PluginManager plugins (listFolder ("OutOfViewList"));
@@ -537,7 +538,7 @@ TEST ("devices: a plug-in's window scrolled out of the rack's view isn't shown, 
 
 TEST ("browser: plug-ins by developer, a star for favourites, only those, A to Z or Z to A, kept for next time (0185)")
 {
-    theme::LookAndFeel look;
+    theme::JuceLook look;
     LookAndFeel::setDefaultLookAndFeel (&look);
     pictureFolder();
     const auto folder = listFolder ("OrderList");
@@ -644,7 +645,7 @@ TEST ("browser: plug-ins by developer, a star for favourites, only those, A to Z
 
 TEST ("browser: the patches found are kept, and shown at once next time with nothing read, as the plug-ins are (0187)")
 {
-    theme::LookAndFeel look;
+    theme::JuceLook look;
     LookAndFeel::setDefaultLookAndFeel (&look);
     pictureFolder();
     const auto folder = listFolder ("KeptPatches");
@@ -687,7 +688,7 @@ TEST ("browser: the patches found are kept, and shown at once next time with not
 
 TEST ("patches: a Kontakt patch dropped on the window the rack opens for its new track; a window the rack closed isn't closed again (Build 473's crash, 0187)")
 {
-    theme::LookAndFeel look;
+    theme::JuceLook look;
     LookAndFeel::setDefaultLookAndFeel (&look);
     {
         const auto folder = listFolder ("KontaktDrop");
@@ -739,7 +740,7 @@ TEST ("patches: a Kontakt patch dropped on the window the rack opens for its new
 
 TEST ("stage 6 (0199, layer 6): a right-click in the Plug-in Manager is headed \"File Riffer As\" or \"File 2 Plug-ins As\", in Kalibre's words, not the code's")
 {
-    theme::LookAndFeel look;
+    theme::JuceLook look;
     LookAndFeel::setDefaultLookAndFeel (&look);
     {
         PluginManager plugins (listFolder ("FileAsList"));

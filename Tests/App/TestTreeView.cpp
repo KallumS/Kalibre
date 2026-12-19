@@ -7,6 +7,7 @@
 
 #include "Check.h"
 #include "Theme.h"
+#include "JuceLook.h"
 #include "TreeView.h"
 
 #include <juce_gui_basics/juce_gui_basics.h>
@@ -23,7 +24,7 @@ void pump (int ms) { juce::MessageManager::getInstance()->runDispatchLoopUntil (
 
 struct InKalibresLook
 {
-    kal::theme::LookAndFeel look;
+    kal::theme::JuceLook look;
     InKalibresLook() { juce::LookAndFeel::setDefaultLookAndFeel (&look); }
     ~InKalibresLook() { juce::LookAndFeel::setDefaultLookAndFeel (nullptr); }
 };

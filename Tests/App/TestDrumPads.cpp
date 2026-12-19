@@ -10,6 +10,7 @@
 #include "Engine.h"
 #include "PatternEditors.h"
 #include "Theme.h"
+#include "JuceLook.h"
 
 using namespace kal;
 using namespace juce;
@@ -240,7 +241,7 @@ TEST ("drum pads: a pad can be a plug-in, sent its note on each hit; its setting
 
 TEST ("drum pads: an edit is one undo step; on its track the drum grid's rows are the pads with sounds, and its clips open there (0128)")
 {
-    theme::LookAndFeel look;
+    theme::JuceLook look;
     LookAndFeel::setDefaultLookAndFeel (&look);
     {
         PluginManager plugins;
@@ -288,7 +289,7 @@ TEST ("drum pads: an edit is one undo step; on its track the drum grid's rows ar
 
 TEST ("drum pads: its window shows sixteen pads, the lowest at the bottom left; any of the 128 can be shown; sounds dropped on a pad play it (0128)")
 {
-    theme::LookAndFeel look;
+    theme::JuceLook look;
     LookAndFeel::setDefaultLookAndFeel (&look);
     {
         PluginManager plugins;
@@ -356,7 +357,7 @@ TEST ("drum pads: its window shows sixteen pads, the lowest at the bottom left; 
 
 TEST ("drum pads: Random Samples gives each of the sixteen pads shown a drum of its kind, one undo step (0128)")
 {
-    theme::LookAndFeel look;
+    theme::JuceLook look;
     LookAndFeel::setDefaultLookAndFeel (&look);
     {
         PluginManager plugins;
@@ -406,7 +407,7 @@ TEST ("drum pads: Random Samples gives each of the sixteen pads shown a drum of 
 
 TEST ("drum pads: a sound dragged from the browser onto its window in the rack plays the pad it's let go over, handed on by the panel (the Mac's native views, 0116, 0128)")
 {
-    theme::LookAndFeel look;
+    theme::JuceLook look;
     LookAndFeel::setDefaultLookAndFeel (&look);
     {
         PluginManager plugins;

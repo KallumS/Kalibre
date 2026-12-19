@@ -16,6 +16,7 @@
 #include "PluginManager.h"
 #include "PluginMenu.h"
 #include "Theme.h"
+#include "JuceLook.h"
 #include "TreeView.h"
 
 #include <juce_audio_processors/juce_audio_processors.h>
@@ -433,7 +434,7 @@ struct Grouped final : public kf::plugins::Plugin
 // indent), JUCE's from JUCE's default one, which in the app is the same look.
 struct InKalibresLook
 {
-    kal::theme::LookAndFeel look;
+    kal::theme::JuceLook look;
     InKalibresLook() { LookAndFeel::setDefaultLookAndFeel (&look); }
     ~InKalibresLook() { LookAndFeel::setDefaultLookAndFeel (nullptr); }
 };

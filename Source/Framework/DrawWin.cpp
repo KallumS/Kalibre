@@ -514,9 +514,10 @@ void D2DCanvas::strokePath (const Path& p, Stroke s)
     native->rt->DrawGeometry (g.Get(), native->brush.Get(), s.thickness, style.Get());
 }
 
-void D2DCanvas::drawText (const String& t, Rect r, int justify, bool ellipsis)
+void D2DCanvas::drawText (const String& given, Rect r, int justify, bool ellipsis)
 {
-    if (t.isEmpty()) return;
+    if (given.isEmpty()) return;
+    const auto t = asShaped (given);
     const auto f = native->now().font;
     const auto words = wide (t.toStdString());
     TextLine whole (words, f);
@@ -630,8 +631,9 @@ void D2DCanvas::clipTo (Rect r)
     ++native->now().clips;
 }
 
-float D2DCanvas::textWidth (const String& t, Font f)
+float D2DCanvas::textWidth (const String& given, Font f)
 {
+    const auto t = asShaped (given);
     return std::ceil (TextLine (wide (t.toStdString()), f).width (true));   // JUCE's getStringWidthInt rounds up
 }
 
@@ -651,8 +653,9 @@ namespace
 {
 struct DirectWriteMeasurer : Measurer
 {
-    LineLayout layOut (const String& text, Font f) override
+    LineLayout layOut (const String& given, Font f) override
     {
+        const auto text = asShaped (given);
         LineLayout out;
         const auto m = metricsOf (f);
         out.ascent = m.ascent;

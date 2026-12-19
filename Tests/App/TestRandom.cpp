@@ -6,6 +6,7 @@
 #include "MainComponent.h"
 #include "TopBar.h"
 #include "Theme.h"
+#include "JuceLook.h"
 #include "DrumMachine.h"
 
 #include <set>
@@ -116,7 +117,7 @@ TEST ("random: the Random button's song has 4 to 8 tracks, every instrument load
 
 TEST ("random: the Random button is at the top right of the top bar, and asks to save a changed song first (0101)")
 {
-    theme::LookAndFeel look;
+    theme::JuceLook look;
     LookAndFeel::setDefaultLookAndFeel (&look);
     {
         PluginManager plugins;
@@ -326,7 +327,7 @@ TEST ("random: the master gets nothing by chance: the rack's Random isn't offere
 
 TEST ("song versions: 1 and 2 sit left of Random in the top bar; clicking 2 makes it, then each click chooses; 2 is hidden with the rest (0103)")
 {
-    theme::LookAndFeel look;
+    theme::JuceLook look;
     LookAndFeel::setDefaultLookAndFeel (&look);
     {
         PluginManager plugins;
@@ -429,7 +430,7 @@ TEST ("random settings: a device's Random sets its controls by chance, but not v
 
 TEST ("random settings: the Random button sits in each plug-in's header, beside B (0104)")
 {
-    theme::LookAndFeel look;
+    theme::JuceLook look;
     LookAndFeel::setDefaultLookAndFeel (&look);
     {
         PluginManager plugins;
