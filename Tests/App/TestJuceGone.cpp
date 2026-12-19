@@ -2012,7 +2012,17 @@ TEST ("stage 6 (0199, layer 4): the plug-in manager scans with Kalibre's own VST
 
     CHECK ((mine.items == juces.items));
     if (mine.items != juces.items)
+    {
         for (auto& i : juces.items) if (std::find (mine.items.begin(), mine.items.end(), i) == mine.items.end()) std::printf ("  only JUCE's would look at %s\n", i.toRawUTF8());
+        for (auto& i : mine.items) if (std::find (juces.items.begin(), juces.items.end(), i) == juces.items.end()) std::printf ("  only Kalibre's would look at %s\n", i.toRawUTF8());
+        std::printf ("  Kalibre's %d, JUCE's %d\n", (int) mine.items.size(), (int) juces.items.size());
+        for (size_t k = 0; k < std::min (mine.items.size(), juces.items.size()); ++k)
+            if (mine.items[k] != juces.items[k])
+            {
+                std::printf ("  the first in another place, %d: Kalibre's %s, JUCE's %s\n", (int) k, mine.items[k].toRawUTF8(), juces.items[k].toRawUTF8());
+                break;
+            }
+    }
     std::printf ("  %d would be looked at, the same both ways\n", (int) mine.items.size());
 
     CHECK_EQ (mine.types.size(), juces.types.size());

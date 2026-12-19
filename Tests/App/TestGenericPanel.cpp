@@ -119,10 +119,12 @@ std::vector<std::string> describeNow (Component& panel)
 // either list's), and a control shows its parameter's value on its timer, first 100 ms
 // after it's made (JUCE's rule, kept): waited for until the panel stays the same for
 // 30 ms, and not before `notBefore` (half a second more at most, a busy Mac).
+// Settled: unchanged for longer than JUCE's panel's own look at its parameters (a 100 ms
+// timer): CI's busy Mac drew one a little later than a 30 ms stillness waited for (Build 898).
 std::vector<std::string> settled (Component& panel, juce::uint32 notBefore = 0)
 {
     auto last = describeNow (panel);
-    for (int still = 0, waited = 0; (still < 3 || Time::getMillisecondCounter() < notBefore) && waited < 500 + 200; waited += 10)
+    for (int still = 0, waited = 0; (still < 15 || Time::getMillisecondCounter() < notBefore) && waited < 1500; waited += 10)
     {
         MessageManager::getInstance()->runDispatchLoopUntil (10);
         auto now = describeNow (panel);

@@ -16,6 +16,9 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
   over the rack; nothing to see. A plug-in's window and a plug-in apart's
   helper hold only Kalibre's own panels now: JUCE's editor, which only
   the tests used, is the tests' to hold.
+- Two tests made to say more or wait for CI's slower Mac (Build 898): the
+  plug-in scan comparison prints what differs; the controls' panels wait
+  past JUCE's 100 ms refresh before they're read.
 - On Windows the Video tab's picture is Kalibre's own now (Media
   Foundation), not JUCE's DirectShow one: it should look and follow the
   song as before.

@@ -160,7 +160,9 @@ against JUCE's), and step 5's first three parts (a view's transform,
 `View::setTransform`, proved against JUCE's; a plug-in's own window cut
 and shrunk by Kalibre's window, `Hosted::cutTo`, the rack's clip a view
 of Kalibre's own; a plug-in apart's helper's window Kalibre's own,
-`Options::bare`);
+`Options::bare`), 5d (JUCE's clip and the tests' JUCE editor out of
+Kalibre's windows), step 6 (Windows' film on Media Foundation, first tried
+by CI) and step 7's start (`kf::draw::Image`, PNG on Kalibre's own zlib);
 the session record's "Left, in order" says what's next.
 Build 890's Mac menu bar held only the Kalibre menu (fixed, ee5b3ca; a
 fixed app of 890's code is in `../Kalibre-890-menus`, removed once the
@@ -169,8 +171,9 @@ This chat is backed up in
 `docs/sessions/2026-12-14-juce-gone-chat-history.md`, `-part-2.md` and
 `-part-3.md`, then layer 7's in `docs/sessions/2026-12-16-layer-7-chat-history.md`
 and `-part-2.md` (to 18 December, piece 5c's end), then piece 6's in
-`docs/sessions/2026-12-18-piece-6-chat-history.md` (to step 5c). The next
-session starts from [`docs/sessions/2026-12-18-step-5d-prompt.md`](docs/sessions/2026-12-18-step-5d-prompt.md).
+`docs/sessions/2026-12-18-piece-6-chat-history.md` (to step 5c) and
+`-part-2.md` (step 5d, step 6's Windows film, step 7's `kf::draw::Image`).
+The next session starts from [`docs/sessions/2026-12-18-step-7-prompt.md`](docs/sessions/2026-12-18-step-7-prompt.md).
 
 ## Working in it
 
