@@ -1,6 +1,7 @@
 // Kalibre Drums' window (decision 0105): the pads, each with its sound and its
 // row of steps; what's along the top; the chosen pad's plug-in beside them.
 #include "Maths.h"
+#include "OwnedArray.h"
 #include "Pen.h"
 #include "DevicePanel.h"
 #include "DeviceInstance.h"
@@ -565,7 +566,7 @@ public:
     drumkit::Kit swingBefore;
     kf::ui::View rowHolder;                   // the pads' rows, one under another
     uikf::Children rowPart { rowHolder };   // Kalibre's own (0197 layer 2)
-    OwnedArray<PadRow> rows;                  // after it: they go first
+    kf::OwnedArray<PadRow> rows;                  // after it: they go first
     theme::Viewport rowView;                  // Kalibre's own (0197 layer 4)
     DevicePanel* inner = nullptr;   // a child: the chosen pad's plug-in
     DeviceInstance* shownPlugin = nullptr;

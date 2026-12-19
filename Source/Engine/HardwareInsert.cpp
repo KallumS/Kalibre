@@ -1,4 +1,5 @@
 #include "Maths.h"
+#include "OwnedArray.h"
 #include "DevicePanel.h"
 #include "DeviceInstance.h"
 #include "Gain.h"
@@ -225,7 +226,7 @@ public:
 
 private:
     HardwareInsert& proc;
-    OwnedArray<theme::HouseButton> choosers;
+    kf::OwnedArray<theme::HouseButton> choosers;
     theme::HouseButton pingButton { "Ping", "Send a click through the hardware and measure how long it takes to come back." };
     theme::Slider gain;
     std::unique_ptr<uikf::SliderAttachment> gainAttachment;

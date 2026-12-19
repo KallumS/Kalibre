@@ -7,6 +7,7 @@
 #pragma once
 
 #include "Messages.h"
+#include "OwnedArray.h"
 #include "DevicePanel.h"
 #include "DeviceInstance.h"
 #include "Controller.h"
@@ -36,7 +37,7 @@ private:
     theme::HouseButton fewer { "-", "One output fewer." };
     theme::HouseButton more { "+", "One output more, for one more note of the chord." };
     theme::HouseButton makeTracks { "New Tracks", "Make a track for every output without one, just under this track." };
-    juce::OwnedArray<theme::HouseButton> targets;
+    kf::OwnedArray<theme::HouseButton> targets;
     int shown = -1;
     kf::draw::IntRect countArea, textArea;
     void changeListenerCallback (kf::ChangeBroadcaster*) override { refresh(); }

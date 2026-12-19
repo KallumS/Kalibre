@@ -1,4 +1,5 @@
 #include "Maths.h"
+#include "OwnedArray.h"
 #include "Pen.h"
 #include "DevicePanel.h"
 #include "DeviceInstance.h"
@@ -355,8 +356,8 @@ public:
     MultibandProcessor& proc;
     DeviceInstance& owner;
     SpectrumView view;   // Kalibre's own view (0197)
-    OwnedArray<theme::HouseButton> counts;
-    OwnedArray<kf::ui::View> columns;
+    kf::OwnedArray<theme::HouseButton> counts;
+    kf::OwnedArray<kf::ui::View> columns;
     std::shared_ptr<bool> alive = std::make_shared<bool> (true);
 };
 } // namespace

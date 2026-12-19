@@ -1,4 +1,5 @@
 #include "Locks.h"
+#include "OwnedArray.h"
 #include "DevicePanel.h"
 #include "DeviceInstance.h"
 #include "Denormals.h"
@@ -606,7 +607,7 @@ private:
     };
     JsfxProcessor& proc;
     kf::ui::View content;       // the sliders, one under another
-    OwnedArray<Row> rows;       // after it: they go first
+    kf::OwnedArray<Row> rows;       // after it: they go first
     theme::Viewport viewport;   // Kalibre's own (0197 layer 4)
     theme::HouseButton fold { "Show Sliders", "REAPER's sliders for this effect. Each can be automated; a Drawer's window has the same controls." };
     bool open = true;

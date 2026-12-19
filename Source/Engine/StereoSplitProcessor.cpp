@@ -1,4 +1,5 @@
 #include "Locks.h"
+#include "OwnedArray.h"
 #include "DevicePanel.h"
 #include "DeviceInstance.h"
 #include "Gain.h"
@@ -545,7 +546,7 @@ public:
     theme::HouseButton lmr { "Left, Middle, Right", "Split by where each frequency sits: left of the left edge, between the edges, right of the right edge." };
     theme::HouseButton ms { "Middle and Sides", "Split into what both sides share and what differs between them." };
     Scope scope;   // Kalibre's own view (0197)
-    OwnedArray<kf::ui::View> columns;
+    kf::OwnedArray<kf::ui::View> columns;
     std::shared_ptr<bool> alive = std::make_shared<bool> (true);
 };
 } // namespace

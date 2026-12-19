@@ -1,4 +1,5 @@
 #include "Locks.h"
+#include "OwnedArray.h"
 #include "Pen.h"
 #include "Window.h"
 #include "Gain.h"
@@ -467,8 +468,8 @@ public:
     theme::HouseButton solo { "S", "Solo: with any part soloed, only those are heard.", true };
     theme::Slider gain;
     std::unique_ptr<uikf::SliderAttachment> gainAttachment;
-    OwnedArray<uikf::ButtonAttachment> attachments;
-    OwnedArray<theme::HouseButton> slots;
+    kf::OwnedArray<uikf::ButtonAttachment> attachments;
+    kf::OwnedArray<theme::HouseButton> slots;
     uikf::Children jucePart { *this };   // last: lets go of its JUCE controls first
 };
 } // namespace

@@ -1,4 +1,5 @@
 #include "Locks.h"
+#include "OwnedArray.h"
 #include "Pen.h"
 #include "Window.h"
 #include "DevicePanel.h"
@@ -927,7 +928,7 @@ public:
 
     MorphProcessor& proc;
     Pad pad;   // Kalibre's own view (0197)
-    OwnedArray<theme::HouseButton> buttons;
+    kf::OwnedArray<theme::HouseButton> buttons;
     uikf::FilePanels chooser;
     std::shared_ptr<bool> alive = std::make_shared<bool> (true);
 };

@@ -2,6 +2,7 @@
 // four with the lowest note at the bottom left; beside them a map of all 128
 // to move through them; the chosen pad's controls; its plug-in beside those.
 #include "Maths.h"
+#include "OwnedArray.h"
 #include "Pen.h"
 #include "DevicePanel.h"
 #include "DeviceInstance.h"
@@ -535,7 +536,7 @@ public:
 
     DrumPadsProcessor& proc;
     Overview overview;   // Kalibre's own view (0197)
-    OwnedArray<Tile> tiles;   // Kalibre's own views (0197)
+    kf::OwnedArray<Tile> tiles;   // Kalibre's own views (0197)
     theme::HouseButton randomSamples { "Random Samples", "A drum sound for each of the sixteen pads shown, from your Sounds folders: a kick for the kick, "
                                                          "a snare for the snare. Pads playing plug-ins keep them. Click again for others." };
     theme::HouseButton unsolo { "Unsolo All", "Every pad heard again." };

@@ -1,4 +1,5 @@
 #include "Clock.h"
+#include "OwnedArray.h"
 #include "BuiltFor.h"   // KF_MAC, KF_WINDOWS, KF_LINUX (0199 layer 7)
 #include "Maths.h"
 #include "MainView.h"
@@ -881,7 +882,7 @@ struct Choices : kf::ui::View
 
     std::vector<Group> groups;
     Tick tickSpec;
-    OwnedArray<kf::ui::Button> buttons;
+    kf::OwnedArray<kf::ui::Button> buttons;
     theme::TickBox tick;
     std::vector<std::pair<const char*, int>> headings;
 };

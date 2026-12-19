@@ -23,6 +23,7 @@
 #pragma once
 
 #include "Messages.h"
+#include "OwnedArray.h"
 #include "Maths.h"
 #include "DrawJuce.h"
 #include "Controller.h"
@@ -147,7 +148,7 @@ private:
     uikf::FilePanels chooser;   // Import Audio Here, Split at Transients (0095)
     Tick trimShift = 0;        // Shift-drag resizing: how far the edge is from where the drag began (0095)
     bool shiftTrim = false;
-    juce::OwnedArray<TrackHeader> headers;
+    kf::OwnedArray<TrackHeader> headers;
     // The headers' column, below the ruler and its lanes: scrolled headers are cut off at
     // its top, never drawn over the Sections and Chords lanes (0120).
     float playheadX() const { return (float) headerWidth() + timeline.xAt (c.playheadExact()); }

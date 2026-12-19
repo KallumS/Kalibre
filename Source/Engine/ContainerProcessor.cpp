@@ -1,4 +1,5 @@
 #include "Locks.h"
+#include "OwnedArray.h"
 #include "Pen.h"
 #include "DevicePanel.h"
 #include "DeviceInstance.h"
@@ -579,8 +580,8 @@ public:
     theme::Slider low, high, gain, pan;
     kf::draw::IntRect bandArea;
     kf::String band;
-    OwnedArray<uikf::ButtonAttachment> attachments;
-    OwnedArray<uikf::SliderAttachment> sliderAttachments;
+    kf::OwnedArray<uikf::ButtonAttachment> attachments;
+    kf::OwnedArray<uikf::SliderAttachment> sliderAttachments;
     std::shared_ptr<bool> alive = std::make_shared<bool> (true);   // a plug-in chosen reaches only a row still here
     ~SlotRow() override { *alive = false; }
     uikf::Children jucePart { *this };   // last: lets go of its JUCE controls first
@@ -725,7 +726,7 @@ public:
     DeviceInstance& owner;
     theme::HouseButton match { "Match Loudness", "Keep what comes out as loud as what goes in: short-term loudness (LUFS-S), K-weighted.", true };
     std::unique_ptr<uikf::ButtonAttachment> matchAttachment;
-    OwnedArray<SlotRow> rows;   // Kalibre's own views (0197)
+    kf::OwnedArray<SlotRow> rows;   // Kalibre's own views (0197)
     DevicePanel* inner = nullptr;   // a child: the plug-in shown
     int shown = -1;
     String reading;

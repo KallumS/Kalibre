@@ -1,4 +1,5 @@
 #include "Locks.h"
+#include "OwnedArray.h"
 #include "DevicePanel.h"
 #include "DeviceInstance.h"
 #include "MidiMessage.h"
@@ -206,9 +207,9 @@ private:
     struct G { kf::String name; std::vector<int> indices; kf::draw::IntRect box; };
     std::vector<G> groups;
     std::vector<kf::audio::RangedParameter*> knobParams;
-    OwnedArray<theme::Slider> knobs;
-    OwnedArray<theme::Label> labels;
-    OwnedArray<uikf::SliderAttachment> attachments;
+    kf::OwnedArray<theme::Slider> knobs;
+    kf::OwnedArray<theme::Label> labels;
+    kf::OwnedArray<uikf::SliderAttachment> attachments;
     uikf::Children jucePart { *this };   // last: lets go of its JUCE controls first
 };
 
@@ -432,7 +433,7 @@ private:
     kf::String shown;
     std::vector<int> slices;
     KnobPanel knobs;   // Kalibre's own view (0197)
-    OwnedArray<theme::HouseButton> modes;
+    kf::OwnedArray<theme::HouseButton> modes;
     int modeShown = -1;
     float previewShown = -1;
     theme::HouseButton loadButton { ui::u8 ("Load Sample\xe2\x80\xa6"), "Choose the sample to play." };

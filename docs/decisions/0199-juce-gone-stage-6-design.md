@@ -1631,6 +1631,13 @@ switch, as the window's and the audio files' do.
   outside its JUCE halves), and the app's and engine's `juce::uint32`,
   `int64`, `uint64` and `uint8` are the standard types kf uses. The 90
   folder, leftovers, crash, backup and device-window tests pass.
+- Step 11, lists that own what they hold (19 December): JUCE's
+  `OwnedArray` ported as `kf::OwnedArray`, with JUCE's order of deleting
+  (one removed taken out first; a range first to last; clearing and the
+  list going last to first, which the views count on), proved against
+  JUCE's in a test of 36 steps (0 apart; 10 apart with Kalibre's deleting
+  from the first, restored). The app's and engine's 26 lists use it;
+  147 view and panel tests pass.
 - Build 897's rerun (16 December): the Mac's buffer sizes were the same
   both ways this time (the extra lines said Kalibre reads 16 to 4096 where
   the device says 15 to 4096, as JUCE); the no-denormals test was already

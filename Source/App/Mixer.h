@@ -9,6 +9,7 @@
 #pragma once
 
 #include "Messages.h"
+#include "OwnedArray.h"
 #include <map>
 #include <set>
 
@@ -58,7 +59,7 @@ private:
     kf::ui::View strip;          // the tracks' strips, side by side
     theme::Viewport viewport;    // Kalibre's own (0197 layer 4): scrolls them
     using Strip = ChannelStrip;
-    juce::OwnedArray<Strip> strips;
+    kf::OwnedArray<Strip> strips;
     LoudnessPanel loudness;
     kf::String shape;
     // Thousands of tracks (0175): strips are kept by track and made only for new ones;

@@ -10,6 +10,7 @@
 #pragma once
 
 #include "Messages.h"
+#include "OwnedArray.h"
 #include "CcLanes.h"
 #include "Controller.h"
 #include "Notation.h"
@@ -33,7 +34,7 @@ public:
 
 private:
     Controller& c;
-    juce::OwnedArray<theme::HouseButton> values;
+    kf::OwnedArray<theme::HouseButton> values;
     theme::HouseButton dotted { ".", "Dotted: half as long again.", true };
     theme::HouseButton triplet { "3", "Triplet: two-thirds as long.", true };
     theme::HouseButton rest { "Rest", "Move the cursor on by the value, leaving a rest." };

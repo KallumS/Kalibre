@@ -8,6 +8,7 @@
 #pragma once
 
 #include "OwnMidi.h"
+#include "OwnedArray.h"
 #include "Maths.h"
 #include "Controller.h"
 #include "Theme.h"
@@ -29,7 +30,7 @@ public:
 private:
     Controller& c;
     std::vector<ownmidi::PortInfo> ins, outs;   // Kalibre's own port lists (0199 layer 7, piece 5b)
-    juce::OwnedArray<theme::TickBox> clockOuts;
+    kf::OwnedArray<theme::TickBox> clockOuts;
     theme::TickBox sendClock { "Clock and Song Position" }, sendMtc { "Timecode (MTC)" };
     theme::ComboBox mtcRate, follow, mackieIn, mackieOut, followMtc, huiIn, huiOut;
     theme::TickBox sendMmc { "Machine Control (MMC)" }, followMmc { "Obey Machine Control" }, networkMidi { "Network MIDI" };

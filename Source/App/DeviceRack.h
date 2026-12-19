@@ -29,6 +29,7 @@
 #include "BuiltFor.h"   // KF_MAC, KF_WINDOWS, KF_LINUX (0199 layer 7)
 
 #include "Messages.h"
+#include "OwnedArray.h"
 #include "Maths.h"
 #include "Controller.h"
 #include "Theme.h"
@@ -114,8 +115,8 @@ private:
     kf::ui::View strip;                       // the devices' panels side by side, then + Add and Random
     theme::Viewport viewport;                 // Kalibre's own (0197 layer 4): scrolls the strip
     std::shared_ptr<void> swipes;
-    juce::OwnedArray<RackPanel> panels;          // Kalibre's own views (0197 layer 2)
-    juce::OwnedArray<ModulatorPanel> modulators;   // Kalibre's own views (0197)
+    kf::OwnedArray<RackPanel> panels;          // Kalibre's own views (0197 layer 2)
+    kf::OwnedArray<ModulatorPanel> modulators;   // Kalibre's own views (0197)
     theme::HouseButton addButton { "+ Add", "Add a plug-in to this track: a MIDI effect, an instrument or an audio effect." };
     theme::HouseButton random { "Random", "The chosen track's devices replaced by chance, as the top bar's Random does: an instrument if the track plays notes, "
                                           "one or two effects, and now and then a MIDI effect. Shift-click: added to the devices it has. One undo step." };

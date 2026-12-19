@@ -1,4 +1,5 @@
 #include "Maths.h"
+#include "OwnedArray.h"
 #include "Gain.h"
 #include "Mixer.h"
 #include "Uikf.h"
@@ -304,8 +305,8 @@ public:
     theme::Slider fader, pan, depth;
     theme::HouseButton mute { "M", "Mute.", true }, solo { "S", "Solo.", true }, phase { ui::u8 ("\xc3\x98"), "Invert the polarity.", true };
     theme::HouseButton mono { "Mono", "Mono: both sides play the two mixed together.", true };
-    OwnedArray<theme::HouseButton> versions;
-    OwnedArray<theme::Slider> sends;
+    kf::OwnedArray<theme::HouseButton> versions;
+    kf::OwnedArray<theme::Slider> sends;
     float meter[2] {}, rms[2] {};
     float held = 0;
     double cpu = 0;
