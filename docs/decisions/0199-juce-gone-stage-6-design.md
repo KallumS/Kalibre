@@ -1747,7 +1747,9 @@ switch, as the window's and the audio files' do.
      same way. The kept answers are the Mac's JUCE's: on Windows and
      Linux a difference between JUCE live and the kept file is said, not
      failed (`references::keepText`), as Kalibre answers as the Mac's
-     JUCE on every system, the choice made for JSON's "-+3" in layer 5.)
+     JUCE on every system, the choice made for JSON's "-+3" in layer 5.
+     Then the channel set's two, one scene on either set, as the two have
+     the same calls.)
      Build 905, CI at piece 7's end, failed on Linux on the Engine library
      search's Windows-and-Linux part (JUCE's list calls on a
      `std::vector`); `tools/other_systems.py` now compiles a file's

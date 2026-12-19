@@ -1,199 +1,265 @@
 // kf::audio::ChannelSet and its Mac speaker layouts (0199 layer 7, piece 5c, step 5, part 4b)
 // against JUCE's AudioChannelSet and CoreAudioLayouts: every answer the same, for every speaker,
 // every named set, counts to well past JUCE's named ones, abbreviations good and bad, wave masks
-// and, on the Mac, every layout tag JUCE knows.
+// and, on the Mac, every layout tag JUCE knows. Since piece 8 one scene runs on either (the two
+// have the same calls), and JUCE's answers are kept (Tests/App/References/channels/), asked
+// live only while JUCE is here.
 #include "Check.h"
 #include "BuiltFor.h"
 #include "ChannelSet.h"
 #include "ChannelSetCoreAudio.h"
+#include "References.h"
 
-#include <juce_audio_basics/juce_audio_basics.h>
-#if KF_MAC
- #include <juce_audio_basics/native/juce_CoreAudioLayouts_mac.h>
+#if KALIBRE_TESTS_ASK_JUCE
+ #include <juce_audio_basics/juce_audio_basics.h>
+ #if KF_MAC
+  #include <juce_audio_basics/native/juce_CoreAudioLayouts_mac.h>
+ #endif
 #endif
 
+#include <algorithm>
+#include <cstddef>
+#include <cstdint>
 #include <cstdio>
 #include <random>
 #include <string>
 #include <vector>
 
 using kf::audio::ChannelSet;
-using juce::AudioChannelSet;
 
 namespace
 {
-struct Compare
+namespace refs = kal::testing::references;
+
+// What a scene said: a line a case, its answers each "what=answer".
+struct Log
 {
-    int differences = 0;
-    void same (const std::string& what, const std::string& mine, const std::string& theirs)
-    {
-        if (mine == theirs) return;
-        if (++differences <= 40) std::printf ("  %s: Kalibre's \"%s\", JUCE's \"%s\"\n", what.c_str(), mine.c_str(), theirs.c_str());
-    }
-    void same (const std::string& what, long long mine, long long theirs) { same (what, std::to_string (mine), std::to_string (theirs)); }
+    std::vector<std::string> lines;
+    std::string line;
+    void say (const std::string& what, const std::string& answer) { line += what + "=" + answer + "\x1f"; }
+    void say (const std::string& what, long long answer) { say (what, std::to_string (answer)); }
+    void next() { lines.push_back (line); line.clear(); }
 };
 
-std::string typesOf (const ChannelSet& s)
-{
-    std::string out;
-    for (auto t : s.getChannelTypes()) out += std::to_string ((int) t) + ",";
-    return out;
-}
-std::string typesOf (const AudioChannelSet& s)
-{
-    std::string out;
-    for (auto t : s.getChannelTypes()) out += std::to_string ((int) t) + ",";
-    return out;
-}
 std::string text (const kf::String& s) { return s.toStdString(); }
+#if KALIBRE_TESTS_ASK_JUCE
 std::string text (const juce::String& s) { return s.toStdString(); }
+#endif
 
-ChannelSet mineOf (const AudioChannelSet& s)
+template <typename Set>
+std::string typesOf (const Set& s)
 {
-    ChannelSet m;
-    for (auto t : s.getChannelTypes()) m.addChannel ((ChannelSet::ChannelType) (int) t);
-    return m;
+    std::string out;
+    for (auto t : s.getChannelTypes()) out += std::to_string ((int) t) + ",";
+    return out;
 }
 
-// Every function of one set, side by side.
-void compareSets (Compare& c, const std::string& name, const ChannelSet& m, const AudioChannelSet& j)
+// A set made from a list of speakers, each side's list.
+ChannelSet withChannels (const ChannelSet*, const std::vector<int>& types)
 {
-    c.same (name + " types", typesOf (m), typesOf (j));
-    c.same (name + " size", m.size(), j.size());
-    c.same (name + " disabled", m.isDisabled(), j.isDisabled());
-    c.same (name + " description", text (m.getDescription()), text (j.getDescription()));
-    c.same (name + " speakers", text (m.getSpeakerArrangementAsString()), text (j.getSpeakerArrangementAsString()));
-    c.same (name + " discrete", m.isDiscreteLayout(), j.isDiscreteLayout());
-    c.same (name + " ambisonic order", m.getAmbisonicOrder(), j.getAmbisonicOrder());
-    c.same (name + " wave mask", m.getWaveChannelMask(), j.getWaveChannelMask());
-    for (int i = -1; i <= j.size() + 1; ++i)
-        c.same (name + " type of " + std::to_string (i), (int) m.getTypeOfChannel (i), (int) j.getTypeOfChannel (i));
-    for (int t = 0; t < 140; ++t)
-        c.same (name + " index of " + std::to_string (t), m.getChannelIndexForType ((ChannelSet::ChannelType) t),
-                j.getChannelIndexForType ((AudioChannelSet::ChannelType) t));
-    const auto back = text (j.getSpeakerArrangementAsString());
-    c.same (name + " from its speakers", typesOf (ChannelSet::fromAbbreviatedString (back)), typesOf (AudioChannelSet::fromAbbreviatedString (back)));
+    std::vector<ChannelSet::ChannelType> l;
+    for (int t : types) l.push_back ((ChannelSet::ChannelType) t);
+    return ChannelSet::channelSetWithChannels (l);
+}
+#if KALIBRE_TESTS_ASK_JUCE
+juce::AudioChannelSet withChannels (const juce::AudioChannelSet*, const std::vector<int>& types)
+{
+    juce::Array<juce::AudioChannelSet::ChannelType> l;
+    for (int t : types) l.add ((juce::AudioChannelSet::ChannelType) t);
+    return juce::AudioChannelSet::channelSetWithChannels (l);
+}
+#endif
+
+// Every function of one set.
+template <typename Set>
+void describe (Log& log, const std::string& name, const Set& s)
+{
+    using Type = typename Set::ChannelType;
+    log.say (name + " types", typesOf (s));
+    log.say (name + " size", s.size());
+    log.say (name + " disabled", s.isDisabled());
+    log.say (name + " description", text (s.getDescription()));
+    log.say (name + " speakers", text (s.getSpeakerArrangementAsString()));
+    log.say (name + " discrete", s.isDiscreteLayout());
+    log.say (name + " ambisonic order", s.getAmbisonicOrder());
+    log.say (name + " wave mask", s.getWaveChannelMask());
+    for (int i = -1; i <= s.size() + 1; ++i) log.say (name + " type of " + std::to_string (i), (int) s.getTypeOfChannel (i));
+    for (int t = 0; t < 140; ++t) log.say (name + " index of " + std::to_string (t), s.getChannelIndexForType ((Type) t));
+    const auto back = text (s.getSpeakerArrangementAsString());
+    log.say (name + " from its speakers", typesOf (Set::fromAbbreviatedString (back)));
+    log.next();
 }
 
-std::vector<std::pair<std::string, std::pair<ChannelSet, AudioChannelSet>>> named()
+template <typename Set>
+std::vector<std::pair<std::string, Set>> named()
 {
-    using M = ChannelSet;
-    using J = AudioChannelSet;
+    using S = Set;
     return {
-        { "disabled", { M::disabled(), J::disabled() } }, { "mono", { M::mono(), J::mono() } }, { "stereo", { M::stereo(), J::stereo() } },
-        { "LCR", { M::createLCR(), J::createLCR() } }, { "LRS", { M::createLRS(), J::createLRS() } }, { "LCRS", { M::createLCRS(), J::createLCRS() } },
-        { "5.0", { M::create5point0(), J::create5point0() } }, { "5.1", { M::create5point1(), J::create5point1() } },
-        { "6.0", { M::create6point0(), J::create6point0() } }, { "6.1", { M::create6point1(), J::create6point1() } },
-        { "6.0 music", { M::create6point0Music(), J::create6point0Music() } }, { "6.1 music", { M::create6point1Music(), J::create6point1Music() } },
-        { "7.0", { M::create7point0(), J::create7point0() } }, { "7.0 SDDS", { M::create7point0SDDS(), J::create7point0SDDS() } },
-        { "7.1", { M::create7point1(), J::create7point1() } }, { "7.1 SDDS", { M::create7point1SDDS(), J::create7point1SDDS() } },
-        { "5.0.2", { M::create5point0point2(), J::create5point0point2() } }, { "5.1.2", { M::create5point1point2(), J::create5point1point2() } },
-        { "5.0.4", { M::create5point0point4(), J::create5point0point4() } }, { "5.1.4", { M::create5point1point4(), J::create5point1point4() } },
-        { "7.0.2", { M::create7point0point2(), J::create7point0point2() } }, { "7.1.2", { M::create7point1point2(), J::create7point1point2() } },
-        { "7.0.4", { M::create7point0point4(), J::create7point0point4() } }, { "7.1.4", { M::create7point1point4(), J::create7point1point4() } },
-        { "7.0.6", { M::create7point0point6(), J::create7point0point6() } }, { "7.1.6", { M::create7point1point6(), J::create7point1point6() } },
-        { "9.0.4", { M::create9point0point4(), J::create9point0point4() } }, { "9.1.4", { M::create9point1point4(), J::create9point1point4() } },
-        { "9.0.6", { M::create9point0point6(), J::create9point0point6() } }, { "9.1.6", { M::create9point1point6(), J::create9point1point6() } },
-        { "9.0.4 ITU", { M::create9point0point4ITU(), J::create9point0point4ITU() } }, { "9.1.4 ITU", { M::create9point1point4ITU(), J::create9point1point4ITU() } },
-        { "9.0.6 ITU", { M::create9point0point6ITU(), J::create9point0point6ITU() } }, { "9.1.6 ITU", { M::create9point1point6ITU(), J::create9point1point6ITU() } },
-        { "quad", { M::quadraphonic(), J::quadraphonic() } }, { "pentagonal", { M::pentagonal(), J::pentagonal() } },
-        { "hexagonal", { M::hexagonal(), J::hexagonal() } }, { "octagonal", { M::octagonal(), J::octagonal() } },
+        { "disabled", S::disabled() }, { "mono", S::mono() }, { "stereo", S::stereo() },
+        { "LCR", S::createLCR() }, { "LRS", S::createLRS() }, { "LCRS", S::createLCRS() },
+        { "5.0", S::create5point0() }, { "5.1", S::create5point1() },
+        { "6.0", S::create6point0() }, { "6.1", S::create6point1() },
+        { "6.0 music", S::create6point0Music() }, { "6.1 music", S::create6point1Music() },
+        { "7.0", S::create7point0() }, { "7.0 SDDS", S::create7point0SDDS() },
+        { "7.1", S::create7point1() }, { "7.1 SDDS", S::create7point1SDDS() },
+        { "5.0.2", S::create5point0point2() }, { "5.1.2", S::create5point1point2() },
+        { "5.0.4", S::create5point0point4() }, { "5.1.4", S::create5point1point4() },
+        { "7.0.2", S::create7point0point2() }, { "7.1.2", S::create7point1point2() },
+        { "7.0.4", S::create7point0point4() }, { "7.1.4", S::create7point1point4() },
+        { "7.0.6", S::create7point0point6() }, { "7.1.6", S::create7point1point6() },
+        { "9.0.4", S::create9point0point4() }, { "9.1.4", S::create9point1point4() },
+        { "9.0.6", S::create9point0point6() }, { "9.1.6", S::create9point1point6() },
+        { "9.0.4 ITU", S::create9point0point4ITU() }, { "9.1.4 ITU", S::create9point1point4ITU() },
+        { "9.0.6 ITU", S::create9point0point6ITU() }, { "9.1.6 ITU", S::create9point1point6ITU() },
+        { "quad", S::quadraphonic() }, { "pentagonal", S::pentagonal() },
+        { "hexagonal", S::hexagonal() }, { "octagonal", S::octagonal() },
     };
 }
-} // namespace
 
-TEST ("stage 6 (0199, layer 7, piece 5c): Kalibre's own channel set gives JUCE's answers: every speaker's name and abbreviation, every named set, every count, abbreviations good and bad, wave masks")
+template <typename Set>
+std::vector<std::string> sets()
 {
-    Compare c;
+    using Type = typename Set::ChannelType;
+    Log log;
     // Every speaker's names, and back from its abbreviation.
     for (int t = 0; t < 1100; ++t)
     {
-        const auto mt = (ChannelSet::ChannelType) t;
-        const auto jt = (AudioChannelSet::ChannelType) t;
         const auto n = std::to_string (t);
-        c.same ("name of " + n, text (ChannelSet::getChannelTypeName (mt)), text (AudioChannelSet::getChannelTypeName (jt)));
-        const auto abbr = text (AudioChannelSet::getAbbreviatedChannelTypeName (jt));
-        c.same ("abbreviation of " + n, text (ChannelSet::getAbbreviatedChannelTypeName (mt)), abbr);
-        c.same ("type of \"" + abbr + "\"", (int) ChannelSet::getChannelTypeFromAbbreviation (abbr), (int) AudioChannelSet::getChannelTypeFromAbbreviation (abbr));
+        log.say ("name of " + n, text (Set::getChannelTypeName ((Type) t)));
+        const auto abbr = text (Set::getAbbreviatedChannelTypeName ((Type) t));
+        log.say ("abbreviation of " + n, abbr);
+        log.say ("type of \"" + abbr + "\"", (int) Set::getChannelTypeFromAbbreviation (abbr));
+        log.next();
     }
     for (const char* abbr : { "", " ", "W", "X", "Y", "Z", "Pl", "Pr", "l", "lfe", "LFE", "0", "-1", "1", "12x", "007", "ACN", "ACN64", "acn1", "Tsl ", "\"L\"" })
-        c.same (std::string ("type of \"") + abbr + "\"", (int) ChannelSet::getChannelTypeFromAbbreviation (abbr), (int) AudioChannelSet::getChannelTypeFromAbbreviation (abbr));
+        log.say (std::string ("type of \"") + abbr + "\"", (int) Set::getChannelTypeFromAbbreviation (abbr));
+    log.next();
 
     // The named sets, every function of each, and every pair's order.
-    const auto sets = named();
-    for (auto& [name, both] : sets) compareSets (c, name, both.first, both.second);
-    for (auto& a : sets)
-        for (auto& b : sets)
-            c.same (a.first + " < " + b.first, a.second.first < b.second.first, a.second.second < b.second.second);
+    const auto all = named<Set>();
+    for (auto& [name, s] : all) describe (log, name, s);
+    for (auto& a : all)
+    {
+        for (auto& b : all) log.say (a.first + " < " + b.first, a.second < b.second);
+        log.next();
+    }
 
     // By count: well past JUCE's named ones, and ambisonic to the seventh order.
     for (int n = 0; n <= 70; ++n)
     {
         const auto k = std::to_string (n);
-        compareSets (c, "canonical " + k, ChannelSet::canonicalChannelSet (n), AudioChannelSet::canonicalChannelSet (n));
-        compareSets (c, "named " + k, ChannelSet::namedChannelSet (n), AudioChannelSet::namedChannelSet (n));
-        compareSets (c, "discrete " + k, ChannelSet::discreteChannels (n), AudioChannelSet::discreteChannels (n));
-        const auto mine = ChannelSet::channelSetsWithNumberOfChannels (n);
-        const auto theirs = AudioChannelSet::channelSetsWithNumberOfChannels (n);
-        c.same ("sets of " + k, (long long) mine.size(), theirs.size());
-        for (size_t i = 0; i < mine.size() && (int) i < theirs.size(); ++i)
-            c.same ("set " + std::to_string (i) + " of " + k, typesOf (mine[i]), typesOf (theirs[(int) i]));
-        c.same ("ambisonic order for " + k, ChannelSet::getAmbisonicOrderForNumChannels (n), AudioChannelSet::getAmbisonicOrderForNumChannels (n));
-        c.same ("ambisonic order to 3 for " + k, ChannelSet::getAmbisonicOrderForNumChannels (n, 3), AudioChannelSet::getAmbisonicOrderForNumChannels (n, 3));
+        describe (log, "canonical " + k, Set::canonicalChannelSet (n));
+        describe (log, "named " + k, Set::namedChannelSet (n));
+        describe (log, "discrete " + k, Set::discreteChannels (n));
+        const auto ofCount = Set::channelSetsWithNumberOfChannels (n);
+        log.say ("sets of " + k, (long long) ofCount.size());
+        for (int i = 0; i < (int) ofCount.size(); ++i) log.say ("set " + std::to_string (i) + " of " + k, typesOf (ofCount[(size_t) i]));
+        log.say ("ambisonic order for " + k, Set::getAmbisonicOrderForNumChannels (n));
+        log.say ("ambisonic order to 3 for " + k, Set::getAmbisonicOrderForNumChannels (n, 3));
+        log.next();
     }
-    for (int order = 0; order <= 7; ++order) compareSets (c, "ambisonic " + std::to_string (order), ChannelSet::ambisonic (order), AudioChannelSet::ambisonic (order));
-    compareSets (c, "ambisonic", ChannelSet::ambisonic(), AudioChannelSet::ambisonic());
+    for (int order = 0; order <= 7; ++order) describe (log, "ambisonic " + std::to_string (order), Set::ambisonic (order));
+    describe (log, "ambisonic", Set::ambisonic());
 
     // Sets from text: their own speakers, spaces of every kind, quotes, numbers, repeats.
     for (const char* s : { "", "L R", "L  R  C", " L R ", "L\tR\nC\rLfe", "\"L R\" C", "L \"R C", "R L", "L L R", "1 2 3", "3 1", "W X Y Z",
                            "ACN0 ACN4 ACN63", "Pl Pr Bfl", "L R C Lfe Ls Rs Lc Rc Cs Lrs Rrs Tm Tfl Tfc Tfr Trl Trc Trr Wl Wr Lfe2 Lss Rss Tsl Tsr", "nonsense 2" })
-        compareSets (c, std::string ("from \"") + s + "\"", ChannelSet::fromAbbreviatedString (s), AudioChannelSet::fromAbbreviatedString (s));
+        describe (log, std::string ("from \"") + s + "\"", Set::fromAbbreviatedString (s));
 
     // Wave masks: the usual, all of them, and more bits than a wave file has.
     for (std::int32_t mask : { 0, 1, 2, 3, 4, 0x3f, 0x60f, 0x3ffff, 0x7ffff, -1, (std::int32_t) 0x80000003 })
-        compareSets (c, "wave mask " + std::to_string (mask), ChannelSet::fromWaveChannelMask (mask), AudioChannelSet::fromWaveChannelMask (mask));
+        describe (log, "wave mask " + std::to_string (mask), Set::fromWaveChannelMask (mask));
 
     // Sets built and cut by chance: added, taken out, intersected.
     std::mt19937 rnd (11);
     for (int round = 0; round < 300; ++round)
     {
-        ChannelSet m, other;
-        AudioChannelSet j, jOther;
-        juce::Array<AudioChannelSet::ChannelType> list;
-        std::vector<ChannelSet::ChannelType> mineList;
+        Set s, other;
+        std::vector<int> list;
         for (int k = 0; k < 12; ++k)
         {
             const int t = (int) (rnd() % 3 == 0 ? 128 + rnd() % 40 : 1 + rnd() % 99);
-            if (rnd() % 4 == 0) { m.removeChannel ((ChannelSet::ChannelType) t); j.removeChannel ((AudioChannelSet::ChannelType) t); }
-            else { m.addChannel ((ChannelSet::ChannelType) t); j.addChannel ((AudioChannelSet::ChannelType) t); }
+            if (rnd() % 4 == 0) s.removeChannel ((Type) t);
+            else s.addChannel ((Type) t);
             const int u = 1 + (int) (rnd() % 140);
-            other.addChannel ((ChannelSet::ChannelType) u);
-            jOther.addChannel ((AudioChannelSet::ChannelType) u);
-            if (! list.contains ((AudioChannelSet::ChannelType) u)) { list.add ((AudioChannelSet::ChannelType) u); mineList.push_back ((ChannelSet::ChannelType) u); }
+            other.addChannel ((Type) u);
+            if (std::find (list.begin(), list.end(), u) == list.end()) list.push_back (u);
         }
         const auto r = std::to_string (round);
-        compareSets (c, "by chance " + r, m, j);
-        c.same ("by chance " + r + " == the other", m == other, j == jOther);
-        c.same ("by chance " + r + " < the other", m < other, j < jOther);
-        c.same ("by chance " + r + " from its list", typesOf (ChannelSet::channelSetWithChannels (mineList)), typesOf (AudioChannelSet::channelSetWithChannels (list)));
-        m.intersect (other);
-        j.intersect (jOther);
-        compareSets (c, "by chance " + r + " intersected", m, j);
+        describe (log, "by chance " + r, s);
+        log.say ("by chance " + r + " == the other", s == other);
+        log.say ("by chance " + r + " < the other", s < other);
+        log.say ("by chance " + r + " from its list", typesOf (withChannels ((const Set*) nullptr, list)));
+        log.next();
+        s.intersect (other);
+        describe (log, "by chance " + r + " intersected", s);
     }
-    std::printf ("  %d differences\n", c.differences);
-    CHECK_EQ (c.differences, 0);
+    return log.lines;
+}
+} // namespace
+
+TEST ("stage 6 (0199, layer 7, piece 5c): Kalibre's own channel set gives JUCE's answers: every speaker's name and abbreviation, every named set, every count, abbreviations good and bad, wave masks")
+{
+   #if KALIBRE_TESTS_ASK_JUCE
+    refs::keepLines ("channels/sets.txt", sets<juce::AudioChannelSet>());
+   #endif
+    const auto ours = sets<ChannelSet>();
+    const int apart = refs::differingLines ("channels/sets.txt", ours);
+    std::printf ("  %d cases, %d differences\n", (int) ours.size(), apart);
+    CHECK_EQ (apart, 0);
 }
 
 #if KF_MAC
-TEST ("stage 6 (0199, layer 7, piece 5c): Kalibre's own Mac speaker layouts give JUCE's answers: every tag JUCE knows and more, layouts by bitmap, by channel and in order, and each set's tag")
+namespace
 {
-    namespace ca = kf::audio::coreaudio;
-    Compare c;
-    std::vector<AudioChannelLayoutTag> tags;
-    for (auto t : juce::CoreAudioLayouts::getKnownCoreAudioTags()) tags.push_back (t);
-    const auto mine = ca::knownTags();
-    c.same ("known tags", (long long) mine.size(), (long long) tags.size());
-    for (size_t i = 0; i < mine.size() && i < tags.size(); ++i) c.same ("known tag " + std::to_string (i), mine[i], tags[i]);
+namespace ca = kf::audio::coreaudio;
+
+// Each side's Mac layouts.
+struct KfLayouts
+{
+    using Set = ChannelSet;
+    static std::vector<AudioChannelLayoutTag> known() { return ca::knownTags(); }
+    static Set fromTag (AudioChannelLayoutTag t) { return ca::fromCoreAudio (t); }
+    static Set fromLayout (const AudioChannelLayout& l) { return ca::fromCoreAudio (l); }
+    static std::string speakers (AudioChannelLayoutTag t)
+    {
+        std::string out;
+        for (auto s : ca::speakersOf (t)) out += std::to_string ((int) s) + ",";
+        return out;
+    }
+    static AudioChannelLayoutTag toTag (const Set& s) { return ca::toCoreAudio (s); }
+};
+#if KALIBRE_TESTS_ASK_JUCE
+struct JuceLayouts
+{
+    using Set = juce::AudioChannelSet;
+    static std::vector<AudioChannelLayoutTag> known()
+    {
+        std::vector<AudioChannelLayoutTag> tags;
+        for (auto t : juce::CoreAudioLayouts::getKnownCoreAudioTags()) tags.push_back (t);
+        return tags;
+    }
+    static Set fromTag (AudioChannelLayoutTag t) { return juce::CoreAudioLayouts::fromCoreAudio (t); }
+    static Set fromLayout (const AudioChannelLayout& l) { return juce::CoreAudioLayouts::fromCoreAudio (l); }
+    static std::string speakers (AudioChannelLayoutTag t)
+    {
+        std::string out;
+        for (auto s : juce::CoreAudioLayouts::getSpeakerLayoutForCoreAudioTag (t)) out += std::to_string ((int) s) + ",";
+        return out;
+    }
+    static AudioChannelLayoutTag toTag (const Set& s) { return juce::CoreAudioLayouts::toCoreAudio (s); }
+};
+#endif
+
+template <typename X>
+std::vector<std::string> layouts()
+{
+    using Set = typename X::Set;
+    Log log;
+    auto tags = X::known();
+    log.say ("known tags", (long long) tags.size());
+    for (size_t i = 0; i < tags.size(); ++i) log.say ("known tag " + std::to_string (i), tags[i]);
+    log.next();
     // Tags JUCE hasn't in its table: numbered, ambisonic of every count, unknown kinds.
     for (unsigned n : { 0u, 1u, 2u, 3u, 4u, 9u, 16u, 17u, 25u, 36u, 49u, 64u, 65u })
     {
@@ -207,17 +273,13 @@ TEST ("stage 6 (0199, layer 7, piece 5c): Kalibre's own Mac speaker layouts give
         const auto t = std::to_string (tag);
         if ((tag & 0xffff0000) != kAudioChannelLayoutTag_DiscreteInOrder)   // JUCE asks for the whole layout for those
         {
-            const auto m = ca::fromCoreAudio (tag);
-            const auto j = juce::CoreAudioLayouts::fromCoreAudio (tag);
-            compareSets (c, "tag " + t, m, j);
-            std::string ms, js;
-            for (auto s : ca::speakersOf (tag)) ms += std::to_string ((int) s) + ",";
-            for (auto s : juce::CoreAudioLayouts::getSpeakerLayoutForCoreAudioTag (tag)) js += std::to_string ((int) s) + ",";
-            c.same ("speakers of tag " + t, ms, js);
+            describe (log, "tag " + t, X::fromTag (tag));
+            log.say ("speakers of tag " + t, X::speakers (tag));
+            log.next();
         }
         AudioChannelLayout l {};
         l.mChannelLayoutTag = tag;
-        compareSets (c, "layout " + t, ca::fromCoreAudio (l), juce::CoreAudioLayouts::fromCoreAudio (l));
+        describe (log, "layout " + t, X::fromLayout (l));
     }
     // By bitmap.
     for (UInt32 bitmap : { 0u, 1u, 3u, 7u, 0x3fu, 0x3ffffu, 0xffffffffu })
@@ -225,7 +287,7 @@ TEST ("stage 6 (0199, layer 7, piece 5c): Kalibre's own Mac speaker layouts give
         AudioChannelLayout l {};
         l.mChannelLayoutTag = kAudioChannelLayoutTag_UseChannelBitmap;
         l.mChannelBitmap = bitmap;
-        compareSets (c, "bitmap " + std::to_string (bitmap), ca::fromCoreAudio (l), juce::CoreAudioLayouts::fromCoreAudio (l));
+        describe (log, "bitmap " + std::to_string (bitmap), X::fromLayout (l));
     }
     // By each channel's label: Apple's labels, some JUCE has no speaker for, repeats, numbered ones.
     const AudioChannelLabel labels[] = { kAudioChannelLabel_Left, kAudioChannelLabel_Right, kAudioChannelLabel_Center, kAudioChannelLabel_Mono,
@@ -248,17 +310,31 @@ TEST ("stage 6 (0199, layer 7, piece 5c): Kalibre's own Mac speaker layouts give
         l->mChannelLayoutTag = kAudioChannelLayoutTag_UseChannelDescriptions;
         l->mNumberChannelDescriptions = (UInt32) count;
         for (int i = 0; i < count; ++i) l->mChannelDescriptions[i].mChannelLabel = labels[rnd() % std::size (labels)];
-        compareSets (c, "described " + std::to_string (round), ca::fromCoreAudio (*l), juce::CoreAudioLayouts::fromCoreAudio (*l));
+        describe (log, "described " + std::to_string (round), X::fromLayout (*l));
     }
     // Each set's tag: the named ones, every count, ambisonic.
-    std::vector<std::pair<ChannelSet, AudioChannelSet>> sets;
-    for (auto& [name, both] : named()) sets.push_back (both);
-    for (int n = 0; n <= 40; ++n) sets.push_back ({ ChannelSet::discreteChannels (n), AudioChannelSet::discreteChannels (n) });
+    std::vector<Set> all;
+    for (auto& [name, s] : named<Set>()) all.push_back (s);
+    for (int n = 0; n <= 40; ++n) all.push_back (Set::discreteChannels (n));
     for (int n = 0; n <= 16; ++n)
-        for (size_t i = 0; i < ChannelSet::channelSetsWithNumberOfChannels (n).size(); ++i)
-            sets.push_back ({ ChannelSet::channelSetsWithNumberOfChannels (n)[i], AudioChannelSet::channelSetsWithNumberOfChannels (n)[(int) i] });
-    for (auto& [m, j] : sets) c.same ("tag for " + typesOf (j), ca::toCoreAudio (m), juce::CoreAudioLayouts::toCoreAudio (j));
-    std::printf ("  %d differences\n", c.differences);
-    CHECK_EQ (c.differences, 0);
+    {
+        const auto ofCount = Set::channelSetsWithNumberOfChannels (n);
+        for (int i = 0; i < (int) ofCount.size(); ++i) all.push_back (ofCount[(size_t) i]);
+    }
+    for (auto& s : all) log.say ("tag for " + typesOf (s), X::toTag (s));
+    log.next();
+    return log.lines;
+}
+} // namespace
+
+TEST ("stage 6 (0199, layer 7, piece 5c): Kalibre's own Mac speaker layouts give JUCE's answers: every tag JUCE knows and more, layouts by bitmap, by channel and in order, and each set's tag")
+{
+   #if KALIBRE_TESTS_ASK_JUCE
+    refs::keepLines ("channels/mac-layouts.txt", layouts<JuceLayouts>());
+   #endif
+    const auto ours = layouts<KfLayouts>();
+    const int apart = refs::differingLines ("channels/mac-layouts.txt", ours);
+    std::printf ("  %d cases, %d differences\n", (int) ours.size(), apart);
+    CHECK_EQ (apart, 0);
 }
 #endif

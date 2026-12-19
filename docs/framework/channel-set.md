@@ -75,6 +75,11 @@ None. There's no way back to JUCE's: both give the same answers.
 | Sets from text (spaces, quotes, numbers, repeats), wave masks, sets built and cut by chance | the same | passes | passes |
 | Every Apple layout tag JUCE knows, and layouts by bitmap, by channel and in order; each set's tag | "Kalibre's own Mac speaker layouts give JUCE's answers…" (Mac) | passes | passes |
 
+Both tests keep JUCE's answers (0199 layer 7, piece 8): one scene runs on
+either set (they have the same calls), a line of answers a case (2,397 and
+621), JUCE's kept as fingerprints in `Tests/App/References/channels/`,
+asked live only while JUCE is fetched.
+
 ## Measures
 
 None: it's settled when a plug-in's layout is, not while sound plays.
