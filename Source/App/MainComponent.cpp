@@ -887,7 +887,7 @@ struct Choices : kf::ui::View
     void paint (kf::draw::Canvas& canvas) override
     {
         Pen g (canvas);
-        g.setFont (FontOptions (theme::smallPoints, Font::bold));
+        g.setFont (kf::draw::ofHeight (theme::smallPoints, { 0, true }));   // JUCE's FontOptions (11, bold): 11 high, not 11 points
         for (auto& [name, y] : headings)
         {
             g.setColour (theme::textOnRaised);   // 7.8:1 on a raised panel

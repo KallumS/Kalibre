@@ -3274,7 +3274,14 @@ TEST ("ui (0197, layer 7): the settings windows are Kalibre's own: each drawn as
         w.setTopLeftPosition (juce::Desktop::getMousePosition() + juce::Point<int> (40, 40));
         w.setVisible (true);
         MessageManager::getInstance()->runDispatchLoopUntil (50);
-        return w.snapshot (1.0f);
+        // Kalibre's window drawn by JUCE's canvas, to hold it to JUCE's window to the pixel;
+        // its own snapshot (the system's canvas, as on screen) is held to this below.
+        if (w.ownWindow() == nullptr) return juceImageOf (w.snapshot (1.0f));
+        Image image (Image::ARGB, w.content().getWidth(), w.content().getHeight(), true);
+        Graphics g (image);
+        JuceCanvas canvas (g);
+        w.paintTo (canvas);
+        return image;
     };
     for (auto& [title, make] : windows)
     {
@@ -3322,6 +3329,28 @@ TEST ("ui (0197, layer 7): the settings windows are Kalibre's own: each drawn as
                 }
         CHECK_EQ (apart, 0);
         theirs->setVisible (false);
+
+        // Its own snapshot, drawn by the system's canvas as the window on screen is (0199 layer
+        // 7, piece 6, step 8): the same picture as JUCE's canvas drew of it but for the
+        // letters' edges, which Core Text, DirectWrite and Pango smooth their own ways (the
+        // musician's rule: the look needn't match JUCE's there). Studio's, on the Mac: 2.6%.
+        {
+            const auto mine = own->snapshot (1.0f);
+            CHECK_EQ (mine.getWidth(), a.getWidth());
+            CHECK_EQ (mine.getHeight(), a.getHeight());
+            int letters = 0;
+            for (int y = 0; y < jmin (mine.getHeight(), a.getHeight()); ++y)
+                for (int x = 0; x < jmin (mine.getWidth(), a.getWidth()); ++x)
+                {
+                    const auto p = juce::Colour (mine.pixel (x, y)), q = a.getPixelAt (x, y);
+                    const int d = jmax (std::abs ((int) p.getRed() - (int) q.getRed()), std::abs ((int) p.getGreen() - (int) q.getGreen()),
+                                        std::abs ((int) p.getBlue() - (int) q.getBlue()), std::abs ((int) p.getAlpha() - (int) q.getAlpha()));
+                    letters += d > 8 ? 1 : 0;
+                }
+            const double share = 100.0 * letters / jmax (1, mine.getWidth() * mine.getHeight());
+            std::printf ("      its own snapshot: %.1f%% of pixels more than 8 of 255 from JUCE's canvas's (the letters' edges)\n", share);
+            CHECK (share < 5.0);
+        }
 
         // Command-W closes it, and Esc, as JUCE's did.
         if (auto* w = own->ownWindow())

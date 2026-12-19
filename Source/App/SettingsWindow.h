@@ -15,6 +15,7 @@
 #pragma once
 
 #include "Ui.h"
+#include "Image.h"
 
 #include <juce_gui_basics/juce_gui_basics.h>
 
@@ -66,7 +67,9 @@ public:
 
     kf::ui::View& content() { return *view; }
     // What it shows, as a picture this many pixels a point (the guide's, KalibreRender).
-    juce::Image snapshot (float scale) const;
+    kf::draw::Image snapshot (float scale) const;
+    // What it shows, drawn onto any canvas (the snapshot's; a test's JUCE one, to compare).
+    void paintTo (kf::draw::Canvas&) const;
 
     kf::ui::Window* ownWindow() const;           // Kalibre's own (0197 layer 7); nullptr only in a test's other window
 

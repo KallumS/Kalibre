@@ -176,6 +176,8 @@ void setScale (float);
 inline int px (int points) { return kf::roundToInt ((float) points * scale()); }
 
 juce::Font font (float points = bodyPoints, bool bold = false);
+// The same font as Kalibre's own (0199 layer 7, piece 6, step 8): what it's measured and drawn in.
+kf::draw::Font drawFont (float points = bodyPoints, bool bold = false);
 
 // A control reached with Tab is ringed in focusRing, inside its bounds.
 void drawFocusRing (juce::Graphics&, juce::Rectangle<float>, float radius = cornerRadius);

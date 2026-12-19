@@ -239,7 +239,7 @@ void ArticulationManagerView::Maps::paintListBoxItem (int row, Pen& g, int w, in
     g.setFont (theme::font (theme::smallPoints));
     const kf::String where = r.inLibrary && r.inSong ? "Library, This Song" : r.inLibrary ? "Library" : "This Song";
     const kf::String tail = kf::String ((int) r.map.articulations.size()) + ui::u8 (" \xc2\xb7 ") + where;
-    const int tailW = kf::smallest (w * 4 / 10 - 8, GlyphArrangement::getStringWidthInt (g.getCurrentFont(), toJuce (tail)) + 4);
+    const int tailW = kf::smallest (w * 4 / 10 - 8, kf::draw::textWidthInt (tail, g.getCurrentDrawFont()) + 4);
     g.drawText (tail, w - 8 - tailW, 0, tailW, h, kf::draw::centredRight, true);
     // Its folder (0185), its last parts if it's long: where it is in the library.
     if (! r.map.folder.empty())
@@ -249,7 +249,7 @@ void ArticulationManagerView::Maps::paintListBoxItem (int row, Pen& g, int w, in
         auto parts = kf::fromTokens (r.map.folder, "/", "");
         kf::removeEmptyStrings (parts);
         kf::String shown = kf::join (parts, ui::u8 (" \xe2\x80\xba "));
-        for (int from = 1; from < (int) parts.size() && GlyphArrangement::getStringWidthInt (g.getCurrentFont(), toJuce (shown)) > room; ++from)
+        for (int from = 1; from < (int) parts.size() && kf::draw::textWidthInt (shown, g.getCurrentDrawFont()) > room; ++from)
         {
             const std::vector<kf::String> tail (parts.begin() + from, parts.end());
             shown = ui::u8 ("\xe2\x80\xa6 \xe2\x80\xba ") + kf::join (tail, ui::u8 (" \xe2\x80\xba "));

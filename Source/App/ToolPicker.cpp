@@ -124,18 +124,11 @@ Icon iconFor (Tool t)
     return i;
 }
 
-void drawIcon (Graphics& g, const Icon& icon, kf::draw::Rect r, kf::draw::Colour colour, float width)
-{
-    const auto fit = AffineTransform::scale (r.getWidth() / 24.0f, r.getHeight() / 24.0f).translated (r.getX(), r.getY());
-    g.setColour (juceColour (colour));   // JUCE's picture, for the pointer
-    g.fillPath (icon.fill, fit);
-    g.strokePath (icon.stroke, PathStrokeType (width * r.getWidth() / 24.0f, PathStrokeType::curved, PathStrokeType::rounded), fit);
-}
 } // namespace
 
 void draw (Pen& g, tools::Tool t, kf::draw::Rect r, kf::draw::Colour colour)
 {
-    // As drawIcon: the shapes moved into the square, the lines stroked there at the width asked.
+    // The shapes moved into the square, the lines stroked there at the width asked.
     const auto icon = iconFor (t);
     const auto fit = AffineTransform::scale (r.getWidth() / 24.0f, r.getHeight() / 24.0f).translated (r.getX(), r.getY());
     auto fill = icon.fill, stroke = icon.stroke;
@@ -144,6 +137,26 @@ void draw (Pen& g, tools::Tool t, kf::draw::Rect r, kf::draw::Colour colour)
     g.setColour (colour);
     g.fillPath (fill);
     g.strokePath (stroke, kf::draw::Stroke (1.7f * r.getWidth() / 24.0f, kf::draw::Stroke::Joint::Curved, kf::draw::Stroke::End::Rounded));
+}
+
+void drawCursor (kf::draw::Canvas& canvas, tools::Tool t)
+{
+    constexpr int size = 48;
+    Pen g (canvas);
+    const auto icon = iconFor (t);
+    const auto r = kf::draw::Rect (0, 0, (float) size, (float) size).reduced (3);
+    const auto fit = AffineTransform::scale (r.getWidth() / 24.0f, r.getHeight() / 24.0f).translated (r.getX(), r.getY());
+    auto fill = icon.fill, stroke = icon.stroke;
+    fill.applyTransform (fit);
+    stroke.applyTransform (fit);
+    auto lines = [&] (const Path& p, float width) { g.strokePath (p, kf::draw::Stroke (width, kf::draw::Stroke::Joint::Curved, kf::draw::Stroke::End::Rounded)); };
+    g.setColour (theme::playhead);
+    g.fillPath (fill);
+    lines (stroke, 4.2f * r.getWidth() / 24.0f);
+    g.strokePath (fill, kf::draw::Stroke (2.5f));   // JUCE's PathStrokeType (2.5f): mitred, flat ends
+    g.setColour (theme::ink);
+    g.fillPath (fill);
+    lines (stroke, 1.7f * r.getWidth() / 24.0f);
 }
 
 kf::ui::Cursor cursor (tools::Tool t)
@@ -156,18 +169,9 @@ kf::ui::Cursor cursor (tools::Tool t)
     static std::map<int, kf::ui::Cursor> made;
     if (auto it = made.find ((int) t); it != made.end()) return it->second;
     constexpr int size = 48;
-    Image im (Image::ARGB, size, size, true);
-    {
-        Graphics g (im);
-        const auto icon = iconFor (t);
-        const auto r = kf::draw::Rect (0, 0, (float) size, (float) size).reduced (3);
-        drawIcon (g, icon, r, theme::playhead, 4.2f);
-        // The fills' light edge, then the ink on top.
-        const auto fit = AffineTransform::scale (r.getWidth() / 24.0f).translated (r.getX(), r.getY());
-        g.setColour (juceColour (theme::playhead));
-        g.strokePath (icon.fill, PathStrokeType (2.5f), fit);
-        drawIcon (g, icon, r, theme::ink, 1.7f);
-    }
+    // Drawn by the system's own canvas (0199 layer 7, piece 6, step 8; JUCE's Graphics
+    // before): the light edge round the shapes and the fills', then the ink.
+    const auto im = kf::draw::Image::drawn (size, size, 1.0f, [t] (kf::draw::Canvas& canvas) { drawCursor (canvas, t); });
     // Where it points: a pencil's tip, the lens's middle, the cut.
     kf::draw::Point hot { 12, 12 };
     if (t == Tool::Draw || t == Tool::Line || t == Tool::Run || t == Tool::Drumstick) hot = { 4, 20 };
@@ -182,12 +186,8 @@ kf::ui::Cursor cursor (tools::Tool t)
     picture->scale = 2.0f;
     picture->hotX = kf::roundToInt ((3 + hot.x * k) / 2.0f);
     picture->hotY = kf::roundToInt ((3 + hot.y * k) / 2.0f);
-    picture->argb.resize ((size_t) size * size);
-    {
-        const Image::BitmapData d (im, Image::BitmapData::readOnly);
-        for (int y = 0; y < size; ++y)
-            std::memcpy (picture->argb.data() + (size_t) y * size, d.getLinePointer (y), (size_t) size * 4);
-    }
+    if (im.isValid() && im.getWidth() == size && im.getHeight() == size) picture->argb = im.get()->pixels;
+    else picture->argb.assign ((size_t) size * size, 0u);
     const kf::ui::Cursor mc (std::move (picture));
     made.emplace ((int) t, mc);
     return mc;

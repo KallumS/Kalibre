@@ -52,6 +52,7 @@ libpng does, everywhere, and is checked to the pixel here.
 | A broken PNG | the same test (cut short, a checksum wrong, not a PNG) | none | none |
 | Made smaller or bigger (`rescaled`): the plug-in pictures kept at the browser's size | "…pictures: made smaller or bigger as JUCE's rescaled at high quality…" | `Image::rescaled`, high resampling quality (Apple's on the Mac, JUCE's own elsewhere) | an average of what each pixel covers (smaller), a blend of the nearest two each way (bigger), in premultiplied channels: on the Mac within 4 shades on average; exact against sums worked by hand; a flat colour stays itself. Not to the pixel: the look needn't match JUCE's |
 | A part cut out (`clipped`): Windows' window grab | the same test | `getClippedImage` | the same, to the pixel, cut to the picture |
+| Drawn off the screen (`Image::drawn`): the settings windows' snapshot, the toolbox's pointers | "the settings windows are Kalibre's own…" and "…the toolbox's pointers are drawn by the system's own canvas…" | JUCE's `Graphics` on an `Image` | the same picture but the letters' and shapes' edges, smoothed the system's way as on screen (the settings windows: 0.9 to 2.6% of pixels on the Mac; the pointers: none) |
 | Shared until changed | "…pictures: an Image shares its pixels until one is changed, as JUCE's" | — | passes |
 
 Proved by breaking Kalibre's side: 16-bit samples to their low byte (9
@@ -66,11 +67,18 @@ weights (each pixel counted whole, the blend turned round: 2).
   which draws its pixels as they are; a plug-in apart's helper sends its
   picture as PNG bytes. A view Kalibre draws itself, where the screen
   can't be read, is drawn off the screen by the system's own canvas
-  (`macPicture`, `windowsPicture`, `linuxPicture`), not JUCE's.
+  (`Image::drawn`: `macPicture`, `windowsPicture`, `linuxPicture`), not JUCE's.
+- The settings windows' snapshot (`SettingsWindow::snapshot`, the user
+  guide's pictures from KalibreRender, written by `writePng`) and the
+  toolbox's pointers (`toolicons::cursor`), drawn by `Image::drawn`
+  (0199 layer 7, piece 6, step 8).
 - `DrawJuce.h`'s `kfImageOf` and `juceImageOf`: both ways, for what's
   still JUCE's (a part JUCE carries, the tests, `Tests/App/PicturesJuce.h`).
 
 ## History
+
+- 19 December 2026 (0199 layer 7, piece 6, step 8): `Image::drawn`; the
+  settings windows' snapshot and the toolbox's pointers on it.
 
 - 18 December 2026 (0199 layer 7, piece 6, step 7): the type and its PNG,
   proved against JUCE's.

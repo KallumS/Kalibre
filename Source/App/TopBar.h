@@ -116,7 +116,7 @@ public:
     // Whether the tempo's label fits its box (the UAT, 0133).
     bool tempoLabelFits() const
     {
-        return juce::GlyphArrangement::getStringWidth (theme::font (theme::smallPoints), toJuce (tempo.label)) <= (float) (tempo.getWidth() - 16);
+        return kf::draw::textWidth (tempo.label, theme::drawFont (theme::smallPoints)) <= (float) (tempo.getWidth() - 16);
     }
 private:
     void songVersionMenu (int index);

@@ -178,16 +178,16 @@ void SettingsWindow::themeChanged()
     ground->repaint();
 }
 
-juce::Image SettingsWindow::snapshot (float scale) const
+kf::draw::Image SettingsWindow::snapshot (float scale) const
 {
-    if (shown->own() == nullptr) return shown->picture (scale);   // a test's other window
-    const int w = ground->getWidth(), h = ground->getHeight();
-    juce::Image image (juce::Image::ARGB, kf::largest (1, kf::roundToInt ((float) w * scale)), kf::largest (1, kf::roundToInt ((float) h * scale)), true);
-    juce::Graphics g (image);
-    g.addTransform (juce::AffineTransform::scale (scale));
-    JuceCanvas canvas (g);
-    if (auto* own = shown->own()) own->paint (canvas, { 0, 0, (float) w, (float) h });
-    return image;
+    if (shown->own() == nullptr) return kfImageOf (shown->picture (scale));   // a test's other window
+    // Drawn as the window draws itself, by the system's own canvas (0199 layer 7, piece 6, step 8).
+    return kf::draw::Image::drawn (ground->getWidth(), ground->getHeight(), scale, [&] (kf::draw::Canvas& canvas) { paintTo (canvas); });
+}
+
+void SettingsWindow::paintTo (kf::draw::Canvas& canvas) const
+{
+    if (auto* own = shown->own()) own->paint (canvas, { 0, 0, (float) ground->getWidth(), (float) ground->getHeight() });
 }
 
 kf::ui::Window* SettingsWindow::ownWindow() const { return shown->own(); }

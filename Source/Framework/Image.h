@@ -25,6 +25,7 @@
 #include "Files.h"
 
 #include <cstdint>
+#include <functional>
 #include <memory>
 #include <string>
 
@@ -68,6 +69,10 @@ public:
     // PNG: from a file or its bytes (an invalid Image if it isn't one Kalibre can read),
     // and to one (false if it couldn't be written).
     static Image readPng (const File&);
+    // Drawn off the screen by the system's own canvas (Core Graphics, Direct2D, Cairo, as
+    // Kalibre's windows draw): width by height points at `scale` pixels a point (0199
+    // layer 7, piece 6, step 8: the settings windows' snapshot, the toolbox's cursors).
+    static Image drawn (int width, int height, float scale, const std::function<void (Canvas&)>& paint);
     static Image readPng (const void* bytes, std::size_t size);
     std::string png() const;   // empty for an invalid Image
     bool writePng (const File&) const;

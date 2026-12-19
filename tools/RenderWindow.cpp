@@ -628,12 +628,10 @@ int main (int argc, char** argv)
         {
             w.setVisible (true);
             MessageManager::getInstance()->runDispatchLoopUntil (100);
-            auto image = w.snapshot (scale);
-            PNGImageFormat png;
+            const auto image = w.snapshot (scale);   // Kalibre's own picture and PNG (0199 layer 7, piece 6, step 8)
             const auto f = out.getChildFile (name + ".png");
             f.deleteFile();
-            FileOutputStream s (toJuce (f));   // JUCE's PNG writer takes JUCE's stream
-            png.writeImageToStream (image, s);
+            image.writePng (f);
             std::printf ("wrote %s\n", f.getFullPathName().toRawUTF8());
             w.setVisible (false);
         };
@@ -674,12 +672,10 @@ int main (int argc, char** argv)
             auto shootPass = [&] (const kf::String& name, int wait = 900)
             {
                 MessageManager::getInstance()->runDispatchLoopUntil (wait);
-                auto image = w->snapshot (scale);   // Kalibre's own window (0197 layer 7)
-                PNGImageFormat png;
+                const auto image = w->snapshot (scale);   // Kalibre's own window (0197 layer 7), its own picture and PNG
                 const auto f = out.getChildFile (name + ".png");
                 f.deleteFile();
-                FileOutputStream st (toJuce (f));   // JUCE's PNG writer takes JUCE's stream
-                png.writeImageToStream (image, st);
+                image.writePng (f);
                 std::printf ("wrote %s\n", f.getFullPathName().toRawUTF8());
             };
             pass.run (R"(

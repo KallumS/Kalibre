@@ -1,6 +1,14 @@
 // kf::draw::Image and its PNG files, read and written as libpng does for JUCE
 // (Image.h, docs/framework/image.md; 0199 layer 7, piece 6, step 7).
 #include "Image.h"
+#include "BuiltFor.h"
+#if KF_MAC
+ #include "DrawMac.h"
+#elif KF_WINDOWS
+ #include "DrawWin.h"
+#else
+ #include "DrawLinux.h"
+#endif
 #include <cstddef>
 #include <cmath>
 
@@ -485,4 +493,20 @@ bool Image::writePng (const File& f) const
     const auto bytes = png();
     return ! bytes.empty() && f.replaceWithData (bytes.data(), bytes.size());
 }
+Image Image::drawn (int width, int height, float scale, const std::function<void (Canvas&)>& paint)
+{
+    const int pw = std::max (1, (int) std::lround ((float) std::max (1, width) * scale));
+    const int ph = std::max (1, (int) std::lround ((float) std::max (1, height) * scale));
+   #if KF_MAC
+    auto pixels = macPicture (std::max (1, width), std::max (1, height), scale, paint);
+   #elif KF_WINDOWS
+    auto pixels = windowsPicture (std::max (1, width), std::max (1, height), scale, paint);
+   #else
+    auto pixels = linuxPicture (std::max (1, width), std::max (1, height), scale, paint);
+   #endif
+    auto made = Picture::make (pw, ph);
+    if (pixels.size() == made->pixels.size()) made->pixels = std::move (pixels);
+    return Image (std::move (made));
+}
+
 } // namespace kf::draw

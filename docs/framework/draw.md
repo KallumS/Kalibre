@@ -88,10 +88,18 @@ g.drawPicture (spectrogram, area.toFloat());      // Pen: stretched to the area
 A line of words laid out (0197 layer 5, for a text box's caret):
 `kf::draw::measurer().layOut (words, font)` gives each character's left edge
 (`LineLayout::carets`, one more than the characters: the last is the line's
-end), the line's width and its ascent and descent. The app sets JUCE's
-shaper (`kal::juceMeasurer()`, `DrawJuce.cpp`), so letters joined, kerned
-or written right to left are where they're drawn; without it (the core
-tests) each character is 0.6 of the font's height.
+end), the line's width and its ascent and descent. The app sets the
+system's own (`kf::draw::systemMeasurer()`: Core Text, DirectWrite or
+Pango, what its windows draw with; JUCE's shaper, `kal::juceMeasurer()`,
+until 0199 layer 7, piece 6, step 8), so letters joined, kerned or written
+right to left are where they're drawn; without it (the core tests) each
+character is 0.6 of the font's height. `kf::draw::textWidth (words, font)`
+is a line's width as JUCE's `GlyphArrangement::getStringWidth` gives it,
+`textWidthInt` rounded up as its `getStringWidthInt`. A font is sized in
+points; `kf::draw::ofHeight (15.0f)` is one sized JUCE's other way, by its
+whole height (ascent and descent together, JUCE's `Font (15.0f)`), its
+points worked out from the typeface's own ascent and descent as JUCE's
+`getHeightToPointsFactor` does.
 
 On the Mac, `kf::draw::MacCanvas` (`DrawMac.*`, 0197 layer 6) draws with
 the Mac's own Core Graphics and Core Text, as JUCE's own drawing did there
@@ -152,9 +160,16 @@ it and the graphics card's.
 | The heavy views' app tests (tools, window, pictures, piano roll, arrangement, meters) | their tests | pass | pass |
 | A line laid out: where each character's caret goes | app test "ui (0197, layer 5): Kalibre's own text box..." (the caret's rectangle, JUCE's `TextEditor`'s, every step) | `ShapedText` | the same shaper, the same places |
 | The system's own drawing: Kalibre's controls in the theme (buttons, a toggle, a fader, a knob, a label, a text box, a combo box) | app test "draw (0197, layer 6): the system's own drawing draws Kalibre's controls..." (on each system) | JUCE's image | on the Mac 0.05% of pixels far apart (the words' edges a touch lighter: the musician's word, they needn't match); Windows and Linux held to under 1% by CI |
+| The system's own measurer: widths, every caret, ascent and descent | app test "stage 6 (0199, layer 7, piece 6, step 8): each system's own measurer lays a line out as JUCE's shaper does…" (16 lines in 22 fonts) | JUCE's shaper | on the Mac within 0.001 of a pixel; bold italic in a typeface with none (Lucida Grande) kept bold, where JUCE falls back to the plain face; Windows and Linux held to 0.01 by CI |
+| A line's width, and rounded up | app test "…a line's width by Kalibre's own measuring is JUCE's GlyphArrangement::getStringWidth…" (with both measurers) | `getStringWidth`, `getStringWidthInt` | within 0.001; every whole width the same |
+| A font by JUCE's height | app test "Kalibre's drawn Open and Save panel…" (its label's width) | `Font (15.0f)` | the same points, from the typeface |
 | A picture stretched to a rectangle | core test "draw (0197, layer 2): a picture is kept by a list, moved, and drawn by the graphics card..."; app test "draw (0197, layer 2): the sample editor..." | `drawImage`, stretched | the card's, its spectrum within 2 of 255 of JUCE's |
 
 ## History
+
+- 19 December 2026 (0199 layer 7, piece 6, step 8): `systemMeasurer`, the
+  app's measurer now; `textWidth`, `textWidthInt`, `ofHeight`; the app's
+  16 measurings on JUCE's `GlyphArrangement` moved onto them.
 
 - 18 December 2026 (0199 layer 7, piece 6, step 5a): `Transform` and
   `Transformed`, for a view's transform ([ui.md](ui.md)): every call

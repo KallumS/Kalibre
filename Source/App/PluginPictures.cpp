@@ -188,16 +188,7 @@ kf::draw::Image grab (kf::ui::View& v)
                 kf::draw::Moved moved (c, a.x, a.y);
                 w->paint (moved, a);
             };
-           #if KF_MAC
-            auto pixels = kf::draw::macPicture (pw, ph, scale, paint);
-           #elif KF_WINDOWS
-            auto pixels = kf::draw::windowsPicture (pw, ph, scale, paint);
-           #else
-            auto pixels = kf::draw::linuxPicture (pw, ph, scale, paint);
-           #endif
-            auto made = kf::draw::Picture::make (kf::largest (1, kf::roundToInt ((float) pw * scale)), kf::largest (1, kf::roundToInt ((float) ph * scale)));
-            if (pixels.size() == made->pixels.size()) made->pixels = std::move (pixels);
-            const kf::draw::Image drawn (std::move (made));
+            const auto drawn = kf::draw::Image::drawn (pw, ph, scale, paint);
             if (! looksBlank (drawn)) return drawn;
             return img.isValid() ? img : drawn;
         }

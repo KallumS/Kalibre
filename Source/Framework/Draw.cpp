@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <atomic>
+#include <cmath>
 #include <limits>
 
 namespace kf::draw
@@ -243,6 +244,9 @@ Measurer& measurer()
     static PlainMeasurer plain;
     return appMeasurer != nullptr ? *appMeasurer : plain;
 }
+
+float textWidth (const String& t, Font f) { return t.isEmpty() ? 0.0f : measurer().layOut (t, f).width; }
+int textWidthInt (const String& t, Font f) { return (int) std::ceil (textWidth (t, f)); }
 
 Font ofHeight (float height, Font f)
 {

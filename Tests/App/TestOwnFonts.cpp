@@ -6,6 +6,7 @@
 #include "BuiltFor.h"
 #include "Draw.h"
 #include "DrawJuce.h"
+#include "OwnTypes.h"
 
 #include <juce_gui_basics/juce_gui_basics.h>
 
@@ -96,4 +97,80 @@ TEST ("stage 6 (0199, layer 7, piece 6, step 8): each system's own measurer lays
     CHECK (most.caret < 0.01f);
     CHECK (most.ascent < 0.01f);
     CHECK (most.descent < 0.01f);
+}
+
+TEST ("stage 6 (0199, layer 7, piece 6, step 8): a line's width by Kalibre's own measuring is JUCE's GlyphArrangement::getStringWidth, and rounded up as its getStringWidthInt, with JUCE's shaper and the system's own")
+{
+    kf::draw::Measurer* before = &kf::draw::measurer();
+    int tried = 0, boldLost = 0;
+    float most = 0;
+    int wholeApart = 0;
+    for (auto* m : { &kal::juceMeasurer(), &kf::draw::systemMeasurer() })
+    {
+        kf::draw::setMeasurer (m);
+        for (const auto& f : fontsToTry())
+            for (const auto& w : wordsToTry())
+            {
+                const float juces = juce::GlyphArrangement::getStringWidth (kal::JuceCanvas::fontFor (f), kal::toJuce (w));
+                const float mine = kf::draw::textWidth (w, f);
+                // As in the test above: JUCE's lost bold where the typeface has no bold italic.
+                if (m != &kal::juceMeasurer() && f.bold && f.italic
+                    && juces == juce::GlyphArrangement::getStringWidth (kal::JuceCanvas::fontFor ({ f.height, false, true }), kal::toJuce (w)) && juces != mine)
+                {
+                    ++boldLost;
+                    continue;
+                }
+                most = std::max (most, std::abs (mine - juces));
+                wholeApart += kf::draw::textWidthInt (w, f) == juce::GlyphArrangement::getStringWidthInt (kal::JuceCanvas::fontFor (f), kal::toJuce (w)) ? 0 : 1;
+                ++tried;
+            }
+    }
+    kf::draw::setMeasurer (before);
+    CHECK_EQ (kf::draw::textWidth ({}, { 13.0f }), 0.0f);
+    std::printf ("  %d widths; the most apart %.4f; %d whole widths apart; %d bold italic where JUCE lost the bold\n", tried, most, wholeApart, boldLost);
+    CHECK (most < 0.01f);
+    CHECK_EQ (wholeApart, 0);
+}
+
+#include "ToolPicker.h"
+#include "Theme.h"
+
+using namespace kal;
+
+TEST ("stage 6 (0199, layer 7, piece 6, step 8): the toolbox's pointers are drawn by the system's own canvas, as JUCE's canvas draws them but for their edges' smoothing; the same size, sharpness and points")
+{
+    theme::LookAndFeel look;
+    int pictures = 0;
+    for (const auto& i : tools::all())
+    {
+        const auto c = toolicons::cursor (i.tool);
+        if (c.kind != kf::ui::Cursor::Kind::picture) continue;
+        ++pictures;
+        CHECK (c.picture != nullptr);
+        if (c.picture == nullptr) continue;
+        CHECK_EQ (c.picture->width, 48);
+        CHECK_EQ (c.picture->height, 48);
+        CHECK_EQ (c.picture->scale, 2.0f);
+        juce::Image image (juce::Image::ARGB, 48, 48, true);
+        {
+            juce::Graphics g (image);
+            kal::JuceCanvas canvas (g);
+            toolicons::drawCursor (canvas, i.tool);
+        }
+        const auto theirs = kal::kfImageOf (image);
+        int apart = 0, inked = 0;
+        for (int y = 0; y < 48; ++y)
+            for (int x = 0; x < 48; ++x)
+            {
+                const auto p = c.picture->argb[(size_t) (y * 48 + x)], q = theirs.pixel (x, y);
+                int d = 0;
+                for (int s = 0; s < 32; s += 8) d = std::max (d, std::abs ((int) ((p >> s) & 255) - (int) ((q >> s) & 255)));
+                apart += d > 8 ? 1 : 0;
+                inked += (q >> 24) != 0 ? 1 : 0;
+            }
+        std::printf ("    %s: %d of %d drawn pixels more than 8 of 255 apart\n", i.name, apart, inked);
+        CHECK (inked > 100);
+        CHECK (apart * 4 < inked);   // the edges' smoothing only: most of it the same
+    }
+    CHECK (pictures >= 8);
 }

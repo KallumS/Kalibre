@@ -31,7 +31,9 @@ namespace toolicons
 // Drawn in a 24-point square, in `colour`.
 void draw (Pen&, tools::Tool, kf::draw::Rect, kf::draw::Colour);
 // The pointer for a tool; Select keeps the area's own.
-kf::ui::Cursor cursor (tools::Tool);   // Kalibre's own (0197); uikf::toJuce for a JUCE view
+kf::ui::Cursor cursor (tools::Tool);
+// A tool's pointer drawn 48 pixels square on any canvas (the cursor's picture; a test's JUCE one).
+void drawCursor (kf::draw::Canvas&, tools::Tool);   // Kalibre's own (0197); uikf::toJuce for a JUCE view
 } // namespace toolicons
 
 class ToolBox : public kf::ui::View

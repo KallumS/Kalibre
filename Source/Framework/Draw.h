@@ -460,6 +460,12 @@ Measurer& systemMeasurer();
 // 7, piece 6, step 8: a fixed 0.85 was the Mac's font's, a pixel out on Linux's and Windows').
 Font ofHeight (float height, Font f = {});
 
+// A line's width as JUCE's GlyphArrangement::getStringWidth gives it (its glyphs'
+// advances, spaces at its ends too), by the app's measurer; textWidthInt rounded up, as
+// getStringWidthInt (0199 layer 7, piece 6, step 8).
+float textWidth (const String&, Font);
+int textWidthInt (const String&, Font);
+
 // A shape of lines (and curves already made into lines): moves start a new piece.
 struct Path
 {

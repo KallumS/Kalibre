@@ -376,6 +376,8 @@ Font font (float points, bool bold)
     return bold ? f.boldened() : f;
 }
 
+kf::draw::Font drawFont (float points, bool bold) { return { points * textScale, bold }; }
+
 void drawFocusRing (Graphics& g, Rectangle<float> area, float radius)
 {
     g.setColour (juceColour (focusRing));
@@ -415,9 +417,10 @@ LookAndFeel::LookAndFeel()
 {
     useThemeColours();
     kf::ui::setLook (this);
-    // Kalibre's own text box lays its words out with JUCE's shaper, and copies
-    // through the system's clipboard (JUCE's), until Kalibre's own windows.
-    kf::draw::setMeasurer (&kal::juceMeasurer());
+    // Kalibre's words are measured by the system's own (Core Text, DirectWrite, Pango:
+    // what Kalibre's windows draw them with, held to JUCE's shaper, 0199 layer 7, piece 6,
+    // step 8); its text box copies through the system's clipboard (JUCE's, until piece 7).
+    kf::draw::setMeasurer (&kf::draw::systemMeasurer());
     struct SystemClip : kf::ui::Clipboard
     {
         void copyText (const kf::String& t) override { juce::SystemClipboard::copyTextToClipboard (kal::toJuce (t)); }
@@ -513,7 +516,7 @@ void LookAndFeel::drawButton (kf::draw::Canvas& c, const kf::ui::Button& b, bool
 
 float LookAndFeel::buttonWidth (const kf::ui::Button& b, float height)
 {
-    const auto w = GlyphArrangement::getStringWidthInt (font(), toJuce (b.getButtonText()));
+    const auto w = kf::draw::textWidthInt (b.getButtonText(), drawFont());
     return (float) kf::largest (kf::roundToInt (height), w + 2 * px (buttonPadding));
 }
 
@@ -594,7 +597,7 @@ Font LookAndFeel::getLabelFont (juce::Label& l) { return l.getFont().withHeight 
 
 int LookAndFeel::getTextButtonWidthToFitText (TextButton& b, int buttonHeight)
 {
-    const auto w = GlyphArrangement::getStringWidthInt (font(), b.getButtonText());
+    const auto w = kf::draw::textWidthInt (own (b.getButtonText()), drawFont());
     return kf::largest (buttonHeight, w + 2 * px (buttonPadding));
 }
 
@@ -839,7 +842,7 @@ void LookAndFeel::drawFileChooserHeader (kf::draw::Canvas& c, kf::draw::Rect are
 // words' width, and the bar's height), and the drawing above through Kalibre's canvas.
 int LookAndFeel::menuBarItemWidth (const kf::String& t, int barHeight)
 {
-    return GlyphArrangement::getStringWidthInt (font(), toJuce (t)) + barHeight;
+    return kf::draw::textWidthInt (t, drawFont()) + barHeight;
 }
 
 void LookAndFeel::drawMenuBarBackground (kf::draw::Canvas& c, float w, float h, bool)

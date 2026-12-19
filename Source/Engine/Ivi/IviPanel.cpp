@@ -217,10 +217,8 @@ namespace theme
 kf::draw::Font font()
 {
     // The original's 13 is the font's whole height (JUCE's FontOptions); Kalibre
-    // sizes by points, so through the drawing's own measurer.
-    static constexpr float probe = 100.0f;
-    const float whole = kf::draw::measurer().layOut ({}, { probe }).height();
-    return { whole > 0 ? textPt * probe / whole : textPt };
+    // sizes by points, so through the typeface's own ascent and descent.
+    return kf::draw::ofHeight (textPt);
 }
 
 float textWidth (const kf::String& s) { return kf::draw::measurer().layOut (s, font()).width; }

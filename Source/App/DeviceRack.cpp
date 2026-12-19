@@ -283,7 +283,7 @@ public:
               + (windowOff.isVisible() ? theme::px (30) + 3 : 0)
               + theme::px (30) * 3 + 3 * 4 + random.idealWidth (theme::smallControl) + theme::px (26);
         const auto* d = device();
-        if (d) w += theme::px (14) + kf::roundToInt (GlyphArrangement::getStringWidth (theme::font (theme::bodyPoints, true), juce::String (d->plugin.name))) + 2;
+        if (d) w += theme::px (14) + kf::roundToInt (kf::draw::textWidth (kf::String (d->plugin.name), theme::drawFont (theme::bodyPoints, true))) + 2;
         return w;
     }
 
@@ -1379,7 +1379,7 @@ bool DeviceRack::nameFits (Id device) const
     for (auto* p : panels)
         if (p->id == device)
             if (const auto* d = c.project.device (device))
-                return GlyphArrangement::getStringWidth (theme::font (theme::bodyPoints, true), juce::String (d->plugin.name))
+                return kf::draw::textWidth (kf::String (d->plugin.name), theme::drawFont (theme::bodyPoints, true))
                        <= (float) (p->presets.getX() - theme::px (14));
     return false;
 }
