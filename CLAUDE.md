@@ -172,7 +172,14 @@ JUCE's shaper), step 9 (Lua's and JSFX's drawing Kalibre's own), step 10
 `Pen` on Kalibre's types alone, and the theme's look Kalibre's own (its
 JUCE half `theme::JuceLook`), with tabs measured as JUCE did
 (`kf::draw::asShaped`), and `UiJuce` split (`Uikf.h` Kalibre's half,
-`UiJuce.h` the tests' JUCE half); each proved against JUCE's;
+`UiJuce.h` the tests' JUCE half), the theme's controls and `Theme.h`
+without JUCE, the system's clipboard Kalibre's own
+(`kf::ui::systemClipboard`), the app's set-up (`uikf::setUpSystem`),
+`MainView` apart from its JUCE carrier `MainComponent`, and from tests
+that failed first, Shift-clicks seen in Kalibre's own windows, a plug-in
+apart's window raised on every press, and the Morph's and splits'
+windows a step along from Kalibre's (`Window::activeWindow`); each
+proved against JUCE's;
 the session record's "Left, in order" says what's next.
 Build 890's Mac menu bar held only the Kalibre menu (fixed, ee5b3ca; a
 fixed app of 890's code is in `../Kalibre-890-menus`, removed once the
@@ -183,7 +190,8 @@ This chat is backed up in
 and `-part-2.md` (to 18 December, piece 5c's end), then piece 6's in
 `docs/sessions/2026-12-18-piece-6-chat-history.md` (to step 5c) and
 `-part-2.md` (step 5d, step 6's Windows film, step 7's pictures), then
-`docs/sessions/2026-12-19-step-8-chat-history.md` (steps 8 to 11).
+`docs/sessions/2026-12-19-step-8-chat-history.md` (steps 8 to 11) and
+`-part-2.md` (step 11 continued).
 The next session starts from [`docs/sessions/2026-12-19-step-11-prompt.md`](docs/sessions/2026-12-19-step-11-prompt.md).
 
 ## Working in it
