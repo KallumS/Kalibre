@@ -846,6 +846,13 @@ they moved.
 | A settings window opens quickly | `ui.settingsWindow` | 17.3 ms | not yet |
 | Typing shows at once | `ui.type` | 0.08 ms a character | not yet |
 
+The theme's look tests keep JUCE's answers (0199 layer 7, piece 8), in
+`Tests/App/References/look/`: the colours for every system, the menus',
+tips' and fonts' a file per system (they rest on the system's fonts, by
+its own measurer; Windows' and Linux's from CI before the fetch goes);
+with JUCE's shaper, which goes with JUCE, they're asked live meanwhile.
+They ask a `theme::LookAndFeel` of its own, not `JuceLook`'s base.
+
 The made-up layouts' test keeps JUCE's answers (0199 layer 7, piece 8),
 in `Tests/App/References/screens/`: the screens and lookups as lines, the
 pixels-to-points as numbers, held within a thousandth as before. This

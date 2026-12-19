@@ -60,6 +60,18 @@ TEST ("draw (0196): a list keeps every call and plays them back in order")
     CHECK (copy.calls[1].f[2] == 3.0f);
 }
 
+#if defined (__APPLE__)
+// Build 906: a line put into Metal's shaders by mistake (the text the card compiles as
+// Kalibre starts) left no Metal at all, and this Mac drew by OpenGL without a word; CI's
+// Mac, with no OpenGL, had nothing. Every Mac Kalibre runs on has Metal.
+TEST ("gpu (0196, layer 3): on the Mac the graphics card draws by Metal: its shaders compile")
+{
+    auto r = kf::gpu::makeRenderer();
+    CHECK (r != nullptr);
+    if (r != nullptr) CHECK_EQ (std::string (r->name()), std::string ("Metal"));
+}
+#endif
+
 TEST ("gpu (0196, layer 3): the graphics card draws whole-pixel rectangles exactly, half-covered pixels half, inside its clip only")
 {
     for (auto& renderer : renderers())

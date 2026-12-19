@@ -125,6 +125,7 @@ are pointed at each step's first shape.
 | A view is slow on a computer whose card is slow | The card's time is measured: a view goes back to JUCE while JUCE would be the quicker | Nothing; `KALIBRE_SOFTWARE_DRAWING=on` to rule it out |
 | A view looks slightly different with the card on | The card smooths edges from the distance to them; Core Graphics by area | App test "draw (0196, layer 3) ... within its edges' smoothing": up to 22 of 255 at an edge |
 | A view is blank or old with the card on | The card couldn't draw (no Metal device, a command failed): `render` returned false | The view falls back to JUCE's drawing; check `KalibreTests "gpu (0196"` |
+| The Mac: "kf: Metal's shaders didn't compile" on stderr, and nothing drawn by Metal | A line in the shaders' text (`shaders` in `GpuMetal.mm`) the card can't compile: Build 906's was an `#include <algorithm>` put there by hand, which a Mac with OpenGL hid | Core test "gpu (0196, layer 3): on the Mac the graphics card draws by Metal…"; `tools/std_includes.py` skips raw text |
 | Windows: the views never draw on the card | No Direct3D 11 card (`makeRenderer` fell back to WARP, `onCard()` false), or 4x multisampling refused | Core test "gpu (0196" prints "drawn by ..." with the renderer's name |
 | Windows: a frame drawn by JUCE now and then | The card was lost (driver update, reset): the renderer starts again | Nothing: the next frame is the card's |
 | Linux: the views never draw on the card | No `libEGL.so.1` or Mesa's EGL (`libegl1`, `libegl-mesa0`), no OpenGL 3.3 core, or the card is Mesa's software (`onCard()` false) | Core test "gpu (0196" prints "drawn by OpenGL (...)" with the card's name; an OpenGL shader that won't compile is written to stderr |
@@ -161,6 +162,10 @@ are pointed at each step's first shape.
 - 13 December 2026: a view's own pictures (0197, layer 2): drawn as text
   is, its pixels one for one; a picture at another size or opacity made so
   once, smoothed, on the processor, and kept, only the part that can be seen.
+- 19 December 2026: Build 906 found no Metal on CI's Mac: an `#include`
+  put inside the shaders' text (0199 layer 7) stopped them compiling, and
+  every Mac drew without Metal (this one by OpenGL, unnoticed); taken
+  out, its error now said, and a test that the Mac draws by Metal.
 
 ## The piano roll's number
 

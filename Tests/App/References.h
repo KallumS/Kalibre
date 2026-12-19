@@ -18,6 +18,7 @@
 
 #include <algorithm>
 #include <cstdint>
+#include <cstdio>
 #include <cstdlib>
 #include <string>
 #include <vector>
@@ -168,6 +169,25 @@ inline int differingOnThisSystem (const kf::String& name, const std::vector<std:
 inline void keepOnThisSystem (const kf::String& name, const std::vector<std::string>& juceSaid)
 {
     if (recording() || file (perSystem (name)).existsAsFile()) keepLines (perSystem (name), juceSaid);
+}
+
+// JUCE's answers kept whole, a line each, a file per system (where they rest on the
+// system's fonts): recorded or checked as keepText does while JUCE is here; this system's
+// kept lines if there are some, else JUCE's live ones (none once JUCE has gone).
+inline std::vector<std::string> juceWordsOnThisSystem (const kf::String& name, const std::vector<std::string>& juceLive)
+{
+   #if KALIBRE_TESTS_ASK_JUCE
+    if (recording() || file (perSystem (name)).existsAsFile()) keepText (perSystem (name), joined (juceLive));
+   #endif
+    if (! file (perSystem (name)).existsAsFile())
+    {
+        std::printf ("  no answers of JUCE's kept for this system (%s): JUCE's live ones\n", perSystem (name).toRawUTF8());
+        return juceLive;
+    }
+    std::vector<std::string> lines;
+    for (auto& l : kf::fromLines (file (perSystem (name)).loadFileAsString())) lines.push_back (l.toStdString());
+    if (! lines.empty() && lines.back().empty()) lines.pop_back();
+    return lines;
 }
 
 } // namespace kal::testing::references

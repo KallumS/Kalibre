@@ -5,6 +5,8 @@
 
 #import <Metal/Metal.h>
 
+#include <algorithm>
+#include <cstdio>
 #include <unordered_map>
 
 namespace kf::gpu
@@ -16,7 +18,6 @@ namespace
 // edge for the rest.
 const char* const shaders = R"(
 #include <metal_stdlib>
-#include <algorithm>
 using namespace metal;
 
 struct Shape { float4 quad; float4 shape; float4 colour; float corner; float thickness; uint kind; uint picture; };
@@ -113,7 +114,12 @@ public:
         queue = [device newCommandQueue];
         NSError* error = nil;
         id<MTLLibrary> library = [device newLibraryWithSource: [NSString stringWithUTF8String: shaders] options: nil error: &error];
-        if (library == nil) return false;
+        if (library == nil)
+        {
+            // Said, not silent (Build 906: a line put in the shaders by mistake left no Metal).
+            std::fprintf (stderr, "kf: Metal's shaders didn't compile: %s\n", error != nil ? error.localizedDescription.UTF8String : "no reason given");
+            return false;
+        }
 
         auto blended = [] (MTLRenderPipelineColorAttachmentDescriptor* a)
         {

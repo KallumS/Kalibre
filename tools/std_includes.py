@@ -4,7 +4,9 @@
 # failed on Windows on three such files once JUCE's includes left Kalibre's headers.
 #   python3 -I tools/std_includes.py "$PWD"
 # (std::move, std::pair, std::size and the like come with nearly every standard header, so
-# <utility> and <iterator> aren't asked for. Files that include JUCE are left out.)
+# <utility> and <iterator> aren't asked for. Files that include JUCE are left out. Raw
+# text, R"(...)", is skipped: a shader's #include is the card's, not C++'s; Build 906's
+# Mac found no Metal when one was put there by hand.)
 import re,os,sys,subprocess
 repo=sys.argv[1]; os.chdir(repo)
 need={'array':r'std::array\b','optional':r'std::(optional|nullopt)\b','functional':r'std::function\b','atomic':r'std::atomic\b','mutex':r'std::(mutex|lock_guard|unique_lock|scoped_lock)\b',
@@ -19,15 +21,16 @@ files=[f for f in files if f.endswith(('.h','.cpp','.mm')) and not f.startswith(
 byname={}
 for f in files: byname.setdefault(os.path.basename(f),[]).append(f)
 cache={}
+raw=re.compile(r'R"([^(\s]*)\((.*?)\)\1"',re.S)   # raw text (a shader's, Build 906): neither its includes nor its words count
 def strip(t):
-    t=re.sub(r'//[^\n]*','',t); t=re.sub(r'/\*.*?\*/','',t,flags=re.S); t=re.sub(r'"(\\.|[^"\\\n])*"','""',t); return t
+    t=raw.sub('""',t); t=re.sub(r'//[^\n]*','',t); t=re.sub(r'/\*.*?\*/','',t,flags=re.S); t=re.sub(r'"(\\.|[^"\\\n])*"','""',t); return t
 def provided(f,seen):
     # standard headers this file includes, itself or through Kalibre's headers
     if f in cache: return cache[f]
     if f in seen: return set()
     seen.add(f)
     out=set()
-    try: t=open(f,errors='replace').read()
+    try: t=raw.sub('""',open(f,errors='replace').read())
     except: return out
     for m in inc.finditer(t):
         h=m.group(1)

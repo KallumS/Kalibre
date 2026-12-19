@@ -64,6 +64,14 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
   including it (JUCE's headers brought it in before step 11 took them out
   of Kalibre's); `tools/std_includes.py` finds every such file, and 14
   now include what they use.
+- Build 906 and 907: CI's Mac found no graphics card because Kalibre's
+  Metal shaders no longer compiled: an `#include <algorithm>` had been put
+  inside their text by mistake (19 December, the standard headers'
+  change), so every Mac drew without Metal; this one fell back to OpenGL
+  unnoticed. Taken out; Metal's compile error is now said; a core test
+  checks the Mac draws by Metal (failed first); `tools/std_includes.py`
+  skips raw text. The theme's look tests keep JUCE's answers (the
+  colours, and the menus', tips' and fonts' a file per system).
 - Build 906: the resampler's test read past the end of its 6000 samples
   (at 44.1 kHz to 1 Hz, 1.6 million asked for with no count given), and
   Windows stopped it; it now asks only for what's there, proved by the

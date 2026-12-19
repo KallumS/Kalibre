@@ -1766,7 +1766,11 @@ switch, as the window's and the audio files' do.
      compared them); the disk's roots and walks, this computer's own (a
      folder's order is the disk's, on Linux a machine's own), ask JUCE
      while it's here and on every system check Kalibre's against the disk
-     itself.)
+     itself; the theme's look, its colours kept for every system and its
+     sizes, tips and fonts a file per system, as they're measured by the
+     system's own. Builds 906 and 907 found no Metal on CI's Mac: the
+     standard headers' change had put an `#include` inside the shaders'
+     text; taken out, from a core test that failed first.)
      Build 905, CI at piece 7's end, failed on Linux on the Engine library
      search's Windows-and-Linux part (JUCE's list calls on a
      `std::vector`); `tools/other_systems.py` now compiles a file's
