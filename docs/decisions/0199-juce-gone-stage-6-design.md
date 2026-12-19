@@ -1760,7 +1760,13 @@ switch, as the window's and the audio files' do.
      shapes' and placements', the shapes' a file per system as they rest
      on the system's sines and cosines (`references::perSystem`; the
      Mac's kept now, Windows' and Linux's from CI before the fetch goes,
-     piece 9).)
+     piece 9). Then the text lists' and copies' (60,000 cases; Kalibre's
+     `String` keeps broken UTF-8's bytes where JUCE's writes U+FFFD, so
+     both sides' answers are written as characters, as the test always
+     compared them); the disk's roots and walks, this computer's own (a
+     folder's order is the disk's, on Linux a machine's own), ask JUCE
+     while it's here and on every system check Kalibre's against the disk
+     itself.)
      Build 905, CI at piece 7's end, failed on Linux on the Engine library
      search's Windows-and-Linux part (JUCE's list calls on a
      `std::vector`); `tools/other_systems.py` now compiles a file's

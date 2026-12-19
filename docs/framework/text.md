@@ -150,6 +150,14 @@ uses `kf::String` for good, after the proof below.
 | `copyToUTF16` into a buffer of any size | "stage 6 (0199, layer 6): text is copied into a buffer of a given size as JUCE's String::copyToUTF16 copies it, on 20,000 made by chance" (emoji and other characters past U+FFFF among them; sizes from 0 to 4 past what's needed; the bytes and the count compared) | passes | passes: no differences |
 | Core's text handed over without a copy | "text: a kf::String is Core's std::string, nothing copied or changed" | (JUCE's converts) | better: no copy |
 
+The lists' and copies' tests keep JUCE's answers (0199 layer 7, piece 8),
+in `Tests/App/References/text-files/`, a fingerprint for each of their
+60,000 cases. Kalibre's `String` keeps bytes that aren't whole UTF-8 as
+they came, where JUCE's writes each broken piece as U+FFFD, so the lists'
+answers are written down the same way on both sides, each broken piece a
+U+FFFD (`asCharacters` in the test), as the test always compared them
+(before, Kalibre's answers were made JUCE's text first).
+
 ## Measures
 
 Not yet: a speed measure comes when files use it (layer 6), against

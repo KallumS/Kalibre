@@ -148,6 +148,15 @@ after the proof below.
 | Move to Trash | "files: Move to Trash takes it away…" (on CI only: never the musician's own Trash) | — | to be seen on CI |
 | A write that fails partway | (by reading the code: JUCE's doesn't check) | swaps in what it had | better: the old file kept |
 
+The roots and the walks are this computer's own, so they can't be kept
+(and the order a folder lists in is the disk's: on Linux it differs from
+machine to machine). They ask JUCE while it's here (0199 layer 7, piece 8),
+and on every system check Kalibre's answers against the disk itself: the
+roots are folders there, none twice, "/" first off Windows; each found is
+in the tree, once where no link is followed, a file's size its size, hidden
+as its name says (off Windows), and every one in the folder is found. The
+test makes its links with `std::filesystem` (kf makes none).
+
 On the way, three things JUCE does that Kalibre's now does too: empty text
 written makes the file but not its folder, and fails on a folder; a copy
 onto something already there fails, rather than copying into it; and one

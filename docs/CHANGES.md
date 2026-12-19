@@ -53,7 +53,9 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
   screens' made-up layouts, and the shapes' and placements' (the shapes'
   kept a file per system, as they rest on each system's sines and
   cosines). The activity log's test uses Kalibre's own text, files and
-  clock.
+  clock. The text lists' and copies' tests keep JUCE's answers too; the
+  disk's roots and folder walks, this computer's own, are checked
+  against the disk itself as well as against JUCE while it's here.
 - Build 905 (CI at piece 7's end) failed on Linux: the Engine libraries'
   search, Linux's and Windows' own part, still used JUCE's list. Fixed;
   `tools/other_systems.py` now builds Windows' and Linux's parts of a file
