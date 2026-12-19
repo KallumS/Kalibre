@@ -149,17 +149,24 @@ of the views, the tests and the tools include it.
 | A device's XML state (copyXmlToBinary, getXmlFromBinary) | the same test: 4,000 states | passes | passes (byte for byte) |
 | XML read: what JUCE wrote, and that damaged | "xml (0194, layer 5): what JUCE wrote…": 3,000 files, 24,000 spoilt (comments, CDATA, entities, cuts) | passes | passes (the same answer every time) |
 
-The two XML tests keep JUCE's answers (0199 layer 7, piece 8): each tree or
-document is made from its own seed by one piece of code for either side
-(`KfXml`, `JuceXml`), its answers a line, JUCE's kept as fingerprints in
-`Tests/App/References/xml/`. They pass with JUCE not asked, and fail with
-Kalibre writing `>` bare (2,660 trees and 768 documents differ).
 | JSON read as JUCE's `var` read it: whole numbers, decimals, words, true and false, lists and objects as numbers, switches and words (`kf::json::toInt`, `toBool`, `toDouble`, `toText`, `has`, `property`) | "stage 6 (0199, layer 6): JSON is read as JUCE's var reads it: …": 20,000 objects by chance | passes | passes (an object as words is "" where JUCE's gives its address in memory; Kalibre never asks) |
 | The workspace, the editing file, crash reports and bench.json written and read with kf (0199, layer 6) | "window: a key can be given to another command, …", "lower zone: the clip launcher is gone; …", "UAT 9 December: editing choices are read back …", "crash reports: " (3) | passes | passes |
 | ValueTree bytes written and read, cut short | "tree (0194, layer 5)…": 3,000 trees, 15,769 cuts; every value read as int, int64, double, bool and text | passes | passes |
 | JSON written in every spacing, places and encoding | "json (0194, layer 5)…": 9,000 values | passes | passes (byte for byte) |
 | JSON read, and damaged, with JUCE's error messages | the same test: 18,000 spoilt texts | passes | passes |
 | Bytes as text, both of JUCE's ways, and spoilt | "base64 (0194, layer 6)…": 4,000 blocks | passes | passes (the same text, the same bytes back) |
+
+The XML, tree, JSON and base 64 tests keep JUCE's answers (0199 layer 7,
+piece 8): each case is made from its own seed by one piece of code for
+either side (`KfXml` and `JuceXml`, `KfTrees` and `JuceTrees`), its answers
+a line, JUCE's kept as fingerprints in `Tests/App/References/xml/`, asked
+live only while JUCE is fetched. Each passes with JUCE not asked, and fails
+with Kalibre's side broken: `>` written bare (2,660 trees and 768
+documents differ), an int64's last bit wrong (2,087 trees), a tab written
+as `\u0009` (115 values), two letters of the base 64 table swapped (2,206
+blocks). JUCE's own JSON reader takes "-+3" on Windows its own way (its
+characters are unsigned there); the answers kept are the Mac's, which
+Kalibre gives on every system.
 | Every built-in device's state: its form, each value's kind, loaded back | "state (0194, layer 6)…": the instruments, Hardware Insert, Container, Multiband, Stereo Split, X/Y Morph (with a synth inside), the drums with a synth on a pad, 18 JSFX devices and every Lua and Gfx tool; written first against JUCE's code, then run on kf's | passes | passes (byte for byte) |
 | A DTD's own entities (`<!ENTITY x "...">`) | not checked | JUCE expanded them | not here: no file Kalibre reads has one |
 | Text cut inside a character (damaged state) | left out of the tree test | JUCE reads past the end of its own memory there | kf reads the bytes it has |

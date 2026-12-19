@@ -45,6 +45,10 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
   (`Tests/App/References/text/`), the way the rest will (docs/framework/
   README.md, "Proving parity" 6); the network MIDI test, built only on
   Windows and Linux, would have failed there (found and fixed first).
+- The XML, tree, JSON and base 64 tests check Kalibre's against JUCE's
+  answers kept as files (`Tests/App/References/xml/`), each case made from
+  its own seed; JUCE's kept answers are the Mac's, which Kalibre gives on
+  every system.
 - Build 905 (CI at piece 7's end) failed on Linux: the Engine libraries'
   search, Linux's and Windows' own part, still used JUCE's list. Fixed;
   `tools/other_systems.py` now builds Windows' and Linux's parts of a file

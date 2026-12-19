@@ -1743,8 +1743,11 @@ switch, as the window's and the audio files' do.
      JUCE's text. Then `kf::OwnedArray`'s, JUCE's log kept whole in
      `Tests/App/References/containers/` (`references::differingWords`).
      Then the two XML tests: each tree from its own seed, one piece of
-     code for either side; the tree, JSON and base64 tests in the same
-     file still ask JUCE live.)
+     code for either side; then the tree, JSON and base 64 tests the
+     same way. The kept answers are the Mac's JUCE's: on Windows and
+     Linux a difference between JUCE live and the kept file is said, not
+     failed (`references::keepText`), as Kalibre answers as the Mac's
+     JUCE on every system, the choice made for JSON's "-+3" in layer 5.)
      Build 905, CI at piece 7's end, failed on Linux on the Engine library
      search's Windows-and-Linux part (JUCE's list calls on a
      `std::vector`); `tools/other_systems.py` now compiles a file's

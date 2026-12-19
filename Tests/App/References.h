@@ -5,7 +5,8 @@
 //
 // KALIBRE_RECORD_REFERENCES=1 writes them (into the source folder, to commit). Otherwise,
 // while JUCE's graph is still there, a test checks JUCE's live answer is the one kept: on
-// the Mac the same to the last bit, as it was recorded there.
+// the Mac the same to the last bit, as it was recorded there (elsewhere a difference is
+// said, not failed: Kalibre answers as the Mac's JUCE on every system).
 
 #pragma once
 
@@ -54,7 +55,16 @@ inline void keepText (const kf::String& name, const kf::String& juceSaid)
         std::printf ("  recorded %s\n", file (name).getFullPathName().toRawUTF8());
         return;
     }
-    if (file (name).existsAsFile()) CHECK (file (name).loadFileAsString() == juceSaid);
+    if (! file (name).existsAsFile()) return;
+   #if KF_MAC
+    CHECK (file (name).loadFileAsString() == juceSaid);
+   #else
+    // Recorded on the Mac. JUCE on Windows and Linux answers a few things its own way (on
+    // Windows its characters are unsigned: docs/framework/xml-json.md); Kalibre answers as
+    // the Mac's JUCE on every system, so here a difference is said, not failed.
+    if (file (name).loadFileAsString() != juceSaid)
+        std::printf ("  JUCE on this system differs from the Mac's answers kept in %s (Kalibre's are checked against the Mac's)\n", name.toRawUTF8());
+   #endif
 }
 // What was kept, once JUCE's graph is gone: it must be there (recorded before it went).
 inline kf::String kept (const kf::String& name)
