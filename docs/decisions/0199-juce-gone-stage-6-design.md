@@ -1626,6 +1626,11 @@ switch, as the window's and the audio files' do.
   `kf::audio::Metadata`, JSFX's and Lua's messages, UVI's settings read
   by `kf::parseXML`, the Studio panel's Copy through the app's clipboard,
   `PluginManager::create`'s JUCE-text overload).
+- Step 11, the folders and JUCE's integers (19 December): `kf::folders`
+  gives `kf::File` (it gave JUCE's: the framework's one JUCE file left
+  outside its JUCE halves), and the app's and engine's `juce::uint32`,
+  `int64`, `uint64` and `uint8` are the standard types kf uses. The 90
+  folder, leftovers, crash, backup and device-window tests pass.
 - Build 897's rerun (16 December): the Mac's buffer sizes were the same
   both ways this time (the extra lines said Kalibre reads 16 to 4096 where
   the device says 15 to 4096, as JUCE); the no-denormals test was already

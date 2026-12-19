@@ -124,7 +124,7 @@ private:
     // Plug-ins whose window has closed, let go of a while later (0138): on the Mac the
     // window's last pieces are released after the message that closed it, and a
     // plug-in deleted with its window crashed Kalibre there.
-    struct Leaving { std::unique_ptr<DeviceInstance> instance; juce::uint32 at; };
+    struct Leaving { std::unique_ptr<DeviceInstance> instance; std::uint32_t at; };
     std::vector<Leaving> leaving;
     void letGo (std::unique_ptr<DeviceInstance>);
     void letGoOfOld (bool all);

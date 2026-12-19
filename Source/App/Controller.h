@@ -127,14 +127,14 @@ public:
     void noteActivity() { activity = true; ++activityCount; }
     // DAW Battle Pass (0111) reads these as REAPER's change count and its keyboard: each
     // change to the song (an undo step, Undo, Redo), and anything noted as activity.
-    juce::uint32 changeCount = 0, activityCount = 0;
+    std::uint32_t changeCount = 0, activityCount = 0;
     void tickWorkClock (double nowSeconds);
     void beginWorkClock();      // a song opened or started: its own time so far
     const Project& stampedForSaving();
     bool activity = false;
-    juce::uint32 midiHeard = 0;
+    std::uint32_t midiHeard = 0;
     void refuseTooManyTracks();
-    juce::uint32 refusedAt = 0;
+    std::uint32_t refusedAt = 0;
     // The project changed in a way the engine needs to hear about but that
     // isn't an undo step (a fader being dragged): sync and repaint.
     void refresh();
@@ -707,8 +707,8 @@ private:
     Project syncCopy() const;            // the project as the engine plays it: parked tracks' plug-ins off
     std::vector<double> taps;
     bool wasRecording = false;
-    juce::uint32 lastAutosave = 0, lastBackup = 0;
-    juce::uint32 lastSineCheck = 0;   // SINE's open windows looked at every two seconds (0182)
+    std::uint32_t lastAutosave = 0, lastBackup = 0;
+    std::uint32_t lastSineCheck = 0;   // SINE's open windows looked at every two seconds (0182)
     kf::String lastBackupText;
     double recordFromSeconds = 0;
     struct Writing { Id track = 0, lane = 0; Tick lastTick = 0; bool on = false; Project before; double trimFrom = -1; Tick trimStart = 0; };

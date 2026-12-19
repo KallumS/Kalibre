@@ -35,7 +35,7 @@ double audioFileTempo (const kf::String& fileName, const kf::audio::Metadata& me
 class LibraryScanner : private kf::Thread, private kf::AsyncUpdater
 {
 public:
-    explicit LibraryScanner (kf::File indexFile, juce::int64 openLaterOver = bigIndex);
+    explicit LibraryScanner (kf::File indexFile, std::int64_t openLaterOver = bigIndex);
     ~LibraryScanner() override;
 
     // Message thread. The index as found so far.
@@ -48,7 +48,7 @@ public:
     int filesAnalysed() const { return analysed.load(); }   // read again this scan: new or changed
     int filesToRead() const { return toRead.load(); }       // new or changed, to be read this scan
     bool openingIndex() const { return opening.load() || pendingOpen.load(); }   // a big index being opened
-    static constexpr juce::int64 bigIndex = 20 * 1024 * 1024;   // opened by the thread (tests choose another)
+    static constexpr std::int64_t bigIndex = 20 * 1024 * 1024;   // opened by the thread (tests choose another)
     // The index is saved after this many sounds are read (and when done or
     // stopped), so a scan cut short (Kalibre quit mid-way) carries on where it
     // was next time; each save of half a million sounds takes a few seconds.

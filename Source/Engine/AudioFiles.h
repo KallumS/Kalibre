@@ -27,7 +27,7 @@ std::unique_ptr<kf::audio::Reader> open (const kf::File&);
 // channels of a stereo buffer, or one side of a stereo file; more channels
 // one for one, the last copied into any extra.
 bool read (kf::audio::Reader&, kf::audio::Buffer<float>& buffer, int startSample, int numSamples,
-           juce::int64 readerStartSample, bool useLeft, bool useRight);
+           std::int64_t readerStartSample, bool useLeft, bool useRight);
 
 
 // "*.wav;*.bwf;..." for every kind Kalibre reads, as JUCE's

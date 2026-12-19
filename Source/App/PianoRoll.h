@@ -97,7 +97,7 @@ private:
     Id shownClip = 0;
     // What each note is in its chord (0157), worked out when the song or the clip changes, not each repaint.
     std::map<Id, std::string> tones;
-    juce::uint64 tonesFor = 0;
+    std::uint64_t tonesFor = 0;
     kf::draw::IntPoint downAt;
     bool pastThreshold = false;
     // Where each note was when last seen, so notes moved or added out of view

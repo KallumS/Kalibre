@@ -27,7 +27,7 @@ kf::draw::Image fromBitmap (HDC dc, HBITMAP bmp, int w, int h)
     bi.bmiHeader.biPlanes = 1;
     bi.bmiHeader.biBitCount = 32;
     bi.bmiHeader.biCompression = BI_RGB;
-    std::vector<juce::uint8> bits ((size_t) w * (size_t) h * 4);
+    std::vector<std::uint8_t> bits ((size_t) w * (size_t) h * 4);
     if (GetDIBits (dc, bmp, 0, (UINT) h, bits.data(), &bi, DIB_RGB_COLORS) == 0) return {};
     kf::draw::Image out (w, h, false);
     auto& px = out.edit();

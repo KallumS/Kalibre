@@ -447,14 +447,14 @@ private:
     // arrives later than it was played (0096): from sample `from` (counted since
     // the start) the song is at `seconds`, moving on in real time. A new span
     // only where the song jumped or looped; kept in a fixed ring.
-    struct Span { juce::int64 from = 0; double seconds = 0; };
+    struct Span { std::int64_t from = 0; double seconds = 0; };
     std::array<Span, 64> spans {};
     int spanCount = 0, spanNewest = -1;
-    juce::int64 samplesPlayed = 0;
+    std::int64_t samplesPlayed = 0;
     std::vector<double> lateTicks;    // a lane's ticks for sound arriving late
     int lateFor = -1;                 // the delay lateTicks was made for, this block
     void noteSpans (int n);
-    double secondsAt (juce::int64 sample) const;
+    double secondsAt (std::int64_t sample) const;
     const std::vector<double>& ticksFor (const Data&, int delay, int n);
     std::uint32_t drawn = 0;
     bool glide (TimedPlugin*, kf::audio::Parameter&, float to, int n);

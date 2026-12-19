@@ -108,12 +108,12 @@ private:
         double phase1 = 0, phase2 = 0, freq = 440, target = 440;
         kf::audio::ADSR amp, filter;
         float ic1 = 0, ic2 = 0, ic1r = 0, ic2r = 0;   // the filter's state, left and right
-        juce::uint32 age = 0;
+        std::uint32_t age = 0;
         kf::Random noise;
     };
     std::array<Voice, 16> voices;
     double rate = 48000;
-    juce::uint32 counter = 0;
+    std::uint32_t counter = 0;
     float bend = 0, wheel = 0;
     double vibrato = 0;
     int lastNote = -1;

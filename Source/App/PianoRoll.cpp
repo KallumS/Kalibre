@@ -272,7 +272,7 @@ void PianoRoll::draw (Pen& g)
         // What each note is in its chord, when shown (0157): again only when the song or the clip changed.
         if (c.showChordTones)
         {
-            const auto stamp = ((juce::uint64) c.changeCount << 32) ^ ((juce::uint64) c.project.nextId << 8) ^ (juce::uint64) clip->id;
+            const auto stamp = ((std::uint64_t) c.changeCount << 32) ^ ((std::uint64_t) c.project.nextId << 8) ^ (std::uint64_t) clip->id;
             if (stamp != tonesFor) { tones = notetools::chordTones (c.project, clip->id); tonesFor = stamp; }
         }
         else tonesFor = 0;

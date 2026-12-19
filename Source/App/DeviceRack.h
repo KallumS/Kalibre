@@ -121,7 +121,7 @@ private:
                                           "one or two effects, and now and then a MIDI effect. Shift-click: added to the devices it has. One undo step." };
     Id shownTrack = 0;
     Id reveal = 0;                 // a device just added, kept in view a moment (revealNew)
-    juce::uint32 revealUntil = 0;
+    std::uint32_t revealUntil = 0;
     void revealNew();
     bool dropping = false;
     kf::String shownShape;

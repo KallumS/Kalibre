@@ -165,7 +165,7 @@ private:
     int contentHeight = 0;
 
     std::vector<harmony::ChordSpan> chords;
-    juce::uint32 chordsFor = 0;
+    std::uint32_t chordsFor = 0;
 
     // Dragging.
     // ClipBody, LowerHalf and UpperHalf wait to see if the press becomes a drag (decision 0141):

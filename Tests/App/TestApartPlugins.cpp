@@ -456,13 +456,13 @@ TEST ("plug-ins apart: a plug-in that crashes stops only itself: the message lin
     // taken at the next start for Kalibre's own crash.
     const auto written = reports.findChildFiles (File::findFiles, false, "Kalibre Plug-in Crash *.txt");
     CHECK_EQ (written.size(), 1);
-    if (! written.isEmpty())
+    if (! written.empty())   // Kalibre's files (an API move)
     {
         const auto text = written[0].loadFileAsString();
         CHECK (text.contains ("In the plug-in: Crash Test"));
         CHECK (text.contains ("a bad memory access"));
     }
-    CHECK (reports.findChildFiles (File::findFiles, false, "Kalibre Crash *.txt").isEmpty());
+    CHECK (reports.findChildFiles (File::findFiles, false, "Kalibre Crash *.txt").empty());
 
     // Saved now, the song keeps the settings it had, not an empty state (it was "0.", 11 December).
     c.storeDeviceStates();

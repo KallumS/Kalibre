@@ -523,7 +523,7 @@ void TrackSource::drawAutomation (const Data& d, int n)
 void TrackSource::noteSpans (int n)
 {
     const auto& clock = shared.clock;
-    auto add = [this] (juce::int64 from, double seconds)
+    auto add = [this] (std::int64_t from, double seconds)
     {
         if (spanNewest >= 0)
         {
@@ -539,7 +539,7 @@ void TrackSource::noteSpans (int n)
     if (clock.wrapAt >= 0 && clock.wrapAt < n) add (samplesPlayed + clock.wrapAt, clock.wrapTo);
 }
 
-double TrackSource::secondsAt (juce::int64 sample) const
+double TrackSource::secondsAt (std::int64_t sample) const
 {
     if (spanNewest < 0) return shared.clock.start;
     const double rate = kf::largest (1.0, shared.clock.rate);

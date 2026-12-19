@@ -599,7 +599,7 @@ void Engine::bury (Node::Ptr node)
 // happened to let go (Groove Agent SE crashed inside its own clean-up there, on
 // the Mac). And never while a window of it is open: a plug-in is told its window
 // is going before it goes (0056).
-bool Engine::readyToGo (const Node& node, juce::uint32 buried, juce::uint32 now)
+bool Engine::readyToGo (const Node& node, std::uint32_t buried, std::uint32_t now)
 {
     if (now - buried < 1500) return false;
     if (node.stillHeld()) return false;   // by the graph, a plan, or a caller
@@ -609,7 +609,7 @@ bool Engine::readyToGo (const Node& node, juce::uint32 buried, juce::uint32 now)
     return true;
 }
 
-void Engine::letGoOfOld (juce::uint32 now)
+void Engine::letGoOfOld (std::uint32_t now)
 {
     // One at a time, each deleted before the next is looked at.
     for (size_t i = 0; i < graveyard.size();)
@@ -1623,7 +1623,7 @@ bool Engine::render (const Project& project, const kf::File& folder, const kf::F
     // The Second Pass (0097): the range played once unheard first, wrapping back to
     // its start as the loop does, so what rings past the end is heard at the start.
     const int unheard = o.secondPass ? passFrames : 0;
-    juce::int64 pos = 0;                  // samples into the range, this pass
+    std::int64_t pos = 0;                  // samples into the range, this pass
     bool wrapped = ! o.secondPass;
     const int songFrames = frames;        // what's played of the song before ringing out
     const float silent = kf::audio::decibelsToGain (-96.0f);
@@ -1637,7 +1637,7 @@ bool Engine::render (const Project& project, const kf::File& folder, const kf::F
         // In the tail of a Record the Tail export: nothing new plays, the sound rings on.
         const bool ringing = o.ringOut && wrapped && pos >= songFrames;
         // Played up to the range's end exactly, then (the next block) ringing.
-        if (o.ringOut && wrapped && pos < songFrames) n = (int) kf::smallest<juce::int64> (n, songFrames - pos);
+        if (o.ringOut && wrapped && pos < songFrames) n = (int) kf::smallest<std::int64_t> (n, songFrames - pos);
         if (! wrapped && pos + n > passFrames)
         {
             c.wrapAt = (int) (passFrames - pos);

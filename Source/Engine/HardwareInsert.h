@@ -70,7 +70,7 @@ public:
 private:
     std::vector<kf::audio::RangedParameter*> params;
     std::atomic<int> pingState { 0 };   // 0 idle, 1 asked, 2 listening
-    juce::int64 pingSent = 0, sampleClock = 0;
+    std::int64_t pingSent = 0, sampleClock = 0;
     double rate = 48000;
     void applyLatency();
 };

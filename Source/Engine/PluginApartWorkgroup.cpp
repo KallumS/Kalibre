@@ -212,7 +212,7 @@ namespace kal::apartworkgroup
 {
 void setDevice (const kf::String&) {}
 kf::String serviceName() { return {}; }
-juce::uint32 version() { return 0; }
+std::uint32_t version() { return 0; }
 bool fetch (const kf::String&) { return false; }
 bool joinNewest() { return false; }
 kf::String defaultOutputDevice() { return {}; }

@@ -31,7 +31,7 @@ namespace
 Controller* ctl = nullptr;
 std::unique_ptr<Project> working;   // between Undo_BeginBlock and Undo_EndBlock
 int undoDepth = 0;
-juce::uint32 keysSeen = 0;
+std::uint32_t keysSeen = 0;
 
 Project& song() { return working ? *working : ctl->project; }
 

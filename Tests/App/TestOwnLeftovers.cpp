@@ -4,6 +4,7 @@
 // from another thread, JUCE's intervals; change messages folded into one; an update
 // handled now or cancelled), and Kalibre's own classes on them, none on JUCE's.
 #include "Check.h"
+#include "OwnTypesJuce.h"
 #include "BuiltFor.h"   // KF_MAC, KF_WINDOWS, KF_LINUX (0199 layer 7)
 #include "Folders.h"
 #include "Messages.h"
@@ -484,7 +485,7 @@ juce::File settingsScratch()
 {
     auto f = kf::folders::support().getChildFile ("leftovers settings");
     f.createDirectory();
-    return f;
+    return kal::toJuce (f);   // kf::folders gives Kalibre's files (an API move)
 }
 
 std::string bytesOf (const juce::File& f)
@@ -763,7 +764,7 @@ TEST ("stage 6 (0199, layer 6): a settings change is saved 3 seconds later as JU
 TEST ("stage 6 (0199, layer 6): Kalibre's window reads an older Kalibre's settings file and writes one JUCE's PropertiesFile reads the same")
 {
     using namespace kal;
-    const auto file = kf::folders::settingsFile();
+    const auto file = kal::toJuce (kf::folders::settingsFile());   // Kalibre's file, for JUCE's (an API move)
     CHECK (kf::folders::movedTo() != juce::File());   // never the musician's own
     if (kf::folders::movedTo() == juce::File()) return;
     const bool was = file.existsAsFile();
@@ -853,7 +854,7 @@ juce::File testFilm()
         f.getParentDirectory().createDirectory();
         CHECK (kaltest::makeTestFilm (f.getFullPathName().toStdString(), 3, 10, 160, 90, { 0xffe01010, 0xff10e010, 0xff1010e0 }));
     }
-    return f;
+    return kal::toJuce (f);   // kf::folders gives Kalibre's files (an API move)
 }
 
 // Which of red, green and blue is strongest: what the frame is.

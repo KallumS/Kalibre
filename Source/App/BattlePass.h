@@ -68,10 +68,10 @@ private:
 struct SecretClicks
 {
     static constexpr int needed = 7;
-    static constexpr juce::uint32 within = 1500;
+    static constexpr std::uint32_t within = 1500;
     int count = 0;
-    juce::uint32 last = 0;
-    bool click (juce::uint32 nowMs)
+    std::uint32_t last = 0;
+    bool click (std::uint32_t nowMs)
     {
         count = (count > 0 && nowMs - last <= within) ? count + 1 : 1;
         last = nowMs;

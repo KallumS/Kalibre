@@ -24,7 +24,7 @@ void setDevice (const kf::String& name);
 // off the Mac, or if it couldn't be offered.
 kf::String serviceName();
 // Kalibre: moves on with every setDevice (a device started), so helpers ask again.
-juce::uint32 version();
+std::uint32_t version();
 
 // The helper's control thread: asks Kalibre at that name and keeps what
 // came. True when a workgroup came.

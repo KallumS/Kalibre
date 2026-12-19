@@ -152,7 +152,7 @@ private:
 
     // The CPU reading: the highest of the last few seconds, changed only that often.
     double cpuPeak = 0, cpuShown = 0;
-    juce::uint32 cpuSince = 0;
+    std::uint32_t cpuSince = 0;
 
     double dragStartBpm = 120;
     kf::String lastChord;
