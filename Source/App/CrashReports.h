@@ -21,6 +21,7 @@
 #pragma once
 
 #include "Files.h"
+#include "Clock.h"
 
 #include <juce_core/juce_core.h>
 
@@ -40,13 +41,13 @@ kf::String what (const kf::File& report);
 kf::File folder();     // Application Support/Kalibre/Crash Reports
 
 // Reports written after `since`, newest first.
-std::vector<kf::File> since (const kf::File& folder, juce::Time since);
+std::vector<kf::File> since (const kf::File& folder, kf::Time since);
 // Its first lines, in words: "a bad memory access, in Riffer".
 kf::String summary (const kf::File& report);
 
 // Kalibre is running: noted, so the next start knows if it ended unexpectedly.
 // Returns when the last run started if it didn't end by quitting (else nullopt).
-std::optional<juce::Time> markRunning (const kf::File& folder);
+std::optional<kf::Time> markRunning (const kf::File& folder);
 // Kalibre is quitting as asked.
 void markQuit (const kf::File& folder);
 // Where the system keeps its own crash reports: ~/Library/Logs/DiagnosticReports on the Mac.
@@ -55,6 +56,6 @@ kf::File systemReports();
 // whose parent is Kalibre, 0192), turned into one of
 // Kalibre's in `folder` (what went wrong in Kalibre's words, the crashed thread's
 // calls, and the system's file copied beside it); none: a missing File.
-kf::File bringInSystemReport (const kf::File& folder, const kf::File& systemFolder, juce::Time since, const kf::String& version);
+kf::File bringInSystemReport (const kf::File& folder, const kf::File& systemFolder, kf::Time since, const kf::String& version);
 
 } // namespace kal::crash

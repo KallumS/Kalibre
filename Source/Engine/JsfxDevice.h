@@ -56,7 +56,7 @@ PluginRef jsfxRef (const JsfxSpec&);
 // Production Center's own scripts hand phrases over through it.
 double* jsfxGmem (const kf::String& name, unsigned int index);
 // The JSFX a device is ("midular"), or empty if it isn't one.
-juce::String jsfxIdOf (DeviceInstance&);
+kf::String jsfxIdOf (DeviceInstance&);
 // A JSFX parameter in its slider's own units, as REAPER's TrackFX_GetParam and
 // TrackFX_SetParam take them. False if it isn't a JSFX's slider.
 bool jsfxSliderValue (kf::audio::Parameter&, double& value, double& min, double& max);

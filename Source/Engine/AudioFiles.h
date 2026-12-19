@@ -44,9 +44,6 @@ std::unique_ptr<kf::audio::Writer> floatWav (const kf::File&, double sampleRate,
 // other than 16 or 24) or it can't be written.
 std::unique_ptr<kf::audio::Writer> writer (const kf::String& format, const kf::File&, double sampleRate, int channels, int bits,
                                            const kf::audio::Metadata& tags = {}, bool asFloat = false);
-// The same, with the tags as JUCE's writers take them (code that also hands them to JUCE's).
-std::unique_ptr<kf::audio::Writer> writer (const kf::String& format, const kf::File&, double sampleRate, int channels, int bits,
-                                           const std::unordered_map<juce::String, juce::String>& tags, bool asFloat = false);
 
 // As JUCE's AudioFormatWriter::writeFromAudioSampleBuffer.
 bool write (kf::audio::Writer&, const kf::audio::Buffer<float>&, int startSample, int numSamples);

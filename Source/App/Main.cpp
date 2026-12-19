@@ -41,7 +41,7 @@ public:
         if (lastStart && crash::since (reports, *lastStart).empty())
             crash::bringInSystemReport (reports, crash::systemReports(), *lastStart, getApplicationVersion());
         const auto seenMarker = reports.getChildFile ("Shown.txt");
-        const auto unread = crash::since (reports, seenMarker.existsAsFile() ? Time (seenMarker.getLastModificationTime()) : Time());
+        const auto unread = crash::since (reports, seenMarker.existsAsFile() ? kf::Time (seenMarker.getLastModificationTime()) : kf::Time());
         crash::install (reports, getApplicationVersion());
         LookAndFeel::setDefaultLookAndFeel (&look);
         // What a control does, shown when the pointer rests on it, in every window.

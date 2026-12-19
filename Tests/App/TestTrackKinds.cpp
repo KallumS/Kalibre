@@ -1981,12 +1981,12 @@ TEST ("crash reports: a crash writes what went wrong and the plug-in that was pl
     waitpid (child, &status, 0);
     CHECK (WIFSIGNALED (status) && WTERMSIG (status) == SIGSEGV);   // it still ends as a crash
    #endif
-    const auto found = crash::since (reports, before);
+    const auto found = crash::since (reports, kf::Time (before.toMilliseconds()));   // Kalibre's time (an API move)
     CHECK_EQ (found.size(), 1);
     if (found.empty()) return;
     CHECK_EQ (crash::summary (found.front()), String ("a bad memory access, in Riffer"));
     CHECK (found.front().loadFileAsString().contains ("Where, the newest call first"));
-    CHECK (crash::since (reports, Time::getCurrentTime() + RelativeTime::seconds (5)).empty());
+    CHECK (crash::since (reports, kf::Time (kf::Time::now().toMilliseconds() + 5000)).empty());
 }
 
 TEST ("backups: one while it has changed, none when it hasn't; the newest 48 kept; opened as the song, unsaved (0073)")

@@ -176,7 +176,7 @@ namespace kal
 // the helpers that look inside a JSFX, a Lua tool or Instant Virtual Instrument take the
 // device now, and a test's made device is still driven through JUCE's face for it.
 inline DeviceInstance& deviceBehind (juce::AudioPluginInstance& p) { return dynamic_cast<OwnProcessor&> (p).device(); }
-inline juce::String jsfxIdOf (juce::AudioPluginInstance& p) { return jsfxIdOf (deviceBehind (p)); }
+inline juce::String jsfxIdOf (juce::AudioPluginInstance& p) { return toJuce (jsfxIdOf (deviceBehind (p))); }
 inline void setJsfxPlacement (juce::AudioPluginInstance& p, int track, int chain) { setJsfxPlacement (deviceBehind (p), track, chain); }
 inline int jsfxPlacement (juce::AudioPluginInstance& p) { return jsfxPlacement (deviceBehind (p)); }
 inline juce::String jsfxLoadError (juce::AudioPluginInstance& p) { return toJuce (jsfxLoadError (deviceBehind (p))); }

@@ -155,7 +155,7 @@ kf::String what (const kf::File& report)
                    .trimCharactersAtEnd (".");
 }
 
-std::vector<kf::File> since (const kf::File& f, Time t)
+std::vector<kf::File> since (const kf::File& f, kf::Time t)
 {
     std::vector<kf::File> out;
     for (auto& r : f.findChildFiles (kf::File::findFiles, false, "Kalibre Crash *.txt"))
@@ -195,13 +195,13 @@ kf::String inWords (const kf::String& signal, const kf::String& type)
 }
 } // namespace
 
-std::optional<Time> markRunning (const kf::File& folder)
+std::optional<kf::Time> markRunning (const kf::File& folder)
 {
     folder.createDirectory();
     const auto f = runningFile (folder);
-    std::optional<Time> unexpected;
+    std::optional<kf::Time> unexpected;
     if (f.existsAsFile())
-        unexpected = Time (f.loadFileAsString().trim().getLargeIntValue());
+        unexpected = kf::Time (f.loadFileAsString().trim().getLargeIntValue());
     f.replaceWithText (kf::String (kf::time::nowMs()));
     return unexpected;
 }
@@ -236,7 +236,7 @@ const Json& item (const Json& list, int i)
 }
 } // namespace
 
-kf::File bringInSystemReport (const kf::File& folder, const kf::File& systemFolder, Time since, const kf::String& version)
+kf::File bringInSystemReport (const kf::File& folder, const kf::File& systemFolder, kf::Time since, const kf::String& version)
 {
     if (systemFolder == kf::File() || ! systemFolder.isDirectory()) return {};
     // The newest of Kalibre's since then: "Kalibre-2026-11-26-111219.ips".

@@ -2398,7 +2398,9 @@ TEST ("audio files (0195, layer 6): Kalibre's own FLAC writer, its export writer
         const auto ourFile = folder.getChildFile ("ours." + format), theirFile = folder.getChildFile ("theirs." + format);
         bool ourMade = false, theirMade = false;
         {
-            auto w = kal::audiofile::writer (format, ourFile, rate, channels, bits, tags);
+            kf::audio::Metadata ownTags;   // Kalibre's tags (the app's JUCE-tags writer went: an API move)
+            for (const auto& [key, value] : tags) ownTags[kal::own (key)] = kal::own (value);
+            auto w = kal::audiofile::writer (format, ourFile, rate, channels, bits, ownTags);
             if (w) { ourMade = true; kal::audiofile::write (*w, asOwn (audio), 0, audio.getNumSamples()); }
         }
         {

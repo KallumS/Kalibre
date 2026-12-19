@@ -848,7 +848,7 @@ double jsfxMemory (DeviceInstance& p, unsigned int address)
     return j && j->effect() ? (double) ysfx_read_vmem_single (j->effect(), address) : 0.0;
 }
 
-String jsfxIdOf (DeviceInstance& p)
+kf::String jsfxIdOf (DeviceInstance& p)
 {
     if (auto* j = kfOf<JsfxProcessor> (&p)) return j->specification().id;
     return {};

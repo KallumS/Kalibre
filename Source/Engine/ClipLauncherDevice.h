@@ -119,7 +119,8 @@ private:
     void post();
     void render (const Data&, int from, int n, double ppq, double perSample, bool playing);
 
-    JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (ClipLauncherProcessor)
+    ClipLauncherProcessor (const ClipLauncherProcessor&) = delete;
+    ClipLauncherProcessor& operator= (const ClipLauncherProcessor&) = delete;
 };
 
 } // namespace kal

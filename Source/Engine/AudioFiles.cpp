@@ -77,14 +77,6 @@ std::unique_ptr<kf::audio::Writer> writer (const kf::String& format, const kf::F
     return kf::audio::Writer::wav (f, o);
 }
 
-std::unique_ptr<kf::audio::Writer> writer (const kf::String& format, const kf::File& f, double rate, int channels, int bits,
-                                           const std::unordered_map<String, String>& tags, bool asFloat)
-{
-    kf::audio::Metadata ownTags;
-    for (const auto& [key, value] : tags) ownTags[own (key)] = own (value);
-    return writer (format, f, rate, channels, bits, ownTags, asFloat);
-}
-
 std::unique_ptr<kf::audio::Writer> floatWav (const kf::File& f, double rate, int channels)
 {
     f.getParentDirectory().createDirectory();

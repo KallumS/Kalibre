@@ -1637,7 +1637,11 @@ switch, as the window's and the audio files' do.
   list going last to first, which the views count on), proved against
   JUCE's in a test of 36 steps (0 apart; 10 apart with Kalibre's deleting
   from the first, restored). The app's and engine's 26 lists use it;
-  147 view and panel tests pass.
+  147 view and panel tests pass. Then crash reports' times as
+  `kf::Time`, JSFX's id as Kalibre's text, the audio writer that took
+  JUCE's tags gone (a test's only), JUCE's leak-detector macro off the
+  clip launcher; the 95 crash, JSFX, clip, audio file, Studio, notation
+  and mixer tests pass.
 - Build 897's rerun (16 December): the Mac's buffer sizes were the same
   both ways this time (the extra lines said Kalibre reads 16 to 4096 where
   the device says 15 to 4096, as JUCE); the no-denormals test was already

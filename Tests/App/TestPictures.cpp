@@ -380,19 +380,19 @@ TEST ("crash reports: a run that ended without quitting and wrote no report brin
     old.replaceWithText ("{}\n{}");
     old.setLastModificationTime (Time::getCurrentTime() - RelativeTime::days (6));
 
-    const auto report = crash::bringInSystemReport (reports, system, *started - RelativeTime::seconds (1), "1.3.1");
+    const auto report = crash::bringInSystemReport (reports, system, kf::Time (started->toMilliseconds() - 1000), "1.3.1");   // Kalibre's times (an API move)
     CHECK (report.existsAsFile());
     CHECK (reports.getChildFile ("Kalibre-2026-11-26-111219.ips").existsAsFile());   // macOS's, beside it
     CHECK (! reports.getChildFile ("Kalibre-2026-11-20-090000.ips").existsAsFile());
     // Told on the next start as any crash is: in Kalibre's words, the version that crashed.
-    const auto told = crash::since (reports, Time());
+    const auto told = crash::since (reports, kf::Time());
     CHECK (std::find (told.begin(), told.end(), kf::File (report)) != told.end());
     CHECK_EQ (crash::summary (report), String ("a bad memory access"));
     const auto text = report.loadFileAsString();
     CHECK (text.startsWith ("Kalibre 1.3.0 quit unexpectedly"));
     CHECK (text.contains ("objc_autoreleasePoolPop  (libobjc.A.dylib)"));
     // Nothing since: nothing brought in.
-    CHECK (crash::bringInSystemReport (reports, system, Time::getCurrentTime() + RelativeTime::minutes (1), "1.3.1") == File());
+    CHECK (crash::bringInSystemReport (reports, system, kf::Time (kf::Time::now().toMilliseconds() + 60000), "1.3.1") == File());
     base.deleteRecursively();
 }
 
@@ -415,14 +415,14 @@ TEST ("crash reports: macOS's report of a plug-in's helper crashing isn't taken 
     // Kalibre itself, started by the system; then, newer, a helper it started (a plug-in that crashed apart).
     ips ("Kalibre-2026-12-11-100000.ips", "launchd", "kalibreItself", RelativeTime::seconds (1));
     ips ("Kalibre-2026-12-11-100001.ips", "Kalibre", "thePluginsCrash", RelativeTime());
-    const auto report = crash::bringInSystemReport (reports, system, since, "Build 500");
+    const auto report = crash::bringInSystemReport (reports, system, kf::Time (since.toMilliseconds()), "Build 500");
     CHECK (report.existsAsFile());
     CHECK (report.loadFileAsString().contains ("kalibreItself"));
     CHECK (! reports.getChildFile ("Kalibre-2026-12-11-100001.ips").existsAsFile());
     // Only a helper's: nothing brought in (its own report is Kalibre's "Plug-in Crash", told when it happened).
     reports.deleteRecursively();
     system.getChildFile ("Kalibre-2026-12-11-100000.ips").deleteFile();
-    CHECK (crash::bringInSystemReport (reports, system, since, "Build 500") == File());
+    CHECK (crash::bringInSystemReport (reports, system, kf::Time (since.toMilliseconds()), "Build 500") == File());
     base.deleteRecursively();
 }
 
