@@ -1311,6 +1311,26 @@ void carryByJuce()
         if (on) Desktop::getInstance().addGlobalMouseListener (&watch);
         else Desktop::getInstance().removeGlobalMouseListener (&watch);
     };
+    // Something of JUCE's modal (a question or part JUCE carries): Kalibre's own
+    // windows hold back for it as JUCE's own windows did (0197 layer 7).
+    c.modalHeld = [] { return Component::getCurrentlyModalComponent() != nullptr; };
+    c.modalAttempted = []
+    {
+        if (auto* modal = Component::getCurrentlyModalComponent())
+        {
+            ModalComponentManager::getInstance()->bringModalComponentsToFront();
+            modal->inputAttemptWhenModal();
+        }
+    };
+    c.modalKey = [] (const kf::ui::Key& k)
+    {
+        const auto key = toJuce (k);
+        for (auto* comp = Component::getCurrentlyModalComponent(); comp != nullptr; comp = comp->getParentComponent())
+            if (comp->keyPressed (key)) return;
+    };
+    // The keys held now, as JUCE knows them, asked while a view JUCE carries told of them last.
+    kf::ui::setModifiersSource ([] { return kf::ui::Modifiers (ModifierKeys::currentModifiers.getRawFlags()); });
+    kf::ui::setKeysHeldSource ([] (const kf::ui::Key& k) { return toJuce (k).isCurrentlyDown(); });
 }
 } // namespace kal::uikf
 

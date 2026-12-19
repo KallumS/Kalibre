@@ -28,6 +28,9 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
   this song) and the rack's Random (devices added to the track's) had
   acted as a plain click since Kalibre's own windows came in, because the
   app asked JUCE, which knew nothing of them (0199 layer 7, piece 6, step 11).
+- What Kalibre's windows ask of the app (the clipboard, the Open and Save
+  panels holding the windows back, their menus) is set up by Kalibre's own
+  half, with JUCE's modal parts told apart (0199 layer 7, piece 6, step 11).
 - The theme's look is Kalibre's own (0199 layer 7, piece 6, step 11): the
   menus' sizes, the questions' fonts, the tips' layout and every colour
   JUCE's colour ids gave it, each proved the same as JUCE's in every

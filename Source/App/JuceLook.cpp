@@ -1,21 +1,13 @@
 // The theme's look for what JUCE still draws: the tests' and the tools' JUCE controls
 // and windows, and the app's JUCE application until piece 7 (0199 layer 7, piece 6,
-// step 11: moved out of Theme.cpp, whose own look is Kalibre's alone). It carries the
-// JUCE half of Kalibre's wiring too: the clipboard, the keys held, the modal gate and
-// the menus shown, as JUCE knows them while its components carry Kalibre's views.
+// step 11: moved out of Theme.cpp, whose own look is Kalibre's alone). Made, it tells
+// Kalibre's half what JUCE carries (uikf::carryByJuce) and sets up what Kalibre's own
+// windows ask of the app (uikf::setUpSystem: the clipboard, the modal gate, the menus).
 #include "JuceLook.h"
 #include "BuiltFor.h"
 #include "DrawJuce.h"
 #include "OwnTypes.h"
 #include "UiJuce.h"
-#include "Window.h"
-#if KF_MAC
- #include "WindowMac.h"
-#elif KF_WINDOWS
- #include "WindowWin.h"
-#elif KF_HAS_OWN_WINDOW_LINUX
- #include "WindowLinux.h"
-#endif
 
 namespace kal::theme
 {
@@ -46,54 +38,7 @@ JuceLook::JuceLook()
     useThemeColours();
     setPaletteWatcher (&paletteChanged);
     uikf::carryByJuce();   // what JUCE carries told to Kalibre's own half (UiJuce.h)
-    // The text box copies through the system's clipboard (JUCE's, until piece 7).
-    kf::ui::setClipboard (&kf::ui::systemClipboard());   // the system's, Kalibre's own (0199 layer 7, piece 6, step 11)
-    // The keys held now, as JUCE knows them, asked while a view JUCE carries told of them last.
-    kf::ui::setModifiersSource ([] { return kf::ui::Modifiers (juce::ModifierKeys::currentModifiers.getRawFlags()); });
-    kf::ui::setKeysHeldSource ([] (const kf::ui::Key& k) { return uikf::toJuce (k).isCurrentlyDown(); });
-    // A window of Kalibre's own shows its menus as Kalibre's other menus are shown (0197 layer 6).
-    auto menus = [] (const kf::ui::Menu& menu, kf::draw::Rect area, const kf::ui::MenuShape& shape, std::function<void (int)> answer)
-    {
-        const auto at = juce::Rectangle<float> (area.x, area.y, area.w, area.h).getSmallestIntegerContainer();
-        if (shape.oneColumn) uikf::showList (menu, at, shape, std::move (answer));   // a combo box's list
-        else uikf::showAt (menu, at, std::move (answer));
-    };
-    // While JUCE has something modal open (a question, the toolbox, a menu), a
-    // window of Kalibre's own gives it the press and the keys, as JUCE's own
-    // windows did (0197 layer 7): a click elsewhere closes the toolbox; the
-    // question's keys stay the question's.
-    kf::ui::Window::setGate ({
-        [] { return juce::Component::getCurrentlyModalComponent() != nullptr || uikf::systemFilePanelOpen(); },
-        []
-        {
-           #if KF_MAC
-            if (uikf::systemFilePanelOpen()) { uikf::frontMacPanel(); return; }   // the Mac's own Open or Save panel (0199 layer 5)
-           #elif KF_WINDOWS
-            if (uikf::systemFilePanelOpen()) { uikf::frontWinPanel(); return; }   // Windows' own (0199 layer 5)
-           #endif
-            if (auto* modal = juce::Component::getCurrentlyModalComponent())
-            {
-                juce::ModalComponentManager::getInstance()->bringModalComponentsToFront();
-                modal->inputAttemptWhenModal();
-            }
-        },
-        [] (const kf::ui::Key& k)
-        {
-            if (uikf::systemFilePanelOpen()) return true;
-            const auto key = uikf::toJuce (k);
-            for (auto* comp = juce::Component::getCurrentlyModalComponent(); comp != nullptr; comp = comp->getParentComponent())
-                if (comp->keyPressed (key)) return true;
-            return true;   // used either way: the windows it's held back from don't get it
-        } });
-   #if KF_MAC
-    kf::ui::MacWindow::setMenuShower (menus);
-   #elif KF_WINDOWS
-    kf::ui::WindowsWindow::setMenuShower (menus);
-   #elif KF_HAS_OWN_WINDOW_LINUX
-    kf::ui::LinuxWindow::setMenuShower (menus);
-   #else
-    (void) menus;
-   #endif
+    uikf::setUpSystem();   // what Kalibre's own windows ask of the app (Uikf.h)
 }
 
 void JuceLook::useThemeColours()

@@ -1573,6 +1573,13 @@ switch, as the window's and the audio files' do.
   only when a view it carries was told last, as the keys held already
   were (`modifiersToldBy`); the framework test of the app's source
   says so (an API move).
+- Step 11, the app's set-up (19 December): what Kalibre's own windows ask
+  of the app is set by `uikf::setUpSystem()`, in Kalibre's half (the
+  clipboard, the modal gate for the system's file panels, the windows'
+  menus); JUCE's modal parts and keys held are carriers JUCE's half sets
+  (`modalHeld`, `modalAttempted`, `modalKey`). `JuceLook` is the look
+  and those two calls. The same calls in the same order: 79 tests of
+  questions, menus, panels and the toolbox as before.
 - Build 897's rerun (16 December): the Mac's buffer sizes were the same
   both ways this time (the extra lines said Kalibre reads 16 to 4096 where
   the device says 15 to 4096, as JUCE); the no-denormals test was already

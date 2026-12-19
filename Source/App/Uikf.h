@@ -261,6 +261,18 @@ struct Carriers
     // Plug-ins JUCE holds stepping aside for a question (in the JUCE window hosting
     // them, or in JUCE parts in this view, and JUCE's own windows): what brings them back.
     std::function<std::function<void()> (kf::ui::View*)> pluginsAside;
+    // Something of JUCE's modal (the tests' JUCE questions and parts): Kalibre's
+    // windows hold back for it, a press there tells it, a key goes to it.
+    std::function<bool()> modalHeld;
+    std::function<void()> modalAttempted;
+    std::function<void (const kf::ui::Key&)> modalKey;
 };
 Carriers& carriers();
+
+// What Kalibre's own windows ask of the app, set once (0199 layer 7, piece 6,
+// step 11): the system's clipboard; while a system's Open or Save panel (or
+// something JUCE's carriers hold modal) is open, a press in a window brings it
+// forward and the keys are its; a window's menus shown as the app's others
+// are. JuceLook calls it until the app's own start (piece 7).
+void setUpSystem();
 } // namespace kal::uikf

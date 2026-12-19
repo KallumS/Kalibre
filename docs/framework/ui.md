@@ -386,8 +386,12 @@ Layer 2 gives the views their own kind (`kf::ui`):
   the theme's own. What JUCE still draws (the tests' and tools' JUCE
   controls, and the app's JUCE application class until piece 7) has
   `theme::JuceLook` (`JuceLook.h`): Kalibre's look and JUCE's
-  LookAndFeel_V4 in the theme, which also wires Kalibre's views to JUCE's
-  clipboard, keys held, modal gate and menus while JUCE carries them.
+  LookAndFeel_V4 in the theme. Made, it tells Kalibre's half what JUCE
+  carries (`uikf::carryByJuce`: JUCE's modal parts, its keys held) and
+  calls `uikf::setUpSystem()`, Kalibre's own: the system's clipboard, the
+  modal gate for the system's Open and Save panels (and JUCE's modal parts
+  through the carriers), and the windows' menus. The app's own start
+  calls it in piece 7.
 - A view's own look (`View::setLook`, JUCE's `Component::setLookAndFeel`):
   it and what it holds are drawn with it in place of the app's; a control
   asks `kf::ui::lookFor`, which finds the nearest view up from it that has

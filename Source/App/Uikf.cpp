@@ -14,6 +14,7 @@
 #include "Window.h"
 #include "SettingsWindow.h"
 #include "DrawnMenu.h"
+#include "OwnFilePanels.h"
 #if KF_MAC
  #include "WindowMac.h"
 #elif KF_WINDOWS
@@ -733,5 +734,47 @@ SliderAttachment::~SliderAttachment()
 }
 
 void SliderAttachment::sendInitialUpdate() { attachment.sendInitialUpdate(); }
+void setUpSystem()
+{
+    static bool done = false;
+    if (std::exchange (done, true)) return;
+    kf::ui::setClipboard (&kf::ui::systemClipboard());
+    // While a system's panel or JUCE's modal part is open, a window of Kalibre's
+    // own gives it the press and the keys, as JUCE's own windows did (0197 layer 7):
+    // the question's keys stay the question's.
+    kf::ui::Window::setGate ({
+        [] { auto& held = carriers().modalHeld; return systemFilePanelOpen() || (held && held()); },
+        []
+        {
+           #if KF_MAC
+            if (systemFilePanelOpen()) { frontMacPanel(); return; }   // the Mac's own Open or Save panel (0199 layer 5)
+           #elif KF_WINDOWS
+            if (systemFilePanelOpen()) { frontWinPanel(); return; }   // Windows' own (0199 layer 5)
+           #endif
+            if (auto& tell = carriers().modalAttempted) tell();
+        },
+        [] (const kf::ui::Key& k)
+        {
+            if (! systemFilePanelOpen())
+                if (auto& to = carriers().modalKey) to (k);
+            return true;   // used either way: the windows it's held back from don't get it
+        } });
+    // A window of Kalibre's own shows its menus as Kalibre's other menus are shown (0197 layer 6).
+    auto menus = [] (const kf::ui::Menu& menu, kf::draw::Rect area, const kf::ui::MenuShape& shape, std::function<void (int)> answer)
+    {
+        const auto at = area.getSmallestIntegerContainer();
+        if (shape.oneColumn) showList (menu, at, shape, std::move (answer));   // a combo box's list
+        else showAt (menu, at, std::move (answer));
+    };
+   #if KF_MAC
+    kf::ui::MacWindow::setMenuShower (menus);
+   #elif KF_WINDOWS
+    kf::ui::WindowsWindow::setMenuShower (menus);
+   #elif KF_HAS_OWN_WINDOW_LINUX
+    kf::ui::LinuxWindow::setMenuShower (menus);
+   #else
+    (void) menus;
+   #endif
+}
 } // namespace kal::uikf
 
