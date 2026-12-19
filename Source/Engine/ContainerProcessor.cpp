@@ -676,8 +676,8 @@ public:
     void paint (kf::draw::Canvas& canvas) override
     {
         Pen g (canvas);
-        g.fillAll (juceColour (theme::sunken));
-        g.setColour (juceColour (theme::textSecondary));
+        g.fillAll (theme::sunken);
+        g.setColour (theme::textSecondary);
         g.setFont (theme::font (theme::smallPoints));
         g.drawText (reading.isNotEmpty() ? reading : String ("Plug-ins one after another; each on its band, the mid or the sides."),
                     readingArea, kf::draw::centredLeft, true);

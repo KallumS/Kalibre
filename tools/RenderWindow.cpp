@@ -283,7 +283,7 @@ int main (int argc, char** argv)
                 const auto image = window.createComponentSnapshot (window.getLocalBounds(), true, 1.0f);
                 const int x = (i % 2) * cellW, y = (i / 2) * cellH;
                 sg.setColour (Colour (0xffDDE1E7));
-                sg.setFont (theme::font (15.0f));
+                sg.setFont (kal::JuceCanvas::fontFor (theme::font (15.0f)));
                 sg.drawText (toJuce (name), x + 10, y, cellW - 20, 28, Justification::centredLeft, false);
                 sg.drawImage (image, x, y + 28, cellW, cellH - 28, 0, 0, image.getWidth(), image.getHeight());
             }

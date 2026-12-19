@@ -358,8 +358,8 @@ public:
         // The parts.
         auto wedge = [&] (float from, float to, kf::draw::Colour colour)
         {
-            Path p;
-            p.addPieSegment (uikf::toJuceFloat (disc), from, to, 0.0f);   // a curve: JUCE's path until Kalibre's has them
+            kf::draw::Shape p;   // a pie's slice, as JUCE's addPieSegment
+            p.addPieSegment (disc, from, to, 0.0f);
             g.setColour (colour);
             g.fillPath (p);
         };
@@ -389,8 +389,8 @@ public:
         g.setColour (theme::rule);
         for (float db = -48.0f; db <= 0.0f; db += 12.0f)
         {
-            Path arc;
-            arc.addCentredArc (c.x, c.y, out (db), out (db), 0.0f, -half, half, true);
+            kf::draw::Shape arc;
+            arc.addCentredArc (c.x, c.y, out (db), out (db), -half, half, true);
             g.strokePath (arc, kf::draw::Stroke (1.0f));
         }
         g.drawLine (c.x - R, c.y, c.x + R, c.y, 1.0f);

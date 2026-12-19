@@ -134,7 +134,9 @@ void CcLanes::paint (kf::draw::Canvas& canvas)
                 g.drawLine (shut, mid, open, mid - half, 1.2f);
                 g.drawLine (shut, mid, open, mid + half, 1.2f);
             }
-            g.setFont (theme::font (kf::smallest (theme::bodyPoints, (float) values.getHeight() * 0.6f), true).italicised());
+            auto marks = theme::font (kf::smallest (theme::bodyPoints, (float) values.getHeight() * 0.6f), true);
+            marks.italic = true;
+            g.setFont (marks);
             for (auto& mk : reading.marks)
                 g.drawText (kf::String (mk.mark), kf::draw::Rect (xOf (mk.tick) + 1.0f, (float) values.getY(), (float) theme::px (24), (float) values.getHeight()).toNearestInt(),
                             kf::draw::centredLeft, false);

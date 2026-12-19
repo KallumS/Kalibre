@@ -256,6 +256,9 @@ Font ofHeight (float height, Font f)
     return f;
 }
 
+float heightOf (Font f) { return measurer().layOut ({}, f).height(); }
+float ascentOf (Font f) { return measurer().layOut ({}, f).ascent; }
+
 float List::textWidth (const String& t, Font f)
 {
     return measurer != nullptr ? measurer->textWidth (t, f) : 0.0f;

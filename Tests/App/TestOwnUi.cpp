@@ -1690,17 +1690,17 @@ TEST ("ui (0197, layer 4): Kalibre's own label draws its words as JUCE's did, sq
     const Kind kinds[] {
         { "the articulations' delay", { 10, 10, 90, 22 }, "Delay (ms):", [] (Label& j, theme::Label& o)
           {
-              for (auto* f : { &j }) { f->setFont (theme::font (theme::smallPoints)); f->setJustificationType (Justification::centredRight); }
+              for (auto* f : { &j }) { f->setFont (kal::JuceCanvas::fontFor (theme::font (theme::smallPoints))); f->setJustificationType (Justification::centredRight); }
               o.setFont (theme::font (theme::smallPoints)); o.setJustificationType (Justification::centredRight);
           } },
         { "an instrument knob's name", { 10, 10, 64, 14 }, "Filter Envelope Amount", [] (Label& j, theme::Label& o)
           {
-              j.setJustificationType (Justification::centred); j.setFont (theme::font (theme::smallPoints)); j.setColour (Label::textColourId, juceColour (theme::textSecondary));
+              j.setJustificationType (Justification::centred); j.setFont (kal::JuceCanvas::fontFor (theme::font (theme::smallPoints))); j.setColour (Label::textColourId, juceColour (theme::textSecondary));
               o.setJustificationType (Justification::centred); o.setFont (theme::font (theme::smallPoints)); o.setColour (Label::textColourId, theme::textSecondary);
           } },
         { "a JSFX setting's name", { 10, 10, 140, 22 }, "Transition time (ms)", [] (Label& j, theme::Label& o)
           {
-              j.setColour (Label::textColourId, juceColour (theme::textSecondary)); j.setFont (theme::font (theme::smallPoints));
+              j.setColour (Label::textColourId, juceColour (theme::textSecondary)); j.setFont (kal::JuceCanvas::fontFor (theme::font (theme::smallPoints)));
               o.setColour (Label::textColourId, theme::textSecondary); o.setFont (theme::font (theme::smallPoints));
           } },
         { "a JSFX's load error", { 10, 10, 360, 160 }, "This JSFX couldn't be loaded: line 12: unknown function 'gfx_blurt' in @gfx, and its "
@@ -2015,9 +2015,19 @@ struct ListData
     StringArray* log = nullptr;
     template <typename G> static void paintRow (G& g, int row, int w, int h, bool selected)
     {
-        g.fillAll (juceColour (selected ? theme::accent : ((row % 2) != 0 ? theme::raised : theme::sunken)));
-        g.setColour (juceColour (selected ? theme::ground : theme::text));
-        g.setFont (Font (FontOptions (14.0f)));
+        const auto ground = selected ? theme::accent : ((row % 2) != 0 ? theme::raised : theme::sunken), ink = selected ? theme::ground : theme::text;
+        if constexpr (std::is_same_v<G, Pen>)
+        {
+            g.fillAll (ground);
+            g.setColour (ink);
+            g.setFont (kf::draw::ofHeight (14.0f));
+        }
+        else
+        {
+            g.fillAll (juceColour (ground));
+            g.setColour (juceColour (ink));
+            g.setFont (Font (FontOptions (14.0f)));
+        }
         g.drawText ("Row number " + String (row), 6, 0, w - 12, h, Justification::centredLeft, true);
     }
     static String rowsOf (const SparseSet<int>& s)

@@ -157,7 +157,7 @@ public:
                 {
                     // Too short for two lines: the name, its length at the right.
                     g.setFont (theme::font (theme::smallPoints));
-                    const int lw = kf::smallest (words.getWidth() / 2, kf::draw::textWidthInt (length, g.getCurrentDrawFont()) + theme::px (4));
+                    const int lw = kf::smallest (words.getWidth() / 2, kf::draw::textWidthInt (length, g.getCurrentFont()) + theme::px (4));
                     g.setColour (s.on ? theme::ink : theme::textSecondary);
                     g.drawFittedText (length, words.removeFromRight (lw), kf::draw::centredRight, 1, 1.0f);
                     g.setColour (s.on ? theme::ink : theme::text);

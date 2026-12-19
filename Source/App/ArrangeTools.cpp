@@ -545,9 +545,9 @@ void Arrange::paintTool (Pen& g)
             {
                 g.setColour (theme::playhead);
                 g.fillRect (to - 1.0f, 0.0f, 2.0f, (float) getHeight());
-                Path arrow;
+                kf::draw::Shape arrow;
                 const float y = (float) lanes.getY() + theme::px (10);
-                arrow.addArrow (Line<float> (from, y, to, y), 1.5f, 8.0f, 8.0f);
+                arrow.addArrow (kf::draw::Line (from, y, to, y), 1.5f, 8.0f, 8.0f);
                 g.fillPath (arrow);
                 g.setFont (theme::font (theme::smallPoints));
                 g.drawText (kf::String ("Bar ") + kf::String (c.project.tempo.formatBarBeat (d.downTick)) + ui::u8 (" \xe2\x86\x92 here"),

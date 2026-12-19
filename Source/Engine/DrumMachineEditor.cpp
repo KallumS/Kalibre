@@ -512,8 +512,8 @@ public:
     void paint (kf::draw::Canvas& canvas) override
     {
         Pen g (canvas);
-        g.fillAll (juceColour (theme::sunken));
-        g.setColour (juceColour (theme::textSecondary));
+        g.fillAll (theme::sunken);
+        g.setColour (theme::textSecondary);
         g.setFont (theme::font (theme::smallPoints));
         g.drawText ("Swing", swing.getBounds().translated (swing.getWidth() + 2, 0).withWidth (40), kf::draw::centredLeft, false);
     }

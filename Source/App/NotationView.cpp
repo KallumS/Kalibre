@@ -247,7 +247,7 @@ void NotationView::paint (kf::draw::Canvas& canvas)
                 }
                 if (gl.tieToNext)
                 {
-                    Path tie;
+                    kf::draw::Shape tie;
                     const float ty = yOfStep (gl.steps.front()) + lineGap();
                     tie.startNewSubPath (x + lineGap(), ty);
                     tie.quadraticTo (x + w * 0.5f, ty + 6, x + w, ty);

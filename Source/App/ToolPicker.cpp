@@ -30,14 +30,14 @@ namespace
 using tools::Tool;
 
 // Each icon as lines to stroke and shapes to fill, in a 24 x 24 square.
-struct Icon { Path stroke, fill; };
+struct Icon { kf::draw::Shape stroke, fill; };
 
 Icon iconFor (Tool t)
 {
     Icon i;
     auto& s = i.stroke;
     auto& f = i.fill;
-    auto poly = [] (Path& p, std::initializer_list<juce::Point<float>> pts)   // JUCE's path: the icons have curves
+    auto poly = [] (kf::draw::Shape& p, std::initializer_list<kf::draw::Point> pts)   // as JUCE's path: the icons have curves
     {
         bool first = true;
         for (auto pt : pts) { if (first) p.startNewSubPath (pt); else p.lineTo (pt); first = false; }
@@ -131,7 +131,7 @@ void draw (Pen& g, tools::Tool t, kf::draw::Rect r, kf::draw::Colour colour)
 {
     // The shapes moved into the square, the lines stroked there at the width asked.
     const auto icon = iconFor (t);
-    const auto fit = AffineTransform::scale (r.getWidth() / 24.0f, r.getHeight() / 24.0f).translated (r.getX(), r.getY());
+    const auto fit = kf::draw::Affine::scale (r.getWidth() / 24.0f, r.getHeight() / 24.0f).translated (r.getX(), r.getY());
     auto fill = icon.fill, stroke = icon.stroke;
     fill.applyTransform (fit);
     stroke.applyTransform (fit);
@@ -146,11 +146,11 @@ void drawCursor (kf::draw::Canvas& canvas, tools::Tool t)
     Pen g (canvas);
     const auto icon = iconFor (t);
     const auto r = kf::draw::Rect (0, 0, (float) size, (float) size).reduced (3);
-    const auto fit = AffineTransform::scale (r.getWidth() / 24.0f, r.getHeight() / 24.0f).translated (r.getX(), r.getY());
+    const auto fit = kf::draw::Affine::scale (r.getWidth() / 24.0f, r.getHeight() / 24.0f).translated (r.getX(), r.getY());
     auto fill = icon.fill, stroke = icon.stroke;
     fill.applyTransform (fit);
     stroke.applyTransform (fit);
-    auto lines = [&] (const Path& p, float width) { g.strokePath (p, kf::draw::Stroke (width, kf::draw::Stroke::Joint::Curved, kf::draw::Stroke::End::Rounded)); };
+    auto lines = [&] (const kf::draw::Shape& p, float width) { g.strokePath (p, kf::draw::Stroke (width, kf::draw::Stroke::Joint::Curved, kf::draw::Stroke::End::Rounded)); };
     g.setColour (theme::playhead);
     g.fillPath (fill);
     lines (stroke, 4.2f * r.getWidth() / 24.0f);

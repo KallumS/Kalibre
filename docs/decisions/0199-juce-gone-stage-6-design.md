@@ -1479,6 +1479,28 @@ switch, as the window's and the audio files' do.
   one of Kalibre's own windows was given the keys last, as JUCE's was of
   its own. The app's main, settings and toolbox windows, Battle Pass,
   IVI's window, the drawn menus and the questions ask it now.
+- Step 11, curves and the pen (19 December): `kf::draw::Shape`, JUCE's
+  `Path` ported call by call (from juce_Path.cpp: rounded rectangles'
+  0.45 corners, ellipses' 0.55, arcs at JUCE's 0.05-radian steps, pies,
+  arrows, stars; bounds; `getTransformToScaleToFit`), cut into lines by
+  JUCE's `PathFlatteningIterator` (ported, tolerance 0.6) exactly where
+  the old `Pen` had JUCE do it, with `kf::draw::Affine` and
+  `kf::draw::Placement` (JUCE's `AffineTransform` and
+  `RectanglePlacement`) and `heightOf`/`ascentOf` (JUCE's `Font::getHeight`
+  and `getAscent`). Proved: 20,000 shapes made by chance (moved, too) cut
+  into the same lines point for point, with the same bounds and fits
+  (8,166 apart with the tolerance broken, 4,515 bounds and 6,826 fits with
+  those broken); LookAndFeel_V4's tick and 20,000 placements the same;
+  fonts' heights and ascents within 0.0001. The tick is JUCE's packed
+  data unpacked to its floats. `Pen` (`Pen.h`) now takes only Kalibre's
+  types; the views' curves (`DeviceRack`, `LibraryView`, `Browser`,
+  `ArrangeTools`, `NotationView`, `ToolPicker`, `StereoSplitProcessor`,
+  the theme's knobs, combo boxes, tick boxes and menus) are `Shape`s, and
+  `theme::font` is Kalibre's font (the theme's label and text box take
+  only it). The JUCE half of the theme's look, for the tests' JUCE
+  controls, makes JUCE's fonts from it (`jf`). Tests moved with the API:
+  JUCE's colours and rectangles in their `Pen` drawing are Kalibre's, and
+  their JUCE labels are given `JuceCanvas::fontFor`.
 - Build 897's rerun (16 December): the Mac's buffer sizes were the same
   both ways this time (the extra lines said Kalibre reads 16 to 4096 where
   the device says 15 to 4096, as JUCE); the no-denormals test was already

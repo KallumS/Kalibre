@@ -342,20 +342,20 @@ public:
     void paint (kf::draw::Canvas& canvas) override
     {
         Pen g (canvas);
-        g.fillAll (juceColour (theme::sunken));
+        g.fillAll (theme::sunken);
         auto w = waveArea();
-        g.setColour (juceColour (theme::roll));
+        g.setColour (theme::roll);
         g.fillRect (w);
         const auto& data = proc.sample();
         g.setFont (theme::font (theme::smallPoints));
         if (data.getNumSamples() == 0)
         {
-            g.setColour (juceColour (theme::textSecondary));
+            g.setColour (theme::textSecondary);
             g.drawFittedText ("Drop a sample here, from the browser or " + kf::String (ui::words().fileManager) + ", or click Load Sample or Random Sample.", w, kf::draw::centred, 2);
             return;
         }
         const int n = data.getNumSamples();
-        g.setColour (juceColour (theme::control));
+        g.setColour (theme::control);
         for (int x = 0; x < w.getWidth(); ++x)
         {
             const int a = (int) ((int64) x * n / w.getWidth()), b = kf::largest (a + 1, (int) ((int64) (x + 1) * n / w.getWidth()));
@@ -365,7 +365,7 @@ public:
         }
         auto mark = [&] (float v, kf::draw::Colour c)
         {
-            g.setColour (juceColour (c));
+            g.setColour (c);
             g.fillRect ((float) w.getX() + v * (float) w.getWidth() - 1.0f, (float) w.getY(), 2.0f, (float) w.getHeight());
         };
         // Slices: a line where each starts, numbered from the root note (0095).
@@ -374,9 +374,9 @@ public:
             for (size_t k = 0; k < slices.size(); ++k)
             {
                 const float x = (float) w.getX() + (float) slices[k] / (float) n * (float) w.getWidth();
-                g.setColour (juceColour (theme::edge));
+                g.setColour (theme::edge);
                 g.fillRect (x, (float) w.getY(), 1.0f, (float) w.getHeight());
-                g.setColour (juceColour (theme::textSecondary));
+                g.setColour (theme::textSecondary);
                 g.drawText (kf::midi::Message::getMidiNoteName (kf::roundToInt (proc.value (KalibreSampler::Root)) + (int) k, true, true, notes::middleCOctave),
                             kf::draw::Rect (x + 2.0f, (float) w.getBottom() - 16.0f, 40.0f, 14.0f), kf::draw::centredLeft, false);
             }
@@ -390,7 +390,7 @@ public:
         if (proc.value (KalibreSampler::Loop) > 0.5f && how != KalibreSampler::PlayMode::Slices) mark (proc.value (KalibreSampler::LoopStart), theme::edge);
         // Where the preview is (clicked on the waveform), in the accent: it's playing.
         if (const float at = proc.auditionPosition(); at >= 0) mark (at, theme::accent);
-        g.setColour (juceColour (theme::text));
+        g.setColour (theme::text);
         const kf::String modeName = how == KalibreSampler::PlayMode::Slices ? "Slices: " + kf::String ((int) slices.size()) + ", a key each from the root"
                                   : how == KalibreSampler::PlayMode::Granular ? kf::String ("Granular: the grains start at Position")
                                   : kf::String ("Keys: across the keyboard from the root");

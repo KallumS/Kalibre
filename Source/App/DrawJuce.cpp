@@ -231,30 +231,7 @@ void JuceCanvas::drawPicture (const kf::draw::PictureRef& p, kf::draw::Rect r, f
     g.restoreState();
 }
 
-void Pen::setFont (const juce::Font& f)
-{
-    fonts.back() = f;
-    canvas.setFont ({ f.getHeightInPoints(), f.isBold(), f.isItalic() });
-}
-
-// The font JUCE's theme makes for it (JuceCanvas::fontFor), kept for getCurrentFont.
-void Pen::setFont (kf::draw::Font f)
-{
-    fonts.back() = JuceCanvas::fontFor (f);
-    canvas.setFont (f);
-}
-
-void Pen::fillAll (juce::Colour c)
-{
-    // JUCE's: the colour for this fill only.
-    if (c.isTransparent()) return;
-    saveState();
-    setColour (c);
-    fillAll();
-    restoreState();
-}
-
-void Pen::strokePath (const juce::Path& p, const PathStrokeType& s)
+kf::draw::Stroke strokeOf (const PathStrokeType& s)
 {
     kf::draw::Stroke stroke;
     stroke.thickness = s.getStrokeThickness();
@@ -262,12 +239,12 @@ void Pen::strokePath (const juce::Path& p, const PathStrokeType& s)
                  : s.getJointStyle() == PathStrokeType::beveled ? kf::draw::Stroke::Joint::Beveled : kf::draw::Stroke::Joint::Mitered;
     stroke.end = s.getEndStyle() == PathStrokeType::square ? kf::draw::Stroke::End::Square
                : s.getEndStyle() == PathStrokeType::rounded ? kf::draw::Stroke::End::Rounded : kf::draw::Stroke::End::Butt;
-    canvas.strokePath (pathOf (p), stroke);
+    return stroke;
 }
 
 // The views' paths are lines (lineTo, addTriangle): kept as they are. A curve,
 // should one come, is made into lines as JUCE's own drawing would.
-kf::draw::Path Pen::pathOf (const juce::Path& p)
+kf::draw::Path pathOf (const juce::Path& p)
 {
     kf::draw::Path out;
     for (juce::Path::Iterator i (p); i.next();)

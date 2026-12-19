@@ -11,6 +11,15 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
 
 ## 19 December 2026
 
+- Kalibre draws its own curves (0199 layer 7, piece 6, step 11): the rack's
+  camera and eye, the library's stars, the stereo split's pie and rings, a
+  tie in the notation, the toolbox's icons, the arranger's arrows, the
+  menus' tick and the knobs' arcs, each the shape JUCE made, cut into the
+  same lines (`kf::draw::Shape`); a font's height, a picture's place and
+  the theme's fonts are Kalibre's too, and the views' drawing (`Pen`) no
+  longer takes JUCE's colours, fonts or shapes. Nothing looks different:
+  each is proved the same as JUCE's.
+
 - On Windows, a second drive's name in the drawn Open and Save panel's
   list of places is its own (as "D: [Temporary Storage]"), not "Hard
   Drive": Windows was asked without the drive's backslash (Build 901).

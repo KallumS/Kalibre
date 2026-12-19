@@ -3054,7 +3054,7 @@ TEST ("stage 6 (0199, layer 5): Kalibre's own path of lines is JUCE's: each move
             }
         }
         // JUCE's lines again, as a Pen hands them on.
-        const auto back = kal::Pen::pathOf (theirs);
+        const auto back = kal::pathOf (theirs);
         bool ok = back.pieces.size() == own.pieces.size() && own.isEmpty() == theirs.isEmpty();
         for (size_t k = 0; ok && k < own.pieces.size(); ++k)
             ok = own.pieces[k].points == back.pieces[k].points && own.pieces[k].closed == back.pieces[k].closed;

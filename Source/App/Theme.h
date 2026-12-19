@@ -30,6 +30,7 @@
 #include "Controls.h"
 #include "TextBox.h"
 #include "Image.h"
+#include "Shape.h"
 #include "OwnTypes.h"
 
 namespace kal::ui
@@ -178,9 +179,12 @@ inline const std::vector<int>& textSizes() { static const std::vector<int> s { 5
 void setScale (float);
 inline int px (int points) { return kf::roundToInt ((float) points * scale()); }
 
-juce::Font font (float points = bodyPoints, bool bold = false);
-// The same font as Kalibre's own (0199 layer 7, piece 6, step 8): what it's measured and drawn in.
-kf::draw::Font drawFont (float points = bodyPoints, bool bold = false);
+// The theme's font, at the Text Size: Kalibre's own (0199 layer 7, piece 6, step 11; JUCE's
+// FontOptions().withPointHeight before), what it's measured and drawn in.
+kf::draw::Font font (float points = bodyPoints, bool bold = false);
+// JUCE's tick (LookAndFeel_V4::getTickShape), a menu item's when it's chosen.
+kf::draw::Shape tickShape (float height);
+inline kf::draw::Font drawFont (float points = bodyPoints, bool bold = false) { return font (points, bold); }
 
 // A control reached with Tab is ringed in focusRing, inside its bounds.
 void drawFocusRing (juce::Graphics&, juce::Rectangle<float>, float radius = cornerRadius);
@@ -394,11 +398,11 @@ public:
     explicit Label (const kf::String& name = {}, const kf::String& text = {}) : JuceNamed (text)
     {
         (void) name;
-        setFont (juce::Font (juce::FontOptions (15.0f)));   // JUCE's Label's own: 15 high, not 15 points
+        setFont (kf::draw::ofHeight (15.0f));   // JUCE's Label's own: 15 high, not 15 points
     }
     void setText (const kf::String& t, juce::NotificationType) { kf::ui::Label::setText (t); }
     kf::String getText() const { return kf::ui::Label::getText(); }
-    void setFont (const juce::Font& f) { kf::ui::Label::setFont ({ f.getHeightInPoints(), f.isBold(), f.isItalic() }); }
+    void setFont (const kf::draw::Font& f) { kf::ui::Label::setFont (f); }
     void setJustificationType (int justify) { kf::ui::Label::setJustificationType (justify); }   // kf::draw::Justify
     // JUCE's colour ids, by their JUCE names.
     enum ColourIds { backgroundColourId = juce::Label::backgroundColourId, textColourId = juce::Label::textColourId,
@@ -425,7 +429,7 @@ public:
     void setTextToShowWhenEmpty (const kf::String& t, Colour c) { kf::ui::TextBox::setTextToShowWhenEmpty (t, c); }
     void setInputRestrictions (int maxLength, const kf::String& allowed = {}) { kf::ui::TextBox::setInputRestrictions (maxLength, allowed); }
     void setJustification (int justify) { kf::ui::TextBox::setJustification (justify); }   // kf::draw::Justify
-    void setFont (const juce::Font& f) { kf::ui::TextBox::setFont ({ f.getHeightInPoints(), f.isBold(), f.isItalic() }); }
+    void setFont (const kf::draw::Font& f) { kf::ui::TextBox::setFont (f); }
     void setTitle (const kf::String& t) { describe (isReadOnly() ? kf::ui::Role::text : kf::ui::Role::textBox, t, description()); }
     void insertTextAtCaret (const kf::String& t) { kf::ui::TextBox::insertTextAtCaret (t); }
     bool hasKeyboardFocus (bool) const { return kf::ui::View::hasKeyboardFocus(); }

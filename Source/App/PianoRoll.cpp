@@ -314,7 +314,7 @@ void PianoRoll::draw (Pen& g)
             {
                 g.setFont (theme::font (kf::smallest (10.0f, rowHeight - 2)));
                 const auto label = kf::String (tone->second);
-                badgeWidth = kf::smallest (r.getWidth() - 2, (float) kf::draw::textWidthInt (label, g.getCurrentDrawFont()) + 6.0f);
+                badgeWidth = kf::smallest (r.getWidth() - 2, (float) kf::draw::textWidthInt (label, g.getCurrentFont()) + 6.0f);
                 auto badge = kf::draw::Rect (r.getRight() - badgeWidth - 1, r.getY() + 1, badgeWidth, r.getHeight() - 2);
                 g.setColour (theme::ground);   // words are 7:1 on the ground in every theme
                 g.fillRoundedRectangle (badge, 2.0f);

@@ -28,16 +28,16 @@ kf::String duration (double seconds)
 
 void drawStar (Pen& g, kf::draw::Rect r, bool on)
 {
-    Path p;   // a star's points: JUCE's path until Kalibre's makes shapes
+    kf::draw::Shape p;   // a star's points, as JUCE's addStar
     const float size = kf::smallest (r.getWidth(), r.getHeight()) * 0.42f;
-    p.addStar (uikf::toJuce (r.getCentre()), 5, size * 0.45f, size, 0);
+    p.addStar (r.getCentre(), 5, size * 0.45f, size, 0);
     if (on) { g.setColour (theme::accent); g.fillPath (p); }
     else { g.setColour (theme::edge); g.strokePath (p, kf::draw::Stroke (1.2f)); }
 }
 
 void drawDisclosure (Pen& g, kf::draw::Rect r, bool open)
 {
-    Path p;
+    kf::draw::Shape p;
     const auto c = r.getCentre();
     const float k = kf::smallest (r.getWidth(), r.getHeight()) * 0.22f;
     if (open) p.addTriangle (c.x - k, c.y - k * 0.6f, c.x + k, c.y - k * 0.6f, c.x, c.y + k * 0.8f);

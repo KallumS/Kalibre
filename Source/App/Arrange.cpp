@@ -1329,7 +1329,7 @@ void Arrange::draw (Pen& g)
                 g.drawRoundedRectangle (lit, 4.0f, 2.0f);
                 g.setFont (theme::font (theme::smallPoints));
                 const kf::String label = d.exact ? "Doubles it" : "Doubles it in octaves";
-                const auto tag = kf::draw::Rect (lit.getX() + 3, lit.getY() + 3, (float) kf::draw::textWidthInt (label, g.getCurrentDrawFont()) + 8.0f, (float) theme::px (16));
+                const auto tag = kf::draw::Rect (lit.getX() + 3, lit.getY() + 3, (float) kf::draw::textWidthInt (label, g.getCurrentFont()) + 8.0f, (float) theme::px (16));
                 g.setColour (theme::ground);
                 g.fillRoundedRectangle (tag, 3.0f);
                 g.setColour (theme::text);

@@ -111,7 +111,7 @@ struct Browser::PluginList : public theme::ListBoxModel
             // A triangle that says whether it's open: pointing down, or right when folded.
             const bool open = ! isShut (line.heading);
             const float s = (float) theme::px (8), cx = 8.0f + s * 0.5f, cy = (float) h - (float) theme::px (9);
-            Path tri;
+            kf::draw::Shape tri;
             if (open) tri.addTriangle (cx - s * 0.5f, cy - s * 0.3f, cx + s * 0.5f, cy - s * 0.3f, cx, cy + s * 0.4f);
             else tri.addTriangle (cx - s * 0.3f, cy - s * 0.5f, cx - s * 0.3f, cy + s * 0.5f, cx + s * 0.4f, cy);
             g.setColour (searching ? theme::textSecondary : theme::text);
@@ -136,8 +136,8 @@ struct Browser::PluginList : public theme::ListBoxModel
             const auto img = pictures::of (*d);
             if (img.isNull()) return;
             const kf::draw::Rect room (8.0f, 2.0f, (float) (w - 16), (float) (pictureRows * h - 8));
-            const auto shown = RectanglePlacement (RectanglePlacement::xLeft | RectanglePlacement::yTop | RectanglePlacement::onlyReduceInSize)
-                                   .appliedTo (juce::Rectangle<float> (0.0f, 0.0f, (float) img.getWidth(), (float) img.getHeight()), uikf::toJuceFloat (room));
+            const auto shown = kf::draw::Placement (kf::draw::Placement::xLeft | kf::draw::Placement::yTop | kf::draw::Placement::onlyReduceInSize)
+                                   .appliedTo (kf::draw::Rect (0.0f, 0.0f, (float) img.getWidth(), (float) img.getHeight()), room);
             // Moved up by the rows above, as kf's picture (made once a picture, kept).
             const auto moved = shown.translated (0.0f, (float) (-line.slice * h));
             g.drawPicture (pictureFor (img), moved);
@@ -352,7 +352,7 @@ struct Browser::PatchList : public theme::ListBoxModel
         {
             const bool open = ! isShut (line.heading);
             const float s = (float) theme::px (8), cx = 8.0f + s * 0.5f, cy = (float) h - (float) theme::px (9);
-            Path tri;
+            kf::draw::Shape tri;
             if (open) tri.addTriangle (cx - s * 0.5f, cy - s * 0.3f, cx + s * 0.5f, cy - s * 0.3f, cx, cy + s * 0.4f);
             else tri.addTriangle (cx - s * 0.3f, cy - s * 0.5f, cx - s * 0.3f, cy + s * 0.5f, cx + s * 0.4f, cy);
             g.setColour (searching ? theme::textSecondary : theme::text);

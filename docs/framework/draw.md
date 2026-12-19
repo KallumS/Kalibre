@@ -38,10 +38,22 @@ blends, overlay, contrasting), and `Path` and `Stroke` for straight-line
 shapes. `theme::Colour` is `kf::draw::Colour`. Where a view meets JUCE
 (a JUCE editor's `Graphics`, a `LookAndFeel`, a JUCE window) it converts
 there: `juceColour` and `ownColour` (`DrawJuce.h`), `uikf::toJuce` and
-`uikf::toKf` (`UiJuce.h`). Curves (the rack's camera and eye, the
-library's star, the stereo split's pie, a tie, the toolbox's icons) stay
-JUCE's `Path` until kf has curves; text measuring (`GlyphArrangement`),
-JUCE's `Image` and `Font` are still to move.
+`uikf::toKf` (`UiJuce.h`).
+
+Since 19 December (0199 layer 7, piece 6, step 11) curves are Kalibre's
+too: `kf::draw::Shape` (`Shape.h`) is JUCE's `Path` with the calls the
+views use (moves, lines, quadratic and cubic curves, rectangles, rounded
+rectangles, triangles, ellipses, arcs, pie segments, arrows, stars), its
+bounds and its fit into a box (`transformToFit`, `scaleToFit`), moved by
+`kf::draw::Affine` (JUCE's `AffineTransform`, its sums in floats).
+`Shape::lines()` makes it the lines the canvas draws, as JUCE's own
+drawing did: a shape of lines kept as it is, one with a curve cut into
+lines as JUCE's `PathFlatteningIterator` cuts it. `kf::draw::Placement` is
+JUCE's `RectanglePlacement`. `heightOf` and `ascentOf` give a font's height
+and ascent as JUCE's `Font::getHeight` and `getAscent` did (the other way
+from `ofHeight`). `kal::Pen` (`Pen.h`) takes only Kalibre's types now: its
+colours, fonts, rectangles and shapes. `theme::font` is Kalibre's font; the
+JUCE half of the theme's look (the tests' JUCE controls) makes JUCE's from it.
 
 What isn't here yet: the track headers, the mixer's strips, the devices
 and every other control still draw with JUCE (stage 5b).
@@ -67,8 +79,17 @@ roll.draw (pen);
 list.playTo (someOtherCanvas);
 ```
 
-A `Pen` takes only straight-line shapes; a curve is made into lines as
-JUCE's own drawing would (none of these views draws one today).
+A `Pen` draws a `Path` of lines or a `Shape` (curves made into lines as
+JUCE's own drawing made them):
+
+```cpp
+kf::draw::Shape star;
+star.addStar (r.getCentre(), 5, size * 0.45f, size, 0);
+g.fillPath (star);
+kf::draw::Shape icon = iconFor (tool);
+icon.applyTransform (kf::draw::Affine::scale (r.w / 24, r.h / 24).translated (r.x, r.y));
+g.strokePath (icon, kf::draw::Stroke (1.7f));
+```
 
 A picture (a spectrogram, an icon, a film's frame) is a `kf::draw::Picture`:
 its pixels made once, premultiplied `0xAARRGGBB`, with a number of its own.
@@ -163,9 +184,17 @@ it and the graphics card's.
 | The system's own measurer: widths, every caret, ascent and descent | app test "stage 6 (0199, layer 7, piece 6, step 8): each system's own measurer lays a line out as JUCE's shaper does…" (16 lines in 22 fonts) | JUCE's shaper | on the Mac within 0.001 of a pixel; bold italic in a typeface with none (Lucida Grande) kept bold, where JUCE falls back to the plain face; Windows and Linux held to 0.01 by CI |
 | A line's width, and rounded up | app test "…a line's width by Kalibre's own measuring is JUCE's GlyphArrangement::getStringWidth…" (with both measurers) | `getStringWidth`, `getStringWidthInt` | within 0.001; every whole width the same |
 | A font by JUCE's height | app test "Kalibre's drawn Open and Save panel…" (its label's width) | `Font (15.0f)` | the same points, from the typeface |
+| Curves and shapes: every call the views use, cut into lines, their bounds and fit | app test "stage 6 (0199, layer 7, piece 6, step 11): Kalibre's own shapes are JUCE's paths…" (20,000 made by chance, moved too) | JUCE's `Path`, `PathFlatteningIterator`, `getTransformToScaleToFit` | the same lines, point for point; the same bounds and transforms |
+| The menus' tick; a rectangle placed in another | app test "…the menus' tick is LookAndFeel_V4's, and a rectangle placed…" (20,000 placements) | `getTickShape`, `RectanglePlacement` | the same |
+| A font's height and ascent | app test "…a font's height and ascent by Kalibre's own measuring are JUCE's Font::getHeight and getAscent…" (both measurers) | `getHeight`, `getAscent` | within 0.0001 on the Mac |
 | A picture stretched to a rectangle | core test "draw (0197, layer 2): a picture is kept by a list, moved, and drawn by the graphics card..."; app test "draw (0197, layer 2): the sample editor..." | `drawImage`, stretched | the card's, its spectrum within 2 of 255 of JUCE's |
 
 ## History
+
+- 19 December 2026 (step 11): `Shape`, `Affine`, `Placement` (`Shape.h`),
+  `heightOf` and `ascentOf`; `Pen` (`Pen.h`) on Kalibre's types alone, its
+  JUCE half gone (`pathOf` and `strokeOf` stay in `DrawJuce.h` for the
+  tests); the views' curves and `theme::font` Kalibre's.
 
 - 19 December 2026 (Build 903): Linux's measuring by HarfBuzz itself at
   JUCE's step, in the font Pango chose (`exactly`); Windows' words drawn

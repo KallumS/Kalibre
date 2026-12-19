@@ -412,30 +412,30 @@ public:
     void paint (kf::draw::Canvas& canvas) override
     {
         Pen g (canvas);
-        g.fillAll (juceColour (theme::sunken));
+        g.fillAll (theme::sunken);
         const auto& k = proc.kit();
         g.setFont (theme::font (theme::smallPoints));
-        g.setColour (juceColour (theme::textSecondary));
+        g.setColour (theme::textSecondary);
         g.drawText ("Pads " + String (drumpads::noteName (k.view)) + " to " + String (drumpads::noteName (k.view + drumpads::shown - 1))
                         + "  (" + String (k.view) + " to " + String (k.view + drumpads::shown - 1) + ")",
                     rangeArea, kf::draw::centredLeft, true);
         // The chosen pad: its name, its note, its sound.
         const auto& p = k.pads[(size_t) proc.selected];
         auto h = headArea;
-        g.setColour (juceColour (theme::text));
+        g.setColour (theme::text);
         g.setFont (theme::font (theme::bodyPoints, true));
         g.drawFittedText (toJuce (padName (k, proc.selected)), h.removeFromTop (h.getHeight() / 2), kf::draw::centredLeft, 1);
         g.setFont (theme::font (theme::smallPoints));
-        g.setColour (juceColour (theme::textSecondary));
+        g.setColour (theme::textSecondary);
         g.drawFittedText (toJuce ("Played by " + noteText (proc.selected)), h, kf::draw::centredLeft, 1);
         const auto said = soundOf (p);
-        g.setColour (juceColour (said.isEmpty() ? theme::textSecondary : proc.padSounds (proc.selected) ? theme::text : theme::warnText));
+        g.setColour (said.isEmpty() ? theme::textSecondary : proc.padSounds (proc.selected) ? theme::text : theme::warnText);
         g.drawFittedText (said.isEmpty() ? String ("No sound: drop one on the pad") : toJuce (said) + (proc.padSounds (proc.selected) ? String() : String (" (missing)")),
                           soundArea, kf::draw::centredLeft, 1);
-        g.setColour (juceColour (theme::textSecondary));
+        g.setColour (theme::textSecondary);
         g.drawFittedText ("Volume", volumeLabel.withHeight (volumeLabel.getHeight() / 2), kf::draw::centredLeft, 1);
         g.drawFittedText ("Pan", panLabel.withHeight (panLabel.getHeight() / 2), kf::draw::centredLeft, 1);
-        g.setColour (juceColour (theme::text));
+        g.setColour (theme::text);
         g.drawFittedText (toJuce (volumeText (p.volumeDb)), volumeLabel.withTrimmedTop (volumeLabel.getHeight() / 2), kf::draw::centredLeft, 1);
         g.drawFittedText (toJuce (panText (p.pan)), panLabel.withTrimmedTop (panLabel.getHeight() / 2), kf::draw::centredLeft, 1);
     }

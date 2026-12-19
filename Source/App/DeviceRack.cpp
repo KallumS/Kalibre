@@ -48,9 +48,9 @@ public:
         const float s = kf::smallest (b.getWidth(), b.getHeight()) * 0.56f;
         const auto body = kf::draw::Rect (s, s * 0.68f).withCentre (b.getCentre().translated (0.0f, s * 0.06f));
         g.setColour (isEnabled() ? theme::ink : theme::edge);
-        Path p;   // a curve: JUCE's path until Kalibre's has them
-        p.addRoundedRectangle (uikf::toJuceFloat (body), s * 0.12f);
-        p.addRectangle (uikf::toJuceFloat (kf::draw::Rect (s * 0.34f, s * 0.14f).withCentre ({ body.getCentreX(), body.getY() - s * 0.05f })));
+        kf::draw::Shape p;   // curved corners, as JUCE's addRoundedRectangle
+        p.addRoundedRectangle (body, s * 0.12f);
+        p.addRectangle (kf::draw::Rect (s * 0.34f, s * 0.14f).withCentre ({ body.getCentreX(), body.getY() - s * 0.05f }));
         g.fillPath (p);
         g.setColour (theme::control);
         const float r = s * 0.2f;
@@ -75,7 +75,7 @@ public:
         const auto c = b.getCentre();
         // Drawn in what the button's words are drawn in: ink on its fill, on or off.
         g.setColour (isEnabled() ? theme::ink : theme::edge);
-        Path eye;
+        kf::draw::Shape eye;
         eye.startNewSubPath (c.x - s * 0.5f, c.y);
         eye.quadraticTo (c.x, c.y - s * 0.42f, c.x + s * 0.5f, c.y);
         eye.quadraticTo (c.x, c.y + s * 0.42f, c.x - s * 0.5f, c.y);
@@ -978,7 +978,7 @@ public:
         if (! m) return;
         g.setColour (theme::sunken);
         g.fillRoundedRectangle (pic, 3.0f);
-        Path p;
+        kf::draw::Shape p;
         const int steps = m->kind == ModKind::Wavetable ? kf::largest (64, (int) pic.getWidth()) : 64;
         for (int i = 0; i <= steps; ++i)
         {

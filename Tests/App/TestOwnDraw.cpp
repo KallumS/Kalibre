@@ -241,8 +241,8 @@ TEST ("draw (0196, layer 6): a light frame is JUCE's, nothing kept; after a heav
         {
             for (int i = 0; i < count; ++i)
             {
-                g.setColour (Colour (i == 0 ? 0xff3060c0 : 0xff102030));
-                g.fillRect (i == 0 ? Rectangle<int> (10, 10, 20, 20) : Rectangle<int> (100 + i % 200, 100, 1, 1));
+                g.setColour (kf::draw::Colour (i == 0 ? 0xff3060c0 : 0xff102030));
+                g.fillRect (i == 0 ? kf::draw::IntRect (10, 10, 20, 20) : kf::draw::IntRect (100 + i % 200, 100, 1, 1));
             }
         }
     } view;
@@ -291,15 +291,15 @@ TEST ("draw (0196, layer 6): a view that paints its whole background first is fi
         int count = 10;
         void draw (Pen& g)
         {
-            g.fillAll (Colour (0xff202020));
+            g.fillAll (kf::draw::Colour (0xff202020));
             g.saveState();
-            g.reduceClipRegion (Rectangle<int> (0, 0, 200, 300));
-            g.setColour (Colour (0x80ffffff));   // left see-through as the frame stops: the card's picture mustn't be
+            g.reduceClipRegion (kf::draw::IntRect (0, 0, 200, 300));
+            g.setColour (kf::draw::Colour (0x80ffffff));   // left see-through as the frame stops: the card's picture mustn't be
             for (int i = 0; i < count; ++i)
-                g.fillRect (Rectangle<int> (100 + i % 50, 200, 1, 1));
+                g.fillRect (kf::draw::IntRect (100 + i % 50, 200, 1, 1));
             g.restoreState();
-            g.setColour (Colour (0xff3060c0));
-            g.fillRect (Rectangle<int> (300, 10, 20, 20));   // past the clip: drawn whatever the clip was
+            g.setColour (kf::draw::Colour (0xff3060c0));
+            g.fillRect (kf::draw::IntRect (300, 10, 20, 20));   // past the clip: drawn whatever the clip was
         }
     } view;
     view.setSize (400, 300);
@@ -346,11 +346,11 @@ TEST ("draw (0196, layer 6): when JUCE asks for only part of a view, the card dr
     {
         void draw (Pen& g)
         {
-            g.fillAll (Colour (0xff181818));
+            g.fillAll (kf::draw::Colour (0xff181818));
             for (int y = 0; y < 30; ++y)
                 for (int x = 0; x < 40; ++x)
                 {
-                    g.setColour (Colour (0xff000000u | (uint32_t) (x * 6) << 16 | (uint32_t) (y * 8) << 8 | 0x40u));
+                    g.setColour (kf::draw::Colour (0xff000000u | (uint32_t) (x * 6) << 16 | (uint32_t) (y * 8) << 8 | 0x40u));
                     g.fillRect (x * 10, y * 10, 7, 7);
                 }
         }
@@ -562,8 +562,8 @@ TEST ("draw (0197, layer 2): a view inside another, marked heavy, is drawn on th
         void paint (kf::draw::Canvas& canvas) override
         {
             Pen g (canvas);
-            g.setColour (Colour (0xff3060c0));
-            g.fillRect (Rectangle<int> (10, 10, 20, 20));
+            g.setColour (kf::draw::Colour (0xff3060c0));
+            g.fillRect (kf::draw::IntRect (10, 10, 20, 20));
         }
     };
     struct Zone : kf::ui::View
@@ -601,7 +601,7 @@ TEST ("draw (0197, layer 2): a JUCE path with curves becomes Kalibre's own piece
     p.addEllipse (14.5f, 14.5f, 6, 6);
     p.startNewSubPath (8.5f, 15); p.lineTo (17, 3);
     p.startNewSubPath (15.5f, 15); p.lineTo (7, 3);
-    const auto out = Pen::pathOf (p);
+    const auto out = pathOf (p);
     CHECK_EQ (out.pieces.size(), (size_t) 4);
     if (out.pieces.size() != 4) return;
     CHECK (out.pieces[0].closed);

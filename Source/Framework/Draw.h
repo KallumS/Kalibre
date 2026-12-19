@@ -459,6 +459,10 @@ Measurer& systemMeasurer();
 // typeface's own ascent and descent, as JUCE's getHeightToPointsFactor does (0199 layer
 // 7, piece 6, step 8: a fixed 0.85 was the Mac's font's, a pixel out on Linux's and Windows').
 Font ofHeight (float height, Font f = {});
+// The other way: a font's height as JUCE's Font::getHeight gives it (its ascent and
+// descent together), and its ascent (getAscent), by the app's measurer.
+float heightOf (Font);
+float ascentOf (Font);
 
 // A line's width as JUCE's GlyphArrangement::getStringWidth gives it (its glyphs'
 // advances, spaces at its ends too), by the app's measurer; textWidthInt rounded up, as
