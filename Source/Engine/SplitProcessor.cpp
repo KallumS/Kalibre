@@ -1,4 +1,5 @@
 #include "Locks.h"
+#include "Window.h"
 #include "Gain.h"
 #include "AudioBuffer.h"
 #include "Maths.h"
@@ -148,8 +149,11 @@ void SplitProcessor::showWindow (int p, int i)
         std::weak_ptr<bool> token = alive;
         auto made = std::make_unique<PluginWindow> (toJuce (deviceName + "  " + partName (p) + ": " + kf::String (partsArray[(size_t) p].slots[(size_t) i].ref.name)),
                                                   editors::open (*plug), [this, token, p, i] { if (! token.expired()) closeWindow (p, i); });
-        if (auto* top = TopLevelWindow::getActiveTopLevelWindow())
-            made->setTopLeftPosition (top->getScreenBounds().getCentre() + Point<int> (40 * (p * perPart + i) - made->getWidth() / 2, 30 * p - made->getHeight() / 2));
+        if (auto* top = kf::ui::Window::activeWindow())   // Kalibre's own (JUCE's saw none of them)
+        {
+            const auto middle = top->screenArea().toNearestInt().getCentre();
+            made->setTopLeftPosition ({ middle.x + 40 * (p * perPart + i) - made->getWidth() / 2, middle.y + 30 * p - made->getHeight() / 2 });
+        }
         else made->centreWithSize (made->getWidth(), made->getHeight());
         w = std::move (made);
     }

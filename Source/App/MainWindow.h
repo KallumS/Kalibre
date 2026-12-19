@@ -12,7 +12,7 @@
 
 #pragma once
 
-#include "MainComponent.h"
+#include "MainView.h"
 
 #include <memory>
 

@@ -28,6 +28,10 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
   this song) and the rack's Random (devices added to the track's) had
   acted as a plain click since Kalibre's own windows came in, because the
   app asked JUCE, which knew nothing of them (0199 layer 7, piece 6, step 11).
+- The X/Y Morph's corner windows and the Multiband's and the splits' slot
+  windows open beside Kalibre's window, each a step further along, as
+  before Kalibre's own windows came in; they had all opened in the middle
+  of the screen, one on top of the other (0199 layer 7, piece 6, step 11).
 - A plug-in running apart keeps its window over Kalibre's when you click in
   Kalibre's main window, as before Kalibre's own windows came in (it could
   end up behind; 0199 layer 7, piece 6, step 11).

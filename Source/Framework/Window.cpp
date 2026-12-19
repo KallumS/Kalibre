@@ -327,6 +327,13 @@ void Window::tellPointer (Pointer::Kind kind, draw::Point p, Modifiers mods, con
     watch (told);
 }
 
+Window* Window::activeWindow()
+{
+    for (auto* w : allWindows())
+        if (w->isActive() && w->getSystem() != nullptr) return w;
+    return nullptr;
+}
+
 Window* Window::holding (const View& v)
 {
     const View* top = &v;

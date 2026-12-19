@@ -13,7 +13,7 @@
 #include "MidiLearn.h"
 #include "Song.h"
 #include "Surround.h"
-#include "MainComponent.h"
+#include "MainView.h"
 #include "CrashReports.h"
 #include "OrchestraDialogs.h"
 

@@ -133,6 +133,11 @@ public:
     // The window carrying a view, if one of Kalibre's own does (nullptr if
     // JUCE's does, or none); and the view's place on the screen there.
     static Window* holding (const View&);
+    // The one of Kalibre's own given the keys last and holding them (JUCE's
+    // TopLevelWindow::getActiveTopLevelWindow, which sees only JUCE's), and where
+    // its views are on the screen (0199 layer 7, piece 6, step 11).
+    static Window* activeWindow();
+    draw::Rect screenArea() const { return screenAreaOf (root); }
     draw::Rect screenAreaOf (const View&) const;
 
     // While the app has something open that takes all the input (JUCE's modal

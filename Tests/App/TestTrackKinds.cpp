@@ -2974,6 +2974,8 @@ TEST ("piano roll: a clip's notes wear its own track's colour, whichever track i
 }
 
 #include "MorphProcessor.h"
+#include "SettingsWindow.h"
+#include "Window.h"
 
 TEST ("x/y morph: a corner's plug-in opens in a window of its own, from its letter or when loaded, never inside the device; it goes with its plug-in (0114)")
 {
@@ -3022,7 +3024,7 @@ TEST ("x/y morph: a corner's plug-in opens in a window of its own, from its lett
     {
         // On the screen, filling the window, at its size.
         CHECK (ed->isShowing());
-        CHECK_EQ (uikf::toJuce (uikf::screenArea (*ed).value_or (kf::draw::IntRect())).getTopLeft().toString(), w->getScreenBounds().getTopLeft().toString());
+        CHECK_EQ (uikf::toJuce (uikf::screenArea (*ed).value_or (kf::draw::IntRect())).getTopLeft().toString(), uikf::toJuce (w->getScreenBounds()).getTopLeft().toString());
         CHECK_EQ (w->getWidth(), ed->getWidth());
         CHECK_EQ (w->getHeight(), ed->getHeight());
         // The plug-in resizing its own window: the window follows.
@@ -3053,6 +3055,42 @@ TEST ("x/y morph: a corner's plug-in opens in a window of its own, from its lett
     morph.showCornerWindow (1);
     editor.reset();
     CHECK (morph.cornerWindowOpen (1));
+}
+
+TEST ("x/y morph: a corner's window opens beside Kalibre's window in front, each corner a step further along, as with JUCE's windows (0199 layer 7, piece 6, step 11)")
+{
+    PluginManager plugins;
+    OwnProcessor held (std::make_unique<MorphProcessor> (plugins));
+    auto& morph = *kfOf<MorphProcessor> (&held);
+    held.setPlayConfigDetails (2, 2, 48000, 512);
+    held.prepareToPlay (48000, 512);
+    kf::String error;
+    CHECK (morph.loadPlugin (0, synthRef(), error));
+    CHECK (morph.loadPlugin (1, synthRef(), error));
+    // Kalibre's main window, in front with the keys.
+    SettingsWindow main ("Kalibre", std::make_unique<kf::ui::View>(), 900, 600);
+    main.centreWithSize (900, 600);
+    main.setVisible (true);
+    main.toFront (true);
+    for (int i = 0; i < 100 && ! (main.ownWindow() != nullptr && main.ownWindow()->isActive()); ++i)
+        MessageManager::getInstance()->runDispatchLoopUntil (20);
+    CHECK (main.ownWindow() != nullptr && main.ownWindow()->isActive());
+    const auto middle = main.getScreenBounds().getCentre();
+    for (int c = 0; c < 2; ++c)
+    {
+        morph.showCornerWindow (c);
+        auto* w = morph.cornerWindow (c);
+        CHECK (w != nullptr);
+        if (w == nullptr) continue;
+        const auto at = w->getScreenBounds();
+        std::printf ("    corner %d at %d, %d (%d by %d); Kalibre's middle %d, %d\n", c, at.x, at.y, at.w, at.h, middle.x, middle.y);
+        CHECK (std::abs (at.x - (middle.x + 40 * c - at.w / 2)) <= 1);
+        CHECK (std::abs (at.y - (middle.y + 30 * c - at.h / 2)) <= 1);
+        main.toFront (true);   // as the musician clicks back in Kalibre's window for the next letter
+        for (int i = 0; i < 100 && ! main.ownWindow()->isActive(); ++i) MessageManager::getInstance()->runDispatchLoopUntil (20);
+    }
+    morph.clearCorner (0);
+    morph.clearCorner (1);
 }
 
 TEST ("x/y morph: taken out of the song, its corners' windows close at once (0114)")

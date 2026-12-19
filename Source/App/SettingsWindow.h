@@ -17,8 +17,6 @@
 #include "Ui.h"
 #include "Image.h"
 
-#include <juce_gui_basics/juce_gui_basics.h>
-
 #include <functional>
 #include <memory>
 
@@ -49,11 +47,11 @@ public:
     int getWidth() const;
     int getHeight() const;
     void setSize (int width, int height);
-    juce::Rectangle<int> getScreenBounds() const;   // its content, on the screen
-    void centreAroundComponent (juce::Component*, int width, int height);
-    void centreAround (juce::Rectangle<int> screenArea, int width, int height);   // the main window's, Kalibre's own or JUCE's
+    kf::draw::IntRect getScreenBounds() const;   // its content, on the screen
+    // Kept 12 points inside the screen it's on (JUCE's TopLevelWindow::centreAroundComponent).
+    void centreAround (kf::draw::IntRect screenArea, int width, int height);   // the main window's
     void centreWithSize (int width, int height);   // as JUCE's: in the middle of its screen, that size
-    void setTopLeftPosition (juce::Point<int>);   // its content's, on the screen
+    void setTopLeftPosition (kf::draw::IntPoint);   // its content's, on the screen
 
     // Esc closes it unless told it's the content's (the Battle Pass's game);
     // Command-W always does.
@@ -81,10 +79,10 @@ public:
         virtual void setVisible (bool) = 0;
         virtual bool isVisible() const = 0;
         virtual void toFront (bool takeKeys) = 0;
-        virtual juce::Rectangle<int> screenBounds() const = 0;
-        virtual void setScreenBounds (juce::Rectangle<int>) = 0;
+        virtual kf::draw::IntRect screenBounds() const = 0;
+        virtual void setScreenBounds (kf::draw::IntRect) = 0;
         virtual kf::ui::Window* own() { return nullptr; }
-        virtual juce::Image picture (float) const { return {}; }   // a test's other window's
+        virtual kf::draw::Image picture (float) const { return {}; }   // a test's other window's
         bool escapeCloses = true;
         bool closable = true;   // none: no close button, and Command-W and Esc don't close it
         std::function<void()> closeAsked;   // none: hidden

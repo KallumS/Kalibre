@@ -1,4 +1,5 @@
 #include "Locks.h"
+#include "Window.h"
 #include "DevicePanel.h"
 #include "DeviceInstance.h"
 #include "MidiMessage.h"
@@ -456,10 +457,10 @@ void MorphProcessor::showCornerWindow (int c)
         auto w = std::make_unique<PluginWindow> (toJuce ("X/Y Morph  " + kf::String (morph::cornerName (c)) + ": " + corners[(size_t) c].name()), editor,
                                                  [this, token, c] { if (! token.expired()) closeCornerWindow (c); });
         // Each corner a step further along, beside Kalibre's window.
-        if (auto* top = TopLevelWindow::getActiveTopLevelWindow())
+        if (auto* top = kf::ui::Window::activeWindow())   // Kalibre's own (JUCE's saw none of them)
         {
-            const auto at = top->getScreenBounds().getCentre() + juce::Point<int> (40 * c - w->getWidth() / 2, 30 * c - w->getHeight() / 2);
-            w->setTopLeftPosition (at);
+            const auto middle = top->screenArea().toNearestInt().getCentre();
+            w->setTopLeftPosition ({ middle.x + 40 * c - w->getWidth() / 2, middle.y + 30 * c - w->getHeight() / 2 });
         }
         else w->centreWithSize (w->getWidth(), w->getHeight());
         windows[(size_t) c] = std::move (w);

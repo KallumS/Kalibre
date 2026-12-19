@@ -384,7 +384,7 @@ add_library(KalibreApp STATIC
     Source/App/PreviewPlayer.cpp
     Source/App/LibraryView.cpp
     Source/App/LibraryFolders.cpp
-    Source/App/MainComponent.cpp
+    Source/App/MainView.cpp Source/App/MainComponent.cpp
     Source/App/MainWindow.cpp
     Source/App/Menus.cpp
     Source/App/AgentTools.cpp

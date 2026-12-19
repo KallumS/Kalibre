@@ -51,21 +51,22 @@ struct JuceShown : public SettingsWindow::Shown
     void setVisible (bool v) override { window.setVisible (v); }
     bool isVisible() const override { return window.isVisible(); }
     void toFront (bool takeKeys) override { window.toFront (takeKeys); }
-    juce::Rectangle<int> screenBounds() const override
+    kf::draw::IntRect screenBounds() const override
     {
-        if (auto* c = window.getContentComponent()) return c->getScreenBounds();
-        return window.getScreenBounds();
+        if (auto* c = window.getContentComponent()) return uikf::toKfInt (c->getScreenBounds());
+        return uikf::toKfInt (window.getScreenBounds());
     }
-    void setScreenBounds (juce::Rectangle<int> r) override
+    void setScreenBounds (kf::draw::IntRect kept) override
     {
+        const auto r = uikf::toJuce (kept);
         // The window's frame around content this big, here.
         const auto border = window.getContentComponentBorder();
         window.setBounds (r.getX() - border.getLeft(), r.getY() - border.getTop(),
                           r.getWidth() + border.getLeftAndRight(), r.getHeight() + border.getTopAndBottom());
     }
-    juce::Image picture (float scale) const override
+    kf::draw::Image picture (float scale) const override
     {
-        if (auto* c = window.getContentComponent()) return c->createComponentSnapshot (c->getLocalBounds(), true, scale);
+        if (auto* c = window.getContentComponent()) return kfImageOf (c->createComponentSnapshot (c->getLocalBounds(), true, scale));
         return {};
     }
     mutable JuceShownWindow window;

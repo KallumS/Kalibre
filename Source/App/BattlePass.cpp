@@ -507,7 +507,9 @@ void BattlePass::show()
                                                     tool->editorWidth > 0 ? tool->editorWidth : 920,
                                                     tool->editorHeight > 0 ? tool->editorHeight : 780, minW, minH);
         shownIn->setClosedByEscape (false);
-        shownIn->centreAroundComponent (TopLevelWindow::getActiveTopLevelWindow(), shownIn->getWidth(), shownIn->getHeight());
+        // In the middle of its screen (JUCE's centreAroundComponent did that too: it
+        // saw no active window of its own among Kalibre's, 0199 layer 7, piece 6, step 11).
+        shownIn->centreWithSize (shownIn->getWidth(), shownIn->getHeight());
     }
     shownIn->setVisible (true);
     shownIn->toFront (true);

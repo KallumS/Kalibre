@@ -5,7 +5,7 @@
 
 #include "DrawJuce.h"
 #include "Theme.h"
-#include "UiJuce.h"
+#include "Uikf.h"
 #include "Window.h"
 #if KF_MAC
  #include "WindowMac.h"
@@ -92,15 +92,8 @@ struct ByKalibre : public SettingsWindow::Shown
     void setVisible (bool v) override { if (v) window.show (false); else window.hide(); }
     bool isVisible() const override { return window.isVisible(); }
     void toFront (bool takeKeys) override { window.show (takeKeys); }
-    juce::Rectangle<int> screenBounds() const override
-    {
-        const auto f = window.frame();
-        return juce::Rectangle<float> (f.x, f.y, f.w, f.h).toNearestInt();
-    }
-    void setScreenBounds (juce::Rectangle<int> r) override
-    {
-        window.setFrame ({ (float) r.getX(), (float) r.getY(), (float) r.getWidth(), (float) r.getHeight() });
-    }
+    kf::draw::IntRect screenBounds() const override { return window.frame().toNearestInt(); }
+    void setScreenBounds (kf::draw::IntRect r) override { window.setFrame (r.toFloat()); }
     kf::ui::Window* own() override { return &window.window(); }
     mutable OwnSystemWindow window;
 };
@@ -124,7 +117,7 @@ SettingsWindow::SettingsWindow (const kf::String& title, std::unique_ptr<kf::ui:
 
 void SettingsWindow::setClosedByEscape (bool c) { shown->escapeCloses = c; }
 void SettingsWindow::setOnClose (std::function<void()> f) { shown->closeAsked = std::move (f); }
-void SettingsWindow::setTopLeftPosition (juce::Point<int> p) { shown->setScreenBounds (shown->screenBounds().withPosition (p)); }
+void SettingsWindow::setTopLeftPosition (kf::draw::IntPoint p) { shown->setScreenBounds (shown->screenBounds().withPosition (p)); }
 
 SettingsWindow::~SettingsWindow()
 {
@@ -137,21 +130,11 @@ bool SettingsWindow::isVisible() const { return shown->isVisible(); }
 void SettingsWindow::toFront (bool takeKeys) { shown->toFront (takeKeys); }
 int SettingsWindow::getWidth() const { return ground->getWidth(); }
 int SettingsWindow::getHeight() const { return ground->getHeight(); }
-juce::Rectangle<int> SettingsWindow::getScreenBounds() const { return shown->screenBounds(); }
+kf::draw::IntRect SettingsWindow::getScreenBounds() const { return shown->screenBounds(); }
 
 void SettingsWindow::setSize (int width, int height)
 {
     shown->setScreenBounds (shown->screenBounds().withSize (width, height));
-}
-
-void SettingsWindow::centreAroundComponent (juce::Component* c, int width, int height)
-{
-    // As JUCE's TopLevelWindow::centreAroundComponent: on the component (else the
-    // window that's active), kept 12 points inside its screen; with neither, in
-    // the middle of the main screen at that size, whatever its size (centreWithSize).
-    if (c == nullptr) c = juce::TopLevelWindow::getActiveTopLevelWindow();
-    if (c == nullptr || c->getBounds().isEmpty()) { centreWithSize (width, height); return; }
-    centreAround (c->getScreenBounds(), width, height);
 }
 
 void SettingsWindow::centreWithSize (int width, int height)
@@ -160,15 +143,15 @@ void SettingsWindow::centreWithSize (int width, int height)
     const auto middle = shown->screenBounds().getCentre();
     auto d = kf::ui::screenAt ({ (float) middle.x, (float) middle.y });
     if (! d) d = kf::ui::mainScreen();
-    const auto screen = d ? uikf::toJuce (d->usable()) : juce::Rectangle<int> (width, height);
+    const auto screen = d ? d->usable() : kf::draw::IntRect (0, 0, width, height);
     shown->setScreenBounds ({ screen.getCentreX() - width / 2, screen.getCentreY() - height / 2, width, height });
 }
 
-void SettingsWindow::centreAround (juce::Rectangle<int> around, int width, int height)
+void SettingsWindow::centreAround (kf::draw::IntRect around, int width, int height)
 {
-    auto r = juce::Rectangle<int> (around.getCentreX() - width / 2, around.getCentreY() - height / 2, width, height);
+    auto r = kf::draw::IntRect (around.getCentreX() - width / 2, around.getCentreY() - height / 2, width, height);
     if (auto d = kf::ui::screenAt ({ (float) around.getCentreX(), (float) around.getCentreY() }))
-        r = r.constrainedWithin (uikf::toJuce (d->usable()).reduced (12, 12));
+        r = r.constrainedWithin (d->usable().reduced (12, 12));
     shown->setScreenBounds (r);
 }
 
@@ -181,7 +164,7 @@ void SettingsWindow::themeChanged()
 
 kf::draw::Image SettingsWindow::snapshot (float scale) const
 {
-    if (shown->own() == nullptr) return kfImageOf (shown->picture (scale));   // a test's other window
+    if (shown->own() == nullptr) return shown->picture (scale);   // a test's other window
     // Drawn as the window draws itself, by the system's own canvas (0199 layer 7, piece 6, step 8).
     return kf::draw::Image::drawn (ground->getWidth(), ground->getHeight(), scale, [&] (kf::draw::Canvas& canvas) { paintTo (canvas); });
 }

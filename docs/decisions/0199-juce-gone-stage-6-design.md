@@ -1588,6 +1588,19 @@ switch, as the window's and the audio files' do.
   plug-in's window behind it. Kalibre's windows count every press
   (`Window::pressesSoFar`); the helper raises it on each. JUCE's listener
   stays for the views JUCE carries (the tests) until the carriers go.
+- Step 11, the main view and the settings windows (19 December): `MainView`
+  in `MainView.*`, no JUCE (the top bar's timer hears Kalibre's own
+  windows, while Kalibre is in front by Kalibre's own `inFront`);
+  `MainComponent.*` its JUCE carrier for the tests and tools, which no
+  app file includes (it keeps JUCE's global listener for JUCE's
+  windows). `SettingsWindow` on Kalibre's rectangles and pictures; its
+  `centreAroundComponent` gone (in the app it saw no JUCE window and
+  centred on the screen; Battle Pass calls that, `centreWithSize`).
+  From tests that failed first: the X/Y Morph's corner windows and the
+  splits' slot windows open a step along from Kalibre's window in front,
+  as they did with JUCE's windows; since Kalibre's own came in, JUCE saw
+  no active window and each opened in the middle of the screen, one on
+  top of the other. Kalibre's own `Window::activeWindow()` now.
 - Build 897's rerun (16 December): the Mac's buffer sizes were the same
   both ways this time (the extra lines said Kalibre reads 16 to 4096 where
   the device says 15 to 4096, as JUCE); the no-denormals test was already

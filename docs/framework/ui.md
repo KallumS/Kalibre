@@ -187,7 +187,7 @@ Layer 2 gives the views their own kind (`kf::ui`):
   (`parentHierarchyChanged`), and the plug-in's window opens then (0110). Sideways swipes over the rack are watched over a view
   (`watchSidewaysSwipes (kf::ui::View&, ...)`, whatever carries it on screen
   at the time).
-- The main window's frame (layer 2, `Source/App/MainComponent.*`, 0002):
+- The main window's frame (layer 2, `Source/App/MainView.*`, 0002):
   `MainView` is a view of Kalibre's own holding the top bar, the
   transport, the arrangement, the lower zone and the browser as its own
   children; it draws the divider and the browser's edge, follows their
@@ -196,10 +196,13 @@ Layer 2 gives the views their own kind (`kf::ui`):
   its menu bar is Kalibre's own `kf::ui::MenuBar` (layer 7; JUCE's sat in a
   `uikf::Foreign` before), its menus from `MainView::menuFor`, its names
   from `MainView::menuBarNames` (the Mac's menu bar has the same).
-  `MainComponent` is its JUCE carrier, which is also what carries drags
-  within the window JUCE's way (`DragAndDropContainer`) and where
-  questions are asked (`ui::setHost`); `MainWindow` holds it until layer 7.
-  The activity watch (0091) is still JUCE's global mouse listener.
+  `MainComponent` (`Source/App/MainComponent.*`, since 0199 layer 7, piece
+  6, step 11 files of its own, no app file includes it) is its JUCE
+  carrier for the tests and tools: it carries drags JUCE's way
+  (`DragAndDropContainer`), questions are asked in it (`ui::setHost`), and
+  JUCE's windows' mouse tells the top bar's timer (a JUCE global
+  listener). In the app the timer hears Kalibre's own windows alone
+  (`Window::setInputWatch`, while Kalibre is in front, `kf::ui::inFront`).
 - The toolbox (layer 2, `Source/App/ToolPicker.*`, 0092): `ToolBox` is a
   view of Kalibre's own (its tools' icons drawn with a `Pen`, the pointer
   lighting one, Esc closing it, `closeWindow` closing what it's in), shown
@@ -461,7 +464,11 @@ Layer 2 gives the views their own kind (`kf::ui`):
   every move, press, drag and wheel (the top bar's timer, 0091), and
   `Window::pressesSoFar()` counts every press in any of them (a plug-in
   apart's window goes back over Kalibre's on each, as JUCE's global mouse
-  listener heard them; 0199 layer 7, piece 6, step 11). A view
+  listener heard them; 0199 layer 7, piece 6, step 11).
+  `Window::activeWindow()` is the one holding the keys (JUCE's
+  `getActiveTopLevelWindow`, which saw only JUCE's windows) and
+  `screenArea()` where its views are: the X/Y Morph's and the splits'
+  plug-in windows open a step along from it. A view
   can start a drag carrying a picture drawn for it (`Peer::startDragOf`,
   the arrangement's clip on its chip, 0098), JUCE's `DragAndDropContainer`
   carrying it while JUCE's window does.
@@ -918,6 +925,11 @@ typed 0.078 ms, JUCE's 0.102 ms. With the question window Kalibre's own
 
 ## History
 
+- 19 December 2026 (0199 layer 7, piece 6, step 11):
+  `Window::activeWindow()` and `Window::screenArea()` (JUCE's
+  `getActiveTopLevelWindow`, for Kalibre's own windows); `MainView` in
+  files of its own, `MainComponent` the tests' and tools' carrier;
+  `SettingsWindow` on Kalibre's rectangles.
 - 19 December 2026 (0199 layer 7, piece 6, step 11):
   `Window::pressesSoFar`, a plug-in apart's window raised on every press
   in Kalibre's own windows, from a test that failed first.

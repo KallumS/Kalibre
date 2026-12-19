@@ -3288,7 +3288,8 @@ TEST ("ui (0197, layer 7): the settings windows are Kalibre's own: each drawn as
     {
         // Just past the pointer, so it isn't resting over a box (shaded as hovered), as it
         // was by chance on CI's Windows (both windows draw that alike).
-        w.setTopLeftPosition (juce::Desktop::getMousePosition() + juce::Point<int> (40, 40));
+        const auto at = juce::Desktop::getMousePosition() + juce::Point<int> (40, 40);
+        w.setTopLeftPosition ({ at.x, at.y });
         w.setVisible (true);
         MessageManager::getInstance()->runDispatchLoopUntil (50);
         // Kalibre's window drawn by JUCE's canvas, to hold it to JUCE's window to the pixel;
@@ -3385,7 +3386,7 @@ TEST ("ui (0197, layer 7): the settings windows are Kalibre's own: each drawn as
             CHECK (own->isVisible());
         }
         // Placed where it's asked, its content that size.
-        own->centreAroundComponent (nullptr, 500, 400);
+        own->centreWithSize (500, 400);
         CHECK_EQ (own->getScreenBounds().getWidth(), 500);
         CHECK_EQ (own->getScreenBounds().getHeight(), 400);
         own->setVisible (false);
@@ -3468,7 +3469,7 @@ TEST ("ui (0197, layer 7): JUCE's part in a window of Kalibre's own (a plug-in's
             CHECK (part.isVisible());
             CHECK_EQ (part.getWidth(), 100);
             CHECK_EQ (part.getHeight(), 50);
-            const auto origin = w.getScreenBounds().getPosition();
+            const auto origin = uikf::toJuce (w.getScreenBounds()).getPosition();
             auto near = [] (juce::Point<int> a, juce::Point<int> b) { return std::abs (a.x - b.x) <= 1 && std::abs (a.y - b.y) <= 1; };
             CHECK (near (part.getScreenPosition(), origin + juce::Point<int> (10, 20)));
             // Its view moves: it follows.
@@ -3527,7 +3528,7 @@ TEST ("ui (0197, layer 7): in a window of Kalibre's own a view knows its place o
         PluginManager plugins;
         Engine engine (plugins);
         Controller c (engine);
-        ToolBox::show (c, tools::Area::Arrange, uikf::toKf (w.getScreenBounds().getCentre()));
+        ToolBox::show (c, tools::Area::Arrange, w.getScreenBounds().getCentre());
         CHECK (ToolBox::open() != nullptr);
         own->mouseDown ({ 50, 50 }, kf::ui::Modifiers (kf::ui::Modifiers::leftButton), 1.0);
         own->mouseUp ({ 50, 50 }, {}, 1.1);

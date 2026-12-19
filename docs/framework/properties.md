@@ -50,7 +50,7 @@ taking the second value in the first's place, UTF-8 with or without its
 mark and UTF-16.
 
 It replaced JUCE's `ApplicationProperties` and `PropertiesFile` (3 uses,
-all in `MainComponent.cpp`).
+all in `MainView.cpp`).
 
 ## How to use it
 
@@ -76,7 +76,7 @@ s.saveIfNeeded();                                              // now, if anythi
   into one, as JUCE's.
 
 Kalibre's window reads its file when it opens and saves and lets go of it
-when it closes, as it did with JUCE's (`MainComponent.cpp`, `settings()`).
+when it closes, as it did with JUCE's (`MainView.cpp`, `settings()`).
 
 ## Threads
 

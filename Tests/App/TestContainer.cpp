@@ -581,3 +581,37 @@ TEST ("stereo split: its edges are dragged but never past one another; a part's 
     CHECK_EQ (back.s.getLatencySamples(), 50);
     CHECK_EQ (back.s.partsInUse().count, 2);
 }
+
+#include "PluginWindow.h"
+#include "SettingsWindow.h"
+#include "Window.h"
+
+TEST ("multiband: a slot's window opens beside Kalibre's window in front, each a step further along, as with JUCE's windows (0199 layer 7, piece 6, step 11)")
+{
+    BandRig r;
+    kf::String e;
+    CHECK (r.m.loadPlugin (0, 0, builtIn ("test-gain:-6"), e));
+    CHECK (r.m.loadPlugin (1, 0, builtIn ("test-gain:-6"), e));
+    SettingsWindow main ("Kalibre", std::make_unique<kf::ui::View>(), 900, 600);
+    main.centreWithSize (900, 600);
+    main.setVisible (true);
+    main.toFront (true);
+    auto active = [&] { return main.ownWindow() != nullptr && main.ownWindow()->isActive(); };
+    for (int i = 0; i < 100 && ! active(); ++i) MessageManager::getInstance()->runDispatchLoopUntil (20);
+    CHECK (active());
+    const auto middle = main.getScreenBounds().getCentre();
+    const int perPart = SplitProcessor::perPart;
+    for (int p = 0; p < 2; ++p)
+    {
+        r.m.showWindow (p, 0);
+        auto* w = r.m.window (p, 0);
+        CHECK (w != nullptr);
+        if (w == nullptr) continue;
+        const auto at = w->getScreenBounds();
+        std::printf ("    part %d at %d, %d (%d by %d); Kalibre's middle %d, %d\n", p, at.x, at.y, at.w, at.h, middle.x, middle.y);
+        CHECK (std::abs (at.x - (middle.x + 40 * (p * perPart) - at.w / 2)) <= 1);
+        CHECK (std::abs (at.y - (middle.y + 30 * p - at.h / 2)) <= 1);
+        main.toFront (true);
+        for (int i = 0; i < 100 && ! active(); ++i) MessageManager::getInstance()->runDispatchLoopUntil (20);
+    }
+}
