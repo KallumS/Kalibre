@@ -1355,6 +1355,7 @@ TEST ("stage 6 (0199, layer 3): the family's ReaImGui and gfx tools are processo
 
 #include "Dsp.h"
 #include <juce_dsp/juce_dsp.h>
+#include <algorithm>
 
 TEST ("stage 6 (0199 layer 7, piece 6, step 11): Kalibre's own Lagrange resampler gives JUCE's samples to the last bit: every speed, the end wrapped or read as silence, added with a gain, call after call")
 {
@@ -1376,17 +1377,22 @@ TEST ("stage 6 (0199 layer 7, piece 6, step 11): Kalibre's own Lagrange resample
             const float* at = in.data();
             for (int call = 0; call < 5; ++call)
             {
-                const int numOut = 37 + call * 211;
-                const int available = kind == 0 ? (int) in.size() : 50 + call * 97;   // past the end in most
+                // Never read past the input (Build 906's Windows crash: at 44.1 kHz to 1 Hz, the
+                // call with no count read 1.6 million samples of a 6000): the calls with a count
+                // are given what's left, the one without asks only for what that holds.
+                const int left = (int) in.size() - (int) (at - in.data());
+                const bool uncounted = kind == 0 && call % 2 == 1 && (int) ((left - 8) / ratio) >= 1;
+                const int numOut = uncounted ? std::min (37 + call * 211, (int) ((left - 8) / ratio)) : 37 + call * 211;
+                const int available = kind == 0 ? left : 50 + call * 97;   // past the end in most
                 const int wrap = kind == 2 ? 17 : 0;
                 std::vector<float> a ((size_t) numOut, 0.25f), b ((size_t) numOut, 0.25f);
                 int ua = 0, ub = 0;
                 if (kind == 3) { ua = theirs.processAdding (ratio, at, a.data(), numOut, available, wrap, 0.7f); ub = ours.processAdding (ratio, at, b.data(), numOut, available, wrap, 0.7f); }
-                else if (kind == 0 && call % 2 == 1) { ua = theirs.process (ratio, at, a.data(), numOut); ub = ours.process (ratio, at, b.data(), numOut); }
+                else if (uncounted) { ua = theirs.process (ratio, at, a.data(), numOut); ub = ours.process (ratio, at, b.data(), numOut); }
                 else { ua = theirs.process (ratio, at, a.data(), numOut, available, wrap); ub = ours.process (ratio, at, b.data(), numOut, available, wrap); }
                 same (a, b);
                 if (ua != ub) ++usedApart;
-                at += kind == 0 ? ua : 0;
+                at += kind == 0 ? std::min (ua, left) : 0;
                 if (call == 2) { theirs.reset(); ours.reset(); }
             }
         }

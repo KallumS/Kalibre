@@ -31,7 +31,12 @@ tests alone, until JUCE's modules leave.
   never inlined, as JUCE's `valueAtOffset` is: a compiler that fuses
   multiplies and adds then fuses both alike. Inlined, CI's Xcode 16 build
   left 14 of 91,800 samples a last bit apart (Build 905); here, built with
-  `-ffp-contract=fast`, thousands were, and none are now.
+  `-ffp-contract=fast`, thousands were, and none are now. But Build 906
+  found its test read past the end of its input (the call with no count,
+  at high speeds; Windows crashed, the Mac read on), which may have been
+  Build 905's 14 too: what's read past the end can be what JUCE's side
+  had just written. The test now reads only what's there (proved with the
+  address checker), and the sum is still kept apart.
 
 All three do JUCE's arithmetic in JUCE's order and types, so the samples are
 identical to the bit; replaced from `juce::dsp::LinkwitzRileyFilter`,

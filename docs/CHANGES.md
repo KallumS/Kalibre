@@ -62,6 +62,12 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
   including it (JUCE's headers brought it in before step 11 took them out
   of Kalibre's); `tools/std_includes.py` finds every such file, and 14
   now include what they use.
+- Build 906: the resampler's test read past the end of its 6000 samples
+  (at 44.1 kHz to 1 Hz, 1.6 million asked for with no count given), and
+  Windows stopped it; it now asks only for what's there, proved by the
+  address checker. Build 905's 14 samples apart may have come from that.
+  The Linux test of ALSA's test device uses Kalibre's own file. CI's Mac
+  found no graphics card (Metal), where Build 905's did: the machine's.
 - Build 905 on the Mac: Kalibre's resampler left 14 of 91,800 samples a
   last bit apart from JUCE's in CI's optimised build (its sum was folded
   into the loop, where JUCE's is a function of its own; now it is too),
