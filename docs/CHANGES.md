@@ -39,7 +39,12 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
   steps there): they wait, post, time and sleep on Kalibre's own; JUCE's
   answers the tests compare with are kept as files on Kalibre's own
   (`Tests/App/References.h`); the tests that still use JUCE include it
-  themselves (`Tests/App/JuceForTests.h`).
+  themselves (`Tests/App/JuceForTests.h`). The patches', surfaces',
+  files' and network MIDI's tests use no JUCE at all; the text tests check
+  Kalibre's text against JUCE's answers kept as files
+  (`Tests/App/References/text/`), the way the rest will (docs/framework/
+  README.md, "Proving parity" 6); the network MIDI test, built only on
+  Windows and Linux, would have failed there (found and fixed first).
 - Samples at another rate are brought to the project's by Kalibre's own
   resampler (`kf::dsp::LagrangeInterpolator`, 0199 layer 7, piece 6, step
   11): the Drum Machine's and the Clip Launcher's samples, Warp, a sound

@@ -2,7 +2,9 @@
 // computer invites it, syncs its clock, plays into it, and hears its clock;
 // spoken here as an iPad or a Mac's session would, over the loopback.
 #include "Check.h"
-#include "JuceForTests.h"   // JUCE, which Kalibre's headers no longer bring (an API move)
+#include "Sockets.h"
+
+#include <algorithm>
 #include "Threads.h"
 #include "Clock.h"
 #include "BuiltFor.h"   // KF_MAC, KF_WINDOWS, KF_LINUX (0199 layer 7)
@@ -12,20 +14,19 @@
 #include "RtpMidi.h"
 
 using namespace kal;
-using namespace juce;
 
 #if ! KF_MAC
 namespace
 {
-rtpmidi::Bytes ask (DatagramSocket& s, int port, const rtpmidi::Bytes& b)
+rtpmidi::Bytes ask (kf::DatagramSocket& s, int port, const rtpmidi::Bytes& b)
 {
     s.write ("127.0.0.1", port, b.data(), (int) b.size());
     rtpmidi::Bytes reply (2048);
     if (s.waitUntilReady (true, 2000) != 1) return {};
-    String from;
+    kf::String from;
     int fromPort = 0;
     const int n = s.read (reply.data(), (int) reply.size(), false, from, fromPort);
-    reply.resize ((size_t) juce::jmax (0, n));
+    reply.resize ((size_t) std::max (0, n));
     return reply;
 }
 } // namespace
@@ -39,7 +40,7 @@ TEST ("network midi: another computer joins Kalibre's own session, syncs its clo
     CHECK (networkmidi::ownPort());
     CHECK_EQ (networkmidi::port(), 21004);
     CHECK (networkmidi::sessionName().startsWith ("Kalibre on "));
-    DatagramSocket control (false), data (false);
+    kf::DatagramSocket control (false), data (false);
     CHECK (control.bindToPort (0) && data.bindToPort (0));
 
     // Invited on both ports, as Apple's session does: OK each time, with Kalibre's name.
@@ -55,7 +56,7 @@ TEST ("network midi: another computer joins Kalibre's own session, syncs its clo
         if (! ok) return;
         CHECK (ok->command == rtpmidi::Command::Accepted);
         CHECK_EQ (ok->token, (std::uint32_t) 77);
-        CHECK (String (ok->name).startsWith ("Kalibre on "));
+        CHECK (kf::String (ok->name).startsWith ("Kalibre on "));
     }
     CHECK_EQ (networkmidi::peers(), 1);
 
@@ -75,15 +76,15 @@ TEST ("network midi: another computer joins Kalibre's own session, syncs its clo
     CHECK_EQ (engine.notesPlayedIn.load(), before + 1);
 
     // What Kalibre sends the port (its clock) arrives at the computer's data port, when it's due.
-    networkmidi::sendAt (MidiMessage::midiClock(), kf::time::msCounterHiRes());
-    networkmidi::sendAt (MidiMessage::midiStart(), kf::time::msCounterHiRes() + 20);
+    networkmidi::sendAt (kf::midi::Message::midiClock(), kf::time::msCounterHiRes());
+    networkmidi::sendAt (kf::midi::Message::midiStart(), kf::time::msCounterHiRes() + 20);
     std::vector<rtpmidi::Bytes> heard;
     for (int i = 0; i < 20 && heard.size() < 2 && data.waitUntilReady (true, 200) == 1; ++i)
     {
         rtpmidi::Bytes b (2048);
-        String from;
+        kf::String from;
         int fromPort = 0;
-        b.resize ((size_t) jmax (0, data.read (b.data(), (int) b.size(), false, from, fromPort)));
+        b.resize ((size_t) std::max (0, data.read (b.data(), (int) b.size(), false, from, fromPort)));
         if (const auto r = rtpmidi::readMidi (b)) heard.insert (heard.end(), r->messages.begin(), r->messages.end());
     }
     CHECK_EQ (heard.size(), (size_t) 2);

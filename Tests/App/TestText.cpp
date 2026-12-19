@@ -4,18 +4,30 @@
 //
 // JUCE's String turns broken bytes into U+FFFD when it's made; kf::String keeps the bytes
 // it's given (they're Core's) and reads them as U+FFFD. So text kf gives back is compared
-// as JUCE would hold it: juce::String made from its bytes.
+// as JUCE would hold it: each character as kf reads it, written again.
+//
+// JUCE's answers are kept (0199 layer 7, piece 8): the same scene is run on both kinds of
+// text, each round's answers a line; JUCE's lines are kept as fingerprints in
+// Tests/App/References/text/, and Kalibre's are checked against them. While JUCE is
+// there, the kept ones are checked to be still its answers.
 #include "Check.h"
+#include "References.h"
 #include "Text.h"
 
-#include <juce_core/juce_core.h>
+#if KALIBRE_TESTS_ASK_JUCE
+ #include <juce_core/juce_core.h>
+#endif
 
 #include <cmath>
 #include <cstring>
 #include <random>
+#include <string>
+#include <vector>
 
 namespace
 {
+namespace refs = kal::testing::references;
+
 const char* const pieces[] = {
     "a", "b", "B", "z", "Z", "e", "E", "x", "0", "1", "5", "9", " ", " ", "\t", "\n", ".", "/", "-", "+", "_",
     "\"", "'", "\xc3\xa9", "\xc3\x89", "\xc3\x9f", "\xc4\xb0", "\xc4\xb1", "\xce\xa3", "\xcf\x83", "\xcf\x82",
@@ -31,175 +43,206 @@ std::string randomText (std::mt19937& rng, int most)
     return s;
 }
 
+// A character as UTF-8.
+std::string utf8 (char32_t c)
+{
+    std::string s;
+    if (c < 0x80) s += (char) c;
+    else if (c < 0x800) { s += (char) (0xc0 | (c >> 6)); s += (char) (0x80 | (c & 0x3f)); }
+    else if (c < 0x10000) { s += (char) (0xe0 | (c >> 12)); s += (char) (0x80 | ((c >> 6) & 0x3f)); s += (char) (0x80 | (c & 0x3f)); }
+    else { s += (char) (0xf0 | (c >> 18)); s += (char) (0x80 | ((c >> 12) & 0x3f)); s += (char) (0x80 | ((c >> 6) & 0x3f)); s += (char) (0x80 | (c & 0x3f)); }
+    return s;
+}
+
+// Text as JUCE holds it: each character as read, written again (broken bytes U+FFFD).
+std::string held (const kf::String& k)
+{
+    std::string s;
+    for (int i = 0; i < k.length(); ++i) s += utf8 ((char32_t) k[i]);
+    return s;
+}
+#if KALIBRE_TESTS_ASK_JUCE
+std::string held (const juce::String& j) { return j.toStdString(); }
+#endif
+
 // Some text from inside `s`, so searches find something.
 std::string pieceOf (std::mt19937& rng, const std::string& s)
 {
-    const juce::String j (s);
-    const int len = j.length();
+    const kf::String k (s);
+    const int len = k.length();
     if (len == 0 || rng() % 4 == 0) return randomText (rng, 2);
     const int a = (int) (rng() % (unsigned) len), b = a + 1 + (int) (rng() % 3);
-    return j.substring (a, b).toStdString();
+    return held (k.substring (a, b));
 }
-
-juce::String asJuce (const kf::String& k) { return juce::String (k.toStdString()); }
 
 int sign (int v) { return v < 0 ? -1 : (v > 0 ? 1 : 0); }
 
-bool sameDouble (double a, double b) { return (std::isnan (a) && std::isnan (b)) || std::memcmp (&a, &b, sizeof a) == 0; }
-
-int failures = 0;
-void same (bool ok, const char* what, const std::string& a, const std::string& b = {})
+std::string bitsOf (double d)
 {
-    if (ok) return;
-    if (++failures <= 20)
-        std::printf ("  differs: %s on \"%s\" \"%s\"\n", what, juce::String (a).replace ("\n", "\\n").toRawUTF8(), juce::String (b).replace ("\n", "\\n").toRawUTF8());
+    if (std::isnan (d)) return "nan";
+    std::uint64_t u;
+    std::memcpy (&u, &d, sizeof u);
+    return std::to_string (u);
 }
-#define SAME_STR(call) same (asJuce (k.call) == j.call, #call, a, b)
-#define SAME_INT(call) same ((long long) (k.call) == (long long) (j.call), #call, a, b)
-#define SAME_SIGN(call) same (sign (k.call) == sign (j.call), #call, a, b)
+
+// A round's answers, written into one line.
+struct Line
+{
+    std::string s;
+    Line& operator<< (const std::string& t) { s += t; s += '\x1f'; return *this; }
+    Line& operator<< (long long v) { return *this << std::to_string (v); }
+    Line& operator<< (bool v) { return *this << std::string (v ? "1" : "0"); }
+};
+
+// One round of calls on one kind of text, its inputs given.
+struct Round
+{
+    std::string a, b, x;
+    int i = 0, n = 0;
+    bool ic = false, inc = false;
+};
+
+template <typename S>
+std::string answers (const Round& r)
+{
+    const S k (r.a), kb (r.b), kx (r.x);
+    const int i = r.i, n = r.n;
+    const bool ic = r.ic, inc = r.inc;
+    const auto c = kb.isEmpty() ? (decltype (kb[0])) 'a' : kb[0];
+    const int len = k.length();
+    Line l;
+    l << (long long) len << (long long) (i < len ? (std::uint32_t) k[i] : 0u) << (long long) (std::uint32_t) k.getLastCharacter()
+      << k.isEmpty() << (long long) k.hashCode() << (long long) k.hashCode64() << (k == kb) << (k < kb)
+      << (long long) sign (k.compare (kb)) << (long long) sign (k.compareIgnoreCase (kb)) << (long long) sign (k.compareNatural (kb))
+      << (long long) sign (k.compareNatural (kb, true)) << k.equalsIgnoreCase (kb)
+      << k.contains (kb) << k.containsIgnoreCase (kb) << k.containsChar (c) << k.containsAnyOf (kb) << k.containsOnly (kb)
+      << k.containsNonWhitespaceChars() << k.startsWith (kb) << k.startsWithIgnoreCase (kb) << k.startsWithChar (c)
+      << k.endsWith (kb) << k.endsWithIgnoreCase (kb) << k.endsWithChar (c)
+      << (long long) k.indexOf (kb) << (long long) k.indexOf (i, kb) << (long long) k.indexOfIgnoreCase (kb) << (long long) k.indexOfIgnoreCase (i, kb)
+      << (long long) k.indexOfChar (c) << (long long) k.indexOfChar (i, c) << (long long) k.lastIndexOf (kb) << (long long) k.lastIndexOfIgnoreCase (kb)
+      << (long long) k.lastIndexOfChar (c) << (long long) k.indexOfAnyOf (kb, i, ic) << (long long) k.lastIndexOfAnyOf (kb, ic)
+      << held (k.substring (i)) << held (k.substring (i, i + n)) << held (k.substring (n, i)) << held (k.dropLastCharacters (n))
+      << held (k.getLastCharacters (n)) << held (k.upToFirstOccurrenceOf (kb, inc, ic)) << held (k.fromFirstOccurrenceOf (kb, inc, ic))
+      << held (k.upToLastOccurrenceOf (kb, inc, ic)) << held (k.fromLastOccurrenceOf (kb, inc, ic))
+      << held (k.initialSectionContainingOnly (kb)) << held (k.initialSectionNotContaining (kb))
+      << held (k.trim()) << held (k.trimStart()) << held (k.trimEnd()) << held (k.trimCharactersAtStart (kb)) << held (k.trimCharactersAtEnd (kb))
+      << held (k.toLowerCase()) << held (k.toUpperCase()) << held (k.replace (kb, kx, ic)) << held (k.replaceFirstOccurrenceOf (kb, kx, ic))
+      << held (k.replaceSection (i, n, kx)) << held (k.replaceCharacter (c, '#'));
+    // As many characters to put in as to take out, as JUCE asks.
+    l << held (k.replaceCharacters (kb, S::repeatedString ("#", kb.length())))
+      << held (k.removeCharacters (kb)) << held (k.retainCharacters (kb)) << held (k.quoted()) << held (k.quoted ('\''))
+      << held (k.unquoted()) << k.isQuotedString() << held (k.paddedLeft (c, i + n)) << held (k.paddedRight (c, i + n))
+      << (long long) k.getIntValue() << (long long) k.getLargeIntValue() << bitsOf (k.getDoubleValue()) << (long long) k.getTrailingIntValue()
+      << (long long) k.getHexValue32() << held (S::charToString (c)) << held (S::repeatedString (kb, n)) << held (k + kb);
+    return l.s;
+}
+
+std::vector<Round> rounds()
+{
+    std::vector<Round> all;
+    std::mt19937 rng (194);
+    for (int round = 0; round < 20000; ++round)
+    {
+        Round r;
+        r.a = randomText (rng, 8);
+        r.b = pieceOf (rng, r.a);
+        r.x = randomText (rng, 2);
+        const int len = kf::String (r.a).length();
+        r.i = len == 0 ? 0 : (int) (rng() % (unsigned) (len + 1));
+        r.n = (int) (rng() % 5);
+        r.ic = rng() % 2 == 0;
+        r.inc = rng() % 2 == 0;
+        all.push_back (r);
+    }
+    return all;
+}
 }
 
 TEST ("text (0194, layer 2): kf::String answers every call Kalibre uses as JUCE's String does, on 20,000 strings made by chance")
 {
-    failures = 0;
-    std::mt19937 rng (194);
-    for (int round = 0; round < 20000; ++round)
+    const auto all = rounds();
+    std::vector<std::string> ours;
+    for (auto& r : all) ours.push_back (answers<kf::String> (r));
+   #if KALIBRE_TESTS_ASK_JUCE
     {
-        const std::string a = randomText (rng, 8), b = pieceOf (rng, a), x = randomText (rng, 2);
-        const kf::String k (a), kb (b), kx (x);
-        const juce::String j (a), jb (b), jx (x);
-        const int len = j.length();
-        const int i = len == 0 ? 0 : (int) (rng() % (unsigned) (len + 1));
-        const int n = (int) (rng() % 5);
-        const bool ic = rng() % 2 == 0, inc = rng() % 2 == 0;
-        const juce::juce_wchar c = jb.isEmpty() ? (juce::juce_wchar) 'a' : jb[0];
-
-        same (k.length() == len, "length", a);
-        same ((juce::juce_wchar) k[i] == (i < len ? j[i] : 0), "operator[]", a);
-        same ((juce::juce_wchar) k.getLastCharacter() == j.getLastCharacter(), "getLastCharacter", a);
-        same (k.isEmpty() == j.isEmpty(), "isEmpty", a);
-        same (k.hashCode() == j.hashCode() && k.hashCode64() == j.hashCode64(), "hashCode", a);
-        same ((k == kb) == (j == jb) && (k < kb) == (j < jb), "== and <", a, b);
-        SAME_SIGN (compare (kb.toStdString()));
-        same (sign (k.compare (kb)) == sign (j.compare (jb)), "compare", a, b);
-        same (sign (k.compareIgnoreCase (kb)) == sign (j.compareIgnoreCase (jb)), "compareIgnoreCase", a, b);
-        same (sign (k.compareNatural (kb)) == sign (j.compareNatural (jb)), "compareNatural", a, b);
-        same (sign (k.compareNatural (kb, true)) == sign (j.compareNatural (jb, true)), "compareNatural (case)", a, b);
-        same (k.equalsIgnoreCase (kb) == j.equalsIgnoreCase (jb), "equalsIgnoreCase", a, b);
-
-        same (k.contains (kb) == j.contains (jb), "contains", a, b);
-        same (k.containsIgnoreCase (kb) == j.containsIgnoreCase (jb), "containsIgnoreCase", a, b);
-        same (k.containsChar ((char32_t) c) == j.containsChar (c), "containsChar", a, b);
-        same (k.containsAnyOf (kb) == j.containsAnyOf (jb), "containsAnyOf", a, b);
-        same (k.containsOnly (kb) == j.containsOnly (jb), "containsOnly", a, b);
-        same (k.containsNonWhitespaceChars() == j.containsNonWhitespaceChars(), "containsNonWhitespaceChars", a);
-        same (k.startsWith (kb) == j.startsWith (jb), "startsWith", a, b);
-        same (k.startsWithIgnoreCase (kb) == j.startsWithIgnoreCase (jb), "startsWithIgnoreCase", a, b);
-        same (k.startsWithChar ((char32_t) c) == j.startsWithChar (c), "startsWithChar", a, b);
-        same (k.endsWith (kb) == j.endsWith (jb), "endsWith", a, b);
-        same (k.endsWithIgnoreCase (kb) == j.endsWithIgnoreCase (jb), "endsWithIgnoreCase", a, b);
-        same (k.endsWithChar ((char32_t) c) == j.endsWithChar (c), "endsWithChar", a, b);
-        same (k.indexOf (kb) == j.indexOf (jb), "indexOf", a, b);
-        same (k.indexOf (i, kb) == j.indexOf (i, jb), "indexOf (start)", a, b);
-        same (k.indexOfIgnoreCase (kb) == j.indexOfIgnoreCase (jb), "indexOfIgnoreCase", a, b);
-        same (k.indexOfIgnoreCase (i, kb) == j.indexOfIgnoreCase (i, jb), "indexOfIgnoreCase (start)", a, b);
-        same (k.indexOfChar ((char32_t) c) == j.indexOfChar (c), "indexOfChar", a, b);
-        same (k.indexOfChar (i, (char32_t) c) == j.indexOfChar (i, c), "indexOfChar (start)", a, b);
-        same (k.lastIndexOf (kb) == j.lastIndexOf (jb), "lastIndexOf", a, b);
-        same (k.lastIndexOfIgnoreCase (kb) == j.lastIndexOfIgnoreCase (jb), "lastIndexOfIgnoreCase", a, b);
-        same (k.lastIndexOfChar ((char32_t) c) == j.lastIndexOfChar (c), "lastIndexOfChar", a, b);
-        same (k.indexOfAnyOf (kb, i, ic) == j.indexOfAnyOf (jb, i, ic), "indexOfAnyOf", a, b);
-        same (k.lastIndexOfAnyOf (kb, ic) == j.lastIndexOfAnyOf (jb, ic), "lastIndexOfAnyOf", a, b);
-
-        same (asJuce (k.substring (i)) == j.substring (i), "substring", a);
-        same (asJuce (k.substring (i, i + n)) == j.substring (i, i + n), "substring (end)", a);
-        same (asJuce (k.substring (n, i)) == j.substring (n, i), "substring (end before start)", a);
-        same (asJuce (k.dropLastCharacters (n)) == j.dropLastCharacters (n), "dropLastCharacters", a);
-        same (asJuce (k.getLastCharacters (n)) == j.getLastCharacters (n), "getLastCharacters", a);
-        same (asJuce (k.upToFirstOccurrenceOf (kb, inc, ic)) == j.upToFirstOccurrenceOf (jb, inc, ic), "upToFirstOccurrenceOf", a, b);
-        same (asJuce (k.fromFirstOccurrenceOf (kb, inc, ic)) == j.fromFirstOccurrenceOf (jb, inc, ic), "fromFirstOccurrenceOf", a, b);
-        same (asJuce (k.upToLastOccurrenceOf (kb, inc, ic)) == j.upToLastOccurrenceOf (jb, inc, ic), "upToLastOccurrenceOf", a, b);
-        same (asJuce (k.fromLastOccurrenceOf (kb, inc, ic)) == j.fromLastOccurrenceOf (jb, inc, ic), "fromLastOccurrenceOf", a, b);
-        same (asJuce (k.initialSectionContainingOnly (kb)) == j.initialSectionContainingOnly (jb), "initialSectionContainingOnly", a, b);
-        same (asJuce (k.initialSectionNotContaining (kb)) == j.initialSectionNotContaining (jb), "initialSectionNotContaining", a, b);
-
-        same (asJuce (k.trim()) == j.trim(), "trim", a);
-        same (asJuce (k.trimStart()) == j.trimStart(), "trimStart", a);
-        same (asJuce (k.trimEnd()) == j.trimEnd(), "trimEnd", a);
-        same (asJuce (k.trimCharactersAtStart (kb)) == j.trimCharactersAtStart (jb), "trimCharactersAtStart", a, b);
-        same (asJuce (k.trimCharactersAtEnd (kb)) == j.trimCharactersAtEnd (jb), "trimCharactersAtEnd", a, b);
-        same (asJuce (k.toLowerCase()) == j.toLowerCase(), "toLowerCase", a);
-        same (asJuce (k.toUpperCase()) == j.toUpperCase(), "toUpperCase", a);
-        same (asJuce (k.replace (kb, kx, ic)) == j.replace (jb, jx, ic), "replace", a, b);
-        same (asJuce (k.replaceFirstOccurrenceOf (kb, kx, ic)) == j.replaceFirstOccurrenceOf (jb, jx, ic), "replaceFirstOccurrenceOf", a, b);
-        same (asJuce (k.replaceSection (i, n, kx)) == j.replaceSection (i, n, jx), "replaceSection", a, x);
-        same (asJuce (k.replaceCharacter ((char32_t) c, U'#')) == j.replaceCharacter (c, '#'), "replaceCharacter", a, b);
-        {
-            // As many characters to put in as to take out, as JUCE asks.
-            const juce::String with = juce::String::repeatedString ("#", jb.length());
-            same (asJuce (k.replaceCharacters (kb, kf::String (with.toStdString()))) == j.replaceCharacters (jb, with), "replaceCharacters", a, b);
-        }
-        same (asJuce (k.removeCharacters (kb)) == j.removeCharacters (jb), "removeCharacters", a, b);
-        same (asJuce (k.retainCharacters (kb)) == j.retainCharacters (jb), "retainCharacters", a, b);
-        same (asJuce (k.quoted()) == j.quoted() && asJuce (k.quoted ('\'')) == j.quoted ('\''), "quoted", a);
-        same (asJuce (k.unquoted()) == j.unquoted(), "unquoted", a);
-        same (k.isQuotedString() == j.isQuotedString(), "isQuotedString", a);
-        same (asJuce (k.paddedLeft ((char32_t) c, i + n)) == j.paddedLeft (c, i + n), "paddedLeft", a, b);
-        same (asJuce (k.paddedRight ((char32_t) c, i + n)) == j.paddedRight (c, i + n), "paddedRight", a, b);
-
-        same (k.getIntValue() == j.getIntValue(), "getIntValue", a);
-        same (k.getLargeIntValue() == j.getLargeIntValue(), "getLargeIntValue", a);
-        same (sameDouble (k.getDoubleValue(), j.getDoubleValue()), "getDoubleValue", a);
-        same (k.getTrailingIntValue() == j.getTrailingIntValue(), "getTrailingIntValue", a);
-        same (k.getHexValue32() == j.getHexValue32(), "getHexValue32", a);
-        same (asJuce (kf::String::charToString ((char32_t) c)) == juce::String::charToString (c), "charToString", b);
-        same (asJuce (kf::String::repeatedString (kb, n)) == juce::String::repeatedString (jb, n), "repeatedString", b);
-        same (asJuce (k + kb) == j + jb, "+", a, b);
+        std::vector<std::string> juces;
+        for (auto& r : all) juces.push_back (answers<juce::String> (r));
+        refs::keepLines ("text/strings-by-chance.txt", juces);
     }
-    std::printf ("  %d differences in 20,000 strings\n", failures);
-    CHECK_EQ (failures, 0);
+   #endif
+    const int apart = refs::differingLines ("text/strings-by-chance.txt", ours);
+    std::printf ("  %d differences in 20,000 strings\n", apart);
+    CHECK_EQ (apart, 0);
 }
 
-TEST ("text (0194, layer 2): numbers written as JUCE writes them, and read back the same")
+namespace
 {
-    failures = 0;
+struct Number { double v = 0; int places = 0; bool sci = false; long long n = 0; };
+
+// The one difference meant: JUCE's stops writing at 48 characters (1.8e308 with places
+// comes out cut short); Kalibre's writes the number whole. Compared as JUCE wrote it.
+std::string asJuceWrites (const std::string& s) { return s.substr (0, 48); }
+
+template <typename S>
+std::string answers (const Number& x)
+{
+    Line l;
+    const auto written = asJuceWrites (held (S (x.v, x.places, x.sci)));
+    l << held (S (x.v)) << held (S ((float) x.v)) << written << held (S (x.n)) << held (S ((int) x.n))
+      << held (S::toHexString (x.n)) << bitsOf (S (written).getDoubleValue());
+    return l.s;
+}
+
+std::vector<Number> numbers()
+{
+    std::vector<Number> all;
     std::mt19937 rng (1940);
     std::uniform_real_distribution<double> unit (-1.0, 1.0);
     const double special[] = { 0.0, -0.0, 1.0, -1.0, 0.5, 1e6, 1e-5, 123456789.0, 1e20, 1e-20, 3.14159265358979,
                                std::numeric_limits<double>::infinity(), std::numeric_limits<double>::max(), 1.0 / 3.0 };
     for (int round = 0; round < 20000; ++round)
     {
-        const double v = round < (int) std::size (special) ? special[round] : unit (rng) * std::pow (10.0, (double) (int) (rng() % 30) - 12);
-        const int places = (int) (rng() % 9);
-        const bool sci = rng() % 3 == 0;
-        const std::string a = std::to_string (v), b;
-        same (asJuce (kf::String (v)) == juce::String (v), "String (double)", a);
-        same (asJuce (kf::String ((float) v)) == juce::String ((float) v), "String (float)", a);
-        {
-            // The one difference meant: JUCE's stops writing at 48 characters (1.8e308 with
-            // places comes out cut short); Kalibre's writes the number whole.
-            const auto mine = asJuce (kf::String (v, places, sci)), theirs = juce::String (v, places, sci);
-            same (mine == theirs || (theirs.length() == 48 && mine.startsWith (theirs)), "String (double, places)", a);
-        }
-        const auto n = (long long) (unit (rng) * 1e15);
-        same (asJuce (kf::String (n)) == juce::String ((juce::int64) n), "String (int64)", a);
-        same (asJuce (kf::String ((int) n)) == juce::String ((int) n), "String (int)", a);
-        same (asJuce (kf::String::toHexString (n)) == juce::String::toHexString ((juce::int64) n), "toHexString", a);
-        const auto written = juce::String (v, places, sci);
-        same (sameDouble (kf::String (written.toStdString()).getDoubleValue(), written.getDoubleValue()), "read back", written.toStdString());
+        Number x;
+        x.v = round < (int) std::size (special) ? special[round] : unit (rng) * std::pow (10.0, (double) (int) (rng() % 30) - 12);
+        x.places = (int) (rng() % 9);
+        x.sci = rng() % 3 == 0;
+        x.n = (long long) (unit (rng) * 1e15);
+        all.push_back (x);
     }
-    std::printf ("  %d differences in 20,000 numbers\n", failures);
-    CHECK_EQ (failures, 0);
+    return all;
+}
+}
+
+TEST ("text (0194, layer 2): numbers written as JUCE writes them, and read back the same")
+{
+    const auto all = numbers();
+    std::vector<std::string> ours;
+    for (auto& x : all) ours.push_back (answers<kf::String> (x));
+   #if KALIBRE_TESTS_ASK_JUCE
+    {
+        std::vector<std::string> juces;
+        for (auto& x : all) juces.push_back (answers<juce::String> (x));
+        refs::keepLines ("text/numbers-by-chance.txt", juces);
+    }
+   #endif
+    const int apart = refs::differingLines ("text/numbers-by-chance.txt", ours);
+    std::printf ("  %d differences in 20,000 numbers\n", apart);
+    CHECK_EQ (apart, 0);
 }
 
 TEST ("text (0194, layer 6): << appends as JUCE's does, text, characters and every kind of number")
 {
-    juce::String j;
     kf::String k;
     const double d = 0.1 + 0.2;
-    j << "Took " << 3 << " of " << (juce::int64) 9000000000LL << ", " << 2.5f << " and " << d << " s" << (unsigned char) 7 << (short) -4
-      << (unsigned long) 12 << 'x' << juce::String ("caf\xc3\xa9");
     k << "Took " << 3 << " of " << (long long) 9000000000LL << ", " << 2.5f << " and " << d << " s" << (unsigned char) 7 << (short) -4
-      << (unsigned long) 12 << 'x' << juce::String ("caf\xc3\xa9");
-    CHECK_EQ (k.toStdString(), j.toStdString());
+      << (unsigned long) 12 << 'x' << kf::String ("caf\xc3\xa9");
+   #if KALIBRE_TESTS_ASK_JUCE
+    {
+        juce::String j;
+        j << "Took " << 3 << " of " << (juce::int64) 9000000000LL << ", " << 2.5f << " and " << d << " s" << (unsigned char) 7 << (short) -4
+          << (unsigned long) 12 << 'x' << juce::String::fromUTF8 ("caf\xc3\xa9");   // the same characters (JUCE reads plain bytes as Latin-1)
+        refs::keepText ("text/appended.txt", kf::String (j.toStdString()));
+    }
+   #endif
+    CHECK_EQ (k.toStdString(), refs::kept ("text/appended.txt").toStdString());
 }

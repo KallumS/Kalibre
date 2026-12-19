@@ -15,7 +15,19 @@
 #include "Files.h"
 #include "Text.h"
 
+#include <algorithm>
+#include <cstdint>
 #include <cstdlib>
+#include <string>
+#include <vector>
+
+// While JUCE is still fetched, a test asks it live and checks the kept answers are still
+// its answers; once JUCE's fetch goes (piece 9), that part leaves the build by itself.
+#if __has_include (<juce_core/juce_core.h>)
+ #define KALIBRE_TESTS_ASK_JUCE 1
+#else
+ #define KALIBRE_TESTS_ASK_JUCE 0
+#endif
 
 namespace kal::testing::references
 {
@@ -49,6 +61,45 @@ inline kf::String kept (const kf::String& name)
 {
     CHECK (file (name).existsAsFile());
     return file (name).loadFileAsString();
+}
+
+// Answers too many to keep whole (thousands of cases made by chance, piece 8): each
+// case's answers as one line, kept as a fingerprint of it (FNV-1a, 64 bits, in hex).
+inline std::string fingerprint (const std::string& line)
+{
+    std::uint64_t h = 14695981039346656037ull;
+    for (unsigned char ch : line) { h ^= ch; h *= 1099511628211ull; }
+    static const char* digits = "0123456789abcdef";
+    std::string out (16, '0');
+    for (int i = 15; i >= 0; --i) { out[(size_t) i] = digits[h & 15]; h >>= 4; }
+    return out;
+}
+inline kf::String fingerprints (const std::vector<std::string>& lines)
+{
+    std::string s;
+    for (auto& l : lines) s += fingerprint (l) + "\n";
+    return kf::String (s);
+}
+
+// JUCE's answers, a line a case: recorded as fingerprints, or checked against the kept ones
+// (keepText's way) while JUCE is there to ask.
+inline void keepLines (const kf::String& name, const std::vector<std::string>& juceSaid)
+{
+    keepText (name, fingerprints (juceSaid));
+}
+
+// How many of Kalibre's cases differ from JUCE's kept ones (a case missing counts); the
+// first few named by their number.
+inline int differingLines (const kf::String& name, const std::vector<std::string>& ours)
+{
+    const auto kept = kf::fromLines (references::kept (name));
+    int apart = 0;
+    const size_t n = std::max (ours.size(), kept.size() > 0 && kept.back().isEmpty() ? kept.size() - 1 : kept.size());
+    for (size_t i = 0; i < n; ++i)
+        if (i >= ours.size() || i >= kept.size() || kept[i].toStdString() != fingerprint (ours[i]))
+            if (++apart <= 5)
+                std::printf ("  case %d differs from JUCE's: %s\n", (int) i, i < ours.size() ? ours[i].substr (0, 300).c_str() : "(none)");
+    return apart;
 }
 
 } // namespace kal::testing::references

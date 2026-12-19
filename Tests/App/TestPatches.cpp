@@ -2,13 +2,11 @@
 // SINE, Kontakt or Engine, each says so and nothing is found; on one with them (the
 // musician's Mac), what's read is checked.
 #include "Check.h"
-#include "JuceForTests.h"   // JUCE, which Kalibre's headers no longer bring (an API move)
 
 #include "Patches.h"
 #include "PatchSources.h"
 
 using namespace kal;
-using namespace juce;
 
 TEST ("patches: the players' lists read as they are, never written")
 {
@@ -22,9 +20,9 @@ TEST ("patches: the players' lists read as they are, never written")
         ++count[p.player];
         CHECK (! p.name.empty());
         if (p.player == patches::Player::Sine) CHECK (! p.sineId.empty() && p.file.empty());
-        if (p.player == patches::Player::Kontakt) CHECK (String (p.file).endsWithIgnoreCase (".nki"));
-        if (p.player == patches::Player::Engine) CHECK (String (p.file).endsWithIgnoreCase (".epi"));
-        if (p.player == patches::Player::Uvi) CHECK (String (p.file).endsWithIgnoreCase (".ufs") && ! String (p.file).containsIgnoreCase ("TagLibrary"));
+        if (p.player == patches::Player::Kontakt) CHECK (kf::String (p.file).endsWithIgnoreCase (".nki"));
+        if (p.player == patches::Player::Engine) CHECK (kf::String (p.file).endsWithIgnoreCase (".epi"));
+        if (p.player == patches::Player::Uvi) CHECK (kf::String (p.file).endsWithIgnoreCase (".ufs") && ! kf::String (p.file).containsIgnoreCase ("TagLibrary"));
     }
     if (sineDb.existsAsFile()) CHECK (count[patches::Player::Sine] > 0);
     else CHECK_EQ (count[patches::Player::Sine], 0);
@@ -38,9 +36,8 @@ TEST ("patches: the players' lists read as they are, never written")
     for (auto& p : found.patches)
         if (p.player == patches::Player::Engine)
         {
-            MemoryBlock m;
-            CHECK (File (String (p.file)).loadFileAsData (m));
-            const std::string epi ((const char*) m.getData(), m.getSize());
+            std::string epi;
+            CHECK (kf::File (kf::String (p.file)).loadFileAsData (epi));
             const auto lib = patches::engineLibraryId (epi);
             CHECK (! lib.empty());
             const auto state = patches::engineState (epi, lib + "/instruments/x.epi");

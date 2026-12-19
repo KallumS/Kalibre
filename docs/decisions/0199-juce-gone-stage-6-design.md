@@ -1721,7 +1721,11 @@ switch, as the window's and the audio files' do.
      underneath until e), then their text, files, lists, JSON, XML and
      streams where nothing compares them with JUCE's. (Begun: the waits,
      posts, clock and sleeps, in 65 files; the files that compare the loop
-     and the clock with JUCE's left for b.)
+     and the clock with JUCE's left for b. Then the patches', surfaces',
+     files' and network MIDI's tests with no JUCE at all; the network MIDI
+     test still handed JUCE's MIDI message to Kalibre's own call, which
+     Windows' and Linux's builds would have failed on, found by building
+     its off-Mac part here.)
   b. **The parity tests keep Kalibre's side**: where a test still asks
      JUCE live, JUCE's answers are recorded first (files in
      `Tests/App/References/<part>/`, as the graph's were in piece 5c, made
@@ -1732,7 +1736,11 @@ switch, as the window's and the audio files' do.
      tests' 4,000 trees each) keeps a fingerprint of each of JUCE's
      answers, a line a case, from the same seed, not the answers whole;
      a difference names the case, which the commit before JUCE went can
-     show in full. Each
+     show in full. (Begun, 19 December: the three text tests, the way
+     written in docs/framework/README.md, "Proving parity" 6. JUCE's
+     `String` reads plain bytes as Latin-1: the `<<` test gives it the same
+     characters as Kalibre's, as UTF-8, where before both sides appended
+     JUCE's text.) Each
      framework page says what was proved against JUCE and where its
      answers are kept.
   c. **The tests' windows**: tests that put Kalibre's views in JUCE's

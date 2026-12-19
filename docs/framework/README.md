@@ -149,6 +149,18 @@ For each part that replaces something of JUCE's:
    Mac" list, with Kalibre's way turned on by its switch.
 5. **The switch flipped** to Kalibre's own by default only when 1 to 4 are
    all green; JUCE's way removed a release later.
+6. **JUCE's answers kept** (0199 layer 7, piece 8), so a parity test still
+   checks Kalibre's against JUCE's once JUCE is gone. The scene is run on
+   both from one piece of code (a template on the type), each case's
+   answers written as a line; JUCE's lines are kept in
+   `Tests/App/References/<part>/` (a fingerprint a line when there are
+   thousands, the words themselves when few), and Kalibre's are checked
+   against them (`Tests/App/References.h`: `keepLines`, `differingLines`,
+   `keepText`, `kept`). Recorded by running the test with
+   `KALIBRE_RECORD_REFERENCES=1` on the Mac; while JUCE is still fetched
+   (`KALIBRE_TESTS_ASK_JUCE`, which `__has_include` finds) the test also
+   checks the kept ones are still JUCE's answers. Each is proved twice:
+   passing with JUCE not asked, and failing with Kalibre's side broken.
 
 ## The words used
 
