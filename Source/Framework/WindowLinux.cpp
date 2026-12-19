@@ -12,11 +12,14 @@
 #include "Messages.h"
 
 #include <algorithm>
+#include <chrono>
 #include <cmath>
 #include <condition_variable>
 #include <clocale>
 #include <cstdlib>
 #include <cstring>
+#include <functional>
+#include <string>
 #include <map>
 #include <mutex>
 #include <thread>
@@ -62,6 +65,9 @@ struct Connection
     bool posted = false, stopping = false;
     int wake[2] { -1, -1 };
     std::shared_ptr<bool> alive;
+    // The clipboard's window (systemClipboard, below): what's asked of it goes there.
+    ::Window clipWindow = 0;
+    std::function<void (const XEvent&)> clipEvents;
 
     ~Connection()
     {
@@ -202,6 +208,7 @@ struct Connection
 
     void route (const XEvent& e)
     {
+        if (clipWindow != 0 && e.xany.window == clipWindow) { if (clipEvents) clipEvents (e); return; }
         for (auto& [w, owner] : windows)
             if (w == e.xany.window || owner->tipWindow() == e.xany.window) { owner->handle (&e); return; }
     }
@@ -401,7 +408,171 @@ void focusPopup (Display* d, ::Window w)
     XSetErrorHandler (before);
 }
 
+// The system's clipboard (Ui.h), as JUCE's XWindowSystem held it: the words
+// Kalibre copied kept here, CLIPBOARD and PRIMARY owned by a window of no size
+// that's never shown, and another program's asking answered as Kalibre's
+// messages are read (UTF8_STRING, STRING or TARGETS; up to 1,000,000 bytes,
+// as JUCE: no INCR). Reading another's: CLIPBOARD, else PRIMARY, as UTF-8,
+// else as STRING, each waited for up to 200 ms.
+// One difference: STRING is ISO Latin-1 (X11's ICCCM), each way; JUCE wrote
+// UTF-8's bytes as STRING, so "é" reached a program asking for STRING as "Ã©".
+// Its reading was already Latin-1 (a byte a character).
+struct XClipboard : Clipboard
+{
+    String local;
+    Atom clipboard = 0, targets = 0, property = 0;
+    bool owning = false;
+
+    Display* display()
+    {
+        auto& c = Connection::get();
+        if (c.clipWindow != 0) return c.display;
+        c.use();   // kept while the program runs, as JUCE's message window
+        if (c.display == nullptr) return nullptr;
+        c.clipWindow = XCreateSimpleWindow (c.display, DefaultRootWindow (c.display), 0, 0, 1, 1, 0, 0, 0);
+        clipboard = XInternAtom (c.display, "CLIPBOARD", False);
+        targets = XInternAtom (c.display, "TARGETS", False);
+        property = XInternAtom (c.display, "KALIBRE_CLIPBOARD", False);
+        c.clipEvents = [this] (const XEvent& e)
+        {
+            if (e.type == SelectionRequest) answer (e.xselectionrequest);
+            else if (e.type == SelectionClear && e.xselectionclear.selection == clipboard) owning = false;
+        };
+        return c.display;
+    }
+
+    void copyText (const String& t) override
+    {
+        local = t;
+        Display* d = display();
+        if (d == nullptr) return;
+        const auto w = Connection::get().clipWindow;
+        XSetSelectionOwner (d, XA_PRIMARY, w, CurrentTime);
+        XSetSelectionOwner (d, clipboard, w, CurrentTime);
+        owning = true;
+        XFlush (d);
+    }
+
+    String text() override
+    {
+        Display* d = display();
+        if (d == nullptr) return local;
+        String content = from (d, clipboard);
+        if (content.isEmpty()) content = from (d, XA_PRIMARY);
+        return content;
+    }
+
+    String from (Display* d, Atom selection)
+    {
+        const auto owner = XGetSelectionOwner (d, selection);
+        if (owner == None) return {};
+        if (owner == Connection::get().clipWindow) return local;
+        String content;
+        if (! ask (d, selection, Connection::get().utf8, content)) ask (d, selection, XA_STRING, content);
+        return content;
+    }
+
+    // Asks the owner to put it in our window's property, and waits up to 200 ms
+    // (JUCE's 50 looks 4 ms apart).
+    bool ask (Display* d, Atom selection, Atom format, String& out)
+    {
+        auto& c = Connection::get();
+        XConvertSelection (d, selection, format, property, c.clipWindow, CurrentTime);
+        XFlush (d);
+        bool got = false;
+        for (int tries = 50; --tries >= 0;)
+        {
+            XEvent e;
+            if (XCheckTypedWindowEvent (d, c.clipWindow, SelectionNotify, &e))
+            {
+                if (e.xselection.property == property)
+                {
+                    out = read (d, c.clipWindow, property);
+                    got = true;
+                }
+                break;   // the format asked for refused (property None)
+            }
+            std::this_thread::sleep_for (std::chrono::milliseconds (4));
+        }
+        // What came for Kalibre's windows while it waited is read now: the
+        // server's reader saw it arrive, but Xlib holds it.
+        if (XQLength (d) > 0) c.read();
+        return got;
+    }
+
+    static String latin1 (const unsigned char* bytes, unsigned long n)
+    {
+        std::u16string u (bytes, bytes + n);
+        return String::fromUTF16 (u.c_str(), (int) u.size());
+    }
+
+    static String read (Display* d, ::Window w, Atom what)
+    {
+        Atom type = None;
+        int format = 0;
+        unsigned long count = 0, left = 0;
+        unsigned char* data = nullptr;
+        String out;
+        if (XGetWindowProperty (d, w, what, 0, 100000, False, AnyPropertyType, &type, &format, &count, &left, &data) == Success
+            && data != nullptr && format == 8)
+        {
+            if (type == Connection::get().utf8) out = String::fromUTF8 ((const char*) data, (int) count);
+            else if (type == XA_STRING) out = latin1 (data, count);
+        }
+        if (data != nullptr) XFree (data);
+        return out;
+    }
+
+    void answer (const XSelectionRequestEvent& r)
+    {
+        XSelectionEvent reply {};
+        reply.type = SelectionNotify;
+        reply.display = r.display;
+        reply.requestor = r.requestor;
+        reply.selection = r.selection;
+        reply.target = r.target;
+        reply.property = None;   // refused
+        reply.time = r.time;
+        auto& c = Connection::get();
+        if (r.selection == XA_PRIMARY || r.selection == clipboard)
+        {
+            if (r.target == c.utf8 || r.target == XA_STRING)
+            {
+                std::string bytes;
+                if (r.target == c.utf8) bytes = local.toStdString();
+                else
+                {
+                    std::u16string u (local.copyToUTF16 (nullptr, 0) / 2, u'\0');
+                    local.copyToUTF16 (u.data(), u.size() * 2);
+                    for (auto ch : u)
+                        if (ch != 0) bytes += ch <= 0xff ? (char) ch : '?';
+                }
+                if (r.property != None && bytes.size() < 1000000)
+                {
+                    XChangeProperty (r.display, r.requestor, r.property, r.target, 8, PropModeReplace,
+                                     (const unsigned char*) bytes.data(), (int) bytes.size());
+                    reply.property = r.property;
+                }
+            }
+            else if (r.target == targets && r.property != None)
+            {
+                const long can[] = { (long) c.utf8, (long) XA_STRING };   // format 32 is a long each
+                XChangeProperty (r.display, r.requestor, r.property, XA_ATOM, 32, PropModeReplace, (const unsigned char*) can, 2);
+                reply.property = r.property;   // the reply's target still TARGETS, as JUCE's
+            }
+        }
+        XSendEvent (r.display, r.requestor, False, NoEventMask, (XEvent*) &reply);
+        XFlush (r.display);
+    }
+};
+
 } // namespace
+
+Clipboard& systemClipboard()
+{
+    static XClipboard c;
+    return c;
+}
 
 struct LinuxWindow::Native
 {

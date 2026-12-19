@@ -19,6 +19,15 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
 - The theme's controls take no JUCE (0199 layer 7, piece 6, step 11):
   their own ways to set a value quietly or not, their own colours, rows
   and keys; `Theme.h` no longer includes JUCE. Nothing changes on screen.
+- Copy and paste with other programs use Kalibre's own system clipboard
+  (0199 layer 7, piece 6, step 11): the Mac's pasteboard, Windows'
+  clipboard and Linux's selections, as JUCE used them; on Linux a program
+  asking for old-style STRING text gets Latin-1, as X11 says.
+- Shift-click works again where the app asks which keys are held after the
+  click: Follow's Shift-click (turn the page), Random's (tracks added to
+  this song) and the rack's Random (devices added to the track's) had
+  acted as a plain click since Kalibre's own windows came in, because the
+  app asked JUCE, which knew nothing of them (0199 layer 7, piece 6, step 11).
 - The theme's look is Kalibre's own (0199 layer 7, piece 6, step 11): the
   menus' sizes, the questions' fonts, the tips' layout and every colour
   JUCE's colour ids gave it, each proved the same as JUCE's in every

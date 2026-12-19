@@ -203,7 +203,7 @@ add_library(KalibreFramework STATIC
     Source/Framework/TextBox.cpp
     Source/Framework/Window.cpp Source/Framework/QuestionView.cpp Source/Framework/DrawnMenu.cpp Source/Framework/MenuBar.cpp
     Source/Framework/FileBrowser.cpp Source/Framework/Resizing.cpp Source/Framework/TreeView.cpp
-    Source/Framework/Screens.cpp Source/Framework/Shape.cpp)
+    Source/Framework/Screens.cpp Source/Framework/Shape.cpp Source/Framework/Clipboard.cpp)
 target_include_directories(KalibreFramework PUBLIC Source/Framework ThirdParty)
 target_link_libraries(KalibreFramework PUBLIC Threads::Threads)
 # kf::audio::Buffer's sums never fuse a multiply and an add, as JUCE's SSE doesn't (0199 layer 3).
@@ -222,8 +222,8 @@ if(APPLE)
     set_source_files_properties(Source/Framework/GpuMetal.mm PROPERTIES COMPILE_FLAGS "-fobjc-arc")
     # Kalibre's own window on the Mac (0197 layer 6): Core Graphics, Core Text and AppKit.
     target_sources(KalibreFramework PRIVATE Source/Framework/DrawMac.mm Source/Framework/WindowMac.mm Source/Framework/NativeChildMac.mm
-                                             Source/Framework/ScreensMac.mm)
-    set_source_files_properties(Source/Framework/WindowMac.mm Source/Framework/NativeChildMac.mm PROPERTIES COMPILE_FLAGS "-fobjc-arc")
+                                             Source/Framework/ScreensMac.mm Source/Framework/ClipboardMac.mm)
+    set_source_files_properties(Source/Framework/WindowMac.mm Source/Framework/NativeChildMac.mm Source/Framework/ClipboardMac.mm PROPERTIES COMPILE_FLAGS "-fobjc-arc")
     target_link_libraries(KalibreFramework PUBLIC "-framework CoreGraphics" "-framework CoreText")
     # The Video tab's film (kf::ui::Video, 0199 layer 6): AVFoundation, as JUCE's VideoComponent.
     target_sources(KalibreFramework PRIVATE Source/Framework/VideoMac.mm)

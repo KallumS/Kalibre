@@ -376,11 +376,13 @@ std::function<Modifiers()>& modifiersSource()
     return source;
 }
 Modifiers lastModifiers;
+bool modifiersFromJuce = false;
 }
 
 void setModifiersSource (std::function<Modifiers()> s) { modifiersSource() = std::move (s); }
-void noteModifiers (Modifiers m) { lastModifiers = m; }
-Modifiers modifiersNow() { return modifiersSource() ? modifiersSource()() : lastModifiers; }
+void noteModifiers (Modifiers m) { lastModifiers = m; modifiersFromJuce = false; }
+void modifiersToldBy (bool juce) { modifiersFromJuce = juce; }
+Modifiers modifiersNow() { return modifiersFromJuce && modifiersSource() ? modifiersSource()() : lastModifiers; }
 
 namespace
 {

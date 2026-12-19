@@ -567,8 +567,8 @@ public:
     virtual void underline (std::vector<Range>) = 0;   // what the system is composing
 };
 
-// The system's clipboard's words (JUCE's SystemClipboard until Kalibre's own
-// windows, layer 6); without one set, a clipboard of Kalibre's own.
+// The clipboard's words: the one the app set, or without one a clipboard of
+// Kalibre's own, in the program alone (the framework's tests).
 struct Clipboard
 {
     virtual ~Clipboard() = default;
@@ -577,6 +577,14 @@ struct Clipboard
 };
 void setClipboard (Clipboard*);   // the app's; nullptr: Kalibre's own
 Clipboard& clipboard();
+// The system's own (0199 layer 7, piece 6, step 11), as JUCE's SystemClipboard
+// used it: the Mac's general pasteboard (ClipboardMac.mm), Windows' clipboard
+// as UTF-16, X11's CLIPBOARD selection then PRIMARY (WindowLinux.cpp: a window
+// of no size holds both, and answers other programs' asking while Kalibre's
+// messages are read; another's read waits up to 200 ms). Not used by itself:
+// the app sets it (setClipboard (&systemClipboard())). Where a system has none
+// (Linux without X11's headers), a clipboard of Kalibre's own.
+Clipboard& systemClipboard();
 
 // A view the system draws itself: a native child (a plug-in's own view, or
 // JUCE's part while there are some) placed by a window of Kalibre's own over
@@ -596,12 +604,15 @@ public:
 };
 
 // The modifier keys and mouse buttons held now (JUCE's
-// ModifierKeys::currentModifiers): what the app's source says while JUCE's
-// windows carry the views (it asks JUCE), else what a window of Kalibre's own
-// was last told with an event.
+// ModifierKeys::currentModifiers): what a window of Kalibre's own was last
+// told with an event, or the app's source (it asks JUCE) when a view JUCE
+// carries was told last (0199 layer 7, piece 6, step 11: JUCE knows only of
+// its own windows' events, so the app's Shift-clicks in Kalibre's had read
+// JUCE's stale answer).
 Modifiers modifiersNow();
 void setModifiersSource (std::function<Modifiers()>);   // the app's; none: Kalibre's own
-void noteModifiers (Modifiers);
+void noteModifiers (Modifiers);   // from a window of Kalibre's own
+void modifiersToldBy (bool juce);   // a view JUCE carries was told of the mouse or a key
 
 // Whether a key is held now with just its modifiers (JUCE's KeyPress::isCurrentlyDown,
 // 0199 layer 4), as the window that last told of a key knows it: one of Kalibre's

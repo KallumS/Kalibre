@@ -1555,6 +1555,24 @@ switch, as the window's and the audio files' do.
   `Carrier` gone (a test or the bench carries a control in a
   `uikf::JuceView` itself). The app's own files built unchanged but for
   those calls; the tests' changes are API moves.
+- Step 11, the clipboard and the keys held (19 December): the system's
+  clipboard Kalibre's own, `kf::ui::systemClipboard()`, JUCE's
+  `SystemClipboard` ported (the Mac's general pasteboard, Windows'
+  `CF_UNICODETEXT`, X11's CLIPBOARD and PRIMARY selections on the
+  windows' connection); the app sets it. Proved: on the Mac 12 kinds of
+  words (empty, accents, Japanese, an emoji, line breaks, a tab, 40,000
+  characters) copied by one and read by the other each way, 0 apart (3
+  with Kalibre's read broken on purpose); on Linux another program's
+  five askings answered and its copy read as JUCE's, on CI. A difference
+  kept: STRING in Latin-1, X11's rule, where JUCE sent UTF-8's bytes.
+  Found on the way, from a test that failed first: the app's modifier
+  keys were JUCE's answer always, and JUCE hears only its own windows,
+  so a Shift-click in Kalibre's own window read no Shift (Follow's pages,
+  Random's tracks added, the rack's Random devices added; a right-click on
+  a pad, a split's slot or a morph corner, asked the same way). Now JUCE is asked
+  only when a view it carries was told last, as the keys held already
+  were (`modifiersToldBy`); the framework test of the app's source
+  says so (an API move).
 - Build 897's rerun (16 December): the Mac's buffer sizes were the same
   both ways this time (the extra lines said Kalibre reads 16 to 4096 where
   the device says 15 to 4096, as JUCE); the no-denormals test was already

@@ -47,14 +47,8 @@ JuceLook::JuceLook()
     setPaletteWatcher (&paletteChanged);
     uikf::carryByJuce();   // what JUCE carries told to Kalibre's own half (UiJuce.h)
     // The text box copies through the system's clipboard (JUCE's, until piece 7).
-    struct SystemClip : kf::ui::Clipboard
-    {
-        void copyText (const kf::String& t) override { juce::SystemClipboard::copyTextToClipboard (kal::toJuce (t)); }
-        kf::String text() override { return kal::own (juce::SystemClipboard::getTextFromClipboard()); }
-    };
-    static SystemClip clip;
-    kf::ui::setClipboard (&clip);
-    // The keys held now, as JUCE knows them while its windows carry the views.
+    kf::ui::setClipboard (&kf::ui::systemClipboard());   // the system's, Kalibre's own (0199 layer 7, piece 6, step 11)
+    // The keys held now, as JUCE knows them, asked while a view JUCE carries told of them last.
     kf::ui::setModifiersSource ([] { return kf::ui::Modifiers (juce::ModifierKeys::currentModifiers.getRawFlags()); });
     kf::ui::setKeysHeldSource ([] (const kf::ui::Key& k) { return uikf::toJuce (k).isCurrentlyDown(); });
     // A window of Kalibre's own shows its menus as Kalibre's other menus are shown (0197 layer 6).

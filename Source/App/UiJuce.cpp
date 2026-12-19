@@ -367,6 +367,7 @@ bool JuceView::hitTest (int x, int y)
 
 void JuceView::mouseWheelMove (const MouseEvent& e, const MouseWheelDetails& w)
 {
+    kf::ui::modifiersToldBy (true);
     view.wheelPassedOn (true);
     view.mouseWheel (toKf (e), toKf (w));
     if (view.wheelPassedOn (true)) Component::mouseWheelMove (e, w);   // to its parent, as JUCE's

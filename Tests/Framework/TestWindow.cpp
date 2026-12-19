@@ -627,8 +627,9 @@ TEST ("window (0197, layer 6): the keys and buttons held now are what the window
     w.key (Key ('A', Modifiers (Modifiers::alt), 'a'));
     CHECK (modifiersNow().isAltDown());
     CHECK (! modifiersNow().isShiftDown());
-    // The app's source, when set, is asked instead (JUCE's, while its windows carry the views).
+    // The app's source, when set, is asked instead while a view JUCE carries was told last.
     setModifiersSource ([] { return Modifiers (Modifiers::ctrl); });
+    modifiersToldBy (true);
     CHECK (modifiersNow().isCtrlDown());
     setModifiersSource ({});
     noteModifiers ({});

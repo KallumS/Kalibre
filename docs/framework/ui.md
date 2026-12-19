@@ -61,9 +61,12 @@ Layer 2 gives the views their own kind (`kf::ui`):
   against JUCE's own, and `Keys.json` written byte for byte as before.
 - `kf::ui::Mouse` and `kf::ui::Wheel`: the mouse, in the view's own place.
 - `kf::ui::modifiersNow()`: the keys and buttons held now, as JUCE's
-  `ModifierKeys::currentModifiers`: while JUCE's windows carry the views the
-  app's source answers (`setModifiersSource`, JUCE's own), else what a window
-  of Kalibre's own was last told with the mouse or a key (`noteModifiers`).
+  `ModifierKeys::currentModifiers`: what a window of Kalibre's own was last
+  told with the mouse or a key (`noteModifiers`), or, when a view JUCE
+  carries was told last (`modifiersToldBy (true)`, from `uikf::JuceView`),
+  the app's source (`setModifiersSource`, JUCE's own). Until step 11 the
+  app's source answered always, and JUCE hears only its own windows'
+  events: a Shift-click in Kalibre's window read no Shift.
 - `kf::ui::View`: a view's place, children, drawing (onto a `kf::draw::Canvas`),
   mouse, keys, and what a screen reader says of it (`Role`, a title, help).
 - `View::themeChanged`: the colours changed (another theme, 0132); a view
@@ -324,9 +327,22 @@ Layer 2 gives the views their own kind (`kf::ui`):
   emoji picker type into it as into JUCE's editor, and a screen reader
   reads, chooses and sets its words. `Peer::textSaid`, `textChosenSaid`,
   `typingChanged` and `endComposing` tell the system.
-- `kf::ui::clipboard()`: the system's clipboard's words (JUCE's
-  `SystemClipboard` set by the theme until layer 6; without one, a
-  clipboard of Kalibre's own, as the core tests use).
+- `kf::ui::clipboard()`: the clipboard's words, the one the app set
+  (`setClipboard`); without one, a clipboard of Kalibre's own in the
+  program alone, as the core tests use.
+- `kf::ui::systemClipboard()` (`Clipboard.cpp`, `ClipboardMac.mm`,
+  `WindowLinux.cpp`; 0199 layer 7, piece 6, step 11): the system's own, as
+  JUCE's `SystemClipboard`: the Mac's general pasteboard's string; Windows'
+  `CF_UNICODETEXT`; on Linux X11's CLIPBOARD and PRIMARY, held by a window
+  of no size on the windows' connection, answering UTF8_STRING, STRING and
+  TARGETS as Kalibre's messages are read, and reading another program's
+  CLIPBOARD then PRIMARY, UTF-8 then STRING, waiting up to 200 ms for each.
+  The app sets it (in `theme::JuceLook` until piece 7). One difference from
+  JUCE: STRING is Latin-1 (X11's rule) where JUCE sent UTF-8's bytes.
+  Proved: 12 kinds of words copied by one and read by the other each way
+  on the Mac and Windows; on Linux asked for five ways by another program,
+  and another program's copy read, the same as JUCE's (TestOwnSystem.cpp);
+  the Mac's pasteboard put back afterwards.
 - `kf::ui::ScrollBar` and `kf::ui::Viewport` (layer 4): a scroll bar and a
   scroll view, JUCE's line for line. The bar shows only when asked for and
   there's something to scroll (unless it doesn't hide); its thumb is never
@@ -895,6 +911,9 @@ typed 0.078 ms, JUCE's 0.102 ms. With the question window Kalibre's own
 
 ## History
 
+- 19 December 2026 (0199 layer 7, piece 6, step 11): the system's
+  clipboard Kalibre's own (`systemClipboard`); the keys held asked of
+  JUCE only when a view JUCE carries told of them last.
 - 19 December 2026 (0199 layer 7, piece 6, step 11): the theme's
   controls without JUCE's notifications, colour ids, `SparseSet`, `var`,
   `KeyPress` and `onScreen`; `Theme.h` includes no JUCE.

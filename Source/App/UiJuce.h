@@ -99,18 +99,18 @@ public:
     void parentHierarchyChanged() override { if (view.parent() == nullptr) view.hierarchyChanged(); }
     void lookAndFeelChanged() override { view.themeChanged(); }   // JUCE says a theme changed
     bool hitTest (int x, int y) override;
-    void mouseMove (const juce::MouseEvent& e) override { view.mouseMove (toKf (e)); }
-    void mouseEnter (const juce::MouseEvent& e) override { view.mouseEnter (toKf (e)); }
-    void mouseExit (const juce::MouseEvent& e) override { view.mouseExit (toKf (e)); }
-    void mouseDown (const juce::MouseEvent& e) override { view.mouseDown (toKf (e)); }
-    void mouseDrag (const juce::MouseEvent& e) override { view.mouseDrag (toKf (e)); }
-    void mouseUp (const juce::MouseEvent& e) override { view.mouseUp (toKf (e)); }
-    void mouseDoubleClick (const juce::MouseEvent& e) override { view.mouseDoubleClick (toKf (e)); }
+    void mouseMove (const juce::MouseEvent& e) override { kf::ui::modifiersToldBy (true); view.mouseMove (toKf (e)); }
+    void mouseEnter (const juce::MouseEvent& e) override { kf::ui::modifiersToldBy (true); view.mouseEnter (toKf (e)); }
+    void mouseExit (const juce::MouseEvent& e) override { kf::ui::modifiersToldBy (true); view.mouseExit (toKf (e)); }
+    void mouseDown (const juce::MouseEvent& e) override { kf::ui::modifiersToldBy (true); view.mouseDown (toKf (e)); }
+    void mouseDrag (const juce::MouseEvent& e) override { kf::ui::modifiersToldBy (true); view.mouseDrag (toKf (e)); }
+    void mouseUp (const juce::MouseEvent& e) override { kf::ui::modifiersToldBy (true); view.mouseUp (toKf (e)); }
+    void mouseDoubleClick (const juce::MouseEvent& e) override { kf::ui::modifiersToldBy (true); view.mouseDoubleClick (toKf (e)); }
     void mouseWheelMove (const juce::MouseEvent&, const juce::MouseWheelDetails&) override;
     void mouseMagnify (const juce::MouseEvent& e, float scale) override { view.mouseMagnify (toKf (e), scale); }
-    bool keyPressed (const juce::KeyPress& k) override { return view.keyPressed (toKf (k)); }
-    // JUCE's window tells of the key: so it says which are held.
-    bool keyStateChanged (bool isKeyDown) override { kf::ui::keysToldBy (true); return view.keyStateChanged (isKeyDown); }
+    bool keyPressed (const juce::KeyPress& k) override { kf::ui::modifiersToldBy (true); return view.keyPressed (toKf (k)); }
+    // JUCE's window tells of the key: so it says which are held, and which modifiers.
+    bool keyStateChanged (bool isKeyDown) override { kf::ui::keysToldBy (true); kf::ui::modifiersToldBy (true); return view.keyStateChanged (isKeyDown); }
     void focusGained (FocusChangeType how) override
     {
         view.setFocusCause (how == focusChangedByTabKey ? kf::ui::View::Focus::tab
