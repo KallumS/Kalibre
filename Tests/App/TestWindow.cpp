@@ -1261,6 +1261,61 @@ TEST ("window (0197, layer 7): in Kalibre's own main window a plug-in dragged wi
     LookAndFeel::setDefaultLookAndFeel (nullptr);
 }
 
+#include "DrumMachine.h"
+#include "Arrange.h"
+
+TEST ("stage 6 (0199, layer 7, piece 6, step 10): in Kalibre's own main window the Drum Machine's Drag to Timeline, dragged onto the arrangement, carries its pattern there as a clip (Kalibre's own drag, not JUCE's)")
+{
+    theme::LookAndFeel look;
+    LookAndFeel::setDefaultLookAndFeel (&look);
+    {
+        PluginManager plugins;
+        Engine engine (plugins);
+        Controller c (engine);
+        c.project = Project();
+        const Id t = edit::addTrack (c.project, TrackKind::Track, "Drums");
+        edit::addDevice (c.project, t, drumsRef(), DeviceRole::Instrument);
+        c.focusTrack = t;
+        c.zoneTab = ZoneTab::Devices;
+        c.refresh();
+        MainWindow window (c, false);
+        auto* own = window.ownWindow();
+        if (own == nullptr) { CHECK (false); window.setVisible (false); return; }
+        MainView& view = window.view();
+        view.showLowerZone();
+        MessageManager::getInstance()->runDispatchLoopUntil (300);
+        std::function<kf::ui::View* (kf::ui::View&, const std::function<bool (kf::ui::View&)>&)> find =
+            [&] (kf::ui::View& v, const std::function<bool (kf::ui::View&)>& is) -> kf::ui::View*
+        {
+            if (is (v)) return &v;
+            for (auto* k : v.children()) if (auto* f = find (*k, is)) return f;
+            return nullptr;
+        };
+        auto* button = find (view, [] (kf::ui::View& v)
+        {
+            auto* b = dynamic_cast<kf::ui::Button*> (&v);
+            return b != nullptr && b->getButtonText() == kf::String ("Drag to Timeline") && v.isShowing();
+        });
+        auto* arrange = find (view, [] (kf::ui::View& v) { return dynamic_cast<Arrange*> (&v) != nullptr; });
+        CHECK (button != nullptr);
+        CHECK (arrange != nullptr);
+        if (button == nullptr || arrange == nullptr) { window.setVisible (false); return; }
+        const auto from = own->areaOf (*button), to = own->areaOf (*arrange);
+        const kf::draw::Point a { from.x + from.w / 2, from.y + from.h / 2 }, b { to.x + to.w / 2, to.y + to.h - 10 };
+        const kf::ui::Modifiers held (kf::ui::Modifiers::leftButton);
+        own->mouseDown (a, held, 10.0);
+        for (int i = 1; i <= 10; ++i)
+            own->mouseDrag ({ a.x + (b.x - a.x) * (float) i / 10, a.y + (b.y - a.y) * (float) i / 10 }, held, 10.0 + 0.05 * i);
+        CHECK (own->isDragging());
+        CHECK (own->dragTarget() == arrange);
+        own->mouseUp (b, {}, 11.0);
+        MessageManager::getInstance()->runDispatchLoopUntil (100);
+        CHECK_EQ (c.project.track (t)->clips().size(), (size_t) 1);
+        window.setVisible (false);
+    }
+    LookAndFeel::setDefaultLookAndFeel (nullptr);
+}
+
 TEST ("window (UAT 16 December): in Kalibre's own main window the browser's Audio tab shows the device chooser under the tabs, where the browser puts it, not over them (the musician's report: its rows drawn over the browser's buttons)")
 {
     theme::LookAndFeel look;

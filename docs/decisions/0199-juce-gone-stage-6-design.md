@@ -1430,6 +1430,21 @@ switch, as the window's and the audio files' do.
   volume: JUCE's DirectShow `getVolume` doesn't look at `get_Volume`'s
   answer, so a silent film gives whatever was in memory; Kalibre's gives
   the volume set (a difference kept).
+- Step 10 (19 December): drag and drop and the screen reader off JUCE. The
+  one call left to JUCE's drag in the app, the Drum Machine's Drag to
+  Timeline, found JUCE's `DragAndDropContainer` through a JUCE component,
+  and since step 4 its panel is in Kalibre's own windows, where there's
+  none: the drag never began (a test dragging the button onto the
+  arrangement in Kalibre's own main window failed first). It's
+  `Peer::startDrag` now, the button's picture at 60%, held where it was
+  pressed, as JUCE's `startDragging` without a picture; JUCE's also faded
+  the picture from 150 px from the pointer to nothing at 400 px, which
+  this button (under 150 px) never reaches, so it's left out. Every other
+  drag and every drop target was Kalibre's own (`kf::ui::DropTarget`,
+  `FileDropTarget`, `Window::startDrag`), and the screen reader is each
+  system's own in Kalibre's windows (0197); what's left of JUCE's for both
+  is in the bridge that carries Kalibre's views in JUCE's (`JuceView`,
+  `DropCarrier`), which goes in step 11.
 - Build 897's rerun (16 December): the Mac's buffer sizes were the same
   both ways this time (the extra lines said Kalibre reads 16 to 4096 where
   the device says 15 to 4096, as JUCE); the no-denormals test was already

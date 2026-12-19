@@ -68,6 +68,10 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
   again, waiting longer, when CI's busy Mac caught one before its look at
   the parameters; Windows' film's volume not compared with JUCE's, which
   reads a silent film's volume from memory left over (185262).
+- The Drum Machine's Drag to Timeline works again: since its window became
+  Kalibre's own (18 December) the drag looked for JUCE's and never began;
+  now it's Kalibre's own drag, the button's picture see-through under the
+  pointer, as before.
 - KalibreRender opens the devices' panels in the rack on the Mac too (they
   waited for a window on the screen, which the renderer's never is).
 

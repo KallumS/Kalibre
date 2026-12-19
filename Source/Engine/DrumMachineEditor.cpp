@@ -345,12 +345,13 @@ public:
     {
         const auto d = e.offsetFromDown();
         if (std::lround (std::hypot (d.x, d.y)) < 6) return;   // JUCE's getDistanceFromDragStart
-        // Drag and drop is JUCE's until layer 6: from what carries the button.
-        auto* from = uikf::componentOf (*this);
-        if (from == nullptr) return;
-        if (auto* dc = DragAndDropContainer::findParentDragContainerFor (from))
-            if (! dc->isDragAndDropActive())
-                dc->startDragging ("drums:" + String::toHexString ((pointer_sized_int) static_cast<const kf::audio::Processor*> (&proc)), from);
+        // Kalibre's own drag, through the window that carries the button (0199 layer 7,
+        // piece 6, step 10; JUCE's container found none in Kalibre's own windows): the
+        // button's picture see-through, held where it was pressed, as JUCE's startDragging
+        // with no picture of its own. One at a time, as JUCE's isDragAndDropActive.
+        if (auto* carrier = peer())
+            carrier->startDrag (kf::String (("drums:" + String::toHexString ((pointer_sized_int) static_cast<const kf::audio::Processor*> (&proc))).toStdString()),
+                                { this }, e.position);
     }
     DrumMachine& proc;
 };
