@@ -28,6 +28,9 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
   this song) and the rack's Random (devices added to the track's) had
   acted as a plain click since Kalibre's own windows came in, because the
   app asked JUCE, which knew nothing of them (0199 layer 7, piece 6, step 11).
+- A plug-in running apart keeps its window over Kalibre's when you click in
+  Kalibre's main window, as before Kalibre's own windows came in (it could
+  end up behind; 0199 layer 7, piece 6, step 11).
 - What Kalibre's windows ask of the app (the clipboard, the Open and Save
   panels holding the windows back, their menus) is set up by Kalibre's own
   half, with JUCE's modal parts told apart (0199 layer 7, piece 6, step 11).

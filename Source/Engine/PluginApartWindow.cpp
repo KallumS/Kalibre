@@ -167,6 +167,8 @@ private:
             const bool front = native != nullptr && kf::ui::inFront() && own->isActive();
             if (front && ! wasFront) ++raises;
             wasFront = front;
+            // A press in any window of Kalibre's own (it came forward, over the helper's).
+            if (const auto p = kf::ui::Window::pressesSoFar(); p != pressesSeen) { pressesSeen = p; ++raises; }
             if (native != nullptr && isShowing() && system->onScreen() && onShownSpace (native) && ! stand.hasGone())
             {
                 // The part that shows (the rack's clip cuts it) and how much it's shrunk, as
@@ -260,7 +262,7 @@ private:
     wire::Window& win;
     kf::ui::BoundsConstrainer limits;
     bool taking = false, wasFront = false;
-    uint32_t raises = 0, resizesSeen = 0, keysSeen = 0, swipesSeen = 0;
+    uint32_t raises = 0, resizesSeen = 0, keysSeen = 0, swipesSeen = 0, pressesSeen = kf::ui::Window::pressesSoFar();
     Placement last;
     Clicks clicks { *this };
 };

@@ -1580,6 +1580,14 @@ switch, as the window's and the audio files' do.
   (`modalHeld`, `modalAttempted`, `modalKey`). `JuceLook` is the look
   and those two calls. The same calls in the same order: 79 tests of
   questions, menus, panels and the toolbox as before.
+- Step 11, a plug-in apart's window over Kalibre's (19 December), from a
+  test that failed first: with JUCE's windows any click in Kalibre told
+  the helper to bring the plug-in's window back over (a JUCE global mouse
+  listener); in Kalibre's own windows only Kalibre coming forward did, so
+  a click in the main window while Kalibre was already in front left the
+  plug-in's window behind it. Kalibre's windows count every press
+  (`Window::pressesSoFar`); the helper raises it on each. JUCE's listener
+  stays for the views JUCE carries (the tests) until the carriers go.
 - Build 897's rerun (16 December): the Mac's buffer sizes were the same
   both ways this time (the extra lines said Kalibre reads 16 to 4096 where
   the device says 15 to 4096, as JUCE); the no-denormals test was already

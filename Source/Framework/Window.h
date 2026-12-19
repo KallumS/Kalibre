@@ -179,6 +179,10 @@ public:
     // Told of every move, press, drag and wheel in any window of Kalibre's own,
     // held back or not (JUCE's global mouse listeners: the top bar's timer, 0091).
     static void setInputWatch (std::function<void()>);
+    // How many presses every window of Kalibre's own has had so far, held back or
+    // not (0199 layer 7, piece 6, step 11): what a JUCE global mouse listener heard
+    // as mouseDown. A plug-in apart's window goes back over Kalibre's on each.
+    static uint32_t pressesSoFar();
     // The same, with where on the screen and what's held: a drawn menu follows the
     // pointer wherever it is, as JUCE's PopupMenu listened to every window (0199
     // layer 5). A press held back is told after the window on top is.

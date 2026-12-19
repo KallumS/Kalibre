@@ -672,6 +672,35 @@ TEST ("plug-ins apart: its own window is shown where Kalibre shows it, follows i
     CHECK (waitFor ([&] { return w.open.load() == 0; }));
 }
 
+TEST ("plug-ins apart: a press in a window of Kalibre's own brings the plug-in's window back over it, as a click anywhere in Kalibre did with JUCE's windows (0199 layer 7, piece 6, step 11)")
+{
+    PluginManager pm;
+    auto apart = make (pm, true);
+    auto* stand = kfOf<PluginApart> (apart.get());
+    if (stand == nullptr) { CHECK (false); return; }
+    auto& w = stand->windowShared();
+    editors::Owned own (editors::open (dynamic_cast<OwnProcessor&> (*apart).device()));
+    auto* standIn = dynamic_cast<PluginApartEditor*> (own.get());
+    CHECK (standIn != nullptr);
+    if (standIn == nullptr) return;
+    CHECK (waitFor ([&] { return w.open.load() == 1; }));
+    OwnScreen window ({ 140, 160, (float) standIn->getWidth() + 80, (float) standIn->getHeight() + 100 });
+    window.root.add (*standIn);
+    standIn->setBounds (kf::draw::Rect { 30, 40, (float) standIn->getWidth(), (float) standIn->getHeight() });
+    CHECK (waitFor ([&] { return shownAt (w, window.screenAreaOf (*standIn)); }));
+    // Pressed twice beside the plug-in, a moment apart: each time it's raised again.
+    for (int press = 0; press < 2; ++press)
+    {
+        const auto before = w.raise.load();
+        window.window.window().mouseDown ({ 10, 10 }, kf::ui::Modifiers (kf::ui::Modifiers::leftButton), 1.0 + press);
+        window.window.window().mouseUp ({ 10, 10 }, kf::ui::Modifiers (kf::ui::Modifiers::leftButton), 1.05 + press);
+        CHECK (waitFor ([&] { return w.raise.load() != before; }));
+    }
+    window.root.remove (*standIn);
+    own.reset();
+    CHECK (waitFor ([&] { return w.open.load() == 0; }));
+}
+
 //==============================================================================
 // Speed (layer 5): a call to a helper is mostly waiting (waking it, and its answer
 // coming back), so a thread waiting for one starts what else is ready, other

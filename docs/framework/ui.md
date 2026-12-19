@@ -458,7 +458,10 @@ Layer 2 gives the views their own kind (`kf::ui`):
   it to the front and it staying when it gives up the keys; with
   `KALIBRE_JUCE_WINDOWS=on`, or JUCE's main window, it's JUCE's window as
   before; `Window::setInputWatch` is told of
-  every move, press, drag and wheel (the top bar's timer, 0091). A view
+  every move, press, drag and wheel (the top bar's timer, 0091), and
+  `Window::pressesSoFar()` counts every press in any of them (a plug-in
+  apart's window goes back over Kalibre's on each, as JUCE's global mouse
+  listener heard them; 0199 layer 7, piece 6, step 11). A view
   can start a drag carrying a picture drawn for it (`Peer::startDragOf`,
   the arrangement's clip on its chip, 0098), JUCE's `DragAndDropContainer`
   carrying it while JUCE's window does.
@@ -915,6 +918,9 @@ typed 0.078 ms, JUCE's 0.102 ms. With the question window Kalibre's own
 
 ## History
 
+- 19 December 2026 (0199 layer 7, piece 6, step 11):
+  `Window::pressesSoFar`, a plug-in apart's window raised on every press
+  in Kalibre's own windows, from a test that failed first.
 - 19 December 2026 (0199 layer 7, piece 6, step 11): the system's
   clipboard Kalibre's own (`systemClipboard`); the keys held asked of
   JUCE only when a view JUCE carries told of them last.

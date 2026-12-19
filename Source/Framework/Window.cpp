@@ -8,6 +8,8 @@
 */
 
 #include "Window.h"
+
+#include <atomic>
 #include "Screens.h"
 #include "Maths.h"
 #include "Messages.h"
@@ -308,6 +310,8 @@ void Window::attempted()
     if (top() != nullptr) if (auto told = top()->modal.attempted) told();
 }
 void Window::setInputWatch (std::function<void()> w) { inputWatch() = std::move (w); }
+namespace { std::atomic<uint32_t> pressesInAll { 0 }; }
+uint32_t Window::pressesSoFar() { return pressesInAll.load (std::memory_order_relaxed); }
 void Window::setPointerWatch (std::function<void (const Pointer&)> w) { pointerWatch() = std::move (w); }
 
 void Window::tellPointer (Pointer::Kind kind, draw::Point p, Modifiers mods, const Wheel* w)
@@ -787,6 +791,7 @@ void Window::fakeMoveSoon()
 void Window::mouseDown (draw::Point p, Modifiers mods, double time)
 {
     noteModifiers (mods);
+    pressesInAll.fetch_add (1, std::memory_order_relaxed);
     watched();
     if (blocked())
     {
