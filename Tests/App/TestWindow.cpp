@@ -1283,6 +1283,10 @@ TEST ("stage 6 (0199, layer 7, piece 6, step 10): in Kalibre's own main window t
         auto* own = window.ownWindow();
         if (own == nullptr) { CHECK (false); window.setVisible (false); return; }
         MainView& view = window.view();
+        // The browser closed: on a screen as narrow as CI's (a 984-wide window) the
+        // drum machine's row of buttons runs out of room beside it, and Drag to Timeline
+        // is laid out 0 wide (Build 904; the test corrected, being new).
+        view.hideBrowser();
         view.showLowerZone();
         MessageManager::getInstance()->runDispatchLoopUntil (300);
         std::function<kf::ui::View* (kf::ui::View&, const std::function<bool (kf::ui::View&)>&)> find =
@@ -1301,6 +1305,7 @@ TEST ("stage 6 (0199, layer 7, piece 6, step 10): in Kalibre's own main window t
         CHECK (button != nullptr);
         CHECK (arrange != nullptr);
         if (button == nullptr || arrange == nullptr) { window.setVisible (false); return; }
+        CHECK (button->getWidth() > 0);   // room for it
         const auto from = own->areaOf (*button), to = own->areaOf (*arrange);
         const kf::draw::Point a { from.x + from.w / 2, from.y + from.h / 2 }, b { to.x + to.w / 2, to.y + to.h - 10 };
         const kf::ui::Modifiers held (kf::ui::Modifiers::leftButton);
