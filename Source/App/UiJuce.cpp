@@ -1283,6 +1283,21 @@ std::unique_ptr<juce::AlertWindow> toJuce (const kf::ui::Question& q)
 namespace kal::ui { std::function<void()> pluginsAsideInJuce (kf::ui::View* hostOwn); }
 namespace kal::uikf
 {
+void guardMacMenuBar()
+{
+   #if KF_MAC
+    // JUCE makes its own menu bar the first time it's asked for one, and puts it up:
+    // as it finishes starting, after Kalibre's has gone up, which it took the place
+    // of (Build 890). Made first, so it's never new after.
+    carriers().beforeMacMenuBar = []
+    {
+        if (JUCEApplicationBase::isStandaloneApp() && JUCEApplicationBase::getInstance() != nullptr
+            && MenuBarModel::getMacMainMenu() == nullptr)
+            MenuBarModel::setMacMainMenu (nullptr);
+    };
+   #endif
+}
+
 void carryByJuce()
 {
     static bool told = false;
@@ -1344,6 +1359,7 @@ void carryByJuce()
     struct Presses : MouseListener { void mouseDown (const MouseEvent&) override { kf::ui::Window::notePressElsewhere(); } };
     static Presses presses;
     Desktop::getInstance().addGlobalMouseListener (&presses);
+    guardMacMenuBar();
     c.pictureOf = [] (kf::ui::View& v) -> kf::draw::Image
     {
         if (auto* comp = componentOf (v)) return pictures::grab (*comp);

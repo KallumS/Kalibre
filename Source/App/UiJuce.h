@@ -249,6 +249,10 @@ kf::ui::QuestionView* askedIn (juce::Component& host);
 // Kalibre's own half told what JUCE carries (Uikf.h's carriers()): done once, by
 // the first JUCE carrier made and by theme::JuceLook.
 void carryByJuce();
+// Only JUCE's start kept from taking the Mac's menu bar (Build 890), for a
+// program that starts JUCE: the test program, from its start (carryByJuce does
+// it too, with the rest).
+void guardMacMenuBar();
 } // namespace kal::uikf
 
 namespace kal::ui

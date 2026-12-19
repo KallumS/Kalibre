@@ -986,6 +986,9 @@ AudioBuffer<float> readAll (const File& f)
     return b;
 }
 
+// A kept reference, on Kalibre's own files since piece 8 (an API move).
+AudioBuffer<float> readAll (const kf::File& f) { return readAll (File (juce::String::fromUTF8 (f.getFullPathName().toRawUTF8()))); }
+
 PluginRef kalibre (const char* id) { PluginRef r; r.format = "Kalibre"; r.identifier = id; r.name = id; return r; }
 
 // A song with everything the graph has to line up: plug-ins of different
@@ -1100,11 +1103,11 @@ TEST ("own graph (0193, layer 2): a busy song rendered with Kalibre's own graph 
 namespace
 {
 using Lines = std::vector<std::string>;
-juce::String joined (const Lines& l, const char* between)
+kf::String joined (const Lines& l, const char* between)
 {
     std::string s;
     for (size_t i = 0; i < l.size(); ++i) s += (i > 0 ? between : "") + l[i];
-    return juce::String::fromUTF8 (s.c_str());
+    return kf::String::fromUTF8 (s.c_str());
 }
 
 // A processor that writes down what it's asked: prepared (with what), released.
@@ -1315,10 +1318,11 @@ TEST ("own graph (0193, layer 2): Kalibre keeps the parts and connections by JUC
     g.clear();
     log.push_back ("cleared: parts " + num ((int) g.getNodes().size()) + ", connections " + num ((int) g.getConnections().size()));
     // What JUCE's graph said, kept before it went (0199 layer 7, piece 5c, part 4).
-    const auto juce = juce::StringArray::fromLines (kal::testing::references::kept ("graph/parts-and-connections.txt"));
-    for (int i = 0; i < jmax (juce.size() - 1, (int) log.size()); ++i)
-        if (i >= (int) log.size() || juce[i].toStdString() != log[(size_t) i])
-            std::printf ("  differs: JUCE's \"%s\", Kalibre's own \"%s\"\n", juce[i].toRawUTF8(), i < (int) log.size() ? log[(size_t) i].c_str() : "");
+    const auto juce = kf::fromLines (kal::testing::references::kept ("graph/parts-and-connections.txt"));
+    for (int i = 0; i < std::max ((int) juce.size() - 1, (int) log.size()); ++i)
+        if (i >= (int) log.size() || i >= (int) juce.size() || juce[(size_t) i].toStdString() != log[(size_t) i])
+            std::printf ("  differs: JUCE's \"%s\", Kalibre's own \"%s\"\n", i < (int) juce.size() ? juce[(size_t) i].toRawUTF8() : "",
+                         i < (int) log.size() ? log[(size_t) i].c_str() : "");
     CHECK (kal::testing::references::kept ("graph/parts-and-connections.txt") == joined (log, "\n") + "\n");
 }
 

@@ -35,6 +35,11 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
   Explorer, and one Kalibre at a time (its lock now in Kalibre's own
   folder). The plug-in scanner's and a plug-in apart's helpers run on it
   too. Nothing should look different; it's in "To try on the Mac".
+- The tests begin to leave JUCE (0199 layer 7, piece 8, planned in five
+  steps there): they wait, post, time and sleep on Kalibre's own; JUCE's
+  answers the tests compare with are kept as files on Kalibre's own
+  (`Tests/App/References.h`); the tests that still use JUCE include it
+  themselves (`Tests/App/JuceForTests.h`).
 - Samples at another rate are brought to the project's by Kalibre's own
   resampler (`kf::dsp::LagrangeInterpolator`, 0199 layer 7, piece 6, step
   11): the Drum Machine's and the Clip Launcher's samples, Warp, a sound

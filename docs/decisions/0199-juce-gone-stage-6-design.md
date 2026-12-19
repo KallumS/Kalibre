@@ -1698,7 +1698,18 @@ switch, as the window's and the audio files' do.
   themselves (`Tests/App/JuceForTests.h`, an API move), and JUCE's `DBG`
   is a debug build's `fprintf`. The full allowed app tests, run each
   alone before piece 7 was built: 760 of 766, the others the known ones
-  on this Mac.
+  on this Mac. After it, the 169 it touched: 168, and the Build 890 test
+  (JUCE's start taking the Mac's menu bar) failed: the guard had gone
+  with JUCE's application, but the test program still starts JUCE. The
+  guard is JUCE's half's now (`uikf::carriers().beforeMacMenuBar`, set
+  by `uikf::guardMacMenuBar`, which the test program calls as it starts:
+  the test run alone made no JUCE view to set it). Found in trying the
+  whole of JUCE's carriers there instead (`carryByJuce` from the start):
+  Kalibre's own combo box's menu then stays open at the end of its test
+  ("ui (0197, layer 4): Kalibre's own combo box is clicked…"), where
+  JUCE's shuts; set only once a test carries a view by JUCE, it passes.
+  The app sets none of the carriers; piece 8's step c, taking JUCE's
+  windows out of the tests, ends the question with the carriers.
 - Piece 8 planned (19 December), measured (`tools/juce_uses.py
   --everything`: 7,553 uses left in 200 files, 6,496 of them in 90 test
   files, 94 in the two tools, 765 in the app's JUCE half). The most used:
@@ -1716,7 +1727,12 @@ switch, as the window's and the audio files' do.
      `Tests/App/References/<part>/`, as the graph's were in piece 5c, made
      by the test itself while JUCE is there, and checked to fail when
      Kalibre's side is broken), then the test checks Kalibre's against
-     them; a property (a timer's rate) is checked on Kalibre's alone. Each
+     them; a property (a timer's rate) is checked on Kalibre's alone. A
+     test of thousands of cases made by chance (the XML, JSON and tree
+     tests' 4,000 trees each) keeps a fingerprint of each of JUCE's
+     answers, a line a case, from the same seed, not the answers whole;
+     a difference names the case, which the commit before JUCE went can
+     show in full. Each
      framework page says what was proved against JUCE and where its
      answers are kept.
   c. **The tests' windows**: tests that put Kalibre's views in JUCE's
@@ -1729,7 +1745,12 @@ switch, as the window's and the audio files' do.
      (`kf::app::useSystemLoop`); the JUCE half deleted (`UiJuce`,
      `JuceLook`, `DrawJuce`, `MainComponent`, `EditorsJuce.h`,
      `OwnTypesJuce.h`, `PluginPicturesJuce`, `MessageLoop`); KalibreRender
-     and KalibreBench draw the main view in Kalibre's own window.
+     and KalibreBench draw the main view in Kalibre's own window
+     (`tools/OwnPictures.h`: a view drawn off the screen by a window of
+     Kalibre's own, written as a PNG; not yet built). Found in trying it:
+     a question (File > Export's) is a small window of its own with
+     Kalibre's windows, not drawn over the main view as JUCE's was, so the
+     user guide's pictures of questions change: each render looked at.
 - Build 897's rerun (16 December): the Mac's buffer sizes were the same
   both ways this time (the extra lines said Kalibre reads 16 to 4096 where
   the device says 15 to 4096, as JUCE); the no-denormals test was already

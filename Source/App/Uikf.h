@@ -285,6 +285,10 @@ struct Carriers
     // What's on the screen where a view JUCE carries is (PluginPicturesJuce.cpp); unset or
     // empty: JUCE doesn't carry it.
     std::function<kf::draw::Image (kf::ui::View&)> pictureOf;
+    // Before Kalibre's Mac menu bar goes up: JUCE's own made first where JUCE
+    // started (the tests and tools), so its start can't take Kalibre's place
+    // after (Build 890). The app starts no JUCE: unset there.
+    std::function<void()> beforeMacMenuBar;
 };
 Carriers& carriers();
 

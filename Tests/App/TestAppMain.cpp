@@ -65,6 +65,11 @@ int main (int argc, char** argv)
    #endif
     juce::ScopedJuceInitialiser_GUI gui;
     kal::useJuceMessageLoop();   // kf's messages and timers (0194, layer 4)
+    // JUCE is up in this program: its start kept from taking the Mac's menu bar
+    // (Build 890), as the app did while it started JUCE (0199 layer 7, piece 7). Only
+    // that: the rest of what JUCE carries is told when a test first carries a view
+    // by JUCE (set from the start, Kalibre's own combo box's menu stays open).
+    kal::uikf::guardMacMenuBar();
     // The Mac's own menus are held open, not put on the screen: an NSMenu holds the
     // program until a person answers it, and no one answers here (0199 layer 2).
     kal::uikf::holdMenusForTests (true);
