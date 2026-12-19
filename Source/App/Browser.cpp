@@ -29,13 +29,8 @@ struct Browser::PluginList : public theme::ListBoxModel
     theme::ListBox* box = nullptr;
     static constexpr int pictureRows = 4;   // a picture's height, in rows
     // Each plug-in's picture as a kf::draw picture, made once (kept with the image it's of).
-    std::map<const void*, std::pair<juce::Image, kf::draw::PictureRef>> pictureCache;
-    const kf::draw::PictureRef& pictureFor (const juce::Image& img)
-    {
-        auto& kept = pictureCache[img.getPixelData().get()];
-        if (kept.second == nullptr) kept = { img, pictureOf (img) };
-        return kept.second;
-    }
+    // (Kalibre's own pictures since 0199 layer 7, piece 6: the picture is its pixels; nothing to make.)
+    static kf::draw::PictureRef pictureFor (const kf::draw::Image& img) { return img.shared(); }
 
     static std::string keyOf (const kf::plugins::Description& d) { return d.createIdentifierString().toStdString(); }
     bool isFavourite (const kf::plugins::Description& d) const { return s.favourites.count (keyOf (d)) > 0; }
@@ -142,7 +137,7 @@ struct Browser::PluginList : public theme::ListBoxModel
             if (img.isNull()) return;
             const kf::draw::Rect room (8.0f, 2.0f, (float) (w - 16), (float) (pictureRows * h - 8));
             const auto shown = RectanglePlacement (RectanglePlacement::xLeft | RectanglePlacement::yTop | RectanglePlacement::onlyReduceInSize)
-                                   .appliedTo (img.getBounds().toFloat(), uikf::toJuceFloat (room));   // JUCE's picture of the plug-in
+                                   .appliedTo (juce::Rectangle<float> (0.0f, 0.0f, (float) img.getWidth(), (float) img.getHeight()), uikf::toJuceFloat (room));
             // Moved up by the rows above, as kf's picture (made once a picture, kept).
             const auto moved = shown.translated (0.0f, (float) (-line.slice * h));
             g.drawPicture (pictureFor (img), moved);

@@ -16,7 +16,7 @@
 #include "Editors.h"
 #include "Engine.h"
 #include "PluginApartWire.h"
-#include "PluginPictures.h"
+#include "PicturesJuce.h"   // the plug-in pictures, with JUCE images (an API move)
 #include "PluginApart.h"
 #include "PluginApartWorkgroup.h"
 #include "PluginManager.h"
@@ -570,7 +570,7 @@ bool hidden (wire::Window& w) { return w.shown.load() == w.placed.load() && w.sh
 // KALIBRE_APART_PICTURES=<folder> it's kept there to be looked at.
 bool pictured (PluginApartEditor& e, const String& name)
 {
-    const auto img = e.picture();
+    const auto img = juceImageOf (e.picture());   // (Kalibre's own picture since 0199 layer 7, piece 6: an API move)
     if (auto folder = SystemStats::getEnvironmentVariable ("KALIBRE_APART_PICTURES", {}); folder.isNotEmpty() && img.isValid())
     {
         auto f = File (folder).getChildFile (name + ".png");

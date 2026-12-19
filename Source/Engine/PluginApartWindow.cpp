@@ -101,11 +101,11 @@ public:
 
     // Nothing painted: the plug-in's window is over this, nothing of Kalibre's shows through.
 
-    Image picture() override
+    kf::draw::Image picture() override
     {
         std::string nothing, png;
         if (! stand.control ((uint32_t) wire::Op::WindowPicture, nothing, png, 10'000'000)) return {};
-        return ImageFileFormat::loadFrom (png.data(), png.size());
+        return kf::draw::Image::readPng (png.data(), png.size());
     }
 
     bool dropFile (const File& file, Point<float> where, String& said) override
@@ -422,9 +422,8 @@ public:
     // What's on the screen in its window: the plug-in's view as shown, cut and shrunk.
     void picture (kf::OutputStream& o) override
     {
-        const auto img = pictures::grab (overlay);
-        juce::MemoryOutputStream png;   // JUCE's PNG writer wants JUCE's stream
-        if (img.isValid() && PNGImageFormat().writeImageToStream (img, png)) o.write (png.getData(), png.getDataSize());
+        const auto png = pictures::grab (overlay).png();   // empty when there's no picture
+        if (! png.empty()) o.write (png.data(), png.size());
     }
 
 private:

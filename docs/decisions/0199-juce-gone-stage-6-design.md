@@ -1339,6 +1339,14 @@ switch, as the window's and the audio files' do.
   files, Kalibre's files from the same pixels, 41 kinds of PNG made byte by
   byte, broken ones); on the Mac JUCE reads through Core Image, within one
   shade there. Next: the app's pictures moved onto it.
+- Step 7, the plug-in pictures (19 December): taken, kept, read for the
+  browser and sent by a plug-in apart's helper as `kf::draw::Image`, made
+  smaller by its own `rescaled` (an average of what each pixel covers; on
+  the Mac within 4 shades of JUCE's on average, exact against sums worked
+  by hand: the look needn't match JUCE's) and cut by `clipped`; a view
+  Kalibre draws, where the screen can't be read, drawn off the screen by
+  the system's own canvas. Left of step 7: the Lua tools' pictures, the
+  render tool's, the settings windows', JSFX's (with step 9).
 - Build 897's rerun (16 December): the Mac's buffer sizes were the same
   both ways this time (the extra lines said Kalibre reads 16 to 4096 where
   the device says 15 to 4096, as JUCE); the no-denormals test was already

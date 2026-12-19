@@ -225,7 +225,8 @@ TEST ("own LADSPA (0199, layer 4): its parameters, their words and defaults, pro
    #if KF_LINUX && JUCE_PLUGINHOST_LADSPA
     for (int i = 0; i < 3; ++i)
     {
-        auto a = byJuce (i), b = byKalibre (i);
+        auto a = byJuce (i);
+        auto b = byKalibre (i);
         CHECK (a != nullptr && b != nullptr);
         if (a == nullptr || b == nullptr) continue;
         CHECK_EQ (parametersOf (*a), parametersOf (*b));
@@ -308,7 +309,8 @@ TEST ("own LADSPA (0199, layer 4): each plug-in plays as through JUCE's hosting,
     for (int i = 0; i < 3; ++i)
         for (const bool moved : { false, true })
         {
-            auto x = byJuce (i), y = byKalibre (i);
+            auto x = byJuce (i);
+            auto y = byKalibre (i);
             CHECK (x != nullptr && y != nullptr);
             if (x == nullptr || y == nullptr) continue;
             auto set = [moved] (juce::AudioPluginInstance& p)

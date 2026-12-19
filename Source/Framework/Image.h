@@ -57,6 +57,14 @@ public:
 
     bool operator== (const Image& other) const noexcept { return picture == other.picture; }
 
+    // A new picture, width by height: smaller, each pixel the average of the pixels it
+    // covers (by how much of each it covers); bigger, blended between the nearest four.
+    // In place of JUCE's Image::rescaled at high quality: within a shade or two of it,
+    // not to the pixel (decision 0199, layer 7, piece 6). The same if already that size.
+    Image rescaled (int width, int height) const;
+    // The part in `area` (cut to the picture), as a new picture; invalid if none is in it.
+    Image clipped (int x, int y, int width, int height) const;
+
     // PNG: from a file or its bytes (an invalid Image if it isn't one Kalibre can read),
     // and to one (false if it couldn't be written).
     static Image readPng (const File&);

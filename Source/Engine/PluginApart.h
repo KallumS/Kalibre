@@ -36,6 +36,7 @@
 #pragma once
 
 #include "Apart.h"
+#include "Image.h"
 #include "DevicePanel.h"
 #include "DeviceInstance.h"
 #include "Messages.h"
@@ -69,7 +70,7 @@ public:
     using DevicePanel::DevicePanel;
     // A picture of the plug-in's window as its helper shows it (Kalibre can't read another
     // program's window from the screen): for the browser's pictures (0138). Null if it can't.
-    virtual juce::Image picture() = 0;
+    virtual kf::draw::Image picture() = 0;
     // A file handed to the plug-in's own view, in its helper, as if dropped on it (Kontakt's
     // .nki, 0190): where it's shown, not Kalibre's window. `said` is what it did.
     virtual bool dropFile (const juce::File&, juce::Point<float> where, juce::String& said) = 0;

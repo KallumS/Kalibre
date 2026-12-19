@@ -183,9 +183,9 @@ int main (int argc, char** argv)
                 for (auto& d : plugins.known().getTypes()) if (d.name == name) return d;
                 return kf::plugins::Description();
             };
-            pictures::keep (mock (Colour (0xff2b3240), Colour (0xffe0a040), true), describe ("Kontakt 8"));
-            pictures::keep (mock (Colour (0xff5a3b2a), Colour (0xfff0d8b0), true), describe ("Pianoteq 9"));
-            pictures::keep (mock (Colour (0xff1f3d4a), Colour (0xff70e0d0), false), describe ("ValhallaFutureVerb"));
+            pictures::keep (kfImageOf (mock (Colour (0xff2b3240), Colour (0xffe0a040), true)), describe ("Kontakt 8"));
+            pictures::keep (kfImageOf (mock (Colour (0xff5a3b2a), Colour (0xfff0d8b0), true)), describe ("Pianoteq 9"));
+            pictures::keep (kfImageOf (mock (Colour (0xff1f3d4a), Colour (0xff70e0d0), false)), describe ("ValhallaFutureVerb"));
         }
         Engine engine (plugins);
         Controller c (engine);

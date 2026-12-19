@@ -1,6 +1,8 @@
 // kf::draw::Image and its PNG files, read and written as libpng does for JUCE
 // (Image.h, docs/framework/image.md; 0199 layer 7, piece 6, step 7).
 #include "Image.h"
+#include <cstddef>
+#include <cmath>
 
 #include "KfZlibSettings.h"
 #include "zlib/zlib.h"
@@ -67,6 +69,95 @@ Picture& Image::edit()
         picture->id = ++changed;
     }
     return *picture;
+}
+
+Image Image::clipped (int x, int y, int w, int h) const
+{
+    if (! isValid()) return {};
+    const int x0 = std::max (0, x), y0 = std::max (0, y);
+    const int x1 = std::min (getWidth(), x + std::max (0, w)), y1 = std::min (getHeight(), y + std::max (0, h));
+    if (x1 <= x0 || y1 <= y0) return {};
+    Image out (x1 - x0, y1 - y0, alpha);
+    auto& to = out.edit();
+    for (int row = y0; row < y1; ++row)
+        std::copy (picture->pixels.begin() + (std::ptrdiff_t) row * picture->width + x0,
+                   picture->pixels.begin() + (std::ptrdiff_t) row * picture->width + x1,
+                   to.pixels.begin() + (std::ptrdiff_t) (row - y0) * to.width);
+    return out;
+}
+
+Image Image::rescaled (int w, int h) const
+{
+    if (! isValid() || w <= 0 || h <= 0) return {};
+    if (w == getWidth() && h == getHeight()) return *this;
+    const int sw = getWidth(), sh = getHeight();
+    const auto& src = picture->pixels;
+    // Each output pixel's span of source pixels along one side, with how much of each it covers.
+    struct Span { int first = 0; std::vector<double> weights; };
+    auto spans = [] (int from, int to)
+    {
+        std::vector<Span> out ((size_t) to);
+        const double step = (double) from / (double) to;
+        for (int i = 0; i < to; ++i)
+        {
+            auto& s = out[(size_t) i];
+            if (step >= 1.0)
+            {
+                // Smaller: the source pixels it covers, each by the part it covers.
+                const double a = i * step, b = a + step;
+                s.first = (int) std::floor (a);
+                for (int k = s.first; k < from && k < b; ++k)
+                    s.weights.push_back (std::min (b, (double) k + 1) - std::max (a, (double) k));
+            }
+            else
+            {
+                // Bigger: between the two nearest source pixels' centres.
+                const double c = (i + 0.5) * step - 0.5;
+                const int k = (int) std::floor (c);
+                const double t = c - k;
+                s.first = std::clamp (k, 0, from - 1);
+                if (k < 0) s.weights = { 1.0 };
+                else if (k + 1 >= from) s.weights = { 1.0 };
+                else s.weights = { 1.0 - t, t };
+            }
+            double sum = 0;
+            for (auto v : s.weights) sum += v;
+            for (auto& v : s.weights) v /= sum;
+        }
+        return out;
+    };
+    const auto xs = spans (sw, w), ys = spans (sh, h);
+    // Across first, then down, in premultiplied channels (no colour bleeds from clear pixels).
+    std::vector<double> across ((size_t) sh * (size_t) w * 4);
+    for (int y = 0; y < sh; ++y)
+        for (int x = 0; x < w; ++x)
+        {
+            double c[4] = {};
+            const auto& s = xs[(size_t) x];
+            for (size_t k = 0; k < s.weights.size(); ++k)
+            {
+                const uint32_t p = src[(size_t) y * (size_t) sw + (size_t) (s.first + (int) k)];
+                for (int ch = 0; ch < 4; ++ch) c[ch] += s.weights[k] * (double) ((p >> (24 - 8 * ch)) & 0xff);
+            }
+            for (int ch = 0; ch < 4; ++ch) across[((size_t) y * (size_t) w + (size_t) x) * 4 + (size_t) ch] = c[ch];
+        }
+    Image out (w, h, alpha);
+    auto& to = out.edit();
+    for (int y = 0; y < h; ++y)
+        for (int x = 0; x < w; ++x)
+        {
+            double c[4] = {};
+            const auto& s = ys[(size_t) y];
+            for (size_t k = 0; k < s.weights.size(); ++k)
+                for (int ch = 0; ch < 4; ++ch)
+                    c[ch] += s.weights[k] * across[((size_t) (s.first + (int) k) * (size_t) w + (size_t) x) * 4 + (size_t) ch];
+            uint32_t v[4];
+            for (int ch = 0; ch < 4; ++ch) v[ch] = (uint32_t) std::clamp ((int) std::lround (c[ch]), 0, 255);
+            if (! alpha) v[0] = 0xff;
+            for (int ch = 1; ch < 4; ++ch) v[ch] = std::min (v[ch], v[0]);   // premultiplied: never more than its alpha
+            to.pixels[(size_t) y * (size_t) w + (size_t) x] = (v[0] << 24) | (v[1] << 16) | (v[2] << 8) | v[3];
+        }
+    return out;
 }
 
 void Image::setPixel (int x, int y, uint32_t argb)

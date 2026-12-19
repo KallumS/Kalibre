@@ -16,6 +16,11 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
   over the rack; nothing to see. A plug-in's window and a plug-in apart's
   helper hold only Kalibre's own panels now: JUCE's editor, which only
   the tests used, is the tests' to hold.
+- The plug-ins' pictures in the browser are Kalibre's own now: taken,
+  kept and read without JUCE, made smaller by Kalibre's own scaling
+  (the same size, a shade or so softer or sharper than before at most).
+- Linux's LADSPA test built again (two pictures of different kinds in one
+  line, Build 899).
 - Two tests made to say more or wait for CI's slower Mac (Build 898): the
   plug-in scan comparison prints what differs; the controls' panels wait
   past JUCE's 100 ms refresh before they're read.

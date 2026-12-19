@@ -27,6 +27,7 @@
 #include "DeviceInstance.h"
 #include "PluginManager.h"
 #include "Files.h"
+#include "Image.h"   // kf::draw::Image: the pictures are Kalibre's own (0199 layer 7, piece 6, step 7)
 
 #include <juce_gui_basics/juce_gui_basics.h>
 
@@ -50,12 +51,12 @@ kf::File fileFor (const kf::plugins::Description&);
 
 bool has (const kf::plugins::Description&);
 // The picture, read once and kept; a null Image when there's none.
-juce::Image of (const kf::plugins::Description&);
+kf::draw::Image of (const kf::plugins::Description&);
 // The size a picture is kept at: what the browser shows it at, at twice the
 // screen's resolution (a picture is four rows tall there), no bigger (0143).
 inline constexpr int widest = 600, tallest = 280;
 // Writes it (made smaller to fit widest by tallest, its shape kept), and the browser shows it at once.
-bool keep (const juce::Image&, const kf::plugins::Description&);
+bool keep (const kf::draw::Image&, const kf::plugins::Description&);
 // Told when a picture is kept or forgotten.
 kf::ChangeBroadcaster& changes();
 // Lets go of every picture held in memory (0144): the browser does when the
@@ -66,18 +67,18 @@ size_t held();   // how many are in memory (tests)
 
 // What's on the screen where `c` is: a plug-in's window and every native view
 // in it. Falls back to Kalibre drawing `c` itself when the screen can't be read.
-juce::Image grab (juce::Component& c);
+kf::draw::Image grab (juce::Component& c);
 // The system's own reading of the screen: a null Image when it can't.
-juce::Image grabNative (juce::Component& c);
+kf::draw::Image grabNative (juce::Component& c);
 // What's on the screen where a view of Kalibre's own is (a device's panel in a
 // window of Kalibre's own), the same way; drawn by Kalibre when it can't be read.
-juce::Image grab (kf::ui::View&);
+kf::draw::Image grab (kf::ui::View&);
 // The system's reading of an area (in points) of a window's native view, the window that wide in points.
-juce::Image grabNativeIn (void* window, juce::Rectangle<int> area, int windowWidth);
+kf::draw::Image grabNativeIn (void* window, kf::draw::IntRect area, int windowWidth);
 // The same of a view the system draws (kf::ui::NativeChild's handle): all of it.
-juce::Image grabNativeView (void* handle);
+kf::draw::Image grabNativeView (void* handle);
 // One colour all over: the screen gave nothing worth keeping.
-bool looksBlank (const juce::Image&);
+bool looksBlank (const kf::draw::Image&);
 
 // A plug-in's window in a window of its own, for its picture.
 class PictureWindow;

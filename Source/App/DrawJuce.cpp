@@ -186,6 +186,24 @@ Image imageOf (const kf::draw::Picture& p)
     return image;
 }
 
+kf::draw::Image kfImageOf (const Image& image)
+{
+    if (! image.isValid()) return {};
+    const auto argb = image.convertedToFormat (Image::ARGB);
+    auto p = kf::draw::Picture::make (argb.getWidth(), argb.getHeight());
+    const Image::BitmapData data (argb, Image::BitmapData::readOnly);
+    for (int y = 0; y < p->height; ++y)
+        std::memcpy (p->pixels.data() + (size_t) y * (size_t) p->width, data.getLinePointer (y), (size_t) p->width * 4);
+    return kf::draw::Image (std::move (p), image.hasAlphaChannel());
+}
+
+Image juceImageOf (const kf::draw::Image& image)
+{
+    if (! image.isValid()) return {};
+    auto argb = imageOf (*image.get());
+    return image.hasAlpha() ? argb : argb.convertedToFormat (Image::RGB);
+}
+
 void JuceCanvas::drawPicture (const kf::draw::PictureRef& p, kf::draw::Rect r, float opacity)
 {
     if (p == nullptr || p->empty() || r.empty() || opacity <= 0) return;

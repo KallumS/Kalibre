@@ -11,6 +11,13 @@
 #include "Theme.h"
 #include "DrawJuce.h"
 #include "Window.h"
+#if KF_MAC
+ #include "DrawMac.h"
+#elif KF_WINDOWS
+ #include "DrawWin.h"
+#else
+ #include "DrawLinux.h"
+#endif
 
 namespace kal::pictures
 {
@@ -29,7 +36,7 @@ kf::File& folderOverride()
 // drawn let go of first (0142); all let go of when the browser's list changes (0144).
 struct Cache
 {
-    struct Entry { Image image; uint32 used = 0; };
+    struct Entry { kf::draw::Image image; uint32 used = 0; };
     std::map<kf::String, Entry> images;     // by file
     std::map<kf::String, bool> exists;      // by file
     uint32 clock = 0;
@@ -47,24 +54,19 @@ Broadcaster& broadcaster()
     return b;
 }
 
-Image smaller (const Image& img, int widest, int tallest)
+kf::draw::Image smaller (const kf::draw::Image& img, int widest, int tallest)
 {
     if (img.isNull()) return img;
     const float s = kf::smallest (1.0f, (float) widest / (float) img.getWidth(), (float) tallest / (float) img.getHeight());
     if (s >= 0.999f) return img;
-    return img.rescaled (kf::largest (1, kf::roundToInt ((float) img.getWidth() * s)), kf::largest (1, kf::roundToInt ((float) img.getHeight() * s)),
-                         Graphics::highResamplingQuality);
+    return img.rescaled (kf::largest (1, kf::roundToInt ((float) img.getWidth() * s)), kf::largest (1, kf::roundToInt ((float) img.getHeight() * s)));
 }
 // Written beside, then moved over: a picture half written is never shown.
-bool write (const Image& picture, const kf::File& f)
+bool write (const kf::draw::Image& picture, const kf::File& f)
 {
     const auto temp = f.getSiblingFile (f.getFileNameWithoutExtension() + ".writing");
     temp.deleteFile();
-    {
-        FileOutputStream out (toJuce (temp));
-        PNGImageFormat png;
-        if (! out.openedOk() || ! png.writeImageToStream (picture, out)) { temp.deleteFile(); return false; }
-    }
+    if (! picture.writePng (temp)) { temp.deleteFile(); return false; }
     if (! temp.moveFileTo (f)) { temp.deleteFile(); return false; }
     return true;
 }
@@ -99,7 +101,7 @@ bool has (const kf::plugins::Description& d)
     return it->second;
 }
 
-Image of (const kf::plugins::Description& d)
+kf::draw::Image of (const kf::plugins::Description& d)
 {
     if (! has (d)) return {};
     auto& c = cache();
@@ -114,7 +116,7 @@ Image of (const kf::plugins::Description& d)
             for (auto i = c.images.begin(); i != c.images.end(); ++i) if (i->second.used < oldest->second.used) oldest = i;
             c.images.erase (oldest);
         }
-        auto img = ImageFileFormat::loadFrom (toJuce (f));   // JUCE's picture
+        auto img = kf::draw::Image::readPng (f);
         // Taken before pictures were kept small (0143): written again at the browser's size, once.
         if (img.isValid() && (img.getWidth() > widest || img.getHeight() > tallest))
         {
@@ -127,7 +129,7 @@ Image of (const kf::plugins::Description& d)
     return it->second.image;
 }
 
-bool keep (const Image& img, const kf::plugins::Description& d)
+bool keep (const kf::draw::Image& img, const kf::plugins::Description& d)
 {
     if (img.isNull() || d.name.isEmpty()) return false;
     const auto f = fileFor (d);
@@ -145,23 +147,27 @@ kf::ChangeBroadcaster& changes() { return broadcaster(); }
 void letGo() { cache().images.clear(); }
 size_t held() { return cache().images.size(); }
 
-bool looksBlank (const Image& img)
+bool looksBlank (const kf::draw::Image& img)
 {
     if (img.isNull() || img.getWidth() < 2 || img.getHeight() < 2) return true;
-    const Image::BitmapData px (img, Image::BitmapData::readOnly);
-    const auto first = px.getPixelColour (0, 0);
-    auto near = [] (Colour a, Colour b)
+    // Each point's colour as JUCE's getPixelColour gives it: not premultiplied.
+    struct Rgb { int r, g, b; };
+    auto colourAt = [&img] (int x, int y)
     {
-        return std::abs (a.getRed() - b.getRed()) + std::abs (a.getGreen() - b.getGreen()) + std::abs (a.getBlue() - b.getBlue()) < 6;
+        uint8_t a, r, g, b;
+        kf::draw::unpremultiplied (img.pixel (x, y), a, r, g, b);
+        return Rgb { r, g, b };
     };
+    const auto first = colourAt (0, 0);
+    auto near = [] (Rgb a, Rgb b) { return std::abs (a.r - b.r) + std::abs (a.g - b.g) + std::abs (a.b - b.b) < 6; };
     // A grid of points: one that differs is enough.
     for (int y = 0; y < 24; ++y)
         for (int x = 0; x < 24; ++x)
-            if (! near (first, px.getPixelColour (x * (img.getWidth() - 1) / 23, y * (img.getHeight() - 1) / 23))) return false;
+            if (! near (first, colourAt (x * (img.getWidth() - 1) / 23, y * (img.getHeight() - 1) / 23))) return false;
     return true;
 }
 
-Image grab (kf::ui::View& v)
+kf::draw::Image grab (kf::ui::View& v)
 {
     // A plug-in's own view: the view it draws in.
     if (auto* own = dynamic_cast<PluginViewEditor*> (&v); own != nullptr && own->pluginView().area().handle() != nullptr)
@@ -173,15 +179,25 @@ Image grab (kf::ui::View& v)
             const auto a = w->areaOf (v);
             auto img = grabNativeIn (system->nativeParent(), { (int) a.x, (int) a.y, (int) a.w, (int) a.h }, w->content().getWidth());
             if (img.isValid() && ! looksBlank (img)) return img;
-            // What Kalibre draws itself (its own devices), where the screen can't be read: the window drawn there.
+            // What Kalibre draws itself (its own devices), where the screen can't be read: the
+            // window drawn there, by the system's own drawing off the screen.
             const float scale = kf::largest (1.0f, v.pixelScale());
-            Image drawn (Image::ARGB, kf::largest (1, kf::roundToInt (a.w * scale)), kf::largest (1, kf::roundToInt (a.h * scale)), true);
+            const int pw = kf::largest (1, kf::roundToInt (a.w)), ph = kf::largest (1, kf::roundToInt (a.h));
+            auto paint = [&] (kf::draw::Canvas& c)
             {
-                Graphics g (drawn);
-                g.addTransform (AffineTransform::translation (-a.x, -a.y).scaled (scale));
-                JuceCanvas canvas (g);
-                w->paint (canvas, a);
-            }
+                kf::draw::Moved moved (c, a.x, a.y);
+                w->paint (moved, a);
+            };
+           #if KF_MAC
+            auto pixels = kf::draw::macPicture (pw, ph, scale, paint);
+           #elif KF_WINDOWS
+            auto pixels = kf::draw::windowsPicture (pw, ph, scale, paint);
+           #else
+            auto pixels = kf::draw::linuxPicture (pw, ph, scale, paint);
+           #endif
+            auto made = kf::draw::Picture::make (kf::largest (1, kf::roundToInt ((float) pw * scale)), kf::largest (1, kf::roundToInt ((float) ph * scale)));
+            if (pixels.size() == made->pixels.size()) made->pixels = std::move (pixels);
+            const kf::draw::Image drawn (std::move (made));
             if (! looksBlank (drawn)) return drawn;
             return img.isValid() ? img : drawn;
         }
@@ -190,7 +206,7 @@ Image grab (kf::ui::View& v)
     return {};
 }
 
-Image grab (Component& c)
+kf::draw::Image grab (Component& c)
 {
     // A plug-in's window held straight in a window of Kalibre's own (0199 layer 4): the view it draws in.
     // (A view of Kalibre's own since 0199 layer 7, piece 6: wherever it's carried, the view it draws in.)
@@ -201,7 +217,7 @@ Image grab (Component& c)
     // What Kalibre draws itself: its own devices, and windows the screen can't be read for.
     const float scale = kf::largest (1.0f, (float) Component::getApproximateScaleFactorForComponent (&c)
                                     * (float) Desktop::getInstance().getDisplays().getDisplayForRect (c.getScreenBounds())->scale);
-    auto drawn = c.createComponentSnapshot (c.getLocalBounds(), true, scale);
+    auto drawn = kfImageOf (c.createComponentSnapshot (c.getLocalBounds(), true, scale));
     if (drawn.isValid() && ! looksBlank (drawn)) return drawn;
     return img.isValid() ? img : drawn;
 }
@@ -409,7 +425,7 @@ void Taker::shoot()
         // over Kalibre's: on the Mac and Windows asked for, as Kalibre can't read another
         // program's window there (it read its own, under it). X11 gives what's on the
         // screen, the helper's window in front, as it always did.
-        Image img;
+        kf::draw::Image img;
        #if ! KF_LINUX
         if (auto* apart = dynamic_cast<PluginApartEditor*> (w.panel())) img = apart->picture();
        #endif

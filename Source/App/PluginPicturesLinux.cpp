@@ -22,20 +22,20 @@ int shiftOf (unsigned long mask)
     return s;
 }
 
-Image fromX (XImage* xi)
+kf::draw::Image fromX (XImage* xi)
 {
     if (xi == nullptr) return {};
-    Image out (Image::RGB, xi->width, xi->height, false);
+    kf::draw::Image out (xi->width, xi->height, false);
     const int rs = shiftOf (xi->red_mask), gs = shiftOf (xi->green_mask), bs = shiftOf (xi->blue_mask);
     const auto rm = xi->red_mask >> rs, gm = xi->green_mask >> gs, bm = xi->blue_mask >> bs;
     if (rm == 0 || gm == 0 || bm == 0) { XDestroyImage (xi); return {}; }
-    Image::BitmapData px (out, Image::BitmapData::writeOnly);
+    auto& px = out.edit();
     for (int y = 0; y < xi->height; ++y)
         for (int x = 0; x < xi->width; ++x)
         {
             const auto p = XGetPixel (xi, x, y);
-            px.setPixelColour (x, y, Colour ((uint8) (((p >> rs) & rm) * 255 / rm), (uint8) (((p >> gs) & gm) * 255 / gm),
-                                             (uint8) (((p >> bs) & bm) * 255 / bm)));
+            px.pixels[(size_t) y * (size_t) xi->width + (size_t) x] = 0xff000000u | ((uint32_t) (((p >> rs) & rm) * 255 / rm) << 16)
+                                                                      | ((uint32_t) (((p >> gs) & gm) * 255 / gm) << 8) | (uint32_t) (((p >> bs) & bm) * 255 / bm);
         }
     XDestroyImage (xi);
     return out;
@@ -46,13 +46,13 @@ namespace
 {
 // What's on the screen where `area` is (in points of a window `pointsWide` wide) in X window `window`;
 // all of it when `pointsWide` is 0.
-Image grabIn (::Window window, Rectangle<int> area, int pointsWide)
+kf::draw::Image grabIn (::Window window, Rectangle<int> area, int pointsWide)
 {
     Display* d = XOpenDisplay (nullptr);
     if (d == nullptr || window == 0) { if (d) XCloseDisplay (d); return {}; }
     keepXErrorsQuiet();   // a window gone or off the screen: no picture, no exit
 
-    Image result;
+    kf::draw::Image result;
     XWindowAttributes a {};
     if (XGetWindowAttributes (d, window, &a) && a.map_state == IsViewable)
     {
@@ -90,12 +90,12 @@ Image grabIn (::Window window, Rectangle<int> area, int pointsWide)
 
 } // namespace
 
-Image grabNativeIn (void* window, juce::Rectangle<int> area, int windowWidth)
+kf::draw::Image grabNativeIn (void* window, kf::draw::IntRect area, int windowWidth)
 {
-    return grabIn ((::Window) (pointer_sized_uint) window, area, windowWidth);
+    return grabIn ((::Window) (pointer_sized_uint) window, { area.x, area.y, area.w, area.h }, windowWidth);
 }
 
-Image grabNative (Component& c)
+kf::draw::Image grabNative (Component& c)
 {
     auto* peer = c.getPeer();
     if (peer == nullptr || ! c.isShowing()) return {};
@@ -104,6 +104,6 @@ Image grabNative (Component& c)
 }
 
 // All of it, in its own pixels.
-Image grabNativeView (void* handle) { return grabIn ((::Window) (pointer_sized_uint) handle, {}, 0); }
+kf::draw::Image grabNativeView (void* handle) { return grabIn ((::Window) (pointer_sized_uint) handle, {}, 0); }
 
 } // namespace kal::pictures

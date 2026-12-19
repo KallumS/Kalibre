@@ -4,10 +4,11 @@
 read and written by Kalibre itself, in place of JUCE's `Image` and
 `PNGImageFormat`.
 
-**Status:** begun (0199 layer 7, piece 6, step 7): the type and its PNG
-reading and writing, proved against JUCE's; the app's pictures (the
-plug-in pictures, the browser, the Lua tools, the render tool) move onto it
-next. **Code:** `Source/Framework/Image.h`, `Image.cpp` · **Tests:** the
+**Status:** begun (0199 layer 7, piece 6, step 7): the type, its PNG
+reading and writing, made smaller or bigger and a part cut out, each proved
+against JUCE's; the plug-in pictures (taken, kept, read for the browser, a
+plug-in apart's helper's) are on it. Next: the Lua tools, the render tool,
+the settings windows' pictures. **Code:** `Source/Framework/Image.h`, `Image.cpp` · **Tests:** the
 three "stage 6 (0199, layer 7, piece 6): pictures: …" app tests
 (`Tests/App/TestOwnImage.cpp`).
 
@@ -47,12 +48,29 @@ libpng does, everywhere, and is checked to the pixel here.
 | What Kalibre writes, from the same pixels JUCE writes | the same test | — | JUCE reads it to the pixel as its own file; Kalibre too |
 | Every kind of PNG (41: grey 1 to 16 bits, palettes with and without alpha, RGB and RGBA 8 and 16, transparent colours, interlaced) | "…pictures: every kind of PNG read as JUCE reads it…" (made byte by byte by the test) | as above | as above |
 | A broken PNG | the same test (cut short, a checksum wrong, not a PNG) | none | none |
+| Made smaller or bigger (`rescaled`): the plug-in pictures kept at the browser's size | "…pictures: made smaller or bigger as JUCE's rescaled at high quality…" | `Image::rescaled`, high resampling quality (Apple's on the Mac, JUCE's own elsewhere) | an average of what each pixel covers (smaller), a blend of the nearest two each way (bigger), in premultiplied channels: on the Mac within 4 shades on average; exact against sums worked by hand; a flat colour stays itself. Not to the pixel: the look needn't match JUCE's |
+| A part cut out (`clipped`): Windows' window grab | the same test | `getClippedImage` | the same, to the pixel, cut to the picture |
 | Shared until changed | "…pictures: an Image shares its pixels until one is changed, as JUCE's" | — | passes |
 
 Proved by breaking Kalibre's side: 16-bit samples to their low byte (9
-failures) and the writer's unpremultiplying rounded (2).
+failures), the writer's unpremultiplying rounded (2), and the rescale's
+weights (each pixel counted whole, the blend turned round: 2).
+
+## Who uses it
+
+- The plug-in pictures (`Source/App/PluginPictures*`): each system's grab
+  (the Mac's window server, Windows' `PrintWindow` and the screen, X11)
+  makes one; kept as PNG beside, then moved over; read for the browser,
+  which draws its pixels as they are; a plug-in apart's helper sends its
+  picture as PNG bytes. A view Kalibre draws itself, where the screen
+  can't be read, is drawn off the screen by the system's own canvas
+  (`macPicture`, `windowsPicture`, `linuxPicture`), not JUCE's.
+- `DrawJuce.h`'s `kfImageOf` and `juceImageOf`: both ways, for what's
+  still JUCE's (a part JUCE carries, the tests, `Tests/App/PicturesJuce.h`).
 
 ## History
 
 - 18 December 2026 (0199 layer 7, piece 6, step 7): the type and its PNG,
   proved against JUCE's.
+- 19 December 2026: `rescaled` and `clipped`; the plug-in pictures moved
+  onto it.

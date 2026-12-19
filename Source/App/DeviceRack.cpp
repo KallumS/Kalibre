@@ -1162,7 +1162,7 @@ void DeviceRack::photograph (Id device)
         auto* content = found->second->panel();
         // A plug-in apart: its helper's picture, as Kalibre can't read another program's window (0192).
         auto* apart = dynamic_cast<PluginApartEditor*> (content);
-        const auto img = apart != nullptr ? apart->picture() : content != nullptr ? pictures::grab (*content) : Image();
+        const auto img = apart != nullptr ? apart->picture() : content != nullptr ? pictures::grab (*content) : kf::draw::Image();
         const bool ok = img.isValid() && ! pictures::looksBlank (img) && pictures::keep (img, desc);
         if (! wasOut) safe->dock (device);
         if (ok) safe->c.say ("Took a picture of " + desc.name + ". It's in the browser's Plug-ins tab, under its name.");

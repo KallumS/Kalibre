@@ -6,6 +6,7 @@
 // passed on to any Canvas (JUCE's today, the graphics card's later).
 
 #pragma once
+#include "Image.h"
 
 #include <cstdint>
 
@@ -177,6 +178,9 @@ private:
 // A JUCE image's pixels as a kf::draw picture (made once: keep it), and a picture as JUCE's image.
 kf::draw::PictureRef pictureOf (const juce::Image&);
 juce::Image imageOf (const kf::draw::Picture&);
+// The same as Kalibre's own picture type (kf::draw::Image), both ways: ARGB or RGB kept.
+kf::draw::Image kfImageOf (const juce::Image&);
+juce::Image juceImageOf (const kf::draw::Image&);
 
 // A text item's pixels, drawn by JUCE as drawText or drawFittedText would
 // (native: the system's own drawing, as on screen; else JUCE's software's).

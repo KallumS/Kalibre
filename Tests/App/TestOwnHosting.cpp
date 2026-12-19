@@ -10,7 +10,7 @@
 #include "PluginApart.h"
 #include "OwnProcessor.h"
 #include "PluginApartWire.h"
-#include "PluginPictures.h"
+#include "PicturesJuce.h"   // the plug-in pictures, with JUCE images (an API move)
 #include "PluginManager.h"
 #include "Vst3Host.h"
 #include "AuHost.h"
@@ -580,7 +580,7 @@ TEST ("own hosting: its own window is as JUCE's hosting shows it: its size, resi
     CHECK (b.isResizable() == a.isResizable());
     {
         Backdrop wa (120, 140, *a), wb (120 + a->getWidth() + 180, 140, *b);
-        const auto picturesOf = [&] { return std::pair (pictures::grabNative (*a), pictures::grabNative (*b)); };
+        const auto picturesOf = [&] { return std::pair (juceImageOf (pictures::grabNative (*a)), juceImageOf (pictures::grabNative (*b))); };
         CHECK (waitUntil ([&] { auto [x, y] = picturesOf(); return x.isValid() && ! pictures::looksBlank (x) && differing (x, y) == 0; }));
         // KALIBRE_OWN_PICTURES=<folder> keeps the pictures compared (CI keeps Linux's and Windows').
         const auto keep = [&] (const Image& juceOne, const Image& ownOne, const String& when)
@@ -669,7 +669,7 @@ Image pictureApart (bool own)
         Backdrop window (140, 160, *shown);
         auto& w = stand->windowShared();
         CHECK (waitUntil ([&] { return w.open.load() == 1 && w.shownVisible.load() == 1; }));
-        waitUntil ([&] { img = standIn->picture(); return img.isValid() && ! pictures::looksBlank (img); });
+        waitUntil ([&] { img = juceImageOf (standIn->picture()); return img.isValid() && ! pictures::looksBlank (img); });
         if (auto folder = SystemStats::getEnvironmentVariable ("KALIBRE_OWN_PICTURES", {}); folder.isNotEmpty() && img.isValid())
             if (auto out = File (folder).getChildFile (String ("VST3 apart ") + (own ? "own" : "juce") + ".png").createOutputStream())
                 PNGImageFormat().writeImageToStream (img, *out);
@@ -1155,7 +1155,7 @@ TEST ("own hosting (0199, layer 4): a plug-in's own window is a view the system 
         CHECK_EQ (hosted, 1);
         CHECK_EQ (viaJuce, 0);   // in Kalibre's own window, nothing of JUCE's between
         // Drawn as JUCE's hosting draws it, where Kalibre puts it.
-        const auto picturesOf = [&] { return std::pair (pictures::grab (*a.otherContent()), pictures::grab (*b.panel())); };
+        const auto picturesOf = [&] { return std::pair (juceImageOf (pictures::grab (*a.otherContent())), juceImageOf (pictures::grab (*b.panel()))); };
         CHECK (waitUntil ([&] { auto [x, y] = picturesOf(); return x.isValid() && ! pictures::looksBlank (x) && differing (x, y) == 0; }));
         auto [x, y] = picturesOf();
         std::printf ("  pictures: %dx%d and %dx%d, %d pixels differ\n", x.getWidth(), x.getHeight(), y.getWidth(), y.getHeight(), differing (x, y));
@@ -1197,19 +1197,19 @@ TEST ("clap hosting (0199, layer 4): the test CLAP's window is a view the system
         CHECK (waitUntil ([&] { return shown->getWidth() == 340 && shown->getHeight() == 220 && w.getWidth() == 340 && w.getHeight() == 220; }));
         std::printf ("  its own size: %dx%d, the window %dx%d\n", shown->getWidth(), shown->getHeight(), w.getWidth(), w.getHeight());
         Image img;
-        CHECK (waitUntil ([&] { img = pictures::grab (*shown); return showsTestPlugin (img); }));
+        CHECK (waitUntil ([&] { img = juceImageOf (pictures::grab (*shown)); return showsTestPlugin (img); }));
         const float pixels = (float) img.getWidth() / 340.0f;
         std::printf ("  its picture: %dx%d\n", img.getWidth(), img.getHeight());
         CHECK_EQ (img.getHeight(), roundToInt (220 * pixels));
         // Made bigger by its window: passed on, and the plug-in draws that big.
         w.setSize (420, 300);
         CHECK (waitUntil ([&] { return shown->getWidth() == 420 && shown->getHeight() == 300; }));
-        CHECK (waitUntil ([&] { img = pictures::grab (*shown); return showsTestPlugin (img) && img.getWidth() == roundToInt (420 * pixels)
+        CHECK (waitUntil ([&] { img = juceImageOf (pictures::grab (*shown)); return showsTestPlugin (img) && img.getWidth() == roundToInt (420 * pixels)
                                                                       && img.getPixelAt (img.getWidth() - 20, img.getHeight() - 20).getBlue() > 100; }));
         std::printf ("  made bigger: %dx%d\n", img.getWidth(), img.getHeight());
         // Smaller than it allows: it stays as small as it can be (200 by 100).
         w.setSize (120, 60);
-        CHECK (waitUntil ([&] { img = pictures::grab (*shown); return showsTestPlugin (img) && img.getWidth() == roundToInt (200 * pixels); }));
+        CHECK (waitUntil ([&] { img = juceImageOf (pictures::grab (*shown)); return showsTestPlugin (img) && img.getWidth() == roundToInt (200 * pixels); }));
         w.empty();
     }
     CHECK (testing::activeWindow (*p) == nullptr);

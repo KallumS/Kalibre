@@ -23,7 +23,7 @@
 #include <map>
 
 #if defined (KALIBRE_TEST_LV2) && JUCE_PLUGINHOST_LV2
- #include "PluginPictures.h"
+ #include "PicturesJuce.h"   // the plug-in pictures, with JUCE images (an API move)
  #include <dlfcn.h>
  #if KF_MAC
   #include <objc/message.h>
@@ -1196,7 +1196,7 @@ TEST ("own LV2 (0199, layer 4): its window is chosen, made and opened as JUCE's 
         CHECK (! sa.empty() && ! sb.empty() && sb.back().scale == sa.back().scale);
         CHECK_EQ (b->getWidth(), a->getWidth());
         CHECK_EQ (b->getHeight(), a->getHeight());
-        const auto picturesOf = [&] { return std::pair (pictures::grabNative (*a), pictures::grabNative (*b)); };
+        const auto picturesOf = [&] { return std::pair (juceImageOf (pictures::grabNative (*a)), juceImageOf (pictures::grabNative (*b))); };
         // Drawn the same, pixel for pixel, once both have drawn (the first run after a build
         // reads the screen slowly: up to 10 s given; the last pictures decide).
         waitFor ([&] { auto [x, y] = picturesOf(); return x.isValid() && ! pictures::looksBlank (x) && differingPixels (x, y) == 0; }, 10000);

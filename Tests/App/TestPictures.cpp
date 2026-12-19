@@ -14,7 +14,7 @@
 #include "PluginWindow.h"
 #include "PatchSources.h"
 #include "PluginManagerView.h"
-#include "PluginPictures.h"
+#include "PicturesJuce.h"   // the plug-in pictures, with JUCE images (an API move)
 #include "ProjectFile.h"
 #include "Theme.h"
 

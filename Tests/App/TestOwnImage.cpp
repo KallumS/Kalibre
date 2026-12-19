@@ -290,3 +290,97 @@ TEST ("stage 6 (0199, layer 7, piece 6): pictures: an Image shares its pixels un
     CHECK (! kf::draw::Image().isValid());
     CHECK (kf::draw::Image().png().empty());
 }
+
+TEST ("stage 6 (0199, layer 7, piece 6): pictures: made smaller or bigger as JUCE's rescaled at high quality, within a few shades; a flat colour stays itself; a part cut out as JUCE's getClippedImage")
+{
+    // A picture with sharp edges, gradients and clear parts: a plug-in's window, more or less.
+    juce::Image theirs (juce::Image::ARGB, 300, 180, true);
+    {
+        juce::Graphics g (theirs);
+        g.setGradientFill (juce::ColourGradient (juce::Colours::darkblue, 0, 0, juce::Colours::orange, 300, 180, false));
+        g.fillRect (0, 0, 300, 150);
+        g.setColour (juce::Colours::white);
+        g.drawRect (20, 20, 100, 60, 3);
+        g.setColour (juce::Colours::red.withAlpha (0.5f));
+        g.fillEllipse (150.0f, 40.0f, 90.0f, 90.0f);
+        for (int x = 0; x < 300; x += 6) { g.setColour (juce::Colours::black); g.fillRect (x, 150, 3, 30); }
+    }
+    kf::draw::Image mine (300, 180, true);
+    for (int y = 0; y < 180; ++y)
+        for (int x = 0; x < 300; ++x) mine.setPixel (x, y, juceArgb (theirs, x, y));
+
+    for (auto [w, h] : { std::pair { 150, 90 }, { 100, 60 }, { 223, 97 }, { 37, 211 }, { 600, 360 }, { 300, 180 } })
+    {
+        const auto a = mine.rescaled (w, h);
+        const auto b = theirs.rescaled (w, h, juce::Graphics::highResamplingQuality);
+        CHECK_EQ (a.getWidth(), w);
+        CHECK_EQ (a.getHeight(), h);
+        CHECK (a.hasAlpha());
+        double sum = 0;
+        int most = 0;
+        for (int y = 0; y < h; ++y)
+            for (int x = 0; x < w; ++x)
+            {
+                const auto p = a.pixel (x, y), q = juceArgb (b, x, y);
+                for (int ch = 0; ch < 4; ++ch)
+                {
+                    const int d = std::abs ((int) ((p >> (8 * ch)) & 0xff) - (int) ((q >> (8 * ch)) & 0xff));
+                    sum += d;
+                    most = std::max (most, d);
+                }
+            }
+        const double mean = sum / (4.0 * w * h);
+        std::printf ("  %dx%d: on average %.2f shades from JUCE's (at most %d)\n", w, h, mean, most);
+        CHECK (mean < 8.0);   // JUCE rescales its own way on each system (the Mac through Apple's)
+        if (w == 300) CHECK (a == mine);   // the same size: the same picture
+    }
+    // A flat colour stays that colour, every size.
+    kf::draw::Image flat (40, 30, false);
+    for (int y = 0; y < 30; ++y)
+        for (int x = 0; x < 40; ++x) flat.setPixel (x, y, 0xff336699u);
+    for (auto [w, h] : { std::pair { 17, 11 }, { 80, 60 }, { 3, 2 }, { 1, 1 } })
+    {
+        const auto r = flat.rescaled (w, h);
+        CHECK (! r.hasAlpha());
+        int off = 0;
+        for (int y = 0; y < h; ++y)
+            for (int x = 0; x < w; ++x) off += r.pixel (x, y) != 0xff336699u ? 1 : 0;
+        CHECK_EQ (off, 0);
+    }
+    // Exactly, by hand: smaller, each pixel the average of what it covers, by how much;
+    // bigger, blended between the two nearest pixels' centres.
+    auto row = [] (std::vector<uint32_t> greys)
+    {
+        kf::draw::Image r ((int) greys.size(), 1, false);
+        for (size_t i = 0; i < greys.size(); ++i) r.setPixel ((int) i, 0, 0xff000000u | greys[i] * 0x010101u);
+        return r;
+    };
+    auto greys = [] (const kf::draw::Image& r)
+    {
+        std::vector<uint32_t> out;
+        for (int x = 0; x < r.getWidth(); ++x) out.push_back (r.pixel (x, 0) & 0xff);
+        return out;
+    };
+    CHECK ((greys (row ({ 0, 0, 255 }).rescaled (2, 1)) == std::vector<uint32_t> { 0, 170 }));        // 1.5 pixels each: (0.5 x 0 + 255) / 1.5
+    CHECK ((greys (row ({ 0, 100, 200, 40 }).rescaled (2, 1)) == std::vector<uint32_t> { 50, 120 }));
+    CHECK ((greys (row ({ 0, 255 }).rescaled (4, 1)) == std::vector<uint32_t> { 0, 64, 191, 255 }));   // a quarter and three quarters of the way
+    CHECK ((greys (row ({ 10, 20, 30, 40, 50, 60 }).rescaled (1, 1)) == std::vector<uint32_t> { 35 }));
+    // Clear pixels don't darken their neighbours (premultiplied): half clear white, half opaque white, is white at half.
+    kf::draw::Image halfClear (2, 1, true);
+    halfClear.setPixel (1, 0, 0xffffffffu);
+    CHECK_EQ (halfClear.rescaled (1, 1).pixel (0, 0), 0x80808080u);
+
+    CHECK (! mine.rescaled (0, 10).isValid());
+    CHECK (! kf::draw::Image().rescaled (10, 10).isValid());
+
+    // A part cut out: JUCE's, cut to the picture.
+    for (auto [x, y, w, h] : { std::array { 10, 20, 50, 40 }, { -5, -5, 30, 30 }, { 280, 170, 50, 50 }, { 0, 0, 300, 180 } })
+    {
+        const auto a = mine.clipped (x, y, w, h);
+        const auto b = theirs.getClippedImage ({ x, y, w, h });
+        CHECK_EQ (a.getWidth(), b.getWidth());
+        CHECK_EQ (a.getHeight(), b.getHeight());
+        CHECK_EQ (compare (a, b).pixels, 0);
+    }
+    CHECK (! mine.clipped (400, 400, 10, 10).isValid());
+}
