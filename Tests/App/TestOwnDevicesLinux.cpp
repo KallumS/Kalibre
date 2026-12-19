@@ -99,8 +99,8 @@ namespace
 // records silence), listed as a card's would be. Undone when it goes.
 struct AlsaTestDevice
 {
-    File conf;
-    String before;
+    kf::File conf;       // in Kalibre's own folders (an API move: kf::folders gives kf::File, 0199 layer 7)
+    kf::String before;
     bool had = false;
     AlsaTestDevice()
     {
@@ -108,7 +108,7 @@ struct AlsaTestDevice
         conf.getParentDirectory().createDirectory();
         conf.replaceWithText ("pcm.kalibretest {\n    type null\n    hint {\n        show on\n        description \"Kalibre Test Device\"\n    }\n}\n");
         if (const char* v = std::getenv ("ALSA_CONFIG_PATH")) { had = true; before = v; }
-        const String path = String (snd_config_topdir()) + "/alsa.conf:" + conf.getFullPathName();
+        const kf::String path = kf::String (snd_config_topdir()) + "/alsa.conf:" + conf.getFullPathName();
         setenv ("ALSA_CONFIG_PATH", path.toRawUTF8(), 1);
         kf::alsa::reloadConfig();
     }
