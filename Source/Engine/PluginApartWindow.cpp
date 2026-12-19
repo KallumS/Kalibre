@@ -1,5 +1,6 @@
 // A plug-in's own window when it plays apart: see PluginApartWindow.h (0192, layer 3).
 #include "Maths.h"
+#include "UiJuce.h"   // JUCE carrying its panel (the tests', until piece 8), and its global mouse listener
 #include "Screens.h"
 #include "DevicePanel.h"
 #include "DeviceInstance.h"

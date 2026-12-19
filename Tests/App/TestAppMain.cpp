@@ -1,5 +1,6 @@
 // The window's and the engine's tests: JUCE is up, no audio device is needed.
 #include "Check.h"
+#include "Editors.h"
 #include "BuiltFor.h"   // KF_MAC, KF_WINDOWS, KF_LINUX (0199 layer 7)
 
 #include <juce_gui_basics/juce_gui_basics.h>
@@ -85,6 +86,7 @@ int main (int argc, char** argv)
    #if KF_WINDOWS
     testsFinished();
    #endif
+    kal::editors::Retired::letGoOfAll();   // closed windows still waiting, before JUCE goes
     if (kf::folders::movedTo() == scratch) scratch.deleteRecursively();
     if (check::failures() > 0)
     {

@@ -8,7 +8,7 @@
 
 #include "DevicePanel.h"
 #include "NativeChild.h"
-#include "UiJuce.h"
+#include "Uikf.h"
 #include "Window.h"
 
 #import <AppKit/AppKit.h>
@@ -118,8 +118,8 @@ bool dropFile (DevicePanel& editor, const kf::File& file, juce::Point<float> whe
     {
         if (auto* w = kf::ui::Window::holding (editor); w != nullptr && w->getSystem() != nullptr)
             root = (__bridge NSView*) w->getSystem()->nativeParent();
-        else if (auto* carrier = uikf::componentOf (editor); carrier != nullptr && carrier->getPeer() != nullptr)
-            root = (__bridge NSView*) carrier->getPeer()->getNativeHandle();
+        else if (auto& juce = uikf::carriers().nativePlace)
+            if (auto place = juce (editor)) root = (__bridge NSView*) place->native;
     }
     if (root == nil || [root window] == nil) return false;
     NSView* target = innermostTakingFiles (root);

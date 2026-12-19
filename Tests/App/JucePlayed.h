@@ -6,6 +6,7 @@
 #pragma once
 
 #include "PluginApart.h"
+#include "EditorsJuce.h"
 #include "PluginApartPlayed.h"
 #include "PluginApartWindow.h"
 #include "PluginManager.h"

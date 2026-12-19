@@ -6,7 +6,7 @@
 #include "Check.h"
 #include "MadeDevice.h"
 #include "BuiltFor.h"   // KF_MAC, KF_WINDOWS, KF_LINUX (0199 layer 7)
-#include "Editors.h"
+#include "EditorsJuce.h"
 #include "PluginApart.h"
 #include "OwnProcessor.h"
 #include "PluginApartWire.h"

@@ -1,6 +1,7 @@
 // Kalibre Drums' window (decision 0105): the pads, each with its sound and its
 // row of steps; what's along the top; the chosen pad's plug-in beside them.
 #include "Maths.h"
+#include "Pen.h"
 #include "DevicePanel.h"
 #include "DeviceInstance.h"
 #include "MidiMessage.h"

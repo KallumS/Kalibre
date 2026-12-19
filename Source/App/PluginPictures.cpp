@@ -6,7 +6,7 @@
 #include "PluginWindow.h"
 #include "OwnTypes.h"
 #include "Folders.h"
-#include "Editors.h"
+#include "EditorsJuce.h"
 #include "PluginApart.h"
 #include "Theme.h"
 #include "DrawJuce.h"

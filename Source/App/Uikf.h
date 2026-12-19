@@ -266,6 +266,13 @@ struct Carriers
     std::function<bool()> modalHeld;
     std::function<void()> modalAttempted;
     std::function<void (const kf::ui::Key&)> modalKey;
+    // A view JUCE carries: the system's window it's in (its peer's) and its area
+    // there, whether it shows (the Kontakt drop, a sideways swipe); drawn now (the top bar).
+    struct NativePlace { void* native = nullptr; kf::draw::Rect area; bool showing = false; };
+    std::function<std::optional<NativePlace> (const kf::ui::View&)> nativePlace;
+    std::function<bool (const kf::ui::View&)> drawNow;
+    // Told the theme changed, JUCE's way (its own controls too); false: JUCE doesn't carry it.
+    std::function<bool (kf::ui::View&)> lookChanged;
 };
 Carriers& carriers();
 

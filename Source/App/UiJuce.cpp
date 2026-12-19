@@ -9,7 +9,7 @@
 #include "SettingsWindow.h"
 #include "DrawnMenu.h"
 #include "DevicePanel.h"
-#include "Editors.h"
+#include "EditorsJuce.h"
 #if KF_MAC
  #include "WindowMac.h"
 #elif KF_WINDOWS
@@ -1310,6 +1310,28 @@ void carryByJuce()
         static JuceWindowsWatch watch;
         if (on) Desktop::getInstance().addGlobalMouseListener (&watch);
         else Desktop::getInstance().removeGlobalMouseListener (&watch);
+    };
+    c.nativePlace = [] (const kf::ui::View& v) -> std::optional<Carriers::NativePlace>
+    {
+        auto* comp = componentOf (v);
+        auto* peer = comp != nullptr ? comp->getPeer() : nullptr;
+        if (peer == nullptr) return std::nullopt;
+        const auto r = peer->getAreaCoveredBy (*comp).toFloat();
+        return Carriers::NativePlace { peer->getNativeHandle(), { r.getX(), r.getY(), r.getWidth(), r.getHeight() }, comp->isShowing() };
+    };
+    c.lookChanged = [] (kf::ui::View& v)
+    {
+        auto* comp = componentOf (v);
+        if (comp == nullptr) return false;
+        comp->sendLookAndFeelChange();
+        return true;
+    };
+    c.drawNow = [] (const kf::ui::View& v)
+    {
+        auto* comp = componentOf (v);
+        if (comp == nullptr) return false;
+        if (auto* peer = comp->getPeer()) peer->performAnyPendingRepaintsNow();
+        return true;
     };
     // Something of JUCE's modal (a question or part JUCE carries): Kalibre's own
     // windows hold back for it as JUCE's own windows did (0197 layer 7).

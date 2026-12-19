@@ -7,7 +7,7 @@
 #include "BuiltinInstruments.h"
 #include "OwnProcessor.h"
 #include "KontaktLoad.h"
-#include "Editors.h"
+#include "EditorsJuce.h"
 #include "NativeChild.h"
 
 #import <AppKit/AppKit.h>

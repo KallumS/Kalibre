@@ -8,7 +8,7 @@
 
 #include "Check.h"
 #include "DeviceInstance.h"
-#include "Editors.h"
+#include "EditorsJuce.h"
 #include "GenericPanel.h"
 #include "MadeDevice.h"
 #include "OwnProcessor.h"

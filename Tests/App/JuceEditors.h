@@ -4,7 +4,7 @@
 // JUCE's beside Kalibre's. The tests' own until piece 8 takes them off JUCE.
 #pragma once
 
-#include "Editors.h"
+#include "EditorsJuce.h"
 
 #include <juce_audio_processors/juce_audio_processors.h>
 

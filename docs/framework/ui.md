@@ -644,8 +644,14 @@ window). The JUCE half tells Kalibre's what it carries through
 `uikf::carriers()`, once a JUCE carrier or `theme::JuceLook` is made
 (`carryByJuce`): a carried view's place, its menus beside its carrier,
 questions asked in a JUCE window, plug-ins JUCE holds stepping aside, JUCE's
-windows told of the pointer while a drawn menu is open. In Kalibre alone
-those are empty, and Kalibre's own answer holds.
+windows told of the pointer while a drawn menu is open, the system's
+window and area a carried view is in (`nativePlace`: Kontakt's drop, a
+sideways swipe, the rack's clip), drawn at once (`drawNow`: the top bar),
+told the theme changed JUCE's way (`lookChanged`: the text size). In
+Kalibre alone those are empty, and Kalibre's own answer holds. A device's
+panel carried by JUCE (`editors::Carrier`, the test program's JUCE
+editors, JUCE's windows retired) is `Source/App/EditorsJuce.h`;
+`Editors.h` is Kalibre's.
 
 A view keeps JUCE's names where it has JUCE's meaning (`getWidth`,
 `getHeight`, `setSize`, `setVisible`, `repaint`), so a view's code moves
@@ -925,6 +931,9 @@ typed 0.078 ms, JUCE's 0.102 ms. With the question window Kalibre's own
 
 ## History
 
+- 19 December 2026 (0199 layer 7, piece 6, step 11): the carriers'
+  `nativePlace`, `drawNow` and `lookChanged`; JUCE's half of `editors::`
+  in `EditorsJuce.h`.
 - 19 December 2026 (0199 layer 7, piece 6, step 11):
   `Window::activeWindow()` and `Window::screenArea()` (JUCE's
   `getActiveTopLevelWindow`, for Kalibre's own windows); `MainView` in

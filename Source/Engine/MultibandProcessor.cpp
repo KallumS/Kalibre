@@ -1,4 +1,5 @@
 #include "Maths.h"
+#include "Pen.h"
 #include "DevicePanel.h"
 #include "DeviceInstance.h"
 #include "Gain.h"

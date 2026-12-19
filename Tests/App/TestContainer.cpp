@@ -275,7 +275,7 @@ TEST ("container: on Mono the plug-in hears both sides as one and sends one back
 }
 
 #include "BuiltinInstruments.h"
-#include "Editors.h"
+#include "EditorsJuce.h"
 #include "MadeDevice.h"
 
 TEST ("container: it takes the size of the plug-in shown, when one is added and when another is chosen by its name, so the rack fits it whole (0118)")

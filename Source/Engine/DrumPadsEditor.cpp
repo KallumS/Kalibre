@@ -2,6 +2,7 @@
 // four with the lowest note at the bottom left; beside them a map of all 128
 // to move through them; the chosen pad's controls; its plug-in beside those.
 #include "Maths.h"
+#include "Pen.h"
 #include "DevicePanel.h"
 #include "DeviceInstance.h"
 #include "DrumPadsDevice.h"

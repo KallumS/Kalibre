@@ -1,6 +1,7 @@
 // Drum Pads (decision 0128): 128 pads, a note each; samples and plug-ins;
 // volume, pan, mute, solo and choke groups; its window of sixteen; undo.
 #include "Check.h"
+#include "EditorsJuce.h"
 #include "MadeDevice.h"
 #include "BuiltinInstruments.h"
 #include "Controller.h"

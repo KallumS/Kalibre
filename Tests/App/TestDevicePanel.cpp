@@ -6,6 +6,7 @@
 // and kf::ui::BoundsConstrainer): read through its own calls, the log's words the same (an API move).
 
 #include "Check.h"
+#include "EditorsJuce.h"
 #include "DeviceInstance.h"
 #include "DevicePanel.h"
 #include "JuceEditors.h"

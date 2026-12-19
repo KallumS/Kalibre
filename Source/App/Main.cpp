@@ -1,6 +1,7 @@
 // Kalibre: the app, its one window, and opening projects from the Finder.
 
 #include "CrashReports.h"
+#include "Editors.h"
 #include "JuceLook.h"
 #include "BuiltFor.h"   // KF_MAC, KF_WINDOWS, KF_LINUX (0199 layer 7)
 #include "OwnTypes.h"
@@ -102,6 +103,7 @@ public:
         // after it was quit is also one the Mac reopens at login.
         std::thread ([] { std::this_thread::sleep_for (std::chrono::seconds (5)); std::_Exit (0); }).detach();
         window.reset();
+        editors::Retired::letGoOfAll();   // closed windows still waiting (JUCE's DeletedAtShutdown did it)
         controller.reset();
         engine.reset();
         plugins.reset();

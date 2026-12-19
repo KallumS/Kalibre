@@ -1,4 +1,5 @@
 #include "Locks.h"
+#include "Pen.h"
 #include "Window.h"
 #include "Gain.h"
 #include "AudioBuffer.h"

@@ -1,7 +1,7 @@
 // The watches of sideways swipes (SwipeWatch.h): each system's own, and a list of them all, so a
 // swipe seen in a plug-in's helper (0192) reaches the same watch as one seen in Kalibre's window.
 #include "SwipeWatch.h"
-#include "UiJuce.h"
+#include "Uikf.h"
 #include "Window.h"
 
 #include <algorithm>
@@ -38,13 +38,12 @@ std::shared_ptr<void> watchSidewaysSwipes (kf::ui::View& area, std::function<boo
 {
     auto place = [&area]() -> std::optional<SwipeArea>
     {
-        if (auto* comp = uikf::componentOf (area))
-        {
-            auto* peer = comp->isShowing() ? comp->getPeer() : nullptr;
-            if (peer == nullptr) return std::nullopt;
-            const auto r = peer->getAreaCoveredBy (*comp).toFloat();
-            return SwipeArea { peer->getNativeHandle(), { r.getX(), r.getY(), r.getWidth(), r.getHeight() } };
-        }
+        if (auto& juce = uikf::carriers().nativePlace)
+            if (auto carried = juce (area))
+            {
+                if (! carried->showing) return std::nullopt;
+                return SwipeArea { carried->native, carried->area };
+            }
         if (auto* own = kf::ui::Window::holding (area))
         {
             auto* system = own->getSystem();

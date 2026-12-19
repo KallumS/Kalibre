@@ -3,7 +3,7 @@
 #include "BuiltFor.h"   // KF_MAC, KF_WINDOWS, KF_LINUX (0199 layer 7)
 #include "ToolPicker.h"
 #include "DrawJuce.h"
-#include "UiJuce.h"
+#include "Uikf.h"
 
 #include <cstring>
 #include "OwnTypes.h"
@@ -373,7 +373,8 @@ void ToolBox::modesMenu (tools::Tool t)
         m.addItem (i + 1, info.modes[(size_t) i].name, true, state.tool == t && state.modeOf (t) == i);
     // Beside the tool's cell, on the screen (the box's window is where it is).
     auto cell = cellBounds ((int) (std::find (shown.begin(), shown.end(), t) - shown.begin()));
-    if (auto* on = uikf::componentOf (*this)) cell = uikf::toKfInt (on->localAreaToGlobal (uikf::toJuce (cell)));   // where JUCE's window has it
+    if (auto& juce = uikf::carriers().screenArea)   // where JUCE's window has it, when JUCE carries it
+        if (auto on = juce (*this)) cell = cell.translated (on->x, on->y);
     std::weak_ptr<bool> self (alive);
     uikf::showAt (m, cell, [this, self, t] (int r)
     {

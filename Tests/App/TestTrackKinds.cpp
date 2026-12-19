@@ -848,7 +848,7 @@ TEST ("match loudness: a plug-in that turns the sound down 10 dB is brought back
 
 #include "BuiltinInstruments.h"
 #include "DeviceRack.h"
-#include "Editors.h"
+#include "EditorsJuce.h"
 #include "SwipeWatch.h"
 
 namespace
@@ -3115,6 +3115,24 @@ TEST ("x/y morph: taken out of the song, its corners' windows close at once (011
     CHECK (engine.deviceInstance (dev) == nullptr);
     // Closed at once: nothing shown, and its plug-in's window gone (the window itself waits, 0115).
     CHECK (window == nullptr || (! window->isVisible() && ! window->hasContent()));
+}
+
+TEST ("windows: a closed window still waiting goes when Kalibre quits, its list too, as JUCE's DeletedAtShutdown did (0115; 0199 layer 7, piece 6, step 11)")
+{
+    struct Gone { explicit Gone (bool& f) : flag (f) {} bool& flag; ~Gone() { flag = true; } };
+    bool gone = false;
+    editors::Retired::add (std::make_shared<Gone> (gone), 60000);
+    CHECK (editors::Retired::waiting() >= 1);
+    CHECK (! gone);
+    editors::Retired::letGoOfAll();
+    CHECK (gone);
+    CHECK_EQ (editors::Retired::waiting(), (size_t) 0);
+    // And it starts again after (the next window closed).
+    bool again = false;
+    editors::Retired::add (std::make_shared<Gone> (again), 0);
+    CHECK_EQ (editors::Retired::waiting(), (size_t) 1);
+    for (int i = 0; i < 50 && editors::Retired::waiting() > 0; ++i) MessageManager::getInstance()->runDispatchLoopUntil (20);
+    CHECK (again);
 }
 
 TEST ("windows: a plug-in's own window closed is emptied and hidden at once, and deleted only seconds later (the macOS crash in a scroll's glide, 0115)")

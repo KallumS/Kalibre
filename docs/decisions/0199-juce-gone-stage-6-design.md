@@ -1601,6 +1601,13 @@ switch, as the window's and the audio files' do.
   as they did with JUCE's windows; since Kalibre's own came in, JUCE saw
   no active window and each opened in the middle of the screen, one on
   top of the other. Kalibre's own `Window::activeWindow()` now.
+- Step 11, `Editors.h` split (19 December): Kalibre's half opens and
+  closes panels and retires its own windows; the closed windows still
+  waiting go at quit by `Retired::letGoOfAll` (JUCE's DeletedAtShutdown
+  did it; a new test, proved by breaking it). JUCE's carrier, its
+  editors and windows are `Source/App/EditorsJuce.h`, for JUCE's half
+  and the tests. Kontakt's drop, swipes, the toolbox, the top bar, the
+  rack and the text size ask JUCE only through `uikf::carriers()`.
 - Build 897's rerun (16 December): the Mac's buffer sizes were the same
   both ways this time (the extra lines said Kalibre reads 16 to 4096 where
   the device says 15 to 4096, as JUCE); the no-denormals test was already

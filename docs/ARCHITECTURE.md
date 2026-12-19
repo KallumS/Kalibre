@@ -81,7 +81,7 @@
 | `Engine/ParallelGraph.*` | The graph played on every performance core: a plan made after each rebuild, nodes taken by the audio thread and workers as their inputs finish (0078). |
 | `Engine/AudioFiles.*` | 32-bit float WAV, the one format Kalibre keeps audio in (0079). |
 | `Engine/Swap.h` | Handing new data to the audio thread without locks; `peek` is what the audio thread took last, `latest` the newest posted (message thread, 0148). |
-| `Engine/Editors.h` | Opening and closing plug-ins' windows, telling the plug-in first (0056). |
+| `Engine/Editors.h` | Opening and closing plug-ins' windows, telling the plug-in first (0056); closed windows kept a while (0115). JUCE's carrier for them, the tests', is `App/EditorsJuce.h`. |
 | `Engine/LoudnessMatch.h` | Match Loudness: output held to the input's short-term loudness (0056). |
 | `Engine/CrashContext.h` | The plug-in the audio thread is in, for the crash report (0073). |
 | `Engine/TimedPlugin.h` | Wraps every plug-in in the graph to time it; `Engine::instance` hands out the plug-in inside (0038). On a track armed for MIDI catches what its instrument is played (`MidiTap`, 0064). |

@@ -1,4 +1,5 @@
 #include "Clock.h"
+#include "Pen.h"
 #include "DevicePanel.h"
 #include "DeviceInstance.h"
 #include "BuiltFor.h"   // KF_MAC, KF_WINDOWS, KF_LINUX (0199 layer 7)
@@ -176,8 +177,8 @@ public:
     bool inAWindow() const
     {
         if (kf::ui::Window::holding (*this) != nullptr) return true;
-        auto* carrier = uikf::componentOf (*this);
-        return carrier != nullptr && carrier->getPeer() != nullptr;
+        auto& juce = uikf::carriers().nativePlace;   // carried by JUCE, in a window (the tests')
+        return juce && juce (*this).has_value();
     }
 
     void dropEditor()
@@ -1391,7 +1392,8 @@ bool DeviceRack::onScreen (Id device) const
         {
             // Its clip is hidden when it's scrolled out of the rack's view (placeEditor).
             if (p->editor == nullptr || ! p->editor->isShowing()) return false;
-            if (auto* carrier = uikf::componentOf (*p->editor)) return carrier->isShowing();   // carried by JUCE (tests)
+            if (auto& juce = uikf::carriers().nativePlace)   // carried by JUCE (tests)
+                if (auto carried = juce (*p->editor)) return carried->showing;
             auto* w = kf::ui::Window::holding (*p->editor);
             return w != nullptr && ! w->shownOf (*p->editor).part.empty();
         }

@@ -233,7 +233,7 @@ void MainView::setTextSize (float s)
 {
     theme::setScale (s);
     // Every view told (JUCE's way while JUCE carries them: its own controls too).
-    if (auto* comp = uikf::componentOf (*this)) comp->sendLookAndFeelChange();
+    if (auto& juce = uikf::carriers().lookChanged; juce && juce (*this)) {}
     else forEveryView (*this, [] (kf::ui::View& v) { v.themeChanged(); });
     resized();
     repaint();

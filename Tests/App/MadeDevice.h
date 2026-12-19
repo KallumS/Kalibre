@@ -11,6 +11,7 @@
 #pragma once
 
 #include "DeviceInstance.h"
+#include "EditorsJuce.h"
 #include "JucePlayed.h"    // JUCE's hosting, the tests' own (until piece 8)
 #include "JuceEditors.h"   // Kalibre's, and JUCE's editors for the tests (until piece 8)
 #include "JsfxDevice.h"

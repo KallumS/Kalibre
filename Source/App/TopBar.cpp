@@ -1,7 +1,8 @@
 #include "Clock.h"
 #include "Maths.h"
 #include "TopBar.h"
-#include "UiJuce.h"
+#include "Uikf.h"
+#include "Pen.h"
 #include "OwnTypes.h"
 #include "Window.h"
 
@@ -170,10 +171,7 @@ void TopBar::showNow()
 {
     update();
     repaint();
-    if (auto* carrier = uikf::componentOf (*this))
-    {
-        if (auto* peer = carrier->getPeer()) peer->performAnyPendingRepaintsNow();
-    }
+    if (auto& juce = uikf::carriers().drawNow; juce && juce (*this)) {}   // carried by JUCE (the tests')
     else if (auto* own = kf::ui::Window::holding (*this))
     {
         if (auto* system = own->getSystem()) system->drawNow();   // Kalibre's own window (0197 layer 7)
