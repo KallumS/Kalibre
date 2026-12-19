@@ -24,6 +24,7 @@
 #include "Comp.h"
 #include "Song.h"
 #include "MainComponent.h"
+#include "DeviceRack.h"
 #include "Chords.h"
 #include "Runs.h"
 #include "FxTracks.h"
@@ -225,6 +226,9 @@ int main (int argc, char** argv)
         c.cursor = PPQ * 6;
         c.showTempoLane = false;
         c.refresh();
+        // Its window is never on the screen: the devices' panels open in the rack anyway,
+        // on the Mac too (the picture tests do the same, TestPictures.cpp).
+        DeviceRack::pluginsNeedAWindow = false;
         MainComponent window (c);
         window->setTextSize (1.0f);
         window.setSize (1440, 900);

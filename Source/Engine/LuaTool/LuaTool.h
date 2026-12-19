@@ -20,6 +20,7 @@
 #include "Model.h"
 #include "DeviceInstance.h"
 #include "OwnTypes.h"
+#include "Image.h"
 
 #include <juce_gui_basics/juce_gui_basics.h>
 
@@ -77,5 +78,8 @@ juce::String luaToolError (DeviceInstance&);
 juce::String luaToolRun (DeviceInstance&, const juce::String& lua);
 // How many frames a tool's script has drawn (tests: none while its window isn't on screen).
 int luaToolFrames (DeviceInstance&);
+// One frame of a gfx tool's script drawn on a picture this many pixels across (tests);
+// none from a tool that doesn't draw with gfx.
+kf::draw::Image luaToolFrame (DeviceInstance&, int width, int height, double scale);
 
 } // namespace kal

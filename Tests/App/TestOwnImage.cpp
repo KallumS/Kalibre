@@ -384,3 +384,58 @@ TEST ("stage 6 (0199, layer 7, piece 6): pictures: made smaller or bigger as JUC
     }
     CHECK (! mine.clipped (400, 400, 10, 10).isValid());
 }
+
+#include "Theme.h"
+#include <random>
+
+using namespace kal;
+
+TEST ("stage 6 (0199, layer 7, piece 6, step 9): a picture of Kalibre's own turned to the theme's device colours is JUCE's picture turned, pixel for pixel, in every theme")
+{
+    std::mt19937 dice (909);
+    const int w = 97, h = 61;
+    juce::Image theirs (juce::Image::ARGB, w, h, true, juce::SoftwareImageType());
+    kf::draw::Image mine (w, h);
+    for (int y = 0; y < h; ++y)
+        for (int x = 0; x < w; ++x)
+        {
+            // Opaque mostly, as a device draws; some see-through, some clear; a few colours again and again.
+            const uint8_t a = dice() % 4 == 0 ? (uint8_t) (dice() % 256) : 255;
+            const uint32_t c = dice() % 3 == 0 ? 0xff336699u : (uint32_t) dice();
+            const auto px = kf::draw::premultiplied (a, (uint8_t) (c >> 16), (uint8_t) (c >> 8), (uint8_t) c);
+            mine.setPixel (x, y, px);
+            theirs.setPixelAt (x, y, juce::Colour ((uint8_t) (c >> 16), (uint8_t) (c >> 8), (uint8_t) c, a));
+        }
+    int inputsApart = 0;
+    {
+        const juce::Image::BitmapData bits (theirs, juce::Image::BitmapData::readOnly);
+        for (int y = 0; y < h; ++y)
+            for (int x = 0; x < w; ++x)
+                if (mine.pixel (x, y) != reinterpret_cast<const juce::PixelARGB*> (bits.getPixelPointer (x, y))->getNativeARGB())
+                { if (inputsApart++ < 3) std::printf ("  in %08x %08x\n", mine.pixel (x, y), reinterpret_cast<const juce::PixelARGB*> (bits.getPixelPointer (x, y))->getNativeARGB()); }
+    }
+    CHECK_EQ (inputsApart, 0);
+    const int before = theme::currentPalette();
+    const auto first = mine.pixel (0, 0);
+    int apart = 0, themes = 0;
+    for (int palette = 0; palette < (int) theme::palettes().size(); ++palette, ++themes)
+    {
+        theme::usePalette (palette);
+        auto a = mine;
+        auto b = theirs.createCopy();
+        theme::deviceColours (a);
+        theme::deviceColours (b);
+        const juce::Image::BitmapData bits (b, juce::Image::BitmapData::readOnly);
+        for (int y = 0; y < h; ++y)
+            for (int x = 0; x < w; ++x)
+            {
+                const auto t = reinterpret_cast<const juce::PixelARGB*> (bits.getPixelPointer (x, y))->getNativeARGB();
+                if (a.pixel (x, y) != t && apart++ < 4) std::printf ("  out %08x %08x (from %08x)\n", a.pixel (x, y), t, mine.pixel (x, y));
+            }
+    }
+    theme::usePalette (before);
+    CHECK_EQ (mine.pixel (0, 0), first);   // its copies were turned, not it
+    std::printf ("  %d themes, %d pixels apart\n", themes, apart);
+    CHECK (themes > 1);
+    CHECK_EQ (apart, 0);
+}

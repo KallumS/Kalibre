@@ -29,6 +29,7 @@
 #include "Platform.h"
 #include "Controls.h"
 #include "TextBox.h"
+#include "Image.h"
 #include "OwnTypes.h"
 
 namespace kal::ui
@@ -135,6 +136,8 @@ Colour fade (Colour, float depth);
 Colour deviceColour (Colour);
 // The same for each pixel of a picture a device drew (JUCE's premultiplied ARGB).
 void deviceColours (juce::Image&);
+// The same for a picture of Kalibre's own (0199 layer 7, piece 6, step 9): the same colours, pixel for pixel.
+void deviceColours (kf::draw::Image&);
 
 // Track colours offered (all R < G < B except the warm ones, which are content).
 inline const juce::Array<Colour>& trackColours()

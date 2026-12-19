@@ -102,6 +102,14 @@ int luaToolFrames (DeviceInstance& instance)
     return 0;
 }
 
+kf::draw::Image luaToolFrame (DeviceInstance& instance, int width, int height, double scale)
+{
+    auto* t = toolOf<tools::GfxProcessor> (instance);
+    if (t == nullptr || ! t->session()) return {};
+    t->session()->frame (width, height, scale, nullptr);
+    return t->session()->picture();
+}
+
 namespace tools
 {
 

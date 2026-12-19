@@ -30,6 +30,24 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
   server before it's read; the controls' panels are waited for by the
   clock, not by rounds (42 minutes on CI's Mac, past Windows' 3-minute
   watchdog).
+- Words are measured by each system's own text (Core Text, DirectWrite,
+  Pango) where JUCE's shaper measured them: the same widths to a thousandth
+  of a pixel on the Mac. Bold italic in a typeface with no bold italic
+  stays bold (JUCE's lost the bold when measuring).
+- The toolbox's pointers and the settings windows' pictures are drawn by
+  the system's own drawing, not JUCE's: the pointers the same pixel for
+  pixel.
+- A Lua tool's menus (Orchestration Helper's) are Kalibre's own, ticks,
+  greyed items, lines and submenus as REAPER's gfx asks.
+- A Lua tool's window (Orchestration Helper's) is drawn by Kalibre: each
+  frame kept as a list of what to draw and drawn by the system's own
+  drawing, turned to the theme's colours as before (the same colours,
+  pixel for pixel, in every theme). Its rectangles and triangles are as
+  JUCE drew them; its words sit up to a pixel lower, on a whole pixel, as
+  Kalibre's own windows' words have since 14 December. Its words are
+  measured by the system that draws them, so none is cut short.
+- KalibreRender opens the devices' panels in the rack on the Mac too (they
+  waited for a window on the screen, which the renderer's never is).
 
 ## 18 December 2026
 

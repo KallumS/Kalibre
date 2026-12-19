@@ -763,6 +763,151 @@ TEST ("lua tools: Starting Blocks, its Notation, Midi Catalogue, Good Idea and O
     }
 }
 
+#include "UiJuce.h"
+#include "DrawJuce.h"
+#include "Messages.h"
+
+TEST ("stage 6 (0199, layer 7, piece 6, step 9): a Lua tool's gfx.showmenu is Kalibre's own menu: REAPER's string's items, ticks, greyed ones, lines and submenus, the one chosen answered by its number")
+{
+    for (const auto& spec : luaTools())
+    {
+        if (! spec.gfx) continue;
+        testing::Made inst = makeLuaTool (luaToolRef (spec));
+        CHECK (inst != nullptr);
+        if (! inst) continue;
+        testing::Shown e (testing::openWindow (*inst));
+        MessageManager::getInstance()->runDispatchLoopUntil (100);
+        std::string seen;
+        std::function<void (const kf::ui::Menu&, const std::string&)> describe = [&] (const kf::ui::Menu& m, const std::string& in)
+        {
+            for (auto& i : m.items())
+            {
+                if (i.isSeparator()) { seen += in + "---|"; continue; }
+                seen += in + i.text.toStdString() + (i.sub ? "" : " " + std::to_string (i.id)) + (i.ticked ? " ticked" : "") + (i.enabled ? "" : " greyed") + "|";
+                if (i.sub) describe (*i.sub, in + "  ");
+            }
+        };
+        // Chosen once it's open: Kalibre's own held open by the tests; anything else let go of.
+        kf::messages::post ([&]
+        {
+            if (auto* m = uikf::heldMenu()) { describe (*m, ""); uikf::chooseInHeldMenu (5); }
+            else PopupMenu::dismissAllActiveMenus();
+        });
+        const auto picked = luaToolRun (*inst, "gfx.x, gfx.y = 10, 20 return gfx.showmenu('First|!Second|#Greyed||>Sub|Inner|<Last|Third')");
+        CHECK_EQ (seen, std::string ("First 1|Second 2 ticked|Greyed 3 greyed|---|Sub|  Inner 4|  Last 5|Third 6|"));
+        CHECK_EQ (picked, String ("5"));
+        CHECK (uikf::heldMenu() == nullptr);
+        return;
+    }
+    CHECK (false);   // no Lua tool draws with gfx
+}
+
+TEST ("stage 6 (0199, layer 7, piece 6, step 9): a Lua tool's gfx frame is drawn by Kalibre as JUCE's Graphics drew it: the clear, rectangles filled and framed, a see-through triangle, words, words cut at their box")
+{
+    for (const auto& spec : luaTools())
+    {
+        if (! spec.gfx) continue;
+        testing::Made inst = makeLuaTool (luaToolRef (spec));
+        CHECK (inst != nullptr);
+        if (! inst) continue;
+        // Words measured by the system that draws them, whatever measurer the app has set (the
+        // tests' stand-in gave 115.2 for this: the last letter cut off in Orchestration Helper).
+        const auto measured = luaToolRun (*inst, "gfx.setfont (2, 'x', 24, string.byte ('b')) return gfx.measurestr ('WOODWIND')").getDoubleValue();
+        const auto system = (double) kf::draw::systemMeasurer().layOut ("WOODWIND", kf::draw::Font { 24.0f, true }).width;
+        CHECK (std::abs (measured - system) < 0.01);
+        if (auto* to = std::getenv ("KALIBRE_TEST_PICTURES"))   // the script's own window, to look at
+        {
+            luaToolFrame (*inst, 1520, 1360, 2.0);
+            luaToolFrame (*inst, 1520, 1360, 2.0).writePng (kf::File (kf::String (to)).getChildFile ("gfx-" + kf::String (spec.id) + ".png"));
+        }
+        // The script's own loop replaced by one that draws the same each frame.
+        CHECK_EQ (luaToolRun (*inst, "local function draw() "
+                                     "gfx.clear = 0x302010 "
+                                     "gfx.set (0.9, 0.2, 0.1, 1) gfx.rect (10, 12, 80, 30, 1) "
+                                     "gfx.set (0.1, 0.7, 0.3, 1) gfx.rect (100, 12, 60, 30, 0) "
+                                     "gfx.set (0.2, 0.4, 0.9, 0.5) gfx.triangle (20, 60, 120, 60, 70, 110) "
+                                     "gfx.set (1, 1, 1, 1) gfx.setfont (1, 'Arial', 16) gfx.x, gfx.y = 130, 70 gfx.drawstr ('Kalibre gfx') "
+                                     "gfx.x, gfx.y = 10, 120 gfx.drawstr ('cut short by its box', 0, 90, 140) "
+                                     "reaper.defer (draw) end "
+                                     "reaper.defer (draw) return 'ok'"), String ("ok"));
+        const int w = 240, h = 160;
+        luaToolFrame (*inst, w, h, 1.0);   // the script's own last deferred frame, then ours
+        const auto mine = luaToolFrame (*inst, w, h, 1.0);
+        CHECK (mine.isValid() && mine.getWidth() == w && mine.getHeight() == h);
+        if (! mine.isValid()) return;
+
+        // JUCE's, as GfxTool drew it before step 9.
+        juce::Image theirs (juce::Image::ARGB, w, h, true, juce::SoftwareImageType());
+        {
+            juce::Graphics g (theirs);
+            g.fillAll (juce::Colour ((uint8) 0x10, (uint8) 0x20, (uint8) 0x30));
+            g.setColour (juce::Colour::fromFloatRGBA (0.9f, 0.2f, 0.1f, 1.0f));
+            g.fillRect (juce::Rectangle<float> (10, 12, 80, 30));
+            g.setColour (juce::Colour::fromFloatRGBA (0.1f, 0.7f, 0.3f, 1.0f));
+            g.drawRect (juce::Rectangle<float> (100, 12, 60, 30), 1.0f);
+            g.setColour (juce::Colour ((uint8) std::lround (0.2 * 255), (uint8) std::lround (0.4 * 255), (uint8) std::lround (0.9 * 255)).withAlpha (0.5f));
+            juce::Path tri;
+            tri.startNewSubPath (20, 60); tri.lineTo (120, 60); tri.lineTo (70, 110); tri.closeSubPath();
+            g.fillPath (tri);
+            g.setColour (juce::Colours::white);
+            const juce::Font f (juce::FontOptions().withPointHeight (16.0f));
+            g.setFont (f);
+            juce::GlyphArrangement one;
+            one.addLineOfText (f, "Kalibre gfx", 130, 70 + f.getAscent());
+            one.draw (g);
+            juce::Graphics::ScopedSaveState keep (g);
+            g.reduceClipRegion (juce::Rectangle<int> (10, 120, 80, 20));
+            juce::GlyphArrangement two;
+            two.addLineOfText (f, "cut short by its box", 10, 120 + f.getAscent());
+            two.draw (g);
+        }
+        const juce::Image::BitmapData bits (theirs, juce::Image::BitmapData::readOnly);
+        auto theirPixel = [&] (int x, int y) { return reinterpret_cast<const juce::PixelARGB*> (bits.getPixelPointer (x, y))->getNativeARGB(); };
+        auto apartBy = [] (uint32 a, uint32 b)
+        {
+            int most = 0;
+            for (int shift = 0; shift < 32; shift += 8) most = std::max (most, std::abs ((int) ((a >> shift) & 255) - (int) ((b >> shift) & 255)));
+            return most;
+        };
+        const uint32 clear = 0xff102030u;
+        // The shapes pixel for pixel; the words where JUCE put them, as much ink (their edges'
+        // smoothing is the system's own: the musician's "needn't match", 0197). Before step 9
+        // the words' box cut their tails off (a "g" looked like a "q"): 941 pixels apart.
+        int shapesApart = 0, inked = 0, pastBox = 0;
+        struct Ink { double sum = 0, x = 0, y = 0; } words[2][2];   // [line][Kalibre's, JUCE's]
+        for (int y = 0; y < h; ++y)
+            for (int x = 0; x < w; ++x)
+            {
+                const auto a = mine.pixel (x, y), b = theirPixel (x, y);
+                const int line = (y >= 66 && y < 116 && x >= 126) ? 0 : y >= 116 ? 1 : -1;
+                if (b != clear) ++inked;
+                if (line < 0) { if (apartBy (a, b) > 8) ++shapesApart; continue; }
+                for (int k = 0; k < 2; ++k)
+                {
+                    const double v = (double) apartBy (k == 0 ? a : b, clear);
+                    words[line][k].sum += v; words[line][k].x += v * x; words[line][k].y += v * y;
+                }
+                if (y >= 116 && y < 144 && x >= 91 && a != clear) ++pastBox;
+            }
+        std::printf ("  %d inked pixels, %d of the shapes' apart\n", inked, shapesApart);
+        CHECK (inked > 3000);
+        CHECK_EQ (shapesApart, 0);
+        for (auto& line : words)
+        {
+            const double mx = line[0].x / line[0].sum, my = line[0].y / line[0].sum, tx = line[1].x / line[1].sum, ty = line[1].y / line[1].sum;
+            std::printf ("  words' ink %.0f against JUCE's %.0f, its middle (%.2f, %.2f) against (%.2f, %.2f)\n", line[0].sum, line[1].sum, mx, my, tx, ty);
+            CHECK (line[1].sum > 1000 && std::abs (line[0].sum - line[1].sum) < line[1].sum * 0.08);
+            // Across, as JUCE; down, within a pixel: the Mac's own text puts a line's foot on a
+            // whole pixel, where JUCE's softened it across two (kept: Kalibre's windows have drawn
+            // their words so since 0197).
+            CHECK (std::abs (mx - tx) < 0.4 && std::abs (my - ty) < 1.0);
+        }
+        CHECK_EQ (pastBox, 0);
+        return;
+    }
+    CHECK (false);   // no Lua tool draws with gfx
+}
+
 TEST ("lua tools: Insert at Cursor puts the block on the device's track at the playhead; Midi Catalogue's parts get a track each; one undo step")
 {
     PluginManager plugins;

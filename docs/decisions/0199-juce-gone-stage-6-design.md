@@ -1374,6 +1374,22 @@ switch, as the window's and the audio files' do.
   typeface with no bold italic (the Mac's Lucida Grande), where JUCE falls
   back to the plain face and loses the bold; Kalibre's keeps it bold and
   slanted, as it draws it (the CC lanes' marks).
+- Step 9 begun (19 December): a Lua tool's `gfx.showmenu` is
+  `kf::ui::Menu`, shown by `uikf::showAt` beside the script's own view and
+  waited for on kf's loop (proved by a test that failed with JUCE's menu);
+  a gfx frame is recorded as a `kf::draw::List` and drawn by
+  `kf::draw::Image::drawn` (the system's own canvas) over the last frame
+  unless the script cleared it; the frame's shapes are JUCE's pixel for
+  pixel, its words where JUCE put them across and within a pixel down
+  (Core Graphics sets a line's foot on a whole pixel; JUCE softened it over
+  two: kept, as every word in Kalibre's own windows since 0197). Found on
+  the way: the words' box, as tall as their line, cut a "g" to a "q" on the
+  Mac's canvas; now it has room. `theme::deviceColours` for
+  `kf::draw::Image`, JUCE's pixel for pixel in all 11 themes (a test broken
+  on purpose to see it fail). The gfx view draws on its canvas directly; no
+  JUCE left in it but `uikf`'s bridges (step 11). Its words are measured
+  by `systemMeasurer`, what draws them, not the app's measurer (the tests'
+  stand-in measured bold "WOODWIND" 115 px for 147, and the box cut its D).
 - Build 897's rerun (16 December): the Mac's buffer sizes were the same
   both ways this time (the extra lines said Kalibre reads 16 to 4096 where
   the device says 15 to 4096, as JUCE); the no-denormals test was already

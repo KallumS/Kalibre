@@ -185,6 +185,7 @@ inline bool loadInstantVirtualInstrumentDemo (juce::AudioPluginInstance& p) { re
 inline juce::String luaToolError (juce::AudioPluginInstance& p) { return luaToolError (deviceBehind (p)); }
 inline juce::String luaToolRun (juce::AudioPluginInstance& p, const juce::String& lua) { return luaToolRun (deviceBehind (p), lua); }
 inline int luaToolFrames (juce::AudioPluginInstance& p) { return luaToolFrames (deviceBehind (p)); }
+inline kf::draw::Image luaToolFrame (juce::AudioPluginInstance& p, int w, int h, double scale) { return luaToolFrame (deviceBehind (p), w, h, scale); }
 
 // Whether a test's processor is Kalibre's own hosting of a format (an API move): JUCE's view
 // of a device asks the device; JUCE's hosting's plug-in isn't.

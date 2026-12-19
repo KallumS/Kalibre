@@ -316,6 +316,30 @@ void deviceColours (juce::Image& image)
     }
 }
 
+void deviceColours (kf::draw::Image& image)
+{
+    if (! image.isValid()) return;
+    auto& cache = deviceColourCache();
+    cache.fresh();
+    uint32 lastIn = 0, lastOut = 0;
+    for (auto& word : image.edit().pixels)
+    {
+        // Opaque (nearly all): the word as it is (0xAARRGGBB, premultiplied).
+        if ((word >> 24) == 0xffu)
+        {
+            if (word != lastIn) { lastIn = word; lastOut = cache.get (word); }
+            word = lastOut | 0xff000000u;
+            continue;
+        }
+        if ((word >> 24) == 0) continue;
+        uint8_t a, r, g, b;
+        kf::draw::unpremultiplied (word, a, r, g, b);
+        const uint32 in = 0xff000000u | ((uint32) r << 16) | ((uint32) g << 8) | b;
+        if (in != lastIn) { lastIn = in; lastOut = cache.get (in); }
+        word = kf::draw::premultiplied (a, (uint8_t) ((lastOut >> 16) & 255), (uint8_t) ((lastOut >> 8) & 255), (uint8_t) (lastOut & 255));
+    }
+}
+
 Colour veil()
 {
     return palettes()[(size_t) paletteNow].light ? textSecondary.withAlpha (0.22f) : ink.withAlpha (0.45f);
