@@ -167,6 +167,10 @@ it and the graphics card's.
 
 ## History
 
+- 19 December 2026 (Build 903): Linux's measuring by HarfBuzz itself at
+  JUCE's step, in the font Pango chose (`exactly`); Windows' words drawn
+  unsnapped and without gamma or contrast (`plainRendering`).
+
 - 19 December 2026 (Build 902): Pango's letters not rounded to whole
   pixels (`pango_context_set_round_glyph_positions` off, as JUCE never
   rounded); on Windows the typeface's own italic, a line's ascent and

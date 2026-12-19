@@ -1445,6 +1445,24 @@ switch, as the window's and the audio files' do.
   system's own in Kalibre's windows (0197); what's left of JUCE's for both
   is in the bridge that carries Kalibre's views in JUCE's (`JuceView`,
   `DropCarrier`), which goes in step 11.
+- Build 903 (19 December, 81842bb): Windows' measuring now JUCE's (the
+  fallback's and italic's fixes held); found: on Linux, with Pango's
+  rounding off, widths still up to 0.019 pixels apart (Pango keeps a
+  glyph's advance in 1/1024ths of a pixel; JUCE asks HarfBuzz at
+  1/65536ths of a point), two of 703 rounded up to another whole pixel,
+  a text box's chosen words drawn a pixel's edge apart, and the question
+  windows a pixel short (their lines were "Ag" measured, a hair under
+  JUCE's 15 and 16.5). Fixed: each of Pango's runs shaped again by
+  HarfBuzz itself in the font file Pango chose, its font made as JUCE's
+  (`exactly` in DrawLinux.cpp; only HarfBuzz's own objects, as JUCE still
+  carries its own copy); a question's lines JUCE's fonts' heights
+  (`Piece::lineHeight`). On Windows a Lua tool's words had 16% more ink
+  and sat up to 0.8 pixels across from JUCE's: DirectWrite's defaults
+  snap small words to the pixel grid and darken them; now drawn unsnapped,
+  with no gamma or contrast, as JUCE filled its outlines (as Linux's
+  `plainWords`). The bare-window test held Kalibre's to Motif's hints
+  where the X server didn't know their name (no window manager): JUCE's
+  rule then writes none, and the test says so.
 - Step 11 begun (19 December): the bridges. First what Kalibre asked
   JUCE's `Desktop` itself: `kf::ui::screens` (`Screens.h`), each system's
   own as JUCE's `Displays` read them (NSScreen; monitors and their work

@@ -269,6 +269,13 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
         target_sources(KalibreFramework PRIVATE Source/Framework/DrawLinux.cpp Source/Framework/WindowLinux.cpp)
         target_link_libraries(KalibreFramework PUBLIC PkgConfig::KF_OWN_WINDOW)
         target_compile_definitions(KalibreFramework PUBLIC KF_HAS_OWN_WINDOW_LINUX=1)
+        # Words measured as JUCE measured them: HarfBuzz itself on the font file Pango chose,
+        # at JUCE's step (DrawLinux.cpp's exactly); libpango1.0-dev brings these.
+        pkg_check_modules(KF_HARFBUZZ IMPORTED_TARGET harfbuzz pangoft2 fontconfig)
+        if(KF_HARFBUZZ_FOUND)
+            target_link_libraries(KalibreFramework PUBLIC PkgConfig::KF_HARFBUZZ)
+            target_compile_definitions(KalibreFramework PUBLIC KF_HAS_HARFBUZZ=1)
+        endif()
         # The screens as JUCE found them (XRandR's outputs, kf::ui::screens), when its headers are there (libxrandr-dev).
         pkg_check_modules(KF_XRANDR IMPORTED_TARGET xrandr)
         if(KF_XRANDR_FOUND)

@@ -72,6 +72,11 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
   Kalibre's own (18 December) the drag looked for JUCE's and never began;
   now it's Kalibre's own drag, the button's picture see-through under the
   pointer, as before.
+- On Linux words are measured as JUCE measured them, to a 65,536th of a
+  point (HarfBuzz itself, in the font Pango chose): no box a pixel wider or
+  narrower than it was. On Windows words are drawn as JUCE drew them, not
+  snapped to the pixel grid nor darkened. A question's lines are as tall as
+  JUCE's fonts (its window was a pixel short on Linux).
 - Kalibre asks each system itself about the screens, the pointer and
   whether it's in front (where windows first open, menus and the toolbox
   kept on the screen), as JUCE did: the same answers.

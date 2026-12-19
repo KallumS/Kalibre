@@ -55,7 +55,7 @@ WrappedText wrapAt (const std::vector<WrappedText::Piece>& pieces, float maxWidt
         {
             // A piece's first paragraph goes on with the last line (the title, then "\n\n" and the words).
             const auto words = wordsOf (paragraphs[p]);
-            const auto lineHeight = draw::measurer().layOut ("Ag", piece.font).height();
+            const auto lineHeight = piece.lineHeight > 0 ? piece.lineHeight : draw::measurer().layOut ("Ag", piece.font).height();
             String line;
             auto finish = [&]
             {
@@ -128,9 +128,9 @@ struct Words : View
     }
     void layOut (int width)
     {
-        const auto balanced = wrapText ({ { text, style.message } }, (float) width - 8.0f, true);
+        const auto balanced = wrapText ({ { text, style.message, style.messageHeight } }, (float) width - 8.0f, true);
         setSize (width, std::min (width, (int) (balanced.height + style.messageHeight)));
-        wrapped = wrapText ({ { text, style.message } }, (float) width - 10.0f, false);
+        wrapped = wrapText ({ { text, style.message, style.messageHeight } }, (float) width - 10.0f, false);
     }
     void resized() override { box.setBounds (localBounds()); }
     void paint (draw::Canvas& c) override
@@ -310,9 +310,9 @@ void QuestionView::layOut (float parentWidth, float parentHeight)
     const auto sw = (int) std::sqrt (style.messageHeight * wid);
     auto w = std::min (300 + sw * 2, (int) (parentW * 0.7f));
 
-    std::vector<WrappedText::Piece> pieces { { asked.title, style.title } };
+    std::vector<WrappedText::Piece> pieces { { asked.title, style.title, style.titleHeight } };
     int expected = 1;
-    if (message.isNotEmpty()) { pieces.push_back ({ "\n\n" + message, style.message }); expected += 2; }
+    if (message.isNotEmpty()) { pieces.push_back ({ "\n\n" + message, style.message, style.messageHeight }); expected += 2; }
     auto layout = wrapText (pieces, (float) w, false);
     if ((int) layout.lines.size() > expected) layout = wrapText (pieces, (float) w, true);
     textLines = layout.lines;

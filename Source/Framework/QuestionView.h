@@ -88,7 +88,9 @@ private:
 // lines nearly even (createLayoutWithBalancedLineLengths).
 struct WrappedText
 {
-    struct Piece { String text; draw::Font font; };
+    // Its words, their font, and the height of each of its lines: JUCE's font's own (its
+    // ascent and descent, as JUCE's TextLayout stacks lines), or 0 to measure "Ag".
+    struct Piece { String text; draw::Font font; float lineHeight = 0; };
     std::vector<QuestionView::Line> lines;
     float width = 0, height = 0;
 };

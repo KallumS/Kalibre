@@ -487,10 +487,14 @@ TEST ("stage 6 (0199, layer 7, piece 6): a bare window of Kalibre's own on Linux
         CHECK_EQ (a.size(), b.size());
         for (size_t i = 0; i < std::min (a.size(), b.size()); ++i) CHECK_EQ (a[i], b[i]);
     }
-    // Motif's hints: no decorations, as JUCE's (it writes the first four of the five: flags 2, decorations 0).
+    // Motif's hints: no decorations, as JUCE's (it writes the first four of the five: flags 2, decorations 0),
+    // and only where the X server knows their name (JUCE's getIfExists): with no window
+    // manager, none (Build 903).
     const auto mine = property (bare.xWindow(), "_MOTIF_WM_HINTS");
-    const auto juces = juceWrote ? property (theirs, "_MOTIF_WM_HINTS") : std::vector<long> { 2, 0, 0, 0 };
-    CHECK (mine.size() >= 3 && juces.size() >= 3);
+    const bool motifKnown = XInternAtom (d, "_MOTIF_WM_HINTS", True) != None;
+    const auto juces = juceWrote ? property (theirs, "_MOTIF_WM_HINTS") : motifKnown ? std::vector<long> { 2, 0, 0, 0 } : std::vector<long> {};
+    if (! motifKnown) CHECK (mine.empty() && juces.empty());
+    else CHECK (mine.size() >= 3 && juces.size() >= 3);
     if (mine.size() >= 3 && juces.size() >= 3)
     {
         CHECK_EQ (mine[0], juces[0]);

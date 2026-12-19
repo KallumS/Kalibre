@@ -13,13 +13,23 @@
 
 #include <cairo.h>
 #include <pango/pangocairo.h>
+#if KF_HAS_HARFBUZZ && PANGO_VERSION_CHECK (1, 48, 0)
+ #include <fontconfig/fontconfig.h>
+ #include <hb-ot.h>
+ #include <hb.h>
+ #include <pango/pangofc-font.h>
+ #define KF_EXACT_WIDTHS 1
+#endif
 
 #include <algorithm>
 #include <cmath>
 #include <cstring>
 #include <map>
+#include <mutex>
+#include <optional>
 #include <string>
 #include <tuple>
+#include <vector>
 
 namespace kf::draw
 {
@@ -137,6 +147,105 @@ struct Layout
         return std::string (pango_layout_get_text (l) + ln->start_index, (size_t) ln->length);
     }
 };
+
+// A single line's width and carets as JUCE's shaper found them. Pango keeps each glyph's
+// advance in 1/1024ths of a pixel (up to 0.02 pixels apart from JUCE's on a line, and a
+// width rounded up to the next whole one twice in 703, Build 903); JUCE asks HarfBuzz at
+// 1/65536ths of a point. So each of Pango's runs is shaped again by HarfBuzz itself, in the
+// font file Pango chose for it, made as JUCE makes its font (the face at its own scale, a
+// sub-font at the size times 65536, JUCE's getFontAtPointSizeAndScale). HarfBuzz's own objects
+// only: none of Pango's is handed to it (JUCE still carries its own copy of HarfBuzz).
+// Nothing where a run is right to left, or its font emboldened or not a file: Pango's then.
+struct Exact { float width = 0; std::vector<float> carets; };
+
+#if KF_EXACT_WIDTHS
+hb_face_t* faceFor (PangoFont* font)
+{
+    if (font == nullptr || ! PANGO_IS_FC_FONT (font)) return nullptr;
+    FcPattern* p = pango_fc_font_get_pattern (PANGO_FC_FONT (font));
+    FcChar8* file = nullptr;
+    int index = 0;
+    FcBool bold = FcFalse;
+    if (p == nullptr || FcPatternGetString (p, FC_FILE, 0, &file) != FcResultMatch || file == nullptr) return nullptr;
+    FcPatternGetInteger (p, FC_INDEX, 0, &index);
+    if (FcPatternGetBool (p, FC_EMBOLDEN, 0, &bold) == FcResultMatch && bold) return nullptr;
+    if ((index >> 16) != 0) return nullptr;   // a variable font's named instance: Pango's
+    static std::mutex lock;
+    static std::map<std::pair<std::string, int>, hb_face_t*> faces;
+    const std::lock_guard<std::mutex> g (lock);
+    const auto key = std::make_pair (std::string ((const char*) file), index);
+    if (auto it = faces.find (key); it != faces.end()) return it->second;
+    hb_blob_t* blob = hb_blob_create_from_file ((const char*) file);
+    hb_face_t* face = hb_blob_get_length (blob) > 0 ? hb_face_create (blob, (unsigned) index) : nullptr;
+    hb_blob_destroy (blob);
+    faces[key] = face;
+    return face;
+}
+
+std::optional<Exact> exactly (const Layout& l, const std::string& u, float points)
+{
+    if (l.lines() != 1) return std::nullopt;
+    struct Cluster { size_t start; float x, end; };
+    std::vector<Cluster> clusters;
+    float x = 0;
+    for (GSList* r = l.line (0)->runs; r != nullptr; r = r->next)
+    {
+        const auto* run = (const PangoGlyphItem*) r->data;
+        const PangoItem* item = run->item;
+        if ((item->analysis.level & 1) != 0) return std::nullopt;
+        hb_face_t* face = faceFor (item->analysis.font);
+        if (face == nullptr) return std::nullopt;
+        hb_font_t* base = hb_font_create (face);
+        hb_font_t* font = hb_font_create_sub_font (base);
+        hb_font_destroy (base);
+        hb_font_set_ptem (font, points);
+        const auto scale = (hb_position_t) (points * (float) (1 << 16));
+        hb_font_set_scale (font, scale, scale);
+        hb_buffer_t* b = hb_buffer_create();
+        hb_buffer_add_utf8 (b, u.data(), (int) u.size(), (unsigned) item->offset, item->length);
+        hb_buffer_guess_segment_properties (b);
+        hb_buffer_set_direction (b, HB_DIRECTION_LTR);
+        hb_shape (font, b, nullptr, 0);
+        unsigned n = 0;
+        const hb_glyph_info_t* info = hb_buffer_get_glyph_infos (b, &n);
+        const hb_glyph_position_t* pos = hb_buffer_get_glyph_positions (b, nullptr);
+        for (unsigned i = 0; i < n; ++i)
+        {
+            if (clusters.empty() || clusters.back().start != info[i].cluster) clusters.push_back ({ info[i].cluster, x, x });
+            x += (float) pos[i].x_advance / (float) (1 << 16);
+            clusters.back().end = x;
+        }
+        hb_buffer_destroy (b);
+        hb_font_destroy (font);
+    }
+    Exact e;
+    e.width = x;
+    // Each character's caret: its cluster's start, or a share of a ligature's width.
+    std::vector<size_t> starts;
+    for (size_t i = 0; i < u.size();)
+    {
+        starts.push_back (i);
+        const auto c = (unsigned char) u[i];
+        i += c < 0x80 ? 1 : (c >> 5) == 6 ? 2 : (c >> 4) == 14 ? 3 : 4;
+    }
+    size_t k = 0;
+    for (size_t s = 0; s < starts.size(); ++s)
+    {
+        while (k + 1 < clusters.size() && clusters[k + 1].start <= starts[s]) ++k;
+        if (clusters.empty()) { e.carets.push_back (0); continue; }
+        const auto& c = clusters[k];
+        const size_t next = k + 1 < clusters.size() ? clusters[k + 1].start : u.size();
+        int inCluster = 0, before = 0;
+        for (auto t : starts)
+            if (t >= c.start && t < next) { ++inCluster; if (t < starts[s]) ++before; }
+        e.carets.push_back (c.x + (c.end - c.x) * (float) before / (float) std::max (1, inCluster));
+    }
+    e.carets.push_back (e.width);
+    return e;
+}
+#else
+std::optional<Exact> exactly (const Layout&, const std::string&, float) { return std::nullopt; }
+#endif
 
 PangoContext* drawingContext (cairo_t* cr)
 {
@@ -468,8 +577,10 @@ void CairoCanvas::clipTo (Rect r)
 
 float CairoCanvas::textWidth (const String& t, Font f)
 {
-    Layout l (measuring(), t.toStdString(), f);
+    const auto u = t.toStdString();
+    Layout l (measuring(), u, f);
     pango_layout_set_single_paragraph_mode (l.l, TRUE);
+    if (auto e = exactly (l, u, f.height)) return std::ceil (e->width);
     return std::ceil (l.width());   // JUCE's getStringWidthInt rounds up
 }
 
@@ -505,6 +616,12 @@ struct PangoMeasurer : Measurer
         const auto& u = text.toStdString();
         Layout l (measuring(), u, f);
         pango_layout_set_single_paragraph_mode (l.l, TRUE);
+        if (auto e = exactly (l, u, f.height))
+        {
+            out.width = e->width;
+            out.carets = std::move (e->carets);
+            return out;
+        }
         out.width = l.width();
         // Each character's left edge: where the caret stands before it.
         for (size_t i = 0; i < u.size();)

@@ -177,6 +177,26 @@ IDWriteFontFallback* plainFallback()
     return f;
 }
 
+// Words drawn as JUCE drew them, its glyphs' outlines filled: not snapped to the pixel grid
+// (DirectWrite's default does at small sizes, and its contrast darkens them: a Lua tool's
+// words 16% more ink and up to 0.8 pixels across from JUCE's, Build 903), no gamma, grey.
+// As Linux's plainWords. Null where Windows is older than 8.1 (its defaults then).
+IDWriteRenderingParams* plainRendering()
+{
+    static IDWriteRenderingParams* params = [] () -> IDWriteRenderingParams*
+    {
+        ComPtr<IDWriteFactory2> factory;
+        if (FAILED (dw()->QueryInterface (__uuidof (IDWriteFactory2), reinterpret_cast<void**> (factory.GetAddressOf()))))
+            return nullptr;
+        IDWriteRenderingParams2* made = nullptr;
+        if (FAILED (factory->CreateCustomRenderingParams (1.0f, 0.0f, 0.0f, 0.0f, DWRITE_PIXEL_GEOMETRY_FLAT, DWRITE_RENDERING_MODE_NATURAL_SYMMETRIC,
+                                                          DWRITE_GRID_FIT_MODE_DISABLED, &made)))
+            return nullptr;
+        return made;
+    }();
+    return params;
+}
+
 // The tallest above and below the line of the fonts a line is drawn in (a fallback's
 // among them), as JUCE's line metrics take them.
 class FontsUsed final : public IDWriteTextRenderer
@@ -406,6 +426,7 @@ D2DCanvas::D2DCanvas (void* renderTarget) : native (std::make_unique<Native>())
     native->rt = (ID2D1RenderTarget*) renderTarget;
     native->rt->CreateSolidColorBrush (D2D1::ColorF (0, 0, 0, 1), &native->brush);
     native->rt->SetTextAntialiasMode (D2D1_TEXT_ANTIALIAS_MODE_GRAYSCALE);
+    if (auto* plain = plainRendering()) native->rt->SetTextRenderingParams (plain);
     native->rt->SetAntialiasMode (D2D1_ANTIALIAS_MODE_PER_PRIMITIVE);
     native->states.push_back ({});
     native->rt->GetTransform (&native->now().transform);
