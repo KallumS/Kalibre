@@ -1326,3 +1326,11 @@ All pass. Committing, then the toolbox icons, the settings windows' snapshot and
 ### Claude
 
 The toolbox cursor and Lua's gfx and JSFX pictures are drawn with JUCE's drawing itself, so they move with steps 8–9. The settings windows' snapshot can move now. Checking what its test compares:
+
+### The musician
+
+Update the repo and update the prompt
+
+### Claude
+
+Read Builds 899 to 901 (899's Mac: 733 of 736, its three failures from before their test fixes; 900 and 901 still running), and wrote them into the next prompt (`docs/sessions/2026-12-18-step-7-prompt.md`, now from step 8), the session record and CLAUDE.md.
