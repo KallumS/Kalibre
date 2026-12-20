@@ -253,8 +253,23 @@ double systemDpi()
 draw::IntRect rectOf (RECT r) { return { (int) r.left, (int) r.top, (int) (r.right - r.left), (int) (r.bottom - r.top) }; }
 } // namespace
 
+void askForSharpScreens()
+{
+    static const bool asked = []
+    {
+        // Per monitor, version 2 (Windows 10 1703 on); else version 1; else the whole system's.
+        // Refused when it's set already (a manifest, or a host's): left as it is.
+        if (SetProcessDpiAwarenessContext (DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2)) return true;
+        if (GetLastError() == ERROR_ACCESS_DENIED) return true;
+        if (SetProcessDpiAwarenessContext (DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE)) return true;
+        return SUCCEEDED (SetProcessDpiAwareness (PROCESS_PER_MONITOR_DPI_AWARE));
+    }();
+    (void) asked;
+}
+
 std::vector<Screen> screens()
 {
+    askForSharpScreens();
     std::vector<Monitor> monitors;
     EnumDisplayMonitors (nullptr, nullptr, &eachMonitor, (LPARAM) &monitors);
     const double global = systemDpi();
@@ -478,5 +493,9 @@ std::vector<Screen> screens()
 draw::Point pointerNow() { return {}; }
 bool buttonsHeldNow() { return false; }
 bool inFront() { return active(); }
+#endif
+
+#if ! KF_WINDOWS
+void askForSharpScreens() {}   // the Mac and Linux draw sharp on every screen as they are
 #endif
 } // namespace kf::ui

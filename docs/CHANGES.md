@@ -11,6 +11,17 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
 
 ## 20 December 2026
 
+- Kalibre has its own MP3 encoder (0200), written after shine's step for
+  step: it writes shine's bytes exactly (264 test encodes at every rate
+  and bitrate, mono and stereo). The export still uses shine until each
+  system's answers are kept; then shine's download goes.
+- On Windows, Kalibre asks again for sharp drawing on high-resolution
+  screens (per-monitor DPI awareness), which JUCE used to ask for: found
+  by the second check of the plan (`docs/research/STAGE-6-PLAN-AUDIT-2.md`).
+- What Build 917 found, each explained: the tests' kept answers for
+  Windows' scans and ARA sizes, and Linux's two sets of Opus answers, now
+  hold what JUCE gave there; two tests wait as a host would.
+
 - JUCE is gone from Kalibre (0199 layer 7, piece 9): the build no longer
   downloads it, and nothing in Kalibre, its tests or its tools uses it
   (`tools/juce_uses.py --everything` says 0). Before it went, CI's runs

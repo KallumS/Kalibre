@@ -10,6 +10,7 @@
 #include "TheLook.h"
 #include "References.h"
 #include "Uikf.h"
+#include "Screens.h"
 
 #if KF_WINDOWS
 #include "DrawWin.h"
@@ -29,6 +30,7 @@
 #include <cstdio>
 #include <cstring>
 #include <functional>
+#include <thread>
 #include <string>
 #include <vector>
 
@@ -669,6 +671,22 @@ TEST ("stage 6 (0199, layer 7, piece 6): a bare window of Kalibre's own on Windo
         CHECK_EQ ((long long) (GetWindowLongPtrW ((HWND) bare.hwnd(), GWL_EXSTYLE) & exStyles), (long long) ((LONG_PTR) std::stoll (kept[1]) & exStyles));
         CHECK ((GetWindowLongPtrW ((HWND) bare.hwnd(), GWL_EXSTYLE) & WS_EX_TOOLWINDOW) != 0);
     }
+}
+
+// Found by the plan's second audit (docs/research/STAGE-6-PLAN-AUDIT-2.md, item 2): JUCE asked
+// Windows for per-monitor DPI awareness before its first window, and with JUCE gone nothing
+// did, so Windows would stretch Kalibre's windows on a high-resolution screen, blurred, and
+// tell it every screen is 96 dots an inch. Kalibre asks as JUCE did: per monitor, version 2.
+TEST ("ui (0199, layer 7): Kalibre on Windows asks for sharp drawing on every screen (per-monitor DPI awareness, version 2) before listing the screens or making a window, as JUCE did")
+{
+    (void) kf::ui::screens();
+    const auto context = GetThreadDpiAwarenessContext();
+    CHECK_EQ ((int) GetAwarenessFromDpiAwarenessContext (context), (int) DPI_AWARENESS_PER_MONITOR_AWARE);
+    CHECK (AreDpiAwarenessContextsEqual (context, DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2));
+    // And on another thread (the whole program's, not one thread's).
+    bool otherAware = false;
+    std::thread ([&] { otherAware = AreDpiAwarenessContextsEqual (GetThreadDpiAwarenessContext(), DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2) != FALSE; }).join();
+    CHECK (otherAware);
 }
 
 #endif

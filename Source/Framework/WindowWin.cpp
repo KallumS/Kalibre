@@ -334,6 +334,7 @@ constexpr const wchar_t* popupClass = L"KalibreOwnPopup";   // a shadow under it
 
 void registerClasses()
 {
+    askForSharpScreens();   // before the first window, as JUCE asked
     static bool done = []
     {
         WNDCLASSEXW c {};

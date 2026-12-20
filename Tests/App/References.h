@@ -168,14 +168,14 @@ inline int differingWords (const kf::String& name, const std::vector<std::string
 
 // How many of Kalibre's cases differ from JUCE's kept ones (a case missing counts); the
 // first few named by their number.
-inline int differingLines (const kf::String& name, const std::vector<std::string>& ours)
+inline int differingLines (const kf::String& name, const std::vector<std::string>& ours, bool quiet = false)
 {
     const auto kept = kf::fromLines (references::kept (name));
     int apart = 0;
     const size_t n = std::max (ours.size(), kept.size() > 0 && kept.back().isEmpty() ? kept.size() - 1 : kept.size());
     for (size_t i = 0; i < n; ++i)
         if (i >= ours.size() || i >= kept.size() || kept[i].toStdString() != fingerprint (ours[i]))
-            if (++apart <= 5)
+            if (++apart <= 5 && ! quiet)
                 std::printf ("  case %d differs from JUCE's: %s\n", (int) i, i < ours.size() ? ours[i].substr (0, 300).c_str() : "(none)");
     return apart;
 }
@@ -210,7 +210,19 @@ inline kf::String onThisScreen (const kf::String& name)
 // one, else JUCE's live lines (empty once JUCE has gone: then every case counts).
 inline int differingOnThisSystem (const kf::String& name, const std::vector<std::string>& ours, const std::vector<std::string>& juceLive)
 {
-    if (recording() || file (perSystem (name)).existsAsFile()) return differingLines (perSystem (name), ours);
+    if (recording() || file (perSystem (name)).existsAsFile())
+    {
+        // JUCE's answers where CI's machines of one system gave two sets (Linux's Opus: Build
+        // 916 got one, 917 the other, as JUCE's recordings did): the second kept beside as
+        // "<name>-<system>-other", either held to.
+        const auto other = name + "-" + systemName() + "-other.txt";
+        if (! recording() && file (other).existsAsFile() && differingLines (other, ours, true) == 0)
+        {
+            std::printf ("  the same as JUCE's other kept answers (%s)\n", other.toRawUTF8());
+            return 0;
+        }
+        return differingLines (perSystem (name), ours);
+    }
     std::printf ("  no answers of JUCE's kept for this system (%s): checked against JUCE's live\n", perSystem (name).toRawUTF8());
     int apart = 0;
     for (size_t i = 0; i < std::max (ours.size(), juceLive.size()); ++i)

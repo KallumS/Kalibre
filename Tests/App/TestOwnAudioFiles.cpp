@@ -40,6 +40,7 @@
 #include <cstring>
 #include <map>
 #include <random>
+#include <span>
 #include <thread>
 #include <type_traits>
 #include <unordered_map>
@@ -2299,4 +2300,191 @@ TEST ("audio files (0199, layer 7, piece 8): Kalibre's own Ogg Vorbis and Opus w
     CHECK (refused > 0);   // more channels than Opus takes
     CHECK_EQ (leftOver, 0);
     CHECK_EQ (apart, 0);
+}
+
+// 0200: Kalibre's own MP3 encoder, written after shine's, writes shine's bytes, while
+// shine is still fetched to compare it with (as JUCE's writers were, layer 5).
+#include "Mp3Encoder.h"
+
+namespace
+{
+// What shine and Kalibre's encoder write from the same samples, at a rate, bitrate and
+// mode, a pass at a time: by channel (two arrays) or interleaved (one).
+struct Mp3Pair { std::string shine, ours; bool taken = false; };
+Mp3Pair bothMp3 (const std::vector<std::vector<int16_t>>& audio, int rate, int kbps, int mode, int emphasis, bool copyright, bool original, bool interleaved)
+{
+    Mp3Pair p;
+    const int channels = (int) audio.size();
+    const bool shineTakes = shine_check_config (rate, kbps) >= 0;
+    const int ourVersion = kf::audio::Mp3Encoder::mpegVersion (rate, kbps);
+    CHECK_EQ (ourVersion, shine_check_config (rate, kbps));
+    if (! shineTakes) return p;
+    shine_config_t config {};
+    shine_set_config_mpeg_defaults (&config.mpeg);
+    config.wave.channels = channels == 1 ? PCM_MONO : PCM_STEREO;
+    config.wave.samplerate = rate;
+    config.mpeg.mode = (decltype (config.mpeg.mode)) mode;
+    config.mpeg.bitr = kbps;
+    config.mpeg.emph = (decltype (config.mpeg.emph)) emphasis;
+    config.mpeg.copyright = copyright ? 1 : 0;
+    config.mpeg.original = original ? 1 : 0;
+    shine_t shine = shine_initialise (&config);
+    kf::audio::Mp3Encoder::Settings s;
+    s.channels = channels;
+    s.sampleRate = rate;
+    s.kbps = kbps;
+    s.mode = (kf::audio::Mp3Encoder::Mode) mode;
+    s.emphasis = (kf::audio::Mp3Encoder::Emphasis) emphasis;
+    s.copyright = copyright;
+    s.original = original;
+    kf::audio::Mp3Encoder ours (s);
+    CHECK (shine != nullptr);
+    CHECK (ours.isValid());
+    if (shine == nullptr || ! ours.isValid()) return p;
+    p.taken = true;
+    const int perPass = shine_samples_per_pass (shine);
+    CHECK_EQ (ours.samplesPerPass(), perPass);
+    const int frames = (int) audio[0].size();
+    std::vector<std::vector<int16_t>> pass ((size_t) channels, std::vector<int16_t> ((size_t) perPass));
+    std::vector<int16_t> mixed ((size_t) (perPass * channels));
+    for (int pos = 0; pos < frames; pos += perPass)
+    {
+        for (int ch = 0; ch < channels; ++ch)
+            for (int i = 0; i < perPass; ++i)
+            {
+                const auto v = pos + i < frames ? audio[(size_t) ch][(size_t) (pos + i)] : (int16_t) 0;
+                pass[(size_t) ch][(size_t) i] = v;
+                mixed[(size_t) (i * channels + ch)] = v;
+            }
+        int written = 0;
+        unsigned char* data = nullptr;
+        std::span<const std::uint8_t> mine;
+        if (interleaved)
+        {
+            data = shine_encode_buffer_interleaved (shine, mixed.data(), &written);
+            mine = ours.encodeInterleaved (mixed.data());
+        }
+        else
+        {
+            int16_t* both[2] { pass[0].data(), pass[(size_t) (channels - 1)].data() };
+            const std::int16_t* const bothOurs[2] { pass[0].data(), pass[(size_t) (channels - 1)].data() };
+            data = shine_encode_buffer (shine, both, &written);
+            mine = ours.encode (bothOurs);
+        }
+        if (data != nullptr && written > 0) p.shine.append ((const char*) data, (size_t) written);
+        p.ours.append ((const char*) mine.data(), mine.size());
+    }
+    int written = 0;
+    if (auto* data = shine_flush (shine, &written); data != nullptr && written > 0) p.shine.append ((const char*) data, (size_t) written);
+    const auto rest = ours.flush();
+    p.ours.append ((const char*) rest.data(), rest.size());
+    shine_close (shine);
+    return p;
+}
+
+// Samples to encode: a tone with noise and the extremes (as above), silence, silence then
+// sound, full-scale noise (-32768 too), a quiet tone, and steps.
+std::vector<std::vector<int16_t>> mp3Samples (int kind, int channels, int frames, int rate, std::mt19937& rng)
+{
+    std::vector<std::vector<int16_t>> a ((size_t) channels, std::vector<int16_t> ((size_t) frames));
+    if (kind == 0)
+    {
+        const auto s = sound (channels, frames, rate, rng);
+        for (int ch = 0; ch < channels; ++ch)
+            for (int i = 0; i < frames; ++i) a[(size_t) ch][(size_t) i] = (int16_t) kf::roundToInt (kf::limit (-1.0f, 1.0f, s.getSample (ch, i)) * 32767.0f);
+    }
+    else if (kind == 2 || kind == 3)
+    {
+        std::uniform_int_distribution<int> any (-32768, 32767);
+        for (auto& ch : a)
+            for (int i = 0; i < frames; ++i)
+                ch[(size_t) i] = (kind == 2 && i < frames / 2) ? (int16_t) 0 : (int16_t) (kind == 3 ? any (rng) : any (rng) / 8);
+    }
+    else if (kind == 4)
+    {
+        for (int ch = 0; ch < channels; ++ch)
+            for (int i = 0; i < frames; ++i) a[(size_t) ch][(size_t) i] = (int16_t) (6.0 * std::sin (2.0 * 3.141592653589793 * 440.0 * (ch + 1) * i / rate));
+    }
+    else if (kind == 5)
+    {
+        for (auto& ch : a)
+            for (int i = 0; i < frames; ++i) ch[(size_t) i] = (int16_t) (((i / 300) % 2) != 0 ? 32767 : -32768);
+    }
+    return a;   // kind 1: silence
+}
+} // namespace
+
+TEST ("audio files (0200): Kalibre's own MP3 encoder writes shine's bytes, byte for byte: every rate and bitrate, mono and stereo, each mode, by channel or interleaved, from silence to full-scale noise")
+{
+    std::mt19937 rng (200);
+    static constexpr int rates[] { 8000, 11025, 12000, 16000, 22050, 24000, 32000, 44100, 48000 };
+    static constexpr int mpeg1Kbps[] { 32, 40, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320 };
+    static constexpr int mpeg2Kbps[] { 8, 16, 24, 32, 40, 48, 56, 64, 80, 96, 112, 128, 144, 160 };
+    int encoded = 0, same = 0, refused = 0;
+    std::string firstApart;
+    std::vector<std::string> shines;   // shine's answer a case: its length and fingerprint
+    auto compare = [&] (const Mp3Pair& p, const std::string& what)
+    {
+        shines.push_back (what + ": " + (p.taken ? std::to_string (p.shine.size()) + " bytes " + refs::fingerprint (p.shine) : std::string ("refused")));
+        if (! p.taken) { ++refused; return; }
+        ++encoded;
+        if (p.shine == p.ours && ! p.shine.empty()) ++same;
+        else if (firstApart.empty())
+        {
+            size_t at = 0;
+            while (at < p.shine.size() && at < p.ours.size() && p.shine[at] == p.ours[at]) ++at;
+            firstApart = what + ": " + std::to_string (p.shine.size()) + " bytes by shine, " + std::to_string (p.ours.size()) + " by Kalibre's, first apart at " + std::to_string (at);
+        }
+    };
+    for (const int rate : rates)
+        for (const int kbps : rate >= 32000 ? std::span<const int> (mpeg1Kbps) : std::span<const int> (mpeg2Kbps))
+            for (const int channels : { 1, 2 })
+            {
+                const int kind = (int) (rng() % 6);
+                const int frames = rate / 3 + (int) (rng() % 2000);
+                const int mode = channels == 1 ? 3 : (int) (rng() % 3);
+                const auto audio = mp3Samples (kind, channels, frames, rate, rng);
+                compare (bothMp3 (audio, rate, kbps, mode, 0, false, true, (rng() % 2) != 0),
+                         std::to_string (rate) + " Hz, " + std::to_string (kbps) + " kbps, " + std::to_string (channels) + " ch, samples " + std::to_string (kind));
+            }
+    // Every kind of samples, and the header's other words, at the rates Kalibre exports at.
+    for (const int rate : { 44100, 48000, 32000, 22050 })
+        for (int kind = 0; kind < 6; ++kind)
+            for (const int channels : { 1, 2 })
+            {
+                const int emphasis = (int) (rng() % 3) == 2 ? 3 : (int) (rng() % 2);
+                const auto audio = mp3Samples (kind, channels, rate * 2 + (int) (rng() % 999), rate, rng);
+                compare (bothMp3 (audio, rate, rate >= 32000 ? 192 : 64, channels == 1 ? 3 : 1, emphasis, (rng() % 2) != 0, (rng() % 2) != 0, kind % 2 != 0),
+                         std::to_string (rate) + " Hz, " + std::to_string (channels) + " ch, samples " + std::to_string (kind) + ", long");
+            }
+    // Rates and bitrates neither takes.
+    for (const auto& [rate, kbps] : std::vector<std::pair<int, int>> { { 44100, 8 }, { 8000, 320 }, { 96000, 128 }, { 44100, 129 }, { 0, 0 } })
+    {
+        compare (bothMp3 ({ std::vector<int16_t> (100) }, rate, kbps, 3, 0, false, true, false), "refused");
+        kf::audio::Mp3Encoder::Settings s;
+        s.sampleRate = rate;
+        s.kbps = kbps;
+        CHECK (! kf::audio::Mp3Encoder (s).isValid());
+    }
+    std::printf ("    %d encoded, %d the same bytes as shine's; %d refused by both\n", encoded, same, refused);
+    // shine's answers kept a file per system (the samples are made by each system's own
+    // random numbers and sines), so Kalibre's encoder is still held to them once shine's
+    // download goes. Where this system's aren't kept yet, they're printed to be kept.
+    const auto keptName = refs::perSystem ("audio-files/mp3-by-shine");
+    if (refs::recording() || ! refs::file (keptName).existsAsFile())
+    {
+        for (auto& l : shines) std::printf ("    shine's, to keep: %s\n", refs::fingerprint (l).c_str());
+        if (refs::recording()) refs::keepLines (keptName, shines);
+    }
+    else
+    {
+        const int apart = refs::differingLines (keptName, shines);
+        if (apart > 0)   // a build that rounds its own way (Release): this build's, to keep beside
+            for (auto& l : shines) std::printf ("    shine's, to keep: %s\n", refs::fingerprint (l).c_str());
+        CHECK_EQ (apart, 0);
+    }
+    if (! firstApart.empty()) std::printf ("    the first apart: %s\n", firstApart.c_str());
+    CHECK_EQ (encoded, 264);   // MPEG 1 and 2: 14 bitrates; 2.5: 8 (to 64), mono and stereo; and the 48 long ones
+    CHECK_EQ (same, encoded);
+    CHECK_EQ (refused, 41);   // MPEG 2.5 above 64 kbps, at three rates, mono and stereo, and the 5 above
 }

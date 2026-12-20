@@ -43,6 +43,11 @@ struct Screen
 
 // Every screen, the main one first, as the system says now.
 std::vector<Screen> screens();
+
+// Windows: asks, once, for sharp drawing on every screen (per-monitor DPI awareness,
+// version 2, as JUCE asked), so Windows neither stretches Kalibre's windows nor says every
+// screen is 96 dots an inch. screens() and the first window ask; elsewhere it does nothing.
+void askForSharpScreens();
 std::optional<Screen> mainScreen();
 // The screen a point is on, or the one whose middle is nearest (JUCE's getDisplayForPoint).
 std::optional<Screen> screenAt (draw::Point);

@@ -92,6 +92,9 @@ switch, as the window's and the audio files' do.
   layer, after the code they test, with the same rule as ever (a test
   changes only for an API move, to wait for slow CI, or when brand new).
 - Kalibre Player (KallumS/Kalibre-Music-Player) follows each layer.
+- After stage 6 comes a new major version of Kalibre (the musician's
+  choice): settings and songs saved by older versions needn't keep
+  working, so what was kept only for them may go.
 
 ## Progress
 
@@ -2003,6 +2006,28 @@ switch, as the window's and the audio files' do.
   label 40 of 255 apart, its single pixels being JUCE's exactly). The
   Mac's timers at 50 ms: held within a fifth and two of JUCE's kept count,
   as at 10 ms, since JUCE's no longer runs in the same second.
+- Build 917 (20 December): the Mac green. Windows: the scans' answers
+  re-keyed (each of its five exactly JUCE's Build 915 words with the build
+  put back); the ARA model's kept story held the Mac's sizes, where three
+  of Windows' structs are 4 bytes less (Build 915, asking JUCE live, had
+  found Kalibre's the same as JUCE's there): kept as `ara/model-windows.txt`;
+  the drawn menu's pointer test waits for a busy machine's look (a test may
+  wait for slow CI). Linux: the Opus answers came out as JUCE's Debug
+  recording this time and as its Release one in Build 916 (case for case,
+  by fingerprint): CI's machines give one set or the other, as JUCE's did,
+  so both are kept and either holds (`*-linux-other.txt`). The plug-in's
+  right-click menu: with no window open, neither JUCE's hosting nor
+  Kalibre's offers a Linux plug-in a run loop (JUCE's only through a
+  window's plug frame, as Kalibre's), so the test plug-in hands a value
+  it's told off its own thread back with the next audio block; the test
+  plays blocks while it waits, as a host's audio does (it passed before
+  only because an earlier test's window had left the plug-in taking the
+  message thread for its own). Found by the second audit
+  (`docs/research/STAGE-6-PLAN-AUDIT-2.md`): Windows' sharp drawing on
+  high-resolution screens (per-monitor DPI awareness) was JUCE's to ask
+  for, and nothing asked with JUCE gone: `kf::ui::askForSharpScreens`
+  asks before the screens are listed or a window made, from a Windows
+  test that fails first.
 - Build 897's rerun (16 December): the Mac's buffer sizes were the same
   both ways this time (the extra lines said Kalibre reads 16 to 4096 where
   the device says 15 to 4096, as JUCE); the no-denormals test was already

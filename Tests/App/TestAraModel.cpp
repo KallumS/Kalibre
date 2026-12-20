@@ -362,7 +362,7 @@ TEST ("ARA (0199, layer 7, piece 5c, step 8): Kalibre's own ARA document model a
     own.push_back ("region sequence properties " + std::to_string (kal::ara::RegionSequence::getEmptyProperties().structSize));
     // JUCE's story kept: written on 20 December from this story told to Kalibre's model, the
     // day the test, still telling it to JUCE's too, last found them the same call for call
-    // (the Mac's run before JUCE went); refs and sizes are the same on every system.
+    // (the Mac's run before JUCE went). Refs are the same on every system; sizes on Windows are 4 bytes less in three structs, as JUCE's were there (Build 915 asked it live), kept as ara/model-windows.txt (Build 917).
     CHECK_EQ (kal::testing::references::differingWords ("ara/model.txt", own), 0);
 }
 

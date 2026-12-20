@@ -1658,7 +1658,7 @@ struct ContextMenu final : public Counted<Vst::IContextMenu>
         if (auto* editor = owner.holder != nullptr ? owner.holder->getActiveEditor() : nullptr)
         {
             auto* shown = dynamic_cast<PluginViewEditor*> (editor);
-           #if KF_WINDOWS   // JUCE's per-monitor DPI awareness, on by default and never turned off
+           #if KF_WINDOWS   // per-monitor DPI awareness, which Kalibre asks for as JUCE did (kf::ui::askForSharpScreens)
             if (const float s = shown != nullptr ? shown->pluginView().area().pixelsPerPoint() : editor->pixelScale(); s > 0)
             {
                 x = kf::roundToInt (x / s);

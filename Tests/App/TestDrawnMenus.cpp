@@ -944,6 +944,7 @@ TEST ("stage 6 (0199, layer 5): with the pointer over Kalibre's drawn menu and K
         moveTo (itemAt (true, 1, 0));
         moveTo (itemAt (true, 1, 2));
         settle (60);   // its looks round, 20 a second: still open with the pointer over it
+        for (int i = 0; i < 40 && DrawnMenu::litOf (1) != 2; ++i) settle (50);   // a busy CI machine's look comes late (Build 917, Windows)
         CHECK_EQ (DrawnMenu::levels(), 2);
         CHECK_EQ (DrawnMenu::litOf (1), 2);
         kf::Thread::sleep (260);

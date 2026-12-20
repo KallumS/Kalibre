@@ -800,6 +800,20 @@ void askForMenu (P& p)
     midi.addEvent (S::Message::noteOn (1, 126, (std::uint8_t) 100), 3);
     p.processBlock (buffer, midi);
 }
+// A silent block, as a host's audio keeps playing them: on Linux, with no window of the
+// plug-in's open, neither Kalibre's host nor JUCE's offers it a run loop (JUCE's only through
+// its window's plug frame, as Kalibre's), so a value it's told off its own thread (the menu's
+// choice, on the message thread) comes back with the next block. Build 915 onwards: before,
+// an earlier test's window had left it taking the message thread for its own.
+template <typename P>
+void playABlock (P& p)
+{
+    using S = Side<std::decay_t<P>>;
+    typename S::Audio buffer (std::max (p.getTotalNumInputChannels(), p.getTotalNumOutputChannels()), block);
+    buffer.clear();
+    typename S::Midi midi;
+    p.processBlock (buffer, midi);
+}
 } // namespace
 
 TEST ("own hosting, VST3: a plug-in's right-click menu is shown by Kalibre, as JUCE's hosting shows it: its items, a group as a submenu, a tick, a greyed one; the one chosen told to it")
@@ -837,15 +851,15 @@ TEST ("own hosting, VST3: a plug-in's right-click menu is shown by Kalibre, as J
     CHECK_EQ (seen, String ("0 Width [2147483647 Half Width|]|---|7 Full Width (ticked)|8 Unavailable (greyed)|"));
     // The ticked one chosen: told to the plug-in (Width all the way up).
     kal::uikf::chooseInHeldMenu (7);
-    // Waited for (Build 910's Linux, busy recording, saw it after 300 ms), not a time.
-    waitUntil ([&] { return parameterNamed (*own, "Width")->getValue() == 1.0f; }, 3000);
+    // Waited for (Build 910's Linux, busy recording, saw it after 300 ms), not a time, blocks playing.
+    waitUntil ([&] { playABlock (*own); return parameterNamed (*own, "Width")->getValue() == 1.0f; }, 3000);
     CHECK_EQ (parameterNamed (*own, "Width")->getValue(), 1.0f);
     // The one tagged 0, chosen from its submenu: told as 0 (Width half way).
     askForMenu (*own);
     kf::messages::runDispatchLoopUntil (300);
     CHECK (kal::uikf::heldMenu() != nullptr);
     kal::uikf::chooseInHeldMenu (0x7fffffff);
-    waitUntil ([&] { return parameterNamed (*own, "Width")->getValue() == 0.5f; }, 3000);
+    waitUntil ([&] { playABlock (*own); return parameterNamed (*own, "Width")->getValue() == 0.5f; }, 3000);
     CHECK_EQ (parameterNamed (*own, "Width")->getValue(), 0.5f);
     }
     else

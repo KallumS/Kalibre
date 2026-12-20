@@ -7,12 +7,23 @@
 #pragma once
 
 #define LILV_DYN_MANIFEST
-#define LILV_STATIC
 #define LV2_STATIC
-#define SERD_STATIC
-#define SORD_STATIC
-#define SRATOM_STATIC
-#define ZIX_STATIC
+// Also given by the build (cmake/App.cmake), to every file that includes their headers.
+#ifndef LILV_STATIC
+ #define LILV_STATIC
+#endif
+#ifndef SERD_STATIC
+ #define SERD_STATIC
+#endif
+#ifndef SORD_STATIC
+ #define SORD_STATIC
+#endif
+#ifndef SRATOM_STATIC
+ #define SRATOM_STATIC
+#endif
+#ifndef ZIX_STATIC
+ #define ZIX_STATIC
+#endif
 
 #define LILV_VERSION "0.24.12"
 #define SERD_VERSION "0.30.10"
