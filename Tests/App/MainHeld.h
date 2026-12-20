@@ -5,6 +5,7 @@
 // the app (ui::setHostView).
 #pragma once
 
+#include "Held.h"   // areaIn, findIn, allIn
 #include "Image.h"
 #include "MainView.h"
 #include "Theme.h"
@@ -49,28 +50,4 @@ struct MainHeld
     kf::ui::Window window;
 };
 
-// A view's place in one it's inside (its parents' places added up, through their
-// transforms' places, as boundsInParent gives them).
-inline kf::draw::Rect areaIn (const kf::ui::View& top, const kf::ui::View& v)
-{
-    auto r = v.localBounds();
-    for (const kf::ui::View* at = &v; at != nullptr && at != &top; at = at->parent())
-    {
-        const auto b = at->boundsInParent();
-        r.x += b.x;
-        r.y += b.y;
-    }
-    return r;
-}
-
-// The first view of a kind in a tree (itself, then its children's trees, in order)
-// that passes: nullptr if none.
-template <typename T>
-T* findIn (kf::ui::View& top, const std::function<bool (T&)>& passes = {})
-{
-    if (auto* t = dynamic_cast<T*> (&top); t != nullptr && (! passes || passes (*t))) return t;
-    for (auto* child : top.children())
-        if (auto* found = findIn<T> (*child, passes)) return found;
-    return nullptr;
-}
 } // namespace kal::testing

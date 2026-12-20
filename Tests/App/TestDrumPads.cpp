@@ -13,7 +13,7 @@
 #include "Engine.h"
 #include "PatternEditors.h"
 #include "Theme.h"
-#include "JuceLook.h"
+#include "Held.h"   // a view in a window of Kalibre's own (0199 layer 7, piece 8, step c)
 
 using namespace kal;
 using namespace juce;
@@ -70,11 +70,6 @@ std::vector<kf::ui::View*> tilesOf (kf::ui::View& ed)
     for (auto* ch : ed.children()) if (dynamic_cast<kf::ui::DropTarget*> (ch) != nullptr) out.push_back (ch);
     return out;
 }
-std::vector<kf::ui::View*> tilesOf (Component& ed)
-{
-    if (auto* p = editors::panelOf (&ed)) return tilesOf (*p);
-    return {};
-}
 // A drag from within Kalibre (the Sounds tab's, the browser's), as Kalibre's own windows hand it on.
 kf::ui::DragItem dragOf (const String& description, kf::draw::Point at = {})
 {
@@ -91,17 +86,6 @@ theme::HouseButton* buttonNamed (kf::ui::View& in, const String& text)
     for (auto* ch : in.children())
     {
         if (auto* b = dynamic_cast<theme::HouseButton*> (ch); b && b->getButtonText() == text) return b;
-        if (auto* b = buttonNamed (*ch, text)) return b;
-    }
-    return nullptr;
-}
-theme::HouseButton* buttonNamed (Component& in, const String& text)
-{
-    if (auto* own = dynamic_cast<uikf::JuceView*> (&in))
-        if (auto* b = buttonNamed (own->view, text)) return b;
-    for (auto* ch : in.getChildren())
-    {
-        if (auto* b = uikf::viewIn<theme::HouseButton> (ch); b && b->getButtonText() == text) return b;
         if (auto* b = buttonNamed (*ch, text)) return b;
     }
     return nullptr;
@@ -244,8 +228,7 @@ TEST ("drum pads: a pad can be a plug-in, sent its note on each hit; its setting
 
 TEST ("drum pads: an edit is one undo step; on its track the drum grid's rows are the pads with sounds, and its clips open there (0128)")
 {
-    theme::JuceLook look;
-    LookAndFeel::setDefaultLookAndFeel (&look);
+    theme::LookAndFeel look;
     {
         PluginManager plugins;
         Engine engine (plugins);
@@ -283,17 +266,15 @@ TEST ("drum pads: an edit is one undo step; on its track the drum grid's rows ar
         c.editor = EditorKind::PianoRoll;
         c.selectClip (clip);
         CHECK (c.editor == EditorKind::Drums);
-        uikf::Carried<DrumGrid> grid (c);   // Kalibre's own view (0197)
+        testing::Held<DrumGrid> grid (c);   // Kalibre's own view (0197) in a window of its own (0199 layer 7, piece 8)
         grid.setSize (900, 400);
         CHECK_EQ (grid->preferredHeight(), 3 * theme::px (24) + 8 + theme::px (34));
     }
-    LookAndFeel::setDefaultLookAndFeel (nullptr);
 }
 
 TEST ("drum pads: its window shows sixteen pads, the lowest at the bottom left; any of the 128 can be shown; sounds dropped on a pad play it (0128)")
 {
-    theme::JuceLook look;
-    LookAndFeel::setDefaultLookAndFeel (&look);
+    theme::LookAndFeel look;
     {
         PluginManager plugins;
         Engine engine (plugins);
@@ -305,9 +286,9 @@ TEST ("drum pads: its window shows sixteen pads, the lowest at the bottom left; 
         auto* d = kfOf<DrumPadsProcessor> (engine.deviceInstance (dev));
         CHECK (d != nullptr);
         if (! d) return;
-        std::unique_ptr<juce::Component> ed (testing::makeWindow (*engine.deviceInstance (dev)));
+        auto ed = testing::heldWindow (*engine.deviceInstance (dev));   // Kalibre's own window (0199 layer 7, piece 8)
         ed->setSize (1120, 300);
-        auto tiles = tilesOf (*ed);
+        auto tiles = tilesOf (**ed);
         CHECK_EQ (tiles.size(), (size_t) 16);
         if (tiles.size() != 16) return;
         auto* first = tiles[0];
@@ -346,22 +327,20 @@ TEST ("drum pads: its window shows sixteen pads, the lowest at the bottom left; 
 
         // M and S on a tile: one undo step each.
         d->setView (36);
-        ed->resized();
+        (*ed)->resized();
         auto* m = buttonNamed (*tiles[0], "M");
         CHECK (m != nullptr);
         if (m) { m->triggerClick(); kf::messages::runDispatchLoopUntil (20); }
         CHECK (d->kit().pads[36].mute);
         CHECK_EQ (c.history.size(), steps + 3);
-        auto* unsolo = buttonNamed (*ed, "Unsolo All");
+        auto* unsolo = buttonNamed (**ed, "Unsolo All");
         CHECK (unsolo != nullptr && ! unsolo->isEnabled());
     }
-    LookAndFeel::setDefaultLookAndFeel (nullptr);
 }
 
 TEST ("drum pads: Random Samples gives each of the sixteen pads shown a drum of its kind, one undo step (0128)")
 {
-    theme::JuceLook look;
-    LookAndFeel::setDefaultLookAndFeel (&look);
+    theme::LookAndFeel look;
     {
         PluginManager plugins;
         Engine engine (plugins);
@@ -384,8 +363,8 @@ TEST ("drum pads: Random Samples gives each of the sixteen pads shown a drum of 
             ix.items[it.path] = it;
         }
         c.soundsIndex = [&ix] { return &ix; };
-        std::unique_ptr<juce::Component> ed (testing::makeWindow (*engine.deviceInstance (dev)));
-        auto* fill = buttonNamed (*ed, "Random Samples");
+        auto ed = testing::heldWindow (*engine.deviceInstance (dev));
+        auto* fill = buttonNamed (**ed, "Random Samples");
         CHECK (fill != nullptr);
         if (! fill) return;
         const auto steps = c.history.size();
@@ -401,17 +380,14 @@ TEST ("drum pads: Random Samples gives each of the sixteen pads shown a drum of 
         c.undo();
         CHECK (d->kit().pads[36].sample.empty());
     }
-    LookAndFeel::setDefaultLookAndFeel (nullptr);
 }
 
 #include "DeviceRack.h"
-#include "UiJuce.h"
 #include "Window.h"
 
 TEST ("drum pads: a sound dragged from the browser onto its window in the rack plays the pad it's let go over, handed on by the panel (the Mac's native views, 0116, 0128)")
 {
-    theme::JuceLook look;
-    LookAndFeel::setDefaultLookAndFeel (&look);
+    theme::LookAndFeel look;
     {
         PluginManager plugins;
         Engine engine (plugins);
@@ -424,39 +400,35 @@ TEST ("drum pads: a sound dragged from the browser onto its window in the rack p
         {
             OwnProcessor held (std::make_unique<DrumPadsProcessor> (plugins));   // as the engine holds it
             auto& d = *kfOf<DrumPadsProcessor> (&held);
-            std::unique_ptr<juce::Component> ed (testing::makeWindow (held));
+            auto ed = testing::heldWindow (held);
             ed->setSize (1120, 300);
-            auto* target = dynamic_cast<DragAndDropTarget*> (ed.get());
+            auto* target = dynamic_cast<kf::ui::DropTarget*> (ed->get());
             CHECK (target != nullptr);
-            auto tiles = tilesOf (*ed);
+            auto tiles = tilesOf (**ed);
             if (target && tiles.size() == 16)
             {
                 const auto snare = flat ("Window Snare", 0.1, 0.3f);
                 const auto at = centreOf (tiles[2]);   // pad 38
-                DragAndDropTarget::SourceDetails drop (var ("file:" + snare.getFullPathName()), nullptr, at);
-                CHECK (target->isInterestedInDragSource (drop));
-                target->itemDropped (drop);
+                const auto drop = dragOf ("file:" + snare.getFullPathName(), { (float) at.x, (float) at.y });
+                CHECK (target->interestedInDrag (drop));
+                target->dropped (drop);
                 CHECK_EQ (String (d.kit().pads[38].sample), snare.getFullPathName());
                 // Between the pads: nothing.
-                DragAndDropTarget::SourceDetails nowhere (var ("file:" + snare.getFullPathName()), nullptr, { 2, 2 });
-                target->itemDropped (nowhere);
+                target->dropped (dragOf ("file:" + snare.getFullPathName(), { 2.0f, 2.0f }));
                 CHECK_EQ (drumpads::sounding (d.kit()).size(), (size_t) 1);
             }
         }
         // In the rack: its panel hands the drop on.
-        uikf::Carried<DeviceRack> rack (c);
-        rack.setSize (1400, 360);
-        rack.addToDesktop (0);
-        rack.setVisible (true);
+        testing::OnScreen<DeviceRack> rack ({ 100, 100, 1400, 360 }, c);
         Id dev = 0;
         c.apply ("Add", [&] (Project& p) { dev = edit::addDevice (p, t, drumPadsRef(), DeviceRole::Instrument); });
         kf::messages::runDispatchLoopUntil (300);   // on the Mac its window waits until the panel is on the screen
         auto* d = kfOf<DrumPadsProcessor> (engine.deviceInstance (dev));
         CHECK (d != nullptr);
         // The point is found through the views that show the window (placed and shrunk in the
-        // panel's clip), as the panel will turn it back; the drop goes to the panel, carried for JUCE's drags.
+        // panel's clip), as the panel will turn it back; the drop goes to the panel, as Kalibre's own window hands it on.
         auto* ownPanel = rack->panelOf (dev);
-        auto* panel = ownPanel != nullptr ? dynamic_cast<DragAndDropTarget*> (uikf::componentOf (*ownPanel)) : nullptr;
+        auto* panel = ownPanel != nullptr ? dynamic_cast<kf::ui::DropTarget*> (ownPanel) : nullptr;
         DevicePanel* ed = d != nullptr ? engine.deviceInstance (dev)->getActiveEditor() : nullptr;
         CHECK (panel != nullptr);
         CHECK (ed != nullptr);
@@ -472,13 +444,11 @@ TEST ("drum pads: a sound dragged from the browser onto its window in the rack p
                 const auto panelTop = kf::ui::Window::toWindow (*ownPanel, { 0.0f, 0.0f });
                 const auto at = juce::Point<float> (inTop.x - panelTop.x, inTop.y - panelTop.y).roundToInt();
                 const auto wav = flat ("Rack Kick", 0.1, 0.3f);
-                DragAndDropTarget::SourceDetails drop (var ("file:" + wav.getFullPathName()), nullptr, at);
-                CHECK (panel->isInterestedInDragSource (drop));
-                panel->itemDropped (drop);
+                const auto drop = dragOf ("file:" + wav.getFullPathName(), { (float) at.x, (float) at.y });
+                CHECK (panel->interestedInDrag (drop));
+                panel->dropped (drop);
                 CHECK_EQ (String (d->kit().pads[36].sample), wav.getFullPathName());
             }
         }
-        rack.removeFromDesktop();
     }
-    LookAndFeel::setDefaultLookAndFeel (nullptr);
 }

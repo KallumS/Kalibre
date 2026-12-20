@@ -3,6 +3,7 @@
 // Carry On in the Same Combination, track presets. Played through the live path with a
 // stand-in sound card, and rendered.
 #include "Check.h"
+#include "Held.h"   // a view in a window of Kalibre's own (0199 layer 7, piece 8, step c)
 #include "JuceForTests.h"   // JUCE, which Kalibre's headers no longer bring (an API move)
 #include "Messages.h"
 
@@ -726,24 +727,16 @@ TEST ("keep loaded: a track's header button stops it being unloaded or frozen fo
     c.selectedTracks = { playing };
     c.adaptiveLoading = c.adaptiveFreezing = false;   // whatever was kept from before
     c.refresh();
-    uikf::Carried<Arrange> arrange (c);
+    testing::Held<Arrange> arrange (c);   // in a window of Kalibre's own (0199 layer 7, piece 8)
     arrange.setSize (1200, 500);
-    arrange.resized();
+    arrange->resized();
     kf::messages::runDispatchLoopUntil (20);
     auto button = [&] (Id track) -> theme::HouseButton*
     {
         theme::HouseButton* found = nullptr;
-        std::function<void (Component&)> find = [&] (Component& comp)
-        {
-            for (auto* ch : comp.getChildren())
-                if (auto* h = dynamic_cast<uikf::JuceView*> (ch); h && uikf::viewIn<TrackHeader> (h) != nullptr && uikf::viewIn<TrackHeader> (h)->id == track)
-                {
-                    for (auto* b : h->getChildren())
-                        if (auto* btn = uikf::viewIn<theme::HouseButton> (b); btn && btn->getTitle() == "Keep Loaded") found = btn;
-                }
-                else find (*ch);
-        };
-        find (arrange);
+        if (auto* h = testing::findIn<TrackHeader> (*arrange, [track] (TrackHeader& th) { return th.id == track; }))
+            for (auto* b : h->children())
+                if (auto* btn = dynamic_cast<theme::HouseButton*> (b); btn && btn->getTitle() == "Keep Loaded") found = btn;
         return found;
     };
     auto* keep = button (empty);
@@ -1005,13 +998,15 @@ TEST ("UAT 9 December: the export queue's window and its buttons stay put howeve
     struct Shape { juce::Rectangle<int> window; std::vector<juce::Rectangle<int>> buttons; std::vector<bool> on; };
     auto shape = [&c]
     {
-        auto w = uikf::toJuce (orchestra::exportQueueWindow (c));
+        // Laid out as Kalibre's own question window lays it out over the main window (JUCE's AlertWindow before, 0199 layer 7, piece 8).
+        kf::ui::QuestionView w (orchestra::exportQueueWindow (c), 1440.0f, 900.0f);
+        auto whole = [] (kf::draw::Rect r) { return juce::Rectangle<int> ((int) std::lround (r.x), (int) std::lround (r.y), (int) std::lround (r.w), (int) std::lround (r.h)); };
         Shape s;
-        s.window = w->getBounds();
-        for (int i = 0; i < w->getNumChildComponents(); ++i)
-            if (auto* b = dynamic_cast<TextButton*> (w->getChildComponent (i)))
+        s.window = whole (w.bounds());
+        for (int i = 0; i < w.buttonCount(); ++i)
+            if (auto* b = w.button (i))
             {
-                s.buttons.push_back (b->getBounds());
+                s.buttons.push_back (whole (b->bounds()));
                 s.on.push_back (b->isEnabled());
             }
         return s;

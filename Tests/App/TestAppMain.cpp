@@ -73,6 +73,11 @@ int main (int argc, char** argv)
     // The Mac's own menus are held open, not put on the screen: an NSMenu holds the
     // program until a person answers it, and no one answers here (0199 layer 2).
     kal::uikf::holdMenusForTests (true);
+    // What Kalibre's own windows ask of the program (the clipboard, the gate while a
+    // system's panel is open), as the app sets it at its start: JuceLook did it when a
+    // test first made one, and the tests' windows are Kalibre's own now (0199 layer 7,
+    // piece 8, step c).
+    kal::uikf::setUpSystem();
     kal::uikf::holdFilePanelsForTests (true);   // the same for the Mac's own Open and Save panels
     int ran = 0;
     for (const auto& t : check::all())

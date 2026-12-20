@@ -292,16 +292,26 @@ TEST ("drums: an edit in its window is one undo step; its beat dragged to its tr
 
 #include "PatternEditors.h"
 #include "Theme.h"
-#include "JuceLook.h"
+#include "Held.h"   // a view in a window of Kalibre's own (0199 layer 7, piece 8, step c)
 
 namespace
 {
-theme::HouseButton* buttonNamed (Component& in, const String& text)
+// In a view of Kalibre's own (0197), its controls are its children there.
+theme::HouseButton* buttonNamed (kf::ui::View& in, const String& text)
 {
-    for (auto* ch : in.getChildren())
+    for (auto* ch : in.children())
     {
-        if (auto* b = uikf::viewIn<theme::HouseButton> (ch); b && b->getButtonText() == text) return b;
+        if (auto* b = dynamic_cast<theme::HouseButton*> (ch); b && b->getButtonText() == text) return b;
         if (auto* b = buttonNamed (*ch, text)) return b;
+    }
+    return nullptr;
+}
+template <typename V> V* findView (kf::ui::View& in)
+{
+    for (auto* ch : in.children())
+    {
+        if (auto* v = dynamic_cast<V*> (ch)) return v;
+        if (auto* v = findView<V> (*ch)) return v;
     }
     return nullptr;
 }
@@ -309,8 +319,7 @@ theme::HouseButton* buttonNamed (Component& in, const String& text)
 
 TEST ("drums: on a track playing Kalibre Drums the drum grid's rows are the kit's pads, as named; its Random puts each hit on a pad (0105)")
 {
-    theme::JuceLook look;
-    LookAndFeel::setDefaultLookAndFeel (&look);
+    theme::LookAndFeel look;
     {
         PluginManager plugins;
         Engine engine (plugins);
@@ -327,10 +336,10 @@ TEST ("drums: on a track playing Kalibre Drums the drum grid's rows are the kit'
         k.pads[0].name = "Big Kick";
         d->setKit (k);
         c.selectClip (clip);
-        uikf::Carried<DrumGrid> grid (c);   // Kalibre's own view (0197)
+        testing::Held<DrumGrid> grid (c);   // Kalibre's own view (0197) in a window of its own (0199 layer 7, piece 8)
         grid.setSize (900, 400);
         CHECK_EQ (grid->preferredHeight(), 8 * theme::px (24) + 8 + theme::px (34));   // eight pads, not General MIDI's eleven
-        auto* random = buttonNamed (grid, "Random");
+        auto* random = buttonNamed (*grid, "Random");
         CHECK (random != nullptr);
         if (! random) return;
         random->triggerClick();
@@ -341,13 +350,11 @@ TEST ("drums: on a track playing Kalibre Drums the drum grid's rows are the kit'
         CHECK (! notes.empty());
         for (auto& n : notes) CHECK (pads.count (n.pitch) == 1);
     }
-    LookAndFeel::setDefaultLookAndFeel (nullptr);
 }
 
 TEST ("drums: Random Samples gives each pad a sound of its kind from the Sounds folders, one undo step; a sound dropped on a pad's row plays it (0105)")
 {
-    theme::JuceLook look;
-    LookAndFeel::setDefaultLookAndFeel (&look);
+    theme::LookAndFeel look;
     {
         PluginManager plugins;
         Engine engine (plugins);
@@ -370,9 +377,9 @@ TEST ("drums: Random Samples gives each pad a sound of its kind from the Sounds 
             ix.items[it.path] = it;
         }
         c.soundsIndex = [&ix] { return &ix; };
-        std::unique_ptr<juce::Component> ed (testing::makeWindow (*engine.deviceInstance (dev)));
+        auto ed = testing::heldWindow (*engine.deviceInstance (dev));   // Kalibre's own window (0199 layer 7, piece 8)
         ed->setSize (1100, 400);
-        auto* fill = buttonNamed (*ed, "Random Samples");
+        auto* fill = buttonNamed (**ed, "Random Samples");
         CHECK (fill != nullptr);
         if (! fill) return;
         const auto steps = c.history.size();
@@ -393,8 +400,7 @@ TEST ("drums: Random Samples gives each pad a sound of its kind from the Sounds 
         // The rows are Kalibre's own views (0197), in their scrolling list.
         std::vector<kf::ui::DropTarget*> rows;
         theme::Viewport* list = nullptr;
-        std::function<void (Component&)> findList = [&] (Component& in) { for (auto* ch : in.getChildren()) { if (auto* v = uikf::viewIn<theme::Viewport> (ch)) list = v; else findList (*ch); } };
-        findList (*ed);
+        list = findView<theme::Viewport> (**ed);
         if (list != nullptr && list->getViewedComponent() != nullptr)
             for (auto* ch : list->getViewedComponent()->children())
                 if (auto* r = dynamic_cast<kf::ui::DropTarget*> (ch)) rows.push_back (r);
@@ -407,15 +413,13 @@ TEST ("drums: Random Samples gives each pad a sound of its kind from the Sounds 
         CHECK_EQ (String (d->kit().pads[1].sample), clap.getFullPathName());
         CHECK (d->padSounds (1));
     }
-    LookAndFeel::setDefaultLookAndFeel (nullptr);
 }
 
 #include "Arrange.h"
 
 TEST ("drums: the pattern dragged from its window and let go over the drums' track in the arrangement is a clip where it's let go (0105)")
 {
-    theme::JuceLook look;
-    LookAndFeel::setDefaultLookAndFeel (&look);
+    theme::LookAndFeel look;
     {
         PluginManager plugins;
         Engine engine (plugins);
@@ -454,13 +458,11 @@ TEST ("drums: the pattern dragged from its window and let go over the drums' tra
         arrange.dropped (junk);
         CHECK_EQ (c.project.track (t)->clips().size(), clipsNow);
     }
-    LookAndFeel::setDefaultLookAndFeel (nullptr);
 }
 
 TEST ("sampler: Random Sample loads any sound from the Sounds folders, a new one each click, its Root Note the note it is; each one undo step, as is Load Sample (0108)")
 {
-    theme::JuceLook look;
-    LookAndFeel::setDefaultLookAndFeel (&look);
+    theme::LookAndFeel look;
     {
         PluginManager plugins;
         Engine engine (plugins);
@@ -483,9 +485,9 @@ TEST ("sampler: Random Sample loads any sound from the Sounds folders, a new one
             CHECK (s != nullptr);
             return s != nullptr;
         };
-        std::unique_ptr<juce::Component> ed (testing::makeWindow (*engine.deviceInstance (dev)));   // as the engine holds it
+        auto ed = testing::heldWindow (*engine.deviceInstance (dev));   // as the engine holds it
         ed->setSize (1000, 300);
-        auto* random = buttonNamed (*ed, "Random Sample");
+        auto* random = buttonNamed (**ed, "Random Sample");
         CHECK (random != nullptr);
         if (! random) return;
         // Clicked at once, not posted: a slow machine can't put the clicks out of step with the checks.
@@ -534,22 +536,21 @@ TEST ("sampler: Random Sample loads any sound from the Sounds folders, a new one
         CHECK_EQ (roundToInt (s->value (KalibreSampler::Root)), 60);
 
         // A sound dropped on it from the browser: one undo step too.
-        auto* target = dynamic_cast<DragAndDropTarget*> (ed.get());
+        auto* target = dynamic_cast<kf::ui::DropTarget*> (ed->get());   // as Kalibre's own window hands a drop on
         CHECK (target != nullptr);
         if (! target) return;
         steps = c.history.size();
-        target->itemDropped (DragAndDropTarget::SourceDetails (var ("file:" + loop.getFullPathName()), nullptr, {}));
+        target->dropped (kf::ui::DragItem { kf::String (("file:" + loop.getFullPathName()).toStdString()), nullptr, {} });
         CHECK_EQ (c.history.size(), steps + 1);
         CHECK (s->file() == loop);
         if (! undo()) return;
         CHECK (s->sample().getNumSamples() == 0);
         // A pad dropped on it: in tune too, its Root Note the note the scan heard (found in the UAT).
-        target->itemDropped (DragAndDropTarget::SourceDetails (var ("file:" + pad.getFullPathName()), nullptr, {}));
+        target->dropped (kf::ui::DragItem { kf::String (("file:" + pad.getFullPathName()).toStdString()), nullptr, {} });
         CHECK (s->file() == pad);
         CHECK_EQ (roundToInt (s->value (KalibreSampler::Root)), 57);
         c.soundsIndex = nullptr;
     }
-    LookAndFeel::setDefaultLookAndFeel (nullptr);
 }
 
 TEST ("engine: a message a plug-in sent arrives safely after its controller, or its engine, has gone (the macOS crash after 0108)")
@@ -594,50 +595,45 @@ TEST ("engine: a message a plug-in sent arrives safely after its controller, or 
 
 TEST ("built-in instruments: their knob panels draw the same every time: the group headings stay at the top (found in the UAT)")
 {
-    theme::JuceLook look;
-    LookAndFeel::setDefaultLookAndFeel (&look);
+    theme::LookAndFeel look;
     {
         for (auto ref : { synthRef(), samplerRef(), tromboleseRef() })
         {
             testing::Made inst = makeInstrument (ref);
-            std::unique_ptr<juce::Component> ed (testing::makeWindow (*inst));
+            auto ed = testing::heldWindow (*inst);
             ed->setSize (1000, 300);
-            const auto first = ed->createComponentSnapshot (ed->getLocalBounds());
-            const auto second = ed->createComponentSnapshot (ed->getLocalBounds());
-            const auto third = ed->createComponentSnapshot (ed->getLocalBounds());
+            const auto first = ed->snapshot();
+            const auto second = ed->snapshot();
+            const auto third = ed->snapshot();
+            CHECK (third.getWidth() == 1000);
             int differing = 0;
             for (int y = 0; y < third.getHeight(); ++y)
                 for (int x = 0; x < third.getWidth(); ++x)
-                    differing += first.getPixelAt (x, y) != third.getPixelAt (x, y);
+                    differing += first.pixel (x, y) != third.pixel (x, y);
             if (differing > 0) std::printf ("    %s: %d pixels moved between drawings\n", ref.name.c_str(), differing);
             CHECK_EQ (differing, 0);
             ignoreUnused (second);
         }
     }
-    LookAndFeel::setDefaultLookAndFeel (nullptr);
 }
 
 TEST ("drums: every pad can be reached in a short panel: the rows scroll (found in the UAT: the 8th was cut off)")
 {
-    theme::JuceLook look;
-    LookAndFeel::setDefaultLookAndFeel (&look);
+    theme::LookAndFeel look;
     {
         PluginManager plugins;
         OwnProcessor d (std::make_unique<DrumMachine> (plugins));   // as the engine holds it
-        std::unique_ptr<juce::Component> ed (testing::makeWindow (d));
+        auto ed = testing::heldWindow (d);
         ed->setSize (1100, 200);   // shorter than eight rows
-        theme::Viewport* view = nullptr;   // Kalibre's own (0197 layer 4)
-        std::function<void (Component&)> find = [&] (Component& in) { for (auto* ch : in.getChildren()) { if (auto* v = uikf::viewIn<theme::Viewport> (ch)) view = v; else find (*ch); } };
-        find (*ed);
+        theme::Viewport* view = findView<theme::Viewport> (**ed);   // Kalibre's own (0197 layer 4)
         CHECK (view != nullptr);
         if (! view) return;
         auto* list = view->getViewedComponent();
         CHECK (list != nullptr && list->children().size() == 8);
         CHECK (list->getHeight() > view->getHeight());     // more than shows: it scrolls
         CHECK (view->getVerticalScrollBar().isVisible());
-        CHECK (ed->getLocalBounds().contains (uikf::componentOf (*view)->getBounds()));
+        CHECK ((*ed)->localBounds().contains (view->bounds()));
     }
-    LookAndFeel::setDefaultLookAndFeel (nullptr);
 }
 
 TEST ("synth: Kalibre Synth comes with factory presets, each a sound of its own that plays and doesn't clip (found in the UAT: none)")

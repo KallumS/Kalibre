@@ -2,8 +2,10 @@
 // and the piano roll; each tool, driven with the mouse, is one undo step.
 #include "Check.h"
 #include "Messages.h"
-#include "JuceLook.h"
-#include "UiJuce.h"
+#include "Theme.h"
+#include "Uikf.h"
+#include "UiJuce.h"   // the toolbox test's check that it's not JUCE's (until step e)
+#include "Held.h"
 #include "Arrange.h"
 #include "Controller.h"
 #include "Edit.h"
@@ -21,23 +23,38 @@ using tools::Tool;
 
 namespace
 {
-const ModifierKeys left { ModifierKeys::leftButtonModifier };
+// The mouse given straight to a view of Kalibre's own, as JUCE's MouseEvents were to its
+// carrier (0199 layer 7, piece 8: an API move): its buttons and keys held, kf's.
+using Mods = int;
+const Mods left = kf::ui::Modifiers::leftButton;
 
-MouseEvent event (Component& comp, Point<int> p, ModifierKeys mods, Point<int> down, bool dragged)
+kf::ui::Mouse event (kf::ui::View&, Point<int> p, Mods mods, Point<int> down, bool dragged)
 {
-    return MouseEvent (Desktop::getInstance().getMainMouseSource(), p.toFloat(), mods, MouseInputSource::defaultPressure,
-                       0.0f, 0.0f, 0.0f, 0.0f, &comp, &comp, Time::getCurrentTime(), down.toFloat(), Time::getCurrentTime(), 1, dragged);
+    kf::ui::Mouse e;
+    e.position = e.screenPosition = { (float) p.x, (float) p.y };
+    e.downPosition = { (float) down.x, (float) down.y };
+    e.mods = kf::ui::Modifiers (mods);
+    e.clicks = 1;
+    e.movedSinceDown = dragged;
+    e.time = e.downTime = kf::time::msCounterHiRes() / 1000.0;
+    return e;
 }
+kf::ui::View& viewOf (kf::ui::View& v) { return v; }
+template <typename T> kf::ui::View& viewOf (testing::Held<T>& h) { return *h; }
 
-void click (Component& comp, Point<int> p, ModifierKeys mods = left)
+template <typename V>
+void click (V& on, Point<int> p, Mods mods = left)
 {
+    auto& comp = viewOf (on);
     comp.mouseDown (event (comp, p, mods, p, false));
     comp.mouseUp (event (comp, p, mods, p, false));
 }
 
 // `moves`: how many mouse events the drag is; a quick drag is only one or two.
-void drag (Component& comp, Point<int> from, Point<int> to, ModifierKeys mods = left, int moves = 8)
+template <typename V>
+void drag (V& on, Point<int> from, Point<int> to, Mods mods = left, int moves = 8)
 {
+    auto& comp = viewOf (on);
     comp.mouseDown (event (comp, from, mods, from, false));
     for (int i = 1; i <= moves; ++i)
     {
@@ -69,7 +86,7 @@ struct Song
 
 struct ArrangeView
 {
-    uikf::Carried<Arrange> view;
+    testing::Held<Arrange> view;   // in a window of Kalibre's own (0199 layer 7, piece 8)
     explicit ArrangeView (Controller& c) : view (c)
     {
         view.setSize (1400, 600);
@@ -96,7 +113,7 @@ TEST ("tools: Control-right-click opens the toolbox over the arrangement; a clic
     ArrangeView a (s.c);
     // Control-click alone is still the Mac's right-click: no toolbox.
     CHECK (openToolBox() == nullptr);
-    a.view.mouseDown (event (a.view, a.at (PPQ * 20, 1), ModifierKeys (ModifierKeys::ctrlModifier | ModifierKeys::rightButtonModifier), a.at (PPQ * 20, 1), false));
+    a.view->mouseDown (event (*a.view, a.at (PPQ * 20, 1), (kf::ui::Modifiers::ctrl | kf::ui::Modifiers::rightButton), a.at (PPQ * 20, 1), false));
     auto* box = openToolBox();
     CHECK (box != nullptr);
     if (! box) return;
@@ -159,7 +176,7 @@ TEST ("fx tracks: added from the menu, a clip by double-clicking its lane, its f
     // Double-click its lane: a clip a bar long, chosen, its track's effects shown.
     c.zoneTab = ZoneTab::Editor;
     const auto p = a.at (PPQ * 4 + PPQ / 2, 2);
-    a.view.mouseDoubleClick (event (a.view, p, left, p, false));
+    a.view->mouseDoubleClick (event (*a.view, p, left, p, false));
     const auto& clips = c.project.track (fx)->clips();
     CHECK_EQ (clips.size(), size_t (1));
     if (clips.empty()) return;
@@ -275,7 +292,7 @@ TEST ("tools: Time Warp moves a beat to where it's let go; Zoom and Hand only ch
     const double before = a.view->timeline.pixelsPerTick;
     click (a.view, a.at (PPQ * 4, 0));
     CHECK (std::abs (a.view->timeline.pixelsPerTick - before * 2) < 1e-9);
-    click (a.view, a.at (PPQ * 4, 0), ModifierKeys (ModifierKeys::leftButtonModifier | ModifierKeys::altModifier));
+    click (a.view, a.at (PPQ * 4, 0), (kf::ui::Modifiers::leftButton | kf::ui::Modifiers::alt));
     CHECK (std::abs (a.view->timeline.pixelsPerTick - before) < 1e-9);
 
     c.chooseTool (tools::Area::Arrange, Tool::Hand);
@@ -294,7 +311,7 @@ TEST ("tools: in the piano roll, Draw, Erase, Mute, Split, Drumstick and Line; S
     c.grid = PPQ / 2;
     c.refresh();
     c.selectClip (clip);
-    uikf::Carried<PianoRoll> roll (c);
+    testing::Held<PianoRoll> roll (c);
     roll.setSize (1200, 700);
     roll->timeline.startTick = 0;
     roll->timeline.pixelsPerTick = 100.0 / PPQ;
@@ -361,8 +378,11 @@ TEST ("tools: the Run tool draws a run along the scale; its ends and its line dr
     c.project.scale = {};   // C major
     c.refresh();
     c.selectClip (clip);
-    uikf::Carried<PianoRoll> roll (c);
+    testing::Held<PianoRoll> roll (c);
     roll.setSize (1400, 700);
+    // Questions asked over it, as over the main window (JUCE's carrier was their window before, 0199 layer 7, piece 8).
+    ui::setHostView (&roll.view, nullptr);
+    struct Unhost { ~Unhost() { ui::setHostView (nullptr, nullptr); } } unhost;
     roll->timeline.startTick = 0;
     roll->timeline.pixelsPerTick = 100.0 / PPQ;
     roll->rowHeight = 12;
@@ -425,7 +445,7 @@ TEST ("tools: the Run tool draws a run along the scale; its ends and its line dr
     CHECK_EQ (runs()[0].to, 71);
     CHECK_EQ (runs()[0].start, PPQ * 3);
     click (roll, at (runs()[0].start, runs()[0].from));
-    CHECK (Component::getCurrentlyModalComponent() == nullptr);
+    CHECK (uikf::askedOnScreen() == nullptr);
     CHECK (c.chosenRun() != nullptr);
     c.undo();
 
@@ -442,9 +462,9 @@ TEST ("tools: the Run tool draws a run along the scale; its ends and its line dr
     // A click on a run's line chooses its notes and asks about it (its scale, how loud, Make Ordinary Notes).
     click (roll, at (PPQ * 10 + PPQ / 2, 54));
     CHECK (c.chosenRun() != nullptr && c.chosenRun()->id == runs()[1].id);
-    auto* asked = Component::getCurrentlyModalComponent();
+    auto* asked = uikf::askedOnScreen();   // a question of Kalibre's own (0199 layer 7, piece 8)
     CHECK (asked != nullptr);
-    if (asked) asked->exitModalState (0);
+    if (asked) asked->answer (0);
     kf::messages::runDispatchLoopUntil (20);
     CHECK_EQ (runs().size(), size_t (2));
 }
@@ -459,19 +479,19 @@ TEST ("tools: the number keys choose tools in Cubase's order, in each area that 
         testing::MainHeld w (s.c);
         s.c.keys.file = File();   // not kept
         s.c.keys.resetAll();
-        CHECK (s.c.keys.handle (uikf::toKf (KeyPress ('3'))));
+        CHECK (s.c.keys.handle (kf::ui::Key ('3')));
         CHECK (s.c.arrangeTool.tool == Tool::Split);
         CHECK (s.c.rollTool.tool == Tool::Split);
-        CHECK (s.c.keys.handle (uikf::toKf (KeyPress ('8'))));
+        CHECK (s.c.keys.handle (kf::ui::Key ('8')));
         CHECK (s.c.arrangeTool.tool == Tool::Draw);
-        CHECK (s.c.keys.handle (uikf::toKf (KeyPress ('1'))));
+        CHECK (s.c.keys.handle (kf::ui::Key ('1')));
         CHECK (s.c.arrangeTool.tool == Tool::Select && s.c.rollTool.tool == Tool::Select);
         // Every tool is in the Keys tab; the Drumstick, given a key, is the piano roll's alone.
         int listed = 0;
         for (auto& k : s.c.keys.all()) listed += k.name.startsWith ("Tool: ") ? 1 : 0;
         CHECK_EQ (listed, tools::toolCount);
-        s.c.keys.set ("toolDrumstick", uikf::toKf (KeyPress ('k')));
-        CHECK (s.c.keys.handle (uikf::toKf (KeyPress ('k'))));
+        s.c.keys.set ("toolDrumstick", kf::ui::Key ('k'));
+        CHECK (s.c.keys.handle (kf::ui::Key ('k')));
         CHECK (s.c.rollTool.tool == Tool::Drumstick);
         CHECK (s.c.arrangeTool.tool == Tool::Select);
         s.c.keys.resetAll();
@@ -484,7 +504,7 @@ TEST ("arrange: Shift-drag anywhere on a clip resizes it from its nearer edge, o
     ArrangeView a (s.c);
     s.c.apply ("Clip", [&] (Project& p) { edit::addMidiClip (p, s.one, PPQ * 4, PPQ * 8); });   // beats 4 to 12
     const Id id = s.c.project.track (s.one)->clips().front().id;
-    const ModifierKeys shift (ModifierKeys::leftButtonModifier | ModifierKeys::shiftModifier);
+    const Mods shift = kf::ui::Modifiers::leftButton | kf::ui::Modifiers::shift;
     const auto before = s.c.history.size();
     // From three quarters along, two beats right: the end follows, by two beats.
     drag (a.view, a.at (PPQ * 10, 0), a.at (PPQ * 12, 0), shift);
@@ -518,7 +538,7 @@ TEST ("arrange: dragging one of several chosen clips moves them all as far, one 
     });
     const auto& ones = s.c.project.track (s.one)->clips();
     const Id first = ones[0].id, second = ones[1].id, third = s.c.project.track (s.two)->clips().front().id;
-    const ModifierKeys command (ModifierKeys::leftButtonModifier | ModifierKeys::commandModifier);
+    const Mods command = kf::ui::Modifiers::leftButton | kf::ui::Modifiers::command;
     click (a.view, a.at (PPQ * 2, 0));
     click (a.view, a.at (PPQ * 10, 0), command);
     click (a.view, a.at (PPQ * 6, 1), command);
@@ -591,7 +611,7 @@ TEST ("arrange: dragging in a lane's upper half draws a box that chooses every c
     CHECK_EQ (s.c.history.size(), before);           // choosing isn't an edit
     CHECK (s.c.range.empty());
     // Shift and another box: the last clip too, the others kept.
-    const ModifierKeys shift (ModifierKeys::leftButtonModifier | ModifierKeys::shiftModifier);
+    const Mods shift = kf::ui::Modifiers::leftButton | kf::ui::Modifiers::shift;
     drag (a.view, a.upper (PPQ * 8, 1), a.upper (PPQ * 11, 1), shift);
     CHECK_EQ (s.c.selectedClips, (std::set<Id> { a1, a2, b1, b2 }));
     // A plain box elsewhere starts again.
@@ -640,8 +660,7 @@ TEST ("join: the chosen clips on each track become one clip there, notes where t
 
 TEST ("tools (0197, layer 7): the toolbox opens in a pop-up window of Kalibre's own, not JUCE's: over the main window, taking its keys (Esc closes it), a click on the main window closes it and does nothing there")
 {
-    theme::JuceLook look;
-    LookAndFeel::setDefaultLookAndFeel (&look);
+    theme::LookAndFeel look;
     {
         PluginManager plugins;
         Engine engine (plugins);
@@ -698,5 +717,4 @@ TEST ("tools (0197, layer 7): the toolbox opens in a pop-up window of Kalibre's 
         CHECK (view.browserShown);
         window.setVisible (false);
     }
-    LookAndFeel::setDefaultLookAndFeel (nullptr);
 }

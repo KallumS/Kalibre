@@ -2,6 +2,7 @@
 // song, chosen by buttons; samples and arrangement clips dragged in.
 
 #include "Check.h"
+#include "Held.h"   // a view in a window of Kalibre's own (0199 layer 7, piece 8, step c)
 #include "JuceForTests.h"   // JUCE, which Kalibre's headers no longer bring (an API move)
 #include "Messages.h"
 #include "MadeDevice.h"
@@ -14,7 +15,6 @@
 #include "Engine.h"
 #include "PluginManager.h"
 #include "Theme.h"
-#include "JuceLook.h"
 
 using namespace kal;
 using namespace juce;
@@ -229,8 +229,7 @@ TEST ("clip launcher: a Clip Launcher track, its launcher loaded; a MIDI clip dr
 
 TEST ("clip launcher: its window: eight by eight; a click on a clip, a column's number, a row's letter chooses what plays; Option-click a row plays only it")
 {
-    theme::JuceLook look;
-    LookAndFeel::setDefaultLookAndFeel (&look);
+    theme::LookAndFeel look;
     {
         Launcher launcher;
         auto& p = launcher.p;
@@ -240,23 +239,26 @@ TEST ("clip launcher: its window: eight by eight; a click on a clip, a column's 
         for (int c = 0; c < 3; ++c)
             for (int r = 0; r < 2; ++r) g.at (c, r) = { "Clip", f.getFullPathName().toStdString(), 4.0, false };
         p.setGrid (g);
-        std::unique_ptr<juce::Component> ed (testing::makeWindow (launcher.held));
+        auto ed = testing::heldWindow (launcher.held);   // Kalibre's own window (0199 layer 7, piece 8)
         // Its own size holds eight rows of clips that can be read: two lines each.
-        CHECK (ed->getHeight() >= theme::px (34) + theme::px (26) + 8 * theme::px (34));
+        CHECK ((*ed)->getHeight() >= theme::px (34) + theme::px (26) + 8 * theme::px (34));
         ed->setSize (900, 500);
         // Where things are, as its window lays them out.
-        const auto area = ed->getLocalBounds().reduced (theme::px (8)).withTrimmedTop (theme::px (34));
+        const auto area = juce::Rectangle<int> (0, 0, (*ed)->getWidth(), (*ed)->getHeight()).reduced (theme::px (8)).withTrimmedTop (theme::px (34));
         const int hw = theme::px (34), hh = theme::px (26);
         const int cw = (area.getWidth() - hw) / 8, rh = (area.getHeight() - hh) / 8;
         auto cellAt = [&] (int c, int r) { return juce::Point<int> (area.getX() + hw + c * cw + cw / 2, area.getY() + hh + r * rh + rh / 2); };
         auto columnAt = [&] (int c) { return juce::Point<int> (area.getX() + hw + c * cw + cw / 2, area.getY() + hh / 2); };
         auto rowAt = [&] (int r) { return juce::Point<int> (area.getX() + hw / 2, area.getY() + hh + r * rh + rh / 2); };
         // Its view of Kalibre's own fills the window (0197): the clicks go to it.
-        auto* surface = ed->getNumChildComponents() > 0 ? ed->getChildComponent (0) : ed.get();
-        auto click = [&] (juce::Point<int> at, ModifierKeys mods = ModifierKeys (ModifierKeys::leftButtonModifier))
+        kf::ui::View* surface = (*ed)->children().empty() ? ed->get() : (*ed)->children().front();
+        auto click = [&] (juce::Point<int> at, int mods = kf::ui::Modifiers::leftButton)
         {
-            const MouseEvent e (Desktop::getInstance().getMainMouseSource(), at.toFloat(), mods, MouseInputSource::defaultPressure,
-                                0.0f, 0.0f, 0.0f, 0.0f, surface, surface, Time::getCurrentTime(), at.toFloat(), Time::getCurrentTime(), 1, false);
+            kf::ui::Mouse e;
+            e.position = e.screenPosition = e.downPosition = { (float) at.x, (float) at.y };
+            e.mods = kf::ui::Modifiers (mods);
+            e.clicks = 1;
+            e.time = e.downTime = kf::time::msCounterHiRes() / 1000.0;
             surface->mouseDown (e);
         };
         click (cellAt (1, 1));
@@ -267,7 +269,7 @@ TEST ("clip launcher: its window: eight by eight; a click on a clip, a column's 
         CHECK (p.grid().at (0, 0).on && p.grid().at (0, 1).on && ! p.grid().at (1, 0).on);
         click (rowAt (1));
         CHECK (p.grid().at (0, 1).on && p.grid().at (1, 1).on && p.grid().at (2, 1).on);
-        click (rowAt (0), ModifierKeys (ModifierKeys::leftButtonModifier | ModifierKeys::altModifier));
+        click (rowAt (0), kf::ui::Modifiers::leftButton | kf::ui::Modifiers::alt);
         CHECK (p.grid().at (0, 0).on && p.grid().at (1, 0).on && p.grid().at (2, 0).on);
         CHECK (! p.grid().at (0, 1).on && ! p.grid().at (1, 1).on && ! p.grid().at (2, 1).on);
         // The eighth column and row are there to click.
@@ -281,13 +283,11 @@ TEST ("clip launcher: its window: eight by eight; a click on a clip, a column's 
         click (rowAt (7));
         CHECK (p.grid().at (7, 7).on);
     }
-    LookAndFeel::setDefaultLookAndFeel (nullptr);
 }
 
 TEST ("clip launcher: a clip dragged down out of the arrangement goes as a drag of its own, and stays where it was")
 {
-    theme::JuceLook look;
-    LookAndFeel::setDefaultLookAndFeel (&look);
+    theme::LookAndFeel look;
     {
         PluginManager plugins;
         Engine engine (plugins);
@@ -333,7 +333,6 @@ TEST ("clip launcher: a clip dragged down out of the arrangement goes as a drag 
         CHECK_EQ (c.project.clip (clip)->start, Tick (PPQ * 4));
         CHECK (c.project.track (t)->clips().size() == 1);
     }
-    LookAndFeel::setDefaultLookAndFeel (nullptr);
 }
 
 TEST ("clip launcher: an export has the clips that are on, in time with the song, as it plays them; those off aren't in it")

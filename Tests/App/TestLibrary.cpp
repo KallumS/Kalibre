@@ -1,6 +1,7 @@
 // The browser's Sounds tab (decision 0094): scanning the chosen folders,
 // hearing a sound in time with the song, and bringing it into the song.
 #include "Check.h"
+#include "Held.h"   // a view in a window of Kalibre's own (0199 layer 7, piece 8, step c)
 #include "JuceForTests.h"   // JUCE, which Kalibre's headers no longer bring (an API move)
 #include "Messages.h"
 #include <fstream>
@@ -647,29 +648,28 @@ TEST ("split at transients: a Sensitivity, said with how many clips it makes as 
     c.undo();
 
     // The question: the count as the slider moves; Split splits at what's chosen, and keeps it.
-    Component host;
+    // Asked over a window of Kalibre's own, as over the main window (JUCE's component before, 0199 layer 7, piece 8).
+    testing::Held<kf::ui::View> host;
     host.setSize (1000, 700);
-    ui::setHost (&host);
+    ui::setHostView (&host.view, nullptr);
     askTransients (c, "Split at Transients", { { one, {} } }, [&c, one] (double s) { c.splitAtTransients (one, s); });
-    auto* asked = uikf::askedIn (host);
+    auto* asked = uikf::askedOnScreen();
     CHECK (asked != nullptr);
-    theme::Slider* slider = nullptr;
-    std::function<void (Component&)> find = [&] (Component& comp) { for (auto* ch : comp.getChildren()) { if (auto* s = uikf::viewIn<theme::Slider> (ch)) slider = s; else find (*ch); } };
-    if (asked) find (*uikf::componentOf (*asked));
+    theme::Slider* slider = asked != nullptr ? testing::findIn<theme::Slider> (*asked) : nullptr;
     CHECK (slider != nullptr);
     if (asked && slider)
     {
-        auto* panel = uikf::componentOf (*slider)->getParentComponent();
+        auto* panel = slider->parent();
         slider->setValue (0.0, kf::ui::Slider::Notify::sync);
-        CHECK_EQ (panel->getDescription(), String ("Makes 2 clips, one for each hit."));
+        CHECK_EQ (toJuce (panel->description()), String ("Makes 2 clips, one for each hit."));
         slider->setValue (100.0, kf::ui::Slider::Notify::sync);
-        CHECK_EQ (panel->getDescription(), String ("Makes 4 clips, one for each hit."));
+        CHECK_EQ (toJuce (panel->description()), String ("Makes 4 clips, one for each hit."));
         asked->answer (1);
         kf::messages::runDispatchLoopUntil (50);
         CHECK_EQ (c.project.track (t)->clips().size(), (size_t) 4);
         CHECK_EQ (c.transientSensitivity, 1.0);
     }
-    ui::setHost (nullptr);
+    ui::setHostView (nullptr, nullptr);
     c.setTransientSensitivity (kept);
 }
 

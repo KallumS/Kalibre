@@ -3,6 +3,7 @@
 // The helper here is this test program, run again with --kalibre-scan; it
 // knows a "Fake" format whose plug-ins open, crash, hang or hold nothing.
 #include "Check.h"
+#include "Held.h"   // a view in a window of Kalibre's own (0199 layer 7, piece 8, step c)
 #include "Threads.h"
 #include "Clock.h"
 #include "Messages.h"
@@ -459,7 +460,6 @@ TEST ("plug-ins: the scan opens each one; an instrument that only sends MIDI is 
 #include "Engine.h"
 #include "PluginManagerView.h"
 #include "PluginMenu.h"
-#include "JuceLook.h"
 
 TEST ("plug-ins: every list to choose from is in three parts, MIDI Effects, Instruments and Audio Effects, each by maker; the Plug-in Manager shows one at a time (0131)")
 {
@@ -473,22 +473,22 @@ TEST ("plug-ins: every list to choose from is in three parts, MIDI Effects, Inst
     pm.fileAs (*echo, DeviceRole::AudioFx);
 
     // What a menu holds: each heading, and under it the test maker's plug-ins.
-    auto parts = [] (const PopupMenu& m)
+    // Kalibre's own menu (0199 layer 7, piece 8): every item, as JUCE's iterator went through them.
+    auto parts = [] (const kf::ui::Menu& m)
     {
         std::vector<std::pair<String, StringArray>> out;
-        for (PopupMenu::MenuItemIterator it (m); it.next();)
+        for (auto& item : m.items())
         {
-            const auto& item = it.getItem();
-            if (item.isSectionHeader) { out.push_back ({ item.text, {} }); continue; }
-            if (item.text == "Tests" && item.subMenu != nullptr && ! out.empty())
-                for (PopupMenu::MenuItemIterator sub (*item.subMenu); sub.next();) out.back().second.add (sub.getItem().text.upToFirstOccurrenceOf ("  (", false, false));
+            if (item.isHeader()) { out.push_back ({ toJuce (item.text), {} }); continue; }
+            if (item.text == "Tests" && item.sub != nullptr && ! out.empty())
+                for (auto& sub : item.sub->items()) out.back().second.add (toJuce (sub.text).upToFirstOccurrenceOf ("  (", false, false));
         }
         return out;
     };
     DeviceRole picked = DeviceRole::Instrument;
     String pickedName;
-    const auto all = uikf::toJuce (pluginmenu::make (pm, { DeviceRole::MidiFx, DeviceRole::Instrument, DeviceRole::AudioFx },
-                                       [&] (const kf::plugins::Description& d, DeviceRole r) { picked = r; pickedName = toJuce (d.name); }));
+    const auto all = pluginmenu::make (pm, { DeviceRole::MidiFx, DeviceRole::Instrument, DeviceRole::AudioFx },
+                                       [&] (const kf::plugins::Description& d, DeviceRole r) { picked = r; pickedName = toJuce (d.name); });
     const auto found = parts (all);
     CHECK_EQ (found.size(), (size_t) 3);
     if (found.size() == 3)
@@ -501,27 +501,26 @@ TEST ("plug-ins: every list to choose from is in three parts, MIDI Effects, Inst
         CHECK (found[2].second.contains ("Echo") && ! found[2].second.contains ("Good Synth"));
     }
     // Only the kinds a place takes: the Container's effects.
-    const auto effects = parts (uikf::toJuce (pluginmenu::make (pm, { DeviceRole::AudioFx }, [] (const kf::plugins::Description&, DeviceRole) {})));
+    const auto effects = parts (pluginmenu::make (pm, { DeviceRole::AudioFx }, [] (const kf::plugins::Description&, DeviceRole) {}));
     CHECK_EQ (effects.size(), (size_t) 1);
     if (! effects.empty()) CHECK_EQ (effects[0].first, String ("Audio Effects"));
     // Choosing Riffer under MIDI Effects says it was chosen as one.
-    for (PopupMenu::MenuItemIterator it (all); it.next();)
-        if (it.getItem().text == "Tests" && it.getItem().subMenu != nullptr)
+    for (auto& item : all.items())
+        if (item.text == "Tests" && item.sub != nullptr)
         {
-            for (PopupMenu::MenuItemIterator sub (*it.getItem().subMenu); sub.next();)
-                if (sub.getItem().text.startsWith ("Riffer") && sub.getItem().action) { sub.getItem().action(); break; }
+            for (auto& sub : item.sub->items())
+                if (sub.text.startsWith ("Riffer") && sub.action) { sub.action(); break; }
             break;   // the first Tests is under MIDI Effects
         }
     CHECK_EQ (pickedName, String ("Riffer"));
     CHECK (picked == DeviceRole::MidiFx);
 
     // The Plug-in Manager: All Kinds, or one at a time.
-    theme::JuceLook look;
-    LookAndFeel::setDefaultLookAndFeel (&look);
+    theme::LookAndFeel look;
     {
         Engine engine (pm);
         Controller c (engine);
-        uikf::Carried<PluginManagerView> view (c);
+        kal::testing::Held<PluginManagerView> view (c);   // in a window of Kalibre's own (0199 layer 7, piece 8)
         view.setSize (1100, 500);
         auto names = [&view]
         {
@@ -533,16 +532,11 @@ TEST ("plug-ins: every list to choose from is in three parts, MIDI Effects, Inst
         CHECK_EQ (names().joinIntoString (","), String ("Arp,Echo,Good Synth,Riffer"));
         auto click = [&view] (const String& text)
         {
-            std::function<theme::HouseButton* (Component&)> find = [&] (Component& comp) -> theme::HouseButton*
+            if (auto* b = kal::testing::findIn<theme::HouseButton> (*view, [&] (theme::HouseButton& h) { return h.getButtonText() == text; }))
             {
-                for (auto* ch : comp.getChildren())
-                {
-                    if (auto* b = uikf::viewIn<theme::HouseButton> (ch); b && b->getButtonText() == text) return b;
-                    if (auto* b = find (*ch)) return b;
-                }
-                return nullptr;
-            };
-            if (auto* b = find (view)) { b->triggerClick(); kf::messages::runDispatchLoopUntil (20); }
+                b->triggerClick();
+                kf::messages::runDispatchLoopUntil (20);
+            }
         };
         click ("MIDI Effects");
         CHECK_EQ (names().joinIntoString (","), String ("Arp,Riffer"));
@@ -553,7 +547,6 @@ TEST ("plug-ins: every list to choose from is in three parts, MIDI Effects, Inst
         click ("All Kinds");
         CHECK_EQ (names().size(), 4);
     }
-    LookAndFeel::setDefaultLookAndFeel (nullptr);
 }
 
 #include "BuiltinInstruments.h"
@@ -563,12 +556,10 @@ TEST ("plug-ins: every list to choose from is in three parts, MIDI Effects, Inst
 #include "Edit.h"
 #include "Engine.h"
 #include "Theme.h"
-#include "JuceLook.h"
 
 TEST ("devices: a plug-in dragged from the browser onto the rack is added to the shown track where it's dropped (0095)")
 {
-    theme::JuceLook look;
-    juce::LookAndFeel::setDefaultLookAndFeel (&look);
+    theme::LookAndFeel look;
     {
         kal::PluginManager plugins;
         kal::Engine engine (plugins);
@@ -588,17 +579,18 @@ TEST ("devices: a plug-in dragged from the browser onto the rack is added to the
         const kal::Id t = kal::edit::addTrack (c.project, kal::TrackKind::Track, "Keys");
         c.focusTrack = t;
         c.refresh();
-        uikf::Carried<kal::DeviceRack> rack (c);
+        kal::testing::Held<kal::DeviceRack> rack (c);   // in a window of Kalibre's own (0199 layer 7, piece 8)
         rack.setSize (1200, 300);
         rack->rebuild();
-        using SD = juce::DragAndDropTarget::SourceDetails;
-        CHECK (rack.isInterestedInDragSource (SD (juce::var ("plugin:" + juce::String (indexOf ("Kalibre Synth"))), nullptr, { 600, 150 })));
-        CHECK (! rack.isInterestedInDragSource (SD (juce::var ("file:/a.wav"), nullptr, { 600, 150 })));
-        rack.itemDropped (SD (juce::var ("plugin:" + juce::String (indexOf ("Kalibre Synth"))), nullptr, { 600, 150 }));
+        // A drag as Kalibre's own window hands it on (JUCE's SourceDetails before: an API move).
+        auto drag = [] (const juce::String& what, float x, float y) { return kf::ui::DragItem { kf::String (what.toStdString()), nullptr, { x, y } }; };
+        CHECK (rack->interestedInDrag (drag ("plugin:" + juce::String (indexOf ("Kalibre Synth")), 600, 150)));
+        CHECK (! rack->interestedInDrag (drag ("file:/a.wav", 600, 150)));
+        rack->dropped (drag ("plugin:" + juce::String (indexOf ("Kalibre Synth")), 600, 150));
         CHECK_EQ (c.project.track (t)->devices.size(), (size_t) 1);
         rack->rebuild();
         // Dropped at the far left: before the synth.
-        rack.itemDropped (SD (juce::var ("plugin:" + juce::String (indexOf ("Kalibre Sampler"))), nullptr, { 2, 150 }));
+        rack->dropped (drag ("plugin:" + juce::String (indexOf ("Kalibre Sampler")), 2, 150));
         const auto& devices = c.project.track (t)->devices;
         CHECK_EQ (devices.size(), (size_t) 2);
         if (devices.size() == 2)
@@ -607,7 +599,6 @@ TEST ("devices: a plug-in dragged from the browser onto the rack is added to the
             CHECK_EQ (devices[1].plugin.name, std::string ("Kalibre Synth"));
         }
     }
-    juce::LookAndFeel::setDefaultLookAndFeel (nullptr);
 }
 
 TEST ("plug-ins: the Random Settings Report reads every plug-in's controls in the helper, and marks each random or kept (0104)")

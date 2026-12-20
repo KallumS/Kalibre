@@ -6,6 +6,7 @@
 // turned upside down and added to the other, must leave exact silence, for
 // the synth alone and for a whole song with heavy automation and modulation.
 #include "Check.h"
+#include "Held.h"   // a view in a window of Kalibre's own (0199 layer 7, piece 8, step c)
 #include "JuceForTests.h"   // JUCE, which Kalibre's headers no longer bring (an API move)
 #include "Clock.h"
 #include "Messages.h"
@@ -13,7 +14,6 @@
 #include "BuiltFor.h"   // KF_MAC, KF_WINDOWS, KF_LINUX (0199 layer 7)
 #include "Controller.h"
 #include "Theme.h"
-#include "JuceLook.h"
 #include "TopBar.h"
 #include "BuiltinInstruments.h"
 #include "Edit.h"
@@ -484,29 +484,23 @@ TEST ("plug-ins apart: a plug-in that crashes stops only itself: the message lin
     // The message line shows it, with Load Again beside it; clicked: a new helper,
     // the settings last kept and the knob turned since; not the Crash that was
     // set in its last second.
-    theme::JuceLook look;
-    LookAndFeel::setDefaultLookAndFeel (&look);
+    theme::LookAndFeel look;
     {
-        uikf::Carried<TopBar> bar (c);
+        testing::Held<TopBar> bar (c);   // in a window of Kalibre's own (0199 layer 7, piece 8)
         bar.setSize (1500, bar->preferredHeight());
         settle (300);   // its timer brings it up to date
         theme::HouseButton* loadAgain = nullptr;
-        for (auto* ch : bar.getChildren())
-            if (auto* b = uikf::viewIn<theme::HouseButton> (ch); b != nullptr && b->isVisible() && b->getButtonText() == "Load Again") loadAgain = b;
+        for (auto* ch : bar->children())
+            if (auto* b = dynamic_cast<theme::HouseButton*> (ch); b != nullptr && b->isVisible() && b->getButtonText() == "Load Again") loadAgain = b;
         CHECK (loadAgain != nullptr);
         const auto folder = SystemStats::getEnvironmentVariable ("KALIBRE_APART_PICTURES", {});
         if (folder.isNotEmpty())
         {
             File (folder).createDirectory();
-            PNGImageFormat png;
-            FileOutputStream out (File (folder).getChildFile ("message-line-load-again.png"));
-            out.setPosition (0);
-            out.truncate();
-            png.writeImageToStream (bar.createComponentSnapshot (bar.getLocalBounds(), true, 2.0f), out);
+            bar.snapshot (2.0f).writePng (kf::File (File (folder).getChildFile ("message-line-load-again.png").getFullPathName().toStdString()));
         }
         if (loadAgain != nullptr && loadAgain->onClick) loadAgain->onClick();
     }
-    LookAndFeel::setDefaultLookAndFeel (nullptr);
     auto* again = kfOf<PluginApart> (engine.deviceInstance (dev));
     CHECK (again != nullptr);
     if (again == nullptr) return;

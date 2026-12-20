@@ -23,6 +23,9 @@
 #include "AuHost.h"
 #include "LadspaHost.h"
 #include "BuiltFor.h"
+#include "Held.h"
+#include "Image.h"
+#include "Window.h"
 #if ! KF_WINDOWS
  #include "Lv2Host.h"
 #endif
@@ -167,6 +170,67 @@ inline bool hasWindow (DeviceInstance& d) { return d.hasEditor(); }
 inline OpenWindow activeWindow (DeviceInstance& d) { return { d.getActiveEditor() }; }
 inline std::unique_ptr<juce::Component> makeWindow (DeviceInstance& d) { return std::unique_ptr<juce::Component> (editors::carry (d.createEditor())); }
 inline Shown openWindow (DeviceInstance& d) { return Shown (openRaw (d)); }
+
+// A device's window as Kalibre shows it, with no JUCE (0199 layer 7, piece 8, step c): its
+// panel, made and not made active (createEditor), held in a window of Kalibre's own put on
+// no screen, closed as it goes. In place of makeWindow's JUCE carrier (an API move). Gone
+// with its panel if another deletes it (a plug-in's own window closed with it, 0056).
+struct PanelHeld : private kf::ui::View::Watcher
+{
+    explicit PanelHeld (DevicePanel* p) : held (p)
+    {
+        if (held == nullptr) return;
+        window = std::make_unique<kf::ui::Window> (*held);
+        window->setSize ((float) held->getWidth(), (float) held->getHeight());
+        held->addWatcher (this);
+    }
+    ~PanelHeld() override
+    {
+        if (held == nullptr) return;
+        held->removeWatcher (this);
+        letGo();
+        held.reset();   // closed: its device hears it's going
+    }
+    // Put on the screen, in a window of Kalibre's own there (for what's only so on the screen:
+    // a menu, a plug-in's own view shown), at its size; hidden as it goes.
+    void showOnScreen (kf::draw::Point at = { 100, 100 })
+    {
+        if (held == nullptr || shown != nullptr) return;
+        const auto w = (float) held->getWidth(), h = (float) held->getHeight();
+        window.reset();
+        shown = std::make_unique<SystemWindow> (*held, screenOptions ({ at.x, at.y, w, h }));
+        shown->show (false);
+    }
+    kf::ui::Window& in() { return shown != nullptr ? shown->window() : *window; }
+    PanelHeld (const PanelHeld&) = delete;
+    PanelHeld& operator= (const PanelHeld&) = delete;
+    explicit operator bool() const { return held != nullptr; }
+    DevicePanel* operator->() const { return held.get(); }
+    DevicePanel& operator*() const { return *held; }
+    DevicePanel* get() const { return held.get(); }
+    void setSize (int w, int h) { if (held) in().setSize ((float) w, (float) h); }
+    // What it shows, drawn off the screen as its window draws it (JUCE's createComponentSnapshot).
+    kf::draw::Image snapshot (float scale = 1.0f)
+    {
+        if (! held) return {};
+        return kf::draw::Image::drawn (held->getWidth(), held->getHeight(), scale, [this] (kf::draw::Canvas& g) { in().paint (g, held->localBounds()); });
+    }
+
+    editors::Owned held;
+    std::unique_ptr<kf::ui::Window> window;
+    std::unique_ptr<SystemWindow> shown;
+
+private:
+    void letGo() { if (shown) shown->hide(); shown.reset(); window.reset(); }
+    void viewMovedOrResized (kf::ui::View&, bool, bool) override {}
+    void viewBeingDeleted (kf::ui::View&) override { letGo(); (void) held.release(); }
+};
+inline std::unique_ptr<PanelHeld> heldWindow (DeviceInstance& d) { return std::make_unique<PanelHeld> (d.createEditor()); }
+inline std::unique_ptr<PanelHeld> heldWindow (juce::AudioProcessor& p)
+{
+    auto* face = dynamic_cast<OwnProcessor*> (&p);
+    return std::make_unique<PanelHeld> (face != nullptr ? face->device().createEditor() : nullptr);
+}
 
 } // namespace kal::testing
 
