@@ -139,6 +139,8 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
   the tip, what a screen reader hears, a window kept to the screen, a bare
   window's styles and hints (Windows' and Linux's recorded on CI's
   machines).
+- The MIDI ports' tests without JUCE: JUCE's ports asked while it's here,
+  Kalibre's otherwise held to the system's own and the ports the tests make.
 - VoiceOver (and Windows' Narrator) no longer hears an empty list item for
   each of a list's spare rows past its end, as it didn't with JUCE: an empty
   Plug-ins list had read out 25 (0199 layer 7, piece 8, step c).

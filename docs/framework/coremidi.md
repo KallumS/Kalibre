@@ -102,12 +102,23 @@ under CoreMIDI's thread.
 | Told when ports come or go | "… is told when a port comes or goes" | passes | passes |
 | Sync and control surfaces through it | the "sync", "surface", "clock", "Mackie" and "HUI" tests | passes | uses JUCE's in tests (the switch off); by hand with it on |
 
+The ports are this computer's own, so nothing is kept (0199 layer 7, piece
+8, step c, as the disk's roots): JUCE's are asked beside Kalibre's while
+it's here, and without it Kalibre's are held to the system's own list and
+the ports the tests make, a plain thread woken at each time standing in
+for JUCE's to show how busy the machine is. While JUCE is here the
+system's own order is checked to be JUCE's, so the check without JUCE
+means the same. Broken on purpose (the menus' ports in the opposite
+order), it fails.
+
 ## Measures
 
 None yet.
 
 ## History
 
+- 20 December 2026: the tests without JUCE once it's gone (0199 layer 7,
+  piece 8, step c); WinMM's and ALSA's the same.
 - 16 December 2026: the only one (0199 layer 7, piece 5b): JUCE's device manager, its devices and the way back to them gone; given to Kalibre's own device manager.
 - 14 December 2026: on by default on the Mac (0199 layer 2), JUCE's behind
   `KALIBRE_JUCE_DEVICES=on`; app test "stage 6 (0199, layer 2): on the Mac
