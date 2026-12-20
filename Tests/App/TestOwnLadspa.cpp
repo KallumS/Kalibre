@@ -160,10 +160,27 @@ std::string fingerprint (const std::vector<float>& v)
     return text;
 }
 
-// Lines against the kept ones of JUCE's (or JUCE's own while it's here), each difference shown.
-int apartFromJuce (const kf::String& name, const std::vector<std::string>& ours, const std::vector<std::string>& juceLive)
+// Each answer split at its line ends (a description's XML runs over several): the kept
+// file is read back a line at a time, so both sides are compared so (Build 910's Linux
+// found a description kept whole and read back in pieces).
+std::vector<std::string> byLine (const std::vector<std::string>& answers)
 {
-    const auto juces = refs::juceWordsOnThisSystem (name, juceLive);
+    std::vector<std::string> lines;
+    for (auto& a : answers)
+    {
+        size_t from = 0;
+        for (size_t at; (at = a.find ('\n', from)) != std::string::npos; from = at + 1)
+            lines.push_back (a.substr (from, at - from));
+        lines.push_back (a.substr (from));
+    }
+    return lines;
+}
+
+// Lines against the kept ones of JUCE's (or JUCE's own while it's here), each difference shown.
+int apartFromJuce (const kf::String& name, const std::vector<std::string>& oursWhole, const std::vector<std::string>& juceLive)
+{
+    const auto ours = byLine (oursWhole);
+    const auto juces = refs::juceWordsOnThisSystem (name, byLine (juceLive));
     int apart = 0;
     for (size_t i = 0; i < std::max (ours.size(), juces.size()); ++i)
     {
@@ -361,7 +378,7 @@ TEST ("own LADSPA (0199, layer 4): its parameters, their words and defaults, pro
             }
             else CHECK (false);
            #endif
-            const auto kept = refs::juceWordsOnThisSystem ("ladspa/hosted-" + kf::String (i), theirs);
+            const auto kept = refs::juceWordsOnThisSystem ("ladspa/hosted-" + kf::String (i), byLine (theirs));
             for (auto& l : kept) if (l.rfind ("state ", 0) == 0) juceState = l.substr (6);
             auto b = byKalibre (i);
             CHECK (b != nullptr);

@@ -185,6 +185,23 @@ TEST ("ui (0197, layer 2): every key is written and read as JUCE's KeyPress writ
         juceLines.push_back (head + (uikf::toJuce (a) == uikf::toJuce (b) ? "match" : "differ"));
        #endif
     }
+   #if KF_LINUX
+    // JUCE on Linux numbers its media keys below zero (0xffeeff00 and on), and its KeyPress
+    // writes no words for a key below zero, so a shortcut on Play, Stop, Fast Forward or
+    // Rewind was lost there (Build 910 found it: "" where Kalibre writes "play"). Kalibre's
+    // keeps them, as JUCE did on the Mac and Windows: there, each must read back as itself;
+    // the rest are JUCE's.
+    for (auto& line : ownLines)
+        for (int media : { (int) K::play, (int) K::stop, (int) K::fastForward, (int) K::rewind })
+            if (line.rfind (std::to_string (media) + " ", 0) == 0 && line.find (": \"") != std::string::npos)
+            {
+                const auto head = line.substr (0, line.find (": \""));
+                const auto readBack = line.substr (line.rfind (" -> ") + 4);
+                const bool typed = line.find ("\" -> 47 0") != std::string::npos;
+                CHECK (typed || readBack == head);   // its words read back as the same key
+                line = head + ": \"\" -> 0 0";      // and JUCE's nothing, to compare the rest
+            }
+   #endif
     CHECK_EQ (testing::keptUi::linesApart ("ui/keys", ownLines, juceLines), 0);
 }
 

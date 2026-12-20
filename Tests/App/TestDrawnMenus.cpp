@@ -658,7 +658,7 @@ TEST ("stage 6 (0199, layer 5): Kalibre's drawn menu is laid out as JUCE's Popup
     kal::testing::TheLook look;
     if (! drawnAvailable()) { std::printf ("  (no window of Kalibre's own here: skipped)\n"); return; }
     std::vector<std::string> juce;
-    CHECK_EQ (heldToJuce ("menus/layout", [] (bool drawn, const Scene& scene)
+    const int apart = heldToJuce ("menus/layout", [] (bool drawn, const Scene& scene)
     {
         std::vector<std::string> lines;
         const auto& half = scene.half;
@@ -708,7 +708,8 @@ TEST ("stage 6 (0199, layer 5): Kalibre's drawn menu is laid out as JUCE's Popup
            #endif
         }
         return lines;
-    }, &juce), 0);
+    }, &juce);
+    CHECK_EQ (apart, 0);   // worked out first: Windows' compiler takes no #if inside a check's brackets
     CHECK (juce.size() == 22 && juce.front() != "none");
     std::printf ("  %d places held against JUCE's (one of them: %s)\n", (int) juce.size(), juce.empty() ? "" : juce.back().substr (0, 120).c_str());
 }
@@ -1202,7 +1203,7 @@ TEST ("stage 6 (0199, layer 7): Kalibre's own menu bar (Windows and Linux) is JU
         const int width = 600, height = 24;
         kf::draw::Image pictures[2];
         std::vector<std::string> juce;
-        CHECK_EQ (heldToJuce ("menus/bar", [&] (bool drawn, const Scene& scene)
+        const int apart = heldToJuce ("menus/bar", [&] (bool drawn, const Scene& scene)
         {
             const auto& half = scene.half;
             const Pt origin { half.getX() + 40, half.getY() + 120 };
@@ -1339,7 +1340,8 @@ TEST ("stage 6 (0199, layer 7): Kalibre's own menu bar (Windows and Linux) is JU
             settle (60);
             window.setSystem (nullptr);
             return std::vector<std::string> { steps };
-        }, &juce), 0);
+        }, &juce);
+        CHECK_EQ (apart, 0);   // worked out first: Windows' compiler takes no #if inside a check's brackets
         if (! juce.empty()) std::printf ("  %s\n", juce[0].c_str());
         // Drawn by the system's own canvas, words' edges smoothed their own way: held to JUCE's
         // as the other drawing tests are (KeptUi.h's offFromJuce).

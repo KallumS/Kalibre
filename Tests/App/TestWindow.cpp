@@ -1149,6 +1149,8 @@ TEST ("window (0197, layer 7): the main window is Kalibre's own: its view straig
             // Whole points, as JUCE's screen bounds were.
             const auto b = askedArea->toNearestInt();
             const auto a = area.toNearestInt(), t = top.toNearestInt();
+            std::printf ("    the question at %d, %d (%d by %d); the window's view at %d, %d (%d by %d), its top bar's bottom %d\n",
+                         b.getX(), b.getY(), b.getWidth(), b.getHeight(), a.getX(), a.getY(), a.getWidth(), a.getHeight(), t.getBottom());   // (Build 910's Linux Debug: over the top bar)
             CHECK (a.contains (b));
             CHECK (b.getY() >= t.getBottom());
             CHECK (std::abs (b.getCentreX() - a.getCentreX()) <= 1);

@@ -600,7 +600,12 @@ TEST ("multiband: a slot's window opens beside Kalibre's window in front, each a
     if (! beside)
     {
         std::printf ("    (the tests aren't the program in front here: each window in the middle of its screen)\n");
+        // On the Mac, then, the program isn't in front. On Linux the system may not have said
+        // so yet while JUCE's (and Kalibre's) already count the program in front, a window
+        // having taken the keys (JUCE's grabFocus; Build 910): there only where they open counts.
+        #if KF_MAC
         CHECK (! kf::ui::inFront());
+        #endif
     }
     const auto middle = main.getScreenBounds().getCentre();
     const int perPart = SplitProcessor::perPart;

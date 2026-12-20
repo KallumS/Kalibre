@@ -776,6 +776,17 @@ bool showsTestPlugin (const kf::draw::Image& img)
     return edge.getRed() > edge.getBlue() + 60 && middle.getBlue() > middle.getRed() + 60;
 }
 
+// The test plug-in drawn whole: its orange frame at the left, the right and the top, its
+// blue in the middle. JUCE's hosting's pictures on Linux are taken from the screen, and
+// Build 910 took them before the plug-in's window was all there (the screen behind it,
+// then half of it): its pictures are waited for till they show it whole.
+bool showsWholeTestPlugin (const kf::draw::Image& img)
+{
+    if (! showsTestPlugin (img)) return false;
+    auto orange = [&] (int x, int y) { const kf::draw::Colour c (img.pixel (x, y)); return c.getRed() > c.getBlue() + 60; };
+    return orange (img.getWidth() - 2, img.getHeight() / 2) && orange (img.getWidth() / 2, 1);
+}
+
 // What holds a plug-in's window in Kalibre's: how many views the system draws
 // (kf::ui::Hosted) there are under `v`, and how many of those are JUCE's part (uikf::Foreign).
 void hostedUnder (kf::ui::View& v, int& hosted, int& juce)
@@ -810,10 +821,11 @@ JuceWindowSaid juceWindow (const kf::plugins::Description& d)
         a.setTopLeftPosition ({ 120, 140 });
         a.setVisible (true);
         said.lines = { "size " + std::to_string (e->getWidth()) + "x" + std::to_string (e->getHeight()), "resizable " + std::to_string ((int) editors::isResizable (*e)) };
-        CHECK (waitUntil ([&] { said.picture = pictures::grab (*e); return said.picture.isValid() && ! pictures::looksBlank (said.picture); }));
+        CHECK (waitUntil ([&] { said.picture = pictures::grab (*e); return said.picture.isValid() && ! pictures::looksBlank (said.picture) && showsWholeTestPlugin (said.picture); }));
         const float pixels = (float) said.picture.getWidth() / (float) e->getWidth();   // 2 on a Retina screen
         a.setSize (a.getWidth() + 61, a.getHeight() + 37);
-        CHECK (waitUntil ([&] { said.bigger = pictures::grab (*e); return said.bigger.getWidth() == (int) std::lround ((float) e->getWidth() * pixels) && ! pictures::looksBlank (said.bigger); }));
+        CHECK (waitUntil ([&] { said.bigger = pictures::grab (*e); return said.bigger.getWidth() == (int) std::lround ((float) e->getWidth() * pixels) && ! pictures::looksBlank (said.bigger)
+                                                 && showsWholeTestPlugin (said.bigger); }));
         said.lines.push_back ("bigger " + std::to_string (e->getWidth()) + "x" + std::to_string (e->getHeight()));
         a.empty();
     }
@@ -1020,14 +1032,15 @@ TEST ("own hosting, VST3: a plug-in's right-click menu is shown by Kalibre, as J
     CHECK_EQ (seen, String ("0 Width [2147483647 Half Width|]|---|7 Full Width (ticked)|8 Unavailable (greyed)|"));
     // The ticked one chosen: told to the plug-in (Width all the way up).
     kal::uikf::chooseInHeldMenu (7);
-    kf::messages::runDispatchLoopUntil (300);
+    // Waited for (Build 910's Linux, busy recording, saw it after 300 ms), not a time.
+    waitUntil ([&] { return parameterNamed (*own, "Width")->getValue() == 1.0f; }, 3000);
     CHECK_EQ (parameterNamed (*own, "Width")->getValue(), 1.0f);
     // The one tagged 0, chosen from its submenu: told as 0 (Width half way).
     askForMenu (*own);
     kf::messages::runDispatchLoopUntil (300);
     CHECK (kal::uikf::heldMenu() != nullptr);
     kal::uikf::chooseInHeldMenu (0x7fffffff);
-    kf::messages::runDispatchLoopUntil (300);
+    waitUntil ([&] { return parameterNamed (*own, "Width")->getValue() == 0.5f; }, 3000);
     CHECK_EQ (parameterNamed (*own, "Width")->getValue(), 0.5f);
     }
     else

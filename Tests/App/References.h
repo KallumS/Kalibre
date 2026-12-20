@@ -40,7 +40,26 @@ namespace kal::testing::references
 {
 inline kf::File folder() { return kf::File (KALIBRE_SOURCE_DIR).getChildFile ("Tests/App/References"); }
 inline bool recording() { const char* v = std::getenv ("KALIBRE_RECORD_REFERENCES"); return v != nullptr && *v != 0 && *v != '0'; }
-inline kf::File file (const kf::String& name) { return folder().getChildFile (name); }
+inline const char* systemName();
+
+// A Release build's own answers, where JUCE's were that build's own: an optimised build
+// rounds its own way, so Build 910 found JUCE's pictures and sums apart between Linux's
+// Debug and Release builds, and between CI's Mac (Release, macOS 15) and this Mac (Debug,
+// macOS 27). Kept as "<name>-<system>-release…" beside "<name>-<system>…", and read in a
+// Release build where there's one (not while recording: what's recorded is sorted after).
+inline kf::File file (const kf::String& name)
+{
+   #ifdef NDEBUG
+    const kf::String marker = kf::String ("-") + systemName();
+    const int at = name.lastIndexOf (marker);
+    if (! recording() && at >= 0 && ! name.contains ("-release") && ! name.contains ("-debug"))
+    {
+        const auto release = folder().getChildFile (name.substring (0, at + marker.length()) + "-release" + name.substring (at + marker.length()));
+        if (release.existsAsFile()) return release;
+    }
+   #endif
+    return folder().getChildFile (name);
+}
 
 // A file JUCE made (a render): copied in when recording.
 inline void keepFile (const kf::String& name, const kf::File& made)

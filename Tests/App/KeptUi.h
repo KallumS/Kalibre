@@ -231,10 +231,13 @@ inline kf::draw::Image juceDrew (const kf::String& name, const kf::draw::Image& 
     return kept;
 }
 
-// Written to KALIBRE_TEST_PICTURES's folder, to see.
+// Written to KALIBRE_TEST_PICTURES's folder, to see (on CI KALIBRE_OWN_PICTURES's, kept as
+// a download: Build 910's Linux showed only JUCE's side of a difference).
 inline void show (const kf::String& name, const kf::draw::Image& im)
 {
-    if (const auto* out = std::getenv ("KALIBRE_TEST_PICTURES"))
+    const auto* out = std::getenv ("KALIBRE_TEST_PICTURES");
+    if (out == nullptr) out = std::getenv ("KALIBRE_OWN_PICTURES");
+    if (out != nullptr)
         im.writePng (kf::File (out).getChildFile (name.replaceCharacter ('/', '-') + ".png"));
 }
 

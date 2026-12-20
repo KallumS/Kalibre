@@ -1174,6 +1174,8 @@ TEST ("questions: a plug-in in a window of its own steps aside too, and the ques
         // Where it is over the main window (a small window of its own on the screen).
         const auto at = kf::ui::Window::holding (*asked)->screenAreaOf (*asked);
         const auto main = host.window().screenAreaOf (host.view);
+        std::printf ("    the question at %.0f, %.0f (%.0f by %.0f); the main window's view at %.0f, %.0f (%.0f by %.0f)\n",
+                     at.x, at.y, at.w, at.h, main.x, main.y, main.w, main.h);   // (Build 910's Mac: off its middle)
         CHECK_EQ ((int) std::lround (at.y - main.y), 82);   // just under the top bar
         CHECK (std::abs ((at.x + at.w / 2) - (main.x + 700)) <= 1);
         asked->answer (1);
@@ -3064,7 +3066,12 @@ TEST ("x/y morph: a corner's window opens beside Kalibre's window in front, each
     if (! beside)
     {
         std::printf ("    (the tests aren't the program in front here: each window in the middle of its screen)\n");
+        // On the Mac, then, the program isn't in front. On Linux the system may not have said
+        // so yet while JUCE's (and Kalibre's) already count the program in front, a window
+        // having taken the keys (JUCE's grabFocus; Build 910): there only where they open counts.
+        #if KF_MAC
         CHECK (! kf::ui::inFront());
+        #endif
     }
     const auto middle = main.getScreenBounds().getCentre();
     for (int c = 0; c < 2; ++c)
