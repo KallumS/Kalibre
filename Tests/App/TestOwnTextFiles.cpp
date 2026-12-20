@@ -236,6 +236,26 @@ std::string lineOf (const std::string& path, bool dir, bool hidden, std::int64_t
 }
 } // namespace
 
+namespace
+{
+// How many of a line's path's folders are links, and whether the system can read it whole
+// ("ELOOP" past the system's most: 40 on Linux).
+std::string linksIn (const std::string& line)
+{
+    const auto space = line.find (' ', line.rfind ('/'));
+    const std::string path = line.substr (0, space);
+    int links = 0;
+    std::error_code ec;
+    for (std::filesystem::path p; const auto& part : std::filesystem::path (path))
+    {
+        p /= part;
+        if (std::filesystem::is_symlink (std::filesystem::symlink_status (p, ec))) ++links;
+    }
+    std::filesystem::status (path, ec);
+    return std::to_string (links) + " links" + (ec ? " (" + ec.message() + ")" : std::string());
+}
+} // namespace
+
 TEST ("stage 6 (0199, layer 6): a folder is walked as JUCE's RangedDirectoryIterator walks it, in its order, links and loops of links among them, on 40 trees made by chance (the library scan)")
 {
     std::mt19937 rng (2028);
@@ -362,7 +382,10 @@ TEST ("stage 6 (0199, layer 6): a folder is walked as JUCE's RangedDirectoryIter
                             differ ("tree " + std::to_string (tree) + ", " + w + (recursive ? " in folders" : "") + " kind " + std::to_string (what)
                                     + (follow == kf::File::FollowSymlinks::no ? " no links" : " no cycles") + ": " + std::to_string (jl.size()) + " against "
                                     + std::to_string (kl.size()) + "; at " + std::to_string (at) + " "
-                                    + (at < jl.size() ? jl[at] : std::string ("(end)")) + " | " + (at < kl.size() ? kl[at] : std::string ("(end)")));
+                                    + (at < jl.size() ? jl[at] : std::string ("(end)")) + " | " + (at < kl.size() ? kl[at] : std::string ("(end)"))
+                                    // what came before, and how deep in links each is (Build 911's Linux, Debug only: 40 deep)
+                                    + "; after " + (at > 0 ? jl[at - 1] : std::string ("(start)")) + "; " + linksIn (at < jl.size() ? jl[at] : std::string())
+                                    + " and " + linksIn (at < kl.size() ? kl[at] : std::string()));
                         }
                        #endif
                     }

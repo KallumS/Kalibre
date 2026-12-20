@@ -64,6 +64,19 @@ void checkButtonsFit (kf::ui::View& parent, int width, int height, float scale, 
 }
 } // namespace
 
+namespace kal::testing { std::size_t mainThreadStack(); }   // StackSize.cpp
+
+TEST ("window (0199 layer 7, piece 9): the test program has 8 MB of stack on every system, as the Mac and Linux give it: a test holding two engines and main views fits (Build 911's Windows ran out at 1 MB)")
+{
+    std::printf ("    a main view %zu bytes, an engine %zu, a controller %zu, plug-ins %zu\n",
+                 sizeof (MainView), sizeof (Engine), sizeof (Controller), sizeof (PluginManager));
+    CHECK (2 * (sizeof (MainView) + sizeof (Engine)) < 1024 * 1024);   // held twice, under what Windows gave
+    CHECK (2 * (sizeof (MainView) + sizeof (Engine) + sizeof (Controller)) > 900 * 1024);   // but near it
+    const std::size_t stack = testing::mainThreadStack();
+    std::printf ("    this thread's stack %zu KB\n", stack / 1024);
+    CHECK (stack >= 8000u * 1024);   // 8 MB, less the Mac's guard page (8176 KB)
+}
+
 TEST ("window: every word is 7:1 on what it sits on")
 {
     CHECK (theme::contrast (theme::text, theme::ground) >= 7.0);

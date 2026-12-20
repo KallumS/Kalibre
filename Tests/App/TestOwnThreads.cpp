@@ -23,6 +23,8 @@
 #include <algorithm>
 #include <atomic>
 #include <chrono>
+#include <condition_variable>
+#include <memory>
 #include <numeric>
 #include <string>
 #include <mutex>
@@ -228,6 +230,43 @@ struct Ticker final : public Base
     int count = 0, offThread = 0, block = 0;
 };
 
+// The system's own waiting, as the yardstick for Kalibre's timers (0199 layer 7, piece 9): a
+// thread of its own waiting the interval again and again, nothing of Kalibre's in it. A
+// timer can be no more on time than the system wakes a waiting thread: CI's Mac woke it
+// late (a 10 ms timer every 12.4 ms, JUCE's as Kalibre's, Builds 909 to 911).
+struct Waiting
+{
+    explicit Waiting (int ms) : thread ([this, ms]
+    {
+        std::unique_lock<std::mutex> lock (mutex);
+        auto last = std::chrono::steady_clock::now();
+        bool first = true;
+        while (! stop)
+        {
+            wake.wait_for (lock, std::chrono::milliseconds (ms));
+            if (stop) break;
+            const auto now = std::chrono::steady_clock::now();
+            if (! first) gaps.push_back (std::chrono::duration<double, std::milli> (now - last).count());
+            first = false;
+            last = now;
+            ++count;
+        }
+    }) {}
+    ~Waiting() { finish(); }
+    void finish()
+    {
+        { std::lock_guard<std::mutex> lock (mutex); stop = true; }
+        wake.notify_all();
+        if (thread.joinable()) thread.join();
+    }
+    std::mutex mutex;
+    std::condition_variable wake;
+    bool stop = false;
+    std::vector<double> gaps;
+    int count = 0;
+    std::thread thread;
+};
+
 double median (std::vector<double> v)
 {
     if (v.empty()) return 0;
@@ -259,17 +298,33 @@ TEST ("timers (0194, layer 4): kf's timers, beside JUCE's, are called as often a
         CHECK_EQ (js.back()->isTimerRunning(), ks.back()->isTimerRunning());
        #endif
     }
+    std::vector<std::unique_ptr<Waiting>> waits;
+    for (int ms : intervals) waits.push_back (std::make_unique<Waiting> (ms));
     kf::messages::runDispatchLoopUntil (3000);
+    for (auto& w : waits) w->finish();
     for (size_t i = 0; i < std::size (intervals); ++i)
     {
         const auto& k = *ks[i];
+        const auto& w = *waits[i];
         const int asked = 3000 / intervals[i];
-        std::printf ("  every %3d ms, for 3 s: Kalibre's %4d times (median gap %.1f ms)", intervals[i], k.count, median (k.gaps));
-        if (intervals[i] == 1) CHECK (k.count >= asked / 2 && k.count <= asked + 3);
+        const auto near = [&] (double gap, int times)
+        {
+            return intervals[i] == 1 ? times >= asked / 2 : std::abs (times - asked) <= std::max (3, asked / 8) && std::abs (gap - intervals[i]) <= std::max (2.0, intervals[i] * 0.1);
+        };
+        std::printf ("  every %3d ms, for 3 s: Kalibre's %4d times (median gap %.1f ms), the system's own wait %4d (%.1f ms)",
+                     intervals[i], k.count, median (k.gaps), w.count, median (w.gaps));
+        // Held to the rate asked where the system keeps time; where it wakes a waiting thread
+        // late, as late as that and no later.
+        if (near (median (w.gaps), w.count))
+        {
+            CHECK (near (median (k.gaps), k.count));
+            CHECK (k.count <= asked + 3);
+        }
+        else if (intervals[i] == 1) CHECK (k.count >= w.count / 2);
         else
         {
-            CHECK (std::abs (k.count - asked) <= std::max (3, asked / 8));
-            CHECK (std::abs (median (k.gaps) - intervals[i]) <= std::max (2.0, intervals[i] * 0.1));
+            CHECK (k.count >= w.count - std::max (3, w.count / 8));
+            CHECK (median (k.gaps) <= median (w.gaps) + std::max (2.0, intervals[i] * 0.1));
         }
         CHECK_EQ (k.offThread, 0);
        #if KALIBRE_TESTS_ASK_JUCE

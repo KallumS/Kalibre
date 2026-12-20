@@ -1175,9 +1175,11 @@ TEST ("questions: a plug-in in a window of its own steps aside too, and the ques
         const auto at = kf::ui::Window::holding (*asked)->screenAreaOf (*asked);
         const auto main = host.window().screenAreaOf (host.view);
         std::printf ("    the question at %.0f, %.0f (%.0f by %.0f); the main window's view at %.0f, %.0f (%.0f by %.0f)\n",
-                     at.x, at.y, at.w, at.h, main.x, main.y, main.w, main.h);   // (Build 910's Mac: off its middle)
+                     at.x, at.y, at.w, at.h, main.x, main.y, main.w, main.h);
         CHECK_EQ ((int) std::lround (at.y - main.y), 82);   // just under the top bar
-        CHECK (std::abs ((at.x + at.w / 2) - (main.x + 700)) <= 1);
+        // Across its middle: the window's own, which a small screen makes narrower than the
+        // 1400 asked for (CI's Mac, 1024 wide, Build 911).
+        CHECK (std::abs ((at.x + at.w / 2) - (main.x + main.w / 2)) <= 1);
         asked->answer (1);
     }
     kf::messages::runDispatchLoopUntil (50);

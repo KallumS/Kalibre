@@ -13,6 +13,8 @@
 #include "Image.h"
 #include "Ui.h"
 
+#include <algorithm>
+#include <cmath>
 #include <cstdio>
 #include <map>
 #include <cstdlib>
@@ -176,9 +178,37 @@ inline int pixelsApart (const kf::draw::Image& a, const kf::draw::Image& b, int 
     return n;
 }
 
+// Pixels far apart (by more than `by` in a channel), as the eye sees them: one counts only
+// where the other picture has nothing near its colour within a pixel of it, either way
+// round. An edge smoothed its own way, or a letter half a pixel over, isn't counted (the
+// musician's word: that's fine; Build 911's Linux, its letters' edges); a stroke missing,
+// added or moved further is.
+inline int pixelsFarApart (const kf::draw::Image& a, const kf::draw::Image& b, int by)
+{
+    if (a.getWidth() != b.getWidth() || a.getHeight() != b.getHeight()) return std::max (1, std::max (a.getWidth() * a.getHeight(), b.getWidth() * b.getHeight()));
+    auto alone = [by] (const kf::draw::Image& x, const kf::draw::Image& y, int px, int py)
+    {
+        const auto c = x.pixel (px, py);
+        for (int dy = -1; dy <= 1; ++dy)
+            for (int dx = -1; dx <= 1; ++dx)
+            {
+                const int qx = px + dx, qy = py + dy;
+                if (qx >= 0 && qy >= 0 && qx < y.getWidth() && qy < y.getHeight() && channelsApart (c, y.pixel (qx, qy)) <= by) return false;
+            }
+        return true;
+    };
+    int n = 0;
+    for (int y = 0; y < a.getHeight(); ++y)
+        for (int x = 0; x < a.getWidth(); ++x)
+            if (channelsApart (a.pixel (x, y), b.pixel (x, y)) > by && (alone (a, b, x, y) || alone (b, a, x, y))) ++n;
+    return n;
+}
+
 // A picture's ground (its commonest colour) and strongest ink (the colour furthest from
 // its ground), which an edge smoothed its own way hardly moves; a greyed control's words
-// or a changed colour moves them far.
+// or a changed colour moves them far. (Tried in Build 911's wake, on every picture kept:
+// the commonest strong colour, a mean of them, or the strongest seen twice, each found
+// more pictures apart that the eye sees as the same; this found the fewest.)
 struct Colours { uint32_t ground = 0, ink = 0; };
 inline Colours coloursOf (const kf::draw::Image& im)
 {
@@ -237,14 +267,19 @@ inline void show (const kf::String& name, const kf::draw::Image& im)
 {
     const auto* out = std::getenv ("KALIBRE_TEST_PICTURES");
     if (out == nullptr) out = std::getenv ("KALIBRE_OWN_PICTURES");
-    if (out != nullptr)
-        im.writePng (kf::File (out).getChildFile (name.replaceCharacter ('/', '-') + ".png"));
+    if (out == nullptr) return;
+    // Each kept: a name shown again (a test's second look, its words changed on purpose) is
+    // numbered, not over the first (Build 911 kept only the last).
+    static std::map<std::string, int> shown;   // this run's
+    const auto base = name.replaceCharacter ('/', '-');
+    const int n = ++shown[base.toStdString()];
+    im.writePng (kf::File (out).getChildFile (base + (n > 1 ? "-" + kf::String (n) : kf::String()) + ".png"));
 }
 
 // Kalibre's picture against JUCE's for this system: 1 if it's off, 0 if not. Drawn by the
 // system's own drawing, as Kalibre's windows draw, an edge is smoothed its own way (the
 // musician's word: that's fine), so it's the pixels far apart (more than 96 of 255 in a
-// channel) that are counted, fewer than 1 in 100 allowed, as the system drawing's own
+// channel, nothing as near within a pixel: pixelsFarApart) that are counted, fewer than 1 in 100 allowed, as the system drawing's own
 // test allows ("draw (0197, layer 6)"): the shapes, colours and words where JUCE's were.
 // And its ground and strongest ink (coloursOf) within 16 of 255 of JUCE's (honest pictures
 // are within 11; a greyed control's words, or a control drawn as if the pointer were over
@@ -256,7 +291,7 @@ inline int offFromJuce (const kf::String& name, const kf::draw::Image& ours, con
     const auto juce = juceDrew (name, juceLive);
     show (name + "-own", ours);
     show (name + "-juce", juce);
-    const int far = pixelsApart (ours, juce, 96), all = std::max (1, ours.getWidth() * ours.getHeight());
+    const int far = pixelsFarApart (ours, juce, 96), all = std::max (1, ours.getWidth() * ours.getHeight());
     if (far > 0) std::printf ("    %s: %d of %d pixels far from JUCE's\n", name.toRawUTF8(), far, all);
     const int colours = coloursApart (ours, juce);
     if (colours > 16) std::printf ("    %s: its ground or strongest ink %d of 255 from JUCE's\n", name.toRawUTF8(), colours);

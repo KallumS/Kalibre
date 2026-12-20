@@ -149,7 +149,7 @@ TEST ("stage 6 (0199, layer 6): a timer's first call comes after its interval, a
            #endif
         }
     }
-    if (! ok) std::printf ("    first calls (ms), JUCE's %s, Kalibre's %s\n", check::describe (juceFirst, kfFirst).c_str());
+    if (! ok) std::printf ("    first calls (ms): %s\n", check::describe (juceFirst, kfFirst).c_str());   // one text (Windows' compiler, Build 911)
     CHECK (ok);
 }
 

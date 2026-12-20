@@ -551,6 +551,12 @@ target_link_libraries(Kalibre PRIVATE
 # (so a change can be seen from a Linux container, decision 0023).
 if(KALIBRE_BUILD_TESTS)
     add_executable(KalibreAppTests Tests/App/TestAppMain.cpp)
+    target_sources(KalibreAppTests PRIVATE Tests/App/StackSize.cpp)
+    if(MSVC)
+        # 8 MB of stack, as the Mac and Linux give a program: a test holding two engines
+        # and main views needs about 1 MB, all Windows gives (Build 911 ran out; 0199 layer 7, piece 9).
+        target_link_options(KalibreAppTests PRIVATE /STACK:8388608)
+    endif()
     kalibre_program(KalibreAppTests)
     target_sources(KalibreAppTests PRIVATE Tests/App/TestEngine.cpp Tests/App/TestWindow.cpp Tests/App/TestSurfaces.cpp Tests/App/TestBattlePass.cpp
     Tests/App/TestFiles.cpp Tests/App/TestPlugins.cpp Tests/App/TestTrackKinds.cpp Tests/App/TestContainer.cpp Tests/App/TestTools.cpp Tests/App/TestFamilyDevices.cpp

@@ -169,9 +169,12 @@ std::vector<std::string> byLine (const std::vector<std::string>& answers)
     for (auto& a : answers)
     {
         size_t from = 0;
+        // A line's own end, "\r\n" in XML as JUCE writes it, isn't kept in a file of lines
+        // (Build 911's Linux: every line of the XML a carriage return apart).
+        auto line = [] (std::string l) { if (! l.empty() && l.back() == '\r') l.pop_back(); return l; };
         for (size_t at; (at = a.find ('\n', from)) != std::string::npos; from = at + 1)
-            lines.push_back (a.substr (from, at - from));
-        lines.push_back (a.substr (from));
+            lines.push_back (line (a.substr (from, at - from)));
+        lines.push_back (line (a.substr (from)));
     }
     return lines;
 }
