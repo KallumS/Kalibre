@@ -9,6 +9,7 @@
 // or kept in Tests/App/References/leftovers/, on every system.
 #include "Check.h"
 #include "References.h"
+#include "Chance.h"   // the same numbers on every system
 #include "Clock.h"
 #if KALIBRE_TESTS_ASK_JUCE
  #include "OwnTypesJuce.h"
@@ -611,8 +612,8 @@ std::string chanceText (std::mt19937& rng, int most)
     static const std::vector<std::string> bits { "a", "b", "Z", "0", "7", " ", "_", "-", ".", "|", "&", "<", ">", "\"", "'", "=", "/",
                                                  "\n", "\t", "\r", "\x01", "\xc3\xa9", "\xe2\x80\xa6", "\xf0\x9f\x8e\xb9", "\xe6\xbc\xa2", "lowerHeight" };
     std::string s;
-    const int n = std::uniform_int_distribution<int> (0, most) (rng);
-    for (int i = 0; i < n; ++i) s += bits[std::uniform_int_distribution<size_t> (0, bits.size() - 1) (rng)];
+    const int n = kal::testing::Uniform<int> (0, most) (rng);
+    for (int i = 0; i < n; ++i) s += bits[kal::testing::Uniform<size_t> (0, bits.size() - 1) (rng)];
     return s;
 }
 
@@ -638,29 +639,29 @@ struct Change
 std::vector<Change> changesByChance (std::mt19937& rng, std::vector<std::string>& names)
 {
     std::vector<Change> changes;
-    const int steps = std::uniform_int_distribution<int> (1, 30) (rng);
+    const int steps = kal::testing::Uniform<int> (1, 30) (rng);
     for (int i = 0; i < steps; ++i)
     {
-        if (names.empty() || std::uniform_int_distribution<int> (0, 3) (rng) == 0)
+        if (names.empty() || kal::testing::Uniform<int> (0, 3) (rng) == 0)
         {
             auto n = chanceText (rng, 6);
             if (n.empty()) n = "k";
             names.push_back (n);
         }
         Change c;
-        c.name = names[std::uniform_int_distribution<size_t> (0, names.size() - 1) (rng)];
-        switch (std::uniform_int_distribution<int> (0, 8) (rng))
+        c.name = names[kal::testing::Uniform<size_t> (0, names.size() - 1) (rng)];
+        switch (kal::testing::Uniform<int> (0, 8) (rng))
         {
-            case 0: c.number = std::uniform_int_distribution<int> (-100000, 100000) (rng); break;
+            case 0: c.number = kal::testing::Uniform<int> (-100000, 100000) (rng); break;
             case 1: c.number = (int) rng(); break;
             case 2: c.kind = Change::yesNo; c.yes = rng() % 2 == 0; break;
             case 3:
             {
                 // Each drawn a step of its own (the order a list's draws come in is the compiler's).
-                const double a = std::uniform_real_distribution<double> (-10, 10) (rng);
+                const double a = kal::testing::Uniform<double> (-10, 10) (rng);
                 const double b = (double) (int) (rng() % 1000);
-                const double small = std::uniform_real_distribution<double> (0, 1) (rng) * 1.0e-7;
-                const double big = std::uniform_real_distribution<double> (1.0e6, 1.0e15) (rng);
+                const double small = kal::testing::Uniform<double> (0, 1) (rng) * 1.0e-7;
+                const double big = kal::testing::Uniform<double> (1.0e6, 1.0e15) (rng);
                 const double kinds[] { a, b, small, big, 0.1, 1.0 / 3.0, -0.0, 1.25, 1.0e300, 4.9e-324 };
                 c.kind = Change::decimal;
                 c.value = kinds[rng() % std::size (kinds)];

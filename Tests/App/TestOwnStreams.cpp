@@ -846,30 +846,37 @@ TEST ("stage 6 (0199, layer 6): kf's file streams write, carry on from the end, 
 {
     failures = 0;
     const auto dir = scratch ("Streams");
+    // A file per system: the files' sizes and places rest on each system's own (Build 909).
+    std::vector<std::string> juces;
    #if KALIBRE_TESTS_ASK_JUCE
-    refs::keepLines ("streams/files.txt", fileStreams<Juce> (dir));
+    juces = fileStreams<Juce> (dir);
+    refs::keepOnThisSystem ("streams/files", juces);
    #endif
     const auto ours = fileStreams<Kalibre> (dir);
     std::printf ("    300 files written twice, read by chance\n");
     dir.deleteRecursively();
-    CHECK_EQ (apart ("cases", refs::differingLines ("streams/files.txt", ours), ours.size()), 0);
+    CHECK_EQ (apart ("cases", refs::differingOnThisSystem ("streams/files", ours, juces), ours.size()), 0);
     CHECK_EQ (failures, 0);
 }
 
 TEST ("stage 6 (0199, layer 6): zlib's squeezing gives JUCE's bytes at every level and in every format, and each unsqueezes the other's: random, empty and huge")
 {
     failures = 0;
+    // A file per system: zlib writes the system's own number into a gzip header (the Mac's
+    // 19, Linux's 3), so JUCE's own bytes differ by system (Build 909).
+    std::vector<std::string> juceLines;
    #if KALIBRE_TESTS_ASK_JUCE
     {
         const auto juces = squeezing<Juce> (nullptr);
-        refs::keepLines ("streams/zlib.txt", juces.lines);
+        juceLines = juces.lines;
+        refs::keepOnThisSystem ("streams/zlib", juces.lines);
         refs::keepText ("streams/zlib-starts.txt", refs::joined (juces.starts));
     }
    #endif
     const auto juceStarts = keptWords ("streams/zlib-starts.txt");
     const auto ours = squeezing<Kalibre> (&juceStarts);
     std::printf ("    400 squeezed and unsqueezed, %d spoilt and 300 of noise\n", (int) ours.starts.size() - 300);
-    CHECK_EQ (apart ("cases", refs::differingLines ("streams/zlib.txt", ours.lines), ours.lines.size()), 0);
+    CHECK_EQ (apart ("cases", refs::differingOnThisSystem ("streams/zlib", ours.lines, juceLines), ours.lines.size()), 0);
     CHECK_EQ (apart ("spoilt and noise, JUCE's a start of Kalibre's", wordsApart (juceStarts, ours.starts), ours.starts.size()), 0);
     CHECK_EQ (failures, 0);
 }

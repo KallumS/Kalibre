@@ -429,7 +429,8 @@ TEST ("files (0194, layer 3): a folder tree made by chance is seen, listed and s
            #if KF_MAC
             const auto disk = (std::int64_t) st.st_mtimespec.tv_sec * 1000 + st.st_mtimespec.tv_nsec / 1000000;
            #else
-            const auto disk = (std::int64_t) st.st_mtim.tv_sec * 1000 + st.st_mtim.tv_nsec / 1000000;
+            // To the second on Linux, as JUCE reads it there (Build 909).
+            const auto disk = (std::int64_t) st.st_mtim.tv_sec * 1000;
            #endif
             same (ms == disk, "getLastModificationTime: the disk's", f.getFullPathName().toStdString(), std::to_string (disk));
         }

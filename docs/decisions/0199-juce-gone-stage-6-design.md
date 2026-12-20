@@ -1794,7 +1794,8 @@ switch, as the window's and the audio files' do.
      cut at JUCE's 48 characters, from a test that failed first. The
      device manager and the Audio tab, per system, the MIDI list by its
      place alone. The sound types: each test one piece of code run on
-     either side's types, per system.)
+     either side's types, per system. Build 909's Linux: seven of the
+     kept files made per system, JUCE's own answers there being Linux's.)
      Build 905, CI at piece 7's end, failed on Linux on the Engine library
      search's Windows-and-Linux part (JUCE's list calls on a
      `std::vector`); `tools/other_systems.py` now compiles a file's

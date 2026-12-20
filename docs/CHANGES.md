@@ -41,6 +41,12 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
   while it's here. The X/Y Morph's and Multiband's window tests check the
   middle of the screen where the tests aren't the program in front (CI's
   Mac), as JUCE's windows opened then.
+- Build 909's Linux tests: the XML, tree, JSON, file stream, zlib and
+  timed-wait tests keep JUCE's answers a file per system (Linux's JUCE
+  answers otherwise than the Mac's there: zlib writes the system's own
+  number into a gzip header, and the cases rest on each system's maths);
+  a file's time checked to the second on Linux, as JUCE reads it there;
+  the settings test's numbers made the same on every system.
 - The tests of MIDI messages and files, the envelope, decibels and the
   no-denormals switch no longer need JUCE: JUCE's answers kept, a file
   per system.

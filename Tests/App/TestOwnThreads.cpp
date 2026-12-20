@@ -160,10 +160,13 @@ TEST ("threads (0194, layer 4): kf::Thread answers as JUCE's Thread does, at eve
 
 TEST ("threads (0194, layer 4): an event waited on, timed out and signalled, as JUCE's")
 {
+    // A file per system: a wait timed out rests on the system's own clock and waking (Build 909:
+    // Linux's JUCE answered otherwise than the Mac's).
+    std::vector<std::string> juces;
    #if KALIBRE_TESTS_ASK_JUCE
-    kal::testing::references::keepText ("threads/events.txt", kal::testing::references::joined ({ eventStory<juce::WaitableEvent>() }));
+    juces = { eventStory<juce::WaitableEvent>() };
    #endif
-    CHECK_EQ (kal::testing::references::differingWords ("threads/events.txt", { eventStory<kf::WaitableEvent>() }), 0);
+    CHECK_EQ (std::vector<std::string> { eventStory<kf::WaitableEvent>() }, kal::testing::references::juceWordsOnThisSystem ("threads/events", juces));
 }
 
 TEST ("messages (0194, layer 4): posted by kf and by JUCE from several threads at once, run on JUCE's message thread in the order posted")

@@ -263,14 +263,14 @@ TEST ("xml (0194, layer 5): trees made by chance, written by kf and by JUCE in e
     const auto all = seeds (5150, 4000);
     std::vector<std::string> ours;
     for (auto seed : all) ours.push_back (writtenTree<KfXml> (seed));
+    std::vector<std::string> juces;   // a file per system: the cases rest on each system's maths and library (Build 909)
    #if KALIBRE_TESTS_ASK_JUCE
     {
-        std::vector<std::string> juces;
         for (auto seed : all) juces.push_back (writtenTree<JuceXml> (seed));
-        refs::keepLines ("xml/trees-written.txt", juces);
+        refs::keepOnThisSystem ("xml/trees-written", juces);
     }
    #endif
-    const int apart = refs::differingLines ("xml/trees-written.txt", ours);
+    const int apart = refs::differingOnThisSystem ("xml/trees-written", ours, juces);
     std::printf ("    4000 trees, each written three ways and as a device's state, read back: %d differences\n", apart);
     CHECK_EQ (apart, 0);
 }
@@ -281,15 +281,15 @@ TEST ("xml (0194, layer 5): what JUCE wrote, and that spoilt by chance, read by 
     int spoilt = 0, accepted = 0, skipped = 0;
     std::vector<std::string> ours;
     for (auto seed : all) ours.push_back (readDocument<KfXml> (seed, spoilt, accepted, skipped));
+    std::vector<std::string> juces;   // a file per system: the cases rest on each system's maths and library (Build 909)
    #if KALIBRE_TESTS_ASK_JUCE
     {
         int a = 0, b = 0, c = 0;
-        std::vector<std::string> juces;
         for (auto seed : all) juces.push_back (readDocument<JuceXml> (seed, a, b, c));
-        refs::keepLines ("xml/documents-read.txt", juces);
+        refs::keepOnThisSystem ("xml/documents-read", juces);
     }
    #endif
-    const int apart = refs::differingLines ("xml/documents-read.txt", ours);
+    const int apart = refs::differingOnThisSystem ("xml/documents-read", ours, juces);
     std::printf ("    3000 documents read, %d spoilt ones (%d still XML), %d left out, %d differences\n", spoilt, accepted, skipped, apart);
     CHECK_EQ (apart, 0);
 }
@@ -642,15 +642,15 @@ TEST ("tree (0194, layer 5): ValueTrees made by chance, the same bytes from kf a
     int cuts = 0, splitCuts = 0;
     std::vector<std::string> ours;
     for (auto seed : all) ours.push_back (treeRound<KfTrees> (seed, cuts, splitCuts));
+    std::vector<std::string> juces;   // a file per system: the cases rest on each system's maths and library (Build 909)
    #if KALIBRE_TESTS_ASK_JUCE
     {
         int a = 0, b = 0;
-        std::vector<std::string> juces;
         for (auto seed : all) juces.push_back (treeRound<JuceTrees> (seed, a, b));
-        refs::keepLines ("xml/value-trees.txt", juces);
+        refs::keepOnThisSystem ("xml/value-trees", juces);
     }
    #endif
-    const int apart = refs::differingLines ("xml/value-trees.txt", ours);
+    const int apart = refs::differingOnThisSystem ("xml/value-trees", ours, juces);
     std::printf ("    3000 trees, %d cut short (%d more left out, cut inside a character), %d differences\n", cuts, splitCuts, apart);
     CHECK_EQ (apart, 0);
 }
@@ -660,14 +660,14 @@ TEST ("json (0194, layer 5): values made by chance, written by kf and by JUCE in
     const auto all = seeds (3001, 3000);
     std::vector<std::string> ours;
     for (auto seed : all) ours.push_back (jsonRound<KfTrees> (seed));
+    std::vector<std::string> juces;   // a file per system: the cases rest on each system's maths and library (Build 909)
    #if KALIBRE_TESTS_ASK_JUCE
     {
-        std::vector<std::string> juces;
         for (auto seed : all) juces.push_back (jsonRound<JuceTrees> (seed));
-        refs::keepLines ("xml/json.txt", juces);
+        refs::keepOnThisSystem ("xml/json", juces);
     }
    #endif
-    const int apart = refs::differingLines ("xml/json.txt", ours);
+    const int apart = refs::differingOnThisSystem ("xml/json", ours, juces);
     std::printf ("    3000 values, each written three ways, read, and spoilt six times and read: %d differences\n", apart);
     CHECK_EQ (apart, 0);
 }
@@ -677,9 +677,9 @@ TEST ("base64 (0194, layer 6): bytes as text, JUCE's two ways, by kf and by JUCE
     const auto all = seeds (64, 4000);
     std::vector<std::string> ours;
     for (int i = 0; i < (int) all.size(); ++i) ours.push_back (base64Round<KfTrees> (all[(size_t) i], i));
+    std::vector<std::string> juces;   // a file per system: the cases rest on each system's maths and library (Build 909)
    #if KALIBRE_TESTS_ASK_JUCE
     {
-        std::vector<std::string> juces;
         for (int i = 0; i < (int) all.size(); ++i) juces.push_back (base64Round<JuceTrees> (all[(size_t) i], i));
         refs::keepLines ("xml/base64.txt", juces);
     }
