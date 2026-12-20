@@ -1,0 +1,15 @@
+560
+1020
+1020
+1702
+852
+852
+1020
+1188
+852
+852
+1678
+1678
+1188
+1188
+Couldn’t read “sound.txt”. Choose a WAV, AIFF, FLAC, Ogg or MP3 file. [warning]

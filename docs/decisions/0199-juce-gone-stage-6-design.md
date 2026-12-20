@@ -1867,7 +1867,15 @@ switch, as the window's and the audio files' do.
      line a file per system (`References/audio-files/`); MP3, where JUCE's
      own decoder and minimp3 agree only within their rounding, keeps
      Kalibre's exact answers as they were when JUCE's agreed. The tests of
-     the musician's own music folders compare only while JUCE is here. JUCE's hostings' sound is
+     the musician's own music folders compare only while JUCE is here. TestIvi: Kalibre's copy of
+     Instant Virtual Instrument held to the JUCE-made original's answers,
+     kept a file per system in `References/ivi/` by `Tests/App/Answers.h`
+     (a line for each word and whole number; each run of numbers summed
+     up in 16 points and its loudest, held within the test's own share of
+     it; on the Mac every run also kept to the last bit, a file per kind
+     of build, since an optimised build rounds a sine's last bit its own
+     way; the window's four pictures kept as PNGs). The other tests of
+     step d use Answers.h too. JUCE's hostings' sound is
      kept as a fingerprint of its samples, a file per system
      (`Tests/App/KeptSound.h`; `References/hosting/`, `lv2/`, `ara/`,
      `family/`), with their MIDI out, latency, descriptions, states and
