@@ -1,0 +1,11 @@
+begin 0
+value 0 0.250000
+end 0
+its own 1
+value 1 0.750000
+changed latency
+changed settings
+changed program
+changed parameters program
+changed parameters
+latency 64

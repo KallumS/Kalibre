@@ -9,26 +9,37 @@
 #include "Messages.h"
 #include "MadeDevice.h"
 #include "BuiltFor.h"   // KF_MAC, KF_WINDOWS, KF_LINUX (0199 layer 7)
-#include "OwnProcessor.h"
 #include "PluginManager.h"
+#if KALIBRE_TESTS_ASK_JUCE
+ #include "OwnPlugins.h"
+ #include "OwnProcessor.h"
+#endif
 
 #include <cstdlib>
 
 using namespace kal;
-using namespace juce;
+using kf::String;
+using kf::File;
 
 namespace
 {
-StringArray& fakeFiles()
+std::vector<kf::String>& fakeFiles()
 {
-    static StringArray f;
+    static std::vector<kf::String> f;
     return f;
+}
+bool listed (const std::vector<kf::String>& l, const kf::String& s) { return std::find (l.begin(), l.end(), s) != l.end(); }
+kf::String joined (std::vector<kf::String> l, const char* between)
+{
+    kf::String out;
+    for (size_t i = 0; i < l.size(); ++i) out << (i == 0 ? "" : between) << l[i];
+    return out;
 }
 
 // Fake plug-ins taken off the computer since they were scanned (0186).
-StringArray& uninstalledFiles()
+std::vector<kf::String>& uninstalledFiles()
 {
-    static StringArray f;
+    static std::vector<kf::String> f;
     return f;
 }
 
@@ -49,7 +60,7 @@ struct FakeKnob : public kf::plugins::PluginParameter
 
 // When a Painter's window and the Painter itself were deleted, and in which
 // message (0138: a plug-in let go of with its window crashed the Mac).
-juce::uint32 painterWindowGone = 0, painterGone = 0;
+std::uint32_t painterWindowGone = 0, painterGone = 0;
 int painterWindowGoneIn = -1, painterGoneIn = -1;
 int messageNumber = 0;   // counted by the tests as they turn the message loop
 
@@ -63,7 +74,7 @@ struct FakeInstance : public kf::plugins::Plugin
     {
         if (desc.name == "Painter") { painterGone = kf::time::msCounter(); painterGoneIn = messageNumber; }
     }
-    FakeInstance (PluginDescription d, int outs) : desc (std::move (d)), outputs (outs)
+    FakeInstance (kf::plugins::Description d, int outs) : desc (std::move (d)), outputs (outs)
     {
         // "Knobs": the names a synth's controls have, Serum's and Sylenth1's among them.
         if (desc.name == "Knobs")
@@ -75,8 +86,8 @@ struct FakeInstance : public kf::plugins::Plugin
             setParameterTree (std::move (tree));
         }
     }
-    kf::plugins::Description describePlugin() const override { return own (desc); }
-    kf::String getName() const override { return own (desc.name); }
+    kf::plugins::Description describePlugin() const override { return desc; }
+    kf::String getName() const override { return desc.name; }
     Layout layout() const override
     {
         Layout l;
@@ -103,7 +114,7 @@ struct FakeInstance : public kf::plugins::Plugin
     };
     // "Kontakt Test" has one too, to load an .nki into (0187).
     bool hasWindow() const override { return desc.name == "Painter" || desc.name == "Kontakt Test"; }
-    PluginDescription desc;
+    kf::plugins::Description desc;
     int outputs;
 };
 
@@ -114,18 +125,18 @@ struct FakeFormat : public PluginFormat
     std::vector<kf::String> findAll() override
     {
         std::vector<kf::String> out;
-        for (auto& f : fakeFiles()) out.push_back (own (f));
+        for (auto& f : fakeFiles()) out.push_back (f);
         return out;
     }
     std::vector<kf::plugins::Description> describe (const kf::String& file) override
     {
-        const auto id = toJuce (file);
+        const auto& id = file;
         std::vector<kf::plugins::Description> out;
         if (id == "fake:crash") std::abort();
         if (id == "fake:hang") for (;;) kf::Thread::sleep (1000);
         if (id.startsWith ("fake:ok:"))
         {
-            PluginDescription d;
+            kf::plugins::Description d;
             d.name = id.fromLastOccurrenceOf (":", false, false);
             d.manufacturerName = "Tests";
             d.pluginFormatName = "Fake";
@@ -133,15 +144,15 @@ struct FakeFormat : public PluginFormat
             d.uniqueId = d.deprecatedUid = d.name.hashCode();
             d.isInstrument = true;
             d.numOutputChannels = 2;
-            out.push_back (own (d));
+            out.push_back (d);
         }
         return out;
     }
     kf::String nameOf (const kf::String& id) override { return id.fromLastOccurrenceOf (":", false, false); }
-    bool stillExists (const kf::plugins::Description& d) override { return ! uninstalledFiles().contains (toJuce (d.fileOrIdentifier)); }
+    bool stillExists (const kf::plugins::Description& d) override { return ! listed (uninstalledFiles(), d.fileOrIdentifier); }
     std::unique_ptr<DeviceInstance> create (const kf::plugins::Description& own, double, int, kf::String& error) override
     {
-        const auto d = toJuce (own);
+        const auto& d = own;
         if (d.name == "Riffer") return std::make_unique<DeviceInstance> (std::make_unique<FakeInstance> (d, 2));
         if (d.name == "Arp") return std::make_unique<DeviceInstance> (std::make_unique<FakeInstance> (d, 0));
         if (d.name == "Knobs" || d.name == "Painter" || d.name == "Kontakt Test") return std::make_unique<DeviceInstance> (std::make_unique<FakeInstance> (d, 2));
@@ -163,7 +174,7 @@ String waitFor (PluginManager& pm, std::function<void (PluginManager::Progress)>
 {
     bool finished = false;
     String summary;
-    begin ([&] (float p, const kf::String& what) { if (p >= 1.0f) { finished = true; summary = toJuce (what); } });
+    begin ([&] (float p, const kf::String& what) { if (p >= 1.0f) { finished = true; summary = what; } });
     const auto until = kf::time::msCounter() + 60000;
     while (! finished && kf::time::msCounter() < until)
         kf::messages::runDispatchLoopUntil (20);
@@ -207,37 +218,39 @@ void installTestFormats()
     PluginManager::extraFormats() = [] (PluginFormats& formats) { formats.push_back (std::make_unique<FakeFormat>()); };
     // The fake plug-ins' windows, as their JUCE ones were made.
     DeviceInstance::setPanel<FakeInstance> ([] (DeviceInstance& held, FakeInstance&) -> DevicePanel* { return new FakeInstance::PainterEditor (held); });
+   #if KALIBRE_TESTS_ASK_JUCE
     // JUCE's own hosting, for the tests that compare Kalibre's with it (it's gone from
     // Kalibre itself, 0199 layer 7, piece 5c): JUCE's formats in JUCE's default order.
     kal::testing::setJuceHosting ([] (const kf::plugins::Description& d, double rate, int block, kf::String& error)
     {
         // JUCE's LV2 format reads LV2_PATH as it's made: made again when that's changed (a
         // test adds its plug-in's folder), the ones before kept for what they made (Build 901).
-        static std::vector<std::unique_ptr<AudioPluginFormatManager>> made;
+        static std::vector<std::unique_ptr<juce::AudioPluginFormatManager>> made;
         static std::string madeFor;
         const char* lv2Path = std::getenv ("LV2_PATH");
         const std::string path = lv2Path != nullptr ? lv2Path : "";
         if (made.empty() || path != madeFor)
         {
             madeFor = path;
-            made.push_back (std::make_unique<AudioPluginFormatManager>());
+            made.push_back (std::make_unique<juce::AudioPluginFormatManager>());
             auto& fm = made.back();
            #if JUCE_PLUGINHOST_AU && KF_MAC
-            fm->addFormat (std::make_unique<AudioUnitPluginFormat>());
+            fm->addFormat (std::make_unique<juce::AudioUnitPluginFormat>());
            #endif
-            fm->addFormat (std::make_unique<VST3PluginFormat>());
+            fm->addFormat (std::make_unique<juce::VST3PluginFormat>());
            #if JUCE_PLUGINHOST_LADSPA && KF_LINUX
-            fm->addFormat (std::make_unique<LADSPAPluginFormat>());
+            fm->addFormat (std::make_unique<juce::LADSPAPluginFormat>());
            #endif
            #if JUCE_PLUGINHOST_LV2 && KF_LINUX
-            fm->addFormat (std::make_unique<LV2PluginFormat>());
+            fm->addFormat (std::make_unique<juce::LV2PluginFormat>());
            #endif
         }
-        String why;
+        juce::String why;
         auto instance = made.back()->createPluginInstance (toJuce (d), rate, block, why);
         error = own (why);
         return instance;
     });
+   #endif
 }
 
 TEST ("plug-ins: one that crashes, hangs or holds nothing is turned off with its reason, and the scan carries on")
@@ -350,7 +363,7 @@ TEST ("plug-ins: one uninstalled since it was scanned leaves the list as Kalibre
     const String away = "/Volumes/Kalibre Test Drive Not Connected/Far Synth.vst3";
     kf::plugins::Description far = *pm.known().getTypeForFile ("fake:ok:Good Synth");
     far.name = "Far Synth";
-    far.fileOrIdentifier = own (away);
+    far.fileOrIdentifier = away;
     far.uniqueId = far.deprecatedUid = 12345;
     pm.known().addType (far);
     pm.save();
@@ -361,7 +374,7 @@ TEST ("plug-ins: one uninstalled since it was scanned leaves the list as Kalibre
     fakeFiles() = { "fake:ok:Good Synth" };
     uninstalledFiles() = { "fake:ok:Old Synth", "fake:ok:Shelved", "fake:crash" };
    #if ! KF_WINDOWS
-    uninstalledFiles().add (away);   // its format can't find it, as the drive's away
+    uninstalledFiles().push_back (away);   // its format can't find it, as the drive's away
    #endif
     {
         // Kalibre opens.
@@ -376,7 +389,7 @@ TEST ("plug-ins: one uninstalled since it was scanned leaves the list as Kalibre
         CHECK (opened.known().getTypeForFile ("fake:ok:Old Synth") == nullptr);
         CHECK_EQ (fakeBlocked (opened), size_t (0));
        #if ! KF_WINDOWS
-        CHECK (opened.known().getTypeForFile (own (away)) != nullptr);
+        CHECK (opened.known().getTypeForFile (away) != nullptr);
        #endif
         CHECK (opened.forgetUninstalled().empty());
     }
@@ -476,29 +489,29 @@ TEST ("plug-ins: every list to choose from is in three parts, MIDI Effects, Inst
     // Kalibre's own menu (0199 layer 7, piece 8): every item, as JUCE's iterator went through them.
     auto parts = [] (const kf::ui::Menu& m)
     {
-        std::vector<std::pair<String, StringArray>> out;
+        std::vector<std::pair<String, std::vector<String>>> out;
         for (auto& item : m.items())
         {
-            if (item.isHeader()) { out.push_back ({ toJuce (item.text), {} }); continue; }
+            if (item.isHeader()) { out.push_back ({ item.text, {} }); continue; }
             if (item.text == "Tests" && item.sub != nullptr && ! out.empty())
-                for (auto& sub : item.sub->items()) out.back().second.add (toJuce (sub.text).upToFirstOccurrenceOf ("  (", false, false));
+                for (auto& sub : item.sub->items()) out.back().second.push_back (sub.text.upToFirstOccurrenceOf ("  (", false, false));
         }
         return out;
     };
     DeviceRole picked = DeviceRole::Instrument;
     String pickedName;
     const auto all = pluginmenu::make (pm, { DeviceRole::MidiFx, DeviceRole::Instrument, DeviceRole::AudioFx },
-                                       [&] (const kf::plugins::Description& d, DeviceRole r) { picked = r; pickedName = toJuce (d.name); });
+                                       [&] (const kf::plugins::Description& d, DeviceRole r) { picked = r; pickedName = d.name; });
     const auto found = parts (all);
     CHECK_EQ (found.size(), (size_t) 3);
     if (found.size() == 3)
     {
         CHECK_EQ (found[0].first, String ("MIDI Effects"));
-        CHECK (found[0].second.contains ("Arp") && found[0].second.contains ("Riffer"));   // Riffer sends MIDI: here too
+        CHECK (listed (found[0].second, "Arp") && listed (found[0].second, "Riffer"));   // Riffer sends MIDI: here too
         CHECK_EQ (found[1].first, String ("Instruments"));
-        CHECK (found[1].second.contains ("Good Synth") && found[1].second.contains ("Riffer") && ! found[1].second.contains ("Arp"));
+        CHECK (listed (found[1].second, "Good Synth") && listed (found[1].second, "Riffer") && ! listed (found[1].second, "Arp"));
         CHECK_EQ (found[2].first, String ("Audio Effects"));
-        CHECK (found[2].second.contains ("Echo") && ! found[2].second.contains ("Good Synth"));
+        CHECK (listed (found[2].second, "Echo") && ! listed (found[2].second, "Good Synth"));
     }
     // Only the kinds a place takes: the Container's effects.
     const auto effects = parts (pluginmenu::make (pm, { DeviceRole::AudioFx }, [] (const kf::plugins::Description&, DeviceRole) {}));
@@ -524,12 +537,12 @@ TEST ("plug-ins: every list to choose from is in three parts, MIDI Effects, Inst
         view.setSize (1100, 500);
         auto names = [&view]
         {
-            StringArray n;
-            for (auto& r : view->shownRows()) if (r.format.containsIgnoreCase ("fake")) n.add (toJuce (r.name));
-            n.sort (true);
+            std::vector<String> n;
+            for (auto& r : view->shownRows()) if (r.format.containsIgnoreCase ("fake")) n.push_back (r.name);
+            std::sort (n.begin(), n.end(), [] (const String& a, const String& b) { return a.compareIgnoreCase (b) < 0; });
             return n;
         };
-        CHECK_EQ (names().joinIntoString (","), String ("Arp,Echo,Good Synth,Riffer"));
+        CHECK_EQ (joined (names(), ","), String ("Arp,Echo,Good Synth,Riffer"));
         auto click = [&view] (const String& text)
         {
             if (auto* b = kal::testing::findIn<theme::HouseButton> (*view, [&] (theme::HouseButton& h) { return h.getButtonText() == text; }))
@@ -539,18 +552,17 @@ TEST ("plug-ins: every list to choose from is in three parts, MIDI Effects, Inst
             }
         };
         click ("MIDI Effects");
-        CHECK_EQ (names().joinIntoString (","), String ("Arp,Riffer"));
+        CHECK_EQ (joined (names(), ","), String ("Arp,Riffer"));
         click ("Instruments");
-        CHECK_EQ (names().joinIntoString (","), String ("Good Synth,Riffer"));
+        CHECK_EQ (joined (names(), ","), String ("Good Synth,Riffer"));
         click ("Audio Effects");
-        CHECK_EQ (names().joinIntoString (","), String ("Echo"));
+        CHECK_EQ (joined (names(), ","), String ("Echo"));
         click ("All Kinds");
-        CHECK_EQ (names().size(), 4);
+        CHECK_EQ ((int) names().size(), 4);
     }
 }
 
 #include "BuiltinInstruments.h"
-#include "OwnProcessor.h"
 #include "Controller.h"
 #include "DeviceRack.h"
 #include "Edit.h"
@@ -564,15 +576,14 @@ TEST ("devices: a plug-in dragged from the browser onto the rack is added to the
         kal::PluginManager plugins;
         kal::Engine engine (plugins);
         kal::Controller c (engine);
-        juce::PluginDescription synth, sampler;
-        kal::OwnProcessor (std::make_unique<kal::KalibreSynth>()).fillInPluginDescription (synth);   // as the engine holds them (stage 6)
-        kal::OwnProcessor (std::make_unique<kal::KalibreSampler>()).fillInPluginDescription (sampler);
-        plugins.known().addType (kal::own (synth));
-        plugins.known().addType (kal::own (sampler));
-        auto indexOf = [&] (const juce::String& name)
+        const auto synth = kal::DeviceInstance (std::make_unique<kal::KalibreSynth>()).getPluginDescription();   // as the engine holds them (stage 6)
+        const auto sampler = kal::DeviceInstance (std::make_unique<kal::KalibreSampler>()).getPluginDescription();
+        plugins.known().addType (synth);
+        plugins.known().addType (sampler);
+        auto indexOf = [&] (const kf::String& name)
         {
             const auto types = plugins.known().getTypes();
-            for (int i = 0; i < (int) types.size(); ++i) if (toJuce (types[(size_t) i].name) == name) return i;
+            for (int i = 0; i < (int) types.size(); ++i) if (types[(size_t) i].name == name) return i;
             return -1;
         };
         c.project = kal::Project();
@@ -583,14 +594,14 @@ TEST ("devices: a plug-in dragged from the browser onto the rack is added to the
         rack.setSize (1200, 300);
         rack->rebuild();
         // A drag as Kalibre's own window hands it on (JUCE's SourceDetails before: an API move).
-        auto drag = [] (const juce::String& what, float x, float y) { return kf::ui::DragItem { kf::String (what.toStdString()), nullptr, { x, y } }; };
-        CHECK (rack->interestedInDrag (drag ("plugin:" + juce::String (indexOf ("Kalibre Synth")), 600, 150)));
+        auto drag = [] (const kf::String& what, float x, float y) { return kf::ui::DragItem { what, nullptr, { x, y } }; };
+        CHECK (rack->interestedInDrag (drag ("plugin:" + kf::String (indexOf ("Kalibre Synth")), 600, 150)));
         CHECK (! rack->interestedInDrag (drag ("file:/a.wav", 600, 150)));
-        rack->dropped (drag ("plugin:" + juce::String (indexOf ("Kalibre Synth")), 600, 150));
+        rack->dropped (drag ("plugin:" + kf::String (indexOf ("Kalibre Synth")), 600, 150));
         CHECK_EQ (c.project.track (t)->devices.size(), (size_t) 1);
         rack->rebuild();
         // Dropped at the far left: before the synth.
-        rack->dropped (drag ("plugin:" + juce::String (indexOf ("Kalibre Sampler")), 2, 150));
+        rack->dropped (drag ("plugin:" + kf::String (indexOf ("Kalibre Sampler")), 2, 150));
         const auto& devices = c.project.track (t)->devices;
         CHECK_EQ (devices.size(), (size_t) 2);
         if (devices.size() == 2)
@@ -619,7 +630,7 @@ TEST ("plug-ins: the Random Settings Report reads every plug-in's controls in th
     if (! knobs) return;
     CHECK_EQ (knobs->controls.size(), (size_t) 7);
     std::map<String, String> verdict;
-    for (auto& ctl : knobs->controls) verdict[toJuce (ctl.name)] = toJuce (randomVerdict (ctl, knobs->type.name));
+    for (auto& ctl : knobs->controls) verdict[ctl.name] = randomVerdict (ctl, knobs->type.name);
     CHECK_EQ (verdict["MasterVol"], String ("volume"));
     CHECK_EQ (verdict["A Octave"], String ("pitch"));
     CHECK_EQ (verdict["Note A1"], String ("pitch"));

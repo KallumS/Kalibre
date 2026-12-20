@@ -1,0 +1,24 @@
+family/scaleview-01--1--1-400x200: heard "ScaleView: No scale selected" size 400x200
+family/scaleview-02-0-0-400x200: heard "ScaleView: C Major" size 400x200
+family/scaleview-03-0-0-400x200: heard "ScaleView: C Major, playing C" size 400x200
+family/scaleview-04-3-1-600x300: heard "ScaleView: D Minor (Natural), playing Db" size 600x300
+family/scaleview-05-5-2-200x100: heard "ScaleView: Eb Harmonic Minor, playing Dmin7" size 200x100
+family/scaleview-06-7-3-1200x600: heard "ScaleView: F Ionian" size 1200x600
+family/scaleview-07-2-4-500x200: heard "ScaleView: Db Dorian, playing D5" size 500x200
+family/scaleview-08-9-1-300x300: heard "ScaleView: Gb Minor (Natural)" size 300x300
+family/scaleview-09-3-8-276x201: heard "ScaleView: D Aeolian" size 276x201
+family/scaleview-10-5-9-886x207: heard "ScaleView: Eb Major Pentatonic, playing G7sus2" size 886x207
+family/scaleview-11-3-1-664x232: heard "ScaleView: D Minor (Natural), playing C#5" size 664x232
+family/scaleview-12-13-6-711x105: heard "ScaleView: A Lydian, playing A#min/C#" size 711x105
+family/scaleview-13-9-9-604x412: heard "ScaleView: Gb Major Pentatonic" size 604x412
+family/scaleview-14-4-14-513x496: heard "ScaleView: D# Diminished Whole-Half, playing A" size 513x496
+family/scaleview-15-2-6-462x429: heard "ScaleView: Db Lydian, playing DminMaj7" size 462x429
+family/scaleview-16-15-4-568x102: heard "ScaleView: Bb Dorian, playing Baddb9/C" size 568x102
+family/scaleview-17-15-15-882x381: heard "ScaleView: Bb Diminished Half-Whole, playing Db5" size 882x381
+family/scaleview-18-11-6-336x492: heard "ScaleView: G# Lydian, playing B/F#" size 336x492
+family/scaleview-19-4-14-568x530: heard "ScaleView: D# Diminished Whole-Half" size 568x530
+family/scaleview-20-8-15-709x437: heard "ScaleView: F# Diminished Half-Whole, playing C#" size 709x437
+family/scaleview-21-4-4-479x530: heard "ScaleView: D# Dorian, playing C B" size 479x530
+family/scaleview-22-1-2-853x103: heard "ScaleView: C# Harmonic Minor" size 853x103
+family/scaleview-23-11-3-206x534: heard "ScaleView: G# Ionian, playing G# A#" size 206x534
+family/scaleview-24-13-4-971x120: heard "ScaleView: A Dorian, playing F#maj(no5)/A#" size 971x120

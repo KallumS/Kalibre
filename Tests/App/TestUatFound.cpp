@@ -1,11 +1,17 @@
 // What the full UAT of 23 November found (decision 0133), each first as a
 // test that failed.
-#include "OwnProcessor.h"
-#include "JuceForTests.h"   // JUCE, which Kalibre's headers no longer bring (an API move)
+#include "AudioFormats.h"
+#include "DeviceInstance.h"
+#include "Files.h"
+#include "MidiFile.h"
+#include "Streams.h"
 #include "Messages.h"
 #include "Check.h"
 #include "MadeDevice.h"
-#include "UiJuce.h"
+#if KALIBRE_TESTS_ASK_JUCE
+ #include "JuceForTests.h"
+ #include "UiJuce.h"
+#endif
 #include "Controller.h"
 #include "Edit.h"
 #include "Engine.h"
@@ -31,36 +37,52 @@
 #include "LuaTool.h"
 
 using namespace kal;
-using namespace juce;
+using kf::String;
+using kf::File;
+
+namespace
+{
+bool has (const std::vector<kf::String>& list, const kf::String& s) { return std::find (list.begin(), list.end(), s) != list.end(); }
+kf::String joined (const std::vector<kf::String>& list)
+{
+    kf::String s;
+    for (auto& l : list) s << (s.isEmpty() ? "" : "|") << l;
+    return s;
+}
+} // namespace
+
+#if KALIBRE_TESTS_ASK_JUCE   // JUCE's own question window, the AlertWindow, goes with JUCE (its Kalibre twin is in TestOwnUi)
 
 TEST ("questions: a question with a field to type in has the field ready, its text chosen, so typing replaces it and no key reaches the shortcuts (UAT)")
 {
     // The UAT: Rename the Section opened, "Verse" was typed, and its letters
     // went to the window: S soloed a track, R started recording.
-    Component host;
+    juce::Component host;
     host.setSize (800, 600);
     host.addToDesktop (0);
     host.setVisible (true);
     ui::setHost (&host);
 
-    auto* w = new AlertWindow ("Rename the Section", {}, MessageBoxIconType::NoIcon);
+    auto* w = new juce::AlertWindow ("Rename the Section", {}, juce::MessageBoxIconType::NoIcon);
     w->addTextEditor ("name", "Section 1");
     w->addButton ("Rename", 1);
     w->addButton ("Cancel", 0);
-    ui::present (w, ModalCallbackFunction::create ([] (int) {}), true);
+    ui::present (w, juce::ModalCallbackFunction::create ([] (int) {}), true);
     kf::messages::runDispatchLoopUntil (50);
     auto* field = w->getTextEditor ("name");
     CHECK (field != nullptr);
     if (field != nullptr)
     {
         CHECK (field->hasKeyboardFocus (false));
-        CHECK_EQ (field->getHighlightedText(), String ("Section 1"));
+        CHECK_EQ (field->getHighlightedText(), juce::String ("Section 1"));
     }
     w->exitModalState (0);
     kf::messages::runDispatchLoopUntil (50);
     ui::setHost (nullptr);
     host.removeFromDesktop();
 }
+
+#endif
 
 TEST ("last touched: switching to B and back, loading a preset or a state, isn't touching: the control last moved by hand stays the one automated (UAT)")
 {
@@ -151,14 +173,16 @@ TEST ("export: a mix over full scale written in whole numbers (24-bit) says it c
     const auto click = folder.getChildFile ("click.wav");
     click.deleteFile();
     {
-        AudioBuffer<float> b (2, 48000);
+        kf::audio::Buffer<float> b (2, 48000);
         b.clear();
         b.setSample (0, 24000, 1.0f);
         b.setSample (1, 24000, 1.0f);
-        WavAudioFormat wav;
-        std::unique_ptr<OutputStream> os (click.createOutputStream().release());
-        auto w = wav.createWriterFor (os, AudioFormatWriterOptions().withSampleRate (48000).withNumChannels (2).withBitsPerSample (32));
-        w->writeFromAudioSampleBuffer (b, 0, b.getNumSamples());
+        kf::audio::WriterOptions options;
+        options.sampleRate = 48000;
+        options.numChannels = 2;
+        options.bitsPerSample = 32;
+        auto w = kf::audio::Writer::wav (click, options);
+        w->write (b.getArrayOfReadPointers(), 2, b.getNumSamples());
     }
     PluginManager plugins;
     Engine engine (plugins);
@@ -195,30 +219,30 @@ TEST ("plug-in slots: with nothing scanned, a slot's menu offers Kalibre's own d
     PluginManager plugins;
     auto names = [] (const kf::ui::Menu& m)   // Kalibre's own menu (0199 layer 7, piece 8)
     {
-        StringArray out;
+        std::vector<kf::String> out;
         std::function<void (const kf::ui::Menu&)> walk = [&] (const kf::ui::Menu& x)
         {
             for (auto& item : x.items())
             {
                 if (item.sub) walk (*item.sub);
-                else if (! item.isHeader() && ! item.isSeparator()) out.add (toJuce (item.text));
+                else if (! item.isHeader() && ! item.isSeparator()) out.push_back (item.text);
             }
         };
         walk (m);
         return out;
     };
     const auto instruments = names (pluginmenu::forSlot (plugins, { DeviceRole::Instrument }, [] (const PluginRef&, DeviceRole) {}));
-    CHECK (instruments.contains ("Kalibre Synth"));
-    CHECK (instruments.contains ("Kalibre Sampler"));
-    CHECK (instruments.contains ("Trombolese"));
-    CHECK (! instruments.joinIntoString ("|").contains ("Drum Pads"));
-    CHECK (! instruments.joinIntoString ("|").contains ("X/Y Morph"));
-    CHECK (! instruments.joinIntoString ("|").contains ("Scan for plug-ins first"));
+    CHECK (has (instruments, "Kalibre Synth"));
+    CHECK (has (instruments, "Kalibre Sampler"));
+    CHECK (has (instruments, "Trombolese"));
+    CHECK (! joined (instruments).contains ("Drum Pads"));
+    CHECK (! joined (instruments).contains ("X/Y Morph"));
+    CHECK (! joined (instruments).contains ("Scan for plug-ins first"));
     const auto effects = names (pluginmenu::forSlot (plugins, { DeviceRole::AudioFx }, [] (const PluginRef&, DeviceRole) {}));
-    CHECK (effects.contains ("Reverberator"));
-    CHECK (! effects.joinIntoString ("|").contains ("Container"));
-    CHECK (! effects.joinIntoString ("|").contains ("Multiband"));
-    CHECK (! effects.contains ("Kalibre Synth"));
+    CHECK (has (effects, "Reverberator"));
+    CHECK (! joined (effects).contains ("Container"));
+    CHECK (! joined (effects).contains ("Multiband"));
+    CHECK (! has (effects, "Kalibre Synth"));
     // And one chosen plays in a slot: Reverberator in a Container.
     PluginRef chosen;
     for (const auto& d : pluginmenu::ownDevices())
@@ -232,7 +256,7 @@ TEST ("drums: right-clicking a pad's name opens its menu, as right-clicking the 
     theme::LookAndFeel look;
     {
         PluginManager plugins;
-        OwnProcessor d (std::make_unique<DrumMachine> (plugins));   // as the engine holds it
+        DeviceInstance d (std::make_unique<DrumMachine> (plugins));   // as the engine holds it
         auto ed = testing::heldWindow (d);   // Kalibre's own window on the screen (0199 layer 7, piece 8)
         ed->setSize (1100, 400);
         ed->showOnScreen();
@@ -385,9 +409,9 @@ TEST ("modulators: an LFO's knobs are named Rate, Phase, Both Ways and Amount, o
         testing::Held<DeviceRack> rack (c);
         rack.setSize (1400, 300);
         kf::messages::runDispatchLoopUntil (50);
-        StringArray titles;
-        for (auto* s : testing::allIn<theme::Slider> (*rack)) titles.add (toJuce (s->getTitle()));
-        for (auto* name : { "Rate", "Phase", "Both Ways", "Amount" }) CHECK (titles.contains (name));
+        std::vector<kf::String> titles;
+        for (auto* s : testing::allIn<theme::Slider> (*rack)) titles.push_back (s->getTitle());
+        for (auto* name : { "Rate", "Phase", "Both Ways", "Amount" }) CHECK (has (titles, name));
     }
 }
 
@@ -562,8 +586,8 @@ TEST ("steps: a double-click to tie a step is one undo step, the step left on (U
     c.selectClip (clip);
     testing::Held<StepSequencer> steps (c);   // Kalibre's own view (0197) in a window of its own (0199 layer 7, piece 8)
     steps.setSize (900, 400);
-    const auto cells = juce::Rectangle<int> (0, 0, steps.getWidth(), steps.getHeight()).reduced (theme::px (12)).withTrimmedTop (theme::px (30));
-    const Point<int> at (cells.getX() + cells.getWidth() * 7 / 32, cells.getCentreY());
+    const auto cells = kf::draw::IntRect (0, 0, steps.getWidth(), steps.getHeight()).reduced (theme::px (12)).withTrimmedTop (theme::px (30));
+    const kf::draw::IntPoint at (cells.getX() + cells.getWidth() * 7 / 32, cells.getCentreY());
     auto ev = [&] (int clicks)
     {
         kf::ui::Mouse e;
@@ -596,19 +620,20 @@ TEST ("steps: a double-click to tie a step is one undo step, the step left on (U
 
 TEST ("MIDI files: a four-bar file put at beat 3 is a four-bar clip, not stretched to the next bar line (UAT)")
 {
-    TemporaryFile tmp (".mid");
+    const auto tmp = File::getSpecialLocation (File::tempDirectory).getChildFile ("kalibre-four-bars.mid");
+    tmp.deleteFile();
     {
-        MidiMessageSequence seq;
+        kf::midi::Sequence seq;
         for (int q = 0; q < 16; ++q)
         {
-            seq.addEvent (MidiMessage::noteOn (1, 60, (uint8) 100), q * 480.0);
-            seq.addEvent (MidiMessage::noteOff (1, 60), q * 480.0 + 470.0);
+            seq.addEvent (kf::midi::Message::noteOn (1, 60, (std::uint8_t) 100), q * 480.0);
+            seq.addEvent (kf::midi::Message::noteOff (1, 60), q * 480.0 + 470.0);
         }
         seq.updateMatchedPairs();
-        MidiFile mf;
+        kf::midi::MidiFile mf;
         mf.setTicksPerQuarterNote (480);
         mf.addTrack (seq);
-        FileOutputStream out (tmp.getFile());
+        kf::FileOutputStream out (tmp);
         mf.writeTo (out);
     }
     PluginManager plugins;
@@ -617,7 +642,7 @@ TEST ("MIDI files: a four-bar file put at beat 3 is a four-bar clip, not stretch
     c.project = Project();
     const Id t = edit::addTrack (c.project, TrackKind::Track, "Keys");
     c.refresh();
-    CHECK (c.importFile (tmp.getFile(), t, PPQ * 2, {}, {}));
+    CHECK (c.importFile (tmp, t, PPQ * 2, {}, {}));
     const auto& clips = c.project.track (t)->clips();
     CHECK_EQ (clips.size(), size_t (1));
     if (! clips.empty())

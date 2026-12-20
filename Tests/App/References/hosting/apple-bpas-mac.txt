@@ -1,0 +1,5 @@
+knobs 2
+'Center Frequency' 0.226055384 [5000]
+'Bandwidth' 0.0420168079 [600]
+sound 2 x 71936 33b4347c9cc61c2b
+state 167.hAGaoMGcv.i0AHv.DTfAGfPBJr.CT4VXsUFWsEla0YVXiQWcxUlbTQVXzEFUzkGbkc0b0IFc4AWYWYWYxMWZu4FVU4FcoQGakQlDgAGbr8DDb...............B.....fQwQD.....APjE..fDgUmY3IgXvE1bP..BUnwIrDSNAozStMGd........AD..........M....................nG

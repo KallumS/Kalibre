@@ -1,0 +1,10 @@
+knobs 7
+'Compression Threshold' 0.708333313 [-15]
+'Headroom' 0.137844607 [5.6]
+'Expansion Ratio' 0 [1]
+'Expansion Threshold' 0.166666672 [-100]
+'Attack Time' 0.163879588 [0.05]
+'Release Time' 0.00668896316 [0.03]
+'Master Gain' 0.5 [0]
+sound 2 x 71936 5195cf5efc69a0bf
+state 234.hAGaoMGcv.y0AHv.DTfAGfPBJr.CM3.WsEla0YVXiQWcxUlbTQVXzE1VTglbkMGZuwFYOszUyUmXzkGbkckckI2bo8laTQWdvUFUtEVakIQXvAGaOAAQ..............vA.....DLf.D....P.AAO......HvO.B......CHLx.......A7TuvOB...T.O0K7i....F......DAHAYi0FbP.fDgUmY38EDOXTXyQGHg4FYfLUau8FcngvEjjRM8TjROQ0lcJJooB.......DP..........7....................vt

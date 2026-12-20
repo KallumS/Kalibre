@@ -14,6 +14,7 @@
 #include "BuiltFor.h"
 
 #include "Files.h"
+#include "Screens.h"
 #include "Text.h"
 
 #include <algorithm>
@@ -156,6 +157,15 @@ inline const char* systemName()
    #endif
 }
 inline kf::String perSystem (const kf::String& name) { return name + "-" + systemName() + ".txt"; }
+
+// Answers that rest on the screen's own sharpness (a plug-in's window drawn at two pixels a
+// point on a Retina screen, at one on CI's Mac's) kept apart for each: "<name>-2x" where
+// the main screen has two pixels a point or more.
+inline kf::String onThisScreen (const kf::String& name)
+{
+    const auto screen = kf::ui::mainScreen();
+    return screen.has_value() && screen->scale >= 1.5 ? name + "-2x" : name;
+}
 
 // How many of Kalibre's cases differ from JUCE's for this system: its kept file if there is
 // one, else JUCE's live lines (empty once JUCE has gone: then every case counts).

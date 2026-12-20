@@ -1,18 +1,23 @@
 // kal::DeviceInstance, Kalibre's own device type (0199 layer 7, piece 5c, step 4), against
 // JUCE's processor (a kf processor held for JUCE, OwnProcessor, which uses JUCE's own
-// rules for its buses and listeners): every answer the same.
+// rules for its buses and listeners): every answer the same. JUCE's answers kept in
+// Tests/App/References/device/ (0199 layer 7, piece 8, step d), asked again while JUCE is here.
 
 #include "Check.h"
 #include "DeviceInstance.h"
-#include "OwnProcessor.h"
-
-#include <juce_audio_processors/juce_audio_processors.h>
+#include "References.h"
+#if KALIBRE_TESTS_ASK_JUCE
+ #include "OwnProcessor.h"
+ #include <juce_audio_processors/juce_audio_processors.h>
+#endif
 
 #include <cstdio>
 #include <cstring>
 #include <random>
 #include <string>
 #include <vector>
+
+namespace refs = kal::testing::references;
 
 namespace
 {
@@ -66,12 +71,6 @@ struct Ruled final : public kf::audio::Processor
 using Rule = Ruled::Rule;
 using Layout = kf::audio::Processor::Layout;
 
-juce::AudioChannelSet setOf (int n)
-{
-    return n == 0 ? juce::AudioChannelSet::disabled()
-         : n == 1 ? juce::AudioChannelSet::mono() : n == 2 ? juce::AudioChannelSet::stereo() : juce::AudioChannelSet::discreteChannels (n);
-}
-
 std::string said (const kal::DeviceInstance::Layout& l)
 {
     std::string s = "in";
@@ -79,14 +78,6 @@ std::string said (const kal::DeviceInstance::Layout& l)
     s += " / out";
     for (int c : l.outputs) s += " " + std::to_string (c);
     return s;
-}
-
-kal::DeviceInstance::Layout layoutOf (const juce::AudioProcessor& p)
-{
-    kal::DeviceInstance::Layout l;
-    for (int i = 0; i < p.getBusCount (true); ++i) l.inputs.push_back (p.getChannelCountOfBus (true, i));
-    for (int i = 0; i < p.getBusCount (false); ++i) l.outputs.push_back (p.getChannelCountOfBus (false, i));
-    return l;
 }
 
 // Everything each side says about its sets, in one line.
@@ -110,6 +101,21 @@ std::string everything (kal::DeviceInstance& d)
     s += " /";
     for (int c : p.outputBuses()) s += " " + std::to_string (c);
     return s;
+}
+
+#if KALIBRE_TESTS_ASK_JUCE
+juce::AudioChannelSet setOf (int n)
+{
+    return n == 0 ? juce::AudioChannelSet::disabled()
+         : n == 1 ? juce::AudioChannelSet::mono() : n == 2 ? juce::AudioChannelSet::stereo() : juce::AudioChannelSet::discreteChannels (n);
+}
+
+kal::DeviceInstance::Layout layoutOf (const juce::AudioProcessor& p)
+{
+    kal::DeviceInstance::Layout l;
+    for (int i = 0; i < p.getBusCount (true); ++i) l.inputs.push_back (p.getChannelCountOfBus (true, i));
+    for (int i = 0; i < p.getBusCount (false); ++i) l.outputs.push_back (p.getChannelCountOfBus (false, i));
+    return l;
 }
 
 std::string everything (kal::OwnProcessor& j)
@@ -141,6 +147,17 @@ juce::AudioProcessor::BusesLayout juceLayout (const kal::DeviceInstance::Layout&
     for (int c : l.outputs) j.outputBuses.add (setOf (c));
     return j;
 }
+// The steps of the sets' test, played on either side: what each is asked, the same by both.
+bool enable (kal::OwnProcessor& j, bool in, int i, bool on) { return j.getBus (in, i)->enable (on); }
+kal::DeviceInstance::Layout layoutNow (kal::OwnProcessor& j) { return layoutOf (j); }
+bool setLayout (kal::OwnProcessor& j, const kal::DeviceInstance::Layout& l) { return j.setBusesLayout (juceLayout (l)); }
+bool supported (kal::OwnProcessor& j, const kal::DeviceInstance::Layout& l) { return j.checkBusesLayoutSupported (juceLayout (l)); }
+#endif
+bool enable (kal::DeviceInstance& d, bool in, int i, bool on) { return d.getBus (in, i)->enable (on); }
+kal::DeviceInstance::Layout layoutNow (kal::DeviceInstance& d) { return d.getBusesLayout(); }
+bool setLayout (kal::DeviceInstance& d, const kal::DeviceInstance::Layout& l) { return d.setBusesLayout (l); }
+bool supported (kal::DeviceInstance& d, const kal::DeviceInstance::Layout& l) { return d.checkBusesLayoutSupported (l); }
+
 } // namespace
 
 TEST ("stage 6 (0199, layer 7): Kalibre's own device type keeps a device's sets of channels by JUCE's rules: made, turned on and off, set, asked, the main sets from inside it, under every kind of rule")
@@ -166,65 +183,70 @@ TEST ("stage 6 (0199, layer 7): Kalibre's own device type keeps a device's sets 
         { "all the same", Rule::allSame, layout (2, 2, { 2 }, { 2 }) },
         { "odd auxes only, main on", Rule::mainOnlyOddAux, layout (1, 2, {}, { 1, 3, 2 }, false) },
     };
-    int ops = 0, differ = 0;
-    for (const auto& kind : kinds)
+    // Every answer, a line each, played on one side: the steps chosen by chance, the same
+    // for both (as long as both answer the same, they're asked the same).
+    auto played = [&] (auto& device, const Kind& kind)
     {
-        kal::DeviceInstance d (std::make_unique<Ruled> (kind.rule, kind.layout));
-        kal::OwnProcessor j (std::make_unique<Ruled> (kind.rule, kind.layout));
-        auto& dr = static_cast<Ruled&> (d.get());
-        auto& jr = static_cast<Ruled&> (j.get());
-        auto compare = [&] (const std::string& what, bool mine, bool theirs)
-        {
-            ++ops;
-            const auto a = everything (d), b = everything (j);
-            if (a != b || mine != theirs)
-            {
-                if (++differ <= 12)
-                    std::printf ("    %s, %s: Kalibre's %s (%s); JUCE's %s (%s)\n", kind.name, what.c_str(), mine ? "yes" : "no", a.c_str(),
-                                 theirs ? "yes" : "no", b.c_str());
-            }
-            CHECK_EQ (a, b);
-            CHECK_EQ (mine, theirs);
-        };
-        compare ("as made", true, true);
+        std::vector<std::string> lines;
+        auto& ruled = static_cast<Ruled&> (device.get());
+        auto said = [&] (const std::string& what, bool answer) { lines.push_back (std::string (kind.name) + ", " + what + ": " + (answer ? "yes" : "no") + " " + everything (device)); };
+        said ("as made", true);
         std::mt19937 random (1234);
         auto pick = [&] (int n) { return (int) (random() % (unsigned) n); };
         for (int step = 0; step < 300; ++step)
         {
             const int what = pick (6);
-            if (step % 50 == 25) { dr.locked = jr.locked = ! dr.locked; }
+            if (step % 50 == 25) ruled.locked = ! ruled.locked;
             if (what <= 1)   // a set turned on or off
             {
                 const bool in = pick (2) == 0;
-                if (d.getBusCount (in) == 0) continue;
-                const int i = pick (d.getBusCount (in));
+                if (device.getBusCount (in) == 0) continue;
+                const int i = pick (device.getBusCount (in));
                 const bool on = pick (3) != 0;
-                compare ("set " + std::to_string (i) + (in ? " in " : " out ") + (on ? "on" : "off"),
-                         d.getBus (in, i)->enable (on), j.getBus (in, i)->enable (on));
+                said ("set " + std::to_string (i) + (in ? " in " : " out ") + (on ? "on" : "off"), enable (device, in, i, on));
             }
             else if (what == 2 || what == 3)   // a whole layout set, or asked about
             {
-                kal::DeviceInstance::Layout l = d.getBusesLayout();
+                auto l = layoutNow (device);
                 for (auto* v : { &l.inputs, &l.outputs }) for (auto& c : *v) c = pick (4) == 0 ? 0 : 1 + pick (3);
-                if (what == 2) compare ("layout " + said (l) + " set", d.setBusesLayout (l), j.setBusesLayout (juceLayout (l)));
-                else compare ("layout " + said (l) + " asked", d.checkBusesLayoutSupported (l), j.checkBusesLayoutSupported (juceLayout (l)));
+                if (what == 2) said ("layout " + ::said (l) + " set", setLayout (device, l));
+                else said ("layout " + ::said (l) + " asked", supported (device, l));
             }
             else if (what == 4)   // a layout with the wrong number of sets, asked about
             {
-                kal::DeviceInstance::Layout l = d.getBusesLayout();
+                auto l = layoutNow (device);
                 l.outputs.push_back (2);
-                compare ("too many sets asked", d.checkBusesLayoutSupported (l), j.checkBusesLayoutSupported (juceLayout (l)));
+                said ("too many sets asked", supported (device, l));
             }
             else   // its main sets from inside it, the others off
             {
                 const int ins = pick (3), outs = 1 + pick (2);
-                d.setPlayConfigDetails (ins, outs, 48000.0, 512);
-                j.setPlayConfigDetails (ins, outs, 48000.0, 512);
-                compare ("main sets " + std::to_string (ins) + " " + std::to_string (outs), d.getSampleRate() == 48000.0, j.getSampleRate() == 48000.0);
+                device.setPlayConfigDetails (ins, outs, 48000.0, 512);
+                said ("main sets " + std::to_string (ins) + " " + std::to_string (outs), device.getSampleRate() == 48000.0);
             }
         }
+        return lines;
+    };
+    std::vector<std::string> ours, juces;
+    for (const auto& kind : kinds)
+    {
+        kal::DeviceInstance d (std::make_unique<Ruled> (kind.rule, kind.layout));
+        for (auto& l : played (d, kind)) ours.push_back (l);
+       #if KALIBRE_TESTS_ASK_JUCE
+        kal::OwnProcessor j (std::make_unique<Ruled> (kind.rule, kind.layout));
+        for (auto& l : played (j, kind)) juces.push_back (l);
+       #endif
     }
-    std::printf ("  %d answers compared, %d differ\n", ops, differ);
+   #if KALIBRE_TESTS_ASK_JUCE
+    refs::keepLines ("device/sets.txt", juces);
+    int live = 0;
+    for (size_t i = 0; i < std::max (ours.size(), juces.size()); ++i)
+        if (i >= ours.size() || i >= juces.size() || ours[i] != juces[i])
+            if (++live <= 12) std::printf ("    Kalibre's %s\n    JUCE's    %s\n", i < ours.size() ? ours[i].c_str() : "(none)", i < juces.size() ? juces[i].c_str() : "(none)");
+    CHECK_EQ (live, 0);
+   #endif
+    const int differ = refs::differingLines ("device/sets.txt", ours);
+    std::printf ("  %d answers compared, %d differ\n", (int) ours.size(), differ);
     CHECK_EQ (differ, 0);
 }
 
@@ -254,6 +276,7 @@ TEST ("stage 6 (0199, layer 7): Kalibre's own device type tells its listeners wh
         void audioProcessorParameterChangeGestureBegin (kal::DeviceInstance*, int i) override { log.push_back ("begin " + std::to_string (i)); }
         void audioProcessorParameterChangeGestureEnd (kal::DeviceInstance*, int i) override { log.push_back ("end " + std::to_string (i)); }
     } mineHeard (mine);
+   #if KALIBRE_TESTS_ASK_JUCE
     struct Theirs final : juce::AudioProcessorListener
     {
         std::vector<std::string>& log;
@@ -267,6 +290,7 @@ TEST ("stage 6 (0199, layer 7): Kalibre's own device type tells its listeners wh
         void audioProcessorParameterChangeGestureBegin (juce::AudioProcessor*, int i) override { log.push_back ("begin " + std::to_string (i)); }
         void audioProcessorParameterChangeGestureEnd (juce::AudioProcessor*, int i) override { log.push_back ("end " + std::to_string (i)); }
     } theirsHeard (theirs);
+   #endif
     // Each parameter's own listener, to see it's told first on both sides.
     struct First final : kf::audio::Parameter::Listener
     {
@@ -277,11 +301,13 @@ TEST ("stage 6 (0199, layer 7): Kalibre's own device type tells its listeners wh
     } mineFirst (mine), theirsFirst (theirs);
 
     kal::DeviceInstance d (std::make_unique<WithParams>());
-    kal::OwnProcessor j (std::make_unique<WithParams>());
     d.addListener (&mineHeard);
-    j.addListener (&theirsHeard);
     d.getParameters()[1]->addListener (&mineFirst);
+   #if KALIBRE_TESTS_ASK_JUCE
+    kal::OwnProcessor j (std::make_unique<WithParams>());
+    j.addListener (&theirsHeard);
     j.get().getParameters()[1]->addListener (&theirsFirst);
+   #endif
     auto act = [] (kf::audio::Processor& p)
     {
         auto& ps = p.getParameters();
@@ -297,17 +323,22 @@ TEST ("stage 6 (0199, layer 7): Kalibre's own device type tells its listeners wh
         p.tellStateChanged (kf::audio::Processor::Changed::parameterNames);
     };
     act (d.get());
+    mine.push_back ("latency " + std::to_string (d.getLatencySamples()));
+   #if KALIBRE_TESTS_ASK_JUCE
     act (j.get());
+    theirs.push_back ("latency " + std::to_string (j.getLatencySamples()));
     std::string a, b;
     for (auto& s : mine) a += s + "; ";
     for (auto& s : theirs) b += s + "; ";
     std::printf ("  Kalibre's: %s\n  JUCE's:    %s\n", a.c_str(), b.c_str());
     CHECK_EQ (a, b);
-    CHECK_EQ (d.getLatencySamples(), j.getLatencySamples());
-    d.removeListener (&mineHeard);
+    refs::keepText ("device/listeners.txt", refs::joined (theirs));
     j.removeListener (&theirsHeard);
-    d.getParameters()[1]->removeListener (&mineFirst);
     j.get().getParameters()[1]->removeListener (&theirsFirst);
+   #endif
+    CHECK_EQ (refs::differingWords ("device/listeners.txt", mine), 0);
+    d.removeListener (&mineHeard);
+    d.getParameters()[1]->removeListener (&mineFirst);
 }
 
 TEST ("stage 6 (0199, layer 7): Kalibre's own device type plays as JUCE's processor does: bypassed, suspended, its description, programs and state")
@@ -330,61 +361,102 @@ TEST ("stage 6 (0199, layer 7): Kalibre's own device type plays as JUCE's proces
         }
         int program = 0;
     };
-    kal::DeviceInstance d (std::make_unique<Doubler>());
-    kal::OwnProcessor j (std::make_unique<Doubler>());
-    d.prepareToPlay (48000.0, 64);
-    j.setRateAndBufferSizeDetails (48000.0, 64);
-    j.prepareToPlay (48000.0, 64);
-    auto fill = [] (kf::audio::Buffer<float>& b) { for (int ch = 0; ch < b.getNumChannels(); ++ch) for (int i = 0; i < b.getNumSamples(); ++i) b.setSample (ch, i, 0.1f * (float) (ch + 1)); };
-    auto same = [] (const kf::audio::Buffer<float>& a, const juce::AudioBuffer<float>& b)
+    // What each side says, a line each: its sound played, bypassed and suspended, its
+    // description, programs and state.
+    auto fill = [] (auto& b) { for (int ch = 0; ch < b.getNumChannels(); ++ch) for (int i = 0; i < b.getNumSamples(); ++i) b.setSample (ch, i, 0.1f * (float) (ch + 1)); };
+    auto heard = [] (const char* way, const auto& b, bool suspended)
     {
-        for (int ch = 0; ch < a.getNumChannels(); ++ch)
-            for (int i = 0; i < a.getNumSamples(); ++i) if (a.getSample (ch, i) != b.getSample (ch, i)) return false;
-        return true;
+        std::string all;
+        char n[32];
+        for (int ch = 0; ch < b.getNumChannels(); ++ch)
+            for (int i = 0; i < b.getNumSamples(); ++i) { std::snprintf (n, sizeof n, "%.9g ", (double) b.getSample (ch, i)); all += n; }
+        char first[96];
+        std::snprintf (first, sizeof first, "%s: first samples %.2f %.2f %.2f, suspended %s, all ", way, b.getSample (0, 0), b.getSample (1, 0), b.getSample (2, 0),
+                       suspended ? "yes" : "no");
+        return std::string (first) + refs::fingerprint (all);
     };
-    for (int way = 0; way < 3; ++way)   // played, bypassed, suspended
+    auto described = [] (const auto& d)
     {
-        kf::audio::Buffer<float> mine (3, 64);
-        juce::AudioBuffer<float> theirs (3, 64);
-        fill (mine);
-        for (int ch = 0; ch < 3; ++ch) for (int i = 0; i < 64; ++i) theirs.setSample (ch, i, mine.getSample (ch, i));
-        kf::midi::Buffer m;
-        juce::MidiBuffer jm;
-        if (way == 2) { d.suspendProcessing (true); j.suspendProcessing (true); }
-        if (way == 0) { d.processBlock (mine, m); j.processBlock (theirs, jm); }
-        else if (way == 1) { d.processBlockBypassed (mine, m); j.processBlockBypassed (theirs, jm); }
-        else
+        return std::vector<std::string> { "identifier " + d.createIdentifierString().toStdString(), "name " + d.name.toStdString(),
+                                          "descriptive name " + d.descriptiveName.toStdString(), "format " + d.pluginFormatName.toStdString(),
+                                          "category " + d.category.toStdString(), "maker " + d.manufacturerName.toStdString(),
+                                          "version " + d.version.toStdString(), "file " + d.fileOrIdentifier.toStdString(),
+                                          "ids " + std::to_string (d.deprecatedUid) + " " + std::to_string (d.uniqueId),
+                                          std::string ("instrument ") + (d.isInstrument ? "yes" : "no"),
+                                          "channels " + std::to_string (d.numInputChannels) + " " + std::to_string (d.numOutputChannels) };
+    };
+    auto hex = [] (const void* data, size_t size)
+    {
+        std::string s;
+        char n[4];
+        for (size_t i = 0; i < size; ++i) { std::snprintf (n, sizeof n, "%02x", ((const std::uint8_t*) data)[i]); s += n; }
+        return s;
+    };
+    auto programs = [] (auto& p, std::vector<std::string>& lines, const std::string& state)
+    {
+        lines.push_back ("programs " + std::to_string (p.getNumPrograms()));
+        p.setCurrentProgram (2);
+        lines.push_back ("chosen " + std::to_string (p.getCurrentProgram()) + ", the second's name " + p.getProgramName (1).toStdString());
+        lines.push_back ("state " + state);
+        const std::uint8_t one[] = { 1, 0 };
+        p.setStateInformation (one, 2);
+        lines.push_back ("its state set, chosen " + std::to_string (p.getCurrentProgram()));
+        lines.push_back ("name " + p.getName().toStdString());
+        char tail[64];
+        std::snprintf (tail, sizeof tail, "tail %.9g, takes MIDI %s", p.getTailLengthSeconds(), p.acceptsMidi() ? "yes" : "no");
+        lines.push_back (tail);
+    };
+
+    std::vector<std::string> ours;
+    {
+        kal::DeviceInstance d (std::make_unique<Doubler>());
+        d.prepareToPlay (48000.0, 64);
+        for (int way = 0; way < 3; ++way)   // played, bypassed, suspended
         {
-            // JUCE's graph doesn't play a suspended processor: it clears its buffer, as Kalibre's device does itself.
-            d.processBlock (mine, m);
-            if (j.isSuspended()) theirs.clear(); else j.processBlock (theirs, jm);
+            kf::audio::Buffer<float> mine (3, 64);
+            fill (mine);
+            kf::midi::Buffer m;
+            if (way == 2) d.suspendProcessing (true);
+            if (way == 1) d.processBlockBypassed (mine, m); else d.processBlock (mine, m);
+            ours.push_back (heard (way == 0 ? "played" : way == 1 ? "bypassed" : "suspended", mine, d.isSuspended()));
         }
-        std::printf ("  %s: the same? %s; first samples %.2f %.2f %.2f\n", way == 0 ? "played" : way == 1 ? "bypassed" : "suspended",
-                     same (mine, theirs) ? "yes" : "no", mine.getSample (0, 0), mine.getSample (1, 0), mine.getSample (2, 0));
-        CHECK (same (mine, theirs));
-        CHECK_EQ (d.isSuspended(), j.isSuspended());
+        for (auto& l : described (d.getPluginDescription())) ours.push_back (l);
+        d.setCurrentProgram (2);   // its state asked with the third program chosen
+        const auto state = d.getStateInformation();
+        programs (d, ours, hex (state.data(), state.size()));
     }
-    juce::PluginDescription jd;
-    j.fillInPluginDescription (jd);
-    CHECK (kal::toJuce (d.getPluginDescription()).isDuplicateOf (jd));
-    CHECK_EQ (d.getPluginDescription().createIdentifierString().toStdString(), jd.createIdentifierString().toStdString());
-    CHECK_EQ (d.getPluginDescription().descriptiveName.toStdString(), jd.descriptiveName.toStdString());
-    CHECK_EQ (d.getNumPrograms(), j.getNumPrograms());
-    d.setCurrentProgram (2);
-    j.setCurrentProgram (2);
-    CHECK_EQ (d.getCurrentProgram(), j.getCurrentProgram());
-    CHECK_EQ (d.getProgramName (1).toStdString(), j.getProgramName (1).toStdString());
-    juce::MemoryBlock theirs;
-    j.getStateInformation (theirs);
-    const auto mine = d.getStateInformation();
-    CHECK (mine.size() == theirs.getSize() && std::memcmp (mine.data(), theirs.getData(), mine.size()) == 0);
-    const std::uint8_t one[] = { 1, 0 };
-    d.setStateInformation (one, 2);
-    j.setStateInformation (one, 2);
-    CHECK_EQ (d.getCurrentProgram(), j.getCurrentProgram());
-    CHECK_EQ (d.getName().toStdString(), j.getName().toStdString());
-    CHECK_EQ (d.getTailLengthSeconds(), j.getTailLengthSeconds());
-    CHECK_EQ (d.acceptsMidi(), j.acceptsMidi());
+   #if KALIBRE_TESTS_ASK_JUCE
+    std::vector<std::string> juces;
+    {
+        kal::OwnProcessor j (std::make_unique<Doubler>());
+        j.setRateAndBufferSizeDetails (48000.0, 64);
+        j.prepareToPlay (48000.0, 64);
+        for (int way = 0; way < 3; ++way)
+        {
+            juce::AudioBuffer<float> theirs (3, 64);
+            fill (theirs);
+            juce::MidiBuffer jm;
+            if (way == 2) j.suspendProcessing (true);
+            if (way == 0) j.processBlock (theirs, jm);
+            else if (way == 1) j.processBlockBypassed (theirs, jm);
+            // JUCE's graph doesn't play a suspended processor: it clears its buffer, as Kalibre's device does itself.
+            else if (j.isSuspended()) theirs.clear(); else j.processBlock (theirs, jm);
+            juces.push_back (heard (way == 0 ? "played" : way == 1 ? "bypassed" : "suspended", theirs, j.isSuspended()));
+        }
+        juce::PluginDescription jd;
+        j.fillInPluginDescription (jd);
+        for (auto& l : described (jd)) juces.push_back (l);
+        j.setCurrentProgram (2);
+        juce::MemoryBlock state;
+        j.getStateInformation (state);
+        programs (j, juces, hex (state.getData(), state.getSize()));
+    }
+    for (size_t i = 0; i < std::max (ours.size(), juces.size()); ++i)
+        CHECK_EQ ((i < ours.size() ? ours[i] : "(none)"), (i < juces.size() ? juces[i] : "(none)"));
+    refs::keepText ("device/played.txt", refs::joined (juces));
+   #endif
+    for (auto& l : ours) std::printf ("  %s\n", l.c_str());
+    CHECK_EQ (refs::differingWords ("device/played.txt", ours), 0);
 }
 
 TEST ("stage 6 (0199, layer 7, piece 5c): a device prepared to play is given no rate by it, as JUCE's processor: the rate is what was set (the graph sets it first), so a plug-in's window told the rate hears what JUCE's hosting tells it")
@@ -394,28 +466,31 @@ TEST ("stage 6 (0199, layer 7, piece 5c): a device prepared to play is given no 
         kf::String getName() const override { return "Quiet"; }
         void processBlock (kf::audio::Buffer<float>&, kf::midi::Buffer&) override {}
     };
-    kal::DeviceInstance d (std::make_unique<Quiet>());
-    kal::OwnProcessor j (std::make_unique<Quiet>());
-    std::vector<std::string> mine, theirs;
-    auto note = [&] (const char* what)
+    // The same steps on either side, what it says it was given after each.
+    auto given = [] (auto& p)
     {
-        mine.push_back (std::string (what) + ": " + std::to_string (d.getSampleRate()) + " " + std::to_string (d.getBlockSize()));
-        theirs.push_back (std::string (what) + ": " + std::to_string (j.getSampleRate()) + " " + std::to_string (j.getBlockSize()));
+        std::vector<std::string> said;
+        auto note = [&] (const char* what) { said.push_back (std::string (what) + ": " + std::to_string (p.getSampleRate()) + " " + std::to_string (p.getBlockSize())); };
+        note ("made");
+        p.prepareToPlay (48000.0, 256);
+        note ("prepared");
+        p.setRateAndBufferSizeDetails (44100.0, 128);
+        note ("set");
+        p.prepareToPlay (96000.0, 64);
+        note ("prepared at another");
+        p.setPlayConfigDetails (2, 2, 88200.0, 32);
+        note ("its play set");
+        return said;
     };
-    note ("made");
-    d.prepareToPlay (48000.0, 256);
-    j.prepareToPlay (48000.0, 256);
-    note ("prepared");
-    d.setRateAndBufferSizeDetails (44100.0, 128);
-    j.setRateAndBufferSizeDetails (44100.0, 128);
-    note ("set");
-    d.prepareToPlay (96000.0, 64);
-    j.prepareToPlay (96000.0, 64);
-    note ("prepared at another");
-    d.setPlayConfigDetails (2, 2, 88200.0, 32);
-    j.setPlayConfigDetails (2, 2, 88200.0, 32);
-    note ("its play set");
+    kal::DeviceInstance d (std::make_unique<Quiet>());
+    const auto mine = given (d);
+   #if KALIBRE_TESTS_ASK_JUCE
+    kal::OwnProcessor j (std::make_unique<Quiet>());
+    const auto theirs = given (j);
     CHECK_EQ (mine.size(), theirs.size());
     for (size_t i = 0; i < mine.size(); ++i)
         if (mine[i] != theirs[i]) { std::printf ("  Kalibre's \"%s\", JUCE's \"%s\"\n", mine[i].c_str(), theirs[i].c_str()); CHECK (mine[i] == theirs[i]); }
+    refs::keepText ("device/rates.txt", refs::joined (theirs));
+   #endif
+    CHECK_EQ (refs::differingWords ("device/rates.txt", mine), 0);
 }

@@ -1,6 +1,8 @@
 // The Random button (decision 0101): a whole song by chance, that plays.
-#include "OwnProcessor.h"
-#include "JuceForTests.h"   // JUCE, which Kalibre's headers no longer bring (an API move)
+#include "AudioFormats.h"
+#include "Base64.h"
+#include "DeviceInstance.h"
+#include "Files.h"
 #include "Messages.h"
 #include "Check.h"
 #include "BuiltinInstruments.h"
@@ -13,7 +15,8 @@
 #include <set>
 
 using namespace kal;
-using namespace juce;
+using kf::String;
+using kf::File;
 
 namespace
 {
@@ -29,12 +32,14 @@ File soundsFolder()
 File writeSound (const File& dir, const String& name, double seconds, std::function<float (double)> fn)
 {
     const auto f = dir.getChildFile (name);
-    AudioBuffer<float> b (1, (int) (seconds * 44100));
+    kf::audio::Buffer<float> b (1, (int) (seconds * 44100));
     for (int i = 0; i < b.getNumSamples(); ++i) b.setSample (0, i, fn (i / 44100.0));
-    WavAudioFormat wav;
-    std::unique_ptr<OutputStream> os (f.createOutputStream().release());
-    auto w = wav.createWriterFor (os, AudioFormatWriterOptions().withSampleRate (44100).withNumChannels (1).withBitsPerSample (16));
-    w->writeFromAudioSampleBuffer (b, 0, b.getNumSamples());
+    kf::audio::WriterOptions options;
+    options.sampleRate = 44100;
+    options.numChannels = 1;
+    options.bitsPerSample = 16;
+    auto w = kf::audio::Writer::wav (f, options);
+    w->write (b.getArrayOfReadPointers(), 1, b.getNumSamples());
     return f;
 }
 } // namespace
@@ -47,7 +52,7 @@ TEST ("random: the Random button's song has 4 to 8 tracks, every instrument load
     c.newProject();
     // The musician's sounds: a drum loop, a tonal one-shot.
     const auto dir = soundsFolder();
-    const double pi = MathConstants<double>::pi;
+    const double pi = kf::pi<double>;
     const auto loop = writeSound (dir, "Groove 100bpm.wav", 4.8, [pi] (double t) { return (float) (0.7 * std::exp (-std::fmod (t * 100 / 60, 1.0) * 8) * std::sin (2 * pi * 60 * t)); });
     const auto pluck = writeSound (dir, "Pluck.wav", 0.6, [pi] (double t) { return (float) (0.6 * std::exp (-t * 6) * std::sin (2 * pi * 220 * t)); });
     library::Index index;
@@ -104,14 +109,12 @@ TEST ("random: the Random button's song has 4 to 8 tracks, every instrument load
     o.start = 0; o.end = 4.0; o.tail = 0; o.dither = false; o.bitDepth = 32;
     const auto out = dir.getChildFile ("random.wav");
     CHECK (c.exportAudio (out, o, false));
-    AudioFormatManager fm;
-    fm.registerBasicFormats();
-    std::unique_ptr<AudioFormatReader> r (fm.createReaderFor (out));
+    auto r = kf::audio::Reader::open (out);
     CHECK (r != nullptr);
     if (r)
     {
-        AudioBuffer<float> b ((int) r->numChannels, (int) r->lengthInSamples);
-        r->read (&b, 0, b.getNumSamples(), 0, true, true);
+        kf::audio::Buffer<float> b ((int) r->numChannels, (int) r->lengthInSamples);
+        r->read (b.getArrayOfWritePointers(), b.getNumChannels(), 0, b.getNumSamples());
         CHECK (b.getMagnitude (0, b.getNumSamples()) > 0.01f);
     }
 }
@@ -162,11 +165,10 @@ TEST ("files: opening a song never keeps the last song's plug-ins, though their 
         Project p;
         const Id t = edit::addTrack (p, TrackKind::Track, "Synth");
         const Id d = edit::addDevice (p, t, synthRef(), DeviceRole::Instrument);
-        OwnProcessor s (std::make_unique<KalibreSynth>());   // as the engine holds it (stage 6)
+        DeviceInstance s (std::make_unique<KalibreSynth>());   // as the engine holds it (stage 6)
         s.getParameters()[KalibreSynth::Cutoff]->setValue (cutoff);
-        MemoryBlock m;
-        s.getStateInformation (m);
-        p.device (d)->state = m.toBase64Encoding().toStdString();
+        const auto m = s.getStateInformation();
+        p.device (d)->state = kf::base64::blockToText (m.data(), m.size()).toStdString();
         return std::make_pair (p, d);
     };
     auto [a, da] = song (0.2f);
@@ -559,7 +561,7 @@ TEST ("random: Shift-Random's tracks never share a name with the song's own (Dru
     c.newProject();
     for (const char* name : { "Drums", "Bass", "Chords", "Lead" }) c.addTrack (TrackKind::Track, name);
     const auto dir = soundsFolder();
-    const double pi = MathConstants<double>::pi;
+    const double pi = kf::pi<double>;
     library::Index index;
     for (const char* name : { "Kick.wav", "Snare.wav", "Closed Hat.wav", "Clap.wav" })
     {

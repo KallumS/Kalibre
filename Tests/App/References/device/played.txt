@@ -1,0 +1,20 @@
+played: first samples 0.20 0.40 0.60, suspended no, all 4d4fa409c2d579a5
+bypassed: first samples 0.10 0.00 0.00, suspended no, all b0c21b408fa4ff25
+suspended: first samples 0.00 0.00 0.00, suspended yes, all 324910f70e1c8125
+identifier Kalibre-Doubler-6df7fec1-0
+name Doubler
+descriptive name Doubles its input
+format Kalibre
+category Effect
+maker Kalibre
+version 
+file doubler
+ids 0 0
+instrument no
+channels 1 3
+programs 3
+chosen 2, the second's name Program 1
+state 0207
+its state set, chosen 1
+name Doubler
+tail 0, takes MIDI no

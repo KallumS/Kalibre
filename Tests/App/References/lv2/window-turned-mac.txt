@@ -1,0 +1,4 @@
+bypass 1
+gain 0.75
+bypass told 1 times, last 0, held 1, let go 1
+gain told 1 times, last 0.75, held 0, let go 0

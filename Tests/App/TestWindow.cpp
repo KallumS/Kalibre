@@ -1,7 +1,9 @@
 #include "Check.h"
 #include "Messages.h"
-#include "JuceForTests.h"   // JUCE's text, files and JSON, until the tests' last mechanical pass
-#include "OwnTypesJuce.h"   // toJuce, which the app's headers no longer bring (an API move)
+#include "Base64.h"
+#include "Files.h"
+#include "Json.h"
+#include "Words.h"   // the tests' list of words, as JUCE's testing::Words was (an API move)
 #include "BuiltFor.h"   // KF_MAC, KF_WINDOWS, KF_LINUX (0199 layer 7)
 #include "Image.h"
 #include "Uikf.h"
@@ -14,24 +16,24 @@
 #include "Window.h"
 
 using namespace kal;
-using namespace juce;
+using kf::String;
 
 namespace
 {
 // The menu bar's names, as JUCE's MenuBarModel gave them (an API move, 0199 layer 7).
-StringArray barNames()
+testing::Words barNames()
 {
-    StringArray names;
-    for (auto& n : kal::MainView::menuBarNames()) names.add (kal::toJuce (n));
+    testing::Words names;
+    for (auto& n : kal::MainView::menuBarNames()) names.add (kf::String (n));
     return names;
 }
 
 // A menu's items' words, every item, as JUCE's MenuItemIterator went through them; and
 // the submenu of the item with these words (nullptr if none).
-StringArray namesIn (const kf::ui::Menu& m)
+testing::Words namesIn (const kf::ui::Menu& m)
 {
-    StringArray s;
-    for (auto& item : m.items()) s.add (toJuce (item.text));
+    testing::Words s;
+    for (auto& item : m.items()) s.add (kf::String (item.text));
     return s;
 }
 const kf::ui::Menu* subMenuOf (const kf::ui::Menu& m, const char* text)
@@ -239,7 +241,7 @@ TEST ("window: lays out at its smallest and at 200% text without anything off th
 TEST ("window: tooltips are broken into lines of about 64 characters")
 {
     const auto t = theme::wrapTip (String::repeatedString ("word ", 40));
-    for (auto& line : StringArray::fromLines (toJuce (t))) CHECK (line.length() <= 66);
+    for (auto& line : kf::fromLines (t)) CHECK (line.length() <= 66);
 }
 
 TEST ("window: the menus are all there")
@@ -264,7 +266,7 @@ TEST ("window: a key can be given to another command, the menus say so, and a wo
         c.project = demo::song();
         c.refresh();
         testing::MainHeld window (c);
-        c.keys.file = File();   // not kept
+        c.keys.file = kf::File();   // not kept
         // M mutes; give it to the mixer instead, and Mute loses it.
         c.keys.set ("mixer", kf::ui::Key ('m'));
         CHECK (! c.keys.keyFor ("mute").isValid());
@@ -549,7 +551,7 @@ TEST ("export: Export the Mix asks first, with Record the Tail and Export the Se
         CHECK (asked != nullptr);
         if (asked)
         {
-            CHECK_EQ (toJuce (asked->question().title), String ("Export the Mix"));
+            CHECK_EQ (kf::String (asked->question().title), String ("Export the Mix"));
             CHECK (asked->tick ("Record the Tail") != nullptr);
             CHECK (asked->tick ("Export the Second Pass") != nullptr);
             asked->answer (0);   // Cancel: nothing exported, nothing asked after
@@ -574,20 +576,20 @@ TEST ("export: File > Export... is one item; its window holds every export, each
         // The File menu has Export... and no other export of its own.
         const auto bar = barNames();
         const auto items = namesIn (w->menuFor (bar.indexOf ("File")));
-        CHECK (items.contains (toJuce (ui::u8 ("Export\xe2\x80\xa6"))));
+        CHECK (items.contains (kf::String (ui::u8 ("Export\xe2\x80\xa6"))));
         int exports = 0;
         for (auto& i : items) if (i.startsWith ("Export")) ++exports;
         CHECK_EQ (exports, 1);
         CHECK (! items.contains ("Clean Up MusicXML's Timing"));
-        CHECK (items.contains (toJuce (ui::u8 ("Import\xe2\x80\xa6"))));   // the imports have a window of their own too (0189)
+        CHECK (items.contains (kf::String (ui::u8 ("Import\xe2\x80\xa6"))));   // the imports have a window of their own too (0189)
 
         auto asked = [] { return uikf::askedOnScreen(); };
         w->exportChoices();
         auto* x = asked();
         CHECK (x != nullptr);
         if (x == nullptr) return;
-        CHECK_EQ (toJuce (x->question().title), String ("Export"));
-        StringArray buttons;
+        CHECK_EQ (kf::String (x->question().title), String ("Export"));
+        testing::Words buttons;
         kf::ui::TickBox* clean = nullptr;
         kf::ui::Button* mix = nullptr;
         std::function<void (kf::ui::View&)> walk = [&] (kf::ui::View& v)
@@ -595,8 +597,8 @@ TEST ("export: File > Export... is one item; its window holds every export, each
             if (auto* t = dynamic_cast<kf::ui::TickBox*> (&v)) { if (t->getButtonText() == "Clean Up MusicXML's Timing") clean = t; }
             else if (auto* own = dynamic_cast<kf::ui::Button*> (&v))
             {
-                buttons.add (toJuce (own->getButtonText()));
-                if (toJuce (own->getButtonText()) == ui::u8 ("The Mix\xe2\x80\xa6")) mix = own;
+                buttons.add (kf::String (own->getButtonText()));
+                if (kf::String (own->getButtonText()) == ui::u8 ("The Mix\xe2\x80\xa6")) mix = own;
             }
             for (auto* ch : v.children()) walk (*ch);
         };
@@ -604,7 +606,7 @@ TEST ("export: File > Export... is one item; its window holds every export, each
         for (auto* want : { "The Mix\xe2\x80\xa6", "For Streaming (-14 LUFS)\xe2\x80\xa6", "For Apple Music (-16 LUFS)\xe2\x80\xa6",
                             "For Broadcast (-23 LUFS)\xe2\x80\xa6", "Every Track\xe2\x80\xa6", "MIDI\xe2\x80\xa6", "MusicXML\xe2\x80\xa6",
                             "A DAWproject\xe2\x80\xa6", "Final Cut XML\xe2\x80\xa6", "Several at Once\xe2\x80\xa6", "The Export Queue\xe2\x80\xa6" })
-            CHECK (buttons.contains (toJuce (ui::u8 (want))));
+            CHECK (buttons.contains (kf::String (ui::u8 (want))));
         CHECK (buttons.contains ("Cancel"));
         // The MusicXML tick is here now, and still the setting.
         CHECK (clean != nullptr);
@@ -620,13 +622,13 @@ TEST ("export: File > Export... is one item; its window holds every export, each
         for (int i = 0; i < 100; ++i)
         {
             kf::messages::runDispatchLoopUntil (20);
-            if (auto* a = asked(); a && toJuce (a->question().title) == "Export the Mix") break;
+            if (auto* a = asked(); a && kf::String (a->question().title) == "Export the Mix") break;
         }
         auto* next = asked();
         CHECK (next != nullptr);
         if (next)
         {
-            CHECK_EQ (toJuce (next->question().title), String ("Export the Mix"));
+            CHECK_EQ (kf::String (next->question().title), String ("Export the Mix"));
             next->answer (0);
         }
         for (int i = 0; i < 100 && asked(); ++i) kf::messages::runDispatchLoopUntil (20);
@@ -646,7 +648,7 @@ TEST ("import: File > Import... is one item; its window holds every import, DAWp
         w.setSize (1440, 900);
         const auto bar = barNames();
         const auto items = namesIn (w->menuFor (bar.indexOf ("File")));
-        CHECK (items.contains (toJuce (ui::u8 ("Import\xe2\x80\xa6"))));
+        CHECK (items.contains (kf::String (ui::u8 ("Import\xe2\x80\xa6"))));
         int imports = 0;
         for (auto& i : items) if (i.startsWith ("Import") || i.startsWith ("Open a DAWproject")) ++imports;
         CHECK_EQ (imports, 1);
@@ -657,8 +659,8 @@ TEST ("import: File > Import... is one item; its window holds every import, DAWp
         auto* x = asked();
         CHECK (x != nullptr);
         if (x == nullptr) return;
-        CHECK_EQ (toJuce (x->question().title), String ("Import"));
-        StringArray buttons;
+        CHECK_EQ (kf::String (x->question().title), String ("Import"));
+        testing::Words buttons;
         kf::ui::TickBox* off = nullptr;
         kf::ui::Button* tracks = nullptr;
         std::function<void (kf::ui::View&)> walk = [&] (kf::ui::View& v)
@@ -666,15 +668,15 @@ TEST ("import: File > Import... is one item; its window holds every import, DAWp
             if (auto* t = dynamic_cast<kf::ui::TickBox*> (&v)) { if (t->getButtonText() == "Bring Them In Turned Off") off = t; }
             else if (auto* own = dynamic_cast<kf::ui::Button*> (&v))
             {
-                buttons.add (toJuce (own->getButtonText()));
-                if (toJuce (own->getButtonText()) == ui::u8 ("DAWproject Tracks\xe2\x80\xa6")) tracks = own;
+                buttons.add (kf::String (own->getButtonText()));
+                if (kf::String (own->getButtonText()) == ui::u8 ("DAWproject Tracks\xe2\x80\xa6")) tracks = own;
             }
             for (auto* ch : v.children()) walk (*ch);
         };
         walk (*x);
         for (auto* want : { "Audio or MIDI\xe2\x80\xa6", "MusicXML\xe2\x80\xa6", "A DAWproject as a New Song\xe2\x80\xa6",
                             "Final Cut XML\xe2\x80\xa6", "DAWproject Tracks\xe2\x80\xa6", "Video\xe2\x80\xa6", "Cancel" })
-            CHECK (buttons.contains (toJuce (ui::u8 (want))));
+            CHECK (buttons.contains (kf::String (ui::u8 (want))));
         // The tick, beside DAWproject Tracks..., is the setting, kept between runs; on at first.
         CHECK (off != nullptr && tracks != nullptr);
         if (off && tracks)
@@ -709,15 +711,15 @@ TEST ("lower zone: the clip launcher is gone; a workspace saved showing it opens
         w->keyPressed (kf::ui::Key ('g'));
         CHECK (c.zoneTab == ZoneTab::Mixer);
         // A workspace from before, saved with the launcher (3) showing.
-        const auto f = File::getSpecialLocation (File::tempDirectory).getChildFile ("kalibre-old-workspace.json");
-        DynamicObject::Ptr o = new DynamicObject();
-        o->setProperty ("zoneTab", 3);
-        f.replaceWithText (JSON::toString (var (o.get())));
+        const auto f = kf::File::getSpecialLocation (kf::File::tempDirectory).getChildFile ("kalibre-old-workspace.json");
+        kf::json::Value o = kf::json::Value::object();
+        o["zoneTab"] = 3;
+        f.replaceWithText (kf::json::toString (o));
         c.zoneTab = ZoneTab::Mixer;
         CHECK (w->loadWorkspace (f));
         CHECK (c.zoneTab == ZoneTab::Devices);
-        o->setProperty ("zoneTab", 4);   // the meters, as numbered before
-        f.replaceWithText (JSON::toString (var (o.get())));
+        o["zoneTab"] = 4;   // the meters, as numbered before
+        f.replaceWithText (kf::json::toString (o));
         CHECK (w->loadWorkspace (f));
         CHECK (c.zoneTab == ZoneTab::Meters);
         f.deleteFile();
@@ -755,12 +757,12 @@ TEST ("window: the keys are under Help and the studio in the File menu, each a w
         w.setSize (1440, 900);
         w->showBrowser (Browser::Tab::Plugins);
         // The browser has Plug-ins, Presets, Sounds and Audio; no Keys, no Studio.
-        std::function<void (kf::ui::View&, StringArray&)> buttons = [&] (kf::ui::View& v, StringArray& found)
+        std::function<void (kf::ui::View&, testing::Words&)> buttons = [&] (kf::ui::View& v, testing::Words& found)
         {
-            if (auto* b = dynamic_cast<theme::HouseButton*> (&v)) found.add (toJuce (b->getButtonText()));
+            if (auto* b = dynamic_cast<theme::HouseButton*> (&v)) found.add (kf::String (b->getButtonText()));
             for (auto* ch : v.children()) buttons (*ch, found);
         };
-        StringArray inBrowser;
+        testing::Words inBrowser;
         buttons (w->browserPanel(), inBrowser);
         CHECK (inBrowser.contains ("Plug-ins") && inBrowser.contains ("Presets") && inBrowser.contains ("Sounds") && inBrowser.contains ("Audio"));
         CHECK (! inBrowser.contains ("Keys"));
@@ -773,14 +775,14 @@ TEST ("window: the keys are under Help and the studio in the File menu, each a w
         if (studio)
         {
             const auto items = namesIn (*studio);
-            CHECK (items.contains (toJuce (ui::u8 ("Sync and Control Surfaces\xe2\x80\xa6"))));
-            CHECK (items.contains (toJuce (ui::u8 ("AI Agents\xe2\x80\xa6"))));
+            CHECK (items.contains (kf::String (ui::u8 ("Sync and Control Surfaces\xe2\x80\xa6"))));
+            CHECK (items.contains (kf::String (ui::u8 ("AI Agents\xe2\x80\xa6"))));
         }
-        CHECK (namesIn (w->menuFor (bar.indexOf ("Help"))).contains (toJuce (ui::u8 ("Keys\xe2\x80\xa6"))));
+        CHECK (namesIn (w->menuFor (bar.indexOf ("Help"))).contains (kf::String (ui::u8 ("Keys\xe2\x80\xa6"))));
         // Not in the Kalibre menu as well: one place each.
         const auto app = namesIn (w->appMenu());
-        CHECK (! app.contains (toJuce (ui::u8 ("AI Agents\xe2\x80\xa6"))));
-        CHECK (! app.contains (toJuce (ui::u8 ("Sync and Control Surfaces\xe2\x80\xa6"))));
+        CHECK (! app.contains (kf::String (ui::u8 ("AI Agents\xe2\x80\xa6"))));
+        CHECK (! app.contains (kf::String (ui::u8 ("Sync and Control Surfaces\xe2\x80\xa6"))));
         // Each opens a window of its own.
         auto& keys = w->showKeys();
         CHECK (keys.isVisible());
@@ -843,7 +845,7 @@ TEST ("browser: plug-ins under MIDI Effects, Instruments and Audio Effects; righ
         CHECK (browser != nullptr);
         if (! browser) return;
         auto* model = browser->pluginList().getListBoxModel();
-        StringArray rows;
+        testing::Words rows;
         for (int i = 0; i < model->getNumRows(); ++i) rows.add (String::fromUTF8 (model->getNameForRow (i).toRawUTF8()));
         // Instruments before Audio Effects, each A to Z under its heading.
         // Instruments (Kalibre's own among them) before Audio Effects, each A to Z under its heading.
@@ -876,7 +878,7 @@ TEST ("browser: plug-ins under MIDI Effects, Instruments and Audio Effects; righ
 }
 
 #include "BuiltinInstruments.h"
-#include "OwnProcessor.h"
+#include "DeviceInstance.h"
 
 TEST ("browser: a preset's Load on a New Track puts its plug-in on a new track with the preset loaded, one undo step (0125)")
 {
@@ -889,14 +891,14 @@ TEST ("browser: a preset's Load on a New Track puts its plug-in on a new track w
     Id dev = 0;
     c.apply ("Add", [&] (Project& p) { dev = edit::addDevice (p, t, synthRef(), DeviceRole::Instrument); });
     // A preset: the synth's state with its cutoff turned down.
-    OwnProcessor synth (std::make_unique<KalibreSynth>());   // as the engine holds it (stage 6)
-    if (auto* prm = dynamic_cast<RangedAudioParameter*> (synth.getParameters()[0])) prm->setValueNotifyingHost (0.1f);
-    MemoryBlock state;
-    synth.getStateInformation (state);
-    DynamicObject::Ptr o = new DynamicObject();
-    o->setProperty ("state", state.toBase64Encoding());
-    const auto f = File::getSpecialLocation (File::tempDirectory).getChildFile ("Kalibre Test Dark.kpreset");
-    f.replaceWithText (JSON::toString (var (o.get())));
+    DeviceInstance synth (std::make_unique<KalibreSynth>());   // as the engine holds it (stage 6)
+    if (auto* prm = dynamic_cast<kf::audio::RangedParameter*> (synth.getParameters()[0])) prm->setValueNotifyingHost (0.1f);
+    const auto bytes = synth.getStateInformation();
+    const auto state = kf::base64::blockToText (bytes.data(), bytes.size());
+    kf::json::Value o = kf::json::Value::object();
+    o["state"] = state.toStdString();
+    const auto f = kf::File::getSpecialLocation (kf::File::tempDirectory).getChildFile ("Kalibre Test Dark.kpreset");
+    f.replaceWithText (kf::json::toString (o));
     const auto tracks = c.project.tracks.size();
     const auto steps = c.history.size();
     const Id nt = c.presetOnNewTrack (dev, f);
@@ -909,7 +911,7 @@ TEST ("browser: a preset's Load on a New Track puts its plug-in on a new track w
         if (! track->devices.empty())
         {
             CHECK (track->devices[0].plugin == synthRef());
-            CHECK_EQ (track->devices[0].state, state.toBase64Encoding().toStdString());
+            CHECK_EQ (track->devices[0].state, state.toStdString());
         }
     }
     f.deleteFile();
@@ -973,7 +975,7 @@ TEST ("window: View > Text Size offers 50%, 75%, 90%, 100%, 110%, 125%, 150% and
         testing::MainHeld w (c);
         // The View menu's Text Size lists them in order.
         const auto names = barNames();
-        StringArray sizes;
+        testing::Words sizes;
         for (int i = 0; i < names.size(); ++i)
             if (names[i] == "View")
             {
@@ -1173,9 +1175,7 @@ TEST ("window (0197, layer 7): in Kalibre's own main window a plug-in dragged wi
         PluginManager plugins;
         Engine engine (plugins);
         Controller c (engine);
-        juce::PluginDescription theirs;
-        OwnProcessor (std::make_unique<KalibreSynth>()).fillInPluginDescription (theirs);
-        const auto synth = kal::own (theirs);
+        const auto synth = DeviceInstance (std::make_unique<KalibreSynth>()).getPluginDescription();
         plugins.known().addType (synth);
         c.project = Project();
         const Id t = edit::addTrack (c.project, TrackKind::Track, "Keys");

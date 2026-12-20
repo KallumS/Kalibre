@@ -1,0 +1,11 @@
+knobs 8
+'Dry/Wet Mix' 0.5 [50]
+'Gain' 0.5 [0]
+'Min Delay Time' 0.00790079031 [0.008]
+'Max Delay Time' 0.0499049909 [0.05]
+'Low Freq Decay Time' 0.0499524958 [1]
+'High Freq Decay Time' 0.0499524958 [1]
+'Randomize Reflections' 0 [1]
+'legacy mode' 1 [On]
+sound 2 x 71936 737853faea738200
+state 215.hAGaoMGcv.i0AHv.DTfAGfPBJr.CT4VXsUFWsEla0YVXiQWcxUlbTQVXzEFUzkGbkc0b0IFc4AWYWYWYxMWZu4FVU4FcoQGakQlDgAGbr8DDLA..............H.....fPLB......A7Cf......f.7LfDuA...LPOLwby....D7Cf......PA+........XvO.B......G7Cf..fDgUmY3Igb1IlLP..BUnwIrDSNAozSdNJp........AD..........M....................nJ

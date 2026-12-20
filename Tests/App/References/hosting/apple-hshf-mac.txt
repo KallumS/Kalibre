@@ -1,0 +1,5 @@
+knobs 2
+'Cutoff Frequency' 0 [10000]
+'Gain' 0.5 [0]
+sound 2 x 71936 88d1d64b7e70bcfb
+state 167.hAGaoMGcv.i0AHv.DTfAGfPBJr.CT4VXsUFWsEla0YVXiQWcxUlbTQVXzEFUzkGbkc0b0IFc4AWYWYWYxMWZu4FVU4FcoQGakQlDgAGbr8DDb...............B.....fQPZ......A.....fDgUmY3IAZyglYP..BUnwIrDSNAozStMGd........AD..........M....................nG

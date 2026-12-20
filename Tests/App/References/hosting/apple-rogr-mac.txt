@@ -1,0 +1,10 @@
+knobs 7
+'In Gate Threshold' 0.738560617 [-20.9151]
+'In Gate Time' 1 [1000]
+'Out Gate Threshold' 0.25 [-60]
+'Out Gate Time' 1 [1000]
+'Sensitivity' 1 [2]
+'Roger Type' 0 [0]
+'Roger Level' 0.739794016 [-6.0206]
+sound 2 x 71936 88d1d64b7e70bcfb
+state 206.hAGaoMGcv.i0AHv.DTfAGfPBJr.CT4VXsUFWsEla0YVXiQWcxUlbTQVXzEFUzkGbkc0b0IFc4AWYWYWYxMWZu41UQUWZtQVXxIQXvAGaOAAQ..............vA.....DLv......P..........HfvvA......CPTQ.......A.........T..........FDbtWqfDgUmY3IgbuclbP..BUnwIrDSNAkjSUp4m........AD..........M....................DJ

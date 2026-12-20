@@ -1,5 +1,6 @@
 // Plug-ins' pictures in the browser, and its headings folded away (decision 0138).
 #include "Check.h"
+#include "Words.h"
 #include "Threads.h"
 #include "Clock.h"
 #include "Messages.h"
@@ -18,14 +19,17 @@
 #include "PluginWindow.h"
 #include "PatchSources.h"
 #include "PluginManagerView.h"
-#include "PicturesJuce.h"   // the plug-in pictures, with JUCE images (an API move)
+#include "Files.h"
+#include "Image.h"
+#include "PluginPictures.h"
 #include "ProjectFile.h"
 #include "Theme.h"
 
-using namespace juce;
+using kf::String;
+using kf::File;
 using namespace kal;
 
-extern juce::uint32 painterWindowGone, painterGone;   // TestPlugins.cpp
+extern std::uint32_t painterWindowGone, painterGone;   // TestPlugins.cpp
 extern int painterWindowGoneIn, painterGoneIn, messageNumber;
 
 namespace
@@ -63,19 +67,19 @@ File listFolder (const String& name)
     return f;
 }
 
-Image twoColours (int w, int h)
+// Dark blue with an orange middle, as JUCE's Graphics filled them (whole pixels: exactly).
+kf::draw::Image twoColours (int w, int h)
 {
-    Image img (Image::RGB, w, h, true);
-    Graphics g (img);
-    g.fillAll (Colours::darkblue);
-    g.setColour (Colours::orange);
-    g.fillRect (w / 4, h / 4, w / 2, h / 2);
+    kf::draw::Image img (w, h, false);
+    for (int y = 0; y < h; ++y)
+        for (int x = 0; x < w; ++x)
+            img.setPixel (x, y, x >= w / 4 && x < w / 4 + w / 2 && y >= h / 4 && y < h / 4 + h / 2 ? 0xffffa500u : 0xff00008bu);
     return img;
 }
 
 void runFor (int ms, std::function<bool()> until = {})
 {
-    const auto end = kf::time::msCounter() + (uint32) ms;
+    const auto end = kf::time::msCounter() + (std::uint32_t) ms;
     while (kf::time::msCounter() < end && ! (until && until()))
     {
         // Each turn of the loop a message of its own, numbered, so a test can tell whether two things happened in one.
@@ -85,9 +89,10 @@ void runFor (int ms, std::function<bool()> until = {})
 }
 
 // Near enough: a picture read back from the screen may be a shade off.
-bool near (Colour a, Colour b)
+bool near (std::uint32_t a, std::uint32_t b)
 {
-    return std::abs (a.getRed() - b.getRed()) + std::abs (a.getGreen() - b.getGreen()) + std::abs (a.getBlue() - b.getBlue()) < 24;
+    auto part = [] (std::uint32_t c, int shift) { return (int) ((c >> shift) & 0xff); };
+    return std::abs (part (a, 16) - part (b, 16)) + std::abs (part (a, 8) - part (b, 8)) + std::abs (part (a, 0) - part (b, 0)) < 24;
 }
 
 Browser* browserOf (testing::MainHeld& w)
@@ -109,23 +114,24 @@ TEST ("pictures: kept by maker and name, one for every format of a plug-in, read
     CHECK (pictures::keep (twoColours (2400, 1200), vst3));
     CHECK (pictures::has (clap));
     // Kept only as big as the browser shows it (0143): 600 by 280 at most, its shape kept.
-    const auto written = ImageFileFormat::loadFrom (toJuce (pictures::fileFor (vst3)));
+    const auto written = kf::draw::Image::readPng (pictures::fileFor (vst3));
     CHECK_EQ (written.getWidth(), 560);
     CHECK_EQ (written.getHeight(), 280);
     CHECK (pictures::fileFor (vst3).getSize() < 100 * 1024);
     // One taken big before then is written again at that size when it's first shown.
     {
         const auto big = fake ("Old Big");
-        FileOutputStream out (toJuce (pictures::fileFor (big)));
-        PNGImageFormat().writeImageToStream (twoColours (1600, 1000), out);
+        CHECK (twoColours (1600, 1000).writePng (pictures::fileFor (big)));
     }
     CHECK (pictures::of (fake ("Old Big")).getHeight() == 280);
-    CHECK_EQ (ImageFileFormat::loadFrom (toJuce (pictures::fileFor (fake ("Old Big")))).getWidth(), 448);
+    CHECK_EQ (kf::draw::Image::readPng (pictures::fileFor (fake ("Old Big"))).getWidth(), 448);
     const auto shown = pictures::of (clap);
     CHECK (shown.isValid() && shown.getWidth() <= 600 && shown.getHeight() <= 280);
     CHECK (std::abs (shown.getWidth() - shown.getHeight() * 2) <= 2);
 
-    CHECK (pictures::looksBlank (Image (Image::RGB, 50, 50, true)));
+    kf::draw::Image black (50, 50, false);
+    for (int y = 0; y < 50; ++y) for (int x = 0; x < 50; ++x) black.setPixel (x, y, 0xff000000u);   // JUCE's cleared RGB image
+    CHECK (pictures::looksBlank (black));
     CHECK (! pictures::looksBlank (twoColours (50, 50)));
     pictures::setFolder ({});
 }
@@ -144,7 +150,7 @@ TEST ("pictures: Take Pictures opens each plug-in in a window, photographs it, c
         pictures::Taker::Summary result;
         std::vector<String> seen;
         taker.start ({ painter, riffer, broken },
-                     [&] (int done, int total, const kf::String& name) { CHECK_EQ (total, 3); seen.push_back (String (done) + " " + toJuce (name)); },
+                     [&] (int done, int total, const kf::String& name) { CHECK_EQ (total, 3); seen.push_back (String (done) + " " + kf::String (name)); },
                      [&] (const pictures::Taker::Summary& s) { result = s; finished = true; });
         CHECK (taker.busy());
         // Each plug-in's window in a window of Kalibre's own (0197 layer 7): in front, no close button.
@@ -174,13 +180,13 @@ TEST ("pictures: Take Pictures opens each plug-in in a window, photographs it, c
         CHECK (! taker.busy());
         // The picture is the plug-in's window as it drew itself: blue, a light square in the middle.
         CHECK (pictures::has (painter));
-        const auto img = ImageFileFormat::loadFrom (toJuce (pictures::fileFor (painter)));
+        const auto img = kf::draw::Image::readPng (pictures::fileFor (painter));
         CHECK (img.isValid());
         if (img.isValid())
         {
             CHECK (std::abs (img.getWidth() * 200 - img.getHeight() * 320) <= 400);   // its shape
-            CHECK (near (img.getPixelAt (4, 4), Colour (0xff2a7fd4)));
-            CHECK (near (img.getPixelAt (img.getWidth() / 2, img.getHeight() / 2), Colour (0xfff0e0a0)));
+            CHECK (near (img.pixel (4, 4), 0xff2a7fd4u));
+            CHECK (near (img.pixel (img.getWidth() / 2, img.getHeight() / 2), 0xfff0e0a0u));
         }
         CHECK (! pictures::fileFor (riffer).existsAsFile());
         // The plug-in is let go of well after its window, never in the same message: on the Mac
@@ -192,20 +198,20 @@ TEST ("pictures: Take Pictures opens each plug-in in a window, photographs it, c
             // (_Exit) once Kalibre lets go of the stand-in: neither is deleted at all, so
             // neither can go with the other.
             runFor (2000);
-            CHECK_EQ (painterGone, (juce::uint32) 0);
+            CHECK_EQ (painterGone, (std::uint32_t) 0);
         }
         else
         {
             runFor (3000, [&] { return painterGone != 0; });
             CHECK (painterWindowGone != 0 && painterGone != 0);
             CHECK (painterGoneIn > painterWindowGoneIn);
-            CHECK ((juce::int32) (painterGone - painterWindowGone) >= 1500);
+            CHECK ((std::int32_t) (painterGone - painterWindowGone) >= 1500);
         }
         // Nothing left noted as having closed Kalibre.
         CHECK (pictures::Taker::skipped().empty());
 
         // One being photographed when Kalibre closed is left out from then on.
-        pictures::folder().getChildFile ("Taking.txt").replaceWithText (toJuce (painter.createIdentifierString()));
+        pictures::folder().getChildFile ("Taking.txt").replaceWithText (kf::String (painter.createIdentifierString()));
         CHECK (kf::contains (pictures::Taker::skipped(), painter.createIdentifierString()));
         finished = false;
         taker.start ({ painter }, {}, [&] (const pictures::Taker::Summary& s) { result = s; finished = true; });
@@ -279,7 +285,7 @@ TEST ("browser: a heading folds its plug-ins away and back; while searching, eve
         auto* model = list.getListBoxModel();
         auto rows = [&]
         {
-            StringArray r;
+            testing::Words r;
             for (int i = 0; i < model->getNumRows(); ++i) r.add (String::fromUTF8 (model->getNameForRow (i).toRawUTF8()));
             return r;
         };
@@ -375,7 +381,7 @@ TEST ("crash reports: a run that ended without quitting and wrote no report brin
     // One older than the start isn't this crash.
     auto old = system.getChildFile ("Kalibre-2026-11-20-090000.ips");
     old.replaceWithText ("{}\n{}");
-    old.setLastModificationTime (Time::getCurrentTime() - RelativeTime::days (6));
+    old.setLastModificationTime (kf::Time::now().toMilliseconds() - 6LL * 24 * 3600 * 1000);
 
     const auto report = crash::bringInSystemReport (reports, system, kf::Time (started->toMilliseconds() - 1000), "1.3.1");   // Kalibre's times (an API move)
     CHECK (report.existsAsFile());
@@ -399,19 +405,19 @@ TEST ("crash reports: macOS's report of a plug-in's helper crashing isn't taken 
     base.deleteRecursively();
     const auto reports = base.getChildFile ("Crash Reports"), system = base.getChildFile ("DiagnosticReports");
     system.createDirectory();
-    const auto since = Time::getCurrentTime() - RelativeTime::seconds (2);
-    auto ips = [&] (const String& name, const String& parent, const String& symbol, RelativeTime ago)
+    const auto since = kf::Time (kf::Time::now().toMilliseconds() - 2000);
+    auto ips = [&] (const String& name, const String& parent, const String& symbol, std::int64_t agoMs)
     {
         auto f = system.getChildFile (name);
         f.replaceWithText ("{\"app_name\":\"Kalibre\",\"app_version\":\"Build 500\",\"name\":\"Kalibre\"}\n"
                            "{\"procName\":\"Kalibre\",\"parentProc\":\"" + parent + "\",\"exception\":{\"type\":\"EXC_BAD_ACCESS\",\"signal\":\"SIGSEGV\"},"
                            "\"faultingThread\":0,\"threads\":[{\"frames\":[{\"imageIndex\":0,\"symbol\":\"" + symbol + "\"}]}],"
                            "\"usedImages\":[{\"name\":\"Kalibre\"}]}\n");
-        f.setLastModificationTime (Time::getCurrentTime() - ago);
+        f.setLastModificationTime (kf::Time::now().toMilliseconds() - agoMs);
     };
     // Kalibre itself, started by the system; then, newer, a helper it started (a plug-in that crashed apart).
-    ips ("Kalibre-2026-12-11-100000.ips", "launchd", "kalibreItself", RelativeTime::seconds (1));
-    ips ("Kalibre-2026-12-11-100001.ips", "Kalibre", "thePluginsCrash", RelativeTime());
+    ips ("Kalibre-2026-12-11-100000.ips", "launchd", "kalibreItself", 1000);
+    ips ("Kalibre-2026-12-11-100001.ips", "Kalibre", "thePluginsCrash", 0);
     const auto report = crash::bringInSystemReport (reports, system, kf::Time (since.toMilliseconds()), "Build 500");
     CHECK (report.existsAsFile());
     CHECK (report.loadFileAsString().contains ("kalibreItself"));
@@ -532,7 +538,7 @@ TEST ("browser: plug-ins by developer, a star for favourites, only those, A to Z
     auto rowsOf = [] (Browser& b)
     {
         auto* model = b.pluginList().getListBoxModel();
-        StringArray r;
+        testing::Words r;
         for (int i = 0; i < model->getNumRows(); ++i) r.add (String::fromUTF8 (model->getNameForRow (i).toRawUTF8()));
         return r.joinIntoString ("|");
     };
@@ -592,8 +598,8 @@ TEST ("browser: plug-ins by developer, a star for favourites, only those, A to Z
         CHECK_EQ (rowsOf (*browser), String ("Acme|Mid Synth, favourite"));
         // The order menu: A to Z, Z to A, Shuffle; As Listed only for patches.
         auto menu = browser->orderMenu();
-        StringArray items;
-        for (auto& item : menu.items()) if (item.text.isNotEmpty()) items.add (toJuce (item.text));
+        testing::Words items;
+        for (auto& item : menu.items()) if (item.text.isNotEmpty()) items.add (kf::String (item.text));
         CHECK_EQ (items.joinIntoString ("|"), String ("A to Z|Z to A|Shuffle"));
         browser->showTab (Browser::Tab::Patches);
         CHECK_EQ (browser->byTypeButton().getButtonText(), String ("By Player"));
@@ -654,7 +660,7 @@ TEST ("browser: the patches found are kept, and shown at once next time with not
     if (! browser) return;
     // At once: no waiting for the players' lists or the drives (none here has the Engine patch).
     auto* model = browser->patchList().getListBoxModel();
-    StringArray rows;
+    testing::Words rows;
     for (int i = 0; i < model->getNumRows(); ++i) rows.add (String::fromUTF8 (model->getNameForRow (i).toRawUTF8()));
     CHECK (rows.contains ("Violins I, Berlin Symphonic Strings"));
     CHECK (rows.contains ("Anvil, Dark Era 2"));
@@ -735,7 +741,7 @@ TEST ("stage 6 (0199, layer 6): a right-click in the Plug-in Manager is headed \
             const auto m = view->fileAsMenu (ds);
             return m.items().empty() || ! m.items().front().isHeader() ? kf::String() : m.items().front().text;
         };
-        CHECK_EQ (toJuce (heading ({ riffer })), String ("File Riffer As"));
-        CHECK_EQ (toJuce (heading ({ riffer, echo })), String ("File 2 Plug-ins As"));
+        CHECK_EQ (kf::String (heading ({ riffer })), String ("File Riffer As"));
+        CHECK_EQ (kf::String (heading ({ riffer, echo })), String ("File 2 Plug-ins As"));
     }
 }

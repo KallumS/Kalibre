@@ -1848,7 +1848,24 @@ switch, as the window's and the audio files' do.
      1,000).)
   d. **The hosting tests' JUCE side** (`JucePlayed.h`, `OwnProcessor.h`,
      `MadeDevice.h`, the ARA host model, the JUCE-made ARA test plug-in):
-     recorded as in b.
+     recorded as in b. (Begun, 20 December: `testing::Made` hands the
+     tests Kalibre's own device, JUCE's face and hosting only through
+     `made.juce()` while JUCE is here. Off JUCE: TestOwnState, TestOwnLadspa,
+     TestAra, TestApartPlugins, TestFamilyDevices, TestOwnHosting,
+     TestOwnLv2, TestJuceGone's device checks, TestNeutral, TestContainer,
+     TestRandom, TestUatFound, TestOrchestra and TestPlugins. JUCE's hostings' sound is
+     kept as a fingerprint of its samples, a file per system
+     (`Tests/App/KeptSound.h`; `References/hosting/`, `lv2/`, `ara/`,
+     `family/`), with their MIDI out, latency, descriptions, states and
+     knobs in words; their windows' sizes and pictures kept apart for a
+     Retina screen and a plain one (`references::onThisScreen`), so CI's Mac
+     records its own; a JUCE window's picture once it has settled (the
+     Mac's opening animation), and a kept PNG's see-through corners allowed
+     2 shades. LV2's tests no longer sit inside JUCE's "hosts LV2" switch.
+     What's this computer's own (its LV2 and CLAP folders) is asked of
+     JUCE while it's here, not kept. The tests load the JUCE-made test
+     plug-ins still; the own-made ones, held to them line by line and
+     sample by sample, take their place in e.)
   e. **The test program and the tools on Kalibre's own loop**
      (`kf::app::useSystemLoop`); the JUCE half deleted (`UiJuce`,
      `JuceLook`, `DrawJuce`, `MainComponent`, `EditorsJuce.h`,

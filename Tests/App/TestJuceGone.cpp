@@ -955,12 +955,11 @@ TEST ("stage 6 (0199, layer 3): the built-in test devices (gain, latency, busy, 
         testing::Made p = makeBuiltIn (ref, pm);
         CHECK (p != nullptr);
         if (p == nullptr) continue;
-        auto* held = dynamic_cast<OwnProcessor*> (p.get());
+        auto* held = p.get();
         if (held == nullptr) std::printf ("    %s is still JUCE's\n", id);
         CHECK (held != nullptr);
-        juce::PluginDescription d;
-        p->fillInPluginDescription (d);
-        CHECK_EQ (d.pluginFormatName, juce::String ("Kalibre"));
+        const auto d = p->getPluginDescription();
+        CHECK_EQ (d.pluginFormatName, kf::String ("Kalibre"));
         CHECK_EQ (d.name, p->getName());
     }
 }
@@ -969,15 +968,15 @@ TEST ("stage 6 (0199, layer 3): the built-in test devices (gain, latency, busy, 
 
 namespace
 {
-struct StillHead : juce::AudioPlayHead
+struct StillHead : kf::audio::PlayHead
 {
     bool playing = true;
-    juce::Optional<PositionInfo> getPosition() const override
+    std::optional<kf::audio::Position> getPosition() const override
     {
-        PositionInfo p;
-        p.setIsPlaying (playing);
-        p.setBpm (120.0);
-        p.setPpqPosition (4.0);
+        kf::audio::Position p;
+        p.playing = playing;
+        p.bpm = 120.0;
+        p.ppq = 4.0;
         return p;
     }
 };
@@ -993,13 +992,12 @@ TEST ("stage 6 (0199, layer 3): the Note Splitter is a processor of Kalibre's ow
     auto* splitter = kfOf<NoteSplitterProcessor> (p.get());
     CHECK (splitter != nullptr);
     if (splitter == nullptr) return;
-    juce::PluginDescription d;
-    p->fillInPluginDescription (d);
-    CHECK_EQ (d.name, juce::String ("Note Splitter"));
-    CHECK_EQ (d.pluginFormatName, juce::String ("Kalibre"));
-    CHECK_EQ (d.manufacturerName, juce::String ("Kalibre"));
-    CHECK_EQ (d.fileOrIdentifier, juce::String ("note-splitter"));
-    CHECK_EQ (d.category, juce::String ("MIDI Effect"));
+    const auto d = p->getPluginDescription();
+    CHECK_EQ (d.name, kf::String ("Note Splitter"));
+    CHECK_EQ (d.pluginFormatName, kf::String ("Kalibre"));
+    CHECK_EQ (d.manufacturerName, kf::String ("Kalibre"));
+    CHECK_EQ (d.fileOrIdentifier, kf::String ("note-splitter"));
+    CHECK_EQ (d.category, kf::String ("MIDI Effect"));
     CHECK (! d.isInstrument);
     CHECK_EQ (d.numInputChannels, 0);
     CHECK_EQ (d.numOutputChannels, 0);
@@ -1011,10 +1009,10 @@ TEST ("stage 6 (0199, layer 3): the Note Splitter is a processor of Kalibre's ow
     StillHead head;
     p->setPlayHead (&head);
     p->prepareToPlay (48000, 256);
-    juce::AudioBuffer<float> audio (0, 256);
-    juce::MidiBuffer midi;
-    midi.addEvent (juce::MidiMessage::noteOn (1, 60, (juce::uint8) 100), 0);
-    midi.addEvent (juce::MidiMessage::noteOn (1, 64, (juce::uint8) 100), 0);
+    kf::audio::Buffer<float> audio (0, 256);
+    kf::midi::Buffer midi;
+    midi.addEvent (kf::midi::Message::noteOn (1, 60, (std::uint8_t) 100), 0);
+    midi.addEvent (kf::midi::Message::noteOn (1, 64, (std::uint8_t) 100), 0);
     for (int i = 0; i < 10; ++i) { p->processBlock (audio, midi); midi.clear(); }   // past the chord's moment
     int on = 0;
     head.playing = false;
@@ -1034,18 +1032,17 @@ TEST ("stage 6 (0199, layer 3): every JSFX device is a processor of Kalibre's ow
         testing::Made p = makeJsfx (jsfxRef (s));
         CHECK (p != nullptr);
         if (p == nullptr) continue;
-        const bool own = dynamic_cast<OwnProcessor*> (p.get()) != nullptr;
+        const bool own = p.get() != nullptr;
         if (! own) std::printf ("    %s is still JUCE's\n", s.name);
         CHECK (own);
-        CHECK_EQ (jsfxIdOf (*p), juce::String (s.id));
-        CHECK_EQ (jsfxLoadError (*p), juce::String());
-        juce::PluginDescription d;
-        p->fillInPluginDescription (d);
-        CHECK_EQ (d.name, juce::String (s.name));
-        CHECK_EQ (d.descriptiveName, juce::String (s.name));
-        CHECK_EQ (d.pluginFormatName, juce::String ("Kalibre"));
-        CHECK_EQ (d.manufacturerName, juce::String ("Kalibre"));
-        CHECK_EQ (d.fileOrIdentifier, juce::String ("jsfx:") + s.id);
+        CHECK_EQ (jsfxIdOf (*p), kf::String (s.id));
+        CHECK_EQ (jsfxLoadError (*p), kf::String());
+        const auto d = p->getPluginDescription();
+        CHECK_EQ (d.name, kf::String (s.name));
+        CHECK_EQ (d.descriptiveName, kf::String (s.name));
+        CHECK_EQ (d.pluginFormatName, kf::String ("Kalibre"));
+        CHECK_EQ (d.manufacturerName, kf::String ("Kalibre"));
+        CHECK_EQ (d.fileOrIdentifier, kf::String ("jsfx:") + s.id);
         CHECK_EQ (d.isInstrument, s.role == DeviceRole::Instrument);
         CHECK_EQ (d.numInputChannels, s.role == DeviceRole::AudioFx ? 2 : 0);
         CHECK_EQ (d.numOutputChannels, s.role == DeviceRole::MidiFx ? 0 : 2);
@@ -1056,25 +1053,23 @@ TEST ("stage 6 (0199, layer 3): every JSFX device is a processor of Kalibre's ow
         auto& params = p->getParameters();
         for (auto* q : params)
         {
-            auto* withId = dynamic_cast<juce::HostedAudioProcessorParameter*> (q);
-            CHECK (withId != nullptr && withId->getParameterID().startsWith ("slider"));
+            CHECK (q->getParameterID().startsWith ("slider"));
         }
-        if (params.isEmpty()) continue;
+        if (params.empty()) continue;
         // A slider moved in its own units, then the settings kept and given to another.
         double v = 0, lo = 0, hi = 0;
-        CHECK (jsfxSliderValue (*kfParameterOf (params[0]), v, lo, hi));
+        CHECK (jsfxSliderValue (*params[0], v, lo, hi));
         const double want = lo + (hi - lo) * 0.25;
-        CHECK (setJsfxSlider (*kfParameterOf (params[0]), want));
-        juce::MemoryBlock kept;
-        p->getStateInformation (kept);
+        CHECK (setJsfxSlider (*params[0], want));
+        const auto kept = p->getStateInformation();
         testing::Made back = makeJsfx (jsfxRef (s));
-        back->setStateInformation (kept.getData(), (int) kept.getSize());
+        back->setStateInformation (kept.data(), (int) kept.size());
         double got = 0;
-        CHECK (jsfxSliderValue (*kfParameterOf (back->getParameters()[0]), got, lo, hi));
+        CHECK (jsfxSliderValue (*back->getParameters()[0], got, lo, hi));
         CHECK_EQ (back->getParameters()[0]->getValue(), params[0]->getValue());
         CHECK_EQ (back->getParameters()[0]->getText (back->getParameters()[0]->getValue(), 100), params[0]->getText (params[0]->getValue(), 100));
         double was = 0;
-        jsfxSliderValue (*kfParameterOf (params[0]), was, lo, hi);
+        jsfxSliderValue (*params[0], was, lo, hi);
         CHECK_EQ (got, was);
     }
 }
@@ -1091,13 +1086,12 @@ TEST ("stage 6 (0199, layer 3): Kalibre Drums is a processor of Kalibre's own, k
     auto* drums = kfOf<DrumMachine> (p.get());
     CHECK (drums != nullptr);
     if (drums == nullptr) return;
-    juce::PluginDescription d;
-    p->fillInPluginDescription (d);
-    CHECK_EQ (d.name, juce::String ("Kalibre Drums"));
-    CHECK_EQ (d.descriptiveName, juce::String ("Kalibre Drums: a kit of samples and plug-ins, and a step pattern"));
-    CHECK_EQ (d.pluginFormatName, juce::String ("Kalibre"));
-    CHECK_EQ (d.manufacturerName, juce::String ("Kalibre"));
-    CHECK_EQ (d.fileOrIdentifier, juce::String ("drums"));
+    const auto d = p->getPluginDescription();
+    CHECK_EQ (d.name, kf::String ("Kalibre Drums"));
+    CHECK_EQ (d.descriptiveName, kf::String ("Kalibre Drums: a kit of samples and plug-ins, and a step pattern"));
+    CHECK_EQ (d.pluginFormatName, kf::String ("Kalibre"));
+    CHECK_EQ (d.manufacturerName, kf::String ("Kalibre"));
+    CHECK_EQ (d.fileOrIdentifier, kf::String ("drums"));
     CHECK (d.isInstrument);
     CHECK_EQ (d.numInputChannels, 0);
     CHECK_EQ (d.numOutputChannels, 2);
@@ -1107,11 +1101,11 @@ TEST ("stage 6 (0199, layer 3): Kalibre Drums is a processor of Kalibre's own, k
     CHECK (testing::hasWindow (*p));
 
     // A kit changed: told as a device's own settings changing, as the engine listens for.
-    struct Hears : juce::AudioProcessorListener
+    struct Hears : DeviceInstance::Listener
     {
         int settings = 0;
-        void audioProcessorParameterChanged (juce::AudioProcessor*, int, float) override {}
-        void audioProcessorChanged (juce::AudioProcessor*, const ChangeDetails& d) override { if (d.nonParameterStateChanged) ++settings; }
+        void audioProcessorParameterChanged (DeviceInstance*, int, float) override {}
+        void audioProcessorChanged (DeviceInstance*, const DeviceInstance::ChangeDetails& d) override { if (d.nonParameterStateChanged) ++settings; }
     } hears;
     p->addListener (&hears);
     auto k = drums->kit();
@@ -1133,13 +1127,12 @@ TEST ("stage 6 (0199, layer 3): Drum Pads is a processor of Kalibre's own, known
     auto* pads = kfOf<DrumPadsProcessor> (p.get());
     CHECK (pads != nullptr);
     if (pads == nullptr) return;
-    juce::PluginDescription d;
-    p->fillInPluginDescription (d);
-    CHECK_EQ (d.name, juce::String ("Drum Pads"));
-    CHECK_EQ (d.descriptiveName, juce::String ("Drum Pads: 128 pads of samples and plug-ins"));
-    CHECK_EQ (d.pluginFormatName, juce::String ("Kalibre"));
-    CHECK_EQ (d.manufacturerName, juce::String ("Kalibre"));
-    CHECK_EQ (d.fileOrIdentifier, juce::String ("drum-pads"));
+    const auto d = p->getPluginDescription();
+    CHECK_EQ (d.name, kf::String ("Drum Pads"));
+    CHECK_EQ (d.descriptiveName, kf::String ("Drum Pads: 128 pads of samples and plug-ins"));
+    CHECK_EQ (d.pluginFormatName, kf::String ("Kalibre"));
+    CHECK_EQ (d.manufacturerName, kf::String ("Kalibre"));
+    CHECK_EQ (d.fileOrIdentifier, kf::String ("drum-pads"));
     CHECK (d.isInstrument);
     CHECK_EQ (d.numInputChannels, 0);
     CHECK_EQ (d.numOutputChannels, 2);
@@ -1147,11 +1140,11 @@ TEST ("stage 6 (0199, layer 3): Drum Pads is a processor of Kalibre's own, known
     CHECK (! p->producesMidi());
     CHECK_EQ (p->getTailLengthSeconds(), 2.0);
     CHECK (testing::hasWindow (*p));
-    struct Hears : juce::AudioProcessorListener
+    struct Hears : DeviceInstance::Listener
     {
         int settings = 0;
-        void audioProcessorParameterChanged (juce::AudioProcessor*, int, float) override {}
-        void audioProcessorChanged (juce::AudioProcessor*, const ChangeDetails& c) override { if (c.nonParameterStateChanged) ++settings; }
+        void audioProcessorParameterChanged (DeviceInstance*, int, float) override {}
+        void audioProcessorChanged (DeviceInstance*, const DeviceInstance::ChangeDetails& c) override { if (c.nonParameterStateChanged) ++settings; }
     } hears;
     p->addListener (&hears);
     auto k = pads->kit();
@@ -1171,13 +1164,12 @@ TEST ("stage 6 (0199, layer 3): the Clip Launcher is a processor of Kalibre's ow
     CHECK (p != nullptr);
     if (p == nullptr) return;
     CHECK (kfOf<ClipLauncherProcessor> (p.get()) != nullptr);
-    juce::PluginDescription d;
-    p->fillInPluginDescription (d);
-    CHECK_EQ (d.name, juce::String ("Clip Launcher"));
-    CHECK_EQ (d.descriptiveName, juce::String ("Clip Launcher: clips that play in time with the song"));
-    CHECK_EQ (d.pluginFormatName, juce::String ("Kalibre"));
-    CHECK_EQ (d.manufacturerName, juce::String ("Kalibre"));
-    CHECK_EQ (d.fileOrIdentifier, juce::String ("clip-launcher"));
+    const auto d = p->getPluginDescription();
+    CHECK_EQ (d.name, kf::String ("Clip Launcher"));
+    CHECK_EQ (d.descriptiveName, kf::String ("Clip Launcher: clips that play in time with the song"));
+    CHECK_EQ (d.pluginFormatName, kf::String ("Kalibre"));
+    CHECK_EQ (d.manufacturerName, kf::String ("Kalibre"));
+    CHECK_EQ (d.fileOrIdentifier, kf::String ("clip-launcher"));
     CHECK (d.isInstrument);
     CHECK_EQ (d.numInputChannels, 0);
     CHECK_EQ (d.numOutputChannels, 2);
@@ -1187,6 +1179,8 @@ TEST ("stage 6 (0199, layer 3): the Clip Launcher is a processor of Kalibre's ow
 }
 
 #include "BuiltinInstruments.h"
+#include "Base64.h"
+#include "Files.h"
 
 namespace
 {
@@ -1195,14 +1189,13 @@ namespace
 // presets, and the settings it saves when new (FNV-1a, the same on every system).
 // `ranges`: a ranged parameter's range too (off for a device whose parameters
 // weren't JUCE's ranged kind: their stand-ins are, with the same 0 to 1).
-juce::String seenFromOutside (juce::AudioPluginInstance& p, bool ranges = true)
+kf::String seenFromOutside (kal::DeviceInstance& p, bool ranges = true)
 {
-    juce::String s;
+    kf::String s;
     for (auto* q : p.getParameters())
     {
-        auto* r = ranges ? dynamic_cast<juce::RangedAudioParameter*> (q) : nullptr;
-        auto* hosted = dynamic_cast<juce::HostedAudioProcessorParameter*> (q);
-        s << (r ? r->getParameterID() : ranges || hosted == nullptr ? juce::String ("?") : hosted->getParameterID()) << "|" << q->getName (64) << "|" << q->getLabel() << "|" << q->getNumSteps() << "|"
+        auto* r = ranges ? dynamic_cast<kf::audio::RangedParameter*> (q) : nullptr;
+        s << (r ? r->getParameterID() : ranges ? kf::String ("?") : q->getParameterID()) << "|" << q->getName (64) << "|" << q->getLabel() << "|" << q->getNumSteps() << "|"
           << (int) q->isDiscrete() << (int) q->isBoolean() << (int) q->isAutomatable() << "|" << q->getDefaultValue() << "|";
         for (float v : { 0.0f, 0.13f, 0.5f, 0.77f, 1.0f }) s << q->getText (v, 64) << ";" << q->getValueForText (q->getText (v, 64)) << ";";
         if (r) s << r->convertFrom0to1 (0.3f) << ";" << r->convertTo0to1 (r->convertFrom0to1 (0.6f));
@@ -1210,15 +1203,14 @@ juce::String seenFromOutside (juce::AudioPluginInstance& p, bool ranges = true)
     }
     s << p.getNumPrograms() << ":";
     for (int i = 0; i < p.getNumPrograms(); ++i) s << p.getProgramName (i) << ",";
-    juce::MemoryBlock state;
-    p.getStateInformation (state);
-    s << "\n" << state.toBase64Encoding();
+    const auto state = p.getStateInformation();
+    s << "\n" << kf::base64::blockToText (state.data(), state.size());
     return s;
 }
 
 // A zero written with a minus ("-0.00") as a plain one: the same arithmetic lands a hair
 // below zero on the Mac and on it elsewhere (CI run 49302022536), which isn't Kalibre's.
-juce::String unsignedZeros (const juce::String& s)
+kf::String unsignedZeros (const kf::String& s)
 {
     const auto t = s.toStdString();
     std::string out;
@@ -1232,12 +1224,12 @@ juce::String unsignedZeros (const juce::String& s)
         }
         out += t[i];
     }
-    return juce::String (out);
+    return kf::String (out);
 }
 
-juce::uint64 fnv (const juce::String& s)
+std::uint64_t fnv (const kf::String& s)
 {
-    juce::uint64 h = 1469598103934665603ull;
+    std::uint64_t h = 1469598103934665603ull;
     for (auto c : s.toStdString()) { h ^= (unsigned char) c; h *= 1099511628211ull; }
     return h;
 }
@@ -1247,7 +1239,7 @@ TEST ("stage 6 (0199, layer 3): Kalibre Synth, Kalibre Sampler and Trombolese ar
 {
     using namespace kal;
     PluginManager plugins;
-    struct Want { PluginRef ref; const char* name; const char* id; double tail; juce::uint64 seen; };
+    struct Want { PluginRef ref; const char* name; const char* id; double tail; std::uint64_t seen; };
     for (const auto& w : { Want { synthRef(), "Kalibre Synth", "synth", 4.0, 11765857356300605185ull },
                            Want { samplerRef(), "Kalibre Sampler", "sampler", 4.0, 15021244687168419863ull },
                            Want { tromboleseRef(), "Trombolese", "trombolese", 1.0, 2106405044829824853ull } })
@@ -1256,12 +1248,11 @@ TEST ("stage 6 (0199, layer 3): Kalibre Synth, Kalibre Sampler and Trombolese ar
         CHECK (p != nullptr);
         if (p == nullptr) continue;
         CHECK (kfOf<BuiltinInstrument> (p.get()) != nullptr);
-        juce::PluginDescription d;
-        p->fillInPluginDescription (d);
-        CHECK_EQ (d.name, juce::String (w.name));
-        CHECK_EQ (d.pluginFormatName, juce::String ("Kalibre"));
-        CHECK_EQ (d.manufacturerName, juce::String ("Kalibre"));
-        CHECK_EQ (d.fileOrIdentifier, juce::String (w.id));
+        const auto d = p->getPluginDescription();
+        CHECK_EQ (d.name, kf::String (w.name));
+        CHECK_EQ (d.pluginFormatName, kf::String ("Kalibre"));
+        CHECK_EQ (d.manufacturerName, kf::String ("Kalibre"));
+        CHECK_EQ (d.fileOrIdentifier, kf::String (w.id));
         CHECK (d.isInstrument);
         CHECK_EQ (d.numInputChannels, 0);
         CHECK_EQ (d.numOutputChannels, 2);
@@ -1272,7 +1263,7 @@ TEST ("stage 6 (0199, layer 3): Kalibre Synth, Kalibre Sampler and Trombolese ar
         const auto text = unsignedZeros (seenFromOutside (*p));
         const auto seen = fnv (text);
         // Where they differ: KALIBRE_SEEN_TO names a folder for the whole of it.
-        if (auto* to = std::getenv ("KALIBRE_SEEN_TO")) juce::File (to).getChildFile (juce::String (w.id) + ".txt").replaceWithText (text);
+        if (auto* to = std::getenv ("KALIBRE_SEEN_TO")) kf::File (to).getChildFile (kf::String (w.id) + ".txt").replaceWithText (text);
         // Recorded from JUCE's on the Mac; where it differs, the whole of it in the log, to see why.
         if (seen != w.seen) std::printf ("  %s, as seen here:\n%s\n", w.id, text.toRawUTF8());
         CHECK_EQ (seen, w.seen);
@@ -1286,7 +1277,7 @@ TEST ("stage 6 (0199, layer 3): the Multiband and Stereo Split are processors of
 {
     using namespace kal;
     PluginManager plugins;
-    struct Want { PluginRef ref; const char* name; const char* id; juce::uint64 seen; };
+    struct Want { PluginRef ref; const char* name; const char* id; std::uint64_t seen; };
     for (const auto& w : { Want { multibandRef(), "Multiband", "multiband", 9857894980051025878ull },
                            Want { stereoSplitRef(), "Stereo Split", "stereo-split", 14992647595046168680ull } })
     {
@@ -1294,13 +1285,12 @@ TEST ("stage 6 (0199, layer 3): the Multiband and Stereo Split are processors of
         CHECK (p != nullptr);
         if (p == nullptr) continue;
         CHECK (kfOf<SplitProcessor> (p.get()) != nullptr);
-        juce::PluginDescription d;
-        p->fillInPluginDescription (d);
-        CHECK_EQ (d.name, juce::String (w.name));
-        CHECK_EQ (d.pluginFormatName, juce::String ("Kalibre"));
-        CHECK_EQ (d.manufacturerName, juce::String ("Kalibre"));
-        CHECK_EQ (d.fileOrIdentifier, juce::String (w.id));
-        CHECK_EQ (d.category, juce::String ("Effect"));
+        const auto d = p->getPluginDescription();
+        CHECK_EQ (d.name, kf::String (w.name));
+        CHECK_EQ (d.pluginFormatName, kf::String ("Kalibre"));
+        CHECK_EQ (d.manufacturerName, kf::String ("Kalibre"));
+        CHECK_EQ (d.fileOrIdentifier, kf::String (w.id));
+        CHECK_EQ (d.category, kf::String ("Effect"));
         CHECK (! d.isInstrument);
         CHECK_EQ (d.numInputChannels, 2);
         CHECK_EQ (d.numOutputChannels, 2);
@@ -1308,7 +1298,7 @@ TEST ("stage 6 (0199, layer 3): the Multiband and Stereo Split are processors of
         CHECK (! p->producesMidi());
         CHECK (testing::hasWindow (*p));
         const auto text = seenFromOutside (*p);
-        if (auto* to = std::getenv ("KALIBRE_SEEN_TO")) juce::File (to).getChildFile (juce::String (w.id) + ".txt").replaceWithText (text);
+        if (auto* to = std::getenv ("KALIBRE_SEEN_TO")) kf::File (to).getChildFile (kf::String (w.id) + ".txt").replaceWithText (text);
         CHECK_EQ (fnv (text), w.seen);
     }
 }
@@ -1323,22 +1313,21 @@ TEST ("stage 6 (0199, layer 3): the Container is a processor of Kalibre's own, s
     CHECK (p != nullptr);
     if (p == nullptr) return;
     CHECK (kfOf<ContainerProcessor> (p.get()) != nullptr);
-    juce::PluginDescription d;
-    p->fillInPluginDescription (d);
-    CHECK_EQ (d.name, juce::String ("Container"));
-    CHECK_EQ (d.pluginFormatName, juce::String ("Kalibre"));
-    CHECK_EQ (d.manufacturerName, juce::String ("Kalibre"));
-    CHECK_EQ (d.fileOrIdentifier, juce::String ("container"));
-    CHECK_EQ (d.category, juce::String ("Effect"));
+    const auto d = p->getPluginDescription();
+    CHECK_EQ (d.name, kf::String ("Container"));
+    CHECK_EQ (d.pluginFormatName, kf::String ("Kalibre"));
+    CHECK_EQ (d.manufacturerName, kf::String ("Kalibre"));
+    CHECK_EQ (d.fileOrIdentifier, kf::String ("container"));
+    CHECK_EQ (d.category, kf::String ("Effect"));
     CHECK (! d.isInstrument);
     CHECK_EQ (d.numInputChannels, 2);
     CHECK_EQ (d.numOutputChannels, 2);
     CHECK (! p->acceptsMidi());
     CHECK (testing::hasWindow (*p));
     const auto text = unsignedZeros (seenFromOutside (*p));
-    if (auto* to = std::getenv ("KALIBRE_SEEN_TO")) juce::File (to).getChildFile ("container.txt").replaceWithText (text);
+    if (auto* to = std::getenv ("KALIBRE_SEEN_TO")) kf::File (to).getChildFile ("container.txt").replaceWithText (text);
     if (fnv (text) != 10229945007157401019ull) std::printf ("  the Container, as seen here:\n%s\n", text.toRawUTF8());
-    CHECK_EQ (fnv (text), (juce::uint64) 10229945007157401019ull);   // recorded from JUCE's (zeros unsigned)
+    CHECK_EQ (fnv (text), (std::uint64_t) 10229945007157401019ull);   // recorded from JUCE's (zeros unsigned)
 }
 
 #include "MorphProcessor.h"
@@ -1351,13 +1340,12 @@ TEST ("stage 6 (0199, layer 3): XY Morph is a processor of Kalibre's own, seen f
     CHECK (p != nullptr);
     if (p == nullptr) return;
     CHECK (kfOf<MorphProcessor> (p.get()) != nullptr);
-    juce::PluginDescription d;
-    p->fillInPluginDescription (d);
-    CHECK_EQ (d.name, juce::String ("X/Y Morph"));
-    CHECK_EQ (d.pluginFormatName, juce::String ("Kalibre"));
-    CHECK_EQ (d.manufacturerName, juce::String ("Kalibre"));
-    CHECK_EQ (d.fileOrIdentifier, juce::String ("xy-morph"));
-    CHECK_EQ (d.category, juce::String ("Effect"));
+    const auto d = p->getPluginDescription();
+    CHECK_EQ (d.name, kf::String ("X/Y Morph"));
+    CHECK_EQ (d.pluginFormatName, kf::String ("Kalibre"));
+    CHECK_EQ (d.manufacturerName, kf::String ("Kalibre"));
+    CHECK_EQ (d.fileOrIdentifier, kf::String ("xy-morph"));
+    CHECK_EQ (d.category, kf::String ("Effect"));
     CHECK_EQ (d.numInputChannels, 2);
     CHECK_EQ (d.numOutputChannels, 2);
     CHECK (p->acceptsMidi());
@@ -1365,8 +1353,8 @@ TEST ("stage 6 (0199, layer 3): XY Morph is a processor of Kalibre's own, seen f
     CHECK_EQ (p->getTailLengthSeconds(), 2.0);
     CHECK (testing::hasWindow (*p));
     const auto text = seenFromOutside (*p, false);
-    if (auto* to = std::getenv ("KALIBRE_SEEN_TO")) juce::File (to).getChildFile ("xy-morph.txt").replaceWithText (text);
-    CHECK_EQ (fnv (text), (juce::uint64) 16833319288560209009ull);   // recorded from JUCE's
+    if (auto* to = std::getenv ("KALIBRE_SEEN_TO")) kf::File (to).getChildFile ("xy-morph.txt").replaceWithText (text);
+    CHECK_EQ (fnv (text), (std::uint64_t) 16833319288560209009ull);   // recorded from JUCE's
 }
 
 TEST ("stage 6 (0199, layer 3): the tests' arpeggiator and sloppy library are processors of Kalibre's own, as they were: a MIDI effect, and an instrument")
@@ -1377,24 +1365,23 @@ TEST ("stage 6 (0199, layer 3): the tests' arpeggiator and sloppy library are pr
     auto arp = make ("test-arp"), sloppy = make ("test-sloppy");
     CHECK (arp != nullptr && sloppy != nullptr);
     if (arp == nullptr || sloppy == nullptr) return;
-    CHECK (dynamic_cast<OwnProcessor*> (arp.get()) != nullptr);
-    CHECK (dynamic_cast<OwnProcessor*> (sloppy.get()) != nullptr);
-    CHECK_EQ (arp->getName(), juce::String ("Arp Test"));
+    CHECK (arp.get() != nullptr);
+    CHECK (sloppy.get() != nullptr);
+    CHECK_EQ (arp->getName(), kf::String ("Arp Test"));
     CHECK (arp->isMidiEffect() && arp->acceptsMidi() && arp->producesMidi());
-    CHECK_EQ (sloppy->getName(), juce::String ("Sloppy Library Test"));
-    juce::PluginDescription d;
-    sloppy->fillInPluginDescription (d);
+    CHECK_EQ (sloppy->getName(), kf::String ("Sloppy Library Test"));
+    const auto d = sloppy->getPluginDescription();
     CHECK (d.isInstrument);
     CHECK_EQ (sloppy->getTailLengthSeconds(), 1.0);
     // The arpeggiator: a C5 every quarter second, a tenth long, whatever comes in.
     arp->setPlayConfigDetails (0, 0, 48000, 12000);
     arp->prepareToPlay (48000, 12000);
-    juce::AudioBuffer<float> none (0, 12000);
-    juce::MidiBuffer m;
-    m.addEvent (juce::MidiMessage::noteOn (1, 40, (juce::uint8) 90), 5);
+    kf::audio::Buffer<float> none (0, 12000);
+    kf::midi::Buffer m;
+    m.addEvent (kf::midi::Message::noteOn (1, 40, (std::uint8_t) 90), 5);
     arp->processBlock (none, m);
     std::vector<std::pair<int, bool>> got;
-    for (const auto e : m) got.push_back ({ e.samplePosition, e.getMessage().isNoteOn() && e.getMessage().getNoteNumber() == 72 });
+    for (const auto e : m) { const kf::midi::Message msg (e.data, e.numBytes); got.push_back ({ e.samplePosition, msg.isNoteOn() && msg.getNoteNumber() == 72 }); }
     CHECK ((got == std::vector<std::pair<int, bool>> { { 0, true }, { 4800, false } }));
 }
 
@@ -1416,12 +1403,11 @@ TEST ("stage 6 (0199, layer 3): the Hardware Insert is a processor of Kalibre's 
     gain.identifier = "test-gain:-6";
     testing::Made other = makeBuiltIn (gain, plugins);
     CHECK (other != nullptr && ! mustRunAlone (*other.device));
-    juce::PluginDescription d;
-    p->fillInPluginDescription (d);
-    CHECK_EQ (d.name, juce::String ("Hardware Insert"));
-    CHECK_EQ (d.pluginFormatName, juce::String ("Kalibre"));
-    CHECK_EQ (d.manufacturerName, juce::String ("Kalibre"));
-    CHECK_EQ (d.fileOrIdentifier, juce::String ("hardware-insert"));
+    const auto d = p->getPluginDescription();
+    CHECK_EQ (d.name, kf::String ("Hardware Insert"));
+    CHECK_EQ (d.pluginFormatName, kf::String ("Kalibre"));
+    CHECK_EQ (d.manufacturerName, kf::String ("Kalibre"));
+    CHECK_EQ (d.fileOrIdentifier, kf::String ("hardware-insert"));
     CHECK (! d.isInstrument);
     CHECK_EQ (d.numInputChannels, 2);
     CHECK_EQ (d.numOutputChannels, 2);
@@ -1432,8 +1418,8 @@ TEST ("stage 6 (0199, layer 3): the Hardware Insert is a processor of Kalibre's 
         CHECK (*panel);
     }
     const auto text = seenFromOutside (*p);
-    if (auto* to = std::getenv ("KALIBRE_SEEN_TO")) juce::File (to).getChildFile ("hardware-insert.txt").replaceWithText (text);
-    CHECK_EQ (fnv (text), (juce::uint64) 7350787396192633856ull);   // recorded from JUCE's
+    if (auto* to = std::getenv ("KALIBRE_SEEN_TO")) kf::File (to).getChildFile ("hardware-insert.txt").replaceWithText (text);
+    CHECK_EQ (fnv (text), (std::uint64_t) 7350787396192633856ull);   // recorded from JUCE's
 }
 
 #include "LuaTool/LuaTool.h"
@@ -1441,7 +1427,7 @@ TEST ("stage 6 (0199, layer 3): the Hardware Insert is a processor of Kalibre's 
 TEST ("stage 6 (0199, layer 3): the family's ReaImGui and gfx tools are processors of Kalibre's own, seen from outside as before: description, MIDI, settings saved")
 {
     using namespace kal;
-    juce::String text;
+    kf::String text;
     int made = 0;
     for (const auto& spec : luaTools())
     {
@@ -1449,10 +1435,9 @@ TEST ("stage 6 (0199, layer 3): the family's ReaImGui and gfx tools are processo
         CHECK (p != nullptr);
         if (p == nullptr) continue;
         ++made;
-        CHECK (dynamic_cast<OwnProcessor*> (p.get()) != nullptr);
-        CHECK_EQ (luaToolError (*p), juce::String());
-        juce::PluginDescription d;
-        p->fillInPluginDescription (d);
+        CHECK (p.get() != nullptr);
+        CHECK_EQ (luaToolError (*p), kf::String());
+        const auto d = p->getPluginDescription();
         text << d.name << "|" << d.descriptiveName << "|" << d.pluginFormatName << "|" << d.manufacturerName << "|" << d.fileOrIdentifier << "|"
              << d.category << "|" << (int) d.isInstrument << "|" << d.numInputChannels << d.numOutputChannels << "|"
              << (int) p->acceptsMidi() << (int) p->producesMidi() << (int) p->isMidiEffect() << (int) testing::hasWindow (*p) << "|"
@@ -1460,8 +1445,8 @@ TEST ("stage 6 (0199, layer 3): the family's ReaImGui and gfx tools are processo
              << seenFromOutside (*p);
     }
     CHECK_EQ (made, (int) luaTools().size());
-    if (auto* to = std::getenv ("KALIBRE_SEEN_TO")) juce::File (to).getChildFile ("lua-tools.txt").replaceWithText (text);
-    CHECK_EQ (fnv (text), (juce::uint64) 11100990506717367936ull);   // recorded from JUCE's
+    if (auto* to = std::getenv ("KALIBRE_SEEN_TO")) kf::File (to).getChildFile ("lua-tools.txt").replaceWithText (text);
+    CHECK_EQ (fnv (text), (std::uint64_t) 11100990506717367936ull);   // recorded from JUCE's
 }
 
 #include "Dsp.h"
@@ -1705,7 +1690,7 @@ TEST ("stage 6 (0199, layer 3): the Multiband, Stereo Split and Container sound 
 {
     using namespace kal;
     PluginManager plugins;
-    juce::String text;
+    kf::String text;
     for (const auto& ref : { multibandRef(), stereoSplitRef(), containerRef() })
     {
         testing::Made p = makeBuiltIn (ref, plugins);
@@ -1715,9 +1700,9 @@ TEST ("stage 6 (0199, layer 3): the Multiband, Stereo Split and Container sound 
         for (auto* q : p->getParameters()) q->setValue ((float) (rng() % 1001) / 1000.0f);
         p->setPlayConfigDetails (2, 2, 48000, 512);
         p->prepareToPlay (48000, 512);
-        juce::uint64 h = 1469598103934665603ull;
-        juce::AudioBuffer<float> b (2, 512);
-        juce::MidiBuffer m;
+        std::uint64_t h = 1469598103934665603ull;
+        kf::audio::Buffer<float> b (2, 512);
+        kf::midi::Buffer m;
         for (int block = 0; block < 200; ++block)
         {
             for (int ch = 0; ch < 2; ++ch)
@@ -1734,16 +1719,16 @@ TEST ("stage 6 (0199, layer 3): the Multiband, Stereo Split and Container sound 
                 }
         }
         p->releaseResources();
-        text << ref.identifier << " " << juce::String (h) << "\n";
+        text << ref.identifier << " " << kf::String (h) << "\n";
     }
-    if (auto* to = std::getenv ("KALIBRE_SEEN_TO")) juce::File (to).getChildFile ("dsp-sound.txt").replaceWithText (text);
+    if (auto* to = std::getenv ("KALIBRE_SEEN_TO")) kf::File (to).getChildFile ("dsp-sound.txt").replaceWithText (text);
     // Recorded with JUCE's crossover and FFT in the Mac's debug build, and only that build's
     // to hold it to: an optimised build, or another system's compiler, rounds the same sums
     // a little differently (CI's Mac, Windows and Linux, layer 3's run), with JUCE's as with
     // Kalibre's. There, the two tests above compare Kalibre's crossover and FFT with JUCE's
     // in the same program, which is what this one rests on.
    #if KF_MAC && KF_DEBUG
-    CHECK_EQ (fnv (text), (juce::uint64) 4395420263040138270ull);   // recorded with JUCE's
+    CHECK_EQ (fnv (text), (std::uint64_t) 4395420263040138270ull);   // recorded with JUCE's
    #else
     std::printf ("  not this build's to check (recorded in the Mac's debug build): %s", text.toRawUTF8());
    #endif
@@ -1757,11 +1742,9 @@ TEST ("stage 6 (0199, layer 3): the tests' multi-output, sidechain and arpeggiat
     auto multi = make ("test-multiout"), side = make ("test-sidechain"), arp = make ("test-arp");
     CHECK (multi != nullptr && side != nullptr && arp != nullptr);
     if (multi == nullptr || side == nullptr || arp == nullptr) return;
-    for (auto* p : { multi.get(), side.get(), arp.get() }) CHECK (dynamic_cast<OwnProcessor*> (p) != nullptr);
-    using juce::AudioChannelSet;
-    auto seen = [] (juce::AudioProcessor& p)
+        auto seen = [] (DeviceInstance& p)
     {
-        juce::String s;
+        kf::String s;
         for (bool in : { true, false })
         {
             s << (in ? "in:" : " out:");
@@ -1771,27 +1754,27 @@ TEST ("stage 6 (0199, layer 3): the tests' multi-output, sidechain and arpeggiat
         }
         return s;
     };
-    CHECK_EQ (seen (*multi), juce::String ("in: out: Main=2 Aux=0(off at first)"));
-    CHECK_EQ (seen (*side), juce::String ("in: In=2 Sidechain=0(off at first) out: Out=2"));
-    CHECK_EQ (seen (*arp), juce::String ("in: out:"));
+    CHECK_EQ (seen (*multi), kf::String ("in: out: Main=2 Aux=0(off at first)"));
+    CHECK_EQ (seen (*side), kf::String ("in: In=2 Sidechain=0(off at first) out: Out=2"));
+    CHECK_EQ (seen (*arp), kf::String ("in: out:"));
 
     // The layouts they take.
     auto l = multi->getBusesLayout();
-    l.outputBuses.getReference (1) = AudioChannelSet::stereo();
+    l.outputs[1] = 2;
     CHECK (multi->checkBusesLayoutSupported (l));
-    l.outputBuses.getReference (1) = AudioChannelSet::mono();
+    l.outputs[1] = 1;
     CHECK (! multi->checkBusesLayoutSupported (l));
-    l.outputBuses.getReference (1) = AudioChannelSet::stereo();
+    l.outputs[1] = 2;
     CHECK (multi->setBusesLayout (l));
     auto s = side->getBusesLayout();
-    s.inputBuses.getReference (1) = AudioChannelSet::stereo();
+    s.inputs[1] = 2;
     CHECK (side->setBusesLayout (s));
 
     // What they play: the multi-output silence on its first pair, 0.25 on its second;
     // the sidechain its sidechain.
     multi->prepareToPlay (48000, 64);
-    juce::AudioBuffer<float> b (4, 64);
-    juce::MidiBuffer m;
+    kf::audio::Buffer<float> b (4, 64);
+    kf::midi::Buffer m;
     for (int ch = 0; ch < 4; ++ch) for (int i = 0; i < 64; ++i) b.setSample (ch, i, 0.9f);
     multi->processBlock (b, m);
     CHECK (b.getSample (0, 10) == 0.0f && b.getSample (1, 63) == 0.0f && b.getSample (2, 0) == 0.25f && b.getSample (3, 63) == 0.25f);
@@ -2283,9 +2266,7 @@ TEST ("stage 6 (0199, layer 4): Kalibre's own VST3 and AU hosting makes Kalibre'
         CHECK ((isVst3 ? kal::vst3::isOwn (*p) : kal::au::isOwn (*p)));
         if (own == nullptr) continue;
         // Described as the plug-in list knows it, and its knobs the same ones JUCE's type shows.
-        juce::PluginDescription said;
-        p->fillInPluginDescription (said);
-        CHECK_EQ (said.createIdentifierString(), d.createIdentifierString());
+        CHECK_EQ (p->getPluginDescription().createIdentifierString(), d.createIdentifierString());
         CHECK_EQ ((int) own->getParameters().size(), p->getParameters().size());
     }
 }

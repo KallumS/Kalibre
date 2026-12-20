@@ -1,14 +1,16 @@
 // Drum Pads (decision 0128): 128 pads, a note each; samples and plug-ins;
 // volume, pan, mute, solo and choke groups; its window of sixteen; undo.
 #include "Check.h"
-#include "JuceForTests.h"   // JUCE, which Kalibre's headers no longer bring (an API move)
+#include "AudioFormats.h"
+#include "DeviceInstance.h"
+#include "Files.h"
+#include "Gain.h"
+#include "Maths.h"
 #include "Messages.h"
-#include "EditorsJuce.h"
 #include "MadeDevice.h"
 #include "BuiltinInstruments.h"
 #include "Controller.h"
 #include "DrumPadsDevice.h"
-#include "OwnProcessor.h"
 #include "Edit.h"
 #include "Engine.h"
 #include "PatternEditors.h"
@@ -16,7 +18,8 @@
 #include "Held.h"   // a view in a window of Kalibre's own (0199 layer 7, piece 8, step c)
 
 using namespace kal;
-using namespace juce;
+using kf::File;
+using kf::String;
 
 namespace
 {
@@ -32,32 +35,34 @@ File flat (const String& name, double seconds, float level)
 {
     const auto f = padsFolder().getChildFile (name + ".wav");
     f.deleteFile();
-    AudioBuffer<float> b (2, (int) (seconds * 48000));
+    kf::audio::Buffer<float> b (2, (int) (seconds * 48000));
     for (int c = 0; c < 2; ++c) for (int i = 0; i < b.getNumSamples(); ++i) b.setSample (c, i, level);
-    WavAudioFormat wav;
-    std::unique_ptr<OutputStream> os (f.createOutputStream().release());
-    auto w = wav.createWriterFor (os, AudioFormatWriterOptions().withSampleRate (48000).withNumChannels (2).withBitsPerSample (32));
-    w->writeFromAudioSampleBuffer (b, 0, b.getNumSamples());
+    kf::audio::WriterOptions options;
+    options.sampleRate = 48000;
+    options.numChannels = 2;
+    options.bitsPerSample = 32;
+    auto w = kf::audio::Writer::wav (f, options);
+    w->write (b.getArrayOfReadPointers(), 2, b.getNumSamples());
     return f;
 }
 
 std::string path (const File& f) { return f.getFullPathName().toStdString(); }
 
-// Drum Pads as the engine holds them (OwnProcessor, stage 6): JUCE's calls go to
-// `held`, the pads' own to `d`.
+// Drum Pads as the engine holds them (a DeviceInstance, stage 6): the engine's calls go
+// to `held`, the pads' own to `d`.
 struct Pads
 {
     explicit Pads (PluginManager& pm) : held (std::make_unique<DrumPadsProcessor> (pm)), d (*kfOf<DrumPadsProcessor> (&held)) {}
-    OwnProcessor held;
+    DeviceInstance held;
     DrumPadsProcessor& d;
 };
 
 // One block of 512 with these notes on, at these samples.
-AudioBuffer<float> hit (AudioProcessor& d, std::vector<std::pair<int, int>> notesAt, int velocity = 127)
+kf::audio::Buffer<float> hit (DeviceInstance& d, std::vector<std::pair<int, int>> notesAt, int velocity = 127)
 {
-    AudioBuffer<float> buf (2, 512);
-    MidiBuffer m;
-    for (auto [note, at] : notesAt) m.addEvent (MidiMessage::noteOn (1, note, (uint8) velocity), at);
+    kf::audio::Buffer<float> buf (2, 512);
+    kf::midi::Buffer m;
+    for (auto [note, at] : notesAt) m.addEvent (kf::midi::Message::noteOn (1, note, (std::uint8_t) velocity), at);
     d.processBlock (buf, m);
     return buf;
 }
@@ -78,7 +83,12 @@ kf::ui::DragItem dragOf (const String& description, kf::draw::Point at = {})
     item.at = at;
     return item;
 }
-Point<int> centreOf (const kf::ui::View* v) { return uikf::toJuce (v->bounds()).getCentre().roundToInt(); }
+// Its centre to the nearest whole point, as JUCE's roundToInt (a half to the even one).
+kf::draw::IntPoint centreOf (const kf::ui::View* v)
+{
+    const auto b = v->bounds();
+    return { (int) std::nearbyint (b.x + b.w * 0.5f), (int) std::nearbyint (b.y + b.h * 0.5f) };
+}
 
 // In a view of Kalibre's own (0197), its controls are its children there.
 theme::HouseButton* buttonNamed (kf::ui::View& in, const String& text)
@@ -110,7 +120,7 @@ TEST ("drum pads: each of the 128 pads plays on its own note, as loud as the hit
     CHECK (! d.padSounds (37));
     auto buf = hit (held, { { 36, 100 } });
     CHECK_EQ (buf.getSample (0, 99), 0.0f);
-    const float want = 0.5f * Decibels::decibelsToGain (-6.0f) * MathConstants<float>::sqrt2;   // full left, constant power
+    const float want = 0.5f * kf::audio::decibelsToGain (-6.0f) * kf::sqrt2<float>;   // full left, constant power
     CHECK (std::abs (buf.getSample (0, 100) - want) < 1e-5f);
     CHECK (std::abs (buf.getSample (1, 100)) < 1e-7f);
     d.reset();
@@ -202,7 +212,7 @@ TEST ("drum pads: a pad can be a plug-in, sent its note on each hit; its setting
     for (int b = 0; b < 10; ++b)
     {
         auto buf = hit (held, b == 0 ? std::vector<std::pair<int, int>> { { 39, 0 } } : std::vector<std::pair<int, int>> {}, 110);
-        loudest = jmax (loudest, buf.getMagnitude (0, 512));
+        loudest = std::max (loudest, buf.getMagnitude (0, 512));
     }
     CHECK (loudest > 0.01f);
     // Muted, the plug-in is silent.
@@ -211,15 +221,14 @@ TEST ("drum pads: a pad can be a plug-in, sent its note on each hit; its setting
     CHECK (d.padPlugin (39) == synth);   // the same instance kept
     d.reset();
     float muted = 0;
-    for (int b = 0; b < 10; ++b) muted = jmax (muted, hit (held, b == 0 ? std::vector<std::pair<int, int>> { { 39, 0 } } : std::vector<std::pair<int, int>> {}).getMagnitude (0, 512));
+    for (int b = 0; b < 10; ++b) muted = std::max (muted, hit (held, b == 0 ? std::vector<std::pair<int, int>> { { 39, 0 } } : std::vector<std::pair<int, int>> {}).getMagnitude (0, 512));
     CHECK_EQ (muted, 0.0f);
     // Saved and opened in another: the synth there, with its setting.
-    MemoryBlock state;
-    held.getStateInformation (state);
+    const auto state = held.getStateInformation();
     Pads later (plugins);
     auto& again = later.d;
     later.held.prepareToPlay (48000, 512);
-    later.held.setStateInformation (state.getData(), (int) state.getSize());
+    later.held.setStateInformation (state.data(), (int) state.size());
     CHECK (again.kit().pads[39].hasPlugin());
     CHECK (again.kit().pads[39].mute);
     CHECK (again.padPlugin (39) != nullptr);
@@ -398,7 +407,7 @@ TEST ("drum pads: a sound dragged from the browser onto its window in the rack p
         c.refresh();
         // The window itself takes the drop, for the pad under the point: on the Mac it's all the panel can hand on to.
         {
-            OwnProcessor held (std::make_unique<DrumPadsProcessor> (plugins));   // as the engine holds it
+            DeviceInstance held (std::make_unique<DrumPadsProcessor> (plugins));   // as the engine holds it
             auto& d = *kfOf<DrumPadsProcessor> (&held);
             auto ed = testing::heldWindow (held);
             ed->setSize (1120, 300);
@@ -439,10 +448,11 @@ TEST ("drum pads: a sound dragged from the browser onto its window in the rack p
             if (tiles.size() == 16)
             {
                 // The kick's pad: its centre in the window's units, then in the panel.
-                const auto c = centreOf (tiles[0]).toFloat();
+                const auto centre = centreOf (tiles[0]);
+                const kf::draw::Point c { (float) centre.x, (float) centre.y };
                 const auto inTop = kf::ui::Window::toWindow (*ed, { c.x, c.y });
                 const auto panelTop = kf::ui::Window::toWindow (*ownPanel, { 0.0f, 0.0f });
-                const auto at = juce::Point<float> (inTop.x - panelTop.x, inTop.y - panelTop.y).roundToInt();
+                const kf::draw::IntPoint at { (int) std::nearbyint (inTop.x - panelTop.x), (int) std::nearbyint (inTop.y - panelTop.y) };
                 const auto wav = flat ("Rack Kick", 0.1, 0.3f);
                 const auto drop = dragOf ("file:" + wav.getFullPathName(), { (float) at.x, (float) at.y });
                 CHECK (panel->interestedInDrag (drop));

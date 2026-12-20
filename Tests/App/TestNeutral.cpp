@@ -2,7 +2,9 @@
 // Kalibre does that never changes the sound, each proved by a render that
 // cancels exactly against what went in; and the few rules for what does.
 #include "Check.h"
-#include "JuceForTests.h"   // JUCE, which Kalibre's headers no longer bring (an API move)
+#include "AudioFormats.h"
+#include "Files.h"
+#include "Maths.h"
 #include "Controller.h"
 #include "Edit.h"
 #include "Engine.h"
@@ -13,7 +15,8 @@
 #include <random>
 
 using namespace kal;
-using namespace juce;
+using kf::String;
+using kf::File;
 
 namespace
 {
@@ -30,10 +33,10 @@ enum class Signal { Noise, Sine, Sweep };
 
 // A test signal at a word length: 16 or 24 bits as whole steps of that
 // length, 32 as floats. One second, stereo, the right channel different.
-AudioBuffer<float> make (Signal s, int bits, unsigned seed = 1, double seconds = 1.0, bool invert = false)
+kf::audio::Buffer<float> make (Signal s, int bits, unsigned seed = 1, double seconds = 1.0, bool invert = false)
 {
     const int n = (int) (seconds * rate);
-    AudioBuffer<float> b (2, n);
+    kf::audio::Buffer<float> b (2, n);
     std::mt19937 rng (seed);
     const double steps = bits < 32 ? (double) (1 << (bits - 1)) : 0;
     for (int ch = 0; ch < 2; ++ch)
@@ -43,11 +46,11 @@ AudioBuffer<float> make (Signal s, int bits, unsigned seed = 1, double seconds =
             switch (s)
             {
                 case Signal::Noise: v = std::uniform_real_distribution<double> (-0.99, 0.99) (rng); break;
-                case Signal::Sine:  v = 0.9 * std::sin (2 * MathConstants<double>::pi * (ch ? 997.0 : 440.0) * i / rate); break;
+                case Signal::Sine:  v = 0.9 * std::sin (2 * kf::pi<double> * (ch ? 997.0 : 440.0) * i / rate); break;
                 case Signal::Sweep:
                 {
                     const double t = i / rate, f0 = 20, f1 = 20000;
-                    v = 0.8 * std::sin (2 * MathConstants<double>::pi * f0 * seconds / std::log (f1 / f0) * (std::pow (f1 / f0, t / seconds) - 1) + ch);
+                    v = 0.8 * std::sin (2 * kf::pi<double> * f0 * seconds / std::log (f1 / f0) * (std::pow (f1 / f0, t / seconds) - 1) + ch);
                     break;
                 }
             }
@@ -58,16 +61,17 @@ AudioBuffer<float> make (Signal s, int bits, unsigned seed = 1, double seconds =
 }
 
 // Writes a WAV of exactly these values: integers for 16 and 24 bits, floats for 32.
-File write (const AudioBuffer<float>& b, int bits, const String& name)
+File write (const kf::audio::Buffer<float>& b, int bits, const String& name)
 {
     const auto f = folder().getChildFile (name + ".wav");
     f.deleteFile();
-    WavAudioFormat wav;
-    std::unique_ptr<OutputStream> os (f.createOutputStream().release());
-    auto w = wav.createWriterFor (os, AudioFormatWriterOptions().withSampleRate (rate).withNumChannels (2).withBitsPerSample (bits)
-                                          .withSampleFormat (bits == 32 ? AudioFormatWriterOptions::SampleFormat::floatingPoint
-                                                                        : AudioFormatWriterOptions::SampleFormat::integral));
-    if (bits == 32) w->writeFromAudioSampleBuffer (b, 0, b.getNumSamples());
+    kf::audio::WriterOptions options;
+    options.sampleRate = rate;
+    options.numChannels = 2;
+    options.bitsPerSample = bits;
+    options.sampleFormat = bits == 32 ? kf::audio::WriterOptions::SampleFormat::floatingPoint : kf::audio::WriterOptions::SampleFormat::integral;
+    auto w = kf::audio::Writer::wav (f, options);
+    if (bits == 32) w->write (b.getArrayOfReadPointers(), 2, b.getNumSamples());
     else
     {
         // Left-justified 32-bit words, as JUCE's writers take them: no rounding of ours or theirs.
@@ -84,16 +88,14 @@ File write (const AudioBuffer<float>& b, int bits, const String& name)
     return f;
 }
 
-AudioBuffer<float> read (const File& f, int* bits = nullptr, bool* isFloat = nullptr)
+kf::audio::Buffer<float> read (const File& f, int* bits = nullptr, bool* isFloat = nullptr)
 {
-    AudioFormatManager fm;
-    fm.registerBasicFormats();
-    std::unique_ptr<AudioFormatReader> r (fm.createReaderFor (f));
+    auto r = kf::audio::Reader::open (f);
     if (! r) return {};
     if (bits) *bits = (int) r->bitsPerSample;
     if (isFloat) *isFloat = r->usesFloatingPointData;
-    AudioBuffer<float> b ((int) r->numChannels, (int) r->lengthInSamples);
-    r->read (&b, 0, b.getNumSamples(), 0, true, true);
+    kf::audio::Buffer<float> b ((int) r->numChannels, (int) r->lengthInSamples);
+    r->read (b.getArrayOfWritePointers(), b.getNumChannels(), 0, b.getNumSamples());
     return b;
 }
 
@@ -109,7 +111,7 @@ Clip clipOf (const File& f, Tick start, Tick length, double seconds = 1.0)
     return c;
 }
 
-AudioBuffer<float> render (Engine& engine, const Project& p, double seconds, int bits = 32, bool dither = false, double start = 0)
+kf::audio::Buffer<float> render (Engine& engine, const Project& p, double seconds, int bits = 32, bool dither = false, double start = 0)
 {
     Engine::RenderOptions o;
     o.start = start; o.end = start + seconds; o.tail = 0; o.dither = dither; o.bitDepth = bits;
@@ -120,17 +122,17 @@ AudioBuffer<float> render (Engine& engine, const Project& p, double seconds, int
 }
 
 // The largest difference between two renders over [from, from + n) of b against a at `aFrom`.
-float largestDifference (const AudioBuffer<float>& a, int aFrom, const AudioBuffer<float>& b, int bFrom, int n)
+float largestDifference (const kf::audio::Buffer<float>& a, int aFrom, const kf::audio::Buffer<float>& b, int bFrom, int n)
 {
     float worst = 0;
     if (a.getNumSamples() < aFrom + n || b.getNumSamples() < bFrom + n) return 1e9f;
     for (int ch = 0; ch < 2; ++ch)
         for (int i = 0; i < n; ++i)
-            worst = jmax (worst, std::abs (a.getSample (ch, aFrom + i) - b.getSample (ch, bFrom + i)));
+            worst = std::max (worst, std::abs (a.getSample (ch, aFrom + i) - b.getSample (ch, bFrom + i)));
     return worst;
 }
 
-bool silent (const AudioBuffer<float>& b)
+bool silent (const kf::audio::Buffer<float>& b)
 {
     for (int ch = 0; ch < b.getNumChannels(); ++ch)
         for (int i = 0; i < b.getNumSamples(); ++i)
@@ -180,7 +182,7 @@ TEST ("neutral: a render to the same or more bits cancels exactly; to fewer, eac
                     for (int ch = 0; ch < 2; ++ch)
                         for (int i = 0; i < source.getNumSamples(); ++i)
                         {
-                            const double want = jlimit (-steps, steps - 1, std::round ((double) source.getSample (ch, i) * steps)) / steps;
+                            const double want = std::clamp (std::round ((double) source.getSample (ch, i) * steps), -steps, steps - 1) / steps;
                             if ((double) out.getSample (ch, i) != want) ++wrong;
                         }
                     if (wrong != 0)
@@ -220,8 +222,8 @@ TEST ("neutral: a clip plays its file sample for sample, wherever it starts and 
     CHECK_EQ (largestDifference (source, 12000, out, 24000, 48000), 0.0f);
     // Nothing before it or after it.
     float outside = 0;
-    for (int i = 0; i < 24000; ++i) outside = jmax (outside, std::abs (out.getSample (0, i)));
-    for (int i = 72000; i < out.getNumSamples(); ++i) outside = jmax (outside, std::abs (out.getSample (0, i)));
+    for (int i = 0; i < 24000; ++i) outside = std::max (outside, std::abs (out.getSample (0, i)));
+    for (int i = 72000; i < out.getNumSamples(); ++i) outside = std::max (outside, std::abs (out.getSample (0, i)));
     CHECK_EQ (outside, 0.0f);
 }
 
@@ -272,7 +274,7 @@ TEST ("neutral: eight pairs of 24-bit signals and their inverses cancel exactly 
         {
             const auto sig = s == Signal::Noise ? make (s, 24, (unsigned) (100 + k)) : make (s, 24);
             plus.push_back (write (sig, 24, "pair+" + String (k)));
-            AudioBuffer<float> inv (sig);
+            kf::audio::Buffer<float> inv (sig);
             inv.applyGain (-1.0f);
             minus.push_back (write (inv, 24, "pair-" + String (k)));
         }
@@ -332,7 +334,7 @@ TEST ("neutral: eight pairs of 24-bit signals and their inverses cancel exactly 
             edit::addClip (p, t, clipOf (minus[0], 0, PPQ * 2));
             const auto out = render (engine, p, 1.0);
             float worst = 0;
-            for (int i = 0; i < out.getNumSamples(); ++i) worst = jmax (worst, std::abs (out.getSample (0, i)));
+            for (int i = 0; i < out.getNumSamples(); ++i) worst = std::max (worst, std::abs (out.getSample (0, i)));
             CHECK (worst < 1.0e-6f);   // the +6 dB is a gain change: near, not exact
         }
     }
@@ -377,7 +379,7 @@ TEST ("neutral: panning is constant power with sine curves: 0 dB in the middle, 
     {
         p.track (t)->pan = pan;
         const auto out = render (engine, p, 1.0);
-        const double angle = (pan + 1) * MathConstants<double>::pi / 4;
+        const double angle = (pan + 1) * kf::pi<double> / 4;
         const double gl = pan == 0 ? 1.0 : std::sqrt (2.0) * std::cos (angle);
         const double gr = pan == 0 ? 1.0 : std::sqrt (2.0) * std::sin (angle);
         double worst = 0;
@@ -412,7 +414,7 @@ TEST ("neutral: a bypassed effect is out of the signal flow, and still delays as
         if (worst != 0.0f) check::fail (__FILE__, __LINE__, ref.name + " bypassed: off by " + std::to_string (worst));
     }
     // A click through a bypassed 300-sample plug-in still lines up with one that isn't delayed.
-    AudioBuffer<float> click (2, 48000);
+    kf::audio::Buffer<float> click (2, 48000);
     click.clear();
     click.setSample (0, 12000, 0.5f);
     click.setSample (1, 12000, 0.5f);
@@ -473,8 +475,8 @@ TEST ("neutral: volume automation is followed sample by sample")
 {
     PluginManager plugins;
     Engine engine (plugins);
-    AudioBuffer<float> dc (2, 96000);
-    for (int ch = 0; ch < 2; ++ch) FloatVectorOperations::fill (dc.getWritePointer (ch), 0.5f, dc.getNumSamples());
+    kf::audio::Buffer<float> dc (2, 96000);
+    for (int ch = 0; ch < 2; ++ch) std::fill_n (dc.getWritePointer (ch), dc.getNumSamples(), 0.5f);
     Id t = 0;
     auto p = oneTrack (write (dc, 32, "dc"), &t);
     p.track (t)->clips().front().length = PPQ * 4;
@@ -557,8 +559,8 @@ TEST ("neutral: pan automation is followed sample by sample")
 {
     PluginManager plugins;
     Engine engine (plugins);
-    AudioBuffer<float> dc (2, 96000);
-    for (int ch = 0; ch < 2; ++ch) FloatVectorOperations::fill (dc.getWritePointer (ch), 0.5f, dc.getNumSamples());
+    kf::audio::Buffer<float> dc (2, 96000);
+    for (int ch = 0; ch < 2; ++ch) std::fill_n (dc.getWritePointer (ch), dc.getNumSamples(), 0.5f);
     Id t = 0;
     auto p = oneTrack (write (dc, 32, "dc-pan"), &t);
     p.track (t)->clips().front().length = PPQ * 4;
@@ -574,7 +576,7 @@ TEST ("neutral: pan automation is followed sample by sample")
     for (int i = 1; i < 48000; ++i)
     {
         const double pan = -1.0 + 2.0 * i / 48000.0;
-        const double angle = (pan + 1) * MathConstants<double>::pi / 4;
+        const double angle = (pan + 1) * kf::pi<double> / 4;
         worst = std::max (worst, std::abs (out.getSample (0, i) - 0.5 * std::sqrt (2.0) * std::cos (angle)));
         worst = std::max (worst, std::abs (out.getSample (1, i) - 0.5 * std::sqrt (2.0) * std::sin (angle)));
     }
@@ -587,7 +589,7 @@ TEST ("a switched-off (unloaded) plug-in still delays as much as it did, so the 
     PluginManager plugins;
     Engine engine (plugins);
     Controller c (engine);
-    AudioBuffer<float> click (2, 48000);
+    kf::audio::Buffer<float> click (2, 48000);
     click.clear();
     click.setSample (0, 12000, 0.5f);
     click.setSample (1, 12000, 0.5f);
@@ -624,8 +626,8 @@ int sampleAt (const Project& p, Tick t) { return (int) std::ceil (p.tempo.second
 
 Project dcTrack (Id& t, const char* name)
 {
-    AudioBuffer<float> dc (2, 96000);
-    for (int ch = 0; ch < 2; ++ch) FloatVectorOperations::fill (dc.getWritePointer (ch), 0.5f, dc.getNumSamples());
+    kf::audio::Buffer<float> dc (2, 96000);
+    for (int ch = 0; ch < 2; ++ch) std::fill_n (dc.getWritePointer (ch), dc.getNumSamples(), 0.5f);
     auto p = oneTrack (write (dc, 32, name), &t);
     p.track (t)->clips().front().length = PPQ * 4;
     p.track (t)->clips().front().audio.sourceLength = 2.0;
@@ -734,9 +736,9 @@ TEST ("modulation (0193, layer 4): a modulator moves a plug-in's parameter smoot
     float jump = 0, low = 1, high = 0;
     for (int i = (int) (0.25 * rate); i < (int) (1.25 * rate); ++i)
     {
-        jump = jmax (jump, std::abs (out.getSample (0, i) - out.getSample (0, i - 1)));
-        low = jmin (low, out.getSample (0, i));
-        high = jmax (high, out.getSample (0, i));
+        jump = std::max (jump, std::abs (out.getSample (0, i) - out.getSample (0, i - 1)));
+        low = std::min (low, out.getSample (0, i));
+        high = std::max (high, out.getSample (0, i));
     }
     std::printf ("  the sound between %.3f and %.3f; its largest jump from one sample to the next %.5f\n", (double) low, (double) high, (double) jump);
     CHECK (high - low > 0.2f);   // it's moving
@@ -819,12 +821,12 @@ TEST ("delay compensation: a send's lane after a 300-sample plug-in steps on the
 }
 
 #include "DrumPadsDevice.h"
-#include "OwnProcessor.h"
+#include "DeviceInstance.h"
 
 TEST ("neutral: a Drum Pads pad at 0 dB in the centre, hit at full velocity, cancels against its sample; two pads at once are their sum rounded once (0128)")
 {
     PluginManager plugins;
-    OwnProcessor held (std::make_unique<DrumPadsProcessor> (plugins));   // as the engine holds it (stage 6)
+    DeviceInstance held (std::make_unique<DrumPadsProcessor> (plugins));   // as the engine holds it (stage 6)
     auto& d = *kfOf<DrumPadsProcessor> (&held);
     held.prepareToPlay (rate, 512);
     const auto a = make (Signal::Noise, 32, 11, 0.05), b = make (Signal::Sine, 24, 12, 0.05);
@@ -832,16 +834,16 @@ TEST ("neutral: a Drum Pads pad at 0 dB in the centre, hit at full velocity, can
     k.pads[36].sample = write (a, 32, "pad a").getFullPathName().toStdString();
     k.pads[38].sample = write (b, 24, "pad b").getFullPathName().toStdString();
     d.setKit (k);
-    AudioBuffer<float> out (2, 512);
-    MidiBuffer m;
-    m.addEvent (MidiMessage::noteOn (1, 36, (uint8) 127), 0);
+    kf::audio::Buffer<float> out (2, 512);
+    kf::midi::Buffer m;
+    m.addEvent (kf::midi::Message::noteOn (1, 36, (std::uint8_t) 127), 0);
     held.processBlock (out, m);
     for (int ch = 0; ch < 2; ++ch)
         for (int i = 0; i < 512; ++i) CHECK_EQ (out.getSample (ch, i) - a.getSample (ch, i), 0.0f);
     d.reset();
-    MidiBuffer both;
-    both.addEvent (MidiMessage::noteOn (1, 36, (uint8) 127), 0);
-    both.addEvent (MidiMessage::noteOn (1, 38, (uint8) 127), 0);
+    kf::midi::Buffer both;
+    both.addEvent (kf::midi::Message::noteOn (1, 36, (std::uint8_t) 127), 0);
+    both.addEvent (kf::midi::Message::noteOn (1, 38, (std::uint8_t) 127), 0);
     held.processBlock (out, both);
     for (int ch = 0; ch < 2; ++ch)
         for (int i = 0; i < 512; ++i)

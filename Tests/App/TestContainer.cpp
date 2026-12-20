@@ -2,16 +2,17 @@
 // a band, the mid or the sides, with on, solo, volume and pan, and Match Loudness.
 #include "Check.h"
 #include "Messages.h"
-#include "OwnProcessor.h"
+#include "DeviceInstance.h"
+#include "Gain.h"
+#include "MadeDevice.h"
 #include "ContainerProcessor.h"
 #include "PluginManager.h"
 #include "Theme.h"
-#include "UiJuce.h"
 
 #include <cmath>
 
 using namespace kal;
-using namespace juce;
+using kf::String;
 
 namespace
 {
@@ -28,15 +29,15 @@ PluginRef builtIn (const String& id)
 }
 
 // Runs `seconds` of the signal through the container, a block at a time.
-AudioBuffer<float> run (AudioProcessor& c, std::function<std::pair<float, float> (int)> signal, double seconds)
+kf::audio::Buffer<float> run (DeviceInstance& c, std::function<std::pair<float, float> (int)> signal, double seconds)
 {
     const int total = (int) (seconds * rate);
-    AudioBuffer<float> out (2, total), b (2, block);
-    MidiBuffer m;
+    kf::audio::Buffer<float> out (2, total), b (2, block);
+    kf::midi::Buffer m;
     for (int at = 0; at < total; at += block)
     {
-        const int n = jmin (block, total - at);
-        AudioBuffer<float> view (b.getArrayOfWritePointers(), 2, n);
+        const int n = std::min (block, total - at);
+        kf::audio::Buffer<float> view (b.getArrayOfWritePointers(), 2, n);
         for (int i = 0; i < n; ++i)
         {
             const auto [l, r] = signal (at + i);
@@ -49,36 +50,35 @@ AudioBuffer<float> run (AudioProcessor& c, std::function<std::pair<float, float>
     return out;
 }
 
-float sine (int i, double hz) { return (float) std::sin (2.0 * MathConstants<double>::pi * hz * i / rate); }
+float sine (int i, double hz) { return (float) std::sin (2.0 * kf::pi<double> * hz * i / rate); }
 
 // How much of a frequency is in the last half second of a channel (amplitude).
-float amount (const AudioBuffer<float>& b, int ch, double hz)
+float amount (const kf::audio::Buffer<float>& b, int ch, double hz)
 {
     const int n = (int) (rate * 0.5), from = b.getNumSamples() - n;
     double re = 0, im = 0;
     for (int i = 0; i < n; ++i)
     {
-        const double ph = 2.0 * MathConstants<double>::pi * hz * (from + i) / rate;
+        const double ph = 2.0 * kf::pi<double> * hz * (from + i) / rate;
         re += b.getSample (ch, from + i) * std::cos (ph);
         im += b.getSample (ch, from + i) * std::sin (ph);
     }
     return (float) (2.0 * std::sqrt (re * re + im * im) / n);
 }
 
-float peakOf (const AudioBuffer<float>& b, int ch, int from)
+float peakOf (const kf::audio::Buffer<float>& b, int ch, int from)
 {
     float p = 0;
-    for (int i = from; i < b.getNumSamples(); ++i) p = jmax (p, std::abs (b.getSample (ch, i)));
+    for (int i = from; i < b.getNumSamples(); ++i) p = std::max (p, std::abs (b.getSample (ch, i)));
     return p;
 }
 
-void set (RangedAudioParameter* p, float value) { p->setValueNotifyingHost (p->convertTo0to1 (value)); }
 void set (kf::audio::RangedParameter* p, float value) { p->setValueNotifyingHost (p->convertTo0to1 (value)); }   // Kalibre's own (stage 6)
 
 struct Rig
 {
     PluginManager plugins;
-    OwnProcessor held { std::make_unique<ContainerProcessor> (plugins) };   // as the engine holds it (stage 6)
+    DeviceInstance held { std::make_unique<ContainerProcessor> (plugins) };   // as the engine holds it (stage 6)
     ContainerProcessor& c = *kfOf<ContainerProcessor> (&held);
     Rig() { held.setPlayConfigDetails (2, 2, rate, block); held.prepareToPlay (rate, block); }
     void add (int i, const String& id) { kf::String e; CHECK (c.loadPlugin (i, builtIn (id), e)); }
@@ -91,7 +91,7 @@ TEST ("container: plug-ins one after another, each with its volume; off and solo
     r.add (0, "test-gain:-6");
     r.add (1, "test-gain:-6");
     auto tone = [] (int i) { return std::pair<float, float> { 0.5f * sine (i, 440), 0.5f * sine (i, 440) }; };
-    auto db = [] (float a) { return Decibels::gainToDecibels (a / 0.5f); };
+    auto db = [] (float a) { return kf::audio::gainToDecibels (a / 0.5f); };
 
     CHECK (std::abs (db (amount (run (r.held, tone, 1.0), 0, 440)) + 12.0f) < 0.2f);   // -6 and -6
     r.c.slot (1).on->setValueNotifyingHost (0.0f);
@@ -131,9 +131,9 @@ TEST ("container: a plug-in on a band changes only that band; what it doesn't to
     for (double f : { 80.0, 300.0, 1000.0, 3000.0, 9000.0 })
     {
         const auto through = run (t.held, [f] (int i) { const float v = 0.5f * sine (i, f); return std::pair<float, float> { v, v }; }, 1.0);
-        CHECK (std::abs (Decibels::gainToDecibels (amount (through, 0, f) / 0.5f)) < 0.1f);
+        CHECK (std::abs (kf::audio::gainToDecibels (amount (through, 0, f) / 0.5f)) < 0.1f);
     }
-    Random random (7);
+    kf::Random random (7);
     std::vector<float> noise ((size_t) rate);
     for (auto& v : noise) v = random.nextFloat() - 0.5f;
     float worst = 0;
@@ -141,7 +141,7 @@ TEST ("container: a plug-in on a band changes only that band; what it doesn't to
     t.c.slot (0).on->setValueNotifyingHost (0.0f);
     const auto off = run (t.held, [&noise] (int i) { return std::pair<float, float> { noise[(size_t) i], noise[(size_t) i] }; }, 1.0);
     worst = 0;
-    for (int i = 100; i < (int) rate; ++i) worst = jmax (worst, std::abs (off.getSample (0, i) - noise[(size_t) (i - 100)]));
+    for (int i = 100; i < (int) rate; ++i) worst = std::max (worst, std::abs (off.getSample (0, i) - noise[(size_t) (i - 100)]));
     CHECK (worst < 1.0e-6f);
 }
 
@@ -174,7 +174,7 @@ TEST ("container: Match Loudness brings what goes out to the short-term loudness
 {
     Rig r;
     r.add (0, "test-gain:-10");
-    Random random (3);
+    kf::Random random (3);
     auto noise = [&random] (int) { const float v = 0.2f * (random.nextFloat() - 0.5f); return std::pair<float, float> { v, v }; };
     const auto plain = run (r.held, noise, 2.0);
     const float quiet = peakOf (plain, 0, 48000);
@@ -193,11 +193,10 @@ TEST ("container: its plug-ins and settings come back from its state")
     set (r.c.slot (0).pan, 0.5f);
     r.c.slot (1).width->setValueNotifyingHost (r.c.slot (1).width->convertTo0to1 (1.0f));
     r.c.matchLoudness->setValueNotifyingHost (1.0f);
-    MemoryBlock state;
-    r.held.getStateInformation (state);
+    const auto state = r.held.getStateInformation();
 
     Rig back;
-    back.held.setStateInformation (state.getData(), (int) state.getSize());
+    back.held.setStateInformation (state.data(), (int) state.size());
     CHECK_EQ (back.c.firstEmpty(), 2);
     CHECK_EQ (String (back.c.slot (1).ref.identifier), String ("test-latency:50"));
     CHECK (std::abs (back.c.slot (1).low->get() - 250.0f) < 1.0f);
@@ -225,14 +224,14 @@ TEST ("container: a plug-in at 0 dB leaves the sound exactly as it was; its pan 
     for (int i = 0; i < out.getNumSamples(); ++i)
     {
         const auto [l, rr] = noise (i);
-        worst = jmax (worst, std::abs (out.getSample (0, i) - l), std::abs (out.getSample (1, i) - rr));
+        worst = std::max ({ worst, std::abs (out.getSample (0, i) - l), std::abs (out.getSample (1, i) - rr) });
     }
     CHECK_EQ (worst, 0.0f);
     // Fully left: +3 dB on the left, nothing on the right.
     set (r.c.slot (1).pan, -1.0f);
     auto tone = [] (int i) { return std::pair<float, float> { 0.5f * sine (i, 440), 0.5f * sine (i, 440) }; };
     const auto panned = run (r.held, tone, 1.0);
-    CHECK (std::abs (Decibels::gainToDecibels (amount (panned, 0, 440) / 0.5f) - 3.0103f) < 0.05f);
+    CHECK (std::abs (kf::audio::gainToDecibels (amount (panned, 0, 440) / 0.5f) - 3.0103f) < 0.05f);
     CHECK (amount (panned, 1, 440) < 1.0e-6f);
 }
 
@@ -276,8 +275,7 @@ TEST ("container: on Mono the plug-in hears both sides as one and sends one back
 }
 
 #include "BuiltinInstruments.h"
-#include "EditorsJuce.h"
-#include "MadeDevice.h"
+#include "Editors.h"
 
 TEST ("container: it takes the size of the plug-in shown, when one is added and when another is chosen by its name, so the rack fits it whole (0118)")
 {
@@ -327,20 +325,20 @@ namespace
 struct BandRig
 {
     PluginManager plugins;
-    OwnProcessor held { std::make_unique<MultibandProcessor> (plugins) };   // as the engine holds it (stage 6)
+    DeviceInstance held { std::make_unique<MultibandProcessor> (plugins) };   // as the engine holds it (stage 6)
     MultibandProcessor& m = *kfOf<MultibandProcessor> (&held);
     BandRig() { held.setPlayConfigDetails (2, 2, rate, block); held.prepareToPlay (rate, block); }
 };
 
-AudioBuffer<float> runBands (AudioProcessor& m, std::function<std::pair<float, float> (int)> signal, double seconds)
+kf::audio::Buffer<float> runBands (DeviceInstance& m, std::function<std::pair<float, float> (int)> signal, double seconds)
 {
     const int total = (int) (seconds * rate);
-    AudioBuffer<float> out (2, total), b (2, block);
-    MidiBuffer midi;
+    kf::audio::Buffer<float> out (2, total), b (2, block);
+    kf::midi::Buffer midi;
     for (int at = 0; at < total; at += block)
     {
-        const int n = jmin (block, total - at);
-        AudioBuffer<float> view (b.getArrayOfWritePointers(), 2, n);
+        const int n = std::min (block, total - at);
+        kf::audio::Buffer<float> view (b.getArrayOfWritePointers(), 2, n);
         for (int i = 0; i < n; ++i) { const auto [l, r] = signal (at + i); view.setSample (0, i, l); view.setSample (1, i, r); }
         m.processBlock (view, midi);
         for (int ch = 0; ch < 2; ++ch) out.copyFrom (ch, at, view, ch, 0, n);
@@ -351,7 +349,7 @@ AudioBuffer<float> runBands (AudioProcessor& m, std::function<std::pair<float, f
 
 TEST ("multiband: with nothing in it the sound is untouched, exactly; split with nothing in its bands, every frequency is as loud as it was (0126, 0081)")
 {
-    auto noise = [] (int i) { Random r (i); return std::pair<float, float> { r.nextFloat() - 0.5f, r.nextFloat() - 0.5f }; };
+    auto noise = [] (int i) { kf::Random r (i); return std::pair<float, float> { r.nextFloat() - 0.5f, r.nextFloat() - 0.5f }; };
     {
         BandRig r;
         const auto out = runBands (r.held, noise, 0.5);
@@ -360,7 +358,7 @@ TEST ("multiband: with nothing in it the sound is untouched, exactly; split with
             for (int ch = 0; ch < 2; ++ch)
             {
                 const auto [l, rr] = noise (i);
-                worst = jmax (worst, (double) std::abs (out.getSample (ch, i) - (ch == 0 ? l : rr)));
+                worst = std::max (worst, (double) std::abs (out.getSample (ch, i) - (ch == 0 ? l : rr)));
             }
         CHECK_EQ (worst, 0.0);   // cancels completely
     }
@@ -372,7 +370,7 @@ TEST ("multiband: with nothing in it the sound is untouched, exactly; split with
         r.m.setBands (4);
         r.m.band (2).on->setValueNotifyingHost (0.0f);
         const auto out = runBands (r.held, [f] (int i) { return std::pair<float, float> { 0.5f * sine (i, f), 0.5f * sine (i, f) }; }, 1.0);
-        CHECK (std::abs (Decibels::gainToDecibels (amount (out, 0, f) / 0.5f)) < 0.1f);
+        CHECK (std::abs (kf::audio::gainToDecibels (amount (out, 0, f) / 0.5f)) < 0.1f);
     }
 }
 
@@ -415,14 +413,13 @@ TEST ("multiband: a band's plug-in delay holds the others back to meet it; its p
     CHECK (plain.m.loadPlugin (0, 0, builtIn ("test-gain:0"), e));
     const auto ontime = runBands (plain.held, click, 0.1);
     double worst = 0;
-    for (int i = 0; i + 100 < late.getNumSamples(); ++i) worst = jmax (worst, (double) std::abs (late.getSample (0, i + 100) - ontime.getSample (0, i)));
+    for (int i = 0; i + 100 < late.getNumSamples(); ++i) worst = std::max (worst, (double) std::abs (late.getSample (0, i + 100) - ontime.getSample (0, i)));
     CHECK (worst < 1.0e-5);
     // Saved and opened again: the same bands, crossovers and plug-in.
     r.m.setCrossover (1, 3000.0f);
-    MemoryBlock state;
-    r.held.getStateInformation (state);
+    const auto state = r.held.getStateInformation();
     BandRig back;
-    back.held.setStateInformation (state.getData(), (int) state.getSize());
+    back.held.setStateInformation (state.data(), (int) state.size());
     CHECK_EQ (back.m.bands(), 3);
     CHECK (std::abs (back.m.crossoverHz (1) - r.m.crossoverHz (1)) < 1.0f);
     CHECK (back.m.band (0).slots[0].plugin != nullptr);
@@ -437,20 +434,20 @@ namespace
 struct StereoRig
 {
     PluginManager plugins;
-    OwnProcessor held { std::make_unique<StereoSplitProcessor> (plugins) };   // as the engine holds it (stage 6)
+    DeviceInstance held { std::make_unique<StereoSplitProcessor> (plugins) };   // as the engine holds it (stage 6)
     StereoSplitProcessor& s = *kfOf<StereoSplitProcessor> (&held);
     StereoRig() { held.setPlayConfigDetails (2, 2, rate, block); held.prepareToPlay (rate, block); }
 };
 
-AudioBuffer<float> runStereo (AudioProcessor& m, std::function<std::pair<float, float> (int)> signal, double seconds)
+kf::audio::Buffer<float> runStereo (DeviceInstance& m, std::function<std::pair<float, float> (int)> signal, double seconds)
 {
     const int total = (int) (seconds * rate);
-    AudioBuffer<float> out (2, total), b (2, block);
-    MidiBuffer midi;
+    kf::audio::Buffer<float> out (2, total), b (2, block);
+    kf::midi::Buffer midi;
     for (int at = 0; at < total; at += block)
     {
-        const int n = jmin (block, total - at);
-        AudioBuffer<float> view (b.getArrayOfWritePointers(), 2, n);
+        const int n = std::min (block, total - at);
+        kf::audio::Buffer<float> view (b.getArrayOfWritePointers(), 2, n);
         for (int i = 0; i < n; ++i) { const auto [l, r] = signal (at + i); view.setSample (0, i, l); view.setSample (1, i, r); }
         m.processBlock (view, midi);
         for (int ch = 0; ch < 2; ++ch) out.copyFrom (ch, at, view, ch, 0, n);
@@ -459,13 +456,13 @@ AudioBuffer<float> runStereo (AudioProcessor& m, std::function<std::pair<float, 
 }
 
 // The most any sample of `out` differs from the signal `delay` samples before it.
-double worstAgainst (const AudioBuffer<float>& out, std::function<std::pair<float, float> (int)> signal, int delay)
+double worstAgainst (const kf::audio::Buffer<float>& out, std::function<std::pair<float, float> (int)> signal, int delay)
 {
     double worst = 0;
     for (int i = delay; i < out.getNumSamples(); ++i)
     {
         const auto [l, r] = signal (i - delay);
-        worst = jmax (worst, (double) std::abs (out.getSample (0, i) - l), (double) std::abs (out.getSample (1, i) - r));
+        worst = std::max ({ worst, (double) std::abs (out.getSample (0, i) - l), (double) std::abs (out.getSample (1, i) - r) });
     }
     return worst;
 }
@@ -473,7 +470,7 @@ double worstAgainst (const AudioBuffer<float>& out, std::function<std::pair<floa
 
 TEST ("stereo split: with nothing in it the sound is untouched, exactly (in Left, Middle, Right one window later); split with nothing done, the parts add back up to it (0127, 0081)")
 {
-    auto noise = [] (int i) { Random r (i); return std::pair<float, float> { r.nextFloat() - 0.5f, 0.3f * (r.nextFloat() - 0.5f) }; };
+    auto noise = [] (int i) { kf::Random r (i); return std::pair<float, float> { r.nextFloat() - 0.5f, 0.3f * (r.nextFloat() - 0.5f) }; };
     {
         StereoRig r;
         CHECK_EQ (r.s.getLatencySamples(), StereoSplitProcessor::fftSize);
@@ -566,10 +563,9 @@ TEST ("stereo split: its edges are dragged but never past one another; a part's 
     r.s.setMode (StereoSplitProcessor::Mode::middleSides);
     CHECK (r.s.loadPlugin (StereoSplitProcessor::sides, 0, builtIn ("test-latency:50"), e));
     CHECK_EQ (r.s.getLatencySamples(), 50);
-    MemoryBlock state;
-    r.held.getStateInformation (state);
+    const auto state = r.held.getStateInformation();
     StereoRig back;
-    back.held.setStateInformation (state.getData(), (int) state.getSize());
+    back.held.setStateInformation (state.data(), (int) state.size());
     CHECK (back.s.mode() == StereoSplitProcessor::Mode::middleSides);
     CHECK (std::abs (back.s.edge (0) + 0.5f) < 0.01f);
     CHECK (back.s.part (StereoSplitProcessor::left).slots[0].plugin != nullptr);

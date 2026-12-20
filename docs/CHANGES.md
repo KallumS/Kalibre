@@ -11,6 +11,11 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
 
 ## 20 December 2026
 
+- The plug-in hosting tests (VST3, Audio Units, CLAP, LV2, LADSPA, ARA,
+  plug-ins apart, the family's devices) no longer need JUCE (0199 layer 7,
+  piece 8, step d): what JUCE's hosting played, said and drew is kept, its
+  sound as a fingerprint of every sample, a file per system, and Kalibre's
+  own hosting is held to it. Nothing changes in Kalibre itself.
 - The arrangement, the piano roll and the meters are drawn by the graphics
   card again when that's the quicker. JUCE's window had done it, and since
   piece 7 took that window out (Builds 905 to 909) they were drawn by the

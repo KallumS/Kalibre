@@ -1,25 +1,34 @@
 // The browser's Sounds tab (decision 0094): scanning the chosen folders,
 // hearing a sound in time with the song, and bringing it into the song.
 #include "Check.h"
+#include "Maths.h"
+#include "AudioFormats.h"
 #include "Held.h"   // a view in a window of Kalibre's own (0199 layer 7, piece 8, step c)
-#include "JuceForTests.h"   // JUCE, which Kalibre's headers no longer bring (an API move)
+#include "Files.h"
+#include "MidiFile.h"
+#include "References.h"
+#include "Streams.h"
+#include "Threads.h"
+#if KALIBRE_TESTS_ASK_JUCE
+ #include "JuceForTests.h"   // JUCE's Ogg Vorbis writer, for the one Ogg file the tests keep
+#endif
 #include "Messages.h"
 #include <fstream>
 #include <functional>
 #include <map>
 #include "DrumSounds.h"
 #include "BuiltinInstruments.h"
-#include "OwnProcessor.h"
 #include "Controller.h"
 #include "Edit.h"
 #include "Engine.h"
-#include "UiJuce.h"
 #include "LibraryFolders.h"
 #include "LibraryView.h"
 #include "PluginManager.h"
 
 using namespace kal;
-using namespace juce;
+using kf::String;
+using kf::File;
+namespace refs = kal::testing::references;
 
 namespace
 {
@@ -31,46 +40,75 @@ File libraryFolder (const String& name)
     return f;
 }
 
-// `seconds` of a 220 Hz tone, loud on every beat at `bpm`, in `format`.
-void writeAudio (const File& f, AudioFormat& format, double seconds, double bpm = 120, std::unordered_map<String, String> meta = {})
+// The kinds of file the tests write.
+enum class Format { wav, flac, ogg };
+
+// `seconds` of a 220 Hz tone, loud on every beat at `bpm`, in `format`. Kalibre writes WAV
+// and FLAC as JUCE's writers did; it reads Ogg Vorbis but doesn't write it, so the one Ogg
+// file is kept as JUCE's writer made it (Tests/App/References/library/, 0199 layer 7, piece
+// 8, step d), made again while JUCE is here and recording.
+void writeAudio (const File& f, Format format, double seconds, double bpm = 120, kf::audio::Metadata meta = {})
 {
     const double rate = 44100;
-    AudioBuffer<float> b (2, (int) (seconds * rate));
+    kf::audio::Buffer<float> b (2, (int) (seconds * rate));
     for (int i = 0; i < b.getNumSamples(); ++i)
     {
         const double t = i / rate;
         const double beat = std::fmod (t * bpm / 60.0, 1.0);
-        const float v = (float) (0.6 * std::exp (-beat * 6.0) * std::sin (2 * MathConstants<double>::pi * 220 * t));
+        const float v = (float) (0.6 * std::exp (-beat * 6.0) * std::sin (2 * kf::pi<double> * 220 * t));
         b.setSample (0, i, v);
         b.setSample (1, i, v);
     }
     f.getParentDirectory().createDirectory();
     f.deleteFile();
-    std::unique_ptr<OutputStream> os (f.createOutputStream().release());
-    auto opts = AudioFormatWriterOptions().withSampleRate (rate).withNumChannels (2).withBitsPerSample (16).withMetadataValues (meta);
-    if (auto w = format.createWriterFor (os, opts)) w->writeFromAudioSampleBuffer (b, 0, b.getNumSamples());
+    if (format == Format::ogg)
+    {
+        const auto kept = "library/" + f.getFileNameWithoutExtension() + "-" + String (seconds) + "s.ogg";
+       #if KALIBRE_TESTS_ASK_JUCE
+        if (refs::recording())
+        {
+            juce::AudioBuffer<float> jb (2, b.getNumSamples());
+            for (int c = 0; c < 2; ++c) for (int i = 0; i < b.getNumSamples(); ++i) jb.setSample (c, i, b.getSample (c, i));
+            juce::OggVorbisAudioFormat ogg;
+            std::unique_ptr<juce::OutputStream> os (juce::File (f.getFullPathName().toStdString()).createOutputStream().release());
+            if (auto w = ogg.createWriterFor (os, juce::AudioFormatWriterOptions().withSampleRate (rate).withNumChannels (2).withBitsPerSample (16)))
+                w->writeFromAudioSampleBuffer (jb, 0, jb.getNumSamples());
+            refs::keepFile (kept, f);
+            return;
+        }
+       #endif
+        CHECK (refs::file (kept).copyFileTo (f));
+        return;
+    }
+    kf::audio::WriterOptions options;
+    options.sampleRate = rate;
+    options.numChannels = 2;
+    options.bitsPerSample = 16;
+    options.metadata = std::move (meta);
+    auto w = format == Format::flac ? kf::audio::Writer::flac (f, options) : kf::audio::Writer::wav (f, options);
+    if (w) w->write (b.getArrayOfReadPointers(), 2, b.getNumSamples());
 }
 
 // Four quarter notes at `bpm`, C E G C.
 void writeMidi (const File& f, double bpm = 100)
 {
-    MidiFile mf;
+    kf::midi::MidiFile mf;
     mf.setTicksPerQuarterNote (480);
-    MidiMessageSequence seq;
-    auto tempo = MidiMessage::tempoMetaEvent ((int) (60000000.0 / bpm));
+    kf::midi::Sequence seq;
+    auto tempo = kf::midi::Message::tempoMetaEvent ((int) (60000000.0 / bpm));
     tempo.setTimeStamp (0);
     seq.addEvent (tempo);
     const int pitches[] { 60, 64, 67, 72 };
     for (int i = 0; i < 4; ++i)
     {
-        seq.addEvent (MidiMessage::noteOn (1, pitches[i], (uint8) 100).withTimeStamp (i * 480));
-        seq.addEvent (MidiMessage::noteOff (1, pitches[i]).withTimeStamp (i * 480 + 400));
+        seq.addEvent (kf::midi::Message::noteOn (1, pitches[i], (std::uint8_t) 100).withTimeStamp (i * 480));
+        seq.addEvent (kf::midi::Message::noteOff (1, pitches[i]).withTimeStamp (i * 480 + 400));
     }
     seq.updateMatchedPairs();
     mf.addTrack (seq);
     f.getParentDirectory().createDirectory();
     f.deleteFile();
-    FileOutputStream out (f);
+    kf::FileOutputStream out (f);
     mf.writeTo (out);
 }
 
@@ -79,16 +117,13 @@ void writeMidi (const File& f, double bpm = 100)
 File makeSounds (const String& name)
 {
     const auto dir = libraryFolder (name);
-    WavAudioFormat wav;
-    FlacAudioFormat flac;
-    OggVorbisAudioFormat ogg;
-    writeAudio (dir.getChildFile ("Drums/Beat 120bpm.wav"), wav, 2.0);
-    writeAudio (dir.getChildFile ("Drums/Groove.wav"), wav, 2.0, 90, { { WavAudioFormat::acidTempo, "90" }, { WavAudioFormat::acidBeats, "3" } });
-    writeAudio (dir.getChildFile ("Keys/Pad.flac"), flac, 1.0);
-    writeAudio (dir.getChildFile ("Keys/Hit.ogg"), ogg, 0.5);
+    writeAudio (dir.getChildFile ("Drums/Beat 120bpm.wav"), Format::wav, 2.0);
+    writeAudio (dir.getChildFile ("Drums/Groove.wav"), Format::wav, 2.0, 90, { { kf::audio::tags::acidTempo, "90" }, { "acid beats", "3" } });
+    writeAudio (dir.getChildFile ("Keys/Pad.flac"), Format::flac, 1.0);
+    writeAudio (dir.getChildFile ("Keys/Hit.ogg"), Format::ogg, 0.5);
     writeMidi (dir.getChildFile ("Keys/Chords.mid"));
     dir.getChildFile ("Keys/Read Me.txt").replaceWithText ("not a sound");
-    writeAudio (dir.getChildFile (".Hidden.wav"), wav, 0.5);
+    writeAudio (dir.getChildFile (".Hidden.wav"), Format::wav, 0.5);
     return dir;
 }
 
@@ -108,7 +143,7 @@ float loudest (const AnyBuffer& b, int from = 0, int to = -1)
     if (to < 0) to = b.getNumSamples();
     float m = 0;
     for (int c = 0; c < b.getNumChannels(); ++c)
-        for (int i = from; i < to; ++i) m = jmax (m, std::abs (b.getSample (c, i)));
+        for (int i = from; i < to; ++i) m = std::max (m, std::abs (b.getSample (c, i)));
     return m;
 }
 
@@ -172,8 +207,7 @@ TEST ("sounds: the chosen folders are scanned for what Kalibre can read, each on
     CHECK (scanner.waitUntilDone (20000));
     CHECK_EQ (scanner.filesAnalysed(), 0);
     CHECK_EQ ((int) scanner.index().items.size(), 5);
-    WavAudioFormat wav;
-    writeAudio (dir.getChildFile ("Drums/Beat 120bpm.wav"), wav, 3.0);
+    writeAudio (dir.getChildFile ("Drums/Beat 120bpm.wav"), Format::wav, 3.0);
     dir.getChildFile ("Keys/Pad.flac").deleteFile();
     scanner.scan ({ dir.getFullPathName().toStdString() });
     CHECK (scanner.waitUntilDone (20000));
@@ -189,11 +223,10 @@ TEST ("sounds: the chosen folders are scanned for what Kalibre can read, each on
 TEST ("sounds: what a scan has read is saved as it goes, so one stopped part-way (Kalibre quit) carries on where it was; known sounds are only checked")
 {
     const auto dir = libraryFolder ("scan-resume");
-    WavAudioFormat wav;
-    for (int i = 0; i < 30; ++i) writeAudio (dir.getChildFile ("Hit " + String (i) + ".wav"), wav, 0.2);
+    for (int i = 0; i < 30; ++i) writeAudio (dir.getChildFile ("Hit " + String (i) + ".wav"), Format::wav, 0.2);
     const auto indexFile = libraryFolder ("scan-resume-store").getChildFile ("Library Index.json");
     indexFile.deleteFile();
-    WaitableEvent paused, carryOn;
+    kf::WaitableEvent paused, carryOn;
     const auto atQuit = indexFile.getSiblingFile ("Library Index at quit.json");
     {
         LibraryScanner first (indexFile);
@@ -263,25 +296,26 @@ namespace
 void writeShaped (const File& f, double seconds, std::function<float (double)> shape)
 {
     const double rate = 44100;
-    AudioBuffer<float> b (2, (int) (seconds * rate));
+    kf::audio::Buffer<float> b (2, (int) (seconds * rate));
     for (int i = 0; i < b.getNumSamples(); ++i) { const float v = shape (i / rate); b.setSample (0, i, v); b.setSample (1, i, v); }
     f.getParentDirectory().createDirectory();
     f.deleteFile();
-    WavAudioFormat wav;
-    std::unique_ptr<OutputStream> os (f.createOutputStream().release());
-    if (auto w = wav.createWriterFor (os, AudioFormatWriterOptions().withSampleRate (rate).withNumChannels (2).withBitsPerSample (16)))
-        w->writeFromAudioSampleBuffer (b, 0, b.getNumSamples());
+    kf::audio::WriterOptions wavOptions;
+    wavOptions.sampleRate = rate;
+    wavOptions.numChannels = 2;
+    wavOptions.bitsPerSample = 16;
+    if (auto w = kf::audio::Writer::wav (f, wavOptions)) w->write (b.getArrayOfReadPointers(), 2, b.getNumSamples());
 }
 } // namespace
 
 TEST ("sounds: Drums shows only drum sounds, each with its kind: by its name, or heard in an unnamed hit; a kind on its own (0106)")
 {
     const auto dir = libraryFolder ("drum-sounds");
-    const double pi = MathConstants<double>::pi;
+    const double pi = kf::pi<double>;
     writeShaped (dir.getChildFile ("Kick 1.wav"), 0.4, [=] (double t) { return (float) (0.8 * std::exp (-t * 12) * std::sin (2 * pi * 55 * t)); });
     writeShaped (dir.getChildFile ("Snare 2.wav"), 0.3, [=] (double t) { return (float) (0.7 * std::exp (-t * 15) * std::sin (2 * pi * 2000 * t * (1 + t))); });
     writeShaped (dir.getChildFile ("Pad Warm.wav"), 3.0, [=] (double t) { return (float) (0.5 * std::min (1.0, t) * std::sin (2 * pi * 220 * t)); });
-    Random rnd (5);
+    kf::Random rnd (5);
     writeShaped (dir.getChildFile ("Misc/Thing.wav"), 0.15, [&] (double t) { return (float) (0.7 * std::exp (-t * 40) * (rnd.nextFloat() * 2 - 1)); });
     Library lib (dir);
     auto& v = lib.view;
@@ -378,7 +412,7 @@ TEST ("sounds: the player plays the preview through the audio device, starting o
     for (int i = 0; i < 200 && player.progress() < 0; ++i) kf::messages::runDispatchLoopUntil (10);
     CHECK (player.progress() >= 0);
     CHECK_EQ (player.playingPath(), pathOf (dir, "Drums/Beat 120bpm.wav"));
-    AudioBuffer<float> out (2, 2400);   // 0.05 s at 48 kHz
+    kf::audio::Buffer<float> out (2, 2400);   // 0.05 s at 48 kHz
     auto block = [&]
     {
         out.clear();
@@ -409,19 +443,19 @@ TEST ("sounds: Up and Down hear the next sound; folders open and shut; a star ma
     view.hear (first);
     CHECK_EQ (view.list().getSelectedRow(), first);
     CHECK_EQ (view.player().playingPath(), pathOf (dir, "Drums/Beat 120bpm.wav"));
-    view.list().keyPressed (uikf::toKf (KeyPress (KeyPress::downKey)));
+    view.list().keyPressed (kf::ui::Key (kf::ui::Key::down));
     CHECK_EQ (view.list().getSelectedRow(), first + 1);
     CHECK_EQ (view.player().playingPath(), pathOf (dir, "Drums/Groove.wav"));
-    view.list().keyPressed (uikf::toKf (KeyPress (KeyPress::downKey)));   // onto the Keys folder: nothing new heard
+    view.list().keyPressed (kf::ui::Key (kf::ui::Key::down));   // onto the Keys folder: nothing new heard
     CHECK_EQ (view.player().playingPath(), pathOf (dir, "Drums/Groove.wav"));
-    view.list().keyPressed (uikf::toKf (KeyPress (KeyPress::leftKey)));   // shuts it
+    view.list().keyPressed (kf::ui::Key (kf::ui::Key::left));   // shuts it
     CHECK_EQ ((int) view.shown().size(), 5);
-    view.list().keyPressed (uikf::toKf (KeyPress (KeyPress::rightKey)));  // opens it again
+    view.list().keyPressed (kf::ui::Key (kf::ui::Key::right));  // opens it again
     CHECK_EQ ((int) view.shown().size(), 8);
-    view.list().keyPressed (uikf::toKf (KeyPress (KeyPress::downKey)));
+    view.list().keyPressed (kf::ui::Key (kf::ui::Key::down));
     CHECK_EQ (view.player().playingPath(), pathOf (dir, "Keys/Chords.mid"));
-    view.list().keyPressed (uikf::toKf (KeyPress (KeyPress::upKey)));
-    view.list().keyPressed (uikf::toKf (KeyPress (KeyPress::upKey)));
+    view.list().keyPressed (kf::ui::Key (kf::ui::Key::up));
+    view.list().keyPressed (kf::ui::Key (kf::ui::Key::up));
     CHECK_EQ (view.player().playingPath(), pathOf (dir, "Drums/Groove.wav"));
 
     // A favourite, kept in the settings saved; Favourites Only shows just it.
@@ -535,9 +569,8 @@ TEST ("sounds: Library Folders takes a folder out of the search; its sounds leav
 TEST ("sounds: the scan hears each sample's loudness, note and tempo, kept for the next time Kalibre opens (0095)")
 {
     const auto dir = libraryFolder ("heard");
-    WavAudioFormat wav;
-    writeAudio (dir.getChildFile ("Tone.wav"), wav, 4.0, 120);      // two bars at 120, A2 on every beat, no tempo in its name
-    writeAudio (dir.getChildFile ("Tone 96bpm.wav"), wav, 2.0, 120); // its name says 96: that's believed
+    writeAudio (dir.getChildFile ("Tone.wav"), Format::wav, 4.0, 120);      // two bars at 120, A2 on every beat, no tempo in its name
+    writeAudio (dir.getChildFile ("Tone 96bpm.wav"), Format::wav, 2.0, 120); // its name says 96: that's believed
     Library lib (dir);
     const auto& ix = lib.view.scanner().index();
     const auto* tone = find (ix, dir.getChildFile ("Tone.wav"));
@@ -571,7 +604,7 @@ TEST ("sounds: with Auto-Play off, choosing a sound is silent; clicking its pict
     auto& view = lib.view;
     view.settings().open = { dir.getFullPathName().toStdString(), dir.getChildFile ("Drums").getFullPathName().toStdString() };
     view.refreshRows();
-    view.autoPlayToggle().setToggleState (false, sendNotification);
+    view.autoPlayToggle().setToggleState (false, true);
     CHECK (! view.settings().autoPlay);
     view.hear (2);
     CHECK_EQ (view.list().getSelectedRow(), 2);
@@ -587,9 +620,8 @@ TEST ("sounds: with Auto-Play off, choosing a sound is silent; clicking its pict
 TEST ("sounds: a sample put on the timeline split at transients is a clip for each hit, one undo step (0095)")
 {
     const auto dir = libraryFolder ("split");
-    WavAudioFormat wav;
     const auto f = dir.getChildFile ("Four Beats.wav");
-    writeAudio (f, wav, 2.0, 120);   // a hit on each beat: 0, 0.5, 1 and 1.5 s
+    writeAudio (f, Format::wav, 2.0, 120);   // a hit on each beat: 0, 0.5, 1 and 1.5 s
     Library lib (dir);
     auto& c = lib.c;
     c.apply ("Track", [] (Project& p) { edit::addTrack (p, TrackKind::Track, "Drums"); });
@@ -622,15 +654,16 @@ TEST ("split at transients: a Sensitivity, said with how many clips it makes as 
     const auto f = dir.getChildFile ("Loud and Quiet.wav");
     {
         f.deleteFile();
-        AudioBuffer<float> b (1, 96000);
+        kf::audio::Buffer<float> b (1, 96000);
         b.clear();
         for (auto [start, level] : { std::pair { 0, 0.8f }, { 24000, 0.002f }, { 48000, 0.8f }, { 72000, 0.002f } })
             for (int i = 0; i < 4000; ++i)
                 b.setSample (0, start + i, level * std::exp (-i / 800.0f) * std::sin (6.2831853f * 200.0f * i / 48000.0f));
-        WavAudioFormat wav;
-        std::unique_ptr<OutputStream> os (f.createOutputStream().release());
-        auto w = wav.createWriterFor (os, AudioFormatWriterOptions().withSampleRate (48000).withNumChannels (1).withBitsPerSample (24));
-        w->writeFromAudioSampleBuffer (b, 0, b.getNumSamples());
+        kf::audio::WriterOptions wavOptions;
+        wavOptions.sampleRate = 48000;
+        wavOptions.numChannels = 1;
+        wavOptions.bitsPerSample = 24;
+        if (auto w = kf::audio::Writer::wav (f, wavOptions)) w->write (b.getArrayOfReadPointers(), 1, b.getNumSamples());
     }
     Library lib (dir);
     auto& c = lib.c;
@@ -661,9 +694,9 @@ TEST ("split at transients: a Sensitivity, said with how many clips it makes as 
     {
         auto* panel = slider->parent();
         slider->setValue (0.0, kf::ui::Slider::Notify::sync);
-        CHECK_EQ (toJuce (panel->description()), String ("Makes 2 clips, one for each hit."));
+        CHECK_EQ (kf::String (panel->description()), String ("Makes 2 clips, one for each hit."));
         slider->setValue (100.0, kf::ui::Slider::Notify::sync);
-        CHECK_EQ (toJuce (panel->description()), String ("Makes 4 clips, one for each hit."));
+        CHECK_EQ (kf::String (panel->description()), String ("Makes 4 clips, one for each hit."));
         asked->answer (1);
         kf::messages::runDispatchLoopUntil (50);
         CHECK_EQ (c.project.track (t)->clips().size(), (size_t) 4);
@@ -679,9 +712,8 @@ TEST ("sounds: looked through once as Kalibre opens, not again on its own: a fil
     Library lib (dir);
     const auto before = lib.view.scanner().index().items.size();
     CHECK (before > 0);
-    WavAudioFormat wav;
     const auto added = dir.getChildFile ("Keys/Saved Meanwhile.wav");
-    writeAudio (added, wav, 1.0);
+    writeAudio (added, Format::wav, 1.0);
     // A while on, with the window in front again or not: nothing looks.
     kf::messages::runDispatchLoopUntil (300);
     CHECK (! lib.view.scanner().scanning());
@@ -692,7 +724,7 @@ TEST ("sounds: looked through once as Kalibre opens, not again on its own: a fil
     CHECK (find (lib.view.scanner().index(), added) != nullptr);
     CHECK_EQ (lib.view.scanner().index().items.size(), before + 1);
     // And opening Kalibre (the store read again) looks through them once.
-    writeAudio (dir.getChildFile ("Keys/Saved Later.wav"), wav, 1.0);
+    writeAudio (dir.getChildFile ("Keys/Saved Later.wav"), Format::wav, 1.0);
     lib.view.useStore (lib.store);
     CHECK (lib.view.scanner().waitUntilDone (20000));
     CHECK (find (lib.view.scanner().index(), dir.getChildFile ("Keys/Saved Later.wav")) != nullptr);
@@ -711,7 +743,7 @@ TEST ("sounds: Sync switched while a sound plays changes it at once, carrying on
     player.play (*beat, false, 60);   // Sync off: its own tempo
     for (int i = 0; i < 200 && player.progress() < 0; ++i) kf::messages::runDispatchLoopUntil (10);
     CHECK (player.progress() >= 0);
-    AudioBuffer<float> out (2, 2400);
+    kf::audio::Buffer<float> out (2, 2400);
     auto block = [&]
     {
         out.clear();
@@ -755,15 +787,16 @@ TEST ("split at transients: a sample whose first hit comes after its start says 
     const auto f = dir.getChildFile ("Late Hits.wav");
     {
         f.deleteFile();
-        AudioBuffer<float> b (1, 96000);
+        kf::audio::Buffer<float> b (1, 96000);
         b.clear();
         for (int start : { 12000, 36000, 60000 })
             for (int i = 0; i < 4000; ++i)
                 b.setSample (0, start + i, 0.8f * std::exp (-i / 800.0f) * std::sin (6.2831853f * 200.0f * i / 48000.0f));
-        WavAudioFormat wav;
-        std::unique_ptr<OutputStream> os (f.createOutputStream().release());
-        auto w = wav.createWriterFor (os, AudioFormatWriterOptions().withSampleRate (48000).withNumChannels (1).withBitsPerSample (24));
-        w->writeFromAudioSampleBuffer (b, 0, b.getNumSamples());
+        kf::audio::WriterOptions wavOptions;
+        wavOptions.sampleRate = 48000;
+        wavOptions.numChannels = 1;
+        wavOptions.bitsPerSample = 24;
+        if (auto w = kf::audio::Writer::wav (f, wavOptions)) w->write (b.getArrayOfReadPointers(), 1, b.getNumSamples());
     }
     Library lib (dir);
     auto& c = lib.c;

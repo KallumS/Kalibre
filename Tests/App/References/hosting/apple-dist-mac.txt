@@ -1,0 +1,19 @@
+knobs 16
+'Delay' 0 [0.1]
+'Decay' 0.0180360712 [1]
+'Delay Mix' 0.5 [50]
+'Decimation' 0.5 [50]
+'Rounding' 0 [0]
+'Decimation Mix' 0.5 [50]
+'Linear Term' 1 [1]
+'Squared Term' 0 [0]
+'Cubic Term' 0 [0]
+'Polynomial Mix' 0.5 [50]
+'Ring Mod Freq 1' 0.0124382777 [100]
+'Ring Mod Freq 2' 0.0124382777 [100]
+'Ring Mod Balance' 0.5 [50]
+'Ring Mod Mix' 0 [0]
+'Soft Clip Gain' 0.739794016 [-6.0206]
+'Wet/Dry Mix' 0.5 [50]
+sound 2 x 71936 d3a1d0dd57e2c71f
+state 325.hAGaoMGcv.y0AHv.DTfAGfPBJr.CM3.WsEla0YVXiQWcxUlbTQVXzE1UyUmXzkGbk4kbk4FYkIWKwUWXrkFc4QEc4AWYWYWYxMWZu4FUtEVakIQXvAGaOAAi...............D.....LzqCbM...P.AsgqT....H.PYkol....C7C........ABInYlA...TfPHC......F.........vAAAY3HA...f..........IHDx......fBBAC......r.QOBF.....LHDR......PC.........3vulYlY....OHjLlYlDjk1bzAAPRDVclgGD.7EDPPjb001bs.hPoQGHBIWcygF.H.vE.PB.o.PL..D.EAPS.HE.WAf4.rN.sCf7.PO.......f.A.........vC..................P.G.

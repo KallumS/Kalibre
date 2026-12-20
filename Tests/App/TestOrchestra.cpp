@@ -4,14 +4,17 @@
 // stand-in sound card, and rendered.
 #include "Check.h"
 #include "Held.h"   // a view in a window of Kalibre's own (0199 layer 7, piece 8, step c)
-#include "JuceForTests.h"   // JUCE, which Kalibre's headers no longer bring (an API move)
+#include "AudioFormats.h"
+#include "Base64.h"
+#include "Files.h"
+#include "Gain.h"
+#include "Json.h"
 #include "Messages.h"
 
 #include "AudioFiles.h"
 #include "BuiltinInstruments.h"
-#include "OwnProcessor.h"
+#include "DeviceInstance.h"
 #include "Controller.h"
-#include "UiJuce.h"
 #include "Edit.h"
 #include "Engine.h"
 #include "OrchestraDialogs.h"
@@ -22,7 +25,8 @@
 #include "ProjectFile.h"
 
 using namespace kal;
-using namespace juce;
+using kf::String;
+using kf::File;
 
 namespace
 {
@@ -60,7 +64,7 @@ File folder()
 void playLive (Engine& e, double seconds)
 {
     const int n = 512, blocks = (int) std::ceil (seconds * 48000 / n);
-    AudioBuffer<float> in (2, n), block (2, n);
+    kf::audio::Buffer<float> in (2, n), block (2, n);
     in.clear();
     for (int b = 0; b < blocks; ++b)
     {
@@ -79,13 +83,11 @@ void startLive (Engine& e, FakeDevice& device, Controller& c)
     c.refresh();
 }
 
-AudioBuffer<float> read (const File& f)
+kf::audio::Buffer<float> read (const File& f)
 {
-    AudioFormatManager fm;
-    fm.registerBasicFormats();
-    std::unique_ptr<AudioFormatReader> r (fm.createReaderFor (f));
-    AudioBuffer<float> b (2, r ? (int) r->lengthInSamples : 0);
-    if (r) r->read (&b, 0, b.getNumSamples(), 0, true, true);
+    auto r = kf::audio::Reader::open (f);
+    kf::audio::Buffer<float> b (2, r ? (int) r->lengthInSamples : 0);
+    if (r) r->read (b.getArrayOfWritePointers(), 2, 0, b.getNumSamples(), true);
     return b;
 }
 
@@ -166,7 +168,7 @@ TEST ("half time record: the song plays at half speed while recording; the notes
     CHECK (c.halfTimeTake());
     CHECK (std::abs (c.project.tempo.bpmAt (0) - 60.0) < 1e-9);
     playLive (engine, 0.5);                               // half a beat at 60 BPM
-    engine.playIn (kf::midi::Message::noteOn (1, 72, (uint8) 100));
+    engine.playIn (kf::midi::Message::noteOn (1, 72, (std::uint8_t) 100));
     playLive (engine, 1.0);                               // a beat
     engine.playIn (kf::midi::Message::noteOff (1, 72));
     playLive (engine, 0.5);
@@ -204,7 +206,7 @@ TEST ("quick sample record: what's played on an instrument becomes audio on its 
     c.cursor = 0;
     c.quickSampleRecord();
     playLive (engine, 0.25);
-    engine.playIn (kf::midi::Message::noteOn (1, 60, (uint8) 110));
+    engine.playIn (kf::midi::Message::noteOn (1, 60, (std::uint8_t) 110));
     playLive (engine, 0.5);
     engine.playIn (kf::midi::Message::noteOff (1, 60));
     playLive (engine, 0.25);
@@ -253,21 +255,21 @@ TEST ("stems that add up: every track and the rest, played together, are the mix
     const auto mixFile = folder().getChildFile ("Stems").getChildFile ("mix.wav");
     CHECK (engine.render (c.project, folder().getChildFile ("Stems"), mixFile, o, {}, error));
     const auto mix = read (mixFile);
-    AudioBuffer<float> sum (2, mix.getNumSamples());
+    kf::audio::Buffer<float> sum (2, mix.getNumSamples());
     sum.clear();
     for (auto& f : files)
     {
         const auto x = read (f);
-        for (int ch = 0; ch < 2; ++ch) sum.addFrom (ch, 0, x, ch, 0, jmin (x.getNumSamples(), sum.getNumSamples()));
+        for (int ch = 0; ch < 2; ++ch) sum.addFrom (ch, 0, x, ch, 0, std::min (x.getNumSamples(), sum.getNumSamples()));
     }
     float worst = 0;
     for (int ch = 0; ch < 2; ++ch)
-        for (int i = 0; i < mix.getNumSamples(); ++i) worst = jmax (worst, std::abs (sum.getSample (ch, i) - mix.getSample (ch, i)));
+        for (int i = 0; i < mix.getNumSamples(); ++i) worst = std::max (worst, std::abs (sum.getSample (ch, i) - mix.getSample (ch, i)));
     CHECK (worst < 1.0e-6f);
     CHECK (mix.getMagnitude (0, 0, mix.getNumSamples()) > 0.5f);
     // The tracks' own files have no master effect in them: the drums' burst at its own level.
     const auto drums = read (sub.getChildFile ("Drums.wav"));
-    CHECK (std::abs (drums.getMagnitude (0, 0, drums.getNumSamples()) - mix.getMagnitude (0, 0, 48000 / 4) / Decibels::decibelsToGain (4.0f)) < 0.05f);
+    CHECK (std::abs (drums.getMagnitude (0, 0, drums.getNumSamples()) - mix.getMagnitude (0, 0, 48000 / 4) / kf::audio::decibelsToGain (4.0f)) < 0.05f);
 }
 
 TEST ("fx tracks: a clip turns the track's effects on over the master while it lasts, fading in and out; none leaves the mix untouched")
@@ -300,11 +302,11 @@ TEST ("fx tracks: a clip turns the track's effects on over the master while it l
         CHECK (engine.render (c.project, folder().getChildFile ("FxTrack"), f, o, {}, error));
         return read (f);
     };
-    auto rms = [] (const AudioBuffer<float>& b, double from, double to)
+    auto rms = [] (const kf::audio::Buffer<float>& b, double from, double to)
     {
         return b.getRMSLevel (0, (int) (from * 48000), (int) ((to - from) * 48000));
     };
-    auto same = [] (const AudioBuffer<float>& a, const AudioBuffer<float>& b)
+    auto same = [] (const kf::audio::Buffer<float>& a, const kf::audio::Buffer<float>& b)
     {
         if (a.getNumSamples() != b.getNumSamples()) return false;
         for (int ch = 0; ch < 2; ++ch)
@@ -324,7 +326,7 @@ TEST ("fx tracks: a clip turns the track's effects on over the master while it l
     // A clip from 1 s to 2 s: the effect there, and only there.
     const Id region = edit::addMidiClip (c.project, fx, PPQ * 2, PPQ * 2);
     const auto on = render ("clip");
-    const float quarter = Decibels::decibelsToGain (-12.0f);
+    const float quarter = kf::audio::decibelsToGain (-12.0f);
     CHECK (std::abs (rms (on, 0.1, 0.9) - dry) < 0.002f);
     CHECK (std::abs (rms (on, 1.1, 1.9) - dry * quarter) < 0.002f);
     CHECK (std::abs (rms (on, 2.1, 3.9) - dry) < 0.002f);
@@ -332,7 +334,7 @@ TEST ("fx tracks: a clip turns the track's effects on over the master while it l
     // Faded in over half a second: half way in, sin 45 degrees of the effect.
     c.project.clip (region)->audio.fadeIn = 0.5;
     const auto faded = render ("fade");
-    const double g = std::sin (MathConstants<double>::pi / 4);
+    const double g = std::sin (kf::pi<double> / 4);
     CHECK (std::abs (rms (faded, 1.24, 1.26) - dry * (float) (1.0 - g + g * quarter)) < 0.01f);
     CHECK (std::abs (rms (faded, 1.6, 1.9) - dry * quarter) < 0.002f);
 
@@ -363,7 +365,7 @@ TEST ("fx tracks: a clip turns the track's effects on over the master while it l
     edit::addDevice (c.project, fx2, gain (-6.0f), DeviceRole::AudioFx);
     edit::addMidiClip (c.project, fx2, PPQ * 3, PPQ * 4);   // 1.5 s to 3.5 s
     const auto both = render ("both");
-    const float half = Decibels::decibelsToGain (-6.0f);
+    const float half = kf::audio::decibelsToGain (-6.0f);
     CHECK (std::abs (rms (both, 1.6, 1.9) - dry * quarter * half) < 0.002f);
     CHECK (std::abs (rms (both, 2.1, 3.4) - dry * half) < 0.002f);
     // A track routed to the FX track, or sending to it, goes to the master instead: nothing plays into it.
@@ -421,7 +423,7 @@ TEST ("fx tracks: each clip has its own automation of the track's effects, and t
         CHECK (engine.render (c.project, folder().getChildFile ("FxAutomation"), f, o, {}, error));
         return read (f);
     };
-    auto rms = [] (const AudioBuffer<float>& x, double from, double to)
+    auto rms = [] (const kf::audio::Buffer<float>& x, double from, double to)
     {
         return x.getRMSLevel (0, (int) (from * 48000), (int) ((to - from) * 48000));
     };
@@ -492,7 +494,7 @@ TEST ("play chords: chords played on a keyboard revoice the chosen clip's chords
     CHECK (engine.chordInputOn.load());
     auto play = [&] (std::vector<int> keys)
     {
-        for (int k : keys) engine.playIn (kf::midi::Message::noteOn (1, k, (uint8) 100));
+        for (int k : keys) engine.playIn (kf::midi::Message::noteOn (1, k, (std::uint8_t) 100));
         for (int k : keys) engine.playIn (kf::midi::Message::noteOff (1, k));
         kf::messages::runDispatchLoopUntil (50);
     };
@@ -622,13 +624,11 @@ TEST ("seamless loops: the loop with its tail folded in, loop points in the file
     {
         double expect = 0;
         for (int k = i; k < tailed.getNumSamples(); k += 48000) expect += tailed.getSample (0, k);
-        worst = jmax (worst, (float) std::abs (expect - looped.getSample (0, i)));
+        worst = std::max (worst, (float) std::abs (expect - looped.getSample (0, i)));
     }
     CHECK (worst < 1.0e-6f);
-    AudioFormatManager fm;
-    fm.registerBasicFormats();
-    std::unique_ptr<AudioFormatReader> r (fm.createReaderFor (out.getChildFile ("Loop - Loop.wav")));
-    CHECK (r != nullptr && r->metadataValues["NumSampleLoops"] == "1" && r->metadataValues["Loop0End"] == "47999");
+    auto r = kf::audio::Reader::open (out.getChildFile ("Loop - Loop.wav"));
+    CHECK (r != nullptr && r->metadata["NumSampleLoops"] == "1" && r->metadata["Loop0End"] == "47999");
 }
 
 TEST ("loading as needed: an empty track's instrument waits unloaded until it's chosen or given a clip")
@@ -693,13 +693,12 @@ TEST ("loading as needed: a plug-in, patch or preset put on a new track from the
     CHECK (engine.deviceInstance (instrumentOf (t)) != nullptr);
 
     // A preset's Load on a New Track, the same.
-    OwnProcessor synthNow (std::make_unique<KalibreSynth>());   // as the engine holds it (stage 6)
-    MemoryBlock state;
-    synthNow.getStateInformation (state);
-    DynamicObject::Ptr o = new DynamicObject();
-    o->setProperty ("state", state.toBase64Encoding());
+    DeviceInstance synthNow (std::make_unique<KalibreSynth>());   // as the engine holds it (stage 6)
+    const auto state = synthNow.getStateInformation();
+    kf::json::Value o = kf::json::Value::object();
+    o["state"] = kf::base64::blockToText (state.data(), state.size()).toStdString();
     const auto f = File::getSpecialLocation (File::tempDirectory).getChildFile ("Kalibre Test Loaded.kpreset");
-    f.replaceWithText (JSON::toString (var (o.get())));
+    f.replaceWithText (kf::json::toString (o));
     const Id u = c.presetOnNewTrack (instrumentOf (t), f);
     f.deleteFile();
     CHECK (u != 0 && c.focusTrack == u);
@@ -979,11 +978,12 @@ TEST ("UAT 9 December: the export queue keeps a warning, writes every track's no
     const auto xml = out.getChildFile ("QueueUat - Score.musicxml").loadFileAsString();
     CHECK (xml.contains ("Flute") && xml.contains ("Oboe") && xml.contains ("Cello"));
     const auto files = out.getChildFile ("QueueUat - Stems").findChildFiles (File::findFiles, false, "*.wav");
-    StringArray names;
-    for (auto& f : files) names.add (f.getFileNameWithoutExtension());
-    CHECK (! names.contains ("Empty"));
-    CHECK (! names.contains ("Hall"));
-    CHECK (names.contains ("Loud"));
+    std::vector<String> names;
+    for (auto& f : files) names.push_back (f.getFileNameWithoutExtension());
+    const auto has = [&] (const char* n) { return std::find (names.begin(), names.end(), String (n)) != names.end(); };
+    CHECK (! has ("Empty"));
+    CHECK (! has ("Hall"));
+    CHECK (has ("Loud"));
     // Taken out of the queue: said, with Undo.
     c.apply ("Take Out of the Export Queue", [] (Project& p) { p.exportQueue.pop_back(); });
     CHECK_EQ (c.project.exportQueue.size(), (size_t) 2);
@@ -995,12 +995,12 @@ TEST ("UAT 9 December: the export queue's window and its buttons stay put howeve
     Engine engine (plugins);
     Controller c (engine);
     c.project = Project();
-    struct Shape { juce::Rectangle<int> window; std::vector<juce::Rectangle<int>> buttons; std::vector<bool> on; };
+    struct Shape { kf::draw::IntRect window; std::vector<kf::draw::IntRect> buttons; std::vector<bool> on; };
     auto shape = [&c]
     {
         // Laid out as Kalibre's own question window lays it out over the main window (JUCE's AlertWindow before, 0199 layer 7, piece 8).
         kf::ui::QuestionView w (orchestra::exportQueueWindow (c), 1440.0f, 900.0f);
-        auto whole = [] (kf::draw::Rect r) { return juce::Rectangle<int> ((int) std::lround (r.x), (int) std::lround (r.y), (int) std::lround (r.w), (int) std::lround (r.h)); };
+        auto whole = [] (kf::draw::Rect r) { return kf::draw::IntRect ((int) std::lround (r.x), (int) std::lround (r.y), (int) std::lround (r.w), (int) std::lround (r.h)); };
         Shape s;
         s.window = whole (w.bounds());
         for (int i = 0; i < w.buttonCount(); ++i)

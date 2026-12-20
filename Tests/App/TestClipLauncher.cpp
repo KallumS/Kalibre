@@ -3,13 +3,15 @@
 
 #include "Check.h"
 #include "Held.h"   // a view in a window of Kalibre's own (0199 layer 7, piece 8, step c)
-#include "JuceForTests.h"   // JUCE, which Kalibre's headers no longer bring (an API move)
+#include "AudioFormats.h"
+#include "Base64.h"
+#include "Files.h"
 #include "Messages.h"
 #include "MadeDevice.h"
 #include "Arrange.h"
 #include "BuiltinInstruments.h"
 #include "ClipLauncherDevice.h"
-#include "OwnProcessor.h"
+#include "DeviceInstance.h"
 #include "Controller.h"
 #include "Edit.h"
 #include "Engine.h"
@@ -17,23 +19,24 @@
 #include "Theme.h"
 
 using namespace kal;
-using namespace juce;
+using kf::File;
+using kf::String;
 
 namespace
 {
-struct Head : AudioPlayHead
+struct Head : kf::audio::PlayHead
 {
     double ppq = 0, bpm = 120;
     bool playing = true, looping = false;
     double loopStart = 0, loopEnd = 0;
-    Optional<PositionInfo> getPosition() const override
+    std::optional<kf::audio::Position> getPosition() const override
     {
-        PositionInfo p;
-        p.setPpqPosition (ppq);
-        p.setBpm (bpm);
-        p.setIsPlaying (playing);
-        p.setIsLooping (looping);
-        p.setLoopPoints (LoopPoints { loopStart, loopEnd });
+        kf::audio::Position p;
+        p.ppq = ppq;
+        p.bpm = bpm;
+        p.playing = playing;
+        p.looping = looping;
+        p.loop = kf::audio::Position::Loop { loopStart, loopEnd };
         return p;
     }
 };
@@ -44,30 +47,31 @@ File rampFile (const String& name, int frames, double rate = 48000)
     auto f = File::getSpecialLocation (File::tempDirectory).getChildFile ("kalibre-launcher-tests").getChildFile (name);
     f.getParentDirectory().createDirectory();
     f.deleteFile();
-    AudioBuffer<float> b (2, frames);
+    kf::audio::Buffer<float> b (2, frames);
     for (int i = 0; i < frames; ++i) { b.setSample (0, i, (float) i / (float) frames); b.setSample (1, i, -(float) i / (float) frames); }
-    WavAudioFormat wav;
-    std::unique_ptr<OutputStream> os (f.createOutputStream());
-    std::unique_ptr<AudioFormatWriter> w (wav.createWriterFor (os.get(), rate, 2, 32, {}, 0));
-    if (w) { os.release(); w->writeFromAudioSampleBuffer (b, 0, frames); }
+    kf::audio::WriterOptions options;
+    options.sampleRate = rate;
+    options.numChannels = 2;
+    options.bitsPerSample = 32;
+    if (auto w = kf::audio::Writer::wav (f, options)) w->write (b.getArrayOfReadPointers(), 2, frames);
     return f;
 }
 
-// The Clip Launcher as the engine holds it (OwnProcessor, stage 6): JUCE's calls go
-// to `held`, the launcher's own to `p`.
+// The Clip Launcher as the engine holds it (a DeviceInstance, stage 6): the engine's
+// calls go to `held`, the launcher's own to `p`.
 struct Launcher
 {
     Launcher() : held (std::make_unique<ClipLauncherProcessor>()), p (*kfOf<ClipLauncherProcessor> (&held)) {}
-    OwnProcessor held;
+    DeviceInstance held;
     ClipLauncherProcessor& p;
 };
 
 // One block at `ppq`; the left channel back.
-std::vector<float> play (AudioProcessor& p, Head& head, double ppq, int n = 512)
+std::vector<float> play (DeviceInstance& p, Head& head, double ppq, int n = 512)
 {
     head.ppq = ppq;
-    AudioBuffer<float> b (2, n);
-    MidiBuffer m;
+    kf::audio::Buffer<float> b (2, n);
+    kf::midi::Buffer m;
     p.processBlock (b, m);
     return std::vector<float> (b.getReadPointer (0), b.getReadPointer (0) + n);
 }
@@ -164,12 +168,11 @@ TEST ("clip launcher: saved with the song and read back; a sample dropped takes 
     CHECK_EQ (p.grid().at (0, 0).beats, 3.0);
     ClipLauncherProcessor::songBpm = nullptr;
 
-    MemoryBlock m;
-    held.getStateInformation (m);
+    const auto m = held.getStateInformation();
     Launcher other;
     auto& q = other.p;
     other.held.prepareToPlay (48000, 512);
-    other.held.setStateInformation (m.getData(), (int) m.getSize());
+    other.held.setStateInformation (m.data(), (int) m.size());
     CHECK (q.grid() == p.grid());
     CHECK (q.loaded (2, 1));
 }
@@ -203,24 +206,22 @@ TEST ("clip launcher: a Clip Launcher track, its launcher loaded; a MIDI clip dr
     CHECK_EQ (c.history.size(), steps + 1);
     // As long as the clip: 8 beats at 120, 4 s.
     {
-        AudioFormatManager fm;
-        fm.registerBasicFormats();
-        std::unique_ptr<AudioFormatReader> r (fm.createReaderFor (File (String (s.file))));
+        auto r = kf::audio::Reader::open (File (String (s.file)));
         CHECK (r != nullptr);
         if (r)
         {
             CHECK (std::abs ((double) r->lengthInSamples / r->sampleRate - 4.0) < 0.01);
-            AudioBuffer<float> b ((int) r->numChannels, (int) r->lengthInSamples);
-            r->read (&b, 0, b.getNumSamples(), 0, true, true);
+            kf::audio::Buffer<float> b ((int) r->numChannels, (int) r->lengthInSamples);
+            r->read (b.getArrayOfWritePointers(), b.getNumChannels(), 0, b.getNumSamples(), true);
             CHECK (b.getMagnitude (0, b.getNumSamples()) > 0.01f);   // the synth's notes are in it
         }
     }
     // The song keeps it: what the device saves is in the project.
     c.storeDeviceStates();
     {
-        MemoryBlock saved;
-        CHECK (saved.fromBase64Encoding (String (c.project.device (dev)->state.str())));
-        CHECK (saved.toString().contains ("Riff"));
+        std::string saved;
+        CHECK (kf::base64::blockFromText (String (c.project.device (dev)->state.str()), saved));
+        CHECK (saved.find ("Riff") != std::string::npos);
     }
     CHECK (c.undo());
     p = kfOf<ClipLauncherProcessor> (engine.deviceInstance (dev));
@@ -244,15 +245,15 @@ TEST ("clip launcher: its window: eight by eight; a click on a clip, a column's 
         CHECK ((*ed)->getHeight() >= theme::px (34) + theme::px (26) + 8 * theme::px (34));
         ed->setSize (900, 500);
         // Where things are, as its window lays them out.
-        const auto area = juce::Rectangle<int> (0, 0, (*ed)->getWidth(), (*ed)->getHeight()).reduced (theme::px (8)).withTrimmedTop (theme::px (34));
+        const auto area = kf::draw::IntRect (0, 0, (*ed)->getWidth(), (*ed)->getHeight()).reduced (theme::px (8)).withTrimmedTop (theme::px (34));
         const int hw = theme::px (34), hh = theme::px (26);
         const int cw = (area.getWidth() - hw) / 8, rh = (area.getHeight() - hh) / 8;
-        auto cellAt = [&] (int c, int r) { return juce::Point<int> (area.getX() + hw + c * cw + cw / 2, area.getY() + hh + r * rh + rh / 2); };
-        auto columnAt = [&] (int c) { return juce::Point<int> (area.getX() + hw + c * cw + cw / 2, area.getY() + hh / 2); };
-        auto rowAt = [&] (int r) { return juce::Point<int> (area.getX() + hw / 2, area.getY() + hh + r * rh + rh / 2); };
+        auto cellAt = [&] (int c, int r) { return kf::draw::IntPoint (area.getX() + hw + c * cw + cw / 2, area.getY() + hh + r * rh + rh / 2); };
+        auto columnAt = [&] (int c) { return kf::draw::IntPoint (area.getX() + hw + c * cw + cw / 2, area.getY() + hh / 2); };
+        auto rowAt = [&] (int r) { return kf::draw::IntPoint (area.getX() + hw / 2, area.getY() + hh + r * rh + rh / 2); };
         // Its view of Kalibre's own fills the window (0197): the clicks go to it.
         kf::ui::View* surface = (*ed)->children().empty() ? ed->get() : (*ed)->children().front();
-        auto click = [&] (juce::Point<int> at, int mods = kf::ui::Modifiers::leftButton)
+        auto click = [&] (kf::draw::IntPoint at, int mods = kf::ui::Modifiers::leftButton)
         {
             kf::ui::Mouse e;
             e.position = e.screenPosition = e.downPosition = { (float) at.x, (float) at.y };
@@ -304,14 +305,14 @@ TEST ("clip launcher: a clip dragged down out of the arrangement goes as a drag 
         arrange.resized();
         kf::messages::runDispatchLoopUntil (30);
         // The clip's name bar: the top of where it is.
-        juce::Point<int> on;
+        kf::draw::IntPoint on;
         for (int y = 0; y < 400 && on.y == 0; ++y)
             for (int x = 0; x < 1200; x += 4)
                 if (arrange.clipsInBox ({ x, y, 1, 1 }).count (clip)) { on = { x + 20, y + 4 }; break; }
         CHECK (on.y > 0);
         Id dragged = 0;
         arrange.onClipDraggedOut = [&] (Id id) { dragged = id; };
-        auto ev = [&] (juce::Point<int> at, bool moved)
+        auto ev = [&] (kf::draw::IntPoint at, bool moved)
         {
             kf::ui::Mouse m;
             m.position = { (float) at.x, (float) at.y };
@@ -321,7 +322,7 @@ TEST ("clip launcher: a clip dragged down out of the arrangement goes as a drag 
             return m;
         };
         arrange.mouseDown (ev (on, false));
-        arrange.mouseDrag (ev (on + juce::Point<int> (0, 30), true));
+        arrange.mouseDrag (ev (on + kf::draw::IntPoint (0, 30), true));
         CHECK_EQ (dragged, Id (0));
         arrange.mouseDrag (ev ({ on.x, 450 }, true));
         CHECK_EQ (dragged, clip);
@@ -347,7 +348,7 @@ TEST ("clip launcher: an export has the clips that are on, in time with the song
     g.at (0, 0) = { "On", ramp.getFullPathName().toStdString(), 4.0, true };
     g.at (1, 0) = { "Off", ramp.getFullPathName().toStdString(), 4.0, false };
     const auto text = launcher::toJson (g);
-    p.device (dev)->state = MemoryBlock (text.data(), text.size()).toBase64Encoding().toStdString();
+    p.device (dev)->state = kf::base64::blockToText (text.data(), text.size()).toStdString();
     p.track (t)->pan = 0;
 
     // From beat 2 (1 s in) for a second: the clip from halfway, as the song would play it there.
@@ -356,13 +357,11 @@ TEST ("clip launcher: an export has the clips that are on, in time with the song
     const auto out = File::getSpecialLocation (File::tempDirectory).getChildFile ("kalibre-launcher-tests").getChildFile ("export.wav");
     kf::String error;
     CHECK (engine.render (p, File::getSpecialLocation (File::tempDirectory), out, o, {}, error));
-    AudioFormatManager fm;
-    fm.registerBasicFormats();
-    std::unique_ptr<AudioFormatReader> r (fm.createReaderFor (out));
+    auto r = kf::audio::Reader::open (out);
     CHECK (r != nullptr);
     if (! r) return;
-    AudioBuffer<float> b (2, (int) r->lengthInSamples);
-    r->read (&b, 0, b.getNumSamples(), 0, true, true);
+    kf::audio::Buffer<float> b (2, (int) r->lengthInSamples);
+    r->read (b.getArrayOfWritePointers(), 2, 0, b.getNumSamples(), true);
     CHECK (b.getNumSamples() >= 47000);
     // A centred track is 0 dB on each side (0081): the clip's left is its place, 0.5 to 1,
     // and only the one that's on (the other would have doubled it).

@@ -1,0 +1,18 @@
+knobs 15
+'Low Filter Type' 0 [0]
+'Low Frequency' 0.00412475085 [100]
+'Low Gain' 0.5 [0]
+'Center Freq 1' 0.0281857979 [625]
+'Center Gain 1' 0.5 [0]
+'Bandwidth 1' 0.661016941 [2]
+'Center Freq 2' 0.114118107 [2500]
+'Center Gain 2' 0.5 [0]
+'Bandwidth 2' 0.661016941 [2]
+'Center Freq 3' 0.228694513 [5000]
+'Center Gain 3' 0.5 [0]
+'Bandwidth 3' 0.661016941 [2]
+'High Filter Type' 0 [0]
+'High Frequency' 0.457847327 [10000]
+'High Gain' 0.5 [0]
+sound 2 x 71936 88d1d64b7e70bcfb
+state 289.hAGaoMGcv.y0AHv.DTfAGfPBJr.CM3vVFIWYwUWYtMVdOsDWsEla0YVXiQWcxUlbTQVXzE1UyUmXzkGbkckckI2bo8laTQWdvUFUtEVakAQ.RDFbvw1SPPH..............7......+LyLy....DfPHC......B.........v.DwAP.....P..........E.D.......fAEwAP.....b..........H.D.......PBEwIP.....n..........K.D........C.........zfQb.D.....N.....fDlkFazAA.RDVclgGVU4FcoQGakQFBWLBL0zSQJ8TTV0s3jmN.......P.A.........vC....................xC

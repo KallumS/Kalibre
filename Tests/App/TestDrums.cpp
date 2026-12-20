@@ -1,20 +1,24 @@
 // Kalibre Drums (decision 0105): its pads, its pattern with the song, choke,
 // plug-ins on pads, its state, undo, and its beat dragged to the timeline.
 #include "Check.h"
-#include "JuceForTests.h"   // JUCE, which Kalibre's headers no longer bring (an API move)
+#include "Files.h"
+#include "DeviceInstance.h"
+#include "Maths.h"
+#include "Gain.h"
+#include "AudioFormats.h"
 #include "Messages.h"
 #include "MadeDevice.h"
 #include "BuiltinInstruments.h"
 #include "Controller.h"
 #include "DrumMachine.h"
-#include "OwnProcessor.h"
 #include "Edit.h"
 #include "Engine.h"
 
 #include <set>
 
 using namespace kal;
-using namespace juce;
+using kf::String;
+using kf::File;
 
 namespace
 {
@@ -30,51 +34,52 @@ File flatSound (const String& name, double seconds, float level, int rate = 4800
 {
     const auto f = drumsFolder().getChildFile (name + ".wav");
     f.deleteFile();
-    AudioBuffer<float> b (2, (int) (seconds * rate));
+    kf::audio::Buffer<float> b (2, (int) (seconds * rate));
     for (int c = 0; c < 2; ++c) for (int i = 0; i < b.getNumSamples(); ++i) b.setSample (c, i, level);
-    WavAudioFormat wav;
-    std::unique_ptr<OutputStream> os (f.createOutputStream().release());
-    auto w = wav.createWriterFor (os, AudioFormatWriterOptions().withSampleRate (rate).withNumChannels (2).withBitsPerSample (32));
-    w->writeFromAudioSampleBuffer (b, 0, b.getNumSamples());
+    kf::audio::WriterOptions wavOptions;
+    wavOptions.sampleRate = rate;
+    wavOptions.numChannels = 2;
+    wavOptions.bitsPerSample = 32;
+    if (auto w = kf::audio::Writer::wav (f, wavOptions)) w->write (b.getArrayOfReadPointers(), 2, b.getNumSamples());
     return f;
 }
 
 // The song's position, as the engine tells a device: playing at 120 BPM, maybe looping.
-struct Head : AudioPlayHead
+struct Head : kf::audio::PlayHead
 {
     double ppq = 0, bpm = 120;
     bool playing = true, looping = false;
     double loopStart = 0, loopEnd = 0;
-    Optional<PositionInfo> getPosition() const override
+    std::optional<kf::audio::Position> getPosition() const override
     {
-        PositionInfo p;
-        p.setPpqPosition (ppq);
-        p.setBpm (bpm);
-        p.setIsPlaying (playing);
-        p.setIsLooping (looping);
-        p.setLoopPoints (LoopPoints { loopStart, loopEnd });
+        kf::audio::Position p;
+        p.ppq = ppq;
+        p.bpm = bpm;
+        p.playing = playing;
+        p.looping = looping;
+        p.loop = kf::audio::Position::Loop { loopStart, loopEnd };
         return p;
     }
 };
 
-// Kalibre Drums as the engine holds them (OwnProcessor, stage 6): JUCE's calls go to
+// Kalibre Drums as the engine holds them (a DeviceInstance, stage 6): the engine's calls go to
 // `held`, the drums' own to `d`.
 struct Drums
 {
     explicit Drums (PluginManager& pm) : held (std::make_unique<DrumMachine> (pm)), d (*kfOf<DrumMachine> (&held)) {}
-    OwnProcessor held;
+    DeviceInstance held;
     DrumMachine& d;
 };
 
 // Plays the device for `blocks` blocks of `n`, moving the head on (round its loop); the left channel.
-std::vector<float> play (AudioProcessor& d, Head& h, int blocks, int n = 512, MidiBuffer first = {})
+std::vector<float> play (DeviceInstance& d, Head& h, int blocks, int n = 512, kf::midi::Buffer first = {})
 {
     std::vector<float> out;
     const double perQ = 48000.0 * 60.0 / h.bpm;
     for (int b = 0; b < blocks; ++b)
     {
-        AudioBuffer<float> buf (2, n);
-        MidiBuffer m;
+        kf::audio::Buffer<float> buf (2, n);
+        kf::midi::Buffer m;
         if (b == 0) m = first;
         d.processBlock (buf, m);
         for (int i = 0; i < n; ++i) out.push_back (buf.getSample (0, i));
@@ -110,21 +115,21 @@ TEST ("drums: a pad's sample plays on its note, as loud as the hit and the pad's
     k.pads[0].pan = -1.0;   // all to the left
     d.setKit (k);
     CHECK (d.padSounds (0));
-    AudioBuffer<float> buf (2, 512);
-    MidiBuffer m;
-    m.addEvent (MidiMessage::noteOn (1, 36, (uint8) 127), 100);
-    m.addEvent (MidiMessage::noteOn (1, 38, (uint8) 127), 100);
+    kf::audio::Buffer<float> buf (2, 512);
+    kf::midi::Buffer m;
+    m.addEvent (kf::midi::Message::noteOn (1, 36, (std::uint8_t) 127), 100);
+    m.addEvent (kf::midi::Message::noteOn (1, 38, (std::uint8_t) 127), 100);
     held.processBlock (buf, m);
     CHECK_EQ (buf.getSample (0, 99), 0.0f);
     // Full left at constant power: the left at sqrt 2, the pad 6 dB down, the hit at full velocity.
-    const float want = 0.5f * Decibels::decibelsToGain (-6.0f) * MathConstants<float>::sqrt2;
+    const float want = 0.5f * kf::audio::decibelsToGain (-6.0f) * kf::sqrt2<float>;
     CHECK (std::abs (buf.getSample (0, 100) - want) < 1e-4f);
     CHECK (std::abs (buf.getSample (1, 100)) < 1e-6f);
     // A softer hit, softer.
     d.reset();
-    AudioBuffer<float> soft (2, 512);
-    MidiBuffer m2;
-    m2.addEvent (MidiMessage::noteOn (1, 36, (uint8) 64), 0);
+    kf::audio::Buffer<float> soft (2, 512);
+    kf::midi::Buffer m2;
+    m2.addEvent (kf::midi::Message::noteOn (1, 36, (std::uint8_t) 64), 0);
     held.processBlock (soft, m2);
     CHECK (std::abs (soft.getSample (0, 0) - want * 64.0f / 127.0f) < 1e-4f);
 }
@@ -198,10 +203,10 @@ TEST ("drums: in a choke group the closed hat stops the open one on its very sam
     k.playsPattern = false;
     k.pads[4].sample = flatSound ("open hat", 1.0, 0.3f).getFullPathName().toStdString();   // Open Hat
     d.setKit (k);
-    AudioBuffer<float> buf (2, 512);
-    MidiBuffer m;
-    m.addEvent (MidiMessage::noteOn (1, 46, (uint8) 127), 0);
-    m.addEvent (MidiMessage::noteOn (1, 42, (uint8) 127), 300);   // the closed hat: no sound of its own here
+    kf::audio::Buffer<float> buf (2, 512);
+    kf::midi::Buffer m;
+    m.addEvent (kf::midi::Message::noteOn (1, 46, (std::uint8_t) 127), 0);
+    m.addEvent (kf::midi::Message::noteOn (1, 42, (std::uint8_t) 127), 300);   // the closed hat: no sound of its own here
     held.processBlock (buf, m);
     CHECK (std::abs (buf.getSample (0, 299)) > 0.1f);
     CHECK_EQ (buf.getSample (0, 300), 0.0f);
@@ -228,20 +233,19 @@ TEST ("drums: a pad can be a plug-in, sent its note on each hit; its settings ar
     float loudest = 0;
     for (int b = 0; b < 10; ++b)
     {
-        AudioBuffer<float> buf (2, 512);
-        MidiBuffer m;
-        if (b == 0) m.addEvent (MidiMessage::noteOn (1, 39, (uint8) 110), 0);   // the clap's note
+        kf::audio::Buffer<float> buf (2, 512);
+        kf::midi::Buffer m;
+        if (b == 0) m.addEvent (kf::midi::Message::noteOn (1, 39, (std::uint8_t) 110), 0);   // the clap's note
         held.processBlock (buf, m);
-        loudest = jmax (loudest, buf.getMagnitude (0, 512));
+        loudest = std::max (loudest, buf.getMagnitude (0, 512));
     }
     CHECK (loudest > 0.01f);
     // Saved and opened in another: the synth there, with its setting.
-    MemoryBlock state;
-    held.getStateInformation (state);
+    const auto state = held.getStateInformation();
     Drums later (plugins);
     auto& again = later.d;
     later.held.prepareToPlay (48000, 512);
-    later.held.setStateInformation (state.getData(), (int) state.getSize());
+    later.held.setStateInformation (state.data(), (int) state.size());
     CHECK (again.kit().pads[2].hasPlugin());
     CHECK (again.padPlugin (2) != nullptr);
     if (again.padPlugin (2)) CHECK (std::abs (again.padPlugin (2)->getParameters()[3]->getValue() - 0.81f) < 0.001f);
@@ -436,7 +440,7 @@ TEST ("drums: the pattern dragged from its window and let go over the drums' tra
         c.refresh();
         kf::messages::runDispatchLoopUntil (50);
         // What the window's Drag to Timeline button sends, let go below the tracks: on the device's own track.
-        const String what = "drums:" + String::toHexString ((pointer_sized_int) d);
+        const String what = "drums:" + String::toHexString ((long long) (std::intptr_t) d);
         const kf::ui::DragItem drop { kf::String (what.toStdString()), nullptr, { 700.0f, 590.0f } };
         CHECK (arrange.interestedInDrag (drop));
         arrange.dropped (drop);
@@ -446,7 +450,7 @@ TEST ("drums: the pattern dragged from its window and let go over the drums' tra
         CHECK (! d->kit().playsPattern);
         // Let go a little after a bar line: on the bar, not the sixteenth after (found in the UAT).
         const Tick bar3 = c.project.tempo.barStart (2);
-        const int x = roundToInt (arrange.xOfTick (bar3 + PPQ / 3));
+        const int x = kf::roundToInt (arrange.xOfTick (bar3 + PPQ / 3));
         const kf::ui::DragItem nearBar { kf::String (what.toStdString()), nullptr, { (float) x, 590.0f } };
         arrange.dropped (nearBar);
         bool onTheBar = false;
@@ -518,7 +522,7 @@ TEST ("sampler: Random Sample loads any sound from the Sounds folders, a new one
         CHECK_EQ (c.history.size(), steps + 1);
         CHECK (s->file() == pad);
         CHECK (s->sample().getNumSamples() > 0);
-        CHECK_EQ (roundToInt (s->value (KalibreSampler::Root)), 57);
+        CHECK_EQ (kf::roundToInt (s->value (KalibreSampler::Root)), 57);
         CHECK (c.message.contains ("Pad A3"));
 
         // A loop with no one note: the other one, the Root Note left as it is.
@@ -526,14 +530,14 @@ TEST ("sampler: Random Sample loads any sound from the Sounds folders, a new one
         click();
         CHECK_EQ (c.history.size(), steps + 2);
         CHECK (s->file() == loop);
-        CHECK_EQ (roundToInt (s->value (KalibreSampler::Root)), 57);
+        CHECK_EQ (kf::roundToInt (s->value (KalibreSampler::Root)), 57);
 
         // Undo: the pad again; then none, Root back to C4.
         if (! undo()) return;
         CHECK (s->file() == pad);
         if (! undo()) return;
         CHECK (s->sample().getNumSamples() == 0);
-        CHECK_EQ (roundToInt (s->value (KalibreSampler::Root)), 60);
+        CHECK_EQ (kf::roundToInt (s->value (KalibreSampler::Root)), 60);
 
         // A sound dropped on it from the browser: one undo step too.
         auto* target = dynamic_cast<kf::ui::DropTarget*> (ed->get());   // as Kalibre's own window hands a drop on
@@ -548,7 +552,7 @@ TEST ("sampler: Random Sample loads any sound from the Sounds folders, a new one
         // A pad dropped on it: in tune too, its Root Note the note the scan heard (found in the UAT).
         target->dropped (kf::ui::DragItem { kf::String (("file:" + pad.getFullPathName()).toStdString()), nullptr, {} });
         CHECK (s->file() == pad);
-        CHECK_EQ (roundToInt (s->value (KalibreSampler::Root)), 57);
+        CHECK_EQ (kf::roundToInt (s->value (KalibreSampler::Root)), 57);
         c.soundsIndex = nullptr;
     }
 }
@@ -612,7 +616,7 @@ TEST ("built-in instruments: their knob panels draw the same every time: the gro
                     differing += first.pixel (x, y) != third.pixel (x, y);
             if (differing > 0) std::printf ("    %s: %d pixels moved between drawings\n", ref.name.c_str(), differing);
             CHECK_EQ (differing, 0);
-            ignoreUnused (second);
+            kf::ignoreUnused (second);
         }
     }
 }
@@ -622,7 +626,7 @@ TEST ("drums: every pad can be reached in a short panel: the rows scroll (found 
     theme::LookAndFeel look;
     {
         PluginManager plugins;
-        OwnProcessor d (std::make_unique<DrumMachine> (plugins));   // as the engine holds it
+        DeviceInstance d (std::make_unique<DrumMachine> (plugins));   // as the engine holds it
         auto ed = testing::heldWindow (d);
         ed->setSize (1100, 200);   // shorter than eight rows
         theme::Viewport* view = findView<theme::Viewport> (**ed);   // Kalibre's own (0197 layer 4)
@@ -663,7 +667,7 @@ TEST ("synth: Kalibre Synth comes with factory presets, each a sound of its own 
             if (block == 40) for (int n : { 48, 55, 60, 64 }) m.addEvent (kf::midi::Message::noteOff (1, n), 0);
             b.clear();
             inst->processBlock (b, m);
-            loudest = jmax (loudest, b.getMagnitude (0, 0, 512));
+            loudest = std::max (loudest, b.getMagnitude (0, 0, 512));
         }
         if (loudest <= 0.01f || loudest >= 1.0f) std::printf ("    %s peaks at %.3f\n", name.toRawUTF8(), loudest);
         CHECK (loudest > 0.01f);

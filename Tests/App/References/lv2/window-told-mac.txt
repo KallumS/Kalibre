@@ -1,0 +1,13 @@
+told when opened: port 12: 1
+told when opened: port 8: patch:Set gain = 1
+told when opened: port 8: patch:Set invert = 0
+told when opened: port 8: patch:Set latency = 0
+told when opened: port 8: patch:Set mode = 0
+told when opened: port 8: patch:Set brightness = 0.5
+told when opened: port 8: patch:Set width = 0.25
+told when opened: port 10: 0
+gain told 3800000009000000000000001c0000001d0000000000000004000000110000002f000000000000001e000000000000000400000005000000a4703d3f00000000
+told when turned: port 10: 0
+told when turned: port 12: 0
+told when turned: port 8: patch:Set gain = 0.74
+sent 3800000009000000000000001c0000001d00000000000000040000001100000034000000000000001e000000000000000400000005000000703d4a3f00000000 [port 9: patch:Set width = 0.79]

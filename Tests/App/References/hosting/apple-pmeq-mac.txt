@@ -1,0 +1,6 @@
+knobs 3
+'Center Frequency' 0.0907861218 [2000]
+'Q' 0.473684222 [10]
+'Gain' 0.5 [0]
+sound 2 x 71936 88d1d64b7e70bcfb
+state 175.hAGaoMGcv.i0AHv.DTfAGfPBJr.CT4VXsUFWsEla0YVXiQWcxUlbTQVXzEFUzkGbkc0b0IFc4AWYWYWYxMWZu4FVU4FcoQGakQlDgAGbr8DDj...............C.....fQtocl....ADDH......f......HQX0YFdR.WakEGD.fPEZbBKwjSPJ8jc6AH.......P.A.........PC....................BB
