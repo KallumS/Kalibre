@@ -436,7 +436,6 @@ NSMenuItem* standard (NSMenu* menu, NSString* title, SEL action, NSString* key, 
 
 void setMacMenuBar (const MacMenuBar* bar)
 {
-    if (auto& juces = carriers().beforeMacMenuBar) juces();   // JUCE's menu bar made first, where JUCE started (Build 890)
     [NSApplication sharedApplication];   // made if not yet (a test run alone), as a running app has
 
     NSMenu* main = [[NSMenu alloc] initWithTitle: @"Main"];

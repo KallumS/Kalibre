@@ -32,18 +32,11 @@ Watch* watching (const kf::ui::View& over)
 }
 } // namespace
 
-// Wherever the view's on screen now: in a window of Kalibre's own, or carried by JUCE
-// (the tests', until the bridges go, 0199 layer 7, piece 6).
+// Wherever the view's on screen now, in a window of Kalibre's own.
 std::shared_ptr<void> watchSidewaysSwipes (kf::ui::View& area, std::function<bool (float)> moved)
 {
     auto place = [&area]() -> std::optional<SwipeArea>
     {
-        if (auto& juce = uikf::carriers().nativePlace)
-            if (auto carried = juce (area))
-            {
-                if (! carried->showing) return std::nullopt;
-                return SwipeArea { carried->native, carried->area };
-            }
         if (auto* own = kf::ui::Window::holding (area))
         {
             auto* system = own->getSystem();

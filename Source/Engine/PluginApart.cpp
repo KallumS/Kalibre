@@ -189,13 +189,6 @@ std::function<void (PluginApart&)> PluginApart::onGone;
 
 bool PluginApart::inHelper() { return runningAsHelper.load(); }
 
-std::function<std::unique_ptr<apartplayed::Played> (PluginManager&, const PluginRef&, double, int, kf::String&)>&
-PluginApart::otherPlayedForTests()
-{
-    static std::function<std::unique_ptr<apartplayed::Played> (PluginManager&, const PluginRef&, double, int, kf::String&)> f;
-    return f;
-}
-
 std::function<bool (const PluginRef&)>& PluginApart::rule()
 {
     static std::function<bool (const PluginRef&)> r = [] (const PluginRef& ref)
@@ -1059,12 +1052,7 @@ struct Helper
 #endif
                 kf::String error;
                 kf::String (ref.name).copyToUTF8 (crashcontext::helperPlugin, sizeof (crashcontext::helperPlugin) - 1);   // a crash while it opens is its too
-                if (plugins->juceAskedFor (ref))
-                {
-                    // JUCE's hosting, a test's (Tests/App/JucePlayed.h, until piece 8).
-                    if (auto& other = PluginApart::otherPlayedForTests()) plugin = other (*plugins, ref, rate, block, error);
-                }
-                else if (auto d = plugins->create (ref, rate, block, error)) plugin = std::make_unique<OwnPlayed> (std::move (d));
+                if (auto d = plugins->create (ref, rate, block, error)) plugin = std::make_unique<OwnPlayed> (std::move (d));
                 if (plugin == nullptr) { o.writeString (error.isNotEmpty() ? error : kf::String ("it couldn't be opened")); return false; }
                 plugin->name().copyToUTF8 (crashcontext::helperPlugin, sizeof (crashcontext::helperPlugin) - 1);
                 parameterCount = kf::smallest (plugin->parameters(), wire::maxParameters);

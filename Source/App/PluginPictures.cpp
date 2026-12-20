@@ -192,8 +192,6 @@ kf::draw::Image grab (kf::ui::View& v)
             if (! looksBlank (drawn)) return drawn;
             return img.isValid() ? img : drawn;
         }
-    // Carried by JUCE (the tests' and the tools'): its carrier's.
-    if (auto& carried = uikf::carriers().pictureOf) return carried (v);
     return {};
 }
 

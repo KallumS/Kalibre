@@ -99,19 +99,12 @@ struct ByKalibre : public SettingsWindow::Shown
 };
 } // namespace
 
-SettingsWindow::OtherWindow& SettingsWindow::otherWindowForTests()
-{
-    static OtherWindow other;
-    return other;
-}
-
 SettingsWindow::SettingsWindow (const kf::String& title, std::unique_ptr<kf::ui::View> content, int width, int height,
                                 int minWidth, int minHeight, Kind kind)
     : name (title), view (std::move (content)), ground (std::make_unique<Ground> (*view)), madeAs (kind)
 {
     ground->describe (kf::ui::Role::none, kf::String (title.toStdString()));
-    if (auto& other = otherWindowForTests()) shown = other (title, *ground, width, height, minWidth, minHeight, kind);
-    else shown = std::make_unique<ByKalibre> (title, *ground, width, height, minWidth, minHeight, kind);
+    shown = std::make_unique<ByKalibre> (title, *ground, width, height, minWidth, minHeight, kind);
     shown->closable = kind.closable;
 }
 

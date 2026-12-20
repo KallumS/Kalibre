@@ -137,13 +137,6 @@ public:
     // piece 5c). Tests add their own here.
     static PluginFormats makeFormats (std::shared_ptr<lv2::World>&);
     static std::function<void (PluginFormats&)>& extraFormats();
-    // Whether the test program has JUCE's hosting to compare with (it hands it in, and
-    // keeps it: Tests/App/JucePlayed.h, until piece 8). Never in Kalibre itself.
-    static bool& juceToCompareForTests();
-    // Whether a test has asked for JUCE's hosting of this one (vst3::choose (false), ...)
-    // and it isn't to be apart: then the test asks JUCE's itself (0199 layer 7, piece 5c:
-    // create gives Kalibre's own devices only). Never in Kalibre itself.
-    bool juceAskedFor (const PluginRef&) const;
     // How long a plug-in may take to be looked at before it's given up on.
     int timeoutMs = 120000;
     // The program run as the helper: this one, unless a test says otherwise.

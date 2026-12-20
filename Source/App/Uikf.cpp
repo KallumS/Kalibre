@@ -31,7 +31,6 @@ namespace kal::uikf
 {
 using kf::ui::Key;
 
-Carriers& carriers() { static Carriers c; return c; }
 
 Event::Event (const kf::ui::Mouse& m)
     : mouse (m), position (m.position.x, m.position.y), mouseDownPosition (m.downPosition.x, m.downPosition.y),
@@ -41,8 +40,6 @@ Event::Event (const kf::ui::Mouse& m)
 
 std::optional<kf::draw::IntRect> screenArea (const kf::ui::View& v)
 {
-    if (auto& juce = carriers().screenArea)
-        if (auto r = juce (v)) return r;
     if (auto* w = kf::ui::Window::holding (v)) return w->screenAreaOf (v).toNearestInt();
     return std::nullopt;
 }
@@ -67,8 +64,6 @@ bool drawnMenus()
     return true;
    #endif
 }
-
-OtherMenus& otherMenusForTests() { static OtherMenus other; return other; }
 
 bool macMenusOn()
 {
@@ -112,15 +107,13 @@ void chooseInHeldMenu (int id) { answerHeld (id); }
 
 bool menuOpen()
 {
-    auto& other = otherMenusForTests();
-    return held() || kf::ui::DrawnMenu::isOpen() || (other.open && other.open());
+    return held() || kf::ui::DrawnMenu::isOpen();
 }
 
 void dismissMenus()
 {
     answerHeld (0);
     kf::ui::DrawnMenu::dismissAll();
-    if (auto& other = otherMenusForTests(); other.dismiss) other.dismiss();
    #if KF_MAC
     dismissMacMenus();
    #endif
@@ -134,15 +127,6 @@ void showMacList (const kf::ui::Menu&, kf::draw::IntRect box, const kf::ui::Menu
 
 namespace
 {
-// A test's other menu (JUCE's), in place of Kalibre's own while it's set.
-bool shownOther (const kf::ui::Menu& menu, const MenuPlace& place, Answer& answer)
-{
-    auto& other = otherMenusForTests();
-    if (! other.show) return false;
-    other.show (menu, place, std::move (answer));
-    return true;
-}
-
 // None of Kalibre's could be shown (Linux with no screen): answered 0, as a menu let go of.
 void notShown (Answer& answer)
 {
@@ -217,8 +201,6 @@ kf::ui::DrawnMenu::System drawnMenuSystem()
     };
     s.inFront = [] { return kf::ui::inFront(); };
     s.now = [] { return kf::time::msCounter(); };
-    // JUCE's windows (the tests'), told of the pointer while a menu is open (UiJuce.cpp).
-    s.watchOthers = [] (bool on) { if (auto& w = carriers().watchPointer) w (on); };
     return s;
 }
 
@@ -324,7 +306,7 @@ bool shownOwnList (const kf::ui::Menu& menu, kf::draw::IntRect box, const kf::ui
 
 void showPlaced (const kf::ui::Menu& menu, const MenuPlace& place, Answer answer)
 {
-    if (shownOther (menu, place, answer) || shownDrawn (menu, place, answer)) return;
+    if (shownDrawn (menu, place, answer)) return;
     if (! (place.list != nullptr && place.list->oneColumn && place.area ? shownOwnList (menu, *place.area, *place.list, answer)
                                                                          : shownOwn (menu, place.atPointer ? std::nullopt : place.area, answer)))
         notShown (answer);
@@ -332,14 +314,12 @@ void showPlaced (const kf::ui::Menu& menu, const MenuPlace& place, Answer answer
 
 void show (const kf::ui::Menu& menu, Answer answer)
 {
-    if (shownOther (menu, {}, answer) || shownDrawn (menu, {}, answer) || shownOwn (menu, std::nullopt, answer)) return;
+    if (shownDrawn (menu, {}, answer) || shownOwn (menu, std::nullopt, answer)) return;
     notShown (answer);
 }
 
 void show (const kf::ui::Menu& menu, const kf::ui::View* beside, Answer answer)
 {
-    // Carried by JUCE (the tests): beside its carrier, as JUCE's menus were.
-    if (auto& juce = carriers().showBeside; juce && beside != nullptr && juce (menu, *beside, answer)) return;
     // Beside it on the screen; at the pointer if it isn't on the screen.
     if (beside != nullptr)
         if (const auto area = screenArea (*beside)) { showAt (menu, *area, std::move (answer)); return; }
@@ -348,7 +328,7 @@ void show (const kf::ui::Menu& menu, const kf::ui::View* beside, Answer answer)
 
 void showAt (const kf::ui::Menu& menu, kf::draw::IntRect screenArea, Answer answer)
 {
-    if (shownOther (menu, { screenArea }, answer) || shownDrawn (menu, { screenArea }, answer)) return;
+    if (shownDrawn (menu, { screenArea }, answer)) return;
     if (! shownOwn (menu, screenArea, answer)) notShown (answer);
 }
 
@@ -357,7 +337,6 @@ void showList (const kf::ui::Menu& menu, kf::draw::IntRect screenArea, const kf:
     MenuPlace place;
     place.area = screenArea;
     place.list = &shape;
-    if (shownOther (menu, place, answer)) return;
     if (shownDrawn (menu, place, answer)) return;
     if (! shownOwnList (menu, screenArea, shape, answer)) notShown (answer);
 }
@@ -464,8 +443,6 @@ bool askedInOwn (const kf::ui::Question&, Answered&) { return false; }
 void ask (const kf::ui::Question& q, Answered answer)
 {
     if (askedInOwn (q, answer)) return;
-    // In a JUCE window (the tests' JUCE main window): JUCE's way (UiJuce.cpp).
-    if (auto& juce = carriers().ask; juce && juce (q, answer)) return;
     // Nowhere to ask it (no window yet): answered as let go of, after the call.
     if (answer) kf::messages::post ([answer, q] { answer (0, q); });
 }
@@ -475,7 +452,6 @@ kf::ui::QuestionView* askedOnScreen()
    #if KF_MAC || KF_WINDOWS || KF_HAS_OWN_WINDOW_LINUX
     if (! OwnQuestion::open().empty()) return &OwnQuestion::open().back()->view;
    #endif
-    if (auto& juce = carriers().asked) return juce();
     return nullptr;
 }
 } // namespace kal::uikf
@@ -739,11 +715,10 @@ void setUpSystem()
     static bool done = false;
     if (std::exchange (done, true)) return;
     kf::ui::setClipboard (&kf::ui::systemClipboard());
-    // While a system's panel or JUCE's modal part is open, a window of Kalibre's
-    // own gives it the press and the keys, as JUCE's own windows did (0197 layer 7):
-    // the question's keys stay the question's.
+    // While a system's Open or Save panel is open, a window of Kalibre's own gives
+    // it the press and the keys, as JUCE's own windows did (0197 layer 7).
     kf::ui::Window::setGate ({
-        [] { auto& held = carriers().modalHeld; return systemFilePanelOpen() || (held && held()); },
+        [] { return systemFilePanelOpen(); },
         []
         {
            #if KF_MAC
@@ -751,12 +726,9 @@ void setUpSystem()
            #elif KF_WINDOWS
             if (systemFilePanelOpen()) { frontWinPanel(); return; }   // Windows' own (0199 layer 5)
            #endif
-            if (auto& tell = carriers().modalAttempted) tell();
         },
-        [] (const kf::ui::Key& k)
+        [] (const kf::ui::Key&)
         {
-            if (! systemFilePanelOpen())
-                if (auto& to = carriers().modalKey) to (k);
             return true;   // used either way: the windows it's held back from don't get it
         } });
     // A window of Kalibre's own shows its menus as Kalibre's other menus are shown (0197 layer 6).

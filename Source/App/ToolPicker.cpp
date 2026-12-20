@@ -372,8 +372,6 @@ void ToolBox::modesMenu (tools::Tool t)
         m.addItem (i + 1, info.modes[(size_t) i].name, true, state.tool == t && state.modeOf (t) == i);
     // Beside the tool's cell, on the screen (the box's window is where it is).
     auto cell = cellBounds ((int) (std::find (shown.begin(), shown.end(), t) - shown.begin()));
-    if (auto& juce = uikf::carriers().screenArea)   // where JUCE's window has it, when JUCE carries it
-        if (auto on = juce (*this)) cell = cell.translated (on->x, on->y);
     std::weak_ptr<bool> self (alive);
     uikf::showAt (m, cell, [this, self, t] (int r)
     {

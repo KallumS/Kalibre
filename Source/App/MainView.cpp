@@ -242,11 +242,10 @@ void MainView::setTextSize (float s)
     settingsChanged();
 }
 
-// Every view told of a new theme or text size (JUCE's way while JUCE carries them: its own controls too).
+// Every view told of a new theme or text size.
 void MainView::tellEveryView()
 {
-    if (auto& juce = uikf::carriers().lookChanged; juce && juce (*this)) {}
-    else forEveryView (*this, [] (kf::ui::View& v) { v.themeChanged(); });
+    forEveryView (*this, [] (kf::ui::View& v) { v.themeChanged(); });
 }
 
 // The settings windows (each a window of its own since 0197 layer 7) drawn in the new colours and size.

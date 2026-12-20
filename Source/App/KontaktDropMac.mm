@@ -109,15 +109,11 @@ bool dropFile (DevicePanel& editor, const kf::File& file, kf::draw::Point where,
         }
     };
     find (editor);
-    // Else the window it's in: Kalibre's own, or JUCE's where JUCE carries it (until step 5).
+    // Else the window of Kalibre's own it's in.
     NSView* root = pluginsView;
     if (root == nil)
-    {
         if (auto* w = kf::ui::Window::holding (editor); w != nullptr && w->getSystem() != nullptr)
             root = (__bridge NSView*) w->getSystem()->nativeParent();
-        else if (auto& juce = uikf::carriers().nativePlace)
-            if (auto place = juce (editor)) root = (__bridge NSView*) place->native;
-    }
     if (root == nil || [root window] == nil) return false;
     NSView* target = innermostTakingFiles (root);
     if (target == nil) { said = "no view in its window takes files"; return false; }

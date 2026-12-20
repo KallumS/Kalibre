@@ -170,8 +170,7 @@ void TopBar::showNow()
 {
     update();
     repaint();
-    if (auto& juce = uikf::carriers().drawNow; juce && juce (*this)) {}   // carried by JUCE (the tests')
-    else if (auto* own = kf::ui::Window::holding (*this))
+    if (auto* own = kf::ui::Window::holding (*this))
     {
         if (auto* system = own->getSystem()) system->drawNow();   // Kalibre's own window (0197 layer 7)
     }

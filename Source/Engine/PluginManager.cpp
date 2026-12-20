@@ -68,11 +68,6 @@ std::function<void (PluginFormats&)>& PluginManager::extraFormats()
     return f;
 }
 
-bool& PluginManager::juceToCompareForTests()
-{
-    static bool there = false;
-    return there;
-}
 
 PluginFormats PluginManager::makeFormats (std::shared_ptr<lv2::World>& lv2World)
 {
@@ -926,20 +921,6 @@ DeviceRole PluginManager::roleFor (const Description& d)
     if (d.pluginFormatName != "VST3" && d.numInputChannels == 0 && d.numOutputChannels == 0)
         return DeviceRole::MidiFx;
     return DeviceRole::AudioFx;
-}
-
-bool PluginManager::juceAskedFor (const PluginRef& ref) const
-{
-    if (! juceToCompareForTests() || ref.format == "Kalibre") return false;
-    if (! PluginApart::inHelper() && PluginApart::rule() && PluginApart::rule() (ref)) return false;   // apart: the helper's to ask
-    Description d;
-    if (! descriptionFor (ref, d) || isBlocked (d.fileOrIdentifier)) return false;
-    return (d.pluginFormatName == "VST3" && ! vst3::chosen()) || (d.pluginFormatName == "AudioUnit" && ! au::chosen())
-        || (d.pluginFormatName == "LADSPA" && ! ladspa::chosen())
-       #if ! KF_WINDOWS
-        || (d.pluginFormatName == "LV2" && ! lv2::chosen())
-       #endif
-        ;
 }
 
 std::unique_ptr<DeviceInstance> PluginManager::create (const PluginRef& ref, double sampleRate, int blockSize, kf::String& error)

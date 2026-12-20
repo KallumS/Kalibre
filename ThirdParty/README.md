@@ -1,7 +1,8 @@
 # Third-party code kept with Kalibre
 
 Each folder has the library's own licence beside it. The licences, and
-where each came from, are gathered in `docs/THIRD-PARTY-NOTICES.md`.
+where each came from, are gathered when Kalibre is built into `Licences.txt`
+(`cmake/Licences.cmake`), shipped with each download and shown by About.
 
 | Folder | What | Version | Licence | From |
 | --- | --- | --- | --- | --- |

@@ -1,8 +1,7 @@
 // Kalibre's own half of what the views ask of the system around them (0197,
 // 0199 layer 7, piece 6, step 11): a mouse event with JUCE's names, a view's
 // place in whole numbers, menus, questions, file panels, a device's settings
-// tied to controls. No JUCE: what JUCE still carries (the tests' JUCE windows,
-// until piece 8) is UiJuce.h's, which tells this half through `carriers()`.
+// tied to controls.
 // docs/framework/ui.md.
 
 #pragma once
@@ -108,20 +107,9 @@ struct MenuPlace
     std::function<bool (kf::draw::Point)> overTarget;
     std::function<bool (const kf::ui::Key&)> targetKey;
 };
-// Shown where it was asked for: the test's other menu if one's set, else Kalibre's
-// drawn one, else the Mac's own; answered 0 if none can be (UiJuce's JUCE half
-// shows beside a JUCE Component this way).
+// Shown where it was asked for: Kalibre's drawn one, else the Mac's own; answered 0
+// if none can be.
 void showPlaced (const kf::ui::Menu&, const MenuPlace&, Answer);
-// The test program's other menus (JUCE's PopupMenu, to compare with until 0199's
-// piece 8, Tests/App/JuceMenus.h): shown in place of Kalibre's own while `show` is
-// set; never set in Kalibre.
-struct OtherMenus
-{
-    std::function<void (const kf::ui::Menu&, const MenuPlace&, Answer)> show;
-    std::function<bool()> open;      // one of them open now
-    std::function<void()> dismiss;   // every one open let go of
-};
-OtherMenus& otherMenusForTests();
 // The test program: the Mac's own menus held open, not put on the screen (an NSMenu
 // holds the program until a person answers it). The one held is answered 0 when
 // another opens or it's let go of, as JUCE's open menu is.
@@ -247,50 +235,6 @@ private:
 // Where a view is on the screen, whatever carries it (a window of Kalibre's own,
 // 0197 layer 7, or JUCE's Component in the tests); none if it isn't on the screen.
 std::optional<kf::draw::IntRect> screenArea (const kf::ui::View&);
-
-// What JUCE still carries, told by UiJuce's JUCE half once it's in use (a JUCE
-// carrier made, or theme::JuceLook): empty in a Kalibre of Kalibre's own windows
-// alone. Each is asked first; none set, Kalibre's own answer.
-struct Carriers
-{
-    std::function<std::optional<kf::draw::IntRect> (const kf::ui::View&)> screenArea;   // a view JUCE carries: its place
-    std::function<bool (const kf::ui::Menu&, const kf::ui::View&, Answer&)> showBeside;   // its menu, beside its JUCE carrier
-    std::function<bool (const kf::ui::Question&, Answered&)> ask;   // asked in a JUCE window (a JUCE main window, the tests)
-    std::function<kf::ui::QuestionView*()> asked;                    // the one asked there now
-    std::function<void (bool)> watchPointer;   // JUCE's windows told of the pointer while a drawn menu's open
-    std::function<bool()> hostsQuestions;      // a JUCE window hosts the questions (the tests' JUCE main window)
-    // Plug-ins JUCE holds stepping aside for a question (in the JUCE window hosting
-    // them, or in JUCE parts in this view, and JUCE's own windows): what brings them back.
-    std::function<std::function<void()> (kf::ui::View*)> pluginsAside;
-    // Something of JUCE's modal (the tests' JUCE questions and parts): Kalibre's
-    // windows hold back for it, a press there tells it, a key goes to it.
-    std::function<bool()> modalHeld;
-    std::function<void()> modalAttempted;
-    std::function<void (const kf::ui::Key&)> modalKey;
-    // A view JUCE carries: the system's window it's in (its peer's) and its area
-    // there, whether it shows (the Kontakt drop, a sideways swipe); drawn now (the top bar).
-    // Its top window's too, for a plug-in apart's window over it: where the view is on the
-    // screen, whether that window has the keys with Kalibre in front, and is minimised.
-    struct NativePlace
-    {
-        void* native = nullptr; kf::draw::Rect area; bool showing = false;
-        void* topNative = nullptr; kf::draw::IntRect screen; bool front = false, minimised = false;
-    };
-    std::function<std::optional<NativePlace> (const kf::ui::View&)> nativePlace;
-    std::function<bool (const kf::ui::View&)> drawNow;
-    // Told the theme changed, JUCE's way (its own controls too); false: JUCE doesn't carry it.
-    std::function<bool (kf::ui::View&)> lookChanged;
-    // A key given to the window JUCE carries the view in, as if typed there; false: none.
-    std::function<bool (const kf::ui::View&, const kf::ui::Key&)> keyToWindow;
-    // What's on the screen where a view JUCE carries is (PluginPicturesJuce.cpp); unset or
-    // empty: JUCE doesn't carry it.
-    std::function<kf::draw::Image (kf::ui::View&)> pictureOf;
-    // Before Kalibre's Mac menu bar goes up: JUCE's own made first where JUCE
-    // started (the tests and tools), so its start can't take Kalibre's place
-    // after (Build 890). The app starts no JUCE: unset there.
-    std::function<void()> beforeMacMenuBar;
-};
-Carriers& carriers();
 
 // What Kalibre's own windows ask of the app, set once (0199 layer 7, piece 6,
 // step 11): the system's clipboard; while a system's Open or Save panel (or

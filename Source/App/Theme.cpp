@@ -1029,11 +1029,8 @@ namespace
 // Plug-ins' windows step aside while a question is asked: on the Mac each is a
 // native view, drawn over anything Kalibre draws, so it could cover the
 // question ("Save the changes?" when quitting) with no way to bring it forward.
-// What JUCE holds (its windows, the tests' JUCE main window) steps aside through
-// the JUCE half (uikf::carriers().pluginsAside, JuceLook.cpp).
 struct PluginsAside
 {
-    std::function<void()> juceBack;
     std::vector<PluginWindow*> hiddenWindows;   // Kalibre's own (0197 layer 7): shown again if they're still there
     // Devices' windows in the rack's views (0199 layer 7, piece 6): shown again if they're still there.
     struct HiddenViews : kf::ui::View::Watcher
@@ -1076,7 +1073,6 @@ struct PluginsAside
 
     void showAgain()
     {
-        if (auto back = std::exchange (juceBack, nullptr)) back();
         hiddenViews.showAgain();
         const auto& still = PluginWindow::all();
         for (auto* w : hiddenWindows)
@@ -1085,12 +1081,10 @@ struct PluginsAside
     }
 };
 
-bool juceHostsQuestions() { auto& h = uikf::carriers().hostsQuestions; return h && h(); }
 } // namespace
 
 std::optional<kf::draw::IntRect> ownQuestionPlace (int width, int height)
 {
-    if (juceHostsQuestions()) return std::nullopt;
     auto* hv = hostView();
     if (hv == nullptr) return std::nullopt;
     const auto area = uikf::screenArea (*hv);
@@ -1103,9 +1097,7 @@ std::optional<kf::draw::IntRect> ownQuestionPlace (int width, int height)
 std::function<void()> pluginsAside()
 {
     auto aside = std::make_shared<PluginsAside>();
-    const bool juceHost = juceHostsQuestions();
-    if (auto& juce = uikf::carriers().pluginsAside) aside->juceBack = juce (juceHost ? nullptr : hostView());
-    if (auto* hv = hostView(); hv != nullptr && ! juceHost) aside->hideIn (*hv);
+    if (auto* hv = hostView()) aside->hideIn (*hv);
     aside->hideOwnWindows();
     return [aside] { aside->showAgain(); };
 }

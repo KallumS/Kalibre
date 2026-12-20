@@ -175,9 +175,7 @@ public:
 
     bool inAWindow() const
     {
-        if (kf::ui::Window::holding (*this) != nullptr) return true;
-        auto& juce = uikf::carriers().nativePlace;   // carried by JUCE, in a window (the tests')
-        return juce && juce (*this).has_value();
+        return kf::ui::Window::holding (*this) != nullptr;
     }
 
     void dropEditor()
@@ -1391,8 +1389,6 @@ bool DeviceRack::onScreen (Id device) const
         {
             // Its clip is hidden when it's scrolled out of the rack's view (placeEditor).
             if (p->editor == nullptr || ! p->editor->isShowing()) return false;
-            if (auto& juce = uikf::carriers().nativePlace)   // carried by JUCE (tests)
-                if (auto carried = juce (*p->editor)) return carried->showing;
             auto* w = kf::ui::Window::holding (*p->editor);
             return w != nullptr && ! w->shownOf (*p->editor).part.empty();
         }

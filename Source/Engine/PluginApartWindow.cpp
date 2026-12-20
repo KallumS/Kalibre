@@ -150,13 +150,7 @@ private:
         passSwipesOn();
     }
 
-    // Where it's shown: in a window of Kalibre's own (ownWindow: the rack's clip cuts and
-    // shrinks it there), or carried by JUCE (the tests', until the bridges go).
-    std::optional<uikf::Carriers::NativePlace> shownArea() const
-    {
-        auto& juce = uikf::carriers().nativePlace;
-        return juce ? juce (*this) : std::nullopt;
-    }
+    // Where it's shown: in a window of Kalibre's own (the rack's clip cuts and shrinks it there).
     kf::ui::Window* ownWindow() const { return kf::ui::Window::holding (*this); }
 
     void place()
@@ -187,17 +181,8 @@ private:
             write (now);
             return;
         }
-        const auto a = shownArea();   // carried by JUCE (the tests')
-        const bool hasTop = a && a->topNative != nullptr;
-        const bool front = hasTop && a->front;
-        if (front && ! wasFront) ++raises;
-        wasFront = front;
-        if (hasTop && a->showing && ! a->minimised && onShownSpace (a->topNative) && ! stand.hasGone())
-        {
-            now.onScreen = { a->screen.x, a->screen.y, a->screen.w, a->screen.h };
-            now.visible = ! now.onScreen.isEmpty();
-            now.owner = ownerOf (a->topNative);
-        }
+        // In no window: not shown.
+        wasFront = false;
         now.raise = raises;
         write (now);
     }
@@ -243,8 +228,7 @@ private:
             const auto k = win.keys[keysSeen % (uint32_t) wire::Window::maxKeys];
             ++keysSeen;
             const kf::ui::Key key (k.code, kf::ui::Modifiers (k.modifiers), (char32_t) k.character);   // Kalibre's, as the helper's window had it
-            if (auto* own = ownWindow()) { own->key (key); continue; }
-            if (auto& juce = uikf::carriers().keyToWindow) juce (*this, key);
+            if (auto* own = ownWindow()) own->key (key);
         }
     }
 

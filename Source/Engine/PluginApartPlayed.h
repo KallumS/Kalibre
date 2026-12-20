@@ -1,11 +1,9 @@
 /*
     PluginApartPlayed - what a plug-in apart's helper plays (0199 layer 7, piece 5c,
     step 5, part 4c; its own header since step 7): Kalibre's own device
-    (PluginApart.cpp's OwnPlayed), or, when a test that started the helper asked
-    for it, JUCE's hosting of the plug-in (the test program's own,
-    Tests/App/JucePlayed.h, until piece 8), given through
-    PluginApart::otherPlayedForTests. Each tells the helper of its parameters'
-    changes and gestures. No JUCE in it.
+    (PluginApart.cpp's OwnPlayed). It tells the helper of its parameters'
+    changes and gestures. (A test's JUCE hosting could be played here too,
+    until JUCE went: 0199 layer 7, piece 9.)
 */
 #pragma once
 

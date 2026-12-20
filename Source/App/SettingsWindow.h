@@ -90,10 +90,6 @@ public:
         // Command-W (Ctrl+W elsewhere) or Esc: the window's closed (Esc only when it isn't left to the content).
         static bool closes (const kf::ui::Key&, bool escapeToo);
     };
-    // The test program's other window (JUCE's), made in place of Kalibre's own while
-    // it's set; never set in Kalibre: title, the view, size, smallest size, kind.
-    using OtherWindow = std::function<std::unique_ptr<Shown> (const kf::String&, kf::ui::View&, int, int, int, int, Kind)>;
-    static OtherWindow& otherWindowForTests();
 
 private:
     kf::String name;
