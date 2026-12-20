@@ -95,6 +95,8 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
   keeps a colour of its own takes the new theme's: JUCE's look did it until
   piece 7 took it out of the app (`MainView::tellEveryView`, from a test
   that failed first).
+- The view transform test the kept-answers way: Kalibre's parts alone, JUCE's
+  beside them while JUCE is here, the pictures drawn by the system's own.
 - VoiceOver (and Windows' Narrator) no longer hears an empty list item for
   each of a list's spare rows past its end, as it didn't with JUCE: an empty
   Plug-ins list had read out 25 (0199 layer 7, piece 8, step c).
