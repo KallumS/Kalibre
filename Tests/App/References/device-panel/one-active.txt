@@ -1,0 +1,9 @@
+at first: 1, has one: 1
+made: 1, active: 1
+again: 1, still the first: 1
+closed: 1
+made again: 1, active: 1
+another closed: 1
+opened: 1, active: 1, resizable 0
+closed again: 1
+generic: 1, active: 1, resizable 1, has one: 0

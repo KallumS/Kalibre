@@ -1,0 +1,48 @@
+hit ..............xxxx
+hit .............xxxxx
+hit ............xxxxxx
+hit ...........xxxxxxx
+hit ..........xxxxxxxx
+hit .........xxxxxxxxx
+hit ........xxxxxxxxxx
+hit .......xxxxxxxxxxx
+hit ......xxxxxxxxxxxx
+hit .....xxxxxxxxxxxxx
+hit ....xxxxxxxxxxxxxx
+hit ...xxxxxxxxxxxxxxx
+hit ..xxxxxxxxxxxxxxxx
+hit .xxxxxxxxxxxxxxxxx
+hit xxxxxxxxxxxxxxxxxx
+hit xxxxxxxxxxxxxxxxxx
+hit xxxxxxxxxxxxxxxxxx
+hit xxxxxxxxxxxxxxxxxx
+dragged 0,0 from 9,9: 50 40 300 200
+dragged 10,5 from 9,9: 50 40 310 205
+dragged 10.6,5.4 from 9,9: 50 40 311 205
+dragged -10.6,-5.5 from 9,9: 50 40 289 194
+dragged 0.5,-0.5 from 9,9: 50 40 300 200
+dragged 400,300 from 9,9: 50 40 700 500
+dragged -400,-300 from 9,9: 50 40 0 0
+dragged 2000,10 from 9,9: 50 40 2300 210
+dragged 33.3,66.6 from 9,9: 50 40 333 267
+dragged -0.4,0.49 from 9,9: 50 40 300 200
+dragged 0,0 from 12.5,13.5: 50 40 300 200
+dragged 10,5 from 12.5,13.5: 50 40 310 205
+dragged 10.6,5.4 from 12.5,13.5: 50 40 311 205
+dragged -10.6,-5.5 from 12.5,13.5: 50 40 289 194
+dragged 0.5,-0.5 from 12.5,13.5: 50 40 300 200
+dragged 400,300 from 12.5,13.5: 50 40 700 500
+dragged -400,-300 from 12.5,13.5: 50 40 0 0
+dragged 2000,10 from 12.5,13.5: 50 40 2300 210
+dragged 33.3,66.6 from 12.5,13.5: 50 40 333 267
+dragged -0.4,0.49 from 12.5,13.5: 50 40 300 200
+dragged 0,0 from 17.4,16.6: 50 40 300 200
+dragged 10,5 from 17.4,16.6: 50 40 310 205
+dragged 10.6,5.4 from 17.4,16.6: 50 40 311 205
+dragged -10.6,-5.5 from 17.4,16.6: 50 40 289 194
+dragged 0.5,-0.5 from 17.4,16.6: 50 40 300 200
+dragged 400,300 from 17.4,16.6: 50 40 700 500
+dragged -400,-300 from 17.4,16.6: 50 40 0 0
+dragged 2000,10 from 17.4,16.6: 50 40 2300 210
+dragged 33.3,66.6 from 17.4,16.6: 50 40 333 267
+dragged -0.4,0.49 from 17.4,16.6: 50 40 300 200

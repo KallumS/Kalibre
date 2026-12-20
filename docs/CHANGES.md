@@ -107,7 +107,12 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
   beside them while JUCE is here, the pictures drawn by the system's own;
   then the tree, the tools, the modulators, the clipboard (what JUCE read
   back of its own copy kept), and the fonts' measuring (JUCE's numbers
-  kept whole, held to a hundredth as before) and the toolbox's pointers.
+  kept whole, held to a hundredth as before) and the toolbox's pointers;
+  the Battle Pass's; the drawing tests (see above); a device's list of
+  controls (every one of Kalibre's devices, JUCE's answers a file each,
+  each device's controls started from their defaults, as the MIDI
+  Production Center picks a number by chance when made), a device's
+  window and the size limits and resize corner, their JUCE logs kept.
 - VoiceOver (and Windows' Narrator) no longer hears an empty list item for
   each of a list's spare rows past its end, as it didn't with JUCE: an empty
   Plug-ins list had read out 25 (0199 layer 7, piece 8, step c).

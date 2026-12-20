@@ -1,0 +1,6 @@
+moved 0 resized 1 now 0 0 100 50
+moved 1 resized 0 now 10 0 100 50
+moved 0 resized 1 now 10 0 120 50
+moved 1 resized 1 now 20 30 40 60
+moved 0 resized 1 now 20 30 40 61
+going, in its parent 1

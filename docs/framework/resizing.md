@@ -82,6 +82,13 @@ None.
 | A device's window: its limits, corner, the host's scale | "Kalibre's own device panel resizes as JUCE's editor does…" | passes | passes (the scale kept as a number; drawn smaller in step 5, with the rack's clip) |
 | The corner's look | by eye | JUCE's grey stripes | the same stripes; the theme's own where it has one |
 
+JUCE's answers to all of these are kept whole (0199 layer 7, piece 8, step c):
+`Tests/App/References/resizing/` (the limits, the corners, the order, the
+watching, the parents told) and `Tests/App/References/device-panel/` (the
+device's window, one active panel), the same on every system; while JUCE is
+here it's asked again and must give what's kept. Broken on purpose (a width
+let a point past its limit): 188 lines and 6 differ, both tests fail.
+
 ## Measures
 
 None: nothing here runs often enough to measure.

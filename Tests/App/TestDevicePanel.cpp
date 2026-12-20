@@ -4,34 +4,44 @@
 // a device's one active panel as JUCE's processor's one active editor. Kalibre's is a view of
 // Kalibre's own since piece 6, step 4 (its corner, limits and scale ported, kf::ui::ResizableCorner
 // and kf::ui::BoundsConstrainer): read through its own calls, the log's words the same (an API move).
+// JUCE's logs kept in Tests/App/References/device-panel/ (0199 layer 7, piece 8, step c).
 
 #include "Check.h"
-#include "EditorsJuce.h"
 #include "DeviceInstance.h"
 #include "DevicePanel.h"
-#include "JuceEditors.h"
+#include "Editors.h"
+#include "References.h"
 #include "Resizing.h"
+#if KALIBRE_TESTS_ASK_JUCE
+ #include "EditorsJuce.h"
+ #include "JuceEditors.h"
+ #include <juce_audio_processors/juce_audio_processors.h>
+#endif
 
+#include <functional>
 #include <type_traits>
-
-#include <juce_audio_processors/juce_audio_processors.h>
 
 #include <cstdio>
 #include <memory>
 #include <string>
 #include <vector>
 
+namespace refs = kal::testing::references;
+
 namespace
 {
+#if KALIBRE_TESTS_ASK_JUCE
 struct JuceSide final : public juce::AudioProcessorEditor
 {
     explicit JuceSide (juce::AudioProcessor& p) : AudioProcessorEditor (p) {}
 };
+#endif
 struct OwnSide final : public kal::DevicePanel
 {
     explicit OwnSide (kal::DeviceInstance& d) : DevicePanel (d) {}
 };
 
+#if KALIBRE_TESTS_ASK_JUCE
 // JUCE's processor, with an editor or without.
 struct Holder final : public juce::AudioProcessor
 {
@@ -53,6 +63,7 @@ struct Holder final : public juce::AudioProcessor
     void getStateInformation (juce::MemoryBlock&) override {}
     void setStateInformation (const void*, int) override {}
 };
+#endif
 
 // Kalibre's: a device kind given a panel, and one not.
 struct Windowed final : public kf::audio::Processor
@@ -66,8 +77,11 @@ struct Bare final : public kf::audio::Processor
     void processBlock (kf::audio::Buffer<float>&, kf::midi::Buffer&) override {}
 };
 
+// As JUCE's Rectangle::toString writes one.
+std::string text (kf::draw::IntRect r) { return std::to_string (r.x) + " " + std::to_string (r.y) + " " + std::to_string (r.w) + " " + std::to_string (r.h); }
+#if KALIBRE_TESTS_ASK_JUCE
 std::string text (juce::Rectangle<int> r) { return r.toString().toStdString(); }
-std::string text (kf::draw::IntRect r) { return text (juce::Rectangle<int> (r.x, r.y, r.w, r.h)); }
+#endif
 
 template <typename Constrainer>
 std::string limits (Constrainer* c)
@@ -78,6 +92,7 @@ std::string limits (Constrainer* c)
 }
 
 // Its corners, as each holds them: JUCE's children, Kalibre's own views.
+#if KALIBRE_TESTS_ASK_JUCE
 std::string corners (JuceSide& p, int& n)
 {
     std::string s;
@@ -89,6 +104,7 @@ std::string corners (JuceSide& p, int& n)
         }
     return s;
 }
+#endif
 std::string corners (OwnSide& p, int& n)
 {
     std::string s;
@@ -101,7 +117,9 @@ std::string corners (OwnSide& p, int& n)
     return s;
 }
 // The host's scale: JUCE's as its transform, Kalibre's as its scale.
+#if KALIBRE_TESTS_ASK_JUCE
 std::pair<float, float> scaleOf (JuceSide& p) { const auto t = p.getTransform(); return { t.mat00, t.mat11 }; }
+#endif
 std::pair<float, float> scaleOf (OwnSide& p) { return { p.scale(), p.scale() }; }
 
 template <typename Panel>
@@ -125,12 +143,14 @@ struct OnScreen
     std::function<const void*()> told;
     std::function<void()> gone;
 };
+#if KALIBRE_TESTS_ASK_JUCE
 OnScreen show (JuceSide& p)
 {
     p.addToDesktop (juce::ComponentPeer::windowIsTemporary | juce::ComponentPeer::windowIgnoresKeyPresses);
     auto* peer = p.getPeer();
     return { [peer] () -> const void* { return peer != nullptr ? peer->getConstrainer() : nullptr; }, [&p] { p.removeFromDesktop(); } };
 }
+#endif
 OnScreen show (OwnSide& p)
 {
     auto heard = std::make_shared<const void*> (p.getConstrainer());
@@ -175,7 +195,11 @@ std::vector<std::string> walk (Panel& p)
     p.setResizeLimits (300, 300, 300, 300);
     note ("one size only");
 
+   #if KALIBRE_TESTS_ASK_JUCE
     using Constrainer = std::conditional_t<std::is_base_of_v<juce::Component, Panel>, juce::ComponentBoundsConstrainer, kf::ui::BoundsConstrainer>;
+   #else
+    using Constrainer = kf::ui::BoundsConstrainer;
+   #endif
     Constrainer own;
     own.setSizeLimits (100, 100, 400, 400);
     p.setConstrainer (&own);
@@ -210,25 +234,33 @@ std::vector<std::string> walk (Panel& p)
     return log;
 }
 
-void same (const std::vector<std::string>& own, const std::vector<std::string>& juce)
+// Kalibre's log against JUCE's, kept (asked of JUCE again while it's here: on the Mac its
+// log must be the one kept).
+void same (const char* name, const std::vector<std::string>& own, const std::vector<std::string>& juceLive)
 {
-    CHECK_EQ (own.size(), juce.size());
-    for (size_t i = 0; i < own.size() && i < juce.size(); ++i)
-        if (own[i] != juce[i]) { std::printf ("  step %d:\n    Kalibre's \"%s\"\n    JUCE's    \"%s\"\n", (int) i, own[i].c_str(), juce[i].c_str()); CHECK (own[i] == juce[i]); }
+   #if KALIBRE_TESTS_ASK_JUCE
+    refs::keepText (name, refs::joined (juceLive));
+   #else
+    (void) juceLive;
+   #endif
+    CHECK_EQ (refs::differingWords (name, own), 0);
 }
 } // namespace
 
 TEST ("stage 6 (0199, layer 7, piece 5c): Kalibre's own device panel resizes as JUCE's editor does: resizable by its limits, kept to them from the side dragged, its corner, the host's scale, its window's peer told, a constrainer of its own")
 {
+    std::vector<std::string> juceLog;
+   #if KALIBRE_TESTS_ASK_JUCE
     Holder holder;
     JuceSide theirs (holder);
-    const auto juceLog = walk (theirs);
+    juceLog = walk (theirs);
+   #endif
 
     kal::DeviceInstance device (std::make_unique<Windowed>());
     OwnSide ours (device);
     const auto ownLog = walk (ours);
 
-    same (ownLog, juceLog);
+    same ("device-panel/resizing.txt", ownLog, juceLog);
     CHECK (ownLog.size() > 20);
 }
 
@@ -267,18 +299,21 @@ TEST ("stage 6 (0199, layer 7, piece 5c): a device has one active panel at a tim
         return log;
     };
 
+    std::vector<std::string> juceLog;
+   #if KALIBRE_TESTS_ASK_JUCE
     Holder holder, bareHolder;
     bareHolder.windowed = false;
-    const auto juceLog = steps (holder, [&] { return new JuceSide (holder); },
-                                [] (juce::AudioProcessorEditor* e) { kal::editors::close (e); },
-                                [] (juce::AudioProcessor& p) { return kal::editors::open (p); }, bareHolder);
+    juceLog = steps (holder, [&] { return new JuceSide (holder); },
+                     [] (juce::AudioProcessorEditor* e) { kal::editors::close (e); },
+                     [] (juce::AudioProcessor& p) { return kal::editors::open (p); }, bareHolder);
+   #endif
 
     kal::DeviceInstance device (std::make_unique<Windowed>()), bare (std::make_unique<Bare>());
     const auto ownLog = steps (device, [&] { return new OwnSide (device); },
                                [] (kal::DevicePanel* e) { kal::editors::close (e); },
                                [] (kal::DeviceInstance& d) { return kal::editors::open (d); }, bare);
 
-    same (ownLog, juceLog);
+    same ("device-panel/one-active.txt", ownLog, juceLog);
     CHECK_EQ (ownLog.size(), (size_t) 9);
     kal::DeviceInstance::setPanel<Windowed> (nullptr);
 }

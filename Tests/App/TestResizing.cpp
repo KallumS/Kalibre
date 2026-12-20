@@ -3,11 +3,15 @@
 // panel needs with them (a child kept on top, a view watched as it moves and goes),
 // against JUCE's ComponentBoundsConstrainer, ResizableCornerComponent, setAlwaysOnTop and
 // ComponentListener: the same steps on each, every answer the same (0199 layer 7, piece 6, step 4).
+// JUCE's answers kept in Tests/App/References/resizing/ (piece 8, step c), asked again while
+// JUCE is here.
 
 #include "Check.h"
 #include "Resizing.h"
-
-#include <juce_gui_basics/juce_gui_basics.h>
+#include "References.h"
+#if KALIBRE_TESTS_ASK_JUCE
+ #include <juce_gui_basics/juce_gui_basics.h>
+#endif
 
 #include <cstdio>
 #include <functional>
@@ -15,22 +19,31 @@
 #include <string>
 #include <vector>
 
+namespace refs = kal::testing::references;
+
 namespace
 {
+using Rect = kf::draw::IntRect;
+using Point = kf::draw::Point;
+// As JUCE's Rectangle::toString writes one.
+std::string text (Rect r) { return std::to_string (r.x) + " " + std::to_string (r.y) + " " + std::to_string (r.w) + " " + std::to_string (r.h); }
+std::string num (float f) { return kf::String (f).toStdString(); }   // as JUCE's String (float)
+#if KALIBRE_TESTS_ASK_JUCE
 std::string text (juce::Rectangle<int> r) { return r.toString().toStdString(); }
-std::string text (kf::draw::IntRect r) { return text (juce::Rectangle<int> (r.x, r.y, r.w, r.h)); }
-kf::draw::IntRect own (juce::Rectangle<int> r) { return { r.getX(), r.getY(), r.getWidth(), r.getHeight() }; }
+juce::Rectangle<int> juceRect (Rect r) { return { r.x, r.y, r.w, r.h }; }
+juce::Point<float> jucePoint (Point p) { return { p.x, p.y }; }
+#endif
 
-void same (const std::vector<std::string>& mine, const std::vector<std::string>& theirs, const char* what)
+// Kalibre's log against JUCE's, kept whole in Tests/App/References/resizing/<name>.txt (and
+// on the Mac JUCE's live log must be the one kept).
+void same (const std::vector<std::string>& mine, const std::vector<std::string>& theirsLive, const char* name)
 {
-    CHECK_EQ (mine.size(), theirs.size());
-    int shown = 0;
-    for (size_t i = 0; i < mine.size() && i < theirs.size(); ++i)
-        if (mine[i] != theirs[i])
-        {
-            if (++shown <= 12) std::printf ("  %s, step %d:\n    Kalibre's \"%s\"\n    JUCE's    \"%s\"\n", what, (int) i, mine[i].c_str(), theirs[i].c_str());
-            CHECK (mine[i] == theirs[i]);
-        }
+   #if KALIBRE_TESTS_ASK_JUCE
+    refs::keepText (kf::String ("resizing/") + name + ".txt", refs::joined (theirsLive));
+   #else
+    (void) theirsLive;
+   #endif
+    CHECK_EQ (refs::differingWords (kf::String ("resizing/") + name + ".txt", mine), 0);
 }
 
 // The limits each is given, in turn.
@@ -51,16 +64,16 @@ const std::vector<Setup> setups {
     { 300, 300, 300, 300, 0.0, 0, 0, 0, 0 },                    // one size only
     { 400, 300, 200, 100, 0.0, 0, 0, 0, 0 },                    // minimums over maximums
 };
-const std::vector<juce::Rectangle<int>> asked {
+const std::vector<Rect> asked {
     { 10, 20, 300, 200 }, { 0, 0, 50, 30 }, { -40, -30, 700, 500 }, { 900, 700, 400, 300 }, { 5, 5, 5000, 40 },
     { 100, 100, 20, 900 }, { -500, 300, 250, 250 }, { 60, 70, 333, 111 }, { 0, 0, 0, 0 },
 };
 
-template <typename Constrainer, typename Rect>
-std::vector<std::string> checks (std::function<Rect (juce::Rectangle<int>)> to)
+template <typename Constrainer, typename R>
+std::vector<std::string> checks (std::function<R (Rect)> to)
 {
     std::vector<std::string> log;
-    const juce::Rectangle<int> old (40, 30, 320, 240), limits (0, 0, 1000, 800);
+    const Rect old { 40, 30, 320, 240 }, limits { 0, 0, 1000, 800 };
     for (const auto& s : setups)
     {
         Constrainer c;
@@ -82,12 +95,13 @@ std::vector<std::string> checks (std::function<Rect (juce::Rectangle<int>)> to)
 
 // A corner dragged by these amounts from where it was pressed (fractions of a point too,
 // as a trackpad gives them), each drag from the same press.
-const std::vector<juce::Point<float>> drags {
+const std::vector<Point> drags {
     { 0.0f, 0.0f }, { 10.0f, 5.0f }, { 10.6f, 5.4f }, { -10.6f, -5.5f }, { 0.5f, -0.5f }, { 400.0f, 300.0f },
     { -400.0f, -300.0f }, { 2000.0f, 10.0f }, { 33.3f, 66.6f }, { -0.4f, 0.49f },
 };
-const std::vector<juce::Point<float>> presses { { 9.0f, 9.0f }, { 12.5f, 13.5f }, { 17.4f, 16.6f } };
+const std::vector<Point> presses { { 9.0f, 9.0f }, { 12.5f, 13.5f }, { 17.4f, 16.6f } };
 
+#if KALIBRE_TESTS_ASK_JUCE
 std::vector<std::string> juceCorner (bool limited)
 {
     std::vector<std::string> log;
@@ -116,15 +130,16 @@ std::vector<std::string> juceCorner (bool limited)
         {
             target.setBounds (50, 40, 300, 200);
             auto& c = static_cast<juce::Component&> (corner);
-            c.mouseDown (event (press, press));
-            c.mouseDrag (event (press + d, press));
-            c.mouseUp (event (press + d, press));
+            c.mouseDown (event (jucePoint (press), jucePoint (press)));
+            c.mouseDrag (event (jucePoint (press + d), jucePoint (press)));
+            c.mouseUp (event (jucePoint (press + d), jucePoint (press)));
             log.push_back ("dragged " + juce::String (d.x).toStdString() + "," + juce::String (d.y).toStdString() + " from "
                            + juce::String (press.x).toStdString() + "," + juce::String (press.y).toStdString() + ": " + text (target.getBounds()));
         }
     target.removeChildComponent (&corner);
     return log;
 }
+#endif
 
 std::vector<std::string> ownCorner (bool limited)
 {
@@ -143,11 +158,11 @@ std::vector<std::string> ownCorner (bool limited)
         for (int x = 0; x < 18; ++x) row += corner.hitTest ({ (float) x, (float) y }) ? 'x' : '.';
         log.push_back ("hit " + row);
     }
-    auto event = [&] (juce::Point<float> at, juce::Point<float> down)
+    auto event = [&] (Point at, Point down)
     {
         kf::ui::Mouse m;
-        m.position = { at.x, at.y };
-        m.downPosition = { down.x, down.y };
+        m.position = at;
+        m.downPosition = down;
         return m;
     };
     for (const auto& press : presses)
@@ -157,8 +172,7 @@ std::vector<std::string> ownCorner (bool limited)
             corner.mouseDown (event (press, press));
             corner.mouseDrag (event (press + d, press));
             corner.mouseUp (event (press + d, press));
-            log.push_back ("dragged " + juce::String (d.x).toStdString() + "," + juce::String (d.y).toStdString() + " from "
-                           + juce::String (press.x).toStdString() + "," + juce::String (press.y).toStdString() + ": "
+            log.push_back ("dragged " + num (d.x) + "," + num (d.y) + " from " + num (press.x) + "," + num (press.y) + ": "
                            + text (target.bounds().getSmallestIntegerContainer()));
         }
     target.remove (corner);
@@ -202,8 +216,11 @@ std::vector<std::string> stack (std::function<void (Parent&, Child&)> add, std::
 
 TEST ("stage 6 (0199, layer 7, piece 6): Kalibre's own size limits keep a view as JUCE's ComponentBoundsConstrainer does: its sizes, its shape, how much stays in view, whichever edges are dragged")
 {
-    const auto theirs = checks<juce::ComponentBoundsConstrainer, juce::Rectangle<int>> ([] (juce::Rectangle<int> r) { return r; });
-    const auto mine = checks<kf::ui::BoundsConstrainer, kf::draw::IntRect> ([] (juce::Rectangle<int> r) { return own (r); });
+    std::vector<std::string> theirs;
+   #if KALIBRE_TESTS_ASK_JUCE
+    theirs = checks<juce::ComponentBoundsConstrainer, juce::Rectangle<int>> ([] (Rect r) { return juceRect (r); });
+   #endif
+    const auto mine = checks<kf::ui::BoundsConstrainer, Rect> ([] (Rect r) { return r; });
     same (mine, theirs, "limits");
     CHECK (mine.size() > 1000);
 }
@@ -211,15 +228,24 @@ TEST ("stage 6 (0199, layer 7, piece 6): Kalibre's own size limits keep a view a
 TEST ("stage 6 (0199, layer 7, piece 6): Kalibre's own resize corner is JUCE's ResizableCornerComponent: where it takes a click, and a view dragged bigger and smaller by it, through limits or none, by fractions of a point too")
 {
     for (bool limited : { true, false })
-        same (ownCorner (limited), juceCorner (limited), limited ? "corner, limited" : "corner");
+    {
+        std::vector<std::string> theirs;
+       #if KALIBRE_TESTS_ASK_JUCE
+        theirs = juceCorner (limited);
+       #endif
+        same (ownCorner (limited), theirs, limited ? "corner-limited" : "corner");
+    }
 }
 
 TEST ("stage 6 (0199, layer 7, piece 6): a view kept on top stays in front of its brothers and sisters as JUCE's setAlwaysOnTop does, one added later going behind it")
 {
-    const auto theirs = stack<juce::Component, juce::Component> (
+    std::vector<std::string> theirs;
+   #if KALIBRE_TESTS_ASK_JUCE
+    theirs = stack<juce::Component, juce::Component> (
         [] (juce::Component& p, juce::Component& k) { p.addAndMakeVisible (k); },
         [] (juce::Component& k, bool on) { k.setAlwaysOnTop (on); },
         [] (const juce::Component& p) { std::vector<const juce::Component*> v; for (auto* k : p.getChildren()) v.push_back (k); return v; });
+   #endif
     const auto mine = stack<kf::ui::View, kf::ui::View> (
         [] (kf::ui::View& p, kf::ui::View& k) { p.add (k); },
         [] (kf::ui::View& k, bool on) { k.setAlwaysOnTop (on); },
@@ -229,6 +255,7 @@ TEST ("stage 6 (0199, layer 7, piece 6): a view kept on top stays in front of it
 
 TEST ("stage 6 (0199, layer 7, piece 6): a view watched is told it moved or was resized, and that it's going while it's still in its parent, as JUCE's ComponentListener is")
 {
+   #if KALIBRE_TESTS_ASK_JUCE
     struct JuceWatch : juce::ComponentListener
     {
         std::vector<std::string>& log;
@@ -239,6 +266,7 @@ TEST ("stage 6 (0199, layer 7, piece 6): a view watched is told it moved or was 
         }
         void componentBeingDeleted (juce::Component& c) override { log.push_back ("going, in its parent " + std::to_string (c.getParentComponent() != nullptr)); }
     };
+   #endif
     struct OwnWatch : kf::ui::View::Watcher
     {
         std::vector<std::string>& log;
@@ -249,25 +277,27 @@ TEST ("stage 6 (0199, layer 7, piece 6): a view watched is told it moved or was 
         }
         void viewBeingDeleted (kf::ui::View& v) override { log.push_back ("going, in its parent " + std::to_string (v.parent() != nullptr)); }
     };
-    const std::vector<juce::Rectangle<int>> moves { { 0, 0, 100, 50 }, { 10, 0, 100, 50 }, { 10, 0, 120, 50 }, { 10, 0, 120, 50 }, { 20, 30, 40, 60 }, { 20, 30, 40, 61 } };
+    const std::vector<Rect> moves { { 0, 0, 100, 50 }, { 10, 0, 100, 50 }, { 10, 0, 120, 50 }, { 10, 0, 120, 50 }, { 20, 30, 40, 60 }, { 20, 30, 40, 61 } };
 
     std::vector<std::string> theirs, mine;
+   #if KALIBRE_TESTS_ASK_JUCE
     {
         juce::Component parent;
         auto* kid = new juce::Component();
         parent.addAndMakeVisible (kid);
         JuceWatch w (theirs);
         kid->addComponentListener (&w);
-        for (auto r : moves) kid->setBounds (r);
+        for (auto r : moves) kid->setBounds (juceRect (r));
         delete kid;
     }
+   #endif
     {
         kf::ui::View parent;
         auto* kid = new kf::ui::View();
         parent.add (*kid);
         OwnWatch w (mine);
         kid->addWatcher (&w);
-        for (auto r : moves) kid->setBounds (own (r).toFloat());
+        for (auto r : moves) kid->setBounds (r.toFloat());
         delete kid;
         CHECK (parent.children().empty());
     }
@@ -279,6 +309,7 @@ TEST ("stage 6 (0199, layer 7, piece 6): a view watched is told it moved or was 
 // another parent, a parent added or taken out, brought to the front, in the same order.
 TEST ("stage 6 (0199, layer 7, piece 6): a view is told its parents changed as JUCE's parentHierarchyChanged tells it: added, taken out, moved, its parent added, brought to the front")
 {
+   #if KALIBRE_TESTS_ASK_JUCE
     struct JuceTold : juce::Component
     {
         JuceTold (const char* n, std::vector<std::string>& l) : log (l) { setName (n); }
@@ -288,6 +319,7 @@ TEST ("stage 6 (0199, layer 7, piece 6): a view is told its parents changed as J
             log.push_back (getName().toStdString() + " in " + (getParentComponent() != nullptr ? getParentComponent()->getName().toStdString() : std::string ("none")));
         }
     };
+   #endif
     struct OwnTold : kf::ui::View
     {
         OwnTold (const char* n, std::vector<std::string>& l) : name (n), log (l) {}
@@ -299,6 +331,7 @@ TEST ("stage 6 (0199, layer 7, piece 6): a view is told its parents changed as J
         }
     };
     std::vector<std::string> theirs, mine;
+   #if KALIBRE_TESTS_ASK_JUCE
     {
         JuceTold p ("p", theirs), a ("a", theirs), b ("b", theirs), c ("c", theirs), d ("d", theirs);
         a.addChildComponent (b);
@@ -317,6 +350,7 @@ TEST ("stage 6 (0199, layer 7, piece 6): a view is told its parents changed as J
         p.removeChildComponent (&d);
         a.removeChildComponent (&c);
     }
+   #endif
     {
         OwnTold p ("p", mine), a ("a", mine), b ("b", mine), c ("c", mine), d ("d", mine);
         a.add (b);
@@ -336,5 +370,5 @@ TEST ("stage 6 (0199, layer 7, piece 6): a view is told its parents changed as J
         a.remove (c);
     }
     same (mine, theirs, "told");
-    CHECK (theirs.size() > 8);
+    CHECK (mine.size() > 8);
 }

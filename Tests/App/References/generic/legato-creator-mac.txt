@@ -1,0 +1,501 @@
+== opened
+size 428x340
+words 'Transition time (ms)' placed 34 @20,0 100x40
+words '' placed 33 @378,0 50x40
+slider 0.304348 of 0..1 by 0.00434783 default 0.304348 @126,10 172x20
+words '90' placed 36 @298,10 80x20
+words 'Style' placed 34 @20,40 100x40
+words '' placed 33 @378,40 50x40
+menu |Legato|Slide|By Velocity chosen 0 @128,50 250x20
+words 'Attack hide (ms)' placed 34 @20,80 100x40
+words '' placed 33 @378,80 50x40
+slider 0.259259 of 0..1 by 0.00370370 default 0.259259 @126,90 172x20
+words '100' placed 36 @298,90 80x20
+words 'Loudness dip (dB)' placed 34 @20,120 100x40
+words '' placed 33 @378,120 50x40
+slider 0.250000 of 0..1 by 0.01666667 default 0.250000 @126,130 172x20
+words '1.5' placed 36 @298,130 80x20
+words 'Old note cut (dB)' placed 34 @20,160 100x40
+words '' placed 33 @378,160 50x40
+slider 0.600000 of 0..1 by 0.02500000 default 0.600000 @126,170 172x20
+words '24' placed 36 @298,170 80x20
+words 'Largest leap (semitones)' placed 34 @20,200 100x40
+words '' placed 33 @378,200 50x40
+slider 0.478261 of 0..1 by 0.04347826 default 0.478261 @126,210 172x20
+words '12' placed 36 @298,210 80x20
+words 'Gap allowed (ms)' placed 34 @20,240 100x40
+words '' placed 33 @378,240 50x40
+slider 0.120000 of 0..1 by 0.00400000 default 0.120000 @126,250 172x20
+words '30' placed 36 @298,250 80x20
+words 'Text size (%)' placed 34 @20,280 100x40
+words '' placed 33 @378,280 50x40
+slider 0.000000 of 0..1 by 0.25000000 default 0.000000 @126,290 172x20
+words '100' placed 36 @298,290 80x20
+== every row
+size 428x640
+words 'Transition time (ms)' placed 34 @20,0 100x40
+words '' placed 33 @378,0 50x40
+slider 0.304348 of 0..1 by 0.00434783 default 0.304348 @126,10 172x20
+words '90' placed 36 @298,10 80x20
+words 'Style' placed 34 @20,40 100x40
+words '' placed 33 @378,40 50x40
+menu |Legato|Slide|By Velocity chosen 0 @128,50 250x20
+words 'Attack hide (ms)' placed 34 @20,80 100x40
+words '' placed 33 @378,80 50x40
+slider 0.259259 of 0..1 by 0.00370370 default 0.259259 @126,90 172x20
+words '100' placed 36 @298,90 80x20
+words 'Loudness dip (dB)' placed 34 @20,120 100x40
+words '' placed 33 @378,120 50x40
+slider 0.250000 of 0..1 by 0.01666667 default 0.250000 @126,130 172x20
+words '1.5' placed 36 @298,130 80x20
+words 'Old note cut (dB)' placed 34 @20,160 100x40
+words '' placed 33 @378,160 50x40
+slider 0.600000 of 0..1 by 0.02500000 default 0.600000 @126,170 172x20
+words '24' placed 36 @298,170 80x20
+words 'Largest leap (semitones)' placed 34 @20,200 100x40
+words '' placed 33 @378,200 50x40
+slider 0.478261 of 0..1 by 0.04347826 default 0.478261 @126,210 172x20
+words '12' placed 36 @298,210 80x20
+words 'Gap allowed (ms)' placed 34 @20,240 100x40
+words '' placed 33 @378,240 50x40
+slider 0.120000 of 0..1 by 0.00400000 default 0.120000 @126,250 172x20
+words '30' placed 36 @298,250 80x20
+words 'Text size (%)' placed 34 @20,280 100x40
+words '' placed 33 @378,280 50x40
+slider 0.000000 of 0..1 by 0.25000000 default 0.000000 @126,290 172x20
+words '100' placed 36 @298,290 80x20
+== control 0 used
+menu
+begin 1
+value 1 0.50000
+end 1
+0.30435
+0.50000
+0.25926
+0.25000
+0.60000
+0.47826
+0.12000
+0.00000
+size 428x640
+words 'Transition time (ms)' placed 34 @20,0 100x40
+words '' placed 33 @378,0 50x40
+slider 0.304348 of 0..1 by 0.00434783 default 0.304348 @126,10 172x20
+words '90' placed 36 @298,10 80x20
+words 'Style' placed 34 @20,40 100x40
+words '' placed 33 @378,40 50x40
+menu |Legato|Slide|By Velocity chosen 1 @128,50 250x20
+words 'Attack hide (ms)' placed 34 @20,80 100x40
+words '' placed 33 @378,80 50x40
+slider 0.259259 of 0..1 by 0.00370370 default 0.259259 @126,90 172x20
+words '100' placed 36 @298,90 80x20
+words 'Loudness dip (dB)' placed 34 @20,120 100x40
+words '' placed 33 @378,120 50x40
+slider 0.250000 of 0..1 by 0.01666667 default 0.250000 @126,130 172x20
+words '1.5' placed 36 @298,130 80x20
+words 'Old note cut (dB)' placed 34 @20,160 100x40
+words '' placed 33 @378,160 50x40
+slider 0.600000 of 0..1 by 0.02500000 default 0.600000 @126,170 172x20
+words '24' placed 36 @298,170 80x20
+words 'Largest leap (semitones)' placed 34 @20,200 100x40
+words '' placed 33 @378,200 50x40
+slider 0.478261 of 0..1 by 0.04347826 default 0.478261 @126,210 172x20
+words '12' placed 36 @298,210 80x20
+words 'Gap allowed (ms)' placed 34 @20,240 100x40
+words '' placed 33 @378,240 50x40
+slider 0.120000 of 0..1 by 0.00400000 default 0.120000 @126,250 172x20
+words '30' placed 36 @298,250 80x20
+words 'Text size (%)' placed 34 @20,280 100x40
+words '' placed 33 @378,280 50x40
+slider 0.000000 of 0..1 by 0.25000000 default 0.000000 @126,290 172x20
+words '100' placed 36 @298,290 80x20
+== control 1 used
+slider
+begin 0
+value 0 0.73043
+end 0
+0.73043
+0.00000
+0.25926
+0.25000
+0.60000
+0.47826
+0.12000
+0.00000
+size 428x640
+words 'Transition time (ms)' placed 34 @20,0 100x40
+words '' placed 33 @378,0 50x40
+slider 0.730435 of 0..1 by 0.00434783 default 0.304348 @126,10 172x20
+words '188' placed 36 @298,10 80x20
+words 'Style' placed 34 @20,40 100x40
+words '' placed 33 @378,40 50x40
+menu |Legato|Slide|By Velocity chosen 0 @128,50 250x20
+words 'Attack hide (ms)' placed 34 @20,80 100x40
+words '' placed 33 @378,80 50x40
+slider 0.259259 of 0..1 by 0.00370370 default 0.259259 @126,90 172x20
+words '100' placed 36 @298,90 80x20
+words 'Loudness dip (dB)' placed 34 @20,120 100x40
+words '' placed 33 @378,120 50x40
+slider 0.250000 of 0..1 by 0.01666667 default 0.250000 @126,130 172x20
+words '1.5' placed 36 @298,130 80x20
+words 'Old note cut (dB)' placed 34 @20,160 100x40
+words '' placed 33 @378,160 50x40
+slider 0.600000 of 0..1 by 0.02500000 default 0.600000 @126,170 172x20
+words '24' placed 36 @298,170 80x20
+words 'Largest leap (semitones)' placed 34 @20,200 100x40
+words '' placed 33 @378,200 50x40
+slider 0.478261 of 0..1 by 0.04347826 default 0.478261 @126,210 172x20
+words '12' placed 36 @298,210 80x20
+words 'Gap allowed (ms)' placed 34 @20,240 100x40
+words '' placed 33 @378,240 50x40
+slider 0.120000 of 0..1 by 0.00400000 default 0.120000 @126,250 172x20
+words '30' placed 36 @298,250 80x20
+words 'Text size (%)' placed 34 @20,280 100x40
+words '' placed 33 @378,280 50x40
+slider 0.000000 of 0..1 by 0.25000000 default 0.000000 @126,290 172x20
+words '100' placed 36 @298,290 80x20
+== control 2 used
+slider
+begin 2
+value 2 0.72963
+end 2
+0.30435
+0.00000
+0.72963
+0.25000
+0.60000
+0.47826
+0.12000
+0.00000
+size 428x640
+words 'Transition time (ms)' placed 34 @20,0 100x40
+words '' placed 33 @378,0 50x40
+slider 0.304348 of 0..1 by 0.00434783 default 0.304348 @126,10 172x20
+words '90' placed 36 @298,10 80x20
+words 'Style' placed 34 @20,40 100x40
+words '' placed 33 @378,40 50x40
+menu |Legato|Slide|By Velocity chosen 0 @128,50 250x20
+words 'Attack hide (ms)' placed 34 @20,80 100x40
+words '' placed 33 @378,80 50x40
+slider 0.729630 of 0..1 by 0.00370370 default 0.259259 @126,90 172x20
+words '227' placed 36 @298,90 80x20
+words 'Loudness dip (dB)' placed 34 @20,120 100x40
+words '' placed 33 @378,120 50x40
+slider 0.250000 of 0..1 by 0.01666667 default 0.250000 @126,130 172x20
+words '1.5' placed 36 @298,130 80x20
+words 'Old note cut (dB)' placed 34 @20,160 100x40
+words '' placed 33 @378,160 50x40
+slider 0.600000 of 0..1 by 0.02500000 default 0.600000 @126,170 172x20
+words '24' placed 36 @298,170 80x20
+words 'Largest leap (semitones)' placed 34 @20,200 100x40
+words '' placed 33 @378,200 50x40
+slider 0.478261 of 0..1 by 0.04347826 default 0.478261 @126,210 172x20
+words '12' placed 36 @298,210 80x20
+words 'Gap allowed (ms)' placed 34 @20,240 100x40
+words '' placed 33 @378,240 50x40
+slider 0.120000 of 0..1 by 0.00400000 default 0.120000 @126,250 172x20
+words '30' placed 36 @298,250 80x20
+words 'Text size (%)' placed 34 @20,280 100x40
+words '' placed 33 @378,280 50x40
+slider 0.000000 of 0..1 by 0.25000000 default 0.000000 @126,290 172x20
+words '100' placed 36 @298,290 80x20
+== control 3 used
+slider
+begin 3
+value 3 0.73333
+end 3
+0.30435
+0.00000
+0.25926
+0.73333
+0.60000
+0.47826
+0.12000
+0.00000
+size 428x640
+words 'Transition time (ms)' placed 34 @20,0 100x40
+words '' placed 33 @378,0 50x40
+slider 0.304348 of 0..1 by 0.00434783 default 0.304348 @126,10 172x20
+words '90' placed 36 @298,10 80x20
+words 'Style' placed 34 @20,40 100x40
+words '' placed 33 @378,40 50x40
+menu |Legato|Slide|By Velocity chosen 0 @128,50 250x20
+words 'Attack hide (ms)' placed 34 @20,80 100x40
+words '' placed 33 @378,80 50x40
+slider 0.259259 of 0..1 by 0.00370370 default 0.259259 @126,90 172x20
+words '100' placed 36 @298,90 80x20
+words 'Loudness dip (dB)' placed 34 @20,120 100x40
+words '' placed 33 @378,120 50x40
+slider 0.733333 of 0..1 by 0.01666667 default 0.250000 @126,130 172x20
+words '4.4' placed 36 @298,130 80x20
+words 'Old note cut (dB)' placed 34 @20,160 100x40
+words '' placed 33 @378,160 50x40
+slider 0.600000 of 0..1 by 0.02500000 default 0.600000 @126,170 172x20
+words '24' placed 36 @298,170 80x20
+words 'Largest leap (semitones)' placed 34 @20,200 100x40
+words '' placed 33 @378,200 50x40
+slider 0.478261 of 0..1 by 0.04347826 default 0.478261 @126,210 172x20
+words '12' placed 36 @298,210 80x20
+words 'Gap allowed (ms)' placed 34 @20,240 100x40
+words '' placed 33 @378,240 50x40
+slider 0.120000 of 0..1 by 0.00400000 default 0.120000 @126,250 172x20
+words '30' placed 36 @298,250 80x20
+words 'Text size (%)' placed 34 @20,280 100x40
+words '' placed 33 @378,280 50x40
+slider 0.000000 of 0..1 by 0.25000000 default 0.000000 @126,290 172x20
+words '100' placed 36 @298,290 80x20
+== control 4 used
+slider
+begin 4
+value 4 0.20000
+end 4
+0.30435
+0.00000
+0.25926
+0.25000
+0.20000
+0.47826
+0.12000
+0.00000
+size 428x640
+words 'Transition time (ms)' placed 34 @20,0 100x40
+words '' placed 33 @378,0 50x40
+slider 0.304348 of 0..1 by 0.00434783 default 0.304348 @126,10 172x20
+words '90' placed 36 @298,10 80x20
+words 'Style' placed 34 @20,40 100x40
+words '' placed 33 @378,40 50x40
+menu |Legato|Slide|By Velocity chosen 0 @128,50 250x20
+words 'Attack hide (ms)' placed 34 @20,80 100x40
+words '' placed 33 @378,80 50x40
+slider 0.259259 of 0..1 by 0.00370370 default 0.259259 @126,90 172x20
+words '100' placed 36 @298,90 80x20
+words 'Loudness dip (dB)' placed 34 @20,120 100x40
+words '' placed 33 @378,120 50x40
+slider 0.250000 of 0..1 by 0.01666667 default 0.250000 @126,130 172x20
+words '1.5' placed 36 @298,130 80x20
+words 'Old note cut (dB)' placed 34 @20,160 100x40
+words '' placed 33 @378,160 50x40
+slider 0.200000 of 0..1 by 0.02500000 default 0.600000 @126,170 172x20
+words '8' placed 36 @298,170 80x20
+words 'Largest leap (semitones)' placed 34 @20,200 100x40
+words '' placed 33 @378,200 50x40
+slider 0.478261 of 0..1 by 0.04347826 default 0.478261 @126,210 172x20
+words '12' placed 36 @298,210 80x20
+words 'Gap allowed (ms)' placed 34 @20,240 100x40
+words '' placed 33 @378,240 50x40
+slider 0.120000 of 0..1 by 0.00400000 default 0.120000 @126,250 172x20
+words '30' placed 36 @298,250 80x20
+words 'Text size (%)' placed 34 @20,280 100x40
+words '' placed 33 @378,280 50x40
+slider 0.000000 of 0..1 by 0.25000000 default 0.000000 @126,290 172x20
+words '100' placed 36 @298,290 80x20
+== control 5 used
+slider
+begin 5
+value 5 0.73913
+end 5
+0.30435
+0.00000
+0.25926
+0.25000
+0.60000
+0.73913
+0.12000
+0.00000
+size 428x640
+words 'Transition time (ms)' placed 34 @20,0 100x40
+words '' placed 33 @378,0 50x40
+slider 0.304348 of 0..1 by 0.00434783 default 0.304348 @126,10 172x20
+words '90' placed 36 @298,10 80x20
+words 'Style' placed 34 @20,40 100x40
+words '' placed 33 @378,40 50x40
+menu |Legato|Slide|By Velocity chosen 0 @128,50 250x20
+words 'Attack hide (ms)' placed 34 @20,80 100x40
+words '' placed 33 @378,80 50x40
+slider 0.259259 of 0..1 by 0.00370370 default 0.259259 @126,90 172x20
+words '100' placed 36 @298,90 80x20
+words 'Loudness dip (dB)' placed 34 @20,120 100x40
+words '' placed 33 @378,120 50x40
+slider 0.250000 of 0..1 by 0.01666667 default 0.250000 @126,130 172x20
+words '1.5' placed 36 @298,130 80x20
+words 'Old note cut (dB)' placed 34 @20,160 100x40
+words '' placed 33 @378,160 50x40
+slider 0.600000 of 0..1 by 0.02500000 default 0.600000 @126,170 172x20
+words '24' placed 36 @298,170 80x20
+words 'Largest leap (semitones)' placed 34 @20,200 100x40
+words '' placed 33 @378,200 50x40
+slider 0.739130 of 0..1 by 0.04347826 default 0.478261 @126,210 172x20
+words '18' placed 36 @298,210 80x20
+words 'Gap allowed (ms)' placed 34 @20,240 100x40
+words '' placed 33 @378,240 50x40
+slider 0.120000 of 0..1 by 0.00400000 default 0.120000 @126,250 172x20
+words '30' placed 36 @298,250 80x20
+words 'Text size (%)' placed 34 @20,280 100x40
+words '' placed 33 @378,280 50x40
+slider 0.000000 of 0..1 by 0.25000000 default 0.000000 @126,290 172x20
+words '100' placed 36 @298,290 80x20
+== control 6 used
+slider
+begin 6
+value 6 0.73200
+end 6
+0.30435
+0.00000
+0.25926
+0.25000
+0.60000
+0.47826
+0.73200
+0.00000
+size 428x640
+words 'Transition time (ms)' placed 34 @20,0 100x40
+words '' placed 33 @378,0 50x40
+slider 0.304348 of 0..1 by 0.00434783 default 0.304348 @126,10 172x20
+words '90' placed 36 @298,10 80x20
+words 'Style' placed 34 @20,40 100x40
+words '' placed 33 @378,40 50x40
+menu |Legato|Slide|By Velocity chosen 0 @128,50 250x20
+words 'Attack hide (ms)' placed 34 @20,80 100x40
+words '' placed 33 @378,80 50x40
+slider 0.259259 of 0..1 by 0.00370370 default 0.259259 @126,90 172x20
+words '100' placed 36 @298,90 80x20
+words 'Loudness dip (dB)' placed 34 @20,120 100x40
+words '' placed 33 @378,120 50x40
+slider 0.250000 of 0..1 by 0.01666667 default 0.250000 @126,130 172x20
+words '1.5' placed 36 @298,130 80x20
+words 'Old note cut (dB)' placed 34 @20,160 100x40
+words '' placed 33 @378,160 50x40
+slider 0.600000 of 0..1 by 0.02500000 default 0.600000 @126,170 172x20
+words '24' placed 36 @298,170 80x20
+words 'Largest leap (semitones)' placed 34 @20,200 100x40
+words '' placed 33 @378,200 50x40
+slider 0.478261 of 0..1 by 0.04347826 default 0.478261 @126,210 172x20
+words '12' placed 36 @298,210 80x20
+words 'Gap allowed (ms)' placed 34 @20,240 100x40
+words '' placed 33 @378,240 50x40
+slider 0.732000 of 0..1 by 0.00400000 default 0.120000 @126,250 172x20
+words '183' placed 36 @298,250 80x20
+words 'Text size (%)' placed 34 @20,280 100x40
+words '' placed 33 @378,280 50x40
+slider 0.000000 of 0..1 by 0.25000000 default 0.000000 @126,290 172x20
+words '100' placed 36 @298,290 80x20
+== control 7 used
+slider
+begin 7
+value 7 0.75000
+end 7
+0.30435
+0.00000
+0.25926
+0.25000
+0.60000
+0.47826
+0.12000
+0.75000
+size 428x640
+words 'Transition time (ms)' placed 34 @20,0 100x40
+words '' placed 33 @378,0 50x40
+slider 0.304348 of 0..1 by 0.00434783 default 0.304348 @126,10 172x20
+words '90' placed 36 @298,10 80x20
+words 'Style' placed 34 @20,40 100x40
+words '' placed 33 @378,40 50x40
+menu |Legato|Slide|By Velocity chosen 0 @128,50 250x20
+words 'Attack hide (ms)' placed 34 @20,80 100x40
+words '' placed 33 @378,80 50x40
+slider 0.259259 of 0..1 by 0.00370370 default 0.259259 @126,90 172x20
+words '100' placed 36 @298,90 80x20
+words 'Loudness dip (dB)' placed 34 @20,120 100x40
+words '' placed 33 @378,120 50x40
+slider 0.250000 of 0..1 by 0.01666667 default 0.250000 @126,130 172x20
+words '1.5' placed 36 @298,130 80x20
+words 'Old note cut (dB)' placed 34 @20,160 100x40
+words '' placed 33 @378,160 50x40
+slider 0.600000 of 0..1 by 0.02500000 default 0.600000 @126,170 172x20
+words '24' placed 36 @298,170 80x20
+words 'Largest leap (semitones)' placed 34 @20,200 100x40
+words '' placed 33 @378,200 50x40
+slider 0.478261 of 0..1 by 0.04347826 default 0.478261 @126,210 172x20
+words '12' placed 36 @298,210 80x20
+words 'Gap allowed (ms)' placed 34 @20,240 100x40
+words '' placed 33 @378,240 50x40
+slider 0.120000 of 0..1 by 0.00400000 default 0.120000 @126,250 172x20
+words '30' placed 36 @298,250 80x20
+words 'Text size (%)' placed 34 @20,280 100x40
+words '' placed 33 @378,280 50x40
+slider 0.750000 of 0..1 by 0.25000000 default 0.000000 @126,290 172x20
+words '175' placed 36 @298,290 80x20
+== control 8 used
+nothing
+0.30435
+0.00000
+0.25926
+0.25000
+0.60000
+0.47826
+0.12000
+0.00000
+size 428x640
+words 'Transition time (ms)' placed 34 @20,0 100x40
+words '' placed 33 @378,0 50x40
+slider 0.304348 of 0..1 by 0.00434783 default 0.304348 @126,10 172x20
+words '90' placed 36 @298,10 80x20
+words 'Style' placed 34 @20,40 100x40
+words '' placed 33 @378,40 50x40
+menu |Legato|Slide|By Velocity chosen 0 @128,50 250x20
+words 'Attack hide (ms)' placed 34 @20,80 100x40
+words '' placed 33 @378,80 50x40
+slider 0.259259 of 0..1 by 0.00370370 default 0.259259 @126,90 172x20
+words '100' placed 36 @298,90 80x20
+words 'Loudness dip (dB)' placed 34 @20,120 100x40
+words '' placed 33 @378,120 50x40
+slider 0.250000 of 0..1 by 0.01666667 default 0.250000 @126,130 172x20
+words '1.5' placed 36 @298,130 80x20
+words 'Old note cut (dB)' placed 34 @20,160 100x40
+words '' placed 33 @378,160 50x40
+slider 0.600000 of 0..1 by 0.02500000 default 0.600000 @126,170 172x20
+words '24' placed 36 @298,170 80x20
+words 'Largest leap (semitones)' placed 34 @20,200 100x40
+words '' placed 33 @378,200 50x40
+slider 0.478261 of 0..1 by 0.04347826 default 0.478261 @126,210 172x20
+words '12' placed 36 @298,210 80x20
+words 'Gap allowed (ms)' placed 34 @20,240 100x40
+words '' placed 33 @378,240 50x40
+slider 0.120000 of 0..1 by 0.00400000 default 0.120000 @126,250 172x20
+words '30' placed 36 @298,250 80x20
+words 'Text size (%)' placed 34 @20,280 100x40
+words '' placed 33 @378,280 50x40
+slider 0.000000 of 0..1 by 0.25000000 default 0.000000 @126,290 172x20
+words '100' placed 36 @298,290 80x20
+== changed elsewhere
+size 428x640
+words 'Transition time (ms)' placed 34 @20,0 100x40
+words '' placed 33 @378,0 50x40
+slider 1.000000 of 0..1 by 0.00434783 default 0.304348 @126,10 172x20
+words '250' placed 36 @298,10 80x20
+words 'Style' placed 34 @20,40 100x40
+words '' placed 33 @378,40 50x40
+menu |Legato|Slide|By Velocity chosen 2 @128,50 250x20
+words 'Attack hide (ms)' placed 34 @20,80 100x40
+words '' placed 33 @378,80 50x40
+slider 1.000000 of 0..1 by 0.00370370 default 0.259259 @126,90 172x20
+words '300' placed 36 @298,90 80x20
+words 'Loudness dip (dB)' placed 34 @20,120 100x40
+words '' placed 33 @378,120 50x40
+slider 1.000000 of 0..1 by 0.01666667 default 0.250000 @126,130 172x20
+words '6.0' placed 36 @298,130 80x20
+words 'Old note cut (dB)' placed 34 @20,160 100x40
+words '' placed 33 @378,160 50x40
+slider 0.000000 of 0..1 by 0.02500000 default 0.600000 @126,170 172x20
+words '0' placed 36 @298,170 80x20
+words 'Largest leap (semitones)' placed 34 @20,200 100x40
+words '' placed 33 @378,200 50x40
+slider 1.000000 of 0..1 by 0.04347826 default 0.478261 @126,210 172x20
+words '24' placed 36 @298,210 80x20
+words 'Gap allowed (ms)' placed 34 @20,240 100x40
+words '' placed 33 @378,240 50x40
+slider 1.000000 of 0..1 by 0.00400000 default 0.120000 @126,250 172x20
+words '250' placed 36 @298,250 80x20
+words 'Text size (%)' placed 34 @20,280 100x40
+words '' placed 33 @378,280 50x40
+slider 1.000000 of 0..1 by 0.25000000 default 0.000000 @126,290 172x20
+words '200' placed 36 @298,290 80x20
