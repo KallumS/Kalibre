@@ -3754,18 +3754,9 @@ TEST ("ui (0197, layer 6): a question's window of Kalibre's own answers Return, 
     CHECK_EQ (off, 0);
 }
 
-#if KF_MAC
-#include "DrawMac.h"
+// Where a picture is drawn by the system's own drawing (kf::draw::Image::drawn).
+#if KF_MAC || KF_WINDOWS || KF_HAS_OWN_WINDOW_LINUX
 #define KALIBRE_SYSTEM_DRAWING 1
-static std::vector<uint32_t> systemPicture (int w, int h, float s, const std::function<void (kf::draw::Canvas&)>& p) { return kf::draw::macPicture (w, h, s, p); }
-#elif KF_WINDOWS
-#include "DrawWin.h"
-#define KALIBRE_SYSTEM_DRAWING 1
-static std::vector<uint32_t> systemPicture (int w, int h, float s, const std::function<void (kf::draw::Canvas&)>& p) { return kf::draw::windowsPicture (w, h, s, p); }
-#elif KF_HAS_OWN_WINDOW_LINUX
-#include "DrawLinux.h"
-#define KALIBRE_SYSTEM_DRAWING 1
-static std::vector<uint32_t> systemPicture (int w, int h, float s, const std::function<void (kf::draw::Canvas&)>& p) { return kf::draw::linuxPicture (w, h, s, p); }
 #endif
 
 #if KALIBRE_SYSTEM_DRAWING
@@ -3774,8 +3765,10 @@ static std::vector<uint32_t> systemPicture (int w, int h, float s, const std::fu
 // side by side.
 TEST ("draw (0197, layer 6): the system's own drawing draws Kalibre's controls, in a window of Kalibre's own, as JUCE's drawing did")
 {
+   #if KALIBRE_TESTS_ASK_JUCE
     theme::JuceLook look;
     LookAndFeel::setDefaultLookAndFeel (&look);
+   #endif
     {
         struct Ground : kf::ui::View
         {
@@ -3787,12 +3780,12 @@ TEST ("draw (0197, layer 6): the system's own drawing draws Kalibre's controls, 
         theme::TextBox search;
         theme::ComboBox list;
         loop.setClickingTogglesState (true);
-        loop.setToggleState (true, dontSendNotification);
+        loop.setToggleState (true, false);
         fader.setRange (-60, 6, 0.1);
         fader.setValue (-12);
         knob.setRange (0, 1, 0);
         knob.setValue (0.3);
-        search.setTextToShowWhenEmpty ("Search", ownColour (Colours::grey));
+        search.setTextToShowWhenEmpty ("Search", kf::draw::Colour (0xff808080u));   // JUCE's Colours::grey
         list.addItem ("Timecode 25", 1);
         list.setSelectedId (1, kf::ui::ComboBox::Notify::none);
         for (kf::ui::View* v : std::initializer_list<kf::ui::View*> { &play, &loop, &fader, &knob, &name, &search, &list })
@@ -3811,54 +3804,38 @@ TEST ("draw (0197, layer 6): the system's own drawing draws Kalibre's controls, 
         window.setSize (340, 200);
 
         const float scale = 2.0f;
-        Image juce (Image::ARGB, 680, 400, true);
+        kf::draw::Image juces;
+       #if KALIBRE_TESTS_ASK_JUCE
         {
-            Graphics g (juce);
-            g.addTransform (AffineTransform::scale (scale));
-            kal::JuceCanvas canvas (g);
-            window.paint (canvas, { 0, 0, 340, 200 });
-        }
-        const auto mac = systemPicture (340, 200, scale, [&] (kf::draw::Canvas& c) { window.paint (c, { 0, 0, 340, 200 }); });
-        const Image::BitmapData d (juce, Image::BitmapData::readOnly);
-        int apart = 0, far = 0;
-        Image diff (Image::ARGB, 680, 400, true);
-        for (int y = 0; y < 400; ++y)
-            for (int x = 0; x < 680; ++x)
+            // JUCE's drawing of the same views (Kalibre's calls on JUCE's Graphics).
+            Image juce (Image::ARGB, 680, 400, true);
             {
-                const auto a = d.getPixelColour (x, y).getPixelARGB().getNativeARGB();
-                const auto b = mac[(size_t) y * 680 + (size_t) x];
-                int most = 0;
-                for (int s = 0; s < 32; s += 8) most = jmax (most, std::abs ((int) ((a >> s) & 0xff) - (int) ((b >> s) & 0xff)));
-                if (most > 8) ++apart;
-                if (most > 96) { ++far; diff.setPixelAt (x, y, Colours::red); }
+                Graphics g (juce);
+                g.addTransform (AffineTransform::scale (scale));
+                kal::JuceCanvas canvas (g);
+                window.paint (canvas, { 0, 0, 340, 200 });
             }
-        std::printf ("    %d of %d pixels apart (more than 8 of 255), %d far apart (more than 96)\n", apart, 680 * 400, far);
-        if (const auto* out = std::getenv ("KALIBRE_TEST_PICTURES"))
+            juces = testing::keptUi::kfPicture (juce);
+        }
+       #endif
+        const auto ours = kf::draw::Image::drawn (340, 200, scale, [&] (kf::draw::Canvas& c) { window.paint (c, { 0, 0, 340, 200 }); });
+        // Edges smoothed differently are fine (the musician's word); the shapes, colours and words are
+        // where JUCE's were: the whole, and each control on its own (a small one's colour is too
+        // small a part of the whole to be seen there).
+        int off = testing::keptUi::offFromJuce ("draw/controls", ours, juces);
+        int n = 0;
+        for (kf::ui::View* v : std::initializer_list<kf::ui::View*> { &play, &loop, &fader, &knob, &name, &search, &list })
         {
-            Image macImage (Image::ARGB, 680, 400, true);
-            {
-                const Image::BitmapData m (macImage, Image::BitmapData::writeOnly);
-                for (int y = 0; y < 400; ++y)
-                    for (int x = 0; x < 680; ++x)
-                    {
-                        const auto p = mac[(size_t) y * 680 + (size_t) x];
-                        PixelARGB px; px.setARGB ((uint8) (p >> 24), (uint8) (p >> 16), (uint8) (p >> 8), (uint8) p);
-                        px.unpremultiply();
-                        m.setPixelColour (x, y, Colour (px.getRed(), px.getGreen(), px.getBlue(), px.getAlpha()));
-                    }
-            }
-            for (auto& [n, im] : std::initializer_list<std::pair<const char*, Image*>> { { "juce", &juce }, { "own", &macImage }, { "far", &diff } })
-            {
-                File f (String (out) + "/controls-" + n + ".png");
-                f.deleteFile();
-                FileOutputStream s (f);
-                PNGImageFormat().writeImageToStream (*im, s);
-            }
+            const auto a = window.areaOf (*v);
+            const int x = (int) (a.x * scale), y = (int) (a.y * scale), w = (int) (a.w * scale), h = (int) (a.h * scale);
+            off += testing::keptUi::offFromJuce (kf::String ("draw/controls-" + std::to_string (n++)), ours.clipped (x, y, w, h),
+                                                 juces.isValid() ? juces.clipped (x, y, w, h) : juces);
         }
-        // Edges smoothed differently are fine (the musician's word); the shapes, colours and words are where JUCE's were.
-        CHECK (far < 680 * 400 / 100);
+        CHECK_EQ (off, 0);
     }
+   #if KALIBRE_TESTS_ASK_JUCE
     LookAndFeel::setDefaultLookAndFeel (nullptr);
+   #endif
 }
 #endif
 
