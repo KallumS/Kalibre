@@ -125,6 +125,12 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
   plug-in pictures and VST3 host no longer include `OwnTypesJuce.h`,
   `EditorsJuce.h` or `MessageLoop.h`: no file of the app outside the JUCE
   half step e deletes includes JUCE now.
+- The drawn menus' and menu bar's tests (Windows' and Linux's menus) on
+  JUCE's answers kept, with the screen they were given on: Kalibre's menu
+  is shown on that screen by the test, so it answers as JUCE's did on any
+  screen, and its pictures, now drawn by the system's own drawing, are held
+  item by item as the other pictures are. Broken on purpose (a menu a point
+  shorter, the wheel a tenth further, greyed words too strong), each fails.
 - VoiceOver (and Windows' Narrator) no longer hears an empty list item for
   each of a list's spare rows past its end, as it didn't with JUCE: an empty
   Plug-ins list had read out 25 (0199 layer 7, piece 8, step c).

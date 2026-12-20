@@ -113,9 +113,23 @@ from inside it.
 | The keys | "the keys in Kalibre's drawn menu are JUCE's…" (5 sequences, every step and answer; failed with greyed items not skipped) | passes | passes |
 | The pointer, submenus, the wheel | "the pointer in Kalibre's drawn menu is JUCE's…" (10 steps; the wheel against JUCE live, 4 notches; the pointer against JUCE's written rules here, the screen locked, live on CI) | passes | passes |
 | Going: a press off it, Escape, press-drag-let go | "Kalibre's drawn menu goes as JUCE's…" (from a JUCE opener and from a view of Kalibre's own) | passes | passes |
-| Drawn with Kalibre's look | "…drawn as JUCE's with Kalibre's look…" (each item's pixels: 0 apart but the item with keys' words, 90, a pixel or two apart; failed with no tick) | passes | passes, but for the keys' words |
+| Drawn with Kalibre's look | "…drawn as JUCE's with Kalibre's look…" (each item's pixels: 0 apart but the item with keys' words, 90, a pixel or two apart; failed with no tick. Since piece 8 drawn by the system's own canvas, not JUCE's renderer, and held item by item as the other drawing tests are: far pixels under 1 in 100, ground and strongest ink within 16 of 255; on the Mac 26 far in the keys' item, none elsewhere; failed with the greyed words a shade too strong, 45 apart) | passes | passes, but for the keys' words |
 | As on a real screen: a click in a submenu, let go off it, closed when Kalibre isn't in front | "with the pointer over Kalibre's drawn menu and Kalibre in front…" | passes | passes |
 | The menu bar (Windows and Linux): each name's place, drawn with Kalibre's look, a name's menu under it at least as wide, Left and Right round, the pointer over another name opening it, a press off the names closing it | "Kalibre's own menu bar (Windows and Linux) is JUCE's MenuBarComponent…" (layer 7; JUCE's `MenuBarComponent` on the screen beside it; the bar's picture 0 pixels apart; failed first with the names after the first drawn off to the left, and with Right going two along and the pointer not switching; JUCE's pointer steps held against its rule when another window lies over its bar) | passes | passes |
+
+
+JUCE's answers are kept (0199 layer 7, piece 8, step c): `Tests/App/References/menus/`,
+a file per system (they rest on the fonts) with the scene they were given on (the
+screen's usable area, the half of it away from the pointer, the pointer, whether
+the tests were in front), and JUCE's pictures of the menu and the bar. Kalibre's
+menu is shown on that scene in windows with no screen of their own (`Placed`, its
+place the frame's), the scene's answers given by the test, so it answers as JUCE's
+did on any screen; while JUCE is here it's asked again, and on the Mac, on the same
+screen, must give what's kept. Broken on purpose (a menu a point shorter than the
+screen allows, the wheel a tenth further): 7 places and the wheel differ.
+
+| Feature | Checked by | JUCE's way | Kalibre's own |
+| --- | --- | --- | --- |
 | The keys' words squeezed to fit | by eye | 95% wide | a pixel or two apart: Kalibre's canvas can't squeeze words |
 | The scroll arrows' band | by eye | fades to nothing | flat, partly see-through |
 
@@ -133,3 +147,6 @@ Mac, a Debug build, 15 December 2026: the drawn menu 11.2 ms, JUCE's
   step 2): `KALIBRE_JUCE_MENUS` and `KALIBRE_OWN_MENUS` gone, and the menu
   bar on Windows and Linux Kalibre's own (`kf::ui::MenuBar`), JUCE's
   `MenuBarComponent` ported and proved against it.
+- 20 December 2026: the tests on JUCE's answers kept (0199 layer 7, piece 8,
+  step c): Kalibre's menu shown on the kept scene, its pictures drawn by the
+  system's own canvas and held as the other drawing tests are.
