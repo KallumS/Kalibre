@@ -68,10 +68,11 @@ thread: memory streams grow, file streams wait for the disk.
 
 ## Switches and settings
 
-None: Kalibre's own code uses it. Where bytes go to a part that is still
-JUCE's (a plug-in's `getStateInformation`, JUCE's MIDI file and PNG
+None: Kalibre's own code uses it. Where bytes went to a part that was
+still JUCE's (a plug-in's `getStateInformation`, JUCE's MIDI file and PNG
 readers and writers, the audio writers behind `KALIBRE_JUCE_AUDIO_FILES`),
-JUCE's streams are still used, until that part is Kalibre's own.
+JUCE's streams were used until that part was Kalibre's own; with JUCE gone
+(0199 layer 7, piece 9) there are none.
 
 ## When it goes wrong
 

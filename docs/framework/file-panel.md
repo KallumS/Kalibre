@@ -3,7 +3,7 @@
 **In one sentence:** on a Linux computer with neither kdialog nor zenity to show the desktop's own Open or Save panel, Kalibre draws one itself, the one JUCE drew then, so choosing a file always works.
 
 **Status:** Kalibre's own since 18 December 2026 (0199 layer 7, piece 6, step 3), in place of JUCE's `FileBrowserComponent` and `FileChooserDialogBox`.
-**Code:** `Source/Framework/FileBrowser.h/.cpp`; the look in `Source/Framework/Controls.*` (`Look::drawFileBrowserRow` and the rest) and `Source/App/Theme.*`; shown by `uikf::showDrawnFilePanel` in `Tests/App/JuceSide/UiJuce.cpp` (the tests' JUCE half, out of the app since 0199 layer 7, piece 8, step e) · **Tests:** `Tests/App/TestOwnFilePanels.cpp`, `Tests/App/TestJuceGone.cpp` · **Decision:** 0199 (stage 6, layer 7)
+**Code:** `Source/Framework/FileBrowser.h/.cpp`; the look in `Source/Framework/Controls.*` (`Look::drawFileBrowserRow` and the rest) and `Source/App/Theme.*`; shown by `uikf::showDrawnFilePanel` in `Source/App/Uikf.cpp` · **Tests:** `Tests/App/TestOwnFilePanels.cpp`, `Tests/App/TestJuceGone.cpp` · **Decision:** 0199 (stage 6, layer 7)
 
 ## What it does
 
@@ -106,15 +106,15 @@ Look for `FileBrowser::readFolder`, `FileChooserBox::okPressed` and
 | Drawn with Kalibre's look | by eye (`KALIBRE_TEST_PICTURES`) | dark grey size and date on a dark panel | readable (Kalibre's secondary words): **better** |
 | Files' own icons | by eye | none on Linux (JUCE asked the desktop for none) | a folder's or a page's shape |
 | The window | by eye | no title bar (the title drawn inside) | Kalibre's window frame with the title too, so it can be moved |
-| The path box's roots on this computer | "Kalibre's drawn Open and Save panel … is JUCE's FileBrowserComponent…", while JUCE is here | its getRoots | the same, each name and path |
+| The path box's roots on this computer | "Kalibre's drawn Open and Save panel … is JUCE's FileBrowserComponent…", while JUCE was here | its getRoots | the same, each name and path |
 
 JUCE's answers are kept (0199 layer 7, piece 8, step c):
 `Tests/App/References/file-panels/`, a file per system, with the scratch
 folder, the home folder and the working folder written as `<dir>`, `<home>`
 and `<cwd>`, the files dated one moment read in UTC, and the path box given
 the same made-up roots on both sides (`rootsForTests`, JUCE's `getRoots`
-overridden), so they're the same on any computer; while JUCE is here it's
-asked again. Broken on purpose (zenity's `--confirm-overwrite` written
+overridden), so they're the same on any computer; while JUCE was here it
+was asked again. Broken on purpose (zenity's `--confirm-overwrite` written
 otherwise: 12 lines; the date without its apostrophe: 31), each fails.
 
 ## Measures

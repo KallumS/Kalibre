@@ -43,7 +43,7 @@ Each layer is built, tested and documented before the next:
 | 3 | Its window: in the rack and in a window of its own, as now; the helper's window kept exactly over the place Kalibre shows it, on every system (below) | Done; tested on the Mac, pictures looked at; by hand with real plug-ins: to try |
 | 4 | Crashes: the message line, Load Again, the helper's crash report naming the plug-in (below) | Done, tested on the Mac with a test device that crashes; CI tests Windows and Linux |
 | 5 | Speed: helpers shared (by developer, or all together, as the musician chooses); the helper joining Kalibre's audio workgroup on the Mac; the parallel graph doing other work while a helper plays | Done, tested on the Mac (below): the graph's other work while helpers play, an automated block in one call, the waits that sleep, the Mac's audio workgroup. Sharing: the musician chose one helper each, for now (0192) |
-| 6 | Kalibre's own VST3 and AU hosting, inside the helper, proved against JUCE's in the same helper ([vst3-host.md](vst3-host.md)) | Built: VST3 on every system, AU on the Mac; a test plug-in the build makes nulls through both hostings, in Kalibre and (VST3) in a helper, with the same states and windows; off unless `KALIBRE_OWN_HOSTING`. By hand with real plug-ins: to try |
+| 6 | Kalibre's own VST3 and AU hosting, inside the helper, proved against JUCE's in the same helper ([vst3-host.md](vst3-host.md)) | Built: VST3 on every system, AU on the Mac; a test plug-in the build makes nulls through both hostings, in Kalibre and (VST3) in a helper, with the same states and windows; off unless `KALIBRE_OWN_HOSTING` at first, the only hosting since 0199 layer 7, piece 5c. By hand with real plug-ins: to try |
 | 7 | ARA (Melodyne): its session in the helper, beside the plug-in; Kalibre sends the track's layout (below) | Built: the ARA test plug-in apart cancels against it in Kalibre, keeps the same archive and its news reaches Kalibre, and a crashed or hung helper isn't waited for; on CI (Mac, Windows); by hand with Melodyne: to try |
 
 ## ARA apart (layer 7)
@@ -87,12 +87,12 @@ beside it:
   set on the first `create`; `OwnProcessor::setPanel` until 17 December),
   so it's opened as before.
 - **What the helper plays** is an `apartplayed::Played`
-  (`Source/Engine/PluginApartPlayed.h`): Kalibre's own device. When a test
-  that started the helper asked for JUCE's hosting of the plug-in, it's the
-  test program's own JUCE player (`Tests/App/JucePlayed.h`, through
-  `PluginApart::otherPlayedForTests`, its window through
-  `apartwindow::Host::open (opener, …)`): Kalibre itself has none since
-  0199 layer 7, piece 5c, step 7, and writes the same bytes on the wire
+  (`Source/Engine/PluginApartPlayed.h`): Kalibre's own device. Until 0199
+  layer 7, piece 9, a test that started the helper could ask for JUCE's
+  hosting of the plug-in, played by the test program's own JUCE player
+  (`Tests/App/JucePlayed.h`, through `PluginApart::otherPlayedForTests`,
+  its window through `apartwindow::Host::open (opener, …)`); Kalibre itself
+  has had none since piece 5c, step 7, and wrote the same bytes on the wire
   either way.
 - **Its sets of channels** go over by count: Kalibre's side gives each
   set the plug-in's own arrangement for that many channels when it has one
@@ -159,9 +159,9 @@ built").
   piece 6), holding the device's panel straight, shrunk by a transform and
   cut by the window as the rack's is (`View::setTransform`,
   `Hosted::cutTo`), so the plug-in is shrunk and cut exactly as it is in
-  Kalibre (0058). (The tests' JUCE editor is the tests' to hold,
+  Kalibre (0058). (The tests' JUCE editor was the tests' to hold,
   `JuceEditorShown` in `Tests/App/JucePlayed.h`, through
-  `apartwindow::Host::Other`, until piece 8: placed, not shrunk.)
+  `apartwindow::Host::Other`, until JUCE went: placed, not shrunk.)
   - **Mac:** an `NSPanel` that doesn't make the helper the active app when
     clicked (Kalibre's menus stay), but takes the plug-in's typing. It's
     kept just over Kalibre's window (`orderWindow:relativeTo:`), so
@@ -328,9 +328,10 @@ synths it isn't yet.
   Kalibre, as now) or `all`: every plug-in from a file (VST3, AU, CLAP,
   LV2, LADSPA) apart, ARA ones too (layer 7). Kalibre's own devices stay
   in Kalibre. Tests set `PluginApart::rule()` themselves.
-- `KALIBRE_JUCE_HOSTING` is gone (0199 layer 7, piece 5c). Each helper is
-  still told which hosting to use when it opens its plug-in: Kalibre's,
-  unless a test asked for JUCE's to compare with ([vst3-host.md](vst3-host.md)).
+- `KALIBRE_JUCE_HOSTING` is gone (0199 layer 7, piece 5c), and JUCE with it
+  (piece 9). Each helper is still told which hosting to use when it opens
+  its plug-in: always Kalibre's now (a test could ask for JUCE's to compare
+  with until piece 9, [vst3-host.md](vst3-host.md)).
 - **`PluginApart::deadlineMicros`**: 0 (the block's length) unless a test
   sets it; the null tests set it long so a busy CI machine is never late.
 - Later, **Run Apart** for each plug-in in the Plug-in Manager. Helpers

@@ -65,14 +65,13 @@ reads as 0.
 
 ### Taking JUCE's, while the views are JUCE's
 
-While Kalibre's views are still JUCE's (layer 6 of 0194), a call that takes
-a `kf::String` also takes JUCE's `String` as it is: kf::String has a
-constructor for any text type that gives its UTF-8 as `toStdString()`, so
-nothing in the framework names JUCE. Only that way: text handed to JUCE (a
-label, a menu) is converted where it goes, with `toJuce` from
-`Tests/App/JuceSide/OwnTypesJuce.h` (the tests' JUCE half, out of the app since 0199 layer 7, piece 8, step e) (since 0199 layer 7, piece 6, step 11 only
-JUCE's half of the views, the tests and the tools include it; Kalibre's
-own files hand JUCE nothing). Tested by "text: another program's text…".
+A call that takes a `kf::String` also takes another program's text type as
+it is (JUCE's `String`, while Kalibre's views were still JUCE's, layer 6 of
+0194): kf::String has a constructor for any text type that gives its UTF-8
+as `toStdString()`, so nothing in the framework names JUCE. Only that way:
+text handed to JUCE (a label, a menu) was converted where it went, with
+`toJuce` from `OwnTypesJuce.h` (from 0199 layer 7, piece 6, step 11 the
+tests' and tools' only, until piece 9 deleted the tests' JUCE half). Tested by "text: another program's text…".
 
 `<<` appends as JUCE's does: text, a character, any whole number, a float
 or double written as `String (n)` writes it, and another program's text;

@@ -5,8 +5,8 @@ Container and the Stereo Split, and the resampler that plays a sample at
 another rate, giving the same sound as JUCE's to the last bit.
 
 **Status:** Kalibre's own, no JUCE (stage 6, 0199 layer 3); the only users of
-JUCE's `juce_dsp` moved to it. `juce_dsp` is still linked, for the parity
-tests alone, until JUCE's modules leave.
+JUCE's `juce_dsp` moved to it. `juce_dsp` was linked for the parity tests
+alone until JUCE went (0199 layer 7, piece 9).
 **Code:** `Source/Framework/Dsp.*` · **Tests:** `Tests/App/TestJuceGone.cpp` · **Decision:** 0199
 
 ## What it does

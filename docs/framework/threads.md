@@ -16,8 +16,7 @@ change message and async update in Kalibre's code is one of these too (76
 uses of JUCE's moved: the controller, its views, the rack, the devices'
 own windows, Battle Pass, the surfaces, the picture taker, the library
 scanner, warped audio, plug-ins apart, the Stereo Split; none left).
-**Code:** `Source/Framework/Threads.*`, `Source/Framework/Weak.h`, `Source/Framework/Messages.*`,
-`Tests/App/JuceSide/MessageLoop.*` (the tests' JUCE half, out of the app since 0199 layer 7, piece 8, step e) · **Tests:** `Tests/Framework/TestThreads.cpp`,
+**Code:** `Source/Framework/Threads.*`, `Source/Framework/Weak.h`, `Source/Framework/Messages.*` · **Tests:** `Tests/Framework/TestThreads.cpp`,
 `Tests/App/TestOwnThreads.cpp`, `Tests/App/TestOwnLeftovers.cpp` · **Decision:** 0194, 0199
 
 ## What it does
@@ -82,13 +81,13 @@ scanner, warped audio, plug-ins apart, the Stereo Split; none left).
   isn't called if it hadn't been yet, and one added during it waits for the
   next.
 
-**The message loop is still JUCE's.** Until Kalibre has a window of its own
-(a later stage), JUCE runs the message thread. Each program hands it to kf
-at the start (`kal::useJuceMessageLoop()`, in the app's `initialise`, the
-app tests, KalibreRender and KalibreBench). Each of kf's messages becomes
-one of JUCE's, so messages from both run in exactly the order they were
-posted. Without it (the core tests), kf runs a loop of its own on the
-thread that calls `kf::messages::runDispatchLoopUntil`.
+**The message loop is Kalibre's own** (0199 layer 7, piece 7,
+[app.md](app.md)): kf's messages and timers run on each system's own loop.
+Until then JUCE ran the message thread: each program handed it to kf at
+the start (`kal::useJuceMessageLoop()`), and each of kf's messages became
+one of JUCE's, so messages from both ran in exactly the order they were
+posted. Without a window (the core tests), kf runs a loop of its own on
+the thread that calls `kf::messages::runDispatchLoopUntil`.
 
 ## How to use it
 
@@ -193,13 +192,13 @@ one file for all. Where JUCE's was written out in the test (the lock's
 14 steps, the timers' orders, an async update's place) it's checked as
 written. How often and how on time a timer is called is the machine's
 own: Kalibre's checked against the rate asked (within an eighth, or 3
-calls; 1 ms timers at least half as often as asked) and beside JUCE's
-while it's here. Messages from several threads are Kalibre's and JUCE's
-mixed while JUCE is here, Kalibre's alone after.
+calls; 1 ms timers at least half as often as asked), and beside JUCE's
+while it was here. Messages from several threads were Kalibre's and
+JUCE's mixed while JUCE was here; Kalibre's alone now.
 
 The timers' first calls, their order and their calls from other threads
 are held to what JUCE's always did (never early, A then C, B never, E once
-after D) and to JUCE's live beside them while JUCE is here; every rate's
+after D) (and to JUCE's live beside them while JUCE was here); every rate's
 interval is kept (`Tests/App/References/leftovers/timer-intervals.txt`),
 since 20 December.
 

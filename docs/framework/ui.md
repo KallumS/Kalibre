@@ -5,20 +5,26 @@ views (menus, questions, buttons, sliders, text boxes and the windows
 themselves) made by Kalibre, so it answers as quickly as the heavy views do
 and depends on no one else's framework.
 
-**Status:** half-way (0197, stage 5b). Layer 1 is done: what's to replace
-counted, and JUCE's numbers measured. Layer 2 has begun: Kalibre's own keys,
-mouse and views (`kf::ui`), carried on screen by JUCE's Component; the keys
-(`Keys`, Help > Keys...), the Meters tab and the notation editor are Kalibre's own.
-Layer 3 is done: every menu is Kalibre's
+**Status:** done (0197, stage 5b, all seven layers), and no JUCE: JUCE's
+windows, menus and file panels gone in 0199 layer 7, piece 6, and JUCE
+itself in piece 9 (20 December). Layer 1: what was to replace counted, and
+JUCE's numbers measured. Layer 2: Kalibre's own keys, mouse and views
+(`kf::ui`), carried on screen by JUCE's Component until Kalibre's own
+windows (layers 6 and 7); the keys (`Keys`, Help > Keys...), the Meters tab
+and the notation editor are Kalibre's own.
+Layer 3: every menu is Kalibre's
 own `kf::ui::Menu`, every question its own `kf::ui::Question` (asked in
 Kalibre's own question window, `kf::ui::QuestionView`, since layer 6), every
-file panel its own `kf::ui::FilePanel`. Layer 4 has begun: every button is
+file panel its own `kf::ui::FilePanel`. Layer 4: every button is
 Kalibre's own `kf::ui::Button` (`HouseButton`), every tick box its own
 `kf::ui::TickBox`, every slider and knob its own `kf::ui::Slider`, and
 every list to choose from its own `kf::ui::ComboBox`, drawn by the theme's
-`Look`. Layer 4 is done. Layer 5 is done: every box typed into is Kalibre's own
+`Look`. Layer 5: every box typed into is Kalibre's own
 `kf::ui::TextBox` (the search boxes, the delay, the Studio's ports, a
-slider's value, a track's name, a question's fields).
+slider's value, a track's name, a question's fields). Layer 6: Kalibre's
+own windows on each system (`MacWindow`, `WindowsWindow`, `LinuxWindow`).
+Layer 7: the settings windows, Battle Pass, every plug-in's own window,
+the main window and the toolbox in them.
 **Code:** `Source/Framework/Ui.*`, `Source/Framework/Menu.*`,
 `Source/Framework/Question.*`, `Source/Framework/FilePanel.h`,
 `Source/Framework/Controls.*`, `Source/Framework/TextBox.*`,
@@ -27,20 +33,20 @@ slider's value, a track's name, a question's fields).
 `Source/Framework/QuestionView.*` (no JUCE),
 `Source/App/Uikf.*` (what the views ask of the system around them: menus,
 questions, file panels, controls tied to settings; no JUCE),
-`Tests/App/JuceSide/UiJuce.*` (the tests' JUCE half, out of the app since 0199 layer 7, piece 8, step e) (the bridge to JUCE's windows, the tests' and tools'
-alone since 0199 layer 7, piece 6, step 11), `Source/App/MenusMac.mm`
+`Source/App/MenusMac.mm`
 (the Mac's own menus); the counting in `tools/juce_uses.py --ui`, the measures in
 `tools/Bench.cpp` (`uiTimes`) · **Tests:** `Tests/Framework/TestUi.cpp`,
 `Tests/App/TestOwnUi.cpp` · **Decision:** 0197
 
 ## What it does
 
-Today JUCE makes Kalibre's window: each view is a JUCE `Component`, its
-mouse and keys are JUCE's, its menus are JUCE's `PopupMenu`, its questions
-JUCE's `AlertWindow`, its buttons, sliders and text boxes JUCE's, and its
-windows JUCE's. Stage 5b replaces them a layer at a time (0197): the views,
-then menus and questions, controls, text, and the windows, each behind a
-switch until it's at least as good.
+Before stage 5b JUCE made Kalibre's window: each view was a JUCE
+`Component`, its mouse and keys were JUCE's, its menus JUCE's `PopupMenu`,
+its questions JUCE's `AlertWindow`, its buttons, sliders and text boxes
+JUCE's, and its windows JUCE's. Stage 5b replaced them a layer at a time
+(0197): the views, then menus and questions, controls, text, and the
+windows, each behind a switch until it was at least as good; 0199 layer 7
+took JUCE's ways out.
 
 Layer 1 counts what's left to replace and measures JUCE's, before anything
 changes:
@@ -79,8 +85,9 @@ Layer 2 gives the views their own kind (`kf::ui`):
   with nothing in it greyed, separators not counted. Every menu in Kalibre
   is one, the menu bar's too. `uikf::show` shows it: on Windows and Linux as Kalibre's drawn
   menu (`kf::ui::DrawnMenu`, drawn-menu.md), on the Mac as the Mac's own
-  (`NSMenu`, `Source/App/MenusMac.mm`); JUCE's `PopupMenu` only in the
-  tests (`uikf::toJuce`, `Tests/App/JuceMenus.h`) since layer 7.
+  (`NSMenu`, `Source/App/MenusMac.mm`); JUCE's `PopupMenu` was only in the
+  tests (`uikf::toJuce`, `Tests/App/JuceMenus.h`) from layer 7 until
+  piece 9 deleted them.
 - `kf::ui::Question` (layer 3, `Source/Framework/Question.*`): what a question
   holds: its title and words, its fields (words to type, a list to choose
   from, a tick, a list of ticks that scrolls, a list of lines read through, a
@@ -93,8 +100,9 @@ Layer 2 gives the views their own kind (`kf::ui`):
 - `kal::SettingsWindow` (layer 7, `Source/App/SettingsWindow.*`): a
   settings window (Studio, Keys, the Plug-in Manager, Library Folders, the
   Articulation Manager, and DAW Battle Pass's) holding a view of Kalibre's own over the theme's
-  ground: a window of Kalibre's own on each system, or JUCE's
-  `DocumentWindow` with `KALIBRE_JUCE_WINDOWS=on`, with JUCE's names
+  ground: a window of Kalibre's own on each system (JUCE's
+  `DocumentWindow` with `KALIBRE_JUCE_WINDOWS=on` until 0199 layer 7,
+  piece 6, step 1), with JUCE's names
   (`setVisible`, `toFront`, `centreAroundComponent`), its smallest size, and
   closed by its close button, Command-W or Esc (`setClosedByEscape (false)`
   leaves Esc to the content: the Battle Pass's game). `snapshot` draws what it
@@ -196,12 +204,11 @@ Layer 2 gives the views their own kind (`kf::ui`):
   its menu bar is Kalibre's own `kf::ui::MenuBar` (layer 7; JUCE's sat in a
   `uikf::Foreign` before), its menus from `MainView::menuFor`, its names
   from `MainView::menuBarNames` (the Mac's menu bar has the same).
-  `MainComponent` (`Tests/App/JuceSide/MainComponent.*` (the tests' JUCE half, out of the app since 0199 layer 7, piece 8, step e), since 0199 layer 7, piece
-  6, step 11 files of its own, no app file includes it) is its JUCE
-  carrier for the tests and tools: it carries drags JUCE's way
-  (`DragAndDropContainer`), questions are asked in it (`ui::setHost`), and
-  JUCE's windows' mouse tells the top bar's timer (a JUCE global
-  listener). In the app the timer hears Kalibre's own windows alone
+  `MainComponent` (from 0199 layer 7, piece 6, step 11 the tests' and
+  tools' alone) was its JUCE carrier until piece 9 deleted it: it carried
+  drags JUCE's way (`DragAndDropContainer`), questions were asked in it
+  (`ui::setHost`), and JUCE's windows' mouse told the top bar's timer (a
+  JUCE global listener). In the app the timer hears Kalibre's own windows alone
   (`Window::setInputWatch`, while Kalibre is in front, `kf::ui::inFront`).
 - The toolbox (layer 2, `Source/App/ToolPicker.*`, 0092): `ToolBox` is a
   view of Kalibre's own (its tools' icons drawn with a `Pen`, the pointer
@@ -209,12 +216,14 @@ Layer 2 gives the views their own kind (`kf::ui`):
   since layer 7 in a pop-up window of Kalibre's own (`Options::popup`, set
   as `Window::setPopup`: no frame, a shadow, over the others, taking the
   keys; a click elsewhere closes it), JUCE's small modal window
-  (`windowIsTemporary`) with `KALIBRE_JUCE_WINDOWS=on`; `ToolBox::open`
+  (`windowIsTemporary`) with `KALIBRE_JUCE_WINDOWS=on` until 0199 layer 7,
+  piece 6, step 1; `ToolBox::open`
   finds the one open.
 - `kal::MainWindow` (layer 7, `Source/App/MainWindow.*`, 0002): the main
   window, Kalibre's own on each system (`MainView` straight in the Mac's,
-  Windows' or X11's window, no JUCE between), JUCE's `DocumentWindow`
-  holding `MainComponent` with `KALIBRE_JUCE_WINDOWS=on`. As before: 1440
+  Windows' or X11's window, no JUCE between; JUCE's `DocumentWindow`
+  holding `MainComponent` with `KALIBRE_JUCE_WINDOWS=on` until 0199 layer 7,
+  piece 6, step 1). As before: 1440
   by 900 (less on a smaller screen) in the middle of the main screen, no
   smaller than 900 by 560, every button, the song's name and Edited its
   title (`MainView::onTitle`), its close button quitting (Kalibre asks to
@@ -248,16 +257,17 @@ Layer 2 gives the views their own kind (`kf::ui`):
   draws itself, a native child placed by a window of Kalibre's own over
   where the view is: told its native parent (`WindowSystem::nativeParent`:
   the Mac's NSView, Windows' HWND, Linux's X11 window), its place in the
-  window and whether it shows, each time one changes. `uikf::Foreign` (a
-  JUCE part in a view: a plug-in's window until stage 6) is one: in
-  Kalibre's own window JUCE embeds it there (`addToDesktop` with a parent).
-  Telling one may lay the window out again before it returns (JUCE's
-  `addToDesktop` tells what holds the part): `Window::placeHosted` then goes
+  window and whether it shows, each time one changes. `kf::ui::NativeChild`
+  (a plug-in's view, [plugins.md](plugins.md)) is one; until 0199 layer 7,
+  piece 6, `uikf::Foreign` (a JUCE part in a view) was one too, JUCE
+  embedding it there (`addToDesktop` with a parent).
+  Telling one may lay the window out again before it returns (as JUCE's
+  `addToDesktop` told what held the part): `Window::placeHosted` then goes
   round again once its own telling is done, so the last place told is the
-  one it has now (UAT 16 December). A Foreign follows its JUCE part's own
+  one it has now (UAT 16 December). A Foreign followed its JUCE part's own
   `setBounds` and `setVisible` (a holder laying it out, as before), so the
-  window puts it at the holder's place; its places within `hostIn` are the
-  window's and aren't followed. Before its place it's told the part of it
+  window put it at the holder's place; its places within `hostIn` were the
+  window's and weren't followed. Before its place it's told the part of it
   that shows and how much it's shrunk (`Hosted::cutTo`, 0199 layer 7,
   piece 6), and again whenever either changes: every view holding it cuts
   it, as each cuts what's drawn in it, and every transform over it shrinks
@@ -418,9 +428,9 @@ Layer 2 gives the views their own kind (`kf::ui`):
   `setEnabled`); `View::setMouseClickGrabsKeyboardFocus`;
   `View::focusCause` (Tab, a click, or asked for); `View::tickState` and
   `View::toggle` for a screen reader's tick.
-- `kf::ui::Peer`: what carries a view on screen. Today that's
-  `uikf::JuceView` (`Tests/App/JuceSide/UiJuce.h` (the tests' JUCE half, out of the app since 0199 layer 7, piece 8, step e)), a JUCE Component for each view;
-  in layer 6, Kalibre's own window.
+- `kf::ui::Peer`: what carries a view on screen: Kalibre's own window
+  (layer 6). Before that it was `uikf::JuceView`, a JUCE Component for each
+  view, kept for the tests until 0199 layer 7, piece 9.
 - `kf::ui::Window` (layer 6, `Source/Framework/Window.*`): a window of
   Kalibre's own, its half that's the same on every system. It carries a
   tree of views itself (every view's `Peer`), draws them onto any canvas
@@ -458,9 +468,9 @@ Layer 2 gives the views their own kind (`kf::ui`):
   window is another (`uikf::ask`: a window of Kalibre's own, no frame, a
   shadow, placed as inside the main window, `ui::ownQuestionPlace`, the
   plug-ins stepping aside, `ui::pluginsAside`), a press elsewhere bringing
-  it to the front and it staying when it gives up the keys; with
-  `KALIBRE_JUCE_WINDOWS=on`, or JUCE's main window, it's JUCE's window as
-  before; `Window::setInputWatch` is told of
+  it to the front and it staying when it gives up the keys (with
+  `KALIBRE_JUCE_WINDOWS=on`, or JUCE's main window, it was JUCE's window,
+  until 0199 layer 7); `Window::setInputWatch` is told of
   every move, press, drag and wheel (the top bar's timer, 0091), and
   `Window::pressesSoFar()` counts every press in any of them (a plug-in
   apart's window goes back over Kalibre's on each, as JUCE's global mouse
@@ -639,28 +649,28 @@ JUCE rounds them: the piano roll's rules (0009) moved without a change.
 A view sets its pointer with `setMouseCursor` (one of the system's, or a
 picture of its own: the tools' pencil, scissors and so on), asks for each
 refresh of the screen with `onEachFrame` (a playhead), and in a test or the
-benchmark `uikf::find<PianoRoll> (window)` finds a view, carried or not. `uikf::toKf` and `uikf::toJuce` turn keys, modifiers and the mouse
-from JUCE's into Kalibre's and back, at the edges still JUCE's.
-Since step 11 the two halves are apart: `Uikf.h` is Kalibre's (the `Event`,
+benchmark `uikf::find<PianoRoll> (window)` finds a view, carried or not. `uikf::toKf` and `uikf::toJuce` turned keys, modifiers and the mouse
+from JUCE's into Kalibre's and back, at the edges that were still JUCE's.
+From step 11 the two halves were apart: `Uikf.h` is Kalibre's (the `Event`,
 `area` and `place`, menus shown at a place, beside a view or as a list,
 questions, file panels, the attachments, `screenArea`), with no JUCE;
-`UiJuce.h` is JUCE's (the carriers, menus beside a JUCE Component, JUCE's
+`UiJuce.h` was JUCE's (the carriers, menus beside a JUCE Component, JUCE's
 questions to compare with, `ui::setHost` and `ui::present` for a JUCE main
-window). The JUCE half tells Kalibre's what it carries through
-`uikf::carriers()`, once a JUCE carrier or `theme::JuceLook` is made
-(`carryByJuce`): a carried view's place, its menus beside its carrier,
+window), the tests' alone, until 0199 layer 7, piece 9 deleted it. The JUCE
+half told Kalibre's what it carried through `uikf::carriers()`, once a JUCE
+carrier or `theme::JuceLook` was made (`carryByJuce`): a carried view's place, its menus beside its carrier,
 questions asked in a JUCE window, plug-ins JUCE holds stepping aside, JUCE's
 windows told of the pointer while a drawn menu is open, the system's
 window and area a carried view is in (`nativePlace`: Kontakt's drop, a
 sideways swipe, the rack's clip), drawn at once (`drawNow`: the top bar),
 told the theme changed JUCE's way (`lookChanged`: the text size), a key
 typed in its window (`keyToWindow`: a plug-in apart's unused keys); JUCE's
-windows' presses are counted with Kalibre's own
-(`Window::notePressElsewhere`). In
-Kalibre alone those are empty, and Kalibre's own answer holds. A device's
+windows' presses counted with Kalibre's own
+(`Window::notePressElsewhere`). With JUCE gone those are empty, and
+Kalibre's own answer holds. A device's
 panel carried by JUCE (`editors::Carrier`, the test program's JUCE
-editors, JUCE's windows retired) is `Tests/App/JuceSide/EditorsJuce.h` (the tests' JUCE half, out of the app since 0199 layer 7, piece 8, step e);
-`Editors.h` is Kalibre's.
+editors, JUCE's windows retired) was `EditorsJuce.h`, until piece 9 deleted
+the tests' JUCE half; `Editors.h` is Kalibre's.
 
 A view keeps JUCE's names where it has JUCE's meaning (`getWidth`,
 `getHeight`, `setSize`, `setVisible`, `repaint`), so a view's code moves
@@ -755,22 +765,22 @@ do), so it's left out under CI's Linux without one.
 
 - The Mac's own menus, by default since 14 December (0199 layer 2; JUCE's
   way back, `KALIBRE_JUCE_MENUS=on` or `KALIBRE_OWN_MENUS=off`, gone on 18
-  December, layer 7: the tests compare with JUCE's through
-  `Tests/App/JuceMenus.h`): every
+  December, layer 7: the tests compared with JUCE's through
+  `Tests/App/JuceMenus.h` until piece 9): every
   menu Kalibre opens (right-clicks,
   buttons' menus) is the Mac's own, drawn by the Mac, in place of JUCE's
   drawn one, and so is the menu bar (`uikf::setMacMenuBar`): Kalibre's
   menus, each made again as it opens (its ticks and greyed items as they
   are now), with Kalibre's keys written beside the items, which JUCE's menu
   bar never showed. The keys stay Kalibre's (Help > Keys...): the menu bar
-  writes them but doesn't take them. The musician tries it in stage 6's
-  UAT; JUCE's stays behind the switch until then. In the test program
+  writes them but doesn't take them. The musician tried it in stage 6's
+  UAT (16 December). In the test program
   (`uikf::holdMenusForTests`) a menu is held open, not put on the screen,
   as an NSMenu holds the program until a person answers it: answered 0
   when another opens or it's let go of (`uikf::dismissMenus`), chosen in
   with `uikf::chooseInHeldMenu`; `uikf::menuOpen` says whether one is open,
-  either kind. Windows' and Linux's menus are JUCE's until stage 6's
-  layer 5.
+  either kind. Windows' and Linux's menus were JUCE's until stage 6's
+  layer 5 (Kalibre's drawn ones since, [drawn-menu.md](drawn-menu.md)).
 
 - `KALIBRE_JUCE_WINDOWS=on` (layer 7) brought JUCE's `DocumentWindow`s back
   for the settings windows, the plug-in windows, Battle Pass, the toolbox and
@@ -778,7 +788,7 @@ do), so it's left out under CI's Linux without one.
   Kalibre's own (`MacWindow`, `WindowsWindow` or `LinuxWindow`), whatever the
   switch says (the test "stage 6 (0199, layer 7): every window is Kalibre's
   own…"), and the app on Linux needs X11's, Cairo's and Pango's headers to
-  build. The tests that compare a settings window with JUCE's make JUCE's
+  build. The tests that compared a settings window with JUCE's made JUCE's
   themselves (`Tests/App/JuceWindows.h`, `testing::JuceWindows`, through
   `SettingsWindow::otherWindowForTests`, never set in Kalibre) until piece 8.
 
@@ -794,8 +804,7 @@ they moved.
 | The screen-reader test finds no controls | JUCE gives a view's screen-reader side only once it's in a window on screen | The test puts the window on screen; under CI's Linux, `xvfb-run` gives it one |
 | `ui.*` missing from a benchmark | No screen | Run it where there is one |
 | A key chosen in Help > Keys... doesn't work, or the menus show the wrong key | Kalibre's key differs from JUCE's | App test "ui (0197, layer 2): every key is written and read as JUCE's..." prints any that differ |
-| A view of Kalibre's own doesn't answer the mouse, or isn't drawn | Its carrier wasn't told (a view not added to its parent, or hidden) | `JuceView::carrierOf` finds a child's carrier; app test "ui (0197, layer 2): a Kalibre view carried by JUCE..." |
-| A plug-in's panel in the rack is blank in Kalibre's own window, fine in JUCE's | Its JUCE part was told an older place (0x0, hidden) after a newer one, telling it having laid the window out again | `Window::placeHosted` goes round again (16 December); tests "window (UAT 16 December)..." and app test "UAT 16 December: in Kalibre's own main window a plug-in's window in the rack is drawn..." |
+| A plug-in's panel in the rack is blank in Kalibre's own window | Its JUCE part was told an older place (0x0, hidden) after a newer one, telling it having laid the window out again | `Window::placeHosted` goes round again (16 December); tests "window (UAT 16 December)..." and app test "UAT 16 December: in Kalibre's own main window a plug-in's window in the rack is drawn..." |
 
 ## Parity with JUCE
 
@@ -865,7 +874,7 @@ The made-up layouts' test keeps JUCE's answers (0199 layer 7, piece 8),
 in `Tests/App/References/screens/`: the screens and lookups as lines, the
 pixels-to-points as numbers, held within a thousandth as before. This
 computer's own screens can't be kept (they're the machine's): that test
-asks JUCE while it's here, and after, checks Kalibre's answers agree with
+asked JUCE while it was here, and now checks Kalibre's answers agree with
 each other (one main screen, found at its own middle).
 
 | A button clicks as JUCE's: a click, let go off it, dragged off and back, a right-click of its own, greyed, `triggerClick` a moment later | core test "ui (0197, layer 4): a button clicks as JUCE's..."; app test "ui (0197, layer 4): Kalibre's own button takes clicks, drags off, keys, toggles and radio groups as JUCE's did" (against `HouseButton` as it was, on `TextButton`) | `TextButton` | the same, click for click (JUCE's drags are judged by the screen's real pointer, so those are held to JUCE's rule as its code writes it) |
@@ -932,7 +941,7 @@ style of JUCE's resizable window, which a plain window of that style stands
 in for when it's kept to the screen), and `windows-window/` and
 `linux-window/` (what Windows' screen reader hears; a bare window's
 styles, and on Linux its hints by name, since an X server numbers them its
-own way), recorded on CI's machines; while JUCE is here it's asked again.
+own way), recorded on CI's machines.
 On the Mac, broken on purpose (each control's help with a "!" after it):
 all 48 lines heard differ, and it fails.
 

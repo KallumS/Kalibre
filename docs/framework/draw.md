@@ -1,16 +1,19 @@
 # Drawing (`kf::draw`)
 
 **In one sentence:** the arrangement, the piano roll and the meters draw
-through one canvas of Kalibre's own, so what draws their pixels (JUCE's
-software today, the graphics card next) can change without them changing.
+through one canvas of Kalibre's own, so what draws their pixels (the
+system's own drawing or the graphics card) can change without them
+changing.
 
-**Status:** the heavy views draw through `kf::draw`; JUCE's `Graphics`
-makes the pixels, or the graphics card when it's the quicker, on all three
-systems ([gpu.md](gpu.md), layers 3 to 6). `Counted` passes calls on and
+**Status:** Kalibre's own, no JUCE (JUCE gone since 0199 layer 7, piece 9):
+every view draws through `kf::draw`; each system's own drawing makes the
+pixels (`MacCanvas`, `D2DCanvas`, `CairoCanvas`), or the graphics card when
+it's the quicker, on all three systems ([gpu.md](gpu.md), layers 3 to 6).
+JUCE's `Graphics` made them until 0199 layer 7. `Counted` passes calls on and
 counts them; `Moved` passes them on moved, for a picture of part of a view;
 `Transformed` passes them on through a `Transform` (scaled and moved, as
 JUCE's `Graphics::addTransform`), for a view drawn shrunk.
-**Code:** `Source/Framework/Draw.*`, `Tests/App/JuceSide/DrawJuce.*` (the tests' JUCE half, out of the app since 0199 layer 7, piece 8, step e) · **Tests:**
+**Code:** `Source/Framework/Draw.*`, `Shape.*`, `DrawMac.*`, `DrawWin.*`, `DrawLinux.*` · **Tests:**
 `Tests/App/TestOwnDraw.cpp` · **Decision:** 0196
 
 ## What it does
@@ -21,9 +24,10 @@ and articulation lanes) and the Meters tab, used to draw straight onto JUCE's
 `Graphics`. They now draw onto a `kf::draw::Canvas`: the dozen calls they
 use (a colour, a font, rectangles plain and rounded, ellipses, lines, shapes
 of lines, text in a box, and where drawing may go). A `kf::draw::List`
-keeps the calls in order to be drawn again; `JuceCanvas` draws them with
-JUCE's `Graphics`, giving the same pixels as before, byte for byte
-(checked against all of KalibreRender's pictures, and by a test).
+keeps the calls in order to be drawn again. At first (0196) `JuceCanvas`
+drew them with JUCE's `Graphics`, giving the same pixels as before, byte
+for byte (checked against all of KalibreRender's pictures, and by a test);
+since 0199 layer 7 each system's own canvas does (below).
 
 Because the calls can be kept and counted, the views now draw only what
 can be seen: a clip of 20,000 notes drew all 20,000 in the piano roll and
@@ -35,10 +39,11 @@ and `Line` (made from `PointOf<T>`, `RectOf<T>`, `LineOf<T>`, with JUCE's
 method names and JUCE's sums, so a view's code reads as before),
 `Colour` with JUCE's makers and changes (RGBA, HSV, HSL, brighter, darker,
 blends, overlay, contrasting), and `Path` and `Stroke` for straight-line
-shapes. `theme::Colour` is `kf::draw::Colour`. Where a view meets JUCE
-(a JUCE editor's `Graphics`, a `LookAndFeel`, a JUCE window) it converts
+shapes. `theme::Colour` is `kf::draw::Colour`. Where a view met JUCE
+(a JUCE editor's `Graphics`, a `LookAndFeel`, a JUCE window) it converted
 there: `juceColour` and `ownColour` (`DrawJuce.h`), `uikf::toJuce` and
-`uikf::toKf` (`UiJuce.h`).
+`uikf::toKf` (`UiJuce.h`), until 0199 layer 7, piece 9 deleted the tests'
+JUCE half.
 
 Since 19 December (0199 layer 7, piece 6, step 11) curves are Kalibre's
 too: `kf::draw::Shape` (`Shape.h`) is JUCE's `Path` with the calls the
@@ -56,23 +61,24 @@ had laid a tab out to its tab stops, up to 21 pixels wider. `heightOf` and
 and ascent as JUCE's `Font::getHeight` and `getAscent` did (the other way
 from `ofHeight`). `kal::Pen` (`Pen.h`) takes only Kalibre's types now: its
 colours, fonts, rectangles and shapes. `theme::font` is Kalibre's font; the
-JUCE half of the theme's look (the tests' JUCE controls) makes JUCE's from it.
+JUCE half of the theme's look (the tests' JUCE controls) made JUCE's from it
+until piece 9.
 
-What isn't here yet: the track headers, the mixer's strips, the devices
-and every other control still draw with JUCE (stage 5b).
+The track headers, the mixer's strips, the devices and every other control
+draw on the same canvas, in Kalibre's own windows ([ui.md](ui.md), stage 5b
+and 0199 layer 7).
 
 ## How to use it
 
-A view keeps JUCE's `paint`, which makes a `JuceCanvas` and a `Pen` and calls
+A view's `paint` is handed its window's canvas; it makes a `Pen` and calls
 the view's own `draw (Pen&)`. A `Pen` has the calls of JUCE's `Graphics` the
-views use, with JUCE's types, so a view's drawing code reads as before:
+views use, on Kalibre's types, so a view's drawing code reads as it did:
 
 ```cpp
-void PianoRoll::paint (juce::Graphics& graphics)
+void PianoRoll::paint (kf::draw::Canvas& canvas)
 {
-    JuceCanvas canvas (graphics);
-    Pen g (canvas);
-    draw (g);
+    Pen pen (canvas);
+    draw (pen);
 }
 
 // Kept, counted, drawn again:
@@ -98,9 +104,10 @@ A picture (a spectrogram, an icon, a film's frame) is a `kf::draw::Picture`:
 its pixels made once, premultiplied `0xAARRGGBB`, with a number of its own.
 Keep the `PictureRef` while it's the same picture; new pixels are a new one.
 `drawPicture (picture, rect, opacity)` stretches it to the rectangle,
-smoothed. `pictureOf (juce::Image)` makes one from JUCE's image (once, then
-keep it); JUCE's drawer keeps its own copy of each by its number, the card
-its own (`docs/framework/gpu.md`).
+smoothed. A `kf::draw::Image` ([image.md](image.md)) shares its pixels as
+one (`Image::shared()`); the card keeps its own copy of each by its number
+(`docs/framework/gpu.md`). (`pictureOf (juce::Image)` made one from JUCE's
+image until JUCE went.)
 
 ```cpp
 auto picture = kf::draw::Picture::make (columns, rows);
@@ -155,16 +162,17 @@ thread once it's made; it doesn't share anything.
 
 ## Each system
 
-The same on all three. Text keeps JUCE's own measuring (`GlyphArrangement`)
-until the graphics card draws it. A window of Kalibre's own draws with the
+The same on all three. Text is measured by each system's own
+(`systemMeasurer`, held to JUCE's `GlyphArrangement`). A window of
+Kalibre's own draws with the
 system's own drawing: Core Graphics and Core Text on the Mac, Direct2D and
 DirectWrite on Windows, Cairo and Pango on Linux (built where their headers
 are: `libcairo2-dev libpango1.0-dev`, `KF_HAS_OWN_WINDOW_LINUX`).
 
 ## Switches and settings
 
-None yet: `JuceCanvas` is the only drawer. Layer 6 adds the switch between
-it and the graphics card's.
+None of its own. The graphics card's is in [gpu.md](gpu.md). (Until 0199
+layer 7, `JuceCanvas` was the software drawer.)
 
 ## When it goes wrong
 
@@ -175,6 +183,8 @@ it and the graphics card's.
 | The piano roll is slow with a whole huge clip in view | Every note is on screen (zoomed out); the software drawing does each one | `KalibreBench --screen`; the graphics card (layer 3 on) is the fix |
 
 ## Parity
+
+**JUCE gone (0199 layer 7, piece 9, 20 December).** "JUCE's" says what JUCE did then. JUCE's answers are kept in `Tests/App/References/draw/`, `shapes/`, `juce-gone/` and `fonts/` (a file per system where the systems' own answers differ), and the tests hold Kalibre's to them now.
 
 | Feature | Checked by | JUCE's | Kalibre's |
 | --- | --- | --- | --- |
@@ -202,8 +212,7 @@ The shapes' and placements' tests keep JUCE's answers (0199 layer 7,
 piece 8), in `Tests/App/References/shapes/`: one scene for either side
 (`KfShapes`, `JuceShapes`). The shapes' are kept a file per system
 (`shapes-mac.txt`), as arcs and ellipses rest on the system's own sines
-and cosines; where a system's isn't kept yet the test asks JUCE live. The
-font test waits for JUCE's drawing to go (piece 8, step e). The
+and cosines. The
 rectangles', points', colours' and paths of lines' tests keep JUCE's
 answers too, a file per system (`Tests/App/References/juce-gone/rectangles-mac.txt`,
 `colours-mac.txt`, `paths-mac.txt`: angles, distances and hues rest on the

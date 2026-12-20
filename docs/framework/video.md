@@ -4,13 +4,13 @@
 system plays (the Mac's AVFoundation, Windows' Media Foundation), kept in step with Kalibre's playhead,
 in place of JUCE's `VideoComponent`.
 
-**Status:** done on the Mac (0199, layer 6) and written for Windows (layer
-7, piece 6, step 6: checked by CI's Windows, no Windows machine here), no
+**Status:** done on the Mac (0199, layer 6) and on Windows (layer 7,
+piece 6, step 6: checked by CI's Windows, no Windows machine here), no
 JUCE, each proved against JUCE's `VideoComponent`; Linux has none, as JUCE
 has none.
 **Code:** `Source/Framework/Video.h`, `VideoMac.mm`, `VideoWin.cpp`, `VideoNone.cpp`;
-`Source/App/VideoView.*` (the tab); JUCE's windows place it through
-`JuceView::HostedPlacer` (`Tests/App/JuceSide/UiJuce.cpp` (the tests' JUCE half, out of the app since 0199 layer 7, piece 8, step e)) · **Tests:** the two
+`Source/App/VideoView.*` (the tab); the tests' JUCE windows placed it
+through `JuceView::HostedPlacer` until 0199 layer 7, piece 9 deleted them · **Tests:** the two
 "stage 6 (0199, layer 6): …film…" tests in `Tests/App/TestOwnLeftovers.cpp`
 (the test film made by `Tests/App/TestOwnLeftoversMac.mm`) · **Decision:**
 0199 (the Video tab, 0046)
@@ -34,8 +34,8 @@ tolerance either side, in hundred-thousandths of a second, as JUCE's), its
 place, its length and size once the system has read them, its volume, and at
 its end stopped and put back at the start.
 
-It replaced JUCE's `VideoComponent` (`juce_video` is linked only by the
-tests, for their comparison).
+It replaced JUCE's `VideoComponent` (`juce_video` was linked only by the
+tests, for their comparison, until JUCE went in 0199 layer 7, piece 9).
 
 ## How to use it
 
@@ -74,8 +74,8 @@ is false and nothing is shown.
 
 ## Switches and settings
 
-None: on the Mac it's Kalibre's own. JUCE's windows
-(`KALIBRE_JUCE_WINDOWS=on`) hold it too, placed in their own native view.
+None: it's Kalibre's own. (JUCE's windows, `KALIBRE_JUCE_WINDOWS=on`, held
+it too, placed in their own native view, until 0199 layer 7, piece 6.)
 
 ## When it goes wrong
 
@@ -99,14 +99,14 @@ message line when the file has no path.
 | Played and stopped; its end (stopped, back at the start) | the same test | passes | passes |
 | A file that isn't there | the same test | opens, no length | the same |
 | The tab: the film's own shape, as big as fits, silent, the frame at the cursor less its offset, its first before, its last after | "…the Video tab's film: its shape, silent, at the cursor less its offset" | passes (before) | passes |
-| Following the playhead while the song plays | by hand: import a film, play | passes | not yet tried by hand (the same code as JUCE's, on the same calls) |
-| Windows: the same two tests, its film a plain AVI (`Tests/App/TestOwnLeftoversWin.cpp`) | CI's Windows | DirectShow | Media Foundation: first run on CI (Build 900 or after) |
+| Following the playhead while the song plays | by hand: import a film, play | passes | passes: tried in the UAT of 16 December (T8: a test film's clock in step while playing and after a jump; the offset not tried) |
+| Windows: the same two tests, its film a plain AVI (`Tests/App/TestOwnLeftoversWin.cpp`) | CI's Windows | DirectShow | Media Foundation: run on CI's Windows since Build 902 (19 December) |
 
-Since piece 8 of layer 7 (20 December), JUCE's VideoComponent plays
-beside Kalibre's only while JUCE is here, and what it answered (loaded,
+From piece 8 of layer 7 (20 December), JUCE's VideoComponent played
+beside Kalibre's only while JUCE was here, and what it answered (loaded,
 length and size, stopped, at its end, closed, a missing file) is kept a
-file per system (`Tests/App/References/leftovers/film-mac.txt`; Windows'
-from the recording run, piece 9).
+file per system (`Tests/App/References/leftovers/film-mac.txt`, and
+`film-windows.txt` from the recording run, piece 9).
 
 ## Measures
 

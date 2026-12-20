@@ -65,7 +65,7 @@ Kalibre's with them.
 | What you see | Why it happens | What to do |
 | --- | --- | --- |
 | Two tracks with the same part drift apart, or flam | a delay wrong where paths meet | `ParallelGraph::describePlan()` lists each connection's delay (`d<n>`); the core test "every path meeting at a node lines up" should fail too |
-| A song plays, but slower than before, after a change | a loop: `shape.loop`, so JUCE's graph plays it | look for a send into itself |
+| The song goes silent after a change | a loop: `shape.loop`, and a graph with a loop plays nothing (`ParallelGraph`; until 0199 layer 7, piece 5c, JUCE's graph played it, slower) | look for a send into itself |
 
 ## Parity with JUCE
 

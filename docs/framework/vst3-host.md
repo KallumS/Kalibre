@@ -2,12 +2,12 @@
 
 **In one sentence:** Kalibre opens VST3 plug-ins, and on the Mac Audio
 Units, with its own code, straight on the two standards, sounding and
-behaving exactly as they do through JUCE's hosting.
+behaving exactly as they did through JUCE's hosting.
 
 **Status:** Kalibre's own, used by default (0199, layer 4), the only one
-since layer 7 (`KALIBRE_JUCE_HOSTING` gone), and no JUCE in either but
-the VST3 window's frame (`DevicePanel`, until the windows are Kalibre's
-own): each takes and gives Kalibre's own description
+since layer 7 (`KALIBRE_JUCE_HOSTING` gone), and no JUCE in either
+(the VST3 window's frame the last, gone with JUCE's windows in piece 6;
+JUCE itself gone in piece 9): each takes and gives Kalibre's own description
 (`kf::plugins::Description`) and words (17 December). Open: real plug-ins
 beyond Apple's by hand (the UAT), AUv3, and Windows' and Linux's run on CI.
 **Code:** `Source/Engine/Vst3Host.*`, `Source/Engine/AuHost.*` (the Mac's
@@ -118,13 +118,13 @@ The window's native holder is the one Kalibre's CLAP hosting already uses
 ## Switches and settings
 
 - None. `KALIBRE_JUCE_HOSTING`, which opened VST3s and Audio Units with
-  JUCE's hosting, is gone (0199 layer 7, piece 5c); a test that compares asks
-  for JUCE's with `vst3::choose (false)` (or `au::`), and the test program
-  hands JUCE's hosting in and keeps it (`testing::setJuceHosting`,
-  `Tests/App/JucePlayed.h`; Kalibre knows only that it's there,
-  `PluginManager::juceToCompareForTests`).
-- Tests choose with `vst3::choose (bool)`, `au::choose (bool)`, and
-  `choose ({})` goes back to the default.
+  JUCE's hosting, is gone (0199 layer 7, piece 5c). Until piece 9 a test
+  that compared asked for JUCE's with `vst3::choose (false)` (or `au::`),
+  and the test program handed JUCE's hosting in (`testing::setJuceHosting`,
+  `Tests/App/JucePlayed.h`); with JUCE gone the tests hold Kalibre's to
+  JUCE's answers kept in `Tests/App/References/hosting/`.
+- `vst3::choose (bool)`, `au::choose (bool)` and `choose ({})` are left
+  from then; Kalibre's own is the only hosting there is.
 - Plug-ins apart: Kalibre tells each helper its choice when it opens its
   plug-in, and the helper says which hosting opened it
   (`PluginApart::hostedByKalibre()`).
@@ -133,11 +133,11 @@ The window's native holder is the one Kalibre's CLAP hosting already uses
 
 | What you see | Why it happens | What to do |
 | --- | --- | --- |
-| "<name>: its file couldn't be loaded" | The `.vst3`'s code for this system isn't there, or won't load (wrong architecture, missing library) | The same plug-in with the switch off: JUCE's error says the same, or more |
-| "<name>: it has no audio class", "it has no controller" | The file isn't a VST3 effect or instrument Kalibre can make | Check it's an audio plug-in; JUCE's hosting with the switch off |
+| "<name>: its file couldn't be loaded" | The `.vst3`'s code for this system isn't there, or won't load (wrong architecture, missing library) | Check the `.vst3` holds the code for this system (Each system, above) |
+| "<name>: it has no audio class", "it has no controller" | The file isn't a VST3 effect or instrument Kalibre can make | Check it's an audio plug-in |
 | "Cannot find AudioUnit from description" | The AU isn't installed (or, in tests, not registered) | Logic or `auval -a` to see it's known to the Mac |
-| A plug-in sounds different with the switch on | A choice made differently from JUCE's: a bug here | Run `TestOwnHosting`; play the plug-in both ways and cancel them (the test's `nullsBothWays`) to find what differs |
-| Its window is blank, or the wrong size | The view wasn't attached (it needs its window on screen first), or the size isn't in its own pixels | The window test with `KALIBRE_OWN_PICTURES=<folder>` keeps both hostings' pictures |
+| A plug-in sounds different from before (with JUCE's hosting) | A choice made differently from JUCE's: a bug here | Run `TestOwnHosting`: it holds Kalibre's to JUCE's kept answers (`Tests/App/References/hosting/`) |
+| Its window is blank, or the wrong size | The view wasn't attached (it needs its window on screen first), or the size isn't in its own pixels | The window test with `KALIBRE_OWN_PICTURES=<folder>` keeps its pictures |
 
 Crash reports from inside it name `kal::vst3::(anonymous)::Instance` or
 `kal::au::(anonymous)::Instance` with the plug-in's own functions under it.

@@ -3,7 +3,7 @@
 **In one sentence:** on Windows and Linux, every menu Kalibre opens (a right-click, a choice box's list, the menu bar's menus there) is drawn by Kalibre itself in a pop-up window of its own, behaving as JUCE's menus did.
 
 **Status:** Kalibre's own, the default on Windows and Linux since 15 December 2026, and the only menus there since 18 December (JUCE's `PopupMenu` and menu bar gone, 0199 layer 7); the Mac keeps the Mac's own menus (`MenusMac.mm`).
-**Code:** `Source/Framework/DrawnMenu.h/.cpp`, the menu bar `Source/Framework/MenuBar.h/.cpp`; the look in `Source/App/Theme.*` (`Look`'s menu calls, `Source/Framework/Controls.*`); the bridge in `Tests/App/JuceSide/UiJuce.cpp` (the tests' JUCE half, out of the app since 0199 layer 7, piece 8, step e) · **Tests:** `Tests/App/TestDrawnMenus.cpp` · **Decision:** 0199 (stage 6, layer 5)
+**Code:** `Source/Framework/DrawnMenu.h/.cpp`, the menu bar `Source/Framework/MenuBar.h/.cpp`; the look in `Source/App/Theme.*` (`Look`'s menu calls, `Source/Framework/Controls.*`); shown by `Source/App/Uikf.cpp` (`DrawnMenuWindow`) · **Tests:** `Tests/App/TestDrawnMenus.cpp` · **Decision:** 0199 (stage 6, layer 5)
 
 ## What it does
 
@@ -89,8 +89,9 @@ The message thread only. Nothing here touches the audio thread.
 | `KALIBRE_DRAWN_MENUS=on` | the drawn menu on the Mac too, in place of the Mac's own (its pop-ups, not its menu bar) |
 
 `KALIBRE_JUCE_MENUS=on` and `KALIBRE_OWN_MENUS=off`, which brought JUCE's
-`PopupMenu` back, are gone (layer 7, 18 December): the tests that compare
-with JUCE's show it themselves (`Tests/App/JuceMenus.h`, until piece 8).
+`PopupMenu` back, are gone (layer 7, 18 December): the tests that compared
+with JUCE's showed it themselves (`Tests/App/JuceMenus.h`) until JUCE went
+(piece 9).
 
 ## When it goes wrong
 
@@ -126,8 +127,8 @@ screen's usable area, the half of it away from the pointer, the pointer, whether
 the tests were in front), and JUCE's pictures of the menu and the bar. Kalibre's
 menu is shown on that scene in windows with no screen of their own (`Placed`, its
 place the frame's), the scene's answers given by the test, so it answers as JUCE's
-did on any screen; while JUCE is here it's asked again, and on the Mac, on the same
-screen, must give what's kept. Broken on purpose (a menu a point shorter than the
+did on any screen; while JUCE was here it was asked again, and on the Mac, on the
+same screen, had to give what's kept. Broken on purpose (a menu a point shorter than the
 screen allows, the wheel a tenth further): 7 places and the wheel differ.
 
 | Feature | Checked by | JUCE's way | Kalibre's own |

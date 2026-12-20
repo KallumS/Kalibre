@@ -7,7 +7,8 @@ played through Kalibre's graph, all without JUCE.
 
 **Status:** Kalibre's own, no JUCE in the collector (0199, layer 3); the
 player is Kalibre's own with Kalibre's own graph, the only one since 0199
-layer 7 (JUCE's `AudioProcessorPlayer` only for a test's reference).
+layer 7 (JUCE's `AudioProcessorPlayer` a test's reference until piece 9,
+its answers kept).
 **Code:** `Source/Framework/MidiCollector.h`, `Source/Engine/OwnPlayer.h` ·
 **Tests:** "stage 6 (0199, layer 3): Kalibre's own MIDI collector…" and
 "…Kalibre's own player…" (`Tests/App/TestJuceGone.cpp`) · **Decision:** 0199
@@ -63,13 +64,13 @@ the time between messages and blocks counts, so it needn't be JUCE's.
 ## Switches and settings
 
 None: the graph's switch back to JUCE's player and collector is gone (0199
-layer 7, piece 5c); only a test can still ask for them.
+layer 7, piece 5c), and JUCE with it (piece 9).
 
 ## When it goes wrong
 
 | What you see | Why it happens | What to do |
 | --- | --- | --- |
-| Notes played live come in late or bunched | The sound card's blocks come unevenly (the collector squeezes what came over a long gap into one block, as JUCE's did) | Compare with `KALIBRE_JUCE_GRAPH=on`; if JUCE's is the same, it's the device |
+| Notes played live come in late or bunched | The sound card's blocks come unevenly (the collector squeezes what came over a long gap into one block, as JUCE's did) | Try another buffer size or sound card (the Audio tab); the collector's test (above) shows whether Kalibre's still places them as JUCE's did |
 | A note played live is missing | More than 4096 messages waited (nothing played for a long time), or a long system exclusive | `dropped` counts them |
 | No sound at all with an interface plugged in | The player wasn't given the graph, or the graph is suspended | `Engine::ownPlayer()`; the crash report names `OwnPlayer::play` |
 

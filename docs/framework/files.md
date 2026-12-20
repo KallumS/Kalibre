@@ -90,13 +90,13 @@ drive on Windows, sorted as JUCE sorted them.
 
 ### Taking JUCE's, while the views are JUCE's
 
-While Kalibre's views are still JUCE's (layer 6 of 0194), a call that takes
-a `kf::File` also takes JUCE's `File` as it is: kf::File has a constructor
-for any file type that gives its path as `getFullPathName()`. An empty one
-is an empty kf::File. A file handed to JUCE is converted where it goes
-(`toJuce` in `Tests/App/JuceSide/OwnTypesJuce.h` (the tests' JUCE half, out of the app since 0199 layer 7, piece 8, step e), which since 0199 layer 7,
-piece 6, step 11 only JUCE's half of the views, the tests and the tools
-include). Tested by "files: another
+A call that takes a `kf::File` also takes another program's file type as
+it is (JUCE's `File`, while Kalibre's views were still JUCE's, layer 6 of
+0194): kf::File has a constructor for any file type that gives its path as
+`getFullPathName()`. An empty one is an empty kf::File. A file handed to
+JUCE was converted where it went (`toJuce` in `OwnTypesJuce.h`, from 0199
+layer 7, piece 6, step 11 the tests' and tools' only, until piece 9 deleted
+the tests' JUCE half). Tested by "files: another
 program's file…".
 
 ## Threads
@@ -152,7 +152,7 @@ after the proof below.
 
 The roots and the walks are this computer's own, so they can't be kept
 (and the order a folder lists in is the disk's: on Linux it differs from
-machine to machine). They ask JUCE while it's here (0199 layer 7, piece 8),
+machine to machine). They asked JUCE while it was here (0199 layer 7, piece 8),
 and on every system check Kalibre's answers against the disk itself: the
 roots are folders there, none twice, "/" first off Windows; each found is
 in the tree, once where no link is followed, a file's size its size, hidden
@@ -184,7 +184,7 @@ made-up home of the same shape ("/Users/someone"), so the answers are any
 computer's; that "~/" is the home folder is checked on Kalibre's own.
 The tree is made by Kalibre's calls (by JUCE's before). When each file was
 made is this computer's own: checked against the disk (`stat`, off
-Windows) and to be just now, and against JUCE's while it's here; so are
+Windows) and to be just now (and against JUCE's while it was here); so are
 the system's places, which must be whole paths, there where they must be
 (the home folder, the temporary folder, the program itself).
 

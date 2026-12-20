@@ -127,10 +127,10 @@ list, workspace and presets still use JUCE's until their folders move.
 Every built-in device's saved state: the Kalibre Synth, Sampler and
 Trombolese, Hardware Insert, Container, Multiband, Stereo Split, X/Y Morph,
 Kalibre Drums and Drum Pads (the plug-ins inside), every JSFX device and
-every Lua and Gfx tool. The engine hands JUCE's names and the host's block
-across in `Tests/App/JuceSide/OwnTypesJuce.h` (the tests' JUCE half, out of the app since 0199 layer 7, piece 8, step e) (`own`, `toJuce`, `keepState`), the one
-place the two meet; since 0199 layer 7, piece 6, step 11 only JUCE's half
-of the views, the tests and the tools include it.
+every Lua and Gfx tool. While JUCE was here, its names and the host's
+block were handed across in one place, `OwnTypesJuce.h` (`own`, `toJuce`,
+`keepState`), from 0199 layer 7, piece 6, step 11 the tests' and tools'
+only; it went with the tests' JUCE half in piece 9.
 
 ## When it goes wrong
 
@@ -162,7 +162,7 @@ The XML, tree, JSON and base 64 tests keep JUCE's answers (0199 layer 7,
 piece 8): each case is made from its own seed by one piece of code for
 either side (`KfXml` and `JuceXml`, `KfTrees` and `JuceTrees`), its answers
 a line, JUCE's kept as fingerprints in `Tests/App/References/xml/`, asked
-live only while JUCE is fetched. Each passes with JUCE not asked, and fails
+live too until JUCE's fetch went (piece 9). Each passes with JUCE not asked, and fails
 with Kalibre's side broken: `>` written bare (2,660 trees and 768
 documents differ), an int64's last bit wrong (2,087 trees), a tab written
 as `\u0009` (115 values), two letters of the base 64 table swapped (2,206

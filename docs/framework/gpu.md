@@ -5,15 +5,15 @@ it, so a piano roll full of notes keeps moving instead of stalling.
 
 **Status:** on by default (0196, layer 6): Metal on the Mac (layer 3),
 Direct3D 11 on Windows (layer 4), OpenGL 3.3 on Linux (layer 5);
-`KALIBRE_SOFTWARE_DRAWING=on` draws everything in software, as before.
+`KALIBRE_SOFTWARE_DRAWING=on` draws everything in software (the system's
+own drawing, [draw.md](draw.md); JUCE's until 0199 layer 7), as before.
 In Kalibre's own window (`kf::gpu::ViewDrawing`, 0199 layer 7, piece 8):
 JUCE's carrier did this until piece 7 took it out of the app, and with it
 the card (Builds 905 to 909 drew the heavy views in software only); it's
 the window's now, on Kalibre's own canvas.
 **Code:** `Source/Framework/Gpu.*`, `GpuView.*` (`ViewDrawing`), `GpuMetal.mm`, `GpuD3D11.cpp`, `GpuOpenGL.cpp`;
-`Window::paintView` asks it for a view marked `View::setDrawnOnCard`; the tests'
-JUCE carrier's `CardDrawing` (`Tests/App/JuceSide/DrawJuce.*` (the tests' JUCE half, out of the app since 0199 layer 7, piece 8, step e)) shares its renderer until
-step e · **Tests:** `Tests/Framework/TestGpu.cpp`, `Tests/Framework/TestWindow.cpp`
+`Window::paintView` asks it for a view marked `View::setDrawnOnCard` (the tests'
+JUCE carrier's `CardDrawing` shared its renderer until piece 8, step e) · **Tests:** `Tests/Framework/TestGpu.cpp`, `Tests/Framework/TestWindow.cpp`
 ("a view marked heavy is drawn on the graphics card in Kalibre's own window"),
 `Tests/App/TestOwnDraw.cpp` · **Decision:** 0196
 
@@ -142,6 +142,8 @@ are pointed at each step's first shape.
 | The plug-in tests crash after a build change | `enable_language(OBJCXX)` in CMake changed how the test plug-ins built | Leave it out: `GpuMetal.mm` compiles as C++ by its extension |
 
 ## Parity
+
+**JUCE gone (0199 layer 7, piece 9, 20 December).** "JUCE's" says what JUCE did then. JUCE's pictures are kept in `Tests/App/References/draw/` (a file per system), and the tests hold Kalibre's software drawing to them now, and the card to the software.
 
 | Feature | Checked by | JUCE's | Kalibre's |
 | --- | --- | --- | --- |
