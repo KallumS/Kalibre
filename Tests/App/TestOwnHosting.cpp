@@ -223,6 +223,10 @@ void nullsAsJuce (const kf::plugins::Description& d, const char* what, const cha
     CHECK (isOwn (*own));
     const auto b = play (*own, setUp);
     auto ours = b.lines();
+    // A latency the plug-in changed, passed on: on Linux the test plug-in tells it from its own
+    // thread, so it reaches the host as a message (Build 916, the first run alone of JUCE's:
+    // JUCE's hosting had made this thread the plug-in's message thread, so it came at once).
+    kf::messages::runDispatchLoopUntil (100);
     ours.push_back ("latency " + std::to_string (own->getLatencySamples()));
     std::vector<std::string> juces;
     std::printf ("  %s, %s: %d channels; loudest %.3f; %d MIDI out\n", d.pluginFormatName.toRawUTF8(), what, b.channels, b.loudest, (int) b.midi.size());
@@ -418,6 +422,7 @@ TEST ("own hosting: a state kept by either hosting opens in the other, the same"
     std::vector<std::string> ours { "state " + kf::base64::blockToText (fromOwn.data(), fromOwn.size()).toStdString(), knobsOf (*own), "opened " + knobsOf (*ownFresh) };
     const auto b = play (*ownFresh);
     for (auto& l : b.lines()) ours.push_back (l);
+    kf::messages::runDispatchLoopUntil (100);   // a latency the plug-in changed, passed on (as above)
     ours.push_back ("latency " + std::to_string (ownFresh->getLatencySamples()));
     CHECK_EQ (sound::apartFromJuce (kept (d, "state"), ours, live), 0);
   }

@@ -1975,6 +1975,34 @@ switch, as the window's and the audio files' do.
   comments, raw strings, kf's own names and other libraries' words, then
   at 0. Each framework page's "Parity with JUCE" says where JUCE's answers
   are kept now.
+- Build 916, the first CI run with no JUCE at all (20 December). What it
+  found, each fixed or explained: Windows didn't build (sord's functions
+  declared for a DLL: the LV2 libraries' `*_STATIC` switches now, PUBLIC;
+  a `juce::uint64` left in TestEngine). Linux's Debug build wasn't one:
+  JUCE's settings had defined `DEBUG`/`_DEBUG` (Debug) and `NDEBUG`
+  (Release) for every target built with them; `kalibre_config_flags` does
+  now. The scans' kept answers had the test plug-ins' version, which is
+  the build's number (914's or 915's against 916's): written "(the
+  build's)" now, and the Mac's and Linux's kept answers re-keyed after
+  checking each was exactly this Mac's words with the build put back
+  (Windows' are left for the next run, whose failing answers print their
+  words now). LADSPA's kept descriptions held Build 915's library's file
+  time: written "(the library's)". On Linux the test plug-in tells its
+  latency from its own thread (as JUCE's plug-ins do there with no host
+  run loop), so Kalibre's hosting gets it as a message: the hosting
+  tests read it after the messages have run; JUCE's run had made the
+  test's thread the plug-in's message thread (a host window's run loop,
+  attached and let go before), so it came at once then. Linux's Debug
+  Opus: Kalibre's Debug build gives JUCE's Release answers, case for case
+  (checked by fingerprint), where JUCE's own Debug build answered 170
+  made-up files, 2 openAny files and 74 written files otherwise: JUCE's
+  Release answers are Linux's now. Linux Debug's piano roll: its farthest
+  colour from the ground was one pixel of a letter's edge, so two
+  pictures' inks now agree if they do read from every colour or from
+  colours of 3 pixels or more (the floor alone made the Mac's slider and
+  label 40 of 255 apart, its single pixels being JUCE's exactly). The
+  Mac's timers at 50 ms: held within a fifth and two of JUCE's kept count,
+  as at 10 ms, since JUCE's no longer runs in the same second.
 - Build 897's rerun (16 December): the Mac's buffer sizes were the same
   both ways this time (the extra lines said Kalibre reads 16 to 4096 where
   the device says 15 to 4096, as JUCE); the no-denormals test was already

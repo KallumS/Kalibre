@@ -128,6 +128,19 @@ std::vector<std::string> byLine (const std::vector<std::string>& answers)
     return lines;
 }
 
+// A description's XML as kept: the library's path written as <ladspa> and its file's time,
+// when it's the library's own, as "(the library's)", so it's the same on any computer and
+// any build (Build 916, the first without JUCE: JUCE's kept answers had Build 915's file's time).
+std::string keptXml (const kf::plugins::Description& d, const kf::String& path)
+{
+    auto xml = d.createXml()->toString().replace (path, "<ladspa>").toStdString();
+    if (d.lastFileModTime == kf::File (path).getLastModificationTime())
+        if (const auto at = xml.find ("fileTime=\""); at != std::string::npos)
+            if (const auto end = xml.find ('"', at + 10); end != std::string::npos)
+                xml.replace (at + 10, end - at - 10, "(the library's)");
+    return xml;
+}
+
 // Lines against the kept ones of JUCE's (or JUCE's own while it's here), each difference shown.
 int apartFromJuce (const kf::String& name, const std::vector<std::string>& oursWhole, const std::vector<std::string>& juceLive)
 {
@@ -181,11 +194,10 @@ TEST ("own LADSPA (0199, layer 4): the test library is found and described as JU
     if (juceHostsLadspa)
     {
         // Each description as JUCE's XML writes it (its time left out; the library's path
-        // written as <ladspa>, so it's the same on any computer).
+        // and its file's time as keptXml writes them).
         const kf::String path (KALIBRE_TEST_LADSPA);
-        auto line = [&] (const kf::String& xml) { return xml.replace (path, "<ladspa>").toStdString(); };
         std::vector<std::string> ours, theirs;
-        for (auto d : found) { d.lastInfoUpdateTime = 0; ours.push_back (line (d.createXml()->toString())); }
+        for (auto d : found) { d.lastInfoUpdateTime = 0; ours.push_back (keptXml (d, path)); }
         CHECK_EQ (apartFromJuce ("ladspa/described", ours, theirs), 0);
     }
     std::printf ("  %s\n", juceHostsLadspa ? "the same as JUCE's" : "JUCE's rules, worked out here");
@@ -311,7 +323,7 @@ TEST ("own LADSPA (0199, layer 4): its parameters, their words and defaults, pro
                                         {
                                             auto d = p.getPluginDescription();
                                             d.lastInfoUpdateTime = 0;
-                                            return d.createXml()->toString().replace (path, "<ladspa>").toStdString();
+                                            return keptXml (d, path);
                                         },
                                         [&] (DeviceInstance& p)
                                         {

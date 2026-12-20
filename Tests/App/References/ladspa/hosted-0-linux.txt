@@ -11,7 +11,7 @@ out sets 1 channels 2 2 'Output'
 
 <PLUGIN name="kalibre_gain" descriptiveName="" format="LADSPA" category="Effect"
         manufacturer="Kalibre" version="1.1" file="<ladspa>"
-        uniqueId="1092" isInstrument="0" fileTime="1a2951c0050" infoUpdateTime="0"
+        uniqueId="1092" isInstrument="0" fileTime="(the library's)" infoUpdateTime="0"
         numInputs="2" numOutputs="2" isShell="0" hasARAExtension="0"
         uid="1092"/>
 

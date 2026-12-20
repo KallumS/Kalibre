@@ -136,12 +136,14 @@ public:
     {
         const auto at = entries.size();
         entries.push_back ({ false, {}, 0.0, keptForm (ours), {}, {} });
+        entries.back().whole = ours;
         (void) at;
     }
     // The same, where JUCE gives one (its answer empty: nothing to compare).
     void sameWhereTheirsIsGiven (const std::string& ours)
     {
         entries.push_back ({ false, {}, 0.0, keptForm (ours), {}, {}, {}, true });
+        entries.back().whole = ours;
     }
     void same (bool ours) { same (std::string (ours ? "yes" : "no")); }
     void same (int ours) { same (std::to_string (ours)); }
@@ -196,6 +198,7 @@ private:
         Summary summary;
         std::string fingerprint, exactBytes;
         bool anyWhereNone = false;   // JUCE's empty: anything goes
+        std::string whole;   // the words as given, shown where a fingerprint differs
     };
     struct Live { Apart apart; double part = 0; };
 
@@ -260,6 +263,10 @@ private:
             if (! ok && ++apart <= 8)
                 std::printf ("    answer %d: %s %s, %s kept %s\n", (int) i, theirs ? "live" : "Kalibre's", 
                              lines[i].substr (0, 200).c_str(), whose, kept[i].substr (0, 200).c_str());
+            // A fingerprint says only that they differ: the words themselves, to see how
+            // (Build 916's scans: a test plug-in's version, the build's number).
+            if (! ok && apart <= 8 && i < entries.size() && lines[i].rfind ("#", 0) == 0 && ! entries[i].whole.empty())
+                std::printf ("      its words: %s\n", entries[i].whole.substr (0, 1200).c_str());
         }
         return apart;
     }

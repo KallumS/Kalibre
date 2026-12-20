@@ -1361,7 +1361,7 @@ double processCpuSeconds()
    #if KF_WINDOWS
     FILETIME created, ended, kernel, user;
     GetProcessTimes (GetCurrentProcess(), &created, &ended, &kernel, &user);
-    auto seconds = [] (FILETIME f) { return (double) (((juce::uint64) f.dwHighDateTime << 32) | f.dwLowDateTime) * 1.0e-7; };
+    auto seconds = [] (FILETIME f) { return (double) (((std::uint64_t) f.dwHighDateTime << 32) | f.dwLowDateTime) * 1.0e-7; };
     return seconds (kernel) + seconds (user);
    #else
     rusage u {};

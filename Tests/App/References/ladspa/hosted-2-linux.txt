@@ -6,7 +6,7 @@ out sets 1 channels 0 1 'Output'
 
 <PLUGIN name="kalibre_test_ladspa" descriptiveName="" format="LADSPA"
         category="Effect" manufacturer="Kalibre" version="1.1" file="<ladspa>"
-        uniqueId="1094" isInstrument="0" fileTime="1a2951c0050" infoUpdateTime="0"
+        uniqueId="1094" isInstrument="0" fileTime="(the library's)" infoUpdateTime="0"
         numInputs="0" numOutputs="1" isShell="0" hasARAExtension="0"
         uid="1094"/>
 

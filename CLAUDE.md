@@ -200,7 +200,9 @@ windows, JUCE's half out of the app into `Tests/App/JuceSide/` until piece
 which ends piece 8; then on 20 December piece 9: JUCE's answers recorded
 on all three systems by Builds 910 to 915, then JUCE's fetch, the tests' JUCE side
 (`Tests/App/JuceSide/`, `KALIBRE_TESTS_ASK_JUCE`) and JUCE's made test
-plug-ins deleted, `tools/juce_uses.py --everything` at 0. The session
+plug-ins deleted, `tools/juce_uses.py --everything` at 0; Build 916, the
+first CI run without JUCE, failed on all three and its findings are fixed
+(0199's Progress, "Build 916"), CI again until green. The session
 record's "Left, in order" says what's next.
 Build 890's Mac menu bar held only the Kalibre menu (fixed, ee5b3ca; a
 fixed app of 890's code is in `../Kalibre-890-menus`, removed once the

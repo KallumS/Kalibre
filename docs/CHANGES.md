@@ -40,6 +40,28 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
   Windows gives the test program 8 MB of stack, as the Mac and Linux do; a
   test there may run 10 minutes; and a picture's pixel differs from JUCE's
   only where no pixel within one matches it (edge smoothing set aside).
+- What Build 916 found, the first run with no JUCE at all (0199 layer 7,
+  piece 9). A Debug build is called one again, as it was while JUCE's
+  build settings said so (`DEBUG` and `_DEBUG` in Debug, `NDEBUG` in
+  Release, now Kalibre's own `kalibre_config_flags`): Linux's Debug build
+  had none, so it counted as a Release one. Windows builds the LV2
+  libraries in, not as DLLs. And for the tests: the scans' kept answers
+  name the test plug-ins' version as "the build's" (they take the build's
+  number, so Build 914's kept answers could never match Build 916's);
+  LADSPA's name the library's file time as such, not Build 915's; on
+  Linux the latency the test plug-in tells, from its own thread, is
+  waited for before it's read, as a host gets it (JUCE's hosting had
+  made the test's thread the plug-in's, so it came at once); Linux's
+  Debug build is held to JUCE's Opus answers from its Release build, the
+  ones Kalibre's gives (JUCE's own Debug build answered 170 made-up files
+  differently from its Release one; Kalibre's Debug and Release answer
+  alike); two pictures' strongest inks agree if they do read from every
+  colour or from colours of 3 pixels or more, so one pixel of a letter's
+  smoothed edge doesn't decide (the piano roll's on Linux); and
+  the timers' count at 50 ms is held within a fifth of JUCE's kept one,
+  as at 10 ms, since JUCE's no longer runs in the same second. A kept
+  answer that differs and is kept as a fingerprint now prints its words.
+  Nothing changes in what Kalibre does.
 
 - `tools/juce_uses.py --everything` counts only what's really JUCE's (0199
   layer 7, piece 9): it skips `/* */` comments and raw strings as it did

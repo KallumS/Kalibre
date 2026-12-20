@@ -1776,6 +1776,11 @@ std::string describedAs (kf::plugins::Description d, const std::vector<std::pair
     for (auto& [path, said] : paths)
         for (size_t at; ! path.isEmpty() && (at = line.find (path.toStdString())) != std::string::npos;)
             line.replace (at, path.toStdString().size(), said.toStdString());
+    // The test plug-ins take the build's number as their version, so a kept answer names it
+    // only as that (Build 916 kept 914's and 915's, its own 916).
+    const std::string build = "version=\"" + std::to_string (KALIBRE_BUILD) + ".0.0\"";
+    for (size_t at; (at = line.find (build)) != std::string::npos;)
+        line.replace (at, build.size(), "version=\"(the build's)\"");
     return line + " " + modified;
 }
 template <typename Description>

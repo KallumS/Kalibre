@@ -24,6 +24,9 @@ if(MSVC)
 else()
     target_compile_options(kalibre_config_flags INTERFACE $<$<CONFIG:Debug>:-g -O0> $<$<CONFIG:Release>:-O3>)
 endif()
+# And its build's names, as JUCE's modules defined them for every target built with them
+# (Build 916's Linux Debug had no _DEBUG without them: KF_DEBUG 0).
+target_compile_definitions(kalibre_config_flags INTERFACE $<IF:$<CONFIG:Debug>,DEBUG=1 _DEBUG=1,NDEBUG=1 _NDEBUG=1>)
 add_library(kalibre_warning_flags INTERFACE)
 if(MSVC)
     target_compile_options(kalibre_warning_flags INTERFACE "/W4")
@@ -440,6 +443,9 @@ add_library(KalibreLv2Libs STATIC
     ${KALIBRE_LV2}/lilv/src/scalepoint.c ${KALIBRE_LV2}/lilv/src/state.c ${KALIBRE_LV2}/lilv/src/ui.c
     ${KALIBRE_LV2}/lilv/src/util.c ${KALIBRE_LV2}/lilv/src/world.c ${KALIBRE_LV2}/lilv/src/zix/tree.c)
 target_include_directories(KalibreLv2Libs PUBLIC ${KALIBRE_LV2_INCLUDES} PRIVATE ${KALIBRE_LV2}/serd/src ${KALIBRE_LV2}/sratom/src)
+# Built in, not as DLLs: without these Windows' headers declare every function dllimport
+# (Build 916's sord). PUBLIC, so Kalibre's LV2 hosting reads them the same way.
+target_compile_definitions(KalibreLv2Libs PUBLIC SERD_STATIC SORD_STATIC SRATOM_STATIC LILV_STATIC ZIX_STATIC)
 set_target_properties(KalibreLv2Libs PROPERTIES C_STANDARD 99 POSITION_INDEPENDENT_CODE ON)
 if(MSVC)
     target_compile_options(KalibreLv2Libs PRIVATE /w)
@@ -454,7 +460,7 @@ target_sources(KalibreApp PRIVATE
     ${KALIBRE_VST3_SDK}/pluginterfaces/base/funknown.cpp ${KALIBRE_VST3_SDK}/pluginterfaces/base/coreiids.cpp
     ${KALIBRE_VST3_SDK}/public.sdk/source/vst/vstinitiids.cpp
     ${KALIBRE_VST3_SDK}/public.sdk/source/vst/moduleinfo/moduleinfoparser.cpp)
-target_link_libraries(KalibreApp PRIVATE KalibreLv2Libs)
+target_link_libraries(KalibreApp PUBLIC KalibreLv2Libs)
 if(KALIBRE_ARA)
     target_include_directories(KalibreApp PUBLIC ${ara_sdk_SOURCE_DIR})
 endif()

@@ -147,7 +147,7 @@ inline int pixelsFarApart (const kf::draw::Image& a, const kf::draw::Image& b, i
 // the commonest strong colour, a mean of them, or the strongest seen twice, each found
 // more pictures apart that the eye sees as the same; this found the fewest.)
 struct Colours { uint32_t ground = 0, ink = 0; };
-inline Colours coloursOf (const kf::draw::Image& im)
+inline Colours coloursOf (const kf::draw::Image& im, int leastPixels = 1)
 {
     std::map<uint32_t, int> count;
     for (int y = 0; y < im.getHeight(); ++y)
@@ -155,21 +155,34 @@ inline Colours coloursOf (const kf::draw::Image& im)
     Colours c;
     int most = -1, far = -1, inkCount = -1;
     for (auto& [colour, n] : count) if (n > most) { most = n; c.ground = colour; }
-    for (auto& [colour, n] : count) far = std::max (far, channelsApart (colour, c.ground));
+    // Of colours of `leastPixels` or more (a picture with none but its ground: of any).
+    const int least = std::any_of (count.begin(), count.end(), [&] (auto& e) { return e.first != c.ground && e.second >= leastPixels; }) ? leastPixels : 1;
+    for (auto& [colour, n] : count) if (n >= least) far = std::max (far, channelsApart (colour, c.ground));
     // Of the colours as far as that, the commonest: Linux's spectrum had its chosen range's
     // yellow and one pale grey pixel as far, and which came first in the list decided
     // (Builds 911 and 912).
     for (auto& [colour, n] : count)
-        if (channelsApart (colour, c.ground) == far && n > inkCount) { inkCount = n; c.ink = colour; }
+        if (n >= least && channelsApart (colour, c.ground) == far && n > inkCount) { inkCount = n; c.ink = colour; }
     return c;
 }
 
-// How far apart two pictures' grounds or strongest inks are, in 255ths in any channel.
+// How far apart two pictures' grounds or strongest inks are, in 255ths in any channel:
+// their inks read from every colour, or from colours of 3 pixels or more, whichever agree
+// better. One or two pixels are often a letter's or a line's smoothed edge: on the Mac
+// Kalibre's words are drawn as JUCE's were, so even those match and are the truer ink, but
+// Build 916's Linux Debug piano roll's farthest colour was one pixel of a letter's edge,
+// and Kalibre's, without that pixel, 18 of 255 from it (its 15,000 pixels of grey alike).
+// Greyed words or a changed colour move both.
 inline int coloursApart (const kf::draw::Image& a, const kf::draw::Image& b)
 {
     if (a.getWidth() != b.getWidth() || a.getHeight() != b.getHeight()) return 255;
-    const auto x = coloursOf (a), y = coloursOf (b);
-    return std::max (channelsApart (x.ground, y.ground), channelsApart (x.ink, y.ink));
+    int best = 255;
+    for (int least : { 1, 3 })
+    {
+        const auto x = coloursOf (a, least), y = coloursOf (b, least);
+        best = std::min (best, std::max (channelsApart (x.ground, y.ground), channelsApart (x.ink, y.ink)));
+    }
+    return best;
 }
 
 inline kf::String pictureName (const kf::String& name) { return name + "-" + refs::systemName() + ".png"; }
