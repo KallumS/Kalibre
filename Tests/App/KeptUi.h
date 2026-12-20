@@ -118,10 +118,14 @@ inline std::string juceHeardLine (juce::Component& c)
     if (hj == nullptr) return "none";
     const auto s = hj->getCurrentState();
     const auto& a = hj->getActions();
+    // The value as JUCE's Mac layer gives it (getAccessibilityValueFromInterfaces): a text
+    // box's words first, else its value's.
     auto* value = hj->getValueInterface();
+    auto* text = hj->getTextInterface();
+    const auto valueWords = text != nullptr ? "\"" + text->getText ({ 0, text->getTotalNumCharacters() }).toStdString() + "\""
+                          : value != nullptr ? "\"" + value->getCurrentValueAsString().toStdString() + "\"" : std::string ("none");
     return std::string ("role=") + roleName (hj->getRole()) + " title=\"" + hj->getTitle().toStdString() + "\" description=\""
-         + hj->getDescription().toStdString() + "\" help=\"" + hj->getHelp().toStdString() + "\" value="
-         + (value != nullptr ? "\"" + value->getCurrentValueAsString().toStdString() + "\"" : std::string ("none"))
+         + hj->getDescription().toStdString() + "\" help=\"" + hj->getHelp().toStdString() + "\" value=" + valueWords
          + flag ("checkable", s.isCheckable()) + flag ("checked", s.isChecked())
          + flag ("press", a.contains (juce::AccessibilityActionType::press)) + flag ("toggle", a.contains (juce::AccessibilityActionType::toggle));
 }

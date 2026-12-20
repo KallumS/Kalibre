@@ -74,7 +74,10 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
   strength, is seen; the combo box and slider tests take their pictures
   with the pointer away, as JUCE's were. Then the scroll view and its bars
   (each bar's picture held on its own as well, where its thumb shows), and
-  the list (its rows as a screen reader finds them, and acts on them).
+  the list (its rows as a screen reader finds them, and acts on them), and
+  the text box (typed into, keyed, clicked, undone, the system's typing
+  through Kalibre's own `kf::ui::TextInput`); TestOwnUi's controls are all
+  on Kalibre's own windows now.
 - VoiceOver (and Windows' Narrator) no longer hears an empty list item for
   each of a list's spare rows past its end, as it didn't with JUCE: an empty
   Plug-ins list had read out 25 (0199 layer 7, piece 8, step c).
