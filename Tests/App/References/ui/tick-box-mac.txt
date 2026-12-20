@@ -1,0 +1,4 @@
+clicked, Return, greyed: on, off, on
+set by the code: on
+role=toggleButton title="Send Clock" description="" help="Send clock to the ports ticked." value="Off" checkable=1 checked=0 press=1 toggle=1
+role=toggleButton title="Send Clock" description="" help="Send clock to the ports ticked." value="On" checkable=1 checked=1 press=1 toggle=1

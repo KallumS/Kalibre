@@ -1,0 +1,193 @@
+the Studio's timecode: now  0 -1 of 4
+the Studio's timecode: change 25 fps 2 1
+the Studio's timecode: set sync
+the Studio's timecode: set async twice
+the Studio's timecode: change 29.97 fps drop 3 2
+the Studio's timecode: now 30 fps 4 3 of 4
+the Studio's timecode: change Free words 0 -1
+the Studio's timecode: now Free words 0 -1 of 4
+the Studio's timecode: cursor down used
+the Studio's timecode: change 25 fps 2 1
+the Studio's timecode: cursor down used
+the Studio's timecode: change 29.97 fps drop 3 2
+the Studio's timecode: cursor right used
+the Studio's timecode: change 30 fps 4 3
+the Studio's timecode: cursor up used
+the Studio's timecode: change 29.97 fps drop 3 2
+the Studio's timecode: cursor left used
+the Studio's timecode: change 25 fps 2 1
+the Studio's timecode: shift + cursor down not used
+the Studio's timecode: spacebar not used
+the Studio's timecode: cursor down used
+the Studio's timecode: change 29.97 fps drop 3 2
+the Studio's timecode: cursor down used
+the Studio's timecode: change 30 fps 4 3
+the Studio's timecode: cursor down used
+the Studio's timecode: cursor down used
+the Studio's timecode: cursor down used
+the Studio's timecode: cursor down used
+the Studio's timecode: now 30 fps 4 3 of 4
+the Studio's timecode: wheel passed on
+the Studio's timecode: wheel kept
+the Studio's timecode: now 30 fps 4 3 of 4
+the Studio's timecode: wheel kept
+the Studio's timecode: change 29.97 fps drop 3 2
+the Studio's timecode: now 29.97 fps drop 3 2 of 4
+the Studio's timecode: wheel kept
+the Studio's timecode: change 24 fps 1 0
+the Studio's timecode: now 24 fps 1 0 of 4
+the Studio's timecode: wheel kept
+the Studio's timecode: now 24 fps 1 0 of 4
+the Studio's timecode: wheel kept
+the Studio's timecode: change 30 fps 4 3
+the Studio's timecode: now 30 fps 4 3 of 4
+the Studio's timecode: a menu as wide
+the Studio's timecode: change 24 fps 1 0
+the Studio's timecode: menu gone
+the Studio's timecode: has the keys
+the Studio's timecode: shut
+the Studio's timecode: now 24 fps 1 0 of 4
+the Studio's timecode: a menu as wide
+the Studio's timecode: menu gone
+the Studio's timecode: has the keys
+the Studio's timecode: shut
+the Studio's timecode: now 24 fps 1 0 of 4
+the Studio's timecode: no menu
+the Studio's timecode: shut
+the Studio's timecode: return used
+the Studio's timecode: open
+the Studio's timecode: now  0 -1 of 0
+the Studio's timecode: a menu as wide
+the Studio's timecode: menu gone
+the Studio's timecode: has the keys
+the Studio's timecode: shut
+role=comboBox title="Timecode" description="" help="Frames a second" value="25 fps" checkable=0 checked=0 press=1 toggle=0 expandable shut read only showMenu
+a MIDI port: now  0 -1 of 5
+a MIDI port: change IAC Bus 1 2 1
+a MIDI port: set sync
+a MIDI port: set async twice
+a MIDI port: change Network Session 3 2
+a MIDI port: now Launchpad 4 3 of 5
+a MIDI port: change Free words 0 -1
+a MIDI port: now Free words 0 -1 of 5
+a MIDI port: cursor down used
+a MIDI port: change IAC Bus 1 2 1
+a MIDI port: cursor down used
+a MIDI port: change Launchpad 4 3
+a MIDI port: cursor right used
+a MIDI port: change Keystep 5 4
+a MIDI port: cursor up used
+a MIDI port: change Launchpad 4 3
+a MIDI port: cursor left used
+a MIDI port: change IAC Bus 1 2 1
+a MIDI port: shift + cursor down not used
+a MIDI port: spacebar not used
+a MIDI port: cursor down used
+a MIDI port: change Launchpad 4 3
+a MIDI port: cursor down used
+a MIDI port: change Keystep 5 4
+a MIDI port: cursor down used
+a MIDI port: cursor down used
+a MIDI port: cursor down used
+a MIDI port: cursor down used
+a MIDI port: now Keystep 5 4 of 5
+a MIDI port: wheel passed on
+a MIDI port: wheel kept
+a MIDI port: now Keystep 5 4 of 5
+a MIDI port: wheel kept
+a MIDI port: change Launchpad 4 3
+a MIDI port: now Launchpad 4 3 of 5
+a MIDI port: wheel kept
+a MIDI port: change None 1 0
+a MIDI port: now None 1 0 of 5
+a MIDI port: wheel kept
+a MIDI port: now None 1 0 of 5
+a MIDI port: wheel kept
+a MIDI port: change Keystep 5 4
+a MIDI port: now Keystep 5 4 of 5
+a MIDI port: a menu as wide
+a MIDI port: change None 1 0
+a MIDI port: menu gone
+a MIDI port: has the keys
+a MIDI port: shut
+a MIDI port: now None 1 0 of 5
+a MIDI port: a menu as wide
+a MIDI port: menu gone
+a MIDI port: has the keys
+a MIDI port: shut
+a MIDI port: now None 1 0 of 5
+a MIDI port: no menu
+a MIDI port: shut
+a MIDI port: return used
+a MIDI port: open
+a MIDI port: now  0 -1 of 0
+a MIDI port: a menu as wide
+a MIDI port: menu gone
+a MIDI port: has the keys
+a MIDI port: shut
+role=comboBox title="Timecode" description="" help="Frames a second" value="IAC Bus 1" checkable=0 checked=0 press=1 toggle=0 expandable shut read only showMenu
+a JSFX list: now  0 -1 of 5
+a JSFX list: change Triangle 2 1
+a JSFX list: set sync
+a JSFX list: set async twice
+a JSFX list: change Saw 3 2
+a JSFX list: now Square 4 3 of 5
+a JSFX list: change Free words 0 -1
+a JSFX list: now Free words 0 -1 of 5
+a JSFX list: cursor down used
+a JSFX list: change Triangle 2 1
+a JSFX list: cursor down used
+a JSFX list: change Saw 3 2
+a JSFX list: cursor right used
+a JSFX list: change Square 4 3
+a JSFX list: cursor up used
+a JSFX list: change Saw 3 2
+a JSFX list: cursor left used
+a JSFX list: change Triangle 2 1
+a JSFX list: shift + cursor down not used
+a JSFX list: spacebar not used
+a JSFX list: cursor down used
+a JSFX list: change Saw 3 2
+a JSFX list: cursor down used
+a JSFX list: change Square 4 3
+a JSFX list: cursor down used
+a JSFX list: change Noise 5 4
+a JSFX list: cursor down used
+a JSFX list: cursor down used
+a JSFX list: cursor down used
+a JSFX list: now Noise 5 4 of 5
+a JSFX list: wheel passed on
+a JSFX list: wheel kept
+a JSFX list: now Noise 5 4 of 5
+a JSFX list: wheel kept
+a JSFX list: change Square 4 3
+a JSFX list: now Square 4 3 of 5
+a JSFX list: wheel kept
+a JSFX list: change Triangle 2 1
+a JSFX list: now Triangle 2 1 of 5
+a JSFX list: wheel kept
+a JSFX list: now Triangle 2 1 of 5
+a JSFX list: wheel kept
+a JSFX list: change Noise 5 4
+a JSFX list: now Noise 5 4 of 5
+a JSFX list: a menu as wide
+a JSFX list: change Sine 1 0
+a JSFX list: menu gone
+a JSFX list: has the keys
+a JSFX list: shut
+a JSFX list: now Sine 1 0 of 5
+a JSFX list: a menu as wide
+a JSFX list: menu gone
+a JSFX list: has the keys
+a JSFX list: shut
+a JSFX list: now Sine 1 0 of 5
+a JSFX list: no menu
+a JSFX list: shut
+a JSFX list: return used
+a JSFX list: open
+a JSFX list: now  0 -1 of 0
+a JSFX list: a menu as wide
+a JSFX list: menu gone
+a JSFX list: has the keys
+a JSFX list: shut
+role=comboBox title="Timecode" description="" help="Frames a second" value="Triangle" checkable=0 checked=0 press=1 toggle=0 expandable shut read only showMenu

@@ -1,0 +1,225 @@
+// Kalibre's own controls held to JUCE's answers kept as files (0199 layer 7, piece 8,
+// step c): what a screen reader hears of a view, written as a line, and a picture
+// drawn, each compared with JUCE's for this system, kept in Tests/App/References/ui/
+// (References.h's way). While JUCE is still fetched, the JUCE side is asked live too
+// (KALIBRE_TESTS_ASK_JUCE): on the Mac its answers must be the ones kept; on a system
+// whose aren't kept yet (Windows' and Linux's, recorded by a CI run before JUCE's
+// fetch goes, piece 9), Kalibre's are held to JUCE's live ones, as before.
+
+#pragma once
+
+#include "References.h"
+#include "Heard.h"
+#include "Image.h"
+#include "Ui.h"
+
+#include <cstdio>
+#include <cstdlib>
+#include <string>
+#include <vector>
+
+#if KALIBRE_TESTS_ASK_JUCE
+ #include <juce_gui_basics/juce_gui_basics.h>
+#endif
+
+namespace kal::testing::keptUi
+{
+namespace refs = kal::testing::references;
+
+// A screen reader's role, by JUCE's AccessibilityRole's names (as its carrier gave Kalibre's).
+inline const char* roleName (kf::ui::Role r)
+{
+    using R = kf::ui::Role;
+    switch (r)
+    {
+        case R::none: return "unspecified";
+        case R::group: return "group";
+        case R::button: return "button";
+        case R::toggle: return "toggleButton";
+        case R::radio: return "radioButton";
+        case R::slider: return "slider";
+        case R::comboBox: return "comboBox";
+        case R::text: return "staticText";
+        case R::textBox: return "editableText";
+        case R::list: return "list";
+        case R::listItem: return "listItem";
+        case R::tree: return "tree";
+        case R::treeItem: return "treeItem";
+        case R::table: return "table";
+        case R::scrollBar: return "scrollBar";
+        case R::menu: return "popupMenu";
+        case R::menuItem: return "menuItem";
+        case R::image: return "image";
+        case R::window: return "window";
+        case R::dialog: return "dialogWindow";
+        case R::label: return "label";
+    }
+    return "unspecified";
+}
+
+inline std::string flag (const char* name, bool on) { return std::string (" ") + name + "=" + (on ? "1" : "0"); }
+
+// What a screen reader is told of a view of Kalibre's own, as each system's window
+// tells it (kf::ui::heard): its role, words, value, tick and what it can do. (Not
+// whether it can take a screen reader's focus: to JUCE every view can, unless a
+// modal window holds the keys.)
+inline std::string heardLine (const kf::ui::View& v)
+{
+    namespace h = kf::ui::heard;
+    const auto r = h::roleOf (v);
+    // Its value's words, else a tick's "On" or "Off" (JUCE's order of interfaces; each
+    // system's window says a toggle's tick its own way, a button's as these words).
+    auto value = h::hasValueInterface (v) ? h::valueWords (v) : std::nullopt;
+    const bool hasValue = h::hasValueInterface (v) || h::checkable (v);
+    if (! h::hasValueInterface (v) && h::checkable (v)) value = kf::String (v.tickState() > 0 ? "On" : "Off");
+    const bool press = h::pressable (v) || (r == kf::ui::Role::textBox && h::textOf (v) == nullptr);
+    return std::string ("role=") + roleName (r) + " title=\"" + v.heardTitle().toStdString() + "\" description=\""
+         + v.description().toStdString() + "\" help=\"" + v.heardHelp().toStdString() + "\" value="
+         + (hasValue ? "\"" + (value ? value->toStdString() : std::string()) + "\"" : std::string ("none"))
+         + flag ("checkable", h::checkable (v)) + flag ("checked", v.tickState() > 0)
+         + flag ("press", press) + flag ("toggle", h::togglable (v));
+}
+
+#if KALIBRE_TESTS_ASK_JUCE
+inline const char* roleName (juce::AccessibilityRole r)
+{
+    using R = juce::AccessibilityRole;
+    switch (r)
+    {
+        case R::button: return "button";
+        case R::toggleButton: return "toggleButton";
+        case R::radioButton: return "radioButton";
+        case R::comboBox: return "comboBox";
+        case R::image: return "image";
+        case R::slider: return "slider";
+        case R::label: return "label";
+        case R::staticText: return "staticText";
+        case R::editableText: return "editableText";
+        case R::menuItem: return "menuItem";
+        case R::popupMenu: return "popupMenu";
+        case R::table: return "table";
+        case R::list: return "list";
+        case R::listItem: return "listItem";
+        case R::tree: return "tree";
+        case R::treeItem: return "treeItem";
+        case R::scrollBar: return "scrollBar";
+        case R::group: return "group";
+        case R::dialogWindow: return "dialogWindow";
+        case R::window: return "window";
+        default: return "unspecified";
+    }
+}
+
+// The same line from JUCE's screen reader side of a JUCE component.
+inline std::string juceHeardLine (juce::Component& c)
+{
+    auto* hj = c.getAccessibilityHandler();
+    if (hj == nullptr) return "none";
+    const auto s = hj->getCurrentState();
+    const auto& a = hj->getActions();
+    auto* value = hj->getValueInterface();
+    return std::string ("role=") + roleName (hj->getRole()) + " title=\"" + hj->getTitle().toStdString() + "\" description=\""
+         + hj->getDescription().toStdString() + "\" help=\"" + hj->getHelp().toStdString() + "\" value="
+         + (value != nullptr ? "\"" + value->getCurrentValueAsString().toStdString() + "\"" : std::string ("none"))
+         + flag ("checkable", s.isCheckable()) + flag ("checked", s.isChecked())
+         + flag ("press", a.contains (juce::AccessibilityActionType::press)) + flag ("toggle", a.contains (juce::AccessibilityActionType::toggle));
+}
+
+// A JUCE picture's pixels, premultiplied 0xAARRGGBB as Kalibre's.
+inline kf::draw::Image kfPicture (const juce::Image& im)
+{
+    kf::draw::Image out (im.getWidth(), im.getHeight());
+    const juce::Image::BitmapData d (im, juce::Image::BitmapData::readOnly);
+    for (int y = 0; y < im.getHeight(); ++y)
+        for (int x = 0; x < im.getWidth(); ++x)
+            out.setPixel (x, y, d.getPixelColour (x, y).getPixelARGB().getNativeARGB());
+    return out;
+}
+#endif
+
+// Kalibre's lines against JUCE's for this system (kept, or JUCE's live ones while they
+// aren't): how many differ, each shown.
+inline int linesApart (const kf::String& name, const std::vector<std::string>& ours, const std::vector<std::string>& juceLive)
+{
+    const auto juces = refs::juceWordsOnThisSystem (name, juceLive);
+    int apart = 0;
+    for (size_t i = 0; i < std::max (ours.size(), juces.size()); ++i)
+    {
+        const auto a = i < juces.size() ? juces[i] : std::string ("(none)");
+        const auto b = i < ours.size() ? ours[i] : std::string ("(none)");
+        if (a != b) { ++apart; std::printf ("    %s %zu: JUCE \"%s\", Kalibre's \"%s\"\n", name.toRawUTF8(), i, a.c_str(), b.c_str()); }
+    }
+    return apart;
+}
+
+// The most any of two pixels' channels differ by (premultiplied, as both are kept).
+inline int channelsApart (uint32_t a, uint32_t b)
+{
+    int most = 0;
+    for (int s = 0; s < 32; s += 8) most = std::max (most, std::abs ((int) ((a >> s) & 0xff) - (int) ((b >> s) & 0xff)));
+    return most;
+}
+
+// Pixels further apart than `by` in any channel (all of them if the sizes differ).
+inline int pixelsApart (const kf::draw::Image& a, const kf::draw::Image& b, int by)
+{
+    if (a.getWidth() != b.getWidth() || a.getHeight() != b.getHeight()) return std::max (1, std::max (a.getWidth() * a.getHeight(), b.getWidth() * b.getHeight()));
+    int n = 0;
+    for (int y = 0; y < a.getHeight(); ++y)
+        for (int x = 0; x < a.getWidth(); ++x)
+            if (channelsApart (a.pixel (x, y), b.pixel (x, y)) > by) ++n;
+    return n;
+}
+
+inline kf::String pictureName (const kf::String& name) { return name + "-" + refs::systemName() + ".png"; }
+
+// The picture JUCE drew, for this system: kept as a PNG (it rests on the system's fonts
+// and drawing), recorded or checked while JUCE is here to ask; JUCE's live one where
+// this system's isn't kept (an invalid picture once JUCE has gone).
+inline kf::draw::Image juceDrew (const kf::String& name, const kf::draw::Image& juceLive)
+{
+    const auto f = refs::file (pictureName (name));
+   #if KALIBRE_TESTS_ASK_JUCE
+    if (refs::recording())
+    {
+        f.getParentDirectory().createDirectory();
+        CHECK (juceLive.writePng (f));
+        std::printf ("  recorded %s\n", f.getFullPathName().toRawUTF8());
+        return juceLive;
+    }
+   #endif
+    if (! f.existsAsFile())
+    {
+        std::printf ("  no picture of JUCE's kept for this system (%s): JUCE's live one\n", pictureName (name).toRawUTF8());
+        return juceLive;
+    }
+    const auto kept = kf::draw::Image::readPng (f);
+   #if KALIBRE_TESTS_ASK_JUCE
+    // A PNG keeps each pixel unpremultiplied: read back, a part-covered pixel can be a step off.
+    if (juceLive.isValid()) CHECK_EQ (pixelsApart (kept, juceLive, 2), 0);
+   #endif
+    return kept;
+}
+
+// Written to KALIBRE_TEST_PICTURES's folder, to see.
+inline void show (const kf::String& name, const kf::draw::Image& im)
+{
+    if (const auto* out = std::getenv ("KALIBRE_TEST_PICTURES"))
+        im.writePng (kf::File (out).getChildFile (name.replaceCharacter ('/', '-') + ".png"));
+}
+
+// Kalibre's picture against JUCE's for this system: 1 if it's off, 0 if not. Drawn by the
+// system's own drawing, as Kalibre's windows draw, an edge is smoothed its own way (the
+// musician's word: that's fine), so it's the pixels far apart (more than 96 of 255 in a
+// channel) that are counted, fewer than 1 in 100 allowed, as the system drawing's own
+// test allows ("draw (0197, layer 6)"): the shapes, colours and words where JUCE's were.
+inline int offFromJuce (const kf::String& name, const kf::draw::Image& ours, const kf::draw::Image& juceLive)
+{
+    const auto juce = juceDrew (name, juceLive);
+    show (name + "-own", ours);
+    show (name + "-juce", juce);
+    const int far = pixelsApart (ours, juce, 96), all = std::max (1, ours.getWidth() * ours.getHeight());
+    if (far > 0) std::printf ("    %s: %d of %d pixels far from JUCE's\n", name.toRawUTF8(), far, all);
+    return far * 100 < all ? 0 : 1;
+}
+} // namespace kal::testing::keptUi

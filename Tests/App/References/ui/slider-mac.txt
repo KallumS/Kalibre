@@ -1,0 +1,66 @@
+the mixer's fader, set up:  (3.3306690738754696e-15)
+its box: 0.0 dB
+the mixer's fader, a click: start, value -4.0 dB, end -4.0 dB (-3.9999999999999969)
+the mixer's fader, a drag, off it: start, value -14.0 dB, value 0.3 dB, value -60.0 dB, value 6.0 dB, end 6.0 dB (6)
+the mixer's fader, Option-click: start, value 0.0 dB, end 0.0 dB (3.3306690738754696e-15)
+the mixer's fader, a double-click: start, value 0.0 dB, end 0.0 dB (3.3306690738754696e-15)
+the mixer's fader, the wheel: start, value 2.5 dB, end 2.5 dB, start, value 1.3 dB, end 1.3 dB (1.3000000000000034)
+the mixer's fader, arrow keys: value 1.4 dB, value 1.5 dB, value 1.4 dB (1.4000000000000035)
+the mixer's fader, set by the code: value -60.0 dB, value 6.0 dB (6)
+the mixer's fader, typed: start, value -43.5 dB, end -43.5 dB (-43.5)
+the mixer's fader, typed, Escape:  (-43.5)
+role=slider title="Level" description="" help="The level." value="-43.5 dB" checkable=0 checked=0 press=0 toggle=0
+number -43.5 "-43.5 dB" from -60 to 6 by 0.10000000000000001
+the mixer's fader, a screen reader set it: start, value 0.0 dB, end 0.0 dB (3.3306690738754696e-15)
+a pan knob, set up:  (2.0816681711721685e-17)
+its box: 0.00
+a pan knob, a click: start, end 0.00 (2.0816681711721685e-17)
+a pan knob, a drag, off it: start, value 0.16, value -0.26, value 0.96, end 0.96 (0.96000000000000008)
+a pan knob, Option-click: start, value 0.00, end 0.00 (2.0816681711721685e-17)
+a pan knob, a double-click: start, value 0.00, end 0.00 (2.0816681711721685e-17)
+a pan knob, the wheel: start, value 0.15, end 0.15, start, value 0.08, end 0.08 (0.080000000000000016)
+a pan knob, arrow keys: value 0.09, value 0.10, value 0.09 (0.090000000000000024)
+a pan knob, set by the code: value -1.00, value 1.00 (1)
+role=slider title="Level" description="" help="The level." value="1.00" checkable=0 checked=0 press=0 toggle=0
+number 1 "1.00" from -1 to 1 by 0.01
+a pan knob, a screen reader set it: start, value 0.00, end 0.00 (2.0816681711721685e-17)
+a step's swing, set up:  (50)
+its box: 50
+a step's swing, a click: start, value 26, end 26 (26)
+a step's swing, a drag, off it: start, value 50, value 74, value 2, value 100, end 100 (100)
+a step's swing, Option-click: start, value 50, end 50 (50)
+a step's swing, a double-click: start, value 50, end 50 (50)
+a step's swing, the wheel: start, value 57, end 57, start, value 53, end 53 (53)
+a step's swing, arrow keys: value 54, value 55, value 54 (54)
+a step's swing, set by the code: value 0, value 100 (100)
+role=slider title="Level" description="" help="The level." value="100" checkable=0 checked=0 press=0 toggle=0
+number 100 "100" from 0 to 100 by 1
+a step's swing, a screen reader set it: start, value 50, end 50 (50)
+a modulator's knob, set up:  (0.5)
+its box: 0.500
+a modulator's knob, a click: start, end 0.500 (0.5)
+a modulator's knob, a drag, off it: start, value 0.622, value 0.308, value 1.000, end 1.000 (1)
+a modulator's knob, Option-click: start, value 0.500, end 0.500 (0.5)
+a modulator's knob, a double-click: start, value 0.500, end 0.500 (0.5)
+a modulator's knob, the wheel: start, value 0.575, end 0.575, start, value 0.538, end 0.538 (0.53800000000000003)
+a modulator's knob, arrow keys: value 0.539, value 0.540, value 0.539 (0.53900000000000003)
+a modulator's knob, set by the code: value 0.000, value 1.000 (1)
+a modulator's knob, typed: start, value 0.250, end 0.250 (0.25)
+a modulator's knob, typed, Escape:  (0.25)
+role=slider title="Level" description="" help="The level." value="0.250" checkable=0 checked=0 press=0 toggle=0
+number 0.25 "0.250" from 0 to 1 by 0.001
+a modulator's knob, a screen reader set it: start, value 0.500, end 0.500 (0.5)
+a JSFX slider, set up:  (440)
+its box: 440.0000000 Hz
+a JSFX slider, a click: start, value 265.6259507 Hz, end 265.6259507 Hz (265.62595066771792)
+a JSFX slider, a drag, off it: start, value 3127.3552924 Hz, value 14886.5990195 Hz, value 0.4698629 Hz, value 20000.0000000 Hz, end 20000.0000000 Hz (20000)
+a JSFX slider, Option-click: start, value 440.0000000 Hz, end 440.0000000 Hz (440)
+a JSFX slider, a double-click: start, value 440.0000000 Hz, end 440.0000000 Hz (440)
+a JSFX slider, the wheel: start, value 904.3047587 Hz, end 904.3047587 Hz, start, value 640.3166753 Hz, end 640.3166753 Hz (640.31667526813908)
+a JSFX slider, arrow keys: value 840.3166753 Hz, value 1040.3166753 Hz, value 840.3166753 Hz (840.31667526813908)
+a JSFX slider, set by the code: value 0.0000000 Hz, value 20000.0000000 Hz (20000)
+a JSFX slider, typed: start, value 5000.0000000 Hz, end 5000.0000000 Hz (5000)
+a JSFX slider, typed, Escape:  (5000)
+role=slider title="Level" description="" help="The level." value="5000.0000000 Hz" checkable=0 checked=0 press=0 toggle=0
+number 5000 "5000.0000000 Hz" from 0 to 20000 by 200
+a JSFX slider, a screen reader set it: start, value 440.0000000 Hz, end 440.0000000 Hz (440)
