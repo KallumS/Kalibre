@@ -8,7 +8,6 @@
 #include "Base64.h"
 #include "XmlElement.h"
 #include "Messages.h"
-#include "MessageLoop.h"
 #include "Apart.h"
 #include "Uikf.h"      // the right-click menu a plug-in asks for, shown as Kalibre's
 #include "DevicePanel.h"

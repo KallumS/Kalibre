@@ -2,7 +2,7 @@
 #include "Screens.h"
 #include "BuiltFor.h"   // KF_MAC, KF_WINDOWS, KF_LINUX (0199 layer 7)
 #include "ToolPicker.h"
-#include "DrawJuce.h"
+#include "Pen.h"
 #include "Uikf.h"
 
 #include <cstring>
@@ -308,7 +308,7 @@ void ToolBox::paint (kf::draw::Canvas& canvas)
         if (! info.modes.empty()) name << ui::u8 (" \xe2\x96\xbe");
         g.setColour (ink);
         g.setFont (theme::font (theme::smallPoints));
-        g.drawText (toJuce (name), cell.withTop (cell.getY() + (float) theme::px (32)).toNearestInt(), kf::draw::centredTop, true);
+        g.drawText (name, cell.withTop (cell.getY() + (float) theme::px (32)).toNearestInt(), kf::draw::centredTop, true);
     }
     // What the tool under the pointer does (or the one in use), and its mode.
     const auto tool = hovered >= 0 ? shown[(size_t) hovered] : state.tool;
@@ -326,7 +326,7 @@ void ToolBox::paint (kf::draw::Canvas& canvas)
     g.fillRect (text.getX(), text.getY() - theme::px (2), text.getWidth(), 1);
     g.setColour (theme::textOnRaised);
     g.setFont (theme::font (theme::smallPoints));
-    g.drawFittedText (toJuce (help), text, kf::draw::centredLeft, 2, 1.0f);
+    g.drawFittedText (help, text, kf::draw::centredLeft, 2, 1.0f);
 }
 
 void ToolBox::mouseMove (const kf::ui::Mouse& m)

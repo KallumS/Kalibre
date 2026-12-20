@@ -1,6 +1,6 @@
 #include "Maths.h"
 #include "NotationView.h"
-#include "DrawJuce.h"
+#include "Pen.h"
 #include "OwnTypes.h"
 
 namespace kal

@@ -119,7 +119,12 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
   files into JUCE's types and straight back (the arm button's tips, the
   "Doubles it" tag, Import Audio Here, the missing files' folder, Kontakt's
   .nki, the export queue's folder name), which JUCE's header had let build:
-  gone.
+  gone. The same for the CC lanes, notation, offline effects, plug-in
+  pictures, settings window, toolbox and video views (the toolbox's names
+  and help, the video's note, the pictures' folder and files), and the
+  plug-in pictures and VST3 host no longer include `OwnTypesJuce.h`,
+  `EditorsJuce.h` or `MessageLoop.h`: no file of the app outside the JUCE
+  half step e deletes includes JUCE now.
 - VoiceOver (and Windows' Narrator) no longer hears an empty list item for
   each of a list's spare rows past its end, as it didn't with JUCE: an empty
   Plug-ins list had read out 25 (0199 layer 7, piece 8, step c).

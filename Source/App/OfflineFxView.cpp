@@ -1,7 +1,7 @@
 #include "Base64.h"
 #include "Maths.h"
 #include "OfflineFxView.h"
-#include "DrawJuce.h"
+#include "Pen.h"
 #include "OwnTypes.h"
 
 namespace kal

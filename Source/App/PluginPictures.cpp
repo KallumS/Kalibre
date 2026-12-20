@@ -1,5 +1,4 @@
 #include "Clock.h"
-#include "OwnTypesJuce.h"
 #include "BuiltFor.h"   // KF_MAC, KF_WINDOWS, KF_LINUX (0199 layer 7)
 #include "Maths.h"
 #include "PluginPictures.h"
@@ -7,10 +6,11 @@
 #include "PluginWindow.h"
 #include "OwnTypes.h"
 #include "Folders.h"
-#include "EditorsJuce.h"
+#include "GenericPanel.h"
+#include "Uikf.h"
 #include "PluginApart.h"
 #include "Theme.h"
-#include "DrawJuce.h"
+#include "Pen.h"
 #include "Window.h"
 #if KF_MAC
  #include "DrawMac.h"
@@ -74,7 +74,7 @@ bool write (const kf::draw::Image& picture, const kf::File& f)
 
 kf::File folder()
 {
-    if (folderOverride() != kf::File()) return toJuce (folderOverride());
+    if (folderOverride() != kf::File()) return folderOverride();
     return kf::folders::support().getChildFile ("Plug-in Pictures");
 }
 
@@ -87,7 +87,7 @@ void setFolder (const kf::File& f)
 kf::File fileFor (const kf::String& name, const kf::String& maker)
 {
     const auto base = (maker.trim().isNotEmpty() ? maker.trim() + " - " : kf::String()) + name.trim();
-    return folder().getChildFile (toJuce (kf::File::createLegalFileName (base) + ".png"));
+    return folder().getChildFile (kf::File::createLegalFileName (base) + ".png");
 }
 
 kf::File fileFor (const kf::plugins::Description& d) { return fileFor (d.name, d.manufacturerName); }
@@ -265,7 +265,7 @@ kf::String Taker::closedKalibre()
     noteLastCrash();
     auto n = lastCrashName();
     lastCrashName() = {};
-    return toJuce (n);
+    return n;
 }
 
 Taker::Taker (PluginManager& pm, double sampleRate) : plugins (pm), rate (sampleRate > 0 ? sampleRate : 48000.0) {}
@@ -357,7 +357,7 @@ void Taker::next()
         return;
     }
     // Noted before it's opened: if it takes Kalibre down, it's left out next time.
-    marker().replaceWithText (toJuce (desc.createIdentifierString() + "\n" + desc.name + "\n"));
+    marker().replaceWithText (desc.createIdentifierString() + "\n" + desc.name + "\n");
     current = std::make_unique<Current>();
     current->desc = desc;
     kf::String error;   // the plug-in manager's, JUCE's for now
