@@ -1927,6 +1927,16 @@ switch, as the window's and the audio files' do.
      program forward): look at it before JUCE goes. The renderer ran whole
      (105 pictures, 20 December); the questions, the parts of the window,
      the themes sheet and the windows drawn alone were looked at.
+- Piece 9 (20 December). First the combo box test left open by step e: its
+  Mac list without JUCE was not a first-click fault but the test's. After
+  Return asks for a list (posted, as JUCE's `showPopupIfNotActive`), the
+  test hid it at once; with JUCE its wait for JUCE's menu ran the loop
+  between, without JUCE nothing did, so the posted show came after the
+  hide and left the box open, and the cleared box's click found it so.
+  JUCE's own `ComboBox` does the same in that order (a one-off check: its
+  menu shown after `hidePopup`, the box active), so Kalibre's is kept as it
+  is; the test waits for Kalibre's list, as its JUCE side did. Breaking
+  Kalibre's empty list ("(no choices)") still fails it.
 - Build 897's rerun (16 December): the Mac's buffer sizes were the same
   both ways this time (the extra lines said Kalibre reads 16 to 4096 where
   the device says 15 to 4096, as JUCE); the no-denormals test was already

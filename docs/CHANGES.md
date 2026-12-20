@@ -11,6 +11,13 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
 
 ## 20 December 2026
 
+- The combo box test's list without JUCE (0199 layer 7, piece 9): the
+  list that "didn't open on the first click" was the test's slip, not
+  Kalibre's. Without JUCE, nothing ran between Return opening a list and
+  the test hiding it, so the list opened after all (as JUCE's own does in
+  that order, checked) and the next click found the box still open. The
+  test now waits for the list, as its JUCE side always did. Nothing
+  changes in Kalibre.
 - The pictures in the user guide and the benchmark are drawn as Kalibre
   draws its windows now (0199 layer 7, piece 8, step e): KalibreRender
   and KalibreBench show the main view in a window of Kalibre's own, as the

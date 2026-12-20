@@ -1813,6 +1813,13 @@ struct ComboRig
        #endif
     }
     std::vector<bool> macListPlaces;
+    // Kalibre's list asked for by a key, waited for: the test program holds it (TestAppMain.cpp).
+    void waitForHeldList()
+    {
+        const auto until = kf::time::msCounter() + 3000;
+        while (own.isPopupActive() && uikf::heldMenu() == nullptr && kf::time::msCounter() < until)
+            kf::messages::runDispatchLoopUntil (2);
+    }
     // Kalibre's own drawn list (0199 layer 5; Windows and Linux, and the Mac with
     // KALIBRE_DRAWN_MENUS=on): opened by the click, chosen in by the keys as JUCE's is.
     void chooseFromDrawnList (int downs, bool escape)
@@ -1999,6 +2006,10 @@ TEST ("ui (0197, layer 4): Kalibre's own combo box is clicked, chosen from, keye
             r.waitForMenu (true);
             r.juceSaid.push_back (r.juce.isPopupActive() ? "open" : "shut");
            #endif
+            // Kalibre's list shown (held by the test program) before it's hidden, as JUCE's
+            // wait above gives it time to be: hidden before its posted show has run, either
+            // box's list opens after all and the box stays open (JUCE's too, 20 December).
+            r.waitForHeldList();
         }
         r.ownSaid.push_back (r.own.isPopupActive() ? "open" : "shut");
         BOTH (r.own.hidePopup(), r.juce.hidePopup());
