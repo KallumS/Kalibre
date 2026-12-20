@@ -85,6 +85,11 @@ String Key::description() const
    #else
     if (mods.isAltDown()) d += "alt + ";
    #endif
+   #if defined (_WIN32)
+    // Windows' number-pad Delete is Delete's own key to JUCE (both VK_DELETE), so it's named
+    // "delete" (Build 913).
+    if (keyCode == numberPadDelete) return d + "delete";
+   #endif
     for (auto& n : names)
         if (keyCode == n.code) return d + n.name;
     auto number = [] (int n) { return std::to_string (n); };

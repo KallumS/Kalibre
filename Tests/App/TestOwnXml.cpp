@@ -665,6 +665,17 @@ TEST ("json (0194, layer 5): values made by chance, written by kf and by JUCE in
     {
         for (auto seed : all) juces.push_back (jsonRound<JuceTrees> (seed));
         refs::keepOnThisSystem ("xml/json", juces);
+        // Where JUCE's differ, both from the first place they part (Windows' differ, Build 913).
+        for (size_t i = 0, shown = 0; i < ours.size() && shown < 8; ++i)
+            if (ours[i] != juces[i])
+            {
+                size_t at = 0;
+                while (at < ours[i].size() && at < juces[i].size() && ours[i][at] == juces[i][at]) ++at;
+                const auto from = at > 40 ? at - 40 : 0;
+                std::printf ("    case %zu at %zu: JUCE's \"%s\"\n      Kalibre's \"%s\"\n", i, at,
+                             juces[i].substr (from, 160).c_str(), ours[i].substr (from, 160).c_str());
+                ++shown;
+            }
     }
    #endif
     const int apart = refs::differingOnThisSystem ("xml/json", ours, juces);

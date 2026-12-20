@@ -12,9 +12,11 @@
 #include "References.h"
 #include "Threads.h"
 
+#include <algorithm>
 #include <atomic>
 #include <chrono>
 #include <cmath>
+#include <memory>
 #include <mutex>
 #include <optional>
 #include <sstream>
@@ -141,8 +143,48 @@ std::vector<std::string> scene (bool kalibres)
 struct Ticks final : kf::Timer
 {
     int count = 0, offThread = 0;
-    void timerCallback() override { ++count; if (! kf::messages::isThisTheMessageThread()) ++offThread; }
+    std::vector<double> at;   // when each call came (ms)
+    void timerCallback() override { ++count; at.push_back (nowMs()); if (! kf::messages::isThisTheMessageThread()) ++offThread; }
 };
+
+// The gaps between a timer's calls, and how long a message posted from another thread waits
+// to be run: Linux's own loop gave 70 and 15 calls where JUCE's gave 99 and 19 in some runs
+// (Builds 909, 912, 913), not others (911), to be told apart.
+void describeGaps (const char* loop, const Ticks& fast)
+{
+    std::vector<double> gaps;
+    for (size_t i = 1; i < fast.at.size(); ++i) gaps.push_back (fast.at[i] - fast.at[i - 1]);
+    if (gaps.empty()) return;
+    std::sort (gaps.begin(), gaps.end());
+    std::printf ("    %s: the 10 ms timer's gaps: least %.1f, median %.1f, most %.1f ms\n", loop, gaps.front(), gaps[gaps.size() / 2], gaps.back());
+}
+
+void describePostWait (const char* loop)
+{
+    struct Waits { std::mutex m; std::vector<double> waits; };
+    const auto w = std::make_shared<Waits>();   // held by each message too: one run late finds it
+    auto& waits = w->waits;
+    auto& m = w->m;
+    std::atomic<bool> stop { false };
+    std::thread poster ([&]
+    {
+        for (int i = 0; i < 40 && ! stop; ++i)
+        {
+            const auto sent = nowMs();
+            kf::messages::post ([w, sent] { const std::lock_guard<std::mutex> l (w->m); w->waits.push_back (nowMs() - sent); });
+            std::this_thread::sleep_for (std::chrono::milliseconds (7));
+        }
+    });
+    const auto end = nowMs() + 400;
+    while (nowMs() < end) kf::messages::runDispatchLoopUntil (5);
+    stop = true;
+    poster.join();
+    kf::messages::runDispatchLoopUntil (20);
+    const std::lock_guard<std::mutex> l (m);
+    if (waits.empty()) { std::printf ("    %s: no posted message was run\n", loop); return; }
+    std::sort (waits.begin(), waits.end());
+    std::printf ("    %s: %zu posted messages waited: least %.2f, median %.2f, most %.2f ms\n", loop, waits.size(), waits.front(), waits[waits.size() / 2], waits.back());
+}
 
 // A timer's calls in a second at each rate, on one loop.
 std::vector<int> ticks (bool kalibres)
@@ -157,6 +199,8 @@ std::vector<int> ticks (bool kalibres)
     while (nowMs() < end) kf::messages::runDispatchLoopUntil (5);
     fast.stopTimer();
     slow.stopTimer();
+    describeGaps (kalibres ? "Kalibre's loop" : "JUCE's loop", fast);
+    describePostWait (kalibres ? "Kalibre's loop" : "JUCE's loop");
     counts.push_back (fast.count);
     counts.push_back (slow.count);
     counts.push_back (fast.offThread + slow.offThread);
