@@ -88,7 +88,13 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
   look is `testing::TheLook` (Tests/App/TheLook.h): Kalibre's own, and
   JUCE's too only while JUCE is here, so the tests draw the same once it's
   gone; TestOwnUi's converted tests build without JUCE. Every key's text and
-  reading back, and Keys.json, JUCE's answers kept.
+  reading back, and Keys.json, JUCE's answers kept; then menus, the file
+  panels' flags, and the rest of TestOwnUi, which now builds without JUCE
+  (its tests of JUCE's carrier itself kept for JUCE only, until step e).
+- Choosing a theme (View > Themes) tells every view again, so a view that
+  keeps a colour of its own takes the new theme's: JUCE's look did it until
+  piece 7 took it out of the app (`MainView::tellEveryView`, from a test
+  that failed first).
 - VoiceOver (and Windows' Narrator) no longer hears an empty list item for
   each of a list's spare rows past its end, as it didn't with JUCE: an empty
   Plug-ins list had read out 25 (0199 layer 7, piece 8, step c).

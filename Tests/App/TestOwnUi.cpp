@@ -4,10 +4,14 @@
 #include "Check.h"
 #include "Clock.h"
 #include "Messages.h"
-#include "OwnTypesJuce.h"
+#include "References.h"   // KALIBRE_TESTS_ASK_JUCE: whether JUCE is here to ask
 #include "BuiltFor.h"   // KF_MAC, KF_WINDOWS, KF_LINUX (0199 layer 7)
 #include "Demo.h"
-#include "MainComponent.h"
+#if KALIBRE_TESTS_ASK_JUCE
+ #include "OwnTypesJuce.h"
+ #include "MainComponent.h"
+#endif
+#include "MainView.h"
 #include "MainHeld.h"   // the main view in a window of Kalibre's own (0199 layer 7, piece 8, step c)
 #include "Theme.h"
 #include "TheLook.h"   // the theme's look, Kalibre's own (and JUCE's while it's here)
@@ -203,6 +207,7 @@ struct Clicked : kf::ui::View
 };
 }
 
+#if KALIBRE_TESTS_ASK_JUCE   // JUCE's carrier itself: goes with it (0199 layer 7, piece 8, step e)
 TEST ("ui (0197, layer 2): a Kalibre view carried by JUCE is placed, drawn, clicked, given keys and named as a JUCE one is")
 {
     kf::ui::View root;
@@ -260,6 +265,7 @@ TEST ("ui (0197, layer 2): a Kalibre view carried by JUCE is placed, drawn, clic
     root.remove (button);
     CHECK (carrier.carrierOf (button) == nullptr && carrier.getNumChildComponents() == 0);
 }
+#endif
 
 #include "Folders.h"
 #include "Keys.h"
@@ -322,6 +328,7 @@ TEST ("ui (0197, layer 2): the keys the musician chose are kept in Keys.json as 
     CHECK_EQ (testing::keptUi::linesApart ("ui/keys-json", ownLines, juceLines), 0);
 }
 
+#if KALIBRE_TESTS_ASK_JUCE   // JUCE's carrier itself: goes with it (0199 layer 7, piece 8, step e)
 TEST ("ui (0197, layer 2): a view's carrier is found from the view, its children's too, so a menu opens beside the view and not at the pointer")
 {
     struct Child : kf::ui::View {};
@@ -339,7 +346,12 @@ TEST ("ui (0197, layer 2): a view's carrier is found from the view, its children
     Parent alone;
     CHECK (uikf::componentOf (alone) == nullptr);   // carried by nothing
 }
+#endif
 
+// As a theme is chosen (View > Themes, 0132): every view in the main window hears of
+// it, those inside others too, so what keeps a colour of its own takes the new one.
+// JUCE told them while it carried them (its sendLookAndFeelChange, from JuceLook's
+// palette watcher); in Kalibre's own window, the main view tells them.
 TEST ("ui (0197, layer 2): a view and the views inside it hear of another theme, so what keeps a colour of its own takes the new one")
 {
     struct Heard : kf::ui::View
@@ -351,15 +363,48 @@ TEST ("ui (0197, layer 2): a view and the views inside it hear of another theme,
     {
         Heard child;
         Parent() { add (child); }
+        ~Parent() override { remove (child); }
     };
-    uikf::Carried<Parent> carried;
-    carried.setSize (300, 200);
-    CHECK_EQ (carried->times, 0);
-    // As a theme is chosen (theme::usePalette): JUCE tells every window's views.
-    carried.sendLookAndFeelChange();
-    CHECK_EQ (carried->times, 1);
-    CHECK_EQ (carried->child.times, 1);
+    PluginManager plugins;
+    Engine engine (plugins);
+    Controller c (engine);
+    c.project = Project();
+    testing::TheLook look;
+    const int was = theme::currentPalette();
+    {
+        testing::MainHeld w (c);
+        Parent parent;
+        w->add (parent);
+        CHECK_EQ (parent.times, 0);
+        w->setTheme (was == 0 ? 1 : 0);
+        CHECK_EQ (parent.times, 1);
+        CHECK_EQ (parent.child.times, 1);
+        // And a text size, as before.
+        w->setTextSize (theme::scale());
+        CHECK_EQ (parent.times, 2);
+        CHECK_EQ (parent.child.times, 2);
+        w->remove (parent);
+        w->setTheme (was);
+    }
 }
+
+namespace
+{
+// A menu's items as JUCE's PopupMenu's were listed: words, number, greyed, ticked,
+// separator, heading, keys, colour and whether it acts, submenus after their item.
+void saidOf (const kf::ui::Menu& m, std::vector<std::string>& out)
+{
+    for (auto& i : m.items())
+    {
+        char colour[16] = {};
+        if (i.coloured && (i.colour >> 24) != 0) std::snprintf (colour, sizeof (colour), "%08X", (unsigned) i.colour);
+        out.push_back (i.text.toStdString() + "|" + std::to_string (i.id) + "|" + (i.enabled ? "on" : "off") + "|" + (i.ticked ? "ticked" : "")
+                       + "|" + (i.isSeparator() ? "sep" : "") + "|" + (i.isHeader() ? "head" : "") + "|" + i.keys.toStdString()
+                       + "|" + colour + "|" + (i.action ? "acts" : ""));
+        if (i.sub != nullptr) saidOf (*i.sub, out);
+    }
+}
+} // namespace
 
 TEST ("ui (0197, layer 3): a menu of Kalibre's own, shown by JUCE, holds what the same calls on JUCE's PopupMenu hold; the Mac's own menu holds it too")
 {
@@ -367,58 +412,72 @@ TEST ("ui (0197, layer 3): a menu of Kalibre's own, shown by JUCE, holds what th
     // a colour, a heading, separators, a submenu and an empty one.
     int done = 0;
     kf::ui::Menu own;
-    PopupMenu juce;
-    own.addSeparator();                                juce.addSeparator();
-    own.addItem ("Cut", [&] { ++done; });              juce.addItem ("Cut", [&] { ++done; });
-    own.addSeparator(); own.addSeparator();            juce.addSeparator(); juce.addSeparator();
-    own.addItem (7, "Paste", false, true);             juce.addItem (7, "Paste", false, true);
-    own.addSectionHeader ("Colours");                  juce.addSectionHeader ("Colours");
+    own.addSeparator();
+    own.addItem ("Cut", [&] { ++done; });
+    own.addSeparator(); own.addSeparator();
+    own.addItem (7, "Paste", false, true);
+    own.addSectionHeader ("Colours");
     {
         kf::ui::Menu::Item i ("Red");
         i.setColour (0xffcc2222).setTicked().setID (3).setKeys (ui::u8 ("\xe2\x87\xa7\xe2\x8c\x98R"));
         own.addItem (i);
+    }
+    kf::ui::Menu ownSub, ownEmpty;
+    ownSub.addItem (9, "Deep");
+    own.addSubMenu ("More", ownSub);
+    own.addSubMenu ("None", ownEmpty);
+    std::vector<std::string> ownLines, juceLines;
+    saidOf (own, ownLines);
+    ownLines.push_back ("items: " + std::to_string (own.getNumItems()));
+   #if KALIBRE_TESTS_ASK_JUCE
+    {
+        PopupMenu juce;
+        juce.addSeparator();
+        juce.addItem ("Cut", [&] { ++done; });
+        juce.addSeparator(); juce.addSeparator();
+        juce.addItem (7, "Paste", false, true);
+        juce.addSectionHeader ("Colours");
         PopupMenu::Item j ("Red");
         j.setColour (Colour (0xffcc2222)).setTicked (true).setID (3);
         j.shortcutKeyDescription = toJuce (ui::u8 ("\xe2\x87\xa7\xe2\x8c\x98R"));
         juce.addItem (j);
-    }
-    kf::ui::Menu ownSub, ownEmpty;
-    PopupMenu juceSub, juceEmpty;
-    ownSub.addItem (9, "Deep");                        juceSub.addItem (9, "Deep");
-    own.addSubMenu ("More", ownSub);                   juce.addSubMenu ("More", juceSub);
-    own.addSubMenu ("None", ownEmpty);                 juce.addSubMenu ("None", juceEmpty);
-
-    std::function<StringArray (const PopupMenu&)> said = [&] (const PopupMenu& m)
-    {
-        StringArray out;
-        for (PopupMenu::MenuItemIterator it (m); it.next();)
+        PopupMenu juceSub, juceEmpty;
+        juceSub.addItem (9, "Deep");
+        juce.addSubMenu ("More", juceSub);
+        juce.addSubMenu ("None", juceEmpty);
+        std::function<void (const PopupMenu&)> said = [&] (const PopupMenu& m)
         {
-            const auto& i = it.getItem();
-            out.add (i.text + "|" + String (i.itemID) + "|" + (i.isEnabled ? "on" : "off") + "|" + (i.isTicked ? "ticked" : "")
-                     + "|" + (i.isSeparator ? "sep" : "") + "|" + (i.isSectionHeader ? "head" : "") + "|" + i.shortcutKeyDescription
-                     + "|" + (i.colour.isTransparent() ? String() : i.colour.toDisplayString (true)) + "|" + (i.action ? "acts" : ""));
-            if (i.subMenu != nullptr) out.addArray (said (*i.subMenu));
-        }
-        return out;
-    };
-    const auto made = uikf::toJuce (own);
-    CHECK_EQ (said (made).joinIntoString ("\n"), said (juce).joinIntoString ("\n"));
-    CHECK_EQ (made.getNumItems(), juce.getNumItems());
-    CHECK_EQ (own.getNumItems(), juce.getNumItems());
+            for (PopupMenu::MenuItemIterator it (m); it.next();)
+            {
+                const auto& i = it.getItem();
+                juceLines.push_back ((i.text + "|" + String (i.itemID) + "|" + (i.isEnabled ? "on" : "off") + "|" + (i.isTicked ? "ticked" : "")
+                                      + "|" + (i.isSeparator ? "sep" : "") + "|" + (i.isSectionHeader ? "head" : "") + "|" + i.shortcutKeyDescription
+                                      + "|" + (i.colour.isTransparent() ? String() : i.colour.toDisplayString (true)) + "|" + (i.action ? "acts" : "")).toStdString());
+                if (i.subMenu != nullptr) said (*i.subMenu);
+            }
+        };
+        said (juce);
+        juceLines.push_back ("items: " + std::to_string (juce.getNumItems()));
+    }
+   #endif
+    CHECK_EQ (testing::keptUi::linesApart ("ui/menu", ownLines, juceLines), 0);
    #if KF_MAC
     const auto mac = uikf::describeMacMenu (own);
     const auto mine = own.describe();
     CHECK_EQ (mac.size(), mine.size());
-    for (size_t i = 0; i < std::min (mac.size(), mine.size()); ++i) CHECK_EQ (String (mac[i]), String (mine[i]));
+    for (size_t i = 0; i < std::min (mac.size(), mine.size()); ++i) CHECK_EQ (mac[i], mine[i]);
    #endif
 
-    // Shown (the Mac's own, held in the tests, or JUCE's on top); let go of, the answer is 0, nothing done.
+    // Shown beside a view in a window of Kalibre's own (the Mac's own menu, held in the
+    // tests, or Kalibre's drawn one); let go of, the answer is 0, nothing done.
     testing::TheLook look;
     {
-        Component beside;
-        beside.setBounds (100, 100, 80, 24);
-        beside.addToDesktop (0);
-        beside.setVisible (true);
+        kf::ui::View root, beside;
+        root.add (beside);
+        beside.setBounds (kf::draw::Rect { 100, 100, 80, 24 });
+        kf::ui::Window window (root);
+        window.setSize (400, 300);
+        kf::messages::runDispatchLoopUntil (50);
         int answered = -1;
         uikf::show (own, &beside, [&] (int r) { answered = r; });
         for (int i = 0; i < 40 && ! uikf::menuOpen(); ++i)
@@ -428,13 +487,14 @@ TEST ("ui (0197, layer 3): a menu of Kalibre's own, shown by JUCE, holds what th
         for (int i = 0; i < 40 && answered < 0; ++i) kf::messages::runDispatchLoopUntil (25);
         CHECK_EQ (answered, 0);
         CHECK_EQ (done, 0);
+        root.remove (beside);
     }
 }
 
 #if KF_MAC
 TEST ("ui (0197, layer 3): the Mac's own menu, chosen in, does the item's action and then answers its number, as JUCE's; let go of, answers 0")
 {
-    std::vector<String> said;
+    std::vector<std::string> said;
     kf::ui::Menu m;
     m.addItem ("Act", [&] { said.push_back ("acted"); });
     m.addItem (5, "Five");
@@ -443,14 +503,16 @@ TEST ("ui (0197, layer 3): the Mac's own menu, chosen in, does the item's action
         said.clear();
         bool answered = false;
         uikf::chooseInMacMenu (index, 150);
-        uikf::showMacMenu (m, std::nullopt, [&] (int r) { said.push_back ("answered " + String (r)); answered = true; });
+        uikf::showMacMenu (m, std::nullopt, [&] (int r) { said.push_back ("answered " + std::to_string (r)); answered = true; });
         for (int i = 0; i < 80 && ! answered; ++i) kf::messages::runDispatchLoopUntil (25);
         kf::messages::runDispatchLoopUntil (50);
-        return StringArray (said.data(), (int) said.size()).joinIntoString (", ");
+        std::string out;
+        for (auto& w : said) out += (out.empty() ? "" : ", ") + w;
+        return out;
     };
-    CHECK_EQ (open (0), String ("acted, answered -1"));
-    CHECK_EQ (open (1), String ("answered 5"));
-    CHECK_EQ (open (-1), String ("answered 0"));
+    CHECK_EQ (open (0), std::string ("acted, answered -1"));
+    CHECK_EQ (open (1), std::string ("answered 5"));
+    CHECK_EQ (open (-1), std::string ("answered 0"));
 }
 #endif
 
@@ -466,6 +528,10 @@ TEST ("ui (0197, layer 3): a question of Kalibre's own is JUCE's AlertWindow bui
          .addButton ("Other", 2)
          .addButton ("Cancel", 0, kf::ui::Question::Key::escapeKey);
         q.setEnabled (2, false);
+       #if KALIBRE_TESTS_ASK_JUCE
+        // JUCE's copy of the question (the JUCE half's, until piece 8's step e) beside
+        // JUCE's own AlertWindow; Kalibre's own window is held to JUCE's in "a question's
+        // window of Kalibre's own is laid out as JUCE's AlertWindow was".
         auto mine = uikf::toJuce (q);
 
         AlertWindow theirs ("Track Delay", "Milliseconds. Negative plays the track early.", MessageBoxIconType::NoIcon);
@@ -499,6 +565,7 @@ TEST ("ui (0197, layer 3): a question of Kalibre's own is JUCE's AlertWindow bui
         };
         CHECK_EQ (parts (*mine), parts (theirs));
         theirs.removeCustomComponent (0);
+       #endif
     }
     {
         // Asked in the window: typed, chosen and ticked, then OK.
@@ -525,7 +592,7 @@ TEST ("ui (0197, layer 3): a question of Kalibre's own is JUCE's AlertWindow bui
         }
         for (int i = 0; i < 100 && result < 0; ++i) kf::messages::runDispatchLoopUntil (20);
         CHECK_EQ (result, 1);
-        CHECK_EQ (String (answered.text ("ms")), String ("-40"));
+        CHECK_EQ (answered.text ("ms"), kf::String ("-40"));
         CHECK_EQ (answered.chosen ("Scale"), 1);
         CHECK (answered.ticked ("Tail"));
 
@@ -535,28 +602,44 @@ TEST ("ui (0197, layer 3): a question of Kalibre's own is JUCE's AlertWindow bui
         q.closer() (7);
         for (int i = 0; i < 100 && result < 0; ++i) kf::messages::runDispatchLoopUntil (20);
         CHECK_EQ (result, 7);
-        CHECK_EQ (String (q.text ("ms")), String ("12"));
+        CHECK_EQ (q.text ("ms"), kf::String ("12"));
     }
 }
 
 TEST ("ui (0197, layer 3): a file panel of Kalibre's own asks the system for what JUCE's FileChooser was asked: open, several, a folder, save")
 {
-    using F = FileBrowserComponent;
     using P = kf::ui::FilePanel;
-    CHECK_EQ (uikf::FilePanels::flagsFor ({ P::Kind::open, "Open", {}, "*.kalibre" }), F::openMode | F::canSelectFiles);
-    CHECK_EQ (uikf::FilePanels::flagsFor ({ P::Kind::open, "Import", {}, "*.wav", true }), F::openMode | F::canSelectFiles | F::canSelectMultipleItems);
-    CHECK_EQ (uikf::FilePanels::flagsFor ({ P::Kind::folder, "Where" }), F::openMode | F::canSelectDirectories);
-    CHECK_EQ (uikf::FilePanels::flagsFor ({ P::Kind::folder, "Folders", {}, {}, true }), F::openMode | F::canSelectDirectories | F::canSelectMultipleItems);
-    CHECK_EQ (uikf::FilePanels::flagsFor ({ P::Kind::save, "Save" }), F::saveMode | F::warnAboutOverwriting);
+    std::vector<std::string> ownLines, juceLines;
+    const std::pair<const char*, P> panels[] = {
+        { "open", { P::Kind::open, "Open", {}, "*.kalibre" } }, { "open several", { P::Kind::open, "Import", {}, "*.wav", true } },
+        { "a folder", { P::Kind::folder, "Where" } }, { "folders", { P::Kind::folder, "Folders", {}, {}, true } }, { "save", { P::Kind::save, "Save" } },
+    };
+    for (auto& [what, panel] : panels) ownLines.push_back (std::string (what) + ": " + std::to_string (uikf::FilePanels::flagsFor (panel)));
+   #if KALIBRE_TESTS_ASK_JUCE
+    {
+        using F = FileBrowserComponent;
+        for (auto& [what, flags] : std::initializer_list<std::pair<const char*, int>> {
+                 { "open", F::openMode | F::canSelectFiles }, { "open several", F::openMode | F::canSelectFiles | F::canSelectMultipleItems },
+                 { "a folder", F::openMode | F::canSelectDirectories }, { "folders", F::openMode | F::canSelectDirectories | F::canSelectMultipleItems },
+                 { "save", F::saveMode | F::warnAboutOverwriting } })
+            juceLines.push_back (std::string (what) + ": " + std::to_string (flags));
+    }
+   #endif
 
     // Nothing chosen (cancelled) reads as JUCE's did: an empty file, no files.
     P::Chosen none;
     CHECK (none.getResult() == kf::File());
-    CHECK (none.getResult() == juce::File());
     CHECK (none.getResults().empty());
     P::Chosen two { { kf::File ("/tmp/a.wav"), kf::File ("/tmp/b.wav") } };
-    CHECK_EQ (String (two.getResult().getFullPathName()), juce::File ("/tmp/a.wav").getFullPathName());   // on Windows, the current drive's, as JUCE's
     CHECK_EQ ((int) two.getResults().size(), 2);
+    // The first chosen: on Windows, on the current drive, as JUCE's File made it.
+    ownLines.push_back ("cancelled: \"" + none.getResult().getFullPathName().toStdString() + "\"");
+    ownLines.push_back ("chosen first: " + two.getResult().getFullPathName().toStdString());
+   #if KALIBRE_TESTS_ASK_JUCE
+    juceLines.push_back ("cancelled: \"" + juce::File().getFullPathName().toStdString() + "\"");
+    juceLines.push_back ("chosen first: " + juce::File ("/tmp/a.wav").getFullPathName().toStdString());
+   #endif
+    CHECK_EQ (testing::keptUi::linesApart ("ui/file-panels", ownLines, juceLines), 0);
 }
 
 #if KF_MAC
@@ -610,6 +693,9 @@ TEST ("ui (0197, layer 3): the Mac's own menu bar holds Kalibre's menus, made ag
     CHECK (std::none_of (said.begin(), said.end(), [] (auto& l) { return l.startsWith ("File"); }));
 }
 
+#if KALIBRE_TESTS_ASK_JUCE
+// JUCE's own start, which took Kalibre's menu bar's place (Build 890): only while JUCE
+// starts the app; Kalibre's own start (kf::app, piece 7) makes no menu bar of its own.
 namespace
 {
 // Stands in for Kalibre the app while a test runs: JUCE makes its own menu bar only for one.
@@ -646,6 +732,7 @@ TEST ("stage 6 (0199, layer 2): the Mac's menu bar Kalibre puts up as it starts 
     }
     JUCEApplicationBase::createInstance = before;
 }
+#endif
 #endif
 
 // ---- Layer 4: controls ----
@@ -3963,6 +4050,7 @@ TEST ("ui (0197, layer 7): the settings windows are Kalibre's own: each drawn as
     CHECK_EQ (off, 0);
 }
 
+#if KALIBRE_TESTS_ASK_JUCE   // JUCE's carrier itself: goes with it (0199 layer 7, piece 8, step e)
 TEST ("ui (0197, layer 2): what's dragged in JUCE's window, and files from the system, reach a view of Kalibre's own carried there, where they're let go")
 {
     struct Catcher : public kf::ui::View, public kf::ui::DropTarget, public kf::ui::FileDropTarget
@@ -4012,7 +4100,9 @@ TEST ("ui (0197, layer 2): what's dragged in JUCE's window, and files from the s
     auto* plain = dynamic_cast<DragAndDropTarget*> (static_cast<Component*> (&source));
     CHECK (plain == nullptr || ! plain->isInterestedInDragSource (DragAndDropTarget::SourceDetails (var ("clip:42"), &catcher, Point<int>())));
 }
+#endif
 
+#if KALIBRE_TESTS_ASK_JUCE   // JUCE's carrier itself: goes with it (0199 layer 7, piece 8, step e)
 TEST ("ui (0197, layer 7): JUCE's part in a window of Kalibre's own (a plug-in's window, until stage 6): shown where its view is, following it, hidden with it, gone with it")
 {
     testing::TheLook look;
@@ -4058,6 +4148,7 @@ TEST ("ui (0197, layer 7): JUCE's part in a window of Kalibre's own (a plug-in's
         CHECK (! part.isOnDesktop());
     }
 }
+#endif
 
 #include "ToolPicker.h"
 
@@ -4072,7 +4163,6 @@ TEST ("ui (0197, layer 7): in a window of Kalibre's own a view knows its place o
             void resized() override { button.setBounds (kf::draw::Rect { 30, 40, 80, 24 }); }
             kf::ui::View button;
         };
-        juceWindowsOn (false);
         SettingsWindow w ("Placed", std::make_unique<Box>(), 400, 300);
         auto& box = static_cast<Box&> (w.content());
         w.setVisible (true);
@@ -4099,7 +4189,9 @@ TEST ("ui (0197, layer 7): in a window of Kalibre's own a view knows its place o
         own->mouseDown ({ 50, 50 }, kf::ui::Modifiers (kf::ui::Modifiers::leftButton), 1.0);
         own->mouseUp ({ 50, 50 }, {}, 1.1);
         for (int ms = 0; ToolBox::open() != nullptr && ms < 2000; ms += 10) kf::messages::runDispatchLoopUntil (10);
+       #if KALIBRE_TESTS_ASK_JUCE
         CHECK (Component::getCurrentlyModalComponent() == nullptr);
+       #endif
         CHECK (ToolBox::open() == nullptr);
         w.setVisible (false);
     }

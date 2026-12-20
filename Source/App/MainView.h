@@ -112,6 +112,7 @@ public:
     void songDetails();
     void setTextSize (float);
     void setTheme (int index);   // View > Themes (decision 0132)
+    void tellEveryView();        // each view's themeChanged: a new theme or text size
     void settingsChanged();      // the settings windows drawn again in the theme's colours and size
     void showBrowser (Browser::Tab);
     StudioWindow& showStudio();   // File > Studio...: sync, control surfaces, OSC, AI agents

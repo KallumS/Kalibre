@@ -223,6 +223,9 @@ void MainView::showArticulationManager()
 void MainView::setTheme (int index)
 {
     theme::usePalette (index);
+    // Every view told, so what keeps a colour of its own takes the new one (JUCE told
+    // them from JuceLook's palette watcher until 0199's piece 7 took JUCE's look out).
+    tellEveryView();
     resized();
     repaint();
     settingsChanged();
@@ -232,12 +235,17 @@ void MainView::setTheme (int index)
 void MainView::setTextSize (float s)
 {
     theme::setScale (s);
-    // Every view told (JUCE's way while JUCE carries them: its own controls too).
-    if (auto& juce = uikf::carriers().lookChanged; juce && juce (*this)) {}
-    else forEveryView (*this, [] (kf::ui::View& v) { v.themeChanged(); });
+    tellEveryView();
     resized();
     repaint();
     settingsChanged();
+}
+
+// Every view told of a new theme or text size (JUCE's way while JUCE carries them: its own controls too).
+void MainView::tellEveryView()
+{
+    if (auto& juce = uikf::carriers().lookChanged; juce && juce (*this)) {}
+    else forEveryView (*this, [] (kf::ui::View& v) { v.themeChanged(); });
 }
 
 // The settings windows (each a window of its own since 0197 layer 7) drawn in the new colours and size.

@@ -1,0 +1,9 @@
+Cut|-1|on||||||acts
+|0|on||sep||||
+Paste|7|off|ticked|||||
+Colours|0|on|||head|||
+Red|3|on|ticked|||⇧⌘R|FFCC2222|
+More|0|on||||||
+Deep|9|on||||||
+None|0|off||||||
+items: 6
