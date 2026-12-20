@@ -12,6 +12,7 @@
 #include "Controls.h"
 #include "DrawWin.h"
 #include "Messages.h"
+#include "Screens.h"   // askForSharpScreens
 
 #ifndef NOMINMAX
  #define NOMINMAX
