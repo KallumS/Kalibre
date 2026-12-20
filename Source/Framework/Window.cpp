@@ -8,6 +8,7 @@
 */
 
 #include "Window.h"
+#include "GpuView.h"
 
 #include <atomic>
 #include "Screens.h"
@@ -639,7 +640,12 @@ void Window::paintView (View& v, draw::Canvas& c, draw::Rect area)
     const auto forChildren = turned ? area : inside;
     c.save();
     c.clipTo ({ 0, 0, size.w, size.h });
-    v.paint (c);
+    // A heavy view on the graphics card when that's the quicker (0196, layer 6), as
+    // JUCE's carrier drew it; one turned or scaled by a transform, by the software.
+    const bool onCard = v.isDrawnOnCard() && ! turned && gpu::cardDrawing();
+    const float scale = system != nullptr ? system->pixelScale() : 1.0f;
+    if (! onCard || ! v.cardDrawing (false).paint (c, inside, size.w, size.h, scale, [&v] (draw::Canvas& k) { v.paint (k); }))
+        v.paint (c);
     if (turned) c.restore();
     for (auto* k : v.children())
     {
@@ -669,7 +675,8 @@ void Window::paintView (View& v, draw::Canvas& c, draw::Rect area)
         c.save();
         c.clipTo ({ 0, 0, size.w, size.h });
     }
-    v.paintOver (c);
+    if (! onCard || ! v.cardDrawing (true).paint (c, inside, size.w, size.h, scale, [&v] (draw::Canvas& k) { v.paintOver (k); }))
+        v.paintOver (c);
     c.restore();
 }
 

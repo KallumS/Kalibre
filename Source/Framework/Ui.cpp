@@ -1,4 +1,5 @@
 #include "Ui.h"
+#include "GpuView.h"
 
 #include <set>
 
@@ -152,6 +153,13 @@ Key Key::fromDescription (const String& desc)
 // ---- View ----
 
 View::View() = default;
+
+gpu::ViewDrawing& View::cardDrawing (bool over)
+{
+    auto& d = onCard[over ? 1 : 0];
+    if (d == nullptr) d = std::make_shared<gpu::ViewDrawing>();
+    return *d;
+}
 
 View::~View()
 {

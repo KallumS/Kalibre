@@ -5,6 +5,7 @@
 
 #include "Check.h"
 #include "Controls.h"
+#include "GpuView.h"
 #include "Messages.h"
 #include "TextBox.h"
 #include "Window.h"
@@ -55,6 +56,8 @@ struct Screen : WindowSystem
 {
     std::vector<draw::Rect> redrawn;
     Cursor cursor;
+    float scale = 1.0f;
+    float pixelScale() const override { return scale; }
     int typingChanges = 0;
     void redraw (draw::Rect r) override { redrawn.push_back (r); }
     void cursorChanged (const Cursor& c) override { cursor = c; }
@@ -1119,4 +1122,82 @@ TEST ("window (0199, layer 7, piece 6, step 11): one of Kalibre's windows at a t
     CHECK (Window::activeWindow() == nullptr);
     a.setSystem (nullptr);
     b.setSystem (nullptr);
+}
+
+TEST ("window (0196 layer 6, 0199 layer 7 piece 8): a view marked heavy is drawn on the graphics card in Kalibre's own window, as JUCE's carrier drew it, in its place at the screen's scale")
+{
+    if (! gpu::cardDrawing() || gpu::ViewDrawing::renderer() == nullptr || ! gpu::ViewDrawing::renderer()->onCard())
+    {
+        std::printf ("    the card doesn't draw here (switched off, or software only)\n");
+        return;
+    }
+    // Whole-pixel squares in a pattern: so many calls a frame.
+    struct Pattern : View
+    {
+        int painted = 0;
+        void paint (draw::Canvas& g) override
+        {
+            ++painted;
+            g.setColour (draw::Colour (0xff181818));
+            g.fillAll();
+            for (int y = 0; y < 26; ++y)
+                for (int x = 0; x < 38; ++x)
+                {
+                    g.setColour (draw::Colour (0xff000000u | (uint32_t) (x * 6) << 16 | (uint32_t) (y * 8) << 8 | 0x40u));
+                    g.fillRect ({ (float) x * 10, (float) y * 10, 7, 7 });
+                }
+        }
+    };
+    View root;
+    Pattern heavy, light;
+    root.add (heavy);
+    root.add (light);
+    heavy.setBounds (10, 20, 380, 260);
+    light.setBounds (400, 20, 100, 100);
+    heavy.setDrawnOnCard (true);
+    heavy.cardDrawing().from = 0;   // every frame on the card after the first (by calls, not this machine's speed)
+    Window w (root);
+    Screen screen;
+    screen.scale = 2.0f;
+    w.setSystem (&screen);
+    w.setSize (520, 300);
+    auto frame = [&] (draw::List& list)
+    {
+        list.clear();
+        w.paint (list, { 0, 0, 520, 300 });
+        int pictures = 0, squares = 0;
+        draw::Rect at;
+        for (auto& c : list.calls)
+        {
+            if (c.op == draw::List::Op::Picture) { ++pictures; at = { c.f[0], c.f[1], c.f[2], c.f[3] }; }
+            if (c.op == draw::List::Op::FillRect && c.f[0] >= 10 && c.f[0] < 390) ++squares;
+        }
+        return std::make_tuple (pictures, squares, at);
+    };
+    draw::List list;
+    // The first frame is the software's all through, as JUCE's carrier's was.
+    auto [p1, s1, at1] = frame (list);
+    CHECK_EQ (p1, 0);
+    CHECK_EQ (s1, 26 * 38);
+    CHECK (! heavy.cardDrawing().lastOnCard);
+    // The next, the card's: one picture where the view is, its pixels the screen's.
+    auto [p2, s2, at2] = frame (list);
+    CHECK (heavy.cardDrawing().lastOnCard);
+    CHECK_EQ (p2, 1);
+    CHECK_EQ (s2, 0);
+    CHECK (at2 == (draw::Rect { 10, 20, 380, 260 }));
+    if (p2 == 1)
+        for (auto& c : list.calls)
+            if (c.op == draw::List::Op::Picture)
+            {
+                const auto& pic = *list.pictures[(size_t) c.a];
+                CHECK_EQ (pic.width, 760);
+                CHECK_EQ (pic.height, 520);
+                // A square's middle and the ground between, to the value.
+                CHECK_EQ (pic.pixels[(size_t) (2 * 3) * 760 + 2 * 3], (uint32_t) 0xff000040);
+                CHECK_EQ (pic.pixels[(size_t) (2 * 8) * 760 + 2 * 8], (uint32_t) 0xff181818);
+                CHECK_EQ (pic.pixels[(size_t) (2 * 103) * 760 + 2 * 53], (uint32_t) (0xff000040u | (5u * 6) << 16 | (10u * 8) << 8));
+            }
+    CHECK_EQ (heavy.painted, 2);
+    CHECK (! light.cardDrawing().lastOnCard);   // not marked: the software's
 }

@@ -3,6 +3,7 @@
 #include "BuiltFor.h"   // KF_MAC, KF_WINDOWS, KF_LINUX (0199 layer 7)
 #include "Maths.h"
 #include "MainView.h"
+#include "GpuView.h"
 #include "OwnTypes.h"
 #include "Json.h"
 #include "Folders.h"
@@ -38,7 +39,7 @@ MainView::MainView (Controller& ctrl) : c (ctrl), top (ctrl), transport (ctrl), 
     ui::placeFilePanelsAtTop();   // Open and Save near the top, over plug-ins' windows
     // The graphics card made ready once the window is up, not on the first heavy
     // frame (its shaders compiled: 30 ms or so, 0196 layer 6).
-    CardDrawing::getReady();
+    kf::gpu::ViewDrawing::getReady();
     // An export counts up in the message line as it's written (the UAT).
     c.onExportProgress = [this, shownPercent = -1] (float p) mutable
     {

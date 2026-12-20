@@ -246,7 +246,9 @@ inline void show (const kf::String& name, const kf::draw::Image& im)
 // And its ground and strongest ink (coloursOf) within 16 of 255 of JUCE's (honest pictures
 // are within 11; a greyed control's words, or a control drawn as if the pointer were over
 // it, 23 and more): a shade wrong everywhere, which no single pixel shows by 96.
-inline int offFromJuce (const kf::String& name, const kf::draw::Image& ours, const kf::draw::Image& juceLive)
+// A big view of many small things (the piano roll's notes, hollow, are 1 in 100 of its
+// pixels) allows fewer far pixels: `perThousand` of them.
+inline int offFromJuce (const kf::String& name, const kf::draw::Image& ours, const kf::draw::Image& juceLive, int perThousand = 10)
 {
     const auto juce = juceDrew (name, juceLive);
     show (name + "-own", ours);
@@ -255,6 +257,6 @@ inline int offFromJuce (const kf::String& name, const kf::draw::Image& ours, con
     if (far > 0) std::printf ("    %s: %d of %d pixels far from JUCE's\n", name.toRawUTF8(), far, all);
     const int colours = coloursApart (ours, juce);
     if (colours > 16) std::printf ("    %s: its ground or strongest ink %d of 255 from JUCE's\n", name.toRawUTF8(), colours);
-    return far * 100 < all && colours <= 16 ? 0 : 1;
+    return far * 1000 < all * perThousand && colours <= 16 ? 0 : 1;
 }
 } // namespace kal::testing::keptUi

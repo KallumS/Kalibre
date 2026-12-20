@@ -4,6 +4,7 @@
 #include "Clock.h"
 #include "Maths.h"
 #include "DrawJuce.h"
+#include "GpuView.h"
 
 #include <atomic>
 #include <thread>
@@ -305,72 +306,13 @@ kf::gpu::Pixels textPixels (const kf::gpu::TextItem& item, float margin, bool na
     return out;
 }
 
-bool cardDrawing()
-{
-    // On by default (0196, layer 6); KALIBRE_SOFTWARE_DRAWING=on draws everything with JUCE, as before.
-    static const bool on = kf::system::environment ("KALIBRE_SOFTWARE_DRAWING") != "on";
-    return on;
-}
-
-namespace
-{
-// KALIBRE_CARD_RENDERER=opengl: OpenGL where the system has another (the Mac),
-// to try Linux's renderer on the real views.
-std::unique_ptr<kf::gpu::Renderer> makeTheRenderer()
-{
-    return kf::system::environment ("KALIBRE_CARD_RENDERER") == "opengl"
-               ? kf::gpu::makeOpenGLRenderer() : kf::gpu::makeRenderer();
-}
-
-// The renderer, made on a thread of its own as the window opens (getReady), so
-// the window isn't held while its shaders are compiled (45 to 330 ms on the
-// musician's Mac, more on CI's). Only the message thread asks for it.
-struct Made
-{
-    std::function<std::unique_ptr<kf::gpu::Renderer>()> make = makeTheRenderer;
-    std::unique_ptr<kf::gpu::Renderer> renderer;
-    std::atomic<bool> made { false };
-    std::thread maker;
-    ~Made() { if (maker.joinable()) maker.join(); }
-    void finish() { if (maker.joinable()) maker.join(); }   // waits, if it's being made
-};
-Made& made() { static Made m; return m; }
-}
-
-kf::gpu::Renderer* CardDrawing::renderer()
-{
-    auto& m = made();
-    m.finish();
-    if (! m.made) { m.renderer = m.make(); m.made = true; }
-    return m.renderer.get();
-}
-
-kf::gpu::Renderer* CardDrawing::rendererIfReady()
-{
-    auto& m = made();
-    if (m.maker.joinable() && ! m.made) return nullptr;   // still being made: this frame is the software's
-    return renderer();
-}
-
-void CardDrawing::getReady()
-{
-    auto& m = made();
-    if (! cardDrawing() || m.made || m.maker.joinable()) return;
-    m.maker = std::thread ([&m]
-    {
-        m.renderer = m.make();
-        m.made = true;
-    });
-}
-
-void CardDrawing::remakeWith (std::function<std::unique_ptr<kf::gpu::Renderer>()> make)
-{
-    auto& m = made();
-    m.finish();
-    m.renderer.reset();
-    m.made = false;
-    m.make = make != nullptr ? std::move (make) : makeTheRenderer;
-}
+// The card's renderer and its switches are Kalibre's own window's (kf::gpu::ViewDrawing,
+// 0199 layer 7, piece 8): one renderer for both.
+bool cardDrawing() { return kf::gpu::cardDrawing(); }
+kf::gpu::Renderer* CardDrawing::renderer() { return kf::gpu::ViewDrawing::renderer(); }
+kf::gpu::Renderer* CardDrawing::rendererIfReady() { return kf::gpu::ViewDrawing::rendererIfReady(); }
+void CardDrawing::getReady() { kf::gpu::ViewDrawing::getReady(); }
+void CardDrawing::remakeWith (std::function<std::unique_ptr<kf::gpu::Renderer>()> make) { kf::gpu::ViewDrawing::remakeWith (std::move (make)); }
 
 bool CardDrawing::render (int width, int height, float scale, bool nativeText, const std::function<void (Pen&)>& draw, kf::gpu::Pixels& out)
 {
@@ -403,12 +345,7 @@ bool CardDrawing::render (Rectangle<int> part, float scale, bool nativeText, con
     return drawn;
 }
 
-size_t CardDrawing::cardFrom()
-{
-    static const kf::String set = kf::system::environment ("KALIBRE_CARD_FROM");
-    static const size_t from = set.isEmpty() ? byTime : (size_t) set.getLargeIntValue();
-    return from;
-}
+size_t CardDrawing::cardFrom() { return kf::gpu::ViewDrawing::cardFrom(); }
 
 namespace
 {

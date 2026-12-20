@@ -11,6 +11,14 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
 
 ## 20 December 2026
 
+- The arrangement, the piano roll and the meters are drawn by the graphics
+  card again when that's the quicker. JUCE's window had done it, and since
+  piece 7 took that window out (Builds 905 to 909) they were drawn by the
+  processor alone, slow with a huge clip in view. Kalibre's own window now
+  does it (`kf::gpu::ViewDrawing`), the words in them drawn by the system's
+  own. Found as the drawing tests came off JUCE; a test failed first. Those
+  tests now hold the card to Kalibre's own drawing, and that to JUCE's
+  pictures, kept.
 - Build 907 on Linux and Windows: the tests made by chance drew other
   cases there, because each system's standard library turns the same
   random numbers into different picks; they now use one way of their own

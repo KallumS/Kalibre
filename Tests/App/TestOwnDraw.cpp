@@ -1,18 +1,29 @@
 // kf::draw (stage 5, layer 2, decision 0196): the heavy views draw through a
-// canvas, the same pictures as JUCE's Graphics drew, and only what's seen.
+// canvas, the same pictures through a kept list as straight onto Kalibre's own
+// canvas, only what's seen, and on the graphics card when that's the quicker, in
+// Kalibre's own window (kf::gpu::ViewDrawing). JUCE's pictures of the same views
+// kept (0199 layer 7, piece 8, step c): Kalibre's software drawing held to them.
 
 #include "Check.h"
-#include "JuceForTests.h"   // JUCE, which Kalibre's headers no longer bring (an API move)
 #include "Clock.h"
 #include "Messages.h"
-#include "JuceLook.h"
+#include "System.h"
+#include "Files.h"
+#include "Maths.h"
+#include "AudioFormats.h"
+#include "GpuView.h"
+#include "Window.h"
+#include "KeptUi.h"   // JUCE's answers kept (0199 layer 7, piece 8, step c)
+#include "TheLook.h"
+#if KALIBRE_TESTS_ASK_JUCE
+ #include "JuceForTests.h"
+ #include "DrawJuce.h"
+#endif
 
 #include <chrono>
 #include <thread>
 #include "Arrange.h"
 #include "Controller.h"
-#include "DrawJuce.h"
-#include "UiJuce.h"   // JUCE's carriers, until step c reaches them
 #include "Edit.h"
 #include "Engine.h"
 #include "MetersView.h"
@@ -20,8 +31,8 @@
 #include "PluginManager.h"
 #include "SampleEditor.h"
 
-using namespace juce;
 using namespace kal;
+using kf::draw::Image;
 
 namespace
 {
@@ -60,39 +71,58 @@ int count (const kf::draw::List& list, kf::draw::List::Op op)
     return n;
 }
 
-// A view's paint() into a picture, and its calls kept in a list and played
-// back through JUCE: the two pictures, byte for byte.
-template <typename View> bool sameThroughList (View& view)
+// A view's drawing (draw (Pen&)) by Kalibre's own software canvas, as its window
+// draws it, at a point a pixel.
+template <typename View> Image software (View& view)
 {
-    // JUCE's own drawing, as paint() is without the graphics card.
-    Image direct (Image::ARGB, view.getWidth(), view.getHeight(), true, SoftwareImageType());
+    return Image::drawn (view.getWidth(), view.getHeight(), 1.0f, [&] (kf::draw::Canvas& c)
     {
-        Graphics g (direct);
+        Pen pen (c);
+        view.draw (pen);
+    });
+}
+
+// The same view as JUCE's Graphics drew it (its JuceCanvas), while JUCE is here to ask.
+template <typename View> Image juceDrawing (View& view)
+{
+   #if KALIBRE_TESTS_ASK_JUCE
+    juce::Image direct (juce::Image::ARGB, view.getWidth(), view.getHeight(), true, juce::SoftwareImageType());
+    {
+        juce::Graphics g (direct);
         JuceCanvas canvas (g);
         Pen pen (canvas);
         view.draw (pen);
     }
+    return testing::keptUi::kfPicture (direct);
+   #else
+    (void) view;
+    return {};
+   #endif
+}
+
+// A view's paint() into a picture, and its calls kept in a list and played back
+// onto the same canvas: the two pictures, byte for byte. And Kalibre's picture
+// held to JUCE's of the same view, kept: no more than 3 pixels in 1,000 far from
+// JUCE's (the meters' honest differences, its words' edges, are 1.6 in 1,000; the
+// piano roll's notes drawn hollow, 9.8).
+template <typename View> bool sameThroughList (View& view, const char* name)
+{
+    const auto direct = software (view);
     kf::draw::List list;
     {
         Pen pen (list);
         view.draw (pen);
     }
-    Image played (Image::ARGB, view.getWidth(), view.getHeight(), true, SoftwareImageType());
-    {
-        Graphics g (played);
-        JuceCanvas canvas (g);
-        list.playTo (canvas);
-    }
-    const Image::BitmapData a (direct, Image::BitmapData::readOnly), b (played, Image::BitmapData::readOnly);
-    for (int y = 0; y < direct.getHeight(); ++y)
-        if (std::memcmp (a.getLinePointer (y), b.getLinePointer (y), (size_t) (direct.getWidth() * a.pixelStride)) != 0)
-            return false;
-    return list.size() > 0;
+    const auto played = Image::drawn (view.getWidth(), view.getHeight(), 1.0f, [&] (kf::draw::Canvas& c) { list.playTo (c); });
+    const bool same = direct.isValid() && played.isValid() && direct.get()->pixels == played.get()->pixels;
+    const int off = testing::keptUi::offFromJuce (kf::String ("draw/") + name, direct, juceDrawing (view), 3);
+    return same && off == 0 && list.size() > 0;
 }
 }
 
-TEST ("draw (0196, layer 2): the piano roll, the arrangement and the meters drawn through a kept list give JUCE's own pictures, byte for byte")
+TEST ("draw (0196, layer 2): the piano roll, the arrangement and the meters drawn through a kept list give the same pictures, byte for byte, and JUCE's kept ones")
 {
+    testing::TheLook look;
     DrawSong s (400);
     PianoRoll roll (s.c);
     roll.setSize (1200, 700);
@@ -100,7 +130,7 @@ TEST ("draw (0196, layer 2): the piano roll, the arrangement and the meters draw
     roll.timeline.pixelsPerTick = 100.0 / PPQ;
     roll.rowHeight = 12;
     roll.scrollPitch = 80;
-    CHECK (sameThroughList (roll));
+    CHECK (sameThroughList (roll, "piano-roll"));
 
     Arrange arrange (s.c);
     arrange.setSize (1400, 600);
@@ -108,11 +138,11 @@ TEST ("draw (0196, layer 2): the piano roll, the arrangement and the meters draw
     arrange.timeline.pixelsPerTick = 100.0 / PPQ;
     s.c.refresh();
     kf::messages::runDispatchLoopUntil (20);
-    CHECK (sameThroughList (arrange));
+    CHECK (sameThroughList (arrange, "arrangement"));
 
     MetersView meters (s.c);
     meters.setSize (900, 400);
-    CHECK (sameThroughList (meters));
+    CHECK (sameThroughList (meters, "meters"));
 }
 
 TEST ("draw (0196, layer 2): the piano roll and the arrangement draw only the notes that can be seen, however many the clip has")
@@ -157,52 +187,44 @@ namespace
 {
 struct Likeness { int pixels = 0, over8 = 0, over64 = 0, worst = 0; };
 
-// The view drawn by JUCE's software and by the graphics card (with JUCE's
-// software text), compared pixel by pixel.
-template <typename View> Likeness cardAgainstJuce (View& view, const char* name)
+// The view drawn by Kalibre's own software canvas and by the graphics card (with
+// the system's own words, as on screen), compared pixel by pixel.
+template <typename View> Likeness cardAgainstSoftware (View& view, const char* name)
 {
-    // JUCE's own drawing, as paint() is without the graphics card.
-    Image direct (Image::ARGB, view.getWidth(), view.getHeight(), true, SoftwareImageType());
-    {
-        Graphics g (direct);
-        JuceCanvas canvas (g);
-        Pen pen (canvas);
-        view.draw (pen);
-    }
-    CardDrawing card;
+    const auto direct = software (view);
+    kf::gpu::ViewDrawing card;
     kf::gpu::Pixels out;
     Likeness l;
-    if (! card.render (view.getWidth(), view.getHeight(), 1.0f, false, [&] (Pen& g) { view.draw (g); }, out)) return l;
-    const Image::BitmapData a (direct, Image::BitmapData::readOnly);
-    for (int y = 0; y < direct.getHeight(); ++y)
+    if (! direct.isValid() || ! card.render (view.getWidth(), view.getHeight(), 1.0f, [&] (kf::draw::Canvas& c) { Pen g (c); view.draw (g); }, out))
+        return l;
+    if (out.width != direct.getWidth() || out.height != direct.getHeight()) return l;
+    const auto& a = direct.get()->pixels;
+    for (size_t i = 0; i < a.size(); ++i)
     {
-        auto* row = (const uint32_t*) a.getLinePointer (y);
-        for (int x = 0; x < direct.getWidth(); ++x)
-        {
-            const uint32_t p = row[x], q = out.data[(size_t) y * (size_t) out.width + (size_t) x];
-            int d = 0;
-            for (int k = 0; k < 32; k += 8) d = std::max (d, std::abs ((int) ((p >> k) & 255) - (int) ((q >> k) & 255)));
-            ++l.pixels;
-            l.over8 += d > 8 ? 1 : 0;
-            l.over64 += d > 64 ? 1 : 0;
-            l.worst = std::max (l.worst, d);
-        }
+        const uint32_t p = a[i], q = out.data[i];
+        int d = 0;
+        for (int k = 0; k < 32; k += 8) d = std::max (d, std::abs ((int) ((p >> k) & 255) - (int) ((q >> k) & 255)));
+        ++l.pixels;
+        l.over8 += d > 8 ? 1 : 0;
+        l.over64 += d > 64 ? 1 : 0;
+        l.worst = std::max (l.worst, d);
     }
     std::printf ("    %s: %d pixels, %.3f%% differ by more than 8 of 255, %.3f%% by more than 64, the most %d\n", name, l.pixels,
-                 100.0 * l.over8 / l.pixels, 100.0 * l.over64 / l.pixels, l.worst);
+                 100.0 * l.over8 / std::max (1, l.pixels), 100.0 * l.over64 / std::max (1, l.pixels), l.worst);
     return l;
 }
 }
 
-TEST ("draw (0196, layer 3): the piano roll, the arrangement and the meters drawn by the graphics card look as JUCE's drawing, within its edges' smoothing")
+TEST ("draw (0196, layer 3): the piano roll, the arrangement and the meters drawn by the graphics card look as the software draws them, within its edges' smoothing")
 {
-    if (CardDrawing::renderer() == nullptr)
+    if (kf::gpu::ViewDrawing::renderer() == nullptr)
     {
         std::printf ("    no graphics card to draw with here\n");
-        CHECK (SystemStats::getEnvironmentVariable ("KALIBRE_EXPECT_CARD", {}) != "on");
+        CHECK (kf::system::environment ("KALIBRE_EXPECT_CARD") != "on");
         return;
     }
-    std::printf ("    drawn by %s\n", CardDrawing::renderer()->name());
+    testing::TheLook look;
+    std::printf ("    drawn by %s\n", kf::gpu::ViewDrawing::renderer()->name());
     DrawSong s (400);
     PianoRoll roll (s.c);
     roll.setSize (1200, 700);
@@ -210,7 +232,7 @@ TEST ("draw (0196, layer 3): the piano roll, the arrangement and the meters draw
     roll.timeline.pixelsPerTick = 100.0 / PPQ;
     roll.rowHeight = 12;
     roll.scrollPitch = 80;
-    const auto r = cardAgainstJuce (roll, "piano roll");
+    const auto r = cardAgainstSoftware (roll, "piano roll");
 
     Arrange arrange (s.c);
     arrange.setSize (1400, 600);
@@ -218,11 +240,11 @@ TEST ("draw (0196, layer 3): the piano roll, the arrangement and the meters draw
     arrange.timeline.pixelsPerTick = 100.0 / PPQ;
     s.c.refresh();
     kf::messages::runDispatchLoopUntil (20);
-    const auto a = cardAgainstJuce (arrange, "arrangement");
+    const auto a = cardAgainstSoftware (arrange, "arrangement");
 
     MetersView meters (s.c);
     meters.setSize (900, 400);
-    const auto m = cardAgainstJuce (meters, "meters");
+    const auto m = cardAgainstSoftware (meters, "meters");
     for (auto* l : { &r, &a, &m })
     {
         CHECK (l->pixels > 0);
@@ -231,17 +253,41 @@ TEST ("draw (0196, layer 3): the piano roll, the arrangement and the meters draw
     }
 }
 
-TEST ("draw (0196, layer 6): a light frame is JUCE's, nothing kept; after a heavy frame the next are the card's, until one is light again")
+namespace
 {
-    if (! cardDrawing() || CardDrawing::renderer() == nullptr || ! CardDrawing::renderer()->onCard())
+bool cardHere()
+{
+    if (! kf::gpu::cardDrawing() || kf::gpu::ViewDrawing::renderer() == nullptr || ! kf::gpu::ViewDrawing::renderer()->onCard())
     {
         std::printf ("    the card doesn't draw here (switched off, or software only)\n");
-        return;
+        return false;
     }
+    return true;
+}
+
+// A view's frame through its card drawing onto Kalibre's own canvas, as its window
+// draws it: the picture, and whether the frame was the card's.
+template <typename View> Image frameOf (kf::gpu::ViewDrawing& card, View& view, kf::draw::Rect part = { 0, 0, -1, -1 })
+{
+    const float w = (float) view.getWidth(), h = (float) view.getHeight();
+    if (part.w < 0) part = { 0, 0, w, h };
+    return Image::drawn (view.getWidth(), view.getHeight(), 1.0f, [&] (kf::draw::Canvas& c)
+    {
+        c.clipTo (part);
+        CHECK (card.paint (c, part, w, h, 1.0f, [&] (kf::draw::Canvas& k) { Pen p (k); view.draw (p); }));
+    });
+}
+}
+
+TEST ("draw (0196, layer 6): a light frame is the software's, nothing kept; after a heavy frame the next are the card's, until one is light again")
+{
+    if (! cardHere()) return;
     // A view of so many squares, each its own colour call and rectangle.
-    struct Squares : Component
+    struct Squares
     {
         int count = 10;
+        int getWidth() const { return 400; }
+        int getHeight() const { return 300; }
         void draw (Pen& g)
         {
             for (int i = 0; i < count; ++i)
@@ -251,30 +297,26 @@ TEST ("draw (0196, layer 6): a light frame is JUCE's, nothing kept; after a heav
             }
         }
     } view;
-    view.setSize (400, 300);
-    CardDrawing card;
+    kf::gpu::ViewDrawing card;
     card.from = 4000;   // by calls, so the test doesn't depend on this machine's speed
-    Image image (Image::ARGB, 400, 300, true, SoftwareImageType());
     auto frame = [&]
     {
-        image.clear (image.getBounds());
-        Graphics g (image);
-        CHECK (card.paint (g, view, [&] (Pen& p) { view.draw (p); }));
-        CHECK_EQ (image.getPixelAt (15, 15).getARGB(), (uint32_t) 0xff3060c0);
+        const auto image = frameOf (card, view);
+        CHECK_EQ (image.pixel (15, 15), (uint32_t) 0xff3060c0);
         return card.lastOnCard;
     };
     const int heavy = (int) card.from / 2 + 1;
-    CHECK (! frame());          // light: JUCE's
+    CHECK (! frame());          // light: the software's
     CHECK (! frame());
     view.count = heavy;
-    CHECK (! frame());          // the first heavy frame is still JUCE's: it's only counted
+    CHECK (! frame());          // the first heavy frame is still the software's: it's only counted
     CHECK (frame());            // the next is the card's
     CHECK (frame());
     view.count = 10;
     CHECK (frame());            // still the card's: the last was heavy
-    CHECK (! frame());          // light again: JUCE's
+    CHECK (! frame());          // light again: the software's
     view.count = (int) card.from / 3;
-    CHECK (! frame());          // a third of the way: JUCE's
+    CHECK (! frame());          // a third of the way: the software's
     view.count = heavy;
     CHECK (! frame());
     view.count = (int) card.from / 3;
@@ -286,14 +328,12 @@ TEST ("draw (0196, layer 6): a light frame is JUCE's, nothing kept; after a heav
 
 TEST ("draw (0196, layer 6): a view that paints its whole background first is finished by the card on the frame it turns heavy, never all in software")
 {
-    if (! cardDrawing() || CardDrawing::renderer() == nullptr || ! CardDrawing::renderer()->onCard())
-    {
-        std::printf ("    the card doesn't draw here (switched off, or software only)\n");
-        return;
-    }
-    struct Covered : Component
+    if (! cardHere()) return;
+    struct Covered
     {
         int count = 10;
+        int getWidth() const { return 400; }
+        int getHeight() const { return 300; }
         void draw (Pen& g)
         {
             g.fillAll (kf::draw::Colour (0xff202020));
@@ -307,20 +347,16 @@ TEST ("draw (0196, layer 6): a view that paints its whole background first is fi
             g.fillRect (kf::draw::IntRect (300, 10, 20, 20));   // past the clip: drawn whatever the clip was
         }
     } view;
-    view.setSize (400, 300);
-    CardDrawing card;
+    kf::gpu::ViewDrawing card;
     card.from = 4000;   // by calls, so the test doesn't depend on this machine's speed
-    Image image (Image::ARGB, 400, 300, true, SoftwareImageType());
     auto frame = [&]
     {
-        image.clear (image.getBounds());
-        Graphics g (image);
-        CHECK (card.paint (g, view, [&] (Pen& p) { view.draw (p); }));
-        CHECK_EQ (image.getPixelAt (310, 20).getARGB(), (uint32_t) 0xff3060c0);
-        CHECK_EQ (image.getPixelAt (5, 5).getARGB(), (uint32_t) 0xff202020);
+        const auto image = frameOf (card, view);
+        CHECK_EQ (image.pixel (310, 20), (uint32_t) 0xff3060c0);
+        CHECK_EQ (image.pixel (5, 5), (uint32_t) 0xff202020);
         return card.lastOnCard;
     };
-    CHECK (! frame());          // the first frame is JUCE's all through, whatever it holds
+    CHECK (! frame());          // the first frame is the software's all through, whatever it holds
     view.count = (int) card.from + 10;
     CHECK (frame());            // turned heavy part-way: the card finished it
     CHECK (frame());
@@ -328,27 +364,26 @@ TEST ("draw (0196, layer 6): a view that paints its whole background first is fi
 
 TEST ("draw (0196, layer 6): by default a frame goes to the card when the software takes longer than the card, and comes back when it would be quicker")
 {
-    CHECK (CardDrawing::cardFrom() == CardDrawing::byTime || SystemStats::getEnvironmentVariable ("KALIBRE_CARD_FROM", {}).isNotEmpty());
+    using kf::gpu::ViewDrawing;
+    CHECK (ViewDrawing::cardFrom() == ViewDrawing::byTime || kf::system::environment ("KALIBRE_CARD_FROM").isNotEmpty());
     // The arrangement: 1.5 ms in software against the card's 4: the software's.
-    CHECK (! CardDrawing::cardIsQuicker (1.5, 4.0, false));
+    CHECK (! ViewDrawing::cardIsQuicker (1.5, 4.0, false));
     // The 100,000-note piano roll: 220 ms against 30: the card's.
-    CHECK (CardDrawing::cardIsQuicker (220.0, 30.0, false));
+    CHECK (ViewDrawing::cardIsQuicker (220.0, 30.0, false));
     // Near the line, a margin either way: a frame doesn't go back and forth.
-    CHECK (! CardDrawing::cardIsQuicker (4.5, 4.0, false));   // not yet worth moving to the card
-    CHECK (CardDrawing::cardIsQuicker (4.5, 4.0, true));      // nor worth leaving it
-    CHECK (! CardDrawing::cardIsQuicker (3.0, 4.0, true));    // clearly quicker in software: back
+    CHECK (! ViewDrawing::cardIsQuicker (4.5, 4.0, false));   // not yet worth moving to the card
+    CHECK (ViewDrawing::cardIsQuicker (4.5, 4.0, true));      // nor worth leaving it
+    CHECK (! ViewDrawing::cardIsQuicker (3.0, 4.0, true));    // clearly quicker in software: back
 }
 
-TEST ("draw (0196, layer 6): when JUCE asks for only part of a view, the card draws only that part, in its place, as JUCE would")
+TEST ("draw (0196, layer 6): when the window asks for only part of a view, the card draws only that part, in its place, as the software would")
 {
-    if (! cardDrawing() || CardDrawing::renderer() == nullptr || ! CardDrawing::renderer()->onCard())
+    if (! cardHere()) return;
+    // Whole-pixel squares in a pattern: the card's are the software's to the value.
+    struct Pattern
     {
-        std::printf ("    the card doesn't draw here (switched off, or software only)\n");
-        return;
-    }
-    // Whole-pixel squares in a pattern, and a path: the card's are JUCE's to the value.
-    struct Pattern : Component
-    {
+        int getWidth() const { return 400; }
+        int getHeight() const { return 300; }
         void draw (Pen& g)
         {
             g.fillAll (kf::draw::Colour (0xff181818));
@@ -360,35 +395,22 @@ TEST ("draw (0196, layer 6): when JUCE asks for only part of a view, the card dr
                 }
         }
     } view;
-    view.setSize (400, 300);
-    Image direct (Image::ARGB, 400, 300, true, SoftwareImageType());
-    {
-        Graphics g (direct);
-        JuceCanvas canvas (g);
-        Pen pen (canvas);
-        view.draw (pen);
-    }
-    CardDrawing card;
+    const auto direct = software (view);
+    kf::gpu::ViewDrawing card;
     card.from = 0;   // every frame on the card
-    Image image (Image::ARGB, 400, 300, true, SoftwareImageType());
-    const Rectangle<int> part (123, 47, 101, 59);
-    for (int frame = 0; frame < 2; ++frame)
-    {
-        image.clear (image.getBounds());
-        Graphics g (image);
-        g.reduceClipRegion (part);
-        CHECK (card.paint (g, view, [&] (Pen& p) { view.draw (p); }));
-    }
+    const kf::draw::Rect part { 123, 47, 101, 59 };
+    Image image;
+    for (int frame = 0; frame < 2; ++frame) image = frameOf (card, view, part);
     CHECK (card.lastOnCard);
     int differ = 0, outside = 0;
     for (int y = 0; y < 300; ++y)
         for (int x = 0; x < 400; ++x)
         {
-            const auto got = image.getPixelAt (x, y).getARGB();
-            if (part.contains (x, y)) differ += got != direct.getPixelAt (x, y).getARGB() ? 1 : 0;
+            const auto got = image.pixel (x, y);
+            if (part.contains ((float) x + 0.5f, (float) y + 0.5f)) differ += got != direct.pixel (x, y) ? 1 : 0;
             else outside += got != 0 ? 1 : 0;
         }
-    std::printf ("    %d of %d pixels of the part differ, %d outside it drawn\n", differ, part.getWidth() * part.getHeight(), outside);
+    std::printf ("    %d of %d pixels of the part differ, %d outside it drawn\n", differ, (int) (part.w * part.h), outside);
     CHECK_EQ (differ, 0);
     CHECK_EQ (outside, 0);
 }
@@ -400,14 +422,13 @@ TEST ("draw (0196, layer 6): the window isn't held while the graphics card gets 
     // Making the card's renderer took 45 to 330 ms on the musician's Mac with its
     // shaders compiled afresh, and longer on CI's; done on the message thread, the
     // window froze as it opened. Here a renderer that takes 300 ms to make.
-    if (! cardDrawing()) return;
-    CardDrawing::remakeWith ([]
+    if (! kf::gpu::cardDrawing()) return;
+    kf::gpu::ViewDrawing::remakeWith ([]
     {
         std::this_thread::sleep_for (std::chrono::milliseconds (300));
         return kf::gpu::makeRenderer();
     });
-    theme::JuceLook look;
-    LookAndFeel::setDefaultLookAndFeel (&look);
+    testing::TheLook look;
     {
         PluginManager plugins;
         Engine engine (plugins);
@@ -426,10 +447,9 @@ TEST ("draw (0196, layer 6): the window isn't held while the graphics card gets 
         CHECK (answered.load());
         CHECK (ms < 50.0);
         // The card is there for the views that want it, once it's ready.
-        CHECK ((CardDrawing::renderer() != nullptr) == (kf::gpu::makeRenderer() != nullptr));
+        CHECK ((kf::gpu::ViewDrawing::renderer() != nullptr) == (kf::gpu::makeRenderer() != nullptr));
     }
-    LookAndFeel::setDefaultLookAndFeel (nullptr);
-    CardDrawing::remakeWith (nullptr);   // the usual way again
+    kf::gpu::ViewDrawing::remakeWith (nullptr);   // the usual way again
 }
 
 TEST ("arrangement: audio and MIDI clips are drawn at 85% opacity, so the grid shows through them")
@@ -471,25 +491,29 @@ TEST ("arrangement: audio and MIDI clips are drawn at 85% opacity, so the grid s
     CHECK (bodies >= 2 && bars >= 2);           // the MIDI clip and the audio one
 }
 
-TEST ("draw (0197, layer 2): the sample editor is Kalibre's own view: a drag chooses a range, and its waveform and spectrum (a picture) look on the card as JUCE draws them")
+TEST ("draw (0197, layer 2): the sample editor is Kalibre's own view: a drag chooses a range, and its waveform and spectrum (a picture) look on the card as the software draws them, and as JUCE drew them")
 {
+    testing::TheLook look;
     // Two seconds that rise in pitch: a spectrum with something in it.
-    const auto dir = File::getSpecialLocation (File::tempDirectory).getChildFile ("KalibreSampleEditorTest");
+    const auto dir = kf::File::getSpecialLocation (kf::File::tempDirectory).getChildFile ("KalibreSampleEditorTest");
     dir.deleteRecursively();
     dir.createDirectory();
     const auto file = dir.getChildFile ("Rise.wav");
     {
-        AudioBuffer<float> b (2, 96000);
+        kf::audio::Buffer<float> b (2, 96000);
         double phase = 0;
         for (int i = 0; i < b.getNumSamples(); ++i)
         {
-            phase += MathConstants<double>::twoPi * (200.0 + 4000.0 * i / b.getNumSamples()) / 48000.0;
+            phase += kf::twoPi<double> * (200.0 + 4000.0 * i / b.getNumSamples()) / 48000.0;
             for (int ch = 0; ch < 2; ++ch) b.setSample (ch, i, 0.5f * (float) std::sin (phase));
         }
-        WavAudioFormat wav;
-        std::unique_ptr<OutputStream> os (file.createOutputStream().release());
-        auto w = wav.createWriterFor (os, AudioFormatWriterOptions().withSampleRate (48000).withNumChannels (2).withBitsPerSample (24));
-        w->writeFromAudioSampleBuffer (b, 0, b.getNumSamples());
+        kf::audio::WriterOptions o;
+        o.sampleRate = 48000;
+        o.numChannels = 2;
+        o.bitsPerSample = 24;
+        auto w = kf::audio::Writer::wav (file, o);
+        CHECK (w != nullptr);
+        if (w != nullptr) w->write (b.getArrayOfReadPointers(), 2, b.getNumSamples());
     }
     PluginManager plugins;
     Engine engine { plugins };
@@ -506,9 +530,8 @@ TEST ("draw (0197, layer 2): the sample editor is Kalibre's own view: a drag cho
     c.refresh();
     c.selectClip (id);
 
-    uikf::Carried<SampleEditor> carried (c);
-    auto& editor = carried.get();
-    carried.setSize (1000, 300);
+    SampleEditor editor (c);
+    editor.setSize (1000, 300);
     editor.load();
     CHECK (editor.chosen().first < 0);
 
@@ -531,12 +554,13 @@ TEST ("draw (0197, layer 2): the sample editor is Kalibre's own view: a drag cho
         int getHeight() const { return e.getHeight(); }
         void draw (Pen& g) { e.paint (g.canvas); }
     } drawn { editor };
-    if (CardDrawing::renderer() == nullptr)
+    CHECK_EQ (testing::keptUi::offFromJuce ("draw/sample-editor-wave", software (drawn), juceDrawing (drawn)), 0);
+    if (kf::gpu::ViewDrawing::renderer() == nullptr)
     {
         std::printf ("    no graphics card to draw with here\n");
         return;
     }
-    const auto wave = cardAgainstJuce (drawn, "sample editor, its waveform");
+    const auto wave = cardAgainstSoftware (drawn, "sample editor, its waveform");
     editor.spectral = true;
     editor.load();
     kf::draw::List list;
@@ -545,7 +569,8 @@ TEST ("draw (0197, layer 2): the sample editor is Kalibre's own view: a drag cho
         drawn.draw (pen);
     }
     CHECK_EQ (count (list, kf::draw::List::Op::Picture), 1);
-    const auto spectrum = cardAgainstJuce (drawn, "sample editor, its spectrum");
+    CHECK_EQ (testing::keptUi::offFromJuce ("draw/sample-editor-spectrum", software (drawn), juceDrawing (drawn)), 0);
+    const auto spectrum = cardAgainstSoftware (drawn, "sample editor, its spectrum");
     for (auto* l : { &wave, &spectrum })
     {
         CHECK (l->pixels > 0);
@@ -555,13 +580,9 @@ TEST ("draw (0197, layer 2): the sample editor is Kalibre's own view: a drag cho
     dir.deleteRecursively();
 }
 
-TEST ("draw (0197, layer 2): a view inside another, marked heavy, is drawn on the graphics card; one not marked by JUCE, as before")
+TEST ("draw (0197, layer 2): a view inside another, marked heavy, is drawn on the graphics card in Kalibre's own window; one not marked by the software, as before")
 {
-    if (! cardDrawing() || CardDrawing::renderer() == nullptr || ! CardDrawing::renderer()->onCard())
-    {
-        std::printf ("    the card doesn't draw here (switched off, or software only)\n");
-        return;
-    }
+    if (! cardHere()) return;
     struct Square : kf::ui::View
     {
         void paint (kf::draw::Canvas& canvas) override
@@ -582,22 +603,20 @@ TEST ("draw (0197, layer 2): a view inside another, marked heavy, is drawn on th
             heavy.setBounds ({ 0, 0, 100, 100 });
             light.setBounds ({ 100, 0, 100, 100 });
         }
-    };
-    uikf::Carried<Zone> zone;
-    zone.setSize (200, 100);
-    auto* heavy = dynamic_cast<uikf::JuceView*> (uikf::componentOf (zone->heavy));
-    auto* light = dynamic_cast<uikf::JuceView*> (uikf::componentOf (zone->light));
-    CHECK (heavy != nullptr && light != nullptr);
-    if (! heavy || ! light) return;
-    heavy->drawing().from = light->drawing().from = 0;   // every frame the card's, if the view is drawn there
+    } zone;
+    kf::ui::Window w (zone);
+    w.setSize (200, 100);
+    zone.heavy.cardDrawing().from = zone.light.cardDrawing().from = 0;   // every frame the card's, if the view is drawn there
     Image shot;
-    for (int i = 0; i < 3; ++i) shot = zone.createComponentSnapshot (zone.getLocalBounds(), true, 1.0f);
-    CHECK (heavy->drawing().lastOnCard);
-    CHECK (! light->drawing().lastOnCard);
-    CHECK_EQ (shot.getPixelAt (15, 15).getARGB(), (uint32_t) 0xff3060c0);    // the card's square
-    CHECK_EQ (shot.getPixelAt (115, 15).getARGB(), (uint32_t) 0xff3060c0);   // JUCE's
+    for (int i = 0; i < 3; ++i)
+        shot = Image::drawn (200, 100, 1.0f, [&] (kf::draw::Canvas& c) { w.paint (c, { 0, 0, 200, 100 }); });
+    CHECK (zone.heavy.cardDrawing().lastOnCard);
+    CHECK (! zone.light.cardDrawing().lastOnCard);
+    CHECK_EQ (shot.pixel (15, 15), (uint32_t) 0xff3060c0);    // the card's square
+    CHECK_EQ (shot.pixel (115, 15), (uint32_t) 0xff3060c0);   // the software's
 }
 
+#if KALIBRE_TESTS_ASK_JUCE   // JUCE's paths into Kalibre's: goes with JUCE's drawing (0199 layer 7, piece 8, step e)
 TEST ("draw (0197, layer 2): a JUCE path with curves becomes Kalibre's own piece for piece: lines after a closed ring start where they start, not joined to it (the toolbox's scissors)")
 {
     // The Split tool's icon: two rings, then two lines.
@@ -622,3 +641,4 @@ TEST ("draw (0197, layer 2): a JUCE path with curves becomes Kalibre's own piece
         for (auto& pt : out.pieces[(size_t) k].points)
             CHECK (pt.x >= 3.4f + 11.0f * (float) k && pt.x <= 9.6f + 11.0f * (float) k && pt.y >= 14.4f && pt.y <= 20.6f);
 }
+#endif

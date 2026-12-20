@@ -1825,7 +1825,27 @@ switch, as the window's and the audio files' do.
      window of Kalibre's own put on no screen, the question asked over it
      and its picture drawn by the system's own canvas; nine files' uses of
      `MainComponent` moved to it. `TestWindow.cpp`, which sends JUCE's
-     clicks and keys to the window, comes next.)
+     clicks and keys to the window, comes next. Then TestOwnUi whole:
+     Kalibre's own side on kf alone, JUCE's under
+     `KALIBRE_TESTS_ASK_JUCE`, which a build can set to 0 to try a file
+     without JUCE; what a screen reader hears of a view, a line a view, and
+     the pictures, kept (`Tests/App/KeptUi.h`): a picture is off if more
+     than 1 pixel in 100 is more than 96 of 255 from JUCE's, or its ground
+     or strongest ink is more than 16 from JUCE's (edges smoothed the
+     system's own way are fine, the musician's word); `testing::TheLook`
+     Kalibre's look, and JUCE's too while it's here. Found: choosing a
+     theme no longer told each view since piece 7, fixed in
+     `MainView::tellEveryView`. Then the transform, tree, tools,
+     modulators, clipboard, fonts and Battle Pass tests. Then TestOwnDraw,
+     which found the graphics card drawing the heavy views only in JUCE's
+     carrier: Kalibre's own window had drawn them in software since piece
+     7 (Builds 905 to 909). The card's drawing is now the window's,
+     `kf::gpu::ViewDrawing` (`Source/Framework/GpuView.*`, from a core test
+     that failed first), the words in its pictures the system's own;
+     TestOwnDraw holds the card to Kalibre's software drawing, and that to
+     JUCE's pictures kept, 3 in 1,000 pixels allowed far from them for
+     views that big (the piano roll with its notes hollow is 9.8 in
+     1,000).)
   d. **The hosting tests' JUCE side** (`JucePlayed.h`, `OwnProcessor.h`,
      `MadeDevice.h`, the ARA host model, the JUCE-made ARA test plug-in):
      recorded as in b.

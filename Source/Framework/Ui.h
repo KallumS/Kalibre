@@ -30,6 +30,8 @@
 #include <memory>
 #include <vector>
 
+namespace kf::gpu { class ViewDrawing; }
+
 namespace kf::ui
 {
 // The modifier keys and mouse buttons down, as JUCE's ModifierKeys' flags (so
@@ -424,6 +426,9 @@ public:
     // card when that's quicker than by the processor (0196). What carries it decides.
     void setDrawnOnCard (bool on) { card = on; }
     bool isDrawnOnCard() const { return card; }
+    // Its drawing on the card, kept by the window that draws it: under its children,
+    // and over them (paintOver). Made when first asked (0199 layer 7, piece 8).
+    gpu::ViewDrawing& cardDrawing (bool over = false);
 
     // The pointer over it (JUCE's names).
     void setMouseCursor (const Cursor&);
@@ -514,6 +519,7 @@ private:
     draw::Rect box;
     draw::Transform turned;
     bool visible = true, opaque = false, wantsKeys = false, mouseSelf = true, mouseChildren = true, card = false, onTop = false;
+    std::shared_ptr<gpu::ViewDrawing> onCard[2];   // cardDrawing's, under and over
     bool reordering = false;   // brought to the front: taken out and put back, not told
     friend class Window;
 public:
