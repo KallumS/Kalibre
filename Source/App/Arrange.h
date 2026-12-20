@@ -25,7 +25,7 @@
 #include "Messages.h"
 #include "OwnedArray.h"
 #include "Maths.h"
-#include "DrawJuce.h"
+#include "Pen.h"
 #include "Controller.h"
 #include "Harmony.h"
 #include "Theme.h"

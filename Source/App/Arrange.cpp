@@ -83,11 +83,11 @@ void TrackHeader::update (const Track& t)
                      how == ArmFor::Both ? std::optional<theme::Colour> (theme::armMidi) : std::nullopt);
     arm.setButtonText (t.armed && how == ArmFor::MidiInput ? "In" : "R");
     const kf::String ways = "Click: audio (red). Right-click: MIDI, as the instrument plays it (blue). Shift-click: both. Shift-right-click: MIDI as it comes in.";
-    arm.setTip (! t.armed ? "Arm for recording. " + toJuce (ways)
-                : how == ArmFor::Audio ? "Armed for audio: records the sound coming in. Click again to disarm. " + toJuce (ways)
-                : how == ArmFor::Midi ? "Armed for MIDI: records what the instrument is played, arpeggiators and MIDI effects included. Right-click again to disarm. " + toJuce (ways)
-                : how == ArmFor::Both ? "Armed for audio and MIDI: the sound coming in, and what the instrument is played. Shift-click again to disarm. " + toJuce (ways)
-                                      : "Armed for MIDI input: records the notes as they come in, before any plug-in. Shift-right-click again to disarm. " + toJuce (ways));
+    arm.setTip (! t.armed ? "Arm for recording. " + ways
+                : how == ArmFor::Audio ? "Armed for audio: records the sound coming in. Click again to disarm. " + ways
+                : how == ArmFor::Midi ? "Armed for MIDI: records what the instrument is played, arpeggiators and MIDI effects included. Right-click again to disarm. " + ways
+                : how == ArmFor::Both ? "Armed for audio and MIDI: the sound coming in, and what the instrument is played. Shift-click again to disarm. " + ways
+                                      : "Armed for MIDI input: records the notes as they come in, before any plug-in. Shift-right-click again to disarm. " + ways);
     arm.repaint();
     arm.setVisible (t.records());   // a Clip Launcher or FX track records nothing (0152, 0172)
     version.setVisible (t.holdsClips());
@@ -1332,7 +1332,7 @@ void Arrange::draw (Pen& g)
                 g.setColour (theme::ground);
                 g.fillRoundedRectangle (tag, 3.0f);
                 g.setColour (theme::text);
-                g.drawText (toJuce (label), tag.toNearestInt(), kf::draw::centred, false);
+                g.drawText (label, tag.toNearestInt(), kf::draw::centred, false);
             }
         // The take being recorded, growing to the playhead in the arm's colour (the UAT).
         if (t->armed && t->holdsClips())
@@ -2512,7 +2512,7 @@ void Arrange::laneMenu (const Row& row, kf::draw::IntPoint at)
         {
             chooser.open ({ kf::ui::FilePanel::Kind::open, "Import, Split at Transients", own (kf::File::getSpecialLocation (kf::File::userMusicDirectory)), "*.wav;*.aif;*.aiff;*.flac;*.mp3;*.ogg;*.m4a;*.caf" }, [this, id, tick] (const kf::ui::FilePanel::Chosen& fc)
             {
-                const auto f = toJuce (fc.getResult());
+                const auto f = fc.getResult();
                 if (f.existsAsFile())   // how sensitive, with how many clips it makes (0130)
                     askTransients (c, "Import, Split at Transients", { { 0, f } }, [this, f, id, tick] (double s) { c.importSplit (f, id, tick, s); });
             });

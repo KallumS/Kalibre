@@ -21,7 +21,7 @@
 #pragma once
 
 #include "Maths.h"
-#include "DrawJuce.h"
+#include "Pen.h"
 #include "CcLanes.h"
 #include "Controller.h"
 #include "NoteOptions.h"

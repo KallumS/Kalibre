@@ -113,6 +113,13 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
   each device's controls started from their defaults, as the MIDI
   Production Center picks a number by chance when made), a device's
   window and the size limits and resize corner, their JUCE logs kept.
+- The arrangement, the piano roll and the meters no longer include JUCE's
+  drawing half (`DrawJuce.h`): with the card's drawing Kalibre's own window's
+  they need only `Pen.h`. That showed the app still turning a few words and
+  files into JUCE's types and straight back (the arm button's tips, the
+  "Doubles it" tag, Import Audio Here, the missing files' folder, Kontakt's
+  .nki, the export queue's folder name), which JUCE's header had let build:
+  gone.
 - VoiceOver (and Windows' Narrator) no longer hears an empty list item for
   each of a list's spare rows past its end, as it didn't with JUCE: an empty
   Plug-ins list had read out 25 (0199 layer 7, piece 8, step c).

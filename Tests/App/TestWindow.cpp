@@ -1,6 +1,7 @@
 #include "Check.h"
 #include "Messages.h"
 #include "JuceForTests.h"   // JUCE's text, files and JSON, until the tests' last mechanical pass
+#include "OwnTypesJuce.h"   // toJuce, which the app's headers no longer bring (an API move)
 #include "BuiltFor.h"   // KF_MAC, KF_WINDOWS, KF_LINUX (0199 layer 7)
 #include "Image.h"
 #include "Uikf.h"

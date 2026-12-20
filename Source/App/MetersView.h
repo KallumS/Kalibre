@@ -13,7 +13,7 @@
 
 #pragma once
 
-#include "DrawJuce.h"
+#include "Pen.h"
 #include "Controller.h"
 #include "Messages.h"
 #include "Theme.h"

@@ -188,7 +188,7 @@ kf::ui::Menu MainView::menuFor (int index)
             m.addItem (item ("Collect All Files and Save", [this] { if (! c.file.existsAsFile()) saveFile ([this] { c.collectAndSave(); }); else c.collectAndSave(); }));
             m.addItem (item (ui::u8 ("Relink Missing Files\xe2\x80\xa6"), [this]
             {
-                chooser.open ({ kf::ui::FilePanel::Kind::folder, "Choose the folder the missing files are in (folders inside it are searched too)", own (toJuce (kf::File::getSpecialLocation (kf::File::userHomeDirectory))) }, [this] (const kf::ui::FilePanel::Chosen& fc)
+                chooser.open ({ kf::ui::FilePanel::Kind::folder, "Choose the folder the missing files are in (folders inside it are searched too)", own (kf::File::getSpecialLocation (kf::File::userHomeDirectory)) }, [this] (const kf::ui::FilePanel::Chosen& fc)
                 {
                     if (fc.getResult().isDirectory()) c.relinkFrom (fc.getResult());
                 });
@@ -368,7 +368,7 @@ kf::ui::Menu MainView::menuFor (int index)
                         const auto track = c.focusTrack;
                         auto start = kf::File ("/Volumes/Music");
                         if (! start.isDirectory()) start = kf::File::getSpecialLocation (kf::File::userDocumentsDirectory);
-                        chooser.open ({ kf::ui::FilePanel::Kind::open, "Choose an .nki to load into Kontakt", own (toJuce (start)), "*.nki;*.nksn" }, [this, track, way] (const kf::ui::FilePanel::Chosen& fc)
+                        chooser.open ({ kf::ui::FilePanel::Kind::open, "Choose an .nki to load into Kontakt", own (start), "*.nki;*.nksn" }, [this, track, way] (const kf::ui::FilePanel::Chosen& fc)
                         {
                             if (fc.getResult().existsAsFile()) kontakt::load (c, track, fc.getResult(), way);
                         });
