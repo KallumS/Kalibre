@@ -1,4 +1,6 @@
 // JUCE's hosting's plug-in given to Kalibre's ARA: JuceAra.h says what it's for.
+#include "References.h"   // KALIBRE_TESTS_ASK_JUCE: built only while JUCE is here
+#if KALIBRE_TESTS_ASK_JUCE
 #include "JuceAra.h"
 #include "BuiltFor.h"   // KF_MAC, KF_WINDOWS, KF_LINUX
 
@@ -98,3 +100,5 @@ std::unique_ptr<AraSession> startJuceAra (juce::AudioPluginInstance&, const std:
 } // namespace kal::testing
 
 #endif
+
+#endif // KALIBRE_TESTS_ASK_JUCE

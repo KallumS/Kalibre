@@ -1,3 +1,7 @@
+// Built only while JUCE is here (KALIBRE_TESTS_ASK_JUCE): the original it holds is JUCE's.
+#include "References.h"
+#if KALIBRE_TESTS_ASK_JUCE
+
 #include "HostedProcessor.h"
 
 namespace kal
@@ -140,3 +144,5 @@ void HostedProcessor::processBlock (AudioBuffer<float>& audio, MidiBuffer& midi)
 AudioProcessorEditor* HostedProcessor::createEditor() { return new HostedEditor (*this); }
 
 } // namespace kal
+
+#endif

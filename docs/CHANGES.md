@@ -29,6 +29,10 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
   words, layout and four pictures of its window) are kept for each system
   in `Tests/App/References/ivi/`, and Kalibre's copy is checked against
   them. Nothing changes in Kalibre itself.
+- The last of the "JUCE gone" tests no longer need JUCE (0199 layer 7,
+  piece 8, step d): plug-in descriptions, lists and scans, the sound
+  player and a named font keep JUCE's answers for each system. Nothing
+  changes in Kalibre itself.
 - The plug-in hosting tests (VST3, Audio Units, CLAP, LV2, LADSPA, ARA,
   plug-ins apart, the family's devices) no longer need JUCE (0199 layer 7,
   piece 8, step d): what JUCE's hosting played, said and drew is kept, its

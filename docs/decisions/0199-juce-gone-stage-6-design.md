@@ -1875,7 +1875,13 @@ switch, as the window's and the audio files' do.
      it; on the Mac every run also kept to the last bit, a file per kind
      of build, since an optimised build rounds a sine's last bit its own
      way; the window's four pictures kept as PNGs). The other tests of
-     step d use Answers.h too. JUCE's hostings' sound is
+     step d use Answers.h too. TestJuceGone: JUCE's answers kept
+     (`References/juce-gone/`) for the plug-in descriptions, lists, scans
+     and the player; what this computer has installed asked of JUCE only
+     while it's here; a named font's word held to where JUCE's ink lay
+     (Kalibre's drawn by the system's own drawing now, its edges smoothed
+     their own way); the tests of JUCE's own bridge, and the helpers
+     `HostedProcessor.cpp` and `JuceAra.cpp`, built only while JUCE is. JUCE's hostings' sound is
      kept as a fingerprint of its samples, a file per system
      (`Tests/App/KeptSound.h`; `References/hosting/`, `lv2/`, `ara/`,
      `family/`), with their MIDI out, latency, descriptions, states and
