@@ -3840,6 +3840,7 @@ TEST ("draw (0197, layer 6): the system's own drawing draws Kalibre's controls, 
 #endif
 
 #include "Heard.h"
+#if KALIBRE_TESTS_ASK_JUCE
 #include <juce_gui_basics/native/accessibility/juce_AccessibilityTextHelpers.h>
 
 namespace
@@ -3860,52 +3861,68 @@ struct WordsForJuce : juce::AccessibilityTextInterface
     int getOffsetAtPoint (juce::Point<int>) const override { return 0; }
 };
 } // namespace
+#endif
 
 TEST ("ui (0197, layer 6): a screen reader moves through a text box's words as JUCE's did: by letter, word, line and the whole, from every place, each way")
 {
-    using ATH = juce::AccessibilityTextHelpers;
     namespace h = kf::ui::heard;
-    int compared = 0, apart = 0;
+    // A line for each place in each words: where each way of moving lands (by letter, word,
+    // line and the whole; forwards or back; this boundary or not; spaces after a word or not).
+    std::vector<std::string> juceLines, ownLines;
+    int number = 0;
     for (const char* words : { "", "Cello", "  two  words ", "a\nb\n\nlast line", "x y\tz\n", "\n\nstart", "\xc3\xa9t\xc3\xa9 \xc3\xbc\nzwei drei" })
     {
+        const auto own = h::charactersOf (kf::String (words));
+        const int length = (int) own.size();
+       #if KALIBRE_TESTS_ASK_JUCE
+        using ATH = juce::AccessibilityTextHelpers;
         WordsForJuce j;
         j.t = juce::String::fromUTF8 (words);
-        const auto own = h::charactersOf (kf::String (words));
-        CHECK_EQ ((int) own.size(), j.t.length());
-        for (int p = -1; p <= j.t.length() + 1; ++p)
+        CHECK_EQ (length, j.t.length());
+       #endif
+        for (int p = -1; p <= length + 1; ++p)
+        {
+            const auto head = "words " + std::to_string (number) + " from " + std::to_string (p) + ":";
+            std::string jl = head, ol = head;
             for (int b = 0; b < 4; ++b)
                 for (int forwards = 0; forwards < 2; ++forwards)
                     for (int include = 0; include < 2; ++include)
                         for (int spaces = 0; spaces < 2; ++spaces)
                         {
-                            const int juceAt = ATH::findTextBoundary (j, p, (ATH::BoundaryType) b,
-                                                                      forwards ? ATH::Direction::forwards : ATH::Direction::backwards,
-                                                                      include ? ATH::IncludeThisBoundary::yes : ATH::IncludeThisBoundary::no,
-                                                                      spaces ? ATH::IncludeWhitespaceAfterWords::yes : ATH::IncludeWhitespaceAfterWords::no);
-                            const int ownAt = h::textBoundary (own, p, (h::Boundary) b, forwards, include, spaces);
-                            ++compared;
-                            if (juceAt != ownAt)
-                            {
-                                if (++apart <= 10) std::printf ("    \"%s\" from %d, boundary %d, %s%s%s: JUCE %d, Kalibre %d\n", words, p, b, forwards ? "forwards" : "back",
-                                                                include ? ", this one" : "", spaces ? ", spaces after" : "", juceAt, ownAt);
-                            }
+                           #if KALIBRE_TESTS_ASK_JUCE
+                            jl += " " + std::to_string (ATH::findTextBoundary (j, p, (ATH::BoundaryType) b,
+                                                                               forwards ? ATH::Direction::forwards : ATH::Direction::backwards,
+                                                                               include ? ATH::IncludeThisBoundary::yes : ATH::IncludeThisBoundary::no,
+                                                                               spaces ? ATH::IncludeWhitespaceAfterWords::yes : ATH::IncludeWhitespaceAfterWords::no));
+                           #endif
+                            ol += " " + std::to_string (h::textBoundary (own, p, (h::Boundary) b, forwards, include, spaces));
                         }
+           #if KALIBRE_TESTS_ASK_JUCE
+            juceLines.push_back (jl);
+           #endif
+            ownLines.push_back (ol);
+        }
+        ++number;
     }
-    std::printf ("    %d places compared, %d apart\n", compared, apart);
-    CHECK_EQ (apart, 0);
+    std::printf ("    %d places, %d ways each\n", (int) ownLines.size(), 32);
+    CHECK_EQ (testing::keptUi::linesApart ("ui/text-boundaries", ownLines, juceLines), 0);
 }
 
 #include "ArticulationManagerView.h"
 #include "PluginManagerView.h"
 #include "SettingsWindows.h"
+#if KALIBRE_TESTS_ASK_JUCE
 #include "JuceWindows.h"
+#endif
 #include <cstdlib>
 
+#if KALIBRE_TESTS_ASK_JUCE
 namespace
 {
 // JUCE's DocumentWindow, as KALIBRE_JUCE_WINDOWS=on gave until 0199's layer 7 (Tests/App/JuceWindows.h).
 void juceWindowsOn (bool on) { testing::JuceWindows::set (on); }
 } // namespace
+#endif
 
 TEST ("ui (0197, layer 7): the settings windows are Kalibre's own: each drawn as in JUCE's window to the pixel, its title, closed with Command-W or Esc")
 {
@@ -3913,14 +3930,16 @@ TEST ("ui (0197, layer 7): the settings windows are Kalibre's own: each drawn as
     Engine engine (plugins);
     Controller c (engine);
     c.project = Project();
+   #if KALIBRE_TESTS_ASK_JUCE
     theme::JuceLook look;
     LookAndFeel::setDefaultLookAndFeel (&look);
+   #endif
     Keys keys;
     keys.add ("play", "Play or Stop", kf::ui::Key (kf::ui::Key::space), [] {});
     keys.add ("undo", "Undo", kf::ui::Key ('z', kf::ui::Modifiers::command), [] {});
 
     using Make = std::function<std::unique_ptr<SettingsWindow>()>;
-    const std::vector<std::pair<String, Make>> windows {
+    const std::vector<std::pair<std::string, Make>> windows {
         { "Studio", [&] { return std::make_unique<StudioWindow> (c); } },
         { "Keys", [&] { return std::make_unique<KeysWindow> (keys); } },
         { "Plug-in Manager", [&] { return std::make_unique<PluginManagerWindow> (c); } },
@@ -3929,88 +3948,43 @@ TEST ("ui (0197, layer 7): the settings windows are Kalibre's own: each drawn as
     auto picture = [] (SettingsWindow& w)
     {
         // Just past the pointer, so it isn't resting over a box (shaded as hovered), as it
-        // was by chance on CI's Windows (both windows draw that alike).
-        const auto at = juce::Desktop::getMousePosition() + juce::Point<int> (40, 40);
-        w.setTopLeftPosition ({ at.x, at.y });
+        // was by chance on CI's Windows.
+        const auto at = kf::ui::pointerNow();
+        w.setTopLeftPosition ({ (int) at.x + 40, (int) at.y + 40 });
         w.setVisible (true);
         kf::messages::runDispatchLoopUntil (50);
-        // Kalibre's window drawn by JUCE's canvas, to hold it to JUCE's window to the pixel;
-        // its own snapshot (the system's canvas, as on screen) is held to this below.
-        if (w.ownWindow() == nullptr) return juceImageOf (w.snapshot (1.0f));
-        Image image (Image::ARGB, w.content().getWidth(), w.content().getHeight(), true);
-        Graphics g (image);
-        JuceCanvas canvas (g);
-        w.paintTo (canvas);
-        return image;
+        return w.snapshot (1.0f);
     };
+    std::vector<std::string> juceSizes, ownSizes;
+    int off = 0;
     for (auto& [title, make] : windows)
     {
-        std::printf ("    %s\n", title.toRawUTF8());
-        juceWindowsOn (false);
+        std::printf ("    %s\n", title.c_str());
         auto own = make();
-        CHECK_EQ (own->getName(), title);
+        CHECK_EQ (own->getName(), kf::String (title));
        #if KF_MAC || KF_WINDOWS || KF_HAS_OWN_WINDOW_LINUX
         CHECK (own->ownWindow() != nullptr);
        #endif
-        juceWindowsOn (true);
-        auto theirs = make();
-        juceWindowsOn (false);
-        CHECK (theirs->ownWindow() == nullptr);   // JUCE's
-        CHECK_EQ (own->getWidth(), theirs->getWidth());
-        CHECK_EQ (own->getHeight(), theirs->getHeight());
-
-        // The same picture: no pixel more than 8 of 255 apart, as the other drawing
-        // tests measure. The letters' smoothing may differ by a shade or two (on
-        // Linux, up to 7 on CI's first run there): the musician's rule, 13 December,
-        // and their OK to measure it so, 14 December.
-        const auto a = picture (*own), b = picture (*theirs);
-        CHECK_EQ (a.getWidth(), b.getWidth());
-        CHECK_EQ (a.getHeight(), b.getHeight());
-        int apart = 0, shade = 0;
-        for (int y = 0; y < jmin (a.getHeight(), b.getHeight()); ++y)
-            for (int x = 0; x < jmin (a.getWidth(), b.getWidth()); ++x)
-            {
-                const auto p = a.getPixelAt (x, y), q = b.getPixelAt (x, y);
-                if (p == q) continue;
-                const int d = jmax (std::abs ((int) p.getRed() - (int) q.getRed()), std::abs ((int) p.getGreen() - (int) q.getGreen()),
-                                    std::abs ((int) p.getBlue() - (int) q.getBlue()), std::abs ((int) p.getAlpha() - (int) q.getAlpha()));
-                if (d > 8) ++apart; else ++shade;
-            }
-        std::printf ("      %d x %d, %d pixels apart (more than 8 of 255), %d a shade apart\n", a.getWidth(), a.getHeight(), apart, shade);
-        // Apart: both kept, to see (KALIBRE_OWN_PICTURES, kept by CI).
-        if (apart > 0)
-            if (const auto folder = SystemStats::getEnvironmentVariable ("KALIBRE_OWN_PICTURES", {}); folder.isNotEmpty())
-                for (auto& [which, image] : { std::pair<String, Image> { "own", a }, { "juce", b } })
-                {
-                    const auto file = File (folder).getChildFile ("settings-" + title.removeCharacters (" -") + "-" + which + ".png");
-                    file.deleteFile();
-                    FileOutputStream out (file);
-                    PNGImageFormat().writeImageToStream (image, out);
-                }
-        CHECK_EQ (apart, 0);
-        theirs->setVisible (false);
-
-        // Its own snapshot, drawn by the system's canvas as the window on screen is (0199 layer
-        // 7, piece 6, step 8): the same picture as JUCE's canvas drew of it but for the
-        // letters' edges, which Core Text, DirectWrite and Pango smooth their own ways (the
-        // musician's rule: the look needn't match JUCE's there). Studio's, on the Mac: 2.6%.
+        ownSizes.push_back (title + ": " + std::to_string (own->getWidth()) + " x " + std::to_string (own->getHeight()));
+        // JUCE's DocumentWindow round the same content (Tests/App/JuceWindows.h), while JUCE is here.
+        kf::draw::Image juces;
+       #if KALIBRE_TESTS_ASK_JUCE
         {
-            const auto mine = own->snapshot (1.0f);
-            CHECK_EQ (mine.getWidth(), a.getWidth());
-            CHECK_EQ (mine.getHeight(), a.getHeight());
-            int letters = 0;
-            for (int y = 0; y < jmin (mine.getHeight(), a.getHeight()); ++y)
-                for (int x = 0; x < jmin (mine.getWidth(), a.getWidth()); ++x)
-                {
-                    const auto p = juce::Colour (mine.pixel (x, y)), q = a.getPixelAt (x, y);
-                    const int d = jmax (std::abs ((int) p.getRed() - (int) q.getRed()), std::abs ((int) p.getGreen() - (int) q.getGreen()),
-                                        std::abs ((int) p.getBlue() - (int) q.getBlue()), std::abs ((int) p.getAlpha() - (int) q.getAlpha()));
-                    letters += d > 8 ? 1 : 0;
-                }
-            const double share = 100.0 * letters / jmax (1, mine.getWidth() * mine.getHeight());
-            std::printf ("      its own snapshot: %.1f%% of pixels more than 8 of 255 from JUCE's canvas's (the letters' edges)\n", share);
-            CHECK (share < 5.0);
+            testing::JuceWindows::set (true);
+            auto theirs = make();
+            testing::JuceWindows::set (false);
+            CHECK (theirs->ownWindow() == nullptr);   // JUCE's
+            juceSizes.push_back (title + ": " + std::to_string (theirs->getWidth()) + " x " + std::to_string (theirs->getHeight()));
+            juces = picture (*theirs);
+            theirs->setVisible (false);
         }
+       #endif
+        // Its own picture, drawn by the system's canvas as the window on screen is: as JUCE's
+        // window drew it but for the letters' edges, which Core Text, DirectWrite and Pango
+        // smooth their own ways (the musician's rule: the look needn't match JUCE's there).
+        std::string file = title;
+        file.erase (std::remove_if (file.begin(), file.end(), [] (char ch) { return ch == ' ' || ch == '-'; }), file.end());
+        off += testing::keptUi::offFromJuce (kf::String ("ui/settings-" + file), picture (*own), juces);
 
         // Command-W closes it, and Esc, as JUCE's did.
         if (auto* w = own->ownWindow())
@@ -4029,11 +4003,15 @@ TEST ("ui (0197, layer 7): the settings windows are Kalibre's own: each drawn as
         }
         // Placed where it's asked, its content that size.
         own->centreWithSize (500, 400);
-        CHECK_EQ (own->getScreenBounds().getWidth(), 500);
-        CHECK_EQ (own->getScreenBounds().getHeight(), 400);
+        CHECK_EQ (own->getScreenBounds().w, 500);
+        CHECK_EQ (own->getScreenBounds().h, 400);
         own->setVisible (false);
     }
+   #if KALIBRE_TESTS_ASK_JUCE
     LookAndFeel::setDefaultLookAndFeel (nullptr);
+   #endif
+    CHECK_EQ (testing::keptUi::linesApart ("ui/settings-windows", ownSizes, juceSizes), 0);
+    CHECK_EQ (off, 0);
 }
 
 TEST ("ui (0197, layer 2): what's dragged in JUCE's window, and files from the system, reach a view of Kalibre's own carried there, where they're let go")

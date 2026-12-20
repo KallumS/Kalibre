@@ -82,7 +82,9 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
   JUCE's window), what they're told kept per system. Then the question
   windows: asked in Kalibre's own main window, laid out, keyed and drawn as
   JUCE's AlertWindow, its answers kept; and the system drawing test, JUCE's
-  picture kept, each control's own part held to it as well.
+  picture kept, each control's own part held to it as well; the screen
+  reader's ways through a text box's words, and the settings windows (their
+  sizes and pictures beside JUCE's DocumentWindow), kept.
 - VoiceOver (and Windows' Narrator) no longer hears an empty list item for
   each of a list's spare rows past its end, as it didn't with JUCE: an empty
   Plug-ins list had read out 25 (0199 layer 7, piece 8, step c).
