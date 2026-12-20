@@ -3178,17 +3178,25 @@ TEST ("ui (0197, layer 5): Kalibre's own text box is typed into, keyed, clicked,
 
 namespace
 {
-// A view that writes down the mouse it's told, the same in either carrier.
+// The mouse a view is told, written down: what, which, where; for presses the clicks
+// counted, whether it moved, and where it went down (whole pixels, JUCE's roundToInt).
+std::string mouseWords (const char* what, const std::string& name, float x, float y, bool clicks, int n, bool moved, float dx, float dy)
+{
+    auto whole = [] (float v) { return std::to_string ((int) std::lrint (v)); };
+    std::string s = std::string (what) + " " + name + " " + whole (x) + "," + whole (y);
+    if (clicks) s += " x" + std::to_string (n) + (moved ? " moved" : "") + " from " + whole (dx) + "," + whole (dy);
+    return s;
+}
+
+// A view of Kalibre's own that writes down the mouse it's told.
 struct MouseTold : kf::ui::View
 {
-    MouseTold (std::string n, StringArray& l) : name (std::move (n)), log (l) {}
+    MouseTold (std::string n, std::vector<std::string>& l) : name (std::move (n)), log (l) {}
     std::string name;
-    StringArray& log;
+    std::vector<std::string>& log;
     void say (const char* what, const kf::ui::Mouse& m, bool clicks = false)
     {
-        String s = String (what) + " " + String (name) + " " + String (roundToInt (m.position.x)) + "," + String (roundToInt (m.position.y));
-        if (clicks) s << " x" << m.clicks << (m.movedSinceDown ? " moved" : "") << " from " << roundToInt (m.downPosition.x) << "," << roundToInt (m.downPosition.y);
-        log.add (s);
+        log.push_back (mouseWords (what, name, m.position.x, m.position.y, clicks, m.clicks, m.movedSinceDown, m.downPosition.x, m.downPosition.y));
     }
     void mouseEnter (const kf::ui::Mouse& m) override { say ("enter", m); }
     void mouseExit (const kf::ui::Mouse& m) override { say ("exit", m); }
@@ -3198,6 +3206,28 @@ struct MouseTold : kf::ui::View
     void mouseUp (const kf::ui::Mouse& m) override { say ("up", m, true); }
     void mouseDoubleClick (const kf::ui::Mouse& m) override { say ("double", m, true); }
     void mouseWheel (const kf::ui::Mouse& m, const kf::ui::Wheel&) override { say ("wheel", m); passWheelOn(); }
+};
+
+#if KALIBRE_TESTS_ASK_JUCE
+// JUCE's own component writing down the same: JUCE's answers, with no Kalibre between.
+struct JuceMouseTold : Component
+{
+    JuceMouseTold (std::string n, std::vector<std::string>& l) : name (std::move (n)), log (l) {}
+    std::string name;
+    std::vector<std::string>& log;
+    void say (const char* what, const MouseEvent& e, bool clicks = false)
+    {
+        log.push_back (mouseWords (what, name, e.position.x, e.position.y, clicks, e.getNumberOfClicks(), e.mouseWasDraggedSinceMouseDown(),
+                                   e.mouseDownPosition.x, e.mouseDownPosition.y));
+    }
+    void mouseEnter (const MouseEvent& e) override { say ("enter", e); }
+    void mouseExit (const MouseEvent& e) override { say ("exit", e); }
+    void mouseMove (const MouseEvent& e) override { say ("move", e); }
+    void mouseDown (const MouseEvent& e) override { say ("down", e, true); }
+    void mouseDrag (const MouseEvent& e) override { say ("drag", e, true); }
+    void mouseUp (const MouseEvent& e) override { say ("up", e, true); }
+    void mouseDoubleClick (const MouseEvent& e) override { say ("double", e, true); }
+    void mouseWheelMove (const MouseEvent& e, const MouseWheelDetails& w) override { say ("wheel", e); Component::mouseWheelMove (e, w); }
 };
 
 // A stand-in for the system's window under JUCE's carrier: JUCE's own mouse
@@ -3242,51 +3272,67 @@ struct StandInWindow : Component
     ComponentPeer* createNewPeer (const DesktopWindowOptions&) override { return new StandInPeer (*this); }
 };
 
-// The same views twice: one tree carried by JUCE (a window on the desktop, off
-// the screen, told of the mouse through its peer, as the system tells it), one
-// by a kf::ui::Window.
-struct TreeOf
+#endif
+
+// The same views: Kalibre's own, or JUCE's own components while JUCE is here.
+template <typename Told> struct TreeOf
 {
-    StringArray log;
-    MouseTold root { "root", log }, a { "a", log }, a1 { "a1", log }, b { "b", log }, p { "p", log }, p1 { "p1", log };
+    std::vector<std::string> log;
+    Told root { "root", log }, a { "a", log }, a1 { "a1", log }, b { "b", log }, p { "p", log }, p1 { "p1", log };
     TreeOf()
     {
-        root.add (a);
-        a.add (a1);
-        root.add (b);
-        root.add (p);
-        p.add (p1);
-        root.setBounds ({ 0, 0, 400, 300 });
-        a.setBounds ({ 10, 10, 100, 50 });
-        a1.setBounds ({ 5, 5, 20, 20 });
-        b.setBounds ({ 50, 30, 100, 50 });
-        p.setBounds ({ 200, 100, 80, 80 });
-        p1.setBounds ({ 10, 10, 20, 20 });
+        add (root, a);
+        add (a, a1);
+        add (root, b);
+        add (root, p);
+        add (p, p1);
+        place (root, 0, 0, 400, 300);
+        place (a, 10, 10, 100, 50);
+        place (a1, 5, 5, 20, 20);
+        place (b, 50, 30, 100, 50);
+        place (p, 200, 100, 80, 80);
+        place (p1, 10, 10, 20, 20);
         p.setInterceptsMouseClicks (false, true);
+    }
+    static void add (Told& to, Told& v)
+    {
+        if constexpr (std::is_base_of_v<kf::ui::View, Told>) to.add (v);
+       #if KALIBRE_TESTS_ASK_JUCE
+        else to.addAndMakeVisible (v);
+       #endif
+    }
+    static void place (Told& v, int x, int y, int w, int h)
+    {
+        if constexpr (std::is_base_of_v<kf::ui::View, Told>) v.setBounds (kf::draw::Rect { (float) x, (float) y, (float) w, (float) h });
+       #if KALIBRE_TESTS_ASK_JUCE
+        else v.setBounds (x, y, w, h);
+       #endif
     }
 };
 } // namespace
 
 TEST ("ui (0197, layer 6): a window of Kalibre's own sends the mouse where JUCE's sends it, event for event: enter, exit, moves, presses kept, drags, clicks counted, let through, the wheel passed on")
 {
-    TreeOf juceTree, ownTree;
-    StandInWindow window;
-    window.setBounds (0, 0, 400, 300);
-    uikf::JuceView carrier (juceTree.root);
-    window.addAndMakeVisible (carrier);
-    carrier.setBounds (0, 0, 400, 300);
-    window.addToDesktop (0);
-    window.setVisible (true);
+    TreeOf<MouseTold> ownTree;
     kf::ui::Window own (ownTree.root);
     own.setSize (400, 300);
+    std::vector<std::string> juceLog;
+   #if KALIBRE_TESTS_ASK_JUCE
+    TreeOf<JuceMouseTold> juceTree;
+    StandInWindow window;
+    window.setBounds (0, 0, 400, 300);
+    window.addAndMakeVisible (juceTree.root);
+    window.addToDesktop (0);
+    window.setVisible (true);
     auto* peer = window.getPeer();
     CHECK (peer != nullptr);
     if (peer == nullptr) return;
-
     const ModifierKeys none, left (ModifierKeys::leftButtonModifier);
-    const int64 t0 = 3000000000;
+   #endif
+
+    const int64_t t0 = 3000000000;
     enum Step { move, press, drag, letGo, wheel };
-    const std::vector<std::tuple<Step, Point<float>, int>> steps {
+    const std::vector<std::tuple<Step, kf::draw::Point, int>> steps {
         { move, { 20, 20 }, 0 }, { move, { 22, 21 }, 10 }, { move, { 70, 40 }, 20 },      // into a1, then b in front of a
         { press, { 70, 40 }, 100 }, { drag, { 72, 41 }, 120 }, { drag, { 5, 5 }, 140 }, { letGo, { 5, 5 }, 160 },
         { move, { 70, 40 }, 300 }, { press, { 70, 40 }, 1000 }, { letGo, { 70, 40 }, 1050 },   // a double-click
@@ -3297,65 +3343,69 @@ TEST ("ui (0197, layer 6): a window of Kalibre's own sends the mouse where JUCE'
         { wheel, { 20, 20 }, 5000 },
         { press, { 215, 115 }, 6000 }, { drag, { 230, 140 }, 6050 }, { drag, { 20, 20 }, 6100 }, { letGo, { 20, 20 }, 6150 },
     };
-    for (auto& [step, at, ms] : steps)
+    for (auto& [step, p, ms] : steps)
     {
         const auto t = t0 + ms;
         const double s = (double) t / 1000.0;
-        const kf::draw::Point p { at.x, at.y };
+       #if KALIBRE_TESTS_ASK_JUCE
+        const Point<float> at (p.x, p.y);
         switch (step)
         {
-            case move: peer->handleMouseEvent (MouseInputSource::InputSourceType::mouse, at, none, 0, 0, t); own.mouseMove (p, {}, s); break;
-            case press: peer->handleMouseEvent (MouseInputSource::InputSourceType::mouse, at, left, 0, 0, t); own.mouseDown (p, kf::ui::Modifiers (kf::ui::Modifiers::leftButton), s); break;
-            case drag: peer->handleMouseEvent (MouseInputSource::InputSourceType::mouse, at, left, 0, 0, t); own.mouseDrag (p, kf::ui::Modifiers (kf::ui::Modifiers::leftButton), s); break;
-            case letGo: peer->handleMouseEvent (MouseInputSource::InputSourceType::mouse, at, none, 0, 0, t); own.mouseUp (p, {}, s); break;
+            case move: case letGo: peer->handleMouseEvent (MouseInputSource::InputSourceType::mouse, at, none, 0, 0, t); break;
+            case press: case drag: peer->handleMouseEvent (MouseInputSource::InputSourceType::mouse, at, left, 0, 0, t); break;
             case wheel:
             {
                 MouseWheelDetails w;
                 w.deltaX = 0; w.deltaY = 0.5f; w.isReversed = false; w.isSmooth = false; w.isInertial = false;
                 peer->handleMouseWheel (MouseInputSource::InputSourceType::mouse, at, t, w);
-                own.wheel (p, kf::ui::Wheel { 0, 0.5f }, {}, s);
                 break;
             }
         }
+       #endif
+        switch (step)
+        {
+            case move: own.mouseMove (p, {}, s); break;
+            case press: own.mouseDown (p, kf::ui::Modifiers (kf::ui::Modifiers::leftButton), s); break;
+            case drag: own.mouseDrag (p, kf::ui::Modifiers (kf::ui::Modifiers::leftButton), s); break;
+            case letGo: own.mouseUp (p, {}, s); break;
+            case wheel: own.wheel (p, kf::ui::Wheel { 0, 0.5f }, {}, s); break;
+        }
     }
     kf::messages::runDispatchLoopUntil (50);
-    std::printf ("    JUCE's: %s\n    Kalibre's: %s\n", juceTree.log.joinIntoString (" | ").toRawUTF8(), ownTree.log.joinIntoString (" | ").toRawUTF8());
-    CHECK_EQ (ownTree.log.size(), juceTree.log.size());
-    for (int i = 0; i < jmin (ownTree.log.size(), juceTree.log.size()); ++i)
-        if (ownTree.log[i] != juceTree.log[i])
-        {
-            std::printf ("    first apart at %d: JUCE's \"%s\", Kalibre's \"%s\"\n", i, juceTree.log[i].toRawUTF8(), ownTree.log[i].toRawUTF8());
-            CHECK (false);
-            break;
-        }
+   #if KALIBRE_TESTS_ASK_JUCE
+    juceLog = juceTree.log;
     window.removeFromDesktop();
+   #endif
+    CHECK_EQ (testing::keptUi::linesApart ("ui/window-mouse", ownTree.log, juceLog), 0);
 }
 
 // A drag within a window, JUCE's DragAndDropContainer's way and Kalibre's own,
 // side by side: the same source, targets and steps, the same things told.
 TEST ("ui (0197, layer 6): a drag in a window of Kalibre's own is told to the views as JUCE's DragAndDropContainer told them, event for event")
 {
-    StringArray juceLog, ownLog;
-    // JUCE's side: components.
+    std::vector<std::string> juceLog, ownLog;
+   #if KALIBRE_TESTS_ASK_JUCE
+    // JUCE's side: its own components.
     struct JuceTarget : Component, DragAndDropTarget
     {
-        JuceTarget (String n, StringArray& l, String w) : name (n), log (l), wants (w) {}
-        String name; StringArray& log; String wants;
-        String at (const SourceDetails& d) { return String (d.localPosition.x) + "," + String (d.localPosition.y); }
-        bool isInterestedInDragSource (const SourceDetails& d) override { return wants.isEmpty() || d.description.toString() == wants; }
-        void itemDragEnter (const SourceDetails& d) override { log.add ("enter " + name + " " + at (d)); }
-        void itemDragMove (const SourceDetails& d) override { log.add ("over " + name + " " + at (d)); }
-        void itemDragExit (const SourceDetails&) override { log.add ("left " + name); }
-        void itemDropped (const SourceDetails& d) override { log.add ("dropped " + d.description.toString() + " on " + name + " " + at (d)); }
+        JuceTarget (std::string n, std::vector<std::string>& l, std::string w) : name (n), log (l), wants (w) {}
+        std::string name; std::vector<std::string>& log; std::string wants;
+        std::string at (const SourceDetails& d) { return std::to_string (d.localPosition.x) + "," + std::to_string (d.localPosition.y); }
+        bool isInterestedInDragSource (const SourceDetails& d) override { return wants.empty() || d.description.toString().toStdString() == wants; }
+        void itemDragEnter (const SourceDetails& d) override { log.push_back ("enter " + name + " " + at (d)); }
+        void itemDragMove (const SourceDetails& d) override { log.push_back ("over " + name + " " + at (d)); }
+        void itemDragExit (const SourceDetails&) override { log.push_back ("left " + name); }
+        void itemDropped (const SourceDetails& d) override { log.push_back ("dropped " + d.description.toString().toStdString() + " on " + name + " " + at (d)); }
     };
     struct JuceSource : Component
     {
-        JuceSource (StringArray& l) : log (l) {}
-        StringArray& log; String what = "clip";
-        void mouseDown (const MouseEvent& e) override { log.add ("down " + e.getPosition().toString()); }
+        JuceSource (std::vector<std::string>& l) : log (l) {}
+        std::vector<std::string>& log; String what = "clip";
+        std::string at (const MouseEvent& e) { return pointWords (e.getPosition().x, e.getPosition().y); }
+        void mouseDown (const MouseEvent& e) override { log.push_back ("down " + at (e)); }
         void mouseDrag (const MouseEvent& e) override
         {
-            log.add ("drag " + e.getPosition().toString());
+            log.push_back ("drag " + at (e));
             if (auto* c = DragAndDropContainer::findParentDragContainerFor (this))
                 if (! c->isDragAndDropActive() && e.getDistanceFromDragStart() > 3)
                 {
@@ -3364,7 +3414,7 @@ TEST ("ui (0197, layer 6): a drag in a window of Kalibre's own is told to the vi
                     c->startDragging (what, this, ScaledImage (chip), false, &offset);
                 }
         }
-        void mouseUp (const MouseEvent& e) override { log.add ("up " + e.getPosition().toString()); }
+        void mouseUp (const MouseEvent& e) override { log.push_back ("up " + at (e)); }
     };
     struct JuceWindow : StandInWindow, DragAndDropContainer {};
     JuceWindow window;
@@ -3384,33 +3434,38 @@ TEST ("ui (0197, layer 6): a drag in a window of Kalibre's own is told to the vi
     rack.setBounds (300, 0, 100, 300);
     window.addToDesktop (0);
     window.setVisible (true);
+    auto* peer = window.getPeer();
+    CHECK (peer != nullptr);
+    if (peer == nullptr) return;
+    const ModifierKeys none, left (ModifierKeys::leftButtonModifier);
+   #endif
 
     // Kalibre's side: views.
     struct OwnTarget : kf::ui::View, kf::ui::DropTarget
     {
-        OwnTarget (String n, StringArray& l, String w) : name (n), log (l), wants (w) {}
-        String name; StringArray& log; String wants;
-        String at (const kf::ui::DragItem& d) { return String (roundToInt (d.at.x)) + "," + String (roundToInt (d.at.y)); }
-        bool interestedInDrag (const kf::ui::DragItem& d) override { return wants.isEmpty() || toJuce (d.description) == wants; }
-        void dragEnter (const kf::ui::DragItem& d) override { log.add ("enter " + name + " " + at (d)); }
-        void dragMove (const kf::ui::DragItem& d) override { log.add ("over " + name + " " + at (d)); }
-        void dragExit (const kf::ui::DragItem&) override { log.add ("left " + name); }
-        void dropped (const kf::ui::DragItem& d) override { log.add ("dropped " + toJuce (d.description) + " on " + name + " " + at (d)); }
+        OwnTarget (std::string n, std::vector<std::string>& l, std::string w) : name (n), log (l), wants (w) {}
+        std::string name; std::vector<std::string>& log; std::string wants;
+        std::string at (const kf::ui::DragItem& d) { return std::to_string ((int) std::lrint (d.at.x)) + "," + std::to_string ((int) std::lrint (d.at.y)); }
+        bool interestedInDrag (const kf::ui::DragItem& d) override { return wants.empty() || d.description.toStdString() == wants; }
+        void dragEnter (const kf::ui::DragItem& d) override { log.push_back ("enter " + name + " " + at (d)); }
+        void dragMove (const kf::ui::DragItem& d) override { log.push_back ("over " + name + " " + at (d)); }
+        void dragExit (const kf::ui::DragItem&) override { log.push_back ("left " + name); }
+        void dropped (const kf::ui::DragItem& d) override { log.push_back ("dropped " + d.description.toStdString() + " on " + name + " " + at (d)); }
     };
     struct OwnSource : kf::ui::View
     {
-        OwnSource (StringArray& l) : log (l) {}
-        StringArray& log; kf::ui::Window* window = nullptr; String what = "clip";
-        String at (const kf::ui::Mouse& m) { return String (roundToInt (m.position.x)) + ", " + String (roundToInt (m.position.y)); }
-        void mouseDown (const kf::ui::Mouse& m) override { log.add ("down " + at (m)); }
+        OwnSource (std::vector<std::string>& l) : log (l) {}
+        std::vector<std::string>& log; kf::ui::Window* window = nullptr; std::string what = "clip";
+        std::string at (const kf::ui::Mouse& m) { return pointWords ((int) std::lrint (m.position.x), (int) std::lrint (m.position.y)); }
+        void mouseDown (const kf::ui::Mouse& m) override { log.push_back ("down " + at (m)); }
         void mouseDrag (const kf::ui::Mouse& m) override
         {
-            log.add ("drag " + at (m));
+            log.push_back ("drag " + at (m));
             const float dx = m.position.x - m.downPosition.x, dy = m.position.y - m.downPosition.y;
             if (! window->isDragging() && std::sqrt (dx * dx + dy * dy) > 3)
-                window->startDrag (kal::own (what), *this, std::make_shared<kf::draw::List>(), { 0, 0, 40, 20 }, { -10, -5 });
+                window->startDrag (kf::String (what), *this, std::make_shared<kf::draw::List>(), { 0, 0, 40, 20 }, { -10, -5 });
         }
-        void mouseUp (const kf::ui::Mouse& m) override { log.add ("up " + at (m)); }
+        void mouseUp (const kf::ui::Mouse& m) override { log.push_back ("up " + at (m)); }
     };
     kf::ui::View root, ownInLane;
     OwnSource ownSource (ownLog);
@@ -3429,20 +3484,16 @@ TEST ("ui (0197, layer 6): a drag in a window of Kalibre's own is told to the vi
     own.setSize (400, 300);
     ownSource.window = &own;
 
-    auto* peer = window.getPeer();
-    CHECK (peer != nullptr);
-    if (peer == nullptr) return;
-    const ModifierKeys none, left (ModifierKeys::leftButtonModifier);
-    int64 t = 4000000000;
-    auto run = [&] (const std::vector<std::pair<char, Point<float>>>& steps)
+    int64_t t = 4000000000;
+    auto run = [&] (const std::vector<std::pair<char, kf::draw::Point>>& steps)
     {
-        for (auto& [step, at] : steps)
+        for (auto& [step, p] : steps)
         {
             t += 40;
             const double s = (double) t / 1000.0;
-            const kf::draw::Point p { at.x, at.y };
-            const auto mods = step == 'u' || step == 'm' ? none : left;
-            peer->handleMouseEvent (MouseInputSource::InputSourceType::mouse, at, mods, 0, 0, t);
+           #if KALIBRE_TESTS_ASK_JUCE
+            peer->handleMouseEvent (MouseInputSource::InputSourceType::mouse, Point<float> (p.x, p.y), step == 'u' || step == 'm' ? none : left, 0, 0, t);
+           #endif
             switch (step)
             {
                 case 'm': own.mouseMove (p, {}, s); break;
@@ -3452,31 +3503,34 @@ TEST ("ui (0197, layer 6): a drag in a window of Kalibre's own is told to the vi
             }
         }
         kf::messages::runDispatchLoopUntil (300);   // JUCE's drag is gone 200 ms after (its timer)
+       #if KALIBRE_TESTS_ASK_JUCE
         // Up to 5 s more for it: on CI's busy Mac (Build 883) its timer came later, and
         // the next drag didn't start in JUCE's window while the last was still there.
         for (int i = 0; i < 250 && window.isDragAndDropActive(); ++i)
             kf::messages::runDispatchLoopUntil (20);
+       #endif
+    };
+    auto drags = [&] (const char* what)
+    {
+       #if KALIBRE_TESTS_ASK_JUCE
+        source.what = what;
+       #endif
+        ownSource.what = what;
     };
     // A clip: over the lanes, into a lane (and the view in it), over the rack (not for clips), back, dropped in the lane.
     run ({ { 'm', { 20, 20 } }, { 'd', { 20, 20 } }, { 'g', { 22, 20 } }, { 'g', { 30, 22 } }, { 'g', { 150, 20 } },
            { 'g', { 150, 70 } }, { 'g', { 130, 70 } }, { 'g', { 350, 70 } }, { 'g', { 360, 80 } }, { 'g', { 160, 75 } }, { 'u', { 160, 75 } } });
     // A plug-in: dropped on the rack.
-    source.what = "plugin"; ownSource.what = "plugin";
+    drags ("plugin");
     run ({ { 'm', { 20, 20 } }, { 'd', { 20, 20 } }, { 'g', { 30, 20 } }, { 'g', { 350, 20 } }, { 'g', { 351, 21 } }, { 'u', { 351, 21 } } });
     // Let go over nothing.
-    source.what = "clip"; ownSource.what = "clip";
+    drags ("clip");
     run ({ { 'm', { 20, 20 } }, { 'd', { 20, 20 } }, { 'g', { 30, 20 } }, { 'g', { 150, 70 } }, { 'g', { 50, 250 } }, { 'u', { 50, 250 } } });
     kf::messages::runDispatchLoopUntil (400);
-    std::printf ("    JUCE's: %s\n    Kalibre's: %s\n", juceLog.joinIntoString (" | ").toRawUTF8(), ownLog.joinIntoString (" | ").toRawUTF8());
-    CHECK_EQ (ownLog.size(), juceLog.size());
-    for (int i = 0; i < jmin (ownLog.size(), juceLog.size()); ++i)
-        if (ownLog[i] != juceLog[i])
-        {
-            std::printf ("    first apart at %d: JUCE's \"%s\", Kalibre's \"%s\"\n", i, juceLog[i].toRawUTF8(), ownLog[i].toRawUTF8());
-            CHECK (false);
-            break;
-        }
+   #if KALIBRE_TESTS_ASK_JUCE
     window.removeFromDesktop();
+   #endif
+    CHECK_EQ (testing::keptUi::linesApart ("ui/window-drag", ownLog, juceLog), 0);
 }
 
 // The UAT of 23 November (0133): Rename the Section opened, "Verse" was typed,

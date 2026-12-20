@@ -77,7 +77,9 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
   the list (its rows as a screen reader finds them, and acts on them), and
   the text box (typed into, keyed, clicked, undone, the system's typing
   through Kalibre's own `kf::ui::TextInput`); TestOwnUi's controls are all
-  on Kalibre's own windows now.
+  on Kalibre's own windows now. Then the window's mouse and drag tests:
+  JUCE's side is JUCE's own components now (not Kalibre's views carried in
+  JUCE's window), what they're told kept per system.
 - VoiceOver (and Windows' Narrator) no longer hears an empty list item for
   each of a list's spare rows past its end, as it didn't with JUCE: an empty
   Plug-ins list had read out 25 (0199 layer 7, piece 8, step c).
