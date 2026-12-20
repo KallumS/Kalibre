@@ -231,6 +231,14 @@ inline std::unique_ptr<PanelHeld> heldWindow (juce::AudioProcessor& p)
     auto* face = dynamic_cast<OwnProcessor*> (&p);
     return std::make_unique<PanelHeld> (face != nullptr ? face->device().createEditor() : nullptr);
 }
+// The same, opened as Kalibre opens a device's window (made active, its own or a generic
+// one: editors::open), in place of openWindow's JUCE carrier for Kalibre's own devices.
+inline std::unique_ptr<PanelHeld> openedWindow (DeviceInstance& d) { return std::make_unique<PanelHeld> (editors::open (d)); }
+inline std::unique_ptr<PanelHeld> openedWindow (juce::AudioProcessor& p)
+{
+    auto* face = dynamic_cast<OwnProcessor*> (&p);
+    return std::make_unique<PanelHeld> (face != nullptr ? editors::open (face->device()) : nullptr);
+}
 
 } // namespace kal::testing
 
