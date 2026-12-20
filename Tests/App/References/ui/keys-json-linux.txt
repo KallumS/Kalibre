@@ -1,0 +1,11 @@
+file: {
+file:   "play": "",
+file:   "mixer": "M",
+file:   "left": "ctrl + shift + F5"
+file: }
+read: play none
+read: undo 90 2
+read: mixer 77 0
+read: left 1114372 3
+JUCE's spellings: undo 85 6
+JUCE's spellings: mixer 1114113 1

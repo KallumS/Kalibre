@@ -9,10 +9,6 @@
 #include "KeptUi.h"   // JUCE's answers kept (0199 layer 7, piece 8, step c)
 #include "Ui.h"
 #include "Window.h"
-#if KALIBRE_TESTS_ASK_JUCE
- #include "DrawJuce.h"
- #include <juce_gui_basics/juce_gui_basics.h>
-#endif
 
 #include <cmath>
 #include <cstdio>
@@ -163,122 +159,11 @@ struct OwnScene
     kf::draw::Image picture() { return kf::draw::Image::drawn (300, 200, 1.0f, [this] (kf::draw::Canvas& g) { window->paint (g, { 0, 0, 300, 200 }); }); }
 };
 
-#if KALIBRE_TESTS_ASK_JUCE
-// JUCE's, the same parts as JUCE's Components.
-struct JucePart : juce::Component
-{
-    JucePart (const char* n, kf::draw::Colour c) : colour (c) { setName (n); }
-    kf::draw::Colour colour;
-    std::vector<std::string>* told = nullptr;
-    void paint (juce::Graphics& g) override
-    {
-        kal::JuceCanvas canvas (g);
-        drawPart (canvas, (float) getWidth(), (float) getHeight(), colour);
-    }
-    void childBoundsChanged (juce::Component* c) override { if (told) told->push_back (getName().toStdString() + " child " + c->getName().toStdString()); }
-};
-
-struct JuceTold : juce::ComponentListener
-{
-    std::vector<std::string>& out;
-    explicit JuceTold (std::vector<std::string>& o) : out (o) {}
-    void componentMovedOrResized (juce::Component& c, bool m, bool r) override
-    {
-        out.push_back (c.getName().toStdString() + " moved " + (m ? "1" : "0") + (r ? "1" : "0"));
-    }
-};
-
-std::string text (juce::Rectangle<float> r) { return text (kf::draw::Rect { r.getX(), r.getY(), r.getWidth(), r.getHeight() }); }
-std::string text (juce::Rectangle<int> r) { return text (r.toFloat()); }
-
-// JUCE's internalRepaint, up to the top: clipped by each part, then put in its parent's space.
-juce::Rectangle<int> juceRedrawn (juce::Component& c)
-{
-    auto area = c.getLocalBounds();
-    juce::Component* at = &c;
-    while (auto* up = at->getParentComponent())
-    {
-        area = up->getLocalArea (at, area.getIntersection (at->getLocalBounds()));
-        at = up;
-    }
-    return area.getIntersection (at->getLocalBounds());
-}
-
-struct JuceScene
-{
-    JucePart top { "top", partColours[0] };
-    JucePart a { "a", partColours[1] }, a1 { "a1", partColours[2] }, a2 { "a2", partColours[3] }, a2x { "a2x", partColours[4] }, b { "b", partColours[5] };
-    juce::Component native;
-
-    std::vector<juce::Component*> parts() { return { &top, &a, &a1, &a2, &a2x, &b, &native }; }
-    juce::Component* part (const std::string& n)
-    {
-        for (auto* c : parts())
-            if (c->getName().toStdString() == n) return c;
-        return nullptr;
-    }
-    JuceScene()
-    {
-        native.setName ("native");
-        top.setBounds (0, 0, 300, 200);
-        top.setVisible (true);   // as a window's content is
-        top.addAndMakeVisible (a);
-        a.addAndMakeVisible (a1);
-        a.addAndMakeVisible (a2);
-        a2.addAndMakeVisible (a2x);
-        a2x.addAndMakeVisible (native);
-        top.addAndMakeVisible (b);
-    }
-    void place (const std::string& n, int x, int y, int w, int h) { part (n)->setBounds (x, y, w, h); }
-    void turn (const std::string& n, float s, float x, float y) { part (n)->setTransform (juce::AffineTransform::scale (s).translated (x, y)); }
-
-    std::vector<std::string> said()
-    {
-        std::vector<std::string> out;
-        for (float y = 0; y < 200; y += 3.5f)
-            for (float x = 0; x < 300; x += 3.5f)
-            {
-                auto* j = top.getComponentAt (juce::Point<float> (x, y));
-                out.push_back (text (x, y) + " " + (j != nullptr ? j->getName().toStdString() : std::string ("none")));
-            }
-        for (auto* j : parts())
-        {
-            if (j == &top) continue;
-            const auto n = j->getName().toStdString();
-            for (auto [px, py] : tried)
-            {
-                const auto there = top.getLocalPoint (j, juce::Point<float> (px, py));
-                out.push_back (n + " to " + text (there.x, there.y));
-                const auto back = j->getLocalPoint (&top, juce::Point<float> (px, py));
-                out.push_back (n + " from " + text (back.x, back.y));
-            }
-            out.push_back (n + " area " + text (top.getLocalArea (j, j->getLocalBounds().toFloat())));
-            out.push_back (n + " in parent " + text (j->getBoundsInParent()));
-            out.push_back (n + " redrawn " + text (juceRedrawn (*j)));
-        }
-        // The native child where JUCE's carrier would put it (its area in the window, UiJuce's HostedPlacer).
-        out.push_back ("native placed " + text (top.getLocalArea (&native, native.getLocalBounds().toFloat())));
-        return out;
-    }
-    kf::draw::Image picture()
-    {
-        juce::Image image (juce::Image::ARGB, 300, 200, true, juce::SoftwareImageType());
-        {
-            juce::Graphics g (image);
-            top.paintEntireComponent (g, true);
-        }
-        return kal::testing::keptUi::kfPicture (image);
-    }
-};
-#endif
 
 // Both scenes, placed and turned alike.
 struct Scene
 {
     OwnScene own;
-   #if KALIBRE_TESTS_ASK_JUCE
-    JuceScene juce;
-   #endif
     int compared = 0;
     Scene()
     {
@@ -292,16 +177,10 @@ struct Scene
     void place (const std::string& n, int x, int y, int w, int h)
     {
         own.place (n, x, y, w, h);
-       #if KALIBRE_TESTS_ASK_JUCE
-        juce.place (n, x, y, w, h);
-       #endif
     }
     void turn (const std::string& n, float s, float x, float y)
     {
         own.turn (n, s, x, y);
-       #if KALIBRE_TESTS_ASK_JUCE
-        juce.turn (n, s, x, y);
-       #endif
     }
     // Everything the two can be asked, now, and the pixels (edges smoothed by the
     // system's own drawing may differ: the musician's rule).
@@ -311,10 +190,6 @@ struct Scene
         const auto name = "transform/" + std::to_string (compared++);
         std::vector<std::string> theirs;
         kf::draw::Image juces;
-       #if KALIBRE_TESTS_ASK_JUCE
-        theirs = juce.said();
-        juces = juce.picture();
-       #endif
         CHECK_EQ (kal::testing::keptUi::linesApart (kf::String (name), own.said(), theirs), 0);
         CHECK_EQ (kal::testing::keptUi::offFromJuce (kf::String (name), own.picture(), juces), 0);
     }
@@ -344,22 +219,11 @@ TEST ("stage 6 (0199, layer 7, piece 6): a view's transform is JUCE's: drawn, fo
         o->addWatcher (&ot);
         if (auto* p = dynamic_cast<OwnPart*> (o)) p->told = &mine;
     }
-   #if KALIBRE_TESTS_ASK_JUCE
-    JuceTold jt (theirs);
-    for (auto* j : s.juce.parts())
-    {
-        j->addComponentListener (&jt);
-        if (auto* p = dynamic_cast<JucePart*> (j)) p->told = &theirs;
-    }
-   #endif
     s.turn ("a2", 0.75f, 5, -3);   // the same again: nothing told
     s.turn ("a2", 0.5f, 5, -3);
     s.turn ("b", 1.0f, 0, 0);
     s.turn ("a1", 2.0f, 0, 0);
     for (auto* o : s.own.parts()) o->removeWatcher (&ot);
-   #if KALIBRE_TESTS_ASK_JUCE
-    for (auto* j : s.juce.parts()) j->removeComponentListener (&jt);
-   #endif
     CHECK_EQ (kal::testing::keptUi::linesApart ("transform/told", mine, theirs), 0);
     s.compare ("after the telling");
 }

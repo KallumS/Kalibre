@@ -9,10 +9,6 @@
 #include "TheLook.h"
 #include "References.h"
 #include "Uikf.h"
-#if KALIBRE_TESTS_ASK_JUCE
- #include "UiJuce.h"
- #include <juce_gui_basics/juce_gui_basics.h>
-#endif
 
 #if KF_HAS_OWN_WINDOW_LINUX
 #include "DrawLinux.h"
@@ -488,35 +484,6 @@ TEST ("stage 6 (0199, layer 7, piece 6): a bare window of Kalibre's own on Linux
                                                  "state" + names (property (bare.xWindow(), "_NET_WM_STATE")),
                                                  motif (property (bare.xWindow(), "_MOTIF_WM_HINTS")) };
     std::vector<std::string> juces;
-   #if KALIBRE_TESTS_ASK_JUCE
-    {
-        struct Plain : juce::Component {} juceOne;
-        juceOne.setBounds (200, 200, 320, 160);
-        juceOne.addToDesktop (0);   // as the helper's window was
-        // JUCE's window is made on JUCE's own connection to the X server, its properties still
-        // waiting in it: a question asked on it (where the pointer is) sends them first.
-        juce::Desktop::getMousePosition();
-        const auto theirs = juceOne.getPeer() != nullptr ? (unsigned long) (uintptr_t) juceOne.getPeer()->getNativeHandle() : 0ul;
-        CHECK (theirs != 0);
-        // JUCE writes these only where the X server knew their names when JUCE started (a window
-        // manager makes them): with none (CI's Xvfb, Build 902) its window has none to compare,
-        // and Kalibre's is held to JUCE's rule for a window with no flags instead
-        // (XWindowSystem::setWindowType and removeWindowDecorations).
-        auto atom = [d] (const char* name) { return (long) XInternAtom (d, name, False); };
-        const bool juceWrote = ! property (theirs, "_NET_WM_WINDOW_TYPE").empty();
-        std::printf ("    JUCE's window %s\n", juceWrote ? "has its hints: compared" : "has no hints (no window manager): JUCE's rule instead");
-        const std::vector<long> typeByRule { atom (juce::Desktop::canUseSemiTransparentWindows() ? "_NET_WM_WINDOW_TYPE_COMBO" : "_NET_WM_WINDOW_TYPE_NORMAL") };
-        const std::vector<long> stateByRule { atom ("_NET_WM_STATE_SKIP_TASKBAR") };
-        // Motif's hints: no decorations, as JUCE's (it writes the first four of the five: flags 2, decorations 0),
-        // and only where the X server knows their name (JUCE's getIfExists): with no window
-        // manager, none (Build 903).
-        const bool motifKnown = XInternAtom (d, "_MOTIF_WM_HINTS", True) != None;
-        juces = { "type" + names (juceWrote ? property (theirs, "_NET_WM_WINDOW_TYPE") : typeByRule),
-                  "state" + names (juceWrote ? property (theirs, "_NET_WM_STATE") : stateByRule),
-                  motif (juceWrote ? property (theirs, "_MOTIF_WM_HINTS") : motifKnown ? std::vector<long> { 2, 0, 0, 0 } : std::vector<long> {}) };
-        juceOne.removeFromDesktop();
-    }
-   #endif
     const auto kept = kal::testing::references::juceWordsOnThisSystem ("linux-window/bare", juces);
     CHECK_EQ (mine.size(), kept.size());
     for (size_t i = 0; i < std::min (mine.size(), kept.size()); ++i) CHECK_EQ (mine[i], kept[i]);

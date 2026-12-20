@@ -160,6 +160,8 @@ Only stopping a thread by force writes anything, to stderr.
 
 ## Parity with JUCE
 
+**JUCE gone (0199 layer 7, piece 9, 20 December).** Every row below was checked with JUCE's side asked live, on each system CI builds, up to Build 915, the last with JUCE (Builds 910 to 915 also wrote JUCE's answers down on each system); "JUCE's way" says what JUCE did then. JUCE's answers are kept in `Tests/App/References/leftovers/`, `Tests/App/References/threads/` (a file per system where the systems' own answers differ), and the tests hold Kalibre's to them now.
+
 | Feature | Checked by | JUCE's way | Kalibre's own |
 | --- | --- | --- | --- |
 | Start, stop, running, asked to stop, ids, at every priority; the system's own priority and name of the thread | "threads (0194, layer 4): kf::Thread answers as JUCE's Thread does, at every priority, with the system's own priority and name" | passes | passes: the same priority as the system reports it, the same name, the same thread id as JUCE gives |

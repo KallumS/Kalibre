@@ -140,6 +140,8 @@ uses `kf::String` for good, after the proof below.
 
 ## Parity with JUCE
 
+**JUCE gone (0199 layer 7, piece 9, 20 December).** Every row below was checked with JUCE's side asked live, on each system CI builds, up to Build 915, the last with JUCE (Builds 910 to 915 also wrote JUCE's answers down on each system); "JUCE's way" says what JUCE did then. JUCE's answers are kept in `Tests/App/References/text/` (a file per system where the systems' own answers differ), and the tests hold Kalibre's to them now.
+
 | Feature | Checked by | JUCE's way | Kalibre's own |
 | --- | --- | --- | --- |
 | Every call Kalibre uses: counting, comparing (and natural order), searching, cutting, trimming, case, replacing, quoting, padding, reading numbers, joining | "text (0194, layer 2): kf::String answers every call Kalibre uses as JUCE's String does" (20,000 strings made by chance: accents, emoji, Greek, unusual spaces, broken bytes, number-like text; about 80 calls each; JUCE's answers kept in `Tests/App/References/text/`, piece 8) | passes | passes: no differences (with JUCE not asked too; 185 rounds differ with `trimEnd` broken) |

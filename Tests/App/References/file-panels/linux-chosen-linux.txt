@@ -1,0 +1,10 @@
+/a/b.wav
+/a/b.wav | /a/c d.wav
+<cwd>/"/a:b.wav" | /c.wav
+/one | /two
+/x | <cwd> | /y
+
+
+<cwd>/relative/name.wav
+/song #1 100%.wav
+/a/b.wav:/a/c.wav

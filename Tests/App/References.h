@@ -25,16 +25,8 @@
 #include <string>
 #include <vector>
 
-// While JUCE is still fetched, a test asks it live and checks the kept answers are still
-// its answers; once JUCE's fetch goes (piece 9), that part leaves the build by itself.
-// (A check of what's left of JUCE in a test may set it to 0 itself, JUCE's headers stood in for.)
-#ifndef KALIBRE_TESTS_ASK_JUCE
- #if __has_include (<juce_core/juce_core.h>)
-  #define KALIBRE_TESTS_ASK_JUCE 1
- #else
-  #define KALIBRE_TESTS_ASK_JUCE 0
- #endif
-#endif
+// While JUCE was still fetched, a test asked it live and checked the kept answers were still
+// its answers (until JUCE went, 0199 layer 7, piece 9); that side went with JUCE's fetch (0199 layer 7, piece 9).
 
 namespace kal::testing::references
 {
@@ -49,6 +41,14 @@ inline const char* systemName();
 // Release build where there's one (not while recording: what's recorded is sorted after).
 inline kf::File file (const kf::String& name)
 {
+    // A shared answer one system gives apart is kept beside it as "<x>-<system>": Windows'
+    // network and shape cases (Build 915), its own copy found first.
+    if (! recording() && name.lastIndexOf (kf::String ("-") + systemName()) < 0 && name.lastIndexOf (".") > 0)
+    {
+        const int dot = name.lastIndexOf (".");
+        const auto own = folder().getChildFile (name.substring (0, dot) + "-" + systemName() + name.substring (dot));
+        if (own.existsAsFile()) return own;
+    }
    #ifdef NDEBUG
     const kf::String marker = kf::String ("-") + systemName();
     const int at = name.lastIndexOf (marker);
@@ -229,9 +229,6 @@ inline void keepOnThisSystem (const kf::String& name, const std::vector<std::str
 // kept lines if there are some, else JUCE's live ones (none once JUCE has gone).
 inline std::vector<std::string> juceWordsOnThisSystem (const kf::String& name, const std::vector<std::string>& juceLive)
 {
-   #if KALIBRE_TESTS_ASK_JUCE
-    if (recording() || file (perSystem (name)).existsAsFile()) keepText (perSystem (name), joined (juceLive));
-   #endif
     if (! file (perSystem (name)).existsAsFile())
     {
         std::printf ("  no answers of JUCE's kept for this system (%s): JUCE's live ones\n", perSystem (name).toRawUTF8());

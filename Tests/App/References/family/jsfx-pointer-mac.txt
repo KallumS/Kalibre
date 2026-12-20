@@ -1,0 +1,4 @@
+reverberator: pointer 151 97 mouse_cap 1 then 0 mouse_wheel 0
+transient-shuffler: pointer 151 97 mouse_cap 1 then 0 mouse_wheel 0
+midi-production-center: pointer 151 97 mouse_cap 1 then 0 mouse_wheel 0
+midular: pointer 151 97 mouse_cap 1 then 0 mouse_wheel 0

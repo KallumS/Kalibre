@@ -1,0 +1,6 @@
+role=button title="Button B0" description="Button B0. Does a thing." help="Button B0. Does a thing." value=none checkable=0 checked=0 press=1 toggle=0
+role=button title="Button B1" description="Button B1. Does a thing." help="Button B1. Does a thing." value=none checkable=0 checked=0 press=1 toggle=0
+role=button title="Button B2" description="Button B2. Does a thing." help="Button B2. Does a thing." value=none checkable=0 checked=0 press=1 toggle=0
+role=button title="Button B0" description="Button B0. Does a thing." help="Button B0. Does a thing." value="Off" checkable=1 checked=0 press=1 toggle=1
+role=button title="Button B1" description="Button B1. Does a thing." help="Button B1. Does a thing." value="On" checkable=1 checked=1 press=1 toggle=1
+role=button title="Button B2" description="Button B2. Does a thing." help="Button B2. Does a thing." value="Off" checkable=1 checked=0 press=1 toggle=1

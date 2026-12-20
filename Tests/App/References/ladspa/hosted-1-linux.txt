@@ -1,0 +1,14 @@
+2 'Amount' 0.5 0.5 [100.0000] 0.37 auto 2147483647
+name kalibre_adder
+in sets 1 channels 1 1 'Input'
+out sets 1 channels 1 1 'Output'
+<?xml version="1.0" encoding="UTF-8"?>
+
+<PLUGIN name="kalibre_adder" descriptiveName="" format="LADSPA" category="Effect"
+        manufacturer="Kalibre" version="1.1" file="<ladspa>"
+        uniqueId="e927057f" isInstrument="0" fileTime="1a2951c0050" infoUpdateTime="0"
+        numInputs="1" numOutputs="1" isShell="0" hasARAExtension="0"
+        uid="e927057f"/>
+
+state 3d0a573e
+loaded 2 'Amount' 0.5 0.21 [0.2100] 0.37 auto 2147483647

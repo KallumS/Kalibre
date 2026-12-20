@@ -4,30 +4,20 @@
 #include "Check.h"
 #include "Clock.h"
 #include "Messages.h"
-#include "References.h"   // KALIBRE_TESTS_ASK_JUCE: whether JUCE is here to ask
+#include "References.h"   // JUCE's answers, kept (0199 layer 7, pieces 8 and 9)
 #include "BuiltFor.h"   // KF_MAC, KF_WINDOWS, KF_LINUX (0199 layer 7)
 #include "Demo.h"
-#if KALIBRE_TESTS_ASK_JUCE
- #include "OwnTypesJuce.h"
- #include "MainComponent.h"
-#endif
 #include "MainView.h"
 #include "MainHeld.h"   // the main view in a window of Kalibre's own (0199 layer 7, piece 8, step c)
 #include "Theme.h"
 #include "TheLook.h"   // the theme's look, Kalibre's own (and JUCE's while it's here)
 #include "Window.h"
 #include "KeptUi.h"   // JUCE's answers kept, for Kalibre's own controls (0199 layer 7, piece 8, step c)
-#if KALIBRE_TESTS_ASK_JUCE
- #include "UiJuce.h"   // JUCE's keys and modifiers, for JUCE's side
-#endif
 
 #include <map>
 #include <set>
 
 using namespace kal;
-#if KALIBRE_TESTS_ASK_JUCE
-using namespace juce;
-#endif
 
 namespace
 {
@@ -129,9 +119,6 @@ TEST ("ui (0197, layer 1): a screen reader finds the window's controls, and can 
 
 // ---- Layer 2: kf::ui's keys and views, against JUCE's ----
 
-#if KALIBRE_TESTS_ASK_JUCE
-#include "UiJuce.h"
-#endif
 #include "DrawnMenu.h"
 
 // Every key and modifier, written as text and read back: Kalibre's own beside what
@@ -162,11 +149,6 @@ TEST ("ui (0197, layer 2): every key is written and read as JUCE's KeyPress writ
                 const K own (code, M (m), typed);
                 const auto text = own.description();
                 ownLines.push_back (said (own) + ": \"" + text.toStdString() + "\" -> " + said (K::fromDescription (text)));
-               #if KALIBRE_TESTS_ASK_JUCE
-                const auto juce = uikf::toJuce (own);
-                const auto juceText = juce.getTextDescription();
-                juceLines.push_back (said (own) + ": \"" + juceText.toStdString() + "\" -> " + said (uikf::toKf (KeyPress::createFromDescription (juceText))));
-               #endif
             }
     std::printf ("    %d keys written and read\n", (int) ownLines.size());
     CHECK (ownLines.size() > 2000);
@@ -181,9 +163,6 @@ TEST ("ui (0197, layer 2): every key is written and read as JUCE's KeyPress writ
     {
         const auto head = said (a) + " " + std::to_string ((int) a.character()) + " and " + said (b) + " " + std::to_string ((int) b.character()) + ": ";
         ownLines.push_back (head + (a == b ? "match" : "differ"));
-       #if KALIBRE_TESTS_ASK_JUCE
-        juceLines.push_back (head + (uikf::toJuce (a) == uikf::toJuce (b) ? "match" : "differ"));
-       #endif
     }
    #if KF_LINUX
     // JUCE on Linux numbers its media keys below zero (0xffeeff00 and on), and its KeyPress
@@ -224,65 +203,6 @@ struct Clicked : kf::ui::View
 };
 }
 
-#if KALIBRE_TESTS_ASK_JUCE   // JUCE's carrier itself: goes with it (0199 layer 7, piece 8, step e)
-TEST ("ui (0197, layer 2): a Kalibre view carried by JUCE is placed, drawn, clicked, given keys and named as a JUCE one is")
-{
-    kf::ui::View root;
-    Clicked button;
-    root.setBounds (0, 0, 300, 200);
-    button.setBounds (20, 30, 80, 24);
-    button.setWantsKeyboardFocus (true);
-    button.describe (kf::ui::Role::button, "Play", "Starts the song");
-    button.setHelp ("Space");
-    root.add (button);
-    uikf::JuceView carrier (root);
-    auto* b = carrier.carrierOf (button);
-    CHECK (b != nullptr);
-    if (b == nullptr) return;
-    CHECK (b->getBounds() == Rectangle<int> (20, 30, 80, 24));
-    CHECK (b->getWantsKeyboardFocus());
-    // The view moved: its carrier too. JUCE moved the carrier: the view too.
-    button.setBounds (25, 30, 80, 24);
-    CHECK_EQ (b->getX(), 25);
-    b->setBounds (40, 50, 60, 20);
-    CHECK (button.bounds() == (kf::draw::Rect { 40, 50, 60, 20 }));
-    // Drawn as it draws.
-    const auto picture = carrier.createComponentSnapshot (carrier.getLocalBounds(), true, 1.0f);
-    CHECK (button.paints >= 1);
-    CHECK (picture.getPixelAt (45, 55) == Colour (0xff336699));
-    CHECK (picture.getPixelAt (10, 10).getAlpha() == 0);
-    // A click, in the view's own place.
-    auto source = Desktop::getInstance().getMainMouseSource();
-    const MouseEvent down (source, { 5.0f, 6.0f }, ModifierKeys (ModifierKeys::leftButtonModifier), 0, 0, 0, 0, 0, b, b,
-                           Time::getCurrentTime(), { 5.0f, 6.0f }, Time::getCurrentTime(), 1, false);
-    b->mouseDown (down);
-    CHECK_EQ (button.downs, 1);
-    CHECK (button.last.position == (kf::draw::Point { 5.0f, 6.0f }) && button.last.mods.isLeftButtonDown() && ! button.last.isPopupMenu());
-    CHECK (b->keyPressed (KeyPress (KeyPress::spaceKey)));
-    CHECK (! b->keyPressed (KeyPress ('x')));
-    CHECK_EQ (button.keys, 2);
-    // What a screen reader is told, and its press (JUCE tells it only of what's on screen).
-    carrier.addToDesktop (0);
-    carrier.setVisible (true);
-    auto* h = b->getAccessibilityHandler();
-    CHECK (h != nullptr);
-    if (h != nullptr)
-    {
-        CHECK (h->getRole() == AccessibilityRole::button);
-        CHECK_EQ (h->getTitle(), String ("Play"));
-        CHECK_EQ (h->getDescription(), String ("Starts the song"));
-        CHECK_EQ (h->getHelp(), String ("Space"));
-        CHECK (h->getActions().invoke (AccessibilityActionType::press));
-        CHECK_EQ (button.presses, 1);
-    }
-    button.describe (kf::ui::Role::toggle, "Loop");
-    h = b->getAccessibilityHandler();
-    CHECK (h != nullptr && h->getRole() == AccessibilityRole::toggleButton && h->getTitle() == "Loop");
-    // Taken out: its carrier goes.
-    root.remove (button);
-    CHECK (carrier.carrierOf (button) == nullptr && carrier.getNumChildComponents() == 0);
-}
-#endif
 
 #include "Folders.h"
 #include "Keys.h"
@@ -311,14 +231,6 @@ TEST ("ui (0197, layer 2): the keys the musician chose are kept in Keys.json as 
     const auto written = keys.file.loadFileAsString();
     std::printf ("    %s\n", written.replace ("\n", " ").toRawUTF8());
     for (auto& line : kf::fromLines (written)) ownLines.push_back ("file: " + line.toStdString());
-   #if KALIBRE_TESTS_ASK_JUCE
-    // JUCE's way, as Keys was before: a DynamicObject of descriptions through JSON::toString.
-    DynamicObject::Ptr o = new DynamicObject();
-    o->setProperty ("play", String());
-    o->setProperty ("mixer", KeyPress ('m').getTextDescription());
-    o->setProperty ("left", KeyPress (KeyPress::F5Key, ModifierKeys (ModifierKeys::commandModifier | ModifierKeys::shiftModifier), 0).getTextDescription());
-    for (auto& line : StringArray::fromLines (JSON::toString (var (o.get())))) juceLines.push_back ("file: " + line.toStdString());
-   #endif
     // Read back, and a file JUCE wrote with its other spellings.
     Keys again;
     again.add ("play", "Play or Stop", kf::ui::Key (kf::ui::Key::space), [] {});
@@ -328,42 +240,13 @@ TEST ("ui (0197, layer 2): the keys the musician chose are kept in Keys.json as 
     again.file = keys.file;
     again.load();
     for (const char* id : { "play", "undo", "mixer", "left" }) ownLines.push_back (std::string ("read: ") + id + " " + matched (again.keyFor (id)));
-   #if KALIBRE_TESTS_ASK_JUCE
-    juceLines.push_back ("read: play none");
-    juceLines.push_back ("read: undo " + matched (kf::ui::Key ('Z', cmd)));
-    juceLines.push_back ("read: mixer " + matched (uikf::toKf (KeyPress ('m'))));
-    juceLines.push_back ("read: left " + matched (uikf::toKf (KeyPress::createFromDescription (o->getProperty ("left").toString()))));
-   #endif
     folder.getChildFile ("Keys.json").replaceWithText ("{\"undo\": \"Cmd+Option+U\", \"mixer\": \"shift + cursor up\"}");
     again.load();
     for (const char* id : { "undo", "mixer" }) ownLines.push_back (std::string ("JUCE's spellings: ") + id + " " + matched (again.keyFor (id)));
-   #if KALIBRE_TESTS_ASK_JUCE
-    juceLines.push_back ("JUCE's spellings: undo " + matched (uikf::toKf (KeyPress::createFromDescription ("Cmd+Option+U"))));
-    juceLines.push_back ("JUCE's spellings: mixer " + matched (uikf::toKf (KeyPress::createFromDescription ("shift + cursor up"))));
-   #endif
     folder.deleteRecursively();
     CHECK_EQ (testing::keptUi::linesApart ("ui/keys-json", ownLines, juceLines), 0);
 }
 
-#if KALIBRE_TESTS_ASK_JUCE   // JUCE's carrier itself: goes with it (0199 layer 7, piece 8, step e)
-TEST ("ui (0197, layer 2): a view's carrier is found from the view, its children's too, so a menu opens beside the view and not at the pointer")
-{
-    struct Child : kf::ui::View {};
-    struct Parent : kf::ui::View
-    {
-        Child child;
-        Parent() { add (child); }
-    };
-    uikf::Carried<Parent> carried;
-    carried.setSize (300, 200);
-    CHECK (uikf::componentOf (carried.get()) == &carried);
-    auto* childCarrier = uikf::componentOf (carried->child);
-    CHECK (childCarrier != nullptr);
-    CHECK (childCarrier != nullptr && childCarrier->getParentComponent() == &carried);
-    Parent alone;
-    CHECK (uikf::componentOf (alone) == nullptr);   // carried by nothing
-}
-#endif
 
 // As a theme is chosen (View > Themes, 0132): every view in the main window hears of
 // it, those inside others too, so what keeps a colour of its own takes the new one.
@@ -446,37 +329,6 @@ TEST ("ui (0197, layer 3): a menu of Kalibre's own, shown by JUCE, holds what th
     std::vector<std::string> ownLines, juceLines;
     saidOf (own, ownLines);
     ownLines.push_back ("items: " + std::to_string (own.getNumItems()));
-   #if KALIBRE_TESTS_ASK_JUCE
-    {
-        PopupMenu juce;
-        juce.addSeparator();
-        juce.addItem ("Cut", [&] { ++done; });
-        juce.addSeparator(); juce.addSeparator();
-        juce.addItem (7, "Paste", false, true);
-        juce.addSectionHeader ("Colours");
-        PopupMenu::Item j ("Red");
-        j.setColour (Colour (0xffcc2222)).setTicked (true).setID (3);
-        j.shortcutKeyDescription = toJuce (ui::u8 ("\xe2\x87\xa7\xe2\x8c\x98R"));
-        juce.addItem (j);
-        PopupMenu juceSub, juceEmpty;
-        juceSub.addItem (9, "Deep");
-        juce.addSubMenu ("More", juceSub);
-        juce.addSubMenu ("None", juceEmpty);
-        std::function<void (const PopupMenu&)> said = [&] (const PopupMenu& m)
-        {
-            for (PopupMenu::MenuItemIterator it (m); it.next();)
-            {
-                const auto& i = it.getItem();
-                juceLines.push_back ((i.text + "|" + String (i.itemID) + "|" + (i.isEnabled ? "on" : "off") + "|" + (i.isTicked ? "ticked" : "")
-                                      + "|" + (i.isSeparator ? "sep" : "") + "|" + (i.isSectionHeader ? "head" : "") + "|" + i.shortcutKeyDescription
-                                      + "|" + (i.colour.isTransparent() ? String() : i.colour.toDisplayString (true)) + "|" + (i.action ? "acts" : "")).toStdString());
-                if (i.subMenu != nullptr) said (*i.subMenu);
-            }
-        };
-        said (juce);
-        juceLines.push_back ("items: " + std::to_string (juce.getNumItems()));
-    }
-   #endif
     CHECK_EQ (testing::keptUi::linesApart ("ui/menu", ownLines, juceLines), 0);
    #if KF_MAC
     const auto mac = uikf::describeMacMenu (own);
@@ -545,44 +397,6 @@ TEST ("ui (0197, layer 3): a question of Kalibre's own is JUCE's AlertWindow bui
          .addButton ("Other", 2)
          .addButton ("Cancel", 0, kf::ui::Question::Key::escapeKey);
         q.setEnabled (2, false);
-       #if KALIBRE_TESTS_ASK_JUCE
-        // JUCE's copy of the question (the JUCE half's, until piece 8's step e) beside
-        // JUCE's own AlertWindow; Kalibre's own window is held to JUCE's in "a question's
-        // window of Kalibre's own is laid out as JUCE's AlertWindow was".
-        auto mine = uikf::toJuce (q);
-
-        AlertWindow theirs ("Track Delay", "Milliseconds. Negative plays the track early.", MessageBoxIconType::NoIcon);
-        theirs.addTextEditor ("ms", "12", "Delay");
-        theirs.addComboBox ("Scale", { "Major", "Minor", "Dorian" }, "Scale");
-        theirs.getComboBoxComponent ("Scale")->setSelectedItemIndex (1, dontSendNotification);
-        ToggleButton tick ("Record the Tail");
-        tick.setName ({});
-        tick.setTitle ("Record the Tail");
-        tick.setToggleState (true, dontSendNotification);
-        tick.setSize (420, 24);
-        theirs.addCustomComponent (&tick);
-        theirs.addButton ("OK", 1, KeyPress (KeyPress::returnKey));
-        theirs.addButton ("Other", 2);
-        theirs.addButton ("Cancel", 0, KeyPress (KeyPress::escapeKey));
-        theirs.getButton (1)->setEnabled (false);
-
-        auto parts = [] (AlertWindow& w)
-        {
-            StringArray out;
-            out.add (w.getName() + " " + w.getBounds().toString());
-            for (auto* c : w.getChildren())
-            {
-                String what = c->getBounds().toString() + " " + c->getTitle() + " " + (c->isEnabled() ? "on" : "off");
-                if (auto* b = dynamic_cast<Button*> (c)) what << " button " << b->getButtonText() << (b->getToggleState() ? " ticked" : "");
-                if (auto* t = dynamic_cast<TextEditor*> (c)) what << " text " << t->getText();
-                if (auto* cb = dynamic_cast<ComboBox*> (c)) what << " choice " << cb->getText();
-                out.add (what);
-            }
-            return out.joinIntoString ("\n");
-        };
-        CHECK_EQ (parts (*mine), parts (theirs));
-        theirs.removeCustomComponent (0);
-       #endif
     }
     {
         // Asked in the window: typed, chosen and ticked, then OK.
@@ -632,16 +446,6 @@ TEST ("ui (0197, layer 3): a file panel of Kalibre's own asks the system for wha
         { "a folder", { P::Kind::folder, "Where" } }, { "folders", { P::Kind::folder, "Folders", {}, {}, true } }, { "save", { P::Kind::save, "Save" } },
     };
     for (auto& [what, panel] : panels) ownLines.push_back (std::string (what) + ": " + std::to_string (uikf::FilePanels::flagsFor (panel)));
-   #if KALIBRE_TESTS_ASK_JUCE
-    {
-        using F = FileBrowserComponent;
-        for (auto& [what, flags] : std::initializer_list<std::pair<const char*, int>> {
-                 { "open", F::openMode | F::canSelectFiles }, { "open several", F::openMode | F::canSelectFiles | F::canSelectMultipleItems },
-                 { "a folder", F::openMode | F::canSelectDirectories }, { "folders", F::openMode | F::canSelectDirectories | F::canSelectMultipleItems },
-                 { "save", F::saveMode | F::warnAboutOverwriting } })
-            juceLines.push_back (std::string (what) + ": " + std::to_string (flags));
-    }
-   #endif
 
     // Nothing chosen (cancelled) reads as JUCE's did: an empty file, no files.
     P::Chosen none;
@@ -652,10 +456,6 @@ TEST ("ui (0197, layer 3): a file panel of Kalibre's own asks the system for wha
     // The first chosen: on Windows, on the current drive, as JUCE's File made it.
     ownLines.push_back ("cancelled: \"" + none.getResult().getFullPathName().toStdString() + "\"");
     ownLines.push_back ("chosen first: " + two.getResult().getFullPathName().toStdString());
-   #if KALIBRE_TESTS_ASK_JUCE
-    juceLines.push_back ("cancelled: \"" + juce::File().getFullPathName().toStdString() + "\"");
-    juceLines.push_back ("chosen first: " + juce::File ("/tmp/a.wav").getFullPathName().toStdString());
-   #endif
     CHECK_EQ (testing::keptUi::linesApart ("ui/file-panels", ownLines, juceLines), 0);
 }
 
@@ -710,46 +510,6 @@ TEST ("ui (0197, layer 3): the Mac's own menu bar holds Kalibre's menus, made ag
     CHECK (std::none_of (said.begin(), said.end(), [] (auto& l) { return l.startsWith ("File"); }));
 }
 
-#if KALIBRE_TESTS_ASK_JUCE
-// JUCE's own start, which took Kalibre's menu bar's place (Build 890): only while JUCE
-// starts the app; Kalibre's own start (kf::app, piece 7) makes no menu bar of its own.
-namespace
-{
-// Stands in for Kalibre the app while a test runs: JUCE makes its own menu bar only for one.
-struct StandInApp : JUCEApplication
-{
-    const String getApplicationName() override { return "Kalibre"; }
-    const String getApplicationVersion() override { return "0"; }
-    void initialise (const String&) override {}
-    void shutdown() override {}
-};
-JUCEApplicationBase* makeStandInApp() { return new StandInApp(); }
-} // namespace
-
-TEST ("stage 6 (0199, layer 2): the Mac's menu bar Kalibre puts up as it starts is still there once JUCE has finished starting (Build 890: only the Kalibre menu was left)")
-{
-    // As the app starts: Kalibre's initialise puts its menu bar up; then JUCE, finishing
-    // its own start (JUCEApplication::initialiseApp), makes its menu bar the first time it's
-    // asked for one, and that took Kalibre's place. Its public way in, setMacMainMenu
-    // (nullptr), does the same as JUCE's start does.
-    const auto before = JUCEApplicationBase::createInstance;
-    JUCEApplicationBase::createInstance = &makeStandInApp;
-    {
-        StandInApp app;
-        uikf::MacMenuBar bar;
-        bar.names = [] { return std::vector<kf::String> { "File", "Track" }; };
-        bar.menu = [] (int) { kf::ui::Menu m; m.addItem ("New", [] {}); return m; };
-        uikf::setMacMenuBar (&bar);
-        MenuBarModel::setMacMainMenu (nullptr);   // JUCE's start, after Kalibre's initialise
-
-        const auto said = uikf::describeMacMenuBar();
-        CHECK (std::find (said.begin(), said.end(), kf::String ("File > New")) != said.end());
-        CHECK (std::find (said.begin(), said.end(), kf::String ("Track > New")) != said.end());
-        uikf::setMacMenuBar (nullptr);
-    }
-    JUCEApplicationBase::createInstance = before;
-}
-#endif
 #endif
 
 // ---- Layer 4: controls ----
@@ -757,38 +517,6 @@ namespace
 {
 namespace kept = testing::keptUi;
 
-#if KALIBRE_TESTS_ASK_JUCE
-// HouseButton as it was, on JUCE's TextButton (before 0197 layer 4), to hold Kalibre's own to.
-struct JuceHouseButton : TextButton
-{
-    JuceHouseButton (const String& label, const String& tip = {}, bool toggles = false) : TextButton (label)
-    {
-        setMouseClickGrabsKeyboardFocus (false);
-        setWantsKeyboardFocus (true);
-        setClickingTogglesState (toggles);
-        const auto t = tip.isEmpty() ? label : tip;
-        setTooltip (toJuce (theme::wrapTip (t)));
-        setDescription (t);
-        setTitle (getButtonText().length() <= 2 ? t.upToFirstOccurrenceOf (".", false, false) : getButtonText());
-    }
-    std::function<void()> onRightClick;
-    bool byKeyboard = false;
-    void focusGained (FocusChangeType how) override { byKeyboard = how == focusChangedByTabKey; TextButton::focusGained (how); }
-    void focusLost (FocusChangeType how) override { byKeyboard = false; TextButton::focusLost (how); }
-    void mouseDown (const MouseEvent& e) override { if (e.mods.isPopupMenu() && onRightClick) { onRightClick(); return; } TextButton::mouseDown (e); }
-    void mouseUp (const MouseEvent& e) override { if (e.mods.isPopupMenu() && onRightClick) return; TextButton::mouseUp (e); }
-    bool keyPressed (const KeyPress& key) override
-    {
-        if (key == KeyPress::spaceKey || key == KeyPress::returnKey)
-        {
-            if (byKeyboard && isEnabled()) { triggerClick(); return true; }
-            return false;
-        }
-        if (key == KeyPress::escapeKey && hasKeyboardFocus (false)) { giveAwayKeyboardFocus(); return true; }
-        return TextButton::keyPressed (key);
-    }
-};
-#endif
 
 // A mouse's steps, from a view's top left: down, drags, up, with the buttons and keys held.
 enum Step { down, drag, up };
@@ -813,24 +541,6 @@ void gestureIn (kf::ui::Window& window, kf::ui::View& v, const std::vector<At>& 
     }
 }
 
-#if KALIBRE_TESTS_ASK_JUCE
-// A JUCE component told the same gesture, as the tests told it before (its own events).
-void gestureIn (Component& comp, const std::vector<At>& steps)
-{
-    Point<int> from;
-    for (auto& s : steps)
-    {
-        const Point<int> p ((int) s.p.x, (int) s.p.y);
-        if (s.step == down) from = p;
-        const MouseEvent e (Desktop::getInstance().getMainMouseSource(), p.toFloat(), uikf::toJuce (kf::ui::Modifiers (s.mods)), MouseInputSource::defaultPressure,
-                            0.0f, 0.0f, 0.0f, 0.0f, &comp, &comp, Time::getCurrentTime(), from.toFloat(), Time::getCurrentTime(), 1,
-                            s.step == drag);
-        if (s.step == down) { comp.mouseEnter (e); comp.mouseDown (e); }
-        else if (s.step == drag) comp.mouseDrag (e);
-        else comp.mouseUp (e);
-    }
-}
-#endif
 
 std::string joinedSaid (const std::vector<std::string>& said)
 {
@@ -850,33 +560,16 @@ struct ButtonRig
     std::vector<std::string> juceSaid, ownSaid;
     // The story told so far, a line a step, either side's.
     std::vector<std::string> juceStory, ownStory;
-   #if KALIBRE_TESTS_ASK_JUCE
-    Component holder;
-    OwnedArray<JuceHouseButton> juce;
-   #endif
 
     ButtonRig (bool toggles, int group = 0)
     {
         // Kalibre's own radio group is among its siblings: one view holds the three.
         ownParent.setBounds (kf::draw::Rect { 0, 0, 400, 120 });
         window.setSize (400, 120);
-       #if KALIBRE_TESTS_ASK_JUCE
-        holder.setBounds (0, 0, 400, 120);
-        holder.addToDesktop (0);
-        holder.setVisible (true);
-       #endif
         for (int i = 0; i < 3; ++i)
         {
             const std::string name = "B" + std::to_string (i);
             const std::string tip = "Button " + name + ". Does a thing.";
-           #if KALIBRE_TESTS_ASK_JUCE
-            auto* j = juce.add (new JuceHouseButton (name, tip, toggles));
-            j->onClick = [this, j, name] { juceSaid.push_back ("click " + name + (j->getToggleState() ? " on" : " off")); };
-            j->onRightClick = [this, name] { juceSaid.push_back ("right " + name); };
-            if (group != 0) j->setRadioGroupId (group);
-            holder.addAndMakeVisible (j);
-            j->setBounds (10 + i * 120, 10, 100, 28);
-           #endif
             own.push_back (std::make_unique<theme::HouseButton> (name, tip, toggles));
             auto* o = own.back().get();
             o->onClick = [this, o, name] { ownSaid.push_back ("click " + name + (o->getToggleState() ? " on" : " off")); };
@@ -887,20 +580,13 @@ struct ButtonRig
             ownParent.add (*o);
         }
     }
-   #if KALIBRE_TESTS_ASK_JUCE
-    ~ButtonRig() { holder.removeFromDesktop(); }
-   #endif
 
     // JUCE's own asks whether the screen's real pointer is over it when it's dragged,
     // so only gestures that stay on it are sent to JUCE's (juceToo); Kalibre's is held
     // to JUCE's rule as its code writes it.
     void gesture (int i, const std::vector<At>& steps, bool juceToo = true)
     {
-       #if KALIBRE_TESTS_ASK_JUCE
-        if (juceToo) { gestureIn (*juce[i], steps); settle(); }
-       #else
         (void) juceToo;
-       #endif
         gestureIn (window, *own[(size_t) i], steps);
         settle();
     }
@@ -943,37 +629,18 @@ TEST ("ui (0197, layer 4): Kalibre's own button takes clicks, drags off, keys, t
         rig.gesture (2, { { down, { 50, 14 }, right }, { up, { 50, 14 }, right } });
         rig.same ("right-click");
         // Greyed: nothing.
-       #if KALIBRE_TESTS_ASK_JUCE
-        rig.juce[0]->setEnabled (false);
-       #endif
         rig.own[0]->setEnabled (false);
         rig.gesture (0, { { down, { 50, 14 }, left }, { up, { 50, 14 }, left } });
-       #if KALIBRE_TESTS_ASK_JUCE
-        rig.juce[0]->triggerClick();
-       #endif
         rig.own[0]->triggerClick();
         rig.same ("greyed");
-       #if KALIBRE_TESTS_ASK_JUCE
-        rig.juce[0]->setEnabled (true);
-       #endif
         rig.own[0]->setEnabled (true);
         // triggerClick: after, not now.
-       #if KALIBRE_TESTS_ASK_JUCE
-        rig.juce[1]->triggerClick();
-       #endif
         rig.own[1]->triggerClick();
         CHECK (rig.juceSaid.empty() && rig.ownSaid.empty());
         rig.same ("triggerClick");
         // Keys: Space and Return are the window's unless Tab brought the focus.
         auto keys = [&] (int i, bool byTab, kf::ui::Key k)
         {
-           #if KALIBRE_TESTS_ASK_JUCE
-            auto& j = *rig.juce[i];
-            j.grabKeyboardFocus();
-            if (byTab) j.focusGained (Component::focusChangedByTabKey);
-            rig.holder.getPeer()->handleKeyPress (uikf::toJuce (k));
-            rig.settle();
-           #endif
             auto& o = *rig.own[(size_t) i];
             o.grabKeyboardFocus();
             if (byTab) { o.setFocusCause (kf::ui::View::Focus::tab); o.focusGained(); }
@@ -991,16 +658,9 @@ TEST ("ui (0197, layer 4): Kalibre's own button takes clicks, drags off, keys, t
         rig.same ("Shift-Return, by Tab");
         // Escape lets the keys go.
         keys (2, true, kf::ui::Key (kf::ui::Key::escape));
-       #if KALIBRE_TESTS_ASK_JUCE
-        rig.juceSaid.push_back (rig.juce[2]->hasKeyboardFocus (false) ? "keys kept" : "keys let go");
-       #endif
         rig.ownSaid.push_back (rig.own[2]->hasKeyboardFocus() ? "keys kept" : "keys let go");
         rig.same ("Escape");
         // Set by the code: as though clicked only when asked.
-       #if KALIBRE_TESTS_ASK_JUCE
-        rig.juce[0]->setToggleState (true, dontSendNotification);
-        rig.juce[0]->setToggleState (false, sendNotification);
-       #endif
         rig.own[0]->setToggleState (true, false);
         rig.own[0]->setToggleState (false, true);
         rig.same ("set by the code");
@@ -1020,10 +680,6 @@ TEST ("ui (0197, layer 4): Kalibre's own button takes clicks, drags off, keys, t
         for (int i : { 0, 2, 2, 1 })
             rig.gesture (i, { { down, { 50, 14 }, left }, { up, { 50, 14 }, left } });
         rig.same ("a radio group");
-       #if KALIBRE_TESTS_ASK_JUCE
-        rig.juce[0]->setToggleState (true, dontSendNotification);
-        for (int i = 0; i < 3; ++i) rig.juceSaid.push_back (rig.juce[i]->getToggleState() ? "on" : "off");
-       #endif
         rig.own[0]->setToggleState (true, false);
         for (int i = 0; i < 3; ++i) rig.ownSaid.push_back (rig.own[(size_t) i]->getToggleState() ? "on" : "off");
         rig.same ("a radio group, set by the code");
@@ -1031,18 +687,6 @@ TEST ("ui (0197, layer 4): Kalibre's own button takes clicks, drags off, keys, t
         ownStory.insert (ownStory.end(), rig.ownStory.begin(), rig.ownStory.end());
     }
     // What JUCE's said, as this test checked it said it.
-   #if KALIBRE_TESTS_ASK_JUCE
-    CHECK_EQ (juceStory.size(), (size_t) 12);
-    if (juceStory.size() == 12)
-    {
-        CHECK_EQ (juceStory[0], std::string ("click: click B0 off"));
-        CHECK_EQ (juceStory[1], std::string ("right-click: right B2"));
-        CHECK_EQ (juceStory[2], std::string ("greyed: "));
-        CHECK_EQ (juceStory[4], std::string ("keys, clicked into: "));
-        CHECK_EQ (juceStory[5], std::string ("keys, by Tab: click B1 off, click B1 off"));
-        CHECK_EQ (juceStory[9], std::string ("toggles: click B0 on, click B0 off"));
-    }
-   #endif
     CHECK_EQ (kept::linesApart ("ui/button", ownStory, juceStory), 0);
 }
 
@@ -1062,9 +706,6 @@ TEST ("ui (0197, layer 4): a screen reader hears Kalibre's own button as JUCE's,
             const auto ours = kf::draw::Image::drawn (400, 120, 1.0f, [&] (kf::draw::Canvas& c) { rig.window.paint (c, { 0, 0, 400, 120 }); })
                                   .clipped ((int) area.x, (int) area.y, 100, 28);
             kf::draw::Image juces;
-           #if KALIBRE_TESTS_ASK_JUCE
-            juces = kept::kfPicture (rig.juce[i]->createComponentSnapshot ({ 0, 0, 100, 28 }, true, 1.0f));
-           #endif
             far += kept::offFromJuce ("ui/button-" + name + (toggles ? "-toggles" : ""), ours, juces);
         };
         for (int i = 0; i < 3; ++i)
@@ -1072,12 +713,6 @@ TEST ("ui (0197, layer 4): a screen reader hears Kalibre's own button as JUCE's,
             auto& o = *rig.own[(size_t) i];
             if (i == 1) o.setToggleState (true, false);
             if (i == 2) o.setEnabled (false);
-           #if KALIBRE_TESTS_ASK_JUCE
-            auto& j = *rig.juce[i];
-            if (i == 1) j.setToggleState (true, dontSendNotification);
-            if (i == 2) j.setEnabled (false);
-            juceHeard.push_back (kept::juceHeardLine (j));
-           #endif
             ownHeard.push_back (kept::heardLine (o));
             // Drawn: the same, off, on, greyed.
             picture (i, i == 0 ? "off" : i == 1 ? "on" : "greyed");
@@ -1085,11 +720,6 @@ TEST ("ui (0197, layer 4): a screen reader hears Kalibre's own button as JUCE's,
         // Armed for audio and MIDI: its own colours, left and right.
         rig.own[0]->setOnColour (theme::armAudio, theme::armMidi);
         rig.own[0]->setToggleState (true, false);
-       #if KALIBRE_TESTS_ASK_JUCE
-        rig.juce[0]->getProperties().set ("onColour", (int64) theme::armAudio.getARGB());
-        rig.juce[0]->getProperties().set ("onColour2", (int64) theme::armMidi.getARGB());
-        rig.juce[0]->setToggleState (true, dontSendNotification);
-       #endif
         picture (0, "armed");
     }
     CHECK_EQ (kept::linesApart ("ui/button-heard", ownHeard, juceHeard), 0);
@@ -1103,16 +733,6 @@ TEST ("ui (0197, layer 4): Kalibre's own tick box clicks, takes Return, is heard
     int far = 0;
     testing::TheLook look;
     {
-       #if KALIBRE_TESTS_ASK_JUCE
-        Component holder;
-        holder.setBounds (0, 0, 300, 100);
-        holder.addToDesktop (0);
-        holder.setVisible (true);
-        ToggleButton juce ("Send Clock");
-        juce.setTooltip ("Send clock to the ports ticked.");
-        holder.addAndMakeVisible (juce);
-        juce.setBounds (10, 10, 200, 24);
-       #endif
         // Kalibre's own in a window of its own (on no screen), told as its system tells it.
         theme::TickBox own ("Send Clock");
         own.setTooltip ("Send clock to the ports ticked.");
@@ -1124,16 +744,10 @@ TEST ("ui (0197, layer 4): Kalibre's own tick box clicks, takes Return, is heard
         kf::ui::Window window (ownParent);
         window.setSize (300, 100);
         std::vector<std::string> juceSaid, ownSaid;
-       #if KALIBRE_TESTS_ASK_JUCE
-        juce.onClick = [&] { juceSaid.push_back (juce.getToggleState() ? "on" : "off"); };
-       #endif
         own.onClick = [&] { ownSaid.push_back (own.getToggleState() ? "on" : "off"); };
         auto settle = [] { kf::messages::runDispatchLoopUntil (150); };
         auto click = [&] (kf::draw::Point at)
         {
-           #if KALIBRE_TESTS_ASK_JUCE
-            gestureIn (juce, { { down, at, left }, { up, at, left } });
-           #endif
             gestureIn (window, own, { { down, at, left }, { up, at, left } });
         };
         auto same = [&] (const std::string& what)
@@ -1147,23 +761,12 @@ TEST ("ui (0197, layer 4): Kalibre's own tick box clicks, takes Return, is heard
         // Clicked twice: on, then off; Return: on; greyed, nothing.
         click ({ 8, 12 });
         click ({ 100, 12 });
-       #if KALIBRE_TESTS_ASK_JUCE
-        static_cast<Component&> (juce).keyPressed (KeyPress (KeyPress::returnKey));
-       #endif
         own.keyPressed (kf::ui::Key (kf::ui::Key::enter, {}, U'\r'));
         settle();
-       #if KALIBRE_TESTS_ASK_JUCE
-        juce.setEnabled (false);
-       #endif
         own.setEnabled (false);
         click ({ 8, 12 });
         same ("clicked, Return, greyed");
         // Set by the code: told only when asked.
-       #if KALIBRE_TESTS_ASK_JUCE
-        juce.setEnabled (true);
-        juce.setToggleState (false, dontSendNotification);
-        juce.setToggleState (true, sendNotificationSync);
-       #endif
         own.setEnabled (true);
         own.setToggleState (false, false);
         own.setToggleState (true, true);
@@ -1172,10 +775,6 @@ TEST ("ui (0197, layer 4): Kalibre's own tick box clicks, takes Return, is heard
         // A screen reader: the same role, name, help, tick, actions.
         for (bool on : { false, true })
         {
-           #if KALIBRE_TESTS_ASK_JUCE
-            juce.setToggleState (on, dontSendNotification);
-            juceStory.push_back (kept::juceHeardLine (juce));
-           #endif
             own.setToggleState (on, false);
             ownStory.push_back (kept::heardLine (own));
         }
@@ -1187,23 +786,11 @@ TEST ("ui (0197, layer 4): Kalibre's own tick box clicks, takes Return, is heard
             own.setToggleState (on, false);
             own.setEnabled (! greyed);
             kf::draw::Image juces;
-           #if KALIBRE_TESTS_ASK_JUCE
-            juce.setToggleState (on, dontSendNotification);
-            juce.setEnabled (! greyed);
-            juces = kept::kfPicture (juce.createComponentSnapshot (juce.getLocalBounds(), true, 1.0f));
-           #endif
             const auto ours = kf::draw::Image::drawn (300, 100, 1.0f, [&] (kf::draw::Canvas& c) { window.paint (c, { 0, 0, 300, 100 }); })
                                   .clipped (10, 50, 200, 24);
             far += kept::offFromJuce ("ui/tick-box-" + std::to_string (k), ours, juces);
         }
-       #if KALIBRE_TESTS_ASK_JUCE
-        holder.removeFromDesktop();
-       #endif
     }
-   #if KALIBRE_TESTS_ASK_JUCE
-    CHECK_EQ (juceStory.size(), (size_t) 4);
-    if (! juceStory.empty()) CHECK_EQ (juceStory[0], std::string ("clicked, Return, greyed: on, off, on"));
-   #endif
     CHECK_EQ (kept::linesApart ("ui/tick-box", ownStory, juceStory), 0);
     CHECK_EQ (far, 0);
 }
@@ -1214,28 +801,6 @@ TEST ("ui (0197, layer 4): a wheel over a view that doesn't use it scrolls what 
     // (JUCE's Viewport holding it, carried, before 0199 layer 7, piece 8), the wheel told
     // as the system tells it; JUCE's Viewport holding a JUCE Component, its answer kept.
     std::vector<std::string> juceSaid, ownSaid;
-   #if KALIBRE_TESTS_ASK_JUCE
-    {
-        Viewport port;
-        port.setBounds (0, 0, 200, 100);
-        Component inside;
-        inside.setBounds (0, 0, 200, 1000);
-        port.setViewedComponent (&inside, false);
-        port.setViewPosition (0, 0);
-        MouseWheelDetails wheel;
-        wheel.deltaX = 0.0f;
-        wheel.deltaY = -0.5f;
-        wheel.isReversed = false;
-        wheel.isSmooth = false;
-        wheel.isInertial = false;
-        const MouseEvent e (Desktop::getInstance().getMainMouseSource(), { 50.0f, 50.0f }, ModifierKeys(), MouseInputSource::defaultPressure,
-                            0.0f, 0.0f, 0.0f, 0.0f, &inside, &inside, Time::getCurrentTime(), { 50.0f, 50.0f }, Time::getCurrentTime(), 0, false);
-        inside.mouseWheelMove (e, wheel);
-        CHECK (port.getViewPositionY() > 0);
-        juceSaid.push_back ("scrolled to " + std::to_string (port.getViewPositionY()));
-        port.setViewedComponent (nullptr, false);
-    }
-   #endif
     {
         kf::ui::Viewport port;
         port.setBounds (kf::draw::Rect { 0, 0, 200, 100 });
@@ -1263,41 +828,6 @@ struct OwnGround : kf::ui::View
     OwnGround() { setOpaque (true); }
     void paint (kf::draw::Canvas& c) override { c.setColour (kf::draw::Colour (theme::ground.getARGB())); c.fillAll(); }
 };
-#if KALIBRE_TESTS_ASK_JUCE
-struct SolidGround : Component
-{
-    SolidGround() { setOpaque (true); }
-    void paint (Graphics& g) override { g.fillAll (juceColour (theme::ground)); }
-};
-
-Slider::SliderStyle juceStyleOf (theme::Slider::Style s)
-{
-    using S = theme::Slider::Style;
-    switch (s)
-    {
-        case S::linearHorizontal: return Slider::LinearHorizontal;
-        case S::linearVertical: return Slider::LinearVertical;
-        case S::rotary: return Slider::Rotary;
-        case S::rotaryHorizontalDrag: return Slider::RotaryHorizontalDrag;
-        case S::rotaryVerticalDrag: return Slider::RotaryVerticalDrag;
-        case S::rotaryHorizontalVerticalDrag: return Slider::RotaryHorizontalVerticalDrag;
-    }
-    return Slider::LinearHorizontal;
-}
-Slider::TextEntryBoxPosition juceBoxOf (theme::Slider::Box b)
-{
-    using B = theme::Slider::Box;
-    switch (b)
-    {
-        case B::none: return Slider::NoTextBox;
-        case B::left: return Slider::TextBoxLeft;
-        case B::right: return Slider::TextBoxRight;
-        case B::above: return Slider::TextBoxAbove;
-        case B::below: return Slider::TextBoxBelow;
-    }
-    return Slider::NoTextBox;
-}
-#endif
 
 std::string number (double v)
 {
@@ -1317,16 +847,9 @@ struct SliderRig
     std::vector<std::string> juceSaid, ownSaid;
     kf::draw::Rect place;
     double clock = 1000;   // each gesture's moments its own, so none is counted a double-click
-   #if KALIBRE_TESTS_ASK_JUCE
-    SolidGround holder;   // painted solid, so every pixel counts
-    Slider juce;
-   #endif
 
     SliderRig (theme::Slider::Style os, theme::Slider::Box ob, kf::draw::Rect where)
         : own (os, ob), place (where)
-       #if KALIBRE_TESTS_ASK_JUCE
-          , juce (juceStyleOf (os), juceBoxOf (ob))
-       #endif
     {
         ownParent.setBounds (kf::draw::Rect { 0, 0, 600, 400 });
         own.setVisible (true);
@@ -1336,44 +859,12 @@ struct SliderRig
         own.onValueChange = [this] { ownSaid.push_back ("value " + own.getTextFromValue (own.getValue()).toStdString()); };
         own.onDragStart = [this] { ownSaid.push_back ("start"); };
         own.onDragEnd = [this] { ownSaid.push_back ("end " + own.getTextFromValue (own.getValue()).toStdString()); };
-       #if KALIBRE_TESTS_ASK_JUCE
-        holder.setBounds (0, 0, 600, 400);
-        holder.addToDesktop (0);
-        holder.setVisible (true);
-        holder.addAndMakeVisible (juce);
-        juce.setBounds ((int) where.x, (int) where.y, (int) where.w, (int) where.h);
-        juce.onValueChange = [this] { juceSaid.push_back ("value " + juce.getTextFromValue (juce.getValue()).toStdString()); };
-        juce.onDragStart = [this] { juceSaid.push_back ("start"); };
-        juce.onDragEnd = [this] { juceSaid.push_back ("end " + juce.getTextFromValue (juce.getValue()).toStdString()); };
-       #endif
     }
-   #if KALIBRE_TESTS_ASK_JUCE
-    ~SliderRig() { holder.removeFromDesktop(); }
-   #endif
 
     enum Step { down, drag, up, dbl };
     struct Did { Step step; kf::draw::Point p; int mods; };
     void gesture (const std::vector<Did>& steps)
     {
-       #if KALIBRE_TESTS_ASK_JUCE
-        {
-            Component& comp = juce;
-            Point<float> from;
-            int n = 0;
-            for (auto& s : steps)
-            {
-                const Point<float> p (s.p.x, s.p.y);
-                if (s.step == down) from = p;
-                const auto t = Time (1000000 + ++n * 10);
-                const MouseEvent e (Desktop::getInstance().getMainMouseSource(), p, uikf::toJuce (kf::ui::Modifiers (s.mods)), MouseInputSource::defaultPressure,
-                                    0.0f, 0.0f, 0.0f, 0.0f, &comp, &comp, t, from, t, s.step == dbl ? 2 : 1, s.step == drag && p != from);
-                if (s.step == down) { comp.mouseEnter (e); comp.mouseDown (e); }
-                else if (s.step == drag) comp.mouseDrag (e);
-                else if (s.step == up) { comp.mouseUp (e); comp.mouseExit (e); }
-                else comp.mouseDoubleClick (e);
-            }
-        }
-       #endif
         // Kalibre's told the same, straight to the slider, as JUCE's is (as its JUCE
         // carrier told it before; a window's own telling has a test of its own, layer 6).
         kf::draw::Point from;
@@ -1399,41 +890,14 @@ struct SliderRig
     }
     void wheel (float dy, int when)
     {
-       #if KALIBRE_TESTS_ASK_JUCE
-        {
-            MouseWheelDetails w;
-            w.deltaX = 0.0f; w.deltaY = dy; w.isReversed = false; w.isSmooth = false; w.isInertial = false;
-            Component& comp = juce;
-            const auto t = Time (5000000 + when * 1000);
-            const MouseEvent e (Desktop::getInstance().getMainMouseSource(), { 10.0f, 10.0f }, ModifierKeys(), MouseInputSource::defaultPressure,
-                                0.0f, 0.0f, 0.0f, 0.0f, &comp, &comp, t, { 10.0f, 10.0f }, t, 0, false);
-            comp.mouseWheelMove (e, w);
-        }
-       #endif
         kf::ui::Wheel w;
         w.deltaY = dy;
         window.wheel ({ place.x + 10, place.y + 10 }, w, {}, 5000.0 + when);
         settle();
     }
-   #if KALIBRE_TESTS_ASK_JUCE
-    static TextEditor* editorIn (Component& c)
-    {
-        if (auto* e = dynamic_cast<TextEditor*> (&c)) return e;
-        for (auto* ch : c.getChildren()) if (auto* e = editorIn (*ch)) return e;
-        return nullptr;
-    }
-   #endif
     void type (const std::string& words, bool escape)
     {
         const kf::ui::Key key (escape ? kf::ui::Key::escape : kf::ui::Key::enter);
-       #if KALIBRE_TESTS_ASK_JUCE
-        juce.showTextBox();
-        if (auto* ed = editorIn (juce))
-        {
-            ed->setText (String::fromUTF8 (words.c_str()), false);
-            ed->keyPressed (uikf::toJuce (key));
-        }
-       #endif
         // The box typed into over Kalibre's own slider: a text box of its own (0197 layer 5).
         own.showTextBox();
         if (auto* box = window.typingBox())
@@ -1451,9 +915,6 @@ struct SliderRig
         const auto ours = kf::draw::Image::drawn (600, 400, 1.0f, [&] (kf::draw::Canvas& c) { window.paint (c, { 0, 0, 600, 400 }); })
                               .clipped ((int) place.x, (int) place.y, (int) place.w, (int) place.h);
         kf::draw::Image juces;
-       #if KALIBRE_TESTS_ASK_JUCE
-        juces = testing::keptUi::kfPicture (holder.createComponentSnapshot ({ (int) place.x, (int) place.y, (int) place.w, (int) place.h }, true, 1.0f));
-       #endif
         return testing::keptUi::offFromJuce (kf::String (name), ours, juces);
     }
 };
@@ -1498,31 +959,14 @@ TEST ("ui (0197, layer 4): Kalibre's own slider is dragged, wheeled, typed into,
         own.setTitle ("Level");
         own.setTooltip ("The level.");
         own.setValue (k.dflt, kf::ui::Slider::Notify::none);
-       #if KALIBRE_TESTS_ASK_JUCE
-        auto& juce = rig.juce;
-        juce.setTextBoxStyle (juceBoxOf (k.ob), false, k.boxW, k.boxH);
-        juce.setRange (k.lo, k.hi, k.step);
-        if (k.skewMid != 0.0) juce.setSkewFactorFromMidPoint (k.skewMid);
-        juce.setDoubleClickReturnValue (true, k.dflt);
-        juce.setTextValueSuffix (k.suffix);
-        juce.setTitle ("Level");
-        juce.setTooltip ("The level.");
-        juce.setValue (k.dflt, dontSendNotification);
-       #endif
         // A step of the story: what each was told since the last, and its value.
         auto same = [&] (const std::string& what)
         {
-           #if KALIBRE_TESTS_ASK_JUCE
-            juceStory.push_back (std::string (k.name) + ", " + what + ": " + joinedSaid (rig.juceSaid) + " (" + number (juce.getValue()) + ")");
-           #endif
             ownStory.push_back (std::string (k.name) + ", " + what + ": " + joinedSaid (rig.ownSaid) + " (" + number (own.getValue()) + ")");
             rig.juceSaid.clear();
             rig.ownSaid.clear();
         };
         same ("set up");
-       #if KALIBRE_TESTS_ASK_JUCE
-        juceStory.push_back ("its box: " + juce.getTextFromValue (juce.getValue()).toStdString());
-       #endif
         ownStory.push_back ("its box: " + own.boxText().toStdString());
 
         const auto w = k.where.w, h = k.where.h;
@@ -1537,9 +981,6 @@ TEST ("ui (0197, layer 4): Kalibre's own slider is dragged, wheeled, typed into,
         rig.juceSaid.clear(); rig.ownSaid.clear();
         rig.gesture ({ { R::down, { w * 0.2f, h * 0.8f }, altLeft }, { R::up, { w * 0.2f, h * 0.8f }, altLeft } });
         same ("Option-click");
-       #if KALIBRE_TESTS_ASK_JUCE
-        juce.setValue (juce.getMaximum(), dontSendNotification);
-       #endif
         own.setValue (own.getMaximum(), kf::ui::Slider::Notify::none);
         rig.gesture ({ { R::dbl, { w * 0.5f, h * 0.5f }, left } });
         same ("a double-click");
@@ -1551,18 +992,11 @@ TEST ("ui (0197, layer 4): Kalibre's own slider is dragged, wheeled, typed into,
         // The arrow keys.
         for (int key : { (int) kf::ui::Key::up, (int) kf::ui::Key::up, (int) kf::ui::Key::left })
         {
-           #if KALIBRE_TESTS_ASK_JUCE
-            static_cast<Component&> (juce).keyPressed (uikf::toJuce (kf::ui::Key (key)));
-           #endif
             own.keyPressed (kf::ui::Key (key));
         }
         rig.settle();
         same ("arrow keys");
         // Set by the code: told when asked, at once or a moment later.
-       #if KALIBRE_TESTS_ASK_JUCE
-        juce.setValue (juce.getMinimum(), sendNotificationSync);
-        juce.setValue (juce.getMaximum());
-       #endif
         own.setValue (own.getMinimum(), kf::ui::Slider::Notify::sync);
         own.setValue (own.getMaximum());
         rig.settle();
@@ -1577,16 +1011,6 @@ TEST ("ui (0197, layer 4): Kalibre's own slider is dragged, wheeled, typed into,
             CHECK (own.getValue() != 1.0 || k.lo + (k.hi - k.lo) * 0.25 == 1.0);
         }
         // A screen reader: what it hears, its number and range; and it sets it.
-       #if KALIBRE_TESTS_ASK_JUCE
-        juceStory.push_back (testing::keptUi::juceHeardLine (juce));
-        if (auto* vj = juce.getAccessibilityHandler() != nullptr ? juce.getAccessibilityHandler()->getValueInterface() : nullptr)
-        {
-            juceStory.push_back ("number " + number (vj->getCurrentValue()) + " \"" + vj->getCurrentValueAsString().toStdString() + "\" from "
-                                 + number (vj->getRange().getMinimumValue()) + " to " + number (vj->getRange().getMaximumValue())
-                                 + " by " + number (vj->getRange().getInterval()));
-            vj->setValue (k.dflt);
-        }
-       #endif
         ownStory.push_back (testing::keptUi::heardLine (own));
         if (const auto n = own.number())
         {
@@ -1600,15 +1024,9 @@ TEST ("ui (0197, layer 4): Kalibre's own slider is dragged, wheeled, typed into,
         for (double p : { 0.0, 0.37, 0.5, 1.0 })
         {
             const auto v = own.proportionOfLengthToValue (p);
-           #if KALIBRE_TESTS_ASK_JUCE
-            juce.setValue (v, dontSendNotification);
-           #endif
             own.setValue (v, kf::ui::Slider::Notify::none);
             off += rig.drawnOff ("ui/slider-" + std::to_string (kindNumber) + "-" + number (p));
         }
-       #if KALIBRE_TESTS_ASK_JUCE
-        juce.setEnabled (false);
-       #endif
         own.setEnabled (false);
         off += rig.drawnOff ("ui/slider-" + std::to_string (kindNumber) + "-greyed");
         ++kindNumber;
@@ -1627,13 +1045,6 @@ struct OwnCatcher : OwnGround
     int wheels = 0;
     void mouseWheel (const kf::ui::Mouse&, const kf::ui::Wheel&) override { ++wheels; }
 };
-#if KALIBRE_TESTS_ASK_JUCE
-struct WheelCatcher : SolidGround
-{
-    int wheels = 0;
-    void mouseWheelMove (const MouseEvent&, const MouseWheelDetails&) override { ++wheels; }
-};
-#endif
 
 std::string toText (int n) { return std::to_string (n); }
 
@@ -1643,10 +1054,6 @@ struct ComboRig
     theme::ComboBox own;
     std::vector<std::string> juceSaid, ownSaid;
     kf::draw::Rect place;
-   #if KALIBRE_TESTS_ASK_JUCE
-    WheelCatcher holder;   // painted solid, so every pixel counts
-    ComboBox juce;
-   #endif
 
     explicit ComboRig (kf::draw::Rect where) : screen (kf::draw::Rect { 100, 100, 600, 300 }), place (where)
     {
@@ -1655,32 +1062,15 @@ struct ComboRig
         screen->add (own);
         own.setBounds (where);
         own.onChange = [this] { ownSaid.push_back ("change " + own.getText().toStdString() + " " + toText (own.getSelectedId()) + " " + toText (own.getSelectedItemIndex())); };
-       #if KALIBRE_TESTS_ASK_JUCE
-        holder.setBounds (0, 0, 600, 300);
-        holder.addToDesktop (0);
-        holder.setVisible (true);
-        holder.addAndMakeVisible (juce);
-        juce.setBounds ((int) where.x, (int) where.y, (int) where.w, (int) where.h);
-        juce.onChange = [this] { juceSaid.push_back ("change " + juce.getText().toStdString() + " " + toText (juce.getSelectedId()) + " " + toText (juce.getSelectedItemIndex())); };
-       #endif
     }
     ~ComboRig()
     {
-       #if KALIBRE_TESTS_ASK_JUCE
-        PopupMenu::dismissAllActiveMenus();
-        settle();
-        holder.removeFromDesktop();
-       #endif
     }
     void settle() { kf::messages::runDispatchLoopUntil (60); }
     void said (const std::string& what) { juceSaid.push_back (what); ownSaid.push_back (what); }
 
     void key (const kf::ui::Key& k)
     {
-       #if KALIBRE_TESTS_ASK_JUCE
-        const bool j = static_cast<Component&> (juce).keyPressed (uikf::toJuce (k));
-        juceSaid.push_back (k.description().toStdString() + (j ? " used" : " not used"));
-       #endif
         const bool o = own.keyPressed (k);
         ownSaid.push_back (k.description().toStdString() + (o ? " used" : " not used"));
         settle();
@@ -1695,18 +1085,6 @@ struct ComboRig
     }
     void click (int mods)
     {
-       #if KALIBRE_TESTS_ASK_JUCE
-        {
-            Component& comp = juce;
-            const auto t = Time (1000000);
-            const MouseEvent e (Desktop::getInstance().getMainMouseSource(), { 10.0f, 8.0f }, uikf::toJuce (kf::ui::Modifiers (mods)), MouseInputSource::defaultPressure,
-                                0.0f, 0.0f, 0.0f, 0.0f, &comp, &comp, t, { 10.0f, 8.0f }, t, 1, false);
-            comp.mouseEnter (e);
-            comp.mouseDown (e);
-            comp.mouseUp (e.withNewPosition (Point<float> (10.0f, 8.0f)));
-            comp.mouseExit (e);
-        }
-       #endif
         // Straight to Kalibre's, as JUCE's is told.
         const auto e = mouseAt ({ 10, 8 }, mods, 1000.0);
         own.mouseEnter (e);
@@ -1717,18 +1095,6 @@ struct ComboRig
     }
     void wheel (float dy)
     {
-       #if KALIBRE_TESTS_ASK_JUCE
-        {
-            MouseWheelDetails w;
-            w.deltaX = 0.0f; w.deltaY = dy; w.isReversed = false; w.isSmooth = false; w.isInertial = false;
-            Component& comp = juce;
-            const auto before = holder.wheels;
-            const MouseEvent e (Desktop::getInstance().getMainMouseSource(), { 10.0f, 8.0f }, ModifierKeys(), MouseInputSource::defaultPressure,
-                                0.0f, 0.0f, 0.0f, 0.0f, &comp, &comp, Time (2000000), { 10.0f, 8.0f }, Time (2000000), 0, false);
-            comp.mouseWheelMove (e, w);
-            juceSaid.push_back (holder.wheels > before ? "wheel passed on" : "wheel kept");
-        }
-       #endif
         // Kalibre's by its window, which passes a wheel its view doesn't use to what holds it.
         kf::ui::Wheel w;
         w.deltaY = dy;
@@ -1737,45 +1103,6 @@ struct ComboRig
         ownSaid.push_back (screen->wheels > before ? "wheel passed on" : "wheel kept");
         settle();
     }
-   #if KALIBRE_TESTS_ASK_JUCE
-    // JUCE's menu showing (modal while it shows), waited for; chosen by the keys
-    // (Down n times, Return) or Escape.
-    static Component* menuWindow()
-    {
-        auto* mm = ModalComponentManager::getInstance();
-        return mm->getNumModalComponents() > 0 ? mm->getModalComponent (0) : nullptr;
-    }
-    void waitForMenu (bool shown)
-    {
-        // Up to 3 s: on CI's Windows, JUCE's first menu in a list took longer than half a second to show.
-        // Looked for every few milliseconds, and used at once: when the tests' app isn't in front (CI's
-        // Windows always, CI's Mac now and then) JUCE's PopupMenu shuts itself on its first look
-        // round, 50 ms after it opens (MenuWindow::checkButtonState), JUCE's menus and Kalibre's alike.
-        const auto until = kf::time::msCounter() + 3000;
-        while ((menuWindow() != nullptr) != shown && kf::time::msCounter() < until)
-            kf::messages::runDispatchLoopUntil (2);
-        if (! shown) settle();
-    }
-    void chooseFromJuceMenu (int downs, bool escape)
-    {
-        auto& log = juceSaid;
-        Component& comp = juce;
-        const auto m = ModifierKeys (ModifierKeys::leftButtonModifier);
-        const MouseEvent e (Desktop::getInstance().getMainMouseSource(), { 10.0f, 8.0f }, m, MouseInputSource::defaultPressure,
-                            0.0f, 0.0f, 0.0f, 0.0f, &comp, &comp, Time (3000000), { 10.0f, 8.0f }, Time (3000000), 1, false);
-        comp.mouseDown (e);
-        comp.mouseUp (e);
-        waitForMenu (comp.isEnabled());
-        auto* w = menuWindow();
-        log.push_back (w != nullptr ? std::string ("a menu ") + (w->getWidth() >= comp.getWidth() ? "as wide" : "narrower") : "no menu");
-        if (w == nullptr) return;
-        for (int i = 0; i < downs; ++i) w->keyPressed (KeyPress (KeyPress::downKey));
-        w->keyPressed (KeyPress (escape ? KeyPress::escapeKey : KeyPress::returnKey));
-        waitForMenu (false);
-        log.push_back (menuWindow() == nullptr ? "menu gone" : "menu still there");
-        log.push_back (comp.hasKeyboardFocus (true) ? "has the keys" : "hasn't the keys");
-    }
-   #endif
     // Kalibre's own list clicked open: put on the screen for this click (the test program
     // holds Kalibre's menus otherwise, TestAppMain.cpp).
     void clickOwnOpen()
@@ -1871,10 +1198,6 @@ struct ComboRig
     }
     void choose (int downs, bool escape)
     {
-       #if KALIBRE_TESTS_ASK_JUCE
-        chooseFromJuceMenu (downs, escape);
-        juceSaid.push_back (juce.isPopupActive() ? "open" : "shut");
-       #endif
        #if KF_MAC
         if (! uikf::drawnMenus() && uikf::macMenusOn()) chooseFromMacList (downs, escape);
         else
@@ -1884,9 +1207,6 @@ struct ComboRig
     }
     void state()
     {
-       #if KALIBRE_TESTS_ASK_JUCE
-        juceSaid.push_back ("now " + juce.getText().toStdString() + " " + toText (juce.getSelectedId()) + " " + toText (juce.getSelectedItemIndex()) + " of " + toText (juce.getNumItems()));
-       #endif
         ownSaid.push_back ("now " + own.getText().toStdString() + " " + toText (own.getSelectedId()) + " " + toText (own.getSelectedItemIndex()) + " of " + toText (own.getNumItems()));
     }
     // What a screen reader hears, and whether it opens (as JUCE's ComboBox's handler).
@@ -1896,17 +1216,6 @@ struct ComboRig
         return testing::keptUi::heardLine (own) + (x >= 0 ? " expandable" : "") + (x > 0 ? " open" : "") + (x == 0 ? " shut" : "")
              + (own.spokenValue() ? " read only" : "") + (own.role() == kf::ui::Role::comboBox ? " showMenu" : "");
     }
-   #if KALIBRE_TESTS_ASK_JUCE
-    std::string heardJuce()
-    {
-        auto* h = juce.getAccessibilityHandler();
-        if (h == nullptr) return "nothing";
-        const auto s = h->getCurrentState();
-        auto* v = h->getValueInterface();
-        return testing::keptUi::juceHeardLine (juce) + (s.isExpandable() ? " expandable" : "") + (s.isExpanded() ? " open" : "") + (s.isCollapsed() ? " shut" : "")
-             + (v != nullptr && v->isReadOnly() ? " read only" : "") + (h->getActions().contains (AccessibilityActionType::showMenu) ? " showMenu" : "");
-    }
-   #endif
     // Each drawn alone on a solid ground; 1 if Kalibre's is off from JUCE's.
     int drawnOff (const std::string& name, bool focused = false)
     {
@@ -1918,12 +1227,6 @@ struct ComboRig
                               .clipped ((int) place.x, (int) place.y, (int) place.w, (int) place.h);
         own.giveAwayKeyboardFocus();
         kf::draw::Image juces;
-       #if KALIBRE_TESTS_ASK_JUCE
-        Component::unfocusAllComponents();
-        if (focused) juce.grabKeyboardFocus();
-        juces = testing::keptUi::kfPicture (holder.createComponentSnapshot ({ (int) place.x, (int) place.y, (int) place.w, (int) place.h }, true, 1.0f));
-        Component::unfocusAllComponents();
-       #endif
         return testing::keptUi::offFromJuce (kf::String (name), ours, juces);
     }
 };
@@ -1932,31 +1235,25 @@ struct ComboRig
 TEST ("ui (0197, layer 4): Kalibre's own combo box is clicked, chosen from, keyed, wheeled and set as JUCE's, heard and drawn the same")
 {
     testing::TheLook look;   // Kalibre's look, and JUCE's while it's here
-   #if KALIBRE_TESTS_ASK_JUCE
-    #define BOTH(own, juce) do { juce; own; } while (false)   // JUCE's first, as this test always told them
-   #else
-    #define BOTH(own, juce) do { own; } while (false)
-   #endif
     struct Kind { const char* name; kf::draw::Rect where; std::function<void (ComboRig&)> fill; };
     const Kind kinds[] {
         { "the Studio's timecode", { 20, 20, 140, 22 }, [] (ComboRig& r)
           {
-              BOTH (r.own.addItemList ({ "24 fps", "25 fps", "29.97 fps drop", "30 fps" }, 1),
-                    r.juce.addItemList ({ "24 fps", "25 fps", "29.97 fps drop", "30 fps" }, 1));
+              r.own.addItemList ({ "24 fps", "25 fps", "29.97 fps drop", "30 fps" }, 1);
           } },
         { "a MIDI port", { 20, 20, 220, 26 }, [] (ComboRig& r)
           {
-              BOTH (r.own.addItem ("None", 1), r.juce.addItem ("None", 1));
-              BOTH (r.own.addSeparator(), r.juce.addSeparator());
-              BOTH (r.own.addSectionHeading ("Ports"), r.juce.addSectionHeading ("Ports"));
+              r.own.addItem ("None", 1);
+              r.own.addSeparator();
+              r.own.addSectionHeading ("Ports");
               int id = 2;
-              for (auto* n : { "IAC Bus 1", "Network Session", "Launchpad", "Keystep" }) { BOTH (r.own.addItem (n, id), r.juce.addItem (n, id)); ++id; }
-              BOTH (r.own.setItemEnabled (3, false), r.juce.setItemEnabled (3, false));
+              for (auto* n : { "IAC Bus 1", "Network Session", "Launchpad", "Keystep" }) { r.own.addItem (n, id); ++id; }
+              r.own.setItemEnabled (3, false);
           } },
         { "a JSFX list", { 20, 20, 220, 22 }, [] (ComboRig& r)
           {
               for (auto* n : { "Sine", "Triangle", "Saw", "Square", "Noise" })
-                  BOTH (r.own.addItem (n, r.own.getNumItems() + 1), r.juce.addItem (n, r.juce.getNumItems() + 1));
+                  r.own.addItem (n, r.own.getNumItems() + 1);
           } },
     };
     std::vector<std::string> juceStory, ownStory;
@@ -1966,30 +1263,30 @@ TEST ("ui (0197, layer 4): Kalibre's own combo box is clicked, chosen from, keye
         std::printf ("  %s\n", k.name);
         ComboRig r (k.where);
         k.fill (r);
-        BOTH (r.own.setTitle ("Timecode"), r.juce.setTitle ("Timecode"));
-        BOTH (r.own.setTooltip ("Frames a second"), r.juce.setTooltip ("Frames a second"));
+        r.own.setTitle ("Timecode");
+        r.own.setTooltip ("Frames a second");
         r.state();
         // Set from code: at once, a moment later (once however many), or not told.
-        BOTH (r.own.setSelectedId (2, kf::ui::ComboBox::Notify::sync), r.juce.setSelectedId (2, sendNotificationSync));
+        r.own.setSelectedId (2, kf::ui::ComboBox::Notify::sync);
         r.said ("set sync");
-        BOTH (r.own.setSelectedId (1, kf::ui::ComboBox::Notify::async), r.juce.setSelectedId (1, sendNotificationAsync));
-        BOTH (r.own.setSelectedItemIndex (2), r.juce.setSelectedItemIndex (2));
+        r.own.setSelectedId (1, kf::ui::ComboBox::Notify::async);
+        r.own.setSelectedItemIndex (2);
         r.said ("set async twice");
         // Run twice: the first time a JUCE message and one of Kalibre's both wait, the
         // second waits for the loop's next pass (only while JUCE is asked beside it).
         r.settle();
         r.settle();
-        BOTH (r.own.setSelectedId (4, kf::ui::ComboBox::Notify::none), r.juce.setSelectedId (4, dontSendNotification));
-        BOTH (r.own.setSelectedId (4), r.juce.setSelectedId (4));
+        r.own.setSelectedId (4, kf::ui::ComboBox::Notify::none);
+        r.own.setSelectedId (4);
         r.settle();
         r.state();
         // Words that are an item's choose it; others leave nothing chosen.
-        BOTH (r.own.kf::ui::ComboBox::setText ("25 fps"), r.juce.setText ("25 fps"));
-        BOTH (r.own.kf::ui::ComboBox::setText ("Free words"), r.juce.setText ("Free words"));
+        r.own.kf::ui::ComboBox::setText ("25 fps");
+        r.own.kf::ui::ComboBox::setText ("Free words");
         r.settle();
         r.state();
         // The keys: the next item that can be chosen, a modifier held not this box's.
-        BOTH (r.own.setSelectedItemIndex (0, kf::ui::ComboBox::Notify::none), r.juce.setSelectedItemIndex (0, dontSendNotification));
+        r.own.setSelectedItemIndex (0, kf::ui::ComboBox::Notify::none);
         using K = kf::ui::Key;
         for (auto kp : { K (K::down), K (K::down), K (K::right), K (K::up), K (K::left), K (K::down, kf::ui::Modifiers::shift, 0), K (K::space, {}, U' ') })
             r.key (kp);
@@ -1997,42 +1294,34 @@ TEST ("ui (0197, layer 4): Kalibre's own combo box is clicked, chosen from, keye
         r.state();
         // The wheel: passed on unless asked for; then a fifth of a notch an item.
         r.wheel (1.0f);
-        BOTH (r.own.setScrollWheelEnabled (true), r.juce.setScrollWheelEnabled (true));
+        r.own.setScrollWheelEnabled (true);
         for (auto d : { 0.1f, 0.15f, 0.5f, -0.3f, -1.0f }) { r.wheel (d); r.state(); }
         // A click: its menu, as wide as it, the chosen one under the keys; Down, Return chooses the next.
         r.choose (1, false);
         r.state();
         r.choose (0, true);   // Escape: nothing changes
         r.state();
-        BOTH (r.own.setEnabled (false), r.juce.juce::Component::setEnabled (false));
+        r.own.setEnabled (false);
         r.choose (1, false);   // greyed: no menu
-        BOTH (r.own.setEnabled (true), r.juce.juce::Component::setEnabled (true));
+        r.own.setEnabled (true);
         // Return shows the menu too. Read once JUCE's is on the screen, before its first look
         // round (50 ms on) shuts it because the tests' app isn't in front (waitForMenu): in the
         // app, in front, it stays open, as Kalibre's does (changed with the musician's OK,
         // 15 December, when lists became the Mac's own).
         {
             const K ret (K::enter);
-           #if KALIBRE_TESTS_ASK_JUCE
-            const bool j = static_cast<Component&> (r.juce).keyPressed (uikf::toJuce (ret));
-            r.juceSaid.push_back (ret.description().toStdString() + (j ? " used" : " not used"));
-           #endif
             const bool o = r.own.keyPressed (ret);
             r.ownSaid.push_back (ret.description().toStdString() + (o ? " used" : " not used"));
-           #if KALIBRE_TESTS_ASK_JUCE
-            r.waitForMenu (true);
-            r.juceSaid.push_back (r.juce.isPopupActive() ? "open" : "shut");
-           #endif
             // Kalibre's list shown (held by the test program) before it's hidden, as JUCE's
             // wait above gives it time to be: hidden before its posted show has run, either
             // box's list opens after all and the box stays open (JUCE's too, 20 December).
             r.waitForHeldList();
         }
         r.ownSaid.push_back (r.own.isPopupActive() ? "open" : "shut");
-        BOTH (r.own.hidePopup(), r.juce.hidePopup());
+        r.own.hidePopup();
         r.settle();
         // Cleared: nothing chosen; the menu says so.
-        BOTH (r.own.clear (kf::ui::ComboBox::Notify::none), r.juce.clear (dontSendNotification));
+        r.own.clear (kf::ui::ComboBox::Notify::none);
         r.state();
         r.choose (0, true);
         // The Mac's own list, where it's shown: over the box, as a pop-up button's (0199 layer 5).
@@ -2042,26 +1331,22 @@ TEST ("ui (0197, layer 4): Kalibre's own combo box is clicked, chosen from, keye
 
         // Heard by a screen reader the same.
         k.fill (r);
-        BOTH (r.own.setSelectedId (2, kf::ui::ComboBox::Notify::none), r.juce.setSelectedId (2, dontSendNotification));
-       #if KALIBRE_TESTS_ASK_JUCE
-        juceStory.push_back (r.heardJuce());
-       #endif
+        r.own.setSelectedId (2, kf::ui::ComboBox::Notify::none);
         ownStory.push_back (r.heardOwn());
 
         // Drawn: chosen, words not an item's, nothing chosen with words for that, greyed, the pointer over it.
         const auto name = "ui/combo-box-" + std::to_string (kindNumber++);
         off += r.drawnOff (name + "-chosen");
-        BOTH (r.own.kf::ui::ComboBox::setText ("Free words"), r.juce.setText ("Free words"));
+        r.own.kf::ui::ComboBox::setText ("Free words");
         off += r.drawnOff (name + "-words");
-        BOTH (r.own.setSelectedId (0, kf::ui::ComboBox::Notify::none), r.juce.setSelectedId (0, dontSendNotification));
-        BOTH (r.own.setTextWhenNothingSelected ("Choose..."), r.juce.setTextWhenNothingSelected ("Choose..."));
+        r.own.setSelectedId (0, kf::ui::ComboBox::Notify::none);
+        r.own.setTextWhenNothingSelected ("Choose...");
         off += r.drawnOff (name + "-none");
-        BOTH (r.own.setSelectedId (3, kf::ui::ComboBox::Notify::none), r.juce.setSelectedId (3, dontSendNotification));
+        r.own.setSelectedId (3, kf::ui::ComboBox::Notify::none);
         off += r.drawnOff (name + "-keys", true);   // holding the keys
-        BOTH (r.own.setEnabled (false), r.juce.juce::Component::setEnabled (false));
+        r.own.setEnabled (false);
         off += r.drawnOff (name + "-greyed");
     }
-    #undef BOTH
     CHECK_EQ (testing::keptUi::linesApart ("ui/combo-box", ownStory, juceStory), 0);
     CHECK_EQ (off, 0);
 }
@@ -2069,34 +1354,25 @@ TEST ("ui (0197, layer 4): Kalibre's own combo box is clicked, chosen from, keye
 TEST ("ui (0197, layer 4): Kalibre's own label draws its words as JUCE's did, squeezed, wrapped, greyed, and is heard the same")
 {
     testing::TheLook look;   // Kalibre's look, and JUCE's while it's here
-   #if KALIBRE_TESTS_ASK_JUCE
-    #define ASKED(...) , __VA_ARGS__
-   #else
-    #define ASKED(...)
-   #endif
     struct Kind
     {
         const char* name; kf::draw::Rect where; const char* words; std::function<void (theme::Label&)> set;
-       #if KALIBRE_TESTS_ASK_JUCE
-        std::function<void (Label&)> setJuce;
-       #endif
     };
     const Kind kinds[] {
         { "the articulations' delay", { 10, 10, 90, 22 }, "Delay (ms):",
           [] (theme::Label& o) { o.setFont (theme::font (theme::smallPoints)); o.setJustificationType (kf::draw::centredRight); }
-          ASKED ([] (Label& j) { j.setFont (kal::JuceCanvas::fontFor (theme::font (theme::smallPoints))); j.setJustificationType (Justification::centredRight); }) },
+           },
         { "an instrument knob's name", { 10, 10, 64, 14 }, "Filter Envelope Amount",
           [] (theme::Label& o) { o.setJustificationType (kf::draw::centred); o.setFont (theme::font (theme::smallPoints)); o.setTextColour (theme::textSecondary); }
-          ASKED ([] (Label& j) { j.setJustificationType (Justification::centred); j.setFont (kal::JuceCanvas::fontFor (theme::font (theme::smallPoints))); j.setColour (Label::textColourId, juceColour (theme::textSecondary)); }) },
+           },
         { "a JSFX setting's name", { 10, 10, 140, 22 }, "Transition time (ms)",
           [] (theme::Label& o) { o.setTextColour (theme::textSecondary); o.setFont (theme::font (theme::smallPoints)); }
-          ASKED ([] (Label& j) { j.setColour (Label::textColourId, juceColour (theme::textSecondary)); j.setFont (kal::JuceCanvas::fontFor (theme::font (theme::smallPoints))); }) },
+           },
         { "a JSFX's load error", { 10, 10, 360, 160 }, "This JSFX couldn't be loaded: line 12: unknown function 'gfx_blurt' in @gfx, and its "
                                                          "@init section refers to a file that isn't in its folder (Effects/Data/missing.wav).",
           [] (theme::Label& o) { o.setJustificationType (kf::draw::centred); o.setTextColour (theme::text); }
-          ASKED ([] (Label& j) { j.setJustificationType (Justification::centred); j.setColour (Label::textColourId, juceColour (theme::text)); }) },
+           },
     };
-    #undef ASKED
     std::vector<std::string> juceHeard, ownHeard;
     int off = 0, kindNumber = 0;
     for (auto& k : kinds)
@@ -2113,50 +1389,25 @@ TEST ("ui (0197, layer 4): Kalibre's own label draws its words as JUCE's did, sq
         kf::ui::Window window (ownParent);
         window.setSize (600, 300);
         k.set (own);
-       #if KALIBRE_TESTS_ASK_JUCE
-        SolidGround holder;
-        holder.setBounds (0, 0, 600, 300);
-        holder.addToDesktop (0);
-        holder.setVisible (true);
-        Label juce ({}, k.words);
-        holder.addAndMakeVisible (juce);
-        juce.setBounds ((int) k.where.x, (int) k.where.y, (int) k.where.w, (int) k.where.h);
-        k.setJuce (juce);
-       #endif
         const auto name = "ui/label-" + std::to_string (kindNumber++);
         auto drawnOff = [&] (const std::string& what)
         {
             const auto ours = kf::draw::Image::drawn (600, 300, 1.0f, [&] (kf::draw::Canvas& c) { window.paint (c, { 0, 0, 600, 300 }); })
                                   .clipped ((int) k.where.x, (int) k.where.y, (int) k.where.w, (int) k.where.h);
             kf::draw::Image juces;
-           #if KALIBRE_TESTS_ASK_JUCE
-            juces = testing::keptUi::kfPicture (holder.createComponentSnapshot ({ (int) k.where.x, (int) k.where.y, (int) k.where.w, (int) k.where.h }, true, 1.0f));
-           #endif
             return testing::keptUi::offFromJuce (kf::String (name + "-" + what), ours, juces);
         };
         off += drawnOff ("words");
         own.setText ("Something else");
         CHECK_EQ (drawnOff ("words"), 1);   // the comparison sees the words
         own.setText (k.words);
-       #if KALIBRE_TESTS_ASK_JUCE
-        juce.setEnabled (false);
-       #endif
         own.setEnabled (false);
         off += drawnOff ("greyed");
-       #if KALIBRE_TESTS_ASK_JUCE
-        juce.setEnabled (true);
-        juce.setText ("Changed", dontSendNotification);
-        juce.setTooltip ("A tip");
-        juceHeard.push_back (testing::keptUi::juceHeardLine (juce));
-       #endif
         own.setEnabled (true);
         own.setText ("Changed");
         off += drawnOff ("changed");
         own.setTooltip ("A tip");
         ownHeard.push_back (testing::keptUi::heardLine (own));
-       #if KALIBRE_TESTS_ASK_JUCE
-        holder.removeFromDesktop();
-       #endif
     }
     CHECK_EQ (testing::keptUi::linesApart ("ui/label-heard", ownHeard, juceHeard), 0);
     CHECK_EQ (off, 0);
@@ -2182,20 +1433,6 @@ struct OwnStripes : kf::ui::View
             }
     }
 };
-#if KALIBRE_TESTS_ASK_JUCE
-struct JuceStripes : Component
-{
-    void paint (Graphics& g) override
-    {
-        for (int y = 0; y < getHeight(); y += 20)
-            for (int x = 0; x < getWidth(); x += 30)
-            {
-                g.setColour (Colour (stripe (x, y).argb));
-                g.fillRect (x, y, 30, 20);
-            }
-    }
-};
-#endif
 
 // JUCE's words for a point and a rectangle (Point::toString, Rectangle::toString).
 std::string pointWords (int x, int y) { return std::to_string (x) + ", " + std::to_string (y); }
@@ -2211,30 +1448,9 @@ struct ViewportRig
     std::vector<std::string> juceSaid, ownSaid;
     kf::draw::IntRect place;
     double clock = 1000;
-   #if KALIBRE_TESTS_ASK_JUCE
-    struct Port : Viewport
-    {
-        std::vector<std::string>* log = nullptr;
-        void visibleAreaChanged (const Rectangle<int>& r) override { if (log) log->push_back ("seen " + rectWords (r.getX(), r.getY(), r.getWidth(), r.getHeight())); }
-    };
-    SolidGround holder;
-    Port juce;
-    JuceStripes juceContent;
-   #endif
 
     ViewportRig (kf::draw::IntRect where, int w, int h, bool vertical, bool horizontal) : place (where)
     {
-       #if KALIBRE_TESTS_ASK_JUCE
-        holder.setBounds (0, 0, 700, 500);
-        holder.addToDesktop (0);
-        holder.setVisible (true);
-        holder.addAndMakeVisible (juce);
-        juce.log = &juceSaid;
-        juce.setBounds (where.x, where.y, where.w, where.h);
-        juceContent.setSize (w, h);
-        juce.setViewedComponent (&juceContent, false);
-        juce.setScrollBarsShown (vertical, horizontal);
-       #endif
         ownParent.setBounds ({ 0, 0, 700, 500 });
         own.setVisible (true);
         ownParent.add (own);
@@ -2247,9 +1463,6 @@ struct ViewportRig
         window->setSize (700, 500);
         juceSaid.clear(); ownSaid.clear();
     }
-   #if KALIBRE_TESTS_ASK_JUCE
-    ~ViewportRig() { holder.removeFromDesktop(); }
-   #endif
     void settle (int ms = 60) { kf::messages::runDispatchLoopUntil (ms); }
     void said (std::vector<std::string>& log, const std::string& after, int px, int py, bool vb, bool hb, int vs, int vl, int hs, int hl, int ax, int ay, int aw, int ah)
     {
@@ -2258,29 +1471,6 @@ struct ViewportRig
     }
     void state (const std::string& after)
     {
-       #if KALIBRE_TESTS_ASK_JUCE
-        {
-            auto& jv = juce.getVerticalScrollBar(); auto& jh = juce.getHorizontalScrollBar();
-            // JUCE's thumb, from the bar's own sums: where it starts and how long.
-            auto thumbOf = [] (ScrollBar& b) -> std::pair<int, int>
-            {
-                const int len = b.isVertical() ? b.getHeight() : b.getWidth();
-                const int minThumb = jmin (b.getWidth(), b.getHeight()) * 2;
-                if (len < 32 + minThumb) return { 0, 0 };
-                const double total = b.getRangeLimit().getLength(), seen = b.getCurrentRangeSize();
-                int size = roundToInt (total > 0 ? (seen * len) / total : len);
-                if (size < minThumb) size = jmin (minThumb, len - 1);
-                if (size > len) size = len;
-                int start = 0;
-                if (total > seen) start += roundToInt (((b.getCurrentRangeStart() - b.getMinimumRangeLimit()) * (len - size)) / (total - seen));
-                return { start, size };
-            };
-            const auto [jvs, jvl] = thumbOf (jv);
-            const auto [jhs, jhl] = thumbOf (jh);
-            const auto a = juce.getViewArea();
-            said (juceSaid, after, juce.getViewPositionX(), juce.getViewPositionY(), jv.isVisible(), jh.isVisible(), jvs, jvl, jhs, jhl, a.getX(), a.getY(), a.getWidth(), a.getHeight());
-        }
-       #endif
         auto& ov = own.getVerticalScrollBar(); auto& oh = own.getHorizontalScrollBar();
         const auto a = own.getViewArea();
         said (ownSaid, after, own.getViewPositionX(), own.getViewPositionY(), ov.isVisible(), oh.isVisible(), ov.thumbStartPosition(), ov.thumbLength(),
@@ -2299,16 +1489,6 @@ struct ViewportRig
     // Over what's scrolled: JUCE's told straight, which passes it to its scroll view.
     void wheel (float dx, float dy, kf::ui::Modifiers m)
     {
-       #if KALIBRE_TESTS_ASK_JUCE
-        {
-            MouseWheelDetails w;
-            w.deltaX = dx; w.deltaY = dy; w.isReversed = false; w.isSmooth = false; w.isInertial = false;
-            Component& comp = juceContent;
-            const MouseEvent e (Desktop::getInstance().getMainMouseSource(), { 10.0f, 10.0f }, uikf::toJuce (m), MouseInputSource::defaultPressure,
-                                0.0f, 0.0f, 0.0f, 0.0f, &comp, &comp, Time (2000000), { 10.0f, 10.0f }, Time (2000000), 0, false);
-            comp.mouseWheelMove (e, w);
-        }
-       #endif
         kf::ui::Wheel w;
         w.deltaX = dx; w.deltaY = dy;
         // Kalibre's by its window, which passes on a wheel what's scrolled doesn't use.
@@ -2318,9 +1498,6 @@ struct ViewportRig
     }
     void key (const kf::ui::Key& k)
     {
-       #if KALIBRE_TESTS_ASK_JUCE
-        juceSaid.push_back (uikf::toJuce (k).getTextDescription().toStdString() + (juce.keyPressed (uikf::toJuce (k)) ? " used" : " not used"));
-       #endif
         ownSaid.push_back (k.description().toStdString() + (own.keyPressed (k) ? " used" : " not used"));
         settle();
     }
@@ -2328,31 +1505,15 @@ struct ViewportRig
     void onBar (bool vertical, int at, int to, int holdMs)
     {
         auto point = [vertical] (int p) { return vertical ? kf::draw::Point { 4.0f, (float) p } : kf::draw::Point { (float) p, 4.0f }; };
-       #if KALIBRE_TESTS_ASK_JUCE
-        Component& jb = vertical ? (Component&) juce.getVerticalScrollBar() : (Component&) juce.getHorizontalScrollBar();
-        auto ev = [&] (int p, bool down)
-        {
-            const Point<float> pt (point (p).x, point (p).y), from (point (at).x, point (at).y);
-            return MouseEvent (Desktop::getInstance().getMainMouseSource(), pt, down ? ModifierKeys (ModifierKeys::leftButtonModifier) : ModifierKeys(),
-                               MouseInputSource::defaultPressure, 0.0f, 0.0f, 0.0f, 0.0f, &jb, &jb, Time (3000000), from, Time (3000000), 1, p != at);
-        };
-        jb.mouseDown (ev (at, true));
-       #endif
         kf::ui::View& ob = vertical ? (kf::ui::View&) own.getVerticalScrollBar() : (kf::ui::View&) own.getHorizontalScrollBar();
         const double t = clock;
         clock += 10;
         ob.mouseDown (mouseAt (point (at), point (at), kf::ui::Modifiers::leftButton, t, false));
         if (to != at)
         {
-           #if KALIBRE_TESTS_ASK_JUCE
-            jb.mouseDrag (ev (to, true));
-           #endif
             ob.mouseDrag (mouseAt (point (to), point (at), kf::ui::Modifiers::leftButton, t, true));
         }
         settle (holdMs);
-       #if KALIBRE_TESTS_ASK_JUCE
-        jb.mouseUp (ev (to, false));
-       #endif
         ob.mouseUp (mouseAt (point (to), point (at), {}, t, to != at));
         settle();
     }
@@ -2365,9 +1526,6 @@ struct ViewportRig
         auto part = [&] (const std::string& what, kf::draw::IntRect r)
         {
             kf::draw::Image juces;
-           #if KALIBRE_TESTS_ASK_JUCE
-            juces = testing::keptUi::kfPicture (holder.createComponentSnapshot ({ r.x, r.y, r.w, r.h }, true, 1.0f));
-           #endif
             return testing::keptUi::offFromJuce (kf::String (name + what), all.clipped (r.x, r.y, r.w, r.h), juces);
         };
         int off = part ("", place);
@@ -2380,18 +1538,12 @@ struct ViewportRig
         }
         return off;
     }
-   #if KALIBRE_TESTS_ASK_JUCE
-    #define VIEWPORT_BOTH(own_, juce_) do { juce_; own_; } while (false)
-   #else
-    #define VIEWPORT_BOTH(own_, juce_) do { own_; } while (false)
-   #endif
 };
 } // namespace
 
 TEST ("ui (0197, layer 4): Kalibre's own scroll view and scroll bars scroll by the wheel, the keys, dragging and clicking as JUCE's, told, heard and drawn the same")
 {
     testing::TheLook look;
-    #define BOTH VIEWPORT_BOTH
     using M = kf::ui::Modifiers;
     using K = kf::ui::Key;
     struct Kind { const char* name; kf::draw::IntRect where; int w, h; bool vertical, horizontal; };
@@ -2414,7 +1566,7 @@ TEST ("ui (0197, layer 4): Kalibre's own scroll view and scroll bars scroll by t
         off += drawnOff();
         for (auto [x, y] : { std::pair (0, 130), std::pair (5000, 5000), std::pair (-40, -40), std::pair (77, 401) })
         {
-            BOTH (r.own.setViewPosition (x, y), r.juce.setViewPosition (x, y));
+            r.own.setViewPosition (x, y);
             r.settle();
             r.state ("set " + std::to_string (x) + "," + std::to_string (y));
         }
@@ -2442,32 +1594,29 @@ TEST ("ui (0197, layer 4): Kalibre's own scroll view and scroll bars scroll by t
             r.state ("thumb dragged");
             r.onBar (vertical, end, end, 60);
             r.state ("track clicked");
-            BOTH (r.own.setViewPosition (0, 0), r.juce.setViewPosition (0, 0));
+            r.own.setViewPosition (0, 0);
             r.onBar (vertical, end, end, 1500);
             r.state ("track held");
             off += drawnOff();
         }
         // A screen reader: its bars.
         ownStory.push_back (std::string (k.name) + ": heard " + testing::keptUi::heardLine (k.vertical ? (kf::ui::View&) r.own.getVerticalScrollBar() : (kf::ui::View&) r.own.getHorizontalScrollBar()));
-       #if KALIBRE_TESTS_ASK_JUCE
-        juceStory.push_back (std::string (k.name) + ": heard " + testing::keptUi::juceHeardLine (k.vertical ? (Component&) r.juce.getVerticalScrollBar() : (Component&) r.juce.getHorizontalScrollBar()));
-       #endif
         // The content resized, then the view: the bars come and go, the place kept in range.
-        BOTH (r.ownContent.setSize (k.w / 2, k.h / 2), r.juceContent.setSize (k.w / 2, k.h / 2));
+        r.ownContent.setSize (k.w / 2, k.h / 2);
         r.settle();
         r.state ("content halved");
-        BOTH (r.ownContent.setSize (100, 100), r.juceContent.setSize (100, 100));
+        r.ownContent.setSize (100, 100);
         r.settle();
         r.state ("content small");
-        BOTH (r.ownContent.setSize (k.w, k.h), r.juceContent.setSize (k.w, k.h));
-        BOTH (r.own.setViewPosition (k.w, k.h), r.juce.setViewPosition (k.w, k.h));
-        BOTH (r.own.setSize (k.where.w + 60, k.where.h + 40), r.juce.setSize (k.where.w + 60, k.where.h + 40));
+        r.ownContent.setSize (k.w, k.h);
+        r.own.setViewPosition (k.w, k.h);
+        r.own.setSize (k.where.w + 60, k.where.h + 40);
         r.settle();
         r.state ("view grown at the end");
-        BOTH (r.own.setSingleStepSizes (5, 7), r.juce.setSingleStepSizes (5, 7));
+        r.own.setSingleStepSizes (5, 7);
         r.wheel (0.1f, 0.1f, {});
         r.state ("small steps");
-        BOTH (r.own.setScrollBarThickness (14), r.juce.setScrollBarThickness (14));
+        r.own.setScrollBarThickness (14);
         r.settle();
         r.state ("thicker bars");
         r.place = { k.where.x, k.where.y, k.where.w + 60, k.where.h + 40 };
@@ -2475,7 +1624,6 @@ TEST ("ui (0197, layer 4): Kalibre's own scroll view and scroll bars scroll by t
         for (auto& l : r.juceSaid) juceStory.push_back (std::string (k.name) + ": " + l);
         for (auto& l : r.ownSaid) ownStory.push_back (std::string (k.name) + ": " + l);
     }
-    #undef BOTH
     CHECK_EQ (testing::keptUi::linesApart ("ui/scroll-view", ownStory, juceStory), 0);
     CHECK_EQ (off, 0);
 }
@@ -2494,21 +1642,6 @@ struct ListData
         g.setFont (kf::draw::ofHeight (14.0f));
         g.drawText ("Row number " + std::to_string (row), 6, 0, w - 12, h, kf::draw::centredLeft, true);
     }
-   #if KALIBRE_TESTS_ASK_JUCE
-    static void paintJuceRow (Graphics& g, int row, int w, int h, bool selected)
-    {
-        g.fillAll (juceColour (selected ? theme::accent : ((row % 2) != 0 ? theme::raised : theme::sunken)));
-        g.setColour (juceColour (selected ? theme::ground : theme::text));
-        g.setFont (Font (FontOptions (14.0f)));
-        g.drawText ("Row number " + String (row), 6, 0, w - 12, h, Justification::centredLeft, true);
-    }
-    static std::string rowsOf (const SparseSet<int>& s)
-    {
-        std::string out;
-        for (int i = 0; i < s.getNumRanges(); ++i) out += std::to_string (s.getRange (i).getStart()) + "-" + std::to_string (s.getRange (i).getEnd()) + " ";
-        return out.empty() ? out : out.substr (0, out.size() - 1);
-    }
-   #endif
     static std::string rowsOf (const kf::ui::RowSet& s)
     {
         std::string out;
@@ -2517,22 +1650,6 @@ struct ListData
     }
 };
 
-#if KALIBRE_TESTS_ASK_JUCE
-struct JuceListModel : ListBoxModel, ListData
-{
-    int getNumRows() override { return rows; }
-    void paintListBoxItem (int row, Graphics& g, int w, int h, bool s) override { paintJuceRow (g, row, w, h, s); }
-    void listBoxItemClicked (int row, const MouseEvent& e) override { log->push_back ("clicked " + std::to_string (row) + " at " + pointWords (e.getPosition().x, e.getPosition().y)); }
-    void listBoxItemDoubleClicked (int row, const MouseEvent&) override { log->push_back ("double-clicked " + std::to_string (row)); }
-    void selectedRowsChanged (int last) override { log->push_back ("chosen, last " + std::to_string (last)); }
-    void deleteKeyPressed (int row) override { log->push_back ("delete " + std::to_string (row)); }
-    void returnKeyPressed (int row) override { log->push_back ("return " + std::to_string (row)); }
-    void listWasScrolled() override { log->push_back ("scrolled"); }
-    var getDragSourceDescription (const SparseSet<int>& r) override { log->push_back ("drag? " + rowsOf (r)); return {}; }
-    String getTooltipForRow (int row) override { return row == 2 ? "The second's tip" : String(); }
-    String getNameForRow (int row) override { return row == 1 ? String ("Called one") : ListBoxModel::getNameForRow (row); }
-};
-#endif
 
 struct OwnListModel : theme::ListBoxModel, ListData
 {
@@ -2559,11 +1676,6 @@ struct ListRig
     std::vector<std::string> juceSaid, ownSaid;
     kf::draw::IntRect place { 10, 10, 220, 200 };
     double clock = 1000;
-   #if KALIBRE_TESTS_ASK_JUCE
-    SolidGround holder;
-    ListBox juce { "Sounds" };
-    JuceListModel juceModel;
-   #endif
 
     ListRig()
     {
@@ -2575,45 +1687,24 @@ struct ListRig
         own.setBounds (kf::draw::Rect { (float) place.x, (float) place.y, (float) place.w, (float) place.h });
         window = std::make_unique<kf::ui::Window> (ownParent);
         window->setSize (500, 400);
-       #if KALIBRE_TESTS_ASK_JUCE
-        holder.setBounds (0, 0, 500, 400);
-        holder.addToDesktop (0);
-        holder.setVisible (true);
-        juceModel.log = &juceSaid;
-        juce.setModel (&juceModel);
-        holder.addAndMakeVisible (juce);
-        juce.setBounds (place.x, place.y, place.w, place.h);
-       #endif
         settle();
         juceSaid.clear(); ownSaid.clear();
     }
     ~ListRig()
     {
         own.setModel (nullptr);
-       #if KALIBRE_TESTS_ASK_JUCE
-        juce.setModel (nullptr);
-        holder.removeFromDesktop();
-       #endif
     }
     void settle (int ms = 80) { kf::messages::runDispatchLoopUntil (ms); }
     // The same done to both (JUCE's first, as it always was), then where they stand.
     template <typename Own, typename Juce> void both (const std::string& what, Own&& o, [[maybe_unused]] Juce&& j)
     {
         juceSaid.push_back (what); ownSaid.push_back (what);
-       #if KALIBRE_TESTS_ASK_JUCE
-        j (juce);
-       #endif
         o (own);
         settle();
         state();
     }
     void state()
     {
-       #if KALIBRE_TESTS_ASK_JUCE
-        juceSaid.push_back ("  " + ListData::rowsOf (juce.getSelectedRows()) + " last " + std::to_string (juce.getLastRowSelected()) + " row0 " + std::to_string (juce.getSelectedRow())
-                            + " at " + std::to_string (juce.getViewport()->getViewPositionY()) + (juce.getVerticalScrollBar().isVisible() ? " bar" : "")
-                            + " width " + std::to_string (juce.getVisibleRowWidth()) + " on screen " + std::to_string (juce.getNumRowsOnScreen()));
-       #endif
         ownSaid.push_back ("  " + ListData::rowsOf (own.getSelectedRows()) + " last " + std::to_string (own.getLastRowSelected()) + " row0 " + std::to_string (own.getSelectedRow())
                            + " at " + std::to_string (own.getViewport().getViewPositionY()) + (own.getVerticalScrollBar().isVisible() ? " bar" : "")
                            + " width " + std::to_string (own.getVisibleRowWidth()) + " on screen " + std::to_string (own.getNumRowsOnScreen()));
@@ -2623,9 +1714,6 @@ struct ListRig
         both ("key " + k.description().toStdString(), [&] (theme::ListBox& l) { ownSaid.push_back (l.keyPressed (k) ? "  used" : "  not used"); },
               [&] ([[maybe_unused]] auto& l)
               {
-                 #if KALIBRE_TESTS_ASK_JUCE
-                  juceSaid.push_back (l.keyPressed (uikf::toJuce (k)) ? "  used" : "  not used");
-                 #endif
               });
     }
     kf::ui::Mouse mouseAt (kf::draw::Point p, kf::draw::Point from, kf::ui::Modifiers mods, double time, bool moved, int clicks)
@@ -2668,27 +1756,6 @@ struct ListRig
               },
               [&] ([[maybe_unused]] auto& list)
               {
-                 #if KALIBRE_TESTS_ASK_JUCE
-                  auto* hit = list.getComponentAt (Point<int> (at.x, at.y));
-                  if (hit == nullptr) return;
-                  const auto local = hit->getLocalPoint (&list, Point<int> (at.x, at.y)).toFloat();
-                  const auto to = dragged ? hit->getLocalPoint (&list, Point<int> (dragTo.x, dragTo.y)).toFloat() : local;
-                  auto ev = [&] (Point<float> p, ModifierKeys m, bool moved, int clicks)
-                  {
-                      return MouseEvent (Desktop::getInstance().getMainMouseSource(), p, m, MouseInputSource::defaultPressure, 0.0f, 0.0f, 0.0f, 0.0f,
-                                         hit, hit, Time (4000000), local, Time (4000000), clicks, moved);
-                  };
-                  const auto jdown = uikf::toJuce (down), jup = uikf::toJuce (mods.withoutButtons());
-                  hit->mouseDown (ev (local, jdown, false, 1));
-                  if (dragged) hit->mouseDrag (ev (to, jdown, true, 1));
-                  hit->mouseUp (ev (to, jup, dragged, 1));
-                  if (twice)
-                  {
-                      hit->mouseDown (ev (local, jdown, false, 2));
-                      hit->mouseUp (ev (local, jup, false, 2));
-                      hit->mouseDoubleClick (ev (local, jup, false, 2));
-                  }
-                 #endif
               });
     }
     void wheel (float dy)
@@ -2706,14 +1773,6 @@ struct ListRig
               },
               [&] ([[maybe_unused]] auto& list)
               {
-                 #if KALIBRE_TESTS_ASK_JUCE
-                  MouseWheelDetails w;
-                  w.deltaX = 0.0f; w.deltaY = dy; w.isReversed = false; w.isSmooth = false; w.isInertial = false;
-                  auto* hit = list.getComponentAt (Point<int> (40, 40));
-                  const MouseEvent e (Desktop::getInstance().getMainMouseSource(), { 40.0f, 40.0f }, ModifierKeys(), MouseInputSource::defaultPressure,
-                                      0.0f, 0.0f, 0.0f, 0.0f, hit, hit, Time (5000000), { 40.0f, 40.0f }, Time (5000000), 0, false);
-                  hit->mouseWheelMove (e, w);
-                 #endif
               });
     }
     // What a screen reader finds: the list, and each row it can reach.
@@ -2744,40 +1803,8 @@ struct ListRig
         }
         return out;
     }
-   #if KALIBRE_TESTS_ASK_JUCE
-    std::string heardJuce()
-    {
-        namespace kept = testing::keptUi;
-        auto* h = juce.getAccessibilityHandler();
-        if (h == nullptr) return "nothing";
-        std::string out = std::string (kept::roleName (h->getRole())) + " " + h->getTitle().toStdString();
-        if (auto* t = h->getTableInterface())
-        {
-            out += " rows " + std::to_string (t->getNumRows()) + " columns " + std::to_string (t->getNumColumns());
-            for (int r = 0; r < t->getNumRows(); ++r)
-                if (auto* rh = t->getRowHandler (r))
-                {
-                    const auto s = rh->getCurrentState();
-                    const auto& a = rh->getActions();
-                    const auto span = t->getRowSpan (*rh);
-                    auto* cell = rh->getCellInterface();
-                    out += " | " + std::to_string (r) + ": " + kept::roleName (rh->getRole()) + " " + rh->getTitle().toStdString() + " / " + rh->getHelp().toStdString()
-                         + (s.isIgnored() ? " ignored" : "") + (s.isSelectable() ? " selectable" : "") + (s.isMultiSelectable() ? " several" : "")
-                         + (s.isSelected() ? " selected" : "") + (s.isAccessibleOffscreen() ? " offscreen" : "")
-                         + (a.contains (AccessibilityActionType::focus) ? " focus" : "") + (a.contains (AccessibilityActionType::press) ? " press" : "")
-                         + (a.contains (AccessibilityActionType::toggle) ? " toggle" : "")
-                         + " span " + (span.hasValue() ? std::to_string (span->begin) + "+" + std::to_string (span->num) : std::string ("none"))
-                         + (cell != nullptr && cell->getTableHandler() == h ? " in it" : " not in it");
-                }
-        }
-        return out;
-    }
-   #endif
     void heard (const std::string& when)
     {
-       #if KALIBRE_TESTS_ASK_JUCE
-        juceSaid.push_back ("heard " + when + ": " + heardJuce());
-       #endif
         ownSaid.push_back ("heard " + when + ": " + heardOwn());
     }
     // Drawn on a solid ground; 1 if Kalibre's is off from JUCE's.
@@ -2787,19 +1814,12 @@ struct ListRig
         own.giveAwayKeyboardFocus();
         const auto all = kf::draw::Image::drawn (500, 400, 1.0f, [&] (kf::draw::Canvas& c) { window->paint (c, { 0, 0, 500, 400 }); });
         kf::draw::Image juces;
-       #if KALIBRE_TESTS_ASK_JUCE
-        Component::unfocusAllComponents();
-        juces = testing::keptUi::kfPicture (holder.createComponentSnapshot ({ place.x, place.y, place.w, place.h }, true, 1.0f));
-       #endif
         int off = testing::keptUi::offFromJuce (kf::String (name), all.clipped (place.x, place.y, place.w, place.h), juces);
         // Its bar on its own as well, where its thumb shows (JUCE's is in the same place).
         if (own.getVerticalScrollBar().isVisible())
         {
             const auto a = window->areaOf (own.getVerticalScrollBar());
             const kf::draw::IntRect r { (int) a.x, (int) a.y, (int) a.w, (int) a.h };
-           #if KALIBRE_TESTS_ASK_JUCE
-            juces = testing::keptUi::kfPicture (holder.createComponentSnapshot ({ r.x, r.y, r.w, r.h }, true, 1.0f));
-           #endif
             off += testing::keptUi::offFromJuce (kf::String (name + "-bar"), all.clipped (r.x, r.y, r.w, r.h), juces);
         }
         return off;
@@ -2810,11 +1830,7 @@ struct ListRig
 TEST ("ui (0197, layer 4): Kalibre's own list is chosen from by clicks, keys and a screen reader, scrolled and drawn as JUCE's, its model told the same")
 {
     testing::TheLook look;   // Kalibre's look, and JUCE's while it's here
-   #if KALIBRE_TESTS_ASK_JUCE
-    using JL = ListBox;
-   #else
     using JL = theme::ListBox;   // not asked: JUCE's side is never run
-   #endif
     using L = theme::ListBox;
     using M = kf::ui::Modifiers;
     using K = kf::ui::Key;
@@ -2860,25 +1876,16 @@ TEST ("ui (0197, layer 4): Kalibre's own list is chosen from by clicks, keys and
         r.both ("several chosen", [] (L& l) { kf::ui::RowSet s; s.addRange (2, 5); s.addRange (30, 33); l.setSelectedRows (s); },
                 [] ([[maybe_unused]] JL& l)
                 {
-                   #if KALIBRE_TESTS_ASK_JUCE
-                    SparseSet<int> s; s.addRange ({ 2, 5 }); s.addRange ({ 30, 33 }); l.setSelectedRows (s);
-                   #endif
                 });
         r.both ("fewer rows", [&] (L& l) { r.ownModel.rows = 4; l.updateContent(); },
                 [&] ([[maybe_unused]] JL& l)
                 {
-                   #if KALIBRE_TESTS_ASK_JUCE
-                    r.juceModel.rows = 4; l.updateContent();
-                   #endif
                 });
         off += r.drawnOff (name());
         r.heard ("with four rows");
         r.both ("many rows, taller, outlined", [&] (L& l) { r.ownModel.rows = 300; l.updateContent(); l.setRowHeight (30); l.setOutlineThickness (2); },
                 [&] ([[maybe_unused]] JL& l)
                 {
-                   #if KALIBRE_TESTS_ASK_JUCE
-                    r.juceModel.rows = 300; l.updateContent(); l.setRowHeight (30); l.setOutlineThickness (2);
-                   #endif
                 });
         off += r.drawnOff (name());
         r.both ("150 in sight", [] (L& l) { l.scrollToEnsureRowIsOnscreen (150); }, [] (JL& l) { l.scrollToEnsureRowIsOnscreen (150); });
@@ -2889,13 +1896,6 @@ TEST ("ui (0197, layer 4): Kalibre's own list is chosen from by clicks, keys and
             std::snprintf (words, sizeof (words), "%.4f", position);
             return "where " + std::string (words) + " " + std::to_string (row) + " " + std::to_string (insertion) + " " + rectWords (x, y, w, h);
         };
-       #if KALIBRE_TESTS_ASK_JUCE
-        {
-            const auto jp = r.juce.getRowPosition (150, true);
-            r.juceSaid.push_back (where (r.juce.getVerticalPosition(), r.juce.getRowContainingPosition (30, 100), r.juce.getInsertionIndexForPosition (30, 100),
-                                         jp.getX(), jp.getY(), jp.getWidth(), jp.getHeight()));
-        }
-       #endif
         const auto rp = r.own.getRowPosition (150, true);
         r.ownSaid.push_back (where (r.own.getVerticalPosition(), r.own.getRowContainingPosition (30, 100), r.own.getInsertionIndexForPosition (30, 100),
                                     (int) rp.x, (int) rp.y, (int) rp.w, (int) rp.h));
@@ -2917,11 +1917,6 @@ TEST ("ui (0197, layer 4): Kalibre's own list is chosen from by clicks, keys and
                     },
                     [&] ([[maybe_unused]] JL& l)
                     {
-                       #if KALIBRE_TESTS_ASK_JUCE
-                        auto* t = l.getAccessibilityHandler()->getTableInterface();
-                        if (auto* h = t->getRowHandler (155))
-                            h->getActions().invoke (a == Act::focus ? AccessibilityActionType::focus : a == Act::toggle ? AccessibilityActionType::toggle : AccessibilityActionType::press);
-                       #endif
                     });
         };
         act (Act::focus, "heard: focus 155");
@@ -2946,10 +1941,6 @@ struct TextBoxRig
     std::unique_ptr<kf::ui::Window> window;
     std::vector<std::string> juceSaid, ownSaid;
     kf::draw::IntRect place;
-   #if KALIBRE_TESTS_ASK_JUCE
-    SolidGround holder;
-    TextEditor juce;
-   #endif
 
     explicit TextBoxRig (kf::draw::IntRect where) : place (where)
     {
@@ -2963,21 +1954,7 @@ struct TextBoxRig
         own.onReturnKey = [this] { ownSaid.push_back ("return"); };
         own.onEscapeKey = [this] { ownSaid.push_back ("escape"); };
         own.onFocusLost = [this] { ownSaid.push_back ("focus lost"); };
-       #if KALIBRE_TESTS_ASK_JUCE
-        holder.setBounds (0, 0, 600, 200);
-        holder.addToDesktop (0);
-        holder.setVisible (true);
-        holder.addAndMakeVisible (juce);
-        juce.setBounds (where.x, where.y, where.w, where.h);
-        juce.onTextChange = [this] { juceSaid.push_back ("change " + juce.getText().toStdString()); };
-        juce.onReturnKey = [this] { juceSaid.push_back ("return"); };
-        juce.onEscapeKey = [this] { juceSaid.push_back ("escape"); };
-        juce.onFocusLost = [this] { juceSaid.push_back ("focus lost"); };
-       #endif
     }
-   #if KALIBRE_TESTS_ASK_JUCE
-    ~TextBoxRig() { holder.removeFromDesktop(); }
-   #endif
     kf::ui::TextInput& ownInput() { return *kf::ui::heard::textOf (own); }
 
     // What each holds: its words, caret, what's chosen and where the caret is drawn (in
@@ -2987,14 +1964,6 @@ struct TextBoxRig
         return text + " | caret " + std::to_string (caret) + " | chosen " + std::to_string (from) + "-" + std::to_string (to)
              + (withPlace ? " | at " + rectWords (x, y, w, h) : std::string());
     }
-   #if KALIBRE_TESTS_ASK_JUCE
-    std::string juceState (bool withPlace)
-    {
-        const auto r = juce.getHighlightedRegion();
-        const auto c = juce.getCaretRectangleForCharIndex (juce.getCaretPosition());
-        return state (juce.getText().toStdString(), juce.getCaretPosition(), r.getStart(), r.getEnd(), withPlace, c.getX(), c.getY(), c.getWidth(), c.getHeight());
-    }
-   #endif
     std::string ownState (bool withPlace)
     {
         auto& t = ownInput();
@@ -3008,9 +1977,6 @@ struct TextBoxRig
     {
         for (auto& k : ks)
         {
-           #if KALIBRE_TESTS_ASK_JUCE
-            juce.keyPressed (uikf::toJuce (k));
-           #endif
             own.keyPressed (k);
         }
         settle();
@@ -3026,15 +1992,6 @@ struct TextBoxRig
     void system (kf::ui::TextInput::Range replace, const char* utf8, bool composing)
     {
         const auto t = kf::String::fromUTF8 (utf8);
-       #if KALIBRE_TESTS_ASK_JUCE
-        {
-            TextInputTarget& tt = juce;
-            tt.setHighlightedRegion ({ replace.start, replace.end });
-            tt.insertTextAtCaret (String::fromUTF8 (utf8));
-            if (composing) tt.setTemporaryUnderlining ({ juce::Range<int>::withStartAndLength (replace.start, t.length()) });
-            else tt.setTemporaryUnderlining ({});
-        }
-       #endif
         auto& tt = ownInput();
         tt.chooseText (replace);
         tt.type (t);
@@ -3047,26 +2004,6 @@ struct TextBoxRig
     // Straight to each, as JUCE's is told.
     void gesture (std::vector<At> steps)
     {
-       #if KALIBRE_TESTS_ASK_JUCE
-        {
-            Component& comp = juce;
-            Point<float> from;
-            int n = 0;
-            for (auto& [step, p, m] : steps)
-            {
-                const Point<float> at (p.x, p.y);
-                if (step == down) from = at;
-                const auto t = Time (1000000 + ++n * 10);
-                const int clicks = step == dbl ? 2 : step == triple ? 3 : 1;
-                const MouseEvent e (Desktop::getInstance().getMainMouseSource(), at, uikf::toJuce (kf::ui::Modifiers (m)), MouseInputSource::defaultPressure,
-                                    0.0f, 0.0f, 0.0f, 0.0f, &comp, &comp, t, from, t, clicks, step == drag && at != from);
-                if (step == down) comp.mouseDown (e);
-                else if (step == drag) comp.mouseDrag (e);
-                else if (step == up) comp.mouseUp (e);
-                else comp.mouseDoubleClick (e);
-            }
-        }
-       #endif
         kf::draw::Point from;
         int n = 0;
         for (auto& [step, p, m] : steps)
@@ -3093,9 +2030,6 @@ struct TextBoxRig
         const auto ours = kf::draw::Image::drawn (600, 200, 1.0f, [&] (kf::draw::Canvas& c) { window->paint (c, { 0, 0, 600, 200 }); })
                               .clipped (place.x, place.y, place.w, place.h);
         kf::draw::Image juces;
-       #if KALIBRE_TESTS_ASK_JUCE
-        juces = testing::keptUi::kfPicture (holder.createComponentSnapshot ({ place.x, place.y, place.w, place.h }, true, 1.0f));
-       #endif
         return testing::keptUi::offFromJuce (kf::String (name), ours, juces);
     }
 };
@@ -3119,13 +2053,6 @@ TEST ("ui (0197, layer 5): Kalibre's own text box is typed into, keyed, clicked,
     for (auto& k : kinds)
     {
         TextBoxRig rig (k.where);
-       #if KALIBRE_TESTS_ASK_JUCE
-        rig.juce.setJustification (Justification (k.just));
-        if (k.limit > 0) rig.juce.setInputRestrictions (k.limit, k.allowed);
-        if (*k.hint != 0) rig.juce.setTextToShowWhenEmpty (k.hint, juceColour (theme::textSecondary));
-        rig.juce.setTitle ("Search");
-        rig.juce.setTooltip ("Type to find.");
-       #endif
         rig.own.setJustification (k.just);
         if (k.limit > 0) rig.own.setInputRestrictions (k.limit, k.allowed);
         if (*k.hint != 0) rig.own.setTextToShowWhenEmpty (k.hint, theme::textSecondary);
@@ -3140,9 +2067,6 @@ TEST ("ui (0197, layer 5): Kalibre's own text box is typed into, keyed, clicked,
         auto same = [&] (const char* what, bool withPlace = true)
         {
             const auto head = std::string (k.name) + ", " + what + ": ";
-           #if KALIBRE_TESTS_ASK_JUCE
-            juceStory.push_back (head + rig.juceState (withPlace) + " [" + joined (rig.juceSaid) + "]");
-           #endif
             ownStory.push_back (head + rig.ownState (withPlace) + " [" + joined (rig.ownSaid) + "]");
             rig.juceSaid.clear();
             rig.ownSaid.clear();
@@ -3218,24 +2142,15 @@ TEST ("ui (0197, layer 5): Kalibre's own text box is typed into, keyed, clicked,
         rig.system ({ end, end + 1 }, "\xe5\xae\xb6", false);
         same ("composed", false);
         // Set from outside, told only when asked.
-       #if KALIBRE_TESTS_ASK_JUCE
-        rig.juce.setText ("4", false);
-       #endif
         rig.own.setText ("4", false);
         rig.settle();
         same ("set, not told");
         drawn ("set");
-       #if KALIBRE_TESTS_ASK_JUCE
-        rig.juce.setText ("", true);
-       #endif
         rig.own.setText ("", true);
         rig.settle();
         same ("emptied, told");
 
         // Heard as JUCE's: an editable text box, its name and tip, its words.
-       #if KALIBRE_TESTS_ASK_JUCE
-        rig.juce.setText ("heard words", false);
-       #endif
         rig.own.setText ("heard words", false);
         ownStory.push_back (std::string (k.name) + ": heard " + testing::keptUi::heardLine (rig.own));
         {
@@ -3246,17 +2161,6 @@ TEST ("ui (0197, layer 5): Kalibre's own text box is typed into, keyed, clicked,
             ownStory.push_back (std::string (k.name) + ": its words heard " + before + ", chosen " + std::to_string (chosen.start) + "-" + std::to_string (chosen.end)
                                 + (t.readOnly() ? " read only" : " typed into"));
         }
-       #if KALIBRE_TESTS_ASK_JUCE
-        juceStory.push_back (std::string (k.name) + ": heard " + testing::keptUi::juceHeardLine (rig.juce));
-        if (auto* tj = rig.juce.getAccessibilityHandler()->getTextInterface())
-        {
-            const auto before = std::to_string (tj->getTotalNumCharacters()) + " \"" + tj->getText ({ 0, 5 }).toStdString() + "\" caret " + std::to_string (tj->getTextInsertionOffset());
-            tj->setSelection ({ 2, 7 });
-            const auto chosen = tj->getSelection();
-            juceStory.push_back (std::string (k.name) + ": its words heard " + before + ", chosen " + std::to_string (chosen.getStart()) + "-" + std::to_string (chosen.getEnd())
-                                 + (tj->isReadOnly() ? " read only" : " typed into"));
-        }
-       #endif
     }
     CHECK_EQ (testing::keptUi::linesApart ("ui/text-box", ownStory, juceStory), 0);
     CHECK_EQ (off, 0);
@@ -3296,71 +2200,6 @@ struct MouseTold : kf::ui::View
     void mouseWheel (const kf::ui::Mouse& m, const kf::ui::Wheel&) override { say ("wheel", m); passWheelOn(); }
 };
 
-#if KALIBRE_TESTS_ASK_JUCE
-// JUCE's own component writing down the same: JUCE's answers, with no Kalibre between.
-struct JuceMouseTold : Component
-{
-    JuceMouseTold (std::string n, std::vector<std::string>& l) : name (std::move (n)), log (l) {}
-    std::string name;
-    std::vector<std::string>& log;
-    void say (const char* what, const MouseEvent& e, bool clicks = false)
-    {
-        log.push_back (mouseWords (what, name, e.position.x, e.position.y, clicks, e.getNumberOfClicks(), e.mouseWasDraggedSinceMouseDown(),
-                                   e.mouseDownPosition.x, e.mouseDownPosition.y));
-    }
-    void mouseEnter (const MouseEvent& e) override { say ("enter", e); }
-    void mouseExit (const MouseEvent& e) override { say ("exit", e); }
-    void mouseMove (const MouseEvent& e) override { say ("move", e); }
-    void mouseDown (const MouseEvent& e) override { say ("down", e, true); }
-    void mouseDrag (const MouseEvent& e) override { say ("drag", e, true); }
-    void mouseUp (const MouseEvent& e) override { say ("up", e, true); }
-    void mouseDoubleClick (const MouseEvent& e) override { say ("double", e, true); }
-    void mouseWheelMove (const MouseEvent& e, const MouseWheelDetails& w) override { say ("wheel", e); Component::mouseWheelMove (e, w); }
-};
-
-// A stand-in for the system's window under JUCE's carrier: JUCE's own mouse
-// rules run (MouseInputSource, through the peer), but no window is shown and
-// none takes the keys from the musician's apps.
-struct StandInPeer : ComponentPeer
-{
-    StandInPeer (Component& c) : ComponentPeer (c, 0) {}
-    Rectangle<int> area;
-    void* getNativeHandle() const override { return nullptr; }
-    void setVisible (bool) override {}
-    void setTitle (const String&) override {}
-    void setBounds (const Rectangle<int>& b, bool) override { area = b; handleMovedOrResized(); }
-    Rectangle<int> getBounds() const override { return area; }
-    Point<float> localToGlobal (Point<float> p) override { return p + area.getPosition().toFloat(); }
-    Point<float> globalToLocal (Point<float> p) override { return p - area.getPosition().toFloat(); }
-    using ComponentPeer::localToGlobal;
-    using ComponentPeer::globalToLocal;
-    void setMinimised (bool) override {}
-    bool isMinimised() const override { return false; }
-    bool isShowing() const override { return true; }
-    void setFullScreen (bool) override {}
-    bool isFullScreen() const override { return false; }
-    void setIcon (const Image&) override {}
-    bool contains (Point<int> p, bool) const override { return area.withZeroOrigin().contains (p); }
-    OptionalBorderSize getFrameSizeIfPresent() const override { return {}; }
-    BorderSize<int> getFrameSize() const override { return {}; }
-    bool setAlwaysOnTop (bool) override { return true; }
-    void toFront (bool) override {}
-    void toBehind (ComponentPeer*) override {}
-    bool isFocused() const override { return true; }
-    void grabFocus() override {}
-    void textInputRequired (Point<int>, TextInputTarget&) override {}
-    void repaint (const Rectangle<int>&) override {}
-    void performAnyPendingRepaintsNow() override {}
-    void setAlpha (float) override {}
-    StringArray getAvailableRenderingEngines() override { return { "Software" }; }
-};
-
-struct StandInWindow : Component
-{
-    ComponentPeer* createNewPeer (const DesktopWindowOptions&) override { return new StandInPeer (*this); }
-};
-
-#endif
 
 // The same views: Kalibre's own, or JUCE's own components while JUCE is here.
 template <typename Told> struct TreeOf
@@ -3385,16 +2224,10 @@ template <typename Told> struct TreeOf
     static void add (Told& to, Told& v)
     {
         if constexpr (std::is_base_of_v<kf::ui::View, Told>) to.add (v);
-       #if KALIBRE_TESTS_ASK_JUCE
-        else to.addAndMakeVisible (v);
-       #endif
     }
     static void place (Told& v, int x, int y, int w, int h)
     {
         if constexpr (std::is_base_of_v<kf::ui::View, Told>) v.setBounds (kf::draw::Rect { (float) x, (float) y, (float) w, (float) h });
-       #if KALIBRE_TESTS_ASK_JUCE
-        else v.setBounds (x, y, w, h);
-       #endif
     }
 };
 } // namespace
@@ -3405,18 +2238,6 @@ TEST ("ui (0197, layer 6): a window of Kalibre's own sends the mouse where JUCE'
     kf::ui::Window own (ownTree.root);
     own.setSize (400, 300);
     std::vector<std::string> juceLog;
-   #if KALIBRE_TESTS_ASK_JUCE
-    TreeOf<JuceMouseTold> juceTree;
-    StandInWindow window;
-    window.setBounds (0, 0, 400, 300);
-    window.addAndMakeVisible (juceTree.root);
-    window.addToDesktop (0);
-    window.setVisible (true);
-    auto* peer = window.getPeer();
-    CHECK (peer != nullptr);
-    if (peer == nullptr) return;
-    const ModifierKeys none, left (ModifierKeys::leftButtonModifier);
-   #endif
 
     const int64_t t0 = 3000000000;
     enum Step { move, press, drag, letGo, wheel };
@@ -3435,21 +2256,6 @@ TEST ("ui (0197, layer 6): a window of Kalibre's own sends the mouse where JUCE'
     {
         const auto t = t0 + ms;
         const double s = (double) t / 1000.0;
-       #if KALIBRE_TESTS_ASK_JUCE
-        const Point<float> at (p.x, p.y);
-        switch (step)
-        {
-            case move: case letGo: peer->handleMouseEvent (MouseInputSource::InputSourceType::mouse, at, none, 0, 0, t); break;
-            case press: case drag: peer->handleMouseEvent (MouseInputSource::InputSourceType::mouse, at, left, 0, 0, t); break;
-            case wheel:
-            {
-                MouseWheelDetails w;
-                w.deltaX = 0; w.deltaY = 0.5f; w.isReversed = false; w.isSmooth = false; w.isInertial = false;
-                peer->handleMouseWheel (MouseInputSource::InputSourceType::mouse, at, t, w);
-                break;
-            }
-        }
-       #endif
         switch (step)
         {
             case move: own.mouseMove (p, {}, s); break;
@@ -3460,10 +2266,6 @@ TEST ("ui (0197, layer 6): a window of Kalibre's own sends the mouse where JUCE'
         }
     }
     kf::messages::runDispatchLoopUntil (50);
-   #if KALIBRE_TESTS_ASK_JUCE
-    juceLog = juceTree.log;
-    window.removeFromDesktop();
-   #endif
     CHECK_EQ (testing::keptUi::linesApart ("ui/window-mouse", ownTree.log, juceLog), 0);
 }
 
@@ -3472,61 +2274,6 @@ TEST ("ui (0197, layer 6): a window of Kalibre's own sends the mouse where JUCE'
 TEST ("ui (0197, layer 6): a drag in a window of Kalibre's own is told to the views as JUCE's DragAndDropContainer told them, event for event")
 {
     std::vector<std::string> juceLog, ownLog;
-   #if KALIBRE_TESTS_ASK_JUCE
-    // JUCE's side: its own components.
-    struct JuceTarget : Component, DragAndDropTarget
-    {
-        JuceTarget (std::string n, std::vector<std::string>& l, std::string w) : name (n), log (l), wants (w) {}
-        std::string name; std::vector<std::string>& log; std::string wants;
-        std::string at (const SourceDetails& d) { return std::to_string (d.localPosition.x) + "," + std::to_string (d.localPosition.y); }
-        bool isInterestedInDragSource (const SourceDetails& d) override { return wants.empty() || d.description.toString().toStdString() == wants; }
-        void itemDragEnter (const SourceDetails& d) override { log.push_back ("enter " + name + " " + at (d)); }
-        void itemDragMove (const SourceDetails& d) override { log.push_back ("over " + name + " " + at (d)); }
-        void itemDragExit (const SourceDetails&) override { log.push_back ("left " + name); }
-        void itemDropped (const SourceDetails& d) override { log.push_back ("dropped " + d.description.toString().toStdString() + " on " + name + " " + at (d)); }
-    };
-    struct JuceSource : Component
-    {
-        JuceSource (std::vector<std::string>& l) : log (l) {}
-        std::vector<std::string>& log; String what = "clip";
-        std::string at (const MouseEvent& e) { return pointWords (e.getPosition().x, e.getPosition().y); }
-        void mouseDown (const MouseEvent& e) override { log.push_back ("down " + at (e)); }
-        void mouseDrag (const MouseEvent& e) override
-        {
-            log.push_back ("drag " + at (e));
-            if (auto* c = DragAndDropContainer::findParentDragContainerFor (this))
-                if (! c->isDragAndDropActive() && e.getDistanceFromDragStart() > 3)
-                {
-                    Image chip (Image::ARGB, 40, 20, true);
-                    Point<int> offset (-10, -5);
-                    c->startDragging (what, this, ScaledImage (chip), false, &offset);
-                }
-        }
-        void mouseUp (const MouseEvent& e) override { log.push_back ("up " + at (e)); }
-    };
-    struct JuceWindow : StandInWindow, DragAndDropContainer {};
-    JuceWindow window;
-    JuceSource source (juceLog);
-    JuceTarget lane ("lane", juceLog, {}), rack ("rack", juceLog, "plugin"), lanes ("lanes", juceLog, {});
-    Component inLane;
-    window.setBounds (0, 0, 400, 300);
-    window.addAndMakeVisible (source);
-    window.addAndMakeVisible (lanes);
-    lanes.addAndMakeVisible (lane);
-    lane.addAndMakeVisible (inLane);
-    window.addAndMakeVisible (rack);
-    source.setBounds (0, 0, 100, 100);
-    lanes.setBounds (100, 0, 200, 200);
-    lane.setBounds (0, 50, 200, 50);
-    inLane.setBounds (20, 10, 30, 30);
-    rack.setBounds (300, 0, 100, 300);
-    window.addToDesktop (0);
-    window.setVisible (true);
-    auto* peer = window.getPeer();
-    CHECK (peer != nullptr);
-    if (peer == nullptr) return;
-    const ModifierKeys none, left (ModifierKeys::leftButtonModifier);
-   #endif
 
     // Kalibre's side: views.
     struct OwnTarget : kf::ui::View, kf::ui::DropTarget
@@ -3579,9 +2326,6 @@ TEST ("ui (0197, layer 6): a drag in a window of Kalibre's own is told to the vi
         {
             t += 40;
             const double s = (double) t / 1000.0;
-           #if KALIBRE_TESTS_ASK_JUCE
-            peer->handleMouseEvent (MouseInputSource::InputSourceType::mouse, Point<float> (p.x, p.y), step == 'u' || step == 'm' ? none : left, 0, 0, t);
-           #endif
             switch (step)
             {
                 case 'm': own.mouseMove (p, {}, s); break;
@@ -3591,18 +2335,9 @@ TEST ("ui (0197, layer 6): a drag in a window of Kalibre's own is told to the vi
             }
         }
         kf::messages::runDispatchLoopUntil (300);   // JUCE's drag is gone 200 ms after (its timer)
-       #if KALIBRE_TESTS_ASK_JUCE
-        // Up to 5 s more for it: on CI's busy Mac (Build 883) its timer came later, and
-        // the next drag didn't start in JUCE's window while the last was still there.
-        for (int i = 0; i < 250 && window.isDragAndDropActive(); ++i)
-            kf::messages::runDispatchLoopUntil (20);
-       #endif
     };
     auto drags = [&] (const char* what)
     {
-       #if KALIBRE_TESTS_ASK_JUCE
-        source.what = what;
-       #endif
         ownSource.what = what;
     };
     // A clip: over the lanes, into a lane (and the view in it), over the rack (not for clips), back, dropped in the lane.
@@ -3615,9 +2350,6 @@ TEST ("ui (0197, layer 6): a drag in a window of Kalibre's own is told to the vi
     drags ("clip");
     run ({ { 'm', { 20, 20 } }, { 'd', { 20, 20 } }, { 'g', { 30, 20 } }, { 'g', { 150, 70 } }, { 'g', { 50, 250 } }, { 'u', { 50, 250 } } });
     kf::messages::runDispatchLoopUntil (400);
-   #if KALIBRE_TESTS_ASK_JUCE
-    window.removeFromDesktop();
-   #endif
     CHECK_EQ (testing::keptUi::linesApart ("ui/window-drag", ownLog, juceLog), 0);
 }
 
@@ -3713,28 +2445,6 @@ TEST ("ui (0197, layer 6): a question's window of Kalibre's own is laid out as J
     for (auto& q : questions)
     {
         const auto title = q.title.toStdString() + ": ";
-       #if KALIBRE_TESTS_ASK_JUCE
-        {
-            auto theirs = uikf::toJuce (q);
-            auto& a = juceStory;
-            a.push_back (title + "window " + std::to_string (theirs->getWidth()) + "x" + std::to_string (theirs->getHeight()));
-            auto words = [] (Rectangle<int> r) { return rectWords (r.getX(), r.getY(), r.getWidth(), r.getHeight()); };
-            for (auto& f : q.fields())
-                if (f.kind == kf::ui::Question::Field::Kind::text)
-                    a.push_back (title + "text " + f.name.toStdString() + " " + words (theirs->getTextEditor (toJuce (f.name))->getBounds()));
-                else if (f.kind == kf::ui::Question::Field::Kind::choice)
-                    a.push_back (title + "choice " + f.name.toStdString() + " " + words (theirs->getComboBoxComponent (toJuce (f.name))->getBounds()));
-            // The rest, in order: JUCE's custom parts and words.
-            for (auto* c : theirs->getChildren())
-            {
-                const bool textBox = dynamic_cast<TextEditor*> (c) != nullptr && theirs->getTextEditor (c->getName()) == c;
-                if (! textBox && dynamic_cast<TextButton*> (c) == nullptr && dynamic_cast<ComboBox*> (c) == nullptr && dynamic_cast<Label*> (c) == nullptr)
-                    a.push_back (title + "part " + words (c->getBounds()));
-            }
-            for (int i = 0; i < theirs->getNumButtons(); ++i)
-                a.push_back (title + "button " + theirs->getButton (i)->getButtonText().toStdString() + " " + words (theirs->getButton (i)->getBounds()));
-        }
-       #endif
         kf::ui::QuestionView mine (q, (float) screen.w, (float) screen.h);
         auto& b = ownStory;
         b.push_back (title + "window " + std::to_string (mine.getWidth()) + "x" + std::to_string (mine.getHeight()));
@@ -3780,21 +2490,6 @@ TEST ("ui (0197, layer 6): a question's window of Kalibre's own answers Return, 
     std::vector<std::string> juceStory, ownStory;
     for (auto& c : cases)
     {
-       #if KALIBRE_TESTS_ASK_JUCE
-        {
-            Component holder;
-            holder.setSize (screen.w, screen.h);
-            auto theirs = uikf::toJuce (c.q);
-            holder.addAndMakeVisible (*theirs);
-            int juceAnswer = -1;
-            theirs->enterModalState (false, ModalCallbackFunction::create ([&juceAnswer] (int r) { juceAnswer = r; }), false);
-            const bool juceTook = static_cast<Component&> (*theirs).keyPressed (uikf::toJuce (c.key));   // AlertWindow hides it; Component shows it
-            settle();
-            if (theirs->isCurrentlyModal()) theirs->exitModalState (-1);
-            settle();
-            juceStory.push_back (std::string (c.what) + ": " + (juceTook ? "took it" : "passed it on") + ", answered " + std::to_string (juceAnswer));
-        }
-       #endif
         int ownAnswer = -1;
         kf::ui::QuestionView mine (c.q, (float) screen.w, (float) screen.h);
         mine.onAnswer = [&ownAnswer] (int r) { ownAnswer = r; };
@@ -3820,10 +2515,6 @@ TEST ("ui (0197, layer 6): a question's window of Kalibre's own answers Return, 
         window.setSize (w, h);
         const auto ours = kf::draw::Image::drawn (w, h, 1.0f, [&] (kf::draw::Canvas& g) { window.paint (g, { 0, 0, (float) w, (float) h }); });
         kf::draw::Image juces;
-       #if KALIBRE_TESTS_ASK_JUCE
-        auto theirs = uikf::toJuce (*q);
-        juces = testing::keptUi::kfPicture (theirs->createComponentSnapshot (theirs->getLocalBounds(), true, 1.0f));
-       #endif
         off += testing::keptUi::offFromJuce (kf::String ("ui/question-" + std::to_string (n++)), ours, juces);
     }
     CHECK_EQ (testing::keptUi::linesApart ("ui/question-keys", ownStory, juceStory), 0);
@@ -3878,19 +2569,6 @@ TEST ("draw (0197, layer 6): the system's own drawing draws Kalibre's controls, 
 
         const float scale = 2.0f;
         kf::draw::Image juces;
-       #if KALIBRE_TESTS_ASK_JUCE
-        {
-            // JUCE's drawing of the same views (Kalibre's calls on JUCE's Graphics).
-            Image juce (Image::ARGB, 680, 400, true);
-            {
-                Graphics g (juce);
-                g.addTransform (AffineTransform::scale (scale));
-                kal::JuceCanvas canvas (g);
-                window.paint (canvas, { 0, 0, 340, 200 });
-            }
-            juces = testing::keptUi::kfPicture (juce);
-        }
-       #endif
         const auto ours = kf::draw::Image::drawn (340, 200, scale, [&] (kf::draw::Canvas& c) { window.paint (c, { 0, 0, 340, 200 }); });
         // Edges smoothed differently are fine (the musician's word); the shapes, colours and words are
         // where JUCE's were: the whole, and each control on its own (a small one's colour is too
@@ -3910,28 +2588,6 @@ TEST ("draw (0197, layer 6): the system's own drawing draws Kalibre's controls, 
 #endif
 
 #include "Heard.h"
-#if KALIBRE_TESTS_ASK_JUCE
-#include <juce_gui_basics/native/accessibility/juce_AccessibilityTextHelpers.h>
-
-namespace
-{
-// Words as JUCE's screen reader side reads a text box's.
-struct WordsForJuce : juce::AccessibilityTextInterface
-{
-    juce::String t;
-    bool isDisplayingProtectedText() const override { return false; }
-    bool isReadOnly() const override { return true; }
-    int getTotalNumCharacters() const override { return t.length(); }
-    juce::Range<int> getSelection() const override { return {}; }
-    void setSelection (juce::Range<int>) override {}
-    int getTextInsertionOffset() const override { return 0; }
-    juce::String getText (juce::Range<int> r) const override { return t.substring (r.getStart(), r.getEnd()); }
-    void setText (const juce::String&) override {}
-    juce::RectangleList<int> getTextBounds (juce::Range<int>) const override { return {}; }
-    int getOffsetAtPoint (juce::Point<int>) const override { return 0; }
-};
-} // namespace
-#endif
 
 TEST ("ui (0197, layer 6): a screen reader moves through a text box's words as JUCE's did: by letter, word, line and the whole, from every place, each way")
 {
@@ -3944,12 +2600,6 @@ TEST ("ui (0197, layer 6): a screen reader moves through a text box's words as J
     {
         const auto own = h::charactersOf (kf::String (words));
         const int length = (int) own.size();
-       #if KALIBRE_TESTS_ASK_JUCE
-        using ATH = juce::AccessibilityTextHelpers;
-        WordsForJuce j;
-        j.t = juce::String::fromUTF8 (words);
-        CHECK_EQ (length, j.t.length());
-       #endif
         for (int p = -1; p <= length + 1; ++p)
         {
             const auto head = "words " + std::to_string (number) + " from " + std::to_string (p) + ":";
@@ -3959,17 +2609,8 @@ TEST ("ui (0197, layer 6): a screen reader moves through a text box's words as J
                     for (int include = 0; include < 2; ++include)
                         for (int spaces = 0; spaces < 2; ++spaces)
                         {
-                           #if KALIBRE_TESTS_ASK_JUCE
-                            jl += " " + std::to_string (ATH::findTextBoundary (j, p, (ATH::BoundaryType) b,
-                                                                               forwards ? ATH::Direction::forwards : ATH::Direction::backwards,
-                                                                               include ? ATH::IncludeThisBoundary::yes : ATH::IncludeThisBoundary::no,
-                                                                               spaces ? ATH::IncludeWhitespaceAfterWords::yes : ATH::IncludeWhitespaceAfterWords::no));
-                           #endif
                             ol += " " + std::to_string (h::textBoundary (own, p, (h::Boundary) b, forwards, include, spaces));
                         }
-           #if KALIBRE_TESTS_ASK_JUCE
-            juceLines.push_back (jl);
-           #endif
             ownLines.push_back (ol);
         }
         ++number;
@@ -3981,18 +2622,8 @@ TEST ("ui (0197, layer 6): a screen reader moves through a text box's words as J
 #include "ArticulationManagerView.h"
 #include "PluginManagerView.h"
 #include "SettingsWindows.h"
-#if KALIBRE_TESTS_ASK_JUCE
-#include "JuceWindows.h"
-#endif
 #include <cstdlib>
 
-#if KALIBRE_TESTS_ASK_JUCE
-namespace
-{
-// JUCE's DocumentWindow, as KALIBRE_JUCE_WINDOWS=on gave until 0199's layer 7 (Tests/App/JuceWindows.h).
-void juceWindowsOn (bool on) { testing::JuceWindows::set (on); }
-} // namespace
-#endif
 
 TEST ("ui (0197, layer 7): the settings windows are Kalibre's own: each drawn as in JUCE's window to the pixel, its title, closed with Command-W or Esc")
 {
@@ -4035,17 +2666,6 @@ TEST ("ui (0197, layer 7): the settings windows are Kalibre's own: each drawn as
         ownSizes.push_back (title + ": " + std::to_string (own->getWidth()) + " x " + std::to_string (own->getHeight()));
         // JUCE's DocumentWindow round the same content (Tests/App/JuceWindows.h), while JUCE is here.
         kf::draw::Image juces;
-       #if KALIBRE_TESTS_ASK_JUCE
-        {
-            testing::JuceWindows::set (true);
-            auto theirs = make();
-            testing::JuceWindows::set (false);
-            CHECK (theirs->ownWindow() == nullptr);   // JUCE's
-            juceSizes.push_back (title + ": " + std::to_string (theirs->getWidth()) + " x " + std::to_string (theirs->getHeight()));
-            juces = picture (*theirs);
-            theirs->setVisible (false);
-        }
-       #endif
         // Its own picture, drawn by the system's canvas as the window on screen is: as JUCE's
         // window drew it but for the letters' edges, which Core Text, DirectWrite and Pango
         // smooth their own ways (the musician's rule: the look needn't match JUCE's there).
@@ -4078,105 +2698,7 @@ TEST ("ui (0197, layer 7): the settings windows are Kalibre's own: each drawn as
     CHECK_EQ (off, 0);
 }
 
-#if KALIBRE_TESTS_ASK_JUCE   // JUCE's carrier itself: goes with it (0199 layer 7, piece 8, step e)
-TEST ("ui (0197, layer 2): what's dragged in JUCE's window, and files from the system, reach a view of Kalibre's own carried there, where they're let go")
-{
-    struct Catcher : public kf::ui::View, public kf::ui::DropTarget, public kf::ui::FileDropTarget
-    {
-        bool interestedInDrag (const kf::ui::DragItem& d) override { return d.description.toStdString().rfind ("clip:", 0) == 0; }
-        void dropped (const kf::ui::DragItem& d) override { got = d; ++drops; }
-        bool interestedInFiles (const std::vector<kf::String>& f) override { return ! f.empty() && f[0].toStdString().find (".wav") != std::string::npos; }
-        void filesDropped (const std::vector<kf::String>& f, kf::draw::Point at) override { files = f; filesAt = at; }
-        kf::ui::DragItem got;
-        int drops = 0;
-        std::vector<kf::String> files;
-        kf::draw::Point filesAt;
-    };
-    struct Plain : public kf::ui::View {};
-    uikf::Carried<Catcher> catcher;
-    catcher.setSize (300, 200);
-    uikf::Carried<Plain> source;
-    source.setSize (50, 50);
 
-    // JUCE's container finds what takes a drag among the components under the pointer.
-    auto* target = dynamic_cast<DragAndDropTarget*> (static_cast<Component*> (&catcher));
-    CHECK (target != nullptr);
-    if (target != nullptr)
-    {
-        const DragAndDropTarget::SourceDetails clip (var ("clip:42"), &source, Point<int> (120, 80));
-        CHECK (target->isInterestedInDragSource (clip));
-        CHECK (! target->isInterestedInDragSource (DragAndDropTarget::SourceDetails (var ("plugin:3"), &source, Point<int> (1, 1))));
-        target->itemDropped (clip);
-        CHECK_EQ (catcher->drops, 1);
-        CHECK_EQ (catcher->got.description.toStdString(), std::string ("clip:42"));
-        CHECK (catcher->got.source == &source.get());
-        CHECK_EQ (catcher->got.at.x, 120.0f);
-        CHECK_EQ (catcher->got.at.y, 80.0f);
-    }
-    auto* files = dynamic_cast<FileDragAndDropTarget*> (static_cast<Component*> (&catcher));
-    CHECK (files != nullptr);
-    if (files != nullptr)
-    {
-        CHECK (files->isInterestedInFileDrag ({ "/music/kick.wav" }));
-        CHECK (! files->isInterestedInFileDrag ({ "/music/notes.txt" }));
-        files->filesDropped ({ "/music/kick.wav" }, 30, 40);
-        CHECK_EQ (catcher->files.size(), (size_t) 1);
-        CHECK_EQ (catcher->filesAt.x, 30.0f);
-        CHECK_EQ (catcher->filesAt.y, 40.0f);
-    }
-    // A view that takes nothing isn't interested, so JUCE looks on to what holds it.
-    auto* plain = dynamic_cast<DragAndDropTarget*> (static_cast<Component*> (&source));
-    CHECK (plain == nullptr || ! plain->isInterestedInDragSource (DragAndDropTarget::SourceDetails (var ("clip:42"), &catcher, Point<int>())));
-}
-#endif
-
-#if KALIBRE_TESTS_ASK_JUCE   // JUCE's carrier itself: goes with it (0199 layer 7, piece 8, step e)
-TEST ("ui (0197, layer 7): JUCE's part in a window of Kalibre's own (a plug-in's window, until stage 6): shown where its view is, following it, hidden with it, gone with it")
-{
-    testing::TheLook look;
-    {
-        struct Painted : public juce::Component { void paint (Graphics& g) override { g.fillAll (Colours::red); } };
-        Painted part;
-        struct Box : public kf::ui::View
-        {
-            explicit Box (juce::Component& c) : held (c) { add (held); }
-            ~Box() override { remove (held); }
-            void resized() override { held.setBounds (kf::draw::Rect { 10, 20, 100, 50 }); }
-            uikf::Foreign held;
-        };
-        juceWindowsOn (false);
-        {
-            SettingsWindow w ("Held", std::make_unique<Box> (part), 400, 300);
-            auto& box = static_cast<Box&> (w.content());
-            if (w.ownWindow() == nullptr) { CHECK (false); return; }   // always Kalibre's own (JUCE's windows gone, 0199 layer 7)
-            w.setVisible (true);
-            kf::messages::runDispatchLoopUntil (100);
-            CHECK (part.isOnDesktop());
-            CHECK (part.isVisible());
-            CHECK_EQ (part.getWidth(), 100);
-            CHECK_EQ (part.getHeight(), 50);
-            const auto origin = uikf::toJuce (w.getScreenBounds()).getPosition();
-            auto near = [] (juce::Point<int> a, juce::Point<int> b) { return std::abs (a.x - b.x) <= 1 && std::abs (a.y - b.y) <= 1; };
-            CHECK (near (part.getScreenPosition(), origin + juce::Point<int> (10, 20)));
-            // Its view moves: it follows.
-            box.held.setBounds (kf::draw::Rect { 60, 40, 100, 50 });
-            CHECK (near (part.getScreenPosition(), origin + juce::Point<int> (60, 40)));
-            // Hidden with its view, or a parent of it; shown again.
-            box.held.setVisible (false);
-            CHECK (! part.isVisible());
-            box.held.setVisible (true);
-            CHECK (part.isVisible());
-            box.setVisible (false);
-            CHECK (! part.isVisible());
-            box.setVisible (true);
-            CHECK (part.isVisible());
-            w.setVisible (false);
-        }
-        // The window gone: so is the part, from the screen.
-        CHECK (! part.isOnDesktop());
-    }
-}
-#endif
 
 #include "ToolPicker.h"
 
@@ -4217,9 +2739,6 @@ TEST ("ui (0197, layer 7): in a window of Kalibre's own a view knows its place o
         own->mouseDown ({ 50, 50 }, kf::ui::Modifiers (kf::ui::Modifiers::leftButton), 1.0);
         own->mouseUp ({ 50, 50 }, {}, 1.1);
         for (int ms = 0; ToolBox::open() != nullptr && ms < 2000; ms += 10) kf::messages::runDispatchLoopUntil (10);
-       #if KALIBRE_TESTS_ASK_JUCE
-        CHECK (Component::getCurrentlyModalComponent() == nullptr);
-       #endif
         CHECK (ToolBox::open() == nullptr);
         w.setVisible (false);
     }

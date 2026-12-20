@@ -96,6 +96,8 @@ LADSPA isn't used. Kalibre lists LADSPA plug-ins on Linux only, as JUCE's.
 
 ## Parity with JUCE
 
+**JUCE gone (0199 layer 7, piece 9, 20 December).** Every row below was checked with JUCE's side asked live, on each system CI builds, up to Build 915, the last with JUCE (Builds 910 to 915 also wrote JUCE's answers down on each system); "JUCE's way" says what JUCE did then. JUCE's LADSPA hosting's answers (Linux) are kept in `Tests/App/References/ladspa/`, and the tests hold Kalibre's to them.
+
 | Feature | Checked by | JUCE's way | Kalibre's own |
 | --- | --- | --- | --- |
 | Finding the libraries | "own LADSPA (0199, layer 4): the test library is found…" (Linux: against JUCE's) | passes | passes |

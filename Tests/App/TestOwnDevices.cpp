@@ -3,11 +3,11 @@
 // computer's own: on a machine with none (some CI runners) these say so and
 // check what they can. Nothing is heard: silence is played.
 // The devices are this computer's own, so JUCE's answers can't be kept (0199 layer 7,
-// piece 8, step d): while JUCE is here (KALIBRE_TESTS_ASK_JUCE) Kalibre's are held to
+// piece 8, step d): while JUCE was here (until 0199 layer 7, piece 9) Kalibre's are held to
 // JUCE's CoreAudio, as before; otherwise what's knowable is checked. Kalibre's own are
 // driven as themselves, and the device manager is Kalibre's own (JUCE's ported, step for
 // step: an API move).
-#include "References.h"   // KALIBRE_TESTS_ASK_JUCE
+#include "References.h"   // JUCE's answers, kept (0199 layer 7, pieces 8 and 9)
 #include "Check.h"
 #include "Threads.h"
 #include "Messages.h"
@@ -45,21 +45,11 @@ TEST ("devices (0193, layer 6): Kalibre's own CoreAudio lists the Mac's devices 
     CHECK (mine != nullptr);
     if (mine == nullptr) return;
     mine->scanForDevices();
-   #if KALIBRE_TESTS_ASK_JUCE
-    std::unique_ptr<juce::AudioIODeviceType> theirs (juce::AudioIODeviceType::createAudioIODeviceType_CoreAudio());
-    theirs->scanForDevices();
-   #endif
     for (bool inputs : { false, true })
     {
         const auto b = listed (*mine, inputs);
         std::printf ("  %s: Kalibre's %d\n", inputs ? "inputs" : "outputs", (int) mine->getDeviceNames (inputs).size());
         for (auto& l : b) std::printf ("    %s\n", l.c_str());
-       #if KALIBRE_TESTS_ASK_JUCE
-        const auto a = listed (*theirs, inputs);
-        CHECK_EQ (a.size(), b.size());
-        for (size_t k = 0; k < std::min (a.size(), b.size()); ++k)
-            if (a[k] != b[k]) { std::printf ("    DIFFERENT: JUCE's %s\n", a[k].c_str()); CHECK (false); }
-       #endif
         // What's knowable without JUCE: every device listed is made, with channels, rates
         // and sizes, its default size among them; the default one is on the list.
         const auto names = mine->getDeviceNames (inputs);
@@ -82,10 +72,6 @@ TEST ("devices (0193, layer 6): an output and an input on different devices, as 
 {
     auto mine = owndevices::makeType();
     mine->scanForDevices();
-   #if KALIBRE_TESTS_ASK_JUCE
-    std::unique_ptr<juce::AudioIODeviceType> theirs (juce::AudioIODeviceType::createAudioIODeviceType_CoreAudio());
-    theirs->scanForDevices();
-   #endif
     const auto outs = mine->getDeviceNames (false), ins = mine->getDeviceNames (true);
     int pairs = 0;
     for (const auto& o : outs)
@@ -100,11 +86,6 @@ TEST ("devices (0193, layer 6): an output and an input on different devices, as 
             ++pairs;
             const auto ours = paired (*mine, o, i);
             std::printf ("  %s with %s: %s\n", o.toRawUTF8(), i.toRawUTF8(), ours.c_str());
-           #if KALIBRE_TESTS_ASK_JUCE
-            const auto juces = paired (*theirs, toJ (o), toJ (i));
-            if (juces != ours) std::printf ("    DIFFERENT: JUCE's %s\n", juces.c_str());
-            CHECK_EQ (juces, ours);
-           #endif
             CHECK (! m->getOutputChannelNames().empty() && ! m->getInputChannelNames().empty());
             CHECK (! m->getAvailableSampleRates().empty());
         }
@@ -150,26 +131,12 @@ TEST ("devices (0193, layer 6): Kalibre's own CoreAudio plays the Mac's chosen o
 {
     auto mine = owndevices::makeType();
     mine->scanForDevices();
-   #if KALIBRE_TESTS_ASK_JUCE
-    std::unique_ptr<juce::AudioIODeviceType> theirs (juce::AudioIODeviceType::createAudioIODeviceType_CoreAudio());
-    theirs->scanForDevices();
-   #endif
     const auto names = mine->getDeviceNames (false);
     if (names.empty()) { std::printf ("  no output device on this machine: nothing to play\n"); return; }
     const auto name = names[(size_t) std::max (0, mine->getDefaultDeviceIndex (false))];
     auto m = mine->createDevice (name, {});
     CHECK (m != nullptr);
     if (m == nullptr) return;
-   #if KALIBRE_TESTS_ASK_JUCE
-    // CI's virtual device has read 15 to 15 for a moment (the test above; Build 891 again,
-    // Kalibre offered [15] and JUCE 16 to 4096): wait, up to 5 s, until both are offered the
-    // same sizes, so both open at the same size; and say what each device of the name offers.
-    if (std::unique_ptr<juce::AudioIODevice> probe (theirs->createDevice (toJ (name), {})); probe != nullptr)
-    {
-        for (int i = 0; i < 50 && join (m->getAvailableBufferSizes()) != join (probe->getAvailableBufferSizes()); ++i) kf::Thread::sleep (100);
-        std::printf ("  sizes offered at the start: Kalibre's [%s], JUCE's [%s]\n", join (m->getAvailableBufferSizes()).c_str(), join (probe->getAvailableBufferSizes()).c_str());
-    }
-   #endif
     for (auto& d : kf::coreaudio::devices())
         if (name.startsWith (String (d.name)))
         {
@@ -216,33 +183,9 @@ TEST ("devices (0193, layer 6): Kalibre's own CoreAudio plays the Mac's chosen o
     m->close();
     CHECK (! m->isOpen());
 
-   #if KALIBRE_TESTS_ASK_JUCE
-    // JUCE's, opened the same way: the same latency, so the playhead and recording line up as before.
-    std::unique_ptr<juce::AudioIODevice> t (theirs->createDevice (toJ (name), {}));
-    const auto theirSizesBefore = t != nullptr ? join (t->getAvailableBufferSizes()) : std::string();
-    if (t != nullptr && t->open ({}, 3, rate, size).isEmpty())
-    {
-        // What each offered, so a different size chosen can be told from a different sum.
-        AudioValueRange range {};
-        for (auto& d : kf::coreaudio::devices())
-            if (String (d.name) == name)
-            {
-                AudioObjectPropertyAddress a { kAudioDevicePropertyBufferFrameSizeRange, kAudioObjectPropertyScopeGlobal, kAudioObjectPropertyElementMain };
-                UInt32 n = sizeof (range);
-                AudioObjectGetPropertyData ((AudioObjectID) d.id, &a, 0, nullptr, &n, &range);
-            }
-        std::printf ("  sizes offered: JUCE's [%s] before opening, [%s] open; Kalibre's [%s]; the device's range %.0f to %.0f\n",
-                     theirSizesBefore.c_str(), join (t->getAvailableBufferSizes()).c_str(), join (m->getAvailableBufferSizes()).c_str(),
-                     range.mMinimum, range.mMaximum);
-        std::printf ("  JUCE's latency %d at %d samples, Kalibre's %d at %d\n", t->getOutputLatencyInSamples(), t->getCurrentBufferSizeSamples(), ownLatency, size);
-        CHECK_EQ (t->getOutputLatencyInSamples(), ownLatency);
-        t->close();
-    }
-   #else
     // Without JUCE: at least the device's own buffer (JUCE's sum: the device's latency, its
     // safety offset and the buffer).
     CHECK (ownLatency >= size);
-   #endif
 }
 
 TEST ("devices (0193, layer 6): with KALIBRE_OWN_DEVICES the device manager plays through Kalibre's own CoreAudio, its settings kept in Audio.xml as JUCE's are")
@@ -346,20 +289,7 @@ TEST ("devices (0193, layer 6): an output and an input on different devices open
     m.reset();
     for (int k = 0; k < 100 && privateOnes() != before; ++k) kf::Thread::sleep (10);   // the Mac takes it away a moment later
     CHECK_EQ (privateOnes(), before);   // taken away again
-   #if KALIBRE_TESTS_ASK_JUCE
-    std::unique_ptr<juce::AudioIODeviceType> theirs (juce::AudioIODeviceType::createAudioIODeviceType_CoreAudio());
-    theirs->scanForDevices();
-    std::unique_ptr<juce::AudioIODevice> t (theirs->createDevice (toJ (o), toJ (i)));
-    if (t != nullptr && t->open (1, 3, rate, 256).isEmpty())
-    {
-        std::printf ("  JUCE's latency %d in, %d out\n", t->getInputLatencyInSamples(), t->getOutputLatencyInSamples());
-        CHECK_EQ (t->getInputLatencyInSamples(), ownIn);
-        CHECK_EQ (t->getOutputLatencyInSamples(), ownOut);
-        t->close();
-    }
-   #else
     CHECK (ownIn >= 256 && ownOut >= 256);   // each at least its buffer (JUCE's sum)
-   #endif
 }
 namespace
 {

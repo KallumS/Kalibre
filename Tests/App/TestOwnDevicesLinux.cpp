@@ -8,7 +8,7 @@
 // step d: "devices/…-linux.txt", recorded by CI's recording run); the rest of the
 // computer's list is its own, held to JUCE's live while JUCE is here. Kalibre's own are
 // driven as themselves, and the device manager is Kalibre's own (JUCE's ported: an API move).
-#include "References.h"   // KALIBRE_TESTS_ASK_JUCE
+#include "References.h"   // JUCE's answers, kept (0199 layer 7, pieces 8 and 9)
 #include "Check.h"
 #include "Threads.h"
 #include "Messages.h"
@@ -62,24 +62,6 @@ struct Counter final : public kf::audio::DeviceCallback, Counts
     void audioDeviceError (const String& e) override { std::printf ("    told: %s\n", e.toRawUTF8()); errors.fetch_add (1); }
 };
 
-#if KALIBRE_TESTS_ASK_JUCE
-struct JuceCounter final : public juce::AudioIODeviceCallback, Counts
-{
-    void audioDeviceIOCallbackWithContext (const float* const*, int numIns, float* const* o, int numOuts, int n, const juce::AudioIODeviceCallbackContext&) override
-    {
-        block (numIns, o, numOuts, n);
-    }
-    void audioDeviceAboutToStart (juce::AudioIODevice* d) override { size = d->getCurrentBufferSizeSamples(); starts.fetch_add (1); }
-    void audioDeviceStopped() override { stops.fetch_add (1); }
-    void audioDeviceError (const juce::String& e) override { std::printf ("    told: %s\n", e.toRawUTF8()); errors.fetch_add (1); }
-};
-juce::BigInteger juceTwo()
-{
-    juce::BigInteger two;
-    two.setRange (0, 2, true);
-    return two;
-}
-#endif
 kf::audio::Channels two() { return channels (3); }
 
 bool turnUntil (std::function<bool()> done, int ms = 5000)
@@ -102,10 +84,6 @@ void compareListings (kf::audio::DeviceType& mine, [[maybe_unused]] void* theirs
 {
     mine.scanForDevices();
     std::vector<std::string> ours, juces;
-   #if KALIBRE_TESTS_ASK_JUCE
-    auto* theirs = static_cast<juce::AudioIODeviceType*> (theirsOrNull);
-    if (theirs != nullptr) theirs->scanForDevices();
-   #endif
     for (bool inputs : { false, true })
     {
         const auto m = listed (mine, inputs);
@@ -118,14 +96,6 @@ void compareListings (kf::audio::DeviceType& mine, [[maybe_unused]] void* theirs
             CHECK (d != nullptr);
             if (d != nullptr) CHECK (! d->getAvailableSampleRates().empty());
         }
-       #if KALIBRE_TESTS_ASK_JUCE
-        if (theirs == nullptr) continue;
-        const auto t = listed (*theirs, inputs);
-        CHECK_EQ (t.size(), m.size());
-        for (size_t k = 0; k < std::min (t.size(), m.size()); ++k)
-            if (t[k] != m[k]) { std::printf ("    DIFFERENT: JUCE's %s\n", t[k].c_str()); CHECK (false); }
-        for (auto& l : linesOf (t, device)) juces.push_back (l);
-       #endif
     }
     const auto kept = refs::juceWordsOnThisSystem (keptName, juces);
     CHECK (! ours.empty());
@@ -226,13 +196,7 @@ TEST ("devices (0193, layer 6): Kalibre's own ALSA lists Linux's devices as JUCE
     auto mine = ownKind (owndevices::alsaTypeName);
     CHECK (mine != nullptr);
     if (mine == nullptr) return;
-   #if KALIBRE_TESTS_ASK_JUCE
-    std::unique_ptr<juce::AudioIODeviceType> theirs (juce::AudioIODeviceType::createAudioIODeviceType_ALSA());
-    CHECK (theirs != nullptr);
-    compareListings (*mine, theirs.get(), AlsaTestDevice::name, "devices/alsa-listed");
-   #else
     compareListings (*mine, nullptr, AlsaTestDevice::name, "devices/alsa-listed");
-   #endif
     CHECK (has (mine->getDeviceNames (false), AlsaTestDevice::name));
     CHECK (has (mine->getDeviceNames (true), AlsaTestDevice::name));
     CHECK_EQ (owndevices::ownTypeFor ("ALSA"), String (owndevices::alsaTypeName));
@@ -247,12 +211,6 @@ TEST ("devices (0193, layer 6): Kalibre's own ALSA plays an output and an input 
     // The null device isn't timed (it takes blocks as fast as they come): at least a few.
     const auto ours = played<Counter> (*mine, AlsaTestDevice::name, AlsaTestDevice::name, two(), 300, 5, 1 << 30);
     std::vector<std::string> juces;
-   #if KALIBRE_TESTS_ASK_JUCE
-    std::unique_ptr<juce::AudioIODeviceType> theirs (juce::AudioIODeviceType::createAudioIODeviceType_ALSA());
-    if (theirs == nullptr) { CHECK (false); return; }
-    theirs->scanForDevices();
-    juces.push_back (played<JuceCounter> (*theirs, AlsaTestDevice::name, AlsaTestDevice::name, juceTwo(), 300, 5, 1 << 30));
-   #endif
     sameAsJuce ("devices/alsa-played", ours, juces);
 }
 
@@ -334,13 +292,7 @@ TEST ("devices (0193, layer 6): Kalibre's own JACK lists JACK's clients as JUCE'
     auto mine = ownKind (owndevices::jackTypeName);
     CHECK (mine != nullptr);
     if (mine == nullptr) return;
-   #if KALIBRE_TESTS_ASK_JUCE
-    std::unique_ptr<juce::AudioIODeviceType> theirs (juce::AudioIODeviceType::createAudioIODeviceType_JACK());
-    CHECK (theirs != nullptr);
-    compareListings (*mine, theirs.get(), "system", "devices/jack-listed");
-   #else
     compareListings (*mine, nullptr, "system", "devices/jack-listed");
-   #endif
     CHECK (has (mine->getDeviceNames (false), "system"));
     CHECK_EQ (owndevices::ownTypeFor ("JACK"), String (owndevices::jackTypeName));
 }
@@ -355,12 +307,6 @@ TEST ("devices (0193, layer 6): Kalibre's own JACK plays in JACK's own callback:
     // A second at 48 kHz in blocks of 256: about 187.
     const auto ours = played<Counter> (*mine, "system", "system", two(), 1000, 187 / 2, 187 * 3 / 2);
     std::vector<std::string> juces;
-   #if KALIBRE_TESTS_ASK_JUCE
-    std::unique_ptr<juce::AudioIODeviceType> theirs (juce::AudioIODeviceType::createAudioIODeviceType_JACK());
-    if (theirs == nullptr) { CHECK (false); return; }
-    theirs->scanForDevices();
-    juces.push_back (played<JuceCounter> (*theirs, "system", "system", juceTwo(), 1000, 187 / 2, 187 * 3 / 2));
-   #endif
     sameAsJuce ("devices/jack-played", ours, juces);
 }
 

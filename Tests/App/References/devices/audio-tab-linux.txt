@@ -1,0 +1,219 @@
+0. as it opens
+  'Audio device type:' drop-down at 182,15 312x24: One=1, Two=2; chosen 1 'One'
+  'Output:' drop-down at 182,57 height 24, ending 6 before the Test button: Speakers=1, Interface=2, Headset=3, << none >>=-1; chosen 1 'Speakers'
+  button 'Test' ending at 494, 57 height 24
+  'Input:' drop-down at 182,87 height 24, ending 6 before the meter, as wide as the Test button: yes: Interface=1, Mic=2, Headset=3, << none >>=-1; chosen 1 'Interface'
+  'Active input channels:' list at 182,117 312x48: In 1 + 2 on, In 3 + 4 off
+  'Sample rate:' drop-down at 182,183 312x24: 44100 Hz=44100, 48000 Hz=48000; chosen 48000 '48000 Hz'
+  'Audio buffer size:' drop-down at 182,213 312x24: 64 samples (1.3 ms)=64, 128 samples (2.7 ms)=128, 256 samples (5.3 ms)=256, 512 samples (10.7 ms)=512, 1024 samples (21.3 ms)=1024; chosen 512 '512 samples (10.7 ms)'
+  'Active MIDI inputs:' list at 182,255, 312 wide
+  chose Speakers / Interface at 48000, 512, outs 11, ins 11
+  card: One: scan
+  card: Two: scan
+  card: made Speakers/-
+  card: made -/Headset
+  card: made -/Interface
+  card: made Speakers/Interface
+  card: Speakers: open ins 11 outs 11 at 48000, 512
+  card: Speakers: start
+  card: One: scan
+1. 'Output:' set to 2
+  'Audio device type:' drop-down at 182,15 312x24: One=1, Two=2; chosen 1 'One'
+  'Output:' drop-down at 182,57 height 24, ending 6 before the Test button: Speakers=1, Interface=2, Headset=3, << none >>=-1; chosen 2 'Interface'
+  button 'Test' ending at 494, 57 height 24
+  'Input:' drop-down at 182,87 height 24, ending 6 before the meter, as wide as the Test button: yes: Interface=1, Mic=2, Headset=3, << none >>=-1; chosen 1 'Interface'
+  'Active output channels:' list at 182,117 312x72: Out 1 + 2 on, Out 3 + 4 off, Out 5 + 6 off
+  'Active input channels:' list at 182,195 312x48: In 1 + 2 on, In 3 + 4 off
+  'Sample rate:' drop-down at 182,261 312x24: 44100 Hz=44100, 48000 Hz=48000, 88200 Hz=88200, 96000 Hz=96000; chosen 48000 '48000 Hz'
+  'Audio buffer size:' drop-down at 182,291 312x24: 32 samples (0.7 ms)=32, 64 samples (1.3 ms)=64, 128 samples (2.7 ms)=128, 256 samples (5.3 ms)=256, 512 samples (10.7 ms)=512, 1024 samples (21.3 ms)=1024, 2048 samples (42.7 ms)=2048; chosen 512 '512 samples (10.7 ms)'
+  'Active MIDI inputs:' list at 182,333, 312 wide
+  chose Interface / Interface at 48000, 512, outs 11, ins 11
+  card: Speakers: stop
+  card: Speakers: close
+  card: made Interface/Interface
+  card: Interface: open ins 11 outs 11 at 48000, 512
+  card: Interface: start
+2. 'Sample rate:' set to 96000
+  'Audio device type:' drop-down at 182,15 312x24: One=1, Two=2; chosen 1 'One'
+  'Output:' drop-down at 182,57 height 24, ending 6 before the Test button: Speakers=1, Interface=2, Headset=3, << none >>=-1; chosen 2 'Interface'
+  button 'Test' ending at 494, 57 height 24
+  'Input:' drop-down at 182,87 height 24, ending 6 before the meter, as wide as the Test button: yes: Interface=1, Mic=2, Headset=3, << none >>=-1; chosen 1 'Interface'
+  'Active output channels:' list at 182,117 312x72: Out 1 + 2 on, Out 3 + 4 off, Out 5 + 6 off
+  'Active input channels:' list at 182,195 312x48: In 1 + 2 on, In 3 + 4 off
+  'Sample rate:' drop-down at 182,261 312x24: 44100 Hz=44100, 48000 Hz=48000, 88200 Hz=88200, 96000 Hz=96000; chosen 96000 '96000 Hz'
+  'Audio buffer size:' drop-down at 182,291 312x24: 64 samples (0.7 ms)=64, 128 samples (1.3 ms)=128, 256 samples (2.7 ms)=256, 512 samples (5.3 ms)=512, 1024 samples (10.7 ms)=1024, 2048 samples (21.3 ms)=2048; chosen 512 '512 samples (5.3 ms)'
+  'Active MIDI inputs:' list at 182,333, 312 wide
+  chose Interface / Interface at 96000, 512, outs 11, ins 11
+  card: Interface: stop
+  card: Interface: open ins 11 outs 11 at 96000, 512
+  card: Interface: start
+3. 'Audio buffer size:' set to 128
+  'Audio device type:' drop-down at 182,15 312x24: One=1, Two=2; chosen 1 'One'
+  'Output:' drop-down at 182,57 height 24, ending 6 before the Test button: Speakers=1, Interface=2, Headset=3, << none >>=-1; chosen 2 'Interface'
+  button 'Test' ending at 494, 57 height 24
+  'Input:' drop-down at 182,87 height 24, ending 6 before the meter, as wide as the Test button: yes: Interface=1, Mic=2, Headset=3, << none >>=-1; chosen 1 'Interface'
+  'Active output channels:' list at 182,117 312x72: Out 1 + 2 on, Out 3 + 4 off, Out 5 + 6 off
+  'Active input channels:' list at 182,195 312x48: In 1 + 2 on, In 3 + 4 off
+  'Sample rate:' drop-down at 182,261 312x24: 44100 Hz=44100, 48000 Hz=48000, 88200 Hz=88200, 96000 Hz=96000; chosen 96000 '96000 Hz'
+  'Audio buffer size:' drop-down at 182,291 312x24: 64 samples (0.7 ms)=64, 128 samples (1.3 ms)=128, 256 samples (2.7 ms)=256, 512 samples (5.3 ms)=512, 1024 samples (10.7 ms)=1024, 2048 samples (21.3 ms)=2048; chosen 128 '128 samples (1.3 ms)'
+  'Active MIDI inputs:' list at 182,333, 312 wide
+  chose Interface / Interface at 96000, 128, outs 11, ins 11
+  card: Interface: stop
+  card: Interface: open ins 11 outs 11 at 96000, 128
+  card: Interface: start
+4. 'Active output channels:' row 1 clicked
+  'Audio device type:' drop-down at 182,15 312x24: One=1, Two=2; chosen 1 'One'
+  'Output:' drop-down at 182,57 height 24, ending 6 before the Test button: Speakers=1, Interface=2, Headset=3, << none >>=-1; chosen 2 'Interface'
+  button 'Test' ending at 494, 57 height 24
+  'Input:' drop-down at 182,87 height 24, ending 6 before the meter, as wide as the Test button: yes: Interface=1, Mic=2, Headset=3, << none >>=-1; chosen 1 'Interface'
+  'Active output channels:' list at 182,117 312x72: Out 1 + 2 on, Out 3 + 4 on, Out 5 + 6 off
+  'Active input channels:' list at 182,195 312x48: In 1 + 2 on, In 3 + 4 off
+  'Sample rate:' drop-down at 182,261 312x24: 44100 Hz=44100, 48000 Hz=48000, 88200 Hz=88200, 96000 Hz=96000; chosen 96000 '96000 Hz'
+  'Audio buffer size:' drop-down at 182,291 312x24: 64 samples (0.7 ms)=64, 128 samples (1.3 ms)=128, 256 samples (2.7 ms)=256, 512 samples (5.3 ms)=512, 1024 samples (10.7 ms)=1024, 2048 samples (21.3 ms)=2048; chosen 128 '128 samples (1.3 ms)'
+  'Active MIDI inputs:' list at 182,333, 312 wide
+  chose Interface / Interface at 96000, 128, outs 1111, ins 11
+  card: Interface: stop
+  card: Interface: open ins 11 outs 1111 at 96000, 128
+  card: Interface: start
+5. 'Active input channels:' row 1 clicked
+  'Audio device type:' drop-down at 182,15 312x24: One=1, Two=2; chosen 1 'One'
+  'Output:' drop-down at 182,57 height 24, ending 6 before the Test button: Speakers=1, Interface=2, Headset=3, << none >>=-1; chosen 2 'Interface'
+  button 'Test' ending at 494, 57 height 24
+  'Input:' drop-down at 182,87 height 24, ending 6 before the meter, as wide as the Test button: yes: Interface=1, Mic=2, Headset=3, << none >>=-1; chosen 1 'Interface'
+  'Active output channels:' list at 182,117 312x72: Out 1 + 2 on, Out 3 + 4 on, Out 5 + 6 off
+  'Active input channels:' list at 182,195 312x48: In 1 + 2 on, In 3 + 4 on
+  'Sample rate:' drop-down at 182,261 312x24: 44100 Hz=44100, 48000 Hz=48000, 88200 Hz=88200, 96000 Hz=96000; chosen 96000 '96000 Hz'
+  'Audio buffer size:' drop-down at 182,291 312x24: 64 samples (0.7 ms)=64, 128 samples (1.3 ms)=128, 256 samples (2.7 ms)=256, 512 samples (5.3 ms)=512, 1024 samples (10.7 ms)=1024, 2048 samples (21.3 ms)=2048; chosen 128 '128 samples (1.3 ms)'
+  'Active MIDI inputs:' list at 182,333, 312 wide
+  chose Interface / Interface at 96000, 128, outs 1111, ins 1111
+  card: Interface: stop
+  card: Interface: open ins 1111 outs 1111 at 96000, 128
+  card: Interface: start
+6. 'Active output channels:' row 0 clicked
+  'Audio device type:' drop-down at 182,15 312x24: One=1, Two=2; chosen 1 'One'
+  'Output:' drop-down at 182,57 height 24, ending 6 before the Test button: Speakers=1, Interface=2, Headset=3, << none >>=-1; chosen 2 'Interface'
+  button 'Test' ending at 494, 57 height 24
+  'Input:' drop-down at 182,87 height 24, ending 6 before the meter, as wide as the Test button: yes: Interface=1, Mic=2, Headset=3, << none >>=-1; chosen 1 'Interface'
+  'Active output channels:' list at 182,117 312x72: Out 1 + 2 off, Out 3 + 4 on, Out 5 + 6 off
+  'Active input channels:' list at 182,195 312x48: In 1 + 2 on, In 3 + 4 on
+  'Sample rate:' drop-down at 182,261 312x24: 44100 Hz=44100, 48000 Hz=48000, 88200 Hz=88200, 96000 Hz=96000; chosen 96000 '96000 Hz'
+  'Audio buffer size:' drop-down at 182,291 312x24: 64 samples (0.7 ms)=64, 128 samples (1.3 ms)=128, 256 samples (2.7 ms)=256, 512 samples (5.3 ms)=512, 1024 samples (10.7 ms)=1024, 2048 samples (21.3 ms)=2048; chosen 128 '128 samples (1.3 ms)'
+  'Active MIDI inputs:' list at 182,333, 312 wide
+  chose Interface / Interface at 96000, 128, outs 1100, ins 1111
+  card: Interface: stop
+  card: Interface: open ins 1111 outs 1100 at 96000, 128
+  card: Interface: start
+7. 'Active output channels:' row 1 clicked
+  'Audio device type:' drop-down at 182,15 312x24: One=1, Two=2; chosen 1 'One'
+  'Output:' drop-down at 182,57 height 24, ending 6 before the Test button: Speakers=1, Interface=2, Headset=3, << none >>=-1; chosen 2 'Interface'
+  button 'Test' ending at 494, 57 height 24
+  'Input:' drop-down at 182,87 height 24, ending 6 before the meter, as wide as the Test button: yes: Interface=1, Mic=2, Headset=3, << none >>=-1; chosen 1 'Interface'
+  'Active output channels:' list at 182,117 312x72: Out 1 + 2 off, Out 3 + 4 off, Out 5 + 6 off
+  'Active input channels:' list at 182,195 312x48: In 1 + 2 on, In 3 + 4 on
+  'Sample rate:' drop-down at 182,261 312x24: 44100 Hz=44100, 48000 Hz=48000, 88200 Hz=88200, 96000 Hz=96000; chosen 96000 '96000 Hz'
+  'Audio buffer size:' drop-down at 182,291 312x24: 64 samples (0.7 ms)=64, 128 samples (1.3 ms)=128, 256 samples (2.7 ms)=256, 512 samples (5.3 ms)=512, 1024 samples (10.7 ms)=1024, 2048 samples (21.3 ms)=2048; chosen 128 '128 samples (1.3 ms)'
+  'Active MIDI inputs:' list at 182,333, 312 wide
+  chose Interface / Interface at 96000, 128, outs 1100, ins 1111
+8. 'Input:' set to -1
+  'Audio device type:' drop-down at 182,15 312x24: One=1, Two=2; chosen 1 'One'
+  'Output:' drop-down at 182,57 height 24, ending 6 before the Test button: Speakers=1, Interface=2, Headset=3, << none >>=-1; chosen 2 'Interface'
+  button 'Test' ending at 494, 57 height 24
+  'Input:' drop-down at 182,87 height 24, ending 6 before the meter, as wide as the Test button: yes: Interface=1, Mic=2, Headset=3, << none >>=-1; chosen -1 '<< none >>'
+  'Active output channels:' list at 182,117 312x72: Out 1 + 2 off, Out 3 + 4 on, Out 5 + 6 off
+  'Sample rate:' drop-down at 182,207 312x24: 44100 Hz=44100, 48000 Hz=48000, 88200 Hz=88200, 96000 Hz=96000; chosen 96000 '96000 Hz'
+  'Audio buffer size:' drop-down at 182,237 312x24: 64 samples (0.7 ms)=64, 128 samples (1.3 ms)=128, 256 samples (2.7 ms)=256, 512 samples (5.3 ms)=512, 1024 samples (10.7 ms)=1024, 2048 samples (21.3 ms)=2048; chosen 128 '128 samples (1.3 ms)'
+  'Active MIDI inputs:' list at 182,279, 312 wide
+  chose Interface /  at 96000, 128, outs 1100, ins 0
+  card: Interface: stop
+  card: Interface: close
+  card: made Interface/-
+  card: Interface: open ins 0 outs 1100 at 96000, 128
+  card: Interface: start
+9. 'Input:' set to 2
+  'Audio device type:' drop-down at 182,15 312x24: One=1, Two=2; chosen 1 'One'
+  'Output:' drop-down at 182,57 height 24, ending 6 before the Test button: Speakers=1, Interface=2, Headset=3, << none >>=-1; chosen 2 'Interface'
+  button 'Test' ending at 494, 57 height 24
+  'Input:' drop-down at 182,87 height 24, ending 6 before the meter, as wide as the Test button: yes: Interface=1, Mic=2, Headset=3, << none >>=-1; chosen 2 'Mic'
+  'Active output channels:' list at 182,117 312x72: Out 1 + 2 off, Out 3 + 4 on, Out 5 + 6 off
+  'Active input channels:' list at 182,195 312x48: In 1 on
+  'Sample rate:' drop-down at 182,261 312x24: 44100 Hz=44100; chosen 44100 '44100 Hz'
+  'Audio buffer size:' drop-down at 182,291 312x24: 32 samples (0.7 ms)=32, 64 samples (1.5 ms)=64, 128 samples (2.9 ms)=128, 256 samples (5.8 ms)=256, 512 samples (11.6 ms)=512, 1024 samples (23.2 ms)=1024, 2048 samples (46.4 ms)=2048; chosen 128 '128 samples (2.9 ms)'
+  'Active MIDI inputs:' list at 182,333, 312 wide
+  chose Interface / Mic at 44100, 128, outs 1100, ins 1
+  card: Interface: stop
+  card: Interface: close
+  card: made Interface/Mic
+  card: Interface: open ins 1111 outs 1100 at 44100, 128
+  card: Interface: start
+10. 'Output:' set to -1
+  'Audio device type:' drop-down at 182,15 312x24: One=1, Two=2; chosen 1 'One'
+  'Output:' drop-down at 182,57 height 24, ending 6 before the Test button: Speakers=1, Interface=2, Headset=3, << none >>=-1; chosen -1 '<< none >>'
+  button 'Test' (dimmed) ending at 494, 57 height 24
+  'Input:' drop-down at 182,87 height 24, ending 6 before the meter, as wide as the Test button: yes: Interface=1, Mic=2, Headset=3, << none >>=-1; chosen 2 'Mic'
+  'Active input channels:' list at 182,117 312x48: In 1 on
+  'Sample rate:' drop-down at 182,183 312x24: 16000 Hz=16000, 44100 Hz=44100; chosen 44100 '44100 Hz'
+  'Audio buffer size:' drop-down at 182,213 312x24: 128 samples (2.9 ms)=128, 256 samples (5.8 ms)=256, 512 samples (11.6 ms)=512; chosen 128 '128 samples (2.9 ms)'
+  'Active MIDI inputs:' list at 182,255, 312 wide
+  chose  / Mic at 44100, 128, outs 0, ins 1
+  card: Interface: stop
+  card: Interface: close
+  card: made -/Mic
+  card: Mic: open ins 1111 outs 0 at 44100, 128
+  card: Mic: start
+11. 'Output:' set to 1
+  'Audio device type:' drop-down at 182,15 312x24: One=1, Two=2; chosen 1 'One'
+  'Output:' drop-down at 182,57 height 24, ending 6 before the Test button: Speakers=1, Interface=2, Headset=3, << none >>=-1; chosen 1 'Speakers'
+  button 'Test' ending at 494, 57 height 24
+  'Input:' drop-down at 182,87 height 24, ending 6 before the meter, as wide as the Test button: yes: Interface=1, Mic=2, Headset=3, << none >>=-1; chosen 2 'Mic'
+  'Active input channels:' list at 182,117 312x48: In 1 on
+  'Sample rate:' drop-down at 182,183 312x24: 44100 Hz=44100; chosen 44100 '44100 Hz'
+  'Audio buffer size:' drop-down at 182,213 312x24: 64 samples (1.5 ms)=64, 128 samples (2.9 ms)=128, 256 samples (5.8 ms)=256, 512 samples (11.6 ms)=512, 1024 samples (23.2 ms)=1024; chosen 128 '128 samples (2.9 ms)'
+  'Active MIDI inputs:' list at 182,255, 312 wide
+  chose Speakers / Mic at 44100, 128, outs 11, ins 1
+  card: Mic: stop
+  card: Mic: close
+  card: made Speakers/Mic
+  card: Speakers: open ins 1111 outs 11 at 44100, 128
+  card: Speakers: start
+12. 'Audio device type:' set to 2
+  'Audio device type:' drop-down at 182,15 312x24: One=1, Two=2; chosen 2 'Two'
+  'Device:' drop-down at 182,57 height 24, ending 6 before the Test button: Loop=1, Broken=2, << none >>=-1; chosen 1 'Loop'
+  button 'Test' ending at 494, 57 height 24
+  'Active input channels:' list at 182,87 312x48: In 1 + 2 on
+  'Sample rate:' drop-down at 182,153 312x24: 44100 Hz=44100; chosen 44100 '44100 Hz'
+  'Audio buffer size:' drop-down at 182,183 312x24: 256 samples (5.8 ms)=256; chosen 256 '256 samples (5.8 ms)'
+  'Active MIDI inputs:' list at 182,225, 312 wide
+  chose Loop / Loop at 44100, 256, outs 11, ins 11
+  card: Speakers: stop
+  card: Speakers: close
+  card: made Loop/-
+  card: made -/Loop
+  card: made Loop/Loop
+  card: Loop: open ins 1111 outs 11 at 44100, 256
+  card: Loop: start
+  card: Two: scan
+13. 'Device:' set to 1
+  'Audio device type:' drop-down at 182,15 312x24: One=1, Two=2; chosen 2 'Two'
+  'Device:' drop-down at 182,57 height 24, ending 6 before the Test button: Loop=1, Broken=2, << none >>=-1; chosen 1 'Loop'
+  button 'Test' ending at 494, 57 height 24
+  'Active input channels:' list at 182,87 312x48: In 1 + 2 on
+  'Sample rate:' drop-down at 182,153 312x24: 44100 Hz=44100; chosen 44100 '44100 Hz'
+  'Audio buffer size:' drop-down at 182,183 312x24: 256 samples (5.8 ms)=256; chosen 256 '256 samples (5.8 ms)'
+  'Active MIDI inputs:' list at 182,225, 312 wide
+  chose Loop / Loop at 44100, 256, outs 11, ins 11
+14. 'Audio device type:' set to 1
+  'Audio device type:' drop-down at 182,15 312x24: One=1, Two=2; chosen 1 'One'
+  'Output:' drop-down at 182,57 height 24, ending 6 before the Test button: Speakers=1, Interface=2, Headset=3, << none >>=-1; chosen 1 'Speakers'
+  button 'Test' ending at 494, 57 height 24
+  'Input:' drop-down at 182,87 height 24, ending 6 before the meter, as wide as the Test button: yes: Interface=1, Mic=2, Headset=3, << none >>=-1; chosen 2 'Mic'
+  'Active input channels:' list at 182,117 312x48: In 1 on
+  'Sample rate:' drop-down at 182,183 312x24: 44100 Hz=44100; chosen 44100 '44100 Hz'
+  'Audio buffer size:' drop-down at 182,213 312x24: 64 samples (1.5 ms)=64, 128 samples (2.9 ms)=128, 256 samples (5.8 ms)=256, 512 samples (11.6 ms)=512, 1024 samples (23.2 ms)=1024; chosen 128 '128 samples (2.9 ms)'
+  'Active MIDI inputs:' list at 182,255, 312 wide
+  chose Speakers / Mic at 44100, 128, outs 11, ins 1
+  card: Loop: stop
+  card: Loop: close
+  card: made Speakers/Mic
+  card: Speakers: open ins 1111 outs 11 at 44100, 128
+  card: Speakers: start
+  card: One: scan

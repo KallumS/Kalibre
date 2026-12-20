@@ -27,17 +27,6 @@
 #include "Plugin.h"
 #include "Screens.h"
 #include "XmlElement.h"
-#if KALIBRE_TESTS_ASK_JUCE
- #include <juce_audio_processors/juce_audio_processors.h>
-#endif
-#if KALIBRE_TESTS_ASK_JUCE && JUCE_PLUGINHOST_LV2
- #define KAL_ASK_JUCE_LV2 1
- #include "JuceEditorWindow.h"
- #include "OwnPlugins.h"
- #include "PicturesJuce.h"   // the plug-in pictures, with JUCE images
-#else
- #define KAL_ASK_JUCE_LV2 0
-#endif
 
 #include <algorithm>
 #include <cmath>
@@ -109,13 +98,6 @@ std::vector<std::string> xmlOf (kf::plugins::Description d)
     d.lastInfoUpdateTime = 0;
     return bundleTimeNamed (linesOf (d.createXml()->toString()));
 }
-#if KAL_ASK_JUCE_LV2
-std::vector<std::string> xmlOf (juce::PluginDescription d)
-{
-    d.lastInfoUpdateTime = {};
-    return bundleTimeNamed (linesOf (kf::String (d.createXml()->toString().toStdString())));
-}
-#endif
 } // namespace
 
 TEST ("own LV2 (0199, layer 4): Kalibre Test Plugin is found and described as JUCE's LV2 scan finds and describes it")
@@ -124,16 +106,6 @@ TEST ("own LV2 (0199, layer 4): Kalibre Test Plugin is found and described as JU
     // (this computer's: JUCE's list asked while it's here).
     const auto mine = withLv2Path (folder, [] { return lv2::findFiles (*lv2::newWorld()); });
     CHECK (std::find (mine.begin(), mine.end(), bundle) != mine.end());
-   #if KAL_ASK_JUCE_LV2
-    const auto theirs = withLv2Path (folder, []
-    {
-        juce::LV2PluginFormat format;
-        return format.searchPathsForPlugins (format.getDefaultLocationsToSearch(), true, false);
-    });
-    std::vector<kf::String> theirsOwn;
-    for (auto& f : theirs) theirsOwn.push_back (kf::String (f.toStdString()));
-    CHECK_EQ (mine, theirsOwn);
-   #endif
     std::printf ("  %d found\n", (int) mine.size());
 
     CHECK (lv2::mightBe (bundle));
@@ -151,17 +123,6 @@ TEST ("own LV2 (0199, layer 4): Kalibre Test Plugin is found and described as JU
         CHECK_EQ ((int) own.size(), 1);
         ours.push_back ("described " + std::to_string (own.size()));
         for (auto& d : own) for (auto& l : xmlOf (d)) ours.push_back (l);
-       #if KAL_ASK_JUCE_LV2
-        juce::OwnedArray<juce::PluginDescription> found;
-        withLv2Path (folder, [&]
-        {
-            juce::LV2PluginFormat format;
-            format.findAllTypesForFile (found, juce::String (id.toStdString()));
-            return 0;
-        });
-        juces.push_back ("described " + std::to_string (found.size()));
-        for (auto* d : found) for (auto& l : xmlOf (*d)) juces.push_back (l);
-       #endif
         if (! own.empty())
         {
             CHECK_EQ (own[0].fileOrIdentifier, kf::String ("urn:kalibre:testplugin"));
@@ -189,15 +150,6 @@ TEST ("own LV2 (0199, layer 4): each plug-in manager has its own LV2 world, as J
     empty.createDirectory();
     const auto nothing = empty.getFullPathName().toStdString();
     const auto has = [] (const std::vector<kf::String>& v) { return std::find (v.begin(), v.end(), bundle) != v.end(); };
-   #if KAL_ASK_JUCE_LV2
-    const auto juces = []
-    {
-        juce::LV2PluginFormat format;
-        std::vector<kf::String> out;
-        for (auto& f : format.searchPathsForPlugins (format.getDefaultLocationsToSearch(), true, false)) out.push_back (kf::String (f.toStdString()));
-        return out;
-    };
-   #endif
     const auto mine = [] { return lv2::findFiles (*lv2::newWorld()); };
    #if KF_LINUX
     // A new plug-in manager's list, as a scan would look at it (LV2 listed on Linux only).
@@ -229,11 +181,6 @@ TEST ("own LV2 (0199, layer 4): each plug-in manager has its own LV2 world, as J
         std::printf ("  LV2_PATH %s: %d found by Kalibre's; the test plug-in %s\n", path == folder ? "the test plug-in's" : "empty",
                      (int) own.size(), has (own) ? "found" : "not found");
         CHECK_EQ (has (own), there);
-       #if KAL_ASK_JUCE_LV2
-        const auto theirs = withLv2Path (path, juces);
-        std::printf ("    %d found by JUCE's\n", (int) theirs.size());
-        CHECK (own == theirs);
-       #endif
        #if KF_LINUX
         const auto listed = withLv2Path (path, managers);
         std::printf ("    a new plug-in manager would look at %d, the test plug-in %s\n", (int) listed.size(), has (listed) ? "among them" : "not");
@@ -257,19 +204,6 @@ kf::plugins::Description described()
     return all.empty() ? kf::plugins::Description {} : all[0];
 }
 
-#if KAL_ASK_JUCE_LV2
-std::unique_ptr<juce::AudioPluginInstance> byJuce (const kf::plugins::Description& d = described())
-{
-    return withLv2Path (folder, [&]
-    {
-        juce::LV2PluginFormat format;
-        juce::String error;
-        auto p = format.createInstanceFromDescription (toJuce (d), rate, block, error);
-        if (p == nullptr) std::printf ("    JUCE couldn't make it: %s\n", error.toRawUTF8());
-        return p;
-    });
-}
-#endif
 
 // In a world of its own made with the test plug-in's folder in LV2_PATH, as JUCE's format above.
 testing::Made byKalibre (const kf::plugins::Description& d = described())
@@ -326,32 +260,6 @@ template <typename P> struct Side
     };
     static Message messageOf (const kf::midi::Event& e) { return Message (e.data, e.numBytes); }
 };
-#if KAL_ASK_JUCE_LV2
-template <> struct Side<juce::AudioPluginInstance>
-{
-    using Audio = juce::AudioBuffer<float>;
-    using Midi = juce::MidiBuffer;
-    using Message = juce::MidiMessage;
-    struct Head : juce::AudioPlayHead
-    {
-        juce::int64 sample = 0;
-        juce::Optional<PositionInfo> getPosition() const override
-        {
-            PositionInfo p;
-            p.setIsPlaying (true);
-            p.setBpm (120.0);
-            p.setTimeInSamples (sample);
-            p.setTimeInSeconds ((double) sample / rate);
-            p.setPpqPosition ((double) sample / rate * 2.0);
-            p.setPpqPositionOfLastBarStart (std::floor ((double) sample / rate * 2.0 / 4.0) * 4.0);
-            p.setBarCount ((juce::int64) std::floor ((double) sample / rate * 2.0 / 4.0));
-            p.setTimeSignature (juce::AudioPlayHead::TimeSignature { 4, 4 });
-            return p;
-        }
-    };
-    static juce::MidiMessage messageOf (const juce::MidiMessageMetadata& m) { return m.getMessage(); }
-};
-#endif
 
 template <typename P> constexpr bool isOurs = std::is_same_v<std::decay_t<P>, DeviceInstance>;
 
@@ -365,13 +273,6 @@ void setLayout (P& p, bool input, int index)
         auto& buses = input ? l.inputs : l.outputs;
         if ((int) buses.size() > index) buses[(size_t) index] = 2;
     }
-   #if KAL_ASK_JUCE_LV2
-    else
-    {
-        auto& buses = input ? l.inputBuses : l.outputBuses;
-        if (buses.size() > index) buses.getReference (index) = juce::AudioChannelSet::stereo();
-    }
-   #endif
     CHECK (p.setBusesLayout (l));
 }
 
@@ -455,19 +356,6 @@ kf::String groupsOf (const kf::plugins::ParameterGroup& g, int depth = 0)
     }
     return s;
 }
-#if KAL_ASK_JUCE_LV2
-juce::String groupsOf (const juce::AudioProcessorParameterGroup& g, int depth = 0)
-{
-    juce::String s;
-    for (auto* node : g)
-    {
-        if (auto* sub = node->getGroup())
-            s << juce::String::repeatedString (" ", depth) << "[" << sub->getName() << "|" << sub->getID() << "]\n" << groupsOf (*sub, depth + 1);
-        else if (auto* p = node->getParameter()) s << juce::String::repeatedString (" ", depth) << p->getName (64) << "\n";
-    }
-    return s;
-}
-#endif
 
 // Played by Kalibre's hosting, held to JUCE's played alike (kept, or asked while JUCE is
 // here): the same sound, bit for bit, and the same MIDI out and latency.
@@ -482,14 +370,6 @@ void nullsAsJuce (const char* what, const char* name, SetUp setUp = {}, During d
     auto ours = b.lines();
     ours.push_back ("latency " + std::to_string (own->getLatencySamples()));
     std::vector<std::string> juces;
-   #if KAL_ASK_JUCE_LV2
-    if (auto juce = byJuce())
-    {
-        const auto a = play (*juce, setUp, during);
-        juces = a.lines();
-        juces.push_back ("latency " + std::to_string (juce->getLatencySamples()));
-    }
-   #endif
     std::printf ("  %s: %d channels; loudest %.3f; %d MIDI out; latency %d\n", what, b.channels, b.loudest, (int) b.midi.size(), own->getLatencySamples());
     CHECK_EQ (sound::apartFromJuce (kf::String ("lv2/played-") + name, ours, juces), 0);
     CHECK (b.loudest > 0.01f);   // it played something
@@ -502,20 +382,6 @@ TEST ("own LV2 (0199, layer 4): the test plug-in opens, and JUCE's LV2 hosting p
     const auto d = described();
     CHECK_EQ (d.fileOrIdentifier, kf::String ("urn:kalibre:testplugin"));
     std::vector<std::string> juces;
-   #if KAL_ASK_JUCE_LV2
-    if (auto p = byJuce (d))
-    {
-        CHECK (named (*p, "Mode") != nullptr);
-        const auto played = play (*p);
-        std::printf ("  JUCE's: loudest %.3f, %d MIDI out\n", played.loudest, (int) played.midi.size());
-        CHECK (played.loudest > 0.01f);
-        CHECK (! played.midi.empty());
-        if (! played.midi.empty()) CHECK_EQ (std::get<2> (played.midi[0]), 60 + 12);   // an octave up
-        juces.push_back ("called " + p->getName().toStdString());
-        for (auto& l : xmlOf (p->getPluginDescription())) juces.push_back (l);   // read when opened: its time aside
-    }
-    else CHECK (false);
-   #endif
     auto own = byKalibre (d);
     CHECK (own != nullptr);
     std::vector<std::string> ours;
@@ -534,12 +400,6 @@ TEST ("own LV2 (0199, layer 4): the test plug-in opens, and JUCE's LV2 hosting p
     kf::String ownError;
     CHECK (lv2::create (withLv2Path (folder, [] { return lv2::newWorld(); }), gone, rate, block, ownError) == nullptr);
     ours.push_back ("not there: " + ownError.toStdString());
-   #if KAL_ASK_JUCE_LV2
-    juce::String juceError;
-    juce::LV2PluginFormat format;
-    CHECK (format.createInstanceFromDescription (toJuce (gone), rate, block, juceError) == nullptr);
-    juces.push_back ("not there: " + juceError.toStdString());
-   #endif
     std::printf ("  not there: \"%s\"\n", ownError.toStdString().c_str());
     CHECK_EQ (sound::apartFromJuce ("lv2/opened", ours, juces), 0);
 }
@@ -598,9 +458,6 @@ TEST ("own LV2 (0199, layer 4): latency, a sidechain, a second output and its by
     if (own == nullptr) return;
     const std::vector<std::string> ours { playedBypassed (*own) };
     std::vector<std::string> juces;
-   #if KAL_ASK_JUCE_LV2
-    if (auto juce = byJuce()) juces = { playedBypassed (*juce) };
-   #endif
     std::printf ("  played bypassed by the host: %s\n", ours[0].c_str());
     CHECK_EQ (sound::apartFromJuce ("lv2/played-bypassed-by-host", ours, juces), 0);
 }
@@ -676,24 +533,6 @@ TEST ("own LV2 (0199, layer 4): parameters, their words, groups, programs and bu
                                    [] (DeviceInstance& p, const std::vector<int>& ins, const std::vector<int>& outs) { return p.checkBusesLayoutSupported ({ ins, outs }); });
     CHECK (std::find (ours.begin(), ours.end(), "group line [Tone|urn:kalibre:testplugin#tone]") != ours.end() || std::any_of (ours.begin(), ours.end(), [] (auto& l) { return l.find ("[Tone") != std::string::npos; }));
     std::vector<std::string> juces;
-   #if KAL_ASK_JUCE_LV2
-    if (auto juce = byJuce())
-        juces = describedBy (*juce, [] (juce::AudioProcessorParameter* q)
-                             {
-                                 auto* h = dynamic_cast<juce::HostedAudioProcessorParameter*> (q);
-                                 return h != nullptr ? h->getParameterID().toStdString() : std::string ("?");
-                             },
-                             [] (juce::AudioPluginInstance& p) { return kf::String (groupsOf (p.getParameterTree()).toStdString()); },
-                             [] (const juce::AudioProcessor::Bus& bus) { return bus.getCurrentLayout().size(); },
-                             [] (juce::AudioPluginInstance& p, const std::vector<int>& ins, const std::vector<int>& outs)
-                             {
-                                 juce::AudioProcessor::BusesLayout l;
-                                 const auto set = [] (int n) { return n == 0 ? juce::AudioChannelSet::disabled() : n == 1 ? juce::AudioChannelSet::mono() : juce::AudioChannelSet::stereo(); };
-                                 for (int n : ins) l.inputBuses.add (set (n));
-                                 for (int n : outs) l.outputBuses.add (set (n));
-                                 return p.checkBusesLayoutSupported (l);
-                             });
-   #endif
     CHECK_EQ (sound::apartFromJuce ("lv2/described-opened", ours, juces), 0);
     // A program chosen: the same sound.
     nullsAsJuce ("program Loud", "loud", [] (auto& p) { chooseProgram (p, "Loud"); });
@@ -748,26 +587,6 @@ TEST ("own LV2 (0199, layer 4): a knob the plug-in turns itself reaches Kalibre 
     const std::vector<std::string> ours { "width " + std::to_string (b.index) + " now " + sound::number (wb),
                                           "last told " + (b.values.empty() ? std::string ("none") : sound::number (b.values.back())) };
     std::vector<std::string> juces;
-   #if KAL_ASK_JUCE_LV2
-    if (auto juce = byJuce())
-    {
-        struct HeardByJuce : juce::AudioProcessorListener
-        {
-            int index = -1;
-            std::vector<float> values;
-            void audioProcessorParameterChanged (juce::AudioProcessor*, int i, float v) override { if (i == index) values.push_back (v); }
-            void audioProcessorChanged (juce::AudioProcessor*, const ChangeDetails&) override {}
-        } a;
-        a.index = named (*juce, "Width") != nullptr ? named (*juce, "Width")->getParameterIndex() : -1;
-        juce->addListener (&a);
-        turnsItself (*juce);
-        kf::messages::runDispatchLoopUntil (200);
-        juces = { "width " + std::to_string (a.index) + " now " + sound::number (a.index >= 0 ? juce->getParameters()[a.index]->getValue() : -1.0f),
-                  "last told " + (a.values.empty() ? std::string ("none") : sound::number (a.values.back())) };
-        juce->removeListener (&a);
-        juce->releaseResources();
-    }
-   #endif
     CHECK_EQ (sound::apartFromJuce ("lv2/turns-itself", ours, juces), 0);
     own->removeListener (&b);
     own->releaseResources();
@@ -815,26 +634,6 @@ TEST ("own LV2 (0199, layer 4): a state kept by either hosting opens in the othe
     if (auto fresh = byKalibre()) CHECK (! (fresh->getStateInformation() == fromOwn));   // what was turned is in it
     // JUCE's: its state, and a fresh one of JUCE's opening Kalibre's: its knobs, its state again, played.
     std::vector<std::string> live;
-   #if KAL_ASK_JUCE_LV2
-    if (auto juce = byJuce())
-    {
-        turnForState (*juce);
-        juce::MemoryBlock fromJuce;
-        juce->getStateInformation (fromJuce);
-        live.push_back (stateLine (fromJuce.getData(), fromJuce.getSize()));
-        if (auto juceFresh = byJuce())
-        {
-            juceFresh->setStateInformation (fromOwn.data(), (int) fromOwn.size());
-            live.push_back ("opened " + knobsOf (*juceFresh));
-            juce::MemoryBlock againJuce;
-            juceFresh->getStateInformation (againJuce);
-            live.push_back ("again " + stateLine (againJuce.getData(), againJuce.getSize()));
-            const auto a = play (*juceFresh);
-            for (auto& l : a.lines()) live.push_back (l);
-            live.push_back ("latency " + std::to_string (juceFresh->getLatencySamples()));
-        }
-    }
-   #endif
     const auto juces = sound::juceSaid ("lv2/state", live);
     CHECK (! juces.empty());
     if (juces.empty()) return;
@@ -875,9 +674,6 @@ TEST ("own LV2 (0199, layer 4): opened with Kalibre's own hosting (KALIBRE_JUCE_
     PluginApart::rule() = [] (const PluginRef&) { return false; };
     // By default, with the old switches set, and (while JUCE is here) a test asking for JUCE's.
     std::vector<const char*> ways { nullptr, "lv2", "on" };
-   #if KAL_ASK_JUCE_LV2
-    ways.push_back ("a test");
-   #endif
     for (const char* asked : ways)
     {
         const bool testAsks = asked != nullptr && std::string (asked) == "a test";
@@ -927,10 +723,6 @@ TEST ("own LV2 (0199, layer 4): opened with Kalibre's own hosting (KALIBRE_JUCE_
             // One of each played twice, as it comes and then set up (what the first round
             // left turned is still turned in the second).
             std::vector<std::string> ours, juces;
-           #if KAL_ASK_JUCE_LV2
-            auto juce = byJuce();
-            CHECK (juce != nullptr);
-           #endif
             for (int way = 0; way < 2; ++way)
             {
                 const auto y = way == 0 ? play (*apart) : play (*apart, setUp);
@@ -939,15 +731,6 @@ TEST ("own LV2 (0199, layer 4): opened with Kalibre's own hosting (KALIBRE_JUCE_
                 CHECK (y.loudest > 0.01f);
                 for (auto& l : y.lines()) ours.push_back (l);
                 ours.push_back ("latency " + std::to_string (apart->getLatencySamples()));
-               #if KAL_ASK_JUCE_LV2
-                if (juce != nullptr)
-                {
-                    const auto x = way == 0 ? play (*juce) : play (*juce, setUp);
-                    kf::messages::runDispatchLoopUntil (100);
-                    for (auto& l : x.lines()) juces.push_back (l);
-                    juces.push_back ("latency " + std::to_string (juce->getLatencySamples()));
-                }
-               #endif
             }
             CHECK_EQ (sound::apartFromJuce ("lv2/apart", ours, juces), 0);
         }
@@ -1239,25 +1022,6 @@ Opened openedByKalibre (DeviceInstance& d, std::shared_ptr<PluginWindow>& holder
     o.close = [&holder] { if (holder) { holder->empty(); holder.reset(); } };
     return o;
 }
-#if KAL_ASK_JUCE_LV2
-Opened openedByJuce (juce::AudioPluginInstance& p, std::shared_ptr<testing::JuceEditorWindow>& holder)
-{
-    spy::current = spy::juceHost;
-    holder = std::make_shared<testing::JuceEditorWindow> ("JUCE's hosting", testing::openRaw (p));
-    auto* w = holder.get();
-    w->setTopLeftPosition ({ 120, 140 });
-    w->setVisible (true);
-    Opened o;
-    o.width = [w] { return w->otherContent() != nullptr ? w->otherContent()->getWidth() : 0; };
-    o.height = [w] { return w->otherContent() != nullptr ? w->otherContent()->getHeight() : 0; };
-    o.resizable = [w] { return w->otherContent() != nullptr && editors::isResizable (*w->otherContent()); };
-    o.sizeWindow = [w] (int width, int height) { w->setSize (width, height); };
-    o.picture = [w] { return w->otherContent() != nullptr ? pictures::grab (*w->otherContent()) : kf::draw::Image {}; };
-    o.which = [w] { return testing::OpenWindow::of (w->otherContent()); };
-    o.close = [&holder] { if (holder) { holder->empty(); holder.reset(); } };
-    return o;
-}
-#endif
 
 // A patch:Set of one of the plug-in's properties, as a window writes it (an atom, in the
 // hosting's own URI map's numbers).
@@ -1289,9 +1053,6 @@ void playBlocks (P& p, int blocks, int noteAt = -1)
 
 // The window a device says is open (JUCE's getActiveEditor), as Opened::which gives it.
 const void* openNow (DeviceInstance& d) { return testing::activeWindow (d); }
-#if KAL_ASK_JUCE_LV2
-const void* openNow (juce::AudioPluginInstance& p) { return testing::activeWindow (p).which; }
-#endif
 
 std::string hex (const std::vector<uint8_t>& bytes)
 {
@@ -1342,19 +1103,6 @@ Said windowSays (Says&& says)
         o.close();
         pump (100);
     }
-   #if KAL_ASK_JUCE_LV2
-    {
-        spy::Watching watching;
-        auto juce = byJuce();
-        CHECK (juce != nullptr);
-        if (juce == nullptr) return said;
-        std::shared_ptr<testing::JuceEditorWindow> held;
-        auto o = openedByJuce (*juce, held);
-        said.juces = says (*juce, o, spy::juceHost, said.jucePicture);
-        o.close();
-        pump (100);
-    }
-   #endif
     return said;
 }
 } // namespace
@@ -1463,23 +1211,8 @@ struct Gestures : DeviceInstance::Listener
     void audioProcessorParameterChangeGestureBegin (DeviceInstance*, int i) override { if (i == index) ++begun; }
     void audioProcessorParameterChangeGestureEnd (DeviceInstance*, int i) override { if (i == index) ++ended; }
 };
-#if KAL_ASK_JUCE_LV2
-struct GesturesByJuce : juce::AudioProcessorListener
-{
-    int index = -1, begun = 0, ended = 0;
-    std::vector<float> values;
-    void audioProcessorParameterChanged (juce::AudioProcessor*, int i, float v) override { if (i == index) values.push_back (v); }
-    void audioProcessorChanged (juce::AudioProcessor*, const ChangeDetails&) override {}
-    void audioProcessorParameterChangeGestureBegin (juce::AudioProcessor*, int i) override { if (i == index) ++begun; }
-    void audioProcessorParameterChangeGestureEnd (juce::AudioProcessor*, int i) override { if (i == index) ++ended; }
-};
-#endif
 template <typename P> using GesturesOf = std::conditional_t<isOurs<P>, Gestures,
-#if KAL_ASK_JUCE_LV2
-    GesturesByJuce
-#else
     Gestures
-#endif
     >;
 template <typename G>
 std::string heardLine (const char* what, const G& g)
@@ -1644,16 +1377,6 @@ TEST ("own LV2 (0199, layer 4): its window closed and opened again, and made aga
         std::shared_ptr<PluginWindow> held;
         ours = rounds (*own, spy::ownHost, [&] { return openedByKalibre (*own, held); });
     }
-   #if KAL_ASK_JUCE_LV2
-    {
-        spy::Watching watching;
-        if (auto juce = byJuce())
-        {
-            std::shared_ptr<testing::JuceEditorWindow> held;
-            juces = rounds (*juce, spy::juceHost, [&] { return openedByJuce (*juce, held); });
-        }
-    }
-   #endif
     for (auto& l : ours) std::printf ("    %s\n", l.c_str());
     CHECK (! ours.empty());
     CHECK_EQ (sound::apartFromJuce (refs::onThisScreen ("lv2/window-again"), ours, juces), 0);
@@ -1688,9 +1411,6 @@ TEST ("own LV2 (0199, layer 4): the plug-in deleted with its window open: its wi
 // ones JUCE's LV2 hosting built in (juce_LV2Resources.h): the same bundles, the same
 // files in each, the same text to the byte (each kept as its size and a fingerprint of it).
 #include "Lv2Bundles.h"
-#if KALIBRE_TESTS_ASK_JUCE
- #include <juce_audio_processors_headless/format_types/juce_LV2Resources.h>
-#endif
 
 TEST ("own LV2 (0199, layer 7, piece 5c, step 9): the LV2 standard's descriptions Kalibre carries are JUCE's, bundle for bundle, file for file, byte for byte")
 {
@@ -1700,15 +1420,6 @@ TEST ("own LV2 (0199, layer 7, piece 5c, step 9): the LV2 standard's description
         for (const auto& r : b.contents) owns[std::string (b.name) + "/" + r.name] = r.contents;
     std::vector<std::string> ours { "bundles " + std::to_string (kal::lv2bundles::all().size()) };
     for (const auto& [name, text] : owns) ours.push_back (lineOf (name, text));
-   #if KALIBRE_TESTS_ASK_JUCE
-    std::map<std::string, std::string> juces;
-    for (const auto& b : juce::lv2::Bundle::getAllBundles())
-        for (const auto& r : b.contents) juces[std::string (b.name) + "/" + r.name] = r.contents;
-    CHECK_EQ (juces.size(), (size_t) 74);
-    std::vector<std::string> theirs { "bundles " + std::to_string (juce::lv2::Bundle::getAllBundles().size()) };
-    for (const auto& [name, text] : juces) theirs.push_back (lineOf (name, text));
-    kal::testing::references::keepText ("lv2/bundles.txt", kal::testing::references::joined (theirs));
-   #endif
     CHECK_EQ (owns.size(), (size_t) 74);
     CHECK_EQ (kal::testing::references::differingWords ("lv2/bundles.txt", ours), 0);
 }

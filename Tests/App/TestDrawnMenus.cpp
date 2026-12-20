@@ -31,11 +31,6 @@
 #include "Screens.h"
 #include "Image.h"
 #include "Window.h"
-#if KALIBRE_TESTS_ASK_JUCE
- #include "UiJuce.h"
- #include "JuceMenus.h"
- #include <juce_gui_basics/juce_gui_basics.h>
-#endif
 
 #include <cstdlib>
 #include <optional>
@@ -76,11 +71,7 @@ struct Switch
 
 void settle (int ms = 80) { kf::messages::runDispatchLoopUntil (ms); }
 
-#if KALIBRE_TESTS_ASK_JUCE
-void heldButtons (bool held) { juce::ModifierKeys::currentModifiers = juce::ModifierKeys (held ? juce::ModifierKeys::leftButtonModifier : 0); }
-#else
 void heldButtons (bool) {}
-#endif
 
 // The menus the bridge shows, one kind or the other: JUCE's PopupMenu (while JUCE is
 // here), or Kalibre's drawn one (on the Mac only when asked, KALIBRE_DRAWN_MENUS=on);
@@ -89,9 +80,6 @@ struct Showing
 {
     explicit Showing (bool drawnOne)
         :
-         #if KALIBRE_TESTS_ASK_JUCE
-          juceOnes (! drawnOne),
-         #endif
           drawnOnes ("KALIBRE_DRAWN_MENUS", drawnOne ? "on" : nullptr)
     {
         uikf::holdMenusForTests (false);
@@ -103,9 +91,6 @@ struct Showing
         settle (120);
         uikf::holdMenusForTests (true);
     }
-   #if KALIBRE_TESTS_ASK_JUCE
-    kal::testing::JuceMenus juceOnes;   // JUCE's PopupMenu, as KALIBRE_JUCE_MENUS=on gave (0199 layer 7)
-   #endif
     Switch drawnOnes;
 };
 
@@ -303,36 +288,6 @@ struct OnScene
     DrawnMenu::System before;
 };
 
-#if KALIBRE_TESTS_ASK_JUCE
-// JUCE's menu windows open now, the menu's first, then each submenu's.
-std::vector<juce::Component*> juceWindows()
-{
-    std::vector<juce::Component*> out;
-    auto* mm = juce::ModalComponentManager::getInstance();
-    for (int i = mm->getNumModalComponents(); --i >= 0;)
-        if (auto* c = mm->getModalComponent (i); c != nullptr && c->getName() == "menu" && c->isVisible()) out.push_back (c);
-    return out;
-}
-Rect own (juce::Rectangle<int> r) { return { r.getX(), r.getY(), r.getWidth(), r.getHeight() }; }
-
-// An item of JUCE's drawn lit: the highlight's colour just inside its edge.
-bool juceLit (juce::Component& item)
-{
-    if (item.getWidth() < 4 || item.getHeight() < 4) return false;
-    const auto snap = item.createComponentSnapshot (item.getLocalBounds(), true, 1.0f);
-    const auto c = snap.getPixelAt (2, 2);
-    const auto want = kal::theme::rule;
-    return c.getAlpha() > 250 && std::abs (c.getRed() - want.getRed()) < 3 && std::abs (c.getGreen() - want.getGreen()) < 3
-        && std::abs (c.getBlue() - want.getBlue()) < 3;
-}
-int juceLitIn (juce::Component& w)
-{
-    int l = -1;
-    for (int k = 0; k < w.getNumChildComponents(); ++k)
-        if (juceLit (*w.getChildComponent (k))) l = k;
-    return l;
-}
-#endif
 
 // What's open, as words: each window's place on the screen, each item's in it, the one lit.
 std::string seen (bool drawn)
@@ -347,17 +302,6 @@ std::string seen (bool drawn)
             s += "]";
         }
     }
-   #if KALIBRE_TESTS_ASK_JUCE
-    else
-    {
-        for (auto* w : juceWindows())
-        {
-            std::string items;
-            for (int k = 0; k < w->getNumChildComponents(); ++k) items += " " + place (own (w->getChildComponent (k)->getBounds()));
-            s += "[" + place (own (w->getScreenBounds())) + " lit " + std::to_string (juceLitIn (*w)) + ":" + items + "]";
-        }
-    }
-   #endif
     return s.empty() ? "none" : s;
 }
 
@@ -367,10 +311,6 @@ std::string lit (bool drawn)
     std::string s;
     if (drawn)
         for (int i = 0; i < DrawnMenu::levels(); ++i) s += "[" + place (toInt (DrawnMenu::frameOf (i))) + " " + std::to_string (DrawnMenu::litOf (i)) + "]";
-   #if KALIBRE_TESTS_ASK_JUCE
-    else
-        for (auto* w : juceWindows()) s += "[" + place (own (w->getScreenBounds())) + " " + std::to_string (juceLitIn (*w)) + "]";
-   #endif
     return s.empty() ? "none" : s;
 }
 
@@ -380,10 +320,6 @@ std::string litOnly (bool drawn)
     std::string s;
     if (drawn)
         for (int i = 0; i < DrawnMenu::levels(); ++i) s += "[" + std::to_string (DrawnMenu::litOf (i)) + "]";
-   #if KALIBRE_TESTS_ASK_JUCE
-    else
-        for (auto* w : juceWindows()) s += "[" + std::to_string (juceLitIn (*w)) + "]";
-   #endif
     return s.empty() ? "none" : s;
 }
 
@@ -391,10 +327,6 @@ std::string litOnly (bool drawn)
 Rect frameOf (bool drawn, int level)
 {
     if (drawn) return level < DrawnMenu::levels() ? toInt (DrawnMenu::frameOf (level)) : Rect {};
-   #if KALIBRE_TESTS_ASK_JUCE
-    const auto all = juceWindows();
-    if (level < (int) all.size()) return own (all[(size_t) level]->getScreenBounds());
-   #endif
     return {};
 }
 Rect itemOf (bool drawn, int level, int index)
@@ -405,21 +337,12 @@ Rect itemOf (bool drawn, int level, int index)
         const auto all = DrawnMenu::itemsOf (level);
         return index < (int) all.size() ? toInt (all[(size_t) index]) : Rect {};
     }
-   #if KALIBRE_TESTS_ASK_JUCE
-    const auto all = juceWindows();
-    if (level < (int) all.size() && index < all[(size_t) level]->getNumChildComponents())
-        return own (all[(size_t) level]->getChildComponent (index)->getBounds());
-   #endif
     return {};
 }
 int levelsOf (bool drawn)
 {
     if (drawn) return DrawnMenu::levels();
-   #if KALIBRE_TESTS_ASK_JUCE
-    return (int) juceWindows().size();
-   #else
     return 0;
-   #endif
 }
 
 // An item's middle on the screen, in the window it's in.
@@ -445,17 +368,6 @@ struct Hand
         const bool held = kind == Kind::down || kind == Kind::drag;
         heldButtons (held);   // as JUCE's peers set them before telling of an event
         const kf::ui::Modifiers m (held ? kf::ui::Modifiers::leftButton : 0);
-       #if KALIBRE_TESTS_ASK_JUCE
-        const juce::ModifierKeys mods (held ? juce::ModifierKeys::leftButtonModifier : 0);
-        if (grabbed != nullptr)   // a press that began on a JUCE window stays with it until let go
-        {
-            if (auto* peer = grabbed->getPeer())
-                peer->handleMouseEvent (juce::MouseInputSource::InputSourceType::mouse, peer->globalToLocal (juce::Point<float> ((float) p.x, (float) p.y)), mods,
-                                        juce::MouseInputSource::defaultPressure, juce::MouseInputSource::defaultOrientation, kf::time::nowMs());
-            if (kind == Kind::up) grabbed = nullptr;
-            return;
-        }
-       #endif
         kf::ui::Window* w = nullptr;
         kf::draw::Point local { (float) p.x, (float) p.y };
         if (drawn)
@@ -472,25 +384,6 @@ struct Hand
                 }
             }
         }
-       #if KALIBRE_TESTS_ASK_JUCE
-        else
-        {
-            const auto all = juceWindows();
-            for (auto it = all.rbegin(); it != all.rend(); ++it)
-                if (own ((*it)->getScreenBounds()).contains (p))
-                {
-                    if (auto* peer = (*it)->getPeer())
-                        peer->handleMouseEvent (juce::MouseInputSource::InputSourceType::mouse, peer->globalToLocal (juce::Point<float> ((float) p.x, (float) p.y)),
-                                                mods, juce::MouseInputSource::defaultPressure, juce::MouseInputSource::defaultOrientation, kf::time::nowMs());
-                    return;
-                }
-            // Off the menus: a window of Kalibre's own (the press goes to what's modal there).
-            if (kind == Kind::down) elsewhere.mouseDown (local, m, now());
-            else if (kind == Kind::up) elsewhere.mouseUp (local, {}, now());
-            else elsewhere.mouseMove (local, m, now());
-            return;
-        }
-       #endif
         if (w == nullptr) w = &elsewhere;
         if (kind == Kind::move) w->mouseMove (local, m, now());
         else if (kind == Kind::down) w->mouseDown (local, m, now());
@@ -517,29 +410,11 @@ struct Hand
             }
             return;
         }
-       #if KALIBRE_TESTS_ASK_JUCE
-        const auto all = juceWindows();
-        for (auto it = all.rbegin(); it != all.rend(); ++it)
-            if (own ((*it)->getScreenBounds()).contains (p))
-            {
-                juce::MouseWheelDetails d;
-                d.deltaX = 0.0f;
-                d.deltaY = deltaY;
-                d.isReversed = d.isSmooth = d.isInertial = false;
-                if (auto* peer = (*it)->getPeer())
-                    peer->handleMouseWheel (juce::MouseInputSource::InputSourceType::mouse, peer->globalToLocal (juce::Point<float> ((float) p.x, (float) p.y)),
-                                            kf::time::nowMs(), d);
-                return;
-            }
-       #endif
     }
 
     void key (int code, char32_t c = 0) { elsewhere.key (kf::ui::Key (code, {}, c)); }
 
     bool drawn;
-   #if KALIBRE_TESTS_ASK_JUCE
-    juce::Component* grabbed = nullptr;
-   #endif
     kf::ui::View blank;
     kf::ui::Window elsewhere { blank };   // a window of Kalibre's own with no screen: its places are the screen's
 };
@@ -607,10 +482,6 @@ int heldToJuce (const kf::String& name, const std::function<std::vector<std::str
 {
     std::optional<Scene> live;
     std::vector<std::string> juce;
-   #if KALIBRE_TESTS_ASK_JUCE
-    live = liveScene();
-    juce = run (false, *live);
-   #endif
     const auto kept = keptFor (name, live, juce);
     if (! kept.any) return 1;
     if (juceOut != nullptr) *juceOut = kept.lines;
@@ -690,22 +561,8 @@ TEST ("stage 6 (0199, layer 5): Kalibre's drawn menu is laid out as JUCE's Popup
         const Rect target { half.getCentreX() - 50, half.getCentreY() + 120, 100, 30 };
         {
             Showing s (drawn);
-           #if KALIBRE_TESTS_ASK_JUCE
-            juce::Component part;
-            if (! drawn)
-            {
-                part.setBounds (target.x, target.y, target.w, target.h);
-                part.addToDesktop (juce::ComponentPeer::windowIsTemporary);
-                part.setVisible (true);
-                settle (50);
-                uikf::show (m, &part, {});
-            }
-           #endif
             if (drawn) uikf::showAt (m, target);
             lines.push_back (seen (drawn));
-           #if KALIBRE_TESTS_ASK_JUCE
-            if (! drawn) { uikf::dismissMenus(); part.removeFromDesktop(); }
-           #endif
         }
         return lines;
     }, &juce);
@@ -855,9 +712,6 @@ TEST ("stage 6 (0199, layer 5): the pointer in Kalibre's drawn menu is JUCE's: t
         }
         return steps + "| " + told.all();
     };
-   #if KALIBRE_TESTS_ASK_JUCE
-    std::printf ("  (held against JUCE's rule; JUCE's own, driven away from the real pointer, gave %s)\n", pointed (false, liveScene()).c_str());
-   #endif
     // The wheel: a list too long for the screen, scrolled down twice and up once over an item.
     std::vector<std::string> juce;
     std::string ours;
@@ -949,32 +803,11 @@ TEST ("stage 6 (0199, layer 5): Kalibre's drawn menu goes as JUCE's: a press off
         ownWindow.setSize (20000, 20000);
         ownOpener.setBounds (area.toFloat());
         ownOpener.opened = [&] { uikf::show (m, &ownOpener, told.answer()); };
-       #if KALIBRE_TESTS_ASK_JUCE
-        struct Opener : juce::Component
-        {
-            std::function<void()> opened;
-            void mouseDown (const juce::MouseEvent&) override { if (opened) opened(); }
-        };
-        Opener opener;
-        if (fromJuce)
-        {
-            opener.setBounds (area.x, area.y, area.w, area.h);
-            opener.addToDesktop (juce::ComponentPeer::windowIsTemporary);
-            opener.setVisible (true);
-            settle (60);
-            opener.opened = [&] { uikf::show (m, &opener, told.answer()); };
-            pointable = opener.getPeer() != nullptr && opener.getPeer()->contains ({ 5, 5 }, true);
-        }
-       #else
         (void) fromJuce;
         (void) pointable;
-       #endif
         const kf::ui::Modifiers left (kf::ui::Modifiers::leftButton);
         auto press = [&] (Hand::Kind kind, Pt p)
         {
-           #if KALIBRE_TESTS_ASK_JUCE
-            if (fromJuce) { hand.grabbed = &opener; hand.at (kind, p); return; }
-           #endif
             heldButtons (kind != Hand::Kind::up);
             const kf::draw::Point at = p.toFloat();
             if (kind == Hand::Kind::down) ownWindow.mouseDown (at, left, Hand::now());
@@ -985,9 +818,6 @@ TEST ("stage 6 (0199, layer 5): Kalibre's drawn menu goes as JUCE's: a press off
         press (Hand::Kind::down, area.getCentre());
         press (Hand::Kind::up, area.getCentre());
         steps += litOnly (drawn) + " ";
-       #if KALIBRE_TESTS_ASK_JUCE
-        hand.grabbed = nullptr;
-       #endif
         pointTo (off);
         hand.click (off);
         waitForAnswer (told, 1);
@@ -1003,9 +833,6 @@ TEST ("stage 6 (0199, layer 5): Kalibre's drawn menu goes as JUCE's: a press off
         press (Hand::Kind::drag, itemAt (drawn, 0, 6, 1));
         press (Hand::Kind::up, itemAt (drawn, 0, 6, 1));
         waitForAnswer (told, 3);
-       #if KALIBRE_TESTS_ASK_JUCE
-        if (fromJuce) opener.removeFromDesktop();
-       #endif
         return steps + "| " + told.all();
     };
     // Held against JUCE's rule (corrected after Build 884, brand new): a drag on what opened
@@ -1014,17 +841,6 @@ TEST ("stage 6 (0199, layer 5): Kalibre's drawn menu goes as JUCE's: a press off
     // pointer is, which isn't where these events are. JUCE's own is run to know whether a
     // JUCE opener can be pressed here (and the tests are in front), and printed.
     bool unused = false;
-   #if KALIBRE_TESTS_ASK_JUCE
-    {
-        const auto live = liveScene();
-        bool pointable = false;
-        const auto theirs = dragged (false, true, pointable, live);
-        pointable = pointable && kf::ui::inFront();
-        std::printf ("  (held against JUCE's rule; JUCE's own gave %s)\n", theirs.c_str());
-        // From a JUCE part on the screen (Kalibre's own drawn menu, its real windows).
-        if (pointable) CHECK_EQ (dragged (true, true, unused, live), rule);
-    }
-   #endif
     {
         Scene scene = liveScene();
         OnScene on (scene);
@@ -1059,13 +875,6 @@ TEST ("stage 6 (0199, layer 5): Kalibre's drawn menu is drawn as JUCE's with Kal
                 pictures[1] = kf::draw::Image::drawn (f.w, f.h, 1.0f, [&] (kf::draw::Canvas& c) { w->paint (c, { 0, 0, (float) f.w, (float) f.h }); });
             for (auto& r : DrawnMenu::itemsOf (0)) lines.push_back (numbers (toInt (r)));
         }
-       #if KALIBRE_TESTS_ASK_JUCE
-        else if (auto all = juceWindows(); ! all.empty())
-        {
-            pictures[0] = kal::testing::keptUi::kfPicture (all[0]->createComponentSnapshot (all[0]->getLocalBounds(), true, 1.0f));
-            for (int k = 0; k < all[0]->getNumChildComponents(); ++k) lines.push_back (numbers (own (all[0]->getChildComponent (k)->getBounds())));
-        }
-       #endif
         return lines;
     };
     CHECK_EQ (heldToJuce ("menus/drawn", draw, &items), 0);
@@ -1183,14 +992,6 @@ kf::ui::Menu barMenu (int index)   // a menu of its own length, to tell which is
     for (int k = 0; k < index + 2; ++k) m.addItem (k + 1, "Item " + std::to_string (index) + "." + std::to_string (k));
     return m;
 }
-#if KALIBRE_TESTS_ASK_JUCE
-struct JuceBarModel : juce::MenuBarModel
-{
-    juce::StringArray getMenuBarNames() override { juce::StringArray a; for (auto& n : barNames) a.add (juce::String::fromUTF8 (n.toStdString().c_str())); return a; }
-    juce::PopupMenu getMenuForIndex (int index, const juce::String&) override { return uikf::toJuce (barMenu (index)); }
-    void menuItemSelected (int, int) override {}
-};
-#endif
 } // namespace
 
 TEST ("stage 6 (0199, layer 7): Kalibre's own menu bar (Windows and Linux) is JUCE's MenuBarComponent: each name's place, drawn alike with Kalibre's look, a name's menu opened under it at least as wide, Left and Right going round, the pointer over another name opening that one, a press on the bar where there's no name closing it")
@@ -1215,30 +1016,12 @@ TEST ("stage 6 (0199, layer 7): Kalibre's own menu bar (Windows and Linux) is JU
             kf::ui::Window window (bar);
             window.setSystem (&screen);
             window.setSize ((float) width, (float) height);
-           #if KALIBRE_TESTS_ASK_JUCE
-            JuceBarModel juceModel;
-            juce::MenuBarComponent juceBar (&juceModel);
-            if (! drawn)
-            {
-                juceBar.setBounds (origin.x, origin.y, width, height);
-                juceBar.addToDesktop (juce::ComponentPeer::windowIsTemporary);
-                juceBar.setVisible (true);
-                // JUCE's menu goes once no window of the program has the keys
-                // (MenuWindow::doesAnyJuceCompHaveFocus); in the app the main window has them.
-                juceBar.setWantsKeyboardFocus (true);
-                juceBar.grabKeyboardFocus();
-            }
-           #endif
             settle (60);
 
             auto nameAt = [&] (int i) -> Rect
             {
                 if (drawn) return bar.itemBounds (i);
-               #if KALIBRE_TESTS_ASK_JUCE
-                return own (juceBar.getChildComponent (i)->getBounds());
-               #else
                 return {};
-               #endif
             };
             // Each name's place.
             for (int i = 0; i < (int) barNames.size(); ++i) steps += place (nameAt (i)) + " ";
@@ -1250,17 +1033,11 @@ TEST ("stage 6 (0199, layer 7): Kalibre's own menu bar (Windows and Linux) is JU
                 if (levelsOf (drawn) == 0) return std::string ("none");
                 int n = 0;
                 if (drawn) n = (int) DrawnMenu::itemsOf (0).size();
-               #if KALIBRE_TESTS_ASK_JUCE
-                else n = juceWindows()[0]->getNumChildComponents();
-               #endif
                 return place (frameOf (drawn, 0) - origin) + " of " + std::to_string (n);
             };
             auto key = [&] (bool right)
             {
                 if (drawn) bar.keyPressed (kf::ui::Key (right ? kf::ui::Key::right : kf::ui::Key::left));
-               #if KALIBRE_TESTS_ASK_JUCE
-                else juceBar.keyPressed (juce::KeyPress (right ? juce::KeyPress::rightKey : juce::KeyPress::leftKey));
-               #endif
             };
             auto pointer = [&] (Hand::Kind kind, Pt local)
             {
@@ -1274,31 +1051,15 @@ TEST ("stage 6 (0199, layer 7): Kalibre's own menu bar (Windows and Linux) is JU
                     else window.mouseUp (p, m, Hand::now());
                     return;
                 }
-               #if KALIBRE_TESTS_ASK_JUCE
-                const auto mods = juce::ModifierKeys::currentModifiers;
-                const auto& source = juce::Desktop::getInstance().getMainMouseSource();
-                const juce::Point<float> at ((float) local.x, (float) local.y);
-                const juce::MouseEvent e (source, at, mods, juce::MouseInputSource::defaultPressure, 0, 0, 0, 0, &juceBar, &juceBar,
-                                          juce::Time::getCurrentTime(), at, juce::Time::getCurrentTime(), 1, false);
-                if (kind == Hand::Kind::move) juceBar.mouseMove (e);
-                else if (kind == Hand::Kind::down) juceBar.mouseDown (e);
-                else juceBar.mouseUp (e);
-               #endif
             };
             auto centreOf = [&] (int i) { return drawn ? nameAt (i).withY (0).withHeight (height).getCentre() : nameAt (i).getCentre(); };
 
             steps += "| " + open();
             if (drawn) bar.showMenu (1);
-           #if KALIBRE_TESTS_ASK_JUCE
-            else juceBar.showMenu (1);
-           #endif
             steps += " | " + open();
             // The bar, its second name open.
             if (drawn)
                 pictures[1] = kf::draw::Image::drawn (width, height, 1.0f, [&] (kf::draw::Canvas& c) { window.paint (c, { 0, 0, (float) width, (float) height }); });
-           #if KALIBRE_TESTS_ASK_JUCE
-            else pictures[0] = kal::testing::keptUi::kfPicture (juceBar.createComponentSnapshot (juceBar.getLocalBounds(), true, 1.0f));
-           #endif
             key (true);
             const auto third = open();
             steps += " | right " + third;
@@ -1310,11 +1071,6 @@ TEST ("stage 6 (0199, layer 7): Kalibre's own menu bar (Windows and Linux) is JU
             // menu of the name under the pointer while one's open; mouseUp on the bar off the names
             // closes it), with JUCE's own menus where they opened from the keys.
             bool juceTakesPointer = true;
-           #if KALIBRE_TESTS_ASK_JUCE
-            if (! drawn)
-                for (auto p : { centreOf (0), centreOf (2), Pt { width - 10, height / 2 } })
-                    juceTakesPointer = juceTakesPointer && juceBar.reallyContains (juce::Point<int> (p.x, p.y), true);
-           #endif
             steps += " ||";
             if (juceTakesPointer)
             {
@@ -1334,9 +1090,6 @@ TEST ("stage 6 (0199, layer 7): Kalibre's own menu bar (Windows and Linux) is JU
                 steps += " | over 0 " + first + " | over 2 " + third + " | past the names " + third + " | pressed there none";
             }
             if (drawn) DrawnMenu::dismissAll();
-           #if KALIBRE_TESTS_ASK_JUCE
-            else juce::PopupMenu::dismissAllActiveMenus();
-           #endif
             settle (60);
             window.setSystem (nullptr);
             return std::vector<std::string> { steps };

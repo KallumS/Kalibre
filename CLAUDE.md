@@ -1,10 +1,9 @@
 # Kalibre
 
-A DAW for Apple silicon Macs, Windows PCs and Linux (JUCE 9, C++20),
+A DAW for Apple silicon Macs, Windows PCs and Linux (C++20, on its own framework `kf`; JUCE gone since 0199 layer 7, piece 9),
 everything in one window. One branch, `main`, holds all three (0137, 0139):
 what's only one system's is behind `KF_MAC`, `KF_WINDOWS` or
-`KF_LINUX` (`Source/Framework/BuiltFor.h`; JUCE's `JUCE_MAC` and the rest
-until 0199's layer 7), and CI builds and tests each.
+`KF_LINUX` (`Source/Framework/BuiltFor.h`), and CI builds and tests each.
 Built for one musician, who is not a developer: explain in plain words, show
 renders of what changed, and make sure every change reaches them as the CI's
 `.dmg` (Actions > Build > Kalibre-macOS), on Windows its `.zip`
@@ -198,8 +197,11 @@ test without JUCE, JUCE's answers kept, `Tests/App/Answers.h`) and e (the
 test program, KalibreRender and KalibreBench on Kalibre's own loop and
 windows, JUCE's half out of the app into `Tests/App/JuceSide/` until piece
 9 deletes it; all allowed tests run in a no-JUCE build, `build-nojuce`),
-which ends piece 8; next piece 9. The session record's "Left, in order"
-says what's next.
+which ends piece 8; then on 20 December piece 9: JUCE's answers recorded
+on all three systems by Builds 910 to 915, then JUCE's fetch, the tests' JUCE side
+(`Tests/App/JuceSide/`, `KALIBRE_TESTS_ASK_JUCE`) and JUCE's made test
+plug-ins deleted, `tools/juce_uses.py --everything` at 0. The session
+record's "Left, in order" says what's next.
 Build 890's Mac menu bar held only the Kalibre menu (fixed, ee5b3ca; a
 fixed app of 890's code is in `../Kalibre-890-menus`, removed once the
 musician is on layer 6's CI build).
@@ -220,7 +222,7 @@ The next session starts from [`docs/sessions/2026-12-19-step-11-prompt.md`](docs
 ```sh
 # the core and its tests: seconds, no JUCE
 cmake -B build-core -G Ninja -DKALIBRE_BUILD_APP=OFF && cmake --build build-core && ./build-core/KalibreTests
-# everything (fetches JUCE 9.0.5, the CLAP SDK, Signalsmith Stretch)
+# everything (fetches the CLAP SDK, Signalsmith Stretch and the libraries in cmake/App.cmake)
 cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Debug && cmake --build build
 xvfb-run -a -s "-screen 0 1600x1000x24 -extension MIT-SHM" ./build/KalibreAppTests_artefacts/Debug/KalibreAppTests
 xvfb-run -a -s "-screen 0 1600x1000x24 -extension MIT-SHM" ./build/KalibreRender_artefacts/Debug/KalibreRender renders 1

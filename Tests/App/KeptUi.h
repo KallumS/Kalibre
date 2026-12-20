@@ -2,7 +2,7 @@
 // step c): what a screen reader hears of a view, written as a line, and a picture
 // drawn, each compared with JUCE's for this system, kept in Tests/App/References/ui/
 // (References.h's way). While JUCE is still fetched, the JUCE side is asked live too
-// (KALIBRE_TESTS_ASK_JUCE): on the Mac its answers must be the ones kept; on a system
+// (until JUCE went, 0199 layer 7, piece 9): on the Mac its answers must be the ones kept; on a system
 // whose aren't kept yet (Windows' and Linux's, recorded by a CI run before JUCE's
 // fetch goes, piece 9), Kalibre's are held to JUCE's live ones, as before.
 
@@ -21,9 +21,6 @@
 #include <string>
 #include <vector>
 
-#if KALIBRE_TESTS_ASK_JUCE
- #include <juce_gui_basics/juce_gui_basics.h>
-#endif
 
 namespace kal::testing::keptUi
 {
@@ -83,66 +80,6 @@ inline std::string heardLine (const kf::ui::View& v)
          + flag ("press", press) + flag ("toggle", h::togglable (v));
 }
 
-#if KALIBRE_TESTS_ASK_JUCE
-inline const char* roleName (juce::AccessibilityRole r)
-{
-    using R = juce::AccessibilityRole;
-    switch (r)
-    {
-        case R::button: return "button";
-        case R::toggleButton: return "toggleButton";
-        case R::radioButton: return "radioButton";
-        case R::comboBox: return "comboBox";
-        case R::image: return "image";
-        case R::slider: return "slider";
-        case R::label: return "label";
-        case R::staticText: return "staticText";
-        case R::editableText: return "editableText";
-        case R::menuItem: return "menuItem";
-        case R::popupMenu: return "popupMenu";
-        case R::table: return "table";
-        case R::list: return "list";
-        case R::listItem: return "listItem";
-        case R::tree: return "tree";
-        case R::treeItem: return "treeItem";
-        case R::scrollBar: return "scrollBar";
-        case R::group: return "group";
-        case R::dialogWindow: return "dialogWindow";
-        case R::window: return "window";
-        default: return "unspecified";
-    }
-}
-
-// The same line from JUCE's screen reader side of a JUCE component.
-inline std::string juceHeardLine (juce::Component& c)
-{
-    auto* hj = c.getAccessibilityHandler();
-    if (hj == nullptr) return "none";
-    const auto s = hj->getCurrentState();
-    const auto& a = hj->getActions();
-    // The value as JUCE's Mac layer gives it (getAccessibilityValueFromInterfaces): a text
-    // box's words first, else its value's.
-    auto* value = hj->getValueInterface();
-    auto* text = hj->getTextInterface();
-    const auto valueWords = text != nullptr ? "\"" + text->getText ({ 0, text->getTotalNumCharacters() }).toStdString() + "\""
-                          : value != nullptr ? "\"" + value->getCurrentValueAsString().toStdString() + "\"" : std::string ("none");
-    return std::string ("role=") + roleName (hj->getRole()) + " title=\"" + hj->getTitle().toStdString() + "\" description=\""
-         + hj->getDescription().toStdString() + "\" help=\"" + hj->getHelp().toStdString() + "\" value=" + valueWords
-         + flag ("checkable", s.isCheckable()) + flag ("checked", s.isChecked())
-         + flag ("press", a.contains (juce::AccessibilityActionType::press)) + flag ("toggle", a.contains (juce::AccessibilityActionType::toggle));
-}
-
-// A JUCE picture's pixels, premultiplied 0xAARRGGBB as Kalibre's.
-inline kf::draw::Image kfPicture (const juce::Image& im)
-{
-    kf::draw::Image out (im.getWidth(), im.getHeight());
-    const juce::Image::BitmapData d (im, juce::Image::BitmapData::readOnly);
-    for (int y = 0; y < im.getHeight(); ++y)
-        for (int x = 0; x < im.getWidth(); ++x)
-            out.setPixel (x, y, d.getPixelColour (x, y).getPixelARGB().getNativeARGB());
-    return out;
-}
-#endif
 
 // Kalibre's lines against JUCE's for this system (kept, or JUCE's live ones while they
 // aren't): how many differ, each shown.
@@ -243,25 +180,12 @@ inline kf::String pictureName (const kf::String& name) { return name + "-" + ref
 inline kf::draw::Image juceDrew (const kf::String& name, const kf::draw::Image& juceLive)
 {
     const auto f = refs::file (pictureName (name));
-   #if KALIBRE_TESTS_ASK_JUCE
-    if (refs::recording())
-    {
-        f.getParentDirectory().createDirectory();
-        CHECK (juceLive.writePng (f));
-        std::printf ("  recorded %s\n", f.getFullPathName().toRawUTF8());
-        return juceLive;
-    }
-   #endif
     if (! f.existsAsFile())
     {
         std::printf ("  no picture of JUCE's kept for this system (%s): JUCE's live one\n", pictureName (name).toRawUTF8());
         return juceLive;
     }
     const auto kept = kf::draw::Image::readPng (f);
-   #if KALIBRE_TESTS_ASK_JUCE
-    // A PNG keeps each pixel unpremultiplied: read back, a part-covered pixel can be a step off.
-    if (juceLive.isValid()) CHECK_EQ (pixelsApart (kept, juceLive, 2), 0);
-   #endif
     return kept;
 }
 

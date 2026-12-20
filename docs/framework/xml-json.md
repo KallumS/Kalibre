@@ -143,6 +143,8 @@ of the views, the tests and the tools include it.
 
 ## Parity with JUCE
 
+**JUCE gone (0199 layer 7, piece 9, 20 December).** Every row below was checked with JUCE's side asked live, on each system CI builds, up to Build 915, the last with JUCE (Builds 910 to 915 also wrote JUCE's answers down on each system); "JUCE's way" says what JUCE did then. JUCE's answers are kept in `Tests/App/References/xml/` (a file per system where the systems' own answers differ), and the tests hold Kalibre's to them now.
+
 | Feature | Checked by | JUCE's way | Kalibre's own |
 | --- | --- | --- | --- |
 | XML written: header, indents, wrapping, escapes, numbers, every format option | "xml (0194, layer 5): trees made by chance, written…": 12,000 trees in random formats | passes | passes (byte for byte) |

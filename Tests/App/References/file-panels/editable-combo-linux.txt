@@ -1,0 +1,1 @@
+editable yes words at 4,0 278x22 | typed /somewhere: '/somewhere' id 0 told 0 then 1 | typed One: 'One' id 0 told 1 then 2

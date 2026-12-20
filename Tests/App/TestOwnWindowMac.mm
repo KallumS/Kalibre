@@ -14,10 +14,6 @@
 #include "References.h"
 #include "WindowMac.h"
 #include "HeardRig.h"
-#if KALIBRE_TESTS_ASK_JUCE
- #include "UiJuce.h"
- #include <juce_gui_basics/juce_gui_basics.h>
-#endif
 
 #import <AppKit/AppKit.h>
 
@@ -251,19 +247,6 @@ TEST ("ui (0197, layer 6): the tip in a window of Kalibre's own on the Mac: show
             const kf::String tip ("Plays from the start of the arrangement.");
             std::vector<std::string> juceSize;
             kf::draw::Image juceLive;
-           #if KALIBRE_TESTS_ASK_JUCE
-            {
-                const auto juceBounds = look.getTooltipBounds (kal::toJuce (tip), { 0, 0 }, { 0, 0, 4000, 4000 });
-                juceSize.push_back (std::to_string (juceBounds.getWidth()) + " x " + std::to_string (juceBounds.getHeight()));
-                juce::Image juceTip (juce::Image::ARGB, (int) size.x * 2, (int) size.y * 2, true);
-                {
-                    juce::Graphics g (juceTip);
-                    g.addTransform (juce::AffineTransform::scale (2.0f));
-                    look.drawTooltip (g, kal::toJuce (tip), (int) size.x, (int) size.y);
-                }
-                juceLive = kal::testing::keptUi::kfPicture (juceTip);
-            }
-           #endif
             const auto keptSize = kal::testing::references::juceWordsOnThisSystem ("mac-window/tip-size", juceSize);
             CHECK (keptSize == std::vector<std::string> { std::to_string ((int) size.x) + " x " + std::to_string ((int) size.y) });
             const auto theirs = kal::testing::keptUi::juceDrew ("mac-window/tip", juceLive);
@@ -343,49 +326,6 @@ TEST ("ui (0197, layer 6): files dragged from the Finder onto a window of Kalibr
 
 namespace
 {
-#if KALIBRE_TESTS_ASK_JUCE
-// A stand-in for the system's window under JUCE (never shown, never taking the
-// keys), with a view of its own so JUCE's screen reader side has a window to hang on.
-struct HeardPeer : juce::ComponentPeer
-{
-    HeardPeer (juce::Component& c) : ComponentPeer (c, 0), handle ([[NSView alloc] initWithFrame: NSMakeRect (0, 0, 400, 300)]) {}
-    NSView* handle;
-    juce::Rectangle<int> area;
-    void* getNativeHandle() const override { return (__bridge void*) handle; }
-    void setVisible (bool) override {}
-    void setTitle (const juce::String&) override {}
-    void setBounds (const juce::Rectangle<int>& b, bool) override { area = b; handleMovedOrResized(); }
-    juce::Rectangle<int> getBounds() const override { return area; }
-    juce::Point<float> localToGlobal (juce::Point<float> p) override { return p + area.getPosition().toFloat(); }
-    juce::Point<float> globalToLocal (juce::Point<float> p) override { return p - area.getPosition().toFloat(); }
-    using ComponentPeer::localToGlobal;
-    using ComponentPeer::globalToLocal;
-    void setMinimised (bool) override {}
-    bool isMinimised() const override { return false; }
-    bool isShowing() const override { return true; }
-    void setFullScreen (bool) override {}
-    bool isFullScreen() const override { return false; }
-    void setIcon (const juce::Image&) override {}
-    bool contains (juce::Point<int> p, bool) const override { return area.withZeroOrigin().contains (p); }
-    juce::ComponentPeer::OptionalBorderSize getFrameSizeIfPresent() const override { return {}; }
-    juce::BorderSize<int> getFrameSize() const override { return {}; }
-    bool setAlwaysOnTop (bool) override { return true; }
-    void toFront (bool) override {}
-    void toBehind (ComponentPeer*) override {}
-    bool isFocused() const override { return true; }
-    void grabFocus() override {}
-    void textInputRequired (juce::Point<int>, juce::TextInputTarget&) override {}
-    void repaint (const juce::Rectangle<int>&) override {}
-    void performAnyPendingRepaintsNow() override {}
-    void setAlpha (float) override {}
-    juce::StringArray getAvailableRenderingEngines() override { return { "Software" }; }
-};
-
-struct HeardWindow : juce::Component
-{
-    juce::ComponentPeer* createNewPeer (const juce::DesktopWindowOptions&) override { return new HeardPeer (*this); }
-};
-#endif
 
 std::string said (id x)
 {
@@ -455,24 +395,6 @@ TEST ("ui (0197, layer 6): the Mac's screen reader finds a window of Kalibre's o
         return lines;
     };
     std::vector<std::string> theirs;
-   #if KALIBRE_TESTS_ASK_JUCE
-    Heard viaJuce;
-    HeardWindow top;
-    top.setBounds (0, 0, 400, 300);
-    kal::uikf::JuceView carrier (viaJuce.root);
-    top.addAndMakeVisible (carrier);
-    carrier.setBounds (0, 0, 400, 300);
-    top.addToDesktop (0);
-    auto* handler = top.getAccessibilityHandler();
-    CHECK (handler != nullptr);
-    if (handler != nullptr)
-    {
-        id juceTop = (__bridge id) handler->getNativeImplementation();
-        theirs = heard ([&] { return [juceTop accessibilityChildren]; });
-        CHECK_EQ (viaJuce.list2.getSelectedRow(), 5);
-    }
-    top.removeFromDesktop();
-   #endif
     const auto ours = heard ([&] { return [(__bridge NSView*) mac.nsView() accessibilityChildren]; });
     std::printf ("    %d lines heard through Kalibre's own\n", (int) ours.size());
     CHECK_EQ (kal::testing::keptUi::linesApart ("mac-window/heard", ours, theirs), 0);
@@ -500,19 +422,6 @@ TEST ("window (0199, from CI's Mac): a window of Kalibre's own is kept to the sc
     // JUCE's window is the Mac's own of its kind (its style kept, 0199 layer 7, piece 8): a
     // plain window of that style stands in for it, held to JUCE's own while it's here.
     std::vector<std::string> juceStyle;
-   #if KALIBRE_TESTS_ASK_JUCE
-    // JUCE's window, resizable as the settings windows and Battle Pass are; never shown.
-    juce::Component theirContent;
-    theirContent.setSize (400, 300);
-    juce::DocumentWindow theirs ("Kept", juce::Colours::black, juce::DocumentWindow::closeButton, false);
-    theirs.setUsingNativeTitleBar (true);
-    theirs.setResizable (true, false);
-    theirs.setResizeLimits (100, 100, 10000, 10000);
-    theirs.setContentNonOwned (&theirContent, true);
-    theirs.addToDesktop();
-    NSWindow* theirWindow = [(__bridge NSView*) theirs.getPeer()->getNativeHandle() window];
-    juceStyle.push_back ("style " + std::to_string ((unsigned long long) [theirWindow styleMask]));
-   #endif
     const auto kept = kal::testing::references::juceWordsOnThisSystem ("mac-window/kept-to-screen", juceStyle);
     CHECK_EQ ((int) kept.size(), 1);
     if (kept.size() != 1) return;
@@ -538,10 +447,6 @@ TEST ("window (0199, from CI's Mac): a window of Kalibre's own is kept to the sc
                  b.origin.x, b.origin.y, b.size.width, b.size.height);
     CHECK (! NSEqualRects (a, tooTall));   // the Mac's rule kept it to the screen
     CHECK (NSEqualRects (a, b));
-   #if KALIBRE_TESTS_ASK_JUCE
-    CHECK (NSEqualRects ([theirWindow constrainFrameRect: tooTall toScreen: screen], a));   // the stand-in is JUCE's
-    theirs.removeFromDesktop();
-   #endif
     [standIn close];
 }
 

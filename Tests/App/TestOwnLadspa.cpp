@@ -11,10 +11,6 @@
 #include "References.h"
 #include "BuiltFor.h"   // KF_MAC, KF_WINDOWS, KF_LINUX (0199 layer 7)
 #include "LadspaHost.h"
-#if KALIBRE_TESTS_ASK_JUCE
- #include "OwnPlugins.h"
- #include <juce_audio_processors/juce_audio_processors.h>
-#endif
 
 #include <cmath>
 #include <cstdlib>
@@ -29,11 +25,6 @@ namespace
 {
 constexpr double rate = 48000;
 constexpr int block = 256;
-#if KALIBRE_TESTS_ASK_JUCE && KF_LINUX && JUCE_PLUGINHOST_LADSPA
- #define KAL_ASK_JUCE_LADSPA 1
-#else
- #define KAL_ASK_JUCE_LADSPA 0
-#endif
 // JUCE hosts LADSPA on Linux: its answers there, kept.
 constexpr bool juceHostsLadspa =
    #if KF_LINUX
@@ -55,26 +46,6 @@ testing::Made byKalibre (int index)
     return p;
 }
 
-#if KAL_ASK_JUCE_LADSPA
-juce::OwnedArray<juce::PluginDescription> juceFound()
-{
-    juce::LADSPAPluginFormat format;
-    juce::OwnedArray<juce::PluginDescription> found;
-    format.findAllTypesForFile (found, KALIBRE_TEST_LADSPA);
-    return found;
-}
-
-std::unique_ptr<juce::AudioPluginInstance> byJuce (int index)
-{
-    auto found = juceFound();
-    if (index >= found.size()) return nullptr;
-    juce::LADSPAPluginFormat format;
-    juce::String error;
-    auto p = format.createInstanceFromDescription (*found[index], rate, block, error);
-    if (p != nullptr) p->setPlayConfigDetails (2, 2, rate, block);
-    return p;
-}
-#endif
 
 // Each parameter's place, words and values, a line each: the same code for either side's
 // processor, parameter and words (Kalibre's device, or JUCE's hosting's plug-in).
@@ -95,22 +66,6 @@ std::vector<std::string> parametersOf (DeviceInstance& p)
     return out;
 }
 
-#if KAL_ASK_JUCE_LADSPA
-std::vector<std::string> parametersOf (juce::AudioPluginInstance& p)
-{
-    std::vector<std::string> out;
-    for (auto* q : p.getParameters())
-    {
-        auto* h = dynamic_cast<juce::HostedAudioProcessorParameter*> (q);
-        juce::String line = (h != nullptr ? h->getParameterID() : juce::String ("?")) + " '" + q->getName (4) + "' "
-                          + juce::String (q->getDefaultValue()) + " " + juce::String (q->getValue()) + " ["
-                          + q->getCurrentValueAsText() + "] " + q->getText (0.37f, 64) + " "
-                          + (q->isAutomatable() ? "auto" : "fixed") + " " + juce::String (q->getNumSteps());
-        out.push_back (line.toStdString());
-    }
-    return out;
-}
-#endif
 
 // Blocks of the same sound played through it, every knob where `set` put it.
 template <typename Processor, typename Audio, typename Midi>
@@ -137,12 +92,6 @@ std::vector<float> played (DeviceInstance& p, std::function<void (DeviceInstance
 {
     return playedBy<DeviceInstance, kf::audio::Buffer<float>, kf::midi::Buffer> (p, std::move (set));
 }
-#if KAL_ASK_JUCE_LADSPA
-std::vector<float> played (juce::AudioPluginInstance& p, std::function<void (juce::AudioPluginInstance&)> set = {})
-{
-    return playedBy<juce::AudioPluginInstance, juce::AudioBuffer<float>, juce::MidiBuffer> (p, std::move (set));
-}
-#endif
 
 // A sound as a line: how many samples, and a fingerprint of their bytes (FNV-1a), so the
 // very same samples are the very same line.
@@ -237,19 +186,6 @@ TEST ("own LADSPA (0199, layer 4): the test library is found and described as JU
         auto line = [&] (const kf::String& xml) { return xml.replace (path, "<ladspa>").toStdString(); };
         std::vector<std::string> ours, theirs;
         for (auto d : found) { d.lastInfoUpdateTime = 0; ours.push_back (line (d.createXml()->toString())); }
-       #if KAL_ASK_JUCE_LADSPA
-        const auto juces = juceFound();
-        CHECK_EQ (juces.size(), 3);
-        for (auto* j : juces)
-        {
-            auto b = *j;
-            b.lastInfoUpdateTime = {};
-            theirs.push_back (line (kf::String::fromUTF8 (b.createXml()->toString().toRawUTF8())));
-        }
-        juce::LADSPAPluginFormat format;
-        juce::StringArray juceFiles = format.searchPathsForPlugins (juce::FileSearchPath (folder.toStdString()), true, false);
-        CHECK (juceFiles.contains (juce::String (KALIBRE_TEST_LADSPA)));
-       #endif
         CHECK_EQ (apartFromJuce ("ladspa/described", ours, theirs), 0);
     }
     std::printf ("  %s\n", juceHostsLadspa ? "the same as JUCE's" : "JUCE's rules, worked out here");
@@ -362,25 +298,6 @@ TEST ("own LADSPA (0199, layer 4): its parameters, their words and defaults, pro
             std::vector<std::string> theirs;
             // JUCE's state, kept, opened in Kalibre's.
             std::string juceState;
-           #if KAL_ASK_JUCE_LADSPA
-            if (auto a = byJuce (i))
-            {
-                juce::MemoryBlock sa;
-                theirs = describe (*a, [] (juce::AudioPluginInstance& p) { return parametersOf (p); },
-                                   [] (juce::AudioPluginInstance& p, bool in, int k) { return p.getBus (in, k)->getName().toStdString(); },
-                                   [&] (juce::AudioPluginInstance& p)
-                                   {
-                                       juce::PluginDescription d;
-                                       p.fillInPluginDescription (d);
-                                       d.lastInfoUpdateTime = {};
-                                       return kf::String::fromUTF8 (d.createXml()->toString().toRawUTF8()).replace (path, "<ladspa>").toStdString();
-                                   },
-                                   [&] (juce::AudioPluginInstance& p) { p.getStateInformation (sa); return hex (sa.getData(), sa.getSize()); },
-                                   [] (juce::AudioPluginInstance&) {},
-                                   [] (juce::AudioPluginInstance& p) { for (auto* q : p.getParameters()) q->setValue (0.21f + 0.1f * (float) q->getParameterIndex()); });
-            }
-            else CHECK (false);
-           #endif
             const auto kept = refs::juceWordsOnThisSystem ("ladspa/hosted-" + kf::String (i), byLine (theirs));
             for (auto& l : kept) if (l.rfind ("state ", 0) == 0) juceState = l.substr (6);
             auto b = byKalibre (i);
@@ -461,17 +378,6 @@ TEST ("own LADSPA (0199, layer 4): each plug-in plays as through JUCE's hosting,
             for (const bool moved : { false, true })
             {
                 std::vector<std::string> theirs;
-               #if KAL_ASK_JUCE_LADSPA
-                if (auto x = byJuce (i))
-                {
-                    theirs.push_back (fingerprint (played (*x, [moved] (juce::AudioPluginInstance& p)
-                    {
-                        if (moved) for (auto* q : p.getParameters()) q->setValue (0.15f + 0.13f * (float) q->getParameterIndex());
-                    })));
-                    for (auto& l : parametersOf (*x)) theirs.push_back (l);   // the meter too
-                }
-                else CHECK (false);
-               #endif
                 auto y = byKalibre (i);
                 CHECK (y != nullptr);
                 if (y == nullptr) continue;

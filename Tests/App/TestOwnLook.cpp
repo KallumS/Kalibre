@@ -11,12 +11,6 @@
 #include "References.h"
 #include "Theme.h"
 
-#if KALIBRE_TESTS_ASK_JUCE
- #include "OwnTypesJuce.h"
- #include "DrawJuce.h"
- #include "JuceLook.h"
- #include <juce_gui_basics/juce_gui_basics.h>
-#endif
 
 #include <cmath>
 #include <cstdio>
@@ -64,90 +58,6 @@ std::vector<std::string> wordsIn (const std::string& line)
     return w;
 }
 
-#if KALIBRE_TESTS_ASK_JUCE
-// JUCE's look's answers, a line a case, with the measurer that's set.
-std::vector<std::string> juceMenus (theme::JuceLook& look)
-{
-    std::vector<std::string> out;
-    for (const auto& w : wordsToTry())
-        for (bool separator : { false, true })
-            for (int standard : standards)
-            {
-                int jw = 80, jh = 16;
-                look.getIdealPopupMenuItemSizeWithOptions (toJuce (w), separator, standard, jw, jh, juce::PopupMenu::Options());
-                out.push_back (std::to_string (jw) + " " + std::to_string (jh));
-            }
-    for (const auto& w : wordsToTry())
-    {
-        int jw = 80, jh = 16;
-        look.getIdealPopupMenuSectionHeaderSizeWithOptions (toJuce (w), -1, jw, jh, juce::PopupMenu::Options());
-        out.push_back (std::to_string (jw) + " " + std::to_string (jh));
-    }
-    out.push_back (std::to_string (look.getPopupMenuBorderSizeWithOptions (juce::PopupMenu::Options())) + " "
-                   + std::to_string (look.getPopupMenuColumnSeparatorWidthWithOptions (juce::PopupMenu::Options())));
-    return out;
-}
-
-std::vector<std::string> juceTips (theme::JuceLook& look)
-{
-    std::vector<std::string> out;
-    for (const auto& t : tipsToTry())
-    {
-        juce::AttributedString s;
-        s.setJustification (juce::Justification::topLeft);
-        s.append (toJuce (t), JuceCanvas::fontFor (theme::font()), juce::Colours::white);
-        juce::TextLayout layout;
-        layout.createLayoutWithBalancedLineLengths (s, 10000.0f);
-        std::string line = std::to_string (layout.getNumLines());
-        for (int i = 0; i < layout.getNumLines(); ++i)
-        {
-            const auto y = layout.getLine (i).getLineBoundsY();
-            line += " " + hexOf (y.getStart()) + " " + hexOf (y.getLength());
-        }
-        const auto bounds = look.getTooltipBounds (toJuce (t), { 0, 0 }, { 0, 0, 100000, 100000 });
-        out.push_back (line + " " + hexOf (layout.getWidth()) + " " + hexOf (layout.getHeight()) + " " + std::to_string (bounds.getWidth()) + " "
-                       + std::to_string (bounds.getHeight()));
-    }
-    return out;
-}
-
-std::vector<std::string> juceFonts (theme::JuceLook& look)
-{
-    const auto title = look.getAlertWindowTitleFont(), message = look.getAlertWindowMessageFont(), label = look.getAlertWindowFont();
-    return { hexOf (title.getHeight()) + " " + hexOf (message.getHeight()) + " " + hexOf (label.getHeight()) + " " + (title.isBold() ? "1" : "0")
-             + (message.isBold() ? "1" : "0") + (label.isBold() ? "1" : "0") + " " + hexOf (title.getHeightInPoints()) + " "
-             + hexOf (message.getHeightInPoints()) + " " + hexOf (label.getHeightInPoints()) + " "
-             + hexOf (juce::Font (juce::FontOptions (14.0f)).getHeightInPoints()) + " " + std::to_string (look.getAlertWindowButtonHeight()) };
-}
-
-std::vector<std::string> juceColours (theme::JuceLook& look)
-{
-    std::vector<std::string> out;
-    const int palette = theme::currentPalette();
-    for (int p = 0; p < (int) theme::palettes().size(); ++p)
-    {
-        theme::usePalette (p);
-        look.useThemeColours();
-        std::string line = theme::palettes()[(size_t) p].name;
-        for (int id : { (int) juce::AlertWindow::backgroundColourId, (int) juce::AlertWindow::textColourId, (int) juce::AlertWindow::outlineColourId,
-                        (int) juce::ComboBox::outlineColourId, (int) juce::TreeView::backgroundColourId, (int) juce::TreeView::selectedItemBackgroundColourId,
-                        (int) juce::TreeView::linesColourId, (int) juce::TreeView::oddItemsColourId, (int) juce::TreeView::evenItemsColourId,
-                        (int) juce::TextEditor::backgroundColourId, (int) juce::TextEditor::textColourId, (int) juce::TextEditor::outlineColourId,
-                        (int) juce::TextEditor::focusedOutlineColourId, (int) juce::TextEditor::highlightColourId, (int) juce::TextEditor::highlightedTextColourId,
-                        (int) juce::CaretComponent::caretColourId, (int) juce::TextEditor::shadowColourId, (int) juce::Slider::textBoxTextColourId,
-                        (int) juce::Slider::textBoxBackgroundColourId, (int) juce::Slider::textBoxOutlineColourId, (int) juce::Slider::textBoxHighlightColourId })
-        {
-            char b[16];
-            std::snprintf (b, sizeof b, " %08x", (unsigned) look.findColour (id).getARGB());
-            line += b;
-        }
-        out.push_back (line);
-    }
-    theme::usePalette (palette);
-    look.useThemeColours();
-    return out;
-}
-#endif
 
 // Kalibre's own look's answers, held to JUCE's lines; how many apart (and, for the menus,
 // how many a fallback font shrunk: a difference kept, draw.md).
@@ -298,17 +208,8 @@ TEST ("stage 6 (0199, layer 7, piece 6, step 11): the theme's own look gives a m
     kf::draw::Measurer* before = &kf::draw::measurer();
     theme::LookAndFeel own;
     int tried = 0, apart = 0, fallbackShrunk = 0;
-   #if KALIBRE_TESTS_ASK_JUCE
-    theme::JuceLook juceLook;
-    kf::draw::setMeasurer (&kal::juceMeasurer());
-    apart += menusApart (own, juceMenus (juceLook), tried, fallbackShrunk);   // JUCE's shaper: live, while it's here
-   #endif
     kf::draw::setMeasurer (&kf::draw::systemMeasurer());
-   #if KALIBRE_TESTS_ASK_JUCE
-    const auto juces = refs::juceWordsOnThisSystem ("look/menus", juceMenus (juceLook));
-   #else
     const auto juces = refs::juceWordsOnThisSystem ("look/menus", {});
-   #endif
     apart += menusApart (own, juces, tried, fallbackShrunk);
     kf::draw::setMeasurer (before);
     std::printf ("    %d sizes: %d apart; %d with a fallback font shrunk, apart by the difference kept\n", tried, apart, fallbackShrunk);
@@ -321,17 +222,8 @@ TEST ("stage 6 (0199, layer 7, piece 6, step 11): the theme's own look lays a ti
     theme::LookAndFeel own;
     int tried = 0, apart = 0, otherFont = 0;
     float most = 0;
-   #if KALIBRE_TESTS_ASK_JUCE
-    theme::JuceLook juceLook;
-    kf::draw::setMeasurer (&kal::juceMeasurer());
-    apart += tipsApart (own, juceTips (juceLook), tried, most, otherFont);
-   #endif
     kf::draw::setMeasurer (&kf::draw::systemMeasurer());
-   #if KALIBRE_TESTS_ASK_JUCE
-    const auto juces = refs::juceWordsOnThisSystem ("look/tips", juceTips (juceLook));
-   #else
     const auto juces = refs::juceWordsOnThisSystem ("look/tips", {});
-   #endif
     apart += tipsApart (own, juces, tried, most, otherFont);
     kf::draw::setMeasurer (before);
     std::printf ("    %d tips: %d apart; widths and heights at most %.5f apart; %d with a character from another font, its sizes let be\n", tried, apart, most, otherFont);
@@ -342,10 +234,6 @@ TEST ("stage 6 (0199, layer 7, piece 6, step 11): the theme's own look lays a ti
 TEST ("stage 6 (0199, layer 7, piece 6, step 11): the theme's own look gives a question's fonts and colours, the tree's, the text box's and a slider's box's as JUCE's colour ids and AlertWindow's fonts gave them, in every palette")
 {
     theme::LookAndFeel own;
-   #if KALIBRE_TESTS_ASK_JUCE
-    theme::JuceLook juceLook;
-    refs::keepText ("look/colours.txt", refs::joined (juceColours (juceLook)));
-   #endif
     const int apart = refs::differingWords ("look/colours.txt", ownColours (own));
     std::printf ("    %d palettes: %d apart\n", (int) theme::palettes().size(), apart);
     CHECK_EQ (apart, 0);
@@ -354,16 +242,8 @@ TEST ("stage 6 (0199, layer 7, piece 6, step 11): the theme's own look gives a q
     kf::draw::Measurer* before = &kf::draw::measurer();
     float most = 0;
     int fontsOff = 0;
-   #if KALIBRE_TESTS_ASK_JUCE
-    kf::draw::setMeasurer (&kal::juceMeasurer());
-    fontsOff += fontsApart (own, juceFonts (juceLook), most);
-   #endif
     kf::draw::setMeasurer (&kf::draw::systemMeasurer());
-   #if KALIBRE_TESTS_ASK_JUCE
-    fontsOff += fontsApart (own, refs::juceWordsOnThisSystem ("look/fonts", juceFonts (juceLook)), most);
-   #else
     fontsOff += fontsApart (own, refs::juceWordsOnThisSystem ("look/fonts", {}), most);
-   #endif
     kf::draw::setMeasurer (before);
     std::printf ("    a question's fonts and the text box's: %d apart, points at most %.5f apart\n", fontsOff, most);
     CHECK_EQ (fontsOff, 0);

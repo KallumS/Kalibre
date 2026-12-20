@@ -2,7 +2,7 @@
 
 **In one sentence:** Kalibre reads and writes its WAV and AIFF files itself, decodes FLAC, Ogg Vorbis and Opus with its own copy of their decoders, MP3 with its own reader where JUCE has one of its own, and MP3, M4A and CAF with the Mac's and Windows' own, getting what JUCE gets, sample for sample and tag for tag (MP3 to within the last bits of a float).
 
-**Status:** Kalibre's own, no JUCE; proved against JUCE's readers and writers (0195, layers 2 to 5); every sound Kalibre reads and writes goes through it (layer 6), JUCE's kept behind `KALIBRE_JUCE_AUDIO_FILES=on`; MP3 export is still shine's.
+**Status:** Kalibre's own, no JUCE; proved against JUCE's readers and writers (0195, layers 2 to 5); every sound Kalibre reads and writes goes through it (layer 6), JUCE's way back gone since (layer 7), and JUCE itself since piece 9; MP3 export is still shine's.
 **Code:** `Source/Framework/AudioFormats.*`, `AudioSource.h`, `AudioCodecs.cpp`, `codecs/`, `AudioSystem.cpp` · **Tests:** `Tests/Framework/TestAudioFormats.cpp` (on its own), `Tests/App/TestOwnAudioFiles.cpp` (against JUCE's) · **Decision:** 0195
 
 ## What it does
@@ -309,6 +309,8 @@ back, is gone (0199 layer 7, piece 5c).
 | A WAV's ASWG tags (iXML) in another order than JUCE wrote them | JUCE's writer puts them in its hash map's order, which differs from system to system; Kalibre's in their names' order | Nothing: readers find them by name (the test compares the chunk's lines in any order) |
 
 ## Parity with JUCE
+
+**JUCE gone (0199 layer 7, piece 9, 20 December).** Every row below was checked with JUCE's side asked live, on each system CI builds, up to Build 915, the last with JUCE (Builds 910 to 915 also wrote JUCE's answers down on each system); "JUCE's way" says what JUCE did then. JUCE's answers are kept in `Tests/App/References/audio-files/` (a file per system where the systems' own answers differ), and the tests hold Kalibre's to them now.
 
 Since 20 December (0199 layer 7, piece 8, step d) every test here builds
 without JUCE: the files are written by Kalibre's own writers (JUCE's bytes,

@@ -280,4 +280,7 @@ cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Debug && cmake --build build
 [docs/decisions/](docs/decisions/README.md) the reasons;
 [docs/SCRIPTING.md](docs/SCRIPTING.md) the script API.
 
-Licence: AGPLv3, as JUCE's open-source licence is.
+Licence: AGPLv3. Kalibre is built on its own framework, with no JUCE since
+Build 916 (0199); some of it follows JUCE's code, which is AGPLv3 too, and is
+credited, with every other library's licence, in `Licences.txt` (in the app,
+and About Kalibre > Licences…).

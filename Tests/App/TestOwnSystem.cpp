@@ -11,12 +11,6 @@
 #include "TheLook.h"
 #include "Ui.h"
 #include "Window.h"
-#if KALIBRE_TESTS_ASK_JUCE
- #include "OwnTypesJuce.h"
- #include "OwnTypes.h"
- #include "UiJuce.h"
- #include <juce_gui_basics/juce_gui_basics.h>
-#endif
 
 #include <functional>
 #include <string>
@@ -84,16 +78,6 @@ TEST ("stage 6 (0199, layer 7, piece 6, step 11): with the app set up, the keys 
     w.key (kf::ui::Key ('A', kf::ui::Modifiers (kf::ui::Modifiers::alt), 'a'));
     CHECK (kf::ui::modifiersNow().isAltDown());
     CHECK (! kf::ui::modifiersNow().isShiftDown());
-   #if KALIBRE_TESTS_ASK_JUCE
-    // A view JUCE carries: JUCE's word for it, as before (JUCE's carrier, until step e).
-    kf::ui::View carried;
-    carried.setBounds ({ 0, 0, 50, 50 });
-    uikf::JuceView carrier (carried);
-    carrier.mouseDown (juce::MouseEvent (juce::Desktop::getInstance().getMainMouseSource(), {}, juce::ModifierKeys (juce::ModifierKeys::leftButtonModifier),
-                                         juce::MouseInputSource::defaultPressure, 0.0f, 0.0f, 0.0f, 0.0f, &carrier, &carrier,
-                                         juce::Time::getCurrentTime(), {}, juce::Time::getCurrentTime(), 1, false));
-    CHECK_EQ (kf::ui::modifiersNow().flags, juce::ModifierKeys::currentModifiers.getRawFlags());
-   #endif
     w.mouseDown ({ 10, 10 }, kf::ui::Modifiers (kf::ui::Modifiers::ctrl | kf::ui::Modifiers::leftButton), 1.2);
     CHECK (kf::ui::modifiersNow().isCtrlDown());   // Kalibre's own again
     w.mouseUp ({ 10, 10 }, kf::ui::Modifiers (kf::ui::Modifiers::ctrl | kf::ui::Modifiers::leftButton), 1.3);
@@ -117,22 +101,7 @@ TEST ("stage 6 (0199, layer 7, piece 6, step 11): what Kalibre's own system clip
     int apart = 0;
     for (const auto& s : clipsToTry())
     {
-       #if KALIBRE_TESTS_ASK_JUCE
-        juce::SystemClipboard::copyTextToClipboard (toJuce (s));
-        const auto juceWithJuce = kal::own (juce::SystemClipboard::getTextFromClipboard());
-        const auto ownFromJuce = own.text();
         own.copyText (s);
-        const auto juceFromOwn = kal::own (juce::SystemClipboard::getTextFromClipboard());
-        juceLines.push_back (escaped (juceWithJuce.toStdString()));
-        if (ownFromJuce != juceWithJuce || juceFromOwn != juceWithJuce)
-        {
-            ++apart;
-            std::printf ("    \"%s\": JUCE with JUCE \"%s\", Kalibre's from JUCE's \"%s\", JUCE's from Kalibre's \"%s\"\n",
-                         shown (s).c_str(), shown (juceWithJuce).c_str(), shown (ownFromJuce).c_str(), shown (juceFromOwn).c_str());
-        }
-       #else
-        own.copyText (s);
-       #endif
         ownLines.push_back (escaped (own.text().toStdString()));
     }
     std::printf ("    %d words copied and read each way, %d apart\n", (int) clipsToTry().size(), apart);
@@ -296,20 +265,6 @@ TEST ("stage 6 (0199, layer 7, piece 6, step 11): on Linux Kalibre's own system 
             return std::vector<std::string> { other.ask (clipboard, utf8), other.ask (XA_PRIMARY, utf8), other.ask (clipboard, targets),
                                               other.ask (clipboard, other.atom ("image/png")) };
         };
-       #if KALIBRE_TESTS_ASK_JUCE
-        juce::SystemClipboard::copyTextToClipboard (toJuce (s));
-        // JUCE's copy only queues its claim on the clipboard: it reaches the X server when
-        // JUCE's connection is next flushed. Asked before that, the owner before answered,
-        // Kalibre's, with the words copied before (Build 907, this test's first run on
-        // Linux). Sent now, as JUCE's loop would before anything else could ask: JUCE's own
-        // reading asks the server who owns the clipboard, which sends what was queued first
-        // (and answers from JUCE's own words, once it's JUCE's). Its window system's own
-        // header is JUCE's to include, not a test's.
-        (void) juce::SystemClipboard::getTextFromClipboard();
-        const auto byJuce = answers();
-        CHECK_EQ (byJuce[0], "target UTF8_STRING, UTF8_STRING 8: " + s.toStdString());
-        for (auto& a : byJuce) juceLines.push_back (escaped (a));
-       #endif
         own.copyText (s);
         for (auto& a : answers()) ownLines.push_back (escaped (a));
         CHECK_EQ (other.ask (clipboard, XA_STRING), "target STRING, STRING 8: " + latin1Of (s));
@@ -340,9 +295,6 @@ TEST ("stage 6 (0199, layer 7, piece 6, step 11): on Linux Kalibre's own system 
     {
         Owner other (s);
         // JUCE's read the words themselves; Kalibre's must too.
-       #if KALIBRE_TESTS_ASK_JUCE
-        CHECK_EQ (kal::own (juce::SystemClipboard::getTextFromClipboard()).toStdString(), s.toStdString());
-       #endif
         const auto kalibre = own.text();
         if (kalibre != s)
         {

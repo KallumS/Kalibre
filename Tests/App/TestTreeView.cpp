@@ -11,9 +11,6 @@
 #include "TheLook.h"
 #include "TreeView.h"
 
-#if KALIBRE_TESTS_ASK_JUCE
- #include <juce_gui_basics/juce_gui_basics.h>
-#endif
 
 #include <cstdio>
 #include <cstdlib>
@@ -47,17 +44,6 @@ const Shape shape {
     }
 };
 
-#if KALIBRE_TESTS_ASK_JUCE
-struct JuceItem final : juce::TreeViewItem
-{
-    explicit JuceItem (const Shape& s) : shape (s) { for (auto& i : s.inside) addSubItem (new JuceItem (i)); }
-    bool mightContainSubItems() override { return shape.group; }
-    int getItemHeight() const override { return shape.height; }
-    bool canBeSelected() const override { return shape.choosable; }
-    juce::String getUniqueName() const override { return shape.name; }
-    Shape shape;
-};
-#endif
 
 struct OwnItem final : kf::ui::TreeViewItem
 {
@@ -91,26 +77,6 @@ void every (Tree& tree, std::function<void (Item&)> f)
     if (auto* r = tree.getRootItem()) walk (*static_cast<Item*> (r));
 }
 
-#if KALIBRE_TESTS_ASK_JUCE
-std::string seenJuce (juce::TreeView& tree)
-{
-    std::string out;
-    auto* content = tree.getViewport()->getViewedComponent();
-    out += "content " + rect (content->getX(), content->getY(), content->getWidth(), content->getHeight());
-    out += " view " + std::to_string (tree.getViewport()->getViewPositionX()) + "," + std::to_string (tree.getViewport()->getViewPositionY());
-    out += " rows " + std::to_string (tree.getNumRowsInTree());
-    out += " chosen " + std::to_string (tree.getNumSelectedItems()) + (tree.getSelectedItem (0) != nullptr ? " " + tree.getSelectedItem (0)->getUniqueName().toStdString() : std::string());
-    every<juce::TreeView, juce::TreeViewItem> (tree, [&] (juce::TreeViewItem& i)
-    {
-        auto& item = static_cast<JuceItem&> (i);
-        const auto p = item.getItemPosition (false), q = item.getItemPosition (true);
-        out += "\n  " + item.shape.name + (item.isOpen() ? " open" : "") + (item.isSelected() ? " chosen" : "") + " row " + std::to_string (item.getRowNumberInTree())
-             + " at " + rect (p.getX(), p.getY(), p.getWidth(), p.getHeight()) + " seen " + rect (q.getX(), q.getY(), q.getWidth(), q.getHeight());
-        if (auto* c = tree.getItemComponent (&item)) out += " made " + rect (c->getX(), c->getY(), c->getWidth(), c->getHeight());
-    });
-    return out;
-}
-#endif
 
 std::string seenOwn (kf::ui::TreeView& tree)
 {
@@ -186,68 +152,6 @@ const std::vector<Do>& steps()
     return all;
 }
 
-#if KALIBRE_TESTS_ASK_JUCE
-std::vector<std::string> runJuce()
-{
-    std::vector<std::string> log;
-    juce::TreeView tree;
-    tree.setSize (200, 120);
-    auto root = std::make_unique<JuceItem> (shape);
-    tree.setRootItem (root.get());
-    pump (50);
-    log.push_back ("made: " + seenJuce (tree));
-    auto* content = tree.getViewport()->getViewedComponent();
-    auto source = juce::Desktop::getInstance().getMainMouseSource();
-    auto event = [&] (int x, int y, int clicks)
-    {
-        const juce::Point<float> at ((float) x, (float) y);
-        return juce::MouseEvent (source, at, {}, juce::MouseInputSource::defaultPressure, 0.0f, 0.0f, 0.0f, 0.0f,
-                                 content, content, juce::Time::getCurrentTime(), at, juce::Time::getCurrentTime(), clicks, false);
-    };
-    const int keyCodes[] { juce::KeyPress::downKey, juce::KeyPress::upKey, juce::KeyPress::rightKey, juce::KeyPress::leftKey, juce::KeyPress::homeKey,
-                           juce::KeyPress::endKey, juce::KeyPress::pageUpKey, juce::KeyPress::pageDownKey, juce::KeyPress::returnKey, 'X' };
-    for (auto& s : steps())
-    {
-        std::string told;
-        switch (s.step)
-        {
-            case Step::openAll: every<juce::TreeView, juce::TreeViewItem> (tree, [] (juce::TreeViewItem& i) { if (i.mightContainSubItems()) i.setOpen (true); }); break;
-            case Step::click:
-            {
-                // In the content's own place (scrolled): where the tree's point is.
-                const auto at = content->getLocalPoint (&tree, juce::Point<int> (s.a, s.b));
-                static_cast<juce::Component*> (content)->mouseDown (event (at.x, at.y, 1));
-                static_cast<juce::Component*> (content)->mouseUp (event (at.x, at.y, 1));
-                break;
-            }
-            case Step::doubleClick:
-            {
-                const auto at = content->getLocalPoint (&tree, juce::Point<int> (s.a, s.b));
-                static_cast<juce::Component*> (content)->mouseDoubleClick (event (at.x, at.y, 2));
-                break;
-            }
-            case Step::key:
-            {
-                const auto took = tree.keyPressed (juce::KeyPress (keyCodes[s.a]));
-                told = took ? " (taken)" : " (not taken)";
-                break;
-            }
-            case Step::scroll: tree.getViewport()->setViewPosition (s.a, s.b); break;
-            case Step::openByDefault: tree.setDefaultOpenness (s.a != 0); break;
-            case Step::hideRoot: tree.setRootItemVisible (s.a == 0); break;
-            case Step::hideButtons: tree.setOpenCloseButtonsVisible (s.a == 0); break;
-            case Step::indent: tree.setIndentSize (s.a); break;
-            case Step::narrower: tree.setSize (s.a, s.b); break;
-            case Step::add: root->addSubItem (new JuceItem ({ "new", 26, true, true, { { "new1" } } }), 2); break;
-            case Step::removeOne: root->removeSubItem (0); break;
-        }
-        pump (40);
-        log.push_back (s.what + told + ": " + seenJuce (tree));
-    }
-    tree.setRootItem (nullptr);
-    return log;
-}
-#endif
 
 std::vector<std::string> runOwn()
 {
@@ -323,9 +227,6 @@ TEST ("stage 6 (0199, layer 7, piece 6): Kalibre's own tree is JUCE's TreeView: 
         return out;
     };
     std::vector<std::string> theirs;
-   #if KALIBRE_TESTS_ASK_JUCE
-    theirs = lines (runJuce());
-   #endif
     const auto mine = lines (runOwn());
     std::printf ("  %d lines\n", (int) mine.size());
     CHECK_EQ (kal::testing::keptUi::linesApart ("tree/steps", mine, theirs), 0);

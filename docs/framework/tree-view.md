@@ -83,6 +83,8 @@ None.
 
 ## Parity with JUCE
 
+**JUCE gone (0199 layer 7, piece 9, 20 December).** Every row below was checked with JUCE's side asked live, on each system CI builds, up to Build 915, the last with JUCE (Builds 910 to 915 also wrote JUCE's answers down on each system); "JUCE's way" says what JUCE did then. JUCE's answers are kept in `Tests/App/References/generic/`, `Tests/App/References/tree/` (a file per system where the systems' own answers differ), and the tests hold Kalibre's to them now.
+
 | Feature | Checked by | JUCE's way | Kalibre's own |
 | --- | --- | --- | --- |
 | Rows made, placed, opened and closed by clicks (each edge of the open button), chosen by clicks and every key, scrolled, root and buttons hidden, another indent, items added and removed | "Kalibre's own tree is JUCE's TreeView…" (130 steps, each compared) | passes | passes |

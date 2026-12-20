@@ -1937,6 +1937,44 @@ switch, as the window's and the audio files' do.
   menu shown after `hidePopup`, the box active), so Kalibre's is kept as it
   is; the test waits for Kalibre's list, as its JUCE side did. Breaking
   Kalibre's empty list ("(no choices)") still fails it.
+  Then CI's recording run, Build 910 (6f7f687e, `KALIBRE_RECORD_REFERENCES=1`
+  on the app tests of the Mac, Windows and Linux, Debug and Release, each
+  system's `Tests/App/References/` kept as a download), five more after it
+  because each found Windows short of the end: 911 (Windows out of its 1 MB
+  stack: 8 MB now, as the Mac and Linux give), 912 (a variable named `near`,
+  Windows' macro), 913 (Windows' 3-minute guard on a 3-minute test: 10 now;
+  its number-pad Delete named "delete" as JUCE's; a line cut for its "…"
+  as JUCE cuts it, the space before it kept), 914 (Windows' JUCE reads a
+  minus and a letter as about 4 billion: Kalibre's answer kept there, as
+  decided before; a sound device with no name for a moment never taken for
+  "none"), and 915, the last with JUCE: 1,142 kept answers brought in
+  (Windows' and Linux's from 915, Linux Debug's plain and Release's
+  "-linux-release" where they differ, the Linux Debug LV2 window and piano
+  roll from Release, where JUCE raced in Debug; CI's Mac's from 914, as
+  "-mac-release" where they differ from this Mac's), the Mac's shared ones
+  left as the Mac recorded them, and Windows' own copies of three shared
+  ones whose every case differs there (`network/json-windows.txt`,
+  `network/urls-windows.txt`, `shapes/placements-windows.txt`, found first
+  by `refs::file`). Along the way the picture yardstick changed: a pixel
+  differs only if it has no match within a pixel either way (`pixelsFarApart`,
+  edge smoothing set aside), and of colours as far from the ground the
+  commonest is the ink; and a Retina Mac's helper picture was found to be
+  half a point off JUCE's, which CI's 1x Mac never showed.
+  Then JUCE's fetch out of `cmake/App.cmake`, with JUCE's own compiler
+  flags and warnings as Kalibre's (`kalibre_config_flags`,
+  `kalibre_warning_flags`: JUCE's `juce_recommended_config_flags` and
+  warning list, the same per system and build type), the ARA host library
+  built by `AraModel.cpp` alone, the tests' JUCE side deleted (unifdef with
+  `KALIBRE_TESTS_ASK_JUCE=0`, then the switch itself), `Tests/App/JuceSide/`
+  and JUCE's made test plug-ins (`juce_add_plugin`) with the four tests
+  comparing Kalibre's own made ones to them, the tests that only compared
+  JUCE's carrier for Kalibre's views, JUCE's question window and JUCE's
+  font heights (their Kalibre halves kept); the ARA model's story kept as
+  JUCE's (`References/ara/model.txt`, from the day's run where both told
+  it alike). `tools/juce_uses.py --everything` taught to skip `/* */`
+  comments, raw strings, kf's own names and other libraries' words, then
+  at 0. Each framework page's "Parity with JUCE" says where JUCE's answers
+  are kept now.
 - Build 897's rerun (16 December): the Mac's buffer sizes were the same
   both ways this time (the extra lines said Kalibre reads 16 to 4096 where
   the device says 15 to 4096, as JUCE); the no-denormals test was already

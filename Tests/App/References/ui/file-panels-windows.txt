@@ -1,0 +1,7 @@
+open: 5
+open several: 21
+a folder: 9
+folders: 25
+save: 130
+cancelled: ""
+chosen first: D:\tmp\a.wav

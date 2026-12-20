@@ -11,11 +11,6 @@
 #include <string>
 #include <vector>
 
-#if KALIBRE_TESTS_ASK_JUCE
- #define JUCES(...) __VA_ARGS__
-#else
- #define JUCES(...)
-#endif
 
 namespace kal::testing::references
 {
@@ -130,87 +125,47 @@ public:
             keptExact = linesOf (exactName());
         }
         if (! recording() && kept.empty())
-            std::printf ("  no answers of %s kept for this system (%s)%s\n", whose, perSystem (name).toRawUTF8(),
-                         KALIBRE_TESTS_ASK_JUCE ? ": checked against live ones" : "");
-       #if ! KALIBRE_TESTS_ASK_JUCE
-        CHECK (! recording());   // answers are recorded only while JUCE is here
+            std::printf ("  no answers of %s kept for this system (%s)\n", whose, perSystem (name).toRawUTF8());
+        CHECK (! recording());   // answers were recorded only while JUCE was here (until 0199 layer 7, piece 9)
         CHECK (! kept.empty());
-       #endif
     }
     Answers (const Answers&) = delete;
 
     // Words and whole numbers: the same.
-    void same (const std::string& ours JUCES(, const std::string& theirs))
+    void same (const std::string& ours)
     {
         const auto at = entries.size();
         entries.push_back ({ false, {}, 0.0, keptForm (ours), {}, {} });
-       #if KALIBRE_TESTS_ASK_JUCE
-        CHECK_EQ (ours, theirs);
-        if (ours != theirs && ++liveApart <= 8) std::printf ("    answer %d: Kalibre's %s, %s %s\n", (int) at, ours.substr (0, 200).c_str(), whose, theirs.substr (0, 200).c_str());
-        said.push_back (keptForm (theirs));
-       #endif
         (void) at;
     }
     // The same, where JUCE gives one (its answer empty: nothing to compare).
-    void sameWhereTheirsIsGiven (const std::string& ours JUCES(, const std::string& theirs))
+    void sameWhereTheirsIsGiven (const std::string& ours)
     {
         entries.push_back ({ false, {}, 0.0, keptForm (ours), {}, {}, {}, true });
-       #if KALIBRE_TESTS_ASK_JUCE
-        if (! theirs.empty()) CHECK_EQ (ours, theirs);
-        said.push_back (keptForm (theirs));
-       #endif
     }
-    void same (bool ours JUCES(, bool theirs)) { same (std::string (ours ? "yes" : "no") JUCES(, std::string (theirs ? "yes" : "no"))); }
-    void same (int ours JUCES(, int theirs)) { same (std::to_string (ours) JUCES(, std::to_string (theirs))); }
-    void same (float ours JUCES(, float theirs)) { same (number (ours) JUCES(, number (theirs))); }
-    void same (const char* ours JUCES(, const char* theirs)) { same (std::string (ours) JUCES(, std::string (theirs))); }
+    void same (bool ours) { same (std::string (ours ? "yes" : "no")); }
+    void same (int ours) { same (std::to_string (ours)); }
+    void same (float ours) { same (number (ours)); }
+    void same (const char* ours) { same (std::string (ours)); }
 
     // A run of numbers (sound, an analysis): on the Mac the same to the last bit, elsewhere
     // within `part` of the loudest of its kind (every run of that kind in the test).
-    template <typename A JUCES(, typename B)>
-    void numbers (const std::string& kind, const A& ours JUCES(, const B& theirs), double part)
+    template <typename A >
+    void numbers (const std::string& kind, const A& ours, double part)
     {
         entries.push_back ({ true, kind, part, {}, Summary::of (ours), fingerprintOfNumbers (ours) });
         exactOf.push_back (entries.size() - 1);
-       #if KALIBRE_TESTS_ASK_JUCE
-        auto& d = live[kind];
-        d.part = part;
-        d.apart.all (theirs, ours);
-        said.push_back (Summary::of (theirs).line());
-        saidExact.push_back (fingerprintOfNumbers (theirs));
-       #endif
     }
     // Bytes the same on the Mac (a file written), their size everywhere.
-    void bytes (const std::string& ours JUCES(, const std::string& theirs))
+    void bytes (const std::string& ours)
     {
-        same (std::to_string (ours.size()) JUCES(, std::to_string (theirs.size())));
+        same (std::to_string (ours.size()));
         entries.back().exactBytes = fingerprintOf (ours.data(), ours.size());
         exactOf.push_back (entries.size() - 1);
-       #if KALIBRE_TESTS_ASK_JUCE
-        if (exact) CHECK (ours == theirs);
-        saidExact.push_back (fingerprintOf (theirs.data(), theirs.size()));
-       #endif
     }
 
     ~Answers()
     {
-       #if KALIBRE_TESTS_ASK_JUCE
-        for (auto& [kind, d] : live)
-        {
-            if (! d.apart.same (d.part)) std::printf ("    %s: %.9g apart, the loudest %.9g\n", kind.c_str(), d.apart.worst, d.apart.loudest);
-            CHECK (d.apart.same (d.part));
-        }
-        if (recording())
-        {
-            write (perSystem (name), said);
-            if (! saidExact.empty()) write (exactName(), saidExact);
-            return;
-        }
-        // JUCE still answers as kept (its numbers within their tolerance: kept by another
-        // kind of build, they may round a last bit apart).
-        if (! kept.empty()) CHECK_EQ (apartFromKept (said, true), 0);
-        if (! keptExact.empty()) CHECK ((keptExact == saidExact));
-       #endif
         if (kept.empty()) return;
         if (keptExact.empty() && ! exactOf.empty() && exact)
             std::printf ("  %s numbers not kept to the bit for this kind of build (%s): held close\n", whose, exactName().toRawUTF8());

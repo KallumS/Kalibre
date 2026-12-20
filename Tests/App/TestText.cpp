@@ -15,9 +15,6 @@
 #include "References.h"
 #include "Text.h"
 
-#if KALIBRE_TESTS_ASK_JUCE
- #include <juce_core/juce_core.h>
-#endif
 
 #include <cmath>
 #include <cstring>
@@ -62,9 +59,6 @@ std::string held (const kf::String& k)
     for (int i = 0; i < k.length(); ++i) s += utf8 ((char32_t) k[i]);
     return s;
 }
-#if KALIBRE_TESTS_ASK_JUCE
-std::string held (const juce::String& j) { return j.toStdString(); }
-#endif
 
 // Some text from inside `s`, so searches find something.
 std::string pieceOf (std::mt19937& rng, const std::string& s)
@@ -167,10 +161,6 @@ TEST ("text (0194, layer 2): kf::String answers every call Kalibre uses as JUCE'
     // Kept a file per system: the system's own library answers here (a letter's case on
     // Windows, a number written), and Kalibre answers as JUCE did on each (Build 907).
     std::vector<std::string> juces;
-   #if KALIBRE_TESTS_ASK_JUCE
-    for (auto& r : all) juces.push_back (answers<juce::String> (r));
-    refs::keepOnThisSystem ("text/strings-by-chance", juces);
-   #endif
     const int apart = refs::differingOnThisSystem ("text/strings-by-chance", ours, juces);
     std::printf ("  %d differences in 20,000 strings\n", apart);
     CHECK_EQ (apart, 0);
@@ -226,10 +216,6 @@ TEST ("text (0194, layer 2): numbers written as JUCE writes them, and read back 
     // Kept a file per system: the system's own library answers here (a letter's case on
     // Windows, a number written), and Kalibre answers as JUCE did on each (Build 907).
     std::vector<std::string> juces;
-   #if KALIBRE_TESTS_ASK_JUCE
-    for (auto& x : all) juces.push_back (answers<juce::String> (x));
-    refs::keepOnThisSystem ("text/numbers-by-chance", juces);
-   #endif
     const int apart = refs::differingOnThisSystem ("text/numbers-by-chance", ours, juces);
     std::printf ("  %d differences in 20,000 numbers\n", apart);
     CHECK_EQ (apart, 0);
@@ -241,13 +227,5 @@ TEST ("text (0194, layer 6): << appends as JUCE's does, text, characters and eve
     const double d = 0.1 + 0.2;
     k << "Took " << 3 << " of " << (long long) 9000000000LL << ", " << 2.5f << " and " << d << " s" << (unsigned char) 7 << (short) -4
       << (unsigned long) 12 << 'x' << kf::String ("caf\xc3\xa9");
-   #if KALIBRE_TESTS_ASK_JUCE
-    {
-        juce::String j;
-        j << "Took " << 3 << " of " << (juce::int64) 9000000000LL << ", " << 2.5f << " and " << d << " s" << (unsigned char) 7 << (short) -4
-          << (unsigned long) 12 << 'x' << juce::String::fromUTF8 ("caf\xc3\xa9");   // the same characters (JUCE reads plain bytes as Latin-1)
-        refs::keepText ("text/appended.txt", kf::String (j.toStdString()));
-    }
-   #endif
     CHECK_EQ (k.toStdString(), refs::kept ("text/appended.txt").toStdString());
 }

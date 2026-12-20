@@ -1,0 +1,61 @@
+start cmd.exe /c echo hello   world=1
+said hello   world\r\n
+finished=1
+exit code=0
+start cmd.exe /c echo "a b"  c=1
+said "a b"  c\r\n
+finished=1
+exit code=0
+start  cmd.exe /c echo leading=0
+said 
+finished=1
+exit code=0
+start no-such-program-for-kalibre-tests.exe=0
+said 
+finished=1
+exit code=0
+start cmd.exe /c exit 3=1
+said 
+finished=1
+exit code=3
+start with streams 3=1
+said out\r\nerr \r\n
+finished=1
+exit code=3
+running after=0
+start with streams 1=1
+said out\r\n
+finished=1
+exit code=3
+running after=0
+start with streams 2=1
+said err \r\n
+finished=1
+exit code=3
+running after=0
+start with streams 0=1
+said 
+finished=1
+exit code=3
+running after=0
+start big=1
+big's size=31893
+big's end ne 2999\r\nline 3000\r\n
+exit code=0
+start parts=1
+part 0123456
+part 789abcd
+part efghij\r
+part \n
+start slow=1
+running=1
+exit code while running=259
+not finished yet=0
+killed=1
+finished once killed=1
+exit code killed=0
+running killed=0
+start later=1
+exit code before its end=259
+finished later=1
+exit code at its end=4

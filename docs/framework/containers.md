@@ -59,6 +59,8 @@ None.
 
 ## Parity with JUCE
 
+**JUCE gone (0199 layer 7, piece 9, 20 December).** Every row below was checked with JUCE's side asked live, on each system CI builds, up to Build 915, the last with JUCE (Builds 910 to 915 also wrote JUCE's answers down on each system); "JUCE's way" says what JUCE did then. JUCE's answers are kept in `Tests/App/References/containers/` (a file per system where the systems' own answers differ), and the tests hold Kalibre's to them now.
+
 | Feature | Checked by | JUCE's way | Kalibre's own |
 | --- | --- | --- | --- |
 | Adding, inserting (in range, before the start, past the end), removing by index and by pointer, a range, the last few, set, swap, taking one out kept | "kf::OwnedArray (0199 layer 7, piece 6, step 11)…": the same steps on both, every line of what each holds compared (36 lines, 0 apart; with Kalibre's deleting from the first instead, 10 apart); JUCE's lines kept in `Tests/App/References/containers/` (piece 8), passing with JUCE not asked, failing with `removeLast` broken | passes | passes |

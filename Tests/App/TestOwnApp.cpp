@@ -210,11 +210,7 @@ std::vector<int> ticks (bool kalibres)
 
 TEST ("kf::app (0199 layer 7, piece 7): Kalibre's own message loop runs what's posted as JUCE's does: in order, one posted while running after what waited, an async update once, from several threads, the message thread held after what was queued, and runDispatchLoopUntil's time")
 {
-   #if KALIBRE_TESTS_ASK_JUCE
-    const auto juceLive = scene (false);
-   #else
     const std::vector<std::string> juceLive;
-   #endif
     const auto theirs = refs::juceWordsOnThisSystem ("app/loop", juceLive);
     const auto mine = scene (true);
     CHECK_EQ (mine.size(), theirs.size());
@@ -231,11 +227,6 @@ TEST ("kf::app (0199 layer 7, piece 7): kf's timers on Kalibre's own loop are ca
 {
     // JUCE's counts, kept when recording: they're times, a few apart each run, so held
     // within the same share as when JUCE's ran beside Kalibre's.
-   #if KALIBRE_TESTS_ASK_JUCE
-    const auto theirs = ticks (false);
-    if (refs::recording())
-        refs::keepText (refs::perSystem ("app/timers"), kf::String (std::to_string (theirs[0]) + " " + std::to_string (theirs[1]) + " " + std::to_string (theirs[2])));
-   #else
     std::vector<int> theirs;
     {
         std::istringstream in (refs::kept (refs::perSystem ("app/timers")).toStdString());
@@ -243,7 +234,6 @@ TEST ("kf::app (0199 layer 7, piece 7): kf's timers on Kalibre's own loop are ca
     }
     CHECK_EQ (theirs.size(), (size_t) 3);
     theirs.resize (3);
-   #endif
     const auto mine = ticks (true);
     std::printf ("    in a second, JUCE's loop: %d at 10 ms, %d at 50 ms; Kalibre's: %d and %d\n", theirs[0], theirs[1], mine[0], mine[1]);
     CHECK (std::abs (mine[0] - theirs[0]) <= theirs[0] / 5 + 2);

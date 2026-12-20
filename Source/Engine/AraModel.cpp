@@ -5,11 +5,9 @@
 
 #if KALIBRE_HOSTS_ARA && (KF_MAC || KF_WINDOWS || KF_LINUX)
 
-// ARA's host library, compiled once: by JUCE's ARA hosting while that's still
-// built (JUCE_PLUGINHOST_ARA, for the tests until piece 8), otherwise here.
-#if ! JUCE_PLUGINHOST_ARA
- #include <ARA_Library/Dispatch/ARAHostDispatch.cpp>
-#endif
+// ARA's host library, compiled here (by JUCE's ARA hosting too while that was
+// built, until 0199 layer 7, piece 9).
+#include <ARA_Library/Dispatch/ARAHostDispatch.cpp>
 
 #include <mutex>
 

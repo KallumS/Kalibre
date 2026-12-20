@@ -25,11 +25,6 @@
 #include "Base64.h"
 #include "Files.h"
 #include "Maths.h"
-#if KALIBRE_TESTS_ASK_JUCE
- #include "JuceAra.h"
- #include "OwnProcessor.h"
- #include <juce_audio_processors/juce_audio_processors.h>
-#endif
 
 #include <cmath>
 #include <cstring>
@@ -131,21 +126,6 @@ struct Head final : kf::audio::PlayHead
     }
 };
 
-#if KALIBRE_TESTS_ASK_JUCE
-struct JuceHead final : juce::AudioPlayHead
-{
-    const Head& own;
-    explicit JuceHead (const Head& h) : own (h) {}
-    juce::Optional<PositionInfo> getPosition() const override
-    {
-        PositionInfo i;
-        i.setIsPlaying (true);
-        i.setTimeInSamples (own.at);
-        i.setTimeInSeconds ((double) own.at / rate);
-        return i;
-    }
-};
-#endif
 
 bool waitUntil (const std::function<bool()>& done, int ms = 10000)
 {
@@ -171,33 +151,19 @@ struct Driven
 {
     testing::Made& p;
     Head& head;
-   #if KALIBRE_TESTS_ASK_JUCE
-    JuceHead juceHead { head };
-    juce::AudioBuffer<float> juceBuffer { 2, block };
-    juce::MidiBuffer juceMidi;
-   #endif
     kf::audio::Buffer<float> buffer { 2, block };
     kf::midi::Buffer midi;
     void start()
     {
         if (p.get() != nullptr) p->setPlayHead (&head);
-       #if KALIBRE_TESTS_ASK_JUCE
-        else p.juce()->setPlayHead (&juceHead);
-       #endif
     }
     void prepare()
     {
         if (p.get() != nullptr) p->prepareToPlay (rate, block);
-       #if KALIBRE_TESTS_ASK_JUCE
-        else p.juce()->prepareToPlay (rate, block);
-       #endif
     }
     void release()
     {
         if (p.get() != nullptr) p->releaseResources();
-       #if KALIBRE_TESTS_ASK_JUCE
-        else p.juce()->releaseResources();
-       #endif
     }
     // The first knob (Edit) moved, its name checked.
     void edit (float v)
@@ -208,25 +174,12 @@ struct Driven
             CHECK (knob->getName (16) == "Edit");
             knob->setValueNotifyingHost (v);
         }
-       #if KALIBRE_TESTS_ASK_JUCE
-        else
-        {
-            auto* knob = p.juce()->getParameters()[0];
-            CHECK (knob->getName (16) == "Edit");
-            knob->setValueNotifyingHost (v);
-        }
-       #endif
     }
     // A block played; its sound left in `buffer`.
     void play()
     {
         buffer.clear();
         if (p.get() != nullptr) { p->processBlock (buffer, midi); return; }
-       #if KALIBRE_TESTS_ASK_JUCE
-        juceBuffer.clear();
-        p.juce()->processBlock (juceBuffer, juceMidi);
-        for (int c = 0; c < 2; ++c) std::memcpy (buffer.getWritePointer (c), juceBuffer.getReadPointer (c), sizeof (float) * (size_t) block);
-       #endif
     }
 };
 
@@ -254,9 +207,6 @@ Played play (bool apart, const std::string& archive = {}, float edit = -1.0f, co
     // From the device when Kalibre made it (0199 layer 7, piece 5c, step 5), from JUCE's plug-in when JUCE's hosting did.
     std::unique_ptr<AraSession> session;
     if (p.get() != nullptr) session = startAra (*p, archive, {});
-   #if KALIBRE_TESTS_ASK_JUCE
-    else session = testing::startJuceAra (*p.juce(), archive, {});
-   #endif
     CHECK (session != nullptr);
     if (session == nullptr) return result;
     CHECK (waitUntil ([&] { return session->ready(); }));
@@ -402,22 +352,11 @@ TEST ("ARA (0199, layer 4): through Kalibre's own VST3 hosting, in Kalibre and a
     // time (each copy's document reads moves for the whole program), never a knob left
     // untouched, so a reopened play keeps the edit it was given.
     std::unique_ptr<Played> byJuceLive, juceReopenedLive;
-   #if KALIBRE_TESTS_ASK_JUCE
-    vst3::choose (false);
-    byJuceLive = std::make_unique<Played> (play (false, {}, 0.8f));
-    CHECK (loudestIn (byJuceLive->sound, 0.5, 1.5) > 0.3f);   // there's sound to cancel
-    std::printf ("  JUCE's hosting: heard %d times\n", byJuceLive->heard);
-   #endif
     const auto byJuce = juceAnswer ("ara/juce-hosting", byJuceLive.get());
     vst3::choose (true);
     const auto ownReopened = play (false, byJuce.archive);
     const auto own = play (false, {}, 0.8f);
     const auto ownApart = play (true, {}, 0.8f);
-   #if KALIBRE_TESTS_ASK_JUCE
-    vst3::choose (false);
-    const auto juceReopened = play (false, own.archive);
-    CHECK_EQ (fingerprint (juceReopened.sound), byJuce.sound);
-   #endif
     vst3::choose ({});   // back to the default
     std::printf ("  Kalibre's hosting: heard %d times, archive %d characters (JUCE's %d); apart heard %d\n", own.heard,
                  (int) own.archive.size(), (int) byJuce.archive.size(), ownApart.heard);
@@ -435,20 +374,11 @@ TEST ("ARA (0199, layer 7): Kalibre's own ARA test plug-in plays as JUCE's made 
 {
     // JUCE's made plug-in is built only while JUCE is here: what it played and kept, kept.
     std::unique_ptr<Played> juceLive, juceFreshLive;
-   #if defined (KALIBRE_JUCE_MADE_ARA_TEST_VST3)
-    juceLive = std::make_unique<Played> (play (false, {}, 0.8f, KALIBRE_JUCE_MADE_ARA_TEST_VST3));
-    juceFreshLive = std::make_unique<Played> (play (false, {}, -1.0f, KALIBRE_JUCE_MADE_ARA_TEST_VST3));
-    CHECK (loudestIn (juceLive->sound, 0.5, 1.5) > 0.3f);   // there's sound to cancel
-   #endif
     const auto juce = juceAnswer ("ara/juce-made", juceLive.get());
     const auto juceFresh = juceAnswer ("ara/juce-made-fresh", juceFreshLive.get());
     const auto own = play (false, {}, 0.8f);
     const auto ownApart = play (true, {}, 0.8f);
     const auto ownFromJuce = play (false, juce.archive);
-   #if defined (KALIBRE_JUCE_MADE_ARA_TEST_VST3)
-    const auto juceFromOwn = play (false, own.archive, -1.0f, KALIBRE_JUCE_MADE_ARA_TEST_VST3);
-    CHECK_EQ (fingerprint (juceFromOwn.sound), juce.sound);
-   #endif
     const auto ownFresh = play (false);
     std::printf ("  own: heard %d times, archive %d characters (JUCE's %d); apart heard %d\n", own.heard,
                  (int) own.archive.size(), (int) juce.archive.size(), ownApart.heard);

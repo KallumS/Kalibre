@@ -1,0 +1,2 @@
+  system: [playback_1, playback_2] rates 48000 sizes 256 default 256
+  system: [capture_1, capture_2] rates 48000 sizes 256 default 256

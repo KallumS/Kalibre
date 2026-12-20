@@ -24,12 +24,6 @@
 #include "System.h"
 #include "KeptUi.h"   // JUCE's answers kept (0199 layer 7, piece 8, step c)
 #include "TheLook.h"
-#if KALIBRE_TESTS_ASK_JUCE
- #include "EditorsJuce.h"
- #include "MadeDevice.h"
- #include "OwnProcessor.h"
- #include <juce_audio_processors/juce_audio_processors.h>
-#endif
 
 #include <cctype>
 #include <cstdio>
@@ -185,91 +179,6 @@ struct OwnControls
     }
 };
 
-#if KALIBRE_TESTS_ASK_JUCE
-// JUCE's side, the same words (JUCE's panel isn't on screen: what's in it is looked at as shown).
-std::string at (juce::Component& c, juce::Component& root)
-{
-    const auto r = root.getLocalArea (&c, c.getLocalBounds());
-    return " @" + std::to_string (r.getX()) + "," + std::to_string (r.getY()) + " " + std::to_string (r.getWidth()) + "x" + std::to_string (r.getHeight());
-}
-void describe (juce::Component& c, juce::Component& root, Lines& out)
-{
-    using namespace juce;
-    if (&c != &root && ! c.isVisible()) return;
-    if (auto* t = dynamic_cast<ToggleButton*> (&c))
-        out.push_back ("on/off " + std::string (t->getToggleState() ? "on" : "off") + at (c, root));
-    else if (auto* b = dynamic_cast<TextButton*> (&c))
-        out.push_back ("button '" + b->getButtonText().toStdString() + "' " + (b->getToggleState() ? "down" : "up")
-                       + " edges " + std::to_string (b->getConnectedEdgeFlags()) + at (c, root));
-    else if (auto* m = dynamic_cast<ComboBox*> (&c))
-    {
-        std::string items;
-        for (int i = 0; i < m->getNumItems(); ++i) items += "|" + m->getItemText (i).toStdString();
-        out.push_back ("menu " + items + " chosen " + std::to_string (m->getSelectedItemIndex()) + at (c, root));
-        return;   // its own label inside is its text, shown above
-    }
-    else if (auto* s = dynamic_cast<Slider*> (&c))
-    {
-        out.push_back ("slider " + juce::String (s->getValue(), 6).toStdString() + " of " + juce::String (s->getMinimum()).toStdString() + ".."
-                       + juce::String (s->getMaximum()).toStdString() + " by " + juce::String (s->getInterval(), 8).toStdString()
-                       + " default " + juce::String (s->getDoubleClickReturnValue(), 6).toStdString() + at (c, root));
-        return;
-    }
-    else if (auto* l = dynamic_cast<Label*> (&c))
-        out.push_back ("words '" + l->getText().toStdString() + "' placed " + std::to_string (l->getJustificationType().getFlags()) + at (c, root));
-    for (auto* child : c.getChildren()) describe (*child, root, out);
-}
-Describe describing (juce::Component& panel)
-{
-    return [&panel]
-    {
-        Lines out { "size " + std::to_string (panel.getWidth()) + "x" + std::to_string (panel.getHeight()) };
-        describe (panel, panel, out);
-        return out;
-    };
-}
-template <typename T>
-void each (juce::Component& c, std::vector<T*>& out, bool top = true)
-{
-    if (! top && ! c.isVisible()) return;
-    if (auto* t = dynamic_cast<T*> (&c)) { out.push_back (t); return; }
-    for (auto* child : c.getChildren()) each (*child, out, false);
-}
-struct JuceControls
-{
-    std::vector<juce::ToggleButton*> toggles;
-    std::vector<juce::TextButton*> buttons;
-    std::vector<juce::ComboBox*> menus;
-    std::vector<juce::Slider*> sliders;
-    explicit JuceControls (juce::Component& panel)
-    {
-        each (panel, toggles);
-        each (panel, buttons);
-        each (panel, menus);
-        each (panel, sliders);
-    }
-    int count() const { return (int) (toggles.size() + buttons.size() + menus.size() + sliders.size()); }
-    std::string use (int i)
-    {
-        using juce::sendNotificationSync;
-        if (i < (int) toggles.size()) { toggles[(size_t) i]->setToggleState (! toggles[(size_t) i]->getToggleState(), sendNotificationSync); return "on/off"; }
-        if ((i -= (int) toggles.size()) < (int) buttons.size()) { buttons[(size_t) i]->setToggleState (true, sendNotificationSync); return "button"; }
-        if ((i -= (int) buttons.size()) < (int) menus.size())
-        {
-            auto* m = menus[(size_t) i];
-            m->setSelectedItemIndex ((m->getSelectedItemIndex() + 1) % std::max (1, m->getNumItems()), sendNotificationSync);
-            return "menu";
-        }
-        if ((i -= (int) menus.size()) < (int) sliders.size())
-        {
-            auto* sl = sliders[(size_t) i];
-            sl->setValue (sl->getValue() < 0.5 ? 0.73 : 0.21, sendNotificationSync);
-            return "slider";
-        }
-        return "nothing";
-    }
-};
-#endif
 
 struct Compare
 {
@@ -356,25 +265,14 @@ void compare (DeviceInstance& d, void* juceView, const std::string& name, Compar
     std::vector<float> start;
     for (auto* p : params) start.push_back (p->getValue());
     auto restore = [&] { for (size_t i = 0; i < params.size(); ++i) params[i]->setValue (start[i]); };
-   #if KALIBRE_TESTS_ASK_JUCE
-    auto& view = *static_cast<juce::AudioProcessor*> (juceView);
-    auto makeJuce = [&] { return std::make_unique<juce::GenericAudioProcessorEditor> (view); };
-   #endif
 
     // Made taller: every row made and shown (a tree makes only the rows in sight).
     const int tall = 40 * ((int) params.size() + 8);
     {
         OwnPanel mine (d);
         const Describe own = [&mine] { return mine.describeNow(); };
-       #if KALIBRE_TESTS_ASK_JUCE
-        auto theirs = makeJuce();
-        const auto juces = describing (*theirs);
-        const auto opened = shown (own);
-        step ("opened", shown (juces), opened);
-       #else
         const auto opened = shown (own);
         step ("opened", keptStep ("opened"), opened);
-       #endif
         // KALIBRE_GENERIC_PICTURES=<folder>: Kalibre's kept as a picture, to be looked at (JUCE's too, while it's here).
         if (const auto folder = kf::system::environment ("KALIBRE_GENERIC_PICTURES"); folder.isNotEmpty())
         {
@@ -383,9 +281,6 @@ void compare (DeviceInstance& d, void* juceView, const std::string& name, Compar
             {
                 mine.window.paint (g, { 0, 0, (float) mine.panel.getWidth(), (float) mine.panel.getHeight() });
             }).writePng (base.withFileExtension ("kalibre.png"));
-           #if KALIBRE_TESTS_ASK_JUCE
-            testing::keptUi::kfPicture (theirs->createComponentSnapshot (theirs->getLocalBounds(), true, 2.0f)).writePng (base.withFileExtension ("juce.png"));
-           #endif
         }
         // Rows were made: a control for each automatable parameter in sight, and its words.
         int automatable = 0;
@@ -393,12 +288,7 @@ void compare (DeviceInstance& d, void* juceView, const std::string& name, Compar
         CHECK (automatable == 0 || opened.size() > 3);
         CHECK (mine.panel.isResizable());
         mine.setHeight (tall);
-       #if KALIBRE_TESTS_ASK_JUCE
-        theirs->setSize (theirs->getWidth(), tall);
-        step ("every row", shown (juces), shown (own));
-       #else
         step ("every row", keptStep ("every row"), shown (own));
-       #endif
     }
 
     // Each control used, as the musician would, one panel open at a time (both would hear
@@ -427,33 +317,9 @@ void compare (DeviceInstance& d, void* juceView, const std::string& name, Compar
         const std::string did = controls.use (which);
         return used (heard, did, madeAt, kf::time::msCounter(), panel, after);
     };
-   #if KALIBRE_TESTS_ASK_JUCE
-    auto useJuce = [&] (int which, uint32_t after) -> Lines
-    {
-        restore();
-        auto opened = makeJuce();
-        const auto madeAt = kf::time::msCounter();
-        opened->setSize (opened->getWidth(), tall);
-        const auto panel = describing (*opened);
-        settle (panel);
-        Heard heard;
-        for (auto* p : params) p->addListener (&heard);
-        JuceControls controls (*opened);
-        const std::string did = controls.use (which);
-        return used (heard, did, madeAt, kf::time::msCounter(), panel, after);
-    };
-   #endif
     // Every control JUCE's shows, and one past them (nothing used): counted once (from its
     // kept answers once JUCE has gone; Kalibre's own count where there are none).
     int controls = 0;
-   #if KALIBRE_TESTS_ASK_JUCE
-    {
-        auto theirs = makeJuce();
-        theirs->setSize (theirs->getWidth(), tall);
-        settle (describing (*theirs));
-        controls = JuceControls (*theirs).count();
-    }
-   #else
     if (kept.any()) controls = kept.controlSteps - 1;
     else
     {
@@ -462,7 +328,6 @@ void compare (DeviceInstance& d, void* juceView, const std::string& name, Compar
         settle ([&mine] { return mine.describeNow(); });
         controls = OwnControls (mine.panel).count();
     }
-   #endif
     // Looked at again, waiting longer, when the two differ: CI's busy Mac ran a panel's
     // 100 ms look at its parameters late, and one was caught still showing what was set,
     // not the parameter's own value (Build 902).
@@ -470,13 +335,8 @@ void compare (DeviceInstance& d, void* juceView, const std::string& name, Compar
     {
         const auto what = "control " + std::to_string (which) + " used";
         auto mine = useOwn (which, 120);
-       #if KALIBRE_TESTS_ASK_JUCE
-        auto theirs = useJuce (which, 120);
-        if (theirs != mine) { theirs = useJuce (which, 600); mine = useOwn (which, 600); }
-       #else
         const auto theirs = keptStep (what);
         if (theirs != mine) mine = useOwn (which, 600);
-       #endif
         step (what, theirs, mine);
     }
 
@@ -485,38 +345,16 @@ void compare (DeviceInstance& d, void* juceView, const std::string& name, Compar
     {
         OwnPanel mine (d);
         mine.setHeight (tall);
-       #if KALIBRE_TESTS_ASK_JUCE
-        auto theirs = makeJuce();
-        theirs->setSize (theirs->getWidth(), tall);
-       #endif
         for (auto* p : params) if (p->isAutomatable()) p->setValueNotifyingHost (p->getValue() < 0.5f ? 1.0f : 0.0f);
         waitUntil ([] { return false; }, 400);
         const auto own = shown ([&mine] { return mine.describeNow(); });
-       #if KALIBRE_TESTS_ASK_JUCE
-        step ("changed elsewhere", shown (describing (*theirs)), own);
-       #else
         step ("changed elsewhere", keptStep ("changed elsewhere"), own);
-       #endif
     }
     restore();
     for (auto* p : params) p->sendValueChangedMessageToListeners (p->getValue());
     waitUntil ([] { return false; }, 400);
     // JUCE's answers kept, or checked against those kept, while it's here (where they
     // differ, the step and line said first).
-   #if KALIBRE_TESTS_ASK_JUCE
-    int shownApart = 0;
-    for (const auto& [what, lines] : kept.steps)
-    {
-        Lines live;
-        for (size_t i = 0; i < juceAll.size(); ++i)
-            if (juceAll[i] == "== " + what)
-                for (size_t k = i + 1; k < juceAll.size() && juceAll[k].rfind ("== ", 0) != 0; ++k) live.push_back (juceAll[k]);
-        for (size_t i = 0; i < std::max (lines.size(), live.size()) && shownApart < 5; ++i)
-            if ((i < lines.size() ? lines[i] : "(none)") != (i < live.size() ? live[i] : "(none)"))
-                std::printf ("    %s, %s, line %d: kept \"%s\", JUCE now \"%s\"\n", name.c_str(), what.c_str(), (int) i,
-                             i < lines.size() ? lines[i].c_str() : "(none)", i < live.size() ? live[i].c_str() : "(none)"), ++shownApart;
-    }
-   #endif
     testing::references::juceWordsOnThisSystem (keptName, juceAll);
 }
 
@@ -599,12 +437,7 @@ struct Grouped final : public kf::plugins::Plugin
 
 void compareDevice (std::unique_ptr<DeviceInstance> d, const std::string& name, Compare& c)
 {
-   #if KALIBRE_TESTS_ASK_JUCE
-    testing::Made m (std::move (d));
-    compare (*m.device, static_cast<juce::AudioProcessor*> (m.juce()), name, c);
-   #else
     compare (*d, nullptr, name, c);
-   #endif
 }
 } // namespace
 

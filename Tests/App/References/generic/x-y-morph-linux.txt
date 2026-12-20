@@ -1,0 +1,75 @@
+== opened
+size 428x125
+words 'X' placed 34 @20,0 100x40
+words '' placed 33 @378,0 50x40
+slider 0.000000 of 0..1 by 0.00000000 default 0.000000 @126,10 172x20
+words '0%' placed 36 @298,10 80x20
+words 'Y' placed 34 @20,40 100x40
+words '' placed 33 @378,40 50x40
+slider 1.000000 of 0..1 by 0.00000000 default 1.000000 @126,50 172x20
+words '100%' placed 36 @298,50 80x20
+== every row
+size 428x400
+words 'X' placed 34 @20,0 100x40
+words '' placed 33 @378,0 50x40
+slider 0.000000 of 0..1 by 0.00000000 default 0.000000 @126,10 172x20
+words '0%' placed 36 @298,10 80x20
+words 'Y' placed 34 @20,40 100x40
+words '' placed 33 @378,40 50x40
+slider 1.000000 of 0..1 by 0.00000000 default 1.000000 @126,50 172x20
+words '100%' placed 36 @298,50 80x20
+== control 0 used
+slider
+begin 0
+value 0 0.73000
+end 0
+0.73000
+1.00000
+size 428x400
+words 'X' placed 34 @20,0 100x40
+words '' placed 33 @378,0 50x40
+slider 0.730000 of 0..1 by 0.00000000 default 0.000000 @126,10 172x20
+words '73%' placed 36 @298,10 80x20
+words 'Y' placed 34 @20,40 100x40
+words '' placed 33 @378,40 50x40
+slider 1.000000 of 0..1 by 0.00000000 default 1.000000 @126,50 172x20
+words '100%' placed 36 @298,50 80x20
+== control 1 used
+slider
+begin 1
+value 1 0.21000
+end 1
+0.00000
+0.21000
+size 428x400
+words 'X' placed 34 @20,0 100x40
+words '' placed 33 @378,0 50x40
+slider 0.000000 of 0..1 by 0.00000000 default 0.000000 @126,10 172x20
+words '0%' placed 36 @298,10 80x20
+words 'Y' placed 34 @20,40 100x40
+words '' placed 33 @378,40 50x40
+slider 0.210000 of 0..1 by 0.00000000 default 1.000000 @126,50 172x20
+words '21%' placed 36 @298,50 80x20
+== control 2 used
+nothing
+0.00000
+1.00000
+size 428x400
+words 'X' placed 34 @20,0 100x40
+words '' placed 33 @378,0 50x40
+slider 0.000000 of 0..1 by 0.00000000 default 0.000000 @126,10 172x20
+words '0%' placed 36 @298,10 80x20
+words 'Y' placed 34 @20,40 100x40
+words '' placed 33 @378,40 50x40
+slider 1.000000 of 0..1 by 0.00000000 default 1.000000 @126,50 172x20
+words '100%' placed 36 @298,50 80x20
+== changed elsewhere
+size 428x400
+words 'X' placed 34 @20,0 100x40
+words '' placed 33 @378,0 50x40
+slider 1.000000 of 0..1 by 0.00000000 default 0.000000 @126,10 172x20
+words '100%' placed 36 @298,10 80x20
+words 'Y' placed 34 @20,40 100x40
+words '' placed 33 @378,40 50x40
+slider 0.000000 of 0..1 by 0.00000000 default 1.000000 @126,50 172x20
+words '0%' placed 36 @298,50 80x20

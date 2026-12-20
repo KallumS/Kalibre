@@ -78,6 +78,8 @@ None. It's the same with JUCE's graph or Kalibre's own (`KALIBRE_OWN_GRAPH`).
 
 ## Parity with JUCE
 
+**JUCE gone (0199 layer 7, piece 9, 20 December).** Every row below was checked with JUCE's side asked live, on each system CI builds, up to Build 915, the last with JUCE (Builds 910 to 915 also wrote JUCE's answers down on each system); "JUCE's way" says what JUCE did then. JUCE's answers are kept in `Tests/App/References/graph/`, `Tests/App/References/lua/` (a file per system where the systems' own answers differ), and the tests hold Kalibre's to them now.
+
 | Feature | Checked by | JUCE's way | Kalibre's own |
 | --- | --- | --- | --- |
 | A busy song plays with nothing allocated on the audio thread | "audio thread (0193, layer 5): a busy song…" | passes | passes |

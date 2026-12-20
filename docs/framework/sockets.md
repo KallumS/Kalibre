@@ -74,6 +74,8 @@ the musician's (Settings > Agents).
 
 ## Parity with JUCE
 
+**JUCE gone (0199 layer 7, piece 9, 20 December).** Every row below was checked with JUCE's side asked live, on each system CI builds, up to Build 915, the last with JUCE (Builds 910 to 915 also wrote JUCE's answers down on each system); "JUCE's way" says what JUCE did then. JUCE's answers are kept in `Tests/App/References/network/` (a file per system where the systems' own answers differ), and the tests hold Kalibre's to them now.
+
 | Feature | Checked by | JUCE's way | Kalibre's own |
 | --- | --- | --- | --- |
 | Listening, connecting (by number and by `localhost`), reading and writing 20 blocks each way, kf to JUCE's, JUCE's to kf and each to itself | "stage 6 (0199, layer 6): kf's TCP sockets talk to JUCE's on this computer both ways: …" | passes | passes |

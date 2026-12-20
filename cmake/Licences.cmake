@@ -53,11 +53,6 @@ kalibre_licence("Lua 5.4.7 (scripts and the family's tools)" "Unchanged (ThirdPa
 kalibre_licence("JSON for Modern C++ 3.12.0" "Unchanged (ThirdParty/nlohmann)." "${_tp}/nlohmann/LICENSE.MIT")
 kalibre_licence("Bravura's note shapes (Starting Blocks Notation)" "The outlines of Steinberg's Bravura font, in sb_glyphs.lua, under the SIL Open Font License 1.1." "${_en}/tools/starting-blocks-notation/sb_glyphs-OFL.txt")
 kalibre_licence("The family's devices and tools, by Kallum Shah" "Midi Suggester, Midi Catalogue, Starting Blocks, Starting Blocks Notation, Good Idea, Orchestration Helper, DAW Battle Pass, Legato Creator, Midular, MIDI Production Center, Filter Drawer and EQ Drawer under the GNU General Public License, version 3 (below); Audio Drawer, Waveshape Drawer and Audio Gen under the GNU Affero General Public License, version 3 (Kalibre's own, at the end). Copied unchanged from their own repositories (Engines/VENDORED.md)." "${_en}/midi-suggester/LICENSE")
-if(EXISTS ${juce_SOURCE_DIR}/LICENSE.md)
-    # While JUCE's modules are still built in (until 0199 layer 7's last piece), JUCE and what its graphics carry.
-    set(_jm ${juce_SOURCE_DIR}/modules)
-    kalibre_licence("JUCE 9.0.5, while it's still built in" "Used under the AGPLv3 (at the end), with the libraries its pictures and text carry: HarfBuzz, SheenBidi, libpng, libwebp, lunasvg and plutovg." "${juce_SOURCE_DIR}/LICENSE.md" "${_jm}/juce_graphics/fonts/harfbuzz/COPYING" "${_jm}/juce_graphics/unicode/sheenbidi/LICENSE" "${_jm}/juce_graphics/image_formats/pnglib/LICENSE" "${_jm}/juce_graphics/image_formats/libwebp/COPYING" "${_jm}/juce_graphics/drawables/lunasvg/LICENSE" "${_jm}/juce_graphics/drawables/lunasvg/plutovg/LICENSE")
-endif()
 kalibre_licence("Kalibre, the GNU Affero General Public License, version 3" "Kalibre's own licence, and that of Audio Drawer, Waveshape Drawer and Audio Gen." "${CMAKE_CURRENT_SOURCE_DIR}/LICENSE")
 
 file(WRITE ${KALIBRE_LICENCES} "${_kalibre_licences_text}What it includes:\n\n${_kalibre_licences_list}${_kalibre_licences_body}")

@@ -95,6 +95,8 @@ Look for `FileBrowser::readFolder`, `FileChooserBox::okPressed` and
 
 ## Parity with JUCE
 
+**JUCE gone (0199 layer 7, piece 9, 20 December).** Every row below was checked with JUCE's side asked live, on each system CI builds, up to Build 915, the last with JUCE (Builds 910 to 915 also wrote JUCE's answers down on each system); "JUCE's way" says what JUCE did then. JUCE's answers are kept in `Tests/App/References/file-panels/`, `Tests/App/References/juce-gone/` (a file per system where the systems' own answers differ), and the tests hold Kalibre's to them now.
+
 | Feature | Checked by | JUCE's way | Kalibre's own |
 | --- | --- | --- | --- |
 | The rows (sorted, hidden and unsuitable left out, sizes and dates), the path box's places, a click, Return into a folder, up, a path typed in either box, Ctrl+H, saving, choosing folders, several; each part's place | "Kalibre's drawn Open and Save panel … is JUCE's FileBrowserComponent…" (6 panels, 27 steps, JUCE's on the same folder beside it; failed first with the name box's label 4 points too wide, and with a plain sort in place of JUCE's) | passes | passes |

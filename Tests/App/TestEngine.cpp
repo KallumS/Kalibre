@@ -834,33 +834,6 @@ TEST ("stage 6 (0199, layer 7, piece 6, step 9): a Lua tool's gfx frame is drawn
         // JUCE's, as GfxTool drew it before step 9: kept as a picture for each system (its
         // words are the system's), drawn again while JUCE is here (0199 layer 7, piece 8, step d).
         kf::draw::Image juceLive;
-       #if KALIBRE_TESTS_ASK_JUCE
-        juce::Image drawnByJuce (juce::Image::ARGB, w, h, true, juce::SoftwareImageType());
-        {
-            juce::Graphics g (drawnByJuce);
-            g.fillAll (juce::Colour ((std::uint8_t) 0x10, (std::uint8_t) 0x20, (std::uint8_t) 0x30));
-            g.setColour (juce::Colour::fromFloatRGBA (0.9f, 0.2f, 0.1f, 1.0f));
-            g.fillRect (juce::Rectangle<float> (10, 12, 80, 30));
-            g.setColour (juce::Colour::fromFloatRGBA (0.1f, 0.7f, 0.3f, 1.0f));
-            g.drawRect (juce::Rectangle<float> (100, 12, 60, 30), 1.0f);
-            g.setColour (juce::Colour ((std::uint8_t) std::lround (0.2 * 255), (std::uint8_t) std::lround (0.4 * 255), (std::uint8_t) std::lround (0.9 * 255)).withAlpha (0.5f));
-            juce::Path tri;
-            tri.startNewSubPath (20, 60); tri.lineTo (120, 60); tri.lineTo (70, 110); tri.closeSubPath();
-            g.fillPath (tri);
-            g.setColour (juce::Colours::white);
-            const juce::Font f (juce::FontOptions().withPointHeight (16.0f));
-            g.setFont (f);
-            juce::GlyphArrangement one;
-            one.addLineOfText (f, "Kalibre gfx", 130, 70 + f.getAscent());
-            one.draw (g);
-            juce::Graphics::ScopedSaveState keep (g);
-            g.reduceClipRegion (juce::Rectangle<int> (10, 120, 80, 20));
-            juce::GlyphArrangement two;
-            two.addLineOfText (f, "cut short by its box", 10, 120 + f.getAscent());
-            two.draw (g);
-        }
-        juceLive = keptUi::kfPicture (drawnByJuce);
-       #endif
         const auto theirs = keptUi::juceDrew ("lua/gfx-frame", juceLive);
         CHECK (theirs.isValid());
         if (! theirs.isValid()) return;

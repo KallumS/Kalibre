@@ -20,9 +20,6 @@
 #include "Files.h"
 #include "References.h"
 
-#if KALIBRE_TESTS_ASK_JUCE
- #include <juce_core/juce_core.h>
-#endif
 
 #include <algorithm>
 #include <cstdio>
@@ -140,51 +137,6 @@ struct Kalibre
     static bool createdFolder (const File& f) { return f.createDirectory().wasOk(); }
 };
 
-#if KALIBRE_TESTS_ASK_JUCE
-struct Juce
-{
-    static constexpr bool own = false;
-    using File = juce::File;
-    using String = juce::String;
-    static String str (const std::string& s) { return juce::String::fromUTF8 (s.data(), (int) s.size()); }
-    static std::string text (const String& s) { return refs::asCharacters (s.toStdString()); }
-    static File file (const kf::File& f) { return juce::File (str (f.getFullPathName().toStdString())); }
-    static File at (const std::string& path) { return juce::File (str (path)); }
-    static std::string path (const File& f) { return text (f.getFullPathName()); }
-    static std::vector<File> find (const File& f, int what, bool deep, const std::string& w)
-    {
-        std::vector<File> out;
-        for (auto& c : f.findChildFiles (what, deep, str (w))) out.push_back (c);
-        return out;
-    }
-    static std::string load (const File& f) { juce::MemoryBlock b; f.loadFileAsData (b); return std::string ((const char*) b.getData(), b.getSize()); }
-    static bool loaded (const File& f, std::string& b)
-    {
-        juce::MemoryBlock m;
-        const bool ok = f.loadFileAsData (m);
-        b = std::string ((const char*) m.getData(), m.getSize());
-        return ok;
-    }
-    static std::vector<std::string> lines (const File& f)
-    {
-        juce::StringArray l;
-        f.readLines (l);
-        std::vector<std::string> out;
-        for (auto& s : l) out.push_back (text (s));
-        return out;
-    }
-    static bool replaceWithText (const File& f, const std::string& t, bool unicode, bool header, const char* lf)
-    {
-        return f.replaceWithText (juce::String (t), unicode, header, lf);   // as JUCE holds it (broken bytes made U+FFFD)
-    }
-    static bool appendText (const File& f, const std::string& t, bool unicode, bool header, const char* lf)
-    {
-        return f.appendText (juce::String (t), unicode, header, lf);
-    }
-    static bool created (const File& f) { return f.create().wasOk(); }
-    static bool createdFolder (const File& f) { return f.createDirectory().wasOk(); }
-};
-#endif
 
 // The paths' test: 20,000 cases, a line each.
 template <typename S>
@@ -380,10 +332,6 @@ TEST ("files (0194, layer 3): kf::File makes, cuts and compares paths as JUCE's 
 {
     failures = 0;
     std::vector<std::string> juces;
-   #if KALIBRE_TESTS_ASK_JUCE
-    juces = paths<Juce>();
-    refs::keepOnThisSystem ("files/paths", juces);
-   #endif
     const auto ours = paths<Kalibre>();
     CHECK_EQ (apart ("paths", refs::differingOnThisSystem ("files/paths", ours, juces), ours.size()), 0);
     CHECK_EQ (failures, 0);
@@ -409,10 +357,6 @@ TEST ("files (0194, layer 3): a folder tree made by chance is seen, listed and s
         else parent.getChildFile (kf::String (name)).replaceWithText (kf::String (std::string ((size_t) (rng() % 50), 'x')), false, false, nullptr);
     }
     std::vector<std::string> juces;
-   #if KALIBRE_TESTS_ASK_JUCE
-    juces = trees<Juce> (root, folders, rng);
-    refs::keepOnThisSystem ("files/tree", juces);
-   #endif
     const auto ours = trees<Kalibre> (root, folders, rng);
     // When each was made: this computer's own, as the disk says, and as JUCE says while it's here.
     const auto all = root.findChildFiles (kf::File::findFilesAndDirectories, true);
@@ -435,10 +379,6 @@ TEST ("files (0194, layer 3): a folder tree made by chance is seen, listed and s
             same (ms == disk, "getLastModificationTime: the disk's", f.getFullPathName().toStdString(), std::to_string (disk));
         }
        #endif
-       #if KALIBRE_TESTS_ASK_JUCE
-        same (ms == juce::File (juce::String::fromUTF8 (f.getFullPathName().toRawUTF8())).getLastModificationTime().toMilliseconds(),
-              "getLastModificationTime: JUCE's", f.getFullPathName().toStdString());
-       #endif
     }
     CHECK_EQ (apart ("files, searches and free names", refs::differingOnThisSystem ("files/tree", ours, juces), ours.size()), 0);
     CHECK_EQ (failures, 0);
@@ -449,9 +389,6 @@ TEST ("files (0194, layer 3): text and bytes written and read back as JUCE's, by
 {
     failures = 0;
     const auto dir = scratch ("own-files-text");
-   #if KALIBRE_TESTS_ASK_JUCE
-    refs::keepLines ("files/texts.txt", texts<Juce> (dir));
-   #endif
     const auto ours = texts<Kalibre> (dir);
     std::printf ("  3,000 texts\n");
     CHECK_EQ (apart ("texts", refs::differingLines ("files/texts.txt", ours), ours.size()), 0);
@@ -462,10 +399,6 @@ TEST ("files (0194, layer 3): twin trees changed by chance, one by JUCE's calls,
 {
     const auto base = scratch ("own-files-twins");
     std::vector<std::string> juces;
-   #if KALIBRE_TESTS_ASK_JUCE
-    juces = changes<Juce> (base);
-    refs::keepOnThisSystem ("files/changes", juces);
-   #endif
     const auto ours = changes<Kalibre> (base);
     std::printf ("  1,500 changes\n");
     CHECK_EQ (apart ("changes", refs::differingOnThisSystem ("files/changes", ours, juces), ours.size()), 0);
@@ -495,17 +428,6 @@ TEST ("files (0194, layer 3): the system's places are where JUCE says")
         { kf::File::windowsProgramFilesCommon, 14, true, false },   // where VST3s go (0199 layer 7)
        #endif
     };
-   #if KALIBRE_TESTS_ASK_JUCE
-    const juce::File::SpecialLocationType juces[] = {
-        juce::File::userHomeDirectory, juce::File::userDocumentsDirectory, juce::File::userDesktopDirectory, juce::File::userMusicDirectory,
-        juce::File::userMoviesDirectory, juce::File::userPicturesDirectory, juce::File::userApplicationDataDirectory,
-        juce::File::commonApplicationDataDirectory, juce::File::commonDocumentsDirectory, juce::File::tempDirectory,
-        juce::File::currentExecutableFile, juce::File::currentApplicationFile, juce::File::globalApplicationsDirectory,
-       #if KF_WINDOWS
-        juce::File::windowsLocalAppData, juce::File::windowsProgramFilesCommon,
-       #endif
-    };
-   #endif
     for (auto& p : places)
     {
         const auto own = kf::File::getSpecialLocation (p.own);
@@ -514,16 +436,8 @@ TEST ("files (0194, layer 3): the system's places are where JUCE says")
         // This computer's own: a whole path, there where it must be.
         same (kf::File::isAbsolutePath (own.getFullPathName()), "getSpecialLocation: a whole path", kp);
         if (p.mustBeThere) same (p.aFile ? own.existsAsFile() : own.exists(), "getSpecialLocation: there", kp);
-       #if KALIBRE_TESTS_ASK_JUCE
-        const auto jp = juce::File::getSpecialLocation (juces[p.juce]).getFullPathName().toStdString();
-        same (jp == kp, "getSpecialLocation: JUCE's", jp, kp);
-       #endif
     }
     const auto here = kf::File::getCurrentWorkingDirectory();
     same (here.isDirectory(), "getCurrentWorkingDirectory: a folder", here.getFullPathName().toStdString());
-   #if KALIBRE_TESTS_ASK_JUCE
-    same (juce::File::getCurrentWorkingDirectory().getFullPathName().toStdString() == here.getFullPathName().toStdString(), "getCurrentWorkingDirectory: JUCE's",
-          juce::File::getCurrentWorkingDirectory().getFullPathName().toStdString());
-   #endif
     CHECK_EQ (failures, 0);
 }

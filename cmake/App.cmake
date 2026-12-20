@@ -1,15 +1,50 @@
-# The app: JUCE, the CLAP SDK (hosting CLAP, decision 0021), Signalsmith
-# Stretch (spectral warping, decision 0022) and, on a Mac, the ARA SDK.
-# All fetched at fixed versions. To use copies already on disk, pass
-# -DFETCHCONTENT_SOURCE_DIR_JUCE=... (and _CLAP, _SIGNALSMITH_STRETCH,
-# _SIGNALSMITH_LINEAR, _ARA_SDK).
+# The app: the CLAP SDK (hosting CLAP, decision 0021), Signalsmith Stretch
+# (spectral warping, decision 0022), the ARA SDK on the Mac and Windows, and the
+# other libraries below. All fetched at fixed versions. To use copies already on
+# disk, pass -DFETCHCONTENT_SOURCE_DIR_CLAP=... (and _SIGNALSMITH_STRETCH,
+# _SIGNALSMITH_LINEAR, _ARA_SDK and the rest). No JUCE since 0199's layer 7,
+# piece 9: what its download carried that Kalibre uses is in ThirdParty/.
 
 include(FetchContent)
 
-FetchContent_Declare(juce
-    GIT_REPOSITORY https://github.com/juce-framework/JUCE.git
-    GIT_TAG        9.0.5
-    GIT_SHALLOW    TRUE)
+# The compiler's settings JUCE's CMake gave every program (juce_recommended_config_flags,
+# _warning_flags, _lto_flags in JUCE 9.0.5's JUCEHelperTargets.cmake), the same flags as
+# Kalibre's own, so a build optimises and rounds as it did with JUCE (0199 layer 7, piece 9).
+add_library(kalibre_config_flags INTERFACE)
+if(MSVC)
+    target_compile_options(kalibre_config_flags INTERFACE $<IF:$<CONFIG:Debug>,/Od,/Ox> /MP /EHsc)
+    if(NOT POLICY CMP0141)
+        target_compile_options(kalibre_config_flags INTERFACE $<$<CONFIG:Debug>:/Zi>)
+    else()
+        cmake_policy(GET CMP0141 _kalibre_cmp0141)
+        if(NOT _kalibre_cmp0141 STREQUAL "NEW")
+            target_compile_options(kalibre_config_flags INTERFACE $<$<CONFIG:Debug>:/Zi>)
+        endif()
+    endif()
+else()
+    target_compile_options(kalibre_config_flags INTERFACE $<$<CONFIG:Debug>:-g -O0> $<$<CONFIG:Release>:-O3>)
+endif()
+add_library(kalibre_warning_flags INTERFACE)
+if(MSVC)
+    target_compile_options(kalibre_warning_flags INTERFACE "/W4")
+elseif(CMAKE_CXX_COMPILER_ID MATCHES "Clang")
+    target_compile_options(kalibre_warning_flags INTERFACE
+        -Wall -Wshadow-all -Wshorten-64-to-32 -Wstrict-aliasing -Wuninitialized -Wunused-parameter -Wconversion
+        -Wsign-compare -Wint-conversion -Wconditional-uninitialized -Wconstant-conversion -Wsign-conversion
+        -Wbool-conversion -Wextra-semi -Wunreachable-code -Wcast-align -Wshift-sign-overflow -Wmissing-prototypes
+        -Wnullable-to-nonnull-conversion -Wno-ignored-qualifiers -Wswitch-enum -Wpedantic -Wdeprecated -Wfloat-equal
+        -Wmissing-field-initializers
+        $<$<OR:$<COMPILE_LANGUAGE:CXX>,$<COMPILE_LANGUAGE:OBJCXX>>:-Wzero-as-null-pointer-constant -Wunused-private-field
+            -Woverloaded-virtual -Wreorder -Winconsistent-missing-destructor-override>
+        $<$<OR:$<COMPILE_LANGUAGE:OBJC>,$<COMPILE_LANGUAGE:OBJCXX>>:-Wunguarded-availability -Wunguarded-availability-new>)
+elseif(CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
+    target_compile_options(kalibre_warning_flags INTERFACE
+        -Wall -Wextra -Wpedantic -Wstrict-aliasing -Wuninitialized -Wunused-parameter -Wsign-compare -Wsign-conversion
+        -Wunreachable-code -Wcast-align -Wno-implicit-fallthrough -Wno-maybe-uninitialized -Wno-ignored-qualifiers
+        -Wno-multichar -Wswitch-enum -Wredundant-decls -Wno-strict-overflow -Wshadow -Wfloat-equal
+        -Wmissing-field-initializers
+        $<$<COMPILE_LANGUAGE:CXX>:-Woverloaded-virtual -Wreorder -Wzero-as-null-pointer-constant>)
+endif()
 
 FetchContent_Declare(clap
     GIT_REPOSITORY https://github.com/free-audio/clap.git
@@ -21,16 +56,9 @@ FetchContent_Declare(signalsmith_stretch
     GIT_TAG        1.4.0
     GIT_SHALLOW    TRUE)
 
-FetchContent_MakeAvailable(juce)
-
 # What JUCE's download carried that Kalibre uses itself is kept in ThirdParty/
 # since 0199's layer 7 (the same files; ThirdParty/README.md): the codecs, zlib,
-# the VST3 SDK and LV2's libraries. Everything built into Kalibre finds
-# Kalibre's copies first (KalibreApp's include folders, below), JUCE's own
-# hosting code too; JUCE's test-plug-in helper (vst3_helper) names its own
-# copy by path, so it keeps it until the test plug-ins are Kalibre's (piece 4).
-# LV2's libraries are still compiled by JUCE, for its LV2 hosting, until that
-# goes (piece 5).
+# the VST3 SDK and LV2's libraries.
 set(KALIBRE_VST3_SDK ${CMAKE_CURRENT_SOURCE_DIR}/ThirdParty/vst3sdk)
 set(KALIBRE_LV2 ${CMAKE_CURRENT_SOURCE_DIR}/ThirdParty/lv2)
 set(KALIBRE_LV2_INCLUDES ${KALIBRE_LV2} ${KALIBRE_LV2}/lv2 ${KALIBRE_LV2}/serd ${KALIBRE_LV2}/sord ${KALIBRE_LV2}/sord/src
@@ -39,7 +67,7 @@ set(KALIBRE_LV2_INCLUDES ${KALIBRE_LV2} ${KALIBRE_LV2}/lv2 ${KALIBRE_LV2}/serd $
 # Kalibre's own copy of FLAC, libogg and libvorbis (0195, layer 4): the
 # sources JUCE carried (ThirdParty/codecs since 0199 layer 7), built as Kalibre's library with every global name
 # made "kf_..." (Source/Framework/codecs/CodecNames.h, tools/codec_names.py),
-# so it and JUCE's copy can be in one program. Only the app build has them
+# so it and JUCE's copy could be in one program while JUCE was. Only the app build has them
 # (the core build fetches nothing); kf::audio reads FLAC and Ogg with them.
 # minimp3 (CC0), a small MP3 frame decoder, downloaded with the musician's
 # yes (12 December): MP3 where the system has no decoder of its own that
@@ -124,8 +152,8 @@ endif()
 
 # ysfx (Apache-2.0): the JSFX engine (REAPER's EEL2) with its graphics, for the
 # family's JSFX built in as devices (decision 0066). Its engine only: not its
-# own plug-in, tests or tools; its graphics view (plugin/components) is
-# compiled into KalibreApp below.
+# own plug-in, tests or tools (its graphics view is JUCE's: Kalibre draws a JSFX
+# itself, kal::JsfxView).
 FetchContent_Declare(ysfx
     GIT_REPOSITORY https://github.com/JoepVanlier/ysfx.git
     GIT_TAG        5c3452fee62583aa3d1b7e877d0c758c4024af89
@@ -191,50 +219,8 @@ static EEL_F NSEEL_CGEN_CALL get_host_placement(void *opaque, INT_PTR np, EEL_F 
 if(NOT ysfx_host_api_fixed STREQUAL ysfx_host_api)
     file(WRITE ${YSFX_HOST_API} "${ysfx_host_api_fixed}")
 endif()
-# A fourth (0199, layer 4): a file dropped goes to the JSFX's drawing with the
-# pointer's place, in the same frame's message. ysfx handed it over at once,
-# so a frame asked for before the pointer moved could take it with the old
-# place: dropped on Transient Shuffler's row A, it went to row B now and then.
-set(YSFX_GFX_VIEW ${ysfx_SOURCE_DIR}/plugin/components/graphics_view.cpp)
-file(READ ${YSFX_GFX_VIEW} ysfx_gfx_view)
-set(ysfx_gfx_view_fixed "${ysfx_gfx_view}")
-function(kalibre_ysfx_fix from to)
-    string(FIND "${ysfx_gfx_view_fixed}" "${from}" at)
-    string(FIND "${ysfx_gfx_view_fixed}" "${to}" done)
-    if(at EQUAL -1 AND done EQUAL -1)
-        message(FATAL_ERROR "ysfx's graphics view changed: Kalibre's drop fix no longer fits")
-    endif()
-    # Applied once: a change whose old words are part of its new ones would
-    # otherwise be made again each time the build is configured.
-    if(NOT at EQUAL -1 AND done EQUAL -1)
-        string(REPLACE "${from}" "${to}" fixed "${ysfx_gfx_view_fixed}")
-        set(ysfx_gfx_view_fixed "${fixed}" PARENT_SCOPE)
-    endif()
-endfunction()
-kalibre_ysfx_fix([==[        std::queue<YsfxKeyEvent> m_ysfxKeys;
-]==] [==[        std::queue<YsfxKeyEvent> m_ysfxKeys;
-        juce::StringArray m_droppedFiles;   // Kalibre: dropped since the last frame's message
-]==])
-kalibre_ysfx_fix([==[    std::lock_guard<std::mutex> lock{m_impl->m_droppedFilesMutex};
-    m_impl->m_droppedFiles = files;
-]==] [==[    m_impl->m_gfxInputState->m_droppedFiles = files;   // Kalibre: sent with the next frame's pointer
-]==])
-kalibre_ysfx_fix([==[    msg->m_input.m_ysfxKeys = std::move(m_gfxInputState->m_ysfxKeys);
-]==] [==[    msg->m_input.m_ysfxKeys = std::move(m_gfxInputState->m_ysfxKeys);
-    msg->m_input.m_droppedFiles = m_gfxInputState->m_droppedFiles;
-    m_gfxInputState->m_droppedFiles.clear();
-]==])
-kalibre_ysfx_fix([==[    ysfx_gfx_update_mouse(fx, input.m_ysfxMouseMods, input.m_ysfxMouseX, input.m_ysfxMouseY, input.m_ysfxMouseButtons, input.m_ysfxWheel, input.m_ysfxHWheel);
-]==] [==[    ysfx_gfx_update_mouse(fx, input.m_ysfxMouseMods, input.m_ysfxMouseX, input.m_ysfxMouseY, input.m_ysfxMouseButtons, input.m_ysfxWheel, input.m_ysfxHWheel);
-    if (!input.m_droppedFiles.isEmpty()) {   // Kalibre: the files dropped, with this frame's pointer
-        YsfxGraphicsView *self = (YsfxGraphicsView *)msg.m_userData;
-        std::lock_guard<std::mutex> lock{self->m_impl->m_droppedFilesMutex};
-        self->m_impl->m_droppedFiles = input.m_droppedFiles;
-    }
-]==])
-if(NOT ysfx_gfx_view_fixed STREQUAL ysfx_gfx_view)
-    file(WRITE ${YSFX_GFX_VIEW} "${ysfx_gfx_view_fixed}")
-endif()
+# A fourth (0199, layer 4) corrected ysfx's own JUCE view of a JSFX's drawing, which
+# the tests compared Kalibre's own with until JUCE went (0199 layer 7, piece 9).
 set(YSFX_PLUGIN OFF CACHE BOOL "" FORCE)
 set(YSFX_GFX ON CACHE BOOL "" FORCE)
 set(YSFX_TESTS OFF CACHE BOOL "" FORCE)
@@ -246,7 +232,7 @@ set(CMAKE_CXX_STANDARD 20)
 
 # Dear ImGui (MIT): the window the family's ReaImGui tools draw (Starting
 # Blocks, Starting Blocks Notation, Midi Catalogue), run by an embedded Lua on
-# a stand-in for ReaImGui and drawn with JUCE (decision 0068).
+# a stand-in for ReaImGui and drawn by Kalibre (decision 0068).
 FetchContent_Declare(imgui
     GIT_REPOSITORY https://github.com/ocornut/imgui.git
     GIT_TAG        v1.91.9b
@@ -262,7 +248,7 @@ target_include_directories(KalibreImGui PUBLIC ${imgui_SOURCE_DIR} ${CMAKE_CURRE
 target_compile_definitions(KalibreImGui PUBLIC IMGUI_USER_CONFIG="ToolImConfig.h")
 set_target_properties(KalibreImGui PROPERTIES POSITION_INDEPENDENT_CODE ON)
 
-# On the Mac and Windows (decision 0129): JUCE hosts ARA through VST3 there too.
+# On the Mac and Windows (decision 0129): ARA through VST3 there too.
 if(APPLE OR WIN32)
     set(KALIBRE_ARA_DEFAULT ON)
 else()
@@ -279,7 +265,6 @@ if(KALIBRE_ARA)
     if(NOT ara_sdk_POPULATED)
         FetchContent_Populate(ara_sdk)
     endif()
-    juce_set_ara_sdk_path(${ara_sdk_SOURCE_DIR})
 endif()
 
 # Every library's licence in one file, Licences.txt, shipped with each program (0199 layer 7, piece 3).
@@ -395,37 +380,30 @@ add_library(KalibreApp STATIC
     Source/App/BattlePass.cpp)
 # ScaleView (KallumS/ScaleView, GPL-3.0, decision 0093): Kalibre's own copy
 # since 0199's layer 4 (ScaleViewDevice, ScaleViewPanel). The family's JUCE
-# source (ThirdParty/ScaleView) is built into the tests alone, to check the copy
-# against: its folder its include root, its plug-in entry point renamed so it
-# doesn't meet IVI's.
+# source (ThirdParty/ScaleView) isn't built since JUCE went (0199 layer 7,
+# piece 9): the tests keep its answers, and tools/update_engines.py brings its
+# new versions there, to show what changed.
 target_sources(KalibreApp PRIVATE Source/Engine/ScaleViewDevice.cpp Source/Engine/ScaleViewPanel.cpp)
-set(SCALEVIEW_SOURCES ${CMAKE_CURRENT_SOURCE_DIR}/ThirdParty/ScaleView/Source/PluginProcessor.cpp
-                      ${CMAKE_CURRENT_SOURCE_DIR}/ThirdParty/ScaleView/Source/PluginEditor.cpp)
 
 # Instant Virtual Instrument (KallumS/Instant-Virtual-Instrument, GPL-3.0), a
 # built-in instrument (decision 0067): Kalibre's own copy since 0199's layer 4
 # (Source/Engine/Ivi: its engine, processor and window). The family's JUCE
-# source (ThirdParty/InstantVirtualInstrument) is built into the tests alone,
-# to check the copy against: its own folder its include root, its plug-in name
-# the one JUCE would have given it, on its files only.
+# source (ThirdParty/InstantVirtualInstrument) isn't built since JUCE went
+# (0199 layer 7, piece 9): the tests keep its answers (References/ivi/).
 file(GLOB IVI_OWN_SOURCES CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/Source/Engine/Ivi/*.cpp)
 target_sources(KalibreApp PRIVATE ${IVI_OWN_SOURCES} Source/Engine/InstantVirtualInstrument.cpp)
-file(GLOB_RECURSE IVI_SOURCES CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/ThirdParty/InstantVirtualInstrument/Source/*.cpp)
 
 if(APPLE)
     target_sources(KalibreApp PRIVATE Source/Engine/NetworkMidiMac.mm Source/App/SwipeWatchMac.mm Source/Engine/PluginApartWindowMac.mm Source/Engine/AuHost.mm Source/Engine/Lv2UiMac.mm Source/App/FilePanelsMac.mm
                                       Source/App/PluginPicturesMac.mm Source/App/KontaktDropMac.mm Source/App/MenusMac.mm Source/App/OwnFilePanelsMac.mm)
     set_source_files_properties(Source/App/MenusMac.mm Source/App/OwnFilePanelsMac.mm PROPERTIES COMPILE_FLAGS "-fobjc-arc")
     target_link_libraries(KalibreApp PRIVATE "-framework CoreMIDI" sqlite3)   # the players' own lists (0183)
-    # The Video tab's film is Kalibre's own here (kf::ui::Video, 0199 layer 6): no juce_video; the tests link it, to compare.
 elseif(WIN32)
     # Windows (decision 0129): the scanner's helper and crash reports of its own.
     target_sources(KalibreApp PRIVATE Source/Engine/NetworkMidiRtp.cpp Source/Engine/NetworkMidiDnsWin.cpp Source/App/SwipeWatchWin.cpp
                                       Source/App/FilePanelsOther.cpp Source/Engine/HelperProcessWin.cpp
                                       Source/App/CrashReportsWin.cpp Source/App/PluginPicturesWin.cpp Source/App/KontaktDropOther.cpp)
     target_link_libraries(KalibreApp PRIVATE dnsapi winsqlite3)   # the network MIDI session announced (0129); the players' own lists (0183)
-    # A video's sound (AAC in an .mp4) read through Windows Media, as the Mac reads it through Core Audio.
-    target_compile_definitions(KalibreApp PUBLIC JUCE_USE_WINDOWS_MEDIA_FORMAT=1)
 else()
     # Linux (decision 0139): plug-in windows cut to their panel with X's SHAPE,
     # pictures read from the screen through X11 (0138); LV2 and LADSPA plug-ins
@@ -440,11 +418,43 @@ else()
     if(NOT KF_OWN_WINDOW_FOUND)
         message(FATAL_ERROR "Kalibre's window needs libx11-dev, libcairo2-dev and libpango1.0-dev (pangocairo, cairo-xlib, x11)")
     endif()
-    target_compile_definitions(KalibreApp PUBLIC JUCE_JACK=1)
 endif()
 
 # The SDKs Kalibre's own hosts are written on (0199 layer 7: Kalibre's copies, found first).
 target_include_directories(KalibreApp BEFORE PUBLIC ${KALIBRE_VST3_SDK} ${KALIBRE_LV2_INCLUDES})
+# Their code, which JUCE's library compiled inside itself until it went (0199 layer 7,
+# piece 9): LV2's libraries, each file of theirs alone, as their own builds build them
+# (their settings in ThirdParty/lv2/lv2_settings.h), and the few parts of the VST3 SDK
+# Kalibre's host calls on: ids, the interfaces' names, the module's description read.
+add_library(KalibreLv2Libs STATIC
+    ${KALIBRE_LV2}/serd/src/base64.c ${KALIBRE_LV2}/serd/src/byte_source.c ${KALIBRE_LV2}/serd/src/env.c
+    ${KALIBRE_LV2}/serd/src/n3.c ${KALIBRE_LV2}/serd/src/node.c ${KALIBRE_LV2}/serd/src/reader.c
+    ${KALIBRE_LV2}/serd/src/string.c ${KALIBRE_LV2}/serd/src/system.c ${KALIBRE_LV2}/serd/src/uri.c
+    ${KALIBRE_LV2}/serd/src/writer.c
+    ${KALIBRE_LV2}/sord/src/sord.c ${KALIBRE_LV2}/sord/src/syntax.c ${KALIBRE_LV2}/sord/src/zix/btree.c
+    ${KALIBRE_LV2}/sord/src/zix/digest.c ${KALIBRE_LV2}/sord/src/zix/hash.c
+    ${KALIBRE_LV2}/sratom/src/sratom.c
+    ${KALIBRE_LV2}/lilv/src/collections.c ${KALIBRE_LV2}/lilv/src/filesystem.c ${KALIBRE_LV2}/lilv/src/instance.c
+    ${KALIBRE_LV2}/lilv/src/lib.c ${KALIBRE_LV2}/lilv/src/node.c ${KALIBRE_LV2}/lilv/src/plugin.c
+    ${KALIBRE_LV2}/lilv/src/pluginclass.c ${KALIBRE_LV2}/lilv/src/port.c ${KALIBRE_LV2}/lilv/src/query.c
+    ${KALIBRE_LV2}/lilv/src/scalepoint.c ${KALIBRE_LV2}/lilv/src/state.c ${KALIBRE_LV2}/lilv/src/ui.c
+    ${KALIBRE_LV2}/lilv/src/util.c ${KALIBRE_LV2}/lilv/src/world.c ${KALIBRE_LV2}/lilv/src/zix/tree.c)
+target_include_directories(KalibreLv2Libs PUBLIC ${KALIBRE_LV2_INCLUDES} PRIVATE ${KALIBRE_LV2}/serd/src ${KALIBRE_LV2}/sratom/src)
+set_target_properties(KalibreLv2Libs PROPERTIES C_STANDARD 99 POSITION_INDEPENDENT_CODE ON)
+if(MSVC)
+    target_compile_options(KalibreLv2Libs PRIVATE /w)
+    target_compile_definitions(KalibreLv2Libs PRIVATE _CRT_SECURE_NO_WARNINGS)
+else()
+    target_compile_options(KalibreLv2Libs PRIVATE -w)
+endif()
+if(UNIX)
+    target_link_libraries(KalibreLv2Libs PUBLIC ${CMAKE_DL_LIBS} m)
+endif()
+target_sources(KalibreApp PRIVATE
+    ${KALIBRE_VST3_SDK}/pluginterfaces/base/funknown.cpp ${KALIBRE_VST3_SDK}/pluginterfaces/base/coreiids.cpp
+    ${KALIBRE_VST3_SDK}/public.sdk/source/vst/vstinitiids.cpp
+    ${KALIBRE_VST3_SDK}/public.sdk/source/vst/moduleinfo/moduleinfoparser.cpp)
+target_link_libraries(KalibreApp PRIVATE KalibreLv2Libs)
 if(KALIBRE_ARA)
     target_include_directories(KalibreApp PUBLIC ${ara_sdk_SOURCE_DIR})
 endif()
@@ -461,31 +471,11 @@ target_link_libraries(KalibreApp
         KalibreShine
         signalsmith-stretch
         Ableton::Link
-        juce::juce_osc
-        juce::juce_audio_utils
-        juce::juce_audio_processors
-        juce::juce_dsp
-        juce::juce_gui_extra
     PRIVATE
-        juce::juce_recommended_config_flags)
+        kalibre_config_flags)
 
 target_compile_definitions(KalibreApp PUBLIC
-    JUCE_WEB_BROWSER=0
-    JUCE_USE_CURL=0
-    JUCE_DISPLAY_SPLASH_SCREEN=0
-    JUCE_REPORT_APP_USAGE=0
-    JUCE_STRICT_REFCOUNTEDPOINTER=1
-    JUCE_PLUGINHOST_VST3=1
-    JUCE_PLUGINHOST_AU=1
-    JUCE_PLUGINHOST_LV2=$<IF:$<PLATFORM_ID:Windows>,0,1>   # the Mac's for the tests only (PluginManager::addFormats)
-    JUCE_PLUGINHOST_LADSPA=$<IF:$<PLATFORM_ID:Linux>,1,0>
-    JUCE_PLUGINHOST_ARA=$<IF:$<BOOL:${KALIBRE_ARA}>,1,0>
-    KALIBRE_HOSTS_ARA=$<IF:$<BOOL:${KALIBRE_ARA}>,1,0>   # Kalibre's own hosts (0199 layer 7); JUCE's above for its, the tests' until piece 8
-    JUCE_USE_MP3AUDIOFORMAT=1
-    JUCE_USE_FLAC=1
-    JUCE_USE_OGGVORBIS=1
-    JUCE_MODAL_LOOPS_PERMITTED=1
-    JUCE_VST3_CAN_REPLACE_VST2=0
+    KALIBRE_HOSTS_ARA=$<IF:$<BOOL:${KALIBRE_ARA}>,1,0>   # Kalibre's own hosts host ARA (0199 layer 7)
     KALIBRE_BUILD=${KALIBRE_BUILD}
     KALIBRE_VERSION="Build ${KALIBRE_BUILD}")
 
@@ -501,8 +491,6 @@ function(kalibre_program target)
         RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/${target}_artefacts/$<CONFIG>"
         ARCHIVE_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/${target}_artefacts/$<CONFIG>"
         LIBRARY_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/${target}_artefacts/$<CONFIG>")
-    # What juce_add_gui_app and juce_add_console_app defined, while JUCE's modules are built in (until piece 9).
-    target_compile_definitions(${target} PRIVATE JUCE_STANDALONE_APPLICATION=1 JUCE_IN_APP_PURCHASES=0)
     # Every library's licence goes with it: in the app's Resources on the Mac, beside the program elsewhere.
     get_target_property(bundle ${target} MACOSX_BUNDLE)
     if(APPLE AND bundle)
@@ -521,10 +509,8 @@ kalibre_program(Kalibre)
 if(APPLE)
     configure_file(Resources/Info.plist.in ${CMAKE_BINARY_DIR}/KalibreResources/Info.plist @ONLY)
     set(KALIBRE_ICNS ${CMAKE_CURRENT_SOURCE_DIR}/Resources/AppIcon.icns)
-    # JUCE's menu template for Open Recent, which JUCE's Mac menu bar loads; until the menu bar is Kalibre's (piece 7).
-    set(KALIBRE_RECENT_NIB ${juce_SOURCE_DIR}/extras/Build/CMake/RecentFilesMenuTemplate.nib)
-    target_sources(Kalibre PRIVATE ${KALIBRE_ICNS} ${KALIBRE_RECENT_NIB})
-    set_source_files_properties(${KALIBRE_ICNS} ${KALIBRE_RECENT_NIB} PROPERTIES MACOSX_PACKAGE_LOCATION Resources)
+    target_sources(Kalibre PRIVATE ${KALIBRE_ICNS})
+    set_source_files_properties(${KALIBRE_ICNS} PROPERTIES MACOSX_PACKAGE_LOCATION Resources)
     set_target_properties(Kalibre PROPERTIES
         OUTPUT_NAME Kalibre
         MACOSX_BUNDLE_INFO_PLIST ${CMAKE_BINARY_DIR}/KalibreResources/Info.plist)
@@ -538,13 +524,10 @@ elseif(WIN32)
     target_sources(Kalibre PRIVATE ${CMAKE_BINARY_DIR}/KalibreResources/Kalibre.rc
                                    Source/App/MainWin.cpp)   # a windowed program starts at WinMain (0129)
 endif()
-target_compile_definitions(Kalibre PRIVATE
-    JUCE_APPLICATION_NAME_STRING="Kalibre"
-    JUCE_APPLICATION_VERSION_STRING="${PROJECT_VERSION}")
 target_link_libraries(Kalibre PRIVATE
     KalibreApp
-    juce::juce_recommended_config_flags
-    juce::juce_recommended_warning_flags)
+    kalibre_config_flags
+    kalibre_warning_flags)
 
 #==============================================================================
 # The window's own tests, and a tool that draws the real window into PNGs
@@ -564,97 +547,39 @@ if(KALIBRE_BUILD_TESTS)
     Tests/App/TestUatFound.cpp Tests/App/TestModulators.cpp Tests/App/TestClipLauncher.cpp Tests/App/TestActivityLog.cpp Tests/App/TestPictures.cpp
     Tests/App/TestApartPlugins.cpp Tests/App/TestOwnHosting.cpp Tests/App/TestOwnLadspa.cpp Tests/App/TestOwnLv2.cpp Tests/App/TestOwnDevices.cpp Tests/App/TestOwnDevicesLinux.cpp Tests/App/TestOwnDevicesWindows.cpp Tests/App/TestOwnMidi.cpp Tests/App/TestJuceGone.cpp Tests/App/TestText.cpp Tests/App/TestOwnFiles.cpp Tests/App/TestOwnThreads.cpp Tests/App/TestOwnXml.cpp Tests/App/TestOwnState.cpp Tests/App/TestOwnStreams.cpp Tests/App/TestOwnNetwork.cpp Tests/App/TestOwnLeftovers.cpp Tests/App/TestOwnTextFiles.cpp Tests/App/TestOwnImage.cpp
     Tests/App/TestOwnAudioFiles.cpp Tests/App/TestOwnDraw.cpp Tests/App/TestOwnUi.cpp Tests/App/TestOwnSystem.cpp Tests/App/TestOwnContainers.cpp Tests/App/TestOwnApp.cpp Tests/App/TestDrawnMenus.cpp Tests/App/TestOwnWindowLinux.cpp Tests/App/TestOwnWindowWin.cpp Tests/App/TestOwnFilePanels.cpp Tests/App/TestOwnFonts.cpp Tests/App/TestOwnScreens.cpp Tests/App/TestOwnShapes.cpp Tests/App/TestOwnLook.cpp
-    Tests/App/TestAra.cpp Tests/App/TestOwnTestPlugins.cpp Tests/App/TestOwnSoundTypes.cpp Tests/App/TestOwnDeviceManager.cpp Tests/App/TestDeviceInstance.cpp Tests/App/TestDevicePanel.cpp Tests/App/TestResizing.cpp Tests/App/TestChannelSet.cpp Tests/App/TestGenericPanel.cpp Tests/App/TestTreeView.cpp Tests/App/TestTransform.cpp Tests/App/TestOwnParameterAttachment.cpp
-    Tests/App/JuceAra.cpp Tests/App/TestAraModel.cpp)
-    # Instant Virtual Instrument's original beside Kalibre's own copy (0199, layer 4).
-    # HostedProcessor holds the original as a device, for the comparison: the tests' own
-    # since 0199 layer 7, piece 5c (nothing in Kalibre used it any more).
-    target_sources(KalibreAppTests PRIVATE Tests/App/TestIvi.cpp Tests/App/HostedProcessor.cpp ${IVI_SOURCES})
-    set_source_files_properties(Tests/App/TestIvi.cpp ${IVI_SOURCES} PROPERTIES
-        INCLUDE_DIRECTORIES "${CMAKE_CURRENT_SOURCE_DIR}/ThirdParty/InstantVirtualInstrument/Source;${CMAKE_CURRENT_SOURCE_DIR}/Source/Engine"
-        COMPILE_DEFINITIONS "JucePlugin_Name=\"Instant Virtual Instrument\"")
-    # ScaleView's original, to check Kalibre's own copy against (0199, layer 4).
-    target_sources(KalibreAppTests PRIVATE ${SCALEVIEW_SOURCES})
-    set_source_files_properties(${SCALEVIEW_SOURCES} Tests/App/TestFamilyDevices.cpp PROPERTIES
-        INCLUDE_DIRECTORIES ${CMAKE_CURRENT_SOURCE_DIR}/ThirdParty/ScaleView/Source
-        COMPILE_DEFINITIONS "JucePlugin_Name=\"ScaleView\";createPluginFilter=scaleViewPluginFilter")
+    Tests/App/TestAra.cpp Tests/App/TestOwnSoundTypes.cpp Tests/App/TestOwnDeviceManager.cpp Tests/App/TestDeviceInstance.cpp Tests/App/TestDevicePanel.cpp Tests/App/TestResizing.cpp Tests/App/TestChannelSet.cpp Tests/App/TestGenericPanel.cpp Tests/App/TestTreeView.cpp Tests/App/TestTransform.cpp Tests/App/TestOwnParameterAttachment.cpp
+    Tests/App/TestAraModel.cpp)
+    # Instant Virtual Instrument held to its original's answers, kept (References/ivi/).
+    target_sources(KalibreAppTests PRIVATE Tests/App/TestIvi.cpp)
     target_include_directories(KalibreAppTests PRIVATE Tests)
-    # The JUCE half (0199 layer 7, piece 8, step e): out of the app, kept only for the
-    # tests that still ask JUCE what it does, until JUCE's download goes (piece 9).
-    target_sources(KalibreAppTests PRIVATE Tests/App/JuceSide/JuceLook.cpp Tests/App/JuceSide/DrawJuce.cpp Tests/App/JuceSide/UiJuce.cpp
-        Tests/App/JuceSide/PluginPicturesJuce.cpp Tests/App/JuceSide/MessageLoop.cpp Tests/App/JuceSide/MainComponent.cpp)
-    target_include_directories(KalibreAppTests PRIVATE Tests/App/JuceSide)
-    # ysfx's own JUCE view of a JSFX's drawing, to compare Kalibre's own with (0199
-    # layer 7, piece 6, step 9): the tests' until piece 8, with Kalibre's drop fix.
-    target_sources(KalibreAppTests PRIVATE ${ysfx_SOURCE_DIR}/plugin/components/graphics_view.cpp
-        ${ysfx_SOURCE_DIR}/plugin/utility/async_updater.cpp ${ysfx_SOURCE_DIR}/plugin/utility/rt_semaphore.cpp)
     if(APPLE)
         target_sources(KalibreAppTests PRIVATE Tests/App/TestKontaktDropMac.mm Tests/App/TestOwnWindowMac.mm Tests/App/TestNativeCutMac.mm Tests/App/TestOwnLeftoversMac.mm Tests/App/TestUatMac.mm Tests/App/TestOwnClipboardMac.mm)
         set_source_files_properties(Tests/App/TestKontaktDropMac.mm Tests/App/TestOwnWindowMac.mm Tests/App/TestNativeCutMac.mm Tests/App/TestOwnLeftoversMac.mm Tests/App/TestUatMac.mm Tests/App/TestOwnClipboardMac.mm PROPERTIES COMPILE_FLAGS "-fobjc-arc")
-        target_link_libraries(KalibreAppTests PRIVATE juce::juce_video)   # JUCE's VideoComponent, to compare the Video tab's film with (0199 layer 6)
     endif()
     if(WIN32)
         target_sources(KalibreAppTests PRIVATE Tests/App/TestCrashWin.cpp Tests/App/TestOwnLeftoversWin.cpp)
-        target_link_libraries(KalibreAppTests PRIVATE juce::juce_video)   # JUCE's VideoComponent, to compare the Video tab's film with (0199 layer 7, piece 6)
         target_link_libraries(KalibreAppTests PRIVATE dbghelp)
     endif()
-    target_compile_definitions(KalibreAppTests PRIVATE JUCE_STANDALONE_APPLICATION=1 KALIBRE_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}")
-    target_link_libraries(KalibreAppTests PRIVATE KalibreApp juce::juce_recommended_config_flags)
+    target_compile_definitions(KalibreAppTests PRIVATE KALIBRE_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}")
+    target_link_libraries(KalibreAppTests PRIVATE KalibreApp kalibre_config_flags)
     add_test(NAME App COMMAND KalibreAppTests)
 
     add_executable(KalibreRender tools/RenderWindow.cpp)
     kalibre_program(KalibreRender)
-    target_compile_definitions(KalibreRender PRIVATE JUCE_STANDALONE_APPLICATION=1 KALIBRE_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}")
-    target_link_libraries(KalibreRender PRIVATE KalibreApp juce::juce_recommended_config_flags)
+    target_compile_definitions(KalibreRender PRIVATE KALIBRE_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}")
+    target_link_libraries(KalibreRender PRIVATE KalibreApp kalibre_config_flags)
 
     # How fast Kalibre is, measured the same way on every build (decision 0191,
     # docs/framework/benchmark.md). Run on CI from the Release builds.
     add_executable(KalibreBench tools/Bench.cpp)
     kalibre_program(KalibreBench)
-    target_compile_definitions(KalibreBench PRIVATE JUCE_STANDALONE_APPLICATION=1)
-    target_link_libraries(KalibreBench PRIVATE KalibreApp juce::juce_recommended_config_flags)
+    target_link_libraries(KalibreBench PRIVATE KalibreApp kalibre_config_flags)
 
-    # A plug-in for the tests only (0192, layer 6): Kalibre's own VST3 and AU
-    # hosting is proved against JUCE's by loading it both ways. Never installed:
-    # the tests load it from here.
-    set(KALIBRE_TEST_PLUGIN_FORMATS VST3)
-    if(APPLE)
-        list(APPEND KALIBRE_TEST_PLUGIN_FORMATS AU)
-    endif()
-    set(KALIBRE_ARA_TEST_PLUGIN_FORMATS ${KALIBRE_TEST_PLUGIN_FORMATS})   # no LV2: ARA's isn't
-    if(NOT WIN32)   # Kalibre's own LV2 hosting held against JUCE's (0199 layer 4)
-        list(APPEND KALIBRE_TEST_PLUGIN_FORMATS LV2)
-    endif()
-    juce_add_plugin(KalibreTestPlugin
-        PRODUCT_NAME "Kalibre Test Plugin"
-        COMPANY_NAME "Kalibre"
-        BUNDLE_ID "com.kallumshah.kalibre.testplugin"
-        PLUGIN_MANUFACTURER_CODE Klbr
-        PLUGIN_CODE KTst
-        LV2URI "urn:kalibre:testplugin"
-        FORMATS ${KALIBRE_TEST_PLUGIN_FORMATS}
-        IS_SYNTH FALSE
-        NEEDS_MIDI_INPUT TRUE
-        NEEDS_MIDI_OUTPUT TRUE
-        COPY_PLUGIN_AFTER_BUILD FALSE)
-    target_sources(KalibreTestPlugin PRIVATE Tests/Plugin/TestPlugin.cpp)
-    target_compile_definitions(KalibreTestPlugin PUBLIC JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JUCE_VST3_CAN_REPLACE_VST2=0)
-    target_link_libraries(KalibreTestPlugin PRIVATE juce::juce_audio_utils
-        PUBLIC juce::juce_recommended_config_flags juce::juce_recommended_lto_flags)
-    add_dependencies(KalibreAppTests KalibreTestPlugin_VST3)
-    if(NOT WIN32)
-        add_dependencies(KalibreAppTests KalibreTestPlugin_LV2)
-        target_sources(KalibreAppTests PRIVATE Tests/App/TestOwnTestPluginsLv2.cpp)
-        target_compile_definitions(KalibreAppTests PRIVATE
-            KALIBRE_JUCE_MADE_TEST_LV2="$<GENEX_EVAL:$<TARGET_PROPERTY:KalibreTestPlugin_LV2,JUCE_PLUGIN_ARTEFACT_FILE>>"
-            KALIBRE_TEST_LV2="${CMAKE_BINARY_DIR}/test-plugins/LV2/Kalibre Test Plugin.lv2")
-    endif()
-    target_compile_definitions(KalibreAppTests PRIVATE
-        KALIBRE_JUCE_MADE_TEST_VST3="$<GENEX_EVAL:$<TARGET_PROPERTY:KalibreTestPlugin_VST3,JUCE_PLUGIN_ARTEFACT_FILE>>")
-
-    # Kalibre Test Plugin again, written on the formats' own interfaces with no JUCE
-    # (0199 layer 7, piece 4; Tests/Plugin/Own, docs/framework/test-plugins.md): built
-    # beside JUCE's, and held to it by Tests/App/TestOwnTestPlugins.cpp.
+    # The test plug-ins (0192 layer 6; 0199 layer 7, piece 4; Tests/Plugin/Own,
+    # docs/framework/test-plugins.md), on the formats' own interfaces: Kalibre's own
+    # hosting is held by them to what JUCE's hosting of JUCE's made ones answered,
+    # kept in Tests/App/References/ (JUCE's made ones went with JUCE, piece 9).
+    # Never installed: the tests load them from here.
     set(KALIBRE_OWN_PLUGINS ${CMAKE_BINARY_DIR}/test-plugins)
     set(KALIBRE_VST3_SDK_SOURCES
         ${KALIBRE_VST3_SDK}/pluginterfaces/base/funknown.cpp
@@ -732,6 +657,7 @@ if(KALIBRE_BUILD_TESTS)
             COMMAND KalibreLv2Recall "$<TARGET_FILE:KalibreOwnTestPluginLV2>")
         add_dependencies(KalibreOwnTestPluginLV2 KalibreLv2Recall)
         add_dependencies(KalibreAppTests KalibreOwnTestPluginLV2)
+        target_compile_definitions(KalibreAppTests PRIVATE KALIBRE_TEST_LV2="${KALIBRE_OWN_LV2}")
     endif()
     if(APPLE)   # the Audio Unit, on Apple's Audio Unit SDK
         set(KALIBRE_AUSDK ${CMAKE_CURRENT_SOURCE_DIR}/ThirdParty/AudioUnitSDK)
@@ -755,13 +681,8 @@ if(KALIBRE_BUILD_TESTS)
         add_dependencies(KalibreAppTests KalibreOwnTestPluginAU)
     endif()
     if(APPLE)
-        add_dependencies(KalibreAppTests KalibreTestPlugin_AU)
-        target_sources(KalibreAppTests PRIVATE Tests/App/TestOwnTestPluginsAu.mm)
-        set_source_files_properties(Tests/App/TestOwnTestPluginsAu.mm PROPERTIES COMPILE_FLAGS "-fobjc-arc")
         target_link_libraries(KalibreAppTests PRIVATE "-framework CoreMIDI")
-        target_compile_definitions(KalibreAppTests PRIVATE
-            KALIBRE_JUCE_MADE_TEST_AU="$<GENEX_EVAL:$<TARGET_PROPERTY:KalibreTestPlugin_AU,JUCE_PLUGIN_ARTEFACT_FILE>>"
-            KALIBRE_TEST_AU="${KALIBRE_OWN_AU}")
+        target_compile_definitions(KalibreAppTests PRIVATE KALIBRE_TEST_AU="${KALIBRE_OWN_AU}")
     endif()
 
     # A CLAP for the tests only (0199, layer 4): JUCE builds no CLAPs, so it's
@@ -779,8 +700,8 @@ if(KALIBRE_BUILD_TESTS)
     target_compile_definitions(KalibreAppTests PRIVATE KALIBRE_TEST_CLAP="$<TARGET_FILE:KalibreTestClap>")
 
     # A LADSPA library for the tests only (0199, layer 4), on the standard's own
-    # interface: Kalibre's own LADSPA hosting held against JUCE's (Linux) and
-    # JUCE's rules (the Mac). Never installed.
+    # interface: Kalibre's own LADSPA hosting held to JUCE's answers, kept (Linux),
+    # and JUCE's rules (the Mac). Never installed.
     if(NOT WIN32)
         add_library(KalibreTestLadspa MODULE Tests/Plugin/TestLadspa.cpp)
         set_target_properties(KalibreTestLadspa PROPERTIES PREFIX "" SUFFIX ".so" OUTPUT_NAME "kalibre_test_ladspa"
@@ -793,30 +714,8 @@ if(KALIBRE_BUILD_TESTS)
     # An ARA plug-in for the tests only (0192, layer 7): Kalibre's ARA calls
     # between processes are proved against ARA in Kalibre with it. Never installed.
     if(KALIBRE_ARA)
-        juce_add_plugin(KalibreAraTestPlugin
-            PRODUCT_NAME "Kalibre ARA Test Plugin"
-            COMPANY_NAME "Kalibre"
-            BUNDLE_ID "com.kallumshah.kalibre.aratestplugin"
-            COMPANY_WEBSITE "https://github.com/KallumS/Kalibre"
-            PLUGIN_MANUFACTURER_CODE Klbr
-            PLUGIN_CODE KAra
-            FORMATS ${KALIBRE_ARA_TEST_PLUGIN_FORMATS}
-            IS_SYNTH FALSE
-            NEEDS_MIDI_INPUT FALSE
-            NEEDS_MIDI_OUTPUT FALSE
-            IS_ARA_EFFECT TRUE
-            COPY_PLUGIN_AFTER_BUILD FALSE)
-        target_sources(KalibreAraTestPlugin PRIVATE Tests/Plugin/AraTestPlugin.cpp)
-        target_compile_definitions(KalibreAraTestPlugin PUBLIC JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JUCE_VST3_CAN_REPLACE_VST2=0)
-        target_link_libraries(KalibreAraTestPlugin PRIVATE juce::juce_audio_utils
-            PUBLIC juce::juce_recommended_config_flags juce::juce_recommended_lto_flags)
-        add_dependencies(KalibreAppTests KalibreAraTestPlugin_VST3)
-        target_compile_definitions(KalibreAppTests PRIVATE
-            KALIBRE_JUCE_MADE_ARA_TEST_VST3="$<GENEX_EVAL:$<TARGET_PROPERTY:KalibreAraTestPlugin_VST3,JUCE_PLUGIN_ARTEFACT_FILE>>")
-
-        # The same again on VST3's own interfaces and ARA's own library (0199 layer 7,
-        # piece 4), held to JUCE's by TestOwnTestPlugins.cpp and TestAra.cpp; the ARA
-        # tests use it.
+        # On VST3's own interfaces and ARA's own library (0199 layer 7, piece 4); the
+        # ARA tests use it, held to what JUCE's made one answered, kept (References/ara/).
         set(KALIBRE_OWN_ARA_VST3 "${KALIBRE_OWN_PLUGINS}/VST3/Kalibre ARA Test Plugin.vst3")
         set(_kt_ara ${ara_sdk_SOURCE_DIR}/ARA_Library)
         add_library(KalibreOwnAraTestPluginVST3 MODULE Tests/Plugin/Own/AraVst3.cpp Tests/Plugin/Own/Later.cpp ${KALIBRE_VST3_SDK_SOURCES}

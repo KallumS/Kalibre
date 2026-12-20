@@ -61,6 +61,8 @@ A crash inside it shows `kf::alsamidi::(anonymous)::Reader::run` on the input's 
 
 ## Parity with JUCE
 
+**JUCE gone (0199 layer 7, piece 9, 20 December).** Every row below was checked with JUCE's side asked live, on each system CI builds, up to Build 915, the last with JUCE (Builds 910 to 915 also wrote JUCE's answers down on each system); "JUCE's way" says what JUCE did then. the comparisons with JUCE's own MIDI ports (this computer's, which can't be kept) went with it; the rows' tests now check Kalibre's against the system's own ports alone.
+
 | Feature | Checked by | JUCE's way | Kalibre's own |
 | --- | --- | --- | --- |
 | The same ports, names, identifiers and order | "… lists the system's ports with JUCE's names and identifiers" | passes | on CI |

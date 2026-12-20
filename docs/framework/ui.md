@@ -799,6 +799,8 @@ they moved.
 
 ## Parity with JUCE
 
+**JUCE gone (0199 layer 7, piece 9, 20 December).** Every row below was checked with JUCE's side asked live, on each system CI builds, up to Build 915, the last with JUCE (Builds 910 to 915 also wrote JUCE's answers down on each system); "JUCE's way" says what JUCE did then. JUCE's answers are kept in `Tests/App/References/draw/`, `Tests/App/References/resizing/`, `Tests/App/References/transform/`, `Tests/App/References/tree/`, `Tests/App/References/ui/` (a file per system where the systems' own answers differ), and the tests hold Kalibre's to them now.
+
 | Feature | Checked by | JUCE's way | Kalibre's own |
 | --- | --- | --- | --- |
 | The theme's look: a menu's item and header sizes, its border and gap | app test "stage 6 (0199, layer 7, piece 6, step 11): the theme's own look gives a menu's sizes as JUCE's LookAndFeel_V4 gave them…" (both measurers) | `getIdealPopupMenuItemSizeWithOptions` and the rest | the same, but for a fallback font's letters in words shrunk to fit a small item (a combo box's list under 20 pixels): JUCE shrinks every font to one height, Kalibre's fonts are in points, so the fallback's is the main font's points (a difference kept) |

@@ -10,9 +10,6 @@
 #include "ParameterAttachment.h"
 #include "References.h"
 
-#if KALIBRE_TESTS_ASK_JUCE
- #include <juce_audio_processors/juce_audio_processors.h>
-#endif
 
 #include <cstdio>
 #include <memory>
@@ -26,9 +23,6 @@ std::string num (float v) { char b[32]; std::snprintf (b, sizeof b, "%.6g", (dou
 
 // What the parameter's own listeners hear: the values set and the gestures.
 struct Heard final : public kf::audio::Parameter::Listener
-                  #if KALIBRE_TESTS_ASK_JUCE
-                   , public juce::AudioProcessorParameter::Listener
-                  #endif
 {
     std::vector<std::string>& log;
     explicit Heard (std::vector<std::string>& l) : log (l) {}
@@ -76,50 +70,11 @@ std::vector<float> settingsFor (const Knob& s)
              s.start + (s.end - s.start) * 0.1f, s.end + 100.0f, s.start - 100.0f };
 }
 
-#if KALIBRE_TESTS_ASK_JUCE
-// JUCE's parameters want a processor around them for gestures.
-struct Holder final : public juce::AudioProcessor
-{
-    const juce::String getName() const override { return "Holder"; }
-    void prepareToPlay (double, int) override {}
-    void releaseResources() override {}
-    void processBlock (juce::AudioBuffer<float>&, juce::MidiBuffer&) override {}
-    double getTailLengthSeconds() const override { return 0; }
-    bool acceptsMidi() const override { return false; }
-    bool producesMidi() const override { return false; }
-    juce::AudioProcessorEditor* createEditor() override { return nullptr; }
-    bool hasEditor() const override { return false; }
-    int getNumPrograms() override { return 1; }
-    int getCurrentProgram() override { return 0; }
-    void setCurrentProgram (int) override {}
-    const juce::String getProgramName (int) override { return {}; }
-    void changeProgramName (int, const juce::String&) override {}
-    void getStateInformation (juce::MemoryBlock&) override {}
-    void setStateInformation (const void*, int) override {}
-};
-
-std::vector<std::string> juces()
-{
-    std::vector<std::string> all;
-    for (const auto& s : knobs)
-    {
-        Holder holder;
-        auto* juce = new juce::AudioParameterFloat (juce::ParameterID { "k", 1 }, "Knob",
-                                                    juce::NormalisableRange<float> (s.start, s.end, s.interval, s.skew, s.symmetric), s.def);
-        holder.addParameter (juce);
-        for (auto& l : steps<juce::ParameterAttachment> (*juce, settingsFor (s))) all.push_back (l);
-    }
-    return all;
-}
-#endif
 } // namespace
 
 TEST ("stage 6 (0199, layer 7): Kalibre's own parameter attachment tells a control and sets its parameter as JUCE's does: at once, later from another thread, in gestures, never the same value twice")
 {
     namespace refs = kal::testing::references;
-   #if KALIBRE_TESTS_ASK_JUCE
-    refs::keepText ("parameters/attachment.txt", refs::joined (juces()));
-   #endif
     std::vector<std::string> ours;
     for (const auto& s : knobs)
     {

@@ -9,11 +9,8 @@
 #include "Shape.h"
 #include "Theme.h"
 
-#if KALIBRE_TESTS_ASK_JUCE
- #include "DrawJuce.h"
- #include <juce_gui_basics/juce_gui_basics.h>
-#endif
 
+#include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <random>
@@ -88,48 +85,6 @@ struct KfShapes
     }
 };
 
-#if KALIBRE_TESTS_ASK_JUCE
-struct JuceShapes
-{
-    using Shape = juce::Path;
-    static void start (Shape& s, float x, float y) { s.startNewSubPath (x, y); }
-    static void line (Shape& s, float x, float y) { s.lineTo (x, y); }
-    static void quadratic (Shape& s, float x, float y, float x2, float y2) { s.quadraticTo (x, y, x2, y2); }
-    static void cubic (Shape& s, float x, float y, float x2, float y2, float x3, float y3) { s.cubicTo (x, y, x2, y2, x3, y3); }
-    static void close (Shape& s) { s.closeSubPath(); }
-    static void rectangle (Shape& s, float x, float y, float w, float h) { s.addRectangle (x, y, w, h); }
-    static void rounded (Shape& s, float x, float y, float w, float h, float corner) { s.addRoundedRectangle (x, y, w, h, corner); }
-    static void triangle (Shape& s, float x, float y, float x2, float y2, float x3, float y3) { s.addTriangle (x, y, x2, y2, x3, y3); }
-    static void ellipse (Shape& s, float x, float y, float w, float h) { s.addEllipse (x, y, w, h); }
-    static void centredArc (Shape& s, float x, float y, float w, float h, float from, float to, bool asNew) { s.addCentredArc (x, y, w, h, 0.0f, from, to, asNew); }
-    static void arc (Shape& s, float x, float y, float w, float h, float from, float to, bool asNew) { s.addArc (x, y, w, h, from, to, asNew); }
-    static void pie (Shape& s, float x, float y, float w, float h, float from, float to, float inner) { s.addPieSegment ({ x, y, w, h }, from, to, inner); }
-    static void arrow (Shape& s, float x, float y, float x2, float y2, float thick, float headW, float headL) { s.addArrow ({ x, y, x2, y2 }, thick, headW, headL); }
-    static void star (Shape& s, float x, float y, int points, float inner, float outer, float start) { s.addStar ({ x, y }, points, inner, outer, start); }
-    static void transform (Shape& s, float sx, float sy, float dx, float dy) { s.applyTransform (juce::AffineTransform::scale (sx, sy).translated (dx, dy)); }
-    static std::string lines (const Shape& s) { return linesOf (kal::pathOf (s)); }   // read as Kalibre's Pen read JUCE's
-    static bool empty (const Shape& s) { return s.isEmpty(); }
-    static std::string bounds (const Shape& s) { const auto r = s.getBounds(); return rectOf (r.getX(), r.getY(), r.getWidth(), r.getHeight()); }
-    static bool boundsEmpty (const Shape& s) { return s.getBounds().isEmpty(); }
-    static std::string fit (const Shape& s, float x, float y, float w, float h, bool keep, int justify)
-    {
-        const auto t = s.getTransformToScaleToFit ({ x, y, w, h }, keep, juce::Justification (justify));
-        return exact (t.mat00) + " " + exact (t.mat01) + " " + exact (t.mat02) + " " + exact (t.mat10) + " " + exact (t.mat11) + " " + exact (t.mat12);
-    }
-    static std::string tick (float height)
-    {
-        juce::LookAndFeel_V4 look;
-        const auto t = look.getTickShape (height);
-        const auto r = t.getBounds();
-        return linesOf (kal::pathOf (t)) + rectOf (r.getX(), r.getY(), r.getWidth(), r.getHeight());
-    }
-    static std::string placed (int flags, float sx, float sy, float sw, float sh, float ix, float iy, float iw, float ih)
-    {
-        const auto r = juce::RectanglePlacement (flags).appliedTo (juce::Rectangle<float> (sx, sy, sw, sh), juce::Rectangle<float> (ix, iy, iw, ih));
-        return rectOf (r.getX(), r.getY(), r.getWidth(), r.getHeight());
-    }
-};
-#endif
 
 // 20,000 shapes made by chance, each its lines, bounds and fit in a box, a line each.
 template <typename X>
@@ -287,20 +242,6 @@ TEST ("stage 6 (0199, layer 7, piece 6, step 11): Kalibre's own shapes are JUCE'
 {
     const auto ours = shapes<KfShapes>();
     std::vector<std::string> juces;
-   #if KALIBRE_TESTS_ASK_JUCE
-    // While JUCE is here: every point, to the bit, built alike.
-    juces = summariesOf (shapes<JuceShapes>());
-    {
-        const auto juceLines = shapes<JuceShapes>();
-        int live = 0;
-        for (size_t i = 0; i < std::max (ours.size(), juceLines.size()); ++i)
-            if ((i >= ours.size() || i >= juceLines.size() || ours[i] != juceLines[i]) && ++live <= 5)
-                std::printf ("  case %d differs from JUCE's own: %s\n", (int) i, i < ours.size() ? ours[i].substr (0, 300).c_str() : "(none)");
-        std::printf ("    to the bit against JUCE's own: %d differ\n", live);
-        CHECK_EQ (live, 0);
-    }
-    refs::keepNearOnThisSystem ("shapes/summaries", juces);
-   #endif
     const int apart = refs::differingNearOnThisSystem ("shapes/summaries", summariesOf (ours), juces);
     std::printf ("    20000 shapes made by chance, their lines, bounds and fits: %d differ\n", apart);
     CHECK_EQ (apart, 0);
@@ -308,37 +249,28 @@ TEST ("stage 6 (0199, layer 7, piece 6, step 11): Kalibre's own shapes are JUCE'
 
 TEST ("stage 6 (0199, layer 7, piece 6, step 11): the menus' tick is LookAndFeel_V4's, and a rectangle placed in another is placed as JUCE's RectanglePlacement places it")
 {
-   #if KALIBRE_TESTS_ASK_JUCE
-    refs::keepLines ("shapes/placements.txt", placements<JuceShapes>());
-   #endif
     const auto ours = placements<KfShapes>();
     const int apart = refs::differingLines ("shapes/placements.txt", ours);
     std::printf ("    the tick at 3 heights and 20000 placements made by chance: %d differ\n", apart);
     CHECK_EQ (apart, 0);
 }
 
-#if KALIBRE_TESTS_ASK_JUCE   // JUCE's fonts: with JUCE's drawing, in step e
-TEST ("stage 6 (0199, layer 7, piece 6, step 11): a font's height and ascent by Kalibre's own measuring are JUCE's Font::getHeight and getAscent, with JUCE's shaper and the system's own")
+
+// Its JUCE half (Kalibre's heights and ascents the same as JUCE's Font::getHeight and
+// getAscent, within a hundredth, with JUCE's shaper and the system's own) was checked on
+// every run while JUCE was here, and went with it (0199 layer 7, piece 9); this half is
+// Kalibre's alone.
+TEST ("stage 6 (0199, layer 7, piece 6, step 11): a font made to a height of JUCE's kind by Kalibre's own measuring is that high, plain and bold")
 {
-    kf::draw::Measurer* before = &kf::draw::measurer();
     float most = 0;
     int tried = 0;
-    for (auto* m : { &kal::juceMeasurer(), &kf::draw::systemMeasurer() })
-    {
-        kf::draw::setMeasurer (m);
-        for (float points : { 8.0f, 11.0f, 13.0f, 14.5f, 20.0f, 33.0f })
-            for (bool bold : { false, true })
-            {
-                const kf::draw::Font f { points, bold };
-                const auto j = kal::JuceCanvas::fontFor (f);
-                most = std::max ({ most, std::abs (kf::draw::heightOf (f) - j.getHeight()), std::abs (kf::draw::ascentOf (f) - j.getAscent()) });
-                // And back: a font of JUCE's height is that high.
-                most = std::max (most, std::abs (kf::draw::heightOf (kf::draw::ofHeight (points, f)) - points));
-                ++tried;
-            }
-    }
-    kf::draw::setMeasurer (before);
+    for (float points : { 8.0f, 11.0f, 13.0f, 14.5f, 20.0f, 33.0f })
+        for (bool bold : { false, true })
+        {
+            const kf::draw::Font f { points, bold };
+            most = std::max (most, std::abs (kf::draw::heightOf (kf::draw::ofHeight (points, f)) - points));
+            ++tried;
+        }
     std::printf ("    %d fonts: the most apart %.4f\n", tried, most);
     CHECK (most < 0.01f);
 }
-#endif

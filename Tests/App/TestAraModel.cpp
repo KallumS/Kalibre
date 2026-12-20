@@ -1,7 +1,9 @@
 // Kalibre's own ARA document model (AraModel.h, 0199 layer 7, piece 5c, step 8)
 // against JUCE's (juce_ARAHosting): the same story told to each, on a plug-in's
-// document that writes down every call it's given (made here, no plug-in), must
-// give the same calls, in the same order, with the same struct sizes and refs:
+// document that writes down every call it's given (made here, no plug-in), gave
+// the same calls, in the same order, with the same struct sizes and refs, on
+// every run while JUCE was here; JUCE's story is kept since JUCE went
+// (References/ara/model.txt, 0199 layer 7, piece 9), and Kalibre's held to it:
 // the document made and let go, each object made, changed and taken out, edits
 // begun and ended only round the outermost guard, regions given to renderers and
 // taken from them however that ends (by hand, or the region first); and, in
@@ -9,8 +11,7 @@
 #include "Check.h"
 #include "BuiltFor.h"   // KF_MAC, KF_WINDOWS, KF_LINUX
 #include "AraModel.h"
-
-#include <juce_audio_processors/juce_audio_processors.h>
+#include "References.h"   // JUCE's answers, kept (0199 layer 7, pieces 8 and 9)
 
 #include <algorithm>
 #include <cstdio>
@@ -18,7 +19,7 @@
 #include <string>
 #include <vector>
 
-#if KALIBRE_HOSTS_ARA && JUCE_PLUGINHOST_ARA && (KF_MAC || KF_WINDOWS || KF_LINUX)
+#if KALIBRE_HOSTS_ARA && (KF_MAC || KF_WINDOWS || KF_LINUX)
 
 namespace
 {
@@ -173,27 +174,7 @@ struct Playback final : ARA::Host::PlaybackControllerInterface
 };
 
 //==============================================================================
-// Each model's names for the same things.
-struct JuceModel
-{
-    using EditGuard = juce::ARAEditGuard;
-    using AudioSource = juce::ARAHostModel::AudioSource;
-    using AudioModification = juce::ARAHostModel::AudioModification;
-    using PlaybackRegion = juce::ARAHostModel::PlaybackRegion;
-    using MusicalContext = juce::ARAHostModel::MusicalContext;
-    using RegionSequence = juce::ARAHostModel::RegionSequence;
-    using Extension = juce::ARAHostModel::PlugInExtensionInstance;
-    using EditorRenderer = juce::ARAHostModel::EditorRendererInterface;
-    template <typename A, typename B> using Conversion = juce::ARAHostModel::ConversionFunctions<A, B>;
-
-    static auto document (std::shared_ptr<const ARA::ARAFactory> f, const char* documentName)
-    {
-        return juce::ARAHostDocumentController::create (juce::ARAFactoryWrapper (std::move (f)), documentName,
-                                                        std::make_unique<Audio>(), std::make_unique<Archive>(),
-                                                        nullptr, nullptr, std::make_unique<Playback>());
-    }
-};
-
+// The model's names for things (the story was told to JUCE's too, by the same names).
 struct OwnModel
 {
     using EditGuard = kal::ara::EditGuard;
@@ -204,7 +185,7 @@ struct OwnModel
     using RegionSequence = kal::ara::RegionSequence;
     using Extension = kal::ara::PlugInExtensionInstance;
     using EditorRenderer = kal::ara::EditorRendererInterface;
-    template <typename A, typename B> using Conversion = kal::ara::ConversionFunctions<A, B>;
+    template <typename A, typename B> using Converted = kal::ara::ConversionFunctions<A, B>;
 
     static auto document (std::shared_ptr<const ARA::ARAFactory> f, const char* documentName)
     {
@@ -361,34 +342,28 @@ std::vector<std::string> araStory()
 
     // A pointer or a number as a host ref and back, by its bytes.
     int x = 0;
-    using Pointer = typename M::template Conversion<int*, ARA::ARAAudioSourceHostRef>;
+    using Pointer = typename M::template Converted<int*, ARA::ARAAudioSourceHostRef>;
     CHECK (Pointer::fromHostRef (Pointer::toHostRef (&x)) == &x);
-    using Number = typename M::template Conversion<std::intptr_t, ARA::ARAContentReaderHostRef>;
+    using Number = typename M::template Converted<std::intptr_t, ARA::ARAContentReaderHostRef>;
     CHECK (Number::fromHostRef (Number::toHostRef (12345)) == 12345);
     return calls();
 }
 } // namespace
 
-TEST ("ARA (0199, layer 7, piece 5c, step 8): Kalibre's own ARA document model asks a plug-in's document what JUCE's does, call for call, in the same order, with the same sizes")
+TEST ("ARA (0199, layer 7, piece 5c, step 8): Kalibre's own ARA document model asks a plug-in's document what JUCE's did, call for call, in the same order, with the same sizes")
 {
-    const auto juce = araStory<JuceModel>();
-    const auto own = araStory<OwnModel>();
-    CHECK (juce.size() > 40);
-    CHECK (own == juce);
-    if (own != juce)
-        for (size_t i = 0; i < std::max (own.size(), juce.size()); ++i)
-        {
-            const auto j = i < juce.size() ? juce[i] : "(nothing)";
-            const auto o = i < own.size() ? own[i] : "(nothing)";
-            std::printf ("    %s %s\n      Kalibre's: %s\n", j == o ? "  " : "!!", j.c_str(), o.c_str());
-        }
-
-    // Each model's empty properties are sized alike (to the last field each sets).
-    CHECK (kal::ara::AudioSource::getEmptyProperties().structSize == juce::ARAHostModel::AudioSource::getEmptyProperties().structSize);
-    CHECK (kal::ara::AudioModification::getEmptyProperties().structSize == juce::ARAHostModel::AudioModification::getEmptyProperties().structSize);
-    CHECK (kal::ara::PlaybackRegion::getEmptyProperties().structSize == juce::ARAHostModel::PlaybackRegion::getEmptyProperties().structSize);
-    CHECK (kal::ara::MusicalContext::getEmptyProperties().structSize == juce::ARAHostModel::MusicalContext::getEmptyProperties().structSize);
-    CHECK (kal::ara::RegionSequence::getEmptyProperties().structSize == juce::ARAHostModel::RegionSequence::getEmptyProperties().structSize);
+    auto own = araStory<OwnModel>();
+    CHECK (own.size() > 40);
+    // Each empty properties' size (to the last field each sets), as JUCE's were.
+    own.push_back ("audio source properties " + std::to_string (kal::ara::AudioSource::getEmptyProperties().structSize));
+    own.push_back ("audio modification properties " + std::to_string (kal::ara::AudioModification::getEmptyProperties().structSize));
+    own.push_back ("playback region properties " + std::to_string (kal::ara::PlaybackRegion::getEmptyProperties().structSize));
+    own.push_back ("musical context properties " + std::to_string (kal::ara::MusicalContext::getEmptyProperties().structSize));
+    own.push_back ("region sequence properties " + std::to_string (kal::ara::RegionSequence::getEmptyProperties().structSize));
+    // JUCE's story kept: written on 20 December from this story told to Kalibre's model, the
+    // day the test, still telling it to JUCE's too, last found them the same call for call
+    // (the Mac's run before JUCE went); refs and sizes are the same on every system.
+    CHECK_EQ (kal::testing::references::differingWords ("ara/model.txt", own), 0);
 }
 
 

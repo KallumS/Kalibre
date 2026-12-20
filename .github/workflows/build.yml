@@ -65,18 +65,9 @@ jobs:
           cmake --build build --target Kalibre KalibreAppTests KalibreRender
       - name: App tests (engine, window)
         # The own-hosting tests keep the plug-in windows' pictures they compare.
-        # Piece 9's recording run (0199 layer 7): JUCE's answers written on this system while
-        # JUCE is still fetched, kept below as a download, brought into the branch; taken out after.
-        env:
-          KALIBRE_RECORD_REFERENCES: "1"
         run: |
           mkdir -p own-pictures
           KALIBRE_OWN_PICTURES="$PWD/own-pictures" xvfb-run -a -s "-screen 0 1600x1000x24 -extension MIT-SHM" ./build/KalibreAppTests_artefacts/Debug/KalibreAppTests
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: references-Linux-Debug
-          path: Tests/App/References
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -123,16 +114,7 @@ jobs:
       - name: Core tests
         run: ./build/KalibreTests
       - name: App tests
-        # Piece 9's recording run (0199 layer 7): JUCE's answers written on this system while
-        # JUCE is still fetched, kept below as a download, brought into the branch; taken out after.
-        env:
-          KALIBRE_RECORD_REFERENCES: "1"
         run: xvfb-run -a -s "-screen 0 1600x1000x24 -extension MIT-SHM" ./build/KalibreAppTests_artefacts/Release/KalibreAppTests
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: references-Linux
-          path: Tests/App/References
       - name: App tests, Kalibre's own way
         # The parity aim (0191): every app test again with Kalibre's own way switched on,
         # plug-ins apart (Kalibre's own graph, devices and hosting are the default since 0199). Recorded, not yet blocking: the switches
@@ -205,18 +187,9 @@ jobs:
         run: ./build/KalibreTests
       - name: App tests
         # The theme tests keep the devices' pictures they measure (0198).
-        # Piece 9's recording run (0199 layer 7): JUCE's answers written on this system while
-        # JUCE is still fetched, kept below as a download, brought into the branch; taken out after.
-        env:
-          KALIBRE_RECORD_REFERENCES: "1"
         run: |
           mkdir -p own-pictures
           KALIBRE_OWN_PICTURES="$PWD/own-pictures" ./build/KalibreAppTests_artefacts/Release/KalibreAppTests
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: references-macOS
-          path: Tests/App/References
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -375,20 +348,11 @@ jobs:
         timeout-minutes: 25
         shell: pwsh
         # The own-hosting tests keep the plug-in windows' pictures they compare.
-        # Piece 9's recording run (0199 layer 7): JUCE's answers written on this system while
-        # JUCE is still fetched, kept below as a download, brought into the branch; taken out after.
-        env:
-          KALIBRE_RECORD_REFERENCES: "1"
         run: |
           New-Item -ItemType Directory -Force -Path own-pictures | Out-Null
           $env:KALIBRE_OWN_PICTURES = "$PWD\own-pictures"
           .\build\KalibreAppTests_artefacts\Release\KalibreAppTests.exe
           exit $LASTEXITCODE
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: references-Windows
-          path: Tests/App/References
       - name: App tests, Kalibre's own way
         # The parity aim (0191): every app test again with Kalibre's own way switched on,
         # plug-ins apart (Kalibre's own graph, devices and hosting are the default since 0199). Recorded, not yet blocking: the switches

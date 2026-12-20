@@ -338,6 +338,8 @@ synths it isn't yet.
 
 ## Parity with JUCE
 
+**JUCE gone (0199 layer 7, piece 9, 20 December).** Every row below was checked with JUCE's side asked live, on each system CI builds, up to Build 915, the last with JUCE (Builds 910 to 915 also wrote JUCE's answers down on each system); "JUCE's way" says what JUCE did then. JUCE's answers are kept in `Tests/App/References/ara/`, `Tests/App/References/hosting/` (a file per system where the systems' own answers differ), and the tests hold Kalibre's to them now.
+
 Every feature that goes through a plug-in, how it will be checked, and its
 state. The switch's default changes only when every row passes on all
 three systems (the parity aim, [README.md](README.md)).

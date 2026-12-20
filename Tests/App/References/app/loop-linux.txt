@@ -1,0 +1,16 @@
+a
+b
+the async update
+d
+c, posted by b
+here is the message thread
+a thread posts from the message thread: no
+a thread posts from the message thread: no
+a thread posts from the message thread: no
+a thread posts from the message thread: no
+from the threads: 1200, each in order, 0 off the message thread
+an update asked for 50 times on a thread came 1 time(s)
+queued before the lock
+the lock held the message thread
+held, it counts as the message thread: yes
+runDispatchLoopUntil (150) ran about 150 ms

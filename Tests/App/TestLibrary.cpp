@@ -9,9 +9,6 @@
 #include "References.h"
 #include "Streams.h"
 #include "Threads.h"
-#if KALIBRE_TESTS_ASK_JUCE
- #include "JuceForTests.h"   // JUCE's Ogg Vorbis writer, for the one Ogg file the tests keep
-#endif
 #include "Messages.h"
 #include <fstream>
 #include <functional>
@@ -64,19 +61,6 @@ void writeAudio (const File& f, Format format, double seconds, double bpm = 120,
     if (format == Format::ogg)
     {
         const auto kept = "library/" + f.getFileNameWithoutExtension() + "-" + String (seconds) + "s.ogg";
-       #if KALIBRE_TESTS_ASK_JUCE
-        if (refs::recording())
-        {
-            juce::AudioBuffer<float> jb (2, b.getNumSamples());
-            for (int c = 0; c < 2; ++c) for (int i = 0; i < b.getNumSamples(); ++i) jb.setSample (c, i, b.getSample (c, i));
-            juce::OggVorbisAudioFormat ogg;
-            std::unique_ptr<juce::OutputStream> os (juce::File (f.getFullPathName().toStdString()).createOutputStream().release());
-            if (auto w = ogg.createWriterFor (os, juce::AudioFormatWriterOptions().withSampleRate (rate).withNumChannels (2).withBitsPerSample (16)))
-                w->writeFromAudioSampleBuffer (jb, 0, jb.getNumSamples());
-            refs::keepFile (kept, f);
-            return;
-        }
-       #endif
         CHECK (refs::file (kept).copyFileTo (f));
         return;
     }

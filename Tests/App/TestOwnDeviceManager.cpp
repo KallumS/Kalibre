@@ -6,7 +6,7 @@
 // sound they made. Every line must be the same.
 //
 // Since piece 8 of layer 7 (20 December) JUCE's side runs only while JUCE is here
-// (KALIBRE_TESTS_ASK_JUCE): what it answered is kept in Tests/App/References/devices/
+// (until JUCE went, 0199 layer 7, piece 9): what it answered is kept in Tests/App/References/devices/
 // (a file per system where it rests on the system), and Kalibre's is held to that.
 
 #include "Check.h"
@@ -17,10 +17,6 @@
 #include "Folders.h"
 #include "PluginManager.h"
 
-#if KALIBRE_TESTS_ASK_JUCE
- #include <juce_audio_devices/juce_audio_devices.h>
- #include <juce_audio_utils/juce_audio_utils.h>
-#endif
 #include "AudioSetup.h"
 #include "OwnMidi.h"
 
@@ -34,9 +30,6 @@ namespace
 {
 namespace refs = kal::testing::references;
 
-#if KALIBRE_TESTS_ASK_JUCE
-std::string text (const juce::String& s) { return s.toStdString(); }
-#endif
 std::string text (const kf::String& s) { return s.toStdString(); }
 
 std::string num (double v)
@@ -140,85 +133,6 @@ struct Core
 
 //==============================================================================
 // JUCE's shape.
-#if KALIBRE_TESTS_ASK_JUCE
-class JDevice final : public juce::AudioIODevice
-{
-public:
-    JDevice (Core c) : AudioIODevice (c.name, "?"), core (std::move (c)) {}
-    ~JDevice() override { close(); }
-    Core core;
-    juce::AudioIODeviceCallback* cb = nullptr;
-    void setType (const juce::String& t) { typeName = t; }
-
-    juce::StringArray getOutputChannelNames() override { juce::StringArray a; for (auto& s : core.outNames()) a.add (s); return a; }
-    juce::StringArray getInputChannelNames() override { juce::StringArray a; for (auto& s : core.inNames()) a.add (s); return a; }
-    juce::Array<double> getAvailableSampleRates() override { juce::Array<double> a; for (auto r : core.rates()) a.add (r); return a; }
-    juce::Array<int> getAvailableBufferSizes() override { juce::Array<int> a; for (auto s : core.sizes()) a.add (s); return a; }
-    int getDefaultBufferSize() override { return core.clock().defaultSize; }
-    static Bits bits (const juce::BigInteger& b) { Bits v; for (int i = 0; i <= b.getHighestBit(); ++i) v.push_back (b[i]); return v; }
-    static juce::BigInteger big (const Bits& b) { juce::BigInteger x; for (size_t i = 0; i < b.size(); ++i) x.setBit ((int) i, b[i]); return x; }
-    juce::String open (const juce::BigInteger& i, const juce::BigInteger& o, double r, int s) override { return core.open (bits (i), bits (o), r, s); }
-    void close() override { if (core.opened) { stop(); core.log.push_back (core.name + ": close"); core.opened = false; } }
-    bool isOpen() override { return core.opened; }
-    void start (juce::AudioIODeviceCallback* c) override
-    {
-        core.log.push_back (core.name + ": start");
-        if (c == nullptr || ! core.opened) return;
-        c->audioDeviceAboutToStart (this);
-        cb = c;
-        core.playing = true;
-    }
-    void stop() override
-    {
-        if (! core.playing) return;
-        core.log.push_back (core.name + ": stop");
-        core.playing = false;
-        auto* c = cb;
-        cb = nullptr;
-        if (c != nullptr) c->audioDeviceStopped();
-    }
-    bool isPlaying() override { return core.playing; }
-    juce::String getLastError() override { return core.lastError; }
-    int getCurrentBufferSizeSamples() override { return core.size; }
-    double getCurrentSampleRate() override { return core.rate; }
-    int getCurrentBitDepth() override { return 32; }
-    juce::BigInteger getActiveOutputChannels() const override { return big (core.activeOuts); }
-    juce::BigInteger getActiveInputChannels() const override { return big (core.activeIns); }
-    int getOutputLatencyInSamples() override { return 0; }
-    int getInputLatencyInSamples() override { return 0; }
-    void fail (const char* why) { if (cb != nullptr) cb->audioDeviceError (why); }
-    void drive (int n, std::vector<std::vector<float>>& ins, std::vector<std::vector<float>>& outs)
-    {
-        std::vector<const float*> ip; std::vector<float*> op;
-        for (auto& b : ins) ip.push_back (b.data());
-        for (auto& b : outs) op.push_back (b.data());
-        if (cb != nullptr) cb->audioDeviceIOCallbackWithContext (ip.data(), (int) ip.size(), op.data(), (int) op.size(), n, {});
-    }
-};
-
-class JKind final : public juce::AudioIODeviceType
-{
-public:
-    JKind (Kind k, std::vector<std::string>& l) : AudioIODeviceType (k.name), kind (std::move (k)), log (l) {}
-    Kind kind;
-    std::vector<std::string>& log;
-    void scanForDevices() override { log.push_back (kind.name + ": scan"); }
-    juce::StringArray getDeviceNames (bool in) const override { juce::StringArray a; for (auto& s : in ? kind.inNames : kind.outNames) a.add (s); return a; }
-    int getDefaultDeviceIndex (bool in) const override { return in ? kind.defaultIn : kind.defaultOut; }
-    int getIndexOfDevice (juce::AudioIODevice* d, bool in) const override { return getDeviceNames (in).indexOf (d != nullptr ? d->getName() : juce::String()); }
-    bool hasSeparateInputsAndOutputs() const override { return kind.separate; }
-    juce::AudioIODevice* createDevice (const juce::String& o, const juce::String& i) override
-    {
-        const auto* oc = o.isEmpty() ? nullptr : findCard (kind, o.toStdString());
-        const auto* ic = i.isEmpty() ? nullptr : findCard (kind, i.toStdString());
-        if (oc == nullptr && ic == nullptr) return nullptr;
-        auto* d = new JDevice (Core (log, oc, ic));
-        d->setType (kind.name);
-        return d;
-    }
-    void changed() { callDeviceChangeListeners(); }
-};
-#endif
 
 //==============================================================================
 // Kalibre's shape.
@@ -318,16 +232,6 @@ struct Heard
     }
 };
 
-#if KALIBRE_TESTS_ASK_JUCE
-struct JHeard final : juce::AudioIODeviceCallback, Heard
-{
-    JHeard (std::vector<std::string>& l, int i) : Heard { l, i } {}
-    void audioDeviceIOCallbackWithContext (const float* const* i, int ni, float* const* o, int no, int n, const juce::AudioIODeviceCallbackContext&) override { block (i, ni, o, no, n); }
-    void audioDeviceAboutToStart (juce::AudioIODevice* d) override { started (d->getCurrentSampleRate(), d->getCurrentBufferSizeSamples(), d->getActiveInputChannels().countNumberOfSetBits(), d->getActiveOutputChannels().countNumberOfSetBits()); }
-    void audioDeviceStopped() override { log.push_back ("callback " + std::to_string (id) + ": stopped"); }
-    void audioDeviceError (const juce::String& e) override { log.push_back ("callback " + std::to_string (id) + ": error " + e.toStdString()); }
-};
-#endif
 
 struct KHeard final : kf::audio::DeviceCallback, Heard
 {
@@ -370,11 +274,6 @@ std::string describeSetup (const Setup& s)
 {
     std::string r;
     r += "out '" + text (s.outputDeviceName) + "' in '" + text (s.inputDeviceName) + "' at " + num (s.sampleRate) + ", " + std::to_string (s.bufferSize);
-   #if KALIBRE_TESTS_ASK_JUCE
-    if constexpr (std::is_same_v<Setup, juce::AudioDeviceManager::AudioDeviceSetup>)
-        r += ", ins " + text (s.inputChannels.toString (2)) + " outs " + text (s.outputChannels.toString (2));
-    else
-   #endif
         r += ", ins " + text (s.inputChannels.toString2()) + " outs " + text (s.outputChannels.toString2());
     r += std::string (", default ins ") + (s.useDefaultInputChannels ? "yes" : "no") + ", default outs " + (s.useDefaultOutputChannels ? "yes" : "no");
     return r;
@@ -448,9 +347,6 @@ struct Side
     }
 };
 
-#if KALIBRE_TESTS_ASK_JUCE
-using JSide = Side<juce::AudioDeviceManager, JKind, JDevice, JHeard>;
-#endif
 using KSide = Side<kf::audio::DeviceManager, KKind, KDevice, KHeard>;
 
 // Each step's answer a line at a time.
@@ -583,15 +479,6 @@ TEST ("stage 6 (0199, layer 7): Kalibre's own device manager chooses, opens, kee
     }
     for (auto [i, o] : { std::pair { 0, 2 }, { 2, 2 }, { 2, 0 }, { 0, 0 }, { 8, 8 } })
         fresh<KSide> (ko, i, o);
-   #if KALIBRE_TESTS_ASK_JUCE
-    {
-        JSide j;
-        steps<JSide, juce::AudioDeviceManager::AudioDeviceSetup, juce::XmlElement> (j, jo, true);
-    }
-    for (auto [i, o] : { std::pair { 0, 2 }, { 2, 2 }, { 2, 0 }, { 0, 0 }, { 8, 8 } })
-        fresh<JSide> (jo, i, o);
-    refs::keepNearOnThisSystem ("devices/manager", linesOf (jo));
-   #endif
     const int apart = refs::differingNearOnThisSystem ("devices/manager", linesOf (ko), linesOf (jo));
     std::printf ("    device manager: %zu lines, %d apart from JUCE's\n", linesOf (ko).size(), apart);
     CHECK_EQ (apart, 0);
@@ -607,30 +494,13 @@ TEST ("stage 6 (0199, layer 7): Kalibre's own channel bits write and read Audio.
         std::string b = text (k.toString2()) + " " + std::to_string (k.countNumberOfSetBits()) + " " + std::to_string (k.getHighestBit());
         for (int bit : { 0, 1, 3, 70 }) b += k[bit] ? "1" : "0";
         ours.push_back (b);
-       #if KALIBRE_TESTS_ASK_JUCE
-        juce::BigInteger j;
-        j.parseString (t, 2);
-        std::string a = text (j.toString (2)) + " " + std::to_string (j.countNumberOfSetBits()) + " " + std::to_string (j.getHighestBit());
-        for (int bit : { 0, 1, 3, 70 }) a += j[bit] ? "1" : "0";
-        juces.push_back (a);
-       #endif
     }
-   #if KALIBRE_TESTS_ASK_JUCE
-    juce::BigInteger j;
-   #endif
     kf::audio::Channels k;
     for (auto [start, count, on] : { std::tuple { 0, 2, true }, { 3, 4, true }, { 1, 1, false }, { 2, 1024, false }, { 0, 0, true }, { 5, 1, true } })
     {
         k.setRange (start, count, on);
         ours.push_back (text (k.toString2()));
-       #if KALIBRE_TESTS_ASK_JUCE
-        j.setRange (start, count, on);
-        juces.push_back (text (j.toString (2)));
-       #endif
     }
-   #if KALIBRE_TESTS_ASK_JUCE
-    refs::keepText ("devices/channel-bits.txt", refs::joined (juces));
-   #endif
     CHECK_EQ (refs::differingWords ("devices/channel-bits.txt", ours), 0);
 }
 
@@ -708,79 +578,6 @@ std::vector<std::string> sorted (std::vector<Row> rows)
     return v;
 }
 
-#if KALIBRE_TESTS_ASK_JUCE
-bool shownIn (juce::Component* c, juce::Component& top)
-{
-    for (; c != nullptr && c != &top; c = c->getParentComponent())
-        if (! c->isVisible()) return false;
-    return c == &top;
-}
-
-void everyChild (juce::Component& c, std::vector<juce::Component*>& out)
-{
-    for (auto* k : c.getChildren()) { out.push_back (k); everyChild (*k, out); }
-}
-
-std::vector<std::string> readJuce (juce::AudioDeviceSelectorComponent& sel)
-{
-    std::vector<juce::Component*> all;
-    everyChild (sel, all);
-    std::vector<Row> rows;
-    auto area = [&] (juce::Component* c) { return sel.getLocalArea (c, c->getLocalBounds()); };
-    juce::TextButton* test = nullptr;
-    for (auto* c : all)
-        if (auto* b = dynamic_cast<juce::TextButton*> (c); b != nullptr && shownIn (b, sel) && b->getButtonText() == "Test") test = b;
-    for (auto* c : all)
-    {
-        auto* l = dynamic_cast<juce::Label*> (c);
-        if (l == nullptr || ! shownIn (l, sel)) continue;
-        auto* named = l->getAttachedComponent();
-        if (named == nullptr || ! shownIn (named, sel))
-            continue;
-        const auto words = text (l->getText());
-        if (words == "MIDI Output:") continue;   // left out of Kalibre's: nothing in Kalibre plays to it
-        const auto r = area (named);
-        if (auto* cb = dynamic_cast<juce::ComboBox*> (named))
-        {
-            const bool beforeTest = test != nullptr && test->getY() == cb->getY() && test->getParentComponent() == cb->getParentComponent();
-            std::string where = beforeTest ? "at " + std::to_string (r.getX()) + "," + std::to_string (r.getY()) + " height " + std::to_string (r.getHeight())
-                                                 + ", ending " + std::to_string (test->getX() - cb->getRight()) + " before the Test button"
-                                           : "at " + rect (r.getX(), r.getY(), r.getWidth(), r.getHeight());
-            // The input's row: its meter where the Test button is above it.
-            if (test != nullptr && ! beforeTest)
-                for (auto* m : all)
-                    if (m->getParentComponent() == cb->getParentComponent() && m->getNumChildComponents() == 0 && m->getY() == cb->getY() && m != cb
-                        && dynamic_cast<juce::Label*> (m) == nullptr && shownIn (m, sel))
-                        where = "at " + std::to_string (r.getX()) + "," + std::to_string (r.getY()) + " height " + std::to_string (r.getHeight())
-                                + ", ending " + std::to_string (m->getX() - cb->getRight()) + " before the meter, as wide as the Test button: " + (m->getWidth() == test->getWidth() && m->getRight() == test->getRight() ? "yes" : "no");
-            rows.push_back ({ r.getY(), r.getX(), "'" + words + "' drop-down " + where + ": " + items (*cb) + "; chosen " + std::to_string (cb->getSelectedId()) + " '" + text (cb->getText()) + "'" });
-        }
-        else
-        {
-            std::vector<juce::Component*> inside;
-            everyChild (*named, inside);
-            std::string ticks;
-            for (auto* k : inside)
-            {
-                if (auto* t = dynamic_cast<juce::ToggleButton*> (k); t != nullptr && shownIn (t, sel))
-                    ticks += (ticks.empty() ? "" : ", ") + text (t->getButtonText()) + (words == "Active MIDI inputs:" ? "" : t->getToggleState() ? " on" : " off");
-                if (auto* none = dynamic_cast<juce::Label*> (k); none != nullptr && shownIn (none, sel)) ticks += text (none->getText());
-            }
-            rows.push_back ({ r.getY(), r.getX(), "'" + words + "' list at " + rect (r.getX(), r.getY(), r.getWidth(), r.getHeight()) + ": " + ticks });
-        }
-    }
-    for (auto* c : all)
-        if (auto* b = dynamic_cast<juce::TextButton*> (c); b != nullptr && shownIn (b, sel))
-        {
-            const auto r = area (b);
-            rows.push_back ({ r.getY(), r.getX() + 10000, "button '" + text (b->getButtonText()) + "'" + (b->isEnabled() ? "" : " (dimmed)")
-                                + (b == test ? " ending at " + std::to_string (r.getRight()) + ", " + std::to_string (r.getY()) + " height " + std::to_string (r.getHeight())
-                                             : " at " + rect (r.getX(), r.getY(), r.getWidth(), r.getHeight())) });
-        }
-    return sorted (rows);
-}
-
-#endif
 
 std::vector<std::string> readOwn (kal::AudioSetup& a)
 {
@@ -873,14 +670,6 @@ TEST ("stage 6 (0199, layer 7): the Audio tab's own chooser shows, offers and ch
     kal::ownmidi::Inputs midi ([] (const kf::String&, const kf::midi::Message&) {});
     kal::AudioSetup own (kdm, &midi);
     own.setBounds (0, 0, 520, 700);
-   #if KALIBRE_TESTS_ASK_JUCE
-    std::vector<std::string> jlog;
-    juce::AudioDeviceManager jdm;
-    for (auto& k : world()) jdm.addAudioDeviceType (std::make_unique<JKind> (k, jlog));
-    jdm.initialise (2, 2, nullptr, true);
-    juce::AudioDeviceSelectorComponent jsel (jdm, 0, 16, 2, 16, true, true, true, false);
-    jsel.setBounds (0, 0, 520, 700);
-   #endif
     auto settle = [] { kf::messages::runDispatchLoopUntil (150); };
     settle();
 
@@ -898,50 +687,16 @@ TEST ("stage 6 (0199, layer 7): the Audio tab's own chooser shows, offers and ch
         own.resized();
         const auto ks = kdm.getAudioDeviceSetup();
         story (ours, what, readOwn (own), text (ks.outputDeviceName) + " / " + text (ks.inputDeviceName) + " at " + num (ks.sampleRate) + ", " + std::to_string (ks.bufferSize) + ", outs " + text (ks.outputChannels.toString2()) + ", ins " + text (ks.inputChannels.toString2()), klog);
-       #if KALIBRE_TESTS_ASK_JUCE
-        jsel.resized();
-        const auto js = jdm.getAudioDeviceSetup();
-        story (juces, what, readJuce (jsel), text (js.outputDeviceName) + " / " + text (js.inputDeviceName) + " at " + num (js.sampleRate) + ", " + std::to_string (js.bufferSize) + ", outs " + text (js.outputChannels.toString (2)) + ", ins " + text (js.inputChannels.toString (2)), jlog);
-       #endif
         ++steps;
     };
-   #if KALIBRE_TESTS_ASK_JUCE
-    auto jbox = [&] (const std::string& label) -> juce::ComboBox*
-    {
-        std::vector<juce::Component*> all;
-        everyChild (jsel, all);
-        for (auto* c : all)
-            if (auto* l = dynamic_cast<juce::Label*> (c); l != nullptr && text (l->getText()) == label)
-                return dynamic_cast<juce::ComboBox*> (l->getAttachedComponent());
-        return nullptr;
-    };
-    auto jtick = [&] (const std::string& label, int row) -> juce::ToggleButton*
-    {
-        std::vector<juce::Component*> all, inside;
-        everyChild (jsel, all);
-        for (auto* c : all)
-            if (auto* l = dynamic_cast<juce::Label*> (c); l != nullptr && text (l->getText()) == label && l->getAttachedComponent() != nullptr)
-                everyChild (*l->getAttachedComponent(), inside);
-        int i = 0;
-        for (auto* k : inside)
-            if (auto* t = dynamic_cast<juce::ToggleButton*> (k)) if (i++ == row) return t;
-        return nullptr;
-    };
-   #endif
     auto choose = [&] (const std::string& label, kal::theme::ComboBox& mine, int id)
     {
-       #if KALIBRE_TESTS_ASK_JUCE
-        if (auto* b = jbox (label)) b->setSelectedId (id, juce::sendNotificationSync);
-       #endif
         mine.setSelectedId (id, kf::ui::ComboBox::Notify::sync);
         settle();
         look ("'" + label + "' set to " + std::to_string (id));
     };
     auto tick = [&] (const std::string& label, kal::AudioSetup::Ticks& mine, int row)
     {
-       #if KALIBRE_TESTS_ASK_JUCE
-        if (auto* t = jtick (label, row)) t->triggerClick();
-       #endif
         if (auto* t = mine.tick (row)) t->triggerClick();
         settle();
         look ("'" + label + "' row " + std::to_string (row) + " clicked");
@@ -980,10 +735,4 @@ TEST ("stage 6 (0199, layer 7): the Audio tab's own chooser shows, offers and ch
         CHECK (! p.name.isEmpty());
         km += text (p.name) + "; ";
     }
-   #if KALIBRE_TESTS_ASK_JUCE
-    std::string jm;
-    for (auto& d : juce::MidiInput::getAvailableDevices()) jm += text (d.name) + "; ";
-    std::printf ("  MIDI inputs: JUCE's %s| own's %s\n", jm.c_str(), km.c_str());
-    CHECK_EQ (km, jm);
-   #endif
 }

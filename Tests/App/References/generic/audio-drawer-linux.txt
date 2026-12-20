@@ -1,0 +1,204 @@
+== opened
+size 428x180
+words 'Volume (dB)' placed 34 @20,0 100x40
+words '' placed 33 @378,0 50x40
+slider 0.694444 of 0..1 by 0.00138889 default 0.694444 @126,10 172x20
+words '-10.0' placed 36 @298,10 80x20
+words 'Attack (ms)' placed 34 @20,40 100x40
+words '' placed 33 @378,40 50x40
+slider 0.001000 of 0..1 by 0.00050000 default 0.001000 @126,50 172x20
+words '2' placed 36 @298,50 80x20
+words 'Release (ms)' placed 34 @20,80 100x40
+words '' placed 33 @378,80 50x40
+slider 0.024000 of 0..1 by 0.00020000 default 0.024000 @126,90 172x20
+words '120' placed 36 @298,90 80x20
+words 'Loop Sample' placed 34 @20,120 100x40
+words '' placed 33 @378,120 50x40
+button 'Off' down edges 2 @128,128 80x24
+button 'On' up edges 1 @208,128 80x24
+== every row
+size 428x480
+words 'Volume (dB)' placed 34 @20,0 100x40
+words '' placed 33 @378,0 50x40
+slider 0.694444 of 0..1 by 0.00138889 default 0.694444 @126,10 172x20
+words '-10.0' placed 36 @298,10 80x20
+words 'Attack (ms)' placed 34 @20,40 100x40
+words '' placed 33 @378,40 50x40
+slider 0.001000 of 0..1 by 0.00050000 default 0.001000 @126,50 172x20
+words '2' placed 36 @298,50 80x20
+words 'Release (ms)' placed 34 @20,80 100x40
+words '' placed 33 @378,80 50x40
+slider 0.024000 of 0..1 by 0.00020000 default 0.024000 @126,90 172x20
+words '120' placed 36 @298,90 80x20
+words 'Loop Sample' placed 34 @20,120 100x40
+words '' placed 33 @378,120 50x40
+button 'Off' down edges 2 @128,128 80x24
+button 'On' up edges 1 @208,128 80x24
+== control 0 used
+button
+0.69444
+0.00100
+0.02400
+0.00000
+size 428x480
+words 'Volume (dB)' placed 34 @20,0 100x40
+words '' placed 33 @378,0 50x40
+slider 0.694444 of 0..1 by 0.00138889 default 0.694444 @126,10 172x20
+words '-10.0' placed 36 @298,10 80x20
+words 'Attack (ms)' placed 34 @20,40 100x40
+words '' placed 33 @378,40 50x40
+slider 0.001000 of 0..1 by 0.00050000 default 0.001000 @126,50 172x20
+words '2' placed 36 @298,50 80x20
+words 'Release (ms)' placed 34 @20,80 100x40
+words '' placed 33 @378,80 50x40
+slider 0.024000 of 0..1 by 0.00020000 default 0.024000 @126,90 172x20
+words '120' placed 36 @298,90 80x20
+words 'Loop Sample' placed 34 @20,120 100x40
+words '' placed 33 @378,120 50x40
+button 'Off' down edges 2 @128,128 80x24
+button 'On' up edges 1 @208,128 80x24
+== control 1 used
+button
+begin 3
+value 3 1.00000
+end 3
+0.69444
+0.00100
+0.02400
+1.00000
+size 428x480
+words 'Volume (dB)' placed 34 @20,0 100x40
+words '' placed 33 @378,0 50x40
+slider 0.694444 of 0..1 by 0.00138889 default 0.694444 @126,10 172x20
+words '-10.0' placed 36 @298,10 80x20
+words 'Attack (ms)' placed 34 @20,40 100x40
+words '' placed 33 @378,40 50x40
+slider 0.001000 of 0..1 by 0.00050000 default 0.001000 @126,50 172x20
+words '2' placed 36 @298,50 80x20
+words 'Release (ms)' placed 34 @20,80 100x40
+words '' placed 33 @378,80 50x40
+slider 0.024000 of 0..1 by 0.00020000 default 0.024000 @126,90 172x20
+words '120' placed 36 @298,90 80x20
+words 'Loop Sample' placed 34 @20,120 100x40
+words '' placed 33 @378,120 50x40
+button 'Off' up edges 2 @128,128 80x24
+button 'On' down edges 1 @208,128 80x24
+== control 2 used
+slider
+begin 0
+value 0 0.20972
+end 0
+0.20972
+0.00100
+0.02400
+0.00000
+size 428x480
+words 'Volume (dB)' placed 34 @20,0 100x40
+words '' placed 33 @378,0 50x40
+slider 0.209722 of 0..1 by 0.00138889 default 0.694444 @126,10 172x20
+words '-44.9' placed 36 @298,10 80x20
+words 'Attack (ms)' placed 34 @20,40 100x40
+words '' placed 33 @378,40 50x40
+slider 0.001000 of 0..1 by 0.00050000 default 0.001000 @126,50 172x20
+words '2' placed 36 @298,50 80x20
+words 'Release (ms)' placed 34 @20,80 100x40
+words '' placed 33 @378,80 50x40
+slider 0.024000 of 0..1 by 0.00020000 default 0.024000 @126,90 172x20
+words '120' placed 36 @298,90 80x20
+words 'Loop Sample' placed 34 @20,120 100x40
+words '' placed 33 @378,120 50x40
+button 'Off' down edges 2 @128,128 80x24
+button 'On' up edges 1 @208,128 80x24
+== control 3 used
+slider
+begin 1
+value 1 0.73000
+end 1
+0.69444
+0.73000
+0.02400
+0.00000
+size 428x480
+words 'Volume (dB)' placed 34 @20,0 100x40
+words '' placed 33 @378,0 50x40
+slider 0.694444 of 0..1 by 0.00138889 default 0.694444 @126,10 172x20
+words '-10.0' placed 36 @298,10 80x20
+words 'Attack (ms)' placed 34 @20,40 100x40
+words '' placed 33 @378,40 50x40
+slider 0.730000 of 0..1 by 0.00050000 default 0.001000 @126,50 172x20
+words '1460' placed 36 @298,50 80x20
+words 'Release (ms)' placed 34 @20,80 100x40
+words '' placed 33 @378,80 50x40
+slider 0.024000 of 0..1 by 0.00020000 default 0.024000 @126,90 172x20
+words '120' placed 36 @298,90 80x20
+words 'Loop Sample' placed 34 @20,120 100x40
+words '' placed 33 @378,120 50x40
+button 'Off' down edges 2 @128,128 80x24
+button 'On' up edges 1 @208,128 80x24
+== control 4 used
+slider
+begin 2
+value 2 0.73000
+end 2
+0.69444
+0.00100
+0.73000
+0.00000
+size 428x480
+words 'Volume (dB)' placed 34 @20,0 100x40
+words '' placed 33 @378,0 50x40
+slider 0.694444 of 0..1 by 0.00138889 default 0.694444 @126,10 172x20
+words '-10.0' placed 36 @298,10 80x20
+words 'Attack (ms)' placed 34 @20,40 100x40
+words '' placed 33 @378,40 50x40
+slider 0.001000 of 0..1 by 0.00050000 default 0.001000 @126,50 172x20
+words '2' placed 36 @298,50 80x20
+words 'Release (ms)' placed 34 @20,80 100x40
+words '' placed 33 @378,80 50x40
+slider 0.730000 of 0..1 by 0.00020000 default 0.024000 @126,90 172x20
+words '3650' placed 36 @298,90 80x20
+words 'Loop Sample' placed 34 @20,120 100x40
+words '' placed 33 @378,120 50x40
+button 'Off' down edges 2 @128,128 80x24
+button 'On' up edges 1 @208,128 80x24
+== control 5 used
+nothing
+0.69444
+0.00100
+0.02400
+0.00000
+size 428x480
+words 'Volume (dB)' placed 34 @20,0 100x40
+words '' placed 33 @378,0 50x40
+slider 0.694444 of 0..1 by 0.00138889 default 0.694444 @126,10 172x20
+words '-10.0' placed 36 @298,10 80x20
+words 'Attack (ms)' placed 34 @20,40 100x40
+words '' placed 33 @378,40 50x40
+slider 0.001000 of 0..1 by 0.00050000 default 0.001000 @126,50 172x20
+words '2' placed 36 @298,50 80x20
+words 'Release (ms)' placed 34 @20,80 100x40
+words '' placed 33 @378,80 50x40
+slider 0.024000 of 0..1 by 0.00020000 default 0.024000 @126,90 172x20
+words '120' placed 36 @298,90 80x20
+words 'Loop Sample' placed 34 @20,120 100x40
+words '' placed 33 @378,120 50x40
+button 'Off' down edges 2 @128,128 80x24
+button 'On' up edges 1 @208,128 80x24
+== changed elsewhere
+size 428x480
+words 'Volume (dB)' placed 34 @20,0 100x40
+words '' placed 33 @378,0 50x40
+slider 0.000000 of 0..1 by 0.00138889 default 0.694444 @126,10 172x20
+words '-60.0' placed 36 @298,10 80x20
+words 'Attack (ms)' placed 34 @20,40 100x40
+words '' placed 33 @378,40 50x40
+slider 1.000000 of 0..1 by 0.00050000 default 0.001000 @126,50 172x20
+words '2000' placed 36 @298,50 80x20
+words 'Release (ms)' placed 34 @20,80 100x40
+words '' placed 33 @378,80 50x40
+slider 1.000000 of 0..1 by 0.00020000 default 0.024000 @126,90 172x20
+words '5000' placed 36 @298,90 80x20
+words 'Loop Sample' placed 34 @20,120 100x40
+words '' placed 33 @378,120 50x40
+button 'Off' up edges 2 @128,128 80x24
+button 'On' down edges 1 @208,128 80x24

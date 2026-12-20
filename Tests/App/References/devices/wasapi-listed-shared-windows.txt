@@ -1,0 +1,2 @@
+  Speakers (VB-Audio Virtual Cable): [Output channel 1, Output channel 2] rates 48000 sizes 480 default 480
+  CABLE Output (VB-Audio Virtual Cable): [Input channel 1, Input channel 2] rates 48000 sizes 480 default 480

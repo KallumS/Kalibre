@@ -1,0 +1,8000 @@
+LV2-日本語-a08f0069-7a77e26c
+#ff9e1959144e0b24
+#ae24a20f190e6464
+yes
+VST3--a08f0069-20bb26e5
+#fb5fe25c85c5988e
+#90fc76e14d67a270
+yes
+LV2-Kontakt 8903-72259577-2586b7df
+#70d23a74899c7dff
+#90216bd7e81cbcc9
+no
+VST3-Ünïcödé Ⓡ-27110877-5fcc07e2
+#43f00349cac67d6b
+#b0638803cfc55a93
+no
+LV2-日本語254-1c5719a3-245744b
+#c960a8848e9173ec
+#2f520d4772dec899
+no
+Kalibre-a&b<c>"d'-14114ba-964e2ca9
+#aa1d81b956b31ebe
+#64412100de580b3a
+yes
+AudioUnit-a&b<c>"d'587-301415c4-f06faebc
+#4924bedb0575cdc4
+#6cfb00c8592c547e
+yes
+LV2-日本語838-4f7fe504-4c3ec80a
+#c8bdb2de18ed4bc8
+#1035daba3363c164
+yes
+LADSPA- spaced -b2b82017-e0abb343
+#24dd2f61f1625010
+#0e149977501b9bfe
+no
+LV2-ValhallaRoom-14114ba-ae0088dc
+#cfbf250dd791ee54
+#350d5e4336b1b299
+yes
+Kalibre-Été-f32127e3-d6d6856
+#1a8a025f36c46f8d
+#b9bf51bfbb9e37f2
+no
+LADSPA-a&b<c>"d'542-4f7fe504-897d6d50
+#f02956f41adb7dde
+#e5f1dd45ef57a1d9
+no
+LADSPA-668-ebdab5b5-4d2a190c
+#50c1fd4b0784fd0e
+#614384ae9ba7faf6
+no
+VST3-708-1c5719a3-dd0aae3c
+#64d5ea0c5f412f8f
+#02e0f34065338985
+yes
+AudioUnit-Ünïcödé Ⓡ188-2e1e77d8-70a7dc66
+#ac1b6e6d454792e5
+#b783852381fb9c2c
+yes
+LV2-Pro-Q 4-8a80115b-61dd6a55
+#c177d8d79795c7e1
+#6a885e5c409f4cd1
+yes
+AudioUnit- spaced -eb2dc433-e72e6113
+#23934a6c8e8ff76b
+#c431b7944b57b2ed
+yes
+CLAP-Serum-1f8c5356-98c85fc7
+#a8381377bcc43775
+#4774b984f89df614
+yes
+VST3-Été-4f7fe504-e3dc0cdc
+#bd9a6a1633b1e384
+#0c2f971f12b02000
+no
+VST3-日本語939-4f7fe504-8784fe17
+#3f4d58439e578c6a
+#b5d626200bbf138f
+no
+Kalibre-a&b<c>"d'252-4bbf28f8-24bce9d0
+#7c1b5690dad8ded4
+#502d28f1bdb81232
+no
+CLAP-日本語-a08f0069-aa8c1a2b
+#0207ac23e32a973a
+#89e0b3ca05544954
+yes
+LADSPA-ValhallaRoom-7e3f1628-2206fc1f
+#ad70edcb3fdc60d9
+#7323ba21e2dce8fa
+no
+LADSPA-Kontakt 8-7f300f74-2400d60a
+#7816d1163d856db3
+#e21cd4058e9b6707
+yes
+LADSPA-SINE Player-1d247072-25c3980b
+#c35c419084e9121e
+#ce925782ac6df612
+no
+CLAP-Kontakt 8638-74944302-5e5e04ce
+#83608f0b390ab1b5
+#4245e0fa95748dac
+no
+LADSPA-SINE Player-14114ba-6075f0bf
+#cae96978cf2a1ce2
+#90f41e2a2bad1484
+yes
+Kalibre-Ünïcödé Ⓡ530-226f2116-cbc61378
+#df6bc226f32f144b
+#6b90eafb916b5722
+yes
+Kalibre-Pro-Q 4-1c5719a3-eecf43ec
+#207be7e4d95ffd35
+#5c64eb7ef37013ff
+yes
+Kalibre-SINE Player-1f928a46-5032478f
+#ed2fec3823d04aa0
+#6c14bb8b0064be13
+yes
+AudioUnit-SINE Player-22230c26-a213acb3
+#e52ad452d57b7c3e
+#2d945fcc5886b6b0
+no
+VST3-Ünïcödé Ⓡ251-1c5719a3-42839a95
+#551b5fd208a64ac3
+#7ff573b50a99a034
+yes
+LV2-SINE Player-8dbdc286-12b7bca1
+#65eeec375b36b31b
+#e84820689be38d35
+yes
+CLAP-ValhallaRoom392-4f7fe504-819a7572
+#7dceae7f9b569b70
+#d9fe4725b120ba70
+yes
+VST3-Ünïcödé Ⓡ102-f7f38228-2d39b78b
+#70c3f4156cc47645
+#8cf4dbd9fbdeb163
+no
+LV2-Été-1c5719a3-8546fab2
+#f1e07b0660e196fa
+#64e9d800ca83a9fe
+yes
+Kalibre- spaced 479-22230c26-b6ba8b66
+#53126a2f7572e5e5
+#b3d9d8fdf439652d
+yes
+Kalibre-日本語-c3ba298f-cb8d293d
+#96903ab572374298
+#fb77ffc6a8980ada
+yes
+Kalibre- spaced -226f2116-ff247a60
+#e26b4882f4206ed0
+#ee4fad036b8f0b87
+no
+VST3-日本語-27d0f220-307ce03
+#69fa86ecb0d65759
+#68b3fc72dc3c3757
+no
+LADSPA- spaced -a08f0069-7b8e4eac
+#74cf4a0159441866
+#69f213037d427a3a
+no
+Kalibre- spaced -14114ba-efe4e24f
+#43158378ef90806f
+#12590e30079fdc57
+yes
+VST3-日本語-bee3acf7-417e49a4
+#c82687d77d13b745
+#ee3d8602897d857c
+no
+CLAP- spaced -a08f0069-938df47c
+#e534f8dcdd45f8a7
+#1f1d69ae8986b8bd
+no
+VST3- spaced -22230c26-e9e055ca
+#48366ed4da7fdae9
+#3e5434c9c6917ba7
+yes
+VST3- spaced -226f2116-1b4b7eb1
+#03b7a96700cb7815
+#6de30082d3c23ba6
+yes
+AudioUnit-Serum-226f2116-4bb84752
+#e6cf000dfcc03367
+#ee2be506da72ed1d
+no
+AudioUnit-a&b<c>"d'-4e7dea8a-c088654
+#86b8623369ca6ab7
+#413d5cdef67e7f91
+yes
+LV2-Été-5282b299-fef4e18
+#8a214007ec75ca64
+#9cacc1ced5fa8c6b
+yes
+VST3-Serum-2400aafb-4521e23
+#d353884208f2e304
+#8a587919ecdc04f2
+yes
+VST3- spaced -a08f0069-41243e9f
+#fc3a0d55641d2b1b
+#d3c15fb02afa2699
+no
+Kalibre-Pro-Q 4687-226f2116-ccbd86
+#ff5b0783e9a24d30
+#0a521a640a55e07f
+no
+Kalibre-511-1f8c5356-f59b494e
+#149386fb47628228
+#f567492241554776
+no
+AudioUnit-ValhallaRoom526-a08f0069-a36f0cb8
+#a240a71478d76cdc
+#98fa7dcefc61318e
+no
+CLAP-SINE Player-22230c26-b56293cf
+#c00c6301f414e0f1
+#eb7c98f976ccfb40
+yes
+LADSPA- spaced -1a3d8f65-fd560b6e
+#2b8a3815a61781be
+#baaccd67b2d71afb
+no
+LADSPA-Ünïcödé Ⓡ-4f7fe504-78864118
+#2e8b8d0795c5b275
+#ff38b10c371022bf
+no
+CLAP-Ünïcödé Ⓡ-57fb149b-824d833c
+#4834ea5e1a61fa03
+#11b49ce5167e6cab
+no
+CLAP-a&b<c>"d'-22230c26-805d8dcc
+#2b11254eb2ccbd1c
+#fbd0ae5211e17cbb
+yes
+LADSPA-Kontakt 8-1f8c5356-be59baeb
+#e1693f14ddbe15ab
+#724fb56e7f1e1965
+yes
+VST3-日本語-b0601032-948f6485
+#240eb5ea09969a9b
+#27651c0596174ed9
+yes
+Kalibre-ValhallaRoom-f3f2afb8-86f4f71c
+#c242ca5f8a081905
+#f3dc3b90ea58857d
+no
+VST3-日本語64-4b44248a-907508c8
+#9135cc267892d742
+#54346ebe0bac471d
+no
+CLAP-Kontakt 870-1acc2219-a05f03e4
+#117fe513a04ec1e6
+#cdcd38f948ab8e20
+yes
+LADSPA-日本語-a08f0069-a92f8b60
+#9892ee3e57328e93
+#8ad0d1fc862bf5ef
+yes
+Kalibre-Été-1c5719a3-4691add1
+#130040c72436fb1a
+#993c4bee7ce0472d
+no
+CLAP-a&b<c>"d'607-1d247072-232a0d40
+#977cfef00b5e3289
+#40a80b1ea3884688
+no
+LADSPA-Ünïcödé Ⓡ-1d247072-ff20e940
+#e18c589aa9da8882
+#75e18a1bb628f0ae
+no
+CLAP-日本語-a08f0069-dbf599ff
+#6b9cc9b507fddc5b
+#04c11a7ef54e70ea
+yes
+LADSPA-Pro-Q 4113-f7934bde-d658340a
+#5716ec4289bd96f6
+#ec4d592a1f99cd5c
+yes
+LV2-Kontakt 8418-bb2cce5b-4235235
+#149ebe40d66e2eea
+#91cc1a735b750c86
+no
+Kalibre-SINE Player43-14114ba-7c76b423
+#97fd28f09bbb08b3
+#5f94abf958b2e982
+no
+CLAP-ValhallaRoom889-4f7fe504-5a0dd800
+#1dff12c226661700
+#94be54f5471a7ddd
+yes
+VST3--bee3acf7-b101745a
+#553d3905c603d0b9
+#820b5ae204704191
+yes
+Kalibre-日本語108-226f2116-7b5ecfa5
+#bf0bcf32f450812b
+#e764ea8a99309b95
+yes
+CLAP-Pro-Q 4335-a08f0069-11b225f1
+#1dc9d77e3297a263
+#6c8c9de7b41170d7
+yes
+Kalibre-Kontakt 8-4f7fe504-48a64d0e
+#aa5d393b893f30c9
+#85a1fb730cfca4fa
+yes
+VST3-a&b<c>"d'656-22230c26-9fab682d
+#7dbbadc2a34090c7
+#d02e03be22c3b578
+no
+LADSPA-日本語-22230c26-1d668008
+#6bc7223db53cd7f9
+#258af38939d94d85
+no
+VST3-SINE Player-1f8c5356-c280c02b
+#1be64e6fb0c82e71
+#80289d584fb672cd
+no
+AudioUnit-a&b<c>"d'-14114ba-6ca46795
+#168670d975b50a07
+#38019663c3a86187
+no
+Kalibre-Serum-1d247072-87edce0d
+#2da4962cfe93255f
+#df50949071f7331b
+yes
+CLAP-Été341-cdae0d70-4967c8c7
+#a4a2b28cfa4a5c11
+#6213f48b4f2d0788
+yes
+VST3-Kontakt 8-963279da-c4b6a06a
+#35d053de5209816d
+#83e3f7fbf3a86ef5
+no
+Kalibre-a&b<c>"d'-b8df1cb1-5c353dcc
+#483bb8eb256f1e39
+#0d8dbb2df0797427
+no
+AudioUnit-Pro-Q 4-1c5719a3-85d50f34
+#f86e90d3df99b542
+#abe8476120ecd514
+yes
+Kalibre-Ünïcödé Ⓡ-8fd50c3c-f1c9fd9c
+#f0772413e10fa444
+#3df971207172a559
+no
+LADSPA-Serum919-4e242c44-f65804e9
+#5096ef824139a7ff
+#388f56f8f174327d
+yes
+CLAP-Kontakt 8510-4f7fe504-36e7f625
+#2eb6d33b1e038e21
+#149c2a273242d7e1
+yes
+LADSPA-Serum-301415c4-df9cc633
+#208e13ab51bf9a0d
+#44f8f978af0f2893
+no
+CLAP--89ebd575-a68471f3
+#25a74c93754e272f
+#d3dbe2ebe6f4be17
+no
+AudioUnit--4f7fe504-2335d809
+#fabba43927d76a6c
+#1dab354a3843f164
+no
+Kalibre--226f2116-cf1553f6
+#8dd853420fe5c2e6
+#a0179cdc120d2d7c
+no
+VST3-日本語458-bee3acf7-66e2ba64
+#41c72c7ce633237f
+#f9f7b4305e9b4755
+yes
+LV2- spaced 403-1d247072-3bb19f80
+#3ec16998f805db37
+#295d81f41fc94ae7
+no
+LV2-ValhallaRoom430-bee3acf7-be2d652a
+#4e6e88653ded2385
+#ec3f6ec9088f03eb
+no
+LV2--bee3acf7-564e9d0
+#b8d1d648e8ba2a9d
+#2b8771aa7849ebb7
+yes
+AudioUnit-ValhallaRoom-4f7fe504-dd61dbb5
+#8a68f705dd08eed6
+#cc272d5fddd59422
+no
+CLAP-Kontakt 8-14114ba-f3e69a32
+#34299a3e0b340dd6
+#f6d338e235766565
+no
+VST3-日本語-a08f0069-1807094c
+#5e7cd23c912348b7
+#21fad66e404615bf
+no
+AudioUnit--1f8c5356-efeed916
+#1e2f49bc99ba4f5b
+#a93d8ea56e255c9f
+no
+LADSPA-ValhallaRoom-301415c4-28fd6ed4
+#1bb6b1cad819fe92
+#134c800681721624
+no
+CLAP- spaced 542-cdae0d70-9c6060cc
+#6155da759de15b1a
+#dd2610cb33c57436
+no
+VST3--e63627c4-93751ab1
+#c969dbc706f18d4a
+#0d9f80830611dfbe
+no
+CLAP-ValhallaRoom471-cdae0d70-6d7558
+#0973e7821d8bd157
+#5244aa1a446ac56c
+no
+LADSPA-Ünïcödé Ⓡ737-23f3a590-ff5674aa
+#d8bae6f06816c82e
+#aa643dc2d74c52df
+no
+Kalibre-日本語312-1d247072-5919c4a3
+#4b7e66afcbf86faf
+#a3c9769f65d856fc
+yes
+LADSPA- spaced -5fa078d0-a3268641
+#6e5a4e51d13fe564
+#1bd9905f15bbb153
+yes
+CLAP-Pro-Q 4231-e5a9fedf-31a22880
+#19c200ff9d0da093
+#1d3a52a176c05907
+no
+AudioUnit-Été-56e00eaa-8817efe4
+#5b3a52942f0e4b80
+#2bb768461a1b799c
+yes
+CLAP-a&b<c>"d'-f33e9a-408407f3
+#11a0abdcb1a1f269
+#9078cae74470f561
+no
+LV2-ValhallaRoom-1f8c5356-13224db8
+#c157ef917cf70d21
+#fa659e949eecab87
+no
+Kalibre-Ünïcödé Ⓡ197-63584848-8fd71224
+#9054ff3643fbff4d
+#b854f83214854c0e
+no
+AudioUnit-Pro-Q 4-4f7fe504-2c39da2b
+#77590933479e78cc
+#e46ff6972c138021
+no
+CLAP-Ünïcödé Ⓡ-14114ba-11535c25
+#e33f44ff60a62213
+#60552c251bd3e831
+no
+AudioUnit- spaced -54c7d461-c1bc0bd3
+#1866d7e1dc597060
+#2f6e720992f984fc
+yes
+CLAP-Pro-Q 4-301415c4-132830cf
+#cd8e650dc113f49f
+#3eda766fc5738839
+yes
+CLAP-Kontakt 8-226f2116-15360433
+#0786348c9505da2f
+#3fd3c1606c054358
+yes
+LADSPA--9645fda1-4213505a
+#b316e545e204e267
+#92afe8cb6c82febb
+no
+Kalibre-ValhallaRoom-226f2116-aa0ea328
+#0d77310643c96397
+#c478132f2072c5c7
+no
+CLAP-Été463-1d247072-cc576091
+#1fbe105c694618ef
+#dae0a660a87555f7
+yes
+LV2- spaced -f0b0017c-beec0c70
+#cf40b6e31e8811f4
+#7c41c84179f258a6
+no
+CLAP--301415c4-9c24691a
+#40c9bea4104b1f12
+#602dd39cb3700bb8
+yes
+LV2-Ünïcödé Ⓡ-e0c3524b-d2e8f307
+#a9e0fc0ed2f1c368
+#bdb324febb59b240
+no
+CLAP-Été-dbafa188-cd9da435
+#c310402745dfb06a
+#5abc6d6eaf303836
+yes
+AudioUnit-Serum-4f7fe504-6a004925
+#f8205eca6934b389
+#d9531b01550649af
+no
+LV2-Pro-Q 4-ddfa6a89-fac21d1d
+#008fd7b07d1f9296
+#0723accef2df433e
+no
+Kalibre-a&b<c>"d'347-f019e7bc-956efb98
+#d678e05f09b17b69
+#20f39fd51de59724
+no
+LV2-Été-301415c4-9ea1b2ee
+#bfad6777e0e54e1b
+#c30d2aa7a6703eda
+yes
+CLAP-日本語138-22230c26-6d448611
+#71468dad1103cde1
+#b96f9701da89ef84
+no
+LV2-Pro-Q 4964-14114ba-b71a9793
+#fe63617405eb3b18
+#21b9de5c36149506
+no
+LADSPA- spaced 282-bee3acf7-b1156650
+#e31939fd455d1e7f
+#7e927dc6d6fb5614
+no
+LV2-ValhallaRoom466-4f7fe504-9f6d3621
+#fe2f2722dd057c18
+#d0272d0d09118ecc
+yes
+LV2-a&b<c>"d'-7eb50b06-f416dda9
+#44df72f33e295a60
+#7f08392eab702335
+yes
+LV2-a&b<c>"d'550-226f2116-da5742f9
+#83171bcc5c083535
+#ba31c84dc7fed851
+yes
+AudioUnit-SINE Player277-a08f0069-93aae8c8
+#2952db2b030a315a
+#e0da106451e833b0
+yes
+Kalibre--1f8c5356-e538365c
+#ae81fcf052c3c21e
+#30fa8a86c139463c
+yes
+Kalibre-Kontakt 8570-1c5719a3-65e87d4a
+#9ed01c98a32436fa
+#07632b689097d12e
+yes
+AudioUnit-ValhallaRoom-1f8c5356-820ec618
+#e476e42e79fcc27d
+#730d715fa43c4dd7
+no
+LV2-Ünïcödé Ⓡ885-301415c4-644e514d
+#95a728054bfecf66
+#bbf235091967e781
+yes
+AudioUnit-ValhallaRoom-7479962-83c0c797
+#f65048d56cc8690c
+#e7e28e6f8cffd536
+yes
+Kalibre-ValhallaRoom-f500428e-43ae5b32
+#4e738303e844a660
+#14d9d48750f9ceaf
+no
+Kalibre-Ünïcödé Ⓡ-8878269c-20a71276
+#3a175f0e89a8e8fa
+#0187d24ec5a623be
+yes
+LV2- spaced 637-226f2116-325bf2d6
+#5e7cf5dce9298ac9
+#c283cb2b12397b25
+no
+Kalibre-a&b<c>"d'689-1d247072-1397791a
+#cf5981e16df4c52b
+#b4f90566a506d7b8
+no
+LV2-ValhallaRoom-14114ba-5ca5896c
+#bee5967dd5fc7ea8
+#26a98b77ff2945f2
+no
+LV2- spaced -22230c26-d377c2ea
+#747ed1fbd9179c02
+#5f39a2c373f32018
+no
+VST3-Été-2b5bd294-34ff8e3c
+#4fa4c08bf9987e62
+#409e20cc3f8eb810
+yes
+AudioUnit-Kontakt 8-a08f0069-68c40fb5
+#b24d862fe068f12d
+#ee7343a1e67d3f80
+yes
+LADSPA-Kontakt 8-1c5719a3-a2ca159b
+#c5946155acfc5e07
+#65af7472662eaf81
+yes
+CLAP-Été-301415c4-c41a8528
+#bc37404058da0b70
+#3d42cec934ba22e6
+no
+Kalibre-日本語527-d59311e2-f655eb00
+#5f8d10c254a57552
+#ce580fbc0de9b672
+yes
+Kalibre-Kontakt 8-14114ba-e6cc0185
+#748e9aaf50fd69b9
+#fc254a3da7ddeaac
+yes
+LADSPA-Été-22230c26-8b929086
+#b0947d7511ef69cc
+#9452485901f7edd0
+no
+Kalibre-Été-9d432563-b3d9315b
+#2015951ce38b11fa
+#eba86edce75898aa
+yes
+LV2-ValhallaRoom-a08f0069-72e951bb
+#e395fc6e3bf5679c
+#a58be1041fe70829
+no
+LV2-Été669-14114ba-79b40370
+#1888cdc5dea99c1e
+#fbdf9f9ec49f85f2
+no
+AudioUnit-ValhallaRoom-4d65df31-12b41a1d
+#3d6f8aa6798e8c18
+#0280950b3d5f76fd
+yes
+Kalibre- spaced -c0761428-1701eb4a
+#3b286f702cfff41b
+#f37060aa719129df
+yes
+LV2-Ünïcödé Ⓡ-8b8ace81-423c1edd
+#e7fb276b9ff83eea
+#4e5319e9cb2303fc
+no
+Kalibre-Pro-Q 4-1c5719a3-2e14c627
+#f540e1af877c8eb2
+#1c69a505ec5542fa
+yes
+LV2-a&b<c>"d'-17d45b09-5e6f93e7
+#ca44a902a29c7862
+#0be2151d097c71c0
+yes
+Kalibre-Serum-22230c26-3b2c0fd5
+#4058bd0e6977d737
+#77e9ec99119c88b5
+no
+LV2-ValhallaRoom-14114ba-cfb8539b
+#6d6a3b59c76ab67d
+#d244336af1312a1c
+no
+Kalibre-Pro-Q 4-1f8c5356-8839e54e
+#a1894f0a21c89ca2
+#6079e7d4edf7d2e7
+yes
+CLAP- spaced -1f8c5356-4cf72174
+#53eb461e9407375f
+#284b68ac308712ad
+yes
+LADSPA-Été214-4f7fe504-8a3c3042
+#e1b38e1b0041e5fe
+#26687d4770c4fda6
+no
+AudioUnit- spaced -d71305f6-220d2895
+#78d37ceb9ee512ab
+#913bc94b3898d6b7
+no
+CLAP- spaced -226f2116-58b58df0
+#159fcdd735555aea
+#a34d829fb723a37e
+no
+VST3-日本語-8a83ad3c-99460605
+#ed0aad5b666ec059
+#1007c369c66937b8
+no
+AudioUnit-SINE Player-3a4b9dd6-44bccbe8
+#8b5d4db8788219b8
+#8ba5d4fd3babc434
+yes
+LADSPA--22230c26-5dc00bd
+#87c795b35e417c3c
+#ac8646eb0acdbcd4
+yes
+CLAP-a&b<c>"d'893-ab528f06-c3bc2d8b
+#b82c20142a06647c
+#11e62f926862bb53
+no
+LADSPA-Ünïcödé Ⓡ114-14114ba-d817c7a7
+#171001095e150a1a
+#4585dae85246a8fb
+yes
+Kalibre- spaced -a08f0069-1f6fb347
+#28c576a082540845
+#d59ac85e3d250713
+yes
+CLAP-Kontakt 8-a08f0069-2711f155
+#9e534c9600aad4aa
+#1b3de99d97f512a8
+no
+LV2-Été-14114ba-b4b84884
+#b06aa154c0fa0153
+#3c67d308e1203464
+yes
+VST3-a&b<c>"d'-cdae0d70-f2f91a92
+#3a90088c63953535
+#b2a2e653c8da88f0
+yes
+CLAP-ValhallaRoom241-4f7fe504-f9cf62b3
+#5bc131f86dd177fc
+#869aedcd3c8d219f
+no
+VST3-日本語821-a08f0069-e804db0c
+#cc67ff274b5c8f9c
+#d7419cde0984cb23
+no
+Kalibre-日本語-307c1a78-e0aa4649
+#23af3743a1f375aa
+#ae662f43b3e7daa5
+yes
+AudioUnit--cb970e7b-98b3e2ea
+#68697c4dcecbb61e
+#2d679748ae9af960
+no
+LV2-日本語-24b623b3-2301c654
+#730fcb79853ae664
+#870757ed6fcbbc5d
+no
+LV2-a&b<c>"d'791-e114f20a-d108bfde
+#6e0606b838260cd9
+#af9fc13613a682dd
+yes
+CLAP-ValhallaRoom275-a08f0069-9103a0c3
+#7b20ea0446039637
+#7e18822ad2180d3b
+yes
+Kalibre-Serum-191b34a5-c5034df4
+#61978de9a8abca48
+#673fffac696f5081
+yes
+Kalibre-ValhallaRoom-a61f1b0-767d9bba
+#c09561af5599a7c9
+#f9bfc95b7402ec05
+yes
+LADSPA-Serum565-1c5719a3-37672cc0
+#59c6b33ef807248a
+#488ecd9eecb7011e
+no
+AudioUnit-a&b<c>"d'-bee3acf7-8d326a15
+#186acebc5c5264b0
+#15b1c6ac436d216b
+yes
+CLAP- spaced 600-1d247072-f818e8a4
+#49640dc21e4b18a3
+#f69ccfc6f10bd7c3
+no
+VST3-Ünïcödé Ⓡ-1c5719a3-ebddfbc
+#bedb50ada29b6718
+#ae671ee6e5c56cc3
+no
+AudioUnit-日本語-5cb72d61-f83c38d0
+#4fecc5535b66fd87
+#3091d65548b55882
+no
+AudioUnit-a&b<c>"d'-a08f0069-b4a0d727
+#0d60b38bf49ea9a1
+#ccbb7b0522c8050d
+no
+LV2-Été-1c5719a3-f5a324bd
+#ca7c2b8895adb760
+#3838519bc8715866
+no
+VST3-ValhallaRoom-cfd453fd-da6c1282
+#281b51c57a436976
+#cae35f75b0b5c456
+yes
+CLAP-Pro-Q 4-2b256190-80519bd0
+#4d3e092b7646e886
+#b2f97152a655dfca
+yes
+CLAP-Ünïcödé Ⓡ-14114ba-d03c0ffc
+#e2a85ab51e2062f5
+#2e7c3398cc3dbf9a
+yes
+VST3- spaced -1f8c5356-debb1bae
+#85ce86ee8633dd8a
+#92c0764a1e5bd0b1
+no
+LV2-Ünïcödé Ⓡ71-8b358a13-5817b1aa
+#079560014d9b9e74
+#dcb6c684fb6b4eef
+yes
+VST3-日本語-22230c26-d751301e
+#8b94dcda1b4c68f5
+#261c6cde54e86bb0
+yes
+VST3-Ünïcödé Ⓡ-8c6d8fb4-26e51ab3
+#deb88541576f9de2
+#d08276e479cef3f1
+yes
+VST3-875-22230c26-a4b18685
+#6343acd99cb97da8
+#e012a1d58a8136e5
+no
+VST3-Été-bee3acf7-ffd4b346
+#91ca7e7135bdc6e4
+#738fcb2f1b118d94
+yes
+Kalibre-Été-cdae0d70-ed41db4d
+#93c27611f88326b9
+#4772c1878b8bc310
+yes
+AudioUnit-Serum468-2bcf7ac9-53879e34
+#91026c717b7a465d
+#2c42810294b530df
+no
+LV2-SINE Player676-6994601-e7c70cf0
+#ef95b21f63cb51aa
+#cd658d6d6bcfe741
+no
+LADSPA-Serum-1f8c5356-6c8e1e62
+#2d377b672a839feb
+#e6692a7857345381
+no
+AudioUnit--301415c4-ace321c1
+#c32ef86710d38bf9
+#54f627269fb4fe93
+no
+CLAP-968-301415c4-676d645
+#cda85055eb6f315e
+#2463cd7a2f26a54c
+yes
+LADSPA--a08f0069-d2a07ef1
+#a2c69e0b5eec37c8
+#9a2bee9ee396bf0e
+yes
+LV2-a&b<c>"d'-491d3364-4affe2a5
+#b2789a5800c00636
+#65dfe38e8ab3f157
+yes
+LV2- spaced 400-1c5719a3-a2d70455
+#c47e749e7dc9c43d
+#c32a0cc7a30d8577
+yes
+VST3-SINE Player-301415c4-ee423aa5
+#53f1912b73444377
+#b5dbe813a8e9adb1
+yes
+VST3-Pro-Q 4-226f2116-1801e4b
+#fbb74e6fae835f95
+#ef88b05bbd9180db
+yes
+AudioUnit-Ünïcödé Ⓡ-a08f0069-7cc862b4
+#5a6a22771c45ea83
+#efc2398a81537e41
+no
+VST3-日本語-1f8c5356-bce72b77
+#3632cbd5fcffb319
+#092a2a5d4fe1d691
+no
+CLAP-Pro-Q 4226-93068e6f-eb80cc44
+#c28a071436ca3f70
+#a95d08e50c584d39
+no
+LADSPA-SINE Player-bee3acf7-86b01610
+#d9d7186034272a05
+#5699250281adba9e
+no
+Kalibre-Serum-b62c46a9-e6ec9cc4
+#dfc822ca6d5d39bf
+#623b79463dd66dcd
+no
+LADSPA-ValhallaRoom-1f8c5356-c213b73a
+#47686f9efb658c3c
+#90bf880d1796220a
+no
+LADSPA-Été-14114ba-58d905ee
+#be3bf5ac1b683f25
+#bb776960c5e15225
+yes
+AudioUnit--226f2116-a6a9edbd
+#ad9c58e821c90faa
+#9a34bdc3115edd47
+yes
+LV2-SINE Player-f7ffb402-25b283ce
+#a01e9dace737bba5
+#fd3e2f36d9190503
+yes
+AudioUnit-SINE Player-a08f0069-303c722
+#ca7c4cb488720d5e
+#e02282440b9475ac
+yes
+VST3-日本語-226f2116-58b722e0
+#8e6a68427410c75b
+#49c21ee383b77e10
+no
+Kalibre-Pro-Q 4-226f2116-9b3b96a8
+#9d325217472501e2
+#e66feee3f556cc4c
+no
+LADSPA-日本語-1e7fc822-113c1bdd
+#2ab803ac76622f0c
+#615a947efb0f173e
+yes
+LADSPA-Ünïcödé Ⓡ-4f7fe504-a75c9bf3
+#bae7861a7dfabe4a
+#41640855b572ecea
+no
+AudioUnit-Pro-Q 4-14114ba-8950e501
+#9ea36daa6e5b229a
+#353f9ef476ddb61b
+no
+LADSPA-Serum-1c5719a3-b07a0ddc
+#f71e04fccf13cf05
+#a5efb04f30093f47
+yes
+AudioUnit-Été-7b0b86a4-d39d898c
+#847bc8985dd0c133
+#87a33ad6a7634869
+no
+LADSPA-a&b<c>"d'807-bee3acf7-c6d41d1a
+#6d8f250fc0b2d248
+#f5b550cfb46f9ca9
+no
+Kalibre-Été-22230c26-a22f7a9a
+#e7033fa8f1514343
+#4bce8866a940488b
+no
+Kalibre-Kontakt 8629-1a69b102-25cef465
+#71afd531ef53ef57
+#35c93d8ba8397fb8
+yes
+AudioUnit-日本語-1c849699-5d24c1bd
+#a67933fa72098a90
+#3ed33e0ac6514fbd
+no
+VST3-日本語250-4f7fe504-9980ab4f
+#481eebf619fd39a6
+#a8d1f9811e51f732
+yes
+CLAP-Ünïcödé Ⓡ-14114ba-850c205a
+#f3280bcf9e804002
+#730d98e2e57c7a64
+no
+LV2-SINE Player-1c5719a3-d7dc5664
+#da280dd10a45b657
+#78e5573b286d6fd5
+yes
+VST3-Été59-1c5719a3-65cf3f97
+#5cc6eb33a95e258d
+#f7f3a4913e0ab220
+no
+AudioUnit-Été-c5974043-42acde2a
+#dd0d18e7383ec1c8
+#3a85636ee8d28ac5
+yes
+LADSPA-Serum394-1d247072-beac6322
+#e25f8963c211ba98
+#05892e0531b30d74
+no
+CLAP-ValhallaRoom-ed4bc733-b51ac789
+#f73b7c274918e4f3
+#69f4a96a3723ed24
+no
+Kalibre-Serum908-226f2116-5b8c7c67
+#19dc332e3b115b79
+#e1e72dae507aaec1
+no
+Kalibre-a&b<c>"d'-226f2116-9a415b2
+#28158a43fa0a6345
+#9ea33a80c02d8f38
+yes
+LADSPA-Été-14114ba-f272a97e
+#526991d49b35e42c
+#15133bfa4489808a
+no
+CLAP- spaced 187-22230c26-c2b719b
+#bfa9904a15d757b5
+#46ad6ce22d67a7cd
+yes
+LADSPA-Été-301415c4-6113afe7
+#4d2509bedb9fcecd
+#06a94e03932107e2
+yes
+LV2-SINE Player-1e02fe34-c6daa29c
+#1321f69acdd29ef0
+#6d6b5961f1e6dffe
+yes
+LADSPA-日本語21-1f8c5356-fb7b72db
+#0f0f08e5209aad06
+#4d65cac01fa9d222
+yes
+LADSPA-Été928-22230c26-d1926a66
+#49b6e47c63b8374c
+#f5adc6860ab39572
+no
+LV2-Pro-Q 4-bee3acf7-1ad91432
+#d565b30e72c97859
+#5effcd6bac149973
+yes
+AudioUnit--1d247072-24522bdb
+#ca72758b6ce46ec0
+#44b7fd1cfff342fa
+no
+VST3-SINE Player320-301415c4-6e0e7ebf
+#124c13e1a12db001
+#2a225fdc6caf6e3b
+no
+VST3-Kontakt 8705-14114ba-d706d52a
+#ddf8e8b387bfd0b4
+#848913700ce306c0
+no
+VST3-ValhallaRoom-22230c26-6603fc97
+#d850ed968a4554a1
+#8dfa40a33108789c
+yes
+LV2-ValhallaRoom601-889ebec5-972afae
+#147fb149b83fdec8
+#9b19665f9f056879
+yes
+AudioUnit-Serum361-c4268ed1-d2e92c9e
+#4543d17b7085189f
+#cca9e5427fed4578
+no
+VST3-ValhallaRoom-1f8c5356-a2e3f60c
+#61b40b9adb92d45f
+#c4939b174d534d3c
+yes
+VST3-a&b<c>"d'-c1f71e01-26017e8c
+#f2bbbd75422d3878
+#ab6806da33d75f87
+no
+Kalibre-Pro-Q 4-2e97a8de-6c54b0b7
+#21ec00baa54c86bd
+#40abd66e707e0bed
+no
+LV2- spaced -f098d755-af795bb3
+#71d6077798dc4408
+#b9aa820af54fd7c8
+yes
+AudioUnit-SINE Player-14114ba-acf2b017
+#152c1429b2263a07
+#49ab28a61271b155
+no
+AudioUnit-Kontakt 8-f419b2ba-2c51d77a
+#99f6009a85e2674d
+#7454237d028fc47a
+no
+LV2-Serum-e67992ce-dee3215f
+#99927c2163cb5ab1
+#4de6e3dfc45832b6
+no
+VST3-Pro-Q 4-1c5719a3-16cbcf34
+#008f7695b9c4feea
+#9bcf41e86de98996
+yes
+LV2-Serum400-4f7fe504-ffbc093b
+#4b2da29b1f963537
+#471718d7b7a33e19
+yes
+Kalibre-Pro-Q 4-a8c0a957-eb9c3902
+#044791efaa1fed2c
+#27f4790922c61fde
+yes
+LV2-a&b<c>"d'249-cdae0d70-e2b7b190
+#7fe7db9921f60814
+#94a0734e8ae3383b
+yes
+LADSPA- spaced 368-c8992f92-fe57846b
+#030d28af6243b830
+#eca94b8532a4f882
+yes
+AudioUnit-Serum51-a08f0069-7a905e60
+#dfcf515d7f41d258
+#0e5e050d4e050fa9
+yes
+Kalibre-Pro-Q 4-10d9032a-41bb12e2
+#7ef1ffef6da53e58
+#bd46eab259a686ae
+yes
+Kalibre-SINE Player422-bee3acf7-474b56a8
+#e95f44aa8f4112b6
+#4b34ed372dd93670
+no
+Kalibre-ValhallaRoom-bee3acf7-6b41fdf4
+#f4925426fa4e7a46
+#af006da762bff8be
+yes
+LADSPA-Été-4f7fe504-c812ac4a
+#58cb43416529bc72
+#6b2d36e7a7edfa52
+no
+CLAP-Pro-Q 4809-22230c26-65d49973
+#6eb8789f9a6f71ae
+#e67d738b3f53b0fa
+yes
+AudioUnit--eb080c96-706f05c5
+#2aa8b98a32e94b5c
+#98a4a8e4a74bb69a
+no
+AudioUnit-48-1c5719a3-152b5d6b
+#ecdc8334a8604214
+#6feb4eb53ab83558
+no
+CLAP-SINE Player145-226f2116-8bf7c023
+#f6c72d3be9a82d93
+#b297969f7e20dd5d
+no
+VST3-Kontakt 8179-301415c4-e99cc1b8
+#515bcf0b3a2644ed
+#b80ddcde3d8bad2e
+yes
+LV2-Kontakt 8999-ea98ecc8-25956031
+#12fb189c287e60fa
+#ff75c67f36bd7624
+yes
+VST3-日本語-4f7fe504-85fd5eac
+#41d4cdea22a13c44
+#1f731aa770d59e79
+yes
+CLAP-日本語-226f2116-a5ce9f75
+#68ff4e8bd9a17b07
+#b76cb0c6ce482ba8
+no
+CLAP-a&b<c>"d'-f6ac0857-970f1ebc
+#309f640bc4dc5ae8
+#0f486aee2c71908a
+no
+CLAP-Kontakt 8-bee3acf7-6e3f6b1
+#43a7fc49f08fa318
+#b9c3cd8e0d08968a
+yes
+CLAP-ValhallaRoom-eab15e95-535df5bd
+#b204f3fe84a3e303
+#f7153c24b653cf6b
+yes
+AudioUnit-Ünïcödé Ⓡ-b5195e98-805dcf1f
+#6f3feda6d08eebb8
+#5121627c1ec103a7
+no
+AudioUnit-Pro-Q 4-1c5719a3-652fc1bc
+#d730aed0b053f12f
+#3f0bd209dfd935ed
+no
+VST3-Serum-a08f0069-6546abc1
+#3a5e73b3f300f21e
+#822c2e13c4c6fee8
+no
+VST3-Été532-22230c26-70daee94
+#d7d95196629c9d1f
+#35a736b9f50d4bc7
+no
+AudioUnit-日本語853-a08f0069-b3f2fb35
+#35a3008449079dee
+#fad08e11d79391c3
+yes
+LV2-Serum751-31c362bb-a2110886
+#285781dbb746a98f
+#4b82a272c8335b2e
+no
+AudioUnit- spaced 599-1f8c5356-448be227
+#7134852d60bbf913
+#e871227cc5d78018
+no
+AudioUnit-Pro-Q 4-226f2116-a15fa4a5
+#46df08438904ccb2
+#5efafc590546e38a
+yes
+LADSPA-SINE Player299-298550db-fd07a647
+#c37d7bbcb798053b
+#05fd7df9f762dbda
+yes
+LADSPA-Serum677-4f7fe504-7c00f3e0
+#eb1cb10b5aeeb330
+#9aca4db89960fa80
+yes
+VST3-ValhallaRoom958-14114ba-e3fd0051
+#1e21596d9392edf9
+#b672d6c2a1a43972
+no
+VST3-Pro-Q 4-226f2116-2a5f8fed
+#cb0bffbd7f0c1136
+#5981e25dc473ae64
+no
+CLAP-Serum330-7ccf8b39-b3995e12
+#dcc6c11c09e9c2f8
+#b5a3131ec1d7d2b3
+no
+LADSPA-Pro-Q 4-22230c26-de147116
+#93b8f1ba17a59029
+#4f21f8bb32c7b655
+yes
+LV2-日本語-22230c26-a6dd7dd0
+#e74f4468d7c72e57
+#9c20ea2689479a03
+no
+AudioUnit-ValhallaRoom153-cdae0d70-4fb0b804
+#199d13e5133ce75f
+#0f4f40b7da287155
+no
+Kalibre-SINE Player-22230c26-f1bba8f6
+#7ab9f8165e978e02
+#171ac1fe0fbc5a54
+no
+Kalibre-SINE Player896-cdae0d70-a1eedafa
+#0a02fcceb726ffda
+#aded8cb0e56ab420
+yes
+LADSPA-Serum657-bee3acf7-f41a7eaf
+#16dfc219a21b18c7
+#724087b3a2be6023
+no
+VST3-Ünïcödé Ⓡ869-29f0463-2b71b2c0
+#fa1c5dd271761de5
+#df086297b39d7a19
+no
+CLAP-ValhallaRoom609-4aba7b06-46a9cef3
+#7a1b147b7d248dfb
+#ac6c0440732a6dcb
+yes
+LV2-Été-226f2116-f4b1cc37
+#88befcb5a72918a1
+#415aa1236358225c
+yes
+LADSPA-Serum-226f2116-e8641209
+#ed12a06e077b9a04
+#d8a0e4b2b4a81d2b
+yes
+Kalibre-Été473-a08f0069-5fcbaa9a
+#28941caa8a53a589
+#f553d539e760f962
+yes
+Kalibre-日本語-226f2116-86b708
+#4f8c35950e83a915
+#2138e207030036d4
+yes
+AudioUnit-日本語-ed95421a-691a0632
+#abed7f446c6316cf
+#c0873332c11d07f1
+no
+Kalibre-Ünïcödé Ⓡ-14114ba-b0ffe3b4
+#ddb25207b87c131f
+#d96e73ef68855468
+yes
+LV2-SINE Player-1c5719a3-edf7287f
+#a6145122a26bd4f4
+#94ee2617dcabb172
+yes
+VST3-a&b<c>"d'-4f7fe504-eb05892a
+#02b391ba41a4de4f
+#492c96e9b149170e
+no
+LV2-a&b<c>"d'-6e205384-fc908f8e
+#43efeae556f93e60
+#beecf9bf64cf6420
+yes
+VST3-a&b<c>"d'-14114ba-707cac12
+#a387f622c41796ea
+#b204714caabf2f05
+no
+CLAP-Pro-Q 4770-2034a0c1-8d4cda30
+#0c90971bc4407427
+#aeacbe0d95640bd1
+yes
+LADSPA-Serum-33e51d62-8ff09d58
+#47efed00eb721caa
+#eedbc8cdb977a35f
+yes
+VST3-SINE Player-a08f0069-de3a4a08
+#45c3460f9dd390ff
+#1065ac0eff0acee0
+yes
+CLAP--1d314bc5-a91e9cce
+#8bde2b506ae75488
+#8843a015e0fdc6bc
+no
+LADSPA-Serum-a08f0069-3279a1b1
+#14329fcc2366bda0
+#4e1bf3f7e8fbcfd8
+yes
+LV2-Pro-Q 4-57c4a397-afeca0d0
+#822ec68676146943
+#e25faaba2b54454f
+no
+CLAP-Serum152-a08f0069-bf026dee
+#5747e148d689016a
+#1303e24d639e4a40
+yes
+AudioUnit-Pro-Q 4315-162d421b-10d97a06
+#b82447d79a36a4c5
+#4373377e5d589557
+no
+VST3-a&b<c>"d'427-1c5719a3-16fc4e97
+#bbc919c67a1bf69c
+#f73d15628bc6c949
+no
+LV2-ValhallaRoom-a08f0069-3331e755
+#aa660a5fbb4309e4
+#41b7005f0be79160
+yes
+LV2- spaced -8831dcbd-541bb20a
+#9bc46e782f98f9ad
+#3ecaa3fac8ccf5ea
+no
+VST3-a&b<c>"d'-226f2116-a1fd4d54
+#4e6da8f828f3357c
+#d205377f41e97a1e
+no
+LV2-Pro-Q 4-c60daf05-6a2f82e7
+#e94332cb78f68974
+#5b0b233ea83bca7c
+yes
+CLAP-Pro-Q 4-226f2116-bb65fe6b
+#8fc9373856fdbc0e
+#edd3dadb82ad4eb8
+yes
+LADSPA-a&b<c>"d'-a08f0069-3b6494ad
+#97d9bb374ef33497
+#d7764a0baf178cb0
+yes
+AudioUnit-日本語807-bee3acf7-4164215e
+#655cce91602a809d
+#2a2130a7a5fdf895
+no
+LADSPA- spaced -cdae0d70-ceb6d9bf
+#60e8062e4fd94003
+#cacc5ffc8015162b
+no
+LADSPA-Serum788-f236e9b-b5d8141d
+#7ddd210959bf1681
+#9f082cbde01e8c0a
+yes
+LV2-ValhallaRoom658-14114ba-b48a0860
+#c3c5119d650da859
+#9e8c465bc0ae3213
+yes
+LADSPA-a&b<c>"d'-5478c587-c9225dcf
+#77947c332df86ec3
+#0e5eb906c75ba4d0
+yes
+VST3-Ünïcödé Ⓡ544-4f7fe504-8f01598
+#00d299343ba98257
+#a49e9541ac5ac12f
+no
+VST3-ValhallaRoom-1d247072-2732e727
+#4670edff7dceb521
+#60e18e62eabcf908
+no
+LADSPA-Serum-35986988-4d620c25
+#cf67ce48852f7a07
+#c2e4c298b03ccee5
+no
+LADSPA-ValhallaRoom-c488725a-18f2d9da
+#e7d1fb24e2b0a5fd
+#06d0fd24d53f52c4
+yes
+Kalibre-Ünïcödé Ⓡ927-301415c4-8e866ea2
+#06202a20904a1e59
+#7d13456e4bb6b8fe
+yes
+Kalibre-日本語271-f26baf2b-d5fcce5
+#f3135d062c09ef7e
+#75bcd6b652040295
+yes
+CLAP-Pro-Q 4-1c5719a3-c3c8bd3
+#00ce342bbb1ce47d
+#11fa6d239fc04c8d
+no
+VST3-Kontakt 8788-fa3a5a5a-49c51919
+#34b2bb0df7c4adbf
+#c1c57c0de6d5a093
+yes
+CLAP--f604fc5d-bdcd5564
+#5d061e6f321c8648
+#ac33b49c3676c417
+no
+Kalibre-日本語664-4f7fe504-cdd0010e
+#0d8d9f6b22cf2e82
+#c0e17affca6aa89b
+no
+CLAP-Été491-288f7012-7f15d12
+#1a4d5eff68b3328d
+#c38176c1cc32723e
+no
+Kalibre-Été-bee3acf7-a01b839f
+#5d2581d3e06724af
+#4f24c6a54b1fc5f9
+yes
+Kalibre-ValhallaRoom-4f7fe504-913f9dc8
+#552154d444baf9d9
+#5a5aaee462c19876
+yes
+LV2-Pro-Q 4948-5a9572ba-8561cce6
+#d75ceaaa7f0f2681
+#25e8c66633ec9db0
+no
+LADSPA-日本語-14114ba-a8d0c43a
+#52158558a0a14535
+#abef091bb7d4d709
+no
+VST3- spaced 833-16b9a6da-413a1b46
+#2b40a5408e53e770
+#8727e8f6d04f1bdc
+no
+AudioUnit-SINE Player-bee3acf7-75f215b1
+#89669965e78cb99a
+#94d74f7de0a74c66
+yes
+VST3-ValhallaRoom-22230c26-56980230
+#5f016bc7122fd604
+#71d0b892e739b188
+no
+CLAP-a&b<c>"d'705-226f2116-dbd6d788
+#4461a84593142671
+#96ad03ebef490cdd
+no
+AudioUnit-a&b<c>"d'280-ee9db4d7-32bd4c56
+#6d13187d8170d59f
+#223756afc8eaba5a
+no
+CLAP- spaced -1f8c5356-eee6987b
+#24fe24e9302f19fb
+#ba6061e70d15ad9b
+yes
+LV2-Pro-Q 4627-301415c4-ff9771d4
+#ccd1cd78731ec9c9
+#c24b48818fb0d1bf
+no
+LADSPA-日本語615-fd3f9b19-6c3d5681
+#3c438307b34b3280
+#e06be0754394b541
+yes
+VST3-SINE Player-7b79d4f1-32f6ff81
+#0e97f18b09008fa0
+#2acf64e4f3523d2c
+yes
+LV2-a&b<c>"d'-c42fa1a7-fdabd779
+#f40c121b4e85a4d4
+#44d6790de7937d4a
+no
+VST3-Serum-14114ba-ab6f6e94
+#c5c05bbb63f45c50
+#13a25af26d15d123
+yes
+CLAP- spaced 838-a08f0069-5ff61b8b
+#aeda0e3d375394c6
+#5ffbffb6b9b112de
+no
+LV2- spaced 930-81b39b78-882c59e4
+#93d94bb03d0ccab7
+#20ff616498ff26ec
+yes
+LV2- spaced -1c5719a3-9cba76de
+#067a3ddc49c91e4e
+#315c0766e02c7af2
+no
+CLAP-a&b<c>"d'72-bee3acf7-b0c4ee7
+#71fc267ff0f20422
+#0fb03a188e57d845
+yes
+LADSPA-Ünïcödé Ⓡ-22e20437-afd8d61a
+#d37428d4fcf61775
+#4fe2c68a2b553867
+yes
+AudioUnit-Été-bee3acf7-3f59d3ab
+#15482e07a58f9fb5
+#078fbd69f01f918d
+yes
+LADSPA-Kontakt 8-226f2116-a133a848
+#482f14032546db2e
+#ed8809dfbce71f22
+no
+CLAP--14114ba-4c3aa065
+#630ffcb8920e1df9
+#5d5d1f2fa092df43
+yes
+LADSPA-Été-bee3acf7-ca5ce52a
+#7861ee162a7b4b93
+#b12476ed68e47855
+no
+AudioUnit-Été-37db3266-77d2d174
+#0a78f29e7ff4aecf
+#acb49929d2252e35
+no
+CLAP-Serum-14114ba-62bbad53
+#eb9f90348a65e5ed
+#6586c2628f51294a
+no
+LV2- spaced -14114ba-64aa101a
+#c8c62db413f8fe04
+#b961bc8bfbd9702e
+yes
+Kalibre-日本語-2fb0f0c8-98cb907d
+#77fec563070f6007
+#ce049d7c789859ab
+no
+LV2- spaced 526-bee3acf7-76cad526
+#f38062083665d70b
+#e3988ed8e109ca81
+yes
+VST3-Été416-256fb39f-ccd1a2d3
+#752df3708a4df7bc
+#de812866ebab2fc1
+no
+Kalibre- spaced -1d247072-9b2b47bf
+#b24f429edb96634d
+#b0bd5451e0194ed0
+no
+VST3-Ünïcödé Ⓡ-bee3acf7-abba7de1
+#b57e168929d45c52
+#846eff4a6b46697a
+no
+LV2-SINE Player651-22230c26-2bbcce73
+#82bdbc9657f7782c
+#0ee2f4c55e34236c
+yes
+LV2- spaced -7a683398-297bd780
+#e0f70416e69c6449
+#e4199d5ec5b27fc5
+no
+Kalibre-Serum-4f7fe504-a7d81f16
+#2fd3b220096fccde
+#f1dd8e6a9bfe1898
+no
+CLAP-日本語-226f2116-a7f27a1f
+#c950d76cb65e28cb
+#bc25bc2918202527
+yes
+AudioUnit-a&b<c>"d'53-22230c26-d238af7d
+#9a77056bcfb394a6
+#b67b3bcfcd5d4518
+yes
+Kalibre-Ünïcödé Ⓡ-301415c4-f5233150
+#14fc26af8ce998e6
+#41a5d6bf457de0e4
+yes
+CLAP-SINE Player-226f2116-59def6b5
+#d17a059aa45f8acc
+#617ec4f160bcb3b3
+yes
+LV2-日本語-450c0379-53f16e8f
+#e2436bbd7dd7f74c
+#d99b03f372c28064
+no
+VST3-Ünïcödé Ⓡ802-8ecadb78-fbfebed6
+#20587948e37b69e4
+#c40eb9005e228268
+no
+LADSPA-Serum-18eda2f3-cc4c1b95
+#ad89b8c9ae4d1a71
+#5980ed73c04f3857
+no
+VST3-Pro-Q 4-ed85d418-dcbc4aea
+#db1f230a9c358d36
+#faf83ae1d8d57432
+no
+CLAP-ValhallaRoom966-cdae0d70-449882ac
+#d8254cd2ed96e580
+#caa7fe45437a430c
+no
+Kalibre- spaced -24fe64f6-598a5526
+#a04963a458de7eb1
+#e8517f1088775a17
+no
+LADSPA--bee3acf7-da755c28
+#169e6da9858d417f
+#9ceda33024326aa9
+no
+CLAP-SINE Player-cdae0d70-ab3da207
+#2c89e1b6f796100d
+#4ec695193f8a9dbe
+no
+LV2- spaced -301415c4-1453e20a
+#a592e568c58f2d62
+#e6340a7eac74a1c0
+no
+CLAP-ValhallaRoom-1f8c5356-50c45664
+#0da67d603ff1bd4b
+#b759d601e777b5e9
+no
+CLAP- spaced -1cf1c7eb-afeaae65
+#2cbf604d20b86ade
+#488eab478aec1f48
+no
+AudioUnit-a&b<c>"d'-1c5719a3-bd8206ac
+#9678cf5942b8401e
+#05bf2e5f83f47daa
+yes
+LV2-SINE Player-1f8c5356-690048cb
+#34c2f74f8ef912c9
+#e5c8af0fd2ad6637
+yes
+AudioUnit-a&b<c>"d'-a08f0069-fec8ab9b
+#93209b5e35c66af7
+#263b654c1f2e3e8c
+yes
+LV2-a&b<c>"d'-f96b11ba-682a1b9b
+#2a28892906b301c9
+#9c8a13ce3e41df6c
+no
+LV2-Été-90b10502-40eea0aa
+#882ed3eb4127963d
+#1542c334c35faf15
+yes
+LV2-Kontakt 8-301415c4-f019059f
+#17fae2d9d46a617c
+#637d31ee5c84963a
+no
+AudioUnit-Ünïcödé Ⓡ-b36efb4d-55695d93
+#cf312963b4f279da
+#ca3f63bdae9d30cd
+no
+Kalibre-380-cdae0d70-ca7b68bc
+#f868d49a4f4b9cae
+#c6fb28de2a76ae00
+no
+VST3-Pro-Q 4-4f7fe504-158c2838
+#1a30854a20901ef3
+#d7a45ac8c7dd2ab6
+yes
+CLAP- spaced 997-14114ba-2e566fcd
+#515340ff65c265e4
+#2cbdafb4e755644e
+no
+AudioUnit-Ünïcödé Ⓡ-4f7fe504-16af3739
+#b3b066b0a5a836a7
+#bf27bbbde9f0af08
+yes
+Kalibre- spaced 395-1c5719a3-17dd7bde
+#a4a7d7909d0cd473
+#140198202e1d2e9f
+no
+AudioUnit-Kontakt 8-cdae0d70-a7e43662
+#5572c5aa85031c30
+#11fc4b0a6d8c8935
+no
+CLAP-ValhallaRoom811-14114ba-54a83612
+#4afaccb6de1f241d
+#8c3d746f4bb11b33
+no
+LV2-SINE Player-a119b8a9-5c95e6ea
+#56e52cf07d9be85a
+#7c659e7d2b72bd00
+no
+AudioUnit-143-c2edd108-eb9ea34b
+#90aa3962abbd8ba2
+#74e34fa9004dbaf2
+no
+LADSPA-ValhallaRoom-1d247072-ca5005cc
+#d35c63b192d2374d
+#912f1fa1782eb9e1
+yes
+AudioUnit-Ünïcödé Ⓡ-226f2116-8e759065
+#aad6953fd20e4cc6
+#e0df95e89e32bc11
+yes
+LADSPA-ValhallaRoom-1c5719a3-d2660cb5
+#5b0878253811051e
+#e417222063b931a4
+no
+LV2-Serum52-22230c26-67b14015
+#ba412ef078ed2045
+#6d159ba450694c07
+no
+LV2-日本語791-1f8c5356-6c0d9478
+#d774cfcd70292937
+#e9627226a2624ee4
+yes
+VST3-ValhallaRoom-a08f0069-984cf6a3
+#678d333da00a694e
+#dc56dc74f884bfec
+yes
+VST3-Ünïcödé Ⓡ-1d247072-d5c0dedb
+#b886d207a1367dbf
+#2c510b66dd52768f
+yes
+LV2-Ünïcödé Ⓡ-b8398bdf-fc025253
+#a2ff2e02557acf4d
+#918de17dd5b84612
+yes
+LADSPA-Serum-1f8c5356-a62858cc
+#4759eac06c9517d3
+#d912a0750f1a7f73
+yes
+LV2-日本語-226f2116-c8f5efa7
+#134a4cd9cfe2f0b5
+#a87e50580b797852
+yes
+VST3-日本語-1c5719a3-ee00baba
+#955f2e017c951b66
+#0fabe0737da0aab6
+no
+VST3- spaced -23d9cac9-537fcfab
+#44f530fb9d002390
+#e3222929aa8f2a45
+no
+VST3-ValhallaRoom319-4aed273f-34c1d2c0
+#1227eb60de694b63
+#b666a398f28b0425
+yes
+Kalibre-SINE Player562-53abd35e-367dd6d2
+#4a22068aa058683a
+#b5532588b032e19e
+yes
+CLAP-ValhallaRoom15-22230c26-3762c24d
+#7bc31c5f13f22e3e
+#3d43acae0e6c6fef
+yes
+Kalibre-Été-bb2fa1cb-b36f499e
+#5c44d69b6654f464
+#3fcd67e88d30ce71
+no
+CLAP-ValhallaRoom-cdae0d70-f7403d2a
+#64dbd08ae34f8f7b
+#d7746a90fe89efbb
+yes
+Kalibre-Été-861a9c17-acea8675
+#6c0248dac955c00c
+#841eccdb417cf8b3
+no
+VST3-ValhallaRoom305-a08f0069-c9b65b75
+#e2aec191f83b39a7
+#afdce627c917350b
+yes
+LV2-Ünïcödé Ⓡ715-a08f0069-a2749ff0
+#23d48aa00df1673e
+#0a060302c73d13ac
+yes
+VST3-Ünïcödé Ⓡ-226f2116-a26b8a2f
+#ad79e80ea6f10f41
+#70b00db52e005607
+no
+Kalibre-Serum-1f8c5356-e929f162
+#643193adba31b72c
+#de7e3c255dc62bf2
+yes
+LV2-Pro-Q 4-cdae0d70-20ffd91c
+#b54424963b770489
+#f0eaa947259a369d
+yes
+LADSPA- spaced -1f8c5356-81fbeccb
+#e0df9164441d656d
+#0d420482f2610039
+yes
+Kalibre- spaced -14114ba-b0ac7bd
+#6c0544b300105942
+#77e9cd901cc4c2ab
+no
+LV2- spaced -39b00d21-4cad321e
+#e01d8b636c60661d
+#156baf11c13bc405
+yes
+LV2-Ünïcödé Ⓡ-22230c26-b8034aa
+#1bc6d2fd15900226
+#5aebd8a78b442f4f
+no
+CLAP-SINE Player-23891031-4aaddca9
+#22b6ed2bf9bd0c79
+#931f528138eb99b1
+yes
+CLAP-日本語439-301415c4-22a081c6
+#9067e7d0dd8e6a23
+#329d53f844ddf493
+no
+LADSPA- spaced -1f8c5356-e5f9dbe5
+#bdd5e965c6985b6a
+#92553512d85d8f74
+yes
+VST3-733-ac13880e-b6558d72
+#0b7d6be4b792a06d
+#fcf2e6e4f01413bd
+yes
+AudioUnit-Serum-4f7fe504-82eda248
+#5a9a6c94bbef473b
+#3fe6cb665ef744f4
+yes
+AudioUnit-872-56234ebf-ef99b272
+#34adcb815a90003c
+#c2523e6bf8da2d0e
+no
+Kalibre-日本語-594fd5af-ac2f610d
+#f22180c6bade78ca
+#71757b031c0dc890
+no
+LADSPA-ValhallaRoom-14114ba-e4d0f45a
+#609b9b8324702563
+#00a5f6048474a008
+yes
+LV2-Serum704-1f8c5356-56c3aadb
+#f584dcc3db52e593
+#1d8e3f2ed4fbdbc6
+no
+Kalibre-Pro-Q 4-14114ba-fe4edefe
+#a7a39c89b4f9bdcf
+#8fc3424e71ebf101
+no
+CLAP-a&b<c>"d'738-1d247072-510b50f3
+#4030dd3c499f47a7
+#57319452a1671f36
+yes
+LV2-日本語-301415c4-c97125fc
+#3f48acf09de0d279
+#f89e43bf0c33a8d1
+no
+LV2-SINE Player-4340baf9-82d6a65b
+#fbf99ee3ceff22bb
+#4f2dd612b4b91e15
+no
+CLAP-Pro-Q 4657-4f7fe504-10f95183
+#8ed51f420aeb3355
+#eee09d3a5c01cc67
+no
+CLAP-a&b<c>"d'-6c3509e1-6a2a5144
+#30178c0a841531d7
+#60ce7aeb7b7030bd
+no
+VST3-日本語-1d247072-d29da765
+#85ddce9cef6c77cd
+#469c593c05c3ec07
+no
+VST3-Serum-7fb7d491-bfe2adb0
+#a15dfe2f8124f701
+#7e611fa06e4487f3
+no
+Kalibre-Pro-Q 4-14114ba-96770b7b
+#e3ce44c224eb2ae4
+#e3d89f4055d34072
+yes
+LADSPA-Kontakt 8202-bee3acf7-892ff639
+#76e0e3cca5ce951a
+#2b5192f1b98d4ec9
+no
+AudioUnit-a&b<c>"d'-4a2a8d56-8673a9c6
+#36cbf5dcb191f4e6
+#20aa36076810f1fc
+no
+AudioUnit-Serum47-1c947e7f-c3b0019c
+#871c3a9544460689
+#a5c9ec8426012b34
+no
+LV2-Serum-904422fa-71e131c8
+#d7c05b2008a6c73b
+#cdb48e68153a6e00
+no
+LV2-Été-e50d06ff-fea9f41d
+#c7521e581ef36094
+#1c0b5afcb5797c89
+yes
+Kalibre-日本語141-1f8c5356-80424a3
+#fb5dbe20dbabea31
+#72bdce11cc6b4756
+yes
+CLAP-Pro-Q 4-bee3acf7-c8e8514c
+#8a04537f200d8d6e
+#8c76269924c56fa6
+no
+VST3- spaced -4115ed7c-47a23893
+#14f325cc2ee23770
+#7d9c210df99892bc
+yes
+Kalibre-a&b<c>"d'-a1780051-3ee111e6
+#93b10b863173994a
+#cd8946c25f511b58
+yes
+VST3-Ünïcödé Ⓡ-c790400f-1c11869b
+#9a48d96d6f408977
+#84d107566de75eaf
+yes
+AudioUnit-ValhallaRoom734-1c5719a3-94f3a615
+#d15cf69edec0ddc0
+#18b236273cfcf5ba
+no
+AudioUnit-a&b<c>"d'-4a3bb1cd-58d057f5
+#e5fa28bbace4cdb6
+#de8debd52cd5a864
+no
+VST3-Ünïcödé Ⓡ39-301415c4-37fdf634
+#fea0e061cda3f2ec
+#3a11278d27c940a5
+yes
+Kalibre-日本語-a08f0069-ce2a139f
+#bcc2cfd5cea75c3a
+#b792ffabb086b436
+no
+LADSPA-Kontakt 8842-f3c26e80-5fe3344f
+#eb1ec055e971b815
+#de5200a8e057e2fd
+no
+CLAP-Kontakt 8-301415c4-919d5620
+#86f0d201537acf00
+#6594f2bf1f8787f7
+yes
+AudioUnit--8ecc997f-32c4323a
+#51fa97146561d602
+#6bff7831a16ada40
+no
+VST3-Kontakt 872-80596694-e5e8c57e
+#36dc71894cc6016f
+#941834142083e24a
+no
+AudioUnit-a&b<c>"d'-1d247072-ed46f724
+#484042c3ad9dd25c
+#8854dabd0b1ac89a
+yes
+LADSPA-ValhallaRoom-bee3acf7-81647dbb
+#a2bb4874054cbed2
+#df66ada3e9c6f859
+yes
+LV2-a&b<c>"d'-cdae0d70-d3e628b4
+#5a2c365077bc38c3
+#a7fcd9c8d1356786
+yes
+CLAP-a&b<c>"d'-b1801166-212b3cf1
+#1e0879b93f173878
+#6a170526ec8335ff
+yes
+AudioUnit-Kontakt 8-4f7fe504-d69dfea9
+#f698d83adb158f8f
+#3c87143df6124648
+yes
+CLAP-a&b<c>"d'-8954b161-7af3ad65
+#812ba9bf1f60f36e
+#b75011175865d915
+no
+LADSPA-Serum-58eff912-41b4086a
+#e6dcb73a7b3f06f6
+#0638f12440c0d6ce
+yes
+CLAP- spaced -e68cd5c5-28c189f3
+#955c911b1c31d0d3
+#86c21646a486cc08
+yes
+LV2-日本語240-1c5719a3-974178aa
+#37a8b12bb6dc587a
+#e5d6693c64c931df
+no
+LV2-日本語36-8d17c0e0-769df2f6
+#ece76cd830cfc6dd
+#25156e40dbee8bb5
+no
+VST3-a&b<c>"d'-22230c26-82f614d6
+#11793923a3a6434a
+#791ea36d2b4c9370
+yes
+VST3-Kontakt 8-226f2116-a4286922
+#eda57bde8783a9da
+#95adca9c14bf1766
+no
+AudioUnit-ValhallaRoom874-22230c26-57538826
+#7b4bb2cee8006970
+#a44442b5398143a6
+yes
+VST3-Pro-Q 4-19bcd13c-563e4395
+#0dac8199de3be1fc
+#c84da5f9538fbe82
+no
+AudioUnit-ValhallaRoom-7a04802c-dfbe8ccf
+#a03be979339545c8
+#a4e75f5c2880e009
+no
+VST3-Ünïcödé Ⓡ278-bee3acf7-fa2c24b9
+#d39e3e885f324069
+#5ecdd3a2c7fc776c
+yes
+LV2-ValhallaRoom-301415c4-393afbb1
+#ac6e14ef004b8ccb
+#0c76fbbb7709e077
+no
+VST3-ValhallaRoom805-226f2116-99694ea2
+#12fe1af529a22e3d
+#ab26d7b9eb550783
+no
+LV2--22230c26-3d22373c
+#a16ed145bca43798
+#e9b8b888a3ed25f5
+no
+AudioUnit-SINE Player532-22230c26-fba0d47e
+#133f4b964a951261
+#083a70e30926bde3
+no
+CLAP- spaced -301415c4-7af1c0e
+#aed65f5a1cace1e8
+#4b9d81fac4f4dc9f
+no
+CLAP-Serum-226f2116-3256f17c
+#0a79ef82ca6f388e
+#1edbba97b22cde8e
+yes
+Kalibre-Serum699-bea148e4-c00b6406
+#f37291b97db14abe
+#4859d40b2573d798
+no
+CLAP-日本語837-8abf9535-774481bd
+#384a45540d87b85b
+#5cb60c3b00cb7ab7
+yes
+AudioUnit-Kontakt 8370-226f2116-136c1e77
+#a8530c4ab9c3d248
+#c333fc42a18ccc14
+yes
+VST3-Kontakt 8-4f7fe504-56f15d58
+#6e722120e54dda7c
+#1222c2ab71133ffa
+no
+VST3-Kontakt 8-301415c4-534f197b
+#596fcaad5d4ee26e
+#9e01a1e19f1a2bb6
+no
+LADSPA-日本語-243b1f45-67346ae7
+#803f9082534c66f8
+#89950618fd7e6feb
+yes
+Kalibre-Ünïcödé Ⓡ292-301415c4-455812d0
+#3a5f4f175d98493d
+#bbee10cd18ad3f34
+yes
+CLAP-Serum199-1f8c5356-dd11a4b
+#a3faf38bb216ec3a
+#58a2c10bcc17517d
+no
+LADSPA- spaced -4f7fe504-2663a384
+#5422b256c28296e4
+#e6d1ad75371bc057
+no
+Kalibre-a&b<c>"d'750-1f8c5356-ff9972e7
+#375ea31b9bd55921
+#5c95e0d560cc3016
+yes
+Kalibre-Ünïcödé Ⓡ57-50585f00-7c3dc410
+#9df5c191099ab5d1
+#8b3f687fece52a18
+yes
+VST3-Été-59ae2f33-5fc1650e
+#88c9c4822c371be1
+#bd959dd673356f5f
+yes
+AudioUnit-a&b<c>"d'924-f7b47b14-5172ae5e
+#b38288462348853e
+#cd32a27e1a5cbbbd
+yes
+LADSPA-Kontakt 8-f8ac93c8-9b4b44a9
+#e9794f8ff4794b01
+#3dd8cbed17b6ba37
+yes
+AudioUnit-889-bee3acf7-40e8d186
+#47b31e32a0f3ee6b
+#26863f7f9993810b
+yes
+LV2-SINE Player-1c5719a3-8d85fff5
+#7c3571e123957796
+#cf65b989ab33b329
+yes
+LV2-SINE Player-23446c3e-daaa8050
+#12708242b847eb4e
+#523cfaba2ad654a9
+no
+CLAP-a&b<c>"d'-bee3acf7-6fc5fdcc
+#3425c17dd9ac4dd9
+#c2613b54e927dbb4
+yes
+LV2-a&b<c>"d'-53fb666e-f98a6810
+#94fd942acf99df25
+#ae6a9f7c68477eb1
+yes
+Kalibre-日本語-e3884438-b5163819
+#e26161209fc67e0e
+#b32e0702ad23fe86
+yes
+Kalibre-Pro-Q 4612-1f8c5356-881f11c8
+#368b0efaaf91cbe4
+#ba721a50d8e2dec0
+no
+Kalibre-SINE Player-c138f869-c4df0573
+#27abb1545f220bd6
+#5bf82a843b5629e3
+no
+AudioUnit-a&b<c>"d'200-226f2116-e99dbd5a
+#178e6c5dc3b8da81
+#8d95967e3fe0f6e1
+yes
+LV2--22230c26-473658c7
+#4b8b012f6676635f
+#4e0efa060a3fccd7
+yes
+CLAP-Serum-1f8c5356-12c149d9
+#ea030eede84c26b7
+#524b1830726fd4b7
+yes
+Kalibre-日本語475-294646e5-710135dc
+#8c47da0defc6e88a
+#eebf1b3bdb39d0e5
+no
+AudioUnit-ValhallaRoom-1f8c5356-a7127b
+#d06be907ce448832
+#c2f2a712a7823212
+no
+AudioUnit-SINE Player-14114ba-a5a6ebc8
+#953c68be4638bd1c
+#5441aa65d9bf706a
+yes
+Kalibre- spaced -2836ff18-bb705490
+#7b64965b66d4adf0
+#293f0e8ba4de14fc
+yes
+VST3-Kontakt 8316-aa7581f6-8a653f8a
+#07ea62449459ea08
+#84942b6e2a93a6f0
+no
+LV2-Pro-Q 4-cdae0d70-d142f378
+#a9c53ebaba1f1b89
+#087b5786f29d772f
+yes
+LADSPA-Kontakt 8969-32047920-24dfdb0d
+#85eec20a3ad7a798
+#993c2dc1b6e025e8
+yes
+Kalibre-Serum-fd48adef-59d800da
+#c4133e9aa594d1ef
+#a6707eb96e68a769
+no
+Kalibre-SINE Player-226f2116-ac373864
+#593f2985f2505c99
+#3d54b2c9894c2cf5
+no
+Kalibre- spaced 103-1d247072-26389c8
+#3b813042993416ae
+#429f59a978fa2fd8
+yes
+LADSPA- spaced -301415c4-7ee91f2
+#8d9898e0e4c2b494
+#7ad02d948abb0974
+no
+CLAP-Pro-Q 4-22230c26-ed54afd3
+#743d74252bc96c65
+#74c10dc44fc40289
+yes
+AudioUnit--25d5c097-5aa8ecb6
+#557e881414681e24
+#a3456acc950538fa
+no
+AudioUnit- spaced -14114ba-10300b86
+#19e8c0aed9c96078
+#f076675869280185
+yes
+CLAP- spaced 504-22de6856-c4f5fdba
+#758ec318752a84ac
+#d6aa1089ac00e254
+no
+CLAP-a&b<c>"d'582-34ac1ec6-4e25f352
+#0fecdd3901cc460d
+#980b22303637dd5a
+no
+CLAP-日本語-573b2073-54aa5312
+#5a39a2183b2259d3
+#7905861cda8c3aef
+yes
+VST3-日本語-60c098c3-68e3e354
+#92f63cedd334503f
+#88ac5b05145e24ec
+yes
+Kalibre-日本語929-b0d60510-89f67a97
+#eaadc72afccc8b3c
+#d0e4038b78108731
+yes
+Kalibre-Serum653-1d247072-9d444f61
+#08bacbf2774f4fd4
+#69544d21015a3832
+no
+VST3-SINE Player-928da278-5307cf2a
+#0bb6e13b9044aeee
+#3132fc163cd1ad1e
+yes
+LADSPA-Serum-301415c4-51bb254a
+#152cec39435edf0c
+#3e33a2f851152cec
+no
+CLAP--1d247072-cd9d26d9
+#496005130fae41ef
+#6acbf4d5bf7152f9
+no
+LADSPA--7c95119b-73f76d5f
+#62dba7e5aeb1cc4f
+#732c78cee9cc5b57
+yes
+Kalibre-SINE Player-e3d23d66-f0ac6e84
+#1801cecf8d4f32a0
+#8b351e9e5b3d1fa2
+no
+Kalibre-Ünïcödé Ⓡ-e954cf0-ac687a3f
+#d607dd28f976e5a4
+#055cca63dba69368
+yes
+Kalibre--bee3acf7-51bbcfa5
+#0c1cba2372288621
+#58d22760f851b9a5
+no
+CLAP-ValhallaRoom844-56463bfc-43fa179
+#4646b4a7640e0bb7
+#f8d3beec6dde4eff
+no
+AudioUnit-ValhallaRoom-301415c4-c9de1acf
+#1e8fa9d52c7831d2
+#650db97249288246
+yes
+VST3-Ünïcödé Ⓡ845-bee3acf7-10d91cf3
+#dd7cb545e0111bed
+#ebd7cdb85ec7fe4a
+yes
+VST3-Serum-a119e98f-bd275305
+#6a45cc80327899d6
+#1a8a40eab250b8e5
+yes
+AudioUnit-Pro-Q 4743-56a35489-bba4ca3c
+#f847d5a15dd7a2f2
+#fa7a4a0b555e3e12
+yes
+AudioUnit--4f7fe504-b2048268
+#6dedf2c6aab1b0c7
+#3f7fc5aef6c14691
+yes
+AudioUnit-Pro-Q 4-2b085bc9-9740302f
+#72333122ab6ae7b5
+#5db7399bb8660269
+yes
+CLAP-Ünïcödé Ⓡ-22230c26-64cf93e3
+#dc87351b5ddcc786
+#40cf03c243bfaf42
+no
+CLAP-SINE Player247-bee3acf7-2292c050
+#6c037c4a7ca1142c
+#2a2ab23cafefe82a
+no
+Kalibre-450-baf428a1-e48603ac
+#6766cabb2e24b900
+#c1387cfec185da12
+no
+LV2-Ünïcödé Ⓡ-22230c26-55b31e3e
+#b0ba4f6538ef3d9e
+#60d3eff8982aade2
+yes
+LADSPA-ValhallaRoom-301415c4-3533a608
+#15f25a9e2a46cecf
+#ddddb29f5e153459
+yes
+CLAP-SINE Player-226f2116-3a73c63b
+#a15222e2e0cdbf6c
+#e466bff0d4707c4d
+no
+Kalibre-Pro-Q 476-4f7fe504-31ebe8c5
+#4c96195e86d82900
+#8aaec5b1503c2cad
+no
+Kalibre-Kontakt 8-226f2116-8c0ae8b4
+#ea30bc27748a4e2f
+#9a4b881d96d35999
+no
+VST3-Serum-a23126e9-7d447851
+#fcbc4ff4e4443ae6
+#a1488a3ecc4bf316
+no
+VST3-日本語-1d247072-ed8e2a50
+#1aef3da114d5d307
+#0c58d22f7dfab486
+no
+LADSPA-747-1c5719a3-d03f44b3
+#0867cddd2dcb1a14
+#d601d0e41492af11
+yes
+CLAP-ValhallaRoom-a08f0069-c29be93a
+#593c674a4c7ef9bc
+#bcf8845e646586e0
+yes
+CLAP-ValhallaRoom-4f7fe504-1cfcab0b
+#fe0e5501f6fdc05c
+#afe8ac5ad0d53710
+yes
+LADSPA-a&b<c>"d'-301415c4-e3226d94
+#3169613f2a7c6177
+#84fe6d0dad1f8073
+yes
+CLAP-ValhallaRoom-f186e46-eda7ae0a
+#2d59983a8a940ae4
+#4f2129c3e267eef1
+yes
+LV2-Pro-Q 4-1d247072-ac417f94
+#50e7df7a610d48d3
+#e3c5892950171dbb
+yes
+LV2-Kontakt 8512-bee3acf7-5cb193be
+#8571f45b04318d56
+#58bcdabf211d872c
+no
+AudioUnit-Serum-177994e6-1ed05f70
+#a8368361eddb7356
+#ee305789d41fe3c4
+no
+LADSPA-SINE Player117-cdae0d70-b53ac228
+#4d3ec0c6159f2f34
+#584f2445f059e802
+yes
+LADSPA- spaced -1f8c5356-e76ceb8d
+#d60ed6de3035dc4c
+#48ecceb36ee65e66
+yes
+LV2-Serum741-eda51af5-95b14f99
+#a99c8f21e71eaf2f
+#b91639740e8d73c5
+yes
+CLAP-Kontakt 8-22230c26-8988a34c
+#84cf323b484b560e
+#46222b9c3198cde0
+yes
+LV2-ValhallaRoom-bee3acf7-13090ba
+#d8bd61cc8e9a5ac7
+#a3dd68fd4752b13d
+no
+LV2-SINE Player-4f7fe504-65cb340f
+#9e1200e76a11095b
+#3a6b79f58ad6ec43
+no
+VST3-Pro-Q 4-bee3acf7-a03361c7
+#c6c0a8e5299bbc6c
+#e0104f0468533b5b
+yes
+Kalibre-SINE Player-130770eb-4d1ec23
+#db8c6d109fa9be71
+#8490efe971458583
+yes
+AudioUnit-Pro-Q 437-226f2116-a3fd9cb3
+#9f9919c26b3c52c8
+#78e99921a9a6e8d6
+no
+CLAP-Kontakt 8-112f6e22-c603ba80
+#72a2e42e719c581c
+#aa80710487f25c49
+yes
+Kalibre-日本語-9e9104a7-81d812f7
+#6438c54f2181b819
+#3e7d6a8d1b2d589e
+yes
+VST3-a&b<c>"d'-444d89ea-15317931
+#97104419a1d70d10
+#12baedf52619c032
+no
+Kalibre-SINE Player-cdae0d70-1ee1dc33
+#a9268d4bc9270f7a
+#bb170fda88ddb5ac
+yes
+CLAP-Été164-22230c26-d7338028
+#7b8f7eb8128459ef
+#89bac457c42451b1
+no
+AudioUnit-Pro-Q 4376-bee3acf7-59a0ee49
+#f23238b8adc6d9f6
+#eb8fd03733809089
+yes
+Kalibre-Ünïcödé Ⓡ442-eb220568-99097afe
+#199baef19dce08fd
+#b202a62118591092
+no
+Kalibre--1d247072-81615355
+#b7b294f58445d752
+#4329b352b2835427
+no
+LV2-Serum-a08f0069-7280ae8e
+#1260ce2967efa5af
+#0948103a4051c666
+no
+Kalibre-a&b<c>"d'-15c06013-c9dc9f5d
+#f4096d78b52f3581
+#adf00151e1c4cf9e
+yes
+CLAP-Pro-Q 4-1c5719a3-4c30f96c
+#957d3fcfa15bc92c
+#58220cae27588760
+yes
+LADSPA-SINE Player222-226f2116-c1caea92
+#152865da9cfb3aa6
+#ff422be8ad6ff045
+yes
+LADSPA-Serum507-301415c4-778fae9d
+#126ba2095b31c388
+#aaceeb101fa4ef84
+yes
+VST3-Kontakt 8-1ed29223-7779f9f
+#bba80fd4751721e2
+#d95123db9d4eb728
+yes
+AudioUnit-Kontakt 8-2a81739-208eafc4
+#73c9868f4d38326c
+#ed41dbcaffc183bc
+yes
+VST3-a&b<c>"d'-226f2116-541974d6
+#14693156141111be
+#03d0979c73c828ec
+yes
+AudioUnit-SINE Player-b2e93733-ba3ba316
+#4026380c4f623c51
+#05a00df99caca973
+no
+VST3-日本語268-1f8c5356-f4fc9e07
+#c8f9b0564e7b9b8d
+#0722b655543632b0
+no
+LADSPA-Ünïcödé Ⓡ-2f71e9b4-a2838ae4
+#f99cd398bee35ced
+#c448b89b571a0584
+yes
+Kalibre-Pro-Q 4-1f8c5356-8b5bfe33
+#655dd72d34e7932f
+#032dcbecc78089ba
+no
+AudioUnit-Été499-b8dc6507-2780eabb
+#16cc147ca34bae08
+#aa747d9174ad8d68
+no
+LADSPA-Ünïcödé Ⓡ-22230c26-c4b70c00
+#eae28ef03cb0ac3d
+#edf226bb3e5a52e4
+yes
+LADSPA-ValhallaRoom769-a08f0069-cbf3c356
+#be14a0acfeef6dcc
+#42ce807ea048fa5a
+yes
+Kalibre-ValhallaRoom-1f8c5356-c5b4afd5
+#81c90aa300a1f7bb
+#09601a17701d15d3
+yes
+VST3--22230c26-6703a165
+#3733ddaabc286707
+#cf77b68fcb0a69bf
+yes
+AudioUnit-Kontakt 8-6a7f218f-67add47
+#7c763eddc22b1c2b
+#70347a4f6dca7f39
+yes
+Kalibre-SINE Player448-22230c26-7d0496de
+#57570b5772f8a779
+#2569db1325fc2307
+yes
+LADSPA-Été707-afe0ecb8-17cc3130
+#d0502375b5aea539
+#43a98577adcd1eac
+no
+VST3-Pro-Q 4-35ceda8c-869b492b
+#d70b0bbb5b30f319
+#cfddc3b710b77e76
+yes
+CLAP-SINE Player691-d128921-be64e0c8
+#4c5830492712f81b
+#05633f9f1d3ab5c1
+yes
+CLAP-Ünïcödé Ⓡ-a08f0069-8462d4ca
+#ff6e73ff196dbb4f
+#25ae402d9cc393a5
+no
+VST3-Kontakt 814-4f7fe504-6bd2d589
+#49c2454bcc922f33
+#dbfe8122a8039a6e
+yes
+Kalibre-日本語11-a08f0069-ce802098
+#32f2327dfdbd57f2
+#a925725920162566
+yes
+AudioUnit-a&b<c>"d'939-1d247072-93a36e48
+#2874b0c8a5be8b3f
+#0fa6da3cd7f55df5
+no
+Kalibre-日本語-cdae0d70-9d6fe41
+#29ca7486e0d1c79e
+#3629ca0415fcc5be
+yes
+Kalibre-Serum294-1f8c5356-820146a8
+#b130d588f9553e0d
+#6a6fb5d8fadc5fe0
+yes
+CLAP-Ünïcödé Ⓡ-1f8c5356-ab45bb80
+#7bd11f5f01fd9bc0
+#5d694a0e552ca868
+no
+VST3-日本語-c4fe6738-cc27f9f5
+#e78f730b425b702f
+#9809d5027c2c2e56
+yes
+VST3-Été706-2043ffb8-3d2d3c54
+#fdb0c4a7f73e657f
+#158ad37d4aa7fdf9
+no
+CLAP-Serum-1c5719a3-abea5626
+#defd0ed8ba337840
+#bebe6d379bf37be8
+no
+LV2-Ünïcödé Ⓡ-cdae0d70-77f5983c
+#c2e136f1deddb6ee
+#ac7e53399801536e
+no
+LV2-Serum-cdae0d70-ab0eb52a
+#f567848af2e7497d
+#f2e2798590331283
+no
+LADSPA-ValhallaRoom-cdae0d70-2ed77de4
+#3a85781533de39aa
+#1f2a68eb43f3cbe5
+yes
+CLAP-Pro-Q 4-1d247072-a635cbf6
+#b108fc91f00f66b3
+#b36d6f112561e945
+no
+LV2-Été68-bee3acf7-a9764ead
+#9c0a33a2d646aec9
+#e09922d7173abc2e
+yes
+AudioUnit-ValhallaRoom-1f8c5356-d9f7f5ca
+#abe6f26fd3f12c83
+#eed7dc508ad1eed1
+yes
+LV2--14114ba-aec6dfbc
+#1deb3d67f52ab00b
+#d0d5228f859b0d19
+no
+AudioUnit-日本語-4f7fe504-38eea3da
+#e23c94d0114d7407
+#eeac623517d7b3fc
+no
+VST3-日本語-22230c26-8e0168a
+#a0f794080e759a95
+#10a76ad888aabac8
+yes
+LADSPA- spaced 485-2fcfb496-d84d147b
+#d5e59623e9bbbdbc
+#e964bbbe315455fe
+no
+VST3-Serum-5e057019-34d648b6
+#ac8ba5efe49acfb9
+#4e5e189de4bbddc5
+no
+AudioUnit-Serum-4f7fe504-20c81eed
+#035e15375315775a
+#59cb20dfc8fccc84
+yes
+CLAP- spaced 107-d57bb66f-a17a1104
+#3bdab90e4616a6af
+#6b4ba4b841e99e07
+no
+Kalibre-Pro-Q 4-1d247072-fdbf96a0
+#4ce4c475e27887b5
+#1970d93d2c1838c5
+no
+AudioUnit-SINE Player-226f2116-aed83a96
+#4a292c7f7bf3fcb1
+#867d2a8786e2dd1c
+no
+Kalibre-Ünïcödé Ⓡ165-301415c4-1ce865b9
+#a5e734e850d21e19
+#4762b3e93310a508
+yes
+LADSPA- spaced -9c49ae29-7827f2ef
+#492a4c43e96253be
+#b4df6386b2771c26
+yes
+LADSPA-Été-4f7fe504-c6b44ce8
+#d539afbc500cdebd
+#bc32858b019f18e8
+yes
+VST3-Ünïcödé Ⓡ691-1c5719a3-b006260a
+#ef54e3cbe0783da8
+#1b86f8f64f640196
+yes
+CLAP-Pro-Q 4416-136a2ce9-96264074
+#3bb7d5ef97011f2d
+#c1b7ce8b0864d922
+no
+Kalibre-a&b<c>"d'-1f8c5356-96287e6c
+#40ad8a968c0f9eee
+#3d98b7f524ea8523
+yes
+AudioUnit--bdc4f7c4-29e8fada
+#070ad329ec4e1199
+#4eb4bf4b261139db
+no
+AudioUnit-Serum969-1c5719a3-59cd13af
+#c9502ca906b95a2e
+#1b546edb5dcad55e
+yes
+CLAP-日本語90-60834fb6-7c0b03b6
+#44efaa17bc0043fb
+#254092931c368957
+no
+AudioUnit- spaced -fae97955-79430a53
+#b9108c797d7e6383
+#e258fce579b8e36a
+no
+AudioUnit-日本語-bee3acf7-a1e7087c
+#f9a1354de323ac04
+#2dc560af21f85faa
+yes
+AudioUnit-Été259-2f459b39-841a222e
+#ec395dfa649db513
+#f1bfbfba62e050b0
+yes
+CLAP-Pro-Q 4-1f8c5356-701c3669
+#a3284181bac7c5c9
+#f1edf2be7fa8111d
+no
+VST3-日本語-14114ba-c60314c8
+#5fdd71e77fa699bd
+#06f13ce81bcacfdd
+no
+LADSPA-Ünïcödé Ⓡ-75fbd8ee-4b648551
+#44969bfb62fead94
+#c8bfd06025198018
+no
+AudioUnit-209-22230c26-bbcddcc3
+#918e72caf576f6a6
+#2a45539a38dcbd1c
+no
+VST3-Été-cdae0d70-a5cafc1e
+#b5a08032243f01ca
+#249d9ffd7fb7c3bf
+no
+VST3-ValhallaRoom911-964583bd-8b0c91b2
+#96e8e52252aeb88d
+#a74c28c257f3d9c9
+yes
+LV2-Été-56fb9c99-c166438f
+#e3268b0a15a7cbba
+#0daf2f5e4fde39e2
+yes
+CLAP- spaced 935-226f2116-26ceac15
+#02db1263ad463000
+#70ff232764e3e6e8
+yes
+Kalibre-ValhallaRoom-a89543aa-a57b9ec7
+#dd1a4e0c19bbc854
+#97058d85815a16ef
+no
+Kalibre-a&b<c>"d'-1d247072-9eb04fab
+#77f5d974f2405356
+#53db6158405f2983
+yes
+Kalibre-Kontakt 8318-226f2116-e2a76712
+#d74e9bed518c56f2
+#e6df3737d1643711
+no
+LADSPA--4f7fe504-f673bc21
+#fae694e5147bbca1
+#060548fb0f75bca3
+no
+CLAP--4f7fe504-3b1bfb4e
+#227bb5de48a1185e
+#05b123b78f4b53a4
+yes
+LADSPA-Été-348ff6cb-8bf320a7
+#d6db4755083e7c50
+#02e1fe40f2ac0a8e
+yes
+VST3-Serum-4f7fe504-8b8f59f9
+#8d1ecfde4be3c668
+#e13e59021397baac
+no
+LADSPA-ValhallaRoom-22230c26-b5143cea
+#53f78f0766e193f3
+#5c29442e7d61c61c
+no
+LADSPA--de57a6ae-a972abb8
+#88d0465c0012ca4a
+#77a35999e238ecec
+yes
+CLAP-SINE Player-b5b651cb-434de687
+#2e566a15dc06b1f9
+#ee864a1babf056a3
+yes
+LADSPA-日本語-226f2116-15aaa833
+#42ec7c075004120f
+#40e84e621a0d7c52
+yes
+LADSPA-Ünïcödé Ⓡ788-4f7fe504-4d8236a5
+#4d12db9ab3bf3c80
+#fe806c535f574a29
+no
+CLAP-SINE Player-301415c4-2ae4d07c
+#7a7d1a17c764d125
+#39cf7cbe03654e30
+yes
+LADSPA-Kontakt 8-1f8c5356-ca2cce9c
+#04a4c08d924901c3
+#e1ccafc6b5cca1c7
+no
+CLAP-SINE Player-14114ba-c2fc69de
+#f87a74ae83df30a4
+#0204df8aa397f131
+no
+CLAP-Été-bee3acf7-50e02554
+#d5d613850fbb9644
+#a0f8b209e4ffbb14
+no
+Kalibre-日本語-14114ba-a4db0691
+#9689ee09837ffeb5
+#03863bab3b7bd945
+yes
+AudioUnit-Ünïcödé Ⓡ-301415c4-a8f5fd2a
+#081dbdb8d9440b68
+#dc711ffc6b9056a9
+no
+AudioUnit-SINE Player240-bee3acf7-e2dd52f0
+#b165eda17bb3daa2
+#6180da05be3cdcca
+no
+VST3--4f7fe504-6f7d8b6b
+#0945c049493fe817
+#1cf0caf40ee10813
+yes
+LADSPA-日本語728-1f8c5356-f561c5f4
+#06994c7ab26c3a27
+#3510ffdf88ef8471
+no
+VST3-ValhallaRoom-1f8c5356-e3fee7b9
+#03e3b929b4a6ee13
+#6deff19b3f8e3a17
+yes
+Kalibre-日本語-cdae0d70-edec7a19
+#aaef54299d32c10a
+#f97c736403110b59
+yes
+LV2- spaced 94-1c5719a3-7befdf45
+#d5eaa6e75b43517c
+#1e4073fef7cc3953
+yes
+CLAP-日本語474-1c5719a3-1533544b
+#42a33345edef9cc7
+#1b06acf9da35dc79
+yes
+Kalibre-Été306-226f2116-6b126d3c
+#ba8c7e693b3a529f
+#204c42320398f27f
+no
+Kalibre-Kontakt 8-4f7fe504-2dd1b821
+#3043337b283541f6
+#18fa0558f073daf4
+no
+AudioUnit-Kontakt 871-1c28d908-afbf1945
+#7c34324c0e7fd9a8
+#c7647a5b81bad122
+yes
+VST3-870-22230c26-24c5f662
+#439bdc3722a80e3f
+#60477a5a8ef55589
+yes
+LADSPA-Serum257-a08f0069-93c53831
+#3e71428d0b3dac45
+#5da3678c5de7eaa1
+yes
+Kalibre-Ünïcödé Ⓡ-1c5719a3-2ef1670d
+#f9c2c82827eb9430
+#b5c2f06621f3de32
+no
+CLAP- spaced -cdae0d70-79478403
+#5b0714855e92297d
+#a55f153bed60b56b
+no
+VST3-Pro-Q 4-14114ba-672a3dd9
+#bb2cf8c4cff9d1df
+#3fefa03d866d7fd3
+yes
+LV2-Kontakt 8-cdae0d70-113f13f0
+#951c7676aa72c3d6
+#17fa57404de0c353
+no
+AudioUnit-Ünïcödé Ⓡ341-cdae0d70-7c6eeeef
+#2805fc6844ef02dc
+#17233ed0ec618ff9
+yes
+VST3-Serum-1f8c5356-5bf74cb6
+#980d0507e1b68eb0
+#3dfe418ab4b6faee
+yes
+AudioUnit- spaced -1f8c5356-b7d82db2
+#451d4d0c67719543
+#8ce70796a3ce7ebb
+no
+CLAP-日本語-1c5719a3-82480828
+#6f8d0400c5f943a8
+#461a5f3d91a0eac0
+yes
+AudioUnit-SINE Player609-1c5719a3-6c6243ec
+#4117fbc4dad9e898
+#33fadd125f1d1779
+no
+LADSPA-a&b<c>"d'-14114ba-37a134b5
+#d36a14d4b27e6938
+#4b6a237276ae9591
+no
+AudioUnit-ValhallaRoom-22230c26-216814d5
+#c69bc9fcab807e8f
+#f42b50dfcd985e11
+no
+CLAP-a&b<c>"d'826-e226779d-f99d092c
+#1082a833f5ec12a9
+#fa7da0c8b60f7489
+yes
+CLAP-Serum-4f7fe504-bb3a85bf
+#d477053787680625
+#1c54aa6eda9b2f3e
+no
+CLAP- spaced -62728484-22df0522
+#a6d7cc6f1270a53b
+#357c398e28735ee7
+yes
+VST3-Pro-Q 4375-226f2116-f768d9e1
+#64d8f861246d9dbc
+#96619ff8571b48ea
+no
+LV2--226f2116-a87d0450
+#23bc58c23894a5de
+#4371769751a72bb8
+yes
+Kalibre-Kontakt 8-1c5719a3-a7078a76
+#748a5a6b4aa09403
+#0fc5c9e3b22780eb
+yes
+CLAP-SINE Player-226f2116-5e9cfbb2
+#48afc97027246608
+#d3241e4a18260216
+no
+Kalibre-Kontakt 8272-9faa4c91-1c7c2171
+#257dbe06052b409e
+#9371caa95872271f
+yes
+CLAP-日本語-226f2116-86726159
+#925b2b8cfdeb7333
+#9ec362470b6c26ae
+yes
+CLAP-Été-1d247072-a0bf85f7
+#3c9833bbb338f238
+#c05b0f3b5d9c2dfa
+yes
+LADSPA-Kontakt 8779-14114ba-7a1f6eac
+#0954985d0cffba6d
+#6619377921028f87
+no
+LV2-Pro-Q 4-ffc5e385-fd25a97
+#0b885dffc2e56738
+#01d11574345554d8
+no
+CLAP-a&b<c>"d'291-1d247072-eef359a
+#f50d77f350651818
+#81bb7fe5616885dd
+no
+CLAP-Serum-1d247072-da716378
+#5eb8e63293eb0205
+#d8ce28cff127e099
+no
+AudioUnit-日本語-bee3acf7-d8cf99ee
+#26d0324f692a7fdf
+#ed018d562a213ced
+yes
+Kalibre-SINE Player-4f7fe504-7ecce554
+#f32e819ca4984b69
+#8a4133651d43e15b
+yes
+Kalibre-Serum-1f8c5356-3430552
+#bce292ba40689053
+#41b1aaa4cfc9df1b
+yes
+LADSPA-Kontakt 8-226f2116-855909c0
+#67ff7c50577da698
+#4f7944c8aab5ff1c
+yes
+AudioUnit-22-4f7fe504-65f8582e
+#94d135db5d4e2c82
+#58df513f44f7d395
+no
+CLAP-a&b<c>"d'-1d247072-8e033d08
+#4fb333ef3d36e57c
+#c18062a3e724d3bd
+yes
+AudioUnit-Pro-Q 4-1d247072-3fa6de0a
+#752afbd626cbb56d
+#d12501e2afe4e021
+no
+LADSPA-SINE Player-2bf002b8-b532204b
+#da4701817805d4d0
+#936cf517521b2e4e
+yes
+CLAP-Ünïcödé Ⓡ-22230c26-36e452e0
+#fe541758940af36b
+#ea35e27e1e11b73b
+no
+CLAP-Ünïcödé Ⓡ-301415c4-8c5b3190
+#1d5ff2805350f29f
+#fb6daa1514fca3bc
+yes
+CLAP--cdae0d70-bd588d2d
+#2913b60ecf48b70a
+#787ed45ceac1bdb0
+yes
+CLAP-Kontakt 8985-226f2116-79a3c2c5
+#50de740b5698370c
+#c8578ef1bb56b57f
+yes
+LADSPA-日本語550-1f8c5356-a5d2909d
+#f2c18507fa28fa6c
+#e53c6cdd6d5e8478
+no
+VST3-Serum628-226f2116-a4b2ebd6
+#345069dd182da73e
+#bd994d62ecec4c00
+no
+CLAP-ValhallaRoom-1c5719a3-2bc8e743
+#93b94590f054b706
+#16460802b20e7cad
+no
+AudioUnit-Été-14114ba-ad784bd7
+#59e29d1d3199ce06
+#e87c856a84d19375
+yes
+LV2-Été704-22230c26-68b6eb1a
+#f1314b4938da0693
+#bd9c7eb18f70ec99
+yes
+AudioUnit- spaced 425-d687cdc-2ce8c185
+#e3ec462775f9f8f3
+#c98c2dee2364ddc7
+yes
+CLAP-Pro-Q 4973-14114ba-c61615c
+#e343fbfbf6eb4734
+#00e9c2c0b3c4203e
+yes
+VST3-254-a08f0069-e62bb563
+#97f6e014f1dc4194
+#79cf5ca1b2fac58e
+yes
+VST3-日本語-1d247072-d72438e2
+#bed73399ae43b5b2
+#cf1e8320d94d1c53
+yes
+Kalibre-Kontakt 8-1d247072-6c2acb44
+#1c2010606f9079ca
+#db492a6de761b794
+no
+AudioUnit--bee3acf7-a060e552
+#58f355c3f7579c4e
+#b8906d69ba982ca6
+no
+LADSPA-a&b<c>"d'541-e358a844-ec7ddd69
+#1f146e50d6e915a8
+#3efb385594523387
+no
+Kalibre-Été-ac2eb6c9-ec0eb3c5
+#f11ccf36f0098460
+#42bf75fa324272b6
+no
+VST3-Pro-Q 485-bee3acf7-17d11599
+#31ca7e48b30116ed
+#bc5d504ac8049aca
+yes
+LV2-ValhallaRoom-a08f0069-84309f5d
+#35662a8ea71c3aa9
+#17abbe9cbb40a917
+yes
+Kalibre-a&b<c>"d'-22230c26-f3e09d23
+#1ebbba0644741283
+#17a99269811c9a11
+yes
+CLAP-Pro-Q 4494-1c5719a3-e29a65e7
+#2b6d46d9a07bc0f9
+#8719d3e81edfb8fb
+no
+AudioUnit-a&b<c>"d'-226f2116-d8cbe638
+#de55a76f9100505b
+#df6013c9bb26c4ae
+no
+Kalibre-日本語-22230c26-335be9cd
+#88802884f413097a
+#7470d13dc2a14dbc
+no
+CLAP- spaced -1d247072-3457ef20
+#63d628bf5ce87d1f
+#a1d3813bc0567919
+no
+AudioUnit-SINE Player-12c7ed11-df22e41f
+#e4d4c20a2d007bfb
+#f7e5390a77f147db
+no
+LADSPA-SINE Player154-9fcea1b0-53eb4acc
+#19c4e197049cf3a8
+#6261aeaec616973a
+yes
+AudioUnit-Serum-4f7fe504-f4d558cd
+#f5ad8185a15cd411
+#bb046739263becff
+no
+Kalibre-Pro-Q 4282-22230c26-5a41a8f1
+#5dd92ca97b54d595
+#d02bb3b7262be83b
+no
+Kalibre-Pro-Q 4995-e25ba1e9-518486b0
+#4878511fe92b08d0
+#26aae3b17045a52c
+no
+VST3-Été-14114ba-a9555f79
+#b6e90b7faad94bc0
+#938afc2160f128db
+no
+Kalibre-日本語502-cdae0d70-b74f518b
+#1c3465bb600a68f8
+#b26c9fb999e67bd5
+yes
+AudioUnit-a&b<c>"d'953-d6dc94f2-7a759e3
+#223aa26a58060506
+#5b567b4e748ae78e
+yes
+Kalibre-Serum-301415c4-a76c2ddc
+#bc81332b3a4fdd4a
+#10303cb69841953a
+yes
+VST3-a&b<c>"d'837-51e0c6b8-6a3cf8c4
+#1e3eddf592e474c0
+#370fb802f739a67f
+yes
+VST3-a&b<c>"d'-1d247072-219e3d66
+#48ed14a8b6fdcca5
+#f0cebf2400999610
+yes
+Kalibre-Pro-Q 4575-1d247072-a8c49ad
+#49fcf4b632271210
+#047fb80ddd9a52e0
+yes
+LADSPA--4f7fe504-122868dd
+#2cbb94f47b213f17
+#6fbdaac890318225
+yes
+CLAP--226f2116-e775c6f9
+#2d1ca444542467b0
+#5faad2bb3daf7461
+yes
+LV2- spaced -4f7fe504-9935527
+#1d7c5fc9a68a3a7d
+#14a4e2499b1d69e1
+yes
+Kalibre- spaced 957-1f8c5356-860b41a8
+#a9abc292558fa69d
+#6b6a267121f57b86
+no
+Kalibre-Ünïcödé Ⓡ474-22230c26-388c8e7b
+#8fbe433d86c53208
+#e20b5ba0e3f60f77
+yes
+VST3- spaced -16f017de-d62e0bee
+#efbb76ff79966926
+#7871c630ba0ca784
+no
+Kalibre-a&b<c>"d'-226f2116-501a2f81
+#127ac906d1213798
+#0dfc149d8b0a1b44
+yes
+Kalibre-日本語-a08f0069-987b19a
+#ff470c73a210274a
+#44f94abc4f2449d6
+no
+CLAP-ValhallaRoom740-22230c26-a84a84fb
+#75a5750e274e667e
+#9825436fe580a7b8
+yes
+LADSPA-Été-1bb7f3ba-9c68fed8
+#83002f3bc1c54b96
+#6456780120b68b7e
+yes
+Kalibre-Ünïcödé Ⓡ182-1d247072-33475ca2
+#bb142d84e6d212be
+#0d31ba97311898f7
+yes
+VST3-Ünïcödé Ⓡ681-5f391e52-5fecd118
+#1979fc3c131323ad
+#2e2049a71b17bda5
+yes
+LADSPA--a08f0069-720734c5
+#9cf02685ce51133e
+#c37ab21594a881f6
+yes
+AudioUnit-日本語-4f7fe504-daa8127f
+#d009e85223aa7500
+#efbf974a0462e034
+yes
+VST3-Kontakt 8-7cafd4a-ef421e5f
+#a323c3fa2a5b7fe3
+#00e97722098c5085
+yes
+LADSPA-Ünïcödé Ⓡ-1f8c5356-1a490daa
+#251f263fadad69a0
+#8b0f4719e23953f9
+yes
+CLAP-ValhallaRoom-226f2116-ad9fbbd9
+#a5a360c0e1ad7326
+#d1e9d5af79f0b3e1
+no
+VST3-Ünïcödé Ⓡ426-1d247072-83bc3e22
+#7ebc427e8d75bc3e
+#75e05039a51aa855
+yes
+CLAP-SINE Player-ebe0e35f-9034d491
+#25992fc3e25aa6cd
+#506fb7b3b347be21
+no
+AudioUnit-ValhallaRoom-226f2116-f184a44b
+#9a609df9b8f4b1dd
+#b59be062886bd402
+no
+CLAP-Pro-Q 4766-bee3acf7-84f4cce
+#88357ac120582d8e
+#b468a226301bd220
+yes
+VST3-a&b<c>"d'-1d247072-71a5fc1d
+#4d7ccae155df87f2
+#d6b96df76c33c724
+yes
+CLAP-ValhallaRoom-14114ba-34a86bbd
+#0a628265a7c45e84
+#5279202e31f063a1
+yes
+VST3-Serum-a08f0069-bc4dbe24
+#9567290a7bb5131d
+#af2a0f0113247181
+yes
+AudioUnit-Kontakt 8-b1dba45d-75db1a74
+#515cc2bb72f5454d
+#2d6dd7ac930fe68a
+yes
+Kalibre-a&b<c>"d'789-22230c26-13843673
+#7e99e3bb5d0071e3
+#e80c9560c0dcf6b8
+no
+CLAP-SINE Player4-cd73157c-24a3b994
+#85063ebde4858df6
+#da87efe5d6521670
+no
+AudioUnit-Pro-Q 4668-b9a46fb3-18e61285
+#588e1e01ae7c7630
+#e593be0981c8818c
+no
+AudioUnit-Serum-1c5719a3-461dd028
+#7c98736f39450870
+#3a7cc8361ac363b4
+yes
+Kalibre-Kontakt 8-ff90504d-d3b1d8fd
+#d8e04ab59e40396b
+#c61a8b5794782771
+no
+VST3-Kontakt 8-22230c26-70933c3a
+#e55a837a5c78fa4b
+#329d405520c3319f
+no
+VST3-日本語-a08f0069-9ba68ca0
+#60382c1ca97d7352
+#838989d75248c707
+no
+LV2- spaced 916-a08f0069-ca25f7e1
+#a22e3ba3496fd60a
+#4be7e2ce07133ea7
+yes
+AudioUnit-Ünïcödé Ⓡ985-301415c4-15f19539
+#e4bbb8126b355bee
+#717e679aa44f7961
+yes
+LV2-Kontakt 8-bee3acf7-e014fecd
+#86a15fe94d6ef7d4
+#cf4dca44aaff7338
+yes
+Kalibre-Ünïcödé Ⓡ-14114ba-8baacea5
+#07224bc84f95e337
+#7a57684055f54c25
+yes
+VST3- spaced -1f8c5356-f364fd6c
+#dac73cd248ebb31c
+#e94b39ce2e823c30
+yes
+LADSPA-ValhallaRoom-1d247072-a0e25ef
+#ff42c8abf31237c4
+#f19285828c0fdd10
+no
+VST3-Serum742-e5a2584e-9ae8790
+#baa05fcb6ec19f7b
+#6ec5262f2140ee69
+yes
+AudioUnit-Pro-Q 4-301415c4-7b7fa10b
+#d9d884b63888fc39
+#859be0c498d07b80
+no
+AudioUnit-Kontakt 8-bee3acf7-bdee9c68
+#28f791314cdc28f8
+#7e8ae831391c55c5
+no
+CLAP-Été-6532bcbe-b12a6959
+#4a45a197f26e3af3
+#7ec76efc4cc2c133
+yes
+CLAP-Ünïcödé Ⓡ835-a08f0069-bb510014
+#2ef890363ad10a10
+#06ed6ae4ac782655
+no
+CLAP-a&b<c>"d'348-4f7fe504-caf60867
+#e800dd952e6a9f0e
+#c5e5a616e7859fa3
+yes
+AudioUnit-Ünïcödé Ⓡ-8c332bf3-30031048
+#6246a87f4988b77d
+#e8ea7ec2613caeaa
+yes
+Kalibre-日本語-1c5719a3-e99e6a3e
+#6a2dc5292f9b7987
+#8a213f0567ea3b66
+no
+LADSPA--b9ee647e-8c3ac1c8
+#87b00c8941ddae28
+#b6690910e5e3529e
+yes
+CLAP-Kontakt 8-1c5719a3-e7d48525
+#6e18d79a84c3de46
+#2584f6d024a86d32
+yes
+VST3-ValhallaRoom-a08f0069-8ec99c86
+#d29ba791ad041154
+#395851390090479e
+no
+LADSPA-ValhallaRoom-226f2116-7de9b764
+#d2a54f19598da7df
+#0bf6de72d0c0746d
+yes
+CLAP-SINE Player-1f8c5356-4736cd0c
+#0ad02a476ef89ede
+#1ef1e749e34ca4a8
+no
+VST3-Kontakt 8948-cdae0d70-703a323c
+#77eed96ca1ece18d
+#c7de3f48f4eb5d51
+no
+LADSPA-SINE Player-e1f36cbc-9fac23ec
+#cfff79f4cfd926eb
+#ffeda727e77a1ef1
+yes
+Kalibre-Ünïcödé Ⓡ905-4c2c0b00-4551e568
+#4388480278f06e25
+#ddbe35708198b0d8
+no
+VST3-日本語496-f568047d-c1833bf7
+#4fc5c48513aa9bb2
+#384bcc3c3ce15f58
+yes
+AudioUnit-ValhallaRoom-84c82b7f-dace0942
+#40cb45c7dad8099a
+#ccc441e340962eab
+yes
+LV2--1d247072-952eb9ce
+#0468a82b3c944e4c
+#920942678e873592
+no
+CLAP-Été-bee3acf7-e29ab49f
+#e6681312711878d3
+#00ad12ebb9f0d55a
+no
+LADSPA-a&b<c>"d'-4f7fe504-dcc3b548
+#aedf59ab4cc27625
+#d29412b6cad35ca4
+no
+LADSPA-Été-4f7fe504-a9c75543
+#f1ee4af6cf9bde14
+#80c69ed36df4eec8
+no
+LV2-SINE Player-1f8c5356-cf7333d8
+#04edd0422e530c3f
+#d1a67a3ff227871d
+yes
+LV2-SINE Player-bee3acf7-dbe10d34
+#18ca37b88ace60c7
+#aa360b7817a7c0fd
+no
+VST3-641-14114ba-31586ba9
+#aa716f9e7effbe90
+#9dcbf2296567ddc4
+no
+AudioUnit-Ünïcödé Ⓡ-b6190dc9-e75bb412
+#54ab86a457777753
+#a6d097700a864025
+no
+AudioUnit-Été-1d247072-9e2ecbbd
+#23f3f023c968bae5
+#da62b44c3f6f31ac
+no
+AudioUnit-SINE Player-4f7fe504-a011d8c1
+#4100dde77eb4bcb7
+#1b433a013db65b82
+yes
+AudioUnit-a&b<c>"d'-22230c26-2a644c78
+#5d8e240764dda1be
+#271e2ba19ccef900
+no
+LV2-Kontakt 8-226f2116-b9cda666
+#7e662b931ea41cde
+#8d371327142e0d16
+yes
+AudioUnit-Été-1d247072-6fe297cf
+#980f950c73b83c1a
+#1c830bce79cb20ee
+no
+CLAP-Été690-89b72278-3b428f9a
+#5774c99554321816
+#b7c72d4aed791ace
+no
+VST3-Ünïcödé Ⓡ570-301415c4-fd68afdf
+#eae166eeb5f03f45
+#16c689d17a35e47f
+no
+LV2-a&b<c>"d'627-526fa8b6-e8128b0e
+#1989d85474b0ed7a
+#8076da64fba14993
+yes
+Kalibre-SINE Player220-7734f35e-9a8cc26f
+#6750592b5365e712
+#34695123d09385a2
+yes
+LADSPA-690-1c5719a3-90ca912b
+#384bf1bfb136d9a6
+#53cc1300cb668cb2
+no
+CLAP-SINE Player-226f2116-61002ec2
+#4eb69b8daba6791d
+#979e707f742dfe43
+no
+LV2-SINE Player-14114ba-63ebca97
+#e4d8238c979525e7
+#2b1fb4069460cb48
+no
+CLAP-ValhallaRoom43-4f7fe504-4b850a87
+#1d78744694e46904
+#c3872d822029e64d
+no
+AudioUnit-日本語-226f2116-dffe8edf
+#0c972df93fb2ab0f
+#008b916b8a646841
+yes
+LADSPA-Serum-1d247072-dc9aeb7e
+#400d7c9c73ecfac8
+#eba66daed057fedc
+yes
+CLAP-19-1c5719a3-fc3dea2a
+#c2a286ca9eb322fb
+#1f4ca1be26646497
+no
+LADSPA- spaced -14114ba-2b2f8944
+#203fe6478eaca2c5
+#37f080e93acc0e0b
+no
+CLAP-Serum555-226f2116-55abcb97
+#5037ec2b4acde723
+#24771ca2d668f274
+yes
+LV2-SINE Player-c0fc616d-eef383b7
+#e91f0da9ae3de111
+#35628fb010dfc557
+yes
+Kalibre-日本語-1e02fe34-afbd27c0
+#4331b661370685e7
+#3a349962a6cd907a
+no
+CLAP-Pro-Q 4-640989f5-2ef7cda
+#6bfd4f8b7a1838d5
+#dfb2475cc2422a29
+yes
+AudioUnit-ValhallaRoom413-1f8c5356-5f9e1baf
+#eae200ea32b5fb85
+#33d2a4c17eba03ef
+no
+LV2-Été-cdae0d70-4415d53
+#44f244ee0b447ac9
+#ed8eeccc066786df
+yes
+LADSPA--107b8019-dabb58eb
+#bbb40b31e5c880ef
+#39b4b28dd224fdf1
+yes
+Kalibre-Serum-bb31ee74-9b025caa
+#9bc25f42c576db8a
+#acaab555ff758a97
+no
+AudioUnit- spaced -cdae0d70-a15d502d
+#8a446f3a1a1a538b
+#e1452576e47f3749
+yes
+AudioUnit--22230c26-a14d2fad
+#99d617dbf235c0ab
+#557b9c44e30c951d
+yes
+LV2-ValhallaRoom-1f8c5356-91f5084d
+#36df194ba86f1898
+#6709ed4d1da8741a
+yes
+Kalibre-Été-cfe3969f-1ea1d952
+#42c52919f8fc1d9e
+#7497fabb1e24047a
+no
+Kalibre-日本語-a08f0069-93750432
+#38bdfdb8703d8b9f
+#09dfd169b4c486b6
+no
+Kalibre- spaced 989-1d247072-5230ee6c
+#d9b824ace7e58c8f
+#e5b7afa8711951e2
+no
+AudioUnit-Ünïcödé Ⓡ337-301415c4-70b1516e
+#791fa09bbe9f6b6a
+#a16f0a7e958c122f
+no
+LV2- spaced 676-4f7fe504-5441aa1d
+#2abddf781dbfcf45
+#ab5916637d676c8f
+no
+VST3-Ünïcödé Ⓡ-4f7fe504-2a14870c
+#d98812c943340e17
+#44dcf5cc40b80054
+no
+CLAP-Été-1d247072-d3ff47f2
+#57da779de9303f4f
+#70b1f7020b7dc7df
+no
+Kalibre-ValhallaRoom-1d247072-6eaf0efc
+#4a182f60fea6c014
+#9a009702257a64e9
+yes
+Kalibre--f576376c-66ff5f9d
+#7f6439d9c7311e47
+#ae11e32eaa0fb975
+yes
+VST3-日本語816-bee3acf7-3547c280
+#f7efd80b8f9dae99
+#c42d28aaf235c355
+no
+LADSPA-Pro-Q 4-1f8c5356-82b9bb6b
+#3fee99f475ff76ee
+#b5d9c38564202d72
+yes
+VST3-Pro-Q 4-fe272a80-e68f7f6b
+#6ce7face7b6c6f2c
+#84e766574cfbd429
+no
+Kalibre-日本語-22230c26-c3a7eb08
+#d2a432c52993b2de
+#7fc5a397e304d1e3
+yes
+VST3-ValhallaRoom592-ffcfd427-33df4fd6
+#0c8a16244c81f695
+#44f521044450a9b1
+no
+VST3-日本語-1c5719a3-d758bae8
+#98cded35192625b1
+#4f7c9e235d9888b5
+no
+Kalibre-Été-cdae0d70-9016ab6c
+#7f39874123f4e940
+#f859dbbc378bc1d7
+yes
+CLAP- spaced -74e5f64f-6960755c
+#7c59daffc37dd19b
+#97cc70274eebdc7d
+yes
+LADSPA-Été-1d247072-138964f8
+#3291a9a3d946fc4b
+#e2863a6689705174
+no
+LADSPA-日本語-226f2116-9c622de3
+#77ee80c562628a9a
+#d6e722322b3eb81f
+no
+VST3- spaced 807-301415c4-d73aeb19
+#885b9d77967eba9c
+#88501c8217c3b070
+yes
+LV2-Serum959-d3de3943-cc60807a
+#b668ba4be61fc15a
+#3c8e589294029af4
+yes
+Kalibre-ValhallaRoom-301415c4-55f88031
+#43f47bda2ca36578
+#5b32c7861e2d9476
+yes
+LADSPA-Pro-Q 4-4f7fe504-4bddd697
+#36f019537fa14ef4
+#14e3b7ec5211818a
+yes
+CLAP--1fb7d6d3-80fdb888
+#3cc880275cc7a369
+#389e46b71f919599
+yes
+LV2-日本語638-55e35101-154a7e44
+#af717e05b92f5282
+#9d146962a2d2c27b
+yes
+LADSPA-ValhallaRoom339-1c5719a3-8a940fa8
+#09b6792bd3b1b5f1
+#f0157f57b71b3a07
+no
+AudioUnit-Kontakt 8-1c5719a3-f6af9904
+#6205aeb768feb28b
+#38feda8a1f0d5aef
+no
+LADSPA-Serum-a08f0069-e899ca9f
+#b7382bc6bd7ff842
+#81382931ef525292
+yes
+CLAP-ValhallaRoom-1c5719a3-b7367b65
+#4d3d1808cbae8c9c
+#7f3500e73a44e3ec
+yes
+Kalibre- spaced -1c5719a3-619927f5
+#3d7a232fbd0d6abd
+#14a872b290647c6d
+yes
+LV2-日本語-14114ba-b67e31fd
+#e204422745350727
+#a2628df0ce18a050
+no
+Kalibre--ef7694b0-12e0a0e0
+#182f9633f9b60de7
+#64e982f368560499
+no
+VST3-Été-bee3acf7-2921d7d1
+#4502cf0213f2f3a2
+#df3076ef43296fa0
+yes
+AudioUnit-日本語-1c5719a3-e746737f
+#8568e70f50993158
+#0ecddb1445c5f0af
+yes
+VST3-SINE Player120-f50c7186-61661cf9
+#e02d857583d8f737
+#bfd06688e3863ed1
+yes
+AudioUnit-650-22230c26-bdc95d32
+#4c8b0b94b180b25d
+#c5c9fd847ad34cc5
+yes
+Kalibre-Été-48893ce1-c2728afa
+#7ff3dc83a24f74d0
+#eb42881b61c8629f
+no
+AudioUnit-Pro-Q 4-301415c4-21464760
+#6aa396090a166b9d
+#dbe6fa4adf2f8759
+yes
+VST3-Ünïcödé Ⓡ856-1d247072-754ea391
+#8a065ab75fdc88bc
+#e932a33a94727e3b
+yes
+Kalibre-ValhallaRoom-1f8c5356-90270af3
+#458be805135543bf
+#1b1df07f7916d47a
+no
+CLAP-Ünïcödé Ⓡ702-301415c4-9c731269
+#529bb4102dc9c7f2
+#569c4b5f94f2cc24
+no
+LV2-136-1c5719a3-8ee4976
+#22473a01b8bbf2bf
+#d416a792d8617a63
+no
+LV2- spaced -14114ba-bb4d1247
+#c70e0e3b746033c2
+#e7306c3d741b474b
+yes
+AudioUnit-日本語-1c5719a3-b4734ab3
+#b881719f691e34f2
+#990f1463c55341f6
+no
+LV2--551adc02-b5dc8bac
+#c8fecebc2181da67
+#0a61f73dfaf5401b
+yes
+AudioUnit-日本語-4f7fe504-dc1bab29
+#101efb1a9e620d16
+#4023b58b5943bc3b
+no
+LV2-Kontakt 8300-1f8c5356-ffa8d355
+#47ca8eb3b9fd8a92
+#867b06c84099902f
+no
+LADSPA-Serum994-a08f0069-f17f76f
+#c699ffb987399473
+#43abdbd3a18c78fd
+yes
+CLAP-ValhallaRoom-1f8c5356-ab03331c
+#f17cb285d82c23da
+#fce2c63c564e68c0
+yes
+AudioUnit-Ünïcödé Ⓡ-4f7fe504-aed75048
+#6ab7c83349ed7a7c
+#91941fab5c041841
+no
+LV2- spaced 145-14114ba-626becbc
+#087357614dd2a381
+#d56a990e688d3304
+yes
+AudioUnit-Kontakt 8452-1c5719a3-4d735dc1
+#577ddab1ba41faea
+#4326daacd3dcd742
+yes
+CLAP-ValhallaRoom-8fdc610b-bc391ea3
+#70ce243e6f526575
+#8cb45c4506b70fea
+yes
+LV2-ValhallaRoom-97fad640-47e2310f
+#2c43aac29e239193
+#bf107778503aa189
+no
+LV2-Kontakt 8-7ff8fe57-8fc27091
+#14226650713149db
+#10dd2a5e4321ad3f
+no
+CLAP-Pro-Q 4-14114ba-a1602c5f
+#ce5c35d7de43ef67
+#68abffb34b64a7fd
+no
+VST3-Kontakt 8-bee3acf7-6119557a
+#b9130de4ef641d3c
+#f9df814b42e343e5
+no
+VST3-Kontakt 8-2337bc18-a0544114
+#8cc36cc9ebf4f155
+#7fc2fcba02e412a5
+no
+Kalibre-Été442-1f8c5356-9671fb4a
+#ca38b42ed52a797b
+#be0d0ae4038c6ba5
+yes
+LADSPA-Kontakt 8-e7b48f5f-36babcb
+#b5ec79599fefbce0
+#811c43bd305fdd18
+no
+AudioUnit-日本語224-1c5719a3-7449ded0
+#29ffd84aa1c3760e
+#1ef5279b805d3444
+no
+LV2-Ünïcödé Ⓡ-d788fad4-f339ffba
+#353439507f4b8696
+#76ef62c776e786a5
+yes
+Kalibre--1f8c5356-a185fcf4
+#470637bb0b7576ee
+#378db6e907786985
+no
+AudioUnit-Kontakt 8106-6a52d314-84bd7e83
+#9daeb091c2104e73
+#2ba43f611eed2815
+no
+LV2-Été374-1c5719a3-479ddf20
+#ca7e0d310f73d613
+#c3d8cff4f4751efb
+yes
+LV2-ValhallaRoom-cdae0d70-fe910ab4
+#ecff37067d278dd5
+#009fb14077a1011b
+no
+LV2-Été356-a08f0069-193ab2e3
+#0bd816317945a15c
+#a1587863c49ba114
+yes
+LV2-Été-14114ba-eb6b9f94
+#267829b1d390bd7f
+#ff90f5189b43e162
+yes
+Kalibre-Été-29cb9aba-34c3a9e9
+#ae935aa827ca1562
+#d60e1a573830f428
+no
+CLAP--14114ba-eb1d8458
+#4cca9a216fb65c0e
+#698adc2c372b779c
+yes
+Kalibre- spaced -e65d39d1-62d9d36c
+#6c48e14505e9e476
+#83d6f78253cad2c5
+no
+LV2-a&b<c>"d'694-226f2116-665294e9
+#0f74d07bd6c56385
+#de4447ea2088948d
+no
+VST3--226f2116-dc7d79da
+#56110dbc1912ec5d
+#ada83255e0a43431
+no
+Kalibre-Pro-Q 4954-14114ba-ef3b6a65
+#9599082ae3e5b8d9
+#ba5a071ee6fa4e0d
+yes
+CLAP- spaced -14114ba-e25f3127
+#49c533b65f0aff5d
+#ebacf3c73bf1f64c
+no
+CLAP-a&b<c>"d'911-4f7fe504-5849557d
+#73a08ce628085d41
+#4198fd19a6fd711c
+yes
+LADSPA-Kontakt 8-1d247072-f849b363
+#79e03845a65b620b
+#f1b04e0aab873333
+yes
+AudioUnit-Été-a08f0069-3133f4c2
+#4f6c9bc8d8d9ab7f
+#5dd1009d9dce5f3a
+yes
+AudioUnit-Été623-bee3acf7-bd8139ad
+#7c391ff7ec16893a
+#f310fd44100dd165
+yes
+LADSPA-SINE Player-301415c4-6d42d991
+#c3273827967ea1d4
+#0e830390f5275631
+yes
+LV2-Été-245e2e0c-a998a800
+#69e27a11c842f775
+#2470d80aed64900a
+no
+LADSPA-Été959-301415c4-7b13c903
+#fb214832f7ce7ac2
+#00f7c82529d9f572
+no
+Kalibre-Serum-4247118c-14401345
+#2aefe64c9ebd8421
+#36d92f6e52aa1230
+yes
+AudioUnit-日本語-301415c4-ad355c53
+#5f738101ecda5601
+#72dafff3b2194b7c
+no
+AudioUnit-a&b<c>"d'669-301415c4-96f4d9cf
+#11b7750b24af13fc
+#718dbfa7592fc826
+yes
+CLAP-SINE Player965-301415c4-f829f423
+#1da1e069daeafd92
+#70f74d271da886f8
+yes
+VST3-a&b<c>"d'-37db3266-47dc6c9a
+#97d13ce8b3e3f685
+#c75567505f3d2007
+yes
+LV2-Pro-Q 4-22230c26-a70a8af5
+#076cb6642ecbe503
+#b6c98c6aba3844f1
+yes
+CLAP-Été906-301415c4-eb56f3c9
+#468c4aef2f6c7e47
+#60a2e54822267751
+no
+CLAP-ValhallaRoom-2ac8d7ef-24e8d4f2
+#c867a2d65ba3b02b
+#7293f6d255c6825a
+no
+LV2-Pro-Q 4-b911f1d4-1eaa6ff
+#22985702e81d2b54
+#e5b90987bf5652fe
+yes
+LADSPA-日本語-1e31c8a7-e5c3b4b4
+#ee68ae2585a273ce
+#936deb0bb0ed3764
+no
+CLAP-Été-afca7cd7-bd9d0703
+#e1708f009d35ccba
+#e6cdaed1d5206180
+no
+LADSPA-Pro-Q 4575-4d9b13a4-25bbd7bd
+#3bea24269ac5103d
+#b561c39b39f5db52
+no
+LV2-662-1f8c5356-f83c169
+#8fb2c44d38bcc25f
+#c140335688df58da
+no
+CLAP-SINE Player-1f8c5356-bba03587
+#f65ae2d39ca4c2d4
+#fe3919e0602bd6d1
+no
+VST3-Kontakt 8-1c5719a3-b4a78b54
+#7c8df63956060e28
+#8c5247b3863ff1fe
+yes
+Kalibre-Été-de7bfbcd-7f281929
+#654506f6f1864aac
+#62456ecfca98bed0
+no
+LADSPA-Été632-1d247072-22d5a11f
+#7dbc100309726f48
+#2d618db40fc90128
+yes
+AudioUnit-Kontakt 8851-226f2116-ca95450
+#b92768dc429d38b7
+#56160462aceaed0a
+no
+VST3-Kontakt 8132-b3470215-8073b014
+#e21ddd050468419d
+#5d02af80c7345761
+yes
+VST3-889-4f7fe504-a5e9e099
+#4ceba46dfc0c01e5
+#d9fe1826e773a96d
+no
+Kalibre-日本語-256542ae-548ab8d9
+#c3acf5acd72e0883
+#9ccb77cac2c224db
+yes
+VST3-Ünïcödé Ⓡ58-bee3acf7-48abde71
+#80167aafb0498754
+#43e156d73733a67d
+yes
+Kalibre-Pro-Q 4-41557156-b693b684
+#68d85b30994803bc
+#a32ff62875ef1540
+no
+Kalibre-Serum-53c34ccf-620f3ddd
+#36796689990150dd
+#66307cba536271fd
+no
+Kalibre- spaced 93-22230c26-eeaff27f
+#bab57f4874f30447
+#f1c4df7d93e75dc5
+yes
+Kalibre- spaced 797-a08f0069-21df5600
+#e9e3c0d09585160a
+#32dabd9624320438
+no
+CLAP-a&b<c>"d'269-bee3acf7-8653bf4
+#0786c1453c147142
+#5625ae8a09aea6c4
+no
+LADSPA-Kontakt 8-1f8c5356-885d31d3
+#734ea2df57dc478c
+#32d98ad5eb6dccae
+no
+LADSPA-SINE Player-1d247072-9672ce91
+#18d350eba8bdcebc
+#4cd8b6743ad8348c
+yes
+LV2-SINE Player-1ed51bb3-88687656
+#9871a2b2e44dfc1e
+#946a973d72b74d58
+yes
+Kalibre-Serum-2e89f2b5-d3cf3759
+#54768b79ce5ef90a
+#349476337ffbf86d
+yes
+VST3-ValhallaRoom645-a08f0069-fcb018b3
+#7e6e781933a43968
+#5d1a4d52e8f9d262
+yes
+AudioUnit--14114ba-f0544fc4
+#98e44a3a5d0b6b20
+#8a11bc74553f1bcb
+no
+LADSPA-Kontakt 8-666e6457-dcea3fa1
+#55845c773ec7c931
+#a83dd9e08d4c5b7d
+yes
+VST3- spaced -226f2116-668f56b0
+#00f292b3699cc2f6
+#869c01d80b6212f0
+yes
+AudioUnit-SINE Player-e15721c1-8e570651
+#629b8859e4a4f09d
+#8ed77ef1e2f7ca5d
+yes
+CLAP-SINE Player10-14114ba-241405a9
+#cd48a0c3e1c7eae3
+#8724095eebf26578
+no
+AudioUnit-ValhallaRoom-226f2116-ae2075b
+#2e8edf3b200d5fd5
+#fe7619e2d0701409
+yes
+Kalibre-Kontakt 8398-a02f73f-67320fa0
+#b970853f216e4f9d
+#1a7be3cbfce5bbe0
+yes
+VST3-Serum797-226f2116-b7eac41b
+#4bd410e0a2ecddc8
+#d1618787fee410e1
+yes
+LV2-ValhallaRoom819-3d7b858-6e8fb072
+#19eb317e3dc60fae
+#e60e320472c80705
+yes
+CLAP-Serum-ecd5d255-f26b1b4
+#23d7355141c7139b
+#de2990fae7123d49
+yes
+LADSPA-a&b<c>"d'228-1d247072-89f19d77
+#596689c3f10da701
+#e93e2196c23270cd
+yes
+CLAP-SINE Player718-14114ba-c96358fa
+#52d7372cd3f217ae
+#4141b89bc21a5bcb
+yes
+LADSPA-a&b<c>"d'-ab9c38ea-c5dce9f3
+#5c31f93fd1fc6598
+#0f82a4577dbc4fb8
+yes
+AudioUnit--a12457f8-38d64d4b
+#3c3b77484bd69522
+#cb6054dae743ccd2
+yes
+LADSPA-SINE Player833-1f8c5356-de03b979
+#6bee77e1ed26f947
+#9192babefaf5c661
+no
+AudioUnit-SINE Player643-bee3acf7-49af8905
+#aa093b3759945cc2
+#32f7ef69031cd866
+no
+Kalibre-Serum-5b01dade-47de92b5
+#fdfe909dc721a996
+#2234777f64421732
+no
+LADSPA-日本語-baca6654-f20f81b7
+#4b56382bbb2f831d
+#dca3846f9c1cf5c8
+no
+Kalibre-Ünïcödé Ⓡ-b46d4800-1a10661
+#87fffb738718db99
+#a1657b7699cc856c
+yes
+VST3-a&b<c>"d'-4f7fe504-b14a588f
+#57f90996c064ad56
+#7a6feb9844240847
+no
+CLAP-Serum539-bee3acf7-389b3020
+#681f6fcc16d071f7
+#6ffee2c6846825ab
+yes
+AudioUnit-a&b<c>"d'-1f8c5356-a450c28e
+#870a0e8c159675a8
+#d44871e9ee458be5
+yes
+Kalibre-Kontakt 8-1f8c5356-25a7a740
+#def8c9fdf1a3b520
+#8027c1b956949eeb
+yes
+AudioUnit-Ünïcödé Ⓡ-cdae0d70-d6f0b9b6
+#4aa9c639302694ac
+#95bf9c0c3b65a957
+yes
+AudioUnit-863-301415c4-b637a79d
+#6cea23f1440ae095
+#f867f23412bd387f
+yes
+Kalibre-SINE Player452-f1fe533f-3c20af2b
+#a588fdf1b4fe9fa9
+#d92215326d8c81d2
+yes
+AudioUnit-日本語-1d247072-453bf19a
+#ba34d27ea1ab8ec1
+#b277e1f3b22373c0
+no
+AudioUnit-ValhallaRoom295-301415c4-ca544fb2
+#3f2f4a1694759844
+#4d2572042901677c
+no
+CLAP-Serum-1c5719a3-cd2e57cc
+#72416644fcad76a9
+#db94e5a47eb219c9
+yes
+Kalibre-Serum-1c5719a3-593ce037
+#68139fb43b434de8
+#f31bf332513352c3
+no
+LADSPA-Pro-Q 4536-85d77c5c-10ac4553
+#13732662b4117091
+#7b2323dc341e9d09
+yes
+LADSPA-Ünïcödé Ⓡ-22a8db89-3b86bb74
+#9803ebc091ebf06f
+#9265143e1cb39416
+yes
+CLAP-ValhallaRoom-1f8c5356-59b87a9b
+#301b7c3f0291ef13
+#1b7fdb747d0b1e41
+yes
+VST3-日本語-226f2116-fbd989cc
+#79559afc4675c58e
+#575aec3411358972
+no
+LADSPA-Serum-cdae0d70-a772b17e
+#ac6c765d74935745
+#6fc39351d7600103
+yes
+VST3-Serum783-5c36c792-5152aff5
+#96109e88561f5212
+#c81db6a11389aad6
+no
+LADSPA- spaced -4f7fe504-be87b201
+#57251b1574d54c39
+#1cc0bda2443c2ca8
+no
+CLAP-a&b<c>"d'-1fc24c27-73088235
+#70c5557ecf1c4877
+#e2d0ea6957c8b40f
+yes
+VST3-a&b<c>"d'-226f2116-e00516c4
+#39e9a48aefbf73b2
+#df37a0dc8518515d
+yes
+VST3-ValhallaRoom502-226f2116-882a4dee
+#a0c46e3dadc45f53
+#c36782294dd0bd5f
+yes
+AudioUnit-54-1c5719a3-b4ec2104
+#c117f7732040975c
+#892df61037d2e3ce
+yes
+LV2-Kontakt 8-226f2116-db5b6b23
+#4437c76ecdf8de5a
+#049ac60c4da1d746
+yes
+VST3-Kontakt 8-22230c26-36108fa8
+#7c84fd92e80291ca
+#d61db939f598bc3a
+no
+AudioUnit-Été-22230c26-52ca776e
+#6e72e138f464d53b
+#9bac608562e678c5
+no
+Kalibre-Pro-Q 4-1f8c5356-10de9b43
+#a6e5824a77525033
+#104b04e19a1a928f
+yes
+VST3-Pro-Q 4-bee3acf7-f687dbc1
+#52b42ba8fdc49d76
+#4f9c5116ea184e8c
+yes
+AudioUnit-ValhallaRoom-1d247072-5428c80c
+#e0c1a672f1670f54
+#da5d5551b0e72719
+no
+LV2-937-1d247072-53439255
+#46b7fd407720ca30
+#93f7dfd72759c39a
+no
+VST3-Ünïcödé Ⓡ-226f2116-45cdd7d1
+#d448510027a8d9d4
+#9541f500c0b7a491
+yes
+LV2-ValhallaRoom-1c5719a3-870e3515
+#c0e29d85d4b6a06d
+#486a3d14b16551fe
+no
+LADSPA--1d247072-1938843e
+#3e3fd5314b7e1ca2
+#3f3aa4f518ba0f16
+no
+AudioUnit-Été-a08f0069-6bcdae6d
+#dc7e7b60772d72c8
+#e38ecbd321471505
+yes
+LADSPA-Kontakt 8630-22230c26-7ae5c3c2
+#d079a6b72c69b764
+#7238ff41fd5e1a45
+no
+Kalibre-ValhallaRoom585-4f7fe504-a08229b5
+#734c48ff2ab006ff
+#ffd9ebeca503f909
+yes
+AudioUnit-Pro-Q 4-a08f0069-2d46c771
+#7195d0a22dfbcac4
+#2de9229053f7f9ac
+no
+LADSPA-Été-4f7fe504-bb4ee866
+#78ea250dd636a56b
+#a293cc7d99599a44
+yes
+LADSPA-Serum-22230c26-4a5b8608
+#864482f2cf0f47c1
+#da3aed2e4ef3fd8f
+yes
+Kalibre-Pro-Q 4-22230c26-37cde824
+#6bd804e20e104ddf
+#26f798174375505b
+yes
+Kalibre- spaced 746-252305bb-7065faaa
+#d3ba611aca4b9f31
+#0b2f9fef7c36bf2f
+no
+CLAP-834-14114ba-495fc0a7
+#aff917df888e961e
+#89287787027e9e7e
+yes
+LV2-Pro-Q 4-cdae0d70-2cf8e2db
+#d2f614dfebf95e1a
+#1711124bff90b943
+yes
+LV2-Pro-Q 4767-1d247072-2abbb5f6
+#9dd86f46b5c2cbd0
+#3ad5994ca08b1354
+no
+VST3- spaced 88-8ee01d46-311c7ace
+#604dfa3a3d839475
+#848bc395e266a1b3
+yes
+CLAP-Kontakt 8-67547765-83325cd3
+#90ee8fe56662af34
+#ecb429863db0f82e
+no
+VST3-SINE Player-1c5719a3-3c7e904d
+#1fbfa98184065f19
+#2f378eae9c27df19
+no
+Kalibre-Serum-1f8c5356-3e2d9a68
+#6efc76be6b67403f
+#961a085492a57329
+no
+Kalibre-SINE Player285-22230c26-ed771803
+#c69577f7c7320eb1
+#87d661bc44b0e427
+no
+LADSPA-日本語917-a08f0069-2bc3d7f6
+#be95cc671ea46487
+#956b8380b1ee54dd
+yes
+CLAP-日本語119-66d9df34-51054b48
+#5a3732f70b26f3a6
+#815a46ea483f5e10
+yes
+AudioUnit-ValhallaRoom-bee3acf7-7d36b387
+#59ac30e8232a1cdc
+#90cec0cd4b03e016
+yes
+LADSPA-a&b<c>"d'313-a08f0069-57b5f036
+#36dad5a65780ae32
+#dd74c58b9328c889
+yes
+CLAP-Kontakt 8998-f3c0e207-a326513b
+#3009f5c1225f47dc
+#3e92a7fbed7d46b2
+yes
+CLAP--22230c26-1703c5fd
+#f613439908a1068e
+#f104887191635574
+no
+LV2-日本語725-301415c4-f9edabb5
+#c5942f26bf5d9569
+#66b32488682038a6
+no
+LV2-Pro-Q 4838-4f7fe504-68d6c98a
+#b4c13feb35c3905c
+#745a23595423fa40
+yes
+AudioUnit-Kontakt 8-14114ba-35346833
+#cf3f52ae62c8a7dc
+#fc76b0ed99dc3f9d
+yes
+LV2- spaced -bee3acf7-34c66393
+#58957260f78bfeb1
+#c3c168f69c62238f
+yes
+VST3-Ünïcödé Ⓡ122-14114ba-f7fbdbd3
+#b20af56e75ea36dc
+#2fda54524aa57b62
+no
+VST3-Été-8b25991d-764dc13d
+#15a68c72187d4da1
+#cea60f52623c1abd
+no
+VST3- spaced 803-301415c4-2949cb11
+#1055dfc2fe71324b
+#c8193dae383f5eec
+no
+AudioUnit- spaced -1f8c5356-e4cdc21d
+#26f1526ea528b52a
+#2835b4c18aaf4ea6
+no
+CLAP-Été-4f7fe504-b23fb159
+#65966132b51dbb9b
+#48058976a06adfdb
+no
+LADSPA-SINE Player985-dd707394-462e7429
+#a105cd188039b32b
+#002bde64f311a424
+yes
+Kalibre- spaced 616-cdae0d70-7aaef7b5
+#c18d7e4b8daf2de5
+#557df984ab041ad1
+yes
+LADSPA-Ünïcödé Ⓡ-22230c26-36a49ffb
+#718d992b7ebe8356
+#6497ec38e8b7730c
+yes
+Kalibre-Ünïcödé Ⓡ-bee3acf7-30f42a9b
+#f857be8268515884
+#828cb30b4b60b228
+no
+LV2-SINE Player-1f8c5356-d8fa007c
+#a61c0f5a61169b82
+#679f49190d398e16
+no
+AudioUnit-Serum-cdae0d70-e7c3ea7d
+#8a99f7ca897983e7
+#ab57bb2827c46b5c
+no
+CLAP--1d247072-1f35b1b9
+#8484bd4af7b85272
+#9762cf393a700cfc
+no
+VST3-Pro-Q 4666-22230c26-46f35f08
+#090eff1070e7a7c3
+#2f8dc3c9eb81d439
+yes
+Kalibre-Pro-Q 4-7dd8b9e6-7dac1f2
+#3f18c385fb4d0e2d
+#3163b839f85aad2d
+no
+VST3-Été-4f7fe504-d5b44f51
+#35f0955fb62fcdbd
+#1c28b33eb9102931
+no
+CLAP-SINE Player785-1c5719a3-7c2d9331
+#aa513fdde1782bab
+#1fea1db3c092f9cf
+yes
+LV2-Pro-Q 4-301415c4-d7ad2d9
+#c376b86a8b948393
+#2c6c8319b354f5e3
+no
+Kalibre-SINE Player-f2e12a25-e60d4057
+#8a90d6756b88208c
+#53d782e446c372ca
+no
+LADSPA-a&b<c>"d'-1f8c5356-4f5dac20
+#46a635c180fa7807
+#b25b75d55c65a586
+no
+LV2-ValhallaRoom-a08f0069-a0e96b55
+#784644b3cd540ba3
+#a05ceedfb9d9c475
+no
+Kalibre-ValhallaRoom870-1c5719a3-11f3ac84
+#1702852ac6f897af
+#a014622f4f472f8c
+no
+VST3-日本語-1c5719a3-78409705
+#629778f3af3c1a64
+#4aecc404933f7652
+yes
+LV2-Été-48f27ea5-10e38ebf
+#3f78e0dc3f0ce043
+#6dd8c9ffd8d92b7d
+yes
+AudioUnit-Pro-Q 4-4f7fe504-be23431e
+#5ff25e6d25b959d0
+#95d34f82e4d917e2
+yes
+LADSPA-Ünïcödé Ⓡ-a08f0069-496274eb
+#d18357df16d99ce3
+#4f0eb983d16d5e0e
+yes
+AudioUnit-日本語-22230c26-cb5cc5f5
+#23216d90154c1f9f
+#b85f779781b27905
+no
+AudioUnit-Pro-Q 4-f4559ab3-dd49ad4c
+#9c047d3919c84e8e
+#8ab44f1214e67180
+yes
+LADSPA-a&b<c>"d'877-4fd904e3-f81c1204
+#d2ceb3379590b128
+#eece1b25ef5186ac
+yes
+LV2--1d247072-b5825187
+#f19a604754ec91f9
+#7824b0c24adf6ac9
+no
+AudioUnit-Kontakt 8-226f2116-41652b23
+#ec76751c1ab28d74
+#48655bcd9f63aaf6
+yes
+LADSPA-SINE Player-14114ba-18dc04fd
+#b0b247013e8fbcd9
+#2ecfc27daa8acfa9
+no
+Kalibre-ValhallaRoom-4f7fe504-ff64d7b6
+#1eaadc8cb4404ebd
+#9cd2fa448a0ceee9
+yes
+VST3-ValhallaRoom-90a454dc-166f84c
+#9d786b35a13d9173
+#10fa1aba939ada6b
+no
+CLAP--226f2116-f784ece0
+#7da9eba6a0a9b21a
+#338185f921e8bd96
+yes
+LV2-Pro-Q 4-82c20f50-89438f3d
+#80765bccc513f759
+#aea5da0bc2d32eab
+yes
+Kalibre-Ünïcödé Ⓡ-4f7fe504-d70bd1e
+#255146f1692b999c
+#e08b96618d942794
+yes
+Kalibre-Pro-Q 4-4f7fe504-201c3dbc
+#65d99bf44842a190
+#059c3d64723511b8
+no
+LADSPA-Été590-f8629efd-7cb40fe2
+#88a3e568005a7843
+#ab823aa8ee8db90f
+no
+CLAP--a08f0069-226c4bc4
+#5d41013702abb33e
+#bc94dcb4007cb196
+yes
+CLAP-SINE Player-c762e1e1-f8aa91af
+#b4dd2a8d57f52a19
+#d1ecf4b354806b13
+yes
+CLAP-Kontakt 8560-9b8ec98a-c8d3ce23
+#81d8f895aa4784ac
+#b9741c4c4504337e
+no
+VST3-Serum-22230c26-d28d8d04
+#49dd1f1dfbe70af3
+#8c49bed4136af63f
+yes
+LADSPA- spaced 712-4f7fe504-3a4ff4f2
+#9e2f410bc418ebe8
+#5f861e12e2125c04
+yes
+CLAP-Kontakt 8625-1817d178-4a878b43
+#fe7f5097a6197486
+#72c28e5b9457e954
+yes
+LADSPA-Été929-cdae0d70-8fe3732c
+#d1fac53c3932c4b3
+#fde93297349cde1f
+no
+LV2-ValhallaRoom-9d8891ea-685c2b5c
+#7c0f55dc24e74019
+#200cacc4744818ff
+yes
+VST3-Kontakt 824-23ea76f4-30db1713
+#82aef0c51b049139
+#bb25b6b621998556
+no
+LV2-SINE Player-226f2116-531c5a21
+#5d500c62cc9a5cff
+#bf5834da02deb0d4
+no
+LADSPA-Pro-Q 4304-1c5719a3-c1c4e0eb
+#5be0848745370115
+#ace39da70fb045ba
+no
+LADSPA- spaced -1f8c5356-322978f4
+#15484b48681fd00f
+#44ec06fe9f53ffa3
+no
+CLAP-ValhallaRoom-d5c982e6-aa7e8ea8
+#aff3625630bf7e55
+#0da419c95fcc14e6
+no
+Kalibre-Kontakt 8-1f8c5356-b5301186
+#2d3197b3c98366b2
+#4f1c46fcc1584b36
+yes
+AudioUnit-a&b<c>"d'-cdae0d70-45a8601d
+#87d00ddaa361f0b0
+#6a28c7ab436962cf
+yes
+LV2-SINE Player-6d7b73ff-77c9a5b9
+#501fda6b904d62cc
+#9d748c36d51b7fee
+no
+Kalibre-a&b<c>"d'-8132d288-bb51b91a
+#62997014cba9a2ed
+#2949a752b721bbd3
+yes
+VST3-Ünïcödé Ⓡ-4f7fe504-bc2c66ba
+#10f7af0a60d00b96
+#24adb51f4eb525f4
+yes
+LV2-SINE Player529-1d247072-14648f79
+#574374c33c827b97
+#fa34abed23d62ab7
+yes
+CLAP-a&b<c>"d'-12917c0d-82d9f19d
+#33d1557ee0f2e89d
+#4c0bc86476387b3a
+yes
+LV2-日本語-bee3acf7-2d36d790
+#4702ff01781ca5fd
+#5cb72420e299de51
+yes
+AudioUnit-Kontakt 8441-4f7fe504-6a42af6d
+#820cdea787c15b70
+#11ecf8676763bb04
+yes
+LADSPA-Été25-4f7fe504-76e6e39b
+#23578d42549398fa
+#9dfdcceacea129d2
+no
+VST3-Kontakt 8-1d247072-f04b6b5b
+#23f15ae7b191bbf0
+#e2b2822c676e53b8
+no
+CLAP-Ünïcödé Ⓡ878-fb26c262-4ebaff8a
+#1f34f4fa97270633
+#e1fdca1dcc82822e
+yes
+CLAP-Été-1f8c5356-8b863212
+#155325e9fc95dd5b
+#2e254c4639949a32
+no
+LADSPA--1f8c5356-79d0b396
+#12ed89b164e8b26a
+#73ed4ef57e3887b3
+yes
+VST3-Serum-967c6ea5-c0d06f68
+#0bf5bac3d4cd5ff4
+#f35cf4c650f229a6
+no
+LV2-Été692-1f8c5356-31f1fc7d
+#8b8c9617a0da2ae6
+#c7a706b93207c741
+no
+Kalibre-a&b<c>"d'74-1f8c5356-e7ba3de6
+#5c6e9d31556c5004
+#2623ceaad871c07c
+no
+AudioUnit-Kontakt 8-4f7fe504-10bcc484
+#19644dc0505d149c
+#58ae097153c0cd0d
+yes
+CLAP-a&b<c>"d'-a08f0069-3d3a807
+#32f882057660277b
+#4c1a18867c146771
+yes
+LV2- spaced -1d247072-17bf25c1
+#33d25718eabb13ed
+#8d5c6230e3343a2c
+no
+VST3-日本語908-44325b2f-6625ecfb
+#5711732312ed48bb
+#867f57782d32afa6
+yes
+VST3-Pro-Q 4-22230c26-6007c50f
+#a494640398a4b3e1
+#55d2368d7760bdd9
+yes
+CLAP-a&b<c>"d'-44a8dbad-3c1cf6e3
+#8dfaee4bfc882599
+#3a39fd22ea513504
+no
+AudioUnit-Serum907-bee3acf7-d6b4a5f5
+#bbf3f7253ce15139
+#1e724f42e67be90c
+yes
+LADSPA- spaced 943-a0b2bf4e-87f77e4f
+#ca8da07bd5525a9f
+#c3d7cc136f84b934
+yes
+VST3-Pro-Q 4512-80f46ba9-ade111fc
+#607c189e8ddeeac2
+#9dc667682e21fa2f
+yes
+CLAP--bee3acf7-49550480
+#91efc2166f982861
+#f2e1d6b23a51f91b
+no
+Kalibre-Pro-Q 4-1917497a-6c8e133f
+#3a7f810e5df3e662
+#f51d5da74ee34248
+yes
+Kalibre-Serum-8d4753c4-ef20a467
+#fa2042816f1c02d9
+#20354b6e2d1c120f
+yes
+Kalibre-a&b<c>"d'-4f7fe504-443f0fdd
+#ee79462eefb08e73
+#d332d7fcc1a82a62
+yes
+CLAP-Ünïcödé Ⓡ-a08f0069-4ce32c10
+#bc07f6e2a7afdd28
+#29612b9aeb1e2aaf
+yes
+AudioUnit-日本語-14114ba-b002b9b9
+#c459adcfa19ca9f4
+#ca1c588fdc354367
+yes
+VST3-Été916-14114ba-9d46dbfe
+#5cec3d4be5386e48
+#fc9a37ae379fdb22
+yes
+LV2-Serum-226f2116-794b4cb3
+#95f02f7578030c2f
+#08170bcabf7752ab
+yes
+VST3-SINE Player-f5279c6c-86e46ef4
+#65296e00109d2e15
+#487b2707448a0b61
+no
+Kalibre-Ünïcödé Ⓡ-4f7fe504-d7da8959
+#c263ad14ea22316f
+#fa20feb9fcec25ba
+yes
+AudioUnit- spaced 52-67152471-9fcfa8de
+#09f33fead4ea83e9
+#ff7a55920af0053a
+no
+AudioUnit-Serum-226f2116-ee72026c
+#3776072b163cffae
+#2af1002be6b93dc4
+no
+LV2-a&b<c>"d'-8f100884-f5ce311
+#c49f1ac61ff6badb
+#b34c78f125111aed
+no
+AudioUnit-Été-4be89491-f1f18c57
+#740c60cbae56e8c0
+#5c587d429b4dede9
+yes
+Kalibre-日本語-1d247072-d526bef5
+#35653a6e216e4d2e
+#45c7f13a45727e56
+no
+VST3-Ünïcödé Ⓡ-1c5719a3-8ffba6ac
+#4012b9710c58c001
+#953aa54bdb6532be
+yes
+LV2- spaced 233-bee3acf7-96d3f5f6
+#3a755401d83a1443
+#eaadb90cab2dcef7
+yes
+Kalibre-Ünïcödé Ⓡ-226f2116-787bda7c
+#25bba6e0782244df
+#6ed0f688445adce7
+no
+CLAP-a&b<c>"d'291-4f7fe504-a64c1d4d
+#14bf78dc6ebf6cd8
+#6a0b094011e24f17
+no
+CLAP-a&b<c>"d'-14114ba-fab42998
+#a4d4333feb5bcbe3
+#487863a389af8419
+no
+LV2-Pro-Q 4-1d247072-5c1f8950
+#77bcea70705f8607
+#7f2eed3b3312208c
+no
+Kalibre-a&b<c>"d'-93add438-ecf16001
+#6dc246892155c602
+#0119f468eea1f71c
+yes
+LV2-Ünïcödé Ⓡ-a08f0069-8e20b0dc
+#8f5f011903cbf978
+#52c4ee4d02465477
+no
+LV2-a&b<c>"d'-1d247072-7ad50ad3
+#58f907190c7f2a7a
+#dcced31886368a2e
+no
+LADSPA- spaced -dc882af4-ef031202
+#295eccc5aa86448a
+#4650265cf6c8da70
+yes
+LV2-SINE Player-301415c4-945ac8ed
+#3bda62aec738a442
+#643d7afdb2a61769
+yes
+CLAP- spaced 222-a08f0069-3a2ddcbf
+#ca1507ab2da32744
+#10ba69e0454e0852
+yes
+VST3-Serum-1d247072-9fe474e5
+#9dee8ec0dc8d09e9
+#9cb373a1f56e1c47
+yes
+CLAP-SINE Player-301415c4-39a09fe5
+#203db0174e817716
+#e86ed6a65c267a98
+yes
+Kalibre- spaced -5f2a83f2-a7066935
+#350266c1716fbb66
+#19211a1eb86ef3be
+no
+LV2-Kontakt 8-1f8c5356-f7b922b9
+#68948c43d9beab4e
+#6a0b77306ca989e7
+no
+LV2-Pro-Q 4214-301415c4-7785c49d
+#12883742a99ad435
+#4a1058b4a54c188b
+no
+LADSPA-Kontakt 8252-a08f0069-3ef73f4d
+#3641c648e90c9c30
+#8ee4a1fe7fb4c254
+no
+LADSPA-Kontakt 8346-14114ba-904f6e08
+#f47153435a21d55e
+#220f4644fa93e0a9
+no
+LADSPA-Kontakt 8-a08f0069-9eb655fa
+#31d58acbf74ae5cb
+#d25eccc4de06e6dd
+yes
+VST3-日本語125-a08f0069-a4fb876a
+#6439b305a05724af
+#dfda961968157b44
+no
+CLAP-SINE Player871-1d247072-640e0de5
+#e9342c4595525d45
+#da23f4e9121dac32
+yes
+CLAP-ValhallaRoom842-a08f0069-9cce12ed
+#d8a3ef9d252bfd58
+#8ac72a7b11681bc1
+no
+LADSPA-ValhallaRoom-8445867b-f168df9c
+#2f8e20b9af317947
+#eb5333ce541f201b
+yes
+CLAP-Été-f7d6f927-5e0dce31
+#1022e86aa5d00825
+#bf495513af36cbf1
+no
+Kalibre-ValhallaRoom-cdae0d70-5aa7e80d
+#521726be156131f7
+#98b675adbbb99a0f
+yes
+LADSPA-a&b<c>"d'-bee3acf7-c86c147c
+#a12d621aa79638ea
+#65f6ee2442712ea2
+no
+AudioUnit-Été178-283dd428-a3f8196b
+#968b2bdb33f4796e
+#3dc83234a86d9e2e
+no
+Kalibre-Serum-a08f0069-168123e8
+#4bfa4cc0496cd78b
+#214a4ca7e05ffe01
+no
+AudioUnit-Été-226f2116-cc5d9da3
+#980a2e118d4b2423
+#4a5fe04602e0a92b
+yes
+LADSPA-ValhallaRoom-301415c4-faf8fe09
+#98c3f89c88566d7c
+#32f0299e19754dbe
+yes
+CLAP-日本語546-1f8c5356-4c6810b7
+#8a9431d2772187c1
+#1423da65ff608b51
+no
+LADSPA-Serum-cdae0d70-6b5310ab
+#10ea2da882db5e02
+#652d31599c7caf2c
+no
+AudioUnit-SINE Player-cef6206a-560bab50
+#d3a2d788f1766404
+#4cc4dc5ce64aacc7
+yes
+AudioUnit-ValhallaRoom603-1f8c5356-e59de9d2
+#8cf5e1f2e7d890d0
+#8bc68fbc2a2e0e7b
+no
+VST3-ValhallaRoom-1d247072-9f221098
+#485aac93377a6a83
+#17ab1448be150907
+no
+Kalibre-Été-ab8250e7-2842a2e0
+#4188721113dc151b
+#c4c32ffef953568c
+yes
+AudioUnit-Serum-cdae0d70-3f8e38c3
+#7d165e2cbddc673d
+#6c020360cfa84249
+no
+VST3-Pro-Q 4325-26822679-e3d7512d
+#08922c58e6cad93b
+#fe2d0b9500c46d7f
+yes
+LV2-SINE Player-bee3acf7-18e67591
+#e27c393c14241f96
+#d206b683abd4ad80
+yes
+VST3-Serum-21fb9170-838fd12
+#c20f046f10393ffd
+#138d5565ea6dbae3
+no
+AudioUnit- spaced -82b0ead9-6a5eb2d9
+#03714c463e91ca16
+#661cb14760d2cb2c
+yes
+LV2-日本語157-1c5719a3-28e74fd8
+#3f2a28d8362d1fb7
+#483270f3acec8176
+yes
+LADSPA-548-7bba9f83-c96f2c5b
+#de15bacbd96b10dc
+#5165d9ab1837daf9
+yes
+Kalibre-ValhallaRoom-aebc4044-47c90be
+#6da300f9776a4877
+#a2a0cefee995f70f
+yes
+VST3-Kontakt 8-347a93fe-f8b8633a
+#f237c13b1beb8b2d
+#8acb3c0fe29a8b6b
+no
+AudioUnit-Ünïcödé Ⓡ555-1d247072-c05c994
+#b4a5d8674ab255a2
+#c7a089b3a71f628b
+yes
+VST3--22230c26-f00e2d48
+#b816912e51889a03
+#0fd61da7f610ddea
+no
+AudioUnit-Été-22230c26-6594f97d
+#edb19300fa21860f
+#f51fcde51431ab4f
+yes
+VST3-Été183-226f2116-16ffe7f6
+#1795632c17de34cc
+#be7c02924a85392a
+yes
+LADSPA-Serum192-4f7fe504-5b3c5dc3
+#3cdfb8331e344e45
+#d0bc37a3fa103fb7
+yes
+LV2-Pro-Q 4-226f2116-ca4418b1
+#7d1b7374eee487c7
+#a6507e84a9ef0b95
+no
+LV2-Serum182-300d7a69-be14c820
+#4b4cd4f3e817f29e
+#49dd7e9ce648dd46
+no
+LADSPA-Pro-Q 4697-ae74c68f-72478e90
+#56b6f20c5aff41b3
+#6f99631be9606981
+no
+AudioUnit-ValhallaRoom-e08ce147-e17ad1ee
+#bcd7575c09d4fc02
+#cea203f9f01c50cc
+no
+VST3-a&b<c>"d'731-e8ad2941-33157433
+#148666ed12f15816
+#7e1271b73525e4fe
+yes
+LV2-Ünïcödé Ⓡ-22230c26-cd7659cd
+#58d9cb735156aae3
+#a74203aa553c61d5
+yes
+LV2-ValhallaRoom-14114ba-a00a1ac1
+#4083ed15c61e0b7e
+#c509c81fbfcd1a8c
+no
+LADSPA-Été331-a08f0069-41429f07
+#b2915e5d39688db7
+#8d9f62859c280f05
+yes
+LV2- spaced -4f7fe504-561c1721
+#5e0c043ac5413f24
+#a35665b454d6b2f2
+no
+VST3-SINE Player-bee3acf7-cd9800a6
+#d9c51f88895212cd
+#f3d00e78311476dc
+no
+LADSPA-ValhallaRoom-8729e3e4-905ce44c
+#83c4a08d4ba3127f
+#a597c8f74386fb16
+no
+CLAP-日本語-a08f0069-2d29ab9
+#07399400a1113be9
+#c42c29f02892412e
+yes
+VST3- spaced 821-1d247072-6b802b6b
+#9c99f3063f8934ad
+#d2ebf8e1aa23eb7a
+yes
+CLAP--e4b0b818-89c254d1
+#2d2cf96ad5ca97d4
+#7009a06c0d58e317
+yes
+LV2- spaced -22230c26-c480978a
+#b75876af0aae5286
+#65b6a63a0eba9c50
+yes
+VST3-ValhallaRoom-1c5719a3-9254bccf
+#3518a16230256b16
+#4e98d68eb06d4c45
+no
+AudioUnit-ValhallaRoom-da0b1e8a-25e16381
+#a1b8f9a5def1dd8c
+#d69087bce542f08f
+no
+LV2-Kontakt 8-bee3acf7-d0f538d8
+#ea88f3d085bcb918
+#d7980d4bb5012baf
+yes
+VST3-Kontakt 812-1c5719a3-9ba302e2
+#21080265fb412a8d
+#1315aa448050425b
+yes
+Kalibre-Ünïcödé Ⓡ184-6d815cac-6fd84876
+#77939c3bc5c78b48
+#b5701c4bcc56b0e5
+yes
+AudioUnit-ValhallaRoom-be66ecb5-2b86a385
+#977fd098dd8bbfaf
+#004a15fdcd3362e9
+no
+LV2-Ünïcödé Ⓡ854-a08f0069-b55c817a
+#88e4f96cc0897a59
+#78d239d82afc994b
+yes
+LADSPA-Ünïcödé Ⓡ-5ced9e65-8ea390cd
+#0aac43327a6ae670
+#e56495978b4a3a88
+yes
+VST3-日本語-cdae0d70-b702e4c0
+#c09b9c4129043cdb
+#07a0633413d8c7e1
+no
+CLAP-日本語474-14114ba-3c2691a2
+#1560a9bd6dae13a1
+#b35459a54fff0035
+yes
+Kalibre-ValhallaRoom-cdae0d70-622572dd
+#54e703968f6af455
+#5edcf3b04b83407c
+yes
+LADSPA-Kontakt 8-1f8c5356-ecfaa580
+#adcb30816256a522
+#393435c7550de907
+no
+LADSPA-日本語-1f8c5356-86343afc
+#3e24ad84f1649b1b
+#70bfa6a0b596e5f0
+yes
+LADSPA-日本語645-1c95bb10-9ba92940
+#11dd0efc86b767d1
+#705303345f3fb5f1
+no
+LV2-SINE Player-a927723f-3ae9d883
+#793c635741444706
+#d987545060940e3c
+no
+Kalibre--1d247072-22c47e50
+#459cfd9020eb87a7
+#b589d2b33702f365
+yes
+AudioUnit-ValhallaRoom-1c5719a3-c07db9ea
+#b2f4ec632c31e915
+#e5d6735a25f6d209
+no
+CLAP-922-4f7fe504-b463a59c
+#7c36acb63eea2fa3
+#9a11316528b8950b
+no
+LADSPA-a&b<c>"d'-7f97e1ec-ba84d4ef
+#a40d0cdfec6fc719
+#71fc03d22ba4cca1
+yes
+VST3-a&b<c>"d'-22230c26-f8d64d6a
+#acc2cf88516d704c
+#67434f4794ba044e
+no
+CLAP-a&b<c>"d'-301415c4-989d1424
+#cd21b86da7adbdd7
+#bdac5528eb217d6b
+yes
+LADSPA- spaced 804-24fe64f6-c2e994f6
+#51a7e76f2e05e486
+#18905e20a4b8cb70
+no
+LV2-Kontakt 8255-cdae0d70-ad2f04f9
+#f4f8542a0377338a
+#2428e8c923d1fdfd
+yes
+LADSPA-Pro-Q 4686-22230c26-d51162b6
+#60281e8c76aadab2
+#cf65c424580b4eb5
+no
+VST3-SINE Player-14114ba-789d12f7
+#b3afbbae2568153b
+#b2051539851ebc29
+yes
+VST3-a&b<c>"d'-301415c4-8383fb12
+#6680f9f48870f5a7
+#2b39593e4a38e6a0
+no
+LADSPA- spaced 938-14114ba-57f487be
+#eb869428af6b93e8
+#ad2cdbf343b552cc
+yes
+CLAP-Pro-Q 4-1d247072-b5bb3e39
+#94e3c980a3a91fcd
+#59d560a62fc22d24
+yes
+CLAP-Kontakt 8-f41d6ba8-4f9e39af
+#522b97ab15570611
+#6a9ea3e6d2bc85af
+yes
+Kalibre-Kontakt 8276-bee3acf7-62cc8157
+#560c69da8bc733f3
+#07eeaf2155185347
+no
+LADSPA-Pro-Q 4616-a08f0069-90c51b98
+#e92ed65a086e2b60
+#772c9ca3c1b4b22e
+yes
+LV2-Pro-Q 4-2272e469-3bda2c6c
+#395f730298d80d9d
+#285badd3821e656a
+no
+CLAP-Pro-Q 4587-b92bc1bc-3f8c558b
+#731a8109be517ca2
+#7b9c719f1133d086
+no
+AudioUnit-Ünïcödé Ⓡ822-1f8c5356-e1167c55
+#1c75b3ac4dc4e918
+#900cb48fdb776d1b
+yes
+AudioUnit-Pro-Q 4-226f2116-b8dcb4b9
+#5dee1b8764c2409a
+#d27589f1fad8a24d
+no
+AudioUnit-SINE Player-bee3acf7-133ad900
+#b12af183f0f8da2b
+#3c57748ed36e329e
+no
+LADSPA-a&b<c>"d'-b771d98d-665b5567
+#60898b00cb717c77
+#063fe8355f4fb6d2
+no
+AudioUnit-Kontakt 8782-60b5b60a-178f0de6
+#fc8cfdd81ef81546
+#cc9d8a791a8779a9
+yes
+Kalibre-Kontakt 8-425de413-b0be061
+#6470d594bbd759cc
+#767a7ad8ff8872c5
+yes
+VST3-SINE Player-a08f0069-df85a1f
+#b169f2303d052e10
+#2a3bc6a1d5aaed75
+no
+AudioUnit-Serum924-cdae0d70-215c262b
+#4ad4f72b1c61f7c3
+#23308087017d2567
+yes
+VST3-Serum-14114ba-ac88348
+#e00b33ea2021de41
+#eb7d0512bac47cf1
+yes
+LV2-Été955-1d247072-cade0862
+#265ee6e556c97d05
+#3a4daf8f5313837e
+no
+AudioUnit-Serum403-1f8c5356-c33ffcd3
+#cd6f40f740bd04df
+#f64e56b00c16a5d9
+yes
+Kalibre-SINE Player-c1c9bfd3-d014f129
+#3fd81d4edbe72f32
+#f7e641a21bb25b16
+no
+AudioUnit-日本語-14114ba-e0132949
+#5fe72d78300a9930
+#6b205c623fbd7d8a
+yes
+LADSPA--1d247072-8ce6dd6
+#24c7c25793b7b9c6
+#69e36f34da438404
+yes
+LV2-SINE Player-226f2116-c1141ec9
+#343bd222ae15bb80
+#304a45deaa9eed32
+yes
+CLAP-Kontakt 8212-1d247072-f269a1fd
+#96b0e34a695dcbf8
+#e13d8204b79a3736
+no
+VST3-SINE Player408-92551e27-249f0c93
+#09bd1d8b4ab4769a
+#bb253ab2ecc409b6
+no
+AudioUnit-Pro-Q 4-38bdf399-3c278342
+#5a9cdeac9a9e784e
+#27ef1ef95d3ca3bd
+no
+LADSPA-SINE Player330-226f2116-25ca893b
+#52db6f595a2c1b51
+#999f551f511c20c9
+no
+Kalibre-Ünïcödé Ⓡ246-14114ba-8269209c
+#2751d78de396dce9
+#30a69d1ac9ab86db
+no
+AudioUnit-Été600-cdae0d70-323876e9
+#f715511822bb255b
+#2258a6a5c500d727
+yes
+LADSPA-a&b<c>"d'22-bee3acf7-e445f1e6
+#3b5012e0bab02f94
+#4da5a14bb6a8dd2a
+no
+AudioUnit-Ünïcödé Ⓡ-1c5719a3-c6ec6291
+#709e6f2eae8df893
+#cc3a8e9f2066622c
+no
+VST3-Kontakt 8-cdae0d70-49713370
+#961f0243e7676381
+#df6dcdcdd8289035
+no
+VST3-Ünïcödé Ⓡ769-f56ad7ed-b14e468a
+#61c34ecf41362598
+#b988ee1affe41eae
+no
+Kalibre-Kontakt 8-cdae0d70-45713baf
+#02f1ac54583a62d6
+#0b4ca20c2a3a5b05
+yes
+Kalibre-SINE Player-14114ba-f2374db3
+#a220d711285dd7c8
+#31fb785b30ade75e
+yes
+Kalibre-a&b<c>"d'-ebe0697b-d8884df0
+#7d02f000223a5963
+#b74e819ca88b1075
+no
+VST3-SINE Player267-4841e3a-41a91c5
+#dc6995332a072673
+#d7bf90654ea7ba28
+no
+Kalibre-Pro-Q 4-1d247072-f3e496f3
+#0631c51d26d16335
+#f1eb6da7c85e91e5
+yes
+Kalibre-日本語963-cdae0d70-dd5fe081
+#487033fc2cd9ab85
+#29be0e3b6fad8455
+no
+LV2-Serum-1c5719a3-e3af5f58
+#f8964b949e49e78e
+#71e595e7dca8afd0
+yes
+VST3-Pro-Q 4-cdae0d70-c9b648f6
+#76a2a2cb084bacd2
+#38becaaeec6393cc
+yes
+CLAP- spaced -aabc0de1-d1fd772c
+#0400ad49ff644ae0
+#e3a386139b4387c3
+no
+VST3-SINE Player-b83be56b-c40858c8
+#1180c0e38f401a57
+#3c6ef33b9a693c6d
+yes
+Kalibre-ValhallaRoom629-226f2116-9fdde636
+#75f9c64eb5039f9d
+#c040b7d18179c9cb
+yes
+Kalibre-Serum-ac6527cd-82e1129
+#64ae44f7e5d1772d
+#b2c036d145102793
+yes
+LV2-ValhallaRoom549-301415c4-c91a2cae
+#669c714166038023
+#4925804ebc4dbe39
+no
+LV2-日本語759-22e20437-70927d69
+#31e33653a26aae2a
+#656be95df266d638
+no
+LV2-Pro-Q 4152-b53fa1d5-3ce78e2
+#cd7160458fd10a63
+#eeee0ae43ca537c7
+no
+VST3-日本語-226f2116-430b822
+#ef4e22c80220ce2b
+#548681369853d787
+no
+VST3-Serum-fe368977-46ebe043
+#99e25ff5cdee44a4
+#03d45a9f229d3076
+yes
+LADSPA-a&b<c>"d'-113bc69d-deae89ff
+#0030d118c2e70227
+#fb1acad55ac3866d
+yes
+AudioUnit-Serum-1f8c5356-7fb2fa5d
+#bb5403d114d75f74
+#3358f937e42db757
+yes
+Kalibre-Serum-1a59c91c-b19c0d65
+#96b73cdf73232fe0
+#fb15f75576c4500d
+yes
+VST3-Pro-Q 4-301415c4-fc38fc96
+#d11f2ea58b73ffec
+#2586c65b199e9fd8
+no
+LV2-Kontakt 8-4f7fe504-4ebfc63f
+#9013e31021cdd808
+#43494931f938edaa
+yes
+VST3-Été-5bd8fcb0-79d6a051
+#23cc4b4e5f7d3047
+#d5b4b2bf924ef5d9
+yes
+VST3-ValhallaRoom-1f8c5356-b38fbd2d
+#6b81ed6eb87e68b0
+#4f2d0ca916553a5c
+no
+LV2--226f2116-b3f5f29d
+#f513dc70a216f9c2
+#59a0b1b8a75b48ae
+yes
+LADSPA-Ünïcödé Ⓡ-226f2116-2d26b327
+#aae41f8b1d67db22
+#36ccdc94a6835e13
+yes
+CLAP-日本語867-1f8c5356-1ca72315
+#078ed19856151648
+#3546ee45d3e5be36
+no
+LADSPA-Kontakt 8-d1986f3e-d7225790
+#c1fb313b5ed981fc
+#a12a17a52402b667
+yes
+LV2-SINE Player-cdae0d70-9c1d9517
+#8f56f1ecee64ce7a
+#3622925d3d0e8e06
+yes
+LADSPA-SINE Player895-4a6b73ae-e516a713
+#bffcdfdc6fc8c739
+#460c67b2bd6fed47
+yes
+Kalibre-Kontakt 8785-b1793c56-3a983eaf
+#d4dea1ecd7207aec
+#955314ebd1311f7f
+no
+VST3-a&b<c>"d'287-1d247072-5d405539
+#256f9f837dbd8b3a
+#0e3b2a70e3743b63
+no
+LADSPA-SINE Player-8d04329a-e29e4c17
+#ae750c650c68e8a5
+#58163943079437eb
+no
+AudioUnit-ValhallaRoom404-1f8c5356-4ec9100b
+#5d27f17573fc8d4d
+#17704b4e0ca83cf6
+no
+CLAP-Pro-Q 4318-f05443eb-4d4d335
+#8bc4c51fc10a8fa7
+#17ca1719975aab13
+no
+LV2-Ünïcödé Ⓡ-cdae0d70-b029a97
+#d3da2fd96b262de1
+#e7bfe7cb6ba7ecdb
+yes
+LADSPA-Pro-Q 414-14114ba-4c8a429
+#d1ea00f7892a9e39
+#11cefba98228b421
+no
+AudioUnit- spaced 810-1c5719a3-7f012a98
+#949d8e33c7b3f478
+#c8b40eaff0bac56e
+yes
+VST3-Pro-Q 4-22230c26-8f9278e8
+#252b8fc70226a45b
+#2e31cd888014633d
+no
+CLAP-Ünïcödé Ⓡ-1c5719a3-b9b59f06
+#f1c49f8284333479
+#0a2024549e46b72d
+yes
+CLAP-SINE Player-4f7fe504-a2086fcd
+#3b64df4e0f8a2b57
+#325f5a049204e4a3
+no
+CLAP-Été-1c5719a3-cf5fe15c
+#6ad9e2eed0a69a28
+#f481af86cc9d1d44
+yes
+CLAP- spaced -3a6676d-133fe337
+#f78852459b9909a0
+#e5f3914b849d5774
+no
+LADSPA-Pro-Q 4371-4f7fe504-6dc9b88d
+#469a4a59234145e2
+#b4312bf27b2289e6
+no
+LV2-SINE Player-bee3acf7-ef8911c4
+#2f1b29ea9b0c0326
+#7791829d36e7f88a
+no
+CLAP- spaced 280-23a49e20-449ae857
+#c3ba8a3eac0f3039
+#7818c96c52d2b4dd
+no
+LV2-Ünïcödé Ⓡ-1f8c5356-8743b6c7
+#7ff720f54e9c938a
+#eff74339f34918bf
+no
+LV2-Serum542-14114ba-1f152cee
+#6e797d70fa9c7bc4
+#dab2a960cdf9e64f
+yes
+LADSPA- spaced -22230c26-65444d5e
+#dfdddb996798577b
+#1cc2e561ed74cfbb
+yes
+AudioUnit--22230c26-19e09881
+#f51a86ab234f4cdf
+#4706919bc63ceca5
+no
+LADSPA- spaced 186-22230c26-20dff128
+#8affc76adbc76bbc
+#6e6027aabb3742dc
+yes
+LADSPA-Serum-bee3acf7-cbe417d4
+#937293d4c8422b16
+#57bb44c274c2ee93
+no
+LADSPA-Été-22230c26-d53aad0a
+#059aab615d39057b
+#2234728a3fbcb3dd
+yes
+CLAP-a&b<c>"d'-a700d063-e6c1593d
+#1ca0c3a808eddfcb
+#0d96d29c7100e168
+yes
+AudioUnit-Été338-b46d4800-ad90413c
+#f1599a6e838e367f
+#60410645e764afa6
+yes
+LADSPA-Pro-Q 4-a08f0069-c42f07cc
+#5822df4f8a1426d5
+#ae0f868e1995c1e1
+yes
+Kalibre-ValhallaRoom-be3aeca2-64bfe03c
+#3147a01816d23251
+#4a8cb401cfcb8e23
+no
+LV2-Été-56447df5-ab7b8825
+#56bee88680d136d2
+#bb46afb17aa5c984
+no
+Kalibre-a&b<c>"d'342-1d247072-6e22e3ea
+#c51a9f0329933933
+#a0f5f9f2c62c1a4a
+no
+LADSPA-Kontakt 8-cdae0d70-6c9c80f9
+#5d670aa4a71fa3b0
+#0b68d8d7d403876d
+no
+CLAP-Kontakt 8-14114ba-1a7b1eb7
+#82a89b7209952f6e
+#51c6d4b1ff0494f4
+no
+CLAP-a&b<c>"d'136-1c5719a3-5f29230a
+#7bf6c79a054a2f79
+#3d79dde7f6bc53f4
+no
+VST3-ValhallaRoom826-1c5719a3-adb928d0
+#ff5799eb8074de44
+#ed02d304427d5810
+yes
+VST3-Serum-226f2116-fcb388a9
+#c6d34dc241e3fffe
+#0e14200710032983
+yes
+Kalibre-日本語111-226f2116-8d1c4c89
+#33168048a53a5dac
+#54af527bb2f1a49f
+yes
+AudioUnit- spaced 897-20f31eb3-85c6dff7
+#f0de164a92c2a4df
+#37ab0779b6a6b7ef
+yes
+LV2-日本語879-226f2116-c9be7d14
+#1cb4eb854ec3974d
+#7ebf3b7c4d50a239
+yes
+LV2-Ünïcödé Ⓡ-cea853f3-a557786f
+#2565659f78ac379c
+#c59b0ea942cbdc7f
+yes
+AudioUnit-Serum-cdae0d70-e76a8cab
+#c8793f433ce381d1
+#d85f5f28aca378f9
+no
+VST3-Kontakt 8773-22230c26-1765c291
+#fbbfd7fdc5e83508
+#806af29bf71f362c
+yes
+AudioUnit-a&b<c>"d'-301415c4-17cc0ea3
+#766c369b1653bddb
+#dc74b214a9a63f3d
+no
+CLAP-SINE Player362-eb220568-26399a7a
+#39b9f0ed4cc8ef37
+#396a7e5dcb013372
+no
+Kalibre--1fee47d7-d0f0789f
+#0d96e784a9b706d6
+#d8686dbd00c56d15
+yes
+VST3--cdae0d70-1f36574f
+#fad627116df38107
+#8cc79ba19781037b
+no
+LADSPA-Pro-Q 4-301415c4-a02ce4c
+#2ab4ee1abbcf28aa
+#e968cd65aa321d8c
+yes
+CLAP-Kontakt 8-14114ba-287ed5ad
+#c2c5f9540118442d
+#d24eb344a69e04f5
+yes
+AudioUnit-a&b<c>"d'-14114ba-cab6bdc0
+#6c32ade427ef6c76
+#ee2f402aaf184658
+no
+AudioUnit-Serum772-14114ba-7466a855
+#87593470d6385e84
+#793b570819f73d74
+no
+LADSPA-Été-c64103e7-95b919cf
+#a5d73b5875fdd952
+#47b842aeb94881e2
+yes
+AudioUnit-Été264-34b71f1b-d2df7918
+#5b634d1bb6400c48
+#9abace2baee5e1de
+yes
+LADSPA-SINE Player498-22230c26-2cdfa34e
+#5780ab05d078321d
+#8919a9af549c6c8f
+no
+LADSPA-Kontakt 8-1d247072-586f6555
+#52495a50f1b3f0cb
+#004a6c31ea221c8e
+no
+LADSPA-Serum-a08f0069-ac48aed2
+#c1672ec845277640
+#1b7f884c47637535
+yes
+CLAP-ValhallaRoom-1d247072-81b22ae7
+#988c2c367657b951
+#ad7021e246a07661
+no
+LV2-a&b<c>"d'-1d247072-784f14b2
+#d5592379c7f793b7
+#0ccecbdfc5ca14f1
+yes
+CLAP-SINE Player868-846ef214-12c462b6
+#5be5228879907f97
+#12797896ff8de4f7
+yes
+VST3-Été-a0386e3c-1a228172
+#86910ad8bdedce78
+#83319f9f45cdc42c
+yes
+LV2-日本語446-226f2116-b08592bf
+#e98e3c39491c1487
+#3d81f8c160376545
+yes
+LADSPA-Serum-226f2116-b24ae737
+#8a2d8d12b90b7191
+#93e3877e370bc627
+yes
+CLAP-Ünïcödé Ⓡ-eddb8bf9-6b3c2fc6
+#90f1f9ebdfa96ef4
+#9929b2281dd165b4
+yes
+LV2-a&b<c>"d'-cdae0d70-a23e7c4
+#8ac2913757bfb6c7
+#9fd2cf7d01eb4fb9
+no
+LV2-a&b<c>"d'-226f2116-c58dbf80
+#1aaf2278aef292a9
+#9719f9ce689e81b2
+yes
+LV2-ValhallaRoom-1c5719a3-10de922d
+#72e68ee627fee0f5
+#7797ba769a0fcf37
+no
+Kalibre-Kontakt 8516-b2a766b0-21ec3554
+#93d61205877626b6
+#d8c4837b463477ba
+yes
+LADSPA-Pro-Q 4-cdae0d70-301e2e4d
+#bc97b403d07cdca0
+#7c5bf6b69a065750
+no
+CLAP-Pro-Q 4827-a08f0069-b3d57edd
+#89aa3e3830b1b2e2
+#2877e77ad1da6aac
+yes
+VST3-Serum-ec3ddd81-ca9472a1
+#e3ad26f9e2e21a39
+#6ac4203f202e7fc7
+yes
+Kalibre-日本語-1d247072-94fe1914
+#21d7f65d2f951cb0
+#747b8e6155013ac6
+yes
+LADSPA-Serum-1f8c5356-a1d837d1
+#505bd41ca650bbe0
+#5c88ab6b3eb19a3a
+no
+VST3-ValhallaRoom-cdae0d70-b9194bc9
+#1f9f24574d68bab5
+#6a2b3686a161de2e
+yes
+LADSPA-SINE Player905-14114ba-b40eeded
+#8b1e101cb5598ff3
+#e766dce102e3713b
+no
+LV2-ValhallaRoom-60420dd5-d468052d
+#c703016c0be6408f
+#9054c036b69d73dc
+no
+VST3-a&b<c>"d'23-baf930c7-5785ea7f
+#2dd399c6e824b70e
+#70518a4759a2d4e5
+no
+VST3-205-1c5719a3-c2283e28
+#a84b83e0c3301315
+#93e23d98c2ca5609
+yes
+Kalibre- spaced -eb080c96-a74343f5
+#2f40c47a24282f2a
+#59a788832b8d9c59
+yes
+Kalibre-SINE Player-9939401d-e5187817
+#8e2ae7a9618afbec
+#91829a9c6858dd8c
+yes
+CLAP-a&b<c>"d'-bbe90d18-ae508b73
+#543c45bbe95d3982
+#33cb0603c97cbd01
+yes
+AudioUnit- spaced -aef2b148-8c248ba9
+#df03fbd182581409
+#952fdc2e288140cb
+yes
+LADSPA--a08f0069-6e7f7e3
+#9911ab625e54ad4a
+#06d2f0280e7a007e
+yes
+CLAP-日本語379-301415c4-3926ce30
+#698d805facd27161
+#cdf2da31f74362c2
+yes
+LADSPA-Serum-301415c4-d6932e16
+#e82573d2bb0719d9
+#a20c66bee6156026
+yes
+AudioUnit-日本語295-1c5719a3-eb2ab532
+#8b16ae972d86c9ac
+#8791d3caa1d7e413
+no
+CLAP-Pro-Q 4-1c5719a3-6612151e
+#580c0c6d8aa23dc9
+#d0bc9aea87951b39
+no
+VST3-a&b<c>"d'-22230c26-82830b89
+#859a80e734e990b6
+#f775ef592e029ca0
+yes
+Kalibre-ValhallaRoom559-22230c26-46db182c
+#f2f2a9ff99944ff2
+#d2cabfe8329b2e5e
+yes
+VST3-Pro-Q 4-80960542-7abe649d
+#c42dce9cd9d83bd1
+#4aa5f482bc450911
+no
+CLAP-SINE Player-1f8c5356-40f42a68
+#e250706cc049b1e3
+#5f1f7f2bc062dbf9
+yes
+AudioUnit-ValhallaRoom301-1c5719a3-f93517fd
+#541a1d8bf0ac49ed
+#09becb8a9e2b218a
+yes
+LADSPA-ValhallaRoom762-bee3acf7-f81053ff
+#e7ccd494cb23e685
+#116669cf03dc5746
+no
+Kalibre-日本語989-4f7fe504-dd11c522
+#9bc2034702db8119
+#8c5794682cd47929
+no
+LADSPA-a&b<c>"d'-4f7fe504-cfbf976c
+#096294c056493615
+#a2a4eb492d9ff7a1
+no
+CLAP-Été945-301415c4-6308c151
+#f791e303c0c23df1
+#10836dcf47fc88d7
+no
+CLAP-SINE Player-6323f9f6-29bbb0cf
+#ba0df5fab7e2d504
+#7b8062b1792e7eb8
+no
+CLAP-SINE Player-14114ba-e2b9824f
+#848abd035e61542f
+#f57af45028d36b89
+yes
+CLAP- spaced -bee3acf7-2b4f399c
+#e632bb50ed144a2c
+#dd93990aed651354
+yes
+VST3-Été457-8f053f39-e6de380e
+#f574fccf12e5c891
+#4ef9cfff79237406
+no
+CLAP- spaced -22230c26-3059945c
+#bd85b177b9089907
+#0d32b8c78bcbba17
+yes
+Kalibre- spaced -1c5719a3-ffea7129
+#2651558d5694f1f9
+#6a4745ab02ba7f8d
+yes
+Kalibre-Été-744bac52-bba49594
+#b101e758f2bd9369
+#4d29b19a218f6a1f
+yes
+LADSPA-ValhallaRoom-6abe28a3-120bd711
+#84a4edbd9bb57238
+#cb7472f9b6a74823
+no
+CLAP-Pro-Q 4-cdae0d70-60482e6c
+#4c6009ed647bc265
+#ebd395a34839cd85
+no
+LV2-日本語-226f2116-6b2baef2
+#65cd299002f4cfb1
+#430af99f5d4a842a
+no
+VST3-Kontakt 8-4f7fe504-4c6bf48e
+#d21f4efd3aa64f26
+#c43fc53cb452a086
+no
+Kalibre-Kontakt 8-1c5719a3-4730c74a
+#78136fb5494af40b
+#f8b9db1d391a5fa7
+no
+AudioUnit-SINE Player775-4f7fe504-dd4a8241
+#018ca89e36d3fb66
+#03ccf18a25c27faf
+yes
+LADSPA-Été-1d247072-bf4081d3
+#c601082f84c11c06
+#bbea5aa5ad9e1b00
+no
+AudioUnit-a&b<c>"d'236-893a4f7a-5edd0c97
+#01a4ed94fa83628f
+#602ddf68a1f9b1fd
+no
+Kalibre-677-bee3acf7-43721c5f
+#f7a6dc87b7998c61
+#5feda6dfbb1ef367
+no
+VST3-Ünïcödé Ⓡ-277dea7f-3fb3985
+#6abe3a49d94a38cc
+#a6b33a00e7a393f2
+yes
+LV2-Kontakt 8871-4f7fe504-d97e782f
+#ee9af39a62bc2099
+#c01cbf0467a18022
+yes
+VST3-Pro-Q 440-cdae0d70-16de6af1
+#5081dfdbe0533087
+#b2828eff6c575c37
+yes
+AudioUnit- spaced 323-1d247072-2439da10
+#b75ad75880144d92
+#6b4e99eaf74210ce
+yes
+VST3-SINE Player-d5949e5b-339798e6
+#76426f3d909e8fbb
+#a4cc72533fea8b13
+yes
+AudioUnit-Ünïcödé Ⓡ30-7dca3e45-7fd1aa9b
+#90541377d3db4106
+#606a042422b53bb1
+yes
+AudioUnit-SINE Player-22230c26-92e5b1d3
+#89ebbdf7b01a5bce
+#29dcc6f40390e68c
+yes
+VST3-Pro-Q 4797-7c9d7669-1c7b237b
+#516827beb146e051
+#83249dde44b4a281
+no
+Kalibre-Ünïcödé Ⓡ-8283a871-233b0d01
+#54dafc00cc627c2a
+#75b8ba0176c25b1e
+yes
+VST3-Kontakt 8-8b317f63-714d7420
+#bd38215fd9edaeb2
+#2937e17e3040fac8
+no
+VST3-a&b<c>"d'-1f8c5356-43b14367
+#769edb48446c6420
+#e9c01a7d34439ac5
+yes
+VST3--1f8c5356-f8010af
+#e2846c40d3f88bda
+#244d487e78d2c836
+yes
+CLAP-SINE Player232-cdae0d70-af02e782
+#2c578ebc13c4baf7
+#88f62edd637ba086
+yes
+CLAP-Kontakt 8-f5e29cae-bc15ebd1
+#3e5ea84cb1228f38
+#0ba41ed49e22efda
+yes
+VST3-Serum-867d041e-2a5a8f06
+#38fe60e734b1f775
+#2eaf52b5dd04e2cd
+yes
+VST3-Serum-22230c26-2a72c89f
+#69cf13e61ac15cdc
+#8ab38f3b11b85ef0
+yes
+LV2-Été-341a01ed-75bbf436
+#fb43f594c3c36a81
+#fc1ffa1da3a9a224
+yes
+CLAP- spaced -22230c26-5c408c3a
+#b98db37802fea619
+#8243babf3277a7d9
+no
+VST3-Ünïcödé Ⓡ-cdae0d70-e4bf5a07
+#0bc141f183e52053
+#b2d3279643c59018
+yes
+LADSPA-ValhallaRoom673-bee3acf7-f7bf2858
+#98bbfb91a4673fd2
+#496c46d304f49d46
+yes
+VST3- spaced 327-61b24281-6c019091
+#2c0bdbc14335bb4b
+#93eb5bed4835d46d
+yes
+LADSPA-SINE Player-301415c4-4949a616
+#c5a236c4e3f74945
+#afa86af354f6dc3d
+yes
+AudioUnit-Pro-Q 4-22230c26-d1cbfd68
+#bcaeeb0a7ae57e64
+#38dfe8485d6baff8
+yes
+LV2-日本語773-1c5719a3-31f0d5ef
+#18db596f426a728b
+#19f1d21f3a3bd2b4
+no
+VST3-ValhallaRoom-4f7fe504-2a874d53
+#bf10eb9e66d9dfa0
+#db79eacead660cf5
+no
+AudioUnit-a&b<c>"d'-86c701f9-4af93c29
+#2950363dca664c3c
+#d7c37397edb39825
+no
+LV2-ValhallaRoom-4f7fe504-be3f81ff
+#7b0cb6e9e90a4e33
+#dac65c0e8cce1fcb
+yes
+CLAP--226f2116-53cccb73
+#084e503db5eefac7
+#57c4425d3ffc3aaf
+yes
+Kalibre-日本語949-c71ac7f7-17a92ee4
+#e54c84f3253aa49b
+#69ad87cf8aef9ac7
+no
+LV2--5c2db4bc-6961500b
+#f628056846698d53
+#dc8da5e2981d7df7
+yes
+VST3-660-a08f0069-1e600e8a
+#aa5ad30dbb2e6ba6
+#e947481f59b4d36c
+no
+LV2-日本語-4f7fe504-bfb22594
+#895eeab5b66f7b86
+#0afdbac550c7eeb1
+yes
+Kalibre-Été548-226f2116-187ab326
+#11bcc5b00ff5a62d
+#a7ac2c60254208a5
+no
+AudioUnit-SINE Player981-4f7fe504-dcf7e635
+#d204d7335e3c012d
+#5d71d2f195693957
+no
+Kalibre-SINE Player-14114ba-46e62157
+#5dbbddb60de673b2
+#baa514e50a0edeb8
+no
+LV2--e79eaaa2-1d479699
+#5d13361513c07579
+#33686d01dc2b9053
+yes
+Kalibre-Été793-1c5719a3-6629a3c5
+#b6121115d9023b17
+#3ff5c1150c400861
+yes
+CLAP-日本語-8a10763a-ddb6a979
+#c6d6504733da4f00
+#1fa7e400740f4202
+no
+AudioUnit- spaced -bee3acf7-75bb5e87
+#b1f569af58269f85
+#5cf2c6971547d5a9
+yes
+AudioUnit-ValhallaRoom-1d247072-64b3a643
+#6f8b63a6e000e901
+#61c24c4a65dbbc71
+yes
+AudioUnit-Serum-5c3a6373-814d526f
+#81fa56597185663f
+#0c6ceb0594afac91
+no
+LV2-Ünïcödé Ⓡ-226f2116-9ce2fc81
+#22a7f44f95d37e16
+#caedf22f3d717d79
+yes
+Kalibre-ValhallaRoom-cdae0d70-347762e3
+#98d1c495b660b030
+#1f11fcdc5325bcc0
+no
+AudioUnit-Été-b545cf7f-dcc592b
+#600c244e0c261acd
+#8fdf2554f369799c
+no
+LADSPA-Été-206b11c5-c5fe092d
+#5acec519a5fa89c2
+#e98e0dfd154ddc25
+yes
+LADSPA-ValhallaRoom-a08f0069-f70177b
+#a6e4fd05d09fdb67
+#2c1d11114a161b9f
+yes
+LV2-a&b<c>"d'-1f8c5356-6014e993
+#1d84c1703ca53e23
+#e2eef4bfc68aff7c
+yes
+AudioUnit-504-bee3acf7-cfee38a6
+#943756ddff7f9cf0
+#72d9c1d27f8277c4
+yes
+Kalibre-ValhallaRoom-1d247072-26881da2
+#f4f6bb5414bb3a69
+#4b3891fcb39ee49d
+yes
+LV2-Été765-8445867b-9d107c4b
+#88e969c0ea81a155
+#c11e8945eb4fefcb
+yes
+CLAP-Kontakt 8-bee3acf7-b7b8d1af
+#f18fde413642ef57
+#905515e0e165121f
+no
+LADSPA-ValhallaRoom-1f8c5356-5fb2612a
+#71a10e879f9d77dc
+#f3660ffb9ecfbac1
+yes
+LV2-日本語-226f2116-b9b2c862
+#3286f024cee642e8
+#02229db5af0df009
+yes
+VST3-日本語758-4f7fe504-cad79b9d
+#cfd20e989cfdbb3c
+#4cf70c854731ba2a
+no
+CLAP-Pro-Q 4249-bee3acf7-caed073f
+#56d333c1f68d32af
+#c2694003767e7655
+no
+LADSPA-日本語-bee3acf7-98980698
+#4c88960f77e2ec28
+#9b508f16279e818b
+no
+CLAP-Ünïcödé Ⓡ-b044cde9-d91b360a
+#beb2d8badbf002f6
+#de5a0b9585a80abc
+no
+AudioUnit- spaced -a08f0069-3e5129
+#7e4e163e58d6ff97
+#599476fec6e6bc96
+yes
+LADSPA-a&b<c>"d'-1d247072-16c09b99
+#e2b9ac8075d6b8e6
+#1477cc74133c4cfa
+yes
+VST3-a&b<c>"d'-14114ba-efb1a979
+#0e382edb7a6bb5c4
+#b7dfdb2ece4c634a
+yes
+Kalibre-ValhallaRoom525-cdae0d70-c791ecb1
+#b032c24ac91cf8c0
+#4828997fc3282747
+yes
+CLAP-Kontakt 8574-a08f0069-14e6aef0
+#cb15b769740e267a
+#eba18782de5fed60
+no
+LV2-Été-cdae0d70-516c82ea
+#823f38fff018b2cc
+#b9077e4c727a2add
+yes
+LV2-日本語-22230c26-61229ec5
+#7d60681bb72c2436
+#3bd2ce7ff5b18c27
+no
+AudioUnit-Pro-Q 4-a08f0069-95dd9eaa
+#5e14696ad0986cb4
+#d95c87d472e501bf
+yes
+CLAP-Ünïcödé Ⓡ-14114ba-deedb660
+#547110fa0775e096
+#cd78032719832421
+yes
+LADSPA-318-226f2116-48b3bc9c
+#c6353316230903bc
+#d7cc8e95e9d39406
+no
+LV2-a&b<c>"d'-92b317a4-b44b484c
+#52caf7fac2618da1
+#6996bd8ed28c82ae
+no
+Kalibre-55-1d247072-b46d6c28
+#a8673771e707d833
+#6d47bc217dd8d2b9
+yes
+CLAP-Ünïcödé Ⓡ-a5967bf3-2246518
+#692db80706e70140
+#6244f17dd05d37d7
+yes
+Kalibre-SINE Player349-bee3acf7-b3098c48
+#c64bc025c6ac5108
+#19f4672d13cfd8bd
+no
+LV2-Été-fd120c05-2258945d
+#97539966253f4410
+#d9dbe21188bba78a
+no
+CLAP-Kontakt 8116-1c5719a3-c9a8af3c
+#2720c06b9538f49e
+#eb3465aaed4e85b5
+no
+LADSPA-Serum-1f8c5356-424ee54f
+#3c0eada6cc489c0a
+#f6c325b260edfbd0
+yes
+Kalibre-a&b<c>"d'198-301415c4-d67267fd
+#d111df8ad79a5a17
+#f5cb08b8c20538b1
+no
+LADSPA-ValhallaRoom768-14114ba-c34193fd
+#d9d15806a01ff786
+#a73f4720b1bad8c4
+no
+CLAP-ValhallaRoom158-7ff5b003-550e2ff
+#5b22a4ee2a269590
+#0c716c48c9031e30
+no
+LV2-a&b<c>"d'-bee3acf7-9bf06bd2
+#432cd1c73de22bdb
+#d62102acc7226361
+no
+LV2-日本語209-cdae0d70-a1b4e21d
+#bf90ff38a815fda2
+#a24f56337970e6b7
+no
+CLAP-Serum-1c5719a3-ce8f4e0d
+#8592edca3f7e1d11
+#458eafcc00f77587
+no
+VST3-Kontakt 8398-1c5719a3-722d3bcd
+#19de989d5d9b0a72
+#ee894223c1f2579c
+yes
+AudioUnit-Pro-Q 4-d3c6ddd0-e4074b01
+#87a75437b229148b
+#28fa0410a8d0ed23
+no
+VST3-a&b<c>"d'-bee3acf7-af46784a
+#75662214bde5561b
+#4931727f2f1ceeb9
+yes
+LV2-a&b<c>"d'-22230c26-e3d7144a
+#5ff310d54c1705e3
+#909fd1731ac5a9e4
+no
+LADSPA-Ünïcödé Ⓡ-cdae0d70-3c67015b
+#1113f370c661bcde
+#f347239c01bdb8d9
+no
+LV2-ValhallaRoom-4f7fe504-388ad04d
+#9fb4958d7623b225
+#3491700ffe2b7e52
+yes
+LV2-Pro-Q 4-77b1015c-2c03b8f2
+#4a0e73bad69fc46f
+#36b60f409d4b7b43
+yes
+CLAP-日本語-4f7fe504-acae0e20
+#b7c0b4aac689f484
+#5ebaaf394c95e05b
+no
+AudioUnit- spaced -b2ee911b-ff6a6565
+#46836df9abf27854
+#42be34641524b1a2
+no
+LADSPA- spaced -526fa8b6-956376c1
+#bb959f478c45e136
+#94e45b83f36f8c31
+no
+AudioUnit-Serum-5aeed0fb-4c08b2aa
+#208fbe6f260a953a
+#1fd67e6f4f0d6394
+yes
+AudioUnit-Ünïcödé Ⓡ-a08f0069-9300e1ee
+#eb7982a58c950260
+#17c7ea21948ccb23
+yes
+VST3-a&b<c>"d'-14114ba-7d06f54a
+#e3a0aa77d5d73e94
+#86f5b0019bd17c61
+yes
+LV2-a&b<c>"d'33-556d5c23-6c2859d7
+#1c2c6aacf90f771d
+#17d5179a8bee29ce
+no
+AudioUnit-日本語-e1af3c07-9d70d467
+#48dc1abf7c3a3cc2
+#8490f45daefb5c9e
+no
+CLAP-ValhallaRoom-7e524f08-e9adcd96
+#15663a99002cd2e8
+#98adf09a3a6a5090
+yes
+LADSPA-Pro-Q 4-14114ba-8cf9d8f8
+#801f5095335e331c
+#a5513c53ab96ab54
+no
+CLAP-Ünïcödé Ⓡ586-301415c4-d38a9038
+#a06dc6f07be29c06
+#da4228f3ceca7300
+yes
+VST3-Ünïcödé Ⓡ-bee3acf7-fb0b95d8
+#f9463837ad6115bc
+#241e40f52e57bca7
+yes
+AudioUnit-Serum-bee3acf7-4791af31
+#50eb952375500953
+#ec90f8e3a3b3c608
+yes
+LV2-日本語-bee3acf7-9760a8b5
+#89b243b4d4c94175
+#c34c4d45833f9410
+no
+AudioUnit- spaced -84362784-de56c983
+#9301d2e6f9a8babb
+#4c253ab06f6b605b
+no
+CLAP-Été-cdae0d70-6de9c4d8
+#154477bdb1a696f7
+#fb5dfdf462c160d5
+yes
+AudioUnit-Kontakt 8963-1d247072-42d60b84
+#e1bb9879d6f83456
+#7604e28161b6d1fd
+no
+Kalibre- spaced -1d247072-bac5bc93
+#eca9582b3a87c229
+#a7fd86dccb28c4f7
+no
+LADSPA-ValhallaRoom565-d3c6ddd0-24ff2863
+#8463777b4f190fc9
+#7192d2fb0c996aee
+yes
+AudioUnit-Ünïcödé Ⓡ-22230c26-a8dd44e4
+#7d53131b6f1bf7dc
+#6a586e3054bcc439
+yes
+LV2-Serum-14114ba-c434dccc
+#85f08f493f7b63ac
+#02ee307c9212e1cb
+no
+CLAP-Pro-Q 4-45bf3e6b-62bdd164
+#d9c999b9e12a7201
+#717ae0f91a613c13
+no
+VST3-Ünïcödé Ⓡ-1c5719a3-b478cfae
+#d28042b0d958365a
+#aea8945e84cb9693
+no
+AudioUnit-Pro-Q 4466-1f8c5356-ae63b096
+#275b89fdd8532720
+#16b99d23a85bfa22
+no
+LV2-558-81e05565-a1f1fe5e
+#c613e715806da756
+#2586af2724da3319
+yes
+CLAP-日本語641-cdae0d70-662e2a22
+#8f217704b8f7ea32
+#0012ec83c4143b33
+yes
+LV2-Pro-Q 4393-cdae0d70-c5856dd6
+#37d6e40b9590de15
+#9071a4e5d9c6ef2b
+yes
+Kalibre-ValhallaRoom442-4747f56d-6cd29de5
+#bd0a7c7ea4274215
+#d71f84f72c621001
+yes
+LADSPA-ValhallaRoom-1f8c5356-cf70bdb7
+#435c7500e80a20db
+#e0332727602d658d
+no
+LADSPA-ValhallaRoom16-cdae0d70-3315178a
+#0d1b15cf1848c1e2
+#1de1464f0d36def2
+no
+LV2-日本語-22230c26-7b8b94d4
+#27db21e6a64a6249
+#89d63959e0f1ade9
+no
+CLAP- spaced 728-301415c4-aa80843a
+#3eb22630c332546d
+#e0b14016367e42c8
+no
+AudioUnit-Kontakt 8857-b62c46a9-371381ac
+#548ccff67ded359a
+#f0d3c13c686f64fb
+no
+Kalibre-SINE Player346-bee3acf7-7e0842e6
+#7ee9fe6d9522d8d5
+#13f9a3c7062ffb13
+no
+LV2-Pro-Q 4171-226f2116-fface183
+#c11342d703813e77
+#712099dac058d877
+no
+VST3-Pro-Q 4-22230c26-8efd6783
+#9e50fa8c84ff9e41
+#9ddd3ee1ea0b753d
+yes
+VST3-ValhallaRoom-bee3acf7-6e7430b0
+#1bf0ac5021a888de
+#0805bf87187238e8
+no
+VST3-Kontakt 8-1e7fc822-8f27ff62
+#56189fd1dbf96874
+#99459cb8ae7b4880
+no
+CLAP-Pro-Q 4-1f8c5356-df4477b2
+#97d1537347810896
+#4db52dcac4739db2
+yes
+Kalibre- spaced 356-207e57ec-7595ccbe
+#c9291175d7a8467e
+#9ad932412f4e78d6
+no
+VST3-Été803-226f2116-50cbf162
+#8b6d68a993e7c4a9
+#e8326101f3310fca
+no
+CLAP-Kontakt 8-6723ef0e-2bd860ca
+#6388fbb192a8444c
+#6a2a4458d5214f90
+yes
+CLAP-Été-226f2116-8f5d7504
+#c22c98d602e13bc7
+#39c62f891fedceb8
+yes
+VST3-日本語-e3a78b15-2739d482
+#da7da2366ca79b4e
+#36b91c8d38965fe6
+no
+CLAP- spaced -1f8c5356-f1e2a52e
+#d053d470df887c69
+#3ef679b768331cc3
+no
+CLAP-ValhallaRoom-fe1afb88-e58707fa
+#f1f587b24d725644
+#c67ebc2074e09c57
+no
+AudioUnit-Ünïcödé Ⓡ-14114ba-e577239a
+#5d47a3d38c02eda4
+#d11359c16ab7ed7d
+yes
+LADSPA-713-cdae0d70-69378e3b
+#e604aed5c071f545
+#c227eeda8116c0d1
+yes
+AudioUnit-Pro-Q 4648-ee6c63ec-91231e7c
+#92226338dcc6b1ee
+#9888edde32f5743d
+no
+CLAP-ValhallaRoom-14114ba-677b52e3
+#fa618eeb835b49f0
+#c922bad652d5d4a6
+yes
+VST3-Serum955-226f2116-41d7a18b
+#33f19b1644cea7c3
+#9d2f90fd996fd842
+yes
+LADSPA-Ünïcödé Ⓡ-1a91a665-43e9ec8
+#4118d78ebd69bd22
+#7ca03fffac2e7463
+yes
+LADSPA-a&b<c>"d'709-b90c7adf-48034f2e
+#df1ee3137835c58e
+#d113a690ff670daf
+yes
+AudioUnit-SINE Player192-a08f0069-43e7390c
+#11d09a22b653bf82
+#8f2d49b3370cf0fe
+yes
+AudioUnit-Ünïcödé Ⓡ-a08f0069-8f3e6657
+#fdfca9b2cd73fe3b
+#4787465339402692
+yes
+Kalibre- spaced 845-cdae0d70-1f5417c5
+#c29dc5aa7bdce593
+#475166c72e336404
+no
+LV2-Ünïcödé Ⓡ-1d247072-70d3eca7
+#00cbf418dbd97314
+#0cffa605e5e92f19
+yes
+Kalibre- spaced -1f8c5356-d99278ea
+#ffa3f3e760c0be78
+#35e68cf2ab8d86c9
+no
+LADSPA-ValhallaRoom-f100a9cd-c99e3f21
+#7e8326f0ded4b20e
+#ff192b85b3cf0d3e
+no
+LV2-Serum-22230c26-cf017b34
+#f08a477f2ab09957
+#b40f0ffc7d2f0151
+yes
+CLAP-Été-226f2116-add8babd
+#6b85cd7e2e1b5a07
+#b9ace70019c92a7c
+no
+LADSPA--226f2116-d2cb2347
+#dddcca9ea16b289e
+#d651eaedcc6bf134
+no
+LADSPA-Ünïcödé Ⓡ87-b4cfdaa1-71156f78
+#b98db9b640d8989e
+#600ed76a6c10b3af
+no
+VST3-Ünïcödé Ⓡ185-bee3acf7-1e2af829
+#f07c5eb85bbac385
+#1aaf44cafa6a4834
+yes
+LADSPA--bee3acf7-6c374788
+#641b495c6796242b
+#0f47c891bf808eb3
+yes
+LV2-日本語-1c5719a3-6b3c40b2
+#490e4c0f39174589
+#fab8c149844b7c63
+yes
+LV2- spaced -301415c4-3b13d8f0
+#72cf90ab268a7fcc
+#0733f2b51a02cc3a
+no
+AudioUnit-564-531803e8-bf4de582
+#a71c3abdcc9eabf7
+#db12df97409abfcd
+yes
+Kalibre-Kontakt 8177-14114ba-e55a357f
+#9347d7eed7b95822
+#cc4f0e9ba8665a37
+no
+LADSPA-ValhallaRoom521-a08f0069-ba14d783
+#20a2525a33a5a342
+#48c5a6aaa28f903c
+no
+LV2-Été-bd9bc305-f454a16b
+#13aa29d35a01c090
+#f1da18f9ea6288c8
+no
+VST3-Pro-Q 4539-bee3acf7-f0ae0364
+#8158ba8f413ebfa1
+#16758a41a2f56cef
+no
+LV2-a&b<c>"d'-1efec23a-3081f370
+#d187014ae657d594
+#a93c435b3194a52c
+yes
+VST3-日本語-7bed7043-bedd0248
+#e9b8a289742442ad
+#4bb7bc93cbf108c8
+no
+CLAP-59-8873170c-42cf0b3c
+#3ea19ec5202da439
+#1e13aa06942233ca
+no
+LADSPA-ValhallaRoom-a08f0069-931b4916
+#1d6efaee8275520d
+#ba82b781eb7de2ad
+no
+CLAP--226f2116-5ba3e30
+#ba2c9860d2ce737f
+#058132d53ada4237
+yes
+Kalibre-Kontakt 8443-301415c4-826a5f2a
+#66bc0ecd88f047cb
+#9ba61fdccd17d9ff
+no
+AudioUnit-SINE Player-a08f0069-5dfd24d0
+#de4ed75a4e531d14
+#7cb7ee9f2492f65c
+no
+AudioUnit-Serum-1f8c5356-83bd01d4
+#1a14d6237e05c6d4
+#6e074d546aee6404
+yes
+CLAP-日本語-8702d1d7-a05513ee
+#e773fe3fa49b0a57
+#1cdfa206defc931e
+no
+AudioUnit-Pro-Q 4-bee3acf7-1dcd456d
+#ad21444cc8b3883e
+#091c67834bfe6dfa
+no
+VST3-日本語138-a08f0069-7407cf3b
+#4cabd70738f137eb
+#01f7b6188575aa5c
+no
+LV2- spaced -22230c26-aec82ce0
+#ce4f4600f938d8a5
+#e7c244fd60ad8fe3
+yes
+AudioUnit-Kontakt 8-163d5d02-93ea4cba
+#9c83f15f8b36b7b7
+#ce45de3c96a593c9
+yes
+VST3-a&b<c>"d'541-14114ba-416b8c20
+#cb3e88572ad167ed
+#1a0da1ae90c7bb32
+no
+Kalibre-Kontakt 8907-2503bede-dab1f478
+#d079d32297d34a18
+#7f21f9d39d5212e1
+no
+AudioUnit-a&b<c>"d'725-a08f0069-92ec3168
+#1443f9ce5baa6fe5
+#7061792a0969255f
+yes
+VST3-ValhallaRoom-a08f0069-3792bb6c
+#68437d58d4c80221
+#d792ad0443b17d93
+no
+Kalibre-Ünïcödé Ⓡ-1c5719a3-2371f406
+#565c48a8b5ef3fde
+#ccf0e9f4df16694c
+yes
+AudioUnit-Serum698-cdae0d70-dd7e093
+#db9f1765a911fa06
+#04a003111c89e959
+no
+AudioUnit-Ünïcödé Ⓡ-1f8c5356-de31327f
+#1bc348178a3e2a3d
+#96fee115064eb7ce
+yes
+LADSPA- spaced 946-1c5719a3-46a9c3dc
+#c3816972132fd80f
+#8a6d9b7c38465dfb
+yes
+Kalibre- spaced -36bff1d6-f22cd93b
+#a1bf3616a5809fba
+#0efde6ee0d891ab4
+no
+VST3-a&b<c>"d'-14114ba-26562990
+#75c67d9b53c1fc02
+#7095d3ebdc357498
+yes
+VST3-Pro-Q 4-4d308b28-56996075
+#bd7b3791b8c493ad
+#5841a11b6204db27
+yes
+VST3-Ünïcödé Ⓡ-226f2116-5c8916aa
+#57642724de9abf05
+#9dcc2ce51eec6409
+yes
+CLAP--a08f0069-eeba8b75
+#c4c3bd9bcaf3962b
+#6dfb2efd9a6969a3
+no
+VST3-日本語501-2210027e-686ac0a9
+#fdbfe3f08c4d8598
+#c148e2cead646239
+yes
+CLAP-Ünïcödé Ⓡ-bee3acf7-e337fdcb
+#e0fc8a9284d83d11
+#4173016660fdc5b9
+yes
+Kalibre-a&b<c>"d'-4f7fe504-84b8c031
+#b58fa06af2cba7e0
+#a5997c30deb80d76
+no
+LV2- spaced -22230c26-c5b1bd07
+#22034b29947b19b7
+#2eb9990978c265ff
+no
+AudioUnit-ValhallaRoom-1d247072-4c21ea00
+#89a9cb190e970ed6
+#3a7d9e0339b0077e
+yes
+LADSPA-Serum-4f7fe504-a216278d
+#c078a4d0eb5a5917
+#6943a0738e9c779d
+yes
+LV2-ValhallaRoom-301415c4-9273330
+#5548413dc71a8d0c
+#569e048bd136225e
+no
+VST3--22230c26-1c4ef42a
+#d7f802350f9a4438
+#95ca33d88c9d0017
+no
+Kalibre-Pro-Q 4644-bee3acf7-66ea6a93
+#8280df587937101d
+#a6ff4e0d1d17c875
+yes
+LADSPA-Été28-14114ba-78a183a7
+#19d8457f5601895a
+#24f290eb5c4a6768
+yes
+Kalibre-a&b<c>"d'-a08f0069-38131d89
+#bd5035540f7291af
+#d18f3d7c543f9daf
+no
+LV2-Serum-b86ffce3-b3592bfc
+#37970300af9abd30
+#c3c53fe1a6ee72ae
+no
+CLAP-ValhallaRoom-bee3acf7-50a495df
+#65c8cb81d70a9bb3
+#f87b7951b3aa8971
+yes
+CLAP-Ünïcödé Ⓡ-1c5719a3-390fb763
+#bca1ded05c34eb83
+#d295992c0ff47a97
+yes
+AudioUnit- spaced 430-1f8c5356-bc8f8a14
+#018ea1c937dfebc9
+#285d8b937b9717b8
+no
+Kalibre-ValhallaRoom-cdae0d70-77eed913
+#9e4d3afa8e4bc1ca
+#2d49d5d944c901a4
+yes
+CLAP-日本語-336d9c0b-1014e340
+#a9c68ec0b15b58d6
+#c951936632178bb2
+yes
+AudioUnit- spaced -14114ba-62221b6d
+#91acf5a91f95eb5b
+#507b4d9ffb0f6f08
+no
+Kalibre-日本語-8f9e9b38-a0769ff8
+#a14ca893bb58d2d0
+#abc6ce8dc401099b
+yes
+AudioUnit--cdae0d70-62e3dfa1
+#d619ed980e4822ab
+#ee1232d6f982c821
+no
+VST3-Pro-Q 4-1c5719a3-762f8419
+#f4bec9e133e54121
+#a7003e1b99e5c3e7
+yes
+AudioUnit-ValhallaRoom822-22230c26-35e2c50f
+#a150ff6b7f7ab92a
+#6dbb8df04126a050
+no
+LV2-Ünïcödé Ⓡ-a08f0069-4467ee7b
+#c74836c2ceb21b5a
+#996bbfbe1e1d55bb
+no
+Kalibre-Pro-Q 4386-5422c34e-28680859
+#19ca13ee6593b32d
+#c0724b505eeba74a
+yes
+LADSPA-a&b<c>"d'-4f7fe504-29842eca
+#fbeb7ea01c85c434
+#579e32995bf1c4dc
+yes
+AudioUnit-日本語-1c5719a3-98a1d506
+#212f2e051769856a
+#e35746f4a4a57d65
+yes
+CLAP-Pro-Q 4-301415c4-6d1404fd
+#02731a72c4e0425c
+#6a4d87a4a35d9926
+no
+VST3-Pro-Q 4-22230c26-8434803a
+#fe90f6942e9ca9e9
+#308d3a3bfe1ef4a3
+yes
+VST3-Ünïcödé Ⓡ791-cdae0d70-52cb7130
+#eacea13162a28572
+#ab2003f26c3c97c5
+no
+AudioUnit-Serum-3a198906-a43499f4
+#64b4b520c30d55e9
+#d3df56793997f8b5
+yes
+LADSPA-SINE Player-14114ba-828b69b1
+#f210d47f24a43d24
+#03f70dada5bace9a
+no
+Kalibre-Serum-8290addc-f104038b
+#0ca88ffef79a860d
+#b3033425524673bd
+yes
+AudioUnit- spaced 62-14114ba-57a0980b
+#aa14d97a56343f66
+#6833bc8a5346b126
+no
+Kalibre-Serum-226f2116-eb647174
+#f9dab9d7b9e2556c
+#31d86269baf1f68a
+yes
+LADSPA- spaced -14114ba-9d14f1df
+#89e190edcf1fe871
+#03d36093b12690bd
+no
+AudioUnit--301415c4-d63885bb
+#abfff9c279cb320e
+#53fc1002dc338758
+no
+Kalibre-Été196-b176fe90-7f114ab5
+#1f81bcdf30f6fccc
+#1c90e04c59bd1b52
+no
+Kalibre-SINE Player-bee3acf7-a4d3013
+#db240379622d7033
+#882c015af479842d
+no
+VST3- spaced 249-cbcd7f7f-7d9bc6df
+#f0be4cd608626ced
+#fbf992b8fb9c2b0c
+no
+VST3-Pro-Q 4-bee3acf7-46102e03
+#e46e0d3aa0204ffb
+#6b041781a870c7dd
+no
+AudioUnit-ValhallaRoom-ac2b1685-57b04c52
+#5701a11eaaff206c
+#464f204248aaed7c
+no
+VST3-ValhallaRoom387-6f684a1b-c76ea111
+#f8f0d7aa19ec5c17
+#2a01759104945829
+yes
+VST3--1f8c5356-dbd821e5
+#6eda6f862a3ff602
+#852a8853208b9f34
+no
+Kalibre-ValhallaRoom49-1f8c5356-29321d
+#0165f5ce9d33aeef
+#d16eaa0fb993a0fc
+no
+CLAP-Kontakt 8228-226f2116-f619084e
+#6c1db86462f58e7f
+#5235e51b0a508b7e
+yes
+LADSPA-Serum-4fedd684-470ff082
+#d1d731bbf708c2da
+#49358950104c0824
+no
+CLAP-Été310-a08f0069-b945426c
+#cd6fe5ec053c29ad
+#ffcf2e63c6286964
+no
+VST3-Pro-Q 4969-a08f0069-85e381b9
+#10f8d43092b7709b
+#19bdde20f0451754
+no
+AudioUnit-Serum-1d247072-22cd2d1f
+#80f14988eefcf27d
+#e4cb1b1185cc7564
+no
+LV2-Pro-Q 4-94f39619-f5b6f97d
+#1c3fd6bab0d64f0a
+#a52ac43d1a96b83e
+no
+Kalibre-SINE Player-1c5719a3-63725f76
+#85275eeff7a4492f
+#9bfd2d7861d3973d
+no
+LADSPA-SINE Player-4f7fe504-3db192ab
+#cb2741c422a89874
+#438f03dd9e5c6f60
+no
+Kalibre-Serum-1c5719a3-ceadaeb0
+#2ad65e1013fed616
+#16d62cb2b102c288
+yes
+LV2- spaced 6-1f8c5356-431af8be
+#ed1eb714d05595df
+#78bfb975acb70efa
+yes
+AudioUnit-Pro-Q 4817-1f8c5356-4855b2d9
+#ad05993a8828c217
+#cf50db14b8ef1cd8
+no
+Kalibre-日本語-bee3acf7-dfa8834c
+#87335b1ef2eae07f
+#86535310b192a178
+yes
+LV2-SINE Player619-570625a5-efe439d5
+#02970a945525e147
+#c41d675e382ebba2
+yes
+VST3-日本語-226f2116-ccc5ad5
+#8bc1b8deeed653ae
+#a74f24cd912cf1fa
+no
+CLAP-263-1d247072-4220791a
+#496eed29815b8287
+#117e2d251ea46553
+no
+CLAP-ValhallaRoom155-bee3acf7-6abe25e5
+#4719935eab9b2410
+#47832788fece543f
+yes
+LV2-ValhallaRoom221-dbc6a64c-c06bfe7c
+#1dce70807f29713a
+#c335383e89f51308
+no
+LADSPA--bb527fe5-710be37a
+#c56c4046cfe44823
+#8fa3488c919d23c1
+no
+VST3-Pro-Q 4-cdae0d70-c2478f2a
+#2880916507f8bfc0
+#0172f69734472b3c
+yes
+AudioUnit- spaced 375-4f7fe504-be6b66e5
+#2c2115562428364b
+#8ab46eacf96f8572
+no
+Kalibre-Pro-Q 4-a08f0069-6973718b
+#9a605e98d0899807
+#d8b05475c0c059eb
+yes
+AudioUnit-Kontakt 8-1c5719a3-a54cc190
+#576445e6ccdb16ec
+#9233bb5d04d70afc
+yes
+Kalibre-Kontakt 8-1c5719a3-dfa842ba
+#cad1ace115157cf9
+#563504bddbfbfeba
+no
+VST3-Serum-1f8c5356-a324852d
+#6438a1bd71495fbb
+#4ae23884a5eae3d1
+no
+LADSPA-a&b<c>"d'95-bb70f588-bc727aa
+#33de400b9255dc7c
+#da219ae0c4456fc4
+yes
+LADSPA-a&b<c>"d'341-cc9f8138-d90425c9
+#78f9ceef3075e7bc
+#66a9980c53681f68
+yes
+LV2-日本語-25d066af-86524b8f
+#40a86a23774d625a
+#01236c77d32830f8
+yes
+VST3-Kontakt 8-a08f0069-9eda411c
+#a43ddcbbe4994a76
+#ffaae827ff396208
+yes
+AudioUnit-Serum792-1d247072-969c6ede
+#a1efa7707a7b0c6a
+#def2706a666225e0
+yes
+Kalibre- spaced -a08f0069-44eaf001
+#1c5150dda80c4497
+#1f5aec5603001203
+yes
+AudioUnit-Kontakt 8-1f8c5356-75e82930
+#86b7272ec78b9d10
+#f7c96f83304b5d2f
+yes
+AudioUnit- spaced -4f7fe504-8de06f3b
+#87d5524fbb0def7b
+#cf21781d7e49c7fc
+yes
+Kalibre-Serum439-14114ba-87516dfb
+#6a16093d4c573a6b
+#df324bc68e5c0533
+no
+VST3-日本語-cebfaf66-1c9bd789
+#3c310ddf6ff02320
+#6cc966a6e86c3fe5
+yes
+LADSPA-Pro-Q 4271-14114ba-e1d348ef
+#d04f938c7e4cb47e
+#7d743359203009f8
+yes
+VST3-a&b<c>"d'775-14114ba-74ca356e
+#0fd4e03b9faca741
+#13aa18d145a9d073
+yes
+CLAP-日本語-caf5c7de-3c902a70
+#b9f81e2f50a63635
+#fa3a78664b85e907
+yes
+VST3- spaced -301415c4-dd01b98d
+#84427ad65b79748c
+#9b7eb424c85289cc
+yes
+LADSPA-Kontakt 8-ecfa2b49-3adc2b69
+#c76cdcc7ddf39a9d
+#dae4a76ca2cb351d
+no
+AudioUnit-SINE Player525-4f7fe504-f77e9190
+#2312ee061e7f43a3
+#eaca016463acd9c8
+no
+VST3-SINE Player-e8f37320-893bf348
+#833923a8a3da0fea
+#33b12c25079182cc
+yes
+AudioUnit-Kontakt 8-1f8c5356-e799eb27
+#48d09493032105c9
+#1d0c7a2c166b0e38
+yes
+Kalibre--1d247072-3cb427e9
+#c853d2e200529866
+#9eb1760385a610e2
+yes
+LV2-a&b<c>"d'-4f7fe504-62958c0d
+#d17bf9033f372020
+#d6a36426306ebb6d
+no
+LV2-日本語274-de8e70e-13897375
+#0d22f4388725c3fc
+#75f66f9de178fc39
+yes
+AudioUnit-Été-fa8bae73-ad78f45a
+#de2f752108a2bca4
+#85ed90b91e731eea
+yes
+AudioUnit-ValhallaRoom-4f7fe504-98257b52
+#62be1fa2bff26760
+#e9074371ec02d888
+yes
+LV2-SINE Player-14114ba-67f27900
+#1479b0369d3adb3c
+#60c3fe07b4422b9e
+yes
+VST3- spaced -14114ba-48c107a0
+#d14b369a4c01abfb
+#e76715d1491b2f04
+yes
+VST3-日本語-cdae0d70-7118fdd6
+#1e676a56d7561c9d
+#9466d2b5deb5ee24
+no
+LV2-日本語-301415c4-8cff3159
+#8fd808d1d12b5b10
+#d6b8fbfc0b9db4ee
+no
+VST3-a&b<c>"d'316-47685ac5-60605fa8
+#87092f5fad9e861a
+#4628a6c8c40cd794
+yes
+LADSPA-ValhallaRoom-226f2116-3820ff45
+#9ae22a58813cbd07
+#6f9b6d2cad8a500d
+yes
+CLAP-日本語140-226f2116-f03aec72
+#32264eb96faaa78d
+#9ad5832393e03901
+no
+VST3-Pro-Q 4-90b10502-f9373ba4
+#bbdbfb0940e29a78
+#02f57b7be95bc5f8
+no
+VST3-Serum-1c5719a3-96351f64
+#5105a4537ac643c0
+#7af8ca0fb028a940
+yes
+CLAP- spaced -256f39bb-b2120782
+#09544d382132c23d
+#554260c81123fcef
+yes
+VST3-Ünïcödé Ⓡ-1c5719a3-f4b4b377
+#4f88dc0f074cfecf
+#1eaacdb0254adbc4
+no
+Kalibre-ValhallaRoom-cdae0d70-2856c72e
+#59df335cad95a239
+#026f103ff5e52893
+yes
+CLAP-a&b<c>"d'-22230c26-b23d707b
+#60e84c71a8b04862
+#2c97655fdb4bf7c4
+no
+VST3-Kontakt 8-3140543b-82e5e241
+#5bf48e2d442b93a3
+#ae187789be5c4e93
+no
+LV2-SINE Player-85b4153b-ed8fd03b
+#d25289fd1ff59401
+#943f19eab5e7f277
+no
+LV2-日本語565-14114ba-b0e5246b
+#7eb683a6368b3f82
+#df2637cfeeb6f96b
+yes
+LADSPA- spaced -87ca1ace-98d8e027
+#fe03ad68501185f1
+#ce9d3becdea153f8
+yes
+CLAP-Été-1f8c5356-3743f0d0
+#16d6cf442941ed06
+#bcdd1dd4993966ae
+yes
+AudioUnit- spaced -226f2116-d12a667f
+#f0a45ed9c093b049
+#5e1d318e5c5a5efe
+no
+Kalibre-Serum694-a516648c-1976b429
+#1f20902884f4a006
+#04f84d2f43aae622
+yes
+LV2-Ünïcödé Ⓡ-e2f615a3-6adf345b
+#c19c2c20e97a8f6d
+#d7a99328ad84c9cd
+yes
+Kalibre- spaced -219671bf-9e9b5495
+#d8afa84cc14d684c
+#dfa8da231b807580
+yes
+CLAP-Kontakt 8-1c5719a3-2ec21a5d
+#e674e721e0aa048c
+#05a3be5e625ebc56
+yes
+AudioUnit-Pro-Q 4984-a76af30f-79ec1223
+#5da8588b99ba55aa
+#e7eddb6277218076
+yes
+LADSPA-ValhallaRoom204-5af5a904-569b7198
+#e6b155edc7706069
+#ff850e1b5b8d6607
+no
+AudioUnit-Été-66dd552-534a7276
+#438c0a5a610935d5
+#a6a2d42f98141743
+yes
+VST3-Été-b776e91d-f6fc9892
+#789119ad74e2df26
+#268758b6d28e464d
+yes
+Kalibre-SINE Player855-1d247072-d84312b
+#488df197a154ee8a
+#f8afdfca48d31562
+yes
+AudioUnit- spaced -226f2116-7180494
+#b0dc0ca8c8d38ef6
+#c7618186b6bf38cc
+yes
+AudioUnit-624-1d247072-13198238
+#35b31a4f63a930ca
+#28919f9572699b46
+yes
+VST3-Été100-1f8c5356-2e59e4d
+#c54be4987863cd79
+#c54c6e6928395733
+no
+LV2-Été269-96b0d33a-b54c4370
+#46316bcb7655a991
+#62d44294938409f0
+yes
+LV2-SINE Player558-14114ba-1bde3ca9
+#270170e4732db4ce
+#cbe3636f206b17a8
+no
+CLAP-日本語-e603ba06-b200a29f
+#df1e8d3e9f2edd93
+#5a8f2c8d824a2685
+no
+LADSPA-ValhallaRoom483-4f7fe504-131d8809
+#88c933e485a24103
+#c5366f3360f44f33
+no
+LV2-日本語381-226f2116-18a1e90
+#c9c297e5f4e2420f
+#3b6810ca058ba5fb
+yes
+LADSPA-a&b<c>"d'-1f8c5356-705a4b7c
+#259fe9cae794e333
+#d721bf7ace7daa9f
+no
+Kalibre-a&b<c>"d'-1ae34624-72456f0f
+#d45e00f347cb4e71
+#c1c3e2cb3f47d2fe
+yes
+CLAP-Ünïcödé Ⓡ-1f8c5356-6ed78ab7
+#4fde05728c2837c8
+#d6ca1d10f8ac71c8
+yes
+AudioUnit-Été-d7a89951-a4de757d
+#e662e129133a9cf3
+#59631a1effa2bdbe
+no
+LV2-Été932-14114ba-9bcc83f4
+#2e59aba796fb7401
+#f02c1b5b28fe1b9b
+no
+AudioUnit-Pro-Q 4-301415c4-37de1a2b
+#48b56bbfdeb0a01d
+#9225deed445e8f41
+no
+LADSPA-497-14114ba-ae530749
+#68002d25700b643c
+#b865f8b7ad9ffa3a
+yes
+LV2-Serum829-bee3acf7-7978fe8a
+#a8418b2bbd77f673
+#462f24c5fec47977
+yes
+AudioUnit-SINE Player-b47e1d2d-1b9c316e
+#dc0f6cae64f6d474
+#416d32fa42869d42
+no
+LV2-Ünïcödé Ⓡ243-a88a3853-f30c6e57
+#c25eaf54533ffe5f
+#b7d9520ccfbc95de
+no
+AudioUnit--4f7fe504-7c5b3fb0
+#729d6c24ff19d18f
+#8fd7dbf3e08b0587
+no
+CLAP-Été-40a90b74-7c2d1ec9
+#3c9b52a4a10773e3
+#c6832b15c6ed1603
+yes
+CLAP-SINE Player102-f33086da-8b2a496f
+#b40bfdf0c87ba18d
+#360d95143d8c9135
+no
+Kalibre-Pro-Q 4390-a08f0069-71e955a7
+#17de740c177700c0
+#e061d64c9518d2e2
+no
+VST3- spaced -8bc807f2-ff231e85
+#4a44095a02e8bc2e
+#b6de3d9a59c8881f
+yes
+AudioUnit-420-bee3acf7-a9dd5283
+#7a8e98507695eeab
+#f421f9cf1bdd3683
+no
+CLAP-Kontakt 8-1d247072-ed32500f
+#60217c1ea5d825e1
+#ab5b08fae4cc3718
+yes
+LADSPA-SINE Player-4f7fe504-ad287fb7
+#c36c993cd744ad36
+#252ee479f39461cf
+yes
+CLAP-SINE Player-14114ba-68142ed3
+#ad420fec4749a94a
+#595402645c9e6f16
+no
+Kalibre-Serum-226f2116-71e46745
+#bdaa111805440e30
+#9294c41d1012a062
+yes
+LV2-Ünïcödé Ⓡ-4f7fe504-369a0534
+#bc9f1cabcd6ec4ec
+#32d29470e3d7e07d
+yes
+LV2-ValhallaRoom-1d247072-3f6045ee
+#48adde4bb848fd36
+#721fae218017220c
+yes
+Kalibre-Kontakt 8269-301415c4-af7397fe
+#bcabeabbb8700cd9
+#d9a73ec10fc39b9f
+yes
+CLAP-SINE Player-14114ba-99973553
+#c5760872f9d038dc
+#6c818629a3f3f861
+yes
+LV2-Kontakt 8-d6d3821c-1e1810ff
+#71eafd50c92611b8
+#d2982fe99df4b1bc
+yes
+CLAP-SINE Player108-1d247072-1524a359
+#e7c2966657a62261
+#cd8e4501d7b8f27a
+no
+CLAP-日本語-cdae0d70-b82c0aa8
+#9d7e9df75decfdab
+#7bff8220951c7976
+no
+LV2-日本語151-1d247072-3e1b04ad
+#9981b4c614484807
+#f7690dcc87a40803
+no
+CLAP-日本語-22230c26-79e8b2f1
+#96c37b9cd917365d
+#dc63ee001c0b7084
+no
+LV2-SINE Player612-4f7fe504-515ccd83
+#0da9cd94f062956d
+#3a58522b335c1fa7
+yes
+LV2-Pro-Q 4-cdae0d70-f4bf1d64
+#f5820a5733be3df6
+#8aa928329ed38b87
+no
+AudioUnit-ValhallaRoom-4f7fe504-a123db2
+#0f3759ed35197b81
+#6d2687d64c23883d
+yes
+LV2-a&b<c>"d'-1d247072-bebc198c
+#8dc4bde56f867232
+#e2e8dfa7a6900103
+yes
+VST3-Pro-Q 4-1c5719a3-75f194d4
+#3342592b23063063
+#d0b0784bef8306dd
+no
+AudioUnit- spaced -a08f0069-397f66f6
+#4e726e70fbfc4d92
+#5a971b4286d4d252
+no
+LV2-Été-bee3acf7-5fe0339d
+#5fca7f8696f6125e
+#2e452c3c11025c1a
+no
+CLAP-日本語-9ce71888-8f2c2ac4
+#f113de4a6ae9cfd1
+#505e71e5ed45740e
+yes
+CLAP-ValhallaRoom983-8445867b-c6eb0d05
+#13ddd1e0fd032012
+#864dfd8049ba153c
+yes
+LADSPA-ValhallaRoom-892d9f54-edda8f8b
+#38e9082d16eff064
+#590d00bc47c62067
+no
+LV2-Été-1c5719a3-82076a0f
+#17711f8d24751cc8
+#8ded8da09d739d2c
+no
+AudioUnit-ValhallaRoom287-22230c26-9f5bef47
+#7680eeda0c284782
+#fcde1dda5a84ac43
+yes
+LV2-Pro-Q 4-a08f0069-2b7bc81f
+#7eb0f05b03b722e1
+#cc859ff3e56d014f
+yes
+CLAP-ValhallaRoom686-4f7fe504-aeeb323a
+#015ed7bc16560f16
+#0c1b7437fa9574ef
+no
+Kalibre-Pro-Q 4-3c9dffab-8b4f76c5
+#cdc09c5b6224042c
+#78673c9a8ae8e5d3
+no
+Kalibre-Été-1d247072-48bb52d4
+#cae0e07ee2e61fcd
+#1b69bdeb93c7c459
+yes
+CLAP-Ünïcödé Ⓡ-226f2116-21dae19b
+#03431fdfd39d2ea7
+#2ba3127a432c0df9
+yes
+LADSPA-Pro-Q 4-226f2116-e7ad0361
+#a20b734407b51cd2
+#eda35f70d0a5039a
+yes
+CLAP-273-a08f0069-5650b6ab
+#e9e49bcfa2b8804d
+#47be83f29c6db874
+yes
+CLAP-日本語-e7dba16c-27b1b474
+#bccd5d783c7f4c8c
+#9d873a506056cde6
+no
+LADSPA-a&b<c>"d'468-508ed004-7720348a
+#15f612ce8a4ea76c
+#1536e135fa50926f
+yes
+Kalibre-日本語409-cdae0d70-95fce798
+#68ad9b44598cdc30
+#5a24fb865c3159c0
+no
+CLAP-ValhallaRoom-e27fd17b-46aed50e
+#abcb73bbab03e820
+#b7970c7fde638c15
+yes
+VST3-Été-1d247072-a6b3fed3
+#3a03f39e471dc00d
+#c2d3be695678d82b
+no
+VST3-Pro-Q 4-cdae0d70-1c7365c
+#74eb3f3805cc7832
+#379f9843eaa148cc
+no
+LADSPA-a&b<c>"d'-a08f0069-c5e78821
+#2011f0ed627b9dba
+#f8ee73251b5308d3
+yes
+Kalibre-Pro-Q 4-1d247072-2b9b5f3b
+#f1dde384513ba181
+#4d2bff61fbc6da14
+no
+AudioUnit-Serum579-1d247072-1fa9c1e8
+#2c5960e9e7c867e3
+#7eb48f0884352637
+yes
+CLAP-SINE Player-32d7b76-eab7e33a
+#51f72a29e16d51f9
+#61075507a73cbeb5
+yes
+LV2- spaced -a08f0069-298043f4
+#816128a2732e952b
+#8d7fb817547ef19b
+yes
+VST3-Serum-bdd456bb-9a4d8428
+#3a76260d6de47b69
+#4c862ad860e22e91
+yes
+Kalibre-Ünïcödé Ⓡ751-1d247072-37c1cf58
+#1bd893f41a961868
+#5a5038dadcb01859
+yes
+VST3-SINE Player-b90c7adf-9d0e37aa
+#d749a128fc70caca
+#79ce03754510eae2
+no
+AudioUnit-ValhallaRoom-832185cf-2242fc88
+#8ccc752f5a1c3a7b
+#77f5ed69499d50c9
+no
+LADSPA-Kontakt 8-226f2116-13d383c0
+#751834e3cbaea684
+#3bf492ff78691492
+no
+Kalibre- spaced -226f2116-d4001b3a
+#9bdb9b35a77adf39
+#c637f9d4eec8e8c7
+no
+AudioUnit-Pro-Q 4517-301415c4-17e075b4
+#9436052a27d89f45
+#5c76f1943b9655cb
+yes
+Kalibre--bee3acf7-60930c52
+#9ab41ca316c607a6
+#2e0edb796da2d040
+yes
+AudioUnit-Ünïcödé Ⓡ94-22230c26-b219a561
+#0e369462a012dfb4
+#a3f58e579be1a829
+no
+LADSPA-Serum867-ccd5f23c-aa11458
+#7f4d320307e596af
+#4a22a9c917428dd2
+yes
+LV2-ValhallaRoom-cdae0d70-22d0f431
+#403bc71e6268a3e2
+#d1180e0e4b9386dc
+no
+LADSPA-Été-7bd5e1cc-914956a
+#d63a3b0717c6d72b
+#fd86c5ee72db1221
+yes
+VST3-Ünïcödé Ⓡ-bb578a4b-6bab4287
+#4cb3bb85cd6d8317
+#9dfc0d6e9e925aff
+yes
+AudioUnit-a&b<c>"d'190-bee3acf7-dbc62800
+#c87185d29550b998
+#312e922acaa61891
+no
+CLAP--cdae0d70-d468af9d
+#18c8920c187954f8
+#9e89cb2c038c445e
+no
+Kalibre-日本語-bee3acf7-3381788d
+#80fc93740ee0c3ff
+#84c28db412f120a4
+no
+VST3-Ünïcödé Ⓡ-1c5719a3-db6e6181
+#2aeeb754e5a4778e
+#948a0bd05ca73209
+yes
+VST3-Serum287-226f2116-1436ff2d
+#81167446ac1f0b12
+#139df1aa84fdd6a3
+yes
+Kalibre-Kontakt 8-bee3acf7-c0686f5c
+#4d3505dff02a092a
+#f5971be06482e1f0
+yes
+LADSPA-SINE Player-4f7fe504-7ddb4e30
+#bc97c32d42e424c2
+#4faf96aa16405c84
+no
+AudioUnit--8cb54fc9-7a08d8ae
+#e8e0c3044126659d
+#b517fd6e32638833
+yes
+Kalibre-ValhallaRoom-1d247072-bca1d010
+#8290977a65962f14
+#cad62ec62f33483b
+no
+Kalibre-Kontakt 8-14114ba-b9d67f8a
+#61f1489d3d05465b
+#70c700fae6150457
+no
+Kalibre-ValhallaRoom715-1d247072-5b639d3c
+#1120ed4d336068c4
+#d54453c66bb2d100
+yes
+LADSPA- spaced 792-53b8fd68-2113cf08
+#497d3e1d2c993dde
+#5d6badf189338368
+yes
+LADSPA-SINE Player129-bee3acf7-5373a19b
+#4766db66caa78ce1
+#a97e21f5f11eb1b9
+no
+LV2-Ünïcödé Ⓡ-6a8da04c-fb42eb94
+#0a09b3afe82f4af6
+#2667c8518840157a
+yes
+VST3-Kontakt 8-1d247072-25478347
+#3e1f63532efd47e8
+#f8977ebb69dbab4c
+yes
+LADSPA-Pro-Q 4-bee3acf7-c8faba7a
+#d773844fb5532864
+#9181e81c2c77c1b6
+yes
+LV2-Pro-Q 4-8c6ef6df-67eea22
+#a51cc409027821e4
+#a0a9ff01dc6b8c7f
+no
+LADSPA-Pro-Q 4478-a08f0069-2a2b14aa
+#a7ac232f278a10c3
+#ecc6264878c460ba
+no
+VST3-Ünïcödé Ⓡ-1c5719a3-2b60cea3
+#a2d6597ab88e5e08
+#34d6c4de745fa06c
+yes
+CLAP- spaced -1d247072-a8568616
+#94181d8e591a6014
+#1b534d0917915daa
+no
+AudioUnit-日本語210-12641ddf-1bc0849b
+#aaf239047b44c662
+#de14ba93fa8a9d81
+no
+LV2-Pro-Q 4-4f7fe504-87931ada
+#f8bb810374dded6e
+#4837c5b7f89f9fbe
+no
+Kalibre-Ünïcödé Ⓡ-1c5719a3-990bf2bd
+#541971bd5c51492e
+#ddbd9f9f8fb099db
+no
+LV2-Kontakt 811-a0e4d41e-a8d8c3b9
+#d52c75a1c40ad3fe
+#4426d2f322bd4834
+yes
+VST3-Ünïcödé Ⓡ-1d247072-7963cec1
+#d2381bc083d78ed5
+#a9288221e833f8c3
+yes
+CLAP-a&b<c>"d'-afced90b-c5fca1d0
+#8e0034cb6f9e49c8
+#5e9c643473390801
+yes
+LADSPA-Été-6cf9f1f8-28c9811e
+#c3b6eaf833548b28
+#869fa0b0e2ccd0ac
+yes
+AudioUnit-Pro-Q 4-14114ba-7475c84e
+#aef5bd9db4aa2727
+#183c18ad4113effb
+yes
+LADSPA-SINE Player-14114ba-8b0c7aa1
+#ab0f9b8db57d5f7c
+#f5192a3d159e945e
+no
+CLAP--4f7fe504-16aff9e3
+#5968e42d96cbb3d4
+#0e33f93edb80901a
+yes
+VST3- spaced -cdae0d70-dca9cdc4
+#8847b51d2895423d
+#15d88f33e678dc64
+no
+VST3-Pro-Q 4-22230c26-58110d46
+#c0000a6193c6354c
+#a250bd315e334590
+yes
+VST3-Été-226f2116-839f0bc4
+#aa45dfc237d9ce5c
+#2f43311fd7c638f8
+no
+Kalibre- spaced -91fbcf09-8c8b51cd
+#37a5484a1e4890b1
+#25d73e51c9b79a55
+no
+AudioUnit-日本語327-226f2116-38e34242
+#d7482de9bf2dd402
+#2b0d651d7e92920d
+yes
+AudioUnit-Ünïcödé Ⓡ-177994e6-13987b44
+#3710e528e95af260
+#3f8c770d4ac975bb
+no
+VST3-Été-a08f0069-cd8a85ab
+#3d8fa98cf84638a7
+#f303fd4c5faf5994
+yes
+AudioUnit-Kontakt 8-8290addc-936604a3
+#31c940c42710a65e
+#368b5319d8cc6c68
+no
+VST3-Été-bc6bb21c-1d46a39a
+#764895f11bb3b497
+#54cfe7a513a80052
+no
+VST3-a&b<c>"d'-d851e9b7-795847c6
+#95df9628e14036b9
+#72e68ada4ba70879
+no
+LV2--cdae0d70-8d828b34
+#d43275c1aa78a94c
+#4ba17d57a5bbbd34
+no
+LV2-Ünïcödé Ⓡ-4f7fe504-8d356522
+#b2bb464d1bda2a3e
+#4149ef4bf3879dc6
+no
+AudioUnit-SINE Player897-4f7fe504-21a08a72
+#762f6db85c0f64c2
+#7f89178cc5536110
+no
+VST3-Kontakt 8-a08f0069-a740a3a9
+#8441723009a2f982
+#e4b756f2a29ecc05
+no
+LADSPA-Serum-f12ccb6a-9e9c60ab
+#8f1df9fb495becb3
+#6a73ce21eea27e2f
+yes
+AudioUnit-ValhallaRoom794-301415c4-83cf17c4
+#f6f7dad87eebe2a7
+#9d46d7107a503c22
+no
+LADSPA-Serum813-1c5719a3-a60388a0
+#581b7d66e939ebd7
+#ef8dad933936bf41
+yes
+CLAP-Kontakt 8-226f2116-73247182
+#2f6eea780ce9bd6e
+#5ca2907640e3f0c1
+yes
+AudioUnit-SINE Player-1c5719a3-c2958727
+#6dfa6ca157cdff61
+#86aef20735aba7a2
+yes
+LADSPA-Kontakt 8-1f8c5356-1f5e0f24
+#957ca14e3e99714f
+#010534fe7b841929
+yes
+LADSPA-175-14114ba-cbc65b4f
+#cbcf4d0fb89f213e
+#a6585b46b3a55c91
+yes
+CLAP-Pro-Q 4-1f8c5356-fe0a3996
+#2a6d19bbd224c5cd
+#a166519a5cc3d96f
+yes
+VST3- spaced -cdae0d70-da424f77
+#90d49a657c94c3e0
+#ece55a4233e2ffb2
+yes
+AudioUnit--bee3acf7-f715eea6
+#aaa05b5d4429f3b7
+#f2aa89be2de869dd
+yes
+AudioUnit-Pro-Q 4-14114ba-4bfa2a61
+#5aac1422c1740e52
+#af485e50d0fb23fd
+yes
+LADSPA- spaced 489-1f8c5356-262f341c
+#57ea6d6d4264969c
+#4c8734f7b09c7dfa
+no
+LV2-a&b<c>"d'-4f7fe504-9f5c9d33
+#6eb99ae841b50a5b
+#681f69d3ab540507
+yes
+AudioUnit-SINE Player78-14114ba-9c7a6eb3
+#76f1c14fa99e5d68
+#57622da34f45e2b4
+yes
+VST3- spaced -61fff94a-6e69ccf8
+#1970c997212fda7d
+#89ccb32fed1c4069
+yes
+LV2-Été-cdae0d70-359976bc
+#48dbb61c48f7a981
+#1eaebb4c6efda2d8
+no
+LV2-Serum441-22230c26-1601287
+#f970a16a328bbf97
+#a2395704a888e5ab
+no
+VST3-Kontakt 8-a917d03f-1efe84c2
+#55ca2f94112ab8d8
+#b450ec73da105c5a
+yes
+Kalibre-Serum-37e03ccc-a20003b2
+#ac17737d4ce4a998
+#4584d76d5ff81e20
+no
+VST3-Pro-Q 4-c58e54e8-d6b3f63f
+#78d52e7a988e4268
+#a720d949218056db
+no
+AudioUnit-Kontakt 8906-4f7fe504-4431544a
+#4b4e0d28b086fb62
+#03eb1422ba8156b2
+yes
+CLAP-Kontakt 8-bee3acf7-276f5948
+#f5ebf3ea9c58865c
+#5cd2d57b80fa8da0
+no
+AudioUnit-ValhallaRoom490-226f2116-b3316abc
+#3dff44a28205a75c
+#79893346aba5d46b
+no
+CLAP-ValhallaRoom-cdae0d70-e1eb9770
+#2116d39d6dda14fb
+#5200215a45c3196f
+yes
+LV2-SINE Player-14114ba-d13d20c2
+#f9fe7fe23b79f520
+#0e8cb81f8f02bd16
+no
+CLAP-ValhallaRoom418-cdae0d70-30bf89c5
+#146ce72b10b7c817
+#3b9dad7f72610adf
+no
+LADSPA-Été-226f2116-43e28929
+#8928d3700d7260b8
+#5b75b49a18e02a60
+no
+VST3-Kontakt 8-cdae0d70-30707f75
+#677a307628da6108
+#c36dab1bea853174
+yes
+LADSPA-a&b<c>"d'352-1c5719a3-a797b09a
+#082dc9a076a70dde
+#f56f7430d68f7a95
+yes
+LADSPA-Serum-b99257a3-2ee44d0f
+#c1da5dcd6211c603
+#9bdd83e5cf7721d9
+no
+CLAP-Kontakt 8369-cdae0d70-ffee6115
+#10817aa55cfd9a51
+#cd4e3ac88d8d9cb5
+yes
+LADSPA- spaced -f160204c-ba27bd0c
+#162d3184914dfcd6
+#2ad3f73c507ef400
+no
+AudioUnit-日本語-a08f0069-d38dd003
+#affbe2cab0a65d5b
+#bea895c9296682a1
+no
+CLAP-SINE Player-1c5719a3-b0086d1c
+#bf8aaee837ee5c96
+#102bd2032eecf329
+no
+LV2-391-a08f0069-4297201e
+#32543af074d061ad
+#08143712cee662ad
+no
+AudioUnit- spaced -1d247072-290bf6f0
+#11afa35eeabbe3a0
+#2db9e6e584a5b1f0
+yes
+Kalibre--868aba47-92371a76
+#6a9d77d38846300b
+#25f6de977b3c55cb
+no
+LV2-a&b<c>"d'-f41458d2-6b70a786
+#8ebe14e28b84b5ea
+#c1eacffe8b8c03ef
+yes
+LV2-ValhallaRoom-22230c26-65ed2fc9
+#41c96d605add2e3f
+#ed5f1e86c02bf413
+no
+LV2-SINE Player-14114ba-5fb0a749
+#103ab3f47fd22dae
+#101f1197d002f73e
+yes
+LADSPA-Kontakt 8-301415c4-4c92dc93
+#133e40149538b9cf
+#dc27a63ac570d193
+yes
+CLAP-SINE Player-22230c26-1e1e8c46
+#da5e6b5ab2597669
+#0a377652495b94ed
+no
+VST3-a&b<c>"d'-a08f0069-32d4b085
+#7d948ab3decc4828
+#69538b8fd423a4c6
+yes
+LADSPA- spaced -14114ba-48a91d8
+#74b3f78ba7e3e404
+#b007ebac18fedb8c
+no
+LV2-Serum129-d32d45c1-10e5eb05
+#d093ef7b9e5b6e9c
+#29452aa7fad652b6
+no
+CLAP-日本語-1d247072-b6ffded4
+#d91b30ef69d4019e
+#c86f5e76ab2306ec
+no
+Kalibre-日本語-1c5719a3-e1e1ace0
+#85987b99e0ae3a02
+#4648d4029f174a79
+yes
+LADSPA-807-14114ba-d653db93
+#7aff847911601f18
+#2a0d3c4820390027
+yes
+LADSPA-524-14114ba-4da6298a
+#0d8188c3ce73eb2a
+#3d78fa0f560d67a1
+no
+LADSPA-a&b<c>"d'-bee3acf7-26f9dc01
+#fa3489b7e27ca540
+#88a76f9e17a3dabd
+no
+CLAP-Été539-301415c4-9c0d8066
+#eb91054b0d537a23
+#d973720c73311aff
+no
+LADSPA- spaced -f797754d-e493f4b5
+#f291c27071ea8e87
+#381f9de1b3687259
+yes
+Kalibre-Été781-4f7fe504-7289274e
+#e09960a0a3797f91
+#32de5706bf64361e
+yes
+VST3-Serum745-1d247072-92ca1852
+#f9585d9c2072d79c
+#a30d7051cf640b74
+no
+Kalibre-Kontakt 8-cdae0d70-456f6d57
+#6e4d2ad11611d104
+#826e55fd0dc4b534
+yes
+LV2-ValhallaRoom-1c5719a3-f83278d2
+#8d1f1fe74afff57e
+#c297240edb0d3bc0
+no
+Kalibre-SINE Player-cdae0d70-2b48b87d
+#452dd5de11fba086
+#654b9b14e5262cf9
+yes
+LADSPA-日本語-1f8c5356-79b67eec
+#4e2b492707c946b1
+#87c3c96b37b71fac
+no
+VST3-Serum-4f7fe504-d7b1e9e
+#4e46b0aee796ed9e
+#3a449d4370807da5
+no
+CLAP-a&b<c>"d'935-22230c26-bddf5dcf
+#2f151686b944fb0a
+#6ba9afa4ab9ad4cc
+yes
+LV2-Été-22230c26-b5665a06
+#984d5c77979ec3aa
+#5cf57912425fcfc8
+no
+LADSPA-ValhallaRoom-1f8c5356-3ee05142
+#0e82453aeb01cbf2
+#8cc53edf01ca4b30
+yes
+VST3-Été616-cdae0d70-fd8fceef
+#8bd984135daf8b49
+#065741f8faf463ba
+yes
+AudioUnit-Ünïcödé Ⓡ292-1d247072-bb3d1153
+#636378c3299b94a5
+#c76b9ee6d6760476
+no
+CLAP-日本語-c2bc6f94-1c9f0717
+#693a30608642993f
+#47f6510509e4446c
+no
+LV2-Ünïcödé Ⓡ-cdae0d70-6925ed40
+#3144c263d259f1bf
+#1337a543b9ff21ce
+yes
+Kalibre-a&b<c>"d'50-4f7fe504-34567a67
+#21e6bae90cb122bb
+#5cc65f74c738e480
+yes
+VST3-Serum-bee3acf7-dd4f790f
+#0a58725c2f1fdb70
+#4bb6f8ab5cc7632c
+yes
+LV2- spaced -cdae0d70-9e477e13
+#a662a14cc3eca5e2
+#2ebf7043b01859c6
+yes
+AudioUnit-SINE Player707-1d247072-e827009f
+#44b033e4cc416c35
+#c208910d5ce597eb
+no
+LADSPA-961-226f2116-3a5ff49a
+#1325d7ceedb5bbc1
+#a60808b52db8eb09
+no
+VST3- spaced 935-53566ac7-bd21d72d
+#8fc183fe7719b2f3
+#4a3f4a68c24f645f
+yes
+VST3-a&b<c>"d'311-4f7fe504-c323288c
+#57df0a1fccb3a495
+#2deec7555e4d8733
+no
+Kalibre--4f7fe504-be6cf66c
+#a3025354fd6da648
+#b8370c93a846f1cb
+no
+LADSPA-Serum168-301415c4-51dfd0db
+#b401fc9fac7803c3
+#49e1908e83b55375
+no
+CLAP-Kontakt 8-1f8c5356-a3d2cf76
+#9042a36d96d6c91a
+#43946ff2bf834944
+no
+LADSPA-Serum-14114ba-fcd2e2a4
+#a70078e00aff1756
+#904d1e3b2dcdd788
+yes
+LV2-ValhallaRoom-bee3acf7-53bce6f1
+#740a53baa76d4635
+#28da224dfabfd826
+no
+LV2-Pro-Q 4706-a08f0069-9a3b7233
+#1d4d6522170ec0c8
+#0feb0103b7cfe7b4
+yes
+CLAP-ValhallaRoom-5db68d48-329da3ea
+#f1ff8507acc67cf3
+#82f73ba78f538682
+yes
+VST3-a&b<c>"d'816-14114ba-4d28f281
+#adc3dda4a9d9945a
+#cbb479dfc55f01fa
+yes
+AudioUnit-Serum-bee3acf7-122a753a
+#44fe55f5458b5eb6
+#f4f10256071df39b
+no
+Kalibre-SINE Player-301415c4-cb14e093
+#5c815eca32f4f217
+#8efc3d2223266696
+yes
+CLAP-Ünïcödé Ⓡ-9ff7daaf-59c3ac2c
+#5b9e9fa5eebfcb74
+#193351eb57ceeb28
+no
+LV2-ValhallaRoom701-4ed97d81-65ba4fb9
+#b4b1726f231a6aee
+#a75a5bc46006f384
+no
+CLAP-ValhallaRoom-27b69039-f35cc084
+#9e6a8fc824ad9cc4
+#9eb46b32487b9fab
+no
+Kalibre-ValhallaRoom-e1394729-8e6476df
+#9f3cbccacb4959c7
+#4a6e39b6b587dae6
+yes
+CLAP-Pro-Q 4-34784995-f635d361
+#c9a2ec2bc34677d1
+#e003b27e1a3675d8
+yes
+LADSPA- spaced -a08f0069-3f92db85
+#1556c35682516d5e
+#28e96cace387b368
+no
+LADSPA-日本語-5894e749-b9008503
+#c3de01e5dbf91518
+#bb47c29a3a5923ac
+no
+CLAP--8690e03f-68b7751e
+#0e2d177bfce243bf
+#8721916420ba8eb3
+yes
+AudioUnit-Serum553-14114ba-625d49e9
+#2142044b00b33a0a
+#9866d353fe161a0c
+yes
+AudioUnit-Kontakt 8-516577f2-151a2d4b
+#7b3c9f53b87ce8b2
+#98181451203a9392
+yes
+LADSPA- spaced 773-301415c4-33f98ab9
+#8e63af26a7025838
+#06edfc02229676f8
+yes
+Kalibre-a&b<c>"d'73-ec84366b-20c161c5
+#8980110a99f564d8
+#fa83745818acb1a1
+no
+Kalibre-ValhallaRoom-301415c4-243a9be0
+#6425bf3a066b875d
+#df1ee056c8cbbccf
+yes
+LADSPA-Ünïcödé Ⓡ509-f236e9b-96e1a85
+#ea05c5a7e1e4b629
+#5cfb1d05d8012681
+no
+CLAP-ValhallaRoom-22230c26-99527aec
+#68e92d77ca582072
+#4f4d5f00d865c4dc
+no
+CLAP-Serum-d5a20d65-81bdcf27
+#e7ce7b587c36d42c
+#cb8dc54946d5af66
+no
+Kalibre-Serum418-14114ba-7070b572
+#bcef4a611aafa7a0
+#d9b67c21334320a0
+yes
+LADSPA-日本語426-40a90b74-f21a894c
+#aecf984631583480
+#4972f1386fffbb8f
+yes
+LADSPA-Serum-ac13880e-bb42116e
+#96dd3ef48c480171
+#89654c95a9243091
+no
+Kalibre-ValhallaRoom-a08f0069-631d073d
+#64d2723616d06a54
+#8fe52e0d818d7eb2
+no
+LADSPA-a&b<c>"d'-22230c26-2359230f
+#a80da662d785bbdd
+#4a95ada23d918b25
+yes
+Kalibre-Été-a08f0069-d464ef4b
+#e0f7d4e892ab796a
+#788d17cb39fb1bb2
+yes
+Kalibre-a&b<c>"d'-451d27f0-c7415de8
+#fa36b4274e861e46
+#e6463d6473f154c9
+no
+LV2-Serum-ff360179-4a89cc93
+#b8426099def71d49
+#2649e7be35f792d6
+yes
+VST3-ValhallaRoom752-1d247072-8a1872e4
+#e8f03ae0b9ba1127
+#33eb1f3b5db7d01b
+yes
+Kalibre-日本語-31882916-6083e38f
+#45c0a5f9ea2b8f23
+#764aa9aa8ada73e0
+no
+LADSPA- spaced 388-a08f0069-7e6b76f6
+#a57dacaad2cf732b
+#a4adfc8f77e5f24d
+yes
+VST3-a&b<c>"d'6-4f7fe504-f9f92dd5
+#040d61282fa10261
+#11b5713d468a5173
+no
+LADSPA-Serum-14114ba-f3b60a2d
+#a8b4742ba9039d2a
+#a8dce78507b19e18
+yes
+VST3-Ünïcödé Ⓡ-bee3acf7-f1be4e0d
+#8209ea899fb3d82a
+#ff08efa759c4fa18
+yes
+LADSPA-Serum422-226f2116-2d0a4996
+#e7198d2c269a5237
+#0f15635aec26aab0
+yes
+LADSPA-Serum-1c5719a3-136f1a8b
+#5182b16790585f27
+#3819df2610440555
+no
+CLAP-58-22230c26-6da5327f
+#5618019db89e9554
+#1ee2101252d1a49e
+yes
+CLAP-Pro-Q 4-9c7123aa-ffc7b8c3
+#8924b992d9e5f0b4
+#706b92300ddb502a
+no
+Kalibre--1f8c5356-3d747922
+#7a64e9b30264ab6b
+#a8cc08e63870bf3b
+yes
+AudioUnit-a&b<c>"d'-cdae0d70-5e13aca7
+#5e0a8a84e61be79d
+#4e15fab07c4cef45
+no
+AudioUnit-ValhallaRoom-1c5719a3-afeb8988
+#0130b5fca2b0a804
+#124c0eb3af41380c
+no
+LADSPA-Serum473-4f7fe504-9d8de46
+#461ff1e318ac9e44
+#cf37cdd46de8b768
+yes
+VST3-Été-14114ba-985b03aa
+#8e2d792ce23c3c48
+#747b7b3faaae40a1
+yes
+LV2-Été752-4f7fe504-17a67f07
+#1334c74e2db45299
+#1841ebe6ae4b5fbf
+yes
+CLAP-SINE Player-301415c4-2fad90f8
+#6e2a4a2d9647813f
+#461bf545f080c7e9
+no
+Kalibre-Serum-cdae0d70-188c9370
+#6f2377898a6c502a
+#ab3b07c39016e9d6
+yes
+LV2-ValhallaRoom-bee3acf7-5224ac24
+#2dc0c709cc76fb41
+#bc1f77b79829e1ae
+no
+CLAP-ValhallaRoom-22230c26-dc5d62b3
+#111fe35e67779b8f
+#9c031ed56aa7efe1
+yes
+AudioUnit-SINE Player-22230c26-6ff2d28e
+#b9bdf4b8bb48b3e4
+#9268c6565a41a00a
+yes
+VST3-Pro-Q 4-1c5719a3-baeae114
+#d42e666933689eb2
+#b1a2deb3279bc3e4
+yes
+AudioUnit--1c5719a3-c05d2135
+#456608271aa47a04
+#5a233e130bd391a6
+no
+LV2--edc2a048-f92754e1
+#49bae91bd5a6770b
+#76a42bc14295c891
+yes
+VST3-Été-efad05b4-ccae4c17
+#eb2ae6bf19a0ae59
+#b6efd4a5e7baeec0
+no
+CLAP-日本語-1d247072-47a374ba
+#8f61bfb1f3cf84f9
+#d7683cc115848e6b
+no
+Kalibre-Pro-Q 4-bee3acf7-acfd83f4
+#5e89f24dabafb358
+#83273c370875c7e0
+no
+CLAP--14114ba-43aeba44
+#5cb224d5163d8d74
+#6a1bc099770d42c2
+yes
+Kalibre-Pro-Q 4893-7787ff62-57d34b4f
+#85dca1fec9eb27ec
+#968257cd4f6d7047
+yes
+Kalibre-a&b<c>"d'-1c5719a3-a389b763
+#791612addb5898e5
+#d65a2ccb1f8050cf
+no
+LADSPA-Ünïcödé Ⓡ-a08f0069-10fe508f
+#0c26da033244ca5d
+#32eefa29f602f876
+yes
+AudioUnit-日本語-301415c4-77b2cf3d
+#51250fb2be28e574
+#13eaec56ee46f5e1
+no
+CLAP-ValhallaRoom-301415c4-b6f898e4
+#6b76b24d75180309
+#d15d3947e5bbc769
+yes
+CLAP-Pro-Q 4-14114ba-ea2fb656
+#15919d1053360b07
+#acf7d484bbf845f0
+no
+LV2-Été-1d247072-970377f
+#76e5d80acd81a45d
+#0be450fd2d785fcb
+no
+VST3-a&b<c>"d'-bee3acf7-fddfb122
+#4fd59326e0bf6fbc
+#af2627355bb64688
+yes
+CLAP-Kontakt 8-a89543aa-77cfbe52
+#1db25babf7bf963b
+#8df95ba52ab897e1
+no
+CLAP-a&b<c>"d'-4f197b3f-a7f53fb2
+#5fcb785738e1d315
+#ebb04ce51e8eacc1
+yes
+LADSPA-Serum219-22230c26-e07c2d11
+#c1720e2634caae79
+#e6b3699eb81ef669
+yes
+Kalibre-日本語581-a08f0069-6238aee3
+#99282199a4429d93
+#2020c817a27adeba
+yes
+CLAP-ValhallaRoom706-22085bed-a8fbd113
+#da68da3646a87dd9
+#8df97700002a921f
+no
+LADSPA-Ünïcödé Ⓡ-71e9768-169b799
+#c93ac7d20c02fda2
+#cd9a388885ceea73
+no
+Kalibre-Kontakt 8-4f7fe504-89b34e7d
+#128c304fad5601dc
+#d24bfbee03b91c80
+no
+Kalibre-ValhallaRoom932-1644e529-7933ddc3
+#db39e348eaba2189
+#b294e67424156e4b
+no
+AudioUnit-ValhallaRoom795-4f7fe504-26b94091
+#fc71de17ce7938bd
+#9e661007126c2d81
+yes
+LV2-ValhallaRoom-22230c26-7c09f0
+#1577d307bb1794fe
+#b3faa3ccf4425f12
+no
+VST3- spaced -1c5719a3-fd895e27
+#29e016bc5d6ae43e
+#d923c14e21ca45e3
+yes
+VST3--1c5719a3-f66597c
+#de2b504a1e85cbb1
+#6610f411a49e012e
+no
+AudioUnit-Été-6a092cb1-d7c96b84
+#584842aa8b93dff9
+#4f53fc6039cfcd9d
+yes
+Kalibre-Ünïcödé Ⓡ-1f8c5356-294bcfb6
+#036118c3937e6473
+#c3b445eaf53152e9
+no
+LADSPA-Kontakt 8569-14114ba-796288c7
+#f31587fd7632dc22
+#a1f5ae6ced2e56dc
+no
+CLAP- spaced 399-14114ba-4ad23c47
+#66d8c46a6a8c38f1
+#042b1b69bde1f927
+yes
+Kalibre-Kontakt 8-94912502-af54dbf
+#e0aac3a8860ebac5
+#55c41b0a6059fa21
+no
+LADSPA-Été-bee3acf7-ba1978f1
+#bf4dbd26a40910f9
+#a1f4420235fc9337
+no
+LADSPA-Serum-1c5719a3-56fff9d8
+#62787832c9951831
+#b854cdc7493d1ac1
+no
+AudioUnit-Été-4f7fe504-918f6f43
+#0f35b132e75e19ce
+#c1dc57a7259e9971
+yes
+VST3-Serum84-f28420f8-d42316
+#9b23dfd62328d534
+#488ee8cbeb378a95
+no
+VST3-a&b<c>"d'600-22230c26-ca0a9b48
+#bd3119039fb0ef37
+#0e1d0a7bd3051b36
+no
+VST3-日本語579-a08f0069-8ecf5da2
+#f2253958dea14b96
+#36dcbe6e78bc2e7e
+yes
+AudioUnit-SINE Player-4f7fe504-c55bfdd4
+#1620b12f6cbb0960
+#0da7152e1ead0a8d
+yes
+LV2-SINE Player-cdae0d70-e290e718
+#985b78e1dc0b5edd
+#e46e939c43bafc15
+yes
+Kalibre-Pro-Q 4-8450bca-af0de88b
+#b93ec039e4fd9d2d
+#e0ed2f70ddaef6ce
+no
+VST3-Ünïcödé Ⓡ-301415c4-51d1332c
+#920cb40dde98c94c
+#d5f956da7f964539
+no
+LV2--22230c26-8027eaf7
+#58675c8c42afc171
+#7505afafb7ea5ba9
+yes
+Kalibre-Pro-Q 4-cdae0d70-986db817
+#9073e0aaf85e8193
+#49ca6089bc3aef8d
+no
+AudioUnit-Été291-226f2116-39acde9
+#9e2efc81f75393e5
+#06bb58c728168c60
+yes
+Kalibre- spaced -51c089bb-c46dbea5
+#6edd03b0f6a1c0ab
+#bf5bcc3d0d589ed5
+yes
+LV2-ValhallaRoom-b791cc32-82ca5b10
+#64561cba3ed36fdb
+#2861716fa75e721e
+no
+CLAP-Serum-7e0f2aea-a209258
+#c97f933a56da1caa
+#9b84b737ecb0d4c0
+no
+Kalibre-Pro-Q 4297-ef6d81da-44065a7c
+#d600dd1c3a352b31
+#71b653d8562de940
+yes

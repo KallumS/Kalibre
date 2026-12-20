@@ -70,6 +70,8 @@ None.
 
 ## Parity with JUCE
 
+**JUCE gone (0199 layer 7, piece 9, 20 December).** Every row below was checked with JUCE's side asked live, on each system CI builds, up to Build 915, the last with JUCE (Builds 910 to 915 also wrote JUCE's answers down on each system); "JUCE's way" says what JUCE did then. JUCE's answers are kept in `Tests/App/References/sound-types/`, `Tests/App/References/text/` (a file per system where the systems' own answers differ), and the tests hold Kalibre's to them now.
+
 | Feature | Checked by | JUCE's way | Kalibre's own |
 | --- | --- | --- | --- |
 | The envelope through random notes, settings, rates and on a buffer | `stage 6 (0199, layer 7): Kalibre's own envelope (ADSR)…` (17,950,430 samples) | passes | passes, 0 differ (fails first: 32,191 differ with a rate's sum changed) |

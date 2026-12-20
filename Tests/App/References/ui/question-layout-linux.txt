@@ -1,0 +1,22 @@
+Track Delay: window 525x284
+Track Delay: text ms 52 108 420 22
+Track Delay: choice Scale 52 158 420 22
+Track Delay: part 52 190 420 24
+Track Delay: button OK 164 230 43 40
+Track Delay: button Other 223 230 57 40
+Track Delay: button Cancel 296 230 65 40
+Save the changes to this project?: window 350x118
+Save the changes to this project?: button Save 55 72 54 40
+Save the changes to this project?: button Don't Save 125 72 88 40
+Save the changes to this project?: button Cancel 229 72 65 40
+Rename the Section: window 350x168
+Rename the Section: text name 35 58 280 22
+Rename the Section: button OK 113 120 43 40
+Rename the Section: button Cancel 172 120 65 40
+Export the Mix: window 475x478
+Export the Mix: part 48 106 380 90
+Export the Mix: part 47 206 380 64
+Export the Mix: part 48 280 360 66
+Export the Mix: part 48 356 300 52
+Export the Mix: button Export 166 414 62 40
+Export the Mix: button Cancel 244 414 65 40

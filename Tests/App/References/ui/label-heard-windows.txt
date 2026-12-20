@@ -1,0 +1,4 @@
+role=label title="Changed" description="" help="A tip" value="Changed" checkable=0 checked=0 press=0 toggle=0
+role=label title="Changed" description="" help="A tip" value="Changed" checkable=0 checked=0 press=0 toggle=0
+role=label title="Changed" description="" help="A tip" value="Changed" checkable=0 checked=0 press=0 toggle=0
+role=label title="Changed" description="" help="A tip" value="Changed" checkable=0 checked=0 press=0 toggle=0

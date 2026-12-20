@@ -16,9 +16,6 @@
 #include "Threads.h"
 #include "Weak.h"
 
-#if KALIBRE_TESTS_ASK_JUCE
- #include <juce_events/juce_events.h>
-#endif
 
 #include <algorithm>
 #include <atomic>
@@ -137,27 +134,12 @@ TEST ("threads (0194, layer 4): kf::Thread answers as JUCE's Thread does, at eve
     const kf::Thread::Priority priorities[] = { kf::Thread::Priority::highest, kf::Thread::Priority::high, kf::Thread::Priority::normal,
                                                 kf::Thread::Priority::low, kf::Thread::Priority::background };
     std::vector<std::string> juces, ours;
-   #if KALIBRE_TESTS_ASK_JUCE
-    const juce::Thread::Priority juceOnes[] = { juce::Thread::Priority::highest, juce::Thread::Priority::high, juce::Thread::Priority::normal,
-                                                juce::Thread::Priority::low, juce::Thread::Priority::background };
-    for (auto p : juceOnes) juces.push_back (threadStory<juce::Thread, juce::WaitableEvent> (p));
-   #endif
     for (auto p : priorities) ours.push_back (threadStory<kf::Thread, kf::WaitableEvent> (p));
     const auto kept = kal::testing::references::juceWordsOnThisSystem ("threads/priorities", juces);
     for (size_t i = 0; i < ours.size(); ++i) std::printf ("  priority %d: %s\n", (int) priorities[i], ours[i].c_str());
     CHECK_EQ (ours, kept);
     CHECK (kf::Thread::getCurrentThread() == nullptr);   // the test's own thread isn't one of kf's
     CHECK (kf::messages::isThisTheMessageThread());
-   #if KALIBRE_TESTS_ASK_JUCE
-    CHECK ((void*) juce::Thread::getCurrentThreadId() == kf::Thread::getCurrentThreadId());   // the same ids as JUCE's
-    CHECK_EQ (juce::MessageManager::existsAndIsCurrentThread(), kf::messages::isThisTheMessageThread());
-    {
-        One<kf::Thread, kf::WaitableEvent> t ("Kalibre test");
-        t.startThread();
-        t.started.wait (5000);
-        CHECK (t.id == (void*) t.getThreadId());
-    }
-   #endif
 }
 
 TEST ("threads (0194, layer 4): an event waited on, timed out and signalled, as JUCE's")
@@ -165,9 +147,6 @@ TEST ("threads (0194, layer 4): an event waited on, timed out and signalled, as 
     // A file per system: a wait timed out rests on the system's own clock and waking (Build 909:
     // Linux's JUCE answered otherwise than the Mac's).
     std::vector<std::string> juces;
-   #if KALIBRE_TESTS_ASK_JUCE
-    juces = { eventStory<juce::WaitableEvent>() };
-   #endif
     CHECK_EQ (std::vector<std::string> { eventStory<kf::WaitableEvent>() }, kal::testing::references::juceWordsOnThisSystem ("threads/events", juces));
 }
 
@@ -187,14 +166,8 @@ TEST ("messages (0194, layer 4): posted by kf and by JUCE from several threads a
                 auto f = [&, who, i]
                 {
                     if (! kf::messages::isThisTheMessageThread()) ++notOnMessageThread;
-                   #if KALIBRE_TESTS_ASK_JUCE
-                    if (! juce::MessageManager::existsAndIsCurrentThread()) ++notOnMessageThread;
-                   #endif
                     got.push_back ({ who, i });
                 };
-               #if KALIBRE_TESTS_ASK_JUCE
-                if ((i + who) % 2 != 0) { juce::MessageManager::callAsync (f); continue; }
-               #endif
                 kf::messages::post (f);
             }
             ++finished;
@@ -281,9 +254,6 @@ TEST ("timers (0194, layer 4): kf's timers, beside JUCE's, are called as often a
     // beside JUCE's while it's here. A 1 ms timer is as often as the system's timer
     // thread can be: at least half as often as asked.
     const int intervals[] = { 1, 10, 16, 33, 40, 100, 250 };
-   #if KALIBRE_TESTS_ASK_JUCE
-    std::vector<std::unique_ptr<Ticker<juce::Timer>>> js;
-   #endif
     std::vector<std::unique_ptr<Ticker<kf::Timer>>> ks;
     for (int ms : intervals)
     {
@@ -291,12 +261,6 @@ TEST ("timers (0194, layer 4): kf's timers, beside JUCE's, are called as often a
         ks.back()->startTimer (ms);
         CHECK_EQ (ks.back()->getTimerInterval(), ms);
         CHECK (ks.back()->isTimerRunning());
-       #if KALIBRE_TESTS_ASK_JUCE
-        js.push_back (std::make_unique<Ticker<juce::Timer>>());
-        js.back()->startTimer (ms);
-        CHECK_EQ (js.back()->getTimerInterval(), ks.back()->getTimerInterval());
-        CHECK_EQ (js.back()->isTimerRunning(), ks.back()->isTimerRunning());
-       #endif
     }
     std::vector<std::unique_ptr<Waiting>> waits;
     for (int ms : intervals) waits.push_back (std::make_unique<Waiting> (ms));
@@ -327,19 +291,10 @@ TEST ("timers (0194, layer 4): kf's timers, beside JUCE's, are called as often a
             CHECK (median (k.gaps) <= median (w.gaps) + std::max (2.0, intervals[i] * 0.1));
         }
         CHECK_EQ (k.offThread, 0);
-       #if KALIBRE_TESTS_ASK_JUCE
-        const auto& j = *js[i];
-        std::printf (", JUCE's %4d (%.1f ms)", j.count, median (j.gaps));
-        CHECK (std::abs (j.count - k.count) <= std::max (3, j.count / 8));
-        CHECK (std::abs (median (j.gaps) - median (k.gaps)) <= std::max (2.0, intervals[i] * 0.1));
-       #endif
         std::printf ("\n");
     }
     // Stopped, as JUCE's: nothing more.
     for (auto& k : ks) k->stopTimer();
-   #if KALIBRE_TESTS_ASK_JUCE
-    for (auto& j : js) j->stopTimer();
-   #endif
     CHECK (! ks[0]->isTimerRunning());
     const int was = ks[1]->count;
     kf::messages::runDispatchLoopUntil (100);
@@ -350,10 +305,6 @@ TEST ("timers (0194, layer 4): after the message thread is held up, kf's catch u
 {
     Ticker<kf::Timer> k, holder;
     k.startTimer (10);
-   #if KALIBRE_TESTS_ASK_JUCE
-    Ticker<juce::Timer> j;
-    j.startTimer (10);
-   #endif
     kf::messages::runDispatchLoopUntil (200);
     // One callback holds the message thread for 300 ms, as a slow dialog might.
     holder.block = 300;
@@ -361,17 +312,10 @@ TEST ("timers (0194, layer 4): after the message thread is held up, kf's catch u
     kf::messages::runDispatchLoopUntil (20);
     holder.stopTimer();
     const int kBefore = k.count;
-   #if KALIBRE_TESTS_ASK_JUCE
-    const int jBefore = j.count;
-   #endif
     kf::messages::runDispatchLoopUntil (40);
     std::printf ("  in the 40 ms after: Kalibre's %d\n", k.count - kBefore);
     CHECK (k.count - kBefore <= 6);
     CHECK (k.count - kBefore >= 1);   // caught up: called again, once at least
-   #if KALIBRE_TESTS_ASK_JUCE
-    std::printf ("  JUCE's %d\n", j.count - jBefore);
-    CHECK (std::abs ((j.count - jBefore) - (k.count - kBefore)) <= 2);
-   #endif
 }
 
 TEST ("timers (0194, layer 4): when the message thread was held up past several timers, the most overdue comes first, as JUCE's")
@@ -396,15 +340,6 @@ TEST ("timers (0194, layer 4): when the message thread was held up past several 
     k1.name = "150"; k2.name = "10"; k3.name = "60";
     script (k1, k2, k3, kl);
     CHECK_EQ (kl, (std::vector<std::string> { "10", "60", "150", "end" }));   // JUCE's order
-   #if KALIBRE_TESTS_ASK_JUCE
-    struct J final : public juce::Timer { std::vector<std::string>* log; std::string name; void timerCallback() override { log->push_back (name); stopTimer(); } };
-    std::vector<std::string> jl;
-    J j1, j2, j3;
-    j1.log = j2.log = j3.log = &jl;
-    j1.name = "150"; j2.name = "10"; j3.name = "60";
-    script (j1, j2, j3, jl);
-    CHECK_EQ (jl, kl);
-   #endif
 }
 
 TEST ("timers (0194, layer 4): started from another thread, stopped and restarted in a callback, callAfterDelay in order, as JUCE's")
@@ -422,11 +357,6 @@ TEST ("timers (0194, layer 4): started from another thread, stopped and restarte
         callAfterDelay (500, [&log] { log.push_back ("after 500"); });
         kf::messages::runDispatchLoopUntil (700);
     };
-   #if KALIBRE_TESTS_ASK_JUCE
-    struct JA final : public juce::Timer { std::vector<std::string>* log; void timerCallback() override { log->push_back ("A"); stopTimer(); } };
-    struct JB final : public juce::Timer { std::vector<std::string>* log; int n = 0;
-        void timerCallback() override { log->push_back ("B"); if (++n == 2) startTimer (300); if (n == 3) stopTimer(); } };
-   #endif
     struct KA final : public kf::Timer { std::vector<std::string>* log; void timerCallback() override { log->push_back ("A"); stopTimer(); } };
     struct KB final : public kf::Timer { std::vector<std::string>* log; int n = 0;
         void timerCallback() override { log->push_back ("B"); if (++n == 2) startTimer (300); if (n == 3) stopTimer(); } };
@@ -436,16 +366,6 @@ TEST ("timers (0194, layer 4): started from another thread, stopped and restarte
     // to show its order undisturbed, and both must.
     const std::vector<std::string> expected { "B", "B", "A", "after 220", "B", "after 500" };
     std::vector<std::string> jl, kl;
-   #if KALIBRE_TESTS_ASK_JUCE
-    for (int attempt = 0; attempt < 3 && jl != expected; ++attempt)
-    {
-        jl.clear();
-        JA ja; JB jb;
-        ja.log = jb.log = &jl;
-        script (ja, jb, [] (int ms, std::function<void()> f) { juce::Timer::callAfterDelay (ms, std::move (f)); }, jl);
-        kf::messages::runDispatchLoopUntil (50);
-    }
-   #endif
     for (int attempt = 0; attempt < 3 && kl != expected; ++attempt)
     {
         kl.clear();
@@ -457,12 +377,6 @@ TEST ("timers (0194, layer 4): started from another thread, stopped and restarte
     // JUCE's own held up all three times (CI's Mac, Build of bb5a95b: A
     // first) says the machine was busy, not that Kalibre's differ: the order
     // JUCE's keeps undisturbed is what Kalibre's must keep.
-   #if KALIBRE_TESTS_ASK_JUCE
-    if (jl == expected)
-        CHECK_EQ (jl, kl);
-    else
-        std::printf ("    JUCE's own timers were held up three times running, so only Kalibre's order is checked\n");
-   #endif
     CHECK_EQ (kl, expected);   // JUCE's order
 }
 
@@ -499,40 +413,10 @@ TEST ("messages (0194, layer 4): an async update comes where it was first asked 
     const auto ours = updateStory<kf::AsyncUpdater> ([] (std::function<void()> f) { kf::messages::post (std::move (f)); });
     // JUCE's story, written out.
     CHECK_EQ (ours, (std::vector<std::string> { "1", "update", "2", "3", "none pending", "none pending", "update", "now" }));
-   #if KALIBRE_TESTS_ASK_JUCE
-    CHECK_EQ (updateStory<juce::AsyncUpdater> ([] (std::function<void()> f) { juce::MessageManager::callAsync (std::move (f)); }), ours);
-    // Kalibre's and JUCE's mixed: each where it was asked for among both's messages.
-    std::vector<std::string> log;
-    struct JU final : public juce::AsyncUpdater { std::vector<std::string>* log; void handleAsyncUpdate() override { log->push_back ("juce update"); } } ju;
-    struct KU final : public kf::AsyncUpdater { std::vector<std::string>* log; void handleAsyncUpdate() override { log->push_back ("kf update"); } } ku;
-    ju.log = ku.log = &log;
-    juce::MessageManager::callAsync ([&] { log.push_back ("1"); });
-    ku.triggerAsyncUpdate();
-    ju.triggerAsyncUpdate();
-    kf::messages::post ([&] { log.push_back ("2"); });
-    ku.triggerAsyncUpdate();
-    ju.triggerAsyncUpdate();
-    juce::MessageManager::callAsync ([&] { log.push_back ("3"); });
-    kf::messages::runDispatchLoopUntil (50);
-    CHECK_EQ (log, (std::vector<std::string> { "1", "kf update", "juce update", "2", "3" }));
-   #endif
 }
 
 namespace
 {
-#if KALIBRE_TESTS_ASK_JUCE
-struct JL final : public juce::ChangeListener
-{
-    std::vector<int>* order = nullptr; int name = 0;
-    juce::ChangeListener* removeOther = nullptr; juce::ChangeListener* addOther = nullptr;
-    void changeListenerCallback (juce::ChangeBroadcaster* b) override
-    {
-        order->push_back (name);
-        if (removeOther != nullptr) b->removeChangeListener (removeOther);
-        if (addOther != nullptr) b->addChangeListener (addOther);
-    }
-};
-#endif
 
 struct KL final : public kf::ChangeListener
 {
@@ -579,9 +463,6 @@ TEST ("messages (0194, layer 4): change messages reach the same listeners in the
 {
     namespace refs = kal::testing::references;
     auto words = [] (const std::vector<int>& order) { std::string s; for (auto n : order) s += std::to_string (n) + " "; return std::vector<std::string> { s }; };
-   #if KALIBRE_TESTS_ASK_JUCE
-    refs::keepText ("threads/changes.txt", refs::joined (words (runChanges<juce::ChangeBroadcaster, JL>())));
-   #endif
     const auto k = runChanges<kf::ChangeBroadcaster, KL>();
     CHECK_EQ (refs::differingWords ("threads/changes.txt", words (k)), 0);
     CHECK (! k.empty());
@@ -720,10 +601,6 @@ std::vector<std::string> lockStory (Holds holds)
 TEST ("messages (0199, layer 7, piece 5c): Kalibre's own lock of the message thread holds it as JUCE's MessageManagerLock does: at once on it, after what's queued from another thread, nested, and in turns")
 {
     const auto own = lockStory<kf::messages::MessageThreadLock> ([] { return kf::messages::currentThreadHoldsMessageThread(); });
-   #if KALIBRE_TESTS_ASK_JUCE
-    const auto juce = lockStory<juce::MessageManagerLock> ([] { return juce::MessageManager::getInstance()->currentThreadHasLockedMessageManager(); });
-    CHECK_EQ (own, juce);
-   #endif
     // What JUCE's does, written out.
     CHECK_EQ (own, (std::vector<std::string> { "message thread holds yes yes", "message thread after yes", "thread before no", "1",
                                                 "thread holds yes yes", "nested yes yes", "still holds yes", "letting go", "2",
@@ -746,11 +623,6 @@ TEST ("threads (0199, layer 6): Kalibre's own thread pool runs, drops and waits 
         return std::vector<std::string> { w + "| timed out " + std::to_string ((int) s.timedOutWhileRunning) + ", " + std::to_string (s.jobsAfterDrop)
                                           + " left, waited " + std::to_string ((int) s.waitedForRunning) + ", saw stop " + std::to_string ((int) s.sawStop) };
     };
-   #if KALIBRE_TESTS_ASK_JUCE
-    const auto juces = poolStory<juce::ThreadPool> ([] { auto* j = juce::ThreadPoolJob::getCurrentThreadPoolJob(); return j != nullptr && j->shouldExit(); });
-    show ("JUCE's", juces);
-    refs::keepText ("threads/pool.txt", refs::joined (words (juces)));
-   #endif
     show ("Kalibre's", ours);
     CHECK_EQ (refs::differingWords ("threads/pool.txt", words (ours)), 0);
     std::vector<int> expected (20);
@@ -763,9 +635,6 @@ TEST ("threads (0199, layer 6): Kalibre's own thread pool runs, drops and waits 
 namespace
 {
 struct OursWeak { int n = 1; KF_DECLARE_WEAK_REFERENCEABLE (OursWeak) };
-#if KALIBRE_TESTS_ASK_JUCE
-struct JucesWeak { int n = 1; JUCE_DECLARE_WEAK_REFERENCEABLE (JucesWeak) };
-#endif
 
 // What a message would find: the object while it's there, nothing once it's gone
 // or its master is cleared, copies alike, a reference made after clearing empty.
@@ -801,9 +670,6 @@ TEST ("threads (0199, layer 6): Kalibre's own weak reference finds its object wh
     auto words = [] (const std::vector<int>& seen) { std::string s; for (auto n : seen) s += std::to_string (n) + " "; return std::vector<std::string> { s }; };
     const auto ours = weakStory<kf::WeakReference, OursWeak>();
     std::printf ("    Kalibre's: %s\n", words (ours)[0].c_str());
-   #if KALIBRE_TESTS_ASK_JUCE
-    refs::keepText ("threads/weak.txt", refs::joined (words (weakStory<juce::WeakReference, JucesWeak>())));
-   #endif
     CHECK_EQ (refs::differingWords ("threads/weak.txt", words (ours)), 0);
 
     // Made from many threads at once, as a CLAP plug-in's audio thread may ask for a callback.
@@ -873,17 +739,6 @@ TEST ("threads (0199, layer 6): a real-time thread of Kalibre's own is what JUCE
     auto words = [] (const std::vector<long long>& seen) { std::string s; for (auto v : seen) s += std::to_string (v) + " "; return s; };
     std::vector<std::string> ours, juces;
     for (const auto& k : cases) ours.push_back (words (startRealtime<kf::Thread> (k)));
-   #if KALIBRE_TESTS_ASK_JUCE
-    using JO = juce::Thread::RealtimeOptions;
-    const std::vector<JO> juceCases {
-        JO().withPriority (10),
-        JO(),
-        JO().withPriority (3).withPeriodMs (2.9).withMaximumProcessingTimeMs (2.0),
-        JO().withApproximateAudioProcessingTime (512, 48000),
-        JO().withProcessingTimeMs (60.0).withMaximumProcessingTimeMs (80.0),
-    };
-    for (const auto& j : juceCases) juces.push_back (words (startRealtime<juce::Thread> (j)));
-   #endif
     const auto kept = kal::testing::references::juceWordsOnThisSystem ("threads/realtime", juces);
     int differ = 0;
     for (size_t i = 0; i < ours.size(); ++i)

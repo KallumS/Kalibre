@@ -10,12 +10,6 @@
 #include "ChannelSetCoreAudio.h"
 #include "References.h"
 
-#if KALIBRE_TESTS_ASK_JUCE
- #include <juce_audio_basics/juce_audio_basics.h>
- #if KF_MAC
-  #include <juce_audio_basics/native/juce_CoreAudioLayouts_mac.h>
- #endif
-#endif
 
 #include <algorithm>
 #include <cstddef>
@@ -42,9 +36,6 @@ struct Log
 };
 
 std::string text (const kf::String& s) { return s.toStdString(); }
-#if KALIBRE_TESTS_ASK_JUCE
-std::string text (const juce::String& s) { return s.toStdString(); }
-#endif
 
 template <typename Set>
 std::string typesOf (const Set& s)
@@ -61,14 +52,6 @@ ChannelSet withChannels (const ChannelSet*, const std::vector<int>& types)
     for (int t : types) l.push_back ((ChannelSet::ChannelType) t);
     return ChannelSet::channelSetWithChannels (l);
 }
-#if KALIBRE_TESTS_ASK_JUCE
-juce::AudioChannelSet withChannels (const juce::AudioChannelSet*, const std::vector<int>& types)
-{
-    juce::Array<juce::AudioChannelSet::ChannelType> l;
-    for (int t : types) l.add ((juce::AudioChannelSet::ChannelType) t);
-    return juce::AudioChannelSet::channelSetWithChannels (l);
-}
-#endif
 
 // Every function of one set.
 template <typename Set>
@@ -200,9 +183,6 @@ std::vector<std::string> sets()
 
 TEST ("stage 6 (0199, layer 7, piece 5c): Kalibre's own channel set gives JUCE's answers: every speaker's name and abbreviation, every named set, every count, abbreviations good and bad, wave masks")
 {
-   #if KALIBRE_TESTS_ASK_JUCE
-    refs::keepLines ("channels/sets.txt", sets<juce::AudioChannelSet>());
-   #endif
     const auto ours = sets<ChannelSet>();
     const int apart = refs::differingLines ("channels/sets.txt", ours);
     std::printf ("  %d cases, %d differences\n", (int) ours.size(), apart);
@@ -229,27 +209,6 @@ struct KfLayouts
     }
     static AudioChannelLayoutTag toTag (const Set& s) { return ca::toCoreAudio (s); }
 };
-#if KALIBRE_TESTS_ASK_JUCE
-struct JuceLayouts
-{
-    using Set = juce::AudioChannelSet;
-    static std::vector<AudioChannelLayoutTag> known()
-    {
-        std::vector<AudioChannelLayoutTag> tags;
-        for (auto t : juce::CoreAudioLayouts::getKnownCoreAudioTags()) tags.push_back (t);
-        return tags;
-    }
-    static Set fromTag (AudioChannelLayoutTag t) { return juce::CoreAudioLayouts::fromCoreAudio (t); }
-    static Set fromLayout (const AudioChannelLayout& l) { return juce::CoreAudioLayouts::fromCoreAudio (l); }
-    static std::string speakers (AudioChannelLayoutTag t)
-    {
-        std::string out;
-        for (auto s : juce::CoreAudioLayouts::getSpeakerLayoutForCoreAudioTag (t)) out += std::to_string ((int) s) + ",";
-        return out;
-    }
-    static AudioChannelLayoutTag toTag (const Set& s) { return juce::CoreAudioLayouts::toCoreAudio (s); }
-};
-#endif
 
 template <typename X>
 std::vector<std::string> layouts()
@@ -329,9 +288,6 @@ std::vector<std::string> layouts()
 
 TEST ("stage 6 (0199, layer 7, piece 5c): Kalibre's own Mac speaker layouts give JUCE's answers: every tag JUCE knows and more, layouts by bitmap, by channel and in order, and each set's tag")
 {
-   #if KALIBRE_TESTS_ASK_JUCE
-    refs::keepLines ("channels/mac-layouts.txt", layouts<JuceLayouts>());
-   #endif
     const auto ours = layouts<KfLayouts>();
     const int apart = refs::differingLines ("channels/mac-layouts.txt", ours);
     std::printf ("  %d cases, %d differences\n", (int) ours.size(), apart);

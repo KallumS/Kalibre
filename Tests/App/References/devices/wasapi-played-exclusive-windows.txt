@@ -1,0 +1,1 @@
+48000 Hz, 480 samples; latency 960 in, 960 out; on 11 in, 11 out

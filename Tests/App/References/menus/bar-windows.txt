@@ -1,0 +1,2 @@
+scene: area 0 0 1024 728 half 0 0 512 728 pointer 512 384 front 0
+0,0 47x24 47,0 50x24 97,0 59x24 156,0 54x24 | none | 47,24 103x67 of 3 | right 97,24 103x88 of 4 | left 47,24 103x67 of 3 | left 0,24 103x46 of 2 | left 156,24 103x109 of 5 || | over 0 0,24 103x46 of 2 | over 2 97,24 103x88 of 4 | past the names 97,24 103x88 of 4 | pressed there none

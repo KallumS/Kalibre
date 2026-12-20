@@ -129,6 +129,8 @@ Kalibre) and has no JUCE plug-in types since 0199 layer 7, piece 5c, step 7.
 
 ## Parity with JUCE
 
+**JUCE gone (0199 layer 7, piece 9, 20 December).** Every row below was checked with JUCE's side asked live, on each system CI builds, up to Build 915, the last with JUCE (Builds 910 to 915 also wrote JUCE's answers down on each system); "JUCE's way" says what JUCE did then. JUCE's answers are kept in `Tests/App/References/juce-gone/` (a file per system where the systems' own answers differ), and the tests hold Kalibre's to them now.
+
 | Feature | Checked by | JUCE's way | Kalibre's own |
 | --- | --- | --- | --- |
 | Identifier strings, duplicates, matches, the saved XML and reading it, on 2,000 descriptions made by chance (accents, symbols, negative ids, large times) | "stage 6 (0199, layer 4): Kalibre's own plug-in description…" | passes | passes |

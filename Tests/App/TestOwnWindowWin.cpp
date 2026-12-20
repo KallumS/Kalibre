@@ -10,10 +10,6 @@
 #include "TheLook.h"
 #include "References.h"
 #include "Uikf.h"
-#if KALIBRE_TESTS_ASK_JUCE
- #include "UiJuce.h"
- #include <juce_gui_basics/juce_gui_basics.h>
-#endif
 
 #if KF_WINDOWS
 #include "DrawWin.h"
@@ -608,34 +604,6 @@ TEST ("ui (0197, layer 6): Windows' screen reader finds a window of Kalibre's ow
     };
     {
         std::vector<std::string> theirs;
-       #if KALIBRE_TESTS_ASK_JUCE
-        {
-            Heard viaJuce;
-            juce::Component top;
-            top.setBounds (0, 0, 400, 300);
-            kal::uikf::JuceView carrier (viaJuce.root);
-            top.addAndMakeVisible (carrier);
-            carrier.setBounds (0, 0, 400, 300);
-            top.addToDesktop (0);   // never shown
-            auto* handler = top.getAccessibilityHandler();
-            CHECK (handler != nullptr);
-            IRawElementProviderFragment* juceTop = nullptr;
-            // JUCE's provider: its first interface is IRawElementProviderSimple, as ours.
-            if (handler != nullptr)
-                reinterpret_cast<IRawElementProviderSimple*> (handler->getNativeImplementation())
-                    ->QueryInterface (__uuidof (IRawElementProviderFragment), (void**) &juceTop);
-            CHECK (juceTop != nullptr);
-            if (juceTop != nullptr)
-            {
-                theirs = heard (juceTop);
-                CHECK_EQ (viaJuce.search.getHighlightedRegion().start, 0);
-                CHECK_EQ (viaJuce.search.getHighlightedRegion().end, 3);
-                CHECK_EQ (viaJuce.list2.getSelectedRow(), 3);
-                juceTop->Release();
-            }
-            top.removeFromDesktop();
-        }
-       #endif
         Heard viaOwn;
         kf::ui::WindowsWindow::Options o;
         o.frame = { 200, 200, 400, 300 };
@@ -684,18 +652,6 @@ TEST ("ui (0197, layer 7): a window of Kalibre's own on Windows can be kept in f
 TEST ("stage 6 (0199, layer 7, piece 6): a bare window of Kalibre's own on Windows is JUCE's window with no flags: a popup with no frame, not in the taskbar, not over the others (a plug-in apart's window)")
 {
     std::vector<std::string> juces;
-   #if KALIBRE_TESTS_ASK_JUCE
-    {
-        struct Plain : juce::Component {} juceOne;
-        juceOne.setBounds (200, 200, 320, 160);
-        juceOne.addToDesktop (0);   // as the helper's window was
-        auto* theirs = juceOne.getPeer() != nullptr ? (HWND) juceOne.getPeer()->getNativeHandle() : nullptr;
-        CHECK (theirs != nullptr);
-        if (theirs != nullptr)
-            juces = { std::to_string ((long long) GetWindowLongPtrW (theirs, GWL_STYLE)), std::to_string ((long long) GetWindowLongPtrW (theirs, GWL_EXSTYLE)) };
-        juceOne.removeFromDesktop();
-    }
-   #endif
     // JUCE's styles kept (0199 layer 7, piece 8): Windows' own numbers, the same on any PC.
     const auto kept = kal::testing::references::juceWordsOnThisSystem ("windows-window/bare", juces);
     std::vector<std::string> log;

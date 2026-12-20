@@ -136,6 +136,8 @@ after the proof below.
 
 ## Parity with JUCE
 
+**JUCE gone (0199 layer 7, piece 9, 20 December).** Every row below was checked with JUCE's side asked live, on each system CI builds, up to Build 915, the last with JUCE (Builds 910 to 915 also wrote JUCE's answers down on each system); "JUCE's way" says what JUCE did then. JUCE's answers are kept in `Tests/App/References/files/` (a file per system where the systems' own answers differ), and the tests hold Kalibre's to them now.
+
 | Feature | Checked by | JUCE's way | Kalibre's own |
 | --- | --- | --- | --- |
 | Paths made, cut and compared: names, extensions, parents, children, siblings, relative paths, legal names, hashes | "files (0194, layer 3): kf::File makes, cuts and compares paths as JUCE's File does, on 20,000 made by chance" (accents composed and not, emoji, "." and "..", doubled separators, "~") | passes | passes: no differences |

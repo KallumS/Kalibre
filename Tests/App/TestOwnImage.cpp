@@ -8,9 +8,6 @@
 #include "References.h"
 #include "Zip.h"
 
-#if KALIBRE_TESTS_ASK_JUCE
- #include <juce_graphics/juce_graphics.h>
-#endif
 
 #include <algorithm>
 #include <array>
@@ -95,24 +92,10 @@ kf::draw::Image pictureAt (const std::vector<std::string>& lines, size_t& at)
 std::string keptBytes (const kf::String& name, const std::string& juceLive)
 {
     const auto file = refs::file (name + "-" + refs::systemName() + ".png");
-   #if KALIBRE_TESTS_ASK_JUCE
-    if (refs::recording())
-    {
-        file.getParentDirectory().createDirectory();
-        CHECK (file.replaceWithData (juceLive.data(), juceLive.size()));
-        std::printf ("  recorded %s\n", file.getFullPathName().toRawUTF8());
-        return juceLive;
-    }
-    std::string kept;
-    if (file.existsAsFile() && file.loadFileAsData (kept)) CHECK (kept == juceLive);
-    else std::printf ("  no file of JUCE's kept for this system (%s): JUCE's live one\n", file.getFullPathName().toRawUTF8());
-    return juceLive;
-   #else
     (void) juceLive;
     std::string kept;
     CHECK (file.loadFileAsData (kept));
     return kept;
-   #endif
 }
 
 // Pictures to write: colours and every alpha, an opaque one of odd size, a clear one. Made
@@ -147,47 +130,6 @@ kf::draw::Image made (const Picture& p)
     return img;
 }
 
-#if KALIBRE_TESTS_ASK_JUCE
-// A JUCE image's pixel, premultiplied 0xAARRGGBB, as kf keeps it.
-uint32_t juceArgb (const juce::Image& img, int x, int y)
-{
-    if (! img.hasAlphaChannel()) return img.getPixelAt (x, y).getARGB() | 0xff000000u;
-    const juce::Image::BitmapData d (img, juce::Image::BitmapData::readOnly);
-    return ((const juce::PixelARGB*) d.getPixelPointer (x, y))->getNativeARGB();
-}
-
-// JUCE's picture as kf's: the same pixels, alpha or not as JUCE has it.
-kf::draw::Image ofJuce (const juce::Image& img)
-{
-    if (! img.isValid()) return {};
-    kf::draw::Image out (img.getWidth(), img.getHeight(), img.hasAlphaChannel());
-    for (int y = 0; y < img.getHeight(); ++y)
-        for (int x = 0; x < img.getWidth(); ++x) out.setPixel (x, y, juceArgb (img, x, y));
-    return out;
-}
-
-juce::Image juceRead (const std::string& bytes) { return juce::ImageFileFormat::loadFrom (bytes.data(), bytes.size()); }
-
-std::string juceWrite (const juce::Image& img)
-{
-    juce::MemoryOutputStream out;
-    juce::PNGImageFormat().writeImageToStream (img, out);
-    return std::string ((const char*) out.getData(), out.getDataSize());
-}
-
-juce::Image juceMade (const Picture& p)
-{
-    juce::Image img (p.alpha ? juce::Image::ARGB : juce::Image::RGB, p.width, p.height, true, juce::SoftwareImageType());
-    if (p.argb)
-        for (int y = 0; y < p.height; ++y)
-            for (int x = 0; x < p.width; ++x)
-            {
-                const auto c = p.argb (x, y);
-                img.setPixelAt (x, y, p.alpha ? juce::Colour (c[1], c[2], c[3], c[0]) : juce::Colour (c[1], c[2], c[3]));
-            }
-    return img;
-}
-#endif
 
 // A PNG made byte by byte: rows as given (each already packed), unfiltered, interlaced or not.
 struct Made
@@ -317,20 +259,6 @@ TEST ("stage 6 (0199, layer 7, piece 6): pictures: a PNG JUCE writes is read as 
         // JUCE's file of the picture, JUCE's reading of it, and of Kalibre's file.
         std::string juceFile;
         std::vector<std::string> juceReads;
-       #if KALIBRE_TESTS_ASK_JUCE
-        {
-            const auto img = juceMade (p);
-            CHECK_EQ (compare (mine, ofJuce (img)).pixels, 0);   // the same pixels made by each
-            juceFile = juceWrite (img);
-            const auto read = juceRead (juceFile);
-            addLines (juceReads, ofJuce (read));
-            const auto byJuce = juceRead (written);
-            const auto apart = compare (ofJuce (byJuce), ofJuce (read)).pixels;
-            juceVerdicts.push_back (std::string (p.name) + ": Kalibre's file " + refs::fingerprint (written) + ", JUCE reads "
-                                    + (apart == 0 ? std::string ("it as its own") : std::to_string (apart) + " pixels otherwise")
-                                    + (byJuce.hasAlphaChannel() == read.hasAlphaChannel() ? "" : ", its alpha otherwise"));
-        }
-       #endif
         const auto theirs = keptBytes (name + "-juce-wrote", juceFile);
         const auto kept = refs::juceWordsOnThisSystem (name + "-juce-read", juceReads);
         size_t at = 0;
@@ -365,9 +293,6 @@ TEST ("stage 6 (0199, layer 7, piece 6): pictures: every kind of PNG read as JUC
     files.push_back ("not a picture at all");
     files.push_back ([g = good] () mutable { g[20] ^= 0x40; return g; }());
     std::vector<std::string> juces;
-   #if KALIBRE_TESTS_ASK_JUCE
-    for (const auto& f : files) addLines (juces, ofJuce (juceRead (f)));
-   #endif
     const auto kept = refs::juceWordsOnThisSystem ("pictures/kinds-juce-read", juces);
     const auto all = kinds();
     size_t at = 0;
@@ -479,55 +404,14 @@ kf::draw::Image fromPixelFile (const std::string& squeezed)
 kf::draw::Image keptPicture (const kf::String& name, const kf::draw::Image& juceLive)
 {
     const auto file = refs::file (name + "-" + refs::systemName() + ".pixels");
-   #if KALIBRE_TESTS_ASK_JUCE
-    if (refs::recording())
-    {
-        file.getParentDirectory().createDirectory();
-        const auto bytes = pixelFile (juceLive);
-        CHECK (file.replaceWithData (bytes.data(), bytes.size()));
-        CHECK_EQ (shadesApart (fromPixelFile (bytes), juceLive).most, 0);   // read back as written
-        std::printf ("  recorded %s (%zu bytes)\n", file.getFullPathName().toRawUTF8(), bytes.size());
-        return juceLive;
-    }
-    if (! file.existsAsFile())
-    {
-        std::printf ("  no picture of JUCE's kept for this system (%s): JUCE's live one\n", file.getFullPathName().toRawUTF8());
-        return juceLive;
-    }
-    std::string bytes;
-    CHECK (file.loadFileAsData (bytes));
-    const auto kept = fromPixelFile (bytes);
-    CHECK (kept.isValid());
-    const auto apart = shadesApart (kept, juceLive);
-    if (apart.most > 0) std::printf ("  JUCE's live picture is %.3f shades from the one kept in %s on average (at most %d)\n", apart.mean, file.getFileName().toRawUTF8(), apart.most);
-    CHECK (apart.mean < 0.5);
-    return kept;
-   #else
     (void) juceLive;
     std::string bytes;
     CHECK (file.loadFileAsData (bytes));
     const auto kept = fromPixelFile (bytes);
     CHECK (kept.isValid());
     return kept;
-   #endif
 }
 
-#if KALIBRE_TESTS_ASK_JUCE
-// Kalibre's picture as JUCE's, of JUCE's own kind on this system (the Mac's draws and
-// rescales through Core Graphics).
-juce::Image toJuce (const kf::draw::Image& img)
-{
-    juce::Image out (juce::Image::ARGB, img.getWidth(), img.getHeight(), true);
-    const juce::Image::BitmapData d (out, juce::Image::BitmapData::writeOnly);
-    for (int y = 0; y < img.getHeight(); ++y)
-        for (int x = 0; x < img.getWidth(); ++x)
-        {
-            const uint32_t argb = img.pixel (x, y);
-            std::memcpy (d.getPixelPointer (x, y), &argb, sizeof (argb));
-        }
-    return out;
-}
-#endif
 
 std::string fingerprintOf (const kf::draw::Image& img)
 {
@@ -542,22 +426,6 @@ TEST ("stage 6 (0199, layer 7, piece 6): pictures: made smaller or bigger as JUC
     // A picture with sharp edges, gradients and clear parts, drawn by JUCE: a plug-in's
     // window, more or less. Kept, so both sides start from the same pixels.
     kf::draw::Image drawn;
-   #if KALIBRE_TESTS_ASK_JUCE
-    {
-        juce::Image theirs (juce::Image::ARGB, 300, 180, true);
-        {
-            juce::Graphics g (theirs);
-            g.setGradientFill (juce::ColourGradient (juce::Colours::darkblue, 0, 0, juce::Colours::orange, 300, 180, false));
-            g.fillRect (0, 0, 300, 150);
-            g.setColour (juce::Colours::white);
-            g.drawRect (20, 20, 100, 60, 3);
-            g.setColour (juce::Colours::red.withAlpha (0.5f));
-            g.fillEllipse (150.0f, 40.0f, 90.0f, 90.0f);
-            for (int x = 0; x < 300; x += 6) { g.setColour (juce::Colours::black); g.fillRect (x, 150, 3, 30); }
-        }
-        drawn = ofJuce (theirs);
-    }
-   #endif
     const auto mine = keptPicture ("pictures/rescale-source", drawn);
     CHECK_EQ (mine.getWidth(), 300);
     CHECK_EQ (mine.getHeight(), 180);
@@ -566,9 +434,6 @@ TEST ("stage 6 (0199, layer 7, piece 6): pictures: made smaller or bigger as JUC
     {
         const auto a = mine.rescaled (w, h);
         kf::draw::Image live;
-       #if KALIBRE_TESTS_ASK_JUCE
-        live = ofJuce (toJuce (mine).rescaled (w, h, juce::Graphics::highResamplingQuality));
-       #endif
         const auto b = keptPicture (kf::String ("pictures/rescaled-") + kf::String (w) + "x" + kf::String (h), live);
         CHECK_EQ (a.getWidth(), w);
         CHECK_EQ (a.getHeight(), h);
@@ -624,19 +489,12 @@ TEST ("stage 6 (0199, layer 7, piece 6): pictures: made smaller or bigger as JUC
         const auto at = std::to_string (x) + " " + std::to_string (y) + " " + std::to_string (w) + " " + std::to_string (h) + ": ";
         const auto a = mine.clipped (x, y, w, h);
         ours.push_back (at + std::to_string (a.getWidth()) + "x" + std::to_string (a.getHeight()) + " " + fingerprintOf (a));
-       #if KALIBRE_TESTS_ASK_JUCE
-        const auto b = ofJuce (toJuce (mine).getClippedImage ({ x, y, w, h }));
-        juces.push_back (at + std::to_string (b.getWidth()) + "x" + std::to_string (b.getHeight()) + " " + fingerprintOf (b));
-       #endif
     }
     CHECK_EQ (ours, refs::juceWordsOnThisSystem ("pictures/clipped", juces));
     CHECK (! mine.clipped (400, 400, 10, 10).isValid());
 }
 
 #include "Theme.h"
-#if KALIBRE_TESTS_ASK_JUCE
- #include "JuceLook.h"
-#endif
 #include <random>
 
 using namespace kal;
@@ -646,9 +504,6 @@ TEST ("stage 6 (0199, layer 7, piece 6, step 9): a picture of Kalibre's own turn
     std::mt19937 dice (909);
     const int w = 97, h = 61;
     kf::draw::Image mine (w, h);
-   #if KALIBRE_TESTS_ASK_JUCE
-    juce::Image theirs (juce::Image::ARGB, w, h, true, juce::SoftwareImageType());
-   #endif
     for (int y = 0; y < h; ++y)
         for (int x = 0; x < w; ++x)
         {
@@ -656,15 +511,9 @@ TEST ("stage 6 (0199, layer 7, piece 6, step 9): a picture of Kalibre's own turn
             const uint8_t a = dice() % 4 == 0 ? (uint8_t) (dice() % 256) : 255;
             const uint32_t c = dice() % 3 == 0 ? 0xff336699u : (uint32_t) dice();
             mine.setPixel (x, y, kf::draw::premultiplied (a, (uint8_t) (c >> 16), (uint8_t) (c >> 8), (uint8_t) c));
-           #if KALIBRE_TESTS_ASK_JUCE
-            theirs.setPixelAt (x, y, juce::Colour ((uint8_t) (c >> 16), (uint8_t) (c >> 8), (uint8_t) c, a));
-           #endif
         }
     // A line a theme: the picture turned, by its fingerprint; the first the picture itself.
     std::vector<std::string> ours { "made " + fingerprintOf (mine) }, juces;
-   #if KALIBRE_TESTS_ASK_JUCE
-    juces.push_back ("made " + fingerprintOf (ofJuce (theirs)));
-   #endif
     const int before = theme::currentPalette();
     const auto first = mine.pixel (0, 0);
     int themes = 0;
@@ -674,17 +523,9 @@ TEST ("stage 6 (0199, layer 7, piece 6, step 9): a picture of Kalibre's own turn
         auto a = mine;
         theme::deviceColours (a);
         ours.push_back ("theme " + std::to_string (palette) + " " + fingerprintOf (a));
-       #if KALIBRE_TESTS_ASK_JUCE
-        auto b = theirs.createCopy();
-        theme::deviceColours (b);
-        juces.push_back ("theme " + std::to_string (palette) + " " + fingerprintOf (ofJuce (b)));
-       #endif
     }
     theme::usePalette (before);
     CHECK_EQ (mine.pixel (0, 0), first);   // its copies were turned, not it
-   #if KALIBRE_TESTS_ASK_JUCE
-    refs::keepOnThisSystem ("pictures/device-colours", juces);
-   #endif
     const int apart = refs::differingOnThisSystem ("pictures/device-colours", ours, juces);
     std::printf ("  %d themes, %d pictures apart\n", themes, apart);
     CHECK (themes > 1);

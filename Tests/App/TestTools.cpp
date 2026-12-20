@@ -4,10 +4,7 @@
 #include "Messages.h"
 #include "Theme.h"
 #include "Uikf.h"
-#include "References.h"   // KALIBRE_TESTS_ASK_JUCE
-#if KALIBRE_TESTS_ASK_JUCE
- #include "UiJuce.h"   // the toolbox test's check that it's not JUCE's (until step e)
-#endif
+#include "References.h"   // JUCE's answers, kept (0199 layer 7, pieces 8 and 9)
 #include "Maths.h"
 #include "Held.h"
 #include "Arrange.h"
@@ -686,10 +683,6 @@ TEST ("tools (0197, layer 7): the toolbox opens in a pop-up window of Kalibre's 
         CHECK (boxWindow != nullptr);              // Kalibre's own,
         CHECK (boxWindow != main);
         CHECK (kf::ui::Window::popup() == boxWindow);   // taking all the input,
-       #if KALIBRE_TESTS_ASK_JUCE
-        CHECK (juce::Component::getCurrentlyModalComponent() == nullptr);   // not JUCE's modal window
-        CHECK (uikf::componentOf (*box) == nullptr);
-       #endif
         if (boxWindow != nullptr)
         {
             const auto b = boxWindow->screenAreaOf (*box);

@@ -12,9 +12,10 @@ given below in full with the copyright notices that come with it. Where
 Kalibre changed a library's files, it says so.
 
 Parts of Kalibre's own framework (its text, files, XML, JSON, settings,
-streams, zips, controls, text boxes, windows, menus, sound devices, audio
-files and plug-in hosting) are written to behave exactly as JUCE's do, and
-some follow JUCE's code step for step. JUCE is copyright (c) Raw Material
-Software Limited, and is used under the GNU Affero General Public License,
-version 3, as Kalibre is.
+streams, zips, controls, text boxes, windows, menus, curves, containers,
+sound devices, audio files, the sound graph, plug-in hosting and ARA) are
+written to behave exactly as JUCE's did, and some follow JUCE's code step
+for step. JUCE itself is no longer part of Kalibre. JUCE is copyright (c)
+Raw Material Software Limited, and the code that follows it is used under
+the GNU Affero General Public License, version 3, as Kalibre is.
 

@@ -3,7 +3,7 @@
 // same inputs on both sides, and every line the same.
 //
 // Since piece 8 of layer 7 (20 December) each side is one piece of code on its own types,
-// run on JUCE's only while JUCE is here (KALIBRE_TESTS_ASK_JUCE): JUCE's answers are kept
+// run on JUCE's only while JUCE was here (until 0199 layer 7, piece 9): JUCE's answers are kept
 // in Tests/App/References/sound-types/, a file per system (they rest on the system's own
 // maths: pow, log10), and Kalibre's held to them.
 
@@ -16,9 +16,6 @@
 #include "Envelope.h"
 #include "Gain.h"
 
-#if KALIBRE_TESTS_ASK_JUCE
- #include <juce_audio_basics/juce_audio_basics.h>
-#endif
 
 #include <cmath>
 #include <cstdint>
@@ -32,10 +29,6 @@ namespace
 {
 namespace refs = kal::testing::references;
 
-#if KALIBRE_TESTS_ASK_JUCE
-std::string text (const juce::String& s) { return s.toStdString(); }
-inline juce::String textFor (const juce::MidiMessage*, const char* t) { return juce::String::fromUTF8 (t); }
-#endif
 inline kf::String textFor (const kf::midi::Message*, const char* t) { return kf::String (t); }
 std::string text (const kf::String& s) { return s.toStdString(); }
 
@@ -202,9 +195,6 @@ struct Hash
 // Kept a file per system, Kalibre's held to it (JUCE's live where none is kept yet).
 int apartOnThisSystem (const char* name, const std::vector<std::string>& ours, const std::vector<std::string>& juces)
 {
-   #if KALIBRE_TESTS_ASK_JUCE
-    refs::keepOnThisSystem (name, juces);
-   #endif
     const int apart = refs::differingOnThisSystem (name, ours, juces);
     std::printf ("    %s: %zu lines, %d apart from JUCE's\n", name, ours.size(), apart);
     return apart;
@@ -389,11 +379,7 @@ std::vector<std::string> messageLines()
 
 TEST ("stage 6 (0199, layer 7): Kalibre's own MIDI message makes the same bytes as JUCE's MidiMessage from every maker, and gives the same answers, words and names")
 {
-   #if KALIBRE_TESTS_ASK_JUCE
-    const auto juces = messageLines<juce::MidiMessage>();
-   #else
     const std::vector<std::string> juces;
-   #endif
     CHECK_EQ (apartOnThisSystem ("sound-types/midi-messages", messageLines<kf::midi::Message>(), juces), 0);
 }
 
@@ -455,11 +441,7 @@ std::vector<std::string> envelopeLines (int& samples)
 TEST ("stage 6 (0199, layer 7): Kalibre's own envelope (ADSR) gives JUCE's samples bit for bit, through random notes, changes of setting and rate, and on a buffer")
 {
     int samples = 0, juceSamples = 0;
-   #if KALIBRE_TESTS_ASK_JUCE
-    const auto juces = envelopeLines<juce::ADSR, juce::AudioBuffer<float>> (juceSamples);
-   #else
     const std::vector<std::string> juces;
-   #endif
     const auto ours = envelopeLines<kf::audio::ADSR, kf::audio::Buffer<float>> (samples);
     std::printf ("    envelope: %d samples\n", samples);
     CHECK (samples > 1000000);
@@ -476,16 +458,6 @@ struct OwnSums
     static float decibelsToGain (float db, float floor) { return kf::audio::decibelsToGain (db, floor); }
     template <typename T> static void add (T* to, const T* from, int n) { kf::audio::vec::add (to, from, n); }
 };
-#if KALIBRE_TESTS_ASK_JUCE
-struct JuceSums
-{
-    static float gainToDecibels (float g, float floor) { return juce::Decibels::gainToDecibels (g, floor); }
-    static float gainToDecibels (float g) { return juce::Decibels::gainToDecibels (g); }
-    static double gainToDecibels (double g, double floor) { return juce::Decibels::gainToDecibels (g, floor); }
-    static float decibelsToGain (float db, float floor) { return juce::Decibels::decibelsToGain (db, floor); }
-    template <typename T> static void add (T* to, const T* from, int n) { juce::FloatVectorOperations::add (to, from, n); }
-};
-#endif
 
 // Decibels both ways, 200,000 made by chance (a line a thousand), then blocks added (a line each).
 template <typename Sums>
@@ -535,11 +507,7 @@ std::vector<std::string> sumLines()
 
 TEST ("stage 6 (0199, layer 7): Kalibre's own decibels, block add and no-denormals switch answer as JUCE's Decibels, FloatVectorOperations::add and ScopedNoDenormals")
 {
-   #if KALIBRE_TESTS_ASK_JUCE
-    const auto juces = sumLines<JuceSums>();
-   #else
     const std::vector<std::string> juces;
-   #endif
     CHECK_EQ (apartOnThisSystem ("sound-types/decibels-and-adds", sumLines<OwnSums>(), juces), 0);
 
     const auto before = kf::audio::getFpStatusRegister();
@@ -557,22 +525,6 @@ TEST ("stage 6 (0199, layer 7): Kalibre's own decibels, block add and no-denorma
     CHECK (insideMine != before);
     // The bits JUCE's switch turned on, kept per system (the register is the system's).
     std::vector<std::string> juceSwitch;
-   #if KALIBRE_TESTS_ASK_JUCE
-    std::intptr_t insideTheirs = 0;
-    volatile float tinyTheirs = 0;
-    {
-        const juce::ScopedNoDenormals no;
-        insideTheirs = kf::audio::getFpStatusRegister();   // JUCE keeps its reader private
-        tinyTheirs = small * half;
-    }
-    CHECK_EQ ((long long) kf::audio::getFpStatusRegister(), (long long) before);
-    // Flushed where JUCE's flushes: CI's Mac (Build 897) let the tiny number through with
-    // JUCE's switch as with Kalibre's, the same register set by both (so not kept: the machine's).
-    if (tinyTheirs == 0.0f) CHECK_EQ ((float) tinyMine, 0.0f);
-    CHECK_EQ ((float) tinyTheirs, (float) tinyMine);
-    std::printf ("    a tiny product inside the switch: JUCE's %g, Kalibre's %g\n", (double) tinyTheirs, (double) tinyMine);
-    juceSwitch.push_back ("turned on " + std::to_string ((long long) (insideTheirs ^ before)));
-   #endif
     const auto kept = refs::juceWordsOnThisSystem ("sound-types/no-denormals", juceSwitch);
     CHECK_EQ (std::vector<std::string> { "turned on " + std::to_string ((long long) (insideMine ^ before)) }, kept);
     std::printf ("    status register %lld, inside %lld; a tiny product %g\n", (long long) before, (long long) insideMine, (double) tinyMine);
@@ -728,11 +680,7 @@ std::vector<std::string> fileLines (int& filesWritten)
 TEST ("stage 6 (0199, layer 7): Kalibre's own MIDI sequence and MIDI file keep, match, write and read as JUCE's MidiMessageSequence and MidiFile, byte for byte, broken files too")
 {
     int filesWritten = 0, juceFiles = 0;
-   #if KALIBRE_TESTS_ASK_JUCE
-    const auto juces = fileLines<juce::MidiMessage, juce::MidiMessageSequence, juce::MidiFile, juce::MemoryOutputStream, juce::MemoryInputStream> (juceFiles);
-   #else
     const std::vector<std::string> juces;
-   #endif
     const auto ours = fileLines<kf::midi::Message, kf::midi::Sequence, kf::midi::MidiFile, kf::MemoryOutputStream, kf::MemoryInputStream> (filesWritten);
     CHECK_EQ (apartOnThisSystem ("sound-types/midi-files", ours, juces), 0);
     CHECK_EQ (filesWritten, 400);

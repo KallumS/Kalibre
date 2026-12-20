@@ -10,10 +10,6 @@
 #include "MadeDevice.h"
 #include "BuiltFor.h"   // KF_MAC, KF_WINDOWS, KF_LINUX (0199 layer 7)
 #include "PluginManager.h"
-#if KALIBRE_TESTS_ASK_JUCE
- #include "OwnPlugins.h"
- #include "OwnProcessor.h"
-#endif
 
 #include <cstdlib>
 
@@ -218,39 +214,6 @@ void installTestFormats()
     PluginManager::extraFormats() = [] (PluginFormats& formats) { formats.push_back (std::make_unique<FakeFormat>()); };
     // The fake plug-ins' windows, as their JUCE ones were made.
     DeviceInstance::setPanel<FakeInstance> ([] (DeviceInstance& held, FakeInstance&) -> DevicePanel* { return new FakeInstance::PainterEditor (held); });
-   #if KALIBRE_TESTS_ASK_JUCE
-    // JUCE's own hosting, for the tests that compare Kalibre's with it (it's gone from
-    // Kalibre itself, 0199 layer 7, piece 5c): JUCE's formats in JUCE's default order.
-    kal::testing::setJuceHosting ([] (const kf::plugins::Description& d, double rate, int block, kf::String& error)
-    {
-        // JUCE's LV2 format reads LV2_PATH as it's made: made again when that's changed (a
-        // test adds its plug-in's folder), the ones before kept for what they made (Build 901).
-        static std::vector<std::unique_ptr<juce::AudioPluginFormatManager>> made;
-        static std::string madeFor;
-        const char* lv2Path = std::getenv ("LV2_PATH");
-        const std::string path = lv2Path != nullptr ? lv2Path : "";
-        if (made.empty() || path != madeFor)
-        {
-            madeFor = path;
-            made.push_back (std::make_unique<juce::AudioPluginFormatManager>());
-            auto& fm = made.back();
-           #if JUCE_PLUGINHOST_AU && KF_MAC
-            fm->addFormat (std::make_unique<juce::AudioUnitPluginFormat>());
-           #endif
-            fm->addFormat (std::make_unique<juce::VST3PluginFormat>());
-           #if JUCE_PLUGINHOST_LADSPA && KF_LINUX
-            fm->addFormat (std::make_unique<juce::LADSPAPluginFormat>());
-           #endif
-           #if JUCE_PLUGINHOST_LV2 && KF_LINUX
-            fm->addFormat (std::make_unique<juce::LV2PluginFormat>());
-           #endif
-        }
-        juce::String why;
-        auto instance = made.back()->createPluginInstance (toJuce (d), rate, block, why);
-        error = own (why);
-        return instance;
-    });
-   #endif
 }
 
 TEST ("plug-ins: one that crashes, hangs or holds nothing is turned off with its reason, and the scan carries on")

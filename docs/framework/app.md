@@ -112,6 +112,8 @@ to. `KALIBRE_FOLDERS` moves the lock with everything else.
 
 ## Parity with JUCE
 
+**JUCE gone (0199 layer 7, piece 9, 20 December).** Every row below was checked with JUCE's side asked live, on each system CI builds, up to Build 915, the last with JUCE (Builds 910 to 915 also wrote JUCE's answers down on each system); "JUCE's way" says what JUCE did then. JUCE's answers are kept in `Tests/App/References/app/` (a file per system where the systems' own answers differ), and the tests hold Kalibre's to them now.
+
 | Feature | Checked by | JUCE's way | Kalibre's own |
 | --- | --- | --- | --- |
 | Posted messages in order, one posted while running after what waited, an async update once, from four threads, the message thread held after what's queued, `runDispatchLoopUntil`'s time | "kf::app (0199 layer 7, piece 7): Kalibre's own message loop runs what's posted as JUCE's does…" (the same scene on both loops, line for line) | passes | passes |

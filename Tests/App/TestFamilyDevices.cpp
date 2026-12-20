@@ -313,10 +313,6 @@ TEST ("family devices: Good Idea's own engine makes an idea; it auditions, plays
 
 #include "Editors.h"
 #include "ScaleViewDevice.h"
-#if KALIBRE_TESTS_ASK_JUCE
-#include "HostedProcessor.h"
-#include "PluginProcessor.h"   // ScaleView's own (ThirdParty/ScaleView/Source), to compare with while JUCE is here
-#endif
 
 namespace
 {
@@ -402,10 +398,6 @@ TEST ("family devices: ScaleView added to a song starts on the song's scale, not
 }
 
 #include "ScaleViewPanel.h"
-#if KALIBRE_TESTS_ASK_JUCE
-#include "PluginEditor.h"   // ScaleView's own window (ThirdParty/ScaleView/Source), to compare with while JUCE is here
-#include "UiJuce.h"   // JUCE's carrier for Kalibre's view, while JUCE is here
-#endif
 
 namespace
 {
@@ -431,9 +423,6 @@ std::string keyLine (const Key& k)
     return s;
 }
 inline std::pair<int, int> sizeOf (std::pair<int, int> s) { return s; }
-#if KALIBRE_TESTS_ASK_JUCE
-inline std::pair<int, int> sizeOf (juce::Point<int> s) { return { s.x, s.y }; }
-#endif
 
 template <typename P>
 std::string settingsLine (const P& p)
@@ -540,43 +529,6 @@ std::vector<std::string> scaleViewSays (P& p, const ScaleSide& side)
     return said;
 }
 
-#if KALIBRE_TESTS_ASK_JUCE
-// ScaleView as it was built in until 0199's layer 4: the family's JUCE plug-in, compiled in.
-std::unique_ptr<HostedProcessor> originalScaleView()
-{
-    juce::PluginDescription d;
-    d.name = d.descriptiveName = "ScaleView";
-    d.pluginFormatName = "Kalibre";
-    d.manufacturerName = "Kalibre";
-    d.fileOrIdentifier = "scaleview";
-    d.isInstrument = false;
-    d.numInputChannels = d.numOutputChannels = 2;
-    auto p = std::make_unique<HostedProcessor> (std::make_unique<ScaleViewProcessor>(), d);
-    p->passMidiOn = true;
-    return p;
-}
-
-// The original played on JUCE's buffers, Kalibre's copied in and back.
-void playJuce (juce::AudioProcessor& p, kf::audio::Buffer<float>& b, kf::midi::Buffer& m)
-{
-    juce::AudioBuffer<float> jb (b.getNumChannels(), b.getNumSamples());
-    for (int ch = 0; ch < b.getNumChannels(); ++ch) jb.copyFrom (ch, 0, b.getReadPointer (ch), b.getNumSamples());
-    juce::MidiBuffer jm;
-    for (const auto e : m) jm.addEvent (e.data, e.numBytes, e.samplePosition);
-    p.processBlock (jb, jm);
-    for (int ch = 0; ch < b.getNumChannels(); ++ch) b.copyFrom (ch, 0, jb.getReadPointer (ch), b.getNumSamples());
-    m.clear();
-    for (const auto e : jm) m.addEvent (e.data, e.numBytes, e.samplePosition);
-}
-
-ScaleSide sideOf (HostedProcessor& was)
-{
-    return { [&was] { juce::MemoryBlock mb; was.getStateInformation (mb); return std::string (static_cast<const char*> (mb.getData()), mb.getSize()); },
-             [&was] (const void* d, int n) { was.setStateInformation (d, n); },
-             [&was] { was.prepareToPlay (48000, 256); },
-             [&was] (kf::audio::Buffer<float>& b, kf::midi::Buffer& m) { playJuce (was, b, m); } };
-}
-#endif
 
 ScaleSide sideOf (DeviceInstance& own)
 {
@@ -613,28 +565,9 @@ TEST ("stage 6 (0199, layer 4): ScaleView is a processor of Kalibre's own, as th
     const auto says = scaleViewSays (o, sideOf (own));
     ours.insert (ours.end(), says.begin(), says.end());
 
-    std::vector<std::string> juceSaid;
-   #if KALIBRE_TESTS_ASK_JUCE
-    {
-        auto was = originalScaleView();
-        auto& w = static_cast<ScaleViewProcessor&> (was->inner());
-        juce::PluginDescription d;
-        was->fillInPluginDescription (d);
-        std::vector<std::string> juces { "identifier " + d.createIdentifierString().toStdString(), "name " + d.name.toStdString(), "descriptive name " + d.descriptiveName.toStdString(),
-                                         "format " + d.pluginFormatName.toStdString(), "maker " + d.manufacturerName.toStdString(), "category " + d.category.toStdString(),
-                                         "instrument " + yes (d.isInstrument), "ins " + std::to_string (d.numInputChannels), "outs " + std::to_string (d.numOutputChannels),
-                                         "called " + was->getName().toStdString(), "takes MIDI " + yes (was->acceptsMidi()), "makes MIDI " + yes (was->producesMidi()),
-                                         "MIDI effect " + yes (was->isMidiEffect()), "tail " + std::to_string (was->getTailLengthSeconds()), "window " + yes (was->hasEditor()),
-                                         "programs " + std::to_string (was->getNumPrograms()), "program 0 " + was->getProgramName (0).toStdString(),
-                                         "channels in " + std::to_string (was->getTotalNumInputChannels()), "channels out " + std::to_string (was->getTotalNumOutputChannels()),
-                                         "parameters " + std::to_string (was->getParameters().size()) };
-        const auto wasSays = scaleViewSays (w, sideOf (*was));
-        juces.insert (juces.end(), wasSays.begin(), wasSays.end());
-        juceSaid = juces;
-    }
-   #endif
     // A file per system: the notes it holds rest on the system's MIDI timing (Build 910:
     // Linux's JUCE held none where the Mac's held them).
+    const std::vector<std::string> juceSaid;
     CHECK_EQ (ours, refs::juceWordsOnThisSystem ("family/scaleview-says", juceSaid));
 
     // A random scale is never the one showing.
@@ -697,41 +630,6 @@ TEST ("stage 6 (0199, layer 4): ScaleView's window is a view of Kalibre's own, d
         panel.setSize (c.width, c.height);
         const auto po = panel.snapshot (1.0f);
         kf::draw::Image pw;
-       #if KALIBRE_TESTS_ASK_JUCE
-        {
-            auto was = originalScaleView();
-            auto& w = static_cast<ScaleViewProcessor&> (was->inner());
-            struct Played { HostedProcessor& p; void prepareToPlay (double rate, int block) { p.prepareToPlay (rate, block); }
-                            void processBlock (kf::audio::Buffer<float>& b, kf::midi::Buffer& m) { playJuce (p, b, m); } } played { *was };
-            setUp (w, played, c);
-            ScaleViewEditor original (w);
-            original.setSize (c.width, c.height);
-            // Its resize corner is the window's, not ScaleView's drawing: Kalibre's window gives it one too.
-            for (auto* child : original.getChildren()) child->setVisible (false);
-            const auto jw = original.createComponentSnapshot (original.getLocalBounds(), true, 1.0f);
-            pw = keptUi::kfPicture (jw);
-            // Both drawn by JUCE, while it's here: Kalibre's view in JUCE's carrier against the
-            // original. The circles, rings and colours to the pixel; the words' edges shaded a
-            // hair apart at most (Kalibre sizes words by points, the original by their whole
-            // height, so the size comes through a conversion), no more than one pixel in 2,000.
-            ScaleViewPanel inJuce (o);
-            inJuce.setBounds (0, 0, (float) c.width, (float) c.height);
-            uikf::JuceView carrier (inJuce);
-            const auto pj = carrier.createComponentSnapshot (carrier.getLocalBounds(), true, 1.0f);
-            CHECK_EQ (pj.getWidth(), jw.getWidth());
-            CHECK_EQ (pj.getHeight(), jw.getHeight());
-            int beyond = 0;
-            for (int y = 0; y < std::min (jw.getHeight(), pj.getHeight()); ++y)
-                for (int x = 0; x < std::min (jw.getWidth(), pj.getWidth()); ++x)
-                {
-                    const auto a = jw.getPixelAt (x, y), b = pj.getPixelAt (x, y);
-                    if (std::abs (a.getRed() - b.getRed()) > 8 || std::abs (a.getGreen() - b.getGreen()) > 8 || std::abs (a.getBlue() - b.getBlue()) > 8) ++beyond;
-                }
-            CHECK (beyond * 2000 <= jw.getWidth() * jw.getHeight());
-            juces.push_back (name.toStdString() + ": heard \"" + original.getTitle().toStdString() + "\" size "
-                             + std::to_string (w.getEditorSize().x) + "x" + std::to_string (w.getEditorSize().y));
-        }
-       #endif
         // Drawn where the original drew: the shapes, colours and words where its were.
         CHECK_EQ (po.getWidth(), c.width);
         CHECK_EQ (po.getHeight(), c.height);
@@ -742,9 +640,6 @@ TEST ("stage 6 (0199, layer 4): ScaleView's window is a view of Kalibre's own, d
                         + std::to_string (o.getEditorSize().first) + "x" + std::to_string (o.getEditorSize().second));
     }
     CHECK_EQ (off, 0);
-   #if KALIBRE_TESTS_ASK_JUCE
-    refs::keepText ("family/scaleview-window.txt", refs::joined (juces));
-   #endif
     CHECK_EQ (refs::differingWords ("family/scaleview-window.txt", ours), 0);
 
     // The same keys open the same menus (each system's own: on Windows and Linux JUCE's
@@ -765,15 +660,6 @@ TEST ("stage 6 (0199, layer 4): ScaleView's window is a view of Kalibre's own, d
         if (k.mods & command) kfMods |= kf::ui::Modifiers::command;
         const auto key = std::to_string (k.code) + " " + std::to_string (k.mods) + " " + std::to_string ((int) k.character) + ": menu ";
         ourMenus.push_back (key + std::to_string ((int) ScaleViewPanel::menuForKey (kf::ui::Key (kfCode, kf::ui::Modifiers (kfMods), k.character))));
-       #if KALIBRE_TESTS_ASK_JUCE
-        const int juceCode = k.code == -1 ? juce::KeyPress::returnKey : k.code == -2 ? juce::KeyPress::escapeKey : k.code;
-        int juceMods = 0;
-        if (k.mods & shift) juceMods |= juce::ModifierKeys::shiftModifier;
-        if (k.mods & ctrl) juceMods |= juce::ModifierKeys::ctrlModifier;
-        if (k.mods & alt) juceMods |= juce::ModifierKeys::altModifier;
-        if (k.mods & command) juceMods |= juce::ModifierKeys::commandModifier;
-        juceMenus.push_back (key + std::to_string ((int) ScaleViewEditor::menuForKey (juce::KeyPress (juceCode, juce::ModifierKeys (juceMods), (juce::juce_wchar) k.character))));
-       #endif
     }
     CHECK_EQ (keptUi::linesApart ("family/scaleview-keys", ourMenus, juceMenus), 0);
 
@@ -1155,10 +1041,6 @@ TEST ("family devices: Transient Shuffler's window drawing leaves its 8 voices a
 }
 
 #include "JsfxView.h"
-#if KALIBRE_TESTS_ASK_JUCE
-#include "DrawJuce.h"
-#include "components/graphics_view.h"   // ysfx's own JUCE view, asked while JUCE is here; its answers kept
-#endif
 
 TEST ("stage 6 (0199, layer 7, piece 6, step 9): a JSFX's own drawing in Kalibre's own view is ysfx's JUCE view's, pixel for pixel, the pointer, its buttons and the wheel told it as ysfx told them")
 {
@@ -1187,19 +1069,8 @@ TEST ("stage 6 (0199, layer 7, piece 6, step 9): a JSFX's own drawing in Kalibre
                 }
             };
             const kf::draw::Point at (151.0f, 97.0f);
-           #if KALIBRE_TESTS_ASK_JUCE
-            std::unique_ptr<YsfxGraphicsView> theirs;
-            auto juceMouse = [&] (juce::ModifierKeys m)
-            {
-                const juce::Point<float> p (at.x, at.y);
-                return juce::MouseEvent (juce::Desktop::getInstance().getMainMouseSource(), p, m, juce::MouseInputSource::defaultPressure,
-                                         0.0f, 0.0f, 0.0f, 0.0f, theirs.get(), theirs.get(), juce::Time::getCurrentTime(), p, juce::Time::getCurrentTime(), 1, false);
-            };
-            if (juceView) { theirs = std::make_unique<YsfxGraphicsView>(); theirs->setSize (640, 400); theirs->setEffect (jsfxEffect (*inst)); }
-           #else
             std::unique_ptr<int> theirs;   // ysfx's view: only while JUCE is here
             (void) juceView;
-           #endif
             std::unique_ptr<kal::JsfxView> mine;
             kf::ui::Mouse ours;
             ours.position = { at.x, at.y };
@@ -1207,29 +1078,13 @@ TEST ("stage 6 (0199, layer 7, piece 6, step 9): a JSFX's own drawing in Kalibre
             if (! theirs) { mine = std::make_unique<kal::JsfxView>(); mine->setBounds ({ 0, 0, 640, 400 }); mine->setEffect (jsfxEffect (*inst)); }
             run (1200);
             // The pointer over it.
-           #if KALIBRE_TESTS_ASK_JUCE
-            if (theirs) static_cast<juce::MouseListener&> (*theirs).mouseMove (juceMouse ({}));
-            else
-           #endif
             mine->mouseMove (ours);
             run (300);
             seen.x = jsfxVariable (*inst, "mouse_x");
             seen.y = jsfxVariable (*inst, "mouse_y");
             // What it drew, before the theme: ysfx's view as JUCE draws it, Kalibre's as the JSFX drew it.
-           #if KALIBRE_TESTS_ASK_JUCE
-            if (theirs) seen.picture = kfImageOf (theirs->createComponentSnapshot (theirs->getLocalBounds(), true, 1.0f));
-            else
-           #endif
             seen.picture = mine->frame();
             // A button down and the wheel turned, then the button up.
-           #if KALIBRE_TESTS_ASK_JUCE
-            if (theirs)
-            {
-                static_cast<juce::MouseListener&> (*theirs).mouseDown (juceMouse (juce::ModifierKeys (juce::ModifierKeys::leftButtonModifier)));
-                static_cast<juce::MouseListener&> (*theirs).mouseWheelMove (juceMouse ({}), juce::MouseWheelDetails { 0.0f, 0.5f, false, false, false });
-            }
-            else
-           #endif
             {
                 auto down = ours;
                 down.mods = kf::ui::Modifiers (kf::ui::Modifiers::leftButton);
@@ -1239,10 +1094,6 @@ TEST ("stage 6 (0199, layer 7, piece 6, step 9): a JSFX's own drawing in Kalibre
             run (300);
             seen.capDown = jsfxVariable (*inst, "mouse_cap");
             seen.wheel = jsfxVariable (*inst, "mouse_wheel");
-           #if KALIBRE_TESTS_ASK_JUCE
-            if (theirs) static_cast<juce::MouseListener&> (*theirs).mouseUp (juceMouse ({}));
-            else
-           #endif
             mine->mouseUp (ours);
             run (300);
             seen.capUp = jsfxVariable (*inst, "mouse_cap");
@@ -1255,12 +1106,7 @@ TEST ("stage 6 (0199, layer 7, piece 6, step 9): a JSFX's own drawing in Kalibre
         auto line = [&] (const Seen& v) { return std::string (id) + ": pointer " + std::to_string ((int) v.x) + " " + std::to_string ((int) v.y)
                                                  + " mouse_cap " + std::to_string ((int) v.capDown) + " then " + std::to_string ((int) v.capUp)
                                                  + " mouse_wheel " + std::to_string ((int) v.wheel); };
-       #if KALIBRE_TESTS_ASK_JUCE
-        const auto live = drive (true);
-        theirLines.push_back (line (live));
-       #else
         const Seen live;
-       #endif
         const auto m = drive (false);
         ourLines.push_back (line (m));
         CHECK (m.x > 0);
@@ -1313,22 +1159,6 @@ TEST ("stage 6 (0199, layer 7, piece 6, step 9): a JSFX's keys reach it from Kal
 
     // F3, Ctrl+A, x, the left arrow: ysfx's view, then Kalibre's (one at a time: ysfx's issue 44).
     kf::String theirKeys, myKeys;
-   #if KALIBRE_TESTS_ASK_JUCE
-    {
-        auto fx = load();
-        YsfxGraphicsView theirs;
-        theirs.setSize (320, 200);
-        theirs.setEffect (fx.get());
-        run (300);
-        auto& c = static_cast<juce::Component&> (theirs);
-        c.keyPressed (juce::KeyPress (juce::KeyPress::F3Key));
-        c.keyPressed (juce::KeyPress ('A', juce::ModifierKeys::ctrlModifier, 1));
-        c.keyPressed (juce::KeyPress ('X', juce::ModifierKeys(), 'x'));
-        c.keyPressed (juce::KeyPress (juce::KeyPress::leftKey));
-        run (400);
-        theirKeys = keysOf (fx.get());
-    }
-   #endif
     // ysfx's view's answer kept, a file per system (0199 layer 7, piece 8, step d).
     {
         std::vector<std::string> live;

@@ -11,6 +11,36 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
 
 ## 20 December 2026
 
+- JUCE is gone from Kalibre (0199 layer 7, piece 9): the build no longer
+  downloads it, and nothing in Kalibre, its tests or its tools uses it
+  (`tools/juce_uses.py --everything` says 0). Before it went, CI's runs
+  (Builds 910 to 915, the last with JUCE) wrote down JUCE's answers on Windows, Linux and the Mac
+  where each system's own differ, and the tests now hold Kalibre to
+  JUCE's answers kept in `Tests/App/References/`. Gone with it: the
+  tests' JUCE side (`Tests/App/JuceSide/`, every test's live comparison,
+  the `KALIBRE_TESTS_ASK_JUCE` switch), the test plug-ins JUCE made
+  (Kalibre's own made ones stay, held to JUCE's made ones' answers), and
+  the tests that only compared JUCE's own carrier for Kalibre's views,
+  JUCE's own question window and JUCE's font heights. JUCE's build
+  settings (its compiler flags and warnings) are Kalibre's own now
+  (`cmake/App.cmake`). The ARA model's comparison with JUCE's is kept as
+  JUCE's story (`References/ara/model.txt`). Kalibre's licence file no
+  longer carries JUCE's (and HarfBuzz's, SheenBidi's and the image
+  libraries' it brought); it still credits the code that follows JUCE's.
+  Nothing changes in what Kalibre does.
+- What the last runs with JUCE found on Windows and the Mac (0199 layer 7,
+  piece 9, Builds 911 to 915): on Windows a long name cut short to fit
+  keeps the space before its "…", as it did with JUCE ("0.0000000 …"),
+  and the number pad's Delete key is written "delete" in Keys, as JUCE
+  wrote it there; on the Mac a sound card's list of sizes is never spoilt
+  by a device with no name that macOS shows for a moment while a joined
+  device is taken down. Kalibre now builds the LV2 hosting libraries
+  (lilv, serd, sord, sratom) and four VST3 SDK files itself
+  (`KalibreLv2Libs`), which JUCE's library used to build. For the tests:
+  Windows gives the test program 8 MB of stack, as the Mac and Linux do; a
+  test there may run 10 minutes; and a picture's pixel differs from JUCE's
+  only where no pixel within one matches it (edge smoothing set aside).
+
 - `tools/juce_uses.py --everything` counts only what's really JUCE's (0199
   layer 7, piece 9): it skips `/* */` comments and raw strings as it did
   `//` ones, takes kf's own helpers of JUCE's names (its `roundToInt`) and

@@ -78,6 +78,8 @@ CoreAudio's I/O thread.
 
 ## Parity with JUCE
 
+**JUCE gone (0199 layer 7, piece 9, 20 December).** Every row below was checked with JUCE's side asked live, on each system CI builds, up to Build 915, the last with JUCE (Builds 910 to 915 also wrote JUCE's answers down on each system); "JUCE's way" says what JUCE did then. what JUCE said of this Mac's own devices (which can't be kept) was asked only while it was here; the rows' tests now check Kalibre's against the devices themselves, and what JUCE said of the tests' own devices is kept in `Tests/App/References/devices/` and `device/`.
+
 | Feature | Checked by | JUCE's way | Kalibre's own |
 | --- | --- | --- | --- |
 | The same devices, channel names, rates, buffer sizes, default size | "devices … lists the Mac's devices as JUCE's does" | passes | passes |

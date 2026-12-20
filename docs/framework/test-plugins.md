@@ -65,8 +65,8 @@ the VST3 624 KB (JUCE's 36 MB), the AU 1.1 MB (35 MB), the LV2 572 KB
 
 The tests find them by the build's defines: `KALIBRE_TEST_VST3`,
 `KALIBRE_TEST_AU`, `KALIBRE_TEST_LV2` and `KALIBRE_ARA_TEST_VST3` are the
-own ones (in `build/test-plugins/`); `KALIBRE_JUCE_MADE_TEST_VST3`,
-`_AU`, `_LV2` and `KALIBRE_JUCE_MADE_ARA_TEST_VST3` are JUCE's.
+own ones (in `build/test-plugins/`). (`KALIBRE_JUCE_MADE_TEST_VST3` and the
+rest named JUCE's made ones until JUCE went, 0199 layer 7, piece 9.)
 
 The comparison tests list everything a host can ask of each (the factory,
 buses, every parameter and its words at six values, units, programs, the
@@ -139,6 +139,8 @@ ARA's own checks of what a host asks (`ARA_VALIDATE_API_CALLS`) are on in
 Debug builds, from ARA's own `ARADebug.c`, as in JUCE's made one.
 
 ## Parity with JUCE
+
+**JUCE gone (0199 layer 7, piece 9, 20 December).** Every row below was checked with JUCE's side asked live, on each system CI builds, up to Build 915, the last with JUCE (Builds 910 to 915 also wrote JUCE's answers down on each system); "JUCE's way" says what JUCE did then. JUCE's made test plug-ins went with JUCE's plug-in maker, and with them these rows' tests. What they proved stays proved: the hosting tests' answers, recorded from JUCE's hosting of JUCE's made plug-ins, now hold Kalibre's own made ones (`Tests/App/References/hosting/`, `lv2/`, `ara/`, `ladspa/`).
 
 | Feature | Checked by | JUCE's way | Kalibre's own |
 | --- | --- | --- | --- |

@@ -31,9 +31,6 @@
 #include "Json.h"
 #include "Files.h"
 
-#if KALIBRE_TESTS_ASK_JUCE
- #include <juce_audio_processors/juce_audio_processors.h>
-#endif
 
 #include <cmath>
 #include <random>
@@ -71,15 +68,6 @@ void checkXmlState (DeviceInstance& p, const Bytes& state, const char* name)
     CHECK (xml != nullptr);
     if (xml == nullptr) { std::printf ("    %s: not JUCE's XML\n", name); return; }
     CHECK (kf::xml::toBinary (*xml) == bytesOf (state));
-   #if KALIBRE_TESTS_ASK_JUCE
-    {
-        auto theirs = juce::AudioProcessor::getXmlFromBinary (state.data(), (int) state.size());
-        CHECK (theirs != nullptr);
-        juce::MemoryBlock again;
-        if (theirs != nullptr) juce::AudioProcessor::copyXmlToBinary (*theirs, again);
-        CHECK (std::string (static_cast<const char*> (again.getData()), again.getSize()) == bytesOf (state));
-    }
-   #endif
     for (auto* param : p.getParameters())
         if (const auto& id = param->getParameterID(); id.isNotEmpty() && xml->hasAttribute (id))
         {
@@ -258,14 +246,6 @@ TEST ("state (0194, layer 6): every JSFX device and every Lua and Gfx tool saves
         CHECK (tree.hasType (type));
         if (! tree.hasType (type)) { std::printf ("    %s: not a \"%s\" tree\n", name, type.toRawUTF8()); return tree; }
         bool same = tree.toBytes() == bytesOf (state);
-       #if KALIBRE_TESTS_ASK_JUCE
-        {
-            const auto theirs = juce::ValueTree::readFromData (state.data(), state.size());
-            juce::MemoryOutputStream again;
-            theirs.writeToStream (again);
-            same = same && std::string (static_cast<const char*> (again.getData()), again.getDataSize()) == bytesOf (state);
-        }
-       #endif
         CHECK (same);
         if (! same) std::printf ("    %s: JUCE writes its tree differently\n", name);
         return tree;
@@ -345,16 +325,6 @@ TEST ("presets (0194, layer 6): a preset saved is the JSON JUCE wrote, byte for 
     std::string bytes;
     saved.loadFileAsData (bytes);
     CHECK (bytes == kf::json::toString (o).toStdString());
-   #if KALIBRE_TESTS_ASK_JUCE
-    {
-        juce::DynamicObject::Ptr j = new juce::DynamicObject();
-        j->setProperty ("kalibrePreset", 1);
-        j->setProperty ("plugin", juce::String (synthRef().name));
-        j->setProperty ("format", juce::String (synthRef().format));
-        j->setProperty ("state", juce::String (engine.stateOf (device)));
-        CHECK (bytes == juce::JSON::toString (juce::var (j.get())).toStdString());
-    }
-   #endif
     // And it loads: the control moved since comes back.
     if (auto* inst = engine.deviceInstance (device)) inst->getParameters()[3]->setValueNotifyingHost (0.75f);
     CHECK (c.loadPreset (device, saved));

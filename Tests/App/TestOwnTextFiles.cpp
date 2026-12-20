@@ -9,9 +9,6 @@
 #include "References.h"
 #include "Text.h"
 
-#if KALIBRE_TESTS_ASK_JUCE
- #include <juce_core/juce_core.h>
-#endif
 
 #include <algorithm>
 #include <cstring>
@@ -62,34 +59,6 @@ struct KfText
     static size_t utf8 (const std::string& a, char* b, size_t n) { return kf::String (a).copyToUTF8 (b, n); }
     static size_t utf16 (const std::string& a, char16_t* b, size_t n) { return kf::String (a).copyToUTF16 (b, n); }
 };
-#if KALIBRE_TESTS_ASK_JUCE
-struct JuceText
-{
-    using List = juce::StringArray;
-    static std::string str (const juce::String& s) { return s.toStdString(); }
-    static List fromTokens (const std::string& a, const char* br, const char* qu) { return juce::StringArray::fromTokens (juce::String (a), br, qu); }
-    static List fromTokens (const std::string& a, bool keepQuoted) { return juce::StringArray::fromTokens (juce::String (a), keepQuoted); }
-    static List fromLines (const std::string& a) { return juce::StringArray::fromLines (juce::String (a)); }
-    static void add (List& l, const std::string& s) { l.add (juce::String (s)); }
-    static size_t size (const List& l) { return (size_t) l.size(); }
-    static std::string at (const List& l, size_t i) { return l[(int) i].toStdString(); }
-    static int indexOf (const List& l, const std::string& s, bool ic, int start) { return l.indexOf (juce::String (s), ic, start); }
-    static bool contains (const List& l, const std::string& s, bool ic) { return l.contains (juce::String (s), ic); }
-    static bool addIfNotAlreadyThere (List& l, const std::string& s, bool ic) { return l.addIfNotAlreadyThere (juce::String (s), ic); }
-    static void removeDuplicates (List& l, bool ic) { l.removeDuplicates (ic); }
-    static void removeEmptyStrings (List& l, bool ic) { l.removeEmptyStrings (ic); }
-    static void removeString (List& l, const std::string& s, bool ic) { l.removeString (juce::String (s), ic); }
-    static void sort (List& l, bool ic) { l.sort (ic); }
-    static void sortNatural (List& l) { l.sortNatural(); }
-    static std::string join (const List& l, const std::string& s) { return l.joinIntoString (juce::String (s)).toStdString(); }
-    static size_t utf8 (const std::string& a, char* b, size_t n) { return juce::String::fromUTF8 (a.data(), (int) a.size()).copyToUTF8 (b, n); }
-    static size_t utf16 (const std::string& a, char16_t* b, size_t n)
-    {
-        static_assert (sizeof (juce::CharPointer_UTF16::CharType) == sizeof (char16_t));
-        return juce::String::fromUTF8 (a.data(), (int) a.size()).copyToUTF16 (reinterpret_cast<juce::CharPointer_UTF16::CharType*> (b), n);
-    }
-};
-#endif
 
 using refs::asCharacters;
 
@@ -173,10 +142,6 @@ TEST ("stage 6 (0199, layer 6): a list of text is cut, searched, cleaned and sor
 {
     // Kept per system: ignoring case is the system's own (Windows' σ and Σ, Build 908).
     std::vector<std::string> juces;
-   #if KALIBRE_TESTS_ASK_JUCE
-    juces = lists<JuceText>();
-    refs::keepOnThisSystem ("text-files/lists", juces);
-   #endif
     const auto ours = lists<KfText>();
     const int differ = refs::differingOnThisSystem ("text-files/lists", ours, juces);
     std::printf ("  %d of %d cases apart from JUCE's\n", differ, (int) ours.size());
@@ -185,17 +150,11 @@ TEST ("stage 6 (0199, layer 6): a list of text is cut, searched, cleaned and sor
 
 TEST ("stage 6 (0199, layer 6): text is copied into a buffer of a given size as JUCE's String::copyToUTF8 copies it, on 20,000 made by chance")
 {
-   #if KALIBRE_TESTS_ASK_JUCE
-    refs::keepLines ("text-files/utf8.txt", copies<JuceText, char> (2026, 3));
-   #endif
     CHECK_EQ (checkKept ("text-files/utf8.txt", copies<KfText, char> (2026, 3)), 0);
 }
 
 TEST ("stage 6 (0199, layer 6): text is copied into a buffer of a given size as JUCE's String::copyToUTF16 copies it, on 20,000 made by chance")
 {
-   #if KALIBRE_TESTS_ASK_JUCE
-    refs::keepLines ("text-files/utf16.txt", copies<JuceText, char16_t> (2027, 5));
-   #endif
     CHECK_EQ (checkKept ("text-files/utf16.txt", copies<KfText, char16_t> (2027, 5)), 0);
 }
 
@@ -213,13 +172,6 @@ TEST ("stage 6 (0199, layer 6): the disk's roots are JUCE's findFileSystemRoots,
    #if ! KF_WINDOWS
     if (! own.empty()) CHECK_EQ (own.front().getFullPathName(), kf::String ("/"));
    #endif
-   #if KALIBRE_TESTS_ASK_JUCE
-    juce::Array<juce::File> juces;
-    juce::File::findFileSystemRoots (juces);
-    CHECK_EQ ((int) own.size(), juces.size());
-    for (int i = 0; i < juce::jmin ((int) own.size(), juces.size()); ++i)
-        CHECK_EQ (own[(size_t) i].getFullPathName().toStdString(), juces[i].getFullPathName().toStdString());
-   #endif
 }
 
 namespace
@@ -233,26 +185,6 @@ std::filesystem::path fsPath (const kf::String& s)
 std::string lineOf (const std::string& path, bool dir, bool hidden, std::int64_t size, std::int64_t modified)
 {
     return path + (dir ? " dir" : " file") + (hidden ? " hidden " : " shown ") + std::to_string (size) + " " + std::to_string (modified);
-}
-} // namespace
-
-namespace
-{
-// How many of a line's path's folders are links, and whether the system can read it whole
-// ("ELOOP" past the system's most: 40 on Linux).
-std::string linksIn (const std::string& line)
-{
-    const auto space = line.find (' ', line.rfind ('/'));
-    const std::string path = line.substr (0, space);
-    int links = 0;
-    std::error_code ec;
-    for (std::filesystem::path p; const auto& part : std::filesystem::path (path))
-    {
-        p /= part;
-        if (std::filesystem::is_symlink (std::filesystem::symlink_status (p, ec))) ++links;
-    }
-    std::filesystem::status (path, ec);
-    return std::to_string (links) + " links" + (ec ? " (" + ec.message() + ")" : std::string());
 }
 } // namespace
 
@@ -311,15 +243,6 @@ TEST ("stage 6 (0199, layer 6): a folder is walked as JUCE's RangedDirectoryIter
             }
             all.push_back (f);
         }
-       #if KALIBRE_TESTS_ASK_JUCE
-        for (auto& f : all)
-        {
-            ++targets;
-            const auto j = juce::File (f.getFullPathName().toStdString()).getLinkedTarget().getFullPathName().toStdString();
-            const auto k = f.getLinkedTarget().getFullPathName().toStdString();
-            if (j != k) differ ("the target of " + f.getFullPathName().toStdString() + ": " + j + " against " + k);
-        }
-       #endif
         constexpr size_t most = 400;   // a link to a link is followed deeper and deeper (JUCE's rule looks one link deep)
         // Where links lead back up, following them never ends. A walk that reports every folder
         // it goes into ("*", folders too) is stopped at the most; one that reports fewer can
@@ -367,27 +290,6 @@ TEST ("stage 6 (0199, layer 6): a folder is walked as JUCE's RangedDirectoryIter
                                 const std::string path (u.begin(), u.end());
                                 if (! entry.is_symlink() && paths.count (path) == 0) isWrong (path + " not found");
                             }
-                       #if KALIBRE_TESTS_ASK_JUCE
-                        std::vector<std::string> jl;
-                        const auto jf = follow == kf::File::FollowSymlinks::no ? juce::File::FollowSymlinks::no : juce::File::FollowSymlinks::noCycles;
-                        for (const auto& e : juce::RangedDirectoryIterator (juce::File (rootPath), recursive, w, what, jf))
-                        {
-                            jl.push_back (lineOf (e.getFile().getFullPathName().toStdString(), e.isDirectory(), e.isHidden(), e.getFileSize(), e.getModificationTime().toMilliseconds()));
-                            if (jl.size() >= most) break;
-                        }
-                        if (jl != kl)
-                        {
-                            size_t at = 0;
-                            while (at < jl.size() && at < kl.size() && jl[at] == kl[at]) ++at;
-                            differ ("tree " + std::to_string (tree) + ", " + w + (recursive ? " in folders" : "") + " kind " + std::to_string (what)
-                                    + (follow == kf::File::FollowSymlinks::no ? " no links" : " no cycles") + ": " + std::to_string (jl.size()) + " against "
-                                    + std::to_string (kl.size()) + "; at " + std::to_string (at) + " "
-                                    + (at < jl.size() ? jl[at] : std::string ("(end)")) + " | " + (at < kl.size() ? kl[at] : std::string ("(end)"))
-                                    // what came before, and how deep in links each is (Build 911's Linux, Debug only: 40 deep)
-                                    + "; after " + (at > 0 ? jl[at - 1] : std::string ("(start)")) + "; " + linksIn (at < jl.size() ? jl[at] : std::string())
-                                    + " and " + linksIn (at < kl.size() ? kl[at] : std::string()));
-                        }
-                       #endif
                     }
     }
     root.deleteRecursively (false);

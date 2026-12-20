@@ -15,9 +15,6 @@
 #include "XmlElement.h"
 #include "References.h"
 
-#if KALIBRE_TESTS_ASK_JUCE
- #include <juce_audio_processors/juce_audio_processors.h>
-#endif
 
 #include <cmath>
 #include <cstdint>
@@ -90,36 +87,6 @@ struct KfXml
         return e != nullptr ? e->toString().toStdString() : std::string ("(none)");
     }
 };
-#if KALIBRE_TESTS_ASK_JUCE
-struct JuceXml
-{
-    using Element = juce::XmlElement;
-    using Format = juce::XmlElement::TextFormat;
-    static juce::String utf8 (const std::string& s) { return juce::String::fromUTF8 (s.data(), (int) s.size()); }
-    static void attribute (Element& e, const char* n, int v) { e.setAttribute (juce::String::fromUTF8 (n), v); }
-    static void attribute (Element& e, const char* n, double v) { e.setAttribute (juce::String::fromUTF8 (n), v); }
-    static void attribute (Element& e, const char* n, const std::string& v) { e.setAttribute (juce::String::fromUTF8 (n), utf8 (v)); }
-    static void text (Element& e, const std::string& t) { e.addTextElement (utf8 (t)); }
-    static Element& child (Element& e, const char* tag) { return *e.createNewChildElement (juce::String::fromUTF8 (tag)); }
-    static std::string written (const Element& e, const Format& f) { return e.toString (f).toStdString(); }
-    static std::string binary (const Element& e)
-    {
-        juce::MemoryBlock mb;
-        juce::AudioProcessor::copyXmlToBinary (e, mb);
-        return std::string (static_cast<const char*> (mb.getData()), mb.getSize());
-    }
-    static std::string fromBinary (const std::string& b)
-    {
-        auto back = juce::AudioProcessor::getXmlFromBinary (b.data(), (int) b.size());
-        return back != nullptr ? back->toString().toStdString() : std::string ("(none)");
-    }
-    static std::string parsed (const std::string& text)
-    {
-        auto e = juce::parseXML (utf8 (text));
-        return e != nullptr ? e->toString().toStdString() : std::string ("(none)");
-    }
-};
-#endif
 
 template <typename X>
 void build (typename X::Element& e, std::mt19937& rng, int depth)
@@ -264,12 +231,6 @@ TEST ("xml (0194, layer 5): trees made by chance, written by kf and by JUCE in e
     std::vector<std::string> ours;
     for (auto seed : all) ours.push_back (writtenTree<KfXml> (seed));
     std::vector<std::string> juces;   // a file per system: the cases rest on each system's maths and library (Build 909)
-   #if KALIBRE_TESTS_ASK_JUCE
-    {
-        for (auto seed : all) juces.push_back (writtenTree<JuceXml> (seed));
-        refs::keepOnThisSystem ("xml/trees-written", juces);
-    }
-   #endif
     const int apart = refs::differingOnThisSystem ("xml/trees-written", ours, juces);
     std::printf ("    4000 trees, each written three ways and as a device's state, read back: %d differences\n", apart);
     CHECK_EQ (apart, 0);
@@ -282,13 +243,6 @@ TEST ("xml (0194, layer 5): what JUCE wrote, and that spoilt by chance, read by 
     std::vector<std::string> ours;
     for (auto seed : all) ours.push_back (readDocument<KfXml> (seed, spoilt, accepted, skipped));
     std::vector<std::string> juces;   // a file per system: the cases rest on each system's maths and library (Build 909)
-   #if KALIBRE_TESTS_ASK_JUCE
-    {
-        int a = 0, b = 0, c = 0;
-        for (auto seed : all) juces.push_back (readDocument<JuceXml> (seed, a, b, c));
-        refs::keepOnThisSystem ("xml/documents-read", juces);
-    }
-   #endif
     const int apart = refs::differingOnThisSystem ("xml/documents-read", ours, juces);
     std::printf ("    3000 documents read, %d spoilt ones (%d still XML), %d left out, %d differences\n", spoilt, accepted, skipped, apart);
     CHECK_EQ (apart, 0);
@@ -376,86 +330,6 @@ struct KfTrees
     }
 };
 
-#if KALIBRE_TESTS_ASK_JUCE
-struct JuceTrees
-{
-    using Tree = juce::ValueTree;
-    using Var = juce::var;
-    static juce::String utf8 (const std::string& s) { return juce::String::fromUTF8 (s.data(), (int) s.size()); }
-    static Var whole (int v) { return Var (v); }
-    static Var whole64 (int64_t v) { return Var ((juce::int64) v); }
-    static Var truth (bool v) { return Var (v); }
-    static Var real (double v) { return Var (v); }
-    static Var text (const std::string& t) { return Var (utf8 (t)); }
-    static Var none() { return Var(); }
-    static Var undefined() { return Var::undefined(); }
-    static Var binary (const std::string& b) { return Var (juce::MemoryBlock (b.data(), b.size())); }
-    static Var list (const std::vector<Var>& l)
-    {
-        juce::Array<Var> a;
-        for (auto& v : l) a.add (v);
-        return Var (a);
-    }
-    static Tree tree (const char* type) { return Tree { juce::Identifier (juce::String::fromUTF8 (type)) }; }
-    static void property (Tree& t, const std::string& name, const Var& v) { t.setProperty (juce::Identifier (utf8 (name)), v, nullptr); }
-    static void addChild (Tree& t, const Tree& c) { t.addChild (c, -1, nullptr); }
-    static std::string bytes (const Tree& t)
-    {
-        juce::MemoryOutputStream out;
-        t.writeToStream (out);
-        return std::string (static_cast<const char*> (out.getData()), out.getDataSize());
-    }
-    static Tree read (const std::string& b) { return Tree::readFromData (b.data(), b.size()); }
-    static std::string answers (const Var& v)
-    {
-        return std::to_string ((int) v) + " " + std::to_string ((long long) (juce::int64) v) + " " + number ((double) v) + " "
-               + std::to_string ((bool) v) + " " + (v.isBinaryData() ? std::string ("(binary)") : v.toString().toStdString());
-    }
-
-    using Json = juce::var;
-    static Json jsonNone() { return {}; }
-    static Json jsonTruth (bool v) { return Json (v); }
-    static Json jsonWhole (int v) { return Json (v); }
-    static Json jsonWhole64 (int64_t v) { return Json ((juce::int64) v); }
-    static Json jsonReal (double v) { return Json (v); }
-    static Json jsonText (const std::string& t) { return Json (utf8 (t)); }
-    static Json jsonArray() { return Json (juce::Array<juce::var>()); }
-    static void jsonAdd (Json& a, const Json& v) { a.append (v); }
-    static Json jsonObject() { return Json (new juce::DynamicObject()); }
-    static void jsonSet (Json& o, const std::string& key, const Json& v) { o.getDynamicObject()->setProperty (juce::Identifier (utf8 (key)), v); }
-    static std::string jsonWritten (const Json& v, int spacing, int places, int indent, bool ascii)
-    {
-        const juce::JSON::Spacing spacings[] = { juce::JSON::Spacing::none, juce::JSON::Spacing::singleLine, juce::JSON::Spacing::multiLine };
-        const auto f = juce::JSON::FormatOptions().withSpacing (spacings[spacing]).withMaxDecimalPlaces (places).withIndentLevel (indent)
-                           .withEncoding (ascii ? juce::JSON::Encoding::ascii : juce::JSON::Encoding::utf8);
-        return juce::JSON::toString (v, f).toStdString();
-    }
-    static std::string jsonText (const Json& v, bool oneLine) { return juce::JSON::toString (v, oneLine).toStdString(); }
-    static std::string jsonParsed (const std::string& t)
-    {
-        Json v;
-        const auto r = juce::JSON::parse (utf8 (t), v);
-        if (! r.wasOk()) return "error " + r.getErrorMessage().toStdString();
-        return "read " + juce::JSON::toString (v).toStdString();
-    }
-    static std::string jsonFromString (const std::string& t) { return juce::JSON::toString (juce::JSON::fromString (utf8 (t)), true).toStdString(); }
-
-    static std::string blockToText (const std::string& b) { return juce::MemoryBlock (b.data(), b.size()).toBase64Encoding().toStdString(); }
-    static std::string toBase64 (const std::string& b) { return juce::Base64::toBase64 (b.data(), b.size()).toStdString(); }
-    static std::string blockFromText (const std::string& t)
-    {
-        juce::MemoryBlock back;
-        const bool ok = back.fromBase64Encoding (utf8 (t));
-        return std::to_string (ok) + " " + std::string (static_cast<const char*> (back.getData()), back.getSize());
-    }
-    static std::string fromBase64 (const std::string& t)
-    {
-        juce::MemoryOutputStream out;
-        const bool ok = juce::Base64::convertFromBase64 (out, utf8 (t));
-        return std::to_string (ok) + " " + std::string (static_cast<const char*> (out.getData()), out.getDataSize());
-    }
-};
-#endif
 
 template <typename X>
 typename X::Var randomVar (std::mt19937& rng, int depth)
@@ -643,13 +517,6 @@ TEST ("tree (0194, layer 5): ValueTrees made by chance, the same bytes from kf a
     std::vector<std::string> ours;
     for (auto seed : all) ours.push_back (treeRound<KfTrees> (seed, cuts, splitCuts));
     std::vector<std::string> juces;   // a file per system: the cases rest on each system's maths and library (Build 909)
-   #if KALIBRE_TESTS_ASK_JUCE
-    {
-        int a = 0, b = 0;
-        for (auto seed : all) juces.push_back (treeRound<JuceTrees> (seed, a, b));
-        refs::keepOnThisSystem ("xml/value-trees", juces);
-    }
-   #endif
     const int apart = refs::differingOnThisSystem ("xml/value-trees", ours, juces);
     std::printf ("    3000 trees, %d cut short (%d more left out, cut inside a character), %d differences\n", cuts, splitCuts, apart);
     CHECK_EQ (apart, 0);
@@ -661,32 +528,6 @@ TEST ("json (0194, layer 5): values made by chance, written by kf and by JUCE in
     std::vector<std::string> ours;
     for (auto seed : all) ours.push_back (jsonRound<KfTrees> (seed));
     std::vector<std::string> juces;   // a file per system: the cases rest on each system's maths and library (Build 909)
-   #if KALIBRE_TESTS_ASK_JUCE
-    {
-        for (auto seed : all) juces.push_back (jsonRound<JuceTrees> (seed));
-       #if KF_WINDOWS
-        // As said above jsonRound: where Windows' JUCE read a minus and what follows it as about
-        // 4 billion, Kalibre's answer is kept, the one JUCE gives on the Mac and Linux (the
-        // file per system of Build 909 had lost that: 47 cases in Build 913).
-        int wrapped = 0;
-        for (size_t i = 0; i < ours.size() && i < juces.size(); ++i)
-            if (ours[i] != juces[i] && juces[i].find ("-42949672") != std::string::npos) { juces[i] = ours[i]; ++wrapped; }
-        std::printf ("    %d cases where Windows' JUCE wrapped a minus: Kalibre's kept\n", wrapped);
-       #endif
-        refs::keepOnThisSystem ("xml/json", juces);
-        // Where JUCE's differ, both from the first place they part (Windows' differ, Build 913).
-        for (size_t i = 0, shown = 0; i < ours.size() && shown < 8; ++i)
-            if (ours[i] != juces[i])
-            {
-                size_t at = 0;
-                while (at < ours[i].size() && at < juces[i].size() && ours[i][at] == juces[i][at]) ++at;
-                const auto from = at > 40 ? at - 40 : 0;
-                std::printf ("    case %zu at %zu: JUCE's \"%s\"\n      Kalibre's \"%s\"\n", i, at,
-                             juces[i].substr (from, 160).c_str(), ours[i].substr (from, 160).c_str());
-                ++shown;
-            }
-    }
-   #endif
     const int apart = refs::differingOnThisSystem ("xml/json", ours, juces);
     std::printf ("    3000 values, each written three ways, read, and spoilt six times and read: %d differences\n", apart);
     CHECK_EQ (apart, 0);
@@ -698,12 +539,6 @@ TEST ("base64 (0194, layer 6): bytes as text, JUCE's two ways, by kf and by JUCE
     std::vector<std::string> ours;
     for (int i = 0; i < (int) all.size(); ++i) ours.push_back (base64Round<KfTrees> (all[(size_t) i], i));
     std::vector<std::string> juces;   // a file per system: the cases rest on each system's maths and library (Build 909)
-   #if KALIBRE_TESTS_ASK_JUCE
-    {
-        for (int i = 0; i < (int) all.size(); ++i) juces.push_back (base64Round<JuceTrees> (all[(size_t) i], i));
-        refs::keepLines ("xml/base64.txt", juces);
-    }
-   #endif
     const int apart = refs::differingLines ("xml/base64.txt", ours);
     std::printf ("    4000 blocks, each written both ways and read back from itself and 3 spoilt copies: %d differences\n", apart);
     CHECK_EQ (apart, 0);

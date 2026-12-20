@@ -23,11 +23,6 @@
 #include "FileBrowser.h"
 #include "Window.h"
 #include "Image.h"
-#if KALIBRE_TESTS_ASK_JUCE
- #include "OwnTypesJuce.h"
- #include "UiJuce.h"
- #include <juce_gui_basics/juce_gui_basics.h>
-#endif
 
 #include <algorithm>
 #include <array>
@@ -125,185 +120,6 @@ int apartFromJuce (const kf::String& name, const std::vector<std::string>& ours,
     return n;
 }
 
-#if KALIBRE_TESTS_ASK_JUCE
-//==============================================================================
-// juce_FileChooser_windows.cpp: FileChooser's constructor, then Win32NativeFileChooser's
-// and its showDialog (no preview), as it sets the dialog, in describeWinPanel's words.
-juce::String juceWinPanel (const P& p)
-{
-    using namespace juce;
-    using F = FileBrowserComponent;
-    const int flags = uikf::FilePanels::flagsFor (p);
-    // FileChooser (title, startingFile, filters)
-    const String title = kal::toJuce (p.title);
-    const juce::File startingFile = kal::toJuce (p.start);
-    String filters = kal::toJuce (p.patterns);
-    if (! filters.containsNonWhitespaceChars()) filters = "*";
-    // Win32NativeFileChooser
-    const String filtersString = filters.replaceCharacter (',', ';');
-    const bool selectsDirectories = (flags & F::canSelectDirectories) != 0;
-    const bool isSave = (flags & F::saveMode) != 0 && ! selectsDirectories;
-    const bool warnAboutOverwrite = (flags & F::warnAboutOverwriting) != 0;
-    const bool selectMultiple = (flags & F::canSelectMultipleItems) != 0;
-    String initialPath, files;
-    if (startingFile.isDirectory() || startingFile.isRoot())
-        initialPath = startingFile.getFullPathName();
-    else
-    {
-        files = startingFile.getFileName();
-        initialPath = startingFile.getParentDirectory().getFullPathName();
-    }
-    auto getDefaultFileExtension = [&] (const String& filename) -> String
-    {
-        const auto extension = filename.contains (".") ? filename.fromLastOccurrenceOf (".", false, false) : String();
-        if (! extension.isEmpty()) return extension;
-        auto tokens = StringArray::fromTokens (filtersString, ";,", "\"'");
-        tokens.trim();
-        tokens.removeEmptyStrings();
-        if (tokens.size() == 1 && tokens[0].removeCharacters ("*.").isNotEmpty())
-            return tokens[0].fromFirstOccurrenceOf (".", false, false);
-        return {};
-    };
-    // showDialog
-    auto bit = [] (bool on) { return String (on ? "set" : "cleared"); };
-    StringArray lines;
-    lines.add (isSave ? "save dialog" : "open dialog");
-    lines.add ("pick folders: " + bit (selectsDirectories));
-    lines.add ("overwrite prompt: " + bit (warnAboutOverwrite));
-    lines.add ("allow multiselect: " + bit (selectMultiple));
-    lines.add ("force preview pane: " + bit (false));
-    lines.add ("title: " + title);
-    lines.add ("default folder: " + initialPath);   // SetDefaultFolder
-    if (! initialPath.isEmpty()) lines.add ("folder: " + initialPath);   // SetFolder
-    const String filename (files);
-    lines.add ("file name: " + filename);
-    const auto extension = getDefaultFileExtension (filename);
-    if (extension.isNotEmpty()) lines.add ("default extension: " + extension);
-    if (! selectsDirectories) lines.add ("file types: " + filtersString + " = " + filtersString);
-    return lines.joinIntoString (" | ");
-}
-
-//==============================================================================
-// juce_FileChooser_linux.cpp: FileChooser's constructor, then Native's, its
-// addKDialogArgs or addZenityArgs, in describeLinuxPanel's words. What JUCE asked
-// the computer is the facts given (exeIsAvailable, isKdeFullSession, zenity
-// --version, getTopWindowID); the folder its old-zenity way moved Kalibre into
-// and the WINDOWID it set in Kalibre's environment are noted, not done.
-juce::String juceLinuxPanel (const P& p, const uikf::LinuxPanelFacts& facts)
-{
-    using namespace juce;
-    using F = FileBrowserComponent;
-    const int flags = uikf::FilePanels::flagsFor (p);
-    struct Owner { String title, filters; juce::File startingFile; } owner;
-    owner.title = kal::toJuce (p.title);
-    owner.startingFile = kal::toJuce (p.start);
-    owner.filters = kal::toJuce (p.patterns);
-    if (! owner.filters.containsNonWhitespaceChars()) owner.filters = "*";
-    auto isSet = [] (int f, int toCheck) { return (f & toCheck) != 0; };
-    const bool isDirectory = isSet (flags, F::canSelectDirectories) && ! isSet (flags, F::canSelectFiles);
-    const bool isSave = isSet (flags, F::saveMode);
-    const bool selectMultipleFiles = isSet (flags, F::canSelectMultipleItems);
-    const bool warnAboutOverwrite = isSet (flags, F::warnAboutOverwriting);
-    const uint64 topWindowID = facts.window;
-    StringArray args;
-    String separator, movedTo;
-    uint64 windowIdSet = 0;
-
-    if (facts.kdialog && (facts.kdeSession || ! facts.zenity))
-    {
-        args.add ("kdialog");
-        if (owner.title.isNotEmpty()) args.add ("--title=" + owner.title);
-        if (topWindowID != 0)
-        {
-            args.add ("--attach");
-            args.add (String (topWindowID));
-        }
-        if (selectMultipleFiles)
-        {
-            separator = "\n";
-            args.add ("--multiple");
-            args.add ("--separate-output");
-            args.add ("--getopenfilename");
-        }
-        else
-        {
-            if (isSave)             args.add ("--getsavefilename");
-            else if (isDirectory)   args.add ("--getexistingdirectory");
-            else                    args.add ("--getopenfilename");
-        }
-        juce::File startPath;
-        if (owner.startingFile.exists())
-            startPath = owner.startingFile;
-        else if (owner.startingFile.getParentDirectory().exists())
-            startPath = owner.startingFile.getParentDirectory();
-        else
-        {
-            startPath = juce::File::getSpecialLocation (juce::File::userHomeDirectory);
-            if (isSave) startPath = startPath.getChildFile (owner.startingFile.getFileName());
-        }
-        args.add (startPath.getFullPathName());
-        args.add ("(" + owner.filters.replaceCharacter (';', ' ').trim() + ")");
-    }
-    else
-    {
-        args.add ("zenity");
-        args.add ("--file-selection");
-        const auto zenityVersion = facts.zenityVersion;
-        const auto getUnderstandsConfirmOverwrite = [zenityVersion]
-        {
-            if (zenityVersion == std::array<int, 3>{}) return false;
-            return zenityVersion < std::array<int, 3> { 3, 91 };
-        };
-        if (warnAboutOverwrite && getUnderstandsConfirmOverwrite()) args.add ("--confirm-overwrite");
-        if (owner.title.isNotEmpty()) args.add ("--title=" + owner.title);
-        if (selectMultipleFiles)
-        {
-            separator = ":";
-            args.add ("--multiple");
-            args.add ("--separator=" + separator);
-        }
-        else
-        {
-            if (isSave) args.add ("--save");
-        }
-        if (isDirectory) args.add ("--directory");
-        if (owner.filters.isNotEmpty() && owner.filters != "*" && owner.filters != "*.*")
-        {
-            StringArray tokens;
-            tokens.addTokens (owner.filters, ";,|", "\"");
-            tokens.removeEmptyStrings();
-            args.add ("--file-filter=" + tokens.joinIntoString (" "));
-        }
-        const auto pre421WorkaroundToEnterStartingDirectory = [&]
-        {
-            if (owner.startingFile.isDirectory())
-                movedTo = owner.startingFile.getFullPathName();
-            else if (owner.startingFile.getParentDirectory().exists())
-                movedTo = owner.startingFile.getParentDirectory().getFullPathName();
-            else
-                movedTo = juce::File::getSpecialLocation (juce::File::userHomeDirectory).getFullPathName();
-            return owner.startingFile.getFileName();
-        };
-        const auto getFilename = [&]() -> String
-        {
-            if (owner.startingFile.isDirectory())
-                return juce::File::addTrailingSeparator (owner.startingFile.getFullPathName());
-            if (owner.startingFile.getParentDirectory().exists())
-                return owner.startingFile.getFullPathName();
-            return {};
-        };
-        const auto filename = zenityVersion < std::array<int, 3> { 4, 1, 2 } ? pre421WorkaroundToEnterStartingDirectory()
-                                                                             : getFilename();
-        if (! filename.isEmpty()) args.add ("--filename=" + filename);
-        if (topWindowID != 0) windowIdSet = topWindowID;
-    }
-    StringArray lines (args);
-    if (movedTo.isNotEmpty()) lines.add ("in: " + movedTo);
-    if (windowIdSet != 0) lines.add ("WINDOWID=" + String (windowIdSet));
-    if (selectMultipleFiles) lines.add ("several, cut at: " + separator.replace ("\n", "\\n"));
-    return lines.joinIntoString (" | ");
-}
-#endif
 
 std::string saidChosen (const P::Chosen& c)
 {
@@ -349,9 +165,6 @@ TEST ("stage 6 (0199, layer 5): on Windows an Open or Save panel is Windows' own
     for (auto& p : requests (dir))
     {
         ours.push_back (anywhere (joined (uikf::describeWinPanel (p)), folders));
-       #if KALIBRE_TESTS_ASK_JUCE
-        juce.push_back (anywhere (juceWinPanel (p).toStdString(), folders));
-       #endif
     }
     CHECK_EQ (apartFromJuce ("file-panels/windows", ours, juce), 0);
 
@@ -375,13 +188,6 @@ TEST ("stage 6 (0199, layer 5): on Windows an Open or Save panel is Windows' own
     for (auto& text : { oddTitle, kf::String ("*.wav;*.aif"), kf::String() })
     {
         ownUnits.push_back (hex (uikf::winText (text)));
-       #if KALIBRE_TESTS_ASK_JUCE
-        const auto juceText = kal::toJuce (text);
-        const auto utf16 = juceText.toUTF16();   // JUCE's own copy, kept while the String is
-        std::u16string theirs;
-        for (auto* c = utf16.getAddress(); *c != 0; ++c) theirs += (char16_t) *c;
-        juceUnits.push_back (hex (theirs));
-       #endif
     }
     CHECK_EQ (apartFromJuce ("file-panels/utf16", ownUnits, juceUnits), 0);
 
@@ -413,9 +219,6 @@ TEST ("stage 6 (0199, layer 5): on Linux an Open or Save panel is kdialog or zen
         for (auto& p : requests (dir))
         {
             ours.push_back (anywhere (joined (uikf::describeLinuxPanel (p, facts)), folders));
-           #if KALIBRE_TESTS_ASK_JUCE
-            juce.push_back (anywhere (juceLinuxPanel (p, facts).toStdString(), folders));
-           #endif
         }
     CHECK_EQ (apartFromJuce ("file-panels/linux", ours, juce), 0);
 
@@ -429,12 +232,6 @@ TEST ("stage 6 (0199, layer 5): on Linux an Open or Save panel is kdialog or zen
     for (auto said : { "4.0.1\n", "3.44.0", "", "4", "4.1.2.3", " 3.91 ", "Gtk-Message: 10:00:00.000: Failed to load module\n4.0.1", "zenity 4.0", "4..2" })
     {
         ownVersions.push_back (said3 (uikf::zenityVersionFrom (said)));
-       #if KALIBRE_TESTS_ASK_JUCE
-        const auto version = juce::StringArray::fromTokens (juce::String (said).trim(), ".", "");
-        std::array<int, 3> theirs {};
-        for (int i = 0; i < std::min (version.size(), 3); ++i) theirs[(size_t) i] = version[i].getIntValue();
-        juceVersions.push_back (said3 (theirs));
-       #endif
     }
     CHECK_EQ (apartFromJuce ("file-panels/zenity-versions", ownVersions, juceVersions), 0);
 
@@ -452,29 +249,6 @@ TEST ("stage 6 (0199, layer 5): on Linux an Open or Save panel is kdialog or zen
         c.several = printed.several;
         c.separator = printed.separator;
         ownChosen.push_back (anywhere (saidChosen (uikf::linuxPanelChosen (printed.output, c)), folders));
-       #if KALIBRE_TESTS_ASK_JUCE
-        using namespace juce;
-        Array<juce::File> theirs;
-        const auto result = String (printed.output).trim();
-        if (result.isNotEmpty())
-        {
-            StringArray tokens;
-            if (printed.several) tokens.addTokens (result, printed.separator, "\"");
-            else tokens.add (result);
-            for (auto& token : tokens)
-            {
-               #if KF_WINDOWS
-                theirs.add (juce::File::getCurrentWorkingDirectory().getChildFile (token));   // a Windows path as a URL isn't Linux's question
-               #else
-                const URL url (juce::File::getCurrentWorkingDirectory().getChildFile (token));
-                if (url.isLocalFile()) theirs.add (url.getLocalFile());
-               #endif
-            }
-        }
-        StringArray wanted;
-        for (auto& f : theirs) wanted.add (f.getFullPathName());
-        juceChosen.push_back (anywhere (wanted.joinIntoString (" | ").toStdString(), folders));
-       #endif
     }
     CHECK_EQ (apartFromJuce ("file-panels/linux-chosen", ownChosen, juceChosen), 0);
 
@@ -620,78 +394,6 @@ std::string rect (kf::draw::IntRect r) { return std::to_string (r.x) + "," + std
 std::string rect (kf::draw::Rect r) { return rect (r.toNearestInt()); }
 std::string yes (bool b) { return b ? "yes" : "no"; }
 
-#if KALIBRE_TESTS_ASK_JUCE
-kf::draw::IntRect own (juce::Rectangle<int> r) { return { r.getX(), r.getY(), r.getWidth(), r.getHeight() }; }
-
-// JUCE's, with the test's roots, and its parts found among its children.
-struct JuceBrowser
-{
-    struct WithRoots : juce::FileBrowserComponent
-    {
-        WithRoots (int flags, const juce::File& start, const juce::FileFilter* f, const BrowserFolder& folder)
-            : juce::FileBrowserComponent (flags, start, f, nullptr), from (folder) { resetRecentPaths(); }
-        void getRoots (juce::StringArray& names, juce::StringArray& paths) override
-        {
-            for (auto& n : from.rootNames) names.add (kal::toJuce (n));
-            for (auto& p : from.rootPaths) paths.add (kal::toJuce (p));
-        }
-        const BrowserFolder& from;
-    };
-    JuceBrowser (int flags, const File& start, const kf::String& files, const kf::String& folders, const BrowserFolder& folder)
-        : filter (kal::toJuce (files), kal::toJuce (folders), {}), browser (flags, kal::toJuce (start), &filter, folder)
-    {
-        browser.setSize (600, 400);
-        for (auto* c : browser.getChildren())
-        {
-            if (auto* b = dynamic_cast<juce::ComboBox*> (c)) path = b;
-            else if (auto* t = dynamic_cast<juce::TextEditor*> (c)) name = t;
-            else if (auto* l = dynamic_cast<juce::FileListComponent*> (c)) list = l;
-            else if (auto* u = dynamic_cast<juce::Button*> (c)) up = u;
-            else if (auto* lb = dynamic_cast<juce::Label*> (c)) label = lb;
-        }
-        settle();
-    }
-    void settle()
-    {
-        // Its list is read on a thread, a piece at a time; then a message tells the list.
-        for (int i = 0; i < 200 && list->directoryContentsList.isStillLoading(); ++i)
-            kf::messages::runDispatchLoopUntil (10);
-        kf::messages::runDispatchLoopUntil (30);
-    }
-    juce::WildcardFileFilter filter;
-    WithRoots browser;
-    juce::ComboBox* path = nullptr;
-    juce::TextEditor* name = nullptr;
-    juce::FileListComponent* list = nullptr;
-    juce::Button* up = nullptr;
-    juce::Label* label = nullptr;
-};
-
-// What's shown and what it would answer, as words.
-std::string seenJuce (JuceBrowser& j, const File& dir)
-{
-    const auto juceDir = kal::toJuce (dir);
-    std::string s = "rows:";
-    for (int i = 0; i < j.list->directoryContentsList.getNumFiles(); ++i)
-    {
-        juce::DirectoryContentsList::FileInfo info;
-        j.list->directoryContentsList.getFileInfo (i, info);
-        s += " " + info.filename.toStdString() + (info.isDirectory ? "/" : "")
-           + (info.isDirectory ? "" : " (" + juce::File::descriptionOfSizeInBytes (info.fileSize).toStdString() + ", "
-                                     + info.modificationTime.formatted ("%d %b '%y %H:%M").toStdString() + ")");
-        if (j.list->isRowSelected (i)) s += "*";
-    }
-    s += " | at " + j.browser.getRoot().getRelativePathFrom (juceDir).toStdString() + " path '" + j.path->getText().toStdString() + "' items";
-    for (int i = 0; i < j.path->getNumItems(); ++i) s += " " + j.path->getItemText (i).toStdString() + ":" + std::to_string (j.path->getItemId (i));
-    s += " | name '" + j.name->getText().toStdString() + "' readonly " + yes (j.name->isReadOnly()) + " | valid " + yes (j.browser.currentFileIsValid())
-       + " chosen " + std::to_string (j.browser.getNumSelectedFiles());
-    for (int i = 0; i < j.browser.getNumSelectedFiles(); ++i) s += " " + j.browser.getSelectedFile (i).getRelativePathFrom (juceDir).toStdString();
-    s += " | up " + yes (j.up->isEnabled());
-    s += " | places " + rect (own (j.path->getBounds())) + " " + rect (own (j.up->getBounds())) + " " + rect (own (j.list->getBounds())) + " "
-       + rect (own (j.name->getBounds())) + " " + rect (own (j.label->getBounds())) + " verb " + j.browser.getActionVerb().toStdString();
-    return s;
-}
-#endif
 
 std::string seenOwn (kf::ui::FileBrowser& k, const File& dir)
 {
@@ -750,11 +452,7 @@ TEST ("stage 6 (0199, layer 7): Kalibre's drawn Open and Save panel (Linux with 
     for (auto& run : runs)
         for (bool own : { false, true })
         {
-           #if ! KALIBRE_TESTS_ASK_JUCE
             if (! own) continue;
-           #else
-            std::unique_ptr<JuceBrowser> j;
-           #endif
             std::unique_ptr<kf::ui::FileBrowser::Filter> kfilter;
             std::unique_ptr<kf::ui::FileBrowser> k;
             if (own)
@@ -763,70 +461,42 @@ TEST ("stage 6 (0199, layer 7): Kalibre's drawn Open and Save panel (Linux with 
                 k = std::make_unique<kf::ui::FileBrowser> (run.flags, run.start, kfilter.get());
                 k->setBounds (kf::draw::Rect { 0, 0, 600, 400 });
             }
-           #if KALIBRE_TESTS_ASK_JUCE
-            else j = std::make_unique<JuceBrowser> (run.flags, run.start, run.files, run.folders, folder);
-           #endif
             auto& out = own ? ours : juce;
             auto look = [&] (const char* step)
             {
                 std::string seen;
                 if (own) seen = seenOwn (*k, dir);
-               #if KALIBRE_TESTS_ASK_JUCE
-                else seen = seenJuce (*j, dir);
-               #endif
                 out.push_back (anywhere (std::string (run.what) + ", " + step + ": " + seen, folder.folders()));
                 if (own) ++steps;
             };
             auto row = [&] (const char* name)
             {
                 if (own) return rowNamed (k->entries(), name);
-               #if KALIBRE_TESTS_ASK_JUCE
-                for (int i = 0; i < j->list->directoryContentsList.getNumFiles(); ++i)
-                    if (j->list->directoryContentsList.getFile (i).getFileName() == name) return i;
-               #endif
                 return -1;
             };
             auto select = [&] (int r, int to = -1)
             {
                 if (own) { if (to < 0) k->list().selectRow (r); else k->list().selectRangeOfRows (r, to); }
-               #if KALIBRE_TESTS_ASK_JUCE
-                else { if (to < 0) j->list->selectRow (r); else j->list->selectRangeOfRows (r, to); }
-               #endif
             };
             auto returnKey = [&]
             {
                 if (own) k->list().keyPressed (kf::ui::Key (kf::ui::Key::enter));
-               #if KALIBRE_TESTS_ASK_JUCE
-                else { j->list->keyPressed (juce::KeyPress (juce::KeyPress::returnKey)); j->settle(); }
-               #endif
             };
             auto typeName = [&] (const kf::String& t)
             {
                 if (own) { k->filenameBox().setText (t); k->filenameBox().onReturnKey(); }
-               #if KALIBRE_TESTS_ASK_JUCE
-                else { j->name->setText (kal::toJuce (t)); j->name->onReturnKey(); j->settle(); }
-               #endif
             };
             auto typePath = [&] (const kf::String& t)
             {
                 if (own) k->pathBox().setText (t, kf::ui::ComboBox::Notify::sync);
-               #if KALIBRE_TESTS_ASK_JUCE
-                else { j->path->setText (kal::toJuce (t), juce::sendNotificationSync); j->settle(); }
-               #endif
             };
             auto up = [&]
             {
                 if (own) k->upButton().onClick();
-               #if KALIBRE_TESTS_ASK_JUCE
-                else { j->up->onClick(); j->settle(); }
-               #endif
             };
             auto ctrlH = [&]
             {
                 if (own) k->keyPressed (kf::ui::Key ('h', kf::ui::Modifiers (kf::ui::Modifiers::command)));
-               #if KALIBRE_TESTS_ASK_JUCE
-                else { j->browser.keyPressed (juce::KeyPress ('h', juce::ModifierKeys::commandModifier, 0)); j->settle(); }
-               #endif
             };
 
             look ("at first");
@@ -868,24 +538,6 @@ TEST ("stage 6 (0199, layer 7): Kalibre's drawn Open and Save panel (Linux with 
     if (! kept.empty()) std::printf ("  %s\n", kept[0].substr (0, 700).c_str());
     std::printf ("  %d steps held against JUCE's\n", steps);
 
-   #if KALIBRE_TESTS_ASK_JUCE
-    // The roots each gives by itself, on this computer: the path box's places, as JUCE's.
-    F::rootsForTests() = nullptr;
-    struct Bare : juce::FileBrowserComponent
-    {
-        Bare() : juce::FileBrowserComponent (openMode | canSelectFiles, {}, nullptr, nullptr) {}
-        using juce::FileBrowserComponent::getRoots;
-    } bare;
-    juce::StringArray juceNames, jucePaths;
-    bare.getRoots (juceNames, jucePaths);
-    std::vector<kf::String> names, paths;
-    F::getRoots (names, paths);
-    std::string theirs, mine;
-    for (int i = 0; i < juceNames.size(); ++i) theirs += juceNames[i].toStdString() + "=" + jucePaths[i].toStdString() + " ";
-    for (size_t i = 0; i < names.size(); ++i) mine += names[i].toStdString() + "=" + paths[i].toStdString() + " ";
-    CHECK_EQ (mine, theirs);
-    std::printf ("  the roots here, as JUCE's: %d\n", juceNames.size());
-   #endif
 }
 
 TEST ("stage 6 (0199, layer 7): the box around Kalibre's drawn Open and Save panel is JUCE's FileChooserDialogBox: its buttons' words, places and keys, Open or Save greyed until there's a file to choose, New Folder when saving, a double-click choosing, asked before writing over a file")
@@ -896,29 +548,6 @@ TEST ("stage 6 (0199, layer 7): the box around Kalibre's drawn Open and Save pan
     std::vector<std::string> ours, juce;
     const std::vector<int> ways { F::openMode | F::canSelectFiles, F::saveMode | F::canSelectFiles | F::warnAboutOverwriting };
     auto startFor = [&] (int flags) { return (flags & F::saveMode) != 0 ? dir.getChildFile ("c9.wav") : dir; };
-   #if KALIBRE_TESTS_ASK_JUCE
-    // JUCE's.
-    for (int flags : ways)
-    {
-        const bool saving = (flags & F::saveMode) != 0;
-        const auto start = startFor (flags);
-        {
-            juce::WildcardFileFilter filter ("*.wav", {}, {});
-            juce::FileBrowserComponent browser (flags, kal::toJuce (start), &filter, nullptr);
-            juce::FileChooserDialogBox box ("Export Audio", {}, browser, saving, juce::Colours::grey, nullptr);
-            box.setSize (600, 500);
-            auto* content = box.getContentComponent();
-            std::string s = "content " + rect (own (content->getLocalBounds()));
-            for (auto* c : content->getChildren())
-            {
-                if (auto* b = dynamic_cast<juce::TextButton*> (c))
-                    s += " | " + b->getButtonText().toStdString() + " " + rect (own (b->getBounds())) + " shown " + yes (b->isVisible()) + " on " + yes (b->isEnabled());
-                else s += " | browser " + rect (own (c->getBounds()));
-            }
-            juce.push_back (s);
-        }
-    }
-   #endif
     const auto theirs = refs::juceWordsOnThisSystem ("file-panels/box", juce);
     CHECK_EQ ((int) theirs.size(), 2);
     if (theirs.size() != 2) return;
@@ -1002,31 +631,7 @@ TEST ("stage 6 (0199, layer 7): a combo box typed into (the drawn panel's path b
             type ("/somewhere");
             type ("One");
         }
-       #if KALIBRE_TESTS_ASK_JUCE
-        else
-        {
-            juce::ComboBox box ("path");
-            box.addItem ("One", 1);
-            box.addItem ("Two", 2);
-            box.setBounds (0, 0, 300, 22);
-            box.setEditableText (true);
-            box.onChange = [&] { ++told; };
-            box.setSelectedId (2, juce::dontSendNotification);
-            auto* label = dynamic_cast<juce::Label*> (box.getChildComponent (0));
-            s += "editable " + yes (box.isTextEditable()) + " words at " + rect (own (label->getBounds()));
-            auto type = [&] (const char* t)
-            {
-                label->setText (t, juce::sendNotification);
-                s += " | typed " + std::string (t) + ": '" + box.getText().toStdString() + "' id " + std::to_string (box.getSelectedId()) + " told " + std::to_string (told);
-                kf::messages::runDispatchLoopUntil (30);
-                s += " then " + std::to_string (told);
-            };
-            type ("/somewhere");
-            type ("One");
-        }
-       #else
         else continue;
-       #endif
         said[kalibres ? 1 : 0].push_back (s);
     }
     CHECK_EQ (apartFromJuce ("file-panels/editable-combo", said[1], said[0]), 0);

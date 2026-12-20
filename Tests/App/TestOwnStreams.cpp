@@ -21,9 +21,6 @@
 #include "Streams.h"
 #include "Zip.h"
 
-#if KALIBRE_TESTS_ASK_JUCE
- #include <juce_core/juce_core.h>
-#endif
 
 #include <cmath>
 #include <cstdlib>
@@ -179,75 +176,6 @@ struct Kalibre
     static std::string upper (const std::string& s) { return kf::String (s).toUpperCase().toStdString(); }
 };
 
-#if KALIBRE_TESTS_ASK_JUCE
-struct Juce
-{
-    static constexpr bool own = false;
-    using String = juce::String;
-    using File = juce::File;
-    using Out = juce::OutputStream;
-    using In = juce::InputStream;
-    using Block = juce::MemoryBlock;
-    using MemOut = juce::MemoryOutputStream;
-    using MemIn = juce::MemoryInputStream;
-    using FileOut = juce::FileOutputStream;
-    using FileIn = juce::FileInputStream;
-    using Squeezer = juce::GZIPCompressorOutputStream;
-    using Zip = juce::ZipFile;
-    using Builder = juce::ZipFile::Builder;
-    static constexpr const char* name = "juce";
-    static String str (const std::string& s) { return juce::String::fromUTF8 (s.data(), (int) s.size()); }
-    static std::string utf8 (const String& s) { return refs::asCharacters (s.toStdString()); }
-    static std::string bytes (const Block& b) { return std::string ((const char*) b.getData(), b.getSize()); }
-    static void append (Block& b, const std::string& s) { b.append (s.data(), s.size()); }
-    static File file (const kf::File& f) { return juce::File (juce::String::fromUTF8 (f.getFullPathName().toRawUTF8())); }
-    static void writeText (Out& o, const std::string& t) { o << str (t); }
-    static std::string readInto (In& in, std::int64_t most)
-    {
-        juce::MemoryBlock rest;
-        rest.append ("x", 1);
-        in.readIntoMemoryBlock (rest, (juce::pointer_sized_int) most);
-        return bytes (rest);
-    }
-    static std::string load (const File& f) { juce::MemoryBlock b; f.loadFileAsData (b); return bytes (b); }
-    static void save (const File& f, const std::string& b) { f.replaceWithData (b.data(), b.size()); }
-    static bool truncated (FileOut& o) { return o.truncate().wasOk(); }
-    static std::string asText (MemOut& o, const std::string&) { return utf8 (o.toString()); }
-    static std::string asTextAgain (MemOut& o, const std::string&) { return utf8 (o.toString()); }
-    static std::unique_ptr<In> unsqueezer (const std::string& b, int format, std::int64_t size, std::unique_ptr<MemIn>& source)
-    {
-        source = std::make_unique<MemIn> (b.data(), b.size(), false);
-        return std::make_unique<juce::GZIPDecompressorInputStream> (source.get(), false, (juce::GZIPDecompressorInputStream::Format) format, size);
-    }
-    static std::string compressWhole (const std::string& b, int level)
-    {
-        juce::MemoryOutputStream whole;
-        {
-            juce::GZIPCompressorOutputStream z (whole, level);
-            z.write (b.data(), b.size());
-        }
-        return std::string ((const char*) whole.getData(), whole.getDataSize());
-    }
-    static std::string unsqueezeAtMost (const std::string& b, int format, std::int64_t most)
-    {
-        juce::MemoryInputStream in (b.data(), b.size(), false);
-        juce::GZIPDecompressorInputStream z (&in, false, (juce::GZIPDecompressorInputStream::Format) format);
-        juce::MemoryBlock out;
-        z.readIntoMemoryBlock (out, (juce::pointer_sized_int) most);
-        return bytes (out);
-    }
-    static void addEntry (Builder& z, const std::string& b, int level, const std::string& n, std::int64_t ms)
-    {
-        z.addEntry (new juce::MemoryInputStream (b.data(), b.size(), true), level, str (n), juce::Time (ms));
-    }
-    static void addFile (Builder& z, const File& f, int level, const std::string& path) { z.addFile (f, level, str (path)); }
-    static bool write (const Builder& z, Out& o, double& progress) { return z.writeToStream (o, &progress); }
-    static std::unique_ptr<In> entry (Zip& z, int i) { return std::unique_ptr<In> (z.createStreamForEntry (i)); }
-    static void setDate (const File& f, std::int64_t ms) { f.setLastModificationTime (juce::Time (ms)); }
-    static std::int64_t ms (int y, int mo, int d, int h, int mi, int s, int msec, bool local) { return juce::Time (y, mo, d, h, mi, s, msec, local).toMilliseconds(); }
-    static std::string upper (const std::string& s) { return str (s).toUpperCase().toStdString(); }
-};
-#endif
 
 // One write of each kind, the same to either.
 template <typename S>
@@ -796,9 +724,6 @@ std::vector<std::string> keptWords (const kf::String& name)
 //==============================================================================
 TEST ("stage 6 (0199, layer 6): kf's memory streams write and read numbers, words and bytes as JUCE's, on 2,000 sequences made by chance")
 {
-   #if KALIBRE_TESTS_ASK_JUCE
-    refs::keepLines ("streams/memory.txt", memoryStreams<Juce>());
-   #endif
     const auto ours = memoryStreams<Kalibre>();
     std::printf ("    2,000 written and read; 3,000 texts\n");
     CHECK_EQ (apart ("cases", refs::differingLines ("streams/memory.txt", ours), ours.size()), 0);
@@ -810,10 +735,6 @@ TEST ("stage 6 (0199, layer 6): kf's file streams write, carry on from the end, 
     const auto dir = scratch ("Streams");
     // A file per system: the files' sizes and places rest on each system's own (Build 909).
     std::vector<std::string> juces;
-   #if KALIBRE_TESTS_ASK_JUCE
-    juces = fileStreams<Juce> (dir);
-    refs::keepOnThisSystem ("streams/files", juces);
-   #endif
     const auto ours = fileStreams<Kalibre> (dir);
     std::printf ("    300 files written twice, read by chance\n");
     dir.deleteRecursively();
@@ -827,14 +748,6 @@ TEST ("stage 6 (0199, layer 6): zlib's squeezing gives JUCE's bytes at every lev
     // A file per system: zlib writes the system's own number into a gzip header (the Mac's
     // 19, Linux's 3), so JUCE's own bytes differ by system (Build 909).
     std::vector<std::string> juceLines;
-   #if KALIBRE_TESTS_ASK_JUCE
-    {
-        const auto juces = squeezing<Juce> (nullptr);
-        juceLines = juces.lines;
-        refs::keepOnThisSystem ("streams/zlib", juces.lines);
-        refs::keepText ("streams/zlib-starts.txt", refs::joined (juces.starts));
-    }
-   #endif
     const auto juceStarts = keptWords ("streams/zlib-starts.txt");
     const auto ours = squeezing<Kalibre> (&juceStarts);
     std::printf ("    400 squeezed and unsqueezed, %d spoilt and 300 of noise\n", (int) ours.starts.size() - 300);
@@ -849,10 +762,6 @@ TEST ("stage 6 (0199, layer 6): a zip Kalibre writes is JUCE's to the byte, and 
     const OneZone zone;
     const auto dir = scratch ("Zips");
     std::vector<std::string> juces;
-   #if KALIBRE_TESTS_ASK_JUCE
-    juces = zipsWritten<Juce> (dir);
-    refs::keepOnThisSystem ("streams/zips", juces);
-   #endif
     const auto ours = zipsWritten<Kalibre> (dir);
     std::printf ("    120 zips written and read\n");
     dir.deleteRecursively();
@@ -866,16 +775,7 @@ TEST ("stage 6 (0199, layer 6): zips of no one's making, spoilt and cut short, a
     const OneZone zone;
     const auto dir = scratch ("Spoilt zips");
     std::vector<std::string> juces, juceStarts;
-   #if KALIBRE_TESTS_ASK_JUCE
-    {
-        auto j = zipsSpoilt<Juce> (dir, nullptr);
-        juces = j.lines;
-        refs::keepOnThisSystem ("streams/spoilt-zips", juces);
-        juceStarts = refs::juceWordsOnThisSystem ("streams/spoilt-zips-starts", j.starts);
-    }
-   #else
     juceStarts = refs::juceWordsOnThisSystem ("streams/spoilt-zips-starts", {});
-   #endif
     const auto ours = zipsSpoilt<Kalibre> (dir, &juceStarts);
     std::printf ("    1,500 spoilt zips, %d of their entries read\n", (int) ours.starts.size());
     dir.deleteRecursively();
@@ -888,10 +788,6 @@ TEST ("stage 6 (0199, layer 6): kf::Time made from a date and time is JUCE's, on
 {
     const OneZone zone;
     std::vector<std::string> juces;
-   #if KALIBRE_TESTS_ASK_JUCE
-    juces = times<Juce>();
-    refs::keepOnThisSystem ("streams/times", juces);
-   #endif
     const auto ours = times<Kalibre>();
     CHECK_EQ (apart ("dates", refs::differingOnThisSystem ("streams/times", ours, juces), ours.size()), 0);
 }

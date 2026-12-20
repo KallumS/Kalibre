@@ -139,6 +139,7 @@ HELPERS = ["jmin", "jmax", "jlimit", "jmap", "roundToInt", "isPositiveAndBelow",
 # Words in a file that are JUCE's names but someone else's there, each with whose.
 NOT_JUCES = {
     "Source/Framework/WindowLinux.cpp": {"KeyPress"},          # X11's key event
+    "Tests/App/TestOwnWindowLinux.cpp": {"KeyPress"},          # X11's key event
     "Source/Engine/AuHost.mm": {"AudioUnitEvent"},             # Apple's AudioToolbox type
     "Source/Engine/LadspaAbi.h": {"Gain"},                     # a parameter's name in LADSPA's own interface
     "Source/App/Browser.h": {"Plugins"},                       # the browser's own tab

@@ -11,9 +11,6 @@
 #include "Window.h"
 #include "Edit.h"
 #include "MainHeld.h"   // the main view in a window of Kalibre's own (0199 layer 7, piece 8, step c)
-#if KALIBRE_TESTS_ASK_JUCE
- #include "JuceWindows.h"
-#endif
 
 using namespace kal;
 using kf::String;
@@ -276,18 +273,6 @@ TEST ("battle pass (0197, layer 7): its window is Kalibre's own, the script's vi
     // Mac shrinking it to a smaller screen (CI's) as it does any window: asked of JUCE
     // while it's here (its size rests on the screen, so it isn't kept).
     int juceWidth = 0, juceHeight = 0;
-   #if KALIBRE_TESTS_ASK_JUCE
-    {
-        testing::JuceWindows juce;   // JUCE's DocumentWindow, as KALIBRE_JUCE_WINDOWS=on gave (0199 layer 7)
-        BattlePass theirs (c);
-        theirs.show();
-        kf::messages::runDispatchLoopUntil (50);
-        if (auto* tw = theirs.window()) { juceWidth = tw->getWidth(); juceHeight = tw->getHeight(); }
-        theirs.hide();
-    }
-    CHECK (juceWidth > 0 && juceWidth <= 920);
-    CHECK (juceHeight > 0 && juceHeight <= 780);
-   #endif
     BattlePass bp (c);
     bp.show();
     kf::messages::runDispatchLoopUntil (50);
@@ -296,10 +281,6 @@ TEST ("battle pass (0197, layer 7): its window is Kalibre's own, the script's vi
     CHECK (w != nullptr);
     if (w == nullptr) return;
     CHECK_EQ (w->getName(), String ("DAW Battle Pass"));
-   #if KALIBRE_TESTS_ASK_JUCE
-    CHECK_EQ (w->getWidth(), juceWidth);
-    CHECK_EQ (w->getHeight(), juceHeight);
-   #endif
     // JUCE's rule: the size asked, where the screen has room for it (its title bar too).
     const auto screen = kf::ui::mainScreen() ? kf::ui::mainScreen()->usable() : kf::draw::IntRect { 0, 0, 1440, 900 };
     std::printf ("    %d x %d on a screen of %d x %d\n", w->getWidth(), w->getHeight(), screen.w, screen.h);

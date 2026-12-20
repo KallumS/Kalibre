@@ -5,9 +5,6 @@
 #include "OwnedArray.h"
 #include "References.h"
 
-#if KALIBRE_TESTS_ASK_JUCE
- #include <juce_core/juce_core.h>
-#endif
 
 #include <functional>
 
@@ -80,9 +77,6 @@ std::vector<std::string> run()
 TEST ("kf::OwnedArray (0199 layer 7, piece 6, step 11): what it holds and the order it deletes in, step for step as JUCE's OwnedArray")
 {
     namespace refs = kal::testing::references;
-   #if KALIBRE_TESTS_ASK_JUCE
-    refs::keepText ("containers/owned-array.txt", refs::joined (run<juce::OwnedArray<Item>>()));
-   #endif
     const auto own = run<kf::OwnedArray<Item>>();
     const int apart = refs::differingWords ("containers/owned-array.txt", own);
     std::printf ("    %zu lines, %d apart\n", own.size(), apart);

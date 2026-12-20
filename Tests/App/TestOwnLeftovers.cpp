@@ -5,15 +5,12 @@
 // handled now or cancelled), and Kalibre's own classes on them, none on JUCE's.
 //
 // Since piece 8 of layer 7 (20 December) JUCE's side runs only while JUCE is here
-// (KALIBRE_TESTS_ASK_JUCE); Kalibre's is held to what JUCE's always answered, written out
+// (until JUCE went, 0199 layer 7, piece 9); Kalibre's is held to what JUCE's always answered, written out
 // or kept in Tests/App/References/leftovers/, on every system.
 #include "Check.h"
 #include "References.h"
 #include "Chance.h"   // the same numbers on every system
 #include "Clock.h"
-#if KALIBRE_TESTS_ASK_JUCE
- #include "OwnTypesJuce.h"
-#endif
 #include "BuiltFor.h"   // KF_MAC, KF_WINDOWS, KF_LINUX (0199 layer 7)
 #include "Folders.h"
 #include "Messages.h"
@@ -43,13 +40,6 @@
 #include "VideoView.h"
 #include "Video.h"
 
-#if KALIBRE_TESTS_ASK_JUCE
- #include <juce_events/juce_events.h>
- #include <juce_data_structures/juce_data_structures.h>
- #if KF_MAC || KF_WINDOWS
-  #include <juce_video/juce_video.h>
- #endif
-#endif
 
 #include <algorithm>
 #include <atomic>
@@ -66,11 +56,6 @@
 #include <type_traits>
 #include <vector>
 
-#if KALIBRE_TESTS_ASK_JUCE
- #define KAL_IS_JUCES(base, ...) std::is_base_of_v<juce::base, __VA_ARGS__>
-#else
- #define KAL_IS_JUCES(base, ...) false   // JUCE gone: nothing can be JUCE's
-#endif
 
 namespace
 {
@@ -105,11 +90,6 @@ TEST ("stage 6 (0199, layer 6): a timer's first call comes after its interval, a
     std::vector<double> juceFirst, kfFirst;
     for (int attempt = 0; attempt < 8 && ! ok; ++attempt)   // 8 for a busy machine (3 weren't, 15 December)
     {
-       #if KALIBRE_TESTS_ASK_JUCE
-        Noted<juce::Timer> jt;
-        jt.startTimer (1);
-        std::vector<std::unique_ptr<Noted<juce::Timer>>> js;
-       #endif
         Noted<kf::Timer> kt;
         kt.startTimer (1);
         pump (30);
@@ -117,14 +97,8 @@ TEST ("stage 6 (0199, layer 6): a timer's first call comes after its interval, a
         std::vector<double> started;
         for (const int ms : intervals)
         {
-           #if KALIBRE_TESTS_ASK_JUCE
-            js.push_back (std::make_unique<Noted<juce::Timer>>());
-           #endif
             ks.push_back (std::make_unique<Noted<kf::Timer>>());
             started.push_back (nowMs());
-           #if KALIBRE_TESTS_ASK_JUCE
-            js.back()->startTimer (ms);
-           #endif
             ks.back()->startTimer (ms);
         }
         const auto end = nowMs() + 700;
@@ -140,13 +114,6 @@ TEST ("stage 6 (0199, layer 6): a timer's first call comes after its interval, a
             const auto inTime = [&] (double t) { return t >= intervals[i] - 2 && t <= intervals[i] + 40; };
             if (! inTime (k)) ok = false;
             CHECK (ks[i]->onMessageThread);
-           #if KALIBRE_TESTS_ASK_JUCE
-            const double j = js[i]->calls.empty() ? -1 : js[i]->calls.front() - started[i];
-            juceFirst.push_back (std::round (j));
-            if (! inTime (j)) ok = false;
-            if (std::abs (j - k) > 20) ok = false;
-            CHECK (js[i]->onMessageThread);
-           #endif
         }
     }
     if (! ok) std::printf ("    first calls (ms): %s\n", check::describe (juceFirst, kfFirst).c_str());   // one text (Windows' compiler, Build 911)
@@ -202,22 +169,10 @@ TEST ("stage 6 (0199, layer 6): timers due together come in the order JUCE's do,
     for (int attempt = 0; attempt < 8; ++attempt)   // 8 tries for CI's busy Mac (Build 886: 3 weren't enough)
     {
         jl.clear(); kl.clear();
-       #if KALIBRE_TESTS_ASK_JUCE
-        { Noted<juce::Timer> a, b, c, d, e; script (a, b, c, d, e, jl); }
-       #endif
         { Noted<kf::Timer> a, b, c, d, e; script (a, b, c, d, e, kl); }
-       #if KALIBRE_TESTS_ASK_JUCE
-        if (story (jl) == story (kl)) break;   // a busy machine can hold one side's message thread up
-       #else
         if (sure (kl) == juceSure) break;
-       #endif
     }
     CHECK_EQ (sure (kl), juceSure);
-   #if KALIBRE_TESTS_ASK_JUCE
-    if (story (jl) != story (kl)) std::printf ("    JUCE's %s\n", check::describe (jl, kl).c_str());
-    CHECK_EQ (sure (kl), sure (jl));
-    if (story (jl) != story (kl)) std::printf ("    a busy machine: the later rounds came in another order\n");
-   #endif
     // The order on a quick machine; on a busy one (CI's Mac, Build 884) JUCE's own come in
     // another, and what's checked is that Kalibre's come in the same as JUCE's (above).
     const std::vector<std::string> quick { "A", "C", "C", "A", "E after D", "B0", "D2", "E1", "A and C called on" };
@@ -232,10 +187,6 @@ TEST ("stage 6 (0199, layer 6): a timer started and stopped from another thread 
     // A 1 ms ticker on each side, as in the app: JUCE's timer thread counts a new
     // timer down from its last wake, which may be up to 100 ms before, so with
     // nothing else running even JUCE's own first call can come early.
-   #if KALIBRE_TESTS_ASK_JUCE
-    Noted<juce::Timer> jTick, jt;
-    jTick.startTimer (1);
-   #endif
     Noted<kf::Timer> kTick, kt;
     kTick.startTimer (1);
     pump (30);
@@ -244,9 +195,6 @@ TEST ("stage 6 (0199, layer 6): a timer started and stopped from another thread 
     std::thread other ([&]
     {
         started = nowMs();
-       #if KALIBRE_TESTS_ASK_JUCE
-        jt.startTimer (40);
-       #endif
         kt.startTimer (40);
         go.signal();
     });
@@ -256,17 +204,11 @@ TEST ("stage 6 (0199, layer 6): a timer started and stopped from another thread 
     // Stopped from another thread: no call starts after.
     std::thread stopper ([&]
     {
-       #if KALIBRE_TESTS_ASK_JUCE
-        jt.stopTimer();
-       #endif
         kt.stopTimer();
     });
     stopper.join();
     other.join();
     const auto kn = kt.calls.size();
-   #if KALIBRE_TESTS_ASK_JUCE
-    const auto jn = jt.calls.size();
-   #endif
     pump (150);
     CHECK (! kt.calls.empty());
     // Kalibre's never early.
@@ -276,17 +218,6 @@ TEST ("stage 6 (0199, layer 6): a timer started and stopped from another thread 
     CHECK (! kt.isTimerRunning());
     // Each call 40 ms apart, near enough: 6 in 250 ms (fewer on a busy machine, never more).
     CHECK (kn >= 3 && kn <= 6);
-   #if KALIBRE_TESTS_ASK_JUCE
-    CHECK (! jt.calls.empty());
-    // JUCE's own can be early (it counts from its thread's last wake, which a busy machine
-    // holds back: Build 889, CI's Mac), so it's only said.
-    if (! jt.calls.empty() && jt.calls.front() - started < 37)
-        std::printf ("    JUCE's own first call came early: %.0f ms\n", jt.calls.front() - started);
-    CHECK (jt.onMessageThread);
-    CHECK_EQ (jt.calls.size(), jn);
-    CHECK (! jt.isTimerRunning());
-    CHECK (std::abs ((int) jn - (int) kn) <= 1);
-   #endif
 }
 
 TEST ("stage 6 (0199, layer 7): a timer started while the timer thread is held back is still never early (Build 897, CI's Mac)")
@@ -295,19 +226,11 @@ TEST ("stage 6 (0199, layer 7): a timer started while the timer thread is held b
     // message thread 120 ms. A 40 ms timer started 100 ms into that, from another thread,
     // still waits its 40 ms: the time the thread was held before it started doesn't count.
     // (JUCE's counts it, from its thread's last wake, so its own comes early: only said.)
-   #if KALIBRE_TESTS_ASK_JUCE
-    for (int kalibres = 0; kalibres < 2; ++kalibres)
-   #else
     for (int kalibres = 1; kalibres < 2; ++kalibres)
-   #endif
     {
         kf::WaitableEvent holding;
         Noted<kf::Timer> kHold;
-       #if KALIBRE_TESTS_ASK_JUCE
-        Noted<juce::Timer> jHold;
-       #else
         Noted<kf::Timer> jHold;   // not started: JUCE's turn is only while JUCE is here
-       #endif
         int held = 0;
         auto onHold = [&]
         {
@@ -319,11 +242,7 @@ TEST ("stage 6 (0199, layer 7): a timer started while the timer thread is held b
         jHold.onCall = onHold;
         if (kalibres == 1) kHold.startTimer (1); else jHold.startTimer (1);
         Noted<kf::Timer> kt;
-       #if KALIBRE_TESTS_ASK_JUCE
-        Noted<juce::Timer> jt;
-       #else
         Noted<kf::Timer> jt;
-       #endif
         double started = 0;
         std::thread other ([&]
         {
@@ -366,12 +285,6 @@ TEST ("stage 6 (0199, layer 6): a timer's interval is JUCE's for every rate and 
         said.push_back ("stopped: " + std::to_string (t.getTimerInterval()) + " " + std::to_string (t.isTimerRunning()));
         return said;
     };
-   #if KALIBRE_TESTS_ASK_JUCE
-    {
-        struct J final : public juce::Timer { void timerCallback() override {} } j;
-        refs::keepText ("leftovers/timer-intervals.txt", refs::joined (story (j)));
-    }
-   #endif
     struct K final : public kf::Timer { void timerCallback() override {} } k;
     CHECK_EQ (refs::differingWords ("leftovers/timer-intervals.txt", story (k)), 0);
 }
@@ -430,10 +343,6 @@ std::vector<std::string> changeStory()
 TEST ("stage 6 (0199, layer 6): change messages are folded into one call as JUCE's are: many sent, sent at once, dispatched now, from many threads")
 {
     const auto k = changeStory<kf::ChangeBroadcaster, kf::ChangeListener>();
-   #if KALIBRE_TESTS_ASK_JUCE
-    const auto j = changeStory<juce::ChangeBroadcaster, juce::ChangeListener>();
-    CHECK_EQ (k, j);
-   #endif
     const std::vector<std::string> expected { "|", "x", "y", "|", "x", "y", "now", "|", "x", "y", "now", "|", "|", "y", "|", "told", "no more than sent", "|" };
     CHECK_EQ (k, expected);
 }
@@ -497,10 +406,6 @@ std::vector<std::string> updateStory()
 TEST ("stage 6 (0199, layer 6): an async update handled now, cancelled, asked for during its call and from another thread, as JUCE's")
 {
     const auto k = updateStory<kf::AsyncUpdater>();
-   #if KALIBRE_TESTS_ASK_JUCE
-    const auto j = updateStory<juce::AsyncUpdater>();
-    CHECK_EQ (k, j);
-   #endif
     const std::vector<std::string> expected { "not pending", "|", "pending", "update", "now", "not pending", "|", "not pending", "|", "update", "|",
                                               "update", "|", "pending", "update", "now", "|", "update", "asked during", "update", "|",
                                               "update", "cancelled during", "|", "|", "on the message thread" };
@@ -511,30 +416,29 @@ TEST ("stage 6 (0199, layer 6): Kalibre's timers, change messages and async upda
 {
     using namespace kal;
     std::vector<std::string> juces;
-    auto own = [&] (const char* name, bool isKf, bool isJuce) { if (! isKf || isJuce) juces.push_back (name); };
-    own ("Controller's changes", std::is_base_of_v<kf::ChangeBroadcaster, Controller>, KAL_IS_JUCES (ChangeBroadcaster, Controller));
-    own ("Controller's timer", std::is_base_of_v<kf::Timer, Controller>, KAL_IS_JUCES (Timer, Controller));
-    own ("BattlePass", std::is_base_of_v<kf::Timer, BattlePass>, KAL_IS_JUCES (Timer, BattlePass));
-    own ("Surfaces", std::is_base_of_v<kf::Timer, Surfaces>, KAL_IS_JUCES (Timer, Surfaces));
-    own ("ReaperScript", std::is_base_of_v<kf::Timer, ReaperScript>, KAL_IS_JUCES (Timer, ReaperScript));
-    own ("the picture taker", std::is_base_of_v<kf::Timer, pictures::Taker>, KAL_IS_JUCES (Timer, pictures::Taker));
-    own ("the pictures' changes", std::is_base_of_v<kf::ChangeBroadcaster, std::remove_reference_t<decltype (pictures::changes())>>,
-                                  KAL_IS_JUCES (ChangeBroadcaster, std::remove_reference_t<decltype (pictures::changes())>));
-    own ("DeviceRack's timer", std::is_base_of_v<kf::Timer, DeviceRack>, KAL_IS_JUCES (Timer, DeviceRack));
-    own ("LibraryScanner", std::is_base_of_v<kf::AsyncUpdater, LibraryScanner>, KAL_IS_JUCES (AsyncUpdater, LibraryScanner));
-    own ("AudioCache", std::is_base_of_v<kf::AsyncUpdater, AudioCache>, KAL_IS_JUCES (AsyncUpdater, AudioCache));
-    own ("PluginApart", std::is_base_of_v<kf::AsyncUpdater, PluginApart>, KAL_IS_JUCES (AsyncUpdater, PluginApart));
-    own ("StereoSplitProcessor", std::is_base_of_v<kf::AsyncUpdater, StereoSplitProcessor>, KAL_IS_JUCES (AsyncUpdater, StereoSplitProcessor));
+    auto own = [&] (const char* name, bool isKf) { if (! isKf) juces.push_back (name); };
+    own ("Controller's changes", std::is_base_of_v<kf::ChangeBroadcaster, Controller>);
+    own ("Controller's timer", std::is_base_of_v<kf::Timer, Controller>);
+    own ("BattlePass", std::is_base_of_v<kf::Timer, BattlePass>);
+    own ("Surfaces", std::is_base_of_v<kf::Timer, Surfaces>);
+    own ("ReaperScript", std::is_base_of_v<kf::Timer, ReaperScript>);
+    own ("the picture taker", std::is_base_of_v<kf::Timer, pictures::Taker>);
+    own ("the pictures' changes", std::is_base_of_v<kf::ChangeBroadcaster, std::remove_reference_t<decltype (pictures::changes())>>);
+    own ("DeviceRack's timer", std::is_base_of_v<kf::Timer, DeviceRack>);
+    own ("LibraryScanner", std::is_base_of_v<kf::AsyncUpdater, LibraryScanner>);
+    own ("AudioCache", std::is_base_of_v<kf::AsyncUpdater, AudioCache>);
+    own ("PluginApart", std::is_base_of_v<kf::AsyncUpdater, PluginApart>);
+    own ("StereoSplitProcessor", std::is_base_of_v<kf::AsyncUpdater, StereoSplitProcessor>);
     // Who listens to the controller.
-    own ("Arrange", std::is_base_of_v<kf::ChangeListener, Arrange>, KAL_IS_JUCES (ChangeListener, Arrange));
-    own ("Browser", std::is_base_of_v<kf::ChangeListener, Browser>, KAL_IS_JUCES (ChangeListener, Browser));
-    own ("LowerZone", std::is_base_of_v<kf::ChangeListener, LowerZone>, KAL_IS_JUCES (ChangeListener, LowerZone));
-    own ("MainView", std::is_base_of_v<kf::ChangeListener, MainView>, KAL_IS_JUCES (ChangeListener, MainView));
-    own ("Mixer", std::is_base_of_v<kf::ChangeListener, Mixer>, KAL_IS_JUCES (ChangeListener, Mixer));
-    own ("PianoRoll", std::is_base_of_v<kf::ChangeListener, PianoRoll>, KAL_IS_JUCES (ChangeListener, PianoRoll));
-    own ("PluginManagerView", std::is_base_of_v<kf::ChangeListener, PluginManagerView>, KAL_IS_JUCES (ChangeListener, PluginManagerView));
-    own ("SampleEditor", std::is_base_of_v<kf::ChangeListener, SampleEditor>, KAL_IS_JUCES (ChangeListener, SampleEditor));
-    own ("TopBar", std::is_base_of_v<kf::ChangeListener, TopBar>, KAL_IS_JUCES (ChangeListener, TopBar));
+    own ("Arrange", std::is_base_of_v<kf::ChangeListener, Arrange>);
+    own ("Browser", std::is_base_of_v<kf::ChangeListener, Browser>);
+    own ("LowerZone", std::is_base_of_v<kf::ChangeListener, LowerZone>);
+    own ("MainView", std::is_base_of_v<kf::ChangeListener, MainView>);
+    own ("Mixer", std::is_base_of_v<kf::ChangeListener, Mixer>);
+    own ("PianoRoll", std::is_base_of_v<kf::ChangeListener, PianoRoll>);
+    own ("PluginManagerView", std::is_base_of_v<kf::ChangeListener, PluginManagerView>);
+    own ("SampleEditor", std::is_base_of_v<kf::ChangeListener, SampleEditor>);
+    own ("TopBar", std::is_base_of_v<kf::ChangeListener, TopBar>);
     if (! juces.empty()) std::printf ("    still JUCE's: %s\n", check::describe (juces, std::vector<std::string>()).c_str());
     CHECK (juces.empty());
 
@@ -724,63 +628,6 @@ std::string valueOf (const kf::PropertiesFile& p, const std::string& key) { retu
 void setText (kf::PropertiesFile& p, const std::string& key, const std::string& v) { p.setValue (kf::String (key), kf::String (v)); }
 int intOf (const kf::PropertiesFile& p, const std::string& key, int d) { return p.getIntValue (kf::String (key), d); }
 
-#if KALIBRE_TESTS_ASK_JUCE
-juce::PropertiesFile::Options juceOptions (int msBeforeSaving)
-{
-    juce::PropertiesFile::Options o;
-    o.applicationName = "Kalibre";
-    o.millisecondsBeforeSaving = msBeforeSaving;
-    return o;
-}
-std::unique_ptr<juce::PropertiesFile> juceSettings (const kf::File& f, int msBeforeSaving)
-{
-    return std::make_unique<juce::PropertiesFile> (kal::toJuce (f), juceOptions (msBeforeSaving));
-}
-void make (juce::PropertiesFile& p, const std::vector<Change>& changes)
-{
-    for (auto& c : changes)
-    {
-        const juce::String n = juce::String::fromUTF8 (c.name.c_str());
-        switch (c.kind)
-        {
-            case Change::whole: p.setValue (n, c.number); break;
-            case Change::yesNo: p.setValue (n, c.yes); break;
-            case Change::decimal: p.setValue (n, c.value); break;
-            case Change::words: p.setValue (n, juce::String::fromUTF8 (c.text.c_str())); break;
-            case Change::empty: p.setValue (n, juce::String()); break;
-            case Change::removed: p.removeValue (n); break;
-        }
-    }
-}
-std::vector<std::string> pairsOf (juce::PropertiesFile& p)
-{
-    std::vector<std::string> out;
-    auto& all = p.getAllProperties();
-    for (int i = 0; i < all.size(); ++i)
-        out.push_back (all.getAllKeys()[i].toStdString() + " = " + all.getAllValues()[i].toStdString());
-    return out;
-}
-std::vector<std::string> readingsOf (juce::PropertiesFile& p)
-{
-    std::vector<std::string> out;
-    for (auto& k : p.getAllProperties().getAllKeys())
-    {
-        const double d = p.getDoubleValue (k, -1.5);
-        out.push_back (std::to_string (p.getIntValue (k, -7)) + (p.getBoolValue (k, true) ? " yes " : " no ") + juce::String (d, 17).toStdString()
-                       + (p.containsKey (k) ? "" : " missing"));
-    }
-    return out;
-}
-std::vector<std::string> keysOf (juce::PropertiesFile& p)
-{
-    std::vector<std::string> out;
-    for (auto& k : p.getAllProperties().getAllKeys()) out.push_back (k.toStdString());
-    return out;
-}
-std::string valueOf (juce::PropertiesFile& p, const std::string& key) { return p.getValue (juce::String::fromUTF8 (key.c_str())).toStdString(); }
-void setText (juce::PropertiesFile& p, const std::string& key, const std::string& v) { p.setValue (juce::String::fromUTF8 (key.c_str()), juce::String::fromUTF8 (v.c_str())); }
-int intOf (juce::PropertiesFile& p, const std::string& key, int d) { return p.getIntValue (juce::String::fromUTF8 (key.c_str()), d); }
-#endif
 
 // The whole of a round, one side's: the values as set, needing to be saved, saved, the
 // file's bytes, changed again and saved over, then read back: the same names, values and
@@ -888,23 +735,9 @@ TEST ("stage 6 (0199, layer 6): a settings file Kalibre writes is JUCE's Propert
         const auto second = changesByChance (rng, names);
         const auto kFile = folder.getChildFile ("kalibre " + kf::String (round) + ".settings");
         for (auto& l : settingsRound (ownSettings, kFile, first, second)) ours.push_back (std::to_string (round) + " " + l);
-       #if KALIBRE_TESTS_ASK_JUCE
-        const auto jFile = folder.getChildFile ("juce " + kf::String (round) + ".settings");
-        for (auto& l : settingsRound (juceSettings, jFile, first, second)) juces.push_back (std::to_string (round) + " " + l);
-        // Each read by the other: JUCE's reading of Kalibre's file, Kalibre's of JUCE's.
-        auto jOfKf = juceSettings (kFile, -1);
-        auto kOfJ = ownSettings (jFile, -1);
-        auto jOfJ = juceSettings (jFile, -1);
-        if (pairsOf (*jOfKf) != pairsOf (*jOfJ) || pairsOf (*kOfJ) != pairsOf (*jOfJ) || readingsOf (*kOfJ) != readingsOf (*jOfJ) || ! jOfKf->isValidFile())
-            if (++differ <= 6) std::printf ("    round %d: read by the other, %s\n", round, check::describe (pairsOf (*kOfJ), pairsOf (*jOfJ)).substr (0, 600).c_str());
-        jFile.deleteFile();
-       #endif
         kFile.deleteFile();
     }
     // A file per system (Build 910: Linux's JUCE answered a few rounds otherwise than the Mac's).
-   #if KALIBRE_TESTS_ASK_JUCE
-    refs::keepOnThisSystem ("leftovers/settings-files", juces);
-   #endif
     const int apart = refs::differingOnThisSystem ("leftovers/settings-files", ours, juces);
     std::printf ("    leftovers/settings-files: %d of %zu apart from JUCE's\n", apart, ours.size());
     CHECK_EQ (rounds, 300);
@@ -935,20 +768,11 @@ TEST ("stage 6 (0199, layer 6): a settings file that won't read is empty as JUCE
         // Written afresh for each side: each saves its change over it when it's done.
         f.replaceWithData (bytes.data(), bytes.size());
         for (auto& l : oddFile (ownSettings, f, saved)) ours.push_back (l);
-       #if KALIBRE_TESTS_ASK_JUCE
-        f.replaceWithData (bytes.data(), bytes.size());
-        for (auto& l : oddFile (juceSettings, f, saved)) juces.push_back (l);
-       #endif
     }
     // Not there at all: read, empty.
     const auto none = folder.getChildFile ("not there.settings");
     auto k = ownSettings (none, -1);
     ours.push_back ("not there: valid " + std::to_string (k->isValidFile()) + ", " + std::to_string (pairsOf (*k).size()) + " values");
-   #if KALIBRE_TESTS_ASK_JUCE
-    auto j = juceSettings (none, -1);
-    juces.push_back ("not there: valid " + std::to_string (j->isValidFile()) + ", " + std::to_string (pairsOf (*j).size()) + " values");
-    refs::keepText ("leftovers/odd-settings.txt", refs::joined (juces));
-   #endif
     CHECK_EQ (refs::differingWords ("leftovers/odd-settings.txt", ours), 0);
     folder.deleteRecursively();
 }
@@ -958,10 +782,6 @@ TEST ("stage 6 (0199, layer 6): a settings change is saved 3 seconds later as JU
     const auto folder = settingsScratch();
     struct Told final : kf::ChangeListener { int n = 0; void changeListenerCallback (kf::ChangeBroadcaster*) override { ++n; } } told;
     const auto ours = timedSaving (ownSettings, told, folder.getChildFile ("timed kalibre.settings"));
-   #if KALIBRE_TESTS_ASK_JUCE
-    struct JTold final : juce::ChangeListener { int n = 0; void changeListenerCallback (juce::ChangeBroadcaster*) override { ++n; } } jtold;
-    refs::keepText ("leftovers/timed-settings.txt", refs::joined (timedSaving (juceSettings, jtold, folder.getChildFile ("timed juce.settings"))));
-   #endif
     CHECK_EQ (refs::differingWords ("leftovers/timed-settings.txt", ours), 0);
     CHECK (ours.size() > 6 && ours[6].find ("browser") != std::string::npos);
     folder.deleteRecursively();
@@ -1028,12 +848,6 @@ TEST ("stage 6 (0199, layer 6): Kalibre's window reads an older Kalibre's settin
         CHECK_EQ (back->getValue ("hiddenInTopBar"), kf::String ("Grid|Tap"));
         CHECK_EQ (back->getDoubleValue ("textSize"), (double) theme::scale());
         CHECK_EQ (back->getIntValue ("theme", -1), theme::currentPalette());
-       #if KALIBRE_TESTS_ASK_JUCE
-        // And JUCE's own reading of it is Kalibre's.
-        auto juces = juceSettings (file, -1);
-        CHECK (juces->isValidFile());
-        CHECK_EQ (pairsOf (*back), pairsOf (*juces));
-       #endif
     }
     file.deleteFile();
     if (was) file.replaceWithData (before.data(), before.size());
@@ -1106,29 +920,12 @@ TEST ("stage 6 (0199, layer 6): a film on the Mac and Windows, as JUCE's: length
         std::snprintf (line, sizeof (line), format, values...);
         to.push_back (line);
     };
-   #if KALIBRE_TESTS_ASK_JUCE
-    juce::VideoComponent theirs (false);
-    #if KF_WINDOWS
-    // JUCE's DirectShow film is drawn in a child of its window's: it opens only on a
-    // window ("Can't create window" otherwise), as the Video tab's always was.
-    theirs.setBounds (0, 0, 160, 90);
-    theirs.addToDesktop (0);
-    #endif
-    const auto theirsAt = [&] (double at) { return std::abs (theirs.getPlayPosition() - at) < 1.0e-3; };
-   #else
     const auto theirsAt = [] (double) { return true; };
-   #endif
     CHECK (kf::ui::Video::available());
     const auto r = mine.load (file);
     CHECK (r.wasOk());
     CHECK (mine.isOpen());
     say (ours, "loaded %d", (int) r.wasOk());
-   #if KALIBRE_TESTS_ASK_JUCE
-    say (juces, "loaded %d", (int) theirs.load (kal::toJuce (file)).wasOk());
-    CHECK (theirs.isVideoOpen());
-    CHECK (waitFor ([&] { return theirs.getVideoDuration() > 0 && ! theirs.getVideoNativeSize().isEmpty(); }, 5000));
-    say (juces, "%.6f seconds, %d by %d", theirs.getVideoDuration(), theirs.getVideoNativeSize().getWidth(), theirs.getVideoNativeSize().getHeight());
-   #endif
     CHECK (waitFor ([&] { return mine.getDuration() > 0 && ! mine.getNativeSize().isEmpty(); }, 5000));
     say (ours, "%.6f seconds, %d by %d", mine.getDuration(), (int) mine.getNativeSize().width, (int) mine.getNativeSize().height);
     CHECK (std::abs (mine.getDuration() - 3.0) < 1.0e-6);
@@ -1138,22 +935,10 @@ TEST ("stage 6 (0199, layer 6): a film on the Mac and Windows, as JUCE's: length
    #if ! KF_WINDOWS
     say (ours, "volume %g", (double) mine.getVolume());
    #endif
-   #if KALIBRE_TESTS_ASK_JUCE
-    theirs.setAudioVolume (0.0f);
-    // JUCE's DirectShow film reads its volume without looking at the answer: a film with no
-    // sound (this one) has none to give, and JUCE's is whatever was in its memory (185262,
-    // Build 902). Kalibre's gives the volume it was set to (a difference kept, in 0199).
-    #if ! KF_WINDOWS
-    say (juces, "volume %g", (double) theirs.getAudioVolume());
-    #endif
-   #endif
     // Sought to a place, each lands on it, to the frame.
     for (const double at : { 1.5, 0.25, 2.75, 0.0, 2.05 })
     {
         mine.setPosition (at);
-       #if KALIBRE_TESTS_ASK_JUCE
-        theirs.setPlayPosition (at);
-       #endif
         CHECK (waitFor ([&] { return std::abs (mine.getPosition() - at) < 1.0e-3 && theirsAt (at); }, 3000));
     }
     // The picture changes with the place: red, green, blue.
@@ -1161,50 +946,24 @@ TEST ("stage 6 (0199, layer 6): a film on the Mac and Windows, as JUCE's: length
     CHECK_EQ (colours, std::string ("rgbr"));
     // Played and stopped: it moves on, as fast as the clock (a second a second), and stops.
     mine.setPosition (0.5);
-   #if KALIBRE_TESTS_ASK_JUCE
-    theirs.setPlayPosition (0.5);
-   #endif
     waitFor ([&] { return std::abs (mine.getPosition() - 0.5) < 1.0e-3 && theirsAt (0.5); }, 3000);
     mine.play();
     CHECK (mine.isPlaying());
-   #if KALIBRE_TESTS_ASK_JUCE
-    theirs.play();
-    CHECK (theirs.isPlaying());
-    const auto theirsMoving = [&] { return theirs.getPlayPosition() > 0.55; };
-   #else
     const auto theirsMoving = [] { return true; };
-   #endif
     // Each moving (a busy Mac can take a while to start one).
     CHECK (waitFor ([&] { return mine.getPosition() > 0.55 && theirsMoving(); }, 3000));
     const double mineFrom = mine.getPosition(), from = nowMs();
-   #if KALIBRE_TESTS_ASK_JUCE
-    const double theirsFrom = theirs.getPlayPosition();
-   #endif
     pump (400);
     const double took = (nowMs() - from) / 1000.0;
     const double speed = (mine.getPosition() - mineFrom) / took;
     CHECK (speed > 0.75 && speed < 1.25);
-   #if KALIBRE_TESTS_ASK_JUCE
-    const double theirSpeed = (theirs.getPlayPosition() - theirsFrom) / took;
-    CHECK (std::abs (speed - theirSpeed) < 0.25);
-    theirs.stop();
-    say (juces, "stopped: playing %d", (int) theirs.isPlaying());
-   #endif
     mine.stop();
     say (ours, "stopped: playing %d", (int) mine.isPlaying());
     // Played to its end: stopped and back at the start, as JUCE's.
     mine.setPosition (2.8);
-   #if KALIBRE_TESTS_ASK_JUCE
-    theirs.setPlayPosition (2.8);
-   #endif
     waitFor ([&] { return std::abs (mine.getPosition() - 2.8) < 1.0e-3 && theirsAt (2.8); }, 3000);
     mine.play();
-   #if KALIBRE_TESTS_ASK_JUCE
-    theirs.play();
-    const auto theirsDone = [&] { return ! theirs.isPlaying() && theirs.getPlayPosition() < 0.01; };
-   #else
     const auto theirsDone = [] { return true; };
-   #endif
     CHECK (waitFor ([&] { return ! mine.isPlaying() && mine.getPosition() < 0.01 && theirsDone(); }, 3000));
     say (ours, "at its end: playing %d, at %.6f", (int) mine.isPlaying(), mine.getPosition());
     // Closed: nothing open, length 0.
@@ -1213,17 +972,8 @@ TEST ("stage 6 (0199, layer 6): a film on the Mac and Windows, as JUCE's: length
     // A file that isn't there opens as JUCE's does (the system says nothing yet), and has no length.
     const auto none = file.getSiblingFile ("not there.mov");
     say (ours, "not there: loaded %d", (int) mine.load (none).wasOk());
-   #if KALIBRE_TESTS_ASK_JUCE
-    say (juces, "at its end: playing %d, at %.6f", (int) theirs.isPlaying(), theirs.getPlayPosition());
-    theirs.closeVideo();
-    say (juces, "closed: open %d, %.6f seconds", (int) theirs.isVideoOpen(), theirs.getVideoDuration());
-    say (juces, "not there: loaded %d", (int) theirs.load (kal::toJuce (none)).wasOk());
-   #endif
     pump (300);
     say (ours, "not there: %.6f seconds", mine.getDuration());
-   #if KALIBRE_TESTS_ASK_JUCE
-    say (juces, "not there: %.6f seconds", theirs.getVideoDuration());
-   #endif
     const auto kept = refs::juceWordsOnThisSystem ("leftovers/film", juces);
     if (ours != kept) std::printf ("    JUCE's %s\n", check::describe (ours, kept).c_str());
     CHECK_EQ (ours, kept);

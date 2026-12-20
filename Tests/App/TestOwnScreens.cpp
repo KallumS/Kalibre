@@ -10,9 +10,6 @@
 #include "References.h"
 #include "Screens.h"
 
-#if KALIBRE_TESTS_ASK_JUCE
- #include <juce_gui_basics/juce_gui_basics.h>
-#endif
 
 #include <cmath>
 #include <cstdio>
@@ -40,54 +37,6 @@ std::string describe (const std::optional<kf::ui::Screen>& s) { return s ? descr
 struct Box { int x, y, w, h; };
 struct Made { Box pixels, usable; double scale; };
 
-#if KALIBRE_TESTS_ASK_JUCE
-// JUCE's updateToLogical is private: reached the one way C++ allows, an explicit
-// instantiation naming it (the tests only).
-struct UpdateToLogical { using type = void (juce::Displays::*)(); };
-template <typename Tag, typename Tag::type member>
-struct Reach { friend typename Tag::type reached (Tag) { return member; } };
-typename UpdateToLogical::type reached (UpdateToLogical);
-template struct Reach<UpdateToLogical, &juce::Displays::updateToLogical>;
-
-kf::ui::Screen fromJuce (const juce::Displays::Display& d)
-{
-    kf::ui::Screen s;
-    s.area = { d.logicalBounds.getX(), d.logicalBounds.getY(), d.logicalBounds.getWidth(), d.logicalBounds.getHeight() };
-    s.userArea = { d.userBounds.getX(), d.userBounds.getY(), d.userBounds.getWidth(), d.userBounds.getHeight() };
-    s.pixels = { d.physicalBounds.getX(), d.physicalBounds.getY(), d.physicalBounds.getWidth(), d.physicalBounds.getHeight() };
-    s.scale = d.scale;
-    s.dpi = d.dpi;
-    s.main = d.isMain;
-    s.safe = { d.safeAreaInsets.getTop(), d.safeAreaInsets.getLeft(), d.safeAreaInsets.getBottom(), d.safeAreaInsets.getRight() };
-    return s;
-}
-
-
-// Laid out by JUCE's own code: the real screens put back after.
-std::vector<kf::ui::Screen> juceLaidOut (const std::vector<Made>& made)
-{
-    auto& displays = const_cast<juce::Displays&> (juce::Desktop::getInstance().getDisplays());
-    const auto real = displays.displays;
-    displays.displays.clear();
-    for (auto& m : made)
-    {
-        juce::Displays::Display d {};
-        d.physicalBounds = { m.pixels.x, m.pixels.y, m.pixels.w, m.pixels.h };
-        d.logicalBounds = d.physicalBounds.toFloat();
-        d.userBounds = juce::Rectangle<int> (m.usable.x, m.usable.y, m.usable.w, m.usable.h).toFloat();
-        d.scale = m.scale;
-        d.dpi = 96.0 * m.scale;
-        d.isMain = displays.displays.isEmpty();
-        displays.displays.add (d);
-    }
-    (displays.*reached (UpdateToLogical {})) ();
-    std::vector<kf::ui::Screen> out;
-    for (auto& d : displays.displays) out.push_back (fromJuce (d));
-    displays.displays = real;
-    return out;
-}
-
-#endif
 
 std::vector<kf::ui::Screen> kalibresLaidOut (const std::vector<Made>& made)
 {
@@ -109,51 +58,6 @@ std::vector<kf::ui::Screen> kalibresLaidOut (const std::vector<Made>& made)
 
 TEST ("stage 6 (0199, layer 7, piece 6, step 11): Kalibre's own screens are JUCE's Displays: each screen's area, usable area, pixels, scale, dots per inch, which is the main one and its notch; the pointer where JUCE says, Kalibre in front as JUCE says")
 {
-   #if KALIBRE_TESTS_ASK_JUCE
-    const auto mine = kf::ui::screens();
-    const auto& theirs = juce::Desktop::getInstance().getDisplays().displays;
-    CHECK_EQ (mine.size(), (size_t) theirs.size());
-    for (size_t i = 0; i < std::min (mine.size(), (size_t) theirs.size()); ++i)
-    {
-        const auto a = describe (mine[i]), b = describe (fromJuce (theirs.getReference ((int) i)));
-        std::printf ("    screen %d: %s\n", (int) i, a.c_str());
-        CHECK_EQ (a, b);
-    }
-    // The main one, and a screen for points and rectangles all over and around them.
-    if (auto m = kf::ui::mainScreen(); m && theirs.size() > 0)
-        CHECK_EQ (describe (*m), describe (fromJuce (*juce::Desktop::getInstance().getDisplays().getPrimaryDisplay())));
-    const auto all = juce::Desktop::getInstance().getDisplays().getTotalBounds (false);
-    std::mt19937 random (902);
-    kal::testing::Uniform<int> xs (all.getX() - 300, all.getRight() + 300), ys (all.getY() - 300, all.getBottom() + 300), sizes (1, 900);
-    int apart = 0;
-    for (int i = 0; i < 2000; ++i)
-    {
-        // Each draw a statement of its own: C++ leaves the order of a call's arguments, and of
-        // + * |'s two sides, to the compiler, and Windows' and Linux's draw them the other
-        // way round from the Mac's (Build 908).
-        const auto px = (float) xs (random) + 0.5f;
-        const juce::Point<float> p (px, (float) ys (random) + 0.25f);
-        const auto a = kf::ui::screenAt ({ p.x, p.y });
-        const auto* b = juce::Desktop::getInstance().getDisplays().getDisplayForPoint (p);
-        if ((a.has_value() != (b != nullptr)) || (a && describe (*a) != describe (fromJuce (*b)))) ++apart;
-        const int rx = xs (random), ry = ys (random), rw = sizes (random), rh = sizes (random);
-        const juce::Rectangle<int> r (rx, ry, rw, rh);
-        const auto c = kf::ui::screenFor ({ r.getX(), r.getY(), r.getWidth(), r.getHeight() });
-        const auto* d = juce::Desktop::getInstance().getDisplays().getDisplayForRect (r);
-        if ((c.has_value() != (d != nullptr)) || (c && describe (*c) != describe (fromJuce (*d)))) ++apart;
-    }
-    std::printf ("    4000 points and rectangles, %d found on another screen than JUCE's\n", apart);
-    CHECK_EQ (apart, 0);
-    const auto pointer = kf::ui::pointerNow();
-    const auto juces = juce::Desktop::getInstance().getMainMouseSource().getScreenPosition();
-    std::printf ("    the pointer at %.2f, %.2f (JUCE's %.2f, %.2f)\n", pointer.x, pointer.y, juces.x, juces.y);
-    CHECK (std::abs (pointer.x - juces.x) < 0.01f && std::abs (pointer.y - juces.y) < 0.01f);
-    CHECK_EQ (kf::ui::buttonsHeldNow(), juce::ComponentPeer::getCurrentModifiersRealtime().isAnyMouseButtonDown());
-   #if ! KF_LINUX
-    // On Linux JUCE's is whether one of its own windows had the keys last; Kalibre's its own windows'.
-    CHECK_EQ (kf::ui::inFront(), juce::Process::isForegroundProcess());
-   #endif
-   #else
     // JUCE gone: Kalibre's answers with each other.
     const auto mine = kf::ui::screens();
     CHECK (! mine.empty());
@@ -165,7 +69,6 @@ TEST ("stage 6 (0199, layer 7, piece 6, step 11): Kalibre's own screens are JUCE
         CHECK (m->main);
         CHECK_EQ (describe (kf::ui::screenAt ({ m->area.x + m->area.w / 2, m->area.y + m->area.h / 2 })), describe (*m));
     }
-   #endif
 }
 
 namespace
@@ -193,43 +96,6 @@ struct KfScreens
     std::pair<float, float> points (float x, float y) { const auto e = kf::ui::pointsOf ({ x, y }, laid); return { e.x, e.y }; }
     void done() {}
 };
-#if KALIBRE_TESTS_ASK_JUCE
-struct JuceScreens
-{
-    juce::Displays& displays = const_cast<juce::Displays&> (juce::Desktop::getInstance().getDisplays());
-    juce::Array<juce::Displays::Display> real = displays.displays;
-    std::vector<kf::ui::Screen> layOut (const std::vector<Made>& made)
-    {
-        const auto theirs = juceLaidOut (made);
-        // Found as JUCE's finds them, with JUCE's own laid out so.
-        displays.displays.clear();
-        for (auto& t : theirs)
-        {
-            juce::Displays::Display d {};
-            d.logicalBounds = { t.area.x, t.area.y, t.area.w, t.area.h };
-            d.userBounds = { t.userArea.x, t.userArea.y, t.userArea.w, t.userArea.h };
-            d.physicalBounds = { t.pixels.x, t.pixels.y, t.pixels.w, t.pixels.h };
-            d.scale = t.scale;
-            d.dpi = t.dpi;
-            d.isMain = t.main;
-            displays.displays.add (d);
-        }
-        return theirs;
-    }
-    std::string at (float x, float y)
-    {
-        const auto* b = displays.getDisplayForPoint (juce::Point<float> (x, y));
-        return b != nullptr ? describe (fromJuce (*b)) : std::string ("(none)");
-    }
-    std::string forRect (Box r)
-    {
-        const auto* d = displays.getDisplayForRect ({ r.x, r.y, r.w, r.h });
-        return d != nullptr ? describe (fromJuce (*d)) : std::string ("(none)");
-    }
-    std::pair<float, float> points (float x, float y) { const auto f = displays.physicalToLogical (juce::Point<float> (x, y)); return { f.x, f.y }; }
-    void done() { displays.displays = real; }
-};
-#endif
 
 struct Layouts { std::vector<std::string> lines; std::vector<std::pair<float, float>> points; };
 
@@ -273,13 +139,6 @@ std::string asText (const std::vector<std::pair<float, float>>& points)
 
 TEST ("stage 6 (0199, layer 7, piece 6, step 11): screens side by side at different densities are laid out in points as JUCE's Displays lay them out, and found for a point, a rectangle and a pixel as JUCE's find them")
 {
-   #if KALIBRE_TESTS_ASK_JUCE
-    {
-        const auto juces = laidOut<JuceScreens>();
-        refs::keepLines ("screens/layouts.txt", juces.lines);
-        refs::keepText ("screens/points.txt", kf::String (asText (juces.points)));
-    }
-   #endif
     const auto ours = laidOut<KfScreens>();
     int differ = refs::differingLines ("screens/layouts.txt", ours.lines);
     const auto kept = kf::fromLines (refs::kept ("screens/points.txt"));

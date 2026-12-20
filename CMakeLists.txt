@@ -38,7 +38,7 @@ if(MSVC)
     add_compile_definitions(NOMINMAX _CRT_SECURE_NO_WARNINGS _USE_MATH_DEFINES)
 endif()
 
-option(KALIBRE_BUILD_APP   "Build the app (downloads JUCE and the plug-in SDKs)" ON)
+option(KALIBRE_BUILD_APP   "Build the app (downloads the plug-in SDKs and the libraries in cmake/App.cmake)" ON)
 option(KALIBRE_BUILD_TESTS "Build the tests" ON)
 
 #==============================================================================

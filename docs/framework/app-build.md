@@ -79,6 +79,8 @@ None.
 
 ## Parity with JUCE
 
+**JUCE gone (0199 layer 7, piece 9, 20 December).** Every row below was checked with JUCE's side asked live, on each system CI builds, up to Build 915, the last with JUCE (Builds 910 to 915 also wrote JUCE's answers down on each system); "JUCE's way" says what JUCE did then. JUCE's app maker (`juce_add_gui_app`) and its Open Recent menu template went with it; the rows were proved against JUCE's before.
+
 | Feature | Checked by | JUCE's way | Kalibre's own |
 | --- | --- | --- | --- |
 | The Mac's Info.plist, key for key | `plutil -convert json` of both, compared (16 December, below) | passes | passes: the same keys and values |

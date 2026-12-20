@@ -8,7 +8,7 @@
 // the rest of the computer's list is its own, held to JUCE's live while JUCE is here.
 // Kalibre's own are driven as themselves, and the device manager is Kalibre's own
 // (JUCE's ported: an API move).
-#include "References.h"   // KALIBRE_TESTS_ASK_JUCE
+#include "References.h"   // JUCE's answers, kept (0199 layer 7, pieces 8 and 9)
 #include "Check.h"
 #include "Threads.h"
 #include "BuiltFor.h"   // KF_MAC, KF_WINDOWS, KF_LINUX (0199 layer 7)
@@ -35,19 +35,10 @@ struct Kind
 {
     const char* own;
     const char* keptAs;   // its kept answers' name
-   #if KALIBRE_TESTS_ASK_JUCE
-    juce::WASAPIDeviceMode juce;
-   #endif
 };
-#if KALIBRE_TESTS_ASK_JUCE
-const Kind kinds[] { { owndevices::wasapiTypeName, "shared", juce::WASAPIDeviceMode::shared },
-                     { owndevices::wasapiExclusiveTypeName, "exclusive", juce::WASAPIDeviceMode::exclusive },
-                     { owndevices::wasapiLowLatencyTypeName, "low-latency", juce::WASAPIDeviceMode::sharedLowLatency } };
-#else
 const Kind kinds[] { { owndevices::wasapiTypeName, "shared" },
                      { owndevices::wasapiExclusiveTypeName, "exclusive" },
                      { owndevices::wasapiLowLatencyTypeName, "low-latency" } };
-#endif
 
 std::unique_ptr<kf::audio::DeviceType> ownKind (const char* name)
 {
@@ -91,23 +82,6 @@ struct Counter final : public kf::audio::DeviceCallback, Counts
     void audioDeviceStopped() override { stops.fetch_add (1); }
 };
 
-#if KALIBRE_TESTS_ASK_JUCE
-struct JuceCounter final : public juce::AudioIODeviceCallback, Counts
-{
-    void audioDeviceIOCallbackWithContext (const float* const* in, int numIns, float* const* o, int numOuts, int n, const juce::AudioIODeviceCallbackContext&) override
-    {
-        block (in, numIns, o, numOuts, n);
-    }
-    void audioDeviceAboutToStart (juce::AudioIODevice* d) override { size = d->getCurrentBufferSizeSamples(); rate = d->getCurrentSampleRate(); starts.fetch_add (1); }
-    void audioDeviceStopped() override { stops.fetch_add (1); }
-};
-juce::BigInteger juceTwo()
-{
-    juce::BigInteger two;
-    two.setRange (0, 2, true);
-    return two;
-}
-#endif
 
 bool anyDevice()
 {
@@ -196,26 +170,12 @@ TEST ("devices (0193, layer 6): Kalibre's own WASAPI lists Windows' devices as J
         if (mine == nullptr) continue;
         mine->scanForDevices();
         std::printf ("  %s\n", k.own);
-       #if KALIBRE_TESTS_ASK_JUCE
-        std::unique_ptr<juce::AudioIODeviceType> theirs (juce::AudioIODeviceType::createAudioIODeviceType_WASAPI (k.juce));
-        CHECK (theirs != nullptr);
-        if (theirs != nullptr) theirs->scanForDevices();
-       #endif
         std::vector<std::string> ours, juces;
         for (bool inputs : { false, true })
         {
             const auto m = listed (*mine, inputs);
             for (auto& l : m) std::printf ("    %s\n", l.c_str());
             for (auto& l : m) if (l.rfind ("  ", 0) == 0 && isCable (l)) ours.push_back (l);
-           #if KALIBRE_TESTS_ASK_JUCE
-            if (theirs == nullptr) continue;
-            const auto t = listed (*theirs, inputs);
-            CHECK_EQ (t.size(), m.size());
-            for (size_t i = 0; i < std::min (t.size(), m.size()); ++i)
-                if (t[i] != m[i]) { std::printf ("    DIFFERENT: JUCE's %s\n", t[i].c_str()); CHECK (false); }
-            for (auto& l : t) if (l.rfind ("  ", 0) == 0 && isCable (l)) juces.push_back (l);
-            CHECK_EQ (owndevices::ownTypeFor (String (theirs->getTypeName().toRawUTF8())), String (k.own));
-           #endif
         }
         // VB-CABLE's ends (CI's), kept as JUCE listed them.
         if (! ours.empty() || refs::file (refs::perSystem (kf::String ("devices/wasapi-listed-") + k.keptAs)).existsAsFile())
@@ -239,12 +199,6 @@ TEST ("devices (0193, layer 6): Kalibre's own WASAPI plays an output and an inpu
         std::printf ("  %s: %s with %s\n", k.own, out.toRawUTF8(), in.toRawUTF8());
         const std::vector<std::string> ours { played<Counter> (*mine, out, in, channels (3)) };
         std::vector<std::string> juces;
-       #if KALIBRE_TESTS_ASK_JUCE
-        std::unique_ptr<juce::AudioIODeviceType> theirs (juce::AudioIODeviceType::createAudioIODeviceType_WASAPI (k.juce));
-        if (theirs == nullptr) { CHECK (false); continue; }
-        theirs->scanForDevices();
-        juces.push_back (played<JuceCounter> (*theirs, toJ (out), toJ (in), juceTwo()));
-       #endif
         // Where JUCE's can't open this way (exclusive or low latency may not be offered), neither
         // does Kalibre's. Kept only for VB-CABLE (CI's); elsewhere JUCE's own while it's here.
         if (isCableOut (out) && isCableIn (in)) sameAsJuce (kf::String ("devices/wasapi-played-") + k.keptAs, ours, juces);

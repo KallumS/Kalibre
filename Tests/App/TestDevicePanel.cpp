@@ -12,11 +12,6 @@
 #include "Editors.h"
 #include "References.h"
 #include "Resizing.h"
-#if KALIBRE_TESTS_ASK_JUCE
- #include "EditorsJuce.h"
- #include "JuceEditors.h"
- #include <juce_audio_processors/juce_audio_processors.h>
-#endif
 
 #include <functional>
 #include <type_traits>
@@ -30,40 +25,11 @@ namespace refs = kal::testing::references;
 
 namespace
 {
-#if KALIBRE_TESTS_ASK_JUCE
-struct JuceSide final : public juce::AudioProcessorEditor
-{
-    explicit JuceSide (juce::AudioProcessor& p) : AudioProcessorEditor (p) {}
-};
-#endif
 struct OwnSide final : public kal::DevicePanel
 {
     explicit OwnSide (kal::DeviceInstance& d) : DevicePanel (d) {}
 };
 
-#if KALIBRE_TESTS_ASK_JUCE
-// JUCE's processor, with an editor or without.
-struct Holder final : public juce::AudioProcessor
-{
-    bool windowed = true;
-    const juce::String getName() const override { return "Holder"; }
-    void prepareToPlay (double, int) override {}
-    void releaseResources() override {}
-    void processBlock (juce::AudioBuffer<float>&, juce::MidiBuffer&) override {}
-    double getTailLengthSeconds() const override { return 0; }
-    bool acceptsMidi() const override { return false; }
-    bool producesMidi() const override { return false; }
-    juce::AudioProcessorEditor* createEditor() override { return windowed ? new JuceSide (*this) : nullptr; }
-    bool hasEditor() const override { return windowed; }
-    int getNumPrograms() override { return 1; }
-    int getCurrentProgram() override { return 0; }
-    void setCurrentProgram (int) override {}
-    const juce::String getProgramName (int) override { return {}; }
-    void changeProgramName (int, const juce::String&) override {}
-    void getStateInformation (juce::MemoryBlock&) override {}
-    void setStateInformation (const void*, int) override {}
-};
-#endif
 
 // Kalibre's: a device kind given a panel, and one not.
 struct Windowed final : public kf::audio::Processor
@@ -79,9 +45,6 @@ struct Bare final : public kf::audio::Processor
 
 // As JUCE's Rectangle::toString writes one.
 std::string text (kf::draw::IntRect r) { return std::to_string (r.x) + " " + std::to_string (r.y) + " " + std::to_string (r.w) + " " + std::to_string (r.h); }
-#if KALIBRE_TESTS_ASK_JUCE
-std::string text (juce::Rectangle<int> r) { return r.toString().toStdString(); }
-#endif
 
 template <typename Constrainer>
 std::string limits (Constrainer* c)
@@ -92,19 +55,6 @@ std::string limits (Constrainer* c)
 }
 
 // Its corners, as each holds them: JUCE's children, Kalibre's own views.
-#if KALIBRE_TESTS_ASK_JUCE
-std::string corners (JuceSide& p, int& n)
-{
-    std::string s;
-    for (auto* ch : p.getChildren())
-        if (auto* r = dynamic_cast<juce::ResizableCornerComponent*> (ch))
-        {
-            ++n;
-            s += ", corner " + text (r->getBounds()) + (r->isVisible() ? " shown" : " hidden") + (r->isAlwaysOnTop() ? " on top" : "");
-        }
-    return s;
-}
-#endif
 std::string corners (OwnSide& p, int& n)
 {
     std::string s;
@@ -117,9 +67,6 @@ std::string corners (OwnSide& p, int& n)
     return s;
 }
 // The host's scale: JUCE's as its transform, Kalibre's as its scale.
-#if KALIBRE_TESTS_ASK_JUCE
-std::pair<float, float> scaleOf (JuceSide& p) { const auto t = p.getTransform(); return { t.mat00, t.mat11 }; }
-#endif
 std::pair<float, float> scaleOf (OwnSide& p) { return { p.scale(), p.scale() }; }
 
 template <typename Panel>
@@ -143,14 +90,6 @@ struct OnScreen
     std::function<const void*()> told;
     std::function<void()> gone;
 };
-#if KALIBRE_TESTS_ASK_JUCE
-OnScreen show (JuceSide& p)
-{
-    p.addToDesktop (juce::ComponentPeer::windowIsTemporary | juce::ComponentPeer::windowIgnoresKeyPresses);
-    auto* peer = p.getPeer();
-    return { [peer] () -> const void* { return peer != nullptr ? peer->getConstrainer() : nullptr; }, [&p] { p.removeFromDesktop(); } };
-}
-#endif
 OnScreen show (OwnSide& p)
 {
     auto heard = std::make_shared<const void*> (p.getConstrainer());
@@ -195,11 +134,7 @@ std::vector<std::string> walk (Panel& p)
     p.setResizeLimits (300, 300, 300, 300);
     note ("one size only");
 
-   #if KALIBRE_TESTS_ASK_JUCE
-    using Constrainer = std::conditional_t<std::is_base_of_v<juce::Component, Panel>, juce::ComponentBoundsConstrainer, kf::ui::BoundsConstrainer>;
-   #else
     using Constrainer = kf::ui::BoundsConstrainer;
-   #endif
     Constrainer own;
     own.setSizeLimits (100, 100, 400, 400);
     p.setConstrainer (&own);
@@ -238,11 +173,7 @@ std::vector<std::string> walk (Panel& p)
 // log must be the one kept).
 void same (const char* name, const std::vector<std::string>& own, const std::vector<std::string>& juceLive)
 {
-   #if KALIBRE_TESTS_ASK_JUCE
-    refs::keepText (name, refs::joined (juceLive));
-   #else
     (void) juceLive;
-   #endif
     CHECK_EQ (refs::differingWords (name, own), 0);
 }
 } // namespace
@@ -250,11 +181,6 @@ void same (const char* name, const std::vector<std::string>& own, const std::vec
 TEST ("stage 6 (0199, layer 7, piece 5c): Kalibre's own device panel resizes as JUCE's editor does: resizable by its limits, kept to them from the side dragged, its corner, the host's scale, its window's peer told, a constrainer of its own")
 {
     std::vector<std::string> juceLog;
-   #if KALIBRE_TESTS_ASK_JUCE
-    Holder holder;
-    JuceSide theirs (holder);
-    juceLog = walk (theirs);
-   #endif
 
     kal::DeviceInstance device (std::make_unique<Windowed>());
     OwnSide ours (device);
@@ -300,13 +226,6 @@ TEST ("stage 6 (0199, layer 7, piece 5c): a device has one active panel at a tim
     };
 
     std::vector<std::string> juceLog;
-   #if KALIBRE_TESTS_ASK_JUCE
-    Holder holder, bareHolder;
-    bareHolder.windowed = false;
-    juceLog = steps (holder, [&] { return new JuceSide (holder); },
-                     [] (juce::AudioProcessorEditor* e) { kal::editors::close (e); },
-                     [] (juce::AudioProcessor& p) { return kal::editors::open (p); }, bareHolder);
-   #endif
 
     kal::DeviceInstance device (std::make_unique<Windowed>()), bare (std::make_unique<Bare>());
     const auto ownLog = steps (device, [&] { return new OwnSide (device); },

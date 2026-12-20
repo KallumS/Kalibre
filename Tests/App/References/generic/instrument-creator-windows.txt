@@ -1,0 +1,2925 @@
+== opened
+size 428x400
+words 'Energy Source' placed 34 @20,0 100x40
+words '' placed 33 @362,0 50x40
+menu |Breath|Bow|Finger|Plectrum|Hammer|Electricity chosen 0 @128,10 234x20
+words 'Exciter' placed 34 @20,40 100x40
+words '' placed 33 @362,40 50x40
+menu |Reed|Lips|Hammer|Bow|Plectrum|Mallet chosen 0 @128,50 234x20
+words 'Vibrating Element' placed 34 @20,80 100x40
+words '' placed 33 @362,80 50x40
+menu |String|Membrane|Bar|Plate|Reed|Air Column chosen 5 @128,90 234x20
+words 'Element Material' placed 34 @20,120 100x40
+words '' placed 33 @362,120 50x40
+menu |Steel|Brass|Bronze|Aluminium|Gold|Glass|Crystal|Ice|Marble|Clay|Spruce|Rosewood|Bamboo|Bone|Gut|Nylon|Carbon Fibre|Rubber|Paper|Jelly|Plastic|PVC|Wood|Leather|Cardboard|Foil|Cling Film|Tin|Car Panel|Chain Link|Handpan Steel chosen 12 @128,130 234x20
+words 'Resonator' placed 34 @20,160 100x40
+words '' placed 33 @362,160 50x40
+menu |Bore|Soundbox|Pipe|Cavity|Body chosen 0 @128,170 234x20
+words 'Resonator Material' placed 34 @20,200 100x40
+words '' placed 33 @362,200 50x40
+menu |Steel|Brass|Bronze|Aluminium|Gold|Glass|Crystal|Ice|Marble|Clay|Spruce|Rosewood|Bamboo|Bone|Gut|Nylon|Carbon Fibre|Rubber|Paper|Jelly|Plastic|PVC|Wood|Leather|Cardboard|Foil|Cling Film|Tin|Car Panel|Chain Link|Handpan Steel chosen 12 @128,210 234x20
+words 'Coupler' placed 34 @20,240 100x40
+words '' placed 33 @362,240 50x40
+menu |Bridge|Soundpost|Mouthpiece|Windway chosen 2 @128,250 234x20
+words 'Radiator' placed 34 @20,280 100x40
+words '' placed 33 @362,280 50x40
+menu |Bell|Soundboard|Drumhead|Cone chosen 0 @128,290 234x20
+words 'Frequency Control' placed 34 @20,320 100x40
+words '' placed 33 @362,320 50x40
+menu |Fret|Tone Hole|Valve|Slide|Key chosen 1 @128,330 234x20
+words 'Tuning Mechanism' placed 34 @20,360 100x40
+words '' placed 33 @362,360 50x40
+menu |Peg|Tuning Pin|Machine Head|Slide chosen 2 @128,370 234x20
+words 'Damping' placed 34 @20,400 100x40
+words '' placed 33 @362,400 50x40
+menu |Damper|Mute|Palm|Felt|Hand chosen 0 @128,410 234x20
+words 'Modulation / Control' placed 34 @20,440 100x40
+words '' placed 33 @362,440 50x40
+menu |Keywork|Pedals|Valves|Levers|Electronics chosen 0 @128,450 234x20
+words 'Force / Pressure (%)' placed 34 @20,480 100x40
+words '' placed 33 @370,480 50x40
+slider 0.700000 of 0..1 by 0.01000000 default 0.700000 @126,490 164x20
+words '70' placed 36 @290,490 80x20
+== every row
+size 428x1240
+words 'Energy Source' placed 34 @20,0 100x40
+words '' placed 33 @378,0 50x40
+menu |Breath|Bow|Finger|Plectrum|Hammer|Electricity chosen 0 @128,10 250x20
+words 'Exciter' placed 34 @20,40 100x40
+words '' placed 33 @378,40 50x40
+menu |Reed|Lips|Hammer|Bow|Plectrum|Mallet chosen 0 @128,50 250x20
+words 'Vibrating Element' placed 34 @20,80 100x40
+words '' placed 33 @378,80 50x40
+menu |String|Membrane|Bar|Plate|Reed|Air Column chosen 5 @128,90 250x20
+words 'Element Material' placed 34 @20,120 100x40
+words '' placed 33 @378,120 50x40
+menu |Steel|Brass|Bronze|Aluminium|Gold|Glass|Crystal|Ice|Marble|Clay|Spruce|Rosewood|Bamboo|Bone|Gut|Nylon|Carbon Fibre|Rubber|Paper|Jelly|Plastic|PVC|Wood|Leather|Cardboard|Foil|Cling Film|Tin|Car Panel|Chain Link|Handpan Steel chosen 12 @128,130 250x20
+words 'Resonator' placed 34 @20,160 100x40
+words '' placed 33 @378,160 50x40
+menu |Bore|Soundbox|Pipe|Cavity|Body chosen 0 @128,170 250x20
+words 'Resonator Material' placed 34 @20,200 100x40
+words '' placed 33 @378,200 50x40
+menu |Steel|Brass|Bronze|Aluminium|Gold|Glass|Crystal|Ice|Marble|Clay|Spruce|Rosewood|Bamboo|Bone|Gut|Nylon|Carbon Fibre|Rubber|Paper|Jelly|Plastic|PVC|Wood|Leather|Cardboard|Foil|Cling Film|Tin|Car Panel|Chain Link|Handpan Steel chosen 12 @128,210 250x20
+words 'Coupler' placed 34 @20,240 100x40
+words '' placed 33 @378,240 50x40
+menu |Bridge|Soundpost|Mouthpiece|Windway chosen 2 @128,250 250x20
+words 'Radiator' placed 34 @20,280 100x40
+words '' placed 33 @378,280 50x40
+menu |Bell|Soundboard|Drumhead|Cone chosen 0 @128,290 250x20
+words 'Frequency Control' placed 34 @20,320 100x40
+words '' placed 33 @378,320 50x40
+menu |Fret|Tone Hole|Valve|Slide|Key chosen 1 @128,330 250x20
+words 'Tuning Mechanism' placed 34 @20,360 100x40
+words '' placed 33 @378,360 50x40
+menu |Peg|Tuning Pin|Machine Head|Slide chosen 2 @128,370 250x20
+words 'Damping' placed 34 @20,400 100x40
+words '' placed 33 @378,400 50x40
+menu |Damper|Mute|Palm|Felt|Hand chosen 0 @128,410 250x20
+words 'Modulation / Control' placed 34 @20,440 100x40
+words '' placed 33 @378,440 50x40
+menu |Keywork|Pedals|Valves|Levers|Electronics chosen 0 @128,450 250x20
+words 'Force / Pressure (%)' placed 34 @20,480 100x40
+words '' placed 33 @378,480 50x40
+slider 0.700000 of 0..1 by 0.01000000 default 0.700000 @126,490 172x20
+words '70' placed 36 @298,490 80x20
+words 'Size (%)' placed 34 @20,520 100x40
+words '' placed 33 @378,520 50x40
+slider 0.501333 of 0..1 by 0.00266667 default 0.500000 @126,530 172x20
+words '100' placed 36 @298,530 80x20
+words 'Brightness' placed 34 @20,560 100x40
+words '' placed 33 @378,560 50x40
+slider 0.500000 of 0..1 by 0.00500000 default 0.500000 @126,570 172x20
+words '0' placed 36 @298,570 80x20
+words 'Decay (%)' placed 34 @20,600 100x40
+words '' placed 33 @378,600 50x40
+slider 0.500000 of 0..1 by 0.00256410 default 0.500000 @126,610 172x20
+words '100' placed 36 @298,610 80x20
+words 'Excite Position (%)' placed 34 @20,640 100x40
+words '' placed 33 @378,640 50x40
+slider 0.375000 of 0..1 by 0.02083333 default 0.375000 @126,650 172x20
+words '20' placed 36 @298,650 80x20
+words 'Resonator Amount (%)' placed 34 @20,680 100x40
+words '' placed 33 @378,680 50x40
+slider 0.500000 of 0..1 by 0.01000000 default 0.500000 @126,690 172x20
+words '50' placed 36 @298,690 80x20
+words 'Play Mode' placed 34 @20,720 100x40
+words '' placed 33 @378,720 50x40
+button 'Poly' down edges 2 @128,728 80x24
+button 'Mono (Legato)' up edges 1 @208,728 80x24
+words 'Glide Time (ms)' placed 34 @20,760 100x40
+words '' placed 33 @378,760 50x40
+slider 0.447236 of 0..1 by 0.00100503 default 0.446774 @126,770 172x20
+words '120' placed 36 @298,770 80x20
+words 'Fine Tune (cents)' placed 34 @20,800 100x40
+words '' placed 33 @378,800 50x40
+slider 0.500000 of 0..1 by 0.00500000 default 0.500000 @126,810 172x20
+words '0' placed 36 @298,810 80x20
+words 'Output (dB)' placed 34 @20,840 100x40
+words '' placed 33 @378,840 50x40
+slider 0.750000 of 0..1 by 0.00208333 default 0.750000 @126,850 172x20
+words '0.0' placed 36 @298,850 80x20
+words 'Age / Rust (%)' placed 34 @20,880 100x40
+words '' placed 33 @378,880 50x40
+slider 0.000000 of 0..1 by 0.01000000 default 0.000000 @126,890 172x20
+words '0' placed 36 @298,890 80x20
+== control 0 used
+button
+0.00000
+0.00000
+1.00000
+0.40000
+0.00000
+0.40000
+0.66667
+0.00000
+0.25000
+0.66667
+0.00000
+0.00000
+0.70000
+0.50000
+0.50000
+0.50000
+0.37500
+0.50000
+0.00000
+0.44677
+0.50000
+0.75000
+0.00000
+size 428x1240
+words 'Energy Source' placed 34 @20,0 100x40
+words '' placed 33 @378,0 50x40
+menu |Breath|Bow|Finger|Plectrum|Hammer|Electricity chosen 0 @128,10 250x20
+words 'Exciter' placed 34 @20,40 100x40
+words '' placed 33 @378,40 50x40
+menu |Reed|Lips|Hammer|Bow|Plectrum|Mallet chosen 0 @128,50 250x20
+words 'Vibrating Element' placed 34 @20,80 100x40
+words '' placed 33 @378,80 50x40
+menu |String|Membrane|Bar|Plate|Reed|Air Column chosen 5 @128,90 250x20
+words 'Element Material' placed 34 @20,120 100x40
+words '' placed 33 @378,120 50x40
+menu |Steel|Brass|Bronze|Aluminium|Gold|Glass|Crystal|Ice|Marble|Clay|Spruce|Rosewood|Bamboo|Bone|Gut|Nylon|Carbon Fibre|Rubber|Paper|Jelly|Plastic|PVC|Wood|Leather|Cardboard|Foil|Cling Film|Tin|Car Panel|Chain Link|Handpan Steel chosen 12 @128,130 250x20
+words 'Resonator' placed 34 @20,160 100x40
+words '' placed 33 @378,160 50x40
+menu |Bore|Soundbox|Pipe|Cavity|Body chosen 0 @128,170 250x20
+words 'Resonator Material' placed 34 @20,200 100x40
+words '' placed 33 @378,200 50x40
+menu |Steel|Brass|Bronze|Aluminium|Gold|Glass|Crystal|Ice|Marble|Clay|Spruce|Rosewood|Bamboo|Bone|Gut|Nylon|Carbon Fibre|Rubber|Paper|Jelly|Plastic|PVC|Wood|Leather|Cardboard|Foil|Cling Film|Tin|Car Panel|Chain Link|Handpan Steel chosen 12 @128,210 250x20
+words 'Coupler' placed 34 @20,240 100x40
+words '' placed 33 @378,240 50x40
+menu |Bridge|Soundpost|Mouthpiece|Windway chosen 2 @128,250 250x20
+words 'Radiator' placed 34 @20,280 100x40
+words '' placed 33 @378,280 50x40
+menu |Bell|Soundboard|Drumhead|Cone chosen 0 @128,290 250x20
+words 'Frequency Control' placed 34 @20,320 100x40
+words '' placed 33 @378,320 50x40
+menu |Fret|Tone Hole|Valve|Slide|Key chosen 1 @128,330 250x20
+words 'Tuning Mechanism' placed 34 @20,360 100x40
+words '' placed 33 @378,360 50x40
+menu |Peg|Tuning Pin|Machine Head|Slide chosen 2 @128,370 250x20
+words 'Damping' placed 34 @20,400 100x40
+words '' placed 33 @378,400 50x40
+menu |Damper|Mute|Palm|Felt|Hand chosen 0 @128,410 250x20
+words 'Modulation / Control' placed 34 @20,440 100x40
+words '' placed 33 @378,440 50x40
+menu |Keywork|Pedals|Valves|Levers|Electronics chosen 0 @128,450 250x20
+words 'Force / Pressure (%)' placed 34 @20,480 100x40
+words '' placed 33 @378,480 50x40
+slider 0.700000 of 0..1 by 0.01000000 default 0.700000 @126,490 172x20
+words '70' placed 36 @298,490 80x20
+words 'Size (%)' placed 34 @20,520 100x40
+words '' placed 33 @378,520 50x40
+slider 0.501333 of 0..1 by 0.00266667 default 0.500000 @126,530 172x20
+words '100' placed 36 @298,530 80x20
+words 'Brightness' placed 34 @20,560 100x40
+words '' placed 33 @378,560 50x40
+slider 0.500000 of 0..1 by 0.00500000 default 0.500000 @126,570 172x20
+words '0' placed 36 @298,570 80x20
+words 'Decay (%)' placed 34 @20,600 100x40
+words '' placed 33 @378,600 50x40
+slider 0.500000 of 0..1 by 0.00256410 default 0.500000 @126,610 172x20
+words '100' placed 36 @298,610 80x20
+words 'Excite Position (%)' placed 34 @20,640 100x40
+words '' placed 33 @378,640 50x40
+slider 0.375000 of 0..1 by 0.02083333 default 0.375000 @126,650 172x20
+words '20' placed 36 @298,650 80x20
+words 'Resonator Amount (%)' placed 34 @20,680 100x40
+words '' placed 33 @378,680 50x40
+slider 0.500000 of 0..1 by 0.01000000 default 0.500000 @126,690 172x20
+words '50' placed 36 @298,690 80x20
+words 'Play Mode' placed 34 @20,720 100x40
+words '' placed 33 @378,720 50x40
+button 'Poly' down edges 2 @128,728 80x24
+button 'Mono (Legato)' up edges 1 @208,728 80x24
+words 'Glide Time (ms)' placed 34 @20,760 100x40
+words '' placed 33 @378,760 50x40
+slider 0.447236 of 0..1 by 0.00100503 default 0.446774 @126,770 172x20
+words '120' placed 36 @298,770 80x20
+words 'Fine Tune (cents)' placed 34 @20,800 100x40
+words '' placed 33 @378,800 50x40
+slider 0.500000 of 0..1 by 0.00500000 default 0.500000 @126,810 172x20
+words '0' placed 36 @298,810 80x20
+words 'Output (dB)' placed 34 @20,840 100x40
+words '' placed 33 @378,840 50x40
+slider 0.750000 of 0..1 by 0.00208333 default 0.750000 @126,850 172x20
+words '0.0' placed 36 @298,850 80x20
+words 'Age / Rust (%)' placed 34 @20,880 100x40
+words '' placed 33 @378,880 50x40
+slider 0.000000 of 0..1 by 0.01000000 default 0.000000 @126,890 172x20
+words '0' placed 36 @298,890 80x20
+== control 1 used
+button
+begin 18
+value 18 1.00000
+end 18
+0.00000
+0.00000
+1.00000
+0.40000
+0.00000
+0.40000
+0.66667
+0.00000
+0.25000
+0.66667
+0.00000
+0.00000
+0.70000
+0.50000
+0.50000
+0.50000
+0.37500
+0.50000
+1.00000
+0.44677
+0.50000
+0.75000
+0.00000
+size 428x1240
+words 'Energy Source' placed 34 @20,0 100x40
+words '' placed 33 @378,0 50x40
+menu |Breath|Bow|Finger|Plectrum|Hammer|Electricity chosen 0 @128,10 250x20
+words 'Exciter' placed 34 @20,40 100x40
+words '' placed 33 @378,40 50x40
+menu |Reed|Lips|Hammer|Bow|Plectrum|Mallet chosen 0 @128,50 250x20
+words 'Vibrating Element' placed 34 @20,80 100x40
+words '' placed 33 @378,80 50x40
+menu |String|Membrane|Bar|Plate|Reed|Air Column chosen 5 @128,90 250x20
+words 'Element Material' placed 34 @20,120 100x40
+words '' placed 33 @378,120 50x40
+menu |Steel|Brass|Bronze|Aluminium|Gold|Glass|Crystal|Ice|Marble|Clay|Spruce|Rosewood|Bamboo|Bone|Gut|Nylon|Carbon Fibre|Rubber|Paper|Jelly|Plastic|PVC|Wood|Leather|Cardboard|Foil|Cling Film|Tin|Car Panel|Chain Link|Handpan Steel chosen 12 @128,130 250x20
+words 'Resonator' placed 34 @20,160 100x40
+words '' placed 33 @378,160 50x40
+menu |Bore|Soundbox|Pipe|Cavity|Body chosen 0 @128,170 250x20
+words 'Resonator Material' placed 34 @20,200 100x40
+words '' placed 33 @378,200 50x40
+menu |Steel|Brass|Bronze|Aluminium|Gold|Glass|Crystal|Ice|Marble|Clay|Spruce|Rosewood|Bamboo|Bone|Gut|Nylon|Carbon Fibre|Rubber|Paper|Jelly|Plastic|PVC|Wood|Leather|Cardboard|Foil|Cling Film|Tin|Car Panel|Chain Link|Handpan Steel chosen 12 @128,210 250x20
+words 'Coupler' placed 34 @20,240 100x40
+words '' placed 33 @378,240 50x40
+menu |Bridge|Soundpost|Mouthpiece|Windway chosen 2 @128,250 250x20
+words 'Radiator' placed 34 @20,280 100x40
+words '' placed 33 @378,280 50x40
+menu |Bell|Soundboard|Drumhead|Cone chosen 0 @128,290 250x20
+words 'Frequency Control' placed 34 @20,320 100x40
+words '' placed 33 @378,320 50x40
+menu |Fret|Tone Hole|Valve|Slide|Key chosen 1 @128,330 250x20
+words 'Tuning Mechanism' placed 34 @20,360 100x40
+words '' placed 33 @378,360 50x40
+menu |Peg|Tuning Pin|Machine Head|Slide chosen 2 @128,370 250x20
+words 'Damping' placed 34 @20,400 100x40
+words '' placed 33 @378,400 50x40
+menu |Damper|Mute|Palm|Felt|Hand chosen 0 @128,410 250x20
+words 'Modulation / Control' placed 34 @20,440 100x40
+words '' placed 33 @378,440 50x40
+menu |Keywork|Pedals|Valves|Levers|Electronics chosen 0 @128,450 250x20
+words 'Force / Pressure (%)' placed 34 @20,480 100x40
+words '' placed 33 @378,480 50x40
+slider 0.700000 of 0..1 by 0.01000000 default 0.700000 @126,490 172x20
+words '70' placed 36 @298,490 80x20
+words 'Size (%)' placed 34 @20,520 100x40
+words '' placed 33 @378,520 50x40
+slider 0.501333 of 0..1 by 0.00266667 default 0.500000 @126,530 172x20
+words '100' placed 36 @298,530 80x20
+words 'Brightness' placed 34 @20,560 100x40
+words '' placed 33 @378,560 50x40
+slider 0.500000 of 0..1 by 0.00500000 default 0.500000 @126,570 172x20
+words '0' placed 36 @298,570 80x20
+words 'Decay (%)' placed 34 @20,600 100x40
+words '' placed 33 @378,600 50x40
+slider 0.500000 of 0..1 by 0.00256410 default 0.500000 @126,610 172x20
+words '100' placed 36 @298,610 80x20
+words 'Excite Position (%)' placed 34 @20,640 100x40
+words '' placed 33 @378,640 50x40
+slider 0.375000 of 0..1 by 0.02083333 default 0.375000 @126,650 172x20
+words '20' placed 36 @298,650 80x20
+words 'Resonator Amount (%)' placed 34 @20,680 100x40
+words '' placed 33 @378,680 50x40
+slider 0.500000 of 0..1 by 0.01000000 default 0.500000 @126,690 172x20
+words '50' placed 36 @298,690 80x20
+words 'Play Mode' placed 34 @20,720 100x40
+words '' placed 33 @378,720 50x40
+button 'Poly' up edges 2 @128,728 80x24
+button 'Mono (Legato)' down edges 1 @208,728 80x24
+words 'Glide Time (ms)' placed 34 @20,760 100x40
+words '' placed 33 @378,760 50x40
+slider 0.447236 of 0..1 by 0.00100503 default 0.446774 @126,770 172x20
+words '120' placed 36 @298,770 80x20
+words 'Fine Tune (cents)' placed 34 @20,800 100x40
+words '' placed 33 @378,800 50x40
+slider 0.500000 of 0..1 by 0.00500000 default 0.500000 @126,810 172x20
+words '0' placed 36 @298,810 80x20
+words 'Output (dB)' placed 34 @20,840 100x40
+words '' placed 33 @378,840 50x40
+slider 0.750000 of 0..1 by 0.00208333 default 0.750000 @126,850 172x20
+words '0.0' placed 36 @298,850 80x20
+words 'Age / Rust (%)' placed 34 @20,880 100x40
+words '' placed 33 @378,880 50x40
+slider 0.000000 of 0..1 by 0.01000000 default 0.000000 @126,890 172x20
+words '0' placed 36 @298,890 80x20
+== control 2 used
+menu
+begin 0
+value 0 0.20000
+end 0
+0.20000
+0.00000
+1.00000
+0.40000
+0.00000
+0.40000
+0.66667
+0.00000
+0.25000
+0.66667
+0.00000
+0.00000
+0.70000
+0.50000
+0.50000
+0.50000
+0.37500
+0.50000
+0.00000
+0.44677
+0.50000
+0.75000
+0.00000
+size 428x1240
+words 'Energy Source' placed 34 @20,0 100x40
+words '' placed 33 @378,0 50x40
+menu |Breath|Bow|Finger|Plectrum|Hammer|Electricity chosen 1 @128,10 250x20
+words 'Exciter' placed 34 @20,40 100x40
+words '' placed 33 @378,40 50x40
+menu |Reed|Lips|Hammer|Bow|Plectrum|Mallet chosen 0 @128,50 250x20
+words 'Vibrating Element' placed 34 @20,80 100x40
+words '' placed 33 @378,80 50x40
+menu |String|Membrane|Bar|Plate|Reed|Air Column chosen 5 @128,90 250x20
+words 'Element Material' placed 34 @20,120 100x40
+words '' placed 33 @378,120 50x40
+menu |Steel|Brass|Bronze|Aluminium|Gold|Glass|Crystal|Ice|Marble|Clay|Spruce|Rosewood|Bamboo|Bone|Gut|Nylon|Carbon Fibre|Rubber|Paper|Jelly|Plastic|PVC|Wood|Leather|Cardboard|Foil|Cling Film|Tin|Car Panel|Chain Link|Handpan Steel chosen 12 @128,130 250x20
+words 'Resonator' placed 34 @20,160 100x40
+words '' placed 33 @378,160 50x40
+menu |Bore|Soundbox|Pipe|Cavity|Body chosen 0 @128,170 250x20
+words 'Resonator Material' placed 34 @20,200 100x40
+words '' placed 33 @378,200 50x40
+menu |Steel|Brass|Bronze|Aluminium|Gold|Glass|Crystal|Ice|Marble|Clay|Spruce|Rosewood|Bamboo|Bone|Gut|Nylon|Carbon Fibre|Rubber|Paper|Jelly|Plastic|PVC|Wood|Leather|Cardboard|Foil|Cling Film|Tin|Car Panel|Chain Link|Handpan Steel chosen 12 @128,210 250x20
+words 'Coupler' placed 34 @20,240 100x40
+words '' placed 33 @378,240 50x40
+menu |Bridge|Soundpost|Mouthpiece|Windway chosen 2 @128,250 250x20
+words 'Radiator' placed 34 @20,280 100x40
+words '' placed 33 @378,280 50x40
+menu |Bell|Soundboard|Drumhead|Cone chosen 0 @128,290 250x20
+words 'Frequency Control' placed 34 @20,320 100x40
+words '' placed 33 @378,320 50x40
+menu |Fret|Tone Hole|Valve|Slide|Key chosen 1 @128,330 250x20
+words 'Tuning Mechanism' placed 34 @20,360 100x40
+words '' placed 33 @378,360 50x40
+menu |Peg|Tuning Pin|Machine Head|Slide chosen 2 @128,370 250x20
+words 'Damping' placed 34 @20,400 100x40
+words '' placed 33 @378,400 50x40
+menu |Damper|Mute|Palm|Felt|Hand chosen 0 @128,410 250x20
+words 'Modulation / Control' placed 34 @20,440 100x40
+words '' placed 33 @378,440 50x40
+menu |Keywork|Pedals|Valves|Levers|Electronics chosen 0 @128,450 250x20
+words 'Force / Pressure (%)' placed 34 @20,480 100x40
+words '' placed 33 @378,480 50x40
+slider 0.700000 of 0..1 by 0.01000000 default 0.700000 @126,490 172x20
+words '70' placed 36 @298,490 80x20
+words 'Size (%)' placed 34 @20,520 100x40
+words '' placed 33 @378,520 50x40
+slider 0.501333 of 0..1 by 0.00266667 default 0.500000 @126,530 172x20
+words '100' placed 36 @298,530 80x20
+words 'Brightness' placed 34 @20,560 100x40
+words '' placed 33 @378,560 50x40
+slider 0.500000 of 0..1 by 0.00500000 default 0.500000 @126,570 172x20
+words '0' placed 36 @298,570 80x20
+words 'Decay (%)' placed 34 @20,600 100x40
+words '' placed 33 @378,600 50x40
+slider 0.500000 of 0..1 by 0.00256410 default 0.500000 @126,610 172x20
+words '100' placed 36 @298,610 80x20
+words 'Excite Position (%)' placed 34 @20,640 100x40
+words '' placed 33 @378,640 50x40
+slider 0.375000 of 0..1 by 0.02083333 default 0.375000 @126,650 172x20
+words '20' placed 36 @298,650 80x20
+words 'Resonator Amount (%)' placed 34 @20,680 100x40
+words '' placed 33 @378,680 50x40
+slider 0.500000 of 0..1 by 0.01000000 default 0.500000 @126,690 172x20
+words '50' placed 36 @298,690 80x20
+words 'Play Mode' placed 34 @20,720 100x40
+words '' placed 33 @378,720 50x40
+button 'Poly' down edges 2 @128,728 80x24
+button 'Mono (Legato)' up edges 1 @208,728 80x24
+words 'Glide Time (ms)' placed 34 @20,760 100x40
+words '' placed 33 @378,760 50x40
+slider 0.447236 of 0..1 by 0.00100503 default 0.446774 @126,770 172x20
+words '120' placed 36 @298,770 80x20
+words 'Fine Tune (cents)' placed 34 @20,800 100x40
+words '' placed 33 @378,800 50x40
+slider 0.500000 of 0..1 by 0.00500000 default 0.500000 @126,810 172x20
+words '0' placed 36 @298,810 80x20
+words 'Output (dB)' placed 34 @20,840 100x40
+words '' placed 33 @378,840 50x40
+slider 0.750000 of 0..1 by 0.00208333 default 0.750000 @126,850 172x20
+words '0.0' placed 36 @298,850 80x20
+words 'Age / Rust (%)' placed 34 @20,880 100x40
+words '' placed 33 @378,880 50x40
+slider 0.000000 of 0..1 by 0.01000000 default 0.000000 @126,890 172x20
+words '0' placed 36 @298,890 80x20
+== control 3 used
+menu
+begin 1
+value 1 0.20000
+end 1
+0.00000
+0.20000
+1.00000
+0.40000
+0.00000
+0.40000
+0.66667
+0.00000
+0.25000
+0.66667
+0.00000
+0.00000
+0.70000
+0.50000
+0.50000
+0.50000
+0.37500
+0.50000
+0.00000
+0.44677
+0.50000
+0.75000
+0.00000
+size 428x1240
+words 'Energy Source' placed 34 @20,0 100x40
+words '' placed 33 @378,0 50x40
+menu |Breath|Bow|Finger|Plectrum|Hammer|Electricity chosen 0 @128,10 250x20
+words 'Exciter' placed 34 @20,40 100x40
+words '' placed 33 @378,40 50x40
+menu |Reed|Lips|Hammer|Bow|Plectrum|Mallet chosen 1 @128,50 250x20
+words 'Vibrating Element' placed 34 @20,80 100x40
+words '' placed 33 @378,80 50x40
+menu |String|Membrane|Bar|Plate|Reed|Air Column chosen 5 @128,90 250x20
+words 'Element Material' placed 34 @20,120 100x40
+words '' placed 33 @378,120 50x40
+menu |Steel|Brass|Bronze|Aluminium|Gold|Glass|Crystal|Ice|Marble|Clay|Spruce|Rosewood|Bamboo|Bone|Gut|Nylon|Carbon Fibre|Rubber|Paper|Jelly|Plastic|PVC|Wood|Leather|Cardboard|Foil|Cling Film|Tin|Car Panel|Chain Link|Handpan Steel chosen 12 @128,130 250x20
+words 'Resonator' placed 34 @20,160 100x40
+words '' placed 33 @378,160 50x40
+menu |Bore|Soundbox|Pipe|Cavity|Body chosen 0 @128,170 250x20
+words 'Resonator Material' placed 34 @20,200 100x40
+words '' placed 33 @378,200 50x40
+menu |Steel|Brass|Bronze|Aluminium|Gold|Glass|Crystal|Ice|Marble|Clay|Spruce|Rosewood|Bamboo|Bone|Gut|Nylon|Carbon Fibre|Rubber|Paper|Jelly|Plastic|PVC|Wood|Leather|Cardboard|Foil|Cling Film|Tin|Car Panel|Chain Link|Handpan Steel chosen 12 @128,210 250x20
+words 'Coupler' placed 34 @20,240 100x40
+words '' placed 33 @378,240 50x40
+menu |Bridge|Soundpost|Mouthpiece|Windway chosen 2 @128,250 250x20
+words 'Radiator' placed 34 @20,280 100x40
+words '' placed 33 @378,280 50x40
+menu |Bell|Soundboard|Drumhead|Cone chosen 0 @128,290 250x20
+words 'Frequency Control' placed 34 @20,320 100x40
+words '' placed 33 @378,320 50x40
+menu |Fret|Tone Hole|Valve|Slide|Key chosen 1 @128,330 250x20
+words 'Tuning Mechanism' placed 34 @20,360 100x40
+words '' placed 33 @378,360 50x40
+menu |Peg|Tuning Pin|Machine Head|Slide chosen 2 @128,370 250x20
+words 'Damping' placed 34 @20,400 100x40
+words '' placed 33 @378,400 50x40
+menu |Damper|Mute|Palm|Felt|Hand chosen 0 @128,410 250x20
+words 'Modulation / Control' placed 34 @20,440 100x40
+words '' placed 33 @378,440 50x40
+menu |Keywork|Pedals|Valves|Levers|Electronics chosen 0 @128,450 250x20
+words 'Force / Pressure (%)' placed 34 @20,480 100x40
+words '' placed 33 @378,480 50x40
+slider 0.700000 of 0..1 by 0.01000000 default 0.700000 @126,490 172x20
+words '70' placed 36 @298,490 80x20
+words 'Size (%)' placed 34 @20,520 100x40
+words '' placed 33 @378,520 50x40
+slider 0.501333 of 0..1 by 0.00266667 default 0.500000 @126,530 172x20
+words '100' placed 36 @298,530 80x20
+words 'Brightness' placed 34 @20,560 100x40
+words '' placed 33 @378,560 50x40
+slider 0.500000 of 0..1 by 0.00500000 default 0.500000 @126,570 172x20
+words '0' placed 36 @298,570 80x20
+words 'Decay (%)' placed 34 @20,600 100x40
+words '' placed 33 @378,600 50x40
+slider 0.500000 of 0..1 by 0.00256410 default 0.500000 @126,610 172x20
+words '100' placed 36 @298,610 80x20
+words 'Excite Position (%)' placed 34 @20,640 100x40
+words '' placed 33 @378,640 50x40
+slider 0.375000 of 0..1 by 0.02083333 default 0.375000 @126,650 172x20
+words '20' placed 36 @298,650 80x20
+words 'Resonator Amount (%)' placed 34 @20,680 100x40
+words '' placed 33 @378,680 50x40
+slider 0.500000 of 0..1 by 0.01000000 default 0.500000 @126,690 172x20
+words '50' placed 36 @298,690 80x20
+words 'Play Mode' placed 34 @20,720 100x40
+words '' placed 33 @378,720 50x40
+button 'Poly' down edges 2 @128,728 80x24
+button 'Mono (Legato)' up edges 1 @208,728 80x24
+words 'Glide Time (ms)' placed 34 @20,760 100x40
+words '' placed 33 @378,760 50x40
+slider 0.447236 of 0..1 by 0.00100503 default 0.446774 @126,770 172x20
+words '120' placed 36 @298,770 80x20
+words 'Fine Tune (cents)' placed 34 @20,800 100x40
+words '' placed 33 @378,800 50x40
+slider 0.500000 of 0..1 by 0.00500000 default 0.500000 @126,810 172x20
+words '0' placed 36 @298,810 80x20
+words 'Output (dB)' placed 34 @20,840 100x40
+words '' placed 33 @378,840 50x40
+slider 0.750000 of 0..1 by 0.00208333 default 0.750000 @126,850 172x20
+words '0.0' placed 36 @298,850 80x20
+words 'Age / Rust (%)' placed 34 @20,880 100x40
+words '' placed 33 @378,880 50x40
+slider 0.000000 of 0..1 by 0.01000000 default 0.000000 @126,890 172x20
+words '0' placed 36 @298,890 80x20
+== control 4 used
+menu
+begin 2
+value 2 0.00000
+end 2
+0.00000
+0.00000
+0.00000
+0.40000
+0.00000
+0.40000
+0.66667
+0.00000
+0.25000
+0.66667
+0.00000
+0.00000
+0.70000
+0.50000
+0.50000
+0.50000
+0.37500
+0.50000
+0.00000
+0.44677
+0.50000
+0.75000
+0.00000
+size 428x1240
+words 'Energy Source' placed 34 @20,0 100x40
+words '' placed 33 @378,0 50x40
+menu |Breath|Bow|Finger|Plectrum|Hammer|Electricity chosen 0 @128,10 250x20
+words 'Exciter' placed 34 @20,40 100x40
+words '' placed 33 @378,40 50x40
+menu |Reed|Lips|Hammer|Bow|Plectrum|Mallet chosen 0 @128,50 250x20
+words 'Vibrating Element' placed 34 @20,80 100x40
+words '' placed 33 @378,80 50x40
+menu |String|Membrane|Bar|Plate|Reed|Air Column chosen 0 @128,90 250x20
+words 'Element Material' placed 34 @20,120 100x40
+words '' placed 33 @378,120 50x40
+menu |Steel|Brass|Bronze|Aluminium|Gold|Glass|Crystal|Ice|Marble|Clay|Spruce|Rosewood|Bamboo|Bone|Gut|Nylon|Carbon Fibre|Rubber|Paper|Jelly|Plastic|PVC|Wood|Leather|Cardboard|Foil|Cling Film|Tin|Car Panel|Chain Link|Handpan Steel chosen 12 @128,130 250x20
+words 'Resonator' placed 34 @20,160 100x40
+words '' placed 33 @378,160 50x40
+menu |Bore|Soundbox|Pipe|Cavity|Body chosen 0 @128,170 250x20
+words 'Resonator Material' placed 34 @20,200 100x40
+words '' placed 33 @378,200 50x40
+menu |Steel|Brass|Bronze|Aluminium|Gold|Glass|Crystal|Ice|Marble|Clay|Spruce|Rosewood|Bamboo|Bone|Gut|Nylon|Carbon Fibre|Rubber|Paper|Jelly|Plastic|PVC|Wood|Leather|Cardboard|Foil|Cling Film|Tin|Car Panel|Chain Link|Handpan Steel chosen 12 @128,210 250x20
+words 'Coupler' placed 34 @20,240 100x40
+words '' placed 33 @378,240 50x40
+menu |Bridge|Soundpost|Mouthpiece|Windway chosen 2 @128,250 250x20
+words 'Radiator' placed 34 @20,280 100x40
+words '' placed 33 @378,280 50x40
+menu |Bell|Soundboard|Drumhead|Cone chosen 0 @128,290 250x20
+words 'Frequency Control' placed 34 @20,320 100x40
+words '' placed 33 @378,320 50x40
+menu |Fret|Tone Hole|Valve|Slide|Key chosen 1 @128,330 250x20
+words 'Tuning Mechanism' placed 34 @20,360 100x40
+words '' placed 33 @378,360 50x40
+menu |Peg|Tuning Pin|Machine Head|Slide chosen 2 @128,370 250x20
+words 'Damping' placed 34 @20,400 100x40
+words '' placed 33 @378,400 50x40
+menu |Damper|Mute|Palm|Felt|Hand chosen 0 @128,410 250x20
+words 'Modulation / Control' placed 34 @20,440 100x40
+words '' placed 33 @378,440 50x40
+menu |Keywork|Pedals|Valves|Levers|Electronics chosen 0 @128,450 250x20
+words 'Force / Pressure (%)' placed 34 @20,480 100x40
+words '' placed 33 @378,480 50x40
+slider 0.700000 of 0..1 by 0.01000000 default 0.700000 @126,490 172x20
+words '70' placed 36 @298,490 80x20
+words 'Size (%)' placed 34 @20,520 100x40
+words '' placed 33 @378,520 50x40
+slider 0.501333 of 0..1 by 0.00266667 default 0.500000 @126,530 172x20
+words '100' placed 36 @298,530 80x20
+words 'Brightness' placed 34 @20,560 100x40
+words '' placed 33 @378,560 50x40
+slider 0.500000 of 0..1 by 0.00500000 default 0.500000 @126,570 172x20
+words '0' placed 36 @298,570 80x20
+words 'Decay (%)' placed 34 @20,600 100x40
+words '' placed 33 @378,600 50x40
+slider 0.500000 of 0..1 by 0.00256410 default 0.500000 @126,610 172x20
+words '100' placed 36 @298,610 80x20
+words 'Excite Position (%)' placed 34 @20,640 100x40
+words '' placed 33 @378,640 50x40
+slider 0.375000 of 0..1 by 0.02083333 default 0.375000 @126,650 172x20
+words '20' placed 36 @298,650 80x20
+words 'Resonator Amount (%)' placed 34 @20,680 100x40
+words '' placed 33 @378,680 50x40
+slider 0.500000 of 0..1 by 0.01000000 default 0.500000 @126,690 172x20
+words '50' placed 36 @298,690 80x20
+words 'Play Mode' placed 34 @20,720 100x40
+words '' placed 33 @378,720 50x40
+button 'Poly' down edges 2 @128,728 80x24
+button 'Mono (Legato)' up edges 1 @208,728 80x24
+words 'Glide Time (ms)' placed 34 @20,760 100x40
+words '' placed 33 @378,760 50x40
+slider 0.447236 of 0..1 by 0.00100503 default 0.446774 @126,770 172x20
+words '120' placed 36 @298,770 80x20
+words 'Fine Tune (cents)' placed 34 @20,800 100x40
+words '' placed 33 @378,800 50x40
+slider 0.500000 of 0..1 by 0.00500000 default 0.500000 @126,810 172x20
+words '0' placed 36 @298,810 80x20
+words 'Output (dB)' placed 34 @20,840 100x40
+words '' placed 33 @378,840 50x40
+slider 0.750000 of 0..1 by 0.00208333 default 0.750000 @126,850 172x20
+words '0.0' placed 36 @298,850 80x20
+words 'Age / Rust (%)' placed 34 @20,880 100x40
+words '' placed 33 @378,880 50x40
+slider 0.000000 of 0..1 by 0.01000000 default 0.000000 @126,890 172x20
+words '0' placed 36 @298,890 80x20
+== control 5 used
+menu
+begin 3
+value 3 0.43333
+end 3
+0.00000
+0.00000
+1.00000
+0.43333
+0.00000
+0.40000
+0.66667
+0.00000
+0.25000
+0.66667
+0.00000
+0.00000
+0.70000
+0.50000
+0.50000
+0.50000
+0.37500
+0.50000
+0.00000
+0.44677
+0.50000
+0.75000
+0.00000
+size 428x1240
+words 'Energy Source' placed 34 @20,0 100x40
+words '' placed 33 @378,0 50x40
+menu |Breath|Bow|Finger|Plectrum|Hammer|Electricity chosen 0 @128,10 250x20
+words 'Exciter' placed 34 @20,40 100x40
+words '' placed 33 @378,40 50x40
+menu |Reed|Lips|Hammer|Bow|Plectrum|Mallet chosen 0 @128,50 250x20
+words 'Vibrating Element' placed 34 @20,80 100x40
+words '' placed 33 @378,80 50x40
+menu |String|Membrane|Bar|Plate|Reed|Air Column chosen 5 @128,90 250x20
+words 'Element Material' placed 34 @20,120 100x40
+words '' placed 33 @378,120 50x40
+menu |Steel|Brass|Bronze|Aluminium|Gold|Glass|Crystal|Ice|Marble|Clay|Spruce|Rosewood|Bamboo|Bone|Gut|Nylon|Carbon Fibre|Rubber|Paper|Jelly|Plastic|PVC|Wood|Leather|Cardboard|Foil|Cling Film|Tin|Car Panel|Chain Link|Handpan Steel chosen 13 @128,130 250x20
+words 'Resonator' placed 34 @20,160 100x40
+words '' placed 33 @378,160 50x40
+menu |Bore|Soundbox|Pipe|Cavity|Body chosen 0 @128,170 250x20
+words 'Resonator Material' placed 34 @20,200 100x40
+words '' placed 33 @378,200 50x40
+menu |Steel|Brass|Bronze|Aluminium|Gold|Glass|Crystal|Ice|Marble|Clay|Spruce|Rosewood|Bamboo|Bone|Gut|Nylon|Carbon Fibre|Rubber|Paper|Jelly|Plastic|PVC|Wood|Leather|Cardboard|Foil|Cling Film|Tin|Car Panel|Chain Link|Handpan Steel chosen 12 @128,210 250x20
+words 'Coupler' placed 34 @20,240 100x40
+words '' placed 33 @378,240 50x40
+menu |Bridge|Soundpost|Mouthpiece|Windway chosen 2 @128,250 250x20
+words 'Radiator' placed 34 @20,280 100x40
+words '' placed 33 @378,280 50x40
+menu |Bell|Soundboard|Drumhead|Cone chosen 0 @128,290 250x20
+words 'Frequency Control' placed 34 @20,320 100x40
+words '' placed 33 @378,320 50x40
+menu |Fret|Tone Hole|Valve|Slide|Key chosen 1 @128,330 250x20
+words 'Tuning Mechanism' placed 34 @20,360 100x40
+words '' placed 33 @378,360 50x40
+menu |Peg|Tuning Pin|Machine Head|Slide chosen 2 @128,370 250x20
+words 'Damping' placed 34 @20,400 100x40
+words '' placed 33 @378,400 50x40
+menu |Damper|Mute|Palm|Felt|Hand chosen 0 @128,410 250x20
+words 'Modulation / Control' placed 34 @20,440 100x40
+words '' placed 33 @378,440 50x40
+menu |Keywork|Pedals|Valves|Levers|Electronics chosen 0 @128,450 250x20
+words 'Force / Pressure (%)' placed 34 @20,480 100x40
+words '' placed 33 @378,480 50x40
+slider 0.700000 of 0..1 by 0.01000000 default 0.700000 @126,490 172x20
+words '70' placed 36 @298,490 80x20
+words 'Size (%)' placed 34 @20,520 100x40
+words '' placed 33 @378,520 50x40
+slider 0.501333 of 0..1 by 0.00266667 default 0.500000 @126,530 172x20
+words '100' placed 36 @298,530 80x20
+words 'Brightness' placed 34 @20,560 100x40
+words '' placed 33 @378,560 50x40
+slider 0.500000 of 0..1 by 0.00500000 default 0.500000 @126,570 172x20
+words '0' placed 36 @298,570 80x20
+words 'Decay (%)' placed 34 @20,600 100x40
+words '' placed 33 @378,600 50x40
+slider 0.500000 of 0..1 by 0.00256410 default 0.500000 @126,610 172x20
+words '100' placed 36 @298,610 80x20
+words 'Excite Position (%)' placed 34 @20,640 100x40
+words '' placed 33 @378,640 50x40
+slider 0.375000 of 0..1 by 0.02083333 default 0.375000 @126,650 172x20
+words '20' placed 36 @298,650 80x20
+words 'Resonator Amount (%)' placed 34 @20,680 100x40
+words '' placed 33 @378,680 50x40
+slider 0.500000 of 0..1 by 0.01000000 default 0.500000 @126,690 172x20
+words '50' placed 36 @298,690 80x20
+words 'Play Mode' placed 34 @20,720 100x40
+words '' placed 33 @378,720 50x40
+button 'Poly' down edges 2 @128,728 80x24
+button 'Mono (Legato)' up edges 1 @208,728 80x24
+words 'Glide Time (ms)' placed 34 @20,760 100x40
+words '' placed 33 @378,760 50x40
+slider 0.447236 of 0..1 by 0.00100503 default 0.446774 @126,770 172x20
+words '120' placed 36 @298,770 80x20
+words 'Fine Tune (cents)' placed 34 @20,800 100x40
+words '' placed 33 @378,800 50x40
+slider 0.500000 of 0..1 by 0.00500000 default 0.500000 @126,810 172x20
+words '0' placed 36 @298,810 80x20
+words 'Output (dB)' placed 34 @20,840 100x40
+words '' placed 33 @378,840 50x40
+slider 0.750000 of 0..1 by 0.00208333 default 0.750000 @126,850 172x20
+words '0.0' placed 36 @298,850 80x20
+words 'Age / Rust (%)' placed 34 @20,880 100x40
+words '' placed 33 @378,880 50x40
+slider 0.000000 of 0..1 by 0.01000000 default 0.000000 @126,890 172x20
+words '0' placed 36 @298,890 80x20
+== control 6 used
+menu
+begin 4
+value 4 0.25000
+end 4
+0.00000
+0.00000
+1.00000
+0.40000
+0.25000
+0.40000
+0.66667
+0.00000
+0.25000
+0.66667
+0.00000
+0.00000
+0.70000
+0.50000
+0.50000
+0.50000
+0.37500
+0.50000
+0.00000
+0.44677
+0.50000
+0.75000
+0.00000
+size 428x1240
+words 'Energy Source' placed 34 @20,0 100x40
+words '' placed 33 @378,0 50x40
+menu |Breath|Bow|Finger|Plectrum|Hammer|Electricity chosen 0 @128,10 250x20
+words 'Exciter' placed 34 @20,40 100x40
+words '' placed 33 @378,40 50x40
+menu |Reed|Lips|Hammer|Bow|Plectrum|Mallet chosen 0 @128,50 250x20
+words 'Vibrating Element' placed 34 @20,80 100x40
+words '' placed 33 @378,80 50x40
+menu |String|Membrane|Bar|Plate|Reed|Air Column chosen 5 @128,90 250x20
+words 'Element Material' placed 34 @20,120 100x40
+words '' placed 33 @378,120 50x40
+menu |Steel|Brass|Bronze|Aluminium|Gold|Glass|Crystal|Ice|Marble|Clay|Spruce|Rosewood|Bamboo|Bone|Gut|Nylon|Carbon Fibre|Rubber|Paper|Jelly|Plastic|PVC|Wood|Leather|Cardboard|Foil|Cling Film|Tin|Car Panel|Chain Link|Handpan Steel chosen 12 @128,130 250x20
+words 'Resonator' placed 34 @20,160 100x40
+words '' placed 33 @378,160 50x40
+menu |Bore|Soundbox|Pipe|Cavity|Body chosen 1 @128,170 250x20
+words 'Resonator Material' placed 34 @20,200 100x40
+words '' placed 33 @378,200 50x40
+menu |Steel|Brass|Bronze|Aluminium|Gold|Glass|Crystal|Ice|Marble|Clay|Spruce|Rosewood|Bamboo|Bone|Gut|Nylon|Carbon Fibre|Rubber|Paper|Jelly|Plastic|PVC|Wood|Leather|Cardboard|Foil|Cling Film|Tin|Car Panel|Chain Link|Handpan Steel chosen 12 @128,210 250x20
+words 'Coupler' placed 34 @20,240 100x40
+words '' placed 33 @378,240 50x40
+menu |Bridge|Soundpost|Mouthpiece|Windway chosen 2 @128,250 250x20
+words 'Radiator' placed 34 @20,280 100x40
+words '' placed 33 @378,280 50x40
+menu |Bell|Soundboard|Drumhead|Cone chosen 0 @128,290 250x20
+words 'Frequency Control' placed 34 @20,320 100x40
+words '' placed 33 @378,320 50x40
+menu |Fret|Tone Hole|Valve|Slide|Key chosen 1 @128,330 250x20
+words 'Tuning Mechanism' placed 34 @20,360 100x40
+words '' placed 33 @378,360 50x40
+menu |Peg|Tuning Pin|Machine Head|Slide chosen 2 @128,370 250x20
+words 'Damping' placed 34 @20,400 100x40
+words '' placed 33 @378,400 50x40
+menu |Damper|Mute|Palm|Felt|Hand chosen 0 @128,410 250x20
+words 'Modulation / Control' placed 34 @20,440 100x40
+words '' placed 33 @378,440 50x40
+menu |Keywork|Pedals|Valves|Levers|Electronics chosen 0 @128,450 250x20
+words 'Force / Pressure (%)' placed 34 @20,480 100x40
+words '' placed 33 @378,480 50x40
+slider 0.700000 of 0..1 by 0.01000000 default 0.700000 @126,490 172x20
+words '70' placed 36 @298,490 80x20
+words 'Size (%)' placed 34 @20,520 100x40
+words '' placed 33 @378,520 50x40
+slider 0.501333 of 0..1 by 0.00266667 default 0.500000 @126,530 172x20
+words '100' placed 36 @298,530 80x20
+words 'Brightness' placed 34 @20,560 100x40
+words '' placed 33 @378,560 50x40
+slider 0.500000 of 0..1 by 0.00500000 default 0.500000 @126,570 172x20
+words '0' placed 36 @298,570 80x20
+words 'Decay (%)' placed 34 @20,600 100x40
+words '' placed 33 @378,600 50x40
+slider 0.500000 of 0..1 by 0.00256410 default 0.500000 @126,610 172x20
+words '100' placed 36 @298,610 80x20
+words 'Excite Position (%)' placed 34 @20,640 100x40
+words '' placed 33 @378,640 50x40
+slider 0.375000 of 0..1 by 0.02083333 default 0.375000 @126,650 172x20
+words '20' placed 36 @298,650 80x20
+words 'Resonator Amount (%)' placed 34 @20,680 100x40
+words '' placed 33 @378,680 50x40
+slider 0.500000 of 0..1 by 0.01000000 default 0.500000 @126,690 172x20
+words '50' placed 36 @298,690 80x20
+words 'Play Mode' placed 34 @20,720 100x40
+words '' placed 33 @378,720 50x40
+button 'Poly' down edges 2 @128,728 80x24
+button 'Mono (Legato)' up edges 1 @208,728 80x24
+words 'Glide Time (ms)' placed 34 @20,760 100x40
+words '' placed 33 @378,760 50x40
+slider 0.447236 of 0..1 by 0.00100503 default 0.446774 @126,770 172x20
+words '120' placed 36 @298,770 80x20
+words 'Fine Tune (cents)' placed 34 @20,800 100x40
+words '' placed 33 @378,800 50x40
+slider 0.500000 of 0..1 by 0.00500000 default 0.500000 @126,810 172x20
+words '0' placed 36 @298,810 80x20
+words 'Output (dB)' placed 34 @20,840 100x40
+words '' placed 33 @378,840 50x40
+slider 0.750000 of 0..1 by 0.00208333 default 0.750000 @126,850 172x20
+words '0.0' placed 36 @298,850 80x20
+words 'Age / Rust (%)' placed 34 @20,880 100x40
+words '' placed 33 @378,880 50x40
+slider 0.000000 of 0..1 by 0.01000000 default 0.000000 @126,890 172x20
+words '0' placed 36 @298,890 80x20
+== control 7 used
+menu
+begin 5
+value 5 0.43333
+end 5
+0.00000
+0.00000
+1.00000
+0.40000
+0.00000
+0.43333
+0.66667
+0.00000
+0.25000
+0.66667
+0.00000
+0.00000
+0.70000
+0.50000
+0.50000
+0.50000
+0.37500
+0.50000
+0.00000
+0.44677
+0.50000
+0.75000
+0.00000
+size 428x1240
+words 'Energy Source' placed 34 @20,0 100x40
+words '' placed 33 @378,0 50x40
+menu |Breath|Bow|Finger|Plectrum|Hammer|Electricity chosen 0 @128,10 250x20
+words 'Exciter' placed 34 @20,40 100x40
+words '' placed 33 @378,40 50x40
+menu |Reed|Lips|Hammer|Bow|Plectrum|Mallet chosen 0 @128,50 250x20
+words 'Vibrating Element' placed 34 @20,80 100x40
+words '' placed 33 @378,80 50x40
+menu |String|Membrane|Bar|Plate|Reed|Air Column chosen 5 @128,90 250x20
+words 'Element Material' placed 34 @20,120 100x40
+words '' placed 33 @378,120 50x40
+menu |Steel|Brass|Bronze|Aluminium|Gold|Glass|Crystal|Ice|Marble|Clay|Spruce|Rosewood|Bamboo|Bone|Gut|Nylon|Carbon Fibre|Rubber|Paper|Jelly|Plastic|PVC|Wood|Leather|Cardboard|Foil|Cling Film|Tin|Car Panel|Chain Link|Handpan Steel chosen 12 @128,130 250x20
+words 'Resonator' placed 34 @20,160 100x40
+words '' placed 33 @378,160 50x40
+menu |Bore|Soundbox|Pipe|Cavity|Body chosen 0 @128,170 250x20
+words 'Resonator Material' placed 34 @20,200 100x40
+words '' placed 33 @378,200 50x40
+menu |Steel|Brass|Bronze|Aluminium|Gold|Glass|Crystal|Ice|Marble|Clay|Spruce|Rosewood|Bamboo|Bone|Gut|Nylon|Carbon Fibre|Rubber|Paper|Jelly|Plastic|PVC|Wood|Leather|Cardboard|Foil|Cling Film|Tin|Car Panel|Chain Link|Handpan Steel chosen 13 @128,210 250x20
+words 'Coupler' placed 34 @20,240 100x40
+words '' placed 33 @378,240 50x40
+menu |Bridge|Soundpost|Mouthpiece|Windway chosen 2 @128,250 250x20
+words 'Radiator' placed 34 @20,280 100x40
+words '' placed 33 @378,280 50x40
+menu |Bell|Soundboard|Drumhead|Cone chosen 0 @128,290 250x20
+words 'Frequency Control' placed 34 @20,320 100x40
+words '' placed 33 @378,320 50x40
+menu |Fret|Tone Hole|Valve|Slide|Key chosen 1 @128,330 250x20
+words 'Tuning Mechanism' placed 34 @20,360 100x40
+words '' placed 33 @378,360 50x40
+menu |Peg|Tuning Pin|Machine Head|Slide chosen 2 @128,370 250x20
+words 'Damping' placed 34 @20,400 100x40
+words '' placed 33 @378,400 50x40
+menu |Damper|Mute|Palm|Felt|Hand chosen 0 @128,410 250x20
+words 'Modulation / Control' placed 34 @20,440 100x40
+words '' placed 33 @378,440 50x40
+menu |Keywork|Pedals|Valves|Levers|Electronics chosen 0 @128,450 250x20
+words 'Force / Pressure (%)' placed 34 @20,480 100x40
+words '' placed 33 @378,480 50x40
+slider 0.700000 of 0..1 by 0.01000000 default 0.700000 @126,490 172x20
+words '70' placed 36 @298,490 80x20
+words 'Size (%)' placed 34 @20,520 100x40
+words '' placed 33 @378,520 50x40
+slider 0.501333 of 0..1 by 0.00266667 default 0.500000 @126,530 172x20
+words '100' placed 36 @298,530 80x20
+words 'Brightness' placed 34 @20,560 100x40
+words '' placed 33 @378,560 50x40
+slider 0.500000 of 0..1 by 0.00500000 default 0.500000 @126,570 172x20
+words '0' placed 36 @298,570 80x20
+words 'Decay (%)' placed 34 @20,600 100x40
+words '' placed 33 @378,600 50x40
+slider 0.500000 of 0..1 by 0.00256410 default 0.500000 @126,610 172x20
+words '100' placed 36 @298,610 80x20
+words 'Excite Position (%)' placed 34 @20,640 100x40
+words '' placed 33 @378,640 50x40
+slider 0.375000 of 0..1 by 0.02083333 default 0.375000 @126,650 172x20
+words '20' placed 36 @298,650 80x20
+words 'Resonator Amount (%)' placed 34 @20,680 100x40
+words '' placed 33 @378,680 50x40
+slider 0.500000 of 0..1 by 0.01000000 default 0.500000 @126,690 172x20
+words '50' placed 36 @298,690 80x20
+words 'Play Mode' placed 34 @20,720 100x40
+words '' placed 33 @378,720 50x40
+button 'Poly' down edges 2 @128,728 80x24
+button 'Mono (Legato)' up edges 1 @208,728 80x24
+words 'Glide Time (ms)' placed 34 @20,760 100x40
+words '' placed 33 @378,760 50x40
+slider 0.447236 of 0..1 by 0.00100503 default 0.446774 @126,770 172x20
+words '120' placed 36 @298,770 80x20
+words 'Fine Tune (cents)' placed 34 @20,800 100x40
+words '' placed 33 @378,800 50x40
+slider 0.500000 of 0..1 by 0.00500000 default 0.500000 @126,810 172x20
+words '0' placed 36 @298,810 80x20
+words 'Output (dB)' placed 34 @20,840 100x40
+words '' placed 33 @378,840 50x40
+slider 0.750000 of 0..1 by 0.00208333 default 0.750000 @126,850 172x20
+words '0.0' placed 36 @298,850 80x20
+words 'Age / Rust (%)' placed 34 @20,880 100x40
+words '' placed 33 @378,880 50x40
+slider 0.000000 of 0..1 by 0.01000000 default 0.000000 @126,890 172x20
+words '0' placed 36 @298,890 80x20
+== control 8 used
+menu
+begin 6
+value 6 1.00000
+end 6
+0.00000
+0.00000
+1.00000
+0.40000
+0.00000
+0.40000
+1.00000
+0.00000
+0.25000
+0.66667
+0.00000
+0.00000
+0.70000
+0.50000
+0.50000
+0.50000
+0.37500
+0.50000
+0.00000
+0.44677
+0.50000
+0.75000
+0.00000
+size 428x1240
+words 'Energy Source' placed 34 @20,0 100x40
+words '' placed 33 @378,0 50x40
+menu |Breath|Bow|Finger|Plectrum|Hammer|Electricity chosen 0 @128,10 250x20
+words 'Exciter' placed 34 @20,40 100x40
+words '' placed 33 @378,40 50x40
+menu |Reed|Lips|Hammer|Bow|Plectrum|Mallet chosen 0 @128,50 250x20
+words 'Vibrating Element' placed 34 @20,80 100x40
+words '' placed 33 @378,80 50x40
+menu |String|Membrane|Bar|Plate|Reed|Air Column chosen 5 @128,90 250x20
+words 'Element Material' placed 34 @20,120 100x40
+words '' placed 33 @378,120 50x40
+menu |Steel|Brass|Bronze|Aluminium|Gold|Glass|Crystal|Ice|Marble|Clay|Spruce|Rosewood|Bamboo|Bone|Gut|Nylon|Carbon Fibre|Rubber|Paper|Jelly|Plastic|PVC|Wood|Leather|Cardboard|Foil|Cling Film|Tin|Car Panel|Chain Link|Handpan Steel chosen 12 @128,130 250x20
+words 'Resonator' placed 34 @20,160 100x40
+words '' placed 33 @378,160 50x40
+menu |Bore|Soundbox|Pipe|Cavity|Body chosen 0 @128,170 250x20
+words 'Resonator Material' placed 34 @20,200 100x40
+words '' placed 33 @378,200 50x40
+menu |Steel|Brass|Bronze|Aluminium|Gold|Glass|Crystal|Ice|Marble|Clay|Spruce|Rosewood|Bamboo|Bone|Gut|Nylon|Carbon Fibre|Rubber|Paper|Jelly|Plastic|PVC|Wood|Leather|Cardboard|Foil|Cling Film|Tin|Car Panel|Chain Link|Handpan Steel chosen 12 @128,210 250x20
+words 'Coupler' placed 34 @20,240 100x40
+words '' placed 33 @378,240 50x40
+menu |Bridge|Soundpost|Mouthpiece|Windway chosen 3 @128,250 250x20
+words 'Radiator' placed 34 @20,280 100x40
+words '' placed 33 @378,280 50x40
+menu |Bell|Soundboard|Drumhead|Cone chosen 0 @128,290 250x20
+words 'Frequency Control' placed 34 @20,320 100x40
+words '' placed 33 @378,320 50x40
+menu |Fret|Tone Hole|Valve|Slide|Key chosen 1 @128,330 250x20
+words 'Tuning Mechanism' placed 34 @20,360 100x40
+words '' placed 33 @378,360 50x40
+menu |Peg|Tuning Pin|Machine Head|Slide chosen 2 @128,370 250x20
+words 'Damping' placed 34 @20,400 100x40
+words '' placed 33 @378,400 50x40
+menu |Damper|Mute|Palm|Felt|Hand chosen 0 @128,410 250x20
+words 'Modulation / Control' placed 34 @20,440 100x40
+words '' placed 33 @378,440 50x40
+menu |Keywork|Pedals|Valves|Levers|Electronics chosen 0 @128,450 250x20
+words 'Force / Pressure (%)' placed 34 @20,480 100x40
+words '' placed 33 @378,480 50x40
+slider 0.700000 of 0..1 by 0.01000000 default 0.700000 @126,490 172x20
+words '70' placed 36 @298,490 80x20
+words 'Size (%)' placed 34 @20,520 100x40
+words '' placed 33 @378,520 50x40
+slider 0.501333 of 0..1 by 0.00266667 default 0.500000 @126,530 172x20
+words '100' placed 36 @298,530 80x20
+words 'Brightness' placed 34 @20,560 100x40
+words '' placed 33 @378,560 50x40
+slider 0.500000 of 0..1 by 0.00500000 default 0.500000 @126,570 172x20
+words '0' placed 36 @298,570 80x20
+words 'Decay (%)' placed 34 @20,600 100x40
+words '' placed 33 @378,600 50x40
+slider 0.500000 of 0..1 by 0.00256410 default 0.500000 @126,610 172x20
+words '100' placed 36 @298,610 80x20
+words 'Excite Position (%)' placed 34 @20,640 100x40
+words '' placed 33 @378,640 50x40
+slider 0.375000 of 0..1 by 0.02083333 default 0.375000 @126,650 172x20
+words '20' placed 36 @298,650 80x20
+words 'Resonator Amount (%)' placed 34 @20,680 100x40
+words '' placed 33 @378,680 50x40
+slider 0.500000 of 0..1 by 0.01000000 default 0.500000 @126,690 172x20
+words '50' placed 36 @298,690 80x20
+words 'Play Mode' placed 34 @20,720 100x40
+words '' placed 33 @378,720 50x40
+button 'Poly' down edges 2 @128,728 80x24
+button 'Mono (Legato)' up edges 1 @208,728 80x24
+words 'Glide Time (ms)' placed 34 @20,760 100x40
+words '' placed 33 @378,760 50x40
+slider 0.447236 of 0..1 by 0.00100503 default 0.446774 @126,770 172x20
+words '120' placed 36 @298,770 80x20
+words 'Fine Tune (cents)' placed 34 @20,800 100x40
+words '' placed 33 @378,800 50x40
+slider 0.500000 of 0..1 by 0.00500000 default 0.500000 @126,810 172x20
+words '0' placed 36 @298,810 80x20
+words 'Output (dB)' placed 34 @20,840 100x40
+words '' placed 33 @378,840 50x40
+slider 0.750000 of 0..1 by 0.00208333 default 0.750000 @126,850 172x20
+words '0.0' placed 36 @298,850 80x20
+words 'Age / Rust (%)' placed 34 @20,880 100x40
+words '' placed 33 @378,880 50x40
+slider 0.000000 of 0..1 by 0.01000000 default 0.000000 @126,890 172x20
+words '0' placed 36 @298,890 80x20
+== control 9 used
+menu
+begin 7
+value 7 0.33333
+end 7
+0.00000
+0.00000
+1.00000
+0.40000
+0.00000
+0.40000
+0.66667
+0.33333
+0.25000
+0.66667
+0.00000
+0.00000
+0.70000
+0.50000
+0.50000
+0.50000
+0.37500
+0.50000
+0.00000
+0.44677
+0.50000
+0.75000
+0.00000
+size 428x1240
+words 'Energy Source' placed 34 @20,0 100x40
+words '' placed 33 @378,0 50x40
+menu |Breath|Bow|Finger|Plectrum|Hammer|Electricity chosen 0 @128,10 250x20
+words 'Exciter' placed 34 @20,40 100x40
+words '' placed 33 @378,40 50x40
+menu |Reed|Lips|Hammer|Bow|Plectrum|Mallet chosen 0 @128,50 250x20
+words 'Vibrating Element' placed 34 @20,80 100x40
+words '' placed 33 @378,80 50x40
+menu |String|Membrane|Bar|Plate|Reed|Air Column chosen 5 @128,90 250x20
+words 'Element Material' placed 34 @20,120 100x40
+words '' placed 33 @378,120 50x40
+menu |Steel|Brass|Bronze|Aluminium|Gold|Glass|Crystal|Ice|Marble|Clay|Spruce|Rosewood|Bamboo|Bone|Gut|Nylon|Carbon Fibre|Rubber|Paper|Jelly|Plastic|PVC|Wood|Leather|Cardboard|Foil|Cling Film|Tin|Car Panel|Chain Link|Handpan Steel chosen 12 @128,130 250x20
+words 'Resonator' placed 34 @20,160 100x40
+words '' placed 33 @378,160 50x40
+menu |Bore|Soundbox|Pipe|Cavity|Body chosen 0 @128,170 250x20
+words 'Resonator Material' placed 34 @20,200 100x40
+words '' placed 33 @378,200 50x40
+menu |Steel|Brass|Bronze|Aluminium|Gold|Glass|Crystal|Ice|Marble|Clay|Spruce|Rosewood|Bamboo|Bone|Gut|Nylon|Carbon Fibre|Rubber|Paper|Jelly|Plastic|PVC|Wood|Leather|Cardboard|Foil|Cling Film|Tin|Car Panel|Chain Link|Handpan Steel chosen 12 @128,210 250x20
+words 'Coupler' placed 34 @20,240 100x40
+words '' placed 33 @378,240 50x40
+menu |Bridge|Soundpost|Mouthpiece|Windway chosen 2 @128,250 250x20
+words 'Radiator' placed 34 @20,280 100x40
+words '' placed 33 @378,280 50x40
+menu |Bell|Soundboard|Drumhead|Cone chosen 1 @128,290 250x20
+words 'Frequency Control' placed 34 @20,320 100x40
+words '' placed 33 @378,320 50x40
+menu |Fret|Tone Hole|Valve|Slide|Key chosen 1 @128,330 250x20
+words 'Tuning Mechanism' placed 34 @20,360 100x40
+words '' placed 33 @378,360 50x40
+menu |Peg|Tuning Pin|Machine Head|Slide chosen 2 @128,370 250x20
+words 'Damping' placed 34 @20,400 100x40
+words '' placed 33 @378,400 50x40
+menu |Damper|Mute|Palm|Felt|Hand chosen 0 @128,410 250x20
+words 'Modulation / Control' placed 34 @20,440 100x40
+words '' placed 33 @378,440 50x40
+menu |Keywork|Pedals|Valves|Levers|Electronics chosen 0 @128,450 250x20
+words 'Force / Pressure (%)' placed 34 @20,480 100x40
+words '' placed 33 @378,480 50x40
+slider 0.700000 of 0..1 by 0.01000000 default 0.700000 @126,490 172x20
+words '70' placed 36 @298,490 80x20
+words 'Size (%)' placed 34 @20,520 100x40
+words '' placed 33 @378,520 50x40
+slider 0.501333 of 0..1 by 0.00266667 default 0.500000 @126,530 172x20
+words '100' placed 36 @298,530 80x20
+words 'Brightness' placed 34 @20,560 100x40
+words '' placed 33 @378,560 50x40
+slider 0.500000 of 0..1 by 0.00500000 default 0.500000 @126,570 172x20
+words '0' placed 36 @298,570 80x20
+words 'Decay (%)' placed 34 @20,600 100x40
+words '' placed 33 @378,600 50x40
+slider 0.500000 of 0..1 by 0.00256410 default 0.500000 @126,610 172x20
+words '100' placed 36 @298,610 80x20
+words 'Excite Position (%)' placed 34 @20,640 100x40
+words '' placed 33 @378,640 50x40
+slider 0.375000 of 0..1 by 0.02083333 default 0.375000 @126,650 172x20
+words '20' placed 36 @298,650 80x20
+words 'Resonator Amount (%)' placed 34 @20,680 100x40
+words '' placed 33 @378,680 50x40
+slider 0.500000 of 0..1 by 0.01000000 default 0.500000 @126,690 172x20
+words '50' placed 36 @298,690 80x20
+words 'Play Mode' placed 34 @20,720 100x40
+words '' placed 33 @378,720 50x40
+button 'Poly' down edges 2 @128,728 80x24
+button 'Mono (Legato)' up edges 1 @208,728 80x24
+words 'Glide Time (ms)' placed 34 @20,760 100x40
+words '' placed 33 @378,760 50x40
+slider 0.447236 of 0..1 by 0.00100503 default 0.446774 @126,770 172x20
+words '120' placed 36 @298,770 80x20
+words 'Fine Tune (cents)' placed 34 @20,800 100x40
+words '' placed 33 @378,800 50x40
+slider 0.500000 of 0..1 by 0.00500000 default 0.500000 @126,810 172x20
+words '0' placed 36 @298,810 80x20
+words 'Output (dB)' placed 34 @20,840 100x40
+words '' placed 33 @378,840 50x40
+slider 0.750000 of 0..1 by 0.00208333 default 0.750000 @126,850 172x20
+words '0.0' placed 36 @298,850 80x20
+words 'Age / Rust (%)' placed 34 @20,880 100x40
+words '' placed 33 @378,880 50x40
+slider 0.000000 of 0..1 by 0.01000000 default 0.000000 @126,890 172x20
+words '0' placed 36 @298,890 80x20
+== control 10 used
+menu
+begin 8
+value 8 0.50000
+end 8
+0.00000
+0.00000
+1.00000
+0.40000
+0.00000
+0.40000
+0.66667
+0.00000
+0.50000
+0.66667
+0.00000
+0.00000
+0.70000
+0.50000
+0.50000
+0.50000
+0.37500
+0.50000
+0.00000
+0.44677
+0.50000
+0.75000
+0.00000
+size 428x1240
+words 'Energy Source' placed 34 @20,0 100x40
+words '' placed 33 @378,0 50x40
+menu |Breath|Bow|Finger|Plectrum|Hammer|Electricity chosen 0 @128,10 250x20
+words 'Exciter' placed 34 @20,40 100x40
+words '' placed 33 @378,40 50x40
+menu |Reed|Lips|Hammer|Bow|Plectrum|Mallet chosen 0 @128,50 250x20
+words 'Vibrating Element' placed 34 @20,80 100x40
+words '' placed 33 @378,80 50x40
+menu |String|Membrane|Bar|Plate|Reed|Air Column chosen 5 @128,90 250x20
+words 'Element Material' placed 34 @20,120 100x40
+words '' placed 33 @378,120 50x40
+menu |Steel|Brass|Bronze|Aluminium|Gold|Glass|Crystal|Ice|Marble|Clay|Spruce|Rosewood|Bamboo|Bone|Gut|Nylon|Carbon Fibre|Rubber|Paper|Jelly|Plastic|PVC|Wood|Leather|Cardboard|Foil|Cling Film|Tin|Car Panel|Chain Link|Handpan Steel chosen 12 @128,130 250x20
+words 'Resonator' placed 34 @20,160 100x40
+words '' placed 33 @378,160 50x40
+menu |Bore|Soundbox|Pipe|Cavity|Body chosen 0 @128,170 250x20
+words 'Resonator Material' placed 34 @20,200 100x40
+words '' placed 33 @378,200 50x40
+menu |Steel|Brass|Bronze|Aluminium|Gold|Glass|Crystal|Ice|Marble|Clay|Spruce|Rosewood|Bamboo|Bone|Gut|Nylon|Carbon Fibre|Rubber|Paper|Jelly|Plastic|PVC|Wood|Leather|Cardboard|Foil|Cling Film|Tin|Car Panel|Chain Link|Handpan Steel chosen 12 @128,210 250x20
+words 'Coupler' placed 34 @20,240 100x40
+words '' placed 33 @378,240 50x40
+menu |Bridge|Soundpost|Mouthpiece|Windway chosen 2 @128,250 250x20
+words 'Radiator' placed 34 @20,280 100x40
+words '' placed 33 @378,280 50x40
+menu |Bell|Soundboard|Drumhead|Cone chosen 0 @128,290 250x20
+words 'Frequency Control' placed 34 @20,320 100x40
+words '' placed 33 @378,320 50x40
+menu |Fret|Tone Hole|Valve|Slide|Key chosen 2 @128,330 250x20
+words 'Tuning Mechanism' placed 34 @20,360 100x40
+words '' placed 33 @378,360 50x40
+menu |Peg|Tuning Pin|Machine Head|Slide chosen 2 @128,370 250x20
+words 'Damping' placed 34 @20,400 100x40
+words '' placed 33 @378,400 50x40
+menu |Damper|Mute|Palm|Felt|Hand chosen 0 @128,410 250x20
+words 'Modulation / Control' placed 34 @20,440 100x40
+words '' placed 33 @378,440 50x40
+menu |Keywork|Pedals|Valves|Levers|Electronics chosen 0 @128,450 250x20
+words 'Force / Pressure (%)' placed 34 @20,480 100x40
+words '' placed 33 @378,480 50x40
+slider 0.700000 of 0..1 by 0.01000000 default 0.700000 @126,490 172x20
+words '70' placed 36 @298,490 80x20
+words 'Size (%)' placed 34 @20,520 100x40
+words '' placed 33 @378,520 50x40
+slider 0.501333 of 0..1 by 0.00266667 default 0.500000 @126,530 172x20
+words '100' placed 36 @298,530 80x20
+words 'Brightness' placed 34 @20,560 100x40
+words '' placed 33 @378,560 50x40
+slider 0.500000 of 0..1 by 0.00500000 default 0.500000 @126,570 172x20
+words '0' placed 36 @298,570 80x20
+words 'Decay (%)' placed 34 @20,600 100x40
+words '' placed 33 @378,600 50x40
+slider 0.500000 of 0..1 by 0.00256410 default 0.500000 @126,610 172x20
+words '100' placed 36 @298,610 80x20
+words 'Excite Position (%)' placed 34 @20,640 100x40
+words '' placed 33 @378,640 50x40
+slider 0.375000 of 0..1 by 0.02083333 default 0.375000 @126,650 172x20
+words '20' placed 36 @298,650 80x20
+words 'Resonator Amount (%)' placed 34 @20,680 100x40
+words '' placed 33 @378,680 50x40
+slider 0.500000 of 0..1 by 0.01000000 default 0.500000 @126,690 172x20
+words '50' placed 36 @298,690 80x20
+words 'Play Mode' placed 34 @20,720 100x40
+words '' placed 33 @378,720 50x40
+button 'Poly' down edges 2 @128,728 80x24
+button 'Mono (Legato)' up edges 1 @208,728 80x24
+words 'Glide Time (ms)' placed 34 @20,760 100x40
+words '' placed 33 @378,760 50x40
+slider 0.447236 of 0..1 by 0.00100503 default 0.446774 @126,770 172x20
+words '120' placed 36 @298,770 80x20
+words 'Fine Tune (cents)' placed 34 @20,800 100x40
+words '' placed 33 @378,800 50x40
+slider 0.500000 of 0..1 by 0.00500000 default 0.500000 @126,810 172x20
+words '0' placed 36 @298,810 80x20
+words 'Output (dB)' placed 34 @20,840 100x40
+words '' placed 33 @378,840 50x40
+slider 0.750000 of 0..1 by 0.00208333 default 0.750000 @126,850 172x20
+words '0.0' placed 36 @298,850 80x20
+words 'Age / Rust (%)' placed 34 @20,880 100x40
+words '' placed 33 @378,880 50x40
+slider 0.000000 of 0..1 by 0.01000000 default 0.000000 @126,890 172x20
+words '0' placed 36 @298,890 80x20
+== control 11 used
+menu
+begin 9
+value 9 1.00000
+end 9
+0.00000
+0.00000
+1.00000
+0.40000
+0.00000
+0.40000
+0.66667
+0.00000
+0.25000
+1.00000
+0.00000
+0.00000
+0.70000
+0.50000
+0.50000
+0.50000
+0.37500
+0.50000
+0.00000
+0.44677
+0.50000
+0.75000
+0.00000
+size 428x1240
+words 'Energy Source' placed 34 @20,0 100x40
+words '' placed 33 @378,0 50x40
+menu |Breath|Bow|Finger|Plectrum|Hammer|Electricity chosen 0 @128,10 250x20
+words 'Exciter' placed 34 @20,40 100x40
+words '' placed 33 @378,40 50x40
+menu |Reed|Lips|Hammer|Bow|Plectrum|Mallet chosen 0 @128,50 250x20
+words 'Vibrating Element' placed 34 @20,80 100x40
+words '' placed 33 @378,80 50x40
+menu |String|Membrane|Bar|Plate|Reed|Air Column chosen 5 @128,90 250x20
+words 'Element Material' placed 34 @20,120 100x40
+words '' placed 33 @378,120 50x40
+menu |Steel|Brass|Bronze|Aluminium|Gold|Glass|Crystal|Ice|Marble|Clay|Spruce|Rosewood|Bamboo|Bone|Gut|Nylon|Carbon Fibre|Rubber|Paper|Jelly|Plastic|PVC|Wood|Leather|Cardboard|Foil|Cling Film|Tin|Car Panel|Chain Link|Handpan Steel chosen 12 @128,130 250x20
+words 'Resonator' placed 34 @20,160 100x40
+words '' placed 33 @378,160 50x40
+menu |Bore|Soundbox|Pipe|Cavity|Body chosen 0 @128,170 250x20
+words 'Resonator Material' placed 34 @20,200 100x40
+words '' placed 33 @378,200 50x40
+menu |Steel|Brass|Bronze|Aluminium|Gold|Glass|Crystal|Ice|Marble|Clay|Spruce|Rosewood|Bamboo|Bone|Gut|Nylon|Carbon Fibre|Rubber|Paper|Jelly|Plastic|PVC|Wood|Leather|Cardboard|Foil|Cling Film|Tin|Car Panel|Chain Link|Handpan Steel chosen 12 @128,210 250x20
+words 'Coupler' placed 34 @20,240 100x40
+words '' placed 33 @378,240 50x40
+menu |Bridge|Soundpost|Mouthpiece|Windway chosen 2 @128,250 250x20
+words 'Radiator' placed 34 @20,280 100x40
+words '' placed 33 @378,280 50x40
+menu |Bell|Soundboard|Drumhead|Cone chosen 0 @128,290 250x20
+words 'Frequency Control' placed 34 @20,320 100x40
+words '' placed 33 @378,320 50x40
+menu |Fret|Tone Hole|Valve|Slide|Key chosen 1 @128,330 250x20
+words 'Tuning Mechanism' placed 34 @20,360 100x40
+words '' placed 33 @378,360 50x40
+menu |Peg|Tuning Pin|Machine Head|Slide chosen 3 @128,370 250x20
+words 'Damping' placed 34 @20,400 100x40
+words '' placed 33 @378,400 50x40
+menu |Damper|Mute|Palm|Felt|Hand chosen 0 @128,410 250x20
+words 'Modulation / Control' placed 34 @20,440 100x40
+words '' placed 33 @378,440 50x40
+menu |Keywork|Pedals|Valves|Levers|Electronics chosen 0 @128,450 250x20
+words 'Force / Pressure (%)' placed 34 @20,480 100x40
+words '' placed 33 @378,480 50x40
+slider 0.700000 of 0..1 by 0.01000000 default 0.700000 @126,490 172x20
+words '70' placed 36 @298,490 80x20
+words 'Size (%)' placed 34 @20,520 100x40
+words '' placed 33 @378,520 50x40
+slider 0.501333 of 0..1 by 0.00266667 default 0.500000 @126,530 172x20
+words '100' placed 36 @298,530 80x20
+words 'Brightness' placed 34 @20,560 100x40
+words '' placed 33 @378,560 50x40
+slider 0.500000 of 0..1 by 0.00500000 default 0.500000 @126,570 172x20
+words '0' placed 36 @298,570 80x20
+words 'Decay (%)' placed 34 @20,600 100x40
+words '' placed 33 @378,600 50x40
+slider 0.500000 of 0..1 by 0.00256410 default 0.500000 @126,610 172x20
+words '100' placed 36 @298,610 80x20
+words 'Excite Position (%)' placed 34 @20,640 100x40
+words '' placed 33 @378,640 50x40
+slider 0.375000 of 0..1 by 0.02083333 default 0.375000 @126,650 172x20
+words '20' placed 36 @298,650 80x20
+words 'Resonator Amount (%)' placed 34 @20,680 100x40
+words '' placed 33 @378,680 50x40
+slider 0.500000 of 0..1 by 0.01000000 default 0.500000 @126,690 172x20
+words '50' placed 36 @298,690 80x20
+words 'Play Mode' placed 34 @20,720 100x40
+words '' placed 33 @378,720 50x40
+button 'Poly' down edges 2 @128,728 80x24
+button 'Mono (Legato)' up edges 1 @208,728 80x24
+words 'Glide Time (ms)' placed 34 @20,760 100x40
+words '' placed 33 @378,760 50x40
+slider 0.447236 of 0..1 by 0.00100503 default 0.446774 @126,770 172x20
+words '120' placed 36 @298,770 80x20
+words 'Fine Tune (cents)' placed 34 @20,800 100x40
+words '' placed 33 @378,800 50x40
+slider 0.500000 of 0..1 by 0.00500000 default 0.500000 @126,810 172x20
+words '0' placed 36 @298,810 80x20
+words 'Output (dB)' placed 34 @20,840 100x40
+words '' placed 33 @378,840 50x40
+slider 0.750000 of 0..1 by 0.00208333 default 0.750000 @126,850 172x20
+words '0.0' placed 36 @298,850 80x20
+words 'Age / Rust (%)' placed 34 @20,880 100x40
+words '' placed 33 @378,880 50x40
+slider 0.000000 of 0..1 by 0.01000000 default 0.000000 @126,890 172x20
+words '0' placed 36 @298,890 80x20
+== control 12 used
+menu
+begin 10
+value 10 0.25000
+end 10
+0.00000
+0.00000
+1.00000
+0.40000
+0.00000
+0.40000
+0.66667
+0.00000
+0.25000
+0.66667
+0.25000
+0.00000
+0.70000
+0.50000
+0.50000
+0.50000
+0.37500
+0.50000
+0.00000
+0.44677
+0.50000
+0.75000
+0.00000
+size 428x1240
+words 'Energy Source' placed 34 @20,0 100x40
+words '' placed 33 @378,0 50x40
+menu |Breath|Bow|Finger|Plectrum|Hammer|Electricity chosen 0 @128,10 250x20
+words 'Exciter' placed 34 @20,40 100x40
+words '' placed 33 @378,40 50x40
+menu |Reed|Lips|Hammer|Bow|Plectrum|Mallet chosen 0 @128,50 250x20
+words 'Vibrating Element' placed 34 @20,80 100x40
+words '' placed 33 @378,80 50x40
+menu |String|Membrane|Bar|Plate|Reed|Air Column chosen 5 @128,90 250x20
+words 'Element Material' placed 34 @20,120 100x40
+words '' placed 33 @378,120 50x40
+menu |Steel|Brass|Bronze|Aluminium|Gold|Glass|Crystal|Ice|Marble|Clay|Spruce|Rosewood|Bamboo|Bone|Gut|Nylon|Carbon Fibre|Rubber|Paper|Jelly|Plastic|PVC|Wood|Leather|Cardboard|Foil|Cling Film|Tin|Car Panel|Chain Link|Handpan Steel chosen 12 @128,130 250x20
+words 'Resonator' placed 34 @20,160 100x40
+words '' placed 33 @378,160 50x40
+menu |Bore|Soundbox|Pipe|Cavity|Body chosen 0 @128,170 250x20
+words 'Resonator Material' placed 34 @20,200 100x40
+words '' placed 33 @378,200 50x40
+menu |Steel|Brass|Bronze|Aluminium|Gold|Glass|Crystal|Ice|Marble|Clay|Spruce|Rosewood|Bamboo|Bone|Gut|Nylon|Carbon Fibre|Rubber|Paper|Jelly|Plastic|PVC|Wood|Leather|Cardboard|Foil|Cling Film|Tin|Car Panel|Chain Link|Handpan Steel chosen 12 @128,210 250x20
+words 'Coupler' placed 34 @20,240 100x40
+words '' placed 33 @378,240 50x40
+menu |Bridge|Soundpost|Mouthpiece|Windway chosen 2 @128,250 250x20
+words 'Radiator' placed 34 @20,280 100x40
+words '' placed 33 @378,280 50x40
+menu |Bell|Soundboard|Drumhead|Cone chosen 0 @128,290 250x20
+words 'Frequency Control' placed 34 @20,320 100x40
+words '' placed 33 @378,320 50x40
+menu |Fret|Tone Hole|Valve|Slide|Key chosen 1 @128,330 250x20
+words 'Tuning Mechanism' placed 34 @20,360 100x40
+words '' placed 33 @378,360 50x40
+menu |Peg|Tuning Pin|Machine Head|Slide chosen 2 @128,370 250x20
+words 'Damping' placed 34 @20,400 100x40
+words '' placed 33 @378,400 50x40
+menu |Damper|Mute|Palm|Felt|Hand chosen 1 @128,410 250x20
+words 'Modulation / Control' placed 34 @20,440 100x40
+words '' placed 33 @378,440 50x40
+menu |Keywork|Pedals|Valves|Levers|Electronics chosen 0 @128,450 250x20
+words 'Force / Pressure (%)' placed 34 @20,480 100x40
+words '' placed 33 @378,480 50x40
+slider 0.700000 of 0..1 by 0.01000000 default 0.700000 @126,490 172x20
+words '70' placed 36 @298,490 80x20
+words 'Size (%)' placed 34 @20,520 100x40
+words '' placed 33 @378,520 50x40
+slider 0.501333 of 0..1 by 0.00266667 default 0.500000 @126,530 172x20
+words '100' placed 36 @298,530 80x20
+words 'Brightness' placed 34 @20,560 100x40
+words '' placed 33 @378,560 50x40
+slider 0.500000 of 0..1 by 0.00500000 default 0.500000 @126,570 172x20
+words '0' placed 36 @298,570 80x20
+words 'Decay (%)' placed 34 @20,600 100x40
+words '' placed 33 @378,600 50x40
+slider 0.500000 of 0..1 by 0.00256410 default 0.500000 @126,610 172x20
+words '100' placed 36 @298,610 80x20
+words 'Excite Position (%)' placed 34 @20,640 100x40
+words '' placed 33 @378,640 50x40
+slider 0.375000 of 0..1 by 0.02083333 default 0.375000 @126,650 172x20
+words '20' placed 36 @298,650 80x20
+words 'Resonator Amount (%)' placed 34 @20,680 100x40
+words '' placed 33 @378,680 50x40
+slider 0.500000 of 0..1 by 0.01000000 default 0.500000 @126,690 172x20
+words '50' placed 36 @298,690 80x20
+words 'Play Mode' placed 34 @20,720 100x40
+words '' placed 33 @378,720 50x40
+button 'Poly' down edges 2 @128,728 80x24
+button 'Mono (Legato)' up edges 1 @208,728 80x24
+words 'Glide Time (ms)' placed 34 @20,760 100x40
+words '' placed 33 @378,760 50x40
+slider 0.447236 of 0..1 by 0.00100503 default 0.446774 @126,770 172x20
+words '120' placed 36 @298,770 80x20
+words 'Fine Tune (cents)' placed 34 @20,800 100x40
+words '' placed 33 @378,800 50x40
+slider 0.500000 of 0..1 by 0.00500000 default 0.500000 @126,810 172x20
+words '0' placed 36 @298,810 80x20
+words 'Output (dB)' placed 34 @20,840 100x40
+words '' placed 33 @378,840 50x40
+slider 0.750000 of 0..1 by 0.00208333 default 0.750000 @126,850 172x20
+words '0.0' placed 36 @298,850 80x20
+words 'Age / Rust (%)' placed 34 @20,880 100x40
+words '' placed 33 @378,880 50x40
+slider 0.000000 of 0..1 by 0.01000000 default 0.000000 @126,890 172x20
+words '0' placed 36 @298,890 80x20
+== control 13 used
+menu
+begin 11
+value 11 0.25000
+end 11
+0.00000
+0.00000
+1.00000
+0.40000
+0.00000
+0.40000
+0.66667
+0.00000
+0.25000
+0.66667
+0.00000
+0.25000
+0.70000
+0.50000
+0.50000
+0.50000
+0.37500
+0.50000
+0.00000
+0.44677
+0.50000
+0.75000
+0.00000
+size 428x1240
+words 'Energy Source' placed 34 @20,0 100x40
+words '' placed 33 @378,0 50x40
+menu |Breath|Bow|Finger|Plectrum|Hammer|Electricity chosen 0 @128,10 250x20
+words 'Exciter' placed 34 @20,40 100x40
+words '' placed 33 @378,40 50x40
+menu |Reed|Lips|Hammer|Bow|Plectrum|Mallet chosen 0 @128,50 250x20
+words 'Vibrating Element' placed 34 @20,80 100x40
+words '' placed 33 @378,80 50x40
+menu |String|Membrane|Bar|Plate|Reed|Air Column chosen 5 @128,90 250x20
+words 'Element Material' placed 34 @20,120 100x40
+words '' placed 33 @378,120 50x40
+menu |Steel|Brass|Bronze|Aluminium|Gold|Glass|Crystal|Ice|Marble|Clay|Spruce|Rosewood|Bamboo|Bone|Gut|Nylon|Carbon Fibre|Rubber|Paper|Jelly|Plastic|PVC|Wood|Leather|Cardboard|Foil|Cling Film|Tin|Car Panel|Chain Link|Handpan Steel chosen 12 @128,130 250x20
+words 'Resonator' placed 34 @20,160 100x40
+words '' placed 33 @378,160 50x40
+menu |Bore|Soundbox|Pipe|Cavity|Body chosen 0 @128,170 250x20
+words 'Resonator Material' placed 34 @20,200 100x40
+words '' placed 33 @378,200 50x40
+menu |Steel|Brass|Bronze|Aluminium|Gold|Glass|Crystal|Ice|Marble|Clay|Spruce|Rosewood|Bamboo|Bone|Gut|Nylon|Carbon Fibre|Rubber|Paper|Jelly|Plastic|PVC|Wood|Leather|Cardboard|Foil|Cling Film|Tin|Car Panel|Chain Link|Handpan Steel chosen 12 @128,210 250x20
+words 'Coupler' placed 34 @20,240 100x40
+words '' placed 33 @378,240 50x40
+menu |Bridge|Soundpost|Mouthpiece|Windway chosen 2 @128,250 250x20
+words 'Radiator' placed 34 @20,280 100x40
+words '' placed 33 @378,280 50x40
+menu |Bell|Soundboard|Drumhead|Cone chosen 0 @128,290 250x20
+words 'Frequency Control' placed 34 @20,320 100x40
+words '' placed 33 @378,320 50x40
+menu |Fret|Tone Hole|Valve|Slide|Key chosen 1 @128,330 250x20
+words 'Tuning Mechanism' placed 34 @20,360 100x40
+words '' placed 33 @378,360 50x40
+menu |Peg|Tuning Pin|Machine Head|Slide chosen 2 @128,370 250x20
+words 'Damping' placed 34 @20,400 100x40
+words '' placed 33 @378,400 50x40
+menu |Damper|Mute|Palm|Felt|Hand chosen 0 @128,410 250x20
+words 'Modulation / Control' placed 34 @20,440 100x40
+words '' placed 33 @378,440 50x40
+menu |Keywork|Pedals|Valves|Levers|Electronics chosen 1 @128,450 250x20
+words 'Force / Pressure (%)' placed 34 @20,480 100x40
+words '' placed 33 @378,480 50x40
+slider 0.700000 of 0..1 by 0.01000000 default 0.700000 @126,490 172x20
+words '70' placed 36 @298,490 80x20
+words 'Size (%)' placed 34 @20,520 100x40
+words '' placed 33 @378,520 50x40
+slider 0.501333 of 0..1 by 0.00266667 default 0.500000 @126,530 172x20
+words '100' placed 36 @298,530 80x20
+words 'Brightness' placed 34 @20,560 100x40
+words '' placed 33 @378,560 50x40
+slider 0.500000 of 0..1 by 0.00500000 default 0.500000 @126,570 172x20
+words '0' placed 36 @298,570 80x20
+words 'Decay (%)' placed 34 @20,600 100x40
+words '' placed 33 @378,600 50x40
+slider 0.500000 of 0..1 by 0.00256410 default 0.500000 @126,610 172x20
+words '100' placed 36 @298,610 80x20
+words 'Excite Position (%)' placed 34 @20,640 100x40
+words '' placed 33 @378,640 50x40
+slider 0.375000 of 0..1 by 0.02083333 default 0.375000 @126,650 172x20
+words '20' placed 36 @298,650 80x20
+words 'Resonator Amount (%)' placed 34 @20,680 100x40
+words '' placed 33 @378,680 50x40
+slider 0.500000 of 0..1 by 0.01000000 default 0.500000 @126,690 172x20
+words '50' placed 36 @298,690 80x20
+words 'Play Mode' placed 34 @20,720 100x40
+words '' placed 33 @378,720 50x40
+button 'Poly' down edges 2 @128,728 80x24
+button 'Mono (Legato)' up edges 1 @208,728 80x24
+words 'Glide Time (ms)' placed 34 @20,760 100x40
+words '' placed 33 @378,760 50x40
+slider 0.447236 of 0..1 by 0.00100503 default 0.446774 @126,770 172x20
+words '120' placed 36 @298,770 80x20
+words 'Fine Tune (cents)' placed 34 @20,800 100x40
+words '' placed 33 @378,800 50x40
+slider 0.500000 of 0..1 by 0.00500000 default 0.500000 @126,810 172x20
+words '0' placed 36 @298,810 80x20
+words 'Output (dB)' placed 34 @20,840 100x40
+words '' placed 33 @378,840 50x40
+slider 0.750000 of 0..1 by 0.00208333 default 0.750000 @126,850 172x20
+words '0.0' placed 36 @298,850 80x20
+words 'Age / Rust (%)' placed 34 @20,880 100x40
+words '' placed 33 @378,880 50x40
+slider 0.000000 of 0..1 by 0.01000000 default 0.000000 @126,890 172x20
+words '0' placed 36 @298,890 80x20
+== control 14 used
+slider
+begin 12
+value 12 0.21000
+end 12
+0.00000
+0.00000
+1.00000
+0.40000
+0.00000
+0.40000
+0.66667
+0.00000
+0.25000
+0.66667
+0.00000
+0.00000
+0.21000
+0.50000
+0.50000
+0.50000
+0.37500
+0.50000
+0.00000
+0.44677
+0.50000
+0.75000
+0.00000
+size 428x1240
+words 'Energy Source' placed 34 @20,0 100x40
+words '' placed 33 @378,0 50x40
+menu |Breath|Bow|Finger|Plectrum|Hammer|Electricity chosen 0 @128,10 250x20
+words 'Exciter' placed 34 @20,40 100x40
+words '' placed 33 @378,40 50x40
+menu |Reed|Lips|Hammer|Bow|Plectrum|Mallet chosen 0 @128,50 250x20
+words 'Vibrating Element' placed 34 @20,80 100x40
+words '' placed 33 @378,80 50x40
+menu |String|Membrane|Bar|Plate|Reed|Air Column chosen 5 @128,90 250x20
+words 'Element Material' placed 34 @20,120 100x40
+words '' placed 33 @378,120 50x40
+menu |Steel|Brass|Bronze|Aluminium|Gold|Glass|Crystal|Ice|Marble|Clay|Spruce|Rosewood|Bamboo|Bone|Gut|Nylon|Carbon Fibre|Rubber|Paper|Jelly|Plastic|PVC|Wood|Leather|Cardboard|Foil|Cling Film|Tin|Car Panel|Chain Link|Handpan Steel chosen 12 @128,130 250x20
+words 'Resonator' placed 34 @20,160 100x40
+words '' placed 33 @378,160 50x40
+menu |Bore|Soundbox|Pipe|Cavity|Body chosen 0 @128,170 250x20
+words 'Resonator Material' placed 34 @20,200 100x40
+words '' placed 33 @378,200 50x40
+menu |Steel|Brass|Bronze|Aluminium|Gold|Glass|Crystal|Ice|Marble|Clay|Spruce|Rosewood|Bamboo|Bone|Gut|Nylon|Carbon Fibre|Rubber|Paper|Jelly|Plastic|PVC|Wood|Leather|Cardboard|Foil|Cling Film|Tin|Car Panel|Chain Link|Handpan Steel chosen 12 @128,210 250x20
+words 'Coupler' placed 34 @20,240 100x40
+words '' placed 33 @378,240 50x40
+menu |Bridge|Soundpost|Mouthpiece|Windway chosen 2 @128,250 250x20
+words 'Radiator' placed 34 @20,280 100x40
+words '' placed 33 @378,280 50x40
+menu |Bell|Soundboard|Drumhead|Cone chosen 0 @128,290 250x20
+words 'Frequency Control' placed 34 @20,320 100x40
+words '' placed 33 @378,320 50x40
+menu |Fret|Tone Hole|Valve|Slide|Key chosen 1 @128,330 250x20
+words 'Tuning Mechanism' placed 34 @20,360 100x40
+words '' placed 33 @378,360 50x40
+menu |Peg|Tuning Pin|Machine Head|Slide chosen 2 @128,370 250x20
+words 'Damping' placed 34 @20,400 100x40
+words '' placed 33 @378,400 50x40
+menu |Damper|Mute|Palm|Felt|Hand chosen 0 @128,410 250x20
+words 'Modulation / Control' placed 34 @20,440 100x40
+words '' placed 33 @378,440 50x40
+menu |Keywork|Pedals|Valves|Levers|Electronics chosen 0 @128,450 250x20
+words 'Force / Pressure (%)' placed 34 @20,480 100x40
+words '' placed 33 @378,480 50x40
+slider 0.210000 of 0..1 by 0.01000000 default 0.700000 @126,490 172x20
+words '21' placed 36 @298,490 80x20
+words 'Size (%)' placed 34 @20,520 100x40
+words '' placed 33 @378,520 50x40
+slider 0.501333 of 0..1 by 0.00266667 default 0.500000 @126,530 172x20
+words '100' placed 36 @298,530 80x20
+words 'Brightness' placed 34 @20,560 100x40
+words '' placed 33 @378,560 50x40
+slider 0.500000 of 0..1 by 0.00500000 default 0.500000 @126,570 172x20
+words '0' placed 36 @298,570 80x20
+words 'Decay (%)' placed 34 @20,600 100x40
+words '' placed 33 @378,600 50x40
+slider 0.500000 of 0..1 by 0.00256410 default 0.500000 @126,610 172x20
+words '100' placed 36 @298,610 80x20
+words 'Excite Position (%)' placed 34 @20,640 100x40
+words '' placed 33 @378,640 50x40
+slider 0.375000 of 0..1 by 0.02083333 default 0.375000 @126,650 172x20
+words '20' placed 36 @298,650 80x20
+words 'Resonator Amount (%)' placed 34 @20,680 100x40
+words '' placed 33 @378,680 50x40
+slider 0.500000 of 0..1 by 0.01000000 default 0.500000 @126,690 172x20
+words '50' placed 36 @298,690 80x20
+words 'Play Mode' placed 34 @20,720 100x40
+words '' placed 33 @378,720 50x40
+button 'Poly' down edges 2 @128,728 80x24
+button 'Mono (Legato)' up edges 1 @208,728 80x24
+words 'Glide Time (ms)' placed 34 @20,760 100x40
+words '' placed 33 @378,760 50x40
+slider 0.447236 of 0..1 by 0.00100503 default 0.446774 @126,770 172x20
+words '120' placed 36 @298,770 80x20
+words 'Fine Tune (cents)' placed 34 @20,800 100x40
+words '' placed 33 @378,800 50x40
+slider 0.500000 of 0..1 by 0.00500000 default 0.500000 @126,810 172x20
+words '0' placed 36 @298,810 80x20
+words 'Output (dB)' placed 34 @20,840 100x40
+words '' placed 33 @378,840 50x40
+slider 0.750000 of 0..1 by 0.00208333 default 0.750000 @126,850 172x20
+words '0.0' placed 36 @298,850 80x20
+words 'Age / Rust (%)' placed 34 @20,880 100x40
+words '' placed 33 @378,880 50x40
+slider 0.000000 of 0..1 by 0.01000000 default 0.000000 @126,890 172x20
+words '0' placed 36 @298,890 80x20
+== control 15 used
+slider
+begin 13
+value 13 0.21067
+end 13
+0.00000
+0.00000
+1.00000
+0.40000
+0.00000
+0.40000
+0.66667
+0.00000
+0.25000
+0.66667
+0.00000
+0.00000
+0.70000
+0.21200
+0.50000
+0.50000
+0.37500
+0.50000
+0.00000
+0.44677
+0.50000
+0.75000
+0.00000
+size 428x1240
+words 'Energy Source' placed 34 @20,0 100x40
+words '' placed 33 @378,0 50x40
+menu |Breath|Bow|Finger|Plectrum|Hammer|Electricity chosen 0 @128,10 250x20
+words 'Exciter' placed 34 @20,40 100x40
+words '' placed 33 @378,40 50x40
+menu |Reed|Lips|Hammer|Bow|Plectrum|Mallet chosen 0 @128,50 250x20
+words 'Vibrating Element' placed 34 @20,80 100x40
+words '' placed 33 @378,80 50x40
+menu |String|Membrane|Bar|Plate|Reed|Air Column chosen 5 @128,90 250x20
+words 'Element Material' placed 34 @20,120 100x40
+words '' placed 33 @378,120 50x40
+menu |Steel|Brass|Bronze|Aluminium|Gold|Glass|Crystal|Ice|Marble|Clay|Spruce|Rosewood|Bamboo|Bone|Gut|Nylon|Carbon Fibre|Rubber|Paper|Jelly|Plastic|PVC|Wood|Leather|Cardboard|Foil|Cling Film|Tin|Car Panel|Chain Link|Handpan Steel chosen 12 @128,130 250x20
+words 'Resonator' placed 34 @20,160 100x40
+words '' placed 33 @378,160 50x40
+menu |Bore|Soundbox|Pipe|Cavity|Body chosen 0 @128,170 250x20
+words 'Resonator Material' placed 34 @20,200 100x40
+words '' placed 33 @378,200 50x40
+menu |Steel|Brass|Bronze|Aluminium|Gold|Glass|Crystal|Ice|Marble|Clay|Spruce|Rosewood|Bamboo|Bone|Gut|Nylon|Carbon Fibre|Rubber|Paper|Jelly|Plastic|PVC|Wood|Leather|Cardboard|Foil|Cling Film|Tin|Car Panel|Chain Link|Handpan Steel chosen 12 @128,210 250x20
+words 'Coupler' placed 34 @20,240 100x40
+words '' placed 33 @378,240 50x40
+menu |Bridge|Soundpost|Mouthpiece|Windway chosen 2 @128,250 250x20
+words 'Radiator' placed 34 @20,280 100x40
+words '' placed 33 @378,280 50x40
+menu |Bell|Soundboard|Drumhead|Cone chosen 0 @128,290 250x20
+words 'Frequency Control' placed 34 @20,320 100x40
+words '' placed 33 @378,320 50x40
+menu |Fret|Tone Hole|Valve|Slide|Key chosen 1 @128,330 250x20
+words 'Tuning Mechanism' placed 34 @20,360 100x40
+words '' placed 33 @378,360 50x40
+menu |Peg|Tuning Pin|Machine Head|Slide chosen 2 @128,370 250x20
+words 'Damping' placed 34 @20,400 100x40
+words '' placed 33 @378,400 50x40
+menu |Damper|Mute|Palm|Felt|Hand chosen 0 @128,410 250x20
+words 'Modulation / Control' placed 34 @20,440 100x40
+words '' placed 33 @378,440 50x40
+menu |Keywork|Pedals|Valves|Levers|Electronics chosen 0 @128,450 250x20
+words 'Force / Pressure (%)' placed 34 @20,480 100x40
+words '' placed 33 @378,480 50x40
+slider 0.700000 of 0..1 by 0.01000000 default 0.700000 @126,490 172x20
+words '70' placed 36 @298,490 80x20
+words 'Size (%)' placed 34 @20,520 100x40
+words '' placed 33 @378,520 50x40
+slider 0.210667 of 0..1 by 0.00266667 default 0.500000 @126,530 172x20
+words '45' placed 36 @298,530 80x20
+words 'Brightness' placed 34 @20,560 100x40
+words '' placed 33 @378,560 50x40
+slider 0.500000 of 0..1 by 0.00500000 default 0.500000 @126,570 172x20
+words '0' placed 36 @298,570 80x20
+words 'Decay (%)' placed 34 @20,600 100x40
+words '' placed 33 @378,600 50x40
+slider 0.500000 of 0..1 by 0.00256410 default 0.500000 @126,610 172x20
+words '100' placed 36 @298,610 80x20
+words 'Excite Position (%)' placed 34 @20,640 100x40
+words '' placed 33 @378,640 50x40
+slider 0.375000 of 0..1 by 0.02083333 default 0.375000 @126,650 172x20
+words '20' placed 36 @298,650 80x20
+words 'Resonator Amount (%)' placed 34 @20,680 100x40
+words '' placed 33 @378,680 50x40
+slider 0.500000 of 0..1 by 0.01000000 default 0.500000 @126,690 172x20
+words '50' placed 36 @298,690 80x20
+words 'Play Mode' placed 34 @20,720 100x40
+words '' placed 33 @378,720 50x40
+button 'Poly' down edges 2 @128,728 80x24
+button 'Mono (Legato)' up edges 1 @208,728 80x24
+words 'Glide Time (ms)' placed 34 @20,760 100x40
+words '' placed 33 @378,760 50x40
+slider 0.447236 of 0..1 by 0.00100503 default 0.446774 @126,770 172x20
+words '120' placed 36 @298,770 80x20
+words 'Fine Tune (cents)' placed 34 @20,800 100x40
+words '' placed 33 @378,800 50x40
+slider 0.500000 of 0..1 by 0.00500000 default 0.500000 @126,810 172x20
+words '0' placed 36 @298,810 80x20
+words 'Output (dB)' placed 34 @20,840 100x40
+words '' placed 33 @378,840 50x40
+slider 0.750000 of 0..1 by 0.00208333 default 0.750000 @126,850 172x20
+words '0.0' placed 36 @298,850 80x20
+words 'Age / Rust (%)' placed 34 @20,880 100x40
+words '' placed 33 @378,880 50x40
+slider 0.000000 of 0..1 by 0.01000000 default 0.000000 @126,890 172x20
+words '0' placed 36 @298,890 80x20
+== control 16 used
+slider
+begin 14
+value 14 0.21000
+end 14
+0.00000
+0.00000
+1.00000
+0.40000
+0.00000
+0.40000
+0.66667
+0.00000
+0.25000
+0.66667
+0.00000
+0.00000
+0.70000
+0.50000
+0.21000
+0.50000
+0.37500
+0.50000
+0.00000
+0.44677
+0.50000
+0.75000
+0.00000
+size 428x1240
+words 'Energy Source' placed 34 @20,0 100x40
+words '' placed 33 @378,0 50x40
+menu |Breath|Bow|Finger|Plectrum|Hammer|Electricity chosen 0 @128,10 250x20
+words 'Exciter' placed 34 @20,40 100x40
+words '' placed 33 @378,40 50x40
+menu |Reed|Lips|Hammer|Bow|Plectrum|Mallet chosen 0 @128,50 250x20
+words 'Vibrating Element' placed 34 @20,80 100x40
+words '' placed 33 @378,80 50x40
+menu |String|Membrane|Bar|Plate|Reed|Air Column chosen 5 @128,90 250x20
+words 'Element Material' placed 34 @20,120 100x40
+words '' placed 33 @378,120 50x40
+menu |Steel|Brass|Bronze|Aluminium|Gold|Glass|Crystal|Ice|Marble|Clay|Spruce|Rosewood|Bamboo|Bone|Gut|Nylon|Carbon Fibre|Rubber|Paper|Jelly|Plastic|PVC|Wood|Leather|Cardboard|Foil|Cling Film|Tin|Car Panel|Chain Link|Handpan Steel chosen 12 @128,130 250x20
+words 'Resonator' placed 34 @20,160 100x40
+words '' placed 33 @378,160 50x40
+menu |Bore|Soundbox|Pipe|Cavity|Body chosen 0 @128,170 250x20
+words 'Resonator Material' placed 34 @20,200 100x40
+words '' placed 33 @378,200 50x40
+menu |Steel|Brass|Bronze|Aluminium|Gold|Glass|Crystal|Ice|Marble|Clay|Spruce|Rosewood|Bamboo|Bone|Gut|Nylon|Carbon Fibre|Rubber|Paper|Jelly|Plastic|PVC|Wood|Leather|Cardboard|Foil|Cling Film|Tin|Car Panel|Chain Link|Handpan Steel chosen 12 @128,210 250x20
+words 'Coupler' placed 34 @20,240 100x40
+words '' placed 33 @378,240 50x40
+menu |Bridge|Soundpost|Mouthpiece|Windway chosen 2 @128,250 250x20
+words 'Radiator' placed 34 @20,280 100x40
+words '' placed 33 @378,280 50x40
+menu |Bell|Soundboard|Drumhead|Cone chosen 0 @128,290 250x20
+words 'Frequency Control' placed 34 @20,320 100x40
+words '' placed 33 @378,320 50x40
+menu |Fret|Tone Hole|Valve|Slide|Key chosen 1 @128,330 250x20
+words 'Tuning Mechanism' placed 34 @20,360 100x40
+words '' placed 33 @378,360 50x40
+menu |Peg|Tuning Pin|Machine Head|Slide chosen 2 @128,370 250x20
+words 'Damping' placed 34 @20,400 100x40
+words '' placed 33 @378,400 50x40
+menu |Damper|Mute|Palm|Felt|Hand chosen 0 @128,410 250x20
+words 'Modulation / Control' placed 34 @20,440 100x40
+words '' placed 33 @378,440 50x40
+menu |Keywork|Pedals|Valves|Levers|Electronics chosen 0 @128,450 250x20
+words 'Force / Pressure (%)' placed 34 @20,480 100x40
+words '' placed 33 @378,480 50x40
+slider 0.700000 of 0..1 by 0.01000000 default 0.700000 @126,490 172x20
+words '70' placed 36 @298,490 80x20
+words 'Size (%)' placed 34 @20,520 100x40
+words '' placed 33 @378,520 50x40
+slider 0.501333 of 0..1 by 0.00266667 default 0.500000 @126,530 172x20
+words '100' placed 36 @298,530 80x20
+words 'Brightness' placed 34 @20,560 100x40
+words '' placed 33 @378,560 50x40
+slider 0.210000 of 0..1 by 0.00500000 default 0.500000 @126,570 172x20
+words '-58' placed 36 @298,570 80x20
+words 'Decay (%)' placed 34 @20,600 100x40
+words '' placed 33 @378,600 50x40
+slider 0.500000 of 0..1 by 0.00256410 default 0.500000 @126,610 172x20
+words '100' placed 36 @298,610 80x20
+words 'Excite Position (%)' placed 34 @20,640 100x40
+words '' placed 33 @378,640 50x40
+slider 0.375000 of 0..1 by 0.02083333 default 0.375000 @126,650 172x20
+words '20' placed 36 @298,650 80x20
+words 'Resonator Amount (%)' placed 34 @20,680 100x40
+words '' placed 33 @378,680 50x40
+slider 0.500000 of 0..1 by 0.01000000 default 0.500000 @126,690 172x20
+words '50' placed 36 @298,690 80x20
+words 'Play Mode' placed 34 @20,720 100x40
+words '' placed 33 @378,720 50x40
+button 'Poly' down edges 2 @128,728 80x24
+button 'Mono (Legato)' up edges 1 @208,728 80x24
+words 'Glide Time (ms)' placed 34 @20,760 100x40
+words '' placed 33 @378,760 50x40
+slider 0.447236 of 0..1 by 0.00100503 default 0.446774 @126,770 172x20
+words '120' placed 36 @298,770 80x20
+words 'Fine Tune (cents)' placed 34 @20,800 100x40
+words '' placed 33 @378,800 50x40
+slider 0.500000 of 0..1 by 0.00500000 default 0.500000 @126,810 172x20
+words '0' placed 36 @298,810 80x20
+words 'Output (dB)' placed 34 @20,840 100x40
+words '' placed 33 @378,840 50x40
+slider 0.750000 of 0..1 by 0.00208333 default 0.750000 @126,850 172x20
+words '0.0' placed 36 @298,850 80x20
+words 'Age / Rust (%)' placed 34 @20,880 100x40
+words '' placed 33 @378,880 50x40
+slider 0.000000 of 0..1 by 0.01000000 default 0.000000 @126,890 172x20
+words '0' placed 36 @298,890 80x20
+== control 17 used
+slider
+begin 15
+value 15 0.21026
+end 15
+0.00000
+0.00000
+1.00000
+0.40000
+0.00000
+0.40000
+0.66667
+0.00000
+0.25000
+0.66667
+0.00000
+0.00000
+0.70000
+0.50000
+0.50000
+0.20750
+0.37500
+0.50000
+0.00000
+0.44677
+0.50000
+0.75000
+0.00000
+size 428x1240
+words 'Energy Source' placed 34 @20,0 100x40
+words '' placed 33 @378,0 50x40
+menu |Breath|Bow|Finger|Plectrum|Hammer|Electricity chosen 0 @128,10 250x20
+words 'Exciter' placed 34 @20,40 100x40
+words '' placed 33 @378,40 50x40
+menu |Reed|Lips|Hammer|Bow|Plectrum|Mallet chosen 0 @128,50 250x20
+words 'Vibrating Element' placed 34 @20,80 100x40
+words '' placed 33 @378,80 50x40
+menu |String|Membrane|Bar|Plate|Reed|Air Column chosen 5 @128,90 250x20
+words 'Element Material' placed 34 @20,120 100x40
+words '' placed 33 @378,120 50x40
+menu |Steel|Brass|Bronze|Aluminium|Gold|Glass|Crystal|Ice|Marble|Clay|Spruce|Rosewood|Bamboo|Bone|Gut|Nylon|Carbon Fibre|Rubber|Paper|Jelly|Plastic|PVC|Wood|Leather|Cardboard|Foil|Cling Film|Tin|Car Panel|Chain Link|Handpan Steel chosen 12 @128,130 250x20
+words 'Resonator' placed 34 @20,160 100x40
+words '' placed 33 @378,160 50x40
+menu |Bore|Soundbox|Pipe|Cavity|Body chosen 0 @128,170 250x20
+words 'Resonator Material' placed 34 @20,200 100x40
+words '' placed 33 @378,200 50x40
+menu |Steel|Brass|Bronze|Aluminium|Gold|Glass|Crystal|Ice|Marble|Clay|Spruce|Rosewood|Bamboo|Bone|Gut|Nylon|Carbon Fibre|Rubber|Paper|Jelly|Plastic|PVC|Wood|Leather|Cardboard|Foil|Cling Film|Tin|Car Panel|Chain Link|Handpan Steel chosen 12 @128,210 250x20
+words 'Coupler' placed 34 @20,240 100x40
+words '' placed 33 @378,240 50x40
+menu |Bridge|Soundpost|Mouthpiece|Windway chosen 2 @128,250 250x20
+words 'Radiator' placed 34 @20,280 100x40
+words '' placed 33 @378,280 50x40
+menu |Bell|Soundboard|Drumhead|Cone chosen 0 @128,290 250x20
+words 'Frequency Control' placed 34 @20,320 100x40
+words '' placed 33 @378,320 50x40
+menu |Fret|Tone Hole|Valve|Slide|Key chosen 1 @128,330 250x20
+words 'Tuning Mechanism' placed 34 @20,360 100x40
+words '' placed 33 @378,360 50x40
+menu |Peg|Tuning Pin|Machine Head|Slide chosen 2 @128,370 250x20
+words 'Damping' placed 34 @20,400 100x40
+words '' placed 33 @378,400 50x40
+menu |Damper|Mute|Palm|Felt|Hand chosen 0 @128,410 250x20
+words 'Modulation / Control' placed 34 @20,440 100x40
+words '' placed 33 @378,440 50x40
+menu |Keywork|Pedals|Valves|Levers|Electronics chosen 0 @128,450 250x20
+words 'Force / Pressure (%)' placed 34 @20,480 100x40
+words '' placed 33 @378,480 50x40
+slider 0.700000 of 0..1 by 0.01000000 default 0.700000 @126,490 172x20
+words '70' placed 36 @298,490 80x20
+words 'Size (%)' placed 34 @20,520 100x40
+words '' placed 33 @378,520 50x40
+slider 0.501333 of 0..1 by 0.00266667 default 0.500000 @126,530 172x20
+words '100' placed 36 @298,530 80x20
+words 'Brightness' placed 34 @20,560 100x40
+words '' placed 33 @378,560 50x40
+slider 0.500000 of 0..1 by 0.00500000 default 0.500000 @126,570 172x20
+words '0' placed 36 @298,570 80x20
+words 'Decay (%)' placed 34 @20,600 100x40
+words '' placed 33 @378,600 50x40
+slider 0.207692 of 0..1 by 0.00256410 default 0.500000 @126,610 172x20
+words '35' placed 36 @298,610 80x20
+words 'Excite Position (%)' placed 34 @20,640 100x40
+words '' placed 33 @378,640 50x40
+slider 0.375000 of 0..1 by 0.02083333 default 0.375000 @126,650 172x20
+words '20' placed 36 @298,650 80x20
+words 'Resonator Amount (%)' placed 34 @20,680 100x40
+words '' placed 33 @378,680 50x40
+slider 0.500000 of 0..1 by 0.01000000 default 0.500000 @126,690 172x20
+words '50' placed 36 @298,690 80x20
+words 'Play Mode' placed 34 @20,720 100x40
+words '' placed 33 @378,720 50x40
+button 'Poly' down edges 2 @128,728 80x24
+button 'Mono (Legato)' up edges 1 @208,728 80x24
+words 'Glide Time (ms)' placed 34 @20,760 100x40
+words '' placed 33 @378,760 50x40
+slider 0.447236 of 0..1 by 0.00100503 default 0.446774 @126,770 172x20
+words '120' placed 36 @298,770 80x20
+words 'Fine Tune (cents)' placed 34 @20,800 100x40
+words '' placed 33 @378,800 50x40
+slider 0.500000 of 0..1 by 0.00500000 default 0.500000 @126,810 172x20
+words '0' placed 36 @298,810 80x20
+words 'Output (dB)' placed 34 @20,840 100x40
+words '' placed 33 @378,840 50x40
+slider 0.750000 of 0..1 by 0.00208333 default 0.750000 @126,850 172x20
+words '0.0' placed 36 @298,850 80x20
+words 'Age / Rust (%)' placed 34 @20,880 100x40
+words '' placed 33 @378,880 50x40
+slider 0.000000 of 0..1 by 0.01000000 default 0.000000 @126,890 172x20
+words '0' placed 36 @298,890 80x20
+== control 18 used
+slider
+begin 16
+value 16 0.72917
+end 16
+0.00000
+0.00000
+1.00000
+0.40000
+0.00000
+0.40000
+0.66667
+0.00000
+0.25000
+0.66667
+0.00000
+0.00000
+0.70000
+0.50000
+0.50000
+0.50000
+0.72917
+0.50000
+0.00000
+0.44677
+0.50000
+0.75000
+0.00000
+size 428x1240
+words 'Energy Source' placed 34 @20,0 100x40
+words '' placed 33 @378,0 50x40
+menu |Breath|Bow|Finger|Plectrum|Hammer|Electricity chosen 0 @128,10 250x20
+words 'Exciter' placed 34 @20,40 100x40
+words '' placed 33 @378,40 50x40
+menu |Reed|Lips|Hammer|Bow|Plectrum|Mallet chosen 0 @128,50 250x20
+words 'Vibrating Element' placed 34 @20,80 100x40
+words '' placed 33 @378,80 50x40
+menu |String|Membrane|Bar|Plate|Reed|Air Column chosen 5 @128,90 250x20
+words 'Element Material' placed 34 @20,120 100x40
+words '' placed 33 @378,120 50x40
+menu |Steel|Brass|Bronze|Aluminium|Gold|Glass|Crystal|Ice|Marble|Clay|Spruce|Rosewood|Bamboo|Bone|Gut|Nylon|Carbon Fibre|Rubber|Paper|Jelly|Plastic|PVC|Wood|Leather|Cardboard|Foil|Cling Film|Tin|Car Panel|Chain Link|Handpan Steel chosen 12 @128,130 250x20
+words 'Resonator' placed 34 @20,160 100x40
+words '' placed 33 @378,160 50x40
+menu |Bore|Soundbox|Pipe|Cavity|Body chosen 0 @128,170 250x20
+words 'Resonator Material' placed 34 @20,200 100x40
+words '' placed 33 @378,200 50x40
+menu |Steel|Brass|Bronze|Aluminium|Gold|Glass|Crystal|Ice|Marble|Clay|Spruce|Rosewood|Bamboo|Bone|Gut|Nylon|Carbon Fibre|Rubber|Paper|Jelly|Plastic|PVC|Wood|Leather|Cardboard|Foil|Cling Film|Tin|Car Panel|Chain Link|Handpan Steel chosen 12 @128,210 250x20
+words 'Coupler' placed 34 @20,240 100x40
+words '' placed 33 @378,240 50x40
+menu |Bridge|Soundpost|Mouthpiece|Windway chosen 2 @128,250 250x20
+words 'Radiator' placed 34 @20,280 100x40
+words '' placed 33 @378,280 50x40
+menu |Bell|Soundboard|Drumhead|Cone chosen 0 @128,290 250x20
+words 'Frequency Control' placed 34 @20,320 100x40
+words '' placed 33 @378,320 50x40
+menu |Fret|Tone Hole|Valve|Slide|Key chosen 1 @128,330 250x20
+words 'Tuning Mechanism' placed 34 @20,360 100x40
+words '' placed 33 @378,360 50x40
+menu |Peg|Tuning Pin|Machine Head|Slide chosen 2 @128,370 250x20
+words 'Damping' placed 34 @20,400 100x40
+words '' placed 33 @378,400 50x40
+menu |Damper|Mute|Palm|Felt|Hand chosen 0 @128,410 250x20
+words 'Modulation / Control' placed 34 @20,440 100x40
+words '' placed 33 @378,440 50x40
+menu |Keywork|Pedals|Valves|Levers|Electronics chosen 0 @128,450 250x20
+words 'Force / Pressure (%)' placed 34 @20,480 100x40
+words '' placed 33 @378,480 50x40
+slider 0.700000 of 0..1 by 0.01000000 default 0.700000 @126,490 172x20
+words '70' placed 36 @298,490 80x20
+words 'Size (%)' placed 34 @20,520 100x40
+words '' placed 33 @378,520 50x40
+slider 0.501333 of 0..1 by 0.00266667 default 0.500000 @126,530 172x20
+words '100' placed 36 @298,530 80x20
+words 'Brightness' placed 34 @20,560 100x40
+words '' placed 33 @378,560 50x40
+slider 0.500000 of 0..1 by 0.00500000 default 0.500000 @126,570 172x20
+words '0' placed 36 @298,570 80x20
+words 'Decay (%)' placed 34 @20,600 100x40
+words '' placed 33 @378,600 50x40
+slider 0.500000 of 0..1 by 0.00256410 default 0.500000 @126,610 172x20
+words '100' placed 36 @298,610 80x20
+words 'Excite Position (%)' placed 34 @20,640 100x40
+words '' placed 33 @378,640 50x40
+slider 0.729167 of 0..1 by 0.02083333 default 0.375000 @126,650 172x20
+words '37' placed 36 @298,650 80x20
+words 'Resonator Amount (%)' placed 34 @20,680 100x40
+words '' placed 33 @378,680 50x40
+slider 0.500000 of 0..1 by 0.01000000 default 0.500000 @126,690 172x20
+words '50' placed 36 @298,690 80x20
+words 'Play Mode' placed 34 @20,720 100x40
+words '' placed 33 @378,720 50x40
+button 'Poly' down edges 2 @128,728 80x24
+button 'Mono (Legato)' up edges 1 @208,728 80x24
+words 'Glide Time (ms)' placed 34 @20,760 100x40
+words '' placed 33 @378,760 50x40
+slider 0.447236 of 0..1 by 0.00100503 default 0.446774 @126,770 172x20
+words '120' placed 36 @298,770 80x20
+words 'Fine Tune (cents)' placed 34 @20,800 100x40
+words '' placed 33 @378,800 50x40
+slider 0.500000 of 0..1 by 0.00500000 default 0.500000 @126,810 172x20
+words '0' placed 36 @298,810 80x20
+words 'Output (dB)' placed 34 @20,840 100x40
+words '' placed 33 @378,840 50x40
+slider 0.750000 of 0..1 by 0.00208333 default 0.750000 @126,850 172x20
+words '0.0' placed 36 @298,850 80x20
+words 'Age / Rust (%)' placed 34 @20,880 100x40
+words '' placed 33 @378,880 50x40
+slider 0.000000 of 0..1 by 0.01000000 default 0.000000 @126,890 172x20
+words '0' placed 36 @298,890 80x20
+== control 19 used
+slider
+begin 17
+value 17 0.21000
+end 17
+0.00000
+0.00000
+1.00000
+0.40000
+0.00000
+0.40000
+0.66667
+0.00000
+0.25000
+0.66667
+0.00000
+0.00000
+0.70000
+0.50000
+0.50000
+0.50000
+0.37500
+0.21000
+0.00000
+0.44677
+0.50000
+0.75000
+0.00000
+size 428x1240
+words 'Energy Source' placed 34 @20,0 100x40
+words '' placed 33 @378,0 50x40
+menu |Breath|Bow|Finger|Plectrum|Hammer|Electricity chosen 0 @128,10 250x20
+words 'Exciter' placed 34 @20,40 100x40
+words '' placed 33 @378,40 50x40
+menu |Reed|Lips|Hammer|Bow|Plectrum|Mallet chosen 0 @128,50 250x20
+words 'Vibrating Element' placed 34 @20,80 100x40
+words '' placed 33 @378,80 50x40
+menu |String|Membrane|Bar|Plate|Reed|Air Column chosen 5 @128,90 250x20
+words 'Element Material' placed 34 @20,120 100x40
+words '' placed 33 @378,120 50x40
+menu |Steel|Brass|Bronze|Aluminium|Gold|Glass|Crystal|Ice|Marble|Clay|Spruce|Rosewood|Bamboo|Bone|Gut|Nylon|Carbon Fibre|Rubber|Paper|Jelly|Plastic|PVC|Wood|Leather|Cardboard|Foil|Cling Film|Tin|Car Panel|Chain Link|Handpan Steel chosen 12 @128,130 250x20
+words 'Resonator' placed 34 @20,160 100x40
+words '' placed 33 @378,160 50x40
+menu |Bore|Soundbox|Pipe|Cavity|Body chosen 0 @128,170 250x20
+words 'Resonator Material' placed 34 @20,200 100x40
+words '' placed 33 @378,200 50x40
+menu |Steel|Brass|Bronze|Aluminium|Gold|Glass|Crystal|Ice|Marble|Clay|Spruce|Rosewood|Bamboo|Bone|Gut|Nylon|Carbon Fibre|Rubber|Paper|Jelly|Plastic|PVC|Wood|Leather|Cardboard|Foil|Cling Film|Tin|Car Panel|Chain Link|Handpan Steel chosen 12 @128,210 250x20
+words 'Coupler' placed 34 @20,240 100x40
+words '' placed 33 @378,240 50x40
+menu |Bridge|Soundpost|Mouthpiece|Windway chosen 2 @128,250 250x20
+words 'Radiator' placed 34 @20,280 100x40
+words '' placed 33 @378,280 50x40
+menu |Bell|Soundboard|Drumhead|Cone chosen 0 @128,290 250x20
+words 'Frequency Control' placed 34 @20,320 100x40
+words '' placed 33 @378,320 50x40
+menu |Fret|Tone Hole|Valve|Slide|Key chosen 1 @128,330 250x20
+words 'Tuning Mechanism' placed 34 @20,360 100x40
+words '' placed 33 @378,360 50x40
+menu |Peg|Tuning Pin|Machine Head|Slide chosen 2 @128,370 250x20
+words 'Damping' placed 34 @20,400 100x40
+words '' placed 33 @378,400 50x40
+menu |Damper|Mute|Palm|Felt|Hand chosen 0 @128,410 250x20
+words 'Modulation / Control' placed 34 @20,440 100x40
+words '' placed 33 @378,440 50x40
+menu |Keywork|Pedals|Valves|Levers|Electronics chosen 0 @128,450 250x20
+words 'Force / Pressure (%)' placed 34 @20,480 100x40
+words '' placed 33 @378,480 50x40
+slider 0.700000 of 0..1 by 0.01000000 default 0.700000 @126,490 172x20
+words '70' placed 36 @298,490 80x20
+words 'Size (%)' placed 34 @20,520 100x40
+words '' placed 33 @378,520 50x40
+slider 0.501333 of 0..1 by 0.00266667 default 0.500000 @126,530 172x20
+words '100' placed 36 @298,530 80x20
+words 'Brightness' placed 34 @20,560 100x40
+words '' placed 33 @378,560 50x40
+slider 0.500000 of 0..1 by 0.00500000 default 0.500000 @126,570 172x20
+words '0' placed 36 @298,570 80x20
+words 'Decay (%)' placed 34 @20,600 100x40
+words '' placed 33 @378,600 50x40
+slider 0.500000 of 0..1 by 0.00256410 default 0.500000 @126,610 172x20
+words '100' placed 36 @298,610 80x20
+words 'Excite Position (%)' placed 34 @20,640 100x40
+words '' placed 33 @378,640 50x40
+slider 0.375000 of 0..1 by 0.02083333 default 0.375000 @126,650 172x20
+words '20' placed 36 @298,650 80x20
+words 'Resonator Amount (%)' placed 34 @20,680 100x40
+words '' placed 33 @378,680 50x40
+slider 0.210000 of 0..1 by 0.01000000 default 0.500000 @126,690 172x20
+words '21' placed 36 @298,690 80x20
+words 'Play Mode' placed 34 @20,720 100x40
+words '' placed 33 @378,720 50x40
+button 'Poly' down edges 2 @128,728 80x24
+button 'Mono (Legato)' up edges 1 @208,728 80x24
+words 'Glide Time (ms)' placed 34 @20,760 100x40
+words '' placed 33 @378,760 50x40
+slider 0.447236 of 0..1 by 0.00100503 default 0.446774 @126,770 172x20
+words '120' placed 36 @298,770 80x20
+words 'Fine Tune (cents)' placed 34 @20,800 100x40
+words '' placed 33 @378,800 50x40
+slider 0.500000 of 0..1 by 0.00500000 default 0.500000 @126,810 172x20
+words '0' placed 36 @298,810 80x20
+words 'Output (dB)' placed 34 @20,840 100x40
+words '' placed 33 @378,840 50x40
+slider 0.750000 of 0..1 by 0.00208333 default 0.750000 @126,850 172x20
+words '0.0' placed 36 @298,850 80x20
+words 'Age / Rust (%)' placed 34 @20,880 100x40
+words '' placed 33 @378,880 50x40
+slider 0.000000 of 0..1 by 0.01000000 default 0.000000 @126,890 172x20
+words '0' placed 36 @298,890 80x20
+== control 20 used
+slider
+begin 19
+value 19 0.72965
+end 19
+0.00000
+0.00000
+1.00000
+0.40000
+0.00000
+0.40000
+0.66667
+0.00000
+0.25000
+0.66667
+0.00000
+0.00000
+0.70000
+0.50000
+0.50000
+0.50000
+0.37500
+0.50000
+0.00000
+0.72961
+0.50000
+0.75000
+0.00000
+size 428x1240
+words 'Energy Source' placed 34 @20,0 100x40
+words '' placed 33 @378,0 50x40
+menu |Breath|Bow|Finger|Plectrum|Hammer|Electricity chosen 0 @128,10 250x20
+words 'Exciter' placed 34 @20,40 100x40
+words '' placed 33 @378,40 50x40
+menu |Reed|Lips|Hammer|Bow|Plectrum|Mallet chosen 0 @128,50 250x20
+words 'Vibrating Element' placed 34 @20,80 100x40
+words '' placed 33 @378,80 50x40
+menu |String|Membrane|Bar|Plate|Reed|Air Column chosen 5 @128,90 250x20
+words 'Element Material' placed 34 @20,120 100x40
+words '' placed 33 @378,120 50x40
+menu |Steel|Brass|Bronze|Aluminium|Gold|Glass|Crystal|Ice|Marble|Clay|Spruce|Rosewood|Bamboo|Bone|Gut|Nylon|Carbon Fibre|Rubber|Paper|Jelly|Plastic|PVC|Wood|Leather|Cardboard|Foil|Cling Film|Tin|Car Panel|Chain Link|Handpan Steel chosen 12 @128,130 250x20
+words 'Resonator' placed 34 @20,160 100x40
+words '' placed 33 @378,160 50x40
+menu |Bore|Soundbox|Pipe|Cavity|Body chosen 0 @128,170 250x20
+words 'Resonator Material' placed 34 @20,200 100x40
+words '' placed 33 @378,200 50x40
+menu |Steel|Brass|Bronze|Aluminium|Gold|Glass|Crystal|Ice|Marble|Clay|Spruce|Rosewood|Bamboo|Bone|Gut|Nylon|Carbon Fibre|Rubber|Paper|Jelly|Plastic|PVC|Wood|Leather|Cardboard|Foil|Cling Film|Tin|Car Panel|Chain Link|Handpan Steel chosen 12 @128,210 250x20
+words 'Coupler' placed 34 @20,240 100x40
+words '' placed 33 @378,240 50x40
+menu |Bridge|Soundpost|Mouthpiece|Windway chosen 2 @128,250 250x20
+words 'Radiator' placed 34 @20,280 100x40
+words '' placed 33 @378,280 50x40
+menu |Bell|Soundboard|Drumhead|Cone chosen 0 @128,290 250x20
+words 'Frequency Control' placed 34 @20,320 100x40
+words '' placed 33 @378,320 50x40
+menu |Fret|Tone Hole|Valve|Slide|Key chosen 1 @128,330 250x20
+words 'Tuning Mechanism' placed 34 @20,360 100x40
+words '' placed 33 @378,360 50x40
+menu |Peg|Tuning Pin|Machine Head|Slide chosen 2 @128,370 250x20
+words 'Damping' placed 34 @20,400 100x40
+words '' placed 33 @378,400 50x40
+menu |Damper|Mute|Palm|Felt|Hand chosen 0 @128,410 250x20
+words 'Modulation / Control' placed 34 @20,440 100x40
+words '' placed 33 @378,440 50x40
+menu |Keywork|Pedals|Valves|Levers|Electronics chosen 0 @128,450 250x20
+words 'Force / Pressure (%)' placed 34 @20,480 100x40
+words '' placed 33 @378,480 50x40
+slider 0.700000 of 0..1 by 0.01000000 default 0.700000 @126,490 172x20
+words '70' placed 36 @298,490 80x20
+words 'Size (%)' placed 34 @20,520 100x40
+words '' placed 33 @378,520 50x40
+slider 0.501333 of 0..1 by 0.00266667 default 0.500000 @126,530 172x20
+words '100' placed 36 @298,530 80x20
+words 'Brightness' placed 34 @20,560 100x40
+words '' placed 33 @378,560 50x40
+slider 0.500000 of 0..1 by 0.00500000 default 0.500000 @126,570 172x20
+words '0' placed 36 @298,570 80x20
+words 'Decay (%)' placed 34 @20,600 100x40
+words '' placed 33 @378,600 50x40
+slider 0.500000 of 0..1 by 0.00256410 default 0.500000 @126,610 172x20
+words '100' placed 36 @298,610 80x20
+words 'Excite Position (%)' placed 34 @20,640 100x40
+words '' placed 33 @378,640 50x40
+slider 0.375000 of 0..1 by 0.02083333 default 0.375000 @126,650 172x20
+words '20' placed 36 @298,650 80x20
+words 'Resonator Amount (%)' placed 34 @20,680 100x40
+words '' placed 33 @378,680 50x40
+slider 0.500000 of 0..1 by 0.01000000 default 0.500000 @126,690 172x20
+words '50' placed 36 @298,690 80x20
+words 'Play Mode' placed 34 @20,720 100x40
+words '' placed 33 @378,720 50x40
+button 'Poly' down edges 2 @128,728 80x24
+button 'Mono (Legato)' up edges 1 @208,728 80x24
+words 'Glide Time (ms)' placed 34 @20,760 100x40
+words '' placed 33 @378,760 50x40
+slider 0.729648 of 0..1 by 0.00100503 default 0.446774 @126,770 172x20
+words '369' placed 36 @298,770 80x20
+words 'Fine Tune (cents)' placed 34 @20,800 100x40
+words '' placed 33 @378,800 50x40
+slider 0.500000 of 0..1 by 0.00500000 default 0.500000 @126,810 172x20
+words '0' placed 36 @298,810 80x20
+words 'Output (dB)' placed 34 @20,840 100x40
+words '' placed 33 @378,840 50x40
+slider 0.750000 of 0..1 by 0.00208333 default 0.750000 @126,850 172x20
+words '0.0' placed 36 @298,850 80x20
+words 'Age / Rust (%)' placed 34 @20,880 100x40
+words '' placed 33 @378,880 50x40
+slider 0.000000 of 0..1 by 0.01000000 default 0.000000 @126,890 172x20
+words '0' placed 36 @298,890 80x20
+== control 21 used
+slider
+begin 20
+value 20 0.21000
+end 20
+0.00000
+0.00000
+1.00000
+0.40000
+0.00000
+0.40000
+0.66667
+0.00000
+0.25000
+0.66667
+0.00000
+0.00000
+0.70000
+0.50000
+0.50000
+0.50000
+0.37500
+0.50000
+0.00000
+0.44677
+0.21000
+0.75000
+0.00000
+size 428x1240
+words 'Energy Source' placed 34 @20,0 100x40
+words '' placed 33 @378,0 50x40
+menu |Breath|Bow|Finger|Plectrum|Hammer|Electricity chosen 0 @128,10 250x20
+words 'Exciter' placed 34 @20,40 100x40
+words '' placed 33 @378,40 50x40
+menu |Reed|Lips|Hammer|Bow|Plectrum|Mallet chosen 0 @128,50 250x20
+words 'Vibrating Element' placed 34 @20,80 100x40
+words '' placed 33 @378,80 50x40
+menu |String|Membrane|Bar|Plate|Reed|Air Column chosen 5 @128,90 250x20
+words 'Element Material' placed 34 @20,120 100x40
+words '' placed 33 @378,120 50x40
+menu |Steel|Brass|Bronze|Aluminium|Gold|Glass|Crystal|Ice|Marble|Clay|Spruce|Rosewood|Bamboo|Bone|Gut|Nylon|Carbon Fibre|Rubber|Paper|Jelly|Plastic|PVC|Wood|Leather|Cardboard|Foil|Cling Film|Tin|Car Panel|Chain Link|Handpan Steel chosen 12 @128,130 250x20
+words 'Resonator' placed 34 @20,160 100x40
+words '' placed 33 @378,160 50x40
+menu |Bore|Soundbox|Pipe|Cavity|Body chosen 0 @128,170 250x20
+words 'Resonator Material' placed 34 @20,200 100x40
+words '' placed 33 @378,200 50x40
+menu |Steel|Brass|Bronze|Aluminium|Gold|Glass|Crystal|Ice|Marble|Clay|Spruce|Rosewood|Bamboo|Bone|Gut|Nylon|Carbon Fibre|Rubber|Paper|Jelly|Plastic|PVC|Wood|Leather|Cardboard|Foil|Cling Film|Tin|Car Panel|Chain Link|Handpan Steel chosen 12 @128,210 250x20
+words 'Coupler' placed 34 @20,240 100x40
+words '' placed 33 @378,240 50x40
+menu |Bridge|Soundpost|Mouthpiece|Windway chosen 2 @128,250 250x20
+words 'Radiator' placed 34 @20,280 100x40
+words '' placed 33 @378,280 50x40
+menu |Bell|Soundboard|Drumhead|Cone chosen 0 @128,290 250x20
+words 'Frequency Control' placed 34 @20,320 100x40
+words '' placed 33 @378,320 50x40
+menu |Fret|Tone Hole|Valve|Slide|Key chosen 1 @128,330 250x20
+words 'Tuning Mechanism' placed 34 @20,360 100x40
+words '' placed 33 @378,360 50x40
+menu |Peg|Tuning Pin|Machine Head|Slide chosen 2 @128,370 250x20
+words 'Damping' placed 34 @20,400 100x40
+words '' placed 33 @378,400 50x40
+menu |Damper|Mute|Palm|Felt|Hand chosen 0 @128,410 250x20
+words 'Modulation / Control' placed 34 @20,440 100x40
+words '' placed 33 @378,440 50x40
+menu |Keywork|Pedals|Valves|Levers|Electronics chosen 0 @128,450 250x20
+words 'Force / Pressure (%)' placed 34 @20,480 100x40
+words '' placed 33 @378,480 50x40
+slider 0.700000 of 0..1 by 0.01000000 default 0.700000 @126,490 172x20
+words '70' placed 36 @298,490 80x20
+words 'Size (%)' placed 34 @20,520 100x40
+words '' placed 33 @378,520 50x40
+slider 0.501333 of 0..1 by 0.00266667 default 0.500000 @126,530 172x20
+words '100' placed 36 @298,530 80x20
+words 'Brightness' placed 34 @20,560 100x40
+words '' placed 33 @378,560 50x40
+slider 0.500000 of 0..1 by 0.00500000 default 0.500000 @126,570 172x20
+words '0' placed 36 @298,570 80x20
+words 'Decay (%)' placed 34 @20,600 100x40
+words '' placed 33 @378,600 50x40
+slider 0.500000 of 0..1 by 0.00256410 default 0.500000 @126,610 172x20
+words '100' placed 36 @298,610 80x20
+words 'Excite Position (%)' placed 34 @20,640 100x40
+words '' placed 33 @378,640 50x40
+slider 0.375000 of 0..1 by 0.02083333 default 0.375000 @126,650 172x20
+words '20' placed 36 @298,650 80x20
+words 'Resonator Amount (%)' placed 34 @20,680 100x40
+words '' placed 33 @378,680 50x40
+slider 0.500000 of 0..1 by 0.01000000 default 0.500000 @126,690 172x20
+words '50' placed 36 @298,690 80x20
+words 'Play Mode' placed 34 @20,720 100x40
+words '' placed 33 @378,720 50x40
+button 'Poly' down edges 2 @128,728 80x24
+button 'Mono (Legato)' up edges 1 @208,728 80x24
+words 'Glide Time (ms)' placed 34 @20,760 100x40
+words '' placed 33 @378,760 50x40
+slider 0.447236 of 0..1 by 0.00100503 default 0.446774 @126,770 172x20
+words '120' placed 36 @298,770 80x20
+words 'Fine Tune (cents)' placed 34 @20,800 100x40
+words '' placed 33 @378,800 50x40
+slider 0.210000 of 0..1 by 0.00500000 default 0.500000 @126,810 172x20
+words '-58' placed 36 @298,810 80x20
+words 'Output (dB)' placed 34 @20,840 100x40
+words '' placed 33 @378,840 50x40
+slider 0.750000 of 0..1 by 0.00208333 default 0.750000 @126,850 172x20
+words '0.0' placed 36 @298,850 80x20
+words 'Age / Rust (%)' placed 34 @20,880 100x40
+words '' placed 33 @378,880 50x40
+slider 0.000000 of 0..1 by 0.01000000 default 0.000000 @126,890 172x20
+words '0' placed 36 @298,890 80x20
+== control 22 used
+slider
+begin 21
+value 21 0.21042
+end 21
+0.00000
+0.00000
+1.00000
+0.40000
+0.00000
+0.40000
+0.66667
+0.00000
+0.25000
+0.66667
+0.00000
+0.00000
+0.70000
+0.50000
+0.50000
+0.50000
+0.37500
+0.50000
+0.00000
+0.44677
+0.50000
+0.21042
+0.00000
+size 428x1240
+words 'Energy Source' placed 34 @20,0 100x40
+words '' placed 33 @378,0 50x40
+menu |Breath|Bow|Finger|Plectrum|Hammer|Electricity chosen 0 @128,10 250x20
+words 'Exciter' placed 34 @20,40 100x40
+words '' placed 33 @378,40 50x40
+menu |Reed|Lips|Hammer|Bow|Plectrum|Mallet chosen 0 @128,50 250x20
+words 'Vibrating Element' placed 34 @20,80 100x40
+words '' placed 33 @378,80 50x40
+menu |String|Membrane|Bar|Plate|Reed|Air Column chosen 5 @128,90 250x20
+words 'Element Material' placed 34 @20,120 100x40
+words '' placed 33 @378,120 50x40
+menu |Steel|Brass|Bronze|Aluminium|Gold|Glass|Crystal|Ice|Marble|Clay|Spruce|Rosewood|Bamboo|Bone|Gut|Nylon|Carbon Fibre|Rubber|Paper|Jelly|Plastic|PVC|Wood|Leather|Cardboard|Foil|Cling Film|Tin|Car Panel|Chain Link|Handpan Steel chosen 12 @128,130 250x20
+words 'Resonator' placed 34 @20,160 100x40
+words '' placed 33 @378,160 50x40
+menu |Bore|Soundbox|Pipe|Cavity|Body chosen 0 @128,170 250x20
+words 'Resonator Material' placed 34 @20,200 100x40
+words '' placed 33 @378,200 50x40
+menu |Steel|Brass|Bronze|Aluminium|Gold|Glass|Crystal|Ice|Marble|Clay|Spruce|Rosewood|Bamboo|Bone|Gut|Nylon|Carbon Fibre|Rubber|Paper|Jelly|Plastic|PVC|Wood|Leather|Cardboard|Foil|Cling Film|Tin|Car Panel|Chain Link|Handpan Steel chosen 12 @128,210 250x20
+words 'Coupler' placed 34 @20,240 100x40
+words '' placed 33 @378,240 50x40
+menu |Bridge|Soundpost|Mouthpiece|Windway chosen 2 @128,250 250x20
+words 'Radiator' placed 34 @20,280 100x40
+words '' placed 33 @378,280 50x40
+menu |Bell|Soundboard|Drumhead|Cone chosen 0 @128,290 250x20
+words 'Frequency Control' placed 34 @20,320 100x40
+words '' placed 33 @378,320 50x40
+menu |Fret|Tone Hole|Valve|Slide|Key chosen 1 @128,330 250x20
+words 'Tuning Mechanism' placed 34 @20,360 100x40
+words '' placed 33 @378,360 50x40
+menu |Peg|Tuning Pin|Machine Head|Slide chosen 2 @128,370 250x20
+words 'Damping' placed 34 @20,400 100x40
+words '' placed 33 @378,400 50x40
+menu |Damper|Mute|Palm|Felt|Hand chosen 0 @128,410 250x20
+words 'Modulation / Control' placed 34 @20,440 100x40
+words '' placed 33 @378,440 50x40
+menu |Keywork|Pedals|Valves|Levers|Electronics chosen 0 @128,450 250x20
+words 'Force / Pressure (%)' placed 34 @20,480 100x40
+words '' placed 33 @378,480 50x40
+slider 0.700000 of 0..1 by 0.01000000 default 0.700000 @126,490 172x20
+words '70' placed 36 @298,490 80x20
+words 'Size (%)' placed 34 @20,520 100x40
+words '' placed 33 @378,520 50x40
+slider 0.501333 of 0..1 by 0.00266667 default 0.500000 @126,530 172x20
+words '100' placed 36 @298,530 80x20
+words 'Brightness' placed 34 @20,560 100x40
+words '' placed 33 @378,560 50x40
+slider 0.500000 of 0..1 by 0.00500000 default 0.500000 @126,570 172x20
+words '0' placed 36 @298,570 80x20
+words 'Decay (%)' placed 34 @20,600 100x40
+words '' placed 33 @378,600 50x40
+slider 0.500000 of 0..1 by 0.00256410 default 0.500000 @126,610 172x20
+words '100' placed 36 @298,610 80x20
+words 'Excite Position (%)' placed 34 @20,640 100x40
+words '' placed 33 @378,640 50x40
+slider 0.375000 of 0..1 by 0.02083333 default 0.375000 @126,650 172x20
+words '20' placed 36 @298,650 80x20
+words 'Resonator Amount (%)' placed 34 @20,680 100x40
+words '' placed 33 @378,680 50x40
+slider 0.500000 of 0..1 by 0.01000000 default 0.500000 @126,690 172x20
+words '50' placed 36 @298,690 80x20
+words 'Play Mode' placed 34 @20,720 100x40
+words '' placed 33 @378,720 50x40
+button 'Poly' down edges 2 @128,728 80x24
+button 'Mono (Legato)' up edges 1 @208,728 80x24
+words 'Glide Time (ms)' placed 34 @20,760 100x40
+words '' placed 33 @378,760 50x40
+slider 0.447236 of 0..1 by 0.00100503 default 0.446774 @126,770 172x20
+words '120' placed 36 @298,770 80x20
+words 'Fine Tune (cents)' placed 34 @20,800 100x40
+words '' placed 33 @378,800 50x40
+slider 0.500000 of 0..1 by 0.00500000 default 0.500000 @126,810 172x20
+words '0' placed 36 @298,810 80x20
+words 'Output (dB)' placed 34 @20,840 100x40
+words '' placed 33 @378,840 50x40
+slider 0.210417 of 0..1 by 0.00208333 default 0.750000 @126,850 172x20
+words '-25.9' placed 36 @298,850 80x20
+words 'Age / Rust (%)' placed 34 @20,880 100x40
+words '' placed 33 @378,880 50x40
+slider 0.000000 of 0..1 by 0.01000000 default 0.000000 @126,890 172x20
+words '0' placed 36 @298,890 80x20
+== control 23 used
+slider
+begin 22
+value 22 0.73000
+end 22
+0.00000
+0.00000
+1.00000
+0.40000
+0.00000
+0.40000
+0.66667
+0.00000
+0.25000
+0.66667
+0.00000
+0.00000
+0.70000
+0.50000
+0.50000
+0.50000
+0.37500
+0.50000
+0.00000
+0.44677
+0.50000
+0.75000
+0.73000
+size 428x1240
+words 'Energy Source' placed 34 @20,0 100x40
+words '' placed 33 @378,0 50x40
+menu |Breath|Bow|Finger|Plectrum|Hammer|Electricity chosen 0 @128,10 250x20
+words 'Exciter' placed 34 @20,40 100x40
+words '' placed 33 @378,40 50x40
+menu |Reed|Lips|Hammer|Bow|Plectrum|Mallet chosen 0 @128,50 250x20
+words 'Vibrating Element' placed 34 @20,80 100x40
+words '' placed 33 @378,80 50x40
+menu |String|Membrane|Bar|Plate|Reed|Air Column chosen 5 @128,90 250x20
+words 'Element Material' placed 34 @20,120 100x40
+words '' placed 33 @378,120 50x40
+menu |Steel|Brass|Bronze|Aluminium|Gold|Glass|Crystal|Ice|Marble|Clay|Spruce|Rosewood|Bamboo|Bone|Gut|Nylon|Carbon Fibre|Rubber|Paper|Jelly|Plastic|PVC|Wood|Leather|Cardboard|Foil|Cling Film|Tin|Car Panel|Chain Link|Handpan Steel chosen 12 @128,130 250x20
+words 'Resonator' placed 34 @20,160 100x40
+words '' placed 33 @378,160 50x40
+menu |Bore|Soundbox|Pipe|Cavity|Body chosen 0 @128,170 250x20
+words 'Resonator Material' placed 34 @20,200 100x40
+words '' placed 33 @378,200 50x40
+menu |Steel|Brass|Bronze|Aluminium|Gold|Glass|Crystal|Ice|Marble|Clay|Spruce|Rosewood|Bamboo|Bone|Gut|Nylon|Carbon Fibre|Rubber|Paper|Jelly|Plastic|PVC|Wood|Leather|Cardboard|Foil|Cling Film|Tin|Car Panel|Chain Link|Handpan Steel chosen 12 @128,210 250x20
+words 'Coupler' placed 34 @20,240 100x40
+words '' placed 33 @378,240 50x40
+menu |Bridge|Soundpost|Mouthpiece|Windway chosen 2 @128,250 250x20
+words 'Radiator' placed 34 @20,280 100x40
+words '' placed 33 @378,280 50x40
+menu |Bell|Soundboard|Drumhead|Cone chosen 0 @128,290 250x20
+words 'Frequency Control' placed 34 @20,320 100x40
+words '' placed 33 @378,320 50x40
+menu |Fret|Tone Hole|Valve|Slide|Key chosen 1 @128,330 250x20
+words 'Tuning Mechanism' placed 34 @20,360 100x40
+words '' placed 33 @378,360 50x40
+menu |Peg|Tuning Pin|Machine Head|Slide chosen 2 @128,370 250x20
+words 'Damping' placed 34 @20,400 100x40
+words '' placed 33 @378,400 50x40
+menu |Damper|Mute|Palm|Felt|Hand chosen 0 @128,410 250x20
+words 'Modulation / Control' placed 34 @20,440 100x40
+words '' placed 33 @378,440 50x40
+menu |Keywork|Pedals|Valves|Levers|Electronics chosen 0 @128,450 250x20
+words 'Force / Pressure (%)' placed 34 @20,480 100x40
+words '' placed 33 @378,480 50x40
+slider 0.700000 of 0..1 by 0.01000000 default 0.700000 @126,490 172x20
+words '70' placed 36 @298,490 80x20
+words 'Size (%)' placed 34 @20,520 100x40
+words '' placed 33 @378,520 50x40
+slider 0.501333 of 0..1 by 0.00266667 default 0.500000 @126,530 172x20
+words '100' placed 36 @298,530 80x20
+words 'Brightness' placed 34 @20,560 100x40
+words '' placed 33 @378,560 50x40
+slider 0.500000 of 0..1 by 0.00500000 default 0.500000 @126,570 172x20
+words '0' placed 36 @298,570 80x20
+words 'Decay (%)' placed 34 @20,600 100x40
+words '' placed 33 @378,600 50x40
+slider 0.500000 of 0..1 by 0.00256410 default 0.500000 @126,610 172x20
+words '100' placed 36 @298,610 80x20
+words 'Excite Position (%)' placed 34 @20,640 100x40
+words '' placed 33 @378,640 50x40
+slider 0.375000 of 0..1 by 0.02083333 default 0.375000 @126,650 172x20
+words '20' placed 36 @298,650 80x20
+words 'Resonator Amount (%)' placed 34 @20,680 100x40
+words '' placed 33 @378,680 50x40
+slider 0.500000 of 0..1 by 0.01000000 default 0.500000 @126,690 172x20
+words '50' placed 36 @298,690 80x20
+words 'Play Mode' placed 34 @20,720 100x40
+words '' placed 33 @378,720 50x40
+button 'Poly' down edges 2 @128,728 80x24
+button 'Mono (Legato)' up edges 1 @208,728 80x24
+words 'Glide Time (ms)' placed 34 @20,760 100x40
+words '' placed 33 @378,760 50x40
+slider 0.447236 of 0..1 by 0.00100503 default 0.446774 @126,770 172x20
+words '120' placed 36 @298,770 80x20
+words 'Fine Tune (cents)' placed 34 @20,800 100x40
+words '' placed 33 @378,800 50x40
+slider 0.500000 of 0..1 by 0.00500000 default 0.500000 @126,810 172x20
+words '0' placed 36 @298,810 80x20
+words 'Output (dB)' placed 34 @20,840 100x40
+words '' placed 33 @378,840 50x40
+slider 0.750000 of 0..1 by 0.00208333 default 0.750000 @126,850 172x20
+words '0.0' placed 36 @298,850 80x20
+words 'Age / Rust (%)' placed 34 @20,880 100x40
+words '' placed 33 @378,880 50x40
+slider 0.730000 of 0..1 by 0.01000000 default 0.000000 @126,890 172x20
+words '73' placed 36 @298,890 80x20
+== control 24 used
+nothing
+0.00000
+0.00000
+1.00000
+0.40000
+0.00000
+0.40000
+0.66667
+0.00000
+0.25000
+0.66667
+0.00000
+0.00000
+0.70000
+0.50000
+0.50000
+0.50000
+0.37500
+0.50000
+0.00000
+0.44677
+0.50000
+0.75000
+0.00000
+size 428x1240
+words 'Energy Source' placed 34 @20,0 100x40
+words '' placed 33 @378,0 50x40
+menu |Breath|Bow|Finger|Plectrum|Hammer|Electricity chosen 0 @128,10 250x20
+words 'Exciter' placed 34 @20,40 100x40
+words '' placed 33 @378,40 50x40
+menu |Reed|Lips|Hammer|Bow|Plectrum|Mallet chosen 0 @128,50 250x20
+words 'Vibrating Element' placed 34 @20,80 100x40
+words '' placed 33 @378,80 50x40
+menu |String|Membrane|Bar|Plate|Reed|Air Column chosen 5 @128,90 250x20
+words 'Element Material' placed 34 @20,120 100x40
+words '' placed 33 @378,120 50x40
+menu |Steel|Brass|Bronze|Aluminium|Gold|Glass|Crystal|Ice|Marble|Clay|Spruce|Rosewood|Bamboo|Bone|Gut|Nylon|Carbon Fibre|Rubber|Paper|Jelly|Plastic|PVC|Wood|Leather|Cardboard|Foil|Cling Film|Tin|Car Panel|Chain Link|Handpan Steel chosen 12 @128,130 250x20
+words 'Resonator' placed 34 @20,160 100x40
+words '' placed 33 @378,160 50x40
+menu |Bore|Soundbox|Pipe|Cavity|Body chosen 0 @128,170 250x20
+words 'Resonator Material' placed 34 @20,200 100x40
+words '' placed 33 @378,200 50x40
+menu |Steel|Brass|Bronze|Aluminium|Gold|Glass|Crystal|Ice|Marble|Clay|Spruce|Rosewood|Bamboo|Bone|Gut|Nylon|Carbon Fibre|Rubber|Paper|Jelly|Plastic|PVC|Wood|Leather|Cardboard|Foil|Cling Film|Tin|Car Panel|Chain Link|Handpan Steel chosen 12 @128,210 250x20
+words 'Coupler' placed 34 @20,240 100x40
+words '' placed 33 @378,240 50x40
+menu |Bridge|Soundpost|Mouthpiece|Windway chosen 2 @128,250 250x20
+words 'Radiator' placed 34 @20,280 100x40
+words '' placed 33 @378,280 50x40
+menu |Bell|Soundboard|Drumhead|Cone chosen 0 @128,290 250x20
+words 'Frequency Control' placed 34 @20,320 100x40
+words '' placed 33 @378,320 50x40
+menu |Fret|Tone Hole|Valve|Slide|Key chosen 1 @128,330 250x20
+words 'Tuning Mechanism' placed 34 @20,360 100x40
+words '' placed 33 @378,360 50x40
+menu |Peg|Tuning Pin|Machine Head|Slide chosen 2 @128,370 250x20
+words 'Damping' placed 34 @20,400 100x40
+words '' placed 33 @378,400 50x40
+menu |Damper|Mute|Palm|Felt|Hand chosen 0 @128,410 250x20
+words 'Modulation / Control' placed 34 @20,440 100x40
+words '' placed 33 @378,440 50x40
+menu |Keywork|Pedals|Valves|Levers|Electronics chosen 0 @128,450 250x20
+words 'Force / Pressure (%)' placed 34 @20,480 100x40
+words '' placed 33 @378,480 50x40
+slider 0.700000 of 0..1 by 0.01000000 default 0.700000 @126,490 172x20
+words '70' placed 36 @298,490 80x20
+words 'Size (%)' placed 34 @20,520 100x40
+words '' placed 33 @378,520 50x40
+slider 0.501333 of 0..1 by 0.00266667 default 0.500000 @126,530 172x20
+words '100' placed 36 @298,530 80x20
+words 'Brightness' placed 34 @20,560 100x40
+words '' placed 33 @378,560 50x40
+slider 0.500000 of 0..1 by 0.00500000 default 0.500000 @126,570 172x20
+words '0' placed 36 @298,570 80x20
+words 'Decay (%)' placed 34 @20,600 100x40
+words '' placed 33 @378,600 50x40
+slider 0.500000 of 0..1 by 0.00256410 default 0.500000 @126,610 172x20
+words '100' placed 36 @298,610 80x20
+words 'Excite Position (%)' placed 34 @20,640 100x40
+words '' placed 33 @378,640 50x40
+slider 0.375000 of 0..1 by 0.02083333 default 0.375000 @126,650 172x20
+words '20' placed 36 @298,650 80x20
+words 'Resonator Amount (%)' placed 34 @20,680 100x40
+words '' placed 33 @378,680 50x40
+slider 0.500000 of 0..1 by 0.01000000 default 0.500000 @126,690 172x20
+words '50' placed 36 @298,690 80x20
+words 'Play Mode' placed 34 @20,720 100x40
+words '' placed 33 @378,720 50x40
+button 'Poly' down edges 2 @128,728 80x24
+button 'Mono (Legato)' up edges 1 @208,728 80x24
+words 'Glide Time (ms)' placed 34 @20,760 100x40
+words '' placed 33 @378,760 50x40
+slider 0.447236 of 0..1 by 0.00100503 default 0.446774 @126,770 172x20
+words '120' placed 36 @298,770 80x20
+words 'Fine Tune (cents)' placed 34 @20,800 100x40
+words '' placed 33 @378,800 50x40
+slider 0.500000 of 0..1 by 0.00500000 default 0.500000 @126,810 172x20
+words '0' placed 36 @298,810 80x20
+words 'Output (dB)' placed 34 @20,840 100x40
+words '' placed 33 @378,840 50x40
+slider 0.750000 of 0..1 by 0.00208333 default 0.750000 @126,850 172x20
+words '0.0' placed 36 @298,850 80x20
+words 'Age / Rust (%)' placed 34 @20,880 100x40
+words '' placed 33 @378,880 50x40
+slider 0.000000 of 0..1 by 0.01000000 default 0.000000 @126,890 172x20
+words '0' placed 36 @298,890 80x20
+== changed elsewhere
+size 428x1240
+words 'Energy Source' placed 34 @20,0 100x40
+words '' placed 33 @378,0 50x40
+menu |Breath|Bow|Finger|Plectrum|Hammer|Electricity chosen 5 @128,10 250x20
+words 'Exciter' placed 34 @20,40 100x40
+words '' placed 33 @378,40 50x40
+menu |Reed|Lips|Hammer|Bow|Plectrum|Mallet chosen 5 @128,50 250x20
+words 'Vibrating Element' placed 34 @20,80 100x40
+words '' placed 33 @378,80 50x40
+menu |String|Membrane|Bar|Plate|Reed|Air Column chosen 0 @128,90 250x20
+words 'Element Material' placed 34 @20,120 100x40
+words '' placed 33 @378,120 50x40
+menu |Steel|Brass|Bronze|Aluminium|Gold|Glass|Crystal|Ice|Marble|Clay|Spruce|Rosewood|Bamboo|Bone|Gut|Nylon|Carbon Fibre|Rubber|Paper|Jelly|Plastic|PVC|Wood|Leather|Cardboard|Foil|Cling Film|Tin|Car Panel|Chain Link|Handpan Steel chosen 30 @128,130 250x20
+words 'Resonator' placed 34 @20,160 100x40
+words '' placed 33 @378,160 50x40
+menu |Bore|Soundbox|Pipe|Cavity|Body chosen 4 @128,170 250x20
+words 'Resonator Material' placed 34 @20,200 100x40
+words '' placed 33 @378,200 50x40
+menu |Steel|Brass|Bronze|Aluminium|Gold|Glass|Crystal|Ice|Marble|Clay|Spruce|Rosewood|Bamboo|Bone|Gut|Nylon|Carbon Fibre|Rubber|Paper|Jelly|Plastic|PVC|Wood|Leather|Cardboard|Foil|Cling Film|Tin|Car Panel|Chain Link|Handpan Steel chosen 30 @128,210 250x20
+words 'Coupler' placed 34 @20,240 100x40
+words '' placed 33 @378,240 50x40
+menu |Bridge|Soundpost|Mouthpiece|Windway chosen 0 @128,250 250x20
+words 'Radiator' placed 34 @20,280 100x40
+words '' placed 33 @378,280 50x40
+menu |Bell|Soundboard|Drumhead|Cone chosen 3 @128,290 250x20
+words 'Frequency Control' placed 34 @20,320 100x40
+words '' placed 33 @378,320 50x40
+menu |Fret|Tone Hole|Valve|Slide|Key chosen 4 @128,330 250x20
+words 'Tuning Mechanism' placed 34 @20,360 100x40
+words '' placed 33 @378,360 50x40
+menu |Peg|Tuning Pin|Machine Head|Slide chosen 0 @128,370 250x20
+words 'Damping' placed 34 @20,400 100x40
+words '' placed 33 @378,400 50x40
+menu |Damper|Mute|Palm|Felt|Hand chosen 4 @128,410 250x20
+words 'Modulation / Control' placed 34 @20,440 100x40
+words '' placed 33 @378,440 50x40
+menu |Keywork|Pedals|Valves|Levers|Electronics chosen 4 @128,450 250x20
+words 'Force / Pressure (%)' placed 34 @20,480 100x40
+words '' placed 33 @378,480 50x40
+slider 0.000000 of 0..1 by 0.01000000 default 0.700000 @126,490 172x20
+words '0' placed 36 @298,490 80x20
+words 'Size (%)' placed 34 @20,520 100x40
+words '' placed 33 @378,520 50x40
+slider 0.000000 of 0..1 by 0.00266667 default 0.500000 @126,530 172x20
+words '25' placed 36 @298,530 80x20
+words 'Brightness' placed 34 @20,560 100x40
+words '' placed 33 @378,560 50x40
+slider 0.000000 of 0..1 by 0.00500000 default 0.500000 @126,570 172x20
+words '-100' placed 36 @298,570 80x20
+words 'Decay (%)' placed 34 @20,600 100x40
+words '' placed 33 @378,600 50x40
+slider 0.000000 of 0..1 by 0.00256410 default 0.500000 @126,610 172x20
+words '10' placed 36 @298,610 80x20
+words 'Excite Position (%)' placed 34 @20,640 100x40
+words '' placed 33 @378,640 50x40
+slider 1.000000 of 0..1 by 0.02083333 default 0.375000 @126,650 172x20
+words '50' placed 36 @298,650 80x20
+words 'Resonator Amount (%)' placed 34 @20,680 100x40
+words '' placed 33 @378,680 50x40
+slider 0.000000 of 0..1 by 0.01000000 default 0.500000 @126,690 172x20
+words '0' placed 36 @298,690 80x20
+words 'Play Mode' placed 34 @20,720 100x40
+words '' placed 33 @378,720 50x40
+button 'Poly' up edges 2 @128,728 80x24
+button 'Mono (Legato)' down edges 1 @208,728 80x24
+words 'Glide Time (ms)' placed 34 @20,760 100x40
+words '' placed 33 @378,760 50x40
+slider 1.000000 of 0..1 by 0.00100503 default 0.446774 @126,770 172x20
+words '1000' placed 36 @298,770 80x20
+words 'Fine Tune (cents)' placed 34 @20,800 100x40
+words '' placed 33 @378,800 50x40
+slider 0.000000 of 0..1 by 0.00500000 default 0.500000 @126,810 172x20
+words '-100' placed 36 @298,810 80x20
+words 'Output (dB)' placed 34 @20,840 100x40
+words '' placed 33 @378,840 50x40
+slider 0.000000 of 0..1 by 0.00208333 default 0.750000 @126,850 172x20
+words '-36.0' placed 36 @298,850 80x20
+words 'Age / Rust (%)' placed 34 @20,880 100x40
+words '' placed 33 @378,880 50x40
+slider 1.000000 of 0..1 by 0.01000000 default 0.000000 @126,890 172x20
+words '100' placed 36 @298,890 80x20

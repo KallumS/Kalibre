@@ -1,0 +1,9 @@
+== opened
+size 408x125
+== every row
+size 408x320
+== control 0 used
+nothing
+size 408x320
+== changed elsewhere
+size 408x320

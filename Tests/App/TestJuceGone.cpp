@@ -1,10 +1,7 @@
 // Stage 6, JUCE gone (decision 0199): Kalibre's own parts by default, JUCE's
 // way behind a switch until each is deleted.
-#include "References.h"   // KALIBRE_TESTS_ASK_JUCE: JUCE's side, while JUCE is here
+#include "References.h"   // JUCE's answers, kept (0199 layer 7, pieces 8 and 9)
 #include "Check.h"
-#if KALIBRE_TESTS_ASK_JUCE
- #include "JuceForTests.h"   // JUCE, which Kalibre's headers no longer bring (an API move)
-#endif
 #include "Messages.h"
 #include "MadeDevice.h"
 #include "BuiltFor.h"   // KF_MAC, KF_WINDOWS, KF_LINUX (0199 layer 7)
@@ -56,24 +53,10 @@ TEST ("stage 6 (0199, layer 7): Kalibre's own sound and MIDI ports are the only 
 
 #include "Theme.h"
 #include "Uikf.h"
-#if KALIBRE_TESTS_ASK_JUCE
- #include "UiJuce.h"
- #include "JuceLook.h"
- // JUCE's look as the default while JUCE's components may still be made (none in the app since piece 7).
- #define JUCE_LOOK_FOR_THE_TEST kal::theme::JuceLook juceLook; juce::LookAndFeel::setDefaultLookAndFeel (&juceLook)
- #define JUCE_LOOK_GONE juce::LookAndFeel::setDefaultLookAndFeel (nullptr)
- // Not JUCE's: nothing of JUCE's is in front.
- #define NOTHING_OF_JUCES_IN_FRONT CHECK (juce::Component::getCurrentlyModalComponent() == nullptr)
-#else
- #define JUCE_LOOK_FOR_THE_TEST (void) 0
- #define JUCE_LOOK_GONE (void) 0
- #define NOTHING_OF_JUCES_IN_FRONT (void) 0
-#endif
 
 TEST ("stage 6 (0199, layer 2): a menu Kalibre opens is Kalibre's own, the Mac's own there and drawn by Kalibre on Windows and Linux (layer 5) (in the tests held open, not put on the screen, as JUCE's waits); KALIBRE_JUCE_MENUS=on and KALIBRE_OWN_MENUS=off no longer bring JUCE's back (layer 7)")
 {
     Switch own ("KALIBRE_OWN_MENUS", nullptr), theirs ("KALIBRE_JUCE_MENUS", nullptr);
-    JUCE_LOOK_FOR_THE_TEST;
     {
         kf::ui::Menu m;
         m.addItem (3, "Three");
@@ -98,7 +81,6 @@ TEST ("stage 6 (0199, layer 2): a menu Kalibre opens is Kalibre's own, the Mac's
            #endif
             open (answered);
             CHECK (kal::uikf::menuOpen());
-            NOTHING_OF_JUCES_IN_FRONT;
             CHECK (kal::uikf::heldMenu() != nullptr);
             if (auto* held = kal::uikf::heldMenu()) CHECK_EQ (held->describe().size(), m.describe().size());
             // Another opens: the first is let go of, answering 0, as JUCE's.
@@ -120,7 +102,6 @@ TEST ("stage 6 (0199, layer 2): a menu Kalibre opens is Kalibre's own, the Mac's
         own.set ("off");
         ownAndHeld();
     }
-    JUCE_LOOK_GONE;
 }
 
 #include "MainWindow.h"
@@ -134,7 +115,6 @@ TEST ("stage 6 (0199, layer 2): a menu Kalibre opens is Kalibre's own, the Mac's
 TEST ("stage 6 (0199, layer 5): a question over Kalibre's own main window is asked in a window of Kalibre's own, not JUCE's: the main window's keys go to it, Return answers it with what was typed")
 {
     using namespace kal;
-    JUCE_LOOK_FOR_THE_TEST;
     {
         PluginManager plugins;
         Engine engine (plugins);
@@ -145,7 +125,7 @@ TEST ("stage 6 (0199, layer 5): a question over Kalibre's own main window is ask
         c.selectedTracks = { t };
         MainWindow window (c, false);
         auto* main = window.ownWindow();
-        if (main == nullptr) { CHECK (false); window.setVisible (false); JUCE_LOOK_GONE; return; }   // always Kalibre's own (JUCE's windows gone, 0199 layer 7)
+        if (main == nullptr) { CHECK (false); window.setVisible (false); return; }   // always Kalibre's own (JUCE's windows gone, 0199 layer 7)
         kf::messages::runDispatchLoopUntil (100);
         kf::ui::Question q ("Rename the Track", {});
         q.addText ("name", "Track 1").addButton ("OK", 1, kf::ui::Question::Key::returnKey).addButton ("Cancel", 0, kf::ui::Question::Key::escapeKey);
@@ -154,15 +134,11 @@ TEST ("stage 6 (0199, layer 5): a question over Kalibre's own main window is ask
         uikf::ask (q, [&] (int r, const kf::ui::Question& a) { result = r; typed = a.text ("name"); });
         auto* asked = uikf::askedOnScreen();
         CHECK (asked != nullptr);
-        NOTHING_OF_JUCES_IN_FRONT;
         auto* own = kf::ui::Window::modal();
         CHECK (own != nullptr && own != main);
         if (asked != nullptr && own != nullptr)
         {
             CHECK (kf::ui::Window::holding (*asked) == own);
-           #if KALIBRE_TESTS_ASK_JUCE
-            CHECK (uikf::componentOf (*asked) == nullptr);
-           #endif
             // M in the main window: the question's (typed in its box), not Kalibre's (mute).
             const bool muted = c.project.track (t)->mute;
             CHECK (window.keyPressed (kf::ui::Key ('m', {}, U'm')));
@@ -181,7 +157,6 @@ TEST ("stage 6 (0199, layer 5): a question over Kalibre's own main window is ask
         }
         window.setVisible (false);
     }
-    JUCE_LOOK_GONE;
 }
 
 #if KF_MAC
@@ -215,7 +190,6 @@ TEST ("stage 6 (0199, layer 5): on the Mac an Open or Save panel is the Mac's ow
     CHECK (uikf::macPanelEnables (audio, dir));
 
     // Opened: held in the tests; Kalibre's own windows wait meanwhile; answered with what was chosen.
-    JUCE_LOOK_FOR_THE_TEST;
     {
         kf::ui::View root;
         kf::ui::Button go ("Go");
@@ -250,7 +224,6 @@ TEST ("stage 6 (0199, layer 5): on the Mac an Open or Save panel is the Mac's ow
         click (2.0);
         CHECK_EQ (clicked, 1);
     }
-    JUCE_LOOK_GONE;
     dir.deleteRecursively();
 }
 #endif
@@ -262,7 +235,6 @@ TEST ("stage 6 (0199, layer 5): on the Mac an Open or Save panel is the Mac's ow
 TEST ("stage 6 (0199, layer 2): a combo box's list in a window of Kalibre's own is the Mac's own, as a pop-up button's (0199 layer 5); with KALIBRE_DRAWN_MENUS=on Kalibre's drawn one, held the same in the tests (JUCE's list, KALIBRE_JUCE_MENUS=on, gone in layer 7)")
 {
     using namespace kal;
-    JUCE_LOOK_FOR_THE_TEST;
     {
         kf::ui::View root;
         kf::ui::ComboBox box;
@@ -290,7 +262,6 @@ TEST ("stage 6 (0199, layer 2): a combo box's list in a window of Kalibre's own 
             screen.hide();
         }
     }
-    JUCE_LOOK_GONE;
 }
 #endif
 
@@ -306,11 +277,8 @@ namespace
 // are kept in Tests/App/References/juce-gone/ (0199 layer 7, piece 8).
 // The bytes as each keeps them (JUCE's MidiBuffer::data, Kalibre's bytes()).
 inline const std::vector<std::uint8_t>& bytesOf (const kf::midi::Buffer& b) { return b.bytes(); }
-#if KALIBRE_TESTS_ASK_JUCE
-inline const juce::Array<juce::uint8>& bytesOf (const juce::MidiBuffer& b) { return b.data; }
-#endif
 
-template <typename MidiBuffer>
+template <typename Midi>
 std::vector<std::string> midiBufferRounds()
 {
     std::mt19937 rng (199);
@@ -332,7 +300,7 @@ std::vector<std::string> midiBufferRounds()
     std::vector<std::string> out;
     for (int round = 0; round < 200; ++round)
     {
-        MidiBuffer buffer, other;
+        Midi buffer, other;
         std::vector<std::uint8_t> m;
         std::string added;
         for (int step = 0; step < 60; ++step)
@@ -377,9 +345,6 @@ std::vector<std::string> midiBufferRounds()
 
 TEST ("stage 6 (0199, layer 3): Kalibre's own MIDI buffer keeps the same bytes as JUCE's MidiBuffer, and reads back the same messages, after the same random adds, clears and copies")
 {
-   #if KALIBRE_TESTS_ASK_JUCE
-    refs::keepLines ("juce-gone/midi-buffer.txt", midiBufferRounds<juce::MidiBuffer>());
-   #endif
     CHECK_EQ (refs::differingLines ("juce-gone/midi-buffer.txt", midiBufferRounds<kf::midi::Buffer>()), 0);
 }
 
@@ -392,7 +357,7 @@ namespace
 // line a round, each step's samples, sizes and cleared mark, magnitude, level and lowest.
 // Kept a file per system: JUCE adds and multiplies through each system's vector maths
 // (Accelerate on the Mac), as Kalibre's does.
-template <template <typename> class AudioBuffer, typename T>
+template <template <typename> class Buffer, typename T>
 std::vector<std::string> audioBufferRounds (unsigned seed)
 {
     std::mt19937 rng (seed);
@@ -403,7 +368,7 @@ std::vector<std::string> audioBufferRounds (unsigned seed)
     for (int round = 0; round < 60; ++round)
     {
         const int ch = 1 + (int) (rng() % 3), n = 1 + (int) (rng() % 37);
-        AudioBuffer<T> buffer (ch, n), source (ch, n);
+        Buffer<T> buffer (ch, n), source (ch, n);
         buffer.clear();
         for (int c = 0; c < ch; ++c)
             for (int i = 0; i < n; ++i) { const T v = value(); source.setSample (c, i, v); }
@@ -482,17 +447,9 @@ TEST ("stage 6 (0199, layer 3): Kalibre's own audio buffer gives the same sample
     std::vector<std::string> ours, juces;
     for (auto lines : { audioBufferRounds<kf::audio::Buffer, float> (1), audioBufferRounds<kf::audio::Buffer, float> (2), audioBufferRounds<kf::audio::Buffer, double> (3) })
         ours.insert (ours.end(), lines.begin(), lines.end());
-   #if KALIBRE_TESTS_ASK_JUCE
-    for (auto lines : { audioBufferRounds<juce::AudioBuffer, float> (1), audioBufferRounds<juce::AudioBuffer, float> (2), audioBufferRounds<juce::AudioBuffer, double> (3) })
-        juces.insert (juces.end(), lines.begin(), lines.end());
-    refs::keepOnThisSystem ("juce-gone/audio-buffer", juces);
-   #endif
     CHECK_EQ (refs::differingOnThisSystem ("juce-gone/audio-buffer", ours, juces), 0);
 }
 
-#if KALIBRE_TESTS_ASK_JUCE
- #include "OwnProcessor.h"
-#endif
 
 namespace
 {
@@ -517,52 +474,6 @@ struct Halver : kf::audio::Processor
 
 // The tests' own view of a device for JUCE's graph (OwnProcessor), while JUCE's graph is
 // still there to hold one (it goes with JUCE in step e).
-#if KALIBRE_TESTS_ASK_JUCE
-TEST ("stage 6 (0199, layer 3): a processor of Kalibre's own, held for JUCE's graph, plays JUCE's very samples and MIDI and gives them back, keeps JUCE's cleared mark, says its latency, keeps its state")
-{
-    using namespace juce;
-    auto made = std::make_unique<Halver>();
-    auto* halver = made.get();
-    kal::OwnProcessor held (std::move (made));
-    CHECK_EQ (held.getName(), String ("Halver"));
-    CHECK_EQ (held.getTotalNumInputChannels(), 2);
-    CHECK_EQ (held.getTotalNumOutputChannels(), 2);
-    CHECK (kal::kfOf<Halver> (&held) == halver);
-    held.prepareToPlay (48000, 64);
-    AudioBuffer<float> b (2, 64);
-    for (int i = 0; i < 64; ++i) { b.setSample (0, i, 0.25f * (float) i); b.setSample (1, i, -0.5f); }
-    MidiBuffer m;
-    m.addEvent (MidiMessage::noteOn (1, 60, (uint8) 100), 3);
-    const auto* left = b.getReadPointer (0);
-    held.processBlock (b, m);
-    CHECK (b.getReadPointer (0) == left);   // the same samples, not a copy
-    CHECK_EQ (b.getSample (0, 10), 1.25f);
-    CHECK_EQ (b.getSample (1, 10), -0.5f);
-    MidiBuffer wanted;
-    wanted.addEvent (MidiMessage::noteOn (1, 60, (uint8) 100), 3);
-    wanted.addEvent (MidiMessage::noteOff (1, 60, (uint8) 0), 7);
-    CHECK (std::vector<uint8> (m.data.begin(), m.data.end()) == std::vector<uint8> (wanted.data.begin(), wanted.data.end()));
-    // Silence in, left alone: still marked silence. Written to: no longer.
-    b.clear();
-    halver->touch = false;
-    held.processBlock (b, m);
-    CHECK (b.hasBeenCleared());
-    halver->touch = true;
-    b.clear();
-    b.setNotClear();
-    held.processBlock (b, m);
-    CHECK (! b.hasBeenCleared());
-    // Its latency, told to JUCE's graph as it changes.
-    halver->setLatencySamples (128);
-    CHECK_EQ (held.getLatencySamples(), 128);
-    // Its state.
-    MemoryBlock state;
-    held.getStateInformation (state);
-    CHECK_EQ ((int) state.getSize(), 3);
-    held.setStateInformation (state.getData(), (int) state.getSize());
-    CHECK ((halver->given == std::vector<std::uint8_t> { 1, 2, 3 }));
-}
-#endif
 
 #include "TrackProcessors.h"
 
@@ -604,14 +515,6 @@ struct OwnLevels
     template <typename T> static T gain (T db, T floor) { return kf::audio::decibelsToGain (db, floor); }
     template <typename T> using Smoothed = kf::audio::Smoothed<T>;
 };
-#if KALIBRE_TESTS_ASK_JUCE
-struct JuceLevels
-{
-    template <typename T> static T gain (T db) { return juce::Decibels::decibelsToGain (db); }
-    template <typename T> static T gain (T db, T floor) { return juce::Decibels::decibelsToGain (db, floor); }
-    template <typename T> using Smoothed = juce::SmoothedValue<T>;
-};
-#endif
 
 template <typename Side, typename T>
 std::vector<std::string> levelLines (unsigned seed)
@@ -650,10 +553,6 @@ TEST ("stage 6 (0199, layer 3): Kalibre's own decibels and smoothed level give J
 {
     std::vector<std::string> ours, juces;
     for (auto lines : { levelLines<OwnLevels, float> (1), levelLines<OwnLevels, double> (2) }) ours.insert (ours.end(), lines.begin(), lines.end());
-   #if KALIBRE_TESTS_ASK_JUCE
-    for (auto lines : { levelLines<JuceLevels, float> (1), levelLines<JuceLevels, double> (2) }) juces.insert (juces.end(), lines.begin(), lines.end());
-    refs::keepOnThisSystem ("juce-gone/levels", juces);
-   #endif
     CHECK_EQ (refs::differingOnThisSystem ("juce-gone/levels", ours, juces), 0);
 }
 
@@ -712,35 +611,6 @@ struct OwnParameters
     static float forText (const Base& p, const std::string& t) { return p.getValueForText (kf::String (t)); }
     static std::string all (const Base& p) { std::string out; for (auto& w : p.getAllValueStrings()) out += w.toStdString() + "|"; return out; }
 };
-#if KALIBRE_TESTS_ASK_JUCE
-struct JuceParameters
-{
-    using Range = juce::NormalisableRange<float>;
-    using Base = juce::AudioProcessorParameter;
-    using Float = juce::AudioParameterFloat;
-    using Bool = juce::AudioParameterBool;
-    using Choice = juce::AudioParameterChoice;
-    using Int = juce::AudioParameterInt;
-    static std::unique_ptr<Float> knob (float start, float end, float def) { return std::make_unique<Float> (juce::ParameterID { "k", 1 }, "Knob", start, end, def); }
-    static std::unique_ptr<Float> knob (const Range& r, float def)
-    {
-        return std::make_unique<Float> (juce::ParameterID { "k", 1 }, "Knob", r, def, juce::AudioParameterFloatAttributes().withLabel ("dB"));
-    }
-    static std::unique_ptr<Bool> boolean (bool def) { return std::make_unique<Bool> (juce::ParameterID { "b", 1 }, "Switch", def); }
-    static std::unique_ptr<Choice> choice (const std::vector<std::string>& words, int def)
-    {
-        juce::StringArray all;
-        for (auto& w : words) all.add (juce::String::fromUTF8 (w.c_str()));
-        return std::make_unique<Choice> (juce::ParameterID { "c", 1 }, "Choice", all, def);
-    }
-    static std::unique_ptr<Int> whole (int lo, int hi, int def) { return std::make_unique<Int> (juce::ParameterID { "i", 1 }, "Number", lo, hi, def); }
-    static Base& base (Base& p) { return p; }
-    static const Base& base (const Base& p) { return p; }
-    static std::string words (const juce::String& s) { return s.toStdString(); }
-    static float forText (const Base& p, const std::string& t) { return p.getValueForText (juce::String::fromUTF8 (t.c_str())); }
-    static std::string all (const Base& p) { std::string out; for (auto& w : p.getAllValueStrings()) out += w.toStdString() + "|"; return out; }
-};
-#endif
 
 // The same ranges, knobs, switches, choices and whole numbers made by chance on either side:
 // a line each, every answer (numbers by their bits).
@@ -862,10 +732,6 @@ std::vector<std::string> parameterLines()
 TEST ("stage 6 (0199, layer 3): Kalibre's own parameters give JUCE's values, steps and words: ranges with intervals and skews, knobs, switches, choices and whole numbers, on values and words made by chance")
 {
     std::vector<std::string> juces;
-   #if KALIBRE_TESTS_ASK_JUCE
-    juces = parameterLines<JuceParameters>();
-    refs::keepOnThisSystem ("juce-gone/parameters", juces);   // (a skew is a power: per system)
-   #endif
     const int apart = refs::differingOnThisSystem ("juce-gone/parameters", parameterLines<OwnParameters>(), juces);
     std::printf ("    %d differences\n", apart);
     CHECK_EQ (apart, 0);
@@ -887,75 +753,9 @@ struct Knobbed : kf::audio::Processor
     void processBlock (kf::audio::Buffer<float>&, kf::midi::Buffer&) override {}
 };
 
-#if KALIBRE_TESTS_ASK_JUCE
-struct Said : juce::AudioProcessorParameter::Listener, kf::audio::Parameter::Listener
-{
-    std::vector<std::string> log;
-    void parameterValueChanged (int i, float v) override { log.push_back ("value " + std::to_string (i) + " " + std::to_string (v)); }
-    void parameterGestureChanged (int i, bool on) override { log.push_back ("gesture " + std::to_string (i) + (on ? " on" : " off")); }
-};
-#endif
 } // namespace
 
 // What the tests' view of a device for JUCE shows JUCE (OwnProcessor, gone with JUCE in step e).
-#if KALIBRE_TESTS_ASK_JUCE
-TEST ("stage 6 (0199, layer 3): a processor of Kalibre's own shows JUCE its parameters, the same values, words, steps and range; a change on either side is heard on the other, once")
-{
-    using namespace juce;
-    auto made = std::make_unique<Knobbed>();
-    auto& mine = *made;
-    kal::OwnProcessor held (std::move (made));
-    auto& theirs = held.getParameters();
-    CHECK_EQ (theirs.size(), 3);
-    if (theirs.size() != 3) return;
-    for (int i = 0; i < 3; ++i)
-    {
-        auto* t = theirs[i];
-        auto* m = mine.getParameters()[(size_t) i];
-        CHECK (kal::kfParameterOf (t) == m);
-        CHECK_EQ (t->getParameterIndex(), i);
-        CHECK_EQ (m->getParameterIndex(), i);
-        CHECK_EQ (t->getName (100), kal::toJuce (m->getName()));
-        CHECK_EQ (t->getLabel(), kal::toJuce (m->getLabel()));
-        CHECK_EQ (t->getValue(), m->getValue());
-        CHECK_EQ (t->getDefaultValue(), m->getDefaultValue());
-        CHECK_EQ (t->getNumSteps(), m->getNumSteps());
-        CHECK_EQ (t->isDiscrete(), m->isDiscrete());
-        CHECK_EQ (t->isBoolean(), m->isBoolean());
-        CHECK_EQ (t->getText (0.37f, 0), kal::toJuce (m->getText (0.37f, 0)));
-        auto* ranged = dynamic_cast<RangedAudioParameter*> (t);
-        CHECK (ranged != nullptr);
-        if (ranged != nullptr)
-            for (float p : { 0.0f, 0.13f, 0.5f, 0.77f, 1.0f })
-                CHECK_EQ (ranged->convertFrom0to1 (p), dynamic_cast<kf::audio::RangedParameter*> (m)->convertFrom0to1 (p));
-        if (auto* id = dynamic_cast<AudioProcessorParameterWithID*> (t)) CHECK_EQ (id->getParameterID(), kal::toJuce (m->getParameterID()));
-    }
-    // A host's change, through JUCE's: Kalibre's own value and its listeners.
-    Said onJuce, onMine;
-    auto* tGain = theirs[0];
-    auto* mGain = mine.getParameters()[0];
-    tGain->addListener (&onJuce);
-    mGain->addListener (&onMine);
-    tGain->beginChangeGesture();
-    tGain->setValueNotifyingHost (1.0f);
-    tGain->endChangeGesture();
-    CHECK_EQ (dynamic_cast<kf::audio::ParameterFloat*> (mGain)->get(), 12.0f);
-    const std::vector<std::string> once { "gesture 0 on", "value 0 1.000000", "gesture 0 off" };
-    CHECK (onJuce.log == once);
-    CHECK (onMine.log == once);
-    // Kalibre's own change: JUCE's listeners.
-    onJuce.log.clear();
-    onMine.log.clear();
-    mGain->beginChangeGesture();
-    mGain->setValueNotifyingHost (0.0f);
-    mGain->endChangeGesture();
-    CHECK_EQ (tGain->getValue(), 0.0f);
-    CHECK (onJuce.log == (std::vector<std::string> { "gesture 0 on", "value 0 0.000000", "gesture 0 off" }));
-    CHECK (onMine.log == onJuce.log);
-    tGain->removeListener (&onJuce);
-    mGain->removeListener (&onMine);
-}
-#endif
 
 #include "MorphProcessor.h"
 
@@ -1466,9 +1266,6 @@ TEST ("stage 6 (0199, layer 3): the family's ReaImGui and gfx tools are processo
 }
 
 #include "Dsp.h"
-#if KALIBRE_TESTS_ASK_JUCE
- #include <juce_dsp/juce_dsp.h>
-#endif
 #include "Chance.h"   // the same numbers on every system
 #include <algorithm>
 
@@ -1523,10 +1320,6 @@ std::vector<std::string> lagrangeLines()
 TEST ("stage 6 (0199 layer 7, piece 6, step 11): Kalibre's own Lagrange resampler gives JUCE's samples to the last bit: every speed, the end wrapped or read as silence, added with a gain, call after call")
 {
     std::vector<std::string> juces;
-   #if KALIBRE_TESTS_ASK_JUCE
-    juces = lagrangeLines<juce::LagrangeInterpolator>();
-    refs::keepOnThisSystem ("juce-gone/lagrange", juces);
-   #endif
     const auto ours = lagrangeLines<kf::dsp::LagrangeInterpolator>();
     CHECK_EQ (ours.size(), (size_t) 40);
     CHECK_EQ (refs::differingOnThisSystem ("juce-gone/lagrange", ours, juces), 0);
@@ -1541,14 +1334,6 @@ struct OwnCrossover
     template <typename T> static void setType (Filter<T>& f, int type) { f.setType ((typename Filter<T>::Type) type); }
     template <typename T> static void prepare (Filter<T>& f, double rate, int channels) { f.prepare (rate, channels); }
 };
-#if KALIBRE_TESTS_ASK_JUCE
-struct JuceCrossover
-{
-    template <typename T> using Filter = juce::dsp::LinkwitzRileyFilter<T>;
-    template <typename T> static void setType (Filter<T>& f, int type) { f.setType ((juce::dsp::LinkwitzRileyFilterType) type); }
-    template <typename T> static void prepare (Filter<T>& f, double rate, int channels) { f.prepare ({ rate, 512, (juce::uint32) channels }); }
-};
-#endif
 
 template <typename Side, typename T>
 std::vector<std::string> crossoverLines (unsigned seed)
@@ -1596,10 +1381,6 @@ TEST ("stage 6 (0199, layer 3): Kalibre's own crossover filter gives JUCE's Link
 {
     std::vector<std::string> ours, juces;
     for (auto lines : { crossoverLines<OwnCrossover, float> (3), crossoverLines<OwnCrossover, double> (4) }) ours.insert (ours.end(), lines.begin(), lines.end());
-   #if KALIBRE_TESTS_ASK_JUCE
-    for (auto lines : { crossoverLines<JuceCrossover, float> (3), crossoverLines<JuceCrossover, double> (4) }) juces.insert (juces.end(), lines.begin(), lines.end());
-    refs::keepOnThisSystem ("juce-gone/crossover", juces);
-   #endif
     CHECK_EQ (refs::differingOnThisSystem ("juce-gone/crossover", ours, juces), 0);
 }
 
@@ -1612,13 +1393,6 @@ struct OwnFft
     using FFT = kf::dsp::FFT;
     static void complex (FFT& f, const float* in, std::complex<float>* out, bool inverse) { f.perform (reinterpret_cast<const std::complex<float>*> (in), out, inverse); }
 };
-#if KALIBRE_TESTS_ASK_JUCE
-struct JuceFft
-{
-    using FFT = juce::dsp::FFT;
-    static void complex (FFT& f, const float* in, std::complex<float>* out, bool inverse) { f.perform (reinterpret_cast<const juce::dsp::Complex<float>*> (in), out, inverse); }
-};
-#endif
 
 template <typename Side>
 std::vector<std::string> fftLines()
@@ -1664,10 +1438,6 @@ std::vector<std::string> fftLines()
 TEST ("stage 6 (0199, layer 3): Kalibre's own FFT gives JUCE's results to the last bit: complex both ways, real forward and back, magnitudes, every size from 1 to 8192")
 {
     std::vector<std::string> juces;
-   #if KALIBRE_TESTS_ASK_JUCE
-    juces = fftLines<JuceFft>();
-    refs::keepOnThisSystem ("juce-gone/fft", juces);
-   #endif
     CHECK_EQ (refs::differingOnThisSystem ("juce-gone/fft", fftLines<OwnFft>(), juces), 0);
 }
 
@@ -1804,9 +1574,6 @@ TEST ("stage 6 (0199, layer 3): the tests' multi-output, sidechain and arpeggiat
 #include "PluginList.h"
 #include "PluginManager.h"
 #include "Answers.h"
-#if KALIBRE_TESTS_ASK_JUCE
- #include "OwnPlugins.h"
-#endif
 
 namespace
 {
@@ -1839,34 +1606,8 @@ struct Made
         d.hasARAExtension = ara;
         return d;
     }
-   #if KALIBRE_TESTS_ASK_JUCE
-    juce::PluginDescription juces() const
-    {
-        juce::PluginDescription d;
-        d.name = juce::String::fromUTF8 (name.c_str());
-        d.descriptiveName = juce::String::fromUTF8 (descriptiveName.c_str());
-        d.pluginFormatName = juce::String::fromUTF8 (format.c_str());
-        d.category = juce::String::fromUTF8 (category.c_str());
-        d.manufacturerName = juce::String::fromUTF8 (manufacturer.c_str());
-        d.version = juce::String::fromUTF8 (version.c_str());
-        d.fileOrIdentifier = juce::String::fromUTF8 (file.c_str());
-        d.lastFileModTime = juce::Time (modified);
-        d.lastInfoUpdateTime = juce::Time (updated);
-        d.deprecatedUid = deprecatedUid;
-        d.uniqueId = uniqueId;
-        d.isInstrument = instrument;
-        d.numInputChannels = ins;
-        d.numOutputChannels = outs;
-        d.hasSharedContainer = shared;
-        d.hasARAExtension = ara;
-        return d;
-    }
-   #endif
 };
 std::string said (const kf::String& s) { return s.toStdString(); }
-#if KALIBRE_TESTS_ASK_JUCE
-std::string said (const juce::String& s) { return s.toStdString(); }
-#endif
 } // namespace
 
 TEST ("stage 6 (0199, layer 4): Kalibre's own plug-in description gives JUCE's identifier, duplicates, matches and saved XML, and reads JUCE's back, on descriptions made by chance")
@@ -1906,37 +1647,21 @@ TEST ("stage 6 (0199, layer 4): Kalibre's own plug-in description gives JUCE's i
         m.ara = rng() % 7 == 0;
 
         const auto d = m.own();
-       #if KALIBRE_TESTS_ASK_JUCE
-        const auto j = m.juces();
-       #endif
-        k.same (said (d.createIdentifierString()) JUCES(, said (j.createIdentifierString())));
-        k.same (said (d.createXml()->toString()) JUCES(, said (j.createXml()->toString())));
+        k.same (said (d.createIdentifierString()));
+        k.same (said (d.createXml()->toString()));
         // As songs keep it: on one line, without a header.
         k.same (said (d.createXml()->toString (kf::XmlElement::TextFormat().singleLine().withoutHeader()))
-                JUCES(, said (j.createXml()->toString (juce::XmlElement::TextFormat().singleLine().withoutHeader()))));
+);
         // Its own identifier and XML read back (JUCE's, as they're the same).
         if (! d.matchesIdentifierString (d.createIdentifierString())) ++apart;
         kf::plugins::Description back;
         auto x = kf::parseXML (d.createXml()->toString());
         if (x == nullptr || ! back.loadFromXml (*x) || ! (back == d)) ++apart;
-       #if KALIBRE_TESTS_ASK_JUCE
-        // JUCE's read by Kalibre's, and Kalibre's by JUCE's, while JUCE is here.
-        if (! d.matchesIdentifierString (kal::own (j.createIdentifierString()))) ++apart;
-        auto jx = kf::parseXML (kal::own (j.createXml()->toString()));
-        if (jx == nullptr || ! back.loadFromXml (*jx) || ! (back == d)) ++apart;
-        juce::PluginDescription forth;
-        auto kx = juce::parseXML (kal::toJuce (d.createXml()->toString()));
-        if (kx == nullptr || ! forth.loadFromXml (*kx) || ! (kal::own (forth) == d)) ++apart;
-       #endif
         // Duplicates, as JUCE's says.
         const bool other = rng() % 2;
         auto d2 = d;
         if (other) d2.uniqueId ^= 1;
-       #if KALIBRE_TESTS_ASK_JUCE
-        auto j2 = j;
-        if (other) j2.uniqueId ^= 1;
-       #endif
-        k.same (d2.isDuplicateOf (d) JUCES(, j2.isDuplicateOf (j)));
+        k.same (d2.isDuplicateOf (d));
     }
     CHECK_EQ (apart, 0);
 }
@@ -1957,9 +1682,6 @@ TEST ("stage 6 (0199, layer 4): Kalibre's own plug-in list keeps JUCE's order, f
         d.manufacturer = "M" + std::to_string ((int) (rng() % 5));
         return d;
     };
-   #if KALIBRE_TESTS_ASK_JUCE
-    juce::KnownPluginList theirs;
-   #endif
     kf::plugins::List mine;
     struct Watcher : kf::ChangeListener { int told = 0; void changeListenerCallback (kf::ChangeBroadcaster*) override { ++told; } } watcher;
     mine.addChangeListener (&watcher);
@@ -1968,39 +1690,31 @@ TEST ("stage 6 (0199, layer 4): Kalibre's own plug-in list keeps JUCE's order, f
     {
         const auto m = make();
         const auto d = m.own();
-       #if KALIBRE_TESTS_ASK_JUCE
-        const auto j = m.juces();
-       #endif
         switch (rng() % 8)
         {
             case 0: case 1: case 2:
-                k.same (mine.addType (d) JUCES(, theirs.addType (j)));
+                k.same (mine.addType (d));
                 break;
-            case 3: mine.removeType (d); JUCES (theirs.removeType (j);) break;
-            case 4: mine.addToBlacklist (d.fileOrIdentifier); JUCES (theirs.addToBlacklist (j.fileOrIdentifier);) break;
-            case 5: mine.removeFromBlacklist (d.fileOrIdentifier); JUCES (theirs.removeFromBlacklist (j.fileOrIdentifier);) break;
+            case 3: mine.removeType (d);  break;
+            case 4: mine.addToBlacklist (d.fileOrIdentifier);  break;
+            case 5: mine.removeFromBlacklist (d.fileOrIdentifier);  break;
             case 6:
-                k.same (found (mine.getTypeForFile (d.fileOrIdentifier)) JUCES(, found (theirs.getTypeForFile (j.fileOrIdentifier))));
-                k.same (found (mine.getTypeForIdentifierString (d.createIdentifierString())) JUCES(, found (theirs.getTypeForIdentifierString (j.createIdentifierString()))));
+                k.same (found (mine.getTypeForFile (d.fileOrIdentifier)));
+                k.same (found (mine.getTypeForIdentifierString (d.createIdentifierString())));
                 break;
             default:
             {
                 // Saved and read back, each by its own XML (JUCE's, as they're the same; while
                 // JUCE is here Kalibre's reads JUCE's).
                 auto x = mine.createXml()->toString();
-               #if KALIBRE_TESTS_ASK_JUCE
-                const auto theirsSaved = theirs.createXml()->toString();
-                theirs.recreateFromXml (*juce::parseXML (theirsSaved));
-                x = kal::own (theirsSaved);
-               #endif
                 mine.recreateFromXml (*kf::parseXML (x));
                 break;
             }
         }
         // The list as it saves it: its order, every description and the blocked files.
-        k.same (said (mine.createXml()->toString()) JUCES(, said (theirs.createXml()->toString())));
-        k.same (mine.getNumTypes() JUCES(, theirs.getNumTypes()));
-        k.same ((int) mine.getBlacklistedFiles().size() JUCES(, theirs.getBlacklistedFiles().size()));
+        k.same (said (mine.createXml()->toString()));
+        k.same (mine.getNumTypes());
+        k.same ((int) mine.getBlacklistedFiles().size());
     }
     // Told later, on the message thread, once for many changes.
     watcher.told = 0;
@@ -2018,30 +1732,8 @@ TEST ("stage 6 (0199, layer 4): the plug-in manager keeps its list in Kalibre's 
     // The list file JUCE's wrote, and what JUCE's list saves having read it: kept whole.
     const kf::String wroteName = "juce-gone/plugin-manager-juce-wrote.xml", savesName = "juce-gone/plugin-manager-juce-saves.xml";
     std::mt19937 rng (10);
-   #if KALIBRE_TESTS_ASK_JUCE
-    juce::KnownPluginList theirs;
-    for (int i = 0; i < 60; ++i)
-    {
-        juce::PluginDescription d;
-        d.fileOrIdentifier = "/Library/Audio/Plug-Ins/VST3/P" + juce::String (i) + ".vst3";
-        d.name = juce::String::fromUTF8 ("Plüg ") + juce::String (i);
-        d.pluginFormatName = "VST3";
-        d.manufacturerName = "M" + juce::String ((int) (rng() % 5));
-        d.uniqueId = (int) rng();
-        d.lastFileModTime = juce::Time ((juce::int64) rng() * 1000);
-        theirs.addType (d);
-        if (i % 7 == 0) theirs.addToBlacklist ("/Library/Audio/Plug-Ins/VST3/Off" + juce::String (i) + ".vst3");
-    }
-    const auto written = kal::own (theirs.createXml()->toString());
-    juce::KnownPluginList expected;
-    expected.recreateFromXml (*juce::parseXML (kal::toJuce (written)));
-    const auto wouldSave = kal::own (expected.createXml()->toString());
-    refs::keepText (wroteName, written);
-    refs::keepText (savesName, wouldSave);
-   #else
     const auto written = refs::kept (wroteName);
     const auto wouldSave = refs::kept (savesName);
-   #endif
     const auto folder = kf::File::getSpecialLocation (kf::File::tempDirectory).getChildFile ("Kalibre list " + kf::String ((int) rng()));
     folder.createDirectory();
     CHECK (folder.getChildFile ("Plug-ins.xml").replaceWithText (written, false, false, nullptr));
@@ -2086,25 +1778,6 @@ std::string describedAs (kf::plugins::Description d, const std::vector<std::pair
             line.replace (at, path.toStdString().size(), said.toStdString());
     return line + " " + modified;
 }
-#if KALIBRE_TESTS_ASK_JUCE
-// JUCE's description in JUCE's own words, as kept (JUCE's XML, not Kalibre's).
-std::string describedAs (juce::PluginDescription d, const std::vector<std::pair<kf::String, kf::String>>& paths)
-{
-    d.lastInfoUpdateTime = juce::Time();
-    const auto time = d.lastFileModTime.toMilliseconds();
-    std::string modified = "modified " + std::to_string (time);
-    if (time != 0 && juce::File::isAbsolutePath (d.fileOrIdentifier))
-        modified = "modified, from its file's time, " + std::to_string (time - juce::File (d.fileOrIdentifier).getLastModificationTime().toMilliseconds());
-    else if (time != 0)
-        modified = "modified (given)";
-    d.lastFileModTime = juce::Time();
-    auto line = d.createXml()->toString (juce::XmlElement::TextFormat().singleLine()).toStdString();
-    for (auto& [path, said] : paths)
-        for (size_t at; ! path.isEmpty() && (at = line.find (path.toStdString())) != std::string::npos;)
-            line.replace (at, path.toStdString().size(), said.toStdString());
-    return line + " " + modified;
-}
-#endif
 template <typename Description>
 std::string describedAs (const std::vector<Description>& found, const std::vector<std::pair<kf::String, kf::String>>& paths)
 {
@@ -2132,23 +1805,6 @@ std::string whereApart (kf::plugins::Description mine, kf::plugins::Description 
          + "\n    JUCE's:    " + theirs.createXml()->toString (kf::XmlElement::TextFormat().singleLine()).toStdString();
 }
 
-#if KALIBRE_TESTS_ASK_JUCE
-// What JUCE's VST3 or Audio Unit scan says a file holds: as JUCE has them, and as Kalibre's.
-std::vector<juce::PluginDescription> juceFound (juce::AudioPluginFormat& format, const kf::String& file)
-{
-    juce::OwnedArray<juce::PluginDescription> theirs;
-    format.findAllTypesForFile (theirs, kal::toJuce (file));
-    std::vector<juce::PluginDescription> out;
-    for (auto* d : theirs) out.push_back (*d);
-    return out;
-}
-std::vector<kf::plugins::Description> juceDescribed (juce::AudioPluginFormat& format, const kf::String& file)
-{
-    std::vector<kf::plugins::Description> out;
-    for (auto& d : juceFound (format, file)) out.push_back (kal::own (d));
-    return out;
-}
-#endif
 
 // Kalibre's descriptions of a file and JUCE's, each line apart said.
 int apartIn (const kf::String& file, const std::vector<kf::plugins::Description>& mine, const std::vector<kf::plugins::Description>& theirs)
@@ -2172,9 +1828,6 @@ int apartIn (const kf::String& file, const std::vector<kf::plugins::Description>
 TEST ("stage 6 (0199, layer 4): Kalibre's own VST3 scan finds and describes plug-ins as JUCE's: the test plug-ins from their moduleinfo.json and by loading them, ARA's too, and the .vst3 files in the usual folders")
 {
     refs::Answers k ("juce-gone/vst3-scan");
-   #if KALIBRE_TESTS_ASK_JUCE
-    juce::VST3PluginFormat format;
-   #endif
     int looked = 0;
     std::vector<std::pair<kf::String, kf::String>> files;   // a test plug-in, and what it's called in the kept answers
    #ifdef KALIBRE_TEST_VST3
@@ -2189,10 +1842,7 @@ TEST ("stage 6 (0199, layer 4): Kalibre's own VST3 scan finds and describes plug
         // As it is, from its moduleinfo.json.
         const std::vector<std::pair<kf::String, kf::String>> paths { { file, called }, { temp.getFullPathName(), "(temp)" } };
         const auto mine = kal::vst3::describe (file, true);
-        k.same (describedAs (mine, paths) JUCES(, describedAs (juceFound (format, file), paths)));
-       #if KALIBRE_TESTS_ASK_JUCE
-        CHECK_EQ (apartIn (file, mine, juceDescribed (format, file)), 0);
-       #endif
+        k.same (describedAs (mine, paths));
         // Without one: both load it and ask. A copy, so the built one keeps its own.
         const auto copy = temp.getChildFile ("Kalibre VST3 scan " + kf::String (looked++)).getChildFile (kf::File (file).getFileName());
         copy.getParentDirectory().deleteRecursively();
@@ -2202,10 +1852,7 @@ TEST ("stage 6 (0199, layer 4): Kalibre's own VST3 scan finds and describes plug
         copy.getChildFile ("Contents/moduleinfo.json").deleteFile();
         const std::vector<std::pair<kf::String, kf::String>> copied { { copy.getFullPathName(), called + " (a copy without its moduleinfo.json)" }, { temp.getFullPathName(), "(temp)" } };
         const auto loaded = kal::vst3::describe (copy.getFullPathName(), true);
-        k.same (describedAs (loaded, copied) JUCES(, describedAs (juceFound (format, copy.getFullPathName()), copied)));
-       #if KALIBRE_TESTS_ASK_JUCE
-        CHECK_EQ (apartIn (copy.getFullPathName(), loaded, juceDescribed (format, copy.getFullPathName())), 0);
-       #endif
+        k.same (describedAs (loaded, copied));
         copy.getParentDirectory().deleteRecursively();
     }
     CHECK (looked > 0);
@@ -2215,18 +1862,6 @@ TEST ("stage 6 (0199, layer 4): Kalibre's own VST3 scan finds and describes plug
     const auto found = kal::vst3::findFiles();
     std::vector<kf::String> b (found.begin(), found.end());
     std::sort (b.begin(), b.end());
-   #if KALIBRE_TESTS_ASK_JUCE
-    {
-        auto theirs = format.searchPathsForPlugins (format.getDefaultLocationsToSearch(), true, false);
-        std::vector<kf::String> a;
-        for (auto& f : theirs) a.push_back (kal::own (f));
-        std::sort (a.begin(), a.end());
-        if (a != b)
-            for (auto& f : a) if (std::find (b.begin(), b.end(), f) == b.end()) std::printf ("  only JUCE's found %s\n", f.toRawUTF8());
-        CHECK ((a == b));
-        std::printf ("  %d .vst3 files found here, the same both ways\n", (int) b.size());
-    }
-   #endif
 
     // Those that come with a moduleinfo.json, described from it alone both ways: none is opened
     // (JUCE's reads that file first too, and opens a plug-in only when it has none or it's empty).
@@ -2237,9 +1872,6 @@ TEST ("stage 6 (0199, layer 4): Kalibre's own VST3 scan finds and describes plug
         const auto mine = kal::vst3::describeFromInfoFile (f);
         if (mine.empty()) continue;
         ++read;
-       #if KALIBRE_TESTS_ASK_JUCE
-        readApart += apartIn (f, kal::vst3::describe (f, true), juceDescribed (format, f));
-       #endif
     }
     std::printf ("  %d of %d described from their moduleinfo.json, %d apart from JUCE's\n", read, (int) b.size(), readApart);
     CHECK_EQ (readApart, 0);
@@ -2254,67 +1886,19 @@ TEST ("stage 6 (0199, layer 4): Kalibre's own Audio Unit scan finds and describe
    #ifdef KALIBRE_TEST_AU
     if (! kal::au::registerFile (kf::File (KALIBRE_TEST_AU), registered, error)) std::printf ("  the test AU: %s\n", error.toRawUTF8());
    #endif
-   #if KALIBRE_TESTS_ASK_JUCE
-    juce::AudioUnitPluginFormat format;
-   #endif
 
     // The test plug-in, described by opening it: kept.
     CHECK (registered.fileOrIdentifier.isNotEmpty());
     if (registered.fileOrIdentifier.isNotEmpty())
     {
         const auto mine = kal::au::describe (registered.fileOrIdentifier);
-        k.same (describedAs (mine, {}) JUCES(, describedAs (juceFound (format, registered.fileOrIdentifier), {})));
-       #if KALIBRE_TESTS_ASK_JUCE
-        CHECK_EQ (apartIn (registered.fileOrIdentifier, mine, juceDescribed (format, registered.fileOrIdentifier)), 0);
-       #endif
+        k.same (describedAs (mine, {}));
     }
 
     // What this Mac has is its own: asked of JUCE while it's here, not kept.
     const auto all = kal::au::findIdentifiers (true);
     CHECK (all.size() > 1);
     CHECK (! kal::au::describe ("AudioUnit:Effects/aufx,dely,appl").empty());   // Apple's AUDelay, part of the system
-   #if KALIBRE_TESTS_ASK_JUCE
-    // Every one listed, with AUv3s and without (only listed: none is opened).
-    for (bool withAUv3 : { true, false })
-    {
-        std::vector<kf::String> a, b;
-        for (auto& id : format.searchPathsForPlugins ({}, true, withAUv3)) a.push_back (kal::own (id));
-        for (auto& id : kal::au::findIdentifiers (withAUv3)) b.push_back (id);
-        if (a != b)
-            for (auto& id : a) if (std::find (b.begin(), b.end(), id) == b.end()) std::printf ("  only JUCE's found %s\n", id.toRawUTF8());
-        CHECK ((a == b));
-        if (withAUv3) std::printf ("  %d Audio Units found here, the same both ways\n", (int) b.size());
-    }
-
-    // Each one's name, whether it's there and whether it needs another look, read without opening it.
-    int namesApart = 0;
-    for (auto& id : format.searchPathsForPlugins ({}, true, true))
-    {
-        juce::PluginDescription d;
-        d.fileOrIdentifier = id;
-        d.version = "0.0.0";
-        auto own = kal::own (d);
-        if (format.getNameOfPluginFromIdentifier (id) != kal::toJuce (kal::au::nameOf (kal::own (id)))
-            || format.fileMightContainThisPluginType (id) != kal::au::mightBe (kal::own (id))
-            || format.pluginNeedsRescanning (d) != kal::au::needsRescanning (own)
-            || format.doesPluginStillExist (d) != kal::au::stillExists (own))
-        {
-            std::printf ("  %s: its name, presence or age read differently\n", id.toRawUTF8());
-            ++namesApart;
-        }
-    }
-    CHECK_EQ (namesApart, 0);
-
-    // Described by opening them: the Mac's own (Apple's, part of the system).
-    std::vector<kf::String> opened;
-    for (auto& id : format.searchPathsForPlugins ({}, true, false))
-        if (id.endsWith (",appl")) opened.push_back (kal::own (id));
-    int apart = 0;
-    for (auto& id : opened) apart += apartIn (id, kal::au::describe (id), juceDescribed (format, id));
-    std::printf ("  %d of Apple's described by opening them, %d apart\n", (int) opened.size(), apart);
-    CHECK (opened.size() > 1);
-    CHECK_EQ (apart, 0);
-   #endif
    #endif
 }
 
@@ -2325,9 +1909,6 @@ TEST ("stage 6 (0199, layer 4): the plug-in manager scans with Kalibre's own VST
     {
         std::vector<kf::String> items;
         std::vector<kf::plugins::Description> types;
-       #if KALIBRE_TESTS_ASK_JUCE
-        std::vector<juce::PluginDescription> juceTypes;   // JUCE's, as JUCE has them
-       #endif
     };
     std::vector<std::pair<kf::String, kf::String>> files;
    #ifdef KALIBRE_TEST_VST3
@@ -2356,43 +1937,6 @@ TEST ("stage 6 (0199, layer 4): the plug-in manager scans with Kalibre's own VST
         folder.deleteRecursively();
         return seen;
     };
-   #if KALIBRE_TESTS_ASK_JUCE
-    // JUCE's, asked here (its scan, KALIBRE_JUCE_SCAN, is gone from the manager, 0199
-    // layer 7, piece 5c): each of its formats in its default order, what it would look
-    // at and what it calls each, then what each file holds. CLAP's was Kalibre's own
-    // already (its folder walk compared with JUCE's in its own test).
-    auto scanJuce = [&]
-    {
-        Seen seen;
-        std::vector<std::unique_ptr<juce::AudioPluginFormat>> formats;
-       #if KF_MAC
-        formats.push_back (std::make_unique<juce::AudioUnitPluginFormat>());
-       #endif
-        formats.push_back (std::make_unique<juce::VST3PluginFormat>());
-       #if KF_LINUX && JUCE_PLUGINHOST_LADSPA && JUCE_PLUGINHOST_LV2
-        // Linux's LADSPA and LV2, after VST3 as JUCE's default formats were in the
-        // manager (0199 layer 7: CI's Linux has LADSPA's own examples installed).
-        formats.push_back (std::make_unique<juce::LADSPAPluginFormat>());
-        formats.push_back (std::make_unique<juce::LV2PluginFormat>());
-       #endif
-        for (auto& f : formats)
-            for (auto& id : f->searchPathsForPlugins (f->getDefaultLocationsToSearch(), true, false))
-                seen.items.push_back (kal::own (f->getName() + " " + id + " "
-                                                + (juce::File::isAbsolutePath (id) ? juce::File (id).getFileNameWithoutExtension() : f->getNameOfPluginFromIdentifier (id))));
-        for (auto& id : kal::clap::findFiles())
-            seen.items.push_back ("CLAP " + id + " " + kf::File (id).getFileNameWithoutExtension());
-        for (auto& [format, file] : files)
-            for (auto& f : formats)
-                if (kal::own (f->getName()) == format)
-                    for (auto& d : juceFound (*f, file))
-                    {
-                        seen.types.push_back (kal::own (d));
-                        seen.juceTypes.push_back (d);
-                    }
-        return seen;
-    };
-    auto juces = scanJuce();
-   #endif
     auto mine = scanOwn();
     // The manager's list keeps its own order; JUCE's are as each file gave them.
     auto byIdentity = [] (std::vector<kf::plugins::Description>& v)
@@ -2414,40 +1958,13 @@ TEST ("stage 6 (0199, layer 4): the plug-in manager scans with Kalibre's own VST
    #ifdef KALIBRE_TEST_VST3
     paths.push_back ({ KALIBRE_TEST_VST3, "(the test VST3)" });
    #endif
-   #if KALIBRE_TESTS_ASK_JUCE
-    byIdentity (juces.types);
-   #endif
-    k.same (describedAs (testPlugIns (mine.types), paths) JUCES(, describedAs (testPlugIns (juces.juceTypes), paths)));
+    k.same (describedAs (testPlugIns (mine.types), paths));
     CHECK (mine.types.size() >= 1);
    #if KF_MAC
     CHECK (std::any_of (mine.types.begin(), mine.types.end(), [] (const auto& d) { return d.pluginFormatName == "AudioUnit"; }));
    #endif
     std::printf ("  %d would be looked at\n", (int) mine.items.size());
 
-   #if KALIBRE_TESTS_ASK_JUCE
-    CHECK ((mine.items == juces.items));
-    if (mine.items != juces.items)
-    {
-        for (auto& i : juces.items) if (std::find (mine.items.begin(), mine.items.end(), i) == mine.items.end()) std::printf ("  only JUCE's would look at %s\n", i.toRawUTF8());
-        for (auto& i : mine.items) if (std::find (juces.items.begin(), juces.items.end(), i) == juces.items.end()) std::printf ("  only Kalibre's would look at %s\n", i.toRawUTF8());
-        std::printf ("  Kalibre's %d, JUCE's %d\n", (int) mine.items.size(), (int) juces.items.size());
-        for (size_t n = 0; n < std::min (mine.items.size(), juces.items.size()); ++n)
-            if (mine.items[n] != juces.items[n])
-            {
-                std::printf ("  the first in another place, %d: Kalibre's %s, JUCE's %s\n", (int) n, mine.items[n].toRawUTF8(), juces.items[n].toRawUTF8());
-                break;
-            }
-    }
-    CHECK_EQ (mine.types.size(), juces.types.size());
-    int apart = 0;
-    for (size_t i = 0; i < std::min (mine.types.size(), juces.types.size()); ++i)
-        if (const auto why = whereApart (mine.types[i], juces.types[i]); ! why.empty())
-        {
-            std::printf ("  %s\n", why.c_str());
-            ++apart;
-        }
-    CHECK_EQ (apart, 0);
-   #endif
 }
 
 #include "Plugin.h"
@@ -2485,9 +2002,6 @@ TEST ("stage 6 (0199, layer 4): Kalibre's own VST3 and AU hosting makes Kalibre'
         // Described as the plug-in list knows it, and its knobs the ones the plug-in has.
         CHECK_EQ (p->getPluginDescription().createIdentifierString(), d.createIdentifierString());
         CHECK_EQ (own->getParameters().size(), p->getParameters().size());
-       #if KALIBRE_TESTS_ASK_JUCE
-        CHECK_EQ (p.juce()->getParameters().size(), (int) p->getParameters().size());   // JUCE's face for it: the same knobs
-       #endif
     }
 }
 
@@ -2669,32 +2183,6 @@ TEST ("stage 6 (0199, layer 3): Kalibre's own MIDI collector places live MIDI in
 
 namespace
 {
-#if KALIBRE_TESTS_ASK_JUCE
-struct Device final : juce::AudioIODevice
-{
-    Device (int i, int o) : AudioIODevice ("Pretend", "Pretend"), ins (i), outs (o) {}
-    int ins, outs;
-    juce::StringArray getOutputChannelNames() override { return { "1", "2", "3", "4" }; }
-    juce::StringArray getInputChannelNames() override { return { "1", "2" }; }
-    juce::Array<double> getAvailableSampleRates() override { return { 48000.0 }; }
-    juce::Array<int> getAvailableBufferSizes() override { return { 256 }; }
-    int getDefaultBufferSize() override { return 256; }
-    juce::String open (const juce::BigInteger&, const juce::BigInteger&, double, int) override { return {}; }
-    void close() override {}
-    bool isOpen() override { return true; }
-    void start (juce::AudioIODeviceCallback*) override {}
-    void stop() override {}
-    bool isPlaying() override { return true; }
-    juce::String getLastError() override { return {}; }
-    int getCurrentBufferSizeSamples() override { return 256; }
-    double getCurrentSampleRate() override { return 48000.0; }
-    int getCurrentBitDepth() override { return 32; }
-    juce::BigInteger getActiveOutputChannels() const override { return (1 << outs) - 1; }
-    juce::BigInteger getActiveInputChannels() const override { return (1 << ins) - 1; }
-    int getOutputLatencyInSamples() override { return 0; }
-    int getInputLatencyInSamples() override { return 0; }
-};
-#endif
 
 // Each channel shaped its own way, a little of the block count added, and the notes it's sent counted.
 struct OwnShaper final : kf::audio::Processor
@@ -2713,44 +2201,6 @@ struct OwnShaper final : kf::audio::Processor
     }
 };
 
-#if KALIBRE_TESTS_ASK_JUCE
-// Kalibre's graph seen as a JUCE processor, as it was one before 0199 layer 7 (piece 5c,
-// part 4): JUCE's player plays it as it did, for its blocks to be compared with Kalibre's
-// player's. Its sets, a JUCE graph's (JUCE's AudioProcessor()).
-struct GraphForJuce final : juce::AudioProcessor
-{
-    explicit GraphForJuce (kal::ParallelGraph& g)
-        : AudioProcessor (BusesProperties().withInput ("Input", juce::AudioChannelSet::stereo(), false).withOutput ("Output", juce::AudioChannelSet::stereo(), false)), graph (g) {}
-    kal::ParallelGraph& graph;
-    kf::midi::Buffer midi;
-    void prepareToPlay (double r, int b) override
-    {
-        graph.setPlayConfigDetails (getTotalNumInputChannels(), getTotalNumOutputChannels(), r, b);
-        graph.prepareToPlay (r, b);
-    }
-    void releaseResources() override { graph.releaseResources(); }
-    void processBlock (juce::AudioBuffer<float>& b, juce::MidiBuffer& m) override
-    {
-        midi.clear();
-        for (const auto e : m) midi.addEvent (e.data, e.numBytes, e.samplePosition);
-        kf::audio::Buffer<float> view (b.getArrayOfWritePointers(), b.getNumChannels(), b.getNumSamples());
-        graph.playOwn (view, midi);
-    }
-    const juce::String getName() const override { return "Graph"; }
-    double getTailLengthSeconds() const override { return 0; }
-    bool acceptsMidi() const override { return true; }
-    bool producesMidi() const override { return true; }
-    juce::AudioProcessorEditor* createEditor() override { return nullptr; }
-    bool hasEditor() const override { return false; }
-    int getNumPrograms() override { return 1; }
-    int getCurrentProgram() override { return 0; }
-    void setCurrentProgram (int) override {}
-    const juce::String getProgramName (int) override { return {}; }
-    void changeProgramName (int, const juce::String&) override {}
-    void getStateInformation (juce::MemoryBlock&) override {}
-    void setStateInformation (const void*, int) override {}
-};
-#endif
 } // namespace
 
 TEST ("stage 6 (0199, layer 3): Kalibre's own player plays the sound card's blocks through Kalibre's graph as JUCE's player does: the same samples out for one channel in, two or none and more out than the graph has, MIDI that came reaching it; the engine uses it with Kalibre's own graph, JUCE's with JUCE's")
@@ -2785,17 +2235,6 @@ TEST ("stage 6 (0199, layer 3): Kalibre's own player plays the sound card's bloc
         kal::OwnPlayer own;
         own.setGraph (&byOwn.graph);
         own.aboutToStart (48000, 256, ins, outs);
-       #if KALIBRE_TESTS_ASK_JUCE
-        Played byJuce;
-        build (byJuce);
-        GraphForJuce forJuce (byJuce.graph);
-        Device device (ins, outs);
-        juce::AudioProcessorPlayer juce;
-        juce.setProcessor (&forJuce);
-        juce.audioDeviceAboutToStart (&device);
-        kf::audio::Buffer<float> outJuce (4, 256);
-        std::vector<float> heardJuce;
-       #endif
         kf::messages::runDispatchLoopUntil (50);
         kf::audio::Buffer<float> in (2, 256), outOwn (4, 256);
         std::vector<float> heardOwn;
@@ -2808,46 +2247,29 @@ TEST ("stage 6 (0199, layer 3): Kalibre's own player plays the sound card's bloc
             {
                 const auto note = kf::midi::Message::noteOn (1, 60, (std::uint8_t) 100);
                 own.getCollector().add (note.getRawData(), note.getRawDataSize());
-               #if KALIBRE_TESTS_ASK_JUCE
-                juce.getMidiMessageCollector().addMessageToQueue (juce::MidiMessage (note.getRawData(), note.getRawDataSize(), juce::Time::getMillisecondCounterHiRes() * 0.001));
-               #endif
             }
             for (int ch = 0; ch < 4; ++ch)
                 for (int i = 0; i < 256; ++i)
                 {
                     outOwn.setSample (ch, i, 9.0f);   // what was there before: gone either way
-                    JUCES (outJuce.setSample (ch, i, 9.0f);)
+                    
                 }
             const float* inputs[] { in.getReadPointer (0), in.getReadPointer (1) };
             float* ownOuts[] { outOwn.getWritePointer (0), outOwn.getWritePointer (1), outOwn.getWritePointer (2), outOwn.getWritePointer (3) };
             own.play (inputs, ins, ownOuts, outs, 256);
-           #if KALIBRE_TESTS_ASK_JUCE
-            float* juceOuts[] { outJuce.getWritePointer (0), outJuce.getWritePointer (1), outJuce.getWritePointer (2), outJuce.getWritePointer (3) };
-            juce.audioDeviceIOCallbackWithContext (inputs, ins, juceOuts, outs, 256, {});
-           #endif
             for (int ch = 0; ch < outs; ++ch)
                 for (int i = 0; i < 256; ++i)
                 {
                     heardOwn.push_back (outOwn.getSample (ch, i));
-                    JUCES (heardJuce.push_back (outJuce.getSample (ch, i));)
+                    
                     sounding += outOwn.getSample (ch, i) != 0.0f ? 1 : 0;
                 }
             kf::messages::runDispatchLoopUntil (1);
         }
         // To the last bit on the Mac (a file for each kind of build: an optimised build
         // rounds the test's own sines its own way), within a millionth of the loudest elsewhere.
-        k.numbers ("sound", heardOwn JUCES(, heardJuce), 1.0e-6);
-        k.same (byOwn.shaper->notes.load() JUCES(, byJuce.shaper->notes.load()));
-       #if KALIBRE_TESTS_ASK_JUCE
-        int differ = 0;
-        for (size_t n = 0; n < heardOwn.size(); ++n) differ += heardOwn[n] != heardJuce[n] ? 1 : 0;
-        std::printf ("    %d in, %d out: %d samples differ from JUCE's, %d sounding; notes heard: JUCE's %d, Kalibre's %d\n",
-                     ins, outs, differ, sounding, byJuce.shaper->notes.load(), byOwn.shaper->notes.load());
-        CHECK_EQ (differ, 0);
-        CHECK_EQ (byJuce.shaper->notes.load(), 1);
-        juce.audioDeviceStopped();
-        juce.setProcessor (nullptr);
-       #endif
+        k.numbers ("sound", heardOwn, 1.0e-6);
+        k.same (byOwn.shaper->notes.load());
         CHECK (sounding > 1000);
         CHECK_EQ (byOwn.shaper->notes.load(), 1);
         own.stopped();
@@ -2879,26 +2301,6 @@ struct OwnMaths
     using Random = kf::Random;
     static int between (Random& r, int lo, int hi) { return r.nextInt (lo, hi); }
 };
-#if KALIBRE_TESTS_ASK_JUCE
-struct JuceMaths
-{
-    template <typename... T> static auto largest (T... v) { return juce::jmax (v...); }
-    template <typename... T> static auto smallest (T... v) { return juce::jmin (v...); }
-    // Crossed limits: JUCE's rule as written (it only asserts in a debug build).
-    template <typename T> static T limit (T lo, T hi, T v) { return lo <= hi ? juce::jlimit (lo, hi, v) : (v < lo ? lo : (hi < v ? hi : v)); }
-    template <typename T> static int round (T v) { return juce::roundToInt (v); }
-    template <typename... T> static auto map (T... v) { return juce::jmap (v...); }
-    template <typename T> static bool near (T a, T b) { return juce::approximatelyEqual (a, b); }
-    static int nextPowerOfTwo (int n) { return juce::nextPowerOfTwo (n); }
-    template <typename T> static std::vector<T> constants()
-    {
-        using M = juce::MathConstants<T>;
-        return { M::pi, M::twoPi, M::halfPi, M::euler, M::sqrt2 };
-    }
-    using Random = juce::Random;
-    static int between (Random& r, int lo, int hi) { return r.nextInt (juce::Range<int> (lo, hi)); }
-};
-#endif
 
 template <typename T> std::string said (T v)
 {
@@ -2977,11 +2379,7 @@ TEST ("stage 6 (0199, layer 6): Kalibre's maths helpers give JUCE's answers, bit
 {
     // A file per system: the random numbers' doubles and the roundings rest on the system's
     // own maths library (Build 910: Linux's JUCE answered otherwise than the Mac's).
-    std::vector<std::string> juces;
-   #if KALIBRE_TESTS_ASK_JUCE
-    juces = mathsLines<JuceMaths>();
-    refs::keepOnThisSystem ("juce-gone/maths", juces);
-   #endif
+    const std::vector<std::string> juces;
     const auto ours = mathsLines<OwnMaths>();
     const int apart = refs::differingOnThisSystem ("juce-gone/maths", ours, juces);
     std::printf ("    %zu lines of rounding, largest, smallest, limit, map, powers of two, constants and random numbers: %d differ\n", ours.size(), apart);
@@ -2998,20 +2396,10 @@ TEST ("stage 6 (0199, layer 6): a slider of Kalibre's own shows a whole-number v
     kf::ui::Slider own;
     own.setNumDecimalPlacesToDisplay (0);
     std::vector<std::string> ours, juces;
-   #if KALIBRE_TESTS_ASK_JUCE
-    juce::Slider theirs;
-    theirs.setNumDecimalPlacesToDisplay (0);
-   #endif
     for (const double v : { 2.5, 3.5, -2.5, -0.5, 0.5, 1.4999, 1.5, 7.0, 1000.5, -1000.5 })
     {
         ours.push_back (own.getTextFromValue (v).toStdString());
-       #if KALIBRE_TESTS_ASK_JUCE
-        juces.push_back (theirs.getTextFromValue (v).toStdString());
-       #endif
     }
-   #if KALIBRE_TESTS_ASK_JUCE
-    refs::keepText ("juce-gone/slider-words.txt", refs::joined (juces));
-   #endif
     CHECK_EQ (refs::differingWords ("juce-gone/slider-words.txt", ours), 0);
 }
 
@@ -3084,24 +2472,12 @@ struct OwnTicks
     static long long toTicks (double s) { return kf::time::secondsToTicks (s); }
     static long long perSecond() { return kf::time::ticksPerSecond(); }
 };
-#if KALIBRE_TESTS_ASK_JUCE
-struct JuceTicks
-{
-    static double toSeconds (long long t) { return juce::Time::highResolutionTicksToSeconds (t); }
-    static long long toTicks (double s) { return juce::Time::secondsToHighResolutionTicks (s); }
-    static long long perSecond() { return juce::Time::getHighResolutionTicksPerSecond(); }
-};
-#endif
 } // namespace
 
 TEST ("stage 6 (0199, layer 6): Kalibre's own clock and dates give JUCE's: the same clocks, the same day, hour and words for moments over three centuries, before 1970 too")
 {
     // The dates: the same parts and words, in one time zone.
     std::vector<std::string> juces;
-   #if KALIBRE_TESTS_ASK_JUCE
-    juces = momentLines<juce::Time>();
-    refs::keepOnThisSystem ("juce-gone/moments", juces);   // (Windows reads London's zone its own way)
-   #endif
     const auto ours = momentLines<kf::Time>();
     const int differ = refs::differingOnThisSystem ("juce-gone/moments", ours, juces);
     std::printf ("    20000 moments, a hundred a line: %d lines differ\n", differ);
@@ -3115,9 +2491,6 @@ TEST ("stage 6 (0199, layer 6): Kalibre's own clock and dates give JUCE's: the s
 
     // The clocks: ticks as JUCE's give them on this system, the same sums.
     std::vector<std::string> juceTicks;
-   #if KALIBRE_TESTS_ASK_JUCE
-    juceTicks = tickLines (JuceTicks());
-   #endif
     CHECK_EQ (tickLines (OwnTicks()), refs::juceWordsOnThisSystem ("juce-gone/ticks", juceTicks));
     // The time now: the system's own, falling between two readings of the system's clock.
     int outside = 0;
@@ -3130,39 +2503,12 @@ TEST ("stage 6 (0199, layer 6): Kalibre's own clock and dates give JUCE's: the s
         if (! (n0 <= n && n <= n1 && n0 <= c && c <= n1)) ++outside;
     }
     CHECK_EQ (outside, 0);
-   #if KALIBRE_TESTS_ASK_JUCE
-    // While JUCE is here: the very same clocks, so Kalibre's reading falls between two of JUCE's.
-    for (int i = 0; i < 2000; ++i)
-    {
-        const auto t0 = juce::Time::getHighResolutionTicks();
-        const auto t = kf::time::ticks();
-        const auto t1 = juce::Time::getHighResolutionTicks();
-        const auto h0 = juce::Time::getMillisecondCounterHiRes();
-        const auto h = kf::time::msCounterHiRes();
-        const auto h1 = juce::Time::getMillisecondCounterHiRes();
-        const auto m0 = juce::Time::getMillisecondCounter();
-        const auto m = kf::time::msCounter();
-        const auto m1 = juce::Time::getMillisecondCounter();
-        const auto j0 = juce::Time::currentTimeMillis();
-        const auto n = kf::time::nowMs();
-        const auto j1 = juce::Time::currentTimeMillis();
-        if (! (t0 <= t && t <= t1 && h0 <= h && h <= h1 && m0 <= m && m <= m1 && j0 <= n && n <= j1)) ++outside;
-    }
-    CHECK_EQ (outside, 0);
-   #endif
 }
 
 TEST ("stage 6 (0199, layer 6): Kalibre's own computer details give JUCE's words: the system's name, the processor, the computer's name, the counts of processors and cores, environment variables")
 {
     // This computer's own: asked of JUCE live while it's here (they can't be kept: each
     // computer's are its own); after, what any computer's must be.
-   #if KALIBRE_TESTS_ASK_JUCE
-    CHECK_EQ (kf::system::operatingSystemName().toStdString(), juce::SystemStats::getOperatingSystemName().toStdString());
-    CHECK_EQ (kf::system::cpuModel().toStdString(), juce::SystemStats::getCpuModel().toStdString());
-    CHECK_EQ (kf::system::computerName().toStdString(), juce::SystemStats::getComputerName().toStdString());
-    CHECK_EQ (kf::system::numCpus(), juce::SystemStats::getNumCpus());
-    CHECK_EQ (kf::system::numPhysicalCpus(), juce::SystemStats::getNumPhysicalCpus());
-   #endif
     CHECK (kf::system::operatingSystemName().isNotEmpty());
     CHECK (kf::system::computerName().isNotEmpty());
     CHECK (kf::system::numPhysicalCpus() >= 1);
@@ -3177,12 +2523,6 @@ TEST ("stage 6 (0199, layer 6): Kalibre's own computer details give JUCE's words
    #else
     setenv ("KALIBRE_SYSTEM_TEST_SET", "caf\xc3\xa9 \xe2\x99\xab", 1);
     setenv ("KALIBRE_SYSTEM_TEST_EMPTY", "", 1);
-   #endif
-   #if KALIBRE_TESTS_ASK_JUCE
-    for (const char* name : { "KALIBRE_SYSTEM_TEST_SET", "KALIBRE_SYSTEM_TEST_EMPTY", "KALIBRE_SYSTEM_TEST_NEVER_SET", "PATH", "HOME" })
-        for (const char* otherwise : { "", "fallback" })
-            CHECK_EQ (kf::system::environment (name, otherwise).toStdString(),
-                      juce::SystemStats::getEnvironmentVariable (name, otherwise).toStdString());
    #endif
     // JUCE's answers, as its source gives them: what's set, else what's given otherwise.
     CHECK_EQ (kf::system::environment ("KALIBRE_SYSTEM_TEST_SET").toStdString(), std::string ("caf\xc3\xa9 \xe2\x99\xab"));
@@ -3208,13 +2548,7 @@ TEST ("stage 6 (0199, layer 4): a font of Kalibre's own can name its typeface, a
     // The monospaced face this system has, as JUCE found it: kept a file per system.
     const kf::String faceFile = refs::perSystem ("juce-gone/font-face");
     kf::String face;
-   #if KALIBRE_TESTS_ASK_JUCE
-    for (auto name : { "Courier New", "DejaVu Sans Mono", "Liberation Mono" })
-        if (juce::Font::findAllTypefaceNames().contains (name)) { face = name; break; }
-    refs::keepText (faceFile, face);
-   #else
     face = refs::kept (faceFile);
-   #endif
     if (face.isEmpty()) { std::printf ("  no monospaced face here to try\n"); return; }
 
     kf::draw::Font named;
@@ -3234,17 +2568,6 @@ TEST ("stage 6 (0199, layer 4): a font of Kalibre's own can name its typeface, a
     const auto ours = drawn (named);
     const auto plain = drawn ({ 20.0f });
     kf::draw::Image juces;
-   #if KALIBRE_TESTS_ASK_JUCE
-    {
-        juce::Image image (juce::Image::ARGB, 240, 40, true, juce::SoftwareImageType());
-        juce::Graphics g (image);
-        g.fillAll (juce::Colours::black);
-        g.setColour (juce::Colours::white);
-        g.setFont (juce::Font (juce::FontOptions().withName (kal::toJuce (face)).withPointHeight (20.0f)));
-        g.drawText ("Hamburgefonstiv", juce::Rectangle<float> (0, 0, 240, 40), juce::Justification::centred, false);
-        juces = kept::kfPicture (image);
-    }
-   #endif
     // Drawn by the system's own drawing as Kalibre's windows draw, where JUCE's own drawing
     // drew it before (0199 layer 7: JuceCanvas, JUCE drawing Kalibre's words, goes with
     // JUCE). Courier's strokes are a pixel thin, each smoothed its own way (the musician's
@@ -3342,9 +2665,6 @@ std::vector<std::string> fifoLines()
 
 TEST ("stage 6 (0199, layer 6): Kalibre's own lock-free queue gives JUCE's AbstractFifo's places after the same random writes, reads, resets and sizes; one writer and one reader on two threads lose and reorder nothing")
 {
-   #if KALIBRE_TESTS_ASK_JUCE
-    refs::keepLines ("juce-gone/fifo.txt", fifoLines<juce::AbstractFifo>());
-   #endif
     const int differ = refs::differingLines ("juce-gone/fifo.txt", fifoLines<kf::AbstractFifo>());
     std::printf ("    7 sizes, 20,000 steps each: %d differ\n", differ);
     CHECK_EQ (differ, 0);
@@ -3416,20 +2736,6 @@ TEST ("stage 6 (0199, layer 6): Kalibre's own locks keep threads apart as JUCE's
     CHECK_EQ (counted, 600'000LL);
     CHECK_EQ (spun, 600'000LL);
 
-   #if KALIBRE_TESTS_ASK_JUCE
-    // A JUCE lock in Kalibre's scoped locks (a JUCE plug-in's own, until it goes).
-    juce::CriticalSection theirs;
-    {
-        const kf::ScopedLock sl (theirs);
-        std::thread ([&] { other = theirs.tryEnter(); if (other) theirs.exit(); }).join();
-        CHECK (! other);
-        const kf::ScopedUnlock un (theirs);
-        std::thread ([&] { other = theirs.tryEnter(); if (other) theirs.exit(); }).join();
-        CHECK (other);
-    }
-    const kf::ScopedTryLock t (theirs);
-    CHECK (t.isLocked());
-   #endif
 }
 
 #include "Draw.h"
@@ -3547,10 +2853,6 @@ std::vector<std::string> rectangleLines()
 TEST ("stage 6 (0199, layer 5): Kalibre's own rectangles and points give JUCE's answers, whole numbers and not: every call the views use, on rectangles and amounts made by chance (empty, crossed, huge, halves)")
 {
     std::vector<std::string> juces;
-   #if KALIBRE_TESTS_ASK_JUCE
-    juces = rectangleLines<juce::Rectangle<int>, juce::Rectangle<float>>();
-    refs::keepOnThisSystem ("juce-gone/rectangles", juces);   // (angles and distances: the system's maths)
-   #endif
     const int differ = refs::differingOnThisSystem ("juce-gone/rectangles", rectangleLines<kf::draw::IntRect, kf::draw::Rect>(), juces);
     std::printf ("    200000 rectangles through every call and 100000 pairs of points, a hundred a line: %d lines differ\n", differ);
     CHECK_EQ (differ, 0);
@@ -3561,9 +2863,6 @@ namespace
 // Either side's colours through every call, on colours and amounts made by chance: a line a
 // hundred, every answer.
 inline uint32_t premultipliedOf (const kf::draw::Colour& c) { return c.premultiplied(); }
-#if KALIBRE_TESTS_ASK_JUCE
-inline uint32_t premultipliedOf (const juce::Colour& c) { return c.getPixelARGB().getInARGBMaskOrder(); }
-#endif
 
 template <typename C>
 std::vector<std::string> colourLines()
@@ -3630,10 +2929,6 @@ std::vector<std::string> colourLines()
 TEST ("stage 6 (0199, layer 5): Kalibre's own colours give JUCE's to the bit: alpha set and multiplied, blends, brighter and darker, hue, saturation, brightness and lightness, made from them, overlaid, contrasting")
 {
     std::vector<std::string> juces;
-   #if KALIBRE_TESTS_ASK_JUCE
-    juces = colourLines<juce::Colour>();
-    refs::keepOnThisSystem ("juce-gone/colours", juces);
-   #endif
     const int differ = refs::differingOnThisSystem ("juce-gone/colours", colourLines<kf::draw::Colour>(), juces);
     std::printf ("    200000 colours through every call, a hundred a line, and alpha multiplied: %d lines differ\n", differ);
     CHECK_EQ (differ, 0);
@@ -3644,9 +2939,6 @@ namespace
 // Either side's path of lines, made by chance: a line each, its lines (JUCE's as a Pen hands
 // them on, kal::pathOf), whether it's empty and its bounds.
 inline std::vector<kf::draw::Path::Piece> piecesOf (const kf::draw::Path& p) { return p.pieces; }
-#if KALIBRE_TESTS_ASK_JUCE
-inline std::vector<kf::draw::Path::Piece> piecesOf (const juce::Path& p) { return kal::pathOf (p).pieces; }
-#endif
 
 template <typename Path>
 std::vector<std::string> pathLines()
@@ -3689,10 +2981,6 @@ std::vector<std::string> pathLines()
 TEST ("stage 6 (0199, layer 5): Kalibre's own path of lines is JUCE's: each move, line, close, triangle and rectangle in JUCE's order, its bounds, and whether it's empty")
 {
     std::vector<std::string> juces;
-   #if KALIBRE_TESTS_ASK_JUCE
-    juces = pathLines<juce::Path>();
-    refs::keepOnThisSystem ("juce-gone/paths", juces);
-   #endif
     const int differ = refs::differingOnThisSystem ("juce-gone/paths", pathLines<kf::draw::Path>(), juces);
     std::printf ("    20000 paths of lines made by chance: %d differ\n", differ);
     CHECK_EQ (differ, 0);
@@ -3721,41 +3009,6 @@ TEST ("stage 6 (0199, layer 7): kf's names for the system and a debug build are 
     CHECK_EQ (KF_DEBUG, 0);
    #endif
     CHECK_EQ (KF_MAC + KF_WINDOWS + KF_LINUX + KF_BSD, 1);
-   #if KALIBRE_TESTS_ASK_JUCE
-   #ifndef JUCE_MAC
-    #define KF_TEST_JUCE_MAC 0
-   #else
-    #define KF_TEST_JUCE_MAC JUCE_MAC
-   #endif
-   #ifndef JUCE_WINDOWS
-    #define KF_TEST_JUCE_WINDOWS 0
-   #else
-    #define KF_TEST_JUCE_WINDOWS JUCE_WINDOWS
-   #endif
-   #ifndef JUCE_LINUX
-    #define KF_TEST_JUCE_LINUX 0
-   #else
-    #define KF_TEST_JUCE_LINUX JUCE_LINUX
-   #endif
-   #ifndef JUCE_BSD
-    #define KF_TEST_JUCE_BSD 0
-   #else
-    #define KF_TEST_JUCE_BSD JUCE_BSD
-   #endif
-   #ifndef JUCE_DEBUG
-    #define KF_TEST_JUCE_DEBUG 0
-   #else
-    #define KF_TEST_JUCE_DEBUG JUCE_DEBUG
-   #endif
-    std::printf ("    Mac %d %d, Windows %d %d, Linux %d %d, BSD %d %d, debug %d %d (kf's, JUCE's)\n",
-                 KF_MAC, KF_TEST_JUCE_MAC, KF_WINDOWS, KF_TEST_JUCE_WINDOWS, KF_LINUX, KF_TEST_JUCE_LINUX,
-                 KF_BSD, KF_TEST_JUCE_BSD, KF_DEBUG, KF_TEST_JUCE_DEBUG);
-    CHECK_EQ (KF_MAC, KF_TEST_JUCE_MAC);
-    CHECK_EQ (KF_WINDOWS, KF_TEST_JUCE_WINDOWS);
-    CHECK_EQ (KF_LINUX, KF_TEST_JUCE_LINUX);
-    CHECK_EQ (KF_BSD, KF_TEST_JUCE_BSD);
-    CHECK_EQ (KF_DEBUG, KF_TEST_JUCE_DEBUG);
-   #endif
 }
 
 #include "MainWindow.h"
@@ -3769,7 +3022,6 @@ TEST ("stage 6 (0199, layer 7): every window is Kalibre's own, on every system; 
     // away: the main window, a settings window and the toolbox are Kalibre's own whatever
     // the switch says.
     Switch juce ("KALIBRE_JUCE_WINDOWS", "on");
-    JUCE_LOOK_FOR_THE_TEST;
     {
         kal::SettingsWindow w ("Window", std::make_unique<kf::ui::View>(), 300, 200);
         CHECK (w.ownWindow() != nullptr);
@@ -3789,7 +3041,6 @@ TEST ("stage 6 (0199, layer 7): every window is Kalibre's own, on every system; 
         if (auto* box = kal::ToolBox::open(); box != nullptr && box->closeWindow) box->closeWindow();
         kf::messages::runDispatchLoopUntil (50);
     }
-    JUCE_LOOK_GONE;
 }
 
 //==============================================================================
@@ -3815,12 +3066,7 @@ TEST ("stage 6 (0199, layer 7): an Open or Save panel is never JUCE's: KALIBRE_J
     // its own then): shown here on any system, in a window of its own that holds the others back.
     {
         auto* lookBefore = kf::ui::look();
-       #if KALIBRE_TESTS_ASK_JUCE
-        theme::JuceLook look;
-        juce::LookAndFeel::setDefaultLookAndFeel (&look);
-       #else
         theme::LookAndFeel look;
-       #endif
         kf::ui::setLook (&look);
         const auto take = dir.getChildFile ("take.wav");
         take.replaceWithText ("x", false, false, nullptr);
@@ -3877,7 +3123,6 @@ TEST ("stage 6 (0199, layer 7): an Open or Save panel is never JUCE's: KALIBRE_J
         kf::messages::runDispatchLoopUntil (50);
         (void) close;
         kf::ui::setLook (lookBefore);
-        JUCE_LOOK_GONE;
     }
     dir.deleteRecursively();
 }

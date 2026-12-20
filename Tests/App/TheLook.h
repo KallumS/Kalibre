@@ -6,22 +6,13 @@
 
 #include "References.h"
 #include "Theme.h"
-#if KALIBRE_TESTS_ASK_JUCE
- #include "JuceLook.h"
-#endif
 
 namespace kal::testing
 {
 struct TheLook
 {
-   #if KALIBRE_TESTS_ASK_JUCE
-    theme::JuceLook look;
-    TheLook() { juce::LookAndFeel::setDefaultLookAndFeel (&look); }
-    ~TheLook() { juce::LookAndFeel::setDefaultLookAndFeel (nullptr); }
-   #else
     theme::LookAndFeel look;
     TheLook() = default;
-   #endif
     TheLook (const TheLook&) = delete;
     TheLook& operator= (const TheLook&) = delete;
 };

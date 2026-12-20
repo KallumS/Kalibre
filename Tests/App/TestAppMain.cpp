@@ -1,18 +1,12 @@
 // The window's and the engine's tests, on Kalibre's own loop (0199 layer 7, piece 8,
-// step e); no audio device is needed. While JUCE is here to ask (its answers recorded,
-// KALIBRE_TESTS_ASK_JUCE), JUCE is up and its loop is the loop, as before: the tests'
-// JUCE side needs it (on Linux JUCE's loop is its own, not the system's).
-#include "References.h"   // KALIBRE_TESTS_ASK_JUCE
+// step e); no audio device is needed. (While JUCE was here to ask, until piece 9, JUCE
+// was up and its loop was the loop.)
+#include "References.h"   // JUCE's answers, kept (0199 layer 7, pieces 8 and 9)
 #include "Check.h"
 #include "Clock.h"
 #include "Editors.h"
 #include "BuiltFor.h"   // KF_MAC, KF_WINDOWS, KF_LINUX (0199 layer 7)
 
-#if KALIBRE_TESTS_ASK_JUCE
- #include <juce_gui_basics/juce_gui_basics.h>
- #include "MessageLoop.h"
- #include "UiJuce.h"
-#endif
 
 #include "App.h"
 #include "Files.h"
@@ -72,19 +66,9 @@ int main (int argc, char** argv)
    #if KF_WINDOWS
     installTestCrashPrinter();
    #endif
-   #if KALIBRE_TESTS_ASK_JUCE
-    juce::ScopedJuceInitialiser_GUI gui;
-    kal::useJuceMessageLoop();   // kf's messages and timers (0194, layer 4)
-    // JUCE is up in this program: its start kept from taking the Mac's menu bar
-    // (Build 890), as the app did while it started JUCE (0199 layer 7, piece 7). Only
-    // that: the rest of what JUCE carries is told when a test first carries a view
-    // by JUCE (set from the start, Kalibre's own combo box's menu stays open).
-    kal::uikf::guardMacMenuBar();
-   #else
     // kf's messages and timers on the system's own loop, this thread the message thread,
     // as the app's start sets them (kf::app::run) and the helpers' (0199 layer 7).
     kf::app::useSystemLoop (argc, const_cast<const char**> (argv));
-   #endif
     // The Mac's own menus are held open, not put on the screen: an NSMenu holds the
     // program until a person answers it, and no one answers here (0199 layer 2).
     kal::uikf::holdMenusForTests (true);

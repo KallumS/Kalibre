@@ -12,12 +12,12 @@ where each came from, are gathered in `docs/THIRD-PARTY-NOTICES.md`.
 | `codecs/opus/opusfile` | opusfile | 0.12+ | BSD-3-Clause (`COPYING`) | the same |
 | `codecs/opus/libopusenc` | libopusenc, Opus's writer, with its Speex resampler | 0.3 | BSD-3-Clause (`COPYING`) | the same (20 December, piece 8: for Kalibre's own Opus writer) |
 | `zlib` | zlib | 1.3.2 | zlib (`LICENSE`) | the same |
-| `vst3sdk` | the VST3 SDK's interfaces and the parts a host uses | 3.8 | MIT (`LICENSE.txt`) | the same |
-| `lv2` | LV2's headers, lilv, serd, sord, sratom | lilv 0.24.12, serd 0.30.10, sord 0.16.9, sratom 0.6.8 | ISC (each `COPYING`) | the same; `lv2_settings.h` and the `*_config.h` beside it are Kalibre's own; its .ttl files are also built into Kalibre (`Source/Engine/Lv2Bundles.h`, by `tools/lv2_bundles.py`) |
+| `vst3sdk` | the VST3 SDK's interfaces and the parts a host uses | 3.8 | MIT (`LICENSE.txt`) | the same; Kalibre builds four of its files into itself (`cmake/App.cmake`: ids, the interfaces' names, `moduleinfoparser.cpp`), which JUCE's library built until it went |
+| `lv2` | LV2's headers, lilv, serd, sord, sratom | lilv 0.24.12, serd 0.30.10, sord 0.16.9, sratom 0.6.8 | ISC (each `COPYING`) | the same; `lv2_settings.h` and the `*_config.h` beside it are Kalibre's own; its .ttl files are also built into Kalibre (`Source/Engine/Lv2Bundles.h`, by `tools/lv2_bundles.py`); the libraries are built as `KalibreLv2Libs` (`cmake/App.cmake`), each C file alone, where JUCE's library built them inside itself until it went |
 | `AudioUnitSDK` | Apple's Audio Unit SDK, for the test plug-in's Audio Unit only (Kalibre itself hosts with Apple's own system headers) | as JUCE 9.0.5 carried it | Apache-2.0 (`LICENSE.txt`) | the same (layer 7, piece 4) |
 | `lua` | Lua | 5.4.7 | MIT (in `lua.h`) | lua.org |
 | `nlohmann` | JSON for Modern C++ | 3.12.0 | MIT | GitHub |
-| `InstantVirtualInstrument`, `ScaleView` | the family's own plug-ins (built into the tests only) | | GPL-3.0 | KallumS |
+| `InstantVirtualInstrument`, `ScaleView` | the family's own plug-ins, the originals Kalibre's copies follow (built into the tests while JUCE was here; since 0199 layer 7, piece 9, kept for `tools/update_engines.py` only, their answers kept in `Tests/App/References/ivi/` and `family/`) | | GPL-3.0 | KallumS |
 
 Copied into Kalibre on 16 December 2026 (0199, layer 7, piece 1) so the build
 no longer reaches into JUCE's download for them: the same files, byte for byte.

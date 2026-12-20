@@ -28,12 +28,6 @@
 #include "MidiMessage.h"
 #include "Vst3Host.h"
 #include "AuHost.h"
-#if KALIBRE_TESTS_ASK_JUCE
- #include "EditorsJuce.h"
- #include "OwnPlugins.h"
- #include "PicturesJuce.h"   // the plug-in pictures, with JUCE images
- #include <juce_audio_processors/juce_audio_processors.h>
-#endif
 
 #include <cmath>
 #include <cstdlib>
@@ -92,21 +86,6 @@ String kept (const kf::plugins::Description& d, const char* what)
 // The same, for what rests on the screen (a window's pictures, its size in pixels).
 String keptOnScreen (const kf::plugins::Description& d, const char* what) { return kal::testing::references::onThisScreen (kept (d, what)); }
 
-#if KALIBRE_TESTS_ASK_JUCE
-std::unique_ptr<juce::AudioPluginInstance> byJuce (const kf::plugins::Description& own)
-{
-    const auto d = toJuce (own);
-    juce::String error;
-    std::unique_ptr<juce::AudioPluginInstance> p;
-   #if KF_MAC
-    if (d.pluginFormatName == "AudioUnit") p = juce::AudioUnitPluginFormat().createInstanceFromDescription (d, rate, block, error);
-    else
-   #endif
-        p = juce::VST3PluginFormat().createInstanceFromDescription (d, rate, block, error);
-    if (p == nullptr) std::printf ("    JUCE couldn't make it: %s\n", error.toRawUTF8());
-    return p;
-}
-#endif
 
 testing::Made byKalibre (const kf::plugins::Description& d)
 {
@@ -141,31 +120,6 @@ template <typename P> struct Side
     };
     static Message messageOf (const kf::midi::Event& e) { return Message (e.data, e.numBytes); }
 };
-#if KALIBRE_TESTS_ASK_JUCE
-template <> struct Side<juce::AudioPluginInstance>
-{
-    using Audio = juce::AudioBuffer<float>;
-    using Midi = juce::MidiBuffer;
-    using Message = juce::MidiMessage;
-    struct Head : juce::AudioPlayHead
-    {
-        juce::int64 sample = 0;
-        juce::Optional<PositionInfo> getPosition() const override
-        {
-            PositionInfo p;
-            p.setIsPlaying (true);
-            p.setBpm (120.0);
-            p.setTimeInSamples (sample);
-            p.setTimeInSeconds ((double) sample / rate);
-            p.setPpqPosition ((double) sample / rate * 2.0);
-            p.setPpqPositionOfLastBarStart (std::floor ((double) sample / rate * 2.0 / 4.0) * 4.0);
-            p.setTimeSignature (juce::AudioPlayHead::TimeSignature { 4, 4 });
-            return p;
-        }
-    };
-    static juce::MidiMessage messageOf (const juce::MidiMessageMetadata& m) { return m.getMessage(); }
-};
-#endif
 
 template <typename P> constexpr bool isOurs = std::is_same_v<std::decay_t<P>, DeviceInstance>;
 
@@ -180,14 +134,6 @@ bool stereoOn (P& p, bool input, int index)
         if ((int) buses.size() <= index) return false;
         buses[(size_t) index] = 2;
     }
-   #if KALIBRE_TESTS_ASK_JUCE
-    else
-    {
-        auto& buses = input ? l.inputBuses : l.outputBuses;
-        if (buses.size() <= index) return false;
-        buses.getReference (index) = juce::AudioChannelSet::stereo();
-    }
-   #endif
     return p.setBusesLayout (l);
 }
 
@@ -263,18 +209,6 @@ String groupsOf (const kf::plugins::ParameterGroup& g, int depth = 0)
     }
     return s;
 }
-#if KALIBRE_TESTS_ASK_JUCE
-juce::String groupsOf (const juce::AudioProcessorParameterGroup& g, int depth = 0)
-{
-    juce::String s;
-    for (auto* node : g)
-    {
-        if (auto* sub = node->getGroup()) s << juce::String::repeatedString (" ", depth) << "[" << sub->getName() << "]\n" << groupsOf (*sub, depth + 1);
-        else if (auto* p = node->getParameter(); p != nullptr && depth > 0) s << juce::String::repeatedString (" ", depth) << p->getName (64) << "\n";
-    }
-    return s;
-}
-#endif
 
 bool isOwn (DeviceInstance& p) { return kal::vst3::isOwn (p) || kal::au::isOwn (p); }
 
@@ -291,14 +225,6 @@ void nullsAsJuce (const kf::plugins::Description& d, const char* what, const cha
     auto ours = b.lines();
     ours.push_back ("latency " + std::to_string (own->getLatencySamples()));
     std::vector<std::string> juces;
-   #if KALIBRE_TESTS_ASK_JUCE
-    if (auto juce = byJuce (d))
-    {
-        const auto a = play (*juce, setUp);
-        juces = a.lines();
-        juces.push_back ("latency " + std::to_string (juce->getLatencySamples()));
-    }
-   #endif
     std::printf ("  %s, %s: %d channels; loudest %.3f; %d MIDI out\n", d.pluginFormatName.toRawUTF8(), what, b.channels, b.loudest, (int) b.midi.size());
     CHECK_EQ (sound::apartFromJuce (kept (d, name), ours, juces), 0);
     CHECK (b.loudest > 0.01f);   // it played something
@@ -321,15 +247,6 @@ TEST ("own hosting: the test plug-in is built, and Kalibre's hosting plays it as
     CHECK (played.loudest > 0.01f);
     CHECK (! played.midi.empty());
     if (! played.midi.empty()) CHECK_EQ (std::get<2> (played.midi[0]), 60 + 12);   // an octave up
-   #if KALIBRE_TESTS_ASK_JUCE
-    // And JUCE's hosting, the control, while it's here.
-    if (auto j = byJuce (d))
-    {
-        const auto a = play (*j);
-        CHECK (a.loudest > 0.01f);
-        if (! a.midi.empty()) CHECK_EQ (std::get<2> (a.midi[0]), 60 + 12);
-    }
-   #endif
   }
 }
 
@@ -393,18 +310,6 @@ TEST ("own hosting: parameters, their words, programs and buses are as JUCE's ho
     for (auto& l : kf::fromLines (groups)) ours.push_back ("group line " + l.toStdString());
     CHECK (groups.contains ("[Tone]"));
     std::vector<std::string> juces;
-   #if KALIBRE_TESTS_ASK_JUCE
-    if (auto juce = byJuce (d))
-    {
-        juces = describedBy (*juce, [] (juce::AudioProcessorParameter* q)
-                             {
-                                 auto* h = dynamic_cast<juce::HostedAudioProcessorParameter*> (q);
-                                 return h != nullptr ? h->getParameterID().toStdString() : std::string ("?");
-                             },
-                             [] (const juce::AudioProcessor::Bus& b) { return b.getCurrentLayout().size(); });
-        for (auto& l : kf::fromLines (String (groupsOf (juce->getParameterTree()).toStdString()))) juces.push_back ("group line " + l.toStdString());
-    }
-   #endif
     CHECK_EQ (sound::apartFromJuce (kept (d, "described"), ours, juces), 0);
     // A program chosen: the same knobs, and the same sound.
     nullsAsJuce (d, "program Loud", "played-loud", [] (auto& p) { p.setCurrentProgram (2); });
@@ -463,26 +368,6 @@ TEST ("own hosting: a knob the plug-in turns itself reaches Kalibre as through J
     const std::vector<std::string> ours { "width " + std::to_string (b.index) + " now " + sound::number (wb),
                                           "last told " + (b.values.empty() ? std::string ("none") : sound::number (b.values.back())) };
     std::vector<std::string> juces;
-   #if KALIBRE_TESTS_ASK_JUCE
-    if (auto juce = byJuce (d))
-    {
-        struct HeardByJuce : juce::AudioProcessorListener
-        {
-            int index = -1;
-            std::vector<float> values;
-            void audioProcessorParameterChanged (juce::AudioProcessor*, int i, float v) override { if (i == index) values.push_back (v); }
-            void audioProcessorChanged (juce::AudioProcessor*, const ChangeDetails&) override {}
-        } a;
-        for (auto* q : juce->getParameters()) if (q->getName (64) == "Width") a.index = q->getParameterIndex();
-        juce->addListener (&a);
-        turnsItself (*juce);
-        kf::messages::runDispatchLoopUntil (200);
-        juces = { "width " + std::to_string (a.index) + " now " + sound::number (a.index >= 0 ? juce->getParameters()[a.index]->getValue() : -1.0f),
-                  "last told " + (a.values.empty() ? std::string ("none") : sound::number (a.values.back())) };
-        juce->removeListener (&a);
-        juce->releaseResources();
-    }
-   #endif
     CHECK_EQ (sound::apartFromJuce (kept (d, "turns-itself"), ours, juces), 0);
     own->removeListener (&b);
     own->releaseResources();
@@ -517,23 +402,6 @@ TEST ("own hosting: a state kept by either hosting opens in the other, the same"
     const auto fromOwn = own->getStateInformation();
     // JUCE's: its state, its knobs, and a fresh one of JUCE's opening Kalibre's state, played.
     std::vector<std::string> live;
-   #if KALIBRE_TESTS_ASK_JUCE
-    if (auto juce = byJuce (d))
-    {
-        turnForState (*juce);
-        juce::MemoryBlock fromJuce;
-        juce->getStateInformation (fromJuce);
-        live = { "state " + kf::base64::blockToText (fromJuce.getData(), fromJuce.getSize()).toStdString(), knobsOf (*juce) };
-        if (auto juceFresh = byJuce (d))
-        {
-            juceFresh->setStateInformation (fromOwn.data(), (int) fromOwn.size());
-            live.push_back ("opened " + knobsOf (*juceFresh));
-            const auto a = play (*juceFresh);
-            for (auto& l : a.lines()) live.push_back (l);
-            live.push_back ("latency " + std::to_string (juceFresh->getLatencySamples()));
-        }
-    }
-   #endif
     const auto juces = sound::juceSaid (kept (d, "state"), live);
     CHECK (! juces.empty());
     if (juces.empty()) continue;
@@ -618,14 +486,6 @@ void apartNullsAgainstJuce (const kf::plugins::Description& d, std::function<voi
         return said;
     };
     std::vector<std::string> juces;
-   #if KALIBRE_TESTS_ASK_JUCE
-    if (auto byJuceApart = make (false))
-    {
-        auto* a = kfOf<PluginApart> (byJuceApart.get());
-        CHECK (a != nullptr && ! a->hostedByKalibre());   // the helper opened it as it was told
-        juces = says (*byJuceApart, false);
-    }
-   #endif
     auto ownApart = make (true);
     choose ({});   // back to the default
     auto* b = kfOf<PluginApart> (ownApart.get());
@@ -664,11 +524,7 @@ TEST ("own hosting (0199, layer 4): a latency the plug-in changes while it plays
         const auto rule = PluginApart::rule();
         const auto deadline = PluginApart::deadlineMicros.load();
         // JUCE's hosting too while it's here, the control.
-       #if KALIBRE_TESTS_ASK_JUCE
-        const std::initializer_list<bool> hostings { false, true };
-       #else
         const std::initializer_list<bool> hostings { true };
-       #endif
         for (const bool apart : { false, true })
             for (const bool own : hostings)
             {
@@ -709,9 +565,6 @@ TEST ("own hosting (0199, layer 4): a latency the plug-in changes while it plays
                     q.releaseResources();
                 };
                 if (p.get() != nullptr) heard (*p);
-               #if KALIBRE_TESTS_ASK_JUCE
-                else heard (*p.juce());
-               #endif
             }
         au::choose ({});   // back to the default
         vst3::choose ({});
@@ -725,10 +578,6 @@ TEST ("own hosting (0199, layer 4): a latency the plug-in changes while it plays
 // A plug-in's own window, in a window of Kalibre's own.
 #include "PluginWindow.h"
 #include "SettingsWindow.h"
-#if KALIBRE_TESTS_ASK_JUCE
- #include "JuceEditorWindow.h"
- #include "UiJuce.h"
-#endif
 
 namespace
 {
@@ -793,11 +642,7 @@ bool showsWholeTestPlugin (const kf::draw::Image& img)
 // (kf::ui::Hosted) there are under `v`, and how many of those are JUCE's part (uikf::Foreign).
 void hostedUnder (kf::ui::View& v, int& hosted, int& juce)
 {
-   #if KALIBRE_TESTS_ASK_JUCE
-    if (dynamic_cast<uikf::Foreign*> (&v) != nullptr) ++juce;
-   #else
     (void) juce;
-   #endif
     if (dynamic_cast<kf::ui::Hosted*> (&v) != nullptr) ++hosted;
     for (auto* k : v.children()) hostedUnder (*k, hosted, juce);
 }
@@ -810,31 +655,6 @@ struct JuceWindowSaid
     kf::draw::Image picture, bigger;
 };
 
-#if KALIBRE_TESTS_ASK_JUCE
-JuceWindowSaid juceWindow (const kf::plugins::Description& d)
-{
-    JuceWindowSaid said;
-    auto juce = byJuce (d);
-    if (juce == nullptr) return said;
-    CHECK (testing::hasWindow (*juce));
-    {
-        testing::JuceEditorWindow a ("JUCE's hosting", testing::openRaw (*juce));
-        auto* e = a.otherContent();
-        a.setTopLeftPosition ({ 120, 140 });
-        a.setVisible (true);
-        said.lines = { "size " + std::to_string (e->getWidth()) + "x" + std::to_string (e->getHeight()), "resizable " + std::to_string ((int) editors::isResizable (*e)) };
-        CHECK (waitUntil ([&] { said.picture = pictures::grab (*e); return said.picture.isValid() && ! pictures::looksBlank (said.picture) && showsWholeTestPlugin (said.picture); }));
-        const float pixels = (float) said.picture.getWidth() / (float) e->getWidth();   // 2 on a Retina screen
-        a.setSize (a.getWidth() + 61, a.getHeight() + 37);
-        CHECK (waitUntil ([&] { said.bigger = pictures::grab (*e); return said.bigger.getWidth() == (int) std::lround ((float) e->getWidth() * pixels) && ! pictures::looksBlank (said.bigger)
-                                                 && showsWholeTestPlugin (said.bigger); }));
-        said.lines.push_back ("bigger " + std::to_string (e->getWidth()) + "x" + std::to_string (e->getHeight()));
-        a.empty();
-    }
-    CHECK (testing::activeWindow (*juce) == nullptr);
-    return said;
-}
-#endif
 } // namespace
 
 TEST ("own hosting: its own window is as JUCE's hosting shows it: its size, resizing and picture")
@@ -845,9 +665,6 @@ TEST ("own hosting: its own window is as JUCE's hosting shows it: its size, resi
     if (own == nullptr) { CHECK (false); continue; }
     CHECK (testing::hasWindow (*own));
     JuceWindowSaid live;
-   #if KALIBRE_TESTS_ASK_JUCE
-    live = juceWindow (d);
-   #endif
     const auto juceLines = sound::juceSaid (keptOnScreen (d, "window"), live.lines);
     const auto picture = keptUi::juceDrew (keptOnScreen (d, "window"), live.picture), bigger = keptUi::juceDrew (keptOnScreen (d, "window-bigger"), live.bigger);
     std::vector<std::string> ours;
@@ -928,9 +745,6 @@ TEST ("own hosting, VST3: apart, its own window is shown by its helper with Kali
 {
     // JUCE's hosting in the same helper, as the control (kept, a picture per system): Kalibre's must do as well.
     kf::draw::Image live;
-   #if KALIBRE_TESTS_ASK_JUCE
-    live = pictureApart (false);
-   #endif
     // Where JUCE's helper gave no picture (Linux under CI's Xvfb), none is kept.
     const auto byJuceApart = live.isValid() || ! refs::recording() ? keptUi::juceDrew (refs::onThisScreen ("hosting/vst3-apart"), live) : live;
     const auto ownApart = pictureApart (true);
@@ -988,28 +802,6 @@ TEST ("own hosting, VST3: a plug-in's right-click menu is shown by Kalibre, as J
   for (const auto& d : testPlugins())
   {
     if (d.pluginFormatName != "VST3") continue;
-   #if KALIBRE_TESTS_ASK_JUCE
-    // JUCE's hosting gives one (shown modally there: a menu on screen, let go of at once).
-    if (auto juce = byJuce (d))
-    {
-        juce->prepareToPlay (rate, block);
-        struct LetGo : juce::Timer
-        {
-            bool saw = false;
-            void timerCallback() override
-            {
-                if (juce::ModalComponentManager::getInstance()->getNumModalComponents() > 0) { saw = true; juce::PopupMenu::dismissAllActiveMenus(); }
-            }
-        } letGo;
-        letGo.startTimer (50);
-        askForMenu (*juce);
-        kf::messages::runDispatchLoopUntil (400);
-        letGo.stopTimer();
-        CHECK (letGo.saw);
-        CHECK_EQ (parameterNamed (*juce, "Brightness")->getValue(), 1.0f);
-        juce->releaseResources();
-    }
-   #endif
     auto own = byKalibre (d);
     if (own == nullptr) { CHECK (false); continue; }
     own->prepareToPlay (rate, block);
@@ -1111,37 +903,6 @@ TEST ("stage 6 (0199, layer 7): CLAP's own finding walks folders as JUCE's searc
 
     std::vector<String> mine;
     for (auto& f : kal::clap::findFiles()) mine.push_back (f);
-   #if KALIBRE_TESTS_ASK_JUCE
-    // JUCE's way, as ClapPluginFormat did it: its usual places and CLAP_PATH, those
-    // there, each walked with RangedDirectoryIterator for "*.clap", files and folders.
-    // (This computer's own folders are in it, so nothing is kept: asked while JUCE is here.)
-    {
-        juce::FileSearchPath path;
-       #if KF_MAC
-        path.add (juce::File ("~/Library/Audio/Plug-Ins/CLAP"));
-        path.add (juce::File ("/Library/Audio/Plug-Ins/CLAP"));
-       #elif KF_WINDOWS
-        path.add (juce::File::getSpecialLocation (juce::File::globalApplicationsDirectory).getChildFile ("Common Files/CLAP"));
-        path.add (juce::File (juce::SystemStats::getEnvironmentVariable ("LOCALAPPDATA", {})).getChildFile ("Programs/Common/CLAP"));
-       #else
-        path.add (juce::File ("~/.clap"));
-        path.add (juce::File ("/usr/lib/clap"));
-       #endif
-        path.add (juce::File (root.getFullPathName().toRawUTF8()));
-        path.removeNonExistentPaths();
-        juce::StringArray theirs;
-        for (int i = 0; i < path.getNumPaths(); ++i)
-            for (const auto& entry : juce::RangedDirectoryIterator (juce::File (path.getRawString (i)), true, "*.clap", juce::File::findFilesAndDirectories))
-                if (entry.getFile().hasFileExtension (".clap")) theirs.addIfNotAlreadyThere (entry.getFile().getFullPathName());
-        for (int i = 0; i < std::max (theirs.size(), (int) mine.size()); ++i)
-        {
-            const String ours = i < (int) mine.size() ? mine[(size_t) i] : String();
-            std::printf ("    %s%s\n", theirs[i].toRawUTF8(), theirs[i].toStdString() == ours.toStdString() ? "" : ("   | Kalibre's: " + ours.toStdString()).c_str());
-        }
-        CHECK_EQ (theirs.size(), (int) mine.size());
-        for (int i = 0; i < std::min (theirs.size(), (int) mine.size()); ++i) CHECK_EQ (theirs[i].toStdString(), mine[(size_t) i].toStdString());
-    }
-   #endif
     // Each once, and the made-up place's as JUCE's rule finds them.
     std::set<std::string> once, inRoot;
     for (auto& f : mine)
@@ -1188,14 +949,8 @@ TEST ("stage 6 (0199, layer 7, piece 5c): a CLAP's number in the plug-in list is
     for (auto* id : ids)
     {
         ours.push_back ("id " + std::to_string (n) + ": " + std::to_string (kal::clap::idNumber (id)));
-       #if KALIBRE_TESTS_ASK_JUCE
-        juces.push_back ("id " + std::to_string (n) + ": " + std::to_string (juce::String (id).hashCode()));
-       #endif
         ++n;
     }
-   #if KALIBRE_TESTS_ASK_JUCE
-    refs::keepText ("hosting/clap-id-numbers.txt", refs::joined (juces));
-   #endif
     CHECK_EQ (refs::differingWords ("hosting/clap-id-numbers.txt", ours), 0);
 }
 
@@ -1363,9 +1118,6 @@ TEST ("own hosting (0199, layer 4): a plug-in's own window is a view the system 
     auto own = byKalibre (d);
     if (own == nullptr) { CHECK (false); continue; }
     JuceWindowSaid live;
-   #if KALIBRE_TESTS_ASK_JUCE
-    live = juceWindow (d);
-   #endif
     const auto juceLines = sound::juceSaid (keptOnScreen (d, "window"), live.lines);
     const auto picture = keptUi::juceDrew (keptOnScreen (d, "window"), live.picture);
     {
@@ -1445,11 +1197,7 @@ TEST ("stage 6 (0199, layer 7): VST3 and Audio Unit plug-ins open in Kalibre's o
     PluginApart::rule() = [] (const PluginRef&) { return false; };
     // By default; with the old switch set; and (while JUCE is here) with a test asking for
     // JUCE's (the tests' own JUCE hosting, which is how the comparisons get it).
-   #if KALIBRE_TESTS_ASK_JUCE
-    const std::initializer_list<int> ways { 0, 1, 2 };
-   #else
     const std::initializer_list<int> ways { 0, 1 };
-   #endif
     for (const int way : ways)
     {
         const bool juceAsked = way == 2;
@@ -1539,15 +1287,6 @@ TEST ("own hosting (0199, layer 4): Apple's own Audio Units, real plug-ins on ev
         const auto mb = b->getStateInformation();
         ours.push_back ("state " + kf::base64::blockToText (mb.data(), mb.size()).toStdString());
         std::vector<std::string> juces;
-       #if KALIBRE_TESTS_ASK_JUCE
-        if (auto a = byJuce (d))
-        {
-            juces = appleSays (*a);
-            juce::MemoryBlock ma;
-            a->getStateInformation (ma);
-            juces.push_back ("state " + kf::base64::blockToText (ma.getData(), ma.getSize()).toStdString());
-        }
-       #endif
         const int apart = sound::apartFromJuce (String ("hosting/apple-") + code, ours, juces);
         std::printf ("  %-22s %3d knobs; %s\n", d.name.toRawUTF8(), (int) b->getParameters().size(), apart == 0 ? "the same as JUCE's hosting" : "apart from JUCE's hosting");
         CHECK_EQ (apart, 0);
