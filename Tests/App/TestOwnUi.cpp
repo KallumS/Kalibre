@@ -10,7 +10,7 @@
 #include "MainComponent.h"
 #include "MainHeld.h"   // the main view in a window of Kalibre's own (0199 layer 7, piece 8, step c)
 #include "Theme.h"
-#include "JuceLook.h"
+#include "TheLook.h"   // the theme's look, Kalibre's own (and JUCE's while it's here)
 #include "Window.h"
 #include "KeptUi.h"   // JUCE's answers kept, for Kalibre's own controls (0199 layer 7, piece 8, step c)
 #if KALIBRE_TESTS_ASK_JUCE
@@ -21,20 +21,22 @@
 #include <set>
 
 using namespace kal;
+#if KALIBRE_TESTS_ASK_JUCE
 using namespace juce;
+#endif
 
 namespace
 {
 struct ReaderView
 {
     int controls = 0, named = 0, all = 0;
-    std::map<String, int> byRole, unnamedByRole;
-    StringArray unnamed;
+    std::map<std::string, int> byRole, unnamedByRole;
+    std::vector<std::string> unnamed;
 };
 
 // The controls a screen reader is told of, by Kalibre's own roles (JUCE's
 // AccessibilityRole's names, as this test counted them with JUCE's).
-String roleName (kf::ui::Role r)
+std::string roleName (kf::ui::Role r)
 {
     switch (r)
     {
@@ -65,19 +67,19 @@ void walk (kf::ui::View& view, ReaderView& v, bool visible = true, int depth = 0
     ++v.all;
     visible = visible && view.isVisible();
     const auto role = roleName (view.role());
-    if (role.isNotEmpty() && visible && kf::ui::Window::isHeard (view))
+    if (! role.empty() && visible && kf::ui::Window::isHeard (view))
     {
         ++v.controls;
         ++v.byRole[role];
-        const String title (toJuce (view.heardTitle()));
+        const kf::String title = view.heardTitle();
         if (std::getenv ("KALIBRE_UI_LIST") != nullptr)
-            std::printf ("      %s \"%s\" in %s\n", role.toRawUTF8(), title.toRawUTF8(),
+            std::printf ("      %s \"%s\" in %s\n", role.c_str(), title.toRawUTF8(),
                          view.parent() != nullptr ? typeid (*view.parent()).name() : "");
         if (title.trim().isNotEmpty()) ++v.named;
         else
         {
             ++v.unnamedByRole[role];
-            v.unnamed.add (role + " in " + String (view.parent() != nullptr ? typeid (*view.parent()).name() : ""));
+            v.unnamed.push_back (role + " in " + (view.parent() != nullptr ? typeid (*view.parent()).name() : ""));
         }
     }
     if (depth < 40)
@@ -87,8 +89,7 @@ void walk (kf::ui::View& view, ReaderView& v, bool visible = true, int depth = 0
 
 TEST ("ui (0197, layer 1): a screen reader finds the window's controls, and can say a name for at least as many as with JUCE's")
 {
-    theme::JuceLook look;
-    LookAndFeel::setDefaultLookAndFeel (&look);
+    testing::TheLook look;
     {
         PluginManager plugins;
         Engine engine (plugins);
@@ -107,12 +108,12 @@ TEST ("ui (0197, layer 1): a screen reader finds the window's controls, and can 
         kf::messages::runDispatchLoopUntil (100);
         ReaderView v;
         walk (*w, v);
-        String roles;
+        std::string roles;
         for (auto& [role, n] : v.byRole)
-            roles << role << " " << n << (v.unnamedByRole.count (role) ? " (" + String (v.unnamedByRole[role]) + " unnamed)" : String()) << ", ";
-        std::printf ("    %d elements; %d controls, %d with a name a screen reader says\n    %s\n", v.all, v.controls, v.named,
-                     roles.dropLastCharacters (2).toRawUTF8());
-        for (int i = 0; i < jmin (12, v.unnamed.size()); ++i) std::printf ("    unnamed: %s\n", v.unnamed[i].toRawUTF8());
+            roles += (roles.empty() ? "" : ", ") + role + " " + std::to_string (n)
+                   + (v.unnamedByRole.count (role) ? " (" + std::to_string (v.unnamedByRole[role]) + " unnamed)" : std::string());
+        std::printf ("    %d elements; %d controls, %d with a name a screen reader says\n    %s\n", v.all, v.controls, v.named, roles.c_str());
+        for (size_t i = 0; i < std::min ((size_t) 12, v.unnamed.size()); ++i) std::printf ("    unnamed: %s\n", v.unnamed[i].c_str());
         // JUCE's, counted on 13 December (layer 1), the demo song: 100 elements, 74
         // controls (52 buttons, 11 radio buttons, 8 text boxes, a list, 2 scroll
         // bars), 72 named: only the arrangement's two scroll bars weren't. Kalibre's
@@ -120,7 +121,6 @@ TEST ("ui (0197, layer 1): a screen reader finds the window's controls, and can 
         CHECK (v.controls >= 74);
         CHECK (v.controls - v.named <= 2);
     }
-    LookAndFeel::setDefaultLookAndFeel (nullptr);
 }
 
 // ---- Layer 2: kf::ui's keys and views, against JUCE's ----
@@ -392,8 +392,7 @@ TEST ("ui (0197, layer 3): a menu of Kalibre's own, shown by JUCE, holds what th
    #endif
 
     // Shown (the Mac's own, held in the tests, or JUCE's on top); let go of, the answer is 0, nothing done.
-    theme::JuceLook look;
-    LookAndFeel::setDefaultLookAndFeel (&look);
+    testing::TheLook look;
     {
         Component beside;
         beside.setBounds (100, 100, 80, 24);
@@ -409,7 +408,6 @@ TEST ("ui (0197, layer 3): a menu of Kalibre's own, shown by JUCE, holds what th
         CHECK_EQ (answered, 0);
         CHECK_EQ (done, 0);
     }
-    LookAndFeel::setDefaultLookAndFeel (nullptr);
 }
 
 #if KF_MAC
@@ -437,8 +435,7 @@ TEST ("ui (0197, layer 3): the Mac's own menu, chosen in, does the item's action
 
 TEST ("ui (0197, layer 3): a question of Kalibre's own is JUCE's AlertWindow built by the same calls, part for part, and answers what was typed, chosen and ticked")
 {
-    theme::JuceLook look;
-    LookAndFeel::setDefaultLookAndFeel (&look);
+    testing::TheLook look;
     {
         kf::ui::Question q ("Track Delay", "Milliseconds. Negative plays the track early.");
         q.addText ("ms", "12", "Delay")
@@ -519,7 +516,6 @@ TEST ("ui (0197, layer 3): a question of Kalibre's own is JUCE's AlertWindow bui
         CHECK_EQ (result, 7);
         CHECK_EQ (String (q.text ("ms")), String ("12"));
     }
-    LookAndFeel::setDefaultLookAndFeel (nullptr);
 }
 
 TEST ("ui (0197, layer 3): a file panel of Kalibre's own asks the system for what JUCE's FileChooser was asked: open, several, a folder, save")
@@ -798,10 +794,7 @@ struct ButtonRig
 
 TEST ("ui (0197, layer 4): Kalibre's own button takes clicks, drags off, keys, toggles and radio groups as JUCE's did")
 {
-   #if KALIBRE_TESTS_ASK_JUCE
-    theme::JuceLook look;
-    LookAndFeel::setDefaultLookAndFeel (&look);
-   #endif
+    testing::TheLook look;
     using M = kf::ui::Modifiers;
     const int left = M::leftButton, right = M::rightButton;
     std::vector<std::string> juceStory, ownStory;
@@ -883,8 +876,8 @@ TEST ("ui (0197, layer 4): Kalibre's own button takes clicks, drags off, keys, t
         rig.juce[0]->setToggleState (true, dontSendNotification);
         rig.juce[0]->setToggleState (false, sendNotification);
        #endif
-        rig.own[0]->setToggleState (true, dontSendNotification);
-        rig.own[0]->setToggleState (false, sendNotification);
+        rig.own[0]->setToggleState (true, false);
+        rig.own[0]->setToggleState (false, true);
         rig.same ("set by the code");
         juceStory.insert (juceStory.end(), rig.juceStory.begin(), rig.juceStory.end());
         ownStory.insert (ownStory.end(), rig.ownStory.begin(), rig.ownStory.end());
@@ -906,7 +899,7 @@ TEST ("ui (0197, layer 4): Kalibre's own button takes clicks, drags off, keys, t
         rig.juce[0]->setToggleState (true, dontSendNotification);
         for (int i = 0; i < 3; ++i) rig.juceSaid.push_back (rig.juce[i]->getToggleState() ? "on" : "off");
        #endif
-        rig.own[0]->setToggleState (true, dontSendNotification);
+        rig.own[0]->setToggleState (true, false);
         for (int i = 0; i < 3; ++i) rig.ownSaid.push_back (rig.own[(size_t) i]->getToggleState() ? "on" : "off");
         rig.same ("a radio group, set by the code");
         juceStory.insert (juceStory.end(), rig.juceStory.begin(), rig.juceStory.end());
@@ -924,17 +917,13 @@ TEST ("ui (0197, layer 4): Kalibre's own button takes clicks, drags off, keys, t
         CHECK_EQ (juceStory[5], std::string ("keys, by Tab: click B1 off, click B1 off"));
         CHECK_EQ (juceStory[9], std::string ("toggles: click B0 on, click B0 off"));
     }
-    LookAndFeel::setDefaultLookAndFeel (nullptr);
    #endif
     CHECK_EQ (kept::linesApart ("ui/button", ownStory, juceStory), 0);
 }
 
 TEST ("ui (0197, layer 4): a screen reader hears Kalibre's own button as JUCE's, and it's drawn as JUCE's was")
 {
-   #if KALIBRE_TESTS_ASK_JUCE
-    theme::JuceLook look;
-    LookAndFeel::setDefaultLookAndFeel (&look);
-   #endif
+    testing::TheLook look;
     std::vector<std::string> juceHeard, ownHeard;
     int far = 0;
     for (bool toggles : { false, true })
@@ -956,7 +945,7 @@ TEST ("ui (0197, layer 4): a screen reader hears Kalibre's own button as JUCE's,
         for (int i = 0; i < 3; ++i)
         {
             auto& o = *rig.own[(size_t) i];
-            if (i == 1) o.setToggleState (true, dontSendNotification);
+            if (i == 1) o.setToggleState (true, false);
             if (i == 2) o.setEnabled (false);
            #if KALIBRE_TESTS_ASK_JUCE
             auto& j = *rig.juce[i];
@@ -970,7 +959,7 @@ TEST ("ui (0197, layer 4): a screen reader hears Kalibre's own button as JUCE's,
         }
         // Armed for audio and MIDI: its own colours, left and right.
         rig.own[0]->setOnColour (theme::armAudio, theme::armMidi);
-        rig.own[0]->setToggleState (true, dontSendNotification);
+        rig.own[0]->setToggleState (true, false);
        #if KALIBRE_TESTS_ASK_JUCE
         rig.juce[0]->getProperties().set ("onColour", (int64) theme::armAudio.getARGB());
         rig.juce[0]->getProperties().set ("onColour2", (int64) theme::armMidi.getARGB());
@@ -978,9 +967,6 @@ TEST ("ui (0197, layer 4): a screen reader hears Kalibre's own button as JUCE's,
        #endif
         picture (0, "armed");
     }
-   #if KALIBRE_TESTS_ASK_JUCE
-    LookAndFeel::setDefaultLookAndFeel (nullptr);
-   #endif
     CHECK_EQ (kept::linesApart ("ui/button-heard", ownHeard, juceHeard), 0);
     CHECK_EQ (far, 0);
 }
@@ -990,10 +976,7 @@ TEST ("ui (0197, layer 4): Kalibre's own tick box clicks, takes Return, is heard
     const int left = kf::ui::Modifiers::leftButton;
     std::vector<std::string> juceStory, ownStory;
     int far = 0;
-   #if KALIBRE_TESTS_ASK_JUCE
-    theme::JuceLook look;
-    LookAndFeel::setDefaultLookAndFeel (&look);
-   #endif
+    testing::TheLook look;
     {
        #if KALIBRE_TESTS_ASK_JUCE
         Component holder;
@@ -1057,8 +1040,8 @@ TEST ("ui (0197, layer 4): Kalibre's own tick box clicks, takes Return, is heard
         juce.setToggleState (true, sendNotificationSync);
        #endif
         own.setEnabled (true);
-        own.setToggleState (false, dontSendNotification);
-        own.setToggleState (true, sendNotificationSync);
+        own.setToggleState (false, false);
+        own.setToggleState (true, true);
         same ("set by the code");
 
         // A screen reader: the same role, name, help, tick, actions.
@@ -1068,7 +1051,7 @@ TEST ("ui (0197, layer 4): Kalibre's own tick box clicks, takes Return, is heard
             juce.setToggleState (on, dontSendNotification);
             juceStory.push_back (kept::juceHeardLine (juce));
            #endif
-            own.setToggleState (on, dontSendNotification);
+            own.setToggleState (on, false);
             ownStory.push_back (kept::heardLine (own));
         }
 
@@ -1076,7 +1059,7 @@ TEST ("ui (0197, layer 4): Kalibre's own tick box clicks, takes Return, is heard
         for (int k = 0; k < 4; ++k)
         {
             const bool on = k == 1 || k == 3, greyed = k >= 2;
-            own.setToggleState (on, dontSendNotification);
+            own.setToggleState (on, false);
             own.setEnabled (! greyed);
             kf::draw::Image juces;
            #if KALIBRE_TESTS_ASK_JUCE
@@ -1093,7 +1076,6 @@ TEST ("ui (0197, layer 4): Kalibre's own tick box clicks, takes Return, is heard
        #endif
     }
    #if KALIBRE_TESTS_ASK_JUCE
-    LookAndFeel::setDefaultLookAndFeel (nullptr);
     CHECK_EQ (juceStory.size(), (size_t) 4);
     if (! juceStory.empty()) CHECK_EQ (juceStory[0], std::string ("clicked, Return, greyed: on, off, on"));
    #endif
@@ -1354,10 +1336,7 @@ struct SliderRig
 
 TEST ("ui (0197, layer 4): Kalibre's own slider is dragged, wheeled, typed into, reset and keyed as JUCE's, heard and drawn the same")
 {
-   #if KALIBRE_TESTS_ASK_JUCE
-    theme::JuceLook look;
-    LookAndFeel::setDefaultLookAndFeel (&look);
-   #endif
+    testing::TheLook look;
     using M = kf::ui::Modifiers;
     const int left = M::leftButton, altLeft = M::leftButton | M::alt;
     using R = SliderRig;
@@ -1466,7 +1445,7 @@ TEST ("ui (0197, layer 4): Kalibre's own slider is dragged, wheeled, typed into,
         // Typed into its box: Return keeps it, Escape doesn't.
         if (k.ob != theme::Slider::NoTextBox)
         {
-            rig.type ((String (k.lo + (k.hi - k.lo) * 0.25) + k.suffix).toStdString(), false);
+            rig.type ((kf::String (k.lo + (k.hi - k.lo) * 0.25) + k.suffix).toStdString(), false);
             same ("typed");
             rig.type ("1", true);
             same ("typed, Escape");
@@ -1509,9 +1488,6 @@ TEST ("ui (0197, layer 4): Kalibre's own slider is dragged, wheeled, typed into,
         off += rig.drawnOff ("ui/slider-" + std::to_string (kindNumber) + "-greyed");
         ++kindNumber;
     }
-   #if KALIBRE_TESTS_ASK_JUCE
-    LookAndFeel::setDefaultLookAndFeel (nullptr);
-   #endif
     CHECK_EQ (testing::keptUi::linesApart ("ui/slider", ownStory, juceStory), 0);
     CHECK_EQ (off, 0);
 }
@@ -1824,8 +1800,7 @@ struct ComboRig
 TEST ("ui (0197, layer 4): Kalibre's own combo box is clicked, chosen from, keyed, wheeled and set as JUCE's, heard and drawn the same")
 {
    #if KALIBRE_TESTS_ASK_JUCE
-    theme::JuceLook look;
-    LookAndFeel::setDefaultLookAndFeel (&look);
+    testing::TheLook look;
     #define BOTH(own, juce) do { juce; own; } while (false)   // JUCE's first, as this test always told them
    #else
     #define BOTH(own, juce) do { own; } while (false)
@@ -1951,9 +1926,6 @@ TEST ("ui (0197, layer 4): Kalibre's own combo box is clicked, chosen from, keye
         off += r.drawnOff (name + "-greyed");
     }
     #undef BOTH
-   #if KALIBRE_TESTS_ASK_JUCE
-    LookAndFeel::setDefaultLookAndFeel (nullptr);
-   #endif
     CHECK_EQ (testing::keptUi::linesApart ("ui/combo-box", ownStory, juceStory), 0);
     CHECK_EQ (off, 0);
 }
@@ -1961,8 +1933,7 @@ TEST ("ui (0197, layer 4): Kalibre's own combo box is clicked, chosen from, keye
 TEST ("ui (0197, layer 4): Kalibre's own label draws its words as JUCE's did, squeezed, wrapped, greyed, and is heard the same")
 {
    #if KALIBRE_TESTS_ASK_JUCE
-    theme::JuceLook look;
-    LookAndFeel::setDefaultLookAndFeel (&look);
+    testing::TheLook look;
     #define ASKED(...) , __VA_ARGS__
    #else
     #define ASKED(...)
@@ -2051,9 +2022,6 @@ TEST ("ui (0197, layer 4): Kalibre's own label draws its words as JUCE's did, sq
         holder.removeFromDesktop();
        #endif
     }
-   #if KALIBRE_TESTS_ASK_JUCE
-    LookAndFeel::setDefaultLookAndFeel (nullptr);
-   #endif
     CHECK_EQ (testing::keptUi::linesApart ("ui/label-heard", ownHeard, juceHeard), 0);
     CHECK_EQ (off, 0);
 }
@@ -2286,10 +2254,7 @@ struct ViewportRig
 
 TEST ("ui (0197, layer 4): Kalibre's own scroll view and scroll bars scroll by the wheel, the keys, dragging and clicking as JUCE's, told, heard and drawn the same")
 {
-   #if KALIBRE_TESTS_ASK_JUCE
-    theme::JuceLook look;
-    LookAndFeel::setDefaultLookAndFeel (&look);
-   #endif
+    testing::TheLook look;
     #define BOTH VIEWPORT_BOTH
     using M = kf::ui::Modifiers;
     using K = kf::ui::Key;
@@ -2375,9 +2340,6 @@ TEST ("ui (0197, layer 4): Kalibre's own scroll view and scroll bars scroll by t
         for (auto& l : r.ownSaid) ownStory.push_back (std::string (k.name) + ": " + l);
     }
     #undef BOTH
-   #if KALIBRE_TESTS_ASK_JUCE
-    LookAndFeel::setDefaultLookAndFeel (nullptr);
-   #endif
     CHECK_EQ (testing::keptUi::linesApart ("ui/scroll-view", ownStory, juceStory), 0);
     CHECK_EQ (off, 0);
 }
@@ -2712,8 +2674,7 @@ struct ListRig
 TEST ("ui (0197, layer 4): Kalibre's own list is chosen from by clicks, keys and a screen reader, scrolled and drawn as JUCE's, its model told the same")
 {
    #if KALIBRE_TESTS_ASK_JUCE
-    theme::JuceLook look;
-    LookAndFeel::setDefaultLookAndFeel (&look);
+    testing::TheLook look;
     using JL = ListBox;
    #else
     using JL = theme::ListBox;   // not asked: JUCE's side is never run
@@ -2834,9 +2795,6 @@ TEST ("ui (0197, layer 4): Kalibre's own list is chosen from by clicks, keys and
         r.heard ("at the end");
         CHECK_EQ (testing::keptUi::linesApart ("ui/list", r.ownSaid, r.juceSaid), 0);
     }
-   #if KALIBRE_TESTS_ASK_JUCE
-    LookAndFeel::setDefaultLookAndFeel (nullptr);
-   #endif
     CHECK_EQ (off, 0);
 }
 
@@ -3009,10 +2967,7 @@ struct TextBoxRig
 
 TEST ("ui (0197, layer 5): Kalibre's own text box is typed into, keyed, clicked, undone and typed into by the system as JUCE's TextEditor, told, heard and drawn the same")
 {
-   #if KALIBRE_TESTS_ASK_JUCE
-    theme::JuceLook look;
-    LookAndFeel::setDefaultLookAndFeel (&look);
-   #endif
+    testing::TheLook look;
     using M = kf::ui::Modifiers;
     using K = kf::ui::Key;
     const int left = M::leftButton, shiftLeft = M::leftButton | M::shift;
@@ -3167,9 +3122,6 @@ TEST ("ui (0197, layer 5): Kalibre's own text box is typed into, keyed, clicked,
         }
        #endif
     }
-   #if KALIBRE_TESTS_ASK_JUCE
-    LookAndFeel::setDefaultLookAndFeel (nullptr);
-   #endif
     CHECK_EQ (testing::keptUi::linesApart ("ui/text-box", ownStory, juceStory), 0);
     CHECK_EQ (off, 0);
 }
@@ -3593,10 +3545,7 @@ kf::draw::IntRect questionScreen()
 // same question: the window's size, and every part's place.
 TEST ("ui (0197, layer 6): a question's window of Kalibre's own is laid out as JUCE's AlertWindow was, part for part")
 {
-   #if KALIBRE_TESTS_ASK_JUCE
-    theme::JuceLook look;
-    LookAndFeel::setDefaultLookAndFeel (&look);
-   #endif
+    testing::TheLook look;
     const auto screen = questionScreen();
     auto panel = std::make_shared<kf::ui::View>();
     panel->setBounds ({ 0, 0, 380, 90 });
@@ -3666,19 +3615,13 @@ TEST ("ui (0197, layer 6): a question's window of Kalibre's own is laid out as J
         for (int i = 0; i < mine.buttonCount(); ++i)
             b.push_back (title + "button " + mine.button (i)->getButtonText().toStdString() + " " + wholeRectWords (mine.button (i)->bounds()));
     }
-   #if KALIBRE_TESTS_ASK_JUCE
-    LookAndFeel::setDefaultLookAndFeel (nullptr);
-   #endif
     CHECK_EQ (testing::keptUi::linesApart ("ui/question-layout", ownStory, juceStory), 0);
 }
 
 // The same question asked both ways, a key pressed in each: the answer each gives.
 TEST ("ui (0197, layer 6): a question's window of Kalibre's own answers Return, Escape and its buttons' keys as JUCE's AlertWindow did, and is drawn as it was")
 {
-   #if KALIBRE_TESTS_ASK_JUCE
-    theme::JuceLook look;
-    LookAndFeel::setDefaultLookAndFeel (&look);
-   #endif
+    testing::TheLook look;
     using Q = kf::ui::Question;
     using K = kf::ui::Key;
     const auto screen = questionScreen();
@@ -3747,9 +3690,6 @@ TEST ("ui (0197, layer 6): a question's window of Kalibre's own answers Return, 
        #endif
         off += testing::keptUi::offFromJuce (kf::String ("ui/question-" + std::to_string (n++)), ours, juces);
     }
-   #if KALIBRE_TESTS_ASK_JUCE
-    LookAndFeel::setDefaultLookAndFeel (nullptr);
-   #endif
     CHECK_EQ (testing::keptUi::linesApart ("ui/question-keys", ownStory, juceStory), 0);
     CHECK_EQ (off, 0);
 }
@@ -3765,10 +3705,7 @@ TEST ("ui (0197, layer 6): a question's window of Kalibre's own answers Return, 
 // side by side.
 TEST ("draw (0197, layer 6): the system's own drawing draws Kalibre's controls, in a window of Kalibre's own, as JUCE's drawing did")
 {
-   #if KALIBRE_TESTS_ASK_JUCE
-    theme::JuceLook look;
-    LookAndFeel::setDefaultLookAndFeel (&look);
-   #endif
+    testing::TheLook look;
     {
         struct Ground : kf::ui::View
         {
@@ -3833,9 +3770,6 @@ TEST ("draw (0197, layer 6): the system's own drawing draws Kalibre's controls, 
         }
         CHECK_EQ (off, 0);
     }
-   #if KALIBRE_TESTS_ASK_JUCE
-    LookAndFeel::setDefaultLookAndFeel (nullptr);
-   #endif
 }
 #endif
 
@@ -3930,10 +3864,7 @@ TEST ("ui (0197, layer 7): the settings windows are Kalibre's own: each drawn as
     Engine engine (plugins);
     Controller c (engine);
     c.project = Project();
-   #if KALIBRE_TESTS_ASK_JUCE
-    theme::JuceLook look;
-    LookAndFeel::setDefaultLookAndFeel (&look);
-   #endif
+    testing::TheLook look;
     Keys keys;
     keys.add ("play", "Play or Stop", kf::ui::Key (kf::ui::Key::space), [] {});
     keys.add ("undo", "Undo", kf::ui::Key ('z', kf::ui::Modifiers::command), [] {});
@@ -4007,9 +3938,6 @@ TEST ("ui (0197, layer 7): the settings windows are Kalibre's own: each drawn as
         CHECK_EQ (own->getScreenBounds().h, 400);
         own->setVisible (false);
     }
-   #if KALIBRE_TESTS_ASK_JUCE
-    LookAndFeel::setDefaultLookAndFeel (nullptr);
-   #endif
     CHECK_EQ (testing::keptUi::linesApart ("ui/settings-windows", ownSizes, juceSizes), 0);
     CHECK_EQ (off, 0);
 }
@@ -4066,8 +3994,7 @@ TEST ("ui (0197, layer 2): what's dragged in JUCE's window, and files from the s
 
 TEST ("ui (0197, layer 7): JUCE's part in a window of Kalibre's own (a plug-in's window, until stage 6): shown where its view is, following it, hidden with it, gone with it")
 {
-    theme::JuceLook look;
-    LookAndFeel::setDefaultLookAndFeel (&look);
+    testing::TheLook look;
     {
         struct Painted : public juce::Component { void paint (Graphics& g) override { g.fillAll (Colours::red); } };
         Painted part;
@@ -4109,15 +4036,13 @@ TEST ("ui (0197, layer 7): JUCE's part in a window of Kalibre's own (a plug-in's
         // The window gone: so is the part, from the screen.
         CHECK (! part.isOnDesktop());
     }
-    LookAndFeel::setDefaultLookAndFeel (nullptr);
 }
 
 #include "ToolPicker.h"
 
 TEST ("ui (0197, layer 7): in a window of Kalibre's own a view knows its place on the screen (a menu shows beside it there), and a click on it while the toolbox is open closes the toolbox, as on JUCE's")
 {
-    theme::JuceLook look;
-    LookAndFeel::setDefaultLookAndFeel (&look);
+    testing::TheLook look;
     {
         struct Box : public kf::ui::View
         {
@@ -4157,6 +4082,5 @@ TEST ("ui (0197, layer 7): in a window of Kalibre's own a view knows its place o
         CHECK (ToolBox::open() == nullptr);
         w.setVisible (false);
     }
-    LookAndFeel::setDefaultLookAndFeel (nullptr);
 }
 

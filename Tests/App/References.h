@@ -26,10 +26,13 @@
 
 // While JUCE is still fetched, a test asks it live and checks the kept answers are still
 // its answers; once JUCE's fetch goes (piece 9), that part leaves the build by itself.
-#if __has_include (<juce_core/juce_core.h>)
- #define KALIBRE_TESTS_ASK_JUCE 1
-#else
- #define KALIBRE_TESTS_ASK_JUCE 0
+// (A check of what's left of JUCE in a test may set it to 0 itself, JUCE's headers stood in for.)
+#ifndef KALIBRE_TESTS_ASK_JUCE
+ #if __has_include (<juce_core/juce_core.h>)
+  #define KALIBRE_TESTS_ASK_JUCE 1
+ #else
+  #define KALIBRE_TESTS_ASK_JUCE 0
+ #endif
 #endif
 
 namespace kal::testing::references
