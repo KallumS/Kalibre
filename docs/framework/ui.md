@@ -564,7 +564,9 @@ Layer 2 gives the views their own kind (`kf::ui`):
   it found JUCE's (`Window::heardInOrder`, `WindowSystem::heard` and
   `viewGone`; on the Mac an `NSAccessibilityElement` per view): one list
   under the window in JUCE's order (the content, then each showing
-  view by its place, greyed ones too, those not heard left out), each
+  view by its place, greyed ones too, those not heard left out: a view
+  marked unheard, a list's holder of rows and a spare row past its end,
+  as JUCE ignored them), each
   with JUCE's role, subrole, title, label, help, value and actions
   (press, show menu, step a slider, set a text box's words, a list's
   rows and those chosen), and told of changes (value, title, chosen
@@ -982,6 +984,13 @@ typed 0.078 ms, JUCE's 0.102 ms. With the question window Kalibre's own
 - 19 December 2026 (0199 layer 7, piece 6, step 11): the theme's look
   (`theme::LookAndFeel`) JUCE-free: its menu sizes, question fonts, tips
   and colours its own; the JUCE half moved to `theme::JuceLook`.
+
+- 20 December 2026 (0199 layer 7, piece 8, step c): a list's spare rows
+  past its end left out of what a screen reader hears (`Window::isHeard`),
+  as JUCE's row marked itself ignored; VoiceOver had heard an empty list
+  item for each. Found by the screen reader's test moved onto Kalibre's
+  own window (`Tests/App/MainHeld.h`): 99 controls, 25 of them empty rows
+  of the empty plug-in list; now 74, 72 named, JUCE's count.
 
 - 19 December 2026 (0199 layer 7, piece 6, step 11): `kf::ui::screens`,
   `pointerNow`, `buttonsHeldNow`, `inFront` (Screens.h, ScreensMac.mm),

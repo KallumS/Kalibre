@@ -41,6 +41,13 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
   while it's here. The X/Y Morph's and Multiband's window tests check the
   middle of the screen where the tests aren't the program in front (CI's
   Mac), as JUCE's windows opened then.
+- VoiceOver (and Windows' Narrator) no longer hears an empty list item for
+  each of a list's spare rows past its end, as it didn't with JUCE: an empty
+  Plug-ins list had read out 25 (0199 layer 7, piece 8, step c).
+- The window tests and the screen reader's test on Kalibre's own window, not
+  JUCE's (`TestWindow.cpp`, the first of `TestOwnUi.cpp`): its clicks and
+  keys, its menus as Kalibre's own, the themes' colours as its own look draws
+  them.
 - The tests' main window is Kalibre's own (`Tests/App/MainHeld.h`): the
   main view in a window of Kalibre's own, as the app has it, put on no
   screen, in place of JUCE's `MainComponent`, with its picture drawn by

@@ -28,51 +28,56 @@ struct ReaderView
     StringArray unnamed;
 };
 
-String roleName (AccessibilityRole r)
+// The controls a screen reader is told of, by Kalibre's own roles (JUCE's
+// AccessibilityRole's names, as this test counted them with JUCE's).
+String roleName (kf::ui::Role r)
 {
     switch (r)
     {
-        case AccessibilityRole::button: return "button";
-        case AccessibilityRole::toggleButton: return "toggle";
-        case AccessibilityRole::radioButton: return "radio";
-        case AccessibilityRole::comboBox: return "combo box";
-        case AccessibilityRole::slider: return "slider";
-        case AccessibilityRole::editableText: return "text box";
-        case AccessibilityRole::list: return "list";
-        case AccessibilityRole::listItem: return "list item";
-        case AccessibilityRole::menuItem: return "menu item";
-        case AccessibilityRole::tree: return "tree";
-        case AccessibilityRole::treeItem: return "tree item";
-        case AccessibilityRole::table: return "table";
-        case AccessibilityRole::scrollBar: return "scroll bar";
+        case kf::ui::Role::button: return "button";
+        case kf::ui::Role::toggle: return "toggle";
+        case kf::ui::Role::radio: return "radio";
+        case kf::ui::Role::comboBox: return "combo box";
+        case kf::ui::Role::slider: return "slider";
+        case kf::ui::Role::textBox: return "text box";
+        case kf::ui::Role::list: return "list";
+        case kf::ui::Role::listItem: return "list item";
+        case kf::ui::Role::menuItem: return "menu item";
+        case kf::ui::Role::tree: return "tree";
+        case kf::ui::Role::treeItem: return "tree item";
+        case kf::ui::Role::table: return "table";
+        case kf::ui::Role::scrollBar: return "scroll bar";
         default: return {};
     }
 }
 
-// Every element a screen reader can reach from the handler, and which of the
-// controls among them it can say a name for.
-void walk (AccessibilityHandler& h, ReaderView& v, int depth = 0)
+// Every view a screen reader is told of in a window of Kalibre's own, and which of the
+// controls among them it can say a name for (counted where it and its parents are
+// visible, as JUCE's isVisibleWithinParent), as Kalibre's own reader hears them: a view
+// the window doesn't tell of (a list's holder of rows, JUCE's IgnoredComponent) skipped,
+// and each its name as heard now (a list's row asks its list).
+void walk (kf::ui::View& view, ReaderView& v, bool visible = true, int depth = 0)
 {
     ++v.all;
-    const auto role = roleName (h.getRole());
-    if (role.isNotEmpty() && h.isVisibleWithinParent())
+    visible = visible && view.isVisible();
+    const auto role = roleName (view.role());
+    if (role.isNotEmpty() && visible && kf::ui::Window::isHeard (view))
     {
         ++v.controls;
         ++v.byRole[role];
+        const String title (toJuce (view.heardTitle()));
         if (std::getenv ("KALIBRE_UI_LIST") != nullptr)
-            std::printf ("      %s \"%s\" in %s\n", role.toRawUTF8(), h.getTitle().toRawUTF8(),
-                         typeid (*h.getComponent().getParentComponent()).name());
-        if (h.getTitle().trim().isNotEmpty()) ++v.named;
+            std::printf ("      %s \"%s\" in %s\n", role.toRawUTF8(), title.toRawUTF8(),
+                         view.parent() != nullptr ? typeid (*view.parent()).name() : "");
+        if (title.trim().isNotEmpty()) ++v.named;
         else
         {
             ++v.unnamedByRole[role];
-            auto& parent = *h.getComponent().getParentComponent();
-            v.unnamed.add (role + " in " + parent.getComponentID() + " " + String (typeid (parent).name()));
+            v.unnamed.add (role + " in " + String (view.parent() != nullptr ? typeid (*view.parent()).name() : ""));
         }
     }
     if (depth < 40)
-        for (auto* child : h.getChildren())
-            if (child != nullptr) walk (*child, v, depth + 1);
+        for (auto* child : view.children()) walk (*child, v, visible, depth + 1);
 }
 }
 
@@ -86,7 +91,7 @@ TEST ("ui (0197, layer 1): a screen reader finds the window's controls, and can 
         Controller c (engine);
         c.project = demo::song();
         c.refresh();
-        MainComponent w (c);
+        testing::MainHeld w (c);   // (Kalibre's own window, 0199 layer 7, piece 8, step c)
         w.setSize (1600, 1000);
         // The same window every time, whatever an earlier test left in the settings:
         // the browser on its Plug-ins tab, the lower zone on Devices.
@@ -95,12 +100,9 @@ TEST ("ui (0197, layer 1): a screen reader finds the window's controls, and can 
         c.hiddenInTopBar.clear();   // everything on the top bar
         w->resized();
         c.viewChanged();
-        // JUCE gives a view's screen-reader side only once it's in a window on screen.
-        w.addToDesktop (ComponentPeer::windowAppearsOnTaskbar);
-        w.setVisible (true);
         kf::messages::runDispatchLoopUntil (100);
         ReaderView v;
-        if (auto* h = w.getAccessibilityHandler()) walk (*h, v);
+        walk (*w, v);
         String roles;
         for (auto& [role, n] : v.byRole)
             roles << role << " " << n << (v.unnamedByRole.count (role) ? " (" + String (v.unnamedByRole[role]) + " unnamed)" : String()) << ", ";
@@ -113,7 +115,6 @@ TEST ("ui (0197, layer 1): a screen reader finds the window's controls, and can 
         // own is held to as many controls and no more unnamed.
         CHECK (v.controls >= 74);
         CHECK (v.controls - v.named <= 2);
-        w.removeFromDesktop();
     }
     LookAndFeel::setDefaultLookAndFeel (nullptr);
 }

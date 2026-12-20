@@ -986,7 +986,11 @@ std::vector<View*> Window::focusOrder (View& in) const
 
 bool Window::isHeard (const View& v)
 {
-    return ! (v.unheard() && v.chosenState() < 0);
+    // As JUCE's: a view marked unheard is ignored, its own children still heard (a list's
+    // holder of rows, JUCE's IgnoredComponent); a list's spare row past its end too, which
+    // JUCE's row marked ignored (AccessibleState::withIgnored). It had been kept as a row,
+    // so a screen reader heard an empty list item for each (0199 layer 7, piece 8, step c).
+    return ! v.unheard();
 }
 
 std::vector<View*> Window::heardInOrder() const
