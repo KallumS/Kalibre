@@ -6,15 +6,17 @@
 #include "Messages.h"
 
 #include "BuiltinInstruments.h"
-#include "OwnProcessor.h"
+#include "DeviceInstance.h"
+#include "DevicePanel.h"
+#include "Files.h"
+#include "Held.h"   // a view in a window of Kalibre's own on the screen (0199 layer 7, piece 8)
 #include "KontaktLoad.h"
-#include "EditorsJuce.h"
 #include "NativeChild.h"
 
 #import <AppKit/AppKit.h>
 
-using namespace juce;
 using namespace kal;
+using kf::String;
 
 @interface KalibreTestNiView : NSView
 @property int entered;
@@ -70,18 +72,13 @@ struct NativeEditor : DevicePanel
 
 TEST ("patches: a Kontakt .nki is dropped on Kontakt's own view, not Kalibre's, however big its window is (0190)")
 {
-    OwnProcessor processor (std::make_unique<KalibreSynth>());   // as the engine holds it (stage 6)
-    const File nki ("/Volumes/Music/Strings/Test Strings.nki");   // only its path is handed on
+    DeviceInstance processor (std::make_unique<KalibreSynth>());   // as the engine holds it (stage 6)
+    const kf::File nki ("/Volumes/Music/Strings/Test Strings.nki");   // only its path is handed on
     for (const int size : { 400, 0 })   // Build 489: Kontakt's hidden window was 0×0
     {
-        auto* editor = new NativeEditor (processor.device(), size, size == 0 ? 0 : 300);
-        std::unique_ptr<juce::Component> carried (editors::carry (editor));   // carried by JUCE's window, as the rack's are until step 5
-        juce::Component window;
-        window.setSize (size, size == 0 ? 0 : 300);
-        window.addAndMakeVisible (*carried);
-        window.addToDesktop (ComponentPeer::windowIsTemporary | ComponentPeer::windowIgnoresKeyPresses);
-        window.setTopLeftPosition (-30000, -30000);
-        window.setVisible (true);
+        // In a window of Kalibre's own on the screen, off where it's seen (JUCE's window before, an API move).
+        const int high = size == 0 ? 0 : 300;
+        testing::OnScreen<NativeEditor> editor ({ -30000.0f, -30000.0f, (float) size, (float) high }, processor, size, high);
         kf::messages::runDispatchLoopUntil (50);
 
         kf::String said;
@@ -91,6 +88,5 @@ TEST ("patches: a Kontakt .nki is dropped on Kontakt's own view, not Kalibre's, 
         CHECK (said.contains ("KalibreTestQtView"));
         // Across and down Kontakt's view, wherever the window is.
         CHECK (std::abs (editor->qt.at.x - 300.0) < 1.0 && std::abs (editor->qt.at.y - 150.0) < 1.0);
-        window.removeChildComponent (carried.get());
     }
 }

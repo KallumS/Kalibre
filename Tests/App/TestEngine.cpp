@@ -1,14 +1,24 @@
 #include "References.h"
-#include "JuceForTests.h"   // JUCE, which Kalibre's headers no longer bring (an API move)
+#include "Base64.h"
+#include "Files.h"
+#include "MidiBuffer.h"
+#include <thread>
 #include "Clock.h"
 #include "Check.h"
+#include "DeviceInstance.h"
+#include "Words.h"
+#include "Maths.h"
+#include "AudioFormats.h"
 #include "MadeDevice.h"
+#include "KeptUi.h"
 #include "BuiltFor.h"   // KF_MAC, KF_WINDOWS, KF_LINUX (0199 layer 7)
 #include "Demo.h"
 #include "Engine.h"
 
 using namespace kal;
-using namespace juce;
+using kf::String;
+using kf::File;
+namespace keptUi = kal::testing::keptUi;
 
 namespace
 {
@@ -24,14 +34,15 @@ File clickFile (double at, double rate = 48000)
 {
     const auto f = tempFolder().getChildFile ("click" + String (at) + ".wav");
     f.deleteFile();
-    AudioBuffer<float> b (2, (int) (rate * 2));
+    kf::audio::Buffer<float> b (2, (int) (rate * 2));
     b.clear();
     b.setSample (0, (int) (at * rate), 1.0f);
     b.setSample (1, (int) (at * rate), 1.0f);
-    WavAudioFormat wav;
-    std::unique_ptr<OutputStream> os (f.createOutputStream().release());
-    auto w = wav.createWriterFor (os, AudioFormatWriterOptions().withSampleRate (rate).withNumChannels (2).withBitsPerSample (32));
-    w->writeFromAudioSampleBuffer (b, 0, b.getNumSamples());
+    kf::audio::WriterOptions wavOptions;
+    wavOptions.sampleRate = rate;
+    wavOptions.numChannels = 2;
+    wavOptions.bitsPerSample = 32;
+    if (auto w = kf::audio::Writer::wav (f, wavOptions)) w->write (b.getArrayOfReadPointers(), 2, b.getNumSamples());
     return f;
 }
 
@@ -48,13 +59,11 @@ Clip audioClip (const File& f, Tick start, Tick length)
 
 std::vector<int> clicksIn (const File& f)
 {
-    AudioFormatManager fm;
-    fm.registerBasicFormats();
-    std::unique_ptr<AudioFormatReader> r (fm.createReaderFor (f));
+    auto r = kf::audio::Reader::open (f);
     std::vector<int> at;
     if (! r) return at;
-    AudioBuffer<float> b (2, (int) r->lengthInSamples);
-    r->read (&b, 0, b.getNumSamples(), 0, true, true);
+    kf::audio::Buffer<float> b (2, (int) r->lengthInSamples);
+    r->read (b.getArrayOfWritePointers(), b.getNumChannels(), 0, b.getNumSamples(), true);
     for (int i = 0; i < b.getNumSamples(); ++i)
         if (std::abs (b.getSample (0, i)) > 0.2f) at.push_back (i);
     return at;
@@ -157,24 +166,24 @@ TEST ("engine: a deactivated plug-in is unloaded and comes back with its state")
 TEST ("engine: the X/Y morph plays its sample corners by the pad's weights")
 {
     PluginManager plugins;
-    OwnProcessor held (std::make_unique<MorphProcessor> (plugins));   // as the engine holds it (stage 6)
+    DeviceInstance held (std::make_unique<MorphProcessor> (plugins));   // as the engine holds it (stage 6)
     auto& morph = *kfOf<MorphProcessor> (&held);
     const auto click = clickFile (0.0);
     kf::String error;
     CHECK (morph.loadSample (0, click, error));   // A, top left
     held.setPlayConfigDetails (2, 2, 48000, 256);
     held.prepareToPlay (48000, 256);
-    AudioBuffer<float> b (2, 256);
-    MidiBuffer m;
+    kf::audio::Buffer<float> b (2, 256);
+    kf::midi::Buffer m;
     *morph.x = 0.0f; *morph.y = 1.0f;             // all A
     b.clear();
-    m.addEvent (MidiMessage::noteOn (1, 60, 1.0f), 0);
+    m.addEvent (kf::midi::Message::noteOn (1, 60, 1.0f), 0);
     held.processBlock (b, m);
     CHECK (std::abs (b.getSample (0, 0) - 1.0f) < 0.01f);
     *morph.x = 1.0f; *morph.y = 0.0f;             // all D: A silent
     b.clear();
     m.clear();
-    m.addEvent (MidiMessage::noteOn (1, 60, 1.0f), 0);
+    m.addEvent (kf::midi::Message::noteOn (1, 60, 1.0f), 0);
     held.processBlock (b, m);
     CHECK (b.getMagnitude (0, 256) < 1.0e-6f);
 }
@@ -268,11 +277,9 @@ TEST ("engine: a track's sound reaches another track's plug-in through its sidec
     CHECK (engine.render (p, tempFolder(), out, o, {}, error));
     const auto clicks = clicksIn (out);
     CHECK_EQ (clicks.size(), size_t (1));
-    AudioFormatManager fm;
-    fm.registerBasicFormats();
-    std::unique_ptr<AudioFormatReader> r (fm.createReaderFor (out));
-    AudioBuffer<float> b (2, (int) r->lengthInSamples);
-    r->read (&b, 0, b.getNumSamples(), 0, true, true);
+    auto r = kf::audio::Reader::open (out);
+    kf::audio::Buffer<float> b (2, (int) r->lengthInSamples);
+    r->read (b.getArrayOfWritePointers(), b.getNumChannels(), 0, b.getNumSamples(), true);
     if (! clicks.empty()) CHECK (std::abs (b.getSample (0, clicks.front()) - 2.0f) < 0.01f);   // both, together
 }
 
@@ -308,14 +315,15 @@ TEST ("loudness: an export at -14 LUFS comes out at -14 LUFS, and the master's m
     // Four seconds of a 997 Hz tone at -30 dBFS.
     const auto f = tempFolder().getChildFile ("tone.wav");
     f.deleteFile();
-    AudioBuffer<float> b (2, 48000 * 4);
+    kf::audio::Buffer<float> b (2, 48000 * 4);
     for (int k = 0; k < b.getNumSamples(); ++k)
         for (int ch = 0; ch < 2; ++ch) b.setSample (ch, k, 0.0316f * std::sin (2.0f * 3.14159265f * 997.0f * (float) k / 48000.0f));
     {
-        WavAudioFormat wav;
-        std::unique_ptr<OutputStream> os (f.createOutputStream().release());
-        auto w = wav.createWriterFor (os, AudioFormatWriterOptions().withSampleRate (48000).withNumChannels (2).withBitsPerSample (32));
-        w->writeFromAudioSampleBuffer (b, 0, b.getNumSamples());
+        kf::audio::WriterOptions wavOptions;
+        wavOptions.sampleRate = 48000;
+        wavOptions.numChannels = 2;
+        wavOptions.bitsPerSample = 32;
+        if (auto w = kf::audio::Writer::wav (f, wavOptions)) w->write (b.getArrayOfReadPointers(), 2, b.getNumSamples());
     }
     const Id t = edit::addTrack (p, TrackKind::Track, "Tone");
     edit::addClip (p, t, audioClip (f, 0, PPQ * 8));
@@ -325,11 +333,9 @@ TEST ("loudness: an export at -14 LUFS comes out at -14 LUFS, and the master's m
     const auto out = tempFolder().getChildFile ("loud.wav");
     kf::String error;
     CHECK (engine.render (p, tempFolder(), out, o, {}, error));
-    AudioFormatManager fm;
-    fm.registerBasicFormats();
-    std::unique_ptr<AudioFormatReader> r (fm.createReaderFor (out));
-    AudioBuffer<float> got (2, (int) r->lengthInSamples);
-    r->read (&got, 0, got.getNumSamples(), 0, true, true);
+    auto r = kf::audio::Reader::open (out);
+    kf::audio::Buffer<float> got (2, (int) r->lengthInSamples);
+    r->read (got.getArrayOfWritePointers(), got.getNumChannels(), 0, got.getNumSamples(), true);
     const auto measured = loudness::measure (got.getReadPointer (0), got.getReadPointer (1), got.getNumSamples(), 48000);
     CHECK (std::abs (measured.integrated + 14.0) < 0.2);
     // The master fader measured the render as it went: about -30 LUFS before the gain.
@@ -369,7 +375,6 @@ TEST ("automation: a mute lane silences a click; a send lane's level is followed
 }
 
 #include "BuiltinInstruments.h"
-#include "OwnProcessor.h"
 
 TEST ("instruments: the built-in synth and sampler play a track's notes")
 {
@@ -385,15 +390,13 @@ TEST ("instruments: the built-in synth and sampler play a track's notes")
     const auto out = tempFolder().getChildFile ("synth.wav");
     kf::String error;
     CHECK (engine.render (p, tempFolder(), out, o, {}, error));
-    AudioFormatManager fm;
-    fm.registerBasicFormats();
-    auto peakOf = [&fm] (const File& f, double from, double to)
+    auto peakOf = [] (const File& f, double from, double to)
     {
-        std::unique_ptr<AudioFormatReader> r (fm.createReaderFor (f));
+        auto r = kf::audio::Reader::open (f);
         if (! r) return 0.0f;
-        AudioBuffer<float> b (2, (int) r->lengthInSamples);
-        r->read (&b, 0, b.getNumSamples(), 0, true, true);
-        const int a = (int) (from * r->sampleRate), z = jmin (b.getNumSamples(), (int) (to * r->sampleRate));
+        kf::audio::Buffer<float> b (2, (int) r->lengthInSamples);
+        r->read (b.getArrayOfWritePointers(), b.getNumChannels(), 0, b.getNumSamples(), true);
+        const int a = (int) (from * r->sampleRate), z = std::min (b.getNumSamples(), (int) (to * r->sampleRate));
         return z > a ? b.getMagnitude (a, z - a) : 0.0f;
     };
     CHECK (peakOf (out, 0.05, 0.4) > 0.05f);    // the note sounds
@@ -407,8 +410,7 @@ TEST ("instruments: the built-in synth and sampler play a track's notes")
     kf::String err;
     CHECK (loader.load (clickFile (0.5), err));
     const auto kept = loader.getState();
-    const MemoryBlock m (kept.data(), kept.size());
-    q.device (dev)->state = m.toBase64Encoding().toStdString();
+    q.device (dev)->state = kf::base64::blockToText (kept.data(), kept.size());
     const Id c2 = edit::addMidiClip (q, s, 0, PPQ * 4);
     edit::addNote (q, c2, { .start = 0, .length = PPQ * 2, .pitch = 72, .velocity = 127 });
     const auto out2 = tempFolder().getChildFile ("sampler.wav");
@@ -424,14 +426,12 @@ namespace
 {
 std::vector<float> peaksPerChannel (const File& f, int& channels)
 {
-    AudioFormatManager fm;
-    fm.registerBasicFormats();
-    std::unique_ptr<AudioFormatReader> r (fm.createReaderFor (f));
+    auto r = kf::audio::Reader::open (f);
     std::vector<float> out;
     channels = r ? (int) r->numChannels : 0;
     if (! r) return out;
-    AudioBuffer<float> b ((int) r->numChannels, (int) r->lengthInSamples);
-    r->read (&b, 0, b.getNumSamples(), 0, true, true);
+    kf::audio::Buffer<float> b ((int) r->numChannels, (int) r->lengthInSamples);
+    r->read (b.getArrayOfWritePointers(), b.getNumChannels(), 0, b.getNumSamples(), true);
     for (int ch = 0; ch < b.getNumChannels(); ++ch) out.push_back (b.getMagnitude (ch, 0, b.getNumSamples()));
     return out;
 }
@@ -510,8 +510,7 @@ TEST ("chance and timing: an export plays each note as often as its chance says,
         kf::String err;
         loader.load (clickFile (0.05), err);
         const auto kept = loader.getState();
-        const MemoryBlock m (kept.data(), kept.size());
-        q.device (dev)->state = m.toBase64Encoding().toStdString();
+        q.device (dev)->state = kf::base64::blockToText (kept.data(), kept.size());
         const Id c = edit::addMidiClip (q, s, 0, PPQ * 64);
         for (int i = 0; i < 40; ++i)
         {
@@ -605,15 +604,13 @@ TEST ("jsfx: Reese Basser and Instrument Creator play a note; Reverberator rings
     PluginManager plugins;
     Engine engine (plugins);
     auto find = [] (const char* id) -> const JsfxSpec& { for (auto& s : jsfxDevices()) if (String (s.id) == id) return s; return jsfxDevices().front(); };
-    AudioFormatManager fm;
-    fm.registerBasicFormats();
-    auto peakIn = [&fm] (const File& f, double from, double to)
+    auto peakIn = [] (const File& f, double from, double to)
     {
-        std::unique_ptr<AudioFormatReader> r (fm.createReaderFor (f));
+        auto r = kf::audio::Reader::open (f);
         if (! r) return 0.0f;
-        AudioBuffer<float> b (2, (int) r->lengthInSamples);
-        r->read (&b, 0, b.getNumSamples(), 0, true, true);
-        const int a = (int) (from * r->sampleRate), z = jmin (b.getNumSamples(), (int) (to * r->sampleRate));
+        kf::audio::Buffer<float> b (2, (int) r->lengthInSamples);
+        r->read (b.getArrayOfWritePointers(), b.getNumChannels(), 0, b.getNumSamples(), true);
+        const int a = (int) (from * r->sampleRate), z = std::min (b.getNumSamples(), (int) (to * r->sampleRate));
         return z > a ? b.getMagnitude (a, z - a) : 0.0f;
     };
     Engine::RenderOptions o;
@@ -680,7 +677,7 @@ TEST ("instant virtual instrument: built in, its parameters passed on, its windo
         if (i % 20 == 0) m.addEvent (kf::midi::Message::noteOn (1, 60, (std::uint8_t) 110), 0);
         b.clear();
         inst->processBlock (b, m);
-        heard = jmax (heard, b.getMagnitude (0, 512));
+        heard = std::max (heard, b.getMagnitude (0, 512));
     }
     CHECK (heard > 0.01f);
     // A parameter set through Kalibre reaches it, and comes back from its saved state.
@@ -762,8 +759,7 @@ TEST ("lua tools: Starting Blocks, its Notation, Midi Catalogue, Good Idea and O
     }
 }
 
-#include "UiJuce.h"
-#include "DrawJuce.h"
+#include "Uikf.h"
 #include "Messages.h"
 
 TEST ("stage 6 (0199, layer 7, piece 6, step 9): a Lua tool's gfx.showmenu is Kalibre's own menu: REAPER's string's items, ticks, greyed ones, lines and submenus, the one chosen answered by its number")
@@ -790,7 +786,7 @@ TEST ("stage 6 (0199, layer 7, piece 6, step 9): a Lua tool's gfx.showmenu is Ka
         kf::messages::post ([&]
         {
             if (auto* m = uikf::heldMenu()) { describe (*m, ""); uikf::chooseInHeldMenu (5); }
-            else PopupMenu::dismissAllActiveMenus();
+            else uikf::dismissMenus();
         });
         const auto picked = luaToolRun (*inst, "gfx.x, gfx.y = 10, 20 return gfx.showmenu('First|!Second|#Greyed||>Sub|Inner|<Last|Third')");
         CHECK_EQ (seen, std::string ("First 1|Second 2 ticked|Greyed 3 greyed|---|Sub|  Inner 4|  Last 5|Third 6|"));
@@ -835,16 +831,19 @@ TEST ("stage 6 (0199, layer 7, piece 6, step 9): a Lua tool's gfx frame is drawn
         CHECK (mine.isValid() && mine.getWidth() == w && mine.getHeight() == h);
         if (! mine.isValid()) return;
 
-        // JUCE's, as GfxTool drew it before step 9.
-        juce::Image theirs (juce::Image::ARGB, w, h, true, juce::SoftwareImageType());
+        // JUCE's, as GfxTool drew it before step 9: kept as a picture for each system (its
+        // words are the system's), drawn again while JUCE is here (0199 layer 7, piece 8, step d).
+        kf::draw::Image juceLive;
+       #if KALIBRE_TESTS_ASK_JUCE
+        juce::Image drawnByJuce (juce::Image::ARGB, w, h, true, juce::SoftwareImageType());
         {
-            juce::Graphics g (theirs);
-            g.fillAll (juce::Colour ((uint8) 0x10, (uint8) 0x20, (uint8) 0x30));
+            juce::Graphics g (drawnByJuce);
+            g.fillAll (juce::Colour ((std::uint8_t) 0x10, (std::uint8_t) 0x20, (std::uint8_t) 0x30));
             g.setColour (juce::Colour::fromFloatRGBA (0.9f, 0.2f, 0.1f, 1.0f));
             g.fillRect (juce::Rectangle<float> (10, 12, 80, 30));
             g.setColour (juce::Colour::fromFloatRGBA (0.1f, 0.7f, 0.3f, 1.0f));
             g.drawRect (juce::Rectangle<float> (100, 12, 60, 30), 1.0f);
-            g.setColour (juce::Colour ((uint8) std::lround (0.2 * 255), (uint8) std::lround (0.4 * 255), (uint8) std::lround (0.9 * 255)).withAlpha (0.5f));
+            g.setColour (juce::Colour ((std::uint8_t) std::lround (0.2 * 255), (std::uint8_t) std::lround (0.4 * 255), (std::uint8_t) std::lround (0.9 * 255)).withAlpha (0.5f));
             juce::Path tri;
             tri.startNewSubPath (20, 60); tri.lineTo (120, 60); tri.lineTo (70, 110); tri.closeSubPath();
             g.fillPath (tri);
@@ -860,15 +859,19 @@ TEST ("stage 6 (0199, layer 7, piece 6, step 9): a Lua tool's gfx frame is drawn
             two.addLineOfText (f, "cut short by its box", 10, 120 + f.getAscent());
             two.draw (g);
         }
-        const juce::Image::BitmapData bits (theirs, juce::Image::BitmapData::readOnly);
-        auto theirPixel = [&] (int x, int y) { return reinterpret_cast<const juce::PixelARGB*> (bits.getPixelPointer (x, y))->getNativeARGB(); };
-        auto apartBy = [] (uint32 a, uint32 b)
+        juceLive = keptUi::kfPicture (drawnByJuce);
+       #endif
+        const auto theirs = keptUi::juceDrew ("lua/gfx-frame", juceLive);
+        CHECK (theirs.isValid());
+        if (! theirs.isValid()) return;
+        auto theirPixel = [&] (int x, int y) { return theirs.pixel (x, y); };
+        auto apartBy = [] (std::uint32_t a, std::uint32_t b)
         {
             int most = 0;
             for (int shift = 0; shift < 32; shift += 8) most = std::max (most, std::abs ((int) ((a >> shift) & 255) - (int) ((b >> shift) & 255)));
             return most;
         };
-        const uint32 clear = 0xff102030u;
+        const std::uint32_t clear = 0xff102030u;
         // The shapes pixel for pixel; the words where JUCE put them, as much ink (their edges'
         // smoothing is the system's own: the musician's "needn't match", 0197). Before step 9
         // the words' box cut their tails off (a "g" looked like a "q"): 941 pixels apart.
@@ -971,20 +974,15 @@ TEST ("lua tools: Insert at Cursor puts the block on the device's track at the p
 
 namespace
 {
-AudioBuffer<float> readAll (const File& f)
+kf::audio::Buffer<float> readAll (const File& f)
 {
-    AudioFormatManager fm;
-    fm.registerBasicFormats();
-    std::unique_ptr<AudioFormatReader> r (fm.createReaderFor (f));
-    AudioBuffer<float> b;
+    auto r = kf::audio::Reader::open (f);
+    kf::audio::Buffer<float> b;
     if (! r) return b;
     b.setSize ((int) r->numChannels, (int) r->lengthInSamples);
-    r->read (&b, 0, b.getNumSamples(), 0, true, true);
+    r->read (b.getArrayOfWritePointers(), b.getNumChannels(), 0, b.getNumSamples(), true);
     return b;
 }
-
-// A kept reference, on Kalibre's own files since piece 8 (an API move).
-AudioBuffer<float> readAll (const kf::File& f) { return readAll (File (juce::String::fromUTF8 (f.getFullPathName().toRawUTF8()))); }
 
 PluginRef kalibre (const char* id) { PluginRef r; r.format = "Kalibre"; r.identifier = id; r.name = id; return r; }
 
@@ -1018,14 +1016,14 @@ Project busySong (const File& click, int tracks = 6, bool folders = true, bool s
 namespace
 {
 // The largest difference between two renders, sample by sample.
-float largestDifference (const AudioBuffer<float>& a, const AudioBuffer<float>& b)
+float largestDifference (const kf::audio::Buffer<float>& a, const kf::audio::Buffer<float>& b)
 {
     CHECK_EQ (a.getNumSamples(), b.getNumSamples());
     CHECK_EQ (a.getNumChannels(), b.getNumChannels());
     float worst = 0;
-    for (int ch = 0; ch < jmin (a.getNumChannels(), b.getNumChannels()); ++ch)
-        for (int i = 0; i < jmin (a.getNumSamples(), b.getNumSamples()); ++i)
-            worst = jmax (worst, std::abs (a.getSample (ch, i) - b.getSample (ch, i)));
+    for (int ch = 0; ch < std::min (a.getNumChannels(), b.getNumChannels()); ++ch)
+        for (int i = 0; i < std::min (a.getNumSamples(), b.getNumSamples()); ++i)
+            worst = std::max (worst, std::abs (a.getSample (ch, i) - b.getSample (ch, i)));
     return worst;
 }
 
@@ -1179,13 +1177,13 @@ struct Late final : kf::audio::Processor
     kf::String getName() const override { return "Late"; }
     bool acceptsMidi() const override { return takesMidi; }
     bool producesMidi() const override { return takesMidi; }
-    void prepareToPlay (double, int) override { for (auto& r : ring) r.assign ((size_t) jmax (1, late), 0.0f); pos = 0; }
+    void prepareToPlay (double, int) override { for (auto& r : ring) r.assign ((size_t) std::max (1, late), 0.0f); pos = 0; }
     void processBlock (kf::audio::Buffer<float>& b, kf::midi::Buffer&) override
     {
         if (late == 0) return;
         for (int i = 0; i < b.getNumSamples(); ++i)
         {
-            for (int ch = 0; ch < jmin (2, b.getNumChannels()); ++ch)
+            for (int ch = 0; ch < std::min (2, b.getNumChannels()); ++ch)
             {
                 const float in = b.getSample (ch, i);
                 b.setSample (ch, i, ring[ch][pos]);
@@ -1237,7 +1235,7 @@ TEST ("own graph (0193, layer 2): a change made while playing isn't heard: the d
     {
         float worst = 0;
         for (int ch = 0; ch < 2; ++ch)
-            for (int i = 0; i < a.getNumSamples(); ++i) worst = jmax (worst, std::abs (a.getSample (ch, i) - b.getSample (ch, i)));
+            for (int i = 0; i < a.getNumSamples(); ++i) worst = std::max (worst, std::abs (a.getSample (ch, i) - b.getSample (ch, i)));
         return worst;
     };
     const auto steady = play (false), changed = play (true);
@@ -1248,7 +1246,7 @@ TEST ("own graph (0193, layer 2): a change made while playing isn't heard: the d
     float off = 0;
     for (int ch = 0; ch < 2; ++ch)
         for (int i = 300; i < 40 * 256; ++i)
-            off = jmax (off, std::abs (steady.getSample (ch, i) - 2.0f * (float) std::sin ((double) (i - 300) * 0.01 + ch)));
+            off = std::max (off, std::abs (steady.getSample (ch, i) - 2.0f * (float) std::sin ((double) (i - 300) * 0.01 + ch)));
     CHECK (off < 1.0e-5f);
     if (off >= 1.0e-5f) std::printf ("  off from twice the ramp, 300 late, by %g\n", (double) off);
 }
@@ -1368,8 +1366,8 @@ TEST ("multi-core: heavy plug-ins on several tracks are played on several thread
     double serial = 1.0e9, spread = 1.0e9;
     for (int i = 0; i < 3; ++i)
     {
-        serial = jmin (serial, timed (false));
-        spread = jmin (spread, timed (true));
+        serial = std::min (serial, timed (false));
+        spread = std::min (spread, timed (true));
         CHECK (engine.audioGraph().threadsInLastBlock.load() >= 2);
     }
     std::printf ("  %d threads; 4 x 1 ms a block: %.0f ms on one, %.0f ms on every core (the fastest of three)\n", engine.audioThreads(), serial, spread);
@@ -1434,8 +1432,7 @@ namespace
 {
 bool floatWav (const File& f)
 {
-    WavAudioFormat wav;
-    std::unique_ptr<AudioFormatReader> r (wav.createReaderFor (f.createInputStream().release(), true));
+    auto r = kf::audio::Reader::open (f);
     return r && r->bitsPerSample == 32 && r->usesFloatingPointData;
 }
 } // namespace
@@ -1535,13 +1532,14 @@ TEST ("32-bit float: imported audio that isn't is copied into the song's Audio f
     const auto f = tempFolder().getChildFile ("sixteen.wav");
     f.deleteFile();
     {
-        AudioBuffer<float> b (2, 4800);
+        kf::audio::Buffer<float> b (2, 4800);
         b.clear();
         b.setSample (0, 100, 0.5f);
-        WavAudioFormat wav;
-        std::unique_ptr<OutputStream> os (f.createOutputStream().release());
-        auto w = wav.createWriterFor (os, AudioFormatWriterOptions().withSampleRate (48000).withNumChannels (2).withBitsPerSample (16));
-        w->writeFromAudioSampleBuffer (b, 0, b.getNumSamples());
+        kf::audio::WriterOptions wavOptions;
+        wavOptions.sampleRate = 48000;
+        wavOptions.numChannels = 2;
+        wavOptions.bitsPerSample = 16;
+        if (auto w = kf::audio::Writer::wav (f, wavOptions)) w->write (b.getArrayOfReadPointers(), 2, b.getNumSamples());
     }
     CHECK (! audiofile::isFloatWav (f));
     CHECK (c.importFile (f, 0, 0));
@@ -1655,16 +1653,16 @@ void setParam (KalibreSampler& s, int index, float value)
 }
 
 // Plays one note for `seconds` (held throughout) and returns the left channel.
-std::vector<float> playNote (AudioProcessor& s, int note, double seconds, double rate = 48000)   // the sampler as the engine holds it
+std::vector<float> playNote (DeviceInstance& s, int note, double seconds, double rate = 48000)   // the sampler as the engine holds it
 {
     s.prepareToPlay (rate, 512);
     std::vector<float> out;
     const int total = (int) (seconds * rate);
     for (int at = 0; at < total; at += 512)
     {
-        AudioBuffer<float> b (2, 512);
-        MidiBuffer m;
-        if (at == 0) m.addEvent (MidiMessage::noteOn (1, note, (uint8) 127), 0);
+        kf::audio::Buffer<float> b (2, 512);
+        kf::midi::Buffer m;
+        if (at == 0) m.addEvent (kf::midi::Message::noteOn (1, note, (std::uint8_t) 127), 0);
         s.processBlock (b, m);
         for (int i = 0; i < 512; ++i) out.push_back (b.getSample (0, i));
     }
@@ -1683,20 +1681,21 @@ File fourHits()
     const double rate = 48000;
     const auto f = tempFolder().getChildFile ("fourhits.wav");
     f.deleteFile();
-    AudioBuffer<float> b (2, (int) rate);
+    kf::audio::Buffer<float> b (2, (int) rate);
     b.clear();
     const double hz[] { 220, 330, 440, 550 };
     for (int k = 0; k < 4; ++k)
         for (int i = 0; i < (int) (rate * 0.2); ++i)
         {
-            const float v = (float) (0.8 * std::sin (MathConstants<double>::twoPi * hz[k] * i / rate) * std::exp (-i / rate * 3.0));
+            const float v = (float) (0.8 * std::sin (kf::twoPi<double> * hz[k] * i / rate) * std::exp (-i / rate * 3.0));
             b.setSample (0, k * 12000 + i, v);
             b.setSample (1, k * 12000 + i, v);
         }
-    WavAudioFormat wav;
-    std::unique_ptr<OutputStream> os (f.createOutputStream().release());
-    auto w = wav.createWriterFor (os, AudioFormatWriterOptions().withSampleRate (rate).withNumChannels (2).withBitsPerSample (32));
-    w->writeFromAudioSampleBuffer (b, 0, b.getNumSamples());
+    kf::audio::WriterOptions wavOptions;
+    wavOptions.sampleRate = rate;
+    wavOptions.numChannels = 2;
+    wavOptions.bitsPerSample = 32;
+    if (auto w = kf::audio::Writer::wav (f, wavOptions)) w->write (b.getArrayOfReadPointers(), 2, b.getNumSamples());
     return f;
 }
 
@@ -1705,24 +1704,25 @@ File sineFile (double hz, double seconds)
     const double rate = 48000;
     const auto f = tempFolder().getChildFile ("sine" + String (hz) + ".wav");
     f.deleteFile();
-    AudioBuffer<float> b (2, (int) (rate * seconds));
+    kf::audio::Buffer<float> b (2, (int) (rate * seconds));
     for (int i = 0; i < b.getNumSamples(); ++i)
     {
-        const float v = (float) (0.5 * std::sin (MathConstants<double>::twoPi * hz * i / rate));
+        const float v = (float) (0.5 * std::sin (kf::twoPi<double> * hz * i / rate));
         b.setSample (0, i, v);
         b.setSample (1, i, v);
     }
-    WavAudioFormat wav;
-    std::unique_ptr<OutputStream> os (f.createOutputStream().release());
-    auto w = wav.createWriterFor (os, AudioFormatWriterOptions().withSampleRate (rate).withNumChannels (2).withBitsPerSample (32));
-    w->writeFromAudioSampleBuffer (b, 0, b.getNumSamples());
+    kf::audio::WriterOptions wavOptions;
+    wavOptions.sampleRate = rate;
+    wavOptions.numChannels = 2;
+    wavOptions.bitsPerSample = 32;
+    if (auto w = kf::audio::Writer::wav (f, wavOptions)) w->write (b.getArrayOfReadPointers(), 2, b.getNumSamples());
     return f;
 }
 } // namespace
 
 TEST ("sampler: Slices cuts the sample at its hits, a key each from the root (0095)")
 {
-    OwnProcessor sHeld (std::make_unique<KalibreSampler>());   // as the engine holds it (stage 6)
+    DeviceInstance sHeld (std::make_unique<KalibreSampler>());   // as the engine holds it (stage 6)
     auto& s = *kfOf<KalibreSampler> (&sHeld);
     kf::String err;
     CHECK (s.load (fourHits(), err));
@@ -1746,7 +1746,7 @@ TEST ("sampler: Slices cuts the sample at its hits, a key each from the root (00
 
 TEST ("sampler: Speed in Keys is tape; Granular keeps the pitch at half speed, and Speed 0 holds still (0095)")
 {
-    OwnProcessor sHeld (std::make_unique<KalibreSampler>());   // as the engine holds it (stage 6)
+    DeviceInstance sHeld (std::make_unique<KalibreSampler>());   // as the engine holds it (stage 6)
     auto& s = *kfOf<KalibreSampler> (&sHeld);
     kf::String err;
     CHECK (s.load (sineFile (440, 2.0), err));
@@ -1773,7 +1773,7 @@ TEST ("sampler: Speed in Keys is tape; Granular keeps the pitch at half speed, a
 
 TEST ("sampler: Granular's spray is the same each time it's played from the start, so an export comes out the same (0097)")
 {
-    OwnProcessor sHeld (std::make_unique<KalibreSampler>());   // as the engine holds it (stage 6)
+    DeviceInstance sHeld (std::make_unique<KalibreSampler>());   // as the engine holds it (stage 6)
     auto& s = *kfOf<KalibreSampler> (&sHeld);
     kf::String err;
     CHECK (s.load (sineFile (440, 2.0), err));
@@ -1785,7 +1785,7 @@ TEST ("sampler: Granular's spray is the same each time it's played from the star
     const auto second = playNote (sHeld, 60, 1.0);
     CHECK (first == second);
     // Another sampler, the same: nothing hangs on the time it was made.
-    OwnProcessor tHeld (std::make_unique<KalibreSampler>());
+    DeviceInstance tHeld (std::make_unique<KalibreSampler>());
     auto& t = *kfOf<KalibreSampler> (&tHeld);
     CHECK (t.load (sineFile (440, 2.0), err));
     setParam (t, KalibreSampler::Mode, 2);
@@ -1837,8 +1837,7 @@ TEST ("192 kHz: an interface running at 192 kHz plays and exports the song at 19
     kf::String err;
     CHECK (loader.load (sineFile (440, 2.0), err));
     const auto kept = loader.getState();
-    const MemoryBlock m (kept.data(), kept.size());
-    p.device (dev)->state = m.toBase64Encoding().toStdString();
+    p.device (dev)->state = kf::base64::blockToText (kept.data(), kept.size());
     const Id clip = edit::addMidiClip (p, t, 0, PPQ * 4);
     edit::addNote (p, clip, { .start = PPQ, .length = PPQ * 2, .pitch = 60, .velocity = 127 });   // 0.5 s to 1.5 s at 120
     Engine::RenderOptions o;
@@ -1846,15 +1845,13 @@ TEST ("192 kHz: an interface running at 192 kHz plays and exports the song at 19
     const auto out = tempFolder().getChildFile ("192k.wav");
     kf::String error;
     CHECK (engine.render (p, tempFolder(), out, o, {}, error));
-    AudioFormatManager fm;
-    fm.registerBasicFormats();
-    std::unique_ptr<AudioFormatReader> r (fm.createReaderFor (out));
+    auto r = kf::audio::Reader::open (out);
     CHECK (r != nullptr);
     if (! r) return;
     CHECK_EQ (r->sampleRate, 192000.0);
     CHECK (std::abs ((double) r->lengthInSamples - 2.0 * 192000) < 512);
-    AudioBuffer<float> b (2, (int) r->lengthInSamples);
-    r->read (&b, 0, b.getNumSamples(), 0, true, true);
+    kf::audio::Buffer<float> b (2, (int) r->lengthInSamples);
+    r->read (b.getArrayOfWritePointers(), b.getNumChannels(), 0, b.getNumSamples(), true);
     CHECK (b.getMagnitude (0, 0, (int) (0.45 * 192000)) < 1e-4f);     // silent before the note
     CHECK (b.getMagnitude (0, (int) (0.55 * 192000), 19200) > 0.1f);  // sounding just after it starts
     const double hz = audiotools::pitchOf (b.getReadPointer (0, (int) (1.0 * 192000)), 16384, 192000);
@@ -1896,7 +1893,7 @@ std::map<Id, const TrackSource::Data*> playingData (const Engine& engine, const 
 // Which tracks' data was made again, by name.
 String remade (const Project& p, const std::map<Id, const TrackSource::Data*>& before, const std::map<Id, const TrackSource::Data*>& after)
 {
-    StringArray names;
+    testing::Words names;
     for (auto& [id, d] : after)
         if (auto it = before.find (id); it == before.end() || it->second != d)
         {
@@ -1970,7 +1967,7 @@ TEST ("audio thread (0193, layer 5): MIDI made denser by a change has room at on
     engine.sync (p, 0, tempFolder());   // and straight on: no message loop in between
     engine.locate (0.0);
     engine.play();
-    AudioBuffer<float> out (2, 512), in (2, 512);
+    kf::audio::Buffer<float> out (2, 512), in (2, 512);
     in.clear();
     float* outs[] { out.getWritePointer (0), out.getWritePointer (1) };
     const float* ins[] { in.getReadPointer (0), in.getReadPointer (1) };
@@ -2001,7 +1998,7 @@ TEST ("stage 6 (0199, layer 3): each track's source is a processor of Kalibre's 
     for (auto& t : p.tracks) CHECK (engine.source (t.id) != nullptr);
     engine.locate (0.0);
     engine.play();
-    AudioBuffer<float> out (2, 512), in (2, 512);
+    kf::audio::Buffer<float> out (2, 512), in (2, 512);
     in.clear();
     float* outs[] { out.getWritePointer (0), out.getWritePointer (1) };
     const float* ins[] { in.getReadPointer (0), in.getReadPointer (1) };
@@ -2064,9 +2061,9 @@ TEST ("quick changes (0193, layer 3): a song changed many times, a track at a ti
     CHECK (x.getMagnitude (0, x.getNumSamples()) > 0.1f);
     CHECK_EQ (x.getNumSamples(), y.getNumSamples());
     float worst = 0;
-    for (int ch = 0; ch < jmin (x.getNumChannels(), y.getNumChannels()); ++ch)
-        for (int i = 0; i < jmin (x.getNumSamples(), y.getNumSamples()); ++i)
-            worst = jmax (worst, std::abs (x.getSample (ch, i) - y.getSample (ch, i)));
+    for (int ch = 0; ch < std::min (x.getNumChannels(), y.getNumChannels()); ++ch)
+        for (int i = 0; i < std::min (x.getNumSamples(), y.getNumSamples()); ++i)
+            worst = std::max (worst, std::abs (x.getSample (ch, i) - y.getSample (ch, i)));
     if (worst != 0.0f) std::printf ("  largest difference %g\n", (double) worst);
     CHECK_EQ (worst, 0.0f);
 }
@@ -2197,7 +2194,7 @@ int allocationsPlaying (bool dense, float& masterLevel, int& selfCheck, int* dro
     engine.setLoop (true, 0.0, p.tempo.secondsAt (PPQ * 4));
     engine.locate (0.0);
     engine.play();
-    AudioBuffer<float> out (2, 512), in (2, 512);
+    kf::audio::Buffer<float> out (2, 512), in (2, 512);
     in.clear();
     float* outs[] { out.getWritePointer (0), out.getWritePointer (1) };
     const float* ins[] { in.getReadPointer (0), in.getReadPointer (1) };
@@ -2285,21 +2282,19 @@ Project synthSong (std::vector<std::pair<double, double>> notes)
     return p;
 }
 
-AudioBuffer<float> readExport (const File& f, double* rateOut = nullptr)
+kf::audio::Buffer<float> readExport (const File& f, double* rateOut = nullptr)
 {
-    AudioFormatManager fm;
-    fm.registerBasicFormats();
-    std::unique_ptr<AudioFormatReader> r (fm.createReaderFor (f));
+    auto r = kf::audio::Reader::open (f);
     if (! r) return {};
     if (rateOut) *rateOut = r->sampleRate;
-    AudioBuffer<float> b ((int) r->numChannels, (int) r->lengthInSamples);
-    r->read (&b, 0, b.getNumSamples(), 0, true, true);
+    kf::audio::Buffer<float> b ((int) r->numChannels, (int) r->lengthInSamples);
+    r->read (b.getArrayOfWritePointers(), b.getNumChannels(), 0, b.getNumSamples(), true);
     return b;
 }
 
-float loudestIn (const AudioBuffer<float>& b, double from, double to)
+float loudestIn (const kf::audio::Buffer<float>& b, double from, double to)
 {
-    const int a = jlimit (0, b.getNumSamples(), (int) (from * 48000)), z = jlimit (0, b.getNumSamples(), (int) (to * 48000));
+    const int a = kf::limit (0, b.getNumSamples(), (int) (from * 48000)), z = kf::limit (0, b.getNumSamples(), (int) (to * 48000));
     return z > a ? b.getMagnitude (0, a, z - a) : 0.0f;
 }
 } // namespace
@@ -2371,12 +2366,11 @@ TEST ("export: one engine exporting the same song twice makes the same file, sam
     const auto x = readExport (a), y = readExport (b);
     CHECK_EQ (x.getNumSamples(), y.getNumSamples());
     float worst = 0;
-    for (int i = 0; i < jmin (x.getNumSamples(), y.getNumSamples()); ++i) worst = jmax (worst, std::abs (x.getSample (0, i) - y.getSample (0, i)));
+    for (int i = 0; i < std::min (x.getNumSamples(), y.getNumSamples()); ++i) worst = std::max (worst, std::abs (x.getSample (0, i) - y.getSample (0, i)));
     CHECK_EQ (worst, 0.0f);
 }
 
 #include "Theme.h"
-#include "JuceLook.h"
 #include <set>
 
 TEST ("themes: a JSFX's own window follows the theme: Reverberator's dark drawing comes out light in a light theme, and as it was in Kalibre's first")
@@ -2394,7 +2388,7 @@ TEST ("themes: a JSFX's own window follows the theme: Reverberator's dark drawin
         inst->prepareToPlay (48000, 512);
         auto e = testing::openedWindow (*inst);   // Kalibre's own window (0199 layer 7, piece 8)
         double mean = 0;
-        std::set<uint32> colours;
+        std::set<std::uint32_t> colours;
         if (! *e) return std::pair<double, size_t> (0, 0);
         (*e)->setOpaque (true);
         // ysfx draws on a thread of its own, on a timer: waited for, until its frame
@@ -2433,8 +2427,8 @@ TEST ("themes: a JSFX's own window follows the theme: Reverberator's dark drawin
             std::printf ("    a %dx%d frame into the theme: %.2f ms\n", again.getWidth(), again.getHeight(), kf::time::msCounterHiRes() - t0);
         }
         // KALIBRE_TEST_PICTURES=<folder>: the window as it looked, to see (on CI, KALIBRE_OWN_PICTURES's folder, kept).
-        auto folder = SystemStats::getEnvironmentVariable ("KALIBRE_TEST_PICTURES", {});
-        if (folder.isEmpty()) folder = SystemStats::getEnvironmentVariable ("KALIBRE_OWN_PICTURES", {});
+        auto folder = kf::String (std::getenv ("KALIBRE_TEST_PICTURES") ? std::getenv ("KALIBRE_TEST_PICTURES") : "");
+        if (folder.isEmpty()) folder = kf::String (std::getenv ("KALIBRE_OWN_PICTURES") ? std::getenv ("KALIBRE_OWN_PICTURES") : "");
         if (folder.isNotEmpty())
         {
             const auto f = File (folder).getChildFile ("reverberator-" + String (theme::palettes()[(size_t) palette].name).replaceCharacter (' ', '-') + ".png");
@@ -2446,7 +2440,7 @@ TEST ("themes: a JSFX's own window follows the theme: Reverberator's dark drawin
     int light = 0;
     for (int i = 0; i < (int) theme::palettes().size(); ++i) if (theme::palettes()[(size_t) i].light) light = i;
     const auto first = look (0), lit = look (light);
-    if (SystemStats::getEnvironmentVariable ("KALIBRE_TEST_PICTURES", {}).isNotEmpty()) look (1);
+    if (std::getenv ("KALIBRE_TEST_PICTURES") != nullptr && *std::getenv ("KALIBRE_TEST_PICTURES")) look (1);
     theme::usePalette (0);
     std::printf ("    Midnight Yellow: brightness %.2f, %d colours; %s: %.2f, %d colours\n", first.first, (int) first.second,
                  theme::palettes()[(size_t) light].name, lit.first, (int) lit.second);

@@ -11,8 +11,9 @@ sound previews play through it; JUCE's device manager and its way back
 **Code:** `Source/Framework/AudioDevice.h`, `Source/Framework/DeviceManager.h/.cpp`,
 `Source/Framework/BluetoothMidi.h` (and `BluetoothMidiMac.mm`); the Audio tab
 that shows it, `Source/App/AudioSetup.h/.cpp` ·
-**Tests:** `Tests/App/TestOwnDeviceManager.cpp` (and the card tests through
-`Tests/App/OwnDeviceAsJuce.h`) · **Decision:** 0199
+**Tests:** `Tests/App/TestOwnDeviceManager.cpp` (and the card tests, `TestOwnDevices*.cpp`, which
+drive Kalibre's own cards as themselves and write either side as lines,
+`Tests/App/DeviceLines.h`) · **Decision:** 0199
 
 ## What it does
 

@@ -16,6 +16,12 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
   piece 8, step d): what JUCE's hosting played, said and drew is kept, its
   sound as a fingerprint of every sample, a file per system, and Kalibre's
   own hosting is held to it. Nothing changes in Kalibre itself.
+- Most of the other app tests no longer need JUCE either (the engine, the
+  track kinds, the pictures, the windows, the library, the drums, the
+  agents, the sound cards): sound files, states, zips and times on
+  Kalibre's own, JUCE's answers kept where they're the same on every
+  computer, and asked of JUCE while it's here where they're the
+  computer's own (its sound cards). Nothing changes in Kalibre itself.
 - The arrangement, the piano roll and the meters are drawn by the graphics
   card again when that's the quicker. JUCE's window had done it, and since
   piece 7 took that window out (Builds 905 to 909) they were drawn by the

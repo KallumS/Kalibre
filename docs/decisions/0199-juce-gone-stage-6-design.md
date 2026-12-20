@@ -1853,7 +1853,13 @@ switch, as the window's and the audio files' do.
      `made.juce()` while JUCE is here. Off JUCE: TestOwnState, TestOwnLadspa,
      TestAra, TestApartPlugins, TestFamilyDevices, TestOwnHosting,
      TestOwnLv2, TestJuceGone's device checks, TestNeutral, TestContainer,
-     TestRandom, TestUatFound, TestOrchestra and TestPlugins. JUCE's hostings' sound is
+     TestRandom, TestUatFound, TestOrchestra, TestPlugins, TestDeviceInstance,
+     TestClipLauncher, TestDrumPads, TestAgents, TestWindow, TestDrums,
+     TestLibrary, TestPictures, TestKontaktDropMac, TestTrackKinds,
+     TestEngine and TestOwnDevices (with its Linux and Windows twins: the
+     cards driven as themselves, the device manager Kalibre's own; what
+     JUCE says of the Linux tests' own devices and of CI's VB-CABLE kept
+     per system, the Mac's own cards asked of JUCE while it's here). JUCE's hostings' sound is
      kept as a fingerprint of its samples, a file per system
      (`Tests/App/KeptSound.h`; `References/hosting/`, `lv2/`, `ara/`,
      `family/`), with their MIDI out, latency, descriptions, states and
