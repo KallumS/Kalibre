@@ -18,6 +18,12 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
   About Kalibre's Licences…). The tests make their Ogg and Opus files with
   them now; nothing in the app writes them yet. Found by its test: a FLAC
   writer that couldn't start left an empty WAV header behind; now nothing.
+- The audio-file tests no longer need JUCE (0199 layer 7, piece 8, step d):
+  every test file is written by Kalibre's own writers, each reader's answers
+  are a line a file, and JUCE's are kept for each system in
+  `Tests/App/References/audio-files/`. Found by them: a WAV written with ASWG
+  tags ("project", "category" ...) left them out; Kalibre writes them in an
+  iXML chunk now, as JUCE did.
 - The plug-in hosting tests (VST3, Audio Units, CLAP, LV2, LADSPA, ARA,
   plug-ins apart, the family's devices) no longer need JUCE (0199 layer 7,
   piece 8, step d): what JUCE's hosting played, said and drew is kept, its

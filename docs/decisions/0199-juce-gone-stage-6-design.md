@@ -1859,7 +1859,15 @@ switch, as the window's and the audio files' do.
      TestEngine and TestOwnDevices (with its Linux and Windows twins: the
      cards driven as themselves, the device manager Kalibre's own; what
      JUCE says of the Linux tests' own devices and of CI's VB-CABLE kept
-     per system, the Mac's own cards asked of JUCE while it's here). JUCE's hostings' sound is
+     per system, the Mac's own cards asked of JUCE while it's here), and
+     TestOwnAudioFiles: its files now written by Kalibre's own writers,
+     which gained JUCE's Ogg Vorbis and Opus writers byte for byte
+     (`Writer::oggVorbis`, `Writer::opus`; libopusenc 0.3 copied from
+     JUCE's own copy), and what JUCE's readers said of each file kept as a
+     line a file per system (`References/audio-files/`); MP3, where JUCE's
+     own decoder and minimp3 agree only within their rounding, keeps
+     Kalibre's exact answers as they were when JUCE's agreed. The tests of
+     the musician's own music folders compare only while JUCE is here. JUCE's hostings' sound is
      kept as a fingerprint of its samples, a file per system
      (`Tests/App/KeptSound.h`; `References/hosting/`, `lv2/`, `ara/`,
      `family/`), with their MIDI out, latency, descriptions, states and

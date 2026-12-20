@@ -3,12 +3,17 @@
     layer 2: Kalibre's own WAV and AIFF reader (kf::audio) proved against JUCE's.
     Layers 3 to 5: mapped reading; FLAC and Ogg; MP3, M4A and CAF through the system's decoder.
 
-    A test set written by JUCE's own writers (nothing downloaded): WAV and AIFF
-    at every depth Kalibre meets, 1 to 8 channels, 44.1 to 192 kHz, with loops,
-    markers and tags; FLAC and Ogg; and files damaged on purpose. Each is read
-    back by JUCE's readers, as Kalibre reads them today, and timed: these are
-    the numbers Kalibre's own readers (layers 2 to 5) must match or beat, and
-    the answers they must give, sample for sample.
+    A test set written fresh (nothing downloaded): WAV and AIFF at every depth
+    Kalibre meets, 1 to 8 channels, 44.1 to 192 kHz, with loops, markers and
+    tags; FLAC and Ogg; and files damaged on purpose. Each is read by Kalibre's
+    own readers and timed, and compared with what JUCE's readers gave, sample
+    for sample.
+
+    Since 0199 layer 7, piece 8, step d, without JUCE: the files are written by
+    Kalibre's own writers, which write JUCE's bytes (proved below, while JUCE is
+    here), and what JUCE's readers said of each is kept, a line a file, for each
+    system (References/audio-files/; the files' sound rests on the system's
+    sines). While JUCE is here it's asked too, and checked against what's kept.
 */
 
 #include "References.h"   // KALIBRE_TESTS_ASK_JUCE, JUCE's answers kept (0199 layer 7, piece 8)
@@ -17,24 +22,44 @@
 
 #include "AudioFormats.h"
 #include "AudioFiles.h"
-#include "OwnTypesJuce.h"
 #include "AudioWriting.h"
 #include "Mp3Writer.h"
+#include "Base64.h"
+#include "Files.h"
+#include "Maths.h"
+#include "Programs.h"
+#include "Text.h"
 
-#include <juce_audio_formats/juce_audio_formats.h>
+#if KALIBRE_TESTS_ASK_JUCE
+ #include <juce_audio_formats/juce_audio_formats.h>
+#endif
 
-
+#include <algorithm>
 #include <chrono>
 #include <cmath>
+#include <cstdint>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
+#include <map>
 #include <random>
 #include <thread>
+#include <type_traits>
+#include <unordered_map>
 
-using namespace juce;
+using kf::File;
+using kf::String;
+using int64 = long long;
+using uint64 = unsigned long long;
+using int32 = std::int32_t;
+using uint32 = std::uint32_t;
+using uint16 = std::uint16_t;
+using uint8 = std::uint8_t;
 
 namespace
 {
+namespace refs = kal::testing::references;
+
 struct Made
 {
     File file;
@@ -44,57 +69,143 @@ struct Made
     bool damaged = false;
 };
 
-// JUCE's buffer as Kalibre's, for Kalibre's writers (0199 layer 7, piece 5c, step 5).
-kf::audio::Buffer<float> asOwn (const AudioBuffer<float>& b)
+using Sound = kf::audio::Buffer<float>;
+
+File testFolder (const char* name)
 {
-    kf::audio::Buffer<float> own (b.getNumChannels(), b.getNumSamples());
-    for (int c = 0; c < b.getNumChannels(); ++c) std::memcpy (own.getWritePointer (c), b.getReadPointer (c), sizeof (float) * (size_t) b.getNumSamples());
-    return own;
+    return File::getSpecialLocation (File::tempDirectory).getChildFile ("KalibreTests").getChildFile (name);
 }
 
-AudioBuffer<float> sound (int channels, int frames, double rate, std::mt19937& rng)
+Sound sound (int channels, int frames, double rate, std::mt19937& rng)
 {
     // A tone on each channel at its own pitch, some noise, and the extremes, so
     // every bit of every depth is used.
-    AudioBuffer<float> b (channels, frames);
+    Sound b (channels, frames);
     std::uniform_real_distribution<float> noise (-0.05f, 0.05f);
     for (int ch = 0; ch < channels; ++ch)
     {
         auto* d = b.getWritePointer (ch);
         const double hz = 110.0 * (ch + 1);
         for (int i = 0; i < frames; ++i)
-            d[i] = (float) (0.8 * std::sin (2.0 * MathConstants<double>::pi * hz * i / rate)) + noise (rng);
+            d[i] = (float) (0.8 * std::sin (2.0 * 3.141592653589793238 * hz * i / rate)) + noise (rng);
         if (frames > 2) { d[0] = 1.0f; d[1] = -1.0f; }
     }
     return b;
 }
 
-bool write (AudioFormat& format, const File& f, const AudioBuffer<float>& audio, double rate, int bits, bool asFloat,
-            const std::unordered_map<String, String>& meta = {})
+enum class Kind { wav, aiff, flac, ogg, opus };
+
+// Written by Kalibre's own writers, as JUCE's wrote them (the writers' tests below prove
+// each byte for byte): a stream number fixed for Ogg and Opus, so the same file every time.
+std::unique_ptr<kf::audio::Writer> writerFor (Kind kind, const File* f, std::string* bytes, kf::audio::WriterOptions o)
 {
-    f.deleteFile();
-    std::unique_ptr<OutputStream> out (f.createOutputStream().release());
-    if (! out) return false;
-    auto options = AudioFormatWriterOptions().withSampleRate (rate).withNumChannels (audio.getNumChannels())
-                                             .withBitsPerSample (bits).withMetadataValues (meta);
-    if (asFloat) options = options.withSampleFormat (AudioFormatWriterOptions::SampleFormat::floatingPoint);
-    auto w = format.createWriterFor (out, options);
-    return w && w->writeFromAudioSampleBuffer (audio, 0, audio.getNumSamples());
+    using W = kf::audio::Writer;
+    if ((kind == Kind::ogg || kind == Kind::opus) && ! o.streamSerial.has_value()) o.streamSerial = 0x4b616c69;
+    switch (kind)
+    {
+        case Kind::wav:  return f != nullptr ? W::wav (*f, o) : W::wavInMemory (*bytes, o);
+        case Kind::aiff: return f != nullptr ? W::aiff (*f, o) : W::aiffInMemory (*bytes, o);
+        case Kind::flac: return f != nullptr ? W::flac (*f, o) : W::flacInMemory (*bytes, o);
+        case Kind::ogg:  return f != nullptr ? W::oggVorbis (*f, o) : W::oggVorbisInMemory (*bytes, o);
+        case Kind::opus: return f != nullptr ? W::opus (*f, o) : W::opusInMemory (*bytes, o);
+    }
+    return nullptr;
 }
 
+kf::audio::WriterOptions optionsFor (double rate, int channels, int bits, bool asFloat = false, kf::audio::Metadata meta = {}, int quality = 0)
+{
+    kf::audio::WriterOptions o;
+    o.sampleRate = rate;
+    o.numChannels = channels;
+    o.bitsPerSample = bits;
+    o.sampleFormat = asFloat ? kf::audio::WriterOptions::SampleFormat::floatingPoint : kf::audio::WriterOptions::SampleFormat::automatic;
+    o.metadata = std::move (meta);
+    o.qualityOptionIndex = quality;
+    return o;
+}
+
+bool write (Kind kind, const File& f, const Sound& audio, const kf::audio::WriterOptions& o)
+{
+    f.deleteFile();
+    auto w = writerFor (kind, &f, nullptr, o);
+    return w != nullptr && w->write (audio.getArrayOfReadPointers(), audio.getNumChannels(), audio.getNumSamples());
+}
+
+std::string written (Kind kind, const Sound& audio, const kf::audio::WriterOptions& o)
+{
+    std::string bytes;
+    {
+        auto w = writerFor (kind, nullptr, &bytes, o);
+        if (w == nullptr) return {};
+        w->write (audio.getArrayOfReadPointers(), audio.getNumChannels(), audio.getNumSamples());
+    }
+    return bytes;
+}
+
+#if KALIBRE_TESTS_ASK_JUCE
+// The same file by JUCE's writers, to prove the set is what JUCE's made.
+std::string juceWrote (Kind kind, const Sound& audio, const kf::audio::WriterOptions& o)
+{
+    juce::MemoryBlock mb;
+    {
+        std::unique_ptr<juce::OutputStream> out = std::make_unique<juce::MemoryOutputStream> (mb, false);
+        std::unordered_map<juce::String, juce::String> meta;
+        for (auto& [k, v] : o.metadata) meta[juce::String::fromUTF8 (k.toRawUTF8())] = juce::String::fromUTF8 (v.toRawUTF8());
+        auto options = juce::AudioFormatWriterOptions().withSampleRate (o.sampleRate).withNumChannels (o.numChannels)
+                                                       .withBitsPerSample (o.bitsPerSample).withMetadataValues (meta)
+                                                       .withQualityOptionIndex (o.qualityOptionIndex);
+        if (o.sampleFormat == kf::audio::WriterOptions::SampleFormat::floatingPoint)
+            options = options.withSampleFormat (juce::AudioFormatWriterOptions::SampleFormat::floatingPoint);
+        std::unique_ptr<juce::AudioFormatWriter> w;
+        switch (kind)
+        {
+            case Kind::wav:  w = juce::WavAudioFormat().createWriterFor (out, options); break;
+            case Kind::aiff: w = juce::AiffAudioFormat().createWriterFor (out, options); break;
+            case Kind::flac: w = juce::FlacAudioFormat().createWriterFor (out, options); break;
+            case Kind::ogg:  w = juce::OggVorbisAudioFormat().createWriterFor (out, options); break;
+            case Kind::opus: w = juce::OpusAudioFormat().createWriterFor (out, options); break;
+        }
+        if (w == nullptr) return {};
+        std::vector<const float*> p;
+        for (int c = 0; c < audio.getNumChannels(); ++c) p.push_back (audio.getReadPointer (c));
+        p.push_back (nullptr);
+        w->writeFromFloatArrays (p.data(), audio.getNumChannels(), audio.getNumSamples());
+    }
+    return std::string ((const char*) mb.getData(), mb.getSize());
+}
+
+// JUCE's bytes and Kalibre's the same but for the Ogg stream number, which Kalibre's
+// were given and JUCE's drew by chance, or the order of a WAV's ASWG tags in its iXML,
+// which in JUCE's is its hash map's (system by system) and in Kalibre's their names'.
+bool sameAsJuces (const std::string& ours, const std::string& juces);
+#endif
+
 // The set: the same on every system, written fresh into the test's folder.
-std::vector<Made> writeTestSet (const File& folder)
+std::vector<Made> writeTestSet (const File& folder, int* differFromJuces = nullptr)
 {
     folder.deleteRecursively();
     folder.createDirectory();
     std::mt19937 rng (195);
     std::vector<Made> made;
-    WavAudioFormat wav;
-    AiffAudioFormat aiff;
-    FlacAudioFormat flac;
-    OggVorbisAudioFormat ogg;
     const double rates[] = { 44100, 48000, 96000, 192000 };
     const int channelCounts[] = { 1, 2, 6, 8 };
+    auto writeOne = [&] (Kind kind, const File& f, const Sound& audio, const kf::audio::WriterOptions& o)
+    {
+        const bool ok = write (kind, f, audio, o);
+       #if KALIBRE_TESTS_ASK_JUCE
+        if (differFromJuces != nullptr)
+        {
+            std::string ours;
+            f.loadFileAsData (ours);
+            const auto theirs = juceWrote (kind, audio, o);
+            if (ok != ! theirs.empty() || (ok && ! sameAsJuces (ours, theirs)))
+                if (++*differFromJuces <= 10) std::printf ("    %s: not JUCE's bytes\n", f.getFileName().toRawUTF8());
+        }
+       #else
+        (void) differFromJuces;
+       #endif
+        return ok;
+    };
     for (const int bits : { 8, 16, 24, 32 })
         for (const bool asFloat : { false, true })
         {
@@ -106,31 +217,31 @@ std::vector<Made> writeTestSet (const File& folder)
                     const int frames = (int) (rate * 0.75) + (int) (rng() % 1000);
                     const auto audio = sound (ch, frames, rate, rng);
                     const auto name = String (bits) + (asFloat ? "f" : "") + "-" + String ((int) rate) + "-" + String (ch);
-                    std::unordered_map<String, String> meta;
+                    kf::audio::Metadata meta;
                     if (ch == 2 && rate == 48000)   // the tags Kalibre reads and writes
                     {
-                        meta = { { WavAudioFormat::bwavDescription, "Kalibre test" }, { WavAudioFormat::bwavOriginator, "Kalibre" },
-                                 { WavAudioFormat::bwavOriginationDate, "2026-12-12" }, { WavAudioFormat::bwavTimeReference, "48000" },
+                        meta = { { "bwav description", "Kalibre test" }, { "bwav originator", "Kalibre" },
+                                 { "bwav origination date", "2026-12-12" }, { "bwav time reference", "48000" },
                                  { "NumSampleLoops", "1" }, { "Loop0Start", "100" }, { "Loop0End", String (frames - 100) }, { "Loop0Type", "0" },
                                  { "NumCuePoints", "1" }, { "Cue0Identifier", "1" }, { "Cue0Offset", "2400" },
-                                 { WavAudioFormat::riffInfoArtist, "Kalibre" }, { WavAudioFormat::riffInfoTitle, "Test \xc3\xa9" } };
+                                 { "IART", "Kalibre" }, { "INAM", String ("Test \xc3\xa9") } };
                     }
                     const auto w = folder.getChildFile ("wav-" + name + ".wav");
-                    if (write (wav, w, audio, rate, bits, asFloat, meta)) made.push_back ({ w, ch, bits, rate, frames });
+                    if (writeOne (Kind::wav, w, audio, optionsFor (rate, ch, bits, asFloat, meta))) made.push_back ({ w, ch, bits, rate, frames });
                     if (! asFloat)
                     {
                         const auto a = folder.getChildFile ("aiff-" + name + ".aiff");
-                        if (write (aiff, a, audio, rate, bits, false)) made.push_back ({ a, ch, bits, rate, frames });
+                        if (writeOne (Kind::aiff, a, audio, optionsFor (rate, ch, bits))) made.push_back ({ a, ch, bits, rate, frames });
                     }
                     if ((bits == 16 || bits == 24) && ! asFloat && ch <= 8 && rate <= 96000)
                     {
                         const auto fl = folder.getChildFile ("flac-" + name + ".flac");
-                        if (write (flac, fl, audio, rate, bits, false)) made.push_back ({ fl, ch, bits, rate, frames });
+                        if (writeOne (Kind::flac, fl, audio, optionsFor (rate, ch, bits))) made.push_back ({ fl, ch, bits, rate, frames });
                     }
                     if (bits == 16 && ch <= 2 && rate <= 48000)
                     {
                         const auto o = folder.getChildFile ("ogg-" + name + ".ogg");
-                        if (write (ogg, o, audio, rate, 16, false)) made.push_back ({ o, ch, bits, rate, frames });
+                        if (writeOne (Kind::ogg, o, audio, optionsFor (rate, ch, 16))) made.push_back ({ o, ch, bits, rate, frames });
                     }
                 }
         }
@@ -139,20 +250,20 @@ std::vector<Made> writeTestSet (const File& folder)
     for (auto& m : made)
     {
         if (! m.file.hasFileExtension ("wav;aiff") || m.channels != 2 || m.rate != 44100) continue;
-        MemoryBlock bytes;
+        std::string bytes;
         m.file.loadFileAsData (bytes);
         const auto stem = m.file.getFileNameWithoutExtension();
         const auto ext = m.file.getFileExtension();
         const auto cut = folder.getChildFile ("damaged-cut-" + stem + ext);
-        cut.replaceWithData (bytes.getData(), bytes.getSize() * 2 / 3);
+        cut.replaceWithData (bytes.data(), bytes.size() * 2 / 3);
         damaged.push_back ({ cut, m.channels, m.bits, m.rate, m.frames, true });
         const auto head = folder.getChildFile ("damaged-header-" + stem + ext);
-        head.replaceWithData (bytes.getData(), jmin<size_t> (bytes.getSize(), 60));
+        head.replaceWithData (bytes.data(), std::min<size_t> (bytes.size(), 60));
         damaged.push_back ({ head, m.channels, m.bits, m.rate, m.frames, true });
-        MemoryBlock wrong (bytes);
-        if (wrong.getSize() > 48) { wrong[40] = (char) 0xff; wrong[41] = (char) 0xff; wrong[42] = (char) 0x7f; }
+        std::string wrong (bytes);
+        if (wrong.size() > 48) { wrong[40] = (char) 0xff; wrong[41] = (char) 0xff; wrong[42] = (char) 0x7f; }
         const auto bad = folder.getChildFile ("damaged-size-" + stem + ext);
-        bad.replaceWithData (wrong.getData(), wrong.getSize());
+        bad.replaceWithData (wrong.data(), wrong.size());
         damaged.push_back ({ bad, m.channels, m.bits, m.rate, m.frames, true });
     }
     const auto empty = folder.getChildFile ("damaged-empty.wav");
@@ -166,47 +277,87 @@ double msSince (std::chrono::steady_clock::time_point t)
 {
     return std::chrono::duration<double, std::milli> (std::chrono::steady_clock::now() - t).count();
 }
+template <typename Fn> double timed (Fn&& fn)
+{
+    const auto t0 = std::chrono::steady_clock::now();
+    fn();
+    return msSince (t0);
+}
+
+std::string bytesOf (const File& f)
+{
+    std::string b;
+    f.loadFileAsData (b);
+    return b;
+}
+
+#if KALIBRE_TESTS_ASK_JUCE
+using JuceReader = juce::AudioFormatReader;
+std::unique_ptr<JuceReader> juceReads (juce::AudioFormat&& format, const std::string& bytes)
+{
+    return std::unique_ptr<JuceReader> (format.createReaderFor (new juce::MemoryInputStream (bytes.data(), bytes.size(), true), true));
+}
+std::unique_ptr<JuceReader> juceReads (juce::AudioFormat&& format, const File& f)
+{
+    return std::unique_ptr<JuceReader> (format.createReaderFor (juce::File (f.getFullPathName().toRawUTF8()).createInputStream().release(), true));
+}
+juce::File asJuce (const File& f) { return juce::File (juce::String::fromUTF8 (f.getFullPathName().toRawUTF8())); }
+#endif
+
+// Kalibre's answers against JUCE's: one line a file. JUCE's are kept for this system
+// (recorded while it's here, and checked against what's kept); once JUCE has gone,
+// Kalibre's are checked against the kept ones alone. While JUCE is here the first few
+// lines that differ are shown both ways.
+int apartFromJuce (const kf::String& name, const std::vector<std::string>& ours, const std::vector<std::string>& juces)
+{
+   #if KALIBRE_TESTS_ASK_JUCE
+    int shown = 0;
+    for (size_t i = 0; i < std::min (ours.size(), juces.size()); ++i)
+        if (ours[i] != juces[i] && ++shown <= 8)
+            std::printf ("    case %d\n      Kalibre's: %s\n      JUCE's:    %s\n", (int) i, ours[i].substr (0, 500).c_str(), juces[i].substr (0, 500).c_str());
+    if (ours.size() != juces.size()) std::printf ("    %zu cases, JUCE %zu\n", ours.size(), juces.size());
+    refs::keepOnThisSystem (name, juces);
+   #endif
+    return refs::differingOnThisSystem (name, ours, juces);
+}
 } // namespace
 
-TEST ("audio files (0195, layer 1): a test set of every kind Kalibre reads, written by JUCE and read back by JUCE, timed")
+TEST ("audio files (0195, layer 1): a test set of every kind Kalibre reads, written by Kalibre's own writers as JUCE's wrote it, read back and timed")
 {
-    const auto folder = File::getSpecialLocation (File::tempDirectory).getChildFile ("KalibreTests").getChildFile ("Audio File Set");
-    const auto set = writeTestSet (folder);
+    const auto folder = testFolder ("Audio File Set");
+    int notJuces = 0;
+    const auto set = writeTestSet (folder, &notJuces);
     CHECK (set.size() > 100);
 
-    AudioFormatManager fm;
-    fm.registerBasicFormats();
-    struct Kind { int files = 0; double openMs = 0, readMs = 0, middleMs = 0; int64 bytes = 0; };
-    std::map<String, Kind> kinds;
+    struct Times { int files = 0; double openMs = 0, readMs = 0, middleMs = 0; int64 bytes = 0; };
+    std::map<std::string, Times> kinds;
     int readWhole = 0, refused = 0, damagedRead = 0;
     for (auto& m : set)
     {
-        const auto kind = m.damaged ? String ("damaged") : m.file.getFileName().upToFirstOccurrenceOf ("-", false, false);
+        const auto kind = m.damaged ? std::string ("damaged") : m.file.getFileName().upToFirstOccurrenceOf ("-", false, false).toStdString();
         auto& k = kinds[kind];
         ++k.files;
         k.bytes += m.file.getSize();
-        auto t = std::chrono::steady_clock::now();
-        std::unique_ptr<AudioFormatReader> r (fm.createReaderFor (m.file));
-        k.openMs += msSince (t);
+        std::unique_ptr<kf::audio::Reader> r;
+        k.openMs += timed ([&] { r = kf::audio::Reader::open (m.file); });
         if (! r) { ++refused; continue; }
         if (m.damaged) { ++damagedRead; continue; }
         CHECK_EQ ((int) r->numChannels, m.channels);
         CHECK_EQ ((int) r->sampleRate, (int) m.rate);
         if (! m.file.hasFileExtension ("ogg")) CHECK_EQ ((int64) r->lengthInSamples, m.frames);   // Ogg pads its last page
-        AudioBuffer<float> all ((int) r->numChannels, (int) r->lengthInSamples);
-        t = std::chrono::steady_clock::now();
-        if (r->read (&all, 0, (int) r->lengthInSamples, 0, true, true)) ++readWhole;
-        k.readMs += msSince (t);
-        AudioBuffer<float> second ((int) r->numChannels, (int) r->sampleRate);
-        t = std::chrono::steady_clock::now();
-        r->read (&second, 0, jmin ((int) r->sampleRate, (int) (r->lengthInSamples / 2)), r->lengthInSamples / 4, true, true);
-        k.middleMs += msSince (t);
+        Sound all ((int) r->numChannels, (int) r->lengthInSamples);
+        k.readMs += timed ([&] { if (r->read (all.getArrayOfWritePointers(), all.getNumChannels(), 0, all.getNumSamples())) ++readWhole; });
+        Sound second ((int) r->numChannels, (int) r->sampleRate);
+        k.middleMs += timed ([&] { r->read (second.getArrayOfWritePointers(), second.getNumChannels(), r->lengthInSamples / 4,
+                                            std::min ((int) r->sampleRate, (int) (r->lengthInSamples / 2))); });
     }
-    std::printf ("    %d files: %d read whole, %d refused, %d damaged ones JUCE still opens\n", (int) set.size(), readWhole, refused, damagedRead);
+    std::printf ("    %d files: %d read whole, %d refused, %d damaged ones still opened; %d not JUCE's bytes\n", (int) set.size(), readWhole, refused, damagedRead, notJuces);
     for (auto& [name, k] : kinds)
-        std::printf ("    %-8s %3d files %8.1f MB   open %7.2f ms   read %8.1f ms   a second from the middle %7.2f ms\n", name.toRawUTF8(),
+        std::printf ("    %-8s %3d files %8.1f MB   open %7.2f ms   read %8.1f ms   a second from the middle %7.2f ms\n", name.c_str(),
                      k.files, (double) k.bytes / 1.0e6, k.openMs, k.readMs, k.middleMs);
     CHECK (refused >= 1);   // the empty file at least
+    CHECK_EQ (notJuces, 0);
+    folder.deleteRecursively();
 }
 
 //==============================================================================
@@ -214,70 +365,6 @@ TEST ("audio files (0195, layer 1): a test set of every kind Kalibre reads, writ
 
 namespace
 {
-// What a reader reports, side by side.
-std::string headerOf (const AudioFormatReader* r)
-{
-    if (r == nullptr) return "refused";
-    return std::to_string (r->sampleRate) + " Hz, " + std::to_string (r->numChannels) + " ch, " + std::to_string (r->bitsPerSample)
-         + " bits" + (r->usesFloatingPointData ? " float" : "") + ", " + std::to_string (r->lengthInSamples) + " frames";
-}
-
-std::string headerOf (const kf::audio::Reader* r)
-{
-    if (r == nullptr) return "refused";
-    return std::to_string (r->sampleRate) + " Hz, " + std::to_string (r->numChannels) + " ch, " + std::to_string (r->bitsPerSample)
-         + " bits" + (r->usesFloatingPointData ? " float" : "") + ", " + std::to_string (r->lengthInSamples) + " frames";
-}
-
-std::map<std::string, std::string> metadataOf (const AudioFormatReader& r)
-{
-    std::map<std::string, std::string> m;
-    for (int i = 0; i < r.metadataValues.size(); ++i)
-        m[r.metadataValues.getAllKeys()[i].toStdString()] = r.metadataValues.getAllValues()[i].toStdString();
-    return m;
-}
-
-std::map<std::string, std::string> metadataOf (const kf::audio::Reader& r)
-{
-    std::map<std::string, std::string> m;
-    for (auto& [k, v] : r.metadata) m[k.toStdString()] = v.toStdString();
-    return m;
-}
-
-std::string differenceIn (const std::map<std::string, std::string>& a, const std::map<std::string, std::string>& b)
-{
-    for (auto& [k, v] : a)
-    {
-        auto it = b.find (k);
-        if (it == b.end()) return "JUCE has \"" + k + "\" = \"" + v + "\", kf hasn't";
-        if (it->second != v) return "\"" + k + "\": JUCE \"" + v + "\", kf \"" + it->second + "\"";
-    }
-    for (auto& [k, v] : b)
-        if (a.find (k) == a.end()) return "kf has \"" + k + "\" = \"" + v + "\", JUCE hasn't";
-    return {};
-}
-
-// The same stretch read by both, more channels asked for than the file has;
-// empty when every float is the same, bit for bit.
-std::string samplesDiffer (AudioFormatReader& j, kf::audio::Reader& k, int64 start, int num)
-{
-    const int channels = (int) jmin<unsigned int> (j.numChannels, 8) + 1;
-    std::vector<std::vector<float>> a ((size_t) channels, std::vector<float> ((size_t) num, 7.0f));
-    std::vector<std::vector<float>> b ((size_t) channels, std::vector<float> ((size_t) num, 7.0f));
-    std::vector<float*> pa, pb;
-    for (int c = 0; c < channels; ++c) { pa.push_back (a[(size_t) c].data()); pb.push_back (b[(size_t) c].data()); }
-    const bool okA = j.read (pa.data(), channels, start, num);
-    const bool okB = k.read (pb.data(), channels, start, num);
-    if (okA != okB) return "read gave " + std::to_string (okA) + " and " + std::to_string (okB);
-    for (int c = 0; c < channels; ++c)
-        if (std::memcmp (a[(size_t) c].data(), b[(size_t) c].data(), sizeof (float) * (size_t) num) != 0)
-            for (int i = 0; i < num; ++i)
-                if (std::memcmp (&a[(size_t) c][(size_t) i], &b[(size_t) c][(size_t) i], sizeof (float)) != 0)
-                    return "channel " + std::to_string (c) + ", frame " + std::to_string (start + i) + ": JUCE "
-                         + std::to_string (a[(size_t) c][(size_t) i]) + ", kf " + std::to_string (b[(size_t) c][(size_t) i]);
-    return {};
-}
-
 // Whether JUCE's AIFF reader reaches the sound chunk, walking the chunks as
 // it does: it stops at a chunk longer than what's left of the file, a
 // version or rate it can't take, or a compression it doesn't know. If it
@@ -312,96 +399,243 @@ bool juceFindsAiffSound (const std::string& b)
     return false;
 }
 
-// Where JUCE's AIFF reader never reached the sound: Kalibre's reads silence.
-std::string silentWhereNoSound (kf::audio::Reader& k)
+// What either reader says of a file, the same words for both.
+std::string formatOf (const kf::audio::Reader& r) { return r.formatName.toStdString(); }
+std::map<std::string, std::string> metadataOf (const kf::audio::Reader& r)
 {
-    const int channels = (int) k.numChannels;
-    const int num = (int) jmin<int64> (k.lengthInSamples, 200'000);
-    if (channels <= 0 || num <= 0) return {};
-    std::vector<std::vector<float>> b ((size_t) channels, std::vector<float> ((size_t) num, 7.0f));
-    std::vector<float*> pb;
-    for (auto& c : b) pb.push_back (c.data());
-    k.read (pb.data(), channels, 0, num);
-    for (int c = 0; c < channels; ++c)
-        for (int i = 0; i < num; ++i)
-            if (b[(size_t) c][(size_t) i] != 0.0f)
-                return "no sound chunk, but kf read " + std::to_string (b[(size_t) c][(size_t) i]) + " at frame " + std::to_string (i);
-    return {};
+    std::map<std::string, std::string> m;
+    for (auto& [k, v] : r.metadata) m[k.toStdString()] = v.toStdString();
+    return m;
+}
+void levelsOf (kf::audio::Reader& r, int64 from, int64 count, int channels, float* lowHigh)
+{
+    kf::audio::Reader::Levels l[2];
+    r.readMaxLevels (from, count, l, channels);
+    for (int c = 0; c < channels; ++c) { lowHigh[2 * c] = l[c].lowest; lowHigh[2 * c + 1] = l[c].highest; }
+}
+#if KALIBRE_TESTS_ASK_JUCE
+std::string formatOf (const JuceReader& r) { return r.getFormatName().toStdString(); }
+std::map<std::string, std::string> metadataOf (const JuceReader& r)
+{
+    std::map<std::string, std::string> m;
+    for (int i = 0; i < r.metadataValues.size(); ++i)
+        m[r.metadataValues.getAllKeys()[i].toStdString()] = r.metadataValues.getAllValues()[i].toStdString();
+    return m;
+}
+void levelsOf (JuceReader& r, int64 from, int64 count, int channels, float* lowHigh)
+{
+    juce::Range<float> l[2];
+    r.readMaxLevels (from, count, l, channels);
+    for (int c = 0; c < channels; ++c) { lowHigh[2 * c] = l[c].getStart(); lowHigh[2 * c + 1] = l[c].getEnd(); }
+}
+#endif
+
+template <typename R> std::string headerOf (const R* r)
+{
+    if (r == nullptr) return "refused";
+    return std::to_string (r->sampleRate) + " Hz, " + std::to_string (r->numChannels) + " ch, " + std::to_string (r->bitsPerSample)
+         + " bits" + (r->usesFloatingPointData ? " float" : "") + ", " + std::to_string (r->lengthInSamples) + " frames";
 }
 
-// Everything both readers say about one file; empty when they agree.
-std::string compareReaders (AudioFormatReader* j, kf::audio::Reader* k, bool readAll, const std::string& bytes)
+template <typename R> std::string tagsOf (const R& r)
 {
-    const bool aiffWithoutSound = j != nullptr && k != nullptr && j->getFormatName() == "AIFF file" && ! juceFindsAiffSound (bytes);
-    if (headerOf (j) != headerOf (k) && ! aiffWithoutSound)
-        return "JUCE: " + headerOf (j) + "; kf: " + headerOf (k);
-    if (j == nullptr || k == nullptr) return {};
-    if (j->getFormatName().toStdString() != k->formatName.toStdString()) return "named " + j->getFormatName().toStdString() + " and " + k->formatName.toStdString();
-    if (auto d = differenceIn (metadataOf (*j), metadataOf (*k)); ! d.empty()) return "metadata: " + d;
-    if (aiffWithoutSound) return silentWhereNoSound (*k);
-    const auto length = j->lengthInSamples;
-    if (readAll && length > 0 && length < 20'000'000)
-        if (auto d = samplesDiffer (*j, *k, 0, (int) length); ! d.empty()) return d;
+    std::string s;
+    for (auto& [k, v] : metadataOf (r)) s += k + "=" + v + "|";
+    return s;
+}
+
+// A stretch read, more channels asked for than the file has, each set to 7 first: whether
+// the read said it worked, and a fingerprint of every float, bit for bit.
+template <typename R> std::string readOf (R& r, int64 start, int num)
+{
+    const int channels = (int) std::min<unsigned int> ((unsigned int) r.numChannels, 8) + 1;
+    std::vector<std::vector<float>> a ((size_t) channels, std::vector<float> ((size_t) std::max (0, num), 7.0f));
+    std::vector<float*> p;
+    for (auto& c : a) p.push_back (c.data());
+    const bool ok = r.read (p.data(), channels, start, num);
+    refs::Fingerprinter f;
+    for (auto& c : a) f.add (c.data(), sizeof (float) * c.size());
+    return (ok ? "read " : "failed ") + f.hex();
+}
+
+// The Sounds tab's waveform scan (LibraryScanner): the loudest of each of 400 stretches,
+// the last running past the end.
+template <typename R> std::string levelsOf (R& r)
+{
+    const int channels = (int) std::min<unsigned int> (2, (unsigned int) r.numChannels);
+    const auto total = (int64) r.lengthInSamples;
+    refs::Fingerprinter f;
+    for (int i = 0; i < 400; ++i)
+    {
+        const auto from = total * i / 400 - (i == 399 ? 50 : 0);
+        const auto count = total * (i + 1) / 400 - from + (i == 399 ? 100 : 0);
+        float lowHigh[4] {};
+        levelsOf (r, from, count, channels, lowHigh);
+        f.add (lowHigh, sizeof (lowHigh));
+    }
+    return "levels " + f.hex();
+}
+
+// Reads in an order chosen by chance, as playing and scrubbing would: onwards, back,
+// before the start, past the end, long and short. Chosen once from Kalibre's length,
+// and given to both readers.
+using Reads = std::vector<std::pair<int64, int>>;
+Reads randomReads (int64 lengthInSamples, std::mt19937& rng, int reads)
+{
+    auto pick = [&rng] (int n) { return n <= 0 ? 0 : (int) (rng() % (uint32) n); };
+    const auto length = (int) std::min<int64> (lengthInSamples, 50'000'000);
+    Reads out;
+    int64 next = 0;
+    for (int i = 0; i < reads; ++i)
+    {
+        int64 start;
+        switch (pick (5))
+        {
+            case 0: case 1: start = next; break;                            // onwards
+            case 2: start = pick (length + 200) - 100; break;               // anywhere
+            case 3: start = next - pick (5000); break;                      // a little back
+            default: start = length - pick (300); break;                    // near the end
+        }
+        const int num = 1 + (pick (4) == 0 ? pick (20000) : pick (700));
+        out.push_back ({ start, num });
+        next = start + num;
+    }
+    return out;
+}
+
+// Everything a reader says of one file and reads from it, as one line: its header, name
+// and tags, the whole file read (when asked), five stretches (the start, before it, the
+// end, the middle, past the end), the reads given, and the waveform levels (when asked).
+// Where JUCE's AIFF reader never reached the sound (it then reads memory it never set),
+// only what's said of the file, and that Kalibre's reads silence.
+struct Asked { bool readAll = true; Reads reads; bool levels = false; };
+
+template <typename R> std::string answersOf (R* r, const std::string& bytes, const Asked& asked = {})
+{
+    if (r == nullptr) return "refused";
+    if (formatOf (*r) == "AIFF file" && ! juceFindsAiffSound (bytes))
+    {
+        std::string line = "AIFF file, the sound not reached; " + tagsOf (*r);
+        if constexpr (std::is_same_v<R, kf::audio::Reader>)
+        {
+            const int channels = (int) r->numChannels;
+            const int num = (int) std::min<int64> (r->lengthInSamples, 200'000);
+            bool silent = true;
+            if (channels > 0 && num > 0)
+            {
+                std::vector<std::vector<float>> b ((size_t) channels, std::vector<float> ((size_t) num, 7.0f));
+                std::vector<float*> pb;
+                for (auto& c : b) pb.push_back (c.data());
+                r->read (pb.data(), channels, 0, num);
+                for (auto& c : b)
+                    for (auto x : c) silent = silent && x == 0.0f;
+            }
+            return line + (silent ? "; silent" : "; sound read where there's none");
+        }
+        else
+            return line + "; silent";
+    }
+    std::string line = headerOf (r) + "; " + formatOf (*r) + "; " + tagsOf (*r);
+    const auto length = (int64) r->lengthInSamples;
+    if (asked.readAll && length > 0 && length < 20'000'000) line += "; whole " + readOf (*r, 0, (int) length);
     for (const auto [start, num] : { std::pair<int64, int> { 0, 300 }, { -50, 200 }, { length - 120, 300 }, { length / 2, 257 }, { length + 10, 40 } })
-        if (auto d = samplesDiffer (*j, *k, start, num); ! d.empty()) return d;
-    return {};
+        line += "; " + readOf (*r, start, num);
+    if (! asked.reads.empty())
+    {
+        refs::Fingerprinter f;
+        for (const auto& [start, num] : asked.reads) f.add (readOf (*r, start, num));
+        line += "; " + std::to_string (asked.reads.size()) + " reads " + f.hex();
+    }
+    if (asked.levels && length > 0 && length < 20'000'000) line += "; " + levelsOf (*r);
+    return line;
 }
 
-std::string bytesOf (const File& f)
+#if KALIBRE_TESTS_ASK_JUCE
+bool sameButTheStreamNumber (std::string a, std::string b)
 {
-    MemoryBlock mb;
-    f.loadFileAsData (mb);
-    return mb.toString().isEmpty() && mb.getSize() == 0 ? std::string() : std::string ((const char*) mb.getData(), mb.getSize());
+    if (a == b) return true;
+    if (a.size() != b.size() || a.compare (0, 4, "OggS") != 0) return false;
+    // Each page's serial number and checksum left out.
+    for (auto* s : { &a, &b })
+        for (size_t at = 0; at + 27 <= s->size() && s->compare (at, 4, "OggS") == 0;)
+        {
+            for (size_t i = 14; i < 18; ++i) (*s)[at + i] = 0;
+            for (size_t i = 22; i < 26; ++i) (*s)[at + i] = 0;
+            const size_t segments = (uint8) (*s)[at + 26];
+            if (at + 27 + segments > s->size()) break;
+            size_t body = 0;
+            for (size_t i = 0; i < segments; ++i) body += (uint8) (*s)[at + 27 + i];
+            at += 27 + segments + body;
+        }
+    return a == b;
 }
+
+// A WAV's iXML chunk, its lines in order of their text.
+std::string withIxmlSorted (std::string b)
+{
+    const auto at = b.find ("iXML");
+    if (at == std::string::npos || at + 8 > b.size()) return b;
+    uint32 size = 0;
+    std::memcpy (&size, b.data() + at + 4, 4);
+    if (at + 8 + size > b.size()) return b;
+    std::vector<std::string> lines;
+    std::string body = b.substr (at + 8, size), line;
+    for (char c : body) { line += c; if (c == '\n') { lines.push_back (line); line.clear(); } }
+    lines.push_back (line);
+    std::sort (lines.begin(), lines.end());
+    body.clear();
+    for (auto& l : lines) body += l;
+    return b.replace (at + 8, size, body);
+}
+
+bool sameAsJuces (const std::string& ours, const std::string& juces)
+{
+    return sameButTheStreamNumber (ours, juces) || (ours.size() == juces.size() && withIxmlSorted (ours) == withIxmlSorted (juces));
+}
+#endif
 } // namespace
 
 TEST ("audio files (0195, layer 2): every WAV and AIFF in the test set reads the same through Kalibre's own reader as JUCE's, tag for tag and sample for sample, and is timed")
 {
-    const auto folder = File::getSpecialLocation (File::tempDirectory).getChildFile ("KalibreTests").getChildFile ("Audio File Set 2");
+    const auto folder = testFolder ("Audio File Set 2");
     const auto set = writeTestSet (folder);
-    WavAudioFormat wav;
-    AiffAudioFormat aiff;
-    int compared = 0, opened = 0, mismatched = 0;
+    int compared = 0, opened = 0;
     struct Times { double juceOpen = 0, juceRead = 0, kfOpen = 0, kfRead = 0; int files = 0; };
-    std::map<String, Times> times;
+    std::map<std::string, Times> times;
+    std::vector<std::string> ours, juces;
     for (auto& m : set)
     {
         const bool isWav = m.file.hasFileExtension ("wav"), isAiff = m.file.hasFileExtension ("aiff");
         if (! isWav && ! isAiff) continue;
         ++compared;
-        auto& t = times[m.damaged ? String ("damaged") : String (isWav ? "wav" : "aiff")];
+        auto& t = times[m.damaged ? "damaged" : isWav ? "wav" : "aiff"];
         ++t.files;
+        const auto bytes = bytesOf (m.file);
 
-        auto clock = std::chrono::steady_clock::now();
-        std::unique_ptr<AudioFormatReader> j (isWav ? wav.createReaderFor (m.file.createInputStream().release(), true)
-                                                    : aiff.createReaderFor (m.file.createInputStream().release(), true));
-        t.juceOpen += msSince (clock);
-        clock = std::chrono::steady_clock::now();
-        auto k = isWav ? kf::audio::Reader::openWav (m.file) : kf::audio::Reader::openAiff (m.file);
-        t.kfOpen += msSince (clock);
-
-        if (j != nullptr && k != nullptr && j->lengthInSamples > 0 && j->lengthInSamples < 20'000'000)
+        std::unique_ptr<kf::audio::Reader> k;
+        t.kfOpen += timed ([&] { k = isWav ? kf::audio::Reader::openWav (m.file) : kf::audio::Reader::openAiff (m.file); });
+        if (k != nullptr && k->lengthInSamples > 0 && k->lengthInSamples < 20'000'000)
         {
             ++opened;
-            AudioBuffer<float> a ((int) j->numChannels, (int) j->lengthInSamples), b ((int) k->numChannels, (int) k->lengthInSamples);
-            clock = std::chrono::steady_clock::now();
-            j->read (a.getArrayOfWritePointers(), a.getNumChannels(), 0, a.getNumSamples());
-            t.juceRead += msSince (clock);
-            clock = std::chrono::steady_clock::now();
-            k->read (b.getArrayOfWritePointers(), b.getNumChannels(), 0, b.getNumSamples());
-            t.kfRead += msSince (clock);
+            Sound b ((int) k->numChannels, (int) k->lengthInSamples);
+            t.kfRead += timed ([&] { k->read (b.getArrayOfWritePointers(), b.getNumChannels(), 0, b.getNumSamples()); });
         }
-
-        const auto d = compareReaders (j.get(), k.get(), true, bytesOf (m.file));
-        if (! d.empty())
+        ours.push_back (m.file.getFileName().toStdString() + ": " + answersOf (k.get(), bytes));
+       #if KALIBRE_TESTS_ASK_JUCE
+        std::unique_ptr<JuceReader> j;
+        t.juceOpen += timed ([&] { j = isWav ? juceReads (juce::WavAudioFormat(), m.file) : juceReads (juce::AiffAudioFormat(), m.file); });
+        if (j != nullptr && j->lengthInSamples > 0 && j->lengthInSamples < 20'000'000)
         {
-            ++mismatched;
-            std::printf ("    %s: %s\n", m.file.getFileName().toRawUTF8(), d.c_str());
+            juce::AudioBuffer<float> a ((int) j->numChannels, (int) j->lengthInSamples);
+            t.juceRead += timed ([&] { j->read (a.getArrayOfWritePointers(), a.getNumChannels(), 0, a.getNumSamples()); });
         }
+        juces.push_back (m.file.getFileName().toStdString() + ": " + answersOf (j.get(), bytes));
+       #endif
     }
-    std::printf ("    %d WAV and AIFF files compared, %d opened by both, %d differ\n", compared, opened, mismatched);
+    const int mismatched = apartFromJuce ("audio-files/wav-aiff-set", ours, juces);
+    std::printf ("    %d WAV and AIFF files compared, %d opened, %d differ from JUCE's\n", compared, opened, mismatched);
     for (auto& [name, t] : times)
-        std::printf ("    %-8s %3d files   JUCE open %7.2f ms read %8.1f ms   kf open %7.2f ms read %8.1f ms\n", name.toRawUTF8(),
+        std::printf ("    %-8s %3d files   JUCE open %7.2f ms read %8.1f ms   kf open %7.2f ms read %8.1f ms\n", name.c_str(),
                      t.files, t.juceOpen, t.juceRead, t.kfOpen, t.kfRead);
     CHECK (compared > 100);
     CHECK (opened > 90);
@@ -411,9 +645,9 @@ TEST ("audio files (0195, layer 2): every WAV and AIFF in the test set reads the
 
 namespace
 {
-// Made-up files: written by JUCE's writers with tags chosen by chance, then
-// often damaged by chance (cut, bytes changed, a chunk's size made wrong).
-std::string madeUp (std::mt19937& rng, bool asAiff)
+// Made-up files: written by Kalibre's writer (JUCE's bytes) with tags chosen by
+// chance, then often damaged by chance (cut, bytes changed, a chunk's size made wrong).
+std::string madeUp (std::mt19937& rng, bool asAiff, int* notJuces = nullptr)
 {
     auto pick = [&rng] (int n) { return (int) (rng() % (uint32) n); };
     const int channels = 1 + pick (3);
@@ -423,7 +657,7 @@ std::string madeUp (std::mt19937& rng, bool asAiff)
     const double rate = (double) (8000 + pick (190000));
     const int frames = pick (400);
 
-    AudioBuffer<float> audio (channels, frames);
+    Sound audio (channels, frames);
     for (int c = 0; c < channels; ++c)
         for (int i = 0; i < frames; ++i)
             audio.setSample (c, i, (float) ((int) (rng() % 20001) - 10000) / 9000.0f);   // a little past full scale, too
@@ -441,26 +675,21 @@ std::string madeUp (std::mt19937& rng, bool asAiff)
                            "acid one shot", "acid root set", "acid root note", "acid beats", "acid denominator", "acid numerator",
                            "acid tempo", "acid stretch", "international standard recording code", "tracktion loop info",
                            "IXML_VERSION", "project", "category", "tempo", "notes", "apple one shot", "apple beats", "apple key" };
-    std::unordered_map<String, String> meta;
+    kf::audio::Metadata meta;
     const int numTags = pick (3) == 0 ? 0 : pick (12);
     for (int i = 0; i < numTags; ++i)
     {
         const String key = keys[pick ((int) std::size (keys))];
-        meta[key] = pick (2) == 0 ? String (pick (5000) - 100) : String::fromUTF8 (texts[pick ((int) std::size (texts))]);
+        meta[key] = pick (2) == 0 ? String (pick (5000) - 100) : String (texts[pick ((int) std::size (texts))]);
     }
 
-    MemoryBlock mb;
-    {
-        std::unique_ptr<OutputStream> out = std::make_unique<MemoryOutputStream> (mb, false);
-        auto options = AudioFormatWriterOptions().withSampleRate (rate).withNumChannels (channels)
-                                                 .withBitsPerSample (bits).withMetadataValues (meta);
-        if (asFloat) options = options.withSampleFormat (AudioFormatWriterOptions::SampleFormat::floatingPoint);
-        std::unique_ptr<AudioFormatWriter> w;
-        if (asAiff) w = AiffAudioFormat().createWriterFor (out, options);
-        else w = WavAudioFormat().createWriterFor (out, options);
-        if (w != nullptr) w->writeFromAudioSampleBuffer (audio, 0, frames);
-    }
-    std::string bytes ((const char*) mb.getData(), mb.getSize());
+    const auto o = optionsFor (rate, channels, bits, asFloat, meta);
+    std::string bytes = written (asAiff ? Kind::aiff : Kind::wav, audio, o);
+   #if KALIBRE_TESTS_ASK_JUCE
+    if (notJuces != nullptr && ! sameAsJuces (bytes, juceWrote (asAiff ? Kind::aiff : Kind::wav, audio, o))) ++*notJuces;
+   #else
+    (void) notJuces;
+   #endif
     if (bytes.empty()) return bytes;
 
     switch (pick (6))
@@ -492,23 +721,26 @@ std::string madeUp (std::mt19937& rng, bool asAiff)
 TEST ("audio files (0195, layer 2): thousands of made-up WAV and AIFF files, whole or damaged, read the same by Kalibre's own reader as by JUCE's")
 {
     std::mt19937 rng (19502);
-    int files = 0, opened = 0, mismatched = 0;
+    int files = 0, opened = 0, notJuces = 0;
+    std::vector<std::string> ours, juces;
     for (int n = 0; n < 3000; ++n)
     {
         const bool asAiff = n % 3 == 2;
-        const auto bytes = madeUp (rng, asAiff);
+        const auto bytes = madeUp (rng, asAiff, &notJuces);
         ++files;
-        auto* in = new MemoryInputStream (bytes.data(), bytes.size(), true);
-        std::unique_ptr<AudioFormatReader> j (asAiff ? AiffAudioFormat().createReaderFor (in, true) : WavAudioFormat().createReaderFor (in, true));
         auto k = asAiff ? kf::audio::Reader::aiffFromBytes (bytes) : kf::audio::Reader::wavFromBytes (bytes);
-        if (j != nullptr && k != nullptr) ++opened;
-        const auto d = compareReaders (j.get(), k.get(), true, bytes);
-        if (! d.empty() && ++mismatched <= 20)
-            std::printf ("    file %d (%s, %d bytes): %s\n", n, asAiff ? "AIFF" : "WAV", (int) bytes.size(), d.c_str());
+        if (k != nullptr) ++opened;
+        ours.push_back (answersOf (k.get(), bytes));
+       #if KALIBRE_TESTS_ASK_JUCE
+        auto j = asAiff ? juceReads (juce::AiffAudioFormat(), bytes) : juceReads (juce::WavAudioFormat(), bytes);
+        juces.push_back (answersOf (j.get(), bytes));
+       #endif
     }
-    std::printf ("    %d made-up files, %d opened by both, %d differ\n", files, opened, mismatched);
+    const int mismatched = apartFromJuce ("audio-files/wav-aiff-made-up", ours, juces);
+    std::printf ("    %d made-up files, %d opened, %d differ from JUCE's; %d not JUCE's bytes\n", files, opened, mismatched, notJuces);
     CHECK (opened > 1000);
     CHECK_EQ (mismatched, 0);
+    CHECK_EQ (notJuces, 0);
 }
 
 TEST ("audio files (0195, layer 2): text in tags reads as JUCE's does, as UTF-8, UTF-16 or Windows-1252")
@@ -517,39 +749,41 @@ TEST ("audio files (0195, layer 2): text in tags reads as JUCE's does, as UTF-8,
     const char* samples[] = { "", "a", "\xe9", "caf\xc3\xa9", "caf\xe9", "\xef\xbb\xbfhello", "\xff\xfeh\0i\0", "\xfe\xff\0h\0i",
                               "\xff\xfe\x3d\xd8\x00\xde", "ab\0cd", "\x80\x81\x9f", "\xc0\xaf", "\xed\xa0\x80", "\xf4\x90\x80\x80" };
     const int lengths[] = { 0, 1, 1, 5, 4, 8, 6, 6, 6, 5, 3, 2, 3, 4 };
-    int checked = 0;
-    for (size_t i = 0; i < std::size (samples); ++i)
-    {
-        CHECK_EQ (kf::audio::textFromData (samples[i], lengths[i]).toStdString(),
-                  String::createStringFromData (samples[i], lengths[i]).toStdString());
-        ++checked;
-    }
+    std::vector<std::string> texts;
+    for (size_t i = 0; i < std::size (samples); ++i) texts.emplace_back (samples[i], (size_t) lengths[i]);
     for (int n = 0; n < 20000; ++n)
     {
         std::string b ((size_t) (rng() % 12), '\0');
         for (auto& c : b) c = (char) (rng() % 4 == 0 ? (rng() % 0x80) : rng());
         if (rng() % 5 == 0 && b.size() >= 2) { b[0] = (char) 0xff; b[1] = (char) 0xfe; }
-        const auto juce = String::createStringFromData (b.data(), (int) b.size()).toStdString();
-        const auto own = kf::audio::textFromData (b.data(), (int) b.size()).toStdString();
-        if (juce != own)
-        {
-            std::string hex;
-            for (auto c : b) { char t[4]; std::snprintf (t, sizeof t, "%02x", (unsigned char) c); hex += t; }
-            std::printf ("    %s: JUCE %zu bytes, kf %zu bytes\n", hex.c_str(), juce.size(), own.size());
-            CHECK (juce == own);
-            break;
-        }
-        ++checked;
+        texts.push_back (b);
     }
-    CHECK (checked > 20000);
+    // Fifty texts a line, as the bytes each reads as.
+    std::vector<std::string> ours, juces;
+    for (size_t i = 0; i < texts.size(); ++i)
+    {
+        if (i % 50 == 0) { ours.emplace_back(); juces.emplace_back(); }
+        ours.back() += kf::audio::textFromData (texts[i].data(), (int) texts[i].size()).toStdString() + '\x01';
+       #if KALIBRE_TESTS_ASK_JUCE
+        juces.back() += juce::String::createStringFromData (texts[i].data(), (int) texts[i].size()).toStdString() + '\x01';
+       #endif
+    }
+   #if ! KALIBRE_TESTS_ASK_JUCE
+    juces.clear();
+   #endif
+    const int apart = apartFromJuce ("audio-files/tag-texts", ours, juces);
+    std::printf ("    %zu texts, %d lines of fifty differ from JUCE's\n", texts.size(), apart);
+    CHECK (texts.size() > 20000);
+    CHECK_EQ (apart, 0);
 }
 
 namespace
 {
-// One file written both ways, in pieces of the same sizes; empty when every byte matches.
-struct WriterCounts { int juceWrote = 0, withTags = 0, toDisk = 0, bytes = 0; };
+// One file written both ways, in pieces of the same sizes: JUCE's bytes kept as a
+// fingerprint a case (here, Kalibre's line).
+struct WriterCounts { int wrote = 0, withTags = 0, toDisk = 0, bytes = 0, juceWrote = 0; };
 
-std::string writersDiffer (std::mt19937& rng, bool asAiff, bool toDisk, WriterCounts& counts)
+std::string writtenBy (bool juces, std::mt19937& rng, bool asAiff, bool toDisk, WriterCounts& counts, std::string& line)
 {
     auto pick = [&rng] (int n) { return (int) (rng() % (uint32) n); };
     const int bitsChoices[] = { 8, 16, 24, 32 };
@@ -580,46 +814,56 @@ std::string writersDiffer (std::mt19937& rng, bool asAiff, bool toDisk, WriterCo
                            "Loop0StartIdentifier", "Loop1EndIdentifier" };
     const char* texts[] = { "", "Kalibre", "caf\xc3\xa9", "\xe2\x99\xab tune", "12", "-3", "4.5", "120.5", "0", "1", "2", "3",
                             "\xf0\x9f\x8e\xb9 keys", "GBABC2600001", "a long description that runs on and on, past what some fields hold" };
-    kf::audio::Metadata ours;
-    std::unordered_map<String, String> theirs;
+    kf::audio::Metadata tags;
     const int numTags = pick (2) == 0 ? 0 : pick (14);
     for (int i = 0; i < numTags; ++i)
     {
         const std::string key = keys[pick ((int) std::size (keys))];
         const std::string value = pick (2) == 0 ? std::to_string (pick (300) - 20) : texts[pick ((int) std::size (texts))];
-        ours[kf::String (key)] = kf::String (value);
-        theirs[String (key)] = String::fromUTF8 (value.c_str());
+        tags[kf::String (key)] = kf::String (value);
     }
+    const auto juceSplit = (uint32) rng(), ourSplit = (uint32) rng() - 1;   // not the same split as JUCE's
 
-    // JUCE's.
-    MemoryBlock mb;
-    const auto file = File::getSpecialLocation (File::tempDirectory).getChildFile ("KalibreTests").getChildFile ("kf-writer-test" + String (asAiff ? ".aiff" : ".wav"));
-    {
-        std::unique_ptr<OutputStream> out = std::make_unique<MemoryOutputStream> (mb, false);
-        auto options = AudioFormatWriterOptions().withSampleRate (rate).withNumChannels (channels)
-                                                 .withBitsPerSample (bits).withMetadataValues (theirs);
-        if (formatChoice == 1) options = options.withSampleFormat (AudioFormatWriterOptions::SampleFormat::integral);
-        if (formatChoice == 2 && bits == 32) options = options.withSampleFormat (AudioFormatWriterOptions::SampleFormat::floatingPoint);
-        std::unique_ptr<AudioFormatWriter> w = asAiff ? AiffAudioFormat().createWriterFor (out, options) : WavAudioFormat().createWriterFor (out, options);
-        if (w == nullptr) return {};
-        ++counts.juceWrote;
-        counts.withTags += numTags > 0 ? 1 : 0;
-        counts.toDisk += toDisk ? 1 : 0;
-        std::mt19937 pieces (rng());
-        for (int done = 0; done < frames;)
-        {
-            const int n = std::min (frames - done, 1 + (int) (pieces() % 1500));
-            std::vector<const float*> p;
-            for (auto& ch : audio) p.push_back (ch.data() + done);
-            p.push_back (nullptr);
-            w->writeFromFloatArrays (p.data(), channels, n);
-            if (pieces() % 4 == 0) w->flush();
-            done += n;
-        }
-    }
-    // Kalibre's.
+    char what[200];
+    std::snprintf (what, sizeof what, "%s %d bits, %d ch, %g Hz, format %d, %d frames, %d tags: ", asAiff ? "AIFF" : "WAV", bits, channels, rate, formatChoice, frames, numTags);
+    line = what;
     std::string bytes;
+    if (juces)
     {
+       #if KALIBRE_TESTS_ASK_JUCE
+        juce::MemoryBlock mb;
+        {
+            std::unique_ptr<juce::OutputStream> out = std::make_unique<juce::MemoryOutputStream> (mb, false);
+            std::unordered_map<juce::String, juce::String> theirs;
+            for (auto& [k, v] : tags) theirs[juce::String (k.toRawUTF8())] = juce::String::fromUTF8 (v.toRawUTF8());
+            auto options = juce::AudioFormatWriterOptions().withSampleRate (rate).withNumChannels (channels)
+                                                           .withBitsPerSample (bits).withMetadataValues (theirs);
+            using SF = juce::AudioFormatWriterOptions::SampleFormat;
+            if (formatChoice == 1) options = options.withSampleFormat (SF::integral);
+            if (formatChoice == 2 && bits == 32) options = options.withSampleFormat (SF::floatingPoint);
+            std::unique_ptr<juce::AudioFormatWriter> w = asAiff ? juce::AiffAudioFormat().createWriterFor (out, options)
+                                                                : juce::WavAudioFormat().createWriterFor (out, options);
+            if (w == nullptr) { line += "refused"; return {}; }
+            ++counts.juceWrote;
+            std::mt19937 pieces (juceSplit);
+            for (int done = 0; done < frames;)
+            {
+                const int n = std::min (frames - done, 1 + (int) (pieces() % 1500));
+                std::vector<const float*> p;
+                for (auto& ch : audio) p.push_back (ch.data() + done);
+                p.push_back (nullptr);
+                w->writeFromFloatArrays (p.data(), channels, n);
+                if (pieces() % 4 == 0) w->flush();
+                done += n;
+            }
+        }
+        bytes.assign ((const char*) mb.getData(), mb.getSize());
+       #endif
+    }
+    else
+    {
+        const auto file = testFolder ("kf-writer-test" ).getSiblingFile (String ("kf-writer-test") + (asAiff ? ".aiff" : ".wav"));
+        file.getParentDirectory().createDirectory();
         kf::audio::WriterOptions o;
         o.sampleRate = rate;
         o.numChannels = channels;
@@ -627,50 +871,65 @@ std::string writersDiffer (std::mt19937& rng, bool asAiff, bool toDisk, WriterCo
         o.sampleFormat = formatChoice == 1 ? kf::audio::WriterOptions::SampleFormat::integral
                        : formatChoice == 2 && bits == 32 ? kf::audio::WriterOptions::SampleFormat::floatingPoint
                        : kf::audio::WriterOptions::SampleFormat::automatic;
-        o.metadata = ours;
-        std::unique_ptr<kf::audio::Writer> w;
-        if (toDisk) w = asAiff ? kf::audio::Writer::aiff (file, o) : kf::audio::Writer::wav (file, o);
-        else w = asAiff ? kf::audio::Writer::aiffInMemory (bytes, o) : kf::audio::Writer::wavInMemory (bytes, o);
-        if (w == nullptr) return "kf refused what JUCE wrote";
-        std::mt19937 pieces (rng() - 1);   // not the same split as JUCE's
-        for (int done = 0; done < frames;)
+        o.metadata = tags;
         {
-            const int n = std::min (frames - done, 1 + (int) (pieces() % 1500));
-            std::vector<const float*> p;
-            for (auto& ch : audio) p.push_back (ch.data() + done);
-            w->write (p.data(), channels, n);
-            if (pieces() % 4 == 0) w->flush();
-            done += n;
+            std::unique_ptr<kf::audio::Writer> w;
+            if (toDisk) w = asAiff ? kf::audio::Writer::aiff (file, o) : kf::audio::Writer::wav (file, o);
+            else w = asAiff ? kf::audio::Writer::aiffInMemory (bytes, o) : kf::audio::Writer::wavInMemory (bytes, o);
+            if (w == nullptr) { line += "refused"; return {}; }
+            ++counts.wrote;
+            counts.withTags += numTags > 0 ? 1 : 0;
+            counts.toDisk += toDisk ? 1 : 0;
+            std::mt19937 pieces (ourSplit);
+            for (int done = 0; done < frames;)
+            {
+                const int n = std::min (frames - done, 1 + (int) (pieces() % 1500));
+                std::vector<const float*> p;
+                for (auto& ch : audio) p.push_back (ch.data() + done);
+                w->write (p.data(), channels, n);
+                if (pieces() % 4 == 0) w->flush();
+                done += n;
+            }
         }
+        if (toDisk) { bytes = bytesOf (file); file.deleteFile(); }
+        counts.bytes += (int) bytes.size();
     }
-    if (toDisk) { bytes = bytesOf (file); file.deleteFile(); }
-
-    const std::string juce ((const char*) mb.getData(), mb.getSize());
-    counts.bytes += (int) juce.size();
-    if (juce == bytes) return {};
-    size_t at = 0;
-    while (at < juce.size() && at < bytes.size() && juce[at] == bytes[at]) ++at;
-    char where[200];
-    std::snprintf (where, sizeof where, "%s %d bits, %d ch, %g Hz, format %d, %d frames, %d tags: JUCE %zu bytes, kf %zu, first difference at %zu",
-                   asAiff ? "AIFF" : "WAV", bits, channels, rate, formatChoice, frames, numTags, juce.size(), bytes.size(), at);
-    return where;
+    line += std::to_string (bytes.size()) + " bytes " + refs::fingerprint (bytes);
+    return bytes;
 }
 } // namespace
 
 TEST ("audio files (0195, layer 2): Kalibre's own writer writes WAV and AIFF byte for byte as JUCE's does, tags and all, to memory and to disk")
 {
     std::mt19937 rng (19503);
-    int written = 0, differ = 0;
+   #if KALIBRE_TESTS_ASK_JUCE
+    std::mt19937 juceRng (19503);   // the same cases again, for JUCE's writer
+   #endif
     WriterCounts counts;
+    std::vector<std::string> ours, juces;
+    int firstApart = -1;
     for (int n = 0; n < 3000; ++n)
     {
-        const auto d = writersDiffer (rng, n % 3 == 2, n % 50 == 0, counts);
-        ++written;
-        if (! d.empty() && ++differ <= 15) std::printf ("    case %d: %s\n", n, d.c_str());
+        std::string line;
+        const auto bytes = writtenBy (false, rng, n % 3 == 2, n % 50 == 0, counts, line);
+        ours.push_back (line);
+       #if KALIBRE_TESTS_ASK_JUCE
+        std::string theirLine;
+        const auto theirs = writtenBy (true, juceRng, n % 3 == 2, n % 50 == 0, counts, theirLine);
+        juces.push_back (theirLine);
+        if (bytes != theirs && firstApart < 0)
+        {
+            size_t at = 0;
+            while (at < bytes.size() && at < theirs.size() && bytes[at] == theirs[at]) ++at;
+            firstApart = (int) at;
+            std::printf ("    case %d: the first difference at byte %zu\n", n, at);
+        }
+       #endif
     }
-    std::printf ("    %d cases, %d written by JUCE (%d with tags, %d to disk, %.1f MB), %d differ\n", written, counts.juceWrote,
-                 counts.withTags, counts.toDisk, counts.bytes / 1.0e6, differ);
-    CHECK (counts.juceWrote > 2500);
+    const int differ = apartFromJuce ("audio-files/wav-aiff-written", ours, juces);
+    std::printf ("    %d cases, %d written (%d with tags, %d to disk, %.1f MB), %d by JUCE, %d differ from JUCE's\n", (int) ours.size(), counts.wrote,
+                 counts.withTags, counts.toDisk, counts.bytes / 1.0e6, counts.juceWrote, differ);
+    CHECK (counts.wrote > 2500);
     CHECK (counts.withTags > 1000);
     CHECK_EQ (differ, 0);
 }
@@ -678,35 +937,9 @@ TEST ("audio files (0195, layer 2): Kalibre's own writer writes WAV and AIFF byt
 //==============================================================================
 // Layer 3: read from the file mapped into memory, the same answers, timed.
 
-namespace
-{
-// The Sounds tab's waveform scan (LibraryScanner): the loudest of each of
-// 400 stretches, compared stretch by stretch.
-std::string levelsDiffer (AudioFormatReader& j, kf::audio::Reader& k)
-{
-    const int channels = (int) jmin<unsigned int> (2, j.numChannels);
-    const auto total = j.lengthInSamples;
-    for (int i = 0; i < 400; ++i)
-    {
-        const auto from = total * i / 400 - (i == 399 ? 50 : 0);
-        const auto count = total * (i + 1) / 400 - from + (i == 399 ? 100 : 0);   // past the end, too
-        juce::Range<float> a[2];
-        kf::audio::Reader::Levels b[2];
-        j.readMaxLevels (from, count, a, channels);
-        k.readMaxLevels (from, count, b, channels);
-        for (int c = 0; c < channels; ++c)
-            if (a[c].getStart() != b[c].lowest || a[c].getEnd() != b[c].highest)
-                return "levels of stretch " + std::to_string (i) + ", channel " + std::to_string (c) + ": JUCE "
-                     + std::to_string (a[c].getStart()) + " to " + std::to_string (a[c].getEnd()) + ", kf "
-                     + std::to_string (b[c].lowest) + " to " + std::to_string (b[c].highest);
-    }
-    return {};
-}
-} // namespace
-
 TEST ("audio files (0195, layer 3): every WAV and AIFF read from the file mapped into memory gives what JUCE's reader gives, waveform levels too, and is timed")
 {
-    const auto folder = File::getSpecialLocation (File::tempDirectory).getChildFile ("KalibreTests").getChildFile ("Audio File Set 3");
+    const auto folder = testFolder ("Audio File Set 3");
     auto set = writeTestSet (folder);
 
     // Made-up files, whole and damaged, on disk this time so they can be mapped.
@@ -715,78 +948,81 @@ TEST ("audio files (0195, layer 3): every WAV and AIFF read from the file mapped
     {
         const bool asAiff = n % 3 == 2;
         const auto bytes = madeUp (rng, asAiff);
-        if (bytes.empty()) continue;   // settings JUCE's writer refused
+        if (bytes.empty()) continue;   // settings the writer refused
         const auto f = folder.getChildFile ("made-up-" + String (n) + (asAiff ? ".aiff" : ".wav"));
         f.replaceWithData (bytes.data(), bytes.size());
         set.push_back ({ f, 0, 0, 0, 0, true });
     }
 
-    WavAudioFormat wav;
-    AiffAudioFormat aiff;
-    int compared = 0, mapped = 0, mismatched = 0;
+    int compared = 0, mapped = 0, notMapped = 0;
     struct Times { double juce = 0, juceMapped = 0, kf = 0, kfMapped = 0; };
     Times whole, middle, waveform;
     double juceOpen = 0, kfOpen = 0;
+    std::vector<std::string> ours, juces;
     for (auto& m : set)
     {
         const bool isWav = m.file.hasFileExtension ("wav"), isAiff = m.file.hasFileExtension ("aiff");
         if (! isWav && ! isAiff) continue;
         ++compared;
-        AudioFormat& format = isWav ? static_cast<AudioFormat&> (wav) : aiff;
-
-        auto clock = std::chrono::steady_clock::now();
-        std::unique_ptr<AudioFormatReader> j (format.createReaderFor (m.file.createInputStream().release(), true));
-        juceOpen += msSince (clock);
-        clock = std::chrono::steady_clock::now();
-        auto k = kf::audio::Reader::openMapped (m.file);
-        kfOpen += msSince (clock);
-        if (k != nullptr && ! k->isMapped()) { ++mismatched; std::printf ("    %s: opened but not mapped\n", m.file.getFileName().toRawUTF8()); }
+        const auto bytes = bytesOf (m.file);
+        std::unique_ptr<kf::audio::Reader> k;
+        kfOpen += timed ([&] { k = kf::audio::Reader::openMapped (m.file); });
+        if (k != nullptr && ! k->isMapped()) { ++notMapped; std::printf ("    %s: opened but not mapped\n", m.file.getFileName().toRawUTF8()); }
         if (k != nullptr && k->formatName.toStdString() != (isWav ? "WAV file" : "AIFF file")) k.reset();   // a WAV named .aiff: as JUCE's one format would
         if (k != nullptr) ++mapped;
+        ours.push_back (m.file.getFileName().toStdString() + ": " + answersOf (k.get(), bytes, { true, {}, true }));
+       #if KALIBRE_TESTS_ASK_JUCE
+        std::unique_ptr<JuceReader> j;
+        juceOpen += timed ([&] { j = isWav ? juceReads (juce::WavAudioFormat(), m.file) : juceReads (juce::AiffAudioFormat(), m.file); });
+        juces.push_back (m.file.getFileName().toStdString() + ": " + answersOf (j.get(), bytes, { true, {}, true }));
+       #endif
 
-        auto d = compareReaders (j.get(), k.get(), true, bytesOf (m.file));
-        if (d.empty() && j != nullptr && k != nullptr && j->lengthInSamples > 0 && j->lengthInSamples < 20'000'000
-            && (j->getFormatName() != "AIFF file" || juceFindsAiffSound (bytesOf (m.file))))
-            d = levelsDiffer (*j, *k);
-        if (! d.empty() && ++mismatched <= 20) std::printf ("    %s: %s\n", m.file.getFileName().toRawUTF8(), d.c_str());
-
-        // Timed on the test set's whole files: each way read whole, a second
-        // from the middle, and the waveform scan.
-        if (m.damaged || j == nullptr || k == nullptr) continue;
-        std::unique_ptr<MemoryMappedAudioFormatReader> jm (isWav ? wav.createMemoryMappedReader (m.file) : aiff.createMemoryMappedReader (m.file));
+        // Timed on the test set's whole files: each way read whole, a second from the
+        // middle, and the waveform scan.
+        if (m.damaged || k == nullptr) continue;
         auto ks = kf::audio::Reader::open (m.file);
-        if (jm == nullptr || ks == nullptr) continue;
-        const int frames = (int) j->lengthInSamples, chans = (int) j->numChannels;
-        AudioBuffer<float> buffer (chans, frames);
-        auto time = [&] (auto&& fn) { const auto t0 = std::chrono::steady_clock::now(); fn(); return msSince (t0); };
-        whole.juce += time ([&] { j->read (buffer.getArrayOfWritePointers(), chans, 0, frames); });
-        whole.juceMapped += time ([&] { jm->mapEntireFile(); jm->read (buffer.getArrayOfWritePointers(), chans, 0, frames); });
-        whole.kf += time ([&] { ks->read (buffer.getArrayOfWritePointers(), chans, 0, frames); });
-        whole.kfMapped += time ([&] { k->read (buffer.getArrayOfWritePointers(), chans, 0, frames); });
-        const int second = jmin (frames / 2, (int) j->sampleRate);
-        middle.juce += time ([&] { j->read (buffer.getArrayOfWritePointers(), chans, frames / 4, second); });
-        middle.juceMapped += time ([&] { jm->read (buffer.getArrayOfWritePointers(), chans, frames / 4, second); });
-        middle.kf += time ([&] { ks->read (buffer.getArrayOfWritePointers(), chans, frames / 4, second); });
-        middle.kfMapped += time ([&] { k->read (buffer.getArrayOfWritePointers(), chans, frames / 4, second); });
-        const int levelChannels = jmin (2, chans);
+        if (ks == nullptr) continue;
+        const int frames = (int) k->lengthInSamples, chans = (int) k->numChannels;
+        Sound buffer (chans, frames);
+        const int second = std::min (frames / 2, (int) k->sampleRate);
+        const int levelChannels = std::min (2, chans);
         auto scan = [&] (auto& reader, auto* levels)
         {
             for (int i = 0; i < 400; ++i) reader.readMaxLevels ((int64) frames * i / 400, (int64) frames * (i + 1) / 400 - (int64) frames * i / 400, levels, levelChannels);
         };
-        juce::Range<float> jr[2];
         kf::audio::Reader::Levels kr[2];
-        waveform.juce += time ([&] { scan (*j, jr); });
-        waveform.juceMapped += time ([&] { scan (*jm, jr); });
-        waveform.kf += time ([&] { scan (*ks, kr); });
-        waveform.kfMapped += time ([&] { scan (*k, kr); });
+        whole.kf += timed ([&] { ks->read (buffer.getArrayOfWritePointers(), chans, 0, frames); });
+        whole.kfMapped += timed ([&] { k->read (buffer.getArrayOfWritePointers(), chans, 0, frames); });
+        middle.kf += timed ([&] { ks->read (buffer.getArrayOfWritePointers(), chans, frames / 4, second); });
+        middle.kfMapped += timed ([&] { k->read (buffer.getArrayOfWritePointers(), chans, frames / 4, second); });
+        waveform.kf += timed ([&] { scan (*ks, kr); });
+        waveform.kfMapped += timed ([&] { scan (*k, kr); });
+       #if KALIBRE_TESTS_ASK_JUCE
+        if (j == nullptr) continue;
+        std::unique_ptr<juce::MemoryMappedAudioFormatReader> jm (isWav ? juce::WavAudioFormat().createMemoryMappedReader (asJuce (m.file))
+                                                                       : juce::AiffAudioFormat().createMemoryMappedReader (asJuce (m.file)));
+        if (jm == nullptr) continue;
+        juce::AudioBuffer<float> jb (chans, frames);
+        whole.juce += timed ([&] { j->read (jb.getArrayOfWritePointers(), chans, 0, frames); });
+        whole.juceMapped += timed ([&] { jm->mapEntireFile(); jm->read (jb.getArrayOfWritePointers(), chans, 0, frames); });
+        middle.juce += timed ([&] { j->read (jb.getArrayOfWritePointers(), chans, frames / 4, second); });
+        middle.juceMapped += timed ([&] { jm->read (jb.getArrayOfWritePointers(), chans, frames / 4, second); });
+        juce::Range<float> jr[2];
+        waveform.juce += timed ([&] { scan (*j, jr); });
+        waveform.juceMapped += timed ([&] { scan (*jm, jr); });
+       #endif
     }
-    std::printf ("    %d files compared, %d mapped by kf, %d differ; opening: JUCE %.2f ms, kf mapped %.2f ms\n", compared, mapped, mismatched, juceOpen, kfOpen);
+    const int mismatched = apartFromJuce ("audio-files/wav-aiff-mapped", ours, juces);
+    std::printf ("    %d files compared, %d mapped by kf, %d differ from JUCE's; opening: JUCE %.2f ms, kf mapped %.2f ms\n", compared, mapped, mismatched, juceOpen, kfOpen);
     for (auto [name, t] : { std::pair<const char*, Times> { "read whole", whole }, { "a second from the middle", middle }, { "waveform scan", waveform } })
         std::printf ("    %-26s JUCE %8.1f ms   JUCE mapped %8.1f ms   kf %8.1f ms   kf mapped %8.1f ms\n", name, t.juce, t.juceMapped, t.kf, t.kfMapped);
     CHECK (compared > 400);
     CHECK (mapped > 300);
+    CHECK_EQ (notMapped, 0);
     CHECK_EQ (mismatched, 0);
+   #if KALIBRE_TESTS_ASK_JUCE
     CHECK (whole.kfMapped < whole.juce);
+   #endif
     folder.deleteRecursively();
 }
 
@@ -795,34 +1031,8 @@ TEST ("audio files (0195, layer 3): every WAV and AIFF read from the file mapped
 
 namespace
 {
-// Reads in a random order, both readers given the same ones in turn, so
-// their buffers and seeks are tried as playing and scrubbing would:
-// onwards, back, before the start, past the end, long and short.
-std::string randomReadsDiffer (AudioFormatReader& j, kf::audio::Reader& k, std::mt19937& rng, int reads)
-{
-    auto pick = [&rng] (int n) { return n <= 0 ? 0 : (int) (rng() % (uint32) n); };
-    const auto length = (int) jmin<int64> (j.lengthInSamples, 50'000'000);
-    int64 next = 0;
-    for (int i = 0; i < reads; ++i)
-    {
-        int64 start;
-        switch (pick (5))
-        {
-            case 0: case 1: start = next; break;                            // onwards
-            case 2: start = pick (length + 200) - 100; break;               // anywhere
-            case 3: start = next - pick (5000); break;                      // a little back
-            default: start = length - pick (300); break;                    // near the end
-        }
-        const int num = 1 + (pick (4) == 0 ? pick (20000) : pick (700));
-        if (auto d = samplesDiffer (j, k, start, num); ! d.empty())
-            return "read " + std::to_string (i) + " (" + std::to_string (start) + ", " + std::to_string (num) + "): " + d;
-        next = start + num;
-    }
-    return {};
-}
-
-// A FLAC or Ogg file written by JUCE's writer with settings chosen by
-// chance, and sometimes damaged; empty when JUCE wouldn't write it.
+// A FLAC or Ogg file written with settings chosen by chance (by Kalibre's writers, JUCE's
+// bytes), and sometimes damaged; empty when the writer wouldn't write it.
 std::string madeUpCompressed (std::mt19937& rng, bool asFlac)
 {
     auto pick = [&rng] (int n) { return (int) (rng() % (uint32) n); };
@@ -832,7 +1042,7 @@ std::string madeUpCompressed (std::mt19937& rng, bool asFlac)
     const double rate = rates[pick ((int) std::size (rates))];
     const int frames = pick (4) == 0 ? pick (200) : pick (60000);
 
-    AudioBuffer<float> audio (channels, frames);
+    Sound audio (channels, frames);
     for (int c = 0; c < channels; ++c)
     {
         const double f = 50.0 + pick (5000);
@@ -841,26 +1051,15 @@ std::string madeUpCompressed (std::mt19937& rng, bool asFlac)
                                                  : (float) (0.6 * std::sin (2.0 * 3.14159265358979 * f * i / rate)));
     }
 
-    std::unordered_map<String, String> meta;
+    kf::audio::Metadata meta;
     if (! asFlac && pick (2) == 0)
     {
         const char* keys[] = { "encoder", "id3title", "id3artist", "id3album", "id3comment", "id3date", "id3genre", "id3trackNumber" };
         const char* texts[] = { "Kalibre", "caf\xc3\xa9", "\xe2\x99\xab tune", "12", "", "\xf0\x9f\x8e\xb9 keys" };
         for (int i = pick (5); --i >= 0;)
-            meta[keys[pick ((int) std::size (keys))]] = String::fromUTF8 (texts[pick ((int) std::size (texts))]);
+            meta[String (keys[pick ((int) std::size (keys))])] = String (texts[pick ((int) std::size (texts))]);
     }
-
-    MemoryBlock mb;
-    {
-        std::unique_ptr<OutputStream> out = std::make_unique<MemoryOutputStream> (mb, false);
-        auto options = AudioFormatWriterOptions().withSampleRate (rate).withNumChannels (channels).withBitsPerSample (bits)
-                                                 .withMetadataValues (meta).withQualityOptionIndex (pick (asFlac ? 9 : 11));
-        std::unique_ptr<AudioFormatWriter> w = asFlac ? FlacAudioFormat().createWriterFor (out, options)
-                                                      : OggVorbisAudioFormat().createWriterFor (out, options);
-        if (w == nullptr) return {};
-        w->writeFromAudioSampleBuffer (audio, 0, frames);
-    }
-    std::string bytes ((const char*) mb.getData(), mb.getSize());
+    std::string bytes = written (asFlac ? Kind::flac : Kind::ogg, audio, optionsFor (rate, channels, bits, false, meta, pick (asFlac ? 9 : 11)));
     if (bytes.empty()) return bytes;
 
     switch (pick (6))
@@ -877,63 +1076,62 @@ std::string madeUpCompressed (std::mt19937& rng, bool asFlac)
 TEST ("audio files (0195, layer 4): every FLAC and Ogg file in the test set reads the same through Kalibre's own decoders as JUCE's, in any order, and is timed")
 {
     CHECK (kf::audio::Reader::hasCodecs());
-    const auto folder = File::getSpecialLocation (File::tempDirectory).getChildFile ("KalibreTests").getChildFile ("Audio File Set 4");
+    const auto folder = testFolder ("Audio File Set 4");
     const auto set = writeTestSet (folder);
-    FlacAudioFormat flac;
-    OggVorbisAudioFormat ogg;
     std::mt19937 rng (19505);
-    int compared = 0, opened = 0, mismatched = 0;
+    int compared = 0, opened = 0, notFound = 0;
     struct Times { double juceOpen = 0, juceRead = 0, juceMiddle = 0, kfOpen = 0, kfRead = 0, kfMiddle = 0; int files = 0; };
-    std::map<String, Times> times;
+    std::map<std::string, Times> times;
+    std::vector<std::string> ours, juces;
     for (auto& m : set)
     {
         const bool isFlac = m.file.hasFileExtension ("flac"), isOgg = m.file.hasFileExtension ("ogg");
         if (! isFlac && ! isOgg) continue;
         ++compared;
-        AudioFormat& format = isFlac ? static_cast<AudioFormat&> (flac) : ogg;
-        auto clock = std::chrono::steady_clock::now();
-        std::unique_ptr<AudioFormatReader> j (format.createReaderFor (m.file.createInputStream().release(), true));
-        const double juceOpen = msSince (clock);
-        clock = std::chrono::steady_clock::now();
-        auto k = isFlac ? kf::audio::Reader::openFlac (m.file) : kf::audio::Reader::openOgg (m.file);
-        const double kfOpen = msSince (clock);
-        if (j != nullptr && k != nullptr) ++opened;
-
-        auto d = compareReaders (j.get(), k.get(), true, bytesOf (m.file));
-        if (d.empty() && j != nullptr && k != nullptr)
-        {
+        const auto bytes = bytesOf (m.file);
+        std::unique_ptr<kf::audio::Reader> k;
+        const double kfOpen = timed ([&] { k = isFlac ? kf::audio::Reader::openFlac (m.file) : kf::audio::Reader::openOgg (m.file); });
+        if (k != nullptr) ++opened;
+        if (k != nullptr)
             if (auto any = kf::audio::Reader::open (m.file); any == nullptr || any->formatName != k->formatName)
-                d = "open() didn't find it a " + k->formatName.toStdString();
-            else if (auto r = randomReadsDiffer (*j, *k, rng, 60); ! r.empty())
-                d = r;
-            else if (j->lengthInSamples < 2'000'000)
-                d = levelsDiffer (*j, *k);
-        }
-        if (! d.empty() && ++mismatched <= 20) std::printf ("    %s: %s\n", m.file.getFileName().toRawUTF8(), d.c_str());
+                if (++notFound <= 5) std::printf ("    %s: open() didn't find it a %s\n", m.file.getFileName().toRawUTF8(), k->formatName.toRawUTF8());
+        Asked asked { true, k != nullptr ? randomReads (k->lengthInSamples, rng, 60) : Reads {}, k != nullptr && k->lengthInSamples < 2'000'000 };
+        ours.push_back (m.file.getFileName().toStdString() + ": " + answersOf (k.get(), bytes, asked));
+       #if KALIBRE_TESTS_ASK_JUCE
+        std::unique_ptr<JuceReader> j;
+        const double juceOpen = timed ([&] { j = isFlac ? juceReads (juce::FlacAudioFormat(), m.file) : juceReads (juce::OggVorbisAudioFormat(), m.file); });
+        juces.push_back (m.file.getFileName().toStdString() + ": " + answersOf (j.get(), bytes, asked));
+       #else
+        const double juceOpen = 0;
+       #endif
 
-        if (m.damaged || j == nullptr || k == nullptr) continue;
+        if (m.damaged || k == nullptr) continue;
         // Timed on fresh readers: read whole, then a second from the middle.
-        std::unique_ptr<AudioFormatReader> jt (format.createReaderFor (m.file.createInputStream().release(), true));
         auto kt = isFlac ? kf::audio::Reader::openFlac (m.file) : kf::audio::Reader::openOgg (m.file);
-        const int frames = (int) jt->lengthInSamples, chans = (int) jt->numChannels;
-        AudioBuffer<float> buffer (chans, jmax (1, frames));
-        auto time = [&] (auto&& fn) { const auto t0 = std::chrono::steady_clock::now(); fn(); return msSince (t0); };
+        const int frames = (int) kt->lengthInSamples, chans = (int) kt->numChannels;
+        const int second = std::min (frames / 2, (int) kt->sampleRate);
+        Sound buffer (chans, std::max (1, frames));
         auto& t = times[isFlac ? "flac" : "ogg"];
         ++t.files;
         t.juceOpen += juceOpen;
         t.kfOpen += kfOpen;
-        t.juceRead += time ([&] { jt->read (buffer.getArrayOfWritePointers(), chans, 0, frames); });
-        t.kfRead += time ([&] { kt->read (buffer.getArrayOfWritePointers(), chans, 0, frames); });
-        const int second = jmin (frames / 2, (int) jt->sampleRate);
-        t.juceMiddle += time ([&] { jt->read (buffer.getArrayOfWritePointers(), chans, frames / 4, second); });
-        t.kfMiddle += time ([&] { kt->read (buffer.getArrayOfWritePointers(), chans, frames / 4, second); });
+        t.kfRead += timed ([&] { kt->read (buffer.getArrayOfWritePointers(), chans, 0, frames); });
+        t.kfMiddle += timed ([&] { kt->read (buffer.getArrayOfWritePointers(), chans, frames / 4, second); });
+       #if KALIBRE_TESTS_ASK_JUCE
+        auto jt = isFlac ? juceReads (juce::FlacAudioFormat(), m.file) : juceReads (juce::OggVorbisAudioFormat(), m.file);
+        if (jt == nullptr) continue;
+        t.juceRead += timed ([&] { jt->read (buffer.getArrayOfWritePointers(), chans, 0, frames); });
+        t.juceMiddle += timed ([&] { jt->read (buffer.getArrayOfWritePointers(), chans, frames / 4, second); });
+       #endif
     }
-    std::printf ("    %d FLAC and Ogg files compared, %d opened by both, %d differ\n", compared, opened, mismatched);
+    const int mismatched = apartFromJuce ("audio-files/flac-ogg-set", ours, juces);
+    std::printf ("    %d FLAC and Ogg files compared, %d opened, %d differ from JUCE's\n", compared, opened, mismatched);
     for (auto& [kind, t] : times)
         std::printf ("    %-5s %3d files   JUCE open %7.2f ms read %8.1f ms middle %7.1f ms   kf open %7.2f ms read %8.1f ms middle %7.1f ms\n",
-                     kind.toRawUTF8(), t.files, t.juceOpen, t.juceRead, t.juceMiddle, t.kfOpen, t.kfRead, t.kfMiddle);
+                     kind.c_str(), t.files, t.juceOpen, t.juceRead, t.juceMiddle, t.kfOpen, t.kfRead, t.kfMiddle);
     CHECK (compared >= 20);
     CHECK (opened >= 20);
+    CHECK_EQ (notFound, 0);
     CHECK_EQ (mismatched, 0);
     folder.deleteRecursively();
 }
@@ -941,24 +1139,25 @@ TEST ("audio files (0195, layer 4): every FLAC and Ogg file in the test set read
 TEST ("audio files (0195, layer 4): hundreds of made-up FLAC and Ogg files, whole or damaged, decode the same by Kalibre's own decoders as by JUCE's")
 {
     std::mt19937 rng (19506);
-    FlacAudioFormat flac;
-    OggVorbisAudioFormat ogg;
-    int made = 0, opened = 0, mismatched = 0;
+    int made = 0, opened = 0;
+    std::vector<std::string> ours, juces;
     for (int n = 0; n < 500; ++n)
     {
         const bool asFlac = n % 5 < 3;
         const auto bytes = madeUpCompressed (rng, asFlac);
         if (bytes.empty()) continue;
         ++made;
-        std::unique_ptr<AudioFormatReader> j ((asFlac ? static_cast<AudioFormat&> (flac) : ogg)
-                                                  .createReaderFor (new MemoryInputStream (bytes.data(), bytes.size(), false), true));
         auto k = asFlac ? kf::audio::Reader::flacFromBytes (bytes) : kf::audio::Reader::oggFromBytes (bytes);
-        if (j != nullptr && k != nullptr) ++opened;
-        auto d = compareReaders (j.get(), k.get(), true, bytes);
-        if (d.empty() && j != nullptr && k != nullptr) d = randomReadsDiffer (*j, *k, rng, 25);
-        if (! d.empty() && ++mismatched <= 15) std::printf ("    case %d (%s, %zu bytes): %s\n", n, asFlac ? "FLAC" : "Ogg", bytes.size(), d.c_str());
+        if (k != nullptr) ++opened;
+        const Asked asked { true, k != nullptr ? randomReads (k->lengthInSamples, rng, 25) : Reads {} };
+        ours.push_back (std::to_string (n) + (asFlac ? " FLAC: " : " Ogg: ") + answersOf (k.get(), bytes, asked));
+       #if KALIBRE_TESTS_ASK_JUCE
+        auto j = asFlac ? juceReads (juce::FlacAudioFormat(), bytes) : juceReads (juce::OggVorbisAudioFormat(), bytes);
+        juces.push_back (std::to_string (n) + (asFlac ? " FLAC: " : " Ogg: ") + answersOf (j.get(), bytes, asked));
+       #endif
     }
-    std::printf ("    %d made-up files, %d opened by both, %d differ\n", made, opened, mismatched);
+    const int mismatched = apartFromJuce ("audio-files/flac-ogg-made-up", ours, juces);
+    std::printf ("    %d made-up files, %d opened, %d differ from JUCE's\n", made, opened, mismatched);
     CHECK (made > 450);
     CHECK (opened > 300);
     CHECK_EQ (mismatched, 0);
@@ -969,9 +1168,9 @@ TEST ("audio files (0195, layer 4): hundreds of made-up FLAC and Ogg files, whol
 // OpusAudioFormat (JUCE 9 reads it; the same decoder, so the same bits).
 namespace
 {
-// An Opus file written by JUCE's writer with settings chosen by chance:
-// 1 to 8 channels, any rate it takes (it resamples to 48 kHz), any quality,
-// tags with accents; sometimes damaged. Empty when JUCE wouldn't write it.
+// An Opus file written with settings chosen by chance (by Kalibre's writer, JUCE's bytes):
+// 1 to 8 channels, any rate it takes (it resamples to 48 kHz), any quality, tags with
+// accents; sometimes damaged. Empty when the writer wouldn't write it.
 std::string madeUpOpus (std::mt19937& rng, int frames)
 {
     auto pick = [&rng] (int n) { return (int) (rng() % (uint32) n); };
@@ -980,7 +1179,7 @@ std::string madeUpOpus (std::mt19937& rng, int frames)
     const double rate = rates[pick (3) == 0 ? pick ((int) std::size (rates)) : pick (2)];
     if (frames < 0) frames = pick (4) == 0 ? pick (2000) : pick (60000);
 
-    AudioBuffer<float> audio (channels, frames);
+    Sound audio (channels, frames);
     for (int c = 0; c < channels; ++c)
     {
         const double f = 50.0 + pick (5000);
@@ -989,25 +1188,15 @@ std::string madeUpOpus (std::mt19937& rng, int frames)
                                                  : (float) (0.6 * std::sin (2.0 * 3.14159265358979 * f * i / rate)));
     }
 
-    std::unordered_map<String, String> meta;
+    kf::audio::Metadata meta;
     if (pick (2) == 0)
     {
         const char* keys[] = { "encoder", "id3title", "id3artist", "id3album", "id3comment", "id3date", "id3genre", "id3trackNumber" };
         const char* texts[] = { "Kalibre", "caf\xc3\xa9", "\xe2\x99\xab tune", "12", "", "\xf0\x9f\x8e\xb9 keys" };
         for (int i = pick (5); --i >= 0;)
-            meta[keys[pick ((int) std::size (keys))]] = String::fromUTF8 (texts[pick ((int) std::size (texts))]);
+            meta[String (keys[pick ((int) std::size (keys))])] = String (texts[pick ((int) std::size (texts))]);
     }
-
-    MemoryBlock mb;
-    {
-        std::unique_ptr<OutputStream> out = std::make_unique<MemoryOutputStream> (mb, false);
-        auto options = AudioFormatWriterOptions().withSampleRate (rate).withNumChannels (channels).withBitsPerSample (32)
-                                                 .withMetadataValues (meta).withQualityOptionIndex (pick (11));
-        auto w = OpusAudioFormat().createWriterFor (out, options);
-        if (w == nullptr) return {};
-        w->writeFromAudioSampleBuffer (audio, 0, frames);
-    }
-    std::string bytes ((const char*) mb.getData(), mb.getSize());
+    std::string bytes = written (Kind::opus, audio, optionsFor (rate, channels, 32, false, meta, pick (11)));
     if (bytes.empty()) return bytes;
 
     switch (pick (7))
@@ -1020,79 +1209,81 @@ std::string madeUpOpus (std::mt19937& rng, int frames)
     }
     return bytes;
 }
-
-std::unique_ptr<AudioFormatReader> juceOpus (const std::string& bytes)
-{
-    return std::unique_ptr<AudioFormatReader> (OpusAudioFormat().createReaderFor (new MemoryInputStream (bytes.data(), bytes.size(), false), true));
-}
 } // namespace
 
 TEST ("audio files (0195, layer 5): hundreds of made-up Opus files, 1 to 8 channels, whole or damaged, decode the same by Kalibre's own decoder as by JUCE's, and are timed")
 {
     CHECK (kf::audio::Reader::hasCodecs());
     std::mt19937 rng (19513);
-    int made = 0, opened = 0, mismatched = 0, surround = 0;
+    int made = 0, opened = 0, surround = 0;
+    std::vector<std::string> ours, juces;
     for (int n = 0; n < 400; ++n)
     {
         const auto bytes = n % 50 == 49 ? std::string (2000, (char) rng()) : madeUpOpus (rng, -1);   // and now and then not Opus at all
         if (bytes.empty()) continue;
         ++made;
-        auto j = juceOpus (bytes);
         auto k = kf::audio::Reader::opusFromBytes (bytes);
-        if (j != nullptr && k != nullptr)
+        if (k != nullptr)
         {
             ++opened;
-            if (j->numChannels > 2) ++surround;
+            if (k->numChannels > 2) ++surround;
         }
-        auto d = compareReaders (j.get(), k.get(), true, bytes);
-        if (d.empty() && j != nullptr && k != nullptr) d = randomReadsDiffer (*j, *k, rng, 25);
-        if (! d.empty() && ++mismatched <= 15) std::printf ("    case %d (%zu bytes): %s\n", n, bytes.size(), d.c_str());
+        const Asked asked { true, k != nullptr ? randomReads (k->lengthInSamples, rng, 25) : Reads {} };
+        ours.push_back (std::to_string (n) + ": " + answersOf (k.get(), bytes, asked));
+       #if KALIBRE_TESTS_ASK_JUCE
+        auto j = juceReads (juce::OpusAudioFormat(), bytes);
+        juces.push_back (std::to_string (n) + ": " + answersOf (j.get(), bytes, asked));
+       #endif
     }
 
     // Timed: ten whole files of 20 seconds, read whole and a second from the middle.
     double juceOpen = 0, juceRead = 0, juceMiddle = 0, kfOpen = 0, kfRead = 0, kfMiddle = 0;
-    int timed = 0;
-    for (int n = 0; n < 40 && timed < 10; ++n)
+    int timedFiles = 0;
+    for (int n = 0; n < 40 && timedFiles < 10; ++n)
     {
         const auto bytes = madeUpOpus (rng, 20 * 48000);
-        auto time = [] (auto&& fn) { const auto t0 = std::chrono::steady_clock::now(); fn(); return msSince (t0); };
-        std::unique_ptr<AudioFormatReader> j;
         std::unique_ptr<kf::audio::Reader> k;
-        const double jo = time ([&] { j = juceOpus (bytes); });
-        const double ko = time ([&] { k = kf::audio::Reader::opusFromBytes (bytes); });
-        if (j == nullptr || k == nullptr || j->lengthInSamples < 10 * 48000) continue;
-        ++timed;
-        juceOpen += jo;
+        const double ko = timed ([&] { k = kf::audio::Reader::opusFromBytes (bytes); });
+        if (k == nullptr || k->lengthInSamples < 10 * 48000) continue;
+        ++timedFiles;
         kfOpen += ko;
-        const int frames = (int) j->lengthInSamples, chans = (int) j->numChannels;
-        AudioBuffer<float> a (chans, frames), b (chans, frames);
-        juceRead += time ([&] { j->read (a.getArrayOfWritePointers(), chans, 0, frames); });
-        kfRead += time ([&] { k->read (b.getArrayOfWritePointers(), chans, 0, frames); });
-        for (int c = 0; c < chans; ++c)
-            if (std::memcmp (a.getReadPointer (c), b.getReadPointer (c), (size_t) frames * sizeof (float)) != 0 && ++mismatched <= 15)
-                std::printf ("    timed file %d: channel %d differs\n", n, c);
-        juceMiddle += time ([&] { j->read (a.getArrayOfWritePointers(), chans, frames / 4, 48000); });
-        kfMiddle += time ([&] { k->read (b.getArrayOfWritePointers(), chans, frames / 4, 48000); });
+        const int frames = (int) k->lengthInSamples, chans = (int) k->numChannels;
+        Sound b (chans, frames);
+        kfRead += timed ([&] { k->read (b.getArrayOfWritePointers(), chans, 0, frames); });
+        ours.push_back ("timed " + std::to_string (n) + ": " + answersOf (k.get(), bytes, { false }));
+        kfMiddle += timed ([&] { k->read (b.getArrayOfWritePointers(), chans, frames / 4, 48000); });
+       #if KALIBRE_TESTS_ASK_JUCE
+        std::unique_ptr<JuceReader> j;
+        juceOpen += timed ([&] { j = juceReads (juce::OpusAudioFormat(), bytes); });
+        juce::AudioBuffer<float> a (chans, frames);
+        if (j != nullptr) juceRead += timed ([&] { j->read (a.getArrayOfWritePointers(), chans, 0, frames); });
+        juces.push_back ("timed " + std::to_string (n) + ": " + answersOf (j.get(), bytes, { false }));
+        if (j != nullptr) juceMiddle += timed ([&] { j->read (a.getArrayOfWritePointers(), chans, frames / 4, 48000); });
+       #endif
     }
-    std::printf ("    %d made-up files, %d opened by both (%d of 3 to 8 channels), %d differ\n", made, opened, surround, mismatched);
-    std::printf ("    %d files of 20 s   JUCE open %7.2f ms read %8.1f ms middle %7.1f ms   kf open %7.2f ms read %8.1f ms middle %7.1f ms\n",
-                 timed, juceOpen, juceRead, juceMiddle, kfOpen, kfRead, kfMiddle);
     // From disk too, through openOpus.
     {
-        const auto f = File::getSpecialLocation (File::tempDirectory).getChildFile ("KalibreTests").getChildFile ("made-up.opus");
+        const auto f = testFolder ("made-up.opus");
         f.getParentDirectory().createDirectory();
         const auto bytes = madeUpOpus (rng, 48000);
         CHECK (f.replaceWithData (bytes.data(), bytes.size()));
-        std::unique_ptr<AudioFormatReader> j (OpusAudioFormat().createReaderFor (f.createInputStream().release(), true));
         auto k = kf::audio::Reader::openOpus (f);
-        CHECK (j != nullptr && k != nullptr);
-        CHECK_EQ (compareReaders (j.get(), k.get(), true, bytes), std::string());
+        CHECK (k != nullptr);
+        ours.push_back ("from disk: " + answersOf (k.get(), bytes));
+       #if KALIBRE_TESTS_ASK_JUCE
+        auto j = juceReads (juce::OpusAudioFormat(), f);
+        juces.push_back ("from disk: " + answersOf (j.get(), bytes));
+       #endif
         f.deleteFile();
     }
+    const int mismatched = apartFromJuce ("audio-files/opus-made-up", ours, juces);
+    std::printf ("    %d made-up files, %d opened (%d of 3 to 8 channels), %d differ from JUCE's\n", made, opened, surround, mismatched);
+    std::printf ("    %d files of 20 s   JUCE open %7.2f ms read %8.1f ms middle %7.1f ms   kf open %7.2f ms read %8.1f ms middle %7.1f ms\n",
+                 timedFiles, juceOpen, juceRead, juceMiddle, kfOpen, kfRead, kfMiddle);
     CHECK (made > 350);
-    CHECK (opened > 150);   // about half are damaged past opening, for both
+    CHECK (opened > 150);   // about half are damaged past opening
     CHECK (surround > 20);
-    CHECK (timed == 10);
+    CHECK (timedFiles == 10);
     CHECK_EQ (mismatched, 0);
 }
 
@@ -1103,14 +1294,24 @@ TEST ("audio files (0195, layer 5): hundreds of made-up Opus files, 1 to 8 chann
 #if KF_MAC || KF_WINDOWS
 namespace
 {
-std::unique_ptr<AudioFormat> systemFormat()
+#if KALIBRE_TESTS_ASK_JUCE
+std::unique_ptr<juce::AudioFormat> systemFormat()
 {
    #if KF_MAC
-    return std::make_unique<CoreAudioFormat>();
+    return std::make_unique<juce::CoreAudioFormat>();
    #else
-    return std::make_unique<WindowsMediaAudioFormat>();
+    return std::make_unique<juce::WindowsMediaAudioFormat>();
    #endif
 }
+std::unique_ptr<JuceReader> systemReads (const std::string& bytes)
+{
+    return std::unique_ptr<JuceReader> (systemFormat()->createReaderFor (new juce::MemoryInputStream (bytes.data(), bytes.size(), true), true));
+}
+std::unique_ptr<JuceReader> systemReads (const File& f)
+{
+    return std::unique_ptr<JuceReader> (systemFormat()->createReaderFor (asJuce (f).createInputStream().release(), true));
+}
+#endif
 
 // The system's kinds for the set: MP3s by Kalibre's own MP3 writer (shine),
 // and on the Mac what afconvert makes from the set's WAVs; some damaged.
@@ -1120,20 +1321,20 @@ std::vector<Made> writeSystemSet (const File& folder, const std::vector<Made>& s
     for (auto& m : set)
     {
         if (m.damaged || ! m.file.hasFileExtension ("wav") || m.bits != 16) continue;
-        std::unique_ptr<AudioFormatReader> r (WavAudioFormat().createReaderFor (m.file.createInputStream().release(), true));
+        auto r = kf::audio::Reader::openWav (m.file);
         if (r == nullptr) continue;
         const auto stem = m.file.getFileNameWithoutExtension().fromFirstOccurrenceOf ("-", false, false);
         if (m.channels <= 2)
         {
-            AudioBuffer<float> audio ((int) r->numChannels, (int) r->lengthInSamples);
-            r->read (&audio, 0, audio.getNumSamples(), 0, true, true);
+            Sound audio ((int) r->numChannels, (int) r->lengthInSamples);
+            r->read (audio.getArrayOfWritePointers(), audio.getNumChannels(), 0, audio.getNumSamples());
             kf::String error;
             const auto mp3 = folder.getChildFile ("mp3-" + stem + ".mp3");
-            if (kal::writeMp3 (mp3, asOwn (audio), r->sampleRate, kal::Metadata { "Test", "Kalibre", "", "", "", "", 2026, 1 }, 320, error))
+            if (kal::writeMp3 (mp3, audio, r->sampleRate, kal::Metadata { "Test", "Kalibre", "", "", "", "", 2026, 1 }, 320, error))
                 made.push_back ({ mp3, m.channels, 16, m.rate, m.frames });
         }
        #if KF_MAC
-        struct Kind { const char* ext; StringArray args; int maxChannels; };
+        struct Kind { const char* ext; std::vector<String> args; int maxChannels; };
         const Kind kinds[] = {
             { "m4a",  { "-f", "m4af", "-d", "aac" }, 2 },
             { "alac.m4a", { "-f", "m4af", "-d", "alac" }, 8 },
@@ -1145,12 +1346,12 @@ std::vector<Made> writeSystemSet (const File& folder, const std::vector<Made>& s
         {
             if (m.channels > k.maxChannels || m.rate > 96000) continue;
             const auto out = folder.getChildFile (String (k.ext).upToFirstOccurrenceOf (".", false, false) + "-" + stem + "." + k.ext);
-            StringArray args { "/usr/bin/afconvert" };
-            args.addArray (k.args);
-            if (m.channels == 6) args.addArray ({ "-l", String (k.ext) == "caf" ? "MPEG_5_1_C" : "MPEG_5_1_A" });
-            if (m.channels == 8) args.addArray ({ "-l", String (k.ext) == "caf" ? "Atmos_5_1_2" : "MPEG_7_1_C" });
-            args.addArray ({ m.file.getFullPathName(), out.getFullPathName() });
-            ChildProcess p;
+            std::vector<String> args { "/usr/bin/afconvert" };
+            args.insert (args.end(), k.args.begin(), k.args.end());
+            if (m.channels == 6) args.insert (args.end(), { "-l", String (k.ext) == "caf" ? "MPEG_5_1_C" : "MPEG_5_1_A" });
+            if (m.channels == 8) args.insert (args.end(), { "-l", String (k.ext) == "caf" ? "Atmos_5_1_2" : "MPEG_7_1_C" });
+            args.insert (args.end(), { m.file.getFullPathName(), out.getFullPathName() });
+            kf::ChildProcess p;
             if (p.start (args) && p.waitForProcessToFinish (60000) && p.getExitCode() == 0 && out.existsAsFile())
                 made.push_back ({ out, m.channels, 16, m.rate, m.frames });
         }
@@ -1160,15 +1361,15 @@ std::vector<Made> writeSystemSet (const File& folder, const std::vector<Made>& s
     for (auto& m : made)
     {
         if (m.channels != 2 || m.rate != 44100) continue;
-        MemoryBlock bytes;
+        std::string bytes;
         m.file.loadFileAsData (bytes);
         const auto stem = m.file.getFileNameWithoutExtension();
         const auto ext = m.file.getFileExtension();
         const auto cut = folder.getChildFile ("damaged-cut-" + stem + ext);
-        cut.replaceWithData (bytes.getData(), bytes.getSize() * 2 / 3);
+        cut.replaceWithData (bytes.data(), bytes.size() * 2 / 3);
         damaged.push_back ({ cut, m.channels, m.bits, m.rate, m.frames, true });
         const auto head = folder.getChildFile ("damaged-header-" + stem + ext);
-        head.replaceWithData (bytes.getData(), jmin<size_t> (bytes.getSize(), 300));
+        head.replaceWithData (bytes.data(), std::min<size_t> (bytes.size(), 300));
         damaged.push_back ({ head, m.channels, m.bits, m.rate, m.frames, true });
     }
     made.insert (made.end(), damaged.begin(), damaged.end());
@@ -1181,56 +1382,61 @@ TEST ("audio files (0195, layer 5): every MP3, M4A, Apple Lossless, AAC and CAF 
 {
    #if KF_MAC || KF_WINDOWS
     CHECK (kf::audio::Reader::hasSystemDecoder());
-    const auto folder = File::getSpecialLocation (File::tempDirectory).getChildFile ("KalibreTests").getChildFile ("Audio File Set 5");
+    const auto folder = testFolder ("Audio File Set 5");
     const auto set = writeSystemSet (folder, writeTestSet (folder));
-    auto format = systemFormat();
     std::mt19937 rng (19507);
-    int compared = 0, opened = 0, juceOpened = 0, mismatched = 0;
+    int compared = 0, opened = 0, juceOpened = 0;
     struct Times { double juceOpen = 0, juceRead = 0, juceMiddle = 0, kfOpen = 0, kfRead = 0, kfMiddle = 0; int files = 0; };
-    std::map<String, Times> times;
+    std::map<std::string, Times> times;
+    std::vector<std::string> ours, juces;
     for (auto& m : set)
     {
         ++compared;
-        auto clock = std::chrono::steady_clock::now();
-        std::unique_ptr<AudioFormatReader> j (format->createReaderFor (m.file.createInputStream().release(), true));
+        const auto bytes = bytesOf (m.file);
+        std::unique_ptr<kf::audio::Reader> k;
+        const double kfOpen = timed ([&] { k = kf::audio::Reader::openSystem (m.file); });
+        if (k != nullptr) ++opened;
+        const Asked asked { true, k != nullptr ? randomReads (k->lengthInSamples, rng, 60) : Reads {} };
+        ours.push_back (m.file.getFileName().toStdString() + ": " + answersOf (k.get(), bytes, asked));
+       #if KALIBRE_TESTS_ASK_JUCE
+        std::unique_ptr<JuceReader> j;
+        const double juceOpen = timed ([&] { j = systemReads (m.file); });
         if (j != nullptr) ++juceOpened;
-        const double juceOpen = msSince (clock);
-        clock = std::chrono::steady_clock::now();
-        auto k = kf::audio::Reader::openSystem (m.file);
-        const double kfOpen = msSince (clock);
-        if (j != nullptr && k != nullptr) ++opened;
+        juces.push_back (m.file.getFileName().toStdString() + ": " + answersOf (j.get(), bytes, asked));
+       #else
+        const double juceOpen = 0;
+       #endif
 
-        auto d = compareReaders (j.get(), k.get(), true, bytesOf (m.file));
-        if (d.empty() && j != nullptr && k != nullptr)
-            d = randomReadsDiffer (*j, *k, rng, 60);
-        if (! d.empty() && ++mismatched <= 20) std::printf ("    %s: %s\n", m.file.getFileName().toRawUTF8(), d.c_str());
-
-        if (m.damaged || j == nullptr || k == nullptr) continue;
-        std::unique_ptr<AudioFormatReader> jt (format->createReaderFor (m.file.createInputStream().release(), true));
+        if (m.damaged || k == nullptr) continue;
         auto kt = kf::audio::Reader::openSystem (m.file);
-        const int frames = (int) jt->lengthInSamples, chans = (int) jt->numChannels;
-        AudioBuffer<float> buffer (chans, jmax (1, frames));
-        auto time = [&] (auto&& fn) { const auto t0 = std::chrono::steady_clock::now(); fn(); return msSince (t0); };
-        auto& t = times[m.file.getFileName().upToFirstOccurrenceOf ("-", false, false)];
+        const int frames = (int) kt->lengthInSamples, chans = (int) kt->numChannels;
+        const int second = std::min (frames / 2, (int) kt->sampleRate);
+        Sound buffer (chans, std::max (1, frames));
+        auto& t = times[m.file.getFileName().upToFirstOccurrenceOf ("-", false, false).toStdString()];
         ++t.files;
         t.juceOpen += juceOpen;
         t.kfOpen += kfOpen;
-        t.juceRead += time ([&] { jt->read (buffer.getArrayOfWritePointers(), chans, 0, frames); });
-        t.kfRead += time ([&] { kt->read (buffer.getArrayOfWritePointers(), chans, 0, frames); });
-        const int second = jmin (frames / 2, (int) jt->sampleRate);
-        t.juceMiddle += time ([&] { jt->read (buffer.getArrayOfWritePointers(), chans, frames / 4, second); });
-        t.kfMiddle += time ([&] { kt->read (buffer.getArrayOfWritePointers(), chans, frames / 4, second); });
+        t.kfRead += timed ([&] { kt->read (buffer.getArrayOfWritePointers(), chans, 0, frames); });
+        t.kfMiddle += timed ([&] { kt->read (buffer.getArrayOfWritePointers(), chans, frames / 4, second); });
+       #if KALIBRE_TESTS_ASK_JUCE
+        auto jt = systemReads (m.file);
+        if (jt == nullptr) continue;
+        t.juceRead += timed ([&] { jt->read (buffer.getArrayOfWritePointers(), chans, 0, frames); });
+        t.juceMiddle += timed ([&] { jt->read (buffer.getArrayOfWritePointers(), chans, frames / 4, second); });
+       #endif
     }
-    std::printf ("    %d files compared, %d opened by both, %d differ\n", compared, opened, mismatched);
+    const int mismatched = apartFromJuce ("audio-files/system-set", ours, juces);
+    std::printf ("    %d files compared, %d opened, %d differ from JUCE's\n", compared, opened, mismatched);
     for (auto& [kind, t] : times)
         std::printf ("    %-5s %3d files   JUCE open %7.2f ms read %8.1f ms middle %7.1f ms   kf open %7.2f ms read %8.1f ms middle %7.1f ms\n",
-                     kind.toRawUTF8(), t.files, t.juceOpen, t.juceRead, t.juceMiddle, t.kfOpen, t.kfRead, t.kfMiddle);
+                     kind.c_str(), t.files, t.juceOpen, t.juceRead, t.juceMiddle, t.kfOpen, t.kfRead, t.kfMiddle);
    #if KF_MAC
     CHECK (opened >= 50);   // 50 whole files in the set; some damaged ones open too
+    (void) juceOpened;
    #else
     // Windows Server (CI's) may be without Windows Media's Wmvcore.dll: then
-    // JUCE's opens nothing either, and only "the same" can be checked.
-    if (juceOpened == 0) std::printf ("    Windows Media isn't on this machine: neither opened anything\n");
+    // neither opens anything, and only "the same" can be checked.
+    if (opened == 0) std::printf ("    Windows Media isn't on this machine: nothing opened (JUCE's opened %d)\n", juceOpened);
     else CHECK (opened >= 8);
    #endif
     CHECK_EQ (mismatched, 0);
@@ -1445,81 +1651,97 @@ std::string madeUpCaf (std::mt19937& rng)
 }
 } // namespace
 
+
 TEST ("audio files (0195, layer 5): thousands of made-up CAF files, with tags, tempo maps and channel orders chosen by chance, whole or damaged, read the same through Core Audio as JUCE's")
 {
     std::mt19937 rng (19508);
-    CoreAudioFormat format;
-    int made = 0, opened = 0, withTags = 0, withMidi = 0, mismatched = 0;
+    int made = 0, opened = 0, withTags = 0, withMidi = 0;
+    std::vector<std::string> ours, juces;
     for (int n = 0; n < 2500; ++n)
     {
         const auto bytes = madeUpCaf (rng);
         ++made;
-        std::unique_ptr<AudioFormatReader> j (format.createReaderFor (new MemoryInputStream (bytes.data(), bytes.size(), false), true));
         auto k = kf::audio::Reader::systemFromBytes (bytes);
-        if (j != nullptr && k != nullptr)
+        if (k != nullptr)
         {
             ++opened;
-            if (j->metadataValues.size() > 0) ++withTags;
-            if (j->metadataValues.containsKey ("midiDataBase64")) ++withMidi;
+            if (! k->metadata.empty()) ++withTags;
+            if (k->metadata.find (String ("midiDataBase64")) != k->metadata.end()) ++withMidi;
         }
-        auto d = compareReaders (j.get(), k.get(), true, bytes);
-        if (d.empty() && j != nullptr && k != nullptr) d = randomReadsDiffer (*j, *k, rng, 20);
-        if (! d.empty() && ++mismatched <= 15) std::printf ("    case %d (%zu bytes): %s\n", n, bytes.size(), d.c_str());
+        const Asked asked { true, k != nullptr ? randomReads (k->lengthInSamples, rng, 20) : Reads {} };
+        ours.push_back (std::to_string (n) + ": " + answersOf (k.get(), bytes, asked));
+       #if KALIBRE_TESTS_ASK_JUCE
+        auto j = systemReads (bytes);
+        juces.push_back (std::to_string (n) + ": " + answersOf (j.get(), bytes, asked));
+       #endif
     }
-    std::printf ("    %d made-up CAF files, %d opened by both (%d with tags, %d with a tempo map), %d differ\n", made, opened, withTags, withMidi, mismatched);
+    const int mismatched = apartFromJuce ("audio-files/caf-made-up", ours, juces);
+    std::printf ("    %d made-up CAF files, %d opened (%d with tags, %d with a tempo map), %d differ from JUCE's\n", made, opened, withTags, withMidi, mismatched);
     CHECK (opened > 1200);
     CHECK (withMidi > 100);
     CHECK_EQ (mismatched, 0);
 }
 #endif
 
+namespace
+{
+String environment (const char* name, const char* otherwise = "")
+{
+    const char* v = std::getenv (name);
+    return String (v != nullptr ? v : otherwise);
+}
+
+// Up to `most` files in a folder and the folders in it, as JUCE's iterator walked them.
+std::vector<File> filesIn (const String& where, const String& wildcard, int most)
+{
+    std::vector<File> found;
+    File (where).findChildFiles (File::findFiles, true, wildcard, File::FollowSymlinks::noCycles,
+                                 [&] (const File::Found& f) { found.push_back (f.file); return (int) found.size() < most; });
+    return found;
+}
+} // namespace
+
 // A folder of real music, when asked for (KALIBRE_AUDIO_FOLDER, and
 // KALIBRE_AUDIO_COUNT files at most, 300 unless said): every MP3, M4A, AAC
 // and CAF in it read the same through the system's decoder as JUCE's. CI
-// hasn't a folder like that, so it passes there having read nothing.
+// hasn't a folder like that, so it passes there having read nothing. Only while JUCE
+// is here: the musician's music isn't kept.
 TEST ("audio files (0195, layer 5): a folder of real music, when one is given, reads the same through the system's own decoder as JUCE's")
 {
    #if KF_MAC || KF_WINDOWS
-    const auto where = SystemStats::getEnvironmentVariable ("KALIBRE_AUDIO_FOLDER", {});
+    const auto where = environment ("KALIBRE_AUDIO_FOLDER");
     if (where.isEmpty()) return;
-    const int most = SystemStats::getEnvironmentVariable ("KALIBRE_AUDIO_COUNT", "300").getIntValue();
-    auto format = systemFormat();
+   #if KALIBRE_TESTS_ASK_JUCE
+    const int most = environment ("KALIBRE_AUDIO_COUNT", "300").getIntValue();
     std::mt19937 rng (19509);
     int compared = 0, opened = 0, mismatched = 0;
     double juceMs = 0, kfMs = 0;
-    for (const auto& entry : RangedDirectoryIterator (File (where), true, "*.mp3;*.m4a;*.aac;*.caf;*.mp4", File::findFiles))
+    for (const auto& f : filesIn (where, "*.mp3;*.m4a;*.aac;*.caf;*.mp4", most))
     {
-        if (compared >= most) break;
-        const auto f = entry.getFile();
         ++compared;
-        std::unique_ptr<AudioFormatReader> j (format->createReaderFor (f.createInputStream().release(), true));
-        auto k = kf::audio::Reader::openSystem (kf::File (f));
-        if (j != nullptr && k != nullptr) ++opened;
-        auto d = compareReaders (j.get(), k.get(), false, {});
-        if (d.empty() && j != nullptr && k != nullptr)
+        auto j = systemReads (f);
+        auto k = kf::audio::Reader::openSystem (f);
+        if (j != nullptr && k != nullptr)
         {
-            const auto length = (int) jmin<int64> (j->lengthInSamples, 600 * 48000);
-            const int chans = (int) j->numChannels;
-            AudioBuffer<float> a (chans, jmax (1, length)), b (chans, jmax (1, length));
-            auto t0 = std::chrono::steady_clock::now();
-            j->read (a.getArrayOfWritePointers(), chans, 0, length);
-            juceMs += msSince (t0);
-            t0 = std::chrono::steady_clock::now();
-            k->read (b.getArrayOfWritePointers(), chans, 0, length);
-            kfMs += msSince (t0);
-            for (int c = 0; c < chans && d.empty(); ++c)
-                if (std::memcmp (a.getReadPointer (c), b.getReadPointer (c), sizeof (float) * (size_t) length) != 0)
-                    d = "channel " + std::to_string (c) + " differs read whole";
-            if (d.empty()) d = randomReadsDiffer (*j, *k, rng, 10);
+            ++opened;
+            const auto length = (int) std::min<int64> (k->lengthInSamples, 600 * 48000);
+            const int chans = (int) k->numChannels;
+            Sound a (chans, std::max (1, length));
+            juceMs += timed ([&] { j->read (a.getArrayOfWritePointers(), chans, 0, length); });
+            kfMs += timed ([&] { k->read (a.getArrayOfWritePointers(), chans, 0, length); });
         }
-        if (! d.empty() && ++mismatched <= 20) std::printf ("    %s: %s\n", f.getFileName().toRawUTF8(), d.c_str());
+        const Asked asked { k != nullptr && k->lengthInSamples <= 600 * 48000, k != nullptr ? randomReads (k->lengthInSamples, rng, 10) : Reads {} };
+        const auto ours = answersOf (k.get(), {}, asked), theirs = answersOf (j.get(), {}, asked);
+        if (ours != theirs && ++mismatched <= 20) std::printf ("    %s\n      Kalibre's: %s\n      JUCE's:    %s\n", f.getFileName().toRawUTF8(), ours.c_str(), theirs.c_str());
     }
     std::printf ("    %d files from %s, %d opened by both, %d differ; read whole: JUCE %.0f ms, kf %.0f ms\n",
                  compared, where.toRawUTF8(), opened, mismatched, juceMs, kfMs);
     CHECK_EQ (mismatched, 0);
+   #else
+    std::printf ("    JUCE has gone: nothing to compare the folder's music with\n");
+   #endif
    #endif
 }
-
 // Layer 5, its second half: MP3 by Kalibre's own reader (minimp3 decoding
 // frames found as JUCE finds them), against JUCE's own MP3 decoder
 // (MP3AudioFormat, which JUCE uses on Linux and, before Windows Media, on
@@ -1545,7 +1767,7 @@ constexpr float mp3Tolerance = 1.0f / 1024.0f;
 // MP3 by shine (Kalibre's own encoder, the one MP3 export uses), at any rate
 // it takes: MPEG 1 (32 to 48 kHz), MPEG 2 (16 to 24 kHz) and MPEG 2.5 (8 to
 // 12 kHz), mono or stereo. Empty when shine won't take the rate and bitrate.
-std::string shineMp3 (const AudioBuffer<float>& audio, int rate, int kbps, bool mono)
+std::string shineMp3 (const Sound& audio, int rate, int kbps, bool mono)
 {
     if (shine_check_config (rate, kbps) < 0) return {};
     shine_config_t config {};
@@ -1564,7 +1786,7 @@ std::string shineMp3 (const AudioBuffer<float>& audio, int rate, int kbps, bool 
         for (int i = 0; i < perPass; ++i)
         {
             const int at = pos + i;
-            auto sample = [&] (int ch) { return at < audio.getNumSamples() ? (int16_t) roundToInt (jlimit (-1.0f, 1.0f, audio.getSample (jmin (ch, audio.getNumChannels() - 1), at)) * 32767.0f) : (int16_t) 0; };
+            auto sample = [&] (int ch) { return at < audio.getNumSamples() ? (int16_t) kf::roundToInt (kf::limit (-1.0f, 1.0f, audio.getSample (std::min (ch, audio.getNumChannels() - 1), at)) * 32767.0f) : (int16_t) 0; };
             left[(size_t) i] = sample (0);
             right[(size_t) i] = sample (1);
         }
@@ -1798,6 +2020,59 @@ MadeUpMp3 madeUpMp3 (std::mt19937& rng)
     return m;
 }
 
+
+// Where the reads go in an MP3: chosen once by chance from Kalibre's length, and given to
+// both readers: onwards, back, past the end, and near the end on into the silence after.
+Reads mp3Reads (int64 lengthInSamples, std::mt19937& rng, int reads)
+{
+    const auto length = (int) std::min<int64> (lengthInSamples, 20'000'000);
+    const int reach = length + 23'000;   // no read goes further
+    auto pick = [&rng] (int n) { return n <= 0 ? 0 : (int) (rng() % (uint32) n); };
+    Reads out;
+    int64 next = 0;
+    for (int i = 0; i < reads; ++i)
+    {
+        int64 start;
+        switch (pick (5))
+        {
+            case 0: case 1: start = next; break;
+            case 2: start = pick (length + 200) - 100; break;
+            case 3: start = next - pick (5000); break;
+            default: start = length - pick (3000); break;
+        }
+        int num = 1 + (pick (4) == 0 ? pick (20000) : pick (2000));
+        if (start + num > length - 3000) num += 3000;   // near the end: on into the silence after, to see where it starts
+        if (start >= reach) start = next = length;
+        num = (int) std::min<int64> (num, reach - start);
+        out.push_back ({ start, num });
+        next = start + num;
+    }
+    return out;
+}
+
+// Kalibre's answers for an MP3, exactly: what's said of it, the whole file read, the reads
+// given. They aren't JUCE's (two decoders never agree to the last bit), so while JUCE is
+// here they're checked within the decoders' rounding against JUCE's (mp3sDiffer below),
+// and kept as they were then: once JUCE has gone, Kalibre's must still give them.
+std::string mp3AnswersOf (kf::audio::Reader* k, const Reads& reads)
+{
+    if (k == nullptr) return "refused";
+    std::string line = headerOf (k) + "; " + formatOf (*k) + "; " + tagsOf (*k);
+    const auto length = (int) std::min<int64> (k->lengthInSamples, 20'000'000);
+    line += "; whole " + readOf (*k, 0, length + 3000);
+    refs::Fingerprinter f;
+    for (const auto& [start, num] : reads) f.add (readOf (*k, start, num));
+    return line + "; " + std::to_string (reads.size()) + " reads " + f.hex();
+}
+
+// What's kept: Kalibre's answers where JUCE's agreed within the rounding, a word saying
+// they didn't otherwise (so a recording then is never taken for an agreement).
+std::string asProved (const std::string& ours, const std::string& difference)
+{
+    return difference.empty() ? ours : "JUCE's differed: " + difference;
+}
+
+#if KALIBRE_TESTS_ASK_JUCE
 // The same stretch read by both, within the tolerance; the largest
 // difference within it kept. One exception: a frame the file doesn't hold
 // all of (cut short; shine's last frame is a few bytes shy too) is decoded
@@ -1807,7 +2082,7 @@ MadeUpMp3 madeUpMp3 (std::mt19937& rng)
 // one side only.
 struct Closeness { float worst = 0; int64 endFrom = -1, endTo = -1; bool usedEnd = false; int filesUsingEnd = 0; };
 
-std::string closeEnough (AudioFormatReader& j, kf::audio::Reader& k, int64 start, int num, Closeness& c)
+std::string closeEnough (JuceReader& j, kf::audio::Reader& k, int64 start, int num, Closeness& c)
 {
     const int channels = (int) j.numChannels + 1;
     std::vector<std::vector<float>> a ((size_t) channels, std::vector<float> ((size_t) num, 7.0f));
@@ -1853,9 +2128,9 @@ std::string closeEnough (AudioFormatReader& j, kf::audio::Reader& k, int64 start
             // Relative above full scale: rounding is, and damaged frames can
             // decode to values in the thousands.
             const float d = std::abs (a[(size_t) ch][(size_t) i] - b[(size_t) ch][(size_t) i])
-                          / jmax (1.0f, std::abs (a[(size_t) ch][(size_t) i]));
+                          / std::max (1.0f, std::abs (a[(size_t) ch][(size_t) i]));
             if (nearTheEnd (start + i)) { if (d > mp3Tolerance) c.usedEnd = true; continue; }
-            if (d <= mp3Tolerance) { c.worst = jmax (c.worst, d); continue; }
+            if (d <= mp3Tolerance) { c.worst = std::max (c.worst, d); continue; }
             return "channel " + std::to_string (ch) + ", frame " + std::to_string (start + i) + ": JUCE "
                  + std::to_string (a[(size_t) ch][(size_t) i]) + ", kf " + std::to_string (b[(size_t) ch][(size_t) i]);
         }
@@ -1864,7 +2139,7 @@ std::string closeEnough (AudioFormatReader& j, kf::audio::Reader& k, int64 start
 
 // Everything about one MP3: what's said of it exactly, then every sample
 // read whole, then reads in a random order (seeks onwards, back, past the end).
-std::string mp3sDiffer (AudioFormatReader* j, kf::audio::Reader* k, std::mt19937& rng, int reads, Closeness& total)
+std::string mp3sDiffer (JuceReader* j, kf::audio::Reader* k, const Reads& reads, Closeness& total)
 {
     // A Xing frame with nothing after it: JUCE's reader has no channels,
     // and reading it crashes. Kalibre's refuses such a file.
@@ -1873,21 +2148,21 @@ std::string mp3sDiffer (AudioFormatReader* j, kf::audio::Reader* k, std::mt19937
     if (headerOf (j) != headerOf (k)) return "JUCE: " + headerOf (j) + "; kf: " + headerOf (k);
     if (j == nullptr || k == nullptr) return {};
     if (j->getFormatName().toStdString() != k->formatName.toStdString()) return "named " + j->getFormatName().toStdString() + " and " + k->formatName.toStdString();
-    if (auto d = differenceIn (metadataOf (*j), metadataOf (*k)); ! d.empty()) return "metadata: " + d;
+    if (tagsOf (*j) != tagsOf (*k)) return "tags: JUCE " + tagsOf (*j) + ", kf " + tagsOf (*k);
     Closeness c;
     const auto finish = [&] (std::string d)
     {
-        total.worst = jmax (total.worst, c.worst);
+        total.worst = std::max (total.worst, c.worst);
         total.filesUsingEnd += c.usedEnd ? 1 : 0;
         return d;
     };
-    const auto length = (int) jmin<int64> (j->lengthInSamples, 20'000'000);
-    const int reach = length + 23'000;   // no read goes further
+    const auto length = (int) std::min<int64> (j->lengthInSamples, 20'000'000);
+    const int reach = length + 23'000;   // as far as any read goes
     {
         // Where JUCE's sound stops for good, read whole as far as any read
         // below reaches: a stream can run on past the length its Xing frame
         // claims, and both readers decode on to its end.
-        AudioBuffer<float> whole ((int) j->numChannels, reach);
+        juce::AudioBuffer<float> whole ((int) j->numChannels, reach);
         whole.clear();
         j->read (whole.getArrayOfWritePointers(), (int) j->numChannels, 0, whole.getNumSamples());
         int64 last = -1;
@@ -1898,39 +2173,24 @@ std::string mp3sDiffer (AudioFormatReader* j, kf::audio::Reader* k, std::mt19937
         c.endTo = last + 1 + 1152;
     }
     if (auto d = closeEnough (*j, *k, 0, length + 3000, c); ! d.empty()) return finish ("read whole: " + d);
-    auto pick = [&rng] (int n) { return n <= 0 ? 0 : (int) (rng() % (uint32) n); };
-    int64 next = 0;
-    for (int i = 0; i < reads; ++i)
-    {
-        int64 start;
-        switch (pick (5))
-        {
-            case 0: case 1: start = next; break;
-            case 2: start = pick (length + 200) - 100; break;
-            case 3: start = next - pick (5000); break;
-            default: start = length - pick (3000); break;
-        }
-        int num = 1 + (pick (4) == 0 ? pick (20000) : pick (2000));
-        if (start + num > length - 3000) num += 3000;   // near the end: on into the silence after, to see where it starts
-        if (start >= reach) start = next = length;
-        num = (int) jmin<int64> (num, reach - start);
-        if (auto d = closeEnough (*j, *k, start, num, c); ! d.empty())
-            return finish ("read " + std::to_string (i) + " (" + std::to_string (start) + ", " + std::to_string (num) + "): " + d);
-        next = start + num;
-    }
+    for (size_t i = 0; i < reads.size(); ++i)
+        if (auto d = closeEnough (*j, *k, reads[i].first, reads[i].second, c); ! d.empty())
+            return finish ("read " + std::to_string (i) + " (" + std::to_string (reads[i].first) + ", " + std::to_string (reads[i].second) + "): " + d);
     return finish ({});
 }
 
-std::unique_ptr<AudioFormatReader> juceMp3 (const std::string& bytes)
-{
-    return std::unique_ptr<AudioFormatReader> (MP3AudioFormat().createReaderFor (new MemoryInputStream (bytes.data(), bytes.size(), true), true));
-}
+std::unique_ptr<JuceReader> juceMp3 (const std::string& bytes) { return juceReads (juce::MP3AudioFormat(), bytes); }
+std::unique_ptr<JuceReader> juceMp3 (const File& f) { return juceReads (juce::MP3AudioFormat(), f); }
+#else
+struct Closeness { float worst = 0; int filesUsingEnd = 0; };
+#endif
+
 } // namespace
 
 TEST ("audio files (0195, layer 5): MP3s of every rate, mono and stereo, read through Kalibre's own MP3 reader as through JUCE's: the same length, every sample in its place and within the decoders' rounding, in any order, and timed")
 {
     if (! kf::audio::Reader::hasCodecs()) return;
-    const auto folder = File::getSpecialLocation (File::tempDirectory).getChildFile ("KalibreTests").getChildFile ("Audio File Set MP3");
+    const auto folder = testFolder ("Audio File Set MP3");
     folder.deleteRecursively();
     folder.createDirectory();
     std::mt19937 rng (19510);
@@ -1955,58 +2215,65 @@ TEST ("audio files (0195, layer 5): MP3s of every rate, mono and stereo, read th
     {
         const auto f = folder.getChildFile ("export-" + String ((int) rate) + ".mp3");
         kf::String error;
-        if (kal::writeMp3 (f, asOwn (sound (2, (int) rate, rate, rng)), rate, kal::Metadata { "Test", "Kalibre", "", "", "", "", 2026, 1 }, 192, error))
+        if (kal::writeMp3 (f, sound (2, (int) rate, rate, rng), rate, kal::Metadata { "Test", "Kalibre", "", "", "", "", 2026, 1 }, 192, error))
             set.push_back ({ f });
     }
     for (size_t i = 0, n = set.size(); i < n; ++i)
     {
         if (! set[i].file.getFileName().contains ("44100-stereo") && ! set[i].file.getFileName().startsWith ("export-44100")) continue;
-        MemoryBlock bytes;
-        set[i].file.loadFileAsData (bytes);
+        const auto bytes = bytesOf (set[i].file);
         const auto stem = set[i].file.getFileNameWithoutExtension();
         const auto cut = folder.getChildFile ("damaged-cut-" + stem + ".mp3");
-        cut.replaceWithData (bytes.getData(), bytes.getSize() * 2 / 3);
+        cut.replaceWithData (bytes.data(), bytes.size() * 2 / 3);
         set.push_back ({ cut, true });
         const auto head = folder.getChildFile ("damaged-header-" + stem + ".mp3");
-        head.replaceWithData (bytes.getData(), jmin<size_t> (bytes.getSize(), 300));
+        head.replaceWithData (bytes.data(), std::min<size_t> (bytes.size(), 300));
         set.push_back ({ head, true });
     }
 
-    int compared = 0, opened = 0, mismatched = 0;
+    int compared = 0, opened = 0, differFromJuces = 0;
     Closeness closeness;
     double juceOpen = 0, juceRead = 0, juceMiddle = 0, kfOpen = 0, kfRead = 0, kfMiddle = 0;
+    std::vector<std::string> ours, proved;
     for (auto& one : set)
     {
         ++compared;
-        auto clock = std::chrono::steady_clock::now();
-        std::unique_ptr<AudioFormatReader> j (MP3AudioFormat().createReaderFor (one.file.createInputStream().release(), true));
-        juceOpen += msSince (clock);
-        clock = std::chrono::steady_clock::now();
-        auto k = kf::audio::Reader::openMp3 (kf::File (one.file));
-        kfOpen += msSince (clock);
-        if (j != nullptr && k != nullptr) ++opened;
-        const auto d = mp3sDiffer (j.get(), k.get(), rng, 60, closeness);
-        if (! d.empty() && ++mismatched <= 20) std::printf ("    %s: %s\n", one.file.getFileName().toRawUTF8(), d.c_str());
+        std::unique_ptr<kf::audio::Reader> k;
+        kfOpen += timed ([&] { k = kf::audio::Reader::openMp3 (one.file); });
+        if (k != nullptr) ++opened;
+        const auto reads = k != nullptr ? mp3Reads (k->lengthInSamples, rng, 60) : Reads {};
+        ours.push_back (one.file.getFileName().toStdString() + ": " + mp3AnswersOf (k.get(), reads));
+       #if KALIBRE_TESTS_ASK_JUCE
+        std::unique_ptr<JuceReader> j;
+        juceOpen += timed ([&] { j = juceMp3 (one.file); });
+        const auto d = mp3sDiffer (j.get(), kf::audio::Reader::openMp3 (one.file).get(), reads, closeness);   // a fresh one: where a read lands rests on the reads before
+        if (! d.empty() && ++differFromJuces <= 20) std::printf ("    %s: %s\n", one.file.getFileName().toRawUTF8(), d.c_str());
+        proved.push_back (asProved (ours.back(), d));
+       #endif
 
-        if (one.cut || j == nullptr || k == nullptr) continue;
-        std::unique_ptr<AudioFormatReader> jt (MP3AudioFormat().createReaderFor (one.file.createInputStream().release(), true));
-        auto kt = kf::audio::Reader::openMp3 (kf::File (one.file));
-        const int frames = (int) jt->lengthInSamples, chans = (int) jt->numChannels;
-        AudioBuffer<float> buffer (chans, jmax (1, frames));
-        auto time = [&] (auto&& fn) { const auto t0 = std::chrono::steady_clock::now(); fn(); return msSince (t0); };
-        juceRead += time ([&] { jt->read (buffer.getArrayOfWritePointers(), chans, 0, frames); });
-        kfRead += time ([&] { kt->read (buffer.getArrayOfWritePointers(), chans, 0, frames); });
-        const int second = jmin (frames / 2, (int) jt->sampleRate);
-        juceMiddle += time ([&] { jt->read (buffer.getArrayOfWritePointers(), chans, frames / 4, second); });
-        kfMiddle += time ([&] { kt->read (buffer.getArrayOfWritePointers(), chans, frames / 4, second); });
+        if (one.cut || k == nullptr) continue;
+        auto kt = kf::audio::Reader::openMp3 (one.file);
+        const int frames = (int) kt->lengthInSamples, chans = (int) kt->numChannels;
+        const int second = std::min (frames / 2, (int) kt->sampleRate);
+        Sound buffer (chans, std::max (1, frames));
+        kfRead += timed ([&] { kt->read (buffer.getArrayOfWritePointers(), chans, 0, frames); });
+        kfMiddle += timed ([&] { kt->read (buffer.getArrayOfWritePointers(), chans, frames / 4, second); });
+       #if KALIBRE_TESTS_ASK_JUCE
+        auto jt = juceMp3 (one.file);
+        if (jt == nullptr) continue;
+        juceRead += timed ([&] { jt->read (buffer.getArrayOfWritePointers(), chans, 0, frames); });
+        juceMiddle += timed ([&] { jt->read (buffer.getArrayOfWritePointers(), chans, frames / 4, second); });
+       #endif
     }
+    const int apart = apartFromJuce ("audio-files/mp3-shine", ours, proved);
     std::printf ("    %d of shine's MP3s left out, not well formed\n", malformed);
-    std::printf ("    %d MP3s compared, %d opened by both, %d differ; the most two samples differed by: %.2e (allowed %.2e); %d end in a frame JUCE gives up on\n",
-                 compared, opened, mismatched, closeness.worst, mp3Tolerance, closeness.filesUsingEnd);
+    std::printf ("    %d MP3s compared, %d opened; %d differ from JUCE's (the most two samples differed by: %.2e, allowed %.2e; %d end in a frame JUCE gives up on); %d not as kept\n",
+                 compared, opened, differFromJuces, closeness.worst, mp3Tolerance, closeness.filesUsingEnd, apart);
     std::printf ("    JUCE open %7.2f ms read %8.1f ms middle %7.1f ms   kf open %7.2f ms read %8.1f ms middle %7.1f ms\n",
                  juceOpen, juceRead, juceMiddle, kfOpen, kfRead, kfMiddle);
     CHECK (opened >= 60);
-    CHECK_EQ (mismatched, 0);
+    CHECK_EQ (differFromJuces, 0);
+    CHECK_EQ (apart, 0);
     folder.deleteRecursively();
 }
 
@@ -2064,23 +2331,28 @@ TEST ("audio files (0195, layer 5): hundreds of made-up MP3s, with tags, Xing fr
     std::mt19937 rng (19511);
     int made = 0, opened = 0, mismatched = 0, cut = 0, layer12 = 0, unset = 0, damaged = 0;
     Closeness closeness;
+    std::vector<std::string> ours, proved;
     for (int i = 0; i < 600; ++i)
     {
         const auto m = madeUpMp3 (rng);
         if (m.bytes.empty()) continue;
         ++made;
         if (m.cut) ++cut;
-        auto j = juceMp3 (m.bytes);
         auto k = kf::audio::Reader::mp3FromBytes (m.bytes);
-        if (j != nullptr && k != nullptr)
+        if (k != nullptr)
         {
             ++opened;
             if (((uint8) m.bytes[1] & 6) != 2 && m.bytes[0] == (char) 0xff) ++layer12;
         }
-        if (j != nullptr && j->numChannels == 0 && k != nullptr && juceReadsUnsetMemory (m.bytes)) { ++unset; continue; }
-        const auto d = mp3sDiffer (j.get(), k.get(), rng, 25, closeness);
+        const auto reads = k != nullptr ? mp3Reads (k->lengthInSamples, rng, 25) : Reads {};
+        ours.push_back (std::to_string (i) + ": " + mp3AnswersOf (k.get(), reads));
+       #if KALIBRE_TESTS_ASK_JUCE
+        auto j = juceMp3 (m.bytes);
+        if (j != nullptr && j->numChannels == 0 && k != nullptr && juceReadsUnsetMemory (m.bytes)) { ++unset; proved.push_back (ours.back()); continue; }
+        const auto d = mp3sDiffer (j.get(), kf::audio::Reader::mp3FromBytes (m.bytes).get(), reads, closeness);   // a fresh one, as JUCE's
         if (! d.empty() && soundAlone (d)) ++damaged;
         else if (! d.empty()) ++mismatched;
+        proved.push_back (asProved (ours.back(), soundAlone (d) ? std::string() : d));
         if (! d.empty() && mismatched + damaged <= 20)
         {
             std::printf ("    made-up MP3 %d (%d bytes%s): %s\n", i, (int) m.bytes.size(), m.cut ? ", cut" : "", d.c_str());
@@ -2088,77 +2360,76 @@ TEST ("audio files (0195, layer 5): hundreds of made-up MP3s, with tags, Xing fr
             // (whose encoder rounds otherwise) can be read again here: save the
             // text as a .b64 file in a folder and set KALIBRE_MP3_REPLAY to it.
             if (mismatched + damaged <= 4 && m.bytes.size() <= 40000)
-                std::printf ("    bytes %d: %s\n", i, Base64::toBase64 (m.bytes.data(), m.bytes.size()).toRawUTF8());
+                std::printf ("    bytes %d: %s\n", i, kf::base64::toBase64 (m.bytes.data(), m.bytes.size()).toRawUTF8());
         }
+       #endif
     }
+   #if KALIBRE_TESTS_ASK_JUCE
     // Files from such a failure, read again.
-    if (const auto replay = SystemStats::getEnvironmentVariable ("KALIBRE_MP3_REPLAY", {}); replay.isNotEmpty())
-        for (const auto& entry : RangedDirectoryIterator (File (replay), false, "*.b64", File::findFiles))
+    if (const auto replay = environment ("KALIBRE_MP3_REPLAY"); replay.isNotEmpty())
+        for (const auto& f : File (replay).findChildFiles (File::findFiles, false, "*.b64"))
         {
-            MemoryOutputStream decoded;
-            Base64::convertFromBase64 (decoded, entry.getFile().loadFileAsString().trim());
-            const std::string bytes ((const char*) decoded.getData(), decoded.getDataSize());
+            std::string bytes;
+            kf::base64::fromBase64 (f.loadFileAsString().trim(), bytes);
             auto j = juceMp3 (bytes);
             auto k = kf::audio::Reader::mp3FromBytes (bytes);
             if (j != nullptr && j->numChannels == 0 && k != nullptr && juceReadsUnsetMemory (bytes))
             {
-                std::printf ("    replayed %s: JUCE's reader read memory it never set\n", entry.getFile().getFileName().toRawUTF8());
+                std::printf ("    replayed %s: JUCE's reader read memory it never set\n", f.getFileName().toRawUTF8());
                 continue;
             }
-            const auto d = mp3sDiffer (j.get(), k.get(), rng, 200, closeness);
-            std::printf ("    replayed %s (%d bytes): %s\n", entry.getFile().getFileName().toRawUTF8(), (int) bytes.size(), d.empty() ? "the same" : d.c_str());
+            const auto d = mp3sDiffer (j.get(), k.get(), k != nullptr ? mp3Reads (k->lengthInSamples, rng, 200) : Reads {}, closeness);
+            std::printf ("    replayed %s (%d bytes): %s\n", f.getFileName().toRawUTF8(), (int) bytes.size(), d.empty() ? "the same" : d.c_str());
             if (! d.empty() && ! soundAlone (d)) ++mismatched;
         }
-    std::printf ("    %d made up (%d cut short), %d opened by both (%d of layer 1 or 2), %d differ, %d in the sound of damaged frames alone; "
-                 "the most two samples differed by elsewhere: %.2e; %d end in a frame JUCE gives up on; %d left out, where JUCE's reader read memory it never set\n",
-                 made, cut, opened, layer12, mismatched, damaged, closeness.worst, closeness.filesUsingEnd, unset);
+   #endif
+    const int apart = apartFromJuce ("audio-files/mp3-made-up", ours, proved);
+    std::printf ("    %d made up (%d cut short), %d opened (%d of layer 1 or 2), %d differ from JUCE's, %d in the sound of damaged frames alone; "
+                 "the most two samples differed by elsewhere: %.2e; %d end in a frame JUCE gives up on; %d where JUCE's reader read memory it never set; %d not as kept\n",
+                 made, cut, opened, layer12, mismatched, damaged, closeness.worst, closeness.filesUsingEnd, unset, apart);
     CHECK (opened > 300);
     CHECK_EQ (mismatched, 0);
     CHECK (damaged * 100 <= opened);
+    CHECK_EQ (apart, 0);
 }
 
+// Only while JUCE is here: the musician's music isn't kept.
 TEST ("audio files (0195, layer 5): a folder of real MP3s, when one is given, reads through Kalibre's own MP3 reader as through JUCE's")
 {
-    const auto where = SystemStats::getEnvironmentVariable ("KALIBRE_AUDIO_FOLDER", {});
+    const auto where = environment ("KALIBRE_AUDIO_FOLDER");
     if (where.isEmpty() || ! kf::audio::Reader::hasCodecs()) return;
-    const int most = SystemStats::getEnvironmentVariable ("KALIBRE_AUDIO_COUNT", "300").getIntValue();
+   #if KALIBRE_TESTS_ASK_JUCE
+    const int most = environment ("KALIBRE_AUDIO_COUNT", "300").getIntValue();
     std::mt19937 rng (19512);
     int compared = 0, opened = 0, mismatched = 0;
     Closeness closeness;
     double juceMs = 0, kfMs = 0;
-    for (const auto& entry : RangedDirectoryIterator (File (where), true, "*.mp3", File::findFiles))
+    for (const auto& f : filesIn (where, "*.mp3", most))
     {
-        if (compared >= most) break;
-        const auto f = entry.getFile();
         ++compared;
-        std::unique_ptr<AudioFormatReader> j (MP3AudioFormat().createReaderFor (f.createInputStream().release(), true));
-        auto k = kf::audio::Reader::openMp3 (kf::File (f));
+        auto j = juceMp3 (f);
+        auto k = kf::audio::Reader::openMp3 (f);
         if (j != nullptr && k != nullptr)
         {
             ++opened;
-            const auto length = (int) jmin<int64> (j->lengthInSamples, 600 * 48000);
-            const int chans = (int) j->numChannels;
-            AudioBuffer<float> a (chans, jmax (1, length));
-            auto t0 = std::chrono::steady_clock::now();
-            j->read (a.getArrayOfWritePointers(), chans, 0, length);
-            juceMs += msSince (t0);
-            t0 = std::chrono::steady_clock::now();
-            k->read (a.getArrayOfWritePointers(), chans, 0, length);
-            kfMs += msSince (t0);
-            j.reset (MP3AudioFormat().createReaderFor (f.createInputStream().release(), true));
-            k = kf::audio::Reader::openMp3 (kf::File (f));
+            const auto length = (int) std::min<int64> (k->lengthInSamples, 600 * 48000);
+            const int chans = (int) k->numChannels;
+            Sound a (chans, std::max (1, length));
+            juceMs += timed ([&] { j->read (a.getArrayOfWritePointers(), chans, 0, length); });
+            kfMs += timed ([&] { k->read (a.getArrayOfWritePointers(), chans, 0, length); });
+            j = juceMp3 (f);
+            k = kf::audio::Reader::openMp3 (f);
         }
-        const auto d = mp3sDiffer (j.get(), k.get(), rng, 10, closeness);
+        const auto d = mp3sDiffer (j.get(), k.get(), k != nullptr ? mp3Reads (k->lengthInSamples, rng, 10) : Reads {}, closeness);
         if (! d.empty() && ++mismatched <= 20) std::printf ("    %s: %s\n", f.getFileName().toRawUTF8(), d.c_str());
     }
     std::printf ("    %d MP3s from %s, %d opened by both, %d differ; the most two samples differed by: %.2e; %d end in a frame JUCE gives up on; read whole: JUCE %.0f ms, kf %.0f ms\n",
                  compared, where.toRawUTF8(), opened, mismatched, closeness.worst, closeness.filesUsingEnd, juceMs, kfMs);
     CHECK_EQ (mismatched, 0);
+   #else
+    std::printf ("    JUCE has gone: nothing to compare the folder's MP3s with\n");
+   #endif
 }
-
-//==============================================================================
-// Layer 6: one way in for any file, chosen as JUCE's AudioFormatManager
-// chooses (by extension, in its order, the next tried when one refuses).
 namespace
 {
 // What a file's first bytes say it is, as JUCE names it, or nullptr.
@@ -2173,9 +2444,19 @@ const char* kindFromBytes (const std::string& b)
 }
 } // namespace
 
+namespace
+{
+// What's said of an MP3 alone (JUCE's own MP3 decoder and minimp3 agree within their
+// rounding: mp3sDiffer, while JUCE is here).
+template <typename R> std::string mp3Said (R* r)
+{
+    return r == nullptr ? "refused" : headerOf (r) + "; " + formatOf (*r) + "; " + tagsOf (*r);
+}
+} // namespace
+
 TEST ("audio files (0195, layer 6): any file, of every kind and with the wrong extension too, is read by Kalibre's openAny as JUCE's AudioFormatManager reads it")
 {
-    const auto folder = File::getSpecialLocation (File::tempDirectory).getChildFile ("KalibreTests").getChildFile ("Audio File Set 6");
+    const auto folder = testFolder ("Audio File Set 6");
     auto set = writeTestSet (folder);
    #if KF_MAC || KF_WINDOWS
     const auto system = writeSystemSet (folder, set);
@@ -2209,117 +2490,145 @@ TEST ("audio files (0195, layer 6): any file, of every kind and with the wrong e
         set.push_back ({ copy, 0, 0, 0, 0, true });
     }
 
-    AudioFormatManager manager;
+   #if KALIBRE_TESTS_ASK_JUCE
+    juce::AudioFormatManager manager;
     manager.registerBasicFormats();
+   #endif
     Closeness closeness;
     std::map<std::string, int> kinds;
-    int compared = 0, opened = 0, mismatched = 0, notMp3 = 0;
+    int compared = 0, opened = 0, mp3sApart = 0, notMp3 = 0;
+    std::vector<std::string> ours, juces;
     for (auto& m : set)
     {
         ++compared;
-        std::string d;
-        std::unique_ptr<AudioFormatReader> j (manager.createReaderFor (m.file));
+        const auto bytes = bytesOf (m.file);
+        auto k = kf::audio::Reader::openAny (m.file);
         // A WAV, AIFF, FLAC or Ogg file named .mp3: JUCE's MP3 reader finds
         // false frames in its bytes and plays noise (no two decoders agree on
         // noise); Kalibre's reads it as what it is, as JUCE reads it from its
         // bytes alone (0195).
-        const bool notReallyMp3 = m.file.hasFileExtension (".mp3") && kindFromBytes (bytesOf (m.file)) != nullptr;
-        if (notReallyMp3)
-            j.reset (manager.createReaderFor (std::make_unique<FileInputStream> (m.file)));
-        auto k = kf::audio::Reader::openAny (kf::File (m.file));
-        if (notReallyMp3 && k != nullptr && j != nullptr && j->getFormatName() == kindFromBytes (bytesOf (m.file)))
-        {
-            ++notMp3;
-            if (k->formatName.toStdString() != kindFromBytes (bytesOf (m.file)))
-                d = "named .mp3, really a " + std::string (kindFromBytes (bytesOf (m.file))) + ": read as " + k->formatName.toStdString();
-        }
-        if (! d.empty()) {}
-        else if (j != nullptr && k != nullptr)
-        {
-            ++opened;
-            ++kinds[k->formatName.toStdString()];
-            if (j->getFormatName() == "MP3 file")   // JUCE's own MP3 decoder against minimp3: within their rounding
-                d = mp3sDiffer (j.get(), k.get(), rng, 20, closeness);
-            else if (const auto bytes = bytesOf (m.file); (d = compareReaders (j.get(), k.get(), true, bytes)).empty()
-                       && ! (j->getFormatName() == "AIFF file" && ! juceFindsAiffSound (bytes)))   // JUCE's reads memory it never set
-                d = randomReadsDiffer (*j, *k, rng, 20);
-        }
-        else if ((j == nullptr) != (k == nullptr))
-            d = j == nullptr ? "only Kalibre's opened it, as " + k->formatName.toStdString()
-                             : "only JUCE's opened it, as " + j->getFormatName().toStdString();
-        if (! d.empty() && ++mismatched <= 20) std::printf ("    %s: %s\n", m.file.getFileName().toRawUTF8(), d.c_str());
+        const bool notReallyMp3 = m.file.hasFileExtension (".mp3") && kindFromBytes (bytes) != nullptr;
+        if (notReallyMp3 && k != nullptr && k->formatName.toStdString() == kindFromBytes (bytes)) ++notMp3;
+        const bool isMp3 = k != nullptr && k->formatName == "MP3 file";
+        if (k != nullptr) { ++opened; ++kinds[k->formatName.toStdString()]; }
+        const Asked asked { true, k != nullptr && ! isMp3 ? randomReads (k->lengthInSamples, rng, 20) : Reads {} };
+        const auto mp3Reading = isMp3 ? mp3Reads (k->lengthInSamples, rng, 20) : Reads {};
+        const auto name = m.file.getFileName().toStdString() + ": ";
+        ours.push_back (name + (isMp3 ? mp3Said (k.get()) : answersOf (k.get(), bytes, asked)));
+       #if KALIBRE_TESTS_ASK_JUCE
+        std::unique_ptr<JuceReader> j (notReallyMp3 ? manager.createReaderFor (std::make_unique<juce::FileInputStream> (asJuce (m.file)))
+                                                    : manager.createReaderFor (asJuce (m.file)));
+        const bool juceMp3 = j != nullptr && j->getFormatName() == "MP3 file";
+        juces.push_back (name + (juceMp3 ? mp3Said (j.get()) : answersOf (j.get(), bytes, asked)));
+        if (juceMp3 && isMp3)   // JUCE's own MP3 decoder against minimp3: within their rounding
+            if (const auto d = mp3sDiffer (j.get(), kf::audio::Reader::openAny (m.file).get(), mp3Reading, closeness); ! d.empty() && ++mp3sApart <= 10)
+                std::printf ("    %s%s\n", name.c_str(), d.c_str());
+       #endif
     }
-    std::printf ("    %d files, %d opened by both, %d differ, %d named .mp3 and read as what they are:", compared, opened, mismatched, notMp3);
+    const int mismatched = apartFromJuce ("audio-files/open-any", ours, juces);
+    std::printf ("    %d files, %d opened, %d differ from JUCE's (%d MP3s beyond the rounding), %d named .mp3 and read as what they are:",
+                 compared, opened, mismatched, mp3sApart, notMp3);
     for (auto& [kind, n] : kinds) std::printf (" %s %d,", kind.c_str(), n);
     std::printf ("\n");
     CHECK (opened > 150);
     CHECK (notMp3 > 0);
+    CHECK_EQ (mp3sApart, 0);
     CHECK_EQ (mismatched, 0);
     folder.deleteRecursively();
 }
 
 TEST ("audio files (0195, layer 6): Kalibre's way in reads into buffers as JUCE's did (mono into stereo, one side, many channels), lists the same files and copies to float WAV byte for byte")
 {
-    const auto folder = File::getSpecialLocation (File::tempDirectory).getChildFile ("KalibreTests").getChildFile ("Audio File Set 6b");
+    const auto folder = testFolder ("Audio File Set 6b");
     const auto set = writeTestSet (folder);
-    AudioFormatManager manager;
+   #if KALIBRE_TESTS_ASK_JUCE
+    juce::AudioFormatManager manager;
     manager.registerBasicFormats();
+   #endif
     std::mt19937 rng (19517);
-    int compared = 0, mismatched = 0, copies = 0;
-    auto say = [&] (const File& f, const std::string& d) { if (++mismatched <= 20) std::printf ("    %s: %s\n", f.getFileName().toRawUTF8(), d.c_str()); };
+    int compared = 0, copies = 0;
+    std::vector<std::string> ours, juces;
     for (auto& m : set)
     {
-        std::unique_ptr<AudioFormatReader> j (manager.createReaderFor (m.file));
         auto k = kal::audiofile::open (m.file);
-        if ((j == nullptr) != (k == nullptr)) { say (m.file, "opened by one only"); continue; }
-        if (j == nullptr) continue;
-        if (j->getFormatName() == "AIFF file" && ! juceFindsAiffSound (bytesOf (m.file))) continue;   // JUCE reads memory it never set
-        ++compared;
+        const auto name = m.file.getFileName().toStdString() + ": ";
+       #if KALIBRE_TESTS_ASK_JUCE
+        std::unique_ptr<JuceReader> j (manager.createReaderFor (asJuce (m.file)));
+       #endif
+        if (k == nullptr)
         {
-            StringPairArray kept;   // Kalibre's tags as JUCE's (the app's metadataOf was, until 0199 layer 7, piece 6, step 11: an API move)
-            for (const auto& [key, value] : k->metadata) kept.set (kal::toJuce (key), kal::toJuce (value));
-            if (kept != j->metadataValues) say (m.file, "tags differ");
+            ours.push_back (name + "refused");
+           #if KALIBRE_TESTS_ASK_JUCE
+            juces.push_back (name + (j == nullptr ? "refused" : "opened"));
+           #endif
+            continue;
         }
+        if (k->formatName == "AIFF file" && ! juceFindsAiffSound (bytesOf (m.file))) continue;   // JUCE read memory it never set
+        ++compared;
+        std::string line = name + tagsOf (*k);
+       #if KALIBRE_TESTS_ASK_JUCE
+        std::string theirs = name + (j != nullptr ? tagsOf (*j) : std::string ("refused"));
+       #endif
         for (int t = 0; t < 12; ++t)
         {
             const int channels = 1 + (int) (rng() % 4);
             const bool left = rng() % 3 != 0, right = rng() % 3 != 0;
-            const int length = (int) jmin<int64> (j->lengthInSamples, 200000);
-            const int num = 1 + (int) (rng() % (uint32) jmax (1, length));
+            const int length = (int) std::min<int64> (k->lengthInSamples, 200000);
+            const int num = 1 + (int) (rng() % (uint32) std::max (1, length));
             const int64 start = (int64) (rng() % (uint32) (length + 400)) - 200;
             const int offset = (int) (rng() % 50);
-            AudioBuffer<float> a (channels, offset + num);
+            auto said = [&] (bool ok, auto& buffer)
+            {
+                refs::Fingerprinter f;
+                for (int c = 0; c < channels; ++c) f.add (buffer.getReadPointer (c), sizeof (float) * (size_t) (offset + num));
+                return std::string (ok ? "; read " : "; failed ") + f.hex();
+            };
             kf::audio::Buffer<float> b (channels, offset + num);
             for (int c = 0; c < channels; ++c)
-                for (int i = 0; i < offset + num; ++i) { a.setSample (c, i, 3.0f); b.setSample (c, i, 3.0f); }
-            const bool okJ = j->read (&a, offset, num, start, left, right);
-            const bool okK = kal::audiofile::read (*k, b, offset, num, start, left, right);
-            if (okJ != okK) { say (m.file, "one read failed"); break; }
-            bool same = true;
-            for (int c = 0; c < channels && same; ++c)
-                same = std::memcmp (a.getReadPointer (c), b.getReadPointer (c), sizeof (float) * (size_t) (offset + num)) == 0;
-            if (! same) { say (m.file, "read into " + std::to_string (channels) + " channels (" + (left ? "L" : "") + (right ? "R" : "") + ") differs"); break; }
+                for (int i = 0; i < offset + num; ++i) b.setSample (c, i, 3.0f);
+            line += said (kal::audiofile::read (*k, b, offset, num, start, left, right), b);
+           #if KALIBRE_TESTS_ASK_JUCE
+            if (j != nullptr)
+            {
+                juce::AudioBuffer<float> a (channels, offset + num);
+                for (int c = 0; c < channels; ++c)
+                    for (int i = 0; i < offset + num; ++i) a.setSample (c, i, 3.0f);
+                theirs += said (j->read (&a, offset, num, start, left, right), a);
+            }
+           #endif
         }
         // Copied into Kalibre's own format (0079): the same bytes as JUCE's writeFromAudioReader gave.
         if (! m.damaged && copies < 40)
         {
             ++copies;
-            const auto ours = folder.getChildFile ("copy-kf.wav"), theirs = folder.getChildFile ("copy-juce.wav");
-            CHECK (kal::audiofile::convertToFloatWav (m.file, ours));
+            const auto copy = folder.getChildFile ("copy-kf.wav");
+            CHECK (kal::audiofile::convertToFloatWav (m.file, copy));
+            line += "; copied " + refs::fingerprint (bytesOf (copy));
+           #if KALIBRE_TESTS_ASK_JUCE
+            if (j != nullptr)
             {
-                theirs.deleteFile();
-                std::unique_ptr<OutputStream> out (theirs.createOutputStream().release());
-                auto w = WavAudioFormat().createWriterFor (out, AudioFormatWriterOptions().withSampleRate (j->sampleRate).withNumChannels ((int) j->numChannels)
-                                                                  .withBitsPerSample (32).withSampleFormat (AudioFormatWriterOptions::SampleFormat::floatingPoint));
-                CHECK (w != nullptr && w->writeFromAudioReader (*j, 0, j->lengthInSamples));
+                juce::MemoryBlock mb;
+                {
+                    std::unique_ptr<juce::OutputStream> out = std::make_unique<juce::MemoryOutputStream> (mb, false);
+                    auto w = juce::WavAudioFormat().createWriterFor (out, juce::AudioFormatWriterOptions().withSampleRate (j->sampleRate).withNumChannels ((int) j->numChannels)
+                                                                          .withBitsPerSample (32).withSampleFormat (juce::AudioFormatWriterOptions::SampleFormat::floatingPoint));
+                    CHECK (w != nullptr && w->writeFromAudioReader (*j, 0, j->lengthInSamples));
+                }
+                theirs += "; copied " + refs::fingerprint (std::string ((const char*) mb.getData(), mb.getSize()));
             }
-            if (bytesOf (ours) != bytesOf (theirs)) say (m.file, "its float WAV copy differs");
+           #endif
         }
+        ours.push_back (line);
+       #if KALIBRE_TESTS_ASK_JUCE
+        juces.push_back (theirs);
+       #endif
     }
-    const auto wildcard = kal::audiofile::wildcardForAll();
-    if (wildcard != manager.getWildcardForAllFormats())
-        say (folder, "the list of files differs: " + wildcard.toStdString() + " / " + manager.getWildcardForAllFormats().toStdString());
-    std::printf ("    %d files read into buffers 12 ways each, %d copied to float WAV, %d differ\n", compared, copies, mismatched);
+    ours.push_back ("the files listed: " + kal::audiofile::wildcardForAll().toStdString());
+   #if KALIBRE_TESTS_ASK_JUCE
+    juces.push_back ("the files listed: " + manager.getWildcardForAllFormats().toStdString());
+   #endif
+    const int mismatched = apartFromJuce ("audio-files/read-into-buffers", ours, juces);
+    std::printf ("    %d files read into buffers 12 ways each, %d copied to float WAV, %d differ from JUCE's\n", compared, copies, mismatched);
     CHECK (compared > 100);
     CHECK_EQ (mismatched, 0);
     folder.deleteRecursively();
@@ -2329,11 +2638,11 @@ TEST ("audio files (0195, layer 6): Kalibre's own FLAC writer, its export writer
 {
     std::mt19937 rng (19518);
     auto pick = [&rng] (int n) { return (int) (rng() % (uint32) n); };
-    const auto folder = File::getSpecialLocation (File::tempDirectory).getChildFile ("KalibreTests").getChildFile ("Audio File Set 6c");
+    const auto folder = testFolder ("Audio File Set 6c");
     folder.deleteRecursively();
     folder.createDirectory();
-    int flacs = 0, exports = 0, mismatched = 0;
-    auto say = [&] (const std::string& d) { if (++mismatched <= 20) std::printf ("    %s\n", d.c_str()); };
+    int flacs = 0, exports = 0, threadedApart = 0;
+    std::vector<std::string> ours, juces;
 
     // FLAC, to memory: every depth, 1 to 8 channels, every quality, in pieces.
     for (int n = 0; n < 120; ++n)
@@ -2344,32 +2653,18 @@ TEST ("audio files (0195, layer 6): Kalibre's own FLAC writer, its export writer
         const double rate = rates[pick ((int) std::size (rates))];
         const int quality = pick (10);
         const int frames = pick (5) == 0 ? pick (300) : pick (40000);
-        const auto audio = sound (channels, jmax (1, frames), rate, rng);
-        MemoryBlock theirs;
+        const auto audio = sound (channels, std::max (1, frames), rate, rng);
+        std::vector<int> pieces;
+        for (int at = 0; at < frames;) { const int len = std::min (frames - at, 1 + (int) (rng() % 5000)); pieces.push_back (len); at += len; }
+        const auto what = "FLAC " + std::to_string (channels) + " ch, " + std::to_string (bits) + " bits, quality " + std::to_string (quality)
+                        + ", " + std::to_string (frames) + " frames: ";
+        std::string bytes;
         {
-            std::unique_ptr<OutputStream> out = std::make_unique<MemoryOutputStream> (theirs, false);
-            auto w = FlacAudioFormat().createWriterFor (out, AudioFormatWriterOptions().withSampleRate (rate).withNumChannels (channels)
-                                                                 .withBitsPerSample (bits).withQualityOptionIndex (quality));
+            auto w = kf::audio::Writer::flacInMemory (bytes, optionsFor (rate, channels, bits, false, {}, quality));
             CHECK (w != nullptr);
-            for (int at = 0; at < frames;)
+            int at = 0;
+            for (const int len : pieces)
             {
-                const int len = jmin (frames - at, 1 + (int) (rng() % 5000));
-                w->writeFromAudioSampleBuffer (audio, at, len);
-                at += len;
-            }
-        }
-        std::string ours;
-        {
-            kf::audio::WriterOptions o;
-            o.sampleRate = rate;
-            o.numChannels = channels;
-            o.bitsPerSample = bits;
-            o.qualityOptionIndex = quality;
-            auto w = kf::audio::Writer::flacInMemory (ours, o);
-            CHECK (w != nullptr);
-            for (int at = 0; at < frames;)
-            {
-                const int len = jmin (frames - at, 1 + (int) (rng() % 5000));
                 std::vector<const float*> chans;
                 for (int c = 0; c < channels; ++c) chans.push_back (audio.getReadPointer (c, at));
                 w->write (chans.data(), channels, len);
@@ -2377,9 +2672,26 @@ TEST ("audio files (0195, layer 6): Kalibre's own FLAC writer, its export writer
             }
         }
         ++flacs;
-        if (ours != std::string ((const char*) theirs.getData(), theirs.getSize()))
-            say ("FLAC " + std::to_string (channels) + " ch, " + std::to_string (bits) + " bits, quality " + std::to_string (quality)
-                 + ", " + std::to_string (frames) + " frames: " + std::to_string (ours.size()) + " bytes against " + std::to_string (theirs.getSize()));
+        ours.push_back (what + std::to_string (bytes.size()) + " bytes " + refs::fingerprint (bytes));
+       #if KALIBRE_TESTS_ASK_JUCE
+        juce::MemoryBlock theirs;
+        {
+            std::unique_ptr<juce::OutputStream> out = std::make_unique<juce::MemoryOutputStream> (theirs, false);
+            auto w = juce::FlacAudioFormat().createWriterFor (out, juce::AudioFormatWriterOptions().withSampleRate (rate).withNumChannels (channels)
+                                                                       .withBitsPerSample (bits).withQualityOptionIndex (quality));
+            CHECK (w != nullptr);
+            int at = 0;
+            for (const int len : pieces)
+            {
+                std::vector<const float*> chans;
+                for (int c = 0; c < channels; ++c) chans.push_back (audio.getReadPointer (c, at));
+                chans.push_back (nullptr);
+                w->writeFromFloatArrays (chans.data(), channels, len);
+                at += len;
+            }
+        }
+        juces.push_back (what + std::to_string (theirs.getSize()) + " bytes " + refs::fingerprint (std::string ((const char*) theirs.getData(), theirs.getSize())));
+       #endif
     }
 
     // The export's writer, to disk, against JUCE's AudioFormat writers as the export used them.
@@ -2392,31 +2704,42 @@ TEST ("audio files (0195, layer 6): Kalibre's own FLAC writer, its export writer
         const int bits = depths[pick (4)];
         const int channels = 1 + pick (2);
         const double rate = pick (2) == 0 ? 44100.0 : 48000.0;
-        std::unordered_map<String, String> tags;
+        kf::audio::Metadata tags;
         if (format == "wav")
-            for (int i = pick (5); --i >= 0;) tags[keys[pick ((int) std::size (keys))]] = String::fromUTF8 ("Kalibre caf\xc3\xa9 ") + String (pick (100));
+            for (int i = pick (5); --i >= 0;) tags[String (keys[pick ((int) std::size (keys))])] = String ("Kalibre caf\xc3\xa9 ") + String (pick (100));
         const auto audio = sound (channels, 2000 + pick (20000), rate, rng);
-        const auto ourFile = folder.getChildFile ("ours." + format), theirFile = folder.getChildFile ("theirs." + format);
-        bool ourMade = false, theirMade = false;
+        const auto ourFile = folder.getChildFile ("ours." + format);
+        const auto what = format.toStdString() + " at " + std::to_string (bits) + " bits: ";
         {
-            kf::audio::Metadata ownTags;   // Kalibre's tags (the app's JUCE-tags writer went: an API move)
-            for (const auto& [key, value] : tags) ownTags[kal::own (key)] = kal::own (value);
-            auto w = kal::audiofile::writer (format, ourFile, rate, channels, bits, ownTags);
-            if (w) { ourMade = true; kal::audiofile::write (*w, asOwn (audio), 0, audio.getNumSamples()); }
-        }
-        {
-            theirFile.deleteFile();
-            std::unique_ptr<AudioFormat> fmt;
-            if (format == "aiff") fmt = std::make_unique<AiffAudioFormat>();
-            else if (format == "flac") fmt = std::make_unique<FlacAudioFormat>();
-            else fmt = std::make_unique<WavAudioFormat>();
-            std::unique_ptr<OutputStream> stream (theirFile.createOutputStream().release());
-            auto w = fmt->createWriterFor (stream, AudioFormatWriterOptions().withSampleRate (rate).withNumChannels (channels).withBitsPerSample (bits).withMetadataValues (tags));
-            if (w) { theirMade = true; w->writeFromAudioSampleBuffer (audio, 0, audio.getNumSamples()); }
+            ourFile.deleteFile();
+            auto w = kal::audiofile::writer (format, ourFile, rate, channels, bits, tags);
+            const bool made = w != nullptr;
+            if (w) kal::audiofile::write (*w, audio, 0, audio.getNumSamples());
+            w.reset();
+            ours.push_back (what + (made ? refs::fingerprint (bytesOf (ourFile)) : std::string ("refused")));
         }
         ++exports;
-        if (ourMade != theirMade) say (format.toStdString() + " at " + std::to_string (bits) + " bits: made by one only");
-        else if (ourMade && bytesOf (ourFile) != bytesOf (theirFile)) say (format.toStdString() + " at " + std::to_string (bits) + " bits differs");
+       #if KALIBRE_TESTS_ASK_JUCE
+        const auto theirFile = folder.getChildFile ("theirs." + format);
+        {
+            theirFile.deleteFile();
+            std::unique_ptr<juce::AudioFormat> fmt;
+            if (format == "aiff") fmt = std::make_unique<juce::AiffAudioFormat>();
+            else if (format == "flac") fmt = std::make_unique<juce::FlacAudioFormat>();
+            else fmt = std::make_unique<juce::WavAudioFormat>();
+            std::unordered_map<juce::String, juce::String> theirTags;
+            for (auto& [k, v] : tags) theirTags[juce::String (k.toRawUTF8())] = juce::String::fromUTF8 (v.toRawUTF8());
+            std::unique_ptr<juce::OutputStream> stream (asJuce (theirFile).createOutputStream().release());
+            auto w = fmt->createWriterFor (stream, juce::AudioFormatWriterOptions().withSampleRate (rate).withNumChannels (channels).withBitsPerSample (bits).withMetadataValues (theirTags));
+            std::vector<const float*> chans;
+            for (int c = 0; c < channels; ++c) chans.push_back (audio.getReadPointer (c));
+            chans.push_back (nullptr);
+            if (w) w->writeFromFloatArrays (chans.data(), channels, audio.getNumSamples());
+            const bool made = w != nullptr;
+            w.reset();
+            juces.push_back (what + (made ? refs::fingerprint (bytesOf (theirFile)) : std::string ("refused")));
+        }
+       #endif
     }
 
     // The threaded writer, fed in blocks from a thread of its own as the audio thread feeds it.
@@ -2426,7 +2749,7 @@ TEST ("audio files (0195, layer 6): Kalibre's own FLAC writer, its export writer
         const auto threaded = folder.getChildFile ("threaded.wav"), direct = folder.getChildFile ("direct.wav");
         {
             auto w = kal::audiofile::floatWav (direct, 48000, 2);
-            kal::audiofile::write (*w, asOwn (audio), 0, audio.getNumSamples());
+            kal::audiofile::write (*w, audio, 0, audio.getNumSamples());
         }
         int refused = 0;
         {
@@ -2435,7 +2758,7 @@ TEST ("audio files (0195, layer 6): Kalibre's own FLAC writer, its export writer
             {
                 for (int at = 0; at < audio.getNumSamples();)
                 {
-                    const int len = jmin (audio.getNumSamples() - at, 32 + (at % 480));
+                    const int len = std::min (audio.getNumSamples() - at, 32 + (at % 480));
                     const float* chans[] = { audio.getReadPointer (0, at), audio.getReadPointer (1, at) };
                     if (tw.write (chans, len)) at += len;
                     else { ++refused; std::this_thread::sleep_for (std::chrono::milliseconds (1)); }
@@ -2443,7 +2766,8 @@ TEST ("audio files (0195, layer 6): Kalibre's own FLAC writer, its export writer
             });
             audioThread.join();
         }
-        if (bytesOf (threaded) != bytesOf (direct)) say ("the threaded writer's file differs (" + std::to_string (refused) + " blocks waited for room)");
+        if (bytesOf (threaded) != bytesOf (direct) && ++threadedApart <= 5)
+            std::printf ("    the threaded writer's file differs (%d blocks waited for room)\n", refused);
     }
     // A ring of 1000 frames holds 999 at most, as JUCE's AbstractFifo: 1000 at once is refused, 999 taken.
     {
@@ -2458,12 +2782,12 @@ TEST ("audio files (0195, layer 6): Kalibre's own FLAC writer, its export writer
         CHECK (tw.write (chans, 999));
     }
 
-    std::printf ("    %d FLACs and %d exports written both ways, 6 recordings through the threaded writer, %d differ\n", flacs, exports, mismatched);
-    CHECK_EQ (mismatched, 0);
+    const int apart = apartFromJuce ("audio-files/flac-and-export-written", ours, juces);
+    std::printf ("    %d FLACs and %d exports written, %d differ from JUCE's; 6 recordings through the threaded writer, %d differ\n", flacs, exports, apart, threadedApart);
+    CHECK_EQ (apart, 0);
+    CHECK_EQ (threadedApart, 0);
     folder.deleteRecursively();
 }
-
-
 
 //==============================================================================
 // Ogg Vorbis and Opus written by Kalibre's own writers (0199 layer 7, piece 8, step d):
@@ -2497,7 +2821,6 @@ std::string withoutSerials (std::string b)
 
 TEST ("audio files (0199, layer 7, piece 8): Kalibre's own Ogg Vorbis and Opus writers write byte for byte what JUCE's did, given the same stream number")
 {
-    namespace refs = kal::testing::references;
     std::mt19937 rng (19919);
     auto pick = [&rng] (int n) { return (int) (rng() % (uint32_t) n); };
     std::vector<std::string> ours, juces;
@@ -2597,13 +2920,11 @@ TEST ("audio files (0199, layer 7, piece 8): Kalibre's own Ogg Vorbis and Opus w
        #if KALIBRE_TESTS_ASK_JUCE
         juces.push_back (line (juceWrote, juceBytes));
         if (juceWrote && wrote && juceBytes == bytes) ++sameBytes;
-        else if (juceWrote != wrote || juceBytes != bytes) std::printf ("    case %d: %s (%zu bytes left)\n      JUCE's: %s (%zu bytes left)\n", n, ours.back().c_str(), bytes.size(), juces.back().c_str(), juceBytes.size());
        #endif
         wrote ? ++written : ++refused;
         if (! wrote && ! bytes.empty()) ++leftOver;   // a writer refused leaves nothing, as JUCE's
     }
-    refs::keepOnThisSystem ("audio-files/ogg-opus-written", juces);
-    const int apart = refs::differingOnThisSystem ("audio-files/ogg-opus-written", ours, juces);
+    const int apart = apartFromJuce ("audio-files/ogg-opus-written", ours, juces);
     std::printf ("    %d written (%d with tags), %d refused; %d the same bytes as JUCE's; %d differ from JUCE's\n", written, tagged, refused, sameBytes, apart);
    #if KALIBRE_TESTS_ASK_JUCE
     CHECK_EQ (sameBytes, written);

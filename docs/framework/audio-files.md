@@ -37,6 +37,9 @@ part does the same work without JUCE:
   a test can ask for JUCE's and get its bytes. Nothing in the app writes
   them yet; the tests make their Ogg and Opus files with them. A writer
   that's refused leaves nothing in its file or memory.
+  A WAV's ASWG tags ("project", "category" ... as the reader names them)
+  go in an iXML chunk, as JUCE's `IXMLChunk` writes it (since 20 December:
+  the tests' made-up WAVs carry them).
 
 - **FLAC and Ogg Vorbis** (layer 4) are decoded by libFLAC 1.5.0 and
   libvorbis 1.3.7 with libogg 1.3.6, the copies JUCE 9.0.5 carried (all
@@ -303,9 +306,19 @@ back, is gone (0199 layer 7, piece 5c).
 | A CAF file whose chunk sizes point backwards opens instead of hanging | JUCE's reader goes round such a chunk for ever; Kalibre's stops at it | Nothing: it's a damaged file |
 | A surround file read into fewer channels than it has puts nothing in some | JUCE's would write past the channels it was given (a crash, or worse); Kalibre's leaves those alone | Read all its channels |
 | An Ogg file's title or artist with accents reads "cafÃ©" | JUCE reads Ogg tags a byte per letter (Latin-1) though they're UTF-8; Kalibre's does the same for now, so they match | Deliberately mended once Kalibre's is the default (layer 6), with a test saying so |
-| ASWG tags (iXML) not kept when a file is written | The writer doesn't write iXML: Kalibre never writes ASWG tags | Read them, they're kept in memory; writing them is for later if wanted |
+| A WAV's ASWG tags (iXML) in another order than JUCE wrote them | JUCE's writer puts them in its hash map's order, which differs from system to system; Kalibre's in their names' order | Nothing: readers find them by name (the test compares the chunk's lines in any order) |
 
 ## Parity with JUCE
+
+Since 20 December (0199 layer 7, piece 8, step d) every test here builds
+without JUCE: the files are written by Kalibre's own writers (JUCE's bytes,
+proved while JUCE is here), and what JUCE's readers answered is kept a line a
+file, a file per system, in `Tests/App/References/audio-files/` (the Mac's
+recorded on the Mac; Windows' and Linux's by CI's recording run before JUCE's
+fetch goes). While JUCE is still fetched each test asks it live too and checks
+it still answers as kept. The music-folder tests compare only while JUCE is
+here; MP3's kept answers are Kalibre's own exact ones where JUCE's agreed
+within the rounding.
 
 | Feature | Checked by | JUCE's way | Kalibre's own |
 | --- | --- | --- | --- |

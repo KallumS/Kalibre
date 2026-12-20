@@ -1535,6 +1535,34 @@ std::string axmlFrom (const Metadata& m)
     return x;
 }
 
+// JUCE's IXMLChunk::createFrom: the ASWG tags (by their own names, as the reader keeps
+// them) in a BWFXML document, its IXML_VERSION "3.01" unless given, written as JUCE's
+// XmlElement writes, then as many zeros again (room to grow). One thing apart: JUCE puts
+// the tags in its hash map's order, which differs from system to system; Kalibre's are
+// in their names' order (0199 layer 7, piece 8, step d).
+std::string ixmlFrom (const Metadata& m)
+{
+    std::unique_ptr<XmlElement> aswg;
+    for (const auto& [key, value] : m)
+        if (aswgKeys().count (key.toStdString()) > 0)
+        {
+            if (aswg == nullptr) aswg = std::make_unique<XmlElement> ("ASWG");
+            auto* e = new XmlElement (key);
+            e->addTextElement (value);
+            aswg->addChildElement (e);
+        }
+    if (aswg == nullptr) return {};
+    XmlElement xml ("BWFXML");
+    auto* version = new XmlElement ("IXML_VERSION");
+    version->addTextElement (valueOf (m, "IXML_VERSION", "3.01"));
+    xml.addChildElement (version);
+    xml.addChildElement (aswg.release());
+    std::string x;
+    xml.writeTo (x);
+    x.append (x.size(), '\0');
+    return x;
+}
+
 std::string smplFrom (const Metadata& m)
 {
     const auto numLoops = std::min (64, intOf (m, "NumSampleLoops", "0"));
@@ -1885,6 +1913,7 @@ std::unique_ptr<Writer> Writer::make (std::unique_ptr<Sink> sink, const WriterOp
         if (! m.empty())
         {
             w->bext = bextFrom (m);
+            w->ixml = ixmlFrom (m);
             w->axml = axmlFrom (m);
             w->smpl = smplFrom (m);
             w->inst = instFrom (m);
@@ -1974,7 +2003,7 @@ void Writer::writeHeader()
     auto chunkBytes = [] (const std::string& c) { return c.empty() ? (size_t) 0 : 8 + c.size(); };
 
     auto riffChunkSize = (long long) (4 + 8 + 40 + 8 + audioDataSize + (audioDataSize & 1)
-                                      + chunkBytes (bext) + chunkBytes (axml) + chunkBytes (smpl)
+                                      + chunkBytes (bext) + chunkBytes (ixml) + chunkBytes (axml) + chunkBytes (smpl)
                                       + chunkBytes (inst) + chunkBytes (cue) + chunkBytes (list) + chunkBytes (listInfo)
                                       + chunkBytes (acid) + chunkBytes (trkn) + (8 + 28));
     riffChunkSize += (riffChunkSize & 1);
@@ -2038,6 +2067,7 @@ void Writer::writeHeader()
         out.write (c);
     };
     chunkOut (bext, "bext");
+    chunkOut (ixml, "iXML");
     chunkOut (axml, "axml");
     chunkOut (smpl, "smpl");
     chunkOut (inst, "inst", 7);   // JUCE says seven bytes and writes eight

@@ -90,6 +90,26 @@ inline std::string fingerprint (const std::string& line)
     for (int i = 15; i >= 0; --i) { out[(size_t) i] = digits[h & 15]; h >>= 4; }
     return out;
 }
+// The same fingerprint built a piece at a time, for what's too big to gather into one
+// string first (every sample a reader read): fingerprint (a + b) is add (a), add (b).
+struct Fingerprinter
+{
+    std::uint64_t h = 14695981039346656037ull;
+    void add (const void* data, size_t n)
+    {
+        for (size_t i = 0; i < n; ++i) { h ^= static_cast<const unsigned char*> (data)[i]; h *= 1099511628211ull; }
+    }
+    void add (const std::string& s) { add (s.data(), s.size()); }
+    std::string hex() const
+    {
+        static const char* digits = "0123456789abcdef";
+        std::string out (16, '0');
+        auto v = h;
+        for (int i = 15; i >= 0; --i) { out[(size_t) i] = digits[v & 15]; v >>= 4; }
+        return out;
+    }
+};
+
 inline kf::String fingerprints (const std::vector<std::string>& lines)
 {
     std::string s;

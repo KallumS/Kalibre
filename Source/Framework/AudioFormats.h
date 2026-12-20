@@ -262,7 +262,7 @@ struct WriterOptions
     // loops ("NumSampleLoops", "Loop0Start" ...), instrument, cues, their
     // labels, notes and regions, RIFF INFO ("INAM", "IART" ...), the ISRC,
     // ACID and Tracktion's loop info; in an AIFF markers, comments and the
-    // instrument. Not written: ASWG's iXML (Kalibre never writes it).
+    // instrument; ASWG's tags ("project", "category" ...) in a WAV's iXML.
     Metadata metadata;
 };
 
@@ -357,7 +357,7 @@ private:
     double sampleRate = 0;
     int channelMask = 0;
     unsigned long long lengthInSamples = 0, bytesWritten = 0;
-    std::string bext, axml, smpl, inst, cue, list, listInfo, acid, trkn, mark, comt;
+    std::string bext, ixml, axml, smpl, inst, cue, list, listInfo, acid, trkn, mark, comt;
     std::vector<unsigned char> block;
     std::vector<int> scratch;
 };
