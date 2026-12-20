@@ -893,7 +893,7 @@ TEST ("plug-in windows: closed properly, so a plug-in opens its own window again
         {
             for (int i = 0; i < 3; ++i)
             {
-                auto* e = editors::open (deviceBehind (*inst));   // the device's panel, as Kalibre opens it (0199 layer 7, piece 8)
+                auto* e = editors::open (*inst);   // the device's panel, as Kalibre opens it (0199 layer 7, piece 8)
                 CHECK (! testing::generic (e));
                 CHECK (testing::activeWindow (*inst) == e);
                 editors::close (e);
@@ -980,7 +980,7 @@ TEST ("questions: plug-in windows in the main window step aside while Kalibre as
     if (! inst) return;
     testing::OnScreen<Plain> host ({ 100, 100, 800, 600 });   // the main window
     ui::setHostView (&host.view, nullptr);
-    editors::Owned editor (editors::open (deviceBehind (*inst)));
+    editors::Owned editor (editors::open (*inst));
     host->add (*editor);
     editor->setBounds (0, 0, 400, 300);
 

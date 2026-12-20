@@ -4,31 +4,42 @@
 // and keeps an edit in the song. In Kalibre's process (JUCE's ARA hosting)
 // it's the reference; apart, through Kalibre's own ARA calls between
 // processes, it must cancel against it to exact silence and keep the same edit.
+// Piece 8, step d (0199 layer 7): the device driven on Kalibre's own types; what JUCE's
+// hosting and JUCE's made plug-in played and kept is kept in Tests/App/References/ara/
+// (a file per system), asked again while JUCE is here.
 #include "Check.h"
 #include "Clock.h"
 #include "Messages.h"
 #include "MadeDevice.h"
+#include "References.h"
 #include "BuiltFor.h"   // KF_MAC, KF_WINDOWS, KF_LINUX (0199 layer 7)
 #include "Controller.h"
 #include "Engine.h"
 #include "AraHost.h"
-#include "JuceAra.h"
 #include "Edit.h"
 #include "PluginApart.h"
 #include "PluginManager.h"
 #include "Vst3Host.h"
-#include "OwnProcessor.h"
 #include "Plugin.h"
-
-#include <juce_audio_formats/juce_audio_formats.h>
+#include "AudioFormats.h"
+#include "Base64.h"
+#include "Files.h"
+#include "Maths.h"
+#if KALIBRE_TESTS_ASK_JUCE
+ #include "JuceAra.h"
+ #include "OwnProcessor.h"
+ #include <juce_audio_processors/juce_audio_processors.h>
+#endif
 
 #include <cmath>
+#include <cstring>
+#include <string>
 #if ! KF_WINDOWS
  #include <signal.h>
 #endif
 
 using namespace kal;
-using namespace juce;
+using kf::String;
 
 #if defined (KALIBRE_ARA_TEST_VST3)
 
@@ -36,32 +47,35 @@ namespace
 {
 constexpr double rate = 48000;
 constexpr int block = 512;
+namespace refs = kal::testing::references;
 
-File folder()
+kf::File folder()
 {
-    auto f = File::getSpecialLocation (File::tempDirectory).getChildFile ("KalibreTests").getChildFile ("Ara");
+    auto f = kf::File::getSpecialLocation (kf::File::tempDirectory).getChildFile ("KalibreTests").getChildFile ("Ara");
     f.createDirectory();
     return f;
 }
 
 // A second and a half of stereo: a different tone on each side, and a little noise, seeded.
-File recording()
+kf::File recording()
 {
     const auto file = folder().getChildFile ("recording.wav");
     if (file.existsAsFile()) return file;
     const int n = (int) (1.5 * rate);
-    AudioBuffer<float> b (2, n);
-    Random noise (7);
+    kf::audio::Buffer<float> b (2, n);
+    kf::Random noise (7);   // JUCE's, number for number
     for (int i = 0; i < n; ++i)
     {
         const double t = i / rate;
-        b.setSample (0, i, (float) (0.4 * std::sin (2 * MathConstants<double>::pi * 220 * t)) + 0.05f * (noise.nextFloat() - 0.5f));
-        b.setSample (1, i, (float) (0.3 * std::sin (2 * MathConstants<double>::pi * 331 * t)) + 0.05f * (noise.nextFloat() - 0.5f));
+        b.setSample (0, i, (float) (0.4 * std::sin (2 * kf::pi<double> * 220 * t)) + 0.05f * (noise.nextFloat() - 0.5f));
+        b.setSample (1, i, (float) (0.3 * std::sin (2 * kf::pi<double> * 331 * t)) + 0.05f * (noise.nextFloat() - 0.5f));
     }
-    WavAudioFormat wav;
-    std::unique_ptr<OutputStream> stream (file.createOutputStream().release());
-    auto writer = wav.createWriterFor (stream, AudioFormatWriterOptions().withSampleRate (rate).withNumChannels (2).withBitsPerSample (32));
-    writer->writeFromAudioSampleBuffer (b, 0, n);
+    kf::audio::WriterOptions o;
+    o.sampleRate = rate;
+    o.numChannels = 2;
+    o.bitsPerSample = 32;
+    auto writer = kf::audio::Writer::wav (file, o);   // JUCE's WAV, byte for byte
+    if (writer != nullptr) writer->write (b.getArrayOfReadPointers(), 2, n);
     return file;
 }
 
@@ -69,11 +83,9 @@ File recording()
 PluginRef araTestPlugin (const char* path = KALIBRE_ARA_TEST_VST3)
 {
     PluginRef r;
-    VST3PluginFormat vst3;
-    OwnedArray<PluginDescription> found;
-    vst3.findAllTypesForFile (found, path);
-    if (found.isEmpty()) return r;
-    auto& d = *found[0];
+    const auto found = vst3::describe (String (path));   // as JUCE's scan describes it
+    if (found.empty()) return r;
+    auto& d = found[0];
     r.format = "VST3";
     r.identifier = d.fileOrIdentifier.toStdString();
     r.name = d.name.toStdString();
@@ -106,18 +118,34 @@ Project araSong()
     return p;
 }
 
-struct Head final : AudioPlayHead
+struct Head final : kf::audio::PlayHead
 {
-    int64 at = 0;
-    Optional<PositionInfo> getPosition() const override
+    std::int64_t at = 0;
+    std::optional<kf::audio::Position> getPosition() const override
     {
-        PositionInfo i;
-        i.setIsPlaying (true);
-        i.setTimeInSamples (at);
-        i.setTimeInSeconds ((double) at / rate);
+        kf::audio::Position i;
+        i.playing = true;
+        i.samples = at;
+        i.seconds = (double) at / rate;
         return i;
     }
 };
+
+#if KALIBRE_TESTS_ASK_JUCE
+struct JuceHead final : juce::AudioPlayHead
+{
+    const Head& own;
+    explicit JuceHead (const Head& h) : own (h) {}
+    juce::Optional<PositionInfo> getPosition() const override
+    {
+        PositionInfo i;
+        i.setIsPlaying (true);
+        i.setTimeInSamples (own.at);
+        i.setTimeInSeconds ((double) own.at / rate);
+        return i;
+    }
+};
+#endif
 
 bool waitUntil (const std::function<bool()>& done, int ms = 10000)
 {
@@ -131,10 +159,75 @@ bool waitUntil (const std::function<bool()>& done, int ms = 10000)
 
 struct Played
 {
-    AudioBuffer<float> sound;
+    kf::audio::Buffer<float> sound;
     std::string archive;
     int heard = 0;
     bool apart = false;
+};
+
+// A block played through whichever made it: Kalibre's device on Kalibre's types, JUCE's
+// hosting's plug-in on JUCE's (while JUCE is here), the same samples out either way.
+struct Driven
+{
+    testing::Made& p;
+    Head& head;
+   #if KALIBRE_TESTS_ASK_JUCE
+    JuceHead juceHead { head };
+    juce::AudioBuffer<float> juceBuffer { 2, block };
+    juce::MidiBuffer juceMidi;
+   #endif
+    kf::audio::Buffer<float> buffer { 2, block };
+    kf::midi::Buffer midi;
+    void start()
+    {
+        if (p.get() != nullptr) p->setPlayHead (&head);
+       #if KALIBRE_TESTS_ASK_JUCE
+        else p.juce()->setPlayHead (&juceHead);
+       #endif
+    }
+    void prepare()
+    {
+        if (p.get() != nullptr) p->prepareToPlay (rate, block);
+       #if KALIBRE_TESTS_ASK_JUCE
+        else p.juce()->prepareToPlay (rate, block);
+       #endif
+    }
+    void release()
+    {
+        if (p.get() != nullptr) p->releaseResources();
+       #if KALIBRE_TESTS_ASK_JUCE
+        else p.juce()->releaseResources();
+       #endif
+    }
+    // The first knob (Edit) moved, its name checked.
+    void edit (float v)
+    {
+        if (p.get() != nullptr)
+        {
+            auto* knob = p->getParameters()[0];
+            CHECK (knob->getName (16) == "Edit");
+            knob->setValueNotifyingHost (v);
+        }
+       #if KALIBRE_TESTS_ASK_JUCE
+        else
+        {
+            auto* knob = p.juce()->getParameters()[0];
+            CHECK (knob->getName (16) == "Edit");
+            knob->setValueNotifyingHost (v);
+        }
+       #endif
+    }
+    // A block played; its sound left in `buffer`.
+    void play()
+    {
+        buffer.clear();
+        if (p.get() != nullptr) { p->processBlock (buffer, midi); return; }
+       #if KALIBRE_TESTS_ASK_JUCE
+        juceBuffer.clear();
+        p.juce()->processBlock (juceBuffer, juceMidi);
+        for (int c = 0; c < 2; ++c) std::memcpy (buffer.getWritePointer (c), juceBuffer.getReadPointer (c), sizeof (float) * (size_t) block);
+       #endif
+    }
 };
 
 // The test plug-in made (apart or not), given the song (and `archive`, its edit
@@ -155,33 +248,33 @@ Played play (bool apart, const std::string& archive = {}, float edit = -1.0f, co
     if (p == nullptr) { std::printf ("    couldn't make it: %s\n", error.toRawUTF8()); return result; }
     result.apart = kfOf<PluginApart> (p.get()) != nullptr;
     Head head;
-    p->setPlayHead (&head);
+    Driven d { p, head };
+    d.start();
     // Joined to its document before it's made ready to play, as ARA asks.
     // From the device when Kalibre made it (0199 layer 7, piece 5c, step 5), from JUCE's plug-in when JUCE's hosting did.
-    auto session = p.device != nullptr ? startAra (*p.device, archive, {}) : testing::startJuceAra (*p, archive, {});
+    std::unique_ptr<AraSession> session;
+    if (p.get() != nullptr) session = startAra (*p, archive, {});
+   #if KALIBRE_TESTS_ASK_JUCE
+    else session = testing::startJuceAra (*p.juce(), archive, {});
+   #endif
     CHECK (session != nullptr);
     if (session == nullptr) return result;
     CHECK (waitUntil ([&] { return session->ready(); }));
-    p->prepareToPlay (rate, block);
+    d.prepare();
     const auto s = araSong();
     session->update (s, s.tracks.back(), folder(), [&] (std::function<void()> change)
     {
-        p->releaseResources();
+        d.release();
         change();
-        p->prepareToPlay (rate, block);
+        d.prepare();
     });
     // Its analysis of the one recording done, and Kalibre told (when it asks for news): twice.
     CHECK (waitUntil ([&] { return session->heard() >= 2; }));
-    AudioBuffer<float> buffer (2, block);
-    MidiBuffer midi;
     if (edit >= 0.0f)
     {
-        auto* knob = p->getParameters()[0];
-        CHECK (knob->getName (16) == "Edit");
         const int was = session->heard();
-        knob->setValueNotifyingHost (edit);
-        buffer.clear();
-        p->processBlock (buffer, midi);
+        d.edit (edit);
+        d.play();
         CHECK (waitUntil ([&] { return session->heard() > was; }));
     }
     const int blocks = (int) (6 * rate / block);
@@ -189,34 +282,77 @@ Played play (bool apart, const std::string& archive = {}, float edit = -1.0f, co
     result.sound.clear();
     for (int b = 0; b < blocks; ++b)
     {
-        head.at = (int64) b * block;
-        buffer.clear();
-        p->processBlock (buffer, midi);
-        for (int c = 0; c < 2; ++c) result.sound.copyFrom (c, b * block, buffer, c, 0, block);
+        head.at = (std::int64_t) b * block;
+        d.play();
+        for (int c = 0; c < 2; ++c) result.sound.copyFrom (c, b * block, d.buffer, c, 0, block);
     }
     result.archive = session->archive();
     result.heard = session->heard();
-    p->releaseResources();   // stopped before its regions are taken away, as ARA asks
+    d.release();   // stopped before its regions are taken away, as ARA asks
     session.reset();
     return result;
 }
 
-double leftAfterCancelling (const AudioBuffer<float>& a, const AudioBuffer<float>& b)
+double leftAfterCancelling (const kf::audio::Buffer<float>& a, const kf::audio::Buffer<float>& b)
 {
     if (a.getNumSamples() != b.getNumSamples() || a.getNumChannels() != b.getNumChannels()) return 1.0;
     double most = 0;
     for (int c = 0; c < a.getNumChannels(); ++c)
         for (int i = 0; i < a.getNumSamples(); ++i)
-            most = jmax (most, std::abs ((double) a.getSample (c, i) - (double) b.getSample (c, i)));
+            most = std::max (most, std::abs ((double) a.getSample (c, i) - (double) b.getSample (c, i)));
     return most;
 }
 
-float loudestIn (const AudioBuffer<float>& b, double from, double to)
+float loudestIn (const kf::audio::Buffer<float>& b, double from, double to)
 {
     float most = 0;
     for (int c = 0; c < b.getNumChannels(); ++c)
-        most = jmax (most, b.getMagnitude (c, (int) (from * rate), (int) ((to - from) * rate)));
+        most = std::max (most, b.getMagnitude (c, (int) (from * rate), (int) ((to - from) * rate)));
     return most;
+}
+
+// A sound as a line: its length and a fingerprint of its samples' bytes (FNV-1a), so the
+// very same samples (cancelling to exact silence) are the very same line.
+std::string fingerprint (const kf::audio::Buffer<float>& b)
+{
+    std::uint64_t h = 1469598103934665603ull;
+    for (int c = 0; c < b.getNumChannels(); ++c)
+        for (int i = 0; i < b.getNumSamples(); ++i)
+        {
+            float f = b.getSample (c, i);
+            if (f == 0.0f) f = 0.0f;   // silence is silence, whichever sign
+            std::uint32_t bits = 0;
+            std::memcpy (&bits, &f, sizeof bits);
+            for (int k = 0; k < 4; ++k) { h ^= (bits >> (8 * k)) & 0xff; h *= 1099511628211ull; }
+        }
+    char text[80];
+    std::snprintf (text, sizeof (text), "sound %d x %d %016llx", b.getNumChannels(), b.getNumSamples(), (unsigned long long) h);
+    return text;
+}
+
+// What JUCE's side played and kept, as lines (kept, or JUCE's own while it's here): the sound's
+// fingerprint and the edit it kept, in base 64.
+struct JuceAnswer
+{
+    std::string sound, archive;
+};
+JuceAnswer juceAnswer (const kf::String& name, const Played* live)
+{
+    std::vector<std::string> lines;
+    if (live != nullptr)
+    {
+        lines.push_back (fingerprint (live->sound));
+        lines.push_back ("archive " + kf::base64::toBase64 (live->archive.data(), live->archive.size()).toStdString());
+    }
+    const auto kept = refs::juceWordsOnThisSystem (name, lines);
+    JuceAnswer a;
+    if (kept.size() == 2 && kept[1].rfind ("archive ", 0) == 0)
+    {
+        a.sound = kept[0];
+        kf::base64::fromBase64 (String (kept[1].substr (8).c_str()), a.archive);
+    }
+    else CHECK (false);
+    return a;
 }
 } // namespace
 
@@ -265,53 +401,68 @@ TEST ("ARA (0199, layer 4): through Kalibre's own VST3 hosting, in Kalibre and a
     // The test plug-in applies a move of its Edit knob to the documents open at the
     // time (each copy's document reads moves for the whole program), never a knob left
     // untouched, so a reopened play keeps the edit it was given.
+    std::unique_ptr<Played> byJuceLive, juceReopenedLive;
+   #if KALIBRE_TESTS_ASK_JUCE
     vst3::choose (false);
-    const auto byJuce = play (false, {}, 0.8f);
+    byJuceLive = std::make_unique<Played> (play (false, {}, 0.8f));
+    CHECK (loudestIn (byJuceLive->sound, 0.5, 1.5) > 0.3f);   // there's sound to cancel
+    std::printf ("  JUCE's hosting: heard %d times\n", byJuceLive->heard);
+   #endif
+    const auto byJuce = juceAnswer ("ara/juce-hosting", byJuceLive.get());
     vst3::choose (true);
     const auto ownReopened = play (false, byJuce.archive);
     const auto own = play (false, {}, 0.8f);
     const auto ownApart = play (true, {}, 0.8f);
+   #if KALIBRE_TESTS_ASK_JUCE
     vst3::choose (false);
     const auto juceReopened = play (false, own.archive);
+    CHECK_EQ (fingerprint (juceReopened.sound), byJuce.sound);
+   #endif
     vst3::choose ({});   // back to the default
-    std::printf ("  Kalibre's hosting: heard %d times (JUCE's %d), archive %d characters (JUCE's %d); apart heard %d\n", own.heard, byJuce.heard,
+    std::printf ("  Kalibre's hosting: heard %d times, archive %d characters (JUCE's %d); apart heard %d\n", own.heard,
                  (int) own.archive.size(), (int) byJuce.archive.size(), ownApart.heard);
-    CHECK (loudestIn (byJuce.sound, 0.5, 1.5) > 0.3f);   // there's sound to cancel
-    CHECK_EQ (leftAfterCancelling (byJuce.sound, own.sound), 0.0);
-    CHECK_EQ (leftAfterCancelling (byJuce.sound, ownApart.sound), 0.0);
+    CHECK (loudestIn (own.sound, 0.5, 1.5) > 0.3f);   // there's sound to cancel
+    CHECK_EQ (fingerprint (own.sound), byJuce.sound);
+    CHECK_EQ (fingerprint (ownApart.sound), byJuce.sound);
     CHECK (ownApart.apart);
     CHECK (own.archive == byJuce.archive);
     CHECK (ownApart.archive == byJuce.archive);
     CHECK (own.heard >= 2 && ownApart.heard >= 2);
-    CHECK_EQ (leftAfterCancelling (byJuce.sound, ownReopened.sound), 0.0);
-    CHECK_EQ (leftAfterCancelling (byJuce.sound, juceReopened.sound), 0.0);
+    CHECK_EQ (fingerprint (ownReopened.sound), byJuce.sound);
 }
 
-#if defined (KALIBRE_JUCE_MADE_ARA_TEST_VST3)
 TEST ("ARA (0199, layer 7): Kalibre's own ARA test plug-in plays as JUCE's made one does, in Kalibre and apart: the same sound to the sample, the same edit kept, and either's edit opens in the other")
 {
-    const auto juce = play (false, {}, 0.8f, KALIBRE_JUCE_MADE_ARA_TEST_VST3);
+    // JUCE's made plug-in is built only while JUCE is here: what it played and kept, kept.
+    std::unique_ptr<Played> juceLive, juceFreshLive;
+   #if defined (KALIBRE_JUCE_MADE_ARA_TEST_VST3)
+    juceLive = std::make_unique<Played> (play (false, {}, 0.8f, KALIBRE_JUCE_MADE_ARA_TEST_VST3));
+    juceFreshLive = std::make_unique<Played> (play (false, {}, -1.0f, KALIBRE_JUCE_MADE_ARA_TEST_VST3));
+    CHECK (loudestIn (juceLive->sound, 0.5, 1.5) > 0.3f);   // there's sound to cancel
+   #endif
+    const auto juce = juceAnswer ("ara/juce-made", juceLive.get());
+    const auto juceFresh = juceAnswer ("ara/juce-made-fresh", juceFreshLive.get());
     const auto own = play (false, {}, 0.8f);
     const auto ownApart = play (true, {}, 0.8f);
     const auto ownFromJuce = play (false, juce.archive);
+   #if defined (KALIBRE_JUCE_MADE_ARA_TEST_VST3)
     const auto juceFromOwn = play (false, own.archive, -1.0f, KALIBRE_JUCE_MADE_ARA_TEST_VST3);
-    const auto juceFresh = play (false, {}, -1.0f, KALIBRE_JUCE_MADE_ARA_TEST_VST3);
+    CHECK_EQ (fingerprint (juceFromOwn.sound), juce.sound);
+   #endif
     const auto ownFresh = play (false);
-    std::printf ("  own: heard %d times (JUCE's %d), archive %d characters (JUCE's %d); apart heard %d\n", own.heard, juce.heard,
+    std::printf ("  own: heard %d times, archive %d characters (JUCE's %d); apart heard %d\n", own.heard,
                  (int) own.archive.size(), (int) juce.archive.size(), ownApart.heard);
-    CHECK (loudestIn (juce.sound, 0.5, 1.5) > 0.3f);   // there's sound to cancel
-    CHECK_EQ (leftAfterCancelling (juce.sound, own.sound), 0.0);
-    CHECK_EQ (leftAfterCancelling (juce.sound, ownApart.sound), 0.0);
+    CHECK (loudestIn (own.sound, 0.5, 1.5) > 0.3f);   // there's sound to cancel
+    CHECK_EQ (fingerprint (own.sound), juce.sound);
+    CHECK_EQ (fingerprint (ownApart.sound), juce.sound);
     CHECK (ownApart.apart);
     CHECK (own.archive == juce.archive);
     CHECK (ownApart.archive == juce.archive);
     CHECK (own.heard >= 2 && ownApart.heard >= 2);
-    CHECK_EQ (leftAfterCancelling (juce.sound, ownFromJuce.sound), 0.0);
-    CHECK_EQ (leftAfterCancelling (juce.sound, juceFromOwn.sound), 0.0);
-    CHECK_EQ (leftAfterCancelling (juceFresh.sound, ownFresh.sound), 0.0);   // its own gain, untouched
-    CHECK (leftAfterCancelling (juce.sound, ownFresh.sound) > 0.01);
+    CHECK_EQ (fingerprint (ownFromJuce.sound), juce.sound);
+    CHECK_EQ (fingerprint (ownFresh.sound), juceFresh.sound);   // its own gain, untouched
+    CHECK (leftAfterCancelling (own.sound, ownFresh.sound) > 0.01);
 }
-#endif
 
 TEST ("ARA apart: its helper gone, Kalibre doesn't wait, and the edit it last gave is kept")
 {
@@ -328,7 +479,7 @@ TEST ("ARA apart: its helper gone, Kalibre doesn't wait, and the edit it last ga
     if (stand == nullptr) return;
     Head head;
     p->setPlayHead (&head);
-    auto session = startAra (*p.device, {}, {});   // apart: Kalibre made it
+    auto session = startAra (*p, {}, {});   // apart: Kalibre made it
     CHECK (session != nullptr);
     if (session == nullptr) return;
     CHECK (waitUntil ([&] { return session->ready(); }));
@@ -338,8 +489,8 @@ TEST ("ARA apart: its helper gone, Kalibre doesn't wait, and the edit it last ga
     session->update (s, s.tracks.back(), folder(), stopped);
     CHECK (waitUntil ([&] { return session->heard() >= 2; }));
     p->getParameters()[0]->setValueNotifyingHost (0.8f);
-    AudioBuffer<float> buffer (2, block);
-    MidiBuffer midi;
+    kf::audio::Buffer<float> buffer (2, block);
+    kf::midi::Buffer midi;
     p->processBlock (buffer, midi);
     const auto edited = session->archive();
     CHECK (! edited.empty());
@@ -415,12 +566,11 @@ TEST ("ARA apart: its helper hung (not gone), Kalibre isn't held, and once it an
     auto* stand = kfOf<PluginApart> (p.get());
     CHECK (stand != nullptr);
     if (stand == nullptr) return;
-    auto session = startAra (*p.device, {}, {});   // apart: Kalibre made it
+    auto session = startAra (*p, {}, {});   // apart: Kalibre made it
     CHECK (session != nullptr);
     if (session == nullptr) return;
     CHECK (waitUntil ([&] { return session->ready(); }));
-    MemoryBlock stateBefore;
-    p->getStateInformation (stateBefore);
+    const auto stateBefore = p->getStateInformation();
     const auto archiveBefore = session->archive();
 
     const int pid = stand->helperProcess().processId();
@@ -442,8 +592,7 @@ TEST ("ARA apart: its helper hung (not gone), Kalibre isn't held, and once it an
 
     ::kill (pid, SIGCONT);   // answering again: its late answers mustn't be taken for later calls'
     CHECK (waitUntil ([&] { return session->ready(); }, 5000));
-    MemoryBlock stateAfter;
-    p->getStateInformation (stateAfter);
+    const auto stateAfter = p->getStateInformation();
     CHECK (stateAfter == stateBefore);
     CHECK (session->archive() == archiveBefore);
     p->releaseResources();

@@ -640,7 +640,7 @@ TEST ("synth: Kalibre Synth comes with factory presets, each a sound of its own 
 {
     testing::Made inst = makeInstrument (synthRef());
     CHECK (inst->getNumPrograms() >= 8);
-    std::set<String> names;
+    std::set<kf::String> names;
     std::vector<std::vector<float>> settings;
     for (int i = 0; i < inst->getNumPrograms(); ++i)
     {
@@ -654,13 +654,13 @@ TEST ("synth: Kalibre Synth comes with factory presets, each a sound of its own 
         settings.push_back (values);
         // A chord played through it: heard, and under full scale.
         inst->prepareToPlay (48000, 512);
-        AudioBuffer<float> b (2, 512);
+        kf::audio::Buffer<float> b (2, 512);   // Kalibre's own, as the device takes (an API move, 0199 layer 7, piece 8)
         float loudest = 0;
         for (int block = 0; block < 60; ++block)
         {
-            MidiBuffer m;
-            if (block == 0) for (int n : { 48, 55, 60, 64 }) m.addEvent (MidiMessage::noteOn (1, n, (uint8) 100), 0);
-            if (block == 40) for (int n : { 48, 55, 60, 64 }) m.addEvent (MidiMessage::noteOff (1, n), 0);
+            kf::midi::Buffer m;
+            if (block == 0) for (int n : { 48, 55, 60, 64 }) m.addEvent (kf::midi::Message::noteOn (1, n, (std::uint8_t) 100), 0);
+            if (block == 40) for (int n : { 48, 55, 60, 64 }) m.addEvent (kf::midi::Message::noteOff (1, n), 0);
             b.clear();
             inst->processBlock (b, m);
             loudest = jmax (loudest, b.getMagnitude (0, 0, 512));
@@ -671,7 +671,7 @@ TEST ("synth: Kalibre Synth comes with factory presets, each a sound of its own 
     }
     CHECK_EQ (names.size(), (size_t) inst->getNumPrograms());
     for (size_t i = 1; i < settings.size(); ++i) CHECK (settings[i] != settings[0]);   // each its own sound
-    CHECK_EQ (inst->getProgramName (0), String ("Init"));
+    CHECK_EQ (inst->getProgramName (0), kf::String ("Init"));
 }
 
 TEST ("editor: a drum track's clip opens in the drum grid, a bass's in the piano roll, whichever was open last (found in the UAT)")

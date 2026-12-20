@@ -580,19 +580,18 @@ TEST ("jsfx: the family's JSFX load, each with its sliders as parameters, and ke
         CHECK (error.isEmpty());                            // compiled
         if (error.isNotEmpty()) { std::printf ("    %s didn't compile: %s\n", s.name, error.toRawUTF8()); continue; }
         // A JSFX with no settings at all (Legato Creator MIDI) has nothing more to check here.
-        if (inst->getParameters().isEmpty()) continue;
+        if (inst->getParameters().empty()) continue;
         inst->prepareToPlay (48000, 512);
         // A slider moved, saved, and loaded into a fresh one.
         auto* p = inst->getParameters()[0];
         p->setValueNotifyingHost (p->getValue() < 0.5f ? 0.8f : 0.2f);
-        AudioBuffer<float> b (2, 512);
-        MidiBuffer m;
+        kf::audio::Buffer<float> b (2, 512);   // Kalibre's own, as the device takes (an API move, 0199 layer 7, piece 8)
+        kf::midi::Buffer m;
         b.clear();
         inst->processBlock (b, m);
-        MemoryBlock state;
-        inst->getStateInformation (state);
+        const auto state = inst->getStateInformation();
         testing::Made again = makeJsfx (jsfxRef (s));
-        again->setStateInformation (state.getData(), (int) state.getSize());
+        again->setStateInformation (state.data(), (int) state.size());
         CHECK (std::abs (again->getParameters()[0]->getValue() - p->getValue()) < 0.01f);
         // Its window opens.
         auto e = testing::openedWindow (*inst);   // Kalibre's own window (0199 layer 7, piece 8)
@@ -672,13 +671,13 @@ TEST ("instant virtual instrument: built in, its parameters passed on, its windo
     inst->prepareToPlay (48000, 512);
     CHECK (loadInstantVirtualInstrumentDemo (*inst));
     // Its analysis runs in the background: play a held note until it sounds (20 s at most).
-    AudioBuffer<float> b (2, 512);
+    kf::audio::Buffer<float> b (2, 512);   // Kalibre's own, as the device takes (an API move, 0199 layer 7, piece 8)
     float heard = 0;
     for (int i = 0; i < 400 && heard < 0.01f; ++i)
     {
         kf::messages::runDispatchLoopUntil (50);
-        MidiBuffer m;
-        if (i % 20 == 0) m.addEvent (MidiMessage::noteOn (1, 60, (uint8) 110), 0);
+        kf::midi::Buffer m;
+        if (i % 20 == 0) m.addEvent (kf::midi::Message::noteOn (1, 60, (std::uint8_t) 110), 0);
         b.clear();
         inst->processBlock (b, m);
         heard = jmax (heard, b.getMagnitude (0, 512));
@@ -686,17 +685,16 @@ TEST ("instant virtual instrument: built in, its parameters passed on, its windo
     CHECK (heard > 0.01f);
     // A parameter set through Kalibre reaches it, and comes back from its saved state.
     int which = 0;
-    for (int i = 0; i < inst->getParameters().size(); ++i)
-        if (inst->getParameters()[i]->getName (40) == "Brightness") which = i;
-    auto* p = inst->getParameters()[which];
-    CHECK_EQ (p->getName (40), String ("Brightness"));
+    for (int i = 0; i < (int) inst->getParameters().size(); ++i)
+        if (inst->getParameters()[(size_t) i]->getName (40) == "Brightness") which = i;
+    auto* p = inst->getParameters()[(size_t) which];
+    CHECK_EQ (p->getName (40), kf::String ("Brightness"));
     p->setValueNotifyingHost (0.25f);
-    MemoryBlock state;
-    inst->getStateInformation (state);
+    const auto state = inst->getStateInformation();
     testing::Made again = makeInstantVirtualInstrument();
-    again->setStateInformation (state.getData(), (int) state.getSize());
+    again->setStateInformation (state.data(), (int) state.size());
     CHECK (std::abs (p->getValue() - 0.25f) < 0.01f);
-    CHECK (std::abs (again->getParameters()[which]->getValue() - 0.25f) < 0.01f);
+    CHECK (std::abs (again->getParameters()[(size_t) which]->getValue() - 0.25f) < 0.01f);
     // Its own window, inside the device's; open, close, open again.
     for (int k = 0; k < 2; ++k)
     {
@@ -742,13 +740,13 @@ TEST ("lua tools: Starting Blocks, its Notation, Midi Catalogue, Good Idea and O
             luaToolRun (*inst, "host.setBlock({ { start = 0, len = 1, pitch = 64, vel = 90 } }, 4)");
         inst->prepareToPlay (48000, 512);
         CHECK_EQ (luaToolRun (*inst, "host.audition(true) return host.auditioning()"), String ("true"));
-        AudioBuffer<float> b (2, 512);
+        kf::audio::Buffer<float> b (2, 512);   // Kalibre's own, as the device takes (an API move, 0199 layer 7, piece 8)
         int ons = 0;
         for (int i = 0; i < 400; ++i)   // about 4 s at 120 bpm: a block's worth
         {
-            MidiBuffer m;
+            kf::midi::Buffer m;
             inst->processBlock (b, m);
-            for (const auto meta : m) if (meta.getMessage().isNoteOn()) ++ons;
+            for (const auto meta : m) if (kf::midi::Message (meta.data, meta.numBytes).isNoteOn()) ++ons;
         }
         CHECK (ons > 0);
         if (ons == 0) std::printf ("    %s: no notes\n", spec.id);
@@ -756,10 +754,9 @@ TEST ("lua tools: Starting Blocks, its Notation, Midi Catalogue, Good Idea and O
 
         // Its settings (REAPER's ExtState) go with the project.
         luaToolRun (*inst, "reaper.SetExtState('kalibre-test', 'k', 'kept', true)");
-        MemoryBlock state;
-        inst->getStateInformation (state);
+        const auto state = inst->getStateInformation();
         testing::Made again = makeLuaTool (luaToolRef (spec));
-        again->setStateInformation (state.getData(), (int) state.getSize());
+        again->setStateInformation (state.data(), (int) state.size());
         CHECK_EQ (luaToolRun (*again, "return reaper.GetExtState('kalibre-test', 'k')"), String ("kept"));
         CHECK_EQ (luaToolError (*again), String());
     }

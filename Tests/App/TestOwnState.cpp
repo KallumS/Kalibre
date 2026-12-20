@@ -4,10 +4,13 @@
 // plug-in inside where it takes one: its state is exactly what JUCE's own XmlElement, ValueTree
 // and MemoryBlock write for what's in it, each value of the kind and in the form JUCE gave it;
 // and a fresh device given that state saves the same bytes again.
-#include "OwnProcessor.h"
+// Read and written again by Kalibre's own XML, tree, base 64 and JSON, each proved to write
+// JUCE's bytes (TestOwnXml's kept answers), and while JUCE is here by JUCE's too (0199 layer 7,
+// piece 8, step d: the tests drive the device itself).
 #include "Messages.h"
 #include "Check.h"
 #include "MadeDevice.h"
+#include "References.h"
 #include "ContainerProcessor.h"
 #include "BuiltinInstruments.h"
 #include "Controller.h"
@@ -22,65 +25,75 @@
 #include "PluginManager.h"
 #include "SplitProcessor.h"
 #include "StereoSplitProcessor.h"
+#include "XmlElement.h"
+#include "Tree.h"
+#include "Base64.h"
+#include "Json.h"
+#include "Files.h"
 
-#include <juce_audio_processors/juce_audio_processors.h>
+#if KALIBRE_TESTS_ASK_JUCE
+ #include <juce_audio_processors/juce_audio_processors.h>
+#endif
 
 #include <cmath>
 #include <random>
+#include <string>
 
 using namespace kal;
-using namespace juce;
+using kf::String;
 
 namespace
 {
-std::string bytesOf (const MemoryBlock& m) { return std::string (static_cast<const char*> (m.getData()), m.getSize()); }
+using Bytes = std::vector<std::uint8_t>;
+std::string bytesOf (const Bytes& m) { return std::string (m.begin(), m.end()); }
 
-MemoryBlock stateOf (AudioProcessor& p)
-{
-    MemoryBlock m;
-    p.getStateInformation (m);
-    return m;
-}
+Bytes stateOf (DeviceInstance& p) { return p.getStateInformation(); }
 
-void moveSettings (AudioProcessor& p, std::mt19937& rng)
+void moveSettings (DeviceInstance& p, std::mt19937& rng)
 {
     for (auto* param : p.getParameters())
         if (rng() % 2 == 0) param->setValueNotifyingHost ((float) (rng() % 1001) / 1000.0f);
 }
 
-// A parameter's value as JUCE's setAttribute (double) writes it.
+// A parameter's value as JUCE's setAttribute (double) writes it (Kalibre's own writes JUCE's).
 String juceNumber (float v)
 {
-    XmlElement e ("x");
+    kf::XmlElement e ("x");
     e.setAttribute ("v", (double) v);
     return e.getStringAttribute ("v");
 }
 
-// Its XML, read and written again by JUCE: the same bytes, so JUCE's form; each parameter
+// Its XML, read and written again: the same bytes, so JUCE's form; each parameter
 // there as JUCE writes its value; the plug-ins inside in JUCE's MemoryBlock text.
-void checkXmlState (AudioProcessor& p, const MemoryBlock& state, const char* name)
+void checkXmlState (DeviceInstance& p, const Bytes& state, const char* name)
 {
-    auto xml = AudioProcessor::getXmlFromBinary (state.getData(), (int) state.getSize());
+    auto xml = kf::xml::fromBinary (state.data(), state.size());
     CHECK (xml != nullptr);
     if (xml == nullptr) { std::printf ("    %s: not JUCE's XML\n", name); return; }
-    MemoryBlock again;
-    AudioProcessor::copyXmlToBinary (*xml, again);
-    CHECK (bytesOf (again) == bytesOf (state));
+    CHECK (kf::xml::toBinary (*xml) == bytesOf (state));
+   #if KALIBRE_TESTS_ASK_JUCE
+    {
+        auto theirs = juce::AudioProcessor::getXmlFromBinary (state.data(), (int) state.size());
+        CHECK (theirs != nullptr);
+        juce::MemoryBlock again;
+        if (theirs != nullptr) juce::AudioProcessor::copyXmlToBinary (*theirs, again);
+        CHECK (std::string (static_cast<const char*> (again.getData()), again.getSize()) == bytesOf (state));
+    }
+   #endif
     for (auto* param : p.getParameters())
-        if (auto* withId = dynamic_cast<AudioProcessorParameterWithID*> (param))
-            if (xml->hasAttribute (withId->paramID))
-            {
-                const bool same = xml->getStringAttribute (withId->paramID) == juceNumber (param->getValue());
-                CHECK (same);
-                if (! same) std::printf ("    %s: %s is %s, JUCE writes %s\n", name, withId->paramID.toRawUTF8(),
-                                         xml->getStringAttribute (withId->paramID).toRawUTF8(), juceNumber (param->getValue()).toRawUTF8());
-            }
+        if (const auto& id = param->getParameterID(); id.isNotEmpty() && xml->hasAttribute (id))
+        {
+            const bool same = xml->getStringAttribute (id) == juceNumber (param->getValue());
+            CHECK (same);
+            if (! same) std::printf ("    %s: %s is %s, JUCE writes %s\n", name, id.toRawUTF8(),
+                                     xml->getStringAttribute (id).toRawUTF8(), juceNumber (param->getValue()).toRawUTF8());
+        }
     for (auto* e : xml->getChildIterator())
         if (e->hasAttribute ("state"))
         {
-            MemoryBlock inner;
-            CHECK (inner.fromBase64Encoding (e->getStringAttribute ("state")));
-            CHECK_EQ (inner.toBase64Encoding(), e->getStringAttribute ("state"));
+            std::string inner;
+            CHECK (kf::base64::blockFromText (e->getStringAttribute ("state"), inner));
+            CHECK_EQ (kf::base64::blockToText (inner), e->getStringAttribute ("state"));
         }
 }
 
@@ -91,19 +104,19 @@ bool closeText (const String& a, const String& b)
     return a.containsOnly ("0123456789.-e") && b.containsOnly ("0123456789.-e") && std::abs (da - db) <= 1.0e-6;
 }
 
-bool closeXml (const XmlElement& a, const XmlElement& b);
+bool closeXml (const kf::XmlElement& a, const kf::XmlElement& b);
 
 // A plug-in's state inside, in JUCE's block text: opened and compared the same way.
 bool closeInner (const String& a, const String& b)
 {
-    MemoryBlock ma, mb;
-    if (! ma.fromBase64Encoding (a) || ! mb.fromBase64Encoding (b)) return false;
-    auto xa = AudioProcessor::getXmlFromBinary (ma.getData(), (int) ma.getSize());
-    auto xb = AudioProcessor::getXmlFromBinary (mb.getData(), (int) mb.getSize());
+    std::string ma, mb;
+    if (! kf::base64::blockFromText (a, ma) || ! kf::base64::blockFromText (b, mb)) return false;
+    auto xa = kf::xml::fromBinary (ma.data(), ma.size());
+    auto xb = kf::xml::fromBinary (mb.data(), mb.size());
     return xa != nullptr && xb != nullptr && closeXml (*xa, *xb);
 }
 
-bool closeXml (const XmlElement& a, const XmlElement& b)
+bool closeXml (const kf::XmlElement& a, const kf::XmlElement& b)
 {
     if (a.getTagName() != b.getTagName() || a.getNumAttributes() != b.getNumAttributes() || a.getNumChildElements() != b.getNumChildElements()) return false;
     for (int i = 0; i < a.getNumAttributes(); ++i)
@@ -116,14 +129,14 @@ bool closeXml (const XmlElement& a, const XmlElement& b)
     return true;
 }
 
-bool closeTree (const ValueTree& a, const ValueTree& b)
+bool closeTree (const kf::ValueTree& a, const kf::ValueTree& b)
 {
-    if (a.getType() != b.getType() || a.getNumProperties() != b.getNumProperties() || a.getNumChildren() != b.getNumChildren()) return false;
+    if (! (a.getType() == b.getType()) || a.getNumProperties() != b.getNumProperties() || a.getNumChildren() != b.getNumChildren()) return false;
     for (int i = 0; i < a.getNumProperties(); ++i)
     {
         // A JSFX's own data is its script's to change when it's loaded (Instrument Creator and
         // Audio Gen note that they were); it's there in both.
-        if (a.hasType ("jsfx") && a.getPropertyName (i) == Identifier ("data")) { if (! b.hasProperty ("data")) return false; continue; }
+        if (a.hasType ("jsfx") && a.getPropertyName (i) == "data") { if (! b.hasProperty ("data")) return false; continue; }
         const auto& va = a.getProperty (a.getPropertyName (i));
         const auto& vb = b.getProperty (a.getPropertyName (i));
         if (va.isDouble() && vb.isDouble() ? std::abs ((double) va - (double) vb) > 1.0e-6 : ! va.equalsWithSameType (vb)) return false;
@@ -137,21 +150,21 @@ bool closeTree (const ValueTree& a, const ValueTree& b)
 // (JUCE's parameters turn a value into their range and back, so "0.46841082" can come back
 // "0.46841079"; so they did before kf).
 template <typename Make>
-void checkRoundTrip (Make make, const MemoryBlock& state, const char* name)
+void checkRoundTrip (Make make, const Bytes& state, const char* name)
 {
     auto fresh = make();
     CHECK (fresh != nullptr);
     if (fresh == nullptr) return;
-    fresh->setStateInformation (state.getData(), (int) state.getSize());
+    fresh->setStateInformation (state.data(), (int) state.size());
     const auto again = stateOf (*fresh);
     if (bytesOf (again) == bytesOf (state)) return;
     bool close = false;
-    auto a = AudioProcessor::getXmlFromBinary (state.getData(), (int) state.getSize());
-    auto b = AudioProcessor::getXmlFromBinary (again.getData(), (int) again.getSize());
+    auto a = kf::xml::fromBinary (state.data(), state.size());
+    auto b = kf::xml::fromBinary (again.data(), again.size());
     if (a != nullptr && b != nullptr) close = closeXml (*a, *b);
     else
     {
-        const auto ta = ValueTree::readFromData (state.getData(), state.getSize()), tb = ValueTree::readFromData (again.getData(), again.getSize());
+        const auto ta = kf::ValueTree::readFromData (state.data(), state.size()), tb = kf::ValueTree::readFromData (again.data(), again.size());
         close = ta.isValid() && tb.isValid() && closeTree (ta, tb);
     }
     CHECK (close);
@@ -220,16 +233,16 @@ TEST ("state (0194, layer 6): the drum machine and drum pads keep the plug-ins i
             const auto start = text.find ('"', text.find (':', at) + 1) + 1;
             const auto value = text.substr (start, text.find ('"', start) - start);
             if (value.empty()) continue;
-            MemoryBlock m;
-            CHECK (m.fromBase64Encoding (value));
-            CHECK_EQ (m.toBase64Encoding().toStdString(), value);
+            std::string m;
+            CHECK (kf::base64::blockFromText (String (value.c_str()), m));
+            CHECK_EQ (kf::base64::blockToText (m).toStdString(), value);
             ++blocks;
         }
         std::printf ("    %s: %d plug-ins' states inside\n", ref.name.c_str(), blocks);
         CHECK (blocks >= 1);
         // Loaded into a fresh one, the pad's synth comes back with it.
         testing::Made fresh = makeBuiltIn (ref, plugins);
-        fresh->setStateInformation (state.getData(), (int) state.getSize());
+        fresh->setStateInformation (state.data(), (int) state.size());
         if (auto* d = kfOf<DrumMachine> (fresh.get())) CHECK (d->padPlugin (0) != nullptr);
         if (auto* d = kfOf<DrumPadsProcessor> (fresh.get())) CHECK (d->kit().pads[0].hasPlugin());
     }
@@ -239,17 +252,22 @@ TEST ("state (0194, layer 6): every JSFX device and every Lua and Gfx tool saves
 {
     std::mt19937 rng (808);
     int checked = 0;
-    auto checkTree = [&] (AudioProcessor& p, const MemoryBlock& state, const String& type, const char* name)
+    auto checkTree = [&] (const Bytes& state, const String& type, const char* name)
     {
-        const auto tree = ValueTree::readFromData (state.getData(), state.getSize());
+        const auto tree = kf::ValueTree::readFromData (state.data(), state.size());
         CHECK (tree.hasType (type));
         if (! tree.hasType (type)) { std::printf ("    %s: not a \"%s\" tree\n", name, type.toRawUTF8()); return tree; }
-        MemoryOutputStream again;
-        tree.writeToStream (again);
-        const bool same = std::string (static_cast<const char*> (again.getData()), again.getDataSize()) == bytesOf (state);
+        bool same = tree.toBytes() == bytesOf (state);
+       #if KALIBRE_TESTS_ASK_JUCE
+        {
+            const auto theirs = juce::ValueTree::readFromData (state.data(), state.size());
+            juce::MemoryOutputStream again;
+            theirs.writeToStream (again);
+            same = same && std::string (static_cast<const char*> (again.getData()), again.getDataSize()) == bytesOf (state);
+        }
+       #endif
         CHECK (same);
         if (! same) std::printf ("    %s: JUCE writes its tree differently\n", name);
-        juce::ignoreUnused (p);
         return tree;
     };
     for (const auto& spec : jsfxDevices())
@@ -258,21 +276,21 @@ TEST ("state (0194, layer 6): every JSFX device and every Lua and Gfx tool saves
         if (inst == nullptr || jsfxLoadError (*inst).isNotEmpty()) continue;
         inst->prepareToPlay (48000, 512);
         moveSettings (*inst, rng);
-        AudioBuffer<float> b (2, 512);
-        MidiBuffer m;
+        kf::audio::Buffer<float> b (2, 512);
+        kf::midi::Buffer m;
         b.clear();
         inst->processBlock (b, m);
         const auto state = stateOf (*inst);
-        const auto tree = checkTree (*inst, state, "jsfx", spec.name);
+        const auto tree = checkTree (state, "jsfx", spec.name);
         CHECK (tree.getProperty ("version").isInt() && tree.getProperty ("editorWidth").isInt() && tree.getProperty ("slidersShown").isInt());
         const auto sliders = tree.getChildWithName ("sliders");
         for (int i = 0; i < sliders.getNumProperties(); ++i) CHECK (sliders.getProperty (sliders.getPropertyName (i)).isDouble());
         if (tree.hasProperty ("data"))
         {
             CHECK (tree.getProperty ("data").isString());
-            MemoryOutputStream blob;
-            CHECK (Base64::convertFromBase64 (blob, tree.getProperty ("data").toString()));
-            CHECK_EQ (Base64::toBase64 (blob.getData(), blob.getDataSize()), tree.getProperty ("data").toString());
+            std::string blob;
+            CHECK (kf::base64::fromBase64 (tree.getProperty ("data").toString(), blob));
+            CHECK_EQ (kf::base64::toBase64 (blob.data(), blob.size()), tree.getProperty ("data").toString());
         }
         checkRoundTrip ([&] { return testing::Made (makeJsfx (jsfxRef (spec))); }, state, spec.name);
         ++checked;
@@ -282,16 +300,17 @@ TEST ("state (0194, layer 6): every JSFX device and every Lua and Gfx tool saves
         testing::Made inst = makeLuaTool (luaToolRef (spec));
         if (inst == nullptr || luaToolError (*inst).isNotEmpty()) continue;
         const auto state = stateOf (*inst);
-        const auto tree = checkTree (*inst, state, "KalibreTool", spec.id);
+        const auto tree = checkTree (state, "KalibreTool", spec.id);
         CHECK (tree.getProperty ("tool").isString() && tree.getProperty ("editorWidth").isInt() && tree.getProperty ("editorHeight").isInt());
         for (auto item : tree.getChildWithName ("ext"))
             CHECK (item.hasType ("item") && item.getProperty ("key").isString() && item.getProperty ("value").isString());
         // A tool starts again on loading, so its settings may move on: loaded, it's the same tree.
         testing::Made fresh = makeLuaTool (luaToolRef (spec));
-        fresh->setStateInformation (state.getData(), (int) state.getSize());
+        fresh->setStateInformation (state.data(), (int) state.size());
         kf::messages::runDispatchLoopUntil (50);
-        const auto back = ValueTree::readFromData (stateOf (*fresh).getData(), stateOf (*fresh).getSize());
-        CHECK (back.hasType ("KalibreTool") && back.getProperty ("tool") == tree.getProperty ("tool"));
+        const auto freshState = stateOf (*fresh);
+        const auto back = kf::ValueTree::readFromData (freshState.data(), freshState.size());
+        CHECK (back.hasType ("KalibreTool") && back.getProperty ("tool").equalsWithSameType (tree.getProperty ("tool")));
         ++checked;
     }
     std::printf ("    %d devices' states checked\n", checked);
@@ -314,18 +333,28 @@ TEST ("presets (0194, layer 6): a preset saved is the JSON JUCE wrote, byte for 
     const String name = String::fromUTF8 ("Bright P\xc3\xa2te: \xe2\x80\x9c" "A/B\xe2\x80\x9d");
     CHECK (c.savePreset (device, name));
     const auto files = c.presetsFor (synthRef());
-    File saved;
-    for (auto& f : files) if (f.getFileNameWithoutExtension() == File::createLegalFileName (name)) saved = toJuce (f);
+    kf::File saved;
+    for (auto& f : files) if (f.getFileNameWithoutExtension() == kf::File::createLegalFileName (name)) saved = f;
     CHECK (saved.existsAsFile());
-    // What JUCE's JSON wrote for the same preset.
-    DynamicObject::Ptr o = new DynamicObject();
-    o->setProperty ("kalibrePreset", 1);
-    o->setProperty ("plugin", String (synthRef().name));
-    o->setProperty ("format", String (synthRef().format));
-    o->setProperty ("state", String (engine.stateOf (device)));
-    MemoryBlock bytes;
+    // What JUCE's JSON wrote for the same preset (Kalibre's own writes JUCE's).
+    kf::json::Value o = kf::json::Value::object();
+    o["kalibrePreset"] = 1;
+    o["plugin"] = synthRef().name;
+    o["format"] = synthRef().format;
+    o["state"] = engine.stateOf (device);
+    std::string bytes;
     saved.loadFileAsData (bytes);
-    CHECK (bytesOf (bytes) == JSON::toString (var (o.get())).toStdString());
+    CHECK (bytes == kf::json::toString (o).toStdString());
+   #if KALIBRE_TESTS_ASK_JUCE
+    {
+        juce::DynamicObject::Ptr j = new juce::DynamicObject();
+        j->setProperty ("kalibrePreset", 1);
+        j->setProperty ("plugin", juce::String (synthRef().name));
+        j->setProperty ("format", juce::String (synthRef().format));
+        j->setProperty ("state", juce::String (engine.stateOf (device)));
+        CHECK (bytes == juce::JSON::toString (juce::var (j.get())).toStdString());
+    }
+   #endif
     // And it loads: the control moved since comes back.
     if (auto* inst = engine.deviceInstance (device)) inst->getParameters()[3]->setValueNotifyingHost (0.75f);
     CHECK (c.loadPreset (device, saved));

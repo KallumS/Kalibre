@@ -601,7 +601,7 @@ void compareDevice (std::unique_ptr<DeviceInstance> d, const std::string& name, 
 {
    #if KALIBRE_TESTS_ASK_JUCE
     testing::Made m (std::move (d));
-    compare (*m.device, static_cast<juce::AudioProcessor*> (&*m), name, c);
+    compare (*m.device, static_cast<juce::AudioProcessor*> (m.juce()), name, c);
    #else
     compare (*d, nullptr, name, c);
    #endif
