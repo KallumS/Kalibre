@@ -307,7 +307,7 @@ TEST ("timers (0194, layer 4): kf's timers, beside JUCE's, are called as often a
         const auto& k = *ks[i];
         const auto& w = *waits[i];
         const int asked = 3000 / intervals[i];
-        const auto near = [&] (double gap, int times)
+        const auto onTime = [&] (double gap, int times)   // not "near": a word Windows' headers take (Build 912)
         {
             return intervals[i] == 1 ? times >= asked / 2 : std::abs (times - asked) <= std::max (3, asked / 8) && std::abs (gap - intervals[i]) <= std::max (2.0, intervals[i] * 0.1);
         };
@@ -315,9 +315,9 @@ TEST ("timers (0194, layer 4): kf's timers, beside JUCE's, are called as often a
                      intervals[i], k.count, median (k.gaps), w.count, median (w.gaps));
         // Held to the rate asked where the system keeps time; where it wakes a waiting thread
         // late, as late as that and no later.
-        if (near (median (w.gaps), w.count))
+        if (onTime (median (w.gaps), w.count))
         {
-            CHECK (near (median (k.gaps), k.count));
+            CHECK (onTime (median (k.gaps), k.count));
             CHECK (k.count <= asked + 3);
         }
         else if (intervals[i] == 1) CHECK (k.count >= w.count / 2);

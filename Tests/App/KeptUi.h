@@ -206,7 +206,7 @@ inline int pixelsFarApart (const kf::draw::Image& a, const kf::draw::Image& b, i
 
 // A picture's ground (its commonest colour) and strongest ink (the colour furthest from
 // its ground), which an edge smoothed its own way hardly moves; a greyed control's words
-// or a changed colour moves them far. (Tried in Build 911's wake, on every picture kept:
+// or a changed colour moves them far; of several as far, the commonest. (Tried in Build 911's wake, on every picture kept:
 // the commonest strong colour, a mean of them, or the strongest seen twice, each found
 // more pictures apart that the eye sees as the same; this found the fewest.)
 struct Colours { uint32_t ground = 0, ink = 0; };
@@ -216,10 +216,14 @@ inline Colours coloursOf (const kf::draw::Image& im)
     for (int y = 0; y < im.getHeight(); ++y)
         for (int x = 0; x < im.getWidth(); ++x) ++count[im.pixel (x, y)];
     Colours c;
-    int most = -1, far = -1;
+    int most = -1, far = -1, inkCount = -1;
     for (auto& [colour, n] : count) if (n > most) { most = n; c.ground = colour; }
+    for (auto& [colour, n] : count) far = std::max (far, channelsApart (colour, c.ground));
+    // Of the colours as far as that, the commonest: Linux's spectrum had its chosen range's
+    // yellow and one pale grey pixel as far, and which came first in the list decided
+    // (Builds 911 and 912).
     for (auto& [colour, n] : count)
-        if (const int d = channelsApart (colour, c.ground); d > far) { far = d; c.ink = colour; }
+        if (channelsApart (colour, c.ground) == far && n > inkCount) { inkCount = n; c.ink = colour; }
     return c;
 }
 
