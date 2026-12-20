@@ -11,6 +11,13 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
 
 ## 20 December 2026
 
+- Kalibre writes Ogg Vorbis and Opus files itself, byte for byte as JUCE
+  did (0199 layer 7, piece 8, step d): `kf::audio::Writer::oggVorbis` and
+  `Writer::opus`, on Kalibre's own copies of libvorbis and libopusenc (the
+  latter copied from JUCE's into `ThirdParty/codecs/opus/libopusenc`, and in
+  About Kalibre's Licences…). The tests make their Ogg and Opus files with
+  them now; nothing in the app writes them yet. Found by its test: a FLAC
+  writer that couldn't start left an empty WAV header behind; now nothing.
 - The plug-in hosting tests (VST3, Audio Units, CLAP, LV2, LADSPA, ARA,
   plug-ins apart, the family's devices) no longer need JUCE (0199 layer 7,
   piece 8, step d): what JUCE's hosting played, said and drew is kept, its

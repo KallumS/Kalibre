@@ -20,6 +20,8 @@
 #include <cstring>
 #include <limits>
 #include <memory>
+#include <random>
+#include <utility>
 #include <vector>
 
 #include "CodecNames.h"
@@ -30,10 +32,12 @@ extern "C"
  #include "flac/all.h"
  #include "ogg/include/ogg/ogg.h"
  #include "opus/opusfile/include/opusfile.h"
+ #include "opus/libopusenc/include/opusenc.h"
 }
 
 namespace kf::vorbis
 {
+ #include "vorbis/include/vorbis/vorbisenc.h"
  #include "vorbis/include/vorbis/codec.h"
  #include "vorbis/include/vorbis/vorbisfile.h"
 }
@@ -655,6 +659,211 @@ struct FlacEncoder final : Writer::Encoder
 std::unique_ptr<Writer::Encoder> Writer::makeFlacEncoder (Sink& sink, const WriterOptions& o)
 {
     auto e = std::make_unique<FlacEncoder> (sink, o);
+    if (! e->ok) return nullptr;
+    return e;
+}
+
+//==============================================================================
+// Ogg Vorbis and Opus written as JUCE's OggWriter and OpusWriter write them
+// (0199 layer 7, piece 8, step d), step for step.
+namespace
+{
+// JUCE's writers' tags: their names in Kalibre's (and JUCE's) metadata, and in the file.
+constexpr std::pair<const char*, const char*> oggTags[] = { { "encoder", "ENCODER" }, { "id3title", "TITLE" }, { "id3artist", "ARTIST" },
+                                                            { "id3album", "ALBUM" }, { "id3comment", "COMMENT" }, { "id3date", "DATE" },
+                                                            { "id3genre", "GENRE" }, { "id3trackNumber", "TRACKNUMBER" } };
+
+// The serial number: the one asked for, or one by chance (JUCE's Vorbis writer takes
+// Random::getSystemRandom().nextInt()).
+int serialFor (const WriterOptions& o) { return o.streamSerial.has_value() ? *o.streamSerial : (int) std::random_device {}(); }
+
+// The channels given: up to the first null one (JUCE's are a null-terminated list).
+int channelsGiven (const int* const* data, int most)
+{
+    int n = 0;
+    while (n < most && data[n] != nullptr) ++n;
+    return n;
+}
+
+struct OggVorbisEncoder final : Writer::Encoder
+{
+    OggVorbisEncoder (Writer::Sink& s, const WriterOptions& o) : sink (s), channels (std::max (0, o.numChannels))
+    {
+        using namespace kf::vorbis;
+        vorbis_info_init (&vi);
+        if (vorbis_encode_init_vbr (&vi, o.numChannels, (long) o.sampleRate, std::clamp ((float) o.qualityOptionIndex * 0.1f, 0.0f, 1.0f)) != 0)
+        {
+            vorbis_info_clear (&vi);
+            return;
+        }
+        ok = true;
+        vorbis_comment_init (&vc);
+        for (const auto& [key, tag] : oggTags)
+            if (const auto it = o.metadata.find (String (key)); it != o.metadata.end() && it->second.isNotEmpty())
+                vorbis_comment_add_tag (&vc, tag, it->second.toRawUTF8());
+        vorbis_analysis_init (&vd, &vi);
+        vorbis_block_init (&vd, &vb);
+        ogg_stream_init (&os, serialFor (o));
+        ogg_packet header, headerComment, headerCode;
+        vorbis_analysis_headerout (&vd, &vc, &header, &headerComment, &headerCode);
+        ogg_stream_packetin (&os, &header);
+        ogg_stream_packetin (&os, &headerComment);
+        ogg_stream_packetin (&os, &headerCode);
+        while (ogg_stream_flush (&os, &og) != 0)
+        {
+            sink.write (og.header, (size_t) og.header_len);
+            sink.write (og.body, (size_t) og.body_len);
+        }
+    }
+
+    ~OggVorbisEncoder() override
+    {
+        if (! ok) return;
+        writeSamples (0);   // a zero-length packet: the end
+        using namespace kf::vorbis;
+        ogg_stream_clear (&os);
+        vorbis_block_clear (&vb);
+        vorbis_dsp_clear (&vd);
+        vorbis_comment_clear (&vc);
+        vorbis_info_clear (&vi);
+    }
+
+    bool writeInts (const int* const* data, int numSamples) override
+    {
+        if (numSamples > 0)
+        {
+            const double gain = 1.0 / 0x80000000u;
+            float** const buffer = kf::vorbis::vorbis_analysis_buffer (&vd, numSamples);
+            for (int i = channelsGiven (data, channels); --i >= 0;)
+                if (float* dst = buffer[i])
+                    for (int j = 0; j < numSamples; ++j) dst[j] = (float) (data[i][j] * gain);
+        }
+        writeSamples (numSamples);
+        return true;
+    }
+
+    void writeSamples (int numSamples)
+    {
+        using namespace kf::vorbis;
+        vorbis_analysis_wrote (&vd, numSamples);
+        while (vorbis_analysis_blockout (&vd, &vb) == 1)
+        {
+            vorbis_analysis (&vb, nullptr);
+            vorbis_bitrate_addblock (&vb);
+            while (vorbis_bitrate_flushpacket (&vd, &op))
+            {
+                ogg_stream_packetin (&os, &op);
+                while (ogg_stream_pageout (&os, &og) != 0)
+                {
+                    sink.write (og.header, (size_t) og.header_len);
+                    sink.write (og.body, (size_t) og.body_len);
+                    if (ogg_page_eos (&og)) break;
+                }
+            }
+        }
+    }
+
+    Writer::Sink& sink;
+    int channels;
+    bool ok = false;
+    ogg_stream_state os {};
+    ogg_page og {};
+    ogg_packet op {};
+    kf::vorbis::vorbis_info vi {};
+    kf::vorbis::vorbis_comment vc {};
+    kf::vorbis::vorbis_dsp_state vd {};
+    kf::vorbis::vorbis_block vb {};
+};
+
+struct OpusFileEncoder final : Writer::Encoder
+{
+    OpusFileEncoder (Writer::Sink& s, const WriterOptions& o) : sink (s), channels (std::max (0, o.numChannels))
+    {
+        OggOpusComments* comments = ope_comments_create();
+        for (const auto& [key, tag] : oggTags)
+            if (const auto it = o.metadata.find (String (key)); it != o.metadata.end() && it->second.isNotEmpty())
+                ope_comments_add (comments, tag, it->second.toRawUTF8());
+        const OpusEncCallbacks callbacks { &writeCallback, &closeCallback };
+        int error = 0;
+        // libopusenc draws its serial number from rand() as it starts, as JUCE's does; one asked
+        // for is set before a page is written.
+        encoder = ope_encoder_create_callbacks (&callbacks, this, comments, (opus_int32) o.sampleRate, channels, channels > 2 ? 1 : 0, &error);
+        ope_comments_destroy (comments);
+        if (encoder == nullptr || channels < 1 || channels > 8) return;
+        ope_encoder_ctl (encoder, OPUS_SET_BITRATE (bitrateFor (o.qualityOptionIndex)));
+        if (o.streamSerial.has_value()) ope_encoder_ctl (encoder, OPE_SET_SERIALNO (*o.streamSerial));
+        // Opus keeps Vorbis's order; JUCE's channels are in the order of its channel types
+        // (as the reader's setChannelOrder): juceOf[an Opus channel] is JUCE's for it.
+        static constexpr int types[9][8] = { {}, { 3 }, { 1, 2 }, { 1, 3, 2 }, { 1, 2, 5, 6 }, { 1, 3, 2, 5, 6 },
+                                             { 1, 3, 2, 5, 6, 4 }, { 1, 3, 2, 5, 6, 9, 4 }, { 1, 3, 2, 10, 11, 20, 21, 4 } };
+        std::vector<int> opusOf ((size_t) channels);
+        for (int i = 0; i < channels; ++i) opusOf[(size_t) i] = i;
+        std::sort (opusOf.begin(), opusOf.end(), [&] (int a, int b) { return types[channels][a] < types[channels][b]; });
+        juceOf.resize ((size_t) channels);
+        for (int j = 0; j < channels; ++j) juceOf[(size_t) opusOf[(size_t) j]] = j;
+        ok = true;
+    }
+
+    ~OpusFileEncoder() override
+    {
+        if (encoder == nullptr) return;
+        if (ok) ope_encoder_drain (encoder);
+        ope_encoder_destroy (encoder);
+    }
+
+    bool writeInts (const int* const* data, int numSamples) override
+    {
+        if (numSamples <= 0) return true;
+        interleaved.resize ((size_t) numSamples * (size_t) channels);
+        // As JUCE's: the Opus channels up to the last of the JUCE channels given, a missing
+        // one in between from a buffer of silence, and every one after cleared.
+        const int given = channelsGiven (data, channels);
+        int opusGiven = 0;
+        for (int opus = 0; opus < channels; ++opus)
+            if (juceOf[(size_t) opus] < given) opusGiven = opus + 1;
+        if (opusGiven > given && (int) silence.size() < numSamples) silence.resize ((size_t) numSamples);
+        for (int opus = 0; opus < channels; ++opus)
+        {
+            const int juce = juceOf[(size_t) opus];
+            const int* src = opus >= opusGiven ? nullptr : juce < given ? data[juce] : silence.data();
+            float* dst = interleaved.data() + opus;
+            for (int i = 0; i < numSamples; ++i, dst += channels)
+                *dst = src != nullptr ? (float) ((1.0 / (1.0 + (double) 0x7fffffff)) * src[i]) : 0.0f;
+        }
+        return ope_encoder_write_float (encoder, interleaved.data(), numSamples) == OPE_OK;
+    }
+
+    static int bitrateFor (int index)
+    {
+        static constexpr int kbps[] = { 64, 80, 96, 112, 128, 160, 192, 224, 256, 320, 510 };
+        if (index <= 0) return OPUS_AUTO;
+        return 1000 * kbps[std::clamp (index - 1, 0, (int) std::size (kbps) - 1)];
+    }
+    static int writeCallback (void* me, const unsigned char* bytes, opus_int32 length)
+    {
+        return static_cast<OpusFileEncoder*> (me)->sink.write (bytes, (size_t) length) ? 0 : 1;
+    }
+    static int closeCallback (void*) { return 0; }
+
+    Writer::Sink& sink;
+    int channels;
+    bool ok = false;
+    OggOpusEnc* encoder = nullptr;
+    std::vector<int> juceOf, silence;
+    std::vector<float> interleaved;
+};
+} // namespace
+
+std::unique_ptr<Writer::Encoder> Writer::makeOggVorbisEncoder (Sink& sink, const WriterOptions& o)
+{
+    auto e = std::make_unique<OggVorbisEncoder> (sink, o);
+    if (! e->ok) return nullptr;
+    return e;
+}
+
+std::unique_ptr<Writer::Encoder> Writer::makeOpusEncoder (Sink& sink, const WriterOptions& o)
+{
+    auto e = std::make_unique<OpusFileEncoder> (sink, o);
     if (! e->ok) return nullptr;
     return e;
 }

@@ -10,6 +10,7 @@ where each came from, are gathered in `docs/THIRD-PARTY-NOTICES.md`.
 | `codecs/vorbis` | libvorbis | 1.3.7 | BSD-3-Clause (`COPYING`) | the same |
 | `codecs/opus/opus` | libopus | 1.6.1 | BSD-3-Clause (`COPYING`) | the same |
 | `codecs/opus/opusfile` | opusfile | 0.12+ | BSD-3-Clause (`COPYING`) | the same |
+| `codecs/opus/libopusenc` | libopusenc, Opus's writer, with its Speex resampler | 0.3 | BSD-3-Clause (`COPYING`) | the same (20 December, piece 8: for Kalibre's own Opus writer) |
 | `zlib` | zlib | 1.3.2 | zlib (`LICENSE`) | the same |
 | `vst3sdk` | the VST3 SDK's interfaces and the parts a host uses | 3.8 | MIT (`LICENSE.txt`) | the same |
 | `lv2` | LV2's headers, lilv, serd, sord, sratom | lilv 0.24.12, serd 0.30.10, sord 0.16.9, sratom 0.6.8 | ISC (each `COPYING`) | the same; `lv2_settings.h` and the `*_config.h` beside it are Kalibre's own; its .ttl files are also built into Kalibre (`Source/Engine/Lv2Bundles.h`, by `tools/lv2_bundles.py`) |

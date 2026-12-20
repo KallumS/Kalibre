@@ -526,6 +526,8 @@ std::unique_ptr<Reader> Reader::systemFromBytes (std::string b) { return makeSys
 #if ! KF_AUDIO_CODECS
 // A build without the codecs' sources (the core build): no FLAC, Ogg, Opus or MP3.
 std::unique_ptr<Writer::Encoder> Writer::makeFlacEncoder (Sink&, const WriterOptions&) { return nullptr; }
+std::unique_ptr<Writer::Encoder> Writer::makeOggVorbisEncoder (Sink&, const WriterOptions&) { return nullptr; }
+std::unique_ptr<Writer::Encoder> Writer::makeOpusEncoder (Sink&, const WriterOptions&) { return nullptr; }
 std::unique_ptr<Reader> Reader::makeOpus (std::unique_ptr<Source>) { return nullptr; }
 std::unique_ptr<Reader> Reader::makeFlac (std::unique_ptr<Source>) { return nullptr; }
 std::unique_ptr<Reader> Reader::makeOgg (std::unique_ptr<Source>)  { return nullptr; }
@@ -1801,13 +1803,37 @@ std::unique_ptr<Writer> Writer::makeFlac (std::unique_ptr<Sink> sink, const Writ
 {
     // FlacAudioFormat::createWriterFor: 16 or 24 bits, and an encoder that starts.
     if (sink == nullptr || ! (o.bitsPerSample == 16 || o.bitsPerSample == 24)) return nullptr;
+    // The encoder first: a writer refused leaves nothing in the sink (a Writer let go
+    // without one would write a WAV header as it closed).
+    auto encoder = makeFlacEncoder (*sink, o);
+    if (encoder == nullptr) return nullptr;
     std::unique_ptr<Writer> w (new Writer());
     w->sink = std::move (sink);
     w->numChannels = (unsigned int) std::max (0, o.numChannels);
     w->bitsPerSample = (unsigned int) o.bitsPerSample;
     w->sampleRate = o.sampleRate;
-    w->encoder = makeFlacEncoder (*w->sink, o);
-    if (w->encoder == nullptr) return nullptr;
+    w->encoder = std::move (encoder);
+    return w;
+}
+
+std::unique_ptr<Writer> Writer::oggVorbis (const File& f, const WriterOptions& o)              { return makeEncoded (createFile (f), o, false); }
+std::unique_ptr<Writer> Writer::oggVorbisInMemory (std::string& bytes, const WriterOptions& o) { return makeEncoded (std::make_unique<MemorySink> (bytes), o, false); }
+std::unique_ptr<Writer> Writer::opus (const File& f, const WriterOptions& o)                   { return makeEncoded (createFile (f), o, true); }
+std::unique_ptr<Writer> Writer::opusInMemory (std::string& bytes, const WriterOptions& o)      { return makeEncoded (std::make_unique<MemorySink> (bytes), o, true); }
+
+std::unique_ptr<Writer> Writer::makeEncoded (std::unique_ptr<Sink> sink, const WriterOptions& o, bool asOpus)
+{
+    // OggVorbisAudioFormat's and OpusAudioFormat's createWriterFor: whatever the encoder
+    // takes. Whole numbers in, as JUCE's AudioFormatWriter gives them.
+    if (sink == nullptr) return nullptr;
+    auto encoder = asOpus ? makeOpusEncoder (*sink, o) : makeOggVorbisEncoder (*sink, o);   // first, as makeFlac's
+    if (encoder == nullptr) return nullptr;
+    std::unique_ptr<Writer> w (new Writer());
+    w->sink = std::move (sink);
+    w->numChannels = (unsigned int) std::max (0, o.numChannels);
+    w->bitsPerSample = (unsigned int) std::max (0, o.bitsPerSample);
+    w->sampleRate = o.sampleRate;
+    w->encoder = std::move (encoder);
     return w;
 }
 

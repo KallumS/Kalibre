@@ -11,6 +11,7 @@
     the answers they must give, sample for sample.
 */
 
+#include "References.h"   // KALIBRE_TESTS_ASK_JUCE, JUCE's answers kept (0199 layer 7, piece 8)
 #include "Check.h"
 #include "BuiltFor.h"   // KF_MAC, KF_WINDOWS, KF_LINUX (0199 layer 7)
 
@@ -2463,3 +2464,152 @@ TEST ("audio files (0195, layer 6): Kalibre's own FLAC writer, its export writer
 }
 
 
+
+//==============================================================================
+// Ogg Vorbis and Opus written by Kalibre's own writers (0199 layer 7, piece 8, step d):
+// JUCE's alone wrote them before, so its writers made the test files here.
+namespace
+{
+// An Ogg stream's serial number, from its first page (0 if there's none).
+int oggSerial (const std::string& b)
+{
+    if (b.size() < 27 || b.compare (0, 4, "OggS") != 0) return 0;
+    return (int) ((uint32_t) (uint8_t) b[14] | ((uint32_t) (uint8_t) b[15] << 8) | ((uint32_t) (uint8_t) b[16] << 16) | ((uint32_t) (uint8_t) b[17] << 24));
+}
+
+// The bytes with every page's serial number and checksum left out: what's the same
+// whichever number the stream was given.
+std::string withoutSerials (std::string b)
+{
+    for (size_t at = 0; at + 27 <= b.size() && b.compare (at, 4, "OggS") == 0;)
+    {
+        for (size_t i = 14; i < 18; ++i) b[at + i] = 0;
+        for (size_t i = 22; i < 26; ++i) b[at + i] = 0;
+        const size_t segments = (uint8_t) b[at + 26];
+        if (at + 27 + segments > b.size()) break;
+        size_t body = 0;
+        for (size_t i = 0; i < segments; ++i) body += (uint8_t) b[at + 27 + i];
+        at += 27 + segments + body;
+    }
+    return b;
+}
+} // namespace
+
+TEST ("audio files (0199, layer 7, piece 8): Kalibre's own Ogg Vorbis and Opus writers write byte for byte what JUCE's did, given the same stream number")
+{
+    namespace refs = kal::testing::references;
+    std::mt19937 rng (19919);
+    auto pick = [&rng] (int n) { return (int) (rng() % (uint32_t) n); };
+    std::vector<std::string> ours, juces;
+    int written = 0, sameBytes = 0, refused = 0, tagged = 0, leftOver = 0;
+    for (int n = 0; n < 160; ++n)
+    {
+        const bool asOpus = n % 2 == 1;
+        const int channels = pick (4) == 0 ? 1 + pick (9) : 1 + pick (2);   // 9: more than Opus takes
+        const double vorbisRates[] = { 44100, 48000, 96000, 22050, 32000, 8000, 192000 };
+        const double opusRates[] = { 48000, 44100, 8000, 11025, 12000, 16000, 22050, 24000, 32000, 88200, 96000, 176400, 192000 };
+        const double rate = asOpus ? opusRates[pick ((int) std::size (opusRates))] : vorbisRates[pick ((int) std::size (vorbisRates))];
+        const int quality = pick (asOpus ? 12 : 11);
+        const int frames = pick (4) == 0 ? pick (300) : pick (30000);
+        std::vector<std::vector<float>> audio ((size_t) channels, std::vector<float> ((size_t) std::max (1, frames)));
+        for (auto& ch : audio)
+        {
+            const double f = 50.0 + pick (5000);
+            for (int i = 0; i < frames; ++i)
+                ch[(size_t) i] = pick (8) == 0 ? (float) ((int) (rng() % 20001) - 10000) / 9000.0f
+                                               : (float) (0.6 * std::sin (2.0 * 3.14159265358979 * f * i / rate));
+        }
+        kf::audio::Metadata tags;
+        if (pick (2) == 0)
+        {
+            const char* keys[] = { "encoder", "id3title", "id3artist", "id3album", "id3comment", "id3date", "id3genre", "id3trackNumber", "ignored" };
+            const char* texts[] = { "Kalibre", "caf\xc3\xa9", "\xe2\x99\xab tune", "12", "", "\xf0\x9f\x8e\xb9 keys" };
+            for (int i = pick (5); --i >= 0;) tags[kf::String (keys[pick ((int) std::size (keys))])] = kf::String (texts[pick ((int) std::size (texts))]);
+            if (! tags.empty()) ++tagged;
+        }
+        std::vector<int> pieces;
+        for (int at = 0; at < frames;) { const int len = std::min (frames - at, 1 + pick (6000)); pieces.push_back (len); at += len; }
+        const int bits = asOpus ? 32 : 16;
+
+        int serial = (int) rng();
+        std::string juceBytes;
+        bool juceWrote = false;
+       #if KALIBRE_TESTS_ASK_JUCE
+        {
+            juce::MemoryBlock mb;
+            {
+                std::unique_ptr<juce::OutputStream> out = std::make_unique<juce::MemoryOutputStream> (mb, false);
+                std::unordered_map<juce::String, juce::String> meta;
+                for (auto& [k, v] : tags) meta[juce::String::fromUTF8 (k.toRawUTF8())] = juce::String::fromUTF8 (v.toRawUTF8());
+                const auto options = juce::AudioFormatWriterOptions().withSampleRate (rate).withNumChannels (channels).withBitsPerSample (bits)
+                                                                     .withMetadataValues (meta).withQualityOptionIndex (quality);
+                std::unique_ptr<juce::AudioFormatWriter> w = asOpus ? juce::OpusAudioFormat().createWriterFor (out, options)
+                                                                    : juce::OggVorbisAudioFormat().createWriterFor (out, options);
+                if (w != nullptr)
+                {
+                    juceWrote = true;
+                    int at = 0;
+                    for (const int len : pieces)
+                    {
+                        std::vector<const float*> p;
+                        for (auto& ch : audio) p.push_back (ch.data() + at);
+                        p.push_back (nullptr);
+                        w->writeFromFloatArrays (p.data(), channels, len);
+                        at += len;
+                    }
+                }
+            }
+            juceBytes.assign ((const char*) mb.getData(), mb.getSize());
+            if (juceWrote && oggSerial (juceBytes) != 0) serial = oggSerial (juceBytes);   // the number JUCE's drew
+        }
+       #endif
+        std::string bytes;
+        bool wrote = false;
+        {
+            kf::audio::WriterOptions o;
+            o.sampleRate = rate;
+            o.numChannels = channels;
+            o.bitsPerSample = bits;
+            o.qualityOptionIndex = quality;
+            o.metadata = tags;
+            o.streamSerial = serial;
+            auto w = asOpus ? kf::audio::Writer::opusInMemory (bytes, o) : kf::audio::Writer::oggVorbisInMemory (bytes, o);
+            if (w != nullptr)
+            {
+                wrote = true;
+                int at = 0;
+                for (const int len : pieces)
+                {
+                    std::vector<const float*> p;
+                    for (auto& ch : audio) p.push_back (ch.data() + at);
+                    w->write (p.data(), channels, len);
+                    at += len;
+                }
+            }
+        }
+        auto line = [&] (bool made, const std::string& b)
+        {
+            return std::string (asOpus ? "Opus " : "Vorbis ") + std::to_string (channels) + " ch, " + std::to_string ((int) rate) + " Hz, quality "
+                   + std::to_string (quality) + ", " + std::to_string (frames) + " frames: "
+                   + (made ? std::to_string (b.size()) + " bytes " + refs::fingerprint (withoutSerials (b)) : std::string ("refused"));
+        };
+        ours.push_back (line (wrote, bytes));
+       #if KALIBRE_TESTS_ASK_JUCE
+        juces.push_back (line (juceWrote, juceBytes));
+        if (juceWrote && wrote && juceBytes == bytes) ++sameBytes;
+        else if (juceWrote != wrote || juceBytes != bytes) std::printf ("    case %d: %s (%zu bytes left)\n      JUCE's: %s (%zu bytes left)\n", n, ours.back().c_str(), bytes.size(), juces.back().c_str(), juceBytes.size());
+       #endif
+        wrote ? ++written : ++refused;
+        if (! wrote && ! bytes.empty()) ++leftOver;   // a writer refused leaves nothing, as JUCE's
+    }
+    refs::keepOnThisSystem ("audio-files/ogg-opus-written", juces);
+    const int apart = refs::differingOnThisSystem ("audio-files/ogg-opus-written", ours, juces);
+    std::printf ("    %d written (%d with tags), %d refused; %d the same bytes as JUCE's; %d differ from JUCE's\n", written, tagged, refused, sameBytes, apart);
+   #if KALIBRE_TESTS_ASK_JUCE
+    CHECK_EQ (sameBytes, written);
+   #endif
+    CHECK (written > 120);
+    CHECK (refused > 0);   // more channels than Opus takes
+    CHECK_EQ (leftOver, 0);
+    CHECK_EQ (apart, 0);
+}

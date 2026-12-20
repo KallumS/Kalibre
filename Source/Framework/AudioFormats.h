@@ -23,6 +23,7 @@
 #include <cstring>
 #include <map>
 #include <memory>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -252,6 +253,11 @@ struct WriterOptions
     // compression level). Ignored by WAV and AIFF.
     int qualityOptionIndex = 0;
 
+    // Ogg Vorbis and Opus: the Ogg stream's serial number. JUCE's writers
+    // draw one by chance (Vorbis's from JUCE's Random, Opus's from the C
+    // library's rand()); unset, Kalibre's do the same, and the tests give one.
+    std::optional<int> streamSerial;
+
     // Tags, by JUCE's names: in a WAV the Broadcast WAV fields ("bwav ..."),
     // loops ("NumSampleLoops", "Loop0Start" ...), instrument, cues, their
     // labels, notes and regions, RIFF INFO ("INAM", "IART" ...), the ISRC,
@@ -281,6 +287,20 @@ public:
     // JUCE's writes none. Null without the codecs (the core build).
     static std::unique_ptr<Writer> flac (const File& file, const WriterOptions&);
     static std::unique_ptr<Writer> flacInMemory (std::string& bytes, const WriterOptions&);
+
+    // Ogg Vorbis and Opus (0199 layer 7, piece 8, step d), as JUCE's
+    // OggVorbisAudioFormat and OpusAudioFormat write them, byte for byte, by
+    // Kalibre's own copies of libvorbis and libopusenc: Vorbis at quality
+    // qualityOptionIndex x 0.1 (0 to 10); Opus at JUCE's bitrate for it (0
+    // automatic, 1 to 11: 64 to 510 kbps), at any rate (resampled to 48 kHz),
+    // 1 to 8 channels, put in Vorbis's order. Their tags by JUCE's names
+    // ("encoder", "id3title", "id3artist", "id3album", "id3comment",
+    // "id3date", "id3genre", "id3trackNumber"). Null where JUCE refuses (the
+    // encoder won't take the options), or without the codecs.
+    static std::unique_ptr<Writer> oggVorbis (const File& file, const WriterOptions&);
+    static std::unique_ptr<Writer> oggVorbisInMemory (std::string& bytes, const WriterOptions&);
+    static std::unique_ptr<Writer> opus (const File& file, const WriterOptions&);
+    static std::unique_ptr<Writer> opusInMemory (std::string& bytes, const WriterOptions&);
 
     // Another encoder inside Kalibre's writer, so code writing sound needn't
     // know whose it is (JUCE's writers came this way until 0199 layer 7).
@@ -324,6 +344,9 @@ private:
     static std::unique_ptr<Writer> make (std::unique_ptr<Sink>, const WriterOptions&, bool aiff);
     static std::unique_ptr<Writer> makeFlac (std::unique_ptr<Sink>, const WriterOptions&);
     static std::unique_ptr<Encoder> makeFlacEncoder (Sink&, const WriterOptions&);   // AudioCodecs.cpp, or nullptr
+    static std::unique_ptr<Writer> makeEncoded (std::unique_ptr<Sink>, const WriterOptions&, bool opus);
+    static std::unique_ptr<Encoder> makeOggVorbisEncoder (Sink&, const WriterOptions&);   // AudioCodecs.cpp, or nullptr
+    static std::unique_ptr<Encoder> makeOpusEncoder (Sink&, const WriterOptions&);        // AudioCodecs.cpp, or nullptr
     void writeHeader();
     bool writeInts (const int* const* data, int numSamples);
 

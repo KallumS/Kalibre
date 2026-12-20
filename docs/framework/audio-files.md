@@ -26,6 +26,17 @@ part does the same work without JUCE:
 - **The writer** (`kf::audio::Writer`) writes WAV at 8, 16, 24 and 32 bits
   (32-bit float unless whole numbers are asked for, as JUCE does) and AIFF
   at 8, 16 and 24, with the same tags, byte for byte as JUCE writes them.
+  FLAC (`Writer::flac`) as JUCE's `FlacWriter`, and since 20 December
+  (0199 layer 7, piece 8) Ogg Vorbis (`Writer::oggVorbis`) and Opus
+  (`Writer::opus`), each with an `InMemory` twin, as JUCE's `OggWriter` and
+  `OpusWriter`: Vorbis at quality `qualityOptionIndex` x 0.1, Opus at JUCE's
+  bitrate for it (0 automatic, 1 to 11 for 64 to 510 kbps), any rate
+  (libopusenc resamples to 48 kHz), 1 to 8 channels put in Opus's order,
+  the same tags (`encoder`, `id3title`, ... as JUCE's names). Their stream
+  number is `WriterOptions::streamSerial`, or one by chance (as JUCE's), so
+  a test can ask for JUCE's and get its bytes. Nothing in the app writes
+  them yet; the tests make their Ogg and Opus files with them. A writer
+  that's refused leaves nothing in its file or memory.
 
 - **FLAC and Ogg Vorbis** (layer 4) are decoded by libFLAC 1.5.0 and
   libvorbis 1.3.7 with libogg 1.3.6, the copies JUCE 9.0.5 carried (all
@@ -254,8 +265,12 @@ its names made "kf_" by `codecs/KfMp3.h`. libopus and opusfile
 order with JUCE's settings (`codecs/OpusSettings.h`, from
 `juce_opus_config.h`: the floating-point build, NEON on Apple silicon and
 64-bit Arm, SSE2 on 64-bit Intel), their names in `CodecNames.h` too;
-opusfile reads its pages with Kalibre's libogg. JUCE's Opus writer
-(libopusenc) isn't built: Kalibre doesn't write Opus.
+opusfile reads its pages with Kalibre's libogg. libopusenc 0.3, JUCE's
+Opus writer (`ThirdParty/codecs/opus/libopusenc`, copied from JUCE's on 20
+December), is built after opusfile in `KfOpusFile.c` with JUCE's settings
+(its resampler's names `libopusenc_`, its `ogg_page_checksum_set` and
+`shift_buffer` renamed), as `juce_audio_formats_opusfile.c` builds it.
+Vorbis's encoder is in `KfVorbis.cpp` already (it includes `vorbisenc.c`).
 
 The system's decoders: on the Mac, Core Audio (`AudioToolbox`, which
 `KalibreFramework` links), reading the file through Kalibre's own source,
@@ -299,6 +314,7 @@ back, is gone (0199 layer 7, piece 5c).
 | Text in tags (UTF-8, UTF-16 with a byte-order mark, Windows-1252) | app test "text in tags reads as JUCE's does ..." | passes | passes (20,000 made-up texts) |
 | Writing: every depth, 1 to 10 channels, odd rates, tags, samples past full scale, written in pieces with flushes, to memory and to disk | app test "Kalibre's own writer writes WAV and AIFF byte for byte as JUCE's does ..." | passes | passes (3000 files, 25 MB, 0 differ) |
 | Written and read back without JUCE | core tests "audio files: ..." | n/a | passes |
+| Ogg Vorbis and Opus written: 160 made up by chance (1 to 9 channels, every rate, every quality, tags with accents and empty ones, written in pieces), given JUCE's stream number; refused where JUCE's is (9 channels for Opus), and nothing left behind then | app test "Kalibre's own Ogg Vorbis and Opus writers write byte for byte what JUCE's did ..." (JUCE's answers kept per system in `References/audio-files/`) | passes | passes (156 written, every one JUCE's bytes) |
 | Mapped files: every WAV and AIFF in the set and 300 made-up ones, whole and damaged, read the same as JUCE's ordinary reader, tags, header and samples bit for bit | app test "every WAV and AIFF read from the file mapped into memory ..." | passes | passes (411 files, 390 mapped, 0 differ) |
 | Waveform levels (the Sounds tab's scan): 400 stretches of every file, the last running past the end | the same test, against JUCE's `readMaxLevels` | passes | passes, every stretch the same |
 | FLAC and Ogg: every one in the test set (16 and 24 bits, 1 to 8 channels, 44.1 to 192 kHz) decodes the same, header, tags and every sample bit for bit, read whole, in 60 random reads (on, back, before the start, past the end) and as waveform levels | app test "every FLAC and Ogg file in the test set reads the same through Kalibre's own decoders ..." | passes | passes (28 files, 0 differ) |

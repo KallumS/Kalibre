@@ -32,6 +32,7 @@ kalibre_licence("FLAC 1.5.0 (reading and writing FLAC)" "From the copy JUCE 9.0.
 kalibre_licence("libogg 1.3.6 (Ogg files)" "From the copy JUCE 9.0.5 carried (ThirdParty/codecs/ogg). Names prefixed kf_ when built." "${_tp}/codecs/ogg/COPYING")
 kalibre_licence("libvorbis 1.3.7 (Ogg Vorbis)" "From the copy JUCE 9.0.5 carried (ThirdParty/codecs/vorbis; JUCE's changes marked in its files). Names prefixed kf_ when built." "${_tp}/codecs/vorbis/COPYING")
 kalibre_licence("libopus 1.6.1 (Opus)" "From the copy JUCE 9.0.5 carried (ThirdParty/codecs/opus/opus). Names prefixed kf_ when built." "${_tp}/codecs/opus/opus/COPYING")
+kalibre_licence("libopusenc 0.3 (writing Opus)" "From the copy JUCE 9.0.5 carried (ThirdParty/codecs/opus/libopusenc), with its Speex resampler. Names prefixed kf_ when built." "${_tp}/codecs/opus/libopusenc/COPYING")
 kalibre_licence("opusfile 0.12 (Opus files)" "From the copy JUCE 9.0.5 carried (ThirdParty/codecs/opus/opusfile). Names prefixed kf_ when built." "${_tp}/codecs/opus/opusfile/COPYING")
 kalibre_licence("zlib 1.3.2 (zips and squeezed data)" "From the copy JUCE 9.0.5 carried (ThirdParty/zlib; JUCE's changes marked JUCE CHANGE). Built with zlib's own Z_PREFIX." "${_tp}/zlib/LICENSE")
 kalibre_licence("Steinberg's VST 3 SDK 3.8 (hosting VST3 plug-ins)" "From the copy JUCE 9.0.5 carried (ThirdParty/vst3sdk; two files changed by JUCE, marked JUCE MODIFICATION). VST is a registered trademark of Steinberg Media Technologies GmbH." "${_tp}/vst3sdk/LICENSE.txt")
