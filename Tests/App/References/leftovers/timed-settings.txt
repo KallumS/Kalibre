@@ -1,0 +1,8 @@
+after 2.5 s: there 0
+after 3.7 s: there 1, <?xml version="1.0" encoding="UTF-8"?>\r\n\r\n<PROPERTIES>\r\n  <VALUE name="lowerHeight" val="300"/>\r\n  <VALUE name="textSize" val="1.25"/>\r\n</PROPERTIES>\r\n
+told 1
+set to what it was: to save 0
+changed: to save 1
+saved when asked: <?xml version="1.0" encoding="UTF-8"?>\r\n\r\n<PROPERTIES>\r\n  <VALUE name="lowerHeight" val="310"/>\r\n  <VALUE name="textSize" val="1.25"/>\r\n</PROPERTIES>\r\n
+gone: <?xml version="1.0" encoding="UTF-8"?>\r\n\r\n<PROPERTIES>\r\n  <VALUE name="lowerHeight" val="310"/>\r\n  <VALUE name="textSize" val="1.25"/>\r\n  <VALUE name="browser" val="1"/>\r\n</PROPERTIES>\r\n
+at once: there 1, <?xml version="1.0" encoding="UTF-8"?>\r\n\r\n<PROPERTIES>\r\n  <VALUE name="a" val="1"/>\r\n</PROPERTIES>\r\n

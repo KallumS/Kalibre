@@ -195,6 +195,12 @@ calls; 1 ms timers at least half as often as asked) and beside JUCE's
 while it's here. Messages from several threads are Kalibre's and JUCE's
 mixed while JUCE is here, Kalibre's alone after.
 
+The timers' first calls, their order and their calls from other threads
+are held to what JUCE's always did (never early, A then C, B never, E once
+after D) and to JUCE's live beside them while JUCE is here; every rate's
+interval is kept (`Tests/App/References/leftovers/timer-intervals.txt`),
+since 20 December.
+
 ## Measures
 
 Not yet: a measure comes when files use them (layer 6). The timer

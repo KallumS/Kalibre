@@ -41,6 +41,11 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
   while it's here. The X/Y Morph's and Multiband's window tests check the
   middle of the screen where the tests aren't the program in front (CI's
   Mac), as JUCE's windows opened then.
+- The tests of timers, settings files and the Video tab's film no longer
+  need JUCE: JUCE's answers kept (the film's a file per system). Holding
+  the settings files to them found one difference: a number written with
+  many decimals is now cut at 48 characters, as JUCE's was (only numbers
+  as large as 10^300 reach that).
 - The network tests (OSC, sockets, other programs, system libraries,
   addresses, JSON) no longer need JUCE either: JUCE's answers kept, its
   own conversations a file per system, and Kalibre's sockets and OSC also

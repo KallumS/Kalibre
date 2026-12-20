@@ -1,0 +1,53 @@
+valid 1
+pairs 
+readings 
+saved <?xml version="1.0" encoding="UTF-8"?>\r\n\r\n<PROPERTIES>\r\n  <VALUE name="after" val="1"/>\r\n</PROPERTIES>\r\n
+valid 0
+pairs 
+readings 
+saved <?xml version="1.0" encoding="UTF-8"?>\r\n\r\n<PROPERTIES>\r\n  <VALUE name="after" val="1"/>\r\n</PROPERTIES>\r\n
+valid 0
+pairs 
+readings 
+saved <?xml version="1.0" encoding="UTF-8"?>\r\n\r\n<PROPERTIES>\r\n  <VALUE name="after" val="1"/>\r\n</PROPERTIES>\r\n
+valid 0
+pairs 
+readings 
+saved <?xml version="1.0" encoding="UTF-8"?>\r\n\r\n<PROPERTIES>\r\n  <VALUE name="after" val="1"/>\r\n</PROPERTIES>\r\n
+valid 0
+pairs 
+readings 
+saved <?xml version="1.0" encoding="UTF-8"?>\r\n\r\n<PROPERTIES>\r\n  <VALUE name="after" val="1"/>\r\n</PROPERTIES>\r\n
+valid 1
+pairs a = 1\n
+readings 1 yes 1.00000000000000000\n
+saved <?xml version="1.0" encoding="UTF-8"?>\r\n\r\n<PROPERTIES>\r\n  <VALUE name="a" val="1"/>\r\n  <VALUE name="after" val="1"/>\r\n</PROPERTIES>\r\n
+valid 1
+pairs 
+readings 
+saved <?xml version="1.0" encoding="UTF-8"?>\r\n\r\n<PROPERTIES>\r\n  <VALUE name="after" val="1"/>\r\n</PROPERTIES>\r\n
+valid 1
+pairs a = 2\nb = x\n
+readings 2 yes 2.00000000000000000\n0 no 0.00000000000000000\n
+saved <?xml version="1.0" encoding="UTF-8"?>\r\n\r\n<PROPERTIES>\r\n  <VALUE name="a" val="2"/>\r\n  <VALUE name="b" val="x"/>\r\n  <VALUE name="after" val="1"/>\r\n</PROPERTIES>\r\n
+valid 1
+pairs x = <map q="1"><e/></map>\nt = some text\nboth = <c/>\n
+readings 0 no 0.00000000000000000\n0 no 0.00000000000000000\n0 no 0.00000000000000000\n
+saved <?xml version="1.0" encoding="UTF-8"?>\r\n\r\n<PROPERTIES>\r\n  <VALUE name="x">\r\n    <map q="1">\r\n      <e/>\r\n    </map>\r\n  </VALUE>\r\n  <VALUE name="t" val="some text"/>\r\n  <VALUE name="both">\r\n    <c/>\r\n  </VALUE>\r\n  <VALUE name="after" val="1"/>\r\n</PROPERTIES>\r\n
+valid 1
+pairs A = upper\na = lower\nn =  12abc\nd = 1.5e3\nb = true\n
+readings 0 no 0.00000000000000000\n0 no 0.00000000000000000\n12 yes 12.00000000000000000\n1 yes 1500.00000000000000000\n0 no 0.00000000000000000\n
+saved <?xml version="1.0" encoding="UTF-8"?>\r\n\r\n<PROPERTIES>\r\n  <VALUE name="A" val="upper"/>\r\n  <VALUE name="a" val="lower"/>\r\n  <VALUE name="n" val=" 12abc"/>\r\n  <VALUE name="d" val="1.5e3"/>\r\n  <VALUE name="b" val="true"/>\r\n  <VALUE name="after" val="1"/>\r\n</PROPERTIES>\r\n
+valid 1
+pairs bom = é\n
+readings 0 no 0.00000000000000000\n
+saved <?xml version="1.0" encoding="UTF-8"?>\r\n\r\n<PROPERTIES>\r\n  <VALUE name="bom" val="&#233;"/>\r\n  <VALUE name="after" val="1"/>\r\n</PROPERTIES>\r\n
+valid 1
+pairs u = é漢\n
+readings 0 no 0.00000000000000000\n
+saved <?xml version="1.0" encoding="UTF-8"?>\r\n\r\n<PROPERTIES>\r\n  <VALUE name="u" val="&#233;&#28450;"/>\r\n  <VALUE name="after" val="1"/>\r\n</PROPERTIES>\r\n
+valid 1
+pairs amp = &<é🎹\n
+readings 0 no 0.00000000000000000\n
+saved <?xml version="1.0" encoding="UTF-8"?>\r\n\r\n<PROPERTIES>\r\n  <VALUE name="amp" val="&amp;&lt;&#233;&#127929;"/>\r\n  <VALUE name="after" val="1"/>\r\n</PROPERTIES>\r\n
+not there: valid 1, 0 values

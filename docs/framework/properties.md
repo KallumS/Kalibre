@@ -116,6 +116,16 @@ It writes nothing to the log.
 | The file for every user (`/Library/Application Support/Kalibre/…`), JUCE's fallback | not read | read, never written by Kalibre | not read: no Kalibre wrote one |
 | JUCE's binary formats | not used | never chosen by Kalibre | neither read nor written |
 
+Since piece 8 of layer 7 (20 December), JUCE's PropertiesFile is asked
+only while JUCE is here: what it wrote and read is kept in
+`Tests/App/References/leftovers/` (`settings-files.txt`, a fingerprint a
+line for each of the 300 rounds' values, bytes and readings;
+`odd-settings.txt` and `timed-settings.txt` whole), and Kalibre's is held
+to them on every system. The changes made by chance are drawn once, in
+the test's own types, and made to each side. An older Kalibre's file is
+written by Kalibre's own now (it writes JUCE's bytes, above), and read
+back by JUCE's too while it's here.
+
 ## Measures
 
 None: it's read once as the window opens and written once as it closes.
@@ -125,3 +135,4 @@ None: it's read once as the window opens and written once as it closes.
 - 15 December 2026 (0199, layer 6, piece 6): made, proved against JUCE's
   `PropertiesFile` and used for `Kalibre.settings` in place of JUCE's
   `ApplicationProperties`.
+- 20 December 2026 (0199 layer 7, piece 8): JUCE's answers kept; the readings found `kf::String`'s numbers of more than 48 characters (`text.md`).

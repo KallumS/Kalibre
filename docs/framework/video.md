@@ -100,6 +100,12 @@ message line when the file has no path.
 | Following the playhead while the song plays | by hand: import a film, play | passes | not yet tried by hand (the same code as JUCE's, on the same calls) |
 | Windows: the same two tests, its film a plain AVI (`Tests/App/TestOwnLeftoversWin.cpp`) | CI's Windows | DirectShow | Media Foundation: first run on CI (Build 900 or after) |
 
+Since piece 8 of layer 7 (20 December), JUCE's VideoComponent plays
+beside Kalibre's only while JUCE is here, and what it answered (loaded,
+length and size, stopped, at its end, closed, a missing file) is kept a
+file per system (`Tests/App/References/leftovers/film-mac.txt`; Windows'
+from the recording run, piece 9).
+
 ## Measures
 
 None.
@@ -113,3 +119,4 @@ None.
 - 15 December 2026 (0199, layer 6, piece 6): the Mac's own (AVFoundation),
   proved against JUCE's `VideoComponent`; the tab uses it on the Mac,
   JUCE's still on Windows.
+- 20 December 2026 (0199 layer 7, piece 8): JUCE's answers kept, per system.

@@ -4,6 +4,7 @@
 #include "Text.h"
 
 #include <cmath>
+#include <cstdio>
 #include <string>
 
 using kf::String;
@@ -92,6 +93,25 @@ TEST ("text: an exponent too long for an int wraps round as JUCE's does, the sam
     CHECK (std::signbit (negative));
     CHECK_EQ (String ("5e-4294967295").getDoubleValue(), 50.0);      // -(2^32 - 1) wraps to 1
     CHECK_EQ (String ("7e-2147483648").getDoubleValue(), 0.0);       // -(2^31) stays below zero
+}
+
+TEST ("text: a number written with many decimals stops at 48 characters, as JUCE's does (its stream's room)")
+{
+    // JUCE writes a number through a stream into 48 characters of room: what doesn't fit
+    // is left off (found by the settings files' readings of 1.0e300, piece 8 of layer 7).
+    auto full = [] (const char* format, double n, int places)
+    {
+        char buffer[400];
+        std::snprintf (buffer, sizeof buffer, format, places, n);
+        return std::string (buffer);
+    };
+    CHECK_EQ (s (String (1.0e300, 17)), full ("%.*f", 1.0e300, 17).substr (0, 48));
+    CHECK_EQ (s (String (1.0e300, 17)).size(), (size_t) 48);
+    CHECK_EQ (s (String (-123456789.0, 45)), full ("%.*f", -123456789.0, 45).substr (0, 48));
+    CHECK_EQ (s (String (1.0e300, 60, true)), full ("%.*e", 1.0e300, 60).substr (0, 48));
+    // What fits is whole.
+    CHECK_EQ (s (String (1500.0, 17)), std::string ("1500.00000000000000000"));
+    CHECK_EQ (s (String (1.0e300, 17, true)), full ("%.*e", 1.0e300, 17));
 }
 
 TEST ("text: natural order puts Track 2 before Track 10, and ignores case unless asked")

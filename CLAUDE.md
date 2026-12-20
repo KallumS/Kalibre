@@ -192,8 +192,8 @@ window in the app), proved against JUCE's loop; and piece 8 planned in
 five steps in 0199 and begun (the tests' waits, posts, clock and sleeps
 on kf's; `Tests/App/JuceForTests.h` for the tests that still use JUCE),
 its step b, parity tests on JUCE's answers kept in `Tests/App/References/`
-(per system where they differ), done to the threads and timers on 20
-December; the session record's "Left, in order" says what's next.
+(per system where they differ), done to the threads, timers, network,
+settings files and film on 20 December; the session record's "Left, in order" says what's next.
 Build 890's Mac menu bar held only the Kalibre menu (fixed, ee5b3ca; a
 fixed app of 890's code is in `../Kalibre-890-menus`, removed once the
 musician is on layer 6's CI build).

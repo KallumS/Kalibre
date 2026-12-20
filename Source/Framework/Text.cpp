@@ -244,8 +244,10 @@ String::String (unsigned long long n) : text (std::to_string (n)) {}
 
 String::String (double n) : text (printC ("%g", n, -1)) {}
 
+// JUCE writes a number through a stream into 48 characters of room (its charsNeededForDouble):
+// what doesn't fit is left off, as here.
 String::String (double n, int places, bool scientific)
-    : text (places > 0 ? printC (scientific ? "%.*e" : "%.*f", n, places) : printC ("%g", n, -1)) {}
+    : text (places > 0 ? printC (scientific ? "%.*e" : "%.*f", n, places).substr (0, 48) : printC ("%g", n, -1)) {}
 
 String String::fromUTF8 (const char* utf8, int bytes)
 {
