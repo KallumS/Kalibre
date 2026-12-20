@@ -31,7 +31,7 @@ struct Heard
     Heard()
     {
         loop.setClickingTogglesState (true);
-        loop.setToggleState (true, juce::dontSendNotification);
+        loop.setToggleState (true, false);   // not told
         play.setTooltip ("Plays from the cursor.");
         greyed.setEnabled (false);
         fader.setRange (-60, 6, 0.5);

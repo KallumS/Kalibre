@@ -7,8 +7,13 @@
 #include "BuiltFor.h"   // KF_MAC, KF_WINDOWS, KF_LINUX (0199 layer 7)
 #include "TextBox.h"
 #include "Theme.h"
-#include "JuceLook.h"
-#include "UiJuce.h"
+#include "TheLook.h"
+#include "References.h"
+#include "Uikf.h"
+#if KALIBRE_TESTS_ASK_JUCE
+ #include "UiJuce.h"
+ #include <juce_gui_basics/juce_gui_basics.h>
+#endif
 
 #if KF_WINDOWS
 #include "DrawWin.h"
@@ -169,8 +174,7 @@ TEST ("ui (0197, layer 6): a window of Kalibre's own on Windows takes Windows' m
 
 TEST ("ui (0197, layer 6): the tip in a window of Kalibre's own on Windows: a window of its own after the pointer rests, its size the look's, gone on a press")
 {
-    kal::theme::JuceLook look;
-    juce::LookAndFeel::setDefaultLookAndFeel (&look);
+    kal::testing::TheLook the;
     {
         std::vector<std::string> log;
         Logged root ("root", log), a ("a", log);
@@ -193,7 +197,6 @@ TEST ("ui (0197, layer 6): the tip in a window of Kalibre's own on Windows: a wi
         CHECK (win.window().tipShowing().isEmpty());
         s.mouse (WM_LBUTTONUP, 0, 40, 50);
     }
-    juce::LookAndFeel::setDefaultLookAndFeel (nullptr);
 }
 namespace
 {
@@ -341,7 +344,7 @@ TEST ("ui (0197, layer 6): a window of Kalibre's own on Windows goes full screen
     // The app's again, as Theme.cpp sets it.
     kf::ui::WindowsWindow::setMenuShower ([] (const kf::ui::Menu& m, kf::draw::Rect area, const kf::ui::MenuShape&, std::function<void (int)> answer)
     {
-        kal::uikf::showAt (m, juce::Rectangle<float> (area.x, area.y, area.w, area.h).getSmallestIntegerContainer(), std::move (answer));
+        kal::uikf::showAt (m, area.getSmallestIntegerContainer(), std::move (answer));
     });
 }
 
@@ -520,57 +523,25 @@ IRawElementProviderFragment* ofType (const std::vector<IRawElementProviderFragme
 TEST ("ui (0197, layer 6): Windows' screen reader finds a window of Kalibre's own as it found JUCE's, control for control: types, names, values, what it can do")
 {
     OleInitialize (nullptr);
-    kal::theme::JuceLook look;
-    juce::LookAndFeel::setDefaultLookAndFeel (&look);
+    kal::testing::TheLook look;
+    // What a screen reader does, the same done to both: each element described at first and
+    // after pressing, stepping, choosing words and a row (JUCE's kept, 0199 layer 7, piece 8).
+    auto heard = [] (IRawElementProviderFragment* top)
     {
-        Heard viaJuce, viaOwn;
-        juce::Component top;
-        top.setBounds (0, 0, 400, 300);
-        kal::uikf::JuceView carrier (viaJuce.root);
-        top.addAndMakeVisible (carrier);
-        carrier.setBounds (0, 0, 400, 300);
-        top.addToDesktop (0);   // never shown
-        kf::ui::WindowsWindow::Options o;
-        o.frame = { 200, 200, 400, 300 };
-        kf::ui::WindowsWindow win (viaOwn.root, o);   // never shown
-        auto* handler = top.getAccessibilityHandler();
-        CHECK (handler != nullptr);
-        if (handler == nullptr) { top.removeFromDesktop(); return; }
-        // JUCE's provider: its first interface is IRawElementProviderSimple, as ours.
-        IRawElementProviderFragment* juceTop = nullptr;
-        reinterpret_cast<IRawElementProviderSimple*> (handler->getNativeImplementation())
-            ->QueryInterface (__uuidof (IRawElementProviderFragment), (void**) &juceTop);
-        IRawElementProviderFragment* ownTop = nullptr;
-        static_cast<IRawElementProviderFragmentRoot*> (win.accessibilityRoot())->QueryInterface (__uuidof (IRawElementProviderFragment), (void**) &ownTop);
-        CHECK (juceTop != nullptr && ownTop != nullptr);
-        if (juceTop == nullptr || ownTop == nullptr) { top.removeFromDesktop(); return; }
-
-        auto compare = [&] (const char* when)
+        std::vector<std::string> lines;
+        auto add = [&] (const char* when)
         {
-            auto a = childrenOf (juceTop), b = childrenOf (ownTop);
-            std::printf ("    %s: %d heard through JUCE, %d through Kalibre's own\n", when, (int) a.size(), (int) b.size());
-            CHECK_EQ (b.size(), a.size());
-            for (size_t i = 0; i < std::max (a.size(), b.size()); ++i)
-            {
-                const auto x = i < a.size() ? describeElement (a[i]) : std::string ("(none)");
-                const auto y = i < b.size() ? describeElement (b[i]) : std::string ("(none)");
-                if (x != y) { std::printf ("    %s, %zu apart:\n      JUCE's:    %s\n      Kalibre's: %s\n", when, i, x.c_str(), y.c_str()); CHECK (false); }
-            }
-            releaseAll (a);
-            releaseAll (b);
+            auto all = childrenOf (top);
+            for (auto* c : all) lines.push_back (std::string (when) + ": " + describeElement (c));
+            releaseAll (all);
         };
-        compare ("at first");
-
-        // What a screen reader does, the same done to both.
         auto act = [&] (std::function<void (const std::vector<IRawElementProviderFragment*>&)> f)
         {
-            for (auto* t : { juceTop, ownTop })
-            {
-                auto all = childrenOf (t);
-                f (all);
-                releaseAll (all);
-            }
+            auto all = childrenOf (top);
+            f (all);
+            releaseAll (all);
         };
+        add ("at first");
         act ([] (const std::vector<IRawElementProviderFragment*>& all)
         {
             if (auto* loop = named (all, "Loop"))
@@ -632,19 +603,65 @@ TEST ("ui (0197, layer 6): Windows' screen reader finds a window of Kalibre's ow
             }
         });
         kf::messages::runDispatchLoopUntil (20);
-        compare ("after pressing, stepping, choosing words and a row");
+        add ("after pressing, stepping, choosing words and a row");
+        return lines;
+    };
+    {
+        std::vector<std::string> theirs;
+       #if KALIBRE_TESTS_ASK_JUCE
+        {
+            Heard viaJuce;
+            juce::Component top;
+            top.setBounds (0, 0, 400, 300);
+            kal::uikf::JuceView carrier (viaJuce.root);
+            top.addAndMakeVisible (carrier);
+            carrier.setBounds (0, 0, 400, 300);
+            top.addToDesktop (0);   // never shown
+            auto* handler = top.getAccessibilityHandler();
+            CHECK (handler != nullptr);
+            IRawElementProviderFragment* juceTop = nullptr;
+            // JUCE's provider: its first interface is IRawElementProviderSimple, as ours.
+            if (handler != nullptr)
+                reinterpret_cast<IRawElementProviderSimple*> (handler->getNativeImplementation())
+                    ->QueryInterface (__uuidof (IRawElementProviderFragment), (void**) &juceTop);
+            CHECK (juceTop != nullptr);
+            if (juceTop != nullptr)
+            {
+                theirs = heard (juceTop);
+                CHECK_EQ (viaJuce.search.getHighlightedRegion().start, 0);
+                CHECK_EQ (viaJuce.search.getHighlightedRegion().end, 3);
+                CHECK_EQ (viaJuce.list2.getSelectedRow(), 3);
+                juceTop->Release();
+            }
+            top.removeFromDesktop();
+        }
+       #endif
+        Heard viaOwn;
+        kf::ui::WindowsWindow::Options o;
+        o.frame = { 200, 200, 400, 300 };
+        kf::ui::WindowsWindow win (viaOwn.root, o);   // never shown
+        IRawElementProviderFragment* ownTop = nullptr;
+        static_cast<IRawElementProviderFragmentRoot*> (win.accessibilityRoot())->QueryInterface (__uuidof (IRawElementProviderFragment), (void**) &ownTop);
+        CHECK (ownTop != nullptr);
+        if (ownTop != nullptr)
+        {
+            const auto ours = heard (ownTop);
+            const auto kept = kal::testing::references::juceWordsOnThisSystem ("windows-window/heard", theirs);
+            std::printf ("    %d heard through JUCE, %d through Kalibre's own\n", (int) kept.size(), (int) ours.size());
+            CHECK_EQ (ours.size(), kept.size());
+            for (size_t i = 0; i < std::max (ours.size(), kept.size()); ++i)
+            {
+                const auto x = i < kept.size() ? kept[i] : std::string ("(none)");
+                const auto y = i < ours.size() ? ours[i] : std::string ("(none)");
+                if (x != y) { std::printf ("    %zu apart:\n      JUCE's:    %s\n      Kalibre's: %s\n", i, x.c_str(), y.c_str()); CHECK (false); }
+            }
+            ownTop->Release();
+        }
         CHECK (! viaOwn.loop.getToggleState());
         CHECK_EQ (viaOwn.fader.getValue(), -11.5);
         CHECK (viaOwn.search.getHighlightedRegion() == (kf::ui::TextInput::Range { 0, 3 }));
-        CHECK_EQ (viaJuce.search.getHighlightedRegion().start, 0);
-        CHECK_EQ (viaJuce.search.getHighlightedRegion().end, 3);
         CHECK_EQ (viaOwn.list2.getSelectedRow(), 3);
-        CHECK_EQ (viaJuce.list2.getSelectedRow(), 3);
-        juceTop->Release();
-        ownTop->Release();
-        top.removeFromDesktop();
     }
-    juce::LookAndFeel::setDefaultLookAndFeel (nullptr);
     OleUninitialize();
 }
 
@@ -666,28 +683,36 @@ TEST ("ui (0197, layer 7): a window of Kalibre's own on Windows can be kept in f
 
 TEST ("stage 6 (0199, layer 7, piece 6): a bare window of Kalibre's own on Windows is JUCE's window with no flags: a popup with no frame, not in the taskbar, not over the others (a plug-in apart's window)")
 {
-    struct Plain : juce::Component {} juceOne;
-    juceOne.setBounds (200, 200, 320, 160);
-    juceOne.addToDesktop (0);   // as the helper's window was
+    std::vector<std::string> juces;
+   #if KALIBRE_TESTS_ASK_JUCE
+    {
+        struct Plain : juce::Component {} juceOne;
+        juceOne.setBounds (200, 200, 320, 160);
+        juceOne.addToDesktop (0);   // as the helper's window was
+        auto* theirs = juceOne.getPeer() != nullptr ? (HWND) juceOne.getPeer()->getNativeHandle() : nullptr;
+        CHECK (theirs != nullptr);
+        if (theirs != nullptr)
+            juces = { std::to_string ((long long) GetWindowLongPtrW (theirs, GWL_STYLE)), std::to_string ((long long) GetWindowLongPtrW (theirs, GWL_EXSTYLE)) };
+        juceOne.removeFromDesktop();
+    }
+   #endif
+    // JUCE's styles kept (0199 layer 7, piece 8): Windows' own numbers, the same on any PC.
+    const auto kept = kal::testing::references::juceWordsOnThisSystem ("windows-window/bare", juces);
     std::vector<std::string> log;
     Logged root ("root", log);
     kf::ui::WindowsWindow::Options o;
     o.frame = { 200, 200, 320, 160 };
     o.bare = true;
     kf::ui::WindowsWindow bare (root, o);   // never shown
-    auto* theirs = juceOne.getPeer() != nullptr ? (HWND) juceOne.getPeer()->getNativeHandle() : nullptr;
-    CHECK (theirs != nullptr && bare.hwnd() != nullptr);
-    if (theirs != nullptr && bare.hwnd() != nullptr)
+    CHECK (kept.size() == 2 && bare.hwnd() != nullptr);
+    if (kept.size() == 2 && bare.hwnd() != nullptr)
     {
         const LONG_PTR styles = WS_POPUP | WS_CAPTION | WS_THICKFRAME | WS_SYSMENU | WS_MINIMIZEBOX | WS_MAXIMIZEBOX | WS_CHILD;
         const LONG_PTR exStyles = WS_EX_TOOLWINDOW | WS_EX_APPWINDOW | WS_EX_TOPMOST | WS_EX_NOACTIVATE | WS_EX_DLGMODALFRAME;
-        CHECK_EQ ((long long) (GetWindowLongPtrW ((HWND) bare.hwnd(), GWL_STYLE) & styles),
-                  (long long) (GetWindowLongPtrW (theirs, GWL_STYLE) & styles));
-        CHECK_EQ ((long long) (GetWindowLongPtrW ((HWND) bare.hwnd(), GWL_EXSTYLE) & exStyles),
-                  (long long) (GetWindowLongPtrW (theirs, GWL_EXSTYLE) & exStyles));
+        CHECK_EQ ((long long) (GetWindowLongPtrW ((HWND) bare.hwnd(), GWL_STYLE) & styles), (long long) ((LONG_PTR) std::stoll (kept[0]) & styles));
+        CHECK_EQ ((long long) (GetWindowLongPtrW ((HWND) bare.hwnd(), GWL_EXSTYLE) & exStyles), (long long) ((LONG_PTR) std::stoll (kept[1]) & exStyles));
         CHECK ((GetWindowLongPtrW ((HWND) bare.hwnd(), GWL_EXSTYLE) & WS_EX_TOOLWINDOW) != 0);
     }
-    juceOne.removeFromDesktop();
 }
 
 #endif

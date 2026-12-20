@@ -923,6 +923,17 @@ each other (one main screen, found at its own middle).
 | A bare window: JUCE's with no flags on Windows (styles) and Linux (type, state, Motif's hints); the helper's own panel on the Mac | app tests "stage 6 (0199, layer 7, piece 6): a bare window of Kalibre's own on …" | JUCE's peer, side by side (the Mac's: the panel the helper made) | Windows and Linux checked by CI |
 | A button draws quickly | the same rig, 2,000 draws (Debug) | 29 µs | 31 µs |
 
+The window tests of each system keep JUCE's answers (0199 layer 7, piece 8,
+step c): `Tests/App/References/mac-window/` (the tip's size and picture,
+drawn at twice the size whatever the screen's, what VoiceOver hears, the
+style of JUCE's resizable window, which a plain window of that style stands
+in for when it's kept to the screen), and `windows-window/` and
+`linux-window/` (what Windows' screen reader hears; a bare window's
+styles, and on Linux its hints by name, since an X server numbers them its
+own way), recorded on CI's machines; while JUCE is here it's asked again.
+On the Mac, broken on purpose (each control's help with a "!" after it):
+all 48 lines heard differ, and it fails.
+
 ## Measures
 
 `ui.*` on the musician's Mac (Release, 13 December, before layer 2): a
@@ -984,6 +995,9 @@ typed 0.078 ms, JUCE's 0.102 ms. With the question window Kalibre's own
 - 19 December 2026 (0199 layer 7, piece 6, step 11): the theme's look
   (`theme::LookAndFeel`) JUCE-free: its menu sizes, question fonts, tips
   and colours its own; the JUCE half moved to `theme::JuceLook`.
+
+- 20 December 2026 (0199 layer 7, piece 8, step c): the window tests of
+  the Mac, Windows and Linux on JUCE's answers kept.
 
 - 20 December 2026 (0199 layer 7, piece 8, step c): a list's spare rows
   past its end left out of what a screen reader hears (`Window::isHeard`),

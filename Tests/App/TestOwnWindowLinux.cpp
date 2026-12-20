@@ -6,8 +6,13 @@
 #include "Check.h"
 #include "TextBox.h"
 #include "Theme.h"
-#include "JuceLook.h"
-#include "UiJuce.h"
+#include "TheLook.h"
+#include "References.h"
+#include "Uikf.h"
+#if KALIBRE_TESTS_ASK_JUCE
+ #include "UiJuce.h"
+ #include <juce_gui_basics/juce_gui_basics.h>
+#endif
 
 #if KF_HAS_OWN_WINDOW_LINUX
 #include "DrawLinux.h"
@@ -171,8 +176,8 @@ TEST ("ui (0197, layer 6): a window of Kalibre's own on Linux takes X11's mouse,
 
 TEST ("ui (0197, layer 6): the tip in a window of Kalibre's own on Linux: a window of its own after the pointer rests, its size the look's, gone on a press")
 {
-    kal::theme::JuceLook look;
-    juce::LookAndFeel::setDefaultLookAndFeel (&look);
+    kal::testing::TheLook the;
+    auto& look = the.look;
     {
         std::vector<std::string> log;
         Logged root ("root", log), a ("a", log);
@@ -212,7 +217,6 @@ TEST ("ui (0197, layer 6): the tip in a window of Kalibre's own on Linux: a wind
             s.button (ButtonRelease, Button1, 40, 50, Button1Mask, 2100);
         }
     }
-    juce::LookAndFeel::setDefaultLookAndFeel (nullptr);
 }
 
 // Another program dragging files in: a source window of its own, on a
@@ -398,7 +402,7 @@ TEST ("ui (0197, layer 6): a window of Kalibre's own on Linux goes full screen a
     // The app's again, as Theme.cpp sets it.
     kf::ui::LinuxWindow::setMenuShower ([] (const kf::ui::Menu& m, kf::draw::Rect area, const kf::ui::MenuShape&, std::function<void (int)> answer)
     {
-        kal::uikf::showAt (m, juce::Rectangle<float> (area.x, area.y, area.w, area.h).getSmallestIntegerContainer(), std::move (answer));
+        kal::uikf::showAt (m, area.getSmallestIntegerContainer(), std::move (answer));
     });
 }
 
@@ -449,12 +453,6 @@ TEST ("stage 6 (0199, layer 7, piece 6): a bare window of Kalibre's own on Linux
         std::printf ("    no X server (DISPLAY unset): not tried\n");
         return;
     }
-    struct Plain : juce::Component {} juceOne;
-    juceOne.setBounds (200, 200, 320, 160);
-    juceOne.addToDesktop (0);   // as the helper's window was
-    // JUCE's window is made on JUCE's own connection to the X server, its properties still
-    // waiting in it: a question asked on it (where the pointer is) sends them first.
-    juce::Desktop::getMousePosition();
     auto* d = (Display*) bare.xDisplay();
     auto property = [d] (unsigned long w, const char* name)
     {
@@ -470,38 +468,58 @@ TEST ("stage 6 (0199, layer 7, piece 6): a bare window of Kalibre's own on Linux
         if (data != nullptr) XFree (data);
         return out;
     };
-    const auto theirs = juceOne.getPeer() != nullptr ? (unsigned long) (uintptr_t) juceOne.getPeer()->getNativeHandle() : 0ul;
-    CHECK (theirs != 0);
-    // JUCE writes these only where the X server knew their names when JUCE started (a window
-    // manager makes them): with none (CI's Xvfb, Build 902) its window has none to compare,
-    // and Kalibre's is held to JUCE's rule for a window with no flags instead
-    // (XWindowSystem::setWindowType and removeWindowDecorations).
-    auto atom = [d] (const char* name) { return (long) XInternAtom (d, name, False); };
-    const bool juceWrote = ! property (theirs, "_NET_WM_WINDOW_TYPE").empty();
-    std::printf ("    JUCE's window %s\n", juceWrote ? "has its hints: compared" : "has no hints (no window manager): JUCE's rule instead");
-    const std::vector<long> typeByRule { atom (juce::Desktop::canUseSemiTransparentWindows() ? "_NET_WM_WINDOW_TYPE_COMBO" : "_NET_WM_WINDOW_TYPE_NORMAL") };
-    const std::vector<long> stateByRule { atom ("_NET_WM_STATE_SKIP_TASKBAR") };
-    for (const char* name : { "_NET_WM_WINDOW_TYPE", "_NET_WM_STATE" })
+    // An X server numbers its names its own way: the hints kept by name (0199 layer 7, piece 8).
+    auto names = [d] (const std::vector<long>& atoms)
     {
-        const auto a = property (bare.xWindow(), name);
-        const auto b = juceWrote ? property (theirs, name) : (std::string (name) == "_NET_WM_WINDOW_TYPE" ? typeByRule : stateByRule);
-        CHECK_EQ (a.size(), b.size());
-        for (size_t i = 0; i < std::min (a.size(), b.size()); ++i) CHECK_EQ (a[i], b[i]);
-    }
-    // Motif's hints: no decorations, as JUCE's (it writes the first four of the five: flags 2, decorations 0),
-    // and only where the X server knows their name (JUCE's getIfExists): with no window
-    // manager, none (Build 903).
-    const auto mine = property (bare.xWindow(), "_MOTIF_WM_HINTS");
-    const bool motifKnown = XInternAtom (d, "_MOTIF_WM_HINTS", True) != None;
-    const auto juces = juceWrote ? property (theirs, "_MOTIF_WM_HINTS") : motifKnown ? std::vector<long> { 2, 0, 0, 0 } : std::vector<long> {};
-    if (! motifKnown) CHECK (mine.empty() && juces.empty());
-    else CHECK (mine.size() >= 3 && juces.size() >= 3);
-    if (mine.size() >= 3 && juces.size() >= 3)
+        std::string s;
+        for (auto a : atoms)
+        {
+            char* n = XGetAtomName (d, (Atom) a);
+            s += std::string (" ") + (n != nullptr ? n : "?");
+            if (n != nullptr) XFree (n);
+        }
+        return s;
+    };
+    auto motif = [] (const std::vector<long>& hints)
     {
-        CHECK_EQ (mine[0], juces[0]);
-        CHECK_EQ (mine[2], juces[2]);
+        return hints.size() >= 3 ? "motif " + std::to_string (hints[0]) + " " + std::to_string (hints[2]) : std::string ("motif none");
+    };
+    const auto mine = std::vector<std::string> { "type" + names (property (bare.xWindow(), "_NET_WM_WINDOW_TYPE")),
+                                                 "state" + names (property (bare.xWindow(), "_NET_WM_STATE")),
+                                                 motif (property (bare.xWindow(), "_MOTIF_WM_HINTS")) };
+    std::vector<std::string> juces;
+   #if KALIBRE_TESTS_ASK_JUCE
+    {
+        struct Plain : juce::Component {} juceOne;
+        juceOne.setBounds (200, 200, 320, 160);
+        juceOne.addToDesktop (0);   // as the helper's window was
+        // JUCE's window is made on JUCE's own connection to the X server, its properties still
+        // waiting in it: a question asked on it (where the pointer is) sends them first.
+        juce::Desktop::getMousePosition();
+        const auto theirs = juceOne.getPeer() != nullptr ? (unsigned long) (uintptr_t) juceOne.getPeer()->getNativeHandle() : 0ul;
+        CHECK (theirs != 0);
+        // JUCE writes these only where the X server knew their names when JUCE started (a window
+        // manager makes them): with none (CI's Xvfb, Build 902) its window has none to compare,
+        // and Kalibre's is held to JUCE's rule for a window with no flags instead
+        // (XWindowSystem::setWindowType and removeWindowDecorations).
+        auto atom = [d] (const char* name) { return (long) XInternAtom (d, name, False); };
+        const bool juceWrote = ! property (theirs, "_NET_WM_WINDOW_TYPE").empty();
+        std::printf ("    JUCE's window %s\n", juceWrote ? "has its hints: compared" : "has no hints (no window manager): JUCE's rule instead");
+        const std::vector<long> typeByRule { atom (juce::Desktop::canUseSemiTransparentWindows() ? "_NET_WM_WINDOW_TYPE_COMBO" : "_NET_WM_WINDOW_TYPE_NORMAL") };
+        const std::vector<long> stateByRule { atom ("_NET_WM_STATE_SKIP_TASKBAR") };
+        // Motif's hints: no decorations, as JUCE's (it writes the first four of the five: flags 2, decorations 0),
+        // and only where the X server knows their name (JUCE's getIfExists): with no window
+        // manager, none (Build 903).
+        const bool motifKnown = XInternAtom (d, "_MOTIF_WM_HINTS", True) != None;
+        juces = { "type" + names (juceWrote ? property (theirs, "_NET_WM_WINDOW_TYPE") : typeByRule),
+                  "state" + names (juceWrote ? property (theirs, "_NET_WM_STATE") : stateByRule),
+                  motif (juceWrote ? property (theirs, "_MOTIF_WM_HINTS") : motifKnown ? std::vector<long> { 2, 0, 0, 0 } : std::vector<long> {}) };
+        juceOne.removeFromDesktop();
     }
-    juceOne.removeFromDesktop();
+   #endif
+    const auto kept = kal::testing::references::juceWordsOnThisSystem ("linux-window/bare", juces);
+    CHECK_EQ (mine.size(), kept.size());
+    for (size_t i = 0; i < std::min (mine.size(), kept.size()); ++i) CHECK_EQ (mine[i], kept[i]);
 }
 
 #endif
