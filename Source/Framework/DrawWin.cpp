@@ -299,20 +299,29 @@ struct TextLine
     {
         auto format = formatOf (f);
         if (format == nullptr) return;
+        // Cut as JUCE's JustifiedText cuts: letters taken off the end, spaces kept, until what's
+        // left and an ellipsis fit (DirectWrite's own trimming dropped the space before it: "0.0000000(ellipsis)"
+        // where JUCE drew "0.0000000 (ellipsis)", Build 913).
+        if (ellipsis) { text = cutToFit (text, f, maxWidth); maxWidth = 100000.0f; }
         dw()->CreateTextLayout (text.data(), (UINT32) text.size(), format.Get(), std::max (1.0f, maxWidth), 100000.0f, &layout);
         if (layout == nullptr) return;
-        if (ellipsis)
-        {
-            ComPtr<IDWriteInlineObject> sign;
-            dw()->CreateEllipsisTrimmingSign (format.Get(), &sign);
-            DWRITE_TRIMMING trim { DWRITE_TRIMMING_GRANULARITY_CHARACTER, 0, 0 };
-            layout->SetTrimming (&trim, sign.Get());
-        }
         DWRITE_LINE_METRICS lm[1] {};
         UINT32 count = 0;
         layout->GetLineMetrics (lm, 1, &count);
         baseline = lm[0].baseline;
     }
+    static std::wstring cutToFit (const std::wstring& t, Font f, float maxWidth)
+    {
+        const std::wstring sign (1, (wchar_t) 0x2026);
+        const float signWidth = TextLine (sign, f).width (true);
+        for (size_t n = t.size(); n-- > 0;)
+        {
+            if (n > 0 && t[n] >= 0xdc00 && t[n] <= 0xdfff) continue;   // not inside a pair
+            if (TextLine (t.substr (0, n), f).width (true) + signWidth <= maxWidth) return t.substr (0, n) + sign;
+        }
+        return sign;
+    }
+
     // Its width, trailing spaces left out (as the Mac's lineWidth (line, false)), or with them.
     float width (bool withTrailingSpace = false) const
     {

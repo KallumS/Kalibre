@@ -254,7 +254,11 @@ public:
     std::unique_ptr<kf::audio::Device> createDevice (const String& outputName, const String& inputName) override
     {
         if (! scanned) scanForDevices();
-        const int o = nameIndex (outNames, outputName), i = nameIndex (inNames, inputName);
+        // An empty name asks for none: never a device that has no name for the moment (a joined
+        // device being taken down, range 0 to 0, on CI's Mac in Builds 913 and 914: joined to it,
+        // an output offered only 15 samples).
+        const int o = outputName.isEmpty() ? -1 : nameIndex (outNames, outputName);
+        const int i = inputName.isEmpty() ? -1 : nameIndex (inNames, inputName);
         // Both: joined in a private aggregate device when opened, as JUCE does (one device if
         // they're the same). One alone: only its direction, as JUCE's.
         if (o >= 0 && i >= 0)
