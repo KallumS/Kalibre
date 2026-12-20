@@ -893,7 +893,7 @@ TEST ("plug-in windows: closed properly, so a plug-in opens its own window again
         {
             for (int i = 0; i < 3; ++i)
             {
-                auto* e = testing::openRaw (*inst);
+                auto* e = editors::open (deviceBehind (*inst));   // the device's panel, as Kalibre opens it (0199 layer 7, piece 8)
                 CHECK (! testing::generic (e));
                 CHECK (testing::activeWindow (*inst) == e);
                 editors::close (e);
@@ -1214,7 +1214,7 @@ TEST ("engine: a plug-in taken out is deleted only once nothing else holds it an
     auto* inst = engine.deviceInstance (b);
     CHECK (inst != nullptr);
     if (! inst) return;
-    testing::Shown window (testing::openWindow (*inst));
+    auto window = testing::openedWindow (*inst);   // in a window of Kalibre's own (0199 layer 7, piece 8)
     edit::removeDevice (p, b);
     engine.sync (p, 0, folder());
     playLive (engine, 0.05);

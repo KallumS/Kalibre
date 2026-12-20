@@ -595,9 +595,9 @@ TEST ("jsfx: the family's JSFX load, each with its sliders as parameters, and ke
         again->setStateInformation (state.getData(), (int) state.getSize());
         CHECK (std::abs (again->getParameters()[0]->getValue() - p->getValue()) < 0.01f);
         // Its window opens.
-        testing::Shown e (testing::openWindow (*inst));
-        CHECK (e != nullptr && ! testing::generic (e.get()));
-        if (e) CHECK (e->getWidth() >= s.minWidth && e->getHeight() >= s.minHeight);
+        auto e = testing::openedWindow (*inst);   // Kalibre's own window (0199 layer 7, piece 8)
+        CHECK (*e && ! testing::generic (e->get()));
+        if (*e) CHECK ((*e)->getWidth() >= s.minWidth && (*e)->getHeight() >= s.minHeight);
     }
 }
 
@@ -700,9 +700,9 @@ TEST ("instant virtual instrument: built in, its parameters passed on, its windo
     // Its own window, inside the device's; open, close, open again.
     for (int k = 0; k < 2; ++k)
     {
-        testing::Shown e (testing::openWindow (*inst));
-        CHECK (e != nullptr && e->getNumChildComponents() == 1);
-        CHECK (e && e->getWidth() > 300 && e->getHeight() > 200);
+        auto e = testing::openedWindow (*inst);   // Kalibre's own window (0199 layer 7, piece 8)
+        CHECK (*e && (*e)->children().size() == 1);
+        CHECK (*e && (*e)->getWidth() > 300 && (*e)->getHeight() > 200);
     }
 }
 
@@ -721,8 +721,8 @@ TEST ("lua tools: Starting Blocks, its Notation, Midi Catalogue, Good Idea and O
 
         // Its window: the script draws a frame at least once a size.
         {
-            testing::Shown e (testing::openWindow (*inst));
-            CHECK (e != nullptr && e->getWidth() >= 320 && e->getHeight() >= 240);
+            auto e = testing::openedWindow (*inst);   // Kalibre's own window (0199 layer 7, piece 8)
+            CHECK (*e && (*e)->getWidth() >= 320 && (*e)->getHeight() >= 240);
             kf::messages::runDispatchLoopUntil (200);
             CHECK_EQ (luaToolError (*inst), String());
         }
@@ -777,7 +777,7 @@ TEST ("stage 6 (0199, layer 7, piece 6, step 9): a Lua tool's gfx.showmenu is Ka
         testing::Made inst = makeLuaTool (luaToolRef (spec));
         CHECK (inst != nullptr);
         if (! inst) continue;
-        testing::Shown e (testing::openWindow (*inst));
+        auto e = testing::openedWindow (*inst);   // Kalibre's own window (0199 layer 7, piece 8)
         kf::messages::runDispatchLoopUntil (100);
         std::string seen;
         std::function<void (const kf::ui::Menu&, const std::string&)> describe = [&] (const kf::ui::Menu& m, const std::string& in)
@@ -2395,11 +2395,11 @@ TEST ("themes: a JSFX's own window follows the theme: Reverberator's dark drawin
         theme::usePalette (palette);
         testing::Made inst = makeJsfx (jsfxRef (*rev));
         inst->prepareToPlay (48000, 512);
-        testing::Shown e (testing::openWindow (*inst));
+        auto e = testing::openedWindow (*inst);   // Kalibre's own window (0199 layer 7, piece 8)
         double mean = 0;
         std::set<uint32> colours;
-        if (! e) return std::pair<double, size_t> (0, 0);
-        e->setOpaque (true);
+        if (! *e) return std::pair<double, size_t> (0, 0);
+        (*e)->setOpaque (true);
         // ysfx draws on a thread of its own, on a timer: waited for, until its frame
         // covers the window (every pixel it draws is opaque). Before it, the window is
         // see-through, with scraps of colour enough to look drawn: CI's Mac measured
@@ -2408,14 +2408,14 @@ TEST ("themes: a JSFX's own window follows the theme: Reverberator's dark drawin
         for (int i = 0; i < 200 && (colours.size() < 16 || opaque < 0.95); ++i)
         {
             kf::messages::runDispatchLoopUntil (50);
-            const auto im = e->createComponentSnapshot (e->getLocalBounds(), true, 1.0f);
+            const auto im = e->snapshot();
             colours.clear();
             mean = 0;
             opaque = 0;
             for (int y = 0; y < im.getHeight(); y += 2)
                 for (int x = 0; x < im.getWidth(); x += 2)
                 {
-                    const auto c = im.getPixelAt (x, y);
+                    const auto c = kf::draw::Colour (im.pixel (x, y));   // premultiplied: as it is where it's opaque
                     colours.insert (c.getARGB());
                     mean += c.getPerceivedBrightness();
                     opaque += c.getAlpha() == 255 ? 1 : 0;
@@ -2425,12 +2425,12 @@ TEST ("themes: a JSFX's own window follows the theme: Reverberator's dark drawin
             opaque /= n;
         }
         CHECK (opaque >= 0.95);   // the JSFX's frame came
-        std::printf ("    %s: the window %dx%d, %d colours\n", theme::palettes()[(size_t) palette].name, e->getWidth(), e->getHeight(), (int) colours.size());
+        std::printf ("    %s: the window %dx%d, %d colours\n", theme::palettes()[(size_t) palette].name, (*e)->getWidth(), (*e)->getHeight(), (int) colours.size());
         // What turning a frame into the theme costs, on a Retina screen (twice the pixels each way).
         {
-            auto big = e->createComponentSnapshot (e->getLocalBounds(), true, 2.0f).convertedToFormat (Image::ARGB);
+            auto big = e->snapshot (2.0f);
             theme::deviceColours (big);   // the colours met once
-            auto again = big.createCopy();
+            auto again = big.clipped (0, 0, big.getWidth(), big.getHeight());   // a copy of its own
             const double t0 = kf::time::msCounterHiRes();
             theme::deviceColours (again);
             std::printf ("    a %dx%d frame into the theme: %.2f ms\n", again.getWidth(), again.getHeight(), kf::time::msCounterHiRes() - t0);
@@ -2442,8 +2442,7 @@ TEST ("themes: a JSFX's own window follows the theme: Reverberator's dark drawin
         {
             const auto f = File (folder).getChildFile ("reverberator-" + String (theme::palettes()[(size_t) palette].name).replaceCharacter (' ', '-') + ".png");
             f.deleteFile();
-            FileOutputStream out (f);
-            PNGImageFormat().writeImageToStream (e->createComponentSnapshot (e->getLocalBounds(), true, 1.0f), out);
+            e->snapshot().writePng (kf::File (f.getFullPathName().toStdString()));
         }
         return std::pair<double, size_t> (mean, colours.size());
     };

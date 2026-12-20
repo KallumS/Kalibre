@@ -1428,8 +1428,8 @@ TEST ("stage 6 (0199, layer 3): the Hardware Insert is a processor of Kalibre's 
     CHECK (! p->acceptsMidi());
     CHECK (testing::hasWindow (*p));
     {
-        testing::Shown panel (testing::openWindow (*p));   // its panel: the channels, Ping, the gain
-        CHECK (panel != nullptr);
+        auto panel = testing::openedWindow (*p);   // its panel: the channels, Ping, the gain (in a window of Kalibre's own, 0199 layer 7, piece 8)
+        CHECK (*panel);
     }
     const auto text = seenFromOutside (*p);
     if (auto* to = std::getenv ("KALIBRE_SEEN_TO")) juce::File (to).getChildFile ("hardware-insert.txt").replaceWithText (text);

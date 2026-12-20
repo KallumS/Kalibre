@@ -282,35 +282,30 @@ TEST ("container: on Mono the plug-in hears both sides as one and sends one back
 TEST ("container: it takes the size of the plug-in shown, when one is added and when another is chosen by its name, so the rack fits it whole (0118)")
 {
     Rig r;
-    testing::Shown editor (testing::openWindow (r.held));   // as the engine holds it (stage 6)
-    CHECK (editor != nullptr);
-    if (! editor) return;
+    auto editor = testing::openedWindow (r.held);   // as the engine holds it (stage 6), in a window of Kalibre's own (0199 layer 7, piece 8)
+    CHECK (*editor);
+    if (! *editor) return;
     kf::String e;
     CHECK (r.c.loadPlugin (0, synthRef(), e));
     kf::messages::runDispatchLoopUntil (20);
-    auto innerOf = [&]() -> juce::Component*
+    auto innerOf = [&]() -> DevicePanel*
     {
-        for (auto* ch : editor->getChildren()) if (editors::isDeviceWindow (ch)) return ch;
+        for (auto* ch : (*editor)->children()) if (auto* p = dynamic_cast<DevicePanel*> (ch)) return p;
         return nullptr;
     };
     auto* synthWindow = innerOf();
     CHECK (synthWindow != nullptr);
     if (! synthWindow) return;
     // The whole of it inside the container: nothing cut off.
-    auto fits = [&] (juce::Component* in) { return editor->getLocalBounds().contains (in->getBounds()); };
+    auto fits = [&] (DevicePanel* in) { return (*editor)->localBounds().contains (in->bounds()); };
     CHECK (fits (synthWindow));
-    CHECK (editor->getWidth() >= synthWindow->getWidth() + 620);
+    CHECK ((*editor)->getWidth() >= synthWindow->getWidth() + 620);
     // Another added: it's shown, and the container takes its size.
     CHECK (r.c.loadPlugin (1, samplerRef(), e));
     kf::messages::runDispatchLoopUntil (20);
     // Chosen by its name: shown whole.
     theme::HouseButton* samplerName = nullptr;
-    std::function<void (Component&)> walk = [&] (Component& c)
-    {
-        if (auto* b = uikf::viewIn<theme::HouseButton> (&c); b && b->getButtonText() == "Kalibre Sampler") samplerName = b;
-        for (auto* ch : c.getChildren()) walk (*ch);
-    };
-    walk (*editor);
+    for (auto* b : testing::allIn<theme::HouseButton> (**editor)) if (b->getButtonText() == "Kalibre Sampler") samplerName = b;
     CHECK (samplerName != nullptr);
     if (! samplerName) return;
     samplerName->triggerClick();

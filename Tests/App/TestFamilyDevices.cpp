@@ -1,6 +1,7 @@
 // The devices asked for on 19 November (decision 0093): Midular and MIDI Production
 // Center with their own REAPER scripts handing them a phrase.
 #include "Check.h"
+#include "Held.h"   // a view in a window of Kalibre's own (0199 layer 7, piece 8, step c)
 #include "JuceForTests.h"   // JUCE, which Kalibre's headers no longer bring (an API move)
 #include "Clock.h"
 #include "Messages.h"
@@ -379,8 +380,8 @@ TEST ("family devices: ScaleView names the chord played through it, and leaves t
     CHECK (view != nullptr);
     if (view) CHECK_EQ (view->getHeldNotes(), (std::vector<int> { 60, 63, 67, 70 }));
     {
-        testing::Shown e (testing::openWindow (*sv));
-        CHECK (e != nullptr && e->getWidth() > 100);
+        auto e = testing::openedWindow (*sv);   // Kalibre's own window (0199 layer 7, piece 8)
+        CHECK (*e && (*e)->getWidth() > 100);
     }
 
     // In a song, before Kalibre Synth: the render is the same, sample for sample.
@@ -823,11 +824,10 @@ TEST ("family devices: each JSFX's window drawn on the screen for a while, then 
         testing::Made inst = makeJsfx (jsfxRef (spec (id)));
         inst->prepareToPlay (48000, 512);
         {
-            testing::Shown e (testing::openWindow (*inst));
-            CHECK (e != nullptr);
-            if (! e) continue;
-            e->addToDesktop (ComponentPeer::windowHasTitleBar);
-            e->setVisible (true);
+            auto e = testing::openedWindow (*inst);   // in a window of Kalibre's own on the screen (0199 layer 7, piece 8)
+            CHECK (*e);
+            if (! *e) continue;
+            e->showOnScreen();
             const auto until = kf::time::msCounter() + 1500;
             while (kf::time::msCounter() < until)
             {
@@ -857,15 +857,6 @@ float inView (DeviceInstance& p, double gfx)
 }
 double jsfxArray (AudioPluginInstance& p, const char* array, int index) { return jsfxArray (deviceBehind (p), array, index); }
 float inView (AudioPluginInstance& p, double gfx) { return inView (deviceBehind (p), gfx); }
-
-template <typename T>
-T* findChild (Component& root)
-{
-    if (auto* t = dynamic_cast<T*> (&root)) return t;
-    for (auto* child : root.getChildren())
-        if (auto* t = findChild<T> (*child)) return t;
-    return nullptr;
-}
 
 File writeShufflerSample (const String& name, bool clicky, int length = 48000)
 {
@@ -905,11 +896,10 @@ TEST ("family devices: Transient Shuffler takes samples dragged in from the Soun
     const auto pad = writeShufflerSample ("Pad.wav", false);
     const auto click = writeShufflerSample ("Click.wav", true);
 
-    testing::Shown e (testing::openWindow (*inst));
-    CHECK (e != nullptr);
-    if (! e) return;
-    e->addToDesktop (ComponentPeer::windowHasTitleBar);
-    e->setVisible (true);
+    auto e = testing::openedWindow (*inst);   // in a window of Kalibre's own on the screen (0199 layer 7, piece 8)
+    CHECK (*e);
+    if (! *e) return;
+    e->showOnScreen();
     auto waitFor = [&] (std::function<bool()> done, int ms)
     {
         const auto until = kf::time::msCounter() + (uint32) ms;
@@ -923,20 +913,22 @@ TEST ("family devices: Transient Shuffler takes samples dragged in from the Soun
 
     // Dragged from the Sounds tab: Kalibre's own drag, a file's path, let go
     // over row A, then over row B (the pointer is where it's let go).
-    auto* target = findChild<DragAndDropTarget> (*e);
+    // Kalibre's own drop, as its window hands it on (JUCE's DragAndDropTarget before, 0199 layer 7, piece 8).
+    auto* target = testing::findIn<kf::ui::DropTarget> (**e);
     CHECK (target != nullptr);
     if (! target) return;
-    Component* view = nullptr;
-    for (auto* child : e->getChildren()) if (child->getWidth() > 100) view = child;
+    kf::ui::View* view = nullptr;
+    for (auto* child : (*e)->children()) if (child->getWidth() > 100) view = child;
     CHECK (view != nullptr);
     if (! view) return;
     waitFor ([&] { return jsfxVariable (*inst, "rowB_y") > 0; }, 3000);   // laid out
     for (const auto& f : { pad, click })
     {
         const int row = (int) inView (*inst, jsfxVariable (*inst, f == pad ? "rowA_y" : "rowB_y")) + 20;
-        DragAndDropTarget::SourceDetails d (var ("file:" + f.getFullPathName()), nullptr, view->getPosition() + Point<int> (view->getWidth() / 2, row));
-        CHECK (target->isInterestedInDragSource (d));
-        target->itemDropped (d);
+        const kf::ui::DragItem d { kf::String (("file:" + f.getFullPathName()).toStdString()), nullptr,
+                                   { view->bounds().x + (float) (view->getWidth() / 2), view->bounds().y + (float) row } };
+        CHECK (target->interestedInDrag (d));
+        target->dropped (d);
         waitFor ([&] { return jsfxArray (*inst, "s_len", f == pad ? 0 : 1) > 0; }, 5000);
         // The sample is in its row partway through a frame of the JSFX's drawing (in the
         // background), and that frame then empties ysfx's list of dropped files: dropped
@@ -964,9 +956,11 @@ TEST ("family devices: Transient Shuffler takes samples dragged in from the Soun
     const Point<int> at ((int) inView (*inst, pad0 + bw + 12 * S + (labw - bw - 12 * S) / 2), (int) inView (*inst, rowR + 104 * S + 14 * S));   // in the view's points
     auto mouse = [&] (bool down)
     {
-        const MouseEvent ev (Desktop::getInstance().getMainMouseSource(), at.toFloat(),
-                             down ? ModifierKeys (ModifierKeys::leftButtonModifier) : ModifierKeys(), MouseInputSource::defaultPressure,
-                             0.0f, 0.0f, 0.0f, 0.0f, view, view, Time::getCurrentTime(), at.toFloat(), Time::getCurrentTime(), 1, false);
+        kf::ui::Mouse ev;   // given straight to Kalibre's own view, as JUCE's MouseEvent was to its carrier
+        ev.position = ev.screenPosition = ev.downPosition = { (float) at.x, (float) at.y };
+        ev.mods = down ? kf::ui::Modifiers (kf::ui::Modifiers::leftButton) : kf::ui::Modifiers();
+        ev.clicks = 1;
+        ev.time = ev.downTime = kf::time::msCounterHiRes() / 1000.0;
         if (down) { view->mouseMove (ev); view->mouseDown (ev); } else view->mouseUp (ev);
     };
     const size_t tracksBefore = c.project.tracks.size();
@@ -1010,11 +1004,10 @@ TEST ("family devices: Transient Shuffler puts a sample dropped on a row in that
     const auto longOne = writeShufflerSample ("Long.wav", false, 48000);
     const auto shortOne = writeShufflerSample ("Short.wav", true, 24000);
 
-    testing::Shown e (testing::openWindow (*inst));
-    CHECK (e != nullptr);
-    if (! e) return;
-    e->addToDesktop (ComponentPeer::windowHasTitleBar);
-    e->setVisible (true);
+    auto e = testing::openedWindow (*inst);   // in a window of Kalibre's own on the screen (0199 layer 7, piece 8)
+    CHECK (*e);
+    if (! *e) return;
+    e->showOnScreen();
     auto waitFor = [&] (std::function<bool()> done, int ms)
     {
         const auto until = kf::time::msCounter() + (uint32) ms;
@@ -1025,11 +1018,12 @@ TEST ("family devices: Transient Shuffler puts a sample dropped on a row in that
         }
         return done();
     };
-    auto* target = findChild<DragAndDropTarget> (*e);
+    // Kalibre's own drop, as its window hands it on (JUCE's DragAndDropTarget before, 0199 layer 7, piece 8).
+    auto* target = testing::findIn<kf::ui::DropTarget> (**e);
     CHECK (target != nullptr);
     if (! target) return;
-    Component* view = nullptr;
-    for (auto* child : e->getChildren()) if (child->getWidth() > 100) view = child;
+    kf::ui::View* view = nullptr;
+    for (auto* child : (*e)->children()) if (child->getWidth() > 100) view = child;
     CHECK (view != nullptr);
     if (! view) return;
     CHECK (waitFor ([&] { return jsfxVariable (*inst, "rowB_y") > 0; }, 3000));   // laid out
@@ -1046,9 +1040,9 @@ TEST ("family devices: Transient Shuffler puts a sample dropped on a row in that
         const double was[2] { jsfxArray (*inst, "s_len", 0), jsfxArray (*inst, "s_len", 1) };
         const double want = isLong ? longLength : shortLength;
         const int y = (int) inView (*inst, jsfxVariable (*inst, row == 0 ? "rowA_y" : "rowB_y")) + 20;
-        DragAndDropTarget::SourceDetails d (var ("file:" + (isLong ? longOne : shortOne).getFullPathName()), nullptr,
-                                            view->getPosition() + Point<int> (view->getWidth() / 2, y));
-        target->itemDropped (d);
+        const kf::ui::DragItem d { kf::String (("file:" + (isLong ? longOne : shortOne).getFullPathName()).toStdString()), nullptr,
+                                   { view->bounds().x + (float) (view->getWidth() / 2), view->bounds().y + (float) y } };
+        target->dropped (d);
         // Each drop changes its row's length (long and short in turn), so something changes.
         waitFor ([&] { return jsfxArray (*inst, "s_len", 0) != was[0] || jsfxArray (*inst, "s_len", 1) != was[1]; }, 3000);
         const double frame = jsfxVariable (*inst, "gfx_seen");
@@ -1082,11 +1076,10 @@ TEST ("family devices: Transient Shuffler's window drawing leaves its 8 voices a
     CHECK (inst != nullptr);
     if (! inst) return;
     inst->prepareToPlay (48000, 512);
-    testing::Shown e (testing::openWindow (*inst));
-    CHECK (e != nullptr);
-    if (! e) return;
-    e->addToDesktop (ComponentPeer::windowHasTitleBar);
-    e->setVisible (true);
+    auto e = testing::openedWindow (*inst);   // in a window of Kalibre's own on the screen (0199 layer 7, piece 8)
+    CHECK (*e);
+    if (! *e) return;
+    e->showOnScreen();
     const double frame = jsfxVariable (*inst, "gfx_seen");
     const auto until = kf::time::msCounter() + 5000;
     while (jsfxVariable (*inst, "gfx_seen") < frame + 3 && kf::time::msCounter() < until)
@@ -1554,21 +1547,17 @@ TEST ("family devices: a JSFX's sliders that REAPER would show are shown above i
         CHECK (inst != nullptr);
         if (! inst) return;
         inst->prepareToPlay (48000, 512);
-        testing::Shown ed (testing::openWindow (*inst));
-        CHECK (ed != nullptr);
-        if (! ed) return;
+        auto ed = testing::openedWindow (*inst);   // Kalibre's own window (0199 layer 7, piece 8)
+        CHECK (*ed);
+        if (! *ed) return;
         std::vector<theme::Slider*> sliders;
         std::vector<theme::ComboBox*> lists;
-        std::function<void (Component&)> find = [&] (Component& c)
+        auto find = [&] (kf::ui::View& c)
         {
-            for (auto* ch : c.getChildren())
-            {
-                if (auto* s = uikf::viewIn<theme::Slider> (ch)) sliders.push_back (s);
-                if (auto* l = uikf::viewIn<theme::ComboBox> (ch)) lists.push_back (l);
-                find (*ch);
-            }
+            for (auto* s : testing::allIn<theme::Slider> (c)) sliders.push_back (s);
+            for (auto* l : testing::allIn<theme::ComboBox> (c)) lists.push_back (l);
         };
-        find (*ed);
+        find (**ed);
         // Seven settings: six sliders and Style's three choices (Text size is hidden, as in REAPER).
         CHECK_EQ (sliders.size(), size_t (6));
         CHECK_EQ (lists.size(), size_t (1));
@@ -1589,10 +1578,10 @@ TEST ("family devices: a JSFX's sliders that REAPER would show are shown above i
 
         // AutoCC hides all its sliders: its window alone, as before.
         testing::Made autocc = makeJsfx (jsfxRef (spec ("autocc")));
-        testing::Shown ed2 (testing::openWindow (*autocc));
+        auto ed2 = testing::openedWindow (*autocc);
         sliders.clear();
         lists.clear();
-        find (*ed2);
+        find (**ed2);
         CHECK (sliders.empty() && lists.empty());
     }
     LookAndFeel::setDefaultLookAndFeel (nullptr);
@@ -1657,18 +1646,10 @@ TEST ("family devices: a Drawer's window has its own controls, so REAPER's slide
     theme::JuceLook look;
     LookAndFeel::setDefaultLookAndFeel (&look);
     {
-        auto controls = [] (Component& root, std::vector<theme::Slider*>& sliders, theme::HouseButton*& fold)
+        auto controls = [] (testing::PanelHeld& root, std::vector<theme::Slider*>& sliders, theme::HouseButton*& fold)
         {
-            std::function<void (Component&)> find = [&] (Component& c)
-            {
-                for (auto* ch : c.getChildren())
-                {
-                    if (auto* s = uikf::viewIn<theme::Slider> (ch); s && s->isShowing()) sliders.push_back (s);
-                    if (auto* b = uikf::viewIn<theme::HouseButton> (ch); b && b->getTitle() == "Sliders") fold = b;
-                    find (*ch);
-                }
-            };
-            find (root);
+            for (auto* s : testing::allIn<theme::Slider> (*root)) if (s->isShowing()) sliders.push_back (s);
+            for (auto* b : testing::allIn<theme::HouseButton> (*root)) if (b->getTitle() == "Sliders") fold = b;
         };
         // A click arrives as a message: waited for, as a busy computer (CI's Mac) can take longer than a moment.
         auto click = [] (theme::HouseButton& b)
@@ -1685,12 +1666,8 @@ TEST ("family devices: a Drawer's window has its own controls, so REAPER's slide
         inst->prepareToPlay (48000, 512);
         MemoryBlock saved;
         {
-            testing::Shown ed (testing::openWindow (*inst));
-            Component screen;   // shown, so isShowing tells
-            screen.setSize (2000, 2000);
-            screen.addToDesktop (0);
-            screen.setVisible (true);
-            screen.addAndMakeVisible (*ed);
+            auto ed = testing::openedWindow (*inst);   // Kalibre's own window (0199 layer 7, piece 8)
+            ed->showOnScreen();   // shown, so isShowing tells
             std::vector<theme::Slider*> sliders;
             theme::HouseButton* fold = nullptr;
             controls (*ed, sliders, fold);
@@ -1698,21 +1675,20 @@ TEST ("family devices: a Drawer's window has its own controls, so REAPER's slide
             if (! fold) return;
             CHECK_EQ (fold->getButtonText(), String ("Show Sliders (7)"));
             CHECK (sliders.empty());
-            const int folded = ed->getHeight();
+            const int folded = (*ed)->getHeight();
             click (*fold);
             sliders.clear();
             controls (*ed, sliders, fold);
             CHECK_EQ (fold->getButtonText(), String ("Hide Sliders"));
             CHECK_EQ (sliders.size(), size_t (4));                 // Amount, Shift, Mix, Output; three are lists
-            CHECK (ed->getHeight() > folded);                       // the window grew to hold them
-            screen.removeChildComponent (ed.get());
+            CHECK ((*ed)->getHeight() > folded);                    // the window grew to hold them
             inst->getStateInformation (saved);
         }
         // Opened again in a song that kept it open: open.
         testing::Made again = makeJsfx (jsfxRef (spec ("filter-drawer")));
         again->setStateInformation (saved.getData(), (int) saved.getSize());
         {
-            testing::Shown ed (testing::openWindow (*again));
+            auto ed = testing::openedWindow (*again);
             std::vector<theme::Slider*> sliders;
             theme::HouseButton* fold = nullptr;
             controls (*ed, sliders, fold);
@@ -1721,21 +1697,21 @@ TEST ("family devices: a Drawer's window has its own controls, so REAPER's slide
         // EQ Drawer's 52, open: eight rows high, the rest scrolled to.
         testing::Made eq = makeJsfx (jsfxRef (spec ("eq-drawer")));
         {
-            testing::Shown ed (testing::openWindow (*eq));
+            auto ed = testing::openedWindow (*eq);
             theme::HouseButton* fold = nullptr;
             std::vector<theme::Slider*> sliders;
             controls (*ed, sliders, fold);
             CHECK (fold != nullptr && fold->getButtonText() == "Show Sliders (52)");
-            const int before = ed->getHeight();
+            const int before = (*ed)->getHeight();
             if (fold) click (*fold);
             CHECK (fold != nullptr && fold->getButtonText() == "Hide Sliders");
-            CHECK (ed->getHeight() > before);
-            CHECK (ed->getHeight() - before <= 8 * theme::px (26) + theme::px (8));
+            CHECK ((*ed)->getHeight() > before);
+            CHECK ((*ed)->getHeight() - before <= 8 * theme::px (26) + theme::px (8));
         }
         // Legato Creator draws none of its own: open from the start, as before.
         testing::Made lc = makeJsfx (jsfxRef (spec ("legato-creator")));
         {
-            testing::Shown ed (testing::openWindow (*lc));
+            auto ed = testing::openedWindow (*lc);
             theme::HouseButton* fold = nullptr;
             std::vector<theme::Slider*> sliders;
             controls (*ed, sliders, fold);
@@ -1758,14 +1734,10 @@ TEST ("family devices: EQ Drawer's bands, fitted to a drawing in its window, are
         StoppedAt120 head;
         inst->setPlayHead (&head);
         inst->prepareToPlay (48000, 512);
-        testing::Shown ed (testing::openWindow (*inst));
-        Component screen;
-        screen.setSize (2000, 1400);
-        screen.addToDesktop (0);
-        screen.setVisible (true);
-        screen.addAndMakeVisible (*ed);
-        Component* view = nullptr;
-        for (auto* ch : ed->getChildren()) if (ch->getHeight() > 400) view = ch;
+        auto ed = testing::openedWindow (*inst);   // on the screen in a window of Kalibre's own (0199 layer 7, piece 8)
+        ed->showOnScreen();
+        kf::ui::View* view = nullptr;
+        for (auto* ch : (*ed)->children()) if (ch->getHeight() > 400) view = ch;
         CHECK (view != nullptr);
         if (! view) return;
         auto frames = [&] (int ms)
@@ -1789,8 +1761,14 @@ TEST ("family devices: EQ Drawer's bands, fitted to a drawing in its window, are
         auto at = [&] (double f) { return juce::Point<float> (inView (*inst, cvx + 1 + f * (cvw - 3)), inView (*inst, yFor (drawn (f)))); };   // in the view's points
         auto ev = [&] (juce::Point<float> p, bool down)
         {
-            return MouseEvent (Desktop::getInstance().getMainMouseSource(), p, down ? ModifierKeys (ModifierKeys::leftButtonModifier) : ModifierKeys(),
-                               MouseInputSource::defaultPressure, 0.0f, 0.0f, 0.0f, 0.0f, view, view, Time::getCurrentTime(), at (0), Time::getCurrentTime(), 1, true);
+            kf::ui::Mouse e;   // given straight to Kalibre's own view, as JUCE's MouseEvent was to its carrier
+            e.position = e.screenPosition = { p.x, p.y };
+            e.downPosition = { at (0).x, at (0).y };
+            e.mods = down ? kf::ui::Modifiers (kf::ui::Modifiers::leftButton) : kf::ui::Modifiers();
+            e.clicks = 1;
+            e.movedSinceDown = true;
+            e.time = e.downTime = kf::time::msCounterHiRes() / 1000.0;
+            return e;
         };
         view->mouseMove (ev (at (0), false));
         frames (60);
@@ -1813,7 +1791,7 @@ TEST ("family devices: EQ Drawer's bands, fitted to a drawing in its window, are
         std::printf ("    eq drawer: %d bands fitted, %d on its sliders\n", fitted, sliders);
         CHECK (fitted >= 3);   // the stroke reached the canvas and became bands (how many depends on the canvas's size)
         CHECK_EQ (sliders, fitted);
-        screen.removeChildComponent (ed.get());
+
     }
     LookAndFeel::setDefaultLookAndFeel (nullptr);
 }
@@ -1937,14 +1915,10 @@ TEST ("family devices: Audio Gen's G in its window makes a new loop, and the son
         head.playing = false;
         inst->setPlayHead (&head);
         inst->prepareToPlay (48000, 512);
-        testing::Shown ed (testing::openWindow (*inst));
-        Component screen;
-        screen.setSize (2000, 1400);
-        screen.addToDesktop (0);
-        screen.setVisible (true);
-        screen.addAndMakeVisible (*ed);
-        Component* view = nullptr;
-        for (auto* ch : ed->getChildren()) if (ch->getHeight() > 400) view = ch;
+        auto ed = testing::openedWindow (*inst);   // on the screen in a window of Kalibre's own (0199 layer 7, piece 8)
+        ed->showOnScreen();
+        kf::ui::View* view = nullptr;
+        for (auto* ch : (*ed)->children()) if (ch->getHeight() > 400) view = ch;
         CHECK (view != nullptr);
         if (! view) return;
         auto frames = [&] (int ms)
@@ -1957,14 +1931,14 @@ TEST ("family devices: Audio Gen's G in its window makes a new loop, and the son
         };
         frames (600);
         view->grabKeyboardFocus();
-        view->keyPressed (KeyPress ('g', ModifierKeys(), 'g'));
+        view->keyPressed (kf::ui::Key ('g', {}, U'g'));
         frames (600);
         const double seed = jsfxVariable (*inst, "loop_seed");
         std::printf ("    audio gen: G made loop %.0f\n", seed);
         CHECK (seed != 1.0);
         MemoryBlock saved;
         inst->getStateInformation (saved);
-        screen.removeChildComponent (ed.get());
+
 
         testing::Made again = makeJsfx (jsfxRef (spec ("audio-gen")));
         CHECK (again != nullptr);
@@ -2027,15 +2001,11 @@ TEST ("family devices: Audio Gen listens to a drum loop dropped on its window: i
         head.playing = false;
         inst->setPlayHead (&head);
         inst->prepareToPlay (48000, 512);
-        testing::Shown ed (testing::openWindow (*inst));
-        Component screen;
-        screen.setSize (2000, 1400);
-        screen.addToDesktop (0);
-        screen.setVisible (true);
-        screen.addAndMakeVisible (*ed);
-        auto* target = findChild<DragAndDropTarget> (*ed);
-        Component* view = nullptr;
-        for (auto* ch : ed->getChildren()) if (ch->getHeight() > 400) view = ch;
+        auto ed = testing::openedWindow (*inst);   // on the screen in a window of Kalibre's own (0199 layer 7, piece 8)
+        ed->showOnScreen();
+        auto* target = testing::findIn<kf::ui::DropTarget> (**ed);   // Kalibre's own drop (JUCE's DragAndDropTarget before)
+        kf::ui::View* view = nullptr;
+        for (auto* ch : (*ed)->children()) if (ch->getHeight() > 400) view = ch;
         CHECK (target != nullptr && view != nullptr);
         if (! target || ! view) return;
         auto frames = [&] (std::function<bool()> done, int ms)
@@ -2048,9 +2018,10 @@ TEST ("family devices: Audio Gen listens to a drum loop dropped on its window: i
             }
         };
         frames ([] { return false; }, 600);
-        DragAndDropTarget::SourceDetails d (var ("file:" + f.getFullPathName()), nullptr, view->getBounds().getCentre());
-        CHECK (target->isInterestedInDragSource (d));
-        target->itemDropped (d);
+        const auto vb = view->bounds();
+        const kf::ui::DragItem d { kf::String (("file:" + f.getFullPathName()).toStdString()), nullptr, { (float) (int) (vb.x + vb.w / 2), (float) (int) (vb.y + vb.h / 2) } };
+        CHECK (target->interestedInDrag (d));
+        target->dropped (d);
         frames ([&] { return jsfxVariable (*inst, "heard_bpm") > 0; }, 60000);
         frames ([] { return false; }, 300);
         const double bpm = jsfxVariable (*inst, "heard_bpm");
@@ -2063,7 +2034,7 @@ TEST ("family devices: Audio Gen listens to a drum loop dropped on its window: i
         CHECK (std::abs (bpm - 120.0) < 0.5);
         CHECK_EQ (beats, 4);
         CHECK_EQ (others, 0);
-        screen.removeChildComponent (ed.get());
+
     }
     LookAndFeel::setDefaultLookAndFeel (nullptr);
 }
@@ -2089,18 +2060,17 @@ TEST ("themes: the family's Lua tools follow the theme, ImGui's (Midi Catalogue)
             auto* inst = engine.deviceInstance (dev);
             double mean = -1;
             if (! inst) return mean;
-            testing::Shown e (testing::openWindow (*inst));
-            if (! e) return mean;
+            auto e = testing::openedWindow (*inst);   // Kalibre's own window (0199 layer 7, piece 8)
+            if (! *e) return mean;
             e->setSize (900, 600);
             // A gfx tool draws only on screen (as the UAT found): the window shown for the test.
-            e->addToDesktop (0);
-            e->setVisible (true);
+            e->showOnScreen();
             for (int k = 0; k < 10; ++k) kf::messages::runDispatchLoopUntil (50);
-            const auto im = e->createComponentSnapshot (e->getLocalBounds(), true, 1.0f);
+            const auto im = e->snapshot();
             mean = 0;
             int n = 0;
             for (int y = 0; y < im.getHeight(); y += 3)
-                for (int x = 0; x < im.getWidth(); x += 3, ++n) mean += im.getPixelAt (x, y).getPerceivedBrightness();
+                for (int x = 0; x < im.getWidth(); x += 3, ++n) mean += kf::draw::Colour (im.pixel (x, y)).getPerceivedBrightness();
             mean /= jmax (1, n);
             auto folder = SystemStats::getEnvironmentVariable ("KALIBRE_TEST_PICTURES", {});
             if (folder.isEmpty()) folder = SystemStats::getEnvironmentVariable ("KALIBRE_OWN_PICTURES", {});   // CI keeps them
@@ -2108,8 +2078,7 @@ TEST ("themes: the family's Lua tools follow the theme, ImGui's (Midi Catalogue)
             {
                 const auto f = File (folder).getChildFile (String (id) + "-" + String (theme::palettes()[(size_t) palette].name).replaceCharacter (' ', '-') + ".png");
                 f.deleteFile();
-                FileOutputStream out (f);
-                PNGImageFormat().writeImageToStream (im, out);
+                im.writePng (kf::File (f.getFullPathName().toStdString()));
             }
             return mean;
         };

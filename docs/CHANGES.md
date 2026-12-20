@@ -51,6 +51,10 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
   Then TestTrackKinds too: its three tests of plug-ins stepping aside while
   Kalibre asks something ask Kalibre's own question now, not JUCE's
   AlertWindow (each proved: with the stepping aside broken, all three fail).
+  And Kalibre's own devices' windows opened as Kalibre opens them, in a window
+  of Kalibre's own (`testing::openedWindow`), in TestEngine, TestFamilyDevices,
+  TestContainer, TestTrackKinds and TestJuceGone; their drops and clicks
+  Kalibre's own.
 - VoiceOver (and Windows' Narrator) no longer hears an empty list item for
   each of a list's spare rows past its end, as it didn't with JUCE: an empty
   Plug-ins list had read out 25 (0199 layer 7, piece 8, step c).
