@@ -6,12 +6,14 @@
 // the same one chosen, the same groups open, the same row numbers and places.
 
 #include "Check.h"
+#include "KeptUi.h"   // JUCE's answers kept (0199 layer 7, piece 8, step c)
 #include "Messages.h"
-#include "Theme.h"
-#include "JuceLook.h"
+#include "TheLook.h"
 #include "TreeView.h"
 
-#include <juce_gui_basics/juce_gui_basics.h>
+#if KALIBRE_TESTS_ASK_JUCE
+ #include <juce_gui_basics/juce_gui_basics.h>
+#endif
 
 #include <cstdio>
 #include <cstdlib>
@@ -22,13 +24,6 @@
 namespace
 {
 void pump (int ms) { kf::messages::runDispatchLoopUntil (ms); }
-
-struct InKalibresLook
-{
-    kal::theme::JuceLook look;
-    InKalibresLook() { juce::LookAndFeel::setDefaultLookAndFeel (&look); }
-    ~InKalibresLook() { juce::LookAndFeel::setDefaultLookAndFeel (nullptr); }
-};
 
 // What the items are: a name, a height, whether it's a group, whether it can be chosen.
 struct Shape
@@ -52,6 +47,7 @@ const Shape shape {
     }
 };
 
+#if KALIBRE_TESTS_ASK_JUCE
 struct JuceItem final : juce::TreeViewItem
 {
     explicit JuceItem (const Shape& s) : shape (s) { for (auto& i : s.inside) addSubItem (new JuceItem (i)); }
@@ -61,6 +57,7 @@ struct JuceItem final : juce::TreeViewItem
     juce::String getUniqueName() const override { return shape.name; }
     Shape shape;
 };
+#endif
 
 struct OwnItem final : kf::ui::TreeViewItem
 {
@@ -94,6 +91,7 @@ void every (Tree& tree, std::function<void (Item&)> f)
     if (auto* r = tree.getRootItem()) walk (*static_cast<Item*> (r));
 }
 
+#if KALIBRE_TESTS_ASK_JUCE
 std::string seenJuce (juce::TreeView& tree)
 {
     std::string out;
@@ -112,6 +110,7 @@ std::string seenJuce (juce::TreeView& tree)
     });
     return out;
 }
+#endif
 
 std::string seenOwn (kf::ui::TreeView& tree)
 {
@@ -187,6 +186,7 @@ const std::vector<Do>& steps()
     return all;
 }
 
+#if KALIBRE_TESTS_ASK_JUCE
 std::vector<std::string> runJuce()
 {
     std::vector<std::string> log;
@@ -247,6 +247,7 @@ std::vector<std::string> runJuce()
     tree.setRootItem (nullptr);
     return log;
 }
+#endif
 
 std::vector<std::string> runOwn()
 {
@@ -306,16 +307,26 @@ std::vector<std::string> runOwn()
 
 TEST ("stage 6 (0199, layer 7, piece 6): Kalibre's own tree is JUCE's TreeView: its rows made and placed, opened and closed by clicks, chosen by clicks and keys, scrolled, its root and open buttons hidden, another indent, items added and removed")
 {
-    InKalibresLook inLook;
-    const auto theirs = runJuce();
-    const auto mine = runOwn();
-    CHECK_EQ (mine.size(), theirs.size());
-    int differences = 0;
-    for (size_t i = 0; i < std::min (mine.size(), theirs.size()); ++i)
-        if (mine[i] != theirs[i] && ++differences <= 4)
-            std::printf ("    step %d:\n      JUCE's:    %s\n      Kalibre's: %s\n", (int) i, theirs[i].c_str(), mine[i].c_str());
-    if (std::getenv ("KALIBRE_TREE_LOG") != nullptr)
-        for (auto& line : theirs) std::printf ("%s\n", line.substr (0, line.find ('\n')).c_str());
-    std::printf ("  %d steps, %d differences\n", (int) theirs.size(), differences);
-    CHECK_EQ (differences, 0);
+    kal::testing::TheLook look;
+    // Each step's lines (what's seen after it: the content, the view, and each item).
+    auto lines = [] (const std::vector<std::string>& log)
+    {
+        std::vector<std::string> out;
+        for (auto& entry : log)
+            for (size_t from = 0;;)
+            {
+                const auto to = entry.find ('\n', from);
+                out.push_back (entry.substr (from, to - from));
+                if (to == std::string::npos) break;
+                from = to + 1;
+            }
+        return out;
+    };
+    std::vector<std::string> theirs;
+   #if KALIBRE_TESTS_ASK_JUCE
+    theirs = lines (runJuce());
+   #endif
+    const auto mine = lines (runOwn());
+    std::printf ("  %d lines\n", (int) mine.size());
+    CHECK_EQ (kal::testing::keptUi::linesApart ("tree/steps", mine, theirs), 0);
 }
