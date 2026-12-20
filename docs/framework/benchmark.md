@@ -70,7 +70,7 @@ the run's summary page, and the files are in the run's artifacts.
 | `song.open` | The engine made ready for the big song, and memory before and after (detail). | Hundreds of tracks |
 | `window.arrangement`, `window.pianoRoll`, `window.mixer` | The whole window, 1600 x 1000, drawn into a picture: the big song's arrangement, its 100,000-note clip in the piano roll, the mixer. | A snappy window |
 | `response.edit` | A note moved in the big song (one undo step, as a drag ends) and the window drawn again: what the musician waits for after every gesture. One frame is 16.7 ms. | A snappy window |
-| `ui.menu`, `ui.question`, `ui.settingsWindow`, `ui.type`, `ui.typeOwn` | The rest of the window (stage 5b, 0197): the Edit menu, a question (the tempo's), the Studio window, each from asked for to drawn on screen; a character typed into a text box and drawn. Left out where there's no screen. `--ui` measures only these. On the musician's Mac before 5b: 10.6, 13.6, 17.3 and 0.08 ms. `ui.typeOwn` is the same into Kalibre's own text box (layer 5): 0.078 ms, JUCE's 0.102 ms that run. With the Mac's own menus (0199, layer 2, the default) `ui.menu` is until the menu is open on screen, then it's let go of (`uikf::closeMacMenuWhenOpen`): 36 ms on the musician's Mac (Debug). | A snappy window |
+| `ui.menu`, `ui.question`, `ui.settingsWindow`, `ui.typeOwn` (`ui.type` until 0199 layer 7) | The rest of the window (stage 5b, 0197): the Edit menu, a question (the tempo's), the Studio window, each from asked for to drawn on screen; a character typed into a text box and drawn. Left out where there's no screen. `--ui` measures only these. On the musician's Mac before 5b: 10.6, 13.6, 17.3 and 0.08 ms. `ui.typeOwn` is the same into Kalibre's own text box (layer 5): 0.078 ms, JUCE's 0.102 ms that run. `ui.type`, JUCE's text box, went with JUCE (0199 layer 7, piece 8, step e), and since then the window the menu, question and text box are measured in is Kalibre's own, as the app's; the question is timed until it's drawn in its own window. With the Mac's own menus (0199, layer 2, the default) `ui.menu` is until the menu is open on screen, then it's let go of (`uikf::closeMacMenuWhenOpen`): 36 ms on the musician's Mac (Debug). | A snappy window |
 | `ui.deviceTheme` | A device's 1520 by 960 frame (a JSFX's on a Retina screen) turned into the theme, every pixel (0198), in a light theme so every colour moves. On the musician's Mac: 2.80 ms. | Devices that follow the theme without slowing the window |
 | `screen.arrangement.*`, `screen.pianoRoll.*`, `screen.mixer.*` | The real window on the real screen (0196), the system's own drawing: the big song's arrangement scrolled down its tracks, its 100,000-note clip scrolled along in the piano roll, the mixer drawn again every refresh as its meters are while playing. Each moved once a screen refresh for a few seconds. `.draw` is each frame's drawing (ms), `.fps` the frames that reached the screen a second (the screen's own refreshes in detail). Left out where there's no screen. | A snappy window |
 | `memory.peak` | The most memory held, with the peak after each section (detail). | Hundreds of tracks; stability |
@@ -86,10 +86,16 @@ the run's summary page, and the files are in the run's artifacts.
   by more than that.
 - **Only Release numbers count.** Debug is two to five times slower, and
   not evenly.
-- **The window's numbers are JUCE's own software drawing**, into a picture,
-  the same on every system. On screen the Mac draws through Core Graphics,
-  which is different. They're good for comparing builds, not for saying
-  how many frames a second the musician sees: `screen.*` is that (stage 5, 0196).
+- **The window's numbers are the system's own drawing**, into a picture: the
+  main view in a window of Kalibre's own, off the screen, drawn as on screen
+  (Core Graphics on the Mac). Until 0199 layer 7 (piece 8, step e, 20
+  December 2026) they were JUCE's own software drawing, the same on every
+  system, so builds before then aren't comparable on `window.*` and
+  `response.edit`. They're good for comparing builds, not for saying how
+  many frames a second the musician sees: `screen.*` is that (stage 5,
+  0196), in a window of Kalibre's own on the screen, as the app's, since
+  the same step (JUCE's window before), each frame timed from the main
+  view's ground to what's drawn over it.
 - **The engine plays its graph on several threads** (0078). The `threads`
   in each `audio.*` measure's detail says how many.
 

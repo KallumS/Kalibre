@@ -3,7 +3,7 @@
 **In one sentence:** on a Linux computer with neither kdialog nor zenity to show the desktop's own Open or Save panel, Kalibre draws one itself, the one JUCE drew then, so choosing a file always works.
 
 **Status:** Kalibre's own since 18 December 2026 (0199 layer 7, piece 6, step 3), in place of JUCE's `FileBrowserComponent` and `FileChooserDialogBox`.
-**Code:** `Source/Framework/FileBrowser.h/.cpp`; the look in `Source/Framework/Controls.*` (`Look::drawFileBrowserRow` and the rest) and `Source/App/Theme.*`; shown by `uikf::showDrawnFilePanel` in `Source/App/UiJuce.cpp` · **Tests:** `Tests/App/TestOwnFilePanels.cpp`, `Tests/App/TestJuceGone.cpp` · **Decision:** 0199 (stage 6, layer 7)
+**Code:** `Source/Framework/FileBrowser.h/.cpp`; the look in `Source/Framework/Controls.*` (`Look::drawFileBrowserRow` and the rest) and `Source/App/Theme.*`; shown by `uikf::showDrawnFilePanel` in `Tests/App/JuceSide/UiJuce.cpp` (the tests' JUCE half, out of the app since 0199 layer 7, piece 8, step e) · **Tests:** `Tests/App/TestOwnFilePanels.cpp`, `Tests/App/TestJuceGone.cpp` · **Decision:** 0199 (stage 6, layer 7)
 
 ## What it does
 

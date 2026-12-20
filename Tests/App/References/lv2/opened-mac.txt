@@ -2,6 +2,6 @@ called Kalibre Test Plugin
 <?xml version="1.0" encoding="UTF-8"?>
 <PLUGIN name="Kalibre Test Plugin" format="LV2" category="Plugin" manufacturer="Kalibre"
         version="0.0" file="urn:kalibre:testplugin" uniqueId="7f6e0187"
-        isInstrument="0" fileTime="1a29003b11d" infoUpdateTime="0" numInputs="4"
+        isInstrument="0" fileTime="(the bundle's time)" infoUpdateTime="0" numInputs="4"
         numOutputs="4" isShell="0" hasARAExtension="0" uid="7f6e0187"/>
 not there: Unable to locate plugin with the requested URI

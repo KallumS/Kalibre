@@ -3,7 +3,7 @@
 **In one sentence:** on Windows and Linux, every menu Kalibre opens (a right-click, a choice box's list, the menu bar's menus there) is drawn by Kalibre itself in a pop-up window of its own, behaving as JUCE's menus did.
 
 **Status:** Kalibre's own, the default on Windows and Linux since 15 December 2026, and the only menus there since 18 December (JUCE's `PopupMenu` and menu bar gone, 0199 layer 7); the Mac keeps the Mac's own menus (`MenusMac.mm`).
-**Code:** `Source/Framework/DrawnMenu.h/.cpp`, the menu bar `Source/Framework/MenuBar.h/.cpp`; the look in `Source/App/Theme.*` (`Look`'s menu calls, `Source/Framework/Controls.*`); the bridge in `Source/App/UiJuce.cpp` · **Tests:** `Tests/App/TestDrawnMenus.cpp` · **Decision:** 0199 (stage 6, layer 5)
+**Code:** `Source/Framework/DrawnMenu.h/.cpp`, the menu bar `Source/Framework/MenuBar.h/.cpp`; the look in `Source/App/Theme.*` (`Look`'s menu calls, `Source/Framework/Controls.*`); the bridge in `Tests/App/JuceSide/UiJuce.cpp` (the tests' JUCE half, out of the app since 0199 layer 7, piece 8, step e) · **Tests:** `Tests/App/TestDrawnMenus.cpp` · **Decision:** 0199 (stage 6, layer 5)
 
 ## What it does
 

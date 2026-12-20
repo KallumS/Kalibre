@@ -12,7 +12,7 @@ the card (Builds 905 to 909 drew the heavy views in software only); it's
 the window's now, on Kalibre's own canvas.
 **Code:** `Source/Framework/Gpu.*`, `GpuView.*` (`ViewDrawing`), `GpuMetal.mm`, `GpuD3D11.cpp`, `GpuOpenGL.cpp`;
 `Window::paintView` asks it for a view marked `View::setDrawnOnCard`; the tests'
-JUCE carrier's `CardDrawing` (`Source/App/DrawJuce.*`) shares its renderer until
+JUCE carrier's `CardDrawing` (`Tests/App/JuceSide/DrawJuce.*` (the tests' JUCE half, out of the app since 0199 layer 7, piece 8, step e)) shares its renderer until
 step e · **Tests:** `Tests/Framework/TestGpu.cpp`, `Tests/Framework/TestWindow.cpp`
 ("a view marked heavy is drawn on the graphics card in Kalibre's own window"),
 `Tests/App/TestOwnDraw.cpp` · **Decision:** 0196

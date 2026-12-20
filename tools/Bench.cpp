@@ -15,23 +15,24 @@
 
 #include "OwnTypes.h"
 #include "Messages.h"
-#include "OwnTypesJuce.h"
+#include "App.h"
 #include "BuiltFor.h"   // KF_MAC, KF_WINDOWS, KF_LINUX (0199 layer 7)
 #include "System.h"
 #include "Clock.h"
 #include "Maths.h"
-#include "UiJuce.h"
+#include "Uikf.h"
 #include "DrawnMenu.h"
-#include "DrawJuce.h"
+#include "Image.h"
+#include "Screens.h"
+#include "Window.h"
 #include "Folders.h"
 #include "AudioBuffer.h"
 #include "Json.h"
-#include "MessageLoop.h"
 #include "BuiltinInstruments.h"
 #include "Controller.h"
-#include "MainComponent.h"
+#include "MainView.h"
 #include "Theme.h"
-#include "JuceLook.h"
+#include "OwnPictures.h"   // tools/: a view drawn off the screen by a window of Kalibre's own
 #include "ProjectFile.h"
 #include "Edit.h"
 #include "PluginManager.h"
@@ -47,6 +48,14 @@
 #include <cstring>
 #include <map>
 #include <thread>
+
+#if KF_MAC
+ #include "WindowMac.h"
+#elif KF_WINDOWS
+ #include "WindowWin.h"
+#else
+ #include "WindowLinux.h"
+#endif
 
 #if KF_WINDOWS
  #ifndef NOMINMAX
@@ -65,7 +74,6 @@
  #endif
 #endif
 
-using namespace juce;
 using namespace kal;
 
 namespace
@@ -418,9 +426,10 @@ void bigSong (Results& r, int tracks, int notesPerTrack, Project& keep)
     keep = rig.c.project;
 }
 
-// The window: the whole of it drawn into a picture, as many times as asked.
-// JUCE's own software drawing, the same on every system; a system's own drawing
-// on screen differs (docs/framework/benchmark.md).
+// The window: the whole of it drawn into a picture, as many times as asked: the main
+// view in a window of Kalibre's own, off the screen, drawn by the system's own drawing as
+// on screen (0199 layer 7, piece 8, step e; JUCE's software drawing before, the same on
+// every system: docs/framework/benchmark.md).
 void window (Results& r, const Project& song, int frames)
 {
     Rig rig;
@@ -428,19 +437,20 @@ void window (Results& r, const Project& song, int frames)
     rig.c.focusTrack = rig.c.project.tracks[1].id;
     rig.c.selectedTracks = { rig.c.focusTrack };
     rig.c.refresh();
-    MainComponent w (rig.c);
-    w.setSize (1600, 1000);
+    MainView w (rig.c);
+    kf::ui::Window held (w);
+    held.setSize (1600, 1000);
     auto time = [&] (const kf::String& name, const kf::String& about)
     {
-        w->resized();
+        w.resized();
         kf::messages::runDispatchLoopUntil (50);
-        (void) w.createComponentSnapshot (w.getLocalBounds(), true, 1.0f);   // the first, warming caches, not counted
+        (void) render::pictureOf (w, 1.0f);   // the first, warming caches, not counted
         std::vector<double> ms;
         for (int i = 0; i < frames; ++i)
         {
             w.repaint();
             const auto t0 = SteadyClock::now();
-            (void) w.createComponentSnapshot (w.getLocalBounds(), true, 1.0f);
+            (void) render::pictureOf (w, 1.0f);
             ms.push_back (msSince (t0));
         }
         const auto s = statsOf (ms);
@@ -461,7 +471,7 @@ void window (Results& r, const Project& song, int frames)
                     cl->midi.notes.front().pitch = 48 + i % 24;
             });
             w.repaint();
-            (void) w.createComponentSnapshot (w.getLocalBounds(), true, 1.0f);
+            (void) render::pictureOf (w, 1.0f);
             ms.push_back (msSince (t0));
         }
         const auto s = statsOf (ms);
@@ -487,31 +497,55 @@ void window (Results& r, const Project& song, int frames)
 }
 
 // The window on the real screen (stage 5, 0196, layer 1): the system's own drawing,
-// as the musician sees it, where window.* above is JUCE's software drawing into a
-// picture. Each view is moved once a screen refresh (as a scroll or a meter
-// would), for a few seconds: how long each frame took to draw, and how many
-// frames a second reached the screen. Nothing when there's no screen.
-struct Timed : public Component
+// as the musician sees it, in a window of Kalibre's own as the app's (0199 layer 7,
+// piece 8, step e: JUCE's window before). Each view is moved once a screen refresh (as
+// a scroll or a meter would), for a few seconds: how long each frame took to draw, and
+// how many frames a second reached the screen. Nothing when there's no screen.
+struct Timed : public kf::ui::View
 {
-    explicit Timed (Component& inside) { addAndMakeVisible (inside); }
-    void resized() override { if (auto* c = getChildComponent (0)) c->setBounds (getLocalBounds()); }
-    void paint (Graphics&) override { started = SteadyClock::now(); }
-    // A system may draw a frame in several pieces (JUCE paints each changed
-    // rectangle): the pieces drawn in one refresh are one frame.
-    void paintOverChildren (Graphics&) override
+    explicit Timed (kf::ui::View& inside) : child (inside) { add (inside); }
+    void resized() override { child.setBounds (localBounds()); }
+    void paint (kf::draw::Canvas&) override { started = SteadyClock::now(); }
+    // A system may draw a frame in several pieces (each changed rectangle): the pieces
+    // drawn in one refresh are one frame.
+    void paintOver (kf::draw::Canvas&) override
     {
         const double ms = msSince (started);
         if (! frames.empty() && lastRefresh == refresh) frames.back() += ms;
         else frames.push_back (ms);
         lastRefresh = refresh;
     }
+    kf::ui::View& child;
     SteadyClock::time_point started;
     std::vector<double> frames;
     int refresh = 0, lastRefresh = -1;
 };
 
-// A view, JUCE's or Kalibre's own carried (0197).
-template <typename View> View* findView (Component& in) { return uikf::find<View> (in); }
+#if KF_MAC
+using OnScreen = kf::ui::MacWindow;
+#elif KF_WINDOWS
+using OnScreen = kf::ui::WindowsWindow;
+#else
+using OnScreen = kf::ui::LinuxWindow;
+#endif
+
+// A window of Kalibre's own on the screen, 1600 by 1000 at 40, 40, holding `v`.
+OnScreen::Options onScreen()
+{
+    OnScreen::Options o;
+    o.title = "KalibreBench";
+    o.frame = { 40, 40, 1600, 1000 };
+    return o;
+}
+
+// A view of Kalibre's own inside another.
+template <typename V> V* findView (kf::ui::View& in)
+{
+    if (auto* v = dynamic_cast<V*> (&in)) return v;
+    for (auto* ch : in.children())
+        if (auto* found = findView<V> (*ch)) return found;
+    return nullptr;
+}
 
 // One clip far bigger than the rest, for the piano roll.
 void addBigClip (Project& big, int count)
@@ -529,7 +563,7 @@ void addBigClip (Project& big, int count)
 
 void screen (Results& r, const Project& song, double seconds)
 {
-    if (Desktop::getInstance().getDisplays().getPrimaryDisplay() == nullptr)
+    if (! kf::ui::mainScreen())
     {
         std::printf ("  no screen: the window isn't measured on screen\n");
         return;
@@ -539,13 +573,11 @@ void screen (Results& r, const Project& song, double seconds)
     rig.c.focusTrack = rig.c.project.tracks[1].id;
     rig.c.selectedTracks = { rig.c.focusTrack };
     rig.c.refresh();
-    MainComponent w (rig.c);
+    MainView w (rig.c);
     Timed timed (w);
-    timed.setSize (1600, 1000);
     timed.setOpaque (true);
-    timed.addToDesktop (ComponentPeer::windowAppearsOnTaskbar);
-    timed.setTopLeftPosition (40, 40);
-    timed.setVisible (true);
+    OnScreen window (timed, onScreen());
+    window.show (true);
     kf::messages::runDispatchLoopUntil (500);
 
     // step: moves the view a little, as a frame of a scroll would.
@@ -556,10 +588,11 @@ void screen (Results& r, const Project& song, double seconds)
         timed.frames.clear();
         timed.lastRefresh = -1;
         int refreshes = 0;
-        // Once a screen refresh, as JUCE's own animations are driven.
-        VBlankAttachment vblank (&timed, [&] { timed.refresh = ++refreshes; step(); });
+        // Once a screen refresh, as Kalibre's own animations are driven.
+        timed.onEachFrame ([&] { timed.refresh = ++refreshes; step(); });
         const auto t0 = SteadyClock::now();
         kf::messages::runDispatchLoopUntil ((int) (seconds * 1000.0));
+        timed.onEachFrame ({});
         const double took = msSince (t0) / 1000.0;
         const auto s = statsOf (timed.frames);
         auto d = detailOf (s);
@@ -613,7 +646,7 @@ void screen (Results& r, const Project& song, double seconds)
     kf::messages::runDispatchLoopUntil (200);
     // The mixer drawn again every refresh, as its meters are while playing.
     measure ("screen.mixer", "the mixer, its meters drawn every refresh", [&] { w.repaint(); });
-    timed.removeFromDesktop();
+    window.hide();
 }
 
 double processMemoryMB (int pid)
@@ -679,7 +712,7 @@ kf::String markdown (const Results& r, const kf::String& heading)
 // windows need one).
 void uiTimes (Results& r, const Project& song, int times)
 {
-    if (Desktop::getInstance().getDisplays().getPrimaryDisplay() == nullptr)
+    if (! kf::ui::mainScreen())
     {
         std::printf ("  no screen: menus and windows aren't measured\n");
         return;
@@ -687,12 +720,13 @@ void uiTimes (Results& r, const Project& song, int times)
     Rig rig;
     rig.c.project = song;
     rig.c.refresh();
-    MainComponent w (rig.c);
-    w.setSize (1600, 1000);
+    // The main view in a window of Kalibre's own on the screen, as the app's (0199 layer 7,
+    // piece 8, step e), questions asked in it under its top bar.
+    MainView w (rig.c);
     w.setOpaque (true);
-    w.addToDesktop (ComponentPeer::windowAppearsOnTaskbar);
-    w.setTopLeftPosition (40, 40);
-    w.setVisible (true);
+    OnScreen window (w, onScreen());
+    window.show (true);
+    ui::setHostView (&w, &w.topBar());
     kf::messages::runDispatchLoopUntil (300);
     auto settle = [] { kf::messages::runDispatchLoopUntil (30); };
     auto measure = [&] (const kf::String& name, const kf::String& about, std::function<double()> once)
@@ -708,47 +742,30 @@ void uiTimes (Results& r, const Project& song, int times)
     measure ("ui.menu", "the Edit menu, from asked for to drawn on screen", [&]
     {
         const auto t0 = SteadyClock::now();
-        if (uikf::drawnMenus())   // Kalibre's own drawn (0199, layer 5): measured until it's open and drawn, then let go of
-        {
-            using kf::ui::DrawnMenu;
-            uikf::show (w->menuFor (1), &w);
-            for (int i = 0; i < 500 && DrawnMenu::levels() == 0; ++i) kf::messages::runDispatchLoopUntil (1);
-            if (DrawnMenu::levels() > 0)   // drawn once, as JUCE's snapshot below draws its window
-            {
-                const auto f = DrawnMenu::frameOf (0);
-                Image img (Image::ARGB, jmax (1, (int) f.w), jmax (1, (int) f.h), true);
-                Graphics g (img);
-                kal::JuceCanvas c (g);
-                if (auto* level = DrawnMenu::windowOf (0)) level->paint (c, { 0.0f, 0.0f, f.w, f.h });
-            }
-            const double ms = DrawnMenu::levels() > 0 ? msSince (t0) : -1.0;
-            uikf::dismissMenus();
-            settle();
-            return ms;
-        }
        #if KF_MAC
         if (uikf::macMenusOn())   // the Mac's own (0199, layer 2): measured until it's open, then let go of
         {
             double opened = -1.0;
             uikf::closeMacMenuWhenOpen ([&] { opened = msSince (t0); });
-            uikf::show (w->menuFor (1), &w);
+            uikf::show (w.menuFor (1), &w);
             for (int i = 0; i < 5000 && opened < 0; ++i) kf::messages::runDispatchLoopUntil (1);
             settle();
             return opened;
         }
        #endif
-        const int before = Desktop::getInstance().getNumComponents();
-        uikf::show (w->menuFor (1), &w);   // Kalibre's own (0197, layer 3), shown by JUCE's
-        Component* shown = nullptr;
-        for (int i = 0; i < 500 && shown == nullptr; ++i)
-        {
-            kf::messages::runDispatchLoopUntil (1);
-            if (Desktop::getInstance().getNumComponents() > before)
-                shown = Desktop::getInstance().getComponent (Desktop::getInstance().getNumComponents() - 1);
-        }
-        if (shown != nullptr) (void) shown->createComponentSnapshot (shown->getLocalBounds(), true, 1.0f);
-        const double ms = msSince (t0);
-        PopupMenu::dismissAllActiveMenus();
+        // Kalibre's own drawn (0199, layer 5): measured until it's open and drawn, then let go of.
+        using kf::ui::DrawnMenu;
+        uikf::show (w.menuFor (1), &w);
+        for (int i = 0; i < 500 && DrawnMenu::levels() == 0; ++i) kf::messages::runDispatchLoopUntil (1);
+        if (DrawnMenu::levels() > 0)   // drawn once, as the window draws it
+            if (auto* level = DrawnMenu::windowOf (0))
+            {
+                const auto f = DrawnMenu::frameOf (0);
+                (void) kf::draw::Image::drawn (kf::largest (1, (int) f.w), kf::largest (1, (int) f.h), 1.0f,
+                                               [&] (kf::draw::Canvas& c) { level->paint (c, { 0.0f, 0.0f, f.w, f.h }); });
+            }
+        const double ms = DrawnMenu::levels() > 0 ? msSince (t0) : -1.0;
+        uikf::dismissMenus();
         settle();
         return ms;
     });
@@ -762,7 +779,7 @@ void uiTimes (Results& r, const Project& song, int times)
         q.addButton ("Set", 1, kf::ui::Question::Key::returnKey);
         q.addButton ("Cancel", 0, kf::ui::Question::Key::escapeKey);
         uikf::ask (q);
-        (void) w.createComponentSnapshot (w.getLocalBounds(), true, 1.0f);
+        if (auto* asked = uikf::askedOnScreen()) (void) render::pictureOf (*asked, 1.0f);
         const double ms = msSince (t0);
         q.closer() (0);
         settle();
@@ -782,65 +799,56 @@ void uiTimes (Results& r, const Project& song, int times)
         return ms;
     });
 
-    // A character typed into a text box, and the box drawn again.
-    TextEditor box;
-    box.setBounds (20, 60, 300, 28);
-    w.addAndMakeVisible (box);
-    box.grabKeyboardFocus();
-    measure ("ui.type", "a character typed into a text box and the box drawn again", [&]
-    {
-        const auto t0 = SteadyClock::now();
-        box.keyPressed (KeyPress ('a', ModifierKeys(), 'a'));
-        (void) box.createComponentSnapshot (box.getLocalBounds(), true, 1.0f);
-        const double ms = msSince (t0);
-        if (box.getTotalNumChars() > 200) box.clear();
-        return ms;
-    });
-    w.removeChildComponent (&box);
-
-    // The same, into Kalibre's own text box (kf::ui::TextBox, 0197 layer 5).
+    // A character typed into Kalibre's own text box (kf::ui::TextBox, 0197 layer 5), and the
+    // box drawn again. (ui.type was JUCE's TextEditor, gone with JUCE: 0199 layer 7.)
     theme::TextBox own;
     own.setBounds (20, 60, 300, 28);
-    uikf::JuceView ownOnScreen (own);   // carried in the bench's JUCE window
-    w.addAndMakeVisible (ownOnScreen);
+    w.add (own);
     own.setVisible (true);
     own.grabKeyboardFocus();
     measure ("ui.typeOwn", "a character typed into Kalibre's own text box and the box drawn again", [&]
     {
         const auto t0 = SteadyClock::now();
-        ownOnScreen.keyPressed (KeyPress ('a', ModifierKeys(), 'a'));
-        (void) ownOnScreen.createComponentSnapshot (ownOnScreen.getLocalBounds(), true, 1.0f);
+        window.window().key (kf::ui::Key ('A', {}, U'a'));
+        (void) render::pictureOf (own, 1.0f);
         const double ms = msSince (t0);
         if (own.getTotalNumChars() > 200) own.clear();
         return ms;
     });
-    w.removeChildComponent (&ownOnScreen);
+    w.remove (own);
 
     // A device's frame (a JSFX's, 760 by 480 on a Retina screen) turned into the theme
     // (theme::deviceColours): its ground, words in a few greys, a meter's gradient.
-    Image frame (Image::ARGB, 1520, 960, true);
+    auto frame = kf::draw::Image::drawn (1520, 960, 1.0f, [] (kf::draw::Canvas& g)
     {
-        Graphics g (frame);
-        g.fillAll (Colour (0xff111419));
+        g.setColour (kf::draw::Colour (0xff111419u));
+        g.fillAll();
         kf::Random rnd (7);
         for (int i = 0; i < 400; ++i)
         {
-            g.setColour (Colour (0xff8b929d).interpolatedWith (Colour (0xffDDE1E7), rnd.nextFloat()));
-            g.setFont (FontOptions (12.0f + rnd.nextFloat() * 10.0f));
-            g.drawText ("Chain Link Fence", rnd.nextInt (1400), rnd.nextInt (940), 200, 20, Justification::left);
+            g.setColour (kf::draw::Colour (0xff8b929du).interpolatedWith (kf::draw::Colour (0xffDDE1E7u), rnd.nextFloat()));
+            g.setFont ({ 12.0f + rnd.nextFloat() * 10.0f });
+            const float x = (float) rnd.nextInt (1400), y = (float) rnd.nextInt (940);
+            g.drawText ("Chain Link Fence", { x, y, 200, 20 }, kf::draw::centredLeft, false);
         }
-        g.setGradientFill (ColourGradient (Colour (0xff1C1F29), 0, 600, Colour (0xffF4A848), 1520, 600, false));
-        g.fillRect (0, 600, 1520, 120);
+    });
+    // The meter's gradient, left to right (opaque: its pixels as they are).
+    for (int x = 0; x < 1520; ++x)
+    {
+        const auto c = kf::draw::Colour (0xff1C1F29u).interpolatedWith (kf::draw::Colour (0xffF4A848u), (float) x / 1519.0f);
+        for (int y = 600; y < 720; ++y) frame.setPixel (x, y, c.argb);
     }
     theme::usePalette (4);   // a light one: every colour moves
     measure ("ui.deviceTheme", "a device's 1520x960 frame (a JSFX's on a Retina screen) turned into the theme", [&]
     {
-        auto copy = frame.createCopy();
+        auto copy = frame;
         const auto t0 = SteadyClock::now();
         theme::deviceColours (copy);
         return msSince (t0);
     });
     theme::usePalette (0);
+    ui::setHostView (nullptr, nullptr);
+    window.hide();
 }
 
 int main (int argc, char** argv)
@@ -855,12 +863,13 @@ int main (int argc, char** argv)
     // Kalibre's folders moved to a scratch folder before anything reads or writes one (0191).
     const auto scratch = kf::File::getSpecialLocation (kf::File::tempDirectory)
                              .getChildFile ("kalibre-bench-" + kf::String (kf::time::nowMs()));
-    kf::folders::useInstead (toJuce (scratch));
+    kf::folders::useInstead (scratch);
 
-    ScopedJuceInitialiser_GUI gui;
-    kal::useJuceMessageLoop();   // kf's messages and timers (0194, layer 4)
-    theme::JuceLook look;
-    LookAndFeel::setDefaultLookAndFeel (&look);
+    // kf's messages and timers on the system's own loop (0199 layer 7, piece 8, step e:
+    // JUCE's before), and Kalibre's look.
+    kf::app::useSystemLoop (argc, const_cast<const char**> (argv));
+    uikf::setUpSystem();
+    theme::LookAndFeel look;
     const kf::File out = argc > 1 ? kf::File::getCurrentWorkingDirectory().getChildFile (argv[1]) : kf::File::getCurrentWorkingDirectory();
     out.createDirectory();
 
@@ -994,12 +1003,12 @@ int main (int argc, char** argv)
         list.push_back (std::move (o));
     }
     root["measures"] = std::move (list);
-    out.getChildFile ("bench.json").replaceWithText (kal::toJuce (kf::json::toString (root)));
+    out.getChildFile ("bench.json").replaceWithText (kf::json::toString (root), false, false, nullptr);
     out.getChildFile ("bench.md").replaceWithText (markdown (r, "KalibreBench, Build " + build + " (" + config + "), "
-                                                                + kal::toJuce (kf::system::operatingSystemName()) + ", " + kf::system::cpuModel()));
+                                                                + kf::system::operatingSystemName() + ", " + kf::system::cpuModel()),
+                                                   false, false, nullptr);
     std::printf ("wrote %s\n", out.getChildFile ("bench.json").getFullPathName().toRawUTF8());
 
-    LookAndFeel::setDefaultLookAndFeel (nullptr);
     scratch.deleteRecursively();
     kf::folders::useInstead ({});
     return 0;

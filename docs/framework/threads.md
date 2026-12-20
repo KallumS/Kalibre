@@ -17,7 +17,7 @@ uses of JUCE's moved: the controller, its views, the rack, the devices'
 own windows, Battle Pass, the surfaces, the picture taker, the library
 scanner, warped audio, plug-ins apart, the Stereo Split; none left).
 **Code:** `Source/Framework/Threads.*`, `Source/Framework/Weak.h`, `Source/Framework/Messages.*`,
-`Source/Engine/MessageLoop.*` · **Tests:** `Tests/Framework/TestThreads.cpp`,
+`Tests/App/JuceSide/MessageLoop.*` (the tests' JUCE half, out of the app since 0199 layer 7, piece 8, step e) · **Tests:** `Tests/Framework/TestThreads.cpp`,
 `Tests/App/TestOwnThreads.cpp`, `Tests/App/TestOwnLeftovers.cpp` · **Decision:** 0194, 0199
 
 ## What it does

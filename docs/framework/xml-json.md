@@ -128,7 +128,7 @@ Every built-in device's saved state: the Kalibre Synth, Sampler and
 Trombolese, Hardware Insert, Container, Multiband, Stereo Split, X/Y Morph,
 Kalibre Drums and Drum Pads (the plug-ins inside), every JSFX device and
 every Lua and Gfx tool. The engine hands JUCE's names and the host's block
-across in `Source/Engine/OwnTypesJuce.h` (`own`, `toJuce`, `keepState`), the one
+across in `Tests/App/JuceSide/OwnTypesJuce.h` (the tests' JUCE half, out of the app since 0199 layer 7, piece 8, step e) (`own`, `toJuce`, `keepState`), the one
 place the two meet; since 0199 layer 7, piece 6, step 11 only JUCE's half
 of the views, the tests and the tools include it.
 

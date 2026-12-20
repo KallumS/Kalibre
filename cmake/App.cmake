@@ -337,10 +337,6 @@ add_library(KalibreApp STATIC
     Source/Engine/AraModel.cpp
     Source/Engine/SyncDevices.cpp
     Source/App/Theme.cpp
-    Source/App/JuceLook.cpp
-    Source/App/DrawJuce.cpp
-    Source/App/UiJuce.cpp
-    Source/App/PluginPicturesJuce.cpp
     Source/App/Uikf.cpp
     Source/App/OwnFilePanelsWin.cpp     # Windows' own Open and Save panels (0199 layer 5); what they set, on every system
     Source/App/OwnFilePanelsLinux.cpp   # Linux's (kdialog or zenity); what they run, on every system
@@ -350,7 +346,6 @@ add_library(KalibreApp STATIC
     Source/App/TransientQuestion.cpp
     Source/App/Presets.cpp
     Source/App/ProjectFiles.cpp
-    Source/Engine/MessageLoop.cpp
     Source/App/NoteFixing.cpp
     Source/App/Orchestra.cpp
     Source/App/OrchestraDialogs.cpp
@@ -385,7 +380,7 @@ add_library(KalibreApp STATIC
     Source/App/PreviewPlayer.cpp
     Source/App/LibraryView.cpp
     Source/App/LibraryFolders.cpp
-    Source/App/MainView.cpp Source/App/MainComponent.cpp
+    Source/App/MainView.cpp
     Source/App/MainWindow.cpp
     Source/App/Menus.cpp
     Source/App/AgentTools.cpp
@@ -578,6 +573,11 @@ if(KALIBRE_BUILD_TESTS)
         INCLUDE_DIRECTORIES ${CMAKE_CURRENT_SOURCE_DIR}/ThirdParty/ScaleView/Source
         COMPILE_DEFINITIONS "JucePlugin_Name=\"ScaleView\";createPluginFilter=scaleViewPluginFilter")
     target_include_directories(KalibreAppTests PRIVATE Tests)
+    # The JUCE half (0199 layer 7, piece 8, step e): out of the app, kept only for the
+    # tests that still ask JUCE what it does, until JUCE's download goes (piece 9).
+    target_sources(KalibreAppTests PRIVATE Tests/App/JuceSide/JuceLook.cpp Tests/App/JuceSide/DrawJuce.cpp Tests/App/JuceSide/UiJuce.cpp
+        Tests/App/JuceSide/PluginPicturesJuce.cpp Tests/App/JuceSide/MessageLoop.cpp Tests/App/JuceSide/MainComponent.cpp)
+    target_include_directories(KalibreAppTests PRIVATE Tests/App/JuceSide)
     # ysfx's own JUCE view of a JSFX's drawing, to compare Kalibre's own with (0199
     # layer 7, piece 6, step 9): the tests' until piece 8, with Kalibre's drop fix.
     target_sources(KalibreAppTests PRIVATE ${ysfx_SOURCE_DIR}/plugin/components/graphics_view.cpp

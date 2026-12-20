@@ -193,7 +193,13 @@ five steps in 0199 and begun (the tests' waits, posts, clock and sleeps
 on kf's; `Tests/App/JuceForTests.h` for the tests that still use JUCE),
 its step b, parity tests on JUCE's answers kept in `Tests/App/References/`
 (per system where they differ), done to the threads, timers, network,
-settings files and film on 20 December; the session record's "Left, in order" says what's next.
+settings files and film on 20 December, then steps c and d (every app
+test without JUCE, JUCE's answers kept, `Tests/App/Answers.h`) and e (the
+test program, KalibreRender and KalibreBench on Kalibre's own loop and
+windows, JUCE's half out of the app into `Tests/App/JuceSide/` until piece
+9 deletes it; all allowed tests run in a no-JUCE build, `build-nojuce`),
+which ends piece 8; next piece 9. The session record's "Left, in order"
+says what's next.
 Build 890's Mac menu bar held only the Kalibre menu (fixed, ee5b3ca; a
 fixed app of 890's code is in `../Kalibre-890-menus`, removed once the
 musician is on layer 6's CI build).
@@ -205,7 +211,8 @@ and `-part-2.md` (to 18 December, piece 5c's end), then piece 6's in
 `-part-2.md` (step 5d, step 6's Windows film, step 7's pictures), then
 `docs/sessions/2026-12-19-step-8-chat-history.md` (steps 8 to 11),
 `-part-2.md` (step 11 continued) and `-part-3.md` (step 11's end, piece 7,
-piece 8 begun, CI at piece 7's end).
+piece 8 begun, CI at piece 7's end), and `-part-4.md` (piece 8, steps b
+to e).
 The next session starts from [`docs/sessions/2026-12-19-step-11-prompt.md`](docs/sessions/2026-12-19-step-11-prompt.md).
 
 ## Working in it

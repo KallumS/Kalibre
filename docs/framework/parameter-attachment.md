@@ -19,7 +19,7 @@ It replaced JUCE's `ParameterAttachment`, which tied the panels to JUCE's
 stand-ins for the device's parameters (`OwnProcessor`'s `HeldParameter`).
 Now the panels hold the device's own parameters; Kalibre's button and
 slider links on top of it (`uikf::ButtonAttachment`, `uikf::SliderAttachment`
-in `Source/App/UiJuce.*`) take a `kf::audio::RangedParameter`.
+in `Tests/App/JuceSide/UiJuce.*` (the tests' JUCE half, out of the app since 0199 layer 7, piece 8, step e)) take a `kf::audio::RangedParameter`.
 
 ## How to use it
 

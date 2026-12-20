@@ -10,7 +10,7 @@ systems ([gpu.md](gpu.md), layers 3 to 6). `Counted` passes calls on and
 counts them; `Moved` passes them on moved, for a picture of part of a view;
 `Transformed` passes them on through a `Transform` (scaled and moved, as
 JUCE's `Graphics::addTransform`), for a view drawn shrunk.
-**Code:** `Source/Framework/Draw.*`, `Source/App/DrawJuce.*` · **Tests:**
+**Code:** `Source/Framework/Draw.*`, `Tests/App/JuceSide/DrawJuce.*` (the tests' JUCE half, out of the app since 0199 layer 7, piece 8, step e) · **Tests:**
 `Tests/App/TestOwnDraw.cpp` · **Decision:** 0196
 
 ## What it does

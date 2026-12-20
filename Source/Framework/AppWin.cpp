@@ -10,6 +10,7 @@
 #ifndef WIN32_LEAN_AND_MEAN
  #define WIN32_LEAN_AND_MEAN
 #endif
+#include <utility>
 #include <windows.h>
 #include <ole2.h>
 
@@ -131,6 +132,10 @@ BOOL CALLBACK findOthers (HWND h, LPARAM list)
 
 void system::start (int, const char*[])
 {
+    // Started once: a second start changes nothing, as JUCE's ScopedJuceInitialiser_GUI
+    // (numScopedInitInstances), so a test on Kalibre's own loop needn't know who began it.
+    static bool started = false;
+    if (std::exchange (started, true)) return;
     (void) OleInitialize (nullptr);   // as JUCE's doPlatformSpecificInitialisation
     WNDCLASSEXW c {};
     c.cbSize = sizeof (c);

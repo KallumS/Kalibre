@@ -1907,8 +1907,8 @@ struct ComboRig
 
 TEST ("ui (0197, layer 4): Kalibre's own combo box is clicked, chosen from, keyed, wheeled and set as JUCE's, heard and drawn the same")
 {
+    testing::TheLook look;   // Kalibre's look, and JUCE's while it's here
    #if KALIBRE_TESTS_ASK_JUCE
-    testing::TheLook look;
     #define BOTH(own, juce) do { juce; own; } while (false)   // JUCE's first, as this test always told them
    #else
     #define BOTH(own, juce) do { own; } while (false)
@@ -2040,8 +2040,8 @@ TEST ("ui (0197, layer 4): Kalibre's own combo box is clicked, chosen from, keye
 
 TEST ("ui (0197, layer 4): Kalibre's own label draws its words as JUCE's did, squeezed, wrapped, greyed, and is heard the same")
 {
+    testing::TheLook look;   // Kalibre's look, and JUCE's while it's here
    #if KALIBRE_TESTS_ASK_JUCE
-    testing::TheLook look;
     #define ASKED(...) , __VA_ARGS__
    #else
     #define ASKED(...)
@@ -2781,8 +2781,8 @@ struct ListRig
 
 TEST ("ui (0197, layer 4): Kalibre's own list is chosen from by clicks, keys and a screen reader, scrolled and drawn as JUCE's, its model told the same")
 {
+    testing::TheLook look;   // Kalibre's look, and JUCE's while it's here
    #if KALIBRE_TESTS_ASK_JUCE
-    testing::TheLook look;
     using JL = ListBox;
    #else
     using JL = theme::ListBox;   // not asked: JUCE's side is never run

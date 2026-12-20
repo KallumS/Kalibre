@@ -94,7 +94,7 @@ While Kalibre's views are still JUCE's (layer 6 of 0194), a call that takes
 a `kf::File` also takes JUCE's `File` as it is: kf::File has a constructor
 for any file type that gives its path as `getFullPathName()`. An empty one
 is an empty kf::File. A file handed to JUCE is converted where it goes
-(`toJuce` in `Source/Engine/OwnTypesJuce.h`, which since 0199 layer 7,
+(`toJuce` in `Tests/App/JuceSide/OwnTypesJuce.h` (the tests' JUCE half, out of the app since 0199 layer 7, piece 8, step e), which since 0199 layer 7,
 piece 6, step 11 only JUCE's half of the views, the tests and the tools
 include). Tested by "files: another
 program's file…".

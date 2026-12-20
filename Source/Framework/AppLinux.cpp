@@ -5,6 +5,7 @@
 // and post to this loop (WindowLinux.cpp). docs/framework/app.md.
 #include "App.h"
 
+#include <utility>
 #include <algorithm>
 #include <atomic>
 #include <chrono>
@@ -127,6 +128,10 @@ struct QuitItem final : detail::Item
 
 void system::start (int, const char*[])
 {
+    // Started once: a second start changes nothing, as JUCE's ScopedJuceInitialiser_GUI
+    // (numScopedInitInstances), so a test on Kalibre's own loop needn't know who began it.
+    static bool started = false;
+    if (std::exchange (started, true)) return;
     struct sigaction action {};
     sigemptyset (&action.sa_mask);
     action.sa_handler = keyboardBreakHandler;

@@ -1,20 +1,23 @@
 // Kalibre's own application and message loop (kf::app, decision 0199, layer 7,
 // piece 7) against JUCE's MessageManager: the same scenes played on JUCE's loop
 // and on Kalibre's own, side by side in this program, with the same answers.
+// What JUCE's loop did is kept, a file per system (References/app/), for a
+// program with no JUCE, which runs on Kalibre's own loop throughout (piece 8,
+// step e).
 #include "Check.h"
 #include "App.h"
 #include "BuiltFor.h"
 #include "Folders.h"
 #include "Messages.h"
+#include "References.h"
 #include "Threads.h"
-
-#include <juce_events/juce_events.h>
 
 #include <atomic>
 #include <chrono>
 #include <cmath>
 #include <mutex>
 #include <optional>
+#include <sstream>
 #include <string>
 #include <thread>
 #include <vector>
@@ -28,7 +31,10 @@
 
 namespace
 {
-// kf's messages on Kalibre's own loop while it's here, on JUCE's (the tests') after.
+namespace refs = kal::testing::references;
+
+// kf's messages on Kalibre's own loop while it's here, on JUCE's (the tests') after: in
+// a program without JUCE, on Kalibre's own throughout (started once, by the program).
 struct OnKalibresLoop
 {
     OnKalibresLoop() : was (kf::messages::getLoop())
@@ -160,7 +166,12 @@ std::vector<int> ticks (bool kalibres)
 
 TEST ("kf::app (0199 layer 7, piece 7): Kalibre's own message loop runs what's posted as JUCE's does: in order, one posted while running after what waited, an async update once, from several threads, the message thread held after what was queued, and runDispatchLoopUntil's time")
 {
-    const auto theirs = scene (false);
+   #if KALIBRE_TESTS_ASK_JUCE
+    const auto juceLive = scene (false);
+   #else
+    const std::vector<std::string> juceLive;
+   #endif
+    const auto theirs = refs::juceWordsOnThisSystem ("app/loop", juceLive);
     const auto mine = scene (true);
     CHECK_EQ (mine.size(), theirs.size());
     for (size_t i = 0; i < std::max (mine.size(), theirs.size()); ++i)
@@ -174,7 +185,21 @@ TEST ("kf::app (0199 layer 7, piece 7): Kalibre's own message loop runs what's p
 
 TEST ("kf::app (0199 layer 7, piece 7): kf's timers on Kalibre's own loop are called as often as on JUCE's, at 10 and 50 ms, on the message thread")
 {
+    // JUCE's counts, kept when recording: they're times, a few apart each run, so held
+    // within the same share as when JUCE's ran beside Kalibre's.
+   #if KALIBRE_TESTS_ASK_JUCE
     const auto theirs = ticks (false);
+    if (refs::recording())
+        refs::keepText (refs::perSystem ("app/timers"), kf::String (std::to_string (theirs[0]) + " " + std::to_string (theirs[1]) + " " + std::to_string (theirs[2])));
+   #else
+    std::vector<int> theirs;
+    {
+        std::istringstream in (refs::kept (refs::perSystem ("app/timers")).toStdString());
+        for (int n; in >> n;) theirs.push_back (n);
+    }
+    CHECK_EQ (theirs.size(), (size_t) 3);
+    theirs.resize (3);
+   #endif
     const auto mine = ticks (true);
     std::printf ("    in a second, JUCE's loop: %d at 10 ms, %d at 50 ms; Kalibre's: %d and %d\n", theirs[0], theirs[1], mine[0], mine[1]);
     CHECK (std::abs (mine[0] - theirs[0]) <= theirs[0] / 5 + 2);

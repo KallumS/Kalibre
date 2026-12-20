@@ -5,13 +5,16 @@
 
 #include "Clock.h"
 #include "Messages.h"
-#include "OwnTypesJuce.h"
-#include "JuceLook.h"
+#include <cctype>
+#include "App.h"
+#include "BuiltFor.h"
+#include "Image.h"
 #include "MidiFile.h"
 #include "Maths.h"
-#include "UiJuce.h"
+#include "Uikf.h"
+#include "Screens.h"
+#include "Theme.h"
 #include "Folders.h"
-#include "MessageLoop.h"
 #include "AudioFiles.h"
 #include "AudioBuffer.h"
 #include "DevicePanel.h"
@@ -26,7 +29,7 @@
 #include "ContainerProcessor.h"
 #include "Comp.h"
 #include "Song.h"
-#include "MainComponent.h"
+#include "MainView.h"
 #include "DeviceRack.h"
 #include "Chords.h"
 #include "Runs.h"
@@ -43,8 +46,17 @@
 #include "Arrange.h"
 #include "ArticulationManagerView.h"
 #include "PluginPictures.h"
+#include "PluginManagerView.h"
+#include "OwnPictures.h"   // tools/: a view drawn by a window of Kalibre's own (0199 layer 7, piece 8, step e)
 
-using namespace juce;
+#if KF_MAC
+ #include "WindowMac.h"
+#elif KF_WINDOWS
+ #include "WindowWin.h"
+#else
+ #include "WindowLinux.h"
+#endif
+
 using namespace kal;
 
 namespace
@@ -86,6 +98,81 @@ void playFor (Engine& e, double seconds)
         e.audioDeviceIOCallback (nullptr, 0, outs, 2, n);
     }
 }
+#if KF_MAC
+using OnScreen = kf::ui::MacWindow;
+#elif KF_WINDOWS
+using OnScreen = kf::ui::WindowsWindow;
+#else
+using OnScreen = kf::ui::LinuxWindow;
+#endif
+
+// The main view in a window of Kalibre's own on the screen, 1440 by 900, as the app's
+// (MainWindow): questions are asked over it in windows of their own, under its top bar
+// (0199 layer 7, piece 8, step e: a JUCE window, the questions inside it, before).
+struct Shown
+{
+    static OnScreen::Options options()
+    {
+        OnScreen::Options o;
+        o.title = "KalibreRender";
+        o.frame = { 40, 40, 1440, 900 };
+        return o;
+    }
+    explicit Shown (Controller& c) : main (c), window (main, options())
+    {
+        main.setOpaque (true);
+        window.show (true);
+        ui::setHostView (&main, &main.topBar());
+    }
+    ~Shown()
+    {
+        if (ui::hostView() == &main) ui::setHostView (nullptr, nullptr);
+        window.hide();
+    }
+    MainView* operator->() { return &main; }
+    int getWidth() const { return main.getWidth(); }
+    void repaint() { main.repaint(); }
+
+    // What the window shows (only `part` of it, if given), a question open over it drawn
+    // in its place, as on the screen.
+    kf::draw::Image picture (float scale, std::optional<kf::draw::IntRect> part = {})
+    {
+        main.resized();
+        kf::messages::runDispatchLoopUntil (50);
+        const auto whole = render::pictureOf (main, scale);
+        auto* asked = uikf::askedOnScreen();
+        const auto at = uikf::screenArea (main);
+        const auto qAt = asked != nullptr ? uikf::screenArea (*asked) : std::nullopt;
+        kf::draw::Image both = whole;
+        if (asked != nullptr && at && qAt)
+        {
+            const auto question = render::pictureOf (*asked, scale);
+            both = kf::draw::Image::drawn (main.getWidth(), main.getHeight(), scale, [&] (kf::draw::Canvas& g)
+            {
+                g.drawPicture (whole.shared(), { 0, 0, (float) main.getWidth(), (float) main.getHeight() }, 1.0f);
+                g.drawPicture (question.shared(), { (float) (qAt->x - at->x), (float) (qAt->y - at->y), (float) qAt->w, (float) qAt->h }, 1.0f);
+            });
+        }
+        if (! part) return both;
+        const auto r = part->getIntersection ({ 0, 0, main.getWidth(), main.getHeight() });
+        return both.clipped (kf::roundToInt ((float) r.x * scale), kf::roundToInt ((float) r.y * scale),
+                             kf::roundToInt ((float) r.w * scale), kf::roundToInt ((float) r.h * scale));
+    }
+
+    MainView main;
+    OnScreen window;
+};
+
+// A view of Kalibre's own inside another.
+template <typename V, typename Pred> V* findView (kf::ui::View& in, Pred ok)
+{
+    for (auto* ch : in.children())
+    {
+        if (auto* found = findView<V> (*ch, ok)) return found;
+        if (auto* v = dynamic_cast<V*> (ch); v != nullptr && ok (*v)) return v;
+    }
+    return nullptr;
+}
 } // namespace
 
 int main (int argc, char** argv)
@@ -97,11 +184,12 @@ int main (int argc, char** argv)
     // Mac, the renderer wrote their real settings and an autosave (13 December).
     const auto scratch = kf::File::getSpecialLocation (kf::File::tempDirectory)
                              .getChildFile ("kalibre-render-" + kf::String (kf::time::nowMs()));
-    kf::folders::useInstead (toJuce (scratch));
-    ScopedJuceInitialiser_GUI gui;
-    kal::useJuceMessageLoop();   // kf's messages and timers (0194, layer 4)
-    theme::JuceLook look;
-    LookAndFeel::setDefaultLookAndFeel (&look);
+    kf::folders::useInstead (scratch);
+    // kf's messages and timers on the system's own loop (0199 layer 7, piece 8, step e:
+    // JUCE's before), and Kalibre's look.
+    kf::app::useSystemLoop (argc, const_cast<const char**> (argv));
+    uikf::setUpSystem();
+    theme::LookAndFeel look;
     const kf::File out = argc > 1 ? kf::File::getCurrentWorkingDirectory().getChildFile (argv[1]) : kf::File::getCurrentWorkingDirectory();
     const float scale = argc > 2 ? (float) atof (argv[2]) : 1.0f;
     out.createDirectory();
@@ -155,41 +243,46 @@ int main (int argc, char** argv)
         // Pictures of three of them (0138), made-up windows drawn here: knobs on a panel, keys under an instrument's.
         pictures::setFolder (pluginFolder.getChildFile ("Plug-in Pictures"));
         {
-            auto mock = [] (Colour panel, Colour knob, bool keys)
+            auto mock = [] (kf::draw::Colour panel, kf::draw::Colour knob, bool keys)
             {
-                Image img (Image::RGB, 900, 520, true);
-                Graphics g (img);
-                g.setGradientFill (ColourGradient (panel.brighter (0.15f), 0, 0, panel.darker (0.3f), 0, 520, false));
-                g.fillAll();
-                g.setColour (panel.darker (0.5f));
-                g.fillRect (0, 0, 900, 48);
-                for (int i = 0; i < 6; ++i)
+                using kf::draw::Colour;
+                return kf::draw::Image::drawn (900, 520, 1.0f, [&] (kf::draw::Canvas& g)
                 {
-                    const float cx = 90.0f + (float) i * 144.0f, cy = keys ? 150.0f : 230.0f;
-                    g.setColour (panel.darker (0.6f));
-                    g.fillEllipse (cx - 46, cy - 46, 92, 92);
-                    g.setColour (knob);
-                    g.drawEllipse (cx - 40, cy - 40, 80, 80, 6.0f);
-                    g.drawLine (cx, cy, cx + 30.0f * std::sin ((float) i), cy - 30.0f * std::cos ((float) i), 6.0f);
-                }
-                if (keys)
-                {
-                    g.setColour (Colours::white);
-                    g.fillRect (20, 330, 860, 170);
-                    g.setColour (Colours::black);
-                    for (int k = 0; k < 30; ++k) g.fillRect (20 + k * 29, 330, 1, 170);
-                    for (int k = 0; k < 30; ++k) if (k % 7 != 2 && k % 7 != 6) g.fillRect (20 + k * 29 + 19, 330, 18, 100);
-                }
-                return img;
+                    for (int y = 0; y < 520; ++y)   // lighter at the top, darker at the bottom
+                    {
+                        g.setColour (panel.brighter (0.15f).interpolatedWith (panel.darker (0.3f), (float) y / 520.0f));
+                        g.fillRect ({ 0, (float) y, 900, 1 });
+                    }
+                    g.setColour (panel.darker (0.5f));
+                    g.fillRect ({ 0, 0, 900, 48 });
+                    for (int i = 0; i < 6; ++i)
+                    {
+                        const float cx = 90.0f + (float) i * 144.0f, cy = keys ? 150.0f : 230.0f;
+                        g.setColour (panel.darker (0.6f));
+                        g.fillEllipse ({ cx - 46, cy - 46, 92, 92 });
+                        g.setColour (knob);
+                        g.drawEllipse ({ cx - 40, cy - 40, 80, 80 }, 6.0f);
+                        g.drawLine ({ cx, cy }, { cx + 30.0f * std::sin ((float) i), cy - 30.0f * std::cos ((float) i) }, 6.0f);
+                    }
+                    if (keys)
+                    {
+                        g.setColour (Colour (0xffffffffu));
+                        g.fillRect ({ 20, 330, 860, 170 });
+                        g.setColour (Colour (0xff000000u));
+                        for (int k = 0; k < 30; ++k) g.fillRect ({ (float) (20 + k * 29), 330, 1, 170 });
+                        for (int k = 0; k < 30; ++k) if (k % 7 != 2 && k % 7 != 6) g.fillRect ({ (float) (20 + k * 29 + 19), 330, 18, 100 });
+                    }
+                });
             };
             auto describe = [&] (const kf::String& name)
             {
                 for (auto& d : plugins.known().getTypes()) if (d.name == name) return d;
                 return kf::plugins::Description();
             };
-            pictures::keep (kfImageOf (mock (Colour (0xff2b3240), Colour (0xffe0a040), true)), describe ("Kontakt 8"));
-            pictures::keep (kfImageOf (mock (Colour (0xff5a3b2a), Colour (0xfff0d8b0), true)), describe ("Pianoteq 9"));
-            pictures::keep (kfImageOf (mock (Colour (0xff1f3d4a), Colour (0xff70e0d0), false)), describe ("ValhallaFutureVerb"));
+            using kf::draw::Colour;
+            pictures::keep (mock (Colour (0xff2b3240u), Colour (0xffe0a040u), true), describe ("Kontakt 8"));
+            pictures::keep (mock (Colour (0xff5a3b2au), Colour (0xfff0d8b0u), true), describe ("Pianoteq 9"));
+            pictures::keep (mock (Colour (0xff1f3d4au), Colour (0xff70e0d0u), false), describe ("ValhallaFutureVerb"));
         }
         Engine engine (plugins);
         Controller c (engine);
@@ -232,35 +325,23 @@ int main (int argc, char** argv)
         // Its window is never on the screen: the devices' panels open in the rack anyway,
         // on the Mac too (the picture tests do the same, TestPictures.cpp).
         DeviceRack::pluginsNeedAWindow = false;
-        MainComponent window (c);
+        Shown window (c);
         window->setTextSize (1.0f);
-        window.setSize (1440, 900);
         c.say ("This is the message line: what just happened, with Undo; then what is chosen, or what the pointer is over.", false, true);
 
         auto shoot = [&] (const kf::String& name)
         {
-            window->resized();
-            kf::messages::runDispatchLoopUntil (50);
-            auto image = window.createComponentSnapshot (window.getLocalBounds(), true, scale);
-            PNGImageFormat png;
-            const auto f = out.getChildFile (name + ".png");
-            f.deleteFile();
-            FileOutputStream s (toJuce (f));   // JUCE's PNG writer takes JUCE's stream
-            png.writeImageToStream (image, s);
-            std::printf ("wrote %s\n", f.getFullPathName().toRawUTF8());
+            render::writePng (window.picture (scale), out.getChildFile (name + ".png"));
         };
         // A part of the window, for the homepage's smaller pictures.
-        auto shootArea = [&] (const kf::String& name, Rectangle<int> area)
+        auto shootArea = [&] (const kf::String& name, kf::draw::IntRect area)
         {
-            window->resized();
-            kf::messages::runDispatchLoopUntil (50);
-            auto image = window.createComponentSnapshot (area.getIntersection (window.getLocalBounds()), true, scale);
-            PNGImageFormat png;
-            const auto f = out.getChildFile (name + ".png");
-            f.deleteFile();
-            FileOutputStream s (toJuce (f));   // JUCE's PNG writer takes JUCE's stream
-            png.writeImageToStream (image, s);
-            std::printf ("wrote %s\n", f.getFullPathName().toRawUTF8());
+            render::writePng (window.picture (scale, area), out.getChildFile (name + ".png"));
+        };
+        // A view of its own (a window's contents), drawn in a window of Kalibre's own off the screen.
+        auto shootView = [&] (kf::ui::View& v, const kf::String& name)
+        {
+            render::shoot (v, scale, out.getChildFile (name + ".png"));
         };
         c.zoneTab = ZoneTab::Devices;
         c.viewChanged();
@@ -273,29 +354,29 @@ int main (int argc, char** argv)
         // them on one sheet, two across, each named, for the user guide.
         {
             const int n = (int) theme::palettes().size(), cellW = 720, cellH = 450 + 28;
-            Image sheet (Image::RGB, cellW * 2, cellH * ((n + 1) / 2), true);
-            Graphics sg (sheet);
-            sg.fillAll (Colour (0xff111419));
+            std::vector<std::pair<kf::String, kf::draw::Image>> each;
             for (int i = 0; i < n; ++i)
             {
                 window->setTheme (i);
                 kf::messages::runDispatchLoopUntil (50);
                 const kf::String name (theme::palettes()[(size_t) i].name);
                 shoot ("theme-" + kf::String (i) + "-" + name.toLowerCase().replace (" ", "-"));
-                window->resized();
-                const auto image = window.createComponentSnapshot (window.getLocalBounds(), true, 1.0f);
-                const int x = (i % 2) * cellW, y = (i / 2) * cellH;
-                sg.setColour (Colour (0xffDDE1E7));
-                sg.setFont (kal::JuceCanvas::fontFor (theme::font (15.0f)));
-                sg.drawText (toJuce (name), x + 10, y, cellW - 20, 28, Justification::centredLeft, false);
-                sg.drawImage (image, x, y + 28, cellW, cellH - 28, 0, 0, image.getWidth(), image.getHeight());
+                each.emplace_back (name, window.picture (1.0f));
             }
-            PNGImageFormat png;
-            const auto f = out.getChildFile ("themes.png");
-            f.deleteFile();
-            FileOutputStream st (toJuce (f));   // JUCE's PNG writer takes JUCE's stream
-            png.writeImageToStream (sheet, st);
-            std::printf ("wrote %s\n", f.getFullPathName().toRawUTF8());
+            const auto sheet = kf::draw::Image::drawn (cellW * 2, cellH * ((n + 1) / 2), 1.0f, [&] (kf::draw::Canvas& sg)
+            {
+                sg.setColour (kf::draw::Colour (0xff111419u));
+                sg.fillAll();
+                for (int i = 0; i < n; ++i)
+                {
+                    const float x = (float) ((i % 2) * cellW), y = (float) ((i / 2) * cellH);
+                    sg.setColour (kf::draw::Colour (0xffDDE1E7u));
+                    sg.setFont (theme::font (15.0f));
+                    sg.drawText (each[(size_t) i].first, { x + 10, y, (float) cellW - 20, 28 }, kf::draw::centredLeft, false);
+                    sg.drawPicture (each[(size_t) i].second.shared(), { x, y + 28, (float) cellW, (float) cellH - 28 }, 1.0f);
+                }
+            });
+            render::writePng (sheet, out.getChildFile ("themes.png"));
         }
         window->setTheme (0);
         shoot ("2-piano-roll");
@@ -432,19 +513,10 @@ int main (int argc, char** argv)
             ExportJob stems; stems.name = "Stems"; stems.what = ExportJob::What::AddingStems;
             ExportJob loop; loop.name = "Game Loop"; loop.what = ExportJob::What::Loop; loop.span = ExportJob::Span::Loop;
             c.project.exportQueue = { mix, stems, loop };
-            const auto screen = Desktop::getInstance().getDisplays().getPrimaryDisplay()->userArea;   // as asked (0197 layer 6)
-            kf::ui::QuestionView queue (orchestra::exportQueueWindow (c), (float) screen.getWidth(), (float) screen.getHeight());
-            uikf::JuceView w (queue);
-            w.setBounds (uikf::toJuce (queue.bounds()));
-            w.setVisible (true);
-            kf::messages::runDispatchLoopUntil (50);
-            auto image = w.createComponentSnapshot (w.getLocalBounds(), true, scale);
-            PNGImageFormat png;
-            const auto f = out.getChildFile ("61-export-queue.png");
-            f.deleteFile();
-            FileOutputStream s (toJuce (f));   // JUCE's PNG writer takes JUCE's stream
-            png.writeImageToStream (image, s);
-            std::printf ("wrote %s\n", f.getFullPathName().toRawUTF8());
+            const auto screen = kf::ui::mainScreen() ? kf::ui::mainScreen()->usable() : kf::draw::IntRect { 0, 0, 1440, 900 };   // as asked (0197 layer 6)
+            kf::ui::QuestionView queue (orchestra::exportQueueWindow (c), (float) screen.w, (float) screen.h);
+            queue.setBounds ({ 0, 0, queue.bounds().w, queue.bounds().h });
+            shootView (queue, "61-export-queue");
             c.project.exportQueue.clear();
         }
         // Loading as needed on: each track's Keep Loaded button, the Keys' lit (0167).
@@ -474,18 +546,21 @@ int main (int argc, char** argv)
             c.refresh();
             window->resized();
             kf::messages::runDispatchLoopUntil (50);
-            Rectangle<int> headers;
-            std::function<void (Component&)> find = [&] (Component& comp)
+            kf::draw::IntRect headers;
+            std::function<void (kf::ui::View&)> find = [&] (kf::ui::View& v)
             {
-                for (auto* ch : comp.getChildren())
+                for (auto* ch : v.children())
                 {
-                    if (auto* h = dynamic_cast<uikf::JuceView*> (ch); h && uikf::viewIn<TrackHeader> (h) != nullptr && h->isVisible()
-                        && std::find (armed.begin(), armed.end(), uikf::viewIn<TrackHeader> (h)->id) != armed.end())
-                        headers = headers.isEmpty() ? window.getLocalArea (h, h->getLocalBounds()) : headers.getUnion (window.getLocalArea (h, h->getLocalBounds()));
+                    if (auto* h = dynamic_cast<TrackHeader*> (ch); h && h->isVisible()
+                        && std::find (armed.begin(), armed.end(), h->id) != armed.end())
+                    {
+                        const auto a = window.window.window().areaOf (*h).getSmallestIntegerContainer();
+                        headers = headers.isEmpty() ? a : headers.getUnion (a);
+                    }
                     find (*ch);
                 }
             };
-            find (window);
+            find (window.main);
             if (! headers.isEmpty()) shootArea ("55-arm-four-ways", headers.expanded (4));
             for (auto id : armed) c.project.track (id)->armed = false;
             c.refresh();
@@ -617,7 +692,7 @@ int main (int argc, char** argv)
                 askTransients (c, "Split at Transients", { { vocalClip, {} } }, [] (double) {});
                 kf::messages::runDispatchLoopUntil (50);
                 shoot ("51-split-at-transients");
-                if (auto* m = Component::getCurrentlyModalComponent()) m->exitModalState (0);
+                if (auto* a = uikf::askedOnScreen()) a->answer (0);
                 kf::messages::runDispatchLoopUntil (50);
             }
         }
@@ -838,17 +913,10 @@ int main (int argc, char** argv)
         shoot ("14-meters");
         // The Plug-in Manager's window (decision 0047), its contents drawn on their own.
         {
-            uikf::Carried<PluginManagerView> manager (c);   // Kalibre's own view (0197)
+            PluginManagerView manager (c);   // Kalibre's own view (0197)
             manager.setSize (1040, 560);
-            manager->refresh();
-            kf::messages::runDispatchLoopUntil (50);
-            auto image = manager.createComponentSnapshot (manager.getLocalBounds(), true, scale);
-            PNGImageFormat png;
-            const auto f = out.getChildFile ("15-plugin-manager.png");
-            f.deleteFile();
-            FileOutputStream s (toJuce (f));   // JUCE's PNG writer takes JUCE's stream
-            png.writeImageToStream (image, s);
-            std::printf ("wrote %s\n", f.getFullPathName().toRawUTF8());
+            manager.refresh();
+            shootView (manager, "15-plugin-manager");
         }
         // The Articulation Manager's window (decision 0072): Note Position Fixer's test maps imported.
         {
@@ -860,22 +928,13 @@ int main (int argc, char** argv)
             // Two articulations given their own delays (decision 0082).
             c.setArticulationDelay ("Violins", { 0 }, -40);
             c.setArticulationDelay ("Violins", { 2 }, 25);
-            uikf::Carried<ArticulationManagerView> manager (c);   // Kalibre's own view (0197)
+            ArticulationManagerView manager (c);   // Kalibre's own view (0197)
             manager.setSize (900, 420);
-            manager->refresh();
-            for (int i = 0; i < (int) manager->shownRows().size(); ++i)
-                if (manager->shownRows()[(size_t) i].map.name == "Violins") manager->choose (i);
-            manager->chooseArticulation (0);
-            kf::messages::runDispatchLoopUntil (50);
-            auto image = manager.createComponentSnapshot (manager.getLocalBounds(), true, scale);
-            PNGImageFormat png;
-            const auto f = out.getChildFile ("24-articulation-manager.png");
-            f.deleteFile();
-            {
-                FileOutputStream s (toJuce (f));   // JUCE's PNG writer takes JUCE's stream
-                png.writeImageToStream (image, s);
-            }
-            std::printf ("wrote %s\n", f.getFullPathName().toRawUTF8());
+            manager.refresh();
+            for (int i = 0; i < (int) manager.shownRows().size(); ++i)
+                if (manager.shownRows()[(size_t) i].map.name == "Violins") manager.choose (i);
+            manager.chooseArticulation (0);
+            shootView (manager, "24-articulation-manager");
             // A folder imported with its folders, as Art Conductor's are filed (0185).
             {
                 const auto top = c.articulationFolder.getChildFile ("Art Conductor");
@@ -885,16 +944,10 @@ int main (int argc, char** argv)
                     fixtures.getChildFile ("Test Strings.expressionmap").copyFileTo (top.getChildFile (lib).getChildFile ("Strings.expressionmap"));
                 }
                 c.importArticulationMaps ({ top });
-                manager->refresh();
-                for (int i = 0; i < (int) manager->shownRows().size(); ++i)
-                    if (kf::String (manager->shownRows()[(size_t) i].map.folder).contains ("Albion")) { manager->choose (i); break; }
-                kf::messages::runDispatchLoopUntil (50);
-                const auto folders = manager.createComponentSnapshot (manager.getLocalBounds(), true, scale);
-                const auto g = out.getChildFile ("24b-articulation-folders.png");
-                g.deleteFile();
-                FileOutputStream s (toJuce (g));   // JUCE's PNG writer takes JUCE's stream
-                png.writeImageToStream (folders, s);
-                std::printf ("wrote %s\n", g.getFullPathName().toRawUTF8());
+                manager.refresh();
+                for (int i = 0; i < (int) manager.shownRows().size(); ++i)
+                    if (kf::String (manager.shownRows()[(size_t) i].map.folder).contains ("Albion")) { manager.choose (i); break; }
+                shootView (manager, "24b-articulation-folders");
             }
             c.dismiss();
         }
@@ -1042,16 +1095,9 @@ int main (int argc, char** argv)
         }
         // Fix Note Timings and Volume's question (decision 0085).
         {
-            auto w = uikf::toJuce (Arrange::fixNotesDialog ({}));
-            w->setVisible (true);
-            kf::messages::runDispatchLoopUntil (50);
-            auto image = w->createComponentSnapshot (w->getLocalBounds(), true, scale);
-            PNGImageFormat png;
-            const auto f = out.getChildFile ("27-fix-note-timings-and-volume.png");
-            f.deleteFile();
-            FileOutputStream s (toJuce (f));   // JUCE's PNG writer takes JUCE's stream
-            png.writeImageToStream (image, s);
-            std::printf ("wrote %s\n", f.getFullPathName().toRawUTF8());
+            kf::ui::QuestionView w (Arrange::fixNotesDialog ({}), 1440.0f, 900.0f);   // its own window, as asked
+            w.setBounds ({ 0, 0, w.bounds().w, w.bounds().h });
+            shootView (w, "27-fix-note-timings-and-volume");
         }
         // Each note's own delay in the piano roll's lane (decision 0082).
         {
@@ -1064,45 +1110,26 @@ int main (int argc, char** argv)
                 c.focusTrack = c.project.tracks[1].id;
                 c.selectClip (clip);
                 c.refresh();
-                uikf::Carried<PianoRoll> roll (c);
+                PianoRoll roll (c);
                 roll.setSize (1100, 420);
-                roll->showLane (-6);
-                kf::messages::runDispatchLoopUntil (50);
-                auto image = roll.createComponentSnapshot (roll.getLocalBounds(), true, scale);
-                PNGImageFormat png;
-                const auto f = out.getChildFile ("26-note-delay-lane.png");
-                f.deleteFile();
-                FileOutputStream s (toJuce (f));   // JUCE's PNG writer takes JUCE's stream
-                png.writeImageToStream (image, s);
-                std::printf ("wrote %s\n", f.getFullPathName().toRawUTF8());
+                roll.showLane (-6);
+                shootView (roll, "26-note-delay-lane");
                 for (auto& n : c.project.clip (clip)->midi.notes) n.delayMs = 0;
                 c.refresh();
             }
         }
         // The toolbox (decision 0092): Control-right-click over the arrangement and the piano roll.
         {
-            auto snap = [&] (Component& comp, const kf::String& name)
-            {
-                kf::messages::runDispatchLoopUntil (50);
-                auto image = comp.createComponentSnapshot (comp.getLocalBounds(), true, scale);
-                PNGImageFormat png;
-                const auto f = out.getChildFile (name + ".png");
-                f.deleteFile();
-                FileOutputStream s (toJuce (f));   // JUCE's PNG writer takes JUCE's stream
-                png.writeImageToStream (image, s);
-                std::printf ("wrote %s\n", f.getFullPathName().toRawUTF8());
-            };
+            auto snap = [&] (kf::ui::View& v, const kf::String& name) { shootView (v, name); };
             c.chooseTool (tools::Area::Arrange, tools::Tool::Split);
             {
-                uikf::Carried<ToolBox> box (c, tools::Area::Arrange);   // Kalibre's own view (0197)
-                box.setSize (box->getWidth(), box->getHeight());
-                box->hovered = 6;   // the pointer on Mute
+                ToolBox box (c, tools::Area::Arrange);   // Kalibre's own view (0197)
+                box.hovered = 6;   // the pointer on Mute
                 snap (box, "28-toolbox-arrangement");
             }
             c.chooseTool (tools::Area::Roll, tools::Tool::Line, 2);
             {
-                uikf::Carried<ToolBox> box (c, tools::Area::Roll);
-                box.setSize (box->getWidth(), box->getHeight());
+                ToolBox box (c, tools::Area::Roll);
                 snap (box, "29-toolbox-piano-roll");
             }
             // A range on two tracks, and muted notes drawn hollow.
@@ -1355,23 +1382,13 @@ int main (int argc, char** argv)
             if (kf::String (id) == "orchestration-helper")
             {
                 // Typed into its search box, as from the keyboard.
-                // Its panel, Kalibre's own view, carried in the rack's JUCE clip (until piece 6's step 5).
-                std::function<kal::DevicePanel* (Component&)> find = [&] (Component& in) -> kal::DevicePanel*
-                {
-                    for (auto* ch : in.getChildren())   // the innermost: the script's own window
-                    {
-                        if (auto* r = find (*ch)) return r;
-                        if (auto* carrier = dynamic_cast<kal::uikf::JuceView*> (ch))
-                            if (auto* ed = dynamic_cast<kal::DevicePanel*> (&carrier->view); ed && ed->device.getName() == "Orchestration Helper") return ed;
-                    }
-                    return nullptr;
-                };
-                auto* ed = find (window);
+                // Its panel, Kalibre's own view in the rack (the innermost: the script's own window).
+                auto* ed = findView<kal::DevicePanel> (window.main, [] (kal::DevicePanel& p) { return p.device.getName() == "Orchestration Helper"; });
                 if (ed != nullptr)
                 {
                     // To the script's view, which takes the keys.
-                    for (auto ch : juce::String ("trombone"))
-                        for (auto* v : ed->children()) if (v->keyPressed (kal::uikf::toKf (KeyPress ((int) ch, 0, ch)))) break;
+                    for (auto ch : std::string ("trombone"))
+                        for (auto* v : ed->children()) if (v->keyPressed (kf::ui::Key (std::toupper ((unsigned char) ch), {}, (char32_t) ch))) break;
                     for (int i = 0; i < 12; ++i) kf::messages::runDispatchLoopUntil (40);
                     shoot ("23-orchestration-helper-search");
                 }
@@ -1395,21 +1412,21 @@ int main (int argc, char** argv)
         {
             window->exportChoices();
             shoot ("38-export-window");
-            if (auto* a = uikf::askedIn (window)) a->answer (0);
+            if (auto* a = uikf::askedOnScreen()) a->answer (0);
             kf::messages::runDispatchLoopUntil (50);
         }
         // File > Import...: every import in one window (0189).
         {
             window->importChoices();
             shoot ("38-import-window");
-            if (auto* a = uikf::askedIn (window)) a->answer (0);
+            if (auto* a = uikf::askedOnScreen()) a->answer (0);
             kf::messages::runDispatchLoopUntil (50);
         }
         // What Export the Mix asks first (0097).
         {
             window->exportAudio (false);
             shoot ("38-export-question");
-            if (auto* a = uikf::askedIn (window)) a->answer (0);
+            if (auto* a = uikf::askedOnScreen()) a->answer (0);
             kf::messages::runDispatchLoopUntil (50);
         }
             // Kalibre Sampler cutting a drum loop at its hits, a key each (0095).
@@ -1568,7 +1585,6 @@ int main (int argc, char** argv)
         kf::messages::runDispatchLoopUntil (300);
         shoot ("40-random-song");
     }
-    LookAndFeel::setDefaultLookAndFeel (nullptr);
     scratch.deleteRecursively();
     kf::folders::useInstead ({});
     return 0;

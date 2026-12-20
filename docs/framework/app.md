@@ -37,6 +37,12 @@ engine and opens the window, `systemRequestedQuit` checks the song is saved,
 `shutdown` lets everything go, `anotherInstanceStarted` opens a song handed
 on. The plug-in scanner's helper and a plug-in apart's helper aren't apps:
 they take the system's loop with `useSystemLoop` and hide their Dock icon.
+So do the test program, KalibreRender and KalibreBench (0199 layer 7, piece
+8, step e). The system's side starts once: a second `useSystemLoop` (or
+`system::start`) changes nothing, as a second `ScopedJuceInitialiser_GUI`
+didn't in JUCE (found by the loop's own tests, which start it themselves,
+run in a test program already on it: a second start had left the first
+message channel orphaned, so nothing posted ran).
 
 ## How to use it
 

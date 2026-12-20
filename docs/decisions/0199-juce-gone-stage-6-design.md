@@ -1894,16 +1894,39 @@ switch, as the window's and the audio files' do.
      JUCE while it's here, not kept. The tests load the JUCE-made test
      plug-ins still; the own-made ones, held to them line by line and
      sample by sample, take their place in e.)
-  e. **The test program and the tools on Kalibre's own loop**
-     (`kf::app::useSystemLoop`); the JUCE half deleted (`UiJuce`,
-     `JuceLook`, `DrawJuce`, `MainComponent`, `EditorsJuce.h`,
-     `OwnTypesJuce.h`, `PluginPicturesJuce`, `MessageLoop`); KalibreRender
-     and KalibreBench draw the main view in Kalibre's own window
-     (`tools/OwnPictures.h`: a view drawn off the screen by a window of
-     Kalibre's own, written as a PNG; not yet built). Found in trying it:
-     a question (File > Export's) is a small window of its own with
-     Kalibre's windows, not drawn over the main view as JUCE's was, so the
-     user guide's pictures of questions change: each render looked at.
+  e. **The test program and the tools on Kalibre's own loop** (done, 20
+     December). With no JUCE to ask, the test program starts on
+     `kf::app::useSystemLoop` (with JUCE, on JUCE's loop still, to ask it);
+     KalibreRender and KalibreBench always do, and draw the main view in a
+     window of Kalibre's own on the screen, as the app's (`tools/OwnPictures.h`:
+     a view drawn by its window into a picture, written as a PNG), a
+     question open over it drawn in its place, a view of its own (the Plug-in
+     Manager, a question alone, the toolbox) in a window of its own off the
+     screen. The benchmark's window numbers are the system's own drawing now
+     (JUCE's software drawing before: not comparable across the change), and
+     `ui.type` (JUCE's text box) is gone. The JUCE half (`UiJuce`, `JuceLook`,
+     `DrawJuce`, `MainComponent`, `EditorsJuce.h`, `OwnTypesJuce.h`,
+     `PluginPicturesJuce`, `MessageLoop`) is out of the app, into
+     `Tests/App/JuceSide/`, built only into the test program for the tests
+     that still ask JUCE, and deleted with JUCE's fetch (piece 9). The tests
+     already load the own-made test plug-ins; the JUCE-made ones are only
+     compared with, and those comparisons go with JUCE's plug-in maker.
+     Proved by a second build of the tests with `KALIBRE_TESTS_ASK_JUCE=0`
+     (`build-nojuce`, from the same local copies: nothing fetched): every
+     allowed app test run alone in it, 774, against the kept answers. Found
+     by that run: a second start of the system's loop (the loop's own tests
+     start it, in a program already on it) left its first message channel
+     orphaned: now a second start changes nothing, as JUCE's initialiser;
+     the loop's and timers' tests compared JUCE's loop live only, so its
+     answers are kept now (`References/app/`); three of step c's tests
+     (combo box, label, list) set the look only while JUCE was here; and
+     the test plug-in's file time, kept in step d's LV2 answers, changes
+     with each build: named "the bundle's time" now. Left open: without
+     JUCE the combo box test's first Mac list doesn't open (with JUCE it
+     does, each time: JUCE's own window in that test seems to bring the
+     program forward): look at it before JUCE goes. The renderer ran whole
+     (105 pictures, 20 December); the questions, the parts of the window,
+     the themes sheet and the windows drawn alone were looked at.
 - Build 897's rerun (16 December): the Mac's buffer sizes were the same
   both ways this time (the extra lines said Kalibre reads 16 to 4096 where
   the device says 15 to 4096, as JUCE); the no-denormals test was already

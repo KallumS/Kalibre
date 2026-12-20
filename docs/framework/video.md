@@ -10,7 +10,7 @@ JUCE, each proved against JUCE's `VideoComponent`; Linux has none, as JUCE
 has none.
 **Code:** `Source/Framework/Video.h`, `VideoMac.mm`, `VideoWin.cpp`, `VideoNone.cpp`;
 `Source/App/VideoView.*` (the tab); JUCE's windows place it through
-`JuceView::HostedPlacer` (`Source/App/UiJuce.cpp`) · **Tests:** the two
+`JuceView::HostedPlacer` (`Tests/App/JuceSide/UiJuce.cpp` (the tests' JUCE half, out of the app since 0199 layer 7, piece 8, step e)) · **Tests:** the two
 "stage 6 (0199, layer 6): …film…" tests in `Tests/App/TestOwnLeftovers.cpp`
 (the test film made by `Tests/App/TestOwnLeftoversMac.mm`) · **Decision:**
 0199 (the Video tab, 0046)

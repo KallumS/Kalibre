@@ -41,6 +41,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdio>
 #include <cstdlib>
 #include <cstring>
 #include <functional>
@@ -93,16 +94,26 @@ std::vector<std::string> linesOf (const kf::String& xml)
     for (auto& l : kf::fromLines (xml.replace (bundle, "<bundle>"))) if (l.trim().isNotEmpty()) out.push_back (l.toStdString());
     return out;
 }
+// The bundle's time in words, where a description gives it: it's when the test plug-in
+// was built, so the kept lines mustn't hold it (each build's is its own).
+std::vector<std::string> bundleTimeNamed (std::vector<std::string> lines)
+{
+    char hex[32];
+    std::snprintf (hex, sizeof (hex), "fileTime=\"%llx\"", (unsigned long long) kf::File (KALIBRE_TEST_LV2).getLastModificationTime());
+    for (auto& l : lines)
+        if (const auto at = l.find (hex); at != std::string::npos) l.replace (at, std::strlen (hex), "fileTime=\"(the bundle's time)\"");
+    return lines;
+}
 std::vector<std::string> xmlOf (kf::plugins::Description d)
 {
     d.lastInfoUpdateTime = 0;
-    return linesOf (d.createXml()->toString());
+    return bundleTimeNamed (linesOf (d.createXml()->toString()));
 }
 #if KAL_ASK_JUCE_LV2
 std::vector<std::string> xmlOf (juce::PluginDescription d)
 {
     d.lastInfoUpdateTime = {};
-    return linesOf (kf::String (d.createXml()->toString().toStdString()));
+    return bundleTimeNamed (linesOf (kf::String (d.createXml()->toString().toStdString())));
 }
 #endif
 } // namespace

@@ -6,6 +6,7 @@
 
 #import <AppKit/AppKit.h>
 
+#include <utility>
 #include <atomic>
 #include <chrono>
 
@@ -120,6 +121,10 @@ namespace kf::app
 {
 void system::start (int, const char*[])
 {
+    // Started once: a second start changes nothing, as JUCE's ScopedJuceInitialiser_GUI
+    // (numScopedInitInstances), so a test on Kalibre's own loop needn't know who began it.
+    static bool started = false;
+    if (std::exchange (started, true)) return;
     @autoreleasepool { [NSApplication sharedApplication]; }
     runLoop = CFRunLoopGetMain();
     CFRunLoopSourceContext context {};

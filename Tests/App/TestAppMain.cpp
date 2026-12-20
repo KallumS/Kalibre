@@ -1,19 +1,28 @@
-// The window's and the engine's tests: JUCE is up, no audio device is needed.
+// The window's and the engine's tests, on Kalibre's own loop (0199 layer 7, piece 8,
+// step e); no audio device is needed. While JUCE is here to ask (its answers recorded,
+// KALIBRE_TESTS_ASK_JUCE), JUCE is up and its loop is the loop, as before: the tests'
+// JUCE side needs it (on Linux JUCE's loop is its own, not the system's).
+#include "References.h"   // KALIBRE_TESTS_ASK_JUCE
 #include "Check.h"
 #include "Clock.h"
 #include "Editors.h"
 #include "BuiltFor.h"   // KF_MAC, KF_WINDOWS, KF_LINUX (0199 layer 7)
 
-#include <juce_gui_basics/juce_gui_basics.h>
+#if KALIBRE_TESTS_ASK_JUCE
+ #include <juce_gui_basics/juce_gui_basics.h>
+ #include "MessageLoop.h"
+ #include "UiJuce.h"
+#endif
 
+#include "App.h"
+#include "Files.h"
 #include "PluginManager.h"
 #include "Folders.h"
-#include "MessageLoop.h"
 #include "PluginApart.h"
 #include "AuHost.h"
 #include "CrashReports.h"
 #include "CrashContext.h"
-#include "UiJuce.h"
+#include "Uikf.h"
 
 #include <cstring>
 
@@ -33,9 +42,9 @@ int main (int argc, char** argv)
     const bool helper = argc > 1 && (std::strcmp (argv[1], kal::PluginManager::workerFlag) == 0
                                      || std::strcmp (argv[1], kal::PluginApart::helperFlag) == 0
                                      || std::strcmp (argv[1], "--kalibre-crash") == 0);
-    const auto scratch = juce::File::getSpecialLocation (juce::File::tempDirectory)
-                             .getChildFile ("kalibre-app-tests-" + juce::String (kf::time::nowMs()));
-    if (! helper && kf::folders::movedTo() == juce::File()) kf::folders::useInstead (scratch);
+    const auto scratch = kf::File::getSpecialLocation (kf::File::tempDirectory)
+                             .getChildFile (kf::String ("kalibre-app-tests-") + kf::String (std::to_string (kf::time::nowMs())));
+    if (! helper && kf::folders::movedTo() == kf::File()) kf::folders::useInstead (scratch);
     // The plug-in scanner runs this program again as its helper (decision 0047).
     installTestFormats();
     if (argc > 1 && std::strcmp (argv[1], kal::PluginManager::workerFlag) == 0)
@@ -54,7 +63,7 @@ int main (int argc, char** argv)
     // The crash reports' test runs this program again to crash it (on Windows, which can't fork: 0129).
     if (argc > 2 && std::strcmp (argv[1], "--kalibre-crash") == 0)
     {
-        kal::crash::install (juce::File (juce::String::fromUTF8 (argv[2])), "test");
+        kal::crash::install (kf::File (kf::String (argv[2])), "test");
         kal::crashcontext::audioPlugin = "Riffer";
         volatile int* nothing = nullptr;
         *nothing = 1;   // a bad memory access
@@ -63,6 +72,7 @@ int main (int argc, char** argv)
    #if KF_WINDOWS
     installTestCrashPrinter();
    #endif
+   #if KALIBRE_TESTS_ASK_JUCE
     juce::ScopedJuceInitialiser_GUI gui;
     kal::useJuceMessageLoop();   // kf's messages and timers (0194, layer 4)
     // JUCE is up in this program: its start kept from taking the Mac's menu bar
@@ -70,6 +80,11 @@ int main (int argc, char** argv)
     // that: the rest of what JUCE carries is told when a test first carries a view
     // by JUCE (set from the start, Kalibre's own combo box's menu stays open).
     kal::uikf::guardMacMenuBar();
+   #else
+    // kf's messages and timers on the system's own loop, this thread the message thread,
+    // as the app's start sets them (kf::app::run) and the helpers' (0199 layer 7).
+    kf::app::useSystemLoop (argc, const_cast<const char**> (argv));
+   #endif
     // The Mac's own menus are held open, not put on the screen: an NSMenu holds the
     // program until a person answers it, and no one answers here (0199 layer 2).
     kal::uikf::holdMenusForTests (true);

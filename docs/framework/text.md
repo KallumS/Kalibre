@@ -70,7 +70,7 @@ a `kf::String` also takes JUCE's `String` as it is: kf::String has a
 constructor for any text type that gives its UTF-8 as `toStdString()`, so
 nothing in the framework names JUCE. Only that way: text handed to JUCE (a
 label, a menu) is converted where it goes, with `toJuce` from
-`Source/Engine/OwnTypesJuce.h` (since 0199 layer 7, piece 6, step 11 only
+`Tests/App/JuceSide/OwnTypesJuce.h` (the tests' JUCE half, out of the app since 0199 layer 7, piece 8, step e) (since 0199 layer 7, piece 6, step 11 only
 JUCE's half of the views, the tests and the tools include it; Kalibre's
 own files hand JUCE nothing). Tested by "text: another program's text…".
 

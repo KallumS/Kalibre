@@ -11,6 +11,18 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
 
 ## 20 December 2026
 
+- The pictures in the user guide and the benchmark are drawn as Kalibre
+  draws its windows now (0199 layer 7, piece 8, step e): KalibreRender
+  and KalibreBench show the main view in a window of Kalibre's own, as the
+  app does, and questions in windows of their own over it, where JUCE drew
+  them before. The test program runs on Kalibre's own message loop when
+  JUCE isn't there to compare with. JUCE's half of the app (its window,
+  its look, its drawing, its message loop) is out of Kalibre: what's left
+  of it lives with the tests that still ask JUCE what it did, until
+  JUCE's download goes. The benchmark's window numbers are the system's
+  own drawing from now on, so they aren't comparable with earlier builds',
+  and its `ui.type` (JUCE's text box) is gone. Nothing changes in Kalibre
+  itself.
 - Kalibre writes Ogg Vorbis and Opus files itself, byte for byte as JUCE
   did (0199 layer 7, piece 8, step d): `kf::audio::Writer::oggVorbis` and
   `Writer::opus`, on Kalibre's own copies of libvorbis and libopusenc (the

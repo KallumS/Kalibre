@@ -27,7 +27,7 @@ slider's value, a track's name, a question's fields).
 `Source/Framework/QuestionView.*` (no JUCE),
 `Source/App/Uikf.*` (what the views ask of the system around them: menus,
 questions, file panels, controls tied to settings; no JUCE),
-`Source/App/UiJuce.*` (the bridge to JUCE's windows, the tests' and tools'
+`Tests/App/JuceSide/UiJuce.*` (the tests' JUCE half, out of the app since 0199 layer 7, piece 8, step e) (the bridge to JUCE's windows, the tests' and tools'
 alone since 0199 layer 7, piece 6, step 11), `Source/App/MenusMac.mm`
 (the Mac's own menus); the counting in `tools/juce_uses.py --ui`, the measures in
 `tools/Bench.cpp` (`uiTimes`) · **Tests:** `Tests/Framework/TestUi.cpp`,
@@ -196,7 +196,7 @@ Layer 2 gives the views their own kind (`kf::ui`):
   its menu bar is Kalibre's own `kf::ui::MenuBar` (layer 7; JUCE's sat in a
   `uikf::Foreign` before), its menus from `MainView::menuFor`, its names
   from `MainView::menuBarNames` (the Mac's menu bar has the same).
-  `MainComponent` (`Source/App/MainComponent.*`, since 0199 layer 7, piece
+  `MainComponent` (`Tests/App/JuceSide/MainComponent.*` (the tests' JUCE half, out of the app since 0199 layer 7, piece 8, step e), since 0199 layer 7, piece
   6, step 11 files of its own, no app file includes it) is its JUCE
   carrier for the tests and tools: it carries drags JUCE's way
   (`DragAndDropContainer`), questions are asked in it (`ui::setHost`), and
@@ -419,7 +419,7 @@ Layer 2 gives the views their own kind (`kf::ui`):
   `View::focusCause` (Tab, a click, or asked for); `View::tickState` and
   `View::toggle` for a screen reader's tick.
 - `kf::ui::Peer`: what carries a view on screen. Today that's
-  `uikf::JuceView` (`Source/App/UiJuce.h`), a JUCE Component for each view;
+  `uikf::JuceView` (`Tests/App/JuceSide/UiJuce.h` (the tests' JUCE half, out of the app since 0199 layer 7, piece 8, step e)), a JUCE Component for each view;
   in layer 6, Kalibre's own window.
 - `kf::ui::Window` (layer 6, `Source/Framework/Window.*`): a window of
   Kalibre's own, its half that's the same on every system. It carries a
@@ -659,7 +659,7 @@ windows' presses are counted with Kalibre's own
 (`Window::notePressElsewhere`). In
 Kalibre alone those are empty, and Kalibre's own answer holds. A device's
 panel carried by JUCE (`editors::Carrier`, the test program's JUCE
-editors, JUCE's windows retired) is `Source/App/EditorsJuce.h`;
+editors, JUCE's windows retired) is `Tests/App/JuceSide/EditorsJuce.h` (the tests' JUCE half, out of the app since 0199 layer 7, piece 8, step e);
 `Editors.h` is Kalibre's.
 
 A view keeps JUCE's names where it has JUCE's meaning (`getWidth`,
