@@ -8,6 +8,7 @@
 #include "BuiltFor.h"   // KF_MAC, KF_WINDOWS, KF_LINUX (0199 layer 7)
 #include "Demo.h"
 #include "MainComponent.h"
+#include "MainHeld.h"   // the main view in a window of Kalibre's own (0199 layer 7, piece 8, step c)
 #include "Theme.h"
 #include "JuceLook.h"
 #include "Window.h"
@@ -482,7 +483,7 @@ TEST ("ui (0197, layer 3): a question of Kalibre's own is JUCE's AlertWindow bui
         Engine engine (plugins);
         Controller c (engine);
         c.project = Project();
-        MainComponent w (c);
+        testing::MainHeld w (c);   // (Kalibre's own window, 0199 layer 7, piece 8, step c)
         w.setSize (1440, 900);
         kf::ui::Question q ("Track Delay", {});
         q.addText ("ms", "12").addChoice ("Scale", { "Major", "Minor" }).addTick ("Tail", false)
@@ -490,7 +491,7 @@ TEST ("ui (0197, layer 3): a question of Kalibre's own is JUCE's AlertWindow bui
         int result = -1;
         kf::ui::Question answered;
         uikf::ask (q, [&] (int r, const kf::ui::Question& a) { result = r; answered = a; });
-        auto* asked = uikf::askedIn (w);
+        auto* asked = uikf::askedOnScreen();
         CHECK (asked != nullptr);
         if (asked != nullptr)
         {

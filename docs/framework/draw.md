@@ -198,7 +198,11 @@ piece 8), in `Tests/App/References/shapes/`: one scene for either side
 (`KfShapes`, `JuceShapes`). The shapes' are kept a file per system
 (`shapes-mac.txt`), as arcs and ellipses rest on the system's own sines
 and cosines; where a system's isn't kept yet the test asks JUCE live. The
-font test waits for JUCE's drawing to go (piece 8, step e).
+font test waits for JUCE's drawing to go (piece 8, step e). The
+rectangles', points', colours' and paths of lines' tests keep JUCE's
+answers too, a file per system (`Tests/App/References/juce-gone/rectangles-mac.txt`,
+`colours-mac.txt`, `paths-mac.txt`: angles, distances and hues rest on the
+system's maths), made by `Tests/App/Chance.h`'s numbers, the same everywhere.
 
 ## History
 

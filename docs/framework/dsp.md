@@ -99,6 +99,15 @@ there's nothing to choose between.
 | Kalibre's own FFT near JUCE's on the Mac too | "…Kalibre's own mixed-radix FFT, used on Windows and Linux, agrees with JUCE's FFT here too…" (7 × 10⁻⁷ apart at most) | — | passes |
 | The Multiband, Stereo Split and Container's sound | "…sound as they did with JUCE's crossover and FFT, to the last bit…" (recorded with JUCE's in the Mac's debug build, and checked only there: other builds round the same sums differently, JUCE's as Kalibre's; the two tests above stand for them), "multiband", "stereo split", "container", "neutral: " | passes | passes (identical) in the Mac's debug build |
 
+Since piece 8 of layer 7 (20 December), JUCE's resampler, crossover and FFT
+answers are kept, a file per system (a compiler may fuse a multiply and an
+add on one system and not another; the Mac's FFT is Accelerate's):
+`Tests/App/References/juce-gone/lagrange-mac.txt`, `crossover-mac.txt`,
+`fft-mac.txt`. The resampler's input is made by `Tests/App/Chance.h`, the
+same numbers on every system. The mixed-radix FFT is compared with
+Kalibre's own FFT as it is on each system, which the FFT test holds to
+JUCE's to the bit.
+
 ## Measures
 
 None of its own; it's the same arithmetic as JUCE's.

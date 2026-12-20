@@ -12,6 +12,7 @@
 #include "Arrange.h"
 #include "Controller.h"
 #include "DrawJuce.h"
+#include "UiJuce.h"   // JUCE's carriers, until step c reaches them
 #include "Edit.h"
 #include "Engine.h"
 #include "MetersView.h"
@@ -392,7 +393,7 @@ TEST ("draw (0196, layer 6): when JUCE asks for only part of a view, the card dr
     CHECK_EQ (outside, 0);
 }
 
-#include "MainComponent.h"
+#include "MainHeld.h"   // the main view in a window of Kalibre's own (0199 layer 7, piece 8, step c)
 
 TEST ("draw (0196, layer 6): the window isn't held while the graphics card gets ready: a message sent as it opens is answered within three frames")
 {
@@ -411,7 +412,7 @@ TEST ("draw (0196, layer 6): the window isn't held while the graphics card gets 
         PluginManager plugins;
         Engine engine (plugins);
         Controller c (engine);
-        MainComponent w (c);
+        testing::MainHeld w (c);
         std::atomic<bool> answered { false };
         const auto t0 = kf::time::msCounterHiRes();
         kf::messages::post ([&] { answered = true; });

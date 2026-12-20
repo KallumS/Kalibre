@@ -92,6 +92,12 @@ It writes nothing to the log.
 | Shown to JUCE: the same values, words, steps and range; changes and gestures both ways, once | "…shows JUCE its parameters…" | passes | passes |
 | Groups of parameters (JUCE's `AudioProcessorParameterGroup`) | — | used by the hosts | not yet: a device's groups are its own list (layer 4) |
 
+Since piece 8 of layer 7 (20 December), JUCE's answers for the ranges,
+knobs, switches, choices and whole numbers are kept, a file per system
+(`Tests/App/References/juce-gone/parameters-mac.txt`). The words read back
+are made with Kalibre's own words for numbers (JUCE's `String`'s, held to
+it in the text tests) and given to each side as its own text.
+
 ## Measures
 
 None yet.

@@ -15,7 +15,7 @@
 #include "BuiltinInstruments.h"
 #include "AgentTools.h"
 #include "Keys.h"
-#include "MainComponent.h"
+#include "MainHeld.h"   // the main view in a window of Kalibre's own (0199 layer 7, piece 8, step c)
 #include "PluginMenu.h"
 #include "DrumMachine.h"
 #include "PatternEditors.h"
@@ -135,7 +135,7 @@ TEST ("top bar: with tempo changes its label 'Tempo (changes)' fits its box, not
         Engine engine (plugins);
         Controller c (engine);
         c.project = Project();
-        MainComponent w (c);
+        testing::MainHeld w (c);
         w.setSize (1440, 900);
         CHECK (w->topBar().tempoLabelFits());
         c.apply ("Tempo", [] (Project& p) { p.tempo.setTempoAt (PPQ * 32, 90.0); });
@@ -781,7 +781,7 @@ TEST ("themes: choosing one says so without an Undo beside it, which would undo 
         Engine engine (plugins);
         Controller c (engine);
         c.project = Project();
-        MainComponent w (c);
+        testing::MainHeld w (c);
         w.setSize (1440, 900);
         w->setTheme (4);
         CHECK (c.message.startsWith ("Theme: "));
@@ -802,7 +802,7 @@ TEST ("export: the message line counts up while the mix is written, so Kalibre i
         c.project = Project();
         edit::addTrack (c.project, TrackKind::Track, "One");
         c.refresh();
-        MainComponent w (c);
+        testing::MainHeld w (c);
         w.setSize (1440, 900);
         std::vector<float> seen;
         bool said = false;

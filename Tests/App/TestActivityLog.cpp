@@ -9,9 +9,8 @@
 #include "Engine.h"
 #include "PluginManager.h"
 #include "AgentTools.h"
-#include "MainComponent.h"
+#include "MainHeld.h"   // the main view in a window of Kalibre's own (0199 layer 7, piece 8, step c)
 #include "Theme.h"
-#include "JuceLook.h"
 
 using namespace kal;
 
@@ -77,9 +76,8 @@ TEST ("activity log: an AI agent's edits say so; playing and stopping are there;
     const bool was = c.keepActivityLog;
     c.setKeepActivityLog (true);
     c.newProject();
-    theme::JuceLook look;
-    juce::LookAndFeel::setDefaultLookAndFeel (&look);
-    auto window = std::make_unique<MainComponent> (c);   // it shows an export's progress
+    theme::LookAndFeel look;
+    auto window = std::make_unique<testing::MainHeld> (c);   // it shows an export's progress
     window->setSize (1440, 900);
     auto server = makeAgentServer (c);
     server->handle (R"({"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"create_track","arguments":{"name":"Strings"}}})");
@@ -96,7 +94,6 @@ TEST ("activity log: an AI agent's edits say so; playing and stopping are there;
     CHECK (text.contains ("Stop      "));
     CHECK (! text.contains ("%"));
     window.reset();
-    juce::LookAndFeel::setDefaultLookAndFeel (nullptr);
     c.setKeepActivityLog (was);
 }
 

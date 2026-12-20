@@ -59,6 +59,19 @@ Proved by breaking Kalibre's side: 16-bit samples to their low byte (9
 failures), the writer's unpremultiplying rounded (2), and the rescale's
 weights (each pixel counted whole, the blend turned round: 2).
 
+Since piece 8 of layer 7 (20 December), JUCE's answers are kept in
+`Tests/App/References/pictures/`, a file per system (the Mac's JUCE reads PNGs
+through Core Image, the others' through libpng): the PNG files JUCE wrote
+(`0-juce-wrote-mac.png` and the rest), the pixels JUCE read from them and
+from every kind of PNG the test makes, JUCE's verdict on Kalibre's own files
+(kept by each file's fingerprint, so a change to how Kalibre writes one
+fails until JUCE's verdict on the new file is kept), the picture JUCE drew
+and its rescales (as their premultiplied pixels squeezed by zlib,
+`.pixels`: a PNG keeps colours unpremultiplied, so a pixel partly seen
+through came back up to two shades off), the parts cut out, and each
+theme's device colours. The pictures to write are made with Kalibre's premultiplying,
+checked against JUCE's while it's here.
+
 ## Who uses it
 
 - The plug-in pictures (`Source/App/PluginPictures*`): each system's grab

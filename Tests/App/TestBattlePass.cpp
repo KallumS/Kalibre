@@ -9,7 +9,7 @@
 #include "SettingsWindow.h"
 #include "Window.h"
 #include "Edit.h"
-#include "MainComponent.h"
+#include "MainHeld.h"   // the main view in a window of Kalibre's own (0199 layer 7, piece 8, step c)
 #include "JuceWindows.h"
 
 using namespace kal;
@@ -202,7 +202,7 @@ TEST ("battle pass: seven left clicks in a row on the Making Music timer open it
         Engine engine (plugins);
         Controller c (engine);
         c.project = Project();
-        MainComponent w (c);
+        testing::MainHeld w (c);
         w.setSize (1440, 900);
         w->startBattlePass (0);
         CHECK (w->battlePass != nullptr);

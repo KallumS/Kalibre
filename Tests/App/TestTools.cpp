@@ -449,15 +449,14 @@ TEST ("tools: the Run tool draws a run along the scale; its ends and its line dr
     CHECK_EQ (runs().size(), size_t (2));
 }
 
-#include "MainComponent.h"
+#include "MainHeld.h"   // the main view in a window of Kalibre's own (0199 layer 7, piece 8, step c)
 
 TEST ("tools: the number keys choose tools in Cubase's order, in each area that has the tool")
 {
-    theme::JuceLook look;
-    LookAndFeel::setDefaultLookAndFeel (&look);
+    kal::theme::LookAndFeel look;
     {
         Song s;
-        MainComponent w (s.c);
+        testing::MainHeld w (s.c);
         s.c.keys.file = File();   // not kept
         s.c.keys.resetAll();
         CHECK (s.c.keys.handle (uikf::toKf (KeyPress ('3'))));
@@ -477,7 +476,6 @@ TEST ("tools: the number keys choose tools in Cubase's order, in each area that 
         CHECK (s.c.arrangeTool.tool == Tool::Select);
         s.c.keys.resetAll();
     }
-    LookAndFeel::setDefaultLookAndFeel (nullptr);
 }
 
 TEST ("arrange: Shift-drag anywhere on a clip resizes it from its nearer edge, one undo step; a Shift-click only chooses (0095)")

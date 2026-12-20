@@ -41,6 +41,27 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
   while it's here. The X/Y Morph's and Multiband's window tests check the
   middle of the screen where the tests aren't the program in front (CI's
   Mac), as JUCE's windows opened then.
+- The tests' main window is Kalibre's own (`Tests/App/MainHeld.h`): the
+  main view in a window of Kalibre's own, as the app has it, put on no
+  screen, in place of JUCE's `MainComponent`, with its picture drawn by
+  the system's own canvas. The Random button, activity log, number keys,
+  settings, plug-in pictures and browser, UAT, card drawing, Battle Pass
+  and question tests use it (0199 layer 7, piece 8, step c begun). The
+  spoilt-zips test's kept answers recorded again: its chances are drawn
+  one at a time now, so its zips are others. JUCE's rescaled pictures
+  kept as their own pixels, not PNGs (a PNG brought a pixel partly seen
+  through back two shades off); the audio buffer's lowest kept as a value
+  (-0 the same as +0, as the first test compared it).
+- The picture tests on JUCE's kept answers (`Tests/App/References/pictures/`,
+  a file per system): the PNGs JUCE wrote, what it read, its rescales and
+  each theme's device colours. And most of the "JUCE gone" tests: the MIDI
+  and audio buffers, decibels and smoothing, parameters, the resampler,
+  crossover and FFT, maths, the slider's words, moments in one time zone
+  (`Tests/App/OneZone.h`, moved from the streams' tests), the queue,
+  rectangles, points, colours and paths (`Tests/App/References/juce-gone/`);
+  the MIDI collector held to JUCE's sums on Kalibre's own types; the
+  computer's details and the system's names checked by JUCE's rules once
+  JUCE has gone.
 - Build 909's Linux tests: the XML, tree, JSON, file stream, zlib and
   timed-wait tests keep JUCE's answers a file per system (Linux's JUCE
   answers otherwise than the Mac's there: zlib writes the system's own

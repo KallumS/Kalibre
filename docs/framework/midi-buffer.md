@@ -82,6 +82,10 @@ It writes nothing to the log.
 | Count, first and last time, the first at a sample | the same test | passes | passes |
 | Order, lengths, stretches cleared and copied, room kept | core tests "midi buffer (0199, layer 3)…" | passes | passes |
 
+Since piece 8 of layer 7 (20 December), JUCE's 200 rounds are kept
+(`Tests/App/References/juce-gone/midi-buffer.txt`, a fingerprint a round):
+one template plays either buffer.
+
 ## Measures
 
 None yet: it's measured once the graph hands it to its nodes

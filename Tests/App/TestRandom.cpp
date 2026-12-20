@@ -5,10 +5,9 @@
 #include "Check.h"
 #include "BuiltinInstruments.h"
 #include "Controller.h"
-#include "MainComponent.h"
+#include "MainHeld.h"   // the main view in a window of Kalibre's own (0199 layer 7, piece 8, step c)
 #include "TopBar.h"
 #include "Theme.h"
-#include "JuceLook.h"
 #include "DrumMachine.h"
 
 #include <set>
@@ -119,32 +118,27 @@ TEST ("random: the Random button's song has 4 to 8 tracks, every instrument load
 
 TEST ("random: the Random button is at the top right of the top bar, and asks to save a changed song first (0101)")
 {
-    theme::JuceLook look;
-    LookAndFeel::setDefaultLookAndFeel (&look);
+    kal::theme::LookAndFeel look;
     {
         PluginManager plugins;
         Engine engine (plugins);
         Controller c (engine);
         c.newProject();
-        MainComponent w (c);
+        testing::MainHeld w (c);
         w.setSize (1440, 900);
-        theme::HouseButton* random = nullptr;
         // The top bar's (the pattern editors have Random buttons of their own).
-        for (auto* ch : w.getChildren())
-            if (ch == uikf::componentOf (w->topBar()))
-                for (auto* b : ch->getChildren())
-                    if (auto* btn = uikf::viewIn<theme::HouseButton> (b); btn && btn->getButtonText() == "Random") random = btn;
+        auto* random = testing::findIn<theme::HouseButton> (w->topBar(), [] (theme::HouseButton& b) { return b.getButtonText() == "Random"; });
         CHECK (random != nullptr);
         if (random)
         {
-            const auto at = w.getLocalArea (uikf::componentOf (*random)->getParentComponent(), uikf::toJuce (random->getBounds()));
-            CHECK (at.getRight() > w.getWidth() - 40);
-            CHECK (at.getY() < 80);
+            const auto at = testing::areaIn (*w, *random);
+            CHECK (at.right() > (float) w.getWidth() - 40);
+            CHECK (at.y < 80);
             // A changed song: the question comes first, and the song stays until it's answered.
             c.apply ("Change", [] (Project& p) { p.tempo.setTempoAt (0, 99); });
             random->triggerClick();
             kf::messages::runDispatchLoopUntil (50);
-            auto* asked = uikf::askedIn (w);
+            auto* asked = uikf::askedOnScreen();
             CHECK (asked != nullptr);
             CHECK_EQ (c.project.tempo.bpmAt (0), 99.0);
             if (asked) asked->answer (2);   // Don't Save: the random song comes
@@ -152,7 +146,6 @@ TEST ("random: the Random button is at the top right of the top bar, and asks to
             CHECK (c.project.tracks.size() >= 4);
         }
     }
-    LookAndFeel::setDefaultLookAndFeel (nullptr);
 }
 
 #include "Edit.h"
@@ -301,10 +294,10 @@ TEST ("random: the Scale menu's Random Scale chooses another root and scale, one
     Engine engine (plugins);
     Controller c (engine);
     c.newProject();
-    uikf::Carried<TopBar> bar (c);
+    TopBar bar (c);
     const auto was = c.project.scale;
     const auto before = c.history.size();
-    bar->randomScale (7);
+    bar.randomScale (7);
     CHECK (! (c.project.scale.root == was.root && c.project.scale.scale == was.scale));
     CHECK_EQ (c.history.size(), before + 1);
     CHECK (c.message.contains ("The scale is now"));
@@ -329,22 +322,19 @@ TEST ("random: the master gets nothing by chance: the rack's Random isn't offere
 
 TEST ("song versions: 1 and 2 sit left of Random in the top bar; clicking 2 makes it, then each click chooses; 2 is hidden with the rest (0103)")
 {
-    theme::JuceLook look;
-    LookAndFeel::setDefaultLookAndFeel (&look);
+    kal::theme::LookAndFeel look;
     {
         PluginManager plugins;
         Engine engine (plugins);
         Controller c (engine);
         c.newProject();
-        MainComponent w (c);
+        testing::MainHeld w (c);
         w.setSize (1440, 900);
         TopBar* bar = &w->topBar();
         CHECK (bar != nullptr);
         if (bar)
         {
-            theme::HouseButton* random = nullptr;
-            for (auto* b : uikf::componentOf (*bar)->getChildren())
-                if (auto* btn = uikf::viewIn<theme::HouseButton> (b); btn && btn->getButtonText() == "Random") random = btn;
+            auto* random = testing::findIn<theme::HouseButton> (*bar, [] (theme::HouseButton& b) { return b.getButtonText() == "Random"; });
             CHECK (random != nullptr);
             CHECK (bar->songOne.isVisible() && bar->songTwo.isVisible());
             CHECK (bar->songOne.getRight() < bar->songTwo.getX());
@@ -368,7 +358,6 @@ TEST ("song versions: 1 and 2 sit left of Random in the top bar; clicking 2 make
             kf::removeString (c.hiddenInTopBar, "Song Versions");   // not kept in the settings for the tests after
         }
     }
-    LookAndFeel::setDefaultLookAndFeel (nullptr);
 }
 
 namespace
@@ -432,8 +421,7 @@ TEST ("random settings: a device's Random sets its controls by chance, but not v
 
 TEST ("random settings: the Random button sits in each plug-in's header, beside B (0104)")
 {
-    theme::JuceLook look;
-    LookAndFeel::setDefaultLookAndFeel (&look);
+    kal::theme::LookAndFeel look;
     {
         PluginManager plugins;
         Engine engine (plugins);
@@ -443,21 +431,13 @@ TEST ("random settings: the Random button sits in each plug-in's header, beside 
         edit::addDevice (c.project, t, synthRef(), DeviceRole::Instrument);
         c.focusTrack = t;
         c.refresh();
-        uikf::Carried<DeviceRack> rack (c);
+        DeviceRack rack (c);
         rack.setSize (1200, 400);
-        rack->rebuild();
-        rack->resized();
-        std::function<theme::HouseButton* (Component&, const String&)> find = [&] (Component& comp, const String& title) -> theme::HouseButton*
-        {
-            for (auto* ch : comp.getChildren())
-            {
-                if (auto* b = uikf::viewIn<theme::HouseButton> (ch); b && b->getTitle() == title) return b;
-                if (auto* b = find (*ch, title)) return b;
-            }
-            return nullptr;
-        };
-        auto* random = find (rack, "Random Settings");
-        auto* bypass = find (rack, "Bypass");
+        rack.rebuild();
+        rack.resized();
+        auto find = [&] (const char* title) { return testing::findIn<theme::HouseButton> (rack, [&] (theme::HouseButton& b) { return b.getTitle() == title; }); };
+        auto* random = find ("Random Settings");
+        auto* bypass = find ("Bypass");
         CHECK (random != nullptr && bypass != nullptr);
         if (random && bypass)
         {
@@ -470,7 +450,6 @@ TEST ("random settings: the Random button sits in each plug-in's header, beside 
             CHECK_EQ (c.history.size(), steps + 1);
         }
     }
-    LookAndFeel::setDefaultLookAndFeel (nullptr);
 }
 
 TEST ("random settings: a utility has no Random, and the button says why; the report lists every plug-in's controls, Kalibre's own too (0104)")

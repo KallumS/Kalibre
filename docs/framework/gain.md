@@ -71,6 +71,10 @@ as fingerprints, a line a thousand cases or a block, a file per system
 no-denormals switch turns on are kept per system too
 (`no-denormals-mac.txt`).
 
+Since piece 8 of layer 7 (20 December), the decibels and the smoothed
+level's answers are kept too, a file per system
+(`Tests/App/References/juce-gone/levels-mac.txt`).
+
 ## Measures
 
 None: they're a few sums.

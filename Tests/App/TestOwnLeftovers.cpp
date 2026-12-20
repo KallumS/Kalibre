@@ -34,7 +34,7 @@
 #include "Arrange.h"
 #include "Browser.h"
 #include "LowerZone.h"
-#include "MainComponent.h"
+#include "MainHeld.h"   // the main view in a window of Kalibre's own (0199 layer 7, piece 8, step c)
 #include "Mixer.h"
 #include "PianoRoll.h"
 #include "PluginManagerView.h"
@@ -999,7 +999,7 @@ TEST ("stage 6 (0199, layer 6): Kalibre's window reads an older Kalibre's settin
         Engine engine (plugins);
         Controller c (engine);
         {
-            MainComponent w (c);
+            testing::MainHeld w (c);
             CHECK_EQ (w->lowerHeight, 333);
             CHECK (! w->lowerShown);
             CHECK_EQ (w->browserWidth, 280);

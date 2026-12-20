@@ -91,6 +91,15 @@ It writes nothing to the log.
 | One block added to another (`vec::add`, JUCE's `FloatVectorOperations::add`) | app test "stage 6 (0199, layer 7): Kalibre's own decibels, block add and no-denormals switch…" | passes | passes, 0 differ |
 | The cleared mark's rules, resizing, pointing at another's, copies, moves, float to double | core tests "audio buffer (0199, layer 3)…" | passes | passes |
 
+Since piece 8 of layer 7 (20 December), JUCE's answers to the random
+changes are kept, a file per system (JUCE adds and multiplies through each
+system's vector maths, Accelerate on the Mac):
+`Tests/App/References/juce-gone/audio-buffer-mac.txt`. The level, loudest
+and lowest are kept as values, -0 as +0 (a stretch holding both gives either
+as its lowest, Accelerate's way: the first test compared them with `==`), and
+a buffer resized without keeping its samples is cleared before they're
+kept (what's in it until then is whatever the memory held).
+
 ## Measures
 
 None yet: it's measured once the graph hands it to its nodes

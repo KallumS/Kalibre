@@ -71,6 +71,10 @@ None.
 | One writer and one reader on two threads, 2,000,000 numbers | the same test | — | passes |
 | Taken again by the holder, not by another; spin lock not twice; tries; JUCE's locks in Kalibre's scoped locks | the locks test | passes | passes |
 
+Since piece 8 of layer 7 (20 December), JUCE's queue places are kept
+(`Tests/App/References/juce-gone/fifo.txt`); JUCE's own lock in Kalibre's
+scoped locks is tried only while JUCE is here.
+
 ## Measures
 
 None: the same system calls as JUCE's.

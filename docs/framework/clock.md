@@ -77,8 +77,12 @@ None.
 | A moment made from a date and time, out-of-range days and hours put right, local and UTC, 20,000 by chance | "stage 6 (0199, layer 6): kf::Time made from a date and time is JUCE's…" (`Tests/App/TestOwnStreams.cpp`) | passes | passes |
 
 Since piece 8 of layer 7 (20 December), JUCE's 20,000 moments are kept
-(`Tests/App/References/streams/times-…`), a file per system, made in one
-time zone of the test's own (London's rules), whatever the computer's.
+(`Tests/App/References/juce-gone/moments-…`, and the moments made from a
+date and time in `Tests/App/References/streams/times-…`), a file per
+system, made in one time zone of the test's own (London's rules,
+`Tests/App/OneZone.h`), whatever the computer's; the ticks' sums too
+(`juce-gone/ticks-…`). The clocks themselves are read against JUCE's only
+while it's here; after, against the system's own clock.
 
 ## Measures
 

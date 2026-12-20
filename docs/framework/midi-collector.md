@@ -82,6 +82,10 @@ layer 7, piece 5c); only a test can still ask for them.
 | The device's blocks through the graph: one input, two, none, more outputs than the graph has | "…own player…": the same samples as JUCE's player, bit for bit, five layouts | passes | passes |
 | A note from a keyboard reaches the tracks | the same test (a note heard once, both ways); by hand: play a keyboard (UAT) | passes | passes |
 
+Since piece 8 of layer 7 (20 December), the collector is held to JUCE's
+sums on Kalibre's own MIDI buffer and message (each held to JUCE's in their
+own tests): no JUCE in that part of the test.
+
 ## Measures
 
 None yet of its own; KalibreBench's engine measures play through the

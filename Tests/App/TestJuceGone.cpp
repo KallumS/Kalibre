@@ -288,9 +288,24 @@ TEST ("stage 6 (0199, layer 2): a combo box's list in a window of Kalibre's own 
 #include "MidiBuffer.h"
 #include <random>
 
-TEST ("stage 6 (0199, layer 3): Kalibre's own MIDI buffer keeps the same bytes as JUCE's MidiBuffer, and reads back the same messages, after the same random adds, clears and copies")
+#include "References.h"
+
+namespace refs = kal::testing::references;
+
+namespace
 {
-    using namespace juce;
+// Either side's MIDI buffer (kf::midi::Buffer, JUCE's MidiBuffer) after the same random adds,
+// clears and copies: a line a round, its bytes and what it says of itself. JUCE's answers
+// are kept in Tests/App/References/juce-gone/ (0199 layer 7, piece 8).
+// The bytes as each keeps them (JUCE's MidiBuffer::data, Kalibre's bytes()).
+inline const std::vector<std::uint8_t>& bytesOf (const kf::midi::Buffer& b) { return b.bytes(); }
+#if KALIBRE_TESTS_ASK_JUCE
+inline const juce::Array<juce::uint8>& bytesOf (const juce::MidiBuffer& b) { return b.data; }
+#endif
+
+template <typename MidiBuffer>
+std::vector<std::string> midiBufferRounds()
+{
     std::mt19937 rng (199);
     auto randomMessage = [&] (std::vector<std::uint8_t>& m)
     {
@@ -307,12 +322,12 @@ TEST ("stage 6 (0199, layer 3): Kalibre's own MIDI buffer keeps the same bytes a
             default: m = { (std::uint8_t) (0xe0 | rng() % 16), (std::uint8_t) (rng() % 128), (std::uint8_t) (rng() % 128) }; break;
         }
     };
-    int differ = 0;
+    std::vector<std::string> out;
     for (int round = 0; round < 200; ++round)
     {
-        MidiBuffer theirs, theirsOther;
-        kf::midi::Buffer mine, mineOther;
+        MidiBuffer buffer, other;
         std::vector<std::uint8_t> m;
+        std::string added;
         for (int step = 0; step < 60; ++step)
         {
             const int what = (int) (rng() % 10);
@@ -321,43 +336,44 @@ TEST ("stage 6 (0199, layer 3): Kalibre's own MIDI buffer keeps the same bytes a
                 randomMessage (m);
                 const int at = (int) (rng() % 64) - 4;
                 const int max = (int) (rng() % 4 == 0 ? 1 + rng() % m.size() : m.size());
-                CHECK_EQ (mine.addEvent (m.data(), max, at), theirs.addEvent (m.data(), max, at));
+                added += buffer.addEvent (m.data(), max, at) ? '1' : '0';
                 randomMessage (m);
                 const int at2 = (int) (rng() % 64);
-                mineOther.addEvent (m.data(), (int) m.size(), at2);
-                theirsOther.addEvent (m.data(), (int) m.size(), at2);
+                other.addEvent (m.data(), (int) m.size(), at2);
             }
             else if (what == 6)
             {
                 const int start = (int) (rng() % 64) - 4, n = (int) (rng() % 30);
-                mine.clear (start, n);
-                theirs.clear (start, n);
+                buffer.clear (start, n);
             }
             else if (what == 7)
             {
                 const int start = (int) (rng() % 64), n = (int) (rng() % 40) - 5, delta = (int) (rng() % 20) - 10;
-                mine.addEvents (mineOther, start, n, delta);
-                theirs.addEvents (theirsOther, start, n, delta);
+                buffer.addEvents (other, start, n, delta);
             }
             else if (what == 8 && rng() % 10 == 0)
-            {
-                mine.clear();
-                theirs.clear();
-            }
+                buffer.clear();
         }
-        const std::vector<std::uint8_t> theirBytes (theirs.data.begin(), theirs.data.end());
-        if (mine.bytes() != theirBytes) ++differ;
-        CHECK_EQ (mine.getNumEvents(), theirs.getNumEvents());
-        CHECK_EQ (mine.getFirstEventTime(), theirs.getFirstEventTime());
-        CHECK_EQ (mine.getLastEventTime(), theirs.getLastEventTime());
-        CHECK_EQ (mine.isEmpty(), theirs.isEmpty());
+        std::string bytes;
+        char hex[4];
+        for (auto byte : bytesOf (buffer)) { std::snprintf (hex, sizeof (hex), "%02x", (unsigned) byte); bytes += hex; }
         const int from = (int) (rng() % 64);
-        const auto a = mine.findNextSamplePosition (from);
-        const auto b = theirs.findNextSamplePosition (from);
-        CHECK_EQ (a == mine.end(), b == theirs.cend());
-        if (a != mine.end() && b != theirs.cend()) CHECK_EQ ((*a).samplePosition, (*b).samplePosition);
+        const auto next = buffer.findNextSamplePosition (from);
+        out.push_back ("added " + added + " bytes " + bytes + " events " + std::to_string (buffer.getNumEvents())
+                       + " first " + std::to_string (buffer.getFirstEventTime()) + " last " + std::to_string (buffer.getLastEventTime())
+                       + (buffer.isEmpty() ? " empty" : " not empty") + " next after " + std::to_string (from) + ": "
+                       + (next == buffer.cend() ? std::string ("none") : std::to_string ((*next).samplePosition)));
     }
-    CHECK_EQ (differ, 0);
+    return out;
+}
+} // namespace
+
+TEST ("stage 6 (0199, layer 3): Kalibre's own MIDI buffer keeps the same bytes as JUCE's MidiBuffer, and reads back the same messages, after the same random adds, clears and copies")
+{
+   #if KALIBRE_TESTS_ASK_JUCE
+    refs::keepLines ("juce-gone/midi-buffer.txt", midiBufferRounds<juce::MidiBuffer>());
+   #endif
+    CHECK_EQ (refs::differingLines ("juce-gone/midi-buffer.txt", midiBufferRounds<kf::midi::Buffer>()), 0);
 }
 
 #include "AudioBuffer.h"
@@ -365,92 +381,106 @@ TEST ("stage 6 (0199, layer 3): Kalibre's own MIDI buffer keeps the same bytes a
 
 namespace
 {
-// The same random changes to Kalibre's buffer and JUCE's; how many times they then differ.
-template <typename T>
-int audioBuffersDiffer (unsigned seed)
+// The same random changes to either side's buffer (kf::audio::Buffer, JUCE's AudioBuffer): a
+// line a round, each step's samples, sizes and cleared mark, magnitude, level and lowest.
+// Kept a file per system: JUCE adds and multiplies through each system's vector maths
+// (Accelerate on the Mac), as Kalibre's does.
+template <template <typename> class AudioBuffer, typename T>
+std::vector<std::string> audioBufferRounds (unsigned seed)
 {
     std::mt19937 rng (seed);
     auto value = [&] { return (T) ((int) (rng() % 20001) - 10000) / (T) 7919; };
     auto gain = [&] { return (T) ((int) (rng() % 4001) - 1000) / (T) 1709; };
-    int differ = 0;
+    auto bitsOf = [] (auto v) { return std::string ((const char*) &v, sizeof (v)); };
+    std::vector<std::string> out;
     for (int round = 0; round < 60; ++round)
     {
         const int ch = 1 + (int) (rng() % 3), n = 1 + (int) (rng() % 37);
-        juce::AudioBuffer<T> theirs (ch, n), theirSource (ch, n);
-        kf::audio::Buffer<T> mine (ch, n), mySource (ch, n);
-        theirs.clear(); mine.clear();
+        AudioBuffer<T> buffer (ch, n), source (ch, n);
+        buffer.clear();
         for (int c = 0; c < ch; ++c)
-            for (int i = 0; i < n; ++i) { const T v = value(); theirSource.setSample (c, i, v); mySource.setSample (c, i, v); }
+            for (int i = 0; i < n; ++i) { const T v = value(); source.setSample (c, i, v); }
         std::vector<T> raw ((size_t) n + 8);
+        std::string line;
         for (int step = 0; step < 80; ++step)
         {
             for (auto& r : raw) r = value();
-            const int c = (int) (rng() % (unsigned) mine.getNumChannels());
+            const int c = (int) (rng() % (unsigned) buffer.getNumChannels());
             const int cs = (int) (rng() % (unsigned) ch);
-            const int len = mine.getNumSamples(), srcLen = n;
+            const int len = buffer.getNumSamples(), srcLen = n;
             const int start = (int) (rng() % (unsigned) len);
             const int count = (int) (rng() % (unsigned) (std::min (len, srcLen) - std::min (start, std::min (len, srcLen) - 1)));
             const int from = (int) (rng() % (unsigned) (srcLen - count + 1));
             const T g = gain(), g2 = gain();
             switch (rng() % 20)
             {
-                case 0: { const T v = value(); const int i = (int) (rng() % (unsigned) len); theirs.setSample (c, i, v); mine.setSample (c, i, v); break; }
-                case 1: { const T v = value(); const int i = (int) (rng() % (unsigned) len); theirs.addSample (c, i, v); mine.addSample (c, i, v); break; }
-                case 2: theirs.applyGain (c, start, count, g); mine.applyGain (c, start, count, g); break;
-                case 3: theirs.applyGain (g); mine.applyGain (g); break;
-                case 4: theirs.applyGainRamp (c, start, count, g, g2); mine.applyGainRamp (c, start, count, g, g2); break;
-                case 5: theirs.addFrom (c, start, theirSource, cs, from, count, g); mine.addFrom (c, start, mySource, cs, from, count, g); break;
-                case 6: theirs.addFrom (c, start, raw.data(), count, g); mine.addFrom (c, start, raw.data(), count, g); break;
-                case 7: theirs.addFromWithRamp (c, start, raw.data(), count, g, g2); mine.addFromWithRamp (c, start, raw.data(), count, g, g2); break;
-                case 8: theirs.copyFrom (c, start, theirSource, cs, from, count); mine.copyFrom (c, start, mySource, cs, from, count); break;
-                case 9: theirs.copyFrom (c, start, raw.data(), count); mine.copyFrom (c, start, raw.data(), count); break;
-                case 10: theirs.copyFrom (c, start, raw.data(), count, g); mine.copyFrom (c, start, raw.data(), count, g); break;
-                case 11: theirs.copyFromWithRamp (c, start, raw.data(), count, g, g2); mine.copyFromWithRamp (c, start, raw.data(), count, g, g2); break;
-                case 12: if (rng() % 4 == 0) { theirs.clear(); mine.clear(); } break;
-                case 13: theirs.clear (start, count); mine.clear (start, count); break;
-                case 14: theirs.clear (c, start, count); mine.clear (c, start, count); break;
-                case 15: theirs.reverse (c, start, count); mine.reverse (c, start, count); break;
-                case 16: if (rng() % 3 == 0) { theirs.setNotClear(); mine.setNotClear(); } break;
+                case 0: { const T v = value(); const int i = (int) (rng() % (unsigned) len); buffer.setSample (c, i, v); break; }
+                case 1: { const T v = value(); const int i = (int) (rng() % (unsigned) len); buffer.addSample (c, i, v); break; }
+                case 2: buffer.applyGain (c, start, count, g); break;
+                case 3: buffer.applyGain (g); break;
+                case 4: buffer.applyGainRamp (c, start, count, g, g2); break;
+                case 5: buffer.addFrom (c, start, source, cs, from, count, g); break;
+                case 6: buffer.addFrom (c, start, raw.data(), count, g); break;
+                case 7: buffer.addFromWithRamp (c, start, raw.data(), count, g, g2); break;
+                case 8: buffer.copyFrom (c, start, source, cs, from, count); break;
+                case 9: buffer.copyFrom (c, start, raw.data(), count); break;
+                case 10: buffer.copyFrom (c, start, raw.data(), count, g); break;
+                case 11: buffer.copyFromWithRamp (c, start, raw.data(), count, g, g2); break;
+                case 12: if (rng() % 4 == 0) buffer.clear(); break;
+                case 13: buffer.clear (start, count); break;
+                case 14: buffer.clear (c, start, count); break;
+                case 15: buffer.reverse (c, start, count); break;
+                case 16: if (rng() % 3 == 0) buffer.setNotClear(); break;
                 case 17:
                 {
                     // Resized keeping what's there (new room silence), its room reused or not.
                     const int nc = 1 + (int) (rng() % 3), nn = 1 + (int) (rng() % 37);
                     const bool reuse = rng() % 2;
-                    theirs.setSize (nc, nn, true, true, reuse); mine.setSize (nc, nn, true, true, reuse);
+                    buffer.setSize (nc, nn, true, true, reuse);
                     break;
                 }
                 case 18:
                 {
-                    // Not kept: what's there is undefined until cleared.
+                    // Not kept: what's there is undefined until cleared (marked silent or
+                    // not, it may hold what the memory held before), so it's cleared for
+                    // certain before its samples are kept.
                     const int nc = 1 + (int) (rng() % 3), nn = 1 + (int) (rng() % 37);
                     const bool reuse = rng() % 2;
-                    theirs.setSize (nc, nn, false, false, reuse); mine.setSize (nc, nn, false, false, reuse);
-                    if (theirs.hasBeenCleared() != mine.hasBeenCleared()) ++differ;
-                    if (! theirs.hasBeenCleared()) { theirs.clear(); mine.clear(); }
+                    buffer.setSize (nc, nn, false, false, reuse);
+                    line += buffer.hasBeenCleared() ? "c" : "n";
+                    buffer.setNotClear();
+                    buffer.clear();
                     break;
                 }
-                default: { const T v = value(); const int i = (int) (rng() % (unsigned) len); theirs.getWritePointer (c)[i] = v; mine.getWritePointer (c)[i] = v; break; }
+                default: { const T v = value(); const int i = (int) (rng() % (unsigned) len); buffer.getWritePointer (c)[i] = v; break; }
             }
-            if (theirs.getNumChannels() != mine.getNumChannels() || theirs.getNumSamples() != mine.getNumSamples()
-                || theirs.hasBeenCleared() != mine.hasBeenCleared()) { ++differ; break; }
-            for (int k = 0; k < mine.getNumChannels(); ++k)
-                if (std::memcmp (theirs.getReadPointer (k), mine.getReadPointer (k), sizeof (T) * (size_t) mine.getNumSamples()) != 0) { ++differ; break; }
-            const int k = (int) (rng() % (unsigned) mine.getNumChannels());
-            if (theirs.getMagnitude (0, mine.getNumSamples()) != mine.getMagnitude (0, mine.getNumSamples())
-                || theirs.getRMSLevel (k, 0, mine.getNumSamples()) != mine.getRMSLevel (k, 0, mine.getNumSamples())
-                || theirs.findMinMax (k, 0, mine.getNumSamples()).getStart() != mine.findMinMax (k, 0, mine.getNumSamples()).getStart())
-                ++differ;
+            line += "|" + std::to_string (buffer.getNumChannels()) + "x" + std::to_string (buffer.getNumSamples()) + (buffer.hasBeenCleared() ? "c" : "n");
+            for (int k = 0; k < buffer.getNumChannels(); ++k)
+                line += std::string ((const char*) buffer.getReadPointer (k), sizeof (T) * (size_t) buffer.getNumSamples());
+            const int k = (int) (rng() % (unsigned) buffer.getNumChannels());
+            // The level, loudest and lowest as values (the first test compared them with ==):
+            // a stretch holding both -0 and +0 gives either as its lowest (Accelerate's
+            // order on the Mac), and they're the same value; adding 0 makes -0 +0.
+            line += bitsOf (buffer.getMagnitude (0, buffer.getNumSamples()) + T()) + bitsOf (buffer.getRMSLevel (k, 0, buffer.getNumSamples()) + T())
+                  + bitsOf (buffer.findMinMax (k, 0, buffer.getNumSamples()).getStart() + T());
         }
+        out.push_back (line);
     }
-    return differ;
+    return out;
 }
 } // namespace
 
 TEST ("stage 6 (0199, layer 3): Kalibre's own audio buffer gives the same samples, bit for bit, and the same cleared mark as JUCE's AudioBuffer after the same random changes, in float and double")
 {
-    CHECK_EQ (audioBuffersDiffer<float> (1), 0);
-    CHECK_EQ (audioBuffersDiffer<float> (2), 0);
-    CHECK_EQ (audioBuffersDiffer<double> (3), 0);
+    std::vector<std::string> ours, juces;
+    for (auto lines : { audioBufferRounds<kf::audio::Buffer, float> (1), audioBufferRounds<kf::audio::Buffer, float> (2), audioBufferRounds<kf::audio::Buffer, double> (3) })
+        ours.insert (ours.end(), lines.begin(), lines.end());
+   #if KALIBRE_TESTS_ASK_JUCE
+    for (auto lines : { audioBufferRounds<juce::AudioBuffer, float> (1), audioBufferRounds<juce::AudioBuffer, float> (2), audioBufferRounds<juce::AudioBuffer, double> (3) })
+        juces.insert (juces.end(), lines.begin(), lines.end());
+    refs::keepOnThisSystem ("juce-gone/audio-buffer", juces);
+   #endif
+    CHECK_EQ (refs::differingOnThisSystem ("juce-gone/audio-buffer", ours, juces), 0);
 }
 
 #include "OwnProcessor.h"
@@ -551,41 +581,68 @@ TEST ("stage 6 (0199, layer 3): an FX track's gate and blend and a switched-off 
 
 #include "Gain.h"
 
+namespace
+{
+// Either side's decibels and smoothed level after the same random targets, ramps and jumps:
+// a line a thousand values, their bits. Kept a file per system (decibels are a power: each
+// system's maths library rounds its last bit its own way).
+struct OwnLevels
+{
+    template <typename T> static T gain (T db) { return kf::audio::decibelsToGain (db); }
+    template <typename T> static T gain (T db, T floor) { return kf::audio::decibelsToGain (db, floor); }
+    template <typename T> using Smoothed = kf::audio::Smoothed<T>;
+};
+#if KALIBRE_TESTS_ASK_JUCE
+struct JuceLevels
+{
+    template <typename T> static T gain (T db) { return juce::Decibels::decibelsToGain (db); }
+    template <typename T> static T gain (T db, T floor) { return juce::Decibels::decibelsToGain (db, floor); }
+    template <typename T> using Smoothed = juce::SmoothedValue<T>;
+};
+#endif
+
+template <typename Side, typename T>
+std::vector<std::string> levelLines (unsigned seed)
+{
+    auto bitsOf = [] (auto v) { return std::string ((const char*) &v, sizeof (v)); };
+    std::mt19937 rng (seed);
+    std::vector<std::string> out;
+    std::string line;
+    for (int i = 0; i < 20000; ++i)
+    {
+        const T db = (T) ((int) (rng() % 30001) - 20000) / (T) 137;
+        line += bitsOf (Side::gain (db)) + bitsOf (Side::gain (db, (T) -60));
+        if (i % 1000 == 999) { out.push_back (line); line.clear(); }
+    }
+    typename Side::template Smoothed<T> smoothed;
+    for (int i = 0; i < 20000; ++i)
+    {
+        const T v = (T) ((int) (rng() % 4001) - 2000) / (T) 1013;
+        switch (rng() % 8)
+        {
+            case 0: { const double rate = 8000.0 * (1 + rng() % 24); const double secs = (double) (rng() % 50) / 1000.0; smoothed.reset (rate, secs); break; }
+            case 1: { const int n = (int) (rng() % 40); smoothed.reset (n); break; }
+            case 2: smoothed.setCurrentAndTargetValue (v); break;
+            case 3: { const T same = smoothed.getTargetValue(); smoothed.setTargetValue (same); break; }
+            default: smoothed.setTargetValue (v); break;
+        }
+        for (int k = (int) (rng() % 50); k > 0; --k) line += bitsOf (smoothed.getNextValue());
+        line += (smoothed.isSmoothing() ? "s" : "-") + bitsOf (smoothed.getCurrentValue()) + bitsOf (smoothed.getTargetValue());
+        if (i % 1000 == 999) { out.push_back (line); line.clear(); }
+    }
+    return out;
+}
+} // namespace
+
 TEST ("stage 6 (0199, layer 3): Kalibre's own decibels and smoothed level give JUCE's values to the last bit, after the same random targets, ramps and jumps, in float and double")
 {
-    auto differ = [] (auto zero, unsigned seed)
-    {
-        using T = decltype (zero);
-        std::mt19937 rng (seed);
-        int apart = 0;
-        for (int i = 0; i < 20000; ++i)
-        {
-            const T db = (T) ((int) (rng() % 30001) - 20000) / (T) 137;
-            if (kf::audio::decibelsToGain (db) != juce::Decibels::decibelsToGain (db)) ++apart;
-            if (kf::audio::decibelsToGain (db, (T) -60) != juce::Decibels::decibelsToGain (db, (T) -60)) ++apart;
-        }
-        juce::SmoothedValue<T> theirs;
-        kf::audio::Smoothed<T> mine;
-        for (int i = 0; i < 20000; ++i)
-        {
-            const T v = (T) ((int) (rng() % 4001) - 2000) / (T) 1013;
-            switch (rng() % 8)
-            {
-                case 0: { const double rate = 8000.0 * (1 + rng() % 24); const double secs = (double) (rng() % 50) / 1000.0; theirs.reset (rate, secs); mine.reset (rate, secs); break; }
-                case 1: { const int n = (int) (rng() % 40); theirs.reset (n); mine.reset (n); break; }
-                case 2: theirs.setCurrentAndTargetValue (v); mine.setCurrentAndTargetValue (v); break;
-                case 3: { const T same = theirs.getTargetValue(); theirs.setTargetValue (same); mine.setTargetValue (same); break; }
-                default: theirs.setTargetValue (v); mine.setTargetValue (v); break;
-            }
-            for (int k = (int) (rng() % 50); k > 0; --k)
-                if (theirs.getNextValue() != mine.getNextValue()) ++apart;
-            if (theirs.isSmoothing() != mine.isSmoothing() || theirs.getCurrentValue() != mine.getCurrentValue()
-                || theirs.getTargetValue() != mine.getTargetValue()) ++apart;
-        }
-        return apart;
-    };
-    CHECK_EQ (differ (0.0f, 1), 0);
-    CHECK_EQ (differ (0.0, 2), 0);
+    std::vector<std::string> ours, juces;
+    for (auto lines : { levelLines<OwnLevels, float> (1), levelLines<OwnLevels, double> (2) }) ours.insert (ours.end(), lines.begin(), lines.end());
+   #if KALIBRE_TESTS_ASK_JUCE
+    for (auto lines : { levelLines<JuceLevels, float> (1), levelLines<JuceLevels, double> (2) }) juces.insert (juces.end(), lines.begin(), lines.end());
+    refs::keepOnThisSystem ("juce-gone/levels", juces);
+   #endif
+    CHECK_EQ (refs::differingOnThisSystem ("juce-gone/levels", ours, juces), 0);
 }
 
 TEST ("stage 6 (0199, layer 3): a track's fader, a send's level and the metronome are processors of Kalibre's own in the engine's graph")
@@ -615,136 +672,190 @@ TEST ("stage 6 (0199, layer 3): a track's fader, a send's level and the metronom
 
 #include "Parameter.h"
 
-TEST ("stage 6 (0199, layer 3): Kalibre's own parameters give JUCE's values, steps and words: ranges with intervals and skews, knobs, switches, choices and whole numbers, on values and words made by chance")
+namespace
 {
-    using namespace juce;
+// Either side's parameters (kf::audio's, JUCE's), made and asked the same way. Texts to read
+// back are made with Kalibre's own words for numbers (JUCE's String's, proven in the text
+// tests) and given to each side as its own text.
+struct OwnParameters
+{
+    using Range = kf::audio::Range<float>;
+    using Base = kf::audio::Parameter;
+    using Float = kf::audio::ParameterFloat;
+    using Bool = kf::audio::ParameterBool;
+    using Choice = kf::audio::ParameterChoice;
+    using Int = kf::audio::ParameterInt;
+    static std::unique_ptr<Float> knob (float start, float end, float def) { return std::make_unique<Float> ("k", 1, "Knob", start, end, def); }
+    static std::unique_ptr<Float> knob (const Range& r, float def) { return std::make_unique<Float> ("k", 1, "Knob", r, def, kf::audio::ParameterAttributes { "dB" }); }
+    static std::unique_ptr<Bool> boolean (bool def) { return std::make_unique<Bool> ("b", 1, "Switch", def); }
+    static std::unique_ptr<Choice> choice (const std::vector<std::string>& words, int def)
+    {
+        std::vector<kf::String> own;
+        for (auto& w : words) own.push_back (kf::String (w));
+        return std::make_unique<Choice> ("c", 1, "Choice", own, def);
+    }
+    static std::unique_ptr<Int> whole (int lo, int hi, int def) { return std::make_unique<Int> ("i", 1, "Number", lo, hi, def); }
+    static Base& base (Base& p) { return p; }
+    static const Base& base (const Base& p) { return p; }
+    static std::string words (const kf::String& s) { return s.toStdString(); }
+    static float forText (const Base& p, const std::string& t) { return p.getValueForText (kf::String (t)); }
+    static std::string all (const Base& p) { std::string out; for (auto& w : p.getAllValueStrings()) out += w.toStdString() + "|"; return out; }
+};
+#if KALIBRE_TESTS_ASK_JUCE
+struct JuceParameters
+{
+    using Range = juce::NormalisableRange<float>;
+    using Base = juce::AudioProcessorParameter;
+    using Float = juce::AudioParameterFloat;
+    using Bool = juce::AudioParameterBool;
+    using Choice = juce::AudioParameterChoice;
+    using Int = juce::AudioParameterInt;
+    static std::unique_ptr<Float> knob (float start, float end, float def) { return std::make_unique<Float> (juce::ParameterID { "k", 1 }, "Knob", start, end, def); }
+    static std::unique_ptr<Float> knob (const Range& r, float def)
+    {
+        return std::make_unique<Float> (juce::ParameterID { "k", 1 }, "Knob", r, def, juce::AudioParameterFloatAttributes().withLabel ("dB"));
+    }
+    static std::unique_ptr<Bool> boolean (bool def) { return std::make_unique<Bool> (juce::ParameterID { "b", 1 }, "Switch", def); }
+    static std::unique_ptr<Choice> choice (const std::vector<std::string>& words, int def)
+    {
+        juce::StringArray all;
+        for (auto& w : words) all.add (juce::String::fromUTF8 (w.c_str()));
+        return std::make_unique<Choice> (juce::ParameterID { "c", 1 }, "Choice", all, def);
+    }
+    static std::unique_ptr<Int> whole (int lo, int hi, int def) { return std::make_unique<Int> (juce::ParameterID { "i", 1 }, "Number", lo, hi, def); }
+    static Base& base (Base& p) { return p; }
+    static const Base& base (const Base& p) { return p; }
+    static std::string words (const juce::String& s) { return s.toStdString(); }
+    static float forText (const Base& p, const std::string& t) { return p.getValueForText (juce::String::fromUTF8 (t.c_str())); }
+    static std::string all (const Base& p) { std::string out; for (auto& w : p.getAllValueStrings()) out += w.toStdString() + "|"; return out; }
+};
+#endif
+
+// The same ranges, knobs, switches, choices and whole numbers made by chance on either side:
+// a line each, every answer (numbers by their bits).
+template <typename Side>
+std::vector<std::string> parameterLines()
+{
     std::mt19937 rng (11);
     auto uniform = [&] { return (float) (rng() % 1000001) / 1000000.0f; };
-    int apart = 0;
-    auto base = [] (AudioProcessorParameter& p) -> AudioProcessorParameter& { return p; };
-    auto same = [&] (const String& a, const kf::String& b) { if (a != kal::toJuce (b)) ++apart; };
+    auto bits = [] (auto v) { return std::string ((const char*) &v, sizeof (v)); };
     // Texts to read back: numbers, words, nonsense.
-    auto someText = [&] (float near) -> String
+    auto someText = [&] (float near) -> std::string
     {
         switch (rng() % 6)
         {
-            case 0: return String (near, (int) (rng() % 4));
-            case 1: return String ((int) std::lround (near));
-            case 2: return StringArray { "on", "Off", "YES", "no", "true", "False", "2", "3", "4", "x", "" }[(int) (rng() % 11)];
-            case 3: return String (near) + " dB";
-            case 4: return "-" + String (uniform() * 100.0f, 2);
-            default: return String (uniform(), 5);
+            case 0: return kf::String (near, (int) (rng() % 4)).toStdString();
+            case 1: return kf::String ((int) std::lround (near)).toStdString();
+            case 2: return std::vector<std::string> { "on", "Off", "YES", "no", "true", "False", "2", "3", "4", "x", "" }[rng() % 11];
+            case 3: return (kf::String (near) + " dB").toStdString();
+            case 4: return "-" + kf::String (uniform() * 100.0f, 2).toStdString();
+            default: return kf::String (uniform(), 5).toStdString();
         }
     };
+    std::vector<std::string> out;
 
     // Ranges on their own.
     for (int i = 0; i < 3000; ++i)
     {
+        std::string line = "range ";
         const float start = (float) ((int) (rng() % 2001) - 1000) / 10.0f, end = start + 0.5f + uniform() * 500.0f;
         const float interval = rng() % 3 == 0 ? 0.0f : std::vector<float> { 0.001f, 0.01f, 0.1f, 0.25f, 1.0f, 5.0f }[rng() % 6];
         const float skew = rng() % 2 ? 1.0f : 0.2f + uniform() * 3.0f;
         const bool symmetric = rng() % 4 == 0;
-        NormalisableRange<float> theirs (start, end, interval, skew, symmetric);
-        kf::audio::Range<float> mine (start, end, interval, skew, symmetric);
+        typename Side::Range range (start, end, interval, skew, symmetric);
         for (int k = 0; k < 10; ++k)
         {
             const float p = uniform(), v = start + (end - start) * (uniform() * 1.2f - 0.1f);
-            if (theirs.convertFrom0to1 (p) != mine.convertFrom0to1 (p)) ++apart;
-            if (theirs.convertTo0to1 (jlimit (start, end, v)) != mine.convertTo0to1 (jlimit (start, end, v))) ++apart;
-            if (theirs.snapToLegalValue (v) != mine.snapToLegalValue (v)) ++apart;
+            line += bits (range.convertFrom0to1 (p)) + bits (range.convertTo0to1 (std::clamp (v, start, end))) + bits (range.snapToLegalValue (v));
         }
         if (rng() % 5 == 0)
         {
             const float centre = start + (end - start) * (0.05f + 0.9f * uniform());
-            theirs.setSkewForCentre (centre); mine.setSkewForCentre (centre);
-            if (theirs.skew != mine.skew || theirs.convertFrom0to1 (0.3f) != mine.convertFrom0to1 (0.3f)) ++apart;
+            range.setSkewForCentre (centre);
+            line += bits (range.skew) + bits (range.convertFrom0to1 (0.3f));
         }
+        out.push_back (line);
     }
 
     // Knobs.
     for (int i = 0; i < 1500; ++i)
     {
+        std::string line = "knob ";
         const float start = (float) ((int) (rng() % 2001) - 1000) / 10.0f, end = start + 0.5f + uniform() * 500.0f;
         const float interval = rng() % 3 == 0 ? 0.0f : std::vector<float> { 0.001f, 0.01f, 0.1f, 0.25f, 1.0f, 5.0f, 0.05f }[rng() % 7];
         const float skew = rng() % 2 ? 1.0f : 0.2f + uniform() * 3.0f;
         const float def = start + (end - start) * uniform();
-        std::unique_ptr<AudioParameterFloat> theirs;
-        std::unique_ptr<kf::audio::ParameterFloat> mine;
-        if (rng() % 4 == 0)
-        {
-            theirs = std::make_unique<AudioParameterFloat> (ParameterID { "k", 1 }, "Knob", start, end, def);
-            mine = std::make_unique<kf::audio::ParameterFloat> ("k", 1, "Knob", start, end, def);
-        }
-        else
-        {
-            theirs = std::make_unique<AudioParameterFloat> (ParameterID { "k", 1 }, "Knob", NormalisableRange<float> (start, end, interval, skew), def,
-                                                            AudioParameterFloatAttributes().withLabel ("dB"));
-            mine = std::make_unique<kf::audio::ParameterFloat> ("k", 1, "Knob", kf::audio::Range<float> (start, end, interval, skew), def,
-                                                                kf::audio::ParameterAttributes { "dB" });
-        }
-        auto tp = [&]() -> AudioProcessorParameter& { return *theirs; };
-        if (tp().getDefaultValue() != mine->getDefaultValue() || tp().getValue() != mine->getValue()
-            || tp().getNumSteps() != mine->getNumSteps() || tp().isDiscrete() != mine->isDiscrete()) ++apart;
-        same (theirs->getLabel(), mine->getLabel());
+        auto knob = rng() % 4 == 0 ? Side::knob (start, end, def) : Side::knob (typename Side::Range (start, end, interval, skew), def);
+        auto& base = Side::base (*knob);
+        line += bits (base.getDefaultValue()) + bits (base.getValue()) + std::to_string (base.getNumSteps()) + (base.isDiscrete() ? "d" : "c")
+              + Side::words (knob->getLabel());
         for (int k = 0; k < 8; ++k)
         {
             const float p = uniform();
-            tp().setValue (p); mine->setValue (p);
-            if (theirs->get() != mine->get() || tp().getValue() != mine->getValue()) ++apart;
+            base.setValue (p);
+            line += bits (knob->get()) + bits (base.getValue());
             const int length = (int) (rng() % 4) * 3;
-            same (tp().getText (p, length), mine->getText (p, length));
-            const auto text = someText (theirs->get());
-            if (tp().getValueForText (text) != mine->getValueForText (kal::own (text))) ++apart;
+            line += "'" + Side::words (base.getText (p, length)) + "'";
+            const auto text = someText (knob->get());
+            line += bits (Side::forText (base, text));
             const float to = start + (end - start) * uniform();
-            *theirs = to; *mine = to;
-            if (theirs->get() != mine->get()) ++apart;
+            *knob = to;
+            line += bits (knob->get());
         }
+        out.push_back (line);
     }
 
     // Switches, choices, whole numbers.
     for (int i = 0; i < 500; ++i)
     {
-        AudioParameterBool tb (ParameterID { "b", 1 }, "Switch", rng() % 2 == 0);
-        kf::audio::ParameterBool mb ("b", 1, "Switch", tb.get());
-        StringArray words;
-        std::vector<kf::String> myWords;
-        for (int n = 2 + (int) (rng() % 6), k = 0; k < n; ++k) { words.add (String (k + 2) + (k % 2 ? " Bands" : "")); myWords.push_back (kal::own (words[k])); }
+        std::string line = "switch, choice and number ";
+        auto boolean = Side::boolean (rng() % 2 == 0);
+        std::vector<std::string> words;
+        for (int n = 2 + (int) (rng() % 6), k = 0; k < n; ++k) words.push_back (std::to_string (k + 2) + (k % 2 ? " Bands" : ""));
         const int choiceDefault = (int) (rng() % (unsigned) words.size());
-        AudioParameterChoice tc (ParameterID { "c", 1 }, "Choice", words, choiceDefault);
-        kf::audio::ParameterChoice mc ("c", 1, "Choice", myWords, choiceDefault);
+        auto choice = Side::choice (words, choiceDefault);
         const int lo = (int) (rng() % 200) - 100, hi = lo + 1 + (int) (rng() % 300), intDefault = lo + (int) (rng() % (unsigned) (hi - lo + 1));
-        AudioParameterInt ti (ParameterID { "i", 1 }, "Number", lo, hi, intDefault);
-        kf::audio::ParameterInt mi ("i", 1, "Number", lo, hi, intDefault);
-        auto compare = [&] (const AudioProcessorParameter& t, const kf::audio::Parameter& m)
+        auto whole = Side::whole (lo, hi, intDefault);
+        auto said = [&] (const typename Side::Base& t)
         {
-            if (t.getValue() != m.getValue() || t.getDefaultValue() != m.getDefaultValue() || t.getNumSteps() != m.getNumSteps()
-                || t.isDiscrete() != m.isDiscrete() || t.isBoolean() != m.isBoolean()) ++apart;
+            line += bits (t.getValue()) + bits (t.getDefaultValue()) + std::to_string (t.getNumSteps()) + (t.isDiscrete() ? "d" : "c") + (t.isBoolean() ? "b" : "-");
             const float p = uniform();
             const int length = (int) (rng() % 3) * 2;
-            same (t.getText (p, length), m.getText (p, length));
+            line += "'" + Side::words (t.getText (p, length)) + "'";
             const auto text = someText (p * 10.0f);
-            if (t.getValueForText (text) != m.getValueForText (kal::own (text))) ++apart;
-            const auto theirAll = t.getAllValueStrings();
-            const auto myAll = m.getAllValueStrings();
-            if ((int) myAll.size() != theirAll.size()) ++apart;
-            else for (int k = 0; k < theirAll.size(); ++k) same (theirAll[k], myAll[(size_t) k]);
+            line += bits (Side::forText (t, text)) + Side::all (t);
         };
         for (int k = 0; k < 6; ++k)
         {
             const float p = uniform();
-            base (tb).setValue (p); mb.setValue (p);
-            base (tc).setValue (p); mc.setValue (p);
-            base (ti).setValue (p); mi.setValue (p);
-            if (tb.get() != mb.get() || tc.getIndex() != mc.getIndex() || ti.get() != mi.get()) ++apart;
-            same (tc.getCurrentChoiceName(), mc.getCurrentChoiceName());
-            compare (tb, mb); compare (tc, mc); compare (ti, mi);
+            Side::base (*boolean).setValue (p);
+            Side::base (*choice).setValue (p);
+            Side::base (*whole).setValue (p);
+            line += (boolean->get() ? "on " : "off ") + std::to_string (choice->getIndex()) + " " + std::to_string (whole->get()) + " "
+                  + Side::words (choice->getCurrentChoiceName());
+            said (Side::base (*boolean));
+            said (Side::base (*choice));
+            said (Side::base (*whole));
             const int idx = (int) (rng() % (unsigned) (words.size() + 2)) - 1;
-            tc = idx; mc = idx;
+            *choice = idx;
             const int n = lo - 5 + (int) (rng() % (unsigned) (hi - lo + 11));
-            ti = n; mi = n;
-            if (tc.getIndex() != mc.getIndex() || ti.get() != mi.get()) ++apart;
+            *whole = n;
+            line += " " + std::to_string (choice->getIndex()) + " " + std::to_string (whole->get());
         }
+        out.push_back (line);
     }
+    return out;
+}
+} // namespace
+
+TEST ("stage 6 (0199, layer 3): Kalibre's own parameters give JUCE's values, steps and words: ranges with intervals and skews, knobs, switches, choices and whole numbers, on values and words made by chance")
+{
+    std::vector<std::string> juces;
+   #if KALIBRE_TESTS_ASK_JUCE
+    juces = parameterLines<JuceParameters>();
+    refs::keepOnThisSystem ("juce-gone/parameters", juces);   // (a skew is a power: per system)
+   #endif
+    const int apart = refs::differingOnThisSystem ("juce-gone/parameters", parameterLines<OwnParameters>(), juces);
     std::printf ("    %d differences\n", apart);
     CHECK_EQ (apart, 0);
 }
@@ -1354,26 +1465,34 @@ TEST ("stage 6 (0199, layer 3): the family's ReaImGui and gfx tools are processo
 }
 
 #include "Dsp.h"
-#include <juce_dsp/juce_dsp.h>
+#if KALIBRE_TESTS_ASK_JUCE
+ #include <juce_dsp/juce_dsp.h>
+#endif
+#include "Chance.h"   // the same numbers on every system
 #include <algorithm>
 
-TEST ("stage 6 (0199 layer 7, piece 6, step 11): Kalibre's own Lagrange resampler gives JUCE's samples to the last bit: every speed, the end wrapped or read as silence, added with a gain, call after call")
+namespace
+{
+std::string bitsOfFloats (const float* v, size_t n) { return std::string ((const char*) v, sizeof (float) * n); }
+template <typename T> std::string bitsOf (T v) { return std::string ((const char*) &v, sizeof (v)); }
+
+// Either side's Lagrange resampler at every speed, the end wrapped or read as silence, added
+// with a gain, call after call: a line a speed and way, every sample and count of input used.
+// Kept a file per system, as every answer of sums of floats here: a compiler may fuse a
+// multiply and an add on one system and not on another.
+template <typename Lagrange>
+std::vector<std::string> lagrangeLines()
 {
     std::mt19937 rng (7);
-    std::uniform_real_distribution<float> sample (-1.0f, 1.0f);
+    kal::testing::Uniform<float> sample (-1.0f, 1.0f);
     std::vector<float> in (6000);
     for (auto& v : in) v = sample (rng);
-    long compared = 0, apart = 0, usedApart = 0;
-    auto same = [&] (const std::vector<float>& a, const std::vector<float>& b)
-    {
-        for (size_t i = 0; i < a.size(); ++i, ++compared)
-            if (std::memcmp (&a[i], &b[i], sizeof (float)) != 0) ++apart;
-    };
+    std::vector<std::string> out;
     for (double ratio : { 0.25, 0.5, 0.731, 1.0, 1.0001, 1.25, 44100.0 / 48000.0, 48000.0 / 44100.0, 2.0, 3.7 })
         for (int kind = 0; kind < 4; ++kind)
         {
-            juce::LagrangeInterpolator theirs;
-            kf::dsp::LagrangeInterpolator ours;
+            Lagrange lagrange;
+            std::string line;
             const float* at = in.data();
             for (int call = 0; call < 5; ++call)
             {
@@ -1385,155 +1504,192 @@ TEST ("stage 6 (0199 layer 7, piece 6, step 11): Kalibre's own Lagrange resample
                 const int numOut = uncounted ? std::min (37 + call * 211, (int) ((left - 8) / ratio)) : 37 + call * 211;
                 const int available = kind == 0 ? left : 50 + call * 97;   // past the end in most
                 const int wrap = kind == 2 ? 17 : 0;
-                std::vector<float> a ((size_t) numOut, 0.25f), b ((size_t) numOut, 0.25f);
-                int ua = 0, ub = 0;
-                if (kind == 3) { ua = theirs.processAdding (ratio, at, a.data(), numOut, available, wrap, 0.7f); ub = ours.processAdding (ratio, at, b.data(), numOut, available, wrap, 0.7f); }
-                else if (uncounted) { ua = theirs.process (ratio, at, a.data(), numOut); ub = ours.process (ratio, at, b.data(), numOut); }
-                else { ua = theirs.process (ratio, at, a.data(), numOut, available, wrap); ub = ours.process (ratio, at, b.data(), numOut, available, wrap); }
-                same (a, b);
-                if (ua != ub) ++usedApart;
-                at += kind == 0 ? std::min (ua, left) : 0;
-                if (call == 2) { theirs.reset(); ours.reset(); }
+                std::vector<float> got ((size_t) numOut, 0.25f);
+                int used = 0;
+                if (kind == 3) used = lagrange.processAdding (ratio, at, got.data(), numOut, available, wrap, 0.7f);
+                else if (uncounted) used = lagrange.process (ratio, at, got.data(), numOut);
+                else used = lagrange.process (ratio, at, got.data(), numOut, available, wrap);
+                line += bitsOfFloats (got.data(), got.size()) + " used " + std::to_string (used) + "|";
+                at += kind == 0 ? std::min (used, left) : 0;
+                if (call == 2) lagrange.reset();
             }
+            out.push_back (line);
         }
-    std::printf ("    %ld samples compared, %ld apart; %ld counts of input used apart\n", compared, apart, usedApart);
-    CHECK (compared > 50000);
-    CHECK_EQ (apart, 0L);
-    CHECK_EQ (usedApart, 0L);
+    return out;
 }
+} // namespace
+
+TEST ("stage 6 (0199 layer 7, piece 6, step 11): Kalibre's own Lagrange resampler gives JUCE's samples to the last bit: every speed, the end wrapped or read as silence, added with a gain, call after call")
+{
+    std::vector<std::string> juces;
+   #if KALIBRE_TESTS_ASK_JUCE
+    juces = lagrangeLines<juce::LagrangeInterpolator>();
+    refs::keepOnThisSystem ("juce-gone/lagrange", juces);
+   #endif
+    const auto ours = lagrangeLines<kf::dsp::LagrangeInterpolator>();
+    CHECK_EQ (ours.size(), (size_t) 40);
+    CHECK_EQ (refs::differingOnThisSystem ("juce-gone/lagrange", ours, juces), 0);
+}
+
+namespace
+{
+// Either side's Linkwitz-Riley crossover, cutoffs moving: a line a round, every sample out.
+struct OwnCrossover
+{
+    template <typename T> using Filter = kf::dsp::LinkwitzRiley<T>;
+    template <typename T> static void setType (Filter<T>& f, int type) { f.setType ((typename Filter<T>::Type) type); }
+    template <typename T> static void prepare (Filter<T>& f, double rate, int channels) { f.prepare (rate, channels); }
+};
+#if KALIBRE_TESTS_ASK_JUCE
+struct JuceCrossover
+{
+    template <typename T> using Filter = juce::dsp::LinkwitzRileyFilter<T>;
+    template <typename T> static void setType (Filter<T>& f, int type) { f.setType ((juce::dsp::LinkwitzRileyFilterType) type); }
+    template <typename T> static void prepare (Filter<T>& f, double rate, int channels) { f.prepare ({ rate, 512, (juce::uint32) channels }); }
+};
+#endif
+
+template <typename Side, typename T>
+std::vector<std::string> crossoverLines (unsigned seed)
+{
+    std::mt19937 rng (seed);
+    std::vector<std::string> out;
+    for (int round = 0; round < 60; ++round)
+    {
+        const double rate = 22050.0 * (1 + rng() % 8);
+        const int channels = 1 + (int) (rng() % 3);
+        typename Side::template Filter<T> filter;
+        const int type = (int) (rng() % 3);
+        Side::setType (filter, type);
+        std::string line = bitsOf (filter.getCutoffFrequency());
+        Side::prepare (filter, rate, channels);
+        for (int block = 0; block < 20; ++block)
+        {
+            if (rng() % 3 == 0)
+            {
+                const T hz = (T) (20.0 + (double) (rng() % 100000) / 100000.0 * (rate * 0.45 - 20.0));
+                filter.setCutoffFrequency (hz);
+            }
+            if (rng() % 17 == 0) filter.reset();
+            const bool both = rng() % 2 == 0;
+            for (int i = 0; i < 256; ++i)
+                for (int ch = 0; ch < channels; ++ch)
+                {
+                    const T x = (T) ((int) (rng() % 20001) - 10000) / (T) 9973;
+                    if (both)
+                    {
+                        T low, high;
+                        filter.processSample (ch, x, low, high);
+                        line += bitsOf (low) + bitsOf (high);
+                    }
+                    else line += bitsOf (filter.processSample (ch, x));
+                }
+        }
+        out.push_back (line);
+    }
+    return out;
+}
+} // namespace
 
 TEST ("stage 6 (0199, layer 3): Kalibre's own crossover filter gives JUCE's Linkwitz-Riley samples to the last bit: low, high, all-pass and both at once, cutoffs moving, in float and double")
 {
-    auto differ = [] (auto zero, unsigned seed)
-    {
-        using T = decltype (zero);
-        std::mt19937 rng (seed);
-        int apart = 0;
-        for (int round = 0; round < 60; ++round)
-        {
-            const double rate = 22050.0 * (1 + rng() % 8);
-            const int channels = 1 + (int) (rng() % 3);
-            juce::dsp::LinkwitzRileyFilter<T> theirs;
-            kf::dsp::LinkwitzRiley<T> mine;
-            const int type = (int) (rng() % 3);
-            theirs.setType ((juce::dsp::LinkwitzRileyFilterType) type);
-            mine.setType ((typename kf::dsp::LinkwitzRiley<T>::Type) type);
-            if (theirs.getCutoffFrequency() != mine.getCutoffFrequency()) ++apart;
-            theirs.prepare ({ rate, 512, (juce::uint32) channels });
-            mine.prepare (rate, channels);
-            for (int block = 0; block < 20; ++block)
-            {
-                if (rng() % 3 == 0)
-                {
-                    const T hz = (T) (20.0 + (double) (rng() % 100000) / 100000.0 * (rate * 0.45 - 20.0));
-                    theirs.setCutoffFrequency (hz);
-                    mine.setCutoffFrequency (hz);
-                }
-                if (rng() % 17 == 0) { theirs.reset(); mine.reset(); }
-                const bool both = rng() % 2 == 0;
-                for (int i = 0; i < 256; ++i)
-                    for (int ch = 0; ch < channels; ++ch)
-                    {
-                        const T x = (T) ((int) (rng() % 20001) - 10000) / (T) 9973;
-                        if (both)
-                        {
-                            T l1, h1, l2, h2;
-                            theirs.processSample (ch, x, l1, h1);
-                            mine.processSample (ch, x, l2, h2);
-                            if (l1 != l2 || h1 != h2) ++apart;
-                        }
-                        else if (theirs.processSample (ch, x) != mine.processSample (ch, x)) ++apart;
-                    }
-            }
-        }
-        return apart;
-    };
-    CHECK_EQ (differ (0.0f, 3), 0);
-    CHECK_EQ (differ (0.0, 4), 0);
+    std::vector<std::string> ours, juces;
+    for (auto lines : { crossoverLines<OwnCrossover, float> (3), crossoverLines<OwnCrossover, double> (4) }) ours.insert (ours.end(), lines.begin(), lines.end());
+   #if KALIBRE_TESTS_ASK_JUCE
+    for (auto lines : { crossoverLines<JuceCrossover, float> (3), crossoverLines<JuceCrossover, double> (4) }) juces.insert (juces.end(), lines.begin(), lines.end());
+    refs::keepOnThisSystem ("juce-gone/crossover", juces);
+   #endif
+    CHECK_EQ (refs::differingOnThisSystem ("juce-gone/crossover", ours, juces), 0);
 }
 
-TEST ("stage 6 (0199, layer 3): Kalibre's own FFT gives JUCE's results to the last bit: complex both ways, real forward and back, magnitudes, every size from 1 to 8192")
+namespace
+{
+// Either side's FFT, every size from 1 to 8192: a line a size and round, each transform's
+// numbers (the Mac's JUCE goes through Accelerate, as Kalibre's does there: per system).
+struct OwnFft
+{
+    using FFT = kf::dsp::FFT;
+    static void complex (FFT& f, const float* in, std::complex<float>* out, bool inverse) { f.perform (reinterpret_cast<const std::complex<float>*> (in), out, inverse); }
+};
+#if KALIBRE_TESTS_ASK_JUCE
+struct JuceFft
+{
+    using FFT = juce::dsp::FFT;
+    static void complex (FFT& f, const float* in, std::complex<float>* out, bool inverse) { f.perform (reinterpret_cast<const juce::dsp::Complex<float>*> (in), out, inverse); }
+};
+#endif
+
+template <typename Side>
+std::vector<std::string> fftLines()
 {
     std::mt19937 rng (5);
-    int apart = 0;
-    const char* what = "";
-    int now = 0;
-    auto same = [&] (const float* a, const float* b, int n)
-    {
-        for (int i = 0; i < n; ++i)
-            if (std::memcmp (&a[i], &b[i], sizeof (float)) != 0)
-            {
-                // Where, to see why: the size, the transform, the place, both values.
-                std::printf ("  size %d, %s, at %d: JUCE's %.9g, Kalibre's %.9g\n", now, what, i, (double) a[i], (double) b[i]);
-                ++apart;
-                return;
-            }
-    };
+    std::vector<std::string> out;
     for (int order = 0; order <= 13; ++order)
     {
         const int n = 1 << order;
-        now = n;
-        juce::dsp::FFT theirs (order);
-        kf::dsp::FFT mine (order);
-        if (mine.getSize() != n) ++apart;
+        typename Side::FFT fft (order);
         for (int round = 0; round < 4; ++round)
         {
+            std::string line = "size " + std::to_string (fft.getSize()) + ": ";
             std::vector<float> in ((size_t) n * 2);
             for (auto& v : in) v = (float) ((int) (rng() % 20001) - 10000) / 7919.0f;
             for (bool inverse : { false, true })
             {
-                std::vector<std::complex<float>> a ((size_t) n), b ((size_t) n);
-                theirs.perform (reinterpret_cast<const juce::dsp::Complex<float>*> (in.data()), a.data(), inverse);
-                mine.perform (reinterpret_cast<const std::complex<float>*> (in.data()), b.data(), inverse);
-                what = inverse ? "complex back" : "complex forward";
-                same ((const float*) a.data(), (const float*) b.data(), n * 2);
+                std::vector<std::complex<float>> got ((size_t) n);
+                Side::complex (fft, in.data(), got.data(), inverse);
+                line += (inverse ? "complex back " : "complex forward ") + bitsOfFloats ((const float*) got.data(), (size_t) n * 2);
             }
             for (bool ignore : { false, true })
             {
-                auto a = in, b = in;
+                auto a = in;
                 std::fill (a.begin() + n, a.end(), 0.0f);
-                std::fill (b.begin() + n, b.end(), 0.0f);
-                theirs.performRealOnlyForwardTransform (a.data(), ignore);
-                mine.performRealOnlyForwardTransform (b.data(), ignore);
-                what = ignore ? "real forward, half" : "real forward";
+                fft.performRealOnlyForwardTransform (a.data(), ignore);
                 // (The half is n + 2 numbers, but no more than the buffer holds: size 1's is 2.)
-                same (a.data(), b.data(), ignore ? std::min (n + 2, n * 2) : n * 2);
-                // and back
-                theirs.performRealOnlyInverseTransform (a.data());
-                mine.performRealOnlyInverseTransform (b.data());
-                what = "real back";
-                same (a.data(), b.data(), n);
-                auto c = in, d = in;
+                line += (ignore ? "real forward, half " : "real forward ") + bitsOfFloats (a.data(), (size_t) (ignore ? std::min (n + 2, n * 2) : n * 2));
+                fft.performRealOnlyInverseTransform (a.data());
+                line += "real back " + bitsOfFloats (a.data(), (size_t) n);
+                auto c = in;
                 std::fill (c.begin() + n, c.end(), 0.0f);
-                std::fill (d.begin() + n, d.end(), 0.0f);
-                theirs.performFrequencyOnlyForwardTransform (c.data(), ignore);
-                mine.performFrequencyOnlyForwardTransform (d.data(), ignore);
-                what = ignore ? "magnitudes, half" : "magnitudes";
-                same (c.data(), d.data(), n * 2);
+                fft.performFrequencyOnlyForwardTransform (c.data(), ignore);
+                line += (ignore ? "magnitudes, half " : "magnitudes ") + bitsOfFloats (c.data(), (size_t) n * 2);
             }
+            out.push_back (line);
         }
     }
-    CHECK_EQ (apart, 0);
+    return out;
+}
+} // namespace
+
+TEST ("stage 6 (0199, layer 3): Kalibre's own FFT gives JUCE's results to the last bit: complex both ways, real forward and back, magnitudes, every size from 1 to 8192")
+{
+    std::vector<std::string> juces;
+   #if KALIBRE_TESTS_ASK_JUCE
+    juces = fftLines<JuceFft>();
+    refs::keepOnThisSystem ("juce-gone/fft", juces);
+   #endif
+    CHECK_EQ (refs::differingOnThisSystem ("juce-gone/fft", fftLines<OwnFft>(), juces), 0);
 }
 
 TEST ("stage 6 (0199, layer 3): Kalibre's own mixed-radix FFT, used on Windows and Linux, agrees with JUCE's FFT here too, to a ten-thousandth of the loudest bin")
 {
+    // Against Kalibre's own FFT as it is on each system, which the test above holds to JUCE's
+    // to the bit: on the Mac Accelerate's, as JUCE's there; elsewhere the mixed-radix one itself.
     std::mt19937 rng (6);
     double worst = 0;
     for (int order = 1; order <= 13; ++order)
     {
         const int n = 1 << order;
-        juce::dsp::FFT theirs (order);
+        kf::dsp::FFT juces (order);
         kf::dsp::FFT mine (order, true);
         std::vector<float> a ((size_t) n * 2), b;
         for (int i = 0; i < n; ++i) a[(size_t) i] = (float) ((int) (rng() % 20001) - 10000) / 7919.0f;
         b = a;
-        theirs.performRealOnlyForwardTransform (a.data());
+        juces.performRealOnlyForwardTransform (a.data());
         mine.performRealOnlyForwardTransform (b.data());
         float loudest = 1.0e-9f;
         for (auto v : a) loudest = std::max (loudest, std::abs (v));
         for (size_t i = 0; i < a.size(); ++i) worst = std::max (worst, (double) std::abs (a[i] - b[i]) / loudest);
-        theirs.performRealOnlyInverseTransform (a.data());
+        juces.performRealOnlyInverseTransform (a.data());
         mine.performRealOnlyInverseTransform (b.data());
         for (int i = 0; i < n; ++i) worst = std::max (worst, (double) std::abs (a[(size_t) i] - b[(size_t) i]));
     }
@@ -2168,24 +2324,25 @@ double fakeMs = 0;
 double fakeClock() { return fakeMs; }
 
 // JUCE's MidiMessageCollector, line for line from its source, with its clock given
-// rather than read: what Kalibre's own collector is held to.
+// rather than read: what Kalibre's own collector is held to. On Kalibre's own MIDI buffer
+// and message since piece 8 (each held to JUCE's in the tests above and in TestOwnSoundTypes).
 struct JuceCollectorSums
 {
     double sampleRate = 0, lastCallbackTime = 0;
-    juce::MidiBuffer incomingMessages;
+    kf::midi::Buffer incomingMessages;
     void reset (double rate, double now) { sampleRate = rate; incomingMessages.clear(); lastCallbackTime = now; }
-    void addMessageToQueue (const juce::MidiMessage& message)
+    void addMessageToQueue (const kf::midi::Message& message)
     {
         auto sampleNumber = (int) ((message.getTimeStamp() - 0.001 * lastCallbackTime) * sampleRate);
         incomingMessages.addEvent (message, sampleNumber);
         if (sampleNumber > sampleRate) incomingMessages.clear (0, sampleNumber - (int) sampleRate);
     }
-    void removeNextBlockOfMessages (juce::MidiBuffer& destBuffer, const int numSamples, double timeNow)
+    void removeNextBlockOfMessages (kf::midi::Buffer& destBuffer, const int numSamples, double timeNow)
     {
         auto msElapsed = timeNow - lastCallbackTime;
         lastCallbackTime = timeNow;
         if (incomingMessages.isEmpty()) return;
-        int numSourceSamples = juce::jmax (1, juce::roundToInt (msElapsed * 0.001 * sampleRate));
+        int numSourceSamples = std::max (1, kf::roundToInt (msElapsed * 0.001 * sampleRate));
         int startSample = 0;
         int scale = 1 << 16;
         if (numSourceSamples > numSamples)
@@ -2199,17 +2356,17 @@ struct JuceCollectorSums
                 iter = incomingMessages.findNextSamplePosition (startSample);
             }
             scale = (numSamples << 10) / numSourceSamples;
-            std::for_each (iter, incomingMessages.cend(), [&] (const juce::MidiMessageMetadata& meta)
+            std::for_each (iter, incomingMessages.cend(), [&] (const kf::midi::Event& meta)
             {
                 const auto pos = ((meta.samplePosition - startSample) * scale) >> 10;
-                destBuffer.addEvent (meta.data, meta.numBytes, juce::jlimit (0, numSamples - 1, pos));
+                destBuffer.addEvent (meta.data, meta.numBytes, kf::limit (0, numSamples - 1, pos));
             });
         }
         else
         {
             startSample = numSamples - numSourceSamples;
             for (const auto metadata : incomingMessages)
-                destBuffer.addEvent (metadata.data, metadata.numBytes, juce::jlimit (0, numSamples - 1, metadata.samplePosition + startSample));
+                destBuffer.addEvent (metadata.data, metadata.numBytes, kf::limit (0, numSamples - 1, metadata.samplePosition + startSample));
         }
         incomingMessages.clear();
     }
@@ -2236,7 +2393,10 @@ TEST ("stage 6 (0199, layer 3): Kalibre's own MIDI collector places live MIDI in
             for (int a = 0; a < adds; ++a)
             {
                 fakeMs += (double) (random() % 1000) * (random() % 7 == 0 ? 3.0 : 0.013);
-                const auto m = juce::MidiMessage::noteOn (1 + (int) (random() % 16), (int) (random() % 128), (juce::uint8) (1 + random() % 127));
+                // (Each draw a statement of its own: an argument's order is the compiler's.)
+                const int channel = 1 + (int) (random() % 16);
+                const int note = (int) (random() % 128);
+                const auto m = kf::midi::Message::noteOn (channel, note, (std::uint8_t) (1 + random() % 127));
                 auto stamped = m;
                 stamped.setTimeStamp (fakeMs * 0.001);
                 juce.addMessageToQueue (stamped);
@@ -2244,11 +2404,11 @@ TEST ("stage 6 (0199, layer 3): Kalibre's own MIDI collector places live MIDI in
             }
             fakeMs += (double) (random() % 400) * 0.0731;
             const int n = 32 << (random() % 6);
-            juce::MidiBuffer juceBlock;
+            kf::midi::Buffer juceBlock;
             kf::midi::Buffer ownBlock;
             juce.removeNextBlockOfMessages (juceBlock, n, fakeMs);
             own.take (ownBlock, n);
-            const std::vector<std::uint8_t> juceBytes (juceBlock.data.begin(), juceBlock.data.end());
+            const std::vector<std::uint8_t> juceBytes = juceBlock.bytes();
             if (juceBytes != ownBlock.bytes())
             {
                 CHECK (juceBytes == ownBlock.bytes());
@@ -2476,88 +2636,126 @@ TEST ("stage 6 (0199, layer 3): Kalibre's own player plays the sound card's bloc
 
 #include "Maths.h"
 
-TEST ("stage 6 (0199, layer 6): Kalibre's maths helpers give JUCE's answers, bit for bit: largest and smallest, limit (limits crossed too), rounding (halves, huge, not-a-number), map, powers of two, the constants, and the random numbers from every seed")
+namespace
+{
+// Either side's maths helpers, asked the same: answers as words (a number by its bits, any
+// not-a-number as "nan": each processor makes its own).
+struct OwnMaths
+{
+    template <typename... T> static auto largest (T... v) { return kf::largest (v...); }
+    template <typename... T> static auto smallest (T... v) { return kf::smallest (v...); }
+    template <typename T> static T limit (T lo, T hi, T v) { return kf::limit (lo, hi, v); }
+    template <typename T> static int round (T v) { return kf::roundToInt (v); }
+    template <typename... T> static auto map (T... v) { return kf::map (v...); }
+    template <typename T> static bool near (T a, T b) { return kf::approximatelyEqual (a, b); }
+    static int nextPowerOfTwo (int n) { return kf::nextPowerOfTwo (n); }
+    template <typename T> static std::vector<T> constants() { return { kf::pi<T>, kf::twoPi<T>, kf::halfPi<T>, kf::euler<T>, kf::sqrt2<T> }; }
+    using Random = kf::Random;
+    static int between (Random& r, int lo, int hi) { return r.nextInt (lo, hi); }
+};
+#if KALIBRE_TESTS_ASK_JUCE
+struct JuceMaths
+{
+    template <typename... T> static auto largest (T... v) { return juce::jmax (v...); }
+    template <typename... T> static auto smallest (T... v) { return juce::jmin (v...); }
+    // Crossed limits: JUCE's rule as written (it only asserts in a debug build).
+    template <typename T> static T limit (T lo, T hi, T v) { return lo <= hi ? juce::jlimit (lo, hi, v) : (v < lo ? lo : (hi < v ? hi : v)); }
+    template <typename T> static int round (T v) { return juce::roundToInt (v); }
+    template <typename... T> static auto map (T... v) { return juce::jmap (v...); }
+    template <typename T> static bool near (T a, T b) { return juce::approximatelyEqual (a, b); }
+    static int nextPowerOfTwo (int n) { return juce::nextPowerOfTwo (n); }
+    template <typename T> static std::vector<T> constants()
+    {
+        using M = juce::MathConstants<T>;
+        return { M::pi, M::twoPi, M::halfPi, M::euler, M::sqrt2 };
+    }
+    using Random = juce::Random;
+    static int between (Random& r, int lo, int hi) { return r.nextInt (juce::Range<int> (lo, hi)); }
+};
+#endif
+
+template <typename T> std::string said (T v)
+{
+    if constexpr (std::is_floating_point_v<T>) { if (std::isnan (v)) return "nan "; }
+    return std::string ((const char*) &v, sizeof (v)) + " ";
+}
+
+template <typename M>
+std::vector<std::string> mathsLines()
 {
     std::mt19937_64 random (6);
-    auto same = [] (double a, double b) { return std::memcmp (&a, &b, sizeof a) == 0 || (std::isnan (a) && std::isnan (b)); };
-    auto sameF = [] (float a, float b) { return std::memcmp (&a, &b, sizeof a) == 0 || (std::isnan (a) && std::isnan (b)); };
     auto aDouble = [&]
     {
         switch (random() % 8)
         {
             case 0: return (double) ((std::int64_t) (random() % 4001) - 2000) + 0.5;                 // a half
-            case 1: return std::ldexp ((double) (random() % 1000000) - 500000.0, (int) (random() % 50)); // huge
+            case 1: { const double m = (double) (random() % 1000000) - 500000.0; return std::ldexp (m, (int) (random() % 50)); } // huge
             case 2: return std::numeric_limits<double>::quiet_NaN();
             case 3: return random() % 2 ? std::numeric_limits<double>::infinity() : -std::numeric_limits<double>::infinity();
             case 4: return (double) ((std::int64_t) (random() % 21) - 10);
-            default: return std::uniform_real_distribution<double> (-1.0e4, 1.0e4) (random);
+            default: return kal::testing::Uniform<double> (-1.0e4, 1.0e4) (random);
         }
     };
-    int differ = 0, compared = 0;
+    std::vector<std::string> out;
+    std::string line;
     for (int i = 0; i < 200000; ++i)
     {
         const double a = aDouble(), b = aDouble(), c = aDouble(), d = aDouble();
         const float fa = (float) a, fb = (float) b, fc = (float) c;
         const int ia = (int) (random() % 2001) - 1000, ib = (int) (random() % 2001) - 1000, ic = (int) (random() % 2001) - 1000;
-        bool ok = true;
         // Rounding: JUCE's own range is an int's; what's beyond it comes out as JUCE's trick gives it.
-        ok = ok && kf::roundToInt (a) == juce::roundToInt (a) && kf::roundToInt (fa) == juce::roundToInt (fa);
-        ok = ok && same (kf::largest (a, b), juce::jmax (a, b)) && same (kf::smallest (a, b), juce::jmin (a, b));
-        ok = ok && same (kf::largest (a, b, c), juce::jmax (a, b, c)) && same (kf::smallest (a, b, c), juce::jmin (a, b, c));
-        ok = ok && same (kf::largest (a, b, c, d), juce::jmax (a, b, c, d)) && same (kf::smallest (a, b, c, d), juce::jmin (a, b, c, d));
-        ok = ok && sameF (kf::largest (fa, fb), juce::jmax (fa, fb)) && sameF (kf::smallest (fa, fb, fc), juce::jmin (fa, fb, fc));
-        ok = ok && kf::largest (ia, ib, ic) == juce::jmax (ia, ib, ic) && kf::smallest (ia, ib) == juce::jmin (ia, ib);
-        // Limits either way round, as JUCE answers them (it only asserts in a debug build).
-        ok = ok && same (kf::limit (a, b, c), a <= b ? juce::jlimit (a, b, c) : (c < a ? a : (b < c ? b : c)));   // crossed: JUCE's rule as written
-        ok = ok && kf::limit (ia, ib, ic) == (ic < ia ? ia : (ib < ic ? ib : ic));
-        if (ia <= ib) ok = ok && kf::limit (ia, ib, ic) == juce::jlimit (ia, ib, ic);
-        if (fa <= fb) ok = ok && sameF (kf::limit (fa, fb, fc), juce::jlimit (fa, fb, fc));
-        ok = ok && same (kf::map (a, b, c), juce::jmap (a, b, c));
-        ok = ok && kf::approximatelyEqual (a, b) == juce::approximatelyEqual (a, b) && kf::approximatelyEqual (fa, fb) == juce::approximatelyEqual (fa, fb);
-        ok = ok && kf::approximatelyEqual (a, a + a * 1.0e-17) == juce::approximatelyEqual (a, a + a * 1.0e-17);
-        ok = ok && kf::approximatelyEqual (ia, ib) == juce::approximatelyEqual (ia, ib);
-        if (a != b) ok = ok && same (kf::map (c, a, b, d, a), juce::jmap (c, a, b, d, a));
-        if (! ok && differ++ < 5) std::printf ("    differs: %.17g %.17g %.17g %.17g\n", a, b, c, d);
-        ++compared;
+        line += said (M::round (a)) + said (M::round (fa));
+        line += said (M::largest (a, b)) + said (M::smallest (a, b)) + said (M::largest (a, b, c)) + said (M::smallest (a, b, c));
+        line += said (M::largest (a, b, c, d)) + said (M::smallest (a, b, c, d)) + said (M::largest (fa, fb)) + said (M::smallest (fa, fb, fc));
+        line += said (M::largest (ia, ib, ic)) + said (M::smallest (ia, ib));
+        // Limits either way round.
+        line += said (M::limit (a, b, c)) + said (M::limit (ia, ib, ic)) + said (M::limit (fa, fb, fc));
+        line += said (M::map (a, b, c)) + said (M::near (a, b)) + said (M::near (fa, fb)) + said (M::near (a, a + a * 1.0e-17)) + said (M::near (ia, ib));
+        if (a != b) line += said (M::map (c, a, b, d, a));
+        if (i % 1000 == 999) { out.push_back (line); line.clear(); }
     }
-    std::printf ("    %d rounds of rounding, largest, smallest, limit and map: %d differ\n", compared, differ);
-    CHECK_EQ (differ, 0);
-
-    int powers = 0;
-    for (int n = -5; n <= 1 << 17; ++n) powers += kf::nextPowerOfTwo (n) == juce::nextPowerOfTwo (n) ? 0 : 1;
-    CHECK_EQ (powers, 0);
-    CHECK (same (kf::pi<double>, juce::MathConstants<double>::pi) && sameF (kf::pi<float>, juce::MathConstants<float>::pi));
-    CHECK (same (kf::twoPi<double>, juce::MathConstants<double>::twoPi) && sameF (kf::twoPi<float>, juce::MathConstants<float>::twoPi));
-    CHECK (same (kf::halfPi<double>, juce::MathConstants<double>::halfPi) && sameF (kf::halfPi<float>, juce::MathConstants<float>::halfPi));
-    CHECK (same (kf::euler<double>, juce::MathConstants<double>::euler) && sameF (kf::euler<float>, juce::MathConstants<float>::euler));
-    CHECK (same (kf::sqrt2<double>, juce::MathConstants<double>::sqrt2) && sameF (kf::sqrt2<float>, juce::MathConstants<float>::sqrt2));
-
-    // The random numbers: from the same seed, every kind asked for in turn, the same.
-    int numbers = 0, randomDiffer = 0;
-    for (const juce::int64 seed : { (juce::int64) 0, (juce::int64) 1, (juce::int64) 42, (juce::int64) -5, (juce::int64) 1000000000000LL, (juce::int64) 0x7fffffffffffffffLL })
+    for (int n = -5; n <= 1 << 17; ++n)
     {
-        kf::Random own (seed);
-        juce::Random theirs (seed);
+        line += said (M::nextPowerOfTwo (n));
+        if (n % 4096 == 0) { out.push_back (line); line.clear(); }
+    }
+    out.push_back (line);
+    line.clear();
+    for (auto v : M::template constants<double>()) line += said (v);
+    for (auto v : M::template constants<float>()) line += said (v);
+    out.push_back (line);
+    // The random numbers: from the same seed, every kind asked for in turn.
+    for (const std::int64_t seed : { (std::int64_t) 0, (std::int64_t) 1, (std::int64_t) 42, (std::int64_t) -5, (std::int64_t) 1000000000000LL, (std::int64_t) 0x7fffffffffffffffLL })
+    {
+        typename M::Random r (seed);
+        line.clear();
         for (int i = 0; i < 20000; ++i)
-        {
-            bool ok = true;
             switch (i % 7)
             {
-                case 0: ok = own.nextInt() == theirs.nextInt(); break;
-                case 1: { const int m = 1 + i % 1000; ok = own.nextInt (m) == theirs.nextInt (m); break; }
-                case 2: ok = own.nextInt64() == theirs.nextInt64(); break;
-                case 3: ok = own.nextBool() == theirs.nextBool(); break;
-                case 4: ok = sameF (own.nextFloat(), theirs.nextFloat()); break;
-                case 5: ok = same (own.nextDouble(), theirs.nextDouble()); break;
-                default: ok = own.nextInt (-50, 70) == theirs.nextInt (juce::Range<int> (-50, 70)); break;
+                case 0: line += said (r.nextInt()); break;
+                case 1: line += said (r.nextInt (1 + i % 1000)); break;
+                case 2: line += said ((std::int64_t) r.nextInt64()); break;
+                case 3: line += said (r.nextBool()); break;
+                case 4: line += said (r.nextFloat()); break;
+                case 5: line += said (r.nextDouble()); break;
+                default: line += said (M::between (r, -50, 70)); break;
             }
-            randomDiffer += ok ? 0 : 1;
-            ++numbers;
-        }
-        CHECK (own.getSeed() == theirs.getSeed());
+        line += said ((std::int64_t) r.getSeed());
+        out.push_back (line);
     }
-    std::printf ("    %d random numbers from 6 seeds: %d differ\n", numbers, randomDiffer);
-    CHECK_EQ (randomDiffer, 0);
+    return out;
+}
+} // namespace
+
+TEST ("stage 6 (0199, layer 6): Kalibre's maths helpers give JUCE's answers, bit for bit: largest and smallest, limit (limits crossed too), rounding (halves, huge, not-a-number), map, powers of two, the constants, and the random numbers from every seed")
+{
+   #if KALIBRE_TESTS_ASK_JUCE
+    refs::keepLines ("juce-gone/maths.txt", mathsLines<JuceMaths>());
+   #endif
+    const auto ours = mathsLines<OwnMaths>();
+    const int apart = refs::differingLines ("juce-gone/maths.txt", ours);
+    std::printf ("    %zu lines of rounding, largest, smallest, limit, map, powers of two, constants and random numbers: %d differ\n", ours.size(), apart);
+    CHECK_EQ (apart, 0);
     // Seeded from the clock: two made at once differ, as JUCE's do.
     kf::Random one, two;
     CHECK (one.nextInt64() != two.nextInt64());
@@ -2568,68 +2766,116 @@ TEST ("stage 6 (0199, layer 6): Kalibre's maths helpers give JUCE's answers, bit
 TEST ("stage 6 (0199, layer 6): a slider of Kalibre's own shows a whole-number value as JUCE's showed it, halves rounded to even (2.5 is 2, 3.5 is 4)")
 {
     kf::ui::Slider own;
-    juce::Slider theirs;
     own.setNumDecimalPlacesToDisplay (0);
+    std::vector<std::string> ours, juces;
+   #if KALIBRE_TESTS_ASK_JUCE
+    juce::Slider theirs;
     theirs.setNumDecimalPlacesToDisplay (0);
-    int differ = 0;
+   #endif
     for (const double v : { 2.5, 3.5, -2.5, -0.5, 0.5, 1.4999, 1.5, 7.0, 1000.5, -1000.5 })
     {
-        const auto o = juce::String::fromUTF8 (own.getTextFromValue (v).toRawUTF8());
-        const auto t = theirs.getTextFromValue (v);
-        if (o != t) { ++differ; std::printf ("    %g: Kalibre's %s, JUCE's %s\n", v, o.toRawUTF8(), t.toRawUTF8()); }
+        ours.push_back (own.getTextFromValue (v).toStdString());
+       #if KALIBRE_TESTS_ASK_JUCE
+        juces.push_back (theirs.getTextFromValue (v).toStdString());
+       #endif
     }
-    CHECK_EQ (differ, 0);
+   #if KALIBRE_TESTS_ASK_JUCE
+    refs::keepText ("juce-gone/slider-words.txt", refs::joined (juces));
+   #endif
+    CHECK_EQ (refs::differingWords ("juce-gone/slider-words.txt", ours), 0);
 }
 
 #include "Clock.h"
+#include "OneZone.h"
 #include "System.h"
 
-TEST ("stage 6 (0199, layer 6): Kalibre's own clock and dates give JUCE's: the same clocks, the same day, hour and words for moments over three centuries, before 1970 too")
+#include <chrono>
+
+namespace
 {
-    // The dates: the same parts and words, in this computer's own time zone.
+// Either side's moments, in one time zone (London's: OneZone.h), so the days and hours kept
+// are every computer's: a line a hundred moments, every part and word.
+template <typename Time>
+std::vector<std::string> momentLines()
+{
+    const OneZone zone;
     std::mt19937_64 dice (199);
     // 1900 to 2100; on Windows from 1970, as Windows' own local time (_localtime64_s,
     // JUCE's and Kalibre's alike) takes nothing earlier and ends the program when
     // given it (CI's Windows, Build 883; corrected 15 December, the test new).
    #if KF_WINDOWS
-    std::uniform_int_distribution<long long> when (0LL, 4'102'444'800'000LL);
+    kal::testing::Uniform<long long> when (0LL, 4'102'444'800'000LL);
    #else
-    std::uniform_int_distribution<long long> when (-2'208'988'800'000LL, 4'102'444'800'000LL);
+    kal::testing::Uniform<long long> when (-2'208'988'800'000LL, 4'102'444'800'000LL);
    #endif
     const char* formats[] = { "%Y-%m-%d %H%M%S", "%Y-%m-%d %H.%M.%S.", "%Y-%m-%d %H:%M:%S", "%a %d %b %Y %I%p %j %U %Z %z", "%%", "" };
-    int differ = 0, moments = 0;
+    std::vector<std::string> out;
+    std::string line;
     for (int round = 0; round < 20'000; ++round)
     {
         long long ms = when (dice);
         if (round % 4 == 1) ms -= ms % 1000;       // whole seconds
         if (round % 4 == 2) ms = (ms / 1000) * 1000 + 999;
-        const kf::Time own (ms);
-        const juce::Time theirs (ms);
-        bool ok = own.getYear() == theirs.getYear() && own.getMonth() == theirs.getMonth()
-               && own.getDayOfMonth() == theirs.getDayOfMonth() && own.getDayOfWeek() == theirs.getDayOfWeek()
-               && own.getHours() == theirs.getHours() && own.getMinutes() == theirs.getMinutes()
-               && own.getSeconds() == theirs.getSeconds() && own.getMilliseconds() == theirs.getMilliseconds()
-               && own.getHoursInAmPmFormat() == theirs.getHoursInAmPmFormat() && own.isAfternoon() == theirs.isAfternoon()
-               && own.getUTCOffsetSeconds() == theirs.getUTCOffsetSeconds()
-               && own.getUTCOffsetString (true).toStdString() == theirs.getUTCOffsetString (true).toStdString()
-               && own.getUTCOffsetString (false).toStdString() == theirs.getUTCOffsetString (false).toStdString()
-               && own.getMonthName (true).toStdString() == theirs.getMonthName (true).toStdString()
-               && own.getMonthName (false).toStdString() == theirs.getMonthName (false).toStdString()
-               && own.toISO8601 (true).toStdString() == theirs.toISO8601 (true).toStdString()
-               && own.toISO8601 (false).toStdString() == theirs.toISO8601 (false).toStdString();
-        for (int b = 0; b < 16; ++b)
-            ok = ok && own.toString (b & 1, b & 2, b & 4, b & 8).toStdString() == theirs.toString (b & 1, b & 2, b & 4, b & 8).toStdString();
+        const Time t (ms);
+        line += std::to_string (ms) + ": " + std::to_string (t.getYear()) + " " + std::to_string (t.getMonth()) + " " + std::to_string (t.getDayOfMonth())
+              + " " + std::to_string (t.getDayOfWeek()) + " " + std::to_string (t.getHours()) + " " + std::to_string (t.getMinutes())
+              + " " + std::to_string (t.getSeconds()) + " " + std::to_string (t.getMilliseconds()) + " " + std::to_string (t.getHoursInAmPmFormat())
+              + (t.isAfternoon() ? " pm " : " am ") + std::to_string (t.getUTCOffsetSeconds())
+              + " " + t.getUTCOffsetString (true).toStdString() + " " + t.getUTCOffsetString (false).toStdString()
+              + " " + t.getMonthName (true).toStdString() + " " + t.getMonthName (false).toStdString()
+              + " " + t.toISO8601 (true).toStdString() + " " + t.toISO8601 (false).toStdString();
+        for (int b = 0; b < 16; ++b) line += "|" + t.toString (b & 1, b & 2, b & 4, b & 8).toStdString();
         if (round % 10 == 0)
-            for (auto* f : formats)
-                ok = ok && own.formatted (f).toStdString() == theirs.formatted (f).toStdString();
-        if (! ok && differ < 5)
-            std::printf ("    %lld: Kalibre's %s, JUCE's %s\n", ms, own.toString (true, true).toRawUTF8(), theirs.toString (true, true).toRawUTF8());
-        differ += ok ? 0 : 1;
-        ++moments;
+            for (auto* f : formats) line += "|" + t.formatted (f).toStdString();
+        line += "\n";
+        if (round % 100 == 99) { out.push_back (line); line.clear(); }
     }
-    std::printf ("    %d moments: %d differ\n", moments, differ);
+    out.push_back (Time::getMonthName (13, false).toStdString());
+    return out;
+}
+
+template <typename Ticks>
+std::vector<std::string> tickLines (Ticks ticks)
+{
+    std::vector<std::string> out;
+    char seconds[40];
+    for (const long long t : { 0LL, 1LL, 24'000'000LL, 123'456'789'012LL, -5LL })
+    {
+        std::snprintf (seconds, sizeof (seconds), "%.17g", ticks.toSeconds (t));
+        out.push_back ("ticks " + std::to_string (t) + " " + seconds);
+    }
+    for (const double s : { 0.0, 0.001, 1.5, 3600.25, -2.0 }) out.push_back ("seconds " + std::to_string (s) + " " + std::to_string (ticks.toTicks (s)));
+    out.push_back ("a second's ticks " + std::to_string (ticks.perSecond()));
+    return out;
+}
+struct OwnTicks
+{
+    static double toSeconds (long long t) { return kf::time::ticksToSeconds (t); }
+    static long long toTicks (double s) { return kf::time::secondsToTicks (s); }
+    static long long perSecond() { return kf::time::ticksPerSecond(); }
+};
+#if KALIBRE_TESTS_ASK_JUCE
+struct JuceTicks
+{
+    static double toSeconds (long long t) { return juce::Time::highResolutionTicksToSeconds (t); }
+    static long long toTicks (double s) { return juce::Time::secondsToHighResolutionTicks (s); }
+    static long long perSecond() { return juce::Time::getHighResolutionTicksPerSecond(); }
+};
+#endif
+} // namespace
+
+TEST ("stage 6 (0199, layer 6): Kalibre's own clock and dates give JUCE's: the same clocks, the same day, hour and words for moments over three centuries, before 1970 too")
+{
+    // The dates: the same parts and words, in one time zone.
+    std::vector<std::string> juces;
+   #if KALIBRE_TESTS_ASK_JUCE
+    juces = momentLines<juce::Time>();
+    refs::keepOnThisSystem ("juce-gone/moments", juces);   // (Windows reads London's zone its own way)
+   #endif
+    const auto ours = momentLines<kf::Time>();
+    const int differ = refs::differingOnThisSystem ("juce-gone/moments", ours, juces);
+    std::printf ("    20000 moments, a hundred a line: %d lines differ\n", differ);
     CHECK_EQ (differ, 0);
-    CHECK_EQ (kf::Time::getMonthName (13, false).toStdString(), juce::Time::getMonthName (13, false).toStdString());
 
     // Sums on moments.
     kf::Time a (1000), b (250);
@@ -2637,9 +2883,25 @@ TEST ("stage 6 (0199, layer 6): Kalibre's own clock and dates give JUCE's: the s
     CHECK_EQ (a - b, 755LL);
     CHECK (b < a);
 
-    // The clocks: the very same ones, so Kalibre's reading falls between two of JUCE's.
-    CHECK_EQ (kf::time::ticksPerSecond(), juce::Time::getHighResolutionTicksPerSecond());
+    // The clocks: ticks as JUCE's give them on this system, the same sums.
+    std::vector<std::string> juceTicks;
+   #if KALIBRE_TESTS_ASK_JUCE
+    juceTicks = tickLines (JuceTicks());
+   #endif
+    CHECK_EQ (tickLines (OwnTicks()), refs::juceWordsOnThisSystem ("juce-gone/ticks", juceTicks));
+    // The time now: the system's own, falling between two readings of the system's clock.
     int outside = 0;
+    for (int i = 0; i < 2000; ++i)
+    {
+        const auto n0 = std::chrono::duration_cast<std::chrono::milliseconds> (std::chrono::system_clock::now().time_since_epoch()).count();
+        const auto n = kf::time::nowMs();
+        const auto c = kf::Time::now().toMilliseconds();
+        const auto n1 = std::chrono::duration_cast<std::chrono::milliseconds> (std::chrono::system_clock::now().time_since_epoch()).count();
+        if (! (n0 <= n && n <= n1 && n0 <= c && c <= n1)) ++outside;
+    }
+    CHECK_EQ (outside, 0);
+   #if KALIBRE_TESTS_ASK_JUCE
+    // While JUCE is here: the very same clocks, so Kalibre's reading falls between two of JUCE's.
     for (int i = 0; i < 2000; ++i)
     {
         const auto t0 = juce::Time::getHighResolutionTicks();
@@ -2651,28 +2913,30 @@ TEST ("stage 6 (0199, layer 6): Kalibre's own clock and dates give JUCE's: the s
         const auto m0 = juce::Time::getMillisecondCounter();
         const auto m = kf::time::msCounter();
         const auto m1 = juce::Time::getMillisecondCounter();
-        const auto n0 = juce::Time::currentTimeMillis();
+        const auto j0 = juce::Time::currentTimeMillis();
         const auto n = kf::time::nowMs();
-        const auto n1 = juce::Time::currentTimeMillis();
-        const auto c0 = juce::Time::getCurrentTime().toMilliseconds();
-        const auto c = kf::Time::now().toMilliseconds();
-        const auto c1 = juce::Time::getCurrentTime().toMilliseconds();
-        if (! (t0 <= t && t <= t1 && h0 <= h && h <= h1 && m0 <= m && m <= m1 && n0 <= n && n <= n1 && c0 <= c && c <= c1)) ++outside;
+        const auto j1 = juce::Time::currentTimeMillis();
+        if (! (t0 <= t && t <= t1 && h0 <= h && h <= h1 && m0 <= m && m <= m1 && j0 <= n && n <= j1)) ++outside;
     }
     CHECK_EQ (outside, 0);
-    for (const long long t : { 0LL, 1LL, 24'000'000LL, 123'456'789'012LL, -5LL })
-        CHECK (kf::time::ticksToSeconds (t) == juce::Time::highResolutionTicksToSeconds (t));
-    for (const double s : { 0.0, 0.001, 1.5, 3600.25, -2.0 })
-        CHECK_EQ (kf::time::secondsToTicks (s), juce::Time::secondsToHighResolutionTicks (s));
+   #endif
 }
 
 TEST ("stage 6 (0199, layer 6): Kalibre's own computer details give JUCE's words: the system's name, the processor, the computer's name, the counts of processors and cores, environment variables")
 {
+    // This computer's own: asked of JUCE live while it's here (they can't be kept: each
+    // computer's are its own); after, what any computer's must be.
+   #if KALIBRE_TESTS_ASK_JUCE
     CHECK_EQ (kf::system::operatingSystemName().toStdString(), juce::SystemStats::getOperatingSystemName().toStdString());
     CHECK_EQ (kf::system::cpuModel().toStdString(), juce::SystemStats::getCpuModel().toStdString());
     CHECK_EQ (kf::system::computerName().toStdString(), juce::SystemStats::getComputerName().toStdString());
     CHECK_EQ (kf::system::numCpus(), juce::SystemStats::getNumCpus());
     CHECK_EQ (kf::system::numPhysicalCpus(), juce::SystemStats::getNumPhysicalCpus());
+   #endif
+    CHECK (kf::system::operatingSystemName().isNotEmpty());
+    CHECK (kf::system::computerName().isNotEmpty());
+    CHECK (kf::system::numPhysicalCpus() >= 1);
+    CHECK (kf::system::numCpus() >= kf::system::numPhysicalCpus());
     std::printf ("    %s, %s, %d processors, %d cores\n", kf::system::operatingSystemName().toRawUTF8(),
                  kf::system::cpuModel().toRawUTF8(), kf::system::numCpus(), kf::system::numPhysicalCpus());
 
@@ -2684,11 +2948,21 @@ TEST ("stage 6 (0199, layer 6): Kalibre's own computer details give JUCE's words
     setenv ("KALIBRE_SYSTEM_TEST_SET", "caf\xc3\xa9 \xe2\x99\xab", 1);
     setenv ("KALIBRE_SYSTEM_TEST_EMPTY", "", 1);
    #endif
+   #if KALIBRE_TESTS_ASK_JUCE
     for (const char* name : { "KALIBRE_SYSTEM_TEST_SET", "KALIBRE_SYSTEM_TEST_EMPTY", "KALIBRE_SYSTEM_TEST_NEVER_SET", "PATH", "HOME" })
         for (const char* otherwise : { "", "fallback" })
             CHECK_EQ (kf::system::environment (name, otherwise).toStdString(),
                       juce::SystemStats::getEnvironmentVariable (name, otherwise).toStdString());
+   #endif
+    // JUCE's answers, as its source gives them: what's set, else what's given otherwise.
     CHECK_EQ (kf::system::environment ("KALIBRE_SYSTEM_TEST_SET").toStdString(), std::string ("caf\xc3\xa9 \xe2\x99\xab"));
+    CHECK_EQ (kf::system::environment ("KALIBRE_SYSTEM_TEST_SET", "fallback").toStdString(), std::string ("caf\xc3\xa9 \xe2\x99\xab"));
+    CHECK_EQ (kf::system::environment ("KALIBRE_SYSTEM_TEST_NEVER_SET", "fallback").toStdString(), std::string ("fallback"));
+    CHECK_EQ (kf::system::environment ("KALIBRE_SYSTEM_TEST_NEVER_SET").toStdString(), std::string());
+   #if ! KF_WINDOWS
+    CHECK_EQ (kf::system::environment ("KALIBRE_SYSTEM_TEST_EMPTY", "fallback").toStdString(), std::string());
+    CHECK_EQ (kf::system::environment ("PATH").toStdString(), std::string (std::getenv ("PATH")));
+   #endif
 }
 
 #include "DrawJuce.h"
@@ -2739,50 +3013,63 @@ TEST ("stage 6 (0199, layer 4): a font of Kalibre's own can name its typeface, a
 #include "Locks.h"
 #include <thread>
 
-TEST ("stage 6 (0199, layer 6): Kalibre's own lock-free queue gives JUCE's AbstractFifo's places after the same random writes, reads, resets and sizes; one writer and one reader on two threads lose and reorder nothing")
+namespace
+{
+// Either side's lock-free queue after the same random writes, reads, resets and sizes: a line
+// a size, each step's places and counts.
+template <typename Fifo>
+std::vector<std::string> fifoLines()
 {
     std::mt19937 dice (19906);
-    int differ = 0, steps = 0;
+    std::vector<std::string> out;
     for (const int size : { 1, 2, 3, 7, 64, 1000, 2048 })
     {
-        kf::AbstractFifo own (size);
-        juce::AbstractFifo theirs (size);
-        for (int i = 0; i < 20'000; ++i, ++steps)
+        Fifo fifo (size);
+        std::string line;
+        auto say = [&] (int v) { line += std::to_string (v) + " "; };
+        for (int i = 0; i < 20'000; ++i)
         {
             const int n = (int) (dice() % (unsigned) (size * 2 + 2)) - 1;
-            int a[4] {}, b[4] {};
-            bool ok = true;
+            int a[4] {};
             switch (dice() % 9)
             {
                 case 0: case 1: case 2:
-                    own.prepareToWrite (n, a[0], a[1], a[2], a[3]);
-                    theirs.prepareToWrite (n, b[0], b[1], b[2], b[3]);
-                    ok = std::equal (a, a + 4, b);
-                    if (dice() % 2) { own.finishedWrite (a[1] + a[3]); theirs.finishedWrite (b[1] + b[3]); }
+                    fifo.prepareToWrite (n, a[0], a[1], a[2], a[3]);
+                    for (int v : a) say (v);
+                    if (dice() % 2) fifo.finishedWrite (a[1] + a[3]);
                     break;
                 case 3: case 4: case 5:
-                    own.prepareToRead (n, a[0], a[1], a[2], a[3]);
-                    theirs.prepareToRead (n, b[0], b[1], b[2], b[3]);
-                    ok = std::equal (a, a + 4, b);
-                    if (dice() % 2) { own.finishedRead (a[1] + a[3]); theirs.finishedRead (b[1] + b[3]); }
+                    fifo.prepareToRead (n, a[0], a[1], a[2], a[3]);
+                    for (int v : a) say (v);
+                    if (dice() % 2) fifo.finishedRead (a[1] + a[3]);
                     break;
                 case 6:
-                {
-                    std::vector<int> x, y;
-                    if (dice() % 2) { own.write (n).forEach ([&] (int k) { x.push_back (k); }); theirs.write (n).forEach ([&] (int k) { y.push_back (k); }); }
-                    else            { own.read (n).forEach ([&] (int k) { x.push_back (k); }); theirs.read (n).forEach ([&] (int k) { y.push_back (k); }); }
-                    ok = x == y;
+                    line += "at ";
+                    if (dice() % 2) fifo.write (n).forEach ([&] (int k) { say (k); });
+                    else            fifo.read (n).forEach ([&] (int k) { say (k); });
                     break;
-                }
-                case 7: if (dice() % 50 == 0) { own.reset(); theirs.reset(); } break;
-                default: if (dice() % 200 == 0) { const int s = 1 + (int) (dice() % 300); own.setTotalSize (s); theirs.setTotalSize (s); } break;
+                case 7: if (dice() % 50 == 0) fifo.reset(); break;
+                default: if (dice() % 200 == 0) { const int s = 1 + (int) (dice() % 300); fifo.setTotalSize (s); } break;
             }
-            ok = ok && own.getNumReady() == theirs.getNumReady() && own.getFreeSpace() == theirs.getFreeSpace()
-                    && own.getTotalSize() == theirs.getTotalSize();
-            differ += ok ? 0 : 1;
+            line += "| ";
+            say (fifo.getNumReady());
+            say (fifo.getFreeSpace());
+            say (fifo.getTotalSize());
+            line += "\n";
         }
+        out.push_back (line);
     }
-    std::printf ("    %d steps: %d differ\n", steps, differ);
+    return out;
+}
+} // namespace
+
+TEST ("stage 6 (0199, layer 6): Kalibre's own lock-free queue gives JUCE's AbstractFifo's places after the same random writes, reads, resets and sizes; one writer and one reader on two threads lose and reorder nothing")
+{
+   #if KALIBRE_TESTS_ASK_JUCE
+    refs::keepLines ("juce-gone/fifo.txt", fifoLines<juce::AbstractFifo>());
+   #endif
+    const int differ = refs::differingLines ("juce-gone/fifo.txt", fifoLines<kf::AbstractFifo>());
+    std::printf ("    7 sizes, 20,000 steps each: %d differ\n", differ);
     CHECK_EQ (differ, 0);
 
     // One writer, one reader, no lock: every number arrives, in order.
@@ -2852,6 +3139,7 @@ TEST ("stage 6 (0199, layer 6): Kalibre's own locks keep threads apart as JUCE's
     CHECK_EQ (counted, 600'000LL);
     CHECK_EQ (spun, 600'000LL);
 
+   #if KALIBRE_TESTS_ASK_JUCE
     // A JUCE lock in Kalibre's scoped locks (a JUCE plug-in's own, until it goes).
     juce::CriticalSection theirs;
     {
@@ -2864,11 +3152,20 @@ TEST ("stage 6 (0199, layer 6): Kalibre's own locks keep threads apart as JUCE's
     }
     const kf::ScopedTryLock t (theirs);
     CHECK (t.isLocked());
+   #endif
 }
 
 #include "Draw.h"
 
-TEST ("stage 6 (0199, layer 5): Kalibre's own rectangles and points give JUCE's answers, whole numbers and not: every call the views use, on rectangles and amounts made by chance (empty, crossed, huge, halves)")
+namespace
+{
+template <typename R> std::string rectSaid (const R& r) { return "[" + said (r.getX()) + said (r.getY()) + said (r.getWidth()) + said (r.getHeight()) + "]"; }
+template <typename P> std::string pointSaid (const P& p) { return "(" + said (p.x) + said (p.y) + ")"; }
+
+// Either side's rectangles and points (kf::draw's, JUCE's) through every call the views use,
+// on rectangles and amounts made by chance: a line a hundred, every answer.
+template <typename IntR, typename FloatR>
+std::vector<std::string> rectangleLines()
 {
     std::mt19937_64 random (5);
     auto anInt = [&]
@@ -2888,132 +3185,113 @@ TEST ("stage 6 (0199, layer 5): Kalibre's own rectangles and points give JUCE's 
             case 0: return 0.0f;
             case 1: return (float) ((int) (random() % 801) - 400) + 0.5f;    // a half
             case 2: return (float) ((int) (random() % 801) - 400);
-            case 3: return std::ldexp ((float) (random() % 1000) - 500.0f, (int) (random() % 20));   // huge
-            default: return std::uniform_real_distribution<float> (-400.0f, 400.0f) (random);
+            case 3: { const float m = (float) (random() % 1000) - 500.0f; return std::ldexp (m, (int) (random() % 20)); }   // huge
+            default: return kal::testing::Uniform<float> (-400.0f, 400.0f) (random);
         }
     };
-    auto sameF = [] (float a, float b) { return std::memcmp (&a, &b, sizeof a) == 0 || (std::isnan (a) && std::isnan (b)); };
-    auto same = [&] (auto a, auto b)
+    std::vector<std::string> out;
+    auto rectangles = [&] (auto make, auto amount, auto type)
     {
-        if constexpr (std::is_same_v<decltype (a.x), float>)
-            return sameF (a.x, b.getX()) && sameF (a.y, b.getY()) && sameF (a.w, b.getWidth()) && sameF (a.h, b.getHeight());
-        else
-            return a.x == b.getX() && a.y == b.getY() && a.w == b.getWidth() && a.h == b.getHeight();
-    };
-    auto samePoint = [&] (auto a, auto b)
-    {
-        if constexpr (std::is_same_v<decltype (a.x), float>) return sameF (a.x, b.x) && sameF (a.y, b.y);
-        else return a.x == b.x && a.y == b.y;
-    };
-
-    int differ = 0, rounds = 0;
-    auto rectangles = [&] (auto make, auto amount, auto ownType, auto juceType)
-    {
-        using Own = decltype (ownType);
-        using Juce = decltype (juceType);
-        using OwnPoint = decltype (Own().getTopLeft());
-        using JucePoint = decltype (Juce().getTopLeft());
+        using R = decltype (type);
+        using P = decltype (R().getTopLeft());
+        std::string line;
         for (int i = 0; i < 100000; ++i)
         {
             const auto [x, y, w, h] = make();
-            const Own o (x, y, w, h);
-            const Juce j (x, y, w, h);
+            const R o (x, y, w, h);
             const auto d = amount(), e = amount();
             const auto [x2, y2, w2, h2] = make();
-            const Own o2 (x2, y2, w2, h2);
-            const Juce j2 (x2, y2, w2, h2);
-            bool ok = same (o, j);
-            ok = ok && o.isEmpty() == j.isEmpty() && o.getRight() == j.getRight() && o.getBottom() == j.getBottom();
-            ok = ok && o.getCentreX() == j.getCentreX() && o.getCentreY() == j.getCentreY() && samePoint (o.getCentre(), j.getCentre());
-            ok = ok && samePoint (o.getTopLeft(), j.getTopLeft()) && samePoint (o.getBottomRight(), j.getBottomRight())
-                    && samePoint (o.getTopRight(), j.getTopRight()) && samePoint (o.getBottomLeft(), j.getBottomLeft());
-            ok = ok && same (o.reduced (d), j.reduced (d)) && same (o.reduced (d, e), j.reduced (d, e))
-                    && same (o.expanded (d), j.expanded (d)) && same (o.expanded (d, e), j.expanded (d, e));
-            ok = ok && same (o.withTrimmedLeft (d), j.withTrimmedLeft (d)) && same (o.withTrimmedRight (d), j.withTrimmedRight (d))
-                    && same (o.withTrimmedTop (d), j.withTrimmedTop (d)) && same (o.withTrimmedBottom (d), j.withTrimmedBottom (d));
-            ok = ok && same (o.withX (d), j.withX (d)) && same (o.withY (d), j.withY (d)) && same (o.withWidth (d), j.withWidth (d))
-                    && same (o.withHeight (d), j.withHeight (d)) && same (o.withSize (d, e), j.withSize (d, e))
-                    && same (o.withLeft (d), j.withLeft (d)) && same (o.withTop (d), j.withTop (d))
-                    && same (o.withRight (d), j.withRight (d)) && same (o.withBottom (d), j.withBottom (d))
-                    && same (o.withRightX (d), j.withRightX (d)) && same (o.withBottomY (d), j.withBottomY (d))
-                    && same (o.withPosition (d, e), j.withPosition (d, e)) && same (o.withZeroOrigin(), j.withZeroOrigin());
-            ok = ok && same (o.withSizeKeepingCentre (d, e), j.withSizeKeepingCentre (d, e))
-                    && same (o.withCentre ({ d, e }), j.withCentre ({ d, e })) && same (o.translated (d, e), j.translated (d, e))
-                    && same (o + OwnPoint (d, e), j + JucePoint (d, e))
-                    && same (o - OwnPoint (d, e), j - JucePoint (d, e));
+            const R o2 (x2, y2, w2, h2);
+            line += rectSaid (o) + said (o.isEmpty()) + said (o.getRight()) + said (o.getBottom());
+            line += said (o.getCentreX()) + said (o.getCentreY()) + pointSaid (o.getCentre());
+            line += pointSaid (o.getTopLeft()) + pointSaid (o.getBottomRight()) + pointSaid (o.getTopRight()) + pointSaid (o.getBottomLeft());
+            line += rectSaid (o.reduced (d)) + rectSaid (o.reduced (d, e)) + rectSaid (o.expanded (d)) + rectSaid (o.expanded (d, e));
+            line += rectSaid (o.withTrimmedLeft (d)) + rectSaid (o.withTrimmedRight (d)) + rectSaid (o.withTrimmedTop (d)) + rectSaid (o.withTrimmedBottom (d));
+            line += rectSaid (o.withX (d)) + rectSaid (o.withY (d)) + rectSaid (o.withWidth (d)) + rectSaid (o.withHeight (d)) + rectSaid (o.withSize (d, e))
+                  + rectSaid (o.withLeft (d)) + rectSaid (o.withTop (d)) + rectSaid (o.withRight (d)) + rectSaid (o.withBottom (d))
+                  + rectSaid (o.withRightX (d)) + rectSaid (o.withBottomY (d)) + rectSaid (o.withPosition (d, e)) + rectSaid (o.withZeroOrigin());
+            line += rectSaid (o.withSizeKeepingCentre (d, e)) + rectSaid (o.withCentre ({ d, e })) + rectSaid (o.translated (d, e))
+                  + rectSaid (o + P (d, e)) + rectSaid (o - P (d, e));
             {
                 auto oa = o, ob = o, oc = o, od = o;
-                auto ja = j, jb = j, jc = j, jd = j;
-                ok = ok && same (oa.removeFromTop (d), ja.removeFromTop (d)) && same (oa, ja);
-                ok = ok && same (ob.removeFromLeft (d), jb.removeFromLeft (d)) && same (ob, jb);
-                ok = ok && same (oc.removeFromRight (d), jc.removeFromRight (d)) && same (oc, jc);
-                ok = ok && same (od.removeFromBottom (d), jd.removeFromBottom (d)) && same (od, jd);
-                oa = o; ja = j; oa.setLeft (d); ja.setLeft (d); ok = ok && same (oa, ja);
-                oa = o; ja = j; oa.setTop (d); ja.setTop (d); ok = ok && same (oa, ja);
-                oa = o; ja = j; oa.setRight (d); ja.setRight (d); ok = ok && same (oa, ja);
-                oa = o; ja = j; oa.setBottom (d); ja.setBottom (d); ok = ok && same (oa, ja);
-                oa = o; ja = j; oa.setCentre (d, e); ja.setCentre (d, e); ok = ok && same (oa, ja);
-                oa = o; ja = j; oa.reduce (d, e); ja.reduce (d, e); ok = ok && same (oa, ja);
-                oa = o; ja = j; oa.expand (d, e); ja.expand (d, e); ok = ok && same (oa, ja);
-                oa = o; ja = j; oa.translate (d, e); ja.translate (d, e); ok = ok && same (oa, ja);
-                oa = o2; ja = j2; ok = ok && o.intersectRectangle (oa) == j.intersectRectangle (ja) && same (oa, ja);
+                line += rectSaid (oa.removeFromTop (d)) + rectSaid (oa);
+                line += rectSaid (ob.removeFromLeft (d)) + rectSaid (ob);
+                line += rectSaid (oc.removeFromRight (d)) + rectSaid (oc);
+                line += rectSaid (od.removeFromBottom (d)) + rectSaid (od);
+                oa = o; oa.setLeft (d); line += rectSaid (oa);
+                oa = o; oa.setTop (d); line += rectSaid (oa);
+                oa = o; oa.setRight (d); line += rectSaid (oa);
+                oa = o; oa.setBottom (d); line += rectSaid (oa);
+                oa = o; oa.setCentre (d, e); line += rectSaid (oa);
+                oa = o; oa.reduce (d, e); line += rectSaid (oa);
+                oa = o; oa.expand (d, e); line += rectSaid (oa);
+                oa = o; oa.translate (d, e); line += rectSaid (oa);
+                oa = o2; line += said (o.intersectRectangle (oa)) + rectSaid (oa);
             }
-            ok = ok && o.contains (d, e) == j.contains (d, e) && o.contains (OwnPoint (d, e)) == j.contains (JucePoint (d, e))
-                    && o.contains (o2) == j.contains (j2) && o.intersects (o2) == j.intersects (j2);
-            ok = ok && same (o.getIntersection (o2), j.getIntersection (j2)) && same (o.getUnion (o2), j.getUnion (j2))
-                    && same (o.constrainedWithin (o2), j.constrainedWithin (j2));
-            ok = ok && samePoint (o.getConstrainedPoint ({ d, e }), j.getConstrainedPoint ({ d, e }));
-            ok = ok && o.proportionOfWidth (0.37f) == j.proportionOfWidth (0.37f) && o.proportionOfHeight (0.5f) == j.proportionOfHeight (0.5f)
-                    && samePoint (o.getRelativePoint (0.25f, 0.75f), j.getRelativePoint (0.25f, 0.75f));
-            ok = ok && same (o.getSmallestIntegerContainer(), j.getSmallestIntegerContainer())
-                    && same (o.getLargestIntegerWithin(), j.getLargestIntegerWithin())
-                    && same (o.toNearestInt(), j.toNearestInt()) && same (o.toNearestIntEdges(), j.toNearestIntEdges())
-                    && same (o.toFloat(), j.toFloat());
-            ok = ok && same (o * 0.73f, j * 0.73f) && same (o * 2.5f, j * 2.5f) && same (o / 3.0f, j / 3.0f) && same (o * 2, j * 2);
-            ok = ok && (o == o2) == (j == j2) && (o == o) && Own::leftTopRightBottom (x, y, x2, y2) == Own (Juce::leftTopRightBottom (x, y, x2, y2).getX(),
-                Juce::leftTopRightBottom (x, y, x2, y2).getY(), Juce::leftTopRightBottom (x, y, x2, y2).getWidth(), Juce::leftTopRightBottom (x, y, x2, y2).getHeight());
-            ok = ok && same (Own (OwnPoint (x, y), OwnPoint (x2, y2)), Juce (JucePoint (x, y), JucePoint (x2, y2)));
-            if (! ok && differ++ < 5) std::printf ("    differs: %s and %s, by %s %s\n", j.toString().toRawUTF8(), j2.toString().toRawUTF8(),
-                                                   juce::String (d).toRawUTF8(), juce::String (e).toRawUTF8());
-            ++rounds;
+            line += said (o.contains (d, e)) + said (o.contains (P (d, e))) + said (o.contains (o2)) + said (o.intersects (o2));
+            line += rectSaid (o.getIntersection (o2)) + rectSaid (o.getUnion (o2)) + rectSaid (o.constrainedWithin (o2));
+            line += pointSaid (o.getConstrainedPoint ({ d, e }));
+            line += said (o.proportionOfWidth (0.37f)) + said (o.proportionOfHeight (0.5f)) + pointSaid (o.getRelativePoint (0.25f, 0.75f));
+            line += rectSaid (o.getSmallestIntegerContainer()) + rectSaid (o.getLargestIntegerWithin()) + rectSaid (o.toNearestInt())
+                  + rectSaid (o.toNearestIntEdges()) + rectSaid (o.toFloat());
+            line += rectSaid (o * 0.73f) + rectSaid (o * 2.5f) + rectSaid (o / 3.0f) + rectSaid (o * 2);
+            line += said (o == o2) + said (o == o) + rectSaid (R::leftTopRightBottom (x, y, x2, y2)) + rectSaid (R (P (x, y), P (x2, y2))) + "\n";
+            if (i % 100 == 99) { out.push_back (line); line.clear(); }
         }
     };
-    rectangles ([&] { return std::array<int, 4> { anInt(), anInt(), anInt(), anInt() }; }, anInt, kf::draw::IntRect(), juce::Rectangle<int>());
-    rectangles ([&] { return std::array<float, 4> { aFloat(), aFloat(), aFloat(), aFloat() }; }, aFloat, kf::draw::Rect(), juce::Rectangle<float>());
-    std::printf ("    %d rectangles, each through every call: %d differ\n", rounds, differ);
-    CHECK_EQ (differ, 0);
+    rectangles ([&] { return std::array<int, 4> { anInt(), anInt(), anInt(), anInt() }; }, anInt, IntR());
+    rectangles ([&] { return std::array<float, 4> { aFloat(), aFloat(), aFloat(), aFloat() }; }, aFloat, FloatR());
 
     // Points.
-    int pointsDiffer = 0;
+    using IP = decltype (IntR().getTopLeft());
+    using FP = decltype (FloatR().getTopLeft());
+    std::string line;
     for (int i = 0; i < 100000; ++i)
     {
-        const kf::draw::IntPoint oi (anInt(), anInt()), oi2 (anInt(), anInt());
-        const juce::Point<int> ji (oi.x, oi.y), ji2 (oi2.x, oi2.y);
-        const kf::draw::Point of (aFloat(), aFloat()), of2 (aFloat(), aFloat());
-        const juce::Point<float> jf (of.x, of.y), jf2 (of2.x, of2.y);
-        const float s = aFloat(), angle = std::uniform_real_distribution<float> (-7.0f, 7.0f) (random);
-        bool ok = samePoint (oi + oi2, ji + ji2) && samePoint (oi - oi2, ji - ji2) && samePoint (-oi, -ji) && (oi == oi2) == (ji == ji2);
-        ok = ok && samePoint (oi * 3, ji * 3) && samePoint (oi * 0.4f, ji * 0.4f) && samePoint (oi.translated (2, -3), ji.translated (2, -3));
-        ok = ok && oi.getDistanceFrom (oi2) == ji.getDistanceFrom (ji2) && oi.getDistanceFromOrigin() == ji.getDistanceFromOrigin()
-                && oi.getDistanceSquaredFrom (oi2) == ji.getDistanceSquaredFrom (ji2);
-        ok = ok && samePoint (of + of2, jf + jf2) && samePoint (of - of2, jf - jf2) && samePoint (of * s, jf * s) && samePoint (of / 3.0f, jf / 3.0f)
-                && samePoint (of * of2, jf * jf2);
-        ok = ok && sameF (of.getDistanceFrom (of2), jf.getDistanceFrom (jf2)) && sameF (of.getDistanceFromOrigin(), jf.getDistanceFromOrigin())
-                && sameF (of.getAngleToPoint (of2), jf.getAngleToPoint (jf2)) && sameF (oi.getAngleToPoint (oi2), ji.getAngleToPoint (ji2))
-                && samePoint (of.getPointOnCircumference (s, angle), jf.getPointOnCircumference (s, angle))
-                && samePoint (of.getPointOnCircumference (s, 2.0f, angle), jf.getPointOnCircumference (s, 2.0f, angle))
-                && sameF (of.getDotProduct (of2), jf.getDotProduct (jf2));
-        ok = ok && samePoint (of.roundToInt(), jf.roundToInt()) && samePoint (of.toInt(), jf.toInt()) && samePoint (oi.toFloat(), ji.toFloat());
-        if (! ok && pointsDiffer++ < 5) std::printf ("    differs: %d,%d %d,%d; %g,%g %g,%g\n", oi.x, oi.y, oi2.x, oi2.y, of.x, of.y, of2.x, of2.y);
+        // (Each draw a statement of its own: an argument's order is the compiler's.)
+        const int ix = anInt(), iy = anInt(), ix2 = anInt(), iy2 = anInt();
+        const float fx = aFloat(), fy = aFloat(), fx2 = aFloat(), fy2 = aFloat();
+        const IP oi (ix, iy), oi2 (ix2, iy2);
+        const FP of (fx, fy), of2 (fx2, fy2);
+        const float s = aFloat(), angle = kal::testing::Uniform<float> (-7.0f, 7.0f) (random);
+        line += pointSaid (oi + oi2) + pointSaid (oi - oi2) + pointSaid (-oi) + said (oi == oi2);
+        line += pointSaid (oi * 3) + pointSaid (oi * 0.4f) + pointSaid (oi.translated (2, -3));
+        line += said (oi.getDistanceFrom (oi2)) + said (oi.getDistanceFromOrigin()) + said (oi.getDistanceSquaredFrom (oi2));
+        line += pointSaid (of + of2) + pointSaid (of - of2) + pointSaid (of * s) + pointSaid (of / 3.0f) + pointSaid (of * of2);
+        line += said (of.getDistanceFrom (of2)) + said (of.getDistanceFromOrigin()) + said (of.getAngleToPoint (of2)) + said (oi.getAngleToPoint (oi2))
+              + pointSaid (of.getPointOnCircumference (s, angle)) + pointSaid (of.getPointOnCircumference (s, 2.0f, angle)) + said (of.getDotProduct (of2));
+        line += pointSaid (of.roundToInt()) + pointSaid (of.toInt()) + pointSaid (oi.toFloat()) + "\n";
+        if (i % 100 == 99) { out.push_back (line); line.clear(); }
     }
-    std::printf ("    100000 pairs of points, whole and not: %d differ\n", pointsDiffer);
-    CHECK_EQ (pointsDiffer, 0);
+    return out;
+}
+} // namespace
+
+TEST ("stage 6 (0199, layer 5): Kalibre's own rectangles and points give JUCE's answers, whole numbers and not: every call the views use, on rectangles and amounts made by chance (empty, crossed, huge, halves)")
+{
+    std::vector<std::string> juces;
+   #if KALIBRE_TESTS_ASK_JUCE
+    juces = rectangleLines<juce::Rectangle<int>, juce::Rectangle<float>>();
+    refs::keepOnThisSystem ("juce-gone/rectangles", juces);   // (angles and distances: the system's maths)
+   #endif
+    const int differ = refs::differingOnThisSystem ("juce-gone/rectangles", rectangleLines<kf::draw::IntRect, kf::draw::Rect>(), juces);
+    std::printf ("    200000 rectangles through every call and 100000 pairs of points, a hundred a line: %d lines differ\n", differ);
+    CHECK_EQ (differ, 0);
 }
 
-TEST ("stage 6 (0199, layer 5): Kalibre's own colours give JUCE's to the bit: alpha set and multiplied, blends, brighter and darker, hue, saturation, brightness and lightness, made from them, overlaid, contrasting")
+namespace
+{
+// Either side's colours through every call, on colours and amounts made by chance: a line a
+// hundred, every answer.
+inline uint32_t premultipliedOf (const kf::draw::Colour& c) { return c.premultiplied(); }
+#if KALIBRE_TESTS_ASK_JUCE
+inline uint32_t premultipliedOf (const juce::Colour& c) { return c.getPixelARGB().getInARGBMaskOrder(); }
+#endif
+
+template <typename C>
+std::vector<std::string> colourLines()
 {
     std::mt19937_64 random (55);
-    auto sameF = [] (float a, float b) { return std::memcmp (&a, &b, sizeof a) == 0; };
     auto aColour = [&]
     {
         switch (random() % 5)
@@ -3030,87 +3308,115 @@ TEST ("stage 6 (0199, layer 5): Kalibre's own colours give JUCE's to the bit: al
         {
             case 0: return (float) (random() % 256) / 255.0f;
             case 1: return (float) (random() % 21) / 20.0f;
-            case 2: return std::uniform_real_distribution<float> (-0.5f, 1.5f) (random);
-            default: return std::uniform_real_distribution<float> (0.0f, 1.0f) (random);
+            case 2: return kal::testing::Uniform<float> (-0.5f, 1.5f) (random);
+            default: return kal::testing::Uniform<float> (0.0f, 1.0f) (random);
         }
     };
-    int differ = 0, multipliedDiffer = 0;
+    std::vector<std::string> out;
+    std::string line;
     for (int i = 0; i < 200000; ++i)
     {
         const auto a = aColour(), b = aColour();
-        const kf::draw::Colour o (a), o2 (b);
-        const juce::Colour j (a), j2 (b);
+        const C o (a), o2 (b);
         const float p = anAmount(), q = std::abs (anAmount()) * 3.0f;
         const float p01 = kf::limit (0.0f, 1.0f, p);
-        bool ok = o.getARGB() == j.getARGB() && o.isOpaque() == j.isOpaque() && o.isTransparent() == j.isTransparent();
-        ok = ok && sameF (o.getFloatRed(), j.getFloatRed()) && sameF (o.getFloatAlpha(), j.getFloatAlpha());
-        ok = ok && o.withAlpha (p01).getARGB() == j.withAlpha (p01).getARGB() && o.withAlpha ((uint8_t) (b >> 24)).getARGB() == j.withAlpha ((juce::uint8) (b >> 24)).getARGB();
-        ok = ok && o.interpolatedWith (o2, p).getARGB() == j.interpolatedWith (j2, p).getARGB();
-        ok = ok && o.overlaidWith (o2).getARGB() == j.overlaidWith (j2).getARGB();
-        ok = ok && o.brighter (q).getARGB() == j.brighter (q).getARGB() && o.darker (q).getARGB() == j.darker (q).getARGB()
-                && o.brighter().getARGB() == j.brighter().getARGB() && o.darker().getARGB() == j.darker().getARGB();
-        ok = ok && o.contrasting (p01).getARGB() == j.contrasting (p01).getARGB() && sameF (o.getPerceivedBrightness(), j.getPerceivedBrightness());
-        ok = ok && sameF (o.getHue(), j.getHue()) && sameF (o.getSaturation(), j.getSaturation()) && sameF (o.getBrightness(), j.getBrightness())
-                && sameF (o.getLightness(), j.getLightness());
-        float h1, s1, l1, h2, s2, l2;
-        o.getHSL (h1, s1, l1); j.getHSL (h2, s2, l2);
-        ok = ok && sameF (h1, h2) && sameF (s1, s2) && sameF (l1, l2);
-        o.getHSB (h1, s1, l1); j.getHSB (h2, s2, l2);
-        ok = ok && sameF (h1, h2) && sameF (s1, s2) && sameF (l1, l2);
-        ok = ok && o.withHue (p).getARGB() == j.withHue (p).getARGB() && o.withSaturation (p).getARGB() == j.withSaturation (p).getARGB()
-                && o.withBrightness (p).getARGB() == j.withBrightness (p).getARGB() && o.withRotatedHue (p).getARGB() == j.withRotatedHue (p).getARGB()
-                && o.withMultipliedSaturation (q).getARGB() == j.withMultipliedSaturation (q).getARGB()
-                && o.withMultipliedBrightness (q).getARGB() == j.withMultipliedBrightness (q).getARGB();
-        const float hue = anAmount() * 3.0f - 1.0f, sat = anAmount(), light = anAmount(), alpha = anAmount();
-        ok = ok && kf::draw::Colour::fromHSL (hue, sat, light, alpha).getARGB() == juce::Colour::fromHSL (hue, sat, light, alpha).getARGB();
-        ok = ok && kf::draw::Colour::fromHSV (hue, sat, light, alpha).getARGB() == juce::Colour::fromHSV (hue, sat, light, alpha).getARGB();
-        ok = ok && kf::draw::Colour::fromFloatRGBA (hue, sat, light, alpha).getARGB() == juce::Colour::fromFloatRGBA (hue, sat, light, alpha).getARGB();
-        ok = ok && kf::draw::Colour::greyLevel (light).getARGB() == juce::Colour::greyLevel (light).getARGB();
-        ok = ok && o.premultiplied() == j.getPixelARGB().getInARGBMaskOrder();
-        if (! ok && differ++ < 5) std::printf ("    differs: %08x %08x by %g, %g\n", (unsigned) a, (unsigned) b, (double) p, (double) q);
+        line += said (o.getARGB()) + said (o.isOpaque()) + said (o.isTransparent()) + said (o.getFloatRed()) + said (o.getFloatAlpha());
+        line += said (o.withAlpha (p01).getARGB()) + said (o.withAlpha ((uint8_t) (b >> 24)).getARGB());
+        line += said (o.interpolatedWith (o2, p).getARGB()) + said (o.overlaidWith (o2).getARGB());
+        line += said (o.brighter (q).getARGB()) + said (o.darker (q).getARGB()) + said (o.brighter().getARGB()) + said (o.darker().getARGB());
+        line += said (o.contrasting (p01).getARGB()) + said (o.getPerceivedBrightness());
+        line += said (o.getHue()) + said (o.getSaturation()) + said (o.getBrightness()) + said (o.getLightness());
+        float h, sat, l;
+        o.getHSL (h, sat, l);
+        line += said (h) + said (sat) + said (l);
+        o.getHSB (h, sat, l);
+        line += said (h) + said (sat) + said (l);
+        line += said (o.withHue (p).getARGB()) + said (o.withSaturation (p).getARGB()) + said (o.withBrightness (p).getARGB())
+              + said (o.withRotatedHue (p).getARGB()) + said (o.withMultipliedSaturation (q).getARGB()) + said (o.withMultipliedBrightness (q).getARGB());
+        const float hue = anAmount() * 3.0f - 1.0f, s = anAmount(), light = anAmount(), alpha = anAmount();
+        line += said (C::fromHSL (hue, s, light, alpha).getARGB()) + said (C::fromHSV (hue, s, light, alpha).getARGB())
+              + said (C::fromFloatRGBA (hue, s, light, alpha).getARGB()) + said (C::greyLevel (light).getARGB()) + said (premultipliedOf (o));
         // The one Kalibre's colour had before (0197): JUCE's for every amount it's given.
-        if (o.withMultipliedAlpha (q).getARGB() != j.withMultipliedAlpha (q).getARGB()) ++multipliedDiffer;
+        line += said (o.withMultipliedAlpha (q).getARGB()) + "\n";
+        if (i % 100 == 99) { out.push_back (line); line.clear(); }
     }
-    std::printf ("    200000 colours, each through every call: %d differ; alpha multiplied: %d differ\n", differ, multipliedDiffer);
-    CHECK_EQ (differ, 0);
-    CHECK_EQ (multipliedDiffer, 0);
     for (const float m : { 0.0f, 0.25f, 0.5f, 0.6f, 0.75f, 1.0f })
-        for (uint32_t alpha = 0; alpha < 256; ++alpha)
-            CHECK (kf::draw::Colour ((alpha << 24) | 0x123456u).withMultipliedAlpha (m).getARGB() == juce::Colour ((alpha << 24) | 0x123456u).withMultipliedAlpha (m).getARGB());
+    {
+        for (uint32_t alpha = 0; alpha < 256; ++alpha) line += said (C ((alpha << 24) | 0x123456u).withMultipliedAlpha (m).getARGB());
+        out.push_back (line);
+        line.clear();
+    }
+    return out;
+}
+} // namespace
+
+TEST ("stage 6 (0199, layer 5): Kalibre's own colours give JUCE's to the bit: alpha set and multiplied, blends, brighter and darker, hue, saturation, brightness and lightness, made from them, overlaid, contrasting")
+{
+    std::vector<std::string> juces;
+   #if KALIBRE_TESTS_ASK_JUCE
+    juces = colourLines<juce::Colour>();
+    refs::keepOnThisSystem ("juce-gone/colours", juces);
+   #endif
+    const int differ = refs::differingOnThisSystem ("juce-gone/colours", colourLines<kf::draw::Colour>(), juces);
+    std::printf ("    200000 colours through every call, a hundred a line, and alpha multiplied: %d lines differ\n", differ);
+    CHECK_EQ (differ, 0);
 }
 
-TEST ("stage 6 (0199, layer 5): Kalibre's own path of lines is JUCE's: each move, line, close, triangle and rectangle in JUCE's order, its bounds, and whether it's empty")
+namespace
+{
+// Either side's path of lines, made by chance: a line each, its lines (JUCE's as a Pen hands
+// them on, kal::pathOf), whether it's empty and its bounds.
+inline std::vector<kf::draw::Path::Piece> piecesOf (const kf::draw::Path& p) { return p.pieces; }
+#if KALIBRE_TESTS_ASK_JUCE
+inline std::vector<kf::draw::Path::Piece> piecesOf (const juce::Path& p) { return kal::pathOf (p).pieces; }
+#endif
+
+template <typename Path>
+std::vector<std::string> pathLines()
 {
     std::mt19937_64 random (555);
-    auto f = [&] { return std::uniform_real_distribution<float> (-300.0f, 300.0f) (random); };
-    int differ = 0;
+    kal::testing::Uniform<float> f (-300.0f, 300.0f);
+    std::vector<std::string> out;
     for (int i = 0; i < 20000; ++i)
     {
-        kf::draw::Path own;
-        juce::Path theirs;
+        Path path;
+        bool begun = false;   // (a line only after a start: JUCE's own would make one at 0, 0)
         const int steps = (int) (random() % 12);
         for (int s = 0; s < steps; ++s)
         {
-            const float a = f(), b = f(), c = f(), d = f(), e = f(), g = f();
+            const float a = f (random), b = f (random), c = f (random), d = f (random), e = f (random), g = f (random);
             switch (random() % 6)
             {
-                case 0: own.startNewSubPath (a, b); theirs.startNewSubPath (a, b); break;
-                case 1: if (! theirs.isEmpty() || own.pieces.size() > 0) { own.lineTo (a, b); theirs.lineTo (a, b); } break;
-                case 2: own.closeSubPath(); theirs.closeSubPath(); break;
-                case 3: own.addTriangle (a, b, c, d, e, g); theirs.addTriangle (a, b, c, d, e, g); break;
-                case 4: own.addRectangle (a, b, c, d); theirs.addRectangle (a, b, c, d); break;
-                default: own.addRectangle ({ a, b, std::abs (c), std::abs (d) }); theirs.addRectangle (a, b, std::abs (c), std::abs (d)); break;
+                case 0: path.startNewSubPath (a, b); begun = true; break;
+                case 1: if (begun) path.lineTo (a, b); break;
+                case 2: path.closeSubPath(); break;
+                case 3: path.addTriangle (a, b, c, d, e, g); begun = true; break;
+                case 4: path.addRectangle (a, b, c, d); begun = true; break;
+                default: path.addRectangle (a, b, std::abs (c), std::abs (d)); begun = true; break;
             }
         }
-        // JUCE's lines again, as a Pen hands them on.
-        const auto back = kal::pathOf (theirs);
-        bool ok = back.pieces.size() == own.pieces.size() && own.isEmpty() == theirs.isEmpty();
-        for (size_t k = 0; ok && k < own.pieces.size(); ++k)
-            ok = own.pieces[k].points == back.pieces[k].points && own.pieces[k].closed == back.pieces[k].closed;
-        const auto ob = own.getBounds(); const auto jb = theirs.getBounds();
-        ok = ok && (own.pieces.empty() || (ob.x == jb.getX() && ob.y == jb.getY() && ob.w == jb.getWidth() && ob.h == jb.getHeight()));
-        if (! ok) ++differ;
+        std::string line = said (path.isEmpty());
+        const auto pieces = piecesOf (path);
+        for (auto& piece : pieces)
+        {
+            line += piece.closed ? "closed:" : "open:";
+            for (auto& pt : piece.points) line += pointSaid (pt);
+        }
+        if (! pieces.empty()) line += rectSaid (path.getBounds());
+        out.push_back (line);
     }
+    return out;
+}
+} // namespace
+
+TEST ("stage 6 (0199, layer 5): Kalibre's own path of lines is JUCE's: each move, line, close, triangle and rectangle in JUCE's order, its bounds, and whether it's empty")
+{
+    std::vector<std::string> juces;
+   #if KALIBRE_TESTS_ASK_JUCE
+    juces = pathLines<juce::Path>();
+    refs::keepOnThisSystem ("juce-gone/paths", juces);
+   #endif
+    const int differ = refs::differingOnThisSystem ("juce-gone/paths", pathLines<kf::draw::Path>(), juces);
     std::printf ("    20000 paths of lines made by chance: %d differ\n", differ);
     CHECK_EQ (differ, 0);
     // A stroke made as JUCE's PathStrokeType is.
@@ -3121,6 +3427,24 @@ TEST ("stage 6 (0199, layer 5): Kalibre's own path of lines is JUCE's: each move
 // JUCE's (Platform.h), each as JUCE's juce_TargetPlatform.h decides it.
 TEST ("stage 6 (0199, layer 7): kf's names for the system and a debug build are JUCE's")
 {
+    // JUCE's rule, from juce_TargetPlatform.h, on the compiler's own marks: what's asked once
+    // JUCE has gone (while it's here, its own names as well).
+   #if defined (_WIN32) || defined (_WIN64)
+    CHECK_EQ (KF_WINDOWS, 1);
+   #elif defined (__APPLE__)
+    CHECK_EQ (KF_MAC, 1);   // (Kalibre builds for no iPhone)
+   #elif defined (__linux__)
+    CHECK_EQ (KF_LINUX, 1);
+   #elif defined (__FreeBSD__) || defined (__NetBSD__) || defined (__OpenBSD__)
+    CHECK_EQ (KF_BSD, 1);
+   #endif
+   #if defined (DEBUG) || defined (_DEBUG) || ! (defined (NDEBUG) || defined (_NDEBUG))
+    CHECK_EQ (KF_DEBUG, 1);
+   #else
+    CHECK_EQ (KF_DEBUG, 0);
+   #endif
+    CHECK_EQ (KF_MAC + KF_WINDOWS + KF_LINUX + KF_BSD, 1);
+   #if KALIBRE_TESTS_ASK_JUCE
    #ifndef JUCE_MAC
     #define KF_TEST_JUCE_MAC 0
    #else
@@ -3154,7 +3478,7 @@ TEST ("stage 6 (0199, layer 7): kf's names for the system and a debug build are 
     CHECK_EQ (KF_LINUX, KF_TEST_JUCE_LINUX);
     CHECK_EQ (KF_BSD, KF_TEST_JUCE_BSD);
     CHECK_EQ (KF_DEBUG, KF_TEST_JUCE_DEBUG);
-    CHECK_EQ (KF_MAC + KF_WINDOWS + KF_LINUX + KF_BSD, 1);
+   #endif
 }
 
 #include "MainWindow.h"

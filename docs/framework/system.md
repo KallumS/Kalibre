@@ -59,6 +59,11 @@ None.
 | --- | --- | --- | --- |
 | Every answer, and environment variables set, empty, unset and non-English | the parity test | passes | passes |
 
+Since piece 8 of layer 7 (20 December), this computer's answers are asked of
+JUCE only while it's here (they can't be kept: each computer's are its
+own); after, the test checks what any computer's must be, and the
+environment variables against JUCE's rule as its source gives it.
+
 ## Measures
 
 None.

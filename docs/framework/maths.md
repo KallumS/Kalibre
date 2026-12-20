@@ -70,6 +70,12 @@ these to them.
 | Random numbers, every kind, from six seeds | the same test, 120,000 numbers | passes | passes |
 | A whole-number slider's words | "…a slider of Kalibre's own…" (it failed first: 2.5 showed 3) | passes | passes |
 
+Since piece 8 of layer 7 (20 December), JUCE's answers are kept
+(`Tests/App/References/juce-gone/maths.txt`; a not-a-number kept as
+"nan", as each processor makes its own), and the slider's words
+(`slider-words.txt`). The numbers made by chance come from
+`Tests/App/Chance.h`, the same on every system.
+
 ## Measures
 
 None: these are a few instructions each, as JUCE's.

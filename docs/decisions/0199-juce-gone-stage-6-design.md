@@ -1795,7 +1795,15 @@ switch, as the window's and the audio files' do.
      device manager and the Audio tab, per system, the MIDI list by its
      place alone. The sound types: each test one piece of code run on
      either side's types, per system. Build 909's Linux: seven of the
-     kept files made per system, JUCE's own answers there being Linux's.)
+     kept files made per system, JUCE's own answers there being Linux's.
+     The pictures: JUCE's files, readings, rescales and device colours
+     kept, per system. Most of TestJuceGone: buffers, levels, parameters,
+     the resampler, crossover and FFT, maths, moments in one time zone,
+     the queue, rectangles, points, colours and paths, each one template
+     on either side's types; the MIDI collector's JUCE sums on Kalibre's
+     types; this computer's details asked of JUCE only while it's here.
+     Left for steps c and d: the tests of JUCE's windows, looks and
+     components, and of devices held for JUCE's graph and hosting.)
      Build 905, CI at piece 7's end, failed on Linux on the Engine library
      search's Windows-and-Linux part (JUCE's list calls on a
      `std::vector`); `tools/other_systems.py` now compiles a file's
@@ -1813,6 +1821,11 @@ switch, as the window's and the audio files' do.
   c. **The tests' windows**: tests that put Kalibre's views in JUCE's
      windows (`MainComponent`, `JuceView`, `JuceWindows.h`, `JuceMenus.h`)
      use Kalibre's own; `TestOwnUi.cpp` (1,097 uses) is the largest.
+     (Begun 20 December: `Tests/App/MainHeld.h` holds the main view in a
+     window of Kalibre's own put on no screen, the question asked over it
+     and its picture drawn by the system's own canvas; nine files' uses of
+     `MainComponent` moved to it. `TestWindow.cpp`, which sends JUCE's
+     clicks and keys to the window, comes next.)
   d. **The hosting tests' JUCE side** (`JucePlayed.h`, `OwnProcessor.h`,
      `MadeDevice.h`, the ARA host model, the JUCE-made ARA test plug-in):
      recorded as in b.

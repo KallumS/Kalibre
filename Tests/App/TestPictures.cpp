@@ -11,7 +11,7 @@
 #include "Edit.h"
 #include "Engine.h"
 #include "KontaktLoad.h"
-#include "MainComponent.h"
+#include "MainHeld.h"   // the main view in a window of Kalibre's own (0199 layer 7, piece 8, step c)
 #include "PatchMaps.h"
 #include "PluginApart.h"
 #include "PluginWindow.h"
@@ -90,7 +90,7 @@ bool near (Colour a, Colour b)
     return std::abs (a.getRed() - b.getRed()) + std::abs (a.getGreen() - b.getGreen()) + std::abs (a.getBlue() - b.getBlue()) < 24;
 }
 
-Browser* browserOf (MainComponent& w)
+Browser* browserOf (testing::MainHeld& w)
 {
     return &w->browserPanel();
 }
@@ -272,7 +272,7 @@ TEST ("browser: a heading folds its plug-ins away and back; while searching, eve
         c.project = Project();
         plugins.known().addType (fake ("Alpha Synth"));
         plugins.known().addType (fake ("Zeta Verb", "Fake", false));
-        MainComponent w (c);
+        testing::MainHeld w (c);
         w.setSize (1440, 900);
         w->showBrowser (Browser::Tab::Plugins);
         auto* browser = browserOf (w);
@@ -324,7 +324,7 @@ TEST ("browser: a heading folds its plug-ins away and back; while searching, eve
         browser->showPictures (true);
         CHECK (rows().contains ("Picture of Alpha Synth"));
         // Drawn: the picture's colours where it is.
-        auto shot = w.createComponentSnapshot (w.getLocalBounds());
+        auto shot = w.snapshot();
         CHECK (shot.isValid());
 
         // Held in memory only while it's shown (0144): the heading folded lets go of it,
@@ -332,16 +332,16 @@ TEST ("browser: a heading folds its plug-ins away and back; while searching, eve
         CHECK_EQ (pictures::held(), (size_t) 1);
         browser->toggleHeading (1);
         CHECK_EQ (pictures::held(), (size_t) 0);
-        w.createComponentSnapshot (w.getLocalBounds());
+        w.snapshot();
         CHECK_EQ (pictures::held(), (size_t) 0);
         browser->toggleHeading (1);
-        w.createComponentSnapshot (w.getLocalBounds());
+        w.snapshot();
         CHECK_EQ (pictures::held(), (size_t) 1);
         // Another tab, or the browser shut: none held.
         browser->showTab (Browser::Tab::Files);
         CHECK_EQ (pictures::held(), (size_t) 0);
         browser->showTab (Browser::Tab::Plugins);
-        w.createComponentSnapshot (w.getLocalBounds());
+        w.snapshot();
         CHECK_EQ (pictures::held(), (size_t) 1);
         browser->setVisible (false);
         CHECK_EQ (pictures::held(), (size_t) 0);
@@ -569,7 +569,7 @@ TEST ("browser: plug-ins by developer, a star for favourites, only those, A to Z
         m.manufacturerName = "Acme";
         z.manufacturerName = "Acme";
         for (auto& d : { a, z, m }) plugins.known().addType (d);
-        MainComponent w (c);
+        testing::MainHeld w (c);
         w.setSize (1440, 900);
         w->showBrowser (Browser::Tab::Plugins);
         auto* browser = browserOf (w);
@@ -629,7 +629,7 @@ TEST ("browser: plug-ins by developer, a star for favourites, only those, A to Z
         auto m = fake ("Mid Synth");
         m.manufacturerName = "Acme";
         plugins.known().addType (m);
-        MainComponent w (c);
+        testing::MainHeld w (c);
         w.setSize (1440, 900);
         w->showBrowser (Browser::Tab::Plugins);
         auto* browser = browserOf (w);
@@ -664,7 +664,7 @@ TEST ("browser: the patches found are kept, and shown at once next time with not
     Controller c (engine);
     c.project = Project();
     CHECK (patchsources::keptFile (c) == folder.getChildFile ("Patches.json"));
-    MainComponent w (c);
+    testing::MainHeld w (c);
     w.setSize (1440, 900);
     w->showBrowser (Browser::Tab::Patches);
     auto* browser = browserOf (w);
