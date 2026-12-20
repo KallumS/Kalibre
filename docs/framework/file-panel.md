@@ -56,6 +56,14 @@ box.finished = [] (bool chosen) { … };   // browser.getSelectedFile (i) for ea
 box.ask = [] (const kf::ui::FileChooserBox::Asked&, auto answer) { … };   // the app's questions
 ```
 
+A test can give the path box its own roots, so it shows the same on any
+computer (JUCE's `getRoots` is virtual for the same):
+
+```cpp
+kf::ui::FileBrowser::rootsForTests() = [] (std::vector<kf::String>& names, std::vector<kf::String>& paths) { … };
+kf::ui::FileBrowser::rootsForTests() = nullptr;   // the system's again
+```
+
 ## Threads
 
 The message thread only. The folder is read when it's shown, not on a
@@ -96,6 +104,16 @@ Look for `FileBrowser::readFolder`, `FileChooserBox::okPressed` and
 | Drawn with Kalibre's look | by eye (`KALIBRE_TEST_PICTURES`) | dark grey size and date on a dark panel | readable (Kalibre's secondary words): **better** |
 | Files' own icons | by eye | none on Linux (JUCE asked the desktop for none) | a folder's or a page's shape |
 | The window | by eye | no title bar (the title drawn inside) | Kalibre's window frame with the title too, so it can be moved |
+| The path box's roots on this computer | "Kalibre's drawn Open and Save panel … is JUCE's FileBrowserComponent…", while JUCE is here | its getRoots | the same, each name and path |
+
+JUCE's answers are kept (0199 layer 7, piece 8, step c):
+`Tests/App/References/file-panels/`, a file per system, with the scratch
+folder, the home folder and the working folder written as `<dir>`, `<home>`
+and `<cwd>`, the files dated one moment read in UTC, and the path box given
+the same made-up roots on both sides (`rootsForTests`, JUCE's `getRoots`
+overridden), so they're the same on any computer; while JUCE is here it's
+asked again. Broken on purpose (zenity's `--confirm-overwrite` written
+otherwise: 12 lines; the date without its apostrophe: 31), each fails.
 
 ## Measures
 
@@ -108,3 +126,6 @@ None: it's shown rarely, and reads one folder at a time.
   `FileChooserDialogBox` ported; `KALIBRE_JUCE_FILE_PANELS` gone; the combo
   box typed into (`kf::ui::ComboBox::setEditableText`) and JUCE's size words
   (`kf::File::descriptionOfSizeInBytes`) added for it.
+- 20 December 2026: the tests on JUCE's answers kept (0199 layer 7, piece 8,
+  step c); `FileBrowser::rootsForTests`, so the path box shows the same on
+  any computer.

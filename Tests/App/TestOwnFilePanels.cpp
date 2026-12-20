@@ -4,26 +4,43 @@
 // them (juce_FileChooser_windows.cpp, juce_FileChooser_linux.cpp) is built only
 // on its own system and kept in a class of its own, so it's ported here, line
 // for line on JUCE's own File and String: that's the answer wanted.
+//
+// JUCE's answers are kept (0199 layer 7, piece 8, step c): Tests/App/References/
+// file-panels/, a file per system, the test's scratch folder, the home folder
+// and the working folder written as <dir>, <home> and <cwd> (on both sides) so
+// they're the same on any computer; while JUCE is here it's asked again (on the
+// Mac its answers must be the ones kept).
 #include "Check.h"
 #include "Clock.h"
 #include "Messages.h"
-#include "OwnTypesJuce.h"
 #include "BuiltFor.h"   // KF_MAC, KF_WINDOWS, KF_LINUX (0199 layer 7)
-#include "OwnTypes.h"
-#include "UiJuce.h"
+#include "Uikf.h"
+#include "OwnFilePanels.h"
 #include "Theme.h"
-#include "JuceLook.h"
+#include "TheLook.h"
+#include "KeptUi.h"
+#include "References.h"
 #include "FileBrowser.h"
 #include "Window.h"
-#include "DrawJuce.h"
+#include "Image.h"
+#if KALIBRE_TESTS_ASK_JUCE
+ #include "OwnTypesJuce.h"
+ #include "UiJuce.h"
+ #include <juce_gui_basics/juce_gui_basics.h>
+#endif
 
+#include <algorithm>
 #include <array>
 #include <cstdlib>
+#include <ctime>
 #include <string>
+#include <utility>
+#include <vector>
 
-using namespace juce;
 using P = kf::ui::FilePanel;
+using kf::File;
 namespace uikf = kal::uikf;
+namespace refs = kal::testing::references;
 
 namespace
 {
@@ -40,51 +57,86 @@ std::vector<P> requests (const File& dir)
 {
     const auto takes = dir.getChildFile ("Takes");
     return {
-        { P::Kind::open, "Open Song", kal::own (dir), "*.kalibre" },
-        { P::Kind::open, "Import Audio", kal::own (dir), "*.wav;*.aif", true },
-        { P::Kind::open, "Import MIDI", kal::own (dir), "*.mid,*.midi|*.smf", true },
-        { P::Kind::open, "Gaps", kal::own (dir), "*.wav; ;*.aif,", true },
-        { P::Kind::folder, "Library Folder", kal::own (dir) },
-        { P::Kind::folder, "Folders", kal::own (dir), {}, true },
-        { P::Kind::save, "Export", kal::own (dir.getChildFile ("song.wav")), "*.wav" },
-        { P::Kind::save, "Save As", kal::own (dir.getChildFile ("song")), "" },
-        { P::Kind::save, "Save Preset", kal::own (dir.getChildFile ("lead")), "*.kpreset" },
-        { P::Kind::save, "Export", kal::own (dir.getChildFile ("gone").getChildFile ("mix.flac")), "*.wav;*.flac" },
-        { P::Kind::open, "Open Take", kal::own (takes.getChildFile ("take 1.wav")), "*.wav" },
-        { P::Kind::open, "Open", kal::own (takes.getChildFile ("not yet.wav")), "*" },
-        { P::Kind::folder, "Where", kal::own (takes.getChildFile ("not yet")) },
+        { P::Kind::open, "Open Song", dir, "*.kalibre" },
+        { P::Kind::open, "Import Audio", dir, "*.wav;*.aif", true },
+        { P::Kind::open, "Import MIDI", dir, "*.mid,*.midi|*.smf", true },
+        { P::Kind::open, "Gaps", dir, "*.wav; ;*.aif,", true },
+        { P::Kind::folder, "Library Folder", dir },
+        { P::Kind::folder, "Folders", dir, {}, true },
+        { P::Kind::save, "Export", dir.getChildFile ("song.wav"), "*.wav" },
+        { P::Kind::save, "Save As", dir.getChildFile ("song"), "" },
+        { P::Kind::save, "Save Preset", dir.getChildFile ("lead"), "*.kpreset" },
+        { P::Kind::save, "Export", dir.getChildFile ("gone").getChildFile ("mix.flac"), "*.wav;*.flac" },
+        { P::Kind::open, "Open Take", takes.getChildFile ("take 1.wav"), "*.wav" },
+        { P::Kind::open, "Open", takes.getChildFile ("not yet.wav"), "*" },
+        { P::Kind::folder, "Where", takes.getChildFile ("not yet") },
         { P::Kind::open, oddTitle, {}, "  " },
-        { P::Kind::save, oddTitle, kal::own (dir.getChildFile ("Mix \"final\"; v2.wav")), " *.wav ; *.aif " },
-        { P::Kind::save, "", kal::own (takes), "*.*" },
+        { P::Kind::save, oddTitle, dir.getChildFile ("Mix \"final\"; v2.wav"), " *.wav ; *.aif " },
+        { P::Kind::save, "", takes, "*.*" },
     };
 }
 
-String joined (const std::vector<kf::String>& lines)
+std::string joined (const std::vector<kf::String>& lines)
 {
-    StringArray a;
-    for (auto& l : lines) a.add (kal::toJuce (l));
-    return a.joinIntoString (" | ");
+    std::string s;
+    for (auto& l : lines) s += (s.empty() ? "" : " | ") + l.toStdString();
+    return s;
 }
 
-// A scratch folder (not Kalibre's own files): a folder of takes with one in it.
+// A scratch folder (not Kalibre's own files): a folder of takes with one in it. Its
+// name the same each time, as JUCE's answers kept give it (old zenity is given it alone).
 File scratch (const char* name)
 {
-    const auto dir = File::getSpecialLocation (File::tempDirectory).getChildFile (String (name) + "-" + String (kf::time::nowMs()));
+    const auto dir = File::getSpecialLocation (File::tempDirectory).getChildFile (name);
+    dir.deleteRecursively();
     dir.getChildFile ("Takes").createDirectory();
     dir.getChildFile ("Takes").getChildFile ("take 1.wav").replaceWithText ("x");
     return dir;
 }
 
+// The same words on any computer: the folders that differ written by name, the longest first.
+std::string anywhere (std::string s, std::vector<std::pair<std::string, std::string>> folders)
+{
+    std::sort (folders.begin(), folders.end(), [] (auto& a, auto& b) { return a.first.size() > b.first.size(); });
+    for (auto& [path, name] : folders)
+        if (! path.empty())
+            for (size_t at = s.find (path); at != std::string::npos; at = s.find (path, at + name.size()))
+                s.replace (at, path.size(), name);
+    return s;
+}
+std::vector<std::pair<std::string, std::string>> foldersOf (const File& dir)
+{
+    return { { dir.getFullPathName().toStdString(), "<dir>" },
+             { File::getSpecialLocation (File::userHomeDirectory).getFullPathName().toStdString(), "<home>" },
+             { File::getCurrentWorkingDirectory().getFullPathName().toStdString(), "<cwd>" } };
+}
+
+// Kalibre's lines against JUCE's kept for this system (or JUCE's live ones where none are).
+int apartFromJuce (const kf::String& name, const std::vector<std::string>& ours, const std::vector<std::string>& juceLive)
+{
+    const auto juce = refs::juceWordsOnThisSystem (name, juceLive);
+    int n = 0;
+    for (size_t i = 0; i < std::max (juce.size(), ours.size()); ++i)
+    {
+        const auto a = i < juce.size() ? juce[i] : std::string ("(none)");
+        const auto b = i < ours.size() ? ours[i] : std::string ("(none)");
+        if (a != b) { ++n; std::printf ("    %zu: JUCE \"%s\"\n       Kalibre's \"%s\"\n", i, a.c_str(), b.c_str()); }
+    }
+    return n;
+}
+
+#if KALIBRE_TESTS_ASK_JUCE
 //==============================================================================
 // juce_FileChooser_windows.cpp: FileChooser's constructor, then Win32NativeFileChooser's
 // and its showDialog (no preview), as it sets the dialog, in describeWinPanel's words.
-String juceWinPanel (const P& p)
+juce::String juceWinPanel (const P& p)
 {
+    using namespace juce;
     using F = FileBrowserComponent;
     const int flags = uikf::FilePanels::flagsFor (p);
     // FileChooser (title, startingFile, filters)
     const String title = kal::toJuce (p.title);
-    const File startingFile = kal::toJuce (p.start);
+    const juce::File startingFile = kal::toJuce (p.start);
     String filters = kal::toJuce (p.patterns);
     if (! filters.containsNonWhitespaceChars()) filters = "*";
     // Win32NativeFileChooser
@@ -137,11 +189,12 @@ String juceWinPanel (const P& p)
 // the computer is the facts given (exeIsAvailable, isKdeFullSession, zenity
 // --version, getTopWindowID); the folder its old-zenity way moved Kalibre into
 // and the WINDOWID it set in Kalibre's environment are noted, not done.
-String juceLinuxPanel (const P& p, const uikf::LinuxPanelFacts& facts)
+juce::String juceLinuxPanel (const P& p, const uikf::LinuxPanelFacts& facts)
 {
+    using namespace juce;
     using F = FileBrowserComponent;
     const int flags = uikf::FilePanels::flagsFor (p);
-    struct Owner { String title, filters; File startingFile; } owner;
+    struct Owner { String title, filters; juce::File startingFile; } owner;
     owner.title = kal::toJuce (p.title);
     owner.startingFile = kal::toJuce (p.start);
     owner.filters = kal::toJuce (p.patterns);
@@ -178,14 +231,14 @@ String juceLinuxPanel (const P& p, const uikf::LinuxPanelFacts& facts)
             else if (isDirectory)   args.add ("--getexistingdirectory");
             else                    args.add ("--getopenfilename");
         }
-        File startPath;
+        juce::File startPath;
         if (owner.startingFile.exists())
             startPath = owner.startingFile;
         else if (owner.startingFile.getParentDirectory().exists())
             startPath = owner.startingFile.getParentDirectory();
         else
         {
-            startPath = File::getSpecialLocation (File::userHomeDirectory);
+            startPath = juce::File::getSpecialLocation (juce::File::userHomeDirectory);
             if (isSave) startPath = startPath.getChildFile (owner.startingFile.getFileName());
         }
         args.add (startPath.getFullPathName());
@@ -228,13 +281,13 @@ String juceLinuxPanel (const P& p, const uikf::LinuxPanelFacts& facts)
             else if (owner.startingFile.getParentDirectory().exists())
                 movedTo = owner.startingFile.getParentDirectory().getFullPathName();
             else
-                movedTo = File::getSpecialLocation (File::userHomeDirectory).getFullPathName();
+                movedTo = juce::File::getSpecialLocation (juce::File::userHomeDirectory).getFullPathName();
             return owner.startingFile.getFileName();
         };
         const auto getFilename = [&]() -> String
         {
             if (owner.startingFile.isDirectory())
-                return File::addTrailingSeparator (owner.startingFile.getFullPathName());
+                return juce::File::addTrailingSeparator (owner.startingFile.getFullPathName());
             if (owner.startingFile.getParentDirectory().exists())
                 return owner.startingFile.getFullPathName();
             return {};
@@ -250,12 +303,13 @@ String juceLinuxPanel (const P& p, const uikf::LinuxPanelFacts& facts)
     if (selectMultipleFiles) lines.add ("several, cut at: " + separator.replace ("\n", "\\n"));
     return lines.joinIntoString (" | ");
 }
+#endif
 
-String saidChosen (const P::Chosen& c)
+std::string saidChosen (const P::Chosen& c)
 {
-    StringArray a;
-    for (auto& f : c.files) a.add (kal::toJuce (f.getFullPathName()));
-    return a.joinIntoString (" | ");
+    std::string s;
+    for (auto& f : c.files) s += (s.empty() ? "" : " | ") + f.getFullPathName().toStdString();
+    return s;
 }
 
 #if ! KF_WINDOWS
@@ -272,47 +326,64 @@ bool waitFor (const bool& answered, int ms = 5000)
 // chosen (JUCE's FileChooser, KALIBRE_JUCE_FILE_PANELS=on, gone in layer 7).
 void checkOpened (const File& dir)
 {
-    {
-        uikf::FilePanels panels;
-        bool answered = false;
-        P::Chosen got;
-        const auto song = kal::own (dir.getChildFile ("song.wav"));
-        panels.open ({ P::Kind::save, "Export", song, "*.wav" }, [&] (const P::Chosen& c) { got = c; answered = true; });
-        CHECK (uikf::filePanelOpen());
-        CHECK (uikf::heldFilePanel() != nullptr);
-        if (auto* held = uikf::heldFilePanel()) CHECK_EQ (String (held->title), String ("Export"));
-        uikf::answerHeldFilePanel ({ { song } });
-        CHECK (answered);
-        CHECK (got.getResult() == song);
-        CHECK (! uikf::filePanelOpen());
-    }
+    uikf::FilePanels panels;
+    bool answered = false;
+    P::Chosen got;
+    const auto song = dir.getChildFile ("song.wav");
+    panels.open ({ P::Kind::save, "Export", song, "*.wav" }, [&] (const P::Chosen& c) { got = c; answered = true; });
+    CHECK (uikf::filePanelOpen());
+    CHECK (uikf::heldFilePanel() != nullptr);
+    if (auto* held = uikf::heldFilePanel()) CHECK_EQ (held->title, kf::String ("Export"));
+    uikf::answerHeldFilePanel ({ { song } });
+    CHECK (answered);
+    CHECK (got.getResult() == song);
+    CHECK (! uikf::filePanelOpen());
 }
 } // namespace
 
 TEST ("stage 6 (0199, layer 5): on Windows an Open or Save panel is Windows' own dialog made by Kalibre, set as JUCE's FileChooser set it: its options, title, folder, file name, default extension and filter; worked out on every system; held in the tests (JUCE's way back, KALIBRE_JUCE_FILE_PANELS=on, gone in layer 7)")
 {
     const auto dir = scratch ("kalibre-win-panels");
+    const auto folders = foldersOf (dir);
+    std::vector<std::string> ours, juce;
     for (auto& p : requests (dir))
-        CHECK_EQ (joined (uikf::describeWinPanel (p)), juceWinPanel (p));
+    {
+        ours.push_back (anywhere (joined (uikf::describeWinPanel (p)), folders));
+       #if KALIBRE_TESTS_ASK_JUCE
+        juce.push_back (anywhere (juceWinPanel (p).toStdString(), folders));
+       #endif
+    }
+    CHECK_EQ (apartFromJuce ("file-panels/windows", ours, juce), 0);
 
     // Two seen whole, to read: saving a song, and opening several.
-    const auto path = dir.getFullPathName();
-    CHECK_EQ (joined (uikf::describeWinPanel ({ P::Kind::save, "Export", kal::own (dir.getChildFile ("song.wav")), "*.wav" })),
+    const auto path = dir.getFullPathName().toStdString();
+    CHECK_EQ (joined (uikf::describeWinPanel ({ P::Kind::save, "Export", dir.getChildFile ("song.wav"), "*.wav" })),
               "save dialog | pick folders: cleared | overwrite prompt: set | allow multiselect: cleared | force preview pane: cleared | title: Export | default folder: "
               + path + " | folder: " + path + " | file name: song.wav | default extension: wav | file types: *.wav = *.wav");
-    CHECK_EQ (joined (uikf::describeWinPanel ({ P::Kind::folder, "Library Folder", kal::own (dir), {}, true })),
+    CHECK_EQ (joined (uikf::describeWinPanel ({ P::Kind::folder, "Library Folder", dir, {}, true })),
               "open dialog | pick folders: set | overwrite prompt: cleared | allow multiselect: set | force preview pane: cleared | title: Library Folder | default folder: "
               + path + " | folder: " + path + " | file name: ");
 
-    // The words given the dialog, UTF-16 as JUCE's toUTF16 made them.
+    // The words given the dialog, UTF-16 as JUCE's toUTF16 made them (each unit in hex).
+    std::vector<std::string> ownUnits, juceUnits;
+    auto hex = [] (const std::u16string& u)
+    {
+        std::string s;
+        for (auto c : u) s += (s.empty() ? "" : " ") + kf::String::toHexString ((long long) c).toStdString();
+        return s;
+    };
     for (auto& text : { oddTitle, kf::String ("*.wav;*.aif"), kf::String() })
     {
+        ownUnits.push_back (hex (uikf::winText (text)));
+       #if KALIBRE_TESTS_ASK_JUCE
         const auto juceText = kal::toJuce (text);
         const auto utf16 = juceText.toUTF16();   // JUCE's own copy, kept while the String is
         std::u16string theirs;
         for (auto* c = utf16.getAddress(); *c != 0; ++c) theirs += (char16_t) *c;
-        CHECK (uikf::winText (text) == theirs);
+        juceUnits.push_back (hex (theirs));
+       #endif
     }
+    CHECK_EQ (apartFromJuce ("file-panels/utf16", ownUnits, juceUnits), 0);
 
     checkOpened (dir);
     dir.deleteRecursively();
@@ -321,6 +392,7 @@ TEST ("stage 6 (0199, layer 5): on Windows an Open or Save panel is Windows' own
 TEST ("stage 6 (0199, layer 5): on Linux an Open or Save panel is kdialog or zenity run by Kalibre, as JUCE's FileChooser ran them: the one JUCE would pick, the same arguments, its answer read as JUCE read it, cancelled when it prints nothing; run apart from the message thread, killed when closed; held in the tests (JUCE's way back, KALIBRE_JUCE_FILE_PANELS=on, gone in layer 7)")
 {
     const auto dir = scratch ("kalibre-linux-panels");
+    const auto folders = foldersOf (dir);
     using Facts = uikf::LinuxPanelFacts;
     // What the computer could have: zenity old and new, kdialog, both in KDE and not;
     // over a window and not.
@@ -336,27 +408,40 @@ TEST ("stage 6 (0199, layer 5): on Linux an Open or Save panel is kdialog or zen
         { true, true, true, { 4, 0, 1 }, 98765 },
         { true, true, false, { 3, 90, 9 }, 5 },
     };
+    std::vector<std::string> ours, juce;
     for (auto& facts : computers)
         for (auto& p : requests (dir))
-            CHECK_EQ (joined (uikf::describeLinuxPanel (p, facts)), juceLinuxPanel (p, facts));
+        {
+            ours.push_back (anywhere (joined (uikf::describeLinuxPanel (p, facts)), folders));
+           #if KALIBRE_TESTS_ASK_JUCE
+            juce.push_back (anywhere (juceLinuxPanel (p, facts).toStdString(), folders));
+           #endif
+        }
+    CHECK_EQ (apartFromJuce ("file-panels/linux", ours, juce), 0);
 
     // One seen whole, to read: saving a song with a new zenity, over a window.
-    const auto path = dir.getFullPathName();
-    CHECK_EQ (joined (uikf::describeLinuxPanel ({ P::Kind::save, "Export", kal::own (dir.getChildFile ("song.wav")), "*.wav" }, { false, true, false, { 4, 1, 2 }, 42 })),
-              "zenity | --file-selection | --title=Export | --save | --file-filter=*.wav | --filename=" + dir.getChildFile ("song.wav").getFullPathName() + " | WINDOWID=42");
+    CHECK_EQ (joined (uikf::describeLinuxPanel ({ P::Kind::save, "Export", dir.getChildFile ("song.wav"), "*.wav" }, { false, true, false, { 4, 1, 2 }, 42 })),
+              "zenity | --file-selection | --title=Export | --save | --file-filter=*.wav | --filename=" + dir.getChildFile ("song.wav").getFullPathName().toStdString() + " | WINDOWID=42");
 
     // zenity's version, read as JUCE read it.
+    std::vector<std::string> ownVersions, juceVersions;
+    auto said3 = [] (std::array<int, 3> v) { return std::to_string (v[0]) + "." + std::to_string (v[1]) + "." + std::to_string (v[2]); };
     for (auto said : { "4.0.1\n", "3.44.0", "", "4", "4.1.2.3", " 3.91 ", "Gtk-Message: 10:00:00.000: Failed to load module\n4.0.1", "zenity 4.0", "4..2" })
     {
-        const auto version = StringArray::fromTokens (String (said).trim(), ".", "");
+        ownVersions.push_back (said3 (uikf::zenityVersionFrom (said)));
+       #if KALIBRE_TESTS_ASK_JUCE
+        const auto version = juce::StringArray::fromTokens (juce::String (said).trim(), ".", "");
         std::array<int, 3> theirs {};
         for (int i = 0; i < std::min (version.size(), 3); ++i) theirs[(size_t) i] = version[i].getIntValue();
-        CHECK (uikf::zenityVersionFrom (said) == theirs);
+        juceVersions.push_back (said3 (theirs));
+       #endif
     }
+    CHECK_EQ (apartFromJuce ("file-panels/zenity-versions", ownVersions, juceVersions), 0);
 
     // What it printed, read as JUCE's finish read it: trimmed, cut when several,
     // each against the working folder; then FileChooser's results, each a URL's file.
     struct Printed { const char* output; bool several; const char* separator; };
+    std::vector<std::string> ownChosen, juceChosen;
     for (auto& printed : { Printed { "/a/b.wav\n", false, "" }, Printed { "/a/b.wav:/a/c d.wav\n", true, ":" },
                            Printed { "\"/a:b.wav\":/c.wav", true, ":" }, Printed { "/one\n/two\n", true, "\n" },
                            Printed { "/x::/y", true, ":" }, Printed { "  \n", false, "" }, Printed { "", true, ":" },
@@ -366,7 +451,10 @@ TEST ("stage 6 (0199, layer 5): on Linux an Open or Save panel is kdialog or zen
         uikf::LinuxPanelCommand c;
         c.several = printed.several;
         c.separator = printed.separator;
-        Array<File> theirs;
+        ownChosen.push_back (anywhere (saidChosen (uikf::linuxPanelChosen (printed.output, c)), folders));
+       #if KALIBRE_TESTS_ASK_JUCE
+        using namespace juce;
+        Array<juce::File> theirs;
         const auto result = String (printed.output).trim();
         if (result.isNotEmpty())
         {
@@ -376,17 +464,19 @@ TEST ("stage 6 (0199, layer 5): on Linux an Open or Save panel is kdialog or zen
             for (auto& token : tokens)
             {
                #if KF_WINDOWS
-                theirs.add (File::getCurrentWorkingDirectory().getChildFile (token));   // a Windows path as a URL isn't Linux's question
+                theirs.add (juce::File::getCurrentWorkingDirectory().getChildFile (token));   // a Windows path as a URL isn't Linux's question
                #else
-                const URL url (File::getCurrentWorkingDirectory().getChildFile (token));
+                const URL url (juce::File::getCurrentWorkingDirectory().getChildFile (token));
                 if (url.isLocalFile()) theirs.add (url.getLocalFile());
                #endif
             }
         }
         StringArray wanted;
         for (auto& f : theirs) wanted.add (f.getFullPathName());
-        CHECK_EQ (saidChosen (uikf::linuxPanelChosen (printed.output, c)), wanted.joinIntoString (" | "));
+        juceChosen.push_back (anywhere (wanted.joinIntoString (" | ").toStdString(), folders));
+       #endif
     }
+    CHECK_EQ (apartFromJuce ("file-panels/linux-chosen", ownChosen, juceChosen), 0);
 
    #if ! KF_WINDOWS
     // A program run as a panel is (a shell standing in for zenity): apart from the
@@ -408,18 +498,18 @@ TEST ("stage 6 (0199, layer 5): on Linux an Open or Save panel is kdialog or zen
         uikf::runLinuxPanel (run ({ "sh", "-c", "printf '/a/b.wav:/a/c.wav\\n'" }, true), keep);
         CHECK (! answered);   // not yet: the message thread didn't wait for it
         CHECK (waitFor (answered));
-        CHECK_EQ (saidChosen (got), String ("/a/b.wav | /a/c.wav"));
+        CHECK_EQ (saidChosen (got), std::string ("/a/b.wav | /a/c.wav"));
 
         const auto takes = dir.getChildFile ("Takes");
         answered = false;
-        uikf::runLinuxPanel (run ({ "sh", "-c", "ls" }, false, kal::own (takes).getFullPathName()), keep);
+        uikf::runLinuxPanel (run ({ "sh", "-c", "ls" }, false, takes.getFullPathName()), keep);
         CHECK (waitFor (answered));
-        CHECK (got.getResult() == kal::own (takes.getChildFile ("take 1.wav")));
+        CHECK (got.getResult() == takes.getChildFile ("take 1.wav"));
 
         answered = false;
-        uikf::runLinuxPanel (run ({ "sh", "-c", "echo \"$WINDOWID\"" }, false, kal::own (dir).getFullPathName(), 4242), keep);
+        uikf::runLinuxPanel (run ({ "sh", "-c", "echo \"$WINDOWID\"" }, false, dir.getFullPathName(), 4242), keep);
         CHECK (waitFor (answered));
-        CHECK (got.getResult() == kal::own (dir.getChildFile ("4242")));
+        CHECK (got.getResult() == dir.getChildFile ("4242"));
 
         // Cancelled (nothing printed), and a program that isn't there: nothing chosen.
         answered = false;
@@ -434,7 +524,7 @@ TEST ("stage 6 (0199, layer 5): on Linux an Open or Save panel is kdialog or zen
         // Closed while it's open: killed (it never makes its file), and never answers.
         answered = false;
         const auto made = dir.getChildFile ("made");
-        auto close = uikf::runLinuxPanel (run ({ "sh", "-c", "sleep 1; echo x > made; echo /late" }, false, kal::own (dir).getFullPathName()), keep);
+        auto close = uikf::runLinuxPanel (run ({ "sh", "-c", "sleep 1; echo x > made; echo /late" }, false, dir.getFullPathName()), keep);
         kf::messages::runDispatchLoopUntil (200);
         close();
         CHECK (! waitFor (answered, 2000));
@@ -450,9 +540,39 @@ TEST ("stage 6 (0199, layer 5): on Linux an Open or Save panel is kdialog or zen
 // Kalibre's drawn Open and Save panel (0199 layer 7, piece 6, step 3): on Linux
 // with neither kdialog nor zenity JUCE drew its own (FileBrowserComponent in a
 // FileChooserDialogBox); Kalibre draws kf::ui::FileBrowser, JUCE's ported. Both
-// are made here, side by side, on the same folder and driven the same way.
+// are made here, side by side, on the same folder and driven the same way. Its
+// files dated the same moment, read in UTC, and the path box's roots the same
+// made-up ones on both sides (the home folder and the scratch folder's), so the
+// answers are the same on any computer; the roots each gives by itself are held
+// to JUCE's apart, while JUCE is here.
 namespace
 {
+using F = kf::ui::FileBrowser;
+
+// The time zone set for a test, and put back.
+struct InUtc
+{
+    InUtc()
+    {
+        if (const char* v = std::getenv ("TZ")) { had = true; was = v; }
+        set ("UTC");
+    }
+    ~InUtc() { set (had ? was.c_str() : nullptr); }
+    static void set (const char* value)
+    {
+       #if KF_WINDOWS
+        _putenv_s ("TZ", value != nullptr ? value : "");
+        _tzset();
+       #else
+        if (value != nullptr) ::setenv ("TZ", value, 1);
+        else ::unsetenv ("TZ");
+        tzset();
+       #endif
+    }
+    bool had = false;
+    std::string was;
+};
+
 struct BrowserFolder
 {
     BrowserFolder()
@@ -471,28 +591,62 @@ struct BrowserFolder
         dir.getChildFile ("sub2").createDirectory();
         dir.getChildFile (".hid").createDirectory();
         dir.getChildFile ("Sub").getChildFile ("x.wav").replaceWithData ("xx", 2);
+        // All dated 4 March 2026, 13:05 UTC.
+        for (auto* name : { "a.wav", "B.WAV", "c10.wav", "c9.wav", "notes.txt", ".hidden.wav", "Sub", "sub2", ".hid" })
+            dir.getChildFile (name).setLastModificationTime (1772629500000LL);
+        dir.getChildFile ("Sub").getChildFile ("x.wav").setLastModificationTime (1772629500000LL);
+        // The roots, the same on both sides.
+        rootNames = { "Home folder", "", "Scratch" };
+        rootPaths = { File::getSpecialLocation (File::userHomeDirectory).getFullPathName(), "", dir.getParentDirectory().getFullPathName() };
+        F::rootsForTests() = [this] (std::vector<kf::String>& names, std::vector<kf::String>& paths) { names = rootNames; paths = rootPaths; };
     }
-    ~BrowserFolder() { dir.deleteRecursively(); }
+    ~BrowserFolder()
+    {
+        F::rootsForTests() = nullptr;
+        dir.deleteRecursively();
+    }
+    std::vector<std::pair<std::string, std::string>> folders() const
+    {
+        return { { dir.getFullPathName().toStdString(), "<dir>" },
+                 { dir.getParentDirectory().getFullPathName().toStdString(), "<scratch>" },
+                 { File::getSpecialLocation (File::userHomeDirectory).getFullPathName().toStdString(), "<home>" } };
+    }
+    InUtc utc;
     File dir;
+    std::vector<kf::String> rootNames, rootPaths;
 };
 
-std::string rect (Rectangle<int> r) { return std::to_string (r.getX()) + "," + std::to_string (r.getY()) + " " + std::to_string (r.getWidth()) + "x" + std::to_string (r.getHeight()); }
-std::string rect (kf::draw::Rect r) { return rect (Rectangle<float> (r.x, r.y, r.w, r.h).toNearestInt()); }
+std::string rect (kf::draw::IntRect r) { return std::to_string (r.x) + "," + std::to_string (r.y) + " " + std::to_string (r.w) + "x" + std::to_string (r.h); }
+std::string rect (kf::draw::Rect r) { return rect (r.toNearestInt()); }
 std::string yes (bool b) { return b ? "yes" : "no"; }
 
-// JUCE's, and its parts found among its children.
+#if KALIBRE_TESTS_ASK_JUCE
+kf::draw::IntRect own (juce::Rectangle<int> r) { return { r.getX(), r.getY(), r.getWidth(), r.getHeight() }; }
+
+// JUCE's, with the test's roots, and its parts found among its children.
 struct JuceBrowser
 {
-    JuceBrowser (int flags, const File& start, const String& files, const String& folders)
-        : filter (files, folders, {}), browser (flags, start, &filter, nullptr)
+    struct WithRoots : juce::FileBrowserComponent
+    {
+        WithRoots (int flags, const juce::File& start, const juce::FileFilter* f, const BrowserFolder& folder)
+            : juce::FileBrowserComponent (flags, start, f, nullptr), from (folder) { resetRecentPaths(); }
+        void getRoots (juce::StringArray& names, juce::StringArray& paths) override
+        {
+            for (auto& n : from.rootNames) names.add (kal::toJuce (n));
+            for (auto& p : from.rootPaths) paths.add (kal::toJuce (p));
+        }
+        const BrowserFolder& from;
+    };
+    JuceBrowser (int flags, const File& start, const kf::String& files, const kf::String& folders, const BrowserFolder& folder)
+        : filter (kal::toJuce (files), kal::toJuce (folders), {}), browser (flags, kal::toJuce (start), &filter, folder)
     {
         browser.setSize (600, 400);
         for (auto* c : browser.getChildren())
         {
-            if (auto* b = dynamic_cast<ComboBox*> (c)) path = b;
-            else if (auto* t = dynamic_cast<TextEditor*> (c)) name = t;
-            else if (auto* l = dynamic_cast<FileListComponent*> (c)) list = l;
-            else if (auto* u = dynamic_cast<Button*> (c)) up = u;
+            if (auto* b = dynamic_cast<juce::ComboBox*> (c)) path = b;
+            else if (auto* t = dynamic_cast<juce::TextEditor*> (c)) name = t;
+            else if (auto* l = dynamic_cast<juce::FileListComponent*> (c)) list = l;
+            else if (auto* u = dynamic_cast<juce::Button*> (c)) up = u;
             else if (auto* lb = dynamic_cast<juce::Label*> (c)) label = lb;
         }
         settle();
@@ -504,38 +658,40 @@ struct JuceBrowser
             kf::messages::runDispatchLoopUntil (10);
         kf::messages::runDispatchLoopUntil (30);
     }
-    WildcardFileFilter filter;
-    FileBrowserComponent browser;
-    ComboBox* path = nullptr;
-    TextEditor* name = nullptr;
-    FileListComponent* list = nullptr;
-    Button* up = nullptr;
+    juce::WildcardFileFilter filter;
+    WithRoots browser;
+    juce::ComboBox* path = nullptr;
+    juce::TextEditor* name = nullptr;
+    juce::FileListComponent* list = nullptr;
+    juce::Button* up = nullptr;
     juce::Label* label = nullptr;
 };
 
 // What's shown and what it would answer, as words.
 std::string seenJuce (JuceBrowser& j, const File& dir)
 {
+    const auto juceDir = kal::toJuce (dir);
     std::string s = "rows:";
     for (int i = 0; i < j.list->directoryContentsList.getNumFiles(); ++i)
     {
-        DirectoryContentsList::FileInfo info;
+        juce::DirectoryContentsList::FileInfo info;
         j.list->directoryContentsList.getFileInfo (i, info);
         s += " " + info.filename.toStdString() + (info.isDirectory ? "/" : "")
-           + (info.isDirectory ? "" : " (" + File::descriptionOfSizeInBytes (info.fileSize).toStdString() + ", "
+           + (info.isDirectory ? "" : " (" + juce::File::descriptionOfSizeInBytes (info.fileSize).toStdString() + ", "
                                      + info.modificationTime.formatted ("%d %b '%y %H:%M").toStdString() + ")");
         if (j.list->isRowSelected (i)) s += "*";
     }
-    s += " | at " + j.browser.getRoot().getRelativePathFrom (dir).toStdString() + " path '" + j.path->getText().toStdString() + "' items";
+    s += " | at " + j.browser.getRoot().getRelativePathFrom (juceDir).toStdString() + " path '" + j.path->getText().toStdString() + "' items";
     for (int i = 0; i < j.path->getNumItems(); ++i) s += " " + j.path->getItemText (i).toStdString() + ":" + std::to_string (j.path->getItemId (i));
     s += " | name '" + j.name->getText().toStdString() + "' readonly " + yes (j.name->isReadOnly()) + " | valid " + yes (j.browser.currentFileIsValid())
        + " chosen " + std::to_string (j.browser.getNumSelectedFiles());
-    for (int i = 0; i < j.browser.getNumSelectedFiles(); ++i) s += " " + j.browser.getSelectedFile (i).getRelativePathFrom (dir).toStdString();
+    for (int i = 0; i < j.browser.getNumSelectedFiles(); ++i) s += " " + j.browser.getSelectedFile (i).getRelativePathFrom (juceDir).toStdString();
     s += " | up " + yes (j.up->isEnabled());
-    s += " | places " + rect (j.path->getBounds()) + " " + rect (j.up->getBounds()) + " " + rect (j.list->getBounds()) + " " + rect (j.name->getBounds())
-       + " " + rect (j.label->getBounds()) + " verb " + j.browser.getActionVerb().toStdString();
+    s += " | places " + rect (own (j.path->getBounds())) + " " + rect (own (j.up->getBounds())) + " " + rect (own (j.list->getBounds())) + " "
+       + rect (own (j.name->getBounds())) + " " + rect (own (j.label->getBounds())) + " verb " + j.browser.getActionVerb().toStdString();
     return s;
 }
+#endif
 
 std::string seenOwn (kf::ui::FileBrowser& k, const File& dir)
 {
@@ -547,12 +703,11 @@ std::string seenOwn (kf::ui::FileBrowser& k, const File& dir)
            + (e.isDirectory ? "" : " (" + kf::ui::FileBrowser::sizeWords (e.size).toStdString() + ", " + kf::ui::FileBrowser::timeWords (e.modified).toStdString() + ")");
         if (k.list().isRowSelected (i)) s += "*";
     }
-    const auto root = kal::toJuce (k.getRoot());
-    s += " | at " + root.getRelativePathFrom (dir).toStdString() + " path '" + k.pathBox().getText().toStdString() + "' items";
+    s += " | at " + k.getRoot().getRelativePathFrom (dir).toStdString() + " path '" + k.pathBox().getText().toStdString() + "' items";
     for (int i = 0; i < k.pathBox().getNumItems(); ++i) s += " " + k.pathBox().getItemText (i).toStdString() + ":" + std::to_string (k.pathBox().getItemId (i));
     s += " | name '" + k.filenameBox().getText().toStdString() + "' readonly " + yes (k.filenameBox().isReadOnly()) + " | valid " + yes (k.currentFileIsValid())
        + " chosen " + std::to_string (k.getNumSelectedFiles());
-    for (int i = 0; i < k.getNumSelectedFiles(); ++i) s += " " + kal::toJuce (k.getSelectedFile (i)).getRelativePathFrom (dir).toStdString();
+    for (int i = 0; i < k.getNumSelectedFiles(); ++i) s += " " + k.getSelectedFile (i).getRelativePathFrom (dir).toStdString();
     s += " | up " + yes (k.upButton().isEnabledItself());
     s += " | places " + rect (k.pathBox().bounds()) + " " + rect (k.upButton().bounds()) + " " + rect (k.list().bounds()) + " " + rect (k.filenameBox().bounds())
        + " " + rect (k.filenameLabel().bounds()) + " verb " + k.getActionVerb().toStdString();
@@ -565,273 +720,315 @@ int rowNamed (const std::vector<kf::ui::FileBrowser::Entry>& rows, const char* n
         if (rows[(size_t) i].filename == kf::String (name)) return i;
     return -1;
 }
+
+// The look on Kalibre's own views (and JUCE's, while it's here), put back after.
+struct Looks
+{
+    Looks() : before (kf::ui::look()) { kf::ui::setLook (&the.look); }
+    ~Looks() { kf::ui::setLook (before); }
+    kal::testing::TheLook the;
+    kf::ui::Look* before;
+};
 } // namespace
 
 TEST ("stage 6 (0199, layer 7): Kalibre's drawn Open and Save panel (Linux with neither kdialog nor zenity) is JUCE's FileBrowserComponent: the folder's rows (sorted, hidden ones and unsuitable files left out, sizes and dates), the path box's places, a click, Return into a folder, up, a path typed in the name box or the path box, Ctrl+H, saving, folders, several, each part's place")
 {
-    kal::theme::JuceLook look;
-    LookAndFeel::setDefaultLookAndFeel (&look);
-    auto* lookBefore = kf::ui::look();
-    kf::ui::setLook (&look);
-    {
-        BrowserFolder folder;
-        const auto dir = folder.dir;
-        using F = FileBrowserComponent;
-        struct Run { const char* what; int flags; File start; const char* files; const char* folders; };
-        const std::vector<Run> runs {
-            { "open", F::openMode | F::canSelectFiles, dir, "*.wav", "" },
-            { "save", F::saveMode | F::canSelectFiles | F::warnAboutOverwriting, dir.getChildFile ("new.wav"), "*.wav", "" },
-            { "save over", F::saveMode | F::canSelectFiles, dir.getChildFile ("c9.wav"), "*.wav", "" },
-            { "folder", F::openMode | F::canSelectDirectories, dir, "", "*" },
-            { "several", F::openMode | F::canSelectFiles | F::canSelectMultipleItems, dir, "*.wav;*.TXT", "" },
-            { "any", F::openMode | F::canSelectFiles, dir, "*.*", "" },
-        };
-        int steps = 0;
-        for (auto& run : runs)
+    Looks looks;
+    BrowserFolder folder;
+    const auto dir = folder.dir;
+    struct Run { const char* what; int flags; File start; const char* files; const char* folders; };
+    const std::vector<Run> runs {
+        { "open", F::openMode | F::canSelectFiles, dir, "*.wav", "" },
+        { "save", F::saveMode | F::canSelectFiles | F::warnAboutOverwriting, dir.getChildFile ("new.wav"), "*.wav", "" },
+        { "save over", F::saveMode | F::canSelectFiles, dir.getChildFile ("c9.wav"), "*.wav", "" },
+        { "folder", F::openMode | F::canSelectDirectories, dir, "", "*" },
+        { "several", F::openMode | F::canSelectFiles | F::canSelectMultipleItems, dir, "*.wav;*.TXT", "" },
+        { "any", F::openMode | F::canSelectFiles, dir, "*.*", "" },
+    };
+    std::vector<std::string> ours, juce;
+    int steps = 0;
+    for (auto& run : runs)
+        for (bool own : { false, true })
         {
-            std::string said[2];
-            for (bool own : { false, true })
+           #if ! KALIBRE_TESTS_ASK_JUCE
+            if (! own) continue;
+           #else
+            std::unique_ptr<JuceBrowser> j;
+           #endif
+            std::unique_ptr<kf::ui::FileBrowser::Filter> kfilter;
+            std::unique_ptr<kf::ui::FileBrowser> k;
+            if (own)
             {
-                std::unique_ptr<JuceBrowser> j;
-                std::unique_ptr<kf::ui::FileBrowser::Filter> kfilter;
-                std::unique_ptr<kf::ui::FileBrowser> k;
-                if (own)
-                {
-                    kfilter = std::make_unique<kf::ui::FileBrowser::Filter> (run.files, run.folders);
-                    k = std::make_unique<kf::ui::FileBrowser> (run.flags, kal::own (run.start), kfilter.get());
-                    k->setBounds (kf::draw::Rect { 0, 0, 600, 400 });
-                }
-                else j = std::make_unique<JuceBrowser> (run.flags, run.start, run.files, run.folders);
-                auto& out = said[own ? 1 : 0];
-                auto look = [&] (const char* step) { out += std::string ("\n  ") + step + ": " + (own ? seenOwn (*k, dir) : seenJuce (*j, dir)); if (! own) ++steps; };
-                auto rows = [&] { return own ? k->entries() : std::vector<kf::ui::FileBrowser::Entry>(); };
-                auto row = [&] (const char* name)
-                {
-                    if (own) return rowNamed (k->entries(), name);
-                    for (int i = 0; i < j->list->directoryContentsList.getNumFiles(); ++i)
-                        if (j->list->directoryContentsList.getFile (i).getFileName() == name) return i;
-                    return -1;
-                };
-                auto select = [&] (int r, int to = -1)
-                {
-                    if (own) { if (to < 0) k->list().selectRow (r); else k->list().selectRangeOfRows (r, to); }
-                    else { if (to < 0) j->list->selectRow (r); else j->list->selectRangeOfRows (r, to); }
-                };
-                auto returnKey = [&]
-                {
-                    if (own) k->list().keyPressed (kf::ui::Key (kf::ui::Key::enter));
-                    else j->list->keyPressed (KeyPress (KeyPress::returnKey));
-                    if (! own) j->settle();
-                };
-                auto typeName = [&] (const String& t)
-                {
-                    if (own) { k->filenameBox().setText (kal::own (t)); k->filenameBox().onReturnKey(); }
-                    else { j->name->setText (t); j->name->onReturnKey(); j->settle(); }
-                };
-                auto typePath = [&] (const String& t)
-                {
-                    if (own) k->pathBox().setText (kal::own (t), kf::ui::ComboBox::Notify::sync);
-                    else { j->path->setText (t, sendNotificationSync); j->settle(); }
-                };
-                auto up = [&] { if (own) k->upButton().onClick(); else { j->up->onClick(); j->settle(); } };
-                auto ctrlH = [&]
-                {
-                    if (own) k->keyPressed (kf::ui::Key ('h', kf::ui::Modifiers (kf::ui::Modifiers::command)));
-                    else { j->browser.keyPressed (KeyPress ('h', ModifierKeys::commandModifier, 0)); j->settle(); }
-                };
-                (void) rows;
-
-                look ("at first");
-                const std::string what = run.what;
-                if (what == "open" || what == "any")
-                {
-                    select (row ("B.WAV")); look ("B.WAV clicked");
-                    select (row ("Sub")); look ("Sub clicked");
-                    returnKey(); look ("Return on Sub");
-                    up(); look ("up");
-                    typeName ("Sub/x.wav"); look ("Sub/x.wav typed");
-                    typeName ("../sub2"); look ("../sub2 typed");
-                    typePath (dir.getFullPathName()); look ("its path typed");
-                    typePath (dir.getChildFile ("Sub").getChildFile ("not there").getFullPathName()); look ("a path not there typed");
-                    up();
-                    ctrlH(); look ("Ctrl+H");
-                    ctrlH(); look ("Ctrl+H again");
-                }
-                else if (what == "save" || what == "save over")
-                {
-                    select (row ("a.wav")); look ("a.wav clicked");
-                    typeName ("other"); look ("other typed");
-                    select (row ("Sub")); returnKey(); look ("into Sub");
-                }
-                else if (what == "folder")
-                {
-                    select (row ("Sub")); look ("Sub clicked");
-                    returnKey(); look ("Return on Sub");
-                    up(); look ("up");
-                }
-                else if (what == "several")
-                {
-                    select (row ("a.wav"), row ("B.WAV")); look ("a.wav to B.WAV");
-                    select (row ("notes.txt")); look ("notes.txt clicked");
-                }
+                kfilter = std::make_unique<kf::ui::FileBrowser::Filter> (run.files, run.folders);
+                k = std::make_unique<kf::ui::FileBrowser> (run.flags, run.start, kfilter.get());
+                k->setBounds (kf::draw::Rect { 0, 0, 600, 400 });
             }
-            CHECK_EQ (said[1], said[0]);
-            std::printf ("  %s: %s\n", run.what, said[0].substr (0, 700).c_str());
+           #if KALIBRE_TESTS_ASK_JUCE
+            else j = std::make_unique<JuceBrowser> (run.flags, run.start, run.files, run.folders, folder);
+           #endif
+            auto& out = own ? ours : juce;
+            auto look = [&] (const char* step)
+            {
+                std::string seen;
+                if (own) seen = seenOwn (*k, dir);
+               #if KALIBRE_TESTS_ASK_JUCE
+                else seen = seenJuce (*j, dir);
+               #endif
+                out.push_back (anywhere (std::string (run.what) + ", " + step + ": " + seen, folder.folders()));
+                if (own) ++steps;
+            };
+            auto row = [&] (const char* name)
+            {
+                if (own) return rowNamed (k->entries(), name);
+               #if KALIBRE_TESTS_ASK_JUCE
+                for (int i = 0; i < j->list->directoryContentsList.getNumFiles(); ++i)
+                    if (j->list->directoryContentsList.getFile (i).getFileName() == name) return i;
+               #endif
+                return -1;
+            };
+            auto select = [&] (int r, int to = -1)
+            {
+                if (own) { if (to < 0) k->list().selectRow (r); else k->list().selectRangeOfRows (r, to); }
+               #if KALIBRE_TESTS_ASK_JUCE
+                else { if (to < 0) j->list->selectRow (r); else j->list->selectRangeOfRows (r, to); }
+               #endif
+            };
+            auto returnKey = [&]
+            {
+                if (own) k->list().keyPressed (kf::ui::Key (kf::ui::Key::enter));
+               #if KALIBRE_TESTS_ASK_JUCE
+                else { j->list->keyPressed (juce::KeyPress (juce::KeyPress::returnKey)); j->settle(); }
+               #endif
+            };
+            auto typeName = [&] (const kf::String& t)
+            {
+                if (own) { k->filenameBox().setText (t); k->filenameBox().onReturnKey(); }
+               #if KALIBRE_TESTS_ASK_JUCE
+                else { j->name->setText (kal::toJuce (t)); j->name->onReturnKey(); j->settle(); }
+               #endif
+            };
+            auto typePath = [&] (const kf::String& t)
+            {
+                if (own) k->pathBox().setText (t, kf::ui::ComboBox::Notify::sync);
+               #if KALIBRE_TESTS_ASK_JUCE
+                else { j->path->setText (kal::toJuce (t), juce::sendNotificationSync); j->settle(); }
+               #endif
+            };
+            auto up = [&]
+            {
+                if (own) k->upButton().onClick();
+               #if KALIBRE_TESTS_ASK_JUCE
+                else { j->up->onClick(); j->settle(); }
+               #endif
+            };
+            auto ctrlH = [&]
+            {
+                if (own) k->keyPressed (kf::ui::Key ('h', kf::ui::Modifiers (kf::ui::Modifiers::command)));
+               #if KALIBRE_TESTS_ASK_JUCE
+                else { j->browser.keyPressed (juce::KeyPress ('h', juce::ModifierKeys::commandModifier, 0)); j->settle(); }
+               #endif
+            };
+
+            look ("at first");
+            const std::string what = run.what;
+            if (what == "open" || what == "any")
+            {
+                select (row ("B.WAV")); look ("B.WAV clicked");
+                select (row ("Sub")); look ("Sub clicked");
+                returnKey(); look ("Return on Sub");
+                up(); look ("up");
+                typeName ("Sub/x.wav"); look ("Sub/x.wav typed");
+                typeName ("../sub2"); look ("../sub2 typed");
+                typePath (dir.getFullPathName()); look ("its path typed");
+                typePath (dir.getChildFile ("Sub").getChildFile ("not there").getFullPathName()); look ("a path not there typed");
+                up();
+                ctrlH(); look ("Ctrl+H");
+                ctrlH(); look ("Ctrl+H again");
+            }
+            else if (what == "save" || what == "save over")
+            {
+                select (row ("a.wav")); look ("a.wav clicked");
+                typeName ("other"); look ("other typed");
+                select (row ("Sub")); returnKey(); look ("into Sub");
+            }
+            else if (what == "folder")
+            {
+                select (row ("Sub")); look ("Sub clicked");
+                returnKey(); look ("Return on Sub");
+                up(); look ("up");
+            }
+            else if (what == "several")
+            {
+                select (row ("a.wav"), row ("B.WAV")); look ("a.wav to B.WAV");
+                select (row ("notes.txt")); look ("notes.txt clicked");
+            }
         }
-        std::printf ("  %d steps held against JUCE's\n", steps);
-    }
-    kf::ui::setLook (lookBefore);
-    LookAndFeel::setDefaultLookAndFeel (nullptr);
+    CHECK_EQ (apartFromJuce ("file-panels/browser", ours, juce), 0);
+    const auto kept = refs::juceWordsOnThisSystem ("file-panels/browser", juce);
+    if (! kept.empty()) std::printf ("  %s\n", kept[0].substr (0, 700).c_str());
+    std::printf ("  %d steps held against JUCE's\n", steps);
+
+   #if KALIBRE_TESTS_ASK_JUCE
+    // The roots each gives by itself, on this computer: the path box's places, as JUCE's.
+    F::rootsForTests() = nullptr;
+    struct Bare : juce::FileBrowserComponent
+    {
+        Bare() : juce::FileBrowserComponent (openMode | canSelectFiles, {}, nullptr, nullptr) {}
+        using juce::FileBrowserComponent::getRoots;
+    } bare;
+    juce::StringArray juceNames, jucePaths;
+    bare.getRoots (juceNames, jucePaths);
+    std::vector<kf::String> names, paths;
+    F::getRoots (names, paths);
+    std::string theirs, mine;
+    for (int i = 0; i < juceNames.size(); ++i) theirs += juceNames[i].toStdString() + "=" + jucePaths[i].toStdString() + " ";
+    for (size_t i = 0; i < names.size(); ++i) mine += names[i].toStdString() + "=" + paths[i].toStdString() + " ";
+    CHECK_EQ (mine, theirs);
+    std::printf ("  the roots here, as JUCE's: %d\n", juceNames.size());
+   #endif
 }
 
 TEST ("stage 6 (0199, layer 7): the box around Kalibre's drawn Open and Save panel is JUCE's FileChooserDialogBox: its buttons' words, places and keys, Open or Save greyed until there's a file to choose, New Folder when saving, a double-click choosing, asked before writing over a file")
 {
-    kal::theme::JuceLook look;
-    LookAndFeel::setDefaultLookAndFeel (&look);
-    auto* lookBefore = kf::ui::look();
-    kf::ui::setLook (&look);
+    Looks looks;
+    BrowserFolder folder;
+    const auto dir = folder.dir;
+    std::vector<std::string> ours, juce;
+    const std::vector<int> ways { F::openMode | F::canSelectFiles, F::saveMode | F::canSelectFiles | F::warnAboutOverwriting };
+    auto startFor = [&] (int flags) { return (flags & F::saveMode) != 0 ? dir.getChildFile ("c9.wav") : dir; };
+   #if KALIBRE_TESTS_ASK_JUCE
+    // JUCE's.
+    for (int flags : ways)
     {
-        BrowserFolder folder;
-        const auto dir = folder.dir;
-        using F = FileBrowserComponent;
-        for (int flags : { F::openMode | F::canSelectFiles, F::saveMode | F::canSelectFiles | F::warnAboutOverwriting })
+        const bool saving = (flags & F::saveMode) != 0;
+        const auto start = startFor (flags);
         {
-            const bool saving = (flags & F::saveMode) != 0;
-            const auto start = saving ? dir.getChildFile ("c9.wav") : dir;
-            std::string said[2];
-            // JUCE's.
+            juce::WildcardFileFilter filter ("*.wav", {}, {});
+            juce::FileBrowserComponent browser (flags, kal::toJuce (start), &filter, nullptr);
+            juce::FileChooserDialogBox box ("Export Audio", {}, browser, saving, juce::Colours::grey, nullptr);
+            box.setSize (600, 500);
+            auto* content = box.getContentComponent();
+            std::string s = "content " + rect (own (content->getLocalBounds()));
+            for (auto* c : content->getChildren())
             {
-                WildcardFileFilter filter ("*.wav", {}, {});
-                FileBrowserComponent browser (flags, start, &filter, nullptr);
-                FileChooserDialogBox box ("Export Audio", {}, browser, saving, Colours::grey, nullptr);
-                box.setSize (600, 500);
-                auto* content = box.getContentComponent();
-                std::string s = "content " + rect (content->getLocalBounds());
-                for (auto* c : content->getChildren())
-                {
-                    if (auto* b = dynamic_cast<TextButton*> (c))
-                        s += " | " + b->getButtonText().toStdString() + " " + rect (b->getBounds()) + " shown " + yes (b->isVisible()) + " on " + yes (b->isEnabled());
-                    else s += " | browser " + rect (c->getBounds());
-                }
-                said[0] = s;
+                if (auto* b = dynamic_cast<juce::TextButton*> (c))
+                    s += " | " + b->getButtonText().toStdString() + " " + rect (own (b->getBounds())) + " shown " + yes (b->isVisible()) + " on " + yes (b->isEnabled());
+                else s += " | browser " + rect (own (c->getBounds()));
             }
-            // Kalibre's, at the size JUCE's content had.
-            {
-                kf::ui::FileBrowser::Filter filter ("*.wav", {});
-                kf::ui::FileBrowser browser (flags, kal::own (start), &filter);
-                kf::ui::FileChooserBox box ("Export Audio", {}, browser, saving);
-                const auto size = said[0].substr (8, said[0].find (" |") - 8);   // JUCE's content's size
-                const auto x = size.find (' '), by = size.find ('x', x);
-                box.setBounds (kf::draw::Rect { 0, 0, std::stof (size.substr (x + 1, by - x - 1)), std::stof (size.substr (by + 1)) });
-                std::string s = "content " + rect (box.localBounds()) + " | browser " + rect (browser.bounds());
-                for (auto* b : { &box.okButton(), &box.cancelButton(), &box.newFolderButton() })
-                    s += " | " + b->getButtonText().toStdString() + " " + rect (b->bounds()) + " shown " + yes (b->isVisible()) + " on " + yes (b->isEnabledItself());
-                said[1] = s;
-
-                // What it does: a double-click on a file chooses it (asked first when saving over it).
-                int finished = -1, asked = 0;
-                box.finished = [&] (bool chose) { finished = chose ? 1 : 0; };
-                box.ask = [&] (const kf::ui::FileChooserBox::Asked& q, std::function<void (bool, const kf::String&)> answer)
-                {
-                    ++asked;
-                    CHECK_EQ (String (q.okText), String ("Overwrite"));
-                    answer (true, {});
-                };
-                box.cancelPressed();
-                CHECK_EQ (finished, 0);
-                finished = -1;
-                const int r = rowNamed (browser.entries(), "c9.wav");
-                browser.list().selectRow (r);
-                browser.list().keyPressed (kf::ui::Key (kf::ui::Key::enter));
-                kf::messages::runDispatchLoopUntil (150);   // the button's click comes a moment later, as JUCE's triggerClick
-                CHECK_EQ (finished, 1);
-                CHECK_EQ (asked, saving ? 1 : 0);
-                if (auto* dirPictures = std::getenv ("KALIBRE_TEST_PICTURES"))
-                {
-                    Image img (Image::ARGB, (int) box.bounds().w, (int) box.bounds().h, true);
-                    {
-                        Graphics g (img);
-                        kal::JuceCanvas c (g);
-                        kf::ui::Window w (box);
-                        w.setSize (box.bounds().w, box.bounds().h);
-                        w.paint (c, box.localBounds());
-                    }
-                    File f (String (dirPictures) + (saving ? "/file-panel-save.png" : "/file-panel-open.png"));
-                    f.deleteFile();
-                    FileOutputStream out (f);
-                    PNGImageFormat().writeImageToStream (img, out);
-                }
-            }
-            CHECK_EQ (said[1], said[0]);
-            std::printf ("  %s\n", said[0].c_str());
+            juce.push_back (s);
         }
     }
-    kf::ui::setLook (lookBefore);
-    LookAndFeel::setDefaultLookAndFeel (nullptr);
+   #endif
+    const auto theirs = refs::juceWordsOnThisSystem ("file-panels/box", juce);
+    CHECK_EQ ((int) theirs.size(), 2);
+    if (theirs.size() != 2) return;
+    for (int flags : ways)
+    {
+        const bool saving = (flags & F::saveMode) != 0;
+        const auto start = startFor (flags);
+        // Kalibre's, at the size JUCE's content had.
+        const auto& said = theirs[saving ? 1 : 0];
+        kf::ui::FileBrowser::Filter filter ("*.wav", {});
+        kf::ui::FileBrowser browser (flags, start, &filter);
+        kf::ui::FileChooserBox box ("Export Audio", {}, browser, saving);
+        const auto size = said.substr (8, said.find (" |") - 8);   // JUCE's content's size
+        const auto x = size.find (' '), by = size.find ('x', x);
+        box.setBounds (kf::draw::Rect { 0, 0, std::stof (size.substr (x + 1, by - x - 1)), std::stof (size.substr (by + 1)) });
+        std::string s = "content " + rect (box.localBounds()) + " | browser " + rect (browser.bounds());
+        for (auto* b : { &box.okButton(), &box.cancelButton(), &box.newFolderButton() })
+            s += " | " + b->getButtonText().toStdString() + " " + rect (b->bounds()) + " shown " + yes (b->isVisible()) + " on " + yes (b->isEnabledItself());
+        ours.push_back (s);
+
+        // What it does: a double-click on a file chooses it (asked first when saving over it).
+        int finished = -1, asked = 0;
+        box.finished = [&] (bool chose) { finished = chose ? 1 : 0; };
+        box.ask = [&] (const kf::ui::FileChooserBox::Asked& q, std::function<void (bool, const kf::String&)> answer)
+        {
+            ++asked;
+            CHECK_EQ (q.okText, kf::String ("Overwrite"));
+            answer (true, {});
+        };
+        box.cancelPressed();
+        CHECK_EQ (finished, 0);
+        finished = -1;
+        const int r = rowNamed (browser.entries(), "c9.wav");
+        browser.list().selectRow (r);
+        browser.list().keyPressed (kf::ui::Key (kf::ui::Key::enter));
+        kf::messages::runDispatchLoopUntil (150);   // the button's click comes a moment later, as JUCE's triggerClick
+        CHECK_EQ (finished, 1);
+        CHECK_EQ (asked, saving ? 1 : 0);
+        if (std::getenv ("KALIBRE_TEST_PICTURES") != nullptr)
+        {
+            kf::ui::Window w (box);
+            w.setSize (box.bounds().w, box.bounds().h);
+            const auto picture = kf::draw::Image::drawn ((int) box.bounds().w, (int) box.bounds().h, 1.0f,
+                                                         [&] (kf::draw::Canvas& c) { w.paint (c, box.localBounds()); });
+            kal::testing::keptUi::show (saving ? "file-panel-save" : "file-panel-open", picture);
+        }
+    }
+    CHECK_EQ (apartFromJuce ("file-panels/box", ours, juce), 0);
+    for (auto& l : ours) std::printf ("  %s\n", l.c_str());
 }
 
 TEST ("stage 6 (0199, layer 7): a combo box typed into (the drawn panel's path box) is JUCE's setEditableText: its words where JUCE's label is, typed words set and told once a moment later, no item chosen then, an item's words choosing it")
 {
-    kal::theme::JuceLook look;
-    LookAndFeel::setDefaultLookAndFeel (&look);
-    auto* lookBefore = kf::ui::look();
-    kf::ui::setLook (&look);
+    Looks looks;
+    std::vector<std::string> said[2];
+    for (bool kalibres : { false, true })
     {
-        std::string said[2];
-        for (bool own : { false, true })
+        int told = 0;
+        std::string s;
+        if (kalibres)
         {
-            int told = 0;
-            std::string s;
-            if (own)
+            kf::ui::ComboBox box ("path");
+            box.addItem ("One", 1);
+            box.addItem ("Two", 2);
+            box.setBounds (kf::draw::Rect { 0, 0, 300, 22 });
+            box.setEditableText (true);
+            box.onChange = [&] { ++told; };
+            box.setSelectedId (2, kf::ui::ComboBox::Notify::none);
+            auto* typed = dynamic_cast<kf::ui::Label*> (box.children().empty() ? nullptr : box.children()[0]);
+            CHECK (typed != nullptr);
+            if (typed == nullptr) continue;
+            s += "editable " + yes (box.isTextEditable()) + " words at " + rect (typed->bounds());
+            auto type = [&] (const char* t)
             {
-                kf::ui::ComboBox box ("path");
-                box.addItem ("One", 1);
-                box.addItem ("Two", 2);
-                box.setBounds (kf::draw::Rect { 0, 0, 300, 22 });
-                box.setEditableText (true);
-                box.onChange = [&] { ++told; };
-                box.setSelectedId (2, kf::ui::ComboBox::Notify::none);
-                auto* typed = dynamic_cast<kf::ui::Label*> (box.children().empty() ? nullptr : box.children()[0]);
-                CHECK (typed != nullptr);
-                if (typed == nullptr) continue;
-                s += "editable " + yes (box.isTextEditable()) + " words at " + rect (typed->bounds());
-                auto type = [&] (const char* t)
-                {
-                    typed->setText (t);
-                    if (typed->onTextChange) typed->onTextChange();
-                    s += " | typed " + std::string (t) + ": '" + box.getText().toStdString() + "' id " + std::to_string (box.getSelectedId()) + " told " + std::to_string (told);
-                    kf::messages::runDispatchLoopUntil (30);
-                    s += " then " + std::to_string (told);
-                };
-                type ("/somewhere");
-                type ("One");
-            }
-            else
-            {
-                ComboBox box ("path");
-                box.addItem ("One", 1);
-                box.addItem ("Two", 2);
-                box.setBounds (0, 0, 300, 22);
-                box.setEditableText (true);
-                box.onChange = [&] { ++told; };
-                box.setSelectedId (2, dontSendNotification);
-                auto* label = dynamic_cast<juce::Label*> (box.getChildComponent (0));
-                s += "editable " + yes (box.isTextEditable()) + " words at " + rect (label->getBounds());
-                auto type = [&] (const char* t)
-                {
-                    label->setText (t, sendNotification);
-                    s += " | typed " + std::string (t) + ": '" + box.getText().toStdString() + "' id " + std::to_string (box.getSelectedId()) + " told " + std::to_string (told);
-                    kf::messages::runDispatchLoopUntil (30);
-                    s += " then " + std::to_string (told);
-                };
-                type ("/somewhere");
-                type ("One");
-            }
-            said[own ? 1 : 0] = s;
+                typed->setText (t);
+                if (typed->onTextChange) typed->onTextChange();
+                s += " | typed " + std::string (t) + ": '" + box.getText().toStdString() + "' id " + std::to_string (box.getSelectedId()) + " told " + std::to_string (told);
+                kf::messages::runDispatchLoopUntil (30);
+                s += " then " + std::to_string (told);
+            };
+            type ("/somewhere");
+            type ("One");
         }
-        CHECK_EQ (said[1], said[0]);
-        std::printf ("  %s\n", said[0].c_str());
+       #if KALIBRE_TESTS_ASK_JUCE
+        else
+        {
+            juce::ComboBox box ("path");
+            box.addItem ("One", 1);
+            box.addItem ("Two", 2);
+            box.setBounds (0, 0, 300, 22);
+            box.setEditableText (true);
+            box.onChange = [&] { ++told; };
+            box.setSelectedId (2, juce::dontSendNotification);
+            auto* label = dynamic_cast<juce::Label*> (box.getChildComponent (0));
+            s += "editable " + yes (box.isTextEditable()) + " words at " + rect (own (label->getBounds()));
+            auto type = [&] (const char* t)
+            {
+                label->setText (t, juce::sendNotification);
+                s += " | typed " + std::string (t) + ": '" + box.getText().toStdString() + "' id " + std::to_string (box.getSelectedId()) + " told " + std::to_string (told);
+                kf::messages::runDispatchLoopUntil (30);
+                s += " then " + std::to_string (told);
+            };
+            type ("/somewhere");
+            type ("One");
+        }
+       #else
+        else continue;
+       #endif
+        said[kalibres ? 1 : 0].push_back (s);
     }
-    kf::ui::setLook (lookBefore);
-    LookAndFeel::setDefaultLookAndFeel (nullptr);
+    CHECK_EQ (apartFromJuce ("file-panels/editable-combo", said[1], said[0]), 0);
+    for (auto& l : said[1]) std::printf ("  %s\n", l.c_str());
 }

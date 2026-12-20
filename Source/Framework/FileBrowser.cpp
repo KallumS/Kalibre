@@ -298,8 +298,11 @@ String FileBrowser::getActionVerb() const
     return isSaveMode() ? ((flags & canSelectDirectories) != 0 ? String ("Choose") : String ("Save")) : String ("Open");
 }
 
+FileBrowser::Roots& FileBrowser::rootsForTests() { static Roots r; return r; }
+
 void FileBrowser::getRoots (std::vector<String>& names, std::vector<String>& paths)
 {
+    if (auto& test = rootsForTests()) { test (names, paths); return; }
    #if KF_WINDOWS
     // Each drive, with its label (JUCE's isOnHardDisk and getVolumeLabel; "Hard Drive" when it has none).
     auto wide = [] (const String& s)

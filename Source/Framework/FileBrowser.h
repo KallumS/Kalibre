@@ -102,6 +102,10 @@ public:
 
     // JUCE's roots for the path box: names, and their paths (an empty name a separator).
     static void getRoots (std::vector<String>& names, std::vector<String>& paths);
+    // A test's roots in place of the system's (empty: the system's), so the path box shows
+    // the same on any computer (JUCE's getRoots is virtual for the same: piece 8's kept answers).
+    using Roots = std::function<void (std::vector<String>& names, std::vector<String>& paths)>;
+    static Roots& rootsForTests();
 
     void resized() override;
     bool keyPressed (const Key&) override;

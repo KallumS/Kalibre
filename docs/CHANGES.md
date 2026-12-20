@@ -131,6 +131,10 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
   screen, and its pictures, now drawn by the system's own drawing, are held
   item by item as the other pictures are. Broken on purpose (a menu a point
   shorter, the wheel a tenth further, greyed words too strong), each fails.
+- The Open and Save panels' tests (Windows' dialog, Linux's kdialog and
+  zenity, the drawn panel on Linux) on JUCE's answers kept, the same on any
+  computer (the folders written by name, the dates in UTC, the drawn
+  panel's roots given by the test: `kf::ui::FileBrowser::rootsForTests`).
 - VoiceOver (and Windows' Narrator) no longer hears an empty list item for
   each of a list's spare rows past its end, as it didn't with JUCE: an empty
   Plug-ins list had read out 25 (0199 layer 7, piece 8, step c).
