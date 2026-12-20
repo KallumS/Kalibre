@@ -6,6 +6,7 @@
     python3 tools/juce_uses.py --audio    # JUCE's audio-file classes, file by file (stage 4, 0195)
     python3 tools/juce_uses.py --ui       # JUCE's window side, by kind and file by file (stage 5b, 0197)
     python3 tools/juce_uses.py --everything [--files]   # every JUCE name, by JUCE's module (stage 6, 0199)
+    python3 tools/juce_uses.py --everything --write-names   # JUCE's names into tools/juce_names.txt, from its source
 
 Stage 3 moves Kalibre's text, files, threads, timers, messages, JSON and XML
 from JUCE's types to Kalibre's own (kf::String, kf::File, ...); this is the
@@ -135,7 +136,35 @@ HELPERS = ["jmin", "jmax", "jlimit", "jmap", "roundToInt", "isPositiveAndBelow",
            "Decibels", "MathConstants", "ignoreUnused", "approximatelyEqual", "nextPowerOfTwo"]
 
 
+# Words in a file that are JUCE's names but someone else's there, each with whose.
+NOT_JUCES = {
+    "Source/Framework/WindowLinux.cpp": {"KeyPress"},          # X11's key event
+    "Source/Engine/AuHost.mm": {"AudioUnitEvent"},             # Apple's AudioToolbox type
+    "Source/Engine/LadspaAbi.h": {"Gain"},                     # a parameter's name in LADSPA's own interface
+    "Source/App/Browser.h": {"Plugins"},                       # the browser's own tab
+    # The copy of libvorbis JUCE carried (ThirdParty/codecs, kept to the byte) names these two,
+    # JUCE's own lines in it; Kalibre's settings for building it define them.
+    "Source/Framework/codecs/CodecSettings.h": {"JUCE_MSVC", "JUCE_CDECL"},
+}
+
+
+# JUCE's names, written down (0199 layer 7, piece 9) so the count still works once JUCE's
+# download has gone: "Name module" a line, from JUCE 9.0.5's headers (--write-names).
+NAMES_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "juce_names.txt")
+
+
 def juce_names():
+    if not os.path.isdir(JUCE_SRC) or "--write-names" not in sys.argv and os.path.isfile(NAMES_FILE):
+        names = {}
+        for line in open(NAMES_FILE, encoding="utf-8"):
+            if line.strip() and not line.startswith("#"):
+                n, module = line.split()
+                names[n] = module
+        return names
+    return names_from_source()
+
+
+def names_from_source():
     # JUCE's own names are declared at the start of a line in its namespace; what's
     # indented is nested in a class (counted with it), and the SDKs it carries
     # (VST3's, in format_types) and its systems' code (native) aren't JUCE's API.
@@ -146,7 +175,8 @@ def juce_names():
         if not os.path.isdir(root):
             continue
         for path in sources(root):
-            if not path.endswith(".h") or "/native/" in path or "/detail/" in path or "/VST3_SDK/" in path or "/LV2_SDK/" in path:
+            if not path.endswith(".h") or "/native/" in path or "/detail/" in path or "/VST3_SDK/" in path or "/LV2_SDK/" in path \
+                    or "/codecs/" in path:   # the libraries JUCE carries (Opus's OggOpusFile) aren't its API
                 continue
             for n in decl.findall(open(path, encoding="utf-8", errors="replace").read()):
                 names.setdefault(n, module)
@@ -157,18 +187,31 @@ def juce_names():
 
 def own_names():
     decl = re.compile(r"^\s*(?:class|struct|enum class|enum|using)\s+([A-Z]\w+)\b(?!\s*;)", re.M)
+    # A helper of JUCE's name Kalibre declares itself (kf's roundToInt, jlimit): a function
+    # with a type before it, at a line's start (a call has none).
+    # And a function of Kalibre's own of a JUCE name (ImGui's Lua NewLine), declared with its type.
+    function = re.compile(r"^\s*(?:static\s+|inline\s+)*(?:int|void|bool|float|double)\s+([A-Z]\w+)\s*\(", re.M)
+    helper = re.compile(r"^\s*(?:template\s*<[^>]*>\s*)?(?:(?:inline|constexpr|static|\[\[nodiscard\]\])\s+)*"
+                        r"(?:int|float|double|bool|void|auto|T|Type|FloatType|ValueType|int64_t)\s+(" + "|".join(HELPERS) + r")\s*\(", re.M)
     found = set()
     for folder in ["Source"]:   # Kalibre's own of the same name (its Controller, kf's String) aren't JUCE's
         for path in sources(folder):
-            found.update(decl.findall(open(path, encoding="utf-8", errors="replace").read()))
+            text = open(path, encoding="utf-8", errors="replace").read()
+            found.update(decl.findall(text))
+            found.update(helper.findall(text))
+            found.update(function.findall(text))
     return found
 
 
 def everything():
-    if not os.path.isdir(JUCE_SRC):
-        print("JUCE's source isn't fetched (build/_deps/juce-src): configure the app's build first")
-        return
     names = juce_names()
+    if "--write-names" in sys.argv:
+        with open(NAMES_FILE, "w", encoding="utf-8") as f:
+            f.write("# JUCE 9.0.5's names, by module, for tools/juce_uses.py --everything (0199 layer 7, piece 9)\n")
+            for n in sorted(names):
+                f.write(f"{n} {names[n]}\n")
+        print(f"{len(names)} names written to {NAMES_FILE}")
+        return
     own = own_names()
     bare = [n for n in names if n not in own]
     qualified = [n for n in names if n in own]
@@ -177,7 +220,7 @@ def everything():
     macro = re.compile(r"\bJUCE_[A-Z_0-9]+\b")
     usesJuce = re.compile(r"^\s*using namespace juce\s*;", re.M)
     bareBoth = re.compile(r"(?<![\w:])(?:juce::)?(" + "|".join(sorted(qualified, key=len, reverse=True)) + r")\b") if qualified else None
-    strip = re.compile(r"//.*$|\"(?:[^\"\\\n]|\\.)*\"|^\s*#include.*$", re.M)
+    strip = re.compile(r"R\"([^(\s]*)\([\s\S]*?\)\1\"|/\*[\s\S]*?\*/|//.*$|\"(?:[^\"\\\n]|\\.)*\"|^\s*#include.*$", re.M)
     per_file, per_module = {}, {}
     for folder in EVERY_FOLDERS:
         for path in sorted(sources(folder)):
@@ -189,12 +232,15 @@ def everything():
                 found = word.findall(text) + bareBoth.findall(text)
             else:
                 found = word.findall(text) + (pinned.findall(text) if pinned else [])
-            n = len(found) + len(macro.findall(text))
+            theirs = NOT_JUCES.get(path, set())
+            found = [f for f in found if f not in theirs]
+            macros = [m for m in macro.findall(text) if m not in theirs]
+            n = len(found) + len(macros)
             if n:
                 per_file[path] = n
             for f in found:
                 per_module[names[f]] = per_module.get(names[f], 0) + 1
-            per_module["JUCE_ macros"] = per_module.get("JUCE_ macros", 0) + len(macro.findall(text))
+            per_module["JUCE_ macros"] = per_module.get("JUCE_ macros", 0) + len(macros)
     if "--files" in sys.argv:
         for path, n in sorted(per_file.items(), key=lambda kv: -kv[1]):
             print(f"{n:6}  {path}")

@@ -11,6 +11,16 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
 
 ## 20 December 2026
 
+- `tools/juce_uses.py --everything` counts only what's really JUCE's (0199
+  layer 7, piece 9): it skips `/* */` comments and raw strings as it did
+  `//` ones, takes kf's own helpers of JUCE's names (its `roundToInt`) and
+  Kalibre's own functions of them as Kalibre's, leaves out the libraries
+  JUCE carries (Opus's types) and, file by file, words that are another's
+  there (X11's `KeyPress`, Apple's `AudioUnitEvent`), and keeps JUCE's
+  names in `tools/juce_names.txt` (1,500, from JUCE 9.0.5's headers), so
+  it still counts once JUCE's download has gone. What's left: 2,872, all
+  in the tests' JUCE sides but one (`AraModel.cpp`'s switch for JUCE's ARA
+  hosting), against 3,116 before.
 - The combo box test's list without JUCE (0199 layer 7, piece 9): the
   list that "didn't open on the first click" was the test's slip, not
   Kalibre's. Without JUCE, nothing ran between Return opening a list and
