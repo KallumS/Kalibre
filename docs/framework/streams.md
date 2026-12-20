@@ -93,6 +93,15 @@ JUCE's streams are still used, until that part is Kalibre's own.
 | A plug-in apart's requests and answers | "plug-ins apart: …" (29 tests) | passes | passes |
 | ARA's layout, apart and in Kalibre | "ARA" tests | passes | passes |
 
+Since piece 8 of layer 7 (20 December), JUCE's answers are kept
+(`Tests/App/References/streams/`): one scene asks either side, a line a
+case, kept as its fingerprint (memory streams, files, zlib). Where JUCE's
+answer is only a start of Kalibre's (a spoilt stream: JUCE's may stop a
+piece sooner), JUCE's length and the fingerprint of its bytes are kept
+whole, and Kalibre's first bytes of that length must have that
+fingerprint. Kalibre's own checks (its unsqueezing reaches the end, a
+whole decompress gives the bytes back) run on Kalibre's alone.
+
 ## Measures
 
 None: the same system calls as JUCE's.

@@ -99,6 +99,15 @@ None: Kalibre's own code uses it.
 | Zips spoilt and cut short read as JUCE reads them (1,500) | "stage 6 (0199, layer 6): zips of no one's making, spoilt and cut short, are read as JUCE reads them" | passes | passes (spoilt squeezed data: JUCE's bytes and perhaps a few more) |
 | File > Archive, DAWproject out and in, `.mxl` | "archive", "dawproject: …", "musicxml: …" tests | passes | passes |
 
+Since piece 8 of layer 7 (20 December), JUCE's answers are kept
+(`Tests/App/References/streams/zips-…`, `spoilt-zips-…`), a file per
+system: a zip keeps its dates as the computer's own time, so these tests
+run in one time zone of their own (London's rules, set by `TZ`; Windows'
+C library reads only "GMT0BST" of it, with its own summer rule), and a
+file found on the disk keeps its permissions. JUCE reads its own zip
+from the disk; Kalibre's is read from memory and from the disk, each
+the same.
+
 ## Measures
 
 None yet: the same zlib as JUCE's.

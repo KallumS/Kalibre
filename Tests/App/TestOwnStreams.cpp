@@ -1,48 +1,73 @@
 // kf's byte streams and archives against JUCE's (decision 0199, layer 6, piece 4): memory and
 // file streams written and read by chance, number for number and byte for byte; zlib's
-// squeezing at every level and format, both ways; zips written by both from the same entries
-// (the same bytes), each read by the other (the same names, sizes, dates and contents), and
-// zips of no one's making, spoilt or cut short, read the same; and kf::Time made from a date,
-// as JUCE's. In a scratch folder only (0191): never the musician's own files.
+// squeezing at every level and format, both ways; zips written from the same entries (the
+// same bytes) and read (the same names, sizes, dates and contents); zips of no one's making,
+// spoilt or cut short, read the same; and kf::Time made from a date, as JUCE's. In a scratch
+// folder only (0191): never the musician's own files.
+//
+// Since piece 8 of layer 7, one scene asks either side and JUCE's answers are kept
+// (Tests/App/References/streams/), a fingerprint a case, as docs/framework/README.md's
+// "Proving parity" 6 says. Where JUCE's answer was a start of Kalibre's (a spoilt stream,
+// which JUCE may stop reading a piece sooner), JUCE's length and the fingerprint of its
+// bytes are kept whole, and Kalibre's first bytes of that length must have it. A zip keeps
+// its dates as the computer's own time, so the zips' and the dates' tests run in one time
+// zone of their own (London's rules), and their answers are kept a file per system.
 #include "Check.h"
 #include "BuiltFor.h"   // KF_MAC, KF_WINDOWS, KF_LINUX (0199 layer 7)
 #include "Clock.h"
+#include "Files.h"
+#include "References.h"
 #include "Streams.h"
 #include "Zip.h"
 
-#include <juce_core/juce_core.h>
+#if KALIBRE_TESTS_ASK_JUCE
+ #include <juce_core/juce_core.h>
+#endif
 
 #include <cmath>
+#include <cstdlib>
 #include <cstring>
+#include <ctime>
+#include <filesystem>
+#include <memory>
 #include <random>
+#include <string>
+#include <vector>
+
+#if ! KF_WINDOWS
+ #include <sys/time.h>
+#endif
 
 namespace
 {
+namespace refs = kal::testing::references;
+
 int failures = 0;
-// What differs, said, and kept in the scratch folder's "streams differ.txt" too.
+// What differs in Kalibre's own checks, said, and kept in the scratch folder's "streams
+// differ.txt" too.
 void same (bool ok, const char* what, const std::string& detail = {})
 {
     if (ok) return;
     if (++failures > 25) return;
     const auto line = std::string ("  differs: ") + what + " " + detail.substr (0, 400) + "\n";
     std::printf ("%s", line.c_str());
-    juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("KalibreTests").getChildFile ("streams differ.txt")
-        .appendText (juce::String::fromUTF8 (line.data(), (int) line.size()), false, false, "\n");
+    const auto log = kf::File::getSpecialLocation (kf::File::tempDirectory).getChildFile ("KalibreTests").getChildFile ("streams differ.txt");
+    std::string had;
+    log.loadFileAsData (had);
+    had += line;
+    log.replaceWithData (had.data(), had.size());
 }
 
-std::string bytesOf (const juce::MemoryBlock& m) { return std::string ((const char*) m.getData(), m.getSize()); }
-std::string bytesOf (const juce::MemoryOutputStream& m) { return std::string ((const char*) m.getData(), m.getDataSize()); }
-// As JUCE's streams make text from bytes (no assertion for broken ones).
-juce::String asJuce (const kf::String& s) { const char* p = s.toRawUTF8(); return juce::String (juce::CharPointer_UTF8 (p), juce::CharPointer_UTF8 (p + s.getNumBytesAsUTF8())); }
-kf::File asKf (const juce::File& f) { return kf::File (f.getFullPathName().toStdString()); }
-
-// Where the two first differ, for the message.
-std::string whereDiffer (const std::string& a, const std::string& b)
+std::string hex (std::uint64_t v)
 {
-    size_t i = 0;
-    while (i < a.size() && i < b.size() && a[i] == b[i]) ++i;
-    return "(sizes " + std::to_string (a.size()) + " and " + std::to_string (b.size()) + ", first differ at " + std::to_string (i) + ")";
+    char b[24];
+    std::snprintf (b, sizeof (b), "%llx", (unsigned long long) v);
+    return b;
 }
+std::string bitsOf (float v) { std::uint32_t b; std::memcpy (&b, &v, 4); return hex (b); }
+std::string bitsOf (double v) { std::uint64_t b; std::memcpy (&b, &v, 8); return hex (b); }
+// Bytes in a line: their size and fingerprint.
+std::string printOf (const std::string& b) { return std::to_string (b.size()) + ":" + refs::fingerprint (b); }
 
 std::string randomBytes (std::mt19937& rng, size_t n, int kind)
 {
@@ -73,122 +98,467 @@ std::string randomText (std::mt19937& rng, int most = 6, bool broken = true)
     return s;
 }
 
-juce::File scratch (const char* name)
+kf::File scratch (const std::string& name)
 {
-    auto f = juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("KalibreTests").getChildFile (name);
+    auto f = kf::File::getSpecialLocation (kf::File::tempDirectory).getChildFile ("KalibreTests").getChildFile (kf::String (name));
     f.deleteRecursively();
     f.createDirectory();
     return f;
 }
 
-bool sameNumber (double a, double b) { return std::memcmp (&a, &b, sizeof (a)) == 0; }
-bool sameNumber (float a, float b) { return std::memcmp (&a, &b, sizeof (a)) == 0; }
+// One time zone for the tests whose answers rest on the computer's own time (a zip's
+// dates): London's rules, summer time and all, whatever this computer's (CI's are UTC).
+// Windows' C library reads only "GMT0BST" of it, with its own rule for the summer: its
+// answers are its own file.
+struct OneZone
+{
+    std::string before;
+    bool had = false;
+    OneZone()
+    {
+        if (const char* z = std::getenv ("TZ")) { before = z; had = true; }
+        set ("GMT0BST,M3.5.0/1,M10.5.0");
+    }
+    ~OneZone()
+    {
+        if (had) set (before.c_str());
+        else
+        {
+           #if KF_WINDOWS
+            _putenv_s ("TZ", "");
+            _tzset();
+           #else
+            unsetenv ("TZ");
+            tzset();
+           #endif
+        }
+    }
+    static void set (const char* z)
+    {
+       #if KF_WINDOWS
+        _putenv_s ("TZ", z);
+        _tzset();
+       #else
+        setenv ("TZ", z, 1);
+        tzset();
+       #endif
+    }
+};
 
-// One write of each kind, the same to both.
-void writeRandom (std::mt19937& rng, juce::OutputStream& j, kf::OutputStream& k)
+//==============================================================================
+// Each side's types and calls, so one scene asks either.
+struct Kalibre
+{
+    static constexpr bool own = true;
+    using String = kf::String;
+    using File = kf::File;
+    using Out = kf::OutputStream;
+    using In = kf::InputStream;
+    using Block = std::string;
+    using MemOut = kf::MemoryOutputStream;
+    using MemIn = kf::MemoryInputStream;
+    using FileOut = kf::FileOutputStream;
+    using FileIn = kf::FileInputStream;
+    using Squeezer = kf::GZIPCompressorOutputStream;
+    using Zip = kf::ZipFile;
+    using Builder = kf::ZipFile::Builder;
+    static constexpr const char* name = "kf";
+    static String str (const std::string& s) { return kf::String (s); }
+    // To a zero, as JUCE's text holds it (a spoilt zip's name can have one: Kalibre's keeps
+    // what comes after; the test always compared them as JUCE's text).
+    static std::string utf8 (const String& s) { auto t = s.toStdString(); return refs::asCharacters (t.substr (0, t.find ('\0'))); }
+    static std::string bytes (const Block& b) { return b; }
+    static void append (Block& b, const std::string& s) { b += s; }
+    static File file (const kf::File& f) { return f; }
+    static void writeText (Out& o, const std::string& t) { o.writeText (kf::String (t)); }
+    static std::string readInto (In& in, std::int64_t most)
+    {
+        std::string out = "x";
+        in.readIntoString (out, most);
+        return out;
+    }
+    static std::string load (const File& f) { std::string b; f.loadFileAsData (b); return b; }
+    static void save (const File& f, const std::string& b) { f.replaceWithData (b.data(), b.size()); }
+    static bool truncated (FileOut& o) { return o.truncate().wasOk(); }
+    static std::string asText (MemOut& o, const std::string&) { return utf8 (o.toString()); }
+    static std::string asTextAgain (MemOut&, const std::string& b) { return utf8 (kf::textFromBytes (b)); }
+    // zlib
+    static std::unique_ptr<In> unsqueezer (const std::string& b, int format, std::int64_t size, std::unique_ptr<MemIn>& source)
+    {
+        source = std::make_unique<MemIn> (b, false);
+        return std::make_unique<kf::GZIPDecompressorInputStream> (*source, (kf::GZIPDecompressorInputStream::Format) format, size);
+    }
+    static std::string compressWhole (const std::string& b, int level) { return kf::zlib::compressData (b.data(), b.size(), level); }
+    static std::string unsqueezeAtMost (const std::string& b, int format, std::int64_t most)
+    {
+        std::string out;
+        kf::zlib::decompressData (b.data(), b.size(), out, (kf::GZIPDecompressorInputStream::Format) format, most);
+        return out;
+    }
+    // zips
+    static void addEntry (Builder& z, const std::string& b, int level, const std::string& n, std::int64_t ms)
+    {
+        z.addEntry (b, level, kf::String (n), kf::Time (ms));
+    }
+    static void addFile (Builder& z, const File& f, int level, const std::string& path) { z.addFile (f, level, kf::String (path)); }
+    static bool write (const Builder& z, Out& o, double& progress) { return z.writeToStream (o, &progress); }
+    static std::unique_ptr<In> entry (Zip& z, int i) { return z.createStreamForEntry (i); }
+    static void setDate (const File& f, std::int64_t ms) { f.setLastModificationTime (ms); }
+    static std::int64_t ms (int y, int mo, int d, int h, int mi, int s, int msec, bool local) { return kf::Time (y, mo, d, h, mi, s, msec, local).toMilliseconds(); }
+    static std::string upper (const std::string& s) { return kf::String (s).toUpperCase().toStdString(); }
+};
+
+#if KALIBRE_TESTS_ASK_JUCE
+struct Juce
+{
+    static constexpr bool own = false;
+    using String = juce::String;
+    using File = juce::File;
+    using Out = juce::OutputStream;
+    using In = juce::InputStream;
+    using Block = juce::MemoryBlock;
+    using MemOut = juce::MemoryOutputStream;
+    using MemIn = juce::MemoryInputStream;
+    using FileOut = juce::FileOutputStream;
+    using FileIn = juce::FileInputStream;
+    using Squeezer = juce::GZIPCompressorOutputStream;
+    using Zip = juce::ZipFile;
+    using Builder = juce::ZipFile::Builder;
+    static constexpr const char* name = "juce";
+    static String str (const std::string& s) { return juce::String::fromUTF8 (s.data(), (int) s.size()); }
+    static std::string utf8 (const String& s) { return refs::asCharacters (s.toStdString()); }
+    static std::string bytes (const Block& b) { return std::string ((const char*) b.getData(), b.getSize()); }
+    static void append (Block& b, const std::string& s) { b.append (s.data(), s.size()); }
+    static File file (const kf::File& f) { return juce::File (juce::String::fromUTF8 (f.getFullPathName().toRawUTF8())); }
+    static void writeText (Out& o, const std::string& t) { o << str (t); }
+    static std::string readInto (In& in, std::int64_t most)
+    {
+        juce::MemoryBlock rest;
+        rest.append ("x", 1);
+        in.readIntoMemoryBlock (rest, (juce::pointer_sized_int) most);
+        return bytes (rest);
+    }
+    static std::string load (const File& f) { juce::MemoryBlock b; f.loadFileAsData (b); return bytes (b); }
+    static void save (const File& f, const std::string& b) { f.replaceWithData (b.data(), b.size()); }
+    static bool truncated (FileOut& o) { return o.truncate().wasOk(); }
+    static std::string asText (MemOut& o, const std::string&) { return utf8 (o.toString()); }
+    static std::string asTextAgain (MemOut& o, const std::string&) { return utf8 (o.toString()); }
+    static std::unique_ptr<In> unsqueezer (const std::string& b, int format, std::int64_t size, std::unique_ptr<MemIn>& source)
+    {
+        source = std::make_unique<MemIn> (b.data(), b.size(), false);
+        return std::make_unique<juce::GZIPDecompressorInputStream> (source.get(), false, (juce::GZIPDecompressorInputStream::Format) format, size);
+    }
+    static std::string compressWhole (const std::string& b, int level)
+    {
+        juce::MemoryOutputStream whole;
+        {
+            juce::GZIPCompressorOutputStream z (whole, level);
+            z.write (b.data(), b.size());
+        }
+        return std::string ((const char*) whole.getData(), whole.getDataSize());
+    }
+    static std::string unsqueezeAtMost (const std::string& b, int format, std::int64_t most)
+    {
+        juce::MemoryInputStream in (b.data(), b.size(), false);
+        juce::GZIPDecompressorInputStream z (&in, false, (juce::GZIPDecompressorInputStream::Format) format);
+        juce::MemoryBlock out;
+        z.readIntoMemoryBlock (out, (juce::pointer_sized_int) most);
+        return bytes (out);
+    }
+    static void addEntry (Builder& z, const std::string& b, int level, const std::string& n, std::int64_t ms)
+    {
+        z.addEntry (new juce::MemoryInputStream (b.data(), b.size(), true), level, str (n), juce::Time (ms));
+    }
+    static void addFile (Builder& z, const File& f, int level, const std::string& path) { z.addFile (f, level, str (path)); }
+    static bool write (const Builder& z, Out& o, double& progress) { return z.writeToStream (o, &progress); }
+    static std::unique_ptr<In> entry (Zip& z, int i) { return std::unique_ptr<In> (z.createStreamForEntry (i)); }
+    static void setDate (const File& f, std::int64_t ms) { f.setLastModificationTime (juce::Time (ms)); }
+    static std::int64_t ms (int y, int mo, int d, int h, int mi, int s, int msec, bool local) { return juce::Time (y, mo, d, h, mi, s, msec, local).toMilliseconds(); }
+    static std::string upper (const std::string& s) { return str (s).toUpperCase().toStdString(); }
+};
+#endif
+
+// One write of each kind, the same to either.
+template <typename S>
+void writeRandom (std::mt19937& rng, typename S::Out& o)
 {
     switch (rng() % 14)
     {
-        case 0: { const auto v = (char) rng(); j.writeByte (v); k.writeByte (v); break; }
-        case 1: { const bool v = rng() % 2; j.writeBool (v); k.writeBool (v); break; }
-        case 2: { const auto v = (short) rng(); j.writeShort (v); k.writeShort (v); break; }
-        case 3: { const auto v = (int) rng(); j.writeInt (v); k.writeInt (v); break; }
-        case 4: { const auto v = (int64_t) (((uint64_t) rng() << 32) | rng()); j.writeInt64 (v); k.writeInt64 (v); break; }
+        case 0: o.writeByte ((char) rng()); break;
+        case 1: o.writeBool (rng() % 2); break;
+        case 2: o.writeShort ((short) rng()); break;
+        case 3: o.writeInt ((int) rng()); break;
+        case 4: o.writeInt64 ((int64_t) (((uint64_t) rng() << 32) | rng())); break;
         case 5:
         {
             const float special[] = { 0.0f, -0.0f, 1.5f, INFINITY, -INFINITY, NAN, 1e-40f };
             const float v = rng() % 3 == 0 ? special[rng() % 7] : (float) ((double) (int) rng() / 1000.0);
-            j.writeFloat (v); k.writeFloat (v); break;
+            o.writeFloat (v);
+            break;
         }
-        case 6: { uint64_t bits = ((uint64_t) rng() << 32) | rng(); double v; std::memcpy (&v, &bits, 8); j.writeDouble (v); k.writeDouble (v); break; }
+        case 6: { uint64_t bits = ((uint64_t) rng() << 32) | rng(); double v; std::memcpy (&v, &bits, 8); o.writeDouble (v); break; }
         case 7:
         {
             const int sizes[] = { 0, 1, -1, 255, 256, -256, 65535, 1 << 24, INT32_MAX, INT32_MIN + 1, (int) rng() };
-            const int v = sizes[rng() % std::size (sizes)];
-            j.writeCompressedInt (v); k.writeCompressedInt (v); break;
+            o.writeCompressedInt (sizes[rng() % std::size (sizes)]);
+            break;
         }
-        case 8: case 9: { const auto t = randomText (rng, 6, false); j.writeString (juce::String::fromUTF8 (t.data(), (int) t.size())); k.writeString (kf::String (t)); break; }
-        case 10: { const auto t = randomText (rng, 6, false); j << juce::String::fromUTF8 (t.data(), (int) t.size()); k.writeText (kf::String (t)); break; }
-        case 11: { const auto b = randomBytes (rng, rng() % 40, (int) (rng() % 3)); j.write (b.data(), b.size()); k.write (b.data(), b.size()); break; }
-        case 12: { const auto v = (short) rng(); j.writeShortBigEndian (v); k.writeShortBigEndian (v); break; }
-        default: { const auto v = (int) rng(); j.writeIntBigEndian (v); k.writeIntBigEndian (v); break; }
+        case 8: case 9: o.writeString (S::str (randomText (rng, 6, false))); break;
+        case 10: S::writeText (o, randomText (rng, 6, false)); break;
+        case 11: { const auto b = randomBytes (rng, rng() % 40, (int) (rng() % 3)); o.write (b.data(), b.size()); break; }
+        case 12: o.writeShortBigEndian ((short) rng()); break;
+        default: o.writeIntBigEndian ((int) rng()); break;
     }
 }
 
-// One read of each kind from both, the same answer.
+// One read of each kind, its answer and where the stream is after, added to the line.
 // (A file isn't put before its start: JUCE's then skips for ever, reading nothing.)
-void readRandom (std::mt19937& rng, juce::InputStream& j, kf::InputStream& k, bool beforeStart = true)
+template <typename S>
+void readRandom (std::mt19937& rng, typename S::In& in, std::string& line, bool beforeStart = true)
 {
     switch (rng() % 14)
     {
-        case 0: same (j.readByte() == k.readByte(), "readByte"); break;
-        case 1: same (j.readBool() == k.readBool(), "readBool"); break;
-        case 2: same (j.readShort() == k.readShort(), "readShort"); break;
-        case 3: same (j.readInt() == k.readInt(), "readInt"); break;
-        case 4: same (j.readInt64() == k.readInt64(), "readInt64"); break;
-        case 5: same (sameNumber (j.readFloat(), k.readFloat()), "readFloat"); break;
-        case 6: same (sameNumber (j.readDouble(), k.readDouble()), "readDouble"); break;
-        case 7: same (j.readCompressedInt() == k.readCompressedInt(), "readCompressedInt"); break;
-        case 8: { const auto a = j.readString(), b = asJuce (k.readString()); same (a == b, "readString", a.toStdString() + " | " + b.toStdString()); break; }
+        case 0: line += std::to_string ((int) in.readByte()); break;
+        case 1: line += in.readBool() ? "t" : "f"; break;
+        case 2: line += std::to_string (in.readShort()); break;
+        case 3: line += std::to_string (in.readInt()); break;
+        case 4: line += std::to_string (in.readInt64()); break;
+        case 5: line += bitsOf (in.readFloat()); break;
+        case 6: line += bitsOf (in.readDouble()); break;
+        case 7: line += std::to_string (in.readCompressedInt()); break;
+        case 8: line += "s:" + S::utf8 (in.readString()); break;
         case 9:
         {
             const int n = (int) (rng() % 50);
-            std::string a ((size_t) n, '\0'), b ((size_t) n, '\0');
-            const int ra = j.read (a.data(), n), rb = k.read (b.data(), n);
-            same (ra == rb && a.substr (0, (size_t) std::max (0, ra)) == b.substr (0, (size_t) std::max (0, rb)), "read");
+            std::string b ((size_t) n, '\0');
+            const int got = in.read (b.data(), n);
+            line += "r" + std::to_string (got) + ":" + b.substr (0, (size_t) std::max (0, got));
             break;
         }
-        case 10: { const auto p = (int64_t) (rng() % 300) - (beforeStart ? 20 : 0); same (j.setPosition (p) == k.setPosition (p), "setPosition"); break; }
-        case 11: { const auto n = (int64_t) (rng() % 30) - 5; j.skipNextBytes (n); k.skipNextBytes (n); break; }
-        case 12: same (j.readShortBigEndian() == k.readShortBigEndian(), "readShortBigEndian"); break;
-        default: same (j.readIntBigEndian() == k.readIntBigEndian(), "readIntBigEndian"); break;
+        case 10: { const auto p = (int64_t) (rng() % 300) - (beforeStart ? 20 : 0); line += in.setPosition (p) ? "p" : "P"; break; }
+        case 11: { const auto n = (int64_t) (rng() % 30) - 5; in.skipNextBytes (n); line += "k"; break; }
+        case 12: line += std::to_string (in.readShortBigEndian()); break;
+        default: line += std::to_string (in.readIntBigEndian()); break;
     }
-    same (j.getPosition() == k.getPosition(), "position");
-    same (j.isExhausted() == k.isExhausted(), "isExhausted");
-    same (j.getNumBytesRemaining() == k.getNumBytesRemaining(), "getNumBytesRemaining");
+    line += "@" + std::to_string (in.getPosition()) + (in.isExhausted() ? "e" : "") + "~" + std::to_string (in.getNumBytesRemaining()) + " ";
 }
 
-// A zip's entries as JUCE reads them, and as kf reads them, in one text each.
-std::string describe (juce::ZipFile& z)
+// The streams' first test: 2,000 sequences written and read, a line each; then 3,000 texts.
+template <typename S>
+std::vector<std::string> memoryStreams()
 {
-    std::string out;
-    for (int i = 0; i < z.getNumEntries(); ++i)
+    std::vector<std::string> lines;
+    std::mt19937 rng (199);
+    for (int round = 0; round < 2000; ++round)
     {
-        auto* e = z.getEntry (i);
-        out += e->filename.toStdString() + " " + std::to_string (e->uncompressedSize) + " " + std::to_string (e->fileTime.toMilliseconds())
-             + " " + std::to_string (e->externalFileAttributes) + (e->isSymbolicLink ? " link" : "") + "\n";
+        std::string line;
+        // Written: into its own, or after what a block already has.
+        typename S::Block block;
+        const bool appendTo = round % 3 == 0;
+        if (appendTo) S::append (block, randomBytes (rng, rng() % 20, 0));
+        {
+            typename S::MemOut o (block, appendTo);
+            for (int n = (int) (rng() % 40); --n >= 0;)
+            {
+                if (rng() % 12 == 0)
+                {
+                    const auto p = (int64_t) (rng() % 200) - 10;   // back over what's written, or past its end
+                    line += o.setPosition (p) ? "P" : "p";
+                }
+                else writeRandom<S> (rng, o);
+                line += std::to_string (o.getPosition()) + ",";
+            }
+        }
+        const auto written = S::bytes (block);
+        line += " written " + printOf (written) + " | ";
+        // Read back by chance.
+        typename S::MemIn in (block, false);
+        for (int n = (int) (rng() % 40); --n >= 0;) readRandom<S> (rng, in, line);
+        // The rest, whole: into memory (no more than is left, as JUCE's), and as text.
+        const auto most = rng() % 2 ? (int64_t) -1 : (int64_t) (rng() % 30);
+        line += " rest " + printOf (S::readInto (in, most));
+        in.setPosition (0);
+        line += " whole " + S::utf8 (in.readEntireStreamAsString());
+        lines.push_back (line);
     }
-    return out;
-}
-
-std::string describe (kf::ZipFile& z)
-{
-    std::string out;
-    for (int i = 0; i < z.getNumEntries(); ++i)
+    // Text from bytes, as JUCE reads a stream's: marks, UTF-16 both ways, broken UTF-8, a zero.
+    for (int round = 0; round < 3000; ++round)
     {
-        auto* e = z.getEntry (i);
-        out += asJuce (e->filename).toStdString() + " " + std::to_string (e->uncompressedSize) + " " + std::to_string (e->fileTime.toMilliseconds())
-             + " " + std::to_string (e->externalFileAttributes) + (e->isSymbolicLink ? " link" : "") + "\n";
+        std::string b = randomText (rng, 8);
+        const char* marks[] = { "", "", "\xef\xbb\xbf", "\xff\xfe", "\xfe\xff" };
+        b = marks[rng() % 5] + b + (rng() % 4 == 0 ? std::string ("\0tail", 5) : std::string());
+        typename S::Block block;
+        typename S::MemOut o (block, false);
+        o.write (b.data(), b.size());
+        lines.push_back ("text " + S::asText (o, b) + " | " + S::asTextAgain (o, b));
     }
-    return out;
+    return lines;
 }
 
-std::string contents (juce::ZipFile& z, int i)
+// The file streams' test: 300 files written twice and read by chance, a line each; then
+// where neither can open.
+template <typename S>
+std::vector<std::string> fileStreams (const kf::File& dir)
 {
-    std::unique_ptr<juce::InputStream> in (z.createStreamForEntry (i));
-    if (in == nullptr) return "(none)";
-    juce::MemoryBlock m;
-    in->readIntoMemoryBlock (m);
-    return bytesOf (m);
+    std::vector<std::string> lines;
+    std::mt19937 rng (4);
+    for (int round = 0; round < 300; ++round)
+    {
+        std::string line;
+        const auto f = S::file (dir.getChildFile (kf::String (std::string (S::name) + " " + std::to_string (round) + ".bin")));
+        // Some already there: written on from their end.
+        if (round % 2 == 0) S::save (f, randomBytes (rng, rng() % 9000, (int) (rng() % 3)));
+        for (int opening = 0; opening < 2; ++opening)
+        {
+            typename S::FileOut o (f);
+            line += std::string (o.openedOk() ? "open" : "shut") + "@" + std::to_string (o.getPosition()) + " ";
+            for (int n = (int) (rng() % 30); --n >= 0;)
+            {
+                const auto r = rng() % 20;
+                if (r == 0)
+                {
+                    const auto p = (int64_t) (rng() % 20000);   // back, or past the end (a gap of zeros)
+                    line += o.setPosition (p) ? "P" : "p";
+                }
+                else if (r == 1) o.flush();
+                else if (r == 2) line += S::truncated (o) ? "T" : "t";
+                else if (r == 3) { const auto b = randomBytes (rng, rng() % 50000, 0); o.write (b.data(), b.size()); }
+                else writeRandom<S> (rng, o);
+                line += std::to_string (o.getPosition()) + ",";
+            }
+        }
+        const auto bytes = S::load (f);
+        line += " file " + printOf (bytes) + " | ";
+        // Read back by chance.
+        typename S::FileIn in (f);
+        line += std::string (in.openedOk() ? "open " : "shut ") + std::to_string (in.getTotalLength()) + " ";
+        for (int n = (int) (rng() % 60); --n >= 0;)
+        {
+            if (rng() % 10 == 0)
+            {
+                const auto p = (int64_t) (rng() % (bytes.size() + 50));   // past the end is allowed: reads give nothing
+                line += in.setPosition (p) ? "P" : "p";
+            }
+            else readRandom<S> (rng, in, line, false);
+        }
+        in.setPosition (0);
+        line += " text " + printOf (S::utf8 (in.readEntireStreamAsString()));
+        lines.push_back (line);
+    }
+    // Where neither can: a folder, a file in a folder that isn't there, nothing at all.
+    for (auto where : { dir, dir.getChildFile ("not here/file.bin") })
+    {
+        const auto f = S::file (where);
+        typename S::FileOut o (f);
+        char c = 0;
+        typename S::FileIn in (S::file (where.getChildFile ("none")));
+        lines.push_back (std::string ("can't ") + (o.openedOk() ? "open" : "shut") + " " + (in.openedOk() ? "open" : "shut") + " "
+                         + std::to_string (in.read (&c, 1)));
+        if constexpr (S::own) same (! o.write ("x", 1), "write to what isn't open");
+    }
+    return lines;
 }
 
-std::string contents (kf::ZipFile& z, int i)
+// Where JUCE's bytes may be a start of Kalibre's (a spoilt stream, read a piece sooner):
+// JUCE's length and fingerprint; Kalibre's first bytes of that length, given JUCE's.
+std::string startOf (const std::string& b, const std::string* juceSaid)
 {
-    auto in = z.createStreamForEntry (i);
-    if (in == nullptr) return "(none)";
-    std::string b;
-    in->readIntoString (b);
-    return b;
+    if (juceSaid == nullptr) return printOf (b);
+    const auto colon = juceSaid->find (':');
+    const auto n = (size_t) std::strtoull (juceSaid->c_str(), nullptr, 10);
+    if (colon == std::string::npos || n > b.size()) return "shorter than JUCE's: " + printOf (b);
+    return printOf (b.substr (0, n));
+}
+const std::string* at (const std::vector<std::string>* juces, size_t i) { return juces != nullptr && i < juces->size() ? &(*juces)[i] : nullptr; }
+
+struct Answers { std::vector<std::string> lines, starts; };
+
+template <typename S>
+Answers squeezing (const std::vector<std::string>* juceStarts)
+{
+    Answers a;
+    std::mt19937 rng (1980);
+    for (int round = 0; round < 400; ++round)
+    {
+        const size_t sizes[] = { 0, 1, 2, 100, 4096, 32768, 32769, 100000, 500000 };
+        auto original = randomBytes (rng, round == 7 ? (size_t) 8 << 20 : sizes[rng() % std::size (sizes)], (int) (rng() % 3));   // one huge: 8 MB
+        const int level = (int) (rng() % 13) - 2;   // -2 to 10: outside 0 to 9 is zlib's default
+        const int windows[] = { 0, kf::GZIPCompressorOutputStream::windowBitsRaw, kf::GZIPCompressorOutputStream::windowBitsGZIP, 9, 12 };
+        const int window = windows[rng() % std::size (windows)];
+        std::string line = "level " + std::to_string (level) + " window " + std::to_string (window);
+        // Written in pieces by chance.
+        typename S::Block squeezedBlock;
+        {
+            typename S::MemOut o (squeezedBlock, false);
+            typename S::Squeezer z (o, level, window);
+            for (size_t at = 0; at < original.size();)
+            {
+                const auto n = std::min (original.size() - at, (size_t) (1 + rng() % 70000));
+                z.write (original.data() + at, n);
+                at += n;
+            }
+        }
+        const auto squeezed = S::bytes (squeezedBlock);
+        line += " squeezed " + printOf (squeezed);
+        // Written whole, as Kalibre squeezes a Falcon patch.
+        if (window == 0) line += " whole " + printOf (S::compressWhole (original, level));
+        const auto format = window == kf::GZIPCompressorOutputStream::windowBitsRaw ? 1 : window == kf::GZIPCompressorOutputStream::windowBitsGZIP ? 2 : 0;
+        if (window == 9 || window == 12) { a.lines.push_back (line); continue; }   // smaller windows: zlib's own business
+        {
+            // Unsqueezed, read in pieces by chance.
+            std::unique_ptr<typename S::MemIn> source;
+            auto z = S::unsqueezer (squeezed, format, (int64_t) original.size(), source);
+            std::string got;
+            char piece[5000];
+            for (;;)
+            {
+                const int n = z->read (piece, 1 + (int) (rng() % sizeof (piece)));
+                if (n <= 0) break;
+                got.append (piece, (size_t) n);
+            }
+            line += std::string (" unsqueezed ") + (got == original ? "same" : printOf (got)) + (z->isExhausted() ? " e" : "") + "@" + std::to_string (z->getPosition());
+            if constexpr (S::own)
+            {
+                auto* k = static_cast<kf::GZIPDecompressorInputStream*> (z.get());
+                same (got == original, "kf unsqueezes its own");
+                same (k->isExhausted() && k->reachedEnd() && k->getPosition() == (int64_t) original.size(), "kf at the end");
+                std::string whole;
+                same (kf::zlib::decompressData (squeezed.data(), squeezed.size(), whole, (kf::GZIPDecompressorInputStream::Format) format) && whole == original,
+                      "zlib::decompressData");
+            }
+            // Read back to a place, as JUCE's setPosition does it (from the start again).
+            if (original.size() > 10)
+            {
+                const auto p = (int64_t) (rng() % original.size());
+                z->setPosition (p);
+                line += " back@" + std::to_string (z->getPosition()) + ":" + std::to_string ((int) z->readByte());
+            }
+        }
+        // As Kalibre reads a Falcon patch: at most so many bytes.
+        if (format == 0 && ! original.empty())
+        {
+            const auto most = (int64_t) (rng() % (original.size() + 10));
+            line += " most " + printOf (S::unsqueezeAtMost (squeezed, 0, most));
+        }
+        // Spoilt: a byte changed, or cut short. Both give the bytes before the fault; JUCE's may
+        // stop a piece sooner (it lost the last piece read), never later, never different.
+        if (! squeezed.empty())
+        {
+            auto spoilt = squeezed;
+            if (rng() % 2) spoilt[rng() % spoilt.size()] ^= (char) (1 + rng() % 255);
+            else spoilt.resize (rng() % spoilt.size());
+            a.starts.push_back (startOf (S::unsqueezeAtMost (spoilt, format, -1), at (juceStarts, a.starts.size())));
+        }
+        a.lines.push_back (line);
+    }
+    // Not squeezed at all: noise to both.
+    for (int round = 0; round < 300; ++round)
+    {
+        const auto noise = randomBytes (rng, rng() % 3000, (int) (rng() % 3));
+        const int format = (int) (rng() % 3);
+        a.starts.push_back (startOf (S::unsqueezeAtMost (noise, format, -1), at (juceStarts, a.starts.size())));
+    }
+    return a;
 }
 
 // What a random zip has: names (odd ones too), sizes, levels, dates.
@@ -209,289 +579,58 @@ std::vector<Made> randomEntries (std::mt19937& rng, bool withFiles)
         const int levels[] = { 0, 0, 1, 5, 6, 9, 9, -1, 12 };
         m.level = levels[rng() % std::size (levels)];
         // From 1980 to 2107 (a zip's dates), the computer's own time, odd seconds too.
-        m.ms = juce::Time (1980 + (int) (rng() % 127), (int) (rng() % 12), 1 + (int) (rng() % 28), (int) (rng() % 24),
-                           (int) (rng() % 60), (int) (rng() % 60), (int) (rng() % 1000)).toMilliseconds();
+        m.ms = kf::Time (1980 + (int) (rng() % 127), (int) (rng() % 12), 1 + (int) (rng() % 28), (int) (rng() % 24),
+                         (int) (rng() % 60), (int) (rng() % 60), (int) (rng() % 1000)).toMilliseconds();
         m.file = withFiles && rng() % 3 == 0;
         out.push_back (std::move (m));
     }
     return out;
 }
-} // namespace
 
-//==============================================================================
-TEST ("stage 6 (0199, layer 6): kf's memory streams write and read numbers, words and bytes as JUCE's, on 2,000 sequences made by chance")
+// A zip's entries, in one text.
+template <typename S>
+std::string describe (typename S::Zip& z)
 {
-    failures = 0;
-    std::mt19937 rng (199);
-    for (int round = 0; round < 2000; ++round)
+    std::string out;
+    for (int i = 0; i < z.getNumEntries(); ++i)
     {
-        // Written: into each one's own, or after what a block already has.
-        juce::MemoryBlock jb;
-        std::string kb;
-        const bool appendTo = round % 3 == 0;
-        if (appendTo) { const auto start = randomBytes (rng, rng() % 20, 0); jb.append (start.data(), start.size()); kb = start; }
-        {
-            juce::MemoryOutputStream j (jb, appendTo);
-            kf::MemoryOutputStream k (kb, appendTo);
-            for (int n = (int) (rng() % 40); --n >= 0;)
-            {
-                if (rng() % 12 == 0)
-                {
-                    const auto p = (int64_t) (rng() % 200) - 10;   // back over what's written, or past its end
-                    same (j.setPosition (p) == k.setPosition (p), "out setPosition");
-                }
-                else writeRandom (rng, j, k);
-                same (j.getPosition() == k.getPosition(), "out position");
-            }
-        }
-        same (bytesOf (jb) == kb, "written bytes", whereDiffer (bytesOf (jb), kb));
-
-        // Read back by chance, both from the same bytes.
-        juce::MemoryInputStream j (jb, false);
-        kf::MemoryInputStream k (kb, false);
-        for (int n = (int) (rng() % 40); --n >= 0;) readRandom (rng, j, k);
-
-        // The rest, whole: into memory (no more than is left, as JUCE's), and as text.
-        const auto most = rng() % 2 ? (int64_t) -1 : (int64_t) (rng() % 30);
-        juce::MemoryBlock rest;
-        std::string kRest = "x";
-        rest.append ("x", 1);
-        j.readIntoMemoryBlock (rest, (juce::pointer_sized_int) most);
-        k.readIntoString (kRest, most);
-        same (bytesOf (rest) == kRest, "readIntoMemoryBlock");
-        j.setPosition (0);
-        k.setPosition (0);
-        same (j.readEntireStreamAsString() == asJuce (k.readEntireStreamAsString()), "readEntireStreamAsString");
+        auto* e = z.getEntry (i);
+        out += S::utf8 (e->filename) + " " + std::to_string (e->uncompressedSize) + " " + std::to_string (e->fileTime.toMilliseconds())
+             + " " + std::to_string (e->externalFileAttributes) + (e->isSymbolicLink ? " link" : "") + ";";
     }
-    // Text from bytes, as JUCE reads a stream's: marks, UTF-16 both ways, broken UTF-8, a zero.
-    for (int round = 0; round < 3000; ++round)
-    {
-        std::string b = randomText (rng, 8);
-        const char* marks[] = { "", "", "\xef\xbb\xbf", "\xff\xfe", "\xfe\xff" };
-        b = marks[rng() % 5] + b + (rng() % 4 == 0 ? std::string ("\0tail", 5) : std::string());
-        juce::MemoryOutputStream j;
-        j.write (b.data(), b.size());
-        std::string kb;
-        kf::MemoryOutputStream k (kb, false);
-        k.write (b.data(), b.size());
-        same (j.toString() == asJuce (k.toString()), "toString", b);
-        same (j.toString() == asJuce (kf::textFromBytes (b)), "textFromBytes", b);
-    }
-    std::printf ("    2,000 written and read; 3,000 texts\n");
-    CHECK_EQ (failures, 0);
+    return out;
 }
 
-TEST ("stage 6 (0199, layer 6): kf's file streams write, carry on from the end, seek, cut short and read files as JUCE's")
+template <typename S>
+std::string contents (typename S::Zip& z, int i)
 {
-    failures = 0;
-    const auto dir = scratch ("Streams");
-    std::mt19937 rng (4);
-    for (int round = 0; round < 300; ++round)
-    {
-        const auto jf = dir.getChildFile ("juce " + juce::String (round) + ".bin"), kfile = dir.getChildFile ("kf " + juce::String (round) + ".bin");
-        // Some already there: written on from their end.
-        if (round % 2 == 0)
-        {
-            const auto start = randomBytes (rng, rng() % 9000, (int) (rng() % 3));
-            jf.replaceWithData (start.data(), start.size());
-            kfile.replaceWithData (start.data(), start.size());
-        }
-        for (int opening = 0; opening < 2; ++opening)
-        {
-            juce::FileOutputStream j (jf);
-            kf::FileOutputStream k (asKf (kfile));
-            same (j.openedOk() == k.openedOk(), "openedOk");
-            same (j.getPosition() == k.getPosition(), "position at opening");
-            for (int n = (int) (rng() % 30); --n >= 0;)
-            {
-                const auto r = rng() % 20;
-                if (r == 0)
-                {
-                    const auto p = (int64_t) (rng() % 20000);   // back, or past the end (a gap of zeros)
-                    same (j.setPosition (p) == k.setPosition (p), "file setPosition");
-                }
-                else if (r == 1) { j.flush(); k.flush(); }
-                else if (r == 2) same (j.truncate().wasOk() == k.truncate().wasOk(), "truncate");
-                else if (r == 3) { const auto b = randomBytes (rng, rng() % 50000, 0); j.write (b.data(), b.size()); k.write (b.data(), b.size()); }
-                else writeRandom (rng, j, k);
-                same (j.getPosition() == k.getPosition(), "file position");
-            }
-        }
-        juce::MemoryBlock jb;
-        std::string kb;
-        jf.loadFileAsData (jb);
-        asKf (kfile).loadFileAsData (kb);
-        same (bytesOf (jb) == kb, "file bytes", whereDiffer (bytesOf (jb), kb));
-
-        // Read back by chance, each its own copy.
-        juce::FileInputStream ji (jf);
-        kf::FileInputStream ki (asKf (kfile));
-        same (ji.openedOk() == ki.openedOk(), "in openedOk");
-        same (ji.getTotalLength() == ki.getTotalLength(), "getTotalLength");
-        for (int n = (int) (rng() % 60); --n >= 0;)
-        {
-            if (rng() % 10 == 0)
-            {
-                const auto p = (int64_t) (rng() % (kb.size() + 50));   // past the end is allowed: reads give nothing
-                same (ji.setPosition (p) == ki.setPosition (p), "in setPosition");
-            }
-            else readRandom (rng, ji, ki, false);
-        }
-        ji.setPosition (0);
-        ki.setPosition (0);
-        same (ji.readEntireStreamAsString() == asJuce (ki.readEntireStreamAsString()), "file as text");
-    }
-    // Where neither can: a folder, a file in a folder that isn't there, nothing at all.
-    for (auto f : { dir, dir.getChildFile ("not here/file.bin") })
-    {
-        juce::FileOutputStream j (f);
-        kf::FileOutputStream k (asKf (f));
-        same (j.openedOk() == k.openedOk() && ! k.openedOk(), "can't open", f.getFullPathName().toStdString());
-        same (! k.write ("x", 1), "write to what isn't open");
-        juce::FileInputStream ji (f.getChildFile ("none"));
-        kf::FileInputStream ki (asKf (f.getChildFile ("none")));
-        char c = 0;
-        same (ji.openedOk() == ki.openedOk() && ki.read (&c, 1) == 0, "can't read");
-    }
-    std::printf ("    300 files written twice, read by chance\n");
-    dir.deleteRecursively();
-    CHECK_EQ (failures, 0);
+    auto in = S::entry (z, i);
+    if (in == nullptr) return "(none)";
+    return S::readInto (*in, -1).substr (1);
 }
 
-TEST ("stage 6 (0199, layer 6): zlib's squeezing gives JUCE's bytes at every level and in every format, and each unsqueezes the other's: random, empty and huge")
+template <typename S>
+std::vector<std::string> zipsWritten (const kf::File& top)
 {
-    failures = 0;
-    std::mt19937 rng (1980);
-    int rounds = 0;
-    for (int round = 0; round < 400; ++round, ++rounds)
-    {
-        const size_t sizes[] = { 0, 1, 2, 100, 4096, 32768, 32769, 100000, 500000 };
-        auto original = randomBytes (rng, round == 7 ? (size_t) 8 << 20 : sizes[rng() % std::size (sizes)], (int) (rng() % 3));   // one huge: 8 MB
-        const int level = (int) (rng() % 13) - 2;   // -2 to 10: outside 0 to 9 is zlib's default
-        const int windows[] = { 0, juce::GZIPCompressorOutputStream::windowBitsRaw, juce::GZIPCompressorOutputStream::windowBitsGZIP, 9, 12 };
-        const int window = windows[rng() % std::size (windows)];
-        if (round == 7) std::printf ("    8 MB at level %d\n", level);
-        // Written in the same pieces to each.
-        juce::MemoryOutputStream jOut;
-        std::string kOut;
-        {
-            kf::MemoryOutputStream ko (kOut, false);
-            juce::GZIPCompressorOutputStream j (jOut, level, window);
-            kf::GZIPCompressorOutputStream k (ko, level, window);
-            for (size_t at = 0; at < original.size();)
-            {
-                const auto n = std::min (original.size() - at, (size_t) (1 + rng() % 70000));
-                j.write (original.data() + at, n);
-                k.write (original.data() + at, n);
-                at += n;
-            }
-        }
-        same (bytesOf (jOut) == kOut, "squeezed", "level " + std::to_string (level) + " window " + std::to_string (window) + " " + whereDiffer (bytesOf (jOut), kOut));
-        if (window == 0)
-        {
-            // Written whole, as Kalibre squeezes a Falcon patch.
-            juce::MemoryOutputStream whole;
-            {
-                juce::GZIPCompressorOutputStream z (whole, level);
-                z.write (original.data(), original.size());
-            }
-            same (kf::zlib::compressData (original.data(), original.size(), level) == bytesOf (whole), "zlib::compressData");
-        }
-
-        // Unsqueezed: each the other's, read in pieces by chance.
-        const auto format = window == juce::GZIPCompressorOutputStream::windowBitsRaw ? 1 : window == juce::GZIPCompressorOutputStream::windowBitsGZIP ? 2 : 0;
-        if (window == 9 || window == 12) continue;   // smaller windows: zlib's own business, read back with 15 by both
-        {
-            juce::MemoryInputStream jin (kOut.data(), kOut.size(), false);
-            juce::GZIPDecompressorInputStream j (&jin, false, (juce::GZIPDecompressorInputStream::Format) format);
-            juce::MemoryBlock jb;
-            j.readIntoMemoryBlock (jb);
-            same (bytesOf (jb) == original, "JUCE unsqueezes kf's", whereDiffer (bytesOf (jb), original));
-        }
-        {
-            kf::MemoryInputStream kin (bytesOf (jOut));   // kept: the bytes are a copy
-            kf::GZIPDecompressorInputStream k (kin, (kf::GZIPDecompressorInputStream::Format) format, (int64_t) original.size());
-            std::string got;
-            char piece[5000];
-            for (;;)
-            {
-                const int n = k.read (piece, 1 + (int) (rng() % sizeof (piece)));
-                if (n <= 0) break;
-                got.append (piece, (size_t) n);
-            }
-            same (got == original, "kf unsqueezes JUCE's", whereDiffer (got, original));
-            same (k.isExhausted() && k.reachedEnd() && k.getPosition() == (int64_t) original.size(), "kf at the end");
-            std::string whole;
-            same (kf::zlib::decompressData (jOut.getData(), jOut.getDataSize(), whole, (kf::GZIPDecompressorInputStream::Format) format) && whole == original,
-                  "zlib::decompressData");
-            // Read back to a place, as JUCE's setPosition does it (from the start again).
-            if (original.size() > 10)
-            {
-                const auto p = (int64_t) (rng() % original.size());
-                k.setPosition (p);
-                same (k.getPosition() == p && (char) k.readByte() == original[(size_t) p], "setPosition back");
-            }
-        }
-        // As Kalibre reads a Falcon patch: at most so many bytes.
-        if (format == 0 && ! original.empty())
-        {
-            const auto most = (int64_t) (rng() % (original.size() + 10));
-            juce::MemoryInputStream jin (jOut.getData(), jOut.getDataSize(), false);
-            juce::GZIPDecompressorInputStream j (&jin, false, juce::GZIPDecompressorInputStream::zlibFormat);
-            juce::MemoryBlock jb;
-            j.readIntoMemoryBlock (jb, (juce::pointer_sized_int) most);
-            std::string kb;
-            kf::zlib::decompressData (jOut.getData(), jOut.getDataSize(), kb, kf::GZIPDecompressorInputStream::zlibFormat, most);
-            same (bytesOf (jb) == kb, "at most", whereDiffer (bytesOf (jb), kb));
-        }
-        // Spoilt: a byte changed, or cut short. Both give the bytes before the fault; JUCE's may
-        // stop a piece sooner (it lost the last piece read), never later, never different.
-        if (! kOut.empty())
-        {
-            auto spoilt = kOut;
-            if (rng() % 2) spoilt[rng() % spoilt.size()] ^= (char) (1 + rng() % 255);
-            else spoilt.resize (rng() % spoilt.size());
-            juce::MemoryInputStream jin (spoilt.data(), spoilt.size(), false);
-            juce::GZIPDecompressorInputStream j (&jin, false, (juce::GZIPDecompressorInputStream::Format) format);
-            juce::MemoryBlock jb;
-            j.readIntoMemoryBlock (jb);
-            std::string kb;
-            kf::zlib::decompressData (spoilt.data(), spoilt.size(), kb, (kf::GZIPDecompressorInputStream::Format) format);
-            same (kb.compare (0, jb.getSize(), bytesOf (jb)) == 0 && kb.size() >= jb.getSize(), "spoilt: JUCE's a start of kf's", whereDiffer (bytesOf (jb), kb));
-        }
-    }
-    // Not squeezed at all: noise to both.
-    for (int round = 0; round < 300; ++round)
-    {
-        const auto noise = randomBytes (rng, rng() % 3000, (int) (rng() % 3));
-        const int format = (int) (rng() % 3);
-        juce::MemoryInputStream jin (noise.data(), noise.size(), false);
-        juce::GZIPDecompressorInputStream j (&jin, false, (juce::GZIPDecompressorInputStream::Format) format);
-        juce::MemoryBlock jb;
-        j.readIntoMemoryBlock (jb);
-        std::string kb;
-        kf::zlib::decompressData (noise.data(), noise.size(), kb, (kf::GZIPDecompressorInputStream::Format) format);
-        same (kb.compare (0, jb.getSize(), bytesOf (jb)) == 0 && kb.size() >= jb.getSize(), "noise");
-    }
-    std::printf ("    %d squeezed both ways, 300 of noise\n", rounds);
-    CHECK_EQ (failures, 0);
-}
-
-TEST ("stage 6 (0199, layer 6): a zip Kalibre writes is JUCE's to the byte, and each opens the other's: the same entries, contents, dates and odd names")
-{
-    failures = 0;
-    const auto dir = scratch ("Zips");
+    std::vector<std::string> lines;
+    const auto dir = top.getChildFile (S::name);
+    dir.createDirectory();
     std::mt19937 rng (2107);
 #if ! KF_WINDOWS
     // A link, kept as a link, as JUCE's Builder keeps one.
     dir.getChildFile ("target.wav").replaceWithText ("sound");
-    juce::File::createSymbolicLink (dir.getChildFile ("link.wav"), "target.wav", true);
+    std::error_code ignored;
+    std::filesystem::create_symlink ("target.wav", dir.getChildFile ("link.wav").getFullPathName().toStdString(), ignored);
+    // Both of one date, not the moment they were made: the answers are kept.
+    dir.getChildFile ("target.wav").setLastModificationTime (1577880000000);   // 1 January 2020, noon
+    {
+        const struct timeval when[2] = { { 1577880000, 0 }, { 1577880000, 0 } };
+        lutimes (dir.getChildFile ("link.wav").getFullPathName().toRawUTF8(), when);
+    }
 #endif
-    int entriesSeen = 0;
     for (int round = 0; round < 120; ++round)
     {
-        juce::ZipFile::Builder jb;
-        kf::ZipFile::Builder kb;
+        typename S::Builder b;
         auto made = randomEntries (rng, true);
         for (size_t i = 0; i < made.size(); ++i)
         {
@@ -499,98 +638,93 @@ TEST ("stage 6 (0199, layer 6): a zip Kalibre writes is JUCE's to the byte, and 
             if (m.file)
             {
                 // A file on the disk, with its own date; sometimes stored under its own name.
-                const auto f = dir.getChildFile ("file " + juce::String (round) + "-" + juce::String ((int) i) + ".bin");
+                const auto f = dir.getChildFile (kf::String ("file " + std::to_string (round) + "-" + std::to_string (i) + ".bin"));
                 f.replaceWithData (m.bytes.data(), m.bytes.size());
-                f.setLastModificationTime (juce::Time (m.ms));
-                const auto path = rng() % 4 == 0 ? juce::String() : juce::String::fromUTF8 (m.name.data(), (int) m.name.size());
-                jb.addFile (f, m.level, path);
-                kb.addFile (asKf (f), m.level, kf::String (path.toStdString()));
+                S::setDate (S::file (f), m.ms);
+                S::addFile (b, S::file (f), m.level, rng() % 4 == 0 ? std::string() : m.name);
             }
-            else
-            {
-                jb.addEntry (new juce::MemoryInputStream (m.bytes.data(), m.bytes.size(), true), m.level,
-                             juce::String::fromUTF8 (m.name.data(), (int) m.name.size()), juce::Time (m.ms));
-                kb.addEntry (m.bytes, m.level, kf::String (m.name), kf::Time (m.ms));
-            }
+            else S::addEntry (b, m.bytes, m.level, m.name, m.ms);
         }
 #if ! KF_WINDOWS
-        if (round % 10 == 3)
-        {
-            jb.addFile (dir.getChildFile ("link.wav"), 9, "Audio/link.wav");
-            kb.addFile (asKf (dir.getChildFile ("link.wav")), 9, "Audio/link.wav");
-        }
+        if (round % 10 == 3) S::addFile (b, S::file (dir.getChildFile ("link.wav")), 9, "Audio/link.wav");
 #endif
-        // Into memory, and into a file that already has something (written on from its end).
-        juce::MemoryOutputStream jOut;
-        std::string kBytes;
-        kf::MemoryOutputStream kOut (kBytes, false);
-        if (round % 5 == 0) { jOut.writeInt (12345); kOut.writeInt (12345); }   // the zip starts later in the stream
-        double jp = 0, kp = 0;
-        same (jb.writeToStream (jOut, &jp) == kb.writeToStream (kOut, &kp) && jp == kp, "written");
-        same (bytesOf (jOut) == kBytes, "zip bytes", whereDiffer (bytesOf (jOut), kBytes));
+        // Into memory, the zip starting later in the stream now and then.
+        typename S::Block block;
+        double progress = 0;
+        bool ok = false;
+        {
+            typename S::MemOut o (block, false);
+            if (round % 5 == 0) o.writeInt (12345);
+            ok = S::write (b, o, progress);
+        }
+        // Once the stream has gone: JUCE's keeps room to spare in the block until then.
+        lines.push_back (std::string (ok ? "written " : "not written ") + std::to_string (progress) + " " + printOf (S::bytes (block)));
         if (round % 5 == 0) continue;   // not a zip from its start
 
-        // Each opens the other's: from memory and from the disk.
-        const auto kFile = dir.getChildFile ("kf.zip");
-        kFile.deleteFile();
+        // Opened from the disk.
+        const auto f = dir.getChildFile ("written.zip");
+        f.deleteFile();
+        const auto bytes = S::bytes (block);
+        f.replaceWithData (bytes.data(), bytes.size());
+        typename S::Zip z (S::file (f));
+        std::string line = describe<S> (z);
+        if constexpr (S::own)
         {
-            kf::FileOutputStream out (asKf (kFile));
-            kb.writeToStream (out);
+            kf::ZipFile fromMemory (bytes);
+            same (describe<S> (fromMemory) == line, "from memory");
+            for (int i = 0; i < z.getNumEntries(); ++i) same (contents<S> (fromMemory, i) == contents<S> (z, i), "contents from memory");
         }
-        juce::ZipFile jz (kFile);
-        kf::ZipFile kz (bytesOf (jOut));
-        kf::ZipFile kzFile (asKf (kFile));
-        same (describe (jz) == describe (kz), "entries", describe (jz) + "\n--\n" + describe (kz));
-        same (describe (kzFile) == describe (kz), "from the disk");
-        entriesSeen += kz.getNumEntries();
-        for (int i = 0; i < kz.getNumEntries(); ++i)
+        for (int i = 0; i < z.getNumEntries(); ++i)
         {
-            const auto a = contents (jz, i), b = contents (kz, i), c = contents (kzFile, i);
-            same (a == b && b == c, "contents", whereDiffer (a, b));
-            if (i < (int) made.size() && ! made[(size_t) i].file) same (b == made[(size_t) i].bytes, "as made");
-            // By name, and its words as JUCE reads them.
-            const auto name = asJuce (kz.getEntry (i)->filename);
-            same (jz.getIndexOfFileName (name) == kz.getIndexOfFileName (kf::String (name.toStdString())), "by name");
-            same (jz.getIndexOfFileName (name.toUpperCase(), true) == kz.getIndexOfFileName (kf::String (name.toUpperCase().toStdString()), true),
-                  "by name, case ignored");
-            std::unique_ptr<juce::InputStream> js (jz.createStreamForEntry (i));
-            auto ks = kz.createStreamForEntry (i);
-            same (js->getTotalLength() == ks->getTotalLength() && js->readEntireStreamAsString() == asJuce (ks->readEntireStreamAsString()), "as text");
+            const auto c = contents<S> (z, i);
+            line += " | " + printOf (c);
+            if (i < (int) made.size() && ! made[(size_t) i].file) line += c == made[(size_t) i].bytes ? " as made" : " not as made";
+            // By name, and its words.
+            const auto name = z.getEntry (i)->filename;
+            line += " " + std::to_string (z.getIndexOfFileName (name)) + " " + std::to_string (z.getIndexOfFileName (S::str (S::upper (name.toStdString())), true));
+            auto s = S::entry (z, i);
+            line += " " + std::to_string (s->getTotalLength()) + " " + printOf (S::utf8 (s->readEntireStreamAsString()));
         }
-        same (kz.createStreamForEntry (kz.getNumEntries()) == nullptr && kz.getEntry (-1) == nullptr, "past the end");
-        jz.sortEntriesByFilename();
-        kz.sortEntriesByFilename();
-        same (describe (jz) == describe (kz), "sorted");
+        line += std::string (" past ") + (S::entry (z, z.getNumEntries()) == nullptr && z.getEntry (-1) == nullptr ? "none" : "some");
+        z.sortEntriesByFilename();
+        line += " sorted " + describe<S> (z);
+        lines.push_back (line);
     }
-    // An entry's date, as zip keeps it: to two seconds, read back the same by both.
+    // An entry's date, as zip keeps it: to two seconds.
     {
-        juce::ZipFile::Builder jb;
-        jb.addEntry (new juce::MemoryInputStream ("x", 1, true), 0, "a", juce::Time (2026, 11, 15, 15, 5, 7));
-        juce::MemoryOutputStream o;
-        jb.writeToStream (o, nullptr);
-        kf::ZipFile kz (bytesOf (o));
-        same (kz.getNumEntries() == 1 && kz.getEntry (0)->fileTime == kf::Time (2026, 11, 15, 15, 5, 6), "a date to two seconds");
+        typename S::Builder b;
+        S::addEntry (b, "x", 0, "a", S::ms (2026, 11, 15, 15, 5, 7, 0, true));
+        typename S::Block block;
+        double progress = 0;
+        {
+            typename S::MemOut o (block, false);
+            S::write (b, o, progress);
+        }
+        kf::ZipFile z (S::bytes (block));
+        if constexpr (S::own) same (z.getNumEntries() == 1 && z.getEntry (0)->fileTime == kf::Time (2026, 11, 15, 15, 5, 6), "a date to two seconds");
+        lines.push_back ("date " + std::to_string (z.getNumEntries()) + " " + std::to_string (z.getNumEntries() == 1 ? z.getEntry (0)->fileTime.toMilliseconds() : 0));
     }
-    std::printf ("    120 zips, %d entries, written and read both ways\n", entriesSeen);
-    dir.deleteRecursively();
-    CHECK_EQ (failures, 0);
+    return lines;
 }
 
-TEST ("stage 6 (0199, layer 6): zips of no one's making, spoilt and cut short, are read as JUCE reads them")
+template <typename S>
+Answers zipsSpoilt (const kf::File& top, const std::vector<std::string>* juceStarts)
 {
-    failures = 0;
-    const auto dir = scratch ("Spoilt zips");
+    Answers a;
+    const auto dir = top.getChildFile (S::name);
+    dir.createDirectory();
     std::mt19937 rng (77);
-    int rounds = 0;
-    for (int round = 0; round < 1500; ++round, ++rounds)
+    for (int round = 0; round < 1500; ++round)
     {
-        juce::ZipFile::Builder jb;
-        for (auto& m : randomEntries (rng, false))
-            jb.addEntry (new juce::MemoryInputStream (m.bytes.data(), m.bytes.size(), true), m.level,
-                         juce::String::fromUTF8 (m.name.data(), (int) m.name.size()), juce::Time (m.ms));
-        juce::MemoryOutputStream o;
-        jb.writeToStream (o, nullptr);
-        auto zip = bytesOf (o);
+        typename S::Builder b;
+        for (auto& m : randomEntries (rng, false)) S::addEntry (b, m.bytes, m.level, m.name, m.ms);
+        typename S::Block block;
+        double progress = 0;
+        {
+            typename S::MemOut o (block, false);
+            S::write (b, o, progress);
+        }
+        auto zip = S::bytes (block);
         // Spoilt by chance: a comment after its end, bytes before it, bytes changed, cut
         // short, the directory's start one header late (zips some programs write), or noise.
         switch (rng() % 7)
@@ -608,48 +742,35 @@ TEST ("stage 6 (0199, layer 6): zips of no one's making, spoilt and cut short, a
         }
         const auto f = dir.getChildFile ("spoilt.zip");
         f.replaceWithData (zip.data(), zip.size());
-        juce::ZipFile jz (f);
-        kf::ZipFile kz (asKf (f));
-        same (describe (jz) == describe (kz), "entries", describe (jz) + "\n--\n" + describe (kz));
-        for (int i = 0; i < jz.getNumEntries() && i < kz.getNumEntries(); ++i)
+        typename S::Zip z (S::file (f));
+        a.lines.push_back (describe<S> (z));
+        for (int i = 0; i < z.getNumEntries(); ++i)
         {
             // Into memory, as Kalibre reads a DAWproject's XML; and into a file, as its audio.
-            const auto a = contents (jz, i), b = contents (kz, i);
-            same (b.compare (0, a.size(), a) == 0 && b.size() >= a.size(), "contents: JUCE's a start of kf's", whereDiffer (a, b));
+            a.starts.push_back (startOf (contents<S> (z, i), at (juceStarts, a.starts.size())));
             if (round % 5 == 0)
             {
-                const auto jf = dir.getChildFile ("j.bin"), kf2 = dir.getChildFile ("k.bin");
-                jf.deleteFile();
-                kf2.deleteFile();
+                const auto into = dir.getChildFile ("into.bin");
+                into.deleteFile();
                 {
-                    std::unique_ptr<juce::InputStream> in (jz.createStreamForEntry (i));
-                    juce::FileOutputStream out (jf);
+                    auto in = S::entry (z, i);
+                    typename S::FileOut out (S::file (into));
                     if (in != nullptr) out.writeFromInputStream (*in, -1);
                 }
-                {
-                    auto in = kz.createStreamForEntry (i);
-                    kf::FileOutputStream out (asKf (kf2));
-                    if (in != nullptr) out.writeFromInputStream (*in, -1);
-                }
-                std::string ja, ka;
-                asKf (jf).loadFileAsData (ja);
-                asKf (kf2).loadFileAsData (ka);
-                same (ka.compare (0, ja.size(), ja) == 0 && ka.size() >= ja.size(), "into a file: JUCE's a start of kf's", whereDiffer (ja, ka));
+                a.starts.push_back (startOf (S::load (S::file (into)), at (juceStarts, a.starts.size())));
             }
         }
     }
     // One that isn't there.
-    juce::ZipFile jz (dir.getChildFile ("none.zip"));
-    kf::ZipFile kz (asKf (dir.getChildFile ("none.zip")));
-    same (jz.getNumEntries() == 0 && kz.getNumEntries() == 0 && kz.createStreamForEntry (0) == nullptr, "none");
-    std::printf ("    %d spoilt zips\n", rounds);
-    dir.deleteRecursively();
-    CHECK_EQ (failures, 0);
+    typename S::Zip none (S::file (dir.getChildFile ("none.zip")));
+    a.lines.push_back ("none " + std::to_string (none.getNumEntries()) + (S::entry (none, 0) == nullptr ? " no entry" : " an entry"));
+    return a;
 }
 
-TEST ("stage 6 (0199, layer 6): kf::Time made from a date and time is JUCE's, on 20,000 made by chance (days and hours out of range put right)")
+template <typename S>
+std::vector<std::string> times()
 {
-    failures = 0;
+    std::vector<std::string> lines;
     std::mt19937 rng (31);
     for (int round = 0; round < 20000; ++round)
     {
@@ -659,9 +780,129 @@ TEST ("stage 6 (0199, layer 6): kf::Time made from a date and time is JUCE's, on
         const int minutes = (int) (rng() % 60), seconds = (int) (rng() % 60), ms = (int) (rng() % 1000);
         const bool local = rng() % 4 != 0;
         if (local && odd) continue;   // JUCE's asserts on these (its message, 1,000 times); the UTC ones check the sums
-        const juce::Time j (year, month, day, hours, minutes, seconds, ms, local);
-        const kf::Time k (year, month, day, hours, minutes, seconds, ms, local);
-        same (j.toMilliseconds() == k.toMilliseconds(), "Time", std::to_string (year) + "-" + std::to_string (month) + "-" + std::to_string (day));
+        lines.push_back (std::to_string (S::ms (year, month, day, hours, minutes, seconds, ms, local)));
     }
+    return lines;
+}
+
+int apart (const char* what, int differ, size_t of)
+{
+    std::printf ("    %s: %d of %d apart from JUCE's\n", what, differ, (int) of);
+    return differ;
+}
+
+// How many of Kalibre's starts differ from JUCE's (kept whole, a line each), the first shown.
+int wordsApart (const std::vector<std::string>& juces, const std::vector<std::string>& ours)
+{
+    int n = 0;
+    for (size_t i = 0; i < std::max (ours.size(), juces.size()); ++i)
+        if (i >= ours.size() || i >= juces.size() || ours[i] != juces[i])
+            if (++n <= 5)
+                std::printf ("    %d: JUCE's %s, Kalibre's %s\n", (int) i, i < juces.size() ? juces[i].c_str() : "(none)", i < ours.size() ? ours[i].c_str() : "(none)");
+    return n;
+}
+
+std::vector<std::string> keptWords (const kf::String& name)
+{
+    std::vector<std::string> out;
+    for (auto& l : kf::fromLines (refs::kept (name))) out.push_back (l.toStdString());
+    if (! out.empty() && out.back().empty()) out.pop_back();
+    return out;
+}
+} // namespace
+
+//==============================================================================
+TEST ("stage 6 (0199, layer 6): kf's memory streams write and read numbers, words and bytes as JUCE's, on 2,000 sequences made by chance")
+{
+   #if KALIBRE_TESTS_ASK_JUCE
+    refs::keepLines ("streams/memory.txt", memoryStreams<Juce>());
+   #endif
+    const auto ours = memoryStreams<Kalibre>();
+    std::printf ("    2,000 written and read; 3,000 texts\n");
+    CHECK_EQ (apart ("cases", refs::differingLines ("streams/memory.txt", ours), ours.size()), 0);
+}
+
+TEST ("stage 6 (0199, layer 6): kf's file streams write, carry on from the end, seek, cut short and read files as JUCE's")
+{
+    failures = 0;
+    const auto dir = scratch ("Streams");
+   #if KALIBRE_TESTS_ASK_JUCE
+    refs::keepLines ("streams/files.txt", fileStreams<Juce> (dir));
+   #endif
+    const auto ours = fileStreams<Kalibre> (dir);
+    std::printf ("    300 files written twice, read by chance\n");
+    dir.deleteRecursively();
+    CHECK_EQ (apart ("cases", refs::differingLines ("streams/files.txt", ours), ours.size()), 0);
     CHECK_EQ (failures, 0);
+}
+
+TEST ("stage 6 (0199, layer 6): zlib's squeezing gives JUCE's bytes at every level and in every format, and each unsqueezes the other's: random, empty and huge")
+{
+    failures = 0;
+   #if KALIBRE_TESTS_ASK_JUCE
+    {
+        const auto juces = squeezing<Juce> (nullptr);
+        refs::keepLines ("streams/zlib.txt", juces.lines);
+        refs::keepText ("streams/zlib-starts.txt", refs::joined (juces.starts));
+    }
+   #endif
+    const auto juceStarts = keptWords ("streams/zlib-starts.txt");
+    const auto ours = squeezing<Kalibre> (&juceStarts);
+    std::printf ("    400 squeezed and unsqueezed, %d spoilt and 300 of noise\n", (int) ours.starts.size() - 300);
+    CHECK_EQ (apart ("cases", refs::differingLines ("streams/zlib.txt", ours.lines), ours.lines.size()), 0);
+    CHECK_EQ (apart ("spoilt and noise, JUCE's a start of Kalibre's", wordsApart (juceStarts, ours.starts), ours.starts.size()), 0);
+    CHECK_EQ (failures, 0);
+}
+
+TEST ("stage 6 (0199, layer 6): a zip Kalibre writes is JUCE's to the byte, and each opens the other's: the same entries, contents, dates and odd names")
+{
+    failures = 0;
+    const OneZone zone;
+    const auto dir = scratch ("Zips");
+    std::vector<std::string> juces;
+   #if KALIBRE_TESTS_ASK_JUCE
+    juces = zipsWritten<Juce> (dir);
+    refs::keepOnThisSystem ("streams/zips", juces);
+   #endif
+    const auto ours = zipsWritten<Kalibre> (dir);
+    std::printf ("    120 zips written and read\n");
+    dir.deleteRecursively();
+    CHECK_EQ (apart ("cases", refs::differingOnThisSystem ("streams/zips", ours, juces), ours.size()), 0);
+    CHECK_EQ (failures, 0);
+}
+
+TEST ("stage 6 (0199, layer 6): zips of no one's making, spoilt and cut short, are read as JUCE reads them")
+{
+    failures = 0;
+    const OneZone zone;
+    const auto dir = scratch ("Spoilt zips");
+    std::vector<std::string> juces, juceStarts;
+   #if KALIBRE_TESTS_ASK_JUCE
+    {
+        auto j = zipsSpoilt<Juce> (dir, nullptr);
+        juces = j.lines;
+        refs::keepOnThisSystem ("streams/spoilt-zips", juces);
+        juceStarts = refs::juceWordsOnThisSystem ("streams/spoilt-zips-starts", j.starts);
+    }
+   #else
+    juceStarts = refs::juceWordsOnThisSystem ("streams/spoilt-zips-starts", {});
+   #endif
+    const auto ours = zipsSpoilt<Kalibre> (dir, &juceStarts);
+    std::printf ("    1,500 spoilt zips, %d of their entries read\n", (int) ours.starts.size());
+    dir.deleteRecursively();
+    CHECK_EQ (apart ("zips", refs::differingOnThisSystem ("streams/spoilt-zips", ours.lines, juces), ours.lines.size()), 0);
+    CHECK_EQ (apart ("entries, JUCE's a start of Kalibre's", wordsApart (juceStarts, ours.starts), ours.starts.size()), 0);
+    CHECK_EQ (failures, 0);
+}
+
+TEST ("stage 6 (0199, layer 6): kf::Time made from a date and time is JUCE's, on 20,000 made by chance (days and hours out of range put right)")
+{
+    const OneZone zone;
+    std::vector<std::string> juces;
+   #if KALIBRE_TESTS_ASK_JUCE
+    juces = times<Juce>();
+    refs::keepOnThisSystem ("streams/times", juces);
+   #endif
+    const auto ours = times<Kalibre>();
+    CHECK_EQ (apart ("dates", refs::differingOnThisSystem ("streams/times", ours, juces), ours.size()), 0);
 }

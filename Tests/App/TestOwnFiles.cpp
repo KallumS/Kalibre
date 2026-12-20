@@ -4,30 +4,46 @@
 // listings by every kind of search, text and bytes written and read back, files moved,
 // copied and deleted in twin trees, and the system's places. In a scratch folder only
 // (0191): never the musician's own files.
+//
+// Since piece 8 of layer 7, one scene asks either side and JUCE's answers are kept
+// (Tests/App/References/files/, a fingerprint a case, as docs/framework/README.md's
+// "Proving parity" 6 says), a file per system where the answers are the system's (paths,
+// letter case in names, hidden files: all but the text written). Places are relative to
+// the scratch folder, and a path from the home folder ("~/") is asked from a made-up home
+// of the same shape, so the answers are any computer's; that "~/" is the home folder is
+// checked on Kalibre's own. What's this computer's own (the files' dates, the system's
+// places) asks JUCE while it's here and, on every system, checks Kalibre's against the
+// disk and the system themselves.
 #include "Check.h"
 #include "BuiltFor.h"   // KF_MAC, KF_WINDOWS, KF_LINUX (0199 layer 7)
+#include "Clock.h"
 #include "Files.h"
+#include "References.h"
 
-#include <juce_core/juce_core.h>
+#if KALIBRE_TESTS_ASK_JUCE
+ #include <juce_core/juce_core.h>
+#endif
 
 #include <algorithm>
+#include <cstdio>
 #include <random>
+#include <string>
+#include <vector>
+
+#if ! KF_WINDOWS
+ #include <sys/stat.h>
+#endif
 
 namespace
 {
+namespace refs = kal::testing::references;
+
 int failures = 0;
-void same (bool ok, const char* what, const juce::String& a, const juce::String& b = {})
+void same (bool ok, const char* what, const std::string& a, const std::string& b = {})
 {
     if (ok) return;
-    if (++failures <= 25)
-        std::printf ("  differs: %s on \"%s\" \"%s\"\n", what, a.replace ("\n", "\\n").toRawUTF8(), b.replace ("\n", "\\n").toRawUTF8());
+    if (++failures <= 25) std::printf ("  differs: %s on \"%s\" \"%s\"\n", what, a.c_str(), b.c_str());
 }
-
-juce::String u (const char* utf8) { return juce::String::fromUTF8 (utf8); }
-juce::String asJuce (const kf::String& k) { return juce::String (k.toStdString()); }
-kf::String asKf (const juce::String& j) { return kf::String (j.toStdString()); }
-kf::File asKf (const juce::File& j) { return kf::File::createFileWithoutCheckingPath (asKf (j.getFullPathName())); }
-juce::String path (const kf::File& k) { return asJuce (k.getFullPathName()); }
 
 #if KF_WINDOWS
 const char* const sep = "\\";
@@ -41,114 +57,335 @@ const char* const names[] = {
     "(2)", "Take (3)", "1", "tar.gz", " ", "Kalibre Crash 1.txt", "notes.txt", "\xf0\x9f\x8e\xb9.wav", "e",
 };
 
-juce::String randomAbsolute (std::mt19937& rng)
+std::string randomAbsolute (std::mt19937& rng)
 {
 #if KF_WINDOWS
-    juce::String p = rng() % 2 ? "C:\\" : "C:/";
+    std::string p = rng() % 2 ? "C:\\" : "C:/";
 #else
-    juce::String p = rng() % 5 == 0 ? "~/" : "/";
+    std::string p = rng() % 5 == 0 ? "~/" : "/";
 #endif
     int depth = 0;
     const int n = (int) (rng() % 6);
     for (int i = 0; i < n; ++i)
     {
         const auto r = rng() % 10;
-        if (r == 0 && depth >= 2) { p << ".."; --depth; }
-        else if (r == 1) p << ".";
-        else { p << u (names[rng() % std::size (names)]); ++depth; }
-        p << (rng() % 6 == 0 ? juce::String (sep) + sep : juce::String (sep));
+        if (r == 0 && depth >= 2) { p += ".."; --depth; }
+        else if (r == 1) p += ".";
+        else { p += names[rng() % std::size (names)]; ++depth; }
+        p += rng() % 6 == 0 ? std::string (sep) + sep : std::string (sep);
     }
-    if (rng() % 3 == 0) p = p.dropLastCharacters (1);
+    if (rng() % 3 == 0) p.pop_back();   // a separator or a letter of "~/": ASCII
     return p;
 }
 
-juce::String randomRelative (std::mt19937& rng)
+std::string randomRelative (std::mt19937& rng)
 {
-    juce::String p;
+    std::string p;
     const int n = 1 + (int) (rng() % 4);
     for (int i = 0; i < n; ++i)
     {
         const auto r = rng() % 8;
-        p << (r == 0 ? juce::String ("..") : r == 1 ? juce::String (".") : u (names[rng() % std::size (names)]));
-        if (i + 1 < n) p << (rng() % 5 == 0 ? "/" : sep);
+        p += r == 0 ? std::string ("..") : r == 1 ? std::string (".") : std::string (names[rng() % std::size (names)]);
+        if (i + 1 < n) p += rng() % 5 == 0 ? "/" : sep;
     }
     return p;
 }
 
 const char* const extensions[] = { "wav", ".wav", "WAV", "", ".", "kalibre", "wav;kalibre", "txt ; wav", ".gz", "libre" };
 
-std::vector<juce::String> sorted (const juce::Array<juce::File>& files)
-{
-    std::vector<juce::String> out;
-    for (auto& f : files) out.push_back (f.getFullPathName());
-    std::sort (out.begin(), out.end());
-    return out;
-}
+// A made-up home, of the same shape as a real one, for paths from "~/": any computer's answers.
+const char* const madeUpHome = "/Users/someone";
+std::string fromHome (const std::string& text) { return text.rfind ("~", 0) == 0 ? madeUpHome + text.substr (1) : text; }
 
-std::vector<juce::String> sorted (const std::vector<kf::File>& files)
+kf::File scratch (const char* name)
 {
-    std::vector<juce::String> out;
-    for (auto& f : files) out.push_back (path (f));
-    std::sort (out.begin(), out.end());
-    return out;
-}
-
-juce::File scratch (const char* name)
-{
-    auto f = juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("KalibreTests").getChildFile (name);
+    auto f = kf::File::getSpecialLocation (kf::File::tempDirectory).getChildFile ("KalibreTests").getChildFile (name);
     f.deleteRecursively();
     f.createDirectory();
     return f;
 }
 
-// Everything in a tree, and what's in each file, as one text to compare.
-juce::String describe (const juce::File& root)
+//==============================================================================
+// Each side's calls, so one scene asks either.
+struct Kalibre
 {
-    juce::StringArray lines;
-    for (auto& f : root.findChildFiles (juce::File::findFilesAndDirectories, true))
+    static constexpr bool own = true;
+    using File = kf::File;
+    using String = kf::String;
+    static String str (const std::string& s) { return kf::String (s); }
+    static std::string text (const String& s) { return refs::asCharacters (s.toStdString()); }
+    static File file (const kf::File& f) { return f; }
+    static File at (const std::string& path) { return kf::File (kf::String (path)); }
+    static std::string path (const File& f) { return text (f.getFullPathName()); }
+    static std::vector<File> find (const File& f, int what, bool deep, const std::string& w) { return f.findChildFiles (what, deep, kf::String (w)); }
+    static std::string load (const File& f) { std::string b; f.loadFileAsData (b); return b; }
+    static bool loaded (const File& f, std::string& b) { return f.loadFileAsData (b); }
+    static std::vector<std::string> lines (const File& f)
     {
-        juce::MemoryBlock b;
-        if (f.existsAsFile()) f.loadFileAsData (b);
-        lines.add (f.getRelativePathFrom (root) + (f.isDirectory() ? "/" : " " + juce::String::toHexString (b.getData(), (int) b.getSize(), 0)));
+        std::vector<kf::String> l;
+        f.readLines (l);
+        std::vector<std::string> out;
+        for (auto& s : l) out.push_back (text (s));
+        return out;
     }
-    lines.sort (false);
-    return lines.joinIntoString ("\n");
+    static bool replaceWithText (const File& f, const std::string& t, bool unicode, bool header, const char* lf)
+    {
+        return f.replaceWithText (kf::String (t), unicode, header, lf);
+    }
+    static bool appendText (const File& f, const std::string& t, bool unicode, bool header, const char* lf)
+    {
+        return f.appendText (kf::String (t), unicode, header, lf);
+    }
+    static bool created (const File& f) { return f.create().wasOk(); }
+    static bool createdFolder (const File& f) { return f.createDirectory().wasOk(); }
+};
+
+#if KALIBRE_TESTS_ASK_JUCE
+struct Juce
+{
+    static constexpr bool own = false;
+    using File = juce::File;
+    using String = juce::String;
+    static String str (const std::string& s) { return juce::String::fromUTF8 (s.data(), (int) s.size()); }
+    static std::string text (const String& s) { return refs::asCharacters (s.toStdString()); }
+    static File file (const kf::File& f) { return juce::File (str (f.getFullPathName().toStdString())); }
+    static File at (const std::string& path) { return juce::File (str (path)); }
+    static std::string path (const File& f) { return text (f.getFullPathName()); }
+    static std::vector<File> find (const File& f, int what, bool deep, const std::string& w)
+    {
+        std::vector<File> out;
+        for (auto& c : f.findChildFiles (what, deep, str (w))) out.push_back (c);
+        return out;
+    }
+    static std::string load (const File& f) { juce::MemoryBlock b; f.loadFileAsData (b); return std::string ((const char*) b.getData(), b.getSize()); }
+    static bool loaded (const File& f, std::string& b)
+    {
+        juce::MemoryBlock m;
+        const bool ok = f.loadFileAsData (m);
+        b = std::string ((const char*) m.getData(), m.getSize());
+        return ok;
+    }
+    static std::vector<std::string> lines (const File& f)
+    {
+        juce::StringArray l;
+        f.readLines (l);
+        std::vector<std::string> out;
+        for (auto& s : l) out.push_back (text (s));
+        return out;
+    }
+    static bool replaceWithText (const File& f, const std::string& t, bool unicode, bool header, const char* lf)
+    {
+        return f.replaceWithText (juce::String (t), unicode, header, lf);   // as JUCE holds it (broken bytes made U+FFFD)
+    }
+    static bool appendText (const File& f, const std::string& t, bool unicode, bool header, const char* lf)
+    {
+        return f.appendText (juce::String (t), unicode, header, lf);
+    }
+    static bool created (const File& f) { return f.create().wasOk(); }
+    static bool createdFolder (const File& f) { return f.createDirectory().wasOk(); }
+};
+#endif
+
+// The paths' test: 20,000 cases, a line each.
+template <typename S>
+std::vector<std::string> paths()
+{
+    std::vector<std::string> lines;
+    std::mt19937 rng (3194);
+    for (int i = 0; i < 20000; ++i)
+    {
+        const auto text = randomAbsolute (rng);
+        const auto f = S::at (fromHome (text));
+        if constexpr (S::own)
+            if (text.rfind ("~", 0) == 0)   // the home folder's own, as JUCE's: "~/" is the home folder
+                same (kf::File (kf::String (text)).getFullPathName()
+                          == kf::File (kf::File::getSpecialLocation (kf::File::userHomeDirectory).getFullPathName() + kf::String (text.substr (1))).getFullPathName(),
+                      "~ the home folder", text);
+        std::string line = S::path (f) + "|" + S::text (f.getFileName()) + "|" + S::text (f.getFileNameWithoutExtension()) + "|" + S::text (f.getFileExtension())
+                         + "|" + S::path (f.getParentDirectory()) + "|" + (f.isRoot() ? "root" : "") + "|" + std::to_string (f.hashCode()) + ","
+                         + std::to_string (f.hashCode64());
+        const auto rel = randomRelative (rng);
+        line += "|" + S::path (f.getChildFile (S::str (rel))) + "|" + S::path (f.getSiblingFile (S::str (rel)));
+        const std::string ext = extensions[rng() % std::size (extensions)];
+        line += std::string ("|") + (f.hasFileExtension (S::str (ext)) ? "has" : "") + "|" + S::path (f.withFileExtension (S::str (ext)));
+        std::string otherText;
+        if (rng() % 3 == 0)
+        {
+            const auto cut = text.rfind (sep);
+            otherText = cut == std::string::npos ? text : text.substr (0, cut);
+        }
+        else otherText = randomAbsolute (rng);
+        const auto o = S::at (fromHome (otherText));
+        line += std::string ("|") + (f == o ? "=" : "") + (f < o ? "<" : "") + (f.isAChildOf (o) ? "child" : "") + "|" + S::text (f.getRelativePathFrom (o));
+        line += std::string ("|") + (S::File::isAbsolutePath (S::str (rel)) ? "absolute" : "");
+        const auto legal = text + names[rng() % std::size (names)] + "?*:\"<>|#@,;^";
+        line += "|" + S::text (S::File::createLegalFileName (S::str (legal)));
+        lines.push_back (line);
+    }
+    return lines;
+}
+
+// The tree's: every file and folder seen, every search, the names not yet taken. Places in
+// the scratch folder (`root`), relative to it.
+template <typename S>
+std::vector<std::string> trees (const kf::File& root, const std::vector<kf::File>& made, std::mt19937 rng)
+{
+    std::vector<std::string> lines;
+    const auto top = S::file (root);
+    auto relative = [&] (const typename S::File& f) { return S::text (f.getRelativePathFrom (top)); };
+    auto listed = [&] (const std::vector<typename S::File>& found)
+    {
+        std::vector<std::string> r;
+        for (auto& f : found) r.push_back (relative (f));
+        std::sort (r.begin(), r.end());
+        std::string s;
+        for (auto& x : r) s += x + ";";
+        return s;
+    };
+    auto all = S::find (top, 3, true, "*");
+    std::sort (all.begin(), all.end(), [&] (auto& a, auto& b) { return relative (a) < relative (b); });
+    for (auto& f : all)
+        lines.push_back (relative (f) + " " + (f.exists() ? "e" : "") + (f.existsAsFile() ? "f" : "") + (f.isDirectory() ? "d" : "")
+                         + (f.isHidden() ? "h" : "") + (f.isSymbolicLink() ? "l" : "") + " " + std::to_string (f.getSize()));
+    const char* const wildcards[] = { "*", "*.wav", "*.WAV", "a*", "*.wav;*.txt", "?", "*e\xcc\x81*", "*\xc3\xa9*", "", "*.*", "*,notes.txt" };
+    const int kinds[] = { 1, 2, 3, 1 | 4, 2 | 4, 3 | 4 };
+    for (auto& folder : made)
+    {
+        const auto dir = S::file (folder);
+        for (auto what : kinds)
+            for (bool recursive : { false, true })
+            {
+                std::string line = relative (dir) + " " + std::to_string (what) + (recursive ? " deep:" : ":");
+                for (auto* w : wildcards) line += " " + listed (S::find (dir, what, recursive, w));
+                lines.push_back (line);
+            }
+    }
+    for (auto& folder : made)
+    {
+        const auto dir = S::file (folder);
+        std::string line = relative (dir) + " free:";
+        for (int n = 0; n < 4; ++n)
+        {
+            const std::string prefix = names[rng() % std::size (names)];
+            const std::string suffix = rng() % 2 ? ".wav" : "";
+            const bool brackets = rng() % 2;
+            line += " " + relative (dir.getNonexistentChildFile (S::str (prefix), S::str (suffix), brackets));
+        }
+        lines.push_back (line);
+    }
+    for (auto& f : all) lines.push_back (relative (f) + " sibling " + relative (f.getNonexistentSibling()));
+    return lines;
+}
+
+// The text's: 3,000 written, added to and read back, a line each.
+template <typename S>
+std::vector<std::string> texts (const kf::File& dir)
+{
+    std::vector<std::string> lines;
+    std::mt19937 rng (1940);
+    const char* const pieces[] = { "a", "Z", " ", "\n", "\r", "\r\n", "\n\r", "\xc3\xa9", "e\xcc\x81", "\xf0\x9f\x8e\xb9", "\xe2\x82\xac",
+                                   "\xff", "\xe2\x82", "\x80", "\xef\xbb\xbf", "\t", "\"", "{\"x\": 1}" };
+    const char* const lineEndings[] = { "\r\n", "\n", nullptr };
+    const auto f = S::file (dir.getChildFile ("written.txt")), raw = S::file (dir.getChildFile ("raw.txt"));
+    for (int i = 0; i < 3000; ++i)
+    {
+        std::string bytes;
+        const int n = (int) (rng() % 12);
+        for (int p = 0; p < n; ++p) bytes += pieces[rng() % std::size (pieces)];
+        const auto lf = lineEndings[rng() % std::size (lineEndings)];
+        const bool unicode = rng() % 5 == 0, header = rng() % 2;
+        std::string line = S::replaceWithText (f, bytes, unicode, header, lf) ? "ok " : "not ";
+        line += refs::fingerprint (S::load (f));
+        // Appended, as JUCE appends.
+        S::appendText (f, bytes, false, false, lf);
+        line += " " + refs::fingerprint (S::load (f));
+        // The same bytes read back, as text and as lines.
+        raw.replaceWithData (bytes.data(), bytes.size());
+        line += " " + S::text (raw.loadFileAsString()) + "|";
+        for (auto& l : S::lines (raw)) line += l + "\x1f";
+        std::string b;
+        line += S::loaded (raw, b) ? " read " : " unread ";
+        line += refs::fingerprint (b);
+        lines.push_back (line);
+    }
+    // Nothing left beside them: each temporary file swapped in.
+    lines.push_back ("left " + std::to_string (S::find (S::file (dir), 2, false, "*_temp*").size()));
+    return lines;
+}
+
+// Everything in a tree, and what's in each file, as one text.
+template <typename S>
+std::string describe (const typename S::File& root)
+{
+    std::vector<std::string> lines;
+    for (auto& f : S::find (root, 3, true, "*"))
+    {
+        std::string line = S::text (f.getRelativePathFrom (root));
+        if (f.isDirectory()) line += "/";
+        else if (f.existsAsFile()) line += " " + refs::fingerprint (S::load (f));
+        lines.push_back (line);
+    }
+    std::sort (lines.begin(), lines.end());
+    std::string s;
+    for (auto& l : lines) s += l + "\n";
+    return s;
+}
+
+// The twin trees': 1,500 changes, each one's answer, and the tree every 50.
+template <typename S>
+std::vector<std::string> changes (const kf::File& base)
+{
+    std::vector<std::string> lines;
+    std::mt19937 rng (31);
+    const auto top = S::file (base.getChildFile (Kalibre::own == S::own ? "kf" : "juce"));
+    top.createDirectory();
+    auto pick = [&] { std::string p = names[rng() % 6]; if (rng() % 2) { p += sep; p += names[rng() % 6]; } return p; };
+    for (int i = 0; i < 1500; ++i)
+    {
+        const auto a = pick(), b = pick();
+        const auto fa = top.getChildFile (S::str (a)), fb = top.getChildFile (S::str (b));
+        const std::string text ((size_t) (rng() % 20), 'y');
+        bool ok = false;
+        const char* what = "";
+        switch (rng() % 9)
+        {
+            case 0: what = "create"; ok = S::created (fa); break;
+            case 1: what = "createDirectory"; ok = S::createdFolder (fa); break;
+            case 2: what = "deleteFile"; ok = fa.deleteFile(); break;
+            case 3: what = "deleteRecursively"; ok = fa.deleteRecursively(); break;
+            case 4: what = "moveFileTo"; ok = fa.moveFileTo (fb); break;
+            case 5:   // never a folder into itself (JUCE's, on the Mac, copies it in again and again)
+                if (fb.isAChildOf (fa) || fb == fa) continue;
+                what = "copyFileTo"; ok = fa.copyFileTo (fb); break;
+            case 6: what = "replaceWithText"; ok = fa.replaceWithText (S::str (text)); break;
+            case 7: what = "appendText"; ok = fa.appendText (S::str (text)); break;
+            default: what = "replaceWithData"; ok = fa.replaceWithData (text.data(), text.size()); break;
+        }
+        std::string line = std::to_string (i) + " " + what + " " + a + " " + b + (ok ? " ok" : " not");
+        if (i % 50 == 49) line += " tree " + refs::fingerprint (describe<S> (top));
+        lines.push_back (line);
+    }
+    lines.push_back ("at the end " + refs::fingerprint (describe<S> (top)));
+    return lines;
+}
+
+int apart (const char* what, int differ, size_t of)
+{
+    std::printf ("  %s: %d of %d apart from JUCE's\n", what, differ, (int) of);
+    return differ;
 }
 } // namespace
 
 TEST ("files (0194, layer 3): kf::File makes, cuts and compares paths as JUCE's File does, on 20,000 made by chance")
 {
     failures = 0;
-    std::mt19937 rng (3194);
-    for (int i = 0; i < 20000; ++i)
-    {
-        const auto text = randomAbsolute (rng);
-        const juce::File j (text);
-        const kf::File k (asKf (text));
-        same (path (k) == j.getFullPathName(), "File (path)", text, j.getFullPathName());
-        same (asJuce (k.getFileName()) == j.getFileName(), "getFileName", text);
-        same (asJuce (k.getFileNameWithoutExtension()) == j.getFileNameWithoutExtension(), "getFileNameWithoutExtension", text);
-        same (asJuce (k.getFileExtension()) == j.getFileExtension(), "getFileExtension", text);
-        same (path (k.getParentDirectory()) == j.getParentDirectory().getFullPathName(), "getParentDirectory", text);
-        same (k.isRoot() == j.isRoot(), "isRoot", text);
-        same (k.hashCode() == j.hashCode() && k.hashCode64() == j.hashCode64(), "hashCode", text);
-        const auto rel = randomRelative (rng);
-        same (path (k.getChildFile (asKf (rel))) == j.getChildFile (rel).getFullPathName(), "getChildFile", text, rel);
-        same (path (k.getSiblingFile (asKf (rel))) == j.getSiblingFile (rel).getFullPathName(), "getSiblingFile", text, rel);
-        const juce::String ext = extensions[rng() % std::size (extensions)];
-        same (k.hasFileExtension (asKf (ext)) == j.hasFileExtension (ext), "hasFileExtension", text, ext);
-        same (path (k.withFileExtension (asKf (ext))) == j.withFileExtension (ext).getFullPathName(), "withFileExtension", text, ext);
-        const auto otherText = rng() % 3 == 0 ? text.upToLastOccurrenceOf (sep, false, false) : randomAbsolute (rng);
-        const juce::File jo (otherText);
-        const kf::File ko (asKf (otherText));
-        same ((k == ko) == (j == jo) && (k < ko) == (j < jo), "== and <", text, otherText);
-        same (k.isAChildOf (ko) == j.isAChildOf (jo), "isAChildOf", text, otherText);
-        same (asJuce (k.getRelativePathFrom (ko)) == j.getRelativePathFrom (jo), "getRelativePathFrom", text, otherText);
-        same (kf::File::isAbsolutePath (asKf (rel)) == juce::File::isAbsolutePath (rel), "isAbsolutePath", rel);
-        const auto legal = text + u (names[rng() % std::size (names)]) + "?*:\"<>|#@,;^";
-        same (asJuce (kf::File::createLegalFileName (asKf (legal))) == juce::File::createLegalFileName (legal), "createLegalFileName", legal);
-    }
-    std::printf ("  20,000 paths: %d differences\n", failures);
+    std::vector<std::string> juces;
+   #if KALIBRE_TESTS_ASK_JUCE
+    juces = paths<Juce>();
+    refs::keepOnThisSystem ("files/paths", juces);
+   #endif
+    const auto ours = paths<Kalibre>();
+    CHECK_EQ (apart ("paths", refs::differingOnThisSystem ("files/paths", ours, juces), ours.size()), 0);
     CHECK_EQ (failures, 0);
 }
 
@@ -157,57 +394,52 @@ TEST ("files (0194, layer 3): a folder tree made by chance is seen, listed and s
     failures = 0;
     std::mt19937 rng (194);
     const auto root = scratch ("own-files-tree");
-    // The tree, made with JUCE's: folders three deep, files of sizes, hidden ones.
-    std::vector<juce::File> folders { root };
+    // The tree, made with Kalibre's calls: folders three deep, files of sizes, hidden ones.
+    std::vector<kf::File> folders { root };
     for (int i = 0; i < 160; ++i)
     {
         const auto parent = folders[rng() % folders.size()];
-        juce::String name = u (names[rng() % std::size (names)]);
+        std::string name = names[rng() % std::size (names)];
         if (rng() % 7 == 0) name = "." + name;
         if (rng() % 4 == 0 && parent.getRelativePathFrom (root).length() < 30)
         {
-            const auto dir = parent.getChildFile (name);
+            const auto dir = parent.getChildFile (kf::String (name));
             if (dir.createDirectory().wasOk() && dir.isDirectory()) folders.push_back (dir);
         }
-        else parent.getChildFile (name).replaceWithText (juce::String::repeatedString ("x", (int) (rng() % 50)), false, false, nullptr);
+        else parent.getChildFile (kf::String (name)).replaceWithText (kf::String (std::string ((size_t) (rng() % 50), 'x')), false, false, nullptr);
     }
-    const auto all = root.findChildFiles (juce::File::findFilesAndDirectories, true);
-    std::printf ("  a tree of %d files and folders\n", all.size());
-    for (auto& j : all)
+    std::vector<std::string> juces;
+   #if KALIBRE_TESTS_ASK_JUCE
+    juces = trees<Juce> (root, folders, rng);
+    refs::keepOnThisSystem ("files/tree", juces);
+   #endif
+    const auto ours = trees<Kalibre> (root, folders, rng);
+    // When each was made: this computer's own, as the disk says, and as JUCE says while it's here.
+    const auto all = root.findChildFiles (kf::File::findFilesAndDirectories, true);
+    std::printf ("  a tree of %d files and folders\n", (int) all.size());
+    const auto now = kf::time::nowMs();
+    for (auto& f : all)
     {
-        const auto k = asKf (j);
-        const auto p = j.getFullPathName();
-        same (k.exists() == j.exists() && k.existsAsFile() == j.existsAsFile() && k.isDirectory() == j.isDirectory(), "exists", p);
-        same (k.isHidden() == j.isHidden(), "isHidden", p);
-        same (k.isSymbolicLink() == j.isSymbolicLink(), "isSymbolicLink", p);
-        same (k.getSize() == j.getSize(), "getSize", p);
-        same (k.getLastModificationTime() == j.getLastModificationTime().toMilliseconds(), "getLastModificationTime", p);
-    }
-    const char* const wildcards[] = { "*", "*.wav", "*.WAV", "a*", "*.wav;*.txt", "?", "*e\xcc\x81*", "*\xc3\xa9*", "", "*.*", "*,notes.txt" };
-    const int kinds[] = { 1, 2, 3, 1 | 4, 2 | 4, 3 | 4 };
-    int searches = 0;
-    for (auto& dir : folders)
-        for (auto what : kinds)
-            for (bool recursive : { false, true })
-                for (auto* w : wildcards)
-                {
-                    const auto jl = sorted (dir.findChildFiles (what, recursive, u (w)));
-                    const auto kl = sorted (asKf (dir).findChildFiles (what, recursive, asKf (u (w))));
-                    ++searches;
-                    same (jl == kl, "findChildFiles", dir.getFullPathName(), juce::String (what) + (recursive ? " deep " : " ") + u (w));
-                }
-    for (auto& dir : folders)
-        for (int n = 0; n < 4; ++n)
+        const auto ms = f.getLastModificationTime();
+        same (ms > now - 600000 && ms <= now + 1000, "getLastModificationTime: just now", f.getFullPathName().toStdString());
+       #if ! KF_WINDOWS
+        struct stat st {};
+        if (stat (f.getFullPathName().toRawUTF8(), &st) == 0)
         {
-            const juce::String prefix = u (names[rng() % std::size (names)]);
-            const juce::String suffix = rng() % 2 ? ".wav" : "";
-            const bool brackets = rng() % 2;
-            same (path (asKf (dir).getNonexistentChildFile (asKf (prefix), asKf (suffix), brackets))
-                      == dir.getNonexistentChildFile (prefix, suffix, brackets).getFullPathName(), "getNonexistentChildFile", dir.getFullPathName(), prefix);
+           #if KF_MAC
+            const auto disk = (std::int64_t) st.st_mtimespec.tv_sec * 1000 + st.st_mtimespec.tv_nsec / 1000000;
+           #else
+            const auto disk = (std::int64_t) st.st_mtim.tv_sec * 1000 + st.st_mtim.tv_nsec / 1000000;
+           #endif
+            same (ms == disk, "getLastModificationTime: the disk's", f.getFullPathName().toStdString(), std::to_string (disk));
         }
-    for (auto& j : all)
-        same (path (asKf (j).getNonexistentSibling()) == j.getNonexistentSibling().getFullPathName(), "getNonexistentSibling", j.getFullPathName());
-    std::printf ("  %d searches: %d differences\n", searches, failures);
+       #endif
+       #if KALIBRE_TESTS_ASK_JUCE
+        same (ms == juce::File (juce::String::fromUTF8 (f.getFullPathName().toRawUTF8())).getLastModificationTime().toMilliseconds(),
+              "getLastModificationTime: JUCE's", f.getFullPathName().toStdString());
+       #endif
+    }
+    CHECK_EQ (apart ("files, searches and free names", refs::differingOnThisSystem ("files/tree", ours, juces), ours.size()), 0);
     CHECK_EQ (failures, 0);
     root.deleteRecursively();
 }
@@ -215,129 +447,82 @@ TEST ("files (0194, layer 3): a folder tree made by chance is seen, listed and s
 TEST ("files (0194, layer 3): text and bytes written and read back as JUCE's, byte for byte")
 {
     failures = 0;
-    std::mt19937 rng (1940);
     const auto dir = scratch ("own-files-text");
-    const char* const pieces[] = { "a", "Z", " ", "\n", "\r", "\r\n", "\n\r", "\xc3\xa9", "e\xcc\x81", "\xf0\x9f\x8e\xb9", "\xe2\x82\xac",
-                                   "\xff", "\xe2\x82", "\x80", "\xef\xbb\xbf", "\t", "\"", "{\"x\": 1}" };
-    const char* const lineEndings[] = { "\r\n", "\n", nullptr };
-    for (int i = 0; i < 3000; ++i)
-    {
-        std::string bytes;
-        const int n = (int) (rng() % 12);
-        for (int p = 0; p < n; ++p) bytes += pieces[rng() % std::size (pieces)];
-        const kf::String kt (bytes);
-        const juce::String jt (bytes);   // as JUCE holds it (broken bytes made U+FFFD)
-        const auto lf = lineEndings[rng() % std::size (lineEndings)];
-        const bool unicode = rng() % 5 == 0, header = rng() % 2;
-        const auto jf = dir.getChildFile ("juce.txt"), kfFile = dir.getChildFile ("kf.txt");
-        const bool jok = jf.replaceWithText (jt, unicode, header, lf);
-        const bool kok = asKf (kfFile).replaceWithText (kt, unicode, header, lf);
-        juce::MemoryBlock jb, kb;
-        jf.loadFileAsData (jb);
-        kfFile.loadFileAsData (kb);
-        same (jok == kok && jb == kb, "replaceWithText", jt, juce::String (lf == nullptr ? "none" : lf) + (unicode ? " UTF-16" : ""));
-        // Appended, as JUCE appends.
-        jf.appendText (jt, false, false, lf);
-        asKf (kfFile).appendText (kt, false, false, lf);
-        jb.reset(); kb.reset();
-        jf.loadFileAsData (jb);
-        kfFile.loadFileAsData (kb);
-        same (jb == kb, "appendText", jt);
-        // The same bytes read back, as text and as lines.
-        const auto raw = dir.getChildFile ("raw.txt");
-        raw.replaceWithData (bytes.data(), bytes.size());
-        same (asJuce (asKf (raw).loadFileAsString()) == raw.loadFileAsString(), "loadFileAsString", juce::String::toHexString (bytes.data(), (int) bytes.size()));
-        juce::StringArray jl;
-        std::vector<kf::String> kl;
-        raw.readLines (jl);
-        asKf (raw).readLines (kl);
-        bool lines = (int) kl.size() == jl.size();
-        for (int l = 0; lines && l < jl.size(); ++l) lines = asJuce (kl[(size_t) l]) == jl[l];
-        same (lines, "readLines", juce::String::toHexString (bytes.data(), (int) bytes.size()));
-        std::string kd;
-        juce::MemoryBlock jd;
-        const bool kRead = asKf (raw).loadFileAsData (kd), jRead = raw.loadFileAsData (jd);
-        same (kRead == jRead && kd == std::string ((const char*) jd.getData(), jd.getSize()), "loadFileAsData", juce::String::toHexString (bytes.data(), (int) bytes.size()));
-    }
-    // Nothing left beside them: each temporary file swapped in.
-    same (dir.findChildFiles (juce::File::findFiles, false, "*_temp*").isEmpty(), "temporary files left", dir.getFullPathName());
-    std::printf ("  3,000 texts: %d differences\n", failures);
-    CHECK_EQ (failures, 0);
+   #if KALIBRE_TESTS_ASK_JUCE
+    refs::keepLines ("files/texts.txt", texts<Juce> (dir));
+   #endif
+    const auto ours = texts<Kalibre> (dir);
+    std::printf ("  3,000 texts\n");
+    CHECK_EQ (apart ("texts", refs::differingLines ("files/texts.txt", ours), ours.size()), 0);
     dir.deleteRecursively();
 }
 
 TEST ("files (0194, layer 3): twin trees changed by chance, one by JUCE's calls, one by Kalibre's, end the same")
 {
-    failures = 0;
-    std::mt19937 rng (31);
     const auto base = scratch ("own-files-twins");
-    const auto jr = base.getChildFile ("juce"), kr = base.getChildFile ("kf");
-    jr.createDirectory();
-    kr.createDirectory();
-    auto pick = [&] { juce::String p = u (names[rng() % 6]); if (rng() % 2) p << sep << u (names[rng() % 6]); return p; };
-    int steps = 0;
-    for (int i = 0; i < 1500; ++i, ++steps)
-    {
-        const auto a = pick(), b = pick();
-        const auto ja = jr.getChildFile (a), jb = jr.getChildFile (b);
-        const auto ka = asKf (kr.getChildFile (a)), kb = asKf (kr.getChildFile (b));
-        const juce::String text = juce::String::repeatedString ("y", (int) (rng() % 20));
-        bool jok = false, kok = false;
-        const char* what = "";
-        switch (rng() % 9)
-        {
-            case 0: what = "create"; jok = ja.create().wasOk(); kok = ka.create().wasOk(); break;
-            case 1: what = "createDirectory"; jok = ja.createDirectory().wasOk(); kok = ka.createDirectory().wasOk(); break;
-            case 2: what = "deleteFile"; jok = ja.deleteFile(); kok = ka.deleteFile(); break;
-            case 3: what = "deleteRecursively"; jok = ja.deleteRecursively(); kok = ka.deleteRecursively(); break;
-            case 4: what = "moveFileTo"; jok = ja.moveFileTo (jb); kok = ka.moveFileTo (kb); break;
-            case 5:   // never a folder into itself (JUCE's, on the Mac, copies it in again and again)
-                if (jb.isAChildOf (ja) || jb == ja) continue;
-                what = "copyFileTo"; jok = ja.copyFileTo (jb); kok = ka.copyFileTo (kb); break;
-            case 6: what = "replaceWithText"; jok = ja.replaceWithText (text); kok = ka.replaceWithText (asKf (text)); break;
-            case 7: what = "appendText"; jok = ja.appendText (text); kok = ka.appendText (asKf (text)); break;
-            default: what = "replaceWithData"; jok = ja.replaceWithData (text.toRawUTF8(), (size_t) text.getNumBytesAsUTF8());
-                                              kok = ka.replaceWithData (text.toRawUTF8(), (size_t) text.getNumBytesAsUTF8()); break;
-        }
-        same (jok == kok, what, a, b);
-        if (jok != kok && failures == 1)
-            std::printf ("  first at step %d: JUCE %d, Kalibre %d\n  JUCE's tree:\n%s\n  Kalibre's:\n%s\n", i, (int) jok, (int) kok, describe (jr).toRawUTF8(), describe (kr).toRawUTF8());
-        if (i % 50 == 49) same (describe (jr) == describe (kr), "the trees", what, juce::String (i));
-    }
-    same (describe (jr) == describe (kr), "the trees at the end", jr.getFullPathName());
-    std::printf ("  %d changes: %d differences\n", steps, failures);
-    CHECK_EQ (failures, 0);
+    std::vector<std::string> juces;
+   #if KALIBRE_TESTS_ASK_JUCE
+    juces = changes<Juce> (base);
+    refs::keepOnThisSystem ("files/changes", juces);
+   #endif
+    const auto ours = changes<Kalibre> (base);
+    std::printf ("  1,500 changes\n");
+    CHECK_EQ (apart ("changes", refs::differingOnThisSystem ("files/changes", ours, juces), ours.size()), 0);
     base.deleteRecursively();
 }
 
 TEST ("files (0194, layer 3): the system's places are where JUCE says")
 {
     failures = 0;
-    const std::pair<juce::File::SpecialLocationType, kf::File::SpecialLocationType> places[] = {
-        { juce::File::userHomeDirectory, kf::File::userHomeDirectory },
-        { juce::File::userDocumentsDirectory, kf::File::userDocumentsDirectory },
-        { juce::File::userDesktopDirectory, kf::File::userDesktopDirectory },
-        { juce::File::userMusicDirectory, kf::File::userMusicDirectory },
-        { juce::File::userMoviesDirectory, kf::File::userMoviesDirectory },
-        { juce::File::userPicturesDirectory, kf::File::userPicturesDirectory },
-        { juce::File::userApplicationDataDirectory, kf::File::userApplicationDataDirectory },
-        { juce::File::commonApplicationDataDirectory, kf::File::commonApplicationDataDirectory },
-        { juce::File::commonDocumentsDirectory, kf::File::commonDocumentsDirectory },
-        { juce::File::tempDirectory, kf::File::tempDirectory },
-        { juce::File::currentExecutableFile, kf::File::currentExecutableFile },
-        { juce::File::currentApplicationFile, kf::File::currentApplicationFile },
-        { juce::File::globalApplicationsDirectory, kf::File::globalApplicationsDirectory },
+    struct Place { kf::File::SpecialLocationType own; int juce; bool mustBeThere, aFile; };
+    const Place places[] = {
+        { kf::File::userHomeDirectory, 0, true, false },
+        { kf::File::userDocumentsDirectory, 1, false, false },
+        { kf::File::userDesktopDirectory, 2, false, false },
+        { kf::File::userMusicDirectory, 3, false, false },
+        { kf::File::userMoviesDirectory, 4, false, false },
+        { kf::File::userPicturesDirectory, 5, false, false },
+        { kf::File::userApplicationDataDirectory, 6, false, false },
+        { kf::File::commonApplicationDataDirectory, 7, false, false },
+        { kf::File::commonDocumentsDirectory, 8, false, false },
+        { kf::File::tempDirectory, 9, true, false },
+        { kf::File::currentExecutableFile, 10, true, true },
+        { kf::File::currentApplicationFile, 11, true, false },
+        { kf::File::globalApplicationsDirectory, 12, false, false },
        #if KF_WINDOWS
-        { juce::File::windowsLocalAppData, kf::File::windowsLocalAppData },
-        { juce::File::windowsProgramFilesCommon, kf::File::windowsProgramFilesCommon },   // where VST3s go (0199 layer 7)
+        { kf::File::windowsLocalAppData, 13, true, false },
+        { kf::File::windowsProgramFilesCommon, 14, true, false },   // where VST3s go (0199 layer 7)
        #endif
     };
-    for (auto [j, k] : places)
+   #if KALIBRE_TESTS_ASK_JUCE
+    const juce::File::SpecialLocationType juces[] = {
+        juce::File::userHomeDirectory, juce::File::userDocumentsDirectory, juce::File::userDesktopDirectory, juce::File::userMusicDirectory,
+        juce::File::userMoviesDirectory, juce::File::userPicturesDirectory, juce::File::userApplicationDataDirectory,
+        juce::File::commonApplicationDataDirectory, juce::File::commonDocumentsDirectory, juce::File::tempDirectory,
+        juce::File::currentExecutableFile, juce::File::currentApplicationFile, juce::File::globalApplicationsDirectory,
+       #if KF_WINDOWS
+        juce::File::windowsLocalAppData, juce::File::windowsProgramFilesCommon,
+       #endif
+    };
+   #endif
+    for (auto& p : places)
     {
-        const auto jp = juce::File::getSpecialLocation (j).getFullPathName(), kp = path (kf::File::getSpecialLocation (k));
-        std::printf ("  %d: %s\n", (int) j, jp.toRawUTF8());
-        same (jp == kp, "getSpecialLocation", jp, kp);
+        const auto own = kf::File::getSpecialLocation (p.own);
+        const auto kp = own.getFullPathName().toStdString();
+        std::printf ("  %d: %s\n", p.juce, kp.c_str());
+        // This computer's own: a whole path, there where it must be.
+        same (kf::File::isAbsolutePath (own.getFullPathName()), "getSpecialLocation: a whole path", kp);
+        if (p.mustBeThere) same (p.aFile ? own.existsAsFile() : own.exists(), "getSpecialLocation: there", kp);
+       #if KALIBRE_TESTS_ASK_JUCE
+        const auto jp = juce::File::getSpecialLocation (juces[p.juce]).getFullPathName().toStdString();
+        same (jp == kp, "getSpecialLocation: JUCE's", jp, kp);
+       #endif
     }
-    same (juce::File::getCurrentWorkingDirectory().getFullPathName() == path (kf::File::getCurrentWorkingDirectory()), "getCurrentWorkingDirectory", juce::File::getCurrentWorkingDirectory().getFullPathName());
+    const auto here = kf::File::getCurrentWorkingDirectory();
+    same (here.isDirectory(), "getCurrentWorkingDirectory: a folder", here.getFullPathName().toStdString());
+   #if KALIBRE_TESTS_ASK_JUCE
+    same (juce::File::getCurrentWorkingDirectory().getFullPathName().toStdString() == here.getFullPathName().toStdString(), "getCurrentWorkingDirectory: JUCE's",
+          juce::File::getCurrentWorkingDirectory().getFullPathName().toStdString());
+   #endif
     CHECK_EQ (failures, 0);
 }

@@ -91,33 +91,7 @@ struct JuceText
 };
 #endif
 
-// Text as characters: a piece that isn't whole UTF-8 written as U+FFFD, a mark for each
-// longest broken piece, as JUCE's String writes it. Kalibre's keeps the bytes it was given;
-// the test was always of the lists, not of broken bytes (before, Kalibre's answers were
-// made JUCE's text before they were compared).
-std::string asCharacters (const std::string& s)
-{
-    std::string out;
-    const auto* p = reinterpret_cast<const unsigned char*> (s.data());
-    const size_t n = s.size();
-    for (size_t i = 0; i < n;)
-    {
-        const unsigned c = p[i];
-        size_t len = c < 0x80 ? 1 : (c >= 0xc2 && c <= 0xdf) ? 2 : (c >= 0xe0 && c <= 0xef) ? 3 : (c >= 0xf0 && c <= 0xf4) ? 4 : 0;
-        size_t good = len == 0 ? 0 : 1;
-        for (size_t k = 1; k < len && i + k < n; ++k)
-        {
-            const unsigned d = p[i + k];
-            const unsigned lo = (k == 1 && c == 0xe0) ? 0xa0 : (k == 1 && c == 0xf0) ? 0x90 : 0x80;
-            const unsigned hi = (k == 1 && c == 0xed) ? 0x9f : (k == 1 && c == 0xf4) ? 0x8f : 0xbf;
-            if (d < lo || d > hi) break;
-            ++good;
-        }
-        if (len != 0 && good == len) { out.append (s, i, len); i += len; }
-        else { out += "\xef\xbf\xbd"; i += std::max<size_t> (good, 1); }
-    }
-    return out;
-}
+using refs::asCharacters;
 
 template <typename X>
 std::string written (const typename X::List& l)

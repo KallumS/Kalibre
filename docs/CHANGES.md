@@ -26,6 +26,10 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
   clipboard test asked before JUCE's copy reached the X server, and a
   plug-in apart's helper on Linux never ran JUCE's messages for the
   JUCE-hosted copy it compared with; both corrected in the tests.
+- The tests of streams, zips, dates, files, threads, messages and timers
+  no longer need JUCE (0199 layer 7, piece 8): JUCE's answers are kept in
+  files, and every system checks Kalibre's against them. Nothing changes
+  in Kalibre itself.
 
 ## 19 December 2026
 

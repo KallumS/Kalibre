@@ -183,6 +183,18 @@ Only stopping a thread by force writes anything, to stderr.
 | The message thread held from it and from other threads: at once on it, after what's queued, nested, what's posted meanwhile run after, two threads in turn | "messages (0199, layer 7, piece 5c): Kalibre's own lock of the message thread holds it as JUCE's MessageManagerLock does…" (14 steps, JUCE's written out) | passes | the same steps, in the same order |
 | Weak references: found, gone, cleared, copies; made on 8 threads at once | "threads (0199, layer 6): Kalibre's own weak reference…" | passes | passes (80,000 made at once) |
 
+Since piece 8 of layer 7 (20 December), each side tells its own story
+and JUCE's is kept whole (`Tests/App/References/threads/`): a thread at
+each priority and the real-time threads a file per system (the system
+says what it is), events, change messages, the pool and weak references
+one file for all. Where JUCE's was written out in the test (the lock's
+14 steps, the timers' orders, an async update's place) it's checked as
+written. How often and how on time a timer is called is the machine's
+own: Kalibre's checked against the rate asked (within an eighth, or 3
+calls; 1 ms timers at least half as often as asked) and beside JUCE's
+while it's here. Messages from several threads are Kalibre's and JUCE's
+mixed while JUCE is here, Kalibre's alone after.
+
 ## Measures
 
 Not yet: a measure comes when files use them (layer 6). The timer

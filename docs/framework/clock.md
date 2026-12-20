@@ -76,6 +76,10 @@ None.
 | The clocks: the same ticks per second, Kalibre's reading between two of JUCE's, 2,000 times | the same test | passes | passes |
 | A moment made from a date and time, out-of-range days and hours put right, local and UTC, 20,000 by chance | "stage 6 (0199, layer 6): kf::Time made from a date and time is JUCE's…" (`Tests/App/TestOwnStreams.cpp`) | passes | passes |
 
+Since piece 8 of layer 7 (20 December), JUCE's 20,000 moments are kept
+(`Tests/App/References/streams/times-…`), a file per system, made in one
+time zone of the test's own (London's rules), whatever the computer's.
+
 ## Measures
 
 None: the same system calls as JUCE's.

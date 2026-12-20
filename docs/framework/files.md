@@ -172,6 +172,20 @@ only for the system's own links. Nothing in Kalibre asks a shortcut. And
 `FollowSymlinks::yes` never goes into a folder it's already inside, where
 JUCE's went round until the path was too long; Kalibre uses `noCycles`.
 
+Since piece 8 of layer 7 (20 December), JUCE's answers to the paths, the
+tree, the texts and the twin trees are kept (`Tests/App/References/files/`),
+a fingerprint a case, a file per system but for the texts (paths and
+separators, letter case in names, hidden files and the Mac's disk, where
+"x.wav" and "X.WAV" are one file, are each system's). Places are relative
+to the scratch folder, and a path from the home folder is asked from a
+made-up home of the same shape ("/Users/someone"), so the answers are any
+computer's; that "~/" is the home folder is checked on Kalibre's own.
+The tree is made by Kalibre's calls (by JUCE's before). When each file was
+made is this computer's own: checked against the disk (`stat`, off
+Windows) and to be just now, and against JUCE's while it's here; so are
+the system's places, which must be whole paths, there where they must be
+(the home folder, the temporary folder, the program itself).
+
 ## Measures
 
 Not yet: a speed measure comes when files use it (layer 6). Most of the

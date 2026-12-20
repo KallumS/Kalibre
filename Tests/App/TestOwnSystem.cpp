@@ -276,8 +276,11 @@ TEST ("stage 6 (0199, layer 7, piece 6, step 11): on Linux Kalibre's own system 
         // JUCE's copy only queues its claim on the clipboard: it reaches the X server when
         // JUCE's connection is next flushed. Asked before that, the owner before answered,
         // Kalibre's, with the words copied before (Build 907, this test's first run on
-        // Linux). Sent now, as JUCE's loop would before anything else could ask.
-        if (auto* x = juce::XWindowSystem::getInstanceWithoutCreating()) XFlush (x->getDisplay());
+        // Linux). Sent now, as JUCE's loop would before anything else could ask: JUCE's own
+        // reading asks the server who owns the clipboard, which sends what was queued first
+        // (and answers from JUCE's own words, once it's JUCE's). Its window system's own
+        // header is JUCE's to include, not a test's.
+        (void) juce::SystemClipboard::getTextFromClipboard();
         const auto byJuce = answers();
         const auto juceString = other.ask (clipboard, XA_STRING);
         own.copyText (s);

@@ -1777,7 +1777,10 @@ switch, as the window's and the audio files' do.
      a character from another font keep JUCE's lines, their sizes let be;
      `Window::activeWindow` only a window its system put in front, one at
      a time; Linux's clipboard and VST3-apart tests corrected for JUCE's
-     own Linux ways.)
+     own Linux ways. On 20 December streams and zips, files, and threads,
+     messages and timers on kept answers, per system where the system's
+     own answers differ (zips' dates, paths, priorities); Kalibre's
+     timers checked against the rate asked for.)
      Build 905, CI at piece 7's end, failed on Linux on the Engine library
      search's Windows-and-Linux part (JUCE's list calls on a
      `std::vector`); `tools/other_systems.py` now compiles a file's
