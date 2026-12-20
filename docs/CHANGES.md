@@ -55,6 +55,14 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
   of Kalibre's own (`testing::openedWindow`), in TestEngine, TestFamilyDevices,
   TestContainer, TestTrackKinds and TestJuceGone; their drops and clicks
   Kalibre's own.
+- Piece 8 step c: TestOwnUi's controls on Kalibre's own windows, JUCE's answers
+  kept (`Tests/App/KeptUi.h`, `Tests/App/References/ui/`): the button, the
+  tick box, the wheel passed on, the slider and the combo box. What a screen
+  reader hears is a line from `kf::ui::heard`, each system's; a picture is
+  drawn by the system's own drawing and held to JUCE's kept one as the system
+  drawing's test holds it (fewer than 1 in 100 pixels far apart), as JUCE's
+  drawing goes; JUCE is asked beside them only while it's fetched. Each proved:
+  with one thing broken in each control, all six fail.
 - VoiceOver (and Windows' Narrator) no longer hears an empty list item for
   each of a list's spare rows past its end, as it didn't with JUCE: an empty
   Plug-ins list had read out 25 (0199 layer 7, piece 8, step c).
