@@ -87,7 +87,8 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
   sizes and pictures beside JUCE's DocumentWindow), kept. The tests' theme
   look is `testing::TheLook` (Tests/App/TheLook.h): Kalibre's own, and
   JUCE's too only while JUCE is here, so the tests draw the same once it's
-  gone; TestOwnUi's converted tests build without JUCE.
+  gone; TestOwnUi's converted tests build without JUCE. Every key's text and
+  reading back, and Keys.json, JUCE's answers kept.
 - VoiceOver (and Windows' Narrator) no longer hears an empty list item for
   each of a list's spare rows past its end, as it didn't with JUCE: an empty
   Plug-ins list had read out 25 (0199 layer 7, piece 8, step c).

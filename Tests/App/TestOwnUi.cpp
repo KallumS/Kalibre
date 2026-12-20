@@ -125,58 +125,63 @@ TEST ("ui (0197, layer 1): a screen reader finds the window's controls, and can 
 
 // ---- Layer 2: kf::ui's keys and views, against JUCE's ----
 
+#if KALIBRE_TESTS_ASK_JUCE
 #include "UiJuce.h"
+#endif
 #include "DrawnMenu.h"
 
+// Every key and modifier, written as text and read back: Kalibre's own beside what
+// JUCE's KeyPress wrote and read (kept per system: the Mac writes "command + ",
+// Windows and Linux "ctrl + "), and whether two keys match.
 TEST ("ui (0197, layer 2): every key is written and read as JUCE's KeyPress writes and reads it, and matches as it does")
 {
-    std::vector<int> codes { KeyPress::spaceKey, KeyPress::escapeKey, KeyPress::returnKey, KeyPress::tabKey, KeyPress::deleteKey,
-                             KeyPress::backspaceKey, KeyPress::insertKey, KeyPress::upKey, KeyPress::downKey, KeyPress::leftKey,
-                             KeyPress::rightKey, KeyPress::pageUpKey, KeyPress::pageDownKey, KeyPress::homeKey, KeyPress::endKey,
-                             KeyPress::playKey, KeyPress::stopKey, KeyPress::fastForwardKey, KeyPress::rewindKey,
-                             KeyPress::numberPadAdd, KeyPress::numberPadSubtract, KeyPress::numberPadMultiply, KeyPress::numberPadDivide,
-                             KeyPress::numberPadSeparator, KeyPress::numberPadDecimalPoint, KeyPress::numberPadEquals, KeyPress::numberPadDelete };
-    for (int i = 0; i < 16; ++i) codes.push_back (KeyPress::F1Key + i);
-    for (int i = 0; i < 8; ++i) codes.push_back (KeyPress::F17Key + i);
-    for (int i = 0; i < 11; ++i) codes.push_back (KeyPress::F25Key + i);
-    for (int i = 0; i < 10; ++i) codes.push_back (KeyPress::numberPad0 + i);
+    using K = kf::ui::Key;
+    using M = kf::ui::Modifiers;
+    std::vector<int> codes { K::space, K::escape, K::enter, K::tab, K::deleteForward, K::backspace, K::insert, K::up, K::down, K::left,
+                             K::right, K::pageUp, K::pageDown, K::home, K::end, K::play, K::stop, K::fastForward, K::rewind,
+                             K::numberPadAdd, K::numberPadSubtract, K::numberPadMultiply, K::numberPadDivide,
+                             K::numberPadSeparator, K::numberPadDecimalPoint, K::numberPadEquals, K::numberPadDelete };
+    for (int i = 0; i < 35; ++i) codes.push_back (K::F1 + i);
+    for (int i = 0; i < 10; ++i) codes.push_back (K::numberPad0 + i);
+   #if KF_MAC
+    // The Mac has no Insert key: what comes for it is JUCE's -1, kept as JUCE had it (toKf).
+    std::replace (codes.begin(), codes.end(), (int) K::insert, -1);
+   #endif
     for (int c = 33; c < 127; ++c) codes.push_back (c);
-    const int mods[] = { 0, ModifierKeys::shiftModifier, ModifierKeys::commandModifier, ModifierKeys::altModifier, ModifierKeys::ctrlModifier,
-                         ModifierKeys::commandModifier | ModifierKeys::shiftModifier,
-                         ModifierKeys::ctrlModifier | ModifierKeys::altModifier | ModifierKeys::shiftModifier };
-    int checked = 0, differ = 0;
+    const int mods[] = { 0, M::shift, M::command, M::alt, M::ctrl, M::command | M::shift, M::ctrl | M::alt | M::shift };
+    auto said = [] (const K& k) { return std::to_string (k.code()) + " " + std::to_string (k.modifiers().flags); };
+    std::vector<std::string> juceLines, ownLines;
     for (int code : codes)
         for (int m : mods)
-            for (juce_wchar typed : { (juce_wchar) 0, (juce_wchar) '/' })
+            for (char32_t typed : { (char32_t) 0, (char32_t) '/' })
             {
-                const KeyPress juce (code, ModifierKeys (m), typed);
-                const auto own = uikf::toKf (juce);
-                const auto text = juce.getTextDescription();
-                const auto ownText = own.description();
-                const auto back = KeyPress::createFromDescription (text);
-                const auto ownBack = uikf::toJuce (kf::ui::Key::fromDescription (ownText));
-                const bool same = ownText == kf::String (text.toStdString())
-                               && ownBack.getKeyCode() == back.getKeyCode()
-                               && ownBack.getModifiers() == back.getModifiers()
-                               && uikf::toJuce (own) == juce;
-                if (! same && ++differ <= 8)
-                    std::printf ("    %s: JUCE's \"%s\" -> %d %d, Kalibre's \"%s\" -> %d %d\n", text.toRawUTF8(), text.toRawUTF8(),
-                                 back.getKeyCode(), back.getModifiers().getRawFlags(), ownText.toRawUTF8(), ownBack.getKeyCode(),
-                                 ownBack.getModifiers().getRawFlags());
-                ++checked;
+                const K own (code, M (m), typed);
+                const auto text = own.description();
+                ownLines.push_back (said (own) + ": \"" + text.toStdString() + "\" -> " + said (K::fromDescription (text)));
+               #if KALIBRE_TESTS_ASK_JUCE
+                const auto juce = uikf::toJuce (own);
+                const auto juceText = juce.getTextDescription();
+                juceLines.push_back (said (own) + ": \"" + juceText.toStdString() + "\" -> " + said (uikf::toKf (KeyPress::createFromDescription (juceText))));
+               #endif
             }
-    std::printf ("    %d keys written and read, %d differ from JUCE's\n", checked, differ);
-    CHECK (checked > 2000);
-    CHECK_EQ (differ, 0);
+    std::printf ("    %d keys written and read\n", (int) ownLines.size());
+    CHECK (ownLines.size() > 2000);
 
     // Matching: Kalibre's answer is JUCE's, for pairs of keys alike and not.
-    const KeyPress pairs[][2] = {
-        { KeyPress ('a'), KeyPress ('A') }, { KeyPress ('a', {}, 'a'), KeyPress ('A', {}, 'A') }, { KeyPress ('a', {}, 'a'), KeyPress ('A') },
-        { KeyPress ('S', ModifierKeys::commandModifier, 0), KeyPress ('S') }, { KeyPress (KeyPress::F1Key), KeyPress (KeyPress::F2Key) },
-        { KeyPress (KeyPress::spaceKey, ModifierKeys::shiftModifier, 0), KeyPress (KeyPress::spaceKey, ModifierKeys::shiftModifier, ' ') },
+    const std::pair<K, K> pairs[] = {
+        { K ('a'), K ('A') }, { K ('a', {}, 'a'), K ('A', {}, 'A') }, { K ('a', {}, 'a'), K ('A') },
+        { K ('S', M (M::command), 0), K ('S') }, { K (K::F1), K (K::F1 + 1) },
+        { K (K::space, M (M::shift), 0), K (K::space, M (M::shift), ' ') },
     };
-    for (auto& p : pairs)
-        CHECK ((uikf::toKf (p[0]) == uikf::toKf (p[1])) == (p[0] == p[1]));
+    for (auto& [a, b] : pairs)
+    {
+        const auto head = said (a) + " " + std::to_string ((int) a.character()) + " and " + said (b) + " " + std::to_string ((int) b.character()) + ": ";
+        ownLines.push_back (head + (a == b ? "match" : "differ"));
+       #if KALIBRE_TESTS_ASK_JUCE
+        juceLines.push_back (head + (uikf::toJuce (a) == uikf::toJuce (b) ? "match" : "differ"));
+       #endif
+    }
+    CHECK_EQ (testing::keptUi::linesApart ("ui/keys", ownLines, juceLines), 0);
 }
 
 namespace
@@ -273,15 +278,24 @@ TEST ("ui (0197, layer 2): the keys the musician chose are kept in Keys.json as 
     keys.set ("mixer", kf::ui::Key ('m'));
     keys.set ("left", kf::ui::Key (kf::ui::Key::F1 + 4, cmd | shift));
     keys.set ("play", {});
+    // A key as JUCE's KeyPress::operator== matched it: a letter whatever its case, no character.
+    auto matched = [] (const kf::ui::Key& k)
+    {
+        const int c = k.code() >= 'a' && k.code() <= 'z' ? k.code() - 'a' + 'A' : k.code();
+        return k.isValid() ? std::to_string (c) + " " + std::to_string (k.modifiers().flags) : std::string ("none");
+    };
+    std::vector<std::string> juceLines, ownLines;
+    const auto written = keys.file.loadFileAsString();
+    std::printf ("    %s\n", written.replace ("\n", " ").toRawUTF8());
+    for (auto& line : kf::fromLines (written)) ownLines.push_back ("file: " + line.toStdString());
+   #if KALIBRE_TESTS_ASK_JUCE
     // JUCE's way, as Keys was before: a DynamicObject of descriptions through JSON::toString.
     DynamicObject::Ptr o = new DynamicObject();
     o->setProperty ("play", String());
     o->setProperty ("mixer", KeyPress ('m').getTextDescription());
     o->setProperty ("left", KeyPress (KeyPress::F5Key, ModifierKeys (ModifierKeys::commandModifier | ModifierKeys::shiftModifier), 0).getTextDescription());
-    const auto juceText = JSON::toString (var (o.get()));
-    const auto written = keys.file.loadFileAsString();
-    std::printf ("    %s\n", written.replace ("\n", " ").toRawUTF8());
-    CHECK_EQ (String (written.toStdString()), juceText);
+    for (auto& line : StringArray::fromLines (JSON::toString (var (o.get())))) juceLines.push_back ("file: " + line.toStdString());
+   #endif
     // Read back, and a file JUCE wrote with its other spellings.
     Keys again;
     again.add ("play", "Play or Stop", kf::ui::Key (kf::ui::Key::space), [] {});
@@ -290,15 +304,22 @@ TEST ("ui (0197, layer 2): the keys the musician chose are kept in Keys.json as 
     again.add ("left", "Left", kf::ui::Key (kf::ui::Key::left, shift), [] {});
     again.file = keys.file;
     again.load();
-    CHECK (! again.keyFor ("play").isValid());
-    CHECK (again.keyFor ("undo") == kf::ui::Key ('Z', cmd));
-    CHECK (again.keyFor ("mixer") == uikf::toKf (KeyPress ('m')));
-    CHECK (uikf::toJuce (again.keyFor ("left")) == KeyPress::createFromDescription (o->getProperty ("left").toString()));
+    for (const char* id : { "play", "undo", "mixer", "left" }) ownLines.push_back (std::string ("read: ") + id + " " + matched (again.keyFor (id)));
+   #if KALIBRE_TESTS_ASK_JUCE
+    juceLines.push_back ("read: play none");
+    juceLines.push_back ("read: undo " + matched (kf::ui::Key ('Z', cmd)));
+    juceLines.push_back ("read: mixer " + matched (uikf::toKf (KeyPress ('m'))));
+    juceLines.push_back ("read: left " + matched (uikf::toKf (KeyPress::createFromDescription (o->getProperty ("left").toString()))));
+   #endif
     folder.getChildFile ("Keys.json").replaceWithText ("{\"undo\": \"Cmd+Option+U\", \"mixer\": \"shift + cursor up\"}");
     again.load();
-    CHECK (uikf::toJuce (again.keyFor ("undo")) == KeyPress::createFromDescription ("Cmd+Option+U"));
-    CHECK (uikf::toJuce (again.keyFor ("mixer")) == KeyPress::createFromDescription ("shift + cursor up"));
+    for (const char* id : { "undo", "mixer" }) ownLines.push_back (std::string ("JUCE's spellings: ") + id + " " + matched (again.keyFor (id)));
+   #if KALIBRE_TESTS_ASK_JUCE
+    juceLines.push_back ("JUCE's spellings: undo " + matched (uikf::toKf (KeyPress::createFromDescription ("Cmd+Option+U"))));
+    juceLines.push_back ("JUCE's spellings: mixer " + matched (uikf::toKf (KeyPress::createFromDescription ("shift + cursor up"))));
+   #endif
     folder.deleteRecursively();
+    CHECK_EQ (testing::keptUi::linesApart ("ui/keys-json", ownLines, juceLines), 0);
 }
 
 TEST ("ui (0197, layer 2): a view's carrier is found from the view, its children's too, so a menu opens beside the view and not at the pointer")
