@@ -10,13 +10,12 @@
 #include "Edit.h"
 #include "Engine.h"
 #include "MainWindow.h"
-#include "MainComponent.h"
 #include "SettingsWindow.h"
 #include "SwipeWatch.h"
 #include "PluginManager.h"
 #include "Theme.h"
-#include "JuceLook.h"
-#include "UiJuce.h"
+#include "TheLook.h"
+#include "Uikf.h"
 #include "Window.h"
 #include "NativeChild.h"
 
@@ -26,7 +25,6 @@
 #include <string>
 
 using namespace kal;
-using namespace juce;
 
 namespace
 {
@@ -66,8 +64,7 @@ DeviceRack* findRack (kf::ui::View& v)
 
 TEST ("UAT 16 December: in Kalibre's own main window a plug-in's window in the rack is drawn, not left blank (the musician's report: every panel empty)")
 {
-    theme::JuceLook look;
-    LookAndFeel::setDefaultLookAndFeel (&look);
+    kal::testing::TheLook look;
     {
         PluginManager plugins;
         Engine engine (plugins);
@@ -80,7 +77,7 @@ TEST ("UAT 16 December: in Kalibre's own main window a plug-in's window in the r
         c.refresh();
         MainWindow window (c, false);
         auto* own = window.ownWindow();
-        if (own == nullptr) { CHECK (false); window.setVisible (false); LookAndFeel::setDefaultLookAndFeel (nullptr); return; }   // always Kalibre's own (JUCE's windows gone, 0199 layer 7)
+        if (own == nullptr) { CHECK (false); window.setVisible (false); return; }   // always Kalibre's own (JUCE's windows gone, 0199 layer 7)
         MainView& view = window.view();
         view.showLowerZone();
         kf::messages::runDispatchLoopUntil (200);
@@ -91,7 +88,7 @@ TEST ("UAT 16 December: in Kalibre's own main window a plug-in's window in the r
         const Id dev = c.project.track (t)->devices.empty() ? Id() : c.project.track (t)->devices.front().id;
         auto* editor = rack != nullptr ? rack->editorOf (dev) : nullptr;
         CHECK (editor != nullptr);
-        if (editor == nullptr) { window.setVisible (false); LookAndFeel::setDefaultLookAndFeel (nullptr); return; }
+        if (editor == nullptr) { window.setVisible (false); return; }
         // Its window: in the panel, shown, and in the part of the window the panel shows
         // (in the panel's clip, a view of Kalibre's own since 0199 layer 7, piece 6).
         if (auto* panel = rack->panelOf (dev))
@@ -112,12 +109,12 @@ TEST ("UAT 16 December: in Kalibre's own main window a plug-in's window in the r
         for (int i = 0; i < 20 && probe.painted == 0; ++i) kf::messages::runDispatchLoopUntil (50);
         CHECK (probe.painted > 0);
         if (probe.painted == 0)   // what hides it, from the plug-in's view to the window
-            if (auto* carrier = uikf::componentOf (*editor); carrier != nullptr && carrier->getPeer() != nullptr)
-                std::printf ("%s", chainOf ((__bridge NSView*) carrier->getPeer()->getNativeHandle()).c_str());
+            for (NSWindow* w in [NSApp windows])   // each window's own views (JUCE's carrier gone, 0199 layer 7, piece 8)
+                for (NSView* v in [[w contentView] subviews])
+                    std::printf ("%s", chainOf (v).c_str());
         editor->remove (probe);
         window.setVisible (false);
     }
-    LookAndFeel::setDefaultLookAndFeel (nullptr);
 }
 
 TEST ("UAT 16 December: a menu of the Mac's menu bar asked to be made again while it's open (its words changed: Automate Cutoff) keeps its items, their words changed where they are, not taken out from under it (the Automation menu drawn as an empty box)")
