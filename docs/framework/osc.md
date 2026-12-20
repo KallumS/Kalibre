@@ -94,6 +94,16 @@ The ports are the musician's (Settings > Control Surfaces).
 Not copied from JUCE's: a read error (-1) taken for a huge packet by JUCE's
 receiver; Kalibre's reads only what came.
 
+Since piece 8 of layer 7 (20 December), JUCE's answers are kept
+(`Tests/App/References/network/`): the cases are made in Kalibre's types,
+JUCE's copies made of them while JUCE is here; for each, JUCE's bytes and
+what JUCE's own receiver made of Kalibre's (`osc-written.txt`), JUCE's
+reading of each spoilt packet (`osc-spoilt.txt`), of each pattern and
+address (`osc-patterns.txt`) and of each time tag (`time-tags.txt`), a
+line a case as its fingerprint. Kalibre's sender and receiver talk to
+each other as well as to JUCE's, so they're still checked once JUCE is
+gone.
+
 ## Measures
 
 None: a message is a few bytes, read in microseconds.

@@ -62,6 +62,11 @@ None.
 | The MCP server's check of a web page's origin | "agents: Kalibre listens on this Mac only when switched on; a web page is refused; …" | passes | passes |
 | Mail addresses and the browser opened | by hand: Help > Kalibre on GitHub | passes | not tried by a test |
 
+Since piece 8 of layer 7 (20 December), JUCE's answers for the 30,000
+addresses are kept (`Tests/App/References/network/urls.txt`, a line a
+case: written with and without parameters, domain, scheme, port, path,
+parameters, escaped four ways and unescaped).
+
 ## Measures
 
 None.

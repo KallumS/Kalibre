@@ -41,6 +41,10 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
   while it's here. The X/Y Morph's and Multiband's window tests check the
   middle of the screen where the tests aren't the program in front (CI's
   Mac), as JUCE's windows opened then.
+- The network tests (OSC, sockets, other programs, system libraries,
+  addresses, JSON) no longer need JUCE either: JUCE's answers kept, its
+  own conversations a file per system, and Kalibre's sockets and OSC also
+  talking to each other.
 - The tests of streams, zips, dates, files, threads, messages and timers
   no longer need JUCE (0199 layer 7, piece 8): JUCE's answers are kept in
   files, and every system checks Kalibre's against them. Nothing changes

@@ -87,6 +87,14 @@ Not copied from JUCE's: SIGPIPE; a connection accepted just as its listener
 closes is closed (JUCE's leaks it). Only this computer's addresses are
 used by the tests.
 
+Since piece 8 of layer 7 (20 December), JUCE's own conversations, its
+listener with its client and its datagram sockets with each other, are
+kept a file per system (`Tests/App/References/network/tcp-mac.txt`,
+`udp-mac.txt`: they rest on the system's own sockets), and Kalibre's with
+Kalibre's must say the same, as must Kalibre's with JUCE's while JUCE is
+here. Each conversation, JUCE's and Kalibre's, must also go as it should
+(a block read whole, refused at once, the end read).
+
 ## Measures
 
 None yet.

@@ -6,31 +6,53 @@
 // own), refused, closed and timed out as JUCE's; programs run, read, killed and their exit
 // codes as JUCE's ChildProcess; system libraries opened as JUCE's DynamicLibrary; addresses
 // read, escaped and unescaped as JUCE's URL; JSON read as JUCE's var reads it.
+//
+// JUCE's answers are kept (0199 layer 7, piece 8: Tests/App/References/network/), and
+// Kalibre's are checked against them on every system, JUCE asked too while it's here. The
+// OSC cases are made in Kalibre's types (JUCE's copies made of them, to be asked); the
+// sockets' and programs' conversations, JUCE's with itself, a file per system (they rest on
+// the system's own sockets and shell), and Kalibre talks to itself as well as to JUCE.
 #include "Check.h"
 #include "Messages.h"
 #include "BuiltFor.h"   // KF_MAC, KF_WINDOWS, KF_LINUX (0199 layer 7)
+#include "Files.h"
 #include "Json.h"
+#include "Maths.h"
 #include "Osc.h"
 #include "Programs.h"
+#include "References.h"
 #include "Sockets.h"
 #include "Url.h"
 
-#include <juce_core/juce_core.h>
-#include <juce_events/juce_events.h>
-#include <juce_osc/juce_osc.h>
+#if KALIBRE_TESTS_ASK_JUCE
+ #include <juce_core/juce_core.h>
+ #include <juce_events/juce_events.h>
+ #include <juce_osc/juce_osc.h>
+#endif
 
 #include <algorithm>
 #include <atomic>
 #include <chrono>
 #include <condition_variable>
+#include <cstdio>
 #include <cstring>
 #include <deque>
+#include <functional>
 #include <mutex>
+#include <optional>
 #include <random>
 #include <thread>
 
+#if KF_WINDOWS
+ #include <windows.h>
+#else
+ #include <dlfcn.h>
+#endif
+
 namespace
 {
+namespace refs = kal::testing::references;
+
 int failures = 0;
 void same (bool ok, const char* what, const std::string& detail = {})
 {
@@ -39,11 +61,29 @@ void same (bool ok, const char* what, const std::string& detail = {})
     const auto line = std::string ("  differs: ") + what + " " + detail.substr (0, 400) + "\n";
     std::printf ("%s", line.c_str());
     // Kept in the scratch folder's "network differ.txt" too.
-    juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("KalibreTests").getChildFile ("network differ.txt")
-        .appendText (juce::String::fromUTF8 (line.data(), (int) line.size()), false, false, "\n");
+    const auto folder = kf::File::getSpecialLocation (kf::File::tempDirectory).getChildFile ("KalibreTests");
+    folder.createDirectory();
+    folder.getChildFile ("network differ.txt").appendText (kf::String (line), false, false, "\n");
 }
 
-juce::String asJuce (const std::string& s) { const char* p = s.data(); return juce::String (juce::CharPointer_UTF8 (p), juce::CharPointer_UTF8 (p + s.size())); }
+// Kalibre's lines against JUCE's kept ones, a few shown.
+int apart (const char* name, const std::vector<std::string>& ours)
+{
+    const int n = refs::differingLines (name, ours);
+    std::printf ("  %s: %d of %d apart from JUCE's\n", name, n, (int) ours.size());
+    return n;
+}
+
+// The same for words kept whole (a conversation), this system's.
+int apartFromWords (const std::vector<std::string>& theirs, const std::vector<std::string>& ours, const char* what)
+{
+    int n = theirs.size() == ours.size() ? 0 : 1;
+    if (n != 0) std::printf ("  %s: %d lines, JUCE's %d\n", what, (int) ours.size(), (int) theirs.size());
+    for (size_t i = 0; i < ours.size() && i < theirs.size(); ++i)
+        if (ours[i] != theirs[i] && ++n <= 6) std::printf ("  %s, %d: Kalibre's \"%s\", JUCE's \"%s\"\n", what, (int) i, ours[i].c_str(), theirs[i].c_str());
+    return n;
+}
+
 std::string hex (const std::string& b)
 {
     static const char* d = "0123456789abcdef";
@@ -52,15 +92,22 @@ std::string hex (const std::string& b)
     return out;
 }
 std::string hexOf (std::uint64_t v) { char b[32]; std::snprintf (b, sizeof b, "%llx", (unsigned long long) v); return b; }
+std::string exactly (double v) { if (v != v) return "nan"; char b[48]; std::snprintf (b, sizeof b, "%a", v); return b; }
+
+#if KALIBRE_TESTS_ASK_JUCE
+juce::String asJuce (const std::string& s) { const char* p = s.data(); return juce::String (juce::CharPointer_UTF8 (p), juce::CharPointer_UTF8 (p + s.size())); }
+#endif
 
 //==============================================================================
-// OSC made by chance, the same in JUCE's and kf's.
+// OSC made by chance, in Kalibre's types. Each draw is a step of its own: C++ leaves the
+// order of a call's arguments, and of + and |'s two sides, to the compiler (Build 908).
 struct Rng
 {
     std::mt19937 r;
     explicit Rng (unsigned seed) : r (seed) {}
     int upTo (int n) { return (int) (r() % (unsigned) n); }
     bool chance (int inN) { return upTo (inN) == 0; }
+    std::uint64_t sixtyFour() { const auto high = (std::uint64_t) r() << 32; return high | r(); }
 };
 
 std::string randomText (Rng& g, int most, bool broken)
@@ -91,107 +138,66 @@ std::string randomAddress (Rng& g)
     return s;
 }
 
-using JuceMessage = juce::OSCMessage;
-using KfMessage = kf::osc::Message;
-
-void addArgument (Rng& g, JuceMessage& j, KfMessage& k)
+void addArgument (Rng& g, kf::osc::Message& k)
 {
     switch (g.upTo (5))
     {
-        case 0: { const auto v = (std::int32_t) g.r(); j.addInt32 (v); k.addInt32 (v); break; }
+        case 0: k.addInt32 ((std::int32_t) g.r()); break;
         case 1:
         {
             std::uint32_t bits = g.r();
             if (g.chance (3)) { const float f = (float) (g.upTo (20000) - 10000) / 7.0f; std::memcpy (&bits, &f, 4); }
             float f; std::memcpy (&f, &bits, 4);
             if (f != f) { bits = 0x7fc00000u; std::memcpy (&f, &bits, 4); }   // one quiet NaN
-            j.addFloat32 (f); k.addFloat32 (f);
+            k.addFloat32 (f);
             break;
         }
-        case 2: { const auto s = randomText (g, 12, false); j.addString (asJuce (s)); k.addString (kf::String (s)); break; }
+        case 2: k.addString (kf::String (randomText (g, 12, false))); break;
         case 3:
         {
             const int n = g.upTo (40);
-            juce::MemoryBlock m;
             kf::osc::Blob b;
-            for (int i = 0; i < n; ++i) { const auto c = (std::uint8_t) g.r(); m.append (&c, 1); b.push_back (c); }
-            j.addBlob (m); k.addBlob (b);
+            for (int i = 0; i < n; ++i) b.push_back ((std::uint8_t) g.r());
+            k.addBlob (b);
             break;
         }
-        default:
-        {
-            const auto c = (std::uint32_t) g.r();
-            j.addColour (juce::OSCColour::fromInt32 (c)); k.addColour (kf::osc::Colour::fromInt32 (c));
-            break;
-        }
+        default: k.addColour (kf::osc::Colour::fromInt32 ((std::uint32_t) g.r())); break;
     }
 }
 
-// A valid pattern (JUCE's constructor throws on any other).
+// A valid pattern (JUCE's constructor throws on any other; Kalibre's says so, as JUCE's
+// does: the patterns' test).
 std::string validAddress (Rng& g)
 {
     for (;;)
     {
         const auto a = randomAddress (g);
-        try { juce::OSCAddressPattern p (asJuce (a)); return a; } catch (const juce::OSCFormatError&) {}
+        if (kf::osc::AddressPattern (kf::String (a)).isValid()) return a;
     }
 }
 
-std::pair<JuceMessage, KfMessage> randomMessage (Rng& g)
+kf::osc::Message randomMessage (Rng& g)
 {
-    const auto a = validAddress (g);
-    std::pair<JuceMessage, KfMessage> m { JuceMessage (juce::OSCAddressPattern (asJuce (a))), KfMessage (kf::osc::AddressPattern (kf::String (a))) };
+    kf::osc::Message m ((kf::osc::AddressPattern (kf::String (validAddress (g)))));
     const int n = g.upTo (6);
-    for (int i = 0; i < n; ++i) addArgument (g, m.first, m.second);
+    for (int i = 0; i < n; ++i) addArgument (g, m);
     return m;
 }
 
-std::pair<juce::OSCBundle, kf::osc::Bundle> randomBundle (Rng& g, int depth)
+kf::osc::Bundle randomBundle (Rng& g, int depth)
 {
-    const auto tt = g.chance (3) ? (std::uint64_t) 1 : ((std::uint64_t) g.r() << 32) | g.r();
-    std::pair<juce::OSCBundle, kf::osc::Bundle> b { juce::OSCBundle (juce::OSCTimeTag (tt)), kf::osc::Bundle (kf::osc::TimeTag (tt)) };
+    const auto tt = g.chance (3) ? (std::uint64_t) 1 : g.sixtyFour();
+    kf::osc::Bundle b ((kf::osc::TimeTag (tt)));
     const int n = g.upTo (4);
     for (int i = 0; i < n; ++i)
     {
-        if (depth < 3 && g.chance (3))
-        {
-            auto inner = randomBundle (g, depth + 1);
-            b.first.addElement (inner.first);
-            b.second.addElement (inner.second);
-        }
-        else
-        {
-            auto m = randomMessage (g);
-            b.first.addElement (m.first);
-            b.second.addElement (m.second);
-        }
+        if (depth < 3 && g.chance (3)) b.addElement (randomBundle (g, depth + 1));
+        else b.addElement (randomMessage (g));
     }
     return b;
 }
 
-// What a message or bundle holds, in words, for either.
-std::string describe (const juce::OSCMessage& m)
-{
-    std::string s = "M " + m.getAddressPattern().toString().toStdString() + " [";
-    for (auto& a : m)
-    {
-        s += a.getType();
-        s += ':';
-        if (a.isInt32()) s += std::to_string (a.getInt32());
-        else if (a.isFloat32()) { std::uint32_t u; const float f = a.getFloat32(); std::memcpy (&u, &f, 4); s += hexOf (u); }
-        else if (a.isString()) s += hex (a.getString().toStdString());
-        else if (a.isBlob()) s += hex (std::string ((const char*) a.getBlob().getData(), a.getBlob().getSize()));
-        else if (a.isColour()) s += hexOf (a.getColour().toInt32());
-        s += ',';
-    }
-    return s + "]";
-}
-std::string describe (const juce::OSCBundle& b)
-{
-    std::string s = "B " + hexOf (b.getTimeTag().getRawTimeTag()) + " {";
-    for (auto& e : b) s += (e.isBundle() ? describe (e.getBundle()) : describe (e.getMessage())) + ";";
-    return s + "}";
-}
+// What a message or bundle holds, in words.
 std::string describe (const kf::osc::Message& m)
 {
     std::string s = "M " + m.getAddressPattern().toString().toStdString() + " [";
@@ -218,6 +224,55 @@ std::string describe (const std::optional<kf::osc::Bundle::Element>& e)
 {
     if (! e) return "format error";
     return e->isBundle() ? describe (e->getBundle()) : describe (e->getMessage());
+}
+
+#if KALIBRE_TESTS_ASK_JUCE
+std::string describe (const juce::OSCMessage& m)
+{
+    std::string s = "M " + m.getAddressPattern().toString().toStdString() + " [";
+    for (auto& a : m)
+    {
+        s += a.getType();
+        s += ':';
+        if (a.isInt32()) s += std::to_string (a.getInt32());
+        else if (a.isFloat32()) { std::uint32_t u; const float f = a.getFloat32(); std::memcpy (&u, &f, 4); s += hexOf (u); }
+        else if (a.isString()) s += hex (a.getString().toStdString());
+        else if (a.isBlob()) s += hex (std::string ((const char*) a.getBlob().getData(), a.getBlob().getSize()));
+        else if (a.isColour()) s += hexOf (a.getColour().toInt32());
+        s += ',';
+    }
+    return s + "]";
+}
+std::string describe (const juce::OSCBundle& b)
+{
+    std::string s = "B " + hexOf (b.getTimeTag().getRawTimeTag()) + " {";
+    for (auto& e : b) s += (e.isBundle() ? describe (e.getBundle()) : describe (e.getMessage())) + ";";
+    return s + "}";
+}
+
+// JUCE's copy of one of Kalibre's, made by JUCE's own calls.
+juce::OSCMessage juceOf (const kf::osc::Message& m)
+{
+    juce::OSCMessage j ((juce::OSCAddressPattern (asJuce (m.getAddressPattern().toString().toStdString()))));
+    for (auto& a : m)
+    {
+        if (a.isInt32()) j.addInt32 (a.getInt32());
+        else if (a.isFloat32()) j.addFloat32 (a.getFloat32());
+        else if (a.isString()) j.addString (asJuce (a.getString().toStdString()));
+        else if (a.isBlob()) { juce::MemoryBlock b (a.getBlob().data(), a.getBlob().size()); j.addBlob (b); }
+        else if (a.isColour()) j.addColour (juce::OSCColour::fromInt32 (a.getColour().toInt32()));
+    }
+    return j;
+}
+juce::OSCBundle juceOf (const kf::osc::Bundle& b)
+{
+    juce::OSCBundle j ((juce::OSCTimeTag (b.getTimeTag().getRawTimeTag())));
+    for (auto& e : b)
+    {
+        if (e.isBundle()) j.addElement (juceOf (e.getBundle()));
+        else j.addElement (juceOf (e.getMessage()));
+    }
+    return j;
 }
 
 //==============================================================================
@@ -275,57 +330,89 @@ struct JuceWire : private juce::OSCReceiver::Listener<juce::OSCReceiver::Realtim
         return s;
     }
 };
+#endif
 } // namespace
 
 TEST ("stage 6 (0199, layer 6): kf's OSC messages and bundles are JUCE's to the byte, and each reads the other's, on 3,000 made by chance (time tags too)")
 {
     failures = 0;
+   #if KALIBRE_TESTS_ASK_JUCE
     JuceWire juce;
     kf::DatagramSocket out (false);
+    std::vector<std::string> juces;
+   #endif
+    std::vector<std::string> ours;
     Rng g (199);
     int compared = 0, unreadable = 0;
     for (int round = 0; round < 3000; ++round)
     {
-        std::string juceBytes, kfBytes, original;
+        std::string kfBytes, original;
+       #if KALIBRE_TESTS_ASK_JUCE
+        std::string juceBytes;
+       #endif
         if (g.chance (3))
         {
-            auto b = randomBundle (g, 0);
-            original = describe (b.second);
-            same (describe (b.first) == original, "a bundle built alike", original);
-            juceBytes = juce.bytesOf (b.first);
-            kfBytes = kf::osc::write (b.second);
+            const auto b = randomBundle (g, 0);
+            original = describe (b);
+            kfBytes = kf::osc::write (b);
+           #if KALIBRE_TESTS_ASK_JUCE
+            const auto j = juceOf (b);
+            same (describe (j) == original, "a bundle built alike", original);
+            juceBytes = juce.bytesOf (j);
+           #endif
         }
         else
         {
-            auto m = randomMessage (g);
-            original = describe (m.second);
-            same (describe (m.first) == original, "a message built alike", original);
-            juceBytes = juce.bytesOf (m.first);
-            kfBytes = kf::osc::write (m.second);
+            const auto m = randomMessage (g);
+            original = describe (m);
+            kfBytes = kf::osc::write (m);
+           #if KALIBRE_TESTS_ASK_JUCE
+            const auto j = juceOf (m);
+            same (describe (j) == original, "a message built alike", original);
+            juceBytes = juce.bytesOf (j);
+           #endif
         }
-        same (kfBytes == juceBytes, "written", original + " kf " + hex (kfBytes).substr (0, 120) + " JUCE " + hex (juceBytes).substr (0, 120));
-        // Each reads the other's as it reads its own. JUCE's can't read an empty blob at the very
-        // end of a packet (it asks for 3 bytes more): kf's reads it as JUCE's does, an error.
+        // Kalibre's bytes, and what reading them gives; JUCE's bytes, and what JUCE's own
+        // receiver made of Kalibre's. JUCE's can't read an empty blob at the very end of a
+        // packet (it asks for 3 bytes more): Kalibre's reads it as JUCE's does, an error.
+        const auto ownRead = describe (kf::osc::read (kfBytes.data(), kfBytes.size()));
+        ours.push_back (hex (kfBytes) + " " + ownRead);
+       #if KALIBRE_TESTS_ASK_JUCE
         const auto juceRead = juce.readByJuce (out, kfBytes);
+        juces.push_back (hex (juceBytes) + " " + juceRead);
         same (describe (kf::osc::read (juceBytes.data(), juceBytes.size())) == juceRead, "kf reading JUCE's", original + " JUCE: " + juceRead);
-        same (describe (kf::osc::read (kfBytes.data(), kfBytes.size())) == juceRead, "kf reading its own", original + " JUCE: " + juceRead);
-        if (juceRead == original) ++compared;
+       #endif
+        if (ownRead == original) ++compared;
         else
         {
             ++unreadable;
-            same (juceRead == "format error" && original.find ("b:,]") != std::string::npos, "JUCE not reading its own", original);
+            same (ownRead == "format error" && original.find ("b:,]") != std::string::npos, "not read as made", original);
         }
     }
     // Time tags from dates and back, as JUCE's.
+    std::vector<std::string> ourTags;
+   #if KALIBRE_TESTS_ASK_JUCE
+    std::vector<std::string> juceTags;
+   #endif
     for (int i = 0; i < 20000; ++i)
     {
         const auto ms = (std::int64_t) (g.r() % 8000000000000ULL) - 2000000000000LL;
-        same (kf::osc::TimeTag (kf::Time (ms)).getRawTimeTag() == juce::OSCTimeTag (juce::Time (ms)).getRawTimeTag(), "a time tag from a date", std::to_string (ms));
-        const auto raw = ((std::uint64_t) g.r() << 32) | g.r();
-        same (kf::osc::TimeTag (raw).toTime().toMilliseconds() == juce::OSCTimeTag (raw).toTime().toMilliseconds(), "a date from a time tag", hexOf (raw));
+        const auto raw = g.sixtyFour();
+        ourTags.push_back (hexOf (kf::osc::TimeTag (kf::Time (ms)).getRawTimeTag()) + " " + std::to_string (kf::osc::TimeTag (raw).toTime().toMilliseconds()));
+       #if KALIBRE_TESTS_ASK_JUCE
+        juceTags.push_back (hexOf (juce::OSCTimeTag (juce::Time (ms)).getRawTimeTag()) + " " + std::to_string (juce::OSCTimeTag (raw).toTime().toMilliseconds()));
+       #endif
     }
-    same (kf::osc::TimeTag().isImmediately() && kf::osc::TimeTag::immediately.getRawTimeTag() == juce::OSCTimeTag::immediately.getRawTimeTag(), "immediately");
-    std::printf ("  %d read back as made, %d not by JUCE either (an empty blob at the end)\n", compared, unreadable);
+    CHECK (kf::osc::TimeTag().isImmediately());
+    CHECK_EQ (kf::osc::TimeTag::immediately.getRawTimeTag(), (std::uint64_t) 1);
+   #if KALIBRE_TESTS_ASK_JUCE
+    CHECK_EQ (kf::osc::TimeTag::immediately.getRawTimeTag(), juce::OSCTimeTag::immediately.getRawTimeTag());
+    refs::keepLines ("network/osc-written.txt", juces);
+    refs::keepLines ("network/time-tags.txt", juceTags);
+   #endif
+    CHECK_EQ (apart ("network/osc-written.txt", ours), 0);
+    CHECK_EQ (apart ("network/time-tags.txt", ourTags), 0);
+    std::printf ("  %d read back as made, %d not (an empty blob at the end, not by JUCE either)\n", compared, unreadable);
     CHECK_EQ (compared + unreadable, 3000);
     CHECK (compared > 2500);
     CHECK_EQ (failures, 0);
@@ -334,28 +421,45 @@ TEST ("stage 6 (0199, layer 6): kf's OSC messages and bundles are JUCE's to the 
 TEST ("stage 6 (0199, layer 6): spoilt OSC packets are read as JUCE reads them: cut short, bytes changed, sizes wrong, unknown types, broken text, bundles 64 and 65 deep")
 {
     failures = 0;
+   #if KALIBRE_TESTS_ASK_JUCE
     JuceWire juce;
     kf::DatagramSocket out (false);
+    std::vector<std::string> juces;
+   #endif
+    std::vector<std::string> ours;
     Rng g (2026);
     int errors = 0, read = 0;
-    auto compare = [&] (const std::string& bytes, const char* what)
+    auto compare = [&] (const std::string& bytes)
     {
         if (bytes.size() < 4) return;   // JUCE's receiver passes these by
         const auto mine = describe (kf::osc::read (bytes.data(), bytes.size()));
-        const auto theirs = juce.readByJuce (out, bytes);
-        same (mine == theirs, what, hex (bytes).substr (0, 160) + " kf: " + mine.substr (0, 100) + " JUCE: " + theirs.substr (0, 100));
+        ours.push_back (mine);
+       #if KALIBRE_TESTS_ASK_JUCE
+        juces.push_back (juce.readByJuce (out, bytes));
+       #endif
         (mine == "format error" ? errors : read)++;
     };
     for (int round = 0; round < 2500; ++round)
     {
         std::string bytes;
-        if (g.chance (2)) bytes = kf::osc::write (randomBundle (g, 0).second);
-        else bytes = kf::osc::write (randomMessage (g).second);
+        if (g.chance (2)) bytes = kf::osc::write (randomBundle (g, 0));
+        else bytes = kf::osc::write (randomMessage (g));
         switch (g.upTo (7))
         {
             case 0: bytes.resize ((size_t) g.upTo ((int) bytes.size() + 1)); break;                       // cut short
-            case 1: for (int i = 0; i < 1 + g.upTo (3); ++i) bytes[(size_t) g.upTo ((int) bytes.size())] = (char) g.r(); break;   // bytes changed
-            case 2: bytes += std::string ((size_t) (1 + g.upTo (7)), (char) g.upTo (2)); break;           // too long
+            case 1:                                                                                       // bytes changed
+                for (int i = 0; i < 1 + g.upTo (3); ++i)
+                {
+                    const auto at = (size_t) g.upTo ((int) bytes.size());
+                    bytes[at] = (char) g.r();
+                }
+                break;
+            case 2:                                                                                       // too long
+            {
+                const auto n = (size_t) (1 + g.upTo (7));
+                bytes += std::string (n, (char) g.upTo (2));
+                break;
+            }
             case 3:   // a size or count changed: a 32-bit word made big, small or negative
             {
                 const auto at = (size_t) (g.upTo ((int) bytes.size() / 4 + 1) * 4);
@@ -380,7 +484,7 @@ TEST ("stage 6 (0199, layer 6): spoilt OSC packets are read as JUCE reads them: 
                 for (auto& c : bytes) c = g.chance (3) ? "/#,ifsbr"[g.upTo (8)] : (char) g.r();
                 break;
         }
-        compare (bytes, "a spoilt packet");
+        compare (bytes);
     }
     // Bundles inside bundles: 64 deep is read, 65 isn't (JUCE's limit).
     for (const int depth : { 1, 63, 64, 65, 80 })
@@ -388,9 +492,13 @@ TEST ("stage 6 (0199, layer 6): spoilt OSC packets are read as JUCE reads them: 
         kf::osc::Bundle b;
         b.addElement (kf::osc::Message ("/deep", (std::int32_t) depth));
         for (int i = 1; i < depth; ++i) { kf::osc::Bundle outer; outer.addElement (b); b = outer; }
-        compare (kf::osc::write (b), "nested bundles");
+        compare (kf::osc::write (b));
         same (kf::osc::read (kf::osc::write (b).data(), kf::osc::write (b).size()).has_value() == (depth <= 64), "nesting", std::to_string (depth));
     }
+   #if KALIBRE_TESTS_ASK_JUCE
+    refs::keepLines ("network/osc-spoilt.txt", juces);
+   #endif
+    CHECK_EQ (apart ("network/osc-spoilt.txt", ours), 0);
     std::printf ("  %d spoilt packets read as errors, %d read anyway, both as JUCE's\n", errors, read);
     CHECK (errors > 500);
     CHECK (read > 100);
@@ -413,6 +521,10 @@ TEST ("stage 6 (0199, layer 6): OSC addresses and patterns are made and matched 
         if (g.chance (60)) s += (char) (0x80 + g.upTo (0x40));
         return s;
     };
+    std::vector<std::string> ours;
+   #if KALIBRE_TESTS_ASK_JUCE
+    std::vector<std::string> juces;
+   #endif
     int matched = 0;
     for (int i = 0; i < 60000; ++i)
     {
@@ -436,27 +548,34 @@ TEST ("stage 6 (0199, layer 6): OSC addresses and patterns are made and matched 
                 }
             }
         }
-        std::unique_ptr<juce::OSCAddressPattern> jp;
-        std::unique_ptr<juce::OSCAddress> ja;
-        try { jp = std::make_unique<juce::OSCAddressPattern> (asJuce (p)); } catch (const juce::OSCFormatError&) {}
-        try { ja = std::make_unique<juce::OSCAddress> (asJuce (a)); } catch (const juce::OSCFormatError&) {}
-        const kf::osc::AddressPattern kp ((kf::String (p)));
-        const kf::osc::Address ka ((kf::String (a)));
-        same ((jp != nullptr) == kp.isValid(), "a pattern made", p);
-        same ((ja != nullptr) == ka.isValid(), "an address made", a);
-        if (jp && kp.isValid())
+        // Each side's answers: made or not, its words, wildcards, a match.
         {
-            same (jp->toString().toStdString() == kp.toString().toStdString(), "a pattern's words", p);
-            same (jp->containsWildcards() == kp.containsWildcards(), "wildcards", p);
+            const kf::osc::AddressPattern kp ((kf::String (p)));
+            const kf::osc::Address ka ((kf::String (a)));
+            std::string line = std::to_string (kp.isValid()) + std::to_string (ka.isValid());
+            if (kp.isValid()) line += " " + kp.toString().toStdString() + " " + std::to_string (kp.containsWildcards());
+            if (ka.isValid()) line += " " + ka.toString().toStdString();
+            if (kp.isValid() && ka.isValid()) { line += " " + std::to_string (kp.matches (ka)); matched += kp.matches (ka) ? 1 : 0; }
+            ours.push_back (line);
         }
-        if (ja && ka.isValid()) same (ja->toString().toStdString() == ka.toString().toStdString(), "an address's words", a);
-        if (jp && ja && kp.isValid() && ka.isValid())
+       #if KALIBRE_TESTS_ASK_JUCE
         {
-            const bool theirs = jp->matches (*ja);
-            same (theirs == kp.matches (ka), "a match", p + " against " + a);
-            matched += theirs ? 1 : 0;
+            std::unique_ptr<juce::OSCAddressPattern> jp;
+            std::unique_ptr<juce::OSCAddress> ja;
+            try { jp = std::make_unique<juce::OSCAddressPattern> (asJuce (p)); } catch (const juce::OSCFormatError&) {}
+            try { ja = std::make_unique<juce::OSCAddress> (asJuce (a)); } catch (const juce::OSCFormatError&) {}
+            std::string line = std::to_string (jp != nullptr) + std::to_string (ja != nullptr);
+            if (jp) line += " " + jp->toString().toStdString() + " " + std::to_string (jp->containsWildcards());
+            if (ja) line += " " + ja->toString().toStdString();
+            if (jp && ja) line += " " + std::to_string (jp->matches (*ja));
+            juces.push_back (line);
         }
+       #endif
     }
+   #if KALIBRE_TESTS_ASK_JUCE
+    refs::keepLines ("network/osc-patterns.txt", juces);
+   #endif
+    CHECK_EQ (apart ("network/osc-patterns.txt", ours), 0);
     // A few by hand, as JUCE's own tests have them.
     CHECK (kf::osc::AddressPattern ("/*/*put/fader[0-9]").matches ("/main/input/fader7"));
     CHECK (kf::osc::AddressPattern ("/{foo,bar}/x").matches ("/bar/x"));
@@ -469,70 +588,91 @@ TEST ("stage 6 (0199, layer 6): OSC addresses and patterns are made and matched 
 TEST ("stage 6 (0199, layer 6): kf's OSC sender and receiver talk to JUCE's on this computer, messages and bundles, on the message thread and at once")
 {
     failures = 0;
-    // kf's sender to JUCE's receiver, on the message thread.
-    struct Heard : juce::OSCReceiver::Listener<juce::OSCReceiver::MessageLoopCallback>
-    {
-        std::vector<std::string> said;
-        void oscMessageReceived (const juce::OSCMessage& m) override { said.push_back (describe (m)); }
-        void oscBundleReceived (const juce::OSCBundle& b) override { said.push_back (describe (b)); }
-    } heard;
-    juce::DatagramSocket juceIn (false);
-    juceIn.bindToPort (0, "127.0.0.1");
-    juce::OSCReceiver juceReceiver;
-    juceReceiver.addListener (&heard);
-    CHECK (juceReceiver.connectToSocket (juceIn));
-    kf::osc::Sender kfSender;
-    CHECK (kfSender.connect ("127.0.0.1", juceIn.getBoundPort()));
     Rng g (7);
     std::vector<std::string> sent;
-    for (int i = 0; i < 40; ++i)
+   #if KALIBRE_TESTS_ASK_JUCE
     {
-        if (i % 4 == 3) { auto b = randomBundle (g, 0); sent.push_back (describe (b.second)); CHECK (kfSender.send (b.second)); }
-        else { auto m = randomMessage (g); sent.push_back (describe (m.second)); CHECK (kfSender.send (m.second)); }
-        std::this_thread::sleep_for (std::chrono::milliseconds (2));
+        // kf's sender to JUCE's receiver, on the message thread.
+        struct Heard : juce::OSCReceiver::Listener<juce::OSCReceiver::MessageLoopCallback>
+        {
+            std::vector<std::string> said;
+            void oscMessageReceived (const juce::OSCMessage& m) override { said.push_back (describe (m)); }
+            void oscBundleReceived (const juce::OSCBundle& b) override { said.push_back (describe (b)); }
+        } heard;
+        juce::DatagramSocket juceIn (false);
+        juceIn.bindToPort (0, "127.0.0.1");
+        juce::OSCReceiver juceReceiver;
+        juceReceiver.addListener (&heard);
+        CHECK (juceReceiver.connectToSocket (juceIn));
+        kf::osc::Sender kfSender;
+        CHECK (kfSender.connect ("127.0.0.1", juceIn.getBoundPort()));
+        for (int i = 0; i < 40; ++i)
+        {
+            if (i % 4 == 3) { const auto b = randomBundle (g, 0); sent.push_back (describe (b)); CHECK (kfSender.send (b)); }
+            else { const auto m = randomMessage (g); sent.push_back (describe (m)); CHECK (kfSender.send (m)); }
+            std::this_thread::sleep_for (std::chrono::milliseconds (2));
+        }
+        for (int i = 0; i < 200 && heard.said.size() < sent.size(); ++i) kf::messages::runDispatchLoopUntil (10);
+        same (heard.said == sent, "JUCE hearing kf's sender", std::to_string (heard.said.size()));
+        juceReceiver.disconnect();
     }
-    for (int i = 0; i < 200 && heard.said.size() < sent.size(); ++i) kf::messages::runDispatchLoopUntil (10);
-    same (heard.said == sent, "JUCE hearing kf's sender", std::to_string (heard.said.size()));
-    juceReceiver.disconnect();
-
-    // JUCE's sender to kf's receiver: at once on its thread, then on the message thread.
-    kf::osc::Receiver kfReceiver;
-    std::vector<std::string> now, later;
-    std::mutex nowLock;
-    std::vector<std::string> addressed;
-    kfReceiver.onMessageNow = [&] (const kf::osc::Message& m) { const std::lock_guard<std::mutex> l (nowLock); now.push_back (describe (m)); };
-    kfReceiver.onBundleNow = [&] (const kf::osc::Bundle& b) { const std::lock_guard<std::mutex> l (nowLock); now.push_back (describe (b)); };
-    kfReceiver.onMessage = [&] (const kf::osc::Message& m) { CHECK (kf::messages::isThisTheMessageThread()); later.push_back (describe (m)); };
-    kfReceiver.onBundle = [&] (const kf::osc::Bundle& b) { later.push_back (describe (b)); };
-    kfReceiver.addListener ("/kalibre/play", [&] (const kf::osc::Message& m) { addressed.push_back (describe (m)); });
-    kf::DatagramSocket kfIn (false);
-    CHECK (kfIn.bindToPort (0, "127.0.0.1"));
-    CHECK (kfReceiver.connectToSocket (kfIn));
-    juce::OSCSender juceSender;
-    CHECK (juceSender.connect ("127.0.0.1", kfIn.getBoundPort()));
-    sent.clear();
-    for (int i = 0; i < 40; ++i)
+   #endif
+    // To Kalibre's receiver, at once on its thread, then on the message thread: from JUCE's
+    // sender while JUCE is here, and from Kalibre's own.
+    auto toKalibre = [&g, &sent] (const char* from, std::function<bool (int port)> connect,
+                                  std::function<bool (const kf::osc::Message&)> sendMessage, std::function<bool (const kf::osc::Bundle&)> sendBundle)
     {
-        if (i % 4 == 3) { auto b = randomBundle (g, 0); sent.push_back (describe (b.second)); CHECK (juceSender.send (b.first)); }
-        else { auto m = randomMessage (g); sent.push_back (describe (m.second)); CHECK (juceSender.send (m.first)); }
-        std::this_thread::sleep_for (std::chrono::milliseconds (2));
-    }
-    CHECK (juceSender.send (juce::OSCMessage ("/kalibre/p*", 1.0f)));
-    CHECK (juceSender.send (juce::OSCMessage ("/kalibre/stop", 1.0f)));
-    sent.push_back (describe (kf::osc::Message ("/kalibre/p*", 1.0f)));
-    sent.push_back (describe (kf::osc::Message ("/kalibre/stop", 1.0f)));
-    for (int i = 0; i < 200 && later.size() < sent.size(); ++i) kf::messages::runDispatchLoopUntil (10);
+        kf::osc::Receiver kfReceiver;
+        std::vector<std::string> now, later, addressed;
+        std::mutex nowLock;
+        kfReceiver.onMessageNow = [&] (const kf::osc::Message& m) { const std::lock_guard<std::mutex> l (nowLock); now.push_back (describe (m)); };
+        kfReceiver.onBundleNow = [&] (const kf::osc::Bundle& b) { const std::lock_guard<std::mutex> l (nowLock); now.push_back (describe (b)); };
+        kfReceiver.onMessage = [&] (const kf::osc::Message& m) { CHECK (kf::messages::isThisTheMessageThread()); later.push_back (describe (m)); };
+        kfReceiver.onBundle = [&] (const kf::osc::Bundle& b) { later.push_back (describe (b)); };
+        kfReceiver.addListener ("/kalibre/play", [&] (const kf::osc::Message& m) { addressed.push_back (describe (m)); });
+        kf::DatagramSocket kfIn (false);
+        CHECK (kfIn.bindToPort (0, "127.0.0.1"));
+        CHECK (kfReceiver.connectToSocket (kfIn));
+        CHECK (connect (kfIn.getBoundPort()));
+        sent.clear();
+        for (int i = 0; i < 40; ++i)
+        {
+            if (i % 4 == 3) { const auto b = randomBundle (g, 0); sent.push_back (describe (b)); CHECK (sendBundle (b)); }
+            else { const auto m = randomMessage (g); sent.push_back (describe (m)); CHECK (sendMessage (m)); }
+            std::this_thread::sleep_for (std::chrono::milliseconds (2));
+        }
+        for (const char* address : { "/kalibre/p*", "/kalibre/stop" })
+        {
+            const kf::osc::Message m (address, 1.0f);
+            CHECK (sendMessage (m));
+            sent.push_back (describe (m));
+        }
+        for (int i = 0; i < 200 && later.size() < sent.size(); ++i) kf::messages::runDispatchLoopUntil (10);
+        {
+            const std::lock_guard<std::mutex> l (nowLock);
+            same (now == sent, (std::string ("Kalibre's receiver at once, from ") + from).c_str(), std::to_string (now.size()));
+        }
+        same (later == sent, (std::string ("Kalibre's receiver on the message thread, from ") + from).c_str(), std::to_string (later.size()));
+        same (addressed.size() == 1, "a listener for one address, matched by a pattern", std::to_string (addressed.size()));
+        CHECK (kfReceiver.disconnect());
+    };
+   #if KALIBRE_TESTS_ASK_JUCE
     {
-        const std::lock_guard<std::mutex> l (nowLock);
-        same (now == sent, "kf's receiver at once", std::to_string (now.size()));
+        juce::OSCSender juceSender;
+        toKalibre ("JUCE's sender", [&] (int port) { return juceSender.connect ("127.0.0.1", port); },
+                   [&] (const kf::osc::Message& m) { return juceSender.send (juceOf (m)); },
+                   [&] (const kf::osc::Bundle& b) { return juceSender.send (juceOf (b)); });
     }
-    same (later == sent, "kf's receiver on the message thread", std::to_string (later.size()));
-    same (addressed.size() == 1, "a listener for one address, matched by a pattern", std::to_string (addressed.size()));
-    CHECK (kfReceiver.disconnect());
+   #endif
+    {
+        kf::osc::Sender kfSender;
+        toKalibre ("Kalibre's sender", [&] (int port) { return kfSender.connect ("127.0.0.1", port); },
+                   [&] (const kf::osc::Message& m) { return kfSender.send (m); },
+                   [&] (const kf::osc::Bundle& b) { return kfSender.send (b); });
+    }
     // Its own port, refused when taken (as JUCE's: kept, not read).
     kf::osc::Receiver second;
-    juce::OSCReceiver juceSecond;
-    juce::DatagramSocket probe (false);
+    kf::DatagramSocket probe (false);
     probe.bindToPort (0, "127.0.0.1");
     const int freePort = probe.getBoundPort();
     probe.shutdown();
@@ -544,15 +684,17 @@ TEST ("stage 6 (0199, layer 6): kf's OSC sender and receiver talk to JUCE's on t
 //==============================================================================
 namespace
 {
+#if KALIBRE_TESTS_ASK_JUCE
 std::unique_ptr<juce::StreamingSocket> acceptOn (juce::StreamingSocket& l) { return std::unique_ptr<juce::StreamingSocket> (l.waitForNextConnection()); }
-std::unique_ptr<kf::StreamingSocket> acceptOn (kf::StreamingSocket& l) { return l.waitForNextConnection(); }
 std::string words (const juce::String& s) { return s.toStdString(); }
+#endif
+std::unique_ptr<kf::StreamingSocket> acceptOn (kf::StreamingSocket& l) { return l.waitForNextConnection(); }
 std::string words (const kf::String& s) { return s.toStdString(); }
 
 int freeTcpPort()
 {
-    juce::StreamingSocket probe;
-    for (int p = 41000 + (int) (juce::Random::getSystemRandom().nextInt (8000)); p < 65000; ++p)
+    kf::StreamingSocket probe;
+    for (int p = 41000 + kf::Random::system().nextInt (8000); p < 65000; ++p)
         if (probe.createListener (p, "127.0.0.1")) { probe.close(); return p; }
     return 0;
 }
@@ -650,30 +792,39 @@ std::vector<std::string> conversation (unsigned seed)
     say ("unconnected bound", Client().getBoundPort());
     return log;
 }
+
+// A conversation went as it should (JUCE's own, and Kalibre's), so the others are held to something.
+void sensible (const std::vector<std::string>& log)
+{
+    CHECK_EQ (saying (log, "accepted=1"), 1);
+    CHECK_EQ (saying (log, "a block read whole=1"), 20);
+    CHECK_EQ (saying (log, "read back as it came=1"), 20);
+    CHECK_EQ (saying (log, "nothing yet: ready=0"), 1);
+    CHECK_EQ (saying (log, "timed out=0"), 1);
+    CHECK_EQ (saying (log, "server waits for the end=-1"), 1);
+    CHECK_EQ (saying (log, "closed listener woke with nothing=1"), 1);
+    CHECK_EQ (saying (log, "refused=0"), 1);
+    CHECK_EQ (saying (log, "accepted by name=1"), 1);
+}
 } // namespace
 
 TEST ("stage 6 (0199, layer 6): kf's TCP sockets talk to JUCE's on this computer both ways: listening, connecting, reading and writing, closed, refused and timed out as JUCE's")
 {
     failures = 0;
-    const auto theirs = conversation<juce::StreamingSocket, juce::StreamingSocket> (1);
-    // JUCE's own conversation went as it should, so the others are held to something.
-    CHECK_EQ (saying (theirs, "accepted=1"), 1);
-    CHECK_EQ (saying (theirs, "a block read whole=1"), 20);
-    CHECK_EQ (saying (theirs, "read back as it came=1"), 20);
-    CHECK_EQ (saying (theirs, "nothing yet: ready=0"), 1);
-    CHECK_EQ (saying (theirs, "timed out=0"), 1);
-    CHECK_EQ (saying (theirs, "server waits for the end=-1"), 1);
-    CHECK_EQ (saying (theirs, "closed listener woke with nothing=1"), 1);
-    CHECK_EQ (saying (theirs, "refused=0"), 1);
-    CHECK_EQ (saying (theirs, "accepted by name=1"), 1);
-    for (const auto& mine : { conversation<kf::StreamingSocket, kf::StreamingSocket> (1),
-                              conversation<kf::StreamingSocket, juce::StreamingSocket> (1),
-                              conversation<juce::StreamingSocket, kf::StreamingSocket> (1) })
-    {
-        same (mine.size() == theirs.size(), "the conversation's length", std::to_string (mine.size()) + " and " + std::to_string (theirs.size()));
-        for (size_t i = 0; i < mine.size() && i < theirs.size(); ++i)
-            same (mine[i] == theirs[i], "an answer", "kf's way: " + mine[i] + ", JUCE's: " + theirs[i]);
-    }
+    std::vector<std::string> juceLive;
+   #if KALIBRE_TESTS_ASK_JUCE
+    juceLive = conversation<juce::StreamingSocket, juce::StreamingSocket> (1);
+    sensible (juceLive);
+   #endif
+    // JUCE's own, kept for this system (its sockets are the system's).
+    const auto theirs = refs::juceWordsOnThisSystem ("network/tcp", juceLive);
+    const auto own = conversation<kf::StreamingSocket, kf::StreamingSocket> (1);
+    sensible (own);
+    CHECK_EQ (apartFromWords (theirs, own, "Kalibre's with Kalibre's"), 0);
+   #if KALIBRE_TESTS_ASK_JUCE
+    CHECK_EQ (apartFromWords (theirs, conversation<kf::StreamingSocket, juce::StreamingSocket> (1), "Kalibre's listening, JUCE's connecting"), 0);
+    CHECK_EQ (apartFromWords (theirs, conversation<juce::StreamingSocket, kf::StreamingSocket> (1), "JUCE's listening, Kalibre's connecting"), 0);
+   #endif
     // Past JUCE's: writing to a peer that has gone answers -1, and Kalibre goes on (JUCE's
     // would raise SIGPIPE on Linux, which ends the program).
     kf::StreamingSocket listener, client;
@@ -693,6 +844,12 @@ TEST ("stage 6 (0199, layer 6): kf's TCP sockets talk to JUCE's on this computer
 
 namespace
 {
+template <typename Socket> struct TextOf;
+template <> struct TextOf<kf::DatagramSocket> { using T = kf::String; };
+#if KALIBRE_TESTS_ASK_JUCE
+template <> struct TextOf<juce::DatagramSocket> { using T = juce::String; };
+#endif
+
 template <typename A, typename B>
 std::vector<std::string> datagrams (unsigned seed)
 {
@@ -722,14 +879,16 @@ std::vector<std::string> datagrams (unsigned seed)
         if (toB)
         {
             say ("ready", b.waitUntilReady (true, 2000));
-            if constexpr (std::is_same_v<B, juce::DatagramSocket>) { juce::String s; n = b.read (buf, (int) sizeof (buf), false, s, fromPort); ip = s.toStdString(); }
-            else { kf::String s; n = b.read (buf, (int) sizeof (buf), false, s, fromPort); ip = s.toStdString(); }
+            typename TextOf<B>::T s;
+            n = b.read (buf, (int) sizeof (buf), false, s, fromPort);
+            ip = s.toStdString();
         }
         else
         {
             say ("ready", a.waitUntilReady (true, 2000));
-            if constexpr (std::is_same_v<A, juce::DatagramSocket>) { juce::String s; n = a.read (buf, (int) sizeof (buf), false, s, fromPort); ip = s.toStdString(); }
-            else { kf::String s; n = a.read (buf, (int) sizeof (buf), false, s, fromPort); ip = s.toStdString(); }
+            typename TextOf<A>::T s;
+            n = a.read (buf, (int) sizeof (buf), false, s, fromPort);
+            ip = s.toStdString();
         }
         say ("a datagram whole", n == (int) data.size() && std::memcmp (buf, data.data(), data.size()) == 0);
         log.push_back ("from " + ip + " " + std::to_string (fromPort == (toB ? aPort : port)));
@@ -755,24 +914,32 @@ std::vector<std::string> datagrams (unsigned seed)
     say ("shut: ready", b.waitUntilReady (true, 10));
     return log;
 }
+
+void sensibleDatagrams (const std::vector<std::string>& log)
+{
+    CHECK_EQ (saying (log, "a datagram whole=1"), 300);
+    CHECK_EQ (saying (log, "from 127.0.0.1 1"), 300);
+    CHECK_EQ (saying (log, "waiting when shut=-1"), 1);
+    CHECK_EQ (saying (log, "unbound read=-1"), 1);
+}
 } // namespace
 
 TEST ("stage 6 (0199, layer 6): kf's datagram sockets talk to JUCE's on this computer both ways: whole datagrams, who sent them, nothing yet, shut while waiting")
 {
     failures = 0;
-    const auto theirs = datagrams<juce::DatagramSocket, juce::DatagramSocket> (5);
-    CHECK_EQ (saying (theirs, "a datagram whole=1"), 300);
-    CHECK_EQ (saying (theirs, "from 127.0.0.1 1"), 300);
-    CHECK_EQ (saying (theirs, "waiting when shut=-1"), 1);
-    CHECK_EQ (saying (theirs, "unbound read=-1"), 1);
-    for (const auto& mine : { datagrams<kf::DatagramSocket, kf::DatagramSocket> (5),
-                              datagrams<kf::DatagramSocket, juce::DatagramSocket> (5),
-                              datagrams<juce::DatagramSocket, kf::DatagramSocket> (5) })
-    {
-        same (mine.size() == theirs.size(), "the datagrams' length", std::to_string (mine.size()) + " and " + std::to_string (theirs.size()));
-        for (size_t i = 0; i < mine.size() && i < theirs.size(); ++i)
-            same (mine[i] == theirs[i], "an answer", "kf's way: " + mine[i] + ", JUCE's: " + theirs[i]);
-    }
+    std::vector<std::string> juceLive;
+   #if KALIBRE_TESTS_ASK_JUCE
+    juceLive = datagrams<juce::DatagramSocket, juce::DatagramSocket> (5);
+    sensibleDatagrams (juceLive);
+   #endif
+    const auto theirs = refs::juceWordsOnThisSystem ("network/udp", juceLive);
+    const auto own = datagrams<kf::DatagramSocket, kf::DatagramSocket> (5);
+    sensibleDatagrams (own);
+    CHECK_EQ (apartFromWords (theirs, own, "Kalibre's with Kalibre's"), 0);
+   #if KALIBRE_TESTS_ASK_JUCE
+    CHECK_EQ (apartFromWords (theirs, datagrams<kf::DatagramSocket, juce::DatagramSocket> (5), "Kalibre's to JUCE's"), 0);
+    CHECK_EQ (apartFromWords (theirs, datagrams<juce::DatagramSocket, kf::DatagramSocket> (5), "JUCE's to Kalibre's"), 0);
+   #endif
     CHECK_EQ (failures, 0);
 }
 
@@ -784,7 +951,13 @@ std::vector<std::string> programs()
 {
     std::vector<std::string> log;
     auto say = [&log] (const std::string& what, long long v) { log.push_back (what + "=" + std::to_string (v)); };
-    auto words = [] (const auto& s) { return s.toStdString(); };
+    // On one line each, to be kept a line each: a line's end said as \n.
+    auto words = [] (const auto& s)
+    {
+        std::string out;
+        for (char c : s.toStdString()) out += c == '\n' ? std::string ("\\n") : c == '\r' ? std::string ("\\r") : std::string (1, c);
+        return out;
+    };
     auto list = [] (std::initializer_list<const char*> a) { Strings s; for (auto* x : a) s.add (x); return s; };
    #if KF_WINDOWS
     const char* const lines[] = { "cmd.exe /c echo hello   world", "cmd.exe /c echo \"a b\"  c", " cmd.exe /c echo leading",
@@ -822,9 +995,9 @@ std::vector<std::string> programs()
     {
         P p;
         say ("start big", p.start (big));
-        const auto out = words (p.readAllProcessOutput());
+        const auto out = p.readAllProcessOutput().toStdString();
         say ("big's size", (long long) out.size());
-        log.push_back ("big's end " + out.substr (out.size() > 20 ? out.size() - 20 : 0));
+        log.push_back ("big's end " + words (kf::String (out.substr (out.size() > 20 ? out.size() - 20 : 0))));
         p.waitForProcessToFinish (10000);
         say ("exit code", (long long) p.getExitCode());
     }
@@ -832,7 +1005,7 @@ std::vector<std::string> programs()
         P p;
         say ("start parts", p.start (parts));
         char b[8] {};
-        for (int i = 0; i < 4; ++i) { const int n = p.readProcessOutput (b, 7); log.push_back ("part " + std::string (b, (size_t) std::max (0, n))); }
+        for (int i = 0; i < 4; ++i) { const int n = p.readProcessOutput (b, 7); log.push_back ("part " + words (kf::String (std::string (b, (size_t) std::max (0, n))))); }
         p.waitForProcessToFinish (10000);
     }
     {
@@ -877,20 +1050,31 @@ struct KfStrings
     void add (const char* x) { s.push_back (kf::String (x)); }
     operator const std::vector<kf::String>&() const { return s; }
 };
+
+void sensiblePrograms (const std::vector<std::string>& log)
+{
+   #if ! KF_WINDOWS
+    CHECK_EQ (saying (log, "said hello world\\n"), 1);
+    CHECK_EQ (saying (log, "said out\\nerr\\n"), 1);
+    CHECK_EQ (saying (log, "big's size=100000"), 1);
+    CHECK_EQ (saying (log, "exit code at its end=4"), 1);
+   #endif
+    CHECK_EQ (saying (log, "killed=1"), 1);
+}
 } // namespace
 
 TEST ("stage 6 (0199, layer 6): kf's ChildProcess runs programs as JUCE's: what they say, their errors, exit codes, killed, read in parts, the words of a command")
 {
     failures = 0;
-    const auto theirs = programs<juce::ChildProcess, juce::StringArray>();
-   #if ! KF_WINDOWS
-    CHECK_EQ (saying (theirs, "said hello world\n"), 1);
-    CHECK_EQ (saying (theirs, "said out\nerr\n"), 1);
-    CHECK_EQ (saying (theirs, "big's size=100000"), 1);
-    CHECK_EQ (saying (theirs, "exit code at its end=4"), 1);
+    std::vector<std::string> juceLive;
+   #if KALIBRE_TESTS_ASK_JUCE
+    juceLive = programs<juce::ChildProcess, juce::StringArray>();
+    sensiblePrograms (juceLive);
    #endif
-    CHECK_EQ (saying (theirs, "killed=1"), 1);
+    // JUCE's own, kept for this system (its programs and shell are the system's).
+    const auto theirs = refs::juceWordsOnThisSystem ("network/programs", juceLive);
     const auto mine = programs<kf::ChildProcess, KfStrings>();
+    sensiblePrograms (mine);
    #if KF_WINDOWS
     {
         // Kalibre's start of an empty command: refused, nothing running (JUCE's crashes here).
@@ -899,21 +1083,30 @@ TEST ("stage 6 (0199, layer 6): kf's ChildProcess runs programs as JUCE's: what 
         CHECK (! p.isRunning());
     }
    #endif
-    same (mine.size() == theirs.size(), "the log's length");
-    for (size_t i = 0; i < mine.size() && i < theirs.size(); ++i)
-        same (mine[i] == theirs[i], "an answer", "kf's way: " + mine[i] + ", JUCE's: " + theirs[i]);
+    CHECK_EQ (apartFromWords (theirs, mine, "programs"), 0);
     // A command's words, as JUCE's StringArray::fromTokens (command, true).
     Rng g (3);
+    std::vector<std::string> ours;
+   #if KALIBRE_TESTS_ASK_JUCE
+    std::vector<std::string> juces;
+   #endif
     for (int i = 0; i < 20000; ++i)
     {
         std::string s;
         for (int n = g.upTo (14); n > 0; --n) s += " \t\"ab\n\r'\xc3\xa9"[g.upTo (10)];
-        const auto j = juce::StringArray::fromTokens (asJuce (s), true);
-        const auto k = kf::ChildProcess::tokens (kf::String (s));
-        bool alike = (int) k.size() == j.size();
-        for (int w = 0; alike && w < j.size(); ++w) alike = j[w].toStdString() == k[(size_t) w].toStdString();
-        same (alike, "a command's words", s);
+        std::string k;
+        for (auto& w : kf::ChildProcess::tokens (kf::String (s))) k += w.toStdString() + '\x1f';
+        ours.push_back (k);
+       #if KALIBRE_TESTS_ASK_JUCE
+        std::string j;
+        for (auto& w : juce::StringArray::fromTokens (asJuce (s), true)) j += w.toStdString() + '\x1f';
+        juces.push_back (j);
+       #endif
     }
+   #if KALIBRE_TESTS_ASK_JUCE
+    refs::keepLines ("network/command-words.txt", juces);
+   #endif
+    CHECK_EQ (apart ("network/command-words.txt", ours), 0);
     CHECK_EQ (failures, 0);
 }
 
@@ -929,25 +1122,50 @@ TEST ("stage 6 (0199, layer 6): kf's DynamicLibrary opens a system library, find
     const char* lib = "libc.so.6";
     const char* call = "getpid";
    #endif
-    juce::DynamicLibrary theirs;
     kf::DynamicLibrary mine;
-    CHECK (theirs.open (lib));
     CHECK (mine.open (lib));
     CHECK (mine.getFunction (call) != nullptr);
-    CHECK (mine.getFunction (call) == theirs.getFunction (call));
+    // The system's own answers: the same library, counted twice, and the same call in it.
+   #if KF_WINDOWS
+    HMODULE system = LoadLibraryA (lib);
+    CHECK (system != nullptr);
+    CHECK ((void*) mine.getNativeHandle() == (void*) system);
+    CHECK ((void*) mine.getFunction (call) == (void*) GetProcAddress (system, call));
+    FreeLibrary (system);
+   #else
+    void* system = dlopen (lib, RTLD_LOCAL | RTLD_NOW);
+    CHECK (system != nullptr);
+    CHECK (mine.getNativeHandle() == system);
+    CHECK (mine.getFunction (call) == dlsym (system, call));
+    dlclose (system);
+   #endif
     CHECK (mine.getFunction ("no_such_call_for_kalibre") == nullptr);
-    CHECK (theirs.getFunction ("no_such_call_for_kalibre") == nullptr);
-    CHECK (mine.getNativeHandle() == theirs.getNativeHandle());   // the same library, counted twice
+   #if KALIBRE_TESTS_ASK_JUCE
+    {
+        juce::DynamicLibrary theirs;
+        CHECK (theirs.open (lib));
+        CHECK (mine.getFunction (call) == theirs.getFunction (call));
+        CHECK (theirs.getFunction ("no_such_call_for_kalibre") == nullptr);
+        CHECK (mine.getNativeHandle() == theirs.getNativeHandle());
+        CHECK (! theirs.open ("/no/such/library/for-kalibre"));
+    }
+   #endif
     mine.close();
     CHECK (mine.getFunction (call) == nullptr);
     CHECK (mine.getNativeHandle() == nullptr);
     CHECK (! mine.open ("/no/such/library/for-kalibre"));
-    CHECK (! theirs.open ("/no/such/library/for-kalibre"));
    #if ! KF_WINDOWS
     // An empty name: the program itself.
-    CHECK (mine.open ({}) == theirs.open ({}));
-    CHECK (mine.getFunction ("malloc") == theirs.getFunction ("malloc"));
+    CHECK (mine.open ({}));
     CHECK (mine.getFunction ("malloc") != nullptr);
+    CHECK (mine.getFunction ("malloc") == dlsym (RTLD_DEFAULT, "malloc"));
+    #if KALIBRE_TESTS_ASK_JUCE
+    {
+        juce::DynamicLibrary theirs;
+        CHECK (theirs.open ({}));
+        CHECK (mine.getFunction ("malloc") == theirs.getFunction ("malloc"));
+    }
+    #endif
    #endif
     // Moved, the library goes with it.
     kf::DynamicLibrary moved (std::move (mine));
@@ -975,11 +1193,15 @@ TEST ("stage 6 (0199, layer 6): kf::URL reads, writes, escapes and unescapes add
     // JUCE's escaping reads past the end of such text (url.md).
     static const char* const bits[] = { "https", "file", "http", "://", "/", ":", "8080", "?", "&", "=", "#", "%", "%2", "%41", "%zz", "%00", "+",
                                         "@", "a", "Kal", " ", ".", "-", "~", "(", ")", "'", "*", ",", "$", "caf\xc3\xa9", "localhost", "127.0.0.1", "[::1]" };
+    std::vector<std::string> ours;
+   #if KALIBRE_TESTS_ASK_JUCE
+    std::vector<std::string> juces;
+   #endif
+    const char sep = '\x1f';
     for (int i = 0; i < 30000; ++i)
     {
         std::string s;
         for (int n = g.upTo (14); n > 0; --n) s += bits[g.upTo ((int) std::size (bits))];
-        const juce::URL j (asJuce (s));
         const kf::URL k ((kf::String (s)));
         // A %XX that unescapes to a broken byte, written again: JUCE's reads past its text's end
         // (url.md). Left out of what's compared; everything else is.
@@ -988,27 +1210,34 @@ TEST ("stage 6 (0199, layer 6): kf::URL reads, writes, escapes and unescapes add
         for (auto& n : k.getParameterNames()) whole = whole && wholeUtf8 (n.toStdString());
         for (auto& v : k.getParameterValues()) whole = whole && wholeUtf8 (v.toStdString());
         if (! whole) { ++leftOut; continue; }
-        same (j.toString (true).toStdString() == k.toString (true).toStdString(), "written with its parameters", hex (s) + " JUCE " + hex (j.toString (true).toStdString()) + " kf " + hex (k.toString (true).toStdString()));
-        same (j.toString (false).toStdString() == k.toString (false).toStdString(), "written without", s);
-        same (j.getDomain().toStdString() == k.getDomain().toStdString(), "its domain", s);
-        same (j.getScheme().toStdString() == k.getScheme().toStdString(), "its scheme", s);
-        same (j.getPort() == k.getPort(), "its port", s);
-        same (j.getSubPath (true).toStdString() == k.getSubPath (true).toStdString(), "its path", hex (s) + " JUCE " + hex (j.getSubPath (true).toStdString()) + " kf " + hex (k.getSubPath (true).toStdString()));
-        same (j.getParameterNames().size() == (int) k.getParameterNames().size(), "its parameters", s);
-        for (int p = 0; p < j.getParameterNames().size() && p < (int) k.getParameterNames().size(); ++p)
-            same (j.getParameterNames()[p].toStdString() == k.getParameterNames()[(size_t) p].toStdString()
-                  && j.getParameterValues()[p].toStdString() == k.getParameterValues()[(size_t) p].toStdString(), "a parameter", s);
-        for (const bool parameter : { false, true })
-            for (const bool brackets : { false, true })
-            {
-                const auto theirs = juce::URL::addEscapeChars (asJuce (s), parameter, brackets).toStdString();
-                const auto mine = kf::URL::addEscapeChars (kf::String (s), parameter, brackets).toStdString();
-                same (theirs == mine, "escaped", hex (s) + " JUCE " + theirs + " kf " + mine);
-            }
-        const auto theirs = juce::URL::removeEscapeChars (asJuce (s)).toStdString();
-        const auto mine = kf::URL::removeEscapeChars (kf::String (s)).toStdString();
-        same (theirs == mine, "unescaped", hex (s) + " JUCE " + hex (theirs) + " kf " + hex (mine));
+        {
+            std::string line = k.toString (true).toStdString() + sep + k.toString (false).toStdString() + sep + k.getDomain().toStdString() + sep
+                             + k.getScheme().toStdString() + sep + std::to_string (k.getPort()) + sep + k.getSubPath (true).toStdString() + sep;
+            for (size_t p = 0; p < k.getParameterNames().size(); ++p) line += k.getParameterNames()[p].toStdString() + "=" + k.getParameterValues()[p].toStdString() + sep;
+            for (const bool parameter : { false, true })
+                for (const bool brackets : { false, true })
+                    line += kf::URL::addEscapeChars (kf::String (s), parameter, brackets).toStdString() + sep;
+            line += kf::URL::removeEscapeChars (kf::String (s)).toStdString();
+            ours.push_back (line);
+        }
+       #if KALIBRE_TESTS_ASK_JUCE
+        {
+            const juce::URL j (asJuce (s));
+            std::string line = j.toString (true).toStdString() + sep + j.toString (false).toStdString() + sep + j.getDomain().toStdString() + sep
+                             + j.getScheme().toStdString() + sep + std::to_string (j.getPort()) + sep + j.getSubPath (true).toStdString() + sep;
+            for (int p = 0; p < j.getParameterNames().size(); ++p) line += j.getParameterNames()[p].toStdString() + "=" + j.getParameterValues()[p].toStdString() + sep;
+            for (const bool parameter : { false, true })
+                for (const bool brackets : { false, true })
+                    line += juce::URL::addEscapeChars (asJuce (s), parameter, brackets).toStdString() + sep;
+            line += juce::URL::removeEscapeChars (asJuce (s)).toStdString();
+            juces.push_back (line);
+        }
+       #endif
     }
+   #if KALIBRE_TESTS_ASK_JUCE
+    refs::keepLines ("network/urls.txt", juces);
+   #endif
+    CHECK_EQ (apart ("network/urls.txt", ours), 0);
     std::printf ("  %d of 30,000 left out (a broken byte unescaped)\n", leftOut);
     CHECK (leftOut < 6000);
     // Linux's way of opening one (JUCE's juce_Files_linux.cpp): xdg-open, then the browsers JUCE tried.
@@ -1032,27 +1261,53 @@ TEST ("stage 6 (0199, layer 6): JSON is read as JUCE's var reads it: whole numbe
                                           "true", "false", "null", "\"\"", "\"12abc\"", "\"true\"", "\"yes\"", "\" Yes \"", "\"no\"", "\"0.7\"", "\"-3\"",
                                           "[]", "[1,2]", "{}", "{\"a\":1}", "\"caf\\u00e9\"" };
     static const char* const names[] = { "a", "b", "zoom", "browser", "a" };
+    std::vector<std::string> ours;
+   #if KALIBRE_TESTS_ASK_JUCE
+    std::vector<std::string> juces;
+   #endif
     for (int i = 0; i < 20000; ++i)
     {
         std::string text = "{";
         for (int n = g.upTo (5); n > 0; --n)
-            text += std::string (text.size() > 1 ? "," : "") + "\"" + names[g.upTo (5)] + "\":" + values[g.upTo ((int) std::size (values))];
-        text += "}";
-        const auto j = juce::JSON::parse (asJuce (text));
-        const auto k = kf::json::parse (kf::String (text));
-        for (auto* name : { "a", "b", "zoom", "browser", "missing" })
         {
-            const auto jv = j.getProperty (name, 5);
-            const auto& kv = kf::json::property (k, name);
-            const auto fallback = kf::json::Value (5);
-            const auto& use = kf::json::has (k, name) ? kv : fallback;
-            same ((int) jv == kf::json::toInt (use), "as a whole number", text + " " + name);
-            same ((bool) jv == kf::json::toBool (use), "as a switch", text + " " + name);
-            same ((double) jv == kf::json::toDouble (use) || ((double) jv != (double) jv && kf::json::toDouble (use) != kf::json::toDouble (use)), "as a number", text + " " + name);
-            if (! jv.isObject()) same (jv.toString().toStdString() == kf::json::toText (use).toStdString(), "as words", text + " " + name + " " + jv.toString().toStdString());
-            same (j.getDynamicObject() != nullptr && j.getDynamicObject()->hasProperty (name) == kf::json::has (k, name), "has it", text + " " + name);
+            const char* name = names[g.upTo (5)];
+            const char* value = values[g.upTo ((int) std::size (values))];
+            text += std::string (text.size() > 1 ? "," : "") + "\"" + name + "\":" + value;
         }
-        same (j.isObject() == k.is_object(), "an object", text);
+        text += "}";
+        // Each name as a whole number, a switch, a number and words, and whether it's there.
+        {
+            const auto k = kf::json::parse (kf::String (text));
+            std::string line = std::to_string (k.is_object());
+            for (auto* name : { "a", "b", "zoom", "browser", "missing" })
+            {
+                const auto fallback = kf::json::Value (5);
+                const auto& use = kf::json::has (k, name) ? kf::json::property (k, name) : fallback;
+                line += " " + std::to_string (kf::json::toInt (use)) + " " + std::to_string (kf::json::toBool (use)) + " " + exactly (kf::json::toDouble (use))
+                      + " " + std::to_string (kf::json::has (k, name));
+                // Not a list's or object's words (JUCE's var counts a list as an object).
+                if (! use.is_object() && ! use.is_array()) line += " " + kf::json::toText (use).toStdString();
+            }
+            ours.push_back (line);
+        }
+       #if KALIBRE_TESTS_ASK_JUCE
+        {
+            const auto j = juce::JSON::parse (asJuce (text));
+            std::string line = std::to_string (j.isObject());
+            for (auto* name : { "a", "b", "zoom", "browser", "missing" })
+            {
+                const auto jv = j.getProperty (name, 5);
+                line += " " + std::to_string ((int) jv) + " " + std::to_string ((bool) jv) + " " + exactly ((double) jv)
+                      + " " + std::to_string (j.getDynamicObject() != nullptr && j.getDynamicObject()->hasProperty (name));
+                if (! jv.isObject()) line += " " + jv.toString().toStdString();
+            }
+            juces.push_back (line);
+        }
+       #endif
     }
+   #if KALIBRE_TESTS_ASK_JUCE
+    refs::keepLines ("network/json.txt", juces);
+   #endif
+    CHECK_EQ (apart ("network/json.txt", ours), 0);
     CHECK_EQ (failures, 0);
 }

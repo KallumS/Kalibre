@@ -89,6 +89,14 @@ None.
 | What Linux runs to open a page | "stage 6 (0199, layer 6): kf::URL reads, writes, …" | (JUCE's own text) | passes |
 | A web page or file opened in its app | by hand: Help > Kalibre on GitHub | passes | not tried by a test (it would open the browser) |
 
+Since piece 8 of layer 7 (20 December), what JUCE's ChildProcess said
+and answered is kept a file per system (`Tests/App/References/network/
+programs-mac.txt`, a line's end written as `\n`: the programs and shell
+are the system's), and a command's words as JUCE's StringArray made them
+(`command-words.txt`). A system library is checked against the system
+itself (`dlopen` and `dlsym`, `LoadLibrary` and `GetProcAddress`), and
+against JUCE's while JUCE is here.
+
 ## Measures
 
 None.

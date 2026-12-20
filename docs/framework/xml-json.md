@@ -171,6 +171,11 @@ Kalibre gives on every system.
 | A DTD's own entities (`<!ENTITY x "...">`) | not checked | JUCE expanded them | not here: no file Kalibre reads has one |
 | Text cut inside a character (damaged state) | left out of the tree test | JUCE reads past the end of its own memory there | kf reads the bytes it has |
 
+JSON as JUCE's var reads it: JUCE's answers kept since 20 December
+(`Tests/App/References/network/json.txt`: each name as a whole number, a
+switch, a number and words, and whether it's there). A list's words are
+left out, as an object's are: JUCE's var counts a list as an object.
+
 ## Measures
 
 None yet: these are read and written when a file is opened or saved, not

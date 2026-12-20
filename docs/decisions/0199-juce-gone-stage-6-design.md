@@ -1784,7 +1784,11 @@ switch, as the window's and the audio files' do.
      draws by chance left to the compiler in a call's arguments (each now
      a step of its own); text lists per system; the shapes kept in short
      and compared within a millionth, as CI's optimised Mac rounds an
-     arc's last bits its own way (Apple's joined sine and cosine).)
+     arc's last bits its own way (Apple's joined sine and cosine). The
+     network tests on kept answers: OSC made in Kalibre's types, JUCE's
+     copies asked while it's here; sockets' and programs' conversations
+     JUCE's own, a file per system, Kalibre talking to itself too; a
+     system library against the system's own `dlsym`/`GetProcAddress`.)
      Build 905, CI at piece 7's end, failed on Linux on the Engine library
      search's Windows-and-Linux part (JUCE's list calls on a
      `std::vector`); `tools/other_systems.py` now compiles a file's
