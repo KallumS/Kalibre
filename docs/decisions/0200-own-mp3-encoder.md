@@ -85,3 +85,7 @@ encoder to them once shine's download goes.
 - Step 1 (20 December): the encoder written; on this Mac all 264 encodes
   are shine's bytes, first time; this Mac's answers kept
   (`mp3-by-shine-mac.txt`).
+- Step 2, the export (20 December): `Mp3Writer.cpp` writes through
+  Kalibre's encoder; the 0200 test holds it to the song's tag and then
+  shine's bytes of the same samples (12 exports: 44.1 and 48 kHz, mono and
+  stereo, 128, 192 and 320 kbps; all the same on this Mac).

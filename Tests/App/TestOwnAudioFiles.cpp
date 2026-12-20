@@ -24,6 +24,7 @@
 #include "AudioFiles.h"
 #include "AudioWriting.h"
 #include "Mp3Writer.h"
+#include "ProjectTools.h"
 #include "Base64.h"
 #include "Files.h"
 #include "Maths.h"
@@ -2466,6 +2467,32 @@ TEST ("audio files (0200): Kalibre's own MP3 encoder writes shine's bytes, byte 
         s.kbps = kbps;
         CHECK (! kf::audio::Mp3Encoder (s).isValid());
     }
+    // Kalibre's MP3 export (Mp3Writer, through Kalibre's encoder since 0200's step 2) writes
+    // what it wrote through shine: the song's tag, then shine's bytes of its samples.
+    int exports = 0, exportsSame = 0;
+    for (const int rate : { 44100, 48000 })
+        for (const int channels : { 1, 2 })
+            for (const int kbps : { 128, 192, 320 })
+            {
+                const auto audio = sound (channels, rate * 3 / 2 + (int) (rng() % 999), rate, rng);
+                const auto f = testFolder ("Audio File Set MP3 0200").getChildFile ("export.mp3");
+                f.getParentDirectory().createDirectory();
+                const kal::Metadata meta { "Test", "Kalibre", "", "", "", "", 2026, 1 };
+                kf::String error;
+                CHECK (kal::writeMp3 (f, audio, rate, meta, kbps, error));
+                std::vector<std::vector<int16_t>> samples (2, std::vector<int16_t> ((size_t) audio.getNumSamples()));
+                for (int ch = 0; ch < 2; ++ch)
+                    for (int i = 0; i < audio.getNumSamples(); ++i)
+                        samples[(size_t) ch][(size_t) i] = (int16_t) kf::roundToInt (kf::limit (-1.0f, 1.0f, audio.getSample (std::min (ch, channels - 1), i)) * 32767.0f);
+                const auto byShine = bothMp3 (samples, rate, kbps, 1, 0, false, true, false).shine;
+                const auto tag = kal::projecttools::id3v2 (meta);
+                const auto written = bytesOf (f);
+                ++exports;
+                if (written == std::string (tag.begin(), tag.end()) + byShine) ++exportsSame;
+                f.deleteFile();
+            }
+    std::printf ("    %d exports, %d the tag and shine's bytes\n", exports, exportsSame);
+    CHECK_EQ (exportsSame, exports);
     std::printf ("    %d encoded, %d the same bytes as shine's; %d refused by both\n", encoded, same, refused);
     // shine's answers kept a file per system (the samples are made by each system's own
     // random numbers and sines), so Kalibre's encoder is still held to them once shine's
