@@ -1340,6 +1340,7 @@ struct SliderRig
     // Each drawn alone on a solid ground; 1 if Kalibre's is off from JUCE's.
     int drawnOff (const std::string& name)
     {
+        window.mouseLeft (clock);   // the pointer away, as from JUCE's (its wheel left it there)
         const auto ours = kf::draw::Image::drawn (600, 400, 1.0f, [&] (kf::draw::Canvas& c) { window.paint (c, { 0, 0, 600, 400 }); })
                               .clipped ((int) place.x, (int) place.y, (int) place.w, (int) place.h);
         kf::draw::Image juces;
@@ -1815,6 +1816,9 @@ struct ComboRig
     int drawnOff (const std::string& name, bool focused = false)
     {
         if (focused) own.grabKeyboardFocus();
+        // The pointer away, as from JUCE's: the Mac's own list, shut, tells Kalibre's window
+        // where the real pointer is, and that may be over the box.
+        screen.window().mouseLeft (4000.0);
         const auto ours = kf::draw::Image::drawn (600, 300, 1.0f, [&] (kf::draw::Canvas& c) { screen.window().paint (c, { 0, 0, 600, 300 }); })
                               .clipped ((int) place.x, (int) place.y, (int) place.w, (int) place.h);
         own.giveAwayKeyboardFocus();
@@ -1969,84 +1973,102 @@ TEST ("ui (0197, layer 4): Kalibre's own combo box is clicked, chosen from, keye
 
 TEST ("ui (0197, layer 4): Kalibre's own label draws its words as JUCE's did, squeezed, wrapped, greyed, and is heard the same")
 {
+   #if KALIBRE_TESTS_ASK_JUCE
     theme::JuceLook look;
     LookAndFeel::setDefaultLookAndFeel (&look);
-    struct Kind { const char* name; Rectangle<int> where; const char* words; std::function<void (Label&, theme::Label&)> set; };
+    #define ASKED(...) , __VA_ARGS__
+   #else
+    #define ASKED(...)
+   #endif
+    struct Kind
+    {
+        const char* name; kf::draw::Rect where; const char* words; std::function<void (theme::Label&)> set;
+       #if KALIBRE_TESTS_ASK_JUCE
+        std::function<void (Label&)> setJuce;
+       #endif
+    };
     const Kind kinds[] {
-        { "the articulations' delay", { 10, 10, 90, 22 }, "Delay (ms):", [] (Label& j, theme::Label& o)
-          {
-              for (auto* f : { &j }) { f->setFont (kal::JuceCanvas::fontFor (theme::font (theme::smallPoints))); f->setJustificationType (Justification::centredRight); }
-              o.setFont (theme::font (theme::smallPoints)); o.setJustificationType (Justification::centredRight);
-          } },
-        { "an instrument knob's name", { 10, 10, 64, 14 }, "Filter Envelope Amount", [] (Label& j, theme::Label& o)
-          {
-              j.setJustificationType (Justification::centred); j.setFont (kal::JuceCanvas::fontFor (theme::font (theme::smallPoints))); j.setColour (Label::textColourId, juceColour (theme::textSecondary));
-              o.setJustificationType (Justification::centred); o.setFont (theme::font (theme::smallPoints)); o.setTextColour (theme::textSecondary);
-          } },
-        { "a JSFX setting's name", { 10, 10, 140, 22 }, "Transition time (ms)", [] (Label& j, theme::Label& o)
-          {
-              j.setColour (Label::textColourId, juceColour (theme::textSecondary)); j.setFont (kal::JuceCanvas::fontFor (theme::font (theme::smallPoints)));
-              o.setTextColour (theme::textSecondary); o.setFont (theme::font (theme::smallPoints));
-          } },
+        { "the articulations' delay", { 10, 10, 90, 22 }, "Delay (ms):",
+          [] (theme::Label& o) { o.setFont (theme::font (theme::smallPoints)); o.setJustificationType (kf::draw::centredRight); }
+          ASKED ([] (Label& j) { j.setFont (kal::JuceCanvas::fontFor (theme::font (theme::smallPoints))); j.setJustificationType (Justification::centredRight); }) },
+        { "an instrument knob's name", { 10, 10, 64, 14 }, "Filter Envelope Amount",
+          [] (theme::Label& o) { o.setJustificationType (kf::draw::centred); o.setFont (theme::font (theme::smallPoints)); o.setTextColour (theme::textSecondary); }
+          ASKED ([] (Label& j) { j.setJustificationType (Justification::centred); j.setFont (kal::JuceCanvas::fontFor (theme::font (theme::smallPoints))); j.setColour (Label::textColourId, juceColour (theme::textSecondary)); }) },
+        { "a JSFX setting's name", { 10, 10, 140, 22 }, "Transition time (ms)",
+          [] (theme::Label& o) { o.setTextColour (theme::textSecondary); o.setFont (theme::font (theme::smallPoints)); }
+          ASKED ([] (Label& j) { j.setColour (Label::textColourId, juceColour (theme::textSecondary)); j.setFont (kal::JuceCanvas::fontFor (theme::font (theme::smallPoints))); }) },
         { "a JSFX's load error", { 10, 10, 360, 160 }, "This JSFX couldn't be loaded: line 12: unknown function 'gfx_blurt' in @gfx, and its "
                                                          "@init section refers to a file that isn't in its folder (Effects/Data/missing.wav).",
-          [] (Label& j, theme::Label& o)
-          {
-              j.setJustificationType (Justification::centred); j.setColour (Label::textColourId, juceColour (theme::text));
-              o.setJustificationType (Justification::centred); o.setTextColour (theme::text);
-          } },
+          [] (theme::Label& o) { o.setJustificationType (kf::draw::centred); o.setTextColour (theme::text); }
+          ASKED ([] (Label& j) { j.setJustificationType (Justification::centred); j.setColour (Label::textColourId, juceColour (theme::text)); }) },
     };
+    #undef ASKED
+    std::vector<std::string> juceHeard, ownHeard;
+    int off = 0, kindNumber = 0;
     for (auto& k : kinds)
     {
         std::printf ("  %s\n", k.name);
-        // A solid ground, so every pixel counts (a label is see-through).
-        struct Ground : Component { void paint (Graphics& g) override { g.fillAll (juceColour (theme::ground)); } } holder;
-        holder.setOpaque (true);
+        // Kalibre's own in a window of its own, on a solid ground so every pixel counts (a
+        // label is see-through); JUCE's on the desktop while JUCE is here to ask.
+        OwnGround ownParent;
+        theme::Label own ({}, k.words);
+        ownParent.setBounds (kf::draw::Rect { 0, 0, 600, 300 });
+        own.setVisible (true);
+        ownParent.add (own);
+        own.setBounds (k.where);
+        kf::ui::Window window (ownParent);
+        window.setSize (600, 300);
+        k.set (own);
+       #if KALIBRE_TESTS_ASK_JUCE
+        SolidGround holder;
         holder.setBounds (0, 0, 600, 300);
         holder.addToDesktop (0);
         holder.setVisible (true);
         Label juce ({}, k.words);
-        kf::ui::View ownParent;
-        theme::Label own ({}, k.words);
         holder.addAndMakeVisible (juce);
-        juce.setBounds (k.where);
-        ownParent.setBounds ({ 0, 0, 600, 300 });
-        own.setVisible (true);
-        ownParent.add (own);
-        own.setBounds (uikf::toKfInt (k.where));
-        uikf::JuceView ownCarrier (ownParent);
-        holder.addAndMakeVisible (ownCarrier);
-        ownCarrier.toBack();
-        k.set (juce, own);
-        auto apart = [&]
+        juce.setBounds ((int) k.where.x, (int) k.where.y, (int) k.where.w, (int) k.where.h);
+        k.setJuce (juce);
+       #endif
+        const auto name = "ui/label-" + std::to_string (kindNumber++);
+        auto drawnOff = [&] (const std::string& what)
         {
-            // Each alone on the ground: a label is see-through.
-            own.setVisible (false);
-            const auto pj = holder.createComponentSnapshot (k.where, true, 1.0f);
-            own.setVisible (true);
-            juce.setVisible (false);
-            const auto po = holder.createComponentSnapshot (k.where, true, 1.0f);
-            juce.setVisible (true);
-            int differ = 0;
-            for (int y = 0; y < pj.getHeight(); ++y)
-                for (int x = 0; x < pj.getWidth(); ++x)
-                    if (pj.getPixelAt (x, y) != po.getPixelAt (x, y)) ++differ;
-            return differ;
+            const auto ours = kf::draw::Image::drawn (600, 300, 1.0f, [&] (kf::draw::Canvas& c) { window.paint (c, { 0, 0, 600, 300 }); })
+                                  .clipped ((int) k.where.x, (int) k.where.y, (int) k.where.w, (int) k.where.h);
+            kf::draw::Image juces;
+           #if KALIBRE_TESTS_ASK_JUCE
+            juces = testing::keptUi::kfPicture (holder.createComponentSnapshot ({ (int) k.where.x, (int) k.where.y, (int) k.where.w, (int) k.where.h }, true, 1.0f));
+           #endif
+            return testing::keptUi::offFromJuce (kf::String (name + "-" + what), ours, juces);
         };
-        CHECK_EQ (apart(), 0);
+        off += drawnOff ("words");
         own.setText ("Something else");
-        CHECK (apart() > 20);   // the comparison sees the words
+        CHECK_EQ (drawnOff ("words"), 1);   // the comparison sees the words
         own.setText (k.words);
-        juce.setEnabled (false); own.setEnabled (false);
-        CHECK_EQ (apart(), 0);
-        juce.setEnabled (true); own.setEnabled (true);
-        juce.setText ("Changed", dontSendNotification); own.setText ("Changed");
-        CHECK_EQ (apart(), 0);
-        juce.setTooltip ("A tip"); own.setTooltip ("A tip");
-        CHECK_EQ (ComboRig::heard (*uikf::componentOf (own)), ComboRig::heard (juce));
+       #if KALIBRE_TESTS_ASK_JUCE
+        juce.setEnabled (false);
+       #endif
+        own.setEnabled (false);
+        off += drawnOff ("greyed");
+       #if KALIBRE_TESTS_ASK_JUCE
+        juce.setEnabled (true);
+        juce.setText ("Changed", dontSendNotification);
+        juce.setTooltip ("A tip");
+        juceHeard.push_back (testing::keptUi::juceHeardLine (juce));
+       #endif
+        own.setEnabled (true);
+        own.setText ("Changed");
+        off += drawnOff ("changed");
+        own.setTooltip ("A tip");
+        ownHeard.push_back (testing::keptUi::heardLine (own));
+       #if KALIBRE_TESTS_ASK_JUCE
         holder.removeFromDesktop();
+       #endif
     }
+   #if KALIBRE_TESTS_ASK_JUCE
     LookAndFeel::setDefaultLookAndFeel (nullptr);
+   #endif
+    CHECK_EQ (testing::keptUi::linesApart ("ui/label-heard", ownHeard, juceHeard), 0);
+    CHECK_EQ (off, 0);
 }
 
 namespace

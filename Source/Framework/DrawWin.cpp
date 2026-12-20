@@ -3,9 +3,10 @@
     the Mac's own drawing keeps them (DrawMac.mm): drawRect's border inside the
     box; a rounded rectangle's, an ellipse's and a line's outline centred on
     it; paths filled non-zero; drawText one line, "..." when asked;
-    drawFittedText by GlyphArrangement::addFittedText's steps (one line if it
-    fits, else squeezed to no narrower than minScale, else over more lines in
-    a smaller font, else squeezed and cut with "..."). Words in Verdana,
+    drawFittedText as GlyphArrangement::addFittedText chooses (kf::draw::fitText:
+    one line if it fits, else squeezed to no narrower than minScale, else over
+    more lines at the box's width in a smaller font, else squeezed as little as
+    fits and cut with "..."). Words in Verdana,
     smoothed in grey.
 */
 
@@ -551,59 +552,47 @@ void D2DCanvas::drawFittedText (const String& text, Rect r, int justify, int max
         drawAll (wrap (wide (raw), f, r.w), f, 1.0f);
         return;
     }
-    const auto words = wide (trimmed (raw));
-    // One line, if it fits; else squeezed, no narrower than minScale.
-    const float need = TextLine (words, f).width();
-    if (need <= r.w) { drawAll ({ words }, f, 1.0f); return; }
-    if (need * minScale < r.w) { drawAll ({ words }, f, r.w / (need + 0.01f)); return; }
-    const int length = (int) words.size();
-    if (length <= 12 && words.find_first_of (L" -\t") == std::wstring::npos) maxLines = 1;
-    maxLines = std::min (maxLines, length);
-    if (maxLines <= 1)
+    const auto plain = trimmed (raw);
+    const auto words = wide (plain);
+    // The words at a height, broken at the box's width (as wide again as `scale` squeezes
+    // them) into at most `most` lines, what's past the last held on it (as JUCE's ShapedText).
+    auto layOut = [&] (float height, float scale, int most)
     {
-        TextLine cut (words, f, r.w / minScale, true);
-        native->drawLines ({ { &cut, minScale } }, metricsOf (f), r, justify);
-        return;
-    }
-    // More lines, the font smaller to fit them (no smaller than 8), until it all fits.
-    float height = f.height;
-    for (int n = 2; n <= maxLines; ++n)
-    {
-        const float lineHeight = r.h / (float) n;
-        const auto m = metricsOf (f);
-        const float unit = (m.ascent + m.descent) / f.height;
-        if (lineHeight < height * unit) height = std::max (8.0f, lineHeight / unit);
-        auto smaller = f;
-        smaller.height = height;
-        const auto pieces = wrap (words, smaller, r.w / minScale);
-        if ((int) pieces.size() <= n)
+        auto g = f;
+        g.height = height;
+        auto pieces = wrap (words, g, r.w / scale);
+        if ((int) pieces.size() > most && most >= 1)
         {
-            float widest = 0;
-            for (auto& p : pieces) widest = std::max (widest, TextLine (p, smaller).width());
-            if (widest <= r.w) { drawAll (pieces, smaller, 1.0f); return; }
-            const float scale = r.w / (widest + 0.01f);
-            const auto fitted = wrap (words, smaller, (r.w + 0.5f) / scale);
-            if ((int) fitted.size() <= n) { drawAll (fitted, smaller, scale); return; }
-        }
-        if (n == maxLines)
-        {
-            // Too much: the last line cut with "...".
-            std::vector<TextLine> lines;
             size_t used = 0;
-            for (int i = 0; i < n - 1 && i < (int) pieces.size(); ++i)
-            {
-                lines.emplace_back (pieces[(size_t) i], smaller);
-                used += pieces[(size_t) i].size();
-            }
-            auto rest = used < words.size() ? words.substr (used) : std::wstring();
-            while (! rest.empty() && rest.front() == L' ') rest.erase (0, 1);
-            lines.emplace_back (rest, smaller, r.w, true);
-            std::vector<std::pair<const TextLine*, float>> drawn;
-            for (auto& l : lines) drawn.push_back ({ &l, 1.0f });
-            native->drawLines (drawn, metricsOf (smaller), r, justify);
-            return;
+            for (int i = 0; i < most - 1; ++i) used += pieces[(size_t) i].size();
+            pieces.resize ((size_t) most - 1);
+            pieces.push_back (words.substr (std::min (used, words.size())));
         }
+        return pieces;
+    };
+    // Chosen as JUCE chooses (kf::draw::fitText), measured by DirectWrite.
+    const auto choice = fitText (String (plain), r.w, r.h, maxLines, minScale, f.height, [&] (float height, float scale, int most)
+    {
+        auto g = f;
+        g.height = height;
+        std::vector<float> w;
+        for (auto& p : layOut (height, scale, most)) w.push_back (TextLine (p, g).width() * scale);
+        return w;
+    });
+    auto used = f;
+    used.height = choice.height;
+    const auto pieces = layOut (choice.height, choice.scale, choice.lines);
+    std::vector<TextLine> lines;
+    lines.reserve (pieces.size());
+    for (size_t i = 0; i < pieces.size(); ++i)
+    {
+        const bool cut = i + 1 == pieces.size() && choice.ellipsis && TextLine (pieces[i], used).width() * choice.scale > r.w;
+        if (cut) lines.emplace_back (pieces[i], used, r.w / choice.scale, true);
+        else lines.emplace_back (pieces[i], used);
     }
+    std::vector<std::pair<const TextLine*, float>> drawn;
+    for (auto& l : lines) drawn.push_back ({ &l, choice.scale });
+    native->drawLines (drawn, metricsOf (used), r, justify);
 }
 
 void D2DCanvas::save()

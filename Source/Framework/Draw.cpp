@@ -318,4 +318,63 @@ void List::playTo (Canvas& to, float opacity) const
         }
     }
 }
+
+Fitting fitText (const String& words, float width, float height, int maxLines, float minScale, float fontHeight,
+                 const std::function<std::vector<float> (float, float, int)>& widths)
+{
+    constexpr float tolerance = 0.01f;   // JUCE's widthFittingTolerance
+    const auto fit = [width] (const std::vector<float>& w) { return std::all_of (w.begin(), w.end(), [width] (float x) { return x <= width; }); };
+    // One line, if it fits; else squeezed onto one, by just enough.
+    {
+        const auto one = widths (fontHeight, 1.0f, 1);
+        if (one.empty() || one.front() <= width) return { fontHeight, 1.0f, 1, false };
+        if (one.front() * minScale < width) return { fontHeight, width / (one.front() + tolerance), 1, false };
+    }
+    if (maxLines <= 1) return { fontHeight, minScale, 1, true };
+    // More lines at the box's width, the font smaller to fit their number, until they fit.
+    const int length = words.length();
+    if (length <= 12 && ! words.containsAnyOf (" -\t\r\n")) maxLines = 1;
+    maxLines = std::min (maxLines, length);
+    float font = fontHeight, cumulative = fontHeight * 1.4f;
+    int lines = 1;
+    while (lines < maxLines)
+    {
+        ++lines;
+        const float newHeight = height / (float) lines;   // JUCE's leading 1, no spacing added
+        if (newHeight < font) font = std::max (8.0f, newHeight);
+        const auto w = widths (font, 1.0f, lines);
+        if (fit (w)) return { font, 1.0f, lines, false };
+        // A guess at the width they'd need, with room for the spaces at the lines' ends.
+        cumulative = 0;
+        for (float x : w) cumulative += x;
+        cumulative += font * (float) lines * 1.4f;
+        if (newHeight < 8.0f) break;
+    }
+    // Squeezed as little as lets them fit (halving the range three times), the last line cut.
+    float lower = minScale, upper = std::clamp ((float) lines * width / cumulative, minScale, 1.0f);
+    if (fit (widths (font, upper, lines)) || std::abs (upper - minScale) <= 1.0e-6f * std::max (1.0f, std::abs (minScale)))
+        return { font, upper, lines, true };
+    float best = minScale;
+    std::vector<float> bestWidths = widths (font, minScale, lines);
+    for (int i = 0; i < 3; ++i)
+    {
+        const float scale = lower + (upper - lower) * 0.5f;
+        auto w = widths (font, scale, lines);
+        if (fit (w))
+        {
+            lower = std::max (lower, scale);
+            if (best < scale) { best = scale; bestWidths = std::move (w); }
+        }
+        else upper = std::min (upper, scale);
+    }
+    // Then just wide enough for its widest line, if that fits too.
+    float widest = 0;
+    for (float x : bestWidths) widest = std::max (widest, x);
+    if (widest > 0)
+    {
+        const float exact = std::clamp (best * width / (widest + tolerance), best, 1.0f);
+        if (best < exact && fit (widths (font, exact, lines))) best = exact;
+    }
+    return { font, best, lines, true };
+}
 }

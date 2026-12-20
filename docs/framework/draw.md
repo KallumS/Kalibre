@@ -127,9 +127,13 @@ points worked out from the typeface's own ascent and descent as JUCE's
 
 On the Mac, `kf::draw::MacCanvas` (`DrawMac.*`, 0197 layer 6) draws with
 the Mac's own Core Graphics and Core Text, as JUCE's own drawing did there
-(its colours in sRGB, its words in Lucida Grande, `drawFittedText` by
-JUCE's steps: one line, squeezed, more lines in a smaller font, cut with
-"..."). `kf::draw::macMeasurer()` lays a line out with Core Text, and
+(its colours in sRGB, its words in Lucida Grande, `drawFittedText` as
+JUCE's chose: one line, squeezed, more lines at the box's width in a
+smaller font, then squeezed as little as fits and cut with "..."). How
+fitted words are laid out is chosen once, for every system, by
+`kf::draw::fitText` (`Draw.h`), JUCE's `createFittedText` step for step,
+asking the system's own shaping for each try's line widths; each system's
+canvas only lays out and draws what it chose. `kf::draw::macMeasurer()` lays a line out with Core Text, and
 `kf::draw::macPicture` draws into pixels (a test's picture). It's what a
 window of Kalibre's own draws with on the Mac.
 
@@ -186,6 +190,7 @@ it and the graphics card's.
 | The system's own drawing: Kalibre's controls in the theme (buttons, a toggle, a fader, a knob, a label, a text box, a combo box) | app test "draw (0197, layer 6): the system's own drawing draws Kalibre's controls..." (on each system) | JUCE's image | on the Mac 0.05% of pixels far apart (the words' edges a touch lighter: the musician's word, they needn't match); Windows and Linux held to under 1% by CI |
 | The system's own measurer: widths, every caret, ascent and descent | app test "stage 6 (0199, layer 7, piece 6, step 8): each system's own measurer lays a line out as JUCE's shaper does…" (16 lines in 22 fonts) | JUCE's shaper | on the Mac within 0.001 of a pixel; bold italic in a typeface with none (Lucida Grande) kept bold, where JUCE falls back to the plain face; Windows and Linux held to 0.01 by CI |
 | A line's width, and rounded up | app test "…a line's width by Kalibre's own measuring is JUCE's GlyphArrangement::getStringWidth…" (with both measurers) | `getStringWidth`, `getStringWidthInt` | within 0.001; every whole width the same |
+| Fitted words: one line, squeezed, wrapped over more lines in a smaller font, cut | app test "ui (0197, layer 4): Kalibre's own label draws its words as JUCE's did…" (four labels, from a short name to a JSFX's load error over three lines) | JUCE's `Label` (`createFittedText`) | the same lines; fewer than 1 in 100 pixels far apart. Before `fitText` (20 December), a long message was squeezed onto two lines where JUCE wrapped it over three |
 | A font by JUCE's height | app test "Kalibre's drawn Open and Save panel…" (its label's width) | `Font (15.0f)` | the same points, from the typeface |
 | Curves and shapes: every call the views use, cut into lines, their bounds and fit | app test "stage 6 (0199, layer 7, piece 6, step 11): Kalibre's own shapes are JUCE's paths…" (20,000 made by chance, moved too) | JUCE's `Path`, `PathFlatteningIterator`, `getTransformToScaleToFit` | the same lines, point for point; the same bounds and transforms |
 | The menus' tick; a rectangle placed in another | app test "…the menus' tick is LookAndFeel_V4's, and a rectangle placed…" (20,000 placements) | `getTickShape`, `RectanglePlacement` | the same |

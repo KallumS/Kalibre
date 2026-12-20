@@ -170,7 +170,7 @@ Layer 2 gives the views their own kind (`kf::ui`):
 - `kf::ui::Label` (layer 4): words in a box, as JUCE's `Label` draws them:
   its font (JUCE's own 15 high when none is set), its justification, inside
   its border (1, 5, 1, 5), squeezed and wrapped by JUCE's drawFittedText's
-  rules, greyed with what holds it; its own colours or the look's. Typed
+  rules (`kf::draw::fitText`), greyed with what holds it; its own colours or the look's. Typed
   into as JUCE's editable `Label` (layer 5: `setEditable`, `showEditor`,
   `isBeingEdited`, `onTextChange`): a track's name on a double-click. A
   screen reader hears an editable one as a text box, named by its words,

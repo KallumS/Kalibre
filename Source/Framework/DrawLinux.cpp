@@ -3,13 +3,16 @@
     the Mac's own drawing keeps them (DrawMac.mm): drawRect's border inside the
     box; a rounded rectangle's, an ellipse's and a line's outline centred on
     it; paths filled non-zero; drawText one line, "..." when asked;
-    drawFittedText by GlyphArrangement::addFittedText's steps (one line if it
-    fits, else squeezed to no narrower than minScale, else over more lines in
-    a smaller font, else squeezed and cut with "..."). Words unhinted and
+    drawFittedText as GlyphArrangement::addFittedText chooses (kf::draw::fitText:
+    one line if it fits, else squeezed to no narrower than minScale, else over
+    more lines at the box's width in a smaller font, else squeezed as little as
+    fits and cut with "..."). Words unhinted and
     smoothed in grey, as JUCE's FreeType outlines were.
 */
 
 #include "DrawLinux.h"
+
+#include <memory>
 
 #include <cairo.h>
 #include <pango/pangocairo.h>
@@ -344,7 +347,6 @@ void ellipsiseAt (const Layout& l, float width)
     pango_layout_set_ellipsize (l.l, PANGO_ELLIPSIZE_END);
 }
 
-int characters (const std::string& s) { return (int) g_utf8_strlen (s.data(), (gssize) s.size()); }
 } // namespace
 
 struct CairoCanvas::State
@@ -488,69 +490,61 @@ void CairoCanvas::drawFittedText (const String& text, Rect r, int justify, int m
         return;
     }
     const auto words = trimmed (raw);
-    // One line, if it fits; else squeezed, no narrower than minScale.
+    // The words at a height, broken at the box's width (as wide again as `scale` squeezes
+    // them) into at most `most` lines, what's past the last on a line of its own (as JUCE's
+    // ShapedText holds them).
+    struct Laid
     {
-        Layout one (pc, words, f);
-        pango_layout_set_single_paragraph_mode (one.l, TRUE);
-        const float need = one.lineWidth (0);
-        if (need <= r.w) { finish (one, f, 1.0f, 1); g_object_unref (pc); return; }
-        if (need * minScale < r.w) { finish (one, f, r.w / (need + 0.01f), 1); g_object_unref (pc); return; }
-    }
-    const int length = characters (words);
-    if (length <= 12 && words.find_first_of (" -\t") == std::string::npos) maxLines = 1;
-    maxLines = std::min (maxLines, length);
-    if (maxLines <= 1)
+        std::unique_ptr<Layout> wrapped, last;
+        int kept = 0;   // the wrapped lines drawn before `last` (all of them, if no `last`)
+        Font font;
+    };
+    auto layOut = [&] (float height, float scale, int most, bool lastApart)
     {
-        Layout squeezed (pc, words, f);
-        ellipsiseAt (squeezed, r.w / minScale);
-        finish (squeezed, f, minScale, 1);
-        g_object_unref (pc);
-        return;
-    }
-    // More lines, the font smaller to fit them (no smaller than 8), until it all fits.
-    float height = f.height;
-    for (int n = 2; n <= maxLines; ++n)
-    {
-        const float lineHeight = r.h / (float) n;
-        const auto m = metricsOf (f);
-        const float unit = (m.ascent + m.descent) / f.height;
-        if (lineHeight < height * unit) height = std::max (8.0f, lineHeight / unit);
-        auto smaller = f;
-        smaller.height = height;
-        Layout l (pc, words, smaller);
-        wrapAt (l, r.w / minScale);
-        if (l.lines() <= n)
+        Laid out;
+        out.font = f;
+        out.font.height = height;
+        out.wrapped = std::make_unique<Layout> (pc, words, out.font);
+        wrapAt (*out.wrapped, r.w / scale);
+        out.kept = out.wrapped->lines();
+        if (out.kept > most || lastApart)
         {
-            // Squeezed to fit, each line as much as it needs.
-            float widest = 0;
-            for (int i = 0; i < l.lines(); ++i) widest = std::max (widest, l.lineWidth (i));
-            if (widest > r.w)
-            {
-                const float scale = r.w / (widest + 0.01f);
-                Layout fitted (pc, words, smaller);
-                wrapAt (fitted, (r.w + 0.5f) / scale);
-                if (fitted.lines() <= n) { finish (fitted, smaller, scale, fitted.lines()); g_object_unref (pc); return; }
-            }
-            else { finish (l, smaller, 1.0f, l.lines()); g_object_unref (pc); return; }
-        }
-        if (n == maxLines)
-        {
-            // Too much: the last line cut with "...".
+            const int before = std::max (0, std::min (out.kept, most) - 1);
             std::string kept;
-            for (int i = 0; i < n - 1; ++i) kept += l.lineText (i);
-            std::string rest = words.substr (kept.size());
-            Layout first (pc, kept, smaller);
-            wrapAt (first, r.w / minScale);
-            Layout last (pc, rest, smaller);
-            ellipsiseAt (last, r.w);
-            std::vector<Drawn> lines;
-            for (int i = 0; i < std::min (n - 1, first.lines()); ++i) lines.push_back ({ &first, i, 1.0f });
-            lines.push_back ({ &last, 0, 1.0f });
-            drawLines (ctx (cr), lines, metricsOf (smaller), r, justify);
-            g_object_unref (pc);
-            return;
+            for (int i = 0; i < before; ++i) kept += out.wrapped->lineText (i);
+            out.kept = before;
+            out.last = std::make_unique<Layout> (pc, words.substr (std::min (kept.size(), words.size())), out.font);
+            pango_layout_set_single_paragraph_mode (out.last->l, TRUE);
         }
-    }
+        return out;
+    };
+    // A line's width without the spaces at its end (JUCE's required width).
+    auto needs = [&] (const Layout& l, int i, Font used)
+    {
+        const auto t = l.lineText (i);
+        size_t n = t.size();
+        while (n > 0 && (t[n - 1] == ' ' || t[n - 1] == '\t')) --n;
+        if (n == t.size()) return l.lineWidth (i);
+        Layout m (pc, t.substr (0, n), used);
+        pango_layout_set_single_paragraph_mode (m.l, TRUE);
+        return m.lineWidth (0);
+    };
+    // Chosen as JUCE chooses (kf::draw::fitText), measured by Pango.
+    const auto choice = fitText (String (words), r.w, r.h, maxLines, minScale, f.height, [&] (float height, float scale, int most)
+    {
+        const auto laid = layOut (height, scale, most, false);
+        std::vector<float> w;
+        for (int i = 0; i < laid.kept; ++i) w.push_back (needs (*laid.wrapped, i, laid.font) * scale);
+        if (laid.last != nullptr) w.push_back (needs (*laid.last, 0, laid.font) * scale);
+        return w;
+    });
+    const auto laid = layOut (choice.height, choice.scale, choice.lines, choice.ellipsis);
+    if (choice.ellipsis && laid.last != nullptr && laid.last->lineWidth (0) * choice.scale > r.w)
+        ellipsiseAt (*laid.last, r.w / choice.scale);
+    std::vector<Drawn> lines;
+    for (int i = 0; i < laid.kept; ++i) lines.push_back ({ laid.wrapped.get(), i, choice.scale });
+    if (laid.last != nullptr) lines.push_back ({ laid.last.get(), 0, choice.scale });
+    drawLines (ctx (cr), lines, metricsOf (laid.font), r, justify);
     g_object_unref (pc);
 }
 

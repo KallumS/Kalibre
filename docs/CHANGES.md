@@ -63,6 +63,16 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
   drawing's test holds it (fewer than 1 in 100 pixels far apart), as JUCE's
   drawing goes; JUCE is asked beside them only while it's fetched. Each proved:
   with one thing broken in each control, all six fail.
+- Words that don't fit on one line are laid out as JUCE laid them out, on
+  all three systems: over more lines at the box's full width, in a smaller
+  font, before they're ever squeezed. Kalibre's own drawing had squeezed
+  them first, so a long message (a JSFX's load error, say) came out on two
+  cramped lines where JUCE gave three (`kf::draw::fitText`, found by the
+  label's test, which failed first). The label's test joins the six, and a
+  picture is now also held to JUCE's by its ground and strongest ink (within
+  16 of 255), so a shade wrong everywhere, like greyed words drawn at full
+  strength, is seen; the combo box and slider tests take their pictures
+  with the pointer away, as JUCE's were.
 - VoiceOver (and Windows' Narrator) no longer hears an empty list item for
   each of a list's spare rows past its end, as it didn't with JUCE: an empty
   Plug-ins list had read out 25 (0199 layer 7, piece 8, step c).

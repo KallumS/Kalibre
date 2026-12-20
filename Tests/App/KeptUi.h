@@ -14,6 +14,7 @@
 #include "Ui.h"
 
 #include <cstdio>
+#include <map>
 #include <cstdlib>
 #include <string>
 #include <vector>
@@ -171,6 +172,31 @@ inline int pixelsApart (const kf::draw::Image& a, const kf::draw::Image& b, int 
     return n;
 }
 
+// A picture's ground (its commonest colour) and strongest ink (the colour furthest from
+// its ground), which an edge smoothed its own way hardly moves; a greyed control's words
+// or a changed colour moves them far.
+struct Colours { uint32_t ground = 0, ink = 0; };
+inline Colours coloursOf (const kf::draw::Image& im)
+{
+    std::map<uint32_t, int> count;
+    for (int y = 0; y < im.getHeight(); ++y)
+        for (int x = 0; x < im.getWidth(); ++x) ++count[im.pixel (x, y)];
+    Colours c;
+    int most = -1, far = -1;
+    for (auto& [colour, n] : count) if (n > most) { most = n; c.ground = colour; }
+    for (auto& [colour, n] : count)
+        if (const int d = channelsApart (colour, c.ground); d > far) { far = d; c.ink = colour; }
+    return c;
+}
+
+// How far apart two pictures' grounds or strongest inks are, in 255ths in any channel.
+inline int coloursApart (const kf::draw::Image& a, const kf::draw::Image& b)
+{
+    if (a.getWidth() != b.getWidth() || a.getHeight() != b.getHeight()) return 255;
+    const auto x = coloursOf (a), y = coloursOf (b);
+    return std::max (channelsApart (x.ground, y.ground), channelsApart (x.ink, y.ink));
+}
+
 inline kf::String pictureName (const kf::String& name) { return name + "-" + refs::systemName() + ".png"; }
 
 // The picture JUCE drew, for this system: kept as a PNG (it rests on the system's fonts
@@ -213,6 +239,9 @@ inline void show (const kf::String& name, const kf::draw::Image& im)
 // musician's word: that's fine), so it's the pixels far apart (more than 96 of 255 in a
 // channel) that are counted, fewer than 1 in 100 allowed, as the system drawing's own
 // test allows ("draw (0197, layer 6)"): the shapes, colours and words where JUCE's were.
+// And its ground and strongest ink (coloursOf) within 16 of 255 of JUCE's (honest pictures
+// are within 11; a greyed control's words, or a control drawn as if the pointer were over
+// it, 23 and more): a shade wrong everywhere, which no single pixel shows by 96.
 inline int offFromJuce (const kf::String& name, const kf::draw::Image& ours, const kf::draw::Image& juceLive)
 {
     const auto juce = juceDrew (name, juceLive);
@@ -220,6 +249,8 @@ inline int offFromJuce (const kf::String& name, const kf::draw::Image& ours, con
     show (name + "-juce", juce);
     const int far = pixelsApart (ours, juce, 96), all = std::max (1, ours.getWidth() * ours.getHeight());
     if (far > 0) std::printf ("    %s: %d of %d pixels far from JUCE's\n", name.toRawUTF8(), far, all);
-    return far * 100 < all ? 0 : 1;
+    const int colours = coloursApart (ours, juce);
+    if (colours > 16) std::printf ("    %s: its ground or strongest ink %d of 255 from JUCE's\n", name.toRawUTF8(), colours);
+    return far * 100 < all && colours <= 16 ? 0 : 1;
 }
 } // namespace kal::testing::keptUi

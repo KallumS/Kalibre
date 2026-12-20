@@ -2,9 +2,10 @@
     kf::draw on the Mac's own drawing - see DrawMac.h. JUCE's rules kept:
     drawRect's border inside the box; a rounded rectangle's, an ellipse's and
     a line's outline centred on it; paths filled non-zero; drawText one line,
-    "..." when asked; drawFittedText by GlyphArrangement::addFittedText's
-    steps (one line if it fits, else squeezed to no narrower than minScale,
-    else over more lines in a smaller font, else squeezed and cut with "...").
+    "..." when asked; drawFittedText as GlyphArrangement::addFittedText
+    chooses (kf::draw::fitText: one line if it fits, else squeezed to no
+    narrower than minScale, else over more lines at the box's width in a
+    smaller font, else squeezed as little as fits and cut with "...").
 */
 
 #include "DrawMac.h"
@@ -309,73 +310,41 @@ void MacCanvas::drawFittedText (const String& text, Rect r, int justify, int max
     }
     const auto words = trimmed (text);
     CFStringRef s = cfString (words);
-    // One line, if it fits; else squeezed, no narrower than minScale.
-    font = makeFont (f);
-    CTLineRef one = makeLine (s, font);
-    const float need = lineWidth (one, false);
-    if (need <= r.w) { lines.push_back (one); CFRelease (s); done(); return; }
-    CFRelease (one);
-    if (need * minScale < r.w)
+    const CFIndex length = CFStringGetLength (s);
+    // The words at a height and horizontal scale, broken at the box's width into at most
+    // `most` lines, what's past the last held on it (as JUCE's ShapedText holds them).
+    auto layOut = [&] (float height, float scale, int most)
     {
-        CFRelease (font);
-        font = makeFont (f, r.w / (need + 0.01f));
-        lines.push_back (makeLine (s, font));
-        CFRelease (s);
-        done();
-        return;
-    }
-    const auto length = (int) CFStringGetLength (s);
-    if (length <= 12 && words.toStdString().find_first_of (" -\t") == std::string::npos) maxLines = 1;
-    maxLines = std::min (maxLines, length);
-    if (maxLines <= 1)
-    {
-        CFRelease (font);
-        font = makeFont (f, minScale);
-        CTLineRef squeezed = makeLine (s, font);
-        CTLineRef cut = ellipsised (squeezed, font, r.w);
-        if (cut != nullptr) { CFRelease (squeezed); squeezed = cut; }
-        lines.push_back (squeezed);
-        CFRelease (s);
-        done();
-        return;
-    }
-    // More lines, the font smaller to fit them (no smaller than 8), until it all fits.
-    float height = f.height;
-    for (int n = 2; n <= maxLines; ++n)
-    {
-        const float lineHeight = r.h / (float) n;
-        CFRelease (font);
-        font = makeFont (f);
-        const float unit = (float) (CTFontGetAscent (font) + CTFontGetDescent (font)) / f.height;
-        if (lineHeight < height * unit) height = std::max (8.0f, lineHeight / unit);
-        CFRelease (font);
-        auto smaller = f;
-        smaller.height = height;
-        font = makeFont (smaller);
-        release (lines);
-        lines = wrapped (s, font, r.w / minScale);
-        if ((int) lines.size() <= n)
+        auto g = f;
+        g.height = height;
+        CTFontRef at = makeFont (g, scale);
+        auto ls = wrapped (s, at, r.w);
+        if ((int) ls.size() > most && most >= 1)
         {
-            // Squeezed to fit, each line as much as it needs.
-            float widest = 0;
-            for (auto* l : lines) widest = std::max (widest, lineWidth (l, false));
-            if (widest > r.w)
-            {
-                CFRelease (font);
-                font = makeFont (smaller, r.w / (widest + 0.01f));
-                release (lines);
-                lines = wrapped (s, font, r.w + 0.5f);
-            }
-            if ((int) lines.size() <= n) break;
+            const CFIndex start = CTLineGetStringRange (ls[(size_t) most - 1]).location;
+            while ((int) ls.size() >= most) { CFRelease (ls.back()); ls.pop_back(); }
+            CFStringRef rest = CFStringCreateWithSubstring (nullptr, s, CFRangeMake (start, length - start));
+            ls.push_back (makeLine (rest, at));
+            CFRelease (rest);
         }
-        if (n == maxLines)
-        {
-            // Too much: the last line cut with "...".
-            while ((int) lines.size() > n) { CFRelease (lines.back()); lines.pop_back(); }
-            CTLineRef cut = ellipsised (lines.back(), font, r.w);
-            if (cut != nullptr) { CFRelease (lines.back()); lines.back() = cut; }
-        }
-    }
+        CFRelease (at);
+        return ls;
+    };
+    // Chosen as JUCE chooses (kf::draw::fitText), measured by Core Text.
+    const auto choice = fitText (words, r.w, r.h, maxLines, minScale, f.height, [&] (float height, float scale, int most)
+    {
+        auto ls = layOut (height, scale, most);
+        std::vector<float> w;
+        for (auto* l : ls) w.push_back (lineWidth (l, false));
+        release (ls);
+        return w;
+    });
+    auto g = f;
+    g.height = choice.height;
+    font = makeFont (g, choice.scale);
+    lines = layOut (choice.height, choice.scale, choice.lines);
+    if (choice.ellipsis && ! lines.empty() && lineWidth (lines.back(), false) > r.w)
+        if (CTLineRef cut = ellipsised (lines.back(), font, r.w)) { CFRelease (lines.back()); lines.back() = cut; }
     CFRelease (s);
     done();
 }

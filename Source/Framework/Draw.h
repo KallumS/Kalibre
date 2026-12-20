@@ -15,6 +15,7 @@
 #include "Text.h"
 
 #include <cstdint>
+#include <functional>
 #include <limits>
 #include <memory>
 #include <type_traits>
@@ -548,6 +549,25 @@ struct Picture
 using PictureRef = std::shared_ptr<const Picture>;
 
 // What a view draws onto. Coordinates are the view's own, in points.
+// How words are fitted into a box (Canvas::drawFittedText), chosen as JUCE's
+// GlyphArrangement::addFittedText chooses (its createFittedText), the same on every
+// system: on one line if they fit; else squeezed onto one, no narrower than minScale;
+// else over more lines at the box's width, the font smaller to fit their number (no
+// smaller than 8); only then squeezed, as little as lets them fit, the last line cut
+// with "..." if they still don't. `widths (height, scale, lines)` asks the system's own
+// shaping: the words at that font height and horizontal scale, broken at the box's
+// width into at most `lines` lines (what's past the last held on it), each line's
+// width without its trailing space.
+struct Fitting
+{
+    float height = 0;      // the font's height
+    float scale = 1;       // its horizontal scale
+    int lines = 1;         // at most this many lines
+    bool ellipsis = false; // the last line cut with "..." if it's too wide
+};
+Fitting fitText (const String& words, float width, float height, int maxLines, float minScale, float fontHeight,
+                 const std::function<std::vector<float> (float height, float scale, int lines)>& widths);
+
 class Canvas
 {
 public:
