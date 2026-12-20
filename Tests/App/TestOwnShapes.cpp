@@ -4,6 +4,7 @@
 // kf::draw::Placement against JUCE's RectanglePlacement, a font's JUCE height and ascent,
 // and the menus' tick against LookAndFeel_V4's.
 #include "Check.h"
+#include "Chance.h"
 #include "References.h"
 #include "Shape.h"
 #include "Theme.h"
@@ -47,8 +48,8 @@ std::string rectOf (float x, float y, float w, float h) { return exact (x) + " "
 struct Chance
 {
     std::mt19937 rng { 199011 };
-    float any (float lo, float hi) { return std::uniform_real_distribution<float> (lo, hi) (rng); }
-    int upTo (int n) { return std::uniform_int_distribution<int> (0, n) (rng); }
+    float any (float lo, float hi) { return kal::testing::Uniform<float> (lo, hi) (rng); }
+    int upTo (int n) { return kal::testing::Uniform<int> (0, n) (rng); }
 };
 
 // Each side's shapes: the calls Kalibre's views make.

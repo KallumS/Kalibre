@@ -39,7 +39,10 @@ std::vector<kf::String> tipsToTry()
 {
     std::vector<kf::String> tips = { "", "Play", "Plays from the start of the arrangement.", "Two\nlines", "Ends with a new line\n",
                                      "Blank\n\nbetween", "\nStarts on a blank line", "Spaces after   \nand before\n   words",
-                                     "Ends on two\n\n", "   ", "Tab\tin it", "Ångström ½ — ♯ ✓" };
+                                     "Ends on two\n\n", "   ", "Tab\tin it", "Ångström ½ — ♯ ✓",
+                                     // Characters from fonts of their own, taller than the theme's (Build 907: on Linux
+                                     // and Windows ✓'s line was taller in JUCE's layout, as its fallback font is there)
+                                     "Keys \xf0\x9f\x8e\xb9 and \xe6\x97\xa5\xe6\x9c\xac\xe8\xaa\x9e", "\xf0\x9f\x8e\xb9\nTwo lines, the first an emoji" };
     tips.push_back (theme::wrapTip ("Records what comes in on the chosen inputs: audio from the sound card, or MIDI from the keyboard "
                                     "and controllers chosen in the Audio tab, into a new clip at the playhead (Option-click for more)."));
     tips.push_back (theme::wrapTip ("Short.\nThen a much longer second line that the tip wraps at its column, as Kalibre's tips are wrapped, "
@@ -190,7 +193,24 @@ int menusApart (theme::LookAndFeel& own, const std::vector<std::string>& juce, i
     return apart + (at != juce.size() ? 1 : 0);
 }
 
-int tipsApart (theme::LookAndFeel& own, const std::vector<std::string>& juce, int& tried, float& most)
+// A character the theme's font hasn't (from U+2600 on: ✓, ♯, emoji, Japanese) is drawn in
+// another font. JUCE sizes that font to its own height; Kalibre's fonts are in points, so a
+// line with one can be another height and width: the difference kept for the menus too
+// (draw.md). Found on Linux and Windows by Build 907 (✓'s line taller in JUCE's), and on the
+// Mac with emoji. Such a tip must have JUCE's lines; its sizes are let be.
+bool fromAnotherFont (const kf::String& t)
+{
+    const auto& u = t.toStdString();
+    for (size_t i = 0; i < u.size(); ++i)
+    {
+        const auto c = (unsigned char) u[i];
+        if (c >= 0xf0) return true;                                                          // past U+FFFF: emoji
+        if (c >= 0xe0 && i + 1 < u.size() && (((c & 0x0f) << 6) | ((unsigned char) u[i + 1] & 0x3f)) >= 0x98) return true;   // U+2600 to U+FFFF
+    }
+    return false;
+}
+
+int tipsApart (theme::LookAndFeel& own, const std::vector<std::string>& juce, int& tried, float& most, int& otherFont)
 {
     int apart = 0;
     size_t at = 0;
@@ -199,6 +219,14 @@ int tipsApart (theme::LookAndFeel& own, const std::vector<std::string>& juce, in
         const auto w = at < juce.size() ? wordsIn (juce[at]) : std::vector<std::string>();
         ++at;
         const auto mine = theme::layOutTip (t);
+        if (fromAnotherFont (t))
+        {
+            const bool sameLines = ! w.empty() && (int) mine.lines.size() == std::atoi (w[0].c_str());
+            if (! sameLines) ++apart;
+            ++otherFont;
+            ++tried;
+            continue;
+        }
         const int n = w.empty() ? -1 : std::atoi (w[0].c_str());
         bool same = n >= 0 && (int) mine.lines.size() == n && w.size() == (size_t) (1 + 2 * n + 4);
         for (int i = 0; same && i < n; ++i)
@@ -291,12 +319,12 @@ TEST ("stage 6 (0199, layer 7, piece 6, step 11): the theme's own look lays a ti
 {
     kf::draw::Measurer* before = &kf::draw::measurer();
     theme::LookAndFeel own;
-    int tried = 0, apart = 0;
+    int tried = 0, apart = 0, otherFont = 0;
     float most = 0;
    #if KALIBRE_TESTS_ASK_JUCE
     theme::JuceLook juceLook;
     kf::draw::setMeasurer (&kal::juceMeasurer());
-    apart += tipsApart (own, juceTips (juceLook), tried, most);
+    apart += tipsApart (own, juceTips (juceLook), tried, most, otherFont);
    #endif
     kf::draw::setMeasurer (&kf::draw::systemMeasurer());
    #if KALIBRE_TESTS_ASK_JUCE
@@ -304,9 +332,9 @@ TEST ("stage 6 (0199, layer 7, piece 6, step 11): the theme's own look lays a ti
    #else
     const auto juces = refs::juceWordsOnThisSystem ("look/tips", {});
    #endif
-    apart += tipsApart (own, juces, tried, most);
+    apart += tipsApart (own, juces, tried, most, otherFont);
     kf::draw::setMeasurer (before);
-    std::printf ("    %d tips: %d apart; widths and heights at most %.5f apart\n", tried, apart, most);
+    std::printf ("    %d tips: %d apart; widths and heights at most %.5f apart; %d with a character from another font, its sizes let be\n", tried, apart, most, otherFont);
     CHECK_EQ (apart, 0);
     CHECK (most < 0.001f);
 }

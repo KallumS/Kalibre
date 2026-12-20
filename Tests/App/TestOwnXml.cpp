@@ -9,6 +9,7 @@
 #include "Base64.h"
 #include "BuiltFor.h"   // KF_MAC, KF_WINDOWS, KF_LINUX (0199 layer 7)
 #include "Check.h"
+#include "Chance.h"
 #include "Json.h"
 #include "Tree.h"
 #include "XmlElement.h"
@@ -57,7 +58,7 @@ double randomDouble (std::mt19937& rng)
         case 4: return 1.0 / (double) (1 + rng() % 1000);
         case 5: return (double) rng() * 1000.0;
         case 6: return rng() % 2 ? 0.0 : -0.0;
-        default: return std::uniform_real_distribution<double> (-1.0e7, 1.0e7) (rng);
+        default: return kal::testing::Uniform<double> (-1.0e7, 1.0e7) (rng);
     }
 }
 

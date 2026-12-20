@@ -11,6 +11,7 @@
 // Tests/App/References/text/, and Kalibre's are checked against them. While JUCE is
 // there, the kept ones are checked to be still its answers.
 #include "Check.h"
+#include "Chance.h"
 #include "References.h"
 #include "Text.h"
 
@@ -163,14 +164,14 @@ TEST ("text (0194, layer 2): kf::String answers every call Kalibre uses as JUCE'
     const auto all = rounds();
     std::vector<std::string> ours;
     for (auto& r : all) ours.push_back (answers<kf::String> (r));
+    // Kept a file per system: the system's own library answers here (a letter's case on
+    // Windows, a number written), and Kalibre answers as JUCE did on each (Build 907).
+    std::vector<std::string> juces;
    #if KALIBRE_TESTS_ASK_JUCE
-    {
-        std::vector<std::string> juces;
-        for (auto& r : all) juces.push_back (answers<juce::String> (r));
-        refs::keepLines ("text/strings-by-chance.txt", juces);
-    }
+    for (auto& r : all) juces.push_back (answers<juce::String> (r));
+    refs::keepOnThisSystem ("text/strings-by-chance", juces);
    #endif
-    const int apart = refs::differingLines ("text/strings-by-chance.txt", ours);
+    const int apart = refs::differingOnThisSystem ("text/strings-by-chance", ours, juces);
     std::printf ("  %d differences in 20,000 strings\n", apart);
     CHECK_EQ (apart, 0);
 }
@@ -197,7 +198,7 @@ std::vector<Number> numbers()
 {
     std::vector<Number> all;
     std::mt19937 rng (1940);
-    std::uniform_real_distribution<double> unit (-1.0, 1.0);
+    kal::testing::Uniform<double> unit (-1.0, 1.0);
     const double special[] = { 0.0, -0.0, 1.0, -1.0, 0.5, 1e6, 1e-5, 123456789.0, 1e20, 1e-20, 3.14159265358979,
                                std::numeric_limits<double>::infinity(), std::numeric_limits<double>::max(), 1.0 / 3.0 };
     for (int round = 0; round < 20000; ++round)
@@ -218,14 +219,14 @@ TEST ("text (0194, layer 2): numbers written as JUCE writes them, and read back 
     const auto all = numbers();
     std::vector<std::string> ours;
     for (auto& x : all) ours.push_back (answers<kf::String> (x));
+    // Kept a file per system: the system's own library answers here (a letter's case on
+    // Windows, a number written), and Kalibre answers as JUCE did on each (Build 907).
+    std::vector<std::string> juces;
    #if KALIBRE_TESTS_ASK_JUCE
-    {
-        std::vector<std::string> juces;
-        for (auto& x : all) juces.push_back (answers<juce::String> (x));
-        refs::keepLines ("text/numbers-by-chance.txt", juces);
-    }
+    for (auto& x : all) juces.push_back (answers<juce::String> (x));
+    refs::keepOnThisSystem ("text/numbers-by-chance", juces);
    #endif
-    const int apart = refs::differingLines ("text/numbers-by-chance.txt", ours);
+    const int apart = refs::differingOnThisSystem ("text/numbers-by-chance", ours, juces);
     std::printf ("  %d differences in 20,000 numbers\n", apart);
     CHECK_EQ (apart, 0);
 }

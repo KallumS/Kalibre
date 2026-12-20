@@ -5,6 +5,7 @@
 // screens/); this computer's own screens are compared with JUCE's only while JUCE is here,
 // and after, Kalibre's answers with each other.
 #include "Check.h"
+#include "Chance.h"
 #include "BuiltFor.h"
 #include "References.h"
 #include "Screens.h"
@@ -123,7 +124,7 @@ TEST ("stage 6 (0199, layer 7, piece 6, step 11): Kalibre's own screens are JUCE
         CHECK_EQ (describe (*m), describe (fromJuce (*juce::Desktop::getInstance().getDisplays().getPrimaryDisplay())));
     const auto all = juce::Desktop::getInstance().getDisplays().getTotalBounds (false);
     std::mt19937 random (902);
-    std::uniform_int_distribution<int> xs (all.getX() - 300, all.getRight() + 300), ys (all.getY() - 300, all.getBottom() + 300), sizes (1, 900);
+    kal::testing::Uniform<int> xs (all.getX() - 300, all.getRight() + 300), ys (all.getY() - 300, all.getBottom() + 300), sizes (1, 900);
     int apart = 0;
     for (int i = 0; i < 2000; ++i)
     {
@@ -240,7 +241,7 @@ Layouts laidOut()
         std::string line = name;
         for (auto& sc : side.layOut (made)) line += "|" + describe (sc);
         out.lines.push_back (line);
-        std::uniform_int_distribution<int> xs (-5000, 8000), ys (-3000, 6500), sizes (1, 2000);
+        kal::testing::Uniform<int> xs (-5000, 8000), ys (-3000, 6500), sizes (1, 2000);
         std::string found;
         for (int i = 0; i < 1000; ++i)
         {

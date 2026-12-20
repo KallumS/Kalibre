@@ -9,6 +9,24 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
 0145); those keep their names below. The decision records
 (`docs/decisions/`) say why.
 
+## 20 December 2026
+
+- Build 907 on Linux and Windows: the tests made by chance drew other
+  cases there, because each system's standard library turns the same
+  random numbers into different picks; they now use one way of their own
+  (`Tests/App/Chance.h`), the same everywhere, and their kept answers were
+  recorded again. Upper and lower case differ by system, so the strings'
+  and numbers' answers are kept per system. A tip with a character from
+  another font (an emoji, Japanese, a tick) has JUCE's lines but its size
+  is let be, as the menus' are (on the Mac with emoji, on Linux and
+  Windows with ✓). On Linux, one of Kalibre's windows the system never
+  said was in front counted as in front, so the X/Y Morph's corner opened
+  beside an old window: now only a window the system put in front is, one
+  at a time, never a hidden one (a core test, failed first). Linux's
+  clipboard test asked before JUCE's copy reached the X server, and a
+  plug-in apart's helper on Linux never ran JUCE's messages for the
+  JUCE-hosted copy it compared with; both corrected in the tests.
+
 ## 19 December 2026
 
 - A tab in a line of words is as wide as JUCE made it (a space's width) on

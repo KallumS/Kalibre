@@ -273,6 +273,11 @@ TEST ("stage 6 (0199, layer 7, piece 6, step 11): on Linux Kalibre's own system 
                                               other.ask (clipboard, other.atom ("image/png")) };
         };
         juce::SystemClipboard::copyTextToClipboard (toJuce (s));
+        // JUCE's copy only queues its claim on the clipboard: it reaches the X server when
+        // JUCE's connection is next flushed. Asked before that, the owner before answered,
+        // Kalibre's, with the words copied before (Build 907, this test's first run on
+        // Linux). Sent now, as JUCE's loop would before anything else could ask.
+        if (auto* x = juce::XWindowSystem::getInstanceWithoutCreating()) XFlush (x->getDisplay());
         const auto byJuce = answers();
         const auto juceString = other.ask (clipboard, XA_STRING);
         own.copyText (s);
@@ -302,6 +307,12 @@ TEST ("stage 6 (0199, layer 7, piece 6, step 11): on Linux Kalibre's own system 
             std::printf ("    no X server (DISPLAY unset): not tried\n");
             return;
         }
+        // PRIMARY (the words last chosen) held by no one: the test before left it Kalibre's,
+        // which reads its own words, while JUCE's asking Kalibre's window, in this program,
+        // was never answered (it waits without reading Kalibre's messages). Copying "" left
+        // CLIPBOARD empty, and each fell back to PRIMARY (Build 907, the first run on Linux).
+        XSetSelectionOwner (probe.d, XA_PRIMARY, None, CurrentTime);
+        XSync (probe.d, False);
     }
     auto& own = kf::ui::systemClipboard();
     int apart = 0;

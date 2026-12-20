@@ -290,6 +290,7 @@ private:
     View* held = nullptr;
     View* wheelTarget = nullptr;
     bool active = true;
+    bool toldActive = false;   // its system said it has the keys (activeWindow: Build 907)
     Modifiers buttons;
     draw::Point last;
     // JUCE's recent presses, for a click's count.

@@ -1770,7 +1770,14 @@ switch, as the window's and the audio files' do.
      sizes, tips and fonts a file per system, as they're measured by the
      system's own. Builds 906 and 907 found no Metal on CI's Mac: the
      standard headers' change had put an `#include` inside the shaders'
-     text; taken out, from a core test that failed first.)
+     text; taken out, from a core test that failed first. Build 907 on
+     Linux and Windows: the cases made by chance were each standard
+     library's own, now the tests' own (`Tests/App/Chance.h`), the same
+     everywhere; strings' and numbers' answers kept per system; tips with
+     a character from another font keep JUCE's lines, their sizes let be;
+     `Window::activeWindow` only a window its system put in front, one at
+     a time; Linux's clipboard and VST3-apart tests corrected for JUCE's
+     own Linux ways.)
      Build 905, CI at piece 7's end, failed on Linux on the Engine library
      search's Windows-and-Linux part (JUCE's list calls on a
      `std::vector`); `tools/other_systems.py` now compiles a file's

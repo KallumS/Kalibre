@@ -330,8 +330,11 @@ void Window::tellPointer (Pointer::Kind kind, draw::Point p, Modifiers mods, con
 
 Window* Window::activeWindow()
 {
+    // Told so by its system: a window starts able to take keys, but one the system never
+    // gave them (Linux with no window manager, the pointer never over it) isn't in front.
+    // Shown, too: one hidden never is, its word that it lost the keys come or not.
     for (auto* w : allWindows())
-        if (w->isActive() && w->getSystem() != nullptr) return w;
+        if (w->isActive() && w->toldActive && w->getSystem() != nullptr && w->getSystem()->onScreen()) return w;
     return nullptr;
 }
 
@@ -1096,6 +1099,13 @@ bool Window::keyState (bool isKeyDown)
 void Window::activeChanged (bool now)
 {
     noteActive (now);   // kf::ui::inFront on Linux, as JUCE's peers told it
+    // The system gives the keys to one window at a time: another of Kalibre's it told had
+    // them lost them, its word late or never come (Linux with no window manager, the keys
+    // following the pointer: Build 907).
+    if (now)
+        for (auto* w : std::vector<Window*> (allWindows()))
+            if (w != this && w->active && w->toldActive) w->activeChanged (false);
+    toldActive = now;
     if (now == active) return;
     active = now;
     // Keys held while it had them are forgotten (JUCE's Mac and its focus lost):

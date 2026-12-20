@@ -3076,7 +3076,9 @@ TEST ("x/y morph: a corner's window opens beside Kalibre's window in front, each
     main.centreWithSize (900, 600);
     main.setVisible (true);
     main.toFront (true);
-    for (int i = 0; i < 100 && ! (main.ownWindow() != nullptr && main.ownWindow()->isActive()); ++i)
+    // Waited for until the system says it's in front (a window starts able to take keys,
+    // before it's told: Build 907, on Linux).
+    for (int i = 0; i < 100 && ! (main.ownWindow() != nullptr && kf::ui::Window::activeWindow() == main.ownWindow()); ++i)
         kf::messages::runDispatchLoopUntil (20);
     CHECK (main.ownWindow() != nullptr && main.ownWindow()->isActive());
     const auto middle = main.getScreenBounds().getCentre();
@@ -3091,7 +3093,7 @@ TEST ("x/y morph: a corner's window opens beside Kalibre's window in front, each
         CHECK (std::abs (at.x - (middle.x + 40 * c - at.w / 2)) <= 1);
         CHECK (std::abs (at.y - (middle.y + 30 * c - at.h / 2)) <= 1);
         main.toFront (true);   // as the musician clicks back in Kalibre's window for the next letter
-        for (int i = 0; i < 100 && ! main.ownWindow()->isActive(); ++i) kf::messages::runDispatchLoopUntil (20);
+        for (int i = 0; i < 100 && kf::ui::Window::activeWindow() != main.ownWindow(); ++i) kf::messages::runDispatchLoopUntil (20);
     }
     morph.clearCorner (0);
     morph.clearCorner (1);

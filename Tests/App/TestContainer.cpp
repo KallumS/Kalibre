@@ -597,7 +597,8 @@ TEST ("multiband: a slot's window opens beside Kalibre's window in front, each a
     main.centreWithSize (900, 600);
     main.setVisible (true);
     main.toFront (true);
-    auto active = [&] { return main.ownWindow() != nullptr && main.ownWindow()->isActive(); };
+    // In front once the system says so (a window starts able to take keys, before it's told: Build 907).
+    auto active = [&] { return main.ownWindow() != nullptr && kf::ui::Window::activeWindow() == main.ownWindow(); };
     for (int i = 0; i < 100 && ! active(); ++i) kf::messages::runDispatchLoopUntil (20);
     CHECK (active());
     const auto middle = main.getScreenBounds().getCentre();

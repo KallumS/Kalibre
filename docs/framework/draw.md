@@ -202,6 +202,12 @@ font test waits for JUCE's drawing to go (piece 8, step e).
 
 ## History
 
+- 20 December 2026 (Build 907): a line with a character from another font
+  (an emoji, Japanese, ✓) is as tall as JUCE's TextLayout makes it on no
+  system for sure: JUCE sizes the other font to its own height, Kalibre's
+  are in points. The theme's tips with one keep JUCE's lines, their sizes
+  let be, as the menus' are.
+
 - 19 December 2026 (step 11): `asShaped`: tabs and line breaks in a line
   measured and drawn as JUCE shaped them, on all three systems.
 - 19 December 2026 (step 11): `Shape`, `Affine`, `Placement` (`Shape.h`),

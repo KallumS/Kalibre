@@ -5,6 +5,8 @@
 // and layouts go to Kalibre on the same wire, byte for byte as before.
 #pragma once
 
+#include "BuiltFor.h"
+#include "Messages.h"
 #include "PluginApart.h"
 #include "OwnTypesJuce.h"
 #include "EditorsJuce.h"
@@ -245,11 +247,39 @@ inline std::unique_ptr<juce::AudioPluginInstance> juceIfAsked (PluginManager& pm
     return juceHosting() (d, rate, block, error);
 }
 
+// In a plug-in's helper (this program again), JUCE's hosting needs JUCE's messages (a
+// plug-in's latency changed, passed on). Since piece 7 the helper runs on Kalibre's own
+// loop and starts no JUCE: on the Mac and Windows JUCE's messages still come through the
+// system's loop under both, but on Linux JUCE keeps its own queue, which nothing ran
+// (Build 907: JUCE's apart said a latency of 0 where Kalibre's said 300). So JUCE is
+// started there, and on Linux a timer runs what waits in JUCE's queue. The tests' only.
+#if KF_LINUX
+struct JuceMessagesRun final : kf::Timer
+{
+    void timerCallback() override { juce::MessageManager::getInstance()->runDispatchLoopUntil (0); }
+};
+#endif
+inline void juceMessagesInHelper()
+{
+    if (! PluginApart::inHelper()) return;
+    static const bool started = []
+    {
+        juce::MessageManager::getInstance();
+       #if KF_LINUX
+        static JuceMessagesRun run;
+        run.startTimer (1);
+       #endif
+        return true;
+    }();
+    (void) started;
+}
+
 inline const bool jucePlayedKnown = []
 {
     PluginApart::otherPlayedForTests() = [] (PluginManager& pm, const PluginRef& ref, double rate, int block, kf::String& error)
         -> std::unique_ptr<apartplayed::Played>
     {
+        if (pm.juceAskedFor (ref)) juceMessagesInHelper();
         if (auto j = juceIfAsked (pm, ref, rate, block, error)) return std::make_unique<JucePlayed> (std::move (j));
         return nullptr;
     };

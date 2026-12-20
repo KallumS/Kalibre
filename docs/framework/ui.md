@@ -466,7 +466,11 @@ Layer 2 gives the views their own kind (`kf::ui`):
   apart's window goes back over Kalibre's on each, as JUCE's global mouse
   listener heard them; 0199 layer 7, piece 6, step 11).
   `Window::activeWindow()` is the one holding the keys (JUCE's
-  `getActiveTopLevelWindow`, which saw only JUCE's windows) and
+  `getActiveTopLevelWindow`, which saw only JUCE's windows): one its
+  system said has them, one at a time (another told so loses them), and
+  shown; a window starts able to take keys before it's told, which isn't
+  in front (Linux with no window manager never told an old one it had lost
+  them: Build 907), and
   `screenArea()` where its views are: the X/Y Morph's and the splits'
   plug-in windows open a step along from it. A view
   can start a drag carrying a picture drawn for it (`Peer::startDragOf`,
@@ -948,6 +952,8 @@ typed 0.078 ms, JUCE's 0.102 ms. With the question window Kalibre's own
 
 ## History
 
+- 20 December 2026 (Build 907): `Window::activeWindow()` only a window
+  its system said has the keys, one at a time, and shown.
 - 19 December 2026 (0199 layer 7, piece 6, step 11): the carriers'
   `nativePlace`, `drawNow`, `lookChanged` and `keyToWindow`;
   `Window::notePressElsewhere`; JUCE's half of `editors::`

@@ -1088,3 +1088,35 @@ TEST ("window (0199, layer 4): a key held and let go is told to the view with th
     CHECK_EQ (log.size(), (size_t) 1);
     if (! log.empty()) CHECK_EQ (log[0], std::string ("child up"));
 }
+
+TEST ("window (0199, layer 7, piece 6, step 11): one of Kalibre's windows at a time has the keys, as the system gives them to one: another taking them is told it lost them; one never told it has them, or hidden, is never the window in front")
+{
+    // Found by Build 907 on Linux (no window manager, the keys following the pointer):
+    // an older window still said it had the keys, and the X/Y Morph's corner opened
+    // beside it, not beside Kalibre's window in front.
+    struct Shown : Screen
+    {
+        bool shown = true;
+        bool onScreen() const override { return shown; }
+    };
+    // A window starts able to take keys, but isn't in front until its system says so:
+    // b, made first, never told (no window manager, the pointer never over it).
+    View ra, rb;
+    Window b (rb), a (ra);
+    Shown sa, sb;
+    a.setSystem (&sa);
+    b.setSystem (&sb);
+    CHECK (Window::activeWindow() == nullptr);
+    a.activeChanged (true);
+    CHECK (Window::activeWindow() == &a);
+    b.activeChanged (true);   // b's told first, a's told it lost them a moment later
+    CHECK (! a.isActive());
+    CHECK (b.isActive());
+    CHECK (Window::activeWindow() == &b);
+    a.activeChanged (false);   // a's own word, late: b keeps them
+    CHECK (b.isActive());
+    sb.shown = false;          // b hidden, its word that it lost the keys not come
+    CHECK (Window::activeWindow() == nullptr);
+    a.setSystem (nullptr);
+    b.setSystem (nullptr);
+}
