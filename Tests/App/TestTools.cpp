@@ -4,7 +4,11 @@
 #include "Messages.h"
 #include "Theme.h"
 #include "Uikf.h"
-#include "UiJuce.h"   // the toolbox test's check that it's not JUCE's (until step e)
+#include "References.h"   // KALIBRE_TESTS_ASK_JUCE
+#if KALIBRE_TESTS_ASK_JUCE
+ #include "UiJuce.h"   // the toolbox test's check that it's not JUCE's (until step e)
+#endif
+#include "Maths.h"
 #include "Held.h"
 #include "Arrange.h"
 #include "Controller.h"
@@ -18,7 +22,6 @@
 #include "Window.h"
 
 using namespace kal;
-using namespace juce;
 using tools::Tool;
 
 namespace
@@ -28,7 +31,7 @@ namespace
 using Mods = int;
 const Mods left = kf::ui::Modifiers::leftButton;
 
-kf::ui::Mouse event (kf::ui::View&, Point<int> p, Mods mods, Point<int> down, bool dragged)
+kf::ui::Mouse event (kf::ui::View&, kf::draw::IntPoint p, Mods mods, kf::draw::IntPoint down, bool dragged)
 {
     kf::ui::Mouse e;
     e.position = e.screenPosition = { (float) p.x, (float) p.y };
@@ -43,7 +46,7 @@ kf::ui::View& viewOf (kf::ui::View& v) { return v; }
 template <typename T> kf::ui::View& viewOf (testing::Held<T>& h) { return *h; }
 
 template <typename V>
-void click (V& on, Point<int> p, Mods mods = left)
+void click (V& on, kf::draw::IntPoint p, Mods mods = left)
 {
     auto& comp = viewOf (on);
     comp.mouseDown (event (comp, p, mods, p, false));
@@ -52,7 +55,7 @@ void click (V& on, Point<int> p, Mods mods = left)
 
 // `moves`: how many mouse events the drag is; a quick drag is only one or two.
 template <typename V>
-void drag (V& on, Point<int> from, Point<int> to, Mods mods = left, int moves = 8)
+void drag (V& on, kf::draw::IntPoint from, kf::draw::IntPoint to, Mods mods = left, int moves = 8)
 {
     auto& comp = viewOf (on);
     comp.mouseDown (event (comp, from, mods, from, false));
@@ -96,14 +99,14 @@ struct ArrangeView
         kf::messages::runDispatchLoopUntil (20);
     }
     // The middle of a track's lane (the tracks are 64 points tall, first to last).
-    Point<int> at (Tick t, int track) const
+    kf::draw::IntPoint at (Tick t, int track) const
     {
-        return { view->headerWidth() + roundToInt (view->timeline.x (t)), view->rulerHeight() + track * theme::px (64) + theme::px (32) };
+        return { view->headerWidth() + kf::roundToInt (view->timeline.x (t)), view->rulerHeight() + track * theme::px (64) + theme::px (32) };
     }
     // A clip's name bar, where dragging moves it (0141); the upper and lower halves of a lane.
-    Point<int> bar (Tick t, int track) const { return at (t, track).withY (view->rulerHeight() + track * theme::px (64) + theme::px (9)); }
-    Point<int> upper (Tick t, int track) const { return at (t, track).withY (view->rulerHeight() + track * theme::px (64) + theme::px (14)); }
-    Point<int> lower (Tick t, int track) const { return at (t, track).withY (view->rulerHeight() + track * theme::px (64) + theme::px (50)); }
+    kf::draw::IntPoint bar (Tick t, int track) const { return at (t, track).withY (view->rulerHeight() + track * theme::px (64) + theme::px (9)); }
+    kf::draw::IntPoint upper (Tick t, int track) const { return at (t, track).withY (view->rulerHeight() + track * theme::px (64) + theme::px (14)); }
+    kf::draw::IntPoint lower (Tick t, int track) const { return at (t, track).withY (view->rulerHeight() + track * theme::px (64) + theme::px (50)); }
 };
 } // namespace
 
@@ -297,7 +300,7 @@ TEST ("tools: Time Warp moves a beat to where it's let go; Zoom and Hand only ch
 
     c.chooseTool (tools::Area::Arrange, Tool::Hand);
     a.view->timeline.startTick = PPQ * 8;
-    drag (a.view, a.at (PPQ * 10, 0), a.at (PPQ * 10, 0) + Point<int> (100, 0));
+    drag (a.view, a.at (PPQ * 10, 0), a.at (PPQ * 10, 0) + kf::draw::IntPoint (100, 0));
     CHECK (std::abs (a.view->timeline.startTick - PPQ * 7) < 2);
     CHECK_EQ (c.history.size(), steps + 1);
 }
@@ -319,7 +322,7 @@ TEST ("tools: in the piano roll, Draw, Erase, Mute, Split, Drumstick and Line; S
     roll->scrollPitch = 72;
     auto at = [&] (Tick t, int pitch)
     {
-        return Point<int> (theme::px (56) + roundToInt (roll->timeline.x (t)), theme::px (20) + roundToInt ((72.0f - (float) pitch) * 12.0f) + 6);
+        return kf::draw::IntPoint (theme::px (56) + kf::roundToInt (roll->timeline.x (t)), theme::px (20) + kf::roundToInt ((72.0f - (float) pitch) * 12.0f) + 6);
     };
     auto notes = [&] { return c.project.clip (clip)->midi.notes; };
 
@@ -389,7 +392,7 @@ TEST ("tools: the Run tool draws a run along the scale; its ends and its line dr
     roll->scrollPitch = 84;
     auto at = [&] (Tick t, int pitch)
     {
-        return Point<int> (theme::px (56) + roundToInt (roll->timeline.x (t)), theme::px (20) + roundToInt ((84.0f - (float) pitch) * 12.0f) + 6);
+        return kf::draw::IntPoint (theme::px (56) + kf::roundToInt (roll->timeline.x (t)), theme::px (20) + kf::roundToInt ((84.0f - (float) pitch) * 12.0f) + 6);
     };
     auto runs = [&] () -> const std::vector<Run>& { return c.project.clip (clip)->midi.runs; };
     auto notes = [&] () -> const std::vector<Note>& { return c.project.clip (clip)->midi.notes; };
@@ -423,7 +426,7 @@ TEST ("tools: the Run tool draws a run along the scale; its ends and its line dr
     CHECK_EQ (runs()[0].to, 67);
     // Its line dragged: the whole run moves a beat later and two notes up.
     const auto middle = (at (PPQ * 3, 62) + at (PPQ * 6, 67)) / 2;
-    drag (roll, middle, middle + Point<int> (100, -24));
+    drag (roll, middle, middle + kf::draw::IntPoint (100, -24));
     CHECK_EQ (runs()[0].start, PPQ * 4);
     CHECK_EQ (runs()[0].length, PPQ * 3);
     CHECK_EQ (runs()[0].from, 64);
@@ -477,7 +480,7 @@ TEST ("tools: the number keys choose tools in Cubase's order, in each area that 
     {
         Song s;
         testing::MainHeld w (s.c);
-        s.c.keys.file = File();   // not kept
+        s.c.keys.file = kf::File();   // not kept
         s.c.keys.resetAll();
         CHECK (s.c.keys.handle (kf::ui::Key ('3')));
         CHECK (s.c.arrangeTool.tool == Tool::Split);
@@ -635,7 +638,7 @@ TEST ("join: the chosen clips on each track become one clip there, notes where t
     const auto before = s.c.history.size();
     s.c.join (all);
     CHECK_EQ (s.c.history.size(), before + 1);
-    CHECK_EQ (String (s.c.history.undoLabel()), String ("Join"));
+    CHECK_EQ (s.c.history.undoLabel(), kf::String ("Join"));
     const auto& ones = s.c.project.track (s.one)->clips();
     const auto& twos = s.c.project.track (s.two)->clips();
     CHECK_EQ (ones.size(), (size_t) 1);
@@ -683,8 +686,10 @@ TEST ("tools (0197, layer 7): the toolbox opens in a pop-up window of Kalibre's 
         CHECK (boxWindow != nullptr);              // Kalibre's own,
         CHECK (boxWindow != main);
         CHECK (kf::ui::Window::popup() == boxWindow);   // taking all the input,
-        CHECK (Component::getCurrentlyModalComponent() == nullptr);   // not JUCE's modal window
+       #if KALIBRE_TESTS_ASK_JUCE
+        CHECK (juce::Component::getCurrentlyModalComponent() == nullptr);   // not JUCE's modal window
         CHECK (uikf::componentOf (*box) == nullptr);
+       #endif
         if (boxWindow != nullptr)
         {
             const auto b = boxWindow->screenAreaOf (*box);

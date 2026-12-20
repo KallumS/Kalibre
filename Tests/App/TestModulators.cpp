@@ -4,7 +4,6 @@
 #include "Check.h"
 #include "Held.h"   // a view in a window of Kalibre's own (0199 layer 7, piece 8, step c)
 #include "Messages.h"
-#include "OwnTypesJuce.h"
 #include "Controller.h"
 #include "DeviceRack.h"
 #include "Edit.h"
@@ -14,10 +13,8 @@
 #include "Theme.h"
 #include "BuiltinInstruments.h"
 #include "Modulation.h"
-#include "UiJuce.h"   // the tests' JUCE half (0199 layer 7, piece 6, step 11)
 
 using namespace kal;
-using namespace juce;
 
 namespace
 {
@@ -161,11 +158,11 @@ TEST ("modulators: a follower isn't printed; the rack shows each modulator's kin
         testing::Held<DeviceRack> rack (c);   // in a window of Kalibre's own (0199 layer 7, piece 8)
         rack.setSize (1400, 300);
         kf::messages::runDispatchLoopUntil (50);
-        std::map<String, String> buttons;   // title: text
+        std::map<kf::String, kf::String> buttons;   // title: text
         for (auto* b : testing::allIn<theme::HouseButton> (*rack))
-            if (b->isVisible()) buttons[toJuce (b->getTitle())] = toJuce (b->getButtonText());
+            if (b->isVisible()) buttons[b->getTitle()] = b->getButtonText();
         CHECK (buttons.count ("Kind") && buttons["Kind"].startsWith ("LFO"));
-        CHECK (buttons.count ("Targets") && buttons["Targets"].contains (String (c.project.device (dev)->plugin.name) + ": Cutoff"));
+        CHECK (buttons.count ("Targets") && buttons["Targets"].contains (kf::String (c.project.device (dev)->plugin.name) + ": Cutoff"));
         CHECK (buttons.count ("Print to Automation"));
         CHECK (buttons.count ("Modulator On"));
     }
@@ -175,7 +172,7 @@ namespace
 {
 // The mouse given straight to a view of Kalibre's own, as JUCE's MouseEvents were to its
 // carrier (0199 layer 7, piece 8: an API move).
-kf::ui::Mouse mouseOn (kf::ui::View&, juce::Point<float> p, juce::Point<float> down, bool dragged, int mods = kf::ui::Modifiers::leftButton)
+kf::ui::Mouse mouseOn (kf::ui::View&, kf::draw::Point p, kf::draw::Point down, bool dragged, int mods = kf::ui::Modifiers::leftButton)
 {
     kf::ui::Mouse e;
     e.position = e.screenPosition = { p.x, p.y };
@@ -187,9 +184,9 @@ kf::ui::Mouse mouseOn (kf::ui::View&, juce::Point<float> p, juce::Point<float> d
     return e;
 }
 
-kf::ui::View* findTitled (kf::ui::View& in, const String& title)
+kf::ui::View* findTitled (kf::ui::View& in, const kf::String& title)
 {
-    return testing::findIn<kf::ui::View> (in, [&] (kf::ui::View& v) { return &v != &in && toJuce (v.title()) == title; });
+    return testing::findIn<kf::ui::View> (in, [&] (kf::ui::View& v) { return &v != &in && v.title() == title; });
 }
 } // namespace
 
@@ -205,7 +202,7 @@ TEST ("modulators: a Drawn Wavetable's shape is drawn with the mouse, each drag 
         edit::addDevice (c.project, t, synthRef(), DeviceRole::Instrument);
         c.focusTrack = t;
         c.refresh();
-        CHECK_EQ (Controller::modulatorKindName (ModKind::Wavetable), String ("Drawn Wavetable"));
+        CHECK_EQ (Controller::modulatorKindName (ModKind::Wavetable), kf::String ("Drawn Wavetable"));
         c.addModulator (t, ModKind::Wavetable);
         testing::Held<DeviceRack> rack (c);   // in a window of Kalibre's own (0199 layer 7, piece 8)
         rack.setSize (1400, 420);
@@ -219,7 +216,7 @@ TEST ("modulators: a Drawn Wavetable's shape is drawn with the mouse, each drag 
 
         // Along the top from a quarter to three quarters of the way across.
         const auto before = c.history.size();
-        const juce::Point<float> from { w * 0.25f, top };
+        const kf::draw::Point from { w * 0.25f, top };
         view->mouseDown (mouseOn (*view, from, from, false));
         for (int i = 1; i <= 10; ++i) view->mouseDrag (mouseOn (*view, { w * (0.25f + 0.05f * (float) i), top }, from, true));
         view->mouseUp (mouseOn (*view, { w * 0.75f, top }, from, true));
@@ -231,7 +228,7 @@ TEST ("modulators: a Drawn Wavetable's shape is drawn with the mouse, each drag 
         CHECK (modulation::tableAt (m->table, 0.0) < 0.5);   // the sine's start, untouched
 
         // Shift: a straight line from the press, bottom left to top right.
-        const juce::Point<float> low { w * 0.1f, bottom };
+        const kf::draw::Point low { w * 0.1f, bottom };
         const int shift = kf::ui::Modifiers::leftButton | kf::ui::Modifiers::shift;
         view->mouseDown (mouseOn (*view, low, low, false, shift));
         view->mouseDrag (mouseOn (*view, { w * 0.5f, h * 0.9f }, low, true, shift));   // wandering on the way

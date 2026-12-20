@@ -3,16 +3,20 @@
 // held to JUCE's shaper (juceMeasurer: JUCE's TextEditor's way) while it's still here.
 
 #include "Check.h"
-#include "OwnTypesJuce.h"
 #include "BuiltFor.h"
 #include "Draw.h"
-#include "DrawJuce.h"
-#include "OwnTypes.h"
-
-#include <juce_gui_basics/juce_gui_basics.h>
+#include "KeptUi.h"   // JUCE's answers kept (0199 layer 7, piece 8, step c)
+#if KALIBRE_TESTS_ASK_JUCE
+ #include "OwnTypesJuce.h"
+ #include "DrawJuce.h"
+ #include "OwnTypes.h"
+ #include <juce_gui_basics/juce_gui_basics.h>
+#endif
 
 #include <cmath>
 #include <cstdio>
+#include <cstdlib>
+#include <sstream>
 
 namespace
 {
@@ -50,6 +54,29 @@ struct Apart
     }
 };
 
+// A line's layout as numbers, whole, and read back (JUCE's kept: a hundredth is the
+// test's own tolerance, so they're kept exactly and compared here).
+std::string written (const kf::draw::LineLayout& l, bool flag)
+{
+    char b[64];
+    std::string out;
+    for (float v : { l.width, l.ascent, l.descent }) { std::snprintf (b, sizeof (b), "%.9g ", (double) v); out += b; }
+    out += flag ? "1 |" : "0 |";
+    for (float v : l.carets) { std::snprintf (b, sizeof (b), " %.9g", (double) v); out += b; }
+    return out;
+}
+kf::draw::LineLayout readLayout (const std::string& line, bool& flag)
+{
+    kf::draw::LineLayout l;
+    std::istringstream in (line);
+    int f = 0;
+    std::string bar;
+    in >> l.width >> l.ascent >> l.descent >> f >> bar;
+    flag = f != 0;
+    for (float v; in >> v;) l.carets.push_back (v);
+    return l;
+}
+
 Apart between (const kf::draw::LineLayout& a, const kf::draw::LineLayout& b)
 {
     Apart d;
@@ -65,8 +92,21 @@ Apart between (const kf::draw::LineLayout& a, const kf::draw::LineLayout& b)
 
 TEST ("stage 6 (0199, layer 7, piece 6, step 8): each system's own measurer lays a line out as JUCE's shaper does: widths, every caret, ascent and descent, in every size and style the views use")
 {
-    auto& theirs = kal::juceMeasurer();
     auto& mine = kf::draw::systemMeasurer();
+    // JUCE's shaper's layouts, each with whether it's as wide as the plain italic.
+    std::vector<std::string> juceLive;
+   #if KALIBRE_TESTS_ASK_JUCE
+    for (const auto& f : fontsToTry())
+        for (const auto& w : wordsToTry())
+        {
+            auto& theirs = kal::juceMeasurer();
+            const auto b = theirs.layOut (w, f);
+            juceLive.push_back (written (b, b.width == theirs.layOut (w, { f.height, false, true, f.face }).width));
+        }
+   #endif
+    const auto juces = kal::testing::references::juceWordsOnThisSystem ("fonts/lines", juceLive);
+    CHECK_EQ (juces.size(), fontsToTry().size() * wordsToTry().size());
+    size_t at = 0;
     Apart most;
     int lines = 0, boldLost = 0;
     for (const auto& f : fontsToTry())
@@ -74,11 +114,13 @@ TEST ("stage 6 (0199, layer 7, piece 6, step 8): each system's own measurer lays
         Apart here;
         for (const auto& w : wordsToTry())
         {
-            const auto a = mine.layOut (w, f), b = theirs.layOut (w, f);
+            if (at >= juces.size()) break;
+            bool asItalic = false;
+            const auto a = mine.layOut (w, f), b = readLayout (juces[at++], asItalic);
             // Bold and italic where the typeface has no bold italic (the Mac's Lucida
             // Grande): JUCE falls back to its plain face, losing the bold; Kalibre's keeps
             // it bold and slanted, as it draws it (a difference kept, written in 0199).
-            if (f.bold && f.italic && b.width == theirs.layOut (w, { f.height, false, true, f.face }).width && a.width != b.width)
+            if (f.bold && f.italic && asItalic && a.width != b.width)
             {
                 ++boldLost;
                 continue;
@@ -106,27 +148,52 @@ TEST ("stage 6 (0199, layer 7, piece 6, step 8): each system's own measurer lays
 
 TEST ("stage 6 (0199, layer 7, piece 6, step 8): a line's width by Kalibre's own measuring is JUCE's GlyphArrangement::getStringWidth, and rounded up as its getStringWidthInt, with JUCE's shaper and the system's own")
 {
+    // JUCE's widths, each whole and rounded up, and the plain italic's (to see where it
+    // lost the bold), kept.
+    std::vector<std::string> juceLive;
+   #if KALIBRE_TESTS_ASK_JUCE
+    for (const auto& f : fontsToTry())
+        for (const auto& w : wordsToTry())
+        {
+            char b[96];
+            std::snprintf (b, sizeof (b), "%.9g %d %.9g", (double) juce::GlyphArrangement::getStringWidth (kal::JuceCanvas::fontFor (f), kal::toJuce (w)),
+                           juce::GlyphArrangement::getStringWidthInt (kal::JuceCanvas::fontFor (f), kal::toJuce (w)),
+                           (double) juce::GlyphArrangement::getStringWidth (kal::JuceCanvas::fontFor ({ f.height, false, true }), kal::toJuce (w)));
+            juceLive.push_back (b);
+        }
+   #endif
+    const auto juces = kal::testing::references::juceWordsOnThisSystem ("fonts/widths", juceLive);
+    CHECK_EQ (juces.size(), fontsToTry().size() * wordsToTry().size());
     kf::draw::Measurer* before = &kf::draw::measurer();
     int tried = 0, boldLost = 0;
     float most = 0;
     int wholeApart = 0;
-    for (auto* m : { &kal::juceMeasurer(), &kf::draw::systemMeasurer() })
+    // The system's own measurer, and JUCE's shaper (Kalibre's way to it) while it's here.
+    std::vector<kf::draw::Measurer*> measurers { &kf::draw::systemMeasurer() };
+   #if KALIBRE_TESTS_ASK_JUCE
+    measurers.push_back (&kal::juceMeasurer());
+   #endif
+    for (auto* m : measurers)
     {
         kf::draw::setMeasurer (m);
+        size_t at = 0;
         for (const auto& f : fontsToTry())
             for (const auto& w : wordsToTry())
             {
-                const float juces = juce::GlyphArrangement::getStringWidth (kal::JuceCanvas::fontFor (f), kal::toJuce (w));
+                if (at >= juces.size()) break;
+                std::istringstream in (juces[at++]);
+                float width = 0, italicWidth = 0;
+                int whole = 0;
+                in >> width >> whole >> italicWidth;
                 const float mine = kf::draw::textWidth (w, f);
                 // As in the test above: JUCE's lost bold where the typeface has no bold italic.
-                if (m != &kal::juceMeasurer() && f.bold && f.italic
-                    && juces == juce::GlyphArrangement::getStringWidth (kal::JuceCanvas::fontFor ({ f.height, false, true }), kal::toJuce (w)) && juces != mine)
+                if (m == &kf::draw::systemMeasurer() && f.bold && f.italic && width == italicWidth && width != mine)
                 {
                     ++boldLost;
                     continue;
                 }
-                most = std::max (most, std::abs (mine - juces));
-                wholeApart += kf::draw::textWidthInt (w, f) == juce::GlyphArrangement::getStringWidthInt (kal::JuceCanvas::fontFor (f), kal::toJuce (w)) ? 0 : 1;
+                most = std::max (most, std::abs (mine - width));
+                wholeApart += kf::draw::textWidthInt (w, f) == whole ? 0 : 1;
                 ++tried;
             }
     }
@@ -138,14 +205,13 @@ TEST ("stage 6 (0199, layer 7, piece 6, step 8): a line's width by Kalibre's own
 }
 
 #include "ToolPicker.h"
-#include "Theme.h"
-#include "JuceLook.h"
+#include "TheLook.h"
 
 using namespace kal;
 
 TEST ("stage 6 (0199, layer 7, piece 6, step 8): the toolbox's pointers are drawn by the system's own canvas, as JUCE's canvas draws them but for their edges' smoothing; the same size, sharpness and points")
 {
-    theme::JuceLook look;
+    testing::TheLook look;
     int pictures = 0;
     for (const auto& i : tools::all())
     {
@@ -157,13 +223,22 @@ TEST ("stage 6 (0199, layer 7, piece 6, step 8): the toolbox's pointers are draw
         CHECK_EQ (c.picture->width, 48);
         CHECK_EQ (c.picture->height, 48);
         CHECK_EQ (c.picture->scale, 2.0f);
-        juce::Image image (juce::Image::ARGB, 48, 48, true);
+        // JUCE's canvas's picture of it, kept.
+        kf::draw::Image juces;
+       #if KALIBRE_TESTS_ASK_JUCE
         {
-            juce::Graphics g (image);
-            kal::JuceCanvas canvas (g);
-            toolicons::drawCursor (canvas, i.tool);
+            juce::Image image (juce::Image::ARGB, 48, 48, true);
+            {
+                juce::Graphics g (image);
+                kal::JuceCanvas canvas (g);
+                toolicons::drawCursor (canvas, i.tool);
+            }
+            juces = kal::kfImageOf (image);
         }
-        const auto theirs = kal::kfImageOf (image);
+       #endif
+        const auto theirs = testing::keptUi::juceDrew (kf::String ("fonts/pointer-") + kf::String (i.name).replaceCharacter (' ', '-'), juces);
+        CHECK (theirs.isValid() && theirs.getWidth() == 48 && theirs.getHeight() == 48);
+        if (! theirs.isValid()) continue;
         int apart = 0, inked = 0;
         for (int y = 0; y < 48; ++y)
             for (int x = 0; x < 48; ++x)
