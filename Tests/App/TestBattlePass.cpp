@@ -2,7 +2,8 @@
 // on Kalibre's ReaImGui and a `reaper` answered from the song.
 #include "Check.h"
 #include "Messages.h"
-#include "JuceLook.h"
+#include "TheLook.h"
+#include "Screens.h"
 #include "BuiltFor.h"   // KF_MAC, KF_WINDOWS, KF_LINUX (0199 layer 7)
 #include <cstdlib>
 #include "BattlePass.h"
@@ -10,10 +11,13 @@
 #include "Window.h"
 #include "Edit.h"
 #include "MainHeld.h"   // the main view in a window of Kalibre's own (0199 layer 7, piece 8, step c)
-#include "JuceWindows.h"
+#if KALIBRE_TESTS_ASK_JUCE
+ #include "JuceWindows.h"
+#endif
 
 using namespace kal;
-using namespace juce;
+using kf::String;
+using kf::File;
 
 namespace
 {
@@ -36,7 +40,7 @@ struct Rig
 {
     Rig()
     {
-        folder = File::getSpecialLocation (File::tempDirectory).getChildFile ("kalibre-battle-pass-" + String (Random::getSystemRandom().nextInt (1 << 30)));
+        folder = File::getSpecialLocation (File::tempDirectory).getChildFile ("kalibre-battle-pass-" + String (kf::Random::system().nextInt (1 << 30)));
         folder.deleteRecursively();
         BattlePass::resourceFolder() = folder.getChildFile ("Kalibre");
         BattlePass::reaperFolder() = folder.getChildFile ("REAPER");
@@ -185,7 +189,7 @@ TEST ("battle pass: progress saved by REAPER's copy is brought over the first ti
 TEST ("battle pass: seven left clicks in a row on the Making Music timer open it; a pause starts the count again (0111)")
 {
     SecretClicks s;
-    juce::uint32 t = 1000;
+    std::uint32_t t = 1000;
     for (int i = 0; i < 6; ++i) CHECK (! s.click (t += 300));
     CHECK (s.click (t += 300));
     // A pause of more than a second and a half: counting starts again.
@@ -195,8 +199,7 @@ TEST ("battle pass: seven left clicks in a row on the Making Music timer open it
     CHECK (s.click (t += 300));
 
     Rig rig;
-    theme::JuceLook look;
-    LookAndFeel::setDefaultLookAndFeel (&look);
+    testing::TheLook look;
     {
         PluginManager plugins;
         Engine engine (plugins);
@@ -226,7 +229,6 @@ TEST ("battle pass: seven left clicks in a row on the Making Music timer open it
             CHECK (! w->battlePass->isShown());
         }
     }
-    LookAndFeel::setDefaultLookAndFeel (nullptr);
 }
 
 
@@ -270,9 +272,11 @@ TEST ("battle pass (0197, layer 7): its window is Kalibre's own, the script's vi
     Engine engine (plugins);
     Controller c (engine);
     c.project = Project();
-    // The size JUCE's window has, as the script asks (SetNextWindowSize 920 x 780), the
-    // Mac shrinking it to a smaller screen (CI's) as it does any window.
+    // The size JUCE's window had, as the script asks (SetNextWindowSize 920 x 780), the
+    // Mac shrinking it to a smaller screen (CI's) as it does any window: asked of JUCE
+    // while it's here (its size rests on the screen, so it isn't kept).
     int juceWidth = 0, juceHeight = 0;
+   #if KALIBRE_TESTS_ASK_JUCE
     {
         testing::JuceWindows juce;   // JUCE's DocumentWindow, as KALIBRE_JUCE_WINDOWS=on gave (0199 layer 7)
         BattlePass theirs (c);
@@ -283,6 +287,7 @@ TEST ("battle pass (0197, layer 7): its window is Kalibre's own, the script's vi
     }
     CHECK (juceWidth > 0 && juceWidth <= 920);
     CHECK (juceHeight > 0 && juceHeight <= 780);
+   #endif
     BattlePass bp (c);
     bp.show();
     kf::messages::runDispatchLoopUntil (50);
@@ -291,8 +296,15 @@ TEST ("battle pass (0197, layer 7): its window is Kalibre's own, the script's vi
     CHECK (w != nullptr);
     if (w == nullptr) return;
     CHECK_EQ (w->getName(), String ("DAW Battle Pass"));
+   #if KALIBRE_TESTS_ASK_JUCE
     CHECK_EQ (w->getWidth(), juceWidth);
     CHECK_EQ (w->getHeight(), juceHeight);
+   #endif
+    // JUCE's rule: the size asked, where the screen has room for it (its title bar too).
+    const auto screen = kf::ui::mainScreen() ? kf::ui::mainScreen()->usable() : kf::draw::IntRect { 0, 0, 1440, 900 };
+    std::printf ("    %d x %d on a screen of %d x %d\n", w->getWidth(), w->getHeight(), screen.w, screen.h);
+    if (screen.w >= 960 && screen.h >= 840) CHECK (w->getWidth() == 920 && w->getHeight() == 780);
+    else CHECK (w->getWidth() > 0 && w->getWidth() <= 920 && w->getHeight() > 0 && w->getHeight() <= 780);
     if (auto* own = w->ownWindow())
     {
         // Esc skips a celebration in the game, and never closes the window.
