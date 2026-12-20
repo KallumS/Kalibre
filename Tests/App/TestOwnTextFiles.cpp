@@ -171,10 +171,16 @@ int checkKept (const char* file, const std::vector<std::string>& ours)
 
 TEST ("stage 6 (0199, layer 6): a list of text is cut, searched, cleaned and sorted as JUCE's StringArray does, on 20,000 made by chance")
 {
+    // Kept per system: ignoring case is the system's own (Windows' σ and Σ, Build 908).
+    std::vector<std::string> juces;
    #if KALIBRE_TESTS_ASK_JUCE
-    refs::keepLines ("text-files/lists.txt", lists<JuceText>());
+    juces = lists<JuceText>();
+    refs::keepOnThisSystem ("text-files/lists", juces);
    #endif
-    CHECK_EQ (checkKept ("text-files/lists.txt", lists<KfText>()), 0);
+    const auto ours = lists<KfText>();
+    const int differ = refs::differingOnThisSystem ("text-files/lists", ours, juces);
+    std::printf ("  %d of %d cases apart from JUCE's\n", differ, (int) ours.size());
+    CHECK_EQ (differ, 0);
 }
 
 TEST ("stage 6 (0199, layer 6): text is copied into a buffer of a given size as JUCE's String::copyToUTF8 copies it, on 20,000 made by chance")
@@ -256,7 +262,11 @@ TEST ("stage 6 (0199, layer 6): a folder is walked as JUCE's RangedDirectoryIter
         for (int i = 0; i < n; ++i)
         {
             const auto parent = folders[rng() % folders.size()];
-            const auto f = parent.getChildFile (kf::String (names[rng() % std::size (names)]) + (rng() % 3 == 0 ? kf::String (std::to_string (i)) : kf::String()));
+            // Each draw a statement of its own: C++ leaves the order of a call's arguments, and of
+            // + * |'s two sides, to the compiler, and Windows' and Linux's draw them the other
+            // way round from the Mac's (Build 908).
+            const kf::String name (names[rng() % std::size (names)]);
+            const auto f = parent.getChildFile (name + (rng() % 3 == 0 ? kf::String (std::to_string (i)) : kf::String()));
             if (f.exists() || f.isSymbolicLink()) continue;
             switch (rng() % 6)
             {
@@ -317,8 +327,10 @@ TEST ("stage 6 (0199, layer 6): a folder is walked as JUCE's RangedDirectoryIter
                             // where no link is followed, a file's size its size, hidden as named.
                             if (path.rfind (rootPath, 0) != 0) isWrong (path + " is outside the tree");
                             if (follow == kf::File::FollowSymlinks::no && ! paths.insert (path).second) isWrong (path + " found twice");
+                            // A link's size is the system's own (on Windows the link's, elsewhere
+                            // its target's, JUCE's both, Build 908): files themselves only.
                             std::error_code ec;
-                            const auto st = std::filesystem::status (fsPath (e.file.getFullPathName()), ec);
+                            const auto st = std::filesystem::symlink_status (fsPath (e.file.getFullPathName()), ec);
                             if (! ec && std::filesystem::is_regular_file (st) && ! e.isDirectory
                                 && (std::int64_t) std::filesystem::file_size (fsPath (e.file.getFullPathName()), ec) != e.size) isWrong (path + "'s size");
                            #if ! KF_WINDOWS

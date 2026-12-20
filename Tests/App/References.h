@@ -17,6 +17,7 @@
 #include "Text.h"
 
 #include <algorithm>
+#include <cmath>
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
@@ -188,6 +189,87 @@ inline std::vector<std::string> juceWordsOnThisSystem (const kf::String& name, c
     for (auto& l : kf::fromLines (file (perSystem (name)).loadFileAsString())) lines.push_back (l.toStdString());
     if (! lines.empty() && lines.back().empty()) lines.pop_back();
     return lines;
+}
+
+// Numbers that rest on how the program was built are kept whole and compared within a
+// tolerance: an optimised build joins a sine and a cosine of one angle into one call
+// (Apple's __sincosf_stret), which rounds a last bit its own way, so CI's Release Mac and
+// this Mac's Debug build answer a few points of an arc a bit apart, JUCE's and Kalibre's
+// alike (Build 908). Words must be the same; numbers, hex or not, within a millionth of
+// themselves and a ten-thousandth.
+inline bool nearlyTheSame (const std::string& a, const std::string& b)
+{
+    if (a == b) return true;
+    auto words = [] (const std::string& t)
+    {
+        std::vector<std::string> w;
+        std::string cur;
+        for (char c : t)
+        {
+            if (c == ' ' || c == ',' || c == '|' || c == ';') { if (! cur.empty()) w.push_back (cur); cur.clear(); w.push_back (std::string (1, c)); }
+            else cur += c;
+        }
+        if (! cur.empty()) w.push_back (cur);
+        return w;
+    };
+    const auto x = words (a), y = words (b);
+    if (x.size() != y.size()) return false;
+    for (size_t i = 0; i < x.size(); ++i)
+    {
+        if (x[i] == y[i]) continue;
+        char* endX = nullptr;
+        char* endY = nullptr;
+        const double u = std::strtod (x[i].c_str(), &endX), v = std::strtod (y[i].c_str(), &endY);
+        if (endX == x[i].c_str() || *endX != 0 || endY == y[i].c_str() || *endY != 0) return false;
+        if (! (std::abs (u - v) <= 1.0e-4 + 1.0e-6 * std::max (std::abs (u), std::abs (v)))) return false;
+    }
+    return true;
+}
+
+// Kept whole, a file per system, compared as nearlyTheSame: while JUCE is here its live
+// lines are recorded, or checked against what was kept (within the same tolerance).
+inline void keepNearOnThisSystem (const kf::String& name, const std::vector<std::string>& juceSaid)
+{
+    const auto f = file (perSystem (name));
+    if (recording())
+    {
+        CHECK (f.getParentDirectory().createDirectory());
+        CHECK (f.replaceWithText (joined (juceSaid), false, false, nullptr));
+        std::printf ("  recorded %s\n", f.getFullPathName().toRawUTF8());
+        return;
+    }
+    if (! f.existsAsFile()) return;
+    auto kept = kf::fromLines (f.loadFileAsString());
+    if (! kept.empty() && kept.back().isEmpty()) kept.pop_back();
+    int apart = kept.size() == juceSaid.size() ? 0 : 1;
+    for (size_t i = 0; i < std::min (kept.size(), juceSaid.size()); ++i)
+        if (! nearlyTheSame (kept[i].toStdString(), juceSaid[i]) && ++apart <= 5)
+            std::printf ("  JUCE's case %d is not as kept: %s\n", (int) i, juceSaid[i].substr (0, 300).c_str());
+    CHECK_EQ (apart, 0);
+}
+
+// How many of Kalibre's lines aren't nearlyTheSame as JUCE's: this system's kept ones if
+// there are some, else JUCE's live ones (none once JUCE has gone: then every case counts).
+inline int differingNearOnThisSystem (const kf::String& name, const std::vector<std::string>& ours, const std::vector<std::string>& juceLive)
+{
+    const auto f = file (perSystem (name));
+    std::vector<std::string> theirs;
+    if (f.existsAsFile())
+    {
+        for (auto& l : kf::fromLines (f.loadFileAsString())) theirs.push_back (l.toStdString());
+        if (! theirs.empty() && theirs.back().empty()) theirs.pop_back();
+    }
+    else
+    {
+        std::printf ("  no answers of JUCE's kept for this system (%s): checked against JUCE's live\n", perSystem (name).toRawUTF8());
+        theirs = juceLive;
+    }
+    int apart = 0;
+    for (size_t i = 0; i < std::max (ours.size(), theirs.size()); ++i)
+        if (i >= ours.size() || i >= theirs.size() || ! nearlyTheSame (theirs[i], ours[i]))
+            if (++apart <= 5)
+                std::printf ("  case %d differs from JUCE's: %s\n", (int) i, i < ours.size() ? ours[i].substr (0, 300).c_str() : "(none)");
+    return apart;
 }
 
 // Text as characters: a piece that isn't whole UTF-8 written as U+FFFD, a mark for each

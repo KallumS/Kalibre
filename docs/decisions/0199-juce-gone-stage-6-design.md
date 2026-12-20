@@ -1780,7 +1780,11 @@ switch, as the window's and the audio files' do.
      own Linux ways. On 20 December streams and zips, files, and threads,
      messages and timers on kept answers, per system where the system's
      own answers differ (zips' dates, paths, priorities); Kalibre's
-     timers checked against the rate asked for.)
+     timers checked against the rate asked for. Build 908: the order of
+     draws by chance left to the compiler in a call's arguments (each now
+     a step of its own); text lists per system; the shapes kept in short
+     and compared within a millionth, as CI's optimised Mac rounds an
+     arc's last bits its own way (Apple's joined sine and cosine).)
      Build 905, CI at piece 7's end, failed on Linux on the Engine library
      search's Windows-and-Linux part (JUCE's list calls on a
      `std::vector`); `tools/other_systems.py` now compiles a file's

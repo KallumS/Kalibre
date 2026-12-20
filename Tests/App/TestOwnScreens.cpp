@@ -128,11 +128,16 @@ TEST ("stage 6 (0199, layer 7, piece 6, step 11): Kalibre's own screens are JUCE
     int apart = 0;
     for (int i = 0; i < 2000; ++i)
     {
-        const juce::Point<float> p ((float) xs (random) + 0.5f, (float) ys (random) + 0.25f);
+        // Each draw a statement of its own: C++ leaves the order of a call's arguments, and of
+        // + * |'s two sides, to the compiler, and Windows' and Linux's draw them the other
+        // way round from the Mac's (Build 908).
+        const auto px = (float) xs (random) + 0.5f;
+        const juce::Point<float> p (px, (float) ys (random) + 0.25f);
         const auto a = kf::ui::screenAt ({ p.x, p.y });
         const auto* b = juce::Desktop::getInstance().getDisplays().getDisplayForPoint (p);
         if ((a.has_value() != (b != nullptr)) || (a && describe (*a) != describe (fromJuce (*b)))) ++apart;
-        const juce::Rectangle<int> r (xs (random), ys (random), sizes (random), sizes (random));
+        const int rx = xs (random), ry = ys (random), rw = sizes (random), rh = sizes (random);
+        const juce::Rectangle<int> r (rx, ry, rw, rh);
         const auto c = kf::ui::screenFor ({ r.getX(), r.getY(), r.getWidth(), r.getHeight() });
         const auto* d = juce::Desktop::getInstance().getDisplays().getDisplayForRect (r);
         if ((c.has_value() != (d != nullptr)) || (c && describe (*c) != describe (fromJuce (*d)))) ++apart;

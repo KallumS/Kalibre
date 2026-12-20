@@ -69,6 +69,15 @@ std::string bitsOf (double v) { std::uint64_t b; std::memcpy (&b, &v, 8); return
 // Bytes in a line: their size and fingerprint.
 std::string printOf (const std::string& b) { return std::to_string (b.size()) + ":" + refs::fingerprint (b); }
 
+// Each draw a statement of its own: C++ leaves the order of a call's arguments, and of
+// + | and the like's two sides, to the compiler, and Windows' and Linux's draw them the other
+// way round from the Mac's (Build 908).
+std::uint64_t twoDraws (std::mt19937& rng)
+{
+    const auto high = (std::uint64_t) rng() << 32;
+    return high | rng();
+}
+
 std::string randomBytes (std::mt19937& rng, size_t n, int kind)
 {
     std::string s (n, '\0');
@@ -288,7 +297,7 @@ void writeRandom (std::mt19937& rng, typename S::Out& o)
         case 1: o.writeBool (rng() % 2); break;
         case 2: o.writeShort ((short) rng()); break;
         case 3: o.writeInt ((int) rng()); break;
-        case 4: o.writeInt64 ((int64_t) (((uint64_t) rng() << 32) | rng())); break;
+        case 4: o.writeInt64 ((int64_t) twoDraws (rng)); break;
         case 5:
         {
             const float special[] = { 0.0f, -0.0f, 1.5f, INFINITY, -INFINITY, NAN, 1e-40f };
@@ -296,7 +305,7 @@ void writeRandom (std::mt19937& rng, typename S::Out& o)
             o.writeFloat (v);
             break;
         }
-        case 6: { uint64_t bits = ((uint64_t) rng() << 32) | rng(); double v; std::memcpy (&v, &bits, 8); o.writeDouble (v); break; }
+        case 6: { uint64_t bits = twoDraws (rng); double v; std::memcpy (&v, &bits, 8); o.writeDouble (v); break; }
         case 7:
         {
             const int sizes[] = { 0, 1, -1, 255, 256, -256, 65535, 1 << 24, INT32_MAX, INT32_MIN + 1, (int) rng() };
@@ -305,7 +314,7 @@ void writeRandom (std::mt19937& rng, typename S::Out& o)
         }
         case 8: case 9: o.writeString (S::str (randomText (rng, 6, false))); break;
         case 10: S::writeText (o, randomText (rng, 6, false)); break;
-        case 11: { const auto b = randomBytes (rng, rng() % 40, (int) (rng() % 3)); o.write (b.data(), b.size()); break; }
+        case 11: { const auto n = rng() % 40; const auto b = randomBytes (rng, n, (int) (rng() % 3)); o.write (b.data(), b.size()); break; }
         case 12: o.writeShortBigEndian ((short) rng()); break;
         default: o.writeIntBigEndian ((int) rng()); break;
     }
@@ -386,7 +395,8 @@ std::vector<std::string> memoryStreams()
     {
         std::string b = randomText (rng, 8);
         const char* marks[] = { "", "", "\xef\xbb\xbf", "\xff\xfe", "\xfe\xff" };
-        b = marks[rng() % 5] + b + (rng() % 4 == 0 ? std::string ("\0tail", 5) : std::string());
+        const std::string mark = marks[rng() % 5];
+        b = mark + b + (rng() % 4 == 0 ? std::string ("\0tail", 5) : std::string());
         typename S::Block block;
         typename S::MemOut o (block, false);
         o.write (b.data(), b.size());
@@ -481,7 +491,8 @@ Answers squeezing (const std::vector<std::string>* juceStarts)
     for (int round = 0; round < 400; ++round)
     {
         const size_t sizes[] = { 0, 1, 2, 100, 4096, 32768, 32769, 100000, 500000 };
-        auto original = randomBytes (rng, round == 7 ? (size_t) 8 << 20 : sizes[rng() % std::size (sizes)], (int) (rng() % 3));   // one huge: 8 MB
+        const auto size = round == 7 ? (size_t) 8 << 20 : sizes[rng() % std::size (sizes)];   // one huge: 8 MB
+        auto original = randomBytes (rng, size, (int) (rng() % 3));
         const int level = (int) (rng() % 13) - 2;   // -2 to 10: outside 0 to 9 is zlib's default
         const int windows[] = { 0, kf::GZIPCompressorOutputStream::windowBitsRaw, kf::GZIPCompressorOutputStream::windowBitsGZIP, 9, 12 };
         const int window = windows[rng() % std::size (windows)];
@@ -554,7 +565,8 @@ Answers squeezing (const std::vector<std::string>* juceStarts)
     // Not squeezed at all: noise to both.
     for (int round = 0; round < 300; ++round)
     {
-        const auto noise = randomBytes (rng, rng() % 3000, (int) (rng() % 3));
+        const auto size = rng() % 3000;
+        const auto noise = randomBytes (rng, size, (int) (rng() % 3));
         const int format = (int) (rng() % 3);
         a.starts.push_back (startOf (S::unsqueezeAtMost (noise, format, -1), at (juceStarts, a.starts.size())));
     }
@@ -571,16 +583,24 @@ std::vector<Made> randomEntries (std::mt19937& rng, bool withFiles)
     for (int i = 0; i < n; ++i)
     {
         Made m;
-        do m.name = randomText (rng, 5, false) + (rng() % 2 ? "/" + randomText (rng, 3, false) : std::string()) + (rng() % 2 ? ".kalibre" : ".wav");
+        do
+        {
+            m.name = randomText (rng, 5, false);
+            if (rng() % 2) m.name += "/" + randomText (rng, 3, false);
+            m.name += rng() % 2 ? ".kalibre" : ".wav";
+        }
         while (m.name.find ('\0') != std::string::npos || m.name.empty());
         if (rng() % 15 == 0) m.name = std::string (300, 'n');
         const size_t sizes[] = { 0, 1, 7, 4095, 4096, 4097, 20000, 70000, 300000 };
-        m.bytes = randomBytes (rng, sizes[rng() % std::size (sizes)], (int) (rng() % 3));
+        const auto size = sizes[rng() % std::size (sizes)];
+        m.bytes = randomBytes (rng, size, (int) (rng() % 3));
         const int levels[] = { 0, 0, 1, 5, 6, 9, 9, -1, 12 };
         m.level = levels[rng() % std::size (levels)];
         // From 1980 to 2107 (a zip's dates), the computer's own time, odd seconds too.
-        m.ms = kf::Time (1980 + (int) (rng() % 127), (int) (rng() % 12), 1 + (int) (rng() % 28), (int) (rng() % 24),
-                         (int) (rng() % 60), (int) (rng() % 60), (int) (rng() % 1000)).toMilliseconds();
+        int when[7];
+        const unsigned spans[] = { 127, 12, 28, 24, 60, 60, 1000 };
+        for (int k = 0; k < 7; ++k) when[k] = (int) (rng() % spans[k]);
+        m.ms = kf::Time (1980 + when[0], when[1], 1 + when[2], when[3], when[4], when[5], when[6]).toMilliseconds();
         m.file = withFiles && rng() % 3 == 0;
         out.push_back (std::move (m));
     }
@@ -731,13 +751,13 @@ Answers zipsSpoilt (const kf::File& top, const std::vector<std::string>* juceSta
         {
             case 0: zip += randomBytes (rng, rng() % 3000, 0); break;
             case 1: zip = randomBytes (rng, rng() % 100, 0) + zip; break;
-            case 2: for (int n = 1 + (int) (rng() % 4); --n >= 0 && ! zip.empty();) zip[rng() % zip.size()] ^= (char) (1 + rng() % 255); break;
+            case 2: for (int n = 1 + (int) (rng() % 4); --n >= 0 && ! zip.empty();) { const auto at = rng() % zip.size(); zip[at] ^= (char) (1 + rng() % 255); } break;
             case 3: zip.resize (zip.empty() ? 0 : rng() % zip.size()); break;
             case 4:
                 if (zip.size() >= 22) { auto* p = (unsigned char*) zip.data() + zip.size() - 6; const uint32_t v = (uint32_t) (p[0] | (p[1] << 8) | (p[2] << 16) | (p[3] << 24)) + 4;
                                         p[0] = (unsigned char) v; p[1] = (unsigned char) (v >> 8); p[2] = (unsigned char) (v >> 16); p[3] = (unsigned char) (v >> 24); }
                 break;
-            case 5: zip = randomBytes (rng, rng() % 2000, (int) (rng() % 3)); break;
+            case 5: { const auto size = rng() % 2000; zip = randomBytes (rng, size, (int) (rng() % 3)); break; }
             default: break;
         }
         const auto f = dir.getChildFile ("spoilt.zip");

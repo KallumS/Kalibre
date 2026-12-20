@@ -204,7 +204,11 @@ std::vector<Number> numbers()
     for (int round = 0; round < 20000; ++round)
     {
         Number x;
-        x.v = round < (int) std::size (special) ? special[round] : unit (rng) * std::pow (10.0, (double) (int) (rng() % 30) - 12);
+        // Each draw a statement of its own: C++ leaves the order of a call's arguments, and of
+        // + * |'s two sides, to the compiler, and Windows' and Linux's draw them the other
+        // way round from the Mac's (Build 908).
+        if (round < (int) std::size (special)) x.v = special[round];
+        else { const double u = unit (rng); x.v = u * std::pow (10.0, (double) (int) (rng() % 30) - 12); }
         x.places = (int) (rng() % 9);
         x.sci = rng() % 3 == 0;
         x.n = (long long) (unit (rng) * 1e15);

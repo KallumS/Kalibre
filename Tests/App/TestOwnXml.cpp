@@ -52,9 +52,12 @@ double randomDouble (std::mt19937& rng)
     switch (rng() % 8)
     {
         case 0: return (double) (int) (rng() % 2000) - 1000.0;   // whole
-        case 1: return std::ldexp ((double) rng() / 4294967296.0, (int) (rng() % 80) - 40) * (rng() % 2 ? 1 : -1);
+        // Each draw a statement of its own: C++ leaves the order of a call's arguments, and of
+        // + * |'s two sides, to the compiler, and Windows' and Linux's draw them the other
+        // way round from the Mac's (Build 908).
+        case 1: { const auto m = (double) rng() / 4294967296.0; const auto e = (int) (rng() % 80) - 40; const int sign = rng() % 2 ? 1 : -1; return std::ldexp (m, e) * sign; }
         case 2: return (double) (rng() % 1000) / 8.0;
-        case 3: return std::pow (10.0, (double) ((int) (rng() % 40) - 20)) * (rng() % 2 ? 1 : -1);
+        case 3: { const auto e = (double) ((int) (rng() % 40) - 20); const int sign = rng() % 2 ? 1 : -1; return std::pow (10.0, e) * sign; }
         case 4: return 1.0 / (double) (1 + rng() % 1000);
         case 5: return (double) rng() * 1000.0;
         case 6: return rng() % 2 ? 0.0 : -0.0;

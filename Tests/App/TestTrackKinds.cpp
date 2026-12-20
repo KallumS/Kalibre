@@ -2978,6 +2978,7 @@ TEST ("piano roll: a clip's notes wear its own track's colour, whichever track i
 }
 
 #include "MorphProcessor.h"
+#include "Screens.h"
 #include "SettingsWindow.h"
 #include "Window.h"
 
@@ -3080,7 +3081,16 @@ TEST ("x/y morph: a corner's window opens beside Kalibre's window in front, each
     // before it's told: Build 907, on Linux).
     for (int i = 0; i < 100 && ! (main.ownWindow() != nullptr && kf::ui::Window::activeWindow() == main.ownWindow()); ++i)
         kf::messages::runDispatchLoopUntil (20);
-    CHECK (main.ownWindow() != nullptr && main.ownWindow()->isActive());
+    // Where the tests are the program in front, Kalibre's window is told it is, and each
+    // opens beside it; where they aren't (CI's Mac, or this Mac while it's in use: Build 908),
+    // no window of theirs can be, JUCE's neither, and each opens in the middle of its screen,
+    // as JUCE's did with no window in front.
+    const bool beside = main.ownWindow() != nullptr && kf::ui::Window::activeWindow() == main.ownWindow();
+    if (! beside)
+    {
+        std::printf ("    (the tests aren't the program in front here: each window in the middle of its screen)\n");
+        CHECK (! kf::ui::inFront());
+    }
     const auto middle = main.getScreenBounds().getCentre();
     for (int c = 0; c < 2; ++c)
     {
@@ -3090,8 +3100,19 @@ TEST ("x/y morph: a corner's window opens beside Kalibre's window in front, each
         if (w == nullptr) continue;
         const auto at = w->getScreenBounds();
         std::printf ("    corner %d at %d, %d (%d by %d); Kalibre's middle %d, %d\n", c, at.x, at.y, at.w, at.h, middle.x, middle.y);
-        CHECK (std::abs (at.x - (middle.x + 40 * c - at.w / 2)) <= 1);
-        CHECK (std::abs (at.y - (middle.y + 30 * c - at.h / 2)) <= 1);
+        if (beside)
+        {
+            CHECK (std::abs (at.x - (middle.x + 40 * c - at.w / 2)) <= 1);
+            CHECK (std::abs (at.y - (middle.y + 30 * c - at.h / 2)) <= 1);
+        }
+        else
+        {
+            const auto centre = at.getCentre();
+            auto d = kf::ui::screenAt ({ (float) centre.x, (float) centre.y });
+            if (! d) d = kf::ui::mainScreen();
+            CHECK (d.has_value());
+            if (d) CHECK (std::abs (centre.x - d->usable().getCentreX()) <= 1 && std::abs (centre.y - d->usable().getCentreY()) <= 1);
+        }
         main.toFront (true);   // as the musician clicks back in Kalibre's window for the next letter
         for (int i = 0; i < 100 && kf::ui::Window::activeWindow() != main.ownWindow(); ++i) kf::messages::runDispatchLoopUntil (20);
     }

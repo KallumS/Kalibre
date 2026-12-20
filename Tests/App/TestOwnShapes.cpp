@@ -193,8 +193,12 @@ std::vector<std::string> shapes()
         if (! X::empty (s)) line += "|" + X::bounds (s);
         // Fitted into a box, proportions kept (each way justified) or not.
         const float bx = c.any (0, 100), by = c.any (0, 100), bw = c.any (1, 200), bh = c.any (1, 200);
-        const int justify = (c.upTo (2) == 0 ? kf::draw::left : c.upTo (1) == 0 ? kf::draw::right : kf::draw::centredX)
-                          | (c.upTo (2) == 0 ? kf::draw::top : c.upTo (1) == 0 ? kf::draw::bottom : kf::draw::centredY);
+        // Each draw a statement of its own: C++ leaves the order of a call's arguments, and of
+        // + * |'s two sides, to the compiler, and Windows' and Linux's draw them the other
+        // way round from the Mac's (Build 908).
+        const int across = c.upTo (2) == 0 ? kf::draw::left : c.upTo (1) == 0 ? kf::draw::right : kf::draw::centredX;
+        const int down = c.upTo (2) == 0 ? kf::draw::top : c.upTo (1) == 0 ? kf::draw::bottom : kf::draw::centredY;
+        const int justify = across | down;
         const bool keep = c.upTo (1) == 0;
         if (! X::boundsEmpty (s)) line += "|" + X::fit (s, bx, by, bw, bh, keep, justify);
         said.push_back (line);
@@ -220,17 +224,84 @@ std::vector<std::string> placements()
     }
     return said;
 }
+
+// A shape's line in short, for keeping: each piece's count of points, open or closed, and
+// the sums of its points; the bounds and fit as they were. Kept whole (the
+// lines themselves would be 68 MB) and compared within a tolerance (References.h's
+// nearlyTheSame: an optimised build rounds a few points of an arc a last bit apart).
+std::string summaryOf (const std::string& line)
+{
+    const auto bar = line.find ('|');
+    std::string points;
+    for (char c : line.substr (0, bar)) { points += c; if (c == ';') points += ' '; }   // "open;" apart from the next point
+    std::string out, word;
+    int count = 0;
+    double sx = 0, sy = 0;
+    char b[160];
+    auto take = [&]
+    {
+        if (word.empty()) return;
+        if (word.back() == ';')
+        {
+            std::snprintf (b, sizeof b, "%d%c %.10g,%.10g;", count, word[0], sx, sy);   // o or c: open or closed
+            out += b;
+            count = 0; sx = sy = 0;
+        }
+        else
+        {
+            const auto comma = word.find (',');
+            const double x = std::strtod (word.c_str(), nullptr), y = std::strtod (word.c_str() + comma + 1, nullptr);
+            ++count;
+            sx += x; sy += y;
+        }
+        word.clear();
+    };
+    for (char c : points) { if (c == ' ') take(); else word += c; }
+    take();
+    // The bounds and fit, as decimals (shorter than hex, and as near).
+    if (bar != std::string::npos)
+        for (size_t i = bar; i < line.size();)
+        {
+            const char c = line[i];
+            if (c == '|' || c == ' ') { out += c; ++i; continue; }
+            char* end = nullptr;
+            const double v = std::strtod (line.c_str() + i, &end);
+            if (end == line.c_str() + i) { out += c; ++i; continue; }
+            std::snprintf (b, sizeof b, "%.9g", v);
+            out += b;
+            i = (size_t) (end - line.c_str());
+        }
+    return out;
+}
+
+std::vector<std::string> summariesOf (const std::vector<std::string>& lines)
+{
+    std::vector<std::string> out;
+    out.reserve (lines.size());
+    for (auto& l : lines) out.push_back (summaryOf (l));
+    return out;
+}
 } // namespace
 
 TEST ("stage 6 (0199, layer 7, piece 6, step 11): Kalibre's own shapes are JUCE's paths: the same calls made by chance cut into the same lines, with the same bounds and fits")
 {
+    const auto ours = shapes<KfShapes>();
     std::vector<std::string> juces;
    #if KALIBRE_TESTS_ASK_JUCE
-    juces = shapes<JuceShapes>();
-    refs::keepOnThisSystem ("shapes/shapes", juces);
+    // While JUCE is here: every point, to the bit, built alike.
+    juces = summariesOf (shapes<JuceShapes>());
+    {
+        const auto juceLines = shapes<JuceShapes>();
+        int live = 0;
+        for (size_t i = 0; i < std::max (ours.size(), juceLines.size()); ++i)
+            if ((i >= ours.size() || i >= juceLines.size() || ours[i] != juceLines[i]) && ++live <= 5)
+                std::printf ("  case %d differs from JUCE's own: %s\n", (int) i, i < ours.size() ? ours[i].substr (0, 300).c_str() : "(none)");
+        std::printf ("    to the bit against JUCE's own: %d differ\n", live);
+        CHECK_EQ (live, 0);
+    }
+    refs::keepNearOnThisSystem ("shapes/summaries", juces);
    #endif
-    const auto ours = shapes<KfShapes>();
-    const int apart = refs::differingOnThisSystem ("shapes/shapes", ours, juces);
+    const int apart = refs::differingNearOnThisSystem ("shapes/summaries", summariesOf (ours), juces);
     std::printf ("    20000 shapes made by chance, their lines, bounds and fits: %d differ\n", apart);
     CHECK_EQ (apart, 0);
 }

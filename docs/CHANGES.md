@@ -26,6 +26,21 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
   clipboard test asked before JUCE's copy reached the X server, and a
   plug-in apart's helper on Linux never ran JUCE's messages for the
   JUCE-hosted copy it compared with; both corrected in the tests.
+- Build 908: Linux's tests didn't build (the clipboard test named JUCE's
+  X window system, whose header is JUCE's own to include; now JUCE's own
+  clipboard read sends its copy first). On Windows and Linux the cases
+  made by chance were still drawn in another order: C++ leaves the order
+  of a call's arguments (and of `+`, `*`, `|`'s two sides) to the
+  compiler, and theirs work them out the other way round from the Mac's;
+  each draw is now a step of its own. Lists of text kept per system
+  (ignoring case is the system's own). CI's Mac, an optimised build,
+  joins a sine and a cosine into one call that rounds a last bit its own
+  way, so a few points of an arc differed from this Mac's: the shapes are
+  kept in short (each piece's points counted and summed, bounds and fit)
+  and compared within a millionth, and still to the bit against JUCE's
+  while it's here. The X/Y Morph's and Multiband's window tests check the
+  middle of the screen where the tests aren't the program in front (CI's
+  Mac), as JUCE's windows opened then.
 - The tests of streams, zips, dates, files, threads, messages and timers
   no longer need JUCE (0199 layer 7, piece 8): JUCE's answers are kept in
   files, and every system checks Kalibre's against them. Nothing changes

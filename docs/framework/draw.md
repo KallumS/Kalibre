@@ -202,6 +202,13 @@ font test waits for JUCE's drawing to go (piece 8, step e).
 
 ## History
 
+- 20 December 2026 (Build 908): an arc's points rest on how Kalibre was
+  built: an optimised build on the Mac joins the sine and cosine of one
+  angle into one call (Apple's `__sincosf_stret`), a last bit apart from
+  the two alone, JUCE's `Path` and `Shape` alike. Their parity test keeps
+  JUCE's shapes in short (each piece's points counted and summed, bounds
+  and fit), compared within a millionth, and to the bit while JUCE is
+  here.
 - 20 December 2026 (Build 907): a line with a character from another font
   (an emoji, Japanese, ✓) is as tall as JUCE's TextLayout makes it on no
   system for sure: JUCE sizes the other font to its own height, Kalibre's
