@@ -613,6 +613,7 @@ TEST ("stage 6 (0199, layer 4): ScaleView is a processor of Kalibre's own, as th
     const auto says = scaleViewSays (o, sideOf (own));
     ours.insert (ours.end(), says.begin(), says.end());
 
+    std::vector<std::string> juceSaid;
    #if KALIBRE_TESTS_ASK_JUCE
     {
         auto was = originalScaleView();
@@ -629,10 +630,12 @@ TEST ("stage 6 (0199, layer 4): ScaleView is a processor of Kalibre's own, as th
                                          "parameters " + std::to_string (was->getParameters().size()) };
         const auto wasSays = scaleViewSays (w, sideOf (*was));
         juces.insert (juces.end(), wasSays.begin(), wasSays.end());
-        refs::keepText ("family/scaleview-says.txt", refs::joined (juces));
+        juceSaid = juces;
     }
    #endif
-    CHECK_EQ (refs::differingWords ("family/scaleview-says.txt", ours), 0);
+    // A file per system: the notes it holds rest on the system's MIDI timing (Build 910:
+    // Linux's JUCE held none where the Mac's held them).
+    CHECK_EQ (ours, refs::juceWordsOnThisSystem ("family/scaleview-says", juceSaid));
 
     // A random scale is never the one showing.
     for (int i = 0; i < 50; ++i)

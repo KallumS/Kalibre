@@ -901,11 +901,12 @@ TEST ("stage 6 (0199, layer 6): a settings file Kalibre writes is JUCE's Propert
        #endif
         kFile.deleteFile();
     }
+    // A file per system (Build 910: Linux's JUCE answered a few rounds otherwise than the Mac's).
    #if KALIBRE_TESTS_ASK_JUCE
-    refs::keepLines ("leftovers/settings-files.txt", juces);
+    refs::keepOnThisSystem ("leftovers/settings-files", juces);
    #endif
-    const int apart = refs::differingLines ("leftovers/settings-files.txt", ours);
-    std::printf ("    leftovers/settings-files.txt: %d of %zu apart from JUCE's\n", apart, ours.size());
+    const int apart = refs::differingOnThisSystem ("leftovers/settings-files", ours, juces);
+    std::printf ("    leftovers/settings-files: %d of %zu apart from JUCE's\n", apart, ours.size());
     CHECK_EQ (rounds, 300);
     CHECK_EQ (apart, 0);
     CHECK_EQ (differ, 0);

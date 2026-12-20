@@ -2975,11 +2975,15 @@ std::vector<std::string> mathsLines()
 
 TEST ("stage 6 (0199, layer 6): Kalibre's maths helpers give JUCE's answers, bit for bit: largest and smallest, limit (limits crossed too), rounding (halves, huge, not-a-number), map, powers of two, the constants, and the random numbers from every seed")
 {
+    // A file per system: the random numbers' doubles and the roundings rest on the system's
+    // own maths library (Build 910: Linux's JUCE answered otherwise than the Mac's).
+    std::vector<std::string> juces;
    #if KALIBRE_TESTS_ASK_JUCE
-    refs::keepLines ("juce-gone/maths.txt", mathsLines<JuceMaths>());
+    juces = mathsLines<JuceMaths>();
+    refs::keepOnThisSystem ("juce-gone/maths", juces);
    #endif
     const auto ours = mathsLines<OwnMaths>();
-    const int apart = refs::differingLines ("juce-gone/maths.txt", ours);
+    const int apart = refs::differingOnThisSystem ("juce-gone/maths", ours, juces);
     std::printf ("    %zu lines of rounding, largest, smallest, limit, map, powers of two, constants and random numbers: %d differ\n", ours.size(), apart);
     CHECK_EQ (apart, 0);
     // Seeded from the clock: two made at once differ, as JUCE's do.
