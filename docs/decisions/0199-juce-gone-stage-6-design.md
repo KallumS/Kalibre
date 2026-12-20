@@ -1793,7 +1793,8 @@ switch, as the window's and the audio files' do.
      and made to each side), the film, per system; `kf::String`'s numbers
      cut at JUCE's 48 characters, from a test that failed first. The
      device manager and the Audio tab, per system, the MIDI list by its
-     place alone.)
+     place alone. The sound types: each test one piece of code run on
+     either side's types, per system.)
      Build 905, CI at piece 7's end, failed on Linux on the Engine library
      search's Windows-and-Linux part (JUCE's list calls on a
      `std::vector`); `tools/other_systems.py` now compiles a file's

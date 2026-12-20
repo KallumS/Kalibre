@@ -41,6 +41,9 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
   while it's here. The X/Y Morph's and Multiband's window tests check the
   middle of the screen where the tests aren't the program in front (CI's
   Mac), as JUCE's windows opened then.
+- The tests of MIDI messages and files, the envelope, decibels and the
+  no-denormals switch no longer need JUCE: JUCE's answers kept, a file
+  per system.
 - The device manager's and the Audio tab's tests no longer need JUCE:
   JUCE's answers kept, a file per system.
 - The tests of timers, settings files and the Video tab's film no longer

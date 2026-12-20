@@ -81,6 +81,12 @@ None.
 The comparison first found JUCE's `MidiMachineControlGoto` fields read as
 0 when the message isn't one (Kalibre's left them unset): fixed.
 
+Since piece 8 of layer 7 (20 December), the test is one piece of code
+run on either side's message, JUCE's only while JUCE is here; JUCE's
+answers are kept a line each as fingerprints, a file per system
+(`Tests/App/References/sound-types/midi-messages-mac.txt`: a note's pitch
+rests on the system's `pow`).
+
 ## Measures
 
 None yet: it's as small and quick as JUCE's (inside, no allocation).
@@ -89,3 +95,4 @@ None yet: it's as small and quick as JUCE's (inside, no allocation).
 
 - 16 December 2026: written and proved against JUCE's; the code above
   moved onto it (0199, layer 7, piece 5a).
+- 20 December 2026 (0199 layer 7, piece 8): JUCE's answers kept, a file per system.

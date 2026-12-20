@@ -76,6 +76,10 @@ None.
 | The switch's register inside and after | `…decibels, block add and no-denormals switch…` | passes | passes (the Mac: 0 outside, 16777216 inside, as JUCE's) |
 | The built-in instruments' sound and state | `instruments: the built-in synth…`, `state (0194, layer 6): the built-in instruments…`, `sampler: `, `drums: `, `drum pads: ` | passes | passes |
 
+Since piece 8 of layer 7 (20 December), JUCE's samples are kept as a
+fingerprint a round, a file per system
+(`Tests/App/References/sound-types/envelope-mac.txt`).
+
 ## Measures
 
 None of their own; they're in every block KalibreBench plays.
@@ -84,3 +88,4 @@ None of their own; they're in every block KalibreBench plays.
 
 - 16 December 2026: written and proved against JUCE's; the built-in
   instruments and the engine moved onto them (0199, layer 7, piece 5a).
+- 20 December 2026 (0199 layer 7, piece 8): JUCE's answers kept, a file per system.

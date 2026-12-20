@@ -89,6 +89,14 @@ The one difference: JUCE's note-on keeps pointing at a deleted note-off
 address); Kalibre's lets go of it. The comparison matches pairs again
 after deleting, as JUCE's comments ask.
 
+Since piece 8 of layer 7 (20 December), the 400 files are made by one
+piece of code on either side's types, JUCE's only while JUCE is here;
+JUCE's sequences, bytes and readings are kept as fingerprints, a file per
+system (`Tests/App/References/sound-types/midi-files-mac.txt`). The broken
+files are made from each side's own bytes (the same, while the bytes
+line agrees). The "RIFF" one has only ever been "RIFF" and the file: the
+test's text stops at its first zero byte, as it always has.
+
 ## Measures
 
 None: files are read when imported or scanned, not while playing.
@@ -98,3 +106,4 @@ None: files are read when imported or scanned, not while playing.
 - 16 December 2026: written and proved against JUCE's; import, export,
   the preview, the scan and KalibreRender moved onto it (0199, layer 7,
   piece 5a).
+- 20 December 2026 (0199 layer 7, piece 8): JUCE's answers kept, a file per system.

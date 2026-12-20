@@ -65,6 +65,12 @@ It writes nothing to the log.
 | A smoothed value's every step after random targets, ramps and jumps | the same | passes | passes |
 | A gain as decibels, the floor too, float and double | app test "stage 6 (0199, layer 7): Kalibre's own decibels, block add and no-denormals switch…" | passes | passes, 0 differ (fails first: 24,727 with the log's precision changed) |
 
+Since piece 8 of layer 7 (20 December), JUCE's decibels and adds are kept
+as fingerprints, a line a thousand cases or a block, a file per system
+(`decibels-and-adds-mac.txt`: `log10` is the system's); the bits JUCE's
+no-denormals switch turns on are kept per system too
+(`no-denormals-mac.txt`).
+
 ## Measures
 
 None: they're a few sums.
@@ -76,3 +82,4 @@ None: they're a few sums.
 - 16 December 2026: `gainToDecibels`, JUCE's `Decibels::gainToDecibels`;
   every use of JUCE's `Decibels` in Kalibre moved onto these (0199,
   layer 7, piece 5a).
+- 20 December 2026 (0199 layer 7, piece 8): JUCE's answers kept, a file per system.
