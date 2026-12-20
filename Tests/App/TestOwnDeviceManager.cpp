@@ -4,16 +4,23 @@
 // every answer listed: the kind and device chosen, the setup, Audio.xml, every
 // call the devices were given and every call the callbacks heard, with the
 // sound they made. Every line must be the same.
+//
+// Since piece 8 of layer 7 (20 December) JUCE's side runs only while JUCE is here
+// (KALIBRE_TESTS_ASK_JUCE): what it answered is kept in Tests/App/References/devices/
+// (a file per system where it rests on the system), and Kalibre's is held to that.
 
 #include "Check.h"
+#include "References.h"
 #include "Messages.h"
 #include "DeviceManager.h"
 #include "Engine.h"
 #include "Folders.h"
 #include "PluginManager.h"
 
-#include <juce_audio_devices/juce_audio_devices.h>
-#include <juce_audio_utils/juce_audio_utils.h>
+#if KALIBRE_TESTS_ASK_JUCE
+ #include <juce_audio_devices/juce_audio_devices.h>
+ #include <juce_audio_utils/juce_audio_utils.h>
+#endif
 #include "AudioSetup.h"
 #include "OwnMidi.h"
 
@@ -25,8 +32,11 @@
 
 namespace
 {
+namespace refs = kal::testing::references;
 
+#if KALIBRE_TESTS_ASK_JUCE
 std::string text (const juce::String& s) { return s.toStdString(); }
+#endif
 std::string text (const kf::String& s) { return s.toStdString(); }
 
 std::string num (double v)
@@ -130,6 +140,7 @@ struct Core
 
 //==============================================================================
 // JUCE's shape.
+#if KALIBRE_TESTS_ASK_JUCE
 class JDevice final : public juce::AudioIODevice
 {
 public:
@@ -207,6 +218,7 @@ public:
     }
     void changed() { callDeviceChangeListeners(); }
 };
+#endif
 
 //==============================================================================
 // Kalibre's shape.
@@ -306,6 +318,7 @@ struct Heard
     }
 };
 
+#if KALIBRE_TESTS_ASK_JUCE
 struct JHeard final : juce::AudioIODeviceCallback, Heard
 {
     JHeard (std::vector<std::string>& l, int i) : Heard { l, i } {}
@@ -314,6 +327,7 @@ struct JHeard final : juce::AudioIODeviceCallback, Heard
     void audioDeviceStopped() override { log.push_back ("callback " + std::to_string (id) + ": stopped"); }
     void audioDeviceError (const juce::String& e) override { log.push_back ("callback " + std::to_string (id) + ": error " + e.toStdString()); }
 };
+#endif
 
 struct KHeard final : kf::audio::DeviceCallback, Heard
 {
@@ -356,9 +370,11 @@ std::string describeSetup (const Setup& s)
 {
     std::string r;
     r += "out '" + text (s.outputDeviceName) + "' in '" + text (s.inputDeviceName) + "' at " + num (s.sampleRate) + ", " + std::to_string (s.bufferSize);
+   #if KALIBRE_TESTS_ASK_JUCE
     if constexpr (std::is_same_v<Setup, juce::AudioDeviceManager::AudioDeviceSetup>)
         r += ", ins " + text (s.inputChannels.toString (2)) + " outs " + text (s.outputChannels.toString (2));
     else
+   #endif
         r += ", ins " + text (s.inputChannels.toString2()) + " outs " + text (s.outputChannels.toString2());
     r += std::string (", default ins ") + (s.useDefaultInputChannels ? "yes" : "no") + ", default outs " + (s.useDefaultOutputChannels ? "yes" : "no");
     return r;
@@ -432,41 +448,19 @@ struct Side
     }
 };
 
+#if KALIBRE_TESTS_ASK_JUCE
 using JSide = Side<juce::AudioDeviceManager, JKind, JDevice, JHeard>;
+#endif
 using KSide = Side<kf::audio::DeviceManager, KKind, KDevice, KHeard>;
 
-struct Lines
+// Each step's answer a line at a time.
+std::vector<std::string> linesOf (const std::vector<std::string>& steps)
 {
-    std::vector<std::string> juce, own;
-    void add (const std::string& j, const std::string& k) { juce.push_back (j); own.push_back (k); }
-    int differ (const char* what) const
-    {
-        int n = 0;
-        for (size_t i = 0; i < juce.size(); ++i)
-            if (juce[i] != own[i])
-            {
-                if (n < 6)
-                {
-                    size_t a = 0, b = 0;
-                    for (;;)
-                    {
-                        const auto ea = juce[i].find ('\n', a), eb = own[i].find ('\n', b);
-                        const auto la = juce[i].substr (a, ea == std::string::npos ? std::string::npos : ea - a);
-                        const auto lb = own[i].substr (b, eb == std::string::npos ? std::string::npos : eb - b);
-                        if (la != lb || ea == std::string::npos || eb == std::string::npos)
-                        {
-                            std::printf ("    differ in step %d:\n      JUCE's: %s\n      own:    %s\n", (int) i, la.c_str(), lb.c_str());
-                            break;
-                        }
-                        a = ea + 1; b = eb + 1;
-                    }
-                }
-                ++n;
-            }
-        std::printf ("    %s: %d steps, %d differ\n", what, (int) juce.size(), n);
-        return n;
-    }
-};
+    std::vector<std::string> out;
+    for (auto& step : steps)
+        for (auto& l : kf::fromLines (kf::String (step))) out.push_back (l.toStdString());
+    return out;
+}
 
 template <typename SideT, typename SetupT, typename XmlT>
 void steps (SideT& s, std::vector<std::string>& out, bool withTypeChange)
@@ -569,56 +563,75 @@ void steps (SideT& s, std::vector<std::string>& out, bool withTypeChange)
     step ("outputs only", [&] { return s.dm->initialise (0, 2, nullptr, true); });
 }
 
-void fresh (std::vector<std::string>& jo, std::vector<std::string>& ko, int ins, int outs)
+template <typename SideT>
+void fresh (std::vector<std::string>& out, int ins, int outs)
 {
-    JSide j;
-    KSide k;
-    jo.push_back (j.describe ("fresh, " + std::to_string (ins) + " in, " + std::to_string (outs) + " out", text (j.dm->initialise (ins, outs, nullptr, true))));
-    ko.push_back (k.describe ("fresh, " + std::to_string (ins) + " in, " + std::to_string (outs) + " out", text (k.dm->initialise (ins, outs, nullptr, true))));
+    SideT side;
+    out.push_back (side.describe ("fresh, " + std::to_string (ins) + " in, " + std::to_string (outs) + " out", text (side.dm->initialise (ins, outs, nullptr, true))));
 }
 
 } // namespace
 
 TEST ("stage 6 (0199, layer 7): Kalibre's own device manager chooses, opens, keeps and calls made-up sound cards as JUCE's AudioDeviceManager does, step for step")
 {
+    // JUCE's answers kept a file per system (its test tone's sums rest on the system's
+    // sines), within a millionth: the Mac's CI builds are optimised, this one isn't.
     std::vector<std::string> jo, ko;
     {
-        JSide j;
         KSide k;
-        steps<JSide, juce::AudioDeviceManager::AudioDeviceSetup, juce::XmlElement> (j, jo, true);
         steps<KSide, kf::audio::DeviceSetup, kf::XmlElement> (k, ko, true);
     }
     for (auto [i, o] : { std::pair { 0, 2 }, { 2, 2 }, { 2, 0 }, { 0, 0 }, { 8, 8 } })
-        fresh (jo, ko, i, o);
-
-    Lines lines;
-    CHECK_EQ (jo.size(), ko.size());
-    for (size_t i = 0; i < std::min (jo.size(), ko.size()); ++i) lines.add (jo[i], ko[i]);
-    CHECK_EQ (lines.differ ("device manager"), 0);
+        fresh<KSide> (ko, i, o);
+   #if KALIBRE_TESTS_ASK_JUCE
+    {
+        JSide j;
+        steps<JSide, juce::AudioDeviceManager::AudioDeviceSetup, juce::XmlElement> (j, jo, true);
+    }
+    for (auto [i, o] : { std::pair { 0, 2 }, { 2, 2 }, { 2, 0 }, { 0, 0 }, { 8, 8 } })
+        fresh<JSide> (jo, i, o);
+    refs::keepNearOnThisSystem ("devices/manager", linesOf (jo));
+   #endif
+    const int apart = refs::differingNearOnThisSystem ("devices/manager", linesOf (ko), linesOf (jo));
+    std::printf ("    device manager: %zu lines, %d apart from JUCE's\n", linesOf (ko).size(), apart);
+    CHECK_EQ (apart, 0);
 }
 
 TEST ("stage 6 (0199, layer 7): Kalibre's own channel bits write and read Audio.xml's channels as JUCE's BigInteger does")
 {
-    Lines lines;
+    // JUCE's answers kept (devices/channel-bits.txt): its BigInteger is the same everywhere.
+    std::vector<std::string> ours, juces;
     for (const char* t : { "", "0", "1", "11", "101", "0011", "1x0 1", " 10", "111111111111111111111111111111111111111111111111111111111111111111111" })
     {
+        const auto k = kf::audio::Channels::parse2 (t);
+        std::string b = text (k.toString2()) + " " + std::to_string (k.countNumberOfSetBits()) + " " + std::to_string (k.getHighestBit());
+        for (int bit : { 0, 1, 3, 70 }) b += k[bit] ? "1" : "0";
+        ours.push_back (b);
+       #if KALIBRE_TESTS_ASK_JUCE
         juce::BigInteger j;
         j.parseString (t, 2);
-        const auto k = kf::audio::Channels::parse2 (t);
         std::string a = text (j.toString (2)) + " " + std::to_string (j.countNumberOfSetBits()) + " " + std::to_string (j.getHighestBit());
-        std::string b = text (k.toString2()) + " " + std::to_string (k.countNumberOfSetBits()) + " " + std::to_string (k.getHighestBit());
-        for (int bit : { 0, 1, 3, 70 }) { a += j[bit] ? "1" : "0"; b += k[bit] ? "1" : "0"; }
-        lines.add (a, b);
+        for (int bit : { 0, 1, 3, 70 }) a += j[bit] ? "1" : "0";
+        juces.push_back (a);
+       #endif
     }
+   #if KALIBRE_TESTS_ASK_JUCE
+    juce::BigInteger j;
+   #endif
+    kf::audio::Channels k;
     for (auto [start, count, on] : { std::tuple { 0, 2, true }, { 3, 4, true }, { 1, 1, false }, { 2, 1024, false }, { 0, 0, true }, { 5, 1, true } })
     {
-        static juce::BigInteger j;
-        static kf::audio::Channels k;
-        j.setRange (start, count, on);
         k.setRange (start, count, on);
-        lines.add (text (j.toString (2)), text (k.toString2()));
+        ours.push_back (text (k.toString2()));
+       #if KALIBRE_TESTS_ASK_JUCE
+        j.setRange (start, count, on);
+        juces.push_back (text (j.toString (2)));
+       #endif
     }
-    CHECK_EQ (lines.differ ("channel bits"), 0);
+   #if KALIBRE_TESTS_ASK_JUCE
+    refs::keepText ("devices/channel-bits.txt", refs::joined (juces));
+   #endif
+    CHECK_EQ (refs::differingWords ("devices/channel-bits.txt", ours), 0);
 }
 
 TEST ("stage 6 (0199, layer 7): the sound card chosen is kept in Audio.xml, as JUCE's device manager writes it, and chosen again at the next start")
@@ -695,6 +708,7 @@ std::vector<std::string> sorted (std::vector<Row> rows)
     return v;
 }
 
+#if KALIBRE_TESTS_ASK_JUCE
 bool shownIn (juce::Component* c, juce::Component& top)
 {
     for (; c != nullptr && c != &top; c = c->getParentComponent())
@@ -766,6 +780,8 @@ std::vector<std::string> readJuce (juce::AudioDeviceSelectorComponent& sel)
     return sorted (rows);
 }
 
+#endif
+
 std::vector<std::string> readOwn (kal::AudioSetup& a)
 {
     std::vector<Row> rows;
@@ -816,62 +832,80 @@ std::vector<std::string> readOwn (kal::AudioSetup& a)
         }
     return sorted (rows);
 }
+// The MIDI inputs' list is as tall as this machine has ports (CI's Mac has none): its
+// own place is kept, and what's below it is placed from its bottom.
+std::vector<std::string> machineFree (const std::vector<std::string>& rows)
+{
+    std::vector<std::string> out;
+    int bottom = -1;
+    for (auto& r : rows)
+    {
+        if (r.rfind ("'Active MIDI inputs:' list at ", 0) == 0)
+        {
+            int x = 0, y = 0, w = 0, h = 0;
+            if (std::sscanf (r.c_str() + 30, "%d,%d %dx%d", &x, &y, &w, &h) == 4) bottom = y + h;
+            out.push_back ("'Active MIDI inputs:' list at " + std::to_string (x) + "," + std::to_string (y) + ", " + std::to_string (w) + " wide");
+            continue;
+        }
+        const auto at = r.find (" at ");
+        int x = 0, y = 0, w = 0, h = 0;
+        if (bottom >= 0 && at != std::string::npos && std::sscanf (r.c_str() + at + 4, "%d,%d %dx%d", &x, &y, &w, &h) == 4)
+        {
+            const auto rest = r.find (' ', r.find ('x', at + 4));
+            out.push_back (r.substr (0, at) + " at " + std::to_string (x) + ", " + std::to_string (y - bottom) + " below the MIDI list, "
+                           + std::to_string (w) + "x" + std::to_string (h) + (rest == std::string::npos ? std::string() : r.substr (rest)));
+            continue;
+        }
+        out.push_back (r);
+    }
+    return out;
+}
 } // namespace
 
 TEST ("stage 6 (0199, layer 7): the Audio tab's own chooser shows, offers and changes what JUCE's device chooser did, in the same places, on made-up sound cards")
 {
-    std::vector<std::string> jlog, klog;
-    juce::AudioDeviceManager jdm;
+    // What JUCE's chooser showed at each step, the setup it chose and the cards' calls, kept a
+    // file per system (devices/audio-tab-mac.txt: JUCE's chooser is each system's own).
+    std::vector<std::string> klog, ours, juces;
     kf::audio::DeviceManager kdm;
-    for (auto& k : world())
-    {
-        jdm.addAudioDeviceType (std::make_unique<JKind> (k, jlog));
-        kdm.addAudioDeviceType (std::make_unique<KKind> (k, klog));
-    }
-    jdm.initialise (2, 2, nullptr, true);
+    for (auto& k : world()) kdm.addAudioDeviceType (std::make_unique<KKind> (k, klog));
     kdm.initialise (2, 2, nullptr, true);
-    juce::AudioDeviceSelectorComponent jsel (jdm, 0, 16, 2, 16, true, true, true, false);
-    // JUCE's MIDI inputs, named as the own list names them: the same ports (0193 layer 6).
     kal::ownmidi::Inputs midi ([] (const kf::String&, const kf::midi::Message&) {});
     kal::AudioSetup own (kdm, &midi);
-    jsel.setBounds (0, 0, 520, 700);
     own.setBounds (0, 0, 520, 700);
+   #if KALIBRE_TESTS_ASK_JUCE
+    std::vector<std::string> jlog;
+    juce::AudioDeviceManager jdm;
+    for (auto& k : world()) jdm.addAudioDeviceType (std::make_unique<JKind> (k, jlog));
+    jdm.initialise (2, 2, nullptr, true);
+    juce::AudioDeviceSelectorComponent jsel (jdm, 0, 16, 2, 16, true, true, true, false);
+    jsel.setBounds (0, 0, 520, 700);
+   #endif
     auto settle = [] { kf::messages::runDispatchLoopUntil (150); };
     settle();
 
-    int differ = 0, steps = 0;
+    int steps = 0;
+    auto story = [&] (std::vector<std::string>& to, const std::string& what, const std::vector<std::string>& rows, const std::string& chose, std::vector<std::string>& log)
+    {
+        to.push_back (std::to_string (steps) + ". " + what);
+        for (auto& r : machineFree (rows)) to.push_back ("  " + r);
+        to.push_back ("  chose " + chose);
+        for (auto& l : log) to.push_back ("  card: " + l);
+        log.clear();
+    };
     auto look = [&] (const std::string& what)
     {
-        jsel.resized();
         own.resized();
-        auto j = readJuce (jsel), k = readOwn (own);
-        std::printf ("  %d. %s\n", steps, what.c_str());
-        const size_t n = std::max (j.size(), k.size());
-        bool same = j.size() == k.size();
-        for (size_t i = 0; i < n; ++i)
-        {
-            const auto a = i < j.size() ? j[i] : std::string ("(nothing)"), b = i < k.size() ? k[i] : std::string ("(nothing)");
-            // The MIDI list's ports are the system's: compared below by name, not here.
-            if (a.rfind ("'Active MIDI inputs:'", 0) == 0 && b.rfind ("'Active MIDI inputs:'", 0) == 0) { std::printf ("     %s\n", a.substr (0, a.find (':', 22)).c_str()); continue; }
-            if (a == b) std::printf ("     %s\n", a.c_str());
-            else { same = false; std::printf ("   JUCE's: %s\n    own's: %s\n", a.c_str(), b.c_str()); }
-        }
-        const auto js = jdm.getAudioDeviceSetup();
         const auto ks = kdm.getAudioDeviceSetup();
-        const auto jset = text (js.outputDeviceName) + " / " + text (js.inputDeviceName) + " at " + num (js.sampleRate) + ", " + std::to_string (js.bufferSize) + ", outs " + text (js.outputChannels.toString (2)) + ", ins " + text (js.inputChannels.toString (2));
-        const auto kset = text (ks.outputDeviceName) + " / " + text (ks.inputDeviceName) + " at " + num (ks.sampleRate) + ", " + std::to_string (ks.bufferSize) + ", outs " + text (ks.outputChannels.toString2()) + ", ins " + text (ks.inputChannels.toString2());
-        if (jset != kset) { same = false; std::printf ("   JUCE's chose: %s\n    own's chose: %s\n", jset.c_str(), kset.c_str()); }
-        if (jlog != klog)
-        {
-            same = false;
-            for (size_t i = 0; i < std::max (jlog.size(), klog.size()); ++i)
-                std::printf ("   JUCE's card: %s | own's card: %s\n", i < jlog.size() ? jlog[i].c_str() : "-", i < klog.size() ? klog[i].c_str() : "-");
-        }
-        jlog.clear();
-        klog.clear();
-        if (! same) ++differ;
+        story (ours, what, readOwn (own), text (ks.outputDeviceName) + " / " + text (ks.inputDeviceName) + " at " + num (ks.sampleRate) + ", " + std::to_string (ks.bufferSize) + ", outs " + text (ks.outputChannels.toString2()) + ", ins " + text (ks.inputChannels.toString2()), klog);
+       #if KALIBRE_TESTS_ASK_JUCE
+        jsel.resized();
+        const auto js = jdm.getAudioDeviceSetup();
+        story (juces, what, readJuce (jsel), text (js.outputDeviceName) + " / " + text (js.inputDeviceName) + " at " + num (js.sampleRate) + ", " + std::to_string (js.bufferSize) + ", outs " + text (js.outputChannels.toString (2)) + ", ins " + text (js.inputChannels.toString (2)), jlog);
+       #endif
         ++steps;
     };
+   #if KALIBRE_TESTS_ASK_JUCE
     auto jbox = [&] (const std::string& label) -> juce::ComboBox*
     {
         std::vector<juce::Component*> all;
@@ -893,16 +927,21 @@ TEST ("stage 6 (0199, layer 7): the Audio tab's own chooser shows, offers and ch
             if (auto* t = dynamic_cast<juce::ToggleButton*> (k)) if (i++ == row) return t;
         return nullptr;
     };
+   #endif
     auto choose = [&] (const std::string& label, kal::theme::ComboBox& mine, int id)
     {
+       #if KALIBRE_TESTS_ASK_JUCE
         if (auto* b = jbox (label)) b->setSelectedId (id, juce::sendNotificationSync);
+       #endif
         mine.setSelectedId (id, kf::ui::ComboBox::Notify::sync);
         settle();
         look ("'" + label + "' set to " + std::to_string (id));
     };
     auto tick = [&] (const std::string& label, kal::AudioSetup::Ticks& mine, int row)
     {
+       #if KALIBRE_TESTS_ASK_JUCE
         if (auto* t = jtick (label, row)) t->triggerClick();
+       #endif
         if (auto* t = mine.tick (row)) t->triggerClick();
         settle();
         look ("'" + label + "' row " + std::to_string (row) + " clicked");
@@ -924,12 +963,27 @@ TEST ("stage 6 (0199, layer 7): the Audio tab's own chooser shows, offers and ch
     choose ("Device:", own.outputBox(), 1);
     choose ("Audio device type:", own.kindBox(), 1);
 
-    // The MIDI inputs: the same ports, named alike, JUCE's and Kalibre's own.
-    std::string jm, km;
+    const auto kept = refs::juceWordsOnThisSystem ("devices/audio-tab", juces);
+    int apart = 0;
+    for (size_t i = 0; i < std::max (ours.size(), kept.size()); ++i)
+    {
+        const auto a = i < kept.size() ? kept[i] : std::string ("(nothing)"), b = i < ours.size() ? ours[i] : std::string ("(nothing)");
+        if (a != b && ++apart <= 12) std::printf ("   JUCE's: %s\n    own's: %s\n", a.c_str(), b.c_str());
+    }
+    std::printf ("    Audio tab: %d steps, %zu lines, %d apart from JUCE's\n", steps, ours.size(), apart);
+    CHECK_EQ (apart, 0);
+
+    // The MIDI inputs: the system's ports, each named (and named as JUCE's names them).
+    std::string km;
+    for (auto& p : midi.ports())
+    {
+        CHECK (! p.name.isEmpty());
+        km += text (p.name) + "; ";
+    }
+   #if KALIBRE_TESTS_ASK_JUCE
+    std::string jm;
     for (auto& d : juce::MidiInput::getAvailableDevices()) jm += text (d.name) + "; ";
-    for (auto& p : midi.ports()) km += text (p.name) + "; ";
     std::printf ("  MIDI inputs: JUCE's %s| own's %s\n", jm.c_str(), km.c_str());
     CHECK_EQ (km, jm);
-    std::printf ("    Audio tab: %d steps, %d differ\n", steps, differ);
-    CHECK_EQ (differ, 0);
+   #endif
 }
