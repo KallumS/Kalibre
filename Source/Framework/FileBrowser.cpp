@@ -1,7 +1,5 @@
-// kf::ui::FileBrowser and FileChooserBox: JUCE's FileBrowserComponent,
-// FileListComponent, DirectoryContentsList and FileChooserDialogBox (JUCE 9.0.5,
-// AGPLv3), ported rule for rule onto Kalibre's own views. FileBrowser.h says
-// what they do and where they differ.
+// kf::ui::FileBrowser and FileChooserBox: an Open or Save panel drawn by Kalibre, on its
+// own views. FileBrowser.h says what they do.
 
 #include "FileBrowser.h"
 
@@ -22,13 +20,14 @@
 namespace kf::ui
 {
 
-// ---- the filter (JUCE's WildcardFileFilter) ----
+// ---- the filter: names matched against wildcards ----
 
 namespace
 {
-std::vector<String> parseWildcards (const String& pattern)
+// Wildcards split at ";" and "," (not inside quotes), lower case, trimmed, empty ones
+// dropped; "*.*" is any file.
+std::vector<String> patternsIn (const String& pattern)
 {
-    // JUCE's: split at ";" and ",", lower case, trimmed, empty ones dropped; "*.*" any file.
     std::vector<String> out;
     const auto lower = pattern.toLowerCase().toStdString();
     std::string piece;
@@ -61,14 +60,14 @@ bool matchesAny (const File& f, const std::vector<String>& wildcards)
 } // namespace
 
 FileBrowser::Filter::Filter (const String& filePatterns, const String& folderPatterns)
-    : files (parseWildcards (filePatterns)), folders (parseWildcards (folderPatterns))
+    : files (patternsIn (filePatterns)), folders (patternsIn (folderPatterns))
 {
 }
 
 bool FileBrowser::Filter::fileSuits (const File& f) const { return matchesAny (f, files); }
 bool FileBrowser::Filter::folderSuits (const File& f) const { return matchesAny (f, folders); }
 
-// ---- the up button (LookAndFeel_V4's createFileBrowserGoUpButton) ----
+// ---- the up button: an arrow on a button ----
 
 struct FileBrowser::UpButton : public Button
 {
@@ -76,9 +75,9 @@ struct FileBrowser::UpButton : public Button
     void paint (draw::Canvas& c) override
     {
         Button::paint (c);
-        // JUCE's DrawableButton (ImageOnButtonBackground): the image a quarter in
-        // from each side, kept square and centred; the arrow drawn as Path::addArrow
-        // made it (a line from 50,100 to 50,0, 40 thick, its head 100 wide and 50 long).
+        // An arrow up, a quarter in from each side (at least 3, at most 30%), kept square and
+        // centred: in a 100 by 100 square, a stem 40 wide from the bottom to halfway, and a
+        // head the square's width from there to the top.
         const int w = getWidth(), h = getHeight();
         const int ix = std::max (w / 4, std::min (3, (int) std::lround (w * 0.3f)));
         const int iy = std::max (h / 4, std::min (3, (int) std::lround (h * 0.3f)));
@@ -102,58 +101,58 @@ struct FileBrowser::UpButton : public Button
     }
 };
 
-// ---- FileBrowser (FileBrowserComponent) ----
+// ---- FileBrowser: the folder's name and the way up, its files, the file's name ----
 
 FileBrowser::FileBrowser (int f, const File& initialFileOrDirectory, const Filter* fileFilter)
-    : flags (f), filter (fileFilter), fileList ("Files", this)
+    : flags (f), filter (fileFilter), rowList ("Files", this)
 {
     describe (Role::group, {});
     String filename;
     if (initialFileOrDirectory == File())
-        currentRoot = File::getCurrentWorkingDirectory();
+        shownFolder = File::getCurrentWorkingDirectory();
     else if (initialFileOrDirectory.isDirectory())
-        currentRoot = initialFileOrDirectory;
+        shownFolder = initialFileOrDirectory;
     else
     {
-        chosenFiles.push_back (initialFileOrDirectory);
-        currentRoot = initialFileOrDirectory.getParentDirectory();
+        picked.push_back (initialFileOrDirectory);
+        shownFolder = initialFileOrDirectory.getParentDirectory();
         filename = initialFileOrDirectory.getFileName();
     }
-    lastDirectory = currentRoot;
+    lastFolder = shownFolder;
 
-    // FileListComponent: a list with an outline, several chosen if asked; a row
-    // chosen as JUCE's ItemComponent chose it (on the press, as by a let-go).
-    fileList.setOutlineThickness (1);
-    fileList.setRowSelectedOnMouseDown (false);
-    if ((flags & canSelectMultipleItems) != 0) fileList.setMultipleSelectionEnabled (true);
-    add (fileList);
+    // The files: a list with an outline, several chosen if asked; a row chosen as the
+    // button's let go, not as it's pressed.
+    rowList.setOutlineThickness (1);
+    rowList.setRowSelectedOnMouseDown (false);
+    if ((flags & canSelectMultipleItems) != 0) rowList.setMultipleSelectionEnabled (true);
+    add (rowList);
 
-    add (currentPathBox);
-    currentPathBox.setEditableText (true);
-    resetRecentPaths();
-    currentPathBox.onChange = [this] { updateSelectedPath(); };
+    add (pathChoice);
+    pathChoice.setEditableText (true);
+    fillPathChoice();
+    pathChoice.onChange = [this] { pathChosen(); };
 
-    add (nameBox);
-    nameBox.setSelectAllWhenFocused (true);
-    nameBox.setText (filename, false);
-    nameBox.onTextChange = [this] { sendListenerChangeMessage(); };
-    nameBox.onReturnKey = [this] { changeFilename(); };
-    nameBox.onFocusLost = [this] { if (! isSaveMode()) listSelectionChanged(); };
-    nameBox.setReadOnly ((flags & (filenameBoxIsReadOnly | canSelectMultipleItems)) != 0);
+    add (nameField);
+    nameField.setSelectAllWhenFocused (true);
+    nameField.setText (filename, false);
+    nameField.onTextChange = [this] { tellChosen(); };
+    nameField.onReturnKey = [this] { nameReturned(); };
+    nameField.onFocusLost = [this] { if (! isSaveMode()) rowsChosen(); };
+    nameField.setReadOnly ((flags & (filenameBoxIsReadOnly | canSelectMultipleItems)) != 0);
 
-    // JUCE's Label's own font, 15 high (JUCE's kind of height: its points from the
-    // typeface, placeLabel), set again as it's placed, once the app's measurer is there.
-    fileLabel.setFont (draw::ofHeight (15.0f));
-    add (fileLabel);
+    // A label's own font, 15 high (as the typeface measures it: draw::ofHeight), set again
+    // as it's placed, once the app's measurer is there.
+    nameLabel.setFont (draw::ofHeight (15.0f));
+    add (nameLabel);
 
-    goUpButton = std::make_unique<UpButton>();
-    add (*goUpButton);
-    goUpButton->onClick = [this] { goUp(); };
-    goUpButton->setTooltip ("Go up to parent directory");
+    upButtonView = std::make_unique<UpButton>();
+    add (*upButtonView);
+    upButtonView->onClick = [this] { goUp(); };
+    upButtonView->setTooltip ("Go up to parent directory");
 
-    // The folder read as JUCE's list first read it (setDirectory), then setRoot.
+    // The folder read first, then shown (which reads it only if it's another).
     readFolder();
-    setRoot (currentRoot);
+    setRoot (shownFolder);
     if (filename.isNotEmpty()) setFileName (filename);
     startTimer (2000);
 }
@@ -164,17 +163,20 @@ FileBrowser::~FileBrowser()
     stopTimer();
 }
 
+// None chosen in the list but a name typed that will do: that one.
 int FileBrowser::getNumSelectedFiles() const
 {
-    if (chosenFiles.empty() && currentFileIsValid()) return 1;
-    return (int) chosenFiles.size();
+    if (picked.empty() && currentFileIsValid()) return 1;
+    return (int) picked.size();
 }
 
+// What's chosen: the folder itself when choosing folders and no name is typed; the name
+// typed, in the folder, when it can be typed; else what's chosen in the list.
 File FileBrowser::getSelectedFile (int index) const
 {
-    if ((flags & canSelectDirectories) != 0 && nameBox.getText().isEmpty()) return currentRoot;
-    if (! nameBox.isReadOnly()) return currentRoot.getChildFile (nameBox.getText());
-    return index >= 0 && index < (int) chosenFiles.size() ? chosenFiles[(size_t) index] : File();
+    if ((flags & canSelectDirectories) != 0 && nameField.getText().isEmpty()) return shownFolder;
+    if (! nameField.isReadOnly()) return shownFolder.getChildFile (nameField.getText());
+    return index >= 0 && index < (int) picked.size() ? picked[(size_t) index] : File();
 }
 
 bool FileBrowser::currentFileIsValid() const
@@ -184,31 +186,32 @@ bool FileBrowser::currentFileIsValid() const
     return isSaveMode() || f.exists();
 }
 
-File FileBrowser::getHighlightedFile() const { return fileAt (fileList.getSelectedRow (0)); }
-void FileBrowser::deselectAllFiles() { fileList.deselectAllRows(); }
+File FileBrowser::getHighlightedFile() const { return fileAt (rowList.getSelectedRow (0)); }
+void FileBrowser::deselectAllFiles() { rowList.deselectAllRows(); }
 
-bool FileBrowser::isFileOrDirSuitable (const File& f) const
+bool FileBrowser::canChoose (const File& f) const
 {
     if (f.isDirectory())
         return (flags & canSelectDirectories) != 0 && (filter == nullptr || filter->folderSuits (f));
     return (flags & canSelectFiles) != 0 && f.exists() && (filter == nullptr || filter->fileSuits (f));
 }
 
-// What the list holds (DirectoryContentsList, with the browser as its filter):
-// folders all, files only those the browser can choose.
+// What the list holds: every folder, and the files the panel can choose.
 bool FileBrowser::listed (const File& f, bool isDirectory) const
 {
     if (isDirectory) return true;
     return (flags & canSelectFiles) != 0 && (filter == nullptr || filter->fileSuits (f));
 }
 
+// The folder's files (hidden ones only after Ctrl+H), each name once, sorted naturally
+// (on Windows, folders first).
 void FileBrowser::readFolder()
 {
     files.clear();
-    if (currentRoot.isDirectory())
+    if (shownFolder.isDirectory())
     {
         const int what = File::findFilesAndDirectories | (ignoreHidden ? (int) File::ignoreHiddenFiles : 0);
-        currentRoot.findChildFiles (what, false, "*", File::FollowSymlinks::yes, [this] (const File::Found& found)
+        shownFolder.findChildFiles (what, false, "*", File::FollowSymlinks::yes, [this] (const File::Found& found)
         {
             if (listed (found.file, found.isDirectory))
             {
@@ -226,67 +229,69 @@ void FileBrowser::readFolder()
             return a.filename.compareNatural (b.filename) < 0;
         });
     }
-    listChanged();
+    afterRead();
 }
 
 File FileBrowser::fileAt (int row) const
 {
-    return row >= 0 && row < (int) files.size() ? currentRoot.getChildFile (files[(size_t) row].filename) : File();
+    return row >= 0 && row < (int) files.size() ? shownFolder.getChildFile (files[(size_t) row].filename) : File();
 }
 
+namespace
+{
+// A folder's path as the path box shows it (the top of the disk as the separator).
+String pathShown (const File& f)
+{
+    auto path = f.getFullPathName();
+    return path.isEmpty() ? File::getSeparatorString() : path;
+}
+} // namespace
+
+// Another folder shown: scrolled to the top, remembered in the path box (if it isn't one
+// of the places there already), read, and told. The path box shows it, and the way up is
+// open unless it's the top.
 void FileBrowser::setRoot (const File& newRootDirectory)
 {
-    bool callListeners = false;
-    const bool another = currentRoot != newRootDirectory;
+    const bool another = shownFolder != newRootDirectory;
     if (another)
     {
-        callListeners = true;
-        fileList.setVerticalPosition (0);
-        auto path = newRootDirectory.getFullPathName();
-        if (path.isEmpty()) path = File::getSeparatorString();
+        rowList.setVerticalPosition (0);
+        const auto path = pathShown (newRootDirectory);
         std::vector<String> rootNames, rootPaths;
         getRoots (rootNames, rootPaths);
-        const bool aRoot = std::any_of (rootPaths.begin(), rootPaths.end(), [&] (const String& p) { return p.equalsIgnoreCase (path); });
-        if (! aRoot)
-        {
-            bool alreadyListed = false;
-            for (int i = currentPathBox.getNumItems(); --i >= 0;)
-                if (currentPathBox.getItemText (i).equalsIgnoreCase (path)) { alreadyListed = true; break; }
-            if (! alreadyListed) currentPathBox.addItem (path, currentPathBox.getNumItems() + 2);
-        }
+        const auto same = [&] (const String& p) { return p.equalsIgnoreCase (path); };
+        bool known = std::any_of (rootPaths.begin(), rootPaths.end(), same);
+        for (int i = pathChoice.getNumItems(); ! known && --i >= 0;) known = same (pathChoice.getItemText (i));
+        if (! known) pathChoice.addItem (path, pathChoice.getNumItems() + 2);
     }
-    currentRoot = newRootDirectory;
-    if (another) readFolder();   // JUCE's list reads a folder again only when it's another
+    shownFolder = newRootDirectory;
+    if (another) readFolder();
 
-    auto currentRootName = currentRoot.getFullPathName();
-    if (currentRootName.isEmpty()) currentRootName = File::getSeparatorString();
-    currentPathBox.setText (currentRootName, ComboBox::Notify::none);
-    goUpButton->setEnabled (currentRoot.getParentDirectory().isDirectory() && currentRoot.getParentDirectory() != currentRoot);
-    if (callListeners && rootChanged)
-    {
-        auto watch = alive;
-        rootChanged (currentRoot);
-        if (! *watch) return;
-    }
+    pathChoice.setText (pathShown (shownFolder), ComboBox::Notify::none);
+    const auto up = shownFolder.getParentDirectory();
+    upButtonView->setEnabled (up.isDirectory() && up != shownFolder);
+    if (another && rootChanged) rootChanged (shownFolder);
 }
 
 void FileBrowser::setFileName (const String& newName)
 {
-    nameBox.setText (newName, true);
-    setSelectedFile (currentRoot.getChildFile (newName));
+    nameField.setText (newName, true);
+    chooseInList (shownFolder.getChildFile (newName));
 }
 
-void FileBrowser::resetRecentPaths()
+// The path box's places: the system's (separators where it says), then a separator
+// before the folders been to.
+void FileBrowser::fillPathChoice()
 {
-    currentPathBox.clear (ComboBox::Notify::none);
+    pathChoice.clear (ComboBox::Notify::none);
     std::vector<String> rootNames, rootPaths;
     getRoots (rootNames, rootPaths);
     for (int i = 0; i < (int) rootNames.size(); ++i)
     {
-        if (rootNames[(size_t) i].isEmpty()) currentPathBox.addSeparator();
-        else currentPathBox.addItem (rootNames[(size_t) i], i + 1);
+        if (rootNames[(size_t) i].isEmpty()) pathChoice.addSeparator();
+        else pathChoice.addItem (rootNames[(size_t) i], i + 1);
     }
-    currentPathBox.addSeparator();
+    pathChoice.addSeparator();
 }
 
 void FileBrowser::goUp() { setRoot (getRoot().getParentDirectory()); }
@@ -300,11 +305,23 @@ String FileBrowser::getActionVerb() const
 
 FileBrowser::Roots& FileBrowser::rootsForTests() { static Roots r; return r; }
 
+// The places the path box offers: on Windows each drive (with its label, or what kind it
+// is) and the user's folders; on the Mac the user's folders and the disks; on Linux the
+// top, home and the desktop. An empty name and path make a separator.
 void FileBrowser::getRoots (std::vector<String>& names, std::vector<String>& paths)
 {
     if (auto& test = rootsForTests()) { test (names, paths); return; }
+    const auto addRoot = [&] (const String& path, const String& name)
+    {
+        paths.push_back (path);
+        names.push_back (name);
+    };
+    const auto addFolder = [&] (File::SpecialLocationType where, const String& name)
+    {
+        addRoot (File::getSpecialLocation (where).getFullPathName(), name);
+    };
    #if KF_WINDOWS
-    // Each drive, with its label (JUCE's isOnHardDisk and getVolumeLabel; "Hard Drive" when it has none).
+    // Each drive: a disk with its label ("Hard Drive" when it has none), a CD or DVD drive as one.
     auto wide = [] (const String& s)
     {
         const auto& u = s.toStdString();
@@ -323,9 +340,9 @@ void FileBrowser::getRoots (std::vector<String>& names, std::vector<String>& pat
     for (auto& drive : File::findFileSystemRoots())
     {
         auto name = drive.getFullPathName();
-        paths.push_back (name);
-        // The drive's root with its backslash (D:\ not D:): Windows' calls want it (JUCE's getDriveFromPath
-        // adds it); asked "D:", the label came back only for the drive Kalibre was on (Build 901).
+        const auto path = name;
+        // The drive's root with its backslash (D:\ not D:): Windows' calls want it; asked
+        // "D:", the label came back only for the drive Kalibre was on (Build 901).
         const auto root = wide (name.length() == 2 && name[1] == ':' ? name + "\\" : name);
         const auto type = GetDriveTypeW (root.c_str());
         if (type != DRIVE_REMOVABLE && type != DRIVE_CDROM && type != DRIVE_REMOTE && type != DRIVE_NO_ROOT_DIR)
@@ -338,49 +355,32 @@ void FileBrowser::getRoots (std::vector<String>& names, std::vector<String>& pat
         }
         else if (type == DRIVE_CDROM)
             name += " [CD/DVD drive]";
-        names.push_back (name);
+        addRoot (path, name);
     }
-    paths.push_back ({});
-    names.push_back ({});
-    paths.push_back (File::getSpecialLocation (File::userDocumentsDirectory).getFullPathName());
-    names.push_back ("Documents");
-    paths.push_back (File::getSpecialLocation (File::userMusicDirectory).getFullPathName());
-    names.push_back ("Music");
-    paths.push_back (File::getSpecialLocation (File::userPicturesDirectory).getFullPathName());
-    names.push_back ("Pictures");
-    paths.push_back (File::getSpecialLocation (File::userDesktopDirectory).getFullPathName());
-    names.push_back ("Desktop");
+    addRoot ({}, {});
+    addFolder (File::userDocumentsDirectory, "Documents");
+    addFolder (File::userMusicDirectory, "Music");
+    addFolder (File::userPicturesDirectory, "Pictures");
+    addFolder (File::userDesktopDirectory, "Desktop");
    #elif KF_MAC
-    paths.push_back (File::getSpecialLocation (File::userHomeDirectory).getFullPathName());
-    names.push_back ("Home folder");
-    paths.push_back (File::getSpecialLocation (File::userDocumentsDirectory).getFullPathName());
-    names.push_back ("Documents");
-    paths.push_back (File::getSpecialLocation (File::userMusicDirectory).getFullPathName());
-    names.push_back ("Music");
-    paths.push_back (File::getSpecialLocation (File::userPicturesDirectory).getFullPathName());
-    names.push_back ("Pictures");
-    paths.push_back (File::getSpecialLocation (File::userDesktopDirectory).getFullPathName());
-    names.push_back ("Desktop");
-    paths.push_back ({});
-    names.push_back ({});
+    addFolder (File::userHomeDirectory, "Home folder");
+    addFolder (File::userDocumentsDirectory, "Documents");
+    addFolder (File::userMusicDirectory, "Music");
+    addFolder (File::userPicturesDirectory, "Pictures");
+    addFolder (File::userDesktopDirectory, "Desktop");
+    addRoot ({}, {});
     for (auto& volume : File ("/Volumes").findChildFiles (File::findDirectories, false))
-        if (volume.isDirectory() && ! volume.getFileName().startsWithChar ('.'))
-        {
-            paths.push_back (volume.getFullPathName());
-            names.push_back (volume.getFileName());
-        }
+        if (volume.isDirectory() && ! volume.getFileName().startsWithChar ('.')) addRoot (volume.getFullPathName(), volume.getFileName());
    #else
-    paths.push_back ("/");
-    names.push_back ("/");
-    paths.push_back (File::getSpecialLocation (File::userHomeDirectory).getFullPathName());
-    names.push_back ("Home folder");
-    paths.push_back (File::getSpecialLocation (File::userDesktopDirectory).getFullPathName());
-    names.push_back ("Desktop");
+    addRoot ("/", "/");
+    addFolder (File::userHomeDirectory, "Home folder");
+    addFolder (File::userDesktopDirectory, "Desktop");
    #endif
 }
 
-// LookAndFeel_V4's layoutFileBrowserComponent; the name box's label to its left
-// (JUCE's Label::attachToComponent, onLeft).
+// 20 in at the sides and 5 at the top and bottom: the path box along the top (50 left for
+// the up button, 6 from it), the name box along the bottom (20 in, its label to its left),
+// the list between them, 10 from each.
 void FileBrowser::resized()
 {
     const int sectionHeight = 22, buttonWidth = 50;
@@ -389,27 +389,28 @@ void FileBrowser::resized()
     b = b.withTrimmedTop ((float) sectionHeight);
     auto bottom = b.withTrimmedTop (b.h - (float) sectionHeight);
     b = b.withHeight (b.h - (float) sectionHeight);
-    currentPathBox.setBounds (top.withWidth (top.w - (float) buttonWidth));
+    pathChoice.setBounds (top.withWidth (top.w - (float) buttonWidth));
     top = top.withTrimmedLeft (top.w - (float) buttonWidth);
     top = top.withTrimmedLeft (6);
-    goUpButton->setBounds (top);
+    upButtonView->setBounds (top);
     bottom = bottom.withTrimmedLeft (20);
-    nameBox.setBounds (bottom);
-    fileList.setBounds (b.reduced (0, 10));
+    nameField.setBounds (bottom);
+    rowList.setBounds (b.reduced (0, 10));
     placeLabel();
 }
 
 void FileBrowser::placeLabel()
 {
-    fileLabel.setFont (draw::ofHeight (15.0f));
-    const auto font = fileLabel.getFont();
-    const auto border = fileLabel.getBorderSize();
-    const auto box = nameBox.bounds();
-    const int width = std::min ((int) std::lround (draw::measurer().layOut (fileLabel.getText(), font).width + 0.5f) + border.left + border.right,
+    nameLabel.setFont (draw::ofHeight (15.0f));
+    const auto font = nameLabel.getFont();
+    const auto border = nameLabel.getBorderSize();
+    const auto box = nameField.bounds();
+    const int width = std::min ((int) std::lround (draw::measurer().layOut (nameLabel.getText(), font).width + 0.5f) + border.left + border.right,
                                 (int) box.x);
-    fileLabel.setBounds ({ box.x - (float) width, box.y, (float) width, box.h });
+    nameLabel.setBounds ({ box.x - (float) width, box.y, (float) width, box.h });
 }
 
+// Ctrl+H on Windows and Linux: hidden files shown or not.
 bool FileBrowser::keyPressed (const Key& key)
 {
    #if KF_LINUX || KF_WINDOWS
@@ -425,74 +426,73 @@ bool FileBrowser::keyPressed (const Key& key)
     return false;
 }
 
-void FileBrowser::sendListenerChangeMessage()
+void FileBrowser::tellChosen()
 {
     if (selectionChanged) selectionChanged();
 }
 
-void FileBrowser::listSelectionChanged()
+// The rows chosen that can be: they're what's chosen (if any are), their names in the
+// name box, a comma between.
+void FileBrowser::rowsChosen()
 {
-    std::vector<String> newFilenames;
-    bool resetChosenFiles = true;
-    for (int i = 0; i < fileList.getNumSelectedRows(); ++i)
+    std::vector<File> suitable;
+    for (int i = 0; i < rowList.getNumSelectedRows(); ++i)
+        if (const auto f = fileAt (rowList.getSelectedRow (i)); canChoose (f)) suitable.push_back (f);
+    if (! suitable.empty())
     {
-        const auto f = fileAt (fileList.getSelectedRow (i));
-        if (isFileOrDirSuitable (f))
-        {
-            if (resetChosenFiles) { chosenFiles.clear(); resetChosenFiles = false; }
-            chosenFiles.push_back (f);
-            newFilenames.push_back (f.getRelativePathFrom (getRoot()));
-        }
+        picked = suitable;
+        String names;
+        for (size_t i = 0; i < suitable.size(); ++i) names += (i > 0 ? ", " : "") + suitable[i].getRelativePathFrom (getRoot());
+        nameField.setText (names, false);
     }
-    if (! newFilenames.empty())
-    {
-        String joined;
-        for (size_t i = 0; i < newFilenames.size(); ++i) joined += (i > 0 ? ", " : "") + newFilenames[i];
-        nameBox.setText (joined, false);
-    }
-    sendListenerChangeMessage();
+    tellChosen();
 }
 
+// A folder gone into (its name cleared, when choosing folders, unless asked not to); a
+// file told.
 void FileBrowser::doubleClicked (const File& f)
 {
     if (f.isDirectory())
     {
         setRoot (f);
-        if ((flags & canSelectDirectories) != 0 && (flags & doNotClearFileNameOnRootChange) == 0) nameBox.setText ({});
+        if ((flags & canSelectDirectories) != 0 && (flags & doNotClearFileNameOnRootChange) == 0) nameField.setText ({});
     }
     else if (fileDoubleClicked)
         fileDoubleClicked (f);
 }
 
-void FileBrowser::changeFilename()
+// Return in the name box: a path typed goes there (a folder shown, or a file's folder
+// shown and the file chosen); a name alone is as a double-click on it.
+void FileBrowser::nameReturned()
 {
-    const auto text = nameBox.getText();
+    const auto text = nameField.getText();
     if (text.containsChar (File::getSeparatorChar()))
     {
-        const auto f = currentRoot.getChildFile (text);
+        const auto f = shownFolder.getChildFile (text);
         if (f.isDirectory())
         {
             setRoot (f);
-            chosenFiles.clear();
-            if ((flags & doNotClearFileNameOnRootChange) == 0) nameBox.setText ({});
+            picked.clear();
+            if ((flags & doNotClearFileNameOnRootChange) == 0) nameField.setText ({});
         }
         else
         {
             setRoot (f.getParentDirectory());
-            chosenFiles.clear();
-            chosenFiles.push_back (f);
-            nameBox.setText (f.getFileName());
+            picked.clear();
+            picked.push_back (f);
+            nameField.setText (f.getFileName());
         }
     }
     else
         doubleClicked (getSelectedFile (0));
 }
 
-void FileBrowser::updateSelectedPath()
+// A place chosen in the path box, or a path typed there: the nearest folder that's there.
+void FileBrowser::pathChosen()
 {
-    const auto newText = currentPathBox.getText().trim().unquoted();
+    const auto newText = pathChoice.getText().trim().unquoted();
     if (newText.isEmpty()) return;
-    const auto index = currentPathBox.getSelectedId() - 1;
+    const auto index = pathChoice.getSelectedId() - 1;
     std::vector<String> rootNames, rootPaths;
     getRoots (rootNames, rootPaths);
     if (index >= 0 && index < (int) rootPaths.size() && rootPaths[(size_t) index].isNotEmpty())
@@ -512,43 +512,45 @@ void FileBrowser::updateSelectedPath()
 
 void FileBrowser::timerCallback()
 {
-    // Read again when Kalibre comes back to the front (JUCE's every 2 s look).
+    // Looked at every 2 seconds: read again when Kalibre comes back to the front.
     const auto& sys = DrawnMenu::system();
-    const bool isProcessActive = sys.inFront ? sys.inFront() : true;
-    if (wasProcessActive != isProcessActive)
+    const bool inFront = sys.inFront ? sys.inFront() : true;
+    if (wasInFront != inFront)
     {
-        wasProcessActive = isProcessActive;
-        if (isProcessActive) refresh();
+        wasInFront = inFront;
+        if (inFront) refresh();
     }
 }
 
-// ---- the list (FileListComponent) ----
+// ---- the list ----
 
-void FileBrowser::setSelectedFile (const File& f)
+// A file chosen in the list; one not listed yet waits, chosen once it's read.
+void FileBrowser::chooseInList (const File& f)
 {
-    lastDirectory = currentRoot;
+    lastFolder = shownFolder;
     for (int i = (int) files.size(); --i >= 0;)
         if (fileAt (i) == f)
         {
-            fileWaitingToBeSelected = File();
-            fileList.updateContent();
-            fileList.selectRow (i);
+            toChoose = File();
+            rowList.updateContent();
+            rowList.selectRow (i);
             return;
         }
-    fileList.deselectAllRows();
-    fileWaitingToBeSelected = f;
+    rowList.deselectAllRows();
+    toChoose = f;
 }
 
-void FileBrowser::listChanged()
+// Read: the list shown again, the choice let go in another folder, a waiting file chosen.
+void FileBrowser::afterRead()
 {
-    fileList.updateContent();
-    if (lastDirectory != currentRoot)
+    rowList.updateContent();
+    if (lastFolder != shownFolder)
     {
-        fileWaitingToBeSelected = File();
-        lastDirectory = currentRoot;
-        fileList.deselectAllRows();
+        toChoose = File();
+        lastFolder = shownFolder;
+        rowList.deselectAllRows();
     }
-    if (fileWaitingToBeSelected != File()) setSelectedFile (fileWaitingToBeSelected);
+    if (toChoose != File()) chooseInList (toChoose);
     repaint();
 }
 
@@ -575,18 +577,18 @@ void FileBrowser::listBoxItemClicked (int, const Mouse&) {}
 
 void FileBrowser::listBoxItemDoubleClicked (int row, const Mouse&) { doubleClicked (fileAt (row)); }
 
-void FileBrowser::selectedRowsChanged (int) { listSelectionChanged(); }
+void FileBrowser::selectedRowsChanged (int) { rowsChosen(); }
 
 void FileBrowser::returnKeyPressed (int row) { doubleClicked (fileAt (row)); }
 
-// ---- FileChooserBox (FileChooserDialogBox's content) ----
+// ---- FileChooserBox: the panel around it ----
 
 FileChooserBox::FileChooserBox (const String& title, const String& desc, FileBrowser& browser, bool warn)
-    : chooser (browser), ok (browser.getActionVerb()), cancel ("Cancel"), newFolder ("New Folder"),
+    : browserShown (browser), ok (browser.getActionVerb()), cancel ("Cancel"), newFolder ("New Folder"),
       titleText (title), instructions (desc), warnAboutOverwriting (warn)
 {
     describe (Role::dialog, title);
-    add (chooser);
+    add (browserShown);
     add (ok);
     add (cancel);
     add (newFolder);
@@ -595,8 +597,8 @@ FileChooserBox::FileChooserBox (const String& title, const String& desc, FileBro
     cancel.onClick = [this] { cancelPressed(); };
     newFolder.onClick = [this] { createNewFolder(); };
     std::weak_ptr<bool> here = alive;
-    chooser.selectionChanged = [this, here] { if (! here.expired()) selectionChanged(); };
-    chooser.fileDoubleClicked = [this, here] (const File&)
+    browserShown.selectionChanged = [this, here] { if (! here.expired()) selectionChanged(); };
+    browserShown.fileDoubleClicked = [this, here] (const File&)
     {
         if (here.expired()) return;
         selectionChanged();
@@ -608,8 +610,8 @@ FileChooserBox::FileChooserBox (const String& title, const String& desc, FileBro
 FileChooserBox::~FileChooserBox()
 {
     *alive = false;
-    chooser.selectionChanged = nullptr;
-    chooser.fileDoubleClicked = nullptr;
+    browserShown.selectionChanged = nullptr;
+    browserShown.fileDoubleClicked = nullptr;
 }
 
 void FileChooserBox::paint (draw::Canvas& c)
@@ -629,7 +631,7 @@ void FileChooserBox::resized()
     headerHeight = l != nullptr ? l->fileChooserHeaderHeight (titleText, instructions, (float) getWidth() - 12.0f)
                                 : Look::fileChooserHeaderHeightPlain (titleText, instructions, (float) getWidth() - 12.0f);
     auto area = localBounds().withTrimmedTop ((float) std::lround (headerHeight) + 10.0f);
-    chooser.setBounds (area.withHeight (area.h - (float) buttonHeight - 20.0f));
+    browserShown.setBounds (area.withHeight (area.h - (float) buttonHeight - 20.0f));
     area = area.withTrimmedTop (area.h - (float) buttonHeight - 20.0f);
     auto buttonArea = area.reduced (16, 10);
     auto fit = [&] (Button& b)
@@ -637,7 +639,8 @@ void FileChooserBox::resized()
         return (float) (int) (l != nullptr ? l->buttonWidth (b, (float) buttonHeight) : (float) buttonHeight + 8.0f * (float) b.getButtonText().length());
     };
     const float okWidth = fit (ok);
-    // JUCE's: the area taken from the right is 16 wider than the words need, and all of it the button's.
+    // From the right: Open or Save, 16 wider than its words need; 16 apart, Cancel; New
+    // Folder at the left.
     ok.setBounds ({ buttonArea.x + buttonArea.w - okWidth - 16.0f, buttonArea.y, okWidth + 16.0f, (float) buttonHeight });
     buttonArea = buttonArea.withWidth (buttonArea.w - okWidth - 16.0f - 16.0f);
     const float cancelWidth = fit (cancel);
@@ -649,7 +652,7 @@ void FileChooserBox::resized()
 
 bool FileChooserBox::keyPressed (const Key& key)
 {
-    // The buttons' keys (JUCE's addShortcut): Return for Open or Save, Escape for Cancel.
+    // Return (alone) for Open or Save, Escape for Cancel.
     if (key.code() == Key::enter && ! key.modifiers().isAnyKeyDown()) { ok.triggerClick(); return true; }
     if (key.code() == Key::escape) { cancel.triggerClick(); return true; }
     return false;
@@ -657,17 +660,17 @@ bool FileChooserBox::keyPressed (const Key& key)
 
 void FileChooserBox::selectionChanged()
 {
-    ok.setEnabled (chooser.currentFileIsValid());
-    newFolder.setVisible (chooser.isSaveMode() && chooser.getRoot().isDirectory());
+    ok.setEnabled (browserShown.currentFileIsValid());
+    newFolder.setVisible (browserShown.isSaveMode() && browserShown.getRoot().isDirectory());
 }
 
 void FileChooserBox::okPressed()
 {
-    if (warnAboutOverwriting && chooser.isSaveMode() && chooser.getSelectedFile (0).exists() && ask)
+    if (warnAboutOverwriting && browserShown.isSaveMode() && browserShown.getSelectedFile (0).exists() && ask)
     {
         Asked q;
         q.title = "File already exists";
-        q.message = "There's already a file called: " + chooser.getSelectedFile (0).getFullPathName()
+        q.message = "There's already a file called: " + browserShown.getSelectedFile (0).getFullPathName()
                   + "\n\nAre you sure you want to overwrite it?";
         q.okText = "Overwrite";
         std::weak_ptr<bool> here = alive;
@@ -684,7 +687,7 @@ void FileChooserBox::cancelPressed()
 
 void FileChooserBox::createNewFolder()
 {
-    if (! chooser.getRoot().isDirectory() || ! ask) return;
+    if (! browserShown.getRoot().isDirectory() || ! ask) return;
     Asked q;
     q.title = "New Folder";
     q.message = "Please enter the name for the folder";
@@ -698,7 +701,7 @@ void FileChooserBox::createNewFolderConfirmed (const String& nameFromDialog)
 {
     const auto name = File::createLegalFileName (nameFromDialog);
     if (name.isEmpty()) return;
-    const auto parent = chooser.getRoot();
+    const auto parent = browserShown.getRoot();
     if (! parent.getChildFile (name).createDirectory().wasOk() && ask)
     {
         Asked q;
@@ -706,7 +709,7 @@ void FileChooserBox::createNewFolderConfirmed (const String& nameFromDialog)
         q.message = "Couldn't create the folder!";
         ask (q, [] (bool, const String&) {});
     }
-    chooser.refresh();
+    browserShown.refresh();
 }
 
 } // namespace kf::ui

@@ -131,3 +131,8 @@ None: it's shown rarely, and reads one folder at a time.
 - 20 December 2026: the tests on JUCE's answers kept (0199 layer 7, piece 8,
   step c); `FileBrowser::rootsForTests`, so the path box shows the same on
   any computer.
+- 21 December 2026 (0201, step 9): the drawn panel written again: its
+  private parts by Kalibre's own names, a folder remembered in the path box
+  in one place, the system's places added by two small helpers, the rows
+  chosen gathered at once; its notes in its own words. Its tests pass
+  unchanged.
