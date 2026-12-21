@@ -133,35 +133,52 @@ namespace
         return result;
     }
 
-    int extendedModulo (std::int64_t value, int modulo) noexcept
+    // Whole seconds or milliseconds within the next unit up: C++'s remainder, and below 0
+    // that less the unit (so never 0 there: -60 seconds give -60, -1 gives -61). Kept so,
+    // because the times Kalibre has always given hold it.
+    int within (std::int64_t value, int unit) noexcept
     {
-        return (int) (value >= 0 ? (value % modulo) : (value - ((value / modulo) + 1) * modulo));
+        const auto r = value % unit;
+        return (int) (value >= 0 ? r : r - unit);
     }
 
-    // UTC by sums of its own (there's no portable mktime for UTC): days in the years and months before, Gregorian leap years.
+    // UTC by sums of its own (there's no portable mktime for UTC): Gregorian leap years,
+    // the days before a month, before a year, and the seconds of a moment.
     bool isLeapYear (int y) noexcept { return (y % 400 == 0) || ((y % 100 != 0) && (y % 4 == 0)); }
 
-    int daysFromJan1 (int year, int month) noexcept
+    // Days in the year before the first of `month` (0, January, to 11).
+    int daysBeforeMonth (int year, int month) noexcept
     {
-        static const short days[] = { 0, 31, 59, 90, 120, 151, 181, 212, 243, 273, 304, 334,
-                                       0, 31, 60, 91, 121, 152, 182, 213, 244, 274, 305, 335 };
-        return days[(isLeapYear (year) ? 12 : 0) + month];
+        static constexpr int lengths[12] { 31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31 };
+        int days = 0;
+        for (int m = 0; m < month; ++m) days += lengths[m];
+        return days + (month > 1 && isLeapYear (year) ? 1 : 0);
     }
 
-    std::int64_t daysFromYear0 (int year) noexcept { --year; return 365 * (std::int64_t) year + (year / 400) - (year / 100) + (year / 4); }
-    std::int64_t daysFrom1970 (int year) noexcept { return daysFromYear0 (year) - daysFromYear0 (1970); }
-
-    std::int64_t daysFrom1970 (int year, int month) noexcept
+    // Days before 1 January of `year` since 1 January of year 1 (C++'s division, toward 0,
+    // for years before it).
+    std::int64_t daysBeforeYear (int year) noexcept
     {
-        if (month > 11) { year += month / 12; month %= 12; }
-        else if (month < 0) { auto n = (11 - month) / 12; year -= n; month += 12 * n; }
-        return daysFrom1970 (year) + daysFromJan1 (year, month);
+        const std::int64_t y = year - 1;
+        return y * 365 + y / 4 - y / 100 + y / 400;
+    }
+
+    // Days from 1 January 1970 to the first of a month; a month past 11 or below 0 moves the year.
+    std::int64_t daysSince1970 (int year, int month) noexcept
+    {
+        const int years = month >= 0 ? month / 12 : -((11 - month) / 12);
+        year += years;
+        month -= 12 * years;
+        return daysBeforeYear (year) - daysBeforeYear (1970) + daysBeforeMonth (year, month);
     }
 
     std::int64_t mktimeUtc (const std::tm& t) noexcept
     {
-        return 24 * 3600 * (daysFrom1970 (t.tm_year + 1900, t.tm_mon) + (t.tm_mday - 1))
-             + 3600 * t.tm_hour + 60 * t.tm_min + t.tm_sec;
+        std::int64_t seconds = (daysSince1970 (t.tm_year + 1900, t.tm_mon) + (t.tm_mday - 1)) * 86400;
+        seconds += t.tm_hour * 3600;
+        seconds += t.tm_min * 60;
+        seconds += t.tm_sec;
+        return seconds;
     }
 
     // strftime's words, wide on Windows (its narrow one speaks the code page).
@@ -216,8 +233,8 @@ int Time::getDayOfMonth() const noexcept { return local (millis).tm_mday; }
 int Time::getDayOfWeek() const noexcept  { return local (millis).tm_wday; }
 int Time::getHours() const noexcept      { return local (millis).tm_hour; }
 int Time::getMinutes() const noexcept    { return local (millis).tm_min; }
-int Time::getSeconds() const noexcept    { return extendedModulo (millis / 1000, 60); }
-int Time::getMilliseconds() const noexcept { return extendedModulo (millis, 1000); }
+int Time::getSeconds() const noexcept    { return within (millis / 1000, 60); }
+int Time::getMilliseconds() const noexcept { return within (millis, 1000); }
 
 int Time::getHoursInAmPmFormat() const noexcept
 {
