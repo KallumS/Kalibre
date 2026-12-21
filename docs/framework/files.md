@@ -202,3 +202,8 @@ work is the disk's, not the type's.
 - 16 December 2026: the walk with what the listing says of each (`findChildFiles` with `FollowSymlinks`), `getLinkedTarget` and `findFileSystemRoots`, as JUCE's, for the app's files: the library scan, the patch search's drives (0199, layer 6).
 - 18 December 2026: `File::descriptionOfSizeInBytes`, JUCE's size in words
   ("1 byte", "2.0 KB"), for the drawn Open and Save panel (layer 7).
+- 21 December 2026 (0201): `Files.cpp` written again for Kalibre, not after
+  JUCE's code: the same paths, listings, bytes and places (20,000 paths, the
+  trees made by chance, the text and bytes, the twin trees, the library
+  scan's walk, all passing unchanged). The plain `findChildFiles` is now the
+  walk that follows links, collected: one walk where there were two alike.

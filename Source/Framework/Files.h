@@ -1,33 +1,30 @@
 /*
-    kf::File - Kalibre's own files and folders (decision 0194, layer 3 of stage 3).
-    docs/framework/files.md explains it in full.
+    kf::File - Kalibre's own files and folders (decision 0194, layer 3 of stage 3;
+    written again for Kalibre, 0201). docs/framework/files.md explains it in full.
 
-    A path, as JUCE's File keeps it: absolute, its separators the system's,
-    with no "." or ".." and no separator at the end; made from text by JUCE's
-    own rules ("~" is the home folder, a relative path is the working
-    folder's), and compared as JUCE compares paths (letter case ignored on the
-    Mac and Windows, not on Linux). The calls are the ones Kalibre used from
-    JUCE's File, under the same names, with the same answers, on
-    std::filesystem and each system's own calls where JUCE used those.
+    A File is a whole path: absolute, with the system's separators, no "." or
+    "..", nothing after its last name. Made from text, "~" is the home folder
+    and a relative path is taken from the working folder. Two are the same
+    path if their letters are, case ignored on the Mac and Windows (not on
+    Linux). The calls keep the names and answers Kalibre has always used, so
+    paths, songs and settings read as before.
 
-    Writing a file whole (replaceWithText, replaceWithData) goes through a
-    hidden file beside it, swapped in once written, as JUCE's does, so a crash
-    never leaves half a song; unlike JUCE's, a write that fails part-way
-    leaves the old file as it was. Text is written as JUCE writes it: UTF-8,
-    each line break "\r\n" unless asked otherwise; and read as JUCE reads it
-    (a UTF-16 or UTF-8 mark understood; bytes that aren't UTF-8 read as the
-    Windows code page, cp1252).
+    Writing a file whole (replaceWithText, replaceWithData) writes a hidden
+    file beside it first and swaps it in, so a crash never leaves half a song,
+    and a write that fails leaves the old file as it was. Text goes out as
+    UTF-8 with "\r\n" line ends unless asked otherwise, and comes in with a
+    UTF-16 or UTF-8 mark understood (bytes that aren't UTF-8 are read as
+    Windows' code page 1252).
 
-    Moving to the Trash and showing in the Finder (File Explorer, the file
-    manager) are each system's own: the Mac's NSFileManager and NSWorkspace,
-    Windows' shell, Linux's GIO and xdg-open, as JUCE's.
+    The Trash and the Finder (File Explorer, the file manager) are each
+    system's own: NSFileManager and NSWorkspace on the Mac, the shell on
+    Windows, GIO and xdg-open on Linux.
 
-    Proved against JUCE's File in a scratch folder (Tests/App/TestOwnFiles.cpp),
-    and on its own (Tests/Framework/TestFiles.cpp). Never the musician's own
-    files: Kalibre's own are found through kf::folders.
+    Proved against the kept answers in a scratch folder
+    (Tests/App/TestOwnFiles.cpp), and on its own (Tests/Framework/TestFiles.cpp).
+    Never the musician's own files: Kalibre's own are found through kf::folders.
 
-    No JUCE. Not for the audio thread: every call may touch the disk or make
-    a string.
+    Not for the audio thread: every call may touch the disk or make a string.
 */
 
 #pragma once
@@ -44,7 +41,7 @@
 namespace kf
 {
 
-// What JUCE's Result said: done, or why not (the system's own words).
+// Done, or why not (the system's own words).
 class Result
 {
 public:
@@ -67,12 +64,11 @@ class File
 {
 public:
     File() = default;
-    // An absolute path, by JUCE's rules (see above). Not checked against the disk.
+    // A whole path, made by the rules above. Not checked against the disk.
     File (const String& absolutePath);
     File (const char* absolutePath) : File (String (absolutePath)) {}
-    // From another program's file that gives its path as getFullPathName() (JUCE's
-    // File, while Kalibre's views are still JUCE's: layer 6 of 0194). An empty one is
-    // an empty kf::File.
+    // From any other kind of file that gives its path as getFullPathName(). An empty
+    // one is an empty kf::File.
     template <typename Other,
               typename = std::enable_if_t<! std::is_same_v<std::decay_t<Other>, File>>,
               typename = decltype (std::string (std::declval<const Other&>().getFullPathName().toStdString()))>
@@ -83,7 +79,7 @@ public:
     }
     File& operator= (const String& absolutePath) { return *this = File (absolutePath); }
     File& operator= (const char* absolutePath) { return *this = File (String (absolutePath)); }
-    // As it is, without JUCE's tidying.
+    // The text as it is, not tidied.
     static File createFileWithoutCheckingPath (const String& path);
 
     // The path, and its parts.
@@ -121,14 +117,12 @@ public:
     bool isDirectory() const;
     bool isHidden() const;
     bool isSymbolicLink() const;
-    // What a link points to, as JUCE's getLinkedTarget: on the Mac and Linux the link's text
-    // taken from its folder; on Windows the system's final path to it. Not a link: itself.
-    // (JUCE's Windows one also reads a .lnk shortcut, through COM, when there's no final
-    // path; Kalibre's doesn't: 0199 layer 6.)
+    // What a link points to: on the Mac and Linux the link's own words, taken from its
+    // folder; on Windows the system's final path to it. Not a link: itself. (A Windows
+    // .lnk shortcut isn't read: 0199 layer 6.)
     File getLinkedTarget() const;
     std::int64_t getSize() const;                  // bytes; 0 if it isn't there
-    // Milliseconds since 1970 (JUCE gave a Time): 0 if it isn't there. Linux keeps whole
-    // seconds, as JUCE's did there.
+    // Milliseconds since 1970: 0 if it isn't there. Whole seconds on Linux.
     std::int64_t getLastModificationTime() const;
     bool setLastModificationTime (std::int64_t millisecondsSince1970) const;
 
@@ -154,7 +148,7 @@ public:
     bool appendText (const String& text, bool asUnicode = false, bool writeUnicodeHeaderBytes = false,
                      const char* lineEndings = "\r\n") const;
     bool appendData (const void* data, std::size_t bytes) const;
-    // This file put where `target` is, in its place (JUCE's: a temporary file swapped in).
+    // This file put where `target` is, in its place (how a hidden file is swapped in).
     bool replaceFileIn (const File& target) const;
 
     // A folder's contents, in the order the system gives them.
@@ -162,19 +156,18 @@ public:
     std::vector<File> findChildFiles (int whatToLookFor, bool searchRecursively, const String& wildcard = "*") const;
     int getNumberOfChildFiles (int whatToLookFor, const String& wildcard = "*") const;
 
-    // Walking a folder as JUCE's RangedDirectoryIterator does (0199 layer 6, the library
-    // scan): each one found, with what the system's listing says of it, in JUCE's order
-    // (a folder, then what's in it), until `each` returns false.
-    // FollowSymlinks::noCycles, JUCE's rule: every folder gone into is remembered by the
-    // path it was reached by, and a link to a folder is gone into only if what it points
-    // to isn't one of those. ::no never goes into a link; ::yes always does, but never
-    // into a folder it's already inside (JUCE's would loop until the path grew too long).
+    // A folder walked (0199 layer 6, the library scan): each one found, with what the
+    // system's listing says of it, a folder before what's in it, until `each` returns
+    // false. FollowSymlinks::noCycles: every folder gone into is remembered by the path
+    // it was reached by, and a link to a folder is gone into only if what it points to
+    // isn't one of those. ::no never goes into a link; ::yes always does, but never into
+    // a folder it's already inside. The plain findChildFiles above is ::yes, collected.
     enum class FollowSymlinks { no, noCycles, yes };
     using Found = FoundFile;   // below
     void findChildFiles (int whatToLookFor, bool searchRecursively, const String& wildcard, FollowSymlinks,
                          const std::function<bool (const Found&)>& each) const;
 
-    // The system's places, as JUCE gave them.
+    // The system's places.
     enum SpecialLocationType
     {
         userHomeDirectory, userDocumentsDirectory, userDesktopDirectory, userMusicDirectory,
@@ -185,11 +178,11 @@ public:
     };
     static File getSpecialLocation (SpecialLocationType type);
     static File getCurrentWorkingDirectory();
-    // The disk's roots, as JUCE's findFileSystemRoots: "/" on the Mac and Linux, each
+    // The disk's roots: "/" on the Mac and Linux, each
     // drive ("C:\\", "D:\\"...) on Windows, sorted with case ignored (0199, layer 6).
     static std::vector<File> findFileSystemRoots();
     static File createTempFile (const String& fileNameEnding);
-    // A size in words, as JUCE's: "1 byte", "512 bytes", "1.5 KB", "2.0 MB", "3.1 GB".
+    // A size in words: "1 byte", "512 bytes", "1.5 KB", "2.0 MB", "3.1 GB".
     static String descriptionOfSizeInBytes (std::int64_t bytes);
 
 private:
@@ -211,11 +204,11 @@ struct FoundFile
     bool isDirectory = false, isHidden = false;
     std::int64_t size = 0;
     // Milliseconds since 1970, as the listing gives it: whole seconds on the Mac and
-    // Linux (unlike getLastModificationTime), to the millisecond on Windows, as JUCE's.
+    // Linux (unlike getLastModificationTime), to the millisecond on Windows.
     std::int64_t modified = 0;
 };
 
-// JUCE's wildcards: "*" any run of characters, "?" any one; nothing else is special.
+// Wildcards: "*" any run of characters, "?" any one; nothing else is special.
 bool matchesWildcard (const String& text, const String& wildcard, bool ignoreCase);
 
 } // namespace kf
