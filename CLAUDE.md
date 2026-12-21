@@ -224,7 +224,9 @@ their makers' own files again (Vorbis with two marked changes of
 Kalibre's); the test plug-in's Audio Unit on Apple's SDK 1.4.0; then
 `LICENSE`, About and `Licences.txt` the GPL v3, and the six family
 repositories that were AGPL (Audio Drawer, Waveshape Drawer, Audio Gen,
-Good Idea, Filter Drawer, EQ Drawer) moved to it. Next: the UAT of this
+Good Idea, Filter Drawer, EQ Drawer) moved to it. The musician merged
+#65 into `main` on 21 December; work goes on on `claude/uat-gpl-v3`, begun
+with a test's fix for Windows (Build 932). Next: the UAT of this
 build (the prompt below). The session record's "Left, in order" says
 the rest.
 Build 890's Mac menu bar held only the Kalibre menu (fixed, ee5b3ca; a
@@ -268,7 +270,7 @@ xvfb-run -a -s "-screen 0 1600x1000x24 -extension MIT-SHM" ./build/KalibreRender
   by its pull request only (`.github/workflows/build.yml`).
 - **`main` and one working branch**, the musician's way (11 December): all
   work goes on the one branch and its one pull request, whatever it is
-  (today `claude/framework-stage-1-layer-7`, #65), not a branch per piece. A new one
+  (today `claude/uat-gpl-v3`), not a branch per piece. A new one
   only once that's merged.
 - When fixing a bug, have a test fail first. Commit and push early.
 

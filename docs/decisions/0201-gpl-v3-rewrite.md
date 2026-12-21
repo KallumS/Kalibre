@@ -233,3 +233,6 @@ code; then the C list looked at; then Kalibre's licence the GPL v3.**
   musician's go-ahead. The Mac's one miss there, the sound card's block count on CI's
   virtual device (251 in a second, about 188 asked, the limit 30% either way), is CI's
   timing, not step 10's.
+- Build 932 (`main` with #65 merged) failed on Windows alone, in the licences test: it looked for
+  Licences.txt's line with the Mac's line ends, and Windows' file has its own. The test, new
+  that day, reads either now.

@@ -1054,7 +1054,8 @@ TEST ("stage 6 (0199, layer 7): About Kalibre says Kalibre's licence, and its Li
     const auto file = MainView::licencesFile();
     std::printf ("    the licences at %s\n", file.getFullPathName().toRawUTF8());
     CHECK (file.existsAsFile());
-    const auto text = file.loadFileAsString();
+    // Windows' build writes it with Windows' line ends (CR LF), as its Notepad has them: a line is a line either way.
+    const auto text = file.loadFileAsString().replace ("\r\n", "\n");
     for (auto* name : { "FLAC", "libogg", "libvorbis", "libopus", "opusfile", "zlib", "VST 3 SDK", "CLAP", "minimp3", "shine",
                         "Signalsmith Stretch", "Ableton Link", "ysfx", "Dear ImGui", "Lua", "JSON for Modern C++", "Bravura",
                         "GNU GENERAL PUBLIC LICENSE" })

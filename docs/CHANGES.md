@@ -11,6 +11,9 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
 
 ## 21 December 2026
 
+- The test that Licences.txt names Kalibre's licence reads Windows' line
+  ends too (Build 932 failed there: the file was right, the test, new that
+  day, looked for the Mac's line ends only). Nothing in Kalibre changed.
 - Build 926 found that Opus files written on Windows come out a few bytes
   apart on Intel and AMD processors (the Opus library's quick approximate
   sums round apart on the two; not heard). Both makers' answers are to be
