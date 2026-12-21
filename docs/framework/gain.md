@@ -89,3 +89,6 @@ None: they're a few sums.
   every use of JUCE's `Decibels` in Kalibre moved onto these (0199,
   layer 7, piece 5a).
 - 20 December 2026 (0199 layer 7, piece 8): JUCE's answers kept, a file per system.
+- 21 December 2026 (0201): written again for Kalibre, from what it must
+  do, not after JUCE's code; the same values to the last bit (its tests,
+  the fader's, the neutral and modulation tests pass unchanged).

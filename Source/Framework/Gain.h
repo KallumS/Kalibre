@@ -1,13 +1,16 @@
 /*
-    kf::audio gain helpers - decibels to a level, and a level smoothed from
-    one value to the next over a set time, Kalibre's own (stage 6, decision
-    0199, layer 3). docs/framework/gain.md explains them.
+    kf::audio gain helpers (docs/framework/gain.md), written for Kalibre
+    (decision 0201): decibels to a level and back, and a level that glides
+    in a straight line to each new target over a set number of samples.
 
-    The same sums as JUCE's Decibels::decibelsToGain and its linear
-    SmoothedValue, step for step, so a fader moved onto them sounds the same
-    to the last bit (the app test compares them on random changes).
+    The arithmetic is held to the values Kalibre has always given, to the last
+    bit, by the app tests ("Kalibre's own decibels and smoothed level…"): a
+    level of 10 to the power of a twentieth of the decibels, written as times
+    0.05; back again, 20 times log10 in the value's own type; a glide's step
+    the distance over the samples left, the last sample landing exactly on the
+    target.
 
-    No JUCE. Smoothed is the audio thread's: no allocation, no locks.
+    Smoothed is the audio thread's: no allocation, no locks.
 */
 
 #pragma once
@@ -19,79 +22,81 @@
 namespace kf::audio
 {
 
-// A level in decibels as a gain; at or below minusInfinityDb, silence (JUCE's default -100).
+// Decibels as a gain; at or below `floorDb` (-100 unless told), silence.
 template <typename T>
-T decibelsToGain (T decibels, T minusInfinityDb = T (-100))
+T decibelsToGain (T decibels, T floorDb = T (-100))
 {
-    return decibels > minusInfinityDb ? std::pow (T (10.0), decibels * T (0.05)) : T();
+    if (! (decibels > floorDb)) return T (0);
+    return std::pow (T (10), decibels * T (0.05));
 }
 
-// A gain as decibels; silence (or below minusInfinityDb) gives minusInfinityDb. JUCE's
-// Decibels::gainToDecibels: log10 in the type's own precision, then times 20.
+// A gain as decibels, never below `floorDb`; silence (or less) is `floorDb`.
 template <typename T>
-T gainToDecibels (T gain, T minusInfinityDb = T (-100))
+T gainToDecibels (T gain, T floorDb = T (-100))
 {
-    return gain > T() ? std::max (minusInfinityDb, static_cast<T> (std::log10 (gain)) * T (20.0)) : minusInfinityDb;
+    if (! (gain > T (0))) return floorDb;
+    const T decibels = static_cast<T> (std::log10 (gain)) * T (20);
+    return decibels < floorDb ? floorDb : decibels;
 }
 
-// A value moved to each new target in a straight line over a set number of
-// samples (JUCE's LinearSmoothedValue).
+// A value that glides to each new target in a straight line, over a set number of samples.
 template <typename T>
 class Smoothed
 {
 public:
     Smoothed() = default;
-    explicit Smoothed (T initial) : current (initial), target (initial) {}
+    explicit Smoothed (T start) : now (start), aim (start) {}
 
-    // The ramp's length: rampSeconds at this rate (rounded down), or in samples.
-    void reset (double sampleRate, double rampSeconds) { reset ((int) std::floor (rampSeconds * sampleRate)); }
+    // How long a glide takes: `seconds` at `sampleRate`, rounded down to whole samples; or in samples.
+    void reset (double sampleRate, double seconds) { reset (static_cast<int> (std::floor (seconds * sampleRate))); }
     void reset (int samples)
     {
-        stepsToTarget = samples;
-        setCurrentAndTargetValue (target);
+        glideLength = samples;
+        setCurrentAndTargetValue (aim);
     }
 
+    // There at once, no glide.
     void setCurrentAndTargetValue (T value)
     {
-        target = current = value;
-        countdown = 0;
+        now = aim = value;
+        left = 0;
     }
 
-    // A new target, from where it is now; the same target again changes nothing.
+    // Glide from where it is to `value` (a target no different from the one it has changes nothing).
     void setTargetValue (T value)
     {
-        if (nearlyEqual (value, target)) return;
-        if (stepsToTarget <= 0) { setCurrentAndTargetValue (value); return; }
-        target = value;
-        countdown = stepsToTarget;
-        step = (target - current) / (T) countdown;
+        if (same (value, aim)) return;
+        if (glideLength <= 0) { setCurrentAndTargetValue (value); return; }
+        aim = value;
+        left = glideLength;
+        increment = (aim - now) / static_cast<T> (left);
     }
 
+    // The next sample's value.
     T getNextValue()
     {
-        if (countdown <= 0) return target;
-        --countdown;
-        if (countdown > 0) current += step;
-        else current = target;
-        return current;
+        if (left <= 0) return aim;
+        now = --left > 0 ? now + increment : aim;
+        return now;
     }
 
-    bool isSmoothing() const noexcept { return countdown > 0; }
-    T getCurrentValue() const noexcept { return current; }
-    T getTargetValue() const noexcept { return target; }
+    bool isSmoothing() const noexcept   { return left > 0; }
+    T getCurrentValue() const noexcept  { return now; }
+    T getTargetValue() const noexcept   { return aim; }
 
 private:
-    T current = 0, target = 0, step = 0;
-    int countdown = 0, stepsToTarget = 0;
-
-    // JUCE's approximatelyEqual: within the smallest normal number, or a part in epsilon.
-    static bool nearlyEqual (T a, T b)
+    // No different: both the same infinity or NaN, or apart by no more than the type's
+    // smallest normal number or a part in its epsilon of the larger.
+    static bool same (T a, T b)
     {
-        if (! (std::isfinite (a) && std::isfinite (b))) return a == b;
-        const T diff = std::abs (a - b);
-        return diff <= std::numeric_limits<T>::min()
-            || diff <= std::numeric_limits<T>::epsilon() * std::max (std::abs (a), std::abs (b));
+        if (! std::isfinite (a) || ! std::isfinite (b)) return a == b;
+        const T apart = std::abs (a - b);
+        const T larger = std::max (std::abs (a), std::abs (b));
+        return apart <= std::numeric_limits<T>::min() || apart <= std::numeric_limits<T>::epsilon() * larger;
     }
+
+    T now = 0, aim = 0, increment = 0;
+    int left = 0, glideLength = 0;
 };
 
 } // namespace kf::audio
