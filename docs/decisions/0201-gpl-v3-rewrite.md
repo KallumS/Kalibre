@@ -131,7 +131,7 @@ code; then the C list looked at; then Kalibre's licence the GPL v3.**
   Step 3: `MidiFile.cpp` written again.
   Step 3: `MidiCollector.h`'s placing written again (4,800 blocks the same).
   Step 3: the tests' copy of JUCE's collector (`JuceCollectorSums`) gone, its answers
-  kept in `Tests/App/References/juce-gone/midi-collector.txt` (the musician's yes,
+  kept in `Tests/App/References/juce-gone/midi-collector-<system>.txt` (the musician's yes,
   21 December); 4,800 blocks the same. Step 3 done.
   Step 4: `AudioBuffer` written again.
   Step 4: `Dsp` written again (the same bits as the old on 181,456 cases).
@@ -147,3 +147,10 @@ code; then the C list looked at; then Kalibre's licence the GPL v3.**
   Step 5: `Osc` written again. Step 5 done.
   Step 6: `Files` written again (the plain listing now the walk that follows links, collected).
   Step 6: `Messages` written again (the timer queue's two shuffles one `settle`).
+  Build 923: the collector test failed on Windows (3,331 blocks: the test drew two random
+  numbers in one sum, and Windows works the sides out in the other order) and on Linux
+  (6 blocks a sample apart: the Mac fuses a multiply and an add, rounded once). Fixed in
+  the test, new that day: each draw its own statement, and JUCE's answers kept a file per
+  system, `midi-collector-mac.txt` as before and the Linux and Windows ones from JUCE's
+  copy (from git history, in a scratch program outside the repo) built without fusing;
+  the same copy built with it gives the Mac's file to the byte (the musician's yes).

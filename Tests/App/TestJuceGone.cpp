@@ -2055,10 +2055,12 @@ std::string hexLine (const std::vector<std::uint8_t>& bytes)
 
 TEST ("stage 6 (0199, layer 3): Kalibre's own MIDI collector places live MIDI in the next block by JUCE's collector's sums, to the sample and byte; from many threads at once, with no lock, none lost and each thread's in order")
 {
-    // JUCE's sums, kept (Tests/App/References/juce-gone/midi-collector.txt, recorded from a
-    // copy of JUCE's MidiMessageCollector before it left the tests, 0201): 400 random rounds
-    // of messages and blocks, short gaps and long (a block late, many blocks late, seconds
-    // with no block at all), every block's bytes the same.
+    // JUCE's sums, kept (Tests/App/References/juce-gone/midi-collector-<system>.txt, recorded
+    // from a copy of JUCE's MidiMessageCollector before it left the tests, 0201): 400 random
+    // rounds of messages and blocks, short gaps and long (a block late, many blocks late,
+    // seconds with no block at all), every block's bytes the same. A file per system: the
+    // Mac's compiler does a multiply and an add as one step, rounded once, where Windows' and
+    // Linux's round twice, and 6 blocks have a message a sample apart (Build 923).
     std::mt19937 random (199);
     int events = 0;
     std::vector<std::string> ours;
@@ -2073,8 +2075,11 @@ TEST ("stage 6 (0199, layer 3): Kalibre's own MIDI collector places live MIDI in
             const int adds = (int) (random() % 5);
             for (int a = 0; a < adds; ++a)
             {
-                fakeMs += (double) (random() % 1000) * (random() % 7 == 0 ? 3.0 : 0.013);
-                // (Each draw a statement of its own: an argument's order is the compiler's.)
+                // (Each draw a statement of its own: which side of a sum is worked out first is
+                // the compiler's choice, and Windows' isn't the Mac's, Build 923.)
+                const double gap = (double) (random() % 1000);
+                const double scale = random() % 7 == 0 ? 3.0 : 0.013;
+                fakeMs += gap * scale;
                 const int channel = 1 + (int) (random() % 16);
                 const int note = (int) (random() % 128);
                 const auto m = kf::midi::Message::noteOn (channel, note, (std::uint8_t) (1 + random() % 127));
@@ -2088,7 +2093,7 @@ TEST ("stage 6 (0199, layer 3): Kalibre's own MIDI collector places live MIDI in
             events += ownBlock.getNumEvents();
         }
     }
-    const int apart = refs::differingLines ("juce-gone/midi-collector.txt", ours);
+    const int apart = refs::differingLines (refs::perSystem ("juce-gone/midi-collector"), ours);
     std::printf ("    %d blocks the same as JUCE's sums, %d messages placed\n", (int) ours.size() - apart, events);
     CHECK_EQ (apart, 0);
     CHECK_EQ ((int) ours.size(), 400 * 12);

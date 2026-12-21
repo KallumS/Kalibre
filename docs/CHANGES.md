@@ -28,7 +28,9 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
   collector replaced by its answers, kept); the audio buffer, the crossover,
   FFT and resampler, the parameters and the speaker layouts; JSON, XML, the
   settings file, the byte streams, zips and zlib's streams, the sockets and
-  OSC. Every test passes unchanged.
+  OSC; files and folders, messages and timers. Every test passes unchanged
+  (the live collector's, new today, mended for Windows and Linux: its kept
+  answers were the Mac's, which rounds a multiply and an add once).
 - An Ogg or Opus file's title, artist and other tags with accents or
   symbols read as written: "café", "♫ tune", not "cafÃ©" (JUCE read them a
   byte per letter, and Kalibre kept that until now so the two matched).
