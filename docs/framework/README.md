@@ -183,3 +183,6 @@ For each part that replaced something of JUCE's:
 - **Switch**: a setting, usually an environment variable, that picked JUCE's
   way or Kalibre's own for a part while both existed (none is left: JUCE
   is gone).
+- 21 December 2026 (0201): the collector's placing written again for
+  Kalibre, from what it gives, not after JUCE's code; its 4,800 blocks the
+  same as before, to the sample.
