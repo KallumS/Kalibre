@@ -325,7 +325,10 @@ to another language was talked over and set aside.
    styling: it changes the deepest part of the engine). In this order:
    - *Speed tests with real plug-ins*, at 64 samples and hundreds of
      tracks, beside KalibreBench's own songs (all Kalibre Synth), kept to
-     compare every step with.
+     compare every step with. Built round what the musician uses most:
+     SINE Player and Kontakt as the instruments, FabFilter's and Softube's
+     effects on tracks, folders and the master (21 December). Their usual
+     buffer size: asked, not said yet.
    - *Silent tracks rest*: a plug-in with nothing to play, its tail over,
      isn't run until something comes to it (a quick search found nothing
      that does this today: check first).
