@@ -245,3 +245,7 @@ it once plug-ins apart use it.
   regions given to a renderer (`RegionsGiven`) and the document's parts in
   its own words, each object made in an edit by one helper, every call in
   the same order. Its tests pass unchanged.
+- 21 December 2026 (0201, step 10): the scan written again in Kalibre's own
+  words: a plug-in's number from its id (`idHash`), its moduleinfo.json
+  read (`fromModuleInfo`) or its factory asked (`byAsking`), every call to
+  the plug-in in the same order. Its tests pass unchanged.

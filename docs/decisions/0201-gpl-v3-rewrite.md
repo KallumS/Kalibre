@@ -201,6 +201,7 @@ code; then the C list looked at; then Kalibre's licence the GPL v3.**
   Step 10: Instant Virtual Instrument's tie from a control to its setting written again, and its settings store's notes in their own words (its settings saved to the byte).
   Step 10: the LADSPA host written again (`LadspaHost`).
   Step 10: finding and describing LV2 plug-ins written again (`Lv2Host.cpp`, `Lv2World.h`).
+  Step 10: the VST3 scan written again (`Vst3Host.cpp`'s finding and describing).
 - Build 926 (step 7's end) failed on Windows alone: its machine was the first Intel one
   (every other run AMD), and libopus's approximate sums round apart on the two makers, so
   its Opus bytes weren't the kept ones (Build 927, on AMD, had them all). The musician's
