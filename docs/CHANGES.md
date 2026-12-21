@@ -9,12 +9,23 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
 0145); those keep their names below. The decision records
 (`docs/decisions/`) say why.
 
+## 21 December 2026
+
+- Spectral warping puts every sound at its moment again: Kalibre started
+  Signalsmith Stretch on the audio just before a clip instead of the
+  clip's own first moments, so in Spectral mode everything came about
+  60 ms late (more when stretched; at exactly half speed it happened to
+  cancel out). Now each sound lands within half a millisecond of where the
+  tempo puts it, as in Repitch, transposed or not.
+
 ## 20 December 2026
 
 - Kalibre has its own MP3 encoder (0200), written after shine's step for
   step: it writes shine's bytes exactly (264 test encodes at every rate
-  and bitrate, mono and stereo). The export still uses shine until each
-  system's answers are kept; then shine's download goes.
+  and bitrate, mono and stereo, on the Mac, Windows and Linux). MP3
+  export now uses it, writing the same files as before, and shine is no
+  longer downloaded: its answers are kept on each system, and its authors
+  credited in Licences.txt.
 - On Windows, Kalibre asks again for sharp drawing on high-resolution
   screens (per-monitor DPI awareness), which JUCE used to ask for: found
   by the second check of the plan (`docs/research/STAGE-6-PLAN-AUDIT-2.md`).

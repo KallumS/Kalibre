@@ -236,19 +236,20 @@ std::shared_ptr<CachedAudio> AudioCache::render (const CachedAudio& src, const C
             const int chunk = kf::largest (256, (int) (rate * 0.03));
             std::vector<std::vector<float>> in (2), outBuf (2, std::vector<float> ((size_t) chunk));
             const int latencyIn = stretch.inputLatency(), latencyOut = stretch.outputLatency();
-            // Prime with the audio just before the start so the first chunk isn't late.
-            double readPos = sourceFrameAt (0);
+            // Signalsmith's way to start a sound ("Seeking and starting" in its README): its
+            // processing time is inputLatency samples before the first input it's given, so it's
+            // given the clip's first inputLatency samples, and from then on its input runs that far
+            // ahead of where it's playing. (Until 21 December the samples before the clip were
+            // given: every sound came inputLatency samples late, 60 ms at 48 kHz, stretched.)
+            double readPos = sourceFrameAt (0);   // where it's playing, in the source
+            auto sourceAt = [&] (int c, int p) { return p >= 0 && p < srcFrames ? source.getSample (c, p) : 0.0f; };
             {
                 std::vector<std::vector<float>> pre (2, std::vector<float> ((size_t) latencyIn, 0.0f));
                 for (int c = 0; c < 2; ++c)
-                    for (int i = 0; i < latencyIn; ++i)
-                    {
-                        const int p = (int) readPos - latencyIn + i;
-                        pre[(size_t) c][(size_t) i] = (p >= 0 && p < srcFrames) ? source.getSample (c, p) : 0.0f;
-                    }
-                stretch.seek (pre, latencyIn, 1.0);
+                    for (int i = 0; i < latencyIn; ++i) pre[(size_t) c][(size_t) i] = sourceAt (c, (int) readPos + i);
+                const double rate = (sourceFrameAt (kf::smallest (frames - 1, chunk)) - readPos) / (double) chunk;
+                stretch.seek (pre, latencyIn, rate > 0 ? rate : 1.0);
             }
-            std::vector<std::vector<float>> skip (2, std::vector<float> ((size_t) kf::largest (1, latencyOut)));
             int written = -latencyOut;
             for (int o = 0; o < frames + latencyOut; o += chunk)
             {
@@ -257,11 +258,7 @@ std::shared_ptr<CachedAudio> AudioCache::render (const CachedAudio& src, const C
                 for (int c = 0; c < 2; ++c)
                 {
                     in[(size_t) c].resize ((size_t) inCount);
-                    for (int i = 0; i < inCount; ++i)
-                    {
-                        const int p = (int) readPos + i;
-                        in[(size_t) c][(size_t) i] = (p >= 0 && p < srcFrames) ? source.getSample (c, p) : 0.0f;
-                    }
+                    for (int i = 0; i < inCount; ++i) in[(size_t) c][(size_t) i] = sourceAt (c, (int) readPos + latencyIn + i);
                 }
                 readPos += inCount;
                 stretch.process (in, inCount, outBuf, chunk);

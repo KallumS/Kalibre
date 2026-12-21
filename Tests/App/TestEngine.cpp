@@ -212,6 +212,52 @@ TEST ("engine: a warped clip at half the tempo is twice as long")
     }
 }
 
+TEST ("engine: a spectral warp keeps each sound at its moment: a click stretched, transposed, or both, comes where the tempo puts it, as with Repitch (Signalsmith's own delay was left in: 60 ms late, stretched)")
+{
+    // A click every half second in two seconds of 120 BPM: at 60 BPM each comes a second
+    // apart, transposed or not, as in Repitch's. Spectral smears a click over its block,
+    // so where it is is the middle of its energy.
+    Project p;
+    CachedAudio src;
+    src.sampleRate = 48000;
+    src.buffer.setSize (2, 96000);
+    for (int k = 0; k < 4; ++k)
+        for (int i = 0; i < 48; ++i)
+            for (int c = 0; c < 2; ++c) src.buffer.setSample (c, 12000 + 24000 * k + i, 0.8f * std::sin (kf::twoPi<float> * (float) i / 48.0f));
+    Clip c;
+    c.kind = Clip::Kind::Audio;
+    c.audio.sourceBpm = 120;
+    for (auto mode : { WarpMode::Repitch, WarpMode::Spectral })
+    for (const auto& [bpm, semitones] : std::vector<std::pair<double, double>> { { 60, 0 }, { 120, 4 }, { 60, -5 }, { 90, 0 } })
+    {
+        c.audio.warp = mode;
+        p.tempo.setTempoAt (0, bpm);
+        c.audio.transpose = semitones;
+        c.length = PPQ * 4;
+        const double stretch = 120.0 / bpm;
+        auto out = AudioCache::render (src, c, p.tempo, 48000);
+        const int frames = out->buffer.getNumSamples();
+        CHECK (std::abs (frames - (int) std::lround (96000 * stretch)) < 10);
+        int worst = 0;
+        for (int k = 0; k < 4; ++k)
+        {
+            // Where the click's loudness is, as the middle of its energy in a window around it.
+            const int at = (int) std::lround ((12000 + 24000 * k + 24) * stretch);
+            double sum = 0, weighted = 0;
+            for (int i = kf::largest (0, at - 4800); i < kf::smallest (frames, at + 4800); ++i)
+            {
+                const double e = (double) out->buffer.getSample (0, i) * out->buffer.getSample (0, i);
+                sum += e;
+                weighted += e * i;
+            }
+            const int heard = sum > 0 ? (int) std::lround (weighted / sum) : -1;
+            worst = kf::largest (worst, std::abs (heard - at));
+        }
+        std::printf ("    %s, %g BPM, %+g semitones: each click within %d samples of its moment\n", mode == WarpMode::Spectral ? "spectral" : "repitch", bpm, semitones, worst);
+        CHECK (worst <= 96);   // 2 ms (25 samples, 0.5 ms, on 21 December)
+    }
+}
+
 #include "Controller.h"
 
 TEST ("engine: freezing a track renders it with its plug-ins and unloads them")
