@@ -1,26 +1,24 @@
 /*
-    kf::XmlElement and kf::parseXML - Kalibre's own XML (decision 0194, layer 5 of stage 3).
-    docs/framework/xml-json.md explains it in full.
+    kf::XmlElement and kf::parseXML - Kalibre's own XML (decision 0194, layer 5 of
+    stage 3; written again for Kalibre, 0201). docs/framework/xml-json.md explains it.
 
     Kalibre keeps its settings, the plug-in list, a scan's results and each of
-    its own devices' state as XML, written by JUCE until now. This reads what
-    JUCE wrote and writes what JUCE would, byte for byte: the same header, the
-    same "\r\n" and two-space indents, attributes wrapped onto a new line past
-    60 characters, every character but plain ASCII written as "&#233;", the
-    same numbers ("0.5", "1.0", "1.0e-6"). And it reads as JUCE's reads: an
-    element's tag names compared ignoring case, attributes' not; comments and
-    processing instructions skipped; text between elements kept unless it's
-    only spaces; "\r\n" in text read as "\n"; JUCE's own leniencies kept (a
-    closing tag's name isn't checked; an unknown entity is read as its name).
+    its own devices' state as XML, and every file saved before must read and
+    write the same, byte for byte: the same header, "\r\n" and two-space
+    indents, attributes wrapped onto a new line past 60 characters, every
+    character but plain ASCII written as "&#233;", the same numbers ("0.5",
+    "1.0", "1.0e-6"). Read with tag names compared ignoring case, attributes'
+    not; comments and processing instructions skipped; text between elements
+    kept unless it's only spaces; "\r\n" in text read as "\n"; a closing
+    tag's name not checked; an unknown entity read as its name.
 
-    Not here: entities a document's DTD declares (JUCE's expanded them; no
-    file Kalibre reads has any).
+    Not here: entities a document's DTD declares (no file Kalibre reads has any).
 
-    A device's state is its XML in JUCE's binary wrapper (copyXmlToBinary):
-    xml::toBinary and xml::fromBinary read and write the same bytes.
+    A device's state is its XML in a small wrapper: xml::toBinary and
+    xml::fromBinary read and write the same bytes as before.
 
-    No JUCE. Proved against JUCE's in an app test (Tests/App/TestOwnXml.cpp)
-    and on its own (Tests/Framework/TestXml.cpp).
+    Held to the answers kept from JUCE's XML in an app test
+    (Tests/App/TestOwnXml.cpp) and on its own (Tests/Framework/TestXml.cpp).
 */
 
 #pragma once
@@ -36,7 +34,7 @@
 namespace kf
 {
 
-// JUCE's XmlElement::TextFormat.
+// How an element is written out.
 struct XmlTextFormat
 {
     String dtd, customHeader, customEncoding;
@@ -69,7 +67,7 @@ public:
 
     //==============================================================================
     const String& getTagName() const noexcept { return tagName; }
-    bool hasTagName (const String& possibleTagName) const;   // ignoring case, as JUCE's
+    bool hasTagName (const String& possibleTagName) const;   // ignoring case
     void setTagName (const String&);
     String getNamespace() const;
     String getTagNameWithoutNamespace() const;
@@ -128,6 +126,7 @@ public:
 
 private:
     friend class XmlReader;
+    friend class XmlWriter;
     struct Attribute { String name, value; };
     String tagName;
     std::vector<Attribute> attributes;
@@ -135,18 +134,16 @@ private:
 
     XmlElement() = default;   // a text element
     const Attribute* getAttribute (const String& name) const noexcept;
-    void writeElementAsText (std::string& out, const char* newLine, size_t indent, int lineWrapLength) const;
 };
 
-// Read as JUCE's XmlDocument reads; nullptr if it isn't XML.
+// nullptr if it isn't XML.
 std::unique_ptr<XmlElement> parseXML (const String& text);
 std::unique_ptr<XmlElement> parseXML (const File& file);
 std::unique_ptr<XmlElement> parseXMLIfTagMatches (const String& text, const String& requiredTag);
 
 namespace xml
 {
-    // JUCE's AudioProcessor::copyXmlToBinary and getXmlFromBinary: a magic number,
-    // the text's length, the XML on one line, a 0.
+    // A device's state: a magic number, the text's length, the XML on one line, a 0.
     std::string toBinary (const XmlElement&);
     std::unique_ptr<XmlElement> fromBinary (const void* data, size_t size);
 }

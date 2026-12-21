@@ -139,3 +139,4 @@ code; then the C list looked at; then Kalibre's licence the GPL v3.**
   Step 4: `ChannelSet.cpp` written again.
   Step 4: `ChannelSetCoreAudio.h` written again. Step 4 done.
   Step 5: `Json` written again.
+  Step 5: `XmlElement` written again.

@@ -1,5 +1,6 @@
-// kf::XmlElement and parseXML (decision 0194, layer 5): JUCE's XmlElement's writing and
-// XmlDocument's reading, kept step for step. docs/framework/xml-json.md.
+// kf::XmlElement and parseXML (decision 0194, layer 5; written again for Kalibre, 0201):
+// an element tree, written and read by the rules in XmlElement.h and
+// docs/framework/xml-json.md, so every file saved before reads and writes the same.
 #include "XmlElement.h"
 
 #include <algorithm>
@@ -10,281 +11,300 @@ namespace kf
 
 namespace
 {
-const String& emptyString()
+const String& nothing()
 {
     static const String empty;
     return empty;
 }
 
-const String& textAttributeName()
+// A text element keeps its text as this attribute.
+const String& textName()
 {
     static const String name ("text");
     return name;
 }
 
-bool isValidXmlNameStartCharacter (char32_t c) noexcept
+// Attribute names are compared exactly, byte for byte.
+bool sameName (const String& a, const String& b) { return a.toStdString() == b.toStdString(); }
+
+bool inRanges (char32_t c, std::initializer_list<std::pair<char32_t, char32_t>> ranges) noexcept
+{
+    return std::any_of (ranges.begin(), ranges.end(), [c] (const auto& r) { return c >= r.first && c <= r.second; });
+}
+
+// XML 1.0's NameStartChar and NameChar.
+bool startsAName (char32_t c) noexcept
 {
     return c == ':' || c == '_'
-        || (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z')
-        || (c >= 0xc0 && c <= 0xd6) || (c >= 0xd8 && c <= 0xf6) || (c >= 0xf8 && c <= 0x2ff)
-        || (c >= 0x370 && c <= 0x37d) || (c >= 0x37f && c <= 0x1fff) || (c >= 0x200c && c <= 0x200d)
-        || (c >= 0x2070 && c <= 0x218f) || (c >= 0x2c00 && c <= 0x2fef) || (c >= 0x3001 && c <= 0xd7ff)
-        || (c >= 0xf900 && c <= 0xfdcf) || (c >= 0xfdf0 && c <= 0xfffd) || (c >= 0x10000 && c <= 0xeffff);
+        || inRanges (c, { { 'a', 'z' }, { 'A', 'Z' }, { 0xc0, 0xd6 }, { 0xd8, 0xf6 }, { 0xf8, 0x2ff }, { 0x370, 0x37d },
+                          { 0x37f, 0x1fff }, { 0x200c, 0x200d }, { 0x2070, 0x218f }, { 0x2c00, 0x2fef },
+                          { 0x3001, 0xd7ff }, { 0xf900, 0xfdcf }, { 0xfdf0, 0xfffd }, { 0x10000, 0xeffff } });
 }
 
-bool isValidXmlNameBodyCharacter (char32_t c) noexcept
+bool continuesAName (char32_t c) noexcept
 {
-    return isValidXmlNameStartCharacter (c) || c == '-' || c == '.' || c == 0xb7
-        || (c >= '0' && c <= '9') || (c >= 0x300 && c <= 0x036f) || (c >= 0x203f && c <= 0x2040);
-}
-
-// The characters JUCE writes as they are; every other one is an entity.
-bool isLegal (char32_t c) noexcept
-{
-    if (c >= 128) return false;
-    return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9')
-        || std::strchr (" .,;:-()_+=?!$#@[]/|*%~{}'\\", (int) c) != nullptr;
-}
-
-void escapeIllegalXmlChars (std::string& out, const String& text, bool changeNewLines)
-{
-    for (char32_t c : text.characters())
-    {
-        if (c == 0) break;
-        if (isLegal (c)) { out += (char) c; continue; }
-        switch (c)
-        {
-            case '&': out += "&amp;"; break;
-            case '"': out += "&quot;"; break;
-            case '>': out += "&gt;"; break;
-            case '<': out += "&lt;"; break;
-            case '\n':
-            case '\r':
-                if (! changeNewLines) { out += (char) c; break; }
-                [[fallthrough]];
-            default:
-                out += "&#" + std::to_string ((int) c) + ";";
-                break;
-        }
-    }
+    return startsAName (c) || c == '-' || c == '.' || c == 0xb7 || inRanges (c, { { '0', '9' }, { 0x300, 0x36f }, { 0x203f, 0x2040 } });
 }
 } // namespace
 
 //==============================================================================
+// Writing
+
+// Only letters, digits, the space and a few signs go out as they are; the five XML
+// signs as their entities; everything else as its number ("&#233;"). Line ends stay
+// as they are in text, as numbers in an attribute's value.
+class XmlWriter
+{
+public:
+    XmlWriter (std::string& o, const char* nl, int wrap) : out (o), newLine (nl), wrapAfter (wrap) {}
+
+    void element (const XmlElement& e, size_t indent)
+    {
+        if (e.isTextElement())
+        {
+            escaped (e.getText(), false);
+            return;
+        }
+        out += '<';
+        out += e.tagName.toStdString();
+        attributes (e, indent);
+        if (e.children.empty())
+        {
+            out += "/>";
+            return;
+        }
+        out += '>';
+        // Each element on a line of its own, one step in, unless text came just before it.
+        bool afterText = false;
+        for (const auto& child : e.children)
+        {
+            if (child->isTextElement())
+            {
+                escaped (child->getText(), false);
+                afterText = true;
+                continue;
+            }
+            if (! afterText) lineAt (indent + 2);
+            element (*child, indent + 2);
+            afterText = false;
+        }
+        if (! afterText) lineAt (indent);
+        out += "</";
+        out += e.tagName.toStdString();
+        out += '>';
+    }
+
+private:
+    std::string& out;
+    const char* newLine;   // nullptr: all on one line
+    int wrapAfter;
+
+    void lineAt (size_t indent)
+    {
+        if (newLine == nullptr) return;
+        out += newLine;
+        out.append (indent, ' ');
+    }
+
+    // Each ` name="value"`; once a line's attributes pass the wrap length, the next starts
+    // a new line under the first.
+    void attributes (const XmlElement& e, size_t indent)
+    {
+        int lineLength = 0;
+        for (const auto& a : e.attributes)
+        {
+            if (lineLength > wrapAfter && newLine != nullptr)
+            {
+                lineAt (indent + (size_t) e.tagName.length() + 1);
+                lineLength = 0;
+            }
+            const auto before = out.size();
+            out += ' ';
+            out += a.name.toStdString();
+            out += "=\"";
+            escaped (a.value, true);
+            out += '"';
+            lineLength += (int) (out.size() - before);
+        }
+    }
+
+    static bool asItIs (char32_t c) noexcept
+    {
+        return c < 128
+            && ((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9')
+                || std::strchr (" .,;:-()_+=?!$#@[]/|*%~{}'\\", (int) c) != nullptr);
+    }
+
+    void escaped (const String& words, bool lineEndsAsNumbers)
+    {
+        for (const char32_t c : words.characters())
+        {
+            if (c == 0) return;
+            if (asItIs (c))
+                out += (char) c;
+            else if (c == '&') out += "&amp;";
+            else if (c == '"') out += "&quot;";
+            else if (c == '>') out += "&gt;";
+            else if (c == '<') out += "&lt;";
+            else if ((c == '\n' || c == '\r') && ! lineEndsAsNumbers) out += (char) c;
+            else out += "&#" + std::to_string ((int) c) + ";";
+        }
+    }
+};
+
+XmlTextFormat XmlTextFormat::singleLine() const
+{
+    auto format = *this;
+    format.newLineChars = nullptr;
+    return format;
+}
+
+XmlTextFormat XmlTextFormat::withoutHeader() const
+{
+    auto format = *this;
+    format.addDefaultHeader = false;
+    return format;
+}
+
+// The header (its own, or <?xml ...?>) and a blank line, the DTD on its line, the
+// element and a line end; on one line, a space after each instead.
+void XmlElement::writeTo (std::string& out, const TextFormat& format) const
+{
+    const char* const newLine = format.newLineChars;
+    const auto endOf = [&] (int lines)
+    {
+        if (newLine == nullptr) out += ' ';
+        else
+            for (int i = 0; i < lines; ++i) out += newLine;
+    };
+    if (format.customHeader.isNotEmpty())
+    {
+        out += format.customHeader.toStdString();
+        endOf (2);
+    }
+    else if (format.addDefaultHeader)
+    {
+        const auto encoding = format.customEncoding.isNotEmpty() ? format.customEncoding.toStdString() : std::string ("UTF-8");
+        out += "<?xml version=\"1.0\" encoding=\"" + encoding + "\"?>";
+        endOf (2);
+    }
+    if (format.dtd.isNotEmpty())
+    {
+        out += format.dtd.toStdString();
+        endOf (1);
+    }
+    XmlWriter (out, newLine, format.lineWrapLength).element (*this, 0);
+    if (newLine != nullptr) out += newLine;
+}
+
+String XmlElement::toString (const TextFormat& format) const
+{
+    std::string out;
+    out.reserve (2048);
+    writeTo (out, format);
+    return String (std::move (out));
+}
+
+bool XmlElement::writeTo (const File& destination, const TextFormat& format) const
+{
+    std::string out;
+    writeTo (out, format);
+    return destination.replaceWithData (out.data(), out.size());
+}
+
+//==============================================================================
+// The element
+
 XmlElement::XmlElement (const String& tag) : tagName (tag) {}
 
 XmlElement::XmlElement (const XmlElement& other) : tagName (other.tagName), attributes (other.attributes)
 {
-    for (auto& c : other.children) children.push_back (std::make_unique<XmlElement> (*c));
+    children.reserve (other.children.size());
+    for (const auto& child : other.children) children.push_back (std::make_unique<XmlElement> (*child));
 }
 
 XmlElement& XmlElement::operator= (const XmlElement& other)
 {
-    if (this != &other)
-    {
-        XmlElement copy (other);
-        *this = std::move (copy);
-    }
+    if (this != &other) *this = XmlElement (other);
     return *this;
 }
 
 XmlElement::~XmlElement() = default;
 
-XmlTextFormat XmlTextFormat::singleLine() const
-{
-    auto f = *this;
-    f.newLineChars = nullptr;
-    return f;
-}
-
-XmlTextFormat XmlTextFormat::withoutHeader() const
-{
-    auto f = *this;
-    f.addDefaultHeader = false;
-    return f;
-}
-
-void XmlElement::writeElementAsText (std::string& out, const char* newLine, size_t indent, int lineWrapLength) const
-{
-    if (isTextElement())
-    {
-        escapeIllegalXmlChars (out, getText(), false);
-        return;
-    }
-    out += '<';
-    out += tagName.toStdString();
-    int lineLen = 0;
-    for (auto& a : attributes)
-    {
-        if (lineLen > lineWrapLength && newLine != nullptr)
-        {
-            out += newLine;
-            out.append (indent, ' ');
-            out.append ((size_t) tagName.length() + 1, ' ');
-            lineLen = 0;
-        }
-        const auto startPos = out.size();
-        out += ' ';
-        out += a.name.toStdString();
-        out += "=\"";
-        escapeIllegalXmlChars (out, a.value, true);
-        out += '"';
-        lineLen += (int) (out.size() - startPos);
-    }
-    if (! children.empty())
-    {
-        out += '>';
-        bool lastWasTextNode = false;
-        for (auto& child : children)
-        {
-            if (child->isTextElement())
-            {
-                escapeIllegalXmlChars (out, child->getText(), false);
-                lastWasTextNode = true;
-            }
-            else
-            {
-                if (newLine != nullptr && ! lastWasTextNode)
-                {
-                    out += newLine;
-                    out.append (indent + 2, ' ');
-                }
-                child->writeElementAsText (out, newLine, indent + 2, lineWrapLength);
-                lastWasTextNode = false;
-            }
-        }
-        if (newLine != nullptr && ! lastWasTextNode)
-        {
-            out += newLine;
-            out.append (indent, ' ');
-        }
-        out += "</";
-        out += tagName.toStdString();
-        out += '>';
-    }
-    else
-    {
-        out += "/>";
-    }
-}
-
-void XmlElement::writeTo (std::string& out, const TextFormat& options) const
-{
-    const char* nl = options.newLineChars;
-    if (options.customHeader.isNotEmpty())
-    {
-        out += options.customHeader.toStdString();
-        if (nl == nullptr) out += ' ';
-        else { out += nl; out += nl; }
-    }
-    else if (options.addDefaultHeader)
-    {
-        out += "<?xml version=\"1.0\" encoding=\"";
-        out += options.customEncoding.isNotEmpty() ? options.customEncoding.toStdString() : std::string ("UTF-8");
-        out += "\"?>";
-        if (nl == nullptr) out += ' ';
-        else { out += nl; out += nl; }
-    }
-    if (options.dtd.isNotEmpty())
-    {
-        out += options.dtd.toStdString();
-        if (nl == nullptr) out += ' ';
-        else out += nl;
-    }
-    writeElementAsText (out, nl, 0, options.lineWrapLength);
-    if (nl != nullptr) out += nl;
-}
-
-String XmlElement::toString (const TextFormat& options) const
-{
-    std::string out;
-    out.reserve (2048);
-    writeTo (out, options);
-    return String (std::move (out));
-}
-
-bool XmlElement::writeTo (const File& destination, const TextFormat& options) const
-{
-    std::string out;
-    writeTo (out, options);
-    return destination.replaceWithData (out.data(), out.size());
-}
-
-//==============================================================================
 bool XmlElement::hasTagName (const String& possible) const { return tagName.equalsIgnoreCase (possible); }
-void XmlElement::setTagName (const String& t) { tagName = t; }
+void XmlElement::setTagName (const String& tag) { tagName = tag; }
 String XmlElement::getNamespace() const { return tagName.upToFirstOccurrenceOf (":", false, false); }
 String XmlElement::getTagNameWithoutNamespace() const { return tagName.fromLastOccurrenceOf (":", false, false); }
-bool XmlElement::hasTagNameIgnoringNamespace (const String& t) const { return hasTagName (t) || getTagNameWithoutNamespace() == t; }
+bool XmlElement::hasTagNameIgnoringNamespace (const String& tag) const { return hasTagName (tag) || getTagNameWithoutNamespace() == tag; }
+
+//==============================================================================
+// Attributes
+
+const XmlElement::Attribute* XmlElement::getAttribute (const String& name) const noexcept
+{
+    const auto found = std::find_if (attributes.begin(), attributes.end(), [&name] (const Attribute& a) { return sameName (a.name, name); });
+    return found == attributes.end() ? nullptr : &*found;
+}
 
 const String& XmlElement::getAttributeName (int index) const noexcept
 {
-    return index >= 0 && index < (int) attributes.size() ? attributes[(size_t) index].name : emptyString();
+    return index >= 0 && index < getNumAttributes() ? attributes[(size_t) index].name : nothing();
 }
 
 const String& XmlElement::getAttributeValue (int index) const noexcept
 {
-    return index >= 0 && index < (int) attributes.size() ? attributes[(size_t) index].value : emptyString();
-}
-
-const XmlElement::Attribute* XmlElement::getAttribute (const String& name) const noexcept
-{
-    for (auto& a : attributes)
-        if (a.name.toStdString() == name.toStdString())   // exactly, as JUCE's Identifier
-            return &a;
-    return nullptr;
+    return index >= 0 && index < getNumAttributes() ? attributes[(size_t) index].value : nothing();
 }
 
 bool XmlElement::hasAttribute (const String& name) const noexcept { return getAttribute (name) != nullptr; }
 
 const String& XmlElement::getStringAttribute (const String& name) const noexcept
 {
-    if (auto* a = getAttribute (name)) return a->value;
-    return emptyString();
+    const auto* a = getAttribute (name);
+    return a != nullptr ? a->value : nothing();
 }
 
-String XmlElement::getStringAttribute (const String& name, const String& def) const
+String XmlElement::getStringAttribute (const String& name, const String& otherwise) const
 {
-    if (auto* a = getAttribute (name)) return a->value;
-    return def;
+    const auto* a = getAttribute (name);
+    return a != nullptr ? a->value : otherwise;
 }
 
-int XmlElement::getIntAttribute (const String& name, int def) const
+int XmlElement::getIntAttribute (const String& name, int otherwise) const
 {
-    if (auto* a = getAttribute (name)) return a->value.getIntValue();
-    return def;
+    const auto* a = getAttribute (name);
+    return a != nullptr ? a->value.getIntValue() : otherwise;
 }
 
-double XmlElement::getDoubleAttribute (const String& name, double def) const
+double XmlElement::getDoubleAttribute (const String& name, double otherwise) const
 {
-    if (auto* a = getAttribute (name)) return a->value.getDoubleValue();
-    return def;
+    const auto* a = getAttribute (name);
+    return a != nullptr ? a->value.getDoubleValue() : otherwise;
 }
 
-bool XmlElement::getBoolAttribute (const String& name, bool def) const
+// True when its first character but spaces is 1, t, y, T or Y.
+bool XmlElement::getBoolAttribute (const String& name, bool otherwise) const
 {
-    if (auto* a = getAttribute (name))
-    {
-        char32_t first = 0;
-        for (char32_t c : a->value.characters())
-            if (! text::isWhitespace (c)) { first = c; break; }
-        return first == '1' || first == 't' || first == 'y' || first == 'T' || first == 'Y';
-    }
-    return def;
+    const auto* a = getAttribute (name);
+    if (a == nullptr) return otherwise;
+    const auto chars = a->value.characters();
+    const auto first = std::find_if_not (chars.begin(), chars.end(), text::isWhitespace);
+    if (first == chars.end()) return false;
+    const auto c = *first;
+    return c == '1' || c == 't' || c == 'y' || c == 'T' || c == 'Y';
 }
 
 bool XmlElement::compareAttribute (const String& name, const String& value, bool ignoreCase) const noexcept
 {
-    if (auto* a = getAttribute (name))
-        return ignoreCase ? a->value.equalsIgnoreCase (value) : a->value == value;
-    return false;
+    const auto* a = getAttribute (name);
+    if (a == nullptr) return false;
+    return ignoreCase ? a->value.equalsIgnoreCase (value) : a->value == value;
 }
 
 void XmlElement::setAttribute (const String& name, const String& value)
 {
-    for (auto& a : attributes)
-        if (a.name.toStdString() == name.toStdString()) { a.value = value; return; }
-    attributes.push_back ({ name, value });
+    if (auto* a = const_cast<Attribute*> (getAttribute (name))) a->value = value;
+    else attributes.push_back ({ name, value });
 }
 
 void XmlElement::setAttribute (const String& name, int value) { setAttribute (name, String (value)); }
@@ -292,63 +312,58 @@ void XmlElement::setAttribute (const String& name, double value) { setAttribute 
 
 void XmlElement::removeAttribute (const String& name) noexcept
 {
-    for (auto it = attributes.begin(); it != attributes.end(); ++it)
-        if (it->name.toStdString() == name.toStdString()) { attributes.erase (it); return; }
+    if (const auto* a = getAttribute (name)) attributes.erase (attributes.begin() + (a - attributes.data()));
 }
 
 void XmlElement::removeAllAttributes() noexcept { attributes.clear(); }
 
 //==============================================================================
+// Children
+
 XmlElement* XmlElement::getChildElement (int index) const noexcept
 {
-    return index >= 0 && index < (int) children.size() ? children[(size_t) index].get() : nullptr;
+    return index >= 0 && index < getNumChildElements() ? children[(size_t) index].get() : nullptr;
 }
 
 XmlElement* XmlElement::getChildByName (const String& name) const noexcept
 {
-    for (auto& c : children)
-        if (c->hasTagName (name)) return c.get();
+    for (const auto& child : children)
+        if (child->hasTagName (name)) return child.get();
     return nullptr;
 }
 
 XmlElement* XmlElement::getChildByAttribute (const String& name, const String& value) const noexcept
 {
-    for (auto& c : children)
-        if (c->compareAttribute (name, value)) return c.get();
+    for (const auto& child : children)
+        if (child->compareAttribute (name, value)) return child.get();
     return nullptr;
 }
 
 std::vector<XmlElement*> XmlElement::getChildIterator() const
 {
-    std::vector<XmlElement*> out;
-    for (auto& c : children) out.push_back (c.get());
-    return out;
+    std::vector<XmlElement*> all;
+    all.reserve (children.size());
+    for (const auto& child : children) all.push_back (child.get());
+    return all;
 }
 
 std::vector<XmlElement*> XmlElement::getChildWithTagNameIterator (const String& name) const
 {
-    std::vector<XmlElement*> out;
-    for (auto& c : children)
-        if (c->hasTagName (name)) out.push_back (c.get());
-    return out;
+    std::vector<XmlElement*> named;
+    for (const auto& child : children)
+        if (child->hasTagName (name)) named.push_back (child.get());
+    return named;
 }
 
-void XmlElement::addChildElement (XmlElement* e) noexcept
-{
-    if (e != nullptr) children.emplace_back (e);
-}
+void XmlElement::addChildElement (XmlElement* e) noexcept { insertChildElement (e, -1); }
+void XmlElement::prependChildElement (XmlElement* e) noexcept { insertChildElement (e, 0); }
 
+// At the index; past the end or below 0, at the end.
 void XmlElement::insertChildElement (XmlElement* e, int index) noexcept
 {
     if (e == nullptr) return;
-    // As JUCE's linked list: past the end (or negative) goes at the end.
-    if (index < 0 || index > (int) children.size()) index = (int) children.size();
-    children.emplace (children.begin() + index, e);
-}
-
-void XmlElement::prependChildElement (XmlElement* e) noexcept
-{
-    if (e != nullptr) children.emplace (children.begin(), e);
+    const auto at = index >= 0 && index <= getNumChildElements() ? children.begin() + index : children.end();
+    children.emplace (at, e);
 }
 
 XmlElement* XmlElement::createNewChildElement (const String& name)
@@ -358,94 +373,93 @@ XmlElement* XmlElement::createNewChildElement (const String& name)
     return e;
 }
 
+namespace
+{
+template <typename Children>
+auto findChild (Children& children, const XmlElement* child)
+{
+    return std::find_if (children.begin(), children.end(), [child] (const auto& c) { return c.get() == child; });
+}
+} // namespace
+
+// The new one in the old one's place, the old one deleted.
 bool XmlElement::replaceChildElement (XmlElement* current, XmlElement* newNode) noexcept
 {
     if (newNode == nullptr) return false;
-    for (auto& c : children)
-        if (c.get() == current)
-        {
-            if (current != newNode) c.reset (newNode);
-            return true;
-        }
-    return false;
+    const auto found = findChild (children, current);
+    if (found == children.end()) return false;
+    if (current != newNode) found->reset (newNode);
+    return true;
 }
 
-void XmlElement::removeChildElement (XmlElement* child, bool shouldDelete) noexcept
+void XmlElement::removeChildElement (XmlElement* child, bool shouldDeleteTheChild) noexcept
 {
-    for (auto it = children.begin(); it != children.end(); ++it)
-        if (it->get() == child)
-        {
-            if (! shouldDelete) it->release();
-            children.erase (it);
-            return;
-        }
+    const auto found = findChild (children, child);
+    if (found == children.end()) return;
+    if (! shouldDeleteTheChild) (void) found->release();
+    children.erase (found);
 }
 
 void XmlElement::deleteAllChildElements() noexcept { children.clear(); }
 
 void XmlElement::deleteAllChildElementsWithTagName (const String& name) noexcept
 {
-    children.erase (std::remove_if (children.begin(), children.end(), [&] (auto& c) { return c->hasTagName (name); }), children.end());
+    std::erase_if (children, [&name] (const auto& c) { return c->hasTagName (name); });
 }
 
-bool XmlElement::containsChildElement (const XmlElement* e) const noexcept
+bool XmlElement::containsChildElement (const XmlElement* e) const noexcept { return findChild (children, e) != children.end(); }
+
+//==============================================================================
+// Text
+
+const String& XmlElement::getText() const noexcept { return getStringAttribute (textName()); }
+
+void XmlElement::setText (const String& words)
 {
-    return std::any_of (children.begin(), children.end(), [e] (auto& c) { return c.get() == e; });
+    if (isTextElement()) setAttribute (textName(), words);
 }
 
-const String& XmlElement::getText() const noexcept { return getStringAttribute (textAttributeName()); }
-
-void XmlElement::setText (const String& t)
-{
-    if (isTextElement()) setAttribute (textAttributeName(), t);
-}
-
+// A text element's text, or every text inside, in order.
 String XmlElement::getAllSubText() const
 {
     if (isTextElement()) return getText();
-    if (children.size() == 1) return children.front()->getAllSubText();
-    std::string out;
-    for (auto& c : children) out += c->getAllSubText().toStdString();
-    return String (std::move (out));
+    std::string all;
+    for (const auto& child : children) all += child->getAllSubText().toStdString();
+    return String (std::move (all));
 }
 
-String XmlElement::getChildElementAllSubText (const String& name, const String& def) const
+String XmlElement::getChildElementAllSubText (const String& name, const String& otherwise) const
 {
-    if (auto* c = getChildByName (name)) return c->getAllSubText();
-    return def;
+    const auto* child = getChildByName (name);
+    return child != nullptr ? child->getAllSubText() : otherwise;
 }
 
-XmlElement* XmlElement::createTextElement (const String& t)
+XmlElement* XmlElement::createTextElement (const String& words)
 {
     auto* e = new XmlElement();
-    e->setAttribute (textAttributeName(), t);
+    e->setAttribute (textName(), words);
     return e;
 }
 
-void XmlElement::addTextElement (const String& t) { addChildElement (createTextElement (t)); }
+void XmlElement::addTextElement (const String& words) { addChildElement (createTextElement (words)); }
 
 void XmlElement::deleteAllTextElements() noexcept
 {
-    children.erase (std::remove_if (children.begin(), children.end(), [] (auto& c) { return c->isTextElement(); }), children.end());
+    std::erase_if (children, [] (const auto& c) { return c->isTextElement(); });
 }
 
+// The same tag (exactly), attributes (in order, or as many and each found) and children.
 bool XmlElement::isEquivalentTo (const XmlElement* other, bool ignoreOrderOfAttributes) const noexcept
 {
     if (this == other) return true;
-    if (other == nullptr || tagName.toStdString() != other->tagName.toStdString()) return false;
-    if (ignoreOrderOfAttributes)
+    if (other == nullptr || ! sameName (tagName, other->tagName)) return false;
+    if (attributes.size() != other->attributes.size()) return false;
+    for (size_t i = 0; i < attributes.size(); ++i)
     {
-        for (auto& a : attributes)
-            if (! other->compareAttribute (a.name, a.value)) return false;
-        if (attributes.size() != other->attributes.size()) return false;
-    }
-    else
-    {
-        if (attributes.size() != other->attributes.size()) return false;
-        for (size_t i = 0; i < attributes.size(); ++i)
-            if (attributes[i].name.toStdString() != other->attributes[i].name.toStdString()
-                || ! (attributes[i].value == other->attributes[i].value))
-                return false;
+        const auto& a = attributes[i];
+        const bool matches = ignoreOrderOfAttributes ? other->compareAttribute (a.name, a.value)
+                                                     : sameName (a.name, other->attributes[i].name) && a.value == other->attributes[i].value;
+        if (! matches) return false;
     }
     if (children.size() != other->children.size()) return false;
     for (size_t i = 0; i < children.size(); ++i)
@@ -456,607 +470,533 @@ bool XmlElement::isEquivalentTo (const XmlElement* other, bool ignoreOrderOfAttr
 bool XmlElement::isValidXmlName (const String& name)
 {
     const auto chars = name.characters();
-    if (chars.empty() || ! isValidXmlNameStartCharacter (chars[0])) return false;
-    for (size_t i = 1; i < chars.size(); ++i)
-        if (! isValidXmlNameBodyCharacter (chars[i])) return false;
-    return true;
+    return ! chars.empty() && startsAName (chars.front()) && std::all_of (chars.begin() + 1, chars.end(), continuesAName);
 }
 
 //==============================================================================
-// JUCE's XmlDocument, step for step, over the text's characters (a 0 at the end).
+// Reading
+//
+// Over the text's characters with a 0 at the end, which reading stops at. An error
+// that spoils the document ("failed") gives no element at all; small ones (an entity
+// it doesn't know, a bad character number) are read past.
+
 class XmlReader
 {
 public:
-    std::unique_ptr<XmlElement> parse (std::u32string text, bool onlyReadOuterDocumentElement)
+    std::unique_ptr<XmlElement> read (std::u32string text, bool withChildren)
     {
-        buffer = std::move (text);
-        buffer.push_back (0);
-        input = buffer.data();
-        errorOccurred = false;
-        outOfData = false;
-        depth = 0;
-        if (buffer.size() == 1 || buffer[0] == 0) { lastError = "not enough input"; return nullptr; }
-        if (! parseHeader()) { lastError = "malformed header"; return nullptr; }
-        if (! parseDTD()) { lastError = "malformed DTD"; return nullptr; }
-        lastError.clear();
-        std::unique_ptr<XmlElement> result (readNextElement (! onlyReadOuterDocumentElement));
-        if (! errorOccurred) return result;
-        return nullptr;
+        chars = std::move (text);
+        chars.push_back (0);
+        at = chars.data();
+        if (chars.front() == 0) return nullptr;
+        skipSpacesAndComments();   // <?xml ...?> among them
+        if (! skipDoctype()) return nullptr;
+        std::unique_ptr<XmlElement> element (nextElement (withChildren));
+        return failed ? nullptr : std::move (element);
     }
 
 private:
-    std::u32string buffer;
-    std::vector<std::unique_ptr<std::u32string>> expansions;   // an entity's text, read as markup
-    const char32_t* input = nullptr;
-    bool outOfData = false, errorOccurred = false;
+    std::u32string chars;
+    const char32_t* at = nullptr;
+    bool outOfText = false;   // the end was reached, or a comment or entity didn't end
+    bool failed = false;
     int depth = 0;
-    std::string lastError;
 
-    static constexpr int maxElementNestingDepth = 256;
+    static constexpr int deepest = 256;
 
-    static bool isIdentifierChar (char32_t c) noexcept
+    void fail() { failed = true; }
+
+    //==========================================================================
+    static bool isNameChar (char32_t c) noexcept
     {
-        static const uint32_t legalChars[] = { 0, 0x7ff6000, 0x87fffffe, 0x7fffffe, 0 };
-        if (c < 5 * 32) return (legalChars[c >> 5] & (uint32_t) (1u << (c & 31))) != 0;
-        return text::isLetterOrDigit (c) || c == '_' || c == '-' || c == ':' || c == '.';
+        if (c < 128) return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '_' || c == '-' || c == ':' || c == '.';
+        return c >= 160 && text::isLetterOrDigit (c);
     }
 
-    static const char32_t* findEndOfToken (const char32_t* p) noexcept
+    static const char32_t* endOfName (const char32_t* p) noexcept
     {
-        while (isIdentifierChar (*p)) ++p;
+        while (isNameChar (*p)) ++p;
         return p;
     }
 
-    static long indexOf (const char32_t* p, const char* what) noexcept
+    // Where `word` (ASCII) is first found from p, or nullptr.
+    static const char32_t* find (const char32_t* p, const char* word) noexcept
     {
-        const size_t n = std::strlen (what);
-        for (long i = 0; p[i] != 0; ++i)
-        {
-            size_t k = 0;
-            while (k < n && p[i + (long) k] == (char32_t) (unsigned char) what[k]) ++k;
-            if (k == n) return i;
-        }
-        return -1;
+        for (; *p != 0; ++p)
+            if (startsWith (p, word)) return p;
+        return nullptr;
     }
 
-    static long indexOfChar (const char32_t* p, char32_t c) noexcept
+    static const char32_t* find (const char32_t* p, char32_t c) noexcept
     {
-        for (long i = 0; p[i] != 0; ++i)
-            if (p[i] == c) return i;
-        return -1;
+        for (; *p != 0; ++p)
+            if (*p == c) return p;
+        return nullptr;
     }
 
-    static const char32_t* endOf (const char32_t* p) noexcept
+    static const char32_t* endOfText (const char32_t* p) noexcept
     {
         while (*p != 0) ++p;
         return p;
     }
 
-    static bool startsWith (const char32_t* p, const char* what) noexcept
+    static bool startsWith (const char32_t* p, const char* word) noexcept
     {
-        for (; *what != 0; ++what, ++p)
-            if (*p != (char32_t) (unsigned char) *what) return false;
+        for (; *word != 0; ++word, ++p)
+            if (*p != (char32_t) (unsigned char) *word) return false;
         return true;
     }
 
-    // CharacterFunctions::compareIgnoreCaseUpTo against an ASCII word.
-    static bool startsWithIgnoreCase (const char32_t* p, const char* what) noexcept
+    static bool startsWithIgnoringCase (const char32_t* p, const char* word) noexcept
     {
-        for (; *what != 0; ++what, ++p)
+        for (; *word != 0; ++word, ++p)
         {
-            const char32_t a = *p, b = (char32_t) (unsigned char) *what;
-            if (a != b && text::toUpper (a) != text::toUpper (b)) return false;
-            if (a == 0) return true;
+            const auto w = (char32_t) (unsigned char) *word;
+            if (*p != w && text::toUpper (*p) != text::toUpper (w)) return false;
         }
         return true;
     }
 
-    static void appendRange (std::string& out, const char32_t* start, const char32_t* end)
+    static String wordsBetween (const char32_t* from, const char32_t* to)
     {
-        for (auto* p = start; p < end; ++p) text::append (out, *p);
+        std::string utf8;
+        for (auto p = from; p < to; ++p) text::append (utf8, *p);
+        return String (std::move (utf8));
     }
 
-    static String stringOf (const char32_t* start, const char32_t* end)
+    char32_t take() noexcept
     {
-        std::string s;
-        appendRange (s, start, end);
-        return String (std::move (s));
-    }
-
-    void setLastError (const char* desc, bool carryOn)
-    {
-        if (errorOccurred) return;
-        lastError = desc;
-        errorOccurred = ! carryOn;
-    }
-
-    char32_t readNextChar() noexcept
-    {
-        const auto c = *input++;
-        if (c == 0)
-        {
-            outOfData = true;
-            --input;
-        }
+        const auto c = *at;
+        if (c == 0) outOfText = true;
+        else ++at;
         return c;
     }
 
-    struct Skipped { const char32_t* next; bool exhausted; };
+    //==========================================================================
+    // A comment or a <? ?> at p: where it ends, and whether the text ended first.
+    struct Skip { const char32_t* to; bool ranOut; };
 
-    static Skipped skipIgnoredElement (const char32_t* p)
+    static Skip pastIgnored (const char32_t* p)
     {
-        if (p[1] == '!' && p[2] == '-' && p[3] == '-')
+        const auto pastClose = [] (const char32_t* from, const char* close, size_t length) -> Skip
         {
-            p += 4;
-            const auto close = indexOf (p, "-->");
-            if (close < 0) return { endOf (p), true };
-            return { p + close + 3, false };
-        }
-        if (p[1] == '?')
-        {
-            p += 2;
-            const auto close = indexOf (p, "?>");
-            if (close < 0) return { endOf (p), true };
-            return { p + close + 2, false };
-        }
+            if (const auto* found = find (from, close)) return { found + length, false };
+            return { endOfText (from), true };
+        };
+        if (p[1] == '!' && p[2] == '-' && p[3] == '-') return pastClose (p + 4, "-->", 3);
+        if (p[1] == '?') return pastClose (p + 2, "?>", 2);
         return { p, false };
     }
 
-    void skipNextWhiteSpace()
+    // Past a comment or <? ?> here, if there's one: whether it moved, and the text is left.
+    bool skippedIgnored()
+    {
+        const auto before = at;
+        const auto skip = pastIgnored (at);
+        at = skip.to;
+        outOfText = skip.ranOut;
+        return ! outOfText && at != before;
+    }
+
+    void skipSpacesAndComments()
     {
         for (;;)
         {
-            while (*input != 0 && text::isWhitespace (*input)) ++input;
-            if (*input == 0)
+            while (*at != 0 && text::isWhitespace (*at)) ++at;
+            if (*at == 0)
             {
-                outOfData = true;
-                break;
+                outOfText = true;
+                return;
             }
-            if (*input == '<')
-            {
-                const auto prev = input;
-                const auto r = skipIgnoredElement (input);
-                input = r.next;
-                outOfData = r.exhausted;
-                if (outOfData || input == prev) break;
-                continue;
-            }
-            break;
+            if (*at != '<' || ! skippedIgnored()) return;
         }
     }
 
-    bool parseHeader()
+    // A <!DOCTYPE ...> skipped whole, its own <...> inside counted; false if it doesn't end.
+    bool skipDoctype()
     {
-        skipNextWhiteSpace();
-        if (startsWith (input, "<?xml"))
+        if (! startsWith (at, "<!DOCTYPE")) return true;
+        at += 9;
+        for (int open = 1; open > 0;)
         {
-            const auto end = indexOf (input, "?>");
-            if (end < 0) return false;
-            input += end + 2;
-            skipNextWhiteSpace();
+            const auto c = take();
+            if (outOfText) return false;
+            open += c == '<' ? 1 : c == '>' ? -1 : 0;
         }
         return true;
     }
 
-    bool parseDTD()
+    //==========================================================================
+    // At '&': the five named, a number ("&#233;", "&#xe9;"), or any other name read as
+    // its name (no DTD's entities: no file Kalibre reads has them).
+    void entity (std::string& into)
     {
-        if (startsWith (input, "<!DOCTYPE"))
-        {
-            input += 9;
-            for (int n = 1; n > 0;)
+        ++at;
+        constexpr std::pair<const char*, char> named[] = { { "amp;", '&' }, { "quot;", '"' }, { "apos;", '\'' }, { "lt;", '<' }, { "gt;", '>' } };
+        for (const auto& [word, c] : named)
+            if (startsWithIgnoringCase (at, word))
             {
-                const auto c = readNextChar();
-                if (outOfData) return false;
-                if (c == '<') ++n;
-                else if (c == '>') --n;
+                at += std::strlen (word);
+                into += c;
+                return;
             }
+        if (*at == '#')
+        {
+            ++at;
+            characterNumber (into);
+            return;
         }
-        return true;
-    }
-
-    std::string expandExternalEntity (const std::u32string& entity)
-    {
-        if (errorOccurred) return {};
-        // No DTD's entities: as JUCE's when the document declares none.
-        setLastError ("unknown entity", true);
-        std::string s;
-        for (auto c : entity) text::append (s, c);
-        return s;
-    }
-
-    // Returns the entity's name, when it's one of the document's.
-    std::u32string readEntity (std::string& result)
-    {
-        ++input;
-        if (startsWithIgnoreCase (input, "amp;")) { input += 4; result += '&'; }
-        else if (startsWithIgnoreCase (input, "quot;")) { input += 5; result += '"'; }
-        else if (startsWithIgnoreCase (input, "apos;")) { input += 5; result += '\''; }
-        else if (startsWithIgnoreCase (input, "lt;")) { input += 3; result += '<'; }
-        else if (startsWithIgnoreCase (input, "gt;")) { input += 3; result += '>'; }
-        else if (*input == '#')
+        const auto* const semicolon = find (at, U';');
+        if (semicolon == nullptr)
         {
-            int64_t charCode = 0;
-            ++input;
-            if (*input == 'x' || *input == 'X')
+            outOfText = true;
+            into += '&';
+            return;
+        }
+        const auto* const name = at;
+        at = semicolon + 1;
+        if (! failed) into += wordsBetween (name, semicolon).toStdString();
+    }
+
+    static int hexValue (char32_t c) noexcept
+    {
+        if (c >= '0' && c <= '9') return (int) (c - '0');
+        if (c >= 'a' && c <= 'f') return (int) (c - 'a') + 10;
+        if (c >= 'A' && c <= 'F') return (int) (c - 'A') + 10;
+        return -1;
+    }
+
+    // After "&#". Hex up to 8 digits; decimal up to 12 characters (each taken as a digit,
+    // whatever it is); the character after them skipped (the ';', or the one that stopped
+    // them). A 0 adds nothing.
+    void characterNumber (std::string& into)
+    {
+        int64_t code = 0;
+        if (*at == 'x' || *at == 'X')
+        {
+            ++at;
+            for (int count = 0; *at != ';'; ++at)
             {
-                ++input;
-                int numChars = 0;
-                while (input[0] != ';')
-                {
-                    const auto c = input[0];
-                    const int hexValue = (c >= '0' && c <= '9') ? (int) (c - '0')
-                                       : (c >= 'a' && c <= 'f') ? (int) (c - 'a' + 10)
-                                       : (c >= 'A' && c <= 'F') ? (int) (c - 'A' + 10) : -1;
-                    if (hexValue < 0 || ++numChars > 8)
-                    {
-                        setLastError ("illegal escape sequence", true);
-                        break;
-                    }
-                    charCode = (charCode << 4) | hexValue;
-                    ++input;
-                }
-                if (*input != 0) ++input;   // (JUCE's steps past the end here; Kalibre's stays)
+                const int digit = hexValue (*at);
+                if (digit < 0 || ++count > 8) break;
+                code = code << 4 | digit;
             }
-            else if (input[0] >= '0' && input[0] <= '9')
+            if (*at != 0) ++at;
+        }
+        else if (*at >= '0' && *at <= '9')
+        {
+            for (int count = 0; *at != ';'; ++at)
             {
-                int numChars = 0;
-                for (;;)
-                {
-                    const auto firstChar = input[0];
-                    if (firstChar == 0)
-                    {
-                        setLastError ("unexpected end of input", true);
-                        return {};
-                    }
-                    if (firstChar == ';') break;
-                    if (++numChars > 12)
-                    {
-                        setLastError ("illegal escape sequence", true);
-                        break;
-                    }
-                    charCode = charCode * 10 + ((int) firstChar - '0');
-                    ++input;
-                }
-                ++input;
+                if (*at == 0) return;   // the text ended: nothing added
+                if (++count > 12) break;
+                code = code * 10 + ((int) *at - '0');
             }
-            else
-            {
-                setLastError ("illegal escape sequence", true);
-                result += '&';
-                return {};
-            }
-            // As JUCE's: the number as a character, as wide as JUCE's (32 bits); a 0 adds nothing.
-            const auto c = (char32_t) (uint32_t) charCode;
-            if (c != 0) text::append (result, c);
+            ++at;
         }
         else
         {
-            const auto nameStart = input;
-            const auto closingSemiColon = indexOfChar (input, ';');
-            if (closingSemiColon < 0)
-            {
-                outOfData = true;
-                result += '&';
-            }
-            else
-            {
-                input += closingSemiColon + 1;
-                const std::u32string name (nameStart, (size_t) closingSemiColon);
-                result += expandExternalEntity (name);
-                return name;
-            }
+            into += '&';
+            return;
         }
-        return {};
+        if (const auto c = (char32_t) (uint32_t) code; c != 0) text::append (into, c);
     }
 
-    void readQuotedString (String& value)
+    //==========================================================================
+    // At a quote: the value to the same quote, entities read.
+    String quoted()
     {
-        std::string result;
-        const auto quote = readNextChar();
-        while (! outOfData)
+        std::string value;
+        const auto quote = take();
+        while (! outOfText)
         {
-            const auto c = readNextChar();
+            const auto c = take();
             if (c == quote) break;
-            --input;
+            --at;   // (after the end, back onto the last character)
             if (c == '&')
             {
-                readEntity (result);
+                entity (value);
+                continue;
             }
-            else
+            const auto* const start = at;
+            for (;; ++at)
             {
-                const auto start = input;
-                for (;;)
+                if (*at == quote)
                 {
-                    const auto character = *input;
-                    if (character == quote)
-                    {
-                        appendRange (result, start, input);
-                        ++input;
-                        value = String (std::move (result));
-                        return;
-                    }
-                    if (character == '&')
-                    {
-                        appendRange (result, start, input);
-                        break;
-                    }
-                    if (character == 0)
-                    {
-                        setLastError ("unmatched quotes", false);
-                        outOfData = true;
-                        break;
-                    }
-                    ++input;
+                    value += wordsBetween (start, at).toStdString();
+                    ++at;
+                    return String (std::move (value));
+                }
+                if (*at == '&')
+                {
+                    value += wordsBetween (start, at).toStdString();
+                    break;
+                }
+                if (*at == 0)
+                {
+                    fail();   // the quotes don't match
+                    outOfText = true;
+                    break;
                 }
             }
         }
-        value = String (std::move (result));
+        return String (std::move (value));
     }
 
-    XmlElement* readNextElement (bool alsoParseSubElements)
+    //==========================================================================
+    // An element at '<': its tag, its attributes, and (if asked) what's inside. Nothing
+    // if there's no '<' here; what was read so far if it goes wrong.
+    XmlElement* nextElement (bool withChildren)
     {
-        XmlElement* node = nullptr;
-        skipNextWhiteSpace();
-        if (outOfData) return nullptr;
-        if (*input == '<')
+        skipSpacesAndComments();
+        if (outOfText || *at != '<') return nullptr;
+        ++at;
+        if (endOfName (at) == at) skipSpacesAndComments();   // "< tag>" allowed
+        const auto* const nameEnd = endOfName (at);
+        if (nameEnd == at)
         {
-            ++input;
-            auto endOfToken = findEndOfToken (input);
-            if (endOfToken == input)
-            {
-                skipNextWhiteSpace();
-                endOfToken = findEndOfToken (input);
-                if (endOfToken == input)
-                {
-                    setLastError ("tag name missing", false);
-                    return node;
-                }
-            }
-            node = new XmlElement (stringOf (input, endOfToken));
-            input = endOfToken;
-            for (;;)
-            {
-                skipNextWhiteSpace();
-                const auto c = *input;
-                if (c == '/' && input[1] == '>')
-                {
-                    input += 2;
-                    break;
-                }
-                if (c == '>')
-                {
-                    ++input;
-                    if (alsoParseSubElements)
-                    {
-                        if (maxElementNestingDepth <= depth)
-                        {
-                            setLastError ("elements nested too deeply", false);
-                            outOfData = true;
-                            return node;
-                        }
-                        ++depth;
-                        readChildElements (*node);
-                        --depth;
-                    }
-                    break;
-                }
-                if (isIdentifierChar (c))
-                {
-                    const auto attNameEnd = findEndOfToken (input);
-                    if (attNameEnd != input)
-                    {
-                        const auto attNameStart = input;
-                        input = attNameEnd;
-                        skipNextWhiteSpace();
-                        if (readNextChar() == '=')
-                        {
-                            skipNextWhiteSpace();
-                            const auto nextChar = *input;
-                            if (nextChar == '"' || nextChar == '\'')
-                            {
-                                XmlElement::Attribute a { stringOf (attNameStart, attNameEnd), {} };
-                                readQuotedString (a.value);
-                                node->attributes.push_back (std::move (a));   // appended, as JUCE's: twice if it's there twice
-                                continue;
-                            }
-                        }
-                        else
-                        {
-                            setLastError ("expected '=' after attribute", false);
-                            return node;
-                        }
-                    }
-                }
-                else
-                {
-                    if (! outOfData) setLastError ("illegal character found", false);
-                }
-                break;
-            }
+            fail();   // no tag name
+            return nullptr;
         }
-        return node;
+        auto* element = new XmlElement (wordsBetween (at, nameEnd));
+        at = nameEnd;
+        for (;;)
+        {
+            skipSpacesAndComments();
+            if (at[0] == '/' && at[1] == '>')
+            {
+                at += 2;
+                return element;
+            }
+            if (*at == '>')
+            {
+                ++at;
+                if (withChildren)
+                {
+                    if (depth >= deepest)
+                    {
+                        fail();
+                        outOfText = true;
+                        return element;
+                    }
+                    ++depth;
+                    readChildren (*element);
+                    --depth;
+                }
+                return element;
+            }
+            if (! isNameChar (*at))
+            {
+                if (! outOfText) fail();   // a character that can't be here
+                return element;
+            }
+            const auto* const name = at;
+            at = endOfName (at);
+            const auto* const nameStop = at;
+            skipSpacesAndComments();
+            if (take() != '=')
+            {
+                fail();   // no '=' after the attribute's name
+                return element;
+            }
+            skipSpacesAndComments();
+            if (*at != '"' && *at != '\'') return element;   // no value: the element ends here
+            XmlElement::Attribute attribute { wordsBetween (name, nameStop), {} };
+            attribute.value = quoted();
+            element->attributes.push_back (std::move (attribute));   // a name given twice is kept twice
+        }
     }
 
-    void readChildElements (XmlElement& parent)
+    // Inside an element, to its closing tag (whose name isn't checked).
+    void readChildren (XmlElement& parent)
     {
         for (;;)
         {
-            const auto preWhitespaceInput = input;
-            skipNextWhiteSpace();
-            if (outOfData)
+            const auto* const beforeSpaces = at;
+            skipSpacesAndComments();
+            if (outOfText)
             {
-                setLastError ("unmatched tags", false);
-                break;
+                fail();   // no closing tag
+                return;
             }
-            if (*input == '<')
+            if (*at != '<')
             {
-                const auto c1 = input[1];
-                if (c1 == '/')
-                {
-                    // As JUCE's: the closing tag's name isn't checked.
-                    const auto closeTag = indexOfChar (input, '>');
-                    if (closeTag >= 0) input += closeTag + 1;
-                    break;
-                }
-                if (c1 == '!' && startsWith (input + 2, "[CDATA["))
-                {
-                    input += 9;
-                    const auto inputStart = input;
-                    for (;;)
-                    {
-                        const auto c0 = *input;
-                        if (c0 == 0)
-                        {
-                            setLastError ("unterminated CDATA section", false);
-                            outOfData = true;
-                            break;
-                        }
-                        if (c0 == ']' && input[1] == ']' && input[2] == '>')
-                        {
-                            parent.addChildElement (XmlElement::createTextElement (stringOf (inputStart, input)));
-                            input += 3;
-                            break;
-                        }
-                        ++input;
-                    }
-                }
-                else
-                {
-                    if (auto* n = readNextElement (true)) parent.addChildElement (n);
-                    else break;
-                }
+                at = beforeSpaces;   // the text with the spaces before it
+                if (! readText (parent)) return;
+                continue;
             }
-            else   // text
+            if (at[1] == '/')
             {
-                input = preWhitespaceInput;   // with the spaces before it
-                std::string content;
-                bool contentShouldBeUsed = false;   // JUCE's ignoreEmptyTextElements
-                for (;;)
+                if (const auto* close = find (at, U'>')) at = close + 1;
+                return;
+            }
+            if (at[1] == '!' && startsWith (at + 2, "[CDATA["))
+            {
+                readCData (parent);
+                continue;
+            }
+            auto* child = nextElement (true);
+            if (child == nullptr) return;
+            parent.addChildElement (child);
+        }
+    }
+
+    void readCData (XmlElement& parent)
+    {
+        at += 9;
+        const auto* const start = at;
+        for (; *at != 0; ++at)
+            if (at[0] == ']' && at[1] == ']' && at[2] == '>')
+            {
+                parent.addChildElement (XmlElement::createTextElement (wordsBetween (start, at)));
+                at += 3;
+                return;
+            }
+        fail();   // the CDATA doesn't end
+        outOfText = true;
+    }
+
+    // Text to the next element, comments left out, entities read, "\r\n" and "\r" as
+    // "\n"; kept unless it's only spaces. False if the text ended.
+    bool readText (XmlElement& parent)
+    {
+        std::string words;
+        bool worthKeeping = false;
+        const auto keep = [&] (char32_t c)
+        {
+            text::append (words, c);
+            worthKeeping = worthKeeping || ! text::isWhitespace (c);
+        };
+        for (;;)
+        {
+            if (*at == '<')
+            {
+                const auto* const before = at;
+                const auto skip = pastIgnored (at);
+                at = skip.to;
+                outOfText = skip.ranOut;
+                if (outOfText)
                 {
-                    const auto c = *input;
-                    if (c == '<')
-                    {
-                        const auto prev = input;
-                        const auto r = skipIgnoredElement (input);
-                        input = r.next;
-                        outOfData = r.exhausted;
-                        if (outOfData)
-                        {
-                            setLastError ("unexpected end of stream", false);
-                            return;
-                        }
-                        if (prev == input) break;
-                        continue;
-                    }
-                    if (c == 0)
-                    {
-                        setLastError ("unmatched tags", false);
-                        outOfData = true;
-                        return;
-                    }
-                    if (c == '&')
-                    {
-                        std::string entity;
-                        readEntity (entity);
-                        if (entity.size() > 1 && entity[0] == '<')
-                        {
-                            // An entity whose text is markup is read as elements.
-                            const auto oldInput = input;
-                            const auto oldOutOfData = outOfData;
-                            expansions.push_back (std::make_unique<std::u32string> (String (entity).characters()));
-                            expansions.back()->push_back (0);
-                            input = expansions.back()->data();
-                            outOfData = false;
-                            while (auto* n = readNextElement (true)) parent.addChildElement (n);
-                            input = oldInput;
-                            outOfData = oldOutOfData;
-                        }
-                        else
-                        {
-                            content += entity;
-                            for (char32_t e : String (entity).characters())
-                                if (! text::isWhitespace (e)) { contentShouldBeUsed = true; break; }
-                        }
-                    }
-                    else
-                    {
-                        for (;; ++input)
-                        {
-                            auto nextChar = *input;
-                            if (nextChar == '\r')
-                            {
-                                nextChar = '\n';
-                                if (input[1] == '\n') continue;
-                            }
-                            if (nextChar == '<' || nextChar == '&') break;
-                            if (nextChar == 0)
-                            {
-                                setLastError ("unmatched tags", false);
-                                outOfData = true;
-                                return;
-                            }
-                            text::append (content, nextChar);
-                            contentShouldBeUsed = contentShouldBeUsed || ! text::isWhitespace (nextChar);
-                        }
-                    }
+                    fail();
+                    return false;
                 }
-                if (contentShouldBeUsed)
-                    parent.addChildElement (XmlElement::createTextElement (String (std::move (content))));
+                if (at == before) break;
+                continue;
+            }
+            if (*at == 0)
+            {
+                fail();
+                outOfText = true;
+                return false;
+            }
+            if (*at == '&')
+            {
+                std::string read;
+                entity (read);
+                if (read.size() > 1 && read[0] == '<')
+                {
+                    elementsIn (read, parent);
+                    continue;
+                }
+                words += read;   // as its bytes
+                const auto chars = String (read).characters();
+                worthKeeping = worthKeeping || ! std::all_of (chars.begin(), chars.end(), text::isWhitespace);
+                continue;
+            }
+            for (;; ++at)
+            {
+                auto c = *at;
+                if (c == '\r')
+                {
+                    if (at[1] == '\n') continue;
+                    c = '\n';
+                }
+                if (c == '<' || c == '&') break;
+                if (c == 0)
+                {
+                    fail();
+                    outOfText = true;
+                    return false;
+                }
+                keep (c);
             }
         }
+        if (worthKeeping) parent.addChildElement (XmlElement::createTextElement (String (std::move (words))));
+        return true;
+    }
+
+    // An entity whose text is markup, read as elements.
+    void elementsIn (const std::string& markup, XmlElement& parent)
+    {
+        auto inner = String (markup).characters();
+        inner.push_back (0);
+        const auto* const resumeAt = at;
+        const bool wasOutOfText = outOfText;
+        at = inner.data();
+        outOfText = false;
+        while (auto* child = nextElement (true)) parent.addChildElement (child);
+        at = resumeAt;
+        outOfText = wasOutOfText;
     }
 };
 
-std::unique_ptr<XmlElement> parseXML (const String& text)
-{
-    return XmlReader().parse (text.characters(), false);
-}
+std::unique_ptr<XmlElement> parseXML (const String& text) { return XmlReader().read (text.characters(), true); }
 
 std::unique_ptr<XmlElement> parseXMLIfTagMatches (const String& text, const String& requiredTag)
 {
-    if (auto outer = XmlReader().parse (text.characters(), true))
-        if (outer->hasTagName (requiredTag))
-            return parseXML (text);
-    return nullptr;
+    const auto outer = XmlReader().read (text.characters(), false);
+    return outer != nullptr && outer->hasTagName (requiredTag) ? parseXML (text) : nullptr;
 }
 
+// UTF-16 (with its mark) read as text; otherwise the bytes as UTF-8, past a mark if there is one.
 std::unique_ptr<XmlElement> parseXML (const File& file)
 {
     std::string bytes;
     if (! file.loadFileAsData (bytes) || bytes.size() <= 2) return nullptr;
-    const auto b = [&] (size_t i) { return (unsigned char) bytes[i]; };
-    // UTF-16 (a mark first) read as text; otherwise the bytes, past a UTF-8 mark.
-    if ((b (0) == 0xfe && b (1) == 0xff) || (b (0) == 0xff && b (1) == 0xfe))
-        return parseXML (file.loadFileAsString());
-    if (bytes.size() >= 3 && b (0) == 0xef && b (1) == 0xbb && b (2) == 0xbf) bytes.erase (0, 3);
+    const auto starts = [&bytes] (std::initializer_list<unsigned char> mark)
+    {
+        return bytes.size() >= mark.size() && std::equal (mark.begin(), mark.end(), bytes.begin(), [] (unsigned char m, char b) { return m == (unsigned char) b; });
+    };
+    if (starts ({ 0xfe, 0xff }) || starts ({ 0xff, 0xfe })) return parseXML (file.loadFileAsString());
+    if (starts ({ 0xef, 0xbb, 0xbf })) bytes.erase (0, 3);
     return parseXML (String (std::move (bytes)));
 }
 
+//==============================================================================
+// A device's state: 0x21324356 and the text's length, each 4 bytes low first, then the
+// XML on one line and a 0.
+
 namespace xml
 {
-constexpr uint32_t magicXmlNumber = 0x21324356;
+namespace
+{
+constexpr uint32_t stateMark = 0x21324356;
+
+void putWord (std::string& bytes, size_t at, uint32_t v)
+{
+    for (size_t i = 0; i < 4; ++i) bytes[at + i] = (char) (v >> (8 * i) & 0xff);
+}
+
+uint32_t wordAt (const unsigned char* p) { return (uint32_t) p[0] | (uint32_t) p[1] << 8 | (uint32_t) p[2] << 16 | (uint32_t) p[3] << 24; }
+} // namespace
 
 std::string toBinary (const XmlElement& e)
 {
-    std::string out (8, '\0');
-    const auto put = [&] (size_t at, uint32_t v) { for (int i = 0; i < 4; ++i) out[at + (size_t) i] = (char) ((v >> (8 * i)) & 0xff); };
-    put (0, magicXmlNumber);
-    e.writeTo (out, XmlElement::TextFormat().singleLine());
-    out += '\0';
-    put (4, (uint32_t) (out.size() - 9));
-    return out;
+    std::string bytes (8, '\0');
+    e.writeTo (bytes, XmlElement::TextFormat().singleLine());
+    bytes += '\0';
+    putWord (bytes, 0, stateMark);
+    putWord (bytes, 4, (uint32_t) (bytes.size() - 9));
+    return bytes;
 }
 
 std::unique_ptr<XmlElement> fromBinary (const void* data, size_t size)
 {
     if (data == nullptr || size <= 8) return nullptr;
-    const auto* p = static_cast<const unsigned char*> (data);
-    const auto get = [&] (size_t at) { return (uint32_t) p[at] | ((uint32_t) p[at + 1] << 8) | ((uint32_t) p[at + 2] << 16) | ((uint32_t) p[at + 3] << 24); };
-    if (get (0) != magicXmlNumber) return nullptr;
-    const auto stringLength = (int) get (4);
-    if (stringLength <= 0) return nullptr;
-    const auto n = std::min ((size_t) stringLength, size - 8);
-    return parseXML (String (std::string (reinterpret_cast<const char*> (p + 8), n)));
+    const auto* bytes = static_cast<const unsigned char*> (data);
+    if (wordAt (bytes) != stateMark) return nullptr;
+    const auto length = (int) wordAt (bytes + 4);
+    if (length <= 0) return nullptr;
+    return parseXML (String (std::string (reinterpret_cast<const char*> (bytes + 8), std::min ((size_t) length, size - 8))));
 }
 } // namespace xml
 

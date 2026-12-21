@@ -205,3 +205,7 @@ before and after.
   and a reader of its own shape, not after JUCE's code); the same bytes and
   answers (its tests and the presets, keys, workspace and state tests pass
   unchanged).
+- 21 December 2026 (0201): `XmlElement.cpp` written again for Kalibre (a
+  writer and a reader of its own shape, not after JUCE's code); the same bytes
+  and answers: 4,000 trees, 3,000 documents and their 24,000 spoilt copies
+  read as before, and every test of what saves XML passes unchanged.
