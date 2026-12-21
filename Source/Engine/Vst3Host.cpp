@@ -67,7 +67,7 @@ namespace kal::vst3
 {
 namespace
 {
-// The standard's own sized types (JUCE has the same names, the same sizes).
+// The standard's own sized types.
 using Steinberg::int8;
 using Steinberg::uint8;
 using Steinberg::int16;
@@ -78,7 +78,7 @@ using Steinberg::int64;
 using Steinberg::uint64;
 
 //==============================================================================
-// Interfaces by their ids (the SDK's own TUIDs; nothing that needs JUCE's definitions).
+// Interfaces by their ids (the SDK's own TUIDs, compared as bytes).
 bool same (const TUID a, const TUID b) { return std::memcmp (a, b, sizeof (TUID)) == 0; }
 
 template <class T>
@@ -91,7 +91,7 @@ IPtr<T> query (FUnknown* from, const TUID iid)
 
 kf::String text (const Vst::TChar* s) { return kf::String::fromUTF16 (reinterpret_cast<const char16_t*> (s)); }
 
-// As JUCE's toUTF16 walked by character: each one's low 16 bits, at most 127, to the first 0.
+// Character by character: each one's low 16 bits, at most 127 of them, up to the first 0.
 void toTChars (const kf::String& s, Vst::String128 out)
 {
     size_t i = 0;
@@ -227,7 +227,7 @@ struct Message final : public Counted<Vst::IMessage>
 struct HostApplication final : public Counted<Vst::IHostApplication>
 {
     KALIBRE_VST3_QUERY ({ FUnknown_iid, static_cast<Vst::IHostApplication*> (this) }, { Vst::IHostApplication_iid, static_cast<Vst::IHostApplication*> (this) })
-    // The program's own name, as JUCE's hosting gives it ("Kalibre").
+    // The program's own name ("Kalibre").
     tresult PLUGIN_API getName (Vst::String128 name) override
     {
         toTChars (kf::File (kf::String (kf::apart::thisProgram())).getFileNameWithoutExtension(), name);
@@ -312,7 +312,7 @@ struct Events final : public Counted<Vst::IEventList>
 
 //==============================================================================
 // The plug-in's file, loaded once a process and kept (a module unloaded while
-// anything of it lives crashes; JUCE's hosting keeps them too).
+// anything of it lives crashes).
 using GetFactory = IPluginFactory* (PLUGIN_API*)();
 
 struct Module
@@ -402,8 +402,8 @@ class Instance;
 
 //==============================================================================
 // The plug-in's knob or button turned in its own window: told to Kalibre.
-// As JUCE's hosting answers them: its state changed (the song to save), group
-// edits and other windows not offered, its program list changed.
+// What a plug-in tells its host: its state changed (the song to save), group edits and
+// other windows not offered, its program list changed.
 struct Handler final : public Counted<Vst::IComponentHandler, Vst::IComponentHandler2, Vst::IComponentHandler3, Vst::IUnitHandler>
 {
     Instance& owner;
@@ -411,7 +411,7 @@ struct Handler final : public Counted<Vst::IComponentHandler, Vst::IComponentHan
     KALIBRE_VST3_QUERY ({ FUnknown_iid, static_cast<Vst::IComponentHandler*> (this) }, { Vst::IComponentHandler_iid, static_cast<Vst::IComponentHandler*> (this) },
                         { Vst::IComponentHandler2_iid, static_cast<Vst::IComponentHandler2*> (this) }, { Vst::IComponentHandler3_iid, static_cast<Vst::IComponentHandler3*> (this) },
                         { Vst::IUnitHandler_iid, static_cast<Vst::IUnitHandler*> (this) })
-    // The right-click menu a plug-in asks for (0199 layer 4), as JUCE's hosting gives it.
+    // The right-click menu a plug-in asks for (0199 layer 4).
     Vst::IContextMenu* PLUGIN_API createContextMenu (IPlugView*, const Vst::ParamID*) override;
     tresult PLUGIN_API beginEdit (Vst::ParamID) override;
     tresult PLUGIN_API performEdit (Vst::ParamID, Vst::ParamValue) override;
@@ -433,7 +433,7 @@ public:
     struct Parameter final : public kf::plugins::PluginParameter
     {
         Instance& owner;
-        const int index;   // in the controller (Kalibre's list is in its groups' order, as JUCE's is)
+        const int index;   // in the controller (Kalibre's list is in its groups' order)
         Vst::ParameterInfo info {};
         Parameter (Instance& o, int i, const Vst::ParameterInfo& p)
             : PluginParameter (kf::String (p.id), 0, text (p.title), attributesOf (p)), owner (o), index (i), info (p) {}
@@ -452,7 +452,7 @@ public:
         {
             owner.values[(size_t) index].store (v, std::memory_order_relaxed);
             owner.toProcessor[(size_t) index].store (true, std::memory_order_release);
-            // The controller told at once on the message thread, else soon after (as JUCE's hosting).
+            // The controller told at once on the message thread, else soon after there.
             if (kf::messages::isThisTheMessageThread())
                 owner.controller->setParamNormalized (info.id, v);
             else
@@ -484,7 +484,7 @@ public:
             return PluginParameter::getValueForText (t);
         }
         float getDefaultValue() const override { return (float) info.defaultNormalizedValue; }
-        // The whole title, whatever length is asked for (as JUCE's hosting).
+        // The whole title, whatever length is asked for.
         kf::String getName (int) const override { return text (info.title); }
         int getNumSteps() const override { return info.stepCount == 0 ? defaultNumSteps() : info.stepCount + 1; }
         bool isDiscrete() const override { return getNumSteps() != defaultNumSteps(); }
@@ -497,7 +497,7 @@ public:
         if (module.factory == nullptr) { error = d.name + ": " + module.error; return nullptr; }
         auto host = owned (new HostApplication());
         if (auto f3 = query<IPluginFactory3> (module.factory.get(), IPluginFactory3_iid)) f3->setHostContext (static_cast<FUnknown*> (host.get()));
-        // The class: by its name, as JUCE describes it; else the first audio class.
+        // The class: by its name, as the plug-in list describes it; else the first audio class.
         PClassInfo chosen {};
         bool found = false;
         for (int32 i = 0, n = module.factory->countClasses(); i < n; ++i)
@@ -561,7 +561,7 @@ public:
     }
 
     //==========================================================================
-    // ARA (0199, layer 4), as JUCE's hosting finds it: the factory from the ARA class
+    // ARA (0199, layer 4): the factory from the ARA class
     // of the same name as the audio class chosen, the binding from the component.
     const void* araFactory() override
     {
@@ -615,7 +615,7 @@ public:
         const auto tail = processor->getTailSamples();
         return rate > 0 && tail != Vst::kInfiniteTail ? (double) tail / rate : 0.0;
     }
-    // Its window, if it has one (asked as JUCE's hosting asks: a view made and let go).
+    // Its window, if it has one (asked by making a view and letting it go).
     bool hasWindow() const override
     {
         if (holder != nullptr && holder->getActiveEditor() != nullptr) return true;
@@ -634,7 +634,7 @@ public:
     }
 
     //==========================================================================
-    // As JUCE's hosting does (its prepareToPlay): set up, the buses arranged and
+    // Set up, the buses arranged and
     // turned on as Kalibre has them, then active and processing.
     void prepareToPlay (double rate, int block) override
     {
@@ -677,7 +677,7 @@ public:
 
     //==========================================================================
     void processBlock (kf::audio::Buffer<float>& buffer, kf::midi::Buffer& midi) override { if (active) process (buffer, midi, false); }
-    // Bypassed: by its own bypass parameter if it has one, else as any processor (its holder, as JUCE's hosting).
+    // Bypassed: by its own bypass parameter if it has one, else as any processor (by its holder).
     bool processBlockBypassed (kf::audio::Buffer<float>& buffer, kf::midi::Buffer& midi) override
     {
         if (bypass == nullptr) return false;
@@ -713,8 +713,8 @@ public:
         context (getSampleRate());
         data.processContext = &timing;
 
-        // MIDI as JUCE's hosting turns it into events: a controller the plug-in
-        // maps to a parameter goes as that parameter's change, at its sample.
+        // MIDI as the plug-in's events: a controller it maps to a parameter goes as
+        // that parameter's change, at its sample.
         inEvents->events.clear();
         outEvents->events.clear();
         int count = 0;
@@ -729,7 +729,7 @@ public:
         data.inputEvents = inEvents.get();
         data.outputEvents = outEvents.get();
 
-        // Kalibre's parameter sets since the last block, at its start (as JUCE's hosting does).
+        // Kalibre's parameter sets since the last block, at its start.
         for (size_t i = 0; i < parameters.size(); ++i)
             if (toProcessor[i].exchange (false, std::memory_order_acq_rel))
             {
@@ -766,7 +766,7 @@ public:
     }
 
     //==========================================================================
-    // Programs: the plug-in's list for its program change parameter (as JUCE's hosting).
+    // Programs: the plug-in's list for its program change parameter.
     int getNumPrograms() const override { return (int) programNames.size(); }
     kf::String getProgramName (int i) const override { return i >= 0 && i < (int) programNames.size() ? programNames[(size_t) i] : kf::String(); }
     int getCurrentProgram() const override
@@ -783,8 +783,7 @@ public:
     }
 
     //==========================================================================
-    // The state as JUCE's hosting keeps it, so a song saved with either opens with the
-    // other: XML, "VST3PluginState", the component's and the controller's in base 64.
+    // The state as songs have always kept it: XML, "VST3PluginState", the component's and the controller's in base 64.
     std::vector<std::uint8_t> getState() const override
     {
         const kf::messages::MessageThreadLock lock;
@@ -833,7 +832,7 @@ public:
     tresult beginGesture (Vst::ParamID id) { if (auto* p = byId (id)) { p->beginChangeGesture(); return kResultTrue; } return kResultFalse; }
     tresult endGesture (Vst::ParamID id) { if (auto* p = byId (id)) { p->endChangeGesture(); return kResultTrue; } return kResultFalse; }
     // Turned in its own window: to the processor, Kalibre told, and the controller
-    // set if it hasn't set itself (as JUCE's hosting).
+    // set if it hasn't set itself.
     tresult edited (Vst::ParamID id, Vst::ParamValue v)
     {
         auto* p = byId (id);
@@ -842,7 +841,7 @@ public:
         if (controller->getParamNormalized (id) != v) return controller->setParamNormalized (id, v);
         return kResultTrue;
     }
-    // Asked for on any thread; done on the message thread (as JUCE's hosting).
+    // Asked for on any thread; done on the message thread.
     void restart (int32 flags)
     {
         if (flags == 0) return;
@@ -904,7 +903,7 @@ private:
     std::atomic<bool> heard { false };
     std::vector<kf::String> programNames;
     Layout busLayout;                           // its buses as it gives them (names, channels, on at first)
-    std::array<std::vector<int>, 2> lastOn;     // each bus's channels when last on (JUCE's last enabled layout)
+    std::array<std::vector<int>, 2> lastOn;     // each bus's channels when last on
     Vst::ParamID programParameter = Vst::kNoParamId;
     // Controller numbers the plug-in maps to parameters, by channel (0..15) and number (0..129).
     std::array<std::array<Vst::ParamID, Vst::kCountCtrlNumber>, 16> midiMap {};
@@ -946,7 +945,7 @@ private:
         if (unitInfo == nullptr) unitInfo = query<Vst::IUnitInfo> (controller.get(), Vst::IUnitInfo_iid);
         midiMapping = query<Vst::IMidiMapping> (component.get(), Vst::IMidiMapping_iid);
         if (midiMapping == nullptr) midiMapping = query<Vst::IMidiMapping> (controller.get(), Vst::IMidiMapping_iid);
-        // Joined, as JUCE's hosting joins them (each told of the other).
+        // Joined (each told of the other).
         componentPoint = query<Vst::IConnectionPoint> (component.get(), Vst::IConnectionPoint_iid);
         controllerPoint = query<Vst::IConnectionPoint> (controller.get(), Vst::IConnectionPoint_iid);
         if (componentPoint != nullptr && controllerPoint != nullptr)
@@ -955,7 +954,7 @@ private:
             controllerPoint->connect (componentPoint.get());
         }
         makeParameters();
-        // The controller told the component's state, as JUCE's hosting does.
+        // The controller told the component's state.
         {
             auto s = owned (new Stream());
             if (component->getState (s.get()) == kResultTrue)
@@ -966,7 +965,7 @@ private:
             }
         }
         namePrograms();
-        // Set up once, as JUCE's hosting does before it's prepared (setupIO).
+        // Set up once, before it's prepared.
         eventBuses (true);
         Vst::ProcessSetup setup { Vst::kRealtime, Vst::kSample32, 1024, 44100.0 };
         processor->setupProcessing (setup);
@@ -976,7 +975,7 @@ private:
         setLatencySamples (kf::largest (0, (int) processor->getLatencySamples()));
     }
 
-    // Its buses, as JUCE's hosting lays them out: the first each way its main one.
+    // Its buses: the first each way its main one.
     static Layout layoutOf (IPtr<Vst::IComponent>& c, IPtr<Vst::IAudioProcessor>& p)
     {
         Layout l;
@@ -1010,7 +1009,7 @@ private:
 
     int busCount (bool in) const noexcept { return (int) lastOn[in ? 0 : 1].size(); }
     int channelsIn() const noexcept { int n = 0; for (auto c : inputBuses()) n += c; return n; }
-    // Each bus's channels while on, kept for when it's off (JUCE's last enabled layout).
+    // Each bus's channels while on, kept for when it's off.
     void rememberOn()
     {
         for (const bool in : { true, false })
@@ -1033,7 +1032,7 @@ private:
         toProcessor.reset (new std::atomic<bool>[(size_t) n]);
         toController.reset (new std::atomic<bool>[(size_t) n]);
         // In the plug-in's own groups (its units), each group placed where its first
-        // parameter is, as JUCE's hosting files them: the order Kalibre sees them in.
+        // parameter is: the order Kalibre sees them in.
         kf::plugins::ParameterGroup tree;
         std::map<Vst::UnitID, Vst::UnitInfo> units;
         std::map<Vst::UnitID, kf::plugins::ParameterGroup*> groups { { Vst::kRootUnitId, &tree } };
@@ -1130,7 +1129,7 @@ private:
         eventBuses (false);
     }
 
-    // The arrangements as JUCE gives them: a bus turned off keeps its last layout.
+    // The arrangements: a bus turned off keeps its last layout.
     bool arrange (const std::vector<int>& in, const std::vector<int>& out) const
     {
         std::array<std::vector<Vst::SpeakerArrangement>, 2> arr;
@@ -1179,7 +1178,7 @@ private:
         }
     }
 
-    // Each bus's channels in Kalibre's buffer, in place, as JUCE gives them: an
+    // Each bus's channels in Kalibre's buffer, in place: an
     // enabled bus's channels follow the one before's; one turned off is its last
     // layout's count of null channels, marked silent.
     Vst::AudioBusBuffers* buses (bool in, kf::audio::Buffer<float>& buffer)
@@ -1204,7 +1203,7 @@ private:
         return b.empty() ? nullptr : b.data();
     }
 
-    // Where the song is, as JUCE's hosting tells it (toProcessContext).
+    // Where the song is, each part only when Kalibre's play head knows it.
     // (Kalibre's transport gives no frame rate or edit origin, so no SMPTE time, as before.)
     void context (double rate)
     {
@@ -1227,16 +1226,17 @@ private:
     }
 
     //==========================================================================
-    // MIDI and events, as JUCE's hosting converts them (MidiEventList).
-    static int16 channelOf (int c) { return (int16) kf::limit (0, 15, c - 1); }
-    static int channelOf (int16 c) { return kf::limit (1, 16, (int) c + 1); }
-    static int16 noteOf (int n) { return (int16) kf::limit (0, 127, n); }
-    static int noteOf (int16 n) { return kf::limit (0, 127, (int) n); }
-    static float normal (int v) { return kf::limit (0.0f, 1.0f, (float) v / 127.0f); }
-    static int midiValue (float v) { return kf::roundToInt (kf::limit (0.0f, 127.0f, v * 127.0f)); }
+    // MIDI to and from the plug-in's events. Kalibre's channels are 1 to 16, VST3's 0 to
+    // 15; notes and values are kept to 0 to 127; a velocity or pressure is 0 to 1 in VST3,
+    // and back in MIDI the nearest of 0 to 127.
+    static int16 vstChannel (int channel) { return (int16) kf::limit (0, 15, channel - 1); }
+    static int midiChannel (int vst) { return kf::limit (1, 16, vst + 1); }
+    static int16 sevenBits (int v) { return (int16) kf::limit (0, 127, v); }
+    static float toUnit (int v) { return kf::limit (0.0f, 1.0f, (float) v / 127.0f); }
+    static uint8 fromUnit (float u) { return (uint8) kf::roundToInt (kf::limit (0.0f, 127.0f, u * 127.0f)); }
 
     // A controller, pitch bend or channel pressure never goes as an event: as a
-    // parameter's change if the plug-in maps it, else not at all (as JUCE's hosting).
+    // parameter's change if the plug-in maps it to one, else not at all.
     bool mapped (const kf::midi::Message& msg, int sample)
     {
         Vst::CtrlNumber number = 0;
@@ -1245,7 +1245,7 @@ private:
         else if (msg.isPitchWheel()) { number = Vst::kPitchBend; value = msg.getPitchWheelValue() / 16383.0; }
         else if (msg.isChannelPressure()) { number = Vst::kAfterTouch; value = msg.getChannelPressureValue() / 127.0; }
         else return false;
-        const auto id = midiMap[(size_t) channelOf (msg.getChannel())][(size_t) number];
+        const auto id = midiMap[(size_t) vstChannel (msg.getChannel())][(size_t) number];
         if (id != Vst::kNoParamId)
         {
             int32 q = 0, at = 0;
@@ -1255,80 +1255,102 @@ private:
         return true;
     }
 
+    // A message as the event the plug-in is given, by its status byte; none for what VST3
+    // has no event for (clock, song position and the like).
     static std::optional<Vst::Event> eventOf (const kf::midi::Message& msg, const uint8* raw)
     {
+        const auto* d = msg.getRawData();
+        const int status = d[0];
         Vst::Event e {};
-        if (msg.isNoteOn())
+        const auto legacy = [&e, &msg] (int number, int value, int value2)
         {
-            e.type = Vst::Event::kNoteOnEvent;
-            e.noteOn = { channelOf (msg.getChannel()), noteOf (msg.getNoteNumber()), 0.0f, normal (msg.getVelocity()), 0, -1 };
-            return e;
-        }
-        if (msg.isNoteOff())
-        {
-            e.type = Vst::Event::kNoteOffEvent;
-            e.noteOff = { channelOf (msg.getChannel()), noteOf (msg.getNoteNumber()), normal (msg.getVelocity()), -1, 0.0f };
-            return e;
-        }
-        if (msg.isSysEx())
+            // The old way to send what VST3 has no event of its own for: as a "CC out".
+            e.type = Vst::Event::kLegacyMIDICCOutEvent;
+            e.midiCCOut.controlNumber = (uint8) number;
+            e.midiCCOut.channel = (int8) vstChannel (msg.getChannel());
+            e.midiCCOut.value = (int8) value;
+            e.midiCCOut.value2 = (int8) value2;
+            return std::optional<Vst::Event> (e);
+        };
+        if (status == 0xf0)   // system exclusive: the whole message, F0 to F7
         {
             e.type = Vst::Event::kDataEvent;
+            e.data.type = Vst::DataEvent::kMidiSysEx;
             e.data.bytes = raw;
             e.data.size = (uint32) msg.getRawDataSize();
-            e.data.type = Vst::DataEvent::kMidiSysEx;
             return e;
         }
-        auto cc = [&] (Vst::CtrlNumber number, int value, int value2 = 0)
+        if (status == 0xf1) return legacy (Vst::kCtrlQuarterFrame, d[1] & 0x0f, 0);   // the value, not its piece's number
+        if (status >= 0xf0) return {};
+        const int16 channel = vstChannel ((status & 0x0f) + 1);
+        switch (status & 0xf0)
         {
-            e.type = Vst::Event::kLegacyMIDICCOutEvent;
-            e.midiCCOut = { (uint8) number, (int8) channelOf (msg.getChannel()), (int8) value, (int8) value2 };
-            return e;
-        };
-        if (msg.isChannelPressure()) return cc (Vst::kAfterTouch, msg.getChannelPressureValue());
-        if (msg.isPitchWheel()) return cc (Vst::kPitchBend, msg.getPitchWheelValue() & 0x7f, (msg.getPitchWheelValue() >> 7) & 0x7f);
-        if (msg.isProgramChange()) return cc (Vst::kCtrlProgramChange, msg.getProgramChangeNumber());
-        if (msg.isController()) return cc ((Vst::CtrlNumber) msg.getControllerNumber(), msg.getControllerValue());
-        if (msg.isQuarterFrame()) return cc (Vst::kCtrlQuarterFrame, msg.getQuarterFrameValue());
-        if (msg.isAftertouch())
-        {
-            e.type = Vst::Event::kPolyPressureEvent;
-            e.polyPressure = { channelOf (msg.getChannel()), noteOf (msg.getNoteNumber()), normal (msg.getAfterTouchValue()), -1 };
-            return e;
-        }
-        return {};
-    }
-
-    static std::optional<kf::midi::Message> midiOf (const Vst::Event& e)
-    {
-        switch (e.type)
-        {
-            case Vst::Event::kNoteOnEvent:
-                return kf::midi::Message::noteOn (channelOf (e.noteOn.channel), noteOf (e.noteOn.pitch), (uint8) midiValue (e.noteOn.velocity));
-            case Vst::Event::kNoteOffEvent:
-                return kf::midi::Message::noteOff (channelOf (e.noteOff.channel), noteOf (e.noteOff.pitch), (uint8) midiValue (e.noteOff.velocity));
-            case Vst::Event::kPolyPressureEvent:
-                return kf::midi::Message::aftertouchChange (channelOf (e.polyPressure.channel), noteOf (e.polyPressure.pitch), (uint8) midiValue (e.polyPressure.pressure));
-            case Vst::Event::kDataEvent:
-                if (e.data.size >= 2 && e.data.bytes != nullptr && e.data.bytes[0] == 0xf0 && e.data.bytes[e.data.size - 1] == 0xf7)
-                    return kf::midi::Message::createSysExMessage (e.data.bytes + 1, (int) e.data.size - 2);
-                return {};
-            case Vst::Event::kLegacyMIDICCOutEvent:
-            {
-                const auto& c = e.midiCCOut;
-                const int ch = channelOf ((int16) c.channel);
-                if (c.controlNumber <= 127) return kf::midi::Message::controllerEvent (ch, noteOf ((int16) c.controlNumber), noteOf ((int16) c.value));
-                switch (c.controlNumber)
+            case 0x90:
+                if (d[2] != 0)
                 {
-                    case Vst::kAfterTouch: return kf::midi::Message::channelPressureChange (ch, noteOf ((int16) c.value));
-                    case Vst::kPitchBend: return kf::midi::Message::pitchWheel (ch, (c.value & 0x7f) | ((c.value2 & 0x7f) << 7));
-                    case Vst::kCtrlProgramChange: return kf::midi::Message::programChange (ch, noteOf ((int16) c.value));
-                    case Vst::kCtrlQuarterFrame: return kf::midi::Message::quarterFrame (noteOf ((int16) c.value) >> 4, c.value & 0xf);
-                    case Vst::kCtrlPolyPressure: return kf::midi::Message::aftertouchChange (ch, noteOf ((int16) c.value), noteOf ((int16) c.value2));
-                    default: return {};
+                    e.type = Vst::Event::kNoteOnEvent;
+                    e.noteOn.channel = channel;
+                    e.noteOn.pitch = sevenBits (d[1]);
+                    e.noteOn.velocity = toUnit (d[2]);
+                    e.noteOn.noteId = -1;
+                    return e;
                 }
+                [[fallthrough]];   // a note-on at velocity 0 is a note-off
+            case 0x80:
+                e.type = Vst::Event::kNoteOffEvent;
+                e.noteOff.channel = channel;
+                e.noteOff.pitch = sevenBits (d[1]);
+                e.noteOff.velocity = toUnit (d[2]);
+                e.noteOff.noteId = -1;
+                return e;
+            case 0xa0:
+                e.type = Vst::Event::kPolyPressureEvent;
+                e.polyPressure.channel = channel;
+                e.polyPressure.pitch = sevenBits (d[1]);
+                e.polyPressure.pressure = toUnit (d[2]);
+                e.polyPressure.noteId = -1;
+                return e;
+            case 0xb0: return legacy (d[1], d[2], 0);
+            case 0xc0: return legacy (Vst::kCtrlProgramChange, d[1], 0);
+            case 0xd0: return legacy (Vst::kAfterTouch, d[1], 0);
+            case 0xe0:
+            {
+                const int bend = d[1] | (d[2] << 7);   // its low seven bits, then its high
+                return legacy (Vst::kPitchBend, bend & 0x7f, (bend >> 7) & 0x7f);
             }
             default: return {};
         }
+    }
+
+    // An event the plug-in sent, as a message; none for one MIDI can't carry.
+    static std::optional<kf::midi::Message> midiOf (const Vst::Event& e)
+    {
+        using M = kf::midi::Message;
+        if (e.type == Vst::Event::kNoteOnEvent)
+            return M::noteOn (midiChannel (e.noteOn.channel), sevenBits (e.noteOn.pitch), fromUnit (e.noteOn.velocity));
+        if (e.type == Vst::Event::kNoteOffEvent)
+            return M::noteOff (midiChannel (e.noteOff.channel), sevenBits (e.noteOff.pitch), fromUnit (e.noteOff.velocity));
+        if (e.type == Vst::Event::kPolyPressureEvent)
+            return M::aftertouchChange (midiChannel (e.polyPressure.channel), sevenBits (e.polyPressure.pitch), fromUnit (e.polyPressure.pressure));
+        if (e.type == Vst::Event::kDataEvent)
+        {
+            // A whole system exclusive message (F0 ... F7), whatever kind of data it says it is.
+            const auto* b = e.data.bytes;
+            const auto n = e.data.size;
+            if (b == nullptr || n < 2 || b[0] != 0xf0 || b[n - 1] != 0xf7) return {};
+            return M::createSysExMessage (b + 1, (int) n - 2);
+        }
+        if (e.type != Vst::Event::kLegacyMIDICCOutEvent) return {};
+        const auto& cc = e.midiCCOut;
+        const int channel = midiChannel (cc.channel);
+        const int value = sevenBits (cc.value), value2 = sevenBits (cc.value2);
+        if (cc.controlNumber < 128) return M::controllerEvent (channel, cc.controlNumber, value);
+        if (cc.controlNumber == Vst::kAfterTouch) return M::channelPressureChange (channel, value);
+        if (cc.controlNumber == Vst::kPitchBend) return M::pitchWheel (channel, (cc.value & 0x7f) | ((cc.value2 & 0x7f) << 7));
+        if (cc.controlNumber == Vst::kCtrlProgramChange) return M::programChange (channel, value);
+        if (cc.controlNumber == Vst::kCtrlQuarterFrame) return M::quarterFrame (value >> 4, cc.value & 0x0f);
+        if (cc.controlNumber == Vst::kCtrlPolyPressure) return M::aftertouchChange (channel, value, value2);
+        return {};
     }
 
     //==========================================================================
@@ -1350,7 +1372,7 @@ private:
 //==============================================================================
 #if KF_LINUX || KF_BSD
 // What a plug-in's window on Linux asks of the host: its files watched and its
-// timers run on Kalibre's message thread (as JUCE's hosting does).
+// timers run on Kalibre's message thread.
 class RunLoop : public Linux::IRunLoop
 {
 public:
@@ -1417,8 +1439,7 @@ class RunLoop {};
 //==============================================================================
 // The plug-in's own window (0199 layer 4): its view given the view Kalibre made
 // for it (kf::ui::NativeChild: an NSView, an HWND, an X11 window), which
-// Kalibre's window puts where it shows it; sized in the plug-in's own pixels,
-// as JUCE's hosting sizes it (VST3PluginWindow).
+// Kalibre's window puts where it shows it; sized in the plug-in's own pixels.
 class OwnView final : public kf::plugins::PluginView, public IPlugFrame, public RunLoop
 {
 public:
@@ -1521,12 +1542,12 @@ private:
 
     ViewRect toPlugin (int width, int height) const
     {
-        const auto s = nativeScale;   // (JUCE's Desktop scale, which Kalibre never sets, was 1)
+        const auto s = nativeScale;   // the screen's own scale only
         return { 0, 0, kf::roundToInt ((float) width * s), kf::roundToInt ((float) height * s) };
     }
     void toPoints (const ViewRect& v, int& width, int& height) const
     {
-        const auto s = nativeScale;   // (JUCE's Desktop scale, which Kalibre never sets, was 1)
+        const auto s = nativeScale;   // the screen's own scale only
         width = kf::largest (10, kf::roundToInt ((float) v.right / s));
         height = kf::largest (10, kf::roundToInt ((float) v.bottom / s));
     }
@@ -1573,11 +1594,11 @@ tresult PLUGIN_API Handler::beginEdit (Vst::ParamID id) { return owner.beginGest
 tresult PLUGIN_API Handler::performEdit (Vst::ParamID id, Vst::ParamValue v) { return owner.edited (id, v); }
 tresult PLUGIN_API Handler::setDirty (TBool needsSave) { if (needsSave) owner.dirty(); return kResultOk; }
 
-// A plug-in's right-click menu, shown by Kalibre (Steinberg's IContextMenu), as JUCE's hosting
-// shows it: only the plug-in's own items, a group a submenu (greyed when its start is marked
+// A plug-in's right-click menu, shown by Kalibre (Steinberg's IContextMenu): only the
+// plug-in's own items, a group a submenu (greyed when its start is marked
 // so, as the standard's group start always is), at the place in its view it names; the
-// chosen one told to its target. JUCE's quirks kept: an item is found by its tag, not by
-// its place, and a tag of 0 is answered as one.
+// chosen one told to its target. An item is found by its tag, not by its place, and a
+// tag of 0 is answered as one, as plug-ins have always been told.
 struct ContextMenu final : public Counted<Vst::IContextMenu>
 {
     Instance& owner;
@@ -1612,36 +1633,36 @@ struct ContextMenu final : public Counted<Vst::IContextMenu>
         result = {};
         return kResultFalse;
     }
-    tresult PLUGIN_API popup (UCoord x, UCoord y) override
+    // The items from `next` on put in `menu`, a group's in a submenu of its own, until the
+    // end of the group it's in (true) or of the list (false). A group's end with none
+    // open is passed over; a group never ended is left out, with all that comes after it.
+    bool fill (kf::ui::Menu& menu, std::size_t& next, bool inGroup)
     {
-        // Built as JUCE's builds its menu: a stack of submenus, each closed at its group's end.
-        std::vector<kf::ui::Menu> menus (1);
-        std::vector<const Item*> groups;
-        for (auto& e : items)
+        while (next < items.size())
         {
-            const auto& item = e.item;
-            if (has (item.flags, Item::kIsGroupStart & ~Item::kIsDisabled))
+            const auto& item = items[next++].item;
+            const bool enabled = ! has (item.flags, Item::kIsDisabled), ticked = has (item.flags, Item::kIsChecked);
+            if ((item.flags & (Item::kIsGroupStart & ~Item::kIsDisabled)) != 0)   // its own bit, greyed or not
             {
-                groups.push_back (&item);
-                menus.emplace_back();
+                kf::ui::Menu group;
+                if (! fill (group, next, true)) return false;
+                menu.addSubMenu (text (item.name), std::move (group), enabled, ticked);
             }
             else if (has (item.flags, Item::kIsGroupEnd))
             {
-                if (! groups.empty() && menus.size() >= 2)
-                {
-                    auto sub = std::move (menus.back());
-                    menus.pop_back();
-                    menus.back().addSubMenu (text (groups.back()->name), std::move (sub),
-                                             ! has (groups.back()->flags, Item::kIsDisabled), has (groups.back()->flags, Item::kIsChecked));
-                    groups.pop_back();
-                }
+                if (inGroup) return true;
             }
-            else if (has (item.flags, Item::kIsSeparator))
-                menus.back().addSeparator();
-            else
-                menus.back().addItem (item.tag != 0 ? (int) item.tag : zeroTag, text (item.name),
-                                      ! has (item.flags, Item::kIsDisabled), has (item.flags, Item::kIsChecked));
+            else if (has (item.flags, Item::kIsSeparator)) menu.addSeparator();
+            else menu.addItem (item.tag != 0 ? (int) item.tag : zeroTag, text (item.name), enabled, ticked);
         }
+        return false;
+    }
+
+    tresult PLUGIN_API popup (UCoord x, UCoord y) override
+    {
+        kf::ui::Menu menu;
+        std::size_t next = 0;
+        fill (menu, next, false);
         // At its place in the plug-in's window; at the pointer when it has none open.
         IPtr<ContextMenu> self (this);
         auto chosen = [self] (int result)
@@ -1658,7 +1679,7 @@ struct ContextMenu final : public Counted<Vst::IContextMenu>
         if (auto* editor = owner.holder != nullptr ? owner.holder->getActiveEditor() : nullptr)
         {
             auto* shown = dynamic_cast<PluginViewEditor*> (editor);
-           #if KF_WINDOWS   // per-monitor DPI awareness, which Kalibre asks for as JUCE did (kf::ui::askForSharpScreens)
+           #if KF_WINDOWS   // per-monitor DPI awareness, which Kalibre asks for (kf::ui::askForSharpScreens)
             if (const float s = shown != nullptr ? shown->pluginView().area().pixelsPerPoint() : editor->pixelScale(); s > 0)
             {
                 x = kf::roundToInt (x / s);
@@ -1668,10 +1689,10 @@ struct ContextMenu final : public Counted<Vst::IContextMenu>
             // Where its view is on the screen, in whatever window it's in.
             const kf::ui::View& view = shown != nullptr ? (const kf::ui::View&) shown->pluginView().area() : (const kf::ui::View&) *editor;
             const auto at = uikf::screenArea (view).value_or (kf::draw::IntRect());
-            uikf::showAt (menus.front(), at.translated ((int) x, (int) y).withSize (1, 1), chosen);
+            uikf::showAt (menu, at.translated ((int) x, (int) y).withSize (1, 1), chosen);
         }
         else
-            uikf::show (menus.front(), chosen);
+            uikf::show (menu, chosen);
         return kResultOk;
     }
 };
