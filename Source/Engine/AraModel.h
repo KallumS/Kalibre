@@ -1,8 +1,6 @@
 // Kalibre's own ARA document model, as a host keeps it (0199 layer 7, piece 5c,
-// step 8): JUCE's ARA host model (juce_ARAHosting, JUCE 9.0.5: ARAEditGuard,
-// ARAHostModel, ARAHostDocumentController), ported rule for rule onto ARA's own
-// host library (AGPLv3, as JUCE's). TestAraModel.cpp holds it to JUCE's, call for
-// call, on a document that writes down what it's asked.
+// step 8), on ARA's own host library. TestAraModel.cpp holds it to the kept
+// answers, call for call, on a document that writes down what it's asked.
 //
 // Each object here is made in the plug-in's document as it's made, and taken out
 // of it as it goes. Each change puts the document in its editable state, and only
@@ -32,13 +30,13 @@ namespace kal::ara
 //==============================================================================
 // An ARA struct sized as this SDK has it up to and including `member` (ARA's
 // structSize, which tells a plug-in which fields it was given), the fields after
-// structSize given in order (JUCE's makeARASizedStruct).
+// structSize given in order.
 #if defined (__clang__) || defined (__GNUC__)
  #pragma GCC diagnostic push
  #pragma GCC diagnostic ignored "-Wmissing-field-initializers"
 #endif
 template <typename Obj, typename Member, typename... Ts>
-Obj sizedStruct (Member Obj::* member, Ts&&... ts)
+Obj sizedUpTo (Member Obj::* member, Ts&&... ts)
 {
     const Obj measured {};
     const auto upTo = (std::uintptr_t) (reinterpret_cast<const char*> (&(measured.*member)) - reinterpret_cast<const char*> (&measured));
@@ -50,7 +48,7 @@ Obj sizedStruct (Member Obj::* member, Ts&&... ts)
 
 //==============================================================================
 // Between something of Kalibre's (a pointer, a number) and an ARA host reference of
-// the same size, both ways, by its bytes (JUCE's ConversionFunctions). Add
+// the same size, both ways, by its bytes. Add
 // `using Converter = ConversionFunctions<ThisType*, ARA::ARAxxxHostRef>;` to a type.
 template <typename A, typename B>
 struct ConversionFunctions
@@ -62,8 +60,8 @@ struct ConversionFunctions
 
 //==============================================================================
 // The document in its editable state for as long as any guard of it lives: the
-// first guard begins editing, the last one ends it (JUCE's ARAEditGuard; counted
-// for every document at once, under one lock, as JUCE's is).
+// first guard begins editing, the last one ends it (counted for every document
+// at once, under one lock).
 class EditGuard
 {
 public:
@@ -77,41 +75,39 @@ private:
 };
 
 //==============================================================================
-// One object in the plug-in's document, taken out of it (in an edit) when this
-// goes (JUCE's ManagedARAHandle). Used through the classes below.
-template <typename Base, typename PtrIn>
-class ManagedHandle
+// Kalibre's hold on one object in the plug-in's document: the plug-in's ref of it, taken
+// out of the document (in an edit) when this goes. Each kind below is one, its own
+// `destroy` the call that takes it out.
+template <typename Kind, typename Ref>
+class InDocument
 {
 public:
-    using Ptr = PtrIn;
+    using Ptr = Ref;
 
-    ManagedHandle (ARA::Host::DocumentController& dc, Ptr ptr) noexcept
-        : handle (ptr, Deleter { dc }) {}
+    InDocument (ARA::Host::DocumentController& dc, Ptr ptr) noexcept : ref (ptr, TakeOut { dc }) {}
 
-    auto& getDocumentController() const { return handle.get_deleter().documentController; }
-    Ptr getPluginRef() const { return handle.get(); }
+    auto& getDocumentController() const { return ref.get_deleter().document; }
+    Ptr getPluginRef() const { return ref.get(); }
 
 private:
-    struct Deleter
+    struct TakeOut
     {
         void operator() (Ptr ptr) const noexcept
         {
-            const EditGuard guard (documentController);
-            Base::destroy (documentController, ptr);
+            const EditGuard guard (document);
+            Kind::destroy (document, ptr);
         }
-
-        ARA::Host::DocumentController& documentController;
+        ARA::Host::DocumentController& document;
     };
-
-    std::unique_ptr<std::remove_pointer_t<Ptr>, Deleter> handle;
+    std::unique_ptr<std::remove_pointer_t<Ptr>, TakeOut> ref;
 };
 
 //==============================================================================
 // A recording (ARA's audio source), made in an edit.
-class AudioSource : public ManagedHandle<AudioSource, ARA::ARAAudioSourceRef>
+class AudioSource : public InDocument<AudioSource, ARA::ARAAudioSourceRef>
 {
 public:
-    static auto getEmptyProperties() { return sizedStruct (&ARA::ARAAudioSourceProperties::merits64BitSamples); }
+    static auto getEmptyProperties() { return sizedUpTo (&ARA::ARAAudioSourceProperties::merits64BitSamples); }
 
     AudioSource (ARA::ARAAudioSourceHostRef, ARA::Host::DocumentController&, const ARA::ARAAudioSourceProperties&);
 
@@ -122,10 +118,10 @@ public:
 };
 
 // What the plug-in does to a recording (ARA's audio modification), made in an edit.
-class AudioModification : public ManagedHandle<AudioModification, ARA::ARAAudioModificationRef>
+class AudioModification : public InDocument<AudioModification, ARA::ARAAudioModificationRef>
 {
 public:
-    static auto getEmptyProperties() { return sizedStruct (&ARA::ARAAudioModificationProperties::persistentID); }
+    static auto getEmptyProperties() { return sizedUpTo (&ARA::ARAAudioModificationProperties::persistentID); }
 
     AudioModification (ARA::ARAAudioModificationHostRef, ARA::Host::DocumentController&, AudioSource&,
                        const ARA::ARAAudioModificationProperties&);
@@ -139,12 +135,12 @@ private:
     AudioSource& source;
 };
 
-// Told when a region goes (JUCE's DeletionListener): how a renderer's list of
-// regions hears of it.
-struct DeletionListener
+// A region and the lists of regions given to renderers each keep the other, and each is
+// told to forget the other when it goes first.
+struct GoneListener
 {
-    virtual ~DeletionListener() = default;
-    virtual void removeListener (DeletionListener& other) noexcept = 0;
+    virtual ~GoneListener() = default;
+    virtual void forget (GoneListener& other) noexcept = 0;
 };
 
 // A stretch of a modification played on the timeline (ARA's playback region), made
@@ -152,28 +148,28 @@ struct DeletionListener
 class PlaybackRegion
 {
 public:
-    static auto getEmptyProperties() { return sizedStruct (&ARA::ARAPlaybackRegionProperties::color); }
+    static auto getEmptyProperties() { return sizedUpTo (&ARA::ARAPlaybackRegionProperties::color); }
 
     PlaybackRegion (ARA::ARAPlaybackRegionHostRef, ARA::Host::DocumentController&, AudioModification&,
                     const ARA::ARAPlaybackRegionProperties&);
     ~PlaybackRegion();
 
     void update (const ARA::ARAPlaybackRegionProperties&);
-    void addListener (DeletionListener&);
+    void addListener (GoneListener&);
     AudioModification& getAudioModification() const;
     ARA::ARAPlaybackRegionRef getPluginRef() const noexcept;
-    DeletionListener& getDeletionListener() const noexcept;
+    GoneListener& goneListener() const noexcept;
 
 private:
-    class Impl;
-    std::unique_ptr<Impl> impl;
+    class Kept;
+    std::unique_ptr<Kept> kept;
 };
 
 // The song's tempo and bars (ARA's musical context), made in an edit.
-class MusicalContext : public ManagedHandle<MusicalContext, ARA::ARAMusicalContextRef>
+class MusicalContext : public InDocument<MusicalContext, ARA::ARAMusicalContextRef>
 {
 public:
-    static auto getEmptyProperties() { return sizedStruct (&ARA::ARAMusicalContextProperties::color); }
+    static auto getEmptyProperties() { return sizedUpTo (&ARA::ARAMusicalContextProperties::color); }
 
     MusicalContext (ARA::ARAMusicalContextHostRef, ARA::Host::DocumentController&, const ARA::ARAMusicalContextProperties&);
 
@@ -183,10 +179,10 @@ public:
 };
 
 // A track's regions (ARA's region sequence), made in an edit.
-class RegionSequence : public ManagedHandle<RegionSequence, ARA::ARARegionSequenceRef>
+class RegionSequence : public InDocument<RegionSequence, ARA::ARARegionSequenceRef>
 {
 public:
-    static auto getEmptyProperties() { return sizedStruct (&ARA::ARARegionSequenceProperties::color); }
+    static auto getEmptyProperties() { return sizedUpTo (&ARA::ARARegionSequenceProperties::color); }
 
     RegionSequence (ARA::ARARegionSequenceHostRef, ARA::Host::DocumentController&, const ARA::ARARegionSequenceProperties&);
 
@@ -196,88 +192,76 @@ public:
 };
 
 //==============================================================================
-// The regions given to one of a plug-in's renderers (JUCE's PlaybackRegionRegistry).
-// A region added is given to the renderer (when there is one); taken out by
-// remove, by the region going, or by this going, whichever is first. Regions are
-// added and removed while the plug-in is stopped, as ARA asks.
+// The regions given to one of a plug-in's renderers. A region added is given to the
+// renderer (when there is one); taken out by remove, by the region going, or by this
+// going, whichever is first. Regions are added and removed while the plug-in is stopped,
+// as ARA asks.
 template <typename RendererRef, typename Interface>
-class PlaybackRegionRegistry
+class RegionsGiven
 {
 public:
-    PlaybackRegionRegistry() = default;
+    RegionsGiven() = default;
+    RegionsGiven (RendererRef renderer, const Interface* calls) : held (std::make_unique<Held> (renderer, calls)) {}
 
-    PlaybackRegionRegistry (RendererRef rendererRefIn, const Interface* interfaceIn)
-        : registry (std::make_unique<Registry> (rendererRefIn, interfaceIn)) {}
-
-    void add    (PlaybackRegion& region) { registry->add    (region); }
-    void remove (PlaybackRegion& region) { registry->remove (region); }
-    bool isValid() { return registry->isValid(); }
+    void add (PlaybackRegion& region) { held->add (region); }
+    void remove (PlaybackRegion& region) { held->takeOut (region.goneListener()); }
+    bool isValid() { return held->isValid(); }
 
 private:
-    class Registry : private DeletionListener
+    class Held : private GoneListener
     {
     public:
-        Registry (RendererRef rendererRefIn, const Interface* interfaceIn)
-            : rendererRef (rendererRefIn), rendererInterface (interfaceIn) {}
+        Held (RendererRef r, const Interface* c) : renderer (r), calls (c) {}
+        Held (const Held&) = delete;
+        Held& operator= (const Held&) = delete;
 
-        Registry (const Registry&) = delete;
-        Registry (Registry&&) noexcept = delete;
-        Registry& operator= (const Registry&) = delete;
-        Registry& operator= (Registry&&) noexcept = delete;
-
-        // Each region still held is taken out, from the front until none are left. (JUCE's
-        // walked its list while taking them off it, which breaks the walk: a crash with two
-        // or more. TestAraModel.cpp.)
-        ~Registry() override
+        // Every region still held taken out, the first in the list each time until none
+        // are left (a walk along the list would break as it's taken from: two or more
+        // crashed, TestAraModel.cpp).
+        ~Held() override
         {
             while (! regions.empty())
-                doRemoveListener (*regions.begin()->first);
+                takeOut (*regions.begin()->first);
         }
 
-        bool isValid() { return rendererRef != nullptr && rendererInterface != nullptr; }
+        bool isValid() { return renderer != nullptr && calls != nullptr; }
 
         void add (PlaybackRegion& region)
         {
-            if (isValid())
-                rendererInterface->addPlaybackRegion (rendererRef, region.getPluginRef());
-
-            regions.emplace (&region.getDeletionListener(), region.getPluginRef());
+            if (isValid()) calls->addPlaybackRegion (renderer, region.getPluginRef());
+            regions.emplace (&region.goneListener(), region.getPluginRef());
             region.addListener (*this);
         }
 
-        void remove (PlaybackRegion& region) { doRemoveListener (region.getDeletionListener()); }
-
-    private:
-        void doRemoveListener (DeletionListener& listener) noexcept
+        // The region forgets this list, then this list it.
+        void takeOut (GoneListener& region) noexcept
         {
-            listener.removeListener (*this);
-            removeListener (listener);
+            region.forget (*this);
+            forget (region);
         }
 
-        void removeListener (DeletionListener& listener) noexcept override
+    private:
+        // A region gone (or taken out): the renderer told, if it has it.
+        void forget (GoneListener& region) noexcept override
         {
-            const auto it = regions.find (&listener);
+            const auto it = regions.find (&region);
             if (it == regions.end()) return;
-
-            if (isValid())
-                rendererInterface->removePlaybackRegion (rendererRef, it->second);
-
+            if (isValid()) calls->removePlaybackRegion (renderer, it->second);
             regions.erase (it);
         }
 
-        RendererRef rendererRef = nullptr;
-        const Interface* rendererInterface = nullptr;
-        std::map<DeletionListener*, ARA::ARAPlaybackRegionRef> regions;
+        RendererRef renderer = nullptr;
+        const Interface* calls = nullptr;
+        std::map<GoneListener*, ARA::ARAPlaybackRegionRef> regions;
     };
 
-    std::unique_ptr<Registry> registry;
+    std::unique_ptr<Held> held;
 };
 
-using PlaybackRendererInterface = PlaybackRegionRegistry<ARA::ARAPlaybackRendererRef, ARA::ARAPlaybackRendererInterface>;
-using EditorRendererInterface   = PlaybackRegionRegistry<ARA::ARAEditorRendererRef,   ARA::ARAEditorRendererInterface>;
+using PlaybackRendererInterface = RegionsGiven<ARA::ARAPlaybackRendererRef, ARA::ARAPlaybackRendererInterface>;
+using EditorRendererInterface   = RegionsGiven<ARA::ARAEditorRendererRef,   ARA::ARAEditorRendererInterface>;
 
-// A plug-in joined to a document (ARA's plug-in extension instance), and its
-// renderers (JUCE's PlugInExtensionInstance).
+// A plug-in joined to a document (ARA's plug-in extension instance), and its renderers.
 class PlugInExtensionInstance final
 {
 public:
@@ -295,7 +279,7 @@ private:
 //==============================================================================
 // The document, made by a plug-in's ARA factory, and Kalibre's side of it: how
 // the plug-in reads the audio, keeps its archive, reads the tempo, tells Kalibre
-// what changed and asks it to play (JUCE's ARAHostDocumentController). The factory
+// what changed and asks it to play. The factory
 // is held as long as the document; a plug-in joins it with the document's ref
 // (getDocumentController().getRef()).
 class Document final
@@ -314,9 +298,9 @@ public:
     ARA::Host::DocumentController& getDocumentController() const;
 
 private:
-    class Impl;
-    std::unique_ptr<Impl> impl;
-    explicit Document (std::unique_ptr<Impl>&&);
+    class Parts;
+    std::unique_ptr<Parts> parts;
+    explicit Document (std::unique_ptr<Parts>&&);
 };
 } // namespace kal::ara
 

@@ -197,6 +197,7 @@ code; then the C list looked at; then Kalibre's licence the GPL v3.**
   Step 9: the window written again (`Window.cpp`: the pointer's watchers told by one call, a click's count and a drag each a function, Tab's and a screen reader's order one walk). Step 9 done.
   Step 10: the device's panel (`DevicePanel`) and the list of its controls (`GenericPanel`) written again.
   Step 10: a device's sets of channels written again (`DeviceInstance.cpp`; 2,316 kept answers the same).
+  Step 10: ARA's document model written again (`AraModel`; call for call the same).
 - Build 926 (step 7's end) failed on Windows alone: its machine was the first Intel one
   (every other run AMD), and libopus's approximate sums round apart on the two makers, so
   its Opus bytes weren't the kept ones (Build 927, on AMD, had them all). The musician's

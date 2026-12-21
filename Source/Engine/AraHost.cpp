@@ -123,8 +123,8 @@ bool araAvailable() { return true; }
 namespace
 {
 //==============================================================================
-// ARA set up once for each factory while anything uses it, and let go after, as
-// JUCE's hosting does (getOrCreateARAFactory): two documents of one plug-in share it.
+// ARA set up once for each factory while anything uses it, and let go after: two
+// documents of one plug-in share it.
 std::shared_ptr<const ARA::ARAFactory> sharedFactory (const ARA::ARAFactory* f)
 {
     static std::map<const ARA::ARAFactory*, std::weak_ptr<const ARA::ARAFactory>> inUse;

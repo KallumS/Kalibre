@@ -168,7 +168,7 @@ every row passes on all three systems and by hand with real plug-ins.
 | 64-bit processing, note expression, surround layouts beyond mono and stereo (VST3) | — (Kalibre plays at 32 bits, its tracks in stereo; JUCE's hosting drops note expression from a plug-in too) | passes | not used by Kalibre |
 | No JUCE in the hosts: Kalibre's own description, words, message-thread lock, ARA switch (`KALIBRE_HOSTS_ARA`) | every row above, run again (0199 layer 7, piece 5c); the lock "messages (0199, layer 7, piece 5c): Kalibre's own lock of the message thread…"; an AU's identifier "AudioUnit:…" as JUCE's wrote it | passes | passes (Mac) |
 | ARA (Melodyne): the factory from the ARA class of the audio class's name, joined to Kalibre's document through the component (VST3) or the unit's property (AU), in Kalibre and apart | "ARA (0199, layer 4): through Kalibre's own VST3 hosting…" (the test plug-in cancels against JUCE's hosting to silence, the same edit, either's opens in the other); every "ARA" test with `KALIBRE_OWN_HOSTING=vst3,au`; both ways | passes | passes (Mac; the AU by hand with Melodyne) |
-| ARA's document model (Kalibre's own, `AraModel.h`, JUCE's `ARAHostModel` ported): each object made, changed and taken out in an edit, edits only round the outermost guard, regions taken from renderers however that ends, the document and its factory let go in JUCE's order; a renderer let go first takes out each region it holds (JUCE's crashes there with two or more) | "ARA (0199, layer 7, piece 5c, step 8): Kalibre's own ARA document model asks a plug-in's document what JUCE's does…" (call for call on a pretend document, proved by breaking it twice); "…a plug-in's renderer let go while it still holds regions…" (Kalibre's alone; crashed first); every "ARA" test, JUCE's hosting's plug-in now on Kalibre's model too (`Tests/App/JuceAra.cpp`) | passes | passes (Mac) |
+| ARA's document model (Kalibre's own, `AraModel.h`): each object made, changed and taken out in an edit, edits only round the outermost guard, regions taken from renderers however that ends, the document and its factory let go in JUCE's order; a renderer let go first takes out each region it holds (JUCE's crashes there with two or more) | "ARA (0199, layer 7, piece 5c, step 8): Kalibre's own ARA document model asks a plug-in's document what JUCE's does…" (call for call on a pretend document, proved by breaking it twice); "…a plug-in's renderer let go while it still holds regions…" (Kalibre's alone; crashed first); every "ARA" test, JUCE's hosting's plug-in now on Kalibre's model too (`Tests/App/JuceAra.cpp`) | passes | passes (Mac) |
 
 ## Measures
 
@@ -240,3 +240,8 @@ it once plug-ins apart use it.
   A test holds the model to JUCE's call for call on a pretend document.
   Found in JUCE's: a renderer let go while it holds two or more regions
   crashes; Kalibre's takes each out (a test that crashed first).
+- 21 December 2026 (0201, step 10): ARA's document model written again:
+  Kalibre's hold on an object in the plug-in's document (`InDocument`), the
+  regions given to a renderer (`RegionsGiven`) and the document's parts in
+  its own words, each object made in an edit by one helper, every call in
+  the same order. Its tests pass unchanged.
