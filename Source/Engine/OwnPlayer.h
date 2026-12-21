@@ -1,15 +1,14 @@
 /*
     OwnPlayer - the sound card's blocks played through Kalibre's graph, on
-    Kalibre's own buffers and MIDI (stage 6, decision 0199, layer 3), in place
-    of JUCE's AudioProcessorPlayer, which does the same with JUCE's.
+    Kalibre's own buffers and MIDI (stage 6, decision 0199, layer 3).
 
-    As JUCE's: the graph is given the device's channels (or the nearest layout
-    it takes), prepared when the device starts and let go when it stops; each
+    The graph is given the device's channels (or the nearest layout it
+    takes), prepared when the device starts and let go when it stops; each
     block, the device's outputs are the graph's buffer (more channels, if it
     has more, from a buffer of its own), the inputs copied in (one input to
     every channel the graph takes in; none, silence), outputs the graph
     doesn't fill silenced; the MIDI that came since the last block placed in
-    it by Kalibre's own collector (kf::midi::Collector, JUCE's sums, no lock);
+    it by Kalibre's own collector (kf::midi::Collector, no lock);
     nothing played while the graph is suspended. The graph has its own play
     head (the engine), so no other is given it.
 
@@ -62,7 +61,7 @@ public:
         if (old != nullptr) old->releaseResources();
     }
 
-    // As JUCE's player's audioDeviceAboutToStart.
+    // The device is starting: the graph prepared for its rate, block and channels.
     void aboutToStart (double sampleRate, int blockSize, int inputs, int outputs)
     {
         const kf::ScopedLock sl (lock);
@@ -90,7 +89,7 @@ public:
         temp.setSize (1, 1);
     }
 
-    // The device's thread: one block (JUCE's audioDeviceIOCallbackWithContext).
+    // The device's thread: one block.
     void play (const float* const* ins, int numIns, float* const* outs, int numOuts, int n)
     {
         const kf::ScopedLock sl (lock);
@@ -124,8 +123,8 @@ public:
 private:
     struct Channels { int ins = 0, outs = 0; };
 
-    // JUCE's findMostSuitableLayout, for the graph: it takes any channels in its one
-    // set each way (JUCE's graph never said otherwise), so the device's own.
+    // The layout nearest the device's that the graph takes: it takes any channels in its
+    // one set each way, so the device's own.
     Channels suitableFor (const ParallelGraph&) const { return deviceChannels; }
 
     void resize()

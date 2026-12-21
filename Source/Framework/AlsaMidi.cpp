@@ -1,6 +1,6 @@
-// kf::alsamidi: see AlsaMidi.h and docs/framework/alsamidi.md. Lists ports as JUCE's
-// ALSA MIDI does (juce_Midi_linux.cpp, findEndpoints, and the old-style lists made from
-// its endpoints), so names and identifiers agree.
+// kf::alsamidi: see AlsaMidi.h and docs/framework/alsamidi.md. Lists ports by the names
+// and identifiers Kalibre has always given them on Linux, so a song's saved ports and
+// the musician's chosen ones are found again.
 #include "AlsaMidi.h"
 
 #if defined(__linux__) && defined(KF_HAS_ALSA)
@@ -65,8 +65,8 @@ struct Seq
     int client() const { return snd_seq_client_id (seq); }
 };
 
-// One listed endpoint, as JUCE keeps it: keyed by (source id, destination id), up to
-// 16 groups, each with a name for each direction.
+// One listed endpoint: keyed by (source id, destination id), up to 16 groups, each with
+// a name for each direction. Listed in the keys' order, one endpoint per key.
 struct Endpoint
 {
     std::string src[16], dst[16], srcName[16], dstName[16];
@@ -85,7 +85,7 @@ Endpoints findEndpoints (snd_seq_t* seq)
     snd_seq_port_info_t* port = nullptr;
     snd_seq_client_info_alloca (&client);
     snd_seq_port_info_alloca (&port);
-    // From client 0 onwards, as JUCE's (which leaves it at 0: the System client isn't listed).
+    // From the client after 0 onwards: the System client (0) isn't listed.
     while (snd_seq_query_next_client (seq, client) == 0)
     {
         const int clientId = snd_seq_client_info_get_client (client);
@@ -162,7 +162,7 @@ Endpoints findEndpoints (snd_seq_t* seq)
            #endif
             Endpoint e;
             const std::string name = snd_seq_port_info_get_name (port);
-            // As JUCE's proxy: an unknown direction is listed both ways, under an empty key.
+            // A port whose direction can't be told is listed both ways, under an empty key.
             if (sends || ! known) { e.src[0] = id; e.srcName[0] = name; }
             if (receives || ! known) { e.dst[0] = id; e.dstName[0] = name; }
             const auto key = ! known ? std::make_pair (std::string(), std::string())
@@ -191,7 +191,7 @@ double secondsNow()
 {
     timespec t;
     clock_gettime (CLOCK_MONOTONIC, &t);
-    return (double) t.tv_sec + (double) (t.tv_nsec / 1000) * 0.000001;   // as JUCE's, in whole microseconds
+    return (double) t.tv_sec + (double) (t.tv_nsec / 1000) * 0.000001;   // in whole microseconds, as the other systems' MIDI times are
 }
 
 // A thread reading one client's events until stopped; each MIDI event decoded to bytes,

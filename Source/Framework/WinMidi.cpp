@@ -1,6 +1,6 @@
-// kf::winmidi: see WinMidi.h and docs/framework/winmidi.md. Lists ports as JUCE's WinMM
-// MIDI does (juce_Midi_windows.cpp, getDevices, and the old-style lists made from its
-// endpoints), so names and identifiers agree.
+// kf::winmidi: see WinMidi.h and docs/framework/winmidi.md. Lists WinMM's ports by the
+// names and identifiers Kalibre has always given them on Windows, so a song's saved
+// ports and the musician's chosen ones are found again.
 #include "WinMidi.h"
 
 #if defined(_WIN32)
@@ -45,8 +45,8 @@ double secondsNow()
     return (double) t.QuadPart * perTick;
 }
 
-// JUCE's StringArray::appendNumbersToDuplicates (false, false, "-", ""): the first of a
-// name stays, the later ones become "name-2", "name-3".
+// Names made different, in order: the first of a name stays, the later ones become
+// "name-2", "name-3" (and a name made so that's already further on is numbered in turn).
 void numberDuplicates (std::vector<std::string>& v)
 {
     for (std::size_t i = 0; i + 1 < v.size(); ++i)
@@ -110,8 +110,7 @@ std::vector<Found> find()
     }
     numberDuplicates (ids);
     numberDuplicates (names);
-    // In JUCE's order: its endpoints are kept by identifier (one the same as another is
-    // listed once, the first).
+    // In the identifiers' order, each once (one the same as another is listed once, the first).
     std::map<std::string, Found> byId;
     for (std::size_t k = 0; k < ids.size(); ++k) byId.emplace (ids[k], Found { indices[k], { names[k], ids[k] } });
     std::vector<Found> result;
@@ -173,7 +172,8 @@ struct Input::Impl
     double startMs = 0;
     std::atomic<bool> closing { false };
 
-    // WinMM's milliseconds since the start, on JUCE's clock, as JUCE corrects them.
+    // WinMM's milliseconds since the start, on Kalibre's clock: never later than now,
+    // and the start moved back 1 ms whenever one comes more than 2 ms ahead.
     double secondsOf (DWORD_PTR stamp)
     {
         double t = startMs + (double) stamp;
@@ -291,7 +291,7 @@ struct Output::Impl
             const auto* b = bytes + at;
             if (len > 3 || b[0] == 0xf0)
             {
-                // A long message, as JUCE sends it: handed over, then waited for (5 s at most).
+                // A long message: handed over, then waited for (5 s at most).
                 storage.assign ((const char*) b, (const char*) b + len);
                 hdr = {};
                 hdr.lpData = storage.data();

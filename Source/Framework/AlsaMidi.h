@@ -3,14 +3,14 @@
     own code (decision 0193, layer 6 of stage 2). docs/framework/alsamidi.md
     explains it in full.
 
-    Lists the sequencer's ports with the names and identifiers JUCE gives them
-    ("client-port", which songs keep), in JUCE's order; receives from a port
-    and sends to one, whole messages either way (a long system exclusive
-    message too, put back together), timed by the same clock as JUCE's
-    Time::getMillisecondCounterHiRes. The same shape as kf::coremidi, so
+    Lists the sequencer's ports with the names and identifiers Kalibre has
+    always given them ("client-port", which songs keep), in the same order;
+    receives from a port and sends to one, whole messages either way (a long
+    system exclusive message too, put back together), timed by the same
+    clock as kf::time::msCounterHiRes. The same shape as kf::coremidi, so
     Kalibre's adapter (kal::ownmidi) uses either.
 
-    No JUCE. Linux with ALSA only (the file is empty elsewhere). Listing and
+    Linux with ALSA only (the file is empty elsewhere). Listing and
     opening are for the message thread; what's received is told on the
     input's own thread, where nothing here allocates.
 */
@@ -30,7 +30,7 @@ namespace kf::alsamidi
 
 struct Port
 {
-    std::string name, identifier;   // as JUCE's MidiDeviceInfo has them
+    std::string name, identifier;   // the identifier is what songs keep
 };
 
 // Whether the sequencer is there (/dev/snd/seq; not on every machine).

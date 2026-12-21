@@ -1,18 +1,17 @@
 /*
-    kf::winmidi - Windows' MIDI ports, through WinMM (as Kalibre's JUCE build uses), in Kalibre's
-    own code (decision 0193, layer 6 of stage 2). docs/framework/winmidi.md
-    explains it in full.
+    kf::winmidi - Windows' MIDI ports, through WinMM, in Kalibre's own code
+    (decision 0193, layer 6 of stage 2). docs/framework/winmidi.md explains
+    it in full.
 
-    Lists the MIDI ports with the names and identifiers JUCE gives them
-    (the driver's interface path, which songs keep), in JUCE's order;
-    receives from a port
-    and sends to one, whole messages either way (a long system exclusive
-    message too, put back together), timed by the same clock as JUCE's
-    Time::getMillisecondCounterHiRes. WinMM can't make ports of its own, so
+    Lists the MIDI ports with the names and identifiers Kalibre has always
+    given them (the driver's interface path, which songs keep), in the same
+    order; receives from a port and sends to one, whole messages either way
+    (a long system exclusive message too, put back together), timed by the
+    same clock as kf::time::msCounterHiRes. WinMM can't make ports of its own, so
     there are no virtual ones here. The same shape as kf::coremidi, so
     Kalibre's adapter (kal::ownmidi) uses either.
 
-    No JUCE. Windows only (the file is empty elsewhere). Listing and
+    Windows only (the file is empty elsewhere). Listing and
     opening are for the message thread; what's received is told on the
     input's WinMM callback, where nothing here allocates.
 */
@@ -32,7 +31,7 @@ namespace kf::winmidi
 
 struct Port
 {
-    std::string name, identifier;   // as JUCE's MidiDeviceInfo has them
+    std::string name, identifier;   // the identifier is what songs keep
 };
 
 std::vector<Port> sources();
