@@ -183,3 +183,4 @@ code; then the C list looked at; then Kalibre's licence the GPL v3.**
   the words' memory made by one function).
   Step 8: `Heard.h` written again (a word's boundary one function for either direction).
   Step 8 done.
+  Step 9: the button, tick box, value range and slider written again (`Controls.cpp`).

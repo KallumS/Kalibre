@@ -733,6 +733,7 @@ private:
     void handleAbsoluteDrag (const Mouse&);
     void handleVelocityDrag (const Mouse&);
     bool isAbsoluteDragMode (Modifiers) const;
+    double keyStep() const;
     bool canDoubleClickToValue() const;
     void returnToDefault();
     void restoreMouseIfHidden();

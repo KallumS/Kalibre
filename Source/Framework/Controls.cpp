@@ -47,9 +47,8 @@ void Button::setDescription (const String& d) { givenDescription = d; describeAg
 
 void Button::describeAgain()
 {
-    // JUCE's: a radio button in a group, else a button (one that toggles has a tick).
-    const auto r = group != 0 ? Role::radio : ownRole;
-    describe (r, givenTitle.isEmpty() ? words : givenTitle, givenDescription);
+    // Heard as a radio button when it's in a group, else as itself; its title, else its words.
+    describe (group != 0 ? Role::radio : ownRole, givenTitle.isEmpty() ? words : givenTitle, givenDescription);
 }
 
 void Button::setClickingTogglesState (bool t)
@@ -74,54 +73,63 @@ void Button::setOnColours (std::optional<draw::Colour> left, std::optional<draw:
     repaint();
 }
 
+// Its group's other buttons (its siblings with the same number) turned off, in their
+// order; stopping if one's being turned off takes this away.
 void Button::turnOffOthers (bool notify)
 {
     if (group == 0 || parent() == nullptr) return;
-    const auto watch = alive;
-    for (auto* v : std::vector<View*> (parent()->children()))
-        if (auto* b = dynamic_cast<Button*> (v); b != nullptr && b != this && b->group == group)
-        {
-            b->setToggleState (false, notify);
-            if (! *watch) return;
-        }
+    const auto stillHere = alive;
+    const std::vector<View*> siblings (parent()->children());
+    for (auto* v : siblings)
+    {
+        auto* other = dynamic_cast<Button*> (v);
+        if (other == nullptr || other == this || other->group != group) continue;
+        other->setToggleState (false, notify);
+        if (! *stillHere) return;
+    }
 }
 
+// On or off: the group's others off first; then, if told, its click and its change are
+// sent (any of which may take it away); then a screen reader is told.
 void Button::setToggleState (bool shouldBeOn, bool notify)
 {
     if (shouldBeOn == on) return;
-    const auto watch = alive;
+    const auto stillHere = alive;
     if (shouldBeOn)
     {
         turnOffOthers (notify);
-        if (! *watch) return;
+        if (! *stillHere) return;
     }
     on = shouldBeOn;
     repaint();
     if (notify)
     {
         sendClick();
-        if (! *watch) return;
+        if (! *stillHere) return;
         if (onStateChange) onStateChange();
-        if (! *watch) return;
+        if (! *stillHere) return;
     }
-    if (auto* p = peer()) p->valueSaid();   // as JUCE's Button tells a screen reader
+    if (auto* p = peer()) p->valueSaid();
 }
 
+// A click: one that toggles turns it over (a radio button only ever on), which sends the
+// click itself; one that changes nothing just sends it.
 void Button::clicked()
 {
-    if (clickToggles)
+    const bool turnsTo = group != 0 || ! on;
+    if (clickToggles && turnsTo != on)
     {
-        const bool shouldBeOn = group != 0 || ! on;
-        if (shouldBeOn != on) { setToggleState (shouldBeOn, true); return; }
+        setToggleState (turnsTo, true);
+        return;
     }
     sendClick();
 }
 
 void Button::sendClick()
 {
-    const auto watch = alive;
+    const auto stillHere = alive;
     if (clickHeard) clickHeard();
-    if (*watch && onClick) onClick();
+    if (*stillHere && onClick) onClick();
 }
 
 void Button::click()
@@ -129,15 +137,20 @@ void Button::click()
     if (isEnabled()) clicked();
 }
 
+// A click from a key or a screen reader: a moment later, shown held for a tenth of a second.
 void Button::triggerClick()
 {
-    messages::post ([watch = alive, this]
+    messages::post ([stillHere = alive, this]
     {
-        if (! *watch || ! isEnabled()) return;
-        // Shown held for a moment, as JUCE's.
+        if (! *stillHere || ! isEnabled()) return;
         flashing = true;
         repaint();
-        Timer::callAfterDelay (100, [watch, this] { if (*watch) { flashing = false; repaint(); } });
+        Timer::callAfterDelay (100, [stillHere, this]
+        {
+            if (! *stillHere) return;
+            flashing = false;
+            repaint();
+        });
         clicked();
     });
 }
@@ -168,11 +181,10 @@ bool Button::keyPressed (const Key& k)
 void Button::mouseEnter (const Mouse&) { over = true; repaint(); }
 void Button::mouseExit (const Mouse&) { over = false; down = false; repaint(); }
 
-void Button::mouseDown (const Mouse& m)
+void Button::mouseDown (const Mouse&)
 {
     over = true;
     down = isEnabled() && isVisible();
-    (void) m;
     repaint();
 }
 
@@ -182,18 +194,14 @@ void Button::mouseDrag (const Mouse& m)
     if (now != over) { over = now; repaint(); }
 }
 
+// A click counts when it was pressed here and let go over it (as it was last seen by a drag).
 void Button::mouseUp (const Mouse& m)
 {
-    const bool wasDown = down, wasOver = over;
+    const bool counts = down && over && isEnabled();
     over = hitTest (m.position);
     down = false;
     repaint();
-    if (wasDown && wasOver && isEnabled())
-    {
-        const auto watch = alive;
-        clicked();
-        if (! *watch) return;
-    }
+    if (counts) clicked();
 }
 
 void Button::enablementChanged()
@@ -229,7 +237,7 @@ float Button::idealWidth (float height)
 TickBox::TickBox (const String& text) : Button (text)
 {
     setClickingTogglesState (true);
-    ownRole = Role::toggle;   // JUCE's ToggleButton's
+    ownRole = Role::toggle;   // heard as a tick box
     describeAgain();
 }
 
@@ -247,35 +255,38 @@ void TickBox::paint (draw::Canvas& c)
 
 namespace kf::ui
 {
-// ---- ValueRange (JUCE's NormalisableRange<double>) ----
+// ---- ValueRange: a value's place from 0 to 1 along its range, skewed or not ----
 
 namespace
 {
 double clamp01 (double v) { return v < 0 ? 0 : (v > 1 ? 1 : v); }
+double signOf (double v) { return v < 0 ? -1.0 : 1.0; }
 }
 
+// Along the range, then skewed: raised to the skew; or, skewed from the middle, the
+// distance from the middle raised to it, the same each way.
 double ValueRange::convertTo0to1 (double v) const
 {
     if (to0to1) return clamp01 (to0to1 (start, end, v));
-    const auto proportion = clamp01 ((v - start) / (end - start));
-    if (skew == 1.0) return proportion;
-    if (! symmetricSkew) return std::pow (proportion, skew);
-    const auto fromMiddle = 2.0 * proportion - 1.0;
-    return (1.0 + std::pow (std::abs (fromMiddle), skew) * (fromMiddle < 0 ? -1.0 : 1.0)) / 2.0;
+    const auto along = clamp01 ((v - start) / (end - start));
+    if (skew == 1.0) return along;
+    if (! symmetricSkew) return std::pow (along, skew);
+    const auto fromMiddle = 2.0 * along - 1.0;
+    return (1.0 + std::pow (std::abs (fromMiddle), skew) * signOf (fromMiddle)) / 2.0;
 }
 
-double ValueRange::convertFrom0to1 (double proportion) const
+// The other way: the skew's root (by its logarithm), then across the range.
+double ValueRange::convertFrom0to1 (double along) const
 {
-    proportion = clamp01 (proportion);
-    if (from0to1) return from0to1 (start, end, proportion);
+    along = clamp01 (along);
+    if (from0to1) return from0to1 (start, end, along);
     if (! symmetricSkew)
     {
-        if (skew != 1.0 && proportion > 0) proportion = std::exp (std::log (proportion) / skew);
-        return start + (end - start) * proportion;
+        if (skew != 1.0 && along > 0) along = std::exp (std::log (along) / skew);
+        return start + (end - start) * along;
     }
-    auto fromMiddle = 2.0 * proportion - 1.0;
-    if (skew != 1.0 && fromMiddle != 0)
-        fromMiddle = std::exp (std::log (std::abs (fromMiddle)) / skew) * (fromMiddle < 0 ? -1.0 : 1.0);
+    auto fromMiddle = 2.0 * along - 1.0;
+    if (skew != 1.0 && fromMiddle != 0) fromMiddle = std::exp (std::log (std::abs (fromMiddle)) / skew) * signOf (fromMiddle);
     return start + (end - start) / 2.0 * (1.0 + fromMiddle);
 }
 
@@ -286,6 +297,7 @@ double ValueRange::snapToLegalValue (double v) const
     return (v <= start || end <= start) ? start : (v >= end ? end : v);
 }
 
+// The skew that puts `centre` halfway along.
 void ValueRange::setSkewForCentre (double centre)
 {
     symmetricSkew = false;
@@ -557,7 +569,8 @@ int Look::sliderThumbRadius (const Slider& s)
 namespace
 {
 constexpr double pi = 3.14159265358979323846;
-bool nearly (double a, double b)   // JUCE's approximatelyEqual
+// Equal, or apart by less than a double's own step at their size (or than the least double).
+bool nearly (double a, double b)
 {
     if (a == b) return true;
     const auto diff = std::abs (a - b);
@@ -567,10 +580,24 @@ double smallestAngleBetween (double a1, double a2)
 {
     return std::min ({ std::abs (a1 - a2), std::abs (a1 + 2 * pi - a2), std::abs (a2 + 2 * pi - a1) });
 }
+
+// The decimal places that show every value at this interval: 7, less one for each zero
+// the interval ends with in ten-millionths; 7 with none.
+int placesFor (double interval)
+{
+    if (nearly (interval, 0.0)) return 7;
+    int places = 7;
+    for (int tenMillionths = std::abs ((int) std::lround (interval * 10000000)); tenMillionths % 10 == 0 && places > 0; tenMillionths /= 10)
+        --places;
+    return places;
 }
 
-// Its value in words, typed into on a click (JUCE's slider's Label): the
-// screen reader passes over it, and the wheel over it does nothing, as JUCE's.
+// A drag's or the wheel's new place along: a knob that goes round wraps, anything else stops at its ends.
+double keptAlong (double along, bool wraps) { return wraps ? along - std::floor (along) : clamp01 (along); }
+}
+
+// Its value in words, typed into on a click: the screen reader passes over it (the
+// slider says its value), and the wheel over it does nothing.
 class Slider::ValueBox : public View
 {
 public:
@@ -592,24 +619,25 @@ public:
     {
         if (peer() == nullptr || peer()->typing()) return;
         const auto style = lookFor (*this) != nullptr ? lookFor (*this)->sliderTyping (slider) : TextEditStyle {};
-        peer()->startTyping (slider.boxText(), style, [watch = slider.alive, this] (const String& t)
+        peer()->startTyping (slider.boxText(), style, [stillHere = slider.alive, this] (const String& t)
         {
-            if (*watch) slider.textTyped (t);
+            if (*stillHere) slider.textTyped (t);
         });
     }
     void endTyping (bool discard) { if (peer() != nullptr && peer()->typing()) peer()->endTyping (discard); }
     Slider& slider;
 };
 
+// A change that isn't a drag told as one: its start now, its end when this goes.
 struct Slider::DragNote
 {
-    explicit DragNote (Slider& s) : slider (s), watch (s.alive) { slider.sendDragStart(); }
-    ~DragNote() { if (*watch) slider.sendDragEnd(); }
+    explicit DragNote (Slider& s) : slider (s), stillHere (s.alive) { slider.sendDragStart(); }
+    ~DragNote() { if (*stillHere) slider.sendDragEnd(); }
     Slider& slider;
-    std::shared_ptr<bool> watch;
+    std::shared_ptr<bool> stillHere;
 };
 
-// The knob's angles worked out as JUCE's (MathConstants<float>::pi * 1.2f), to the bit.
+// A knob turns from 1.2 pi to 2.8 pi (in floats: the same angles as always, to the bit).
 Slider::Slider (Style s, TextBox t)
     : style (s), boxPlace (t), startAngle ((float) pi * 1.2f), endAngle ((float) pi * 2.8f), alive (std::make_shared<bool> (true))
 {
@@ -663,16 +691,7 @@ void Slider::setSkewFactorFromMidPoint (double v) { range.setSkewForCentre (v); 
 
 void Slider::updateRange()
 {
-    if (fixedPlaces == -1)
-    {
-        // As JUCE's: the places needed to show every value at this interval.
-        places = 7;
-        if (! nearly (range.interval, 0.0))
-        {
-            int v = std::abs ((int) std::lround (range.interval * 10000000));
-            while ((v % 10) == 0 && places > 0) { --places; v /= 10; }
-        }
-    }
+    if (fixedPlaces == -1) places = placesFor (range.interval);
     setValue (getValue(), Notify::none);
     updateText();
 }
@@ -692,33 +711,35 @@ void Slider::tell (Notify n)
 {
     if (n == Notify::none) return;
     if (n == Notify::sync) { sendValueChanged(); return; }
-    messages::post ([watch = alive, this] { if (*watch) sendValueChanged(); });
+    messages::post ([stillHere = alive, this] { if (*stillHere) sendValueChanged(); });
 }
 
+// Told in this order, stopping if one takes the slider away: Kalibre's own listener, the
+// view's callback, then a screen reader.
 void Slider::sendValueChanged()
 {
-    auto watch = alive;
+    const auto stillHere = alive;
     if (valueHeard) valueHeard();
-    if (! *watch) return;
+    if (! *stillHere) return;
     if (onValueChange) onValueChange();
-    if (! *watch) return;
-    if (auto* p = peer()) p->valueSaid();   // as JUCE's Slider tells a screen reader
+    if (! *stillHere) return;
+    if (auto* p = peer()) p->valueSaid();
 }
 
 void Slider::sendDragStart()
 {
-    auto watch = alive;
+    const auto stillHere = alive;
     if (dragStartHeard) dragStartHeard();
-    if (! *watch) return;
+    if (! *stillHere) return;
     if (onDragStart) onDragStart();
 }
 
 void Slider::sendDragEnd()
 {
     dragging = false;
-    auto watch = alive;
+    const auto stillHere = alive;
     if (dragEndHeard) dragEndHeard();
-    if (! *watch) return;
+    if (! *stillHere) return;
     if (onDragEnd) onDragEnd();
 }
 
@@ -762,7 +783,7 @@ String Slider::getTextFromValue (double v) const
     if (textFromValueFunction) return textFromValueFunction (v) + suffix;
     const int dp = getNumDecimalPlacesToDisplay();
     if (dp > 0) return String (v, dp) + suffix;
-    return String (kf::roundToInt (v)) + suffix;   // JUCE's roundToInt: halves to even
+    return String (kf::roundToInt (v)) + suffix;   // a whole number, halves to even
 }
 
 double Slider::getValueFromText (const String& text) const
@@ -779,7 +800,7 @@ void Slider::updateText() { if (box != nullptr) box->repaint(); }
 
 void Slider::textTyped (const String& t)
 {
-    // As JUCE's: a value typed is a gesture of its own.
+    // A value typed is a gesture of its own, from its start to its end.
     const auto v = getValueFromText (t);
     if (! nearly (v, value))
     {
@@ -809,33 +830,39 @@ void Slider::setRotaryParameters (float start, float end, bool stop)
 
 draw::Rect Slider::boxArea() const { return box != nullptr ? box->bounds() : draw::Rect {}; }
 
-// JUCE's LookAndFeel_V2::getSliderLayout.
+// The value's box on its side (at most its size, leaving 30 beside it or 15 above or
+// below), centred along that side; the rest the slider's, a linear one's track short of
+// its ends by the thumb's radius, never less than nothing.
 void Slider::resized()
 {
     const int w = getWidth(), h = getHeight();
     const bool sideways = boxPlace == TextBox::left || boxPlace == TextBox::right;
-    const int minX = sideways ? 30 : 0, minY = sideways ? 0 : 15;
-    const int tw = std::max (0, std::min (boxWidth, w - minX)), th = std::max (0, std::min (boxHeight, h - minY));
-    int ax = 0, ay = 0, aw = w, ah = h;
+    const int boxW = std::max (0, std::min (boxWidth, w - (sideways ? 30 : 0)));
+    const int boxH = std::max (0, std::min (boxHeight, h - (sideways ? 0 : 15)));
     if (box != nullptr)
     {
-        int bx = boxPlace == TextBox::left ? 0 : (boxPlace == TextBox::right ? w - tw : (w - tw) / 2);
-        int by = boxPlace == TextBox::above ? 0 : (boxPlace == TextBox::below ? h - th : (h - th) / 2);
-        box->setBounds ((float) bx, (float) by, (float) tw, (float) th);
+        const int x = boxPlace == TextBox::left ? 0 : boxPlace == TextBox::right ? w - boxW : (w - boxW) / 2;
+        const int y = boxPlace == TextBox::above ? 0 : boxPlace == TextBox::below ? h - boxH : (h - boxH) / 2;
+        box->setBounds ((float) x, (float) y, (float) boxW, (float) boxH);
     }
-    if (boxPlace == TextBox::left) { ax += tw; aw -= tw; }
-    else if (boxPlace == TextBox::right) aw -= tw;
-    else if (boxPlace == TextBox::above) { ay += th; ah -= th; }
-    else if (boxPlace == TextBox::below) ah -= th;
-    const int indent = lookFor (*this) != nullptr ? lookFor (*this)->sliderThumbRadius (*this) : std::min ({ 7, h / 2, w / 2 }) + 2;
-    if (isHorizontal()) { ax += indent; aw -= 2 * indent; }
-    else if (isVertical()) { ay += indent; ah -= 2 * indent; }
-    // JUCE's Rectangle::reduce stops at nothing.
-    aw = std::max (0, aw);
-    ah = std::max (0, ah);
-    area = { (float) ax, (float) ay, (float) aw, (float) ah };
-    if (isHorizontal()) { regionStart = (float) ax; regionSize = (float) aw; }
-    else if (isVertical()) { regionStart = (float) ay; regionSize = (float) ah; }
+    draw::IntRect rest { 0, 0, w, h };
+    switch (boxPlace)
+    {
+        case TextBox::left:  rest.x += boxW; rest.w -= boxW; break;
+        case TextBox::right: rest.w -= boxW; break;
+        case TextBox::above: rest.y += boxH; rest.h -= boxH; break;
+        case TextBox::below: rest.h -= boxH; break;
+        default: break;
+    }
+    auto* l = lookFor (*this);
+    const int indent = l != nullptr ? l->sliderThumbRadius (*this) : std::min ({ 7, h / 2, w / 2 }) + 2;
+    if (isHorizontal()) { rest.x += indent; rest.w -= 2 * indent; }
+    else if (isVertical()) { rest.y += indent; rest.h -= 2 * indent; }
+    rest.w = std::max (0, rest.w);
+    rest.h = std::max (0, rest.h);
+    area = { (float) rest.x, (float) rest.y, (float) rest.w, (float) rest.h };
+    if (isHorizontal()) { regionStart = (float) rest.x; regionSize = (float) rest.w; }
+    else if (isVertical()) { regionStart = (float) rest.y; regionSize = (float) rest.h; }
 }
 
 float Slider::linearPos (double v) const
@@ -890,7 +917,7 @@ void Slider::mouseDown (const Mouse& m)
 {
     useDragEvents = false;
     dragStart = lastDragged = m.position;
-    if (dragging) sendDragEnd();   // a drag never let go of (JUCE's currentDrag.reset())
+    if (dragging) sendDragEnd();   // a drag never let go of ends now
     if (! isEnabled()) return;
     if (canDoubleClickToValue() && singleClickMods.flags != 0 && m.mods.withoutButtons().flags == singleClickMods.flags)
     {
@@ -954,10 +981,11 @@ void Slider::handleAbsoluteDrag (const Mouse& m)
         newPos = (mousePos - regionStart) / (double) regionSize;
         if (isVertical()) newPos = 1.0 - newPos;
     }
-    newPos = (isRotary() && ! stopAtEnd) ? newPos - std::floor (newPos) : clamp01 (newPos);
-    valueWhenLastDragged = proportionOfLengthToValue (newPos);
+    valueWhenLastDragged = proportionOfLengthToValue (keptAlong (newPos, isRotary() && ! stopAtEnd));
 }
 
+// The faster the pointer moves (beyond the threshold, at most the track's length or 200 a
+// step), the further along the value goes, on a half sine's curve.
 void Slider::handleVelocityDrag (const Mouse& m)
 {
     const bool horizontal = isHorizontal() || style == Style::rotaryHorizontalDrag;
@@ -971,28 +999,19 @@ void Slider::handleVelocityDrag (const Mouse& m)
               * (1.0 + std::sin (pi * (1.5 + std::min (0.5, velocityOffset + std::max (0.0, speed - velocityThreshold) / maxSpeed))));
     if (diff < 0) speed = -speed;
     if (isVertical() || style == Style::rotaryVerticalDrag) speed = -speed;
-    auto newPos = valueToProportionOfLength (valueWhenLastDragged) + speed;
-    newPos = (isRotary() && ! stopAtEnd) ? newPos - std::floor (newPos) : clamp01 (newPos);
-    valueWhenLastDragged = proportionOfLengthToValue (newPos);
+    const auto newPos = valueToProportionOfLength (valueWhenLastDragged) + speed;
+    valueWhenLastDragged = proportionOfLengthToValue (keptAlong (newPos, isRotary() && ! stopAtEnd));
     if (peer() != nullptr) peer()->setPointerUnbounded (true);
 }
 
+// A knob turned round; else dragged to a place (as asked, or when a pixel is more than
+// a step); else by speed.
 void Slider::mouseDrag (const Mouse& m)
 {
     if (! isEnabled() || ! useDragEvents || ! (range.end > range.start)) return;
-    auto mode = DragMode::notDragging;
     if (style == Style::rotary) handleRotaryDrag (m);
-    else if (isAbsoluteDragMode (m.mods) || (range.end - range.start) / regionSize < range.interval)
-    {
-        mode = DragMode::absoluteDrag;
-        handleAbsoluteDrag (m);
-    }
-    else
-    {
-        mode = DragMode::velocityDrag;
-        handleVelocityDrag (m);
-    }
-    (void) mode;   // JUCE's snapValue does nothing with it
+    else if (isAbsoluteDragMode (m.mods) || (range.end - range.start) / regionSize < range.interval) handleAbsoluteDrag (m);
+    else handleVelocityDrag (m);
     valueWhenLastDragged = std::clamp (valueWhenLastDragged, range.start, range.end);
     setValue (valueWhenLastDragged, onlyOnRelease ? Notify::none : Notify::sync);
     lastDragged = m.position;
@@ -1047,20 +1066,23 @@ void Slider::mouseWheel (const Mouse& m, const Wheel& w)
     lastWheelTime = m.time;
     if (! (range.end > range.start) || m.mods.isAnyButtonDown()) return;
     if (box != nullptr) box->endTyping (false);
+    // The wheel's larger way, 0.15 of the length a whole notch, at least a step.
     const auto amount = (std::abs (w.deltaX) > std::abs (w.deltaY) ? -w.deltaX : w.deltaY) * (w.reversed ? -1.0f : 1.0f);
-    auto newPos = valueToProportionOfLength (value) + amount * 0.15;
-    newPos = (isRotary() && ! stopAtEnd) ? newPos - std::floor (newPos) : clamp01 (newPos);
-    const auto delta = proportionOfLengthToValue (newPos) - value;
+    const auto newPos = valueToProportionOfLength (value) + amount * 0.15;
+    const auto delta = proportionOfLengthToValue (keptAlong (newPos, isRotary() && ! stopAtEnd)) - value;
     if (nearly (delta, 0.0)) return;
     const auto v = value + std::max (range.interval, std::abs (delta)) * (delta < 0 ? -1.0 : 1.0);
     DragNote note (*this);
     setValue (v, Notify::sync);
 }
 
+// A key's or a screen reader's step: the interval, else a hundredth of the range.
+double Slider::keyStep() const { return ! nearly (range.interval, 0.0) ? range.interval : (range.end - range.start) * 0.01; }
+
 bool Slider::keyPressed (const Key& k)
 {
     if (k.modifiers().isAnyKeyDown()) return false;
-    const auto step = ! nearly (range.interval, 0.0) ? range.interval : (range.end - range.start) * 0.01;
+    const auto step = keyStep();
     double change = 0;
     if (k.code() == Key::right || k.code() == Key::up) change = step;
     else if (k.code() == Key::left || k.code() == Key::down) change = -step;
@@ -1077,7 +1099,7 @@ std::optional<View::Number> Slider::number() const
     n.value = value;
     n.minimum = range.start;
     n.maximum = range.end;
-    n.step = ! nearly (range.interval, 0.0) ? range.interval : (range.end - range.start) * 0.01;
+    n.step = keyStep();
     n.text = getTextFromValue (value);
     return n;
 }

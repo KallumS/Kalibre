@@ -1338,3 +1338,9 @@ typed 0.078 ms, JUCE's 0.102 ms. With the question window Kalibre's own
   saying what each answer is without JUCE. The screen reader tests (a text
   box's words from every place, the list, the button, the scroll view) pass
   unchanged.
+- 21 December 2026 (0201, step 9): the button, tick box, value range and
+  slider written again for Kalibre: a click counted in one place, the
+  slider's layout by its box's side, its wrap-or-stop sums one function
+  (`keptAlong`), its decimal places and key step each a function of their
+  own, the notes saying what each rule is without JUCE. The button, tick
+  box, slider, wheel and parameter tests pass unchanged.
