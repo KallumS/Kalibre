@@ -232,8 +232,9 @@ took it out of the app's start; tests and pictures make their own, so
 nothing showed it): the main window makes it now, and with it About
 Kalibre's crash, the ring on a question's main button and Apple's Audio
 Units' windows were mended. Next: a CI build with these, then the UAT of it
-(the prompt below). After it, the musician's order (21 December): styling
-and animations together, on one panel first; per-note expression for CLAP
+(the prompt below). After it, the musician's order (21 December): hundreds
+of tracks at a low buffer (speed tests, silent tracks resting, working
+ahead, cheaper automation); styling and animations together, on one panel first; per-note expression for CLAP
 and VST3; then declarative views, a panel at a time; staying in C++
 (`docs/research/OWN-FRAMEWORK.md`, "After JUCE"). The session record's
 "Left, in order" says the rest.
