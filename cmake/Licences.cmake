@@ -35,7 +35,7 @@ kalibre_licence("libopus 1.6.1 (Opus)" "From the copy JUCE 9.0.5 carried (ThirdP
 kalibre_licence("libopusenc 0.3 (writing Opus)" "From the copy JUCE 9.0.5 carried (ThirdParty/codecs/opus/libopusenc), with its Speex resampler. Names prefixed kf_ when built." "${_tp}/codecs/opus/libopusenc/COPYING")
 kalibre_licence("opusfile 0.12 (Opus files)" "From the copy JUCE 9.0.5 carried (ThirdParty/codecs/opus/opusfile). Names prefixed kf_ when built." "${_tp}/codecs/opus/opusfile/COPYING")
 kalibre_licence("zlib 1.4 (zips and squeezed data)" "Unchanged (ThirdParty/zlib). Built with zlib's own Z_PREFIX." "${_tp}/zlib/LICENSE")
-kalibre_licence("Steinberg's VST 3 SDK 3.8 (hosting VST3 plug-ins)" "From the copy JUCE 9.0.5 carried (ThirdParty/vst3sdk; two files changed by JUCE, marked JUCE MODIFICATION). VST is a registered trademark of Steinberg Media Technologies GmbH." "${_tp}/vst3sdk/LICENSE.txt")
+kalibre_licence("Steinberg's VST 3 SDK 3.8 (hosting VST3 plug-ins)" "Unchanged (ThirdParty/vst3sdk; first from the copy JUCE 9.0.5 carried). VST is a registered trademark of Steinberg Media Technologies GmbH." "${_tp}/vst3sdk/LICENSE.txt")
 if(NOT WIN32)
     kalibre_licence("LV2 1.18.10, lilv 0.28.0, serd 0.32.10, sord 0.16.22, sratom 0.6.22 and zix 0.8.2 (hosting LV2 plug-ins)" "Unchanged (ThirdParty/lv2); LV2's descriptions of itself (its .ttl files) are still those of LV2 1.18.2." "${_tp}/lv2/lv2/COPYING" "${_tp}/lv2/lilv/COPYING" "${_tp}/lv2/serd/COPYING" "${_tp}/lv2/sord/COPYING" "${_tp}/lv2/sratom/COPYING" "${_tp}/lv2/zix/COPYING")
 endif()

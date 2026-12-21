@@ -1,0 +1,6 @@
+Upstream: https://github.com/steinbergmedia/vst3sdk
+Version: 3.8
+
+Steinberg's files, unchanged: the SDK's interfaces (pluginterfaces) and the
+parts of public.sdk a host and the test plug-ins use (not the whole SDK).
+Kalibre builds four of them into itself (cmake/App.cmake).
