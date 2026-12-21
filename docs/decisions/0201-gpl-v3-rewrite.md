@@ -130,3 +130,6 @@ code; then the C list looked at; then Kalibre's licence the GPL v3.**
   Step 3: `MidiMessage.cpp` written again.
   Step 3: `MidiFile.cpp` written again.
   Step 3: `MidiCollector.h`'s placing written again (4,800 blocks the same).
+  Step 3: the tests' copy of JUCE's collector (`JuceCollectorSums`) gone, its answers
+  kept in `Tests/App/References/juce-gone/midi-collector.txt` (the musician's yes,
+  21 December); 4,800 blocks the same. Step 3 done.

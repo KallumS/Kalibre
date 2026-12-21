@@ -2043,70 +2043,31 @@ namespace
 double fakeMs = 0;
 double fakeClock() { return fakeMs; }
 
-// JUCE's MidiMessageCollector, line for line from its source, with its clock given
-// rather than read: what Kalibre's own collector is held to. On Kalibre's own MIDI buffer
-// and message since piece 8 (each held to JUCE's in the tests above and in TestOwnSoundTypes).
-struct JuceCollectorSums
+// A block's bytes as a line of hex: the case as kept.
+std::string hexLine (const std::vector<std::uint8_t>& bytes)
 {
-    double sampleRate = 0, lastCallbackTime = 0;
-    kf::midi::Buffer incomingMessages;
-    void reset (double rate, double now) { sampleRate = rate; incomingMessages.clear(); lastCallbackTime = now; }
-    void addMessageToQueue (const kf::midi::Message& message)
-    {
-        auto sampleNumber = (int) ((message.getTimeStamp() - 0.001 * lastCallbackTime) * sampleRate);
-        incomingMessages.addEvent (message, sampleNumber);
-        if (sampleNumber > sampleRate) incomingMessages.clear (0, sampleNumber - (int) sampleRate);
-    }
-    void removeNextBlockOfMessages (kf::midi::Buffer& destBuffer, const int numSamples, double timeNow)
-    {
-        auto msElapsed = timeNow - lastCallbackTime;
-        lastCallbackTime = timeNow;
-        if (incomingMessages.isEmpty()) return;
-        int numSourceSamples = std::max (1, kf::roundToInt (msElapsed * 0.001 * sampleRate));
-        int startSample = 0;
-        int scale = 1 << 16;
-        if (numSourceSamples > numSamples)
-        {
-            const int maxBlockLengthToUse = numSamples << 5;
-            auto iter = incomingMessages.cbegin();
-            if (numSourceSamples > maxBlockLengthToUse)
-            {
-                startSample = numSourceSamples - maxBlockLengthToUse;
-                numSourceSamples = maxBlockLengthToUse;
-                iter = incomingMessages.findNextSamplePosition (startSample);
-            }
-            scale = (numSamples << 10) / numSourceSamples;
-            std::for_each (iter, incomingMessages.cend(), [&] (const kf::midi::Event& meta)
-            {
-                const auto pos = ((meta.samplePosition - startSample) * scale) >> 10;
-                destBuffer.addEvent (meta.data, meta.numBytes, kf::limit (0, numSamples - 1, pos));
-            });
-        }
-        else
-        {
-            startSample = numSamples - numSourceSamples;
-            for (const auto metadata : incomingMessages)
-                destBuffer.addEvent (metadata.data, metadata.numBytes, kf::limit (0, numSamples - 1, metadata.samplePosition + startSample));
-        }
-        incomingMessages.clear();
-    }
-};
+    std::string l;
+    char h[4];
+    for (auto b : bytes) { std::snprintf (h, sizeof h, "%02x", b); l += h; }
+    return l;
+}
 } // namespace
 
 TEST ("stage 6 (0199, layer 3): Kalibre's own MIDI collector places live MIDI in the next block by JUCE's collector's sums, to the sample and byte; from many threads at once, with no lock, none lost and each thread's in order")
 {
-    // JUCE's sums: 400 random rounds of messages and blocks, short gaps and long
-    // (a block late, many blocks late, seconds with no block at all).
+    // JUCE's sums, kept (Tests/App/References/juce-gone/midi-collector.txt, recorded from a
+    // copy of JUCE's MidiMessageCollector before it left the tests, 0201): 400 random rounds
+    // of messages and blocks, short gaps and long (a block late, many blocks late, seconds
+    // with no block at all), every block's bytes the same.
     std::mt19937 random (199);
-    int compared = 0, events = 0;
+    int events = 0;
+    std::vector<std::string> ours;
     for (int round = 0; round < 400; ++round)
     {
         const double rate = round % 3 == 0 ? 44100.0 : (round % 3 == 1 ? 48000.0 : 96000.0);
         fakeMs = 10000.0 + round * 3.7;
         kf::midi::Collector own (&fakeClock);
-        JuceCollectorSums juce;
         own.reset (rate);
-        juce.reset (rate, fakeMs);
         for (int step = 0; step < 12; ++step)
         {
             const int adds = (int) (random() % 5);
@@ -2117,34 +2078,20 @@ TEST ("stage 6 (0199, layer 3): Kalibre's own MIDI collector places live MIDI in
                 const int channel = 1 + (int) (random() % 16);
                 const int note = (int) (random() % 128);
                 const auto m = kf::midi::Message::noteOn (channel, note, (std::uint8_t) (1 + random() % 127));
-                auto stamped = m;
-                stamped.setTimeStamp (fakeMs * 0.001);
-                juce.addMessageToQueue (stamped);
                 own.add (m.getRawData(), m.getRawDataSize());
             }
             fakeMs += (double) (random() % 400) * 0.0731;
             const int n = 32 << (random() % 6);
-            kf::midi::Buffer juceBlock;
             kf::midi::Buffer ownBlock;
-            juce.removeNextBlockOfMessages (juceBlock, n, fakeMs);
             own.take (ownBlock, n);
-            const std::vector<std::uint8_t> juceBytes = juceBlock.bytes();
-            if (juceBytes != ownBlock.bytes())
-            {
-                CHECK (juceBytes == ownBlock.bytes());
-                std::printf ("    round %d step %d: JUCE's %d events, Kalibre's %d\n", round, step, juceBlock.getNumEvents(), ownBlock.getNumEvents());
-                for (const auto e : juceBlock) std::printf ("      JUCE's: %d %02x %02x %02x\n", e.samplePosition, e.data[0], e.data[1], e.data[2]);
-                for (const auto e : ownBlock) std::printf ("      Kalibre's: %d %02x %02x %02x\n", e.samplePosition, e.data[0], e.data[1], e.data[2]);
-                std::printf ("      block %d samples at %g Hz\n", n, rate);
-                round = 400;
-                break;
-            }
-            ++compared;
-            events += juceBlock.getNumEvents();
+            ours.push_back (hexLine (ownBlock.bytes()));
+            events += ownBlock.getNumEvents();
         }
     }
-    std::printf ("    %d blocks the same as JUCE's sums, %d messages placed\n", compared, events);
-    CHECK (compared == 400 * 12);
+    const int apart = refs::differingLines ("juce-gone/midi-collector.txt", ours);
+    std::printf ("    %d blocks the same as JUCE's sums, %d messages placed\n", (int) ours.size() - apart, events);
+    CHECK_EQ (apart, 0);
+    CHECK_EQ ((int) ours.size(), 400 * 12);
     CHECK (events > 3000);
 
     // Four threads adding at once while the audio thread takes blocks.

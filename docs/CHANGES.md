@@ -22,7 +22,10 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
 - Kalibre to be under the GNU GPL v3, with all the family's devices
   (0201): the parts of Kalibre written after JUCE's code (about 70 files)
   to be written again first, a part at a time, each passing the same tests.
-  The first, the tool that builds LV2's descriptions into Kalibre, is done.
+  Done so far: the tool that builds LV2's descriptions into Kalibre; the
+  owned list, envelope, gain, lock-free queue, base64 and resizing; the MIDI
+  buffer, message, file and live collector (the tests' own copy of JUCE's
+  collector replaced by its answers, kept). Every test passes unchanged.
 - An Ogg or Opus file's title, artist and other tags with accents or
   symbols read as written: "café", "♫ tune", not "cafÃ©" (JUCE read them a
   byte per letter, and Kalibre kept that until now so the two matched).
