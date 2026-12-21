@@ -76,7 +76,11 @@ of the same sources (`KfZlib.c`, in `KalibreCodecs`), with zlib's own
   while JUCE is linked, which is less certain.
 
 Since stage 6's layer 7 the sources come with Kalibre (`ThirdParty/zlib`,
-the same files JUCE's download carried), so JUCE's fetch can go.
+the same files JUCE's download carried), so JUCE's fetch can go. On 21
+December they were updated to zlib 1.4 (its fixes are to reading broken
+data and to parts Kalibre doesn't build, gz files and minizip), JUCE's two
+include guards kept; every squeezing level still gives JUCE's bytes (the
+zlib and zip parity tests pass unchanged).
 
 ## Switches and settings
 

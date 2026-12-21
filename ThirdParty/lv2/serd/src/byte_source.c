@@ -1,66 +1,57 @@
-/*
-  Copyright 2011-2020 David Robillard <d@drobilla.net>
-
-  Permission to use, copy, modify, and/or distribute this software for any
-  purpose with or without fee is hereby granted, provided that the above
-  copyright notice and this permission notice appear in all copies.
-
-  THIS SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES
-  WITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF
-  MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR
-  ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES
-  WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN
-  ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF
-  OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
-*/
+// Copyright 2011-2020 David Robillard <d@drobilla.net>
+// SPDX-License-Identifier: ISC
 
 #include "byte_source.h"
 
 #include "system.h"
 
-#include "serd/serd.h"
+#include <serd/serd.h>
 
+#include <assert.h>
 #include <stdbool.h>
 #include <stdint.h>
 #include <string.h>
 
 SerdStatus
-serd_byte_source_page(SerdByteSource* source)
+serd_byte_source_page(SerdByteSource* const source)
 {
   source->read_head = 0;
   const size_t n_read =
     source->read_func(source->file_buf, 1, source->page_size, source->stream);
 
-  if (n_read == 0) {
-    source->file_buf[0] = '\0';
-    source->eof         = true;
-    return (source->error_func(source->stream) ? SERD_ERR_UNKNOWN
-                                               : SERD_FAILURE);
-  }
-
+  source->buf_size = n_read;
   if (n_read < source->page_size) {
     source->file_buf[n_read] = '\0';
-    source->buf_size         = n_read;
+  }
+
+  if (n_read == 0) {
+    source->eof = true;
+    return (source->error_func(source->stream) ? SERD_ERR_UNKNOWN
+                                               : SERD_FAILURE);
   }
 
   return SERD_SUCCESS;
 }
 
 SerdStatus
-serd_byte_source_open_source(SerdByteSource*     source,
-                             SerdSource          read_func,
-                             SerdStreamErrorFunc error_func,
-                             void*               stream,
-                             const uint8_t*      name,
-                             size_t              page_size)
+serd_byte_source_open_source(SerdByteSource* const     source,
+                             const SerdSource          read_func,
+                             const SerdStreamErrorFunc error_func,
+                             void* const               stream,
+                             const uint8_t* const      name,
+                             const size_t              page_size)
 {
   const Cursor cur = {name, 1, 1};
+
+  assert(read_func);
+  assert(error_func);
+  assert(page_size > 0);
 
   memset(source, '\0', sizeof(*source));
   source->stream      = stream;
   source->from_stream = true;
   source->page_size   = page_size;
-  source->buf_size    = page_size;
+  source->buf_size    = 0U;
   source->cur         = cur;
   source->error_func  = error_func;
   source->read_func   = read_func;
@@ -77,8 +68,12 @@ serd_byte_source_open_source(SerdByteSource*     source,
 }
 
 SerdStatus
-serd_byte_source_prepare(SerdByteSource* source)
+serd_byte_source_prepare(SerdByteSource* const source)
 {
+  if (source->page_size == 0) {
+    return SERD_FAILURE;
+  }
+
   source->prepared = true;
 
   if (source->from_stream) {
@@ -90,18 +85,20 @@ serd_byte_source_prepare(SerdByteSource* source)
 }
 
 SerdStatus
-serd_byte_source_open_string(SerdByteSource* source, const uint8_t* utf8)
+serd_byte_source_open_string(SerdByteSource* const source,
+                             const uint8_t* const  utf8)
 {
   const Cursor cur = {(const uint8_t*)"(string)", 1, 1};
 
   memset(source, '\0', sizeof(*source));
-  source->cur      = cur;
-  source->read_buf = utf8;
+  source->page_size = 1;
+  source->cur       = cur;
+  source->read_buf  = utf8;
   return SERD_SUCCESS;
 }
 
 SerdStatus
-serd_byte_source_close(SerdByteSource* source)
+serd_byte_source_close(SerdByteSource* const source)
 {
   if (source->page_size > 1) {
     serd_free_aligned(source->file_buf);
@@ -109,4 +106,30 @@ serd_byte_source_close(SerdByteSource* source)
 
   memset(source, '\0', sizeof(*source));
   return SERD_SUCCESS;
+}
+
+static SerdStatus
+peek_check(SerdByteSource* const source, const uint8_t byte)
+{
+  return serd_byte_source_peek(source) == byte ? SERD_SUCCESS
+                                               : SERD_ERR_BAD_SYNTAX;
+}
+
+SerdStatus
+serd_byte_source_skip_bom(SerdByteSource* const source)
+{
+  SerdStatus st = SERD_SUCCESS;
+
+  if (serd_byte_source_peek(source) == 0xEF) {
+    if (!(st = serd_byte_source_advance(source)) &&
+        !(st = peek_check(source, 0xBB)) &&
+        !(st = serd_byte_source_advance(source)) &&
+        !(st = peek_check(source, 0xBF))) {
+      st = serd_byte_source_advance(source);
+    } else {
+      st = st > SERD_FAILURE ? st : SERD_ERR_BAD_SYNTAX;
+    }
+  }
+
+  return st;
 }

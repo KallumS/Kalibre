@@ -1,6 +1,6 @@
 // zlib, Kalibre's own copy (decision 0199, layer 6, piece 4; docs/framework/zip.md): the
-// zlib 1.3.2 JUCE 9.0.5 carried (zlib's own licence), kept in ThirdParty/zlib since 0199
-// layer 7, built as JUCE builds it (juce_core_zlib.c: the same files, in the same
+// zlib 1.4 (zlib's own licence; JUCE 9.0.5 carried 1.3.2, updated 21 December 2026), kept
+// in ThirdParty/zlib since 0199 layer 7, built as JUCE builds it (juce_core_zlib.c: the same files, in the same
 // order) so it squeezes to the same bytes. Every name zlib links by gets "z_" in front
 // (zlib's own Z_PREFIX, KfZlibSettings.h, which Source/Framework/Zip.cpp uses too), so this
 // copy and JUCE's (whose names are zlib's plain ones) can be in one program until JUCE's

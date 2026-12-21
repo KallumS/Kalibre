@@ -1,19 +1,6 @@
-/*
-  Copyright 2010-2016 David Robillard <d@drobilla.net>
-  Copyright 2010 Leonard Ritter <paniq@paniq.org>
-
-  Permission to use, copy, modify, and/or distribute this software for any
-  purpose with or without fee is hereby granted, provided that the above
-  copyright notice and this permission notice appear in all copies.
-
-  THIS SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES
-  WITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF
-  MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR
-  ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES
-  WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN
-  ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF
-  OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
-*/
+// Copyright 2010-2016 David Robillard <d@drobilla.net>
+// Copyright 2010 Leonard Ritter <paniq@paniq.org>
+// SPDX-License-Identifier: ISC
 
 #ifndef LV2_STATE_H
 #define LV2_STATE_H
@@ -76,13 +63,13 @@ typedef enum {
      Values with this flag contain no pointers or references to other areas
      of memory.  It is safe to copy POD values with a simple memcpy and store
      them for the duration of the process.  A POD value is not necessarily
-     safe to trasmit between processes or machines (for example, filenames
+     safe to transmit between processes or machines (for example, filenames
      are POD), see LV2_STATE_IS_PORTABLE for details.
 
      Implementations MUST NOT attempt to copy or serialise a non-POD value if
      they do not understand its type (and thus know how to correctly do so).
   */
-  LV2_STATE_IS_POD = 1,
+  LV2_STATE_IS_POD = 1U << 0U,
 
   /**
      Portable (architecture independent) data.
@@ -93,7 +80,7 @@ typedef enum {
      values MUST NOT depend on architecture-specific properties like
      endianness or alignment.  Portable values MUST NOT contain filenames.
   */
-  LV2_STATE_IS_PORTABLE = 1 << 1,
+  LV2_STATE_IS_PORTABLE = 1U << 1U,
 
   /**
      Native data.
@@ -104,7 +91,7 @@ typedef enum {
      most efficient representation possible and not worry about serialisation
      and portability.
   */
-  LV2_STATE_IS_NATIVE = 1 << 2
+  LV2_STATE_IS_NATIVE = 1U << 2U
 } LV2_State_Flags;
 
 /** A status code for state functions. */

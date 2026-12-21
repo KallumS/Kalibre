@@ -1,26 +1,14 @@
-/*
-  Copyright 2011-2020 David Robillard <d@drobilla.net>
-
-  Permission to use, copy, modify, and/or distribute this software for any
-  purpose with or without fee is hereby granted, provided that the above
-  copyright notice and this permission notice appear in all copies.
-
-  THIS SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES
-  WITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF
-  MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR
-  ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES
-  WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN
-  ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF
-  OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
-*/
+// Copyright 2011-2020 David Robillard <d@drobilla.net>
+// SPDX-License-Identifier: ISC
 
 #include "base64.h"
 
 #include "serd_internal.h"
 #include "string_utils.h"
 
-#include "serd/serd.h"
+#include <serd/serd.h>
 
+#include <assert.h>
 #include <stdbool.h>
 #include <stdint.h>
 #include <stdlib.h>
@@ -47,9 +35,9 @@ static const char b64_unmap[] =
   "$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$"
   "$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$";
 
-/** Encode 3 raw bytes to 4 base64 characters. */
-static inline void
-encode_chunk(uint8_t out[4], const uint8_t in[3], size_t n_in)
+/// Encode 3 raw bytes to 4 base64 characters
+static void
+encode_chunk(uint8_t out[4], const uint8_t in[3], const size_t n_in)
 {
   out[0] = b64_map[in[0] >> 2];
   out[1] = b64_map[((in[0] & 0x03) << 4) | ((in[1] & 0xF0) >> 4)];
@@ -63,7 +51,7 @@ encode_chunk(uint8_t out[4], const uint8_t in[3], size_t n_in)
 size_t
 serd_base64_get_length(const size_t size, const bool wrap_lines)
 {
-  return (size + 2) / 3 * 4 + (wrap_lines * ((size - 1) / 57));
+  return ((size + 2) / 3 * 4) + (wrap_lines * ((size - 1) / 57));
 }
 
 bool
@@ -90,26 +78,31 @@ serd_base64_encode(uint8_t* const    str,
   return has_newline;
 }
 
-static inline uint8_t
+static uint8_t
 unmap(const uint8_t in)
 {
   return (uint8_t)(b64_unmap[in] - 47);
 }
 
-/** Decode 4 base64 characters to 3 raw bytes. */
-static inline size_t
+/// Decode 4 base64 characters to 3 raw bytes
+static size_t
 decode_chunk(const uint8_t in[4], uint8_t out[3])
 {
-  out[0] = (uint8_t)(((unmap(in[0]) << 2)) | unmap(in[1]) >> 4);
+  out[0] = (uint8_t)((unmap(in[0]) << 2) | unmap(in[1]) >> 4);
   out[1] = (uint8_t)(((unmap(in[1]) << 4) & 0xF0) | unmap(in[2]) >> 2);
   out[2] = (uint8_t)(((unmap(in[2]) << 6) & 0xC0) | unmap(in[3]));
-  return 1 + (in[2] != '=') + ((in[2] != '=') && (in[3] != '='));
+  return (size_t)1U + (in[2] != '=') + ((in[2] != '=') && (in[3] != '='));
 }
 
 void*
-serd_base64_decode(const uint8_t* str, size_t len, size_t* size)
+serd_base64_decode(const uint8_t* const str,
+                   const size_t         len,
+                   size_t* const        size)
 {
-  void* buf = malloc((len * 3) / 4 + 2);
+  assert(str);
+  assert(size);
+
+  void* buf = malloc(((len * 3) / 4) + 2);
 
   *size = 0;
   for (size_t i = 0, j = 0; i < len; j += 3) {

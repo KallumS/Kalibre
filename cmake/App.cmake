@@ -64,8 +64,8 @@ FetchContent_Declare(signalsmith_stretch
 # the VST3 SDK and LV2's libraries.
 set(KALIBRE_VST3_SDK ${CMAKE_CURRENT_SOURCE_DIR}/ThirdParty/vst3sdk)
 set(KALIBRE_LV2 ${CMAKE_CURRENT_SOURCE_DIR}/ThirdParty/lv2)
-set(KALIBRE_LV2_INCLUDES ${KALIBRE_LV2} ${KALIBRE_LV2}/lv2 ${KALIBRE_LV2}/serd ${KALIBRE_LV2}/sord ${KALIBRE_LV2}/sord/src
-                         ${KALIBRE_LV2}/sratom ${KALIBRE_LV2}/lilv ${KALIBRE_LV2}/lilv/src)
+set(KALIBRE_LV2_INCLUDES ${KALIBRE_LV2} ${KALIBRE_LV2}/lv2 ${KALIBRE_LV2}/serd ${KALIBRE_LV2}/sord
+                         ${KALIBRE_LV2}/sratom ${KALIBRE_LV2}/lilv ${KALIBRE_LV2}/zix)
 
 # Kalibre's own copy of FLAC, libogg and libvorbis (0195, layer 4): the
 # sources JUCE carried (ThirdParty/codecs since 0199 layer 7), built as Kalibre's library with every global name
@@ -412,23 +412,71 @@ target_include_directories(KalibreApp BEFORE PUBLIC ${KALIBRE_VST3_SDK} ${KALIBR
 # piece 9): LV2's libraries, each file of theirs alone, as their own builds build them
 # (their settings in ThirdParty/lv2/lv2_settings.h), and the few parts of the VST3 SDK
 # Kalibre's host calls on: ids, the interfaces' names, the module's description read.
-add_library(KalibreLv2Libs STATIC
-    ${KALIBRE_LV2}/serd/src/base64.c ${KALIBRE_LV2}/serd/src/byte_source.c ${KALIBRE_LV2}/serd/src/env.c
-    ${KALIBRE_LV2}/serd/src/n3.c ${KALIBRE_LV2}/serd/src/node.c ${KALIBRE_LV2}/serd/src/reader.c
-    ${KALIBRE_LV2}/serd/src/string.c ${KALIBRE_LV2}/serd/src/system.c ${KALIBRE_LV2}/serd/src/uri.c
-    ${KALIBRE_LV2}/serd/src/writer.c
-    ${KALIBRE_LV2}/sord/src/sord.c ${KALIBRE_LV2}/sord/src/syntax.c ${KALIBRE_LV2}/sord/src/zix/btree.c
-    ${KALIBRE_LV2}/sord/src/zix/digest.c ${KALIBRE_LV2}/sord/src/zix/hash.c
-    ${KALIBRE_LV2}/sratom/src/sratom.c
-    ${KALIBRE_LV2}/lilv/src/collections.c ${KALIBRE_LV2}/lilv/src/filesystem.c ${KALIBRE_LV2}/lilv/src/instance.c
-    ${KALIBRE_LV2}/lilv/src/lib.c ${KALIBRE_LV2}/lilv/src/node.c ${KALIBRE_LV2}/lilv/src/plugin.c
-    ${KALIBRE_LV2}/lilv/src/pluginclass.c ${KALIBRE_LV2}/lilv/src/port.c ${KALIBRE_LV2}/lilv/src/query.c
-    ${KALIBRE_LV2}/lilv/src/scalepoint.c ${KALIBRE_LV2}/lilv/src/state.c ${KALIBRE_LV2}/lilv/src/ui.c
-    ${KALIBRE_LV2}/lilv/src/util.c ${KALIBRE_LV2}/lilv/src/world.c ${KALIBRE_LV2}/lilv/src/zix/tree.c)
-target_include_directories(KalibreLv2Libs PUBLIC ${KALIBRE_LV2_INCLUDES} PRIVATE ${KALIBRE_LV2}/serd/src ${KALIBRE_LV2}/sratom/src)
+# zix, the small library lilv and sord stand on (theirs since lilv 0.26 and sord 0.16.16;
+# updated on 21 December 2026), with the system settings its own build gives.
+set(KALIBRE_ZIX ${KALIBRE_LV2}/zix/src)
+set(_zix allocator btree bump_allocator digest errno_status filesystem hash path ring status string_view system tree)
+list(TRANSFORM _zix PREPEND ${KALIBRE_ZIX}/)
+list(TRANSFORM _zix APPEND .c)
+if(WIN32)
+    list(APPEND _zix ${KALIBRE_ZIX}/win32/environment_win32.c ${KALIBRE_ZIX}/win32/filesystem_win32.c
+                     ${KALIBRE_ZIX}/win32/system_win32.c ${KALIBRE_ZIX}/win32/win32_util.c
+                     ${KALIBRE_ZIX}/win32/sem_win32.c ${KALIBRE_ZIX}/win32/thread_win32.c)
+else()
+    list(APPEND _zix ${KALIBRE_ZIX}/posix/environment_posix.c ${KALIBRE_ZIX}/posix/filesystem_posix.c
+                     ${KALIBRE_ZIX}/posix/system_posix.c ${KALIBRE_ZIX}/posix/thread_posix.c)
+    if(APPLE)
+        list(APPEND _zix ${KALIBRE_ZIX}/darwin/sem_darwin.c)
+    else()
+        list(APPEND _zix ${KALIBRE_ZIX}/posix/sem_posix.c)
+    endif()
+endif()
+add_library(KalibreZix STATIC ${_zix})
+target_include_directories(KalibreZix PUBLIC ${KALIBRE_LV2}/zix PRIVATE ${KALIBRE_ZIX})
+target_compile_definitions(KalibreZix PUBLIC ZIX_STATIC PRIVATE ZIX_INTERNAL)
+if(APPLE)
+    # zix_config.h takes POSIX 2001 to mean posix_fadvise, which the Mac lacks (its own
+    # build checks each by compiling)
+    target_compile_definitions(KalibreZix PRIVATE _DARWIN_C_SOURCE HAVE_POSIX_FADVISE=0)
+elseif(WIN32)
+    target_compile_definitions(KalibreZix PRIVATE UNICODE _UNICODE WIN32_LEAN_AND_MEAN OEMRESOURCE)
+else()
+    target_compile_definitions(KalibreZix PRIVATE _GNU_SOURCE _POSIX_C_SOURCE=200809L _XOPEN_SOURCE=600)
+endif()
+set_target_properties(KalibreZix PROPERTIES C_STANDARD 99 POSITION_INDEPENDENT_CODE ON)
+if(MSVC)
+    target_compile_options(KalibreZix PRIVATE /w)
+    target_compile_definitions(KalibreZix PRIVATE _CRT_SECURE_NO_WARNINGS)
+else()
+    target_compile_options(KalibreZix PRIVATE -w)
+endif()
+if(UNIX)
+    find_package(Threads REQUIRED)
+    target_link_libraries(KalibreZix PUBLIC Threads::Threads)
+endif()
+
+set(_lv2libs
+    serd/src/base64.c serd/src/byte_source.c serd/src/env.c serd/src/n3.c serd/src/node.c
+    serd/src/read_utf8.c serd/src/reader.c serd/src/string.c serd/src/system.c serd/src/uri.c
+    serd/src/writer.c
+    sord/src/sord.c sord/src/syntax.c
+    sratom/src/sratom.c
+    lilv/src/collections.c lilv/src/dylib.c lilv/src/instance.c lilv/src/lib.c
+    lilv/src/load_skimmer.c lilv/src/node.c lilv/src/node_hash.c lilv/src/node_skimmer.c
+    lilv/src/plugin.c lilv/src/pluginclass.c lilv/src/port.c lilv/src/query.c
+    lilv/src/scalepoint.c lilv/src/state.c lilv/src/string_util.c lilv/src/syntax_skimmer.c
+    lilv/src/sys_util.c lilv/src/type_skimmer.c lilv/src/ui.c lilv/src/uris.c lilv/src/world.c)
+list(TRANSFORM _lv2libs PREPEND ${KALIBRE_LV2}/)
+add_library(KalibreLv2Libs STATIC ${_lv2libs})
+target_include_directories(KalibreLv2Libs PUBLIC ${KALIBRE_LV2_INCLUDES})
+target_link_libraries(KalibreLv2Libs PUBLIC KalibreZix)
 # Built in, not as DLLs: without these Windows' headers declare every function dllimport
 # (Build 916's sord). PUBLIC, so Kalibre's LV2 hosting reads them the same way.
-target_compile_definitions(KalibreLv2Libs PUBLIC SERD_STATIC SORD_STATIC SRATOM_STATIC LILV_STATIC ZIX_STATIC)
+target_compile_definitions(KalibreLv2Libs PUBLIC SERD_STATIC SORD_STATIC SRATOM_STATIC LILV_STATIC ZIX_STATIC
+    PRIVATE SERD_INTERNAL SORD_INTERNAL SRATOM_INTERNAL LILV_INTERNAL LILV_DYN_MANIFEST)
+if(UNIX AND NOT APPLE)
+    target_compile_definitions(KalibreLv2Libs PRIVATE _POSIX_C_SOURCE=200809L)
+endif()
 set_target_properties(KalibreLv2Libs PROPERTIES C_STANDARD 99 POSITION_INDEPENDENT_CODE ON)
 if(MSVC)
     target_compile_options(KalibreLv2Libs PRIVATE /w)

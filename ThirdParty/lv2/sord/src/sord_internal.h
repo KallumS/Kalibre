@@ -1,32 +1,20 @@
-/*
-  Copyright 2011-2015 David Robillard <d@drobilla.net>
-
-  Permission to use, copy, modify, and/or distribute this software for any
-  purpose with or without fee is hereby granted, provided that the above
-  copyright notice and this permission notice appear in all copies.
-
-  THIS SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES
-  WITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF
-  MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR
-  ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES
-  WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN
-  ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF
-  OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
-*/
+// Copyright 2011-2015 David Robillard <d@drobilla.net>
+// SPDX-License-Identifier: ISC
 
 #ifndef SORD_SORD_INTERNAL_H
 #define SORD_SORD_INTERNAL_H
 
-#include "serd/serd.h"
-#include "sord/sord.h"
+#include <serd/serd.h>
+#include <sord/sord.h>
 
 #include <stddef.h>
 
 #if defined(__clang__) || (defined(__GNUC__) && __GNUC__ > 4)
 #  define SORD_UNREACHABLE() __builtin_unreachable()
+#elif defined(_MSC_VER)
+#  define SORD_UNREACHABLE() __assume(0)
 #else
-#  include <assert.h>
-#  define SORD_UNREACHABLE() assert(0)
+#  define SORD_UNREACHABLE()
 #endif
 
 /** Resource node metadata */

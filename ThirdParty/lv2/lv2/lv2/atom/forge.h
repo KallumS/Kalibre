@@ -1,18 +1,5 @@
-/*
-  Copyright 2008-2016 David Robillard <d@drobilla.net>
-
-  Permission to use, copy, modify, and/or distribute this software for any
-  purpose with or without fee is hereby granted, provided that the above
-  copyright notice and this permission notice appear in all copies.
-
-  THIS SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES
-  WITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF
-  MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR
-  ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES
-  WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN
-  ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF
-  OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
-*/
+// Copyright 2008-2016 David Robillard <d@drobilla.net>
+// SPDX-License-Identifier: ISC
 
 /**
    @file forge.h An API for constructing LV2 atoms.
@@ -27,8 +14,8 @@
    must be popped when the container is finished.
 
    All output is written to a user-provided buffer or sink function.  This
-   makes it popssible to create create atoms on the stack, on the heap, in LV2
-   port buffers, in a ringbuffer, or elsewhere, all using the same API.
+   makes it possible to create atoms on the stack, on the heap, in LV2 port
+   buffers, in a ringbuffer, or elsewhere, all using the same API.
 
    This entire API is realtime safe if used with a buffer or a realtime safe
    sink, except lv2_atom_forge_init() which is only realtime safe if the URI
@@ -282,7 +269,7 @@ lv2_atom_forge_set_sink(LV2_Atom_Forge*            forge,
 /**
    Write raw output.  This is used internally, but is also useful for writing
    atom types not explicitly supported by the forge API.  Note the caller is
-   responsible for ensuring the output is approriately padded.
+   responsible for ensuring the output is appropriately padded.
 */
 static inline LV2_Atom_Forge_Ref
 lv2_atom_forge_raw(LV2_Atom_Forge* forge, const void* data, uint32_t size)
@@ -365,7 +352,7 @@ static inline LV2_Atom_Forge_Ref
 lv2_atom_forge_int(LV2_Atom_Forge* forge, int32_t val)
 {
   const LV2_Atom_Int a = {{sizeof(val), forge->Int}, val};
-  return lv2_atom_forge_primitive(forge, &a.atom);
+  return lv2_atom_forge_primitive(forge, (const LV2_Atom*)&a);
 }
 
 /** Write an atom:Long. */
@@ -373,7 +360,7 @@ static inline LV2_Atom_Forge_Ref
 lv2_atom_forge_long(LV2_Atom_Forge* forge, int64_t val)
 {
   const LV2_Atom_Long a = {{sizeof(val), forge->Long}, val};
-  return lv2_atom_forge_primitive(forge, &a.atom);
+  return lv2_atom_forge_primitive(forge, (const LV2_Atom*)&a);
 }
 
 /** Write an atom:Float. */
@@ -381,7 +368,7 @@ static inline LV2_Atom_Forge_Ref
 lv2_atom_forge_float(LV2_Atom_Forge* forge, float val)
 {
   const LV2_Atom_Float a = {{sizeof(val), forge->Float}, val};
-  return lv2_atom_forge_primitive(forge, &a.atom);
+  return lv2_atom_forge_primitive(forge, (const LV2_Atom*)&a);
 }
 
 /** Write an atom:Double. */
@@ -389,7 +376,7 @@ static inline LV2_Atom_Forge_Ref
 lv2_atom_forge_double(LV2_Atom_Forge* forge, double val)
 {
   const LV2_Atom_Double a = {{sizeof(val), forge->Double}, val};
-  return lv2_atom_forge_primitive(forge, &a.atom);
+  return lv2_atom_forge_primitive(forge, (const LV2_Atom*)&a);
 }
 
 /** Write an atom:Bool. */
@@ -397,7 +384,7 @@ static inline LV2_Atom_Forge_Ref
 lv2_atom_forge_bool(LV2_Atom_Forge* forge, bool val)
 {
   const LV2_Atom_Bool a = {{sizeof(int32_t), forge->Bool}, val ? 1 : 0};
-  return lv2_atom_forge_primitive(forge, &a.atom);
+  return lv2_atom_forge_primitive(forge, (const LV2_Atom*)&a);
 }
 
 /** Write an atom:URID. */
@@ -405,7 +392,7 @@ static inline LV2_Atom_Forge_Ref
 lv2_atom_forge_urid(LV2_Atom_Forge* forge, LV2_URID id)
 {
   const LV2_Atom_URID a = {{sizeof(id), forge->URID}, id};
-  return lv2_atom_forge_primitive(forge, &a.atom);
+  return lv2_atom_forge_primitive(forge, (const LV2_Atom*)&a);
 }
 
 /** Write an atom compatible with atom:String.  Used internally. */
@@ -497,7 +484,7 @@ lv2_atom_forge_vector(LV2_Atom_Forge* forge,
                       const void*     elems)
 {
   const LV2_Atom_Vector a = {
-    {(uint32_t)(sizeof(LV2_Atom_Vector_Body) + n_elems * child_size),
+    {(uint32_t)sizeof(LV2_Atom_Vector_Body) + n_elems * child_size,
      forge->Vector},
     {child_size, child_type}};
   LV2_Atom_Forge_Ref out = lv2_atom_forge_write(forge, &a, sizeof(a));

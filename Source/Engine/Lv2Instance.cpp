@@ -1162,6 +1162,10 @@ public:
         char* text = lilv_state_to_string (w, map, unmap, state.get(), u, nullptr);
         std::string out = text != nullptr ? text : "";
         lilv_free (text);
+        // serd 0.30 (the copy JUCE carried) ended the text with a blank line, serd 0.32
+        // without: put it back, so a song saved now is the same file as before (21 December).
+        if (! out.empty() && out.back() == '\n' && (out.size() < 2 || out[out.size() - 2] != '\n'))
+            out += '\n';
         return out;
     }
 

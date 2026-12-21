@@ -1,23 +1,12 @@
-/*
-  Copyright 2007-2019 David Robillard <d@drobilla.net>
-
-  Permission to use, copy, modify, and/or distribute this software for any
-  purpose with or without fee is hereby granted, provided that the above
-  copyright notice and this permission notice appear in all copies.
-
-  THIS SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES
-  WITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF
-  MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR
-  ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES
-  WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN
-  ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF
-  OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
-*/
+// Copyright 2007-2025 David Robillard <d@drobilla.net>
+// SPDX-License-Identifier: ISC
 
 #include "lilv_internal.h"
+#include "string_util.h"
 
-#include "lilv/lilv.h"
-#include "zix/tree.h"
+#include <lilv/lilv.h>
+#include <sord/sord.h>
+#include <zix/tree.h>
 
 #include <assert.h>
 #include <stdbool.h>
@@ -25,10 +14,10 @@
 #include <string.h>
 
 LilvUI*
-lilv_ui_new(LilvWorld* world,
-            LilvNode*  uri,
-            LilvNode*  type_uri,
-            LilvNode*  binary_uri)
+lilv_ui_new(LilvWorld* const      world,
+            const SordNode* const uri,
+            const SordNode* const type_uri,
+            const SordNode* const binary_uri)
 {
   assert(uri);
   assert(type_uri);
@@ -36,8 +25,8 @@ lilv_ui_new(LilvWorld* world,
 
   LilvUI* ui     = (LilvUI*)malloc(sizeof(LilvUI));
   ui->world      = world;
-  ui->uri        = uri;
-  ui->binary_uri = binary_uri;
+  ui->uri        = lilv_node_new_from_node(world, uri);
+  ui->binary_uri = lilv_node_new_from_node(world, binary_uri);
 
   // FIXME: kludge
   char* bundle     = lilv_strdup(lilv_node_as_string(ui->binary_uri));
@@ -47,7 +36,8 @@ lilv_ui_new(LilvWorld* world,
   free(bundle);
 
   ui->classes = lilv_nodes_new();
-  zix_tree_insert((ZixTree*)ui->classes, type_uri, NULL);
+  zix_tree_insert(
+    (ZixTree*)ui->classes, lilv_node_new_from_node(world, type_uri), NULL);
 
   return ui;
 }
@@ -65,6 +55,7 @@ lilv_ui_free(LilvUI* ui)
 const LilvNode*
 lilv_ui_get_uri(const LilvUI* ui)
 {
+  assert(ui);
   return ui->uri;
 }
 
@@ -74,6 +65,10 @@ lilv_ui_is_supported(const LilvUI*       ui,
                      const LilvNode*     container_type,
                      const LilvNode**    ui_type)
 {
+  assert(ui);
+  assert(supported_func);
+  assert(container_type);
+
   const LilvNodes* classes = lilv_ui_get_classes(ui);
   LILV_FOREACH (nodes, c, classes) {
     const LilvNode* type = lilv_nodes_get(classes, c);
@@ -93,23 +88,28 @@ lilv_ui_is_supported(const LilvUI*       ui,
 const LilvNodes*
 lilv_ui_get_classes(const LilvUI* ui)
 {
+  assert(ui);
   return ui->classes;
 }
 
 bool
 lilv_ui_is_a(const LilvUI* ui, const LilvNode* class_uri)
 {
+  assert(ui);
+  assert(class_uri);
   return lilv_nodes_contains(ui->classes, class_uri);
 }
 
 const LilvNode*
 lilv_ui_get_bundle_uri(const LilvUI* ui)
 {
+  assert(ui);
   return ui->bundle_uri;
 }
 
 const LilvNode*
 lilv_ui_get_binary_uri(const LilvUI* ui)
 {
+  assert(ui);
   return ui->binary_uri;
 }

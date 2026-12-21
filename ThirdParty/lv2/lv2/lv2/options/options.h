@@ -1,18 +1,5 @@
-/*
-  Copyright 2012-2016 David Robillard <d@drobilla.net>
-
-  Permission to use, copy, modify, and/or distribute this software for any
-  purpose with or without fee is hereby granted, provided that the above
-  copyright notice and this permission notice appear in all copies.
-
-  THIS SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES
-  WITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF
-  MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR
-  ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES
-  WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN
-  ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF
-  OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
-*/
+// Copyright 2012-2016 David Robillard <d@drobilla.net>
+// SPDX-License-Identifier: ISC
 
 #ifndef LV2_OPTIONS_H
 #define LV2_OPTIONS_H
@@ -102,11 +89,11 @@ typedef struct {
 
 /** A status code for option functions. */
 typedef enum {
-  LV2_OPTIONS_SUCCESS         = 0,      /**< Completed successfully. */
-  LV2_OPTIONS_ERR_UNKNOWN     = 1,      /**< Unknown error. */
-  LV2_OPTIONS_ERR_BAD_SUBJECT = 1 << 1, /**< Invalid/unsupported subject. */
-  LV2_OPTIONS_ERR_BAD_KEY     = 1 << 2, /**< Invalid/unsupported key. */
-  LV2_OPTIONS_ERR_BAD_VALUE   = 1 << 3  /**< Invalid/unsupported value. */
+  LV2_OPTIONS_SUCCESS         = 0U,       /**< Completed successfully. */
+  LV2_OPTIONS_ERR_UNKNOWN     = 1U,       /**< Unknown error. */
+  LV2_OPTIONS_ERR_BAD_SUBJECT = 1U << 1U, /**< Invalid/unsupported subject. */
+  LV2_OPTIONS_ERR_BAD_KEY     = 1U << 2U, /**< Invalid/unsupported key. */
+  LV2_OPTIONS_ERR_BAD_VALUE   = 1U << 3U  /**< Invalid/unsupported value. */
 } LV2_Options_Status;
 
 /**

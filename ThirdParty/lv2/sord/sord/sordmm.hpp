@@ -1,18 +1,5 @@
-/*
-  Copyright 2011-2013 David Robillard <d@drobilla.net>
-
-  Permission to use, copy, modify, and/or distribute this software for any
-  purpose with or without fee is hereby granted, provided that the above
-  copyright notice and this permission notice appear in all copies.
-
-  THIS SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES
-  WITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF
-  MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR
-  ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES
-  WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN
-  ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF
-  OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
-*/
+// Copyright 2011-2013 David Robillard <d@drobilla.net>
+// SPDX-License-Identifier: ISC
 
 /**
    @file sordmm.hpp
@@ -22,15 +9,15 @@
 #ifndef SORD_SORDMM_HPP
 #define SORD_SORDMM_HPP
 
-#if defined(__clang__)
+#ifdef __clang__
 #  pragma clang diagnostic push
 #  pragma clang diagnostic ignored "-Wzero-as-null-pointer-constant"
 #endif
 
-#include "serd/serd.h"
-#include "sord/sord.h"
+#include <serd/serd.h>
+#include <sord/sord.h>
 
-#if defined(__clang__)
+#ifdef __clang__
 #  pragma clang diagnostic pop
 #endif
 
@@ -55,10 +42,10 @@ public:
   Noncopyable()  = default;
   ~Noncopyable() = default;
 
-  Noncopyable(const Noncopyable&) = delete;
+  Noncopyable(const Noncopyable&)                  = delete;
   const Noncopyable& operator=(const Noncopyable&) = delete;
 
-  Noncopyable(Noncopyable&&) = delete;
+  Noncopyable(Noncopyable&&)            = delete;
   Noncopyable& operator=(Noncopyable&&) = delete;
 };
 
@@ -105,7 +92,7 @@ public:
     serd_env_set_prefix(_c_obj, &name_node, &uri_node);
   }
 
-  inline std::string qualify(std::string uri) const
+  inline std::string qualify(const std::string& uri) const
   {
     const SerdNode uri_node = string_to_node(SERD_URI, uri);
     SerdNode       prefix;
@@ -454,7 +441,7 @@ struct Iter : public Wrapper<SordIter> {
     , _world(world)
   {}
 
-  Iter(const Iter&) = delete;
+  Iter(const Iter&)            = delete;
   Iter& operator=(const Iter&) = delete;
 
   inline Iter(Iter&& iter) noexcept

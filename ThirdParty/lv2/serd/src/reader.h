@@ -1,41 +1,23 @@
-/*
-  Copyright 2011-2020 David Robillard <d@drobilla.net>
+// Copyright 2011-2026 David Robillard <d@drobilla.net>
+// SPDX-License-Identifier: ISC
 
-  Permission to use, copy, modify, and/or distribute this software for any
-  purpose with or without fee is hereby granted, provided that the above
-  copyright notice and this permission notice appear in all copies.
+#ifndef SERD_SRC_READER_H
+#define SERD_SRC_READER_H
 
-  THIS SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES
-  WITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF
-  MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR
-  ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES
-  WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN
-  ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF
-  OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
-*/
-
-#ifndef SERD_READER_H
-#define SERD_READER_H
-
+#include "attributes.h"
 #include "byte_source.h"
 #include "stack.h"
 
-#include "serd/serd.h"
+#include <serd/serd.h>
 
 #include <assert.h>
 #include <stdbool.h>
+#include <stddef.h>
 #include <stdint.h>
-#include <stdio.h>
-
-#if defined(__GNUC__)
-#  define SERD_LOG_FUNC(fmt, arg1) __attribute__((format(printf, fmt, arg1)))
-#else
-#  define SERD_LOG_FUNC(fmt, arg1)
-#endif
 
 #ifdef SERD_STACK_CHECK
 #  define SERD_STACK_ASSERT_TOP(reader, ref) \
-    assert(ref == reader->allocs[reader->n_allocs - 1]);
+    assert(ref == reader->allocs[reader->n_allocs - 1])
 #else
 #  define SERD_STACK_ASSERT_TOP(reader, ref)
 #endif
@@ -87,6 +69,9 @@ SERD_LOG_FUNC(3, 4)
 SerdStatus
 r_err(SerdReader* reader, SerdStatus st, const char* fmt, ...);
 
+SerdStatus
+r_err_char(SerdReader* reader, const char* kind, int c);
+
 Ref
 push_node_padded(SerdReader* reader,
                  size_t      maxlen,
@@ -98,7 +83,7 @@ Ref
 push_node(SerdReader* reader, SerdType type, const char* str, size_t n_bytes);
 
 SERD_PURE_FUNC size_t
-genid_size(SerdReader* reader);
+genid_size(const SerdReader* reader);
 
 Ref
 blank_id(SerdReader* reader);
@@ -108,6 +93,9 @@ set_blank_id(SerdReader* reader, Ref ref, size_t buf_size);
 
 SerdNode*
 deref(SerdReader* reader, Ref ref);
+
+bool
+pop_last_node_char(SerdReader* reader, SerdNode* node);
 
 Ref
 pop_node(SerdReader* reader, Ref ref);
@@ -119,47 +107,60 @@ SerdStatus
 read_n3_statement(SerdReader* reader);
 
 SerdStatus
+read_nquads_statement(SerdReader* reader);
+
+SerdStatus
 read_nquadsDoc(SerdReader* reader);
 
 SerdStatus
 read_turtleTrigDoc(SerdReader* reader);
 
 static inline int
-peek_byte(SerdReader* reader)
+peek_byte(SerdReader* const reader)
 {
   SerdByteSource* source = &reader->source;
 
-  return source->eof ? EOF : (int)source->read_buf[source->read_head];
-}
-
-static inline int
-eat_byte_safe(SerdReader* reader, const int byte)
-{
-  (void)byte;
-
-  const int c = peek_byte(reader);
-  assert(c == byte);
-
-  serd_byte_source_advance(&reader->source);
-  return c;
-}
-
-static inline int
-eat_byte_check(SerdReader* reader, const int byte)
-{
-  const int c = peek_byte(reader);
-  if (c != byte) {
-    r_err(reader, SERD_ERR_BAD_SYNTAX, "expected `%c', not `%c'\n", byte, c);
-    return 0;
-  }
-  return eat_byte_safe(reader, byte);
+  return source->eof ? -1 : (int)source->read_buf[source->read_head];
 }
 
 static inline SerdStatus
-eat_string(SerdReader* reader, const char* str, unsigned n)
+skip_byte(SerdReader* const reader, const int byte)
+{
+  (void)byte;
+
+  assert(peek_byte(reader) == byte);
+
+  return serd_byte_source_advance(&reader->source);
+}
+
+SERD_NODISCARD static inline int
+eat_byte_safe(SerdReader* const reader, const int byte)
+{
+  (void)byte;
+
+  assert(peek_byte(reader) == byte);
+
+  serd_byte_source_advance(&reader->source);
+  return byte;
+}
+
+SERD_NODISCARD static inline SerdStatus
+eat_byte_check(SerdReader* const reader, const int byte)
+{
+  const int c = peek_byte(reader);
+  if (c != byte) {
+    return r_err(reader, SERD_ERR_BAD_SYNTAX, "expected '%c'\n", byte);
+  }
+
+  const SerdStatus st = serd_byte_source_advance(&reader->source);
+  return (st > SERD_FAILURE) ? st : SERD_SUCCESS;
+}
+
+static inline SerdStatus
+eat_string(SerdReader* const reader, const char* const str, const unsigned n)
 {
   for (unsigned i = 0; i < n; ++i) {
-    if (!eat_byte_check(reader, ((const uint8_t*)str)[i])) {
+    if (eat_byte_check(reader, ((const uint8_t*)str)[i])) {
       return SERD_ERR_BAD_SYNTAX;
     }
   }
@@ -167,9 +168,9 @@ eat_string(SerdReader* reader, const char* str, unsigned n)
 }
 
 static inline SerdStatus
-push_byte(SerdReader* reader, Ref ref, const int c)
+push_byte(SerdReader* const reader, const Ref ref, const int c)
 {
-  assert(c != EOF);
+  assert(c >= 0);
   SERD_STACK_ASSERT_TOP(reader, ref);
 
   uint8_t* const  s    = (uint8_t*)serd_stack_push(&reader->stack, 1);
@@ -185,12 +186,17 @@ push_byte(SerdReader* reader, Ref ref, const int c)
   return SERD_SUCCESS;
 }
 
-static inline void
-push_bytes(SerdReader* reader, Ref ref, const uint8_t* bytes, unsigned len)
+static inline SerdStatus
+push_bytes(SerdReader* const    reader,
+           const Ref            ref,
+           const uint8_t* const bytes,
+           const unsigned       len)
 {
-  for (unsigned i = 0; i < len; ++i) {
-    push_byte(reader, ref, bytes[i]);
+  SerdStatus st = SERD_SUCCESS;
+  for (unsigned i = 0; !st && i < len; ++i) {
+    st = push_byte(reader, ref, bytes[i]);
   }
+  return st;
 }
 
-#endif // SERD_READER_H
+#endif // SERD_SRC_READER_H

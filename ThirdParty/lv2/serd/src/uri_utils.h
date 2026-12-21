@@ -1,110 +1,99 @@
-/*
-  Copyright 2011-2020 David Robillard <d@drobilla.net>
+// Copyright 2011-2023 David Robillard <d@drobilla.net>
+// SPDX-License-Identifier: ISC
 
-  Permission to use, copy, modify, and/or distribute this software for any
-  purpose with or without fee is hereby granted, provided that the above
-  copyright notice and this permission notice appear in all copies.
+#ifndef SERD_SRC_URI_UTILS_H
+#define SERD_SRC_URI_UTILS_H
 
-  THIS SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES
-  WITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF
-  MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR
-  ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES
-  WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN
-  ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF
-  OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
-*/
-
-#ifndef SERD_URI_UTILS_H
-#define SERD_URI_UTILS_H
-
-#include "serd/serd.h"
-
-#include "string_utils.h"
+#include <serd/serd.h>
 
 #include <stdbool.h>
 #include <stdint.h>
 #include <string.h>
 
+typedef struct {
+  size_t shared;
+  size_t root;
+} SlashIndexes;
+
 static inline bool
-chunk_equals(const SerdChunk* a, const SerdChunk* b)
+chunk_equals(const SerdChunk* const a, const SerdChunk* const b)
 {
   return a->len == b->len &&
          !strncmp((const char*)a->buf, (const char*)b->buf, a->len);
 }
 
 static inline size_t
-uri_path_len(const SerdURI* uri)
+uri_path_len(const SerdURI* const uri)
 {
   return uri->path_base.len + uri->path.len;
 }
 
 static inline uint8_t
-uri_path_at(const SerdURI* uri, size_t i)
+uri_path_at(const SerdURI* const uri, const size_t i)
 {
   return (i < uri->path_base.len) ? uri->path_base.buf[i]
                                   : uri->path.buf[i - uri->path_base.len];
 }
 
 /**
-   Return the index of the first differing character after the last root slash,
-   or zero if `uri` is not under `root`.
+   Return the index of the last slash shared with the root, or `SIZE_MAX`.
+
+   The index of the next slash found in the root is also returned, so the two
+   can be compared to determine if the URI is within the root (if the shared
+   slash is the last in the root, then the URI is a child of the root,
+   otherwise it may merely share some leading path components).
 */
-static inline SERD_PURE_FUNC size_t
-uri_rooted_index(const SerdURI* uri, const SerdURI* root)
+static inline SERD_PURE_FUNC SlashIndexes
+uri_rooted_index(const SerdURI* const uri, const SerdURI* const root)
 {
+  SlashIndexes indexes = {SIZE_MAX, SIZE_MAX};
+
   if (!root || !root->scheme.len ||
       !chunk_equals(&root->scheme, &uri->scheme) ||
       !chunk_equals(&root->authority, &uri->authority)) {
-    return 0;
+    return indexes;
   }
 
-  bool         differ          = false;
-  const size_t path_len        = uri_path_len(uri);
-  const size_t root_len        = uri_path_len(root);
-  size_t       last_root_slash = 0;
-  for (size_t i = 0; i < path_len && i < root_len; ++i) {
+  const size_t path_len = uri_path_len(uri);
+  const size_t root_len = uri_path_len(root);
+  const size_t min_len  = path_len < root_len ? path_len : root_len;
+  for (size_t i = 0; i < min_len; ++i) {
     const uint8_t u = uri_path_at(uri, i);
     const uint8_t r = uri_path_at(root, i);
 
-    differ = differ || u != r;
-    if (r == '/') {
-      last_root_slash = i;
-      if (differ) {
-        return 0;
+    if (u == r) {
+      if (u == '/') {
+        indexes.root = indexes.shared = i;
       }
+    } else {
+      for (size_t j = i; j < root_len; ++j) {
+        if (uri_path_at(root, j) == '/') {
+          indexes.root = j;
+          break;
+        }
+      }
+
+      return indexes;
     }
   }
 
-  return last_root_slash + 1;
+  return indexes;
 }
 
-/** Return true iff `uri` shares path components with `root` */
+/// Return true iff `uri` shares path components with `root`
 static inline SERD_PURE_FUNC bool
-uri_is_related(const SerdURI* uri, const SerdURI* root)
+uri_is_related(const SerdURI* const uri, const SerdURI* const root)
 {
-  return uri_rooted_index(uri, root) > 0;
+  return uri_rooted_index(uri, root).shared != SIZE_MAX;
 }
 
-/** Return true iff `uri` is within the base of `root` */
+/// Return true iff `uri` is within the base of `root`
 static inline SERD_PURE_FUNC bool
-uri_is_under(const SerdURI* uri, const SerdURI* root)
+uri_is_under(const SerdURI* const uri, const SerdURI* const root)
 {
-  const size_t index = uri_rooted_index(uri, root);
-  return index > 0 && uri->path.len > index;
+  const SlashIndexes indexes = uri_rooted_index(uri, root);
+  return indexes.shared && indexes.shared != SIZE_MAX &&
+         indexes.shared == indexes.root;
 }
 
-static inline bool
-is_uri_scheme_char(const int c)
-{
-  switch (c) {
-  case ':':
-  case '+':
-  case '-':
-  case '.':
-    return true;
-  default:
-    return is_alpha(c) || is_digit(c);
-  }
-}
-
-#endif // SERD_URI_UTILS_H
+#endif // SERD_SRC_URI_UTILS_H

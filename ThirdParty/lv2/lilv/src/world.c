@@ -1,37 +1,36 @@
-/*
-  Copyright 2007-2019 David Robillard <d@drobilla.net>
+// Copyright 2007-2025 David Robillard <d@drobilla.net>
+// SPDX-License-Identifier: ISC
 
-  Permission to use, copy, modify, and/or distribute this software for any
-  purpose with or without fee is hereby granted, provided that the above
-  copyright notice and this permission notice appear in all copies.
-
-  THIS SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES
-  WITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF
-  MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR
-  ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES
-  WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN
-  ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF
-  OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
-*/
-
-#include "filesystem.h"
-#include "lilv_config.h" // IWYU pragma: keep
+#include "lilv_config.h"
 #include "lilv_internal.h"
-
-#include "lilv/lilv.h"
-#include "serd/serd.h"
-#include "sord/sord.h"
-#include "zix/common.h"
-#include "zix/tree.h"
-
-#include "lv2/core/lv2.h"
-#include "lv2/presets/presets.h"
+#include "log.h"
+#include "node_hash.h"
+#include "query.h"
+#include "string_util.h"
+#include "syntax_skimmer.h"
+#include "sys_util.h"
+#include "type_skimmer.h"
+#include "uris.h"
 
 #ifdef LILV_DYN_MANIFEST
-#  include "lv2/dynmanifest/dynmanifest.h"
+#  include "dylib.h"
+#  include "node_skimmer.h"
+#  include <lv2/dynmanifest/dynmanifest.h>
 #endif
 
+#include <lilv/lilv.h>
+#include <serd/serd.h>
+#include <sord/sord.h>
+#include <zix/allocator.h>
+#include <zix/attributes.h>
+#include <zix/environment.h>
+#include <zix/filesystem.h>
+#include <zix/path.h>
+#include <zix/status.h>
+#include <zix/tree.h>
+
 #include <assert.h>
+#include <limits.h>
 #include <stdbool.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -41,6 +40,9 @@
 static int
 lilv_world_drop_graph(LilvWorld* world, const SordNode* graph);
 
+static int
+lilv_lib_compare(const void* a, const void* b, const void* user_data);
+
 LilvWorld*
 lilv_world_new(void)
 {
@@ -48,81 +50,38 @@ lilv_world_new(void)
 
   world->world = sord_world_new();
   if (!world->world) {
-    goto fail;
+    free(world);
+    return NULL;
   }
 
-  world->model = sord_new(world->world, SORD_SPO | SORD_OPS, true);
-  if (!world->model) {
-    goto fail;
-  }
-
+  world->lang           = lilv_get_lang();
   world->specs          = NULL;
   world->plugin_classes = lilv_plugin_classes_new();
   world->plugins        = lilv_plugins_new();
   world->zombies        = lilv_plugins_new();
-  world->loaded_files   = zix_tree_new(
-    false, lilv_resource_node_cmp, NULL, (ZixDestroyFunc)lilv_node_free);
+  world->loaded_files   = lilv_node_hash_new(NULL);
+  world->replaced       = lilv_node_hash_new(NULL);
 
-  world->libs = zix_tree_new(false, lilv_lib_compare, NULL, NULL);
+  world->libs = zix_tree_new(NULL, false, lilv_lib_compare, NULL, NULL, NULL);
 
-#define NS_DCTERMS "http://purl.org/dc/terms/"
-#define NS_DYNMAN "http://lv2plug.in/ns/ext/dynmanifest#"
-#define NS_OWL "http://www.w3.org/2002/07/owl#"
+  world->applications = sord_new(world->world, SORD_OPS, false);
+  world->subclasses   = sord_new(world->world, SORD_OPS, false);
 
-#define NEW_URI(uri) sord_new_uri(world->world, (const uint8_t*)(uri))
+  lilv_uris_init(&world->uris, world->world);
 
-  world->uris.dc_replaces         = NEW_URI(NS_DCTERMS "replaces");
-  world->uris.dman_DynManifest    = NEW_URI(NS_DYNMAN "DynManifest");
-  world->uris.doap_name           = NEW_URI(LILV_NS_DOAP "name");
-  world->uris.lv2_Plugin          = NEW_URI(LV2_CORE__Plugin);
-  world->uris.lv2_Specification   = NEW_URI(LV2_CORE__Specification);
-  world->uris.lv2_appliesTo       = NEW_URI(LV2_CORE__appliesTo);
-  world->uris.lv2_binary          = NEW_URI(LV2_CORE__binary);
-  world->uris.lv2_default         = NEW_URI(LV2_CORE__default);
-  world->uris.lv2_designation     = NEW_URI(LV2_CORE__designation);
-  world->uris.lv2_extensionData   = NEW_URI(LV2_CORE__extensionData);
-  world->uris.lv2_index           = NEW_URI(LV2_CORE__index);
-  world->uris.lv2_latency         = NEW_URI(LV2_CORE__latency);
-  world->uris.lv2_maximum         = NEW_URI(LV2_CORE__maximum);
-  world->uris.lv2_microVersion    = NEW_URI(LV2_CORE__microVersion);
-  world->uris.lv2_minimum         = NEW_URI(LV2_CORE__minimum);
-  world->uris.lv2_minorVersion    = NEW_URI(LV2_CORE__minorVersion);
-  world->uris.lv2_name            = NEW_URI(LV2_CORE__name);
-  world->uris.lv2_optionalFeature = NEW_URI(LV2_CORE__optionalFeature);
-  world->uris.lv2_port            = NEW_URI(LV2_CORE__port);
-  world->uris.lv2_portProperty    = NEW_URI(LV2_CORE__portProperty);
-  world->uris.lv2_reportsLatency  = NEW_URI(LV2_CORE__reportsLatency);
-  world->uris.lv2_requiredFeature = NEW_URI(LV2_CORE__requiredFeature);
-  world->uris.lv2_symbol          = NEW_URI(LV2_CORE__symbol);
-  world->uris.lv2_prototype       = NEW_URI(LV2_CORE__prototype);
-  world->uris.owl_Ontology        = NEW_URI(NS_OWL "Ontology");
-  world->uris.pset_value          = NEW_URI(LV2_PRESETS__value);
-  world->uris.rdf_a               = NEW_URI(LILV_NS_RDF "type");
-  world->uris.rdf_value           = NEW_URI(LILV_NS_RDF "value");
-  world->uris.rdfs_Class          = NEW_URI(LILV_NS_RDFS "Class");
-  world->uris.rdfs_label          = NEW_URI(LILV_NS_RDFS "label");
-  world->uris.rdfs_seeAlso        = NEW_URI(LILV_NS_RDFS "seeAlso");
-  world->uris.rdfs_subClassOf     = NEW_URI(LILV_NS_RDFS "subClassOf");
-  world->uris.xsd_base64Binary    = NEW_URI(LILV_NS_XSD "base64Binary");
-  world->uris.xsd_boolean         = NEW_URI(LILV_NS_XSD "boolean");
-  world->uris.xsd_decimal         = NEW_URI(LILV_NS_XSD "decimal");
-  world->uris.xsd_double          = NEW_URI(LILV_NS_XSD "double");
-  world->uris.xsd_integer         = NEW_URI(LILV_NS_XSD "integer");
-  world->uris.null_uri            = NULL;
-
-  world->lv2_plugin_class =
-    lilv_plugin_class_new(world, NULL, world->uris.lv2_Plugin, "Plugin");
+  world->lv2_plugin_class = lilv_plugin_class_new(
+    world,
+    NULL,
+    lilv_node_new_from_node(world, world->uris.lv2_Plugin),
+    "Plugin");
   assert(world->lv2_plugin_class);
 
-  world->n_read_files        = 0;
-  world->opt.filter_language = true;
-  world->opt.dyn_manifest    = true;
+  world->n_read_files     = 0;
+  world->opt.filter_lang  = true;
+  world->opt.dyn_manifest = true;
+  world->opt.object_index = true;
 
   return world;
-
-fail:
-  /* keep on rockin' in the */ free(world);
-  return NULL;
 }
 
 void
@@ -135,9 +94,10 @@ lilv_world_free(LilvWorld* world)
   lilv_plugin_class_free(world->lv2_plugin_class);
   world->lv2_plugin_class = NULL;
 
-  for (SordNode** n = (SordNode**)&world->uris; *n; ++n) {
-    sord_node_free(world->world, *n);
-  }
+  lilv_uris_cleanup(&world->uris, world->world);
+
+  sord_free(world->subclasses);
+  sord_free(world->applications);
 
   for (LilvSpec* spec = world->specs; spec;) {
     LilvSpec* next = spec->next;
@@ -163,7 +123,10 @@ lilv_world_free(LilvWorld* world)
   zix_tree_free((ZixTree*)world->zombies);
   world->zombies = NULL;
 
-  zix_tree_free((ZixTree*)world->loaded_files);
+  lilv_node_hash_free(world->replaced, world->world);
+  world->replaced = NULL;
+
+  lilv_node_hash_free(world->loaded_files, world->world);
   world->loaded_files = NULL;
 
   zix_tree_free(world->libs);
@@ -179,20 +142,30 @@ lilv_world_free(LilvWorld* world)
   world->world = NULL;
 
   free(world->opt.lv2_path);
+  free(world->lang);
   free(world);
 }
 
 void
 lilv_world_set_option(LilvWorld* world, const char* uri, const LilvNode* value)
 {
+  assert(world);
+  assert(uri);
+
   if (!strcmp(uri, LILV_OPTION_DYN_MANIFEST)) {
-    if (lilv_node_is_bool(value)) {
+    if (!value || value->type == LILV_VALUE_BOOL) {
       world->opt.dyn_manifest = lilv_node_as_bool(value);
       return;
     }
+  } else if (!strcmp(uri, LILV_OPTION_LANG)) {
+    if (lilv_node_is_string(value)) {
+      free(world->lang);
+      world->lang = lilv_normalize_lang(lilv_node_as_string(value));
+      return;
+    }
   } else if (!strcmp(uri, LILV_OPTION_FILTER_LANG)) {
-    if (lilv_node_is_bool(value)) {
-      world->opt.filter_language = lilv_node_as_bool(value);
+    if (!value || value->type == LILV_VALUE_BOOL) {
+      world->opt.filter_lang = lilv_node_as_bool(value);
       return;
     }
   } else if (!strcmp(uri, LILV_OPTION_LV2_PATH)) {
@@ -201,9 +174,36 @@ lilv_world_set_option(LilvWorld* world, const char* uri, const LilvNode* value)
       world->opt.lv2_path = lilv_strdup(lilv_node_as_string(value));
       return;
     }
+  } else if (!strcmp(uri, LILV_OPTION_OBJECT_INDEX)) {
+    if (!value || value->type == LILV_VALUE_BOOL) {
+      world->opt.object_index = lilv_node_as_bool(value);
+      return;
+    }
   }
   LILV_WARNF("Unrecognized or invalid option `%s'\n", uri);
 }
+
+static void
+allocate_model_if_necessary(LilvWorld* world)
+{
+  assert(world);
+
+  if (!world->model) {
+    unsigned indices = SORD_SPO;
+    if (world->opt.object_index) {
+      indices |= SORD_OPS;
+    }
+
+    world->model = sord_new(world->world, indices, true);
+  }
+}
+
+#define WARN_INDEX(w, s, p, o)                                          \
+  do {                                                                  \
+    if (!(s) && !world->opt.object_index) {                             \
+      LILV_WARN("Subject wildcard without LILV_OPTION_OBJECT_INDEX\n"); \
+    }                                                                   \
+  } while (0)
 
 LilvNodes*
 lilv_world_find_nodes(LilvWorld*      world,
@@ -211,8 +211,11 @@ lilv_world_find_nodes(LilvWorld*      world,
                       const LilvNode* predicate,
                       const LilvNode* object)
 {
+  allocate_model_if_necessary(world);
+  WARN_INDEX(world, subject, predicate, object);
+
   if (subject && !lilv_node_is_uri(subject) && !lilv_node_is_blank(subject)) {
-    LILV_ERRORF("Subject `%s' is not a resource\n",
+    LILV_ERRORF("Subject \"%s\" is not a resource\n",
                 sord_node_get_string(subject->node));
     return NULL;
   }
@@ -223,7 +226,7 @@ lilv_world_find_nodes(LilvWorld*      world,
   }
 
   if (!lilv_node_is_uri(predicate)) {
-    LILV_ERRORF("Predicate `%s' is not a URI\n",
+    LILV_ERRORF("Predicate \"%s\" is not a URI\n",
                 sord_node_get_string(predicate->node));
     return NULL;
   }
@@ -233,10 +236,36 @@ lilv_world_find_nodes(LilvWorld*      world,
     return NULL;
   }
 
-  return lilv_world_find_nodes_internal(world,
-                                        subject ? subject->node : NULL,
-                                        predicate->node,
-                                        object ? object->node : NULL);
+  return lilv_nodes_from_matches(world,
+                                 subject ? subject->node : NULL,
+                                 predicate->node,
+                                 object ? object->node : NULL,
+                                 NULL);
+}
+
+const SordNode*
+lilv_world_get_unique(LilvWorld* const world,
+                      const SordNode*  subject,
+                      const SordNode*  predicate)
+{
+  assert(world);
+
+  SordIter* stream = sord_search(world->model, subject, predicate, NULL, NULL);
+  if (!stream) {
+    return NULL;
+  }
+
+  const SordNode* object = sord_iter_get_node(stream, SORD_OBJECT);
+  sord_iter_next(stream);
+  if (!sord_iter_end(stream)) {
+    LILV_WARNF("Subject <%s> has multiple <%s> properties\n",
+               sord_node_get_string(subject),
+               sord_node_get_string(predicate));
+    object = NULL; // Multiple matches => no match
+  }
+
+  sord_iter_free(stream);
+  return object;
 }
 
 LilvNode*
@@ -245,52 +274,21 @@ lilv_world_get(LilvWorld*      world,
                const LilvNode* predicate,
                const LilvNode* object)
 {
+  assert(world);
+
+  const SordNode* const s = subject ? subject->node : NULL;
+  const SordNode* const p = predicate ? predicate->node : NULL;
   if (!object) {
-    // TODO: Improve performance (see lilv_plugin_get_one)
-    SordIter* stream = sord_search(world->model,
-                                   subject ? subject->node : NULL,
-                                   predicate ? predicate->node : NULL,
-                                   NULL,
-                                   NULL);
-
-    LilvNodes* nodes =
-      lilv_nodes_from_stream_objects(world, stream, SORD_OBJECT);
-
-    if (nodes) {
-      LilvNode* value = lilv_node_duplicate(lilv_nodes_get_first(nodes));
-      lilv_nodes_free(nodes);
-      return value;
-    }
-
-    return NULL;
+    return lilv_node_from_object(world, s, p);
   }
 
-  SordNode* snode = sord_get(world->model,
-                             subject ? subject->node : NULL,
-                             predicate ? predicate->node : NULL,
-                             object ? object->node : NULL,
-                             NULL);
+  allocate_model_if_necessary(world);
+  WARN_INDEX(world, subject, predicate, object);
+
+  SordNode* snode = sord_get(world->model, s, p, object->node, NULL);
   LilvNode* lnode = lilv_node_new_from_node(world, snode);
   sord_node_free(world->world, snode);
   return lnode;
-}
-
-SordIter*
-lilv_world_query_internal(LilvWorld*      world,
-                          const SordNode* subject,
-                          const SordNode* predicate,
-                          const SordNode* object)
-{
-  return sord_search(world->model, subject, predicate, object, NULL);
-}
-
-bool
-lilv_world_ask_internal(LilvWorld*      world,
-                        const SordNode* subject,
-                        const SordNode* predicate,
-                        const SordNode* object)
-{
-  return sord_ask(world->model, subject, predicate, object, NULL);
 }
 
 bool
@@ -299,6 +297,9 @@ lilv_world_ask(LilvWorld*      world,
                const LilvNode* predicate,
                const LilvNode* object)
 {
+  allocate_model_if_necessary(world);
+  WARN_INDEX(world, subject, predicate, object);
+
   return sord_ask(world->model,
                   subject ? subject->node : NULL,
                   predicate ? predicate->node : NULL,
@@ -306,55 +307,17 @@ lilv_world_ask(LilvWorld*      world,
                   NULL);
 }
 
-SordModel*
-lilv_world_filter_model(LilvWorld*      world,
-                        SordModel*      model,
-                        const SordNode* subject,
-                        const SordNode* predicate,
-                        const SordNode* object,
-                        const SordNode* graph)
-{
-  SordModel* results = sord_new(world->world, SORD_SPO, false);
-  SordIter*  i       = sord_search(model, subject, predicate, object, graph);
-  for (; !sord_iter_end(i); sord_iter_next(i)) {
-    SordQuad quad;
-    sord_iter_get(i, quad);
-    sord_add(results, quad);
-  }
-  sord_iter_free(i);
-  return results;
-}
-
-LilvNodes*
-lilv_world_find_nodes_internal(LilvWorld*      world,
-                               const SordNode* subject,
-                               const SordNode* predicate,
-                               const SordNode* object)
-{
-  return lilv_nodes_from_stream_objects(
-    world,
-    lilv_world_query_internal(world, subject, predicate, object),
-    (object == NULL) ? SORD_OBJECT : SORD_SUBJECT);
-}
-
-static SerdNode
-lilv_new_uri_relative_to_base(const uint8_t* uri_str,
-                              const uint8_t* base_uri_str)
-{
-  SerdURI base_uri;
-  serd_uri_parse(base_uri_str, &base_uri);
-  return serd_node_new_uri_from_string(uri_str, &base_uri, NULL);
-}
-
 const uint8_t*
 lilv_world_blank_node_prefix(LilvWorld* world)
 {
+  assert(world);
+
   static char str[32];
   snprintf(str, sizeof(str), "%u", world->n_read_files++);
   return (const uint8_t*)str;
 }
 
-/** Comparator for sequences (e.g. world->plugins). */
+// Comparator for sequences (e.g. world->plugins)
 int
 lilv_header_compare_by_uri(const void* a, const void* b, const void* user_data)
 {
@@ -373,8 +336,8 @@ lilv_header_compare_by_uri(const void* a, const void* b, const void* user_data)
    Libraries do have a LilvHeader, but we must also compare the bundle to
    handle the case where the same library is loaded with different bundles, and
    consequently different contents (mainly plugins).
- */
-int
+*/
+static int
 lilv_lib_compare(const void* a, const void* b, const void* user_data)
 {
   (void)user_data;
@@ -388,25 +351,42 @@ lilv_lib_compare(const void* a, const void* b, const void* user_data)
   return cmp ? cmp : strcmp(lib_a->bundle_path, lib_b->bundle_path);
 }
 
-/** Get an element of a collection of any object with an LilvHeader by URI. */
+// Get an element of a collection of any object with an LilvHeader by URI
 static ZixTreeIter*
 lilv_collection_find_by_uri(const ZixTree* seq, const LilvNode* uri)
 {
+  assert(seq);
+
   ZixTreeIter* i = NULL;
   if (lilv_node_is_uri(uri)) {
     struct LilvHeader key = {NULL, (LilvNode*)uri};
-    zix_tree_find(seq, &key, &i);
+    (void)zix_tree_find(seq, &key, &i);
   }
   return i;
 }
 
-/** Get an element of a collection of any object with an LilvHeader by URI. */
+// Get an element of a collection of any object with an LilvHeader by URI
 struct LilvHeader*
 lilv_collection_get_by_uri(const ZixTree* seq, const LilvNode* uri)
 {
-  ZixTreeIter* const i = lilv_collection_find_by_uri(seq, uri);
+  const ZixTreeIter* const i = lilv_collection_find_by_uri(seq, uri);
 
   return i ? (struct LilvHeader*)zix_tree_get(i) : NULL;
+}
+
+// Add all rdfs:seeAlso files of subject to tree
+static void
+lilv_world_collect_data_files(LilvWorld*            world,
+                              const SordNode* const subject,
+                              ZixTree* const        tree)
+{
+  SordIter* files =
+    sord_search(world->model, subject, world->uris.rdfs_seeAlso, NULL, NULL);
+  FOREACH_MATCH (files) {
+    const SordNode* file_node = sord_iter_get_node(files, SORD_OBJECT);
+    zix_tree_insert(tree, lilv_node_new_from_node(world, file_node), NULL);
+  }
+  sord_iter_free(files);
 }
 
 static void
@@ -420,15 +400,8 @@ lilv_world_add_spec(LilvWorld*      world,
   spec->data_uris = lilv_nodes_new();
 
   // Add all data files (rdfs:seeAlso)
-  SordIter* files = sord_search(
-    world->model, specification_node, world->uris.rdfs_seeAlso, NULL, NULL);
-  FOREACH_MATCH (files) {
-    const SordNode* file_node = sord_iter_get_node(files, SORD_OBJECT);
-    zix_tree_insert((ZixTree*)spec->data_uris,
-                    lilv_node_new_from_node(world, file_node),
-                    NULL);
-  }
-  sord_iter_free(files);
+  lilv_world_collect_data_files(
+    world, specification_node, (ZixTree*)spec->data_uris);
 
   // Add specification to world specification list
   spec->next   = world->specs;
@@ -438,35 +411,21 @@ lilv_world_add_spec(LilvWorld*      world,
 static void
 lilv_world_add_plugin(LilvWorld*      world,
                       const SordNode* plugin_node,
-                      const LilvNode* manifest_uri,
+                      const SordNode* manifest_node,
                       void*           dynmanifest,
                       const SordNode* bundle)
 {
   (void)dynmanifest;
 
-  LilvNode*    plugin_uri = lilv_node_new_from_node(world, plugin_node);
-  ZixTreeIter* z          = NULL;
-  LilvPlugin*  plugin =
-    (LilvPlugin*)lilv_plugins_get_by_uri(world->plugins, plugin_uri);
+  // The caller needs to have handled existing plugin cases
+  LilvNode* const plugin_uri = lilv_node_new_from_node(world, plugin_node);
+  assert(!lilv_plugins_get_by_uri(world->plugins, plugin_uri));
 
-  if (plugin) {
-    // Existing plugin, if this is different bundle, ignore it
-    // (use the first plugin found in LV2_PATH)
-    const LilvNode* last_bundle    = lilv_plugin_get_bundle_uri(plugin);
-    const char*     plugin_uri_str = lilv_node_as_uri(plugin_uri);
-    if (sord_node_equals(bundle, last_bundle->node)) {
-      LILV_WARNF("Reloading plugin <%s>\n", plugin_uri_str);
-      plugin->loaded = false;
-      lilv_node_free(plugin_uri);
-    } else {
-      LILV_WARNF("Duplicate plugin <%s>\n", plugin_uri_str);
-      LILV_WARNF("... found in %s\n", lilv_node_as_string(last_bundle));
-      LILV_WARNF("... and      %s (ignored)\n", sord_node_get_string(bundle));
-      lilv_node_free(plugin_uri);
-      return;
-    }
-  } else if ((z = lilv_collection_find_by_uri((const ZixTree*)world->zombies,
-                                              plugin_uri))) {
+  ZixTreeIter* const z =
+    lilv_collection_find_by_uri((const ZixTree*)world->zombies, plugin_uri);
+
+  LilvPlugin* plugin = NULL;
+  if (z) {
     // Plugin bundle has been re-loaded, move from zombies to plugins
     plugin = (LilvPlugin*)zix_tree_get(z);
     zix_tree_remove((ZixTree*)world->zombies, z);
@@ -479,8 +438,9 @@ lilv_world_add_plugin(LilvWorld*      world,
       world, plugin_uri, lilv_node_new_from_node(world, bundle));
 
     // Add manifest as plugin data file (as if it were rdfs:seeAlso)
-    zix_tree_insert(
-      (ZixTree*)plugin->data_uris, lilv_node_duplicate(manifest_uri), NULL);
+    zix_tree_insert((ZixTree*)plugin->data_uris,
+                    lilv_node_new_from_node(world, manifest_node),
+                    NULL);
 
     // Add plugin to world plugin sequence
     zix_tree_insert((ZixTree*)world->plugins, plugin, NULL);
@@ -495,35 +455,41 @@ lilv_world_add_plugin(LilvWorld*      world,
 #endif
 
   // Add all plugin data files (rdfs:seeAlso)
-  SordIter* files = sord_search(
-    world->model, plugin_node, world->uris.rdfs_seeAlso, NULL, NULL);
-  FOREACH_MATCH (files) {
-    const SordNode* file_node = sord_iter_get_node(files, SORD_OBJECT);
-    zix_tree_insert((ZixTree*)plugin->data_uris,
-                    lilv_node_new_from_node(world, file_node),
-                    NULL);
-  }
-  sord_iter_free(files);
+  lilv_world_collect_data_files(
+    world, plugin_node, (ZixTree*)plugin->data_uris);
 }
 
-SerdStatus
-lilv_world_load_graph(LilvWorld* world, SordNode* graph, const LilvNode* uri)
+static SerdStatus
+lilv_world_load_graph(LilvWorld*      world,
+                      const SordNode* graph,
+                      const SordNode* uri)
 {
-  const SerdNode* base = sord_node_to_serd_node(uri->node);
-  SerdEnv*        env  = serd_env_new(base);
-  SerdReader* reader   = sord_new_reader(world->model, env, SERD_TURTLE, graph);
+  allocate_model_if_necessary(world);
+
+  TypeSkimmer* const skimmer = type_skimmer_new(world->world,
+                                                &world->uris,
+                                                sord_node_to_serd_node(uri),
+                                                world->model,
+                                                NULL,
+                                                NULL,
+                                                NULL,
+                                                &world->replaced,
+                                                world->applications,
+                                                world->subclasses);
+
+  SerdReader* const reader = skimmer->base.reader;
+  serd_reader_set_default_graph(reader, sord_node_to_serd_node(graph));
 
   const SerdStatus st = lilv_world_load_file(world, reader, uri);
 
-  serd_env_free(env);
-  serd_reader_free(reader);
+  type_skimmer_free(skimmer);
   return st;
 }
 
 static void
 lilv_world_load_dyn_manifest(LilvWorld*      world,
                              SordNode*       bundle_node,
-                             const LilvNode* manifest)
+                             const SordNode* manifest_node)
 {
 #ifdef LILV_DYN_MANIFEST
   if (!world->opt.dyn_manifest) {
@@ -533,15 +499,14 @@ lilv_world_load_dyn_manifest(LilvWorld*      world,
   LV2_Dyn_Manifest_Handle handle = NULL;
 
   // ?dman a dynman:DynManifest bundle_node
-  SordModel* model = lilv_world_filter_model(world,
-                                             world->model,
-                                             NULL,
-                                             world->uris.rdf_a,
-                                             world->uris.dman_DynManifest,
-                                             bundle_node);
-  SordIter*  iter  = sord_begin(model);
-  for (; !sord_iter_end(iter); sord_iter_next(iter)) {
-    const SordNode* dmanifest = sord_iter_get_node(iter, SORD_SUBJECT);
+  NodeHash* const manifests =
+    lilv_hash_from_matches(world->model,
+                           NULL,
+                           world->uris.rdf_type,
+                           world->uris.dman_DynManifest,
+                           bundle_node);
+  NODE_HASH_FOREACH (m, manifests) {
+    const SordNode* dmanifest = lilv_node_hash_get(manifests, m);
 
     // ?dman lv2:binary ?binary
     SordIter* binaries = sord_search(
@@ -564,11 +529,12 @@ lilv_world_load_dyn_manifest(LilvWorld*      world,
     }
 
     // Open library
-    dlerror();
-    void* lib = dlopen(lib_path, RTLD_LAZY);
+    dylib_error();
+    void* lib = dylib_open(lib_path, DYLIB_LAZY);
     if (!lib) {
-      LILV_ERRORF(
-        "Failed to open dynmanifest library `%s' (%s)\n", lib_path, dlerror());
+      LILV_ERRORF("Failed to open dynmanifest library \"%s\" (%s)\n",
+                  lib_path,
+                  dylib_error());
       sord_iter_free(binaries);
       lilv_free(lib_path);
       continue;
@@ -577,11 +543,11 @@ lilv_world_load_dyn_manifest(LilvWorld*      world,
     // Open dynamic manifest
     typedef int (*OpenFunc)(LV2_Dyn_Manifest_Handle*,
                             const LV2_Feature* const*);
-    OpenFunc dmopen = (OpenFunc)lilv_dlfunc(lib, "lv2_dyn_manifest_open");
+    OpenFunc dmopen = (OpenFunc)dylib_func(lib, "lv2_dyn_manifest_open");
     if (!dmopen || dmopen(&handle, &dman_features)) {
-      LILV_ERRORF("No `lv2_dyn_manifest_open' in `%s'\n", lib_path);
+      LILV_ERRORF("No lv2_dyn_manifest_open in \"%s\"\n", lib_path);
       sord_iter_free(binaries);
-      dlclose(lib);
+      dylib_close(lib);
       lilv_free(lib_path);
       continue;
     }
@@ -589,11 +555,11 @@ lilv_world_load_dyn_manifest(LilvWorld*      world,
     // Get subjects (the data that would be in manifest.ttl)
     typedef int (*GetSubjectsFunc)(LV2_Dyn_Manifest_Handle, FILE*);
     GetSubjectsFunc get_subjects_func =
-      (GetSubjectsFunc)lilv_dlfunc(lib, "lv2_dyn_manifest_get_subjects");
+      (GetSubjectsFunc)dylib_func(lib, "lv2_dyn_manifest_get_subjects");
     if (!get_subjects_func) {
-      LILV_ERRORF("No `lv2_dyn_manifest_get_subjects' in `%s'\n", lib_path);
+      LILV_ERRORF("No lv2_dyn_manifest_get_subjects in \"%s\"\n", lib_path);
       sord_iter_free(binaries);
-      dlclose(lib);
+      dylib_close(lib);
       lilv_free(lib_path);
       continue;
     }
@@ -608,49 +574,49 @@ lilv_world_load_dyn_manifest(LilvWorld*      world,
 
     // Generate data file
     FILE* fd = tmpfile();
+    assert(fd);
     get_subjects_func(handle, fd);
-    rewind(fd);
+    fseek(fd, 0, SEEK_SET);
 
-    // Parse generated data file into temporary model
-    // FIXME
-    const SerdNode* base   = sord_node_to_serd_node(dmanifest);
-    SerdEnv*        env    = serd_env_new(base);
-    SerdReader*     reader = sord_new_reader(
-      world->model, env, SERD_TURTLE, sord_node_copy(dmanifest));
+    // Parse generated data file into the world model
+    NodeHash*          plugins = NULL;
+    NodeSkimmer* const skimmer =
+      node_skimmer_new(world->world,
+                       sord_node_to_serd_node(dmanifest),
+                       world->model,
+                       SORD_OBJECT,
+                       world->uris.lv2_Plugin,
+                       world->uris.rdf_type,
+                       false);
+
+    SerdReader* reader = skimmer->base.reader;
+    serd_reader_set_default_graph(reader, sord_node_to_serd_node(dmanifest));
     serd_reader_add_blank_prefix(reader, lilv_world_blank_node_prefix(world));
     serd_reader_read_file_handle(reader, fd, (const uint8_t*)"(dyn-manifest)");
-    serd_reader_free(reader);
-    serd_env_free(env);
+
+    plugins = node_skimmer_free(skimmer);
 
     // Close (and automatically delete) temporary data file
     fclose(fd);
 
     // ?plugin a lv2:Plugin
-    SordModel* plugins = lilv_world_filter_model(world,
-                                                 world->model,
-                                                 NULL,
-                                                 world->uris.rdf_a,
-                                                 world->uris.lv2_Plugin,
-                                                 dmanifest);
-    SordIter*  p       = sord_begin(plugins);
-    FOREACH_MATCH (p) {
-      const SordNode* plug = sord_iter_get_node(p, SORD_SUBJECT);
-      lilv_world_add_plugin(world, plug, manifest, desc, bundle_node);
+    NODE_HASH_FOREACH (p, plugins) {
+      const SordNode* plug = lilv_node_hash_get(plugins, p);
+      lilv_world_add_plugin(world, plug, manifest_node, desc, bundle_node);
     }
+    lilv_node_hash_free(plugins, world->world);
+
     if (desc->refs == 0) {
       lilv_dynmanifest_free(desc);
     }
-    sord_iter_free(p);
-    sord_free(plugins);
     lilv_free(lib_path);
   }
-  sord_iter_free(iter);
-  sord_free(model);
+  lilv_node_hash_free(manifests, world->world);
 
 #else // LILV_DYN_MANIFEST
   (void)world;
   (void)bundle_node;
-  (void)manifest;
+  (void)manifest_node;
 #endif
 }
 
@@ -660,163 +626,237 @@ lilv_dynmanifest_free(LilvDynManifest* dynmanifest)
 {
   typedef int (*CloseFunc)(LV2_Dyn_Manifest_Handle);
   CloseFunc close_func =
-    (CloseFunc)lilv_dlfunc(dynmanifest->lib, "lv2_dyn_manifest_close");
+    (CloseFunc)dylib_func(dynmanifest->lib, "lv2_dyn_manifest_close");
   if (close_func) {
     close_func(dynmanifest->handle);
   }
 
-  dlclose(dynmanifest->lib);
+  dylib_close(dynmanifest->lib);
   lilv_node_free(dynmanifest->bundle);
   free(dynmanifest);
 }
 #endif // LILV_DYN_MANIFEST
 
-LilvNode*
-lilv_world_get_manifest_uri(LilvWorld* world, const LilvNode* bundle_uri)
+typedef struct {
+  SordWorld*      world;
+  const SerdNode* lv2_minorVersion;
+  const SerdNode* lv2_microVersion;
+  const SerdNode* rdfs_seeAlso;
+  NodeHash*       see_also;
+  LilvVersion     version;
+} SkimmedVersion;
+
+static int
+int_from_node(const SerdNode* const node)
 {
-  SerdNode manifest_uri = lilv_new_uri_relative_to_base(
-    (const uint8_t*)"manifest.ttl", sord_node_get_string(bundle_uri->node));
-  LilvNode* manifest = lilv_new_uri(world, (const char*)manifest_uri.buf);
-  serd_node_free(&manifest_uri);
-  return manifest;
-}
-
-static SordModel*
-load_plugin_model(LilvWorld*      world,
-                  const LilvNode* bundle_uri,
-                  const LilvNode* plugin_uri)
-{
-  // Create model and reader for loading into it
-  SordNode*   bundle_node = bundle_uri->node;
-  SordModel*  model       = sord_new(world->world, SORD_SPO | SORD_OPS, false);
-  SerdEnv*    env         = serd_env_new(sord_node_to_serd_node(bundle_node));
-  SerdReader* reader      = sord_new_reader(model, env, SERD_TURTLE, NULL);
-
-  // Load manifest
-  LilvNode* manifest_uri = lilv_world_get_manifest_uri(world, bundle_uri);
-  serd_reader_add_blank_prefix(reader, lilv_world_blank_node_prefix(world));
-  serd_reader_read_file(reader,
-                        (const uint8_t*)lilv_node_as_string(manifest_uri));
-
-  // Load any seeAlso files
-  SordModel* files = lilv_world_filter_model(
-    world, model, plugin_uri->node, world->uris.rdfs_seeAlso, NULL, NULL);
-
-  SordIter* f = sord_begin(files);
-  FOREACH_MATCH (f) {
-    const SordNode* file     = sord_iter_get_node(f, SORD_OBJECT);
-    const uint8_t*  file_str = sord_node_get_string(file);
-    if (sord_node_get_type(file) == SORD_URI) {
-      serd_reader_add_blank_prefix(reader, lilv_world_blank_node_prefix(world));
-      serd_reader_read_file(reader, file_str);
+  if (node->type == SERD_LITERAL) {
+    const long value = strtol((const char*)node->buf, NULL, 10);
+    if (value >= 0 && value < INT_MAX) {
+      return (int)value;
     }
   }
+  return 0;
+}
 
-  sord_iter_free(f);
-  sord_free(files);
-  serd_reader_free(reader);
-  serd_env_free(env);
-  lilv_node_free(manifest_uri);
+static SerdStatus
+skim_version(SkimmedVersion* const       skimmed,
+             SerdEnv* const              env,
+             const SerdNode* ZIX_NONNULL subject,
+             const SerdNode* ZIX_NONNULL predicate,
+             const SerdNode* ZIX_NONNULL object,
+             const SerdNode* ZIX_NONNULL object_datatype,
+             const SerdNode* ZIX_NONNULL object_lang)
+{
+  (void)subject;
+  (void)object_datatype;
+  (void)object_lang;
 
-  return model;
+  SerdNode pred = serd_env_expand_node(env, predicate);
+
+  if (serd_node_equals(&pred, skimmed->rdfs_seeAlso)) {
+    if (!skimmed->see_also) {
+      skimmed->see_also = lilv_node_hash_new(NULL);
+    }
+    if (skimmed->see_also) {
+      lilv_node_hash_insert(
+        skimmed->see_also,
+        sord_node_from_serd_node(skimmed->world, env, object, NULL, NULL));
+    }
+  } else if (serd_node_equals(&pred, skimmed->lv2_minorVersion)) {
+    skimmed->version.minor = int_from_node(object);
+  } else if (serd_node_equals(&pred, skimmed->lv2_microVersion)) {
+    skimmed->version.micro = int_from_node(object);
+  }
+
+  serd_node_free(&pred);
+  return SERD_SUCCESS;
 }
 
 static LilvVersion
-get_version(LilvWorld* world, SordModel* model, const LilvNode* subject)
+load_version(LilvWorld* const      world,
+             const SordNode* const bundle_node,
+             const SordNode* const resource)
 {
-  const SordNode* minor_node =
-    sord_get(model, subject->node, world->uris.lv2_minorVersion, NULL, NULL);
-  const SordNode* micro_node =
-    sord_get(model, subject->node, world->uris.lv2_microVersion, NULL, NULL);
+  SerdEnv* const env     = serd_env_new(sord_node_to_serd_node(bundle_node));
+  SkimmedVersion skimmed = {
+    world->world,
+    sord_node_to_serd_node(world->uris.lv2_minorVersion),
+    sord_node_to_serd_node(world->uris.lv2_microVersion),
+    sord_node_to_serd_node(world->uris.rdfs_seeAlso),
+    NULL,
+    {0, 0}};
 
-  LilvVersion version = {0, 0};
-  if (minor_node && micro_node) {
-    version.minor = atoi((const char*)sord_node_get_string(minor_node));
-    version.micro = atoi((const char*)sord_node_get_string(micro_node));
+  SyntaxSkimmer* const skimmer =
+    syntax_skimmer_new(NULL,
+                       env,
+                       SORD_SUBJECT,
+                       sord_node_to_serd_node(resource),
+                       &skimmed,
+                       (SyntaxSkimmerFunc)skim_version);
+
+  // Read file, recording version numbers and seeAlso files as we go
+  SerdReader* const reader       = skimmer->reader;
+  uint8_t* const    manifest_uri = lilv_manifest_uri(bundle_node);
+  serd_reader_read_file(reader, manifest_uri);
+  zix_free(NULL, manifest_uri);
+
+  if (!skimmed.version.minor && !skimmed.version.micro && skimmed.see_also) {
+    NODE_HASH_FOREACH (i, skimmed.see_also) {
+      const SordNode* file = lilv_node_hash_get(skimmed.see_also, i);
+      serd_reader_add_blank_prefix(reader, lilv_world_blank_node_prefix(world));
+      serd_reader_read_file(reader, sord_node_get_string(file));
+    }
   }
 
-  return version;
+  syntax_skimmer_free(skimmer);
+  lilv_node_hash_free(skimmed.see_also, world->world);
+  serd_env_free(env);
+  return skimmed.version;
+}
+
+static int
+lilv_world_compare_versions(LilvWorld* const      world,
+                            const SordNode* const old_bundle,
+                            const SordNode* const new_bundle,
+                            const SordNode* const resource)
+{
+  LilvVersion old_version = load_version(world, old_bundle, resource);
+  LilvVersion new_version = load_version(world, new_bundle, resource);
+  const int   cmp         = lilv_version_cmp(&new_version, &old_version);
+  if (cmp > 0) {
+    LILV_WARNF("Loading new version %d.%d of <%s> from <%s>\n",
+               new_version.minor,
+               new_version.micro,
+               sord_node_get_string(resource),
+               sord_node_get_string(new_bundle));
+    LILV_NOTEF("Replaces version %d.%d from <%s>\n",
+               old_version.minor,
+               old_version.micro,
+               sord_node_get_string(old_bundle));
+  } else if (cmp < 0) {
+    LILV_WARNF("Ignoring version %d.%d of <%s> from <%s>\n",
+               new_version.minor,
+               new_version.micro,
+               sord_node_get_string(resource),
+               sord_node_get_string(new_bundle));
+    LILV_NOTEF("Newer version %d.%d loaded from <%s>\n",
+               old_version.minor,
+               old_version.micro,
+               sord_node_get_string(old_bundle));
+  } else {
+    LILV_WARNF("Ignoring duplicate version %d.%d of <%s> from <%s>\n",
+               new_version.minor,
+               new_version.micro,
+               sord_node_get_string(resource),
+               sord_node_get_string(new_bundle));
+    LILV_NOTEF("Previously loaded from <%s>\n",
+               sord_node_get_string(old_bundle));
+  }
+  return cmp;
 }
 
 void
 lilv_world_load_bundle(LilvWorld* world, const LilvNode* bundle_uri)
 {
+  allocate_model_if_necessary(world);
+
   if (!lilv_node_is_uri(bundle_uri)) {
-    LILV_ERRORF("Bundle URI `%s' is not a URI\n",
+    LILV_ERRORF("Bundle URI <%s> is not a URI\n",
                 sord_node_get_string(bundle_uri->node));
     return;
   }
 
-  SordNode* bundle_node = bundle_uri->node;
-  LilvNode* manifest    = lilv_world_get_manifest_uri(world, bundle_uri);
-
-  // Read manifest into model with graph = bundle_node
-  SerdStatus st = lilv_world_load_graph(world, bundle_node, manifest);
-  if (st > SERD_FAILURE) {
-    LILV_ERRORF("Error reading %s\n", lilv_node_as_string(manifest));
-    lilv_node_free(manifest);
+  SordNode* bundle_node  = bundle_uri->node;
+  uint8_t*  manifest_uri = lilv_manifest_uri(bundle_node);
+  if (!manifest_uri) {
     return;
   }
 
-  // ?plugin a lv2:Plugin
-  SordIter* plug_results = sord_search(
-    world->model, NULL, world->uris.rdf_a, world->uris.lv2_Plugin, bundle_node);
+  LilvNode* const manifest = lilv_new_uri(world, (const char*)manifest_uri);
+  zix_free(NULL, manifest_uri);
 
-  // Find any loaded plugins that will be replaced with a newer version
-  LilvNodes* unload_uris = lilv_nodes_new();
-  FOREACH_MATCH (plug_results) {
-    const SordNode* plug = sord_iter_get_node(plug_results, SORD_SUBJECT);
+  // Set up a skimmer to skim for supported types as the manifest is loaded
+  NodeHash*          plugins = NULL;
+  NodeHash*          specs   = NULL;
+  TypeSkimmer* const skimmer =
+    type_skimmer_new(world->world,
+                     &world->uris,
+                     sord_node_to_serd_node(bundle_node),
+                     world->model,
+                     &plugins,
+                     NULL,
+                     &specs,
+                     &world->replaced,
+                     world->applications,
+                     world->subclasses);
 
-    LilvNode*         plugin_uri = lilv_node_new_from_node(world, plug);
-    const LilvPlugin* plugin =
-      lilv_plugins_get_by_uri(world->plugins, plugin_uri);
-    const LilvNode* last_bundle =
-      plugin ? lilv_plugin_get_bundle_uri(plugin) : NULL;
-    if (!plugin || sord_node_equals(bundle_node, last_bundle->node)) {
-      // No previously loaded version, or it's from the same bundle
-      lilv_node_free(plugin_uri);
-      continue;
-    }
+  // Set up reader so statements have the bundle node as graph
+  SerdReader* reader = skimmer->base.reader;
+  serd_reader_set_default_graph(reader, sord_node_to_serd_node(bundle_node));
 
-    // Compare versions
-    SordModel*  this_model   = load_plugin_model(world, bundle_uri, plugin_uri);
-    LilvVersion this_version = get_version(world, this_model, plugin_uri);
-    SordModel*  last_model = load_plugin_model(world, last_bundle, plugin_uri);
-    LilvVersion last_version = get_version(world, last_model, plugin_uri);
-    sord_free(this_model);
-    sord_free(last_model);
-    const int cmp = lilv_version_cmp(&this_version, &last_version);
-    if (cmp > 0) {
-      zix_tree_insert(
-        (ZixTree*)unload_uris, lilv_node_duplicate(plugin_uri), NULL);
-      LILV_WARNF("Replacing version %d.%d of <%s> from <%s>\n",
-                 last_version.minor,
-                 last_version.micro,
-                 sord_node_get_string(plug),
-                 sord_node_get_string(last_bundle->node));
-      LILV_NOTEF("New version %d.%d found in <%s>\n",
-                 this_version.minor,
-                 this_version.micro,
-                 sord_node_get_string(bundle_node));
-    } else if (cmp < 0) {
-      LILV_WARNF("Ignoring bundle <%s>\n", sord_node_get_string(bundle_node));
-      LILV_NOTEF("Newer version of <%s> loaded from <%s>\n",
-                 sord_node_get_string(plug),
-                 sord_node_get_string(last_bundle->node));
-      lilv_node_free(plugin_uri);
-      sord_iter_free(plug_results);
-      lilv_world_drop_graph(world, bundle_node);
-      lilv_node_free(manifest);
-      lilv_nodes_free(unload_uris);
-      return;
-    }
-    lilv_node_free(plugin_uri);
+  // Read manifest into model and skim for any plugins
+  const SerdStatus st = lilv_world_load_file(world, reader, manifest->node);
+  if (st > SERD_FAILURE) {
+    LILV_ERRORF("Error reading <%s>\n", lilv_node_as_string(manifest));
+    lilv_node_free(manifest);
+    type_skimmer_free(skimmer);
+    lilv_node_hash_free(specs, world->world);
+    lilv_node_hash_free(plugins, world->world);
+    return;
   }
 
-  sord_iter_free(plug_results);
+  // Check for any already-loaded plugins
+  LilvNodes* const unload_uris = lilv_nodes_new();
+  NODE_HASH_FOREACH (p, plugins) {
+    const SordNode*   node   = lilv_node_hash_get(plugins, p);
+    LilvNode*         uri    = lilv_node_new_from_node(world, node);
+    const LilvPlugin* plugin = lilv_plugins_get_by_uri(world->plugins, uri);
+    if (plugin) {
+      const LilvNode* last_bundle = lilv_plugin_get_bundle_uri(plugin);
+      if (!sord_node_equals(bundle_node, last_bundle->node)) {
+        // Some version was previously loaded from a different bundle
+        const int cmp = lilv_world_compare_versions(
+          world, last_bundle->node, bundle_uri->node, uri->node);
+        if (cmp > 0) { // Enqueue replacement with newer version
+          zix_tree_insert(
+            (ZixTree*)unload_uris, lilv_node_duplicate(uri), NULL);
+        } else if (cmp <= 0) { // Ignore older or equivalent version
+          lilv_node_free(uri);
+          lilv_world_drop_graph(world, bundle_node);
+          lilv_node_free(manifest);
+          lilv_nodes_free(unload_uris);
+          type_skimmer_free(skimmer);
+          lilv_node_hash_free(specs, world->world);
+          lilv_node_hash_free(plugins, world->world);
+          return;
+        }
+      }
+    }
+    lilv_node_free(uri);
+  }
 
   // Unload any old conflicting plugins
-  LilvNodes* unload_bundles = lilv_nodes_new();
+  LilvNodes* const unload_bundles = lilv_nodes_new();
   LILV_FOREACH (nodes, i, unload_uris) {
     const LilvNode*   uri    = lilv_nodes_get(unload_uris, i);
     const LilvPlugin* plugin = lilv_plugins_get_by_uri(world->plugins, uri);
@@ -829,39 +869,32 @@ lilv_world_load_bundle(LilvWorld* world, const LilvNode* bundle_uri)
   }
   lilv_nodes_free(unload_uris);
 
-  // Now unload the associated bundles
-  // This must be done last since several plugins could be in the same bundle
+  // Unload the associated bundles (now that no plugins should refer to them)
   LILV_FOREACH (nodes, i, unload_bundles) {
-    lilv_world_unload_bundle(world, lilv_nodes_get(unload_bundles, i));
+    const LilvNode* const bundle = lilv_nodes_get(unload_bundles, i);
+    LILV_WARNF("Dropping old bundle <%s>\n", lilv_node_as_string(bundle));
+    lilv_world_unload_bundle(world, bundle);
   }
   lilv_nodes_free(unload_bundles);
 
-  // Re-search for plugin results now that old plugins are gone
-  plug_results = sord_search(
-    world->model, NULL, world->uris.rdf_a, world->uris.lv2_Plugin, bundle_node);
-
-  FOREACH_MATCH (plug_results) {
-    const SordNode* plug = sord_iter_get_node(plug_results, SORD_SUBJECT);
-    lilv_world_add_plugin(world, plug, manifest, NULL, bundle_node);
-  }
-  sord_iter_free(plug_results);
-
-  lilv_world_load_dyn_manifest(world, bundle_node, manifest);
-
-  // ?spec a lv2:Specification
-  // ?spec a owl:Ontology
-  const SordNode* spec_preds[] = {
-    world->uris.lv2_Specification, world->uris.owl_Ontology, NULL};
-  for (const SordNode** p = spec_preds; *p; ++p) {
-    SordIter* i =
-      sord_search(world->model, NULL, world->uris.rdf_a, *p, bundle_node);
-    FOREACH_MATCH (i) {
-      const SordNode* spec = sord_iter_get_node(i, SORD_SUBJECT);
-      lilv_world_add_spec(world, spec, bundle_node);
-    }
-    sord_iter_free(i);
+  // Add discovered plugins to world
+  NODE_HASH_FOREACH (p, plugins) {
+    const SordNode* const plug = lilv_node_hash_get(plugins, p);
+    lilv_world_add_plugin(world, plug, manifest->node, NULL, bundle_node);
   }
 
+  // Load dynamic manifest and its data if available
+  lilv_world_load_dyn_manifest(world, bundle_node, manifest->node);
+
+  // Load specifications (lv2:Specification or owl:Ontology)
+  NODE_HASH_FOREACH (s, specs) {
+    const SordNode* const spec = lilv_node_hash_get(specs, s);
+    lilv_world_add_spec(world, spec, bundle_node);
+  }
+
+  lilv_node_hash_free(specs, world->world);
+  lilv_node_hash_free(plugins, world->world);
+  type_skimmer_free(skimmer);
   lilv_node_free(manifest);
 }
 
@@ -872,6 +905,7 @@ lilv_world_drop_graph(LilvWorld* world, const SordNode* graph)
   while (!sord_iter_end(i)) {
     const SerdStatus st = sord_erase(world->model, i);
     if (st) {
+      sord_iter_free(i);
       LILV_ERRORF("Error removing statement from <%s> (%s)\n",
                   sord_node_get_string(graph),
                   serd_strerror(st));
@@ -883,43 +917,42 @@ lilv_world_drop_graph(LilvWorld* world, const SordNode* graph)
   return 0;
 }
 
-/** Remove loaded_files entry so file will be reloaded if requested. */
-static int
-lilv_world_unload_file(LilvWorld* world, const LilvNode* file)
-{
-  ZixTreeIter* iter = NULL;
-  if (!zix_tree_find((ZixTree*)world->loaded_files, file, &iter)) {
-    zix_tree_remove((ZixTree*)world->loaded_files, iter);
-    return 0;
-  }
-  return 1;
-}
-
 int
 lilv_world_unload_bundle(LilvWorld* world, const LilvNode* bundle_uri)
 {
+  assert(world);
   if (!bundle_uri) {
     return 0;
   }
 
-  // Find all loaded files that are inside the bundle
-  LilvNodes* files = lilv_nodes_new();
-  LILV_FOREACH (nodes, i, world->loaded_files) {
-    const LilvNode* file = lilv_nodes_get(world->loaded_files, i);
-    if (!strncmp(lilv_node_as_string(file),
-                 lilv_node_as_string(bundle_uri),
-                 strlen(lilv_node_as_string(bundle_uri)))) {
-      zix_tree_insert((ZixTree*)files, lilv_node_duplicate(file), NULL);
+  // Collect loaded files from this bundle (the actual data is dropped below)
+  NodeHash* unload_files = lilv_node_hash_new(NULL);
+  NODE_HASH_FOREACH (i, world->loaded_files) {
+    const SordNode* const file = lilv_node_hash_get(world->loaded_files, i);
+
+    size_t               file_len = 0U;
+    const uint8_t* const file_str =
+      sord_node_get_string_counted(file, &file_len);
+
+    size_t               bundle_len = 0U;
+    const uint8_t* const bundle_str =
+      sord_node_get_string_counted(bundle_uri->node, &bundle_len);
+
+    if (file && (sord_node_equals(file, bundle_uri->node) ||
+                 (file_len > bundle_len && !strncmp((const char*)file_str,
+                                                    (const char*)bundle_str,
+                                                    bundle_len)))) {
+      lilv_node_hash_insert(unload_files, sord_node_copy(file));
     }
   }
 
-  // Unload all loaded files in the bundle
-  LILV_FOREACH (nodes, i, files) {
-    const LilvNode* file = lilv_nodes_get(world->plugins, i);
-    lilv_world_unload_file(world, file);
+  // Remove files from world records so they'll be read again if loaded
+  NODE_HASH_FOREACH (i, unload_files) {
+    const SordNode* const file = lilv_node_hash_get(unload_files, i);
+    lilv_node_hash_remove(world->loaded_files, world->world, file);
   }
 
-  lilv_nodes_free(files);
+  lilv_node_hash_free(unload_files, world->world);
 
   /* Remove any plugins in the bundle from the plugin list.  Since the
      application may still have a pointer to the LilvPlugin, it can not be
@@ -928,7 +961,7 @@ lilv_world_unload_bundle(LilvWorld* world, const LilvNode* bundle_uri)
      still be used.
   */
   ZixTreeIter* i = zix_tree_begin((ZixTree*)world->plugins);
-  while (i != zix_tree_end((ZixTree*)world->plugins)) {
+  while (i && i != zix_tree_end((ZixTree*)world->plugins)) {
     LilvPlugin*  p    = (LilvPlugin*)zix_tree_get(i);
     ZixTreeIter* next = zix_tree_iter_next(i);
 
@@ -947,37 +980,53 @@ lilv_world_unload_bundle(LilvWorld* world, const LilvNode* bundle_uri)
 static void
 load_dir_entry(const char* dir, const char* name, void* data)
 {
-  LilvWorld* world = (LilvWorld*)data;
-  char*      path  = lilv_strjoin(dir, "/", name, "/", NULL);
-  SerdNode   suri  = serd_node_new_file_uri((const uint8_t*)path, 0, 0, true);
-  LilvNode*  node  = lilv_new_uri(world, (const char*)suri.buf);
+  LilvWorld* const  world = (LilvWorld*)data;
+  char* const       path  = zix_path_join(NULL, dir, name);
+  const ZixFileType type  = zix_file_type(path);
+  if (type != ZIX_FILE_TYPE_DIRECTORY) {
+    if (type != ZIX_FILE_TYPE_NONE) {
+      LILV_WARNF("Skipping non-directory `%s' within path entry\n", path);
+    }
+    free(path);
+    return;
+  }
+
+  char* const base = zix_path_join(NULL, path, NULL);
+  SerdNode    suri = serd_node_new_file_uri((const uint8_t*)base, 0, 0, true);
+  LilvNode*   node = lilv_new_uri(world, (const char*)suri.buf);
 
   lilv_world_load_bundle(world, node);
   lilv_node_free(node);
   serd_node_free(&suri);
+  free(base);
   free(path);
 }
 
-/** Load all bundles in the directory at `dir_path`. */
+// Load all bundles in the directory at `dir_path`
 static void
 lilv_world_load_directory(LilvWorld* world, const char* dir_path)
 {
-  char* path = lilv_expand(dir_path);
+  char* const path = zix_expand_environment_strings(NULL, dir_path);
   if (path) {
-    lilv_dir_for_each(path, world, load_dir_entry);
+    const ZixFileType type = zix_file_type(path);
+    if (type == ZIX_FILE_TYPE_DIRECTORY) {
+      zix_dir_for_each(path, world, load_dir_entry);
+    } else if (type != ZIX_FILE_TYPE_NONE) {
+      LILV_WARNF("Skipping non-directory `%s' in path\n", path);
+    }
     free(path);
   }
 }
 
-static const char*
-first_path_sep(const char* path)
+static size_t
+first_path_len(const char* path)
 {
-  for (const char* p = path; *p != '\0'; ++p) {
-    if (*p == LILV_PATH_SEP[0]) {
-      return p;
+  for (size_t i = 0U; path[i]; ++i) {
+    if (path[i] == LILV_PATH_SEP[0]) {
+      return i;
     }
   }
-  return NULL;
+  return 0U;
 }
 
 /** Load all bundles found in `lv2_path`.
@@ -989,10 +1038,9 @@ static void
 lilv_world_load_path(LilvWorld* world, const char* lv2_path)
 {
   while (lv2_path[0] != '\0') {
-    const char* const sep = first_path_sep(lv2_path);
-    if (sep) {
-      const size_t dir_len = sep - lv2_path;
-      char* const  dir     = (char*)malloc(dir_len + 1);
+    const size_t dir_len = first_path_len(lv2_path);
+    if (dir_len) {
+      char* const dir = (char*)malloc(dir_len + 1U);
       memcpy(dir, lv2_path, dir_len);
       dir[dir_len] = '\0';
       lilv_world_load_directory(world, dir);
@@ -1008,57 +1056,114 @@ lilv_world_load_path(LilvWorld* world, const char* lv2_path)
 void
 lilv_world_load_specifications(LilvWorld* world)
 {
+  allocate_model_if_necessary(world);
+
   for (LilvSpec* spec = world->specs; spec; spec = spec->next) {
     LILV_FOREACH (nodes, f, spec->data_uris) {
-      LilvNode* file = (LilvNode*)lilv_collection_get(spec->data_uris, f);
-      lilv_world_load_graph(world, NULL, file);
+      const LilvNode* file =
+        (const LilvNode*)lilv_collection_get(spec->data_uris, f);
+
+      const SerdNode* const base = sord_node_to_serd_node(file->node);
+
+      TypeSkimmer* const skimmer = type_skimmer_new(world->world,
+                                                    &world->uris,
+                                                    base,
+                                                    world->model,
+                                                    NULL,
+                                                    NULL,
+                                                    NULL,
+                                                    &world->replaced,
+                                                    world->applications,
+                                                    world->subclasses);
+
+      lilv_world_load_file(world, skimmer->base.reader, file->node);
+
+      type_skimmer_free(skimmer);
     }
   }
+}
+
+static ZixStatus
+lilv_world_add_plugin_class(LilvWorld* const      world,
+                            const SordNode* const node,
+                            const SordNode* const parent)
+{
+  ZixStatus st = ZIX_STATUS_NOT_FOUND;
+
+  LilvNode* const uri = lilv_node_new_from_node(world, node);
+  if (lilv_plugin_classes_get_by_uri(world->plugin_classes, uri)) {
+    lilv_node_free(uri);
+    return ZIX_STATUS_EXISTS;
+  }
+
+  SordNode* const label =
+    sord_get(world->model, node, world->uris.rdfs_label, NULL, NULL);
+
+  if (label) {
+    LilvPluginClass* const klass = lilv_plugin_class_new(
+      world, parent, uri, (const char*)sord_node_get_string(label));
+    if (klass) {
+      st = zix_tree_insert((ZixTree*)world->plugin_classes, klass, NULL);
+      if (st) {
+        lilv_plugin_class_free(klass);
+      }
+    }
+  }
+
+  sord_node_free(world->world, label);
+  return st;
 }
 
 void
 lilv_world_load_plugin_classes(LilvWorld* world)
 {
-  /* FIXME: This loads all classes, not just lv2:Plugin subclasses.
-     However, if the host gets all the classes via
-     lilv_plugin_class_get_children starting with lv2:Plugin as the root (which
-     is e.g. how a host would build a menu), they won't be seen anyway...
-  */
+  allocate_model_if_necessary(world);
 
-  SordIter* classes = sord_search(
-    world->model, NULL, world->uris.rdf_a, world->uris.rdfs_Class, NULL);
-  FOREACH_MATCH (classes) {
-    const SordNode* class_node = sord_iter_get_node(classes, SORD_SUBJECT);
+  const size_t     n_subclasses = sord_num_quads(world->subclasses);
+  const SordNode** scratch      = (const SordNode**)zix_calloc(
+    NULL, (2U * n_subclasses) + 1U, sizeof(SordNode*));
 
-    SordNode* parent = sord_get(
-      world->model, class_node, world->uris.rdfs_subClassOf, NULL, NULL);
-    if (!parent || sord_node_get_type(parent) != SORD_URI) {
-      continue;
+  assert(scratch);
+  size_t           n_work = 0U;
+  const SordNode** work   = scratch;
+  size_t           n_next = 0U;
+  const SordNode** next   = scratch + n_subclasses;
+
+  work[n_work++] = world->lv2_plugin_class->uri->node;
+
+  lilv_world_add_plugin_class(world, world->lv2_plugin_class->uri->node, NULL);
+  size_t n_added = 0U;
+  do {
+    n_added = 0U;
+
+    for (size_t i = 0U; i < n_work; ++i) {
+      const SordNode* const parent   = work[i];
+      SordIter* const       children = sord_search(
+        world->subclasses, NULL, world->uris.rdfs_subClassOf, parent, NULL);
+      FOREACH_MATCH (children) {
+        const SordNode* child = sord_iter_get_node(children, SORD_SUBJECT);
+        lilv_world_add_plugin_class(world, child, parent);
+        next[n_next++] = child;
+        ++n_added;
+      }
+      sord_iter_free(children);
     }
 
-    SordNode* label =
-      sord_get(world->model, class_node, world->uris.rdfs_label, NULL, NULL);
-    if (!label) {
-      sord_node_free(world->world, parent);
-      continue;
-    }
+    const SordNode** const swap = work;
+    work                        = next;
+    next                        = swap;
+    n_work                      = n_next;
+    n_next                      = 0U;
+  } while (n_added);
 
-    LilvPluginClass* pclass = lilv_plugin_class_new(
-      world, parent, class_node, (const char*)sord_node_get_string(label));
-    if (pclass) {
-      if (zix_tree_insert((ZixTree*)world->plugin_classes, pclass, NULL) == ZIX_STATUS_EXISTS)
-        lilv_plugin_class_free(pclass);
-    }
-
-    sord_node_free(world->world, label);
-    sord_node_free(world->world, parent);
-  }
-  sord_iter_free(classes);
+  zix_free(NULL, scratch);
 }
 
 void
 lilv_world_load_all(LilvWorld* world)
 {
+  assert(world);
+
   const char* lv2_path = world->opt.lv2_path;
   if (!lv2_path) {
     lv2_path = getenv("LV2_PATH");
@@ -1070,141 +1175,138 @@ lilv_world_load_all(LilvWorld* world)
   // Discover bundles and read all manifest files into model
   lilv_world_load_path(world, lv2_path);
 
-  LILV_FOREACH (plugins, p, world->plugins) {
-    const LilvPlugin* plugin =
-      (const LilvPlugin*)lilv_collection_get((ZixTree*)world->plugins, p);
-
-    // ?new dc:replaces plugin
-    if (sord_ask(world->model,
-                 NULL,
-                 world->uris.dc_replaces,
-                 lilv_plugin_get_uri(plugin)->node,
-                 NULL)) {
-      // TODO: Check if replacement is a known plugin? (expensive)
-      ((LilvPlugin*)plugin)->replaced = true;
-    }
-  }
-
   // Query out things to cache
   lilv_world_load_specifications(world);
   lilv_world_load_plugin_classes(world);
 }
 
 SerdStatus
-lilv_world_load_file(LilvWorld* world, SerdReader* reader, const LilvNode* uri)
+lilv_world_load_file(LilvWorld* world, SerdReader* reader, const SordNode* uri)
 {
-  ZixTreeIter* iter = NULL;
-  if (!zix_tree_find((ZixTree*)world->loaded_files, uri, &iter)) {
+  allocate_model_if_necessary(world);
+
+  assert(uri);
+  if (lilv_node_hash_find(world->loaded_files, uri) !=
+      lilv_node_hash_end(world->loaded_files)) {
     return SERD_FAILURE; // File has already been loaded
   }
 
   size_t               uri_len = 0;
-  const uint8_t* const uri_str =
-    sord_node_get_string_counted(uri->node, &uri_len);
-  if (strncmp((const char*)uri_str, "file:", 5)) {
+  const uint8_t* const uri_str = sord_node_get_string_counted(uri, &uri_len);
+  if (!!strncmp((const char*)uri_str, "file:", 5)) {
     return SERD_FAILURE; // Not a local file
   }
 
-  if (strcmp((const char*)uri_str + uri_len - 4, ".ttl")) {
+  if (!!strcmp((const char*)uri_str + uri_len - 4, ".ttl")) {
     return SERD_FAILURE; // Not a Turtle file
   }
 
   serd_reader_add_blank_prefix(reader, lilv_world_blank_node_prefix(world));
   const SerdStatus st = serd_reader_read_file(reader, uri_str);
   if (st) {
-    LILV_ERRORF("Error loading file `%s'\n", lilv_node_as_string(uri));
+    LILV_ERRORF("Error loading file <%s> (%s)\n",
+                sord_node_get_string(uri),
+                serd_strerror(st));
     return st;
   }
 
-  zix_tree_insert(
-    (ZixTree*)world->loaded_files, lilv_node_duplicate(uri), NULL);
+  lilv_node_hash_insert_copy(world->loaded_files, uri);
   return SERD_SUCCESS;
 }
 
 int
 lilv_world_load_resource(LilvWorld* world, const LilvNode* resource)
 {
+  assert(world);
   if (!lilv_node_is_uri(resource) && !lilv_node_is_blank(resource)) {
-    LILV_ERRORF("Node `%s' is not a resource\n",
+    LILV_ERRORF("Node \"%s\" is not a resource\n",
                 sord_node_get_string(resource->node));
     return -1;
   }
 
-  SordModel* files = lilv_world_filter_model(
-    world, world->model, resource->node, world->uris.rdfs_seeAlso, NULL, NULL);
+  return lilv_world_load_resource_internal(world, resource->node);
+}
 
-  SordIter* f      = sord_begin(files);
-  int       n_read = 0;
-  FOREACH_MATCH (f) {
-    const SordNode* file      = sord_iter_get_node(f, SORD_OBJECT);
-    const uint8_t*  file_str  = sord_node_get_string(file);
-    LilvNode*       file_node = lilv_node_new_from_node(world, file);
+int
+lilv_world_load_resource_internal(LilvWorld* world, const SordNode* resource)
+{
+  allocate_model_if_necessary(world);
+
+  NodeHash* const files = lilv_hash_from_matches(
+    world->model, resource, world->uris.rdfs_seeAlso, NULL, NULL);
+
+  int n_read = 0;
+  NODE_HASH_FOREACH (f, files) {
+    const SordNode* file = lilv_node_hash_get(files, f);
     if (sord_node_get_type(file) != SORD_URI) {
-      LILV_ERRORF("rdfs:seeAlso node `%s' is not a URI\n", file_str);
-    } else if (!lilv_world_load_graph(world, (SordNode*)file, file_node)) {
+      LILV_ERRORF("rdfs:seeAlso node \"%s\" is not a URI\n",
+                  sord_node_get_string(file));
+    } else if (!lilv_world_load_graph(world, file, file)) {
       ++n_read;
     }
-    lilv_node_free(file_node);
   }
-  sord_iter_free(f);
 
-  sord_free(files);
+  lilv_node_hash_free(files, world->world);
   return n_read;
 }
 
 int
 lilv_world_unload_resource(LilvWorld* world, const LilvNode* resource)
 {
+  assert(world);
   if (!lilv_node_is_uri(resource) && !lilv_node_is_blank(resource)) {
-    LILV_ERRORF("Node `%s' is not a resource\n",
+    LILV_ERRORF("Node \"%s\" is not a resource\n",
                 sord_node_get_string(resource->node));
     return -1;
   }
 
-  SordModel* files = lilv_world_filter_model(
-    world, world->model, resource->node, world->uris.rdfs_seeAlso, NULL, NULL);
+  NodeHash* const files = lilv_hash_from_matches(
+    world->model, resource->node, world->uris.rdfs_seeAlso, NULL, NULL);
 
-  SordIter* f         = sord_begin(files);
-  int       n_dropped = 0;
-  FOREACH_MATCH (f) {
-    const SordNode* file      = sord_iter_get_node(f, SORD_OBJECT);
+  int n_dropped = 0;
+  NODE_HASH_FOREACH (f, files) {
+    const SordNode* file      = lilv_node_hash_get(files, f);
     LilvNode*       file_node = lilv_node_new_from_node(world, file);
     if (sord_node_get_type(file) != SORD_URI) {
-      LILV_ERRORF("rdfs:seeAlso node `%s' is not a URI\n",
+      LILV_ERRORF("rdfs:seeAlso node \"%s\" is not a URI\n",
                   sord_node_get_string(file));
     } else if (!lilv_world_drop_graph(world, file_node->node)) {
-      lilv_world_unload_file(world, file_node);
+      lilv_node_hash_remove(world->loaded_files, world->world, file_node->node);
       ++n_dropped;
     }
     lilv_node_free(file_node);
   }
-  sord_iter_free(f);
 
-  sord_free(files);
+  lilv_node_hash_free(files, world->world);
   return n_dropped;
 }
 
 const LilvPluginClass*
 lilv_world_get_plugin_class(const LilvWorld* world)
 {
+  assert(world);
   return world->lv2_plugin_class;
 }
 
 const LilvPluginClasses*
 lilv_world_get_plugin_classes(const LilvWorld* world)
 {
+  assert(world);
   return world->plugin_classes;
 }
 
 const LilvPlugins*
 lilv_world_get_all_plugins(const LilvWorld* world)
 {
+  assert(world);
   return world->plugins;
 }
 
 LilvNode*
 lilv_world_get_symbol(LilvWorld* world, const LilvNode* subject)
 {
+  assert(world);
+
   // Check for explicitly given symbol
   SordNode* snode =
     sord_get(world->model, subject->node, world->uris.lv2_symbol, NULL, NULL);

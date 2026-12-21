@@ -1,32 +1,18 @@
-/*
-  Copyright 2011-2016 David Robillard <d@drobilla.net>
+// Copyright 2011-2026 David Robillard <d@drobilla.net>
+// SPDX-License-Identifier: ISC
 
-  Permission to use, copy, modify, and/or distribute this software for any
-  purpose with or without fee is hereby granted, provided that the above
-  copyright notice and this permission notice appear in all copies.
-
-  THIS SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES
-  WITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF
-  MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR
-  ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES
-  WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN
-  ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF
-  OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
-*/
-
-#include "sord_config.h" // IWYU pragma: keep
 #include "sord_internal.h"
 
-#include "serd/serd.h"
-#include "sord/sord.h"
+#include <serd/serd.h>
+#include <sord/sord.h>
 
-#define ZIX_INLINE
-#include "zix/btree.c"
-#include "zix/btree.h"
-#include "zix/common.h"
-#include "zix/digest.c"
-#include "zix/hash.c"
-#include "zix/hash.h"
+#define ZIX_HASH_KEY_TYPE SordNode
+#define ZIX_HASH_RECORD_TYPE SordNode
+#define ZIX_HASH_SEARCH_DATA_TYPE SordWorld
+#include <zix/btree.h>
+#include <zix/digest.h>
+#include <zix/hash.h>
+#include <zix/status.h>
 
 #include <assert.h>
 #include <stdarg.h>
@@ -60,9 +46,8 @@
 #  define SORD_WRITE_LOG(...)
 #endif
 
-#define NUM_ORDERS 12
-#define STATEMENT_LEN 3
-#define TUP_LEN (STATEMENT_LEN + 1)
+#define NUM_ORDERS 12U
+#define TUP_LEN 4U
 #define DEFAULT_ORDER SPO
 #define DEFAULT_GRAPH_ORDER GSPO
 
@@ -72,7 +57,7 @@
   TUP_FMT_ELEM((t)[0]), TUP_FMT_ELEM((t)[1]), TUP_FMT_ELEM((t)[2]), \
     TUP_FMT_ELEM((t)[3])
 
-#define TUP_G 3
+#define TUP_G 3U
 
 /** Triple ordering */
 typedef enum {
@@ -110,7 +95,7 @@ static const char* const order_names[NUM_ORDERS] = {"spo",
    Quads of indices for each order, from most to least significant
    (array indexed by SordOrder)
 */
-static const int orderings[NUM_ORDERS][TUP_LEN] = {
+static const uint8_t orderings[NUM_ORDERS][TUP_LEN] = {
   {0, 1, 2, 3}, // SPO
   {0, 2, 1, 3}, // SOP
   {2, 1, 0, 3}, // OPS
@@ -157,45 +142,74 @@ typedef enum {
 /** Iterator over some range of a store */
 struct SordIterImpl {
   const SordModel* sord;        ///< Model being iterated over
-  ZixBTreeIter*    cur;         ///< Current DB cursor
+  ZixBTreeIter     cur;         ///< Current DB cursor
   SordQuad         pat;         ///< Pattern (in ordering order)
   SordOrder        order;       ///< Store order (which index)
   SearchMode       mode;        ///< Iteration mode
-  int              n_prefix;    ///< Prefix for RANGE and FILTER_RANGE
+  uint8_t          n_prefix;    ///< Prefix for RANGE and FILTER_RANGE
   bool             end;         ///< True iff reached end
   bool             skip_graphs; ///< Iteration should ignore graphs
 };
 
-static uint32_t
-sord_node_hash(const void* n)
+static uint8_t*
+sord_strndup(const uint8_t* str, size_t len)
 {
-  const SordNode* node = (const SordNode*)n;
-  uint32_t        hash = zix_digest_start();
-  hash = zix_digest_add(hash, node->node.buf, node->node.n_bytes);
-  hash = zix_digest_add(hash, &node->node.type, sizeof(node->node.type));
+  uint8_t* dup = (uint8_t*)malloc(len + 1);
+  memcpy(dup, str, len + 1);
+  return dup;
+}
+
+static const SordNode*
+sord_node_record_key(const SordNode* n)
+{
+  return n;
+}
+
+static size_t
+sord_node_hash(const SordNode* const node)
+{
+  const size_t head = node->node.type;
+
+  size_t hash = 0U;
+
+  hash = zix_digest(hash, (const uint8_t*)node->node.buf, node->node.n_bytes);
+  hash = zix_digest(hash, &head, sizeof(head));
   if (node->node.type == SERD_LITERAL) {
-    hash = zix_digest_add(hash, &node->meta.lit, sizeof(node->meta.lit));
+    hash = zix_digest(hash, &node->meta.lit, sizeof(node->meta.lit));
   }
+
   return hash;
 }
 
 static bool
-sord_node_hash_equal(const void* a, const void* b)
+sord_node_hash_equal(const SordNode* const a, const SordNode* const b)
 {
-  const SordNode* a_node = (const SordNode*)a;
-  const SordNode* b_node = (const SordNode*)b;
-  return (a_node == b_node) ||
-         ((a_node->node.type == b_node->node.type) &&
-          (a_node->node.type != SERD_LITERAL ||
-           (a_node->meta.lit.datatype == b_node->meta.lit.datatype &&
-            !strncmp(a_node->meta.lit.lang,
-                     b_node->meta.lit.lang,
-                     sizeof(a_node->meta.lit.lang)))) &&
-          (serd_node_equals(&a_node->node, &b_node->node)));
+  return ((a == b) || ((a->node.type == b->node.type) &&
+                       (a->node.type != SERD_LITERAL ||
+                        (a->meta.lit.datatype == b->meta.lit.datatype &&
+                         !strncmp(a->meta.lit.lang,
+                                  b->meta.lit.lang,
+                                  sizeof(a->meta.lit.lang)))) &&
+                       (serd_node_equals(&a->node, &b->node))));
 }
 
-SORD_LOG_FUNC(3, 4)
-static void
+static SordNode*
+sord_node_create(const SordNode* const node)
+{
+  SordNode* const copy = node ? (SordNode*)malloc(sizeof(SordNode)) : NULL;
+
+  if (copy) {
+    memcpy(copy, node, sizeof(SordNode));
+    copy->node.buf = sord_strndup(copy->node.buf, copy->node.n_bytes);
+    if (copy->node.type == SERD_LITERAL) {
+      copy->meta.lit.datatype = sord_node_copy(copy->meta.lit.datatype);
+    }
+  }
+
+  return copy;
+}
+
+SORD_LOG_FUNC(3, 4) static void
 error(SordWorld* world, SerdStatus st, const char* fmt, ...)
 {
   va_list args;
@@ -217,26 +231,32 @@ sord_world_new(void)
   world->error_sink   = NULL;
   world->error_handle = NULL;
 
-  world->nodes =
-    zix_hash_new(sord_node_hash, sord_node_hash_equal, sizeof(SordNode));
+  world->nodes = zix_hash_new(
+    NULL, sord_node_record_key, sord_node_hash, sord_node_hash_equal);
 
   return world;
 }
 
 static void
-free_node_entry(void* value, void* user_data)
+free_node_entry(SordNode* const node)
 {
-  SordNode* node = (SordNode*)value;
-  if (node->node.type == SERD_LITERAL) {
-    sord_node_free((SordWorld*)user_data, node->meta.lit.datatype);
-  }
   free((uint8_t*)node->node.buf);
+  free(node);
 }
 
 void
 sord_world_free(SordWorld* world)
 {
-  zix_hash_foreach(world->nodes, free_node_entry, world);
+  if (!world) {
+    return;
+  }
+
+  for (ZixHashIter i = zix_hash_begin(world->nodes);
+       i != zix_hash_end(world->nodes);
+       i = zix_hash_next(world->nodes, i)) {
+    free_node_entry(zix_hash_get(world->nodes, i));
+  }
+
   zix_hash_free(world->nodes);
   free(world);
 }
@@ -326,8 +346,10 @@ sord_id_match(const SordNode* a, const SordNode* b)
 static inline bool
 sord_quad_match_inline(const SordQuad x, const SordQuad y)
 {
-  return sord_id_match(x[0], y[0]) && sord_id_match(x[1], y[1]) &&
-         sord_id_match(x[2], y[2]) && sord_id_match(x[3], y[3]);
+  return (sord_id_match(x[0], y[0]) && //
+          sord_id_match(x[1], y[1]) && //
+          sord_id_match(x[2], y[2]) && //
+          sord_id_match(x[3], y[3]));
 }
 
 bool
@@ -344,13 +366,13 @@ sord_quad_match(const SordQuad x, const SordQuad y)
 static int
 sord_quad_compare(const void* x_ptr, const void* y_ptr, const void* user_data)
 {
-  const int* const             ordering = (const int*)user_data;
+  const uint8_t* const         ordering = (const uint8_t*)user_data;
   const SordNode* const* const x        = (const SordNode* const*)x_ptr;
   const SordNode* const* const y        = (const SordNode* const*)y_ptr;
 
-  for (int i = 0; i < TUP_LEN; ++i) {
-    const int idx = ordering[i];
-    const int cmp = sord_node_compare(x[idx], y[idx]);
+  for (uint8_t i = 0U; i < TUP_LEN; ++i) {
+    const uint8_t idx = ordering[i];
+    const int     cmp = sord_node_compare(x[idx], y[idx]);
     if (cmp) {
       return cmp;
     }
@@ -363,13 +385,13 @@ static inline bool
 sord_iter_forward(SordIter* iter)
 {
   if (!iter->skip_graphs) {
-    zix_btree_iter_increment(iter->cur);
+    zix_btree_iter_increment(&iter->cur);
     return zix_btree_iter_is_end(iter->cur);
   }
 
   SordNode**     key     = (SordNode**)zix_btree_get(iter->cur);
   const SordQuad initial = {key[0], key[1], key[2], key[3]};
-  zix_btree_iter_increment(iter->cur);
+  zix_btree_iter_increment(&iter->cur);
   while (!zix_btree_iter_is_end(iter->cur)) {
     key = (SordNode**)zix_btree_get(iter->cur);
     for (int i = 0; i < 3; ++i) {
@@ -378,7 +400,7 @@ sord_iter_forward(SordIter* iter)
       }
     }
 
-    zix_btree_iter_increment(iter->cur);
+    zix_btree_iter_increment(&iter->cur);
   }
 
   return true;
@@ -394,7 +416,7 @@ sord_iter_seek_match(SordIter* iter)
   for (iter->end = true; !zix_btree_iter_is_end(iter->cur);
        sord_iter_forward(iter)) {
     const SordNode** const key = (const SordNode**)zix_btree_get(iter->cur);
-    if (sord_quad_match_inline(key, iter->pat)) {
+    if (key && sord_quad_match_inline(key, iter->pat)) {
       return (iter->end = false);
     }
   }
@@ -418,8 +440,8 @@ sord_iter_seek_match_range(SordIter* iter)
       return false; // Found match
     }
 
-    for (int i = 0; i < iter->n_prefix; ++i) {
-      const int idx = orderings[iter->order][i];
+    for (uint8_t i = 0U; i < iter->n_prefix; ++i) {
+      const uint8_t idx = orderings[iter->order][i];
       if (!sord_id_match(key[idx], iter->pat[idx])) {
         iter->end = true; // Reached end of valid range
         return true;
@@ -431,12 +453,12 @@ sord_iter_seek_match_range(SordIter* iter)
 }
 
 static SordIter*
-sord_iter_new(const SordModel* sord,
-              ZixBTreeIter*    cur,
-              const SordQuad   pat,
-              SordOrder        order,
-              SearchMode       mode,
-              int              n_prefix)
+sord_iter_new(const SordModel*   sord,
+              const ZixBTreeIter cur,
+              const SordQuad     pat,
+              SordOrder          order,
+              SearchMode         mode,
+              uint8_t            n_prefix)
 {
   SordIter* iter    = (SordIter*)malloc(sizeof(SordIter));
   iter->sord        = sord;
@@ -446,7 +468,7 @@ sord_iter_new(const SordModel* sord,
   iter->n_prefix    = n_prefix;
   iter->end         = false;
   iter->skip_graphs = order < GSPO;
-  for (int i = 0; i < TUP_LEN; ++i) {
+  for (uint8_t i = 0U; i < TUP_LEN; ++i) {
     iter->pat[i] = pat[i];
   }
 
@@ -483,14 +505,14 @@ sord_iter_new(const SordModel* sord,
 const SordModel*
 sord_iter_get_model(SordIter* iter)
 {
-  return iter->sord;
+  return iter ? iter->sord : NULL;
 }
 
 void
 sord_iter_get(const SordIter* iter, SordQuad tup)
 {
   SordNode** key = (SordNode**)zix_btree_get(iter->cur);
-  for (int i = 0; i < TUP_LEN; ++i) {
+  for (uint8_t i = 0U; i < TUP_LEN; ++i) {
     tup[i] = key[i];
   }
 }
@@ -509,7 +531,7 @@ sord_iter_scan_next(SordIter* iter)
     return true;
   }
 
-  const SordNode** key;
+  const SordNode** key = NULL;
   if (!iter->end) {
     switch (iter->mode) {
     case ALL:
@@ -524,8 +546,8 @@ sord_iter_scan_next(SordIter* iter)
       // At the end if the MSNs no longer match
       key = (const SordNode**)zix_btree_get(iter->cur);
       assert(key);
-      for (int i = 0; i < iter->n_prefix; ++i) {
-        const int idx = orderings[iter->order][i];
+      for (uint8_t i = 0U; i < iter->n_prefix; ++i) {
+        const uint8_t idx = orderings[iter->order][i];
         if (!sord_id_match(key[idx], iter->pat[idx])) {
           iter->end = true;
           SORD_ITER_LOG("%p reached non-match end\n", (void*)iter);
@@ -563,7 +585,7 @@ sord_iter_scan_next(SordIter* iter)
 bool
 sord_iter_next(SordIter* iter)
 {
-  if (iter->end) {
+  if (!iter || iter->end) {
     return true;
   }
 
@@ -583,7 +605,6 @@ sord_iter_free(SordIter* iter)
   SORD_ITER_LOG("%p Free\n", (void*)iter);
   if (iter) {
     --((SordModel*)iter->sord)->n_iters;
-    zix_btree_iter_free(iter->cur);
     free(iter);
   }
 }
@@ -594,11 +615,14 @@ sord_iter_free(SordIter* iter)
    corresponding order with a G prepended (so G will be the MSN).
 */
 static inline bool
-sord_has_index(SordModel* model, SordOrder* order, int* n_prefix, bool graphs)
+sord_has_index(const SordModel* model,
+               SordOrder*       order,
+               uint8_t*         n_prefix,
+               bool             graphs)
 {
   if (graphs) {
     *order = (SordOrder)(*order + GSPO);
-    *n_prefix += 1;
+    ++*n_prefix;
   }
 
   return model->indices[*order];
@@ -612,15 +636,16 @@ sord_has_index(SordModel* model, SordOrder* order, int* n_prefix, bool graphs)
    (for `mode` == RANGE and `mode` == FILTER_RANGE)
 */
 static inline SordOrder
-sord_best_index(SordModel*     sord,
-                const SordQuad pat,
-                SearchMode*    mode,
-                int*           n_prefix)
+sord_best_index(const SordModel* sord,
+                const SordQuad   pat,
+                SearchMode*      mode,
+                uint8_t*         n_prefix)
 {
   const bool graph_search = (pat[TUP_G] != 0);
 
-  const unsigned sig = (pat[0] ? 1 : 0) * 0x100 + (pat[1] ? 1 : 0) * 0x010 +
-                       (pat[2] ? 1 : 0) * 0x001;
+  const unsigned sig = (((pat[0] ? 1U : 0U) * 0x100U) + //
+                        ((pat[1] ? 1U : 0U) * 0x010U) + //
+                        ((pat[2] ? 1U : 0U) * 0x001U));
 
   SordOrder good[2] = {(SordOrder)-1, (SordOrder)-1};
 
@@ -634,12 +659,12 @@ sord_best_index(SordModel*     sord,
 
   // Good orderings that don't require filtering
   *mode     = RANGE;
-  *n_prefix = 0;
+  *n_prefix = 0U;
   switch (sig) {
   case 0x000:
     assert(graph_search);
     *mode     = RANGE;
-    *n_prefix = 1;
+    *n_prefix = 1U;
     return DEFAULT_GRAPH_ORDER;
   case 0x111:
     *mode = SINGLE;
@@ -681,7 +706,7 @@ sord_best_index(SordModel*     sord,
 
   if (graph_search) {
     *mode     = FILTER_RANGE;
-    *n_prefix = 1;
+    *n_prefix = 1U;
     return DEFAULT_GRAPH_ORDER;
   } else {
     *mode = FILTER_ALL;
@@ -692,37 +717,36 @@ sord_best_index(SordModel*     sord,
 SordModel*
 sord_new(SordWorld* world, unsigned indices, bool graphs)
 {
+  static const unsigned half = (NUM_ORDERS >> 1U);
+
   SordModel* model = (SordModel*)malloc(sizeof(struct SordModelImpl));
   model->world     = world;
   model->n_quads   = 0;
   model->n_iters   = 0;
 
-  for (unsigned i = 0; i < (NUM_ORDERS / 2); ++i) {
-    const int* const ordering   = orderings[i];
-    const int* const g_ordering = orderings[i + (NUM_ORDERS / 2)];
-
-    if (indices & (1 << i)) {
+  for (unsigned i = 0; i < half; ++i) {
+    if (indices & (1U << i)) {
       model->indices[i] =
-        zix_btree_new(sord_quad_compare, (void*)ordering, NULL);
+        zix_btree_new(NULL, sord_quad_compare, (void*)orderings[i]);
       if (graphs) {
-        model->indices[i + (NUM_ORDERS / 2)] =
-          zix_btree_new(sord_quad_compare, (void*)g_ordering, NULL);
+        model->indices[i + half] =
+          zix_btree_new(NULL, sord_quad_compare, (void*)orderings[i + half]);
       } else {
-        model->indices[i + (NUM_ORDERS / 2)] = NULL;
+        model->indices[i + half] = NULL;
       }
     } else {
-      model->indices[i]                    = NULL;
-      model->indices[i + (NUM_ORDERS / 2)] = NULL;
+      model->indices[i]        = NULL;
+      model->indices[i + half] = NULL;
     }
   }
 
   if (!model->indices[DEFAULT_ORDER]) {
     model->indices[DEFAULT_ORDER] =
-      zix_btree_new(sord_quad_compare, (void*)orderings[DEFAULT_ORDER], NULL);
+      zix_btree_new(NULL, sord_quad_compare, (void*)orderings[DEFAULT_ORDER]);
   }
   if (graphs && !model->indices[DEFAULT_GRAPH_ORDER]) {
     model->indices[DEFAULT_GRAPH_ORDER] = zix_btree_new(
-      sord_quad_compare, (void*)orderings[DEFAULT_GRAPH_ORDER], NULL);
+      NULL, sord_quad_compare, (void*)orderings[DEFAULT_GRAPH_ORDER]);
   }
 
   return model;
@@ -736,21 +760,24 @@ sord_node_free_internal(SordWorld* world, SordNode* node)
   // If you hit this, the world has probably been destroyed too early
   assert(world);
 
-  // Cache pointer to buffer to free after node removal and destruction
-  const uint8_t* const buf = node->node.buf;
-
-  // Remove node from hash (which frees the node)
-  if (zix_hash_remove(world->nodes, node)) {
+  // Remove node from the hash table
+  ZixHashRecord* removed = NULL;
+  if (!zix_hash_remove(world->nodes, node, &removed)) {
+    free((uint8_t*)removed->node.buf);
+    if (removed->node.type == SERD_LITERAL) {
+      sord_node_free(world, removed->meta.lit.datatype);
+    }
+    free(removed);
+  } else {
     error(world, SERD_ERR_INTERNAL, "failed to remove node from hash\n");
   }
-
-  // Free buffer
-  free((uint8_t*)buf);
 }
 
 static void
 sord_add_quad_ref(SordModel* model, const SordNode* node, SordQuadIndex i)
 {
+  (void)model;
+
   if (node) {
     assert(node->refs > 0);
     ++((SordNode*)node)->refs;
@@ -789,23 +816,22 @@ sord_free(SordModel* model)
   SordIter* i = sord_begin(model);
   for (; !sord_iter_end(i); sord_iter_next(i)) {
     sord_iter_get(i, tup);
-    for (int t = 0; t < TUP_LEN; ++t) {
+    for (uint8_t t = 0U; t < TUP_LEN; ++t) {
       sord_drop_quad_ref(model, tup[t], (SordQuadIndex)t);
     }
   }
   sord_iter_free(i);
 
   // Free quads
-  ZixBTreeIter* t = zix_btree_begin(model->indices[DEFAULT_ORDER]);
-  for (; !zix_btree_iter_is_end(t); zix_btree_iter_increment(t)) {
+  ZixBTreeIter t = zix_btree_begin(model->indices[DEFAULT_ORDER]);
+  for (; !zix_btree_iter_is_end(t); zix_btree_iter_increment(&t)) {
     free(zix_btree_get(t));
   }
-  zix_btree_iter_free(t);
 
   // Free indices
   for (unsigned o = 0; o < NUM_ORDERS; ++o) {
     if (model->indices[o]) {
-      zix_btree_free(model->indices[o]);
+      zix_btree_free(model->indices[o], NULL, NULL);
     }
   }
 
@@ -821,13 +847,13 @@ sord_get_world(SordModel* model)
 size_t
 sord_num_quads(const SordModel* model)
 {
-  return model->n_quads;
+  return model ? model->n_quads : 0U;
 }
 
 size_t
 sord_num_nodes(const SordWorld* world)
 {
-  return zix_hash_size(world->nodes);
+  return world ? zix_hash_size(world->nodes) : 0U;
 }
 
 SordIter*
@@ -836,24 +862,24 @@ sord_begin(const SordModel* model)
   if (sord_num_quads(model) == 0) {
     return NULL;
   } else {
-    ZixBTreeIter* cur = zix_btree_begin(model->indices[DEFAULT_ORDER]);
-    SordQuad      pat = {0, 0, 0, 0};
+    const ZixBTreeIter cur = zix_btree_begin(model->indices[DEFAULT_ORDER]);
+    SordQuad           pat = {0, 0, 0, 0};
     return sord_iter_new(model, cur, pat, DEFAULT_ORDER, ALL, 0);
   }
 }
 
 SordIter*
-sord_find(SordModel* model, const SordQuad pat)
+sord_find(const SordModel* model, const SordQuad pat)
 {
-  if (!pat[0] && !pat[1] && !pat[2] && !pat[3]) {
+  if (!model || (!pat[0] && !pat[1] && !pat[2] && !pat[3])) {
     return sord_begin(model);
   }
 
-  SearchMode      mode;
-  int             n_prefix;
+  SearchMode      mode        = ALL;
+  uint8_t         n_prefix    = 0U;
   const SordOrder index_order = sord_best_index(model, pat, &mode, &n_prefix);
 
-  SORD_FIND_LOG("Find " TUP_FMT "  index=%s  mode=%u  n_prefix=%d\n",
+  SORD_FIND_LOG("Find " TUP_FMT "  index=%s  mode=%u  n_prefix=%u\n",
                 TUP_FMT_ARGS(pat),
                 order_names[index_order],
                 mode,
@@ -863,8 +889,9 @@ sord_find(SordModel* model, const SordQuad pat)
     mode = SINGLE; // No duplicate quads (Sord is a set)
   }
 
-  ZixBTree* const db  = model->indices[index_order];
-  ZixBTreeIter*   cur = NULL;
+  const uint8_t* const ordering = orderings[index_order];
+  ZixBTree* const      db       = model->indices[index_order];
+  ZixBTreeIter         cur      = zix_btree_end(db);
 
   if (mode == FILTER_ALL) {
     // No prefix shared with an index at all, linear search (worst case)
@@ -872,27 +899,26 @@ sord_find(SordModel* model, const SordQuad pat)
   } else if (mode == FILTER_RANGE) {
     /* Some prefix, but filtering still required.  Build a search pattern
        with only the prefix to find the lower bound in log time. */
-    SordQuad         prefix_pat = {NULL, NULL, NULL, NULL};
-    const int* const ordering   = orderings[index_order];
-    for (int i = 0; i < n_prefix; ++i) {
+    SordQuad prefix_pat = {NULL, NULL, NULL, NULL};
+    for (uint8_t i = 0U; i < n_prefix; ++i) {
       prefix_pat[ordering[i]] = pat[ordering[i]];
     }
-    zix_btree_lower_bound(db, prefix_pat, &cur);
+
+    zix_btree_lower_bound(db, sord_quad_compare, ordering, prefix_pat, &cur);
   } else {
     // Ideal case, pattern matches an index with no filtering required
-    zix_btree_lower_bound(db, pat, &cur);
+    zix_btree_lower_bound(db, sord_quad_compare, ordering, pat, &cur);
   }
 
   if (zix_btree_iter_is_end(cur)) {
     SORD_FIND_LOG("No match found\n");
-    zix_btree_iter_free(cur);
     return NULL;
   }
+
   const SordNode** const key = (const SordNode**)zix_btree_get(cur);
   if (!key || ((mode == RANGE || mode == SINGLE) &&
                !sord_quad_match_inline(pat, key))) {
     SORD_FIND_LOG("No match found\n");
-    zix_btree_iter_free(cur);
     return NULL;
   }
 
@@ -900,24 +926,24 @@ sord_find(SordModel* model, const SordQuad pat)
 }
 
 SordIter*
-sord_search(SordModel*      model,
-            const SordNode* s,
-            const SordNode* p,
-            const SordNode* o,
-            const SordNode* g)
+sord_search(const SordModel* model,
+            const SordNode*  s,
+            const SordNode*  p,
+            const SordNode*  o,
+            const SordNode*  g)
 {
   SordQuad pat = {s, p, o, g};
   return sord_find(model, pat);
 }
 
 SordNode*
-sord_get(SordModel*      model,
-         const SordNode* s,
-         const SordNode* p,
-         const SordNode* o,
-         const SordNode* g)
+sord_get(const SordModel* model,
+         const SordNode*  s,
+         const SordNode*  p,
+         const SordNode*  o,
+         const SordNode*  g)
 {
-  if ((bool)s + (bool)p + (bool)o != 2) {
+  if (!!s + !!p + !!o != 2) {
     return NULL;
   }
 
@@ -936,22 +962,22 @@ sord_get(SordModel*      model,
 }
 
 bool
-sord_ask(SordModel*      model,
-         const SordNode* s,
-         const SordNode* p,
-         const SordNode* o,
-         const SordNode* g)
+sord_ask(const SordModel* model,
+         const SordNode*  s,
+         const SordNode*  p,
+         const SordNode*  o,
+         const SordNode*  g)
 {
   SordQuad pat = {s, p, o, g};
   return sord_contains(model, pat);
 }
 
 uint64_t
-sord_count(SordModel*      model,
-           const SordNode* s,
-           const SordNode* p,
-           const SordNode* o,
-           const SordNode* g)
+sord_count(const SordModel* model,
+           const SordNode*  s,
+           const SordNode*  p,
+           const SordNode*  o,
+           const SordNode*  g)
 {
   SordIter* i = sord_search(model, s, p, o, g);
   uint64_t  n = 0;
@@ -963,20 +989,12 @@ sord_count(SordModel*      model,
 }
 
 bool
-sord_contains(SordModel* model, const SordQuad pat)
+sord_contains(const SordModel* model, const SordQuad pat)
 {
   SordIter* iter = sord_find(model, pat);
   bool      ret  = (iter != NULL);
   sord_iter_free(iter);
   return ret;
-}
-
-static uint8_t*
-sord_strndup(const uint8_t* str, size_t len)
-{
-  uint8_t* dup = (uint8_t*)malloc(len + 1);
-  memcpy(dup, str, len + 1);
-  return dup;
 }
 
 SordNodeType
@@ -996,14 +1014,16 @@ sord_node_get_type(const SordNode* node)
 const uint8_t*
 sord_node_get_string(const SordNode* node)
 {
-  return node->node.buf;
+  const uint8_t* const string = node->node.buf;
+  assert(string);
+  return string;
 }
 
 const uint8_t*
 sord_node_get_string_counted(const SordNode* node, size_t* bytes)
 {
   *bytes = node->node.n_bytes;
-  return node->node.buf;
+  return sord_node_get_string(node);
 }
 
 const uint8_t*
@@ -1013,7 +1033,7 @@ sord_node_get_string_measured(const SordNode* node,
 {
   *bytes = node->node.n_bytes;
   *chars = node->node.n_chars;
-  return node->node.buf;
+  return sord_node_get_string(node);
 }
 
 const char*
@@ -1044,31 +1064,25 @@ sord_node_is_inline_object(const SordNode* node)
 }
 
 static SordNode*
-sord_insert_node(SordWorld* world, const SordNode* key, bool copy)
+sord_insert_node(SordWorld* world, const SordNode* key)
 {
-  SordNode* node = NULL;
-  ZixStatus st   = zix_hash_insert(world->nodes, key, (void**)&node);
-  switch (st) {
-  case ZIX_STATUS_EXISTS:
-    ++node->refs;
-    break;
-  case ZIX_STATUS_SUCCESS:
-    assert(node->refs == 1);
-    if (copy) {
-      node->node.buf = sord_strndup(node->node.buf, node->node.n_bytes);
-    }
-    if (node->node.type == SERD_LITERAL) {
-      node->meta.lit.datatype = sord_node_copy(node->meta.lit.datatype);
-    }
-    return node;
-  default:
-    error(
-      world, SERD_ERR_INTERNAL, "error inserting node `%s'\n", key->node.buf);
+  // "Plan" the insertion (that is, search) with the given constant key
+  const ZixHashInsertPlan plan     = zix_hash_plan_insert(world->nodes, key);
+  SordNode* const         existing = zix_hash_record_at(world->nodes, plan);
+  if (existing) {
+    ++existing->refs;
+    return existing;
   }
 
-  if (!copy) {
-    // Free the buffer we would have copied if a new node was created
-    free((uint8_t*)key->node.buf);
+  // Insert a new node into hash table, transferring ownership
+  SordNode* const node = sord_node_create(key);
+  const ZixStatus st   = zix_hash_insert_at(world->nodes, plan, node);
+  if (st) {
+    free((uint8_t*)node->node.buf);
+    free(node);
+    error(
+      world, SERD_ERR_INTERNAL, "error inserting node `%s'\n", key->node.buf);
+    return NULL;
   }
 
   return node;
@@ -1078,8 +1092,7 @@ static SordNode*
 sord_new_uri_counted(SordWorld*     world,
                      const uint8_t* str,
                      size_t         n_bytes,
-                     size_t         n_chars,
-                     bool           copy)
+                     size_t         n_chars)
 {
   if (!serd_uri_string_has_scheme(str)) {
     error(world, SERD_ERR_BAD_ARG, "attempt to map invalid URI `%s'\n", str);
@@ -1088,14 +1101,14 @@ sord_new_uri_counted(SordWorld*     world,
 
   const SordNode key = {{str, n_bytes, n_chars, 0, SERD_URI}, 1, {{0}}};
 
-  return sord_insert_node(world, &key, copy);
+  return sord_insert_node(world, &key);
 }
 
 SordNode*
 sord_new_uri(SordWorld* world, const uint8_t* uri)
 {
   const SerdNode node = serd_node_from_string(SERD_URI, uri);
-  return sord_new_uri_counted(world, uri, node.n_bytes, node.n_chars, true);
+  return sord_new_uri_counted(world, uri, node.n_bytes, node.n_chars);
 }
 
 SordNode*
@@ -1106,13 +1119,15 @@ sord_new_relative_uri(SordWorld*     world,
   if (serd_uri_string_has_scheme(uri)) {
     return sord_new_uri(world, uri);
   }
+
   SerdURI  buri = SERD_URI_NULL;
   SerdNode base = serd_node_new_uri_from_string(base_uri, NULL, &buri);
   SerdNode node = serd_node_new_uri_from_string(uri, &buri, NULL);
 
   SordNode* ret =
-    sord_new_uri_counted(world, node.buf, node.n_bytes, node.n_chars, false);
+    sord_new_uri_counted(world, node.buf, node.n_bytes, node.n_chars);
 
+  serd_node_free(&node);
   serd_node_free(&base);
   return ret;
 }
@@ -1125,7 +1140,7 @@ sord_new_blank_counted(SordWorld*     world,
 {
   const SordNode key = {{str, n_bytes, n_chars, 0, SERD_BLANK}, 1, {{0}}};
 
-  return sord_insert_node(world, &key, true);
+  return sord_insert_node(world, &key);
 }
 
 SordNode*
@@ -1151,7 +1166,7 @@ sord_new_literal_counted(SordWorld*     world,
     strncpy(key.meta.lit.lang, lang, sizeof(key.meta.lit.lang) - 1);
   }
 
-  return sord_insert_node(world, &key, true);
+  return sord_insert_node(world, &key);
 }
 
 SordNode*
@@ -1167,17 +1182,13 @@ sord_new_literal(SordWorld*     world,
     world, datatype, str, n_bytes, n_chars, flags, lang);
 }
 
-SordNode*
-sord_node_from_serd_node(SordWorld*      world,
-                         SerdEnv*        env,
-                         const SerdNode* node,
-                         const SerdNode* datatype,
-                         const SerdNode* lang)
+static SordNode*
+sord_node_from_serd_node_internal(SordWorld*      world,
+                                  SerdEnv*        env,
+                                  const SerdNode* node,
+                                  const SerdNode* datatype,
+                                  const SerdNode* lang)
 {
-  if (!node) {
-    return NULL;
-  }
-
   SordNode* datatype_node = NULL;
   SordNode* ret           = NULL;
   switch (node->type) {
@@ -1185,30 +1196,31 @@ sord_node_from_serd_node(SordWorld*      world,
     return NULL;
   case SERD_LITERAL:
     datatype_node = sord_node_from_serd_node(world, env, datatype, NULL, NULL);
-    ret           = sord_new_literal_counted(world,
+
+    ret = sord_new_literal_counted(world,
                                    datatype_node,
                                    node->buf,
                                    node->n_bytes,
                                    node->n_chars,
                                    node->flags,
                                    lang ? (const char*)lang->buf : NULL);
+
     sord_node_free(world, datatype_node);
     return ret;
   case SERD_URI:
     if (serd_uri_string_has_scheme(node->buf)) {
       return sord_new_uri_counted(
-        world, node->buf, node->n_bytes, node->n_chars, true);
+        world, node->buf, node->n_bytes, node->n_chars);
     } else {
       SerdURI base_uri;
       serd_env_get_base_uri(env, &base_uri);
       SerdURI  abs_uri;
       SerdNode abs_uri_node =
         serd_node_new_uri_from_node(node, &base_uri, &abs_uri);
-      ret = sord_new_uri_counted(world,
-                                 abs_uri_node.buf,
-                                 abs_uri_node.n_bytes,
-                                 abs_uri_node.n_chars,
-                                 true);
+
+      ret = sord_new_uri_counted(
+        world, abs_uri_node.buf, abs_uri_node.n_bytes, abs_uri_node.n_chars);
+
       serd_node_free(&abs_uri_node);
       return ret;
     }
@@ -1225,8 +1237,11 @@ sord_node_from_serd_node(SordWorld*      world,
     memcpy(buf, uri_prefix.buf, uri_prefix.len);
     memcpy(buf + uri_prefix.len, uri_suffix.buf, uri_suffix.len);
     buf[uri_len] = '\0';
-    ret          = sord_new_uri_counted(
-      world, buf, uri_len, serd_strlen(buf, NULL, NULL), false);
+
+    ret =
+      sord_new_uri_counted(world, buf, uri_len, serd_strlen(buf, NULL, NULL));
+
+    free(buf);
     return ret;
   }
   case SERD_BLANK:
@@ -1234,6 +1249,18 @@ sord_node_from_serd_node(SordWorld*      world,
       world, node->buf, node->n_bytes, node->n_chars);
   }
   return NULL;
+}
+
+SordNode*
+sord_node_from_serd_node(SordWorld*      world,
+                         SerdEnv*        env,
+                         const SerdNode* node,
+                         const SerdNode* datatype,
+                         const SerdNode* lang)
+{
+  return (node && env)
+           ? sord_node_from_serd_node_internal(world, env, node, datatype, lang)
+           : NULL;
 }
 
 const SerdNode*
@@ -1295,7 +1322,7 @@ sord_add(SordModel* model, const SordQuad tup)
     }
   }
 
-  for (int i = 0; i < TUP_LEN; ++i) {
+  for (uint8_t i = 0U; i < TUP_LEN; ++i) {
     sord_add_quad_ref(model, tup[i], (SordQuadIndex)i);
   }
 
@@ -1314,7 +1341,8 @@ sord_remove(SordModel* model, const SordQuad tup)
   SordNode* quad = NULL;
   for (unsigned i = 0; i < NUM_ORDERS; ++i) {
     if (model->indices[i] && (i < GSPO || tup[3])) {
-      if (zix_btree_remove(model->indices[i], tup, (void**)&quad, NULL)) {
+      ZixBTreeIter r = zix_btree_end_iter;
+      if (zix_btree_remove(model->indices[i], tup, (void**)&quad, &r)) {
         assert(i == 0); // Assuming index coherency
         return;         // Quad not found, do nothing
       }
@@ -1323,7 +1351,7 @@ sord_remove(SordModel* model, const SordQuad tup)
 
   free(quad);
 
-  for (int i = 0; i < TUP_LEN; ++i) {
+  for (uint8_t i = 0U; i < TUP_LEN; ++i) {
     sord_drop_quad_ref(model, tup[i], (SordQuadIndex)i);
   }
 
@@ -1333,6 +1361,10 @@ sord_remove(SordModel* model, const SordQuad tup)
 SerdStatus
 sord_erase(SordModel* model, SordIter* iter)
 {
+  if (!iter) {
+    return SERD_SUCCESS;
+  }
+
   if (model->n_iters > 1) {
     error(model->world, SERD_ERR_BAD_ARG, "erased with many iterators\n");
     return SERD_ERR_BAD_ARG;
@@ -1346,10 +1378,11 @@ sord_erase(SordModel* model, SordIter* iter)
   SordNode* quad = NULL;
   for (unsigned i = 0; i < NUM_ORDERS; ++i) {
     if (model->indices[i] && (i < GSPO || tup[3])) {
+      ZixBTreeIter r = zix_btree_end_iter;
       if (zix_btree_remove(model->indices[i],
                            tup,
                            (void**)&quad,
-                           i == iter->order ? &iter->cur : NULL)) {
+                           (SordOrder)i == iter->order ? &iter->cur : &r)) {
         return (i == 0) ? SERD_ERR_NOT_FOUND : SERD_ERR_INTERNAL;
       }
     }
@@ -1359,7 +1392,7 @@ sord_erase(SordModel* model, SordIter* iter)
 
   free(quad);
 
-  for (int i = 0; i < TUP_LEN; ++i) {
+  for (uint8_t i = 0U; i < TUP_LEN; ++i) {
     sord_drop_quad_ref(model, tup[i], (SordQuadIndex)i);
   }
 

@@ -1,23 +1,8 @@
-/*
-  Copyright 2008-2015 David Robillard <d@drobilla.net>
-
-  Permission to use, copy, modify, and/or distribute this software for any
-  purpose with or without fee is hereby granted, provided that the above
-  copyright notice and this permission notice appear in all copies.
-
-  THIS SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES
-  WITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF
-  MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR
-  ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES
-  WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN
-  ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF
-  OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
-*/
+// Copyright 2008-2015 David Robillard <d@drobilla.net>
+// SPDX-License-Identifier: ISC
 
 #ifndef LV2_ATOM_UTIL_H
 #define LV2_ATOM_UTIL_H
-
-// NOLINTBEGIN(clang-analyzer-security.ArrayBound)
 
 /**
    @file util.h Helper functions for the LV2 Atom extension.
@@ -127,13 +112,13 @@ lv2_atom_sequence_next(const LV2_Atom_Event* i)
    @endcode
 */
 #define LV2_ATOM_SEQUENCE_FOREACH(seq, iter)                              \
-  for (LV2_Atom_Event * (iter) = lv2_atom_sequence_begin(&(seq)->body);   \
+  for (LV2_Atom_Event * iter = lv2_atom_sequence_begin(&(seq)->body);   \
        !lv2_atom_sequence_is_end(&(seq)->body, (seq)->atom.size, (iter)); \
        (iter) = lv2_atom_sequence_next(iter))
 
 /** Like LV2_ATOM_SEQUENCE_FOREACH but for a headerless sequence body. */
 #define LV2_ATOM_SEQUENCE_BODY_FOREACH(body, size, iter)        \
-  for (LV2_Atom_Event * (iter) = lv2_atom_sequence_begin(body); \
+  for (LV2_Atom_Event * iter = lv2_atom_sequence_begin(body); \
        !lv2_atom_sequence_is_end(body, size, (iter));           \
        (iter) = lv2_atom_sequence_next(iter))
 
@@ -226,14 +211,14 @@ lv2_atom_tuple_next(const LV2_Atom* i)
    @endcode
 */
 #define LV2_ATOM_TUPLE_FOREACH(tuple, iter)                 \
-  for (LV2_Atom * (iter) = lv2_atom_tuple_begin(tuple);     \
+  for (LV2_Atom * iter = lv2_atom_tuple_begin(tuple);     \
        !lv2_atom_tuple_is_end(                              \
          LV2_ATOM_BODY(tuple), (tuple)->atom.size, (iter)); \
        (iter) = lv2_atom_tuple_next(iter))
 
 /** Like LV2_ATOM_TUPLE_FOREACH but for a headerless tuple body. */
 #define LV2_ATOM_TUPLE_BODY_FOREACH(body, size, iter) \
-  for (LV2_Atom * (iter) = (LV2_Atom*)(body);         \
+  for (LV2_Atom * iter = (LV2_Atom*)(body);         \
        !lv2_atom_tuple_is_end(body, size, (iter));    \
        (iter) = lv2_atom_tuple_next(iter))
 
@@ -286,13 +271,13 @@ lv2_atom_object_next(const LV2_Atom_Property_Body* i)
    @endcode
 */
 #define LV2_ATOM_OBJECT_FOREACH(obj, iter)                                    \
-  for (LV2_Atom_Property_Body * (iter) = lv2_atom_object_begin(&(obj)->body); \
+  for (LV2_Atom_Property_Body * iter = lv2_atom_object_begin(&(obj)->body); \
        !lv2_atom_object_is_end(&(obj)->body, (obj)->atom.size, (iter));       \
        (iter) = lv2_atom_object_next(iter))
 
 /** Like LV2_ATOM_OBJECT_FOREACH but for a headerless object body. */
 #define LV2_ATOM_OBJECT_BODY_FOREACH(body, size, iter)                \
-  for (LV2_Atom_Property_Body * (iter) = lv2_atom_object_begin(body); \
+  for (LV2_Atom_Property_Body * iter = lv2_atom_object_begin(body); \
        !lv2_atom_object_is_end(body, size, (iter));                   \
        (iter) = lv2_atom_object_next(iter))
 
@@ -521,7 +506,5 @@ lv2_atom_object_get_typed(const LV2_Atom_Object* object, ...)
    @}
    @}
 */
-
-// NOLINTEND(clang-analyzer-security.ArrayBound)
 
 #endif /* LV2_ATOM_UTIL_H */

@@ -11,6 +11,14 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
 
 ## 21 December 2026
 
+- zlib (zips, squeezed data and pictures) updated to 1.4, and LV2's
+  libraries (finding, opening and saving LV2 plug-ins) to their newest:
+  LV2 1.18.10, lilv 0.28.0, serd 0.32.10, sord 0.16.22, sratom 0.6.22, with
+  zix 0.8.2, the small library they now stand on. Mostly safety fixes for
+  broken files; nothing should look or sound different. Zips and an LV2
+  plug-in's saved settings are written to the same bytes as before (the
+  newer serd leaves off the last blank line, which Kalibre puts back).
+- nlohmann/json kept (the musician's choice).
 - An Ogg or Opus file's title, artist and other tags with accents or
   symbols read as written: "café", "♫ tune", not "cafÃ©" (JUCE read them a
   byte per letter, and Kalibre kept that until now so the two matched).

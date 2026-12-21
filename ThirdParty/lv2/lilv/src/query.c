@@ -1,26 +1,14 @@
-/*
-  Copyright 2007-2019 David Robillard <d@drobilla.net>
+// Copyright 2007-2025 David Robillard <d@drobilla.net>
+// SPDX-License-Identifier: ISC
 
-  Permission to use, copy, modify, and/or distribute this software for any
-  purpose with or without fee is hereby granted, provided that the above
-  copyright notice and this permission notice appear in all copies.
-
-  THIS SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES
-  WITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF
-  MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR
-  ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES
-  WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN
-  ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF
-  OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
-*/
-
+#include "query.h"
 #include "lilv_internal.h"
+#include "node_hash.h"
 
-#include "lilv/lilv.h"
-#include "sord/sord.h"
-#include "zix/tree.h"
+#include <lilv/lilv.h>
+#include <sord/sord.h>
+#include <zix/tree.h>
 
-#include <stdlib.h>
 #include <string.h>
 
 typedef enum {
@@ -53,21 +41,20 @@ lilv_lang_matches(const char* a, const char* b)
 }
 
 static LilvNodes*
-lilv_nodes_from_stream_objects_i18n(LilvWorld*    world,
-                                    SordIter*     stream,
-                                    SordQuadIndex field)
+lilv_nodes_from_matches_i18n(LilvWorld* const world, SordIter* const stream)
 {
   LilvNodes*      values  = lilv_nodes_new();
-  const SordNode* nolang  = NULL; // Untranslated value
   const SordNode* partial = NULL; // Partial language match
-  char*           syslang = lilv_get_lang();
+  const char*     syslang = world->lang;
   FOREACH_MATCH (stream) {
-    const SordNode* value = sord_iter_get_node(stream, field);
+    const SordNode* value = sord_iter_get_node(stream, SORD_OBJECT);
     if (sord_node_get_type(value) == SORD_LITERAL) {
       const char* lang = sord_node_get_language(value);
 
       if (!lang) {
-        nolang = value;
+        if (!partial) {
+          partial = value;
+        }
       } else {
         switch (lilv_lang_matches(lang, syslang)) {
         case LILV_LANG_MATCH_EXACT:
@@ -89,25 +76,14 @@ lilv_nodes_from_stream_objects_i18n(LilvWorld*    world,
     }
   }
   sord_iter_free(stream);
-  free(syslang);
 
   if (lilv_nodes_size(values) > 0) {
     return values;
   }
 
-  const SordNode* best = nolang;
-  if (syslang && partial) {
-    // Partial language match for system language
-    best = partial;
-  } else if (!best) {
-    // No languages matches at all, and no untranslated value
-    // Use any value, if possible
-    best = partial;
-  }
-
-  if (best) {
+  if (partial) {
     zix_tree_insert(
-      (ZixTree*)values, lilv_node_new_from_node(world, best), NULL);
+      (ZixTree*)values, lilv_node_new_from_node(world, partial), NULL);
   } else {
     // No matches whatsoever
     lilv_nodes_free(values);
@@ -117,21 +93,12 @@ lilv_nodes_from_stream_objects_i18n(LilvWorld*    world,
   return values;
 }
 
-LilvNodes*
-lilv_nodes_from_stream_objects(LilvWorld*    world,
-                               SordIter*     stream,
-                               SordQuadIndex field)
+static LilvNodes*
+lilv_nodes_from_matches_all(LilvWorld* const    world,
+                            SordIter* const     stream,
+                            const SordQuadIndex field)
 {
-  if (sord_iter_end(stream)) {
-    sord_iter_free(stream);
-    return NULL;
-  }
-
-  if (world->opt.filter_language) {
-    return lilv_nodes_from_stream_objects_i18n(world, stream, field);
-  }
-
-  LilvNodes* values = lilv_nodes_new();
+  LilvNodes* const values = lilv_nodes_new();
   FOREACH_MATCH (stream) {
     const SordNode* value = sord_iter_get_node(stream, field);
     LilvNode*       node  = lilv_node_new_from_node(world, value);
@@ -141,4 +108,88 @@ lilv_nodes_from_stream_objects(LilvWorld*    world,
   }
   sord_iter_free(stream);
   return values;
+}
+
+LilvNode*
+lilv_node_from_object(LilvWorld* const      world,
+                      const SordNode* const s,
+                      const SordNode* const p)
+{
+  SordIter* const i = sord_search(world->model, s, p, NULL, NULL);
+  if (sord_iter_end(i)) {
+    sord_iter_free(i);
+    return NULL;
+  }
+
+  const char* const syslang = world->lang;
+  const SordNode*   best    = NULL;
+  const SordNode*   partial = NULL;
+  FOREACH_MATCH (i) {
+    const SordNode* const node = sord_iter_get_node(i, SORD_OBJECT);
+    if (sord_node_get_type(node) != SORD_LITERAL) {
+      best = node;
+      break; // Treat a non-literal as an exact match
+    }
+
+    const char* lang = sord_node_get_language(node);
+    if (!lang) {
+      if (!partial) {
+        partial = node;
+      }
+    } else {
+      const LilvLangMatch match = lilv_lang_matches(lang, syslang);
+      if (match == LILV_LANG_MATCH_PARTIAL) {
+        partial = node;
+      } else if (match == LILV_LANG_MATCH_EXACT) {
+        best = node;
+        break;
+      }
+    }
+  }
+
+  sord_iter_free(i);
+
+  return lilv_node_new_from_node(world, best ? best : partial);
+}
+
+LilvNodes*
+lilv_nodes_from_matches(LilvWorld* const      world,
+                        const SordNode* const s,
+                        const SordNode* const p,
+                        const SordNode* const o,
+                        const SordNode* const g)
+{
+  SordIter* const stream = sord_search(world->model, s, p, o, g);
+  if (sord_iter_end(stream)) {
+    sord_iter_free(stream);
+    return NULL;
+  }
+
+  const SordQuadIndex field = o ? SORD_SUBJECT : SORD_OBJECT;
+
+  return (field == SORD_OBJECT && world->opt.filter_lang)
+           ? lilv_nodes_from_matches_i18n(world, stream)
+           : lilv_nodes_from_matches_all(world, stream, field);
+}
+
+NodeHash*
+lilv_hash_from_matches(SordModel* const      model,
+                       const SordNode* const s,
+                       const SordNode* const p,
+                       const SordNode* const o,
+                       const SordNode* const g)
+{
+  NodeHash*       hash = NULL;
+  SordIter* const i    = sord_search(model, s, p, o, g);
+  if (!sord_iter_end(i)) {
+    if ((hash = lilv_node_hash_new(NULL))) {
+      const SordQuadIndex field = s ? SORD_OBJECT : SORD_SUBJECT;
+      FOREACH_MATCH (i) {
+        lilv_node_hash_insert_copy(hash, sord_iter_get_node(i, field));
+      }
+    }
+  }
+
+  sord_iter_free(i);
+  return hash;
 }

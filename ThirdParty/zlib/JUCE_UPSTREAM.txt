@@ -1,6 +1,7 @@
 Upstream: https://zlib.net
+Version: 1.4 (Kalibre updated it from the 1.3.2 JUCE carried, 21 December 2026)
 
 # inflate.h and inftrees.h
 
 Include guards were added to these files to support multiple inclusion in a
-unity-style build.
+unity-style build (JUCE's change, kept by Kalibre; marked JUCE CHANGE).

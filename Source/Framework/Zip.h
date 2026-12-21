@@ -9,7 +9,7 @@
     as Falcon does (zlib's own format). These do it as JUCE's did, step for
     step: the same headers, flags, dates (the computer's own time, to two
     seconds, as zip keeps them) and entry order; each entry squeezed by the
-    same zlib (1.3.2, the copy JUCE carries, built as Kalibre's own with
+    same zlib (1.4 since 21 December; JUCE carried 1.3.2, which squeezed the same; built as Kalibre's own with
     zlib's "z_" names so the two never meet), at the same level, in the
     same 4 KB pieces, so a zip Kalibre writes is JUCE's to the byte. Read
     as JUCE read them: the central directory found from the end (up to 1 MB

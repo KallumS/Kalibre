@@ -1,34 +1,33 @@
-/*
-  Copyright 2007-2019 David Robillard <d@drobilla.net>
+// Copyright 2007-2026 David Robillard <d@drobilla.net>
+// SPDX-License-Identifier: ISC
 
-  Permission to use, copy, modify, and/or distribute this software for any
-  purpose with or without fee is hereby granted, provided that the above
-  copyright notice and this permission notice appear in all copies.
-
-  THIS SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES
-  WITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF
-  MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR
-  ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES
-  WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN
-  ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF
-  OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
-*/
-
-#include "filesystem.h"
+#include "lilv_config.h"
 #include "lilv_internal.h"
+#include "log.h"
+#include "node_hash.h"
+#include "node_skimmer.h"
+#include "query.h"
+#include "string_util.h"
+#include "sys_util.h"
+#include "type_skimmer.h"
 
-#include "lilv/lilv.h"
-#include "serd/serd.h"
-#include "sord/sord.h"
-#include "sratom/sratom.h"
-#include "zix/tree.h"
-
-#include "lv2/atom/atom.h"
-#include "lv2/atom/forge.h"
-#include "lv2/core/lv2.h"
-#include "lv2/presets/presets.h"
-#include "lv2/state/state.h"
-#include "lv2/urid/urid.h"
+#include <lilv/lilv.h>
+#include <lv2/atom/atom.h>
+#include <lv2/atom/forge.h>
+#include <lv2/core/lv2.h>
+#include <lv2/presets/presets.h>
+#include <lv2/state/state.h>
+#include <lv2/urid/urid.h>
+#include <serd/serd.h>
+#include <sord/sord.h>
+#include <sratom/sratom.h>
+#include <zix/allocator.h>
+#include <zix/attributes.h>
+#include <zix/filesystem.h>
+#include <zix/path.h>
+#include <zix/status.h>
+#include <zix/string_view.h>
+#include <zix/tree.h>
 
 #include <assert.h>
 #include <errno.h>
@@ -37,6 +36,12 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+
+#if USE_FOPEN_E_MODE
+#  define FOPEN_MODE(m) m "e"
+#else
+#  define FOPEN_MODE(m) m
+#endif
 
 #define USTR(s) ((const uint8_t*)(s))
 
@@ -120,8 +125,9 @@ value_cmp(const void* a, const void* b)
 }
 
 static void
-path_rel_free(void* ptr)
+map_free(void* ptr, const void* user_data)
 {
+  (void)user_data;
   free(((PathMap*)ptr)->abs);
   free(((PathMap*)ptr)->rel);
   free(ptr);
@@ -149,25 +155,29 @@ append_port_value(LilvState*  state,
   return pv;
 }
 
-static const char*
-lilv_state_rel2abs(const LilvState* state, const char* path)
+static ZixTreeIter*
+find_path(const LilvState* state, const char* path)
 {
-  ZixTreeIter*  iter = NULL;
-  const PathMap key  = {NULL, (char*)path};
-  if (state->rel2abs && !zix_tree_find(state->rel2abs, &key, &iter)) {
-    return ((const PathMap*)zix_tree_get(iter))->abs;
-  }
-  return path;
+  ZixTreeIter*  i = NULL;
+  const PathMap k = {NULL, (char*)path};
+  return (state->rel2abs && !zix_tree_find(state->rel2abs, &k, &i)) ? i : NULL;
+}
+
+static const char*
+resolve_path(const LilvState* state, const char* path)
+{
+  ZixTreeIter* const i = find_path(state, path);
+  return i ? ((const PathMap*)zix_tree_get(i))->abs : path;
 }
 
 static void
-append_property(LilvState*     state,
-                PropertyArray* array,
-                uint32_t       key,
-                const void*    value,
-                size_t         size,
-                uint32_t       type,
-                uint32_t       flags)
+append_property(const LilvState* state,
+                PropertyArray*   array,
+                uint32_t         key,
+                const void*      value,
+                size_t           size,
+                uint32_t         type,
+                uint32_t         flags)
 {
   array->props =
     (Property*)realloc(array->props, (++array->n) * sizeof(Property));
@@ -234,45 +244,90 @@ retrieve_callback(LV2_State_Handle handle,
   const Property* const prop = find_property((const LilvState*)handle, key);
 
   if (prop) {
-    *size  = prop->size;
-    *type  = prop->type;
-    *flags = prop->flags;
+    if (size) {
+      *size = prop->size;
+    }
+    if (type) {
+      *type = prop->type;
+    }
+    if (flags) {
+      *flags = prop->flags;
+    }
     return prop->value;
   }
   return NULL;
 }
 
-static bool
-path_exists(const char* path, const void* ignored)
+static LilvPathStatus
+file_path_exists(const char* path, const void* handle)
 {
-  (void)ignored;
+  (void)handle;
 
-  return lilv_path_exists(path);
+  return (zix_file_type(path) != ZIX_FILE_TYPE_NONE) ? LILV_PATH_IS_TAKEN
+                                                     : LILV_PATH_IS_FREE;
 }
 
-static bool
-lilv_state_has_path(const char* path, const void* state)
+static LilvPathStatus
+state_path_exists(const char* path, const void* handle)
 {
-  return lilv_state_rel2abs((const LilvState*)state, path) != path;
+  return !!find_path((const LilvState*)handle, path) ? LILV_PATH_IS_TAKEN
+                                                     : LILV_PATH_IS_FREE;
 }
 
 static char*
 make_path(LV2_State_Make_Path_Handle handle, const char* path)
 {
-  LilvState* state = (LilvState*)handle;
-  lilv_create_directories(state->dir);
+  const LilvState* state = (const LilvState*)handle;
+  return !zix_create_directories(NULL, state->dir)
+           ? zix_path_join(NULL, state->dir, path)
+           : NULL;
+}
 
-  return lilv_path_join(state->dir, path);
+static bool
+is_dir_sep(const char c)
+{
+  if (c == '/') {
+    return true;
+  }
+
+#ifdef _WIN32
+  return c == '\\';
+#else
+  return false;
+#endif
+}
+
+static bool
+path_is_child(const char* path, const char* dir)
+{
+  if (path && dir) {
+    size_t i        = 0U;
+    char   dir_last = '\0';
+    for (; dir[i]; ++i) {
+      dir_last = dir[i];
+      if (path[i] != dir[i] && !is_dir_sep(path[i]) && !is_dir_sep(dir[i])) {
+        return false;
+      }
+    }
+
+    return is_dir_sep(dir_last) || is_dir_sep(path[i]);
+  }
+
+  return false;
 }
 
 static char*
 abstract_path(LV2_State_Map_Path_Handle handle, const char* abs_path)
 {
-  LilvState*    state     = (LilvState*)handle;
-  char*         path      = NULL;
-  char*         real_path = lilv_path_canonical(abs_path);
-  const PathMap key       = {real_path, NULL};
-  ZixTreeIter*  iter      = NULL;
+  LilvState* state     = (LilvState*)handle;
+  char*      path      = NULL;
+  char*      real_path = zix_canonical_path(NULL, abs_path);
+  if (!real_path) {
+    real_path = zix_path_lexically_normal(NULL, abs_path);
+  }
+
+  const PathMap key  = {real_path, NULL};
+  ZixTreeIter*  iter = NULL;
 
   if (abs_path[0] == '\0') {
     return lilv_strdup(abs_path);
@@ -280,48 +335,47 @@ abstract_path(LV2_State_Map_Path_Handle handle, const char* abs_path)
 
   if (!zix_tree_find(state->abs2rel, &key, &iter)) {
     // Already mapped path in a previous call
-    PathMap* pm = (PathMap*)zix_tree_get(iter);
-    free(real_path);
+    const PathMap* pm = (const PathMap*)zix_tree_get(iter);
+    zix_free(NULL, real_path);
     return lilv_strdup(pm->rel);
   }
 
-  if (lilv_path_is_child(real_path, state->dir)) {
+  if (path_is_child(real_path, state->dir)) {
     // File in state directory (loaded, or created by plugin during save)
-    path = lilv_path_relative_to(real_path, state->dir);
-  } else if (lilv_path_is_child(real_path, state->scratch_dir)) {
+    path = zix_path_lexically_relative(NULL, real_path, state->dir);
+  } else if (path_is_child(real_path, state->scratch_dir)) {
     // File created by plugin earlier
-    path = lilv_path_relative_to(real_path, state->scratch_dir);
+    path = zix_path_lexically_relative(NULL, real_path, state->scratch_dir);
     if (state->copy_dir) {
-      int st = lilv_create_directories(state->copy_dir);
+      ZixStatus st = zix_create_directories(NULL, state->copy_dir);
       if (st) {
-        LILV_ERRORF(
-          "Error creating directory %s (%s)\n", state->copy_dir, strerror(st));
+        LILV_ERRORF("Error creating directory %s (%s)\n",
+                    state->copy_dir,
+                    zix_strerror(st));
       }
 
-      char* cpath = lilv_path_join(state->copy_dir, path);
-      char* copy  = lilv_get_latest_copy(real_path, cpath);
-      if (!copy || !lilv_file_equals(real_path, copy)) {
+      char* copy_path = zix_path_join(NULL, state->copy_dir, path);
+      char* copy      = lilv_get_latest_copy(real_path, copy_path);
+      if (!copy || !zix_file_equals(NULL, real_path, copy)) {
         // No recent enough copy, make a new one
         free(copy);
-        copy = lilv_find_free_path(cpath, path_exists, NULL);
-        if ((st = lilv_copy_file(real_path, copy))) {
-          LILV_ERRORF("Error copying state file %s (%s)\n", copy, strerror(st));
+        copy = lilv_find_path(copy_path, file_path_exists, NULL);
+        if ((st = zix_copy_file(NULL, real_path, copy, 0U))) {
+          LILV_ERRORF("Error copying file %s (%s)\n", copy, zix_strerror(st));
         }
       }
-      free(real_path);
-      free(cpath);
+      zix_free(NULL, real_path);
+      zix_free(NULL, copy_path);
 
       // Refer to the latest copy in plugin state
       real_path = copy;
     }
   } else if (state->link_dir) {
     // New path outside state directory, make a link
-    char* const name = lilv_path_filename(real_path);
+    const ZixStringView name = zix_path_filename(real_path);
 
     // Find a free name in the (virtual) state directory
-    path = lilv_find_free_path(name, lilv_state_has_path, state);
-
-    free(name);
+    path = lilv_find_path(name.data, state_path_exists, state);
   } else {
     // No link directory, preserve absolute path
     path = lilv_strdup(abs_path);
@@ -340,23 +394,23 @@ abstract_path(LV2_State_Map_Path_Handle handle, const char* abs_path)
 static char*
 absolute_path(LV2_State_Map_Path_Handle handle, const char* state_path)
 {
-  LilvState* state = (LilvState*)handle;
-  char*      path  = NULL;
-  if (lilv_path_is_absolute(state_path)) {
+  const LilvState* state = (const LilvState*)handle;
+  char*            path  = NULL;
+  if (zix_path_is_absolute(state_path)) {
     // Absolute path, return identical path
     path = lilv_strdup(state_path);
   } else if (state->dir) {
     // Relative path inside state directory
-    path = lilv_path_join(state->dir, state_path);
+    path = zix_path_join(NULL, state->dir, state_path);
   } else {
     // State has not been saved, unmap
-    path = lilv_strdup(lilv_state_rel2abs(state, state_path));
+    path = lilv_strdup(resolve_path(state, state_path));
   }
 
   return path;
 }
 
-/** Return a new features array with built-in features added to `features`. */
+// Return a new features array with built-in features added to `features`
 static const LV2_Feature**
 add_features(const LV2_Feature* const* features,
              const LV2_Feature*        map,
@@ -365,6 +419,15 @@ add_features(const LV2_Feature* const* features,
 {
   size_t n_features = 0;
   for (; features && features[n_features]; ++n_features) {
+    if (!strcmp(features[n_features]->URI, LV2_STATE__mapPath)) {
+      map = NULL;
+    }
+    if (!strcmp(features[n_features]->URI, LV2_STATE__makePath)) {
+      make = NULL;
+    }
+    if (!strcmp(features[n_features]->URI, LV2_STATE__freePath)) {
+      free = NULL;
+    }
   }
 
   const LV2_Feature** ret =
@@ -388,14 +451,15 @@ add_features(const LV2_Feature* const* features,
   return ret;
 }
 
-/// Return the canonical path for a directory with a trailing separator
+// Return a normal path for a directory with a trailing separator
 static char*
-real_dir(const char* path)
+normal_dir(const char* path)
 {
-  char* abs_path = lilv_path_canonical(path);
-  char* base     = lilv_path_join(abs_path, NULL);
-  free(abs_path);
-  return base;
+  char* const normal_path = zix_path_lexically_normal(NULL, path);
+  char* const base_path   = zix_path_join(NULL, normal_path, NULL);
+
+  zix_free(NULL, normal_path);
+  return base_path;
 }
 
 static const char*
@@ -417,8 +481,15 @@ state_strerror(LV2_State_Status st)
   }
 }
 
+// Update a running status of serd operations (preserving older errors)
+static SerdStatus
+merge_status(const SerdStatus st0, const SerdStatus st1)
+{
+  return st0 ? st0 : st1;
+}
+
 static void
-lilv_free_path(LV2_State_Free_Path_Handle handle, char* path)
+free_path(LV2_State_Free_Path_Handle handle, char* path)
 {
   (void)handle;
 
@@ -442,19 +513,19 @@ lilv_state_new_from_instance(const LilvPlugin*         plugin,
   LilvWorld* const    world     = plugin->world;
   LilvState* const    state     = (LilvState*)calloc(1, sizeof(LilvState));
   state->plugin_uri  = lilv_node_duplicate(lilv_plugin_get_uri(plugin));
-  state->abs2rel     = zix_tree_new(false, abs_cmp, NULL, path_rel_free);
-  state->rel2abs     = zix_tree_new(false, rel_cmp, NULL, NULL);
-  state->scratch_dir = scratch_dir ? real_dir(scratch_dir) : NULL;
-  state->copy_dir    = copy_dir ? real_dir(copy_dir) : NULL;
-  state->link_dir    = link_dir ? real_dir(link_dir) : NULL;
-  state->dir         = save_dir ? real_dir(save_dir) : NULL;
+  state->abs2rel     = zix_tree_new(NULL, false, abs_cmp, NULL, map_free, NULL);
+  state->rel2abs     = zix_tree_new(NULL, false, rel_cmp, NULL, NULL, NULL);
+  state->scratch_dir = scratch_dir ? normal_dir(scratch_dir) : NULL;
+  state->copy_dir    = copy_dir ? normal_dir(copy_dir) : NULL;
+  state->link_dir    = link_dir ? normal_dir(link_dir) : NULL;
+  state->dir         = save_dir ? normal_dir(save_dir) : NULL;
   state->atom_Path   = map->map(map->handle, LV2_ATOM__Path);
 
   LV2_State_Map_Path  pmap          = {state, abstract_path, absolute_path};
   LV2_Feature         pmap_feature  = {LV2_STATE__mapPath, &pmap};
   LV2_State_Make_Path pmake         = {state, make_path};
   LV2_Feature         pmake_feature = {LV2_STATE__makePath, &pmake};
-  LV2_State_Free_Path pfree         = {NULL, lilv_free_path};
+  LV2_State_Free_Path pfree         = {NULL, free_path};
   LV2_Feature         pfree_feature = {LV2_STATE__freePath, &pfree};
   features = sfeatures = add_features(
     features, &pmap_feature, save_dir ? &pmake_feature : NULL, &pfree_feature);
@@ -489,7 +560,7 @@ lilv_state_new_from_instance(const LilvPlugin*         plugin,
     LV2_State_Status st =
       iface->save(instance->lv2_handle, store_callback, state, flags, features);
     if (st) {
-      LILV_ERRORF("Error saving plugin state: %s\n", state_strerror(st));
+      LILV_ERRORF("Error saving plugin state (%s)\n", state_strerror(st));
       free(state->props.props);
       state->props.props = NULL;
       state->props.n     = 0;
@@ -511,6 +582,9 @@ lilv_state_emit_port_values(const LilvState*     state,
                             LilvSetPortValueFunc set_value,
                             void*                user_data)
 {
+  assert(state);
+  assert(set_value);
+
   for (uint32_t i = 0; i < state->n_values; ++i) {
     const PortValue* value = &state->values[i];
     const LV2_Atom*  atom  = value->atom;
@@ -526,17 +600,13 @@ lilv_state_restore(const LilvState*          state,
                    uint32_t                  flags,
                    const LV2_Feature* const* features)
 {
-  if (!state) {
-    LILV_ERROR("lilv_state_restore() called on NULL state\n");
-    return;
-  }
+  assert(state);
 
-  LV2_State_Map_Path map_path = {
-    (LilvState*)state, abstract_path, absolute_path};
-  LV2_Feature map_feature = {LV2_STATE__mapPath, &map_path};
-
-  LV2_State_Free_Path free_path    = {NULL, lilv_free_path};
-  LV2_Feature         free_feature = {LV2_STATE__freePath, &free_path};
+  void* const         handle           = (void*)state;
+  LV2_State_Map_Path  map_path         = {handle, abstract_path, absolute_path};
+  LV2_Feature         map_path_feature = {LV2_STATE__mapPath, &map_path};
+  LV2_State_Free_Path pfree            = {handle, free_path};
+  LV2_Feature         pfree_feature    = {LV2_STATE__freePath, &pfree};
 
   if (instance) {
     const LV2_Descriptor* desc = instance->lv2_descriptor;
@@ -546,7 +616,7 @@ lilv_state_restore(const LilvState*          state,
 
       if (iface && iface->restore) {
         const LV2_Feature** sfeatures =
-          add_features(features, &map_feature, NULL, &free_feature);
+          add_features(features, &map_path_feature, NULL, &pfree_feature);
 
         iface->restore(instance->lv2_handle,
                        retrieve_callback,
@@ -571,10 +641,10 @@ set_state_dir_from_model(LilvState* state, const SordNode* graph)
     const char* uri  = (const char*)sord_node_get_string(graph);
     char*       path = lilv_file_uri_parse(uri, NULL);
 
-    state->dir = lilv_path_join(path, NULL);
+    state->dir = zix_path_join(NULL, path, NULL);
     free(path);
   }
-  assert(!state->dir || lilv_path_is_absolute(state->dir));
+  assert(!state->dir || zix_path_is_absolute(state->dir));
 }
 
 static LilvState*
@@ -591,24 +661,30 @@ new_state_from_model(LilvWorld*      world,
 
   // Allocate state
   LilvState* const state = (LilvState*)calloc(1, sizeof(LilvState));
-  state->dir             = lilv_path_join(dir, NULL);
+  state->dir             = dir ? zix_path_join(NULL, dir, NULL) : NULL;
   state->atom_Path       = map->map(map->handle, LV2_ATOM__Path);
   state->uri             = lilv_node_new_from_node(world, node);
 
   // Get the plugin URI this state applies to
-  SordIter* i = sord_search(model, node, world->uris.lv2_appliesTo, 0, 0);
-  if (i) {
+  SordIter* i = NULL;
+  if (sord_ask(model, node, world->uris.rdf_type, world->uris.lv2_Plugin, 0)) {
+    // Loading plugin description as state (default state)
+    state->plugin_uri = lilv_node_new_from_node(world, node);
+
+    // Load plugin data if necessary
+    const LilvPlugin* const plugin =
+      lilv_plugins_get_by_uri(world->plugins, state->plugin_uri);
+    if (plugin) {
+      lilv_plugin_load_if_necessary(plugin);
+    }
+  } else if ((i = sord_search(model, node, world->uris.lv2_appliesTo, 0, 0))) {
     const SordNode* object = sord_iter_get_node(i, SORD_OBJECT);
     const SordNode* graph  = sord_iter_get_node(i, SORD_GRAPH);
     state->plugin_uri      = lilv_node_new_from_node(world, object);
     set_state_dir_from_model(state, graph);
     sord_iter_free(i);
-  } else if (sord_ask(
-               model, node, world->uris.rdf_a, world->uris.lv2_Plugin, 0)) {
-    // Loading plugin description as state (default state)
-    state->plugin_uri = lilv_node_new_from_node(world, node);
   } else {
-    LILV_ERRORF("State %s missing lv2:appliesTo property\n",
+    LILV_ERRORF("State <%s> missing lv2:appliesTo property\n",
                 sord_node_get_string(node));
   }
 
@@ -641,18 +717,19 @@ new_state_from_model(LilvWorld*      world,
       value = sord_get(model, port, world->uris.lv2_default, 0, 0);
     }
     if (!symbol) {
-      LILV_ERRORF("State `%s' port missing symbol.\n",
+      LILV_ERRORF("State <%s> port missing symbol\n",
                   sord_node_get_string(node));
     } else if (value) {
       chunk.len = 0;
       sratom_read(sratom, &forge, world->world, model, value);
       const LV2_Atom* atom = (const LV2_Atom*)chunk.buf;
-
-      append_port_value(state,
-                        (const char*)sord_node_get_string(symbol),
-                        LV2_ATOM_BODY_CONST(atom),
-                        atom->size,
-                        atom->type);
+      if (atom) {
+        append_port_value(state,
+                          (const char*)sord_node_get_string(symbol),
+                          LV2_ATOM_BODY_CONST(atom),
+                          atom->size,
+                          atom->type);
+      }
 
       if (label) {
         lilv_state_set_label(state, (const char*)sord_node_get_string(label));
@@ -665,8 +742,8 @@ new_state_from_model(LilvWorld*      world,
   sord_iter_free(ports);
 
   // Get properties
-  SordNode* statep     = sord_new_uri(world->world, USTR(LV2_STATE__state));
-  SordNode* state_node = sord_get(model, node, statep, NULL, NULL);
+  SordNode* state_node =
+    sord_get(model, node, world->uris.state_state, NULL, NULL);
   if (state_node) {
     SordIter* props = sord_search(model, state_node, 0, 0, 0);
     FOREACH_MATCH (props) {
@@ -682,6 +759,9 @@ new_state_from_model(LilvWorld*      world,
       const LV2_Atom* atom  = (const LV2_Atom*)chunk.buf;
       uint32_t        flags = LV2_STATE_IS_POD | LV2_STATE_IS_PORTABLE;
       Property        prop  = {NULL, 0, 0, 0, flags};
+      if (!atom) {
+        continue;
+      }
 
       prop.key   = map->map(map->handle, key);
       prop.type  = atom->type;
@@ -701,7 +781,6 @@ new_state_from_model(LilvWorld*      world,
     sord_iter_free(props);
   }
   sord_node_free(world->world, state_node);
-  sord_node_free(world->world, statep);
 
   serd_free((void*)chunk.buf);
   sratom_free(sratom);
@@ -722,7 +801,7 @@ lilv_state_new_from_world(LilvWorld*      world,
                           const LilvNode* node)
 {
   if (!lilv_node_is_uri(node) && !lilv_node_is_blank(node)) {
-    LILV_ERRORF("Subject `%s' is not a URI or blank node.\n",
+    LILV_ERRORF("Subject \"%s\" is not a URI or blank node\n",
                 lilv_node_as_string(node));
     return NULL;
   }
@@ -737,37 +816,83 @@ lilv_state_new_from_file(LilvWorld*      world,
                          const char*     path)
 {
   if (subject && !lilv_node_is_uri(subject) && !lilv_node_is_blank(subject)) {
-    LILV_ERRORF("Subject `%s' is not a URI or blank node.\n",
+    LILV_ERRORF("Subject \"%s\" is not a URI or blank node\n",
                 lilv_node_as_string(subject));
     return NULL;
   }
 
-  uint8_t*    abs_path = (uint8_t*)lilv_path_absolute(path);
-  SerdNode    node     = serd_node_new_file_uri(abs_path, NULL, NULL, true);
-  SerdEnv*    env      = serd_env_new(&node);
-  SordModel*  model    = sord_new(world->world, SORD_SPO, false);
-  SerdReader* reader   = sord_new_reader(model, env, SERD_TURTLE, NULL);
+  char* const abs_path = zix_canonical_path(NULL, path);
+  if (!abs_path) {
+    return NULL;
+  }
 
-  serd_reader_read_file(reader, node.buf);
+  const uint8_t* file_path     = (const uint8_t*)abs_path;
+  char*          dir_path      = NULL;
+  char*          manifest_path = NULL;
+  if (zix_file_type(abs_path) == ZIX_FILE_TYPE_DIRECTORY) {
+    dir_path      = zix_path_join(NULL, abs_path, NULL);
+    manifest_path = zix_path_join(NULL, dir_path, "manifest.ttl");
+    file_path     = (uint8_t*)manifest_path;
+  } else {
+    char* const parent = zix_string_view_copy(NULL, zix_path_parent_path(path));
 
-  SordNode* subject_node =
-    (subject) ? subject->node
-              : sord_node_from_serd_node(world->world, env, &node, NULL, NULL);
+    dir_path = zix_path_join(NULL, parent, NULL);
 
-  char*      dirname   = lilv_path_parent(path);
-  char*      real_path = lilv_path_canonical(dirname);
-  char*      dir_path  = lilv_path_join(real_path, NULL);
-  LilvState* state =
+    zix_free(NULL, parent);
+  }
+
+  SordModel* model    = sord_new(world->world, SORD_SPO, false);
+  SerdNode   file_uri = serd_node_new_file_uri(file_path, NULL, NULL, true);
+
+  NodeHash*          plugins = NULL;
+  NodeHash*          presets = NULL;
+  TypeSkimmer* const skimmer = type_skimmer_new(world->world,
+                                                &world->uris,
+                                                &file_uri,
+                                                model,
+                                                &plugins,
+                                                &presets,
+                                                NULL,
+                                                NULL,
+                                                NULL,
+                                                NULL);
+
+  serd_reader_read_file(skimmer->base.reader, (const uint8_t*)file_uri.buf);
+
+  const SordNode* subject_node = subject ? subject->node : NULL;
+  if (!subject_node) {
+    if (presets && lilv_node_hash_size(presets) == 1U) {
+      subject_node = lilv_node_hash_get(presets, lilv_node_hash_begin(presets));
+    } else if (plugins && lilv_node_hash_size(plugins) == 1U) {
+      subject_node = lilv_node_hash_get(plugins, lilv_node_hash_begin(plugins));
+    }
+  }
+
+  // Load any rdfs:seeAlso files
+  NodeHash* const files = lilv_hash_from_matches(
+    model, subject_node, world->uris.rdfs_seeAlso, NULL, NULL);
+  NODE_HASH_FOREACH (f, files) {
+    const SordNode* const link      = lilv_node_hash_get(files, f);
+    const char* const     link_uri  = (const char*)sord_node_get_string(link);
+    char* const           link_path = lilv_file_uri_parse(link_uri, NULL);
+
+    serd_env_set_base_uri(skimmer->base.env, sord_node_to_serd_node(link));
+    serd_reader_read_file(skimmer->base.reader, (const uint8_t*)link_path);
+    lilv_free(link_path);
+  }
+  lilv_node_hash_free(files, world->world);
+
+  LilvState* const state =
     new_state_from_model(world, map, model, subject_node, dir_path);
-  free(dir_path);
-  free(real_path);
-  free(dirname);
 
-  serd_node_free(&node);
-  free(abs_path);
-  serd_reader_free(reader);
+  type_skimmer_free(skimmer);
+  lilv_node_hash_free(presets, world->world);
+  lilv_node_hash_free(plugins, world->world);
+  serd_node_free(&file_uri);
+  zix_free(NULL, manifest_path);
+  zix_free(NULL, dir_path);
+  zix_free(NULL, abs_path);
   sord_free(model);
-  serd_env_free(env);
   return state;
 }
 
@@ -787,28 +912,31 @@ set_prefixes(SerdEnv* env)
 LilvState*
 lilv_state_new_from_string(LilvWorld* world, LV2_URID_Map* map, const char* str)
 {
-  if (!str) {
-    return NULL;
+  assert(str);
+
+  SordModel* model = sord_new(world->world, SORD_SPO, false);
+
+  NodeSkimmer* skimmer = node_skimmer_new(world->world,
+                                          &SERD_NODE_NULL,
+                                          model,
+                                          SORD_OBJECT,
+                                          world->uris.pset_Preset,
+                                          world->uris.rdf_type,
+                                          false);
+
+  set_prefixes(skimmer->base.env);
+  serd_reader_read_string(skimmer->base.reader, USTR(str));
+
+  NodeHash* const nodes = node_skimmer_free(skimmer);
+  LilvState*      state = NULL;
+  if (nodes && lilv_node_hash_size(nodes) == 1U) {
+    const SordNode* const node =
+      lilv_node_hash_get(nodes, lilv_node_hash_begin(nodes));
+    state = new_state_from_model(world, map, model, node, NULL);
   }
 
-  SerdNode    base   = SERD_NODE_NULL;
-  SerdEnv*    env    = serd_env_new(&base);
-  SordModel*  model  = sord_new(world->world, SORD_SPO | SORD_OPS, false);
-  SerdReader* reader = sord_new_reader(model, env, SERD_TURTLE, NULL);
-
-  set_prefixes(env);
-  serd_reader_read_string(reader, USTR(str));
-
-  SordNode* o = sord_new_uri(world->world, USTR(LV2_PRESETS__Preset));
-  SordNode* s = sord_get(model, NULL, world->uris.rdf_a, o, NULL);
-
-  LilvState* state = new_state_from_model(world, map, model, s, NULL);
-
-  sord_node_free(world->world, s);
-  sord_node_free(world->world, o);
-  serd_reader_free(reader);
+  lilv_node_hash_free(nodes, world->world);
   sord_free(model);
-  serd_env_free(env);
 
   return state;
 }
@@ -818,7 +946,7 @@ ttl_writer(SerdSink sink, void* stream, const SerdNode* base, SerdEnv** new_env)
 {
   SerdURI base_uri = SERD_URI_NULL;
   if (base && base->buf) {
-    serd_uri_parse(base->buf, &base_uri);
+    serd_uri_parse((const uint8_t*)base->buf, &base_uri);
   }
 
   SerdEnv* env = *new_env ? *new_env : serd_env_new(base);
@@ -881,13 +1009,13 @@ remove_manifest_entry(SordWorld* world, SordModel* model, const char* subject)
   SordNode* s = sord_new_uri(world, USTR(subject));
   SordIter* i = sord_search(model, s, NULL, NULL, NULL);
   while (!sord_iter_end(i)) {
-    sord_erase(model, i);
+    (void)sord_erase(model, i);
   }
   sord_iter_free(i);
   sord_node_free(world, s);
 }
 
-static int
+ZIX_NODISCARD static int
 write_manifest(LilvWorld*      world,
                SerdEnv*        env,
                SordModel*      model,
@@ -895,21 +1023,23 @@ write_manifest(LilvWorld*      world,
 {
   (void)world;
 
-  char* const path = (char*)serd_file_uri_parse(file_uri->buf, NULL);
-  FILE* const wfd  = fopen(path, "w");
-  if (!wfd) {
-    LILV_ERRORF("Failed to open %s for writing (%s)\n", path, strerror(errno));
+  char* const path =
+    (char*)serd_file_uri_parse((const uint8_t*)file_uri->buf, NULL);
 
+  FILE* const wfd = path ? fopen(path, FOPEN_MODE("wb")) : NULL;
+  if (!wfd) {
+    LILV_ERRORF(
+      "Failed to open \"%s\" for writing (%s)\n", path, strerror(errno));
     serd_free(path);
     return 1;
   }
 
   SerdWriter* writer = ttl_file_writer(wfd, file_uri, &env);
-  sord_write(model, writer, NULL);
+  const int   st0    = !sord_write(model, writer, NULL);
   serd_writer_free(writer);
-  fclose(wfd);
+  const int st1 = fclose(wfd);
   serd_free(path);
-  return 0;
+  return st0 ? st0 : st1;
 }
 
 static int
@@ -925,10 +1055,11 @@ add_state_to_manifest(LilvWorld*      lworld,
   SerdEnv*   env      = serd_env_new(&manifest);
   SordModel* model    = sord_new(world, SORD_SPO, false);
 
-  if (lilv_path_exists(manifest_path)) {
+  const uint8_t* const manifest_uri = manifest.buf;
+  if (manifest_uri && zix_file_type(manifest_path) == ZIX_FILE_TYPE_REGULAR) {
     // Read manifest into model
     SerdReader* reader = sord_new_reader(model, env, SERD_TURTLE, NULL);
-    SerdStatus  st     = serd_reader_read_file(reader, manifest.buf);
+    SerdStatus  st     = serd_reader_read_file(reader, manifest_uri);
     if (st) {
       LILV_WARNF("Failed to read manifest (%s)\n", serd_strerror(st));
     }
@@ -982,59 +1113,89 @@ add_state_to_manifest(LilvWorld*      lworld,
   /* Re-open manifest for locked writing.  We need to do this because it may
      need to be truncated, and the file can only be open once on Windows. */
 
-  FILE* wfd = fopen(manifest_path, "wb");
-  int   r   = 0;
+  FILE* const wfd = fopen(manifest_path, FOPEN_MODE("wb"));
+  int         st0 = 0;
+  int         st1 = 0;
   if (!wfd) {
-    LILV_ERRORF(
-      "Failed to open %s for writing (%s)\n", manifest_path, strerror(errno));
-    r = 1;
+    LILV_ERRORF("Failed to open \"%s\" for writing (%s)\n",
+                manifest_path,
+                strerror(errno));
+    st0 = 1;
+  } else {
+    SerdWriter* writer = ttl_file_writer(wfd, &manifest, &env);
+    zix_file_lock(wfd, ZIX_FILE_LOCK_BLOCK);
+    st0 = !sord_write(model, writer, NULL);
+    zix_file_unlock(wfd, ZIX_FILE_LOCK_BLOCK);
+    serd_writer_free(writer);
+    st1 = fclose(wfd);
   }
-
-  SerdWriter* writer = ttl_file_writer(wfd, &manifest, &env);
-  lilv_flock(wfd, true, true);
-  sord_write(model, writer, NULL);
-  lilv_flock(wfd, false, true);
-  serd_writer_free(writer);
-  fclose(wfd);
 
   sord_free(model);
   serd_node_free(&file);
   serd_node_free(&manifest);
   serd_env_free(env);
 
-  return r;
+  return st0 ? st0 : st1;
 }
 
-static bool
-link_exists(const char* path, const void* data)
+static LilvPathStatus
+link_exists_to(const char* path, const void* data)
 {
-  const char* target = (const char*)data;
-  if (!lilv_path_exists(path)) {
-    return false;
+  if (zix_symlink_type(path) == ZIX_FILE_TYPE_NONE) {
+    return LILV_PATH_IS_FREE;
   }
-  char* real_path = lilv_path_canonical(path);
-  bool  matches   = !strcmp(real_path, target);
-  free(real_path);
-  return !matches;
+
+  const char* target    = (const char*)data;
+  char* const real_path = zix_canonical_path(NULL, path);
+  const bool  matches   = real_path && !strcmp(real_path, target);
+  zix_free(NULL, real_path);
+
+  return matches ? LILV_PATH_SHOULD_REUSE : LILV_PATH_IS_TAKEN;
 }
 
-static int
-maybe_symlink(const char* oldpath, const char* newpath)
+ZIX_NODISCARD static ZixStatus
+create_link(const char* target_path, const char* link_path, const bool relative)
 {
-  if (link_exists(newpath, oldpath)) {
-    return 0;
+  ZixStatus           st          = ZIX_STATUS_SUCCESS;
+  const ZixStringView parent_path = zix_path_parent_path(link_path);
+  char* const         parent      = zix_string_view_copy(NULL, parent_path);
+  char* const         rel =
+    relative ? zix_path_lexically_relative(NULL, target_path, parent) : NULL;
+
+  if ((st = zix_create_symlink(rel ? rel : target_path, link_path))) {
+    if ((st = zix_create_hard_link(target_path, link_path))) {
+      LILV_ERRORF("Failed to link \"%s\" => \"%s\" (%s)\n",
+                  link_path,
+                  target_path,
+                  zix_strerror(st));
+    }
   }
 
-  const int st = lilv_symlink(oldpath, newpath);
-  if (st) {
-    LILV_ERRORF(
-      "Failed to link %s => %s (%s)\n", newpath, oldpath, strerror(errno));
-  }
-
+  zix_free(NULL, rel);
+  zix_free(NULL, parent);
   return st;
 }
 
-static void
+ZIX_NODISCARD static ZixStatus
+maybe_symlink(const char* target_path,
+              const char* link_path,
+              const bool  relative)
+{
+  ZixStatus            st  = ZIX_STATUS_SUCCESS;
+  const LilvPathStatus pst = link_exists_to(link_path, target_path);
+
+  if (pst == LILV_PATH_SHOULD_REUSE) {
+    return ZIX_STATUS_SUCCESS; // Link exists and points to the correct target
+  }
+
+  if (pst == LILV_PATH_IS_TAKEN) {
+    st = zix_remove(link_path);
+  }
+
+  return st ? st : create_link(target_path, link_path, relative);
+}
+
+ZIX_NODISCARD static SerdStatus
 write_property_array(const LilvState*     state,
                      const PropertyArray* array,
                      Sratom*              sratom,
@@ -1043,43 +1204,46 @@ write_property_array(const LilvState*     state,
                      LV2_URID_Unmap*      unmap,
                      const char*          dir)
 {
-  for (uint32_t i = 0; i < array->n; ++i) {
+  int st = 0;
+
+  for (uint32_t i = 0; !st && i < array->n; ++i) {
     Property*   prop = &array->props[i];
     const char* key  = unmap->unmap(unmap->handle, prop->key);
 
     const SerdNode p = serd_node_from_string(SERD_URI, USTR(key));
     if (prop->type == state->atom_Path && !dir) {
       const char* path     = (const char*)prop->value;
-      const char* abs_path = lilv_state_rel2abs(state, path);
-      LILV_WARNF("Writing absolute path %s\n", abs_path);
-      sratom_write(sratom,
-                   unmap,
-                   flags,
-                   subject,
-                   &p,
-                   prop->type,
-                   strlen(abs_path) + 1,
-                   abs_path);
-    } else if (prop->flags & LV2_STATE_IS_POD ||
+      const char* abs_path = resolve_path(state, path);
+      LILV_WARNF("Writing absolute path \"%s\"\n", abs_path);
+      st = sratom_write(sratom,
+                        unmap,
+                        flags,
+                        subject,
+                        &p,
+                        prop->type,
+                        strlen(abs_path) + 1,
+                        abs_path);
+    } else if ((prop->flags & LV2_STATE_IS_POD) ||
                prop->type == state->atom_Path) {
-      sratom_write(
+      st = sratom_write(
         sratom, unmap, flags, subject, &p, prop->type, prop->size, prop->value);
     } else {
       LILV_WARNF("Lost non-POD property <%s> on save\n", key);
     }
   }
+
+  return (SerdStatus)st;
 }
 
-static int
-lilv_state_write(LilvWorld*       world,
-                 LV2_URID_Map*    map,
-                 LV2_URID_Unmap*  unmap,
-                 const LilvState* state,
-                 SerdWriter*      writer,
-                 const char*      uri,
-                 const char*      dir)
+ZIX_NODISCARD static SerdStatus
+write_state_description(LV2_URID_Map*    map,
+                        LV2_URID_Unmap*  unmap,
+                        const LilvState* state,
+                        SerdWriter*      writer,
+                        const char*      uri,
+                        const char*      dir)
 {
-  (void)world;
+  SerdStatus st = SERD_SUCCESS;
 
   SerdNode lv2_appliesTo =
     serd_node_from_string(SERD_CURIE, USTR("lv2:appliesTo"));
@@ -1090,22 +1254,23 @@ lilv_state_write(LilvWorld*       world,
 
   // <subject> a pset:Preset
   SerdNode p = serd_node_from_string(SERD_URI, USTR(LILV_NS_RDF "type"));
-
   SerdNode o = serd_node_from_string(SERD_URI, USTR(LV2_PRESETS__Preset));
   serd_writer_write_statement(writer, 0, NULL, &subject, &p, &o, NULL, NULL);
 
   // <subject> lv2:appliesTo <http://example.org/plugin>
-  serd_writer_write_statement(
+  st = serd_writer_write_statement(
     writer, 0, NULL, &subject, &lv2_appliesTo, plugin_uri, NULL, NULL);
 
   // <subject> rdfs:label label
   if (state->label) {
-    p = serd_node_from_string(SERD_URI, USTR(LILV_NS_RDFS "label"));
-    o = serd_node_from_string(SERD_LITERAL, USTR(state->label));
-    serd_writer_write_statement(writer, 0, NULL, &subject, &p, &o, NULL, NULL);
+    p  = serd_node_from_string(SERD_URI, USTR(LILV_NS_RDFS "label"));
+    o  = serd_node_from_string(SERD_LITERAL, USTR(state->label));
+    st = merge_status(st,
+                      serd_writer_write_statement(
+                        writer, 0, NULL, &subject, &p, &o, NULL, NULL));
   }
 
-  SerdEnv*        env  = serd_writer_get_env(writer);
+  const SerdEnv*  env  = serd_writer_get_env(writer);
   const SerdNode* base = serd_env_get_base_uri(env, NULL);
 
   Sratom* sratom = sratom_new(map);
@@ -1117,104 +1282,119 @@ lilv_state_write(LilvWorld*       world,
 
   // Write metadata
   sratom_set_pretty_numbers(sratom, false); // Use precise types
-  write_property_array(
-    state, &state->metadata, sratom, 0, &subject, unmap, dir);
+  st =
+    merge_status(st,
+                 write_property_array(
+                   state, &state->metadata, sratom, 0, &subject, unmap, dir));
 
   // Write port values
   sratom_set_pretty_numbers(sratom, true); // Use pretty numbers
   for (uint32_t i = 0; i < state->n_values; ++i) {
-    PortValue* const value = &state->values[i];
+    const PortValue* const value = &state->values[i];
 
     const SerdNode port =
       serd_node_from_string(SERD_BLANK, USTR(value->symbol));
 
     // <> lv2:port _:symbol
-    p = serd_node_from_string(SERD_URI, USTR(LV2_CORE__port));
-    serd_writer_write_statement(
-      writer, SERD_ANON_O_BEGIN, NULL, &subject, &p, &port, NULL, NULL);
+    p  = serd_node_from_string(SERD_URI, USTR(LV2_CORE__port));
+    st = merge_status(
+      st,
+      serd_writer_write_statement(
+        writer, SERD_ANON_O_BEGIN, NULL, &subject, &p, &port, NULL, NULL));
 
     // _:symbol lv2:symbol "symbol"
     p = serd_node_from_string(SERD_URI, USTR(LV2_CORE__symbol));
     o = serd_node_from_string(SERD_LITERAL, USTR(value->symbol));
-    serd_writer_write_statement(
-      writer, SERD_ANON_CONT, NULL, &port, &p, &o, NULL, NULL);
+    st =
+      merge_status(st,
+                   serd_writer_write_statement(
+                     writer, SERD_ANON_CONT, NULL, &port, &p, &o, NULL, NULL));
 
     // _:symbol pset:value value
-    p = serd_node_from_string(SERD_URI, USTR(LV2_PRESETS__value));
-    sratom_write(sratom,
-                 unmap,
-                 SERD_ANON_CONT,
-                 &port,
-                 &p,
-                 value->atom->type,
-                 value->atom->size,
-                 value->atom + 1);
+    p            = serd_node_from_string(SERD_URI, USTR(LV2_PRESETS__value));
+    const int rc = sratom_write(sratom,
+                                unmap,
+                                SERD_ANON_CONT,
+                                &port,
+                                &p,
+                                value->atom->type,
+                                value->atom->size,
+                                value->atom + 1);
 
-    serd_writer_end_anon(writer, &port);
+    // Note that sratom_write "secretly" returns SerdStatus
+    st = merge_status(st, (SerdStatus)rc);
+    st = merge_status(st, serd_writer_end_anon(writer, &port));
   }
 
   // Write properties
   const SerdNode body = serd_node_from_string(SERD_BLANK, USTR("body"));
   if (state->props.n > 0) {
-    p = serd_node_from_string(SERD_URI, USTR(LV2_STATE__state));
-    serd_writer_write_statement(
-      writer, SERD_ANON_O_BEGIN, NULL, &subject, &p, &body, NULL, NULL);
+    p  = serd_node_from_string(SERD_URI, USTR(LV2_STATE__state));
+    st = merge_status(
+      st,
+      serd_writer_write_statement(
+        writer, SERD_ANON_O_BEGIN, NULL, &subject, &p, &body, NULL, NULL));
   }
   sratom_set_pretty_numbers(sratom, false); // Use precise types
-  write_property_array(
-    state, &state->props, sratom, SERD_ANON_CONT, &body, unmap, dir);
+  st = merge_status(
+    st,
+    write_property_array(
+      state, &state->props, sratom, SERD_ANON_CONT, &body, unmap, dir));
 
-  if (state->props.n > 0) {
-    serd_writer_end_anon(writer, &body);
+  if (!st && state->props.n > 0) {
+    st = merge_status(st, serd_writer_end_anon(writer, &body));
   }
 
   sratom_free(sratom);
-  return 0;
+  return st;
 }
 
-static void
-lilv_state_make_links(const LilvState* state, const char* dir)
+ZIX_NODISCARD static ZixStatus
+make_links(const LilvState* state, const char* dir)
 {
+  ZixStatus st = ZIX_STATUS_SUCCESS;
+
   // Create symlinks to files
   for (ZixTreeIter* i = zix_tree_begin(state->abs2rel);
-       i != zix_tree_end(state->abs2rel);
+       !st && i != zix_tree_end(state->abs2rel);
        i = zix_tree_iter_next(i)) {
-    const PathMap* pm = (const PathMap*)zix_tree_get(i);
+    const PathMap* const pm = (const PathMap*)zix_tree_get(i);
+    if (zix_path_is_absolute(pm->rel)) {
+      continue; // Ignore absolute path in state
+    }
 
-    char* path = lilv_path_absolute_child(pm->rel, dir);
-    if (lilv_path_is_child(pm->abs, state->copy_dir) &&
-        strcmp(state->copy_dir, dir)) {
+    char* const save_path = zix_path_join(NULL, dir, pm->rel);
+    if (state->copy_dir && path_is_child(pm->abs, state->copy_dir) &&
+        !!strcmp(state->copy_dir, dir)) {
       // Link directly to snapshot in the copy directory
-      maybe_symlink(pm->abs, path);
-    } else if (!lilv_path_is_child(pm->abs, dir)) {
-      const char* link_dir = state->link_dir ? state->link_dir : dir;
-      char*       pat      = lilv_path_absolute_child(pm->rel, link_dir);
-      if (!strcmp(dir, link_dir)) {
+      st = maybe_symlink(pm->abs, save_path, true);
+    } else if (state->link_dir && !path_is_child(pm->abs, dir)) {
+      char* const ideal_link_path =
+        zix_path_join(NULL, state->link_dir, pm->rel);
+
+      if (!strcmp(dir, state->link_dir)) {
         // Link directory is save directory, make link at exact path
-        remove(pat);
-        maybe_symlink(pm->abs, pat);
+        (void)zix_remove(ideal_link_path);
+        st = maybe_symlink(pm->abs, ideal_link_path, false);
       } else {
         // Make a link in the link directory to external file
-        char* lpath = lilv_find_free_path(pat, link_exists, pm->abs);
-        if (!lilv_path_exists(lpath)) {
-          if (lilv_symlink(pm->abs, lpath)) {
-            LILV_ERRORF("Failed to link %s => %s (%s)\n",
-                        pm->abs,
-                        lpath,
-                        strerror(errno));
-          }
+        char* lpath = lilv_find_path(ideal_link_path, link_exists_to, pm->abs);
+        if (zix_file_type(lpath) == ZIX_FILE_TYPE_NONE) {
+          st = create_link(pm->abs, lpath, false);
         }
 
         // Make a link in the save directory to the external link
-        char* target = lilv_path_relative_to(lpath, dir);
-        maybe_symlink(lpath, path);
-        free(target);
+        if (!st) {
+          st = maybe_symlink(lpath, save_path, true);
+        }
         free(lpath);
       }
-      free(pat);
+      free(ideal_link_path);
     }
-    free(path);
+    free(save_path);
   }
+
+  return st;
 }
 
 int
@@ -1226,54 +1406,73 @@ lilv_state_save(LilvWorld*       world,
                 const char*      dir,
                 const char*      filename)
 {
-  if (!filename || !dir || lilv_create_directories(dir)) {
-    return 1;
+  assert(world);
+  assert(map);
+  assert(unmap);
+  assert(state);
+  assert(dir);
+  assert(filename);
+
+  // Create save directory
+  ZixStatus st = zix_create_directories(NULL, dir);
+  if (st) {
+    return st;
   }
 
-  char*       abs_dir = real_dir(dir);
-  char* const path    = lilv_path_join(abs_dir, filename);
-  FILE*       fd      = fopen(path, "w");
+  char* const abs_dir = zix_canonical_path(NULL, dir);
+  if (!abs_dir) {
+    return 3;
+  }
+
+  // Create state file
+  char* const path = zix_path_join(NULL, abs_dir, filename);
+  FILE* const fd   = path ? fopen(path, FOPEN_MODE("wb")) : NULL;
   if (!fd) {
-    LILV_ERRORF("Failed to open %s (%s)\n", path, strerror(errno));
-    free(abs_dir);
-    free(path);
+    LILV_ERRORF("Failed to open \"%s\" (%s)\n", path, strerror(errno));
+    zix_free(NULL, abs_dir);
+    zix_free(NULL, path);
     return 4;
   }
-
-  // Create symlinks to files if necessary
-  lilv_state_make_links(state, abs_dir);
 
   // Write state to Turtle file
   SerdNode    file = serd_node_new_file_uri(USTR(path), NULL, NULL, true);
   SerdNode    node = uri ? serd_node_from_string(SERD_URI, USTR(uri)) : file;
   SerdEnv*    env  = NULL;
   SerdWriter* ttl  = ttl_file_writer(fd, &file, &env);
-  int         ret =
-    lilv_state_write(world, map, unmap, state, ttl, (const char*)node.buf, dir);
+  const int   wst0 =
+    write_state_description(map, unmap, state, ttl, (const char*)node.buf, dir);
 
-  // Set saved dir and uri (FIXME: const violation)
-  free(state->dir);
-  lilv_node_free(state->uri);
-  ((LilvState*)state)->dir = lilv_strdup(abs_dir);
-  ((LilvState*)state)->uri = lilv_new_uri(world, (const char*)node.buf);
-
-  serd_node_free(&file);
   serd_writer_free(ttl);
   serd_env_free(env);
-  fclose(fd);
-
-  // Add entry to manifest
-  if (!ret) {
-    char* const manifest = lilv_path_join(abs_dir, "manifest.ttl");
-
-    ret = add_state_to_manifest(world, state->plugin_uri, manifest, uri, path);
-
-    free(manifest);
+  const int wst1 = fclose(fd);
+  if (wst0 || wst1) {
+    // If writing the state file failed, return early without finalizing
+    serd_node_free(&file);
+    zix_free(NULL, abs_dir);
+    zix_free(NULL, path);
+    return wst0 ? wst0 : wst1;
   }
 
-  free(abs_dir);
-  free(path);
-  return ret;
+  // Otherwise, make a best effort to finish even if something goes wrong
+  // Set saved dir and uri (FIXME: const violation)
+  zix_free(NULL, state->dir);
+  lilv_node_free(state->uri);
+  ((LilvState*)state)->dir = zix_path_join(NULL, abs_dir, "");
+  ((LilvState*)state)->uri = lilv_new_uri(world, (const char*)node.buf);
+  serd_node_free(&file);
+
+  // Create symlinks to files if necessary
+  st = make_links(state, state->dir);
+
+  // Add entry to manifest
+  char* const manifest = zix_path_join(NULL, abs_dir, "manifest.ttl");
+  const int   mst =
+    add_state_to_manifest(world, state->plugin_uri, manifest, uri, path);
+  zix_free(NULL, manifest);
+
+  zix_free(NULL, abs_dir);
+  zix_free(NULL, path);
+  return st ? (int)st : mst;
 }
 
 char*
@@ -1284,6 +1483,11 @@ lilv_state_to_string(LilvWorld*       world,
                      const char*      uri,
                      const char*      base_uri)
 {
+  (void)world;
+  assert(map);
+  assert(unmap);
+  assert(state);
+
   if (!uri) {
     LILV_ERROR("Attempt to serialise state with no URI\n");
     return NULL;
@@ -1294,88 +1498,118 @@ lilv_state_to_string(LilvWorld*       world,
   SerdNode    base   = serd_node_from_string(SERD_URI, USTR(base_uri));
   SerdWriter* writer = ttl_writer(serd_chunk_sink, &chunk, &base, &env);
 
-  lilv_state_write(world, map, unmap, state, writer, uri, NULL);
+  const int st = write_state_description(map, unmap, state, writer, uri, NULL);
 
   serd_writer_free(writer);
   serd_env_free(env);
+
   char* str    = (char*)serd_chunk_sink_finish(&chunk);
-  char* result = lilv_strdup(str);
+  char* result = (!st && str) ? lilv_strdup(str) : NULL;
   serd_free(str);
   return result;
 }
 
 static void
-try_unlink(const char* state_dir, const char* path)
+try_remove(const char* const state_dir,
+           const char* const path,
+           int* const        first_error)
 {
-  if (!strncmp(state_dir, path, strlen(state_dir))) {
-    if (lilv_path_exists(path) && lilv_remove(path)) {
-      LILV_ERRORF("Failed to remove %s (%s)\n", path, strerror(errno));
+  ZixStatus st = ZIX_STATUS_SUCCESS;
+  if (!path) {
+    return;
+  }
+
+  // Resolve relative path in state directory if necessary
+  // Note that this must be purely lexical, not canonicalized!
+  char* resolved_path = NULL;
+  if (zix_path_is_relative(path)) {
+    resolved_path = zix_path_join(NULL, state_dir, path);
+  }
+
+  // Only try to remove the file if it's a child of the state directory
+  const char* const abs_path = resolved_path ? resolved_path : path;
+  if (path_is_child(abs_path, state_dir)) {
+    if (zix_symlink_type(abs_path) != ZIX_FILE_TYPE_NONE) {
+      if ((st = zix_remove(abs_path))) {
+        LILV_ERRORF(
+          "Failed to remove \"%s\" (%s)\n", abs_path, strerror(errno));
+
+        if (!*first_error) {
+          *first_error = (int)st;
+        }
+      }
     }
   }
-}
 
-static char*
-get_canonical_path(const LilvNode* const node)
-{
-  char* const path      = lilv_node_get_path(node, NULL);
-  char* const real_path = lilv_path_canonical(path);
-
-  free(path);
-  return real_path;
+  zix_free(NULL, resolved_path);
 }
 
 int
 lilv_state_delete(LilvWorld* world, const LilvState* state)
 {
+  assert(world);
+  assert(state);
   if (!state->dir) {
     LILV_ERROR("Attempt to delete unsaved state\n");
     return -1;
   }
 
-  LilvNode*  bundle        = lilv_new_file_uri(world, NULL, state->dir);
-  LilvNode*  manifest      = lilv_world_get_manifest_uri(world, bundle);
-  char*      manifest_path = get_canonical_path(manifest);
-  const bool has_manifest  = lilv_path_exists(manifest_path);
-  SordModel* model         = sord_new(world->world, SORD_SPO, false);
+  LilvNode*      bundle        = lilv_new_file_uri(world, NULL, state->dir);
+  uint8_t* const manifest_uri  = lilv_manifest_uri(bundle->node);
+  const SerdNode manifest_node = serd_node_from_string(SERD_URI, manifest_uri);
+  char* const    manifest_path = (char*)serd_file_uri_parse(manifest_uri, NULL);
+  const bool     has_manifest =
+    manifest_path && zix_file_type(manifest_path) == ZIX_FILE_TYPE_REGULAR;
 
-  if (has_manifest) {
+  SordModel* model    = sord_new(world->world, SORD_SPO, false);
+  NodeHash*  see_also = NULL;
+  int        st       = 0;
+
+  if (state->uri && has_manifest) {
     // Read manifest into temporary local model
-    SerdEnv*    env = serd_env_new(sord_node_to_serd_node(manifest->node));
-    SerdReader* ttl = sord_new_reader(model, env, SERD_TURTLE, NULL);
-    serd_reader_read_file(ttl, USTR(manifest_path));
-    serd_reader_free(ttl);
-    serd_env_free(env);
+    NodeSkimmer* const skimmer = node_skimmer_new(world->world,
+                                                  &manifest_node,
+                                                  model,
+                                                  SORD_SUBJECT,
+                                                  state->uri->node,
+                                                  world->uris.rdfs_seeAlso,
+                                                  true);
+
+    st       = serd_reader_read_file(skimmer->base.reader, USTR(manifest_path));
+    see_also = node_skimmer_free(skimmer);
+  }
+
+  if (st) {
+    sord_free(model);
+    zix_free(NULL, manifest_path);
+    zix_free(NULL, manifest_uri);
+    lilv_node_free(bundle);
+    return st;
   }
 
   if (state->uri) {
-    SordNode* file =
-      sord_get(model, state->uri->node, world->uris.rdfs_seeAlso, NULL, NULL);
-    if (file) {
-      // Remove state file
-      const uint8_t* uri       = sord_node_get_string(file);
-      char*          path      = (char*)serd_file_uri_parse(uri, NULL);
-      char*          real_path = lilv_path_canonical(path);
-      if (path) {
-        try_unlink(state->dir, real_path);
-      }
-      serd_free(real_path);
+    // Remove state rdfs:seeAlso files
+    NODE_HASH_FOREACH (s, see_also) {
+      const SordNode* node = lilv_node_hash_get(see_also, s);
+      const uint8_t*  uri  = sord_node_get_string(node);
+      char* const     path = (char*)serd_file_uri_parse(uri, NULL);
+      try_remove(state->dir, path, &st);
       serd_free(path);
     }
 
     // Remove any existing manifest entries for this state
     const char* state_uri_str = lilv_node_as_string(state->uri);
-    remove_manifest_entry(world->world, model, state_uri_str);
     remove_manifest_entry(world->world, world->model, state_uri_str);
   }
+
+  lilv_node_hash_free(see_also, world->world);
 
   // Drop bundle from model
   lilv_world_unload_bundle(world, bundle);
 
   if (sord_num_quads(model) == 0) {
     // Manifest is empty, attempt to remove bundle entirely
-    if (has_manifest) {
-      try_unlink(state->dir, manifest_path);
-    }
+    try_remove(state->dir, manifest_path, &st);
 
     // Remove all known files from state bundle
     if (state->abs2rel) {
@@ -1383,45 +1617,42 @@ lilv_state_delete(LilvWorld* world, const LilvState* state)
       for (ZixTreeIter* i = zix_tree_begin(state->abs2rel);
            i != zix_tree_end(state->abs2rel);
            i = zix_tree_iter_next(i)) {
-        const PathMap* pm   = (const PathMap*)zix_tree_get(i);
-        char*          path = lilv_path_join(state->dir, pm->rel);
-        try_unlink(state->dir, path);
-        free(path);
+        const PathMap* pm = (const PathMap*)zix_tree_get(i);
+        try_remove(state->dir, pm->rel, &st);
       }
     } else {
       // State loaded from model, get paths from loaded properties
       for (uint32_t i = 0; i < state->props.n; ++i) {
         const Property* const p = &state->props.props[i];
         if (p->type == state->atom_Path) {
-          try_unlink(state->dir, (const char*)p->value);
+          try_remove(state->dir, (const char*)p->value, &st);
         }
       }
     }
 
-    if (lilv_remove(state->dir)) {
-      LILV_ERRORF(
-        "Failed to remove directory %s (%s)\n", state->dir, strerror(errno));
+    if (!st && (st = zix_remove(state->dir))) {
+      LILV_ERRORF("Failed to remove directory \"%s\" (%s)\n",
+                  state->dir,
+                  strerror(errno));
     }
   } else {
     // Still something in the manifest, update and reload bundle
-    const SerdNode* manifest_node = sord_node_to_serd_node(manifest->node);
-    SerdEnv*        env           = serd_env_new(manifest_node);
-
-    write_manifest(world, env, model, manifest_node);
+    SerdEnv* env = serd_env_new(&manifest_node);
+    st           = write_manifest(world, env, model, &manifest_node);
     lilv_world_load_bundle(world, bundle);
     serd_env_free(env);
   }
 
   sord_free(model);
-  lilv_free(manifest_path);
-  lilv_node_free(manifest);
+  zix_free(NULL, manifest_path);
+  zix_free(NULL, manifest_uri);
   lilv_node_free(bundle);
 
-  return 0;
+  return st;
 }
 
 static void
-free_property_array(LilvState* state, PropertyArray* array)
+free_property_array(const LilvState* state, PropertyArray* array)
 {
   for (uint32_t i = 0; i < array->n; ++i) {
     Property* prop = &array->props[i];
@@ -1459,36 +1690,41 @@ lilv_state_free(LilvState* state)
 bool
 lilv_state_equals(const LilvState* a, const LilvState* b)
 {
+  assert(a);
+  assert(b);
+
   if (!lilv_node_equals(a->plugin_uri, b->plugin_uri) ||
       (a->label && !b->label) || (b->label && !a->label) ||
-      (a->label && b->label && strcmp(a->label, b->label)) ||
+      (a->label && b->label && !!strcmp(a->label, b->label)) ||
       a->props.n != b->props.n || a->n_values != b->n_values) {
     return false;
   }
 
   for (uint32_t i = 0; i < a->n_values; ++i) {
-    PortValue* const av = &a->values[i];
-    PortValue* const bv = &b->values[i];
+    const PortValue* const av = &a->values[i];
+    const PortValue* const bv = &b->values[i];
     if (av->atom->size != bv->atom->size || av->atom->type != bv->atom->type ||
-        strcmp(av->symbol, bv->symbol) ||
-        memcmp(av->atom + 1, bv->atom + 1, av->atom->size)) {
+        !!strcmp(av->symbol, bv->symbol) ||
+        !!memcmp(av->atom + 1, bv->atom + 1, av->atom->size)) {
       return false;
     }
   }
 
   for (uint32_t i = 0; i < a->props.n; ++i) {
-    Property* const ap = &a->props.props[i];
-    Property* const bp = &b->props.props[i];
+    const Property* const ap = &a->props.props[i];
+    const Property* const bp = &b->props.props[i];
     if (ap->key != bp->key || ap->type != bp->type || ap->flags != bp->flags) {
       return false;
     }
 
     if (ap->type == a->atom_Path) {
-      if (!lilv_file_equals(lilv_state_rel2abs(a, (char*)ap->value),
-                            lilv_state_rel2abs(b, (char*)bp->value))) {
+      if (!zix_file_equals(NULL,
+                           resolve_path(a, (const char*)ap->value),
+                           resolve_path(b, (const char*)bp->value))) {
         return false;
       }
-    } else if (ap->size != bp->size || memcmp(ap->value, bp->value, ap->size)) {
+    } else if (ap->size != bp->size ||
+               !!memcmp(ap->value, bp->value, ap->size)) {
       return false;
     }
   }
@@ -1499,30 +1735,44 @@ lilv_state_equals(const LilvState* a, const LilvState* b)
 unsigned
 lilv_state_get_num_properties(const LilvState* state)
 {
+  assert(state);
   return state->props.n;
 }
 
 const LilvNode*
 lilv_state_get_plugin_uri(const LilvState* state)
 {
+  assert(state);
   return state->plugin_uri;
 }
 
 const LilvNode*
 lilv_state_get_uri(const LilvState* state)
 {
+  assert(state);
   return state->uri;
+}
+
+const char*
+lilv_state_get_bundle_path(const LilvState* state)
+{
+  assert(state);
+  return state->dir;
 }
 
 const char*
 lilv_state_get_label(const LilvState* state)
 {
+  assert(state);
   return state->label;
 }
 
 void
 lilv_state_set_label(LilvState* state, const char* label)
 {
+  assert(state);
+  assert(label);
+
   const size_t len = strlen(label);
   state->label     = (char*)realloc(state->label, len + 1);
   memcpy(state->label, label, len + 1);
@@ -1536,6 +1786,8 @@ lilv_state_set_metadata(LilvState*  state,
                         uint32_t    type,
                         uint32_t    flags)
 {
+  assert(state);
+  assert(value);
   append_property(state, &state->metadata, key, value, size, type, flags);
   return LV2_STATE_SUCCESS;
 }

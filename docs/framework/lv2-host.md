@@ -70,7 +70,8 @@ Opened and played (`lv2::create`), as JUCE's `LV2AudioPluginInstance`:
 - **Programs:** its presets, by name; JUCE's number for each isn't fixed
   (below), so Kalibre's are in URI order (lilv's own).
 - **State:** lilv's, under the plug-in's URI and `/savedState`, the same
-  bytes as JUCE's both ways.
+  bytes as JUCE's both ways (since serd 0.32, 21 December, the blank line
+  serd 0.30 ended the text with is put back, `Lv2Instance.cpp`'s `toString`).
 - **The worker:** one shared thread while LV2 plug-ins are open, each
   plug-in with its own lock-free queues (JUCE's takes a spin lock on the
   audio thread and could give one plug-in's answer to another).

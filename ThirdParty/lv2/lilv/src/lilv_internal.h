@@ -1,18 +1,5 @@
-/*
-  Copyright 2007-2019 David Robillard <d@drobilla.net>
-
-  Permission to use, copy, modify, and/or distribute this software for any
-  purpose with or without fee is hereby granted, provided that the above
-  copyright notice and this permission notice appear in all copies.
-
-  THIS SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES
-  WITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF
-  MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR
-  ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES
-  WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN
-  ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF
-  OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
-*/
+// Copyright 2007-2025 David Robillard <d@drobilla.net>
+// SPDX-License-Identifier: ISC
 
 #ifndef LILV_INTERNAL_H
 #define LILV_INTERNAL_H
@@ -21,47 +8,20 @@
 extern "C" {
 #endif
 
-#include "lilv_config.h" // IWYU pragma: keep
+#include "node_hash.h"
+#include "uris.h"
 
-#include "lilv/lilv.h"
-#include "lv2/core/lv2.h"
-#include "serd/serd.h"
-#include "sord/sord.h"
-#include "zix/tree.h"
+#include <lilv/lilv.h>
+#include <lv2/core/lv2.h>
+#include <serd/serd.h>
+#include <sord/sord.h>
+#include <zix/tree.h>
 
 #include <stdbool.h>
 #include <stdint.h>
-#include <stdio.h>
-
-#ifdef _WIN32
-#  include <direct.h>
-#  include <stdio.h>
-#  include <windows.h>
-#  define dlopen(path, flags) LoadLibrary(path)
-#  define dlclose(lib) FreeLibrary((HMODULE)lib)
-#  ifdef _MSC_VER
-#    define __func__ __FUNCTION__
-#    ifndef snprintf
-#      define snprintf _snprintf
-#    endif
-#  endif
-#  ifndef INFINITY
-#    define INFINITY DBL_MAX + DBL_MAX
-#  endif
-#  ifndef NAN
-#    define NAN INFINITY - INFINITY
-#  endif
-static inline const char*
-dlerror(void)
-{
-  return "Unknown error";
-}
-#else
-#  include <dlfcn.h>
-#endif
 
 #ifdef LILV_DYN_MANIFEST
-#  include "lv2/dynmanifest/dynmanifest.h"
+#  include <lv2/dynmanifest/dynmanifest.h>
 #endif
 
 /*
@@ -146,13 +106,15 @@ struct LilvInstancePimpl {
 
 typedef struct {
   bool  dyn_manifest;
-  bool  filter_language;
+  bool  filter_lang;
+  bool  object_index;
   char* lv2_path;
 } LilvOptions;
 
 struct LilvWorldImpl {
   SordWorld*         world;
   SordModel*         model;
+  char*              lang;
   SerdReader*        reader;
   unsigned           n_read_files;
   LilvPluginClass*   lv2_plugin_class;
@@ -160,49 +122,13 @@ struct LilvWorldImpl {
   LilvSpec*          specs;
   LilvPlugins*       plugins;
   LilvPlugins*       zombies;
-  LilvNodes*         loaded_files;
+  NodeHash*          loaded_files;
+  NodeHash*          replaced;
   ZixTree*           libs;
-  struct {
-    SordNode* dc_replaces;
-    SordNode* dman_DynManifest;
-    SordNode* doap_name;
-    SordNode* lv2_Plugin;
-    SordNode* lv2_Specification;
-    SordNode* lv2_appliesTo;
-    SordNode* lv2_binary;
-    SordNode* lv2_default;
-    SordNode* lv2_designation;
-    SordNode* lv2_extensionData;
-    SordNode* lv2_index;
-    SordNode* lv2_latency;
-    SordNode* lv2_maximum;
-    SordNode* lv2_microVersion;
-    SordNode* lv2_minimum;
-    SordNode* lv2_minorVersion;
-    SordNode* lv2_name;
-    SordNode* lv2_optionalFeature;
-    SordNode* lv2_port;
-    SordNode* lv2_portProperty;
-    SordNode* lv2_reportsLatency;
-    SordNode* lv2_requiredFeature;
-    SordNode* lv2_symbol;
-    SordNode* lv2_prototype;
-    SordNode* owl_Ontology;
-    SordNode* pset_value;
-    SordNode* rdf_a;
-    SordNode* rdf_value;
-    SordNode* rdfs_Class;
-    SordNode* rdfs_label;
-    SordNode* rdfs_seeAlso;
-    SordNode* rdfs_subClassOf;
-    SordNode* xsd_base64Binary;
-    SordNode* xsd_boolean;
-    SordNode* xsd_decimal;
-    SordNode* xsd_double;
-    SordNode* xsd_integer;
-    SordNode* null_uri;
-  } uris;
-  LilvOptions opt;
+  SordModel*         applications;
+  SordModel*         subclasses;
+  LilvURIs           uris;
+  LilvOptions        opt;
 };
 
 typedef enum {
@@ -270,19 +196,15 @@ lilv_plugin_load_if_necessary(const LilvPlugin* plugin);
 void
 lilv_plugin_free(LilvPlugin* plugin);
 
+const SordNode*
+lilv_plugin_get_unique_internal(const LilvPlugin* plugin,
+                                const SordNode*   subject,
+                                const SordNode*   predicate);
+
 LilvNode*
 lilv_plugin_get_unique(const LilvPlugin* plugin,
                        const SordNode*   subject,
                        const SordNode*   predicate);
-
-void
-lilv_collection_free(LilvCollection* collection);
-
-unsigned
-lilv_collection_size(const LilvCollection* collection);
-
-LilvIter*
-lilv_collection_begin(const LilvCollection* collection);
 
 void*
 lilv_collection_get(const LilvCollection* collection, const LilvIter* i);
@@ -290,7 +212,7 @@ lilv_collection_get(const LilvCollection* collection, const LilvIter* i);
 LilvPluginClass*
 lilv_plugin_class_new(LilvWorld*      world,
                       const SordNode* parent_node,
-                      const SordNode* uri,
+                      LilvNode*       uri,
                       const char*     label);
 
 void
@@ -323,23 +245,25 @@ lilv_plugin_classes_new(void);
 LilvUIs*
 lilv_uis_new(void);
 
-LilvNode*
-lilv_world_get_manifest_uri(LilvWorld* world, const LilvNode* bundle_uri);
+const SordNode*
+lilv_world_get_unique(LilvWorld*      world,
+                      const SordNode* subject,
+                      const SordNode* predicate);
 
 const uint8_t*
 lilv_world_blank_node_prefix(LilvWorld* world);
 
-SerdStatus
-lilv_world_load_file(LilvWorld* world, SerdReader* reader, const LilvNode* uri);
+int
+lilv_world_load_resource_internal(LilvWorld* world, const SordNode* resource);
 
 SerdStatus
-lilv_world_load_graph(LilvWorld* world, SordNode* graph, const LilvNode* uri);
+lilv_world_load_file(LilvWorld* world, SerdReader* reader, const SordNode* uri);
 
 LilvUI*
-lilv_ui_new(LilvWorld* world,
-            LilvNode*  uri,
-            LilvNode*  type_uri,
-            LilvNode*  binary_uri);
+lilv_ui_new(LilvWorld*      world,
+            const SordNode* uri,
+            const SordNode* type_uri,
+            const SordNode* binary_uri);
 
 void
 lilv_ui_free(LilvUI* ui);
@@ -352,9 +276,6 @@ lilv_node_new_from_node(LilvWorld* world, const SordNode* node);
 
 int
 lilv_header_compare_by_uri(const void* a, const void* b, const void* user_data);
-
-int
-lilv_lib_compare(const void* a, const void* b, const void* user_data);
 
 int
 lilv_ptr_cmp(const void* a, const void* b, const void* user_data);
@@ -380,78 +301,12 @@ struct LilvHeader*
 lilv_collection_get_by_uri(const ZixTree* seq, const LilvNode* uri);
 
 LilvScalePoint*
-lilv_scale_point_new(LilvNode* value, LilvNode* label);
+lilv_scale_point_new(LilvWorld*      world,
+                     const SordNode* value,
+                     const SordNode* label);
 
 void
 lilv_scale_point_free(LilvScalePoint* point);
-
-SordIter*
-lilv_world_query_internal(LilvWorld*      world,
-                          const SordNode* subject,
-                          const SordNode* predicate,
-                          const SordNode* object);
-
-bool
-lilv_world_ask_internal(LilvWorld*      world,
-                        const SordNode* subject,
-                        const SordNode* predicate,
-                        const SordNode* object);
-
-LilvNodes*
-lilv_world_find_nodes_internal(LilvWorld*      world,
-                               const SordNode* subject,
-                               const SordNode* predicate,
-                               const SordNode* object);
-
-SordModel*
-lilv_world_filter_model(LilvWorld*      world,
-                        SordModel*      model,
-                        const SordNode* subject,
-                        const SordNode* predicate,
-                        const SordNode* object,
-                        const SordNode* graph);
-
-#define FOREACH_MATCH(iter) for (; !sord_iter_end(iter); sord_iter_next(iter))
-
-LilvNodes*
-lilv_nodes_from_stream_objects(LilvWorld*    world,
-                               SordIter*     stream,
-                               SordQuadIndex field);
-
-char*
-lilv_strjoin(const char* first, ...);
-
-char*
-lilv_strdup(const char* str);
-
-char*
-lilv_get_lang(void);
-
-char*
-lilv_expand(const char* path);
-
-char*
-lilv_get_latest_copy(const char* path, const char* copy_path);
-
-char*
-lilv_find_free_path(const char* in_path,
-                    bool (*exists)(const char*, const void*),
-                    const void* user_data);
-
-typedef void (*LilvVoidFunc)(void);
-
-/** dlsym wrapper to return a function pointer (without annoying warning) */
-static inline LilvVoidFunc
-lilv_dlfunc(void* handle, const char* symbol)
-{
-#ifdef _WIN32
-  return (LilvVoidFunc)GetProcAddress((HMODULE)handle, symbol);
-#else
-  typedef LilvVoidFunc (*VoidFuncGetter)(void*, const char*);
-  VoidFuncGetter dlfunc = (VoidFuncGetter)dlsym;
-  return dlfunc(handle, symbol);
-#endif
-}
 
 #ifdef LILV_DYN_MANIFEST
 static const LV2_Feature* const dman_features = {NULL};
@@ -459,16 +314,6 @@ static const LV2_Feature* const dman_features = {NULL};
 void
 lilv_dynmanifest_free(LilvDynManifest* dynmanifest);
 #endif
-
-#define LILV_ERROR(str) fprintf(stderr, "%s(): error: " str, __func__)
-#define LILV_ERRORF(fmt, ...) \
-  fprintf(stderr, "%s(): error: " fmt, __func__, __VA_ARGS__)
-#define LILV_WARN(str) fprintf(stderr, "%s(): warning: " str, __func__)
-#define LILV_WARNF(fmt, ...) \
-  fprintf(stderr, "%s(): warning: " fmt, __func__, __VA_ARGS__)
-#define LILV_NOTE(str) fprintf(stderr, "%s(): note: " str, __func__)
-#define LILV_NOTEF(fmt, ...) \
-  fprintf(stderr, "%s(): note: " fmt, __func__, __VA_ARGS__)
 
 #ifdef __cplusplus
 }

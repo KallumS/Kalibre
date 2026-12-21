@@ -1,33 +1,17 @@
-/*
-  Copyright 2007-2019 David Robillard <d@drobilla.net>
-
-  Permission to use, copy, modify, and/or distribute this software for any
-  purpose with or without fee is hereby granted, provided that the above
-  copyright notice and this permission notice appear in all copies.
-
-  THIS SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES
-  WITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF
-  MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR
-  ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES
-  WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN
-  ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF
-  OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
-*/
+// Copyright 2007-2025 David Robillard <d@drobilla.net>
+// SPDX-License-Identifier: ISC
 
 #include "lilv_internal.h"
+#include "log.h"
+#include "query.h"
 
-#include "lv2/atom/atom.h"
-#include "lv2/core/lv2.h"
-#include "lv2/event/event.h"
-
-#include "lilv/lilv.h"
-#include "sord/sord.h"
-#include "zix/tree.h"
+#include <lilv/lilv.h>
+#include <sord/sord.h>
+#include <zix/tree.h>
 
 #include <assert.h>
 #include <stdbool.h>
 #include <stdint.h>
-#include <stdio.h>
 #include <stdlib.h>
 
 LilvPort*
@@ -63,6 +47,8 @@ lilv_port_is_a(const LilvPlugin* plugin,
                const LilvNode*   port_class)
 {
   (void)plugin;
+  assert(port);
+  assert(port_class);
 
   LILV_FOREACH (nodes, i, port->classes) {
     if (lilv_node_equals(lilv_nodes_get(port->classes, i), port_class)) {
@@ -78,10 +64,14 @@ lilv_port_has_property(const LilvPlugin* plugin,
                        const LilvPort*   port,
                        const LilvNode*   property)
 {
-  return lilv_world_ask_internal(plugin->world,
-                                 port->node->node,
-                                 plugin->world->uris.lv2_portProperty,
-                                 property->node);
+  assert(plugin);
+  assert(port);
+  assert(property);
+  return sord_ask(plugin->world->model,
+                  port->node->node,
+                  plugin->world->uris.lv2_portProperty,
+                  property->node,
+                  NULL);
 }
 
 bool
@@ -89,18 +79,24 @@ lilv_port_supports_event(const LilvPlugin* plugin,
                          const LilvPort*   port,
                          const LilvNode*   event_type)
 {
-  const uint8_t* predicates[] = {(const uint8_t*)LV2_EVENT__supportsEvent,
-                                 (const uint8_t*)LV2_ATOM__supports,
-                                 NULL};
+  assert(plugin);
+  assert(port);
+  assert(event_type);
 
-  for (const uint8_t** pred = predicates; *pred; ++pred) {
-    if (lilv_world_ask_internal(plugin->world,
-                                port->node->node,
-                                sord_new_uri(plugin->world->world, *pred),
-                                event_type->node)) {
+  const SordNode* predicates[] = {plugin->world->uris.event_supportsEvent,
+                                  plugin->world->uris.atom_supports,
+                                  NULL};
+
+  for (const SordNode** pred = predicates; *pred; ++pred) {
+    if (sord_ask(plugin->world->model,
+                 port->node->node,
+                 *pred,
+                 event_type->node,
+                 NULL)) {
       return true;
     }
   }
+
   return false;
 }
 
@@ -109,8 +105,8 @@ lilv_port_get_value_by_node(const LilvPlugin* plugin,
                             const LilvPort*   port,
                             const SordNode*   predicate)
 {
-  return lilv_world_find_nodes_internal(
-    plugin->world, port->node->node, predicate, NULL);
+  return lilv_nodes_from_matches(
+    plugin->world, port->node->node, predicate, NULL, NULL);
 }
 
 const LilvNode*
@@ -127,7 +123,7 @@ lilv_port_get_value(const LilvPlugin* plugin,
                     const LilvNode*   predicate)
 {
   if (!lilv_node_is_uri(predicate)) {
-    LILV_ERRORF("Predicate `%s' is not a URI\n",
+    LILV_ERRORF("Predicate \"%s\" is not a URI\n",
                 sord_node_get_string(predicate->node));
     return NULL;
   }
@@ -153,6 +149,7 @@ uint32_t
 lilv_port_get_index(const LilvPlugin* plugin, const LilvPort* port)
 {
   (void)plugin;
+  assert(port);
 
   return port->index;
 }
@@ -161,6 +158,7 @@ const LilvNode*
 lilv_port_get_symbol(const LilvPlugin* plugin, const LilvPort* port)
 {
   (void)plugin;
+  assert(port);
 
   return port->symbol;
 }
@@ -168,12 +166,15 @@ lilv_port_get_symbol(const LilvPlugin* plugin, const LilvPort* port)
 LilvNode*
 lilv_port_get_name(const LilvPlugin* plugin, const LilvPort* port)
 {
+  assert(plugin);
+  assert(port);
+
   LilvNodes* results =
     lilv_port_get_value_by_node(plugin, port, plugin->world->uris.lv2_name);
 
   LilvNode* ret = NULL;
   if (results) {
-    LilvNode* val = lilv_nodes_get_first(results);
+    const LilvNode* val = lilv_nodes_get_first(results);
     if (lilv_node_is_string(val)) {
       ret = lilv_node_duplicate(val);
     }
@@ -192,6 +193,7 @@ const LilvNodes*
 lilv_port_get_classes(const LilvPlugin* plugin, const LilvPort* port)
 {
   (void)plugin;
+  assert(port);
 
   return port->classes;
 }
@@ -203,6 +205,9 @@ lilv_port_get_range(const LilvPlugin* plugin,
                     LilvNode**        min,
                     LilvNode**        max)
 {
+  assert(plugin);
+  assert(port);
+
   if (def) {
     LilvNodes* defaults = lilv_port_get_value_by_node(
       plugin, port, plugin->world->uris.lv2_default);
@@ -231,39 +236,47 @@ lilv_port_get_range(const LilvPlugin* plugin,
 LilvScalePoints*
 lilv_port_get_scale_points(const LilvPlugin* plugin, const LilvPort* port)
 {
-  SordIter* points = lilv_world_query_internal(
-    plugin->world,
-    port->node->node,
-    sord_new_uri(plugin->world->world, (const uint8_t*)LV2_CORE__scalePoint),
-    NULL);
+  assert(plugin);
+  assert(port);
 
-  LilvScalePoints* ret = NULL;
-  if (!sord_iter_end(points)) {
-    ret = lilv_scale_points_new();
+  SordIter* points = sord_search(plugin->world->model,
+                                 port->node->node,
+                                 plugin->world->uris.lv2_scalePoint,
+                                 NULL,
+                                 NULL);
+
+  if (!points) {
+    return NULL;
   }
+
+  LilvScalePoints* ret = lilv_scale_points_new();
 
   FOREACH_MATCH (points) {
     const SordNode* point = sord_iter_get_node(points, SORD_OBJECT);
 
-    LilvNode* value =
-      lilv_plugin_get_unique(plugin, point, plugin->world->uris.rdf_value);
+    const SordNode* value = lilv_plugin_get_unique_internal(
+      plugin, point, plugin->world->uris.rdf_value);
 
-    LilvNode* label =
-      lilv_plugin_get_unique(plugin, point, plugin->world->uris.rdfs_label);
+    const SordNode* label = lilv_plugin_get_unique_internal(
+      plugin, point, plugin->world->uris.rdfs_label);
 
     if (value && label) {
-      zix_tree_insert((ZixTree*)ret, lilv_scale_point_new(value, label), NULL);
+      zix_tree_insert(
+        (ZixTree*)ret, lilv_scale_point_new(plugin->world, value, label), NULL);
     }
   }
   sord_iter_free(points);
 
-  assert(!ret || lilv_nodes_size(ret) > 0);
+  assert(lilv_nodes_size(ret) > 0);
   return ret;
 }
 
 LilvNodes*
 lilv_port_get_properties(const LilvPlugin* plugin, const LilvPort* port)
 {
+  assert(plugin);
+  assert(port);
+
   LilvNode* pred = lilv_node_new_from_node(
     plugin->world, plugin->world->uris.lv2_portProperty);
   LilvNodes* ret = lilv_port_get_value(plugin, port, pred);

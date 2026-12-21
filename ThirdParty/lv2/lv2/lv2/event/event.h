@@ -1,19 +1,6 @@
-/*
-  Copyright 2008-2016 David Robillard <d@drobilla.net>
-  Copyright 2006-2007 Lars Luthman <lars.luthman@gmail.com>
-
-  Permission to use, copy, modify, and/or distribute this software for any
-  purpose with or without fee is hereby granted, provided that the above
-  copyright notice and this permission notice appear in all copies.
-
-  THIS SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES
-  WITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF
-  MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR
-  ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES
-  WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN
-  ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF
-  OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
-*/
+// Copyright 2008-2016 David Robillard <d@drobilla.net>
+// Copyright 2006-2007 Lars Luthman <lars.luthman@gmail.com>
+// SPDX-License-Identifier: ISC
 
 #ifndef LV2_EVENT_H
 #define LV2_EVENT_H
@@ -61,7 +48,7 @@ LV2_DISABLE_DEPRECATION_WARNINGS
 
 /**
    The best Pulses Per Quarter Note for tempo-based uint32_t timestamps.
-   Equal to 2^12 * 5 * 7 * 9 * 11 * 13 * 17, which is evenly divisble
+   Equal to 2^12 * 5 * 7 * 9 * 11 * 13 * 17, which is evenly divisible
    by all integers from 1 through 18 inclusive, and powers of 2 up to 2^12.
 */
 LV2_DEPRECATED
@@ -255,14 +242,10 @@ typedef struct {
      If the event is only stored OR passed through, this is not necessary
      (as the plugin already has 1 implicit reference).
 
+     @param callback_data The callback_data field of this struct.
+
      @param event An event received at an input that will not be copied to
      an output or stored in any way.
-
-     @param context The calling context. Like event types, this is a mapped
-     URI, see lv2_context.h. Simple plugin with just a run() method should
-     pass 0 here (the ID of the 'standard' LV2 run context). The host
-     guarantees that this function is realtime safe iff the context is
-     realtime safe.
 
      PLUGINS THAT VIOLATE THESE RULES MAY CAUSE CRASHES AND MEMORY LEAKS.
   */
@@ -278,14 +261,10 @@ typedef struct {
      an output or store it internally somehow, it MUST call this function
      on the event (more information on using non-POD events below).
 
+     @param callback_data The callback_data field of this struct.
+
      @param event An event received at an input that will not be copied to an
      output or stored in any way.
-
-     @param context The calling context. Like event types, this is a mapped
-     URI, see lv2_context.h. Simple plugin with just a run() method should
-     pass 0 here (the ID of the 'standard' LV2 run context). The host
-     guarantees that this function is realtime safe iff the context is
-     realtime safe.
 
      PLUGINS THAT VIOLATE THESE RULES MAY CAUSE CRASHES AND MEMORY LEAKS.
   */

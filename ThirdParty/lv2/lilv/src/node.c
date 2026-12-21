@@ -1,26 +1,18 @@
-/*
-  Copyright 2007-2019 David Robillard <d@drobilla.net>
+// Copyright 2007-2025 David Robillard <d@drobilla.net>
+// SPDX-License-Identifier: ISC
 
-  Permission to use, copy, modify, and/or distribute this software for any
-  purpose with or without fee is hereby granted, provided that the above
-  copyright notice and this permission notice appear in all copies.
-
-  THIS SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES
-  WITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF
-  MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR
-  ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES
-  WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN
-  ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF
-  OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
-*/
-
-#include "filesystem.h"
 #include "lilv_internal.h"
+#include "log.h"
+#include "string_util.h"
 
-#include "lilv/lilv.h"
-#include "serd/serd.h"
-#include "sord/sord.h"
+#include <lilv/lilv.h>
+#include <serd/serd.h>
+#include <sord/sord.h>
+#include <zix/allocator.h>
+#include <zix/filesystem.h>
+#include <zix/path.h>
 
+#include <assert.h>
 #include <math.h>
 #include <stdbool.h>
 #include <stdint.h>
@@ -39,11 +31,22 @@ lilv_node_set_numerics_from_string(LilvNode* val)
   case LILV_VALUE_STRING:
   case LILV_VALUE_BLOB:
     break;
-  case LILV_VALUE_INT:
-    val->val.int_val = strtol(str, NULL, 10);
+  case LILV_VALUE_INT: {
+    const long l     = strtol(str, NULL, 10);
+    val->val.int_val = (int)l;
     break;
+  }
   case LILV_VALUE_FLOAT:
-    val->val.float_val = serd_strtod(str, NULL);
+    if (!strcmp(str, "INF") || !strcmp(str, "+INF")) {
+      val->val.float_val = INFINITY;
+    } else if (!strcmp(str, "-INF")) {
+      val->val.float_val = -INFINITY;
+    } else if (!strcmp(str, "NaN")) {
+      val->val.float_val = NAN;
+    } else {
+      const double d     = serd_strtod(str, NULL);
+      val->val.float_val = (float)d;
+    }
     break;
   case LILV_VALUE_BOOL:
     val->val.bool_val = !strcmp(str, "true");
@@ -59,6 +62,8 @@ lilv_node_set_numerics_from_string(LilvNode* val)
 LilvNode*
 lilv_node_new(LilvWorld* world, LilvNodeType type, const char* str)
 {
+  assert(world);
+
   LilvNode* val = (LilvNode*)malloc(sizeof(LilvNode));
   val->world    = world;
   val->type     = type;
@@ -100,7 +105,7 @@ lilv_node_new(LilvWorld* world, LilvNodeType type, const char* str)
   return val;
 }
 
-/** Create a new LilvNode from `node`, or return NULL if impossible */
+// Create a new LilvNode from `node`, or return NULL if impossible
 LilvNode*
 lilv_node_new_from_node(LilvWorld* world, const SordNode* node)
 {
@@ -108,9 +113,9 @@ lilv_node_new_from_node(LilvWorld* world, const SordNode* node)
     return NULL;
   }
 
-  LilvNode*    result       = NULL;
-  SordNode*    datatype_uri = NULL;
-  LilvNodeType type         = LILV_VALUE_STRING;
+  LilvNode*       result       = NULL;
+  const SordNode* datatype_uri = NULL;
+  LilvNodeType    type         = LILV_VALUE_STRING;
 
   switch (sord_node_get_type(node)) {
   case SORD_URI:
@@ -131,14 +136,15 @@ lilv_node_new_from_node(LilvWorld* world, const SordNode* node)
       if (sord_node_equals(datatype_uri, world->uris.xsd_boolean)) {
         type = LILV_VALUE_BOOL;
       } else if (sord_node_equals(datatype_uri, world->uris.xsd_decimal) ||
-                 sord_node_equals(datatype_uri, world->uris.xsd_double)) {
+                 sord_node_equals(datatype_uri, world->uris.xsd_double) ||
+                 sord_node_equals(datatype_uri, world->uris.xsd_float)) {
         type = LILV_VALUE_FLOAT;
       } else if (sord_node_equals(datatype_uri, world->uris.xsd_integer)) {
         type = LILV_VALUE_INT;
       } else if (sord_node_equals(datatype_uri, world->uris.xsd_base64Binary)) {
         type = LILV_VALUE_BLOB;
       } else {
-        LILV_ERRORF("Unknown datatype `%s'\n",
+        LILV_ERRORF("Unknown datatype <%s>\n",
                     sord_node_get_string(datatype_uri));
       }
     }
@@ -160,13 +166,23 @@ lilv_new_uri(LilvWorld* world, const char* uri)
 LilvNode*
 lilv_new_file_uri(LilvWorld* world, const char* host, const char* path)
 {
-  char*    abs_path = lilv_path_absolute(path);
-  SerdNode s        = serd_node_new_file_uri(
-    (const uint8_t*)abs_path, (const uint8_t*)host, NULL, true);
+  SerdNode s = SERD_NODE_NULL;
+  if (zix_path_root_directory(path).length) {
+    s = serd_node_new_file_uri(
+      (const uint8_t*)path, (const uint8_t*)host, NULL, true);
+  } else {
+    char* const cwd      = zix_current_path(NULL);
+    char* const abs_path = zix_path_join(NULL, cwd, path);
+
+    s = serd_node_new_file_uri(
+      (const uint8_t*)abs_path, (const uint8_t*)host, NULL, true);
+
+    zix_free(NULL, abs_path);
+    zix_free(NULL, cwd);
+  }
 
   LilvNode* ret = lilv_node_new(world, LILV_VALUE_URI, (const char*)s.buf);
   serd_node_free(&s);
-  free(abs_path);
   return ret;
 }
 
@@ -265,6 +281,8 @@ lilv_node_equals(const LilvNode* value, const LilvNode* other)
 char*
 lilv_node_get_turtle_token(const LilvNode* value)
 {
+  assert(value);
+
   const char* str    = (const char*)sord_node_get_string(value->node);
   size_t      len    = 0;
   char*       result = NULL;
@@ -332,19 +350,8 @@ lilv_node_as_blank(const LilvNode* value)
 bool
 lilv_node_is_literal(const LilvNode* value)
 {
-  if (!value) {
-    return false;
-  }
-
-  switch (value->type) {
-  case LILV_VALUE_STRING:
-  case LILV_VALUE_INT:
-  case LILV_VALUE_FLOAT:
-  case LILV_VALUE_BLOB:
-    return true;
-  default:
-    return false;
-  }
+  return value && value->type != LILV_VALUE_URI &&
+         value->type != LILV_VALUE_BLANK;
 }
 
 bool

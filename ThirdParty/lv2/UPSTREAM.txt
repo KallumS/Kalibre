@@ -1,0 +1,22 @@
+LV2's headers and libraries, as Kalibre keeps them (updated 21 December 2026
+from the copies JUCE 9.0.5 carried):
+
+  lv2     1.18.10  https://lv2plug.in            (headers; see below for its .ttl files)
+  lilv    0.28.0   https://drobilla.net/software/lilv.html
+  serd    0.32.10  https://drobilla.net/software/serd.html
+  sord    0.16.22  https://drobilla.net/software/sord.html
+  sratom  0.6.22   https://drobilla.net/software/sratom.html
+  zix     0.8.2    https://drobilla.net/software/zix.html  (needed by lilv and sord since 0.26 / 0.16.16)
+
+Each is its release's include/<name> (as <name>/<name>) and src/, unchanged;
+the command-line programs (serdi, sordi, sord_validate) are left out. Their
+settings come from their own src/*_config.h, and the build's
+(cmake/App.cmake: KalibreZix, KalibreLv2Libs).
+
+LV2's .ttl files (its descriptions of itself, built into Kalibre by
+tools/lv2_bundles.py as Source/Engine/Lv2Bundles.h) are still those of LV2
+1.18.2, as JUCE carried them, so the test that holds them to JUCE's passes
+unchanged; JUCE's test .c files beside them are left out.
+
+JUCE's two fixes to lilv 0.24.12 (the LV2 path and plug-in classes leaked when
+set or loaded again) are in lilv itself since: not carried.
