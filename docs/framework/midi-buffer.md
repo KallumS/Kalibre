@@ -102,3 +102,6 @@ None yet: it's measured once the graph hands it to its nodes
   added by hand.
 - 14 December 2026: made, the same as JUCE's `MidiBuffer` byte for byte
   (stage 6, 0199 layer 3), tests first.
+- 21 December 2026 (0201): written again for Kalibre, from its layout and
+  the MIDI standard's lengths, not after JUCE's code; the same bytes (its
+  tests, the engine's and the drums' pass unchanged).

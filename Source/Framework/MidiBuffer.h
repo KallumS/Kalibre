@@ -2,17 +2,16 @@
     kf::midi::Buffer - a block's MIDI, Kalibre's own (stage 6, decision 0199,
     layer 3). docs/framework/midi-buffer.md explains it in full.
 
-    JUCE's MidiBuffer, rule for rule and byte for byte: each message kept as
-    its time (a sample in the block, 4 bytes), its length (2) and its bytes,
-    in order of time, one added at a time already there going after those;
-    a message's length read from its first byte as JUCE reads it (a running
-    status byte alone is passed over, a SysEx runs to its F7, an FF by the
-    variable length in the byte after it). The same layout
-    `kf::events::bytesPerMessage` counts, so the room worked out for JUCE's
-    is right for this one.
+    Written for Kalibre (decision 0201). Each message is kept as its time (a
+    sample in the block, 4 bytes), its length (2) and its bytes, in order of
+    time, one added at a time already there going after those: the layout
+    JUCE's MidiBuffer kept, byte for byte, which `kf::events::bytesPerMessage`
+    counts. A message's length comes from its first byte, by the MIDI
+    standard: a data byte alone (running status) is passed over, a SysEx runs
+    to its F7, a file's FF event by the variable length after its type.
 
-    Pure: no JUCE, no threads. Adding allocates only past the room made with
-    ensureSize (on the message thread, before it plays), as JUCE's.
+    No threads. Adding allocates only past the room made with ensureSize (on
+    the message thread, before it plays).
 */
 
 #pragma once
@@ -24,7 +23,7 @@
 namespace kf::midi
 {
 
-// A short message's length from its status byte (0x80 to 0xFF, not F0 or F7): JUCE's table.
+// A short message's length from its status byte (0x80 to 0xFF, not F0 or F7), by the standard.
 int lengthFromFirstByte (std::uint8_t firstByte) noexcept;
 
 // A MIDI file's variable-length number (up to 4 bytes): its value and the bytes it took;
@@ -35,7 +34,7 @@ VariableLength readVariableLength (const std::uint8_t* data, int maxBytes) noexc
 // How many of `maxBytes` make the message starting at `data` (0: not a message's start).
 int eventLength (const std::uint8_t* data, int maxBytes) noexcept;
 
-// One message in a buffer, as JUCE's MidiMessageMetadata: its bytes stay the buffer's.
+// One message in a buffer: its bytes stay the buffer's.
 struct Event
 {
     const std::uint8_t* data = nullptr;

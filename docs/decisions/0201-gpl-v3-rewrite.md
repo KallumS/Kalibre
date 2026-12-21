@@ -126,3 +126,4 @@ code; then the C list looked at; then Kalibre's licence the GPL v3.**
 - Build 921 (the Ogg tags read as UTF-8) passed on all three. Step 2's push
   runs CI: the first build of zlib 1.4, LV2's newest and zix on Windows and
   Linux.
+  Step 3: `MidiBuffer.cpp` written again.
