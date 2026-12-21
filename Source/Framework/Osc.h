@@ -1,27 +1,25 @@
 /*
-    kf::osc - Open Sound Control, in place of juce_osc (stage 6, decision
-    0199, layer 6, piece 5). docs/framework/osc.md explains it.
+    kf::osc - Open Sound Control (stage 6, decision 0199, layer 6, piece 5;
+    written again for Kalibre, 0201). docs/framework/osc.md explains it.
 
     What a control surface app (TouchOSC, Lemur, Open Stage Control, a
     script) says to Kalibre and hears back, as datagrams (kf::DatagramSocket):
     a message is an address ("/kalibre/track/2/volume") and arguments, a
-    bundle a time and messages or bundles. OSC 1.0's types as JUCE's has
-    them: 32-bit whole numbers ('i'), floats ('f'), text ('s'), blobs of bytes
-    ('b') and colours ('r'); nothing else.
+    bundle a time and messages or bundles. OSC 1.0's types: 32-bit whole
+    numbers ('i'), floats ('f'), text ('s'), blobs of bytes ('b') and colours
+    ('r'); nothing else.
 
-    Written and read as JUCE's OSCOutputStream and OSCInputStream do, byte for
-    byte and rule for rule: big-endian numbers, text with its zero and padded
-    to four bytes, a blob's size first, a bundle's elements each with its
-    size; a packet that isn't right (cut short, a missing zero, a type JUCE
-    doesn't know, an address that isn't one, bundles more than 64 deep, an
-    element's size wrong) read as nothing, where JUCE's receiver gave it to
-    its format error handler. Addresses and patterns as JUCE's make and
-    match them: printable ASCII, the characters each may not hold, a
+    Written and read byte for byte as before: big-endian numbers, text with
+    its zero and padded to four bytes, a blob's size first, a bundle's
+    elements each with its size; a packet that isn't right (cut short, a
+    missing zero, a type it doesn't know, an address that isn't one, bundles
+    more than 64 deep, an element's size wrong) read as nothing. Addresses
+    and patterns: printable ASCII, the characters each may not hold, a
     trailing '/' dropped; '?', '*', "[a-z]", "[!abc]" and "{one,two}" matched
     part by part, quirks and all (docs/framework/osc.md).
 
-    Proved against JUCE's in Tests/App/TestOwnNetwork.cpp. No JUCE. Not for
-    the audio thread: messages hold text and grow.
+    Held to the answers kept from JUCE's OSC in Tests/App/TestOwnNetwork.cpp.
+    Not for the audio thread: messages hold text and grow.
 */
 
 #pragma once
@@ -49,7 +47,7 @@ namespace types
     constexpr bool isSupported (Type t) { return t == int32 || t == float32 || t == string || t == blob || t == colour; }
 }
 
-// A colour as OSC carries it: red in the top byte, alpha in the bottom (JUCE's OSCColour).
+// A colour as OSC carries it: red in the top byte, alpha in the bottom.
 struct Colour
 {
     std::uint8_t red = 0, green = 0, blue = 0, alpha = 0;
@@ -93,7 +91,7 @@ public:
     bool isBlob() const noexcept { return type == types::blob; }
     bool isColour() const noexcept { return type == types::colour; }
 
-    // Of another type: 0, nothing (as JUCE's, which also asserts).
+    // Of another type: 0, nothing.
     std::int32_t getInt32() const noexcept { return isInt32() ? intValue : 0; }
     float getFloat32() const noexcept { return isFloat32() ? floatValue : 0.0f; }
     String getString() const { return isString() ? stringValue : String(); }
@@ -114,7 +112,7 @@ class Address
 public:
     Address (const String&);
     Address (const char* s) : Address (String (s)) {}
-    bool isValid() const noexcept { return valid; }     // JUCE's would have thrown
+    bool isValid() const noexcept { return valid; }
     String toString() const { return asString; }         // a trailing '/' dropped
     bool operator== (const Address& o) const { return asString == o.asString; }
     bool operator!= (const Address& o) const { return ! (*this == o); }
@@ -216,14 +214,14 @@ private:
 };
 
 //==============================================================================
-// The bytes of a packet, as JUCE's OSCOutputStream writes them; "" if the address isn't one.
+// The bytes of a packet; "" if the address isn't one.
 std::string write (const Message&);
 std::string write (const Bundle&);
-// A packet read as JUCE's receiver reads one; nothing where JUCE's had a format error.
+// A packet read; nothing if it isn't OSC.
 std::optional<Bundle::Element> read (const void* data, std::size_t size);
 
 //==============================================================================
-// Sends packets from a datagram socket of its own (any free port), as JUCE's OSCSender.
+// Sends packets from a datagram socket of its own (any free port).
 class Sender
 {
 public:
@@ -244,9 +242,9 @@ private:
     bool sendPacket (const std::string&, const String& host, int port);
 };
 
-// Listens on a port, as JUCE's OSCReceiver: its own thread reads each packet; what's read
-// is given at once on that thread (the ...Now calls, JUCE's RealtimeCallback) and then on
-// the message thread (JUCE's MessageLoopCallback). Set the calls before connecting.
+// Listens on a port: its own thread reads each packet; what's read is given at once on
+// that thread (the ...Now calls) and then on the message thread. Set the calls before
+// connecting.
 class Receiver
 {
 public:
@@ -259,7 +257,7 @@ public:
 
     std::function<void (const Message&)> onMessage, onMessageNow;
     std::function<void (const Bundle&)> onBundle, onBundleNow;
-    // A message whose pattern matches this address (each match, as JUCE's ListenerWithOSCAddress).
+    // A message whose pattern matches this address (each match).
     void addListener (const Address&, std::function<void (const Message&)>, bool onMessageThread = true);
     // A packet that isn't OSC, on the receiver's thread.
     std::function<void (const char* data, int size)> onFormatError;

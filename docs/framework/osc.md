@@ -114,3 +114,6 @@ None: a message is a few bytes, read in microseconds.
 
 - 15 December 2026, Build 0 (local): written and proved against JUCE's on
   this Mac (0199, layer 6, piece 5); `Surfaces` moved onto it.
+- 21 December 2026 (0201): `Osc.cpp` written again for Kalibre, not after
+  JUCE's code; the same bytes and matches (3,000 packets, the spoilt ones and
+  60,000 patterns as before; the surfaces' tests pass unchanged).

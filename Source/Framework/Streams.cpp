@@ -70,7 +70,7 @@ Result lastError()
 }
 
 // For reading; for writing over a file that's there, or a new one.
-std::FILE* open (const File& f, const char* mode)
+std::FILE* openFile (const File& f, const char* mode)
 {
    #if defined (_WIN32)
     std::wstring wide;
@@ -322,7 +322,7 @@ String MemoryOutputStream::toString() const { return textFromBytes (*target); }
 FileInputStream::FileInputStream (const File& f) : file (f)
 {
     errno = 0;
-    if (! file.getFullPathName().isEmpty()) handle = open (file, "rb");
+    if (! file.getFullPathName().isEmpty()) handle = openFile (file, "rb");
     if (handle == nullptr) status = lastError();
 }
 
@@ -356,7 +356,7 @@ FileOutputStream::FileOutputStream (const File& f) : file (f)
         return;
     }
     const bool there = file.exists();
-    handle = open (file, there ? "r+b" : "wb");
+    handle = openFile (file, there ? "r+b" : "wb");
     if (handle == nullptr)
     {
         status = lastError();
