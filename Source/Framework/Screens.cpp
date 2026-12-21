@@ -1,7 +1,7 @@
 /*
     kf::ui's screens - see Screens.h. What's every system's: laying screens out
-    in points (JUCE's Displays::updateToLogical) and finding one; then Windows'
-    and Linux's own (the Mac's is ScreensMac.mm).
+    in points and finding one; then Windows' and Linux's own (the Mac's is
+    ScreensMac.mm).
 */
 
 #include "Screens.h"
@@ -38,70 +38,128 @@ namespace kf::ui
 {
 namespace
 {
-// JUCE's Rectangle<float>::contains and getCentre.
 bool contains (draw::Rect r, draw::Point p) { return p.x >= r.x && p.y >= r.y && p.x < r.x + r.w && p.y < r.y + r.h; }
 draw::Point centre (draw::Rect r) { return { r.x + r.w / 2.0f, r.y + r.h / 2.0f }; }
 float distance (draw::Point a, draw::Point b) { return std::hypot (a.x - b.x, a.y - b.y); }
 
-// JUCE's Rectangle<float>::toNearestInt, and Rectangle<int>'s getIntersection.
+// To whole numbers, each rounded to the nearest (halves to even); and where two meet.
 draw::IntRect nearest (draw::Rect r) { return { (int) std::nearbyint (r.x), (int) std::nearbyint (r.y), (int) std::nearbyint (r.w), (int) std::nearbyint (r.h) }; }
 draw::IntRect intersect (draw::IntRect a, draw::IntRect b)
 {
     const int x = std::max (a.x, b.x), y = std::max (a.y, b.y);
-    const int r = std::min (a.x + a.w, b.x + b.w), bottom = std::min (a.y + a.h, b.y + b.h);
-    return { x, y, std::max (0, r - x), std::max (0, bottom - y) };
+    const int right = std::min (a.x + a.w, b.x + b.w), bottom = std::min (a.y + a.h, b.y + b.h);
+    return { x, y, std::max (0, right - x), std::max (0, bottom - y) };
 }
 
-struct Area { double x = 0, y = 0, w = 0, h = 0; double right() const { return x + w; } double bottom() const { return y + h; } };
+// A rectangle in doubles, for the layout's sums.
+struct Area
+{
+    double x = 0, y = 0, w = 0, h = 0;
+    double right() const { return x + w; }
+    double bottom() const { return y + h; }
+    Area over (double k) const { return { x / k, y / k, w / k, h / k }; }
+};
 Area areaOf (draw::IntRect r) { return { (double) r.x, (double) r.y, (double) r.w, (double) r.h }; }
 Area areaOf (draw::Rect r) { return { (double) r.x, (double) r.y, (double) r.w, (double) r.h }; }
 draw::Rect rectOf (Area a) { return { (float) a.x, (float) a.y, (float) a.w, (float) a.h }; }
 
-// A screen in JUCE's graph of screens side by side (its DisplayNode).
-struct Node
+// Screens of different densities laid side by side in points. The first (the one at 0, 0,
+// or else the nearest it) is simply its pixels over its scale; each screen touching one
+// already placed goes beside it (left, right, above or below, whichever edge they share),
+// the same size in points as its own pixels over its own scale; then the ones touching
+// those, and so on. One touching none, or one at 0, 0 itself, is its pixels over its
+// scale where it is.
+class Layout
 {
-    Screen* screen = nullptr;
-    bool root = false;
-    Node* parent = nullptr;
-    Area logical;
-};
+public:
+    explicit Layout (std::vector<Screen>& screens)
+    {
+        for (auto& s : screens) slots.push_back ({ &s, s.area.x == 0.0f && s.area.y == 0.0f, false, {} });
+    }
 
-// JUCE's processDisplay: this one's place in points, from the one it touches, then theirs.
-void place (Node* current, std::vector<Node>& all)
-{
-    const auto physical = areaOf (current->screen->pixels);
-    const double scale = current->screen->scale;
-    if (! current->root)
+    void place (size_t first)
     {
-        const double w = physical.w / scale, h = physical.h / scale;
-        // The parent's area still in pixels here (as JUCE reads its logicalBounds before they're set).
-        const auto parentPixels = areaOf (current->parent->screen->area);
-        const auto parentPoints = current->parent->logical;
-        const double parentScale = current->parent->screen->scale;
-        Area a { 0, 0, w, h };
-        if (physical.right() == parentPixels.x)       { a.x = parentPoints.x - w;        a.y = physical.y / parentScale; }   // on the left
-        else if (physical.x == parentPixels.right())  { a.x = parentPoints.right();      a.y = physical.y / parentScale; }   // on the right
-        else if (physical.bottom() == parentPixels.y) { a.x = physical.x / parentScale;  a.y = parentPoints.y - h; }         // above
-        else if (physical.y == parentPixels.bottom()) { a.x = physical.x / parentScale;  a.y = parentPoints.bottom(); }      // below
-        current->logical = a;
+        auto& s = slots[first];
+        s.points = areaOf (s.screen->pixels).over (s.screen->scale);
+        s.placed = true;
+        placeAround (first);
+        for (auto& left : slots)
+            if (! left.placed)
+            {
+                left.points = areaOf (left.screen->pixels).over (left.screen->scale);
+                left.placed = true;
+            }
     }
-    else
+
+    Area pointsOf (size_t i) const { return slots[i].points; }
+
+private:
+    struct Slot
     {
-        current->logical = { physical.x / scale, physical.y / scale, physical.w / scale, physical.h / scale };
-        current->parent = current;
-    }
-    std::vector<Node*> children;
-    for (auto& n : all)
+        Screen* screen = nullptr;
+        bool atOrigin = false;
+        bool placed = false;
+        Area points;
+    };
+    std::vector<Slot> slots;
+
+    // Every screen not yet placed that shares an edge with this one claimed first, then
+    // each placed beside it in turn (and the ones beside those).
+    void placeAround (size_t i)
     {
-        if (n.parent != nullptr) continue;
-        const auto other = areaOf (n.screen->pixels);
-        if (other.x == physical.right() || other.right() == physical.x || other.y == physical.bottom() || other.bottom() == physical.y)
+        const auto pixels = areaOf (slots[i].screen->pixels);
+        std::vector<size_t> beside;
+        for (size_t j = 0; j < slots.size(); ++j)
         {
-            n.parent = current;
-            children.push_back (&n);
+            if (slots[j].placed) continue;
+            const auto other = areaOf (slots[j].screen->pixels);
+            if (other.x == pixels.right() || other.right() == pixels.x || other.y == pixels.bottom() || other.bottom() == pixels.y)
+            {
+                slots[j].placed = true;
+                beside.push_back (j);
+            }
+        }
+        for (auto j : beside)
+        {
+            if (slots[j].atOrigin) slots[j].points = areaOf (slots[j].screen->pixels).over (slots[j].screen->scale);
+            else placeBeside (j, i);
+            placeAround (j);
         }
     }
-    for (auto* c : children) place (c, all);
+
+    // Screen j beside screen i. Which edge they share is found from j's pixels and i's
+    // area as the system gave it (still in pixels at this point); along that edge, j's
+    // place is its own pixels over i's scale.
+    void placeBeside (size_t j, size_t i)
+    {
+        const auto& screen = *slots[j].screen;
+        const auto pixels = areaOf (screen.pixels);
+        const double w = pixels.w / screen.scale, h = pixels.h / screen.scale;
+        const auto neighbour = areaOf (slots[i].screen->area);
+        const auto there = slots[i].points;
+        const double theirScale = slots[i].screen->scale;
+        Area a { 0, 0, w, h };
+        if (pixels.right() == neighbour.x)        { a.x = there.x - w;              a.y = pixels.y / theirScale; }
+        else if (pixels.x == neighbour.right())   { a.x = there.right();            a.y = pixels.y / theirScale; }
+        else if (pixels.bottom() == neighbour.y)  { a.x = pixels.x / theirScale;    a.y = there.y - h; }
+        else if (pixels.y == neighbour.bottom())  { a.x = pixels.x / theirScale;    a.y = there.bottom(); }
+        slots[j].points = a;
+    }
+};
+
+// The screen to start from: the one at 0, 0, or else the nearest to it.
+size_t firstScreen (const std::vector<Screen>& d)
+{
+    for (size_t i = 0; i < d.size(); ++i)
+        if (d[i].area.x == 0.0f && d[i].area.y == 0.0f) return i;
+    float least = std::numeric_limits<float>::max();
+    size_t found = 0;
+    for (size_t i = 0; i < d.size(); ++i)
+    {
+        const float dist = distance ({ d[i].area.x, d[i].area.y }, {});
+        if (dist < least) { least = dist; found = i; }
+    }
+    return found;
 }
 } // namespace
 
@@ -111,49 +169,21 @@ std::vector<Screen> inPoints (std::vector<Screen> d)
     if (d.size() == 1)
     {
         auto& s = d.front();
-        const double k = s.scale;
-        s.area = rectOf ({ s.area.x / k, s.area.y / k, s.area.w / k, s.area.h / k });
-        s.userArea = rectOf ({ s.userArea.x / k, s.userArea.y / k, s.userArea.w / k, s.userArea.h / k });
+        s.area = rectOf (areaOf (s.area).over (s.scale));
+        s.userArea = rectOf (areaOf (s.userArea).over (s.scale));
         return d;
     }
-    std::vector<Node> nodes;
-    for (auto& s : d)
+    Layout layout (d);
+    layout.place (firstScreen (d));
+    // Each screen's usable part kept where it was on it, scaled.
+    for (size_t i = 0; i < d.size(); ++i)
     {
-        Node n;
-        n.screen = &s;
-        n.root = s.area.x == 0.0f && s.area.y == 0.0f;
-        nodes.push_back (n);
-    }
-    Node* root = nullptr;
-    for (auto& n : nodes) if (n.root) { root = &n; break; }
-    if (root == nullptr)
-    {
-        float least = std::numeric_limits<float>::max();
-        for (auto& n : nodes)
-        {
-            const float dist = distance ({ n.screen->area.x, n.screen->area.y }, {});
-            if (dist < least) { least = dist; root = &n; }
-        }
-        if (root != nullptr) root->root = true;
-    }
-    if (root == nullptr) return d;
-    place (root, nodes);
-    // A screen touching none (each scaled alone, as a thread that isn't aware of each
-    // screen's density sees them): scaled where it is.
-    for (auto& n : nodes)
-        if (n.parent == nullptr)
-        {
-            const auto p = areaOf (n.screen->pixels);
-            n.logical = { p.x / n.screen->scale, p.y / n.screen->scale, p.w / n.screen->scale, p.h / n.screen->scale };
-            n.parent = &n;
-        }
-    for (auto& n : nodes)
-    {
-        auto& s = *n.screen;
+        auto& s = d[i];
+        const auto points = layout.pointsOf (i);
         const Area user { (double) s.userArea.x - s.area.x, (double) s.userArea.y - s.area.y, s.userArea.w, s.userArea.h };
-        const Area relative { user.x / s.scale, user.y / s.scale, user.w / s.scale, user.h / s.scale };
-        s.area = rectOf (n.logical);
-        s.userArea = rectOf ({ relative.x + n.logical.x, relative.y + n.logical.y, relative.w, relative.h });
+        const auto scaled = user.over (s.scale);
+        s.area = rectOf (points);
+        s.userArea = rectOf ({ scaled.x + points.x, scaled.y + points.y, scaled.w, scaled.h });
     }
     return d;
 }
@@ -188,7 +218,7 @@ std::optional<Screen> screenFor (draw::IntRect r, const std::vector<Screen>& all
 
 draw::Point pointsOf (draw::Point p, const std::vector<Screen>& all)
 {
-    // The screen it's on in pixels (JUCE's getDisplayForPoint with isPhysical).
+    // The screen it's on in pixels, or the one whose middle is nearest; then into its points.
     float least = std::numeric_limits<float>::max();
     const Screen* on = nullptr;
     for (auto& s : all)
@@ -290,7 +320,7 @@ std::vector<Screen> screens()
         Screen s;
         s.main = m.main;
         s.dpi = m.dpi;
-        // JUCE's: the monitor's dots per inch over 96 (a standalone app's master scale cancels out).
+        // The monitor's dots per inch over 96 (Windows' own 100%); none known, the system's.
         if (s.dpi == 0.0) { s.dpi = global; s.scale = global / USER_DEFAULT_SCREEN_DPI; }
         else s.scale = s.dpi / USER_DEFAULT_SCREEN_DPI;
         s.pixels = rectOf (m.total);
@@ -337,7 +367,7 @@ Display* x()
 std::mutex& xLock() { static std::mutex m; return m; }
 
 // Kalibre's own window's scale (WindowLinux's scaleOf): GDK_SCALE, else the dots per inch
-// over 96, rounded; JUCE's reads GNOME's settings where Kalibre reads GDK_SCALE.
+// over 96, rounded.
 double scaleFor (double dpi)
 {
     if (const char* g = std::getenv ("GDK_SCALE"); g != nullptr && std::atof (g) > 0) return std::atof (g);
@@ -445,7 +475,7 @@ std::vector<Screen> screens()
         s.scale = 1;
         out.push_back (s);
     }
-    for (auto& s : out) s.userArea = s.area;   // the whole screen usable, as JUCE's on Linux
+    for (auto& s : out) s.userArea = s.area;   // the whole screen usable on Linux
     return inPoints (std::move (out));
 }
 
