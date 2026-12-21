@@ -171,3 +171,5 @@ code; then the C list looked at; then Kalibre's licence the GPL v3.**
   `kf::midi::MidiFile`, in place of a second copy of one; speakers as `ChannelSet`'s).
   Step 7: `DeviceManager` written again (choosing a card in steps: open, channels, start;
   every call to a card where it was), and `AudioDevice.h`'s notes.
+  Step 7: `Wasapi` written again (its notes; a session's news by name, the stream's thread
+  and the buffer sizes in steps of their own).

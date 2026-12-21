@@ -102,3 +102,4 @@ None yet.
 - 12 December 2026: made (0193, layer 6), tested on CI with VB-CABLE (VB-
   Audio's free virtual cable, installed by the Windows job once its
   driver's signature checks out).
+- 21 December 2026 (0201): `Wasapi.cpp`'s and `Wasapi.h`'s notes written again without JUCE, and its long steps split: a session's news by name (`News`) rather than numbers, the buffer sizes on offer (`addBufferSizes`), a device's name (`friendlyName`), and the stream's thread in steps (`readInput`, `playBlock`, `makeBuffers`), every Windows call where it was. Proved on CI's Windows.

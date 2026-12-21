@@ -1,6 +1,6 @@
-// kf::wasapi: see Wasapi.h and docs/framework/wasapi.md. Built as JUCE's WASAPI is
-// (juce_WASAPI_windows.cpp), step for step where it decides what's listed and how a
-// device opens, so the two agree; Kalibre's own words where it only moves sound.
+// kf::wasapi: see Wasapi.h and docs/framework/wasapi.md. What's listed, what each device
+// is found to do and how it opens follow the rules Kalibre's devices on Windows always
+// have (so a saved choice opens the same card the same way); the rest only moves sound.
 #include "Wasapi.h"
 
 #if defined(_WIN32)
@@ -33,16 +33,15 @@ namespace kf::wasapi
 
 namespace
 {
-// JUCE's common rates, each tried.
-// (SampleRateHelpers::getCommonSampleRates: 8000, 11025 and 12000, each doubled up to 768000.)
+// The rates each device is asked about: 8000, 11025 and 12000, each doubled up to 768000.
 constexpr double commonRates[] { 8000, 11025, 12000, 16000, 22050, 24000, 32000, 44100, 48000, 64000, 88200,
                                  96000, 128000, 176400, 192000, 256000, 352800, 384000, 512000, 705600, 768000 };
-constexpr int maxChannelsToQuery = 64;   // JUCE's AudioChannelSet::maxChannelsOfNamedLayout
+constexpr int maxChannelsToQuery = 64;   // as many as a named speaker layout has (ChannelSet)
 constexpr DWORD eventCallback = 0x40000, autoConvertPcm = 0x80000000, srcDefaultQuality = 0x8000000;
 const HRESULT bufferSizeNotAligned = MAKE_HRESULT (1, 0x889, 0x19);
 const HRESULT bufferEmpty = MAKE_HRESULT (0, 0x889, 0x1);
 
-// COM on this thread for as long as it's needed (already there on JUCE's message thread).
+// COM on this thread for as long as it's needed (already there on Kalibre's message thread).
 struct Com
 {
     HRESULT hr;
@@ -95,8 +94,8 @@ ComPtr<IMMDeviceEnumerator> enumerator()
     return e;
 }
 
-// A bounded first-in first-out of frames, as JUCE's SingleThreadedAbstractFifo: a power
-// of two, written and read in at most two pieces.
+// A ring of frames for one writer and one reader on the same thread: its size a power of
+// two, each write and read in at most two pieces (around the end and back to the start).
 struct Fifo
 {
     int size = 0, start = 0, count = 0;
@@ -160,12 +159,18 @@ std::optional<WAVEFORMATEXTENSIBLE> tryFormat (const Format& f, IAudioClient* c,
 }
 
 //==============================================================================
+// What a device's side of the stream hears: from Windows, its session going quiet or
+// active, ending (the device gone) or its format changed by another app; and from the
+// stream itself, opened (a format change heard before then is forgotten).
+enum class News { inactive, active, expired, formatChanged, opened };
+using Told = std::function<void (News)>;
+
 // Windows telling a client's session changed.
 struct SessionEvents final : public IAudioSessionEvents
 {
-    std::function<void (int)> told;   // 0 inactive, 1 active, 2 expired, 3 rate changed
+    Told told;
     LONG refs = 1;
-    explicit SessionEvents (std::function<void (int)> f) : told (std::move (f)) {}
+    explicit SessionEvents (Told f) : told (std::move (f)) {}
     HRESULT STDMETHODCALLTYPE QueryInterface (REFIID iid, void** out) override
     {
         if (iid == __uuidof (IUnknown) || iid == __uuidof (IAudioSessionEvents)) { *out = this; AddRef(); return S_OK; }
@@ -181,14 +186,14 @@ struct SessionEvents final : public IAudioSessionEvents
     HRESULT STDMETHODCALLTYPE OnGroupingParamChanged (LPCGUID, LPCGUID) override { return S_OK; }
     HRESULT STDMETHODCALLTYPE OnStateChanged (AudioSessionState s) override
     {
-        if (s == AudioSessionStateInactive) told (0);
-        else if (s == AudioSessionStateActive) told (1);
-        else if (s == AudioSessionStateExpired) told (2);
+        if (s == AudioSessionStateInactive) told (News::inactive);
+        else if (s == AudioSessionStateActive) told (News::active);
+        else if (s == AudioSessionStateExpired) told (News::expired);
         return S_OK;
     }
     HRESULT STDMETHODCALLTYPE OnSessionDisconnected (AudioSessionDisconnectReason r) override
     {
-        if (r == DisconnectReasonFormatChanged) told (3);
+        if (r == DisconnectReasonFormatChanged) told (News::formatChanged);
         return S_OK;
     }
 };
@@ -221,7 +226,7 @@ struct Endpoint
     ComPtr<IMMDevice> device;
     Mode mode;
     bool input;
-    std::function<void (int)> told;   // session events, as SessionEvents numbers them
+    Told told;   // its session's news
     HANDLE event = nullptr;
     ComPtr<IAudioClient> client;
     double sampleRate = 0, defaultSampleRate = 0;
@@ -236,7 +241,7 @@ struct Endpoint
     bool isFloat = false;
     ComPtr<IAudioSessionControl> session;
     SessionEvents* sessionEvents = nullptr;
-    // An input's: its reservoir of frames, as JUCE keeps one.
+    // An input's: the frames come in but not yet given to the callback.
     ComPtr<IAudioCaptureClient> capture;
     std::vector<unsigned char> reservoir;
     Fifo queue;
@@ -380,7 +385,8 @@ struct Endpoint
         }
     }
 
-    // The chosen channels (indices) at a rate and size, as JUCE opens them.
+    // The chosen channels (indices) at a rate and size: the device opened with channels up to
+    // the highest chosen, in the first format it takes.
     bool open (double rate, const std::vector<int>& chosen, int bufferSize)
     {
         sampleRate = rate;
@@ -397,7 +403,7 @@ struct Endpoint
         isFloat = format->Format.wFormatTag == WAVE_FORMAT_EXTENSIBLE && format->SubFormat == KSDATAFORMAT_SUBTYPE_IEEE_FLOAT;
         bytesPerSample = format->Format.wBitsPerSample / 8;
         bytesPerFrame = format->Format.nBlockAlign;
-        told (4);   // opened: a rate change noticed before this is forgotten
+        told (News::opened);
         REFERENCE_TIME latency = 0;
         if (SUCCEEDED (client->GetStreamLatency (&latency))) latencySamples = refTimeToSamples (latency, sampleRate);
         client->GetBufferSize (&actualBufferSize);
@@ -428,7 +434,8 @@ struct Endpoint
         queue.reset (0);
     }
 
-    // Samples to and from floats, as JUCE's converters scale them.
+    // Samples to and from floats: integers read over 2^(bits-1); written clipped to -1..1,
+    // 32-bit ones truncated over 2^31 - 1, the others rounded over 2^(bits-1), kept below the top.
     float sampleAt (const unsigned char* p) const
     {
         if (isFloat) { float f; std::memcpy (&f, p, 4); return f; }
@@ -459,7 +466,7 @@ struct Endpoint
         UINT32 n = 0;
         DWORD flags = 0;
         while (capture->GetBuffer (&data, &n, &flags, nullptr, nullptr) != bufferEmpty) capture->ReleaseBuffer (n);   // what came before
-        told (1);
+        told (News::active);
         return true;
     }
 
@@ -520,7 +527,7 @@ struct Endpoint
         BYTE* data = nullptr;
         if (SUCCEEDED (render->GetBuffer ((UINT32) n, &data))) render->ReleaseBuffer ((UINT32) n, AUDCLNT_BUFFERFLAGS_SILENT);
         if (FAILED (client->Start())) return false;
-        told (1);
+        told (News::active);
         return true;
     }
 
@@ -556,8 +563,8 @@ struct Endpoint
     }
 };
 
-// The two endpoints by id, as JUCE finds them; false if either asked for isn't usable.
-bool makeEndpoints (const std::string& outId, const std::string& inId, Mode mode, std::function<void (bool, int)> told,
+// The two endpoints by id, among the active ones; false if either asked for isn't usable.
+bool makeEndpoints (const std::string& outId, const std::string& inId, Mode mode, std::function<void (bool, News)> told,
                     std::unique_ptr<Endpoint>& out, std::unique_ptr<Endpoint>& in)
 {
     auto e = enumerator();
@@ -575,12 +582,43 @@ bool makeEndpoints (const std::string& outId, const std::string& inId, Mode mode
         if (id == inId && flow == eCapture) in = std::make_unique<Endpoint> (d, mode, true);
         else if (id == outId && flow == eRender) out = std::make_unique<Endpoint> (d, mode, false);
     }
-    if (in != nullptr) in->told = [told] (int k) { told (true, k); };
-    if (out != nullptr) out->told = [told] (int k) { told (false, k); };
+    if (in != nullptr) in->told = [told] (News n) { told (true, n); };
+    if (out != nullptr) out->told = [told] (News n) { told (false, n); };
     return (outId.empty() || (out != nullptr && out->ok())) && (inId.empty() || (in != nullptr && in->ok()));
 }
 
-// What the pair can do together, as JUCE's device works it out when made.
+// The buffer sizes on offer: the default, and but for shared mode the smallest too, and
+// then low latency's steps from the smallest, or exclusive mode's sizes from 64 to 2048
+// (in 32s to 512, 64s to 1024, then 128s) at or above the smallest.
+void addBufferSizes (Description& d, Mode mode, int lowLatencyMax, int lowLatencyMultiple)
+{
+    auto add = [&] (int s)
+    {
+        if (std::find (d.bufferSizes.begin(), d.bufferSizes.end(), s) != d.bufferSizes.end()) return;
+        d.bufferSizes.push_back (s);
+        std::sort (d.bufferSizes.begin(), d.bufferSizes.end());
+    };
+    add (d.defaultBufferSize);
+    if (mode == Mode::shared) return;
+    if (d.minBufferSize != d.defaultBufferSize) add (d.minBufferSize);
+    if (isLowLatency (mode))
+    {
+        for (int size = d.minBufferSize; size < lowLatencyMax && lowLatencyMultiple > 0;)
+        {
+            size += lowLatencyMultiple;
+            add (size);
+        }
+        return;
+    }
+    for (int i = 0, n = 64; i < 40; ++i)
+    {
+        if (n >= d.minBufferSize && n <= 2048) add (n);
+        n += n < 512 ? 32 : n < 1024 ? 64 : 128;
+    }
+}
+
+// What the pair can do together: the lower of their default rates, the larger of their
+// buffer sizes, the rates both have (or, where Windows converts, either has).
 Description summarise (Endpoint* out, Endpoint* in, Mode mode)
 {
     Description d;
@@ -619,21 +657,30 @@ Description summarise (Endpoint* out, Endpoint* in, Mode mode)
     d.ins = in != nullptr ? in->maxNumChannels : 0;
     d.outRate = out != nullptr ? out->defaultSampleRate : 0;
     d.inRate = in != nullptr ? in->defaultSampleRate : 0;
-    auto add = [&] (int s) { if (std::find (d.bufferSizes.begin(), d.bufferSizes.end(), s) == d.bufferSizes.end()) { d.bufferSizes.push_back (s); std::sort (d.bufferSizes.begin(), d.bufferSizes.end()); } };
-    add (d.defaultBufferSize);
-    if (mode == Mode::shared) return d;
-    if (d.minBufferSize != d.defaultBufferSize) add (d.minBufferSize);
-    if (isLowLatency (mode))
-    {
-        for (int size = d.minBufferSize; size < lowLatencyMax && lowLatencyMultiple > 0;) { size += lowLatencyMultiple; add (size); }
-    }
-    else
-        for (int i = 0, n = 64; i < 40; ++i)
-        {
-            if (n >= d.minBufferSize && n <= 2048) add (n);
-            n += n < 512 ? 32 : n < 1024 ? 64 : 128;
-        }
+    addBufferSizes (d, mode, lowLatencyMax, lowLatencyMultiple);
     return d;
+}
+
+// The name Windows shows for a device (PKEY_Device_FriendlyName); nullopt where its
+// properties can't be read.
+std::optional<std::string> friendlyName (IMMDevice* d)
+{
+    ComPtr<IPropertyStore> props;
+    if (FAILED (d->OpenPropertyStore (STGM_READ, props.GetAddressOf()))) return std::nullopt;
+    std::string name;
+    PROPVARIANT v;
+    PropVariantInit (&v);
+    const PROPERTYKEY key = { { 0xa45c254e, 0xdf1c, 0x4efd, { 0x80, 0x20, 0x67, 0xd1, 0x46, 0xa8, 0x50, 0xe0 } }, 14 };
+    if (SUCCEEDED (props->GetValue (key, &v)) && v.vt == VT_LPWSTR) name = utf8 (v.pwszVal);
+    PropVariantClear (&v);
+    return name;
+}
+
+// An id and name put in a list: the default first, the rest in Windows' order.
+void addTo (std::vector<std::string>& ids, std::vector<std::string>& names, const std::string& id, const std::string& name, bool isDefault)
+{
+    ids.insert (isDefault ? ids.begin() : ids.end(), id);
+    names.insert (isDefault ? names.begin() : names.end(), name);
 }
 } // namespace
 
@@ -660,30 +707,11 @@ Listing list()
         DWORD state = 0;
         if (FAILED (d->GetState (&state)) || state != DEVICE_STATE_ACTIVE) continue;
         const auto id = idOf (d.Get());
-        std::string name;
-        {
-            ComPtr<IPropertyStore> props;
-            if (FAILED (d->OpenPropertyStore (STGM_READ, props.GetAddressOf()))) continue;
-            PROPVARIANT v;
-            PropVariantInit (&v);
-            const PROPERTYKEY friendlyName = { { 0xa45c254e, 0xdf1c, 0x4efd, { 0x80, 0x20, 0x67, 0xd1, 0x46, 0xa8, 0x50, 0xe0 } }, 14 };
-            if (SUCCEEDED (props->GetValue (friendlyName, &v)) && v.vt == VT_LPWSTR) name = utf8 (v.pwszVal);
-            PropVariantClear (&v);
-        }
+        const auto name = friendlyName (d.Get());
+        if (! name) continue;
         const auto flow = flowOf (d.Get());
-        // The default first; the rest in Windows' order.
-        if (flow == eRender)
-        {
-            const bool first = id == defaultOut;
-            l.outIds.insert (first ? l.outIds.begin() : l.outIds.end(), id);
-            l.outNames.insert (first ? l.outNames.begin() : l.outNames.end(), name);
-        }
-        else if (flow == eCapture)
-        {
-            const bool first = id == defaultIn;
-            l.inIds.insert (first ? l.inIds.begin() : l.inIds.end(), id);
-            l.inNames.insert (first ? l.inNames.begin() : l.inNames.end(), name);
-        }
+        if (flow == eRender) addTo (l.outIds, l.outNames, id, *name, id == defaultOut);
+        else if (flow == eCapture) addTo (l.inIds, l.inNames, id, *name, id == defaultIn);
     }
     return l;
 }
@@ -713,7 +741,7 @@ Description describe (const std::string& outputId, const std::string& inputId, M
 {
     Com com;
     std::unique_ptr<Endpoint> out, in;
-    if (! makeEndpoints (outputId, inputId, mode, [] (bool, int) {}, out, in)) return {};
+    if (! makeEndpoints (outputId, inputId, mode, [] (bool, News) {}, out, in)) return {};
     return summarise (out.get(), in.get(), mode);
 }
 
@@ -736,22 +764,56 @@ struct Stream::Impl
     std::vector<const float*> insPtrs;
     std::vector<float*> insWrite, outsPtrs;
 
-    // Session news, as JUCE's device takes it.
-    void told (bool byInput, int kind)
+    // A side's news, kept in the flags the stream's thread reads.
+    void told (bool byInput, News news)
     {
-        if (kind == 4) flags.fetch_and (~(byInput ? flagInputRateChanged : flagOutputRateChanged));
-        else if (kind == 3) flags.fetch_or (byInput ? flagInputRateChanged : flagOutputRateChanged);
-        else if (kind == 0) flags.fetch_and (~(byInput ? flagInputActive : flagOutputActive));
-        else if (kind == 1) flags.fetch_or (byInput ? flagInputActive : flagOutputActive);
-        else if (kind == 2) flags.fetch_or (flagShutdown);
+        const int rateChanged = byInput ? flagInputRateChanged : flagOutputRateChanged;
+        const int active = byInput ? flagInputActive : flagOutputActive;
+        switch (news)
+        {
+            case News::opened:        flags.fetch_and (~rateChanged); break;
+            case News::formatChanged: flags.fetch_or (rateChanged); break;
+            case News::inactive:      flags.fetch_and (~active); break;
+            case News::active:        flags.fetch_or (active); break;
+            case News::expired:       flags.fetch_or (flagShutdown); break;
+        }
     }
 
+    enum class Step { play, waitMore, finish };
+
+    // The input's block: with no output, waited for until a whole block has come (finish
+    // after a second of nothing); with one in exclusive mode, what's come taken if any.
+    Step readInput()
+    {
+        if (out == nullptr)
+        {
+            if (WaitForSingleObject (in->event, 1000) == WAIT_TIMEOUT) return Step::finish;
+            in->takeFromDevice();
+            if (in->framesInReservoir() < bufferSize) return Step::waitMore;
+        }
+        else if (isExclusive (mode) && WaitForSingleObject (in->event, 0) == WAIT_OBJECT_0)
+            in->takeFromDevice();
+        in->giveFromReservoir (insWrite.data(), (int) insWrite.size(), bufferSize);
+        return Step::play;
+    }
+
+    // The callback's block, or silence while it isn't started (or stop() holds the lock).
+    void playBlock()
+    {
+        std::unique_lock<std::mutex> l (callbackLock, std::try_to_lock);
+        if (l.owns_lock() && (flags.load() & flagStarted) != 0 && callback)
+            callback (insPtrs.data(), (int) insWrite.size(), outsPtrs.data(), (int) outsPtrs.size(), bufferSize);
+        else
+            for (auto* o : outsPtrs) std::fill (o, o + bufferSize, 0.0f);
+    }
+
+    // The stream's thread, at Windows' "Pro Audio" priority: a block at a time while either
+    // side is active, until stopped or the device goes or changes its rate (then told).
     void run()
     {
         Com com (COINIT_MULTITHREADED);
         DWORD task = 0;
         if (HANDLE h = AvSetMmThreadCharacteristicsW (L"Pro Audio", &task)) AvSetMmThreadPriority (h, AVRT_PRIORITY_NORMAL);
-        const int numIns = (int) insWrite.size(), numOuts = (int) outsPtrs.size();
         while (! stopping.load())
         {
             const int f = flags.load();
@@ -764,26 +826,32 @@ struct Stream::Impl
             if (! inActive && ! outActive) { Sleep (1); continue; }
             if (inActive)
             {
-                if (out == nullptr)
-                {
-                    if (WaitForSingleObject (in->event, 1000) == WAIT_TIMEOUT) break;
-                    in->takeFromDevice();
-                    if (in->framesInReservoir() < bufferSize) continue;
-                }
-                else if (isExclusive (mode) && WaitForSingleObject (in->event, 0) == WAIT_OBJECT_0)
-                    in->takeFromDevice();
-                in->giveFromReservoir (insWrite.data(), numIns, bufferSize);
+                const auto step = readInput();
+                if (step == Step::finish) break;
+                if (step == Step::waitMore) continue;
             }
-            {
-                std::unique_lock<std::mutex> l (callbackLock, std::try_to_lock);
-                if (l.owns_lock() && (flags.load() & flagStarted) != 0 && callback)
-                    callback (insPtrs.data(), numIns, outsPtrs.data(), numOuts, bufferSize);
-                else
-                    for (auto* o : outsPtrs) std::fill (o, o + bufferSize, 0.0f);
-            }
-            if (outActive) out->give (outsPtrs.data(), numOuts, bufferSize, in.get(), stopping);
+            playBlock();
+            if (outActive) out->give (outsPtrs.data(), (int) outsPtrs.size(), bufferSize, in.get(), stopping);
         }
         running = false;
+    }
+
+    // Each chosen channel's buffer, made now, not on the thread (32 frames to spare).
+    void makeBuffers()
+    {
+        const int numIns = in != nullptr ? (int) in->channelMaps.size() : 0;
+        const int numOuts = out != nullptr ? (int) out->channelMaps.size() : 0;
+        insData.assign ((size_t) std::max (1, numIns), std::vector<float> ((size_t) bufferSize + 32, 0.0f));
+        outsData.assign ((size_t) std::max (1, numOuts), std::vector<float> ((size_t) bufferSize + 32, 0.0f));
+        insPtrs.clear();
+        insWrite.clear();
+        outsPtrs.clear();
+        for (int i = 0; i < numIns; ++i)
+        {
+            insPtrs.push_back (insData[(size_t) i].data());
+            insWrite.push_back (insData[(size_t) i].data());
+        }
+        for (int i = 0; i < numOuts; ++i) outsPtrs.push_back (outsData[(size_t) i].data());
     }
 };
 
@@ -800,7 +868,7 @@ std::string Stream::open (const std::string& outputId, const std::string& inputI
     m.in.reset();
     m.out.reset();
     auto* self = &m;
-    if (! makeEndpoints (outputId, inputId, mode, [self] (bool byInput, int kind) { self->told (byInput, kind); }, m.out, m.in))
+    if (! makeEndpoints (outputId, inputId, mode, [self] (bool byInput, News news) { self->told (byInput, news); }, m.out, m.in))
         return "The audio device isn't there.";
     const auto d = summarise (m.out.get(), m.in.get(), mode);
     if (d.rates.empty() && m.in != nullptr && m.out != nullptr) return "The input and output devices don't share a common sample rate!";
@@ -817,13 +885,7 @@ std::string Stream::open (const std::string& outputId, const std::string& inputI
         }
         m.bufferSize = (int) (m.out != nullptr ? m.out->actualBufferSize : m.in->actualBufferSize);
     }
-    // Each chosen channel's buffer, made now, not on the thread.
-    const int numIns = m.in != nullptr ? (int) m.in->channelMaps.size() : 0, numOuts = m.out != nullptr ? (int) m.out->channelMaps.size() : 0;
-    m.insData.assign ((size_t) std::max (1, numIns), std::vector<float> ((size_t) m.bufferSize + 32, 0.0f));
-    m.outsData.assign ((size_t) std::max (1, numOuts), std::vector<float> ((size_t) m.bufferSize + 32, 0.0f));
-    m.insPtrs.clear(); m.insWrite.clear(); m.outsPtrs.clear();
-    for (int i = 0; i < numIns; ++i) { m.insPtrs.push_back (m.insData[(size_t) i].data()); m.insWrite.push_back (m.insData[(size_t) i].data()); }
-    for (int i = 0; i < numOuts; ++i) m.outsPtrs.push_back (m.outsData[(size_t) i].data());
+    m.makeBuffers();
     if (m.in != nullptr) ResetEvent (m.in->event);
     if (m.out != nullptr) ResetEvent (m.out->event);
     m.flags.fetch_and (~(Impl::flagShutdown | Impl::flagInputRateChanged | Impl::flagOutputRateChanged));
