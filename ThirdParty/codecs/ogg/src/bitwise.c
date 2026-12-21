@@ -20,7 +20,7 @@
 #include <string.h>
 #include <stdlib.h>
 #include <limits.h>
-#include "../include/ogg/ogg.h"
+#include <ogg/ogg.h>
 
 #define BUFFER_INCREMENT 256
 

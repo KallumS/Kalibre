@@ -251,17 +251,23 @@ reading only and shared, so others may read or even delete it while it's
 mapped (on Windows deleting waits until the map is closed). Big-endian and little-endian files are
 both read on any machine.
 
-How the codecs sit beside JUCE's own copy: JUCE builds libFLAC and libogg
-as C, with their names global (`FLAC__stream_decoder_new`), and libvorbis
-as C++ inside `juce::OggVorbisNamespace`. Two copies with the same global
-names can't be in one program, so Kalibre's copy has "kf_" put in front
-of every global name (`kf_FLAC__stream_decoder_new`) by
-`Source/Framework/codecs/CodecNames.h`, and its libvorbis is built inside
-`kf::vorbis`. `CodecNames.h` is made by `tools/codec_names.py`, which
-builds the codec files for both kinds of Mac processor and lists their
+How the codecs are built: libFLAC, libogg and libvorbis are their releases'
+own files (`ThirdParty/codecs`, each library's `UPSTREAM.txt`), built as C:
+FLAC in two pieces (`codecs/KfFlac.c`, `KfFlacEncoder.c`), Ogg in one
+(`KfOgg.c`), and each of Vorbis's 21 files on its own, as libvorbis's own
+build does (two of them define the same name, so they can't share one).
+Every one of them reads `codecs/CodecSettings.h` first, which sets them up
+(FLAC's processor-specific code, Vorbis's rounding; Vorbis's files read C's
+`<tgmath.h>` next, so their sums on floats are done in float, as when they
+were built as C++) and puts "kf_" in front
+of every global name (`kf_FLAC__stream_decoder_new`, `kf_ov_open_callbacks`)
+through `Source/Framework/codecs/CodecNames.h`, so no other copy in the
+program can meet them. `CodecNames.h` is made by `tools/codec_names.py`,
+which builds the codec files for both kinds of Mac processor and lists their
 names with `nm` (and reads the Windows-only file's names from its source).
-The settings they're built with are JUCE's (`codecs/CodecSettings.h`, from
-`juce_flac_config.h`). minimp3 (`codecs/KfMp3.c`, fetched by
+libvorbis has two changes of Kalibre's own, marked in its files, so it plays
+and writes as Kalibre's copy always has: the same rounding on every system,
+and a seek's first-page case (`ThirdParty/codecs/vorbis/UPSTREAM.txt`). minimp3 (`codecs/KfMp3.c`, fetched by
 `cmake/App.cmake` at a fixed commit) is built into `KalibreCodecs` too,
 its names made "kf_" by `codecs/KfMp3.h`. libopus and opusfile
 (`codecs/KfOpus.c`, `KfOpusFile.c`) are JUCE's files, included in JUCE's
@@ -273,7 +279,7 @@ Opus writer (`ThirdParty/codecs/opus/libopusenc`, copied from JUCE's on 20
 December), is built after opusfile in `KfOpusFile.c` with JUCE's settings
 (its resampler's names `libopusenc_`, its `ogg_page_checksum_set` and
 `shift_buffer` renamed), as `juce_audio_formats_opusfile.c` builds it.
-Vorbis's encoder is in `KfVorbis.cpp` already (it includes `vorbisenc.c`).
+Vorbis's encoder is among its 21 files (`vorbisenc.c`).
 
 The system's decoders: on the Mac, Core Audio (`AudioToolbox`, which
 `KalibreFramework` links), reading the file through Kalibre's own source,
@@ -440,3 +446,10 @@ plain-ASCII names in `kf::String` no longer copies them, [text.md](text.md)).
 - 21 December 2026 (0201, Build 929): Intel's Opus answers kept, from the
   first Intel run since (`opus-made-up-`, `open-any-` and
   `ogg-opus-written-windows-other.txt`); either set passes on Windows.
+- 21 December 2026 (0201, step 11): FLAC, libogg and libvorbis put back to
+  their releases' files (compared with each, downloaded from xiph.org at the
+  musician's yes): JUCE's changes out, its renamed and moved files back in
+  their places, Vorbis built as C one file at a time (with `<tgmath.h>`, its
+  float sums in float as before); Kalibre's two changes
+  to Vorbis (its rounding, a seek's first-page case) kept, marked, so every
+  kept answer stays.

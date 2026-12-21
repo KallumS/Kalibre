@@ -78,11 +78,11 @@ set(KALIBRE_LV2 ${CMAKE_CURRENT_SOURCE_DIR}/ThirdParty/lv2)
 set(KALIBRE_LV2_INCLUDES ${KALIBRE_LV2} ${KALIBRE_LV2}/lv2 ${KALIBRE_LV2}/serd ${KALIBRE_LV2}/sord
                          ${KALIBRE_LV2}/sratom ${KALIBRE_LV2}/lilv ${KALIBRE_LV2}/zix)
 
-# Kalibre's own copy of FLAC, libogg and libvorbis (0195, layer 4): the
-# sources JUCE carried (ThirdParty/codecs since 0199 layer 7), built as Kalibre's library with every global name
-# made "kf_..." (Source/Framework/codecs/CodecNames.h, tools/codec_names.py),
-# so it and JUCE's copy could be in one program while JUCE was. Only the app build has them
-# (the core build fetches nothing); kf::audio reads FLAC and Ogg with them.
+# Kalibre's own copy of FLAC, libogg and libvorbis (0195, layer 4): their releases'
+# files (ThirdParty/codecs, each library's UPSTREAM.txt), built as Kalibre's library with
+# every global name made "kf_..." (Source/Framework/codecs/CodecNames.h,
+# tools/codec_names.py). Only the app build has them (the core build fetches nothing);
+# kf::audio reads FLAC and Ogg with them.
 # minimp3 (CC0), a small MP3 frame decoder, downloaded with the musician's
 # yes (12 December): MP3 where the system has no decoder of its own that
 # JUCE uses (Linux, and Windows, where JUCE reads MP3 itself). Pinned to one
@@ -95,11 +95,42 @@ if(NOT minimp3_POPULATED)
     FetchContent_Populate(minimp3)
 endif()
 
+# Each library's own include folders, as its own build has them: FLAC's public and private
+# headers, Ogg's and Vorbis's public ones, and Ogg's config_types.h made from its own
+# config_types.h.in as libogg's build makes it (the standard sized types of <stdint.h>).
+set(_kalibre_codecs ${CMAKE_CURRENT_SOURCE_DIR}/ThirdParty/codecs)
+set(_kalibre_made_codecs ${CMAKE_CURRENT_BINARY_DIR}/kalibre-codecs)
+set(INCLUDE_INTTYPES_H 0)
+set(INCLUDE_STDINT_H 1)
+set(INCLUDE_SYS_TYPES_H 0)
+set(SIZE16 int16_t)
+set(USIZE16 uint16_t)
+set(SIZE32 int32_t)
+set(USIZE32 uint32_t)
+set(SIZE64 int64_t)
+set(USIZE64 uint64_t)
+configure_file(${_kalibre_codecs}/ogg/include/ogg/config_types.h.in ${_kalibre_made_codecs}/ogg/config_types.h @ONLY)
+set(KALIBRE_CODEC_INCLUDES ${_kalibre_codecs}/flac/include ${_kalibre_codecs}/flac/src/libFLAC/include
+    ${_kalibre_codecs}/ogg/include ${_kalibre_codecs}/vorbis/include ${_kalibre_made_codecs})
+# libvorbis's files, each built on its own as libvorbis's build does (they can't share one:
+# two of them define the same name), each opened by a file made here that reads
+# CodecSettings.h first, so its names are "kf_..." too, and then C's <tgmath.h>, so a sum
+# on a float (sqrt, log, exp, pow...) is done in float, as Kalibre's copy always did it
+# (it was built as C++, whose maths does so): without it, 6 of 156 Vorbis files written
+# came out differently, and the made-up files read from them.
+set(_kalibre_vorbis analysis bitrate block codebook envelope floor0 floor1 info lpc lsp mapping0 mdct psy
+    registry res0 sharedbook smallft synthesis vorbisenc vorbisfile window)
+set(_kalibre_vorbis_made)
+foreach(_f IN LISTS _kalibre_vorbis)
+    file(CONFIGURE OUTPUT ${_kalibre_made_codecs}/vorbis/${_f}.c CONTENT
+        "// Made by cmake/App.cmake: libvorbis's ${_f}.c, with Kalibre's settings first.\n#include \"CodecSettings.h\"\n#include <tgmath.h>\n#include \"${_kalibre_codecs}/vorbis/lib/${_f}.c\"\n")
+    list(APPEND _kalibre_vorbis_made ${_kalibre_made_codecs}/vorbis/${_f}.c)
+endforeach()
+
 add_library(KalibreCodecs STATIC
     Source/Framework/codecs/KfFlac.c
     Source/Framework/codecs/KfFlacEncoder.c
     Source/Framework/codecs/KfOgg.c
-    Source/Framework/codecs/KfVorbis.cpp
     Source/Framework/codecs/KfMp3.c
     Source/Framework/codecs/KfOpus.c
     Source/Framework/codecs/KfOpusFile.c)
@@ -113,7 +144,12 @@ list(TRANSFORM KALIBRE_ZLIB_FILES APPEND .c)
 target_sources(KalibreCodecs PRIVATE ${KALIBRE_ZLIB_FILES})
 set_source_files_properties(${KALIBRE_ZLIB_FILES} PROPERTIES
     COMPILE_DEFINITIONS "Z_PREFIX=1;ZLIB_CONST=1;HAVE_MEMCPY=1;z_errmsg=kf_z_errmsg")
-target_include_directories(KalibreCodecs PRIVATE Source/Framework/codecs ThirdParty/codecs ThirdParty ${minimp3_SOURCE_DIR})
+target_sources(KalibreCodecs PRIVATE ${_kalibre_vorbis_made})
+# Its lib folder too, as libvorbis's build has it (modes/setup_44.h reads "modes/floor_all.h").
+set_source_files_properties(${_kalibre_vorbis_made} PROPERTIES INCLUDE_DIRECTORIES ${_kalibre_codecs}/vorbis/lib
+    COMPILE_OPTIONS $<$<C_COMPILER_ID:MSVC>:/std:c11>)   # MSVC has <tgmath.h> from C11 only
+target_include_directories(KalibreCodecs PRIVATE Source/Framework/codecs ThirdParty/codecs ThirdParty ${minimp3_SOURCE_DIR}
+    ${KALIBRE_CODEC_INCLUDES})
 target_compile_features(KalibreCodecs PRIVATE cxx_std_20)
 set_target_properties(KalibreCodecs PROPERTIES POSITION_INDEPENDENT_CODE ON)
 if(MSVC)
@@ -123,7 +159,7 @@ else()
 endif()
 target_sources(KalibreFramework PRIVATE Source/Framework/AudioCodecs.cpp Source/Framework/AudioMp3.cpp)
 set_source_files_properties(Source/Framework/AudioCodecs.cpp PROPERTIES
-    INCLUDE_DIRECTORIES "${CMAKE_CURRENT_SOURCE_DIR}/Source/Framework/codecs;${CMAKE_CURRENT_SOURCE_DIR}/ThirdParty/codecs")
+    INCLUDE_DIRECTORIES "${CMAKE_CURRENT_SOURCE_DIR}/Source/Framework/codecs;${CMAKE_CURRENT_SOURCE_DIR}/ThirdParty/codecs;${KALIBRE_CODEC_INCLUDES}")
 set_source_files_properties(Source/Framework/AudioMp3.cpp PROPERTIES
     INCLUDE_DIRECTORIES "${CMAKE_CURRENT_SOURCE_DIR}/Source/Framework/codecs;${minimp3_SOURCE_DIR}")
 # Zip files and zlib (0199, layer 6, piece 4): on Kalibre's copy of zlib (ThirdParty/zlib,

@@ -6,10 +6,10 @@ where each came from, are gathered when Kalibre is built into `Licences.txt`
 
 | Folder | What | Version | Licence | From |
 | --- | --- | --- | --- | --- |
-| `codecs/flac` | FLAC's decoder and encoder | 1.5.0 | BSD-3-Clause (`Flac Licence.txt`) | the copy JUCE 9.0.5 carried (its `JUCE_UPSTREAM.txt` says what it changed) |
+| `codecs/flac` | FLAC's decoder and encoder | 1.5.0 | BSD-3-Clause (`COPYING.Xiph`) | the release from xiph.org, unchanged (21 December 2026; `UPSTREAM.txt`) |
 | `codecs/ogg` | libogg | 1.3.6 | BSD-3-Clause (`COPYING`) | the same |
-| `codecs/vorbis` | libvorbis | 1.3.7 | BSD-3-Clause (`COPYING`) | the same |
-| `codecs/opus/opus` | libopus | 1.6.1 | BSD-3-Clause (`COPYING`) | the same |
+| `codecs/vorbis` | libvorbis | 1.3.7 | BSD-3-Clause (`COPYING`) | the release from xiph.org, with two changes of Kalibre's own (`UPSTREAM.txt`) |
+| `codecs/opus/opus` | libopus | 1.6.1 | BSD-3-Clause (`COPYING`) | the copy JUCE 9.0.5 carried, its include lines made relative (`JUCE_UPSTREAM.txt`) |
 | `codecs/opus/opusfile` | opusfile | 0.12+ | BSD-3-Clause (`COPYING`) | the same |
 | `codecs/opus/libopusenc` | libopusenc, Opus's writer, with its Speex resampler | 0.3 | BSD-3-Clause (`COPYING`) | the same (20 December, piece 8: for Kalibre's own Opus writer) |
 | `zlib` | zlib | 1.4 (updated 21 December 2026 from JUCE's 1.3.2) | zlib (`LICENSE`) | zlib.net, unchanged (`UPSTREAM.txt`) |
@@ -22,4 +22,7 @@ where each came from, are gathered when Kalibre is built into `Licences.txt`
 | `InstantVirtualInstrument`, `ScaleView` | the family's own plug-ins, the originals Kalibre's copies follow (built into the tests while JUCE was here; since 0199 layer 7, piece 9, kept for `tools/update_engines.py` only, their answers kept in `Tests/App/References/ivi/` and `family/`) | | GPL-3.0 | KallumS |
 
 Copied into Kalibre on 16 December 2026 (0199, layer 7, piece 1) so the build
-no longer reaches into JUCE's download for them: the same files, byte for byte.
+no longer reaches into JUCE's download for them: the same files, byte for byte. On 21
+December (0201, step 11) FLAC, libogg, libvorbis, zlib and the VST3 SDK were
+put back to their makers' own files, compared with each release, and JUCE's
+changes to them taken out.

@@ -16,7 +16,7 @@
 
 #ifndef _V_RANDOM_H_
 #define _V_RANDOM_H_
-#include "../include/vorbis/codec.h"
+#include "vorbis/codec.h"
 
 extern void *_vorbis_block_alloc(vorbis_block *vb,long bytes);
 extern void _vorbis_block_ripcord(vorbis_block *vb);
@@ -51,3 +51,7 @@ extern void _VDBG_free(void *ptr,char *file,long line);
 #endif
 
 #endif
+
+
+
+

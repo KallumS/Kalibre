@@ -26,19 +26,17 @@
 #include "CodecNames.h"
 #define FLAC__NO_DLL 1
 
+#define OV_EXCLUDE_STATIC_CALLBACKS 1   // vorbisfile.h's ready-made callbacks for C's files: Kalibre gives its own
+
 extern "C"
 {
- #include "flac/all.h"
- #include "ogg/include/ogg/ogg.h"
+ #include "FLAC/all.h"
+ #include "ogg/ogg.h"
  #include "opus/opusfile/include/opusfile.h"
  #include "opus/libopusenc/include/opusenc.h"
-}
-
-namespace kf::vorbis
-{
- #include "vorbis/include/vorbis/vorbisenc.h"
- #include "vorbis/include/vorbis/codec.h"
- #include "vorbis/include/vorbis/vorbisfile.h"
+ #include "vorbis/vorbisenc.h"
+ #include "vorbis/codec.h"
+ #include "vorbis/vorbisfile.h"
 }
 
 namespace kf::audio
@@ -332,34 +330,34 @@ struct OggCodec final : StreamCodec
     {
         reader.sampleRate = 0;
         reader.usesFloatingPointData = true;
-        vorbis::ov_callbacks callbacks {};
+        ov_callbacks callbacks {};
         callbacks.read_func = read;
         callbacks.seek_func = seekTo;
         callbacks.close_func = close;
         callbacks.tell_func = tellAt;
-        if (vorbis::ov_open_callbacks (&in, &file, nullptr, 0, callbacks) != 0) return;
+        if (ov_open_callbacks (&in, &file, nullptr, 0, callbacks) != 0) return;
 
-        auto* comment = vorbis::ov_comment (&file, -1);
+        auto* comment = ov_comment (&file, -1);
         for (const auto& [name, tag] : oggTags)
-            if (const char* value = vorbis::vorbis_comment_query (comment, tag, 0)) reader.metadata[String (name)] = oggTagText (value);
-        const auto* info = vorbis::ov_info (&file, -1);
-        reader.lengthInSamples = (uint32_t) vorbis::ov_pcm_total (&file, -1);   // only 32 bits of it, as Kalibre always has
+            if (const char* value = vorbis_comment_query (comment, tag, 0)) reader.metadata[String (name)] = oggTagText (value);
+        const auto* info = ov_info (&file, -1);
+        reader.lengthInSamples = (uint32_t) ov_pcm_total (&file, -1);   // only 32 bits of it, as Kalibre always has
         reader.numChannels = (unsigned int) info->channels;
         reader.bitsPerSample = 16;
         reader.sampleRate = (double) info->rate;
         room.setSize ((int) reader.numChannels, (int) std::min<long long> (reader.lengthInSamples, 4096));
     }
 
-    ~OggCodec() override { vorbis::ov_clear (&file); }
+    ~OggCodec() override { ov_clear (&file); }
 
-    long long tell() override { return vorbis::ov_pcm_tell (&file); }
-    void seek (long long sample) override { vorbis::ov_pcm_seek (&file, sample); }
+    long long tell() override { return ov_pcm_tell (&file); }
+    void seek (long long sample) override { ov_pcm_seek (&file, sample); }
 
     int decode (int offset, int n) override
     {
         float** channels = nullptr;
         int bitStream = 0;
-        const auto got = (int) vorbis::ov_read_float (&file, &channels, n, &bitStream);
+        const auto got = (int) ov_read_float (&file, &channels, n, &bitStream);
         if (got <= 0) return got;
         for (int i = std::min ((int) reader.numChannels, room.channels); --i >= 0;)
             std::memcpy (room.channel (i) + offset, channels[i], (size_t) got * sizeof (float));
@@ -373,7 +371,7 @@ struct OggCodec final : StreamCodec
     static long tellAt (void* source) { return (long) in (source).position; }
 
     Reader& reader;
-    vorbis::OggVorbis_File file {};
+    OggVorbis_File file {};
 };
 
 //==============================================================================
@@ -559,7 +557,6 @@ struct OggVorbisEncoder final : Writer::Encoder
 {
     OggVorbisEncoder (Writer::Sink& s, const WriterOptions& o) : sink (s), channels (std::max (0, o.numChannels))
     {
-        using namespace kf::vorbis;
         vorbis_info_init (&info);
         if (vorbis_encode_init_vbr (&info, o.numChannels, (long) o.sampleRate, std::clamp ((float) o.qualityOptionIndex * 0.1f, 0.0f, 1.0f)) != 0)
         {
@@ -583,7 +580,6 @@ struct OggVorbisEncoder final : Writer::Encoder
     {
         if (! ok) return;
         encode (0);   // none: the end of the stream
-        using namespace kf::vorbis;
         ogg_stream_clear (&stream);
         vorbis_block_clear (&block);
         vorbis_dsp_clear (&state);
@@ -596,7 +592,7 @@ struct OggVorbisEncoder final : Writer::Encoder
         if (numSamples > 0)
         {
             const double toFloat = 1.0 / 0x80000000u;
-            float** const into = kf::vorbis::vorbis_analysis_buffer (&state, numSamples);
+            float** const into = vorbis_analysis_buffer (&state, numSamples);
             for (int i = channelsGiven (data, channels); --i >= 0;)
                 if (float* d = into[i])
                     for (int j = 0; j < numSamples; ++j) d[j] = (float) (data[i][j] * toFloat);
@@ -608,7 +604,6 @@ struct OggVorbisEncoder final : Writer::Encoder
     // The samples given to the analysis, every block it makes encoded, every page written.
     void encode (int numSamples)
     {
-        using namespace kf::vorbis;
         vorbis_analysis_wrote (&state, numSamples);
         while (vorbis_analysis_blockout (&state, &block) == 1)
         {
@@ -638,10 +633,10 @@ struct OggVorbisEncoder final : Writer::Encoder
     ogg_stream_state stream {};
     ogg_page page {};
     ogg_packet packet {};
-    kf::vorbis::vorbis_info info {};
-    kf::vorbis::vorbis_comment comment {};
-    kf::vorbis::vorbis_dsp_state state {};
-    kf::vorbis::vorbis_block block {};
+    vorbis_info info {};
+    vorbis_comment comment {};
+    vorbis_dsp_state state {};
+    vorbis_block block {};
 };
 
 struct OpusFileEncoder final : Writer::Encoder

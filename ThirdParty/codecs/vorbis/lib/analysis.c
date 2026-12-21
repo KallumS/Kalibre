@@ -17,8 +17,8 @@
 #include <stdio.h>
 #include <string.h>
 #include <math.h>
-#include "../../ogg/include/ogg/ogg.h"
-#include "../include/vorbis/codec.h"
+#include <ogg/ogg.h>
+#include "vorbis/codec.h"
 #include "codec_internal.h"
 #include "registry.h"
 #include "scales.h"
@@ -28,7 +28,7 @@
 /* decides between modes, dispatches to the appropriate mapping. */
 int vorbis_analysis(vorbis_block *vb, ogg_packet *op){
   int ret,i;
-  vorbis_block_internal *vbi=(vorbis_block_internal *)vb->internal;
+  vorbis_block_internal *vbi=vb->internal;
 
   vb->glue_bits=0;
   vb->time_bits=0;
@@ -106,3 +106,14 @@ void _analysis_output(char *base,int i,float *v,int n,int bark,int dB,
 }
 
 #endif
+
+
+
+
+
+
+
+
+
+
+

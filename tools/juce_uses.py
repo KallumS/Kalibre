@@ -142,9 +142,6 @@ NOT_JUCES = {
     "Source/Engine/AuHost.mm": {"AudioUnitEvent"},             # Apple's AudioToolbox type
     "Source/Engine/LadspaAbi.h": {"Gain"},                     # a parameter's name in LADSPA's own interface
     "Source/App/Browser.h": {"Plugins"},                       # the browser's own tab
-    # The copy of libvorbis JUCE carried (ThirdParty/codecs, kept to the byte) names these two,
-    # JUCE's own lines in it; Kalibre's settings for building it define them.
-    "Source/Framework/codecs/CodecSettings.h": {"JUCE_MSVC", "JUCE_CDECL"},
 }
 
 

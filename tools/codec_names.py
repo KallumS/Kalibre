@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Writes Source/Framework/codecs/CodecNames.h: "kf_" in front of every
 global name in Kalibre's own copy of FLAC, libogg and libvorbis (0195,
-layer 4) and of libopus and opusfile (layer 5), so it and JUCE's copy can be
-in one program.
+layer 4) and of libopus and opusfile (layer 5), so no other copy in the
+program can meet them.
 
 Builds the codec files without the names, for both of the Mac's
 processors (Apple silicon and Intel, which between them use every one of
@@ -20,25 +20,36 @@ carried = sys.argv[1] if len(sys.argv) > 1 else os.path.join(root, 'ThirdParty/c
 codecs = os.path.join(root, 'Source/Framework/codecs')
 names = set()
 
+VORBIS = ['analysis', 'bitrate', 'block', 'codebook', 'envelope', 'floor0', 'floor1', 'info', 'lpc', 'lsp',
+          'mapping0', 'mdct', 'psy', 'registry', 'res0', 'sharedbook', 'smallft', 'synthesis', 'vorbisenc',
+          'vorbisfile', 'window']   # as cmake/App.cmake builds them, each on its own
+
 with tempfile.TemporaryDirectory() as tmp:
+    # Ogg's config_types.h, as cmake/App.cmake makes it from Ogg's own config_types.h.in.
+    os.makedirs(os.path.join(tmp, 'ogg'))
+    types = open(os.path.join(carried, 'ogg/include/ogg/config_types.h.in')).read()
+    for key, value in (('INCLUDE_INTTYPES_H', '0'), ('INCLUDE_STDINT_H', '1'), ('INCLUDE_SYS_TYPES_H', '0'),
+                       ('USIZE16', 'uint16_t'), ('USIZE32', 'uint32_t'), ('USIZE64', 'uint64_t'),
+                       ('SIZE16', 'int16_t'), ('SIZE32', 'int32_t'), ('SIZE64', 'int64_t')):
+        types = types.replace('@' + key + '@', value)
+    open(os.path.join(tmp, 'ogg/config_types.h'), 'w').write(types)
+    folders = ['-I' + codecs, '-I' + carried, '-I' + tmp] + ['-I' + os.path.join(carried, d) for d in
+               ('flac/include', 'flac/src/libFLAC/include', 'ogg/include', 'vorbis/include')]
+    sources = [(os.path.join(codecs, f), []) for f in ('KfFlac.c', 'KfFlacEncoder.c', 'KfOgg.c', 'KfOpus.c', 'KfOpusFile.c')]
+    sources += [(os.path.join(carried, 'vorbis/lib', f + '.c'), ['-I' + os.path.join(carried, 'vorbis/lib'),
+                 '-include', os.path.join(codecs, 'CodecSettings.h'), '-include', 'tgmath.h']) for f in VORBIS]
     for arch in ('arm64', 'x86_64'):
-        for source, compiler in (('KfFlac.c', 'clang'), ('KfFlacEncoder.c', 'clang'), ('KfOgg.c', 'clang'), ('KfVorbis.cpp', 'clang++'),
-                                 ('KfOpus.c', 'clang'), ('KfOpusFile.c', 'clang')):
-            out = os.path.join(tmp, f'{source}-{arch}.o')
-            args = [compiler, '-arch', arch, '-c', '-O1', '-DKF_CODEC_NAMES_OFF', '-I' + codecs, '-I' + carried,
-                    os.path.join(codecs, source), '-o', out]
-            if compiler == 'clang++':
-                args.insert(1, '-std=c++20')
-            subprocess.run(args, check=True)
+        for source, first in sources:
+            out = os.path.join(tmp, f'{os.path.basename(source)}-{arch}.o')
+            subprocess.run(['clang', '-arch', arch, '-c', '-O1', '-w', '-DKF_CODEC_NAMES_OFF'] + folders + first + [source, '-o', out],
+                           check=True)
             for line in subprocess.run(['nm', '-g', '-U', out], check=True, capture_output=True, text=True).stdout.splitlines():
                 parts = line.split()
                 if len(parts) == 3:
-                    name = parts[2][1:] if parts[2].startswith('_') else parts[2]
-                    if not name.startswith('_Z'):   # C++ names are kf::vorbis's already
-                        names.add(name)
+                    names.add(parts[2][1:] if parts[2].startswith('_') else parts[2])
 
 # Windows only: FLAC's UTF-8 file functions.
-win = open(os.path.join(carried, 'flac/win_utf8_io/win_utf8_io.c'), errors='replace').read()
+win = open(os.path.join(carried, 'flac/src/share/win_utf8_io/win_utf8_io.c'), errors='replace').read()
 for m in re.finditer(r'^(?!static)[A-Za-z_][\w \*]*?\b([A-Za-z_]\w*)\s*\([^;{]*\)\s*\{', win, re.M):
     names.add(m.group(1))
 
