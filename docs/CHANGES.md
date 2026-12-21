@@ -16,6 +16,10 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
   sums round apart on the two; not heard). Both makers' answers are to be
   kept, and CI now saves a machine's answers where they differ, for its
   first Intel run's to be kept (docs/framework/audio-files.md).
+- The step view's Random on a bass track keeps the tune in the bass's octave
+  every time: the octave is now chosen from the notes its steps keep, not
+  from the whole tune Good Idea made (about one tune in fifteen was written
+  up to 10 semitones off; found by Build 928's run, a test that failed first).
 - Intel's Opus answers kept beside AMD's for Windows, from Build 929's run on an
   Intel machine (three sets: made-up files decoded, every kind of file read,
   Ogg Opus written); the tests take either.

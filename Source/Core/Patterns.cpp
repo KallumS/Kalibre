@@ -319,4 +319,17 @@ int octavesToward (const std::vector<int>& tune, const std::vector<int>& track)
     return best;
 }
 
+StepSequence stepsToward (const MidiData& tune, const std::vector<int>& track, Tick stepTicks, int count, NoteFrom who)
+{
+    // The steps first, then the octave from the notes they keep (a tune longer than its
+    // steps, or with two notes in one, could sit apart from what's left of it: Build 928).
+    // Moving every note the same way keeps the same notes in the same steps.
+    auto steps = readSteps (tune, stepTicks, count, 0, who);
+    std::vector<int> kept;
+    for (auto& s : steps.steps) if (s.on) kept.push_back (s.pitch);
+    const int shift = octavesToward (kept, track);
+    for (auto& s : steps.steps) if (s.on) s.pitch = std::clamp (s.pitch + shift, 0, 127);
+    return steps;
+}
+
 } // namespace kal::patterns

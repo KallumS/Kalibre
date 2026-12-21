@@ -521,8 +521,7 @@ void StepSequencer::random()
     if (! idea.error.empty()) { c.say ("Good Idea's engine failed: " + kf::String (idea.error), true); return; }
     // Moved by whole octaves to where the track already plays: a bass's tune stays
     // down with the bass (the UAT). Its other notes, not the steps about to be replaced.
-    std::vector<int> tune, track;
-    for (auto& n : idea.notes) tune.push_back (n.pitch);
+    std::vector<int> track;
     Track* owner = nullptr;
     c.project.clip (clip->id, &owner);
     if (owner)
@@ -530,11 +529,9 @@ void StepSequencer::random()
             if (cl.isMidi())
                 for (auto& n : cl.midi.notes)
                     if (! (cl.id == clip->id && n.from == NoteFrom::Steps)) track.push_back (n.pitch);
-    const int shift = patterns::octavesToward (tune, track);
     MidiData made;
-    for (auto n : idea.notes) { n.from = NoteFrom::Steps; n.pitch = kf::limit (0, 127, n.pitch + shift); made.notes.push_back (n); }
-    const auto stepTicks = seq.stepTicks;
-    seq = patterns::readSteps (made, stepTicks, (int) seq.steps.size(), 0, NoteFrom::Steps);
+    for (auto n : idea.notes) { n.from = NoteFrom::Steps; made.notes.push_back (n); }
+    seq = patterns::stepsToward (made, track, seq.stepTicks, (int) seq.steps.size(), NoteFrom::Steps);
     write ("Random Steps");
     c.say (said (idea), false, true);
     repaint();
