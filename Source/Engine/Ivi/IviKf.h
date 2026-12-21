@@ -1,9 +1,9 @@
 /*
     Instant Virtual Instrument's engine on Kalibre's own parts (stage 6,
-    decision 0199, layer 4): what the original's JuceIncludes.h gave it,
-    Kalibre's own now. Kalibre's buffer, FFT, decibels and text carry JUCE's
-    names and sums, so the engine's code is the original's, renamed; the
-    tests check it plays the original's samples.
+    decision 0199, layer 4): what the original's library gave it, Kalibre's
+    own. Kalibre's buffer, FFT, decibels and text give the same sums, so the
+    engine's code is the original's, renamed; the tests check it plays the
+    original's samples.
 */
 #pragma once
 
@@ -22,9 +22,9 @@
 namespace kal::ivi
 {
 
-// JUCE's jlimit, jmin and MathConstants are Kalibre's own now (Maths.h: kf::limit, kf::smallest, kf::pi).
+// Limits, the smaller of two and pi are Kalibre's own (Maths.h: kf::limit, kf::smallest, kf::pi).
 
-// A MIDI message's bytes, read as JUCE's MidiMessage reads them.
+// A MIDI message's bytes, read.
 struct Midi
 {
     const std::uint8_t* d = nullptr;
@@ -44,7 +44,7 @@ struct Midi
     int getControllerValue() const noexcept { return byte (2); }
 };
 
-// "C4", "F#5": JUCE's getMidiNoteName with sharps, the octave, middle C 4.
+// "C4", "F#5": a note's name with sharps, and its octave (middle C is C4).
 inline kf::String midiNoteName (int note)
 {
     static const char* const names[] { "C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B" };

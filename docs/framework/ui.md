@@ -1383,3 +1383,8 @@ typed 0.078 ms, JUCE's 0.102 ms. With the question window Kalibre's own
   of their own, Tab's order and a screen reader's one walk by place; its
   private parts by Kalibre's own names, its notes in its own words. Its
   tests pass unchanged. That ends step 9: every view written again.
+- 21 December 2026 (0201, step 10): Instant Virtual Instrument's tie from
+  a control to its setting written again (shown at once on the message
+  thread, set only when it's another value, a drag one gesture); its
+  processor's notes and its settings store's say what they do in their own
+  words. Its tests pass unchanged, its settings saved to the byte.

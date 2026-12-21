@@ -101,11 +101,11 @@ static std::uint32_t millisecondCounter()
     return (std::uint32_t) duration_cast<milliseconds> (steady_clock::now().time_since_epoch()).count();
 }
 
-// JUCE's MidiMessage::floatValueToMidiByte.
+// A velocity from 0 to 1 as a MIDI byte: times 127, rounded, kept to 0 to 127.
 static std::uint8_t midiByte (float v) { return (std::uint8_t) kf::limit (0, 127, kf::roundToInt (v * 127.0f)); }
 
-// As JUCE's processNextMidiEvent: a note on holds the key, a note off (or a
-// note on at nothing) lets it go, all notes off lets go of its channel's.
+// A note on holds the key, a note off (or a note on at nothing) lets it go, all notes
+// off lets go of its channel's.
 void KeyboardState::noted (const std::uint8_t* d, int size) noexcept
 {
     if (size < 3) return;
@@ -136,7 +136,7 @@ void KeyboardState::noteOff (int channel, int note, float)
 {
     if (! isNoteOn (channel, note)) return;
     std::lock_guard<std::mutex> l (windowSide);
-    push ((std::uint8_t) (0x80 | (channel - 1)), note, 0);   // JUCE's: a note-off says no velocity, whatever it's given
+    push ((std::uint8_t) (0x80 | (channel - 1)), note, 0);   // a note off says no velocity, whatever it's given
     held[(size_t) note].fetch_and ((std::uint16_t) ~(1u << (channel - 1)));
 }
 
@@ -164,8 +164,8 @@ void KeyboardState::processNextMidiBuffer (kf::midi::Buffer& midi, int startSamp
 {
     for (const auto e : midi) noted (e.data, e.numBytes);
 
-    // The clicks since the last block; as JUCE's, those over half a second
-    // older than the last are forgotten, and the rest spread over the block
+    // The clicks since the last block; those over half a second older than the last are
+    // forgotten, and the rest spread over the block
     // as far apart as they were clicked.
     const auto in = clicksIn.load(), out = clicksOut.load();
     if (in == out) return;
@@ -255,7 +255,7 @@ IviDevice::IviDevice() : worker (std::make_unique<Worker>())
     {
         auto k = std::make_unique<Knob>();
         k->parameter = p.get();
-        // Not snapped, as JUCE's adapter starts.
+        // Not snapped to its steps at first.
         k->raw = p->getNormalisableRange().convertFrom0to1 (p->getDefaultValue());
         for (auto* id : structuralParams())
             k->structural |= p->getParameterID() == kf::String (id);
@@ -606,14 +606,14 @@ kf::String IviDevice::getSampleName() const
 }
 
 
-// JUCE's approximatelyEqual for floats, as its adapter compares.
+// Near enough to be the same value (kf::approximatelyEqual).
 static bool nearly (float a, float b) { return kf::approximatelyEqual (a, b); }
 
 void IviDevice::parameterValueChanged (int index, float)
 {
     if (index < 0 || index >= (int) knobs.size()) return;
     auto& k = *knobs[(size_t) index];
-    // As JUCE's adapter: the value the knob now holds, read back.
+    // The value the knob now holds, read back in its own units.
     const auto newValue = k.parameter->convertFrom0to1 (k.parameter->getValue());
     if (! k.listenersNeedCalling && nearly (k.raw, newValue))
         return;
@@ -636,9 +636,8 @@ void IviDevice::setDenormalisedValue (Knob& k, float value)
         k.parameter->setValueNotifyingHost (k.parameter->convertTo0to1 (value));
 }
 
-// JUCE's updateParameterConnectionsToChildTrees: each knob to the last child with
-// its id (its value from there, or its default), a PARAM added for each without
-// (and the knob set to its default).
+// Each knob to the last PARAM in the tree with its id (its value from there, or its
+// default); a PARAM added for each that has none (and the knob set to its default).
 void IviDevice::connectKnobsToTree()
 {
     std::lock_guard<std::recursive_mutex> l (treeLock);
@@ -655,8 +654,7 @@ void IviDevice::connectKnobsToTree()
                                               : k->parameter->convertFrom0to1 (k->parameter->getDefaultValue()));
             }
     }
-    // Each added as JUCE's tree tells the store of a child: without a value,
-    // so the knob goes to its default (rounded to its steps).
+    // Each added without a value, so the knob goes to its default (rounded to its steps).
     for (auto* k : knobsById)
         if (k->place == nullptr)
         {
@@ -667,7 +665,7 @@ void IviDevice::connectKnobsToTree()
     flushKnobsToTree();
 }
 
-// JUCE's flushParameterValuesToValueTree: a knob changed since is written.
+// Each knob changed since written to its PARAM (if its value there isn't near enough already).
 void IviDevice::flushKnobsToTree() const
 {
     std::lock_guard<std::recursive_mutex> l (treeLock);
@@ -745,8 +743,8 @@ void IviDevice::startExport (const kf::File& folder, bool allArticulations)
 }
 
 //==============================================================================
-// XML as JUCE's ValueTree::fromXml and createXml leave it: text dropped, and an
-// attribute named "base64:…" read as bytes and written again in JUCE's way.
+// The settings' XML as the original keeps it: text dropped, and an attribute named
+// "base64:…" read as bytes and written again as base64 text.
 static std::unique_ptr<kf::XmlElement> treeOf (const kf::XmlElement& xml)
 {
     auto t = std::make_unique<kf::XmlElement> (xml.getTagName());
@@ -768,8 +766,8 @@ static std::unique_ptr<kf::XmlElement> treeOf (const kf::XmlElement& xml)
 
 //==============================================================================
 // As the original's AudioProcessorValueTreeState saves it: <IVI> with a PARAM for
-// each knob (its id and its value as the knob shows it, written as JUCE writes a
-// number), and the sample, if there is one, as 24-bit FLAC in JUCE's text for bytes.
+// each knob (its id and its value as the knob shows it, written as Kalibre's settings
+// write a number: text::serialiseDouble), and the sample, if there is one, as 24-bit FLAC in base64 text.
 std::vector<std::uint8_t> IviDevice::getState() const
 {
     std::unique_ptr<kf::XmlElement> copy;
@@ -838,8 +836,7 @@ void IviDevice::setState (const std::uint8_t* data, std::size_t size)
         xml->removeChildElement (sample, true);
     }
 
-    // The original's replaceState: the tree as loaded (as JUCE's ValueTree takes
-    // XML), each knob from its PARAM.
+    // The original's replaceState: the tree as loaded, each knob from its PARAM.
     if (xml->hasTagName ("IVI"))
     {
         std::lock_guard<std::recursive_mutex> l (treeLock);

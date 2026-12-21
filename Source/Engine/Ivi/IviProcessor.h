@@ -3,8 +3,8 @@
     decision 0199, layer 4): the original's Plugin/PluginProcessor and
     Parameters (KallumS/Instant-Virtual-Instrument), on Kalibre's own
     processor, knobs, messages and files. The same 29 knobs, with their
-    words; the same settings saved, to the byte (the knobs as JUCE's
-    AudioProcessorValueTreeState writes them, and the sample in them as
+    words; the same settings saved, to the byte (the knobs as the
+    original's settings store writes them, and the sample in them as
     FLAC); the same messages; a sample analysed in the background, then
     built into an instrument the engine swaps in at the next block.
 
@@ -65,9 +65,8 @@ namespace params
 }
 
 // The keys held, for the window's keyboard, and the notes it plays, for the
-// next block: JUCE's MidiKeyboardState, as the original uses it. A key clicked
-// is held at once; its note goes into the next block, placed by when it was
-// clicked (as JUCE's spreads them). The audio thread neither waits nor
+// next block, as the original's keyboard keeps them. A key clicked is held at
+// once; its note goes into the next block, placed by when it was clicked. The audio thread neither waits nor
 // allocates: the clicks come through a ring.
 class KeyboardState
 {
@@ -175,7 +174,7 @@ private:
         kf::XmlElement* place = nullptr;   // its PARAM in the tree
     };
     std::vector<std::unique_ptr<Knob>> knobs;   // in the original's order
-    std::vector<Knob*> knobsById;               // in order of id, as JUCE's table
+    std::vector<Knob*> knobsById;               // in order of id
     mutable std::recursive_mutex treeLock;
     std::unique_ptr<kf::XmlElement> tree;
     Knob* knob (const char* id) const;

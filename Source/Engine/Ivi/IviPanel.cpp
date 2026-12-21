@@ -1194,41 +1194,45 @@ void KeyboardView::drawBlackNote (kf::draw::Canvas& g, int note, Rect a, bool is
 
 // ============================================================================ content: a control tied to a setting
 
-// JUCE's ParameterAttachment and its slider, combo box and button kinds: the
-// control follows the setting (on the message thread), and moving it sets the
-// setting, a drag one gesture.
+// A control tied to a setting: it shows the setting (on the message thread, at once when
+// the setting changes there, else as soon as it can), and moving it sets the setting only
+// if that's another value: a drag as one gesture, a click or a choice a gesture of its own.
+// While it's being shown the setting (`showing`), what the control says it did isn't sent back.
 struct IviContent::Tie : private kf::audio::Parameter::Listener, private kf::AsyncUpdater
 {
     kf::audio::RangedParameter& param;
-    std::function<void (float)> setValue;   // denormalised
-    std::atomic<float> lastValue { 0.0f };
-    bool ignoreCallbacks = false;
+    std::function<void (float)> show;   // the setting's value, in its own units
+    std::atomic<float> heard { 0.0f };   // its value last told, 0 to 1
+    bool showing = false;
 
     explicit Tie (kf::audio::RangedParameter& p) : param (p) { param.addListener (this); }
     ~Tie() override { param.removeListener (this); cancelPendingUpdate(); }
 
-    void sendInitialUpdate() { if (setValue) setValue (param.convertFrom0to1 (param.getValue())); }
+    void showNow() { if (show) show (param.convertFrom0to1 (param.getValue())); }
     void beginGesture() { param.beginChangeGesture(); }
     void endGesture() { param.endChangeGesture(); }
-    void setValueAsPartOfGesture (float v) { callIfChanged (v, [this] (float f) { param.setValueNotifyingHost (f); }); }
-    void setValueAsCompleteGesture (float v)
+    void setInGesture (float v) { ifChanged (v, [this] (float f) { param.setValueNotifyingHost (f); }); }
+    void setAsOneGesture (float v)
     {
-        callIfChanged (v, [this] (float f) { beginGesture(); param.setValueNotifyingHost (f); endGesture(); });
+        ifChanged (v, [this] (float f) { beginGesture(); param.setValueNotifyingHost (f); endGesture(); });
     }
 
 private:
-    template <typename Fn>
-    void callIfChanged (float denormalised, Fn&& fn)
+    // `set` called with the value, 0 to 1, unless the setting has it already: the same, or
+    // within the smallest normal float, or a float's step times the larger of the two.
+    template <typename Set>
+    void ifChanged (float inUnits, Set&& set)
     {
-        const auto n = param.convertTo0to1 (denormalised);
-        const auto a = param.getValue();
-        if (! (a == n || std::abs (a - n) <= std::numeric_limits<float>::min()
-               || std::abs (a - n) <= std::numeric_limits<float>::epsilon() * std::max (std::abs (a), std::abs (n))))
-            fn (n);
+        const auto wanted = param.convertTo0to1 (inUnits);
+        const auto now = param.getValue();
+        const auto apart = std::abs (now - wanted);
+        const bool same = now == wanted || apart <= std::numeric_limits<float>::min()
+                          || apart <= std::numeric_limits<float>::epsilon() * std::max (std::abs (now), std::abs (wanted));
+        if (! same) set (wanted);
     }
     void parameterValueChanged (int, float v) override
     {
-        lastValue = v;
+        heard = v;
         if (kf::messages::isThisTheMessageThread())
         {
             cancelPendingUpdate();
@@ -1238,7 +1242,7 @@ private:
             triggerAsyncUpdate();
     }
     void parameterGestureChanged (int, bool) override {}
-    void handleAsyncUpdate() override { if (setValue) setValue (param.convertFrom0to1 (lastValue)); }
+    void handleAsyncUpdate() override { if (show) show (param.convertFrom0to1 (heard)); }
 };
 
 void IviContent::place (kf::ui::View& v, float x, float y, float w, float h)
@@ -1346,14 +1350,14 @@ kf::ui::Slider& IviContent::knob (Group& g, const char* id, const kf::String& na
     r.to0to1 = [range = knobRange] (double start, double end, double v) mutable { range.start = (float) start; range.end = (float) end; return (double) range.convertTo0to1 ((float) v); };
     r.snap = [range = knobRange] (double start, double end, double v) mutable { range.start = (float) start; range.end = (float) end; return (double) range.snapToLegalValue ((float) v); };
     slider.setNormalisableRange (std::move (r));
-    t->setValue = [t, &slider] (float f)
+    t->show = [t, &slider] (float f)
     {
-        t->ignoreCallbacks = true;
+        t->showing = true;
         slider.setValue (f, kf::ui::Slider::Notify::sync);
-        t->ignoreCallbacks = false;
+        t->showing = false;
     };
-    t->sendInitialUpdate();
-    slider.valueHeard = [t, &slider] { if (! t->ignoreCallbacks) t->setValueAsPartOfGesture ((float) slider.getValue()); };
+    t->showNow();
+    slider.valueHeard = [t, &slider] { if (! t->showing) t->setInGesture ((float) slider.getValue()); };
     slider.dragStartHeard = [t] { t->beginGesture(); };
     slider.dragEndHeard = [t] { t->endGesture(); };
     knobs.push_back ({ &slider, w });
@@ -1382,25 +1386,25 @@ kf::ui::ComboBox& IviContent::combo (Group& g, const char* id, const kf::String&
 
     auto tie = std::make_unique<Tie> (param);
     auto* t = tie.get();
-    t->setValue = [t, &box, &param] (float newValue)
+    t->show = [t, &box, &param] (float newValue)
     {
         const auto normValue = param.convertTo0to1 (newValue);
         const auto index = (int) std::lround (normValue * (float) (box.getNumItems() - 1));
         if (index == box.getSelectedItemIndex())
             return;
-        t->ignoreCallbacks = true;
+        t->showing = true;
         box.setSelectedItemIndex (index, kf::ui::ComboBox::Notify::sync);
-        t->ignoreCallbacks = false;
+        t->showing = false;
     };
-    t->sendInitialUpdate();
+    t->showNow();
     box.onChange = [t, &box, &param]
     {
-        if (t->ignoreCallbacks)
+        if (t->showing)
             return;
         const auto numItems = box.getNumItems();
         const auto selected = (float) box.getSelectedItemIndex();
         const auto newValue = numItems > 1 ? selected / (float) (numItems - 1) : 0.0f;
-        t->setValueAsCompleteGesture (param.convertFrom0to1 (newValue));
+        t->setAsOneGesture (param.convertFrom0to1 (newValue));
     };
     ties.push_back (std::move (tie));
     return box;
@@ -1417,18 +1421,18 @@ kf::ui::TickBox& IviContent::toggle (Group& g, const char* id, const kf::String&
 
     auto tie = std::make_unique<Tie> (*processor.parameter (id));
     auto* t = tie.get();
-    t->setValue = [t, &box] (float v)
+    t->show = [t, &box] (float v)
     {
-        t->ignoreCallbacks = true;
+        t->showing = true;
         box.setToggleState (v >= 0.5f, true);
-        t->ignoreCallbacks = false;
+        t->showing = false;
     };
-    t->sendInitialUpdate();
+    t->showNow();
     box.onClick = [t, &box]
     {
-        if (t->ignoreCallbacks)
+        if (t->showing)
             return;
-        t->setValueAsCompleteGesture (box.getToggleState() ? 1.0f : 0.0f);
+        t->setAsOneGesture (box.getToggleState() ? 1.0f : 0.0f);
     };
     ties.push_back (std::move (tie));
     return box;
