@@ -198,3 +198,6 @@ before and after.
   `toDouble`, `toText`, `has` and `property`, reading values as JUCE's `var`
   read them (0199, layer 6, piece 5); the workspace, the editing file, macOS's
   crash reports and KalibreBench's `bench.json` moved onto kf::json.
+- 21 December 2026 (0201): `Base64.cpp` written again for Kalibre, from
+  the two forms it reads and writes, not after JUCE's code; its test and
+  the container's and JSFX's state tests pass unchanged.

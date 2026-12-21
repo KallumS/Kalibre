@@ -1,5 +1,6 @@
 /*
-    kf::base64 - bytes as text, JUCE's two ways (decision 0194, layer 6 of stage 3).
+    kf::base64 - bytes as text, the two ways Kalibre's saved states hold them
+    (decision 0194, layer 6 of stage 3; written for Kalibre, 0201).
     docs/framework/xml-json.md explains them.
 
     A device keeps the plug-ins inside it (a Container's, a Split's, a drum

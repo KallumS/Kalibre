@@ -1,69 +1,70 @@
-// kf::base64 (decision 0194, layer 6): JUCE's MemoryBlock text and its Base64, step for step.
-// docs/framework/xml-json.md.
+// kf::base64 (docs/framework/xml-json.md), written for Kalibre (decision 0201) from the
+// two text forms Kalibre's saved states hold, as Base64.h describes them; the kept
+// answers in Tests/App/TestOwnXml.cpp hold it to them.
 #include "Base64.h"
 
-#include <algorithm>
 #include <cstdint>
 
 namespace kf::base64
 {
 namespace
 {
-const char blockTable[] = ".ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+";
-const char blockDecoding[] = {
-    63, 0, 0, 0, 0, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 0, 0, 0, 0, 0, 0, 0,
-    1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26,
-    0, 0, 0, 0, 0, 0, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52
-};
+// The block form: six bits a character, the bytes' bits read from the lowest of the first byte up.
+constexpr const char* blockLetters = ".ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+";
 
-int getBitRange (const unsigned char* data, std::size_t size, std::size_t bitRangeStart, std::size_t numBits)
+// A character of the block form as its six bits. Characters from '+' to 'z' count (those not in
+// the table as 0); -1 for any other, which is skipped.
+int blockValue (char32_t c)
 {
-    int res = 0;
-    auto byte = bitRangeStart >> 3;
-    auto offsetInByte = bitRangeStart & 7;
-    std::size_t bitsSoFar = 0;
-    while (numBits > 0 && byte < size)
-    {
-        const auto bitsThisTime = std::min (numBits, 8 - offsetInByte);
-        const int mask = (0xff >> (8 - bitsThisTime)) << offsetInByte;
-        res |= (((data[byte] & mask) >> offsetInByte) << bitsSoFar);
-        bitsSoFar += bitsThisTime;
-        numBits -= bitsThisTime;
-        ++byte;
-        offsetInByte = 0;
-    }
-    return res;
+    if (c < U'+' || c > U'z') return -1;
+    if (c == U'+') return 63;
+    if (c >= U'0' && c <= U'9') return 53 + int (c - U'0');
+    if (c >= U'A' && c <= U'Z') return 1 + int (c - U'A');
+    if (c >= U'a' && c <= U'z') return 27 + int (c - U'a');
+    return 0;
 }
 
-void setBitRange (std::string& data, std::size_t bitRangeStart, std::size_t numBits, int bitsToSet)
+bool bitOf (const unsigned char* bytes, std::size_t size, std::size_t bit)
 {
-    auto byte = bitRangeStart >> 3;
-    auto offsetInByte = bitRangeStart & 7;
-    uint32_t mask = ~((((uint32_t) 0xffffffff) << (32 - numBits)) >> (32 - numBits));
-    while (numBits > 0 && byte < data.size())
-    {
-        const auto bitsThisTime = std::min (numBits, 8 - offsetInByte);
-        const uint32_t tempMask = (mask << offsetInByte) | ~((((uint32_t) 0xffffffff) >> offsetInByte) << offsetInByte);
-        const uint32_t tempBits = (uint32_t) bitsToSet << offsetInByte;
-        data[byte] = (char) (((uint32_t) (unsigned char) data[byte] & tempMask) | tempBits);
-        ++byte;
-        numBits -= bitsThisTime;
-        bitsToSet >>= bitsThisTime;
-        mask >>= bitsThisTime;
-        offsetInByte = 0;
-    }
+    return bit / 8 < size && ((bytes[bit / 8] >> (bit % 8)) & 1) != 0;
+}
+
+void setBit (std::string& bytes, std::size_t bit, bool on)
+{
+    if (bit / 8 >= bytes.size()) return;
+    auto& b = reinterpret_cast<unsigned char&> (bytes[bit / 8]);
+    const auto mask = static_cast<unsigned char> (1u << (bit % 8));
+    b = static_cast<unsigned char> (on ? (b | mask) : (b & ~mask));
+}
+
+constexpr const char* standardLetters = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+constexpr int padding = 64;
+
+// A character of standard base 64 as its six bits, `padding` for '=', -1 for anything else.
+int standardValue (char32_t c)
+{
+    if (c >= U'A' && c <= U'Z') return int (c - U'A');
+    if (c >= U'a' && c <= U'z') return 26 + int (c - U'a');
+    if (c >= U'0' && c <= U'9') return 52 + int (c - U'0');
+    if (c == U'+') return 62;
+    if (c == U'/') return 63;
+    if (c == U'=') return padding;
+    return -1;
 }
 } // namespace
 
 String blockToText (const void* data, std::size_t size)
 {
     const auto* bytes = static_cast<const unsigned char*> (data);
-    const auto numChars = ((size << 3) + 5) / 6;
-    std::string out = std::to_string ((unsigned int) size);
-    out += '.';
-    out.reserve (out.size() + numChars);
-    for (std::size_t i = 0; i < numChars; ++i)
-        out += blockTable[getBitRange (bytes, size, i * 6, 6)];
+    std::string out = std::to_string (static_cast<unsigned int> (size)) + ".";
+    const std::size_t letters = (size * 8 + 5) / 6;
+    for (std::size_t n = 0; n < letters; ++n)
+    {
+        int value = 0;
+        for (int b = 0; b < 6; ++b)
+            if (bitOf (bytes, size, n * 6 + (std::size_t) b)) value |= 1 << b;
+        out += blockLetters[value];
+    }
     return String (std::move (out));
 }
 
@@ -72,96 +73,70 @@ String blockToText (const std::string& bytes) { return blockToText (bytes.data()
 bool blockFromText (const String& text, std::string& bytes)
 {
     const auto chars = text.characters();
+    std::size_t end = 0;   // the text stops at a nul
+    while (end < chars.size() && chars[end] != 0) ++end;
+
     std::size_t dot = 0;
-    while (dot < chars.size() && chars[dot] != '.' && chars[dot] != 0) ++dot;
-    if (dot >= chars.size() || chars[dot] != '.') return false;
-    std::string number;
-    for (std::size_t i = 0; i < dot; ++i) text::append (number, chars[i]);
-    const auto numBytesNeeded = String (number).getIntValue();
-    bytes.assign (numBytesNeeded > 0 ? (std::size_t) numBytesNeeded : 0, '\0');
-    std::size_t pos = 0;
-    for (std::size_t i = dot + 1; i < chars.size() && chars[i] != 0; ++i)
+    while (dot < end && chars[dot] != U'.') ++dot;
+    if (dot == end) return false;
+
+    std::string length;
+    for (std::size_t i = 0; i < dot; ++i) text::append (length, chars[i]);
+    const int count = String (length).getIntValue();
+    bytes.assign (count > 0 ? static_cast<std::size_t> (count) : 0, '\0');
+
+    std::size_t bit = 0;
+    for (std::size_t i = dot + 1; i < end; ++i)
     {
-        const auto c = (int) chars[i] - 43;
-        if (c >= 0 && c < (int) sizeof (blockDecoding))
-        {
-            setBitRange (bytes, pos * 6, 6, blockDecoding[c]);
-            pos += 1;
-        }
+        const int value = blockValue (chars[i]);
+        if (value < 0) continue;
+        for (int b = 0; b < 6; ++b) setBit (bytes, bit + (std::size_t) b, ((value >> b) & 1) != 0);
+        bit += 6;
     }
     return true;
 }
 
 String toBase64 (const void* data, std::size_t size)
 {
-    static const char lookup[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
-    const auto* source = static_cast<const unsigned char*> (data);
+    const auto* bytes = static_cast<const unsigned char*> (data);
     std::string out;
-    out.reserve ((size * 4) / 3 + 3);
-    while (size > 0)
+    out.reserve ((size + 2) / 3 * 4);
+    for (std::size_t at = 0; at < size; at += 3)
     {
-        char frame[4];
-        const auto byte0 = *source++;
-        frame[0] = lookup[(byte0 & 0xfcu) >> 2];
-        uint32_t bits = (byte0 & 0x03u) << 4;
-        if (size > 1)
-        {
-            const auto byte1 = *source++;
-            frame[1] = lookup[bits | ((byte1 & 0xf0u) >> 4)];
-            bits = (byte1 & 0x0fu) << 2;
-            if (size > 2)
-            {
-                const auto byte2 = *source++;
-                frame[2] = lookup[bits | ((byte2 & 0xc0u) >> 6)];
-                frame[3] = lookup[byte2 & 0x3fu];
-                size -= 3;
-            }
-            else
-            {
-                frame[2] = lookup[bits];
-                frame[3] = '=';
-                size = 0;
-            }
-        }
-        else
-        {
-            frame[1] = lookup[bits];
-            frame[2] = '=';
-            frame[3] = '=';
-            size = 0;
-        }
-        out.append (frame, 4);
+        const std::size_t here = size - at < 3 ? size - at : 3;
+        std::uint32_t group = std::uint32_t (bytes[at]) << 16;
+        if (here > 1) group |= std::uint32_t (bytes[at + 1]) << 8;
+        if (here > 2) group |= std::uint32_t (bytes[at + 2]);
+        out += standardLetters[(group >> 18) & 63];
+        out += standardLetters[(group >> 12) & 63];
+        out += here > 1 ? standardLetters[(group >> 6) & 63] : '=';
+        out += here > 2 ? standardLetters[group & 63] : '=';
     }
     return String (std::move (out));
 }
 
 bool fromBase64 (const String& text, std::string& bytes)
 {
-    auto chars = text.characters();
-    chars.push_back (0);
+    const auto chars = text.characters();
     std::size_t at = 0;
-    while (chars[at] != 0)
+    const auto next = [&]() -> char32_t { return at < chars.size() ? chars[at] : 0; };
+
+    // Four characters at a time, until the text ends where a group would start.
+    while (next() != 0)
     {
-        uint8_t data[4];
+        int v[4];
         for (int i = 0; i < 4; ++i)
         {
-            auto c = (uint32_t) chars[at];
-            if (chars[at] != 0) ++at;
-            if (c >= 'A' && c <= 'Z') c -= 'A';
-            else if (c >= 'a' && c <= 'z') c -= 'a' - 26;
-            else if (c >= '0' && c <= '9') c += 52 - '0';
-            else if (c == '+') c = 62;
-            else if (c == '/') c = 63;
-            else if (c == '=') { c = 64; if (i <= 1) return false; }
-            else return false;
-            data[i] = (uint8_t) c;
+            const char32_t c = next();
+            if (c != 0) ++at;
+            v[i] = standardValue (c);
+            if (v[i] < 0 || (v[i] == padding && i < 2)) return false;   // keeping what came before
         }
-        bytes += (char) ((data[0] << 2) | (data[1] >> 4));
-        if (data[2] < 64)
-        {
-            bytes += (char) ((data[1] << 4) | (data[2] >> 2));
-            if (data[3] < 64) bytes += (char) ((data[2] << 6) | data[3]);
-        }
+        bytes += static_cast<char> ((v[0] << 2) | (v[1] >> 4));
+        if (v[2] == padding) continue;
+        bytes += static_cast<char> ((v[1] << 4) | (v[2] >> 2));
+        if (v[3] == padding) continue;
+        bytes += static_cast<char> ((v[2] << 6) | v[3]);
     }
     return true;
 }

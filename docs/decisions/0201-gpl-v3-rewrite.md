@@ -121,3 +121,4 @@ code; then the C list looked at; then Kalibre's licence the GPL v3.**
   and sampler's tests pass).
   Step 2: `Gain.h` written again (decibels and the glide to the last bit).
   Step 2: `Locks.h`'s `AbstractFifo` written again (its places as before).
+  Step 2: `Base64.cpp` written again.
