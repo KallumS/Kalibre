@@ -10,8 +10,8 @@ extern "C"
 #include "lv2/core/lv2.h"
 #include "serd/serd/serd.h"
 }
-// The LV2 standard's own descriptions of itself (its .ttl files, built in as JUCE's
-// hosting built them in): what plug-in kinds are called, which are kinds of which.
+// The LV2 standard's own descriptions of itself (its .ttl files, built in): what
+// plug-in kinds are called, and which are kinds of which.
 #include "Lv2Bundles.h"
 
 #include <climits>
@@ -25,19 +25,23 @@ namespace kal::lv2
 namespace
 {
 
-kf::String toString (const LilvNode* n) { return n != nullptr ? kf::String (lilv_node_as_string (n)) : kf::String(); }
+kf::String textOf (const LilvNode* n) { return n != nullptr ? kf::String (lilv_node_as_string (n)) : kf::String(); }
 
-struct Node
+// A node lilv made, freed when this goes.
+class Held
 {
-    LilvNode* node = nullptr;
-    explicit Node (LilvNode* n) : node (n) {}
-    Node (const Node&) = delete;
-    ~Node() { if (node != nullptr) lilv_node_free (node); }
-    const LilvNode* get() const { return node; }
+public:
+    explicit Held (LilvNode* n) : made (n) {}
+    Held (const Held&) = delete;
+    ~Held() { if (made != nullptr) lilv_node_free (made); }
+    const LilvNode* get() const { return made; }
+
+private:
+    LilvNode* made = nullptr;
 };
 
-// A file's path from a file: URI, as lilv reads it (JUCE's bundlePathFromUri).
-kf::File fileOfUri (const char* uri)
+// The file a file: URI names, as lilv reads it.
+kf::File fileAt (const char* uri)
 {
     char* path = lilv_file_uri_parse (uri, nullptr);
     kf::File f (path != nullptr ? kf::String (path) : kf::String());
@@ -45,7 +49,7 @@ kf::File fileOfUri (const char* uri)
     return f;
 }
 
-kf::File expanded (kf::String path)
+kf::File pathOf (kf::String path)
 {
     path = path.trim().unquoted();
     if (path.startsWith ("~"))
@@ -53,110 +57,115 @@ kf::File expanded (kf::String path)
     return kf::File (path);
 }
 
-// JUCE's FileSearchPath: split at each ';', trimmed, the empty left out.
-std::vector<kf::String> pathsIn (const kf::String& list)
+// The folders in a list: split at each ';' (and, if asked, each ':'), trimmed, the
+// empty left out.
+std::vector<kf::String> foldersIn (const kf::String& list, bool colonsToo)
 {
     std::vector<kf::String> out;
     kf::String part;
-    auto take = [&] { if (part.trim().isNotEmpty()) out.push_back (part.trim().unquoted()); part = {}; };
+    const auto endPart = [&]
+    {
+        if (const auto t = part.trim(); t.isNotEmpty()) out.push_back (t.unquoted());
+        part = {};
+    };
     for (auto c : list.characters())
     {
-        if (c == ';') take();
+        if (c == ';' || (colonsToo && c == ':')) endPart();
         else part += c;
     }
-    take();
+    endPart();
     return out;
 }
 
-// LV2_PATH, then each system's usual folders not already there (JUCE's getDefaultLocationsToSearch).
-std::vector<kf::String> defaultLocations()
+// LV2_PATH's folders, then each system's usual ones not already among them.
+std::vector<kf::String> foldersToSearch()
 {
-    auto all = pathsIn (kf::system::environment ("LV2_PATH").replace (":", ";"));
+    auto all = foldersIn (kf::system::environment ("LV2_PATH"), true);
    #if KF_MAC
     const kf::String usual = "~/Library/Audio/Plug-Ins/LV2;~/.lv2;/Library/Audio/Plug-Ins/LV2;/usr/local/lib/lv2;/usr/lib/lv2;";
    #else
-    kf::String usual = "~/.lv2;/usr/local/lib/lv2;/usr/lib/lv2";
-    if (sizeof (void*) == 8 && (kf::File ("/usr/lib64/lv2").exists() || kf::File ("/usr/local/lib64/lv2").exists()))
-        usual = "~/.lv2;/usr/local/lib64/lv2;/usr/lib64/lv2";
+    // 64-bit Linux may keep them in lib64 instead.
+    const bool lib64 = sizeof (void*) == 8 && (kf::File ("/usr/lib64/lv2").exists() || kf::File ("/usr/local/lib64/lv2").exists());
+    const kf::String usual = lib64 ? "~/.lv2;/usr/local/lib64/lv2;/usr/lib64/lv2" : "~/.lv2;/usr/local/lib/lv2;/usr/lib/lv2";
    #endif
-    for (auto& p : pathsIn (usual))
+    for (auto& p : foldersIn (usual, false))
     {
         bool there = false;
-        for (auto& q : all) there = there || expanded (q) == expanded (p);
+        for (auto& q : all) there = there || pathOf (q) == pathOf (p);
         if (! there) all.push_back (p);
     }
     return all;
 }
 
-bool hasUriScheme (const kf::String& s)
+bool isUri (const kf::String& s)
 {
-    // A Windows drive letter and its colon is a scheme to serd too (JUCE's words).
+    // An absolute path isn't, though to serd a Windows drive letter and its colon look like a scheme.
     return ! kf::File::isAbsolutePath (s) && serd_uri_string_has_scheme (reinterpret_cast<const uint8_t*> (s.toRawUTF8()));
 }
 
 } // namespace
 
 //==============================================================================
-// Lilv's world (JUCE's LV2PluginFormat's Pimpl): every plug-in in the usual places loaded
-// as it's made, then the standard's own descriptions, written to a folder of its own.
+// Every plug-in in the usual places loaded as the world is made, then the standard's own
+// descriptions, written to a folder of their own (gone with the world) and loaded.
 World::World() : world (lilv_world_new())
 {
-    loadAllFromPaths (defaultLocations());
-    folder = kf::File::getSpecialLocation (kf::File::tempDirectory)
+    loadAllFromPaths (foldersToSearch());
+    standards = kf::File::getSpecialLocation (kf::File::tempDirectory)
                  .getChildFile ("kalibre_lv2_" + kf::String ((int) kf::Time::now().toMilliseconds() & 0x7fffffff)
                                 + "_" + kf::String ((int) std::rand()));
-    if (folder.createDirectory().wasOk())
+    if (standards.createDirectory().wasOk())
         for (const auto& bundle : lv2bundles::all())
         {
-            const auto path = folder.getChildFile (kf::String (bundle.name) + ".lv2");
+            const auto path = standards.getChildFile (kf::String (bundle.name) + ".lv2");
             if (! path.createDirectory().wasOk()) continue;
             for (const auto& resource : bundle.contents)
                 path.getChildFile (resource.name).replaceWithText (resource.contents);
-            Node uri (lilv_new_file_uri (world, nullptr, kf::File::addTrailingSeparator (path.getFullPathName()).toRawUTF8()));
+            Held uri (lilv_new_file_uri (world, nullptr, kf::File::addTrailingSeparator (path.getFullPathName()).toRawUTF8()));
             lilv_world_load_bundle (world, uri.get());
         }
 }
 
 World::~World()
 {
-    folder.deleteRecursively();
+    standards.deleteRecursively();
     lilv_world_free (world);
 }
 
 void World::loadAllFromPaths (const std::vector<kf::String>& paths)
 {
-    std::set<kf::String> found;   // sorted, as JUCE's std::set of Strings
-    std::function<void (const kf::File&)> search = [&] (const kf::File& dir)
+    std::set<kf::String> found;   // each folder once, in order
+    std::function<void (const kf::File&)> gather = [&] (const kf::File& dir)
     {
         for (auto& f : dir.findChildFiles (kf::File::findFilesAndDirectories, false))
         {
             if (mightBe (f.getFullPathName())) found.insert (f.getParentDirectory().getFullPathName());
-            else if (f.isDirectory()) search (f);
+            else if (f.isDirectory()) gather (f);
         }
     };
-    for (auto& p : paths) search (expanded (p));
+    for (auto& p : paths) gather (pathOf (p));
     kf::String joined;
     for (auto it = found.begin(); it != found.end(); ++it)
     {
         if (it != found.begin()) joined += LILV_PATH_SEP;
         joined += *it;
     }
-    Node path (lilv_new_string (world, joined.toRawUTF8()));
+    Held path (lilv_new_string (world, joined.toRawUTF8()));
     lilv_world_set_option (world, LILV_OPTION_LV2_PATH, path.get());
     lilv_world_load_all (world);
 }
 
 const LilvPlugin* World::byUri (const kf::String& s) const
 {
-    // A bundle's path made a URI makes sord complain on stderr (JUCE's words): only real URIs.
-    if (! hasUriScheme (s)) return nullptr;
-    Node uri (lilv_new_uri (world, s.toRawUTF8()));
+    // Only a real URI: a bundle's path made one would have sord complain on stderr.
+    if (! isUri (s)) return nullptr;
+    Held uri (lilv_new_uri (world, s.toRawUTF8()));
     return uri.get() != nullptr ? lilv_plugins_get_by_uri (plugins(), uri.get()) : nullptr;
 }
 
 void World::loadBundle (const kf::File& bundle)
 {
-    Node uri (lilv_new_file_uri (world, nullptr, kf::File::addTrailingSeparator (bundle.getFullPathName()).toRawUTF8()));
+    Held uri (lilv_new_file_uri (world, nullptr, kf::File::addTrailingSeparator (bundle.getFullPathName()).toRawUTF8()));
     lilv_world_load_bundle (world, uri.get());
 }
 
@@ -166,7 +175,7 @@ std::vector<const LilvPlugin*> World::byBundle (const kf::File& bundle) const
     LILV_FOREACH (plugins, i, plugins())
     {
         const auto* p = lilv_plugins_get (plugins(), i);
-        if (fileOfUri (lilv_node_as_uri (lilv_plugin_get_bundle_uri (p))) == bundle) out.push_back (p);
+        if (fileAt (lilv_node_as_uri (lilv_plugin_get_bundle_uri (p))) == bundle) out.push_back (p);
     }
     return out;
 }
@@ -175,16 +184,16 @@ kf::plugins::Description World::describe (const LilvPlugin* plugin) const
 {
     kf::plugins::Description d;
     if (plugin == nullptr) return d;
-    const auto bundleFile = fileOfUri (lilv_node_as_uri (lilv_plugin_get_bundle_uri (plugin)));
-    Node audio (lilv_new_uri (world, LV2_CORE__AudioPort)), in (lilv_new_uri (world, LV2_CORE__InputPort)),
+    const auto bundleFile = fileAt (lilv_node_as_uri (lilv_plugin_get_bundle_uri (plugin)));
+    Held audio (lilv_new_uri (world, LV2_CORE__AudioPort)), in (lilv_new_uri (world, LV2_CORE__InputPort)),
          out (lilv_new_uri (world, LV2_CORE__OutputPort));
     LilvNode* name = lilv_plugin_get_name (plugin);
-    d.name = d.descriptiveName = toString (name);
+    d.name = d.descriptiveName = textOf (name);
     lilv_node_free (name);
     d.lastFileModTime = bundleFile.getLastModificationTime();
     d.lastInfoUpdateTime = kf::Time::now().toMilliseconds();
     LilvNode* author = lilv_plugin_get_author_name (plugin);
-    d.manufacturerName = toString (author);
+    d.manufacturerName = textOf (author);
     lilv_node_free (author);
     d.pluginFormatName = "LV2";
     d.numInputChannels = (int) lilv_plugin_get_num_ports_of_class (plugin, audio.get(), in.get(), nullptr);
@@ -192,10 +201,10 @@ kf::plugins::Description World::describe (const LilvPlugin* plugin) const
 
     auto firstValue = [&] (const char* property)
     {
-        Node predicate (lilv_new_uri (world, property));
+        Held predicate (lilv_new_uri (world, property));
         LilvNodes* values = lilv_plugin_get_value (plugin, predicate.get());
         kf::String v;
-        LILV_FOREACH (nodes, i, values) { v = toString (lilv_nodes_get (values, i)); break; }
+        LILV_FOREACH (nodes, i, values) { v = textOf (lilv_nodes_get (values, i)); break; }
         lilv_nodes_free (values);
         return v;
     };
@@ -204,34 +213,34 @@ kf::plugins::Description World::describe (const LilvPlugin* plugin) const
         if (part.isNotEmpty()) version += (version.isEmpty() ? "" : ".") + part;
     d.version = version;
 
-    // An instrument when it or a kind it's a kind of is a generator (JUCE's test).
+    // An instrument when its kind, or a kind that's a kind of, is a generator.
     const auto* kind = lilv_plugin_get_class (plugin);
     bool generator = false;
-    Node generatorUri (lilv_new_uri (world, LV2_CORE__GeneratorPlugin));
+    Held generatorUri (lilv_new_uri (world, LV2_CORE__GeneratorPlugin));
     for (const auto* c = kind; c != nullptr;)
     {
         if (lilv_node_equals (lilv_plugin_class_get_uri (c), generatorUri.get())) generator = true;
         const auto* parent = lilv_plugin_class_get_parent_uri (c);
         c = parent != nullptr ? lilv_plugin_classes_get_by_uri (lilv_world_get_plugin_classes (world), parent) : nullptr;
     }
-    d.category = kind != nullptr ? toString (lilv_plugin_class_get_label (kind)) : kf::String();
+    d.category = kind != nullptr ? textOf (lilv_plugin_class_get_label (kind)) : kf::String();
     d.isInstrument = generator;
-    // Its URI is the world's only one, so a hash of it is too (JUCE's words).
-    d.fileOrIdentifier = toString (lilv_plugin_get_uri (plugin));
+    // Its URI is the only one of its name, so its number is a hash of it.
+    d.fileOrIdentifier = textOf (lilv_plugin_get_uri (plugin));
     d.uniqueId = d.deprecatedUid = (int) ((std::uint32_t) d.fileOrIdentifier.hashCode() % (std::uint32_t) INT_MAX);
     return d;
 }
 
 std::shared_ptr<World> newWorld() { return std::make_shared<World>(); }
 
-bool mightBe (const kf::String& id) { return hasUriScheme (id) || id.endsWith (".lv2"); }
+bool mightBe (const kf::String& id) { return isUri (id) || id.endsWith (".lv2"); }
 
 std::vector<kf::String> findFiles (World& w)
 {
-    w.loadAllFromPaths (defaultLocations());
+    w.loadAllFromPaths (foldersToSearch());
     std::vector<kf::String> out;
     LILV_FOREACH (plugins, i, w.plugins())
-        out.push_back (fileOfUri (lilv_node_as_uri (lilv_plugin_get_bundle_uri (lilv_plugins_get (w.plugins(), i)))).getFullPathName());
+        out.push_back (fileAt (lilv_node_as_uri (lilv_plugin_get_bundle_uri (lilv_plugins_get (w.plugins(), i)))).getFullPathName());
     return out;
 }
 

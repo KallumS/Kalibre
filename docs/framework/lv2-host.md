@@ -198,3 +198,7 @@ None yet.
   `juce_LV2Resources.h` (0199 layer 7, piece 5c, step 9). The test held it
   to JUCE's and failed first on every file: JUCE's script made each tab
   four spaces, which Kalibre's now does too.
+- 21 December 2026 (0201, step 10): finding and describing LV2 plug-ins
+  (`Lv2Host.cpp`, `Lv2World.h`) written again in Kalibre's own words: the
+  folders read by one helper, LV2_PATH at each ':' or ';'. The same folders
+  in the same order; its tests pass unchanged.
