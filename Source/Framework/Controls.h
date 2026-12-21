@@ -872,6 +872,7 @@ private:
     String listName;
 
     void selectRowInternal (int row, bool dontScroll, bool deselectOthersFirst, bool isMouseClick);
+    void tellChosen (int last);
     void startDragAndDrop (const View& from, const Mouse&, const RowSet&, const String& description);
 };
 

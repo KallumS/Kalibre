@@ -320,7 +320,7 @@ std::vector<String> tipLines (const String& t)
 }
 }
 
-// JUCE's LookAndFeel_V2 tip: its words and 14 by 6 points round them.
+// The plain tip: its words, a line each at 13, and 14 by 6 points round them.
 draw::Point Look::tipSize (const String& t)
 {
     float w = 0, h = 0;
@@ -349,8 +349,8 @@ void Look::drawTip (draw::Canvas& c, const String& t, draw::Rect area)
     }
 }
 
-// A drawn menu's plain look (0199 layer 5): LookAndFeel_V4's sums, its font 17
-// high and black on white; the app's look draws Kalibre's.
+// A drawn menu's plain look (0199 layer 5): its font 17 high (less, to fit the items'
+// height), black on white; the app's look draws Kalibre's.
 draw::Point Look::menuItemSize (const String& measured, bool separator, int standardHeight)
 {
     if (separator) return { 50.0f, (float) (standardHeight > 0 ? standardHeight / 10 : 10) };
@@ -361,8 +361,7 @@ draw::Point Look::menuItemSize (const String& measured, bool separator, int stan
     return { (float) ((int) std::lround (w) + h * 2), (float) h };
 }
 
-// JUCE's LookAndFeel_V2: the menu font (0.7 of the bar's height) measured, and the bar's height.
-// LookAndFeel_V2's drawFileBrowserRow: the row lit when chosen; an icon in the
+// A file panel's row, plainly: lit when chosen; an icon in the
 // first 32 points (a folder's or a page's); the name, and for a file in a row
 // wider than 450 its size and when it changed, smaller, at its right.
 void Look::drawFileBrowserRowPlain (draw::Canvas& c, float width, float height, const String& filename, const String& size,
@@ -418,9 +417,9 @@ void Look::drawFileBrowserRowPlain (draw::Canvas& c, float width, float height, 
         c.drawFittedText (filename, { (float) x, 0, width - (float) x, height }, draw::Justify::centredLeft, 1, 0.7f);
 }
 
-// LookAndFeel_V2's createFileChooserHeaderText: the title bold at 17, then (when
-// there are any) a line left empty and the instructions at 14, centred, each line
-// as tall as its font (JUCE's layout makes no line of the newlines at the end).
+// A file panel's heading, plainly: the title bold at 17, then (when there are any) a line
+// left empty and the instructions at 14, centred, each line as tall as its font (no line
+// made of the line breaks at the end).
 namespace
 {
 int wrappedLines (const String& words, draw::Font f, float width)
@@ -468,6 +467,7 @@ void Look::drawFileChooserHeaderPlain (draw::Canvas& c, draw::Rect area, const S
     c.drawFittedText (instructions, rest, draw::Justify::centredTop, std::max (1, (int) (rest.h / words.height)), 1.0f);
 }
 
+// A menu bar name's width, plainly: its words at 0.7 of the bar's height, and the bar's height.
 int Look::menuBarItemWidth (const String& name, int barHeight)
 {
     const auto w = draw::measurer().layOut (name, draw::Font { (float) barHeight * 0.7f }).width;
@@ -561,7 +561,7 @@ void Look::drawMenuScrollArrow (draw::Canvas& c, draw::Rect a, bool up)
 
 int Look::sliderThumbRadius (const Slider& s)
 {
-    return std::min ({ 7, s.getHeight() / 2, s.getWidth() / 2 }) + 2;   // JUCE's LookAndFeel_V2's
+    return std::min ({ 7, s.getHeight() / 2, s.getWidth() / 2 }) + 2;   // at most 9, less in a small slider
 }
 
 // ---- Slider ----
@@ -2073,7 +2073,7 @@ bool Viewport::keyPressed (const Key& k)
 
 } // namespace kf::ui
 
-// ---- ListBox: JUCE's (juce_ListBox.cpp) ----
+// ---- ListBox: rows chosen by clicks and keys, scrolled, dragged from ----
 
 namespace kf::ui
 {
@@ -2081,290 +2081,311 @@ namespace kf::ui
 int RowSet::size() const
 {
     int n = 0;
-    for (auto& r : runs) n += r.second - r.first;
+    for (auto& [start, end] : runs) n += end - start;
     return n;
 }
 
 int RowSet::operator[] (int index) const
 {
     if (index < 0) return 0;
-    for (auto& r : runs)
+    for (auto& [start, end] : runs)
     {
-        const int len = r.second - r.first;
-        if (index < len) return r.first + index;
-        index -= len;
+        if (index < end - start) return start + index;
+        index -= end - start;
     }
     return 0;
 }
 
 bool RowSet::contains (int v) const
 {
-    auto it = std::upper_bound (runs.begin(), runs.end(), v, [] (int x, const std::pair<int, int>& r) { return x < r.first; });
-    if (it == runs.begin()) return false;
-    --it;
-    return v >= it->first && v < it->second;
+    // The last run starting at or before v.
+    auto after = std::upper_bound (runs.begin(), runs.end(), v, [] (int x, const std::pair<int, int>& r) { return x < r.first; });
+    return after != runs.begin() && v < std::prev (after)->second;
 }
 
 void RowSet::addRange (int start, int end)
 {
     if (end <= start) return;
-    std::vector<std::pair<int, int>> out;
-    out.reserve (runs.size() + 1);
-    bool placed = false;
+    // Runs wholly before or after stay; any it touches or overlaps join it.
+    std::vector<std::pair<int, int>> kept;
+    kept.reserve (runs.size() + 1);
+    bool added = false;
     for (auto& r : runs)
     {
-        if (r.second < start) out.push_back (r);            // before, apart
-        else if (end < r.first)                                // after, apart
+        if (r.second < start) kept.push_back (r);
+        else if (end < r.first)
         {
-            if (! placed) { out.push_back ({ start, end }); placed = true; }
-            out.push_back (r);
+            if (! added) { kept.push_back ({ start, end }); added = true; }
+            kept.push_back (r);
         }
-        else { start = std::min (start, r.first); end = std::max (end, r.second); }   // touching: joined
+        else
+        {
+            start = std::min (start, r.first);
+            end = std::max (end, r.second);
+        }
     }
-    if (! placed) out.push_back ({ start, end });
-    runs = std::move (out);
+    if (! added) kept.push_back ({ start, end });
+    runs = std::move (kept);
 }
 
 void RowSet::removeRange (int start, int end)
 {
     if (end <= start) return;
-    std::vector<std::pair<int, int>> out;
-    out.reserve (runs.size() + 1);
+    // What's left of each run either side of the stretch taken out.
+    std::vector<std::pair<int, int>> kept;
+    kept.reserve (runs.size() + 1);
     for (auto& r : runs)
     {
-        if (r.second <= start || r.first >= end) { out.push_back (r); continue; }
-        if (r.first < start) out.push_back ({ r.first, start });
-        if (r.second > end) out.push_back ({ end, r.second });
+        if (r.second <= start || r.first >= end) { kept.push_back (r); continue; }
+        if (r.first < start) kept.push_back ({ r.first, start });
+        if (r.second > end) kept.push_back ({ end, r.second });
     }
-    runs = std::move (out);
+    runs = std::move (kept);
 }
 
-// A row on screen (JUCE's RowComponent and ComponentWithListRowMouseBehaviours).
+// A row on screen, showing whichever row it's given. A press on a row not chosen chooses it
+// at once (when the list says so), else on letting go, unless it became a drag.
 class ListBox::Row final : public View
 {
 public:
-    explicit Row (ListBox& lb) : owner (lb) { describe (Role::listItem, {}); }
+    explicit Row (ListBox& lb) : list (lb) { describe (Role::listItem, {}); }
 
-    void update (int newRow, bool nowSelected)
+    // Shown for this row, chosen or not; drawn again only if either changed.
+    void show (int newRow, bool nowChosen)
     {
-        const bool rowChanged = std::exchange (row, newRow) != newRow;
-        const bool selectionChanged = std::exchange (selected, nowSelected) != nowSelected;
-        if (rowChanged || selectionChanged) repaint();
+        const bool changed = std::exchange (row, newRow) != newRow;
+        const bool choiceChanged = std::exchange (chosen, nowChosen) != nowChosen;
+        if (changed || choiceChanged) repaint();
     }
-    int getRow() const { return row; }
-    bool isSelected() const { return selected; }
 
     void paint (draw::Canvas& c) override
     {
-        if (auto* m = owner.model) m->paintListBoxItem (row, c, getWidth(), getHeight(), selected);
+        if (auto* m = list.model) m->paintListBoxItem (row, c, getWidth(), getHeight(), chosen);
     }
+
     void mouseDown (const Mouse& e) override
     {
-        isDragging = false;
-        selectRowOnMouseUp = false;
+        dragging = false;
+        chooseOnUp = false;
         if (! isEnabled()) return;
-        if (owner.getRowSelectedOnMouseDown() && ! selected) performSelection (e, false);
-        else selectRowOnMouseUp = true;
+        if (list.getRowSelectedOnMouseDown() && ! chosen) choose (e, false);
+        else chooseOnUp = true;
     }
+
     void mouseUp (const Mouse& e) override
     {
-        if (isEnabled() && selectRowOnMouseUp && ! isDragging) performSelection (e, true);
+        if (isEnabled() && chooseOnUp && ! dragging) choose (e, true);
     }
+
+    // Dragged: the rows chosen (or this one, if it isn't and a press doesn't choose), if the
+    // model gives words for them.
     void mouseDrag (const Mouse& e) override
     {
-        auto* m = owner.model;
-        if (m == nullptr || ! isEnabled() || ! e.movedSinceDown || isDragging) return;
-        RowSet rowsToDrag;
-        if (owner.getRowSelectedOnMouseDown() || owner.isRowSelected (row)) rowsToDrag = owner.getSelectedRows();
-        else rowsToDrag.addRange (row, row + 1);
-        if (rowsToDrag.isEmpty()) return;
-        const auto description = m->getDragSourceDescription (rowsToDrag);
-        if (description.isEmpty()) return;
-        isDragging = true;
-        owner.startDragAndDrop (*this, e, rowsToDrag, description);
+        auto* m = list.model;
+        if (m == nullptr || ! isEnabled() || ! e.movedSinceDown || dragging) return;
+        RowSet dragged;
+        if (list.getRowSelectedOnMouseDown() || list.isRowSelected (row)) dragged = list.getSelectedRows();
+        else dragged.addRange (row, row + 1);
+        if (dragged.isEmpty()) return;
+        const auto words = m->getDragSourceDescription (dragged);
+        if (words.isEmpty()) return;
+        dragging = true;
+        list.startDragAndDrop (*this, e, dragged, words);
     }
+
     void mouseDoubleClick (const Mouse& e) override
     {
         if (isEnabled())
-            if (auto* m = owner.model) m->listBoxItemDoubleClicked (row, e);
+            if (auto* m = list.model) m->listBoxItemDoubleClicked (row, e);
     }
-    String getTooltip() const override { return owner.model != nullptr ? owner.model->getTooltipForRow (row) : String(); }
-    String heardTitle() const override { return owner.model != nullptr ? owner.model->getNameForRow (row) : String(); }
+
+    String getTooltip() const override { return list.model != nullptr ? list.model->getTooltipForRow (row) : String(); }
+    String heardTitle() const override { return list.model != nullptr ? list.model->getNameForRow (row) : String(); }
     String heardHelp() const override { return getTooltip(); }
-    int chosenState() const override { return selected ? 1 : 0; }
-    bool choosesSeveral() const override { return owner.multipleSelection; }
-    bool unheard() const override { return owner.model != nullptr && row >= owner.model->getNumRows(); }
+    int chosenState() const override { return chosen ? 1 : 0; }
+    bool choosesSeveral() const override { return list.multipleSelection; }
+    bool unheard() const override { return list.model != nullptr && row >= list.model->getNumRows(); }
+
+    // A screen reader's: moved to (shown and chosen), pressed (as Return), toggled.
     bool focusAction() override
     {
-        owner.scrollToEnsureRowIsOnscreen (row);
-        owner.selectRow (row);
+        list.scrollToEnsureRowIsOnscreen (row);
+        list.selectRow (row);
         return true;
     }
     bool activate() override
     {
         focusAction();
-        owner.keyPressed (Key (Key::enter));
+        list.keyPressed (Key (Key::enter));
         return true;
     }
     bool toggle() override
     {
-        owner.flipRowSelection (row);
+        list.flipRowSelection (row);
         return true;
     }
 
 private:
-    ListBox& owner;
+    ListBox& list;
     int row = -1;
-    bool selected = false, isDragging = false, selectRowOnMouseUp = false;
+    bool chosen = false, dragging = false, chooseOnUp = false;
 
-    void performSelection (const Mouse& e, bool isMouseUp)
+    void choose (const Mouse& e, bool onUp)
     {
-        owner.selectRowsBasedOnModifierKeys (row, e.mods, isMouseUp);
-        if (auto* m = owner.model) m->listBoxItemClicked (row, e);
+        list.selectRowsBasedOnModifierKeys (row, e.mods, onUp);
+        if (auto* m = list.model) m->listBoxItemClicked (row, e);
     }
 };
 
-// The rows' scroll view (JUCE's ListViewport).
+// The rows' scroll view. It holds a ring of row views, enough for what's seen and a few
+// more: row r is always shown by the view at r mod their count, so a scroll of one row
+// moves one view to the other end instead of every view taking a new row.
 class ListBox::Rows final : public Viewport, private Timer
 {
 public:
-    explicit Rows (ListBox& lb) : owner (lb)
+    explicit Rows (ListBox& lb) : list (lb)
     {
         setWantsKeyboardFocus (false);
         content.setWantsKeyboardFocus (false);
         setViewedComponent (&content);
         onVisibleAreaChanged = [this] (draw::Rect)
         {
-            updateVisibleArea (true);
-            if (auto* m = owner.model) m->listWasScrolled();
-            startTimer (50);
+            fitContent (true);
+            if (auto* m = list.model) m->listWasScrolled();
+            startTimer (50);   // a screen reader told of the rows once they've settled
         };
     }
+
     ~Rows() override
     {
         stopTimer();
-        rows.clear();
+        ring.clear();
         setViewedComponent (nullptr);
     }
 
-    int getIndexOfFirstVisibleRow() const { return std::max (0, firstIndex - 1); }
+    // The first row with a view: one above the top row, for one partly in sight.
+    int firstShown() const { return std::max (0, topRow - 1); }
+    int ringSize() const { return std::max (1, (int) ring.size()); }
 
-    Row* getComponentForRowIfOnscreen (int row) const
+    Row* viewFor (int row) const
     {
-        const int startIndex = getIndexOfFirstVisibleRow();
-        return (startIndex <= row && row < startIndex + (int) rows.size())
-                   ? rows[(size_t) (row % std::max (1, (int) rows.size()))].get()
-                   : nullptr;
+        const int first = firstShown();
+        if (row < first || row >= first + (int) ring.size()) return nullptr;
+        return ring[(size_t) (row % ringSize())].get();
     }
 
-    int getRowNumberOfComponent (const View* rowView) const
+    // The row a view shows: of the rows with views, the one whose place in the ring it is.
+    int rowOf (const View* v) const
     {
-        const auto iter = std::find_if (rows.begin(), rows.end(), [=] (auto& p) { return p.get() == rowView; });
-        if (iter == rows.end()) return -1;
-        const int index = (int) std::distance (rows.begin(), iter);
-        const int mod = std::max (1, (int) rows.size());
-        const int startIndex = getIndexOfFirstVisibleRow();
-        return index + mod * ((startIndex / mod) + (index < (startIndex % mod) ? 1 : 0));
+        const auto found = std::find_if (ring.begin(), ring.end(), [=] (auto& r) { return r.get() == v; });
+        if (found == ring.end()) return -1;
+        const int place = (int) std::distance (ring.begin(), found), n = ringSize(), first = firstShown();
+        return place + n * ((first / n) + (place < (first % n) ? 1 : 0));
     }
 
-    void updateVisibleArea (bool makeSureItUpdatesContent)
+    // The content as wide as what's seen (at least the list's least) and as tall as every
+    // row; moved up if it ends above the view's bottom while taller than the view.
+    void fitContent (bool alsoRows)
     {
-        hasUpdated = false;
+        placed = false;
         const auto b = content.bounds();
-        float newY = b.y;
-        const int newW = std::max (owner.minimumRowWidth, getMaximumVisibleWidth());
-        const int newH = owner.totalItems * owner.getRowHeight();
-        if (newY + (float) newH < (float) getMaximumVisibleHeight() && newH > getMaximumVisibleHeight())
-            newY = (float) (getMaximumVisibleHeight() - newH);
-        content.setBounds ({ b.x, newY, (float) newW, (float) newH });
-        if (makeSureItUpdatesContent && ! hasUpdated) updateContents();
+        const int height = list.totalItems * list.getRowHeight(), seenHeight = getMaximumVisibleHeight();
+        float y = b.y;
+        if (y + (float) height < (float) seenHeight && height > seenHeight) y = (float) (seenHeight - height);
+        content.setBounds ({ b.x, y, (float) std::max (list.minimumRowWidth, getMaximumVisibleWidth()), (float) height });
+        if (alsoRows && ! placed) placeRows();
     }
 
-    void updateContents()
+    // The ring sized for what's seen (4 more than the rows that fit), and each view placed
+    // and given its row.
+    void placeRows()
     {
-        hasUpdated = true;
-        const int rowH = owner.getRowHeight();
-        if (rowH > 0)
+        placed = true;
+        const int rowHeight = list.getRowHeight();
+        if (rowHeight <= 0) return;
+        const int top = getViewPositionY(), width = content.getWidth();
+        const auto wanted = (size_t) (4 + getMaximumVisibleHeight() / rowHeight);
+        ring.resize (std::min (wanted, ring.size()));
+        while (ring.size() < wanted)
         {
-            const int y = getViewPositionY();
-            const int w = content.getWidth();
-            const auto numNeeded = (size_t) (4 + getMaximumVisibleHeight() / rowH);
-            rows.resize (std::min (numNeeded, rows.size()));
-            while (numNeeded > rows.size())
+            ring.emplace_back (std::make_unique<Row> (list));
+            ring.back()->setVisible (true);
+            content.add (*ring.back());
+        }
+        topRow = top / rowHeight;
+        firstWhole = (top + rowHeight - 1) / rowHeight;
+        lastWhole = (top + getMaximumVisibleHeight() - 1) / rowHeight;   // measured again: the ring may have changed
+        const int first = firstShown();
+        for (int row = first; row < first + (int) ring.size(); ++row)
+            if (auto* view = viewFor (row))
             {
-                rows.emplace_back (std::make_unique<Row> (owner));
-                rows.back()->setVisible (true);
-                content.add (*rows.back());
+                view->setBounds (0, row * rowHeight, width, rowHeight);
+                view->show (row, list.isRowSelected (row));
             }
-            firstIndex = y / rowH;
-            firstWholeIndex = (y + rowH - 1) / rowH;
-            lastWholeIndex = (y + getMaximumVisibleHeight() - 1) / rowH;
-            const int startIndex = getIndexOfFirstVisibleRow();
-            const int lastIndex = startIndex + (int) rows.size();
-            for (int row = startIndex; row < lastIndex; ++row)
-                if (auto* rowComp = getComponentForRowIfOnscreen (row))
-                {
-                    rowComp->setBounds (0, row * rowH, w, rowH);
-                    rowComp->update (row, owner.isRowSelected (row));
-                }
-        }
     }
 
-    void selectRow (int row, int rowH, bool dontScroll, int lastSelectedRow, int totalRows, bool isMouseClick)
+    // A row just chosen brought into sight, unless asked not to: scrolled to the top if it's
+    // above; if below, to the bottom; or, for a key's jump of more than a screen, as near the
+    // top as the rows allow.
+    void showChosen (int row, bool dontScroll, int lastChosen, bool byClick)
     {
-        hasUpdated = false;
-        if (row < firstWholeIndex && ! dontScroll)
-            setViewPosition (getViewPositionX(), row * rowH);
-        else if (row >= lastWholeIndex && ! dontScroll)
+        placed = false;
+        const int rowHeight = list.getRowHeight();
+        if (! dontScroll && row < firstWhole) setViewPosition (getViewPositionX(), row * rowHeight);
+        else if (! dontScroll && row >= lastWhole)
         {
-            const int rowsOnScreen = lastWholeIndex - firstWholeIndex;
-            if (row >= lastSelectedRow + rowsOnScreen && rowsOnScreen < totalRows - 1 && ! isMouseClick)
-                setViewPosition (getViewPositionX(), std::clamp (row, 0, std::max (0, totalRows - rowsOnScreen)) * rowH);
-            else
-                setViewPosition (getViewPositionX(), std::max (0, (row + 1) * rowH - getMaximumVisibleHeight()));
+            const int onScreen = lastWhole - firstWhole, total = list.totalItems;
+            const bool jumped = row >= lastChosen + onScreen && onScreen < total - 1 && ! byClick;
+            if (jumped) setViewPosition (getViewPositionX(), std::clamp (row, 0, std::max (0, total - onScreen)) * rowHeight);
+            else setViewPosition (getViewPositionX(), std::max (0, (row + 1) * rowHeight - getMaximumVisibleHeight()));
         }
-        if (! hasUpdated) updateContents();
+        if (! placed) placeRows();
     }
 
-    void scrollToEnsureRowIsOnscreen (int row, int rowH)
+    void bringIntoSight (int row)
     {
-        if (row < firstWholeIndex) setViewPosition (getViewPositionX(), row * rowH);
-        else if (row >= lastWholeIndex) setViewPosition (getViewPositionX(), std::max (0, (row + 1) * rowH - getMaximumVisibleHeight()));
+        const int rowHeight = list.getRowHeight();
+        if (row < firstWhole) setViewPosition (getViewPositionX(), row * rowHeight);
+        else if (row >= lastWhole) setViewPosition (getViewPositionX(), std::max (0, (row + 1) * rowHeight - getMaximumVisibleHeight()));
     }
 
+    // The keys that move through rows are the list's, not the scroll view's, unless a
+    // modifier the list doesn't use is held (Shift only when several can be chosen).
     bool keyPressed (const Key& key) override
     {
         const int c = key.code();
-        const bool responds = c == Key::up || c == Key::down || c == Key::left || c == Key::right
-                           || c == Key::pageUp || c == Key::pageDown || c == Key::home || c == Key::end;
-        if (responds)
+        const bool moves = c == Key::up || c == Key::down || c == Key::left || c == Key::right
+                        || c == Key::pageUp || c == Key::pageDown || c == Key::home || c == Key::end;
+        if (moves)
         {
-            const unsigned allowable = owner.multipleSelection ? (unsigned) Modifiers::shift : 0u;
-            if ((key.modifiers().flags & ~allowable & (unsigned) Modifiers::allKeys) == 0) return false;
+            const unsigned allowed = list.multipleSelection ? (unsigned) Modifiers::shift : 0u;
+            if ((key.modifiers().flags & ~allowed & (unsigned) Modifiers::allKeys) == 0) return false;
         }
         return Viewport::keyPressed (key);
     }
 
+    // Neither the scroll view nor what it scrolls is heard: a screen reader goes straight
+    // from the list to its rows.
     struct Unheard final : View { bool unheard() const override { return true; } };
-    Unheard content;   // JUCE's IgnoredComponent
-    bool unheard() const override { return true; }   // JUCE's ListViewport's, as its
+    Unheard content;
+    bool unheard() const override { return true; }
 
 private:
-    ListBox& owner;
-    std::vector<std::unique_ptr<Row>> rows;
-    int firstIndex = 0, firstWholeIndex = 0, lastWholeIndex = 0;
-    bool hasUpdated = false;
+    ListBox& list;
+    std::vector<std::unique_ptr<Row>> ring;
+    int topRow = 0, firstWhole = 0, lastWhole = 0;   // the top row, and the first and last wholly seen
+    bool placed = false;   // the rows placed since the last move
 
     void timerCallback() override
     {
         stopTimer();
-        if (auto* p = owner.peer()) p->structureSaid();
+        if (auto* p = list.peer()) p->structureSaid();
     }
 };
 
 ListBox::ListBox (const String& name, ListBoxModel* m) : listName (name)
 {
-    describe (Role::list, {});   // the name isn't heard (JUCE's Component name): setTitle is
+    describe (Role::list, {});   // its name isn't heard; a title given is
     rows = std::make_unique<Rows> (*this);
     rows->setVisible (true);
     add (*rows);
@@ -2389,13 +2410,15 @@ void ListBox::setModel (ListBoxModel* m)
 draw::Colour ListBox::backgroundColour() const
 {
     if (background) return *background;
-    return lookFor (*this) != nullptr ? lookFor (*this)->listBackground() : draw::Colour (0xffffffffu);
+    auto* l = lookFor (*this);
+    return l != nullptr ? l->listBackground() : draw::Colour (0xffffffffu);
 }
 
 draw::Colour ListBox::outlineColour() const
 {
     if (outline) return *outline;
-    return lookFor (*this) != nullptr ? lookFor (*this)->listOutline() : draw::Colour (0xff000000u);
+    auto* l = lookFor (*this);
+    return l != nullptr ? l->listOutline() : draw::Colour (0xff000000u);
 }
 
 void ListBox::paint (draw::Canvas& c)
@@ -2405,10 +2428,10 @@ void ListBox::paint (draw::Canvas& c)
     c.fillRect ({ 0.0f, 0.0f, (float) getWidth(), (float) getHeight() });
 }
 
+// The outline over the rows: four bars inside the edge, the sides between the top and bottom.
 void ListBox::paintOver (draw::Canvas& c)
 {
     if (outlineThickness <= 0) return;
-    // JUCE's drawRect: four bars inside the edge.
     const float w = (float) getWidth(), h = (float) getHeight(), t = (float) outlineThickness;
     c.setColour (outlineColour());
     c.fillRect ({ 0.0f, 0.0f, w, t });
@@ -2422,31 +2445,33 @@ void ListBox::resized()
     const int t = outlineThickness;
     rows->setBounds ({ (float) t, (float) t, (float) std::max (0, getWidth() - t * 2), (float) std::max (0, getHeight() - t * 2) });
     rows->setSingleStepSizes (20, getRowHeight());
-    rows->updateVisibleArea (false);
+    rows->fitContent (false);
 }
 
-void ListBox::visibilityChanged() { rows->updateVisibleArea (true); }
+void ListBox::visibilityChanged() { rows->fitContent (true); }
 
 Viewport& ListBox::getViewport() { return *rows; }
+
+// The model asked again how many rows; rows chosen past the end let go (and told).
+void ListBox::tellChosen (int last)
+{
+    if (model != nullptr) model->selectedRowsChanged (last);
+    if (auto* p = peer()) p->rowsChosenSaid();
+}
 
 void ListBox::updateContent()
 {
     hasDoneInitialUpdate = true;
     totalItems = model != nullptr ? model->getNumRows() : 0;
-    bool selectionChanged = false;
-    if (selected.size() > 0 && selected[selected.size() - 1] >= totalItems)
+    const bool chosenPastEnd = selected.size() > 0 && selected[selected.size() - 1] >= totalItems;
+    if (chosenPastEnd)
     {
         selected.removeRange (totalItems, std::numeric_limits<int>::max());
         lastRowSelected = getSelectedRow (0);
-        selectionChanged = true;
     }
-    rows->updateVisibleArea (isVisible());
+    rows->fitContent (isVisible());
     rows->resized();
-    if (selectionChanged)
-    {
-        if (model != nullptr) model->selectedRowsChanged (lastRowSelected);
-        if (auto* p = peer()) p->rowsChosenSaid();
-    }
+    if (chosenPastEnd) tellChosen (lastRowSelected);
 }
 
 void ListBox::selectRow (int row, bool dontScroll, bool deselectOthersFirst)
@@ -2454,24 +2479,25 @@ void ListBox::selectRow (int row, bool dontScroll, bool deselectOthersFirst)
     selectRowInternal (row, dontScroll, deselectOthersFirst, false);
 }
 
+// A row chosen (the others let go first, as asked or when only one may be): brought into
+// sight and told. Nothing happens if it's already the one chosen; a row outside the list
+// lets go of every row, if the others were to be let go.
 void ListBox::selectRowInternal (int row, bool dontScroll, bool deselectOthersFirst, bool isMouseClick)
 {
     if (! multipleSelection) deselectOthersFirst = true;
-    if (! isRowSelected (row) || (deselectOthersFirst && getNumSelectedRows() > 1))
+    if (isRowSelected (row) && ! (deselectOthersFirst && getNumSelectedRows() > 1)) return;
+    if (row < 0 || row >= totalItems)
     {
-        if (row >= 0 && row < totalItems)
-        {
-            if (deselectOthersFirst) selected.clear();
-            selected.addRange (row, row + 1);
-            if (getHeight() == 0 || getWidth() == 0) dontScroll = true;
-            rows->selectRow (row, getRowHeight(), dontScroll, lastRowSelected, totalItems, isMouseClick);
-            lastRowSelected = row;
-            model->selectedRowsChanged (row);
-            if (auto* p = peer()) p->rowsChosenSaid();
-        }
-        else if (deselectOthersFirst)
-            deselectAllRows();
+        if (deselectOthersFirst) deselectAllRows();
+        return;
     }
+    if (deselectOthersFirst) selected.clear();
+    selected.addRange (row, row + 1);
+    if (getHeight() == 0 || getWidth() == 0) dontScroll = true;
+    rows->showChosen (row, dontScroll, lastRowSelected, isMouseClick);
+    lastRowSelected = row;
+    model->selectedRowsChanged (row);
+    if (auto* p = peer()) p->rowsChosenSaid();
 }
 
 void ListBox::deselectRow (int row)
@@ -2479,7 +2505,7 @@ void ListBox::deselectRow (int row)
     if (! selected.contains (row)) return;
     selected.removeRange (row, row + 1);
     if (row == lastRowSelected) lastRowSelected = getSelectedRow (0);
-    rows->updateContents();
+    rows->placeRows();
     model->selectedRowsChanged (lastRowSelected);
     if (auto* p = peer()) p->rowsChosenSaid();
 }
@@ -2489,18 +2515,20 @@ void ListBox::setSelectedRows (const RowSet& set, bool tellModel)
     selected = set;
     selected.removeRange (totalItems, std::numeric_limits<int>::max());
     if (! isRowSelected (lastRowSelected)) lastRowSelected = getSelectedRow (0);
-    rows->updateContents();
+    rows->placeRows();
     if (model != nullptr && tellModel) model->selectedRowsChanged (lastRowSelected);
     if (auto* p = peer()) p->rowsChosenSaid();
 }
 
+// Every row from the first to the last chosen (when several may be), the last chosen
+// last of all, so it's the one brought into sight and told.
 void ListBox::selectRangeOfRows (int firstRow, int lastRow, bool dontScroll)
 {
     if (multipleSelection && firstRow != lastRow)
     {
-        const int numRows = totalItems - 1;
-        firstRow = std::clamp (firstRow, 0, std::max (0, numRows));
-        lastRow = std::clamp (lastRow, 0, std::max (0, numRows));
+        const int final = std::max (0, totalItems - 1);
+        firstRow = std::clamp (firstRow, 0, final);
+        lastRow = std::clamp (lastRow, 0, final);
         selected.addRange (std::min (firstRow, lastRow), std::max (firstRow, lastRow) + 1);
         selected.removeRange (lastRow, lastRow + 1);
     }
@@ -2518,11 +2546,13 @@ void ListBox::deselectAllRows()
     if (selected.isEmpty()) return;
     selected.clear();
     lastRowSelected = -1;
-    rows->updateContents();
-    if (model != nullptr) model->selectedRowsChanged (lastRowSelected);
-    if (auto* p = peer()) p->rowsChosenSaid();
+    rows->placeRows();
+    tellChosen (lastRowSelected);
 }
 
+// A click's choice: Command (or every click, if asked) flips the row; Shift chooses the
+// rows from the last chosen; else the row alone (a right-click on a chosen row keeps the
+// choice; a press on one of several chosen keeps the others until it's let go).
 void ListBox::selectRowsBasedOnModifierKeys (int row, Modifiers mods, bool isMouseUpEvent)
 {
     if (multipleSelection && (mods.isCommandDown() || alwaysFlipSelection))
@@ -2540,19 +2570,16 @@ int ListBox::getSelectedRow (int index) const
 
 int ListBox::getRowContainingPosition (int x, int y) const
 {
-    if (x >= 0 && x < getWidth())
-    {
-        const int row = (rows->getViewPositionY() + y - (int) rows->bounds().y) / rowHeight;
-        if (row >= 0 && row < totalItems) return row;
-    }
-    return -1;
+    if (x < 0 || x >= getWidth()) return -1;
+    const int row = (rows->getViewPositionY() + y - (int) rows->bounds().y) / rowHeight;
+    return row >= 0 && row < totalItems ? row : -1;
 }
 
+// Where a row dropped at this point would go: before the row whose middle is below it.
 int ListBox::getInsertionIndexForPosition (int x, int y) const
 {
-    if (x >= 0 && x < getWidth())
-        return std::clamp ((rows->getViewPositionY() + y + rowHeight / 2 - (int) rows->bounds().y) / rowHeight, 0, totalItems);
-    return -1;
+    if (x < 0 || x >= getWidth()) return -1;
+    return std::clamp ((rows->getViewPositionY() + y + rowHeight / 2 - (int) rows->bounds().y) / rowHeight, 0, totalItems);
 }
 
 draw::Rect ListBox::getRowPosition (int rowNumber, bool relativeToComponentTopLeft) const
@@ -2564,76 +2591,70 @@ draw::Rect ListBox::getRowPosition (int rowNumber, bool relativeToComponentTopLe
 
 void ListBox::setVerticalPosition (double proportion)
 {
-    const int offscreen = rows->content.getHeight() - rows->getHeight();
-    rows->setViewPosition (rows->getViewPositionX(), std::max (0, (int) std::nearbyint (proportion * offscreen)));
+    const int hidden = rows->content.getHeight() - rows->getHeight();
+    rows->setViewPosition (rows->getViewPositionX(), std::max (0, (int) std::nearbyint (proportion * hidden)));
 }
 
 double ListBox::getVerticalPosition() const
 {
-    const int offscreen = rows->content.getHeight() - rows->getHeight();
-    return offscreen > 0 ? rows->getViewPositionY() / (double) offscreen : 0;
+    const int hidden = rows->content.getHeight() - rows->getHeight();
+    return hidden > 0 ? rows->getViewPositionY() / (double) hidden : 0;
 }
 
 int ListBox::getVisibleRowWidth() const { return rows->getViewWidth(); }
 int ListBox::getVisibleContentWidth() const { return rows->getMaximumVisibleWidth(); }
-void ListBox::scrollToEnsureRowIsOnscreen (int row) { rows->scrollToEnsureRowIsOnscreen (row, getRowHeight()); }
+void ListBox::scrollToEnsureRowIsOnscreen (int row) { rows->bringIntoSight (row); }
 ScrollBar& ListBox::getVerticalScrollBar() { return rows->getVerticalScrollBar(); }
 ScrollBar& ListBox::getHorizontalScrollBar() { return rows->getHorizontalScrollBar(); }
 
+// The arrows, Page Up and Down, Home and End move the choice (with Shift, when several may
+// be chosen, they choose every row from the last chosen); Return and Delete go to the
+// model for a chosen row; Command-A chooses every row.
 bool ListBox::keyPressed (const Key& key)
 {
-    const int numVisibleRows = rows->getHeight() / getRowHeight();
-    const bool multiple = multipleSelection && lastRowSelected >= 0 && key.modifiers().isShiftDown();
     const int c = key.code();
-    if (c == Key::up)
+    const int page = rows->getHeight() / getRowHeight();
+    const bool extend = multipleSelection && lastRowSelected >= 0 && key.modifiers().isShiftDown();
+    const int from = std::max (0, lastRowSelected);
+    // Where each key moves to: with Shift held, and alone.
+    struct Move { int towards, alone; };
+    std::optional<Move> move;
+    switch (c)
     {
-        if (multiple) selectRangeOfRows (lastRowSelected, lastRowSelected - 1);
-        else selectRow (std::max (0, lastRowSelected - 1));
+        case Key::up:       move = Move { lastRowSelected - 1, std::max (0, lastRowSelected - 1) }; break;
+        case Key::down:     move = Move { lastRowSelected + 1, std::min (totalItems - 1, std::max (0, lastRowSelected + 1)) }; break;
+        case Key::pageUp:   move = Move { lastRowSelected - page, std::max (0, from - page) }; break;
+        case Key::pageDown: move = Move { lastRowSelected + page, std::min (totalItems - 1, from + page) }; break;
+        case Key::home:     move = Move { 0, 0 }; break;
+        case Key::end:      move = Move { totalItems - 1, totalItems - 1 }; break;
+        default: break;
     }
-    else if (c == Key::down)
+    if (move)
     {
-        if (multiple) selectRangeOfRows (lastRowSelected, lastRowSelected + 1);
-        else selectRow (std::min (totalItems - 1, std::max (0, lastRowSelected + 1)));
+        if (extend) selectRangeOfRows (lastRowSelected, move->towards);
+        else selectRow (move->alone);
+        return true;
     }
-    else if (c == Key::pageUp)
-    {
-        if (multiple) selectRangeOfRows (lastRowSelected, lastRowSelected - numVisibleRows);
-        else selectRow (std::max (0, std::max (0, lastRowSelected) - numVisibleRows));
-    }
-    else if (c == Key::pageDown)
-    {
-        if (multiple) selectRangeOfRows (lastRowSelected, lastRowSelected + numVisibleRows);
-        else selectRow (std::min (totalItems - 1, std::max (0, lastRowSelected) + numVisibleRows));
-    }
-    else if (c == Key::home)
-    {
-        if (multiple) selectRangeOfRows (lastRowSelected, 0);
-        else selectRow (0);
-    }
-    else if (c == Key::end)
-    {
-        if (multiple) selectRangeOfRows (lastRowSelected, totalItems - 1);
-        else selectRow (totalItems - 1);
-    }
-    else if (c == Key::enter && isRowSelected (lastRowSelected))
+    if (c == Key::enter && isRowSelected (lastRowSelected))
     {
         if (model != nullptr) model->returnKeyPressed (lastRowSelected);
+        return true;
     }
-    else if ((c == Key::deleteForward || c == Key::backspace) && isRowSelected (lastRowSelected))
+    if ((c == Key::deleteForward || c == Key::backspace) && isRowSelected (lastRowSelected))
     {
         if (model != nullptr) model->deleteKeyPressed (lastRowSelected);
+        return true;
     }
-    // Command-A alone, as JUCE's KeyPress ('a', commandModifier): Ctrl-A on Windows and Linux,
-    // where Command is Ctrl (asking for Command and no Ctrl there missed it).
-    else if (multipleSelection && (c == 'A' || c == 'a') && (key.modifiers().flags & Modifiers::allKeys) == Modifiers::command)
+    // Command and A alone: Ctrl-A on Windows and Linux, where Command is Ctrl.
+    if (multipleSelection && (c == 'A' || c == 'a') && (key.modifiers().flags & Modifiers::allKeys) == Modifiers::command)
     {
         selectRangeOfRows (0, std::numeric_limits<int>::max());
+        return true;
     }
-    else
-        return false;
-    return true;
+    return false;
 }
 
+// The wheel to whichever bars show, each its own way; else to what holds the list.
 void ListBox::mouseWheel (const Mouse& m, const Wheel& w)
 {
     bool used = false;
@@ -2671,17 +2692,17 @@ void ListBox::setOutlineThickness (int t)
 void ListBox::repaintRow (int row) { repaint (getRowPosition (row, true)); }
 
 int ListBox::listRowCount() const { return model != nullptr ? model->getNumRows() : 0; }
-View* ListBox::listRowView (int row) const { return rows->getComponentForRowIfOnscreen (row); }
-int ListBox::listRowOf (const View& v) const { return rows->getRowNumberOfComponent (&v); }
+View* ListBox::listRowView (int row) const { return rows->viewFor (row); }
+int ListBox::listRowOf (const View& v) const { return rows->rowOf (&v); }
 
+// A drag of rows: pictured by those dragged that are on screen, from the pointer's place.
 void ListBox::startDragAndDrop (const View& from, const Mouse& e, const RowSet& rowsToDrag, const String& description)
 {
-    // JUCE's createSnapshotOfRows: the rows dragged that are on screen.
     std::vector<const View*> pictured;
     const int firstRow = getRowContainingPosition (0, (int) rows->bounds().y);
     for (int i = getNumRowsOnScreen() + 2; --i >= 0;)
         if (rowsToDrag.contains (firstRow + i))
-            if (auto* r = rows->getComponentForRowIfOnscreen (firstRow + i)) pictured.push_back (r);
+            if (auto* r = rows->viewFor (firstRow + i)) pictured.push_back (r);
     // The pointer, in the list's place (from the row's, up through what holds it).
     draw::Point at = e.position;
     for (const View* v = &from; v != nullptr && v != this; v = v->parent())

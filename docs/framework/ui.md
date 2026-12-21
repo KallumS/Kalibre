@@ -1350,3 +1350,8 @@ typed 0.078 ms, JUCE's 0.102 ms. With the question window Kalibre's own
   heard by one rule; the scroll bar's part seen kept inside its range by
   one function (`keptInside`); which of a scroll view's bars show worked
   out by `barsFor`. Their tests pass unchanged.
+- 21 December 2026 (0201, step 9): the list written again: its row views a
+  ring (row r always shown by the view at r mod their count), the keys'
+  moves one table, a row's choice told by one function; the plain look's
+  notes reworded. Its tests, the drawn Open and Save panel's and the
+  browser's pass unchanged.
