@@ -1332,3 +1332,9 @@ typed 0.078 ms, JUCE's 0.102 ms. With the question window Kalibre's own
   on Windows the clipboard held open by `Opened` and the words' memory made
   by `wordsIn`; the Mac's and Linux's notes without JUCE. The same words
   each way: the clipboard tests pass unchanged.
+- 21 December 2026 (0201): `Heard.h` written again for Kalibre: a word's
+  boundary found by one function for either direction (`wordAlong`), a
+  line's start going back by walking to the line feed before it, the notes
+  saying what each answer is without JUCE. The screen reader tests (a text
+  box's words from every place, the list, the button, the scroll view) pass
+  unchanged.

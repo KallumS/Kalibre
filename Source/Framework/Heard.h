@@ -1,10 +1,11 @@
 /*
     kf::ui::heard - what a screen reader is told of a view, the same on every
-    system (stage 5b, layer 6, decision 0197): JUCE's rules for which of its
-    accessibility interfaces a view has (AccessibilityHandler, as Kalibre's
-    JUCE carrier, JuceView::createAccessibilityHandler, builds one), so the
-    Mac's VoiceOver, Windows' UI Automation and Linux's AT-SPI each answer
-    as JUCE's did there. No JUCE. docs/framework/ui.md explains it.
+    system (stage 5b, layer 6, decision 0197; written again, 0201): which of the
+    things a screen reader asks of a view it answers (its tick, its press, its
+    number and steps, its words), from the view's own role and state, so the
+    Mac's VoiceOver, Windows' UI Automation and Linux's AT-SPI each hear the same
+    of it; and how a screen reader moves through a text box's words.
+    docs/framework/ui.md explains it.
 */
 
 #pragma once
@@ -19,12 +20,12 @@ namespace kf::ui::heard
 {
 inline TextInput* textOf (const View& v) { return dynamic_cast<TextInput*> (const_cast<View*> (&v)); }
 
-// Ticked or not (JUCE's isCheckable).
+// It has a tick, on or off.
 inline bool checkable (const View& v) { return v.tickState() >= 0; }
-// Toggled by a screen reader (JUCE's toggle action).
+// A screen reader can toggle it: a tick, or a choice among others.
 inline bool togglable (const View& v) { return v.tickState() >= 0 || v.chosenState() >= 0; }
 
-// Pressed by a screen reader (JUCE's press action).
+// A screen reader can press it: a button, a menu's, list's or tree's item, a combo box.
 inline bool pressable (const View& v)
 {
     const auto r = v.role();
@@ -32,7 +33,7 @@ inline bool pressable (const View& v)
         || r == Role::treeItem || r == Role::comboBox;
 }
 
-// A number between two ends, stepped (JUCE's value interface with a range).
+// A number between two ends a screen reader can step: not a list, a choice, words or a text box.
 inline bool ranged (const View& v)
 {
     if (v.listRowCount() >= 0 || v.chosenState() >= 0 || v.spokenValue() || textOf (v) != nullptr) return false;
@@ -47,21 +48,20 @@ inline bool editableText (const View& v)
     return t != nullptr && ! t->readOnly() && v.role() == Role::textBox;
 }
 
-// Its value interface (JUCE's getValueInterface): words, a number, or a text box's.
+// It has a value to tell: a text box's words, or (not being a list or a choice) words or a number.
 inline bool hasValueInterface (const View& v)
 {
     return textOf (v) != nullptr || (v.listRowCount() < 0 && v.chosenState() < 0 && (v.spokenValue() || v.number()));
 }
 
-// Its role as JUCE's carrier gives it: a read-only box is static text.
+// Its role as a screen reader hears it: a read-only box is plain text.
 inline Role roleOf (const View& v)
 {
     if (auto* t = textOf (v); t != nullptr && t->readOnly()) return Role::text;
     return v.role();
 }
 
-// What its value says (JUCE's getAccessibilityValueFromInterfaces), its ticks
-// left to each system's own: a text box's words (stars for a password's),
+// What its value says, its ticks left to each system's own: a text box's words (stars for a password's),
 // the words it speaks, or its number's.
 inline std::optional<String> valueWords (const View& v)
 {
@@ -85,7 +85,7 @@ inline bool setValueWords (View& v, const String& s)
     return false;
 }
 
-// A screen reader's step up or down (JUCE's range: its interval).
+// A screen reader's step up or down: the number's own step, held to its ends.
 inline bool step (View& v, double sign)
 {
     if (! ranged (v)) return false;
@@ -94,7 +94,7 @@ inline bool step (View& v, double sign)
     return true;
 }
 
-// Pressed: a tick box toggled, else its press (JUCE's order: toggle, then press).
+// Pressed: a tick box toggled first; else, or if it won't toggle, pressed.
 inline bool press (View& v)
 {
     if (checkable (v) && togglable (v) && v.toggle()) return true;
@@ -134,49 +134,65 @@ inline String wordsOf (const std::u32string& t)
 
 enum class Boundary { character, word, line, document };
 
-// JUCE's AccessibilityTextHelpers::findTextBoundary: the next boundary of a
-// letter, word, line or the whole from a place, forwards or back; includeThis:
-// the place itself if it's one; spaceAfterWords: a word ends after the spaces
-// that follow it (Windows' way). Proved against JUCE's own, place for place.
+namespace detail
+{
+inline bool isSpace (char32_t c) { return c == ' ' || (c >= 9 && c <= 13); }
+
+// How far a word boundary is along one direction. `at` is how far along that direction the
+// place is, `count` the characters, `charAt (k)` the k-th of them that way. Words end at the
+// first space after them, or (spaceAfterWords) at the first character after those spaces.
+template <typename CharAt>
+int wordAlong (CharAt charAt, int at, int count, bool includeThis, bool spaceAfterWords)
+{
+    // The first place from `from` whose character is a space, or isn't.
+    const auto firstWhere = [&] (int from, bool space)
+    {
+        while (from < count && isSpace (charAt (from)) != space) ++from;
+        return from;
+    };
+    // Past what's before the word (the place itself counted when includeThis) ...
+    int from = 0;
+    if (! (at == 0 && includeThis)) from = firstWhere (includeThis ? at - 1 : at, spaceAfterWords);
+    // ... then to its end.
+    return firstWhere (from, ! spaceAfterWords) - at;
+}
+} // namespace detail
+
+// The next boundary of a character, word, line or the whole text from a place, forwards or
+// back. includeThis: the place itself, if it's one. spaceAfterWords: a word ends after the
+// spaces that follow it (Windows' way). Held to the answers kept for every place.
 inline int textBoundary (const std::u32string& t, int at, Boundary b, bool forwards, bool includeThis, bool spaceAfterWords)
 {
     const int n = (int) t.size();
     const int p = std::clamp (at, 0, n);
-    const auto isSpace = [] (char32_t c) { return c == ' ' || (c >= 9 && c <= 13); };
     switch (b)
     {
         case Boundary::character:
             return std::clamp (at + (includeThis ? 0 : (forwards ? 1 : -1)), 0, n);
+
         case Boundary::word:
-        {
-            // In one direction: k-th character from the start of that direction.
-            const auto move = [&] (auto charAt, int i)
-            {
-                const auto findIf = [&] (int from, bool space) { while (from < n && isSpace (charAt (from)) != space) ++from; return from; };
-                int start = 0;
-                if (! (i == 0 && includeThis))
-                {
-                    const int nudged = i - (i != 0 && includeThis ? 1 : 0);
-                    start = findIf (nudged, spaceAfterWords);
-                }
-                return findIf (start, ! spaceAfterWords) - i;
-            };
-            if (forwards) return p + move ([&] (int k) { return t[(size_t) k]; }, p);
-            return p - move ([&] (int k) { return t[(size_t) (n - 1 - k)]; }, n - p);
-        }
+            if (forwards)
+                return p + detail::wordAlong ([&] (int k) { return t[(size_t) k]; }, p, n, includeThis, spaceAfterWords);
+            return p - detail::wordAlong ([&] (int k) { return t[(size_t) (n - 1 - k)]; }, n - p, n, includeThis, spaceAfterWords);
+
         case Boundary::line:
-        {
             if (forwards)
             {
+                // Already at a line's start, if that counts; else just past the next line feed, or the end.
                 if (p != 0 && includeThis && t[(size_t) p - 1] == '\n') return p;
-                int nl = p;
-                while (nl < n && t[(size_t) nl] != '\n') ++nl;
-                return nl + (nl == n ? 0 : 1);
+                int feed = p;
+                while (feed < n && t[(size_t) feed] != '\n') ++feed;
+                return feed == n ? n : feed + 1;
             }
-            int k = (p == 0 || includeThis) ? 0 : 1;   // back from the place: k-th character before it
-            while (k < p && t[(size_t) (p - 1 - k)] != '\n') ++k;
-            return p - k;
-        }
+            else
+            {
+                // Back to the start of the line the place is in (the one before it, unless the
+                // place counts), just after its line feed, or the text's start.
+                int from = (p == 0 || includeThis) ? p : p - 1;
+                while (from > 0 && t[(size_t) from - 1] != '\n') --from;
+                return from;
+            }
+
         case Boundary::document:
             return forwards ? n : 0;
     }
