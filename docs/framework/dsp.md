@@ -125,3 +125,7 @@ None of its own; it's the same arithmetic as JUCE's.
   prints where). The sound's fingerprint, recorded in the Mac's debug
   build, didn't hold in any release build: it's checked only in the build
   it was recorded in now.
+- 21 December 2026 (0201): written again for Kalibre, from the sums
+  themselves, not after JUCE's code; the same samples to the bit (its tests
+  and the Multiband's, Stereo Split's and sampler's pass unchanged; the
+  new code compared with the old on 181,456 cases, fused sums or not).

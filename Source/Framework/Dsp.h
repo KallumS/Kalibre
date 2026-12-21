@@ -1,11 +1,10 @@
 /*
-    Dsp - Kalibre's own few sound-shaping parts (stage 6, 0199 layer 3), in
-    place of JUCE's juce_dsp: a Linkwitz-Riley crossover (the Multiband's and
-    Container's bands) and an FFT (the Stereo Split's frequency split, the
-    panels' spectra). Each does JUCE's arithmetic in JUCE's order, so the
-    sound is the same to the last bit (TestJuceGone.cpp). On the Mac the FFT
-    is Apple's vDSP, as JUCE's is there; elsewhere a mixed-radix FFT of
-    Kalibre's own, as JUCE's own one.
+    Dsp - Kalibre's own few sound-shaping parts (stage 6, 0199 layer 3; written
+    again for Kalibre, 0201): a Linkwitz-Riley crossover (the Multiband's and
+    Container's bands), an FFT (the Stereo Split's frequency split, the panels'
+    spectra) and a Lagrange resampler. Their samples are the ones kept in
+    Tests/App/References, to the last bit (TestJuceGone.cpp). On the Mac the
+    FFT is Apple's vDSP; elsewhere a radix-4 and radix-2 FFT of Kalibre's own.
 */
 
 #pragma once
@@ -25,7 +24,7 @@ template <typename T>
 class LinkwitzRiley
 {
 public:
-    enum class Type { lowpass, highpass, allpass };   // JUCE's order
+    enum class Type { lowpass, highpass, allpass };   // kept in this order: saved settings
 
     LinkwitzRiley() { update(); }
 
@@ -50,9 +49,9 @@ private:
     Type type = Type::lowpass;
 };
 
-// An FFT of 2^order points. Real data is laid out as JUCE's: 2 * size floats,
+// An FFT of 2^order points. Real data is laid out 2 * size floats,
 // the input in the first half; out come interleaved complex pairs. One
-// thread at a time per FFT (a second waits, as JUCE's own does).
+// thread at a time per FFT (a second waits).
 class FFT
 {
 public:
@@ -77,13 +76,11 @@ private:
     int size;
 };
 
-// JUCE's LagrangeInterpolator (GenericInterpolator with its Lagrange traits), ported
-// (0199 layer 7, piece 6, step 11): a stream of floats resampled through a fourth-order
-// Lagrange curve, `speedRatio` input samples to each output one, the same arithmetic in
-// the same order as JUCE's so its samples are JUCE's to the bit. Stateful: one per
-// channel, reset() where the stream breaks. Each process returns the input samples used.
-// With `available` and `wrapAround`, past the end it wraps back that many samples, or
-// (wrapAround 0) reads zeros. No allocation, no lock: fine on the audio thread.
+// A stream of floats resampled through a five-point Lagrange curve, `speedRatio` input
+// samples to each output one. Stateful: one per channel, reset() where the stream breaks.
+// Each process returns the input samples used. With `available` and `wrapAround`, past the
+// end it wraps back that many samples, or (wrapAround 0) reads zeros. No allocation, no
+// lock: fine on the audio thread.
 class LagrangeInterpolator
 {
 public:

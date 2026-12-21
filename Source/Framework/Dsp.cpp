@@ -1,11 +1,20 @@
+/*
+    kf::dsp (docs/framework/dsp.md), written for Kalibre (decision 0201) from the
+    sums themselves: a Linkwitz-Riley crossover from two state-variable sections,
+    an FFT (Apple's vDSP on the Mac, a radix-4 and radix-2 one of Kalibre's own
+    elsewhere), and a five-point Lagrange resampler. Held to the samples kept in
+    Tests/App/References/juce-gone (crossover, fft, lagrange) to the last bit:
+    each sum below is written as one expression where it always has been, since a
+    compiler may turn a multiply and an add in one expression into one step.
+*/
+
 #include "Dsp.h"
 
 #include <algorithm>
-#include <array>
-#include <iterator>
 #include <cassert>
 #include <cmath>
 #include <cstring>
+#include <iterator>
 
 #if defined (__APPLE__)
  #include <Accelerate/Accelerate.h>
@@ -15,9 +24,30 @@ namespace kf::dsp
 {
 
 //==============================================================================
-// The crossover. Every expression is JUCE's own, in its order and its types
-// (a float times a float is float, plus 1.0 is double), so the samples agree
-// to the last bit.
+// The crossover: two state-variable sections in series, each a high, band and low output
+// from its two states. The coefficients: g = tan (pi * cutoff / rate), R2 = root 2 (a
+// Butterworth section's damping), h scaling the high output.
+
+namespace
+{
+template <typename T>
+struct SectionOut
+{
+    T high, band, low;
+};
+
+template <typename T>
+SectionOut<T> section (T x, T& a, T& b, T g, T R2, T h) noexcept
+{
+    SectionOut<T> o;
+    o.high = (x - (R2 + g) * a - b) * h;
+    o.band = g * o.high + a;
+    a = g * o.high + o.band;
+    o.low = g * o.band + b;
+    b = g * o.band + o.low;
+    return o;
+}
+} // namespace
 
 template <typename T>
 void LinkwitzRiley<T>::setCutoffFrequency (T hz)
@@ -33,81 +63,53 @@ void LinkwitzRiley<T>::prepare (double sampleRate, int channels)
     assert (sampleRate > 0 && channels > 0);
     rate = sampleRate;
     update();
-    for (auto* s : { &s1, &s2, &s3, &s4 }) s->resize ((size_t) channels);
-    reset();
+    for (auto* states : { &s1, &s2, &s3, &s4 }) states->assign ((size_t) channels, T (0));
 }
 
 template <typename T>
 void LinkwitzRiley<T>::reset() noexcept
 {
-    for (auto* s : { &s1, &s2, &s3, &s4 })
-        for (auto& v : *s) v = (T) 0;
+    for (auto* states : { &s1, &s2, &s3, &s4 }) std::fill (states->begin(), states->end(), T (0));
 }
 
 template <typename T>
 void LinkwitzRiley<T>::update()
 {
     constexpr double pi = 3.141592653589793238;
-    g  = (T) std::tan (pi * cutoff / rate);
+    g = (T) std::tan (pi * cutoff / rate);
     R2 = (T) std::sqrt (2.0);
-    h  = (T) (1.0 / (1.0 + R2 * g + g * g));
+    h = (T) (1.0 / (1.0 + R2 * g + g * g));
 }
 
+// The all-pass is the first section's sum; low and high take the first's low or high
+// through the second.
 template <typename T>
 T LinkwitzRiley<T>::processSample (int channel, T in) noexcept
 {
     const auto c = (size_t) channel;
-    auto yH = (in - (R2 + g) * s1[c] - s2[c]) * h;
-
-    auto yB = g * yH + s1[c];
-    s1[c] = g * yH + yB;
-
-    auto yL = g * yB + s2[c];
-    s2[c] = g * yB + yL;
-
-    if (type == Type::allpass)
-        return yL - R2 * yB + yH;
-
-    auto yH2 = ((type == Type::lowpass ? yL : yH) - (R2 + g) * s3[c] - s4[c]) * h;
-
-    auto yB2 = g * yH2 + s3[c];
-    s3[c] = g * yH2 + yB2;
-
-    auto yL2 = g * yB2 + s4[c];
-    s4[c] = g * yB2 + yL2;
-
-    return type == Type::lowpass ? yL2 : yH2;
+    const auto first = section (in, s1[c], s2[c], g, R2, h);
+    if (type == Type::allpass) return first.low - R2 * first.band + first.high;
+    const auto second = section (type == Type::lowpass ? first.low : first.high, s3[c], s4[c], g, R2, h);
+    return type == Type::lowpass ? second.low : second.high;
 }
 
+// Low through both sections; high the all-pass less the low, so the two add up to it.
 template <typename T>
 void LinkwitzRiley<T>::processSample (int channel, T in, T& low, T& high) noexcept
 {
     const auto c = (size_t) channel;
-    auto yH = (in - (R2 + g) * s1[c] - s2[c]) * h;
-
-    auto yB = g * yH + s1[c];
-    s1[c] = g * yH + yB;
-
-    auto yL = g * yB + s2[c];
-    s2[c] = g * yB + yL;
-
-    auto yH2 = (yL - (R2 + g) * s3[c] - s4[c]) * h;
-
-    auto yB2 = g * yH2 + s3[c];
-    s3[c] = g * yH2 + yB2;
-
-    auto yL2 = g * yB2 + s4[c];
-    s4[c] = g * yB2 + yL2;
-
-    low = yL2;
-    high = yL - R2 * yB + yH - yL2;
+    const auto first = section (in, s1[c], s2[c], g, R2, h);
+    const auto second = section (first.low, s3[c], s4[c], g, R2, h);
+    low = second.low;
+    high = first.low - R2 * first.band + first.high - second.low;
 }
 
 template class LinkwitzRiley<float>;
 template class LinkwitzRiley<double>;
 
 //==============================================================================
-// The FFT.
+// The FFT. Real data: 2 * size floats, the input in the first half; out come complex
+// pairs, interleaved.
 
 using Complex = std::complex<float>;
 
@@ -118,11 +120,11 @@ struct FFT::Engine
     virtual void realForward (float* data, bool ignoreNegativeFreqs) noexcept = 0;
     virtual void realInverse (float* data) noexcept = 0;
 
-    // One thread at a time (the scratch space is the engine's own).
-    struct Hold
+    // One thread at a time: the scratch space is the engine's own.
+    struct OneAtATime
     {
-        explicit Hold (std::atomic_flag& f) : flag (f) { while (flag.test_and_set (std::memory_order_acquire)) {} }
-        ~Hold() { flag.clear (std::memory_order_release); }
+        explicit OneAtATime (std::atomic_flag& f) : flag (f) { while (flag.test_and_set (std::memory_order_acquire)) {} }
+        ~OneAtATime() { flag.clear (std::memory_order_release); }
         std::atomic_flag& flag;
     };
     std::atomic_flag busy = ATOMIC_FLAG_INIT;
@@ -131,317 +133,216 @@ struct FFT::Engine
 namespace
 {
 #if defined (__APPLE__)
-// Apple's vDSP, called as JUCE calls it on the Mac.
+// The Mac's own: vDSP's in-place transforms on interleaved data (a stride of 2), scaled.
+// Its real forward transform halves what it gives; it keeps the highest bin's real part
+// where DC's imaginary part would be.
 struct VdspEngine final : FFT::Engine
 {
-    explicit VdspEngine (int orderToUse)
-        : order ((vDSP_Length) orderToUse),
-          setup (vDSP_create_fftsetup (order, 2)),
-          forwardScale (0.5f),
-          inverseScale (1.0f / (float) (1 << orderToUse))
-    {}
+    explicit VdspEngine (int order) : log2n ((vDSP_Length) order), n (1 << order), setup (vDSP_create_fftsetup (log2n, 2)),
+                                      half (0.5f), oneOverN (1.0f / (float) (1 << order)) {}
+    ~VdspEngine() override { if (setup != nullptr) vDSP_destroy_fftsetup (setup); }
 
-    ~VdspEngine() override
+    static DSPSplitComplex interleaved (Complex* d) noexcept
     {
-        if (setup != nullptr) vDSP_destroy_fftsetup (setup);
-    }
-
-    static DSPSplitComplex split (Complex* d) noexcept
-    {
-        return { reinterpret_cast<float*> (d), reinterpret_cast<float*> (d) + 1 };
+        auto* f = reinterpret_cast<float*> (d);
+        return { f, f + 1 };
     }
 
     void perform (const Complex* in, Complex* out, bool inverse) noexcept override
     {
-        const int size = 1 << order;
-        DSPSplitComplex si (split (const_cast<Complex*> (in)));
-        DSPSplitComplex so (split (out));
-        vDSP_fft_zop (setup, &si, 2, &so, 2, order, inverse ? kFFTDirection_Inverse : kFFTDirection_Forward);
-        float factor = inverse ? inverseScale : forwardScale * 2.0f;
-        vDSP_vsmul ((float*) out, 1, &factor, (float*) out, 1, (size_t) (size << 1));
+        DSPSplitComplex from = interleaved (const_cast<Complex*> (in)), to = interleaved (out);
+        vDSP_fft_zop (setup, &from, 2, &to, 2, log2n, inverse ? kFFTDirection_Inverse : kFFTDirection_Forward);
+        float scale = inverse ? oneOverN : half * 2.0f;
+        vDSP_vsmul ((float*) out, 1, &scale, (float*) out, 1, (vDSP_Length) (n * 2));
     }
 
     void realForward (float* data, bool ignoreNegativeFreqs) noexcept override
     {
-        const int size = 1 << order;
-        auto* inout = reinterpret_cast<Complex*> (data);
-        auto s (split (inout));
-        data[size] = 0.0f;
-        vDSP_fft_zrip (setup, &s, 2, order, kFFTDirection_Forward);
-        vDSP_vsmul (data, 1, &forwardScale, data, 1, (size_t) (size << 1));
-
-        // vDSP keeps the Nyquist bin's real part in DC's imaginary part.
-        int i = size >> 1;
-        inout[i++] = { inout[0].imag(), 0.0 };
-        inout[0] = { inout[0].real(), 0.0 };
-        if (! ignoreNegativeFreqs)
-            for (; i < size; ++i) inout[i] = std::conj (inout[size - i]);
+        auto* bins = reinterpret_cast<Complex*> (data);
+        DSPSplitComplex split = interleaved (bins);
+        data[n] = 0.0f;
+        vDSP_fft_zrip (setup, &split, 2, log2n, kFFTDirection_Forward);
+        vDSP_vsmul (data, 1, &half, data, 1, (vDSP_Length) (n * 2));
+        const int nyquist = n / 2;
+        bins[nyquist] = { bins[0].imag(), 0.0 };
+        bins[0] = { bins[0].real(), 0.0 };
+        if (ignoreNegativeFreqs) return;
+        for (int i = nyquist + 1; i < n; ++i) bins[i] = std::conj (bins[n - i]);   // a real input's mirror
     }
 
     void realInverse (float* data) noexcept override
     {
-        const int size = 1 << order;
-        auto* inout = reinterpret_cast<Complex*> (data);
-        auto s (split (inout));
-        if (size != 1) inout[0] = Complex (inout[0].real(), inout[size >> 1].real());
-        vDSP_fft_zrip (setup, &s, 2, order, kFFTDirection_Inverse);
-        vDSP_vsmul (data, 1, &inverseScale, data, 1, (size_t) (size << 1));
-        vDSP_vclr (data + size, 1, (size_t) size);
+        auto* bins = reinterpret_cast<Complex*> (data);
+        DSPSplitComplex split = interleaved (bins);
+        if (n != 1) bins[0] = Complex (bins[0].real(), bins[n / 2].real());   // vDSP's packing
+        vDSP_fft_zrip (setup, &split, 2, log2n, kFFTDirection_Inverse);
+        vDSP_vsmul (data, 1, &oneOverN, data, 1, (vDSP_Length) (n * 2));
+        vDSP_vclr (data + n, 1, (vDSP_Length) n);
     }
 
-    vDSP_Length order;
+    vDSP_Length log2n;
+    int n;
     FFTSetup setup;
-    float forwardScale, inverseScale;
+    float half, oneOverN;
 };
 #endif
 
-// Kalibre's own mixed-radix FFT, step for step as JUCE's own (its "fallback",
-// the one JUCE uses on Windows and Linux): the same twiddles, factors and
-// butterflies, so the same roundings.
-struct OwnEngine final : FFT::Engine
+// Kalibre's own, used on Windows and Linux: decimation in time, the size split into
+// radix-4 steps and, for an odd power of two, a last radix-2 one. Each step's
+// sub-transforms are done first (their inputs every stride-th sample), then combined by
+// that step's butterflies with the twiddles e^(-+2 pi i k / n).
+class OwnEngine final : public FFT::Engine
 {
-    struct Config
-    {
-        Config (int n, bool inv) : fftSize (n), inverse (inv), twiddles ((size_t) n)
-        {
-            const auto inverseFactor = (inverse ? 2.0 : -2.0) * 3.141592653589793238 / (double) fftSize;
-            if (fftSize <= 4)
-            {
-                for (int i = 0; i < fftSize; ++i)
-                {
-                    const auto phase = i * inverseFactor;
-                    twiddles[(size_t) i] = { (float) std::cos (phase), (float) std::sin (phase) };
-                }
-            }
-            else
-            {
-                for (int i = 0; i < fftSize / 4; ++i)
-                {
-                    const auto phase = i * inverseFactor;
-                    twiddles[(size_t) i] = { (float) std::cos (phase), (float) std::sin (phase) };
-                }
-                for (int i = fftSize / 4; i < fftSize / 2; ++i)
-                {
-                    const auto other = twiddles[(size_t) (i - fftSize / 4)];
-                    twiddles[(size_t) i] = { inverse ? -other.imag() : other.imag(),
-                                             inverse ? other.real() : -other.real() };
-                }
-                twiddles[(size_t) (fftSize / 2)].real (-1.0f);
-                twiddles[(size_t) (fftSize / 2)].imag (0.0f);
-                for (int i = fftSize / 2; i < fftSize; ++i)
-                {
-                    const auto index = fftSize / 2 - (i - fftSize / 2);
-                    twiddles[(size_t) i] = std::conj (twiddles[(size_t) index]);
-                }
-            }
-
-            const auto root = (int) std::sqrt ((double) fftSize);
-            int divisor = 4, n2 = fftSize;
-            for (auto& f : factors)
-            {
-                while ((n2 % divisor) != 0)
-                {
-                    if (divisor == 2) divisor = 3;
-                    else if (divisor == 4) divisor = 2;
-                    else divisor += 2;
-                    if (divisor > root) divisor = n2;
-                }
-                n2 /= divisor;
-                f.radix = divisor;
-                f.length = n2;
-            }
-        }
-
-        struct Factor { int radix, length; };
-
-        void perform (const Complex* in, Complex* out) const noexcept { perform (in, out, 1, 1, factors.data()); }
-
-        void perform (const Complex* in, Complex* out, int stride, int strideIn, const Factor* facs) const noexcept
-        {
-            const auto factor = *facs++;
-            auto* originalOut = out;
-            auto* outEnd = out + factor.radix * factor.length;
-
-            if (stride == 1 && factor.radix <= 5)
-            {
-                for (int i = 0; i < factor.radix; ++i)
-                    perform (in + stride * strideIn * i, out + i * factor.length, stride * factor.radix, strideIn, facs);
-                butterfly (factor, out, stride);
-                return;
-            }
-
-            if (factor.length == 1)
-            {
-                do
-                {
-                    *out++ = *in;
-                    in += stride * strideIn;
-                }
-                while (out < outEnd);
-            }
-            else
-            {
-                do
-                {
-                    perform (in, out, stride * factor.radix, strideIn, facs);
-                    in += stride * strideIn;
-                    out += factor.length;
-                }
-                while (out < outEnd);
-            }
-            butterfly (factor, originalOut, stride);
-        }
-
-        void butterfly (const Factor factor, Complex* data, int stride) const noexcept
-        {
-            switch (factor.radix)
-            {
-                case 1: return;
-                case 2: butterfly2 (data, stride, factor.length); return;
-                case 4: butterfly4 (data, stride, factor.length); return;
-                default: break;
-            }
-            // Any other radix (never, for sizes that are powers of two): JUCE's general one.
-            std::array<Complex, 64> scratch {};
-            assert (factor.radix <= (int) scratch.size());
-            for (int i = 0; i < factor.length; ++i)
-            {
-                for (int k = i, q1 = 0; q1 < factor.radix; ++q1)
-                {
-                    scratch[(size_t) q1] = data[k];
-                    k += factor.length;
-                }
-                for (int k = i, q1 = 0; q1 < factor.radix; ++q1)
-                {
-                    int twiddleIndex = 0;
-                    data[k] = scratch[0];
-                    for (int q = 1; q < factor.radix; ++q)
-                    {
-                        twiddleIndex += stride * k;
-                        if (twiddleIndex >= fftSize) twiddleIndex -= fftSize;
-                        data[k] += scratch[(size_t) q] * twiddles[(size_t) twiddleIndex];
-                    }
-                    k += factor.length;
-                }
-            }
-        }
-
-        void butterfly2 (Complex* data, const int stride, const int length) const noexcept
-        {
-            auto* dataEnd = data + length;
-            const auto* tw = twiddles.data();
-            for (int i = length; --i >= 0;)
-            {
-                auto s = *dataEnd;
-                s *= (*tw);
-                tw += stride;
-                *dataEnd++ = *data - s;
-                *data++ += s;
-            }
-        }
-
-        void butterfly4 (Complex* data, const int stride, const int length) const noexcept
-        {
-            const auto lengthX2 = length * 2, lengthX3 = length * 3;
-            const auto strideX2 = stride * 2, strideX3 = stride * 3;
-            const auto* twiddle1 = twiddles.data();
-            const auto* twiddle2 = twiddle1;
-            const auto* twiddle3 = twiddle1;
-
-            for (int i = length; --i >= 0;)
-            {
-                const auto s0 = data[length] * *twiddle1;
-                const auto s1 = data[lengthX2] * *twiddle2;
-                const auto s2 = data[lengthX3] * *twiddle3;
-                auto s3 = s0;   s3 += s2;
-                auto s4 = s0;   s4 -= s2;
-                auto s5 = *data; s5 -= s1;
-
-                *data += s1;
-                data[lengthX2] = *data;
-                data[lengthX2] -= s3;
-                twiddle1 += stride;
-                twiddle2 += strideX2;
-                twiddle3 += strideX3;
-                *data += s3;
-
-                if (inverse)
-                {
-                    data[length] = { s5.real() - s4.imag(), s5.imag() + s4.real() };
-                    data[lengthX3] = { s5.real() + s4.imag(), s5.imag() - s4.real() };
-                }
-                else
-                {
-                    data[length] = { s5.real() + s4.imag(), s5.imag() - s4.real() };
-                    data[lengthX3] = { s5.real() - s4.imag(), s5.imag() + s4.real() };
-                }
-                ++data;
-            }
-        }
-
-        const int fftSize;
-        const bool inverse;
-        std::array<Factor, 32> factors {};
-        std::vector<Complex> twiddles;
-    };
-
-    explicit OwnEngine (int order)
-        : size (1 << order), forward (size, false), backward (size, true), scratch ((size_t) size)
-    {}
-
-    void performLocked (const Complex* in, Complex* out, bool inverse) const noexcept
-    {
-        if (size == 1) { *out = *in; return; }
-        if (inverse)
-        {
-            backward.perform (in, out);
-            const float scale = 1.0f / (float) size;
-            for (int i = 0; i < size; ++i) out[i] *= scale;
-        }
-        else
-            forward.perform (in, out);
-    }
+public:
+    explicit OwnEngine (int order) : n (1 << order), forwards (n, false), backwards (n, true), scratch ((size_t) n) {}
 
     void perform (const Complex* in, Complex* out, bool inverse) noexcept override
     {
-        if (size == 1) { *out = *in; return; }
-        const Hold hold (busy);
-        performLocked (in, out, inverse);
+        if (n == 1) { *out = *in; return; }
+        const OneAtATime one (busy);
+        transform (in, out, inverse);
     }
 
     void realForward (float* data, bool) noexcept override
     {
-        if (size == 1) return;
-        const Hold hold (busy);
-        for (int i = 0; i < size; ++i) scratch[(size_t) i] = { data[i], 0 };
-        performLocked (scratch.data(), reinterpret_cast<Complex*> (data), false);
+        if (n == 1) return;
+        const OneAtATime one (busy);
+        for (int i = 0; i < n; ++i) scratch[(size_t) i] = { data[i], 0 };
+        transform (scratch.data(), reinterpret_cast<Complex*> (data), false);
     }
 
+    // The negative frequencies made from the positive (a real signal's mirror), then out
+    // come the real parts in the first half and the imaginary parts in the second.
     void realInverse (float* data) noexcept override
     {
-        if (size == 1) return;
-        const Hold hold (busy);
-        auto* in = reinterpret_cast<Complex*> (data);
-        for (int i = size >> 1; i < size; ++i) in[i] = std::conj (in[size - i]);
-        performLocked (in, scratch.data(), true);
-        for (int i = 0; i < size; ++i)
+        if (n == 1) return;
+        const OneAtATime one (busy);
+        auto* bins = reinterpret_cast<Complex*> (data);
+        for (int i = n / 2; i < n; ++i) bins[i] = std::conj (bins[n - i]);
+        transform (bins, scratch.data(), true);
+        for (int i = 0; i < n; ++i)
         {
             data[i] = scratch[(size_t) i].real();
-            data[i + size] = scratch[(size_t) i].imag();
+            data[i + n] = scratch[(size_t) i].imag();
         }
     }
 
-    const int size;
-    const Config forward, backward;
+private:
+    struct Plan
+    {
+        struct Step { int radix, length; };   // a step of `radix`, each sub-transform `length` long
+
+        Plan (int size, bool backwardsToo) : n (size), inverse (backwardsToo), twiddles ((size_t) size)
+        {
+            makeTwiddles();
+            for (int left = n; left > 1;)
+            {
+                const int radix = left % 4 == 0 ? 4 : 2;
+                left /= radix;
+                steps.push_back ({ radix, left });
+            }
+        }
+
+        // The first quarter from cos and sin; the second the first turned a quarter; the
+        // second half the first's mirror.
+        void makeTwiddles()
+        {
+            const double turn = (inverse ? 2.0 : -2.0) * 3.141592653589793238 / (double) n;
+            const int quarter = n <= 4 ? n : n / 4;
+            for (int i = 0; i < quarter; ++i)
+                twiddles[(size_t) i] = { (float) std::cos (i * turn), (float) std::sin (i * turn) };
+            if (n <= 4) return;
+            for (int i = quarter; i < n / 2; ++i)
+            {
+                const Complex w = twiddles[(size_t) (i - quarter)];
+                twiddles[(size_t) i] = inverse ? Complex (-w.imag(), w.real()) : Complex (w.imag(), -w.real());
+            }
+            twiddles[(size_t) (n / 2)] = { -1.0f, 0.0f };
+            for (int i = n / 2; i < n; ++i) twiddles[(size_t) i] = std::conj (twiddles[(size_t) (n - i)]);
+        }
+
+        void run (const Complex* in, Complex* out) const noexcept { run (in, out, 1, 0); }
+
+        void run (const Complex* in, Complex* out, int stride, size_t depth) const noexcept
+        {
+            const Step step = steps[depth];
+            for (int r = 0; r < step.radix; ++r)
+            {
+                if (step.length == 1) out[r] = in[r * stride];
+                else run (in + r * stride, out + r * step.length, stride * step.radix, depth + 1);
+            }
+            if (step.radix == 2) radix2 (out, stride, step.length);
+            else radix4 (out, stride, step.length);
+        }
+
+        void radix2 (Complex* d, int stride, int m) const noexcept
+        {
+            for (int k = 0; k < m; ++k)
+            {
+                Complex t = d[k + m];
+                t *= twiddles[(size_t) (k * stride)];
+                d[k + m] = d[k] - t;
+                d[k] += t;
+            }
+        }
+
+        void radix4 (Complex* d, int stride, int m) const noexcept
+        {
+            for (int k = 0; k < m; ++k)
+            {
+                Complex* x = d + k;
+                const Complex a = x[m] * twiddles[(size_t) (k * stride)];
+                const Complex b = x[2 * m] * twiddles[(size_t) (k * stride * 2)];
+                const Complex c = x[3 * m] * twiddles[(size_t) (k * stride * 3)];
+                Complex sum = a;    sum += c;
+                Complex diff = a;   diff -= c;
+                Complex even = x[0]; even -= b;
+
+                x[0] += b;
+                x[2 * m] = x[0];
+                x[2 * m] -= sum;
+                x[0] += sum;
+                // diff turned a quarter, one way or the other by direction.
+                const Complex plus { even.real() + diff.imag(), even.imag() - diff.real() };
+                const Complex minus { even.real() - diff.imag(), even.imag() + diff.real() };
+                x[m] = inverse ? minus : plus;
+                x[3 * m] = inverse ? plus : minus;
+            }
+        }
+
+        const int n;
+        const bool inverse;
+        std::vector<Complex> twiddles;
+        std::vector<Step> steps;
+    };
+
+    void transform (const Complex* in, Complex* out, bool inverse) const noexcept
+    {
+        if (n == 1) { *out = *in; return; }
+        if (! inverse)
+        {
+            forwards.run (in, out);
+            return;
+        }
+        backwards.run (in, out);
+        const float scale = 1.0f / (float) n;
+        for (int i = 0; i < n; ++i) out[i] *= scale;
+    }
+
+    const int n;
+    const Plan forwards, backwards;
     std::vector<Complex> scratch;
 };
 } // namespace
 
-FFT::FFT (int order, bool ownEverywhere)
-    : size (1 << order)
+FFT::FFT (int order, bool ownEverywhere) : size (1 << order)
 {
    #if defined (__APPLE__)
-    if (! ownEverywhere) { engine = std::make_unique<VdspEngine> (order); return; }
+    if (! ownEverywhere)
+    {
+        engine = std::make_unique<VdspEngine> (order);
+        return;
+    }
    #endif
     (void) ownEverywhere;
     engine = std::make_unique<OwnEngine> (order);
@@ -449,131 +350,128 @@ FFT::FFT (int order, bool ownEverywhere)
 
 FFT::~FFT() = default;
 
-void FFT::perform (const Complex* in, Complex* out, bool inverse) const noexcept
-{
-    engine->perform (in, out, inverse);
-}
+void FFT::perform (const Complex* in, Complex* out, bool inverse) const noexcept { engine->perform (in, out, inverse); }
+void FFT::performRealOnlyForwardTransform (float* data, bool ignoreNegativeFreqs) const noexcept { engine->realForward (data, ignoreNegativeFreqs); }
+void FFT::performRealOnlyInverseTransform (float* data) const noexcept { engine->realInverse (data); }
 
-void FFT::performRealOnlyForwardTransform (float* data, bool ignoreNegativeFreqs) const noexcept
-{
-    engine->realForward (data, ignoreNegativeFreqs);
-}
-
-void FFT::performRealOnlyInverseTransform (float* data) const noexcept
-{
-    engine->realInverse (data);
-}
-
+// Each bin's magnitude in the first half (or up to the middle bin), then zeros.
 void FFT::performFrequencyOnlyForwardTransform (float* data, bool ignoreNegativeFreqs) const noexcept
 {
     if (size == 1) return;
     performRealOnlyForwardTransform (data, ignoreNegativeFreqs);
-    const auto* out = reinterpret_cast<const Complex*> (data);
-    const auto limit = ignoreNegativeFreqs ? (size / 2) + 1 : size;
-    for (int i = 0; i < limit; ++i) data[i] = std::abs (out[i]);
-    std::memset (data + limit, 0, (size_t) (size * 2 - limit) * sizeof (float));
+    const auto* bins = reinterpret_cast<const Complex*> (data);
+    const int count = ignoreNegativeFreqs ? size / 2 + 1 : size;
+    for (int i = 0; i < count; ++i) data[i] = std::abs (bins[i]);
+    std::fill (data + count, data + size * 2, 0.0f);
 }
 
 //==============================================================================
-// LagrangeInterpolator: JUCE 9.0.5's juce_GenericInterpolator.h and
-// juce_LagrangeInterpolator.cpp, step for step.
+// The Lagrange resampler: each output sample a curve through the five latest inputs, at
+// `offset` between them. Input k's weight is the product, over the other four j, of
+// (j - 2 - offset) / (j - k), each factor's two parts multiplied first.
+
 namespace
 {
-template <int k> struct LagrangeStep { static inline void calc (float& a, float b) noexcept { a *= b * (1.0f / k); } };
-template <> struct LagrangeStep<0> { static inline void calc (float&, float) noexcept {} };
-
-template <int k> float lagrangeCoefficient (float input, float offset) noexcept
+template <int k>
+float weighted (float input, float offset) noexcept
 {
-    LagrangeStep<0 - k>::calc (input, -2.0f - offset);
-    LagrangeStep<1 - k>::calc (input, -1.0f - offset);
-    LagrangeStep<2 - k>::calc (input,  0.0f - offset);
-    LagrangeStep<3 - k>::calc (input,  1.0f - offset);
-    LagrangeStep<4 - k>::calc (input,  2.0f - offset);
+    for (int j = 0; j < 5; ++j)
+        if (j != k) input *= ((float) (j - 2) - offset) * (1.0f / (float) (j - k));
     return input;
 }
 
-// Not inlined, as JUCE's valueAtOffset isn't (it's in JUCE's own file): a compiler that fuses
-// multiplies and adds (CI's Xcode 16) then fuses both the same way, so the samples are JUCE's
-// to the last bit whatever it does (Build 905: 14 of 91,800 apart when this was inlined, though
-// its test then read past its input too, Build 906, which may have been why).
+// The five weighted inputs summed in turn, from the oldest. Kept a function of its own, not
+// folded into its callers, so whatever a compiler makes of the sums it makes of them alike
+// wherever it's called.
 #if defined (_MSC_VER)
 __declspec (noinline)
 #else
 __attribute__ ((noinline))
 #endif
-float lagrangeAt (const float* inputs, float offset, int index) noexcept
+float curveAt (const float* ring, float offset, int oldest) noexcept
 {
-    float result = 0.0f;
-    result += lagrangeCoefficient<0> (inputs[index], offset); if (++index == 5) index = 0;
-    result += lagrangeCoefficient<1> (inputs[index], offset); if (++index == 5) index = 0;
-    result += lagrangeCoefficient<2> (inputs[index], offset); if (++index == 5) index = 0;
-    result += lagrangeCoefficient<3> (inputs[index], offset); if (++index == 5) index = 0;
-    result += lagrangeCoefficient<4> (inputs[index], offset);
-    return result;
+    const auto next = [] (int i) { return i == 4 ? 0 : i + 1; };
+    float sum = 0.0f;
+    sum += weighted<0> (ring[oldest], offset); oldest = next (oldest);
+    sum += weighted<1> (ring[oldest], offset); oldest = next (oldest);
+    sum += weighted<2> (ring[oldest], offset); oldest = next (oldest);
+    sum += weighted<3> (ring[oldest], offset); oldest = next (oldest);
+    sum += weighted<4> (ring[oldest], offset);
+    return sum;
 }
 } // namespace
 
 void LagrangeInterpolator::reset() noexcept
 {
+    std::fill (std::begin (last), std::end (last), 0.0f);
     indexBuffer = 0;
     subSamplePos = 1.0;
-    std::fill (std::begin (last), std::end (last), 0.0f);
 }
 
+// Each output: inputs taken in while a whole sample has passed, then the curve at what's
+// left of one; `speedRatio` on to the next.
 template <typename Combine, typename Push>
-void LagrangeInterpolator::run (double speedRatio, float* out, int numOut, Combine combine, Push pushSample)
+void LagrangeInterpolator::run (double speedRatio, float* out, int numOut, Combine combine, Push takeOne)
 {
-    auto pos = subSamplePos;
-    for (int i = 0; i < numOut; ++i)
+    double position = subSamplePos;
+    for (float* end = out + numOut; out != end; ++out, position += speedRatio)
     {
-        while (pos >= 1.0)
-        {
-            pushSample();
-            pos -= 1.0;
-        }
-        *out = combine (*out, lagrangeAt (last, (float) pos, indexBuffer));
-        ++out;
-        pos += speedRatio;
+        for (; position >= 1.0; position -= 1.0) takeOne();
+        *out = combine (*out, curveAt (last, (float) position, indexBuffer));
     }
-    subSamplePos = pos;
+    subSamplePos = position;
 }
 
+// From `available` inputs: past them, back `wrap` samples (a loop), or zeros (wrap 0).
+// Returns how far through the input it got.
 template <typename Combine>
 int LagrangeInterpolator::runFrom (double speedRatio, const float* in, float* out, int numOut, int available, int wrap, Combine combine)
 {
-    const auto* originalIn = in;
-    bool exceeded = false;
-    auto pushSample = [&]
+    const float* const start = in;
+    bool pastTheEnd = false;
+    const auto takeOne = [&]
     {
-        if (exceeded) { push (0.0f); return; }
-        push (*in++);
-        if (--available <= 0)
+        if (pastTheEnd)
         {
-            if (wrap > 0) { in -= wrap; available += wrap; }
-            else exceeded = true;
+            push (0.0f);
+            return;
         }
+        push (*in++);
+        if (--available > 0) return;
+        if (wrap > 0)
+        {
+            in -= wrap;
+            available += wrap;
+        }
+        else
+            pastTheEnd = true;
     };
-    run (speedRatio, out, numOut, combine, pushSample);
-    if (wrap == 0) return (int) (in - originalIn);
-    return ((int) (in - originalIn) + wrap) % wrap;
+    run (speedRatio, out, numOut, combine, takeOne);
+    const int used = (int) (in - start);
+    return wrap == 0 ? used : (used + wrap) % wrap;
+}
+
+namespace
+{
+const auto replace = [] (float, float v) { return v; };
 }
 
 int LagrangeInterpolator::process (double speedRatio, const float* in, float* out, int numOut) noexcept
 {
     int used = 0;
-    run (speedRatio, out, numOut, [] (float, float v) { return v; }, [this, in, &used] { push (in[used++]); });
+    run (speedRatio, out, numOut, replace, [&] { push (in[used++]); });
     return used;
 }
 
 int LagrangeInterpolator::process (double speedRatio, const float* in, float* out, int numOut, int available, int wrapAround) noexcept
 {
-    return runFrom (speedRatio, in, out, numOut, available, wrapAround, [] (float, float v) { return v; });
+    return runFrom (speedRatio, in, out, numOut, available, wrapAround, replace);
 }
 
 int LagrangeInterpolator::processAdding (double speedRatio, const float* in, float* out, int numOut, float gain) noexcept
 {
     int used = 0;
-    run (speedRatio, out, numOut, [gain] (float old, float v) { return old + gain * v; }, [this, in, &used] { push (in[used++]); });
+    run (speedRatio, out, numOut, [gain] (float old, float v) { return old + gain * v; }, [&] { push (in[used++]); });
     return used;
 }
 
