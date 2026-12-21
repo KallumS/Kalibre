@@ -2,16 +2,15 @@
     kf::ui controls - Kalibre's own buttons, toggles, sliders, lists and the
     rest (stage 5b, layer 4, decision 0197). docs/framework/ui.md explains them.
 
-    Each is a kf::ui::View: it takes the mouse and the keys by JUCE's rules
+    Each is a kf::ui::View with the rules musicians' software has long had
     for the same control (when a click counts, what Return and Space do, what
     a radio group turns off), so what Kalibre's code and the musician's hands
-    expect stays the same, and a screen reader hears it as JUCE's.
+    expect stays the same; a screen reader hears each by its role.
 
-    How each looks is the app's (its theme), through a Look, as JUCE's
-    LookAndFeel was: kf doesn't know Kalibre's colours. With no Look set,
-    controls draw plainly (tests).
+    How each looks is the app's (its theme), through a Look: kf doesn't know
+    Kalibre's colours. With no Look set, controls draw plainly (tests).
 
-    No JUCE. The message thread only.
+    The message thread only.
 */
 
 #pragma once
@@ -37,9 +36,9 @@ class ScrollBar;
 class TextBox;
 
 // How controls look and measure: the app's theme.
-// How a question's window looks (kf::ui::QuestionView, 0197 layer 6): JUCE's
-// LookAndFeel_V4 sizes, the look's colours. The fonts' heights as JUCE's
-// FontOptions had them (for its sizing sums) and as points (to draw).
+// How a question's window looks (kf::ui::QuestionView, 0197 layer 6): its sizes, the
+// look's colours. The fonts' heights two ways: as the sizing sums take them, and as
+// points (to draw).
 struct QuestionStyle
 {
     draw::Font title { 15.3f, true }, message { 13.6f }, label { 10.2f };
@@ -66,30 +65,27 @@ public:
     // A slider's value, in its box (the box's own canvas), and how it looks typed into.
     virtual void drawSliderValue (draw::Canvas&, const Slider&, draw::Rect box, const String&) = 0;
     virtual TextEditStyle sliderTyping (const Slider&) = 0;
-    // How far a linear slider's track stops short of its ends (JUCE's thumb radius).
+    // How far a linear slider's track stops short of its ends (the thumb's radius).
     virtual int sliderThumbRadius (const Slider&);
-    // A combo box, down: held; its words' place in it (JUCE's
-    // positionComboBoxText) and its words there (as JUCE's Label drew them),
-    // faint when nothing is chosen (its words for that). Its list's items are
+    // A combo box, down: held; its words' place in it and its words there (as a
+    // label draws them), faint when nothing is chosen (its words for that). Its list's items are
     // as high as that place.
     virtual void drawComboBox (draw::Canvas&, const ComboBox&, bool down) = 0;
     virtual draw::Rect comboBoxTextArea (const ComboBox& b) { return comboBoxTextAreaPlain (b); }
     static draw::Rect comboBoxTextAreaPlain (const ComboBox&);
     virtual void drawComboBoxText (draw::Canvas&, const ComboBox&, draw::Rect area, const String&, bool nothingChosen) = 0;
-    // A label's words (JUCE's drawLabel), its colours where it has none of its own.
+    // A label's words, its colours where it has none of its own.
     virtual void drawLabel (draw::Canvas&, const Label&) = 0;
     // A scroll bar: its track (area) and its thumb (start and size along it, 0: none).
     virtual void drawScrollbar (draw::Canvas&, const ScrollBar&, draw::Rect area, bool vertical, int thumbStart, int thumbSize, bool over, bool down) = 0;
-    // JUCE's LookAndFeel_V2's: twice its width; a scroll view's bars 18 wide.
+    // A thumb at least twice the bar's width; a scroll view's bars 18 wide.
     virtual int minimumScrollbarThumbSize (const ScrollBar&);
     virtual int defaultScrollbarWidth() { return 18; }
-    // A list's ground and outline where it has none of its own (JUCE's
-    // ListBox colour ids, LookAndFeel_V2's: white, black).
+    // A list's ground and outline where it has none of its own: white, black.
     virtual draw::Colour listBackground() { return draw::Colour (0xffffffffu); }
     virtual draw::Colour listOutline() { return draw::Colour (0xff000000u); }
-    // A text box's ground and outline (JUCE's fillTextEditorBackground and
-    // drawTextEditorOutline; LookAndFeel_V2's at first), and its font and
-    // colours where it has none of its own (JUCE's TextEditor colour ids).
+    // A text box's ground and outline (plain ones at first), and its font and
+    // colours where it has none of its own.
     virtual void drawTextBoxBackground (draw::Canvas&, const TextBox&);
     virtual void drawTextBoxOutline (draw::Canvas&, const TextBox&);
     virtual draw::Font textBoxFont() { return draw::Font { 10.5f }; }
@@ -104,11 +100,10 @@ public:
     virtual QuestionStyle questionStyle() { return {}; }
     virtual draw::Point tipSize (const String&);
     virtual void drawTip (draw::Canvas&, const String&, draw::Rect area);
-    // A menu Kalibre draws itself (0199 layer 5), as JUCE's PopupMenu asks its
-    // LookAndFeel: an item's size for its words (with its keys, "words   keys"),
+    // A menu Kalibre draws itself (0199 layer 5): an item's size for its words (with its keys, "words   keys"),
     // a separator's, at this standard height (0: its own); a heading's; the
     // border inside the window and the gap between columns; and each drawn, its
-    // area in the menu's window (LookAndFeel_V4's by default, near enough).
+    // area in the menu's window (plainly by default).
     virtual draw::Point menuItemSize (const String& measured, bool separator, int standardHeight);
     virtual draw::Point menuHeaderSize (const String&);
     virtual int menuBorder() { return 2; }
@@ -119,19 +114,18 @@ public:
     virtual void drawMenuColumnGap (draw::Canvas&, draw::Rect) {}
     virtual void drawMenuScrollArrow (draw::Canvas&, draw::Rect area, bool up);
     // The menu bar along a window's top (Windows' and Linux's; the Mac's is its
-    // own), as JUCE's MenuBarComponent asks its LookAndFeel: a name's width at
-    // the bar's height (its font's width and the bar's height, JUCE's), the bar
+    // own): a name's width at the bar's height (its words' width and the bar's
+    // height, plainly), the bar
     // behind the names (the pointer over it, or a menu open), and each name, the
     // one under the pointer and the one whose menu is open.
     virtual int menuBarItemWidth (const String& name, int barHeight);
     virtual void drawMenuBarBackground (draw::Canvas&, float width, float height, bool overBar);
     virtual void drawMenuBarItem (draw::Canvas&, float width, float height, int index, const String& name, bool over, bool open, bool overBar);
     // Kalibre's drawn Open and Save panel (FileBrowser.h; Linux with neither kdialog
-    // nor zenity, 0199 layer 7), as JUCE's FileBrowserComponent asked its
-    // LookAndFeel: a row of the folder's list (its name, and for a file its size
+    // nor zenity, 0199 layer 7): a row of the folder's list (its name, and for a file its size
     // and when it changed, beside them when the row's wide enough), the up
     // button's arrow, and the panel's title and instructions at its top, with
-    // their height at a width (LookAndFeel_V2's createFileChooserHeaderText).
+    // their height at a width.
     virtual void drawFileBrowserRow (draw::Canvas& c, float width, float height, const String& filename, const String& size,
                                      const String& time, bool isDirectory, bool chosen)
     {
@@ -148,24 +142,23 @@ public:
     }
     static void drawFileChooserHeaderPlain (draw::Canvas&, draw::Rect area, const String& title, const String& instructions,
                                             draw::Colour text = draw::Colour (0xff000000u));
-    // The panel's ground (JUCE's: AlertWindow's background colour).
+    // The panel's ground: a question's.
     virtual draw::Colour fileChooserBackground() { return questionStyle().background; }
     virtual float fileChooserHeaderHeight (const String& title, const String& instructions, float width)
     {
         return fileChooserHeaderHeightPlain (title, instructions, width);
     }
     static float fileChooserHeaderHeightPlain (const String& title, const String& instructions, float width);
-    // The corner a panel is resized by (kf::ui::ResizableCorner), JUCE's
-    // LookAndFeel_V2::drawCornerResizer by default: light and dark grey stripes.
+    // The corner a panel is resized by (kf::ui::ResizableCorner), plainly light and
+    // dark grey stripes.
     virtual void drawCornerResizer (draw::Canvas& c, float w, float h, bool over, bool dragging)
     {
         drawCornerResizerPlain (c, w, h, over, dragging);
     }
     static void drawCornerResizerPlain (draw::Canvas&, float w, float h, bool over, bool dragging);
-    // A tree (TreeView.h), as JUCE's TreeView asked its LookAndFeel: how far a
-    // row's indented for each level (LookAndFeel_V3's 20), whether lines join
-    // the rows (V3's: no), its colours (V4's: all clear), and a group's open
-    // button, the pointer over it or not (V3's triangle, pointing down when open).
+    // A tree (TreeView.h): how far a row's indented for each level (plainly 20),
+    // whether lines join the rows (no), its colours (all clear), and a group's open
+    // button, the pointer over it or not (a triangle, pointing down when open).
     virtual int treeIndent() { return 20; }
     virtual bool treeLinesDrawn() { return false; }
     struct TreeColours
@@ -182,12 +175,12 @@ public:
 void setLook (Look*);   // the app's; nullptr: plain
 Look* look();
 // The look a view is drawn with: its own (View::setLook), else the nearest
-// view's up from it that has one, else the app's (JUCE's getLookAndFeel).
+// view's up from it that has one, else the app's.
 Look* lookFor (const View&);
 
 // A button: words, clicked by the mouse, Return, or a screen reader. It can
 // stay on when clicked (a toggle) or be one of a group of which only one is
-// on (a radio group: its siblings with the same number), as JUCE's Button.
+// on (a radio group: its siblings with the same number).
 class Button : public View
 {
 public:
@@ -197,10 +190,9 @@ public:
     void setButtonText (const String&);
     const String& getButtonText() const { return words; }
 
-    // Clicked: what it does. onStateChange: it went on or off (JUCE's also told
-    // of the pointer coming over it and pressing; nothing in Kalibre used that).
+    // Clicked: what it does. onStateChange: it went on or off.
     std::function<void()> onClick, onStateChange;
-    // What's tied to it (a device's setting) hears a click first, as JUCE's listeners.
+    // What's tied to it (a device's setting) hears a click first.
     std::function<void()> clickHeard;
 
     // Clicking turns it on and off (or, in a group, on).
@@ -211,13 +203,12 @@ public:
     int getRadioGroupId() const { return group; }
     bool isToggleable() const { return clickToggles || group != 0; }
 
-    // On or off; notify: as though clicked (onClick, then onStateChange), as
-    // JUCE's sendNotification.
+    // On or off; notify: as though clicked (onClick, then onStateChange).
     void setToggleState (bool on, bool notify);
     bool getToggleState() const { return on; }
 
-    // Clicked soon after (JUCE's triggerClick: on the message thread, after
-    // what's already queued), shown held for a moment; nothing if greyed.
+    // Clicked soon after (on the message thread, after what's already queued),
+    // shown held for a moment; nothing if greyed.
     void triggerClick();
     // Clicked now, as the mouse does it.
     void click();
@@ -227,7 +218,7 @@ public:
     bool isDown() const { return down || flashing; }
 
     // The edges it shares with a button beside it, which a look may draw square
-    // (JUCE's setConnectedEdges, its flags).
+    // (these flags, together).
     enum ConnectedEdgeFlags { ConnectedOnLeft = 1, ConnectedOnRight = 2, ConnectedOnTop = 4, ConnectedOnBottom = 8 };
     void setConnectedEdges (int flags) { if (connected != flags) { connected = flags; repaint(); } }
     int getConnectedEdgeFlags() const noexcept { return connected; }
@@ -241,7 +232,7 @@ public:
     std::optional<draw::Colour> onFill, onFillRight;
     void setOnColours (std::optional<draw::Colour> left, std::optional<draw::Colour> right = {});
 
-    // Keys: Return clicks it (JUCE's); Kalibre's own buttons add their own.
+    // Keys: Return clicks it; Kalibre's own buttons add their own.
     bool keyPressed (const Key&) override;
 
     void paint (draw::Canvas&) override;
@@ -281,7 +272,7 @@ private:
     void turnOffOthers (bool notify);
 };
 
-// A tick and its words beside it (JUCE's ToggleButton): a click ticks it and
+// A tick and its words beside it: a click ticks it and
 // unticks it; a screen reader hears a toggle.
 class TickBox : public Button
 {
@@ -290,11 +281,10 @@ public:
     void paint (draw::Canvas&) override;
 };
 
-// Words in a box (JUCE's Label, not typed into: layer 5 brings that): in
-// its font, placed by its justification inside its border (1, 5, 1, 5),
-// squeezed to fit as JUCE's drawFittedText does; greyed with what holds it.
+// Words in a box: in its font, placed by its justification inside its border
+// (1, 5, 1, 5), squeezed to fit (draw::fitText); greyed with what holds it.
 // A screen reader hears a label, its words as its name and value; an
-// editable one a text box, pressed to type into it (JUCE's editableText).
+// editable one a text box, pressed to type into it.
 class Label : public View
 {
 public:
@@ -321,7 +311,7 @@ public:
     // The words' place, inside its border.
     draw::Rect textArea() const;
 
-    // Typed into, as JUCE's editable Label: on a click or a double-click as
+    // Typed into, when editable: on a click or a double-click as
     // asked, or showEditor(); a text box over it, its words all chosen; its
     // words changed (and onTextChange told, if they differ) on Return or when
     // the keys go elsewhere, not on Escape (0197 layer 5).
@@ -344,7 +334,7 @@ private:
     String words;
     bool editSingle = false, editDouble = false;
     std::shared_ptr<bool> alive = std::make_shared<bool> (true);
-    draw::Font font { 15.0f };   // JUCE's Label's own
+    draw::Font font { 15.0f };   // a label's own
     int justify = draw::Justify::centredLeft;
     Border border;
     float minScale = 0;
@@ -354,8 +344,7 @@ public:
     ~Label() override { *alive = false; }
 };
 
-// A scroll bar (JUCE's ScrollBar, by its rules, without its arrow buttons,
-// which Kalibre's look never shows): a range and the part of it seen; the
+// A scroll bar (without arrow buttons, which Kalibre's look never shows): a range and the part of it seen; the
 // thumb dragged, a click beside it a page that way (again and again while
 // held), the wheel ten steps a notch, the arrow, page, Home and End keys.
 // Hidden while all of the range is seen (unless asked not to). A move is
@@ -426,8 +415,7 @@ private:
     void timerCallback() override;
 };
 
-// A view seen through a window onto it, scrolled (JUCE's Viewport, by its
-// rules): its scroll bars shown when needed, the wheel (14 points a notch
+// A view seen through a window onto it, scrolled: its scroll bars shown when needed, the wheel (14 points a notch
 // times its step; Shift sideways; not with Option, Ctrl or Command held),
 // the arrow, page, Home and End keys it's passed; told when what's seen
 // changes. It doesn't take clicks itself; what it holds does.
@@ -457,14 +445,14 @@ public:
     ScrollBar& getHorizontalScrollBar() { return hbar; }
     const ScrollBar& getVerticalScrollBar() const { return vbar; }
     const ScrollBar& getHorizontalScrollBar() const { return hbar; }
-    // Called when what's seen changes (JUCE's visibleAreaChanged).
+    // Called when what's seen changes.
     std::function<void (draw::Rect)> onVisibleAreaChanged;
 
     void resized() override { updateVisibleArea(); }
     void themeChanged() override { if (thickness <= 0) updateVisibleArea(); }
     void mouseWheel (const Mouse&, const Wheel&) override;
     bool keyPressed (const Key&) override;
-    // Uses the wheel if it can scroll that way (JUCE's useMouseWheelMoveIfNeeded).
+    // Uses the wheel if it can scroll that way (true if it did).
     bool useWheel (const Mouse&, const Wheel&);
 
 private:
@@ -479,7 +467,7 @@ private:
     View* content = nullptr;
     int thickness = 0, stepX = 16, stepY = 16;
     bool showV = true, showH = true, allowV = false, allowH = false;
-    draw::Rect seen;   // JUCE's lastVisibleArea: none at first
+    draw::Rect seen;   // what was last seen: none at first
     bool updating = false;
 
     draw::Point toContentPosition (int x, int y) const;
@@ -487,8 +475,7 @@ private:
     void scrollBarMoved (ScrollBar*, double) override;
 };
 
-// One of a list, chosen from a menu shown beside it (JUCE's ComboBox, by its
-// rules): a click shows the list, its choice ticked and under the keys; the
+// One of a list, chosen from a menu shown beside it: a click shows the list, its choice ticked and under the keys; the
 // arrow keys move to the next one that can be chosen, Return shows the list;
 // the wheel only when asked. Each item has an id (not 0, which is "none") and
 // its words; a change is told a moment later (once, however many), at once
@@ -497,7 +484,7 @@ private:
 class ComboBox : public View, private AsyncUpdater
 {
 public:
-    enum class Notify { none, sync, async };   // JUCE's NotificationType
+    enum class Notify { none, sync, async };   // told later, now, or not
 
     explicit ComboBox (const String& title = {});
     ~ComboBox() override;
@@ -526,7 +513,7 @@ public:
     const String& getTextWhenNothingSelected() const { return nothingWords; }
     void setTextWhenNoChoicesAvailable (const String& t) { noChoicesWords = t; }
     void setScrollWheelEnabled (bool e) { wheelEnabled = e; }
-    // Its words typed into, as JUCE's setEditableText: a click on them (or a
+    // Its words typed into: a click on them (or a
     // double-click) gives a box to type in; Return or the keys going elsewhere
     // sets them, onChange told a message later; the arrow beside them still
     // opens its list. getSelectedId is then 0 unless they're an item's.
@@ -584,8 +571,7 @@ private:
     void handleAsyncUpdate() override;
 };
 
-// A range of values and how they spread along a slider (JUCE's
-// NormalisableRange<double>): an interval to snap to, a skew, or the app's
+// A range of values and how they spread along a slider: an interval to snap to, a skew, or the app's
 // own mapping (a device setting's).
 struct ValueRange
 {
@@ -600,17 +586,17 @@ struct ValueRange
     void setSkewForCentre (double centre);   // convertFrom0to1 (0.5) gives it
 };
 
-// A slider or a knob (JUCE's Slider, by its rules): dragged (a linear one
+// A slider or a knob: dragged (a linear one
 // jumps to the pointer; a knob follows up and right), the wheel, the arrow
 // keys when it has them, double-click (or Option-click) to its default, and
-// its value typed into its box. Ctrl, Option or Command dragged: by speed
-// (JUCE's velocity mode).
+// its value typed into its box. Ctrl, Option or Command dragged: by speed, the
+// faster the further.
 class Slider : public View
 {
 public:
     enum class Style { linearHorizontal, linearVertical, rotary, rotaryHorizontalDrag, rotaryVerticalDrag, rotaryHorizontalVerticalDrag };
     enum class TextBox { none, left, right, above, below };
-    enum class Notify { none, sync, async };   // JUCE's NotificationType
+    enum class Notify { none, sync, async };   // told later, now, or not
     enum class DragMode { notDragging, absoluteDrag, velocityDrag };
 
     explicit Slider (Style = Style::linearHorizontal, TextBox = TextBox::left);
@@ -635,7 +621,7 @@ public:
     void setValue (double, Notify = Notify::async);
     double getValue() const { return value; }
     std::function<void()> onValueChange, onDragStart, onDragEnd;
-    // What's tied to it (a device's setting) hears first, as JUCE's listeners.
+    // What's tied to it (a device's setting) hears first.
     std::function<void()> valueHeard, dragStartHeard, dragEndHeard;
 
     // Double-click (or a click with these keys) for this value.
@@ -643,7 +629,7 @@ public:
     double getDoubleClickReturnValue() const { return doubleClickValue; }
     bool isDoubleClickReturnEnabled() const { return doubleClickToValue; }
 
-    // Its box: where, typed into or not, how big (JUCE's setTextBoxStyle).
+    // Its box: where, typed into or not, how big.
     void setTextBoxStyle (TextBox, bool readOnly, int width, int height);
     TextBox getTextBoxPosition() const { return boxPlace; }
     void setTextBoxIsEditable (bool);
@@ -674,7 +660,7 @@ public:
     double proportionOfLengthToValue (double p) const { return range.convertFrom0to1 (p); }
     double valueToProportionOfLength (double v) const { return range.convertTo0to1 (v); }
     float getPositionOfValue (double) const;   // a linear one's: its place along it, in points
-    // The track or knob's area, and its box's (JUCE's LookAndFeel_V2::getSliderLayout).
+    // The track or knob's area, and its box's.
     draw::Rect sliderArea() const { return area; }
     draw::Rect boxArea() const;
     bool isDragging() const { return dragging; }
@@ -742,10 +728,10 @@ private:
     void restoreMouseIfHidden();
     void textTyped (const String&);
     void describeAgain();
-    struct DragNote;   // JUCE's ScopedDragNotification
+    struct DragNote;   // a drag's start and end told around a change
 };
 
-// Rows chosen in a list: whole numbers kept as runs (JUCE's SparseSet<int>).
+// Rows chosen in a list: whole numbers kept as runs.
 class RowSet
 {
 public:
@@ -766,7 +752,7 @@ private:
     std::vector<std::pair<int, int>> runs;   // sorted, apart: start, end (not in it)
 };
 
-// What a list shows (JUCE's ListBoxModel): its rows, each drawn by it.
+// What a list shows: its rows, each drawn by it.
 class ListBoxModel
 {
 public:
@@ -787,9 +773,8 @@ public:
     virtual String getNameForRow (int row) { return "Row " + String (row + 1); }
 };
 
-// A list of rows, chosen by clicks and keys, scrolled, dragged from: JUCE's
-// ListBox, line for line. Its rows are views made only for those on screen,
-// used again as it scrolls.
+// A list of rows, chosen by clicks and keys, scrolled, dragged from. Its rows are
+// views made only for those on screen, used again as it scrolls.
 class ListBox : public View
 {
 public:
