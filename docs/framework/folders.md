@@ -3,8 +3,8 @@
 **In one sentence:** where Kalibre keeps its own files, asked in one place,
 so one switch can move all of them.
 
-**Status:** Kalibre's own; JUCE only builds the path (`juce::File`), until
-stage 3 brings Kalibre's own files and paths.
+**Status:** Kalibre's own, on Kalibre's own files (`kf::File`, since 0199
+layer 7, piece 6, step 11; JUCE's `File` built the path before).
 **Code:** `Source/Framework/Folders.h`, `Folders.cpp` · **Tests:** the app
 tests run inside it (below) · **Decision:** 0191
 
@@ -26,6 +26,7 @@ tests wrote to the real ones: they weren't run on the Mac for that reason.)
 | --- | --- | --- | --- |
 | `support()`, Kalibre's own | `~/Library/Application Support/Kalibre` | `%APPDATA%\Kalibre` | `~/.config/Kalibre` (or where `~/.config/user-dirs.dirs` says) |
 | `music()`, where a new song is saved | `~/Music/Kalibre` | `Music\Kalibre` | `~/Music/Kalibre` (or where `~/.config/user-dirs.dirs` says) |
+| `settingsFile()`, the window's settings (`kf::PropertiesFile`, [properties.md](properties.md)) | `support()`/`Kalibre.settings` | `support()\Kalibre.settings` | `~/Kalibre/Kalibre.settings`, where JUCE's `PropertiesFile` always put it (moved: `support()`/`Kalibre.settings`) |
 
 What's in `support()`: `Audio.xml` (the audio device), `Plug-ins.xml` and
 `Plug-in Scan.log` (0047), `Editing.json`, `Studio.json`, `Browser.json`,
@@ -49,7 +50,7 @@ auto songs = kf::folders::music();
 
 kf::folders::useInstead (scratch);   // everything under scratch/Support and scratch/Music
 kf::folders::useInstead ({});        // back where they belong
-if (kf::folders::movedTo() != juce::File()) { /* moved for a test or the benchmark */ }
+if (kf::folders::movedTo() != kf::File()) { /* moved for a test or the benchmark */ }
 ```
 
 Neither call makes the folder: whatever writes into it creates it, as
@@ -113,6 +114,11 @@ before and after a run, and none had changed (the only file that did,
 
 ## History
 
+- 19 December 2026 (0199 layer 7, piece 6, step 11): `support()`, `music()`,
+  `settingsFile()`, `movedTo()` and `useInstead` take and give `kf::File`,
+  not JUCE's; no JUCE in `Folders.*`.
 - 11 December 2026: made (0191). Every place that worked out Kalibre's
   folder asks here; the app tests and the benchmark run in a scratch
   folder.
+- 15 December 2026 (0199, layer 6, piece 6): `settingsFile()`, the place JUCE's
+  `PropertiesFile` gave `Kalibre.settings`, now that Kalibre writes it itself.

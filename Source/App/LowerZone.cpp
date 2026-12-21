@@ -1,10 +1,12 @@
+#include "Maths.h"
 #include "LowerZone.h"
+#include "Uikf.h"
+#include "OwnTypes.h"
 #include "ByLength.h"
 #include "OrchestraDialogs.h"
 
 namespace kal
 {
-using namespace juce;
 
 LowerZone::LowerZone (Controller& ctrl)
     : c (ctrl), devices (ctrl), roll (ctrl), drums (ctrl), steps (ctrl), euclid (ctrl), notation (ctrl), mixer (ctrl), sample (ctrl), offline (ctrl), meters (ctrl), videoView (ctrl)
@@ -13,18 +15,18 @@ LowerZone::LowerZone (Controller& ctrl)
     {
         b->setRadioGroupId (1);
         b->setClickingTogglesState (true);
-        addAndMakeVisible (b);
+        jucePart.add (*b);
     }
     for (auto* b : { &rollTab, &drumsTab, &stepsTab, &euclidTab, &notationTab })
     {
         b->setRadioGroupId (2);
         b->setClickingTogglesState (true);
-        addChildComponent (b);
+        jucePart.add (*b, false);
     }
-    for (theme::HouseButton* b : std::initializer_list<theme::HouseButton*> { &gridButton, &snapButton, &quantise, &legato, &selectButton, &ccLanes, &autoCc }) addChildComponent (b);
+    for (theme::HouseButton* b : std::initializer_list<theme::HouseButton*> { &gridButton, &snapButton, &quantise, &legato, &selectButton, &ccLanes, &autoCc }) jucePart.add (*b, false);
     selectButton.onClick = [this] { selectMenu(); };
-    addChildComponent (stepButton);
-    addChildComponent (byLength);
+    jucePart.add (stepButton, false);
+    jucePart.add (byLength, false);
     byLength.setTitle ("Articulations by Length");
     byLength.onClick = [this]
     {
@@ -38,16 +40,24 @@ LowerZone::LowerZone (Controller& ctrl)
         const Id id = t->id;
         const bool on = ! t->articulateByLength;
         c.apply ("Articulations by Length", [id, on] (Project& p) { if (auto* x = p.track (id)) x->articulateByLength = on; });
-        c.say (on ? String ("By Length: notes with no articulation of their own play one by how long they sound (shown outlined in the articulation lane). A note's own always wins.")
-                  : String ("By Length is off: notes play only the articulations chosen for them."), false, true);
+        c.say (on ? kf::String ("By Length: notes with no articulation of their own play one by how long they sound (shown outlined in the articulation lane). A note's own always wins.")
+                  : kf::String ("By Length is off: notes play only the articulations chosen for them."), false, true);
     };
     stepButton.onClick = [this] { c.setStepInput (stepButton.getToggleState()); };
     ccLanes.onClick = [this] { CcLanes::lanesMenu (c, &ccLanes); };
     autoCc.onClick = [this] { c.autoCc(); };
-    for (auto* comp : std::initializer_list<Component*> { &devices, &roll, &drumsView, &steps, &euclidView, &notation, &mixer, &sample, &offline, &meters, &videoView })
-        addChildComponent (comp);
-    drumsView.setViewedComponent (&drums, false);
-    euclidView.setViewedComponent (&euclid, false);
+    meters.setDrawnOnCard (true);   // on the graphics card when it's quicker (0196)
+    roll.setDrawnOnCard (true);
+    jucePart.add (devices, false);
+    for (auto* v : { &drumsView, &euclidView }) jucePart.add (*v, false);
+    for (auto* v : std::initializer_list<kf::ui::View*> { &roll, &steps, &notation, &mixer, &sample, &offline, &meters, &videoView })
+    {
+        v->setVisible (false);
+        add (*v);
+    }
+    drumsView.setViewedComponent (&drums);
+    euclidView.setViewedComponent (&euclid);
+    drums.onTaller = euclid.onTaller = [this] { resized(); };
     for (auto* v : { &drumsView, &euclidView }) v->setScrollBarsShown (true, false);
 
     devicesTab.onClick = [this] { c.zoneTab = ZoneTab::Devices; show(); };
@@ -65,10 +75,10 @@ LowerZone::LowerZone (Controller& ctrl)
     quantise.onClick = [this] { c.quantiseSelection(); };
     quantise.onRightClick = [this]
     {
-        PopupMenu m;
+        kf::ui::Menu m;
         m.addItem ("Quantise", [this] { c.quantiseSelection(); });
         m.addItem ("Context Quantise", [this] { c.contextQuantiseSelection(); });
-        m.showMenuAsync (PopupMenu::Options().withTargetComponent (&quantise));
+        uikf::show (m, &quantise);
     };
     legato.onClick = [this]
     {
@@ -82,7 +92,7 @@ LowerZone::LowerZone (Controller& ctrl)
 
 LowerZone::~LowerZone() { c.removeChangeListener (this); }
 
-void LowerZone::changeListenerCallback (ChangeBroadcaster*)
+void LowerZone::changeListenerCallback (kf::ChangeBroadcaster*)
 {
     // By Length comes and goes with the focused track's articulation map (0179).
     const auto* t = c.focus();
@@ -91,9 +101,9 @@ void LowerZone::changeListenerCallback (ChangeBroadcaster*)
                                && t && c.project.articulationMap (t->articulationMap) != nullptr;
     if (c.zoneTab != shownTab || c.editor != shownEditor || audioChosen() != shownAudio || c.offlineClip != offline.shown()
         || videoTab.isVisible() == c.project.video.file.empty() || byLength.isVisible() != wantsByLength) show();
-    byLength.setToggleState (t && t->articulateByLength, dontSendNotification);
-    snapButton.setToggleState (c.snap, dontSendNotification);
-    stepButton.setToggleState (c.stepInput, dontSendNotification);
+    byLength.setToggleState (t && t->articulateByLength, false);
+    snapButton.setToggleState (c.snap, false);
+    stepButton.setToggleState (c.stepInput, false);
     updateAuto();
 }
 
@@ -103,9 +113,9 @@ void LowerZone::updateAuto()
     const auto found = c.autoCcFor();
     autoCc.setEnabled (found.family != autocc::Family::None);
     autoCc.setTip (found.family != autocc::Family::None
-                       ? "Auto: draw CC1, CC11, CC7 and CC21 as AutoCC plays " + String (autocc::familyName (found.family))
-                             + " (from " + String (found.from).quoted() + "), replacing what those lanes have."
-                       : String ("Auto draws the CC lanes as AutoCC would play the notes. It needs a track named for its instrument, such as Violins, Horns or Flute."));
+                       ? "Auto: draw CC1, CC11, CC7 and CC21 as AutoCC plays " + kf::String (autocc::familyName (found.family))
+                             + " (from " + kf::String (found.from).quoted() + "), replacing what those lanes have."
+                       : kf::String ("Auto draws the CC lanes as AutoCC would play the notes. It needs a track named for its instrument, such as Violins, Horns or Flute."));
 }
 
 bool LowerZone::audioChosen() const
@@ -119,15 +129,15 @@ void LowerZone::show()
     shownTab = c.zoneTab;
     shownEditor = c.editor;
     shownAudio = audioChosen();
-    devicesTab.setToggleState (c.zoneTab == ZoneTab::Devices, dontSendNotification);
-    editorTab.setToggleState (c.zoneTab == ZoneTab::Editor, dontSendNotification);
-    mixerTab.setToggleState (c.zoneTab == ZoneTab::Mixer, dontSendNotification);
-    metersTab.setToggleState (c.zoneTab == ZoneTab::Meters, dontSendNotification);
+    devicesTab.setToggleState (c.zoneTab == ZoneTab::Devices, false);
+    editorTab.setToggleState (c.zoneTab == ZoneTab::Editor, false);
+    mixerTab.setToggleState (c.zoneTab == ZoneTab::Mixer, false);
+    metersTab.setToggleState (c.zoneTab == ZoneTab::Meters, false);
     meters.setVisible (c.zoneTab == ZoneTab::Meters);
     // The Video tab is there when the song has a video (decision 0046).
     if (c.zoneTab == ZoneTab::Video && c.project.video.file.empty()) c.zoneTab = ZoneTab::Devices;
     videoTab.setVisible (! c.project.video.file.empty());
-    videoTab.setToggleState (c.zoneTab == ZoneTab::Video, dontSendNotification);
+    videoTab.setToggleState (c.zoneTab == ZoneTab::Video, false);
     videoView.setVisible (c.zoneTab == ZoneTab::Video);
     // An audio clip is edited in the sample editor; the note editors are for MIDI.
     const bool audio = c.zoneTab == ZoneTab::Editor && shownAudio;
@@ -143,21 +153,21 @@ void LowerZone::show()
         const auto* t = c.focus();
         const bool mapped = t && c.project.articulationMap (t->articulationMap) != nullptr;
         byLength.setVisible (withLanes && mapped);
-        byLength.setToggleState (t && t->articulateByLength, dontSendNotification);
+        byLength.setToggleState (t && t->articulateByLength, false);
     }
     if (! stepping && c.stepInput) c.setStepInput (false);
-    stepButton.setToggleState (c.stepInput, dontSendNotification);
+    stepButton.setToggleState (c.stepInput, false);
     ccLanes.setVisible (withLanes);
     autoCc.setVisible (withLanes);
     updateAuto();
     sample.setVisible (audio);
     if (audio) sample.load();
-    rollTab.setToggleState (c.editor == EditorKind::PianoRoll, dontSendNotification);
-    drumsTab.setToggleState (c.editor == EditorKind::Drums, dontSendNotification);
-    stepsTab.setToggleState (c.editor == EditorKind::Steps, dontSendNotification);
-    euclidTab.setToggleState (c.editor == EditorKind::Euclid, dontSendNotification);
-    notationTab.setToggleState (c.editor == EditorKind::Notation, dontSendNotification);
-    snapButton.setToggleState (c.snap, dontSendNotification);
+    rollTab.setToggleState (c.editor == EditorKind::PianoRoll, false);
+    drumsTab.setToggleState (c.editor == EditorKind::Drums, false);
+    stepsTab.setToggleState (c.editor == EditorKind::Steps, false);
+    euclidTab.setToggleState (c.editor == EditorKind::Euclid, false);
+    notationTab.setToggleState (c.editor == EditorKind::Notation, false);
+    snapButton.setToggleState (c.snap, false);
 
     // A clip's offline effects take the Devices tab while they're being set (decision 0039).
     if (c.offlineClip != 0 && ! c.project.clip (c.offlineClip)) c.offlineClip = 0;
@@ -175,11 +185,11 @@ void LowerZone::show()
 
     const char* names[] { "1/1", "1/2", "1/4", "1/8", "1/16", "1/32", "1/64" };
     const Tick values[] { PPQ * 4, PPQ * 2, PPQ, PPQ / 2, PPQ / 4, PPQ / 8, PPQ / 16 };
-    String label = String (c.grid) + " ticks";
+    kf::String label = kf::String (c.grid) + " ticks";
     for (int i = 0; i < 7; ++i)
     {
         if (values[i] == c.grid) label = names[i];
-        if (values[i] * 2 / 3 == c.grid) label = String (names[i]) + "T";
+        if (values[i] * 2 / 3 == c.grid) label = kf::String (names[i]) + "T";
     }
     gridButton.setButtonText (label);
     resized();
@@ -188,15 +198,15 @@ void LowerZone::show()
 
 void LowerZone::gridMenu()
 {
-    PopupMenu m;
+    kf::ui::Menu m;
     const char* names[] { "1/1", "1/2", "1/4", "1/8", "1/16", "1/32", "1/64" };
     const Tick values[] { PPQ * 4, PPQ * 2, PPQ, PPQ / 2, PPQ / 4, PPQ / 8, PPQ / 16 };
     for (int i = 0; i < 7; ++i)
         m.addItem (names[i], true, c.grid == values[i], [this, v = values[i]] { c.grid = v; show(); c.viewChanged(); });
     m.addSeparator();
     for (int i = 1; i < 7; ++i)
-        m.addItem (String (names[i]) + " Triplet", true, c.grid == values[i] * 2 / 3, [this, v = values[i] * 2 / 3] { c.grid = v; show(); c.viewChanged(); });
-    m.showMenuAsync (PopupMenu::Options().withTargetComponent (&gridButton));
+        m.addItem (kf::String (names[i]) + " Triplet", true, c.grid == values[i] * 2 / 3, [this, v = values[i] * 2 / 3] { c.grid = v; show(); c.viewChanged(); });
+    uikf::show (m, &gridButton);
 }
 
 // Select (decision 0075): the piano roll and notation by chord, beat and line;
@@ -204,12 +214,12 @@ void LowerZone::gridMenu()
 void LowerZone::selectMenu()
 {
     using W = noteselect::What;
-    PopupMenu m;
+    kf::ui::Menu m;
     std::optional<NoteFrom> only;
     if (c.editor == EditorKind::Drums) only = NoteFrom::Drums;
     if (c.editor == EditorKind::Steps) only = NoteFrom::Steps;
     if (c.editor == EditorKind::Euclid) only = NoteFrom::Euclid;
-    auto add = [&] (const String& name, W w) { m.addItem (name, [this, w, only] { c.selectNotes (w, only); }); };
+    auto add = [&] (const kf::String& name, W w) { m.addItem (name, [this, w, only] { c.selectNotes (w, only); }); };
     const bool chordsToo = c.editor == EditorKind::PianoRoll || c.editor == EditorKind::Notation;
     if (chordsToo)
     {
@@ -244,14 +254,15 @@ void LowerZone::selectMenu()
         m.addSeparator();
         m.addItem ("Explode Chords to Tracks", c.clip() != nullptr, false, [this] { c.explodeChords ({ c.selectedClip }); });
         // The chosen notes (a line, a voice, a chord) given to other tracks (0178).
-        m.addItem (juce::String::fromUTF8 ("Give the Chosen Notes To\xe2\x80\xa6"), ! c.selectedNotes.empty() && c.clip() != nullptr, false,
+        m.addItem (kf::String::fromUTF8 ("Give the Chosen Notes To\xe2\x80\xa6"), ! c.selectedNotes.empty() && c.clip() != nullptr, false,
                    [this] { orchestra::giveNotes (c); });
     }
-    m.showMenuAsync (PopupMenu::Options().withTargetComponent (&selectButton));
+    uikf::show (m, &selectButton);
 }
 
-void LowerZone::paint (Graphics& g)
+void LowerZone::paint (kf::draw::Canvas& canvas)
 {
+    Pen g (canvas);
     g.fillAll (theme::ground);
     g.setColour (theme::rule);
     g.fillRect (0, barHeight - 1, getWidth(), 1);
@@ -259,7 +270,7 @@ void LowerZone::paint (Graphics& g)
 
 void LowerZone::resized()
 {
-    auto r = getLocalBounds();
+    auto r = uikf::area (*this);
     const int rowH = theme::px (36), gap = theme::px (4), part = theme::px (12);
     const bool editing = c.zoneTab == ZoneTab::Editor && ! shownAudio;
     std::vector<theme::HouseButton*> tabs { &devicesTab, &editorTab, &mixerTab, &metersTab };
@@ -302,13 +313,14 @@ void LowerZone::resized()
             place (autoCc);
         }
     }
-    for (auto* comp : std::initializer_list<Component*> { &devices, &roll, &drumsView, &steps, &euclidView, &notation, &mixer, &offline, &meters, &videoView })
-        comp->setBounds (r);
-    sample.setBounds (r);
+    uikf::place (devices, r);
+    for (auto* v : { &drumsView, &euclidView }) uikf::place (*v, r);
+    for (auto* v : std::initializer_list<kf::ui::View*> { &roll, &steps, &notation, &mixer, &sample, &offline, &meters, &videoView })
+        uikf::place (*v, r);
     // These two scroll when there's more than fits.
     const int inner = r.getWidth() - drumsView.getScrollBarThickness();
-    drums.setSize (inner, jmax (r.getHeight(), drums.preferredHeight()));
-    euclid.setSize (inner, jmax (r.getHeight(), euclid.preferredHeight()));
+    drums.setSize (inner, kf::largest (r.getHeight(), drums.preferredHeight()));
+    euclid.setSize (inner, kf::largest (r.getHeight(), euclid.preferredHeight()));
 }
 
 } // namespace kal

@@ -1,0 +1,19 @@
+--- prepared
+A released
+A prepared 48000/256
+--- B added
+B prepared 48000/256
+--- C added, no update
+--- connected
+C prepared 48000/256
+--- new block size
+A released
+B released
+C released
+A prepared 48000/128
+B prepared 48000/128
+C prepared 48000/128
+--- B taken out
+--- released
+A released
+C released

@@ -1,12 +1,17 @@
+#include "Clock.h"
+#include "BuiltFor.h"   // KF_MAC, KF_WINDOWS, KF_LINUX (0199 layer 7)
+#include "Maths.h"
 #include "CrashReports.h"
 #include "Folders.h"
+#include "Json.h"
 
 #include "CrashContext.h"
 
 #include <csignal>
 #include <cstring>
 #include <ctime>
-#if ! JUCE_WINDOWS   // Windows' handler is in CrashReportsWin.cpp (decision 0129)
+#include <algorithm>
+#if ! KF_WINDOWS   // Windows' handler is in CrashReportsWin.cpp (decision 0129)
  #include <execinfo.h>
  #include <fcntl.h>
  #include <unistd.h>
@@ -14,9 +19,8 @@
 
 namespace kal::crash
 {
-using namespace juce;
 
-#if ! JUCE_WINDOWS
+#if ! KF_WINDOWS
 namespace
 {
 char reportFolder[2048] {};
@@ -107,13 +111,13 @@ void handler (int sig, siginfo_t*, void*)
 
 #endif
 
-File folder()
+kf::File folder()
 {
     return kf::folders::support().getChildFile ("Crash Reports");
 }
 
-#if ! JUCE_WINDOWS
-void install (const File& f, const String& version)
+#if ! KF_WINDOWS
+void install (const kf::File& f, const kf::String& version)
 {
     f.createDirectory();
     f.getFullPathName().copyToUTF8 (reportFolder, sizeof (reportFolder) - 1);
@@ -132,7 +136,7 @@ void install (const File& f, const String& version)
         ::sigaction (sig, &sa, nullptr);
 }
 
-void installForHelper (const File& report, const String& version)
+void installForHelper (const kf::File& report, const kf::String& version)
 {
     report.getParentDirectory().createDirectory();
     report.getFullPathName().copyToUTF8 (helperReport, sizeof (helperReport) - 1);
@@ -141,31 +145,31 @@ void installForHelper (const File& report, const String& version)
 
 #endif
 
-String what (const File& report)
+kf::String what (const kf::File& report)
 {
-    StringArray lines;
+    std::vector<kf::String> lines;
     report.readLines (lines);
-    if (lines.isEmpty()) return {};
+    if (lines.empty()) return {};
     return lines[0].fromFirstOccurrenceOf ("quit unexpectedly: ", false, false)
                    .upToLastOccurrenceOf (" (signal", false, false).upToLastOccurrenceOf (" (exception", false, false)
                    .trimCharactersAtEnd (".");
 }
 
-Array<File> since (const File& f, Time t)
+std::vector<kf::File> since (const kf::File& f, kf::Time t)
 {
-    Array<File> out;
-    for (auto& r : f.findChildFiles (File::findFiles, false, "Kalibre Crash *.txt"))
-        if (r.getLastModificationTime() > t) out.add (r);
-    std::sort (out.begin(), out.end(), [] (const File& a, const File& b) { return a.getLastModificationTime() > b.getLastModificationTime(); });
+    std::vector<kf::File> out;
+    for (auto& r : f.findChildFiles (kf::File::findFiles, false, "Kalibre Crash *.txt"))
+        if (r.getLastModificationTime() > t.toMilliseconds()) out.push_back (r);
+    std::sort (out.begin(), out.end(), [] (const kf::File& a, const kf::File& b) { return a.getLastModificationTime() > b.getLastModificationTime(); });
     return out;
 }
 
-String summary (const File& report)
+kf::String summary (const kf::File& report)
 {
-    StringArray lines;
+    std::vector<kf::String> lines;
     report.readLines (lines);
-    if (lines.isEmpty()) return {};
-    String what = lines[0].fromFirstOccurrenceOf ("quit unexpectedly: ", false, false).upToLastOccurrenceOf (" (signal", false, false).upToLastOccurrenceOf (" (exception", false, false);
+    if (lines.empty()) return {};
+    kf::String what = lines[0].fromFirstOccurrenceOf ("quit unexpectedly: ", false, false).upToLastOccurrenceOf (" (signal", false, false).upToLastOccurrenceOf (" (exception", false, false);
     if (what.isEmpty()) what = lines[0];
     what = what.trimCharactersAtEnd (".");
     if (lines.size() > 1 && lines[1].startsWith ("In the plug-in: "))
@@ -176,10 +180,10 @@ String summary (const File& report)
 //==============================================================================
 namespace
 {
-File runningFile (const File& folder) { return folder.getChildFile ("Running.txt"); }
+kf::File runningFile (const kf::File& folder) { return folder.getChildFile ("Running.txt"); }
 
 // macOS's names for what went wrong, in Kalibre's words.
-String inWords (const String& signal, const String& type)
+kf::String inWords (const kf::String& signal, const kf::String& type)
 {
     if (signal == "SIGSEGV" || signal == "SIGBUS" || type == "EXC_BAD_ACCESS") return "a bad memory access";
     if (signal == "SIGABRT") return "an abort: something found it couldn't go on";
@@ -187,81 +191,100 @@ String inWords (const String& signal, const String& type)
     if (signal == "SIGFPE" || type == "EXC_ARITHMETIC") return "a bad arithmetic operation";
     if (signal == "SIGTRAP" || type == "EXC_BREAKPOINT") return "a trap";
     if (signal == "SIGKILL") return "being stopped by macOS";
-    return signal.isNotEmpty() ? signal : type.isNotEmpty() ? type : String ("an unknown cause");
+    return signal.isNotEmpty() ? signal : type.isNotEmpty() ? type : kf::String ("an unknown cause");
 }
 } // namespace
 
-std::optional<Time> markRunning (const File& folder)
+std::optional<kf::Time> markRunning (const kf::File& folder)
 {
     folder.createDirectory();
     const auto f = runningFile (folder);
-    std::optional<Time> unexpected;
+    std::optional<kf::Time> unexpected;
     if (f.existsAsFile())
-        unexpected = Time (f.loadFileAsString().trim().getLargeIntValue());
-    f.replaceWithText (String (Time::currentTimeMillis()));
+        unexpected = kf::Time (f.loadFileAsString().trim().getLargeIntValue());
+    f.replaceWithText (kf::String (kf::time::nowMs()));
     return unexpected;
 }
 
-void markQuit (const File& folder) { runningFile (folder).deleteFile(); }
+void markQuit (const kf::File& folder) { runningFile (folder).deleteFile(); }
 
-File systemReports()
+kf::File systemReports()
 {
-   #if JUCE_MAC
-    return File::getSpecialLocation (File::userHomeDirectory).getChildFile ("Library/Logs/DiagnosticReports");
+   #if KF_MAC
+    return kf::File::getSpecialLocation (kf::File::userHomeDirectory).getChildFile ("Library/Logs/DiagnosticReports");
    #else
     return {};
    #endif
 }
 
-File bringInSystemReport (const File& folder, const File& systemFolder, Time since, const String& version)
+namespace
 {
-    if (systemFolder == File() || ! systemFolder.isDirectory()) return {};
+// The .ips's JSON, read as JUCE's var read it (kf::json): a property not there, or not an
+// object's, is what's given instead.
+using Json = kf::json::Value;
+Json parseJson (const kf::String& text) { return kf::json::parse (text); }
+kf::String textOf (const Json& v, const char* name, const kf::String& otherwise = {})
+{
+    return kf::json::has (v, name) ? kf::json::toText (kf::json::property (v, name)) : otherwise;
+}
+int wholeOf (const Json& v, const char* name, int otherwise) { return kf::json::has (v, name) ? kf::json::toInt (kf::json::property (v, name)) : otherwise; }
+int count (const Json& list) { return list.is_array() ? (int) list.size() : 0; }
+const Json& item (const Json& list, int i)
+{
+    static const Json none;
+    return i >= 0 && i < count (list) ? list[(size_t) i] : none;
+}
+} // namespace
+
+kf::File bringInSystemReport (const kf::File& folder, const kf::File& systemFolder, kf::Time since, const kf::String& version)
+{
+    if (systemFolder == kf::File() || ! systemFolder.isDirectory()) return {};
     // The newest of Kalibre's since then: "Kalibre-2026-11-26-111219.ips".
     // A plug-in's helper is Kalibre's own program too (0192): its reports have Kalibre
     // for a parent, where Kalibre's own have the system's launcher; they're left out.
-    auto isHelpers = [] (const File& f)
+    auto isHelpers = [] (const kf::File& f)
     {
         const auto text = f.loadFileAsString();
-        const auto body = JSON::parse (text.fromFirstOccurrenceOf ("\n", false, false));
-        const auto parent = body.getProperty ("parentProc", {}).toString();
-        return parent.isNotEmpty() && parent == body.getProperty ("procName", {}).toString();
+        const auto body = parseJson (text.fromFirstOccurrenceOf ("\n", false, false));
+        const auto parent = textOf (body, "parentProc");
+        return parent.isNotEmpty() && parent == textOf (body, "procName");
     };
-    File newest;
-    for (auto& f : systemFolder.findChildFiles (File::findFiles, false, "Kalibre*.ips"))
-        if (f.getLastModificationTime() > since && (newest == File() || f.getLastModificationTime() > newest.getLastModificationTime()) && ! isHelpers (f))
+    kf::File newest;
+    for (auto& f : systemFolder.findChildFiles (kf::File::findFiles, false, "Kalibre*.ips"))
+        if (f.getLastModificationTime() > since.toMilliseconds() && (newest == kf::File() || f.getLastModificationTime() > newest.getLastModificationTime()) && ! isHelpers (f))
             newest = f;
-    if (newest == File()) return {};
+    if (newest == kf::File()) return {};
 
     // An .ips is a line of JSON about the report, then the report as JSON.
     const auto text = newest.loadFileAsString();
-    const auto header = JSON::parse (text.upToFirstOccurrenceOf ("\n", false, false));
-    const auto body = JSON::parse (text.fromFirstOccurrenceOf ("\n", false, false));
-    const auto ran = header.getProperty ("app_version", version).toString();
-    String what = "an unknown cause", where;
-    if (auto* o = body.getDynamicObject())
+    const auto header = parseJson (text.upToFirstOccurrenceOf ("\n", false, false));
+    const auto body = parseJson (text.fromFirstOccurrenceOf ("\n", false, false));
+    const auto ran = textOf (header, "app_version", version);
+    kf::String what = "an unknown cause", where;
+    if (body.is_object())
     {
-        const auto exception = o->getProperty ("exception");
-        what = inWords (exception.getProperty ("signal", {}).toString(), exception.getProperty ("type", {}).toString());
+        const auto& exception = kf::json::property (body, "exception");
+        what = inWords (textOf (exception, "signal"), textOf (exception, "type"));
         // The crashed thread's first calls, each with the program or plug-in it's in.
-        const auto images = o->getProperty ("usedImages");
-        const int faulting = (int) o->getProperty ("faultingThread");
-        const auto threads = o->getProperty ("threads");
-        if (threads.isArray() && faulting >= 0 && faulting < threads.size())
+        const auto& images = kf::json::property (body, "usedImages");
+        const int faulting = wholeOf (body, "faultingThread", 0);
+        const auto& threads = kf::json::property (body, "threads");
+        if (threads.is_array() && faulting >= 0 && faulting < count (threads))
         {
-            const auto frames = threads[faulting].getProperty ("frames", {});
-            for (int i = 0; frames.isArray() && i < jmin (12, frames.size()); ++i)
+            const auto& frames = kf::json::property (item (threads, faulting), "frames");
+            for (int i = 0; frames.is_array() && i < kf::smallest (12, count (frames)); ++i)
             {
-                const auto frame = frames[i];
-                const int image = (int) frame.getProperty ("imageIndex", -1);
-                const auto in = images.isArray() && image >= 0 && image < images.size() ? images[image].getProperty ("name", {}).toString() : String();
-                where << "  " << i << "  " << frame.getProperty ("symbol", "?").toString() << (in.isNotEmpty() ? "  (" + in + ")" : String()) << "\n";
+                const auto& frame = item (frames, i);
+                const int image = wholeOf (frame, "imageIndex", -1);
+                const auto in = images.is_array() && image >= 0 && image < count (images) ? textOf (item (images, image), "name") : kf::String();
+                where << "  " << i << "  " << textOf (frame, "symbol", "?") << (in.isNotEmpty() ? "  (" + in + ")" : kf::String()) << "\n";
             }
         }
     }
     folder.createDirectory();
     const auto copy = folder.getChildFile (newest.getFileName());
     newest.copyFileTo (copy);
-    const auto report = folder.getChildFile ("Kalibre Crash " + String (newest.getLastModificationTime().toMilliseconds() / 1000) + ".txt");
+    const auto report = folder.getChildFile ("Kalibre Crash " + kf::String (newest.getLastModificationTime() / 1000) + ".txt");
     report.replaceWithText ("Kalibre " + ran + " quit unexpectedly: " + what + ".\n"
                             "Kalibre's own report wasn't written (a plug-in may have put its own crash handler in Kalibre's place); "
                             "this is macOS's, " + newest.getFileName() + ", beside this file.\n\n"

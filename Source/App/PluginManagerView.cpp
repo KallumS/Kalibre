@@ -1,42 +1,46 @@
+#include "Maths.h"
 #include "PluginManagerView.h"
+#include "Uikf.h"
+#include "OwnTypes.h"
+#include "Pen.h"
+#include <set>
 
 namespace kal
 {
-using namespace juce;
 
 namespace
 {
 const char* columnNames[] { "Name", "Maker", "Format", "Kind", "Status", "File" };
 const float columnShares[] { 0.24f, 0.15f, 0.07f, 0.09f, 0.19f, 0.26f };
 
-String formatName (const String& f) { return f == "AudioUnit" ? String ("AU") : f; }
+kf::String formatName (const kf::String& f) { return f == "AudioUnit" ? kf::String ("AU") : f; }
 
-String kindOf (const PluginManager& pm, const PluginDescription& d)
+kf::String kindOf (const PluginManager& pm, const kf::plugins::Description& d)
 {
     const char* role[] { "MIDI Effect", "Instrument", "Audio Effect" };
-    String k = role[(int) pm.roleOf (d)];
+    kf::String k = role[(int) pm.roleOf (d)];
     // An instrument that sends MIDI is listed with the MIDI effects too (0069).
     if (pm.roleOf (d) == DeviceRole::Instrument && pm.sendsMidi (d)) k << ", Sends MIDI";
     if (pm.filedByHand (d)) k << " (by you)";
     return k;
 }
 
-String status (const PluginManagerView::Row& r) { return r.on ? String ("On") : PluginManager::describe (r.reason); }
+kf::String status (const PluginManagerView::Row& r) { return r.on ? kf::String ("On") : PluginManager::describe (r.reason); }
 } // namespace
 
 PluginManagerView::PluginManagerView (Controller& ctrl) : c (ctrl)
 {
-    setTitle ("Plug-in Manager");
+    describe (kf::ui::Role::none, "Plug-in Manager");
     list.setModel (this);
     list.setRowHeight (theme::px (24));
     list.setMultipleSelectionEnabled (true);
     list.setTitle ("Plug-ins");
-    addAndMakeVisible (list);
+    jucePart.add (list);
     search.setTitle ("Search plug-ins");
     search.setTextToShowWhenEmpty ("Search by name, maker or format", theme::textSecondary);
     search.onTextChange = [this] { refresh(); };
-    addAndMakeVisible (search);
-    for (auto* b : { &scanNew, &scanAgain, &turnOff, &turnOn, &reveal, &onlyOff, &report, &takePictures, &allKinds, &midiKind, &instrumentKind, &effectKind }) addAndMakeVisible (b);
+    jucePart.add (search);
+    for (auto* b : { &scanNew, &scanAgain, &turnOff, &turnOn, &reveal, &onlyOff, &report, &takePictures, &allKinds, &midiKind, &instrumentKind, &effectKind }) jucePart.add (*b);
     for (auto [b, kind] : { std::pair<theme::HouseButton*, std::optional<DeviceRole>> { &allKinds, std::nullopt }, { &midiKind, DeviceRole::MidiFx },
                             { &instrumentKind, DeviceRole::Instrument }, { &effectKind, DeviceRole::AudioFx } })
     {
@@ -52,15 +56,15 @@ PluginManagerView::PluginManagerView (Controller& ctrl) : c (ctrl)
     };
     report.onClick = [this]
     {
-        c.randomSettingsReport (File::getSpecialLocation (File::userDesktopDirectory).getChildFile ("Kalibre Random Settings Report.txt"));
+        c.randomSettingsReport (kf::File::getSpecialLocation (kf::File::userDesktopDirectory).getChildFile ("Kalibre Random Settings Report.txt"));
         updateButtons();
     };
     scanAgain.onClick = [this]
     {
-        std::vector<std::pair<String, String>> files;
+        std::vector<std::pair<kf::String, kf::String>> files;
         for (auto* r : chosen())
         {
-            const std::pair<String, String> f { r->format == "AU" ? String ("AudioUnit") : r->format, r->file };
+            const std::pair<kf::String, kf::String> f { r->format == "AU" ? kf::String ("AudioUnit") : r->format, r->file };
             if (std::find (files.begin(), files.end(), f) == files.end()) files.push_back (f);
         }
         if (! files.empty()) c.scanPlugins (files);
@@ -68,26 +72,26 @@ PluginManagerView::PluginManagerView (Controller& ctrl) : c (ctrl)
     turnOff.onClick = [this]
     {
         int n = 0;
-        StringArray seen;
+        std::set<kf::String> seen;
         for (auto* r : chosen())
-            if (r->on && ! seen.contains (r->file))
+            if (r->on && seen.count (r->file) == 0)
             {
-                seen.add (r->file);
-                c.engine.plugins().turnOff (r->format == "AU" ? String ("AudioUnit") : r->format, r->file);
+                seen.insert (r->file);
+                c.engine.plugins().turnOff (r->format == "AU" ? kf::String ("AudioUnit") : r->format, r->file);
                 ++n;
             }
         if (n > 0) c.say (n == 1 ? "Turned off " + chosen().front()->name + ". Projects that use it open without it."
-                                 : "Turned off " + String (n) + " plug-ins. Projects that use them open without them.");
+                                 : "Turned off " + kf::String (n) + " plug-ins. Projects that use them open without them.");
         refresh();
     };
     turnOn.onClick = [this]
     {
-        std::vector<std::pair<String, String>> again;
+        std::vector<std::pair<kf::String, kf::String>> again;
         for (auto* r : chosen())
         {
             if (r->on) continue;
             if (r->reason == PluginManager::Reason::TurnedOff) c.engine.plugins().turnOn (r->file);
-            else again.push_back ({ r->format == "AU" ? String ("AudioUnit") : r->format, r->file });
+            else again.push_back ({ r->format == "AU" ? kf::String ("AudioUnit") : r->format, r->file });
         }
         if (! again.empty()) c.scanPlugins (again);
         refresh();
@@ -95,14 +99,14 @@ PluginManagerView::PluginManagerView (Controller& ctrl) : c (ctrl)
     reveal.onClick = [this]
     {
         auto ch = chosen();
-        if (! ch.empty()) File (ch.front()->file).revealToUser();
+        if (! ch.empty()) kf::File (ch.front()->file).revealToUser();
     };
     onlyOff.onClick = [this] { refresh(); };
     takePictures.onClick = [this]
     {
         if (taker && taker->busy()) { taker->stop(); return; }
         // Every plug-in that's on and has no picture: one of each, its formats share it.
-        std::vector<PluginDescription> todo;
+        std::vector<kf::plugins::Description> todo;
         for (auto& d : c.engine.plugins().known().getTypes())
             if (! pictures::has (d)) todo.push_back (d);
         if (todo.empty()) { c.say ("Every plug-in has a picture. To take one again, right-click it here and choose Take Its Picture Again."); return; }
@@ -116,48 +120,51 @@ PluginManagerView::PluginManagerView (Controller& ctrl) : c (ctrl)
 
 PluginManagerView::~PluginManagerView()
 {
+    *alive = false;
     taker.reset();
     c.engine.plugins().known().removeChangeListener (this);
     c.removeChangeListener (this);
 }
 
-void PluginManagerView::changeListenerCallback (ChangeBroadcaster* from)
+// The controller, or the plug-in list (both Kalibre's own, 0199 layer 6).
+void PluginManagerView::changeListenerCallback (kf::ChangeBroadcaster* from)
 {
     if (! isShowing()) return;
     if (from == &c) { updateButtons(); return; }
     refresh();
 }
 
-void PluginManagerView::startPictures (std::vector<PluginDescription> list)
+void PluginManagerView::startPictures (std::vector<kf::plugins::Description> list)
 {
     if (taker && taker->busy()) return;
     // One picture each: a plug-in's VST3, AU and CLAP look the same.
-    std::vector<PluginDescription> todo;
-    StringArray files;
+    std::vector<kf::plugins::Description> todo;
+    std::vector<kf::String> files;
     for (auto& d : list)
-        if (files.addIfNotAlreadyThere (pictures::fileFor (d).getFullPathName())) todo.push_back (d);
+        if (kf::addIfNotAlreadyThere (files, pictures::fileFor (d).getFullPathName())) todo.push_back (d);
     double rate = 48000.0;
     if (auto* dev = c.engine.devices().getCurrentAudioDevice()) rate = dev->getCurrentSampleRate();
     // Kept from one run to the next: the plug-ins it's still to let go of go when their time comes.
     if (taker == nullptr) taker = std::make_unique<pictures::Taker> (c.engine.plugins(), rate);
-    SafePointer<PluginManagerView> safe (this);
+    auto alive = this->alive;
+    auto* safe = this;
     taker->start (std::move (todo),
-        [safe] (int done, int total, const String& name)
+        [safe, alive] (int done, int total, const kf::String& name)
         {
-            if (! safe) return;
-            safe->takingNow = String (done) + " of " + String (total) + ": " + name;
+            if (! *alive) return;
+            safe->takingNow = kf::String (done) + " of " + kf::String (total) + ": " + name;
             safe->updateButtons();
         },
-        [safe] (const pictures::Taker::Summary& s)
+        [safe, alive] (const pictures::Taker::Summary& s)
         {
-            if (! safe) return;
+            if (! *alive) return;
             safe->takingNow = {};
             safe->updateButtons();
-            String said = s.stopped ? "Stopped taking pictures. " : String();
-            said << "Took " << (s.taken == 1 ? String ("a picture of 1 plug-in") : "pictures of " + String (s.taken) + " plug-ins")
-                 << (s.taken > 0 ? ": they're in the browser, under each one's name." : String ("."));
+            kf::String said = s.stopped ? "Stopped taking pictures. " : kf::String();
+            said << "Took " << (s.taken == 1 ? kf::String ("a picture of 1 plug-in") : "pictures of " + kf::String (s.taken) + " plug-ins")
+                 << (s.taken > 0 ? ": they're in the browser, under each one's name." : kf::String ("."));
             if (s.noWindow > 0) said << " " << s.noWindow << (s.noWindow == 1 ? " has" : " have") << " no window of its own.";
-            if (! s.problems.isEmpty()) said << " No picture of " << s.problems.joinIntoString ("; ") << ".";
+            if (! s.problems.empty()) said << " No picture of " << kf::join (s.problems, "; ") << ".";
             safe->c.say (said, s.failed + s.skipped > 0);
         });
     updateButtons();
@@ -165,8 +172,8 @@ void PluginManagerView::startPictures (std::vector<PluginDescription> list)
 
 void PluginManagerView::refresh()
 {
-    StringArray keep;
-    for (auto* r : chosen()) keep.add (r->format + "|" + r->file + "|" + r->name);
+    std::set<kf::String> keep;
+    for (auto* r : chosen()) keep.insert (r->format + "|" + r->file + "|" + r->name);
 
     auto& pm = c.engine.plugins();
     std::vector<Row> all;
@@ -181,12 +188,11 @@ void PluginManagerView::refresh()
             continue;
         }
         // A file's name, or what an Audio Unit's identifier says it is.
-        String name = File::createFileWithoutCheckingPath (b.file).getFileNameWithoutExtension();
+        kf::String name = kf::File::createFileWithoutCheckingPath (b.file).getFileNameWithoutExtension();
         if (b.file.startsWith ("AudioUnit:"))
         {
             name = b.file.fromFirstOccurrenceOf (":", false, false);
-            for (auto* f : pm.formats().getFormats())
-                if (f->getName() == b.format) name = f->getNameOfPluginFromIdentifier (b.file);
+            if (auto* f = findFormat (pm.formats(), b.format)) name = f->nameOf (b.file);
         }
         all.push_back ({ name, {}, formatName (b.format), {}, b.file, false, b.reason, b.detail });
     }
@@ -202,14 +208,14 @@ void PluginManagerView::refresh()
                                     || r.format.containsIgnoreCase (text) || r.file.containsIgnoreCase (text))) continue;
         rows.push_back (r);
     }
-    auto key = [this] (const Row& r) -> String
+    auto key = [this] (const Row& r) -> kf::String
     {
         switch (sortColumn)
         {
             case 1: return r.maker;
             case 2: return r.format;
             case 3: return r.kind;
-            case 4: return r.on ? String ("~") : status (r);    // what's off first
+            case 4: return r.on ? kf::String ("~") : status (r);    // what's off first
             case 5: return r.file;
             default: return r.name;
         }
@@ -221,15 +227,15 @@ void PluginManagerView::refresh()
         return sortUp ? d < 0 : d > 0;
     });
 
-    allKinds.setToggleState (! showKind, dontSendNotification);
-    midiKind.setToggleState (showKind == DeviceRole::MidiFx, dontSendNotification);
-    instrumentKind.setToggleState (showKind == DeviceRole::Instrument, dontSendNotification);
-    effectKind.setToggleState (showKind == DeviceRole::AudioFx, dontSendNotification);
+    allKinds.setToggleState (! showKind, false);
+    midiKind.setToggleState (showKind == DeviceRole::MidiFx, false);
+    instrumentKind.setToggleState (showKind == DeviceRole::Instrument, false);
+    effectKind.setToggleState (showKind == DeviceRole::AudioFx, false);
     list.updateContent();
-    SparseSet<int> sel;
+    kf::ui::RowSet sel;
     for (int i = 0; i < (int) rows.size(); ++i)
-        if (keep.contains (rows[(size_t) i].format + "|" + rows[(size_t) i].file + "|" + rows[(size_t) i].name)) sel.addRange ({ i, i + 1 });
-    list.setSelectedRows (sel, dontSendNotification);
+        if (keep.count (rows[(size_t) i].format + "|" + rows[(size_t) i].file + "|" + rows[(size_t) i].name) > 0) sel.addRange (i, i + 1);
+    list.setSelectedRows (sel, false);
     selectionNow = selectionBefore = sel;
     updateButtons();
     list.repaint();
@@ -254,7 +260,7 @@ void PluginManagerView::updateButtons()
     {
         anyOn |= r->on;
         anyOff |= ! r->on;
-        aFile |= File::isAbsolutePath (r->file) && File (r->file).exists();
+        aFile |= kf::File::isAbsolutePath (r->file) && kf::File (r->file).exists();
     }
     scanAgain.setEnabled (! busy && ! ch.empty());
     turnOff.setEnabled (anyOn);
@@ -265,7 +271,7 @@ void PluginManagerView::updateButtons()
     takePictures.setButtonText (taking ? "Stop Taking Pictures" : "Take Pictures");
     takePictures.setEnabled (taking || ! busy);
     resized();
-    repaint (infoArea);
+    repaint (infoArea.toFloat());
 }
 
 void PluginManagerView::selectedRowsChanged (int)
@@ -277,7 +283,7 @@ void PluginManagerView::selectedRowsChanged (int)
 
 // Shift-click chooses a range and Command-click adds or takes away (the list
 // does both); Option-click adds the row to what was chosen (decision 0053).
-void PluginManagerView::listBoxItemClicked (int row, const MouseEvent& e)
+void PluginManagerView::listBoxItemClicked (int row, const uikf::Event& e)
 {
     if (e.mods.isPopupMenu() && row >= 0 && row < (int) rows.size())
     {
@@ -288,8 +294,8 @@ void PluginManagerView::listBoxItemClicked (int row, const MouseEvent& e)
     if (! e.mods.isAltDown() || row < 0) return;
     auto s = selectionBefore;
     // Shift-Option-click takes it out.
-    if (e.mods.isShiftDown()) s.removeRange ({ row, row + 1 });
-    else s.addRange ({ row, row + 1 });
+    if (e.mods.isShiftDown()) s.removeRange (row, row + 1);
+    else s.addRange (row, row + 1);
     list.setSelectedRows (s);
 }
 
@@ -298,10 +304,15 @@ void PluginManagerView::listBoxItemClicked (int row, const MouseEvent& e)
 // that only sends MIDI, can be filed as a MIDI effect.
 void PluginManagerView::showFileAsMenu()
 {
-    std::vector<PluginDescription> ds;
+    std::vector<kf::plugins::Description> ds;
     for (auto* r : chosen())
         if (r->desc.name.isNotEmpty()) ds.push_back (r->desc);
     if (ds.empty()) return;
+    uikf::show (fileAsMenu (ds));
+}
+
+kf::ui::Menu PluginManagerView::fileAsMenu (const std::vector<kf::plugins::Description>& ds)
+{
     auto& pm = c.engine.plugins();
     auto fileAs = [this, ds] (std::optional<DeviceRole> role)
     {
@@ -309,8 +320,8 @@ void PluginManagerView::showFileAsMenu()
         refresh();
         c.sendChangeMessage();
     };
-    PopupMenu m;
-    m.addSectionHeader (ds.size() == 1 ? "File " + ds.front().name + " As" : "File " + String ((int) ds.size()) + " Plug-ins As");
+    kf::ui::Menu m;
+    m.addSectionHeader (ds.size() == 1 ? "File " + ds.front().name + " As" : "File " + kf::String ((int) ds.size()) + " Plug-ins As");
     const char* names[] { "MIDI Effect", "Instrument", "Audio Effect" };
     for (int i = 0; i < 3; ++i)
     {
@@ -328,10 +339,10 @@ void PluginManagerView::showFileAsMenu()
     for (auto& d : ds) anyPicture |= pictures::has (d);
     m.addItem (ds.size() == 1 ? (anyPicture ? "Take Its Picture Again" : "Take Its Picture") : (anyPicture ? "Take Their Pictures Again" : "Take Their Pictures"),
                ! (taker && taker->busy()), false, [this, ds] { startPictures (ds); });
-    m.showMenuAsync (PopupMenu::Options().withMousePosition());
+    return m;
 }
 
-String PluginManagerView::getNameForRow (int row)
+kf::String PluginManagerView::getNameForRow (int row)
 {
     if (row < 0 || row >= (int) rows.size()) return {};
     const auto& r = rows[(size_t) row];
@@ -342,32 +353,33 @@ std::vector<int> PluginManagerView::columnEdges (int width) const
 {
     std::vector<int> x { 0 };
     float at = 0;
-    for (auto s : columnShares) { at += s; x.push_back (roundToInt (at * (float) width)); }
+    for (auto s : columnShares) { at += s; x.push_back (kf::roundToInt (at * (float) width)); }
     x.back() = width;
     return x;
 }
 
-void PluginManagerView::paintListBoxItem (int row, Graphics& g, int w, int h, bool selected)
+void PluginManagerView::paintListBoxItem (int row, Pen& g, int w, int h, bool selected)
 {
     if (row < 0 || row >= (int) rows.size()) return;
     const auto& r = rows[(size_t) row];
     if (selected) { g.setColour (theme::rule); g.fillRect (0, 0, w, h); }
     else if (row % 2 == 1) { g.setColour (theme::lane); g.fillRect (0, 0, w, h); }
     const auto x = columnEdges (w);
-    const String cells[] { r.name, r.maker.isEmpty() ? ui::u8 ("\xe2\x80\x94") : r.maker, r.format,
+    const kf::String cells[] { r.name, r.maker.isEmpty() ? ui::u8 ("\xe2\x80\x94") : r.maker, r.format,
                            r.kind.isEmpty() ? ui::u8 ("\xe2\x80\x94") : r.kind, status (r), r.file };
     for (int i = 0; i < 6; ++i)
     {
-        Colour col = i == 0 ? theme::text : theme::textSecondary;
+        kf::draw::Colour col = i == 0 ? theme::text : theme::textSecondary;
         if (i == 4) col = r.on ? theme::textSecondary : r.reason == PluginManager::Reason::TurnedOff ? theme::text : theme::warnText;
         g.setColour (col);
         g.setFont (theme::font (i == 5 ? theme::smallPoints : theme::bodyPoints, i == 4 && ! r.on));
-        g.drawText (cells[i], x[(size_t) i] + 8, 0, x[(size_t) i + 1] - x[(size_t) i] - 12, h, Justification::centredLeft, true);
+        g.drawText (cells[i], x[(size_t) i] + 8, 0, x[(size_t) i + 1] - x[(size_t) i] - 12, h, kf::draw::centredLeft, true);
     }
 }
 
-void PluginManagerView::mouseDown (const MouseEvent& e)
+void PluginManagerView::mouseDown (const kf::ui::Mouse& m)
 {
+    const uikf::Event e (m);
     if (! headerArea.contains (e.getPosition())) return;
     const auto x = columnEdges (headerArea.getWidth());
     const int at = e.x - headerArea.getX();
@@ -381,31 +393,32 @@ void PluginManagerView::mouseDown (const MouseEvent& e)
         }
 }
 
-void PluginManagerView::paint (Graphics& g)
+void PluginManagerView::paint (kf::draw::Canvas& canvas)
 {
+    Pen g (canvas);
     g.fillAll (theme::ground);
 
     // What's chosen, or how many there are.
     auto& pm = c.engine.plugins();
     const auto ch = chosen();
-    String info;
+    kf::String info;
     if (takingNow.isNotEmpty()) info = "Taking pictures, " + takingNow + ". Each plug-in opens in a window of its own for a moment.";
     else if (ch.size() == 1)
     {
         const auto& r = *ch.front();
-        info = r.name + ": " + (r.on ? String ("on") : PluginManager::describe (r.reason).toLowerCase())
-             + (r.detail.isNotEmpty() ? " (" + r.detail + ")" : String()) + ". " + r.file;
+        info = r.name + ": " + (r.on ? kf::String ("on") : PluginManager::describe (r.reason).toLowerCase())
+             + (r.detail.isNotEmpty() ? " (" + r.detail + ")" : kf::String()) + ". " + r.file;
     }
-    else if (ch.size() > 1) info = String ((int) ch.size()) + " chosen.";
+    else if (ch.size() > 1) info = kf::String ((int) ch.size()) + " chosen.";
     else
     {
         const int off = (int) pm.blocked().size();
-        info = String (pm.known().getNumTypes()) + " plug-ins on" + (off > 0 ? ", " + String (off) + (off == 1 ? " file" : " files") + " turned off" : String())
+        info = kf::String (pm.known().getNumTypes()) + " plug-ins on" + (off > 0 ? ", " + kf::String (off) + (off == 1 ? " file" : " files") + " turned off" : kf::String())
              + ". A plug-in that crashes, hangs or won't open while being scanned is turned off here, and Kalibre carries on.";
     }
     g.setColour (theme::textSecondary);
     g.setFont (theme::font (theme::smallPoints));
-    g.drawFittedText (info, infoArea, Justification::centredLeft, 2);
+    g.drawFittedText (info, infoArea, kf::draw::centredLeft, 2);
 
     // The column heads: click one to sort by it.
     g.setColour (theme::sunken);
@@ -414,9 +427,9 @@ void PluginManagerView::paint (Graphics& g)
     g.setFont (theme::font (theme::smallPoints, true));
     for (int i = 0; i < 6; ++i)
     {
-        const auto cell = Rectangle<int> (headerArea.getX() + x[(size_t) i] + 8, headerArea.getY(), x[(size_t) i + 1] - x[(size_t) i] - 12, headerArea.getHeight());
+        const auto cell = kf::draw::IntRect (headerArea.getX() + x[(size_t) i] + 8, headerArea.getY(), x[(size_t) i + 1] - x[(size_t) i] - 12, headerArea.getHeight());
         g.setColour (sortColumn == i ? theme::text : theme::textSecondary);
-        g.drawText (String (columnNames[i]) + (sortColumn == i ? ui::u8 (sortUp ? " \xe2\x96\xb4" : " \xe2\x96\xbe") : String()), cell, Justification::centredLeft, true);
+        g.drawText (kf::String (columnNames[i]) + (sortColumn == i ? ui::u8 (sortUp ? " \xe2\x96\xb4" : " \xe2\x96\xbe") : kf::String()), cell, kf::draw::centredLeft, true);
     }
     g.setColour (theme::rule);
     g.fillRect (headerArea.getX(), headerArea.getBottom() - 1, headerArea.getWidth(), 1);
@@ -424,7 +437,7 @@ void PluginManagerView::paint (Graphics& g)
 
 void PluginManagerView::resized()
 {
-    auto r = getLocalBounds().reduced (theme::px (8), theme::px (6));
+    auto r = uikf::area (*this).reduced (theme::px (8), theme::px (6));
     auto bar = r.removeFromTop (theme::px (24));
     auto place = [&] (theme::HouseButton& b) { b.setBounds (bar.removeFromLeft (b.idealWidth (theme::smallControl))); bar.removeFromLeft (theme::px (4)); };
     place (scanNew);
@@ -442,7 +455,7 @@ void PluginManagerView::resized()
     for (auto* b : { &allKinds, &midiKind, &instrumentKind, &effectKind }) place (*b);
     bar.removeFromLeft (theme::px (8));
     place (onlyOff);
-    search.setBounds (bar.withWidth (jmin (bar.getWidth(), theme::px (260))));
+    search.setBounds (bar.withWidth (kf::smallest (bar.getWidth(), theme::px (260))));
     r.removeFromTop (theme::px (4));
     infoArea = r.removeFromTop (theme::px (30));
     headerArea = r.removeFromTop (theme::px (22));
@@ -453,23 +466,9 @@ void PluginManagerView::resized()
 
 //==============================================================================
 PluginManagerWindow::PluginManagerWindow (Controller& c)
-    : DocumentWindow ("Plug-in Manager", theme::ground, DocumentWindow::closeButton)
+    : SettingsWindow ("Plug-in Manager", std::make_unique<PluginManagerView> (c), 1040, 600, 720, 360)
 {
-    setUsingNativeTitleBar (true);
-    setContentOwned (new PluginManagerView (c), false);
-    setResizable (true, false);
-    setResizeLimits (720, 360, 10000, 10000);
-    setSize (1040, 600);
-}
-
-bool PluginManagerWindow::keyPressed (const KeyPress& k)
-{
-    if (k == KeyPress ('w', ModifierKeys::commandModifier, 0) || k.getKeyCode() == KeyPress::escapeKey)
-    {
-        setVisible (false);
-        return true;
-    }
-    return DocumentWindow::keyPressed (k);
+    manager = &dynamic_cast<PluginManagerView&> (content());
 }
 
 } // namespace kal

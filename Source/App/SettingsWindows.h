@@ -12,18 +12,11 @@
 #pragma once
 
 #include "KeysPanel.h"
+#include "SettingsWindow.h"
 #include "StudioPanel.h"
 
 namespace kal
 {
-
-class SettingsWindow : public juce::DocumentWindow
-{
-public:
-    SettingsWindow (const juce::String& title, juce::Component* content, int w, int h);
-    void closeButtonPressed() override { setVisible (false); }
-    bool keyPressed (const juce::KeyPress&) override;
-};
 
 class StudioWindow : public SettingsWindow
 {
@@ -32,8 +25,9 @@ public:
     void showAgents();   // scrolled to AI Agents (Kalibre > AI Agents..., File > Studio > AI Agents)
     StudioPanel& panel() { return *studio; }
 
-private:
     struct View;
+
+private:
     StudioPanel* studio = nullptr;
     View* view = nullptr;
 };

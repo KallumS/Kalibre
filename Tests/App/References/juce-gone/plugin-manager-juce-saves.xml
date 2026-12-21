@@ -1,0 +1,313 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<KNOWNPLUGINS>
+  <PLUGIN name="Pl&#252;g 0" descriptiveName="" format="VST3" category=""
+          manufacturer="M2" version="" file="/Library/Audio/Plug-Ins/VST3/P0.vst3"
+          uniqueId="4c7b9c7d" isInstrument="0" fileTime="14c07f92a0" infoUpdateTime="0"
+          numInputs="0" numOutputs="0" isShell="0" hasARAExtension="0"
+          uid="0"/>
+  <PLUGIN name="Pl&#252;g 1" descriptiveName="" format="VST3" category=""
+          manufacturer="M2" version="" file="/Library/Audio/Plug-Ins/VST3/P1.vst3"
+          uniqueId="a236c540" isInstrument="0" fileTime="1bb03d38168" infoUpdateTime="0"
+          numInputs="0" numOutputs="0" isShell="0" hasARAExtension="0"
+          uid="0"/>
+  <PLUGIN name="Pl&#252;g 2" descriptiveName="" format="VST3" category=""
+          manufacturer="M2" version="" file="/Library/Audio/Plug-Ins/VST3/P2.vst3"
+          uniqueId="d4f8249c" isInstrument="0" fileTime="1f281cba7a8" infoUpdateTime="0"
+          numInputs="0" numOutputs="0" isShell="0" hasARAExtension="0"
+          uid="0"/>
+  <PLUGIN name="Pl&#252;g 3" descriptiveName="" format="VST3" category=""
+          manufacturer="M0" version="" file="/Library/Audio/Plug-Ins/VST3/P3.vst3"
+          uniqueId="398c45f0" isInstrument="0" fileTime="192bf6bd48" infoUpdateTime="0"
+          numInputs="0" numOutputs="0" isShell="0" hasARAExtension="0"
+          uid="0"/>
+  <PLUGIN name="Pl&#252;g 4" descriptiveName="" format="VST3" category=""
+          manufacturer="M1" version="" file="/Library/Audio/Plug-Ins/VST3/P4.vst3"
+          uniqueId="b58ea7fa" isInstrument="0" fileTime="2f887dcbf40" infoUpdateTime="0"
+          numInputs="0" numOutputs="0" isShell="0" hasARAExtension="0"
+          uid="0"/>
+  <PLUGIN name="Pl&#252;g 5" descriptiveName="" format="VST3" category=""
+          manufacturer="M3" version="" file="/Library/Audio/Plug-Ins/VST3/P5.vst3"
+          uniqueId="2b4ad900" isInstrument="0" fileTime="1079a543a10" infoUpdateTime="0"
+          numInputs="0" numOutputs="0" isShell="0" hasARAExtension="0"
+          uid="0"/>
+  <PLUGIN name="Pl&#252;g 6" descriptiveName="" format="VST3" category=""
+          manufacturer="M1" version="" file="/Library/Audio/Plug-Ins/VST3/P6.vst3"
+          uniqueId="267f29f6" isInstrument="0" fileTime="2ad5c1cc8a0" infoUpdateTime="0"
+          numInputs="0" numOutputs="0" isShell="0" hasARAExtension="0"
+          uid="0"/>
+  <PLUGIN name="Pl&#252;g 7" descriptiveName="" format="VST3" category=""
+          manufacturer="M4" version="" file="/Library/Audio/Plug-Ins/VST3/P7.vst3"
+          uniqueId="f4119610" isInstrument="0" fileTime="3309a11eea0" infoUpdateTime="0"
+          numInputs="0" numOutputs="0" isShell="0" hasARAExtension="0"
+          uid="0"/>
+  <PLUGIN name="Pl&#252;g 8" descriptiveName="" format="VST3" category=""
+          manufacturer="M4" version="" file="/Library/Audio/Plug-Ins/VST3/P8.vst3"
+          uniqueId="5608c98b" isInstrument="0" fileTime="200313812f0" infoUpdateTime="0"
+          numInputs="0" numOutputs="0" isShell="0" hasARAExtension="0"
+          uid="0"/>
+  <PLUGIN name="Pl&#252;g 9" descriptiveName="" format="VST3" category=""
+          manufacturer="M4" version="" file="/Library/Audio/Plug-Ins/VST3/P9.vst3"
+          uniqueId="d007ed6b" isInstrument="0" fileTime="c61f2f3c90" infoUpdateTime="0"
+          numInputs="0" numOutputs="0" isShell="0" hasARAExtension="0"
+          uid="0"/>
+  <PLUGIN name="Pl&#252;g 10" descriptiveName="" format="VST3" category=""
+          manufacturer="M4" version="" file="/Library/Audio/Plug-Ins/VST3/P10.vst3"
+          uniqueId="7d67e21" isInstrument="0" fileTime="2d1c15c2d40" infoUpdateTime="0"
+          numInputs="0" numOutputs="0" isShell="0" hasARAExtension="0"
+          uid="0"/>
+  <PLUGIN name="Pl&#252;g 11" descriptiveName="" format="VST3" category=""
+          manufacturer="M0" version="" file="/Library/Audio/Plug-Ins/VST3/P11.vst3"
+          uniqueId="4ab863ce" isInstrument="0" fileTime="2d76f7da368" infoUpdateTime="0"
+          numInputs="0" numOutputs="0" isShell="0" hasARAExtension="0"
+          uid="0"/>
+  <PLUGIN name="Pl&#252;g 12" descriptiveName="" format="VST3" category=""
+          manufacturer="M3" version="" file="/Library/Audio/Plug-Ins/VST3/P12.vst3"
+          uniqueId="8a772c36" isInstrument="0" fileTime="2ca9366acc8" infoUpdateTime="0"
+          numInputs="0" numOutputs="0" isShell="0" hasARAExtension="0"
+          uid="0"/>
+  <PLUGIN name="Pl&#252;g 13" descriptiveName="" format="VST3" category=""
+          manufacturer="M3" version="" file="/Library/Audio/Plug-Ins/VST3/P13.vst3"
+          uniqueId="8ae4300d" isInstrument="0" fileTime="19daad94538" infoUpdateTime="0"
+          numInputs="0" numOutputs="0" isShell="0" hasARAExtension="0"
+          uid="0"/>
+  <PLUGIN name="Pl&#252;g 14" descriptiveName="" format="VST3" category=""
+          manufacturer="M0" version="" file="/Library/Audio/Plug-Ins/VST3/P14.vst3"
+          uniqueId="c75ac57e" isInstrument="0" fileTime="175573bf6c8" infoUpdateTime="0"
+          numInputs="0" numOutputs="0" isShell="0" hasARAExtension="0"
+          uid="0"/>
+  <PLUGIN name="Pl&#252;g 15" descriptiveName="" format="VST3" category=""
+          manufacturer="M1" version="" file="/Library/Audio/Plug-Ins/VST3/P15.vst3"
+          uniqueId="ac940556" isInstrument="0" fileTime="b6a1a60d30" infoUpdateTime="0"
+          numInputs="0" numOutputs="0" isShell="0" hasARAExtension="0"
+          uid="0"/>
+  <PLUGIN name="Pl&#252;g 16" descriptiveName="" format="VST3" category=""
+          manufacturer="M3" version="" file="/Library/Audio/Plug-Ins/VST3/P16.vst3"
+          uniqueId="d37a2059" isInstrument="0" fileTime="1b2039532e0" infoUpdateTime="0"
+          numInputs="0" numOutputs="0" isShell="0" hasARAExtension="0"
+          uid="0"/>
+  <PLUGIN name="Pl&#252;g 17" descriptiveName="" format="VST3" category=""
+          manufacturer="M4" version="" file="/Library/Audio/Plug-Ins/VST3/P17.vst3"
+          uniqueId="9e25fa1f" isInstrument="0" fileTime="11b93a156a8" infoUpdateTime="0"
+          numInputs="0" numOutputs="0" isShell="0" hasARAExtension="0"
+          uid="0"/>
+  <PLUGIN name="Pl&#252;g 18" descriptiveName="" format="VST3" category=""
+          manufacturer="M2" version="" file="/Library/Audio/Plug-Ins/VST3/P18.vst3"
+          uniqueId="10c8c11b" isInstrument="0" fileTime="28a65adf650" infoUpdateTime="0"
+          numInputs="0" numOutputs="0" isShell="0" hasARAExtension="0"
+          uid="0"/>
+  <PLUGIN name="Pl&#252;g 19" descriptiveName="" format="VST3" category=""
+          manufacturer="M4" version="" file="/Library/Audio/Plug-Ins/VST3/P19.vst3"
+          uniqueId="99ddb04d" isInstrument="0" fileTime="2fd74b071f0" infoUpdateTime="0"
+          numInputs="0" numOutputs="0" isShell="0" hasARAExtension="0"
+          uid="0"/>
+  <PLUGIN name="Pl&#252;g 20" descriptiveName="" format="VST3" category=""
+          manufacturer="M4" version="" file="/Library/Audio/Plug-Ins/VST3/P20.vst3"
+          uniqueId="3048a5e" isInstrument="0" fileTime="209a5abd8c0" infoUpdateTime="0"
+          numInputs="0" numOutputs="0" isShell="0" hasARAExtension="0"
+          uid="0"/>
+  <PLUGIN name="Pl&#252;g 21" descriptiveName="" format="VST3" category=""
+          manufacturer="M4" version="" file="/Library/Audio/Plug-Ins/VST3/P21.vst3"
+          uniqueId="e89d369c" isInstrument="0" fileTime="14be1db8110" infoUpdateTime="0"
+          numInputs="0" numOutputs="0" isShell="0" hasARAExtension="0"
+          uid="0"/>
+  <PLUGIN name="Pl&#252;g 22" descriptiveName="" format="VST3" category=""
+          manufacturer="M3" version="" file="/Library/Audio/Plug-Ins/VST3/P22.vst3"
+          uniqueId="8f451d89" isInstrument="0" fileTime="5a7597fa98" infoUpdateTime="0"
+          numInputs="0" numOutputs="0" isShell="0" hasARAExtension="0"
+          uid="0"/>
+  <PLUGIN name="Pl&#252;g 23" descriptiveName="" format="VST3" category=""
+          manufacturer="M3" version="" file="/Library/Audio/Plug-Ins/VST3/P23.vst3"
+          uniqueId="4cfaadd0" isInstrument="0" fileTime="19b2ebb9cf0" infoUpdateTime="0"
+          numInputs="0" numOutputs="0" isShell="0" hasARAExtension="0"
+          uid="0"/>
+  <PLUGIN name="Pl&#252;g 24" descriptiveName="" format="VST3" category=""
+          manufacturer="M1" version="" file="/Library/Audio/Plug-Ins/VST3/P24.vst3"
+          uniqueId="13accd58" isInstrument="0" fileTime="33cae6b26f8" infoUpdateTime="0"
+          numInputs="0" numOutputs="0" isShell="0" hasARAExtension="0"
+          uid="0"/>
+  <PLUGIN name="Pl&#252;g 25" descriptiveName="" format="VST3" category=""
+          manufacturer="M1" version="" file="/Library/Audio/Plug-Ins/VST3/P25.vst3"
+          uniqueId="c0165ae" isInstrument="0" fileTime="1b7fcc9af58" infoUpdateTime="0"
+          numInputs="0" numOutputs="0" isShell="0" hasARAExtension="0"
+          uid="0"/>
+  <PLUGIN name="Pl&#252;g 26" descriptiveName="" format="VST3" category=""
+          manufacturer="M2" version="" file="/Library/Audio/Plug-Ins/VST3/P26.vst3"
+          uniqueId="1f38631c" isInstrument="0" fileTime="223960df8e8" infoUpdateTime="0"
+          numInputs="0" numOutputs="0" isShell="0" hasARAExtension="0"
+          uid="0"/>
+  <PLUGIN name="Pl&#252;g 27" descriptiveName="" format="VST3" category=""
+          manufacturer="M1" version="" file="/Library/Audio/Plug-Ins/VST3/P27.vst3"
+          uniqueId="d1bccafa" isInstrument="0" fileTime="8ac84f8f00" infoUpdateTime="0"
+          numInputs="0" numOutputs="0" isShell="0" hasARAExtension="0"
+          uid="0"/>
+  <PLUGIN name="Pl&#252;g 28" descriptiveName="" format="VST3" category=""
+          manufacturer="M1" version="" file="/Library/Audio/Plug-Ins/VST3/P28.vst3"
+          uniqueId="c452402c" isInstrument="0" fileTime="358d9ad1788" infoUpdateTime="0"
+          numInputs="0" numOutputs="0" isShell="0" hasARAExtension="0"
+          uid="0"/>
+  <PLUGIN name="Pl&#252;g 29" descriptiveName="" format="VST3" category=""
+          manufacturer="M1" version="" file="/Library/Audio/Plug-Ins/VST3/P29.vst3"
+          uniqueId="5a05e847" isInstrument="0" fileTime="135c72e9fc0" infoUpdateTime="0"
+          numInputs="0" numOutputs="0" isShell="0" hasARAExtension="0"
+          uid="0"/>
+  <PLUGIN name="Pl&#252;g 30" descriptiveName="" format="VST3" category=""
+          manufacturer="M0" version="" file="/Library/Audio/Plug-Ins/VST3/P30.vst3"
+          uniqueId="98fb2732" isInstrument="0" fileTime="127f6322de0" infoUpdateTime="0"
+          numInputs="0" numOutputs="0" isShell="0" hasARAExtension="0"
+          uid="0"/>
+  <PLUGIN name="Pl&#252;g 31" descriptiveName="" format="VST3" category=""
+          manufacturer="M3" version="" file="/Library/Audio/Plug-Ins/VST3/P31.vst3"
+          uniqueId="e249a922" isInstrument="0" fileTime="3d705577e40" infoUpdateTime="0"
+          numInputs="0" numOutputs="0" isShell="0" hasARAExtension="0"
+          uid="0"/>
+  <PLUGIN name="Pl&#252;g 32" descriptiveName="" format="VST3" category=""
+          manufacturer="M4" version="" file="/Library/Audio/Plug-Ins/VST3/P32.vst3"
+          uniqueId="77a7bdcd" isInstrument="0" fileTime="a50411cfc0" infoUpdateTime="0"
+          numInputs="0" numOutputs="0" isShell="0" hasARAExtension="0"
+          uid="0"/>
+  <PLUGIN name="Pl&#252;g 33" descriptiveName="" format="VST3" category=""
+          manufacturer="M2" version="" file="/Library/Audio/Plug-Ins/VST3/P33.vst3"
+          uniqueId="647ccbfd" isInstrument="0" fileTime="12811964b70" infoUpdateTime="0"
+          numInputs="0" numOutputs="0" isShell="0" hasARAExtension="0"
+          uid="0"/>
+  <PLUGIN name="Pl&#252;g 34" descriptiveName="" format="VST3" category=""
+          manufacturer="M0" version="" file="/Library/Audio/Plug-Ins/VST3/P34.vst3"
+          uniqueId="219c4a55" isInstrument="0" fileTime="3351b0c2210" infoUpdateTime="0"
+          numInputs="0" numOutputs="0" isShell="0" hasARAExtension="0"
+          uid="0"/>
+  <PLUGIN name="Pl&#252;g 35" descriptiveName="" format="VST3" category=""
+          manufacturer="M3" version="" file="/Library/Audio/Plug-Ins/VST3/P35.vst3"
+          uniqueId="26b1e60b" isInstrument="0" fileTime="293094b4580" infoUpdateTime="0"
+          numInputs="0" numOutputs="0" isShell="0" hasARAExtension="0"
+          uid="0"/>
+  <PLUGIN name="Pl&#252;g 36" descriptiveName="" format="VST3" category=""
+          manufacturer="M3" version="" file="/Library/Audio/Plug-Ins/VST3/P36.vst3"
+          uniqueId="986ebadc" isInstrument="0" fileTime="3b042bdd300" infoUpdateTime="0"
+          numInputs="0" numOutputs="0" isShell="0" hasARAExtension="0"
+          uid="0"/>
+  <PLUGIN name="Pl&#252;g 37" descriptiveName="" format="VST3" category=""
+          manufacturer="M2" version="" file="/Library/Audio/Plug-Ins/VST3/P37.vst3"
+          uniqueId="fcd505f6" isInstrument="0" fileTime="164401592a8" infoUpdateTime="0"
+          numInputs="0" numOutputs="0" isShell="0" hasARAExtension="0"
+          uid="0"/>
+  <PLUGIN name="Pl&#252;g 38" descriptiveName="" format="VST3" category=""
+          manufacturer="M0" version="" file="/Library/Audio/Plug-Ins/VST3/P38.vst3"
+          uniqueId="964e364f" isInstrument="0" fileTime="33a1f72cde0" infoUpdateTime="0"
+          numInputs="0" numOutputs="0" isShell="0" hasARAExtension="0"
+          uid="0"/>
+  <PLUGIN name="Pl&#252;g 39" descriptiveName="" format="VST3" category=""
+          manufacturer="M4" version="" file="/Library/Audio/Plug-Ins/VST3/P39.vst3"
+          uniqueId="405a0e2a" isInstrument="0" fileTime="ab3d14adc8" infoUpdateTime="0"
+          numInputs="0" numOutputs="0" isShell="0" hasARAExtension="0"
+          uid="0"/>
+  <PLUGIN name="Pl&#252;g 40" descriptiveName="" format="VST3" category=""
+          manufacturer="M0" version="" file="/Library/Audio/Plug-Ins/VST3/P40.vst3"
+          uniqueId="65ac92eb" isInstrument="0" fileTime="386d4edf2e8" infoUpdateTime="0"
+          numInputs="0" numOutputs="0" isShell="0" hasARAExtension="0"
+          uid="0"/>
+  <PLUGIN name="Pl&#252;g 41" descriptiveName="" format="VST3" category=""
+          manufacturer="M1" version="" file="/Library/Audio/Plug-Ins/VST3/P41.vst3"
+          uniqueId="88d8ca2d" isInstrument="0" fileTime="174851b6840" infoUpdateTime="0"
+          numInputs="0" numOutputs="0" isShell="0" hasARAExtension="0"
+          uid="0"/>
+  <PLUGIN name="Pl&#252;g 42" descriptiveName="" format="VST3" category=""
+          manufacturer="M2" version="" file="/Library/Audio/Plug-Ins/VST3/P42.vst3"
+          uniqueId="9dbac9" isInstrument="0" fileTime="274821b488" infoUpdateTime="0"
+          numInputs="0" numOutputs="0" isShell="0" hasARAExtension="0"
+          uid="0"/>
+  <PLUGIN name="Pl&#252;g 43" descriptiveName="" format="VST3" category=""
+          manufacturer="M3" version="" file="/Library/Audio/Plug-Ins/VST3/P43.vst3"
+          uniqueId="5b704392" isInstrument="0" fileTime="7ef8cae9d8" infoUpdateTime="0"
+          numInputs="0" numOutputs="0" isShell="0" hasARAExtension="0"
+          uid="0"/>
+  <PLUGIN name="Pl&#252;g 44" descriptiveName="" format="VST3" category=""
+          manufacturer="M4" version="" file="/Library/Audio/Plug-Ins/VST3/P44.vst3"
+          uniqueId="146d4b1d" isInstrument="0" fileTime="13175bd5680" infoUpdateTime="0"
+          numInputs="0" numOutputs="0" isShell="0" hasARAExtension="0"
+          uid="0"/>
+  <PLUGIN name="Pl&#252;g 45" descriptiveName="" format="VST3" category=""
+          manufacturer="M2" version="" file="/Library/Audio/Plug-Ins/VST3/P45.vst3"
+          uniqueId="54aa0552" isInstrument="0" fileTime="293f706a580" infoUpdateTime="0"
+          numInputs="0" numOutputs="0" isShell="0" hasARAExtension="0"
+          uid="0"/>
+  <PLUGIN name="Pl&#252;g 46" descriptiveName="" format="VST3" category=""
+          manufacturer="M2" version="" file="/Library/Audio/Plug-Ins/VST3/P46.vst3"
+          uniqueId="37072c33" isInstrument="0" fileTime="27f58ed498" infoUpdateTime="0"
+          numInputs="0" numOutputs="0" isShell="0" hasARAExtension="0"
+          uid="0"/>
+  <PLUGIN name="Pl&#252;g 47" descriptiveName="" format="VST3" category=""
+          manufacturer="M4" version="" file="/Library/Audio/Plug-Ins/VST3/P47.vst3"
+          uniqueId="6df33311" isInstrument="0" fileTime="17edd780750" infoUpdateTime="0"
+          numInputs="0" numOutputs="0" isShell="0" hasARAExtension="0"
+          uid="0"/>
+  <PLUGIN name="Pl&#252;g 48" descriptiveName="" format="VST3" category=""
+          manufacturer="M4" version="" file="/Library/Audio/Plug-Ins/VST3/P48.vst3"
+          uniqueId="39914399" isInstrument="0" fileTime="27c7dbbb5b0" infoUpdateTime="0"
+          numInputs="0" numOutputs="0" isShell="0" hasARAExtension="0"
+          uid="0"/>
+  <PLUGIN name="Pl&#252;g 49" descriptiveName="" format="VST3" category=""
+          manufacturer="M3" version="" file="/Library/Audio/Plug-Ins/VST3/P49.vst3"
+          uniqueId="58aa34ea" isInstrument="0" fileTime="247045dba68" infoUpdateTime="0"
+          numInputs="0" numOutputs="0" isShell="0" hasARAExtension="0"
+          uid="0"/>
+  <PLUGIN name="Pl&#252;g 50" descriptiveName="" format="VST3" category=""
+          manufacturer="M3" version="" file="/Library/Audio/Plug-Ins/VST3/P50.vst3"
+          uniqueId="3b8e5d51" isInstrument="0" fileTime="36fea48be28" infoUpdateTime="0"
+          numInputs="0" numOutputs="0" isShell="0" hasARAExtension="0"
+          uid="0"/>
+  <PLUGIN name="Pl&#252;g 51" descriptiveName="" format="VST3" category=""
+          manufacturer="M3" version="" file="/Library/Audio/Plug-Ins/VST3/P51.vst3"
+          uniqueId="c363bc29" isInstrument="0" fileTime="20bcf961f90" infoUpdateTime="0"
+          numInputs="0" numOutputs="0" isShell="0" hasARAExtension="0"
+          uid="0"/>
+  <PLUGIN name="Pl&#252;g 52" descriptiveName="" format="VST3" category=""
+          manufacturer="M4" version="" file="/Library/Audio/Plug-Ins/VST3/P52.vst3"
+          uniqueId="59d865f2" isInstrument="0" fileTime="1a182575d30" infoUpdateTime="0"
+          numInputs="0" numOutputs="0" isShell="0" hasARAExtension="0"
+          uid="0"/>
+  <PLUGIN name="Pl&#252;g 53" descriptiveName="" format="VST3" category=""
+          manufacturer="M4" version="" file="/Library/Audio/Plug-Ins/VST3/P53.vst3"
+          uniqueId="9b072191" isInstrument="0" fileTime="334b4289060" infoUpdateTime="0"
+          numInputs="0" numOutputs="0" isShell="0" hasARAExtension="0"
+          uid="0"/>
+  <PLUGIN name="Pl&#252;g 54" descriptiveName="" format="VST3" category=""
+          manufacturer="M4" version="" file="/Library/Audio/Plug-Ins/VST3/P54.vst3"
+          uniqueId="2272b880" isInstrument="0" fileTime="255d62ebd18" infoUpdateTime="0"
+          numInputs="0" numOutputs="0" isShell="0" hasARAExtension="0"
+          uid="0"/>
+  <PLUGIN name="Pl&#252;g 55" descriptiveName="" format="VST3" category=""
+          manufacturer="M2" version="" file="/Library/Audio/Plug-Ins/VST3/P55.vst3"
+          uniqueId="432090c9" isInstrument="0" fileTime="11b25f54600" infoUpdateTime="0"
+          numInputs="0" numOutputs="0" isShell="0" hasARAExtension="0"
+          uid="0"/>
+  <PLUGIN name="Pl&#252;g 56" descriptiveName="" format="VST3" category=""
+          manufacturer="M1" version="" file="/Library/Audio/Plug-Ins/VST3/P56.vst3"
+          uniqueId="81a3f17c" isInstrument="0" fileTime="1966583070" infoUpdateTime="0"
+          numInputs="0" numOutputs="0" isShell="0" hasARAExtension="0"
+          uid="0"/>
+  <PLUGIN name="Pl&#252;g 57" descriptiveName="" format="VST3" category=""
+          manufacturer="M2" version="" file="/Library/Audio/Plug-Ins/VST3/P57.vst3"
+          uniqueId="4d958216" isInstrument="0" fileTime="14c71b02700" infoUpdateTime="0"
+          numInputs="0" numOutputs="0" isShell="0" hasARAExtension="0"
+          uid="0"/>
+  <PLUGIN name="Pl&#252;g 58" descriptiveName="" format="VST3" category=""
+          manufacturer="M0" version="" file="/Library/Audio/Plug-Ins/VST3/P58.vst3"
+          uniqueId="11dc43" isInstrument="0" fileTime="22d94044e30" infoUpdateTime="0"
+          numInputs="0" numOutputs="0" isShell="0" hasARAExtension="0"
+          uid="0"/>
+  <PLUGIN name="Pl&#252;g 59" descriptiveName="" format="VST3" category=""
+          manufacturer="M3" version="" file="/Library/Audio/Plug-Ins/VST3/P59.vst3"
+          uniqueId="90c51163" isInstrument="0" fileTime="17970cf9578" infoUpdateTime="0"
+          numInputs="0" numOutputs="0" isShell="0" hasARAExtension="0"
+          uid="0"/>
+  <BLACKLISTED id="/Library/Audio/Plug-Ins/VST3/Off0.vst3"/>
+  <BLACKLISTED id="/Library/Audio/Plug-Ins/VST3/Off7.vst3"/>
+  <BLACKLISTED id="/Library/Audio/Plug-Ins/VST3/Off14.vst3"/>
+  <BLACKLISTED id="/Library/Audio/Plug-Ins/VST3/Off21.vst3"/>
+  <BLACKLISTED id="/Library/Audio/Plug-Ins/VST3/Off28.vst3"/>
+  <BLACKLISTED id="/Library/Audio/Plug-Ins/VST3/Off35.vst3"/>
+  <BLACKLISTED id="/Library/Audio/Plug-Ins/VST3/Off42.vst3"/>
+  <BLACKLISTED id="/Library/Audio/Plug-Ins/VST3/Off49.vst3"/>
+  <BLACKLISTED id="/Library/Audio/Plug-Ins/VST3/Off56.vst3"/>
+</KNOWNPLUGINS>

@@ -5,7 +5,7 @@
       "name": "Good Idea",
       "repo": "KallumS/Good-Idea",
       "ref": "main",
-      "commit": "91500c5ae130f6c765cb9a9549afb998f8d44939",
+      "commit": "54dbdbb84dc5e81eb23a6f1b4ce8f459996118a8",
       "kind": "lua-window",
       "decision": "0062, 0093",
       "files": {
@@ -105,8 +105,8 @@
     {
       "name": "MIDI Production Center",
       "repo": "KallumS/MIDI-Production-Center",
-      "ref": "fix-pad-stride-case",
-      "commit": "fe59f2b1f291582591bc9769fda2b5bb712ed028",
+      "ref": "main",
+      "commit": "cf287abd375565615fdbcee5d5d9638b3f79d608",
       "kind": "jsfx",
       "decision": "0093",
       "note": "Taken from its fix-pad-stride-case branch until that is merged; then set ref to main.",
@@ -148,7 +148,7 @@
       "name": "Legato Creator",
       "repo": "KallumS/Legato-Creator",
       "ref": "ccr-e1aa53e4-3cytjx",
-      "commit": "1ba5a3ae372c97aab3f4a3b9fbfccb76c58268e1",
+      "commit": "d0a6dd81f8904d65ef58228a961e5a66eac27e79",
       "kind": "jsfx",
       "decision": "0153",
       "files": {
@@ -170,7 +170,7 @@
       "name": "Audio Drawer",
       "repo": "KallumS/Audio-Drawer",
       "ref": "ccr-b3194c5b-duj9aq",
-      "commit": "0d3d701e4449b7c34aad3044f672577dfb8c3287",
+      "commit": "96ad96a4f511262d4787e35e030d8a9590b37482",
       "kind": "jsfx",
       "decision": "0153",
       "files": {
@@ -197,8 +197,8 @@
     {
       "name": "Filter Drawer",
       "repo": "KallumS/Filter-Drawer",
-      "ref": "claude/eager-hopper-ca44bl",
-      "commit": "967ca65c7889c3f82bfe23173de1f8a5d153fa98",
+      "ref": "main",
+      "commit": "972d0347dd013ab169e285a27c7d87beb1d38788",
       "kind": "jsfx",
       "decision": "0154",
       "files": {
@@ -225,8 +225,8 @@
     {
       "name": "EQ Drawer",
       "repo": "KallumS/EQ-Drawer",
-      "ref": "ccr-f4df5050-i9jux6",
-      "commit": "8999fbdcd10431b1cfd59a4d633daf0dd4097e2c",
+      "ref": "main",
+      "commit": "5d9f5007c2990480c1442b9668a073f02314922f",
       "kind": "jsfx",
       "decision": "0154",
       "files": {
@@ -256,8 +256,8 @@
     {
       "name": "Waveshape Drawer",
       "repo": "KallumS/Waveshape-Drawer",
-      "ref": "claude/waveshape-drawer-jsfx-vsa162",
-      "commit": "29533d6b30bb5b405d2ddf3ddc01b177895bdc2c",
+      "ref": "main",
+      "commit": "7a188ac6d1824bf7fc8abe3378de83a0cf746fce",
       "kind": "jsfx",
       "decision": "0154",
       "files": {
@@ -285,8 +285,8 @@
     {
       "name": "Audio Gen",
       "repo": "KallumS/Audio-Gen",
-      "ref": "ccr-3c3b2cc7-zvotkt",
-      "commit": "f498069c6a20a315ba011e9d367c4d9ea38cfaf0",
+      "ref": "main",
+      "commit": "55f75ebbe40abe2957517144e4df81d922cc4f80",
       "kind": "jsfx",
       "decision": "0156",
       "files": {

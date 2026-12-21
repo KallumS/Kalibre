@@ -1021,15 +1021,11 @@ double valueAt (const AutomationLane& lane, Tick tick, double fallback)
     return valueAtTicks (lane, (double) tick, fallback);
 }
 
-double valueAtTicks (const AutomationLane& lane, double tick, double fallback)
+namespace
 {
-    const auto& pts = lane.points;
-    if (pts.empty()) return fallback;
-    if (tick <= (double) pts.front().tick) return pts.front().value;
-    if (tick >= (double) pts.back().tick) return pts.back().value;
-    auto it = std::upper_bound (pts.begin(), pts.end(), tick, [] (double t, const AutoPoint& p) { return t < (double) p.tick; });
-    const auto& b = *it;
-    const auto& a = *(it - 1);
+// Between a and b, the point after it (both readers use this, so they agree to the bit).
+double between (const AutoPoint& a, const AutoPoint& b, double tick)
+{
     if (a.step || b.tick == a.tick) return a.value;
     double f = (tick - (double) a.tick) / static_cast<double> (b.tick - a.tick);
     if (std::abs (a.curve) > 1e-6)
@@ -1039,6 +1035,41 @@ double valueAtTicks (const AutomationLane& lane, double tick, double fallback)
         f = std::pow (f, k);
     }
     return a.value + (b.value - a.value) * f;
+}
+
+size_t pointAfter (const std::vector<AutoPoint>& pts, double tick)
+{
+    return (size_t) (std::upper_bound (pts.begin(), pts.end(), tick, [] (double t, const AutoPoint& p) { return t < (double) p.tick; }) - pts.begin());
+}
+} // namespace
+
+double valueAtTicks (const AutomationLane& lane, double tick, double fallback)
+{
+    const auto& pts = lane.points;
+    if (pts.empty()) return fallback;
+    if (tick <= (double) pts.front().tick) return pts.front().value;
+    if (tick >= (double) pts.back().tick) return pts.back().value;
+    const size_t b = pointAfter (pts, tick);
+    return between (pts[b - 1], pts[b], tick);
+}
+
+double valueAtTicks (const AutomationLane& lane, double tick, double fallback, size_t& hint)
+{
+    const auto& pts = lane.points;
+    if (pts.empty()) return fallback;
+    if (tick <= (double) pts.front().tick) return pts.front().value;
+    if (tick >= (double) pts.back().tick) return pts.back().value;
+    // `hint` is the point after the last place read. Played on, the place is there or a
+    // few points on; anywhere else (a jump, the loop), it's searched for as before.
+    size_t b = hint;
+    if (b >= 1 && b < pts.size() && (double) pts[b - 1].tick <= tick)
+    {
+        for (int steps = 0; b < pts.size() && (double) pts[b].tick <= tick; ++steps, ++b)
+            if (steps == 8) { b = pointAfter (pts, tick); break; }
+    }
+    else b = pointAfter (pts, tick);
+    hint = b;
+    return between (pts[b - 1], pts[b], tick);
 }
 
 void addPoint (AutomationLane& lane, AutoPoint pt)

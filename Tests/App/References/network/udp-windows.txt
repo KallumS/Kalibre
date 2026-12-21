@@ -1,0 +1,1215 @@
+unbound port=-1
+unbound read=-1
+bind=1
+bound=1
+a's bind=1
+nothing yet: ready=0
+nothing yet: read=0
+sent=5412
+ready=1
+a datagram whole=1
+from 127.0.0.1 1
+sent=2653
+ready=1
+a datagram whole=1
+from 127.0.0.1 1
+sent=1119
+ready=1
+a datagram whole=1
+from 127.0.0.1 1
+sent=6745
+ready=1
+a datagram whole=1
+from 127.0.0.1 1
+sent=327
+ready=1
+a datagram whole=1
+from 127.0.0.1 1
+sent=2365
+ready=1
+a datagram whole=1
+from 127.0.0.1 1
+sent=3323
+ready=1
+a datagram whole=1
+from 127.0.0.1 1
+sent=4281
+ready=1
+a datagram whole=1
+from 127.0.0.1 1
+sent=6186
+ready=1
+a datagram whole=1
+from 127.0.0.1 1
+sent=79
+ready=1
+a datagram whole=1
+from 127.0.0.1 1
+sent=2994
+ready=1
+a datagram whole=1
+from 127.0.0.1 1
+sent=6243
+ready=1
+a datagram whole=1
+from 127.0.0.1 1
+sent=7045
+ready=1
+a datagram whole=1
+from 127.0.0.1 1
+sent=4643
+ready=1
+a datagram whole=1
+from 127.0.0.1 1
+sent=4304
+ready=1
+a datagram whole=1
+from 127.0.0.1 1
+sent=3840
+ready=1
+a datagram whole=1
+from 127.0.0.1 1
+sent=5894
+ready=1
+a datagram whole=1
+from 127.0.0.1 1
+sent=3383
+ready=1
+a datagram whole=1
+from 127.0.0.1 1
+sent=7961
+ready=1
+a datagram whole=1
+from 127.0.0.1 1
+sent=3392
+ready=1
+a datagram whole=1
+from 127.0.0.1 1
+sent=7262
+ready=1
+a datagram whole=1
+from 127.0.0.1 1
+sent=7861
+ready=1
+a datagram whole=1
+from 127.0.0.1 1
+sent=2044
+ready=1
+a datagram whole=1
+from 127.0.0.1 1
+sent=4720
+ready=1
+a datagram whole=1
+from 127.0.0.1 1
+sent=6206
+ready=1
+a datagram whole=1
+from 127.0.0.1 1
+sent=1634
+ready=1
+a datagram whole=1
+from 127.0.0.1 1
+sent=5578
+ready=1
+a datagram whole=1
+from 127.0.0.1 1
+sent=6083
+ready=1
+a datagram whole=1
+from 127.0.0.1 1
+sent=391
+ready=1
+a datagram whole=1
+from 127.0.0.1 1
+sent=998
+ready=1
+a datagram whole=1
+from 127.0.0.1 1
+sent=6587
+ready=1
+a datagram whole=1
+from 127.0.0.1 1
+sent=1619
+ready=1
+a datagram whole=1
+from 127.0.0.1 1
+sent=1752
+ready=1
+a datagram whole=1
+from 127.0.0.1 1
+sent=6072
+ready=1
+a datagram whole=1
+from 127.0.0.1 1
+sent=864
+ready=1
+a datagram whole=1
+from 127.0.0.1 1
+sent=162
+ready=1
+a datagram whole=1
+from 127.0.0.1 1
+sent=7333
+ready=1
+a datagram whole=1
+from 127.0.0.1 1
+sent=2082
+ready=1
+a datagram whole=1
+from 127.0.0.1 1
+sent=6884
+ready=1
+a datagram whole=1
+from 127.0.0.1 1
+sent=3934
+ready=1
+a datagram whole=1
+from 127.0.0.1 1
+sent=1144
+ready=1
+a datagram whole=1
+from 127.0.0.1 1
+sent=3672
+ready=1
+a datagram whole=1
+from 127.0.0.1 1
+sent=7477
+ready=1
+a datagram whole=1
+from 127.0.0.1 1
+sent=4026
+ready=1
+a datagram whole=1
+from 127.0.0.1 1
+sent=5682
+ready=1
+a datagram whole=1
+from 127.0.0.1 1
+sent=2628
+ready=1
+a datagram whole=1
+from 127.0.0.1 1
+sent=6953
+ready=1
+a datagram whole=1
+from 127.0.0.1 1
+sent=5062
+ready=1
+a datagram whole=1
+from 127.0.0.1 1
+sent=6125
+ready=1
+a datagram whole=1
+from 127.0.0.1 1
+sent=5176
+ready=1
+a datagram whole=1
+from 127.0.0.1 1
+sent=4036
+ready=1
+a datagram whole=1
+from 127.0.0.1 1
+sent=2059
+ready=1
+a datagram whole=1
+from 127.0.0.1 1
+sent=2185
+ready=1
+a datagram whole=1
+from 127.0.0.1 1
+sent=2711
+ready=1
+a datagram whole=1
+from 127.0.0.1 1
+sent=5609
+ready=1
+a datagram whole=1
+from 127.0.0.1 1
+sent=3906
+ready=1
+a datagram whole=1
+from 127.0.0.1 1
+sent=298
+ready=1
+a datagram whole=1
+from 127.0.0.1 1
+sent=7215
+ready=1
+a datagram whole=1
+from 127.0.0.1 1
+sent=2581
+ready=1
+a datagram whole=1
+from 127.0.0.1 1
+sent=2315
+ready=1
+a datagram whole=1
+from 127.0.0.1 1
+sent=7037
+ready=1
+a datagram whole=1
+from 127.0.0.1 1
+sent=4245
+ready=1
+a datagram whole=1
+from 127.0.0.1 1
+sent=702
+ready=1
+a datagram whole=1
+from 127.0.0.1 1
+sent=5957
+ready=1
+a datagram whole=1
+from 127.0.0.1 1
+sent=1743
+ready=1
+a datagram whole=1
+from 127.0.0.1 1
+sent=2364
+ready=1
+a datagram whole=1
+from 127.0.0.1 1
+sent=3127
+ready=1
+a datagram whole=1
+from 127.0.0.1 1
+sent=1255
+ready=1
+a datagram whole=1
+from 127.0.0.1 1
+sent=1215
+ready=1
+a datagram whole=1
+from 127.0.0.1 1
+sent=7877
+ready=1
+a datagram whole=1
+from 127.0.0.1 1
+sent=7672
+ready=1
+a datagram whole=1
+from 127.0.0.1 1
+sent=3605
+ready=1
+a datagram whole=1
+from 127.0.0.1 1
+sent=177
+ready=1
+a datagram whole=1
+from 127.0.0.1 1
+sent=3558
+ready=1
+a datagram whole=1
+from 127.0.0.1 1
+sent=5328
+ready=1
+a datagram whole=1
+from 127.0.0.1 1
+sent=1247
+ready=1
+a datagram whole=1
+from 127.0.0.1 1
+sent=6473
+ready=1
+a datagram whole=1
+from 127.0.0.1 1
+sent=6308
+ready=1
+a datagram whole=1
+from 127.0.0.1 1
+sent=5098
+ready=1
+a datagram whole=1
+from 127.0.0.1 1
+sent=5260
+ready=1
+a datagram whole=1
+from 127.0.0.1 1
+sent=7573
+ready=1
+a datagram whole=1
+from 127.0.0.1 1
+sent=981
+ready=1
+a datagram whole=1
+from 127.0.0.1 1
+sent=4476
+ready=1
+a datagram whole=1
+from 127.0.0.1 1
+sent=7367
+ready=1
+a datagram whole=1
+from 127.0.0.1 1
+sent=4014
+ready=1
+a datagram whole=1
+from 127.0.0.1 1
+sent=6943
+ready=1
+a datagram whole=1
+from 127.0.0.1 1
+sent=4062
+ready=1
+a datagram whole=1
+from 127.0.0.1 1
+sent=6678
+ready=1
+a datagram whole=1
+from 127.0.0.1 1
+sent=1694
+ready=1
+a datagram whole=1
+from 127.0.0.1 1
+sent=5303
+ready=1
+a datagram whole=1
+from 127.0.0.1 1
+sent=1552
+ready=1
+a datagram whole=1
+from 127.0.0.1 1
+sent=3805
+ready=1
+a datagram whole=1
+from 127.0.0.1 1
+sent=4168
+ready=1
+a datagram whole=1
+from 127.0.0.1 1
+sent=2715
+ready=1
+a datagram whole=1
+from 127.0.0.1 1
+sent=3049
+ready=1
+a datagram whole=1
+from 127.0.0.1 1
+sent=2176
+ready=1
+a datagram whole=1
+from 127.0.0.1 1
+sent=4584
+ready=1
+a datagram whole=1
+from 127.0.0.1 1
+sent=7274
+ready=1
+a datagram whole=1
+from 127.0.0.1 1
+sent=2229
+ready=1
+a datagram whole=1
+from 127.0.0.1 1
+sent=3235
+ready=1
+a datagram whole=1
+from 127.0.0.1 1
+sent=5165
+ready=1
+a datagram whole=1
+from 127.0.0.1 1
+sent=7645
+ready=1
+a datagram whole=1
+from 127.0.0.1 1
+sent=2016
+ready=1
+a datagram whole=1
+from 127.0.0.1 1
+sent=2613
+ready=1
+a datagram whole=1
+from 127.0.0.1 1
+sent=920
+ready=1
+a datagram whole=1
+from 127.0.0.1 1
+sent=225
+ready=1
+a datagram whole=1
+from 127.0.0.1 1
+sent=1757
+ready=1
+a datagram whole=1
+from 127.0.0.1 1
+sent=7038
+ready=1
+a datagram whole=1
+from 127.0.0.1 1
+sent=3860
+ready=1
+a datagram whole=1
+from 127.0.0.1 1
+sent=5920
+ready=1
+a datagram whole=1
+from 127.0.0.1 1
+sent=5434
+ready=1
+a datagram whole=1
+from 127.0.0.1 1
+sent=3019
+ready=1
+a datagram whole=1
+from 127.0.0.1 1
+sent=5983
+ready=1
+a datagram whole=1
+from 127.0.0.1 1
+sent=6707
+ready=1
+a datagram whole=1
+from 127.0.0.1 1
+sent=4287
+ready=1
+a datagram whole=1
+from 127.0.0.1 1
+sent=3386
+ready=1
+a datagram whole=1
+from 127.0.0.1 1
+sent=4948
+ready=1
+a datagram whole=1
+from 127.0.0.1 1
+sent=7699
+ready=1
+a datagram whole=1
+from 127.0.0.1 1
+sent=3680
+ready=1
+a datagram whole=1
+from 127.0.0.1 1
+sent=3497
+ready=1
+a datagram whole=1
+from 127.0.0.1 1
+sent=3838
+ready=1
+a datagram whole=1
+from 127.0.0.1 1
+sent=3729
+ready=1
+a datagram whole=1
+from 127.0.0.1 1
+sent=1104
+ready=1
+a datagram whole=1
+from 127.0.0.1 1
+sent=5009
+ready=1
+a datagram whole=1
+from 127.0.0.1 1
+sent=361
+ready=1
+a datagram whole=1
+from 127.0.0.1 1
+sent=3122
+ready=1
+a datagram whole=1
+from 127.0.0.1 1
+sent=4553
+ready=1
+a datagram whole=1
+from 127.0.0.1 1
+sent=7278
+ready=1
+a datagram whole=1
+from 127.0.0.1 1
+sent=1079
+ready=1
+a datagram whole=1
+from 127.0.0.1 1
+sent=7968
+ready=1
+a datagram whole=1
+from 127.0.0.1 1
+sent=618
+ready=1
+a datagram whole=1
+from 127.0.0.1 1
+sent=2043
+ready=1
+a datagram whole=1
+from 127.0.0.1 1
+sent=2471
+ready=1
+a datagram whole=1
+from 127.0.0.1 1
+sent=731
+ready=1
+a datagram whole=1
+from 127.0.0.1 1
+sent=6130
+ready=1
+a datagram whole=1
+from 127.0.0.1 1
+sent=4459
+ready=1
+a datagram whole=1
+from 127.0.0.1 1
+sent=7013
+ready=1
+a datagram whole=1
+from 127.0.0.1 1
+sent=3441
+ready=1
+a datagram whole=1
+from 127.0.0.1 1
+sent=3611
+ready=1
+a datagram whole=1
+from 127.0.0.1 1
+sent=7069
+ready=1
+a datagram whole=1
+from 127.0.0.1 1
+sent=1525
+ready=1
+a datagram whole=1
+from 127.0.0.1 1
+sent=2814
+ready=1
+a datagram whole=1
+from 127.0.0.1 1
+sent=140
+ready=1
+a datagram whole=1
+from 127.0.0.1 1
+sent=7254
+ready=1
+a datagram whole=1
+from 127.0.0.1 1
+sent=921
+ready=1
+a datagram whole=1
+from 127.0.0.1 1
+sent=5128
+ready=1
+a datagram whole=1
+from 127.0.0.1 1
+sent=1431
+ready=1
+a datagram whole=1
+from 127.0.0.1 1
+sent=1885
+ready=1
+a datagram whole=1
+from 127.0.0.1 1
+sent=5025
+ready=1
+a datagram whole=1
+from 127.0.0.1 1
+sent=325
+ready=1
+a datagram whole=1
+from 127.0.0.1 1
+sent=709
+ready=1
+a datagram whole=1
+from 127.0.0.1 1
+sent=2481
+ready=1
+a datagram whole=1
+from 127.0.0.1 1
+sent=6362
+ready=1
+a datagram whole=1
+from 127.0.0.1 1
+sent=1754
+ready=1
+a datagram whole=1
+from 127.0.0.1 1
+sent=7577
+ready=1
+a datagram whole=1
+from 127.0.0.1 1
+sent=1729
+ready=1
+a datagram whole=1
+from 127.0.0.1 1
+sent=2618
+ready=1
+a datagram whole=1
+from 127.0.0.1 1
+sent=1637
+ready=1
+a datagram whole=1
+from 127.0.0.1 1
+sent=5107
+ready=1
+a datagram whole=1
+from 127.0.0.1 1
+sent=6381
+ready=1
+a datagram whole=1
+from 127.0.0.1 1
+sent=4577
+ready=1
+a datagram whole=1
+from 127.0.0.1 1
+sent=2490
+ready=1
+a datagram whole=1
+from 127.0.0.1 1
+sent=5594
+ready=1
+a datagram whole=1
+from 127.0.0.1 1
+sent=626
+ready=1
+a datagram whole=1
+from 127.0.0.1 1
+sent=3694
+ready=1
+a datagram whole=1
+from 127.0.0.1 1
+sent=247
+ready=1
+a datagram whole=1
+from 127.0.0.1 1
+sent=1718
+ready=1
+a datagram whole=1
+from 127.0.0.1 1
+sent=5652
+ready=1
+a datagram whole=1
+from 127.0.0.1 1
+sent=3113
+ready=1
+a datagram whole=1
+from 127.0.0.1 1
+sent=7877
+ready=1
+a datagram whole=1
+from 127.0.0.1 1
+sent=2137
+ready=1
+a datagram whole=1
+from 127.0.0.1 1
+sent=2618
+ready=1
+a datagram whole=1
+from 127.0.0.1 1
+sent=4866
+ready=1
+a datagram whole=1
+from 127.0.0.1 1
+sent=2618
+ready=1
+a datagram whole=1
+from 127.0.0.1 1
+sent=414
+ready=1
+a datagram whole=1
+from 127.0.0.1 1
+sent=7437
+ready=1
+a datagram whole=1
+from 127.0.0.1 1
+sent=7462
+ready=1
+a datagram whole=1
+from 127.0.0.1 1
+sent=7536
+ready=1
+a datagram whole=1
+from 127.0.0.1 1
+sent=5273
+ready=1
+a datagram whole=1
+from 127.0.0.1 1
+sent=7895
+ready=1
+a datagram whole=1
+from 127.0.0.1 1
+sent=4791
+ready=1
+a datagram whole=1
+from 127.0.0.1 1
+sent=2354
+ready=1
+a datagram whole=1
+from 127.0.0.1 1
+sent=1233
+ready=1
+a datagram whole=1
+from 127.0.0.1 1
+sent=4420
+ready=1
+a datagram whole=1
+from 127.0.0.1 1
+sent=5770
+ready=1
+a datagram whole=1
+from 127.0.0.1 1
+sent=583
+ready=1
+a datagram whole=1
+from 127.0.0.1 1
+sent=5176
+ready=1
+a datagram whole=1
+from 127.0.0.1 1
+sent=5385
+ready=1
+a datagram whole=1
+from 127.0.0.1 1
+sent=6918
+ready=1
+a datagram whole=1
+from 127.0.0.1 1
+sent=6620
+ready=1
+a datagram whole=1
+from 127.0.0.1 1
+sent=3176
+ready=1
+a datagram whole=1
+from 127.0.0.1 1
+sent=3348
+ready=1
+a datagram whole=1
+from 127.0.0.1 1
+sent=7787
+ready=1
+a datagram whole=1
+from 127.0.0.1 1
+sent=2682
+ready=1
+a datagram whole=1
+from 127.0.0.1 1
+sent=4066
+ready=1
+a datagram whole=1
+from 127.0.0.1 1
+sent=6251
+ready=1
+a datagram whole=1
+from 127.0.0.1 1
+sent=6653
+ready=1
+a datagram whole=1
+from 127.0.0.1 1
+sent=6812
+ready=1
+a datagram whole=1
+from 127.0.0.1 1
+sent=4820
+ready=1
+a datagram whole=1
+from 127.0.0.1 1
+sent=864
+ready=1
+a datagram whole=1
+from 127.0.0.1 1
+sent=2994
+ready=1
+a datagram whole=1
+from 127.0.0.1 1
+sent=3721
+ready=1
+a datagram whole=1
+from 127.0.0.1 1
+sent=3940
+ready=1
+a datagram whole=1
+from 127.0.0.1 1
+sent=1343
+ready=1
+a datagram whole=1
+from 127.0.0.1 1
+sent=5233
+ready=1
+a datagram whole=1
+from 127.0.0.1 1
+sent=3054
+ready=1
+a datagram whole=1
+from 127.0.0.1 1
+sent=5835
+ready=1
+a datagram whole=1
+from 127.0.0.1 1
+sent=1900
+ready=1
+a datagram whole=1
+from 127.0.0.1 1
+sent=6317
+ready=1
+a datagram whole=1
+from 127.0.0.1 1
+sent=7476
+ready=1
+a datagram whole=1
+from 127.0.0.1 1
+sent=6600
+ready=1
+a datagram whole=1
+from 127.0.0.1 1
+sent=2753
+ready=1
+a datagram whole=1
+from 127.0.0.1 1
+sent=7685
+ready=1
+a datagram whole=1
+from 127.0.0.1 1
+sent=3558
+ready=1
+a datagram whole=1
+from 127.0.0.1 1
+sent=6895
+ready=1
+a datagram whole=1
+from 127.0.0.1 1
+sent=5054
+ready=1
+a datagram whole=1
+from 127.0.0.1 1
+sent=6298
+ready=1
+a datagram whole=1
+from 127.0.0.1 1
+sent=6615
+ready=1
+a datagram whole=1
+from 127.0.0.1 1
+sent=301
+ready=1
+a datagram whole=1
+from 127.0.0.1 1
+sent=2681
+ready=1
+a datagram whole=1
+from 127.0.0.1 1
+sent=6130
+ready=1
+a datagram whole=1
+from 127.0.0.1 1
+sent=4727
+ready=1
+a datagram whole=1
+from 127.0.0.1 1
+sent=1576
+ready=1
+a datagram whole=1
+from 127.0.0.1 1
+sent=4080
+ready=1
+a datagram whole=1
+from 127.0.0.1 1
+sent=4770
+ready=1
+a datagram whole=1
+from 127.0.0.1 1
+sent=1881
+ready=1
+a datagram whole=1
+from 127.0.0.1 1
+sent=2813
+ready=1
+a datagram whole=1
+from 127.0.0.1 1
+sent=6444
+ready=1
+a datagram whole=1
+from 127.0.0.1 1
+sent=4744
+ready=1
+a datagram whole=1
+from 127.0.0.1 1
+sent=4664
+ready=1
+a datagram whole=1
+from 127.0.0.1 1
+sent=7104
+ready=1
+a datagram whole=1
+from 127.0.0.1 1
+sent=4244
+ready=1
+a datagram whole=1
+from 127.0.0.1 1
+sent=4692
+ready=1
+a datagram whole=1
+from 127.0.0.1 1
+sent=5701
+ready=1
+a datagram whole=1
+from 127.0.0.1 1
+sent=2241
+ready=1
+a datagram whole=1
+from 127.0.0.1 1
+sent=2829
+ready=1
+a datagram whole=1
+from 127.0.0.1 1
+sent=5368
+ready=1
+a datagram whole=1
+from 127.0.0.1 1
+sent=1666
+ready=1
+a datagram whole=1
+from 127.0.0.1 1
+sent=6110
+ready=1
+a datagram whole=1
+from 127.0.0.1 1
+sent=1454
+ready=1
+a datagram whole=1
+from 127.0.0.1 1
+sent=706
+ready=1
+a datagram whole=1
+from 127.0.0.1 1
+sent=1171
+ready=1
+a datagram whole=1
+from 127.0.0.1 1
+sent=1072
+ready=1
+a datagram whole=1
+from 127.0.0.1 1
+sent=3785
+ready=1
+a datagram whole=1
+from 127.0.0.1 1
+sent=2088
+ready=1
+a datagram whole=1
+from 127.0.0.1 1
+sent=1422
+ready=1
+a datagram whole=1
+from 127.0.0.1 1
+sent=2966
+ready=1
+a datagram whole=1
+from 127.0.0.1 1
+sent=7431
+ready=1
+a datagram whole=1
+from 127.0.0.1 1
+sent=1219
+ready=1
+a datagram whole=1
+from 127.0.0.1 1
+sent=5009
+ready=1
+a datagram whole=1
+from 127.0.0.1 1
+sent=2410
+ready=1
+a datagram whole=1
+from 127.0.0.1 1
+sent=2967
+ready=1
+a datagram whole=1
+from 127.0.0.1 1
+sent=3793
+ready=1
+a datagram whole=1
+from 127.0.0.1 1
+sent=210
+ready=1
+a datagram whole=1
+from 127.0.0.1 1
+sent=5033
+ready=1
+a datagram whole=1
+from 127.0.0.1 1
+sent=1093
+ready=1
+a datagram whole=1
+from 127.0.0.1 1
+sent=2114
+ready=1
+a datagram whole=1
+from 127.0.0.1 1
+sent=941
+ready=1
+a datagram whole=1
+from 127.0.0.1 1
+sent=3798
+ready=1
+a datagram whole=1
+from 127.0.0.1 1
+sent=6444
+ready=1
+a datagram whole=1
+from 127.0.0.1 1
+sent=6901
+ready=1
+a datagram whole=1
+from 127.0.0.1 1
+sent=228
+ready=1
+a datagram whole=1
+from 127.0.0.1 1
+sent=7376
+ready=1
+a datagram whole=1
+from 127.0.0.1 1
+sent=49
+ready=1
+a datagram whole=1
+from 127.0.0.1 1
+sent=129
+ready=1
+a datagram whole=1
+from 127.0.0.1 1
+sent=6947
+ready=1
+a datagram whole=1
+from 127.0.0.1 1
+sent=7646
+ready=1
+a datagram whole=1
+from 127.0.0.1 1
+sent=6333
+ready=1
+a datagram whole=1
+from 127.0.0.1 1
+sent=2616
+ready=1
+a datagram whole=1
+from 127.0.0.1 1
+sent=6726
+ready=1
+a datagram whole=1
+from 127.0.0.1 1
+sent=4506
+ready=1
+a datagram whole=1
+from 127.0.0.1 1
+sent=2170
+ready=1
+a datagram whole=1
+from 127.0.0.1 1
+sent=6377
+ready=1
+a datagram whole=1
+from 127.0.0.1 1
+sent=7297
+ready=1
+a datagram whole=1
+from 127.0.0.1 1
+sent=5298
+ready=1
+a datagram whole=1
+from 127.0.0.1 1
+sent=7999
+ready=1
+a datagram whole=1
+from 127.0.0.1 1
+sent=2747
+ready=1
+a datagram whole=1
+from 127.0.0.1 1
+sent=3739
+ready=1
+a datagram whole=1
+from 127.0.0.1 1
+sent=4046
+ready=1
+a datagram whole=1
+from 127.0.0.1 1
+sent=3192
+ready=1
+a datagram whole=1
+from 127.0.0.1 1
+sent=2600
+ready=1
+a datagram whole=1
+from 127.0.0.1 1
+sent=2746
+ready=1
+a datagram whole=1
+from 127.0.0.1 1
+sent=7834
+ready=1
+a datagram whole=1
+from 127.0.0.1 1
+sent=1160
+ready=1
+a datagram whole=1
+from 127.0.0.1 1
+sent=1640
+ready=1
+a datagram whole=1
+from 127.0.0.1 1
+sent=1535
+ready=1
+a datagram whole=1
+from 127.0.0.1 1
+sent=1255
+ready=1
+a datagram whole=1
+from 127.0.0.1 1
+sent=1685
+ready=1
+a datagram whole=1
+from 127.0.0.1 1
+sent=5181
+ready=1
+a datagram whole=1
+from 127.0.0.1 1
+sent=7169
+ready=1
+a datagram whole=1
+from 127.0.0.1 1
+sent=6957
+ready=1
+a datagram whole=1
+from 127.0.0.1 1
+sent=138
+ready=1
+a datagram whole=1
+from 127.0.0.1 1
+sent=667
+ready=1
+a datagram whole=1
+from 127.0.0.1 1
+sent=6781
+ready=1
+a datagram whole=1
+from 127.0.0.1 1
+sent=5504
+ready=1
+a datagram whole=1
+from 127.0.0.1 1
+sent=6669
+ready=1
+a datagram whole=1
+from 127.0.0.1 1
+sent=5268
+ready=1
+a datagram whole=1
+from 127.0.0.1 1
+sent=4646
+ready=1
+a datagram whole=1
+from 127.0.0.1 1
+sent=5754
+ready=1
+a datagram whole=1
+from 127.0.0.1 1
+sent=5488
+ready=1
+a datagram whole=1
+from 127.0.0.1 1
+part of one=0
+the rest gone=0
+no such port=1
+waiting when shut=-1
+shut: read=-1
+shut: write=-1
+shut: port=-1
+shut: ready=-1

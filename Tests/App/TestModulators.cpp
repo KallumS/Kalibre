@@ -2,6 +2,8 @@
 // and targets chosen in the rack, printed into automation over a clip.
 
 #include "Check.h"
+#include "Held.h"   // a view in a window of Kalibre's own (0199 layer 7, piece 8, step c)
+#include "Messages.h"
 #include "Controller.h"
 #include "DeviceRack.h"
 #include "Edit.h"
@@ -13,7 +15,6 @@
 #include "Modulation.h"
 
 using namespace kal;
-using namespace juce;
 
 namespace
 {
@@ -85,7 +86,7 @@ TEST ("modulators: printed over the chosen clip into a lane, switched off, the c
     c.project.track (t)->clips().push_back (clip);
     c.focusTrack = t;
     c.refresh();
-    auto* inst = engine.instance (dev);
+    auto* inst = engine.deviceInstance (dev);
     CHECK (inst != nullptr);
     if (! inst) return;
     auto* param = inst->getParameters()[6];
@@ -133,7 +134,6 @@ TEST ("modulators: printed over the chosen clip into a lane, switched off, the c
 TEST ("modulators: a follower isn't printed; the rack shows each modulator's kind, targets by plug-in, and Print")
 {
     theme::LookAndFeel look;
-    LookAndFeel::setDefaultLookAndFeel (&look);
     {
         PluginManager plugins;
         Engine engine (plugins);
@@ -155,50 +155,44 @@ TEST ("modulators: a follower isn't printed; the rack shows each modulator's kin
         CHECK (firstModulator (c, t)->on);
 
         c.setModulatorKind (t, mod, ModKind::Lfo);
-        DeviceRack rack (c);
+        testing::Held<DeviceRack> rack (c);   // in a window of Kalibre's own (0199 layer 7, piece 8)
         rack.setSize (1400, 300);
-        MessageManager::getInstance()->runDispatchLoopUntil (50);
-        std::map<String, String> buttons;   // title: text
-        std::function<void (Component&)> find = [&] (Component& in)
-        {
-            for (auto* ch : in.getChildren())
-            {
-                if (auto* b = dynamic_cast<Button*> (ch); b && b->isVisible()) buttons[b->getTitle()] = b->getButtonText();
-                find (*ch);
-            }
-        };
-        find (rack);
+        kf::messages::runDispatchLoopUntil (50);
+        std::map<kf::String, kf::String> buttons;   // title: text
+        for (auto* b : testing::allIn<theme::HouseButton> (*rack))
+            if (b->isVisible()) buttons[b->getTitle()] = b->getButtonText();
         CHECK (buttons.count ("Kind") && buttons["Kind"].startsWith ("LFO"));
-        CHECK (buttons.count ("Targets") && buttons["Targets"].contains (String (c.project.device (dev)->plugin.name) + ": Cutoff"));
+        CHECK (buttons.count ("Targets") && buttons["Targets"].contains (kf::String (c.project.device (dev)->plugin.name) + ": Cutoff"));
         CHECK (buttons.count ("Print to Automation"));
         CHECK (buttons.count ("Modulator On"));
     }
-    LookAndFeel::setDefaultLookAndFeel (nullptr);
 }
 
 namespace
 {
-MouseEvent mouseOn (Component& comp, juce::Point<float> p, juce::Point<float> down, bool dragged, ModifierKeys mods = ModifierKeys (ModifierKeys::leftButtonModifier))
+// The mouse given straight to a view of Kalibre's own, as JUCE's MouseEvents were to its
+// carrier (0199 layer 7, piece 8: an API move).
+kf::ui::Mouse mouseOn (kf::ui::View&, kf::draw::Point p, kf::draw::Point down, bool dragged, int mods = kf::ui::Modifiers::leftButton)
 {
-    return MouseEvent (Desktop::getInstance().getMainMouseSource(), p, mods, MouseInputSource::defaultPressure, 0.0f, 0.0f, 0.0f, 0.0f,
-                       &comp, &comp, Time::getCurrentTime(), down, Time::getCurrentTime(), 1, dragged);
+    kf::ui::Mouse e;
+    e.position = e.screenPosition = { p.x, p.y };
+    e.downPosition = { down.x, down.y };
+    e.mods = kf::ui::Modifiers (mods);
+    e.clicks = 1;
+    e.movedSinceDown = dragged;
+    e.time = e.downTime = kf::time::msCounterHiRes() / 1000.0;
+    return e;
 }
 
-Component* findTitled (Component& in, const String& title)
+kf::ui::View* findTitled (kf::ui::View& in, const kf::String& title)
 {
-    for (auto* ch : in.getChildren())
-    {
-        if (ch->getTitle() == title) return ch;
-        if (auto* found = findTitled (*ch, title)) return found;
-    }
-    return nullptr;
+    return testing::findIn<kf::ui::View> (in, [&] (kf::ui::View& v) { return &v != &in && v.title() == title; });
 }
 } // namespace
 
 TEST ("modulators: a Drawn Wavetable's shape is drawn with the mouse, each drag one undo step; Shift draws a straight line (0149)")
 {
     theme::LookAndFeel look;
-    LookAndFeel::setDefaultLookAndFeel (&look);
     {
         PluginManager plugins;
         Engine engine (plugins);
@@ -208,12 +202,12 @@ TEST ("modulators: a Drawn Wavetable's shape is drawn with the mouse, each drag 
         edit::addDevice (c.project, t, synthRef(), DeviceRole::Instrument);
         c.focusTrack = t;
         c.refresh();
-        CHECK_EQ (Controller::modulatorKindName (ModKind::Wavetable), String ("Drawn Wavetable"));
+        CHECK_EQ (Controller::modulatorKindName (ModKind::Wavetable), kf::String ("Drawn Wavetable"));
         c.addModulator (t, ModKind::Wavetable);
-        DeviceRack rack (c);
+        testing::Held<DeviceRack> rack (c);   // in a window of Kalibre's own (0199 layer 7, piece 8)
         rack.setSize (1400, 420);
-        MessageManager::getInstance()->runDispatchLoopUntil (50);
-        auto* view = findTitled (rack, "Shape Picture");
+        kf::messages::runDispatchLoopUntil (50);
+        auto* view = findTitled (*rack, "Shape Picture");
         CHECK (view != nullptr);
         if (! view) return;
         CHECK (view->getHeight() >= 60);   // big enough to draw on
@@ -222,7 +216,7 @@ TEST ("modulators: a Drawn Wavetable's shape is drawn with the mouse, each drag 
 
         // Along the top from a quarter to three quarters of the way across.
         const auto before = c.history.size();
-        const juce::Point<float> from { w * 0.25f, top };
+        const kf::draw::Point from { w * 0.25f, top };
         view->mouseDown (mouseOn (*view, from, from, false));
         for (int i = 1; i <= 10; ++i) view->mouseDrag (mouseOn (*view, { w * (0.25f + 0.05f * (float) i), top }, from, true));
         view->mouseUp (mouseOn (*view, { w * 0.75f, top }, from, true));
@@ -234,8 +228,8 @@ TEST ("modulators: a Drawn Wavetable's shape is drawn with the mouse, each drag 
         CHECK (modulation::tableAt (m->table, 0.0) < 0.5);   // the sine's start, untouched
 
         // Shift: a straight line from the press, bottom left to top right.
-        const juce::Point<float> low { w * 0.1f, bottom };
-        const ModifierKeys shift (ModifierKeys::leftButtonModifier | ModifierKeys::shiftModifier);
+        const kf::draw::Point low { w * 0.1f, bottom };
+        const int shift = kf::ui::Modifiers::leftButton | kf::ui::Modifiers::shift;
         view->mouseDown (mouseOn (*view, low, low, false, shift));
         view->mouseDrag (mouseOn (*view, { w * 0.5f, h * 0.9f }, low, true, shift));   // wandering on the way
         view->mouseDrag (mouseOn (*view, { w * 0.3f, top }, low, true, shift));
@@ -254,8 +248,8 @@ TEST ("modulators: a Drawn Wavetable's shape is drawn with the mouse, each drag 
 
         // An LFO's shape isn't drawn on.
         c.setModulatorKind (t, firstModulator (c, t)->id, ModKind::Lfo);
-        MessageManager::getInstance()->runDispatchLoopUntil (50);
-        view = findTitled (rack, "Shape Picture");
+        kf::messages::runDispatchLoopUntil (50);
+        view = findTitled (*rack, "Shape Picture");
         if (! view) return;
         const auto lfoBefore = c.project;
         view->mouseDown (mouseOn (*view, from, from, false));
@@ -263,7 +257,6 @@ TEST ("modulators: a Drawn Wavetable's shape is drawn with the mouse, each drag 
         view->mouseUp (mouseOn (*view, { w * 0.6f, top }, from, true));
         CHECK (c.project == lfoBefore);
     }
-    LookAndFeel::setDefaultLookAndFeel (nullptr);
 }
 
 TEST ("modulators: a Random Shape is a new shape each time it's chosen, drawn on like any wavetable; a new one is one undo step (0150)")

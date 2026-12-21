@@ -1,0 +1,2854 @@
+made: content 0,0 200x20 view 0,0 rows 1 chosen 0
+  root row 0 at 20,0 180x20 seen 20,0 180x20 made 0,0 200x20
+  a row 0 at 40,0 160x0 seen 40,0 160x0
+  a1 row 0 at 60,0 140x0 seen 60,0 140x0
+  a2 row 0 at 60,0 140x0 seen 60,0 140x0
+  a3 row 0 at 60,0 140x0 seen 60,0 140x0
+  a3x row 0 at 80,0 120x0 seen 80,0 120x0
+  a3y row 0 at 80,0 120x0 seen 80,0 120x0
+  b row 0 at 40,0 160x0 seen 40,0 160x0
+  c row 0 at 40,0 160x0 seen 40,0 160x0
+  d row 0 at 40,0 160x0 seen 40,0 160x0
+  d1 row 0 at 60,0 140x0 seen 60,0 140x0
+  d2 row 0 at 60,0 140x0 seen 60,0 140x0
+  d3 row 0 at 60,0 140x0 seen 60,0 140x0
+  d4 row 0 at 60,0 140x0 seen 60,0 140x0
+  d5 row 0 at 60,0 140x0 seen 60,0 140x0
+  e row 0 at 40,0 160x0 seen 40,0 160x0
+  f row 0 at 40,0 160x0 seen 40,0 160x0
+  g row 0 at 40,0 160x0 seen 40,0 160x0
+  g1 row 0 at 60,0 140x0 seen 60,0 140x0
+  g2 row 0 at 60,0 140x0 seen 60,0 140x0
+  h row 0 at 40,0 160x0 seen 40,0 160x0
+click 0,10: content 0,0 192x194 view 0,0 rows 9 chosen 0
+  root open row 0 at 20,0 172x194 seen 20,0 172x194 made 0,0 192x20
+  a row 1 at 40,20 152x20 seen 40,20 152x20 made 0,20 192x20
+  a1 row 1 at 60,0 132x0 seen 60,0 132x0
+  a2 row 1 at 60,0 132x0 seen 60,0 132x0
+  a3 row 1 at 60,0 132x0 seen 60,0 132x0
+  a3x row 1 at 80,0 112x0 seen 80,0 112x0
+  a3y row 1 at 80,0 112x0 seen 80,0 112x0
+  b row 2 at 40,40 152x24 seen 40,40 152x24 made 0,40 192x24
+  c row 3 at 40,64 152x20 seen 40,64 152x20 made 0,64 192x20
+  d row 4 at 40,84 152x20 seen 40,84 152x20 made 0,84 192x20
+  d1 row 4 at 60,0 132x0 seen 60,0 132x0
+  d2 row 4 at 60,0 132x0 seen 60,0 132x0
+  d3 row 4 at 60,0 132x0 seen 60,0 132x0
+  d4 row 4 at 60,0 132x0 seen 60,0 132x0
+  d5 row 4 at 60,0 132x0 seen 60,0 132x0
+  e row 5 at 40,104 152x30 seen 40,104 152x30 made 0,104 192x30
+  f row 6 at 40,134 152x20 seen 40,134 152x20 made 0,134 192x20
+  g row 7 at 40,154 152x20 seen 40,154 152x20 made 0,154 192x20
+  g1 row 7 at 60,0 132x0 seen 60,0 132x0
+  g2 row 7 at 60,0 132x0 seen 60,0 132x0
+  h row 8 at 40,174 152x20 seen 40,174 152x20
+click 3,10: content 0,0 200x20 view 0,0 rows 1 chosen 0
+  root row 0 at 20,0 180x20 seen 20,0 180x20 made 0,0 200x20
+  a row 0 at 40,20 160x20 seen 40,20 160x20
+  a1 row 0 at 60,0 140x0 seen 60,0 140x0
+  a2 row 0 at 60,0 140x0 seen 60,0 140x0
+  a3 row 0 at 60,0 140x0 seen 60,0 140x0
+  a3x row 0 at 80,0 120x0 seen 80,0 120x0
+  a3y row 0 at 80,0 120x0 seen 80,0 120x0
+  b row 0 at 40,40 160x24 seen 40,40 160x24
+  c row 0 at 40,64 160x20 seen 40,64 160x20
+  d row 0 at 40,84 160x20 seen 40,84 160x20
+  d1 row 0 at 60,0 140x0 seen 60,0 140x0
+  d2 row 0 at 60,0 140x0 seen 60,0 140x0
+  d3 row 0 at 60,0 140x0 seen 60,0 140x0
+  d4 row 0 at 60,0 140x0 seen 60,0 140x0
+  d5 row 0 at 60,0 140x0 seen 60,0 140x0
+  e row 0 at 40,104 160x30 seen 40,104 160x30
+  f row 0 at 40,134 160x20 seen 40,134 160x20
+  g row 0 at 40,154 160x20 seen 40,154 160x20
+  g1 row 0 at 60,0 140x0 seen 60,0 140x0
+  g2 row 0 at 60,0 140x0 seen 60,0 140x0
+  h row 0 at 40,174 160x20 seen 40,174 160x20
+click 15,10: content 0,0 192x194 view 0,0 rows 9 chosen 0
+  root open row 0 at 20,0 172x194 seen 20,0 172x194 made 0,0 192x20
+  a row 1 at 40,20 152x20 seen 40,20 152x20 made 0,20 192x20
+  a1 row 1 at 60,0 132x0 seen 60,0 132x0
+  a2 row 1 at 60,0 132x0 seen 60,0 132x0
+  a3 row 1 at 60,0 132x0 seen 60,0 132x0
+  a3x row 1 at 80,0 112x0 seen 80,0 112x0
+  a3y row 1 at 80,0 112x0 seen 80,0 112x0
+  b row 2 at 40,40 152x24 seen 40,40 152x24 made 0,40 192x24
+  c row 3 at 40,64 152x20 seen 40,64 152x20 made 0,64 192x20
+  d row 4 at 40,84 152x20 seen 40,84 152x20 made 0,84 192x20
+  d1 row 4 at 60,0 132x0 seen 60,0 132x0
+  d2 row 4 at 60,0 132x0 seen 60,0 132x0
+  d3 row 4 at 60,0 132x0 seen 60,0 132x0
+  d4 row 4 at 60,0 132x0 seen 60,0 132x0
+  d5 row 4 at 60,0 132x0 seen 60,0 132x0
+  e row 5 at 40,104 152x30 seen 40,104 152x30 made 0,104 192x30
+  f row 6 at 40,134 152x20 seen 40,134 152x20 made 0,134 192x20
+  g row 7 at 40,154 152x20 seen 40,154 152x20 made 0,154 192x20
+  g1 row 7 at 60,0 132x0 seen 60,0 132x0
+  g2 row 7 at 60,0 132x0 seen 60,0 132x0
+  h row 8 at 40,174 152x20 seen 40,174 152x20
+click 19,10: content 0,0 200x20 view 0,0 rows 1 chosen 0
+  root row 0 at 20,0 180x20 seen 20,0 180x20 made 0,0 200x20
+  a row 0 at 40,20 160x20 seen 40,20 160x20
+  a1 row 0 at 60,0 140x0 seen 60,0 140x0
+  a2 row 0 at 60,0 140x0 seen 60,0 140x0
+  a3 row 0 at 60,0 140x0 seen 60,0 140x0
+  a3x row 0 at 80,0 120x0 seen 80,0 120x0
+  a3y row 0 at 80,0 120x0 seen 80,0 120x0
+  b row 0 at 40,40 160x24 seen 40,40 160x24
+  c row 0 at 40,64 160x20 seen 40,64 160x20
+  d row 0 at 40,84 160x20 seen 40,84 160x20
+  d1 row 0 at 60,0 140x0 seen 60,0 140x0
+  d2 row 0 at 60,0 140x0 seen 60,0 140x0
+  d3 row 0 at 60,0 140x0 seen 60,0 140x0
+  d4 row 0 at 60,0 140x0 seen 60,0 140x0
+  d5 row 0 at 60,0 140x0 seen 60,0 140x0
+  e row 0 at 40,104 160x30 seen 40,104 160x30
+  f row 0 at 40,134 160x20 seen 40,134 160x20
+  g row 0 at 40,154 160x20 seen 40,154 160x20
+  g1 row 0 at 60,0 140x0 seen 60,0 140x0
+  g2 row 0 at 60,0 140x0 seen 60,0 140x0
+  h row 0 at 40,174 160x20 seen 40,174 160x20
+click 20,10: content 0,0 200x20 view 0,0 rows 1 chosen 1 root
+  root chosen row 0 at 20,0 180x20 seen 20,0 180x20 made 0,0 200x20
+  a row 0 at 40,20 160x20 seen 40,20 160x20
+  a1 row 0 at 60,0 140x0 seen 60,0 140x0
+  a2 row 0 at 60,0 140x0 seen 60,0 140x0
+  a3 row 0 at 60,0 140x0 seen 60,0 140x0
+  a3x row 0 at 80,0 120x0 seen 80,0 120x0
+  a3y row 0 at 80,0 120x0 seen 80,0 120x0
+  b row 0 at 40,40 160x24 seen 40,40 160x24
+  c row 0 at 40,64 160x20 seen 40,64 160x20
+  d row 0 at 40,84 160x20 seen 40,84 160x20
+  d1 row 0 at 60,0 140x0 seen 60,0 140x0
+  d2 row 0 at 60,0 140x0 seen 60,0 140x0
+  d3 row 0 at 60,0 140x0 seen 60,0 140x0
+  d4 row 0 at 60,0 140x0 seen 60,0 140x0
+  d5 row 0 at 60,0 140x0 seen 60,0 140x0
+  e row 0 at 40,104 160x30 seen 40,104 160x30
+  f row 0 at 40,134 160x20 seen 40,134 160x20
+  g row 0 at 40,154 160x20 seen 40,154 160x20
+  g1 row 0 at 60,0 140x0 seen 60,0 140x0
+  g2 row 0 at 60,0 140x0 seen 60,0 140x0
+  h row 0 at 40,174 160x20 seen 40,174 160x20
+click 21,10: content 0,0 200x20 view 0,0 rows 1 chosen 1 root
+  root chosen row 0 at 20,0 180x20 seen 20,0 180x20 made 0,0 200x20
+  a row 0 at 40,20 160x20 seen 40,20 160x20
+  a1 row 0 at 60,0 140x0 seen 60,0 140x0
+  a2 row 0 at 60,0 140x0 seen 60,0 140x0
+  a3 row 0 at 60,0 140x0 seen 60,0 140x0
+  a3x row 0 at 80,0 120x0 seen 80,0 120x0
+  a3y row 0 at 80,0 120x0 seen 80,0 120x0
+  b row 0 at 40,40 160x24 seen 40,40 160x24
+  c row 0 at 40,64 160x20 seen 40,64 160x20
+  d row 0 at 40,84 160x20 seen 40,84 160x20
+  d1 row 0 at 60,0 140x0 seen 60,0 140x0
+  d2 row 0 at 60,0 140x0 seen 60,0 140x0
+  d3 row 0 at 60,0 140x0 seen 60,0 140x0
+  d4 row 0 at 60,0 140x0 seen 60,0 140x0
+  d5 row 0 at 60,0 140x0 seen 60,0 140x0
+  e row 0 at 40,104 160x30 seen 40,104 160x30
+  f row 0 at 40,134 160x20 seen 40,134 160x20
+  g row 0 at 40,154 160x20 seen 40,154 160x20
+  g1 row 0 at 60,0 140x0 seen 60,0 140x0
+  g2 row 0 at 60,0 140x0 seen 60,0 140x0
+  h row 0 at 40,174 160x20 seen 40,174 160x20
+click 30,10: content 0,0 200x20 view 0,0 rows 1 chosen 1 root
+  root chosen row 0 at 20,0 180x20 seen 20,0 180x20 made 0,0 200x20
+  a row 0 at 40,20 160x20 seen 40,20 160x20
+  a1 row 0 at 60,0 140x0 seen 60,0 140x0
+  a2 row 0 at 60,0 140x0 seen 60,0 140x0
+  a3 row 0 at 60,0 140x0 seen 60,0 140x0
+  a3x row 0 at 80,0 120x0 seen 80,0 120x0
+  a3y row 0 at 80,0 120x0 seen 80,0 120x0
+  b row 0 at 40,40 160x24 seen 40,40 160x24
+  c row 0 at 40,64 160x20 seen 40,64 160x20
+  d row 0 at 40,84 160x20 seen 40,84 160x20
+  d1 row 0 at 60,0 140x0 seen 60,0 140x0
+  d2 row 0 at 60,0 140x0 seen 60,0 140x0
+  d3 row 0 at 60,0 140x0 seen 60,0 140x0
+  d4 row 0 at 60,0 140x0 seen 60,0 140x0
+  d5 row 0 at 60,0 140x0 seen 60,0 140x0
+  e row 0 at 40,104 160x30 seen 40,104 160x30
+  f row 0 at 40,134 160x20 seen 40,134 160x20
+  g row 0 at 40,154 160x20 seen 40,154 160x20
+  g1 row 0 at 60,0 140x0 seen 60,0 140x0
+  g2 row 0 at 60,0 140x0 seen 60,0 140x0
+  h row 0 at 40,174 160x20 seen 40,174 160x20
+click 39,10: content 0,0 200x20 view 0,0 rows 1 chosen 1 root
+  root chosen row 0 at 20,0 180x20 seen 20,0 180x20 made 0,0 200x20
+  a row 0 at 40,20 160x20 seen 40,20 160x20
+  a1 row 0 at 60,0 140x0 seen 60,0 140x0
+  a2 row 0 at 60,0 140x0 seen 60,0 140x0
+  a3 row 0 at 60,0 140x0 seen 60,0 140x0
+  a3x row 0 at 80,0 120x0 seen 80,0 120x0
+  a3y row 0 at 80,0 120x0 seen 80,0 120x0
+  b row 0 at 40,40 160x24 seen 40,40 160x24
+  c row 0 at 40,64 160x20 seen 40,64 160x20
+  d row 0 at 40,84 160x20 seen 40,84 160x20
+  d1 row 0 at 60,0 140x0 seen 60,0 140x0
+  d2 row 0 at 60,0 140x0 seen 60,0 140x0
+  d3 row 0 at 60,0 140x0 seen 60,0 140x0
+  d4 row 0 at 60,0 140x0 seen 60,0 140x0
+  d5 row 0 at 60,0 140x0 seen 60,0 140x0
+  e row 0 at 40,104 160x30 seen 40,104 160x30
+  f row 0 at 40,134 160x20 seen 40,134 160x20
+  g row 0 at 40,154 160x20 seen 40,154 160x20
+  g1 row 0 at 60,0 140x0 seen 60,0 140x0
+  g2 row 0 at 60,0 140x0 seen 60,0 140x0
+  h row 0 at 40,174 160x20 seen 40,174 160x20
+click 40,10: content 0,0 200x20 view 0,0 rows 1 chosen 1 root
+  root chosen row 0 at 20,0 180x20 seen 20,0 180x20 made 0,0 200x20
+  a row 0 at 40,20 160x20 seen 40,20 160x20
+  a1 row 0 at 60,0 140x0 seen 60,0 140x0
+  a2 row 0 at 60,0 140x0 seen 60,0 140x0
+  a3 row 0 at 60,0 140x0 seen 60,0 140x0
+  a3x row 0 at 80,0 120x0 seen 80,0 120x0
+  a3y row 0 at 80,0 120x0 seen 80,0 120x0
+  b row 0 at 40,40 160x24 seen 40,40 160x24
+  c row 0 at 40,64 160x20 seen 40,64 160x20
+  d row 0 at 40,84 160x20 seen 40,84 160x20
+  d1 row 0 at 60,0 140x0 seen 60,0 140x0
+  d2 row 0 at 60,0 140x0 seen 60,0 140x0
+  d3 row 0 at 60,0 140x0 seen 60,0 140x0
+  d4 row 0 at 60,0 140x0 seen 60,0 140x0
+  d5 row 0 at 60,0 140x0 seen 60,0 140x0
+  e row 0 at 40,104 160x30 seen 40,104 160x30
+  f row 0 at 40,134 160x20 seen 40,134 160x20
+  g row 0 at 40,154 160x20 seen 40,154 160x20
+  g1 row 0 at 60,0 140x0 seen 60,0 140x0
+  g2 row 0 at 60,0 140x0 seen 60,0 140x0
+  h row 0 at 40,174 160x20 seen 40,174 160x20
+click 50,10: content 0,0 200x20 view 0,0 rows 1 chosen 1 root
+  root chosen row 0 at 20,0 180x20 seen 20,0 180x20 made 0,0 200x20
+  a row 0 at 40,20 160x20 seen 40,20 160x20
+  a1 row 0 at 60,0 140x0 seen 60,0 140x0
+  a2 row 0 at 60,0 140x0 seen 60,0 140x0
+  a3 row 0 at 60,0 140x0 seen 60,0 140x0
+  a3x row 0 at 80,0 120x0 seen 80,0 120x0
+  a3y row 0 at 80,0 120x0 seen 80,0 120x0
+  b row 0 at 40,40 160x24 seen 40,40 160x24
+  c row 0 at 40,64 160x20 seen 40,64 160x20
+  d row 0 at 40,84 160x20 seen 40,84 160x20
+  d1 row 0 at 60,0 140x0 seen 60,0 140x0
+  d2 row 0 at 60,0 140x0 seen 60,0 140x0
+  d3 row 0 at 60,0 140x0 seen 60,0 140x0
+  d4 row 0 at 60,0 140x0 seen 60,0 140x0
+  d5 row 0 at 60,0 140x0 seen 60,0 140x0
+  e row 0 at 40,104 160x30 seen 40,104 160x30
+  f row 0 at 40,134 160x20 seen 40,134 160x20
+  g row 0 at 40,154 160x20 seen 40,154 160x20
+  g1 row 0 at 60,0 140x0 seen 60,0 140x0
+  g2 row 0 at 60,0 140x0 seen 60,0 140x0
+  h row 0 at 40,174 160x20 seen 40,174 160x20
+click 0,30: content 0,0 200x20 view 0,0 rows 1 chosen 1 root
+  root chosen row 0 at 20,0 180x20 seen 20,0 180x20 made 0,0 200x20
+  a row 0 at 40,20 160x20 seen 40,20 160x20
+  a1 row 0 at 60,0 140x0 seen 60,0 140x0
+  a2 row 0 at 60,0 140x0 seen 60,0 140x0
+  a3 row 0 at 60,0 140x0 seen 60,0 140x0
+  a3x row 0 at 80,0 120x0 seen 80,0 120x0
+  a3y row 0 at 80,0 120x0 seen 80,0 120x0
+  b row 0 at 40,40 160x24 seen 40,40 160x24
+  c row 0 at 40,64 160x20 seen 40,64 160x20
+  d row 0 at 40,84 160x20 seen 40,84 160x20
+  d1 row 0 at 60,0 140x0 seen 60,0 140x0
+  d2 row 0 at 60,0 140x0 seen 60,0 140x0
+  d3 row 0 at 60,0 140x0 seen 60,0 140x0
+  d4 row 0 at 60,0 140x0 seen 60,0 140x0
+  d5 row 0 at 60,0 140x0 seen 60,0 140x0
+  e row 0 at 40,104 160x30 seen 40,104 160x30
+  f row 0 at 40,134 160x20 seen 40,134 160x20
+  g row 0 at 40,154 160x20 seen 40,154 160x20
+  g1 row 0 at 60,0 140x0 seen 60,0 140x0
+  g2 row 0 at 60,0 140x0 seen 60,0 140x0
+  h row 0 at 40,174 160x20 seen 40,174 160x20
+click 3,30: content 0,0 200x20 view 0,0 rows 1 chosen 1 root
+  root chosen row 0 at 20,0 180x20 seen 20,0 180x20 made 0,0 200x20
+  a row 0 at 40,20 160x20 seen 40,20 160x20
+  a1 row 0 at 60,0 140x0 seen 60,0 140x0
+  a2 row 0 at 60,0 140x0 seen 60,0 140x0
+  a3 row 0 at 60,0 140x0 seen 60,0 140x0
+  a3x row 0 at 80,0 120x0 seen 80,0 120x0
+  a3y row 0 at 80,0 120x0 seen 80,0 120x0
+  b row 0 at 40,40 160x24 seen 40,40 160x24
+  c row 0 at 40,64 160x20 seen 40,64 160x20
+  d row 0 at 40,84 160x20 seen 40,84 160x20
+  d1 row 0 at 60,0 140x0 seen 60,0 140x0
+  d2 row 0 at 60,0 140x0 seen 60,0 140x0
+  d3 row 0 at 60,0 140x0 seen 60,0 140x0
+  d4 row 0 at 60,0 140x0 seen 60,0 140x0
+  d5 row 0 at 60,0 140x0 seen 60,0 140x0
+  e row 0 at 40,104 160x30 seen 40,104 160x30
+  f row 0 at 40,134 160x20 seen 40,134 160x20
+  g row 0 at 40,154 160x20 seen 40,154 160x20
+  g1 row 0 at 60,0 140x0 seen 60,0 140x0
+  g2 row 0 at 60,0 140x0 seen 60,0 140x0
+  h row 0 at 40,174 160x20 seen 40,174 160x20
+click 15,30: content 0,0 200x20 view 0,0 rows 1 chosen 1 root
+  root chosen row 0 at 20,0 180x20 seen 20,0 180x20 made 0,0 200x20
+  a row 0 at 40,20 160x20 seen 40,20 160x20
+  a1 row 0 at 60,0 140x0 seen 60,0 140x0
+  a2 row 0 at 60,0 140x0 seen 60,0 140x0
+  a3 row 0 at 60,0 140x0 seen 60,0 140x0
+  a3x row 0 at 80,0 120x0 seen 80,0 120x0
+  a3y row 0 at 80,0 120x0 seen 80,0 120x0
+  b row 0 at 40,40 160x24 seen 40,40 160x24
+  c row 0 at 40,64 160x20 seen 40,64 160x20
+  d row 0 at 40,84 160x20 seen 40,84 160x20
+  d1 row 0 at 60,0 140x0 seen 60,0 140x0
+  d2 row 0 at 60,0 140x0 seen 60,0 140x0
+  d3 row 0 at 60,0 140x0 seen 60,0 140x0
+  d4 row 0 at 60,0 140x0 seen 60,0 140x0
+  d5 row 0 at 60,0 140x0 seen 60,0 140x0
+  e row 0 at 40,104 160x30 seen 40,104 160x30
+  f row 0 at 40,134 160x20 seen 40,134 160x20
+  g row 0 at 40,154 160x20 seen 40,154 160x20
+  g1 row 0 at 60,0 140x0 seen 60,0 140x0
+  g2 row 0 at 60,0 140x0 seen 60,0 140x0
+  h row 0 at 40,174 160x20 seen 40,174 160x20
+click 19,30: content 0,0 200x20 view 0,0 rows 1 chosen 1 root
+  root chosen row 0 at 20,0 180x20 seen 20,0 180x20 made 0,0 200x20
+  a row 0 at 40,20 160x20 seen 40,20 160x20
+  a1 row 0 at 60,0 140x0 seen 60,0 140x0
+  a2 row 0 at 60,0 140x0 seen 60,0 140x0
+  a3 row 0 at 60,0 140x0 seen 60,0 140x0
+  a3x row 0 at 80,0 120x0 seen 80,0 120x0
+  a3y row 0 at 80,0 120x0 seen 80,0 120x0
+  b row 0 at 40,40 160x24 seen 40,40 160x24
+  c row 0 at 40,64 160x20 seen 40,64 160x20
+  d row 0 at 40,84 160x20 seen 40,84 160x20
+  d1 row 0 at 60,0 140x0 seen 60,0 140x0
+  d2 row 0 at 60,0 140x0 seen 60,0 140x0
+  d3 row 0 at 60,0 140x0 seen 60,0 140x0
+  d4 row 0 at 60,0 140x0 seen 60,0 140x0
+  d5 row 0 at 60,0 140x0 seen 60,0 140x0
+  e row 0 at 40,104 160x30 seen 40,104 160x30
+  f row 0 at 40,134 160x20 seen 40,134 160x20
+  g row 0 at 40,154 160x20 seen 40,154 160x20
+  g1 row 0 at 60,0 140x0 seen 60,0 140x0
+  g2 row 0 at 60,0 140x0 seen 60,0 140x0
+  h row 0 at 40,174 160x20 seen 40,174 160x20
+click 20,30: content 0,0 200x20 view 0,0 rows 1 chosen 1 root
+  root chosen row 0 at 20,0 180x20 seen 20,0 180x20 made 0,0 200x20
+  a row 0 at 40,20 160x20 seen 40,20 160x20
+  a1 row 0 at 60,0 140x0 seen 60,0 140x0
+  a2 row 0 at 60,0 140x0 seen 60,0 140x0
+  a3 row 0 at 60,0 140x0 seen 60,0 140x0
+  a3x row 0 at 80,0 120x0 seen 80,0 120x0
+  a3y row 0 at 80,0 120x0 seen 80,0 120x0
+  b row 0 at 40,40 160x24 seen 40,40 160x24
+  c row 0 at 40,64 160x20 seen 40,64 160x20
+  d row 0 at 40,84 160x20 seen 40,84 160x20
+  d1 row 0 at 60,0 140x0 seen 60,0 140x0
+  d2 row 0 at 60,0 140x0 seen 60,0 140x0
+  d3 row 0 at 60,0 140x0 seen 60,0 140x0
+  d4 row 0 at 60,0 140x0 seen 60,0 140x0
+  d5 row 0 at 60,0 140x0 seen 60,0 140x0
+  e row 0 at 40,104 160x30 seen 40,104 160x30
+  f row 0 at 40,134 160x20 seen 40,134 160x20
+  g row 0 at 40,154 160x20 seen 40,154 160x20
+  g1 row 0 at 60,0 140x0 seen 60,0 140x0
+  g2 row 0 at 60,0 140x0 seen 60,0 140x0
+  h row 0 at 40,174 160x20 seen 40,174 160x20
+click 21,30: content 0,0 200x20 view 0,0 rows 1 chosen 1 root
+  root chosen row 0 at 20,0 180x20 seen 20,0 180x20 made 0,0 200x20
+  a row 0 at 40,20 160x20 seen 40,20 160x20
+  a1 row 0 at 60,0 140x0 seen 60,0 140x0
+  a2 row 0 at 60,0 140x0 seen 60,0 140x0
+  a3 row 0 at 60,0 140x0 seen 60,0 140x0
+  a3x row 0 at 80,0 120x0 seen 80,0 120x0
+  a3y row 0 at 80,0 120x0 seen 80,0 120x0
+  b row 0 at 40,40 160x24 seen 40,40 160x24
+  c row 0 at 40,64 160x20 seen 40,64 160x20
+  d row 0 at 40,84 160x20 seen 40,84 160x20
+  d1 row 0 at 60,0 140x0 seen 60,0 140x0
+  d2 row 0 at 60,0 140x0 seen 60,0 140x0
+  d3 row 0 at 60,0 140x0 seen 60,0 140x0
+  d4 row 0 at 60,0 140x0 seen 60,0 140x0
+  d5 row 0 at 60,0 140x0 seen 60,0 140x0
+  e row 0 at 40,104 160x30 seen 40,104 160x30
+  f row 0 at 40,134 160x20 seen 40,134 160x20
+  g row 0 at 40,154 160x20 seen 40,154 160x20
+  g1 row 0 at 60,0 140x0 seen 60,0 140x0
+  g2 row 0 at 60,0 140x0 seen 60,0 140x0
+  h row 0 at 40,174 160x20 seen 40,174 160x20
+click 30,30: content 0,0 200x20 view 0,0 rows 1 chosen 1 root
+  root chosen row 0 at 20,0 180x20 seen 20,0 180x20 made 0,0 200x20
+  a row 0 at 40,20 160x20 seen 40,20 160x20
+  a1 row 0 at 60,0 140x0 seen 60,0 140x0
+  a2 row 0 at 60,0 140x0 seen 60,0 140x0
+  a3 row 0 at 60,0 140x0 seen 60,0 140x0
+  a3x row 0 at 80,0 120x0 seen 80,0 120x0
+  a3y row 0 at 80,0 120x0 seen 80,0 120x0
+  b row 0 at 40,40 160x24 seen 40,40 160x24
+  c row 0 at 40,64 160x20 seen 40,64 160x20
+  d row 0 at 40,84 160x20 seen 40,84 160x20
+  d1 row 0 at 60,0 140x0 seen 60,0 140x0
+  d2 row 0 at 60,0 140x0 seen 60,0 140x0
+  d3 row 0 at 60,0 140x0 seen 60,0 140x0
+  d4 row 0 at 60,0 140x0 seen 60,0 140x0
+  d5 row 0 at 60,0 140x0 seen 60,0 140x0
+  e row 0 at 40,104 160x30 seen 40,104 160x30
+  f row 0 at 40,134 160x20 seen 40,134 160x20
+  g row 0 at 40,154 160x20 seen 40,154 160x20
+  g1 row 0 at 60,0 140x0 seen 60,0 140x0
+  g2 row 0 at 60,0 140x0 seen 60,0 140x0
+  h row 0 at 40,174 160x20 seen 40,174 160x20
+click 39,30: content 0,0 200x20 view 0,0 rows 1 chosen 1 root
+  root chosen row 0 at 20,0 180x20 seen 20,0 180x20 made 0,0 200x20
+  a row 0 at 40,20 160x20 seen 40,20 160x20
+  a1 row 0 at 60,0 140x0 seen 60,0 140x0
+  a2 row 0 at 60,0 140x0 seen 60,0 140x0
+  a3 row 0 at 60,0 140x0 seen 60,0 140x0
+  a3x row 0 at 80,0 120x0 seen 80,0 120x0
+  a3y row 0 at 80,0 120x0 seen 80,0 120x0
+  b row 0 at 40,40 160x24 seen 40,40 160x24
+  c row 0 at 40,64 160x20 seen 40,64 160x20
+  d row 0 at 40,84 160x20 seen 40,84 160x20
+  d1 row 0 at 60,0 140x0 seen 60,0 140x0
+  d2 row 0 at 60,0 140x0 seen 60,0 140x0
+  d3 row 0 at 60,0 140x0 seen 60,0 140x0
+  d4 row 0 at 60,0 140x0 seen 60,0 140x0
+  d5 row 0 at 60,0 140x0 seen 60,0 140x0
+  e row 0 at 40,104 160x30 seen 40,104 160x30
+  f row 0 at 40,134 160x20 seen 40,134 160x20
+  g row 0 at 40,154 160x20 seen 40,154 160x20
+  g1 row 0 at 60,0 140x0 seen 60,0 140x0
+  g2 row 0 at 60,0 140x0 seen 60,0 140x0
+  h row 0 at 40,174 160x20 seen 40,174 160x20
+click 40,30: content 0,0 200x20 view 0,0 rows 1 chosen 1 root
+  root chosen row 0 at 20,0 180x20 seen 20,0 180x20 made 0,0 200x20
+  a row 0 at 40,20 160x20 seen 40,20 160x20
+  a1 row 0 at 60,0 140x0 seen 60,0 140x0
+  a2 row 0 at 60,0 140x0 seen 60,0 140x0
+  a3 row 0 at 60,0 140x0 seen 60,0 140x0
+  a3x row 0 at 80,0 120x0 seen 80,0 120x0
+  a3y row 0 at 80,0 120x0 seen 80,0 120x0
+  b row 0 at 40,40 160x24 seen 40,40 160x24
+  c row 0 at 40,64 160x20 seen 40,64 160x20
+  d row 0 at 40,84 160x20 seen 40,84 160x20
+  d1 row 0 at 60,0 140x0 seen 60,0 140x0
+  d2 row 0 at 60,0 140x0 seen 60,0 140x0
+  d3 row 0 at 60,0 140x0 seen 60,0 140x0
+  d4 row 0 at 60,0 140x0 seen 60,0 140x0
+  d5 row 0 at 60,0 140x0 seen 60,0 140x0
+  e row 0 at 40,104 160x30 seen 40,104 160x30
+  f row 0 at 40,134 160x20 seen 40,134 160x20
+  g row 0 at 40,154 160x20 seen 40,154 160x20
+  g1 row 0 at 60,0 140x0 seen 60,0 140x0
+  g2 row 0 at 60,0 140x0 seen 60,0 140x0
+  h row 0 at 40,174 160x20 seen 40,174 160x20
+click 50,30: content 0,0 200x20 view 0,0 rows 1 chosen 1 root
+  root chosen row 0 at 20,0 180x20 seen 20,0 180x20 made 0,0 200x20
+  a row 0 at 40,20 160x20 seen 40,20 160x20
+  a1 row 0 at 60,0 140x0 seen 60,0 140x0
+  a2 row 0 at 60,0 140x0 seen 60,0 140x0
+  a3 row 0 at 60,0 140x0 seen 60,0 140x0
+  a3x row 0 at 80,0 120x0 seen 80,0 120x0
+  a3y row 0 at 80,0 120x0 seen 80,0 120x0
+  b row 0 at 40,40 160x24 seen 40,40 160x24
+  c row 0 at 40,64 160x20 seen 40,64 160x20
+  d row 0 at 40,84 160x20 seen 40,84 160x20
+  d1 row 0 at 60,0 140x0 seen 60,0 140x0
+  d2 row 0 at 60,0 140x0 seen 60,0 140x0
+  d3 row 0 at 60,0 140x0 seen 60,0 140x0
+  d4 row 0 at 60,0 140x0 seen 60,0 140x0
+  d5 row 0 at 60,0 140x0 seen 60,0 140x0
+  e row 0 at 40,104 160x30 seen 40,104 160x30
+  f row 0 at 40,134 160x20 seen 40,134 160x20
+  g row 0 at 40,154 160x20 seen 40,154 160x20
+  g1 row 0 at 60,0 140x0 seen 60,0 140x0
+  g2 row 0 at 60,0 140x0 seen 60,0 140x0
+  h row 0 at 40,174 160x20 seen 40,174 160x20
+click 0,50: content 0,0 200x20 view 0,0 rows 1 chosen 1 root
+  root chosen row 0 at 20,0 180x20 seen 20,0 180x20 made 0,0 200x20
+  a row 0 at 40,20 160x20 seen 40,20 160x20
+  a1 row 0 at 60,0 140x0 seen 60,0 140x0
+  a2 row 0 at 60,0 140x0 seen 60,0 140x0
+  a3 row 0 at 60,0 140x0 seen 60,0 140x0
+  a3x row 0 at 80,0 120x0 seen 80,0 120x0
+  a3y row 0 at 80,0 120x0 seen 80,0 120x0
+  b row 0 at 40,40 160x24 seen 40,40 160x24
+  c row 0 at 40,64 160x20 seen 40,64 160x20
+  d row 0 at 40,84 160x20 seen 40,84 160x20
+  d1 row 0 at 60,0 140x0 seen 60,0 140x0
+  d2 row 0 at 60,0 140x0 seen 60,0 140x0
+  d3 row 0 at 60,0 140x0 seen 60,0 140x0
+  d4 row 0 at 60,0 140x0 seen 60,0 140x0
+  d5 row 0 at 60,0 140x0 seen 60,0 140x0
+  e row 0 at 40,104 160x30 seen 40,104 160x30
+  f row 0 at 40,134 160x20 seen 40,134 160x20
+  g row 0 at 40,154 160x20 seen 40,154 160x20
+  g1 row 0 at 60,0 140x0 seen 60,0 140x0
+  g2 row 0 at 60,0 140x0 seen 60,0 140x0
+  h row 0 at 40,174 160x20 seen 40,174 160x20
+click 3,50: content 0,0 200x20 view 0,0 rows 1 chosen 1 root
+  root chosen row 0 at 20,0 180x20 seen 20,0 180x20 made 0,0 200x20
+  a row 0 at 40,20 160x20 seen 40,20 160x20
+  a1 row 0 at 60,0 140x0 seen 60,0 140x0
+  a2 row 0 at 60,0 140x0 seen 60,0 140x0
+  a3 row 0 at 60,0 140x0 seen 60,0 140x0
+  a3x row 0 at 80,0 120x0 seen 80,0 120x0
+  a3y row 0 at 80,0 120x0 seen 80,0 120x0
+  b row 0 at 40,40 160x24 seen 40,40 160x24
+  c row 0 at 40,64 160x20 seen 40,64 160x20
+  d row 0 at 40,84 160x20 seen 40,84 160x20
+  d1 row 0 at 60,0 140x0 seen 60,0 140x0
+  d2 row 0 at 60,0 140x0 seen 60,0 140x0
+  d3 row 0 at 60,0 140x0 seen 60,0 140x0
+  d4 row 0 at 60,0 140x0 seen 60,0 140x0
+  d5 row 0 at 60,0 140x0 seen 60,0 140x0
+  e row 0 at 40,104 160x30 seen 40,104 160x30
+  f row 0 at 40,134 160x20 seen 40,134 160x20
+  g row 0 at 40,154 160x20 seen 40,154 160x20
+  g1 row 0 at 60,0 140x0 seen 60,0 140x0
+  g2 row 0 at 60,0 140x0 seen 60,0 140x0
+  h row 0 at 40,174 160x20 seen 40,174 160x20
+click 15,50: content 0,0 200x20 view 0,0 rows 1 chosen 1 root
+  root chosen row 0 at 20,0 180x20 seen 20,0 180x20 made 0,0 200x20
+  a row 0 at 40,20 160x20 seen 40,20 160x20
+  a1 row 0 at 60,0 140x0 seen 60,0 140x0
+  a2 row 0 at 60,0 140x0 seen 60,0 140x0
+  a3 row 0 at 60,0 140x0 seen 60,0 140x0
+  a3x row 0 at 80,0 120x0 seen 80,0 120x0
+  a3y row 0 at 80,0 120x0 seen 80,0 120x0
+  b row 0 at 40,40 160x24 seen 40,40 160x24
+  c row 0 at 40,64 160x20 seen 40,64 160x20
+  d row 0 at 40,84 160x20 seen 40,84 160x20
+  d1 row 0 at 60,0 140x0 seen 60,0 140x0
+  d2 row 0 at 60,0 140x0 seen 60,0 140x0
+  d3 row 0 at 60,0 140x0 seen 60,0 140x0
+  d4 row 0 at 60,0 140x0 seen 60,0 140x0
+  d5 row 0 at 60,0 140x0 seen 60,0 140x0
+  e row 0 at 40,104 160x30 seen 40,104 160x30
+  f row 0 at 40,134 160x20 seen 40,134 160x20
+  g row 0 at 40,154 160x20 seen 40,154 160x20
+  g1 row 0 at 60,0 140x0 seen 60,0 140x0
+  g2 row 0 at 60,0 140x0 seen 60,0 140x0
+  h row 0 at 40,174 160x20 seen 40,174 160x20
+click 19,50: content 0,0 200x20 view 0,0 rows 1 chosen 1 root
+  root chosen row 0 at 20,0 180x20 seen 20,0 180x20 made 0,0 200x20
+  a row 0 at 40,20 160x20 seen 40,20 160x20
+  a1 row 0 at 60,0 140x0 seen 60,0 140x0
+  a2 row 0 at 60,0 140x0 seen 60,0 140x0
+  a3 row 0 at 60,0 140x0 seen 60,0 140x0
+  a3x row 0 at 80,0 120x0 seen 80,0 120x0
+  a3y row 0 at 80,0 120x0 seen 80,0 120x0
+  b row 0 at 40,40 160x24 seen 40,40 160x24
+  c row 0 at 40,64 160x20 seen 40,64 160x20
+  d row 0 at 40,84 160x20 seen 40,84 160x20
+  d1 row 0 at 60,0 140x0 seen 60,0 140x0
+  d2 row 0 at 60,0 140x0 seen 60,0 140x0
+  d3 row 0 at 60,0 140x0 seen 60,0 140x0
+  d4 row 0 at 60,0 140x0 seen 60,0 140x0
+  d5 row 0 at 60,0 140x0 seen 60,0 140x0
+  e row 0 at 40,104 160x30 seen 40,104 160x30
+  f row 0 at 40,134 160x20 seen 40,134 160x20
+  g row 0 at 40,154 160x20 seen 40,154 160x20
+  g1 row 0 at 60,0 140x0 seen 60,0 140x0
+  g2 row 0 at 60,0 140x0 seen 60,0 140x0
+  h row 0 at 40,174 160x20 seen 40,174 160x20
+click 20,50: content 0,0 200x20 view 0,0 rows 1 chosen 1 root
+  root chosen row 0 at 20,0 180x20 seen 20,0 180x20 made 0,0 200x20
+  a row 0 at 40,20 160x20 seen 40,20 160x20
+  a1 row 0 at 60,0 140x0 seen 60,0 140x0
+  a2 row 0 at 60,0 140x0 seen 60,0 140x0
+  a3 row 0 at 60,0 140x0 seen 60,0 140x0
+  a3x row 0 at 80,0 120x0 seen 80,0 120x0
+  a3y row 0 at 80,0 120x0 seen 80,0 120x0
+  b row 0 at 40,40 160x24 seen 40,40 160x24
+  c row 0 at 40,64 160x20 seen 40,64 160x20
+  d row 0 at 40,84 160x20 seen 40,84 160x20
+  d1 row 0 at 60,0 140x0 seen 60,0 140x0
+  d2 row 0 at 60,0 140x0 seen 60,0 140x0
+  d3 row 0 at 60,0 140x0 seen 60,0 140x0
+  d4 row 0 at 60,0 140x0 seen 60,0 140x0
+  d5 row 0 at 60,0 140x0 seen 60,0 140x0
+  e row 0 at 40,104 160x30 seen 40,104 160x30
+  f row 0 at 40,134 160x20 seen 40,134 160x20
+  g row 0 at 40,154 160x20 seen 40,154 160x20
+  g1 row 0 at 60,0 140x0 seen 60,0 140x0
+  g2 row 0 at 60,0 140x0 seen 60,0 140x0
+  h row 0 at 40,174 160x20 seen 40,174 160x20
+click 21,50: content 0,0 200x20 view 0,0 rows 1 chosen 1 root
+  root chosen row 0 at 20,0 180x20 seen 20,0 180x20 made 0,0 200x20
+  a row 0 at 40,20 160x20 seen 40,20 160x20
+  a1 row 0 at 60,0 140x0 seen 60,0 140x0
+  a2 row 0 at 60,0 140x0 seen 60,0 140x0
+  a3 row 0 at 60,0 140x0 seen 60,0 140x0
+  a3x row 0 at 80,0 120x0 seen 80,0 120x0
+  a3y row 0 at 80,0 120x0 seen 80,0 120x0
+  b row 0 at 40,40 160x24 seen 40,40 160x24
+  c row 0 at 40,64 160x20 seen 40,64 160x20
+  d row 0 at 40,84 160x20 seen 40,84 160x20
+  d1 row 0 at 60,0 140x0 seen 60,0 140x0
+  d2 row 0 at 60,0 140x0 seen 60,0 140x0
+  d3 row 0 at 60,0 140x0 seen 60,0 140x0
+  d4 row 0 at 60,0 140x0 seen 60,0 140x0
+  d5 row 0 at 60,0 140x0 seen 60,0 140x0
+  e row 0 at 40,104 160x30 seen 40,104 160x30
+  f row 0 at 40,134 160x20 seen 40,134 160x20
+  g row 0 at 40,154 160x20 seen 40,154 160x20
+  g1 row 0 at 60,0 140x0 seen 60,0 140x0
+  g2 row 0 at 60,0 140x0 seen 60,0 140x0
+  h row 0 at 40,174 160x20 seen 40,174 160x20
+click 30,50: content 0,0 200x20 view 0,0 rows 1 chosen 1 root
+  root chosen row 0 at 20,0 180x20 seen 20,0 180x20 made 0,0 200x20
+  a row 0 at 40,20 160x20 seen 40,20 160x20
+  a1 row 0 at 60,0 140x0 seen 60,0 140x0
+  a2 row 0 at 60,0 140x0 seen 60,0 140x0
+  a3 row 0 at 60,0 140x0 seen 60,0 140x0
+  a3x row 0 at 80,0 120x0 seen 80,0 120x0
+  a3y row 0 at 80,0 120x0 seen 80,0 120x0
+  b row 0 at 40,40 160x24 seen 40,40 160x24
+  c row 0 at 40,64 160x20 seen 40,64 160x20
+  d row 0 at 40,84 160x20 seen 40,84 160x20
+  d1 row 0 at 60,0 140x0 seen 60,0 140x0
+  d2 row 0 at 60,0 140x0 seen 60,0 140x0
+  d3 row 0 at 60,0 140x0 seen 60,0 140x0
+  d4 row 0 at 60,0 140x0 seen 60,0 140x0
+  d5 row 0 at 60,0 140x0 seen 60,0 140x0
+  e row 0 at 40,104 160x30 seen 40,104 160x30
+  f row 0 at 40,134 160x20 seen 40,134 160x20
+  g row 0 at 40,154 160x20 seen 40,154 160x20
+  g1 row 0 at 60,0 140x0 seen 60,0 140x0
+  g2 row 0 at 60,0 140x0 seen 60,0 140x0
+  h row 0 at 40,174 160x20 seen 40,174 160x20
+click 39,50: content 0,0 200x20 view 0,0 rows 1 chosen 1 root
+  root chosen row 0 at 20,0 180x20 seen 20,0 180x20 made 0,0 200x20
+  a row 0 at 40,20 160x20 seen 40,20 160x20
+  a1 row 0 at 60,0 140x0 seen 60,0 140x0
+  a2 row 0 at 60,0 140x0 seen 60,0 140x0
+  a3 row 0 at 60,0 140x0 seen 60,0 140x0
+  a3x row 0 at 80,0 120x0 seen 80,0 120x0
+  a3y row 0 at 80,0 120x0 seen 80,0 120x0
+  b row 0 at 40,40 160x24 seen 40,40 160x24
+  c row 0 at 40,64 160x20 seen 40,64 160x20
+  d row 0 at 40,84 160x20 seen 40,84 160x20
+  d1 row 0 at 60,0 140x0 seen 60,0 140x0
+  d2 row 0 at 60,0 140x0 seen 60,0 140x0
+  d3 row 0 at 60,0 140x0 seen 60,0 140x0
+  d4 row 0 at 60,0 140x0 seen 60,0 140x0
+  d5 row 0 at 60,0 140x0 seen 60,0 140x0
+  e row 0 at 40,104 160x30 seen 40,104 160x30
+  f row 0 at 40,134 160x20 seen 40,134 160x20
+  g row 0 at 40,154 160x20 seen 40,154 160x20
+  g1 row 0 at 60,0 140x0 seen 60,0 140x0
+  g2 row 0 at 60,0 140x0 seen 60,0 140x0
+  h row 0 at 40,174 160x20 seen 40,174 160x20
+click 40,50: content 0,0 200x20 view 0,0 rows 1 chosen 1 root
+  root chosen row 0 at 20,0 180x20 seen 20,0 180x20 made 0,0 200x20
+  a row 0 at 40,20 160x20 seen 40,20 160x20
+  a1 row 0 at 60,0 140x0 seen 60,0 140x0
+  a2 row 0 at 60,0 140x0 seen 60,0 140x0
+  a3 row 0 at 60,0 140x0 seen 60,0 140x0
+  a3x row 0 at 80,0 120x0 seen 80,0 120x0
+  a3y row 0 at 80,0 120x0 seen 80,0 120x0
+  b row 0 at 40,40 160x24 seen 40,40 160x24
+  c row 0 at 40,64 160x20 seen 40,64 160x20
+  d row 0 at 40,84 160x20 seen 40,84 160x20
+  d1 row 0 at 60,0 140x0 seen 60,0 140x0
+  d2 row 0 at 60,0 140x0 seen 60,0 140x0
+  d3 row 0 at 60,0 140x0 seen 60,0 140x0
+  d4 row 0 at 60,0 140x0 seen 60,0 140x0
+  d5 row 0 at 60,0 140x0 seen 60,0 140x0
+  e row 0 at 40,104 160x30 seen 40,104 160x30
+  f row 0 at 40,134 160x20 seen 40,134 160x20
+  g row 0 at 40,154 160x20 seen 40,154 160x20
+  g1 row 0 at 60,0 140x0 seen 60,0 140x0
+  g2 row 0 at 60,0 140x0 seen 60,0 140x0
+  h row 0 at 40,174 160x20 seen 40,174 160x20
+click 50,50: content 0,0 200x20 view 0,0 rows 1 chosen 1 root
+  root chosen row 0 at 20,0 180x20 seen 20,0 180x20 made 0,0 200x20
+  a row 0 at 40,20 160x20 seen 40,20 160x20
+  a1 row 0 at 60,0 140x0 seen 60,0 140x0
+  a2 row 0 at 60,0 140x0 seen 60,0 140x0
+  a3 row 0 at 60,0 140x0 seen 60,0 140x0
+  a3x row 0 at 80,0 120x0 seen 80,0 120x0
+  a3y row 0 at 80,0 120x0 seen 80,0 120x0
+  b row 0 at 40,40 160x24 seen 40,40 160x24
+  c row 0 at 40,64 160x20 seen 40,64 160x20
+  d row 0 at 40,84 160x20 seen 40,84 160x20
+  d1 row 0 at 60,0 140x0 seen 60,0 140x0
+  d2 row 0 at 60,0 140x0 seen 60,0 140x0
+  d3 row 0 at 60,0 140x0 seen 60,0 140x0
+  d4 row 0 at 60,0 140x0 seen 60,0 140x0
+  d5 row 0 at 60,0 140x0 seen 60,0 140x0
+  e row 0 at 40,104 160x30 seen 40,104 160x30
+  f row 0 at 40,134 160x20 seen 40,134 160x20
+  g row 0 at 40,154 160x20 seen 40,154 160x20
+  g1 row 0 at 60,0 140x0 seen 60,0 140x0
+  g2 row 0 at 60,0 140x0 seen 60,0 140x0
+  h row 0 at 40,174 160x20 seen 40,174 160x20
+click 0,75: content 0,0 200x20 view 0,0 rows 1 chosen 1 root
+  root chosen row 0 at 20,0 180x20 seen 20,0 180x20 made 0,0 200x20
+  a row 0 at 40,20 160x20 seen 40,20 160x20
+  a1 row 0 at 60,0 140x0 seen 60,0 140x0
+  a2 row 0 at 60,0 140x0 seen 60,0 140x0
+  a3 row 0 at 60,0 140x0 seen 60,0 140x0
+  a3x row 0 at 80,0 120x0 seen 80,0 120x0
+  a3y row 0 at 80,0 120x0 seen 80,0 120x0
+  b row 0 at 40,40 160x24 seen 40,40 160x24
+  c row 0 at 40,64 160x20 seen 40,64 160x20
+  d row 0 at 40,84 160x20 seen 40,84 160x20
+  d1 row 0 at 60,0 140x0 seen 60,0 140x0
+  d2 row 0 at 60,0 140x0 seen 60,0 140x0
+  d3 row 0 at 60,0 140x0 seen 60,0 140x0
+  d4 row 0 at 60,0 140x0 seen 60,0 140x0
+  d5 row 0 at 60,0 140x0 seen 60,0 140x0
+  e row 0 at 40,104 160x30 seen 40,104 160x30
+  f row 0 at 40,134 160x20 seen 40,134 160x20
+  g row 0 at 40,154 160x20 seen 40,154 160x20
+  g1 row 0 at 60,0 140x0 seen 60,0 140x0
+  g2 row 0 at 60,0 140x0 seen 60,0 140x0
+  h row 0 at 40,174 160x20 seen 40,174 160x20
+click 3,75: content 0,0 200x20 view 0,0 rows 1 chosen 1 root
+  root chosen row 0 at 20,0 180x20 seen 20,0 180x20 made 0,0 200x20
+  a row 0 at 40,20 160x20 seen 40,20 160x20
+  a1 row 0 at 60,0 140x0 seen 60,0 140x0
+  a2 row 0 at 60,0 140x0 seen 60,0 140x0
+  a3 row 0 at 60,0 140x0 seen 60,0 140x0
+  a3x row 0 at 80,0 120x0 seen 80,0 120x0
+  a3y row 0 at 80,0 120x0 seen 80,0 120x0
+  b row 0 at 40,40 160x24 seen 40,40 160x24
+  c row 0 at 40,64 160x20 seen 40,64 160x20
+  d row 0 at 40,84 160x20 seen 40,84 160x20
+  d1 row 0 at 60,0 140x0 seen 60,0 140x0
+  d2 row 0 at 60,0 140x0 seen 60,0 140x0
+  d3 row 0 at 60,0 140x0 seen 60,0 140x0
+  d4 row 0 at 60,0 140x0 seen 60,0 140x0
+  d5 row 0 at 60,0 140x0 seen 60,0 140x0
+  e row 0 at 40,104 160x30 seen 40,104 160x30
+  f row 0 at 40,134 160x20 seen 40,134 160x20
+  g row 0 at 40,154 160x20 seen 40,154 160x20
+  g1 row 0 at 60,0 140x0 seen 60,0 140x0
+  g2 row 0 at 60,0 140x0 seen 60,0 140x0
+  h row 0 at 40,174 160x20 seen 40,174 160x20
+click 15,75: content 0,0 200x20 view 0,0 rows 1 chosen 1 root
+  root chosen row 0 at 20,0 180x20 seen 20,0 180x20 made 0,0 200x20
+  a row 0 at 40,20 160x20 seen 40,20 160x20
+  a1 row 0 at 60,0 140x0 seen 60,0 140x0
+  a2 row 0 at 60,0 140x0 seen 60,0 140x0
+  a3 row 0 at 60,0 140x0 seen 60,0 140x0
+  a3x row 0 at 80,0 120x0 seen 80,0 120x0
+  a3y row 0 at 80,0 120x0 seen 80,0 120x0
+  b row 0 at 40,40 160x24 seen 40,40 160x24
+  c row 0 at 40,64 160x20 seen 40,64 160x20
+  d row 0 at 40,84 160x20 seen 40,84 160x20
+  d1 row 0 at 60,0 140x0 seen 60,0 140x0
+  d2 row 0 at 60,0 140x0 seen 60,0 140x0
+  d3 row 0 at 60,0 140x0 seen 60,0 140x0
+  d4 row 0 at 60,0 140x0 seen 60,0 140x0
+  d5 row 0 at 60,0 140x0 seen 60,0 140x0
+  e row 0 at 40,104 160x30 seen 40,104 160x30
+  f row 0 at 40,134 160x20 seen 40,134 160x20
+  g row 0 at 40,154 160x20 seen 40,154 160x20
+  g1 row 0 at 60,0 140x0 seen 60,0 140x0
+  g2 row 0 at 60,0 140x0 seen 60,0 140x0
+  h row 0 at 40,174 160x20 seen 40,174 160x20
+click 19,75: content 0,0 200x20 view 0,0 rows 1 chosen 1 root
+  root chosen row 0 at 20,0 180x20 seen 20,0 180x20 made 0,0 200x20
+  a row 0 at 40,20 160x20 seen 40,20 160x20
+  a1 row 0 at 60,0 140x0 seen 60,0 140x0
+  a2 row 0 at 60,0 140x0 seen 60,0 140x0
+  a3 row 0 at 60,0 140x0 seen 60,0 140x0
+  a3x row 0 at 80,0 120x0 seen 80,0 120x0
+  a3y row 0 at 80,0 120x0 seen 80,0 120x0
+  b row 0 at 40,40 160x24 seen 40,40 160x24
+  c row 0 at 40,64 160x20 seen 40,64 160x20
+  d row 0 at 40,84 160x20 seen 40,84 160x20
+  d1 row 0 at 60,0 140x0 seen 60,0 140x0
+  d2 row 0 at 60,0 140x0 seen 60,0 140x0
+  d3 row 0 at 60,0 140x0 seen 60,0 140x0
+  d4 row 0 at 60,0 140x0 seen 60,0 140x0
+  d5 row 0 at 60,0 140x0 seen 60,0 140x0
+  e row 0 at 40,104 160x30 seen 40,104 160x30
+  f row 0 at 40,134 160x20 seen 40,134 160x20
+  g row 0 at 40,154 160x20 seen 40,154 160x20
+  g1 row 0 at 60,0 140x0 seen 60,0 140x0
+  g2 row 0 at 60,0 140x0 seen 60,0 140x0
+  h row 0 at 40,174 160x20 seen 40,174 160x20
+click 20,75: content 0,0 200x20 view 0,0 rows 1 chosen 1 root
+  root chosen row 0 at 20,0 180x20 seen 20,0 180x20 made 0,0 200x20
+  a row 0 at 40,20 160x20 seen 40,20 160x20
+  a1 row 0 at 60,0 140x0 seen 60,0 140x0
+  a2 row 0 at 60,0 140x0 seen 60,0 140x0
+  a3 row 0 at 60,0 140x0 seen 60,0 140x0
+  a3x row 0 at 80,0 120x0 seen 80,0 120x0
+  a3y row 0 at 80,0 120x0 seen 80,0 120x0
+  b row 0 at 40,40 160x24 seen 40,40 160x24
+  c row 0 at 40,64 160x20 seen 40,64 160x20
+  d row 0 at 40,84 160x20 seen 40,84 160x20
+  d1 row 0 at 60,0 140x0 seen 60,0 140x0
+  d2 row 0 at 60,0 140x0 seen 60,0 140x0
+  d3 row 0 at 60,0 140x0 seen 60,0 140x0
+  d4 row 0 at 60,0 140x0 seen 60,0 140x0
+  d5 row 0 at 60,0 140x0 seen 60,0 140x0
+  e row 0 at 40,104 160x30 seen 40,104 160x30
+  f row 0 at 40,134 160x20 seen 40,134 160x20
+  g row 0 at 40,154 160x20 seen 40,154 160x20
+  g1 row 0 at 60,0 140x0 seen 60,0 140x0
+  g2 row 0 at 60,0 140x0 seen 60,0 140x0
+  h row 0 at 40,174 160x20 seen 40,174 160x20
+click 21,75: content 0,0 200x20 view 0,0 rows 1 chosen 1 root
+  root chosen row 0 at 20,0 180x20 seen 20,0 180x20 made 0,0 200x20
+  a row 0 at 40,20 160x20 seen 40,20 160x20
+  a1 row 0 at 60,0 140x0 seen 60,0 140x0
+  a2 row 0 at 60,0 140x0 seen 60,0 140x0
+  a3 row 0 at 60,0 140x0 seen 60,0 140x0
+  a3x row 0 at 80,0 120x0 seen 80,0 120x0
+  a3y row 0 at 80,0 120x0 seen 80,0 120x0
+  b row 0 at 40,40 160x24 seen 40,40 160x24
+  c row 0 at 40,64 160x20 seen 40,64 160x20
+  d row 0 at 40,84 160x20 seen 40,84 160x20
+  d1 row 0 at 60,0 140x0 seen 60,0 140x0
+  d2 row 0 at 60,0 140x0 seen 60,0 140x0
+  d3 row 0 at 60,0 140x0 seen 60,0 140x0
+  d4 row 0 at 60,0 140x0 seen 60,0 140x0
+  d5 row 0 at 60,0 140x0 seen 60,0 140x0
+  e row 0 at 40,104 160x30 seen 40,104 160x30
+  f row 0 at 40,134 160x20 seen 40,134 160x20
+  g row 0 at 40,154 160x20 seen 40,154 160x20
+  g1 row 0 at 60,0 140x0 seen 60,0 140x0
+  g2 row 0 at 60,0 140x0 seen 60,0 140x0
+  h row 0 at 40,174 160x20 seen 40,174 160x20
+click 30,75: content 0,0 200x20 view 0,0 rows 1 chosen 1 root
+  root chosen row 0 at 20,0 180x20 seen 20,0 180x20 made 0,0 200x20
+  a row 0 at 40,20 160x20 seen 40,20 160x20
+  a1 row 0 at 60,0 140x0 seen 60,0 140x0
+  a2 row 0 at 60,0 140x0 seen 60,0 140x0
+  a3 row 0 at 60,0 140x0 seen 60,0 140x0
+  a3x row 0 at 80,0 120x0 seen 80,0 120x0
+  a3y row 0 at 80,0 120x0 seen 80,0 120x0
+  b row 0 at 40,40 160x24 seen 40,40 160x24
+  c row 0 at 40,64 160x20 seen 40,64 160x20
+  d row 0 at 40,84 160x20 seen 40,84 160x20
+  d1 row 0 at 60,0 140x0 seen 60,0 140x0
+  d2 row 0 at 60,0 140x0 seen 60,0 140x0
+  d3 row 0 at 60,0 140x0 seen 60,0 140x0
+  d4 row 0 at 60,0 140x0 seen 60,0 140x0
+  d5 row 0 at 60,0 140x0 seen 60,0 140x0
+  e row 0 at 40,104 160x30 seen 40,104 160x30
+  f row 0 at 40,134 160x20 seen 40,134 160x20
+  g row 0 at 40,154 160x20 seen 40,154 160x20
+  g1 row 0 at 60,0 140x0 seen 60,0 140x0
+  g2 row 0 at 60,0 140x0 seen 60,0 140x0
+  h row 0 at 40,174 160x20 seen 40,174 160x20
+click 39,75: content 0,0 200x20 view 0,0 rows 1 chosen 1 root
+  root chosen row 0 at 20,0 180x20 seen 20,0 180x20 made 0,0 200x20
+  a row 0 at 40,20 160x20 seen 40,20 160x20
+  a1 row 0 at 60,0 140x0 seen 60,0 140x0
+  a2 row 0 at 60,0 140x0 seen 60,0 140x0
+  a3 row 0 at 60,0 140x0 seen 60,0 140x0
+  a3x row 0 at 80,0 120x0 seen 80,0 120x0
+  a3y row 0 at 80,0 120x0 seen 80,0 120x0
+  b row 0 at 40,40 160x24 seen 40,40 160x24
+  c row 0 at 40,64 160x20 seen 40,64 160x20
+  d row 0 at 40,84 160x20 seen 40,84 160x20
+  d1 row 0 at 60,0 140x0 seen 60,0 140x0
+  d2 row 0 at 60,0 140x0 seen 60,0 140x0
+  d3 row 0 at 60,0 140x0 seen 60,0 140x0
+  d4 row 0 at 60,0 140x0 seen 60,0 140x0
+  d5 row 0 at 60,0 140x0 seen 60,0 140x0
+  e row 0 at 40,104 160x30 seen 40,104 160x30
+  f row 0 at 40,134 160x20 seen 40,134 160x20
+  g row 0 at 40,154 160x20 seen 40,154 160x20
+  g1 row 0 at 60,0 140x0 seen 60,0 140x0
+  g2 row 0 at 60,0 140x0 seen 60,0 140x0
+  h row 0 at 40,174 160x20 seen 40,174 160x20
+click 40,75: content 0,0 200x20 view 0,0 rows 1 chosen 1 root
+  root chosen row 0 at 20,0 180x20 seen 20,0 180x20 made 0,0 200x20
+  a row 0 at 40,20 160x20 seen 40,20 160x20
+  a1 row 0 at 60,0 140x0 seen 60,0 140x0
+  a2 row 0 at 60,0 140x0 seen 60,0 140x0
+  a3 row 0 at 60,0 140x0 seen 60,0 140x0
+  a3x row 0 at 80,0 120x0 seen 80,0 120x0
+  a3y row 0 at 80,0 120x0 seen 80,0 120x0
+  b row 0 at 40,40 160x24 seen 40,40 160x24
+  c row 0 at 40,64 160x20 seen 40,64 160x20
+  d row 0 at 40,84 160x20 seen 40,84 160x20
+  d1 row 0 at 60,0 140x0 seen 60,0 140x0
+  d2 row 0 at 60,0 140x0 seen 60,0 140x0
+  d3 row 0 at 60,0 140x0 seen 60,0 140x0
+  d4 row 0 at 60,0 140x0 seen 60,0 140x0
+  d5 row 0 at 60,0 140x0 seen 60,0 140x0
+  e row 0 at 40,104 160x30 seen 40,104 160x30
+  f row 0 at 40,134 160x20 seen 40,134 160x20
+  g row 0 at 40,154 160x20 seen 40,154 160x20
+  g1 row 0 at 60,0 140x0 seen 60,0 140x0
+  g2 row 0 at 60,0 140x0 seen 60,0 140x0
+  h row 0 at 40,174 160x20 seen 40,174 160x20
+click 50,75: content 0,0 200x20 view 0,0 rows 1 chosen 1 root
+  root chosen row 0 at 20,0 180x20 seen 20,0 180x20 made 0,0 200x20
+  a row 0 at 40,20 160x20 seen 40,20 160x20
+  a1 row 0 at 60,0 140x0 seen 60,0 140x0
+  a2 row 0 at 60,0 140x0 seen 60,0 140x0
+  a3 row 0 at 60,0 140x0 seen 60,0 140x0
+  a3x row 0 at 80,0 120x0 seen 80,0 120x0
+  a3y row 0 at 80,0 120x0 seen 80,0 120x0
+  b row 0 at 40,40 160x24 seen 40,40 160x24
+  c row 0 at 40,64 160x20 seen 40,64 160x20
+  d row 0 at 40,84 160x20 seen 40,84 160x20
+  d1 row 0 at 60,0 140x0 seen 60,0 140x0
+  d2 row 0 at 60,0 140x0 seen 60,0 140x0
+  d3 row 0 at 60,0 140x0 seen 60,0 140x0
+  d4 row 0 at 60,0 140x0 seen 60,0 140x0
+  d5 row 0 at 60,0 140x0 seen 60,0 140x0
+  e row 0 at 40,104 160x30 seen 40,104 160x30
+  f row 0 at 40,134 160x20 seen 40,134 160x20
+  g row 0 at 40,154 160x20 seen 40,154 160x20
+  g1 row 0 at 60,0 140x0 seen 60,0 140x0
+  g2 row 0 at 60,0 140x0 seen 60,0 140x0
+  h row 0 at 40,174 160x20 seen 40,174 160x20
+click 0,95: content 0,0 200x20 view 0,0 rows 1 chosen 1 root
+  root chosen row 0 at 20,0 180x20 seen 20,0 180x20 made 0,0 200x20
+  a row 0 at 40,20 160x20 seen 40,20 160x20
+  a1 row 0 at 60,0 140x0 seen 60,0 140x0
+  a2 row 0 at 60,0 140x0 seen 60,0 140x0
+  a3 row 0 at 60,0 140x0 seen 60,0 140x0
+  a3x row 0 at 80,0 120x0 seen 80,0 120x0
+  a3y row 0 at 80,0 120x0 seen 80,0 120x0
+  b row 0 at 40,40 160x24 seen 40,40 160x24
+  c row 0 at 40,64 160x20 seen 40,64 160x20
+  d row 0 at 40,84 160x20 seen 40,84 160x20
+  d1 row 0 at 60,0 140x0 seen 60,0 140x0
+  d2 row 0 at 60,0 140x0 seen 60,0 140x0
+  d3 row 0 at 60,0 140x0 seen 60,0 140x0
+  d4 row 0 at 60,0 140x0 seen 60,0 140x0
+  d5 row 0 at 60,0 140x0 seen 60,0 140x0
+  e row 0 at 40,104 160x30 seen 40,104 160x30
+  f row 0 at 40,134 160x20 seen 40,134 160x20
+  g row 0 at 40,154 160x20 seen 40,154 160x20
+  g1 row 0 at 60,0 140x0 seen 60,0 140x0
+  g2 row 0 at 60,0 140x0 seen 60,0 140x0
+  h row 0 at 40,174 160x20 seen 40,174 160x20
+click 3,95: content 0,0 200x20 view 0,0 rows 1 chosen 1 root
+  root chosen row 0 at 20,0 180x20 seen 20,0 180x20 made 0,0 200x20
+  a row 0 at 40,20 160x20 seen 40,20 160x20
+  a1 row 0 at 60,0 140x0 seen 60,0 140x0
+  a2 row 0 at 60,0 140x0 seen 60,0 140x0
+  a3 row 0 at 60,0 140x0 seen 60,0 140x0
+  a3x row 0 at 80,0 120x0 seen 80,0 120x0
+  a3y row 0 at 80,0 120x0 seen 80,0 120x0
+  b row 0 at 40,40 160x24 seen 40,40 160x24
+  c row 0 at 40,64 160x20 seen 40,64 160x20
+  d row 0 at 40,84 160x20 seen 40,84 160x20
+  d1 row 0 at 60,0 140x0 seen 60,0 140x0
+  d2 row 0 at 60,0 140x0 seen 60,0 140x0
+  d3 row 0 at 60,0 140x0 seen 60,0 140x0
+  d4 row 0 at 60,0 140x0 seen 60,0 140x0
+  d5 row 0 at 60,0 140x0 seen 60,0 140x0
+  e row 0 at 40,104 160x30 seen 40,104 160x30
+  f row 0 at 40,134 160x20 seen 40,134 160x20
+  g row 0 at 40,154 160x20 seen 40,154 160x20
+  g1 row 0 at 60,0 140x0 seen 60,0 140x0
+  g2 row 0 at 60,0 140x0 seen 60,0 140x0
+  h row 0 at 40,174 160x20 seen 40,174 160x20
+click 15,95: content 0,0 200x20 view 0,0 rows 1 chosen 1 root
+  root chosen row 0 at 20,0 180x20 seen 20,0 180x20 made 0,0 200x20
+  a row 0 at 40,20 160x20 seen 40,20 160x20
+  a1 row 0 at 60,0 140x0 seen 60,0 140x0
+  a2 row 0 at 60,0 140x0 seen 60,0 140x0
+  a3 row 0 at 60,0 140x0 seen 60,0 140x0
+  a3x row 0 at 80,0 120x0 seen 80,0 120x0
+  a3y row 0 at 80,0 120x0 seen 80,0 120x0
+  b row 0 at 40,40 160x24 seen 40,40 160x24
+  c row 0 at 40,64 160x20 seen 40,64 160x20
+  d row 0 at 40,84 160x20 seen 40,84 160x20
+  d1 row 0 at 60,0 140x0 seen 60,0 140x0
+  d2 row 0 at 60,0 140x0 seen 60,0 140x0
+  d3 row 0 at 60,0 140x0 seen 60,0 140x0
+  d4 row 0 at 60,0 140x0 seen 60,0 140x0
+  d5 row 0 at 60,0 140x0 seen 60,0 140x0
+  e row 0 at 40,104 160x30 seen 40,104 160x30
+  f row 0 at 40,134 160x20 seen 40,134 160x20
+  g row 0 at 40,154 160x20 seen 40,154 160x20
+  g1 row 0 at 60,0 140x0 seen 60,0 140x0
+  g2 row 0 at 60,0 140x0 seen 60,0 140x0
+  h row 0 at 40,174 160x20 seen 40,174 160x20
+click 19,95: content 0,0 200x20 view 0,0 rows 1 chosen 1 root
+  root chosen row 0 at 20,0 180x20 seen 20,0 180x20 made 0,0 200x20
+  a row 0 at 40,20 160x20 seen 40,20 160x20
+  a1 row 0 at 60,0 140x0 seen 60,0 140x0
+  a2 row 0 at 60,0 140x0 seen 60,0 140x0
+  a3 row 0 at 60,0 140x0 seen 60,0 140x0
+  a3x row 0 at 80,0 120x0 seen 80,0 120x0
+  a3y row 0 at 80,0 120x0 seen 80,0 120x0
+  b row 0 at 40,40 160x24 seen 40,40 160x24
+  c row 0 at 40,64 160x20 seen 40,64 160x20
+  d row 0 at 40,84 160x20 seen 40,84 160x20
+  d1 row 0 at 60,0 140x0 seen 60,0 140x0
+  d2 row 0 at 60,0 140x0 seen 60,0 140x0
+  d3 row 0 at 60,0 140x0 seen 60,0 140x0
+  d4 row 0 at 60,0 140x0 seen 60,0 140x0
+  d5 row 0 at 60,0 140x0 seen 60,0 140x0
+  e row 0 at 40,104 160x30 seen 40,104 160x30
+  f row 0 at 40,134 160x20 seen 40,134 160x20
+  g row 0 at 40,154 160x20 seen 40,154 160x20
+  g1 row 0 at 60,0 140x0 seen 60,0 140x0
+  g2 row 0 at 60,0 140x0 seen 60,0 140x0
+  h row 0 at 40,174 160x20 seen 40,174 160x20
+click 20,95: content 0,0 200x20 view 0,0 rows 1 chosen 1 root
+  root chosen row 0 at 20,0 180x20 seen 20,0 180x20 made 0,0 200x20
+  a row 0 at 40,20 160x20 seen 40,20 160x20
+  a1 row 0 at 60,0 140x0 seen 60,0 140x0
+  a2 row 0 at 60,0 140x0 seen 60,0 140x0
+  a3 row 0 at 60,0 140x0 seen 60,0 140x0
+  a3x row 0 at 80,0 120x0 seen 80,0 120x0
+  a3y row 0 at 80,0 120x0 seen 80,0 120x0
+  b row 0 at 40,40 160x24 seen 40,40 160x24
+  c row 0 at 40,64 160x20 seen 40,64 160x20
+  d row 0 at 40,84 160x20 seen 40,84 160x20
+  d1 row 0 at 60,0 140x0 seen 60,0 140x0
+  d2 row 0 at 60,0 140x0 seen 60,0 140x0
+  d3 row 0 at 60,0 140x0 seen 60,0 140x0
+  d4 row 0 at 60,0 140x0 seen 60,0 140x0
+  d5 row 0 at 60,0 140x0 seen 60,0 140x0
+  e row 0 at 40,104 160x30 seen 40,104 160x30
+  f row 0 at 40,134 160x20 seen 40,134 160x20
+  g row 0 at 40,154 160x20 seen 40,154 160x20
+  g1 row 0 at 60,0 140x0 seen 60,0 140x0
+  g2 row 0 at 60,0 140x0 seen 60,0 140x0
+  h row 0 at 40,174 160x20 seen 40,174 160x20
+click 21,95: content 0,0 200x20 view 0,0 rows 1 chosen 1 root
+  root chosen row 0 at 20,0 180x20 seen 20,0 180x20 made 0,0 200x20
+  a row 0 at 40,20 160x20 seen 40,20 160x20
+  a1 row 0 at 60,0 140x0 seen 60,0 140x0
+  a2 row 0 at 60,0 140x0 seen 60,0 140x0
+  a3 row 0 at 60,0 140x0 seen 60,0 140x0
+  a3x row 0 at 80,0 120x0 seen 80,0 120x0
+  a3y row 0 at 80,0 120x0 seen 80,0 120x0
+  b row 0 at 40,40 160x24 seen 40,40 160x24
+  c row 0 at 40,64 160x20 seen 40,64 160x20
+  d row 0 at 40,84 160x20 seen 40,84 160x20
+  d1 row 0 at 60,0 140x0 seen 60,0 140x0
+  d2 row 0 at 60,0 140x0 seen 60,0 140x0
+  d3 row 0 at 60,0 140x0 seen 60,0 140x0
+  d4 row 0 at 60,0 140x0 seen 60,0 140x0
+  d5 row 0 at 60,0 140x0 seen 60,0 140x0
+  e row 0 at 40,104 160x30 seen 40,104 160x30
+  f row 0 at 40,134 160x20 seen 40,134 160x20
+  g row 0 at 40,154 160x20 seen 40,154 160x20
+  g1 row 0 at 60,0 140x0 seen 60,0 140x0
+  g2 row 0 at 60,0 140x0 seen 60,0 140x0
+  h row 0 at 40,174 160x20 seen 40,174 160x20
+click 30,95: content 0,0 200x20 view 0,0 rows 1 chosen 1 root
+  root chosen row 0 at 20,0 180x20 seen 20,0 180x20 made 0,0 200x20
+  a row 0 at 40,20 160x20 seen 40,20 160x20
+  a1 row 0 at 60,0 140x0 seen 60,0 140x0
+  a2 row 0 at 60,0 140x0 seen 60,0 140x0
+  a3 row 0 at 60,0 140x0 seen 60,0 140x0
+  a3x row 0 at 80,0 120x0 seen 80,0 120x0
+  a3y row 0 at 80,0 120x0 seen 80,0 120x0
+  b row 0 at 40,40 160x24 seen 40,40 160x24
+  c row 0 at 40,64 160x20 seen 40,64 160x20
+  d row 0 at 40,84 160x20 seen 40,84 160x20
+  d1 row 0 at 60,0 140x0 seen 60,0 140x0
+  d2 row 0 at 60,0 140x0 seen 60,0 140x0
+  d3 row 0 at 60,0 140x0 seen 60,0 140x0
+  d4 row 0 at 60,0 140x0 seen 60,0 140x0
+  d5 row 0 at 60,0 140x0 seen 60,0 140x0
+  e row 0 at 40,104 160x30 seen 40,104 160x30
+  f row 0 at 40,134 160x20 seen 40,134 160x20
+  g row 0 at 40,154 160x20 seen 40,154 160x20
+  g1 row 0 at 60,0 140x0 seen 60,0 140x0
+  g2 row 0 at 60,0 140x0 seen 60,0 140x0
+  h row 0 at 40,174 160x20 seen 40,174 160x20
+click 39,95: content 0,0 200x20 view 0,0 rows 1 chosen 1 root
+  root chosen row 0 at 20,0 180x20 seen 20,0 180x20 made 0,0 200x20
+  a row 0 at 40,20 160x20 seen 40,20 160x20
+  a1 row 0 at 60,0 140x0 seen 60,0 140x0
+  a2 row 0 at 60,0 140x0 seen 60,0 140x0
+  a3 row 0 at 60,0 140x0 seen 60,0 140x0
+  a3x row 0 at 80,0 120x0 seen 80,0 120x0
+  a3y row 0 at 80,0 120x0 seen 80,0 120x0
+  b row 0 at 40,40 160x24 seen 40,40 160x24
+  c row 0 at 40,64 160x20 seen 40,64 160x20
+  d row 0 at 40,84 160x20 seen 40,84 160x20
+  d1 row 0 at 60,0 140x0 seen 60,0 140x0
+  d2 row 0 at 60,0 140x0 seen 60,0 140x0
+  d3 row 0 at 60,0 140x0 seen 60,0 140x0
+  d4 row 0 at 60,0 140x0 seen 60,0 140x0
+  d5 row 0 at 60,0 140x0 seen 60,0 140x0
+  e row 0 at 40,104 160x30 seen 40,104 160x30
+  f row 0 at 40,134 160x20 seen 40,134 160x20
+  g row 0 at 40,154 160x20 seen 40,154 160x20
+  g1 row 0 at 60,0 140x0 seen 60,0 140x0
+  g2 row 0 at 60,0 140x0 seen 60,0 140x0
+  h row 0 at 40,174 160x20 seen 40,174 160x20
+click 40,95: content 0,0 200x20 view 0,0 rows 1 chosen 1 root
+  root chosen row 0 at 20,0 180x20 seen 20,0 180x20 made 0,0 200x20
+  a row 0 at 40,20 160x20 seen 40,20 160x20
+  a1 row 0 at 60,0 140x0 seen 60,0 140x0
+  a2 row 0 at 60,0 140x0 seen 60,0 140x0
+  a3 row 0 at 60,0 140x0 seen 60,0 140x0
+  a3x row 0 at 80,0 120x0 seen 80,0 120x0
+  a3y row 0 at 80,0 120x0 seen 80,0 120x0
+  b row 0 at 40,40 160x24 seen 40,40 160x24
+  c row 0 at 40,64 160x20 seen 40,64 160x20
+  d row 0 at 40,84 160x20 seen 40,84 160x20
+  d1 row 0 at 60,0 140x0 seen 60,0 140x0
+  d2 row 0 at 60,0 140x0 seen 60,0 140x0
+  d3 row 0 at 60,0 140x0 seen 60,0 140x0
+  d4 row 0 at 60,0 140x0 seen 60,0 140x0
+  d5 row 0 at 60,0 140x0 seen 60,0 140x0
+  e row 0 at 40,104 160x30 seen 40,104 160x30
+  f row 0 at 40,134 160x20 seen 40,134 160x20
+  g row 0 at 40,154 160x20 seen 40,154 160x20
+  g1 row 0 at 60,0 140x0 seen 60,0 140x0
+  g2 row 0 at 60,0 140x0 seen 60,0 140x0
+  h row 0 at 40,174 160x20 seen 40,174 160x20
+click 50,95: content 0,0 200x20 view 0,0 rows 1 chosen 1 root
+  root chosen row 0 at 20,0 180x20 seen 20,0 180x20 made 0,0 200x20
+  a row 0 at 40,20 160x20 seen 40,20 160x20
+  a1 row 0 at 60,0 140x0 seen 60,0 140x0
+  a2 row 0 at 60,0 140x0 seen 60,0 140x0
+  a3 row 0 at 60,0 140x0 seen 60,0 140x0
+  a3x row 0 at 80,0 120x0 seen 80,0 120x0
+  a3y row 0 at 80,0 120x0 seen 80,0 120x0
+  b row 0 at 40,40 160x24 seen 40,40 160x24
+  c row 0 at 40,64 160x20 seen 40,64 160x20
+  d row 0 at 40,84 160x20 seen 40,84 160x20
+  d1 row 0 at 60,0 140x0 seen 60,0 140x0
+  d2 row 0 at 60,0 140x0 seen 60,0 140x0
+  d3 row 0 at 60,0 140x0 seen 60,0 140x0
+  d4 row 0 at 60,0 140x0 seen 60,0 140x0
+  d5 row 0 at 60,0 140x0 seen 60,0 140x0
+  e row 0 at 40,104 160x30 seen 40,104 160x30
+  f row 0 at 40,134 160x20 seen 40,134 160x20
+  g row 0 at 40,154 160x20 seen 40,154 160x20
+  g1 row 0 at 60,0 140x0 seen 60,0 140x0
+  g2 row 0 at 60,0 140x0 seen 60,0 140x0
+  h row 0 at 40,174 160x20 seen 40,174 160x20
+every group opened: content 0,0 192x464 view 0,0 rows 21 chosen 1 root
+  root open chosen row 0 at 20,0 172x464 seen 20,0 172x464 made 0,0 192x20
+  a open row 1 at 40,20 152x130 seen 40,20 152x130 made 0,20 192x20
+  a1 row 2 at 60,40 132x20 seen 60,40 132x20 made 0,40 192x20
+  a2 row 3 at 60,60 132x30 seen 60,60 132x30 made 0,60 192x30
+  a3 open row 4 at 60,90 132x60 seen 60,90 132x60 made 0,90 192x20
+  a3x row 5 at 80,110 112x20 seen 80,110 112x20 made 0,110 192x20
+  a3y row 6 at 80,130 112x20 seen 80,130 112x20 made 0,130 192x20
+  b row 7 at 40,150 152x24 seen 40,150 152x24 made 0,150 192x24
+  c row 8 at 40,174 152x20 seen 40,174 152x20
+  d open row 9 at 40,194 152x120 seen 40,194 152x120
+  d1 row 10 at 60,214 132x20 seen 60,214 132x20
+  d2 row 11 at 60,234 132x20 seen 60,234 132x20
+  d3 row 12 at 60,254 132x20 seen 60,254 132x20
+  d4 row 13 at 60,274 132x20 seen 60,274 132x20
+  d5 row 14 at 60,294 132x20 seen 60,294 132x20
+  e open row 15 at 40,314 152x30 seen 40,314 152x30
+  f row 16 at 40,344 152x20 seen 40,344 152x20
+  g open row 17 at 40,364 152x80 seen 40,364 152x80
+  g1 row 18 at 60,384 132x20 seen 60,384 132x20
+  g2 row 19 at 60,404 132x40 seen 60,404 132x40
+  h row 20 at 40,444 152x20 seen 40,444 152x20
+click 39,50: content 0,0 192x464 view 0,0 rows 21 chosen 1 root
+  root open chosen row 0 at 20,0 172x464 seen 20,0 172x464 made 0,0 192x20
+  a open row 1 at 40,20 152x130 seen 40,20 152x130 made 0,20 192x20
+  a1 row 2 at 60,40 132x20 seen 60,40 132x20 made 0,40 192x20
+  a2 row 3 at 60,60 132x30 seen 60,60 132x30 made 0,60 192x30
+  a3 open row 4 at 60,90 132x60 seen 60,90 132x60 made 0,90 192x20
+  a3x row 5 at 80,110 112x20 seen 80,110 112x20 made 0,110 192x20
+  a3y row 6 at 80,130 112x20 seen 80,130 112x20 made 0,130 192x20
+  b row 7 at 40,150 152x24 seen 40,150 152x24 made 0,150 192x24
+  c row 8 at 40,174 152x20 seen 40,174 152x20
+  d open row 9 at 40,194 152x120 seen 40,194 152x120
+  d1 row 10 at 60,214 132x20 seen 60,214 132x20
+  d2 row 11 at 60,234 132x20 seen 60,234 132x20
+  d3 row 12 at 60,254 132x20 seen 60,254 132x20
+  d4 row 13 at 60,274 132x20 seen 60,274 132x20
+  d5 row 14 at 60,294 132x20 seen 60,294 132x20
+  e open row 15 at 40,314 152x30 seen 40,314 152x30
+  f row 16 at 40,344 152x20 seen 40,344 152x20
+  g open row 17 at 40,364 152x80 seen 40,364 152x80
+  g1 row 18 at 60,384 132x20 seen 60,384 132x20
+  g2 row 19 at 60,404 132x40 seen 60,404 132x40
+  h row 20 at 40,444 152x20 seen 40,444 152x20
+click 40,50: content 0,0 192x464 view 0,0 rows 21 chosen 1 root
+  root open chosen row 0 at 20,0 172x464 seen 20,0 172x464 made 0,0 192x20
+  a open row 1 at 40,20 152x130 seen 40,20 152x130 made 0,20 192x20
+  a1 open row 2 at 60,40 132x20 seen 60,40 132x20 made 0,40 192x20
+  a2 row 3 at 60,60 132x30 seen 60,60 132x30 made 0,60 192x30
+  a3 open row 4 at 60,90 132x60 seen 60,90 132x60 made 0,90 192x20
+  a3x row 5 at 80,110 112x20 seen 80,110 112x20 made 0,110 192x20
+  a3y row 6 at 80,130 112x20 seen 80,130 112x20 made 0,130 192x20
+  b row 7 at 40,150 152x24 seen 40,150 152x24 made 0,150 192x24
+  c row 8 at 40,174 152x20 seen 40,174 152x20
+  d open row 9 at 40,194 152x120 seen 40,194 152x120
+  d1 row 10 at 60,214 132x20 seen 60,214 132x20
+  d2 row 11 at 60,234 132x20 seen 60,234 132x20
+  d3 row 12 at 60,254 132x20 seen 60,254 132x20
+  d4 row 13 at 60,274 132x20 seen 60,274 132x20
+  d5 row 14 at 60,294 132x20 seen 60,294 132x20
+  e open row 15 at 40,314 152x30 seen 40,314 152x30
+  f row 16 at 40,344 152x20 seen 40,344 152x20
+  g open row 17 at 40,364 152x80 seen 40,364 152x80
+  g1 row 18 at 60,384 132x20 seen 60,384 132x20
+  g2 row 19 at 60,404 132x40 seen 60,404 132x40
+  h row 20 at 40,444 152x20 seen 40,444 152x20
+click 45,50: content 0,0 192x464 view 0,0 rows 21 chosen 1 root
+  root open chosen row 0 at 20,0 172x464 seen 20,0 172x464 made 0,0 192x20
+  a open row 1 at 40,20 152x130 seen 40,20 152x130 made 0,20 192x20
+  a1 row 2 at 60,40 132x20 seen 60,40 132x20 made 0,40 192x20
+  a2 row 3 at 60,60 132x30 seen 60,60 132x30 made 0,60 192x30
+  a3 open row 4 at 60,90 132x60 seen 60,90 132x60 made 0,90 192x20
+  a3x row 5 at 80,110 112x20 seen 80,110 112x20 made 0,110 192x20
+  a3y row 6 at 80,130 112x20 seen 80,130 112x20 made 0,130 192x20
+  b row 7 at 40,150 152x24 seen 40,150 152x24 made 0,150 192x24
+  c row 8 at 40,174 152x20 seen 40,174 152x20
+  d open row 9 at 40,194 152x120 seen 40,194 152x120
+  d1 row 10 at 60,214 132x20 seen 60,214 132x20
+  d2 row 11 at 60,234 132x20 seen 60,234 132x20
+  d3 row 12 at 60,254 132x20 seen 60,254 132x20
+  d4 row 13 at 60,274 132x20 seen 60,274 132x20
+  d5 row 14 at 60,294 132x20 seen 60,294 132x20
+  e open row 15 at 40,314 152x30 seen 40,314 152x30
+  f row 16 at 40,344 152x20 seen 40,344 152x20
+  g open row 17 at 40,364 152x80 seen 40,364 152x80
+  g1 row 18 at 60,384 132x20 seen 60,384 132x20
+  g2 row 19 at 60,404 132x40 seen 60,404 132x40
+  h row 20 at 40,444 152x20 seen 40,444 152x20
+click 59,50: content 0,0 192x464 view 0,0 rows 21 chosen 1 root
+  root open chosen row 0 at 20,0 172x464 seen 20,0 172x464 made 0,0 192x20
+  a open row 1 at 40,20 152x130 seen 40,20 152x130 made 0,20 192x20
+  a1 open row 2 at 60,40 132x20 seen 60,40 132x20 made 0,40 192x20
+  a2 row 3 at 60,60 132x30 seen 60,60 132x30 made 0,60 192x30
+  a3 open row 4 at 60,90 132x60 seen 60,90 132x60 made 0,90 192x20
+  a3x row 5 at 80,110 112x20 seen 80,110 112x20 made 0,110 192x20
+  a3y row 6 at 80,130 112x20 seen 80,130 112x20 made 0,130 192x20
+  b row 7 at 40,150 152x24 seen 40,150 152x24 made 0,150 192x24
+  c row 8 at 40,174 152x20 seen 40,174 152x20
+  d open row 9 at 40,194 152x120 seen 40,194 152x120
+  d1 row 10 at 60,214 132x20 seen 60,214 132x20
+  d2 row 11 at 60,234 132x20 seen 60,234 132x20
+  d3 row 12 at 60,254 132x20 seen 60,254 132x20
+  d4 row 13 at 60,274 132x20 seen 60,274 132x20
+  d5 row 14 at 60,294 132x20 seen 60,294 132x20
+  e open row 15 at 40,314 152x30 seen 40,314 152x30
+  f row 16 at 40,344 152x20 seen 40,344 152x20
+  g open row 17 at 40,364 152x80 seen 40,364 152x80
+  g1 row 18 at 60,384 132x20 seen 60,384 132x20
+  g2 row 19 at 60,404 132x40 seen 60,404 132x40
+  h row 20 at 40,444 152x20 seen 40,444 152x20
+click 60,50: content 0,0 192x464 view 0,0 rows 21 chosen 1 a1
+  root open row 0 at 20,0 172x464 seen 20,0 172x464 made 0,0 192x20
+  a open row 1 at 40,20 152x130 seen 40,20 152x130 made 0,20 192x20
+  a1 open chosen row 2 at 60,40 132x20 seen 60,40 132x20 made 0,40 192x20
+  a2 row 3 at 60,60 132x30 seen 60,60 132x30 made 0,60 192x30
+  a3 open row 4 at 60,90 132x60 seen 60,90 132x60 made 0,90 192x20
+  a3x row 5 at 80,110 112x20 seen 80,110 112x20 made 0,110 192x20
+  a3y row 6 at 80,130 112x20 seen 80,130 112x20 made 0,130 192x20
+  b row 7 at 40,150 152x24 seen 40,150 152x24 made 0,150 192x24
+  c row 8 at 40,174 152x20 seen 40,174 152x20
+  d open row 9 at 40,194 152x120 seen 40,194 152x120
+  d1 row 10 at 60,214 132x20 seen 60,214 132x20
+  d2 row 11 at 60,234 132x20 seen 60,234 132x20
+  d3 row 12 at 60,254 132x20 seen 60,254 132x20
+  d4 row 13 at 60,274 132x20 seen 60,274 132x20
+  d5 row 14 at 60,294 132x20 seen 60,294 132x20
+  e open row 15 at 40,314 152x30 seen 40,314 152x30
+  f row 16 at 40,344 152x20 seen 40,344 152x20
+  g open row 17 at 40,364 152x80 seen 40,364 152x80
+  g1 row 18 at 60,384 132x20 seen 60,384 132x20
+  g2 row 19 at 60,404 132x40 seen 60,404 132x40
+  h row 20 at 40,444 152x20 seen 40,444 152x20
+click 61,50: content 0,0 192x464 view 0,0 rows 21 chosen 1 a1
+  root open row 0 at 20,0 172x464 seen 20,0 172x464 made 0,0 192x20
+  a open row 1 at 40,20 152x130 seen 40,20 152x130 made 0,20 192x20
+  a1 open chosen row 2 at 60,40 132x20 seen 60,40 132x20 made 0,40 192x20
+  a2 row 3 at 60,60 132x30 seen 60,60 132x30 made 0,60 192x30
+  a3 open row 4 at 60,90 132x60 seen 60,90 132x60 made 0,90 192x20
+  a3x row 5 at 80,110 112x20 seen 80,110 112x20 made 0,110 192x20
+  a3y row 6 at 80,130 112x20 seen 80,130 112x20 made 0,130 192x20
+  b row 7 at 40,150 152x24 seen 40,150 152x24 made 0,150 192x24
+  c row 8 at 40,174 152x20 seen 40,174 152x20
+  d open row 9 at 40,194 152x120 seen 40,194 152x120
+  d1 row 10 at 60,214 132x20 seen 60,214 132x20
+  d2 row 11 at 60,234 132x20 seen 60,234 132x20
+  d3 row 12 at 60,254 132x20 seen 60,254 132x20
+  d4 row 13 at 60,274 132x20 seen 60,274 132x20
+  d5 row 14 at 60,294 132x20 seen 60,294 132x20
+  e open row 15 at 40,314 152x30 seen 40,314 152x30
+  f row 16 at 40,344 152x20 seen 40,344 152x20
+  g open row 17 at 40,364 152x80 seen 40,364 152x80
+  g1 row 18 at 60,384 132x20 seen 60,384 132x20
+  g2 row 19 at 60,404 132x40 seen 60,404 132x40
+  h row 20 at 40,444 152x20 seen 40,444 152x20
+click 80,50: content 0,0 192x464 view 0,0 rows 21 chosen 1 a1
+  root open row 0 at 20,0 172x464 seen 20,0 172x464 made 0,0 192x20
+  a open row 1 at 40,20 152x130 seen 40,20 152x130 made 0,20 192x20
+  a1 open chosen row 2 at 60,40 132x20 seen 60,40 132x20 made 0,40 192x20
+  a2 row 3 at 60,60 132x30 seen 60,60 132x30 made 0,60 192x30
+  a3 open row 4 at 60,90 132x60 seen 60,90 132x60 made 0,90 192x20
+  a3x row 5 at 80,110 112x20 seen 80,110 112x20 made 0,110 192x20
+  a3y row 6 at 80,130 112x20 seen 80,130 112x20 made 0,130 192x20
+  b row 7 at 40,150 152x24 seen 40,150 152x24 made 0,150 192x24
+  c row 8 at 40,174 152x20 seen 40,174 152x20
+  d open row 9 at 40,194 152x120 seen 40,194 152x120
+  d1 row 10 at 60,214 132x20 seen 60,214 132x20
+  d2 row 11 at 60,234 132x20 seen 60,234 132x20
+  d3 row 12 at 60,254 132x20 seen 60,254 132x20
+  d4 row 13 at 60,274 132x20 seen 60,274 132x20
+  d5 row 14 at 60,294 132x20 seen 60,294 132x20
+  e open row 15 at 40,314 152x30 seen 40,314 152x30
+  f row 16 at 40,344 152x20 seen 40,344 152x20
+  g open row 17 at 40,364 152x80 seen 40,364 152x80
+  g1 row 18 at 60,384 132x20 seen 60,384 132x20
+  g2 row 19 at 60,404 132x40 seen 60,404 132x40
+  h row 20 at 40,444 152x20 seen 40,444 152x20
+click 39,75: content 0,0 192x464 view 0,0 rows 21 chosen 1 a1
+  root open row 0 at 20,0 172x464 seen 20,0 172x464 made 0,0 192x20
+  a open row 1 at 40,20 152x130 seen 40,20 152x130 made 0,20 192x20
+  a1 open chosen row 2 at 60,40 132x20 seen 60,40 132x20 made 0,40 192x20
+  a2 row 3 at 60,60 132x30 seen 60,60 132x30 made 0,60 192x30
+  a3 open row 4 at 60,90 132x60 seen 60,90 132x60 made 0,90 192x20
+  a3x row 5 at 80,110 112x20 seen 80,110 112x20 made 0,110 192x20
+  a3y row 6 at 80,130 112x20 seen 80,130 112x20 made 0,130 192x20
+  b row 7 at 40,150 152x24 seen 40,150 152x24 made 0,150 192x24
+  c row 8 at 40,174 152x20 seen 40,174 152x20
+  d open row 9 at 40,194 152x120 seen 40,194 152x120
+  d1 row 10 at 60,214 132x20 seen 60,214 132x20
+  d2 row 11 at 60,234 132x20 seen 60,234 132x20
+  d3 row 12 at 60,254 132x20 seen 60,254 132x20
+  d4 row 13 at 60,274 132x20 seen 60,274 132x20
+  d5 row 14 at 60,294 132x20 seen 60,294 132x20
+  e open row 15 at 40,314 152x30 seen 40,314 152x30
+  f row 16 at 40,344 152x20 seen 40,344 152x20
+  g open row 17 at 40,364 152x80 seen 40,364 152x80
+  g1 row 18 at 60,384 132x20 seen 60,384 132x20
+  g2 row 19 at 60,404 132x40 seen 60,404 132x40
+  h row 20 at 40,444 152x20 seen 40,444 152x20
+click 40,75: content 0,0 192x464 view 0,0 rows 21 chosen 1 a1
+  root open row 0 at 20,0 172x464 seen 20,0 172x464 made 0,0 192x20
+  a open row 1 at 40,20 152x130 seen 40,20 152x130 made 0,20 192x20
+  a1 open chosen row 2 at 60,40 132x20 seen 60,40 132x20 made 0,40 192x20
+  a2 open row 3 at 60,60 132x30 seen 60,60 132x30 made 0,60 192x30
+  a3 open row 4 at 60,90 132x60 seen 60,90 132x60 made 0,90 192x20
+  a3x row 5 at 80,110 112x20 seen 80,110 112x20 made 0,110 192x20
+  a3y row 6 at 80,130 112x20 seen 80,130 112x20 made 0,130 192x20
+  b row 7 at 40,150 152x24 seen 40,150 152x24 made 0,150 192x24
+  c row 8 at 40,174 152x20 seen 40,174 152x20
+  d open row 9 at 40,194 152x120 seen 40,194 152x120
+  d1 row 10 at 60,214 132x20 seen 60,214 132x20
+  d2 row 11 at 60,234 132x20 seen 60,234 132x20
+  d3 row 12 at 60,254 132x20 seen 60,254 132x20
+  d4 row 13 at 60,274 132x20 seen 60,274 132x20
+  d5 row 14 at 60,294 132x20 seen 60,294 132x20
+  e open row 15 at 40,314 152x30 seen 40,314 152x30
+  f row 16 at 40,344 152x20 seen 40,344 152x20
+  g open row 17 at 40,364 152x80 seen 40,364 152x80
+  g1 row 18 at 60,384 132x20 seen 60,384 132x20
+  g2 row 19 at 60,404 132x40 seen 60,404 132x40
+  h row 20 at 40,444 152x20 seen 40,444 152x20
+click 45,75: content 0,0 192x464 view 0,0 rows 21 chosen 1 a1
+  root open row 0 at 20,0 172x464 seen 20,0 172x464 made 0,0 192x20
+  a open row 1 at 40,20 152x130 seen 40,20 152x130 made 0,20 192x20
+  a1 open chosen row 2 at 60,40 132x20 seen 60,40 132x20 made 0,40 192x20
+  a2 row 3 at 60,60 132x30 seen 60,60 132x30 made 0,60 192x30
+  a3 open row 4 at 60,90 132x60 seen 60,90 132x60 made 0,90 192x20
+  a3x row 5 at 80,110 112x20 seen 80,110 112x20 made 0,110 192x20
+  a3y row 6 at 80,130 112x20 seen 80,130 112x20 made 0,130 192x20
+  b row 7 at 40,150 152x24 seen 40,150 152x24 made 0,150 192x24
+  c row 8 at 40,174 152x20 seen 40,174 152x20
+  d open row 9 at 40,194 152x120 seen 40,194 152x120
+  d1 row 10 at 60,214 132x20 seen 60,214 132x20
+  d2 row 11 at 60,234 132x20 seen 60,234 132x20
+  d3 row 12 at 60,254 132x20 seen 60,254 132x20
+  d4 row 13 at 60,274 132x20 seen 60,274 132x20
+  d5 row 14 at 60,294 132x20 seen 60,294 132x20
+  e open row 15 at 40,314 152x30 seen 40,314 152x30
+  f row 16 at 40,344 152x20 seen 40,344 152x20
+  g open row 17 at 40,364 152x80 seen 40,364 152x80
+  g1 row 18 at 60,384 132x20 seen 60,384 132x20
+  g2 row 19 at 60,404 132x40 seen 60,404 132x40
+  h row 20 at 40,444 152x20 seen 40,444 152x20
+click 59,75: content 0,0 192x464 view 0,0 rows 21 chosen 1 a1
+  root open row 0 at 20,0 172x464 seen 20,0 172x464 made 0,0 192x20
+  a open row 1 at 40,20 152x130 seen 40,20 152x130 made 0,20 192x20
+  a1 open chosen row 2 at 60,40 132x20 seen 60,40 132x20 made 0,40 192x20
+  a2 open row 3 at 60,60 132x30 seen 60,60 132x30 made 0,60 192x30
+  a3 open row 4 at 60,90 132x60 seen 60,90 132x60 made 0,90 192x20
+  a3x row 5 at 80,110 112x20 seen 80,110 112x20 made 0,110 192x20
+  a3y row 6 at 80,130 112x20 seen 80,130 112x20 made 0,130 192x20
+  b row 7 at 40,150 152x24 seen 40,150 152x24 made 0,150 192x24
+  c row 8 at 40,174 152x20 seen 40,174 152x20
+  d open row 9 at 40,194 152x120 seen 40,194 152x120
+  d1 row 10 at 60,214 132x20 seen 60,214 132x20
+  d2 row 11 at 60,234 132x20 seen 60,234 132x20
+  d3 row 12 at 60,254 132x20 seen 60,254 132x20
+  d4 row 13 at 60,274 132x20 seen 60,274 132x20
+  d5 row 14 at 60,294 132x20 seen 60,294 132x20
+  e open row 15 at 40,314 152x30 seen 40,314 152x30
+  f row 16 at 40,344 152x20 seen 40,344 152x20
+  g open row 17 at 40,364 152x80 seen 40,364 152x80
+  g1 row 18 at 60,384 132x20 seen 60,384 132x20
+  g2 row 19 at 60,404 132x40 seen 60,404 132x40
+  h row 20 at 40,444 152x20 seen 40,444 152x20
+click 60,75: content 0,0 192x464 view 0,0 rows 21 chosen 1 a2
+  root open row 0 at 20,0 172x464 seen 20,0 172x464 made 0,0 192x20
+  a open row 1 at 40,20 152x130 seen 40,20 152x130 made 0,20 192x20
+  a1 open row 2 at 60,40 132x20 seen 60,40 132x20 made 0,40 192x20
+  a2 open chosen row 3 at 60,60 132x30 seen 60,60 132x30 made 0,60 192x30
+  a3 open row 4 at 60,90 132x60 seen 60,90 132x60 made 0,90 192x20
+  a3x row 5 at 80,110 112x20 seen 80,110 112x20 made 0,110 192x20
+  a3y row 6 at 80,130 112x20 seen 80,130 112x20 made 0,130 192x20
+  b row 7 at 40,150 152x24 seen 40,150 152x24 made 0,150 192x24
+  c row 8 at 40,174 152x20 seen 40,174 152x20
+  d open row 9 at 40,194 152x120 seen 40,194 152x120
+  d1 row 10 at 60,214 132x20 seen 60,214 132x20
+  d2 row 11 at 60,234 132x20 seen 60,234 132x20
+  d3 row 12 at 60,254 132x20 seen 60,254 132x20
+  d4 row 13 at 60,274 132x20 seen 60,274 132x20
+  d5 row 14 at 60,294 132x20 seen 60,294 132x20
+  e open row 15 at 40,314 152x30 seen 40,314 152x30
+  f row 16 at 40,344 152x20 seen 40,344 152x20
+  g open row 17 at 40,364 152x80 seen 40,364 152x80
+  g1 row 18 at 60,384 132x20 seen 60,384 132x20
+  g2 row 19 at 60,404 132x40 seen 60,404 132x40
+  h row 20 at 40,444 152x20 seen 40,444 152x20
+click 61,75: content 0,0 192x464 view 0,0 rows 21 chosen 1 a2
+  root open row 0 at 20,0 172x464 seen 20,0 172x464 made 0,0 192x20
+  a open row 1 at 40,20 152x130 seen 40,20 152x130 made 0,20 192x20
+  a1 open row 2 at 60,40 132x20 seen 60,40 132x20 made 0,40 192x20
+  a2 open chosen row 3 at 60,60 132x30 seen 60,60 132x30 made 0,60 192x30
+  a3 open row 4 at 60,90 132x60 seen 60,90 132x60 made 0,90 192x20
+  a3x row 5 at 80,110 112x20 seen 80,110 112x20 made 0,110 192x20
+  a3y row 6 at 80,130 112x20 seen 80,130 112x20 made 0,130 192x20
+  b row 7 at 40,150 152x24 seen 40,150 152x24 made 0,150 192x24
+  c row 8 at 40,174 152x20 seen 40,174 152x20
+  d open row 9 at 40,194 152x120 seen 40,194 152x120
+  d1 row 10 at 60,214 132x20 seen 60,214 132x20
+  d2 row 11 at 60,234 132x20 seen 60,234 132x20
+  d3 row 12 at 60,254 132x20 seen 60,254 132x20
+  d4 row 13 at 60,274 132x20 seen 60,274 132x20
+  d5 row 14 at 60,294 132x20 seen 60,294 132x20
+  e open row 15 at 40,314 152x30 seen 40,314 152x30
+  f row 16 at 40,344 152x20 seen 40,344 152x20
+  g open row 17 at 40,364 152x80 seen 40,364 152x80
+  g1 row 18 at 60,384 132x20 seen 60,384 132x20
+  g2 row 19 at 60,404 132x40 seen 60,404 132x40
+  h row 20 at 40,444 152x20 seen 40,444 152x20
+click 80,75: content 0,0 192x464 view 0,0 rows 21 chosen 1 a2
+  root open row 0 at 20,0 172x464 seen 20,0 172x464 made 0,0 192x20
+  a open row 1 at 40,20 152x130 seen 40,20 152x130 made 0,20 192x20
+  a1 open row 2 at 60,40 132x20 seen 60,40 132x20 made 0,40 192x20
+  a2 open chosen row 3 at 60,60 132x30 seen 60,60 132x30 made 0,60 192x30
+  a3 open row 4 at 60,90 132x60 seen 60,90 132x60 made 0,90 192x20
+  a3x row 5 at 80,110 112x20 seen 80,110 112x20 made 0,110 192x20
+  a3y row 6 at 80,130 112x20 seen 80,130 112x20 made 0,130 192x20
+  b row 7 at 40,150 152x24 seen 40,150 152x24 made 0,150 192x24
+  c row 8 at 40,174 152x20 seen 40,174 152x20
+  d open row 9 at 40,194 152x120 seen 40,194 152x120
+  d1 row 10 at 60,214 132x20 seen 60,214 132x20
+  d2 row 11 at 60,234 132x20 seen 60,234 132x20
+  d3 row 12 at 60,254 132x20 seen 60,254 132x20
+  d4 row 13 at 60,274 132x20 seen 60,274 132x20
+  d5 row 14 at 60,294 132x20 seen 60,294 132x20
+  e open row 15 at 40,314 152x30 seen 40,314 152x30
+  f row 16 at 40,344 152x20 seen 40,344 152x20
+  g open row 17 at 40,364 152x80 seen 40,364 152x80
+  g1 row 18 at 60,384 132x20 seen 60,384 132x20
+  g2 row 19 at 60,404 132x40 seen 60,404 132x40
+  h row 20 at 40,444 152x20 seen 40,444 152x20
+click 39,95: content 0,0 192x464 view 0,0 rows 21 chosen 1 a2
+  root open row 0 at 20,0 172x464 seen 20,0 172x464 made 0,0 192x20
+  a open row 1 at 40,20 152x130 seen 40,20 152x130 made 0,20 192x20
+  a1 open row 2 at 60,40 132x20 seen 60,40 132x20 made 0,40 192x20
+  a2 open chosen row 3 at 60,60 132x30 seen 60,60 132x30 made 0,60 192x30
+  a3 open row 4 at 60,90 132x60 seen 60,90 132x60 made 0,90 192x20
+  a3x row 5 at 80,110 112x20 seen 80,110 112x20 made 0,110 192x20
+  a3y row 6 at 80,130 112x20 seen 80,130 112x20 made 0,130 192x20
+  b row 7 at 40,150 152x24 seen 40,150 152x24 made 0,150 192x24
+  c row 8 at 40,174 152x20 seen 40,174 152x20
+  d open row 9 at 40,194 152x120 seen 40,194 152x120
+  d1 row 10 at 60,214 132x20 seen 60,214 132x20
+  d2 row 11 at 60,234 132x20 seen 60,234 132x20
+  d3 row 12 at 60,254 132x20 seen 60,254 132x20
+  d4 row 13 at 60,274 132x20 seen 60,274 132x20
+  d5 row 14 at 60,294 132x20 seen 60,294 132x20
+  e open row 15 at 40,314 152x30 seen 40,314 152x30
+  f row 16 at 40,344 152x20 seen 40,344 152x20
+  g open row 17 at 40,364 152x80 seen 40,364 152x80
+  g1 row 18 at 60,384 132x20 seen 60,384 132x20
+  g2 row 19 at 60,404 132x40 seen 60,404 132x40
+  h row 20 at 40,444 152x20 seen 40,444 152x20
+click 40,95: content 0,0 192x424 view 0,0 rows 19 chosen 1 a2
+  root open row 0 at 20,0 172x424 seen 20,0 172x424 made 0,0 192x20
+  a open row 1 at 40,20 152x90 seen 40,20 152x90 made 0,20 192x20
+  a1 open row 2 at 60,40 132x20 seen 60,40 132x20 made 0,40 192x20
+  a2 open chosen row 3 at 60,60 132x30 seen 60,60 132x30 made 0,60 192x30
+  a3 row 4 at 60,90 132x20 seen 60,90 132x20 made 0,90 192x20
+  a3x row 4 at 80,110 112x20 seen 80,110 112x20
+  a3y row 4 at 80,130 112x20 seen 80,130 112x20
+  b row 5 at 40,110 152x24 seen 40,110 152x24 made 0,110 192x24
+  c row 6 at 40,134 152x20 seen 40,134 152x20 made 0,134 192x20
+  d open row 7 at 40,154 152x120 seen 40,154 152x120 made 0,154 192x20
+  d1 row 8 at 60,174 132x20 seen 60,174 132x20
+  d2 row 9 at 60,194 132x20 seen 60,194 132x20
+  d3 row 10 at 60,214 132x20 seen 60,214 132x20
+  d4 row 11 at 60,234 132x20 seen 60,234 132x20
+  d5 row 12 at 60,254 132x20 seen 60,254 132x20
+  e open row 13 at 40,274 152x30 seen 40,274 152x30
+  f row 14 at 40,304 152x20 seen 40,304 152x20
+  g open row 15 at 40,324 152x80 seen 40,324 152x80
+  g1 row 16 at 60,344 132x20 seen 60,344 132x20
+  g2 row 17 at 60,364 132x40 seen 60,364 132x40
+  h row 18 at 40,404 152x20 seen 40,404 152x20
+click 45,95: content 0,0 192x464 view 0,0 rows 21 chosen 1 a2
+  root open row 0 at 20,0 172x464 seen 20,0 172x464 made 0,0 192x20
+  a open row 1 at 40,20 152x130 seen 40,20 152x130 made 0,20 192x20
+  a1 open row 2 at 60,40 132x20 seen 60,40 132x20 made 0,40 192x20
+  a2 open chosen row 3 at 60,60 132x30 seen 60,60 132x30 made 0,60 192x30
+  a3 open row 4 at 60,90 132x60 seen 60,90 132x60 made 0,90 192x20
+  a3x row 5 at 80,110 112x20 seen 80,110 112x20 made 0,110 192x20
+  a3y row 6 at 80,130 112x20 seen 80,130 112x20 made 0,130 192x20
+  b row 7 at 40,150 152x24 seen 40,150 152x24 made 0,150 192x24
+  c row 8 at 40,174 152x20 seen 40,174 152x20
+  d open row 9 at 40,194 152x120 seen 40,194 152x120
+  d1 row 10 at 60,214 132x20 seen 60,214 132x20
+  d2 row 11 at 60,234 132x20 seen 60,234 132x20
+  d3 row 12 at 60,254 132x20 seen 60,254 132x20
+  d4 row 13 at 60,274 132x20 seen 60,274 132x20
+  d5 row 14 at 60,294 132x20 seen 60,294 132x20
+  e open row 15 at 40,314 152x30 seen 40,314 152x30
+  f row 16 at 40,344 152x20 seen 40,344 152x20
+  g open row 17 at 40,364 152x80 seen 40,364 152x80
+  g1 row 18 at 60,384 132x20 seen 60,384 132x20
+  g2 row 19 at 60,404 132x40 seen 60,404 132x40
+  h row 20 at 40,444 152x20 seen 40,444 152x20
+click 59,95: content 0,0 192x424 view 0,0 rows 19 chosen 1 a2
+  root open row 0 at 20,0 172x424 seen 20,0 172x424 made 0,0 192x20
+  a open row 1 at 40,20 152x90 seen 40,20 152x90 made 0,20 192x20
+  a1 open row 2 at 60,40 132x20 seen 60,40 132x20 made 0,40 192x20
+  a2 open chosen row 3 at 60,60 132x30 seen 60,60 132x30 made 0,60 192x30
+  a3 row 4 at 60,90 132x20 seen 60,90 132x20 made 0,90 192x20
+  a3x row 4 at 80,110 112x20 seen 80,110 112x20
+  a3y row 4 at 80,130 112x20 seen 80,130 112x20
+  b row 5 at 40,110 152x24 seen 40,110 152x24 made 0,110 192x24
+  c row 6 at 40,134 152x20 seen 40,134 152x20 made 0,134 192x20
+  d open row 7 at 40,154 152x120 seen 40,154 152x120 made 0,154 192x20
+  d1 row 8 at 60,174 132x20 seen 60,174 132x20
+  d2 row 9 at 60,194 132x20 seen 60,194 132x20
+  d3 row 10 at 60,214 132x20 seen 60,214 132x20
+  d4 row 11 at 60,234 132x20 seen 60,234 132x20
+  d5 row 12 at 60,254 132x20 seen 60,254 132x20
+  e open row 13 at 40,274 152x30 seen 40,274 152x30
+  f row 14 at 40,304 152x20 seen 40,304 152x20
+  g open row 15 at 40,324 152x80 seen 40,324 152x80
+  g1 row 16 at 60,344 132x20 seen 60,344 132x20
+  g2 row 17 at 60,364 132x40 seen 60,364 132x40
+  h row 18 at 40,404 152x20 seen 40,404 152x20
+click 60,95: content 0,0 192x424 view 0,0 rows 19 chosen 1 a3
+  root open row 0 at 20,0 172x424 seen 20,0 172x424 made 0,0 192x20
+  a open row 1 at 40,20 152x90 seen 40,20 152x90 made 0,20 192x20
+  a1 open row 2 at 60,40 132x20 seen 60,40 132x20 made 0,40 192x20
+  a2 open row 3 at 60,60 132x30 seen 60,60 132x30 made 0,60 192x30
+  a3 chosen row 4 at 60,90 132x20 seen 60,90 132x20 made 0,90 192x20
+  a3x row 4 at 80,110 112x20 seen 80,110 112x20
+  a3y row 4 at 80,130 112x20 seen 80,130 112x20
+  b row 5 at 40,110 152x24 seen 40,110 152x24 made 0,110 192x24
+  c row 6 at 40,134 152x20 seen 40,134 152x20 made 0,134 192x20
+  d open row 7 at 40,154 152x120 seen 40,154 152x120 made 0,154 192x20
+  d1 row 8 at 60,174 132x20 seen 60,174 132x20
+  d2 row 9 at 60,194 132x20 seen 60,194 132x20
+  d3 row 10 at 60,214 132x20 seen 60,214 132x20
+  d4 row 11 at 60,234 132x20 seen 60,234 132x20
+  d5 row 12 at 60,254 132x20 seen 60,254 132x20
+  e open row 13 at 40,274 152x30 seen 40,274 152x30
+  f row 14 at 40,304 152x20 seen 40,304 152x20
+  g open row 15 at 40,324 152x80 seen 40,324 152x80
+  g1 row 16 at 60,344 132x20 seen 60,344 132x20
+  g2 row 17 at 60,364 132x40 seen 60,364 132x40
+  h row 18 at 40,404 152x20 seen 40,404 152x20
+click 61,95: content 0,0 192x424 view 0,0 rows 19 chosen 1 a3
+  root open row 0 at 20,0 172x424 seen 20,0 172x424 made 0,0 192x20
+  a open row 1 at 40,20 152x90 seen 40,20 152x90 made 0,20 192x20
+  a1 open row 2 at 60,40 132x20 seen 60,40 132x20 made 0,40 192x20
+  a2 open row 3 at 60,60 132x30 seen 60,60 132x30 made 0,60 192x30
+  a3 chosen row 4 at 60,90 132x20 seen 60,90 132x20 made 0,90 192x20
+  a3x row 4 at 80,110 112x20 seen 80,110 112x20
+  a3y row 4 at 80,130 112x20 seen 80,130 112x20
+  b row 5 at 40,110 152x24 seen 40,110 152x24 made 0,110 192x24
+  c row 6 at 40,134 152x20 seen 40,134 152x20 made 0,134 192x20
+  d open row 7 at 40,154 152x120 seen 40,154 152x120 made 0,154 192x20
+  d1 row 8 at 60,174 132x20 seen 60,174 132x20
+  d2 row 9 at 60,194 132x20 seen 60,194 132x20
+  d3 row 10 at 60,214 132x20 seen 60,214 132x20
+  d4 row 11 at 60,234 132x20 seen 60,234 132x20
+  d5 row 12 at 60,254 132x20 seen 60,254 132x20
+  e open row 13 at 40,274 152x30 seen 40,274 152x30
+  f row 14 at 40,304 152x20 seen 40,304 152x20
+  g open row 15 at 40,324 152x80 seen 40,324 152x80
+  g1 row 16 at 60,344 132x20 seen 60,344 132x20
+  g2 row 17 at 60,364 132x40 seen 60,364 132x40
+  h row 18 at 40,404 152x20 seen 40,404 152x20
+click 80,95: content 0,0 192x424 view 0,0 rows 19 chosen 1 a3
+  root open row 0 at 20,0 172x424 seen 20,0 172x424 made 0,0 192x20
+  a open row 1 at 40,20 152x90 seen 40,20 152x90 made 0,20 192x20
+  a1 open row 2 at 60,40 132x20 seen 60,40 132x20 made 0,40 192x20
+  a2 open row 3 at 60,60 132x30 seen 60,60 132x30 made 0,60 192x30
+  a3 chosen row 4 at 60,90 132x20 seen 60,90 132x20 made 0,90 192x20
+  a3x row 4 at 80,110 112x20 seen 80,110 112x20
+  a3y row 4 at 80,130 112x20 seen 80,130 112x20
+  b row 5 at 40,110 152x24 seen 40,110 152x24 made 0,110 192x24
+  c row 6 at 40,134 152x20 seen 40,134 152x20 made 0,134 192x20
+  d open row 7 at 40,154 152x120 seen 40,154 152x120 made 0,154 192x20
+  d1 row 8 at 60,174 132x20 seen 60,174 132x20
+  d2 row 9 at 60,194 132x20 seen 60,194 132x20
+  d3 row 10 at 60,214 132x20 seen 60,214 132x20
+  d4 row 11 at 60,234 132x20 seen 60,234 132x20
+  d5 row 12 at 60,254 132x20 seen 60,254 132x20
+  e open row 13 at 40,274 152x30 seen 40,274 152x30
+  f row 14 at 40,304 152x20 seen 40,304 152x20
+  g open row 15 at 40,324 152x80 seen 40,324 152x80
+  g1 row 16 at 60,344 132x20 seen 60,344 132x20
+  g2 row 17 at 60,364 132x40 seen 60,364 132x40
+  h row 18 at 40,404 152x20 seen 40,404 152x20
+click 39,110: content 0,0 192x424 view 0,0 rows 19 chosen 1 a3
+  root open row 0 at 20,0 172x424 seen 20,0 172x424 made 0,0 192x20
+  a open row 1 at 40,20 152x90 seen 40,20 152x90 made 0,20 192x20
+  a1 open row 2 at 60,40 132x20 seen 60,40 132x20 made 0,40 192x20
+  a2 open row 3 at 60,60 132x30 seen 60,60 132x30 made 0,60 192x30
+  a3 chosen row 4 at 60,90 132x20 seen 60,90 132x20 made 0,90 192x20
+  a3x row 4 at 80,110 112x20 seen 80,110 112x20
+  a3y row 4 at 80,130 112x20 seen 80,130 112x20
+  b open row 5 at 40,110 152x24 seen 40,110 152x24 made 0,110 192x24
+  c row 6 at 40,134 152x20 seen 40,134 152x20 made 0,134 192x20
+  d open row 7 at 40,154 152x120 seen 40,154 152x120 made 0,154 192x20
+  d1 row 8 at 60,174 132x20 seen 60,174 132x20
+  d2 row 9 at 60,194 132x20 seen 60,194 132x20
+  d3 row 10 at 60,214 132x20 seen 60,214 132x20
+  d4 row 11 at 60,234 132x20 seen 60,234 132x20
+  d5 row 12 at 60,254 132x20 seen 60,254 132x20
+  e open row 13 at 40,274 152x30 seen 40,274 152x30
+  f row 14 at 40,304 152x20 seen 40,304 152x20
+  g open row 15 at 40,324 152x80 seen 40,324 152x80
+  g1 row 16 at 60,344 132x20 seen 60,344 132x20
+  g2 row 17 at 60,364 132x40 seen 60,364 132x40
+  h row 18 at 40,404 152x20 seen 40,404 152x20
+click 40,110: content 0,0 192x424 view 0,0 rows 19 chosen 1 b
+  root open row 0 at 20,0 172x424 seen 20,0 172x424 made 0,0 192x20
+  a open row 1 at 40,20 152x90 seen 40,20 152x90 made 0,20 192x20
+  a1 open row 2 at 60,40 132x20 seen 60,40 132x20 made 0,40 192x20
+  a2 open row 3 at 60,60 132x30 seen 60,60 132x30 made 0,60 192x30
+  a3 row 4 at 60,90 132x20 seen 60,90 132x20 made 0,90 192x20
+  a3x row 4 at 80,110 112x20 seen 80,110 112x20
+  a3y row 4 at 80,130 112x20 seen 80,130 112x20
+  b open chosen row 5 at 40,110 152x24 seen 40,110 152x24 made 0,110 192x24
+  c row 6 at 40,134 152x20 seen 40,134 152x20 made 0,134 192x20
+  d open row 7 at 40,154 152x120 seen 40,154 152x120 made 0,154 192x20
+  d1 row 8 at 60,174 132x20 seen 60,174 132x20
+  d2 row 9 at 60,194 132x20 seen 60,194 132x20
+  d3 row 10 at 60,214 132x20 seen 60,214 132x20
+  d4 row 11 at 60,234 132x20 seen 60,234 132x20
+  d5 row 12 at 60,254 132x20 seen 60,254 132x20
+  e open row 13 at 40,274 152x30 seen 40,274 152x30
+  f row 14 at 40,304 152x20 seen 40,304 152x20
+  g open row 15 at 40,324 152x80 seen 40,324 152x80
+  g1 row 16 at 60,344 132x20 seen 60,344 132x20
+  g2 row 17 at 60,364 132x40 seen 60,364 132x40
+  h row 18 at 40,404 152x20 seen 40,404 152x20
+click 45,110: content 0,0 192x424 view 0,0 rows 19 chosen 1 b
+  root open row 0 at 20,0 172x424 seen 20,0 172x424 made 0,0 192x20
+  a open row 1 at 40,20 152x90 seen 40,20 152x90 made 0,20 192x20
+  a1 open row 2 at 60,40 132x20 seen 60,40 132x20 made 0,40 192x20
+  a2 open row 3 at 60,60 132x30 seen 60,60 132x30 made 0,60 192x30
+  a3 row 4 at 60,90 132x20 seen 60,90 132x20 made 0,90 192x20
+  a3x row 4 at 80,110 112x20 seen 80,110 112x20
+  a3y row 4 at 80,130 112x20 seen 80,130 112x20
+  b open chosen row 5 at 40,110 152x24 seen 40,110 152x24 made 0,110 192x24
+  c row 6 at 40,134 152x20 seen 40,134 152x20 made 0,134 192x20
+  d open row 7 at 40,154 152x120 seen 40,154 152x120 made 0,154 192x20
+  d1 row 8 at 60,174 132x20 seen 60,174 132x20
+  d2 row 9 at 60,194 132x20 seen 60,194 132x20
+  d3 row 10 at 60,214 132x20 seen 60,214 132x20
+  d4 row 11 at 60,234 132x20 seen 60,234 132x20
+  d5 row 12 at 60,254 132x20 seen 60,254 132x20
+  e open row 13 at 40,274 152x30 seen 40,274 152x30
+  f row 14 at 40,304 152x20 seen 40,304 152x20
+  g open row 15 at 40,324 152x80 seen 40,324 152x80
+  g1 row 16 at 60,344 132x20 seen 60,344 132x20
+  g2 row 17 at 60,364 132x40 seen 60,364 132x40
+  h row 18 at 40,404 152x20 seen 40,404 152x20
+click 59,110: content 0,0 192x424 view 0,0 rows 19 chosen 1 b
+  root open row 0 at 20,0 172x424 seen 20,0 172x424 made 0,0 192x20
+  a open row 1 at 40,20 152x90 seen 40,20 152x90 made 0,20 192x20
+  a1 open row 2 at 60,40 132x20 seen 60,40 132x20 made 0,40 192x20
+  a2 open row 3 at 60,60 132x30 seen 60,60 132x30 made 0,60 192x30
+  a3 row 4 at 60,90 132x20 seen 60,90 132x20 made 0,90 192x20
+  a3x row 4 at 80,110 112x20 seen 80,110 112x20
+  a3y row 4 at 80,130 112x20 seen 80,130 112x20
+  b open chosen row 5 at 40,110 152x24 seen 40,110 152x24 made 0,110 192x24
+  c row 6 at 40,134 152x20 seen 40,134 152x20 made 0,134 192x20
+  d open row 7 at 40,154 152x120 seen 40,154 152x120 made 0,154 192x20
+  d1 row 8 at 60,174 132x20 seen 60,174 132x20
+  d2 row 9 at 60,194 132x20 seen 60,194 132x20
+  d3 row 10 at 60,214 132x20 seen 60,214 132x20
+  d4 row 11 at 60,234 132x20 seen 60,234 132x20
+  d5 row 12 at 60,254 132x20 seen 60,254 132x20
+  e open row 13 at 40,274 152x30 seen 40,274 152x30
+  f row 14 at 40,304 152x20 seen 40,304 152x20
+  g open row 15 at 40,324 152x80 seen 40,324 152x80
+  g1 row 16 at 60,344 132x20 seen 60,344 132x20
+  g2 row 17 at 60,364 132x40 seen 60,364 132x40
+  h row 18 at 40,404 152x20 seen 40,404 152x20
+click 60,110: content 0,0 192x424 view 0,0 rows 19 chosen 1 b
+  root open row 0 at 20,0 172x424 seen 20,0 172x424 made 0,0 192x20
+  a open row 1 at 40,20 152x90 seen 40,20 152x90 made 0,20 192x20
+  a1 open row 2 at 60,40 132x20 seen 60,40 132x20 made 0,40 192x20
+  a2 open row 3 at 60,60 132x30 seen 60,60 132x30 made 0,60 192x30
+  a3 row 4 at 60,90 132x20 seen 60,90 132x20 made 0,90 192x20
+  a3x row 4 at 80,110 112x20 seen 80,110 112x20
+  a3y row 4 at 80,130 112x20 seen 80,130 112x20
+  b open chosen row 5 at 40,110 152x24 seen 40,110 152x24 made 0,110 192x24
+  c row 6 at 40,134 152x20 seen 40,134 152x20 made 0,134 192x20
+  d open row 7 at 40,154 152x120 seen 40,154 152x120 made 0,154 192x20
+  d1 row 8 at 60,174 132x20 seen 60,174 132x20
+  d2 row 9 at 60,194 132x20 seen 60,194 132x20
+  d3 row 10 at 60,214 132x20 seen 60,214 132x20
+  d4 row 11 at 60,234 132x20 seen 60,234 132x20
+  d5 row 12 at 60,254 132x20 seen 60,254 132x20
+  e open row 13 at 40,274 152x30 seen 40,274 152x30
+  f row 14 at 40,304 152x20 seen 40,304 152x20
+  g open row 15 at 40,324 152x80 seen 40,324 152x80
+  g1 row 16 at 60,344 132x20 seen 60,344 132x20
+  g2 row 17 at 60,364 132x40 seen 60,364 132x40
+  h row 18 at 40,404 152x20 seen 40,404 152x20
+click 61,110: content 0,0 192x424 view 0,0 rows 19 chosen 1 b
+  root open row 0 at 20,0 172x424 seen 20,0 172x424 made 0,0 192x20
+  a open row 1 at 40,20 152x90 seen 40,20 152x90 made 0,20 192x20
+  a1 open row 2 at 60,40 132x20 seen 60,40 132x20 made 0,40 192x20
+  a2 open row 3 at 60,60 132x30 seen 60,60 132x30 made 0,60 192x30
+  a3 row 4 at 60,90 132x20 seen 60,90 132x20 made 0,90 192x20
+  a3x row 4 at 80,110 112x20 seen 80,110 112x20
+  a3y row 4 at 80,130 112x20 seen 80,130 112x20
+  b open chosen row 5 at 40,110 152x24 seen 40,110 152x24 made 0,110 192x24
+  c row 6 at 40,134 152x20 seen 40,134 152x20 made 0,134 192x20
+  d open row 7 at 40,154 152x120 seen 40,154 152x120 made 0,154 192x20
+  d1 row 8 at 60,174 132x20 seen 60,174 132x20
+  d2 row 9 at 60,194 132x20 seen 60,194 132x20
+  d3 row 10 at 60,214 132x20 seen 60,214 132x20
+  d4 row 11 at 60,234 132x20 seen 60,234 132x20
+  d5 row 12 at 60,254 132x20 seen 60,254 132x20
+  e open row 13 at 40,274 152x30 seen 40,274 152x30
+  f row 14 at 40,304 152x20 seen 40,304 152x20
+  g open row 15 at 40,324 152x80 seen 40,324 152x80
+  g1 row 16 at 60,344 132x20 seen 60,344 132x20
+  g2 row 17 at 60,364 132x40 seen 60,364 132x40
+  h row 18 at 40,404 152x20 seen 40,404 152x20
+click 80,110: content 0,0 192x424 view 0,0 rows 19 chosen 1 b
+  root open row 0 at 20,0 172x424 seen 20,0 172x424 made 0,0 192x20
+  a open row 1 at 40,20 152x90 seen 40,20 152x90 made 0,20 192x20
+  a1 open row 2 at 60,40 132x20 seen 60,40 132x20 made 0,40 192x20
+  a2 open row 3 at 60,60 132x30 seen 60,60 132x30 made 0,60 192x30
+  a3 row 4 at 60,90 132x20 seen 60,90 132x20 made 0,90 192x20
+  a3x row 4 at 80,110 112x20 seen 80,110 112x20
+  a3y row 4 at 80,130 112x20 seen 80,130 112x20
+  b open chosen row 5 at 40,110 152x24 seen 40,110 152x24 made 0,110 192x24
+  c row 6 at 40,134 152x20 seen 40,134 152x20 made 0,134 192x20
+  d open row 7 at 40,154 152x120 seen 40,154 152x120 made 0,154 192x20
+  d1 row 8 at 60,174 132x20 seen 60,174 132x20
+  d2 row 9 at 60,194 132x20 seen 60,194 132x20
+  d3 row 10 at 60,214 132x20 seen 60,214 132x20
+  d4 row 11 at 60,234 132x20 seen 60,234 132x20
+  d5 row 12 at 60,254 132x20 seen 60,254 132x20
+  e open row 13 at 40,274 152x30 seen 40,274 152x30
+  f row 14 at 40,304 152x20 seen 40,304 152x20
+  g open row 15 at 40,324 152x80 seen 40,324 152x80
+  g1 row 16 at 60,344 132x20 seen 60,344 132x20
+  g2 row 17 at 60,364 132x40 seen 60,364 132x40
+  h row 18 at 40,404 152x20 seen 40,404 152x20
+every group opened: content 0,0 192x464 view 0,0 rows 21 chosen 1 b
+  root open row 0 at 20,0 172x464 seen 20,0 172x464 made 0,0 192x20
+  a open row 1 at 40,20 152x130 seen 40,20 152x130 made 0,20 192x20
+  a1 open row 2 at 60,40 132x20 seen 60,40 132x20 made 0,40 192x20
+  a2 open row 3 at 60,60 132x30 seen 60,60 132x30 made 0,60 192x30
+  a3 open row 4 at 60,90 132x60 seen 60,90 132x60 made 0,90 192x20
+  a3x row 5 at 80,110 112x20 seen 80,110 112x20 made 0,110 192x20
+  a3y row 6 at 80,130 112x20 seen 80,130 112x20 made 0,130 192x20
+  b open chosen row 7 at 40,150 152x24 seen 40,150 152x24 made 0,150 192x24
+  c row 8 at 40,174 152x20 seen 40,174 152x20
+  d open row 9 at 40,194 152x120 seen 40,194 152x120
+  d1 row 10 at 60,214 132x20 seen 60,214 132x20
+  d2 row 11 at 60,234 132x20 seen 60,234 132x20
+  d3 row 12 at 60,254 132x20 seen 60,254 132x20
+  d4 row 13 at 60,274 132x20 seen 60,274 132x20
+  d5 row 14 at 60,294 132x20 seen 60,294 132x20
+  e open row 15 at 40,314 152x30 seen 40,314 152x30
+  f row 16 at 40,344 152x20 seen 40,344 152x20
+  g open row 17 at 40,364 152x80 seen 40,364 152x80
+  g1 row 18 at 60,384 132x20 seen 60,384 132x20
+  g2 row 19 at 60,404 132x40 seen 60,404 132x40
+  h row 20 at 40,444 152x20 seen 40,444 152x20
+double-click 60,10: content 0,0 200x20 view 0,0 rows 1 chosen 1 b
+  root row 0 at 20,0 180x20 seen 20,0 180x20 made 0,0 200x20
+  a open row 0 at 40,20 160x130 seen 40,20 160x130
+  a1 open row 1 at 60,40 140x20 seen 60,40 140x20
+  a2 open row 2 at 60,60 140x30 seen 60,60 140x30
+  a3 open row 3 at 60,90 140x60 seen 60,90 140x60
+  a3x row 4 at 80,110 120x20 seen 80,110 120x20
+  a3y row 5 at 80,130 120x20 seen 80,130 120x20
+  b open chosen row 0 at 40,150 160x24 seen 40,150 160x24
+  c row 0 at 40,174 160x20 seen 40,174 160x20
+  d open row 0 at 40,194 160x120 seen 40,194 160x120
+  d1 row 1 at 60,214 140x20 seen 60,214 140x20
+  d2 row 2 at 60,234 140x20 seen 60,234 140x20
+  d3 row 3 at 60,254 140x20 seen 60,254 140x20
+  d4 row 4 at 60,274 140x20 seen 60,274 140x20
+  d5 row 5 at 60,294 140x20 seen 60,294 140x20
+  e open row 0 at 40,314 160x30 seen 40,314 160x30
+  f row 0 at 40,344 160x20 seen 40,344 160x20
+  g open row 0 at 40,364 160x80 seen 40,364 160x80
+  g1 row 1 at 60,384 140x20 seen 60,384 140x20
+  g2 row 2 at 60,404 140x40 seen 60,404 140x40
+  h row 0 at 40,444 160x20 seen 40,444 160x20
+double-click 60,30: content 0,0 200x20 view 0,0 rows 1 chosen 1 b
+  root row 0 at 20,0 180x20 seen 20,0 180x20 made 0,0 200x20
+  a open row 0 at 40,20 160x130 seen 40,20 160x130
+  a1 open row 1 at 60,40 140x20 seen 60,40 140x20
+  a2 open row 2 at 60,60 140x30 seen 60,60 140x30
+  a3 open row 3 at 60,90 140x60 seen 60,90 140x60
+  a3x row 4 at 80,110 120x20 seen 80,110 120x20
+  a3y row 5 at 80,130 120x20 seen 80,130 120x20
+  b open chosen row 0 at 40,150 160x24 seen 40,150 160x24
+  c row 0 at 40,174 160x20 seen 40,174 160x20
+  d open row 0 at 40,194 160x120 seen 40,194 160x120
+  d1 row 1 at 60,214 140x20 seen 60,214 140x20
+  d2 row 2 at 60,234 140x20 seen 60,234 140x20
+  d3 row 3 at 60,254 140x20 seen 60,254 140x20
+  d4 row 4 at 60,274 140x20 seen 60,274 140x20
+  d5 row 5 at 60,294 140x20 seen 60,294 140x20
+  e open row 0 at 40,314 160x30 seen 40,314 160x30
+  f row 0 at 40,344 160x20 seen 40,344 160x20
+  g open row 0 at 40,364 160x80 seen 40,364 160x80
+  g1 row 1 at 60,384 140x20 seen 60,384 140x20
+  g2 row 2 at 60,404 140x40 seen 60,404 140x40
+  h row 0 at 40,444 160x20 seen 40,444 160x20
+double-click 10,30: content 0,0 200x20 view 0,0 rows 1 chosen 1 b
+  root row 0 at 20,0 180x20 seen 20,0 180x20 made 0,0 200x20
+  a open row 0 at 40,20 160x130 seen 40,20 160x130
+  a1 open row 1 at 60,40 140x20 seen 60,40 140x20
+  a2 open row 2 at 60,60 140x30 seen 60,60 140x30
+  a3 open row 3 at 60,90 140x60 seen 60,90 140x60
+  a3x row 4 at 80,110 120x20 seen 80,110 120x20
+  a3y row 5 at 80,130 120x20 seen 80,130 120x20
+  b open chosen row 0 at 40,150 160x24 seen 40,150 160x24
+  c row 0 at 40,174 160x20 seen 40,174 160x20
+  d open row 0 at 40,194 160x120 seen 40,194 160x120
+  d1 row 1 at 60,214 140x20 seen 60,214 140x20
+  d2 row 2 at 60,234 140x20 seen 60,234 140x20
+  d3 row 3 at 60,254 140x20 seen 60,254 140x20
+  d4 row 4 at 60,274 140x20 seen 60,274 140x20
+  d5 row 5 at 60,294 140x20 seen 60,294 140x20
+  e open row 0 at 40,314 160x30 seen 40,314 160x30
+  f row 0 at 40,344 160x20 seen 40,344 160x20
+  g open row 0 at 40,364 160x80 seen 40,364 160x80
+  g1 row 1 at 60,384 140x20 seen 60,384 140x20
+  g2 row 2 at 60,404 140x40 seen 60,404 140x40
+  h row 0 at 40,444 160x20 seen 40,444 160x20
+every group opened: content 0,0 192x464 view 0,0 rows 21 chosen 1 b
+  root open row 0 at 20,0 172x464 seen 20,0 172x464 made 0,0 192x20
+  a open row 1 at 40,20 152x130 seen 40,20 152x130 made 0,20 192x20
+  a1 open row 2 at 60,40 132x20 seen 60,40 132x20 made 0,40 192x20
+  a2 open row 3 at 60,60 132x30 seen 60,60 132x30 made 0,60 192x30
+  a3 open row 4 at 60,90 132x60 seen 60,90 132x60 made 0,90 192x20
+  a3x row 5 at 80,110 112x20 seen 80,110 112x20 made 0,110 192x20
+  a3y row 6 at 80,130 112x20 seen 80,130 112x20 made 0,130 192x20
+  b open chosen row 7 at 40,150 152x24 seen 40,150 152x24 made 0,150 192x24
+  c row 8 at 40,174 152x20 seen 40,174 152x20
+  d open row 9 at 40,194 152x120 seen 40,194 152x120
+  d1 row 10 at 60,214 132x20 seen 60,214 132x20
+  d2 row 11 at 60,234 132x20 seen 60,234 132x20
+  d3 row 12 at 60,254 132x20 seen 60,254 132x20
+  d4 row 13 at 60,274 132x20 seen 60,274 132x20
+  d5 row 14 at 60,294 132x20 seen 60,294 132x20
+  e open row 15 at 40,314 152x30 seen 40,314 152x30
+  f row 16 at 40,344 152x20 seen 40,344 152x20
+  g open row 17 at 40,364 152x80 seen 40,364 152x80
+  g1 row 18 at 60,384 132x20 seen 60,384 132x20
+  g2 row 19 at 60,404 132x40 seen 60,404 132x40
+  h row 20 at 40,444 152x20 seen 40,444 152x20
+key down (taken): content 0,-94 192x464 view 0,94 rows 21 chosen 1 d
+  root open row 0 at 20,0 172x464 seen 20,-94 172x464
+  a open row 1 at 40,20 152x130 seen 40,-74 152x130
+  a1 open row 2 at 60,40 132x20 seen 60,-54 132x20 made 0,40 192x20
+  a2 open row 3 at 60,60 132x30 seen 60,-34 132x30 made 0,60 192x30
+  a3 open row 4 at 60,90 132x60 seen 60,-4 132x60 made 0,90 192x20
+  a3x row 5 at 80,110 112x20 seen 80,16 112x20 made 0,110 192x20
+  a3y row 6 at 80,130 112x20 seen 80,36 112x20 made 0,130 192x20
+  b open row 7 at 40,150 152x24 seen 40,56 152x24 made 0,150 192x24
+  c row 8 at 40,174 152x20 seen 40,80 152x20 made 0,174 192x20
+  d open chosen row 9 at 40,194 152x120 seen 40,100 152x120 made 0,194 192x20
+  d1 row 10 at 60,214 132x20 seen 60,120 132x20 made 0,214 192x20
+  d2 row 11 at 60,234 132x20 seen 60,140 132x20 made 0,234 192x20
+  d3 row 12 at 60,254 132x20 seen 60,160 132x20 made 0,254 192x20
+  d4 row 13 at 60,274 132x20 seen 60,180 132x20
+  d5 row 14 at 60,294 132x20 seen 60,200 132x20
+  e open row 15 at 40,314 152x30 seen 40,220 152x30
+  f row 16 at 40,344 152x20 seen 40,250 152x20
+  g open row 17 at 40,364 152x80 seen 40,270 152x80
+  g1 row 18 at 60,384 132x20 seen 60,290 132x20
+  g2 row 19 at 60,404 132x40 seen 60,310 132x40
+  h row 20 at 40,444 152x20 seen 40,350 152x20
+key down (taken): content 0,-114 192x464 view 0,114 rows 21 chosen 1 d1
+  root open row 0 at 20,0 172x464 seen 20,-114 172x464
+  a open row 1 at 40,20 152x130 seen 40,-94 152x130
+  a1 open row 2 at 60,40 132x20 seen 60,-74 132x20
+  a2 open row 3 at 60,60 132x30 seen 60,-54 132x30 made 0,60 192x30
+  a3 open row 4 at 60,90 132x60 seen 60,-24 132x60 made 0,90 192x20
+  a3x row 5 at 80,110 112x20 seen 80,-4 112x20 made 0,110 192x20
+  a3y row 6 at 80,130 112x20 seen 80,16 112x20 made 0,130 192x20
+  b open row 7 at 40,150 152x24 seen 40,36 152x24 made 0,150 192x24
+  c row 8 at 40,174 152x20 seen 40,60 152x20 made 0,174 192x20
+  d open row 9 at 40,194 152x120 seen 40,80 152x120 made 0,194 192x20
+  d1 chosen row 10 at 60,214 132x20 seen 60,100 132x20 made 0,214 192x20
+  d2 row 11 at 60,234 132x20 seen 60,120 132x20 made 0,234 192x20
+  d3 row 12 at 60,254 132x20 seen 60,140 132x20 made 0,254 192x20
+  d4 row 13 at 60,274 132x20 seen 60,160 132x20 made 0,274 192x20
+  d5 row 14 at 60,294 132x20 seen 60,180 132x20
+  e open row 15 at 40,314 152x30 seen 40,200 152x30
+  f row 16 at 40,344 152x20 seen 40,230 152x20
+  g open row 17 at 40,364 152x80 seen 40,250 152x80
+  g1 row 18 at 60,384 132x20 seen 60,270 132x20
+  g2 row 19 at 60,404 132x40 seen 60,290 132x40
+  h row 20 at 40,444 152x20 seen 40,330 152x20
+key right (taken): content 0,-134 192x464 view 0,134 rows 21 chosen 1 d2
+  root open row 0 at 20,0 172x464 seen 20,-134 172x464
+  a open row 1 at 40,20 152x130 seen 40,-114 152x130
+  a1 open row 2 at 60,40 132x20 seen 60,-94 132x20
+  a2 open row 3 at 60,60 132x30 seen 60,-74 132x30
+  a3 open row 4 at 60,90 132x60 seen 60,-44 132x60 made 0,90 192x20
+  a3x row 5 at 80,110 112x20 seen 80,-24 112x20 made 0,110 192x20
+  a3y row 6 at 80,130 112x20 seen 80,-4 112x20 made 0,130 192x20
+  b open row 7 at 40,150 152x24 seen 40,16 152x24 made 0,150 192x24
+  c row 8 at 40,174 152x20 seen 40,40 152x20 made 0,174 192x20
+  d open row 9 at 40,194 152x120 seen 40,60 152x120 made 0,194 192x20
+  d1 row 10 at 60,214 132x20 seen 60,80 132x20 made 0,214 192x20
+  d2 chosen row 11 at 60,234 132x20 seen 60,100 132x20 made 0,234 192x20
+  d3 row 12 at 60,254 132x20 seen 60,120 132x20 made 0,254 192x20
+  d4 row 13 at 60,274 132x20 seen 60,140 132x20 made 0,274 192x20
+  d5 row 14 at 60,294 132x20 seen 60,160 132x20 made 0,294 192x20
+  e open row 15 at 40,314 152x30 seen 40,180 152x30
+  f row 16 at 40,344 152x20 seen 40,210 152x20
+  g open row 17 at 40,364 152x80 seen 40,230 152x80
+  g1 row 18 at 60,384 132x20 seen 60,250 132x20
+  g2 row 19 at 60,404 132x40 seen 60,270 132x40
+  h row 20 at 40,444 152x20 seen 40,310 152x20
+key right (taken): content 0,-154 192x464 view 0,154 rows 21 chosen 1 d3
+  root open row 0 at 20,0 172x464 seen 20,-154 172x464
+  a open row 1 at 40,20 152x130 seen 40,-134 152x130
+  a1 open row 2 at 60,40 132x20 seen 60,-114 132x20
+  a2 open row 3 at 60,60 132x30 seen 60,-94 132x30
+  a3 open row 4 at 60,90 132x60 seen 60,-64 132x60
+  a3x row 5 at 80,110 112x20 seen 80,-44 112x20 made 0,110 192x20
+  a3y row 6 at 80,130 112x20 seen 80,-24 112x20 made 0,130 192x20
+  b open row 7 at 40,150 152x24 seen 40,-4 152x24 made 0,150 192x24
+  c row 8 at 40,174 152x20 seen 40,20 152x20 made 0,174 192x20
+  d open row 9 at 40,194 152x120 seen 40,40 152x120 made 0,194 192x20
+  d1 row 10 at 60,214 132x20 seen 60,60 132x20 made 0,214 192x20
+  d2 row 11 at 60,234 132x20 seen 60,80 132x20 made 0,234 192x20
+  d3 chosen row 12 at 60,254 132x20 seen 60,100 132x20 made 0,254 192x20
+  d4 row 13 at 60,274 132x20 seen 60,120 132x20 made 0,274 192x20
+  d5 row 14 at 60,294 132x20 seen 60,140 132x20 made 0,294 192x20
+  e open row 15 at 40,314 152x30 seen 40,160 152x30 made 0,314 192x30
+  f row 16 at 40,344 152x20 seen 40,190 152x20
+  g open row 17 at 40,364 152x80 seen 40,210 152x80
+  g1 row 18 at 60,384 132x20 seen 60,230 132x20
+  g2 row 19 at 60,404 132x40 seen 60,250 132x40
+  h row 20 at 40,444 152x20 seen 40,290 152x20
+key down (taken): content 0,-174 192x464 view 0,174 rows 21 chosen 1 d4
+  root open row 0 at 20,0 172x464 seen 20,-174 172x464
+  a open row 1 at 40,20 152x130 seen 40,-154 152x130
+  a1 open row 2 at 60,40 132x20 seen 60,-134 132x20
+  a2 open row 3 at 60,60 132x30 seen 60,-114 132x30
+  a3 open row 4 at 60,90 132x60 seen 60,-84 132x60
+  a3x row 5 at 80,110 112x20 seen 80,-64 112x20 made 0,110 192x20
+  a3y row 6 at 80,130 112x20 seen 80,-44 112x20 made 0,130 192x20
+  b open row 7 at 40,150 152x24 seen 40,-24 152x24 made 0,150 192x24
+  c row 8 at 40,174 152x20 seen 40,0 152x20 made 0,174 192x20
+  d open row 9 at 40,194 152x120 seen 40,20 152x120 made 0,194 192x20
+  d1 row 10 at 60,214 132x20 seen 60,40 132x20 made 0,214 192x20
+  d2 row 11 at 60,234 132x20 seen 60,60 132x20 made 0,234 192x20
+  d3 row 12 at 60,254 132x20 seen 60,80 132x20 made 0,254 192x20
+  d4 chosen row 13 at 60,274 132x20 seen 60,100 132x20 made 0,274 192x20
+  d5 row 14 at 60,294 132x20 seen 60,120 132x20 made 0,294 192x20
+  e open row 15 at 40,314 152x30 seen 40,140 152x30 made 0,314 192x30
+  f row 16 at 40,344 152x20 seen 40,170 152x20 made 0,344 192x20
+  g open row 17 at 40,364 152x80 seen 40,190 152x80
+  g1 row 18 at 60,384 132x20 seen 60,210 132x20
+  g2 row 19 at 60,404 132x40 seen 60,230 132x40
+  h row 20 at 40,444 152x20 seen 40,270 152x20
+key left (taken): content 0,-174 192x464 view 0,174 rows 21 chosen 1 d
+  root open row 0 at 20,0 172x464 seen 20,-174 172x464
+  a open row 1 at 40,20 152x130 seen 40,-154 152x130
+  a1 open row 2 at 60,40 132x20 seen 60,-134 132x20
+  a2 open row 3 at 60,60 132x30 seen 60,-114 132x30
+  a3 open row 4 at 60,90 132x60 seen 60,-84 132x60
+  a3x row 5 at 80,110 112x20 seen 80,-64 112x20 made 0,110 192x20
+  a3y row 6 at 80,130 112x20 seen 80,-44 112x20 made 0,130 192x20
+  b open row 7 at 40,150 152x24 seen 40,-24 152x24 made 0,150 192x24
+  c row 8 at 40,174 152x20 seen 40,0 152x20 made 0,174 192x20
+  d open chosen row 9 at 40,194 152x120 seen 40,20 152x120 made 0,194 192x20
+  d1 row 10 at 60,214 132x20 seen 60,40 132x20 made 0,214 192x20
+  d2 row 11 at 60,234 132x20 seen 60,60 132x20 made 0,234 192x20
+  d3 row 12 at 60,254 132x20 seen 60,80 132x20 made 0,254 192x20
+  d4 row 13 at 60,274 132x20 seen 60,100 132x20 made 0,274 192x20
+  d5 row 14 at 60,294 132x20 seen 60,120 132x20 made 0,294 192x20
+  e open row 15 at 40,314 152x30 seen 40,140 152x30 made 0,314 192x30
+  f row 16 at 40,344 152x20 seen 40,170 152x20 made 0,344 192x20
+  g open row 17 at 40,364 152x80 seen 40,190 152x80
+  g1 row 18 at 60,384 132x20 seen 60,210 132x20
+  g2 row 19 at 60,404 132x40 seen 60,230 132x40
+  h row 20 at 40,444 152x20 seen 40,270 152x20
+key left (taken): content 0,-174 192x364 view 0,174 rows 16 chosen 1 d
+  root open row 0 at 20,0 172x364 seen 20,-174 172x364
+  a open row 1 at 40,20 152x130 seen 40,-154 152x130
+  a1 open row 2 at 60,40 132x20 seen 60,-134 132x20
+  a2 open row 3 at 60,60 132x30 seen 60,-114 132x30
+  a3 open row 4 at 60,90 132x60 seen 60,-84 132x60
+  a3x row 5 at 80,110 112x20 seen 80,-64 112x20 made 0,110 192x20
+  a3y row 6 at 80,130 112x20 seen 80,-44 112x20 made 0,130 192x20
+  b open row 7 at 40,150 152x24 seen 40,-24 152x24 made 0,150 192x24
+  c row 8 at 40,174 152x20 seen 40,0 152x20 made 0,174 192x20
+  d chosen row 9 at 40,194 152x20 seen 40,20 152x20 made 0,194 192x20
+  d1 row 9 at 60,214 132x20 seen 60,40 132x20
+  d2 row 9 at 60,234 132x20 seen 60,60 132x20
+  d3 row 9 at 60,254 132x20 seen 60,80 132x20
+  d4 row 9 at 60,274 132x20 seen 60,100 132x20
+  d5 row 9 at 60,294 132x20 seen 60,120 132x20
+  e open row 10 at 40,214 152x30 seen 40,40 152x30 made 0,214 192x30
+  f row 11 at 40,244 152x20 seen 40,70 152x20 made 0,244 192x20
+  g open row 12 at 40,264 152x80 seen 40,90 152x80 made 0,264 192x20
+  g1 row 13 at 60,284 132x20 seen 60,110 132x20 made 0,284 192x20
+  g2 row 14 at 60,304 132x40 seen 60,130 132x40 made 0,304 192x40
+  h row 15 at 40,344 152x20 seen 40,170 152x20 made 0,344 192x20
+key left (taken): content 0,0 192x364 view 0,0 rows 16 chosen 1 root
+  root open chosen row 0 at 20,0 172x364 seen 20,0 172x364 made 0,0 192x20
+  a open row 1 at 40,20 152x130 seen 40,20 152x130 made 0,20 192x20
+  a1 open row 2 at 60,40 132x20 seen 60,40 132x20 made 0,40 192x20
+  a2 open row 3 at 60,60 132x30 seen 60,60 132x30 made 0,60 192x30
+  a3 open row 4 at 60,90 132x60 seen 60,90 132x60 made 0,90 192x20
+  a3x row 5 at 80,110 112x20 seen 80,110 112x20 made 0,110 192x20
+  a3y row 6 at 80,130 112x20 seen 80,130 112x20 made 0,130 192x20
+  b open row 7 at 40,150 152x24 seen 40,150 152x24 made 0,150 192x24
+  c row 8 at 40,174 152x20 seen 40,174 152x20
+  d row 9 at 40,194 152x20 seen 40,194 152x20
+  d1 row 9 at 60,214 132x20 seen 60,214 132x20
+  d2 row 9 at 60,234 132x20 seen 60,234 132x20
+  d3 row 9 at 60,254 132x20 seen 60,254 132x20
+  d4 row 9 at 60,274 132x20 seen 60,274 132x20
+  d5 row 9 at 60,294 132x20 seen 60,294 132x20
+  e open row 10 at 40,214 152x30 seen 40,214 152x30
+  f row 11 at 40,244 152x20 seen 40,244 152x20
+  g open row 12 at 40,264 152x80 seen 40,264 152x80
+  g1 row 13 at 60,284 132x20 seen 60,284 132x20
+  g2 row 14 at 60,304 132x40 seen 60,304 132x40
+  h row 15 at 40,344 152x20 seen 40,344 152x20
+key up (taken): content 0,0 192x364 view 0,0 rows 16 chosen 1 root
+  root open chosen row 0 at 20,0 172x364 seen 20,0 172x364 made 0,0 192x20
+  a open row 1 at 40,20 152x130 seen 40,20 152x130 made 0,20 192x20
+  a1 open row 2 at 60,40 132x20 seen 60,40 132x20 made 0,40 192x20
+  a2 open row 3 at 60,60 132x30 seen 60,60 132x30 made 0,60 192x30
+  a3 open row 4 at 60,90 132x60 seen 60,90 132x60 made 0,90 192x20
+  a3x row 5 at 80,110 112x20 seen 80,110 112x20 made 0,110 192x20
+  a3y row 6 at 80,130 112x20 seen 80,130 112x20 made 0,130 192x20
+  b open row 7 at 40,150 152x24 seen 40,150 152x24 made 0,150 192x24
+  c row 8 at 40,174 152x20 seen 40,174 152x20
+  d row 9 at 40,194 152x20 seen 40,194 152x20
+  d1 row 9 at 60,214 132x20 seen 60,214 132x20
+  d2 row 9 at 60,234 132x20 seen 60,234 132x20
+  d3 row 9 at 60,254 132x20 seen 60,254 132x20
+  d4 row 9 at 60,274 132x20 seen 60,274 132x20
+  d5 row 9 at 60,294 132x20 seen 60,294 132x20
+  e open row 10 at 40,214 152x30 seen 40,214 152x30
+  f row 11 at 40,244 152x20 seen 40,244 152x20
+  g open row 12 at 40,264 152x80 seen 40,264 152x80
+  g1 row 13 at 60,284 132x20 seen 60,284 132x20
+  g2 row 14 at 60,304 132x40 seen 60,304 132x40
+  h row 15 at 40,344 152x20 seen 40,344 152x20
+key home (taken): content 0,0 192x364 view 0,0 rows 16 chosen 1 root
+  root open chosen row 0 at 20,0 172x364 seen 20,0 172x364 made 0,0 192x20
+  a open row 1 at 40,20 152x130 seen 40,20 152x130 made 0,20 192x20
+  a1 open row 2 at 60,40 132x20 seen 60,40 132x20 made 0,40 192x20
+  a2 open row 3 at 60,60 132x30 seen 60,60 132x30 made 0,60 192x30
+  a3 open row 4 at 60,90 132x60 seen 60,90 132x60 made 0,90 192x20
+  a3x row 5 at 80,110 112x20 seen 80,110 112x20 made 0,110 192x20
+  a3y row 6 at 80,130 112x20 seen 80,130 112x20 made 0,130 192x20
+  b open row 7 at 40,150 152x24 seen 40,150 152x24 made 0,150 192x24
+  c row 8 at 40,174 152x20 seen 40,174 152x20
+  d row 9 at 40,194 152x20 seen 40,194 152x20
+  d1 row 9 at 60,214 132x20 seen 60,214 132x20
+  d2 row 9 at 60,234 132x20 seen 60,234 132x20
+  d3 row 9 at 60,254 132x20 seen 60,254 132x20
+  d4 row 9 at 60,274 132x20 seen 60,274 132x20
+  d5 row 9 at 60,294 132x20 seen 60,294 132x20
+  e open row 10 at 40,214 152x30 seen 40,214 152x30
+  f row 11 at 40,244 152x20 seen 40,244 152x20
+  g open row 12 at 40,264 152x80 seen 40,264 152x80
+  g1 row 13 at 60,284 132x20 seen 60,284 132x20
+  g2 row 14 at 60,304 132x40 seen 60,304 132x40
+  h row 15 at 40,344 152x20 seen 40,344 152x20
+key end (taken): content 0,-244 192x364 view 0,244 rows 16 chosen 1 h
+  root open row 0 at 20,0 172x364 seen 20,-244 172x364
+  a open row 1 at 40,20 152x130 seen 40,-224 152x130
+  a1 open row 2 at 60,40 132x20 seen 60,-204 132x20
+  a2 open row 3 at 60,60 132x30 seen 60,-184 132x30
+  a3 open row 4 at 60,90 132x60 seen 60,-154 132x60
+  a3x row 5 at 80,110 112x20 seen 80,-134 112x20
+  a3y row 6 at 80,130 112x20 seen 80,-114 112x20
+  b open row 7 at 40,150 152x24 seen 40,-94 152x24
+  c row 8 at 40,174 152x20 seen 40,-70 152x20 made 0,174 192x20
+  d row 9 at 40,194 152x20 seen 40,-50 152x20 made 0,194 192x20
+  d1 row 9 at 60,214 132x20 seen 60,-30 132x20
+  d2 row 9 at 60,234 132x20 seen 60,-10 132x20
+  d3 row 9 at 60,254 132x20 seen 60,10 132x20
+  d4 row 9 at 60,274 132x20 seen 60,30 132x20
+  d5 row 9 at 60,294 132x20 seen 60,50 132x20
+  e open row 10 at 40,214 152x30 seen 40,-30 152x30 made 0,214 192x30
+  f row 11 at 40,244 152x20 seen 40,0 152x20 made 0,244 192x20
+  g open row 12 at 40,264 152x80 seen 40,20 152x80 made 0,264 192x20
+  g1 row 13 at 60,284 132x20 seen 60,40 132x20 made 0,284 192x20
+  g2 row 14 at 60,304 132x40 seen 60,60 132x40 made 0,304 192x40
+  h chosen row 15 at 40,344 152x20 seen 40,100 152x20 made 0,344 192x20
+key page up (taken): content 0,-244 192x364 view 0,244 rows 16 chosen 1 f
+  root open row 0 at 20,0 172x364 seen 20,-244 172x364
+  a open row 1 at 40,20 152x130 seen 40,-224 152x130
+  a1 open row 2 at 60,40 132x20 seen 60,-204 132x20
+  a2 open row 3 at 60,60 132x30 seen 60,-184 132x30
+  a3 open row 4 at 60,90 132x60 seen 60,-154 132x60
+  a3x row 5 at 80,110 112x20 seen 80,-134 112x20
+  a3y row 6 at 80,130 112x20 seen 80,-114 112x20
+  b open row 7 at 40,150 152x24 seen 40,-94 152x24
+  c row 8 at 40,174 152x20 seen 40,-70 152x20 made 0,174 192x20
+  d row 9 at 40,194 152x20 seen 40,-50 152x20 made 0,194 192x20
+  d1 row 9 at 60,214 132x20 seen 60,-30 132x20
+  d2 row 9 at 60,234 132x20 seen 60,-10 132x20
+  d3 row 9 at 60,254 132x20 seen 60,10 132x20
+  d4 row 9 at 60,274 132x20 seen 60,30 132x20
+  d5 row 9 at 60,294 132x20 seen 60,50 132x20
+  e open row 10 at 40,214 152x30 seen 40,-30 152x30 made 0,214 192x30
+  f chosen row 11 at 40,244 152x20 seen 40,0 152x20 made 0,244 192x20
+  g open row 12 at 40,264 152x80 seen 40,20 152x80 made 0,264 192x20
+  g1 row 13 at 60,284 132x20 seen 60,40 132x20 made 0,284 192x20
+  g2 row 14 at 60,304 132x40 seen 60,60 132x40 made 0,304 192x40
+  h row 15 at 40,344 152x20 seen 40,100 152x20 made 0,344 192x20
+key page down (taken): content 0,-244 192x364 view 0,244 rows 16 chosen 1 h
+  root open row 0 at 20,0 172x364 seen 20,-244 172x364
+  a open row 1 at 40,20 152x130 seen 40,-224 152x130
+  a1 open row 2 at 60,40 132x20 seen 60,-204 132x20
+  a2 open row 3 at 60,60 132x30 seen 60,-184 132x30
+  a3 open row 4 at 60,90 132x60 seen 60,-154 132x60
+  a3x row 5 at 80,110 112x20 seen 80,-134 112x20
+  a3y row 6 at 80,130 112x20 seen 80,-114 112x20
+  b open row 7 at 40,150 152x24 seen 40,-94 152x24
+  c row 8 at 40,174 152x20 seen 40,-70 152x20 made 0,174 192x20
+  d row 9 at 40,194 152x20 seen 40,-50 152x20 made 0,194 192x20
+  d1 row 9 at 60,214 132x20 seen 60,-30 132x20
+  d2 row 9 at 60,234 132x20 seen 60,-10 132x20
+  d3 row 9 at 60,254 132x20 seen 60,10 132x20
+  d4 row 9 at 60,274 132x20 seen 60,30 132x20
+  d5 row 9 at 60,294 132x20 seen 60,50 132x20
+  e open row 10 at 40,214 152x30 seen 40,-30 152x30 made 0,214 192x30
+  f row 11 at 40,244 152x20 seen 40,0 152x20 made 0,244 192x20
+  g open row 12 at 40,264 152x80 seen 40,20 152x80 made 0,264 192x20
+  g1 row 13 at 60,284 132x20 seen 60,40 132x20 made 0,284 192x20
+  g2 row 14 at 60,304 132x40 seen 60,60 132x40 made 0,304 192x40
+  h chosen row 15 at 40,344 152x20 seen 40,100 152x20 made 0,344 192x20
+key page up (taken): content 0,-244 192x364 view 0,244 rows 16 chosen 1 f
+  root open row 0 at 20,0 172x364 seen 20,-244 172x364
+  a open row 1 at 40,20 152x130 seen 40,-224 152x130
+  a1 open row 2 at 60,40 132x20 seen 60,-204 132x20
+  a2 open row 3 at 60,60 132x30 seen 60,-184 132x30
+  a3 open row 4 at 60,90 132x60 seen 60,-154 132x60
+  a3x row 5 at 80,110 112x20 seen 80,-134 112x20
+  a3y row 6 at 80,130 112x20 seen 80,-114 112x20
+  b open row 7 at 40,150 152x24 seen 40,-94 152x24
+  c row 8 at 40,174 152x20 seen 40,-70 152x20 made 0,174 192x20
+  d row 9 at 40,194 152x20 seen 40,-50 152x20 made 0,194 192x20
+  d1 row 9 at 60,214 132x20 seen 60,-30 132x20
+  d2 row 9 at 60,234 132x20 seen 60,-10 132x20
+  d3 row 9 at 60,254 132x20 seen 60,10 132x20
+  d4 row 9 at 60,274 132x20 seen 60,30 132x20
+  d5 row 9 at 60,294 132x20 seen 60,50 132x20
+  e open row 10 at 40,214 152x30 seen 40,-30 152x30 made 0,214 192x30
+  f chosen row 11 at 40,244 152x20 seen 40,0 152x20 made 0,244 192x20
+  g open row 12 at 40,264 152x80 seen 40,20 152x80 made 0,264 192x20
+  g1 row 13 at 60,284 132x20 seen 60,40 132x20 made 0,284 192x20
+  g2 row 14 at 60,304 132x40 seen 60,60 132x40 made 0,304 192x40
+  h row 15 at 40,344 152x20 seen 40,100 152x20 made 0,344 192x20
+key return (not taken): content 0,-244 192x364 view 0,244 rows 16 chosen 1 f
+  root open row 0 at 20,0 172x364 seen 20,-244 172x364
+  a open row 1 at 40,20 152x130 seen 40,-224 152x130
+  a1 open row 2 at 60,40 132x20 seen 60,-204 132x20
+  a2 open row 3 at 60,60 132x30 seen 60,-184 132x30
+  a3 open row 4 at 60,90 132x60 seen 60,-154 132x60
+  a3x row 5 at 80,110 112x20 seen 80,-134 112x20
+  a3y row 6 at 80,130 112x20 seen 80,-114 112x20
+  b open row 7 at 40,150 152x24 seen 40,-94 152x24
+  c row 8 at 40,174 152x20 seen 40,-70 152x20 made 0,174 192x20
+  d row 9 at 40,194 152x20 seen 40,-50 152x20 made 0,194 192x20
+  d1 row 9 at 60,214 132x20 seen 60,-30 132x20
+  d2 row 9 at 60,234 132x20 seen 60,-10 132x20
+  d3 row 9 at 60,254 132x20 seen 60,10 132x20
+  d4 row 9 at 60,274 132x20 seen 60,30 132x20
+  d5 row 9 at 60,294 132x20 seen 60,50 132x20
+  e open row 10 at 40,214 152x30 seen 40,-30 152x30 made 0,214 192x30
+  f chosen row 11 at 40,244 152x20 seen 40,0 152x20 made 0,244 192x20
+  g open row 12 at 40,264 152x80 seen 40,20 152x80 made 0,264 192x20
+  g1 row 13 at 60,284 132x20 seen 60,40 132x20 made 0,284 192x20
+  g2 row 14 at 60,304 132x40 seen 60,60 132x40 made 0,304 192x40
+  h row 15 at 40,344 152x20 seen 40,100 152x20 made 0,344 192x20
+key return (not taken): content 0,-244 192x364 view 0,244 rows 16 chosen 1 f
+  root open row 0 at 20,0 172x364 seen 20,-244 172x364
+  a open row 1 at 40,20 152x130 seen 40,-224 152x130
+  a1 open row 2 at 60,40 132x20 seen 60,-204 132x20
+  a2 open row 3 at 60,60 132x30 seen 60,-184 132x30
+  a3 open row 4 at 60,90 132x60 seen 60,-154 132x60
+  a3x row 5 at 80,110 112x20 seen 80,-134 112x20
+  a3y row 6 at 80,130 112x20 seen 80,-114 112x20
+  b open row 7 at 40,150 152x24 seen 40,-94 152x24
+  c row 8 at 40,174 152x20 seen 40,-70 152x20 made 0,174 192x20
+  d row 9 at 40,194 152x20 seen 40,-50 152x20 made 0,194 192x20
+  d1 row 9 at 60,214 132x20 seen 60,-30 132x20
+  d2 row 9 at 60,234 132x20 seen 60,-10 132x20
+  d3 row 9 at 60,254 132x20 seen 60,10 132x20
+  d4 row 9 at 60,274 132x20 seen 60,30 132x20
+  d5 row 9 at 60,294 132x20 seen 60,50 132x20
+  e open row 10 at 40,214 152x30 seen 40,-30 152x30 made 0,214 192x30
+  f chosen row 11 at 40,244 152x20 seen 40,0 152x20 made 0,244 192x20
+  g open row 12 at 40,264 152x80 seen 40,20 152x80 made 0,264 192x20
+  g1 row 13 at 60,284 132x20 seen 60,40 132x20 made 0,284 192x20
+  g2 row 14 at 60,304 132x40 seen 60,60 132x40 made 0,304 192x40
+  h row 15 at 40,344 152x20 seen 40,100 152x20 made 0,344 192x20
+key down (taken): content 0,-244 192x364 view 0,244 rows 16 chosen 1 g
+  root open row 0 at 20,0 172x364 seen 20,-244 172x364
+  a open row 1 at 40,20 152x130 seen 40,-224 152x130
+  a1 open row 2 at 60,40 132x20 seen 60,-204 132x20
+  a2 open row 3 at 60,60 132x30 seen 60,-184 132x30
+  a3 open row 4 at 60,90 132x60 seen 60,-154 132x60
+  a3x row 5 at 80,110 112x20 seen 80,-134 112x20
+  a3y row 6 at 80,130 112x20 seen 80,-114 112x20
+  b open row 7 at 40,150 152x24 seen 40,-94 152x24
+  c row 8 at 40,174 152x20 seen 40,-70 152x20 made 0,174 192x20
+  d row 9 at 40,194 152x20 seen 40,-50 152x20 made 0,194 192x20
+  d1 row 9 at 60,214 132x20 seen 60,-30 132x20
+  d2 row 9 at 60,234 132x20 seen 60,-10 132x20
+  d3 row 9 at 60,254 132x20 seen 60,10 132x20
+  d4 row 9 at 60,274 132x20 seen 60,30 132x20
+  d5 row 9 at 60,294 132x20 seen 60,50 132x20
+  e open row 10 at 40,214 152x30 seen 40,-30 152x30 made 0,214 192x30
+  f row 11 at 40,244 152x20 seen 40,0 152x20 made 0,244 192x20
+  g open chosen row 12 at 40,264 152x80 seen 40,20 152x80 made 0,264 192x20
+  g1 row 13 at 60,284 132x20 seen 60,40 132x20 made 0,284 192x20
+  g2 row 14 at 60,304 132x40 seen 60,60 132x40 made 0,304 192x40
+  h row 15 at 40,344 152x20 seen 40,100 152x20 made 0,344 192x20
+key down (taken): content 0,-244 192x364 view 0,244 rows 16 chosen 1 g1
+  root open row 0 at 20,0 172x364 seen 20,-244 172x364
+  a open row 1 at 40,20 152x130 seen 40,-224 152x130
+  a1 open row 2 at 60,40 132x20 seen 60,-204 132x20
+  a2 open row 3 at 60,60 132x30 seen 60,-184 132x30
+  a3 open row 4 at 60,90 132x60 seen 60,-154 132x60
+  a3x row 5 at 80,110 112x20 seen 80,-134 112x20
+  a3y row 6 at 80,130 112x20 seen 80,-114 112x20
+  b open row 7 at 40,150 152x24 seen 40,-94 152x24
+  c row 8 at 40,174 152x20 seen 40,-70 152x20 made 0,174 192x20
+  d row 9 at 40,194 152x20 seen 40,-50 152x20 made 0,194 192x20
+  d1 row 9 at 60,214 132x20 seen 60,-30 132x20
+  d2 row 9 at 60,234 132x20 seen 60,-10 132x20
+  d3 row 9 at 60,254 132x20 seen 60,10 132x20
+  d4 row 9 at 60,274 132x20 seen 60,30 132x20
+  d5 row 9 at 60,294 132x20 seen 60,50 132x20
+  e open row 10 at 40,214 152x30 seen 40,-30 152x30 made 0,214 192x30
+  f row 11 at 40,244 152x20 seen 40,0 152x20 made 0,244 192x20
+  g open row 12 at 40,264 152x80 seen 40,20 152x80 made 0,264 192x20
+  g1 chosen row 13 at 60,284 132x20 seen 60,40 132x20 made 0,284 192x20
+  g2 row 14 at 60,304 132x40 seen 60,60 132x40 made 0,304 192x40
+  h row 15 at 40,344 152x20 seen 40,100 152x20 made 0,344 192x20
+key down (taken): content 0,-244 192x364 view 0,244 rows 16 chosen 1 g2
+  root open row 0 at 20,0 172x364 seen 20,-244 172x364
+  a open row 1 at 40,20 152x130 seen 40,-224 152x130
+  a1 open row 2 at 60,40 132x20 seen 60,-204 132x20
+  a2 open row 3 at 60,60 132x30 seen 60,-184 132x30
+  a3 open row 4 at 60,90 132x60 seen 60,-154 132x60
+  a3x row 5 at 80,110 112x20 seen 80,-134 112x20
+  a3y row 6 at 80,130 112x20 seen 80,-114 112x20
+  b open row 7 at 40,150 152x24 seen 40,-94 152x24
+  c row 8 at 40,174 152x20 seen 40,-70 152x20 made 0,174 192x20
+  d row 9 at 40,194 152x20 seen 40,-50 152x20 made 0,194 192x20
+  d1 row 9 at 60,214 132x20 seen 60,-30 132x20
+  d2 row 9 at 60,234 132x20 seen 60,-10 132x20
+  d3 row 9 at 60,254 132x20 seen 60,10 132x20
+  d4 row 9 at 60,274 132x20 seen 60,30 132x20
+  d5 row 9 at 60,294 132x20 seen 60,50 132x20
+  e open row 10 at 40,214 152x30 seen 40,-30 152x30 made 0,214 192x30
+  f row 11 at 40,244 152x20 seen 40,0 152x20 made 0,244 192x20
+  g open row 12 at 40,264 152x80 seen 40,20 152x80 made 0,264 192x20
+  g1 row 13 at 60,284 132x20 seen 60,40 132x20 made 0,284 192x20
+  g2 chosen row 14 at 60,304 132x40 seen 60,60 132x40 made 0,304 192x40
+  h row 15 at 40,344 152x20 seen 40,100 152x20 made 0,344 192x20
+key right (taken): content 0,-244 192x364 view 0,244 rows 16 chosen 1 h
+  root open row 0 at 20,0 172x364 seen 20,-244 172x364
+  a open row 1 at 40,20 152x130 seen 40,-224 152x130
+  a1 open row 2 at 60,40 132x20 seen 60,-204 132x20
+  a2 open row 3 at 60,60 132x30 seen 60,-184 132x30
+  a3 open row 4 at 60,90 132x60 seen 60,-154 132x60
+  a3x row 5 at 80,110 112x20 seen 80,-134 112x20
+  a3y row 6 at 80,130 112x20 seen 80,-114 112x20
+  b open row 7 at 40,150 152x24 seen 40,-94 152x24
+  c row 8 at 40,174 152x20 seen 40,-70 152x20 made 0,174 192x20
+  d row 9 at 40,194 152x20 seen 40,-50 152x20 made 0,194 192x20
+  d1 row 9 at 60,214 132x20 seen 60,-30 132x20
+  d2 row 9 at 60,234 132x20 seen 60,-10 132x20
+  d3 row 9 at 60,254 132x20 seen 60,10 132x20
+  d4 row 9 at 60,274 132x20 seen 60,30 132x20
+  d5 row 9 at 60,294 132x20 seen 60,50 132x20
+  e open row 10 at 40,214 152x30 seen 40,-30 152x30 made 0,214 192x30
+  f row 11 at 40,244 152x20 seen 40,0 152x20 made 0,244 192x20
+  g open row 12 at 40,264 152x80 seen 40,20 152x80 made 0,264 192x20
+  g1 row 13 at 60,284 132x20 seen 60,40 132x20 made 0,284 192x20
+  g2 row 14 at 60,304 132x40 seen 60,60 132x40 made 0,304 192x40
+  h chosen row 15 at 40,344 152x20 seen 40,100 152x20 made 0,344 192x20
+key return (not taken): content 0,-244 192x364 view 0,244 rows 16 chosen 1 h
+  root open row 0 at 20,0 172x364 seen 20,-244 172x364
+  a open row 1 at 40,20 152x130 seen 40,-224 152x130
+  a1 open row 2 at 60,40 132x20 seen 60,-204 132x20
+  a2 open row 3 at 60,60 132x30 seen 60,-184 132x30
+  a3 open row 4 at 60,90 132x60 seen 60,-154 132x60
+  a3x row 5 at 80,110 112x20 seen 80,-134 112x20
+  a3y row 6 at 80,130 112x20 seen 80,-114 112x20
+  b open row 7 at 40,150 152x24 seen 40,-94 152x24
+  c row 8 at 40,174 152x20 seen 40,-70 152x20 made 0,174 192x20
+  d row 9 at 40,194 152x20 seen 40,-50 152x20 made 0,194 192x20
+  d1 row 9 at 60,214 132x20 seen 60,-30 132x20
+  d2 row 9 at 60,234 132x20 seen 60,-10 132x20
+  d3 row 9 at 60,254 132x20 seen 60,10 132x20
+  d4 row 9 at 60,274 132x20 seen 60,30 132x20
+  d5 row 9 at 60,294 132x20 seen 60,50 132x20
+  e open row 10 at 40,214 152x30 seen 40,-30 152x30 made 0,214 192x30
+  f row 11 at 40,244 152x20 seen 40,0 152x20 made 0,244 192x20
+  g open row 12 at 40,264 152x80 seen 40,20 152x80 made 0,264 192x20
+  g1 row 13 at 60,284 132x20 seen 60,40 132x20 made 0,284 192x20
+  g2 row 14 at 60,304 132x40 seen 60,60 132x40 made 0,304 192x40
+  h chosen row 15 at 40,344 152x20 seen 40,100 152x20 made 0,344 192x20
+key up (taken): content 0,-244 192x364 view 0,244 rows 16 chosen 1 g2
+  root open row 0 at 20,0 172x364 seen 20,-244 172x364
+  a open row 1 at 40,20 152x130 seen 40,-224 152x130
+  a1 open row 2 at 60,40 132x20 seen 60,-204 132x20
+  a2 open row 3 at 60,60 132x30 seen 60,-184 132x30
+  a3 open row 4 at 60,90 132x60 seen 60,-154 132x60
+  a3x row 5 at 80,110 112x20 seen 80,-134 112x20
+  a3y row 6 at 80,130 112x20 seen 80,-114 112x20
+  b open row 7 at 40,150 152x24 seen 40,-94 152x24
+  c row 8 at 40,174 152x20 seen 40,-70 152x20 made 0,174 192x20
+  d row 9 at 40,194 152x20 seen 40,-50 152x20 made 0,194 192x20
+  d1 row 9 at 60,214 132x20 seen 60,-30 132x20
+  d2 row 9 at 60,234 132x20 seen 60,-10 132x20
+  d3 row 9 at 60,254 132x20 seen 60,10 132x20
+  d4 row 9 at 60,274 132x20 seen 60,30 132x20
+  d5 row 9 at 60,294 132x20 seen 60,50 132x20
+  e open row 10 at 40,214 152x30 seen 40,-30 152x30 made 0,214 192x30
+  f row 11 at 40,244 152x20 seen 40,0 152x20 made 0,244 192x20
+  g open row 12 at 40,264 152x80 seen 40,20 152x80 made 0,264 192x20
+  g1 row 13 at 60,284 132x20 seen 60,40 132x20 made 0,284 192x20
+  g2 chosen row 14 at 60,304 132x40 seen 60,60 132x40 made 0,304 192x40
+  h row 15 at 40,344 152x20 seen 40,100 152x20 made 0,344 192x20
+key up (taken): content 0,-244 192x364 view 0,244 rows 16 chosen 1 g1
+  root open row 0 at 20,0 172x364 seen 20,-244 172x364
+  a open row 1 at 40,20 152x130 seen 40,-224 152x130
+  a1 open row 2 at 60,40 132x20 seen 60,-204 132x20
+  a2 open row 3 at 60,60 132x30 seen 60,-184 132x30
+  a3 open row 4 at 60,90 132x60 seen 60,-154 132x60
+  a3x row 5 at 80,110 112x20 seen 80,-134 112x20
+  a3y row 6 at 80,130 112x20 seen 80,-114 112x20
+  b open row 7 at 40,150 152x24 seen 40,-94 152x24
+  c row 8 at 40,174 152x20 seen 40,-70 152x20 made 0,174 192x20
+  d row 9 at 40,194 152x20 seen 40,-50 152x20 made 0,194 192x20
+  d1 row 9 at 60,214 132x20 seen 60,-30 132x20
+  d2 row 9 at 60,234 132x20 seen 60,-10 132x20
+  d3 row 9 at 60,254 132x20 seen 60,10 132x20
+  d4 row 9 at 60,274 132x20 seen 60,30 132x20
+  d5 row 9 at 60,294 132x20 seen 60,50 132x20
+  e open row 10 at 40,214 152x30 seen 40,-30 152x30 made 0,214 192x30
+  f row 11 at 40,244 152x20 seen 40,0 152x20 made 0,244 192x20
+  g open row 12 at 40,264 152x80 seen 40,20 152x80 made 0,264 192x20
+  g1 chosen row 13 at 60,284 132x20 seen 60,40 132x20 made 0,284 192x20
+  g2 row 14 at 60,304 132x40 seen 60,60 132x40 made 0,304 192x40
+  h row 15 at 40,344 152x20 seen 40,100 152x20 made 0,344 192x20
+key x (not taken): content 0,-244 192x364 view 0,244 rows 16 chosen 1 g1
+  root open row 0 at 20,0 172x364 seen 20,-244 172x364
+  a open row 1 at 40,20 152x130 seen 40,-224 152x130
+  a1 open row 2 at 60,40 132x20 seen 60,-204 132x20
+  a2 open row 3 at 60,60 132x30 seen 60,-184 132x30
+  a3 open row 4 at 60,90 132x60 seen 60,-154 132x60
+  a3x row 5 at 80,110 112x20 seen 80,-134 112x20
+  a3y row 6 at 80,130 112x20 seen 80,-114 112x20
+  b open row 7 at 40,150 152x24 seen 40,-94 152x24
+  c row 8 at 40,174 152x20 seen 40,-70 152x20 made 0,174 192x20
+  d row 9 at 40,194 152x20 seen 40,-50 152x20 made 0,194 192x20
+  d1 row 9 at 60,214 132x20 seen 60,-30 132x20
+  d2 row 9 at 60,234 132x20 seen 60,-10 132x20
+  d3 row 9 at 60,254 132x20 seen 60,10 132x20
+  d4 row 9 at 60,274 132x20 seen 60,30 132x20
+  d5 row 9 at 60,294 132x20 seen 60,50 132x20
+  e open row 10 at 40,214 152x30 seen 40,-30 152x30 made 0,214 192x30
+  f row 11 at 40,244 152x20 seen 40,0 152x20 made 0,244 192x20
+  g open row 12 at 40,264 152x80 seen 40,20 152x80 made 0,264 192x20
+  g1 chosen row 13 at 60,284 132x20 seen 60,40 132x20 made 0,284 192x20
+  g2 row 14 at 60,304 132x40 seen 60,60 132x40 made 0,304 192x40
+  h row 15 at 40,344 152x20 seen 40,100 152x20 made 0,344 192x20
+key end (taken): content 0,-244 192x364 view 0,244 rows 16 chosen 1 h
+  root open row 0 at 20,0 172x364 seen 20,-244 172x364
+  a open row 1 at 40,20 152x130 seen 40,-224 152x130
+  a1 open row 2 at 60,40 132x20 seen 60,-204 132x20
+  a2 open row 3 at 60,60 132x30 seen 60,-184 132x30
+  a3 open row 4 at 60,90 132x60 seen 60,-154 132x60
+  a3x row 5 at 80,110 112x20 seen 80,-134 112x20
+  a3y row 6 at 80,130 112x20 seen 80,-114 112x20
+  b open row 7 at 40,150 152x24 seen 40,-94 152x24
+  c row 8 at 40,174 152x20 seen 40,-70 152x20 made 0,174 192x20
+  d row 9 at 40,194 152x20 seen 40,-50 152x20 made 0,194 192x20
+  d1 row 9 at 60,214 132x20 seen 60,-30 132x20
+  d2 row 9 at 60,234 132x20 seen 60,-10 132x20
+  d3 row 9 at 60,254 132x20 seen 60,10 132x20
+  d4 row 9 at 60,274 132x20 seen 60,30 132x20
+  d5 row 9 at 60,294 132x20 seen 60,50 132x20
+  e open row 10 at 40,214 152x30 seen 40,-30 152x30 made 0,214 192x30
+  f row 11 at 40,244 152x20 seen 40,0 152x20 made 0,244 192x20
+  g open row 12 at 40,264 152x80 seen 40,20 152x80 made 0,264 192x20
+  g1 row 13 at 60,284 132x20 seen 60,40 132x20 made 0,284 192x20
+  g2 row 14 at 60,304 132x40 seen 60,60 132x40 made 0,304 192x40
+  h chosen row 15 at 40,344 152x20 seen 40,100 152x20 made 0,344 192x20
+key home (taken): content 0,0 192x364 view 0,0 rows 16 chosen 1 root
+  root open chosen row 0 at 20,0 172x364 seen 20,0 172x364 made 0,0 192x20
+  a open row 1 at 40,20 152x130 seen 40,20 152x130 made 0,20 192x20
+  a1 open row 2 at 60,40 132x20 seen 60,40 132x20 made 0,40 192x20
+  a2 open row 3 at 60,60 132x30 seen 60,60 132x30 made 0,60 192x30
+  a3 open row 4 at 60,90 132x60 seen 60,90 132x60 made 0,90 192x20
+  a3x row 5 at 80,110 112x20 seen 80,110 112x20 made 0,110 192x20
+  a3y row 6 at 80,130 112x20 seen 80,130 112x20 made 0,130 192x20
+  b open row 7 at 40,150 152x24 seen 40,150 152x24 made 0,150 192x24
+  c row 8 at 40,174 152x20 seen 40,174 152x20
+  d row 9 at 40,194 152x20 seen 40,194 152x20
+  d1 row 9 at 60,214 132x20 seen 60,214 132x20
+  d2 row 9 at 60,234 132x20 seen 60,234 132x20
+  d3 row 9 at 60,254 132x20 seen 60,254 132x20
+  d4 row 9 at 60,274 132x20 seen 60,274 132x20
+  d5 row 9 at 60,294 132x20 seen 60,294 132x20
+  e open row 10 at 40,214 152x30 seen 40,214 152x30
+  f row 11 at 40,244 152x20 seen 40,244 152x20
+  g open row 12 at 40,264 152x80 seen 40,264 152x80
+  g1 row 13 at 60,284 132x20 seen 60,284 132x20
+  g2 row 14 at 60,304 132x40 seen 60,304 132x40
+  h row 15 at 40,344 152x20 seen 40,344 152x20
+key page down (taken): content 0,0 192x364 view 0,0 rows 16 chosen 1 a
+  root open row 0 at 20,0 172x364 seen 20,0 172x364 made 0,0 192x20
+  a open chosen row 1 at 40,20 152x130 seen 40,20 152x130 made 0,20 192x20
+  a1 open row 2 at 60,40 132x20 seen 60,40 132x20 made 0,40 192x20
+  a2 open row 3 at 60,60 132x30 seen 60,60 132x30 made 0,60 192x30
+  a3 open row 4 at 60,90 132x60 seen 60,90 132x60 made 0,90 192x20
+  a3x row 5 at 80,110 112x20 seen 80,110 112x20 made 0,110 192x20
+  a3y row 6 at 80,130 112x20 seen 80,130 112x20 made 0,130 192x20
+  b open row 7 at 40,150 152x24 seen 40,150 152x24 made 0,150 192x24
+  c row 8 at 40,174 152x20 seen 40,174 152x20
+  d row 9 at 40,194 152x20 seen 40,194 152x20
+  d1 row 9 at 60,214 132x20 seen 60,214 132x20
+  d2 row 9 at 60,234 132x20 seen 60,234 132x20
+  d3 row 9 at 60,254 132x20 seen 60,254 132x20
+  d4 row 9 at 60,274 132x20 seen 60,274 132x20
+  d5 row 9 at 60,294 132x20 seen 60,294 132x20
+  e open row 10 at 40,214 152x30 seen 40,214 152x30
+  f row 11 at 40,244 152x20 seen 40,244 152x20
+  g open row 12 at 40,264 152x80 seen 40,264 152x80
+  g1 row 13 at 60,284 132x20 seen 60,284 132x20
+  g2 row 14 at 60,304 132x40 seen 60,304 132x40
+  h row 15 at 40,344 152x20 seen 40,344 152x20
+key page down (taken): content 0,0 192x364 view 0,0 rows 16 chosen 1 a1
+  root open row 0 at 20,0 172x364 seen 20,0 172x364 made 0,0 192x20
+  a open row 1 at 40,20 152x130 seen 40,20 152x130 made 0,20 192x20
+  a1 open chosen row 2 at 60,40 132x20 seen 60,40 132x20 made 0,40 192x20
+  a2 open row 3 at 60,60 132x30 seen 60,60 132x30 made 0,60 192x30
+  a3 open row 4 at 60,90 132x60 seen 60,90 132x60 made 0,90 192x20
+  a3x row 5 at 80,110 112x20 seen 80,110 112x20 made 0,110 192x20
+  a3y row 6 at 80,130 112x20 seen 80,130 112x20 made 0,130 192x20
+  b open row 7 at 40,150 152x24 seen 40,150 152x24 made 0,150 192x24
+  c row 8 at 40,174 152x20 seen 40,174 152x20
+  d row 9 at 40,194 152x20 seen 40,194 152x20
+  d1 row 9 at 60,214 132x20 seen 60,214 132x20
+  d2 row 9 at 60,234 132x20 seen 60,234 132x20
+  d3 row 9 at 60,254 132x20 seen 60,254 132x20
+  d4 row 9 at 60,274 132x20 seen 60,274 132x20
+  d5 row 9 at 60,294 132x20 seen 60,294 132x20
+  e open row 10 at 40,214 152x30 seen 40,214 152x30
+  f row 11 at 40,244 152x20 seen 40,244 152x20
+  g open row 12 at 40,264 152x80 seen 40,264 152x80
+  g1 row 13 at 60,284 132x20 seen 60,284 132x20
+  g2 row 14 at 60,304 132x40 seen 60,304 132x40
+  h row 15 at 40,344 152x20 seen 40,344 152x20
+key home (taken): content 0,0 192x364 view 0,0 rows 16 chosen 1 root
+  root open chosen row 0 at 20,0 172x364 seen 20,0 172x364 made 0,0 192x20
+  a open row 1 at 40,20 152x130 seen 40,20 152x130 made 0,20 192x20
+  a1 open row 2 at 60,40 132x20 seen 60,40 132x20 made 0,40 192x20
+  a2 open row 3 at 60,60 132x30 seen 60,60 132x30 made 0,60 192x30
+  a3 open row 4 at 60,90 132x60 seen 60,90 132x60 made 0,90 192x20
+  a3x row 5 at 80,110 112x20 seen 80,110 112x20 made 0,110 192x20
+  a3y row 6 at 80,130 112x20 seen 80,130 112x20 made 0,130 192x20
+  b open row 7 at 40,150 152x24 seen 40,150 152x24 made 0,150 192x24
+  c row 8 at 40,174 152x20 seen 40,174 152x20
+  d row 9 at 40,194 152x20 seen 40,194 152x20
+  d1 row 9 at 60,214 132x20 seen 60,214 132x20
+  d2 row 9 at 60,234 132x20 seen 60,234 132x20
+  d3 row 9 at 60,254 132x20 seen 60,254 132x20
+  d4 row 9 at 60,274 132x20 seen 60,274 132x20
+  d5 row 9 at 60,294 132x20 seen 60,294 132x20
+  e open row 10 at 40,214 152x30 seen 40,214 152x30
+  f row 11 at 40,244 152x20 seen 40,244 152x20
+  g open row 12 at 40,264 152x80 seen 40,264 152x80
+  g1 row 13 at 60,284 132x20 seen 60,284 132x20
+  g2 row 14 at 60,304 132x40 seen 60,304 132x40
+  h row 15 at 40,344 152x20 seen 40,344 152x20
+scrolled to 60: content 0,-60 192x364 view 0,60 rows 16 chosen 1 root
+  root open chosen row 0 at 20,0 172x364 seen 20,-60 172x364 made 0,0 192x20
+  a open row 1 at 40,20 152x130 seen 40,-40 152x130 made 0,20 192x20
+  a1 open row 2 at 60,40 132x20 seen 60,-20 132x20 made 0,40 192x20
+  a2 open row 3 at 60,60 132x30 seen 60,0 132x30 made 0,60 192x30
+  a3 open row 4 at 60,90 132x60 seen 60,30 132x60 made 0,90 192x20
+  a3x row 5 at 80,110 112x20 seen 80,50 112x20 made 0,110 192x20
+  a3y row 6 at 80,130 112x20 seen 80,70 112x20 made 0,130 192x20
+  b open row 7 at 40,150 152x24 seen 40,90 152x24 made 0,150 192x24
+  c row 8 at 40,174 152x20 seen 40,114 152x20 made 0,174 192x20
+  d row 9 at 40,194 152x20 seen 40,134 152x20 made 0,194 192x20
+  d1 row 9 at 60,214 132x20 seen 60,154 132x20
+  d2 row 9 at 60,234 132x20 seen 60,174 132x20
+  d3 row 9 at 60,254 132x20 seen 60,194 132x20
+  d4 row 9 at 60,274 132x20 seen 60,214 132x20
+  d5 row 9 at 60,294 132x20 seen 60,234 132x20
+  e open row 10 at 40,214 152x30 seen 40,154 152x30 made 0,214 192x30
+  f row 11 at 40,244 152x20 seen 40,184 152x20
+  g open row 12 at 40,264 152x80 seen 40,204 152x80
+  g1 row 13 at 60,284 132x20 seen 60,224 132x20
+  g2 row 14 at 60,304 132x40 seen 60,244 132x40
+  h row 15 at 40,344 152x20 seen 40,284 152x20
+click 15,70 (scrolled): content 0,-60 192x364 view 0,60 rows 16 chosen 1 root
+  root open chosen row 0 at 20,0 172x364 seen 20,-60 172x364 made 0,0 192x20
+  a open row 1 at 40,20 152x130 seen 40,-40 152x130 made 0,20 192x20
+  a1 open row 2 at 60,40 132x20 seen 60,-20 132x20 made 0,40 192x20
+  a2 open row 3 at 60,60 132x30 seen 60,0 132x30 made 0,60 192x30
+  a3 open row 4 at 60,90 132x60 seen 60,30 132x60 made 0,90 192x20
+  a3x row 5 at 80,110 112x20 seen 80,50 112x20 made 0,110 192x20
+  a3y row 6 at 80,130 112x20 seen 80,70 112x20 made 0,130 192x20
+  b open row 7 at 40,150 152x24 seen 40,90 152x24 made 0,150 192x24
+  c row 8 at 40,174 152x20 seen 40,114 152x20 made 0,174 192x20
+  d row 9 at 40,194 152x20 seen 40,134 152x20 made 0,194 192x20
+  d1 row 9 at 60,214 132x20 seen 60,154 132x20
+  d2 row 9 at 60,234 132x20 seen 60,174 132x20
+  d3 row 9 at 60,254 132x20 seen 60,194 132x20
+  d4 row 9 at 60,274 132x20 seen 60,214 132x20
+  d5 row 9 at 60,294 132x20 seen 60,234 132x20
+  e open row 10 at 40,214 152x30 seen 40,154 152x30 made 0,214 192x30
+  f row 11 at 40,244 152x20 seen 40,184 152x20
+  g open row 12 at 40,264 152x80 seen 40,204 152x80
+  g1 row 13 at 60,284 132x20 seen 60,224 132x20
+  g2 row 14 at 60,304 132x40 seen 60,244 132x40
+  h row 15 at 40,344 152x20 seen 40,284 152x20
+click 35,70 (scrolled): content 0,-60 192x364 view 0,60 rows 16 chosen 1 root
+  root open chosen row 0 at 20,0 172x364 seen 20,-60 172x364 made 0,0 192x20
+  a open row 1 at 40,20 152x130 seen 40,-40 152x130 made 0,20 192x20
+  a1 open row 2 at 60,40 132x20 seen 60,-20 132x20 made 0,40 192x20
+  a2 open row 3 at 60,60 132x30 seen 60,0 132x30 made 0,60 192x30
+  a3 open row 4 at 60,90 132x60 seen 60,30 132x60 made 0,90 192x20
+  a3x row 5 at 80,110 112x20 seen 80,50 112x20 made 0,110 192x20
+  a3y row 6 at 80,130 112x20 seen 80,70 112x20 made 0,130 192x20
+  b open row 7 at 40,150 152x24 seen 40,90 152x24 made 0,150 192x24
+  c row 8 at 40,174 152x20 seen 40,114 152x20 made 0,174 192x20
+  d row 9 at 40,194 152x20 seen 40,134 152x20 made 0,194 192x20
+  d1 row 9 at 60,214 132x20 seen 60,154 132x20
+  d2 row 9 at 60,234 132x20 seen 60,174 132x20
+  d3 row 9 at 60,254 132x20 seen 60,194 132x20
+  d4 row 9 at 60,274 132x20 seen 60,214 132x20
+  d5 row 9 at 60,294 132x20 seen 60,234 132x20
+  e open row 10 at 40,214 152x30 seen 40,154 152x30 made 0,214 192x30
+  f row 11 at 40,244 152x20 seen 40,184 152x20
+  g open row 12 at 40,264 152x80 seen 40,204 152x80
+  g1 row 13 at 60,284 132x20 seen 60,224 132x20
+  g2 row 14 at 60,304 132x40 seen 60,244 132x40
+  h row 15 at 40,344 152x20 seen 40,284 152x20
+scrolled to the top: content 0,0 192x364 view 0,0 rows 16 chosen 1 root
+  root open chosen row 0 at 20,0 172x364 seen 20,0 172x364 made 0,0 192x20
+  a open row 1 at 40,20 152x130 seen 40,20 152x130 made 0,20 192x20
+  a1 open row 2 at 60,40 132x20 seen 60,40 132x20 made 0,40 192x20
+  a2 open row 3 at 60,60 132x30 seen 60,60 132x30 made 0,60 192x30
+  a3 open row 4 at 60,90 132x60 seen 60,90 132x60 made 0,90 192x20
+  a3x row 5 at 80,110 112x20 seen 80,110 112x20 made 0,110 192x20
+  a3y row 6 at 80,130 112x20 seen 80,130 112x20 made 0,130 192x20
+  b open row 7 at 40,150 152x24 seen 40,150 152x24 made 0,150 192x24
+  c row 8 at 40,174 152x20 seen 40,174 152x20
+  d row 9 at 40,194 152x20 seen 40,194 152x20
+  d1 row 9 at 60,214 132x20 seen 60,214 132x20
+  d2 row 9 at 60,234 132x20 seen 60,234 132x20
+  d3 row 9 at 60,254 132x20 seen 60,254 132x20
+  d4 row 9 at 60,274 132x20 seen 60,274 132x20
+  d5 row 9 at 60,294 132x20 seen 60,294 132x20
+  e open row 10 at 40,214 152x30 seen 40,214 152x30
+  f row 11 at 40,244 152x20 seen 40,244 152x20
+  g open row 12 at 40,264 152x80 seen 40,264 152x80
+  g1 row 13 at 60,284 132x20 seen 60,284 132x20
+  g2 row 14 at 60,304 132x40 seen 60,304 132x40
+  h row 15 at 40,344 152x20 seen 40,344 152x20
+open by default: content 0,0 192x364 view 0,0 rows 16 chosen 1 root
+  root open chosen row 0 at 20,0 172x364 seen 20,0 172x364 made 0,0 192x20
+  a open row 1 at 40,20 152x130 seen 40,20 152x130 made 0,20 192x20
+  a1 open row 2 at 60,40 132x20 seen 60,40 132x20 made 0,40 192x20
+  a2 open row 3 at 60,60 132x30 seen 60,60 132x30 made 0,60 192x30
+  a3 open row 4 at 60,90 132x60 seen 60,90 132x60 made 0,90 192x20
+  a3x open row 5 at 80,110 112x20 seen 80,110 112x20 made 0,110 192x20
+  a3y open row 6 at 80,130 112x20 seen 80,130 112x20 made 0,130 192x20
+  b open row 7 at 40,150 152x24 seen 40,150 152x24 made 0,150 192x24
+  c open row 8 at 40,174 152x20 seen 40,174 152x20
+  d row 9 at 40,194 152x20 seen 40,194 152x20
+  d1 open row 9 at 60,214 132x20 seen 60,214 132x20
+  d2 open row 9 at 60,234 132x20 seen 60,234 132x20
+  d3 open row 9 at 60,254 132x20 seen 60,254 132x20
+  d4 open row 9 at 60,274 132x20 seen 60,274 132x20
+  d5 open row 9 at 60,294 132x20 seen 60,294 132x20
+  e open row 10 at 40,214 152x30 seen 40,214 152x30
+  f open row 11 at 40,244 152x20 seen 40,244 152x20
+  g open row 12 at 40,264 152x80 seen 40,264 152x80
+  g1 open row 13 at 60,284 132x20 seen 60,284 132x20
+  g2 open row 14 at 60,304 132x40 seen 60,304 132x40
+  h open row 15 at 40,344 152x20 seen 40,344 152x20
+root hidden: content 0,0 192x344 view 0,0 rows 15 chosen 1 root
+  root open chosen row 0 at 0,-20 192x364 seen 0,-20 192x364
+  a open row 0 at 20,0 172x130 seen 20,0 172x130 made 0,0 192x20
+  a1 open row 1 at 40,20 152x20 seen 40,20 152x20 made 0,20 192x20
+  a2 open row 2 at 40,40 152x30 seen 40,40 152x30 made 0,40 192x30
+  a3 open row 3 at 40,70 152x60 seen 40,70 152x60 made 0,70 192x20
+  a3x open row 4 at 60,90 132x20 seen 60,90 132x20 made 0,90 192x20
+  a3y open row 5 at 60,110 132x20 seen 60,110 132x20 made 0,110 192x20
+  b open row 6 at 20,130 172x24 seen 20,130 172x24 made 0,130 192x24
+  c open row 7 at 20,154 172x20 seen 20,154 172x20 made 0,154 192x20
+  d row 8 at 20,174 172x20 seen 20,174 172x20
+  d1 open row 8 at 40,214 152x20 seen 40,214 152x20
+  d2 open row 8 at 40,234 152x20 seen 40,234 152x20
+  d3 open row 8 at 40,254 152x20 seen 40,254 152x20
+  d4 open row 8 at 40,274 152x20 seen 40,274 152x20
+  d5 open row 8 at 40,294 152x20 seen 40,294 152x20
+  e open row 9 at 20,194 172x30 seen 20,194 172x30
+  f open row 10 at 20,224 172x20 seen 20,224 172x20
+  g open row 11 at 20,244 172x80 seen 20,244 172x80
+  g1 open row 12 at 40,264 152x20 seen 40,264 152x20
+  g2 open row 13 at 40,284 152x40 seen 40,284 152x40
+  h open row 14 at 20,324 172x20 seen 20,324 172x20
+click 5,10: content 0,0 192x234 view 0,0 rows 10 chosen 1 root
+  root open chosen row 0 at 0,-20 192x254 seen 0,-20 192x254
+  a row 0 at 20,0 172x20 seen 20,0 172x20 made 0,0 192x20
+  a1 open row 0 at 40,20 152x20 seen 40,20 152x20
+  a2 open row 0 at 40,40 152x30 seen 40,40 152x30
+  a3 open row 0 at 40,70 152x60 seen 40,70 152x60
+  a3x open row 1 at 60,90 132x20 seen 60,90 132x20
+  a3y open row 2 at 60,110 132x20 seen 60,110 132x20
+  b open row 1 at 20,20 172x24 seen 20,20 172x24 made 0,20 192x24
+  c open row 2 at 20,44 172x20 seen 20,44 172x20 made 0,44 192x20
+  d row 3 at 20,64 172x20 seen 20,64 172x20 made 0,64 192x20
+  d1 open row 3 at 40,214 152x20 seen 40,214 152x20
+  d2 open row 3 at 40,234 152x20 seen 40,234 152x20
+  d3 open row 3 at 40,254 152x20 seen 40,254 152x20
+  d4 open row 3 at 40,274 152x20 seen 40,274 152x20
+  d5 open row 3 at 40,294 152x20 seen 40,294 152x20
+  e open row 4 at 20,84 172x30 seen 20,84 172x30 made 0,84 192x30
+  f open row 5 at 20,114 172x20 seen 20,114 172x20 made 0,114 192x20
+  g open row 6 at 20,134 172x80 seen 20,134 172x80 made 0,134 192x20
+  g1 open row 7 at 40,154 152x20 seen 40,154 152x20 made 0,154 192x20
+  g2 open row 8 at 40,174 152x40 seen 40,174 152x40
+  h open row 9 at 20,214 172x20 seen 20,214 172x20
+open buttons hidden: content 0,0 192x234 view 0,0 rows 10 chosen 1 root
+  root open chosen row 0 at -20,-20 212x254 seen -20,-20 212x254
+  a row 0 at 0,0 192x20 seen 0,0 192x20 made 0,0 192x20
+  a1 open row 0 at 20,20 172x20 seen 20,20 172x20
+  a2 open row 0 at 20,40 172x30 seen 20,40 172x30
+  a3 open row 0 at 20,70 172x60 seen 20,70 172x60
+  a3x open row 1 at 40,90 152x20 seen 40,90 152x20
+  a3y open row 2 at 40,110 152x20 seen 40,110 152x20
+  b open row 1 at 0,20 192x24 seen 0,20 192x24 made 0,20 192x24
+  c open row 2 at 0,44 192x20 seen 0,44 192x20 made 0,44 192x20
+  d row 3 at 0,64 192x20 seen 0,64 192x20 made 0,64 192x20
+  d1 open row 3 at 20,214 172x20 seen 20,214 172x20
+  d2 open row 3 at 20,234 172x20 seen 20,234 172x20
+  d3 open row 3 at 20,254 172x20 seen 20,254 172x20
+  d4 open row 3 at 20,274 172x20 seen 20,274 172x20
+  d5 open row 3 at 20,294 172x20 seen 20,294 172x20
+  e open row 4 at 0,84 192x30 seen 0,84 192x30 made 0,84 192x30
+  f open row 5 at 0,114 192x20 seen 0,114 192x20 made 0,114 192x20
+  g open row 6 at 0,134 192x80 seen 0,134 192x80 made 0,134 192x20
+  g1 open row 7 at 20,154 172x20 seen 20,154 172x20 made 0,154 192x20
+  g2 open row 8 at 20,174 172x40 seen 20,174 172x40
+  h open row 9 at 0,214 192x20 seen 0,214 192x20
+click 5,30: content 0,0 192x234 view 0,0 rows 10 chosen 1 b
+  root open row 0 at -20,-20 212x254 seen -20,-20 212x254
+  a row 0 at 0,0 192x20 seen 0,0 192x20 made 0,0 192x20
+  a1 open row 0 at 20,20 172x20 seen 20,20 172x20
+  a2 open row 0 at 20,40 172x30 seen 20,40 172x30
+  a3 open row 0 at 20,70 172x60 seen 20,70 172x60
+  a3x open row 1 at 40,90 152x20 seen 40,90 152x20
+  a3y open row 2 at 40,110 152x20 seen 40,110 152x20
+  b open chosen row 1 at 0,20 192x24 seen 0,20 192x24 made 0,20 192x24
+  c open row 2 at 0,44 192x20 seen 0,44 192x20 made 0,44 192x20
+  d row 3 at 0,64 192x20 seen 0,64 192x20 made 0,64 192x20
+  d1 open row 3 at 20,214 172x20 seen 20,214 172x20
+  d2 open row 3 at 20,234 172x20 seen 20,234 172x20
+  d3 open row 3 at 20,254 172x20 seen 20,254 172x20
+  d4 open row 3 at 20,274 172x20 seen 20,274 172x20
+  d5 open row 3 at 20,294 172x20 seen 20,294 172x20
+  e open row 4 at 0,84 192x30 seen 0,84 192x30 made 0,84 192x30
+  f open row 5 at 0,114 192x20 seen 0,114 192x20 made 0,114 192x20
+  g open row 6 at 0,134 192x80 seen 0,134 192x80 made 0,134 192x20
+  g1 open row 7 at 20,154 172x20 seen 20,154 172x20 made 0,154 192x20
+  g2 open row 8 at 20,174 172x40 seen 20,174 172x40
+  h open row 9 at 0,214 192x20 seen 0,214 192x20
+open buttons shown: content 0,0 192x234 view 0,0 rows 10 chosen 1 b
+  root open row 0 at 0,-20 192x254 seen 0,-20 192x254
+  a row 0 at 20,0 172x20 seen 20,0 172x20 made 0,0 192x20
+  a1 open row 0 at 40,20 152x20 seen 40,20 152x20
+  a2 open row 0 at 40,40 152x30 seen 40,40 152x30
+  a3 open row 0 at 40,70 152x60 seen 40,70 152x60
+  a3x open row 1 at 60,90 132x20 seen 60,90 132x20
+  a3y open row 2 at 60,110 132x20 seen 60,110 132x20
+  b open chosen row 1 at 20,20 172x24 seen 20,20 172x24 made 0,20 192x24
+  c open row 2 at 20,44 172x20 seen 20,44 172x20 made 0,44 192x20
+  d row 3 at 20,64 172x20 seen 20,64 172x20 made 0,64 192x20
+  d1 open row 3 at 40,214 152x20 seen 40,214 152x20
+  d2 open row 3 at 40,234 152x20 seen 40,234 152x20
+  d3 open row 3 at 40,254 152x20 seen 40,254 152x20
+  d4 open row 3 at 40,274 152x20 seen 40,274 152x20
+  d5 open row 3 at 40,294 152x20 seen 40,294 152x20
+  e open row 4 at 20,84 172x30 seen 20,84 172x30 made 0,84 192x30
+  f open row 5 at 20,114 172x20 seen 20,114 172x20 made 0,114 192x20
+  g open row 6 at 20,134 172x80 seen 20,134 172x80 made 0,134 192x20
+  g1 open row 7 at 40,154 152x20 seen 40,154 152x20 made 0,154 192x20
+  g2 open row 8 at 40,174 152x40 seen 40,174 152x40
+  h open row 9 at 20,214 172x20 seen 20,214 172x20
+indent 33: content 0,0 192x234 view 0,0 rows 10 chosen 1 b
+  root open row 0 at 0,-20 192x254 seen 0,-20 192x254
+  a row 0 at 33,0 159x20 seen 33,0 159x20 made 0,0 192x20
+  a1 open row 0 at 66,20 126x20 seen 66,20 126x20
+  a2 open row 0 at 66,40 126x30 seen 66,40 126x30
+  a3 open row 0 at 66,70 126x60 seen 66,70 126x60
+  a3x open row 1 at 99,90 93x20 seen 99,90 93x20
+  a3y open row 2 at 99,110 93x20 seen 99,110 93x20
+  b open chosen row 1 at 33,20 159x24 seen 33,20 159x24 made 0,20 192x24
+  c open row 2 at 33,44 159x20 seen 33,44 159x20 made 0,44 192x20
+  d row 3 at 33,64 159x20 seen 33,64 159x20 made 0,64 192x20
+  d1 open row 3 at 66,214 126x20 seen 66,214 126x20
+  d2 open row 3 at 66,234 126x20 seen 66,234 126x20
+  d3 open row 3 at 66,254 126x20 seen 66,254 126x20
+  d4 open row 3 at 66,274 126x20 seen 66,274 126x20
+  d5 open row 3 at 66,294 126x20 seen 66,294 126x20
+  e open row 4 at 33,84 159x30 seen 33,84 159x30 made 0,84 192x30
+  f open row 5 at 33,114 159x20 seen 33,114 159x20 made 0,114 192x20
+  g open row 6 at 33,134 159x80 seen 33,134 159x80 made 0,134 192x20
+  g1 open row 7 at 66,154 126x20 seen 66,154 126x20 made 0,154 192x20
+  g2 open row 8 at 66,174 126x40 seen 66,174 126x40
+  h open row 9 at 33,214 159x20 seen 33,214 159x20
+made 140 by 90: content 0,0 132x234 view 0,0 rows 10 chosen 1 b
+  root open row 0 at 0,-20 132x254 seen 0,-20 132x254
+  a row 0 at 33,0 99x20 seen 33,0 99x20 made 0,0 132x20
+  a1 open row 0 at 66,20 66x20 seen 66,20 66x20
+  a2 open row 0 at 66,40 66x30 seen 66,40 66x30
+  a3 open row 0 at 66,70 66x60 seen 66,70 66x60
+  a3x open row 1 at 99,90 33x20 seen 99,90 33x20
+  a3y open row 2 at 99,110 33x20 seen 99,110 33x20
+  b open chosen row 1 at 33,20 99x24 seen 33,20 99x24 made 0,20 132x24
+  c open row 2 at 33,44 99x20 seen 33,44 99x20 made 0,44 132x20
+  d row 3 at 33,64 99x20 seen 33,64 99x20 made 0,64 132x20
+  d1 open row 3 at 66,214 66x20 seen 66,214 66x20
+  d2 open row 3 at 66,234 66x20 seen 66,234 66x20
+  d3 open row 3 at 66,254 66x20 seen 66,254 66x20
+  d4 open row 3 at 66,274 66x20 seen 66,274 66x20
+  d5 open row 3 at 66,294 66x20 seen 66,294 66x20
+  e open row 4 at 33,84 99x30 seen 33,84 99x30 made 0,84 132x30
+  f open row 5 at 33,114 99x20 seen 33,114 99x20 made 0,114 132x20
+  g open row 6 at 33,134 99x80 seen 33,134 99x80 made 0,134 132x20
+  g1 open row 7 at 66,154 66x20 seen 66,154 66x20
+  g2 open row 8 at 66,174 66x40 seen 66,174 66x40
+  h open row 9 at 33,214 99x20 seen 33,214 99x20
+key page down (taken): content 0,-44 132x234 view 0,44 rows 10 chosen 1 f
+  root open row 0 at 0,-20 132x254 seen 0,-64 132x254
+  a row 0 at 33,0 99x20 seen 33,-44 99x20 made 0,0 132x20
+  a1 open row 0 at 66,20 66x20 seen 66,-24 66x20
+  a2 open row 0 at 66,40 66x30 seen 66,-4 66x30
+  a3 open row 0 at 66,70 66x60 seen 66,26 66x60
+  a3x open row 1 at 99,90 33x20 seen 99,46 33x20
+  a3y open row 2 at 99,110 33x20 seen 99,66 33x20
+  b open row 1 at 33,20 99x24 seen 33,-24 99x24 made 0,20 132x24
+  c open row 2 at 33,44 99x20 seen 33,0 99x20 made 0,44 132x20
+  d row 3 at 33,64 99x20 seen 33,20 99x20 made 0,64 132x20
+  d1 open row 3 at 66,214 66x20 seen 66,170 66x20
+  d2 open row 3 at 66,234 66x20 seen 66,190 66x20
+  d3 open row 3 at 66,254 66x20 seen 66,210 66x20
+  d4 open row 3 at 66,274 66x20 seen 66,230 66x20
+  d5 open row 3 at 66,294 66x20 seen 66,250 66x20
+  e open row 4 at 33,84 99x30 seen 33,40 99x30 made 0,84 132x30
+  f open chosen row 5 at 33,114 99x20 seen 33,70 99x20 made 0,114 132x20
+  g open row 6 at 33,134 99x80 seen 33,90 99x80 made 0,134 132x20
+  g1 open row 7 at 66,154 66x20 seen 66,110 66x20 made 0,154 132x20
+  g2 open row 8 at 66,174 66x40 seen 66,130 66x40 made 0,174 132x40
+  h open row 9 at 33,214 99x20 seen 33,170 99x20
+an item added to the root: content 0,-44 132x280 view 0,44 rows 12 chosen 1 f
+  root open row 0 at 0,-20 132x300 seen 0,-64 132x300
+  a row 0 at 33,0 99x20 seen 33,-44 99x20 made 0,0 132x20
+  a1 open row 0 at 66,20 66x20 seen 66,-24 66x20
+  a2 open row 0 at 66,40 66x30 seen 66,-4 66x30
+  a3 open row 0 at 66,70 66x60 seen 66,26 66x60
+  a3x open row 1 at 99,90 33x20 seen 99,46 33x20
+  a3y open row 2 at 99,110 33x20 seen 99,66 33x20
+  b open row 1 at 33,20 99x24 seen 33,-24 99x24 made 0,20 132x24
+  new open row 2 at 33,44 99x46 seen 33,0 99x46 made 0,44 132x26
+  new1 open row 3 at 66,70 66x20 seen 66,26 66x20 made 0,70 132x20
+  c open row 4 at 33,90 99x20 seen 33,46 99x20 made 0,90 132x20
+  d row 5 at 33,110 99x20 seen 33,66 99x20 made 0,110 132x20
+  d1 open row 5 at 66,214 66x20 seen 66,170 66x20
+  d2 open row 5 at 66,234 66x20 seen 66,190 66x20
+  d3 open row 5 at 66,254 66x20 seen 66,210 66x20
+  d4 open row 5 at 66,274 66x20 seen 66,230 66x20
+  d5 open row 5 at 66,294 66x20 seen 66,250 66x20
+  e open row 6 at 33,130 99x30 seen 33,86 99x30 made 0,130 132x30
+  f open chosen row 7 at 33,160 99x20 seen 33,116 99x20 made 0,160 132x20
+  g open row 8 at 33,180 99x80 seen 33,136 99x80 made 0,180 132x20
+  g1 open row 9 at 66,200 66x20 seen 66,156 66x20
+  g2 open row 10 at 66,220 66x40 seen 66,176 66x40
+  h open row 11 at 33,260 99x20 seen 33,216 99x20
+the first item removed: content 0,-44 132x260 view 0,44 rows 11 chosen 1 f
+  root open row 0 at 0,-20 132x280 seen 0,-64 132x280
+  b open row 0 at 33,0 99x24 seen 33,-44 99x24 made 0,0 132x24
+  new open row 1 at 33,24 99x46 seen 33,-20 99x46 made 0,24 132x26
+  new1 open row 2 at 66,50 66x20 seen 66,6 66x20 made 0,50 132x20
+  c open row 3 at 33,70 99x20 seen 33,26 99x20 made 0,70 132x20
+  d row 4 at 33,90 99x20 seen 33,46 99x20 made 0,90 132x20
+  d1 open row 4 at 66,214 66x20 seen 66,170 66x20
+  d2 open row 4 at 66,234 66x20 seen 66,190 66x20
+  d3 open row 4 at 66,254 66x20 seen 66,210 66x20
+  d4 open row 4 at 66,274 66x20 seen 66,230 66x20
+  d5 open row 4 at 66,294 66x20 seen 66,250 66x20
+  e open row 5 at 33,110 99x30 seen 33,66 99x30 made 0,110 132x30
+  f open chosen row 6 at 33,140 99x20 seen 33,96 99x20 made 0,140 132x20
+  g open row 7 at 33,160 99x80 seen 33,116 99x80 made 0,160 132x20
+  g1 open row 8 at 66,180 66x20 seen 66,136 66x20
+  g2 open row 9 at 66,200 66x40 seen 66,156 66x40
+  h open row 10 at 33,240 99x20 seen 33,196 99x20
+closed by default: content 0,-44 132x240 view 0,44 rows 10 chosen 1 f
+  root open row 0 at 0,-20 132x260 seen 0,-64 132x260
+  b open row 0 at 33,0 99x24 seen 33,-44 99x24 made 0,0 132x24
+  new row 1 at 33,24 99x26 seen 33,-20 99x26 made 0,24 132x26
+  new1 row 1 at 66,50 66x20 seen 66,6 66x20
+  c row 2 at 33,50 99x20 seen 33,6 99x20 made 0,50 132x20
+  d row 3 at 33,70 99x20 seen 33,26 99x20 made 0,70 132x20
+  d1 row 3 at 66,214 66x20 seen 66,170 66x20
+  d2 row 3 at 66,234 66x20 seen 66,190 66x20
+  d3 row 3 at 66,254 66x20 seen 66,210 66x20
+  d4 row 3 at 66,274 66x20 seen 66,230 66x20
+  d5 row 3 at 66,294 66x20 seen 66,250 66x20
+  e open row 4 at 33,90 99x30 seen 33,46 99x30 made 0,90 132x30
+  f chosen row 5 at 33,120 99x20 seen 33,76 99x20 made 0,120 132x20
+  g open row 6 at 33,140 99x80 seen 33,96 99x80 made 0,140 132x20
+  g1 row 7 at 66,160 66x20 seen 66,116 66x20 made 0,160 132x20
+  g2 row 8 at 66,180 66x40 seen 66,136 66x40
+  h row 9 at 33,220 99x20 seen 33,176 99x20

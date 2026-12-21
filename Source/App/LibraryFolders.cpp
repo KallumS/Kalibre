@@ -1,23 +1,24 @@
 #include "LibraryFolders.h"
+#include "OwnTypes.h"
+#include "Pen.h"
 
 namespace kal
 {
-using namespace juce;
 
 LibraryFoldersView::LibraryFoldersView (LibraryView& v) : library (v)
 {
-    setTitle ("Library Folders");
+    describe (kf::ui::Role::none, "Library Folders");
     list.setModel (this);
     list.setRowHeight (theme::px (30));
     list.setOutlineThickness (1);
     list.setTitle ("Folders");
-    addAndMakeVisible (list);
-    for (auto* b : { &add, &removeButton, &again }) addAndMakeVisible (b);
+    jucePart.add (list);
+    for (auto* b : { &add, &removeButton, &again }) jucePart.add (*b);
     add.onClick = [this] { library.chooseFolders ([this] { refresh(); }); };
     removeButton.onClick = [this] { remove (list.getSelectedRow()); };
     again.onClick = [this] { library.rescan(); };
     removeButton.setEnabled (false);
-    startTimerHz (4);
+    startTimer (250);
 }
 
 LibraryFoldersView::~LibraryFoldersView() { list.setModel (nullptr); }
@@ -43,38 +44,39 @@ void LibraryFoldersView::remove (int row)
 
 int LibraryFoldersView::getNumRows() { return (int) library.settings().folders.size(); }
 
-void LibraryFoldersView::paintListBoxItem (int row, Graphics& g, int w, int h, bool selected)
+void LibraryFoldersView::paintListBoxItem (int row, Pen& g, int w, int h, bool selected)
 {
     const auto& folders = library.settings().folders;
     if (row < 0 || row >= (int) folders.size()) return;
     if (selected) { g.setColour (theme::rule); g.fillRect (0, 0, w, h); }
-    const File f (folders[(size_t) row]);
+    const kf::File f (folders[(size_t) row]);
     g.setColour (f.isDirectory() ? theme::text : theme::textSecondary);
     g.setFont (theme::font());
-    g.drawText (f.getFullPathName() + (f.isDirectory() ? String() : String ("  (not found)")), 10, 0, w - 20, h, Justification::centredLeft, true);
+    g.drawText (f.getFullPathName() + (f.isDirectory() ? kf::String() : kf::String ("  (not found)")), 10, 0, w - 20, h, kf::draw::centredLeft, true);
 }
 
-void LibraryFoldersView::paint (Graphics& g)
+void LibraryFoldersView::paint (kf::draw::Canvas& canvas)
 {
+    Pen g (canvas);
     g.fillAll (theme::ground);
     g.setColour (theme::text);
     g.setFont (theme::font());
-    auto r = getLocalBounds().reduced (theme::px (16));
+    auto r = uikf::area (*this).reduced (theme::px (16));
     g.drawFittedText ("Kalibre looks through these folders, and every folder inside them, for samples and MIDI files to list in the browser's "
-                      "Sounds tab. Nothing else on this " + String (ui::words().computer) + " is looked through.",
-                      r.removeFromTop (theme::px (40)), Justification::topLeft, 3);
+                      "Sounds tab. Nothing else on this " + kf::String (ui::words().computer) + " is looked through.",
+                      r.removeFromTop (theme::px (40)), kf::draw::topLeft, 3);
     g.setColour (theme::textSecondary);
     g.setFont (theme::font (theme::smallPoints));
     const auto& sc = library.scanner();
-    const String state = sc.scanning() ? (sc.filesToRead() > 0 ? "Reading new sounds: " + String (sc.filesRead()) + " of " + String (sc.filesToRead())
-                                                               : "Checking " + String (sc.filesFound()) + " sounds for changes")
-                                       : String ((int) sc.index().items.size()) + " sounds found";
-    g.drawText (state, again.getRight() + theme::px (12), again.getY(), getWidth() - again.getRight() - theme::px (28), again.getHeight(), Justification::centredLeft, true);
+    const kf::String state = sc.scanning() ? (sc.filesToRead() > 0 ? "Reading new sounds: " + kf::String (sc.filesRead()) + " of " + kf::String (sc.filesToRead())
+                                                               : "Checking " + kf::String (sc.filesFound()) + " sounds for changes")
+                                       : kf::String ((int) sc.index().items.size()) + " sounds found";
+    g.drawText (state, again.getRight() + theme::px (12), again.getY(), getWidth() - again.getRight() - theme::px (28), again.getHeight(), kf::draw::centredLeft, true);
 }
 
 void LibraryFoldersView::resized()
 {
-    auto r = getLocalBounds().reduced (theme::px (16));
+    auto r = uikf::area (*this).reduced (theme::px (16));
     r.removeFromTop (theme::px (48));
     auto buttons = r.removeFromBottom (theme::px (28));
     r.removeFromBottom (theme::px (10));
@@ -87,23 +89,9 @@ void LibraryFoldersView::resized()
 }
 
 LibraryFoldersWindow::LibraryFoldersWindow (LibraryView& v)
-    : DocumentWindow ("Library Folders", theme::ground, DocumentWindow::closeButton)
+    : SettingsWindow ("Library Folders", std::make_unique<LibraryFoldersView> (v), 640, 380, 480, 300)
 {
-    setUsingNativeTitleBar (true);
-    setContentOwned (new LibraryFoldersView (v), false);
-    setResizable (true, false);
-    setResizeLimits (480, 300, 10000, 10000);
-    setSize (640, 380);
-}
-
-bool LibraryFoldersWindow::keyPressed (const KeyPress& k)
-{
-    if (k == KeyPress ('w', ModifierKeys::commandModifier, 0) || k.getKeyCode() == KeyPress::escapeKey)
-    {
-        setVisible (false);
-        return true;
-    }
-    return DocumentWindow::keyPressed (k);
+    folders = &dynamic_cast<LibraryFoldersView&> (content());
 }
 
 } // namespace kal

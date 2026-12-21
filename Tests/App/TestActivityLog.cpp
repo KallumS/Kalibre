@@ -1,27 +1,29 @@
 // The activity log (decision 0135): what was done in a song, kept beside it
 // as text, for record labels that ask for evidence it was made by hand.
 #include "Check.h"
+#include "Clock.h"
+#include "Files.h"
+#include "Text.h"
 #include "Controller.h"
 #include "Edit.h"
 #include "Engine.h"
 #include "PluginManager.h"
 #include "AgentTools.h"
-#include "MainComponent.h"
+#include "MainHeld.h"   // the main view in a window of Kalibre's own (0199 layer 7, piece 8, step c)
 #include "Theme.h"
 
 using namespace kal;
-using namespace juce;
 
 namespace
 {
-File songFolder (const String& name)
+kf::File songFolder (const kf::String& name)
 {
-    auto dir = File::getSpecialLocation (File::tempDirectory).getChildFile ("kalibre-activity-" + name);
+    auto dir = kf::File::getSpecialLocation (kf::File::tempDirectory).getChildFile ("kalibre-activity-" + name);
     dir.deleteRecursively();
     dir.createDirectory();
     return dir;
 }
-int count (const String& text, const String& what)
+int count (const kf::String& text, const kf::String& what)
 {
     int n = 0;
     for (int at = text.indexOf (what); at >= 0; at = text.indexOf (at + 1, what)) ++n;
@@ -52,7 +54,7 @@ TEST ("activity log: saving writes what was done beside the song, each edit, und
     CHECK (text.contains ("Redo      Add Track"));
     CHECK (text.contains ("Save      Saved My Song"));
     // Each line starts with when: the date and time.
-    const auto today = Time::getCurrentTime().formatted ("%Y-%m-%d");
+    const auto today = kf::Time::now().formatted ("%Y-%m-%d");
     CHECK (count (text, today + " ") >= 5);
 
     // Another edit, saved again: added after, nothing written twice.
@@ -75,8 +77,7 @@ TEST ("activity log: an AI agent's edits say so; playing and stopping are there;
     c.setKeepActivityLog (true);
     c.newProject();
     theme::LookAndFeel look;
-    LookAndFeel::setDefaultLookAndFeel (&look);
-    auto window = std::make_unique<MainComponent> (c);   // it shows an export's progress
+    auto window = std::make_unique<testing::MainHeld> (c);   // it shows an export's progress
     window->setSize (1440, 900);
     auto server = makeAgentServer (c);
     server->handle (R"({"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"create_track","arguments":{"name":"Strings"}}})");
@@ -93,7 +94,6 @@ TEST ("activity log: an AI agent's edits say so; playing and stopping are there;
     CHECK (text.contains ("Stop      "));
     CHECK (! text.contains ("%"));
     window.reset();
-    LookAndFeel::setDefaultLookAndFeel (nullptr);
     c.setKeepActivityLog (was);
 }
 

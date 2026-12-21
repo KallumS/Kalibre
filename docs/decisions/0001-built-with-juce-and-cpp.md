@@ -11,3 +11,7 @@ C++20 with JUCE 9.0.5, fetched by CMake at a fixed tag. Lua 5.4 is built in for 
 ## Consequences
 
 JUCE is AGPLv3, as Kalibre is. Selling a closed build would need a JUCE licence. CLAP isn't hosted by JUCE, so Kalibre hosts it itself (0021).
+
+## Amended 21 December 2026
+
+JUCE has gone (Build 916, 0199), and the parts of Kalibre written after JUCE's code have been written again for Kalibre (0201). Kalibre is now under the GNU General Public License, version 3, the musician's choice, not the AGPLv3.

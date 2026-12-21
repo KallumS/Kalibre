@@ -1,0 +1,415 @@
+== opened
+size 428x300
+words 'Bore (Cylinder to Cone)' placed 34 @20,0 100x40
+words '' placed 33 @378,0 50x40
+slider 0.000000 of 0..1 by 0.00000000 default 0.000000 @126,10 172x20
+words '0.00' placed 36 @298,10 80x20
+words 'Reed (Lips to Double Reed)' placed 34 @20,40 100x40
+words '' placed 33 @378,40 50x40
+slider 0.000000 of 0..1 by 0.00000000 default 0.000000 @126,50 172x20
+words '0.00' placed 36 @298,50 80x20
+words 'Breath' placed 34 @20,80 100x40
+words ' Pa' placed 33 @378,80 50x40
+slider 0.485714 of 0..1 by 0.00000000 default 0.485714 @126,90 172x20
+words '4200 Pa' placed 36 @298,90 80x20
+words 'Attack' placed 34 @20,120 100x40
+words ' s' placed 33 @378,120 50x40
+slider 0.289838 of 0..1 by 0.00000000 default 0.289838 @126,130 172x20
+words '0.05 s' placed 36 @298,130 80x20
+words 'Release' placed 34 @20,160 100x40
+words ' s' placed 33 @378,160 50x40
+slider 0.319376 of 0..1 by 0.00000000 default 0.319376 @126,170 172x20
+words '0.12 s' placed 36 @298,170 80x20
+words 'Slide Time' placed 34 @20,200 100x40
+words ' s' placed 33 @378,200 50x40
+slider 0.355546 of 0..1 by 0.00000000 default 0.355546 @126,210 172x20
+words '0.08 s' placed 36 @298,210 80x20
+words 'Volume' placed 34 @20,240 100x40
+words ' dB' placed 33 @378,240 50x40
+slider 0.777778 of 0..1 by 0.00000000 default 0.777778 @126,250 172x20
+words '-6.00 dB' placed 36 @298,250 80x20
+== every row
+size 428x600
+words 'Bore (Cylinder to Cone)' placed 34 @20,0 100x40
+words '' placed 33 @378,0 50x40
+slider 0.000000 of 0..1 by 0.00000000 default 0.000000 @126,10 172x20
+words '0.00' placed 36 @298,10 80x20
+words 'Reed (Lips to Double Reed)' placed 34 @20,40 100x40
+words '' placed 33 @378,40 50x40
+slider 0.000000 of 0..1 by 0.00000000 default 0.000000 @126,50 172x20
+words '0.00' placed 36 @298,50 80x20
+words 'Breath' placed 34 @20,80 100x40
+words ' Pa' placed 33 @378,80 50x40
+slider 0.485714 of 0..1 by 0.00000000 default 0.485714 @126,90 172x20
+words '4200 Pa' placed 36 @298,90 80x20
+words 'Attack' placed 34 @20,120 100x40
+words ' s' placed 33 @378,120 50x40
+slider 0.289838 of 0..1 by 0.00000000 default 0.289838 @126,130 172x20
+words '0.05 s' placed 36 @298,130 80x20
+words 'Release' placed 34 @20,160 100x40
+words ' s' placed 33 @378,160 50x40
+slider 0.319376 of 0..1 by 0.00000000 default 0.319376 @126,170 172x20
+words '0.12 s' placed 36 @298,170 80x20
+words 'Slide Time' placed 34 @20,200 100x40
+words ' s' placed 33 @378,200 50x40
+slider 0.355546 of 0..1 by 0.00000000 default 0.355546 @126,210 172x20
+words '0.08 s' placed 36 @298,210 80x20
+words 'Volume' placed 34 @20,240 100x40
+words ' dB' placed 33 @378,240 50x40
+slider 0.777778 of 0..1 by 0.00000000 default 0.777778 @126,250 172x20
+words '-6.00 dB' placed 36 @298,250 80x20
+== control 0 used
+slider
+begin 0
+value 0 0.73000
+end 0
+0.73000
+0.00000
+0.48571
+0.28984
+0.31938
+0.35555
+0.77778
+size 428x600
+words 'Bore (Cylinder to Cone)' placed 34 @20,0 100x40
+words '' placed 33 @378,0 50x40
+slider 0.730000 of 0..1 by 0.00000000 default 0.000000 @126,10 172x20
+words '0.73' placed 36 @298,10 80x20
+words 'Reed (Lips to Double Reed)' placed 34 @20,40 100x40
+words '' placed 33 @378,40 50x40
+slider 0.000000 of 0..1 by 0.00000000 default 0.000000 @126,50 172x20
+words '0.00' placed 36 @298,50 80x20
+words 'Breath' placed 34 @20,80 100x40
+words ' Pa' placed 33 @378,80 50x40
+slider 0.485714 of 0..1 by 0.00000000 default 0.485714 @126,90 172x20
+words '4200 Pa' placed 36 @298,90 80x20
+words 'Attack' placed 34 @20,120 100x40
+words ' s' placed 33 @378,120 50x40
+slider 0.289838 of 0..1 by 0.00000000 default 0.289838 @126,130 172x20
+words '0.05 s' placed 36 @298,130 80x20
+words 'Release' placed 34 @20,160 100x40
+words ' s' placed 33 @378,160 50x40
+slider 0.319376 of 0..1 by 0.00000000 default 0.319376 @126,170 172x20
+words '0.12 s' placed 36 @298,170 80x20
+words 'Slide Time' placed 34 @20,200 100x40
+words ' s' placed 33 @378,200 50x40
+slider 0.355546 of 0..1 by 0.00000000 default 0.355546 @126,210 172x20
+words '0.08 s' placed 36 @298,210 80x20
+words 'Volume' placed 34 @20,240 100x40
+words ' dB' placed 33 @378,240 50x40
+slider 0.777778 of 0..1 by 0.00000000 default 0.777778 @126,250 172x20
+words '-6.00 dB' placed 36 @298,250 80x20
+== control 1 used
+slider
+begin 1
+value 1 0.73000
+end 1
+0.00000
+0.73000
+0.48571
+0.28984
+0.31938
+0.35555
+0.77778
+size 428x600
+words 'Bore (Cylinder to Cone)' placed 34 @20,0 100x40
+words '' placed 33 @378,0 50x40
+slider 0.000000 of 0..1 by 0.00000000 default 0.000000 @126,10 172x20
+words '0.00' placed 36 @298,10 80x20
+words 'Reed (Lips to Double Reed)' placed 34 @20,40 100x40
+words '' placed 33 @378,40 50x40
+slider 0.730000 of 0..1 by 0.00000000 default 0.000000 @126,50 172x20
+words '0.73' placed 36 @298,50 80x20
+words 'Breath' placed 34 @20,80 100x40
+words ' Pa' placed 33 @378,80 50x40
+slider 0.485714 of 0..1 by 0.00000000 default 0.485714 @126,90 172x20
+words '4200 Pa' placed 36 @298,90 80x20
+words 'Attack' placed 34 @20,120 100x40
+words ' s' placed 33 @378,120 50x40
+slider 0.289838 of 0..1 by 0.00000000 default 0.289838 @126,130 172x20
+words '0.05 s' placed 36 @298,130 80x20
+words 'Release' placed 34 @20,160 100x40
+words ' s' placed 33 @378,160 50x40
+slider 0.319376 of 0..1 by 0.00000000 default 0.319376 @126,170 172x20
+words '0.12 s' placed 36 @298,170 80x20
+words 'Slide Time' placed 34 @20,200 100x40
+words ' s' placed 33 @378,200 50x40
+slider 0.355546 of 0..1 by 0.00000000 default 0.355546 @126,210 172x20
+words '0.08 s' placed 36 @298,210 80x20
+words 'Volume' placed 34 @20,240 100x40
+words ' dB' placed 33 @378,240 50x40
+slider 0.777778 of 0..1 by 0.00000000 default 0.777778 @126,250 172x20
+words '-6.00 dB' placed 36 @298,250 80x20
+== control 2 used
+slider
+begin 2
+value 2 0.73000
+end 2
+0.00000
+0.00000
+0.73000
+0.28984
+0.31938
+0.35555
+0.77778
+size 428x600
+words 'Bore (Cylinder to Cone)' placed 34 @20,0 100x40
+words '' placed 33 @378,0 50x40
+slider 0.000000 of 0..1 by 0.00000000 default 0.000000 @126,10 172x20
+words '0.00' placed 36 @298,10 80x20
+words 'Reed (Lips to Double Reed)' placed 34 @20,40 100x40
+words '' placed 33 @378,40 50x40
+slider 0.000000 of 0..1 by 0.00000000 default 0.000000 @126,50 172x20
+words '0.00' placed 36 @298,50 80x20
+words 'Breath' placed 34 @20,80 100x40
+words ' Pa' placed 33 @378,80 50x40
+slider 0.730000 of 0..1 by 0.00000000 default 0.485714 @126,90 172x20
+words '5055 Pa' placed 36 @298,90 80x20
+words 'Attack' placed 34 @20,120 100x40
+words ' s' placed 33 @378,120 50x40
+slider 0.289838 of 0..1 by 0.00000000 default 0.289838 @126,130 172x20
+words '0.05 s' placed 36 @298,130 80x20
+words 'Release' placed 34 @20,160 100x40
+words ' s' placed 33 @378,160 50x40
+slider 0.319376 of 0..1 by 0.00000000 default 0.319376 @126,170 172x20
+words '0.12 s' placed 36 @298,170 80x20
+words 'Slide Time' placed 34 @20,200 100x40
+words ' s' placed 33 @378,200 50x40
+slider 0.355546 of 0..1 by 0.00000000 default 0.355546 @126,210 172x20
+words '0.08 s' placed 36 @298,210 80x20
+words 'Volume' placed 34 @20,240 100x40
+words ' dB' placed 33 @378,240 50x40
+slider 0.777778 of 0..1 by 0.00000000 default 0.777778 @126,250 172x20
+words '-6.00 dB' placed 36 @298,250 80x20
+== control 3 used
+slider
+begin 3
+value 3 0.73000
+end 3
+0.00000
+0.00000
+0.48571
+0.73000
+0.31938
+0.35555
+0.77778
+size 428x600
+words 'Bore (Cylinder to Cone)' placed 34 @20,0 100x40
+words '' placed 33 @378,0 50x40
+slider 0.000000 of 0..1 by 0.00000000 default 0.000000 @126,10 172x20
+words '0.00' placed 36 @298,10 80x20
+words 'Reed (Lips to Double Reed)' placed 34 @20,40 100x40
+words '' placed 33 @378,40 50x40
+slider 0.000000 of 0..1 by 0.00000000 default 0.000000 @126,50 172x20
+words '0.00' placed 36 @298,50 80x20
+words 'Breath' placed 34 @20,80 100x40
+words ' Pa' placed 33 @378,80 50x40
+slider 0.485714 of 0..1 by 0.00000000 default 0.485714 @126,90 172x20
+words '4200 Pa' placed 36 @298,90 80x20
+words 'Attack' placed 34 @20,120 100x40
+words ' s' placed 33 @378,120 50x40
+slider 0.730000 of 0..1 by 0.00000000 default 0.289838 @126,130 172x20
+words '0.46 s' placed 36 @298,130 80x20
+words 'Release' placed 34 @20,160 100x40
+words ' s' placed 33 @378,160 50x40
+slider 0.319376 of 0..1 by 0.00000000 default 0.319376 @126,170 172x20
+words '0.12 s' placed 36 @298,170 80x20
+words 'Slide Time' placed 34 @20,200 100x40
+words ' s' placed 33 @378,200 50x40
+slider 0.355546 of 0..1 by 0.00000000 default 0.355546 @126,210 172x20
+words '0.08 s' placed 36 @298,210 80x20
+words 'Volume' placed 34 @20,240 100x40
+words ' dB' placed 33 @378,240 50x40
+slider 0.777778 of 0..1 by 0.00000000 default 0.777778 @126,250 172x20
+words '-6.00 dB' placed 36 @298,250 80x20
+== control 4 used
+slider
+begin 4
+value 4 0.73000
+end 4
+0.00000
+0.00000
+0.48571
+0.28984
+0.73000
+0.35555
+0.77778
+size 428x600
+words 'Bore (Cylinder to Cone)' placed 34 @20,0 100x40
+words '' placed 33 @378,0 50x40
+slider 0.000000 of 0..1 by 0.00000000 default 0.000000 @126,10 172x20
+words '0.00' placed 36 @298,10 80x20
+words 'Reed (Lips to Double Reed)' placed 34 @20,40 100x40
+words '' placed 33 @378,40 50x40
+slider 0.000000 of 0..1 by 0.00000000 default 0.000000 @126,50 172x20
+words '0.00' placed 36 @298,50 80x20
+words 'Breath' placed 34 @20,80 100x40
+words ' Pa' placed 33 @378,80 50x40
+slider 0.485714 of 0..1 by 0.00000000 default 0.485714 @126,90 172x20
+words '4200 Pa' placed 36 @298,90 80x20
+words 'Attack' placed 34 @20,120 100x40
+words ' s' placed 33 @378,120 50x40
+slider 0.289838 of 0..1 by 0.00000000 default 0.289838 @126,130 172x20
+words '0.05 s' placed 36 @298,130 80x20
+words 'Release' placed 34 @20,160 100x40
+words ' s' placed 33 @378,160 50x40
+slider 0.730000 of 0..1 by 0.00000000 default 0.319376 @126,170 172x20
+words '0.91 s' placed 36 @298,170 80x20
+words 'Slide Time' placed 34 @20,200 100x40
+words ' s' placed 33 @378,200 50x40
+slider 0.355546 of 0..1 by 0.00000000 default 0.355546 @126,210 172x20
+words '0.08 s' placed 36 @298,210 80x20
+words 'Volume' placed 34 @20,240 100x40
+words ' dB' placed 33 @378,240 50x40
+slider 0.777778 of 0..1 by 0.00000000 default 0.777778 @126,250 172x20
+words '-6.00 dB' placed 36 @298,250 80x20
+== control 5 used
+slider
+begin 5
+value 5 0.73000
+end 5
+0.00000
+0.00000
+0.48571
+0.28984
+0.31938
+0.73000
+0.77778
+size 428x600
+words 'Bore (Cylinder to Cone)' placed 34 @20,0 100x40
+words '' placed 33 @378,0 50x40
+slider 0.000000 of 0..1 by 0.00000000 default 0.000000 @126,10 172x20
+words '0.00' placed 36 @298,10 80x20
+words 'Reed (Lips to Double Reed)' placed 34 @20,40 100x40
+words '' placed 33 @378,40 50x40
+slider 0.000000 of 0..1 by 0.00000000 default 0.000000 @126,50 172x20
+words '0.00' placed 36 @298,50 80x20
+words 'Breath' placed 34 @20,80 100x40
+words ' Pa' placed 33 @378,80 50x40
+slider 0.485714 of 0..1 by 0.00000000 default 0.485714 @126,90 172x20
+words '4200 Pa' placed 36 @298,90 80x20
+words 'Attack' placed 34 @20,120 100x40
+words ' s' placed 33 @378,120 50x40
+slider 0.289838 of 0..1 by 0.00000000 default 0.289838 @126,130 172x20
+words '0.05 s' placed 36 @298,130 80x20
+words 'Release' placed 34 @20,160 100x40
+words ' s' placed 33 @378,160 50x40
+slider 0.319376 of 0..1 by 0.00000000 default 0.319376 @126,170 172x20
+words '0.12 s' placed 36 @298,170 80x20
+words 'Slide Time' placed 34 @20,200 100x40
+words ' s' placed 33 @378,200 50x40
+slider 0.730000 of 0..1 by 0.00000000 default 0.355546 @126,210 172x20
+words '0.46 s' placed 36 @298,210 80x20
+words 'Volume' placed 34 @20,240 100x40
+words ' dB' placed 33 @378,240 50x40
+slider 0.777778 of 0..1 by 0.00000000 default 0.777778 @126,250 172x20
+words '-6.00 dB' placed 36 @298,250 80x20
+== control 6 used
+slider
+begin 6
+value 6 0.21000
+end 6
+0.00000
+0.00000
+0.48571
+0.28984
+0.31938
+0.35555
+0.21000
+size 428x600
+words 'Bore (Cylinder to Cone)' placed 34 @20,0 100x40
+words '' placed 33 @378,0 50x40
+slider 0.000000 of 0..1 by 0.00000000 default 0.000000 @126,10 172x20
+words '0.00' placed 36 @298,10 80x20
+words 'Reed (Lips to Double Reed)' placed 34 @20,40 100x40
+words '' placed 33 @378,40 50x40
+slider 0.000000 of 0..1 by 0.00000000 default 0.000000 @126,50 172x20
+words '0.00' placed 36 @298,50 80x20
+words 'Breath' placed 34 @20,80 100x40
+words ' Pa' placed 33 @378,80 50x40
+slider 0.485714 of 0..1 by 0.00000000 default 0.485714 @126,90 172x20
+words '4200 Pa' placed 36 @298,90 80x20
+words 'Attack' placed 34 @20,120 100x40
+words ' s' placed 33 @378,120 50x40
+slider 0.289838 of 0..1 by 0.00000000 default 0.289838 @126,130 172x20
+words '0.05 s' placed 36 @298,130 80x20
+words 'Release' placed 34 @20,160 100x40
+words ' s' placed 33 @378,160 50x40
+slider 0.319376 of 0..1 by 0.00000000 default 0.319376 @126,170 172x20
+words '0.12 s' placed 36 @298,170 80x20
+words 'Slide Time' placed 34 @20,200 100x40
+words ' s' placed 33 @378,200 50x40
+slider 0.355546 of 0..1 by 0.00000000 default 0.355546 @126,210 172x20
+words '0.08 s' placed 36 @298,210 80x20
+words 'Volume' placed 34 @20,240 100x40
+words ' dB' placed 33 @378,240 50x40
+slider 0.210000 of 0..1 by 0.00000000 default 0.777778 @126,250 172x20
+words '-36.7 dB' placed 36 @298,250 80x20
+== control 7 used
+nothing
+0.00000
+0.00000
+0.48571
+0.28984
+0.31938
+0.35555
+0.77778
+size 428x600
+words 'Bore (Cylinder to Cone)' placed 34 @20,0 100x40
+words '' placed 33 @378,0 50x40
+slider 0.000000 of 0..1 by 0.00000000 default 0.000000 @126,10 172x20
+words '0.00' placed 36 @298,10 80x20
+words 'Reed (Lips to Double Reed)' placed 34 @20,40 100x40
+words '' placed 33 @378,40 50x40
+slider 0.000000 of 0..1 by 0.00000000 default 0.000000 @126,50 172x20
+words '0.00' placed 36 @298,50 80x20
+words 'Breath' placed 34 @20,80 100x40
+words ' Pa' placed 33 @378,80 50x40
+slider 0.485714 of 0..1 by 0.00000000 default 0.485714 @126,90 172x20
+words '4200 Pa' placed 36 @298,90 80x20
+words 'Attack' placed 34 @20,120 100x40
+words ' s' placed 33 @378,120 50x40
+slider 0.289838 of 0..1 by 0.00000000 default 0.289838 @126,130 172x20
+words '0.05 s' placed 36 @298,130 80x20
+words 'Release' placed 34 @20,160 100x40
+words ' s' placed 33 @378,160 50x40
+slider 0.319376 of 0..1 by 0.00000000 default 0.319376 @126,170 172x20
+words '0.12 s' placed 36 @298,170 80x20
+words 'Slide Time' placed 34 @20,200 100x40
+words ' s' placed 33 @378,200 50x40
+slider 0.355546 of 0..1 by 0.00000000 default 0.355546 @126,210 172x20
+words '0.08 s' placed 36 @298,210 80x20
+words 'Volume' placed 34 @20,240 100x40
+words ' dB' placed 33 @378,240 50x40
+slider 0.777778 of 0..1 by 0.00000000 default 0.777778 @126,250 172x20
+words '-6.00 dB' placed 36 @298,250 80x20
+== changed elsewhere
+size 428x600
+words 'Bore (Cylinder to Cone)' placed 34 @20,0 100x40
+words '' placed 33 @378,0 50x40
+slider 1.000000 of 0..1 by 0.00000000 default 0.000000 @126,10 172x20
+words '1.00' placed 36 @298,10 80x20
+words 'Reed (Lips to Double Reed)' placed 34 @20,40 100x40
+words '' placed 33 @378,40 50x40
+slider 1.000000 of 0..1 by 0.00000000 default 0.000000 @126,50 172x20
+words '1.00' placed 36 @298,50 80x20
+words 'Breath' placed 34 @20,80 100x40
+words ' Pa' placed 33 @378,80 50x40
+slider 1.000000 of 0..1 by 0.00000000 default 0.485714 @126,90 172x20
+words '6000 Pa' placed 36 @298,90 80x20
+words 'Attack' placed 34 @20,120 100x40
+words ' s' placed 33 @378,120 50x40
+slider 1.000000 of 0..1 by 0.00000000 default 0.289838 @126,130 172x20
+words '1.00 s' placed 36 @298,130 80x20
+words 'Release' placed 34 @20,160 100x40
+words ' s' placed 33 @378,160 50x40
+slider 1.000000 of 0..1 by 0.00000000 default 0.319376 @126,170 172x20
+words '2.00 s' placed 36 @298,170 80x20
+words 'Slide Time' placed 34 @20,200 100x40
+words ' s' placed 33 @378,200 50x40
+slider 1.000000 of 0..1 by 0.00000000 default 0.355546 @126,210 172x20
+words '1.00 s' placed 36 @298,210 80x20
+words 'Volume' placed 34 @20,240 100x40
+words ' dB' placed 33 @378,240 50x40
+slider 0.000000 of 0..1 by 0.00000000 default 0.777778 @126,250 172x20
+words '-48.0 dB' placed 36 @298,250 80x20

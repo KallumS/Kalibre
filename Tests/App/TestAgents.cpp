@@ -1,5 +1,7 @@
 // AI agents through MCP (decision 0099): the tools, the server on this Mac, the bridge.
 #include "Check.h"
+#include "Messages.h"
+#include "MadeDevice.h"
 #include "AgentTools.h"
 #include "BuiltinInstruments.h"
 #include "Theme.h"
@@ -10,7 +12,7 @@
 #include <thread>
 
 using namespace kal;
-using namespace juce;
+using kf::String;
 using json = nlohmann::json;
 
 namespace
@@ -48,10 +50,10 @@ TEST ("agents: an agent makes a track with an instrument, writes a clip of notes
     Studio s;
     // What it's offered.
     const auto list = json::parse (s.server->handle (R"({"jsonrpc":"2.0","id":1,"method":"tools/list"})"));
-    StringArray names;
-    for (auto& t : list["result"]["tools"]) names.add (String (t["name"].get<std::string>()));
+    std::vector<String> names;
+    for (auto& t : list["result"]["tools"]) names.push_back (String (t["name"].get<std::string>()));
     for (auto* n : { "get_song", "create_track", "add_plugin", "create_midi_clip", "add_notes", "clip_action", "transport", "run_script", "export_mix" })
-        CHECK (names.contains (n));
+        CHECK (kf::contains (names, n));
 
     const auto before = s.c.history.size();
     auto track = s.result ("create_track", { { "name", "Bass" }, { "instrument", "Kalibre Synth" } });
@@ -82,7 +84,7 @@ TEST ("agents: an agent makes a track with an instrument, writes a clip of notes
     auto params = s.result ("get_plugin_parameters", { { "device", d }, { "search", "root" } });
     CHECK_EQ (params.size(), (size_t) 1);
     s.result ("set_plugin_parameter", { { "device", d }, { "parameter", "Root Note" }, { "value", 0.5 } });
-    CHECK (std::abs (s.c.engine.instance (d)->getParameters()[0]->getValue() - 0.5f) < 0.01f);
+    CHECK (std::abs (s.c.engine.deviceInstance (d)->getParameters()[0]->getValue() - 0.5f) < 0.01f);
 
     // The song as the agent sees it.
     auto song = s.result ("get_song");
@@ -115,7 +117,7 @@ namespace
 // A raw HTTP request to Kalibre on this Mac; the whole reply.
 std::string rawRequest (int port, const std::string& request)
 {
-    StreamingSocket sock;
+    kf::StreamingSocket sock;
     if (! sock.connect ("127.0.0.1", port, 2000)) return {};
     sock.write (request.data(), (int) request.size());
     std::string in;
@@ -134,7 +136,7 @@ template <typename F> void whilePumping (F f)
 {
     std::atomic<bool> done { false };
     std::thread t ([&] { f(); done = true; });
-    while (! done) MessageManager::getInstance()->runDispatchLoopUntil (10);
+    while (! done) kf::messages::runDispatchLoopUntil (10);
     t.join();
 }
 } // namespace
@@ -153,7 +155,7 @@ TEST ("agents: a request Kalibre can't get to in time is answered so, and doesn'
     CHECK (postToKalibre (port, R"({"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"get_song","arguments":{}}})", reply, error));
     const auto busy = json::parse (reply, nullptr, false);
     CHECK (! busy.is_discarded() && busy.contains ("error"));
-    MessageManager::getInstance()->runDispatchLoopUntil (50);
+    kf::messages::runDispatchLoopUntil (50);
     bool ok = false;
     whilePumping ([&] { ok = postToKalibre (port, R"({"jsonrpc":"2.0","id":2,"method":"ping"})", reply, error); });
     CHECK (ok);
@@ -195,8 +197,8 @@ TEST ("agents: Kalibre listens on this Mac only when switched on; a web page is 
                            R"({"jsonrpc":"2.0","method":"notifications/initialized"})" "\n");
     std::ostringstream out;
     whilePumping ([&] { runMcpBridge (in, out); });
-    const auto lines = StringArray::fromLines (String (out.str()).trim());
-    CHECK_EQ (lines.size(), 1);
+    const auto lines = kf::fromLines (String (out.str()).trim());
+    CHECK_EQ (lines.size(), (size_t) 1);
     CHECK (json::parse (lines[0].toStdString())["id"] == 7);
     CHECK (s.c.project.tracks.size() == 1 && s.c.project.tracks[0].name == "From the Bridge");
 
@@ -244,16 +246,16 @@ TEST ("agents: a parameter's value reads as it does on the knob: its unit once, 
     CHECK_EQ (kal::ui::number (502.246, 0), String ("502"));
     CHECK_EQ (kal::ui::number (27.9536, 0), String ("28"));
     CHECK_EQ (kal::ui::number (0.256, 2), String ("0.26"));
-    auto synth = makeInstrument (synthRef());
+    testing::Made synth = makeInstrument (synthRef());
     for (auto* p : synth->getParameters())
         if (p->getName (32) == "Cutoff")
         {
-            auto* ranged = dynamic_cast<RangedAudioParameter*> (p);
+            auto* ranged = dynamic_cast<kf::audio::RangedParameter*> (p);
             const auto text = p->getText (ranged->convertTo0to1 (502.246f), 32);
             CHECK_EQ (text, String ("502 Hz"));
         }
-    auto trom = makeInstrument (tromboleseRef());
-    for (auto* p : trom->getParameters())
+    testing::Made trom = makeInstrument (tromboleseRef());
+    for (auto* p : trom.device->getParameters())   // the device's own (0199 layer 7, piece 5c)
     {
         const auto text = readableValue (*p);
         CHECK (! text.contains ("Pa  Pa") && ! text.contains ("s  s") && ! text.contains ("dB  dB"));
@@ -288,8 +290,8 @@ TEST ("agents: build_template makes a whole setup in one undo step; tidy_by_name
     CHECK_EQ (s.c.history.size(), before + 1);
     // In score order: the flute's Woodwinds before the Strings.
     s.result ("tidy_by_name");
-    StringArray order;
-    for (auto& t : s.c.project.tracks) order.add (String (t.name));
-    CHECK (order.indexOf ("Woodwinds") >= 0 && order.indexOf ("Woodwinds") < order.indexOf ("Strings"));
-    CHECK (order.indexOf ("Flute") == order.indexOf ("Woodwinds") + 1);
+    std::vector<String> order;
+    for (auto& t : s.c.project.tracks) order.push_back (String (t.name));
+    CHECK (kf::indexOf (order, "Woodwinds") >= 0 && kf::indexOf (order, "Woodwinds") < kf::indexOf (order, "Strings"));
+    CHECK (kf::indexOf (order, "Flute") == kf::indexOf (order, "Woodwinds") + 1);
 }

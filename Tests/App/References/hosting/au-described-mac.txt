@@ -1,0 +1,23 @@
+parameters 6
+'Gain' steps 2147483647 discrete 0 auto 1 default 0.5 value 0.5 [0.00] [0.74] [2.00] id 3165055
+'Mode' steps 3 discrete 1 auto 1 default 0 value 0 [Through] [Square] [Half] id 3357091
+'Width' steps 2147483647 discrete 0 auto 1 default 0.25 value 0.25 [0.00] [0.37] [1.00] id 113126854
+'Brightness' steps 2147483647 discrete 0 auto 1 default 0.5 value 0.5 [0.00] [0.37] [1.00] id 648162385
+'Invert' steps 2 discrete 1 auto 1 default 0 value 0 [Off] [Off] [On] id 963780566
+'Latency' steps 3 discrete 1 auto 1 default 0 value 0 [0] [100] [300] id 2100907262
+programs 3
+program 0 Plain
+program 1 Quiet
+program 2 Loud
+inputs 2
+bus Input 2
+bus Sidechain 2
+outputs 2
+bus Output 2
+bus Second 2
+takes MIDI 1 makes MIDI 1
+bypass 1
+group line [Tone]
+group line  Width
+group line  Brightness
+group line 

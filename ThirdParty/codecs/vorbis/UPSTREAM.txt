@@ -1,0 +1,22 @@
+Upstream: https://xiph.org/vorbis (downloads.xiph.org/releases/vorbis/libvorbis-1.3.7.tar.xz)
+Version: 1.3.7
+
+The release's own files, in its own folders: lib/ and include/vorbis/, and
+its AUTHORS, CHANGES and COPYING (the rest of the release, its tests,
+examples, documents and build files, isn't kept). Kalibre builds each of the
+21 library files on its own (cmake/App.cmake), its settings first
+(Source/Framework/codecs/CodecSettings.h), then C's <tgmath.h>, so sums on
+floats are done in float, as Kalibre's copy always did them (it was built as
+C++ before).
+
+Two changes are Kalibre's, each marked "Kalibre's change" where it is, so
+Kalibre's Vorbis plays and writes as it always has:
+
+- lib/os.h: the SSE2 rounding for 64-bit Intel isn't used while
+  KF_VORBIS_PLAIN_ROUNDING is defined (CodecSettings.h defines it), so every
+  system rounds with the release's default code, as Kalibre's copy always
+  has (its kept answers hold that sound).
+- lib/vorbisfile.c, ov_pcm_seek_page: a target position below the first data
+  offset starts the search there, and the first-page case after the search
+  is told by where the search started. Kalibre's copy has always sought this
+  way.

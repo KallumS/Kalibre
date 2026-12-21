@@ -1,6 +1,22 @@
+#include "Maths.h"
+#include "Screens.h"
+#include "BuiltFor.h"   // KF_MAC, KF_WINDOWS, KF_LINUX (0199 layer 7)
 #include "ToolPicker.h"
+#include "Pen.h"
+#include "Uikf.h"
 
-using namespace juce;
+#include <cstring>
+#include "OwnTypes.h"
+#include "SettingsWindow.h"
+#include "Window.h"
+#if KF_MAC
+ #include "WindowMac.h"
+#elif KF_WINDOWS
+ #include "WindowWin.h"
+#else
+ #include "WindowLinux.h"
+#endif
+
 
 namespace kal
 {
@@ -13,14 +29,14 @@ namespace
 using tools::Tool;
 
 // Each icon as lines to stroke and shapes to fill, in a 24 x 24 square.
-struct Icon { Path stroke, fill; };
+struct Icon { kf::draw::Shape stroke, fill; };
 
 Icon iconFor (Tool t)
 {
     Icon i;
     auto& s = i.stroke;
     auto& f = i.fill;
-    auto poly = [] (Path& p, std::initializer_list<Point<float>> pts)
+    auto poly = [] (kf::draw::Shape& p, std::initializer_list<kf::draw::Point> pts)   // as JUCE's path: the icons have curves
     {
         bool first = true;
         for (auto pt : pts) { if (first) p.startNewSubPath (pt); else p.lineTo (pt); first = false; }
@@ -108,43 +124,56 @@ Icon iconFor (Tool t)
     return i;
 }
 
-void drawIcon (Graphics& g, const Icon& icon, Rectangle<float> r, Colour colour, float width)
-{
-    const auto fit = AffineTransform::scale (r.getWidth() / 24.0f, r.getHeight() / 24.0f).translated (r.getX(), r.getY());
-    g.setColour (colour);
-    g.fillPath (icon.fill, fit);
-    g.strokePath (icon.stroke, PathStrokeType (width * r.getWidth() / 24.0f, PathStrokeType::curved, PathStrokeType::rounded), fit);
-}
 } // namespace
 
-void draw (Graphics& g, tools::Tool t, Rectangle<float> r, Colour colour)
+void draw (Pen& g, tools::Tool t, kf::draw::Rect r, kf::draw::Colour colour)
 {
-    drawIcon (g, iconFor (t), r, colour, 1.7f);
+    // The shapes moved into the square, the lines stroked there at the width asked.
+    const auto icon = iconFor (t);
+    const auto fit = kf::draw::Affine::scale (r.getWidth() / 24.0f, r.getHeight() / 24.0f).translated (r.getX(), r.getY());
+    auto fill = icon.fill, stroke = icon.stroke;
+    fill.applyTransform (fit);
+    stroke.applyTransform (fit);
+    g.setColour (colour);
+    g.fillPath (fill);
+    g.strokePath (stroke, kf::draw::Stroke (1.7f * r.getWidth() / 24.0f, kf::draw::Stroke::Joint::Curved, kf::draw::Stroke::End::Rounded));
 }
 
-MouseCursor cursor (tools::Tool t)
+void drawCursor (kf::draw::Canvas& canvas, tools::Tool t)
 {
-    if (t == Tool::Select) return MouseCursor::NormalCursor;
-    if (t == Tool::Hand) return MouseCursor::DraggingHandCursor;
-    if (t == Tool::Range) return MouseCursor::IBeamCursor;
+    constexpr int size = 48;
+    Pen g (canvas);
+    const auto icon = iconFor (t);
+    const auto r = kf::draw::Rect (0, 0, (float) size, (float) size).reduced (3);
+    const auto fit = kf::draw::Affine::scale (r.getWidth() / 24.0f, r.getHeight() / 24.0f).translated (r.getX(), r.getY());
+    auto fill = icon.fill, stroke = icon.stroke;
+    fill.applyTransform (fit);
+    stroke.applyTransform (fit);
+    auto lines = [&] (const kf::draw::Shape& p, float width) { g.strokePath (p, kf::draw::Stroke (width, kf::draw::Stroke::Joint::Curved, kf::draw::Stroke::End::Rounded)); };
+    g.setColour (theme::playhead);
+    g.fillPath (fill);
+    lines (stroke, 4.2f * r.getWidth() / 24.0f);
+    g.strokePath (fill, kf::draw::Stroke (2.5f));   // JUCE's PathStrokeType (2.5f): mitred, flat ends
+    g.setColour (theme::ink);
+    g.fillPath (fill);
+    lines (stroke, 1.7f * r.getWidth() / 24.0f);
+}
+
+kf::ui::Cursor cursor (tools::Tool t)
+{
+    using K = kf::ui::Cursor::Kind;
+    if (t == Tool::Select) return K::normal;
+    if (t == Tool::Hand) return K::draggingHand;
+    if (t == Tool::Range) return K::iBeam;
     // Ink with a light edge, so it shows on the dark ground and on clips; drawn twice the size for sharp screens.
-    static std::map<int, MouseCursor> made;
+    static std::map<int, kf::ui::Cursor> made;
     if (auto it = made.find ((int) t); it != made.end()) return it->second;
     constexpr int size = 48;
-    Image im (Image::ARGB, size, size, true);
-    {
-        Graphics g (im);
-        const auto icon = iconFor (t);
-        const auto r = Rectangle<float> (0, 0, (float) size, (float) size).reduced (3);
-        drawIcon (g, icon, r, theme::playhead, 4.2f);
-        // The fills' light edge, then the ink on top.
-        const auto fit = AffineTransform::scale (r.getWidth() / 24.0f).translated (r.getX(), r.getY());
-        g.setColour (theme::playhead);
-        g.strokePath (icon.fill, PathStrokeType (2.5f), fit);
-        drawIcon (g, icon, r, theme::ink, 1.7f);
-    }
+    // Drawn by the system's own canvas (0199 layer 7, piece 6, step 8; JUCE's Graphics
+    // before): the light edge round the shapes and the fills', then the ink.
+    const auto im = kf::draw::Image::drawn (size, size, 1.0f, [t] (kf::draw::Canvas& canvas) { drawCursor (canvas, t); });
     // Where it points: a pencil's tip, the lens's middle, the cut.
-    Point<float> hot { 12, 12 };
+    kf::draw::Point hot { 12, 12 };
     if (t == Tool::Draw || t == Tool::Line || t == Tool::Run || t == Tool::Drumstick) hot = { 4, 20 };
     else if (t == Tool::Erase) hot = { 5, 17 };
     else if (t == Tool::Zoom) hot = { 9.5f, 9.5f };
@@ -152,7 +181,14 @@ MouseCursor cursor (tools::Tool t)
     else if (t == Tool::Glue) hot = { 21, 13 };
     else if (t == Tool::Play) hot = { 7, 4 };
     const float k = (float) (size - 6) / 24.0f;
-    const MouseCursor mc (ScaledImage (im, 2.0), Point<int> (roundToInt ((3 + hot.x * k) / 2.0f), roundToInt ((3 + hot.y * k) / 2.0f)));
+    auto picture = std::make_shared<kf::ui::Cursor::Picture>();
+    picture->width = picture->height = size;
+    picture->scale = 2.0f;
+    picture->hotX = kf::roundToInt ((3 + hot.x * k) / 2.0f);
+    picture->hotY = kf::roundToInt ((3 + hot.y * k) / 2.0f);
+    if (im.isValid() && im.getWidth() == size && im.getHeight() == size) picture->argb = im.get()->pixels;
+    else picture->argb.assign ((size_t) size * size, 0u);
+    const kf::ui::Cursor mc (std::move (picture));
     made.emplace ((int) t, mc);
     return mc;
 }
@@ -166,42 +202,96 @@ ToolBox::ToolBox (Controller& ctl, tools::Area a) : c (ctl), area (a)
     const int rows = ((int) shown.size() + columns() - 1) / columns();
     setSize (theme::px (8) * 2 + columns() * theme::px (76), theme::px (8) + rows * theme::px (58) + helpHeight());
     setWantsKeyboardFocus (true);
-    setTitle ("Tools");
+    describe (kf::ui::Role::none, "Tools");
 }
 
-void ToolBox::show (Controller& c, tools::Area area, Point<int> screen)
+namespace { ToolBox*& openNow() { static ToolBox* b = nullptr; return b; } }
+
+ToolBox::~ToolBox()
 {
-    auto* box = new ToolBox (c, area);
-    // Its top left a little up and left of the pointer, inside the screen.
-    auto r = box->getBounds().withPosition (screen.translated (-theme::px (24), -theme::px (20)));
-    if (auto* d = Desktop::getInstance().getDisplays().getDisplayForPoint (screen.toFloat()))
-        r = r.constrainedWithin (d->userBounds.toNearestInt());
-    box->setBounds (r);
-    box->addToDesktop (ComponentPeer::windowIsTemporary | ComponentPeer::windowHasDropShadow);
-    box->setVisible (true);
-    box->enterModalState (true, nullptr, true);
-    box->grabKeyboardFocus();
+    if (openNow() == this) openNow() = nullptr;
 }
 
-Rectangle<int> ToolBox::cellBounds (int i) const
+ToolBox* ToolBox::open() { return openNow(); }
+
+namespace
+{
+#if KF_MAC
+using OwnSystemWindow = kf::ui::MacWindow;
+#elif KF_WINDOWS
+using OwnSystemWindow = kf::ui::WindowsWindow;
+#else
+using OwnSystemWindow = kf::ui::LinuxWindow;
+#endif
+
+// Kalibre's own (0197 layer 7): the box in a pop-up window, taking all the input
+// while it's open as JUCE's modal one did (kf::ui::Window::setPopup); gone a
+// moment after it's closed (it's closed from inside the box).
+struct OwnToolBox
+{
+    static OwnSystemWindow::Options options (kf::draw::IntRect r)
+    {
+        OwnSystemWindow::Options o;
+        o.title = "Tools";
+        o.frame = { (float) r.getX(), (float) r.getY(), (float) r.getWidth(), (float) r.getHeight() };
+        o.resizable = false;
+        o.closable = false;
+        o.popup = true;
+        return o;
+    }
+    OwnToolBox (Controller& c, tools::Area area, kf::draw::IntRect r) : box (c, area), window (box, options (r))
+    {
+        box.closeWindow = [this]
+        {
+            if (closing) return;
+            closing = true;
+            if (kf::ui::Window::popup() == &window.window()) kf::ui::Window::setPopup (nullptr, {});
+            window.hide();
+            kf::messages::post ([this] { delete this; });
+        };
+        window.window().keysLeft = [this] (const kf::ui::Key& k) { return box.keyPressed (k); };
+    }
+    ToolBox box;
+    OwnSystemWindow window;
+    bool closing = false;
+};
+} // namespace
+
+void ToolBox::show (Controller& c, tools::Area area, kf::draw::IntPoint screen)
+{
+    // Its top left a little up and left of the pointer, inside the screen.
+    const ToolBox measure (c, area);
+    auto r = kf::draw::IntRect (measure.getWidth(), measure.getHeight()).withPosition (screen.translated (-theme::px (24), -theme::px (20)));
+    if (auto d = kf::ui::screenAt (screen.toFloat()))
+        r = r.constrainedWithin (d->usable());
+    auto* own = new OwnToolBox (c, area, r);
+    if (auto* before = openNow()) before->close();
+    openNow() = &own->box;
+    kf::ui::Window::setPopup (&own->window.window(), [own] { own->box.close(); });
+    own->window.show (true);
+    own->box.grabKeyboardFocus();
+}
+
+kf::draw::IntRect ToolBox::cellBounds (int i) const
 {
     const int w = theme::px (76), h = theme::px (58);
     return { theme::px (8) + (i % columns()) * w, theme::px (8) + (i / columns()) * h, w, h };
 }
 
-int ToolBox::cellAt (Point<int> p) const
+int ToolBox::cellAt (kf::draw::IntPoint p) const
 {
     for (int i = 0; i < (int) shown.size(); ++i)
         if (cellBounds (i).contains (p)) return i;
     return -1;
 }
 
-void ToolBox::paint (Graphics& g)
+void ToolBox::paint (kf::draw::Canvas& canvas)
 {
+    Pen g (canvas);
     const auto& state = area == tools::Area::Arrange ? c.arrangeTool : c.rollTool;
     g.fillAll (theme::raised);
     g.setColour (theme::rule);
-    g.drawRect (getLocalBounds(), 1);
+    g.drawRect (uikf::area (*this), 1);
     for (int i = 0; i < (int) shown.size(); ++i)
     {
         const auto tool = shown[(size_t) i];
@@ -213,42 +303,44 @@ void ToolBox::paint (Graphics& g)
         else if (i == hovered) { g.setColour (theme::rule); g.fillRoundedRectangle (cell, theme::cornerRadius); }
         const auto ink = on ? theme::ink : theme::text;
         const float icon = (float) theme::px (22);
-        toolicons::draw (g, tool, Rectangle<float> (cell.getCentreX() - icon / 2, cell.getY() + (float) theme::px (6), icon, icon), ink);
-        String name (info.name);
+        toolicons::draw (g, tool, kf::draw::Rect (cell.getCentreX() - icon / 2, cell.getY() + (float) theme::px (6), icon, icon), ink);
+        kf::String name (info.name);
         if (! info.modes.empty()) name << ui::u8 (" \xe2\x96\xbe");
         g.setColour (ink);
         g.setFont (theme::font (theme::smallPoints));
-        g.drawText (name, cell.withTop (cell.getY() + (float) theme::px (32)).toNearestInt(), Justification::centredTop, true);
+        g.drawText (name, cell.withTop (cell.getY() + (float) theme::px (32)).toNearestInt(), kf::draw::centredTop, true);
     }
     // What the tool under the pointer does (or the one in use), and its mode.
     const auto tool = hovered >= 0 ? shown[(size_t) hovered] : state.tool;
     const auto& info = tools::info (tool);
-    String help (info.help);
+    kf::String help (info.help);
     if (! info.modes.empty())
     {
         const auto& mode = info.modes[(size_t) state.modeOf (tool)];
-        help = String (mode.name) + ": " + String (mode.help);
+        help = kf::String (mode.name) + ": " + kf::String (mode.help);
         if (tool == state.tool) help << " Click it again for its other modes.";
-        else if (hovered >= 0) help = String (info.help) + " Right-click for its modes.";
+        else if (hovered >= 0) help = kf::String (info.help) + " Right-click for its modes.";
     }
-    auto text = getLocalBounds().removeFromBottom (helpHeight()).reduced (theme::px (10), theme::px (4));
+    auto text = uikf::area (*this).removeFromBottom (helpHeight()).reduced (theme::px (10), theme::px (4));
     g.setColour (theme::rule);
     g.fillRect (text.getX(), text.getY() - theme::px (2), text.getWidth(), 1);
     g.setColour (theme::textOnRaised);
     g.setFont (theme::font (theme::smallPoints));
-    g.drawFittedText (help, text, Justification::centredLeft, 2, 1.0f);
+    g.drawFittedText (help, text, kf::draw::centredLeft, 2, 1.0f);
 }
 
-void ToolBox::mouseMove (const MouseEvent& e)
+void ToolBox::mouseMove (const kf::ui::Mouse& m)
 {
+    const uikf::Event e (m);
     const int now = cellAt (e.getPosition());
     if (now != hovered) { hovered = now; repaint(); }
 }
 
-void ToolBox::mouseExit (const MouseEvent&) { hovered = -1; repaint(); }
+void ToolBox::mouseExit (const kf::ui::Mouse&) { hovered = -1; repaint(); }
 
-void ToolBox::mouseUp (const MouseEvent& e)
+void ToolBox::mouseUp (const kf::ui::Mouse& m)
 {
+    const uikf::Event e (m);
     const int i = cellAt (e.getPosition());
     if (i < 0) return;
     const auto tool = shown[(size_t) i];
@@ -258,9 +350,9 @@ void ToolBox::mouseUp (const MouseEvent& e)
     else pick (tool);
 }
 
-bool ToolBox::keyPressed (const KeyPress& k)
+bool ToolBox::keyPressed (const kf::ui::Key& k)
 {
-    if (k == KeyPress::escapeKey) { close(); return true; }
+    if (k == kf::ui::Key (kf::ui::Key::escape)) { close(); return true; }
     return false;
 }
 
@@ -274,23 +366,23 @@ void ToolBox::modesMenu (tools::Tool t)
 {
     const auto& info = tools::info (t);
     const auto& state = area == tools::Area::Arrange ? c.arrangeTool : c.rollTool;
-    PopupMenu m;
+    kf::ui::Menu m;
     m.addSectionHeader (info.name);
     for (int i = 0; i < (int) info.modes.size(); ++i)
         m.addItem (i + 1, info.modes[(size_t) i].name, true, state.tool == t && state.modeOf (t) == i);
-    SafePointer<ToolBox> self (this);
-    m.showMenuAsync (PopupMenu::Options().withTargetScreenArea (localAreaToGlobal (cellBounds ((int) (std::find (shown.begin(), shown.end(), t) - shown.begin())))),
-                     [self, t] (int r)
+    // Beside the tool's cell, on the screen (the box's window is where it is).
+    auto cell = cellBounds ((int) (std::find (shown.begin(), shown.end(), t) - shown.begin()));
+    std::weak_ptr<bool> self (alive);
+    uikf::showAt (m, cell, [this, self, t] (int r)
     {
-        if (! self) return;
-        if (r > 0) self->pick (t, r - 1);
+        if (self.expired()) return;
+        if (r > 0) pick (t, r - 1);
     });
 }
 
 void ToolBox::close()
 {
-    if (isCurrentlyModal()) exitModalState (0);
-    else delete this;
+    if (closeWindow) closeWindow();
 }
 
 } // namespace kal

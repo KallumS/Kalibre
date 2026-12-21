@@ -1,24 +1,26 @@
+#include "Locks.h"
+#include "Gain.h"
+#include "Maths.h"
 #include "Surfaces.h"
 
 #include "Mackie.h"
 
 namespace kal
 {
-using namespace juce;
 namespace note = mackie::note;
 
 Surfaces::Surfaces (Controller& ctrl) : c (ctrl)
 {
-    c.engine.surfaceInput = [this] (const String& device, const MidiMessage& m)
+    c.engine.surfaceInput = [this] (const kf::String& device, const kf::midi::Message& m)
     {
         bool isMackie = false, isHui = false;
         {
-            const SpinLock::ScopedLockType sl (inputLock);
+            const kf::SpinLock::ScopedLockType sl (inputLock);
             isMackie = mackieIn.isNotEmpty() && device == mackieIn;
             isHui = huiIn.isNotEmpty() && device == huiIn;
         }
-        if (isMackie) MessageManager::callAsync ([this, m] { mackie (m); });
-        else if (isHui) MessageManager::callAsync ([this, m] { hui (m); });
+        if (isMackie) kf::messages::post ([this, m] { mackie (m); });
+        else if (isHui) kf::messages::post ([this, m] { hui (m); });
         return isMackie || isHui;
     };
     c.onStudioChanged = [this] { configure(); };
@@ -38,17 +40,17 @@ void Surfaces::configure()
 {
     const auto& s = c.studio;
     {
-        const SpinLock::ScopedLockType sl (inputLock);
-        mackieIn = String (s.mackieIn);
-        huiIn = String (s.huiIn);
+        const kf::SpinLock::ScopedLockType sl (inputLock);
+        mackieIn = kf::String (s.mackieIn);
+        huiIn = kf::String (s.huiIn);
     }
     huiOut.reset();
-    if (! s.huiOut.empty()) huiOut = MidiOutput::openDevice (String (s.huiOut));
+    if (! s.huiOut.empty()) huiOut = ownmidi::openOutput (kf::String (s.huiOut));
     huiShown = {};
     huiPlayShown = huiStopShown = huiRecordShown = -1;
     if (huiOut) huiFeedback (true);
     mackieOut.reset();
-    if (! s.mackieOut.empty()) mackieOut = MidiOutput::openDevice (String (s.mackieOut));
+    if (! s.mackieOut.empty()) mackieOut = ownmidi::openOutput (kf::String (s.mackieOut));
     shown = {};
     playShown = recordShown = cycleShown = -1;
     timeShown.clear();
@@ -60,15 +62,16 @@ void Surfaces::configure()
     oscShown.clear();
     if (s.oscOn)
     {
-        oscIn = std::make_unique<OSCReceiver>();
-        if (oscIn->connect (s.oscPort)) oscIn->addListener (this);
-        else c.say ("OSC couldn't listen on port " + String (s.oscPort) + ": something else is using it.", true);
-        oscConnected = oscOut.connect (String (s.oscReplyHost), s.oscReplyPort);
+        // Each message on the message thread, as a click (a bundle's are left, as they were).
+        oscIn = std::make_unique<kf::osc::Receiver>();
+        oscIn->onMessage = [this] (const kf::osc::Message& m) { osc (m); };
+        if (! oscIn->connect (s.oscPort)) c.say ("OSC couldn't listen on port " + kf::String (s.oscPort) + ": something else is using it.", true);
+        oscConnected = oscOut.connect (kf::String (s.oscReplyHost), s.oscReplyPort);
     }
 
     // AI agents (decision 0099).
     mcp.configure (s.mcpOn, s.mcpPort);
-    if (s.mcpOn && ! mcp.listening()) c.say ("AI agents can't reach Kalibre: " + String (mcp.lastError), true);
+    if (s.mcpOn && ! mcp.listening()) c.say ("AI agents can't reach Kalibre: " + kf::String (mcp.lastError), true);
     c.agentsListening = mcp.listening() ? mcp.listeningPort() : 0;
 }
 
@@ -91,7 +94,7 @@ Track* Surfaces::stripTrack (int strip)
     return strip >= 0 && strip < 8 ? c.project.track (ids[(size_t) strip]) : nullptr;
 }
 
-void Surfaces::send (const MidiMessage& m)
+void Surfaces::send (const kf::midi::Message& m)
 {
     if (sendToSurface) sendToSurface (m);
     else if (mackieOut) mackieOut->sendMessageNow (m);
@@ -99,11 +102,11 @@ void Surfaces::send (const MidiMessage& m)
 
 void Surfaces::sendBytes (const std::uint8_t* data, int size)
 {
-    send (MidiMessage (data, size));
+    send (kf::midi::Message (data, size));
 }
 
 //==============================================================================
-void Surfaces::mackie (const MidiMessage& m)
+void Surfaces::mackie (const kf::midi::Message& m)
 {
     if (m.getRawDataSize() > 3) return;
     std::uint8_t bytes[3] {};
@@ -118,14 +121,14 @@ void Surfaces::mackie (const MidiMessage& m)
             t->volumeDb = mackie::faderToDb (in.value);
             if (auto* f = c.engine.fader (t->id)) f->volumeDb = (float) t->volumeDb;
             c.dirty = true;
-            if (! touched[(size_t) jlimit (0, 8, in.strip)]) c.refresh();   // a surface without touch sensing
+            if (! touched[(size_t) kf::limit (0, 8, in.strip)]) c.refresh();   // a surface without touch sensing
             else c.viewChanged();
             c.touchedMix (t->id, AutoTarget::Kind::Volume, "Volume");
             break;
         }
         case mackie::Kind::FaderTouch:
         {
-            const auto s = (size_t) jlimit (0, 8, in.strip);
+            const auto s = (size_t) kf::limit (0, 8, in.strip);
             if (in.pressed) { touched[s] = true; touchBefore = c.project; }
             else
             {
@@ -139,7 +142,7 @@ void Surfaces::mackie (const MidiMessage& m)
         {
             auto* t = stripTrack (in.strip);
             if (! t) break;
-            t->pan = jlimit (-1.0, 1.0, t->pan + in.delta * 0.02);
+            t->pan = kf::limit (-1.0, 1.0, t->pan + in.delta * 0.02);
             if (auto* f = c.engine.fader (t->id)) f->pan = (float) t->pan;
             c.dirty = true;
             c.viewChanged();
@@ -241,7 +244,7 @@ void Surfaces::feedback (bool everything)
             sendBytes (d.data(), (int) d.size());
             was.name = name;
         }
-        const auto value = mackie::fit (t ? String (t->volumeDb, 1).toStdString() : std::string());
+        const auto value = mackie::fit (t ? kf::String (t->volumeDb, 1).toStdString() : std::string());
         if (everything || value != was.value)
         {
             const auto d = mackie::display (56 + s * 7, value);
@@ -251,7 +254,7 @@ void Surfaces::feedback (bool everything)
         if (t)
             if (auto* f = c.engine.fader (t->id))
             {
-                const auto peak = Decibels::gainToDecibels (f->level.load(), -100.0f);
+                const auto peak = kf::audio::gainToDecibels (f->level.load(), -100.0f);
                 const auto mm = mackie::meter (s, peak);
                 if (everything || (int) mm[1] != was.meter) { sendBytes (mm.data(), 2); was.meter = (int) mm[1]; }
             }
@@ -266,8 +269,8 @@ void Surfaces::feedback (bool everything)
     // The timecode display shows bars, beats and sixteenths.
     const auto bb = c.project.tempo.barBeatAt (c.playhead());
     const auto sixteenth = (int) (bb.tick / (PPQ / 4)) + 1;
-    const auto digits = String (bb.bar + 1).paddedLeft (' ', 3) + String (bb.beat + 1).paddedLeft ('0', 2)
-                      + String (sixteenth).paddedLeft ('0', 2) + String ((int) (bb.tick % (PPQ / 4))).paddedLeft ('0', 3);
+    const auto digits = kf::String (bb.bar + 1).paddedLeft (' ', 3) + kf::String (bb.beat + 1).paddedLeft ('0', 2)
+                      + kf::String (sixteenth).paddedLeft ('0', 2) + kf::String ((int) (bb.tick % (PPQ / 4))).paddedLeft ('0', 3);
     if (everything || digits.toStdString() != timeShown)
     {
         for (auto& m : mackie::timecode (digits.toStdString())) sendBytes (m.data(), 3);
@@ -277,7 +280,7 @@ void Surfaces::feedback (bool everything)
 
 //==============================================================================
 // HUI (decision 0043): the same controls as Mackie Control, in HUI's words.
-void Surfaces::hui (const MidiMessage& m)
+void Surfaces::hui (const kf::midi::Message& m)
 {
     if (m.getRawDataSize() > 3) return;
     std::uint8_t bytes[3] {};
@@ -292,14 +295,14 @@ void Surfaces::hui (const MidiMessage& m)
             t->volumeDb = mackie::faderToDb (in.value / 16383.0);
             if (auto* f = c.engine.fader (t->id)) f->volumeDb = (float) t->volumeDb;
             c.dirty = true;
-            if (! huiTouched[(size_t) jlimit (0, 7, in.strip)]) c.refresh();
+            if (! huiTouched[(size_t) kf::limit (0, 7, in.strip)]) c.refresh();
             else c.viewChanged();
             c.touchedMix (t->id, AutoTarget::Kind::Volume, "Volume");
             break;
         }
         case hui::Kind::Touch:
         {
-            const auto s = (size_t) jlimit (0, 7, in.strip);
+            const auto s = (size_t) kf::limit (0, 7, in.strip);
             if (in.pressed) { huiTouched[s] = true; touchBefore = c.project; }
             else
             {
@@ -313,7 +316,7 @@ void Surfaces::hui (const MidiMessage& m)
         {
             auto* t = stripTrack (in.strip);
             if (! t) break;
-            t->pan = jlimit (-1.0, 1.0, t->pan + in.delta * 0.02);
+            t->pan = kf::limit (-1.0, 1.0, t->pan + in.delta * 0.02);
             if (auto* f = c.engine.fader (t->id)) f->pan = (float) t->pan;
             c.dirty = true;
             c.viewChanged();
@@ -365,7 +368,7 @@ void Surfaces::hui (const MidiMessage& m)
 
 void Surfaces::huiSend (const std::uint8_t* data, int size)
 {
-    const MidiMessage msg (data, size);
+    const kf::midi::Message msg (data, size);
     if (sendToHui) sendToHui (msg);
     else if (huiOut) huiOut->sendMessageNow (msg);
 }
@@ -415,7 +418,7 @@ void Surfaces::huiFeedback (bool everything)
 }
 
 //==============================================================================
-void Surfaces::osc (const OSCMessage& m)
+void Surfaces::osc (const kf::osc::Message& m)
 {
     const auto address = m.getAddressPattern().toString();
     auto number = [&m] (double fallback) -> double
@@ -449,12 +452,12 @@ void Surfaces::osc (const OSCMessage& m)
         const Id id = t.id;
         if (what == "volume")
         {
-            t.volumeDb = mackie::faderToDb (jlimit (0.0, 1.0, number (0)));
+            t.volumeDb = mackie::faderToDb (kf::limit (0.0, 1.0, number (0)));
             c.refresh();
         }
         else if (what == "pan")
         {
-            t.pan = jlimit (-1.0, 1.0, number (0));
+            t.pan = kf::limit (-1.0, 1.0, number (0));
             c.refresh();
         }
         else if (what == "mute" || what == "solo" || what == "arm")
@@ -470,27 +473,27 @@ void Surfaces::osc (const OSCMessage& m)
 void Surfaces::oscFeedback()
 {
     if (! oscConnected) return;
-    auto sendIfChanged = [this] (const String& address, const OSCArgument& value, const String& key)
+    auto sendIfChanged = [this] (const kf::String& address, const kf::osc::Argument& value, const kf::String& key)
     {
         if (oscShown[address] == key) return;
         oscShown[address] = key;
-        oscOut.send (OSCMessage (OSCAddressPattern (address), value));
+        oscOut.send (kf::osc::Message (kf::osc::AddressPattern (kf::String (address)), value));
     };
-    sendIfChanged ("/kalibre/playing", OSCArgument ((int32) c.engine.isPlaying()), String ((int) c.engine.isPlaying()));
-    sendIfChanged ("/kalibre/recording", OSCArgument ((int32) c.engine.isRecording()), String ((int) c.engine.isRecording()));
-    const auto pos = String (c.project.tempo.formatBarBeat (c.playhead()));
-    sendIfChanged ("/kalibre/position", OSCArgument (pos), pos);
+    sendIfChanged ("/kalibre/playing", kf::osc::Argument ((std::int32_t) c.engine.isPlaying()), kf::String ((int) c.engine.isPlaying()));
+    sendIfChanged ("/kalibre/recording", kf::osc::Argument ((std::int32_t) c.engine.isRecording()), kf::String ((int) c.engine.isRecording()));
+    const auto pos = kf::String (c.project.tempo.formatBarBeat (c.playhead()));
+    sendIfChanged ("/kalibre/position", kf::osc::Argument (kf::String (pos)), pos);
     const auto bpm = (float) c.project.tempo.bpmAt (c.playhead());
-    sendIfChanged ("/kalibre/tempo", OSCArgument (bpm), String (bpm, 2));
+    sendIfChanged ("/kalibre/tempo", kf::osc::Argument (bpm), kf::String (bpm, 2));
     for (size_t i = 0; i < c.project.tracks.size() && i < 32; ++i)
     {
         const auto& t = c.project.tracks[i];
-        const String base = "/kalibre/track/" + String ((int) i + 1) + "/";
-        sendIfChanged (base + "name", OSCArgument (String (t.name)), String (t.name));
-        sendIfChanged (base + "volume", OSCArgument ((float) mackie::dbToFader (t.volumeDb)), String (t.volumeDb, 2));
-        sendIfChanged (base + "pan", OSCArgument ((float) t.pan), String (t.pan, 2));
-        sendIfChanged (base + "mute", OSCArgument ((int32) t.mute), String ((int) t.mute));
-        sendIfChanged (base + "solo", OSCArgument ((int32) t.solo), String ((int) t.solo));
+        const kf::String base = "/kalibre/track/" + kf::String ((int) i + 1) + "/";
+        sendIfChanged (base + "name", kf::osc::Argument (kf::String (t.name)), kf::String (t.name));
+        sendIfChanged (base + "volume", kf::osc::Argument ((float) mackie::dbToFader (t.volumeDb)), kf::String (t.volumeDb, 2));
+        sendIfChanged (base + "pan", kf::osc::Argument ((float) t.pan), kf::String (t.pan, 2));
+        sendIfChanged (base + "mute", kf::osc::Argument ((std::int32_t) t.mute), kf::String ((int) t.mute));
+        sendIfChanged (base + "solo", kf::osc::Argument ((std::int32_t) t.solo), kf::String ((int) t.solo));
     }
 }
 

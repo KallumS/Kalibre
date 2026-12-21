@@ -27,10 +27,11 @@
 #pragma once
 
 #include "PatchMaps.h"
+#include "Files.h"
+#include "Text.h"
 #include "Patches.h"
 #include "Model.h"
 
-#include <juce_core/juce_core.h>
 
 #include <optional>
 
@@ -45,9 +46,9 @@ namespace kal::patchsources
 struct Found
 {
     std::vector<patches::Patch> patches;   // sorted (patches::sort)
-    juce::StringArray said;                // what was read, or why not, a line a player
+    std::vector<kf::String> said;          // what was read, or why not, a line a player
     patchmaps::Index maps;                 // the expression maps in the maps folders (0184)
-    juce::String mapsFolderFound;          // a folder of maps found when none was chosen (Art Conductor's)
+    kf::String mapsFolderFound;            // a folder of maps found when none was chosen (Art Conductor's)
 };
 
 // Reads every player's list, and the maps in `mapFolders` (when none, an Art Conductor folder
@@ -57,23 +58,23 @@ Found scan (const std::vector<std::string>& mapFolders);
 // What was found, kept between runs (0187): Patches.json, beside the plug-in list, shown at once
 // as the plug-ins are, and read again only when asked (Look Again) or when it was read from other
 // maps folders. Nothing when there's none to use.
-juce::File keptFile (const Controller&);
+kf::File keptFile (const Controller&);
 std::optional<Found> loadKept (const Controller&, const std::vector<std::string>& mapFolders);
 void keep (const Controller&, const Found&, const std::vector<std::string>& mapFolders);
 
 // The links between patches and maps, and the maps folders (0184): Patch Maps.json, beside the
 // plug-in list.
-juce::File linksFile (const Controller&);
+kf::File linksFile (const Controller&);
 patchmaps::Links loadLinks (const Controller&);
 void saveLinks (const Controller&, const patchmaps::Links&);
 
 // A map file read (a Cubase expression map, or Logic's or Reaticulate's); nothing when it can't be.
-std::optional<ArticulationMap> readMap (const juce::File&);
+std::optional<ArticulationMap> readMap (const kf::File&);
 
 // Where each list is; non-existent files when the player isn't installed.
-juce::File sineDatabase();
-juce::File kontaktDatabase();
-juce::File engineList();   // Engine Player's contents.json
+kf::File sineDatabase();
+kf::File kontaktDatabase();
+kf::File engineList();   // Engine Player's contents.json
 
 // The patch on a new track after the chosen one, named after it, with its linked map (and By
 // Length) when it has one. Says what happened.

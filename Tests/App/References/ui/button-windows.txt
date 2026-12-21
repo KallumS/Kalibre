@@ -1,0 +1,12 @@
+click: click B0 off
+right-click: right B2
+greyed: 
+triggerClick: click B1 off
+keys, clicked into: 
+keys, by Tab: click B1 off, click B1 off
+Shift-Return, by Tab: click B1 off
+Escape: keys let go
+set by the code: click B0 off
+toggles: click B0 on, click B0 off
+a radio group: click B0 on, click B0 off, click B2 on, click B2 on, click B2 off, click B1 on
+a radio group, set by the code: on, off, off

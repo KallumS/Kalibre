@@ -1,0 +1,29 @@
+has a window yes
+plug-in urn:kalibre:testplugin
+bundle <bundle>/
+scale 1
+rate 0
+feature http://lv2plug.in/ns/extensions/ui#resize
+feature http://lv2plug.in/ns/extensions/ui#parent
+feature http://lv2plug.in/ns/extensions/ui#idleInterface
+feature http://lv2plug.in/ns/ext/instance-access
+feature http://lv2plug.in/ns/ext/data-access
+feature http://lv2plug.in/ns/ext/urid#map
+feature http://lv2plug.in/ns/ext/urid#unmap
+feature http://lv2plug.in/ns/extensions/ui#portMap
+feature http://lv2plug.in/ns/extensions/ui#touch
+feature http://lv2plug.in/ns/ext/options#options
+feature http://lv2plug.in/ns/ext/log#log
+widget made
+port in 8
+port out 9
+port latency 10
+port freeWheeling 11
+port enabled 12
+port nothing 4294967295
+window 400x300
+resizable yes
+told its size 400x300
+scale given 1 times, last 1
+shown 400x300
+settled yes

@@ -1,23 +1,30 @@
+#include "Locks.h"
+#include "MidiFile.h"
+#include "Clock.h"
+#include "Maths.h"
 #include "LibraryScanner.h"
 
 #include <fstream>
+#include "AudioFiles.h"
+#include "OwnTypes.h"
 #include "AudioTools.h"
 #include "Loudness.h"
 
 namespace kal
 {
-using namespace juce;
 
-double audioFileTempo (const String& fileName, const StringPairArray& metadata)
+double audioFileTempo (const kf::String& fileName, const kf::audio::Metadata& metadata)
 {
-    if (const double named = library::tempoFromName (File::createFileWithoutCheckingPath (fileName).getFileNameWithoutExtension().toStdString()); named > 0)
+    if (const double named = library::tempoFromName (kf::File::createFileWithoutCheckingPath (fileName).getFileNameWithoutExtension().toStdString()); named > 0)
         return named;
-    if (metadata.getValue (WavAudioFormat::acidOneShot, "0").getIntValue() != 0) return 0;
-    const double acid = metadata.getValue (WavAudioFormat::acidTempo, "0").getDoubleValue();
+    // As JUCE's StringPairArray::getValue: the value, or the default when there's no such key.
+    auto value = [&metadata] (const char* key) { auto it = metadata.find (key); return it != metadata.end() ? it->second : kf::String ("0"); };
+    if (value (kf::audio::tags::acidOneShot).getIntValue() != 0) return 0;
+    const double acid = value (kf::audio::tags::acidTempo).getDoubleValue();
     return acid >= 40 && acid <= 300 ? acid : 0;
 }
 
-LibraryScanner::LibraryScanner (File f, int64 openLaterOver) : Thread ("Kalibre library scan"), indexFile (std::move (f))
+LibraryScanner::LibraryScanner (kf::File f, std::int64_t openLaterOver) : Thread ("Kalibre library scan"), indexFile (std::move (f))
 {
     // A big index (tens of thousands of sounds) is opened on the scan's thread when
     // it starts, so Kalibre isn't held up opening; a small one at once.
@@ -34,7 +41,7 @@ LibraryScanner::LibraryScanner (File f, int64 openLaterOver) : Thread ("Kalibre 
 
 // Written beside it and then put in its place, so a save cut short (Kalibre quit,
 // the Mac turned off) leaves the last one whole.
-bool LibraryScanner::saveIndex (const library::Index& index, const File& to)
+bool LibraryScanner::saveIndex (const library::Index& index, const kf::File& to)
 {
     to.getParentDirectory().createDirectory();
     const auto part = to.getSiblingFile (to.getFileName() + ".part");
@@ -53,18 +60,16 @@ LibraryScanner::~LibraryScanner()
     cancelPendingUpdate();
 }
 
-String LibraryScanner::wildcard()
+kf::String LibraryScanner::wildcard()
 {
-    AudioFormatManager fm;
-    fm.registerBasicFormats();
-    return fm.getWildcardForAllFormats() + ";*.mid;*.midi";
+    return audiofile::wildcardForAll() + ";*.mid;*.midi";
 }
 
 void LibraryScanner::scan (const std::vector<std::string>& toScan)
 {
     {
         // Still opening the index: it scans these folders once it's open.
-        const ScopedLock sl (lock);
+        const kf::ScopedLock sl (lock);
         if (pendingOpen && isThreadRunning()) { folders = toScan; return; }
     }
     stopThread (4000);
@@ -79,11 +84,11 @@ void LibraryScanner::scan (const std::vector<std::string>& toScan)
 // What the scan hears in a sample (0095): its loudness (BS.1770, as the
 // master's meter), its loudest sample, its note, and, when its name and file
 // don't say, its tempo. The first minute is enough.
-void LibraryScanner::listen (AudioFormatReader& r, library::Item& it)
+void LibraryScanner::listen (kf::audio::Reader& r, library::Item& it)
 {
-    const int n = (int) jmin<int64> (r.lengthInSamples, (int64) (r.sampleRate * 60.0));
-    AudioBuffer<float> buf (jmax (1, jmin (2, (int) r.numChannels)), n);
-    if (! r.read (&buf, 0, n, 0, true, buf.getNumChannels() > 1)) return;
+    const int n = (int) kf::smallest<std::int64_t> (r.lengthInSamples, (std::int64_t) (r.sampleRate * 60.0));
+    kf::audio::Buffer<float> buf (kf::largest (1, kf::smallest (2, (int) r.numChannels)), n);
+    if (! audiofile::read (r, buf, 0, n, 0, true, buf.getNumChannels() > 1)) return;
     if (buf.getNumChannels() == 2 && r.numChannels == 1) buf.copyFrom (1, 0, buf, 0, 0, n);
 
     const float top = buf.getMagnitude (0, n);
@@ -92,7 +97,7 @@ void LibraryScanner::listen (AudioFormatReader& r, library::Item& it)
     meter.prepare (r.sampleRate);
     const float* left = buf.getReadPointer (0);
     const float* right = buf.getReadPointer (buf.getNumChannels() > 1 ? 1 : 0);
-    for (int at = 0; at < n; at += 4096) meter.process (left + at, right + at, jmin (4096, n - at));
+    for (int at = 0; at < n; at += 4096) meter.process (left + at, right + at, kf::smallest (4096, n - at));
     // A mono file was measured on both sides: counted once, as BS.1770 counts its one channel.
     const double lufs = meter.integrated() - (r.numChannels == 1 ? 3.0103 : 0.0);
     it.lufs = lufs > -70 ? lufs : library::silentDb;
@@ -114,13 +119,13 @@ void LibraryScanner::listen (AudioFormatReader& r, library::Item& it)
 
 // A sound read by the last version of the scan (0095): only its hit's shape (0106)
 // added, from as much as a drum could be (8.5 seconds), not all of it heard again.
-bool LibraryScanner::topUp (const File& f, library::Item& it, AudioFormatManager& fm)
+bool LibraryScanner::topUp (const kf::File& f, library::Item& it)
 {
-    std::unique_ptr<AudioFormatReader> r (fm.createReaderFor (f));
+    auto r = audiofile::open (f);
     if (! r || r->sampleRate <= 0 || r->lengthInSamples <= 0) return false;
-    const int n = (int) jmin<int64> (r->lengthInSamples, (int64) (r->sampleRate * 8.5));
-    AudioBuffer<float> buf (jmax (1, jmin (2, (int) r->numChannels)), n);
-    if (! r->read (&buf, 0, n, 0, true, buf.getNumChannels() > 1)) return false;
+    const int n = (int) kf::smallest<std::int64_t> (r->lengthInSamples, (std::int64_t) (r->sampleRate * 8.5));
+    kf::audio::Buffer<float> buf (kf::largest (1, kf::smallest (2, (int) r->numChannels)), n);
+    if (! audiofile::read (*r, buf, 0, n, 0, true, buf.getNumChannels() > 1)) return false;
     std::vector<float> mono ((size_t) n);
     for (int i = 0; i < n; ++i)
         mono[(size_t) i] = buf.getNumChannels() > 1 && r->numChannels > 1 ? 0.5f * (buf.getSample (0, i) + buf.getSample (1, i)) : buf.getSample (0, i);
@@ -133,17 +138,17 @@ bool LibraryScanner::topUp (const File& f, library::Item& it, AudioFormatManager
     return true;
 }
 
-bool LibraryScanner::analyse (const File& f, library::Item& it, AudioFormatManager& fm)
+bool LibraryScanner::analyse (const kf::File& f, library::Item& it)
 {
     it.path = f.getFullPathName().toStdString();
     it.size = f.getSize();
-    it.modified = f.getLastModificationTime().toMilliseconds();
+    it.modified = f.getLastModificationTime();
     it.readable = false;
     if (library::isMidiExtension (library::extensionOf (it.path)))
     {
         it.kind = library::Kind::Midi;
-        FileInputStream in (f);
-        MidiFile mf;
+        kf::FileInputStream in (f);
+        kf::midi::MidiFile mf;
         if (! in.openedOk() || ! mf.readFrom (in)) return false;
         const double tpq = mf.getTimeFormat() > 0 ? mf.getTimeFormat() : 960.0;
         it.notes.clear();
@@ -161,8 +166,8 @@ bool LibraryScanner::analyse (const File& f, library::Item& it, AudioFormatManag
                 const double start = m.getTimeStamp() / tpq;
                 const int off = seq.getIndexOfMatchingKeyUp (e);
                 const double end = off >= 0 ? seq.getEventPointer (off)->message.getTimeStamp() / tpq : start + 1;
-                it.beats = jmax (it.beats, end);
-                if (it.notes.size() < 4000) it.notes.push_back ({ (float) start, (float) jmax (0.01, end - start), m.getNoteNumber() });
+                it.beats = kf::largest (it.beats, end);
+                if (it.notes.size() < 4000) it.notes.push_back ({ (float) start, (float) kf::largest (0.01, end - start), m.getNoteNumber() });
             }
         }
         if (it.bpm < 20 || it.bpm > 400) it.bpm = 0;
@@ -171,12 +176,12 @@ bool LibraryScanner::analyse (const File& f, library::Item& it, AudioFormatManag
     }
 
     it.kind = library::Kind::Audio;
-    std::unique_ptr<AudioFormatReader> r (fm.createReaderFor (f));
+    auto r = audiofile::open (f);
     if (! r || r->sampleRate <= 0 || r->lengthInSamples <= 0) return false;
     it.sampleRate = r->sampleRate;
     it.channels = (int) r->numChannels;
     it.seconds = (double) r->lengthInSamples / r->sampleRate;
-    it.bpm = audioFileTempo (f.getFileName(), r->metadataValues);
+    it.bpm = audioFileTempo (f.getFileName(), r->metadata);
     // The waveform: the loudest of each of twice as many stretches as columns.
     // A long file is sampled a window at a time, so a whole album scans quickly.
     const int stretches = library::peakColumns * 2;
@@ -184,16 +189,16 @@ bool LibraryScanner::analyse (const File& f, library::Item& it, AudioFormatManag
     const bool sampled = it.seconds > 60.0;
     std::vector<float> loudest;
     loudest.reserve ((size_t) stretches);
-    const int channels = jmin (2, (int) r->numChannels);
+    const int channels = kf::smallest (2, (int) r->numChannels);
     for (int i = 0; i < stretches; ++i)
     {
         const auto from = total * i / stretches;
         auto count = total * (i + 1) / stretches - from;
-        if (sampled) count = jmin<int64> (count, 4096);
-        juce::Range<float> levels[2];
+        if (sampled) count = kf::smallest<std::int64_t> (count, 4096);
+        kf::audio::Reader::Levels levels[2];
         r->readMaxLevels (from, count, levels, channels);
         float m = 0;
-        for (int c = 0; c < channels; ++c) m = jmax (m, std::abs (levels[c].getStart()), std::abs (levels[c].getEnd()));
+        for (int c = 0; c < channels; ++c) m = kf::largest (m, std::abs (levels[c].lowest), std::abs (levels[c].highest));
         loudest.push_back (m);
     }
     it.peaks = library::peaksFrom (loudest);
@@ -217,7 +222,7 @@ void LibraryScanner::run()
             library::readIndex (in, work);
         }
         {
-            const ScopedLock sl (lock);
+            const kf::ScopedLock sl (lock);
             shared = work;
             fresh = true;
             pendingOpen = false;
@@ -227,34 +232,35 @@ void LibraryScanner::run()
     }
     else
     {
-        const ScopedLock sl (lock);
+        const kf::ScopedLock sl (lock);
         work = live;   // live isn't changed off the message thread while this runs: it's only replaced here, from `shared`
     }
     std::vector<std::string> folders;
     {
-        const ScopedLock sl (lock);
+        const kf::ScopedLock sl (lock);
         folders = this->folders;
     }
-    AudioFormatManager fm;
-    fm.registerBasicFormats();
     const auto pattern = wildcard();
 
     // Every readable file under the folders, with its size and date.
-    std::map<std::string, std::pair<int64, int64>> files;
+    std::map<std::string, std::pair<std::int64_t, std::int64_t>> files;
     for (auto& folder : folders)
     {
-        const File dir (folder);
+        const kf::File dir (folder);   // JUCE's walk, with its guard against links that loop
         if (! dir.isDirectory()) continue;
-        for (const auto& e : RangedDirectoryIterator (dir, true, pattern, File::findFiles, File::FollowSymlinks::noCycles))
+        bool stopped = false;
+        dir.findChildFiles (kf::File::findFiles, true, pattern, kf::File::FollowSymlinks::noCycles, [&] (const kf::File::Found& e)
         {
-            if (threadShouldExit()) return;
+            if (threadShouldExit()) { stopped = true; return false; }
             // Hidden: by the system, or (as on the Mac and Linux) named with a dot first, as Windows
             // doesn't hide those (a Mac's "._" files copied to a Windows drive).
-            const auto rel = e.getFile().getRelativePathFrom (dir);
-            if (e.isHidden() || rel.startsWithChar ('.') || rel.contains ("/.") || rel.contains ("\\.")) continue;
-            files[e.getFile().getFullPathName().toStdString()] = { e.getFileSize(), e.getModificationTime().toMilliseconds() };
+            const auto rel = e.file.getRelativePathFrom (dir);
+            if (e.isHidden || rel.startsWithChar ('.') || rel.contains ("/.") || rel.contains ("\\.")) return true;
+            files[e.file.getFullPathName().toStdString()] = { e.size, e.modified };   // dates in whole seconds off Windows, as JUCE's listing gave them
             found = (int) files.size();
-        }
+            return true;
+        });
+        if (stopped) return;
     }
 
     // What's gone, or no longer in a chosen folder, is forgotten.
@@ -263,14 +269,14 @@ void LibraryScanner::run()
 
     auto handOver = [this, &work]
     {
-        const ScopedLock sl (lock);
+        const kf::ScopedLock sl (lock);
         shared = work;
         fresh = true;
         triggerAsyncUpdate();
     };
     auto save = [this, &work] { saveIndex (work, indexFile); };
     // Only what's new or changed is read; the rest was only checked.
-    std::vector<std::pair<std::string, std::pair<int64, int64>>> pending;
+    std::vector<std::pair<std::string, std::pair<std::int64_t, std::int64_t>>> pending;
     for (auto& [path, info] : files)
     {
         const auto cached = work.items.find (path);
@@ -279,8 +285,8 @@ void LibraryScanner::run()
     toRead = (int) pending.size();
     handOver();
     // A big library is handed to the list less often: each hand-over copies it.
-    const uint32 handOverEvery = work.items.size() + pending.size() > 20000 ? 15000u : 400u;
-    auto lastHandOver = Time::getMillisecondCounter();
+    const std::uint32_t handOverEvery = work.items.size() + pending.size() > 20000 ? 15000u : 400u;
+    auto lastHandOver = kf::time::msCounter();
     int n = 0, sinceSave = 0;
     for (auto& [path, info] : pending)
     {
@@ -289,15 +295,15 @@ void LibraryScanner::run()
         const auto cached = work.items.find (path);
         const bool onlyShape = cached != work.items.end() && cached->second.size == info.first && cached->second.modified == info.second
                             && cached->second.kind == library::Kind::Audio && cached->second.analysis == 2;
-        if (onlyShape) { item = cached->second; if (! topUp (File (path), item, fm)) item.analysis = library::analysisVersion; }
-        else analyse (File (path), item, fm);
+        if (onlyShape) { item = cached->second; if (! topUp (kf::File (path), item)) item.analysis = library::analysisVersion; }
+        else analyse (kf::File (path), item);
         ++analysed;
         item.size = info.first;
         item.modified = info.second;
         work.items[path] = std::move (item);
         read = ++n;
-        if (++sinceSave >= jmax (1, saveEvery)) { save(); sinceSave = 0; }
-        const auto now = Time::getMillisecondCounter();
+        if (++sinceSave >= kf::largest (1, saveEvery)) { save(); sinceSave = 0; }
+        const auto now = kf::time::msCounter();
         if (now - lastHandOver > handOverEvery) { handOver(); lastHandOver = now; }
         if (afterEach) afterEach();
     }
@@ -308,7 +314,7 @@ void LibraryScanner::run()
 void LibraryScanner::handleAsyncUpdate()
 {
     {
-        const ScopedLock sl (lock);
+        const kf::ScopedLock sl (lock);
         if (! fresh) return;
         live = std::move (shared);
         shared = {};
@@ -319,9 +325,9 @@ void LibraryScanner::handleAsyncUpdate()
 
 bool LibraryScanner::waitUntilDone (int ms)
 {
-    const auto until = Time::getMillisecondCounter() + (uint32) ms;
-    while (isThreadRunning() && Time::getMillisecondCounter() < until)
-        MessageManager::getInstance()->runDispatchLoopUntil (20);
+    const auto until = kf::time::msCounter() + (std::uint32_t) ms;
+    while (isThreadRunning() && kf::time::msCounter() < until)
+        kf::messages::runDispatchLoopUntil (20);
     handleUpdateNowIfNeeded();
     return ! isThreadRunning();
 }

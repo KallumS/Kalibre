@@ -1,5 +1,6 @@
 #include "Check.h"
 #include "Patterns.h"
+#include "Ideas.h"
 #include "ProjectFile.h"
 #include "Edit.h"
 #include "Playback.h"
@@ -333,4 +334,32 @@ TEST ("patterns: a new tune is moved by whole octaves to sit where the track alr
     CHECK_EQ (patterns::octavesToward (tune, {}), 0);
     CHECK_EQ (patterns::octavesToward ({}, bass), 0);
     CHECK_EQ (patterns::octavesToward ({ 60, 64, 67 }, { 62, 65 }), 0);   // already there
+}
+
+TEST ("patterns: Random's steps on a bass sit where the bass plays, counting the notes the steps write (Build 928: a tune's own middle near, its written notes' up to 10 semitones off)")
+{
+    const std::vector<int> bass { 33, 36, 40, 31, 33, 28 };        // the UAT's bass, its middle A1 (33)
+    const ScaleChoice key;                                        // a new song's
+    int checked = 0, apart = 0, firstApart = 0;
+    for (int seed = 1; seed <= 500; ++seed)                       // 366 among them, 10 off before
+    {
+        const auto idea = ideas::motif (key, 1, 4, 4, seed);
+        if (! idea.error.empty()) continue;
+        MidiData tune;
+        for (auto n : idea.notes) { n.from = NoteFrom::Steps; tune.notes.push_back (n); }
+        const auto steps = patterns::stepsToward (tune, bass, PPQ / 4, 16, NoteFrom::Steps);
+        // The notes the clip gets, as the step view writes them (a tie one note).
+        MidiData written;
+        unsigned nextId = 1;
+        patterns::writeSteps (written, steps, 0, PPQ * 4, nextId, NoteFrom::Steps);
+        std::vector<int> kept;
+        for (auto& n : written.notes) if (n.from == NoteFrom::Steps) kept.push_back (n.pitch);
+        if (kept.empty()) continue;
+        ++checked;
+        std::sort (kept.begin(), kept.end());
+        if (std::abs (kept[kept.size() / 2] - 33) > 6 && ++apart == 1) firstApart = seed;
+    }
+    CHECK (checked > 400);
+    CHECK_EQ (apart, 0);
+    CHECK_EQ (firstApart, 0);
 }

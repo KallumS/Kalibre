@@ -1,0 +1,48 @@
+at first: AXGroup / AXUnknown | title  | label  | help  | value - | element enabled |
+at first: AXButton / AXUnknown | title Play | label Play | help Plays from the cursor. | value - | element enabled | press
+at first: AXButton / AXUnknown | title Loop | label Loop | help Loop | value On | element enabled | value press
+at first: AXButton / AXUnknown | title Record | label Record | help Record | value - | element greyed | press
+at first: AXCheckBox / AXToggle | title Metronome | label  | help  | value 0 | element enabled | value press
+at first: AXSlider / AXUnknown | title  | label  | help  | value -12.0 | element enabled | value set up
+at first: AXGroup / AXUnknown | title  | label  | help  | value - | element enabled |
+at first: AXPopUpButton / AXUnknown | title Frame Rate | label  | help  | value Timecode 25 | element enabled | value press menu
+at first: AXStaticText / AXUnknown | title  | label  | help  | value Delay (ms): | element enabled | value
+at first: AXTextArea / AXUnknown | title  | label  | help  | value Cello | element enabled | value set text
+at first: AXGroup / AXUnknown | title Transport | label  | help  | value - | element enabled |
+at first: AXButton / AXUnknown | title Stop | label Stop | help Stop | value - | element enabled | press
+at first: AXOutline / AXUnknown | title  | label  | help  | value - | element enabled | | rows 30 chosen 1 shown 30
+at first: AXGroup / AXUnknown | title  | label  | help  | value - | element enabled |
+at first: AXRow / AXOutlineRow | title Sound 1 | label  | help  | value - | element enabled | press | row 0
+at first: AXRow / AXOutlineRow | title Sound 2 | label  | help  | value - | element enabled | press | row 0
+at first: AXRow / AXOutlineRow | title Sound 3 | label  | help  | value - | element enabled | press | row 0
+at first: AXRow / AXOutlineRow | title Sound 4 | label  | help  | value - | element enabled | press | row 0
+at first: AXRow / AXOutlineRow | title Sound 5 | label  | help  | value - | element enabled | press | row 0
+at first: AXRow / AXOutlineRow | title Sound 6 | label  | help  | value - | element enabled | press | row 0
+at first: AXRow / AXOutlineRow | title Sound 7 | label  | help  | value - | element enabled | press | row 0
+at first: AXRow / AXOutlineRow | title Sound 8 | label  | help  | value - | element enabled | press | row 0
+at first: AXRow / AXOutlineRow | title Sound 9 | label  | help  | value - | element enabled | press | row 0
+at first: AXScrollBar / AXUnknown | title  | label  | help  | value 0 | element enabled | value set up
+after pressing, stepping, typing: AXGroup / AXUnknown | title  | label  | help  | value - | element enabled |
+after pressing, stepping, typing: AXButton / AXUnknown | title Play | label Play | help Plays from the cursor. | value - | element enabled | press
+after pressing, stepping, typing: AXButton / AXUnknown | title Loop | label Loop | help Loop | value Off | element enabled | value press
+after pressing, stepping, typing: AXButton / AXUnknown | title Record | label Record | help Record | value - | element greyed | press
+after pressing, stepping, typing: AXCheckBox / AXToggle | title Metronome | label  | help  | value 0 | element enabled | value press
+after pressing, stepping, typing: AXSlider / AXUnknown | title  | label  | help  | value -11.5 | element enabled | value set up
+after pressing, stepping, typing: AXGroup / AXUnknown | title  | label  | help  | value - | element enabled |
+after pressing, stepping, typing: AXPopUpButton / AXUnknown | title Frame Rate | label  | help  | value Timecode 25 | element enabled | value press menu
+after pressing, stepping, typing: AXStaticText / AXUnknown | title  | label  | help  | value Delay (ms): | element enabled | value
+after pressing, stepping, typing: AXTextArea / AXUnknown | title  | label  | help  | value Viola | element enabled | value set text
+after pressing, stepping, typing: AXGroup / AXUnknown | title Transport | label  | help  | value - | element enabled |
+after pressing, stepping, typing: AXButton / AXUnknown | title Stop | label Stop | help Stop | value - | element enabled | press
+after pressing, stepping, typing: AXOutline / AXUnknown | title  | label  | help  | value - | element enabled | | rows 30 chosen 1 shown 30
+after pressing, stepping, typing: AXGroup / AXUnknown | title  | label  | help  | value - | element enabled |
+after pressing, stepping, typing: AXRow / AXOutlineRow | title Sound 1 | label  | help  | value - | element enabled | press | row 0
+after pressing, stepping, typing: AXRow / AXOutlineRow | title Sound 2 | label  | help  | value - | element enabled | press | row 0
+after pressing, stepping, typing: AXRow / AXOutlineRow | title Sound 3 | label  | help  | value - | element enabled | press | row 0
+after pressing, stepping, typing: AXRow / AXOutlineRow | title Sound 4 | label  | help  | value - | element enabled | press | row 0
+after pressing, stepping, typing: AXRow / AXOutlineRow | title Sound 5 | label  | help  | value - | element enabled | press | row 0
+after pressing, stepping, typing: AXRow / AXOutlineRow | title Sound 6 | label  | help  | value - | element enabled | press | row 0
+after pressing, stepping, typing: AXRow / AXOutlineRow | title Sound 7 | label  | help  | value - | element enabled | press | row 0
+after pressing, stepping, typing: AXRow / AXOutlineRow | title Sound 8 | label  | help  | value - | element enabled | press | row 0
+after pressing, stepping, typing: AXRow / AXOutlineRow | title Sound 9 | label  | help  | value - | element enabled | press | row 0
+after pressing, stepping, typing: AXScrollBar / AXUnknown | title  | label  | help  | value 20 | element enabled | value set up

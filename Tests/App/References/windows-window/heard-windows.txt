@@ -1,0 +1,48 @@
+at first: type 50025 | name "" | description "" | help "" | enabled yes | password - | focusable yes | dialog no | 400x300
+at first: type 50000 | name "Play" | description "Play" | help "Plays from the cursor." | enabled yes | password - | focusable yes | dialog no | invoke | 80x28
+at first: type 50000 | name "Loop" | description "Loop" | help "Loop" | enabled yes | password - | focusable yes | dialog no | invoke | toggle 1 | value "On" read-only | 80x28
+at first: type 50000 | name "Record" | description "Record" | help "Record" | enabled no | password - | focusable yes | dialog no | invoke | 80x28
+at first: type 50002 | name "Metronome" | description "" | help "" | enabled yes | password - | focusable yes | dialog no | invoke | toggle 0 | value "Off" read-only | 120x24
+at first: type 50015 | name "" | description "" | help "" | enabled yes | password - | focusable yes | dialog no | value "-12.0" | range -12 in -60..6 by 0.5 | 50x180
+at first: type 50025 | name "" | description "" | help "" | enabled yes | password - | focusable yes | dialog no | 50x20
+at first: type 50003 | name "Frame Rate" | description "" | help "" | enabled yes | password - | focusable yes | dialog no | invoke | value "Timecode 25" read-only | expands 0 | 170x24
+at first: type 50020 | name "Delay (ms):" | description "" | help "" | enabled yes | password - | focusable yes | dialog no | value "Delay (ms):" read-only | 120x24
+at first: type 50004 | name "" | description "" | help "" | enabled yes | password no | focusable yes | dialog no | text "Cello" | 170x24
+at first: type 50026 | name "Transport" | description "" | help "" | enabled yes | password - | focusable yes | dialog no | 200x60
+at first: type 50000 | name "Stop" | description "Stop" | help "Stop" | enabled yes | password - | focusable yes | dialog no | invoke | 80x28
+at first: type 50008 | name "" | description "" | help "" | enabled yes | password - | focusable yes | dialog no | 170x100
+at first: type 50025 | name "" | description "" | help "" | enabled yes | password - | focusable yes | dialog no | 162x100
+at first: type 50007 | name "Sound 1" | description "" | help "" | enabled yes | password - | focusable yes | dialog no | invoke | row | 162x20
+at first: type 50007 | name "Sound 2" | description "" | help "" | enabled yes | password - | focusable yes | dialog no | invoke | row | 162x20
+at first: type 50007 | name "Sound 3" | description "" | help "" | enabled yes | password - | focusable yes | dialog no | invoke | row chosen | 162x20
+at first: type 50007 | name "Sound 4" | description "" | help "" | enabled yes | password - | focusable yes | dialog no | invoke | row | 162x20
+at first: type 50007 | name "Sound 5" | description "" | help "" | enabled yes | password - | focusable yes | dialog no | invoke | row | 162x20
+at first: type 50007 | name "Sound 6" | description "" | help "" | enabled yes | password - | focusable yes | dialog no | invoke | row | 162x20
+at first: type 50007 | name "Sound 7" | description "" | help "" | enabled yes | password - | focusable yes | dialog no | invoke | row | 162x20
+at first: type 50007 | name "Sound 8" | description "" | help "" | enabled yes | password - | focusable yes | dialog no | invoke | row | 162x20
+at first: type 50007 | name "Sound 9" | description "" | help "" | enabled yes | password - | focusable yes | dialog no | invoke | row | 162x20
+at first: type 50014 | name "" | description "" | help "" | enabled yes | password - | focusable yes | dialog no | value "0" | range 0 in 0..600 by 20 | 8x100
+after pressing, stepping, choosing words and a row: type 50025 | name "" | description "" | help "" | enabled yes | password - | focusable yes | dialog no | 400x300
+after pressing, stepping, choosing words and a row: type 50000 | name "Play" | description "Play" | help "Plays from the cursor." | enabled yes | password - | focusable yes | dialog no | invoke | 80x28
+after pressing, stepping, choosing words and a row: type 50000 | name "Loop" | description "Loop" | help "Loop" | enabled yes | password - | focusable yes | dialog no | invoke | toggle 0 | value "Off" read-only | 80x28
+after pressing, stepping, choosing words and a row: type 50000 | name "Record" | description "Record" | help "Record" | enabled no | password - | focusable yes | dialog no | invoke | 80x28
+after pressing, stepping, choosing words and a row: type 50002 | name "Metronome" | description "" | help "" | enabled yes | password - | focusable yes | dialog no | invoke | toggle 0 | value "Off" read-only | 120x24
+after pressing, stepping, choosing words and a row: type 50015 | name "" | description "" | help "" | enabled yes | password - | focusable yes | dialog no | value "-11.5" | range -11.5 in -60..6 by 0.5 | 50x180
+after pressing, stepping, choosing words and a row: type 50025 | name "" | description "" | help "" | enabled yes | password - | focusable yes | dialog no | 50x20
+after pressing, stepping, choosing words and a row: type 50003 | name "Frame Rate" | description "" | help "" | enabled yes | password - | focusable yes | dialog no | invoke | value "Timecode 25" read-only | expands 0 | 170x24
+after pressing, stepping, choosing words and a row: type 50020 | name "Delay (ms):" | description "" | help "" | enabled yes | password - | focusable yes | dialog no | value "Delay (ms):" read-only | 120x24
+after pressing, stepping, choosing words and a row: type 50004 | name "" | description "" | help "" | enabled yes | password no | focusable yes | dialog no | text "Cello" | 170x24
+after pressing, stepping, choosing words and a row: type 50026 | name "Transport" | description "" | help "" | enabled yes | password - | focusable yes | dialog no | 200x60
+after pressing, stepping, choosing words and a row: type 50000 | name "Stop" | description "Stop" | help "Stop" | enabled yes | password - | focusable yes | dialog no | invoke | 80x28
+after pressing, stepping, choosing words and a row: type 50008 | name "" | description "" | help "" | enabled yes | password - | focusable yes | dialog no | 170x100
+after pressing, stepping, choosing words and a row: type 50025 | name "" | description "" | help "" | enabled yes | password - | focusable yes | dialog no | 162x100
+after pressing, stepping, choosing words and a row: type 50007 | name "Sound 1" | description "" | help "" | enabled yes | password - | focusable yes | dialog no | invoke | row | 162x20
+after pressing, stepping, choosing words and a row: type 50007 | name "Sound 2" | description "" | help "" | enabled yes | password - | focusable yes | dialog no | invoke | row | 162x20
+after pressing, stepping, choosing words and a row: type 50007 | name "Sound 3" | description "" | help "" | enabled yes | password - | focusable yes | dialog no | invoke | row | 162x20
+after pressing, stepping, choosing words and a row: type 50007 | name "Sound 4" | description "" | help "" | enabled yes | password - | focusable yes | dialog no | invoke | row chosen | 162x20
+after pressing, stepping, choosing words and a row: type 50007 | name "Sound 5" | description "" | help "" | enabled yes | password - | focusable yes | dialog no | invoke | row | 162x20
+after pressing, stepping, choosing words and a row: type 50007 | name "Sound 6" | description "" | help "" | enabled yes | password - | focusable yes | dialog no | invoke | row | 162x20
+after pressing, stepping, choosing words and a row: type 50007 | name "Sound 7" | description "" | help "" | enabled yes | password - | focusable yes | dialog no | invoke | row | 162x20
+after pressing, stepping, choosing words and a row: type 50007 | name "Sound 8" | description "" | help "" | enabled yes | password - | focusable yes | dialog no | invoke | row | 162x20
+after pressing, stepping, choosing words and a row: type 50007 | name "Sound 9" | description "" | help "" | enabled yes | password - | focusable yes | dialog no | invoke | row | 162x20
+after pressing, stepping, choosing words and a row: type 50014 | name "" | description "" | help "" | enabled yes | password - | focusable yes | dialog no | value "0" | range 0 in 0..600 by 20 | 8x100

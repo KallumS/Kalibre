@@ -1,6 +1,7 @@
 #include "PluginApartWorkgroup.h"
+#include "BuiltFor.h"   // KF_MAC, KF_WINDOWS, KF_LINUX (0199 layer 7)
 
-#if JUCE_MAC
+#if KF_MAC
  #include <CoreAudio/CoreAudio.h>
  #include <mach/mach.h>
  #include <os/workgroup.h>
@@ -12,18 +13,30 @@
  #include <thread>
  #include <vector>
 
-using namespace juce;
 
 namespace kal::apartworkgroup
 {
 namespace
 {
 std::mutex deviceLock;
-String deviceName;
-std::atomic<uint32> deviceVersion { 1 };
+kf::String deviceName;
+std::atomic<std::uint32_t> deviceVersion { 1 };
+
+// A name from the system, as JUCE's String::fromCFString reads it: its UTF-8 bytes, whole.
+kf::String fromCF (CFStringRef s)
+{
+    if (s == nullptr) return {};
+    const CFRange range = { 0, CFStringGetLength (s) };
+    CFIndex bytesNeeded = 0;
+    CFStringGetBytes (s, range, kCFStringEncodingUTF8, 0, false, nullptr, 0, &bytesNeeded);
+    std::string utf8 ((size_t) bytesNeeded + 1, '\0');
+    CFStringGetBytes (s, range, kCFStringEncodingUTF8, 0, false, (UInt8*) utf8.data(), bytesNeeded + 1, nullptr);
+    utf8.resize ((size_t) bytesNeeded);
+    return kf::String (std::move (utf8));
+}
 
 // The audio device of that name's I/O workgroup, in this process (os_release it), or null.
-os_workgroup_t workgroupOf (const String& name)
+os_workgroup_t workgroupOf (const kf::String& name)
 {
     if (name.isEmpty()) return nullptr;
     AudioObjectPropertyAddress a { kAudioHardwarePropertyDevices, kAudioObjectPropertyScopeGlobal, kAudioObjectPropertyElementMain };
@@ -37,7 +50,7 @@ os_workgroup_t workgroupOf (const String& name)
         UInt32 s = sizeof (n);
         AudioObjectPropertyAddress na { kAudioObjectPropertyName, kAudioObjectPropertyScopeGlobal, kAudioObjectPropertyElementMain };
         if (AudioObjectGetPropertyData (id, &na, 0, nullptr, &s, &n) != noErr || n == nullptr) continue;
-        const bool same = String::fromCFString (n) == name;
+        const bool same = fromCF (n) == name;
         CFRelease (n);
         if (! same) continue;
         os_workgroup_t wg = nullptr;
@@ -53,7 +66,7 @@ os_workgroup_t workgroupOf (const String& name)
 // its pid), whose workgroup is the one its audio thread is in; else the device named.
 os_workgroup_t kalibresWorkgroup()
 {
-    if (auto wg = workgroupOf ("_JucePrivateAggregateDevice_" + String ((int) getpid()))) return wg;
+    if (auto wg = workgroupOf ("_JucePrivateAggregateDevice_" + kf::String ((int) getpid()))) return wg;
     std::lock_guard<std::mutex> l (deviceLock);
     return workgroupOf (deviceName);
 }
@@ -68,12 +81,12 @@ struct Reply
 // Kalibre: answers each ask with the workgroup's port, from a thread of its own.
 struct Service
 {
-    String name;
+    kf::String name;
     mach_port_t port = MACH_PORT_NULL;
 
     Service()
     {
-        const String n = "com.kalibre.apart.workgroup." + String ((int) getpid());
+        const kf::String n = "com.kalibre.apart.workgroup." + kf::String ((int) getpid());
         if (bootstrap_check_in (bootstrap_port, n.toRawUTF8(), &port) != KERN_SUCCESS) return;
         name = n;
         std::thread ([p = port]
@@ -113,22 +126,22 @@ std::atomic<os_workgroup_t> newest { nullptr };
 std::atomic<uint32_t> newestVersion { 0 };
 } // namespace
 
-void setDevice (const String& name)
+void setDevice (const kf::String& name)
 {
     std::lock_guard<std::mutex> l (deviceLock);
     deviceName = name;
     deviceVersion.fetch_add (1);
 }
 
-uint32 version() { return deviceVersion.load(); }
+std::uint32_t version() { return deviceVersion.load(); }
 
-String serviceName()
+kf::String serviceName()
 {
     static Service service;
     return service.name;
 }
 
-bool fetch (const String& service)
+bool fetch (const kf::String& service)
 {
     if (service.isEmpty()) return false;
     mach_port_t kalibre = MACH_PORT_NULL;
@@ -177,7 +190,7 @@ bool joinNewest()
     return joined != nullptr;
 }
 
-String defaultOutputDevice()
+kf::String defaultOutputDevice()
 {
     AudioObjectPropertyAddress a { kAudioHardwarePropertyDefaultOutputDevice, kAudioObjectPropertyScopeGlobal, kAudioObjectPropertyElementMain };
     AudioObjectID id = kAudioObjectUnknown;
@@ -187,7 +200,7 @@ String defaultOutputDevice()
     UInt32 s = sizeof (n);
     AudioObjectPropertyAddress na { kAudioObjectPropertyName, kAudioObjectPropertyScopeGlobal, kAudioObjectPropertyElementMain };
     if (AudioObjectGetPropertyData (id, &na, 0, nullptr, &s, &n) != noErr || n == nullptr) return {};
-    const auto name = String::fromCFString (n);
+    const auto name = fromCF (n);
     CFRelease (n);
     return name;
 }
@@ -196,11 +209,11 @@ String defaultOutputDevice()
 #else
 namespace kal::apartworkgroup
 {
-void setDevice (const juce::String&) {}
-juce::String serviceName() { return {}; }
-juce::uint32 version() { return 0; }
-bool fetch (const juce::String&) { return false; }
+void setDevice (const kf::String&) {}
+kf::String serviceName() { return {}; }
+std::uint32_t version() { return 0; }
+bool fetch (const kf::String&) { return false; }
 bool joinNewest() { return false; }
-juce::String defaultOutputDevice() { return {}; }
+kf::String defaultOutputDevice() { return {}; }
 } // namespace kal::apartworkgroup
 #endif

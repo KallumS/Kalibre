@@ -27,6 +27,8 @@
 
 #pragma once
 
+#include "AudioBuffer.h"
+#include "Messages.h"
 #include "SplitProcessor.h"
 
 namespace kal
@@ -35,8 +37,8 @@ namespace kal
 PluginRef stereoSplitRef();
 
 class StereoSplitProcessor : public SplitProcessor,
-                             private juce::AudioProcessorParameter::Listener,
-                             private juce::AsyncUpdater
+                             private kf::audio::Parameter::Listener,
+                             private kf::AsyncUpdater
 {
 public:
     enum PartIndex { left = 0, middle = 1, right = 2, sides = 3 };
@@ -47,19 +49,19 @@ public:
     explicit StereoSplitProcessor (PluginManager&);
     ~StereoSplitProcessor() override;
 
-    juce::AudioParameterChoice* modeParam = nullptr;
-    std::array<juce::AudioParameterFloat*, 2> edgeParam {};   // pan, left edge then right
+    kf::audio::ParameterChoice* modeParam = nullptr;
+    std::array<kf::audio::ParameterFloat*, 2> edgeParam {};   // pan, left edge then right
 
     Mode mode() const { return (Mode) modeInPlay.load(); }
     void setMode (Mode);
     // An edge as played: in order, at least `softness` apart, -1 to 1.
     float edge (int k) const;
     void setEdge (int k, float pan);
-    static juce::String panText (float pan);
+    static kf::String panText (float pan);
 
     InUse partsInUse() const override;
-    juce::String partName (int) const override;
-    juce::String partDetail (int) const override;
+    kf::String partName (int) const override;
+    kf::String partDetail (int) const override;
 
     // The picture, read by its window.
     static constexpr int points = 96, scopeSamples = 1024;
@@ -71,19 +73,17 @@ public:
     void picture (Picture&);
     static float pointHz (int i);
 
-    juce::AudioProcessorEditor* createEditor() override;
-
 protected:
-    void split (const juce::AudioBuffer<float>&, int n) override;
+    void split (const kf::audio::Buffer<float>&, int n) override;
     int splitLatency() const override { return mode() == Mode::leftMiddleRight ? fftSize : 0; }
     void prepareSplit (double, int) override;
     void resetSplit() override;
-    void listen (const juce::AudioBuffer<float>&, int) override;
+    void listen (const kf::audio::Buffer<float>&, int) override;
     void stateLoaded() override;
 
 private:
     std::atomic<int> modeInPlay { 0 };
-    struct Stft;   // juce_dsp, kept out of this header
+    struct Stft;   // the FFT and its buffers, kept out of this header
     std::unique_ptr<Stft> stft;
     void frame();
 

@@ -1,0 +1,2 @@
+scene: area 0 0 1024 728 half 0 0 512 728 pointer 512 384 front 0
+[-1] none none | answer 0 | answer 0

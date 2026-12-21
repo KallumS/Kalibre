@@ -1,0 +1,3435 @@
+== opened
+size 428x400
+words 'Instrument Preset' placed 34 @20,0 100x40
+words '' placed 33 @362,0 50x40
+menu |Default|Strings|Brass|Woodwinds|Custom chosen 0 @128,10 234x20
+words 'Master Depth (%)' placed 34 @20,40 100x40
+words '' placed 33 @362,40 50x40
+slider 0.500000 of 0..1 by 0.00500000 default 0.500000 @126,50 156x20
+words '100' placed 36 @282,50 80x20
+words 'Time Scale (%)' placed 34 @20,80 100x40
+words '' placed 33 @362,80 50x40
+slider 0.230769 of 0..1 by 0.00256410 default 0.230769 @126,90 156x20
+words '100' placed 36 @282,90 80x20
+words 'Trigger Mode' placed 34 @20,120 100x40
+words '' placed 33 @362,120 50x40
+button 'Legato — First N' down edges 2 @128,128 80x24
+button 'Retrigger — Ever' up edges 1 @208,128 80x24
+words 'MIDI Input Channel' placed 34 @20,160 100x40
+words '' placed 33 @362,160 50x40
+menu |Omni|1|2|3|4|5|6|7|8|9|10|11|12|13|14|15|16 chosen 0 @128,170 234x20
+words 'CC Output Channel' placed 34 @20,200 100x40
+words '' placed 33 @362,200 50x40
+menu |Follow Note|1|2|3|4|5|6|7|8|9|10|11|12|13|14|15|16 chosen 0 @128,210 234x20
+words 'Sustain Pedal Holds Envelope' placed 34 @20,240 100x40
+words '' placed 33 @362,240 50x40
+button 'No' up edges 2 @128,248 80x24
+button 'Yes' down edges 1 @208,248 80x24
+words 'CC Update Interval (ms)' placed 34 @20,280 100x40
+words '' placed 33 @362,280 50x40
+slider 0.137931 of 0..1 by 0.03448276 default 0.137931 @126,290 156x20
+words '5' placed 36 @282,290 80x20
+words 'Pass Through MIDI' placed 34 @20,320 100x40
+words '' placed 33 @362,320 50x40
+button 'No' up edges 2 @128,328 80x24
+button 'Yes' down edges 1 @208,328 80x24
+words 'CC Engine' placed 34 @20,360 100x40
+words '' placed 33 @362,360 50x40
+button 'Active' down edges 2 @128,368 80x24
+button 'Bypassed' up edges 1 @208,368 80x24
+words 'Lane 1 — CC1 Dynamics' placed 34 @20,400 100x40
+words '' placed 33 @362,400 50x40
+button 'Off' up edges 2 @128,408 80x24
+button 'On' down edges 1 @208,408 80x24
+words 'Lane 2 — CC11 Expression' placed 34 @20,440 100x40
+words '' placed 33 @362,440 50x40
+button 'Off' up edges 2 @128,448 80x24
+button 'On' down edges 1 @208,448 80x24
+words 'Lane 3 — CC7 Volume' placed 34 @20,480 100x40
+words '' placed 33 @370,480 50x40
+button 'Off' up edges 2 @128,488 80x24
+button 'On' down edges 1 @208,488 80x24
+== every row
+size 428x1120
+words 'Instrument Preset' placed 34 @20,0 100x40
+words '' placed 33 @378,0 50x40
+menu |Default|Strings|Brass|Woodwinds|Custom chosen 0 @128,10 250x20
+words 'Master Depth (%)' placed 34 @20,40 100x40
+words '' placed 33 @378,40 50x40
+slider 0.500000 of 0..1 by 0.00500000 default 0.500000 @126,50 172x20
+words '100' placed 36 @298,50 80x20
+words 'Time Scale (%)' placed 34 @20,80 100x40
+words '' placed 33 @378,80 50x40
+slider 0.230769 of 0..1 by 0.00256410 default 0.230769 @126,90 172x20
+words '100' placed 36 @298,90 80x20
+words 'Trigger Mode' placed 34 @20,120 100x40
+words '' placed 33 @378,120 50x40
+button 'Legato — First N' down edges 2 @128,128 80x24
+button 'Retrigger — Ever' up edges 1 @208,128 80x24
+words 'MIDI Input Channel' placed 34 @20,160 100x40
+words '' placed 33 @378,160 50x40
+menu |Omni|1|2|3|4|5|6|7|8|9|10|11|12|13|14|15|16 chosen 0 @128,170 250x20
+words 'CC Output Channel' placed 34 @20,200 100x40
+words '' placed 33 @378,200 50x40
+menu |Follow Note|1|2|3|4|5|6|7|8|9|10|11|12|13|14|15|16 chosen 0 @128,210 250x20
+words 'Sustain Pedal Holds Envelope' placed 34 @20,240 100x40
+words '' placed 33 @378,240 50x40
+button 'No' up edges 2 @128,248 80x24
+button 'Yes' down edges 1 @208,248 80x24
+words 'CC Update Interval (ms)' placed 34 @20,280 100x40
+words '' placed 33 @378,280 50x40
+slider 0.137931 of 0..1 by 0.03448276 default 0.137931 @126,290 172x20
+words '5' placed 36 @298,290 80x20
+words 'Pass Through MIDI' placed 34 @20,320 100x40
+words '' placed 33 @378,320 50x40
+button 'No' up edges 2 @128,328 80x24
+button 'Yes' down edges 1 @208,328 80x24
+words 'CC Engine' placed 34 @20,360 100x40
+words '' placed 33 @378,360 50x40
+button 'Active' down edges 2 @128,368 80x24
+button 'Bypassed' up edges 1 @208,368 80x24
+words 'Lane 1 — CC1 Dynamics' placed 34 @20,400 100x40
+words '' placed 33 @378,400 50x40
+button 'Off' up edges 2 @128,408 80x24
+button 'On' down edges 1 @208,408 80x24
+words 'Lane 2 — CC11 Expression' placed 34 @20,440 100x40
+words '' placed 33 @378,440 50x40
+button 'Off' up edges 2 @128,448 80x24
+button 'On' down edges 1 @208,448 80x24
+words 'Lane 3 — CC7 Volume' placed 34 @20,480 100x40
+words '' placed 33 @378,480 50x40
+button 'Off' up edges 2 @128,488 80x24
+button 'On' down edges 1 @208,488 80x24
+words 'Lane 4 — CC21 Aux / Vibrato' placed 34 @20,520 100x40
+words '' placed 33 @378,520 50x40
+button 'Off' up edges 2 @128,528 80x24
+button 'On' down edges 1 @208,528 80x24
+words 'Lane 5 — User 1' placed 34 @20,560 100x40
+words '' placed 33 @378,560 50x40
+button 'Off' down edges 2 @128,568 80x24
+button 'On' up edges 1 @208,568 80x24
+words 'Lane 6 — User 2' placed 34 @20,600 100x40
+words '' placed 33 @378,600 50x40
+button 'Off' down edges 2 @128,608 80x24
+button 'On' up edges 1 @208,608 80x24
+words 'Lane 7 — User 3' placed 34 @20,640 100x40
+words '' placed 33 @378,640 50x40
+button 'Off' down edges 2 @128,648 80x24
+button 'On' up edges 1 @208,648 80x24
+words 'Envelope Mode' placed 34 @20,680 100x40
+words '' placed 33 @378,680 50x40
+menu |Gated — Follows the Key|One-Shot — Plays Through|ADR — No Sustain chosen 0 @128,690 250x20
+words 'One-Shot Hold (ms)' placed 34 @20,720 100x40
+words '' placed 33 @378,720 50x40
+slider 0.080000 of 0..1 by 0.00100000 default 0.080000 @126,730 172x20
+words '800' placed 36 @298,730 80x20
+words 'Dynamic' placed 34 @20,760 100x40
+words '' placed 33 @378,760 50x40
+slider 0.500000 of 0..1 by 0.00781250 default 0.500000 @126,770 172x20
+words '0' placed 36 @298,770 80x20
+== control 0 used
+button
+0.00000
+0.50000
+0.23077
+0.00000
+0.00000
+0.00000
+1.00000
+0.13793
+1.00000
+0.00000
+1.00000
+1.00000
+1.00000
+1.00000
+0.00000
+0.00000
+0.00000
+0.00000
+0.08000
+0.50000
+size 428x1120
+words 'Instrument Preset' placed 34 @20,0 100x40
+words '' placed 33 @378,0 50x40
+menu |Default|Strings|Brass|Woodwinds|Custom chosen 0 @128,10 250x20
+words 'Master Depth (%)' placed 34 @20,40 100x40
+words '' placed 33 @378,40 50x40
+slider 0.500000 of 0..1 by 0.00500000 default 0.500000 @126,50 172x20
+words '100' placed 36 @298,50 80x20
+words 'Time Scale (%)' placed 34 @20,80 100x40
+words '' placed 33 @378,80 50x40
+slider 0.230769 of 0..1 by 0.00256410 default 0.230769 @126,90 172x20
+words '100' placed 36 @298,90 80x20
+words 'Trigger Mode' placed 34 @20,120 100x40
+words '' placed 33 @378,120 50x40
+button 'Legato — First N' down edges 2 @128,128 80x24
+button 'Retrigger — Ever' up edges 1 @208,128 80x24
+words 'MIDI Input Channel' placed 34 @20,160 100x40
+words '' placed 33 @378,160 50x40
+menu |Omni|1|2|3|4|5|6|7|8|9|10|11|12|13|14|15|16 chosen 0 @128,170 250x20
+words 'CC Output Channel' placed 34 @20,200 100x40
+words '' placed 33 @378,200 50x40
+menu |Follow Note|1|2|3|4|5|6|7|8|9|10|11|12|13|14|15|16 chosen 0 @128,210 250x20
+words 'Sustain Pedal Holds Envelope' placed 34 @20,240 100x40
+words '' placed 33 @378,240 50x40
+button 'No' up edges 2 @128,248 80x24
+button 'Yes' down edges 1 @208,248 80x24
+words 'CC Update Interval (ms)' placed 34 @20,280 100x40
+words '' placed 33 @378,280 50x40
+slider 0.137931 of 0..1 by 0.03448276 default 0.137931 @126,290 172x20
+words '5' placed 36 @298,290 80x20
+words 'Pass Through MIDI' placed 34 @20,320 100x40
+words '' placed 33 @378,320 50x40
+button 'No' up edges 2 @128,328 80x24
+button 'Yes' down edges 1 @208,328 80x24
+words 'CC Engine' placed 34 @20,360 100x40
+words '' placed 33 @378,360 50x40
+button 'Active' down edges 2 @128,368 80x24
+button 'Bypassed' up edges 1 @208,368 80x24
+words 'Lane 1 — CC1 Dynamics' placed 34 @20,400 100x40
+words '' placed 33 @378,400 50x40
+button 'Off' up edges 2 @128,408 80x24
+button 'On' down edges 1 @208,408 80x24
+words 'Lane 2 — CC11 Expression' placed 34 @20,440 100x40
+words '' placed 33 @378,440 50x40
+button 'Off' up edges 2 @128,448 80x24
+button 'On' down edges 1 @208,448 80x24
+words 'Lane 3 — CC7 Volume' placed 34 @20,480 100x40
+words '' placed 33 @378,480 50x40
+button 'Off' up edges 2 @128,488 80x24
+button 'On' down edges 1 @208,488 80x24
+words 'Lane 4 — CC21 Aux / Vibrato' placed 34 @20,520 100x40
+words '' placed 33 @378,520 50x40
+button 'Off' up edges 2 @128,528 80x24
+button 'On' down edges 1 @208,528 80x24
+words 'Lane 5 — User 1' placed 34 @20,560 100x40
+words '' placed 33 @378,560 50x40
+button 'Off' down edges 2 @128,568 80x24
+button 'On' up edges 1 @208,568 80x24
+words 'Lane 6 — User 2' placed 34 @20,600 100x40
+words '' placed 33 @378,600 50x40
+button 'Off' down edges 2 @128,608 80x24
+button 'On' up edges 1 @208,608 80x24
+words 'Lane 7 — User 3' placed 34 @20,640 100x40
+words '' placed 33 @378,640 50x40
+button 'Off' down edges 2 @128,648 80x24
+button 'On' up edges 1 @208,648 80x24
+words 'Envelope Mode' placed 34 @20,680 100x40
+words '' placed 33 @378,680 50x40
+menu |Gated — Follows the Key|One-Shot — Plays Through|ADR — No Sustain chosen 0 @128,690 250x20
+words 'One-Shot Hold (ms)' placed 34 @20,720 100x40
+words '' placed 33 @378,720 50x40
+slider 0.080000 of 0..1 by 0.00100000 default 0.080000 @126,730 172x20
+words '800' placed 36 @298,730 80x20
+words 'Dynamic' placed 34 @20,760 100x40
+words '' placed 33 @378,760 50x40
+slider 0.500000 of 0..1 by 0.00781250 default 0.500000 @126,770 172x20
+words '0' placed 36 @298,770 80x20
+== control 1 used
+button
+begin 3
+value 3 0.00000
+end 3
+0.00000
+0.50000
+0.23077
+0.00000
+0.00000
+0.00000
+1.00000
+0.13793
+1.00000
+0.00000
+1.00000
+1.00000
+1.00000
+1.00000
+0.00000
+0.00000
+0.00000
+0.00000
+0.08000
+0.50000
+size 428x1120
+words 'Instrument Preset' placed 34 @20,0 100x40
+words '' placed 33 @378,0 50x40
+menu |Default|Strings|Brass|Woodwinds|Custom chosen 0 @128,10 250x20
+words 'Master Depth (%)' placed 34 @20,40 100x40
+words '' placed 33 @378,40 50x40
+slider 0.500000 of 0..1 by 0.00500000 default 0.500000 @126,50 172x20
+words '100' placed 36 @298,50 80x20
+words 'Time Scale (%)' placed 34 @20,80 100x40
+words '' placed 33 @378,80 50x40
+slider 0.230769 of 0..1 by 0.00256410 default 0.230769 @126,90 172x20
+words '100' placed 36 @298,90 80x20
+words 'Trigger Mode' placed 34 @20,120 100x40
+words '' placed 33 @378,120 50x40
+button 'Legato — First N' down edges 2 @128,128 80x24
+button 'Retrigger — Ever' up edges 1 @208,128 80x24
+words 'MIDI Input Channel' placed 34 @20,160 100x40
+words '' placed 33 @378,160 50x40
+menu |Omni|1|2|3|4|5|6|7|8|9|10|11|12|13|14|15|16 chosen 0 @128,170 250x20
+words 'CC Output Channel' placed 34 @20,200 100x40
+words '' placed 33 @378,200 50x40
+menu |Follow Note|1|2|3|4|5|6|7|8|9|10|11|12|13|14|15|16 chosen 0 @128,210 250x20
+words 'Sustain Pedal Holds Envelope' placed 34 @20,240 100x40
+words '' placed 33 @378,240 50x40
+button 'No' up edges 2 @128,248 80x24
+button 'Yes' down edges 1 @208,248 80x24
+words 'CC Update Interval (ms)' placed 34 @20,280 100x40
+words '' placed 33 @378,280 50x40
+slider 0.137931 of 0..1 by 0.03448276 default 0.137931 @126,290 172x20
+words '5' placed 36 @298,290 80x20
+words 'Pass Through MIDI' placed 34 @20,320 100x40
+words '' placed 33 @378,320 50x40
+button 'No' up edges 2 @128,328 80x24
+button 'Yes' down edges 1 @208,328 80x24
+words 'CC Engine' placed 34 @20,360 100x40
+words '' placed 33 @378,360 50x40
+button 'Active' down edges 2 @128,368 80x24
+button 'Bypassed' up edges 1 @208,368 80x24
+words 'Lane 1 — CC1 Dynamics' placed 34 @20,400 100x40
+words '' placed 33 @378,400 50x40
+button 'Off' up edges 2 @128,408 80x24
+button 'On' down edges 1 @208,408 80x24
+words 'Lane 2 — CC11 Expression' placed 34 @20,440 100x40
+words '' placed 33 @378,440 50x40
+button 'Off' up edges 2 @128,448 80x24
+button 'On' down edges 1 @208,448 80x24
+words 'Lane 3 — CC7 Volume' placed 34 @20,480 100x40
+words '' placed 33 @378,480 50x40
+button 'Off' up edges 2 @128,488 80x24
+button 'On' down edges 1 @208,488 80x24
+words 'Lane 4 — CC21 Aux / Vibrato' placed 34 @20,520 100x40
+words '' placed 33 @378,520 50x40
+button 'Off' up edges 2 @128,528 80x24
+button 'On' down edges 1 @208,528 80x24
+words 'Lane 5 — User 1' placed 34 @20,560 100x40
+words '' placed 33 @378,560 50x40
+button 'Off' down edges 2 @128,568 80x24
+button 'On' up edges 1 @208,568 80x24
+words 'Lane 6 — User 2' placed 34 @20,600 100x40
+words '' placed 33 @378,600 50x40
+button 'Off' down edges 2 @128,608 80x24
+button 'On' up edges 1 @208,608 80x24
+words 'Lane 7 — User 3' placed 34 @20,640 100x40
+words '' placed 33 @378,640 50x40
+button 'Off' down edges 2 @128,648 80x24
+button 'On' up edges 1 @208,648 80x24
+words 'Envelope Mode' placed 34 @20,680 100x40
+words '' placed 33 @378,680 50x40
+menu |Gated — Follows the Key|One-Shot — Plays Through|ADR — No Sustain chosen 0 @128,690 250x20
+words 'One-Shot Hold (ms)' placed 34 @20,720 100x40
+words '' placed 33 @378,720 50x40
+slider 0.080000 of 0..1 by 0.00100000 default 0.080000 @126,730 172x20
+words '800' placed 36 @298,730 80x20
+words 'Dynamic' placed 34 @20,760 100x40
+words '' placed 33 @378,760 50x40
+slider 0.500000 of 0..1 by 0.00781250 default 0.500000 @126,770 172x20
+words '0' placed 36 @298,770 80x20
+== control 2 used
+button
+begin 6
+value 6 0.00000
+end 6
+0.00000
+0.50000
+0.23077
+0.00000
+0.00000
+0.00000
+0.00000
+0.13793
+1.00000
+0.00000
+1.00000
+1.00000
+1.00000
+1.00000
+0.00000
+0.00000
+0.00000
+0.00000
+0.08000
+0.50000
+size 428x1120
+words 'Instrument Preset' placed 34 @20,0 100x40
+words '' placed 33 @378,0 50x40
+menu |Default|Strings|Brass|Woodwinds|Custom chosen 0 @128,10 250x20
+words 'Master Depth (%)' placed 34 @20,40 100x40
+words '' placed 33 @378,40 50x40
+slider 0.500000 of 0..1 by 0.00500000 default 0.500000 @126,50 172x20
+words '100' placed 36 @298,50 80x20
+words 'Time Scale (%)' placed 34 @20,80 100x40
+words '' placed 33 @378,80 50x40
+slider 0.230769 of 0..1 by 0.00256410 default 0.230769 @126,90 172x20
+words '100' placed 36 @298,90 80x20
+words 'Trigger Mode' placed 34 @20,120 100x40
+words '' placed 33 @378,120 50x40
+button 'Legato — First N' down edges 2 @128,128 80x24
+button 'Retrigger — Ever' up edges 1 @208,128 80x24
+words 'MIDI Input Channel' placed 34 @20,160 100x40
+words '' placed 33 @378,160 50x40
+menu |Omni|1|2|3|4|5|6|7|8|9|10|11|12|13|14|15|16 chosen 0 @128,170 250x20
+words 'CC Output Channel' placed 34 @20,200 100x40
+words '' placed 33 @378,200 50x40
+menu |Follow Note|1|2|3|4|5|6|7|8|9|10|11|12|13|14|15|16 chosen 0 @128,210 250x20
+words 'Sustain Pedal Holds Envelope' placed 34 @20,240 100x40
+words '' placed 33 @378,240 50x40
+button 'No' down edges 2 @128,248 80x24
+button 'Yes' up edges 1 @208,248 80x24
+words 'CC Update Interval (ms)' placed 34 @20,280 100x40
+words '' placed 33 @378,280 50x40
+slider 0.137931 of 0..1 by 0.03448276 default 0.137931 @126,290 172x20
+words '5' placed 36 @298,290 80x20
+words 'Pass Through MIDI' placed 34 @20,320 100x40
+words '' placed 33 @378,320 50x40
+button 'No' up edges 2 @128,328 80x24
+button 'Yes' down edges 1 @208,328 80x24
+words 'CC Engine' placed 34 @20,360 100x40
+words '' placed 33 @378,360 50x40
+button 'Active' down edges 2 @128,368 80x24
+button 'Bypassed' up edges 1 @208,368 80x24
+words 'Lane 1 — CC1 Dynamics' placed 34 @20,400 100x40
+words '' placed 33 @378,400 50x40
+button 'Off' up edges 2 @128,408 80x24
+button 'On' down edges 1 @208,408 80x24
+words 'Lane 2 — CC11 Expression' placed 34 @20,440 100x40
+words '' placed 33 @378,440 50x40
+button 'Off' up edges 2 @128,448 80x24
+button 'On' down edges 1 @208,448 80x24
+words 'Lane 3 — CC7 Volume' placed 34 @20,480 100x40
+words '' placed 33 @378,480 50x40
+button 'Off' up edges 2 @128,488 80x24
+button 'On' down edges 1 @208,488 80x24
+words 'Lane 4 — CC21 Aux / Vibrato' placed 34 @20,520 100x40
+words '' placed 33 @378,520 50x40
+button 'Off' up edges 2 @128,528 80x24
+button 'On' down edges 1 @208,528 80x24
+words 'Lane 5 — User 1' placed 34 @20,560 100x40
+words '' placed 33 @378,560 50x40
+button 'Off' down edges 2 @128,568 80x24
+button 'On' up edges 1 @208,568 80x24
+words 'Lane 6 — User 2' placed 34 @20,600 100x40
+words '' placed 33 @378,600 50x40
+button 'Off' down edges 2 @128,608 80x24
+button 'On' up edges 1 @208,608 80x24
+words 'Lane 7 — User 3' placed 34 @20,640 100x40
+words '' placed 33 @378,640 50x40
+button 'Off' down edges 2 @128,648 80x24
+button 'On' up edges 1 @208,648 80x24
+words 'Envelope Mode' placed 34 @20,680 100x40
+words '' placed 33 @378,680 50x40
+menu |Gated — Follows the Key|One-Shot — Plays Through|ADR — No Sustain chosen 0 @128,690 250x20
+words 'One-Shot Hold (ms)' placed 34 @20,720 100x40
+words '' placed 33 @378,720 50x40
+slider 0.080000 of 0..1 by 0.00100000 default 0.080000 @126,730 172x20
+words '800' placed 36 @298,730 80x20
+words 'Dynamic' placed 34 @20,760 100x40
+words '' placed 33 @378,760 50x40
+slider 0.500000 of 0..1 by 0.00781250 default 0.500000 @126,770 172x20
+words '0' placed 36 @298,770 80x20
+== control 3 used
+button
+0.00000
+0.50000
+0.23077
+0.00000
+0.00000
+0.00000
+1.00000
+0.13793
+1.00000
+0.00000
+1.00000
+1.00000
+1.00000
+1.00000
+0.00000
+0.00000
+0.00000
+0.00000
+0.08000
+0.50000
+size 428x1120
+words 'Instrument Preset' placed 34 @20,0 100x40
+words '' placed 33 @378,0 50x40
+menu |Default|Strings|Brass|Woodwinds|Custom chosen 0 @128,10 250x20
+words 'Master Depth (%)' placed 34 @20,40 100x40
+words '' placed 33 @378,40 50x40
+slider 0.500000 of 0..1 by 0.00500000 default 0.500000 @126,50 172x20
+words '100' placed 36 @298,50 80x20
+words 'Time Scale (%)' placed 34 @20,80 100x40
+words '' placed 33 @378,80 50x40
+slider 0.230769 of 0..1 by 0.00256410 default 0.230769 @126,90 172x20
+words '100' placed 36 @298,90 80x20
+words 'Trigger Mode' placed 34 @20,120 100x40
+words '' placed 33 @378,120 50x40
+button 'Legato — First N' down edges 2 @128,128 80x24
+button 'Retrigger — Ever' up edges 1 @208,128 80x24
+words 'MIDI Input Channel' placed 34 @20,160 100x40
+words '' placed 33 @378,160 50x40
+menu |Omni|1|2|3|4|5|6|7|8|9|10|11|12|13|14|15|16 chosen 0 @128,170 250x20
+words 'CC Output Channel' placed 34 @20,200 100x40
+words '' placed 33 @378,200 50x40
+menu |Follow Note|1|2|3|4|5|6|7|8|9|10|11|12|13|14|15|16 chosen 0 @128,210 250x20
+words 'Sustain Pedal Holds Envelope' placed 34 @20,240 100x40
+words '' placed 33 @378,240 50x40
+button 'No' up edges 2 @128,248 80x24
+button 'Yes' down edges 1 @208,248 80x24
+words 'CC Update Interval (ms)' placed 34 @20,280 100x40
+words '' placed 33 @378,280 50x40
+slider 0.137931 of 0..1 by 0.03448276 default 0.137931 @126,290 172x20
+words '5' placed 36 @298,290 80x20
+words 'Pass Through MIDI' placed 34 @20,320 100x40
+words '' placed 33 @378,320 50x40
+button 'No' up edges 2 @128,328 80x24
+button 'Yes' down edges 1 @208,328 80x24
+words 'CC Engine' placed 34 @20,360 100x40
+words '' placed 33 @378,360 50x40
+button 'Active' down edges 2 @128,368 80x24
+button 'Bypassed' up edges 1 @208,368 80x24
+words 'Lane 1 — CC1 Dynamics' placed 34 @20,400 100x40
+words '' placed 33 @378,400 50x40
+button 'Off' up edges 2 @128,408 80x24
+button 'On' down edges 1 @208,408 80x24
+words 'Lane 2 — CC11 Expression' placed 34 @20,440 100x40
+words '' placed 33 @378,440 50x40
+button 'Off' up edges 2 @128,448 80x24
+button 'On' down edges 1 @208,448 80x24
+words 'Lane 3 — CC7 Volume' placed 34 @20,480 100x40
+words '' placed 33 @378,480 50x40
+button 'Off' up edges 2 @128,488 80x24
+button 'On' down edges 1 @208,488 80x24
+words 'Lane 4 — CC21 Aux / Vibrato' placed 34 @20,520 100x40
+words '' placed 33 @378,520 50x40
+button 'Off' up edges 2 @128,528 80x24
+button 'On' down edges 1 @208,528 80x24
+words 'Lane 5 — User 1' placed 34 @20,560 100x40
+words '' placed 33 @378,560 50x40
+button 'Off' down edges 2 @128,568 80x24
+button 'On' up edges 1 @208,568 80x24
+words 'Lane 6 — User 2' placed 34 @20,600 100x40
+words '' placed 33 @378,600 50x40
+button 'Off' down edges 2 @128,608 80x24
+button 'On' up edges 1 @208,608 80x24
+words 'Lane 7 — User 3' placed 34 @20,640 100x40
+words '' placed 33 @378,640 50x40
+button 'Off' down edges 2 @128,648 80x24
+button 'On' up edges 1 @208,648 80x24
+words 'Envelope Mode' placed 34 @20,680 100x40
+words '' placed 33 @378,680 50x40
+menu |Gated — Follows the Key|One-Shot — Plays Through|ADR — No Sustain chosen 0 @128,690 250x20
+words 'One-Shot Hold (ms)' placed 34 @20,720 100x40
+words '' placed 33 @378,720 50x40
+slider 0.080000 of 0..1 by 0.00100000 default 0.080000 @126,730 172x20
+words '800' placed 36 @298,730 80x20
+words 'Dynamic' placed 34 @20,760 100x40
+words '' placed 33 @378,760 50x40
+slider 0.500000 of 0..1 by 0.00781250 default 0.500000 @126,770 172x20
+words '0' placed 36 @298,770 80x20
+== control 4 used
+button
+begin 8
+value 8 0.00000
+end 8
+0.00000
+0.50000
+0.23077
+0.00000
+0.00000
+0.00000
+1.00000
+0.13793
+0.00000
+0.00000
+1.00000
+1.00000
+1.00000
+1.00000
+0.00000
+0.00000
+0.00000
+0.00000
+0.08000
+0.50000
+size 428x1120
+words 'Instrument Preset' placed 34 @20,0 100x40
+words '' placed 33 @378,0 50x40
+menu |Default|Strings|Brass|Woodwinds|Custom chosen 0 @128,10 250x20
+words 'Master Depth (%)' placed 34 @20,40 100x40
+words '' placed 33 @378,40 50x40
+slider 0.500000 of 0..1 by 0.00500000 default 0.500000 @126,50 172x20
+words '100' placed 36 @298,50 80x20
+words 'Time Scale (%)' placed 34 @20,80 100x40
+words '' placed 33 @378,80 50x40
+slider 0.230769 of 0..1 by 0.00256410 default 0.230769 @126,90 172x20
+words '100' placed 36 @298,90 80x20
+words 'Trigger Mode' placed 34 @20,120 100x40
+words '' placed 33 @378,120 50x40
+button 'Legato — First N' down edges 2 @128,128 80x24
+button 'Retrigger — Ever' up edges 1 @208,128 80x24
+words 'MIDI Input Channel' placed 34 @20,160 100x40
+words '' placed 33 @378,160 50x40
+menu |Omni|1|2|3|4|5|6|7|8|9|10|11|12|13|14|15|16 chosen 0 @128,170 250x20
+words 'CC Output Channel' placed 34 @20,200 100x40
+words '' placed 33 @378,200 50x40
+menu |Follow Note|1|2|3|4|5|6|7|8|9|10|11|12|13|14|15|16 chosen 0 @128,210 250x20
+words 'Sustain Pedal Holds Envelope' placed 34 @20,240 100x40
+words '' placed 33 @378,240 50x40
+button 'No' up edges 2 @128,248 80x24
+button 'Yes' down edges 1 @208,248 80x24
+words 'CC Update Interval (ms)' placed 34 @20,280 100x40
+words '' placed 33 @378,280 50x40
+slider 0.137931 of 0..1 by 0.03448276 default 0.137931 @126,290 172x20
+words '5' placed 36 @298,290 80x20
+words 'Pass Through MIDI' placed 34 @20,320 100x40
+words '' placed 33 @378,320 50x40
+button 'No' down edges 2 @128,328 80x24
+button 'Yes' up edges 1 @208,328 80x24
+words 'CC Engine' placed 34 @20,360 100x40
+words '' placed 33 @378,360 50x40
+button 'Active' down edges 2 @128,368 80x24
+button 'Bypassed' up edges 1 @208,368 80x24
+words 'Lane 1 — CC1 Dynamics' placed 34 @20,400 100x40
+words '' placed 33 @378,400 50x40
+button 'Off' up edges 2 @128,408 80x24
+button 'On' down edges 1 @208,408 80x24
+words 'Lane 2 — CC11 Expression' placed 34 @20,440 100x40
+words '' placed 33 @378,440 50x40
+button 'Off' up edges 2 @128,448 80x24
+button 'On' down edges 1 @208,448 80x24
+words 'Lane 3 — CC7 Volume' placed 34 @20,480 100x40
+words '' placed 33 @378,480 50x40
+button 'Off' up edges 2 @128,488 80x24
+button 'On' down edges 1 @208,488 80x24
+words 'Lane 4 — CC21 Aux / Vibrato' placed 34 @20,520 100x40
+words '' placed 33 @378,520 50x40
+button 'Off' up edges 2 @128,528 80x24
+button 'On' down edges 1 @208,528 80x24
+words 'Lane 5 — User 1' placed 34 @20,560 100x40
+words '' placed 33 @378,560 50x40
+button 'Off' down edges 2 @128,568 80x24
+button 'On' up edges 1 @208,568 80x24
+words 'Lane 6 — User 2' placed 34 @20,600 100x40
+words '' placed 33 @378,600 50x40
+button 'Off' down edges 2 @128,608 80x24
+button 'On' up edges 1 @208,608 80x24
+words 'Lane 7 — User 3' placed 34 @20,640 100x40
+words '' placed 33 @378,640 50x40
+button 'Off' down edges 2 @128,648 80x24
+button 'On' up edges 1 @208,648 80x24
+words 'Envelope Mode' placed 34 @20,680 100x40
+words '' placed 33 @378,680 50x40
+menu |Gated — Follows the Key|One-Shot — Plays Through|ADR — No Sustain chosen 0 @128,690 250x20
+words 'One-Shot Hold (ms)' placed 34 @20,720 100x40
+words '' placed 33 @378,720 50x40
+slider 0.080000 of 0..1 by 0.00100000 default 0.080000 @126,730 172x20
+words '800' placed 36 @298,730 80x20
+words 'Dynamic' placed 34 @20,760 100x40
+words '' placed 33 @378,760 50x40
+slider 0.500000 of 0..1 by 0.00781250 default 0.500000 @126,770 172x20
+words '0' placed 36 @298,770 80x20
+== control 5 used
+button
+0.00000
+0.50000
+0.23077
+0.00000
+0.00000
+0.00000
+1.00000
+0.13793
+1.00000
+0.00000
+1.00000
+1.00000
+1.00000
+1.00000
+0.00000
+0.00000
+0.00000
+0.00000
+0.08000
+0.50000
+size 428x1120
+words 'Instrument Preset' placed 34 @20,0 100x40
+words '' placed 33 @378,0 50x40
+menu |Default|Strings|Brass|Woodwinds|Custom chosen 0 @128,10 250x20
+words 'Master Depth (%)' placed 34 @20,40 100x40
+words '' placed 33 @378,40 50x40
+slider 0.500000 of 0..1 by 0.00500000 default 0.500000 @126,50 172x20
+words '100' placed 36 @298,50 80x20
+words 'Time Scale (%)' placed 34 @20,80 100x40
+words '' placed 33 @378,80 50x40
+slider 0.230769 of 0..1 by 0.00256410 default 0.230769 @126,90 172x20
+words '100' placed 36 @298,90 80x20
+words 'Trigger Mode' placed 34 @20,120 100x40
+words '' placed 33 @378,120 50x40
+button 'Legato — First N' down edges 2 @128,128 80x24
+button 'Retrigger — Ever' up edges 1 @208,128 80x24
+words 'MIDI Input Channel' placed 34 @20,160 100x40
+words '' placed 33 @378,160 50x40
+menu |Omni|1|2|3|4|5|6|7|8|9|10|11|12|13|14|15|16 chosen 0 @128,170 250x20
+words 'CC Output Channel' placed 34 @20,200 100x40
+words '' placed 33 @378,200 50x40
+menu |Follow Note|1|2|3|4|5|6|7|8|9|10|11|12|13|14|15|16 chosen 0 @128,210 250x20
+words 'Sustain Pedal Holds Envelope' placed 34 @20,240 100x40
+words '' placed 33 @378,240 50x40
+button 'No' up edges 2 @128,248 80x24
+button 'Yes' down edges 1 @208,248 80x24
+words 'CC Update Interval (ms)' placed 34 @20,280 100x40
+words '' placed 33 @378,280 50x40
+slider 0.137931 of 0..1 by 0.03448276 default 0.137931 @126,290 172x20
+words '5' placed 36 @298,290 80x20
+words 'Pass Through MIDI' placed 34 @20,320 100x40
+words '' placed 33 @378,320 50x40
+button 'No' up edges 2 @128,328 80x24
+button 'Yes' down edges 1 @208,328 80x24
+words 'CC Engine' placed 34 @20,360 100x40
+words '' placed 33 @378,360 50x40
+button 'Active' down edges 2 @128,368 80x24
+button 'Bypassed' up edges 1 @208,368 80x24
+words 'Lane 1 — CC1 Dynamics' placed 34 @20,400 100x40
+words '' placed 33 @378,400 50x40
+button 'Off' up edges 2 @128,408 80x24
+button 'On' down edges 1 @208,408 80x24
+words 'Lane 2 — CC11 Expression' placed 34 @20,440 100x40
+words '' placed 33 @378,440 50x40
+button 'Off' up edges 2 @128,448 80x24
+button 'On' down edges 1 @208,448 80x24
+words 'Lane 3 — CC7 Volume' placed 34 @20,480 100x40
+words '' placed 33 @378,480 50x40
+button 'Off' up edges 2 @128,488 80x24
+button 'On' down edges 1 @208,488 80x24
+words 'Lane 4 — CC21 Aux / Vibrato' placed 34 @20,520 100x40
+words '' placed 33 @378,520 50x40
+button 'Off' up edges 2 @128,528 80x24
+button 'On' down edges 1 @208,528 80x24
+words 'Lane 5 — User 1' placed 34 @20,560 100x40
+words '' placed 33 @378,560 50x40
+button 'Off' down edges 2 @128,568 80x24
+button 'On' up edges 1 @208,568 80x24
+words 'Lane 6 — User 2' placed 34 @20,600 100x40
+words '' placed 33 @378,600 50x40
+button 'Off' down edges 2 @128,608 80x24
+button 'On' up edges 1 @208,608 80x24
+words 'Lane 7 — User 3' placed 34 @20,640 100x40
+words '' placed 33 @378,640 50x40
+button 'Off' down edges 2 @128,648 80x24
+button 'On' up edges 1 @208,648 80x24
+words 'Envelope Mode' placed 34 @20,680 100x40
+words '' placed 33 @378,680 50x40
+menu |Gated — Follows the Key|One-Shot — Plays Through|ADR — No Sustain chosen 0 @128,690 250x20
+words 'One-Shot Hold (ms)' placed 34 @20,720 100x40
+words '' placed 33 @378,720 50x40
+slider 0.080000 of 0..1 by 0.00100000 default 0.080000 @126,730 172x20
+words '800' placed 36 @298,730 80x20
+words 'Dynamic' placed 34 @20,760 100x40
+words '' placed 33 @378,760 50x40
+slider 0.500000 of 0..1 by 0.00781250 default 0.500000 @126,770 172x20
+words '0' placed 36 @298,770 80x20
+== control 6 used
+button
+0.00000
+0.50000
+0.23077
+0.00000
+0.00000
+0.00000
+1.00000
+0.13793
+1.00000
+0.00000
+1.00000
+1.00000
+1.00000
+1.00000
+0.00000
+0.00000
+0.00000
+0.00000
+0.08000
+0.50000
+size 428x1120
+words 'Instrument Preset' placed 34 @20,0 100x40
+words '' placed 33 @378,0 50x40
+menu |Default|Strings|Brass|Woodwinds|Custom chosen 0 @128,10 250x20
+words 'Master Depth (%)' placed 34 @20,40 100x40
+words '' placed 33 @378,40 50x40
+slider 0.500000 of 0..1 by 0.00500000 default 0.500000 @126,50 172x20
+words '100' placed 36 @298,50 80x20
+words 'Time Scale (%)' placed 34 @20,80 100x40
+words '' placed 33 @378,80 50x40
+slider 0.230769 of 0..1 by 0.00256410 default 0.230769 @126,90 172x20
+words '100' placed 36 @298,90 80x20
+words 'Trigger Mode' placed 34 @20,120 100x40
+words '' placed 33 @378,120 50x40
+button 'Legato — First N' down edges 2 @128,128 80x24
+button 'Retrigger — Ever' up edges 1 @208,128 80x24
+words 'MIDI Input Channel' placed 34 @20,160 100x40
+words '' placed 33 @378,160 50x40
+menu |Omni|1|2|3|4|5|6|7|8|9|10|11|12|13|14|15|16 chosen 0 @128,170 250x20
+words 'CC Output Channel' placed 34 @20,200 100x40
+words '' placed 33 @378,200 50x40
+menu |Follow Note|1|2|3|4|5|6|7|8|9|10|11|12|13|14|15|16 chosen 0 @128,210 250x20
+words 'Sustain Pedal Holds Envelope' placed 34 @20,240 100x40
+words '' placed 33 @378,240 50x40
+button 'No' up edges 2 @128,248 80x24
+button 'Yes' down edges 1 @208,248 80x24
+words 'CC Update Interval (ms)' placed 34 @20,280 100x40
+words '' placed 33 @378,280 50x40
+slider 0.137931 of 0..1 by 0.03448276 default 0.137931 @126,290 172x20
+words '5' placed 36 @298,290 80x20
+words 'Pass Through MIDI' placed 34 @20,320 100x40
+words '' placed 33 @378,320 50x40
+button 'No' up edges 2 @128,328 80x24
+button 'Yes' down edges 1 @208,328 80x24
+words 'CC Engine' placed 34 @20,360 100x40
+words '' placed 33 @378,360 50x40
+button 'Active' down edges 2 @128,368 80x24
+button 'Bypassed' up edges 1 @208,368 80x24
+words 'Lane 1 — CC1 Dynamics' placed 34 @20,400 100x40
+words '' placed 33 @378,400 50x40
+button 'Off' up edges 2 @128,408 80x24
+button 'On' down edges 1 @208,408 80x24
+words 'Lane 2 — CC11 Expression' placed 34 @20,440 100x40
+words '' placed 33 @378,440 50x40
+button 'Off' up edges 2 @128,448 80x24
+button 'On' down edges 1 @208,448 80x24
+words 'Lane 3 — CC7 Volume' placed 34 @20,480 100x40
+words '' placed 33 @378,480 50x40
+button 'Off' up edges 2 @128,488 80x24
+button 'On' down edges 1 @208,488 80x24
+words 'Lane 4 — CC21 Aux / Vibrato' placed 34 @20,520 100x40
+words '' placed 33 @378,520 50x40
+button 'Off' up edges 2 @128,528 80x24
+button 'On' down edges 1 @208,528 80x24
+words 'Lane 5 — User 1' placed 34 @20,560 100x40
+words '' placed 33 @378,560 50x40
+button 'Off' down edges 2 @128,568 80x24
+button 'On' up edges 1 @208,568 80x24
+words 'Lane 6 — User 2' placed 34 @20,600 100x40
+words '' placed 33 @378,600 50x40
+button 'Off' down edges 2 @128,608 80x24
+button 'On' up edges 1 @208,608 80x24
+words 'Lane 7 — User 3' placed 34 @20,640 100x40
+words '' placed 33 @378,640 50x40
+button 'Off' down edges 2 @128,648 80x24
+button 'On' up edges 1 @208,648 80x24
+words 'Envelope Mode' placed 34 @20,680 100x40
+words '' placed 33 @378,680 50x40
+menu |Gated — Follows the Key|One-Shot — Plays Through|ADR — No Sustain chosen 0 @128,690 250x20
+words 'One-Shot Hold (ms)' placed 34 @20,720 100x40
+words '' placed 33 @378,720 50x40
+slider 0.080000 of 0..1 by 0.00100000 default 0.080000 @126,730 172x20
+words '800' placed 36 @298,730 80x20
+words 'Dynamic' placed 34 @20,760 100x40
+words '' placed 33 @378,760 50x40
+slider 0.500000 of 0..1 by 0.00781250 default 0.500000 @126,770 172x20
+words '0' placed 36 @298,770 80x20
+== control 7 used
+button
+begin 9
+value 9 1.00000
+end 9
+0.00000
+0.50000
+0.23077
+0.00000
+0.00000
+0.00000
+1.00000
+0.13793
+1.00000
+1.00000
+1.00000
+1.00000
+1.00000
+1.00000
+0.00000
+0.00000
+0.00000
+0.00000
+0.08000
+0.50000
+size 428x1120
+words 'Instrument Preset' placed 34 @20,0 100x40
+words '' placed 33 @378,0 50x40
+menu |Default|Strings|Brass|Woodwinds|Custom chosen 0 @128,10 250x20
+words 'Master Depth (%)' placed 34 @20,40 100x40
+words '' placed 33 @378,40 50x40
+slider 0.500000 of 0..1 by 0.00500000 default 0.500000 @126,50 172x20
+words '100' placed 36 @298,50 80x20
+words 'Time Scale (%)' placed 34 @20,80 100x40
+words '' placed 33 @378,80 50x40
+slider 0.230769 of 0..1 by 0.00256410 default 0.230769 @126,90 172x20
+words '100' placed 36 @298,90 80x20
+words 'Trigger Mode' placed 34 @20,120 100x40
+words '' placed 33 @378,120 50x40
+button 'Legato — First N' down edges 2 @128,128 80x24
+button 'Retrigger — Ever' up edges 1 @208,128 80x24
+words 'MIDI Input Channel' placed 34 @20,160 100x40
+words '' placed 33 @378,160 50x40
+menu |Omni|1|2|3|4|5|6|7|8|9|10|11|12|13|14|15|16 chosen 0 @128,170 250x20
+words 'CC Output Channel' placed 34 @20,200 100x40
+words '' placed 33 @378,200 50x40
+menu |Follow Note|1|2|3|4|5|6|7|8|9|10|11|12|13|14|15|16 chosen 0 @128,210 250x20
+words 'Sustain Pedal Holds Envelope' placed 34 @20,240 100x40
+words '' placed 33 @378,240 50x40
+button 'No' up edges 2 @128,248 80x24
+button 'Yes' down edges 1 @208,248 80x24
+words 'CC Update Interval (ms)' placed 34 @20,280 100x40
+words '' placed 33 @378,280 50x40
+slider 0.137931 of 0..1 by 0.03448276 default 0.137931 @126,290 172x20
+words '5' placed 36 @298,290 80x20
+words 'Pass Through MIDI' placed 34 @20,320 100x40
+words '' placed 33 @378,320 50x40
+button 'No' up edges 2 @128,328 80x24
+button 'Yes' down edges 1 @208,328 80x24
+words 'CC Engine' placed 34 @20,360 100x40
+words '' placed 33 @378,360 50x40
+button 'Active' up edges 2 @128,368 80x24
+button 'Bypassed' down edges 1 @208,368 80x24
+words 'Lane 1 — CC1 Dynamics' placed 34 @20,400 100x40
+words '' placed 33 @378,400 50x40
+button 'Off' up edges 2 @128,408 80x24
+button 'On' down edges 1 @208,408 80x24
+words 'Lane 2 — CC11 Expression' placed 34 @20,440 100x40
+words '' placed 33 @378,440 50x40
+button 'Off' up edges 2 @128,448 80x24
+button 'On' down edges 1 @208,448 80x24
+words 'Lane 3 — CC7 Volume' placed 34 @20,480 100x40
+words '' placed 33 @378,480 50x40
+button 'Off' up edges 2 @128,488 80x24
+button 'On' down edges 1 @208,488 80x24
+words 'Lane 4 — CC21 Aux / Vibrato' placed 34 @20,520 100x40
+words '' placed 33 @378,520 50x40
+button 'Off' up edges 2 @128,528 80x24
+button 'On' down edges 1 @208,528 80x24
+words 'Lane 5 — User 1' placed 34 @20,560 100x40
+words '' placed 33 @378,560 50x40
+button 'Off' down edges 2 @128,568 80x24
+button 'On' up edges 1 @208,568 80x24
+words 'Lane 6 — User 2' placed 34 @20,600 100x40
+words '' placed 33 @378,600 50x40
+button 'Off' down edges 2 @128,608 80x24
+button 'On' up edges 1 @208,608 80x24
+words 'Lane 7 — User 3' placed 34 @20,640 100x40
+words '' placed 33 @378,640 50x40
+button 'Off' down edges 2 @128,648 80x24
+button 'On' up edges 1 @208,648 80x24
+words 'Envelope Mode' placed 34 @20,680 100x40
+words '' placed 33 @378,680 50x40
+menu |Gated — Follows the Key|One-Shot — Plays Through|ADR — No Sustain chosen 0 @128,690 250x20
+words 'One-Shot Hold (ms)' placed 34 @20,720 100x40
+words '' placed 33 @378,720 50x40
+slider 0.080000 of 0..1 by 0.00100000 default 0.080000 @126,730 172x20
+words '800' placed 36 @298,730 80x20
+words 'Dynamic' placed 34 @20,760 100x40
+words '' placed 33 @378,760 50x40
+slider 0.500000 of 0..1 by 0.00781250 default 0.500000 @126,770 172x20
+words '0' placed 36 @298,770 80x20
+== control 8 used
+button
+begin 10
+value 10 0.00000
+end 10
+0.00000
+0.50000
+0.23077
+0.00000
+0.00000
+0.00000
+1.00000
+0.13793
+1.00000
+0.00000
+0.00000
+1.00000
+1.00000
+1.00000
+0.00000
+0.00000
+0.00000
+0.00000
+0.08000
+0.50000
+size 428x1120
+words 'Instrument Preset' placed 34 @20,0 100x40
+words '' placed 33 @378,0 50x40
+menu |Default|Strings|Brass|Woodwinds|Custom chosen 0 @128,10 250x20
+words 'Master Depth (%)' placed 34 @20,40 100x40
+words '' placed 33 @378,40 50x40
+slider 0.500000 of 0..1 by 0.00500000 default 0.500000 @126,50 172x20
+words '100' placed 36 @298,50 80x20
+words 'Time Scale (%)' placed 34 @20,80 100x40
+words '' placed 33 @378,80 50x40
+slider 0.230769 of 0..1 by 0.00256410 default 0.230769 @126,90 172x20
+words '100' placed 36 @298,90 80x20
+words 'Trigger Mode' placed 34 @20,120 100x40
+words '' placed 33 @378,120 50x40
+button 'Legato — First N' down edges 2 @128,128 80x24
+button 'Retrigger — Ever' up edges 1 @208,128 80x24
+words 'MIDI Input Channel' placed 34 @20,160 100x40
+words '' placed 33 @378,160 50x40
+menu |Omni|1|2|3|4|5|6|7|8|9|10|11|12|13|14|15|16 chosen 0 @128,170 250x20
+words 'CC Output Channel' placed 34 @20,200 100x40
+words '' placed 33 @378,200 50x40
+menu |Follow Note|1|2|3|4|5|6|7|8|9|10|11|12|13|14|15|16 chosen 0 @128,210 250x20
+words 'Sustain Pedal Holds Envelope' placed 34 @20,240 100x40
+words '' placed 33 @378,240 50x40
+button 'No' up edges 2 @128,248 80x24
+button 'Yes' down edges 1 @208,248 80x24
+words 'CC Update Interval (ms)' placed 34 @20,280 100x40
+words '' placed 33 @378,280 50x40
+slider 0.137931 of 0..1 by 0.03448276 default 0.137931 @126,290 172x20
+words '5' placed 36 @298,290 80x20
+words 'Pass Through MIDI' placed 34 @20,320 100x40
+words '' placed 33 @378,320 50x40
+button 'No' up edges 2 @128,328 80x24
+button 'Yes' down edges 1 @208,328 80x24
+words 'CC Engine' placed 34 @20,360 100x40
+words '' placed 33 @378,360 50x40
+button 'Active' down edges 2 @128,368 80x24
+button 'Bypassed' up edges 1 @208,368 80x24
+words 'Lane 1 — CC1 Dynamics' placed 34 @20,400 100x40
+words '' placed 33 @378,400 50x40
+button 'Off' down edges 2 @128,408 80x24
+button 'On' up edges 1 @208,408 80x24
+words 'Lane 2 — CC11 Expression' placed 34 @20,440 100x40
+words '' placed 33 @378,440 50x40
+button 'Off' up edges 2 @128,448 80x24
+button 'On' down edges 1 @208,448 80x24
+words 'Lane 3 — CC7 Volume' placed 34 @20,480 100x40
+words '' placed 33 @378,480 50x40
+button 'Off' up edges 2 @128,488 80x24
+button 'On' down edges 1 @208,488 80x24
+words 'Lane 4 — CC21 Aux / Vibrato' placed 34 @20,520 100x40
+words '' placed 33 @378,520 50x40
+button 'Off' up edges 2 @128,528 80x24
+button 'On' down edges 1 @208,528 80x24
+words 'Lane 5 — User 1' placed 34 @20,560 100x40
+words '' placed 33 @378,560 50x40
+button 'Off' down edges 2 @128,568 80x24
+button 'On' up edges 1 @208,568 80x24
+words 'Lane 6 — User 2' placed 34 @20,600 100x40
+words '' placed 33 @378,600 50x40
+button 'Off' down edges 2 @128,608 80x24
+button 'On' up edges 1 @208,608 80x24
+words 'Lane 7 — User 3' placed 34 @20,640 100x40
+words '' placed 33 @378,640 50x40
+button 'Off' down edges 2 @128,648 80x24
+button 'On' up edges 1 @208,648 80x24
+words 'Envelope Mode' placed 34 @20,680 100x40
+words '' placed 33 @378,680 50x40
+menu |Gated — Follows the Key|One-Shot — Plays Through|ADR — No Sustain chosen 0 @128,690 250x20
+words 'One-Shot Hold (ms)' placed 34 @20,720 100x40
+words '' placed 33 @378,720 50x40
+slider 0.080000 of 0..1 by 0.00100000 default 0.080000 @126,730 172x20
+words '800' placed 36 @298,730 80x20
+words 'Dynamic' placed 34 @20,760 100x40
+words '' placed 33 @378,760 50x40
+slider 0.500000 of 0..1 by 0.00781250 default 0.500000 @126,770 172x20
+words '0' placed 36 @298,770 80x20
+== control 9 used
+button
+0.00000
+0.50000
+0.23077
+0.00000
+0.00000
+0.00000
+1.00000
+0.13793
+1.00000
+0.00000
+1.00000
+1.00000
+1.00000
+1.00000
+0.00000
+0.00000
+0.00000
+0.00000
+0.08000
+0.50000
+size 428x1120
+words 'Instrument Preset' placed 34 @20,0 100x40
+words '' placed 33 @378,0 50x40
+menu |Default|Strings|Brass|Woodwinds|Custom chosen 0 @128,10 250x20
+words 'Master Depth (%)' placed 34 @20,40 100x40
+words '' placed 33 @378,40 50x40
+slider 0.500000 of 0..1 by 0.00500000 default 0.500000 @126,50 172x20
+words '100' placed 36 @298,50 80x20
+words 'Time Scale (%)' placed 34 @20,80 100x40
+words '' placed 33 @378,80 50x40
+slider 0.230769 of 0..1 by 0.00256410 default 0.230769 @126,90 172x20
+words '100' placed 36 @298,90 80x20
+words 'Trigger Mode' placed 34 @20,120 100x40
+words '' placed 33 @378,120 50x40
+button 'Legato — First N' down edges 2 @128,128 80x24
+button 'Retrigger — Ever' up edges 1 @208,128 80x24
+words 'MIDI Input Channel' placed 34 @20,160 100x40
+words '' placed 33 @378,160 50x40
+menu |Omni|1|2|3|4|5|6|7|8|9|10|11|12|13|14|15|16 chosen 0 @128,170 250x20
+words 'CC Output Channel' placed 34 @20,200 100x40
+words '' placed 33 @378,200 50x40
+menu |Follow Note|1|2|3|4|5|6|7|8|9|10|11|12|13|14|15|16 chosen 0 @128,210 250x20
+words 'Sustain Pedal Holds Envelope' placed 34 @20,240 100x40
+words '' placed 33 @378,240 50x40
+button 'No' up edges 2 @128,248 80x24
+button 'Yes' down edges 1 @208,248 80x24
+words 'CC Update Interval (ms)' placed 34 @20,280 100x40
+words '' placed 33 @378,280 50x40
+slider 0.137931 of 0..1 by 0.03448276 default 0.137931 @126,290 172x20
+words '5' placed 36 @298,290 80x20
+words 'Pass Through MIDI' placed 34 @20,320 100x40
+words '' placed 33 @378,320 50x40
+button 'No' up edges 2 @128,328 80x24
+button 'Yes' down edges 1 @208,328 80x24
+words 'CC Engine' placed 34 @20,360 100x40
+words '' placed 33 @378,360 50x40
+button 'Active' down edges 2 @128,368 80x24
+button 'Bypassed' up edges 1 @208,368 80x24
+words 'Lane 1 — CC1 Dynamics' placed 34 @20,400 100x40
+words '' placed 33 @378,400 50x40
+button 'Off' up edges 2 @128,408 80x24
+button 'On' down edges 1 @208,408 80x24
+words 'Lane 2 — CC11 Expression' placed 34 @20,440 100x40
+words '' placed 33 @378,440 50x40
+button 'Off' up edges 2 @128,448 80x24
+button 'On' down edges 1 @208,448 80x24
+words 'Lane 3 — CC7 Volume' placed 34 @20,480 100x40
+words '' placed 33 @378,480 50x40
+button 'Off' up edges 2 @128,488 80x24
+button 'On' down edges 1 @208,488 80x24
+words 'Lane 4 — CC21 Aux / Vibrato' placed 34 @20,520 100x40
+words '' placed 33 @378,520 50x40
+button 'Off' up edges 2 @128,528 80x24
+button 'On' down edges 1 @208,528 80x24
+words 'Lane 5 — User 1' placed 34 @20,560 100x40
+words '' placed 33 @378,560 50x40
+button 'Off' down edges 2 @128,568 80x24
+button 'On' up edges 1 @208,568 80x24
+words 'Lane 6 — User 2' placed 34 @20,600 100x40
+words '' placed 33 @378,600 50x40
+button 'Off' down edges 2 @128,608 80x24
+button 'On' up edges 1 @208,608 80x24
+words 'Lane 7 — User 3' placed 34 @20,640 100x40
+words '' placed 33 @378,640 50x40
+button 'Off' down edges 2 @128,648 80x24
+button 'On' up edges 1 @208,648 80x24
+words 'Envelope Mode' placed 34 @20,680 100x40
+words '' placed 33 @378,680 50x40
+menu |Gated — Follows the Key|One-Shot — Plays Through|ADR — No Sustain chosen 0 @128,690 250x20
+words 'One-Shot Hold (ms)' placed 34 @20,720 100x40
+words '' placed 33 @378,720 50x40
+slider 0.080000 of 0..1 by 0.00100000 default 0.080000 @126,730 172x20
+words '800' placed 36 @298,730 80x20
+words 'Dynamic' placed 34 @20,760 100x40
+words '' placed 33 @378,760 50x40
+slider 0.500000 of 0..1 by 0.00781250 default 0.500000 @126,770 172x20
+words '0' placed 36 @298,770 80x20
+== control 10 used
+button
+begin 11
+value 11 0.00000
+end 11
+0.00000
+0.50000
+0.23077
+0.00000
+0.00000
+0.00000
+1.00000
+0.13793
+1.00000
+0.00000
+1.00000
+0.00000
+1.00000
+1.00000
+0.00000
+0.00000
+0.00000
+0.00000
+0.08000
+0.50000
+size 428x1120
+words 'Instrument Preset' placed 34 @20,0 100x40
+words '' placed 33 @378,0 50x40
+menu |Default|Strings|Brass|Woodwinds|Custom chosen 0 @128,10 250x20
+words 'Master Depth (%)' placed 34 @20,40 100x40
+words '' placed 33 @378,40 50x40
+slider 0.500000 of 0..1 by 0.00500000 default 0.500000 @126,50 172x20
+words '100' placed 36 @298,50 80x20
+words 'Time Scale (%)' placed 34 @20,80 100x40
+words '' placed 33 @378,80 50x40
+slider 0.230769 of 0..1 by 0.00256410 default 0.230769 @126,90 172x20
+words '100' placed 36 @298,90 80x20
+words 'Trigger Mode' placed 34 @20,120 100x40
+words '' placed 33 @378,120 50x40
+button 'Legato — First N' down edges 2 @128,128 80x24
+button 'Retrigger — Ever' up edges 1 @208,128 80x24
+words 'MIDI Input Channel' placed 34 @20,160 100x40
+words '' placed 33 @378,160 50x40
+menu |Omni|1|2|3|4|5|6|7|8|9|10|11|12|13|14|15|16 chosen 0 @128,170 250x20
+words 'CC Output Channel' placed 34 @20,200 100x40
+words '' placed 33 @378,200 50x40
+menu |Follow Note|1|2|3|4|5|6|7|8|9|10|11|12|13|14|15|16 chosen 0 @128,210 250x20
+words 'Sustain Pedal Holds Envelope' placed 34 @20,240 100x40
+words '' placed 33 @378,240 50x40
+button 'No' up edges 2 @128,248 80x24
+button 'Yes' down edges 1 @208,248 80x24
+words 'CC Update Interval (ms)' placed 34 @20,280 100x40
+words '' placed 33 @378,280 50x40
+slider 0.137931 of 0..1 by 0.03448276 default 0.137931 @126,290 172x20
+words '5' placed 36 @298,290 80x20
+words 'Pass Through MIDI' placed 34 @20,320 100x40
+words '' placed 33 @378,320 50x40
+button 'No' up edges 2 @128,328 80x24
+button 'Yes' down edges 1 @208,328 80x24
+words 'CC Engine' placed 34 @20,360 100x40
+words '' placed 33 @378,360 50x40
+button 'Active' down edges 2 @128,368 80x24
+button 'Bypassed' up edges 1 @208,368 80x24
+words 'Lane 1 — CC1 Dynamics' placed 34 @20,400 100x40
+words '' placed 33 @378,400 50x40
+button 'Off' up edges 2 @128,408 80x24
+button 'On' down edges 1 @208,408 80x24
+words 'Lane 2 — CC11 Expression' placed 34 @20,440 100x40
+words '' placed 33 @378,440 50x40
+button 'Off' down edges 2 @128,448 80x24
+button 'On' up edges 1 @208,448 80x24
+words 'Lane 3 — CC7 Volume' placed 34 @20,480 100x40
+words '' placed 33 @378,480 50x40
+button 'Off' up edges 2 @128,488 80x24
+button 'On' down edges 1 @208,488 80x24
+words 'Lane 4 — CC21 Aux / Vibrato' placed 34 @20,520 100x40
+words '' placed 33 @378,520 50x40
+button 'Off' up edges 2 @128,528 80x24
+button 'On' down edges 1 @208,528 80x24
+words 'Lane 5 — User 1' placed 34 @20,560 100x40
+words '' placed 33 @378,560 50x40
+button 'Off' down edges 2 @128,568 80x24
+button 'On' up edges 1 @208,568 80x24
+words 'Lane 6 — User 2' placed 34 @20,600 100x40
+words '' placed 33 @378,600 50x40
+button 'Off' down edges 2 @128,608 80x24
+button 'On' up edges 1 @208,608 80x24
+words 'Lane 7 — User 3' placed 34 @20,640 100x40
+words '' placed 33 @378,640 50x40
+button 'Off' down edges 2 @128,648 80x24
+button 'On' up edges 1 @208,648 80x24
+words 'Envelope Mode' placed 34 @20,680 100x40
+words '' placed 33 @378,680 50x40
+menu |Gated — Follows the Key|One-Shot — Plays Through|ADR — No Sustain chosen 0 @128,690 250x20
+words 'One-Shot Hold (ms)' placed 34 @20,720 100x40
+words '' placed 33 @378,720 50x40
+slider 0.080000 of 0..1 by 0.00100000 default 0.080000 @126,730 172x20
+words '800' placed 36 @298,730 80x20
+words 'Dynamic' placed 34 @20,760 100x40
+words '' placed 33 @378,760 50x40
+slider 0.500000 of 0..1 by 0.00781250 default 0.500000 @126,770 172x20
+words '0' placed 36 @298,770 80x20
+== control 11 used
+button
+0.00000
+0.50000
+0.23077
+0.00000
+0.00000
+0.00000
+1.00000
+0.13793
+1.00000
+0.00000
+1.00000
+1.00000
+1.00000
+1.00000
+0.00000
+0.00000
+0.00000
+0.00000
+0.08000
+0.50000
+size 428x1120
+words 'Instrument Preset' placed 34 @20,0 100x40
+words '' placed 33 @378,0 50x40
+menu |Default|Strings|Brass|Woodwinds|Custom chosen 0 @128,10 250x20
+words 'Master Depth (%)' placed 34 @20,40 100x40
+words '' placed 33 @378,40 50x40
+slider 0.500000 of 0..1 by 0.00500000 default 0.500000 @126,50 172x20
+words '100' placed 36 @298,50 80x20
+words 'Time Scale (%)' placed 34 @20,80 100x40
+words '' placed 33 @378,80 50x40
+slider 0.230769 of 0..1 by 0.00256410 default 0.230769 @126,90 172x20
+words '100' placed 36 @298,90 80x20
+words 'Trigger Mode' placed 34 @20,120 100x40
+words '' placed 33 @378,120 50x40
+button 'Legato — First N' down edges 2 @128,128 80x24
+button 'Retrigger — Ever' up edges 1 @208,128 80x24
+words 'MIDI Input Channel' placed 34 @20,160 100x40
+words '' placed 33 @378,160 50x40
+menu |Omni|1|2|3|4|5|6|7|8|9|10|11|12|13|14|15|16 chosen 0 @128,170 250x20
+words 'CC Output Channel' placed 34 @20,200 100x40
+words '' placed 33 @378,200 50x40
+menu |Follow Note|1|2|3|4|5|6|7|8|9|10|11|12|13|14|15|16 chosen 0 @128,210 250x20
+words 'Sustain Pedal Holds Envelope' placed 34 @20,240 100x40
+words '' placed 33 @378,240 50x40
+button 'No' up edges 2 @128,248 80x24
+button 'Yes' down edges 1 @208,248 80x24
+words 'CC Update Interval (ms)' placed 34 @20,280 100x40
+words '' placed 33 @378,280 50x40
+slider 0.137931 of 0..1 by 0.03448276 default 0.137931 @126,290 172x20
+words '5' placed 36 @298,290 80x20
+words 'Pass Through MIDI' placed 34 @20,320 100x40
+words '' placed 33 @378,320 50x40
+button 'No' up edges 2 @128,328 80x24
+button 'Yes' down edges 1 @208,328 80x24
+words 'CC Engine' placed 34 @20,360 100x40
+words '' placed 33 @378,360 50x40
+button 'Active' down edges 2 @128,368 80x24
+button 'Bypassed' up edges 1 @208,368 80x24
+words 'Lane 1 — CC1 Dynamics' placed 34 @20,400 100x40
+words '' placed 33 @378,400 50x40
+button 'Off' up edges 2 @128,408 80x24
+button 'On' down edges 1 @208,408 80x24
+words 'Lane 2 — CC11 Expression' placed 34 @20,440 100x40
+words '' placed 33 @378,440 50x40
+button 'Off' up edges 2 @128,448 80x24
+button 'On' down edges 1 @208,448 80x24
+words 'Lane 3 — CC7 Volume' placed 34 @20,480 100x40
+words '' placed 33 @378,480 50x40
+button 'Off' up edges 2 @128,488 80x24
+button 'On' down edges 1 @208,488 80x24
+words 'Lane 4 — CC21 Aux / Vibrato' placed 34 @20,520 100x40
+words '' placed 33 @378,520 50x40
+button 'Off' up edges 2 @128,528 80x24
+button 'On' down edges 1 @208,528 80x24
+words 'Lane 5 — User 1' placed 34 @20,560 100x40
+words '' placed 33 @378,560 50x40
+button 'Off' down edges 2 @128,568 80x24
+button 'On' up edges 1 @208,568 80x24
+words 'Lane 6 — User 2' placed 34 @20,600 100x40
+words '' placed 33 @378,600 50x40
+button 'Off' down edges 2 @128,608 80x24
+button 'On' up edges 1 @208,608 80x24
+words 'Lane 7 — User 3' placed 34 @20,640 100x40
+words '' placed 33 @378,640 50x40
+button 'Off' down edges 2 @128,648 80x24
+button 'On' up edges 1 @208,648 80x24
+words 'Envelope Mode' placed 34 @20,680 100x40
+words '' placed 33 @378,680 50x40
+menu |Gated — Follows the Key|One-Shot — Plays Through|ADR — No Sustain chosen 0 @128,690 250x20
+words 'One-Shot Hold (ms)' placed 34 @20,720 100x40
+words '' placed 33 @378,720 50x40
+slider 0.080000 of 0..1 by 0.00100000 default 0.080000 @126,730 172x20
+words '800' placed 36 @298,730 80x20
+words 'Dynamic' placed 34 @20,760 100x40
+words '' placed 33 @378,760 50x40
+slider 0.500000 of 0..1 by 0.00781250 default 0.500000 @126,770 172x20
+words '0' placed 36 @298,770 80x20
+== control 12 used
+button
+begin 12
+value 12 0.00000
+end 12
+0.00000
+0.50000
+0.23077
+0.00000
+0.00000
+0.00000
+1.00000
+0.13793
+1.00000
+0.00000
+1.00000
+1.00000
+0.00000
+1.00000
+0.00000
+0.00000
+0.00000
+0.00000
+0.08000
+0.50000
+size 428x1120
+words 'Instrument Preset' placed 34 @20,0 100x40
+words '' placed 33 @378,0 50x40
+menu |Default|Strings|Brass|Woodwinds|Custom chosen 0 @128,10 250x20
+words 'Master Depth (%)' placed 34 @20,40 100x40
+words '' placed 33 @378,40 50x40
+slider 0.500000 of 0..1 by 0.00500000 default 0.500000 @126,50 172x20
+words '100' placed 36 @298,50 80x20
+words 'Time Scale (%)' placed 34 @20,80 100x40
+words '' placed 33 @378,80 50x40
+slider 0.230769 of 0..1 by 0.00256410 default 0.230769 @126,90 172x20
+words '100' placed 36 @298,90 80x20
+words 'Trigger Mode' placed 34 @20,120 100x40
+words '' placed 33 @378,120 50x40
+button 'Legato — First N' down edges 2 @128,128 80x24
+button 'Retrigger — Ever' up edges 1 @208,128 80x24
+words 'MIDI Input Channel' placed 34 @20,160 100x40
+words '' placed 33 @378,160 50x40
+menu |Omni|1|2|3|4|5|6|7|8|9|10|11|12|13|14|15|16 chosen 0 @128,170 250x20
+words 'CC Output Channel' placed 34 @20,200 100x40
+words '' placed 33 @378,200 50x40
+menu |Follow Note|1|2|3|4|5|6|7|8|9|10|11|12|13|14|15|16 chosen 0 @128,210 250x20
+words 'Sustain Pedal Holds Envelope' placed 34 @20,240 100x40
+words '' placed 33 @378,240 50x40
+button 'No' up edges 2 @128,248 80x24
+button 'Yes' down edges 1 @208,248 80x24
+words 'CC Update Interval (ms)' placed 34 @20,280 100x40
+words '' placed 33 @378,280 50x40
+slider 0.137931 of 0..1 by 0.03448276 default 0.137931 @126,290 172x20
+words '5' placed 36 @298,290 80x20
+words 'Pass Through MIDI' placed 34 @20,320 100x40
+words '' placed 33 @378,320 50x40
+button 'No' up edges 2 @128,328 80x24
+button 'Yes' down edges 1 @208,328 80x24
+words 'CC Engine' placed 34 @20,360 100x40
+words '' placed 33 @378,360 50x40
+button 'Active' down edges 2 @128,368 80x24
+button 'Bypassed' up edges 1 @208,368 80x24
+words 'Lane 1 — CC1 Dynamics' placed 34 @20,400 100x40
+words '' placed 33 @378,400 50x40
+button 'Off' up edges 2 @128,408 80x24
+button 'On' down edges 1 @208,408 80x24
+words 'Lane 2 — CC11 Expression' placed 34 @20,440 100x40
+words '' placed 33 @378,440 50x40
+button 'Off' up edges 2 @128,448 80x24
+button 'On' down edges 1 @208,448 80x24
+words 'Lane 3 — CC7 Volume' placed 34 @20,480 100x40
+words '' placed 33 @378,480 50x40
+button 'Off' down edges 2 @128,488 80x24
+button 'On' up edges 1 @208,488 80x24
+words 'Lane 4 — CC21 Aux / Vibrato' placed 34 @20,520 100x40
+words '' placed 33 @378,520 50x40
+button 'Off' up edges 2 @128,528 80x24
+button 'On' down edges 1 @208,528 80x24
+words 'Lane 5 — User 1' placed 34 @20,560 100x40
+words '' placed 33 @378,560 50x40
+button 'Off' down edges 2 @128,568 80x24
+button 'On' up edges 1 @208,568 80x24
+words 'Lane 6 — User 2' placed 34 @20,600 100x40
+words '' placed 33 @378,600 50x40
+button 'Off' down edges 2 @128,608 80x24
+button 'On' up edges 1 @208,608 80x24
+words 'Lane 7 — User 3' placed 34 @20,640 100x40
+words '' placed 33 @378,640 50x40
+button 'Off' down edges 2 @128,648 80x24
+button 'On' up edges 1 @208,648 80x24
+words 'Envelope Mode' placed 34 @20,680 100x40
+words '' placed 33 @378,680 50x40
+menu |Gated — Follows the Key|One-Shot — Plays Through|ADR — No Sustain chosen 0 @128,690 250x20
+words 'One-Shot Hold (ms)' placed 34 @20,720 100x40
+words '' placed 33 @378,720 50x40
+slider 0.080000 of 0..1 by 0.00100000 default 0.080000 @126,730 172x20
+words '800' placed 36 @298,730 80x20
+words 'Dynamic' placed 34 @20,760 100x40
+words '' placed 33 @378,760 50x40
+slider 0.500000 of 0..1 by 0.00781250 default 0.500000 @126,770 172x20
+words '0' placed 36 @298,770 80x20
+== control 13 used
+button
+0.00000
+0.50000
+0.23077
+0.00000
+0.00000
+0.00000
+1.00000
+0.13793
+1.00000
+0.00000
+1.00000
+1.00000
+1.00000
+1.00000
+0.00000
+0.00000
+0.00000
+0.00000
+0.08000
+0.50000
+size 428x1120
+words 'Instrument Preset' placed 34 @20,0 100x40
+words '' placed 33 @378,0 50x40
+menu |Default|Strings|Brass|Woodwinds|Custom chosen 0 @128,10 250x20
+words 'Master Depth (%)' placed 34 @20,40 100x40
+words '' placed 33 @378,40 50x40
+slider 0.500000 of 0..1 by 0.00500000 default 0.500000 @126,50 172x20
+words '100' placed 36 @298,50 80x20
+words 'Time Scale (%)' placed 34 @20,80 100x40
+words '' placed 33 @378,80 50x40
+slider 0.230769 of 0..1 by 0.00256410 default 0.230769 @126,90 172x20
+words '100' placed 36 @298,90 80x20
+words 'Trigger Mode' placed 34 @20,120 100x40
+words '' placed 33 @378,120 50x40
+button 'Legato — First N' down edges 2 @128,128 80x24
+button 'Retrigger — Ever' up edges 1 @208,128 80x24
+words 'MIDI Input Channel' placed 34 @20,160 100x40
+words '' placed 33 @378,160 50x40
+menu |Omni|1|2|3|4|5|6|7|8|9|10|11|12|13|14|15|16 chosen 0 @128,170 250x20
+words 'CC Output Channel' placed 34 @20,200 100x40
+words '' placed 33 @378,200 50x40
+menu |Follow Note|1|2|3|4|5|6|7|8|9|10|11|12|13|14|15|16 chosen 0 @128,210 250x20
+words 'Sustain Pedal Holds Envelope' placed 34 @20,240 100x40
+words '' placed 33 @378,240 50x40
+button 'No' up edges 2 @128,248 80x24
+button 'Yes' down edges 1 @208,248 80x24
+words 'CC Update Interval (ms)' placed 34 @20,280 100x40
+words '' placed 33 @378,280 50x40
+slider 0.137931 of 0..1 by 0.03448276 default 0.137931 @126,290 172x20
+words '5' placed 36 @298,290 80x20
+words 'Pass Through MIDI' placed 34 @20,320 100x40
+words '' placed 33 @378,320 50x40
+button 'No' up edges 2 @128,328 80x24
+button 'Yes' down edges 1 @208,328 80x24
+words 'CC Engine' placed 34 @20,360 100x40
+words '' placed 33 @378,360 50x40
+button 'Active' down edges 2 @128,368 80x24
+button 'Bypassed' up edges 1 @208,368 80x24
+words 'Lane 1 — CC1 Dynamics' placed 34 @20,400 100x40
+words '' placed 33 @378,400 50x40
+button 'Off' up edges 2 @128,408 80x24
+button 'On' down edges 1 @208,408 80x24
+words 'Lane 2 — CC11 Expression' placed 34 @20,440 100x40
+words '' placed 33 @378,440 50x40
+button 'Off' up edges 2 @128,448 80x24
+button 'On' down edges 1 @208,448 80x24
+words 'Lane 3 — CC7 Volume' placed 34 @20,480 100x40
+words '' placed 33 @378,480 50x40
+button 'Off' up edges 2 @128,488 80x24
+button 'On' down edges 1 @208,488 80x24
+words 'Lane 4 — CC21 Aux / Vibrato' placed 34 @20,520 100x40
+words '' placed 33 @378,520 50x40
+button 'Off' up edges 2 @128,528 80x24
+button 'On' down edges 1 @208,528 80x24
+words 'Lane 5 — User 1' placed 34 @20,560 100x40
+words '' placed 33 @378,560 50x40
+button 'Off' down edges 2 @128,568 80x24
+button 'On' up edges 1 @208,568 80x24
+words 'Lane 6 — User 2' placed 34 @20,600 100x40
+words '' placed 33 @378,600 50x40
+button 'Off' down edges 2 @128,608 80x24
+button 'On' up edges 1 @208,608 80x24
+words 'Lane 7 — User 3' placed 34 @20,640 100x40
+words '' placed 33 @378,640 50x40
+button 'Off' down edges 2 @128,648 80x24
+button 'On' up edges 1 @208,648 80x24
+words 'Envelope Mode' placed 34 @20,680 100x40
+words '' placed 33 @378,680 50x40
+menu |Gated — Follows the Key|One-Shot — Plays Through|ADR — No Sustain chosen 0 @128,690 250x20
+words 'One-Shot Hold (ms)' placed 34 @20,720 100x40
+words '' placed 33 @378,720 50x40
+slider 0.080000 of 0..1 by 0.00100000 default 0.080000 @126,730 172x20
+words '800' placed 36 @298,730 80x20
+words 'Dynamic' placed 34 @20,760 100x40
+words '' placed 33 @378,760 50x40
+slider 0.500000 of 0..1 by 0.00781250 default 0.500000 @126,770 172x20
+words '0' placed 36 @298,770 80x20
+== control 14 used
+button
+begin 13
+value 13 0.00000
+end 13
+0.00000
+0.50000
+0.23077
+0.00000
+0.00000
+0.00000
+1.00000
+0.13793
+1.00000
+0.00000
+1.00000
+1.00000
+1.00000
+0.00000
+0.00000
+0.00000
+0.00000
+0.00000
+0.08000
+0.50000
+size 428x1120
+words 'Instrument Preset' placed 34 @20,0 100x40
+words '' placed 33 @378,0 50x40
+menu |Default|Strings|Brass|Woodwinds|Custom chosen 0 @128,10 250x20
+words 'Master Depth (%)' placed 34 @20,40 100x40
+words '' placed 33 @378,40 50x40
+slider 0.500000 of 0..1 by 0.00500000 default 0.500000 @126,50 172x20
+words '100' placed 36 @298,50 80x20
+words 'Time Scale (%)' placed 34 @20,80 100x40
+words '' placed 33 @378,80 50x40
+slider 0.230769 of 0..1 by 0.00256410 default 0.230769 @126,90 172x20
+words '100' placed 36 @298,90 80x20
+words 'Trigger Mode' placed 34 @20,120 100x40
+words '' placed 33 @378,120 50x40
+button 'Legato — First N' down edges 2 @128,128 80x24
+button 'Retrigger — Ever' up edges 1 @208,128 80x24
+words 'MIDI Input Channel' placed 34 @20,160 100x40
+words '' placed 33 @378,160 50x40
+menu |Omni|1|2|3|4|5|6|7|8|9|10|11|12|13|14|15|16 chosen 0 @128,170 250x20
+words 'CC Output Channel' placed 34 @20,200 100x40
+words '' placed 33 @378,200 50x40
+menu |Follow Note|1|2|3|4|5|6|7|8|9|10|11|12|13|14|15|16 chosen 0 @128,210 250x20
+words 'Sustain Pedal Holds Envelope' placed 34 @20,240 100x40
+words '' placed 33 @378,240 50x40
+button 'No' up edges 2 @128,248 80x24
+button 'Yes' down edges 1 @208,248 80x24
+words 'CC Update Interval (ms)' placed 34 @20,280 100x40
+words '' placed 33 @378,280 50x40
+slider 0.137931 of 0..1 by 0.03448276 default 0.137931 @126,290 172x20
+words '5' placed 36 @298,290 80x20
+words 'Pass Through MIDI' placed 34 @20,320 100x40
+words '' placed 33 @378,320 50x40
+button 'No' up edges 2 @128,328 80x24
+button 'Yes' down edges 1 @208,328 80x24
+words 'CC Engine' placed 34 @20,360 100x40
+words '' placed 33 @378,360 50x40
+button 'Active' down edges 2 @128,368 80x24
+button 'Bypassed' up edges 1 @208,368 80x24
+words 'Lane 1 — CC1 Dynamics' placed 34 @20,400 100x40
+words '' placed 33 @378,400 50x40
+button 'Off' up edges 2 @128,408 80x24
+button 'On' down edges 1 @208,408 80x24
+words 'Lane 2 — CC11 Expression' placed 34 @20,440 100x40
+words '' placed 33 @378,440 50x40
+button 'Off' up edges 2 @128,448 80x24
+button 'On' down edges 1 @208,448 80x24
+words 'Lane 3 — CC7 Volume' placed 34 @20,480 100x40
+words '' placed 33 @378,480 50x40
+button 'Off' up edges 2 @128,488 80x24
+button 'On' down edges 1 @208,488 80x24
+words 'Lane 4 — CC21 Aux / Vibrato' placed 34 @20,520 100x40
+words '' placed 33 @378,520 50x40
+button 'Off' down edges 2 @128,528 80x24
+button 'On' up edges 1 @208,528 80x24
+words 'Lane 5 — User 1' placed 34 @20,560 100x40
+words '' placed 33 @378,560 50x40
+button 'Off' down edges 2 @128,568 80x24
+button 'On' up edges 1 @208,568 80x24
+words 'Lane 6 — User 2' placed 34 @20,600 100x40
+words '' placed 33 @378,600 50x40
+button 'Off' down edges 2 @128,608 80x24
+button 'On' up edges 1 @208,608 80x24
+words 'Lane 7 — User 3' placed 34 @20,640 100x40
+words '' placed 33 @378,640 50x40
+button 'Off' down edges 2 @128,648 80x24
+button 'On' up edges 1 @208,648 80x24
+words 'Envelope Mode' placed 34 @20,680 100x40
+words '' placed 33 @378,680 50x40
+menu |Gated — Follows the Key|One-Shot — Plays Through|ADR — No Sustain chosen 0 @128,690 250x20
+words 'One-Shot Hold (ms)' placed 34 @20,720 100x40
+words '' placed 33 @378,720 50x40
+slider 0.080000 of 0..1 by 0.00100000 default 0.080000 @126,730 172x20
+words '800' placed 36 @298,730 80x20
+words 'Dynamic' placed 34 @20,760 100x40
+words '' placed 33 @378,760 50x40
+slider 0.500000 of 0..1 by 0.00781250 default 0.500000 @126,770 172x20
+words '0' placed 36 @298,770 80x20
+== control 15 used
+button
+0.00000
+0.50000
+0.23077
+0.00000
+0.00000
+0.00000
+1.00000
+0.13793
+1.00000
+0.00000
+1.00000
+1.00000
+1.00000
+1.00000
+0.00000
+0.00000
+0.00000
+0.00000
+0.08000
+0.50000
+size 428x1120
+words 'Instrument Preset' placed 34 @20,0 100x40
+words '' placed 33 @378,0 50x40
+menu |Default|Strings|Brass|Woodwinds|Custom chosen 0 @128,10 250x20
+words 'Master Depth (%)' placed 34 @20,40 100x40
+words '' placed 33 @378,40 50x40
+slider 0.500000 of 0..1 by 0.00500000 default 0.500000 @126,50 172x20
+words '100' placed 36 @298,50 80x20
+words 'Time Scale (%)' placed 34 @20,80 100x40
+words '' placed 33 @378,80 50x40
+slider 0.230769 of 0..1 by 0.00256410 default 0.230769 @126,90 172x20
+words '100' placed 36 @298,90 80x20
+words 'Trigger Mode' placed 34 @20,120 100x40
+words '' placed 33 @378,120 50x40
+button 'Legato — First N' down edges 2 @128,128 80x24
+button 'Retrigger — Ever' up edges 1 @208,128 80x24
+words 'MIDI Input Channel' placed 34 @20,160 100x40
+words '' placed 33 @378,160 50x40
+menu |Omni|1|2|3|4|5|6|7|8|9|10|11|12|13|14|15|16 chosen 0 @128,170 250x20
+words 'CC Output Channel' placed 34 @20,200 100x40
+words '' placed 33 @378,200 50x40
+menu |Follow Note|1|2|3|4|5|6|7|8|9|10|11|12|13|14|15|16 chosen 0 @128,210 250x20
+words 'Sustain Pedal Holds Envelope' placed 34 @20,240 100x40
+words '' placed 33 @378,240 50x40
+button 'No' up edges 2 @128,248 80x24
+button 'Yes' down edges 1 @208,248 80x24
+words 'CC Update Interval (ms)' placed 34 @20,280 100x40
+words '' placed 33 @378,280 50x40
+slider 0.137931 of 0..1 by 0.03448276 default 0.137931 @126,290 172x20
+words '5' placed 36 @298,290 80x20
+words 'Pass Through MIDI' placed 34 @20,320 100x40
+words '' placed 33 @378,320 50x40
+button 'No' up edges 2 @128,328 80x24
+button 'Yes' down edges 1 @208,328 80x24
+words 'CC Engine' placed 34 @20,360 100x40
+words '' placed 33 @378,360 50x40
+button 'Active' down edges 2 @128,368 80x24
+button 'Bypassed' up edges 1 @208,368 80x24
+words 'Lane 1 — CC1 Dynamics' placed 34 @20,400 100x40
+words '' placed 33 @378,400 50x40
+button 'Off' up edges 2 @128,408 80x24
+button 'On' down edges 1 @208,408 80x24
+words 'Lane 2 — CC11 Expression' placed 34 @20,440 100x40
+words '' placed 33 @378,440 50x40
+button 'Off' up edges 2 @128,448 80x24
+button 'On' down edges 1 @208,448 80x24
+words 'Lane 3 — CC7 Volume' placed 34 @20,480 100x40
+words '' placed 33 @378,480 50x40
+button 'Off' up edges 2 @128,488 80x24
+button 'On' down edges 1 @208,488 80x24
+words 'Lane 4 — CC21 Aux / Vibrato' placed 34 @20,520 100x40
+words '' placed 33 @378,520 50x40
+button 'Off' up edges 2 @128,528 80x24
+button 'On' down edges 1 @208,528 80x24
+words 'Lane 5 — User 1' placed 34 @20,560 100x40
+words '' placed 33 @378,560 50x40
+button 'Off' down edges 2 @128,568 80x24
+button 'On' up edges 1 @208,568 80x24
+words 'Lane 6 — User 2' placed 34 @20,600 100x40
+words '' placed 33 @378,600 50x40
+button 'Off' down edges 2 @128,608 80x24
+button 'On' up edges 1 @208,608 80x24
+words 'Lane 7 — User 3' placed 34 @20,640 100x40
+words '' placed 33 @378,640 50x40
+button 'Off' down edges 2 @128,648 80x24
+button 'On' up edges 1 @208,648 80x24
+words 'Envelope Mode' placed 34 @20,680 100x40
+words '' placed 33 @378,680 50x40
+menu |Gated — Follows the Key|One-Shot — Plays Through|ADR — No Sustain chosen 0 @128,690 250x20
+words 'One-Shot Hold (ms)' placed 34 @20,720 100x40
+words '' placed 33 @378,720 50x40
+slider 0.080000 of 0..1 by 0.00100000 default 0.080000 @126,730 172x20
+words '800' placed 36 @298,730 80x20
+words 'Dynamic' placed 34 @20,760 100x40
+words '' placed 33 @378,760 50x40
+slider 0.500000 of 0..1 by 0.00781250 default 0.500000 @126,770 172x20
+words '0' placed 36 @298,770 80x20
+== control 16 used
+button
+0.00000
+0.50000
+0.23077
+0.00000
+0.00000
+0.00000
+1.00000
+0.13793
+1.00000
+0.00000
+1.00000
+1.00000
+1.00000
+1.00000
+0.00000
+0.00000
+0.00000
+0.00000
+0.08000
+0.50000
+size 428x1120
+words 'Instrument Preset' placed 34 @20,0 100x40
+words '' placed 33 @378,0 50x40
+menu |Default|Strings|Brass|Woodwinds|Custom chosen 0 @128,10 250x20
+words 'Master Depth (%)' placed 34 @20,40 100x40
+words '' placed 33 @378,40 50x40
+slider 0.500000 of 0..1 by 0.00500000 default 0.500000 @126,50 172x20
+words '100' placed 36 @298,50 80x20
+words 'Time Scale (%)' placed 34 @20,80 100x40
+words '' placed 33 @378,80 50x40
+slider 0.230769 of 0..1 by 0.00256410 default 0.230769 @126,90 172x20
+words '100' placed 36 @298,90 80x20
+words 'Trigger Mode' placed 34 @20,120 100x40
+words '' placed 33 @378,120 50x40
+button 'Legato — First N' down edges 2 @128,128 80x24
+button 'Retrigger — Ever' up edges 1 @208,128 80x24
+words 'MIDI Input Channel' placed 34 @20,160 100x40
+words '' placed 33 @378,160 50x40
+menu |Omni|1|2|3|4|5|6|7|8|9|10|11|12|13|14|15|16 chosen 0 @128,170 250x20
+words 'CC Output Channel' placed 34 @20,200 100x40
+words '' placed 33 @378,200 50x40
+menu |Follow Note|1|2|3|4|5|6|7|8|9|10|11|12|13|14|15|16 chosen 0 @128,210 250x20
+words 'Sustain Pedal Holds Envelope' placed 34 @20,240 100x40
+words '' placed 33 @378,240 50x40
+button 'No' up edges 2 @128,248 80x24
+button 'Yes' down edges 1 @208,248 80x24
+words 'CC Update Interval (ms)' placed 34 @20,280 100x40
+words '' placed 33 @378,280 50x40
+slider 0.137931 of 0..1 by 0.03448276 default 0.137931 @126,290 172x20
+words '5' placed 36 @298,290 80x20
+words 'Pass Through MIDI' placed 34 @20,320 100x40
+words '' placed 33 @378,320 50x40
+button 'No' up edges 2 @128,328 80x24
+button 'Yes' down edges 1 @208,328 80x24
+words 'CC Engine' placed 34 @20,360 100x40
+words '' placed 33 @378,360 50x40
+button 'Active' down edges 2 @128,368 80x24
+button 'Bypassed' up edges 1 @208,368 80x24
+words 'Lane 1 — CC1 Dynamics' placed 34 @20,400 100x40
+words '' placed 33 @378,400 50x40
+button 'Off' up edges 2 @128,408 80x24
+button 'On' down edges 1 @208,408 80x24
+words 'Lane 2 — CC11 Expression' placed 34 @20,440 100x40
+words '' placed 33 @378,440 50x40
+button 'Off' up edges 2 @128,448 80x24
+button 'On' down edges 1 @208,448 80x24
+words 'Lane 3 — CC7 Volume' placed 34 @20,480 100x40
+words '' placed 33 @378,480 50x40
+button 'Off' up edges 2 @128,488 80x24
+button 'On' down edges 1 @208,488 80x24
+words 'Lane 4 — CC21 Aux / Vibrato' placed 34 @20,520 100x40
+words '' placed 33 @378,520 50x40
+button 'Off' up edges 2 @128,528 80x24
+button 'On' down edges 1 @208,528 80x24
+words 'Lane 5 — User 1' placed 34 @20,560 100x40
+words '' placed 33 @378,560 50x40
+button 'Off' down edges 2 @128,568 80x24
+button 'On' up edges 1 @208,568 80x24
+words 'Lane 6 — User 2' placed 34 @20,600 100x40
+words '' placed 33 @378,600 50x40
+button 'Off' down edges 2 @128,608 80x24
+button 'On' up edges 1 @208,608 80x24
+words 'Lane 7 — User 3' placed 34 @20,640 100x40
+words '' placed 33 @378,640 50x40
+button 'Off' down edges 2 @128,648 80x24
+button 'On' up edges 1 @208,648 80x24
+words 'Envelope Mode' placed 34 @20,680 100x40
+words '' placed 33 @378,680 50x40
+menu |Gated — Follows the Key|One-Shot — Plays Through|ADR — No Sustain chosen 0 @128,690 250x20
+words 'One-Shot Hold (ms)' placed 34 @20,720 100x40
+words '' placed 33 @378,720 50x40
+slider 0.080000 of 0..1 by 0.00100000 default 0.080000 @126,730 172x20
+words '800' placed 36 @298,730 80x20
+words 'Dynamic' placed 34 @20,760 100x40
+words '' placed 33 @378,760 50x40
+slider 0.500000 of 0..1 by 0.00781250 default 0.500000 @126,770 172x20
+words '0' placed 36 @298,770 80x20
+== control 17 used
+button
+begin 14
+value 14 1.00000
+end 14
+0.00000
+0.50000
+0.23077
+0.00000
+0.00000
+0.00000
+1.00000
+0.13793
+1.00000
+0.00000
+1.00000
+1.00000
+1.00000
+1.00000
+1.00000
+0.00000
+0.00000
+0.00000
+0.08000
+0.50000
+size 428x1120
+words 'Instrument Preset' placed 34 @20,0 100x40
+words '' placed 33 @378,0 50x40
+menu |Default|Strings|Brass|Woodwinds|Custom chosen 0 @128,10 250x20
+words 'Master Depth (%)' placed 34 @20,40 100x40
+words '' placed 33 @378,40 50x40
+slider 0.500000 of 0..1 by 0.00500000 default 0.500000 @126,50 172x20
+words '100' placed 36 @298,50 80x20
+words 'Time Scale (%)' placed 34 @20,80 100x40
+words '' placed 33 @378,80 50x40
+slider 0.230769 of 0..1 by 0.00256410 default 0.230769 @126,90 172x20
+words '100' placed 36 @298,90 80x20
+words 'Trigger Mode' placed 34 @20,120 100x40
+words '' placed 33 @378,120 50x40
+button 'Legato — First N' down edges 2 @128,128 80x24
+button 'Retrigger — Ever' up edges 1 @208,128 80x24
+words 'MIDI Input Channel' placed 34 @20,160 100x40
+words '' placed 33 @378,160 50x40
+menu |Omni|1|2|3|4|5|6|7|8|9|10|11|12|13|14|15|16 chosen 0 @128,170 250x20
+words 'CC Output Channel' placed 34 @20,200 100x40
+words '' placed 33 @378,200 50x40
+menu |Follow Note|1|2|3|4|5|6|7|8|9|10|11|12|13|14|15|16 chosen 0 @128,210 250x20
+words 'Sustain Pedal Holds Envelope' placed 34 @20,240 100x40
+words '' placed 33 @378,240 50x40
+button 'No' up edges 2 @128,248 80x24
+button 'Yes' down edges 1 @208,248 80x24
+words 'CC Update Interval (ms)' placed 34 @20,280 100x40
+words '' placed 33 @378,280 50x40
+slider 0.137931 of 0..1 by 0.03448276 default 0.137931 @126,290 172x20
+words '5' placed 36 @298,290 80x20
+words 'Pass Through MIDI' placed 34 @20,320 100x40
+words '' placed 33 @378,320 50x40
+button 'No' up edges 2 @128,328 80x24
+button 'Yes' down edges 1 @208,328 80x24
+words 'CC Engine' placed 34 @20,360 100x40
+words '' placed 33 @378,360 50x40
+button 'Active' down edges 2 @128,368 80x24
+button 'Bypassed' up edges 1 @208,368 80x24
+words 'Lane 1 — CC1 Dynamics' placed 34 @20,400 100x40
+words '' placed 33 @378,400 50x40
+button 'Off' up edges 2 @128,408 80x24
+button 'On' down edges 1 @208,408 80x24
+words 'Lane 2 — CC11 Expression' placed 34 @20,440 100x40
+words '' placed 33 @378,440 50x40
+button 'Off' up edges 2 @128,448 80x24
+button 'On' down edges 1 @208,448 80x24
+words 'Lane 3 — CC7 Volume' placed 34 @20,480 100x40
+words '' placed 33 @378,480 50x40
+button 'Off' up edges 2 @128,488 80x24
+button 'On' down edges 1 @208,488 80x24
+words 'Lane 4 — CC21 Aux / Vibrato' placed 34 @20,520 100x40
+words '' placed 33 @378,520 50x40
+button 'Off' up edges 2 @128,528 80x24
+button 'On' down edges 1 @208,528 80x24
+words 'Lane 5 — User 1' placed 34 @20,560 100x40
+words '' placed 33 @378,560 50x40
+button 'Off' up edges 2 @128,568 80x24
+button 'On' down edges 1 @208,568 80x24
+words 'Lane 6 — User 2' placed 34 @20,600 100x40
+words '' placed 33 @378,600 50x40
+button 'Off' down edges 2 @128,608 80x24
+button 'On' up edges 1 @208,608 80x24
+words 'Lane 7 — User 3' placed 34 @20,640 100x40
+words '' placed 33 @378,640 50x40
+button 'Off' down edges 2 @128,648 80x24
+button 'On' up edges 1 @208,648 80x24
+words 'Envelope Mode' placed 34 @20,680 100x40
+words '' placed 33 @378,680 50x40
+menu |Gated — Follows the Key|One-Shot — Plays Through|ADR — No Sustain chosen 0 @128,690 250x20
+words 'One-Shot Hold (ms)' placed 34 @20,720 100x40
+words '' placed 33 @378,720 50x40
+slider 0.080000 of 0..1 by 0.00100000 default 0.080000 @126,730 172x20
+words '800' placed 36 @298,730 80x20
+words 'Dynamic' placed 34 @20,760 100x40
+words '' placed 33 @378,760 50x40
+slider 0.500000 of 0..1 by 0.00781250 default 0.500000 @126,770 172x20
+words '0' placed 36 @298,770 80x20
+== control 18 used
+button
+0.00000
+0.50000
+0.23077
+0.00000
+0.00000
+0.00000
+1.00000
+0.13793
+1.00000
+0.00000
+1.00000
+1.00000
+1.00000
+1.00000
+0.00000
+0.00000
+0.00000
+0.00000
+0.08000
+0.50000
+size 428x1120
+words 'Instrument Preset' placed 34 @20,0 100x40
+words '' placed 33 @378,0 50x40
+menu |Default|Strings|Brass|Woodwinds|Custom chosen 0 @128,10 250x20
+words 'Master Depth (%)' placed 34 @20,40 100x40
+words '' placed 33 @378,40 50x40
+slider 0.500000 of 0..1 by 0.00500000 default 0.500000 @126,50 172x20
+words '100' placed 36 @298,50 80x20
+words 'Time Scale (%)' placed 34 @20,80 100x40
+words '' placed 33 @378,80 50x40
+slider 0.230769 of 0..1 by 0.00256410 default 0.230769 @126,90 172x20
+words '100' placed 36 @298,90 80x20
+words 'Trigger Mode' placed 34 @20,120 100x40
+words '' placed 33 @378,120 50x40
+button 'Legato — First N' down edges 2 @128,128 80x24
+button 'Retrigger — Ever' up edges 1 @208,128 80x24
+words 'MIDI Input Channel' placed 34 @20,160 100x40
+words '' placed 33 @378,160 50x40
+menu |Omni|1|2|3|4|5|6|7|8|9|10|11|12|13|14|15|16 chosen 0 @128,170 250x20
+words 'CC Output Channel' placed 34 @20,200 100x40
+words '' placed 33 @378,200 50x40
+menu |Follow Note|1|2|3|4|5|6|7|8|9|10|11|12|13|14|15|16 chosen 0 @128,210 250x20
+words 'Sustain Pedal Holds Envelope' placed 34 @20,240 100x40
+words '' placed 33 @378,240 50x40
+button 'No' up edges 2 @128,248 80x24
+button 'Yes' down edges 1 @208,248 80x24
+words 'CC Update Interval (ms)' placed 34 @20,280 100x40
+words '' placed 33 @378,280 50x40
+slider 0.137931 of 0..1 by 0.03448276 default 0.137931 @126,290 172x20
+words '5' placed 36 @298,290 80x20
+words 'Pass Through MIDI' placed 34 @20,320 100x40
+words '' placed 33 @378,320 50x40
+button 'No' up edges 2 @128,328 80x24
+button 'Yes' down edges 1 @208,328 80x24
+words 'CC Engine' placed 34 @20,360 100x40
+words '' placed 33 @378,360 50x40
+button 'Active' down edges 2 @128,368 80x24
+button 'Bypassed' up edges 1 @208,368 80x24
+words 'Lane 1 — CC1 Dynamics' placed 34 @20,400 100x40
+words '' placed 33 @378,400 50x40
+button 'Off' up edges 2 @128,408 80x24
+button 'On' down edges 1 @208,408 80x24
+words 'Lane 2 — CC11 Expression' placed 34 @20,440 100x40
+words '' placed 33 @378,440 50x40
+button 'Off' up edges 2 @128,448 80x24
+button 'On' down edges 1 @208,448 80x24
+words 'Lane 3 — CC7 Volume' placed 34 @20,480 100x40
+words '' placed 33 @378,480 50x40
+button 'Off' up edges 2 @128,488 80x24
+button 'On' down edges 1 @208,488 80x24
+words 'Lane 4 — CC21 Aux / Vibrato' placed 34 @20,520 100x40
+words '' placed 33 @378,520 50x40
+button 'Off' up edges 2 @128,528 80x24
+button 'On' down edges 1 @208,528 80x24
+words 'Lane 5 — User 1' placed 34 @20,560 100x40
+words '' placed 33 @378,560 50x40
+button 'Off' down edges 2 @128,568 80x24
+button 'On' up edges 1 @208,568 80x24
+words 'Lane 6 — User 2' placed 34 @20,600 100x40
+words '' placed 33 @378,600 50x40
+button 'Off' down edges 2 @128,608 80x24
+button 'On' up edges 1 @208,608 80x24
+words 'Lane 7 — User 3' placed 34 @20,640 100x40
+words '' placed 33 @378,640 50x40
+button 'Off' down edges 2 @128,648 80x24
+button 'On' up edges 1 @208,648 80x24
+words 'Envelope Mode' placed 34 @20,680 100x40
+words '' placed 33 @378,680 50x40
+menu |Gated — Follows the Key|One-Shot — Plays Through|ADR — No Sustain chosen 0 @128,690 250x20
+words 'One-Shot Hold (ms)' placed 34 @20,720 100x40
+words '' placed 33 @378,720 50x40
+slider 0.080000 of 0..1 by 0.00100000 default 0.080000 @126,730 172x20
+words '800' placed 36 @298,730 80x20
+words 'Dynamic' placed 34 @20,760 100x40
+words '' placed 33 @378,760 50x40
+slider 0.500000 of 0..1 by 0.00781250 default 0.500000 @126,770 172x20
+words '0' placed 36 @298,770 80x20
+== control 19 used
+button
+begin 15
+value 15 1.00000
+end 15
+0.00000
+0.50000
+0.23077
+0.00000
+0.00000
+0.00000
+1.00000
+0.13793
+1.00000
+0.00000
+1.00000
+1.00000
+1.00000
+1.00000
+0.00000
+1.00000
+0.00000
+0.00000
+0.08000
+0.50000
+size 428x1120
+words 'Instrument Preset' placed 34 @20,0 100x40
+words '' placed 33 @378,0 50x40
+menu |Default|Strings|Brass|Woodwinds|Custom chosen 0 @128,10 250x20
+words 'Master Depth (%)' placed 34 @20,40 100x40
+words '' placed 33 @378,40 50x40
+slider 0.500000 of 0..1 by 0.00500000 default 0.500000 @126,50 172x20
+words '100' placed 36 @298,50 80x20
+words 'Time Scale (%)' placed 34 @20,80 100x40
+words '' placed 33 @378,80 50x40
+slider 0.230769 of 0..1 by 0.00256410 default 0.230769 @126,90 172x20
+words '100' placed 36 @298,90 80x20
+words 'Trigger Mode' placed 34 @20,120 100x40
+words '' placed 33 @378,120 50x40
+button 'Legato — First N' down edges 2 @128,128 80x24
+button 'Retrigger — Ever' up edges 1 @208,128 80x24
+words 'MIDI Input Channel' placed 34 @20,160 100x40
+words '' placed 33 @378,160 50x40
+menu |Omni|1|2|3|4|5|6|7|8|9|10|11|12|13|14|15|16 chosen 0 @128,170 250x20
+words 'CC Output Channel' placed 34 @20,200 100x40
+words '' placed 33 @378,200 50x40
+menu |Follow Note|1|2|3|4|5|6|7|8|9|10|11|12|13|14|15|16 chosen 0 @128,210 250x20
+words 'Sustain Pedal Holds Envelope' placed 34 @20,240 100x40
+words '' placed 33 @378,240 50x40
+button 'No' up edges 2 @128,248 80x24
+button 'Yes' down edges 1 @208,248 80x24
+words 'CC Update Interval (ms)' placed 34 @20,280 100x40
+words '' placed 33 @378,280 50x40
+slider 0.137931 of 0..1 by 0.03448276 default 0.137931 @126,290 172x20
+words '5' placed 36 @298,290 80x20
+words 'Pass Through MIDI' placed 34 @20,320 100x40
+words '' placed 33 @378,320 50x40
+button 'No' up edges 2 @128,328 80x24
+button 'Yes' down edges 1 @208,328 80x24
+words 'CC Engine' placed 34 @20,360 100x40
+words '' placed 33 @378,360 50x40
+button 'Active' down edges 2 @128,368 80x24
+button 'Bypassed' up edges 1 @208,368 80x24
+words 'Lane 1 — CC1 Dynamics' placed 34 @20,400 100x40
+words '' placed 33 @378,400 50x40
+button 'Off' up edges 2 @128,408 80x24
+button 'On' down edges 1 @208,408 80x24
+words 'Lane 2 — CC11 Expression' placed 34 @20,440 100x40
+words '' placed 33 @378,440 50x40
+button 'Off' up edges 2 @128,448 80x24
+button 'On' down edges 1 @208,448 80x24
+words 'Lane 3 — CC7 Volume' placed 34 @20,480 100x40
+words '' placed 33 @378,480 50x40
+button 'Off' up edges 2 @128,488 80x24
+button 'On' down edges 1 @208,488 80x24
+words 'Lane 4 — CC21 Aux / Vibrato' placed 34 @20,520 100x40
+words '' placed 33 @378,520 50x40
+button 'Off' up edges 2 @128,528 80x24
+button 'On' down edges 1 @208,528 80x24
+words 'Lane 5 — User 1' placed 34 @20,560 100x40
+words '' placed 33 @378,560 50x40
+button 'Off' down edges 2 @128,568 80x24
+button 'On' up edges 1 @208,568 80x24
+words 'Lane 6 — User 2' placed 34 @20,600 100x40
+words '' placed 33 @378,600 50x40
+button 'Off' up edges 2 @128,608 80x24
+button 'On' down edges 1 @208,608 80x24
+words 'Lane 7 — User 3' placed 34 @20,640 100x40
+words '' placed 33 @378,640 50x40
+button 'Off' down edges 2 @128,648 80x24
+button 'On' up edges 1 @208,648 80x24
+words 'Envelope Mode' placed 34 @20,680 100x40
+words '' placed 33 @378,680 50x40
+menu |Gated — Follows the Key|One-Shot — Plays Through|ADR — No Sustain chosen 0 @128,690 250x20
+words 'One-Shot Hold (ms)' placed 34 @20,720 100x40
+words '' placed 33 @378,720 50x40
+slider 0.080000 of 0..1 by 0.00100000 default 0.080000 @126,730 172x20
+words '800' placed 36 @298,730 80x20
+words 'Dynamic' placed 34 @20,760 100x40
+words '' placed 33 @378,760 50x40
+slider 0.500000 of 0..1 by 0.00781250 default 0.500000 @126,770 172x20
+words '0' placed 36 @298,770 80x20
+== control 20 used
+button
+0.00000
+0.50000
+0.23077
+0.00000
+0.00000
+0.00000
+1.00000
+0.13793
+1.00000
+0.00000
+1.00000
+1.00000
+1.00000
+1.00000
+0.00000
+0.00000
+0.00000
+0.00000
+0.08000
+0.50000
+size 428x1120
+words 'Instrument Preset' placed 34 @20,0 100x40
+words '' placed 33 @378,0 50x40
+menu |Default|Strings|Brass|Woodwinds|Custom chosen 0 @128,10 250x20
+words 'Master Depth (%)' placed 34 @20,40 100x40
+words '' placed 33 @378,40 50x40
+slider 0.500000 of 0..1 by 0.00500000 default 0.500000 @126,50 172x20
+words '100' placed 36 @298,50 80x20
+words 'Time Scale (%)' placed 34 @20,80 100x40
+words '' placed 33 @378,80 50x40
+slider 0.230769 of 0..1 by 0.00256410 default 0.230769 @126,90 172x20
+words '100' placed 36 @298,90 80x20
+words 'Trigger Mode' placed 34 @20,120 100x40
+words '' placed 33 @378,120 50x40
+button 'Legato — First N' down edges 2 @128,128 80x24
+button 'Retrigger — Ever' up edges 1 @208,128 80x24
+words 'MIDI Input Channel' placed 34 @20,160 100x40
+words '' placed 33 @378,160 50x40
+menu |Omni|1|2|3|4|5|6|7|8|9|10|11|12|13|14|15|16 chosen 0 @128,170 250x20
+words 'CC Output Channel' placed 34 @20,200 100x40
+words '' placed 33 @378,200 50x40
+menu |Follow Note|1|2|3|4|5|6|7|8|9|10|11|12|13|14|15|16 chosen 0 @128,210 250x20
+words 'Sustain Pedal Holds Envelope' placed 34 @20,240 100x40
+words '' placed 33 @378,240 50x40
+button 'No' up edges 2 @128,248 80x24
+button 'Yes' down edges 1 @208,248 80x24
+words 'CC Update Interval (ms)' placed 34 @20,280 100x40
+words '' placed 33 @378,280 50x40
+slider 0.137931 of 0..1 by 0.03448276 default 0.137931 @126,290 172x20
+words '5' placed 36 @298,290 80x20
+words 'Pass Through MIDI' placed 34 @20,320 100x40
+words '' placed 33 @378,320 50x40
+button 'No' up edges 2 @128,328 80x24
+button 'Yes' down edges 1 @208,328 80x24
+words 'CC Engine' placed 34 @20,360 100x40
+words '' placed 33 @378,360 50x40
+button 'Active' down edges 2 @128,368 80x24
+button 'Bypassed' up edges 1 @208,368 80x24
+words 'Lane 1 — CC1 Dynamics' placed 34 @20,400 100x40
+words '' placed 33 @378,400 50x40
+button 'Off' up edges 2 @128,408 80x24
+button 'On' down edges 1 @208,408 80x24
+words 'Lane 2 — CC11 Expression' placed 34 @20,440 100x40
+words '' placed 33 @378,440 50x40
+button 'Off' up edges 2 @128,448 80x24
+button 'On' down edges 1 @208,448 80x24
+words 'Lane 3 — CC7 Volume' placed 34 @20,480 100x40
+words '' placed 33 @378,480 50x40
+button 'Off' up edges 2 @128,488 80x24
+button 'On' down edges 1 @208,488 80x24
+words 'Lane 4 — CC21 Aux / Vibrato' placed 34 @20,520 100x40
+words '' placed 33 @378,520 50x40
+button 'Off' up edges 2 @128,528 80x24
+button 'On' down edges 1 @208,528 80x24
+words 'Lane 5 — User 1' placed 34 @20,560 100x40
+words '' placed 33 @378,560 50x40
+button 'Off' down edges 2 @128,568 80x24
+button 'On' up edges 1 @208,568 80x24
+words 'Lane 6 — User 2' placed 34 @20,600 100x40
+words '' placed 33 @378,600 50x40
+button 'Off' down edges 2 @128,608 80x24
+button 'On' up edges 1 @208,608 80x24
+words 'Lane 7 — User 3' placed 34 @20,640 100x40
+words '' placed 33 @378,640 50x40
+button 'Off' down edges 2 @128,648 80x24
+button 'On' up edges 1 @208,648 80x24
+words 'Envelope Mode' placed 34 @20,680 100x40
+words '' placed 33 @378,680 50x40
+menu |Gated — Follows the Key|One-Shot — Plays Through|ADR — No Sustain chosen 0 @128,690 250x20
+words 'One-Shot Hold (ms)' placed 34 @20,720 100x40
+words '' placed 33 @378,720 50x40
+slider 0.080000 of 0..1 by 0.00100000 default 0.080000 @126,730 172x20
+words '800' placed 36 @298,730 80x20
+words 'Dynamic' placed 34 @20,760 100x40
+words '' placed 33 @378,760 50x40
+slider 0.500000 of 0..1 by 0.00781250 default 0.500000 @126,770 172x20
+words '0' placed 36 @298,770 80x20
+== control 21 used
+button
+begin 16
+value 16 1.00000
+end 16
+0.00000
+0.50000
+0.23077
+0.00000
+0.00000
+0.00000
+1.00000
+0.13793
+1.00000
+0.00000
+1.00000
+1.00000
+1.00000
+1.00000
+0.00000
+0.00000
+1.00000
+0.00000
+0.08000
+0.50000
+size 428x1120
+words 'Instrument Preset' placed 34 @20,0 100x40
+words '' placed 33 @378,0 50x40
+menu |Default|Strings|Brass|Woodwinds|Custom chosen 0 @128,10 250x20
+words 'Master Depth (%)' placed 34 @20,40 100x40
+words '' placed 33 @378,40 50x40
+slider 0.500000 of 0..1 by 0.00500000 default 0.500000 @126,50 172x20
+words '100' placed 36 @298,50 80x20
+words 'Time Scale (%)' placed 34 @20,80 100x40
+words '' placed 33 @378,80 50x40
+slider 0.230769 of 0..1 by 0.00256410 default 0.230769 @126,90 172x20
+words '100' placed 36 @298,90 80x20
+words 'Trigger Mode' placed 34 @20,120 100x40
+words '' placed 33 @378,120 50x40
+button 'Legato — First N' down edges 2 @128,128 80x24
+button 'Retrigger — Ever' up edges 1 @208,128 80x24
+words 'MIDI Input Channel' placed 34 @20,160 100x40
+words '' placed 33 @378,160 50x40
+menu |Omni|1|2|3|4|5|6|7|8|9|10|11|12|13|14|15|16 chosen 0 @128,170 250x20
+words 'CC Output Channel' placed 34 @20,200 100x40
+words '' placed 33 @378,200 50x40
+menu |Follow Note|1|2|3|4|5|6|7|8|9|10|11|12|13|14|15|16 chosen 0 @128,210 250x20
+words 'Sustain Pedal Holds Envelope' placed 34 @20,240 100x40
+words '' placed 33 @378,240 50x40
+button 'No' up edges 2 @128,248 80x24
+button 'Yes' down edges 1 @208,248 80x24
+words 'CC Update Interval (ms)' placed 34 @20,280 100x40
+words '' placed 33 @378,280 50x40
+slider 0.137931 of 0..1 by 0.03448276 default 0.137931 @126,290 172x20
+words '5' placed 36 @298,290 80x20
+words 'Pass Through MIDI' placed 34 @20,320 100x40
+words '' placed 33 @378,320 50x40
+button 'No' up edges 2 @128,328 80x24
+button 'Yes' down edges 1 @208,328 80x24
+words 'CC Engine' placed 34 @20,360 100x40
+words '' placed 33 @378,360 50x40
+button 'Active' down edges 2 @128,368 80x24
+button 'Bypassed' up edges 1 @208,368 80x24
+words 'Lane 1 — CC1 Dynamics' placed 34 @20,400 100x40
+words '' placed 33 @378,400 50x40
+button 'Off' up edges 2 @128,408 80x24
+button 'On' down edges 1 @208,408 80x24
+words 'Lane 2 — CC11 Expression' placed 34 @20,440 100x40
+words '' placed 33 @378,440 50x40
+button 'Off' up edges 2 @128,448 80x24
+button 'On' down edges 1 @208,448 80x24
+words 'Lane 3 — CC7 Volume' placed 34 @20,480 100x40
+words '' placed 33 @378,480 50x40
+button 'Off' up edges 2 @128,488 80x24
+button 'On' down edges 1 @208,488 80x24
+words 'Lane 4 — CC21 Aux / Vibrato' placed 34 @20,520 100x40
+words '' placed 33 @378,520 50x40
+button 'Off' up edges 2 @128,528 80x24
+button 'On' down edges 1 @208,528 80x24
+words 'Lane 5 — User 1' placed 34 @20,560 100x40
+words '' placed 33 @378,560 50x40
+button 'Off' down edges 2 @128,568 80x24
+button 'On' up edges 1 @208,568 80x24
+words 'Lane 6 — User 2' placed 34 @20,600 100x40
+words '' placed 33 @378,600 50x40
+button 'Off' down edges 2 @128,608 80x24
+button 'On' up edges 1 @208,608 80x24
+words 'Lane 7 — User 3' placed 34 @20,640 100x40
+words '' placed 33 @378,640 50x40
+button 'Off' up edges 2 @128,648 80x24
+button 'On' down edges 1 @208,648 80x24
+words 'Envelope Mode' placed 34 @20,680 100x40
+words '' placed 33 @378,680 50x40
+menu |Gated — Follows the Key|One-Shot — Plays Through|ADR — No Sustain chosen 0 @128,690 250x20
+words 'One-Shot Hold (ms)' placed 34 @20,720 100x40
+words '' placed 33 @378,720 50x40
+slider 0.080000 of 0..1 by 0.00100000 default 0.080000 @126,730 172x20
+words '800' placed 36 @298,730 80x20
+words 'Dynamic' placed 34 @20,760 100x40
+words '' placed 33 @378,760 50x40
+slider 0.500000 of 0..1 by 0.00781250 default 0.500000 @126,770 172x20
+words '0' placed 36 @298,770 80x20
+== control 22 used
+menu
+begin 0
+value 0 0.25000
+end 0
+0.25000
+0.50000
+0.23077
+0.00000
+0.00000
+0.00000
+1.00000
+0.13793
+1.00000
+0.00000
+1.00000
+1.00000
+1.00000
+1.00000
+0.00000
+0.00000
+0.00000
+0.00000
+0.08000
+0.50000
+size 428x1120
+words 'Instrument Preset' placed 34 @20,0 100x40
+words '' placed 33 @378,0 50x40
+menu |Default|Strings|Brass|Woodwinds|Custom chosen 1 @128,10 250x20
+words 'Master Depth (%)' placed 34 @20,40 100x40
+words '' placed 33 @378,40 50x40
+slider 0.500000 of 0..1 by 0.00500000 default 0.500000 @126,50 172x20
+words '100' placed 36 @298,50 80x20
+words 'Time Scale (%)' placed 34 @20,80 100x40
+words '' placed 33 @378,80 50x40
+slider 0.230769 of 0..1 by 0.00256410 default 0.230769 @126,90 172x20
+words '100' placed 36 @298,90 80x20
+words 'Trigger Mode' placed 34 @20,120 100x40
+words '' placed 33 @378,120 50x40
+button 'Legato — First N' down edges 2 @128,128 80x24
+button 'Retrigger — Ever' up edges 1 @208,128 80x24
+words 'MIDI Input Channel' placed 34 @20,160 100x40
+words '' placed 33 @378,160 50x40
+menu |Omni|1|2|3|4|5|6|7|8|9|10|11|12|13|14|15|16 chosen 0 @128,170 250x20
+words 'CC Output Channel' placed 34 @20,200 100x40
+words '' placed 33 @378,200 50x40
+menu |Follow Note|1|2|3|4|5|6|7|8|9|10|11|12|13|14|15|16 chosen 0 @128,210 250x20
+words 'Sustain Pedal Holds Envelope' placed 34 @20,240 100x40
+words '' placed 33 @378,240 50x40
+button 'No' up edges 2 @128,248 80x24
+button 'Yes' down edges 1 @208,248 80x24
+words 'CC Update Interval (ms)' placed 34 @20,280 100x40
+words '' placed 33 @378,280 50x40
+slider 0.137931 of 0..1 by 0.03448276 default 0.137931 @126,290 172x20
+words '5' placed 36 @298,290 80x20
+words 'Pass Through MIDI' placed 34 @20,320 100x40
+words '' placed 33 @378,320 50x40
+button 'No' up edges 2 @128,328 80x24
+button 'Yes' down edges 1 @208,328 80x24
+words 'CC Engine' placed 34 @20,360 100x40
+words '' placed 33 @378,360 50x40
+button 'Active' down edges 2 @128,368 80x24
+button 'Bypassed' up edges 1 @208,368 80x24
+words 'Lane 1 — CC1 Dynamics' placed 34 @20,400 100x40
+words '' placed 33 @378,400 50x40
+button 'Off' up edges 2 @128,408 80x24
+button 'On' down edges 1 @208,408 80x24
+words 'Lane 2 — CC11 Expression' placed 34 @20,440 100x40
+words '' placed 33 @378,440 50x40
+button 'Off' up edges 2 @128,448 80x24
+button 'On' down edges 1 @208,448 80x24
+words 'Lane 3 — CC7 Volume' placed 34 @20,480 100x40
+words '' placed 33 @378,480 50x40
+button 'Off' up edges 2 @128,488 80x24
+button 'On' down edges 1 @208,488 80x24
+words 'Lane 4 — CC21 Aux / Vibrato' placed 34 @20,520 100x40
+words '' placed 33 @378,520 50x40
+button 'Off' up edges 2 @128,528 80x24
+button 'On' down edges 1 @208,528 80x24
+words 'Lane 5 — User 1' placed 34 @20,560 100x40
+words '' placed 33 @378,560 50x40
+button 'Off' down edges 2 @128,568 80x24
+button 'On' up edges 1 @208,568 80x24
+words 'Lane 6 — User 2' placed 34 @20,600 100x40
+words '' placed 33 @378,600 50x40
+button 'Off' down edges 2 @128,608 80x24
+button 'On' up edges 1 @208,608 80x24
+words 'Lane 7 — User 3' placed 34 @20,640 100x40
+words '' placed 33 @378,640 50x40
+button 'Off' down edges 2 @128,648 80x24
+button 'On' up edges 1 @208,648 80x24
+words 'Envelope Mode' placed 34 @20,680 100x40
+words '' placed 33 @378,680 50x40
+menu |Gated — Follows the Key|One-Shot — Plays Through|ADR — No Sustain chosen 0 @128,690 250x20
+words 'One-Shot Hold (ms)' placed 34 @20,720 100x40
+words '' placed 33 @378,720 50x40
+slider 0.080000 of 0..1 by 0.00100000 default 0.080000 @126,730 172x20
+words '800' placed 36 @298,730 80x20
+words 'Dynamic' placed 34 @20,760 100x40
+words '' placed 33 @378,760 50x40
+slider 0.500000 of 0..1 by 0.00781250 default 0.500000 @126,770 172x20
+words '0' placed 36 @298,770 80x20
+== control 23 used
+menu
+begin 4
+value 4 0.06250
+end 4
+0.00000
+0.50000
+0.23077
+0.00000
+0.06250
+0.00000
+1.00000
+0.13793
+1.00000
+0.00000
+1.00000
+1.00000
+1.00000
+1.00000
+0.00000
+0.00000
+0.00000
+0.00000
+0.08000
+0.50000
+size 428x1120
+words 'Instrument Preset' placed 34 @20,0 100x40
+words '' placed 33 @378,0 50x40
+menu |Default|Strings|Brass|Woodwinds|Custom chosen 0 @128,10 250x20
+words 'Master Depth (%)' placed 34 @20,40 100x40
+words '' placed 33 @378,40 50x40
+slider 0.500000 of 0..1 by 0.00500000 default 0.500000 @126,50 172x20
+words '100' placed 36 @298,50 80x20
+words 'Time Scale (%)' placed 34 @20,80 100x40
+words '' placed 33 @378,80 50x40
+slider 0.230769 of 0..1 by 0.00256410 default 0.230769 @126,90 172x20
+words '100' placed 36 @298,90 80x20
+words 'Trigger Mode' placed 34 @20,120 100x40
+words '' placed 33 @378,120 50x40
+button 'Legato — First N' down edges 2 @128,128 80x24
+button 'Retrigger — Ever' up edges 1 @208,128 80x24
+words 'MIDI Input Channel' placed 34 @20,160 100x40
+words '' placed 33 @378,160 50x40
+menu |Omni|1|2|3|4|5|6|7|8|9|10|11|12|13|14|15|16 chosen 1 @128,170 250x20
+words 'CC Output Channel' placed 34 @20,200 100x40
+words '' placed 33 @378,200 50x40
+menu |Follow Note|1|2|3|4|5|6|7|8|9|10|11|12|13|14|15|16 chosen 0 @128,210 250x20
+words 'Sustain Pedal Holds Envelope' placed 34 @20,240 100x40
+words '' placed 33 @378,240 50x40
+button 'No' up edges 2 @128,248 80x24
+button 'Yes' down edges 1 @208,248 80x24
+words 'CC Update Interval (ms)' placed 34 @20,280 100x40
+words '' placed 33 @378,280 50x40
+slider 0.137931 of 0..1 by 0.03448276 default 0.137931 @126,290 172x20
+words '5' placed 36 @298,290 80x20
+words 'Pass Through MIDI' placed 34 @20,320 100x40
+words '' placed 33 @378,320 50x40
+button 'No' up edges 2 @128,328 80x24
+button 'Yes' down edges 1 @208,328 80x24
+words 'CC Engine' placed 34 @20,360 100x40
+words '' placed 33 @378,360 50x40
+button 'Active' down edges 2 @128,368 80x24
+button 'Bypassed' up edges 1 @208,368 80x24
+words 'Lane 1 — CC1 Dynamics' placed 34 @20,400 100x40
+words '' placed 33 @378,400 50x40
+button 'Off' up edges 2 @128,408 80x24
+button 'On' down edges 1 @208,408 80x24
+words 'Lane 2 — CC11 Expression' placed 34 @20,440 100x40
+words '' placed 33 @378,440 50x40
+button 'Off' up edges 2 @128,448 80x24
+button 'On' down edges 1 @208,448 80x24
+words 'Lane 3 — CC7 Volume' placed 34 @20,480 100x40
+words '' placed 33 @378,480 50x40
+button 'Off' up edges 2 @128,488 80x24
+button 'On' down edges 1 @208,488 80x24
+words 'Lane 4 — CC21 Aux / Vibrato' placed 34 @20,520 100x40
+words '' placed 33 @378,520 50x40
+button 'Off' up edges 2 @128,528 80x24
+button 'On' down edges 1 @208,528 80x24
+words 'Lane 5 — User 1' placed 34 @20,560 100x40
+words '' placed 33 @378,560 50x40
+button 'Off' down edges 2 @128,568 80x24
+button 'On' up edges 1 @208,568 80x24
+words 'Lane 6 — User 2' placed 34 @20,600 100x40
+words '' placed 33 @378,600 50x40
+button 'Off' down edges 2 @128,608 80x24
+button 'On' up edges 1 @208,608 80x24
+words 'Lane 7 — User 3' placed 34 @20,640 100x40
+words '' placed 33 @378,640 50x40
+button 'Off' down edges 2 @128,648 80x24
+button 'On' up edges 1 @208,648 80x24
+words 'Envelope Mode' placed 34 @20,680 100x40
+words '' placed 33 @378,680 50x40
+menu |Gated — Follows the Key|One-Shot — Plays Through|ADR — No Sustain chosen 0 @128,690 250x20
+words 'One-Shot Hold (ms)' placed 34 @20,720 100x40
+words '' placed 33 @378,720 50x40
+slider 0.080000 of 0..1 by 0.00100000 default 0.080000 @126,730 172x20
+words '800' placed 36 @298,730 80x20
+words 'Dynamic' placed 34 @20,760 100x40
+words '' placed 33 @378,760 50x40
+slider 0.500000 of 0..1 by 0.00781250 default 0.500000 @126,770 172x20
+words '0' placed 36 @298,770 80x20
+== control 24 used
+menu
+begin 5
+value 5 0.06250
+end 5
+0.00000
+0.50000
+0.23077
+0.00000
+0.00000
+0.06250
+1.00000
+0.13793
+1.00000
+0.00000
+1.00000
+1.00000
+1.00000
+1.00000
+0.00000
+0.00000
+0.00000
+0.00000
+0.08000
+0.50000
+size 428x1120
+words 'Instrument Preset' placed 34 @20,0 100x40
+words '' placed 33 @378,0 50x40
+menu |Default|Strings|Brass|Woodwinds|Custom chosen 0 @128,10 250x20
+words 'Master Depth (%)' placed 34 @20,40 100x40
+words '' placed 33 @378,40 50x40
+slider 0.500000 of 0..1 by 0.00500000 default 0.500000 @126,50 172x20
+words '100' placed 36 @298,50 80x20
+words 'Time Scale (%)' placed 34 @20,80 100x40
+words '' placed 33 @378,80 50x40
+slider 0.230769 of 0..1 by 0.00256410 default 0.230769 @126,90 172x20
+words '100' placed 36 @298,90 80x20
+words 'Trigger Mode' placed 34 @20,120 100x40
+words '' placed 33 @378,120 50x40
+button 'Legato — First N' down edges 2 @128,128 80x24
+button 'Retrigger — Ever' up edges 1 @208,128 80x24
+words 'MIDI Input Channel' placed 34 @20,160 100x40
+words '' placed 33 @378,160 50x40
+menu |Omni|1|2|3|4|5|6|7|8|9|10|11|12|13|14|15|16 chosen 0 @128,170 250x20
+words 'CC Output Channel' placed 34 @20,200 100x40
+words '' placed 33 @378,200 50x40
+menu |Follow Note|1|2|3|4|5|6|7|8|9|10|11|12|13|14|15|16 chosen 1 @128,210 250x20
+words 'Sustain Pedal Holds Envelope' placed 34 @20,240 100x40
+words '' placed 33 @378,240 50x40
+button 'No' up edges 2 @128,248 80x24
+button 'Yes' down edges 1 @208,248 80x24
+words 'CC Update Interval (ms)' placed 34 @20,280 100x40
+words '' placed 33 @378,280 50x40
+slider 0.137931 of 0..1 by 0.03448276 default 0.137931 @126,290 172x20
+words '5' placed 36 @298,290 80x20
+words 'Pass Through MIDI' placed 34 @20,320 100x40
+words '' placed 33 @378,320 50x40
+button 'No' up edges 2 @128,328 80x24
+button 'Yes' down edges 1 @208,328 80x24
+words 'CC Engine' placed 34 @20,360 100x40
+words '' placed 33 @378,360 50x40
+button 'Active' down edges 2 @128,368 80x24
+button 'Bypassed' up edges 1 @208,368 80x24
+words 'Lane 1 — CC1 Dynamics' placed 34 @20,400 100x40
+words '' placed 33 @378,400 50x40
+button 'Off' up edges 2 @128,408 80x24
+button 'On' down edges 1 @208,408 80x24
+words 'Lane 2 — CC11 Expression' placed 34 @20,440 100x40
+words '' placed 33 @378,440 50x40
+button 'Off' up edges 2 @128,448 80x24
+button 'On' down edges 1 @208,448 80x24
+words 'Lane 3 — CC7 Volume' placed 34 @20,480 100x40
+words '' placed 33 @378,480 50x40
+button 'Off' up edges 2 @128,488 80x24
+button 'On' down edges 1 @208,488 80x24
+words 'Lane 4 — CC21 Aux / Vibrato' placed 34 @20,520 100x40
+words '' placed 33 @378,520 50x40
+button 'Off' up edges 2 @128,528 80x24
+button 'On' down edges 1 @208,528 80x24
+words 'Lane 5 — User 1' placed 34 @20,560 100x40
+words '' placed 33 @378,560 50x40
+button 'Off' down edges 2 @128,568 80x24
+button 'On' up edges 1 @208,568 80x24
+words 'Lane 6 — User 2' placed 34 @20,600 100x40
+words '' placed 33 @378,600 50x40
+button 'Off' down edges 2 @128,608 80x24
+button 'On' up edges 1 @208,608 80x24
+words 'Lane 7 — User 3' placed 34 @20,640 100x40
+words '' placed 33 @378,640 50x40
+button 'Off' down edges 2 @128,648 80x24
+button 'On' up edges 1 @208,648 80x24
+words 'Envelope Mode' placed 34 @20,680 100x40
+words '' placed 33 @378,680 50x40
+menu |Gated — Follows the Key|One-Shot — Plays Through|ADR — No Sustain chosen 0 @128,690 250x20
+words 'One-Shot Hold (ms)' placed 34 @20,720 100x40
+words '' placed 33 @378,720 50x40
+slider 0.080000 of 0..1 by 0.00100000 default 0.080000 @126,730 172x20
+words '800' placed 36 @298,730 80x20
+words 'Dynamic' placed 34 @20,760 100x40
+words '' placed 33 @378,760 50x40
+slider 0.500000 of 0..1 by 0.00781250 default 0.500000 @126,770 172x20
+words '0' placed 36 @298,770 80x20
+== control 25 used
+menu
+begin 17
+value 17 0.50000
+end 17
+0.00000
+0.50000
+0.23077
+0.00000
+0.00000
+0.00000
+1.00000
+0.13793
+1.00000
+0.00000
+1.00000
+1.00000
+1.00000
+1.00000
+0.00000
+0.00000
+0.00000
+0.50000
+0.08000
+0.50000
+size 428x1120
+words 'Instrument Preset' placed 34 @20,0 100x40
+words '' placed 33 @378,0 50x40
+menu |Default|Strings|Brass|Woodwinds|Custom chosen 0 @128,10 250x20
+words 'Master Depth (%)' placed 34 @20,40 100x40
+words '' placed 33 @378,40 50x40
+slider 0.500000 of 0..1 by 0.00500000 default 0.500000 @126,50 172x20
+words '100' placed 36 @298,50 80x20
+words 'Time Scale (%)' placed 34 @20,80 100x40
+words '' placed 33 @378,80 50x40
+slider 0.230769 of 0..1 by 0.00256410 default 0.230769 @126,90 172x20
+words '100' placed 36 @298,90 80x20
+words 'Trigger Mode' placed 34 @20,120 100x40
+words '' placed 33 @378,120 50x40
+button 'Legato — First N' down edges 2 @128,128 80x24
+button 'Retrigger — Ever' up edges 1 @208,128 80x24
+words 'MIDI Input Channel' placed 34 @20,160 100x40
+words '' placed 33 @378,160 50x40
+menu |Omni|1|2|3|4|5|6|7|8|9|10|11|12|13|14|15|16 chosen 0 @128,170 250x20
+words 'CC Output Channel' placed 34 @20,200 100x40
+words '' placed 33 @378,200 50x40
+menu |Follow Note|1|2|3|4|5|6|7|8|9|10|11|12|13|14|15|16 chosen 0 @128,210 250x20
+words 'Sustain Pedal Holds Envelope' placed 34 @20,240 100x40
+words '' placed 33 @378,240 50x40
+button 'No' up edges 2 @128,248 80x24
+button 'Yes' down edges 1 @208,248 80x24
+words 'CC Update Interval (ms)' placed 34 @20,280 100x40
+words '' placed 33 @378,280 50x40
+slider 0.137931 of 0..1 by 0.03448276 default 0.137931 @126,290 172x20
+words '5' placed 36 @298,290 80x20
+words 'Pass Through MIDI' placed 34 @20,320 100x40
+words '' placed 33 @378,320 50x40
+button 'No' up edges 2 @128,328 80x24
+button 'Yes' down edges 1 @208,328 80x24
+words 'CC Engine' placed 34 @20,360 100x40
+words '' placed 33 @378,360 50x40
+button 'Active' down edges 2 @128,368 80x24
+button 'Bypassed' up edges 1 @208,368 80x24
+words 'Lane 1 — CC1 Dynamics' placed 34 @20,400 100x40
+words '' placed 33 @378,400 50x40
+button 'Off' up edges 2 @128,408 80x24
+button 'On' down edges 1 @208,408 80x24
+words 'Lane 2 — CC11 Expression' placed 34 @20,440 100x40
+words '' placed 33 @378,440 50x40
+button 'Off' up edges 2 @128,448 80x24
+button 'On' down edges 1 @208,448 80x24
+words 'Lane 3 — CC7 Volume' placed 34 @20,480 100x40
+words '' placed 33 @378,480 50x40
+button 'Off' up edges 2 @128,488 80x24
+button 'On' down edges 1 @208,488 80x24
+words 'Lane 4 — CC21 Aux / Vibrato' placed 34 @20,520 100x40
+words '' placed 33 @378,520 50x40
+button 'Off' up edges 2 @128,528 80x24
+button 'On' down edges 1 @208,528 80x24
+words 'Lane 5 — User 1' placed 34 @20,560 100x40
+words '' placed 33 @378,560 50x40
+button 'Off' down edges 2 @128,568 80x24
+button 'On' up edges 1 @208,568 80x24
+words 'Lane 6 — User 2' placed 34 @20,600 100x40
+words '' placed 33 @378,600 50x40
+button 'Off' down edges 2 @128,608 80x24
+button 'On' up edges 1 @208,608 80x24
+words 'Lane 7 — User 3' placed 34 @20,640 100x40
+words '' placed 33 @378,640 50x40
+button 'Off' down edges 2 @128,648 80x24
+button 'On' up edges 1 @208,648 80x24
+words 'Envelope Mode' placed 34 @20,680 100x40
+words '' placed 33 @378,680 50x40
+menu |Gated — Follows the Key|One-Shot — Plays Through|ADR — No Sustain chosen 1 @128,690 250x20
+words 'One-Shot Hold (ms)' placed 34 @20,720 100x40
+words '' placed 33 @378,720 50x40
+slider 0.080000 of 0..1 by 0.00100000 default 0.080000 @126,730 172x20
+words '800' placed 36 @298,730 80x20
+words 'Dynamic' placed 34 @20,760 100x40
+words '' placed 33 @378,760 50x40
+slider 0.500000 of 0..1 by 0.00781250 default 0.500000 @126,770 172x20
+words '0' placed 36 @298,770 80x20
+== control 26 used
+slider
+begin 1
+value 1 0.21000
+end 1
+0.00000
+0.21000
+0.23077
+0.00000
+0.00000
+0.00000
+1.00000
+0.13793
+1.00000
+0.00000
+1.00000
+1.00000
+1.00000
+1.00000
+0.00000
+0.00000
+0.00000
+0.00000
+0.08000
+0.50000
+size 428x1120
+words 'Instrument Preset' placed 34 @20,0 100x40
+words '' placed 33 @378,0 50x40
+menu |Default|Strings|Brass|Woodwinds|Custom chosen 0 @128,10 250x20
+words 'Master Depth (%)' placed 34 @20,40 100x40
+words '' placed 33 @378,40 50x40
+slider 0.210000 of 0..1 by 0.00500000 default 0.500000 @126,50 172x20
+words '42' placed 36 @298,50 80x20
+words 'Time Scale (%)' placed 34 @20,80 100x40
+words '' placed 33 @378,80 50x40
+slider 0.230769 of 0..1 by 0.00256410 default 0.230769 @126,90 172x20
+words '100' placed 36 @298,90 80x20
+words 'Trigger Mode' placed 34 @20,120 100x40
+words '' placed 33 @378,120 50x40
+button 'Legato — First N' down edges 2 @128,128 80x24
+button 'Retrigger — Ever' up edges 1 @208,128 80x24
+words 'MIDI Input Channel' placed 34 @20,160 100x40
+words '' placed 33 @378,160 50x40
+menu |Omni|1|2|3|4|5|6|7|8|9|10|11|12|13|14|15|16 chosen 0 @128,170 250x20
+words 'CC Output Channel' placed 34 @20,200 100x40
+words '' placed 33 @378,200 50x40
+menu |Follow Note|1|2|3|4|5|6|7|8|9|10|11|12|13|14|15|16 chosen 0 @128,210 250x20
+words 'Sustain Pedal Holds Envelope' placed 34 @20,240 100x40
+words '' placed 33 @378,240 50x40
+button 'No' up edges 2 @128,248 80x24
+button 'Yes' down edges 1 @208,248 80x24
+words 'CC Update Interval (ms)' placed 34 @20,280 100x40
+words '' placed 33 @378,280 50x40
+slider 0.137931 of 0..1 by 0.03448276 default 0.137931 @126,290 172x20
+words '5' placed 36 @298,290 80x20
+words 'Pass Through MIDI' placed 34 @20,320 100x40
+words '' placed 33 @378,320 50x40
+button 'No' up edges 2 @128,328 80x24
+button 'Yes' down edges 1 @208,328 80x24
+words 'CC Engine' placed 34 @20,360 100x40
+words '' placed 33 @378,360 50x40
+button 'Active' down edges 2 @128,368 80x24
+button 'Bypassed' up edges 1 @208,368 80x24
+words 'Lane 1 — CC1 Dynamics' placed 34 @20,400 100x40
+words '' placed 33 @378,400 50x40
+button 'Off' up edges 2 @128,408 80x24
+button 'On' down edges 1 @208,408 80x24
+words 'Lane 2 — CC11 Expression' placed 34 @20,440 100x40
+words '' placed 33 @378,440 50x40
+button 'Off' up edges 2 @128,448 80x24
+button 'On' down edges 1 @208,448 80x24
+words 'Lane 3 — CC7 Volume' placed 34 @20,480 100x40
+words '' placed 33 @378,480 50x40
+button 'Off' up edges 2 @128,488 80x24
+button 'On' down edges 1 @208,488 80x24
+words 'Lane 4 — CC21 Aux / Vibrato' placed 34 @20,520 100x40
+words '' placed 33 @378,520 50x40
+button 'Off' up edges 2 @128,528 80x24
+button 'On' down edges 1 @208,528 80x24
+words 'Lane 5 — User 1' placed 34 @20,560 100x40
+words '' placed 33 @378,560 50x40
+button 'Off' down edges 2 @128,568 80x24
+button 'On' up edges 1 @208,568 80x24
+words 'Lane 6 — User 2' placed 34 @20,600 100x40
+words '' placed 33 @378,600 50x40
+button 'Off' down edges 2 @128,608 80x24
+button 'On' up edges 1 @208,608 80x24
+words 'Lane 7 — User 3' placed 34 @20,640 100x40
+words '' placed 33 @378,640 50x40
+button 'Off' down edges 2 @128,648 80x24
+button 'On' up edges 1 @208,648 80x24
+words 'Envelope Mode' placed 34 @20,680 100x40
+words '' placed 33 @378,680 50x40
+menu |Gated — Follows the Key|One-Shot — Plays Through|ADR — No Sustain chosen 0 @128,690 250x20
+words 'One-Shot Hold (ms)' placed 34 @20,720 100x40
+words '' placed 33 @378,720 50x40
+slider 0.080000 of 0..1 by 0.00100000 default 0.080000 @126,730 172x20
+words '800' placed 36 @298,730 80x20
+words 'Dynamic' placed 34 @20,760 100x40
+words '' placed 33 @378,760 50x40
+slider 0.500000 of 0..1 by 0.00781250 default 0.500000 @126,770 172x20
+words '0' placed 36 @298,770 80x20
+== control 27 used
+slider
+begin 2
+value 2 0.73077
+end 2
+0.00000
+0.50000
+0.73077
+0.00000
+0.00000
+0.00000
+1.00000
+0.13793
+1.00000
+0.00000
+1.00000
+1.00000
+1.00000
+1.00000
+0.00000
+0.00000
+0.00000
+0.00000
+0.08000
+0.50000
+size 428x1120
+words 'Instrument Preset' placed 34 @20,0 100x40
+words '' placed 33 @378,0 50x40
+menu |Default|Strings|Brass|Woodwinds|Custom chosen 0 @128,10 250x20
+words 'Master Depth (%)' placed 34 @20,40 100x40
+words '' placed 33 @378,40 50x40
+slider 0.500000 of 0..1 by 0.00500000 default 0.500000 @126,50 172x20
+words '100' placed 36 @298,50 80x20
+words 'Time Scale (%)' placed 34 @20,80 100x40
+words '' placed 33 @378,80 50x40
+slider 0.730769 of 0..1 by 0.00256410 default 0.230769 @126,90 172x20
+words '295' placed 36 @298,90 80x20
+words 'Trigger Mode' placed 34 @20,120 100x40
+words '' placed 33 @378,120 50x40
+button 'Legato — First N' down edges 2 @128,128 80x24
+button 'Retrigger — Ever' up edges 1 @208,128 80x24
+words 'MIDI Input Channel' placed 34 @20,160 100x40
+words '' placed 33 @378,160 50x40
+menu |Omni|1|2|3|4|5|6|7|8|9|10|11|12|13|14|15|16 chosen 0 @128,170 250x20
+words 'CC Output Channel' placed 34 @20,200 100x40
+words '' placed 33 @378,200 50x40
+menu |Follow Note|1|2|3|4|5|6|7|8|9|10|11|12|13|14|15|16 chosen 0 @128,210 250x20
+words 'Sustain Pedal Holds Envelope' placed 34 @20,240 100x40
+words '' placed 33 @378,240 50x40
+button 'No' up edges 2 @128,248 80x24
+button 'Yes' down edges 1 @208,248 80x24
+words 'CC Update Interval (ms)' placed 34 @20,280 100x40
+words '' placed 33 @378,280 50x40
+slider 0.137931 of 0..1 by 0.03448276 default 0.137931 @126,290 172x20
+words '5' placed 36 @298,290 80x20
+words 'Pass Through MIDI' placed 34 @20,320 100x40
+words '' placed 33 @378,320 50x40
+button 'No' up edges 2 @128,328 80x24
+button 'Yes' down edges 1 @208,328 80x24
+words 'CC Engine' placed 34 @20,360 100x40
+words '' placed 33 @378,360 50x40
+button 'Active' down edges 2 @128,368 80x24
+button 'Bypassed' up edges 1 @208,368 80x24
+words 'Lane 1 — CC1 Dynamics' placed 34 @20,400 100x40
+words '' placed 33 @378,400 50x40
+button 'Off' up edges 2 @128,408 80x24
+button 'On' down edges 1 @208,408 80x24
+words 'Lane 2 — CC11 Expression' placed 34 @20,440 100x40
+words '' placed 33 @378,440 50x40
+button 'Off' up edges 2 @128,448 80x24
+button 'On' down edges 1 @208,448 80x24
+words 'Lane 3 — CC7 Volume' placed 34 @20,480 100x40
+words '' placed 33 @378,480 50x40
+button 'Off' up edges 2 @128,488 80x24
+button 'On' down edges 1 @208,488 80x24
+words 'Lane 4 — CC21 Aux / Vibrato' placed 34 @20,520 100x40
+words '' placed 33 @378,520 50x40
+button 'Off' up edges 2 @128,528 80x24
+button 'On' down edges 1 @208,528 80x24
+words 'Lane 5 — User 1' placed 34 @20,560 100x40
+words '' placed 33 @378,560 50x40
+button 'Off' down edges 2 @128,568 80x24
+button 'On' up edges 1 @208,568 80x24
+words 'Lane 6 — User 2' placed 34 @20,600 100x40
+words '' placed 33 @378,600 50x40
+button 'Off' down edges 2 @128,608 80x24
+button 'On' up edges 1 @208,608 80x24
+words 'Lane 7 — User 3' placed 34 @20,640 100x40
+words '' placed 33 @378,640 50x40
+button 'Off' down edges 2 @128,648 80x24
+button 'On' up edges 1 @208,648 80x24
+words 'Envelope Mode' placed 34 @20,680 100x40
+words '' placed 33 @378,680 50x40
+menu |Gated — Follows the Key|One-Shot — Plays Through|ADR — No Sustain chosen 0 @128,690 250x20
+words 'One-Shot Hold (ms)' placed 34 @20,720 100x40
+words '' placed 33 @378,720 50x40
+slider 0.080000 of 0..1 by 0.00100000 default 0.080000 @126,730 172x20
+words '800' placed 36 @298,730 80x20
+words 'Dynamic' placed 34 @20,760 100x40
+words '' placed 33 @378,760 50x40
+slider 0.500000 of 0..1 by 0.00781250 default 0.500000 @126,770 172x20
+words '0' placed 36 @298,770 80x20
+== control 28 used
+slider
+begin 7
+value 7 0.72414
+end 7
+0.00000
+0.50000
+0.23077
+0.00000
+0.00000
+0.00000
+1.00000
+0.72414
+1.00000
+0.00000
+1.00000
+1.00000
+1.00000
+1.00000
+0.00000
+0.00000
+0.00000
+0.00000
+0.08000
+0.50000
+size 428x1120
+words 'Instrument Preset' placed 34 @20,0 100x40
+words '' placed 33 @378,0 50x40
+menu |Default|Strings|Brass|Woodwinds|Custom chosen 0 @128,10 250x20
+words 'Master Depth (%)' placed 34 @20,40 100x40
+words '' placed 33 @378,40 50x40
+slider 0.500000 of 0..1 by 0.00500000 default 0.500000 @126,50 172x20
+words '100' placed 36 @298,50 80x20
+words 'Time Scale (%)' placed 34 @20,80 100x40
+words '' placed 33 @378,80 50x40
+slider 0.230769 of 0..1 by 0.00256410 default 0.230769 @126,90 172x20
+words '100' placed 36 @298,90 80x20
+words 'Trigger Mode' placed 34 @20,120 100x40
+words '' placed 33 @378,120 50x40
+button 'Legato — First N' down edges 2 @128,128 80x24
+button 'Retrigger — Ever' up edges 1 @208,128 80x24
+words 'MIDI Input Channel' placed 34 @20,160 100x40
+words '' placed 33 @378,160 50x40
+menu |Omni|1|2|3|4|5|6|7|8|9|10|11|12|13|14|15|16 chosen 0 @128,170 250x20
+words 'CC Output Channel' placed 34 @20,200 100x40
+words '' placed 33 @378,200 50x40
+menu |Follow Note|1|2|3|4|5|6|7|8|9|10|11|12|13|14|15|16 chosen 0 @128,210 250x20
+words 'Sustain Pedal Holds Envelope' placed 34 @20,240 100x40
+words '' placed 33 @378,240 50x40
+button 'No' up edges 2 @128,248 80x24
+button 'Yes' down edges 1 @208,248 80x24
+words 'CC Update Interval (ms)' placed 34 @20,280 100x40
+words '' placed 33 @378,280 50x40
+slider 0.724138 of 0..1 by 0.03448276 default 0.137931 @126,290 172x20
+words '22' placed 36 @298,290 80x20
+words 'Pass Through MIDI' placed 34 @20,320 100x40
+words '' placed 33 @378,320 50x40
+button 'No' up edges 2 @128,328 80x24
+button 'Yes' down edges 1 @208,328 80x24
+words 'CC Engine' placed 34 @20,360 100x40
+words '' placed 33 @378,360 50x40
+button 'Active' down edges 2 @128,368 80x24
+button 'Bypassed' up edges 1 @208,368 80x24
+words 'Lane 1 — CC1 Dynamics' placed 34 @20,400 100x40
+words '' placed 33 @378,400 50x40
+button 'Off' up edges 2 @128,408 80x24
+button 'On' down edges 1 @208,408 80x24
+words 'Lane 2 — CC11 Expression' placed 34 @20,440 100x40
+words '' placed 33 @378,440 50x40
+button 'Off' up edges 2 @128,448 80x24
+button 'On' down edges 1 @208,448 80x24
+words 'Lane 3 — CC7 Volume' placed 34 @20,480 100x40
+words '' placed 33 @378,480 50x40
+button 'Off' up edges 2 @128,488 80x24
+button 'On' down edges 1 @208,488 80x24
+words 'Lane 4 — CC21 Aux / Vibrato' placed 34 @20,520 100x40
+words '' placed 33 @378,520 50x40
+button 'Off' up edges 2 @128,528 80x24
+button 'On' down edges 1 @208,528 80x24
+words 'Lane 5 — User 1' placed 34 @20,560 100x40
+words '' placed 33 @378,560 50x40
+button 'Off' down edges 2 @128,568 80x24
+button 'On' up edges 1 @208,568 80x24
+words 'Lane 6 — User 2' placed 34 @20,600 100x40
+words '' placed 33 @378,600 50x40
+button 'Off' down edges 2 @128,608 80x24
+button 'On' up edges 1 @208,608 80x24
+words 'Lane 7 — User 3' placed 34 @20,640 100x40
+words '' placed 33 @378,640 50x40
+button 'Off' down edges 2 @128,648 80x24
+button 'On' up edges 1 @208,648 80x24
+words 'Envelope Mode' placed 34 @20,680 100x40
+words '' placed 33 @378,680 50x40
+menu |Gated — Follows the Key|One-Shot — Plays Through|ADR — No Sustain chosen 0 @128,690 250x20
+words 'One-Shot Hold (ms)' placed 34 @20,720 100x40
+words '' placed 33 @378,720 50x40
+slider 0.080000 of 0..1 by 0.00100000 default 0.080000 @126,730 172x20
+words '800' placed 36 @298,730 80x20
+words 'Dynamic' placed 34 @20,760 100x40
+words '' placed 33 @378,760 50x40
+slider 0.500000 of 0..1 by 0.00781250 default 0.500000 @126,770 172x20
+words '0' placed 36 @298,770 80x20
+== control 29 used
+slider
+begin 18
+value 18 0.73000
+end 18
+0.00000
+0.50000
+0.23077
+0.00000
+0.00000
+0.00000
+1.00000
+0.13793
+1.00000
+0.00000
+1.00000
+1.00000
+1.00000
+1.00000
+0.00000
+0.00000
+0.00000
+0.00000
+0.73000
+0.50000
+size 428x1120
+words 'Instrument Preset' placed 34 @20,0 100x40
+words '' placed 33 @378,0 50x40
+menu |Default|Strings|Brass|Woodwinds|Custom chosen 0 @128,10 250x20
+words 'Master Depth (%)' placed 34 @20,40 100x40
+words '' placed 33 @378,40 50x40
+slider 0.500000 of 0..1 by 0.00500000 default 0.500000 @126,50 172x20
+words '100' placed 36 @298,50 80x20
+words 'Time Scale (%)' placed 34 @20,80 100x40
+words '' placed 33 @378,80 50x40
+slider 0.230769 of 0..1 by 0.00256410 default 0.230769 @126,90 172x20
+words '100' placed 36 @298,90 80x20
+words 'Trigger Mode' placed 34 @20,120 100x40
+words '' placed 33 @378,120 50x40
+button 'Legato — First N' down edges 2 @128,128 80x24
+button 'Retrigger — Ever' up edges 1 @208,128 80x24
+words 'MIDI Input Channel' placed 34 @20,160 100x40
+words '' placed 33 @378,160 50x40
+menu |Omni|1|2|3|4|5|6|7|8|9|10|11|12|13|14|15|16 chosen 0 @128,170 250x20
+words 'CC Output Channel' placed 34 @20,200 100x40
+words '' placed 33 @378,200 50x40
+menu |Follow Note|1|2|3|4|5|6|7|8|9|10|11|12|13|14|15|16 chosen 0 @128,210 250x20
+words 'Sustain Pedal Holds Envelope' placed 34 @20,240 100x40
+words '' placed 33 @378,240 50x40
+button 'No' up edges 2 @128,248 80x24
+button 'Yes' down edges 1 @208,248 80x24
+words 'CC Update Interval (ms)' placed 34 @20,280 100x40
+words '' placed 33 @378,280 50x40
+slider 0.137931 of 0..1 by 0.03448276 default 0.137931 @126,290 172x20
+words '5' placed 36 @298,290 80x20
+words 'Pass Through MIDI' placed 34 @20,320 100x40
+words '' placed 33 @378,320 50x40
+button 'No' up edges 2 @128,328 80x24
+button 'Yes' down edges 1 @208,328 80x24
+words 'CC Engine' placed 34 @20,360 100x40
+words '' placed 33 @378,360 50x40
+button 'Active' down edges 2 @128,368 80x24
+button 'Bypassed' up edges 1 @208,368 80x24
+words 'Lane 1 — CC1 Dynamics' placed 34 @20,400 100x40
+words '' placed 33 @378,400 50x40
+button 'Off' up edges 2 @128,408 80x24
+button 'On' down edges 1 @208,408 80x24
+words 'Lane 2 — CC11 Expression' placed 34 @20,440 100x40
+words '' placed 33 @378,440 50x40
+button 'Off' up edges 2 @128,448 80x24
+button 'On' down edges 1 @208,448 80x24
+words 'Lane 3 — CC7 Volume' placed 34 @20,480 100x40
+words '' placed 33 @378,480 50x40
+button 'Off' up edges 2 @128,488 80x24
+button 'On' down edges 1 @208,488 80x24
+words 'Lane 4 — CC21 Aux / Vibrato' placed 34 @20,520 100x40
+words '' placed 33 @378,520 50x40
+button 'Off' up edges 2 @128,528 80x24
+button 'On' down edges 1 @208,528 80x24
+words 'Lane 5 — User 1' placed 34 @20,560 100x40
+words '' placed 33 @378,560 50x40
+button 'Off' down edges 2 @128,568 80x24
+button 'On' up edges 1 @208,568 80x24
+words 'Lane 6 — User 2' placed 34 @20,600 100x40
+words '' placed 33 @378,600 50x40
+button 'Off' down edges 2 @128,608 80x24
+button 'On' up edges 1 @208,608 80x24
+words 'Lane 7 — User 3' placed 34 @20,640 100x40
+words '' placed 33 @378,640 50x40
+button 'Off' down edges 2 @128,648 80x24
+button 'On' up edges 1 @208,648 80x24
+words 'Envelope Mode' placed 34 @20,680 100x40
+words '' placed 33 @378,680 50x40
+menu |Gated — Follows the Key|One-Shot — Plays Through|ADR — No Sustain chosen 0 @128,690 250x20
+words 'One-Shot Hold (ms)' placed 34 @20,720 100x40
+words '' placed 33 @378,720 50x40
+slider 0.730000 of 0..1 by 0.00100000 default 0.080000 @126,730 172x20
+words '7300' placed 36 @298,730 80x20
+words 'Dynamic' placed 34 @20,760 100x40
+words '' placed 33 @378,760 50x40
+slider 0.500000 of 0..1 by 0.00781250 default 0.500000 @126,770 172x20
+words '0' placed 36 @298,770 80x20
+== control 30 used
+slider
+begin 19
+value 19 0.21094
+end 19
+0.00000
+0.50000
+0.23077
+0.00000
+0.00000
+0.00000
+1.00000
+0.13793
+1.00000
+0.00000
+1.00000
+1.00000
+1.00000
+1.00000
+0.00000
+0.00000
+0.00000
+0.00000
+0.08000
+0.21094
+size 428x1120
+words 'Instrument Preset' placed 34 @20,0 100x40
+words '' placed 33 @378,0 50x40
+menu |Default|Strings|Brass|Woodwinds|Custom chosen 0 @128,10 250x20
+words 'Master Depth (%)' placed 34 @20,40 100x40
+words '' placed 33 @378,40 50x40
+slider 0.500000 of 0..1 by 0.00500000 default 0.500000 @126,50 172x20
+words '100' placed 36 @298,50 80x20
+words 'Time Scale (%)' placed 34 @20,80 100x40
+words '' placed 33 @378,80 50x40
+slider 0.230769 of 0..1 by 0.00256410 default 0.230769 @126,90 172x20
+words '100' placed 36 @298,90 80x20
+words 'Trigger Mode' placed 34 @20,120 100x40
+words '' placed 33 @378,120 50x40
+button 'Legato — First N' down edges 2 @128,128 80x24
+button 'Retrigger — Ever' up edges 1 @208,128 80x24
+words 'MIDI Input Channel' placed 34 @20,160 100x40
+words '' placed 33 @378,160 50x40
+menu |Omni|1|2|3|4|5|6|7|8|9|10|11|12|13|14|15|16 chosen 0 @128,170 250x20
+words 'CC Output Channel' placed 34 @20,200 100x40
+words '' placed 33 @378,200 50x40
+menu |Follow Note|1|2|3|4|5|6|7|8|9|10|11|12|13|14|15|16 chosen 0 @128,210 250x20
+words 'Sustain Pedal Holds Envelope' placed 34 @20,240 100x40
+words '' placed 33 @378,240 50x40
+button 'No' up edges 2 @128,248 80x24
+button 'Yes' down edges 1 @208,248 80x24
+words 'CC Update Interval (ms)' placed 34 @20,280 100x40
+words '' placed 33 @378,280 50x40
+slider 0.137931 of 0..1 by 0.03448276 default 0.137931 @126,290 172x20
+words '5' placed 36 @298,290 80x20
+words 'Pass Through MIDI' placed 34 @20,320 100x40
+words '' placed 33 @378,320 50x40
+button 'No' up edges 2 @128,328 80x24
+button 'Yes' down edges 1 @208,328 80x24
+words 'CC Engine' placed 34 @20,360 100x40
+words '' placed 33 @378,360 50x40
+button 'Active' down edges 2 @128,368 80x24
+button 'Bypassed' up edges 1 @208,368 80x24
+words 'Lane 1 — CC1 Dynamics' placed 34 @20,400 100x40
+words '' placed 33 @378,400 50x40
+button 'Off' up edges 2 @128,408 80x24
+button 'On' down edges 1 @208,408 80x24
+words 'Lane 2 — CC11 Expression' placed 34 @20,440 100x40
+words '' placed 33 @378,440 50x40
+button 'Off' up edges 2 @128,448 80x24
+button 'On' down edges 1 @208,448 80x24
+words 'Lane 3 — CC7 Volume' placed 34 @20,480 100x40
+words '' placed 33 @378,480 50x40
+button 'Off' up edges 2 @128,488 80x24
+button 'On' down edges 1 @208,488 80x24
+words 'Lane 4 — CC21 Aux / Vibrato' placed 34 @20,520 100x40
+words '' placed 33 @378,520 50x40
+button 'Off' up edges 2 @128,528 80x24
+button 'On' down edges 1 @208,528 80x24
+words 'Lane 5 — User 1' placed 34 @20,560 100x40
+words '' placed 33 @378,560 50x40
+button 'Off' down edges 2 @128,568 80x24
+button 'On' up edges 1 @208,568 80x24
+words 'Lane 6 — User 2' placed 34 @20,600 100x40
+words '' placed 33 @378,600 50x40
+button 'Off' down edges 2 @128,608 80x24
+button 'On' up edges 1 @208,608 80x24
+words 'Lane 7 — User 3' placed 34 @20,640 100x40
+words '' placed 33 @378,640 50x40
+button 'Off' down edges 2 @128,648 80x24
+button 'On' up edges 1 @208,648 80x24
+words 'Envelope Mode' placed 34 @20,680 100x40
+words '' placed 33 @378,680 50x40
+menu |Gated — Follows the Key|One-Shot — Plays Through|ADR — No Sustain chosen 0 @128,690 250x20
+words 'One-Shot Hold (ms)' placed 34 @20,720 100x40
+words '' placed 33 @378,720 50x40
+slider 0.080000 of 0..1 by 0.00100000 default 0.080000 @126,730 172x20
+words '800' placed 36 @298,730 80x20
+words 'Dynamic' placed 34 @20,760 100x40
+words '' placed 33 @378,760 50x40
+slider 0.210938 of 0..1 by 0.00781250 default 0.500000 @126,770 172x20
+words '-37' placed 36 @298,770 80x20
+== control 31 used
+nothing
+0.00000
+0.50000
+0.23077
+0.00000
+0.00000
+0.00000
+1.00000
+0.13793
+1.00000
+0.00000
+1.00000
+1.00000
+1.00000
+1.00000
+0.00000
+0.00000
+0.00000
+0.00000
+0.08000
+0.50000
+size 428x1120
+words 'Instrument Preset' placed 34 @20,0 100x40
+words '' placed 33 @378,0 50x40
+menu |Default|Strings|Brass|Woodwinds|Custom chosen 0 @128,10 250x20
+words 'Master Depth (%)' placed 34 @20,40 100x40
+words '' placed 33 @378,40 50x40
+slider 0.500000 of 0..1 by 0.00500000 default 0.500000 @126,50 172x20
+words '100' placed 36 @298,50 80x20
+words 'Time Scale (%)' placed 34 @20,80 100x40
+words '' placed 33 @378,80 50x40
+slider 0.230769 of 0..1 by 0.00256410 default 0.230769 @126,90 172x20
+words '100' placed 36 @298,90 80x20
+words 'Trigger Mode' placed 34 @20,120 100x40
+words '' placed 33 @378,120 50x40
+button 'Legato — First N' down edges 2 @128,128 80x24
+button 'Retrigger — Ever' up edges 1 @208,128 80x24
+words 'MIDI Input Channel' placed 34 @20,160 100x40
+words '' placed 33 @378,160 50x40
+menu |Omni|1|2|3|4|5|6|7|8|9|10|11|12|13|14|15|16 chosen 0 @128,170 250x20
+words 'CC Output Channel' placed 34 @20,200 100x40
+words '' placed 33 @378,200 50x40
+menu |Follow Note|1|2|3|4|5|6|7|8|9|10|11|12|13|14|15|16 chosen 0 @128,210 250x20
+words 'Sustain Pedal Holds Envelope' placed 34 @20,240 100x40
+words '' placed 33 @378,240 50x40
+button 'No' up edges 2 @128,248 80x24
+button 'Yes' down edges 1 @208,248 80x24
+words 'CC Update Interval (ms)' placed 34 @20,280 100x40
+words '' placed 33 @378,280 50x40
+slider 0.137931 of 0..1 by 0.03448276 default 0.137931 @126,290 172x20
+words '5' placed 36 @298,290 80x20
+words 'Pass Through MIDI' placed 34 @20,320 100x40
+words '' placed 33 @378,320 50x40
+button 'No' up edges 2 @128,328 80x24
+button 'Yes' down edges 1 @208,328 80x24
+words 'CC Engine' placed 34 @20,360 100x40
+words '' placed 33 @378,360 50x40
+button 'Active' down edges 2 @128,368 80x24
+button 'Bypassed' up edges 1 @208,368 80x24
+words 'Lane 1 — CC1 Dynamics' placed 34 @20,400 100x40
+words '' placed 33 @378,400 50x40
+button 'Off' up edges 2 @128,408 80x24
+button 'On' down edges 1 @208,408 80x24
+words 'Lane 2 — CC11 Expression' placed 34 @20,440 100x40
+words '' placed 33 @378,440 50x40
+button 'Off' up edges 2 @128,448 80x24
+button 'On' down edges 1 @208,448 80x24
+words 'Lane 3 — CC7 Volume' placed 34 @20,480 100x40
+words '' placed 33 @378,480 50x40
+button 'Off' up edges 2 @128,488 80x24
+button 'On' down edges 1 @208,488 80x24
+words 'Lane 4 — CC21 Aux / Vibrato' placed 34 @20,520 100x40
+words '' placed 33 @378,520 50x40
+button 'Off' up edges 2 @128,528 80x24
+button 'On' down edges 1 @208,528 80x24
+words 'Lane 5 — User 1' placed 34 @20,560 100x40
+words '' placed 33 @378,560 50x40
+button 'Off' down edges 2 @128,568 80x24
+button 'On' up edges 1 @208,568 80x24
+words 'Lane 6 — User 2' placed 34 @20,600 100x40
+words '' placed 33 @378,600 50x40
+button 'Off' down edges 2 @128,608 80x24
+button 'On' up edges 1 @208,608 80x24
+words 'Lane 7 — User 3' placed 34 @20,640 100x40
+words '' placed 33 @378,640 50x40
+button 'Off' down edges 2 @128,648 80x24
+button 'On' up edges 1 @208,648 80x24
+words 'Envelope Mode' placed 34 @20,680 100x40
+words '' placed 33 @378,680 50x40
+menu |Gated — Follows the Key|One-Shot — Plays Through|ADR — No Sustain chosen 0 @128,690 250x20
+words 'One-Shot Hold (ms)' placed 34 @20,720 100x40
+words '' placed 33 @378,720 50x40
+slider 0.080000 of 0..1 by 0.00100000 default 0.080000 @126,730 172x20
+words '800' placed 36 @298,730 80x20
+words 'Dynamic' placed 34 @20,760 100x40
+words '' placed 33 @378,760 50x40
+slider 0.500000 of 0..1 by 0.00781250 default 0.500000 @126,770 172x20
+words '0' placed 36 @298,770 80x20
+== changed elsewhere
+size 428x1120
+words 'Instrument Preset' placed 34 @20,0 100x40
+words '' placed 33 @378,0 50x40
+menu |Default|Strings|Brass|Woodwinds|Custom chosen 4 @128,10 250x20
+words 'Master Depth (%)' placed 34 @20,40 100x40
+words '' placed 33 @378,40 50x40
+slider 0.000000 of 0..1 by 0.00500000 default 0.500000 @126,50 172x20
+words '0' placed 36 @298,50 80x20
+words 'Time Scale (%)' placed 34 @20,80 100x40
+words '' placed 33 @378,80 50x40
+slider 1.000000 of 0..1 by 0.00256410 default 0.230769 @126,90 172x20
+words '400' placed 36 @298,90 80x20
+words 'Trigger Mode' placed 34 @20,120 100x40
+words '' placed 33 @378,120 50x40
+button 'Legato — First N' up edges 2 @128,128 80x24
+button 'Retrigger — Ever' down edges 1 @208,128 80x24
+words 'MIDI Input Channel' placed 34 @20,160 100x40
+words '' placed 33 @378,160 50x40
+menu |Omni|1|2|3|4|5|6|7|8|9|10|11|12|13|14|15|16 chosen 16 @128,170 250x20
+words 'CC Output Channel' placed 34 @20,200 100x40
+words '' placed 33 @378,200 50x40
+menu |Follow Note|1|2|3|4|5|6|7|8|9|10|11|12|13|14|15|16 chosen 16 @128,210 250x20
+words 'Sustain Pedal Holds Envelope' placed 34 @20,240 100x40
+words '' placed 33 @378,240 50x40
+button 'No' down edges 2 @128,248 80x24
+button 'Yes' up edges 1 @208,248 80x24
+words 'CC Update Interval (ms)' placed 34 @20,280 100x40
+words '' placed 33 @378,280 50x40
+slider 1.000000 of 0..1 by 0.03448276 default 0.137931 @126,290 172x20
+words '30' placed 36 @298,290 80x20
+words 'Pass Through MIDI' placed 34 @20,320 100x40
+words '' placed 33 @378,320 50x40
+button 'No' down edges 2 @128,328 80x24
+button 'Yes' up edges 1 @208,328 80x24
+words 'CC Engine' placed 34 @20,360 100x40
+words '' placed 33 @378,360 50x40
+button 'Active' up edges 2 @128,368 80x24
+button 'Bypassed' down edges 1 @208,368 80x24
+words 'Lane 1 — CC1 Dynamics' placed 34 @20,400 100x40
+words '' placed 33 @378,400 50x40
+button 'Off' down edges 2 @128,408 80x24
+button 'On' up edges 1 @208,408 80x24
+words 'Lane 2 — CC11 Expression' placed 34 @20,440 100x40
+words '' placed 33 @378,440 50x40
+button 'Off' down edges 2 @128,448 80x24
+button 'On' up edges 1 @208,448 80x24
+words 'Lane 3 — CC7 Volume' placed 34 @20,480 100x40
+words '' placed 33 @378,480 50x40
+button 'Off' down edges 2 @128,488 80x24
+button 'On' up edges 1 @208,488 80x24
+words 'Lane 4 — CC21 Aux / Vibrato' placed 34 @20,520 100x40
+words '' placed 33 @378,520 50x40
+button 'Off' down edges 2 @128,528 80x24
+button 'On' up edges 1 @208,528 80x24
+words 'Lane 5 — User 1' placed 34 @20,560 100x40
+words '' placed 33 @378,560 50x40
+button 'Off' up edges 2 @128,568 80x24
+button 'On' down edges 1 @208,568 80x24
+words 'Lane 6 — User 2' placed 34 @20,600 100x40
+words '' placed 33 @378,600 50x40
+button 'Off' up edges 2 @128,608 80x24
+button 'On' down edges 1 @208,608 80x24
+words 'Lane 7 — User 3' placed 34 @20,640 100x40
+words '' placed 33 @378,640 50x40
+button 'Off' up edges 2 @128,648 80x24
+button 'On' down edges 1 @208,648 80x24
+words 'Envelope Mode' placed 34 @20,680 100x40
+words '' placed 33 @378,680 50x40
+menu |Gated — Follows the Key|One-Shot — Plays Through|ADR — No Sustain chosen 2 @128,690 250x20
+words 'One-Shot Hold (ms)' placed 34 @20,720 100x40
+words '' placed 33 @378,720 50x40
+slider 1.000000 of 0..1 by 0.00100000 default 0.080000 @126,730 172x20
+words '10000' placed 36 @298,730 80x20
+words 'Dynamic' placed 34 @20,760 100x40
+words '' placed 33 @378,760 50x40
+slider 0.000000 of 0..1 by 0.00781250 default 0.500000 @126,770 172x20
+words '-64' placed 36 @298,770 80x20

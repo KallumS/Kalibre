@@ -1,0 +1,160 @@
+zenity | --file-selection | --title=Open Song | --file-filter=*.kalibre | --filename=<dir>/
+zenity | --file-selection | --title=Import Audio | --multiple | --separator=: | --file-filter=*.wav *.aif | --filename=<dir>/ | several, cut at: :
+zenity | --file-selection | --title=Import MIDI | --multiple | --separator=: | --file-filter=*.mid *.midi *.smf | --filename=<dir>/ | several, cut at: :
+zenity | --file-selection | --title=Gaps | --multiple | --separator=: | --file-filter=*.wav *.aif | --filename=<dir>/ | several, cut at: :
+zenity | --file-selection | --title=Library Folder | --directory | --filename=<dir>/
+zenity | --file-selection | --title=Folders | --multiple | --separator=: | --directory | --filename=<dir>/ | several, cut at: :
+zenity | --file-selection | --title=Export | --save | --file-filter=*.wav | --filename=<dir>/song.wav
+zenity | --file-selection | --title=Save As | --save | --filename=<dir>/song
+zenity | --file-selection | --title=Save Preset | --save | --file-filter=*.kpreset | --filename=<dir>/lead
+zenity | --file-selection | --title=Export | --save | --file-filter=*.wav *.flac
+zenity | --file-selection | --title=Open Take | --file-filter=*.wav | --filename=<dir>/Takes/take 1.wav
+zenity | --file-selection | --title=Open | --filename=<dir>/Takes/not yet.wav
+zenity | --file-selection | --title=Where | --directory | --filename=<dir>/Takes/not yet
+zenity | --file-selection | --title=Import “Drums” & Bass — 'Take 2'; *.wav = 100% \ / | : ?	é 🎹 --title=x
+zenity | --file-selection | --title=Import “Drums” & Bass — 'Take 2'; *.wav = 100% \ / | : ?	é 🎹 --title=x | --save | --file-filter= *.wav   *.aif  | --filename=<dir>/Mix "final"; v2.wav
+zenity | --file-selection | --save | --filename=<dir>/Takes/
+zenity | --file-selection | --title=Open Song | --file-filter=*.kalibre | --filename=<dir>/ | WINDOWID=77
+zenity | --file-selection | --title=Import Audio | --multiple | --separator=: | --file-filter=*.wav *.aif | --filename=<dir>/ | WINDOWID=77 | several, cut at: :
+zenity | --file-selection | --title=Import MIDI | --multiple | --separator=: | --file-filter=*.mid *.midi *.smf | --filename=<dir>/ | WINDOWID=77 | several, cut at: :
+zenity | --file-selection | --title=Gaps | --multiple | --separator=: | --file-filter=*.wav *.aif | --filename=<dir>/ | WINDOWID=77 | several, cut at: :
+zenity | --file-selection | --title=Library Folder | --directory | --filename=<dir>/ | WINDOWID=77
+zenity | --file-selection | --title=Folders | --multiple | --separator=: | --directory | --filename=<dir>/ | WINDOWID=77 | several, cut at: :
+zenity | --file-selection | --title=Export | --save | --file-filter=*.wav | --filename=<dir>/song.wav | WINDOWID=77
+zenity | --file-selection | --title=Save As | --save | --filename=<dir>/song | WINDOWID=77
+zenity | --file-selection | --title=Save Preset | --save | --file-filter=*.kpreset | --filename=<dir>/lead | WINDOWID=77
+zenity | --file-selection | --title=Export | --save | --file-filter=*.wav *.flac | WINDOWID=77
+zenity | --file-selection | --title=Open Take | --file-filter=*.wav | --filename=<dir>/Takes/take 1.wav | WINDOWID=77
+zenity | --file-selection | --title=Open | --filename=<dir>/Takes/not yet.wav | WINDOWID=77
+zenity | --file-selection | --title=Where | --directory | --filename=<dir>/Takes/not yet | WINDOWID=77
+zenity | --file-selection | --title=Import “Drums” & Bass — 'Take 2'; *.wav = 100% \ / | : ?	é 🎹 --title=x | WINDOWID=77
+zenity | --file-selection | --title=Import “Drums” & Bass — 'Take 2'; *.wav = 100% \ / | : ?	é 🎹 --title=x | --save | --file-filter= *.wav   *.aif  | --filename=<dir>/Mix "final"; v2.wav | WINDOWID=77
+zenity | --file-selection | --save | --filename=<dir>/Takes/ | WINDOWID=77
+zenity | --file-selection | --title=Open Song | --file-filter=*.kalibre | --filename=kalibre-linux-panels | in: <dir>
+zenity | --file-selection | --title=Import Audio | --multiple | --separator=: | --file-filter=*.wav *.aif | --filename=kalibre-linux-panels | in: <dir> | several, cut at: :
+zenity | --file-selection | --title=Import MIDI | --multiple | --separator=: | --file-filter=*.mid *.midi *.smf | --filename=kalibre-linux-panels | in: <dir> | several, cut at: :
+zenity | --file-selection | --title=Gaps | --multiple | --separator=: | --file-filter=*.wav *.aif | --filename=kalibre-linux-panels | in: <dir> | several, cut at: :
+zenity | --file-selection | --title=Library Folder | --directory | --filename=kalibre-linux-panels | in: <dir>
+zenity | --file-selection | --title=Folders | --multiple | --separator=: | --directory | --filename=kalibre-linux-panels | in: <dir> | several, cut at: :
+zenity | --file-selection | --title=Export | --save | --file-filter=*.wav | --filename=song.wav | in: <dir>
+zenity | --file-selection | --title=Save As | --save | --filename=song | in: <dir>
+zenity | --file-selection | --title=Save Preset | --save | --file-filter=*.kpreset | --filename=lead | in: <dir>
+zenity | --file-selection | --title=Export | --save | --file-filter=*.wav *.flac | --filename=mix.flac | in: <home>
+zenity | --file-selection | --title=Open Take | --file-filter=*.wav | --filename=take 1.wav | in: <dir>/Takes
+zenity | --file-selection | --title=Open | --filename=not yet.wav | in: <dir>/Takes
+zenity | --file-selection | --title=Where | --directory | --filename=not yet | in: <dir>/Takes
+zenity | --file-selection | --title=Import “Drums” & Bass — 'Take 2'; *.wav = 100% \ / | : ?	é 🎹 --title=x | in: <home>
+zenity | --file-selection | --title=Import “Drums” & Bass — 'Take 2'; *.wav = 100% \ / | : ?	é 🎹 --title=x | --save | --file-filter= *.wav   *.aif  | --filename=Mix "final"; v2.wav | in: <dir>
+zenity | --file-selection | --save | --filename=Takes | in: <dir>/Takes
+zenity | --file-selection | --title=Open Song | --file-filter=*.kalibre | --filename=kalibre-linux-panels | in: <dir>
+zenity | --file-selection | --title=Import Audio | --multiple | --separator=: | --file-filter=*.wav *.aif | --filename=kalibre-linux-panels | in: <dir> | several, cut at: :
+zenity | --file-selection | --title=Import MIDI | --multiple | --separator=: | --file-filter=*.mid *.midi *.smf | --filename=kalibre-linux-panels | in: <dir> | several, cut at: :
+zenity | --file-selection | --title=Gaps | --multiple | --separator=: | --file-filter=*.wav *.aif | --filename=kalibre-linux-panels | in: <dir> | several, cut at: :
+zenity | --file-selection | --title=Library Folder | --directory | --filename=kalibre-linux-panels | in: <dir>
+zenity | --file-selection | --title=Folders | --multiple | --separator=: | --directory | --filename=kalibre-linux-panels | in: <dir> | several, cut at: :
+zenity | --file-selection | --title=Export | --save | --file-filter=*.wav | --filename=song.wav | in: <dir>
+zenity | --file-selection | --title=Save As | --save | --filename=song | in: <dir>
+zenity | --file-selection | --title=Save Preset | --save | --file-filter=*.kpreset | --filename=lead | in: <dir>
+zenity | --file-selection | --title=Export | --save | --file-filter=*.wav *.flac | --filename=mix.flac | in: <home>
+zenity | --file-selection | --title=Open Take | --file-filter=*.wav | --filename=take 1.wav | in: <dir>/Takes
+zenity | --file-selection | --title=Open | --filename=not yet.wav | in: <dir>/Takes
+zenity | --file-selection | --title=Where | --directory | --filename=not yet | in: <dir>/Takes
+zenity | --file-selection | --title=Import “Drums” & Bass — 'Take 2'; *.wav = 100% \ / | : ?	é 🎹 --title=x | in: <home>
+zenity | --file-selection | --title=Import “Drums” & Bass — 'Take 2'; *.wav = 100% \ / | : ?	é 🎹 --title=x | --save | --file-filter= *.wav   *.aif  | --filename=Mix "final"; v2.wav | in: <dir>
+zenity | --file-selection | --save | --filename=Takes | in: <dir>/Takes
+zenity | --file-selection | --title=Open Song | --file-filter=*.kalibre | --filename=kalibre-linux-panels | in: <dir> | WINDOWID=12345
+zenity | --file-selection | --title=Import Audio | --multiple | --separator=: | --file-filter=*.wav *.aif | --filename=kalibre-linux-panels | in: <dir> | WINDOWID=12345 | several, cut at: :
+zenity | --file-selection | --title=Import MIDI | --multiple | --separator=: | --file-filter=*.mid *.midi *.smf | --filename=kalibre-linux-panels | in: <dir> | WINDOWID=12345 | several, cut at: :
+zenity | --file-selection | --title=Gaps | --multiple | --separator=: | --file-filter=*.wav *.aif | --filename=kalibre-linux-panels | in: <dir> | WINDOWID=12345 | several, cut at: :
+zenity | --file-selection | --title=Library Folder | --directory | --filename=kalibre-linux-panels | in: <dir> | WINDOWID=12345
+zenity | --file-selection | --title=Folders | --multiple | --separator=: | --directory | --filename=kalibre-linux-panels | in: <dir> | WINDOWID=12345 | several, cut at: :
+zenity | --file-selection | --confirm-overwrite | --title=Export | --save | --file-filter=*.wav | --filename=song.wav | in: <dir> | WINDOWID=12345
+zenity | --file-selection | --confirm-overwrite | --title=Save As | --save | --filename=song | in: <dir> | WINDOWID=12345
+zenity | --file-selection | --confirm-overwrite | --title=Save Preset | --save | --file-filter=*.kpreset | --filename=lead | in: <dir> | WINDOWID=12345
+zenity | --file-selection | --confirm-overwrite | --title=Export | --save | --file-filter=*.wav *.flac | --filename=mix.flac | in: <home> | WINDOWID=12345
+zenity | --file-selection | --title=Open Take | --file-filter=*.wav | --filename=take 1.wav | in: <dir>/Takes | WINDOWID=12345
+zenity | --file-selection | --title=Open | --filename=not yet.wav | in: <dir>/Takes | WINDOWID=12345
+zenity | --file-selection | --title=Where | --directory | --filename=not yet | in: <dir>/Takes | WINDOWID=12345
+zenity | --file-selection | --title=Import “Drums” & Bass — 'Take 2'; *.wav = 100% \ / | : ?	é 🎹 --title=x | in: <home> | WINDOWID=12345
+zenity | --file-selection | --confirm-overwrite | --title=Import “Drums” & Bass — 'Take 2'; *.wav = 100% \ / | : ?	é 🎹 --title=x | --save | --file-filter= *.wav   *.aif  | --filename=Mix "final"; v2.wav | in: <dir> | WINDOWID=12345
+zenity | --file-selection | --confirm-overwrite | --save | --filename=Takes | in: <dir>/Takes | WINDOWID=12345
+zenity | --file-selection | --title=Open Song | --file-filter=*.kalibre | --filename=kalibre-linux-panels | in: <dir>
+zenity | --file-selection | --title=Import Audio | --multiple | --separator=: | --file-filter=*.wav *.aif | --filename=kalibre-linux-panels | in: <dir> | several, cut at: :
+zenity | --file-selection | --title=Import MIDI | --multiple | --separator=: | --file-filter=*.mid *.midi *.smf | --filename=kalibre-linux-panels | in: <dir> | several, cut at: :
+zenity | --file-selection | --title=Gaps | --multiple | --separator=: | --file-filter=*.wav *.aif | --filename=kalibre-linux-panels | in: <dir> | several, cut at: :
+zenity | --file-selection | --title=Library Folder | --directory | --filename=kalibre-linux-panels | in: <dir>
+zenity | --file-selection | --title=Folders | --multiple | --separator=: | --directory | --filename=kalibre-linux-panels | in: <dir> | several, cut at: :
+zenity | --file-selection | --title=Export | --save | --file-filter=*.wav | --filename=song.wav | in: <dir>
+zenity | --file-selection | --title=Save As | --save | --filename=song | in: <dir>
+zenity | --file-selection | --title=Save Preset | --save | --file-filter=*.kpreset | --filename=lead | in: <dir>
+zenity | --file-selection | --title=Export | --save | --file-filter=*.wav *.flac | --filename=mix.flac | in: <home>
+zenity | --file-selection | --title=Open Take | --file-filter=*.wav | --filename=take 1.wav | in: <dir>/Takes
+zenity | --file-selection | --title=Open | --filename=not yet.wav | in: <dir>/Takes
+zenity | --file-selection | --title=Where | --directory | --filename=not yet | in: <dir>/Takes
+zenity | --file-selection | --title=Import “Drums” & Bass — 'Take 2'; *.wav = 100% \ / | : ?	é 🎹 --title=x | in: <home>
+zenity | --file-selection | --title=Import “Drums” & Bass — 'Take 2'; *.wav = 100% \ / | : ?	é 🎹 --title=x | --save | --file-filter= *.wav   *.aif  | --filename=Mix "final"; v2.wav | in: <dir>
+zenity | --file-selection | --save | --filename=Takes | in: <dir>/Takes
+zenity | --file-selection | --title=Open Song | --file-filter=*.kalibre | --filename=kalibre-linux-panels | in: <dir>
+zenity | --file-selection | --title=Import Audio | --multiple | --separator=: | --file-filter=*.wav *.aif | --filename=kalibre-linux-panels | in: <dir> | several, cut at: :
+zenity | --file-selection | --title=Import MIDI | --multiple | --separator=: | --file-filter=*.mid *.midi *.smf | --filename=kalibre-linux-panels | in: <dir> | several, cut at: :
+zenity | --file-selection | --title=Gaps | --multiple | --separator=: | --file-filter=*.wav *.aif | --filename=kalibre-linux-panels | in: <dir> | several, cut at: :
+zenity | --file-selection | --title=Library Folder | --directory | --filename=kalibre-linux-panels | in: <dir>
+zenity | --file-selection | --title=Folders | --multiple | --separator=: | --directory | --filename=kalibre-linux-panels | in: <dir> | several, cut at: :
+zenity | --file-selection | --title=Export | --save | --file-filter=*.wav | --filename=song.wav | in: <dir>
+zenity | --file-selection | --title=Save As | --save | --filename=song | in: <dir>
+zenity | --file-selection | --title=Save Preset | --save | --file-filter=*.kpreset | --filename=lead | in: <dir>
+zenity | --file-selection | --title=Export | --save | --file-filter=*.wav *.flac | --filename=mix.flac | in: <home>
+zenity | --file-selection | --title=Open Take | --file-filter=*.wav | --filename=take 1.wav | in: <dir>/Takes
+zenity | --file-selection | --title=Open | --filename=not yet.wav | in: <dir>/Takes
+zenity | --file-selection | --title=Where | --directory | --filename=not yet | in: <dir>/Takes
+zenity | --file-selection | --title=Import “Drums” & Bass — 'Take 2'; *.wav = 100% \ / | : ?	é 🎹 --title=x | in: <home>
+zenity | --file-selection | --title=Import “Drums” & Bass — 'Take 2'; *.wav = 100% \ / | : ?	é 🎹 --title=x | --save | --file-filter= *.wav   *.aif  | --filename=Mix "final"; v2.wav | in: <dir>
+zenity | --file-selection | --save | --filename=Takes | in: <dir>/Takes
+kdialog | --title=Open Song | --getopenfilename | <dir> | (*.kalibre)
+kdialog | --title=Import Audio | --multiple | --separate-output | --getopenfilename | <dir> | (*.wav *.aif) | several, cut at: \n
+kdialog | --title=Import MIDI | --multiple | --separate-output | --getopenfilename | <dir> | (*.mid,*.midi|*.smf) | several, cut at: \n
+kdialog | --title=Gaps | --multiple | --separate-output | --getopenfilename | <dir> | (*.wav   *.aif,) | several, cut at: \n
+kdialog | --title=Library Folder | --getexistingdirectory | <dir> | (*)
+kdialog | --title=Folders | --multiple | --separate-output | --getopenfilename | <dir> | (*) | several, cut at: \n
+kdialog | --title=Export | --getsavefilename | <dir> | (*.wav)
+kdialog | --title=Save As | --getsavefilename | <dir> | (*)
+kdialog | --title=Save Preset | --getsavefilename | <dir> | (*.kpreset)
+kdialog | --title=Export | --getsavefilename | <home>/mix.flac | (*.wav *.flac)
+kdialog | --title=Open Take | --getopenfilename | <dir>/Takes/take 1.wav | (*.wav)
+kdialog | --title=Open | --getopenfilename | <dir>/Takes | (*)
+kdialog | --title=Where | --getexistingdirectory | <dir>/Takes | (*)
+kdialog | --title=Import “Drums” & Bass — 'Take 2'; *.wav = 100% \ / | : ?	é 🎹 --title=x | --getopenfilename | <home> | (*)
+kdialog | --title=Import “Drums” & Bass — 'Take 2'; *.wav = 100% \ / | : ?	é 🎹 --title=x | --getsavefilename | <dir> | (*.wav   *.aif)
+kdialog | --getsavefilename | <dir>/Takes | (*.*)
+kdialog | --title=Open Song | --attach | 98765 | --getopenfilename | <dir> | (*.kalibre)
+kdialog | --title=Import Audio | --attach | 98765 | --multiple | --separate-output | --getopenfilename | <dir> | (*.wav *.aif) | several, cut at: \n
+kdialog | --title=Import MIDI | --attach | 98765 | --multiple | --separate-output | --getopenfilename | <dir> | (*.mid,*.midi|*.smf) | several, cut at: \n
+kdialog | --title=Gaps | --attach | 98765 | --multiple | --separate-output | --getopenfilename | <dir> | (*.wav   *.aif,) | several, cut at: \n
+kdialog | --title=Library Folder | --attach | 98765 | --getexistingdirectory | <dir> | (*)
+kdialog | --title=Folders | --attach | 98765 | --multiple | --separate-output | --getopenfilename | <dir> | (*) | several, cut at: \n
+kdialog | --title=Export | --attach | 98765 | --getsavefilename | <dir> | (*.wav)
+kdialog | --title=Save As | --attach | 98765 | --getsavefilename | <dir> | (*)
+kdialog | --title=Save Preset | --attach | 98765 | --getsavefilename | <dir> | (*.kpreset)
+kdialog | --title=Export | --attach | 98765 | --getsavefilename | <home>/mix.flac | (*.wav *.flac)
+kdialog | --title=Open Take | --attach | 98765 | --getopenfilename | <dir>/Takes/take 1.wav | (*.wav)
+kdialog | --title=Open | --attach | 98765 | --getopenfilename | <dir>/Takes | (*)
+kdialog | --title=Where | --attach | 98765 | --getexistingdirectory | <dir>/Takes | (*)
+kdialog | --title=Import “Drums” & Bass — 'Take 2'; *.wav = 100% \ / | : ?	é 🎹 --title=x | --attach | 98765 | --getopenfilename | <home> | (*)
+kdialog | --title=Import “Drums” & Bass — 'Take 2'; *.wav = 100% \ / | : ?	é 🎹 --title=x | --attach | 98765 | --getsavefilename | <dir> | (*.wav   *.aif)
+kdialog | --attach | 98765 | --getsavefilename | <dir>/Takes | (*.*)
+zenity | --file-selection | --title=Open Song | --file-filter=*.kalibre | --filename=kalibre-linux-panels | in: <dir> | WINDOWID=5
+zenity | --file-selection | --title=Import Audio | --multiple | --separator=: | --file-filter=*.wav *.aif | --filename=kalibre-linux-panels | in: <dir> | WINDOWID=5 | several, cut at: :
+zenity | --file-selection | --title=Import MIDI | --multiple | --separator=: | --file-filter=*.mid *.midi *.smf | --filename=kalibre-linux-panels | in: <dir> | WINDOWID=5 | several, cut at: :
+zenity | --file-selection | --title=Gaps | --multiple | --separator=: | --file-filter=*.wav *.aif | --filename=kalibre-linux-panels | in: <dir> | WINDOWID=5 | several, cut at: :
+zenity | --file-selection | --title=Library Folder | --directory | --filename=kalibre-linux-panels | in: <dir> | WINDOWID=5
+zenity | --file-selection | --title=Folders | --multiple | --separator=: | --directory | --filename=kalibre-linux-panels | in: <dir> | WINDOWID=5 | several, cut at: :
+zenity | --file-selection | --confirm-overwrite | --title=Export | --save | --file-filter=*.wav | --filename=song.wav | in: <dir> | WINDOWID=5
+zenity | --file-selection | --confirm-overwrite | --title=Save As | --save | --filename=song | in: <dir> | WINDOWID=5
+zenity | --file-selection | --confirm-overwrite | --title=Save Preset | --save | --file-filter=*.kpreset | --filename=lead | in: <dir> | WINDOWID=5
+zenity | --file-selection | --confirm-overwrite | --title=Export | --save | --file-filter=*.wav *.flac | --filename=mix.flac | in: <home> | WINDOWID=5
+zenity | --file-selection | --title=Open Take | --file-filter=*.wav | --filename=take 1.wav | in: <dir>/Takes | WINDOWID=5
+zenity | --file-selection | --title=Open | --filename=not yet.wav | in: <dir>/Takes | WINDOWID=5
+zenity | --file-selection | --title=Where | --directory | --filename=not yet | in: <dir>/Takes | WINDOWID=5
+zenity | --file-selection | --title=Import “Drums” & Bass — 'Take 2'; *.wav = 100% \ / | : ?	é 🎹 --title=x | in: <home> | WINDOWID=5
+zenity | --file-selection | --confirm-overwrite | --title=Import “Drums” & Bass — 'Take 2'; *.wav = 100% \ / | : ?	é 🎹 --title=x | --save | --file-filter= *.wav   *.aif  | --filename=Mix "final"; v2.wav | in: <dir> | WINDOWID=5
+zenity | --file-selection | --confirm-overwrite | --save | --filename=Takes | in: <dir>/Takes | WINDOWID=5

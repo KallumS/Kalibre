@@ -132,9 +132,9 @@ void testStarting (const char* name)
         {
             Sleep (5000);
             if (finished) return;
-            if (GetTickCount64() - testStartedAt.load() > 180000)
+            if (GetTickCount64() - testStartedAt.load() > 600000)   // a list of every device's controls took 3 minutes on CI (Build 913)
             {
-                std::printf ("\n===== The test hung for 3 minutes: %s =====\nThe main thread is at:\n", testName);
+                std::printf ("\n===== The test hung for 10 minutes: %s =====\nThe main thread is at:\n", testName);
                 printThreadStack (mainThread);
                 std::_Exit (4);
             }

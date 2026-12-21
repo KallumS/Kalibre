@@ -1,0 +1,1390 @@
+== opened
+size 428x400
+words 'Split' placed 34 @20,0 100x40
+words '' placed 33 @362,0 50x40
+button 'Left, Middle, Right' down edges 2 @128,8 80x24
+button 'Middle and Sides' up edges 1 @208,8 80x24
+words 'Left Edge' placed 34 @20,40 100x40
+words '' placed 33 @362,40 50x40
+slider 0.350000 of 0..1 by 0.00000000 default 0.350000 @126,50 156x20
+words '30% L' placed 36 @282,50 80x20
+words 'Right Edge' placed 34 @20,80 100x40
+words '' placed 33 @362,80 50x40
+slider 0.650000 of 0..1 by 0.00000000 default 0.650000 @126,90 156x20
+words '30% R' placed 36 @282,90 80x20
+words 'Left On' placed 34 @20,120 100x40
+words '' placed 33 @362,120 50x40
+on/off on @128,130 234x20
+words 'Left Solo' placed 34 @20,160 100x40
+words '' placed 33 @362,160 50x40
+on/off off @128,170 234x20
+words 'Left Volume' placed 34 @20,200 100x40
+words 'dB' placed 33 @362,200 50x40
+slider 0.633938 of 0..1 by 0.00000000 default 0.633938 @126,210 156x20
+words '0.0' placed 36 @282,210 80x20
+words 'Middle On' placed 34 @20,240 100x40
+words '' placed 33 @362,240 50x40
+on/off on @128,250 234x20
+words 'Middle Solo' placed 34 @20,280 100x40
+words '' placed 33 @362,280 50x40
+on/off off @128,290 234x20
+words 'Middle Volume' placed 34 @20,320 100x40
+words 'dB' placed 33 @362,320 50x40
+slider 0.633938 of 0..1 by 0.00000000 default 0.633938 @126,330 156x20
+words '0.0' placed 36 @282,330 80x20
+words 'Right On' placed 34 @20,360 100x40
+words '' placed 33 @362,360 50x40
+on/off on @128,370 234x20
+words 'Right Solo' placed 34 @20,400 100x40
+words '' placed 33 @362,400 50x40
+on/off off @128,410 234x20
+words 'Right Volume' placed 34 @20,440 100x40
+words 'dB' placed 33 @362,440 50x40
+slider 0.633938 of 0..1 by 0.00000000 default 0.633938 @126,450 156x20
+words '0.0' placed 36 @282,450 80x20
+words 'Sides On' placed 34 @20,480 100x40
+words '' placed 33 @370,480 50x40
+on/off on @128,490 242x20
+== every row
+size 428x920
+words 'Split' placed 34 @20,0 100x40
+words '' placed 33 @378,0 50x40
+button 'Left, Middle, Right' down edges 2 @128,8 80x24
+button 'Middle and Sides' up edges 1 @208,8 80x24
+words 'Left Edge' placed 34 @20,40 100x40
+words '' placed 33 @378,40 50x40
+slider 0.350000 of 0..1 by 0.00000000 default 0.350000 @126,50 172x20
+words '30% L' placed 36 @298,50 80x20
+words 'Right Edge' placed 34 @20,80 100x40
+words '' placed 33 @378,80 50x40
+slider 0.650000 of 0..1 by 0.00000000 default 0.650000 @126,90 172x20
+words '30% R' placed 36 @298,90 80x20
+words 'Left On' placed 34 @20,120 100x40
+words '' placed 33 @378,120 50x40
+on/off on @128,130 250x20
+words 'Left Solo' placed 34 @20,160 100x40
+words '' placed 33 @378,160 50x40
+on/off off @128,170 250x20
+words 'Left Volume' placed 34 @20,200 100x40
+words 'dB' placed 33 @378,200 50x40
+slider 0.633938 of 0..1 by 0.00000000 default 0.633938 @126,210 172x20
+words '0.0' placed 36 @298,210 80x20
+words 'Middle On' placed 34 @20,240 100x40
+words '' placed 33 @378,240 50x40
+on/off on @128,250 250x20
+words 'Middle Solo' placed 34 @20,280 100x40
+words '' placed 33 @378,280 50x40
+on/off off @128,290 250x20
+words 'Middle Volume' placed 34 @20,320 100x40
+words 'dB' placed 33 @378,320 50x40
+slider 0.633938 of 0..1 by 0.00000000 default 0.633938 @126,330 172x20
+words '0.0' placed 36 @298,330 80x20
+words 'Right On' placed 34 @20,360 100x40
+words '' placed 33 @378,360 50x40
+on/off on @128,370 250x20
+words 'Right Solo' placed 34 @20,400 100x40
+words '' placed 33 @378,400 50x40
+on/off off @128,410 250x20
+words 'Right Volume' placed 34 @20,440 100x40
+words 'dB' placed 33 @378,440 50x40
+slider 0.633938 of 0..1 by 0.00000000 default 0.633938 @126,450 172x20
+words '0.0' placed 36 @298,450 80x20
+words 'Sides On' placed 34 @20,480 100x40
+words '' placed 33 @378,480 50x40
+on/off on @128,490 250x20
+words 'Sides Solo' placed 34 @20,520 100x40
+words '' placed 33 @378,520 50x40
+on/off off @128,530 250x20
+words 'Sides Volume' placed 34 @20,560 100x40
+words 'dB' placed 33 @378,560 50x40
+slider 0.633938 of 0..1 by 0.00000000 default 0.633938 @126,570 172x20
+words '0.0' placed 36 @298,570 80x20
+== control 0 used
+on/off
+begin 3
+value 3 0.00000
+end 3
+0.00000
+0.35000
+0.65000
+0.00000
+0.00000
+0.63394
+1.00000
+0.00000
+0.63394
+1.00000
+0.00000
+0.63394
+1.00000
+0.00000
+0.63394
+size 428x920
+words 'Split' placed 34 @20,0 100x40
+words '' placed 33 @378,0 50x40
+button 'Left, Middle, Right' down edges 2 @128,8 80x24
+button 'Middle and Sides' up edges 1 @208,8 80x24
+words 'Left Edge' placed 34 @20,40 100x40
+words '' placed 33 @378,40 50x40
+slider 0.350000 of 0..1 by 0.00000000 default 0.350000 @126,50 172x20
+words '30% L' placed 36 @298,50 80x20
+words 'Right Edge' placed 34 @20,80 100x40
+words '' placed 33 @378,80 50x40
+slider 0.650000 of 0..1 by 0.00000000 default 0.650000 @126,90 172x20
+words '30% R' placed 36 @298,90 80x20
+words 'Left On' placed 34 @20,120 100x40
+words '' placed 33 @378,120 50x40
+on/off off @128,130 250x20
+words 'Left Solo' placed 34 @20,160 100x40
+words '' placed 33 @378,160 50x40
+on/off off @128,170 250x20
+words 'Left Volume' placed 34 @20,200 100x40
+words 'dB' placed 33 @378,200 50x40
+slider 0.633938 of 0..1 by 0.00000000 default 0.633938 @126,210 172x20
+words '0.0' placed 36 @298,210 80x20
+words 'Middle On' placed 34 @20,240 100x40
+words '' placed 33 @378,240 50x40
+on/off on @128,250 250x20
+words 'Middle Solo' placed 34 @20,280 100x40
+words '' placed 33 @378,280 50x40
+on/off off @128,290 250x20
+words 'Middle Volume' placed 34 @20,320 100x40
+words 'dB' placed 33 @378,320 50x40
+slider 0.633938 of 0..1 by 0.00000000 default 0.633938 @126,330 172x20
+words '0.0' placed 36 @298,330 80x20
+words 'Right On' placed 34 @20,360 100x40
+words '' placed 33 @378,360 50x40
+on/off on @128,370 250x20
+words 'Right Solo' placed 34 @20,400 100x40
+words '' placed 33 @378,400 50x40
+on/off off @128,410 250x20
+words 'Right Volume' placed 34 @20,440 100x40
+words 'dB' placed 33 @378,440 50x40
+slider 0.633938 of 0..1 by 0.00000000 default 0.633938 @126,450 172x20
+words '0.0' placed 36 @298,450 80x20
+words 'Sides On' placed 34 @20,480 100x40
+words '' placed 33 @378,480 50x40
+on/off on @128,490 250x20
+words 'Sides Solo' placed 34 @20,520 100x40
+words '' placed 33 @378,520 50x40
+on/off off @128,530 250x20
+words 'Sides Volume' placed 34 @20,560 100x40
+words 'dB' placed 33 @378,560 50x40
+slider 0.633938 of 0..1 by 0.00000000 default 0.633938 @126,570 172x20
+words '0.0' placed 36 @298,570 80x20
+== control 1 used
+on/off
+begin 4
+value 4 1.00000
+end 4
+0.00000
+0.35000
+0.65000
+1.00000
+1.00000
+0.63394
+1.00000
+0.00000
+0.63394
+1.00000
+0.00000
+0.63394
+1.00000
+0.00000
+0.63394
+size 428x920
+words 'Split' placed 34 @20,0 100x40
+words '' placed 33 @378,0 50x40
+button 'Left, Middle, Right' down edges 2 @128,8 80x24
+button 'Middle and Sides' up edges 1 @208,8 80x24
+words 'Left Edge' placed 34 @20,40 100x40
+words '' placed 33 @378,40 50x40
+slider 0.350000 of 0..1 by 0.00000000 default 0.350000 @126,50 172x20
+words '30% L' placed 36 @298,50 80x20
+words 'Right Edge' placed 34 @20,80 100x40
+words '' placed 33 @378,80 50x40
+slider 0.650000 of 0..1 by 0.00000000 default 0.650000 @126,90 172x20
+words '30% R' placed 36 @298,90 80x20
+words 'Left On' placed 34 @20,120 100x40
+words '' placed 33 @378,120 50x40
+on/off on @128,130 250x20
+words 'Left Solo' placed 34 @20,160 100x40
+words '' placed 33 @378,160 50x40
+on/off on @128,170 250x20
+words 'Left Volume' placed 34 @20,200 100x40
+words 'dB' placed 33 @378,200 50x40
+slider 0.633938 of 0..1 by 0.00000000 default 0.633938 @126,210 172x20
+words '0.0' placed 36 @298,210 80x20
+words 'Middle On' placed 34 @20,240 100x40
+words '' placed 33 @378,240 50x40
+on/off on @128,250 250x20
+words 'Middle Solo' placed 34 @20,280 100x40
+words '' placed 33 @378,280 50x40
+on/off off @128,290 250x20
+words 'Middle Volume' placed 34 @20,320 100x40
+words 'dB' placed 33 @378,320 50x40
+slider 0.633938 of 0..1 by 0.00000000 default 0.633938 @126,330 172x20
+words '0.0' placed 36 @298,330 80x20
+words 'Right On' placed 34 @20,360 100x40
+words '' placed 33 @378,360 50x40
+on/off on @128,370 250x20
+words 'Right Solo' placed 34 @20,400 100x40
+words '' placed 33 @378,400 50x40
+on/off off @128,410 250x20
+words 'Right Volume' placed 34 @20,440 100x40
+words 'dB' placed 33 @378,440 50x40
+slider 0.633938 of 0..1 by 0.00000000 default 0.633938 @126,450 172x20
+words '0.0' placed 36 @298,450 80x20
+words 'Sides On' placed 34 @20,480 100x40
+words '' placed 33 @378,480 50x40
+on/off on @128,490 250x20
+words 'Sides Solo' placed 34 @20,520 100x40
+words '' placed 33 @378,520 50x40
+on/off off @128,530 250x20
+words 'Sides Volume' placed 34 @20,560 100x40
+words 'dB' placed 33 @378,560 50x40
+slider 0.633938 of 0..1 by 0.00000000 default 0.633938 @126,570 172x20
+words '0.0' placed 36 @298,570 80x20
+== control 2 used
+on/off
+begin 6
+value 6 0.00000
+end 6
+0.00000
+0.35000
+0.65000
+1.00000
+0.00000
+0.63394
+0.00000
+0.00000
+0.63394
+1.00000
+0.00000
+0.63394
+1.00000
+0.00000
+0.63394
+size 428x920
+words 'Split' placed 34 @20,0 100x40
+words '' placed 33 @378,0 50x40
+button 'Left, Middle, Right' down edges 2 @128,8 80x24
+button 'Middle and Sides' up edges 1 @208,8 80x24
+words 'Left Edge' placed 34 @20,40 100x40
+words '' placed 33 @378,40 50x40
+slider 0.350000 of 0..1 by 0.00000000 default 0.350000 @126,50 172x20
+words '30% L' placed 36 @298,50 80x20
+words 'Right Edge' placed 34 @20,80 100x40
+words '' placed 33 @378,80 50x40
+slider 0.650000 of 0..1 by 0.00000000 default 0.650000 @126,90 172x20
+words '30% R' placed 36 @298,90 80x20
+words 'Left On' placed 34 @20,120 100x40
+words '' placed 33 @378,120 50x40
+on/off on @128,130 250x20
+words 'Left Solo' placed 34 @20,160 100x40
+words '' placed 33 @378,160 50x40
+on/off off @128,170 250x20
+words 'Left Volume' placed 34 @20,200 100x40
+words 'dB' placed 33 @378,200 50x40
+slider 0.633938 of 0..1 by 0.00000000 default 0.633938 @126,210 172x20
+words '0.0' placed 36 @298,210 80x20
+words 'Middle On' placed 34 @20,240 100x40
+words '' placed 33 @378,240 50x40
+on/off off @128,250 250x20
+words 'Middle Solo' placed 34 @20,280 100x40
+words '' placed 33 @378,280 50x40
+on/off off @128,290 250x20
+words 'Middle Volume' placed 34 @20,320 100x40
+words 'dB' placed 33 @378,320 50x40
+slider 0.633938 of 0..1 by 0.00000000 default 0.633938 @126,330 172x20
+words '0.0' placed 36 @298,330 80x20
+words 'Right On' placed 34 @20,360 100x40
+words '' placed 33 @378,360 50x40
+on/off on @128,370 250x20
+words 'Right Solo' placed 34 @20,400 100x40
+words '' placed 33 @378,400 50x40
+on/off off @128,410 250x20
+words 'Right Volume' placed 34 @20,440 100x40
+words 'dB' placed 33 @378,440 50x40
+slider 0.633938 of 0..1 by 0.00000000 default 0.633938 @126,450 172x20
+words '0.0' placed 36 @298,450 80x20
+words 'Sides On' placed 34 @20,480 100x40
+words '' placed 33 @378,480 50x40
+on/off on @128,490 250x20
+words 'Sides Solo' placed 34 @20,520 100x40
+words '' placed 33 @378,520 50x40
+on/off off @128,530 250x20
+words 'Sides Volume' placed 34 @20,560 100x40
+words 'dB' placed 33 @378,560 50x40
+slider 0.633938 of 0..1 by 0.00000000 default 0.633938 @126,570 172x20
+words '0.0' placed 36 @298,570 80x20
+== control 3 used
+on/off
+begin 7
+value 7 1.00000
+end 7
+0.00000
+0.35000
+0.65000
+1.00000
+0.00000
+0.63394
+1.00000
+1.00000
+0.63394
+1.00000
+0.00000
+0.63394
+1.00000
+0.00000
+0.63394
+size 428x920
+words 'Split' placed 34 @20,0 100x40
+words '' placed 33 @378,0 50x40
+button 'Left, Middle, Right' down edges 2 @128,8 80x24
+button 'Middle and Sides' up edges 1 @208,8 80x24
+words 'Left Edge' placed 34 @20,40 100x40
+words '' placed 33 @378,40 50x40
+slider 0.350000 of 0..1 by 0.00000000 default 0.350000 @126,50 172x20
+words '30% L' placed 36 @298,50 80x20
+words 'Right Edge' placed 34 @20,80 100x40
+words '' placed 33 @378,80 50x40
+slider 0.650000 of 0..1 by 0.00000000 default 0.650000 @126,90 172x20
+words '30% R' placed 36 @298,90 80x20
+words 'Left On' placed 34 @20,120 100x40
+words '' placed 33 @378,120 50x40
+on/off on @128,130 250x20
+words 'Left Solo' placed 34 @20,160 100x40
+words '' placed 33 @378,160 50x40
+on/off off @128,170 250x20
+words 'Left Volume' placed 34 @20,200 100x40
+words 'dB' placed 33 @378,200 50x40
+slider 0.633938 of 0..1 by 0.00000000 default 0.633938 @126,210 172x20
+words '0.0' placed 36 @298,210 80x20
+words 'Middle On' placed 34 @20,240 100x40
+words '' placed 33 @378,240 50x40
+on/off on @128,250 250x20
+words 'Middle Solo' placed 34 @20,280 100x40
+words '' placed 33 @378,280 50x40
+on/off on @128,290 250x20
+words 'Middle Volume' placed 34 @20,320 100x40
+words 'dB' placed 33 @378,320 50x40
+slider 0.633938 of 0..1 by 0.00000000 default 0.633938 @126,330 172x20
+words '0.0' placed 36 @298,330 80x20
+words 'Right On' placed 34 @20,360 100x40
+words '' placed 33 @378,360 50x40
+on/off on @128,370 250x20
+words 'Right Solo' placed 34 @20,400 100x40
+words '' placed 33 @378,400 50x40
+on/off off @128,410 250x20
+words 'Right Volume' placed 34 @20,440 100x40
+words 'dB' placed 33 @378,440 50x40
+slider 0.633938 of 0..1 by 0.00000000 default 0.633938 @126,450 172x20
+words '0.0' placed 36 @298,450 80x20
+words 'Sides On' placed 34 @20,480 100x40
+words '' placed 33 @378,480 50x40
+on/off on @128,490 250x20
+words 'Sides Solo' placed 34 @20,520 100x40
+words '' placed 33 @378,520 50x40
+on/off off @128,530 250x20
+words 'Sides Volume' placed 34 @20,560 100x40
+words 'dB' placed 33 @378,560 50x40
+slider 0.633938 of 0..1 by 0.00000000 default 0.633938 @126,570 172x20
+words '0.0' placed 36 @298,570 80x20
+== control 4 used
+on/off
+begin 9
+value 9 0.00000
+end 9
+0.00000
+0.35000
+0.65000
+1.00000
+0.00000
+0.63394
+1.00000
+0.00000
+0.63394
+0.00000
+0.00000
+0.63394
+1.00000
+0.00000
+0.63394
+size 428x920
+words 'Split' placed 34 @20,0 100x40
+words '' placed 33 @378,0 50x40
+button 'Left, Middle, Right' down edges 2 @128,8 80x24
+button 'Middle and Sides' up edges 1 @208,8 80x24
+words 'Left Edge' placed 34 @20,40 100x40
+words '' placed 33 @378,40 50x40
+slider 0.350000 of 0..1 by 0.00000000 default 0.350000 @126,50 172x20
+words '30% L' placed 36 @298,50 80x20
+words 'Right Edge' placed 34 @20,80 100x40
+words '' placed 33 @378,80 50x40
+slider 0.650000 of 0..1 by 0.00000000 default 0.650000 @126,90 172x20
+words '30% R' placed 36 @298,90 80x20
+words 'Left On' placed 34 @20,120 100x40
+words '' placed 33 @378,120 50x40
+on/off on @128,130 250x20
+words 'Left Solo' placed 34 @20,160 100x40
+words '' placed 33 @378,160 50x40
+on/off off @128,170 250x20
+words 'Left Volume' placed 34 @20,200 100x40
+words 'dB' placed 33 @378,200 50x40
+slider 0.633938 of 0..1 by 0.00000000 default 0.633938 @126,210 172x20
+words '0.0' placed 36 @298,210 80x20
+words 'Middle On' placed 34 @20,240 100x40
+words '' placed 33 @378,240 50x40
+on/off on @128,250 250x20
+words 'Middle Solo' placed 34 @20,280 100x40
+words '' placed 33 @378,280 50x40
+on/off off @128,290 250x20
+words 'Middle Volume' placed 34 @20,320 100x40
+words 'dB' placed 33 @378,320 50x40
+slider 0.633938 of 0..1 by 0.00000000 default 0.633938 @126,330 172x20
+words '0.0' placed 36 @298,330 80x20
+words 'Right On' placed 34 @20,360 100x40
+words '' placed 33 @378,360 50x40
+on/off off @128,370 250x20
+words 'Right Solo' placed 34 @20,400 100x40
+words '' placed 33 @378,400 50x40
+on/off off @128,410 250x20
+words 'Right Volume' placed 34 @20,440 100x40
+words 'dB' placed 33 @378,440 50x40
+slider 0.633938 of 0..1 by 0.00000000 default 0.633938 @126,450 172x20
+words '0.0' placed 36 @298,450 80x20
+words 'Sides On' placed 34 @20,480 100x40
+words '' placed 33 @378,480 50x40
+on/off on @128,490 250x20
+words 'Sides Solo' placed 34 @20,520 100x40
+words '' placed 33 @378,520 50x40
+on/off off @128,530 250x20
+words 'Sides Volume' placed 34 @20,560 100x40
+words 'dB' placed 33 @378,560 50x40
+slider 0.633938 of 0..1 by 0.00000000 default 0.633938 @126,570 172x20
+words '0.0' placed 36 @298,570 80x20
+== control 5 used
+on/off
+begin 10
+value 10 1.00000
+end 10
+0.00000
+0.35000
+0.65000
+1.00000
+0.00000
+0.63394
+1.00000
+0.00000
+0.63394
+1.00000
+1.00000
+0.63394
+1.00000
+0.00000
+0.63394
+size 428x920
+words 'Split' placed 34 @20,0 100x40
+words '' placed 33 @378,0 50x40
+button 'Left, Middle, Right' down edges 2 @128,8 80x24
+button 'Middle and Sides' up edges 1 @208,8 80x24
+words 'Left Edge' placed 34 @20,40 100x40
+words '' placed 33 @378,40 50x40
+slider 0.350000 of 0..1 by 0.00000000 default 0.350000 @126,50 172x20
+words '30% L' placed 36 @298,50 80x20
+words 'Right Edge' placed 34 @20,80 100x40
+words '' placed 33 @378,80 50x40
+slider 0.650000 of 0..1 by 0.00000000 default 0.650000 @126,90 172x20
+words '30% R' placed 36 @298,90 80x20
+words 'Left On' placed 34 @20,120 100x40
+words '' placed 33 @378,120 50x40
+on/off on @128,130 250x20
+words 'Left Solo' placed 34 @20,160 100x40
+words '' placed 33 @378,160 50x40
+on/off off @128,170 250x20
+words 'Left Volume' placed 34 @20,200 100x40
+words 'dB' placed 33 @378,200 50x40
+slider 0.633938 of 0..1 by 0.00000000 default 0.633938 @126,210 172x20
+words '0.0' placed 36 @298,210 80x20
+words 'Middle On' placed 34 @20,240 100x40
+words '' placed 33 @378,240 50x40
+on/off on @128,250 250x20
+words 'Middle Solo' placed 34 @20,280 100x40
+words '' placed 33 @378,280 50x40
+on/off off @128,290 250x20
+words 'Middle Volume' placed 34 @20,320 100x40
+words 'dB' placed 33 @378,320 50x40
+slider 0.633938 of 0..1 by 0.00000000 default 0.633938 @126,330 172x20
+words '0.0' placed 36 @298,330 80x20
+words 'Right On' placed 34 @20,360 100x40
+words '' placed 33 @378,360 50x40
+on/off on @128,370 250x20
+words 'Right Solo' placed 34 @20,400 100x40
+words '' placed 33 @378,400 50x40
+on/off on @128,410 250x20
+words 'Right Volume' placed 34 @20,440 100x40
+words 'dB' placed 33 @378,440 50x40
+slider 0.633938 of 0..1 by 0.00000000 default 0.633938 @126,450 172x20
+words '0.0' placed 36 @298,450 80x20
+words 'Sides On' placed 34 @20,480 100x40
+words '' placed 33 @378,480 50x40
+on/off on @128,490 250x20
+words 'Sides Solo' placed 34 @20,520 100x40
+words '' placed 33 @378,520 50x40
+on/off off @128,530 250x20
+words 'Sides Volume' placed 34 @20,560 100x40
+words 'dB' placed 33 @378,560 50x40
+slider 0.633938 of 0..1 by 0.00000000 default 0.633938 @126,570 172x20
+words '0.0' placed 36 @298,570 80x20
+== control 6 used
+on/off
+begin 12
+value 12 0.00000
+end 12
+0.00000
+0.35000
+0.65000
+1.00000
+0.00000
+0.63394
+1.00000
+0.00000
+0.63394
+1.00000
+0.00000
+0.63394
+0.00000
+0.00000
+0.63394
+size 428x920
+words 'Split' placed 34 @20,0 100x40
+words '' placed 33 @378,0 50x40
+button 'Left, Middle, Right' down edges 2 @128,8 80x24
+button 'Middle and Sides' up edges 1 @208,8 80x24
+words 'Left Edge' placed 34 @20,40 100x40
+words '' placed 33 @378,40 50x40
+slider 0.350000 of 0..1 by 0.00000000 default 0.350000 @126,50 172x20
+words '30% L' placed 36 @298,50 80x20
+words 'Right Edge' placed 34 @20,80 100x40
+words '' placed 33 @378,80 50x40
+slider 0.650000 of 0..1 by 0.00000000 default 0.650000 @126,90 172x20
+words '30% R' placed 36 @298,90 80x20
+words 'Left On' placed 34 @20,120 100x40
+words '' placed 33 @378,120 50x40
+on/off on @128,130 250x20
+words 'Left Solo' placed 34 @20,160 100x40
+words '' placed 33 @378,160 50x40
+on/off off @128,170 250x20
+words 'Left Volume' placed 34 @20,200 100x40
+words 'dB' placed 33 @378,200 50x40
+slider 0.633938 of 0..1 by 0.00000000 default 0.633938 @126,210 172x20
+words '0.0' placed 36 @298,210 80x20
+words 'Middle On' placed 34 @20,240 100x40
+words '' placed 33 @378,240 50x40
+on/off on @128,250 250x20
+words 'Middle Solo' placed 34 @20,280 100x40
+words '' placed 33 @378,280 50x40
+on/off off @128,290 250x20
+words 'Middle Volume' placed 34 @20,320 100x40
+words 'dB' placed 33 @378,320 50x40
+slider 0.633938 of 0..1 by 0.00000000 default 0.633938 @126,330 172x20
+words '0.0' placed 36 @298,330 80x20
+words 'Right On' placed 34 @20,360 100x40
+words '' placed 33 @378,360 50x40
+on/off on @128,370 250x20
+words 'Right Solo' placed 34 @20,400 100x40
+words '' placed 33 @378,400 50x40
+on/off off @128,410 250x20
+words 'Right Volume' placed 34 @20,440 100x40
+words 'dB' placed 33 @378,440 50x40
+slider 0.633938 of 0..1 by 0.00000000 default 0.633938 @126,450 172x20
+words '0.0' placed 36 @298,450 80x20
+words 'Sides On' placed 34 @20,480 100x40
+words '' placed 33 @378,480 50x40
+on/off off @128,490 250x20
+words 'Sides Solo' placed 34 @20,520 100x40
+words '' placed 33 @378,520 50x40
+on/off off @128,530 250x20
+words 'Sides Volume' placed 34 @20,560 100x40
+words 'dB' placed 33 @378,560 50x40
+slider 0.633938 of 0..1 by 0.00000000 default 0.633938 @126,570 172x20
+words '0.0' placed 36 @298,570 80x20
+== control 7 used
+on/off
+begin 13
+value 13 1.00000
+end 13
+0.00000
+0.35000
+0.65000
+1.00000
+0.00000
+0.63394
+1.00000
+0.00000
+0.63394
+1.00000
+0.00000
+0.63394
+1.00000
+1.00000
+0.63394
+size 428x920
+words 'Split' placed 34 @20,0 100x40
+words '' placed 33 @378,0 50x40
+button 'Left, Middle, Right' down edges 2 @128,8 80x24
+button 'Middle and Sides' up edges 1 @208,8 80x24
+words 'Left Edge' placed 34 @20,40 100x40
+words '' placed 33 @378,40 50x40
+slider 0.350000 of 0..1 by 0.00000000 default 0.350000 @126,50 172x20
+words '30% L' placed 36 @298,50 80x20
+words 'Right Edge' placed 34 @20,80 100x40
+words '' placed 33 @378,80 50x40
+slider 0.650000 of 0..1 by 0.00000000 default 0.650000 @126,90 172x20
+words '30% R' placed 36 @298,90 80x20
+words 'Left On' placed 34 @20,120 100x40
+words '' placed 33 @378,120 50x40
+on/off on @128,130 250x20
+words 'Left Solo' placed 34 @20,160 100x40
+words '' placed 33 @378,160 50x40
+on/off off @128,170 250x20
+words 'Left Volume' placed 34 @20,200 100x40
+words 'dB' placed 33 @378,200 50x40
+slider 0.633938 of 0..1 by 0.00000000 default 0.633938 @126,210 172x20
+words '0.0' placed 36 @298,210 80x20
+words 'Middle On' placed 34 @20,240 100x40
+words '' placed 33 @378,240 50x40
+on/off on @128,250 250x20
+words 'Middle Solo' placed 34 @20,280 100x40
+words '' placed 33 @378,280 50x40
+on/off off @128,290 250x20
+words 'Middle Volume' placed 34 @20,320 100x40
+words 'dB' placed 33 @378,320 50x40
+slider 0.633938 of 0..1 by 0.00000000 default 0.633938 @126,330 172x20
+words '0.0' placed 36 @298,330 80x20
+words 'Right On' placed 34 @20,360 100x40
+words '' placed 33 @378,360 50x40
+on/off on @128,370 250x20
+words 'Right Solo' placed 34 @20,400 100x40
+words '' placed 33 @378,400 50x40
+on/off off @128,410 250x20
+words 'Right Volume' placed 34 @20,440 100x40
+words 'dB' placed 33 @378,440 50x40
+slider 0.633938 of 0..1 by 0.00000000 default 0.633938 @126,450 172x20
+words '0.0' placed 36 @298,450 80x20
+words 'Sides On' placed 34 @20,480 100x40
+words '' placed 33 @378,480 50x40
+on/off on @128,490 250x20
+words 'Sides Solo' placed 34 @20,520 100x40
+words '' placed 33 @378,520 50x40
+on/off on @128,530 250x20
+words 'Sides Volume' placed 34 @20,560 100x40
+words 'dB' placed 33 @378,560 50x40
+slider 0.633938 of 0..1 by 0.00000000 default 0.633938 @126,570 172x20
+words '0.0' placed 36 @298,570 80x20
+== control 8 used
+button
+0.00000
+0.35000
+0.65000
+1.00000
+0.00000
+0.63394
+1.00000
+0.00000
+0.63394
+1.00000
+0.00000
+0.63394
+1.00000
+0.00000
+0.63394
+size 428x920
+words 'Split' placed 34 @20,0 100x40
+words '' placed 33 @378,0 50x40
+button 'Left, Middle, Right' down edges 2 @128,8 80x24
+button 'Middle and Sides' up edges 1 @208,8 80x24
+words 'Left Edge' placed 34 @20,40 100x40
+words '' placed 33 @378,40 50x40
+slider 0.350000 of 0..1 by 0.00000000 default 0.350000 @126,50 172x20
+words '30% L' placed 36 @298,50 80x20
+words 'Right Edge' placed 34 @20,80 100x40
+words '' placed 33 @378,80 50x40
+slider 0.650000 of 0..1 by 0.00000000 default 0.650000 @126,90 172x20
+words '30% R' placed 36 @298,90 80x20
+words 'Left On' placed 34 @20,120 100x40
+words '' placed 33 @378,120 50x40
+on/off on @128,130 250x20
+words 'Left Solo' placed 34 @20,160 100x40
+words '' placed 33 @378,160 50x40
+on/off off @128,170 250x20
+words 'Left Volume' placed 34 @20,200 100x40
+words 'dB' placed 33 @378,200 50x40
+slider 0.633938 of 0..1 by 0.00000000 default 0.633938 @126,210 172x20
+words '0.0' placed 36 @298,210 80x20
+words 'Middle On' placed 34 @20,240 100x40
+words '' placed 33 @378,240 50x40
+on/off on @128,250 250x20
+words 'Middle Solo' placed 34 @20,280 100x40
+words '' placed 33 @378,280 50x40
+on/off off @128,290 250x20
+words 'Middle Volume' placed 34 @20,320 100x40
+words 'dB' placed 33 @378,320 50x40
+slider 0.633938 of 0..1 by 0.00000000 default 0.633938 @126,330 172x20
+words '0.0' placed 36 @298,330 80x20
+words 'Right On' placed 34 @20,360 100x40
+words '' placed 33 @378,360 50x40
+on/off on @128,370 250x20
+words 'Right Solo' placed 34 @20,400 100x40
+words '' placed 33 @378,400 50x40
+on/off off @128,410 250x20
+words 'Right Volume' placed 34 @20,440 100x40
+words 'dB' placed 33 @378,440 50x40
+slider 0.633938 of 0..1 by 0.00000000 default 0.633938 @126,450 172x20
+words '0.0' placed 36 @298,450 80x20
+words 'Sides On' placed 34 @20,480 100x40
+words '' placed 33 @378,480 50x40
+on/off on @128,490 250x20
+words 'Sides Solo' placed 34 @20,520 100x40
+words '' placed 33 @378,520 50x40
+on/off off @128,530 250x20
+words 'Sides Volume' placed 34 @20,560 100x40
+words 'dB' placed 33 @378,560 50x40
+slider 0.633938 of 0..1 by 0.00000000 default 0.633938 @126,570 172x20
+words '0.0' placed 36 @298,570 80x20
+== control 9 used
+button
+begin 0
+value 0 1.00000
+end 0
+1.00000
+0.35000
+0.65000
+1.00000
+0.00000
+0.63394
+1.00000
+0.00000
+0.63394
+1.00000
+0.00000
+0.63394
+1.00000
+0.00000
+0.63394
+size 428x920
+words 'Split' placed 34 @20,0 100x40
+words '' placed 33 @378,0 50x40
+button 'Left, Middle, Right' up edges 2 @128,8 80x24
+button 'Middle and Sides' down edges 1 @208,8 80x24
+words 'Left Edge' placed 34 @20,40 100x40
+words '' placed 33 @378,40 50x40
+slider 0.350000 of 0..1 by 0.00000000 default 0.350000 @126,50 172x20
+words '30% L' placed 36 @298,50 80x20
+words 'Right Edge' placed 34 @20,80 100x40
+words '' placed 33 @378,80 50x40
+slider 0.650000 of 0..1 by 0.00000000 default 0.650000 @126,90 172x20
+words '30% R' placed 36 @298,90 80x20
+words 'Left On' placed 34 @20,120 100x40
+words '' placed 33 @378,120 50x40
+on/off on @128,130 250x20
+words 'Left Solo' placed 34 @20,160 100x40
+words '' placed 33 @378,160 50x40
+on/off off @128,170 250x20
+words 'Left Volume' placed 34 @20,200 100x40
+words 'dB' placed 33 @378,200 50x40
+slider 0.633938 of 0..1 by 0.00000000 default 0.633938 @126,210 172x20
+words '0.0' placed 36 @298,210 80x20
+words 'Middle On' placed 34 @20,240 100x40
+words '' placed 33 @378,240 50x40
+on/off on @128,250 250x20
+words 'Middle Solo' placed 34 @20,280 100x40
+words '' placed 33 @378,280 50x40
+on/off off @128,290 250x20
+words 'Middle Volume' placed 34 @20,320 100x40
+words 'dB' placed 33 @378,320 50x40
+slider 0.633938 of 0..1 by 0.00000000 default 0.633938 @126,330 172x20
+words '0.0' placed 36 @298,330 80x20
+words 'Right On' placed 34 @20,360 100x40
+words '' placed 33 @378,360 50x40
+on/off on @128,370 250x20
+words 'Right Solo' placed 34 @20,400 100x40
+words '' placed 33 @378,400 50x40
+on/off off @128,410 250x20
+words 'Right Volume' placed 34 @20,440 100x40
+words 'dB' placed 33 @378,440 50x40
+slider 0.633938 of 0..1 by 0.00000000 default 0.633938 @126,450 172x20
+words '0.0' placed 36 @298,450 80x20
+words 'Sides On' placed 34 @20,480 100x40
+words '' placed 33 @378,480 50x40
+on/off on @128,490 250x20
+words 'Sides Solo' placed 34 @20,520 100x40
+words '' placed 33 @378,520 50x40
+on/off off @128,530 250x20
+words 'Sides Volume' placed 34 @20,560 100x40
+words 'dB' placed 33 @378,560 50x40
+slider 0.633938 of 0..1 by 0.00000000 default 0.633938 @126,570 172x20
+words '0.0' placed 36 @298,570 80x20
+== control 10 used
+slider
+begin 1
+value 1 0.73000
+end 1
+0.00000
+0.73000
+0.65000
+1.00000
+0.00000
+0.63394
+1.00000
+0.00000
+0.63394
+1.00000
+0.00000
+0.63394
+1.00000
+0.00000
+0.63394
+size 428x920
+words 'Split' placed 34 @20,0 100x40
+words '' placed 33 @378,0 50x40
+button 'Left, Middle, Right' down edges 2 @128,8 80x24
+button 'Middle and Sides' up edges 1 @208,8 80x24
+words 'Left Edge' placed 34 @20,40 100x40
+words '' placed 33 @378,40 50x40
+slider 0.730000 of 0..1 by 0.00000000 default 0.350000 @126,50 172x20
+words '46% R' placed 36 @298,50 80x20
+words 'Right Edge' placed 34 @20,80 100x40
+words '' placed 33 @378,80 50x40
+slider 0.650000 of 0..1 by 0.00000000 default 0.650000 @126,90 172x20
+words '30% R' placed 36 @298,90 80x20
+words 'Left On' placed 34 @20,120 100x40
+words '' placed 33 @378,120 50x40
+on/off on @128,130 250x20
+words 'Left Solo' placed 34 @20,160 100x40
+words '' placed 33 @378,160 50x40
+on/off off @128,170 250x20
+words 'Left Volume' placed 34 @20,200 100x40
+words 'dB' placed 33 @378,200 50x40
+slider 0.633938 of 0..1 by 0.00000000 default 0.633938 @126,210 172x20
+words '0.0' placed 36 @298,210 80x20
+words 'Middle On' placed 34 @20,240 100x40
+words '' placed 33 @378,240 50x40
+on/off on @128,250 250x20
+words 'Middle Solo' placed 34 @20,280 100x40
+words '' placed 33 @378,280 50x40
+on/off off @128,290 250x20
+words 'Middle Volume' placed 34 @20,320 100x40
+words 'dB' placed 33 @378,320 50x40
+slider 0.633938 of 0..1 by 0.00000000 default 0.633938 @126,330 172x20
+words '0.0' placed 36 @298,330 80x20
+words 'Right On' placed 34 @20,360 100x40
+words '' placed 33 @378,360 50x40
+on/off on @128,370 250x20
+words 'Right Solo' placed 34 @20,400 100x40
+words '' placed 33 @378,400 50x40
+on/off off @128,410 250x20
+words 'Right Volume' placed 34 @20,440 100x40
+words 'dB' placed 33 @378,440 50x40
+slider 0.633938 of 0..1 by 0.00000000 default 0.633938 @126,450 172x20
+words '0.0' placed 36 @298,450 80x20
+words 'Sides On' placed 34 @20,480 100x40
+words '' placed 33 @378,480 50x40
+on/off on @128,490 250x20
+words 'Sides Solo' placed 34 @20,520 100x40
+words '' placed 33 @378,520 50x40
+on/off off @128,530 250x20
+words 'Sides Volume' placed 34 @20,560 100x40
+words 'dB' placed 33 @378,560 50x40
+slider 0.633938 of 0..1 by 0.00000000 default 0.633938 @126,570 172x20
+words '0.0' placed 36 @298,570 80x20
+== control 11 used
+slider
+begin 2
+value 2 0.21000
+end 2
+0.00000
+0.35000
+0.21000
+1.00000
+0.00000
+0.63394
+1.00000
+0.00000
+0.63394
+1.00000
+0.00000
+0.63394
+1.00000
+0.00000
+0.63394
+size 428x920
+words 'Split' placed 34 @20,0 100x40
+words '' placed 33 @378,0 50x40
+button 'Left, Middle, Right' down edges 2 @128,8 80x24
+button 'Middle and Sides' up edges 1 @208,8 80x24
+words 'Left Edge' placed 34 @20,40 100x40
+words '' placed 33 @378,40 50x40
+slider 0.350000 of 0..1 by 0.00000000 default 0.350000 @126,50 172x20
+words '30% L' placed 36 @298,50 80x20
+words 'Right Edge' placed 34 @20,80 100x40
+words '' placed 33 @378,80 50x40
+slider 0.210000 of 0..1 by 0.00000000 default 0.650000 @126,90 172x20
+words '58% L' placed 36 @298,90 80x20
+words 'Left On' placed 34 @20,120 100x40
+words '' placed 33 @378,120 50x40
+on/off on @128,130 250x20
+words 'Left Solo' placed 34 @20,160 100x40
+words '' placed 33 @378,160 50x40
+on/off off @128,170 250x20
+words 'Left Volume' placed 34 @20,200 100x40
+words 'dB' placed 33 @378,200 50x40
+slider 0.633938 of 0..1 by 0.00000000 default 0.633938 @126,210 172x20
+words '0.0' placed 36 @298,210 80x20
+words 'Middle On' placed 34 @20,240 100x40
+words '' placed 33 @378,240 50x40
+on/off on @128,250 250x20
+words 'Middle Solo' placed 34 @20,280 100x40
+words '' placed 33 @378,280 50x40
+on/off off @128,290 250x20
+words 'Middle Volume' placed 34 @20,320 100x40
+words 'dB' placed 33 @378,320 50x40
+slider 0.633938 of 0..1 by 0.00000000 default 0.633938 @126,330 172x20
+words '0.0' placed 36 @298,330 80x20
+words 'Right On' placed 34 @20,360 100x40
+words '' placed 33 @378,360 50x40
+on/off on @128,370 250x20
+words 'Right Solo' placed 34 @20,400 100x40
+words '' placed 33 @378,400 50x40
+on/off off @128,410 250x20
+words 'Right Volume' placed 34 @20,440 100x40
+words 'dB' placed 33 @378,440 50x40
+slider 0.633938 of 0..1 by 0.00000000 default 0.633938 @126,450 172x20
+words '0.0' placed 36 @298,450 80x20
+words 'Sides On' placed 34 @20,480 100x40
+words '' placed 33 @378,480 50x40
+on/off on @128,490 250x20
+words 'Sides Solo' placed 34 @20,520 100x40
+words '' placed 33 @378,520 50x40
+on/off off @128,530 250x20
+words 'Sides Volume' placed 34 @20,560 100x40
+words 'dB' placed 33 @378,560 50x40
+slider 0.633938 of 0..1 by 0.00000000 default 0.633938 @126,570 172x20
+words '0.0' placed 36 @298,570 80x20
+== control 12 used
+slider
+begin 5
+value 5 0.21000
+end 5
+0.00000
+0.35000
+0.65000
+1.00000
+0.00000
+0.21044
+1.00000
+0.00000
+0.63394
+1.00000
+0.00000
+0.63394
+1.00000
+0.00000
+0.63394
+size 428x920
+words 'Split' placed 34 @20,0 100x40
+words '' placed 33 @378,0 50x40
+button 'Left, Middle, Right' down edges 2 @128,8 80x24
+button 'Middle and Sides' up edges 1 @208,8 80x24
+words 'Left Edge' placed 34 @20,40 100x40
+words '' placed 33 @378,40 50x40
+slider 0.350000 of 0..1 by 0.00000000 default 0.350000 @126,50 172x20
+words '30% L' placed 36 @298,50 80x20
+words 'Right Edge' placed 34 @20,80 100x40
+words '' placed 33 @378,80 50x40
+slider 0.650000 of 0..1 by 0.00000000 default 0.650000 @126,90 172x20
+words '30% R' placed 36 @298,90 80x20
+words 'Left On' placed 34 @20,120 100x40
+words '' placed 33 @378,120 50x40
+on/off on @128,130 250x20
+words 'Left Solo' placed 34 @20,160 100x40
+words '' placed 33 @378,160 50x40
+on/off off @128,170 250x20
+words 'Left Volume' placed 34 @20,200 100x40
+words 'dB' placed 33 @378,200 50x40
+slider 0.210444 of 0..1 by 0.00000000 default 0.633938 @126,210 172x20
+words '-21.4' placed 36 @298,210 80x20
+words 'Middle On' placed 34 @20,240 100x40
+words '' placed 33 @378,240 50x40
+on/off on @128,250 250x20
+words 'Middle Solo' placed 34 @20,280 100x40
+words '' placed 33 @378,280 50x40
+on/off off @128,290 250x20
+words 'Middle Volume' placed 34 @20,320 100x40
+words 'dB' placed 33 @378,320 50x40
+slider 0.633938 of 0..1 by 0.00000000 default 0.633938 @126,330 172x20
+words '0.0' placed 36 @298,330 80x20
+words 'Right On' placed 34 @20,360 100x40
+words '' placed 33 @378,360 50x40
+on/off on @128,370 250x20
+words 'Right Solo' placed 34 @20,400 100x40
+words '' placed 33 @378,400 50x40
+on/off off @128,410 250x20
+words 'Right Volume' placed 34 @20,440 100x40
+words 'dB' placed 33 @378,440 50x40
+slider 0.633938 of 0..1 by 0.00000000 default 0.633938 @126,450 172x20
+words '0.0' placed 36 @298,450 80x20
+words 'Sides On' placed 34 @20,480 100x40
+words '' placed 33 @378,480 50x40
+on/off on @128,490 250x20
+words 'Sides Solo' placed 34 @20,520 100x40
+words '' placed 33 @378,520 50x40
+on/off off @128,530 250x20
+words 'Sides Volume' placed 34 @20,560 100x40
+words 'dB' placed 33 @378,560 50x40
+slider 0.633938 of 0..1 by 0.00000000 default 0.633938 @126,570 172x20
+words '0.0' placed 36 @298,570 80x20
+== control 13 used
+slider
+begin 8
+value 8 0.21000
+end 8
+0.00000
+0.35000
+0.65000
+1.00000
+0.00000
+0.63394
+1.00000
+0.00000
+0.21044
+1.00000
+0.00000
+0.63394
+1.00000
+0.00000
+0.63394
+size 428x920
+words 'Split' placed 34 @20,0 100x40
+words '' placed 33 @378,0 50x40
+button 'Left, Middle, Right' down edges 2 @128,8 80x24
+button 'Middle and Sides' up edges 1 @208,8 80x24
+words 'Left Edge' placed 34 @20,40 100x40
+words '' placed 33 @378,40 50x40
+slider 0.350000 of 0..1 by 0.00000000 default 0.350000 @126,50 172x20
+words '30% L' placed 36 @298,50 80x20
+words 'Right Edge' placed 34 @20,80 100x40
+words '' placed 33 @378,80 50x40
+slider 0.650000 of 0..1 by 0.00000000 default 0.650000 @126,90 172x20
+words '30% R' placed 36 @298,90 80x20
+words 'Left On' placed 34 @20,120 100x40
+words '' placed 33 @378,120 50x40
+on/off on @128,130 250x20
+words 'Left Solo' placed 34 @20,160 100x40
+words '' placed 33 @378,160 50x40
+on/off off @128,170 250x20
+words 'Left Volume' placed 34 @20,200 100x40
+words 'dB' placed 33 @378,200 50x40
+slider 0.633938 of 0..1 by 0.00000000 default 0.633938 @126,210 172x20
+words '0.0' placed 36 @298,210 80x20
+words 'Middle On' placed 34 @20,240 100x40
+words '' placed 33 @378,240 50x40
+on/off on @128,250 250x20
+words 'Middle Solo' placed 34 @20,280 100x40
+words '' placed 33 @378,280 50x40
+on/off off @128,290 250x20
+words 'Middle Volume' placed 34 @20,320 100x40
+words 'dB' placed 33 @378,320 50x40
+slider 0.210444 of 0..1 by 0.00000000 default 0.633938 @126,330 172x20
+words '-21.4' placed 36 @298,330 80x20
+words 'Right On' placed 34 @20,360 100x40
+words '' placed 33 @378,360 50x40
+on/off on @128,370 250x20
+words 'Right Solo' placed 34 @20,400 100x40
+words '' placed 33 @378,400 50x40
+on/off off @128,410 250x20
+words 'Right Volume' placed 34 @20,440 100x40
+words 'dB' placed 33 @378,440 50x40
+slider 0.633938 of 0..1 by 0.00000000 default 0.633938 @126,450 172x20
+words '0.0' placed 36 @298,450 80x20
+words 'Sides On' placed 34 @20,480 100x40
+words '' placed 33 @378,480 50x40
+on/off on @128,490 250x20
+words 'Sides Solo' placed 34 @20,520 100x40
+words '' placed 33 @378,520 50x40
+on/off off @128,530 250x20
+words 'Sides Volume' placed 34 @20,560 100x40
+words 'dB' placed 33 @378,560 50x40
+slider 0.633938 of 0..1 by 0.00000000 default 0.633938 @126,570 172x20
+words '0.0' placed 36 @298,570 80x20
+== control 14 used
+slider
+begin 11
+value 11 0.21000
+end 11
+0.00000
+0.35000
+0.65000
+1.00000
+0.00000
+0.63394
+1.00000
+0.00000
+0.63394
+1.00000
+0.00000
+0.21044
+1.00000
+0.00000
+0.63394
+size 428x920
+words 'Split' placed 34 @20,0 100x40
+words '' placed 33 @378,0 50x40
+button 'Left, Middle, Right' down edges 2 @128,8 80x24
+button 'Middle and Sides' up edges 1 @208,8 80x24
+words 'Left Edge' placed 34 @20,40 100x40
+words '' placed 33 @378,40 50x40
+slider 0.350000 of 0..1 by 0.00000000 default 0.350000 @126,50 172x20
+words '30% L' placed 36 @298,50 80x20
+words 'Right Edge' placed 34 @20,80 100x40
+words '' placed 33 @378,80 50x40
+slider 0.650000 of 0..1 by 0.00000000 default 0.650000 @126,90 172x20
+words '30% R' placed 36 @298,90 80x20
+words 'Left On' placed 34 @20,120 100x40
+words '' placed 33 @378,120 50x40
+on/off on @128,130 250x20
+words 'Left Solo' placed 34 @20,160 100x40
+words '' placed 33 @378,160 50x40
+on/off off @128,170 250x20
+words 'Left Volume' placed 34 @20,200 100x40
+words 'dB' placed 33 @378,200 50x40
+slider 0.633938 of 0..1 by 0.00000000 default 0.633938 @126,210 172x20
+words '0.0' placed 36 @298,210 80x20
+words 'Middle On' placed 34 @20,240 100x40
+words '' placed 33 @378,240 50x40
+on/off on @128,250 250x20
+words 'Middle Solo' placed 34 @20,280 100x40
+words '' placed 33 @378,280 50x40
+on/off off @128,290 250x20
+words 'Middle Volume' placed 34 @20,320 100x40
+words 'dB' placed 33 @378,320 50x40
+slider 0.633938 of 0..1 by 0.00000000 default 0.633938 @126,330 172x20
+words '0.0' placed 36 @298,330 80x20
+words 'Right On' placed 34 @20,360 100x40
+words '' placed 33 @378,360 50x40
+on/off on @128,370 250x20
+words 'Right Solo' placed 34 @20,400 100x40
+words '' placed 33 @378,400 50x40
+on/off off @128,410 250x20
+words 'Right Volume' placed 34 @20,440 100x40
+words 'dB' placed 33 @378,440 50x40
+slider 0.210444 of 0..1 by 0.00000000 default 0.633938 @126,450 172x20
+words '-21.4' placed 36 @298,450 80x20
+words 'Sides On' placed 34 @20,480 100x40
+words '' placed 33 @378,480 50x40
+on/off on @128,490 250x20
+words 'Sides Solo' placed 34 @20,520 100x40
+words '' placed 33 @378,520 50x40
+on/off off @128,530 250x20
+words 'Sides Volume' placed 34 @20,560 100x40
+words 'dB' placed 33 @378,560 50x40
+slider 0.633938 of 0..1 by 0.00000000 default 0.633938 @126,570 172x20
+words '0.0' placed 36 @298,570 80x20
+== control 15 used
+slider
+begin 14
+value 14 0.21000
+end 14
+0.00000
+0.35000
+0.65000
+1.00000
+0.00000
+0.63394
+1.00000
+0.00000
+0.63394
+1.00000
+0.00000
+0.63394
+1.00000
+0.00000
+0.21044
+size 428x920
+words 'Split' placed 34 @20,0 100x40
+words '' placed 33 @378,0 50x40
+button 'Left, Middle, Right' down edges 2 @128,8 80x24
+button 'Middle and Sides' up edges 1 @208,8 80x24
+words 'Left Edge' placed 34 @20,40 100x40
+words '' placed 33 @378,40 50x40
+slider 0.350000 of 0..1 by 0.00000000 default 0.350000 @126,50 172x20
+words '30% L' placed 36 @298,50 80x20
+words 'Right Edge' placed 34 @20,80 100x40
+words '' placed 33 @378,80 50x40
+slider 0.650000 of 0..1 by 0.00000000 default 0.650000 @126,90 172x20
+words '30% R' placed 36 @298,90 80x20
+words 'Left On' placed 34 @20,120 100x40
+words '' placed 33 @378,120 50x40
+on/off on @128,130 250x20
+words 'Left Solo' placed 34 @20,160 100x40
+words '' placed 33 @378,160 50x40
+on/off off @128,170 250x20
+words 'Left Volume' placed 34 @20,200 100x40
+words 'dB' placed 33 @378,200 50x40
+slider 0.633938 of 0..1 by 0.00000000 default 0.633938 @126,210 172x20
+words '0.0' placed 36 @298,210 80x20
+words 'Middle On' placed 34 @20,240 100x40
+words '' placed 33 @378,240 50x40
+on/off on @128,250 250x20
+words 'Middle Solo' placed 34 @20,280 100x40
+words '' placed 33 @378,280 50x40
+on/off off @128,290 250x20
+words 'Middle Volume' placed 34 @20,320 100x40
+words 'dB' placed 33 @378,320 50x40
+slider 0.633938 of 0..1 by 0.00000000 default 0.633938 @126,330 172x20
+words '0.0' placed 36 @298,330 80x20
+words 'Right On' placed 34 @20,360 100x40
+words '' placed 33 @378,360 50x40
+on/off on @128,370 250x20
+words 'Right Solo' placed 34 @20,400 100x40
+words '' placed 33 @378,400 50x40
+on/off off @128,410 250x20
+words 'Right Volume' placed 34 @20,440 100x40
+words 'dB' placed 33 @378,440 50x40
+slider 0.633938 of 0..1 by 0.00000000 default 0.633938 @126,450 172x20
+words '0.0' placed 36 @298,450 80x20
+words 'Sides On' placed 34 @20,480 100x40
+words '' placed 33 @378,480 50x40
+on/off on @128,490 250x20
+words 'Sides Solo' placed 34 @20,520 100x40
+words '' placed 33 @378,520 50x40
+on/off off @128,530 250x20
+words 'Sides Volume' placed 34 @20,560 100x40
+words 'dB' placed 33 @378,560 50x40
+slider 0.210444 of 0..1 by 0.00000000 default 0.633938 @126,570 172x20
+words '-21.4' placed 36 @298,570 80x20
+== control 16 used
+nothing
+0.00000
+0.35000
+0.65000
+1.00000
+0.00000
+0.63394
+1.00000
+0.00000
+0.63394
+1.00000
+0.00000
+0.63394
+1.00000
+0.00000
+0.63394
+size 428x920
+words 'Split' placed 34 @20,0 100x40
+words '' placed 33 @378,0 50x40
+button 'Left, Middle, Right' down edges 2 @128,8 80x24
+button 'Middle and Sides' up edges 1 @208,8 80x24
+words 'Left Edge' placed 34 @20,40 100x40
+words '' placed 33 @378,40 50x40
+slider 0.350000 of 0..1 by 0.00000000 default 0.350000 @126,50 172x20
+words '30% L' placed 36 @298,50 80x20
+words 'Right Edge' placed 34 @20,80 100x40
+words '' placed 33 @378,80 50x40
+slider 0.650000 of 0..1 by 0.00000000 default 0.650000 @126,90 172x20
+words '30% R' placed 36 @298,90 80x20
+words 'Left On' placed 34 @20,120 100x40
+words '' placed 33 @378,120 50x40
+on/off on @128,130 250x20
+words 'Left Solo' placed 34 @20,160 100x40
+words '' placed 33 @378,160 50x40
+on/off off @128,170 250x20
+words 'Left Volume' placed 34 @20,200 100x40
+words 'dB' placed 33 @378,200 50x40
+slider 0.633938 of 0..1 by 0.00000000 default 0.633938 @126,210 172x20
+words '0.0' placed 36 @298,210 80x20
+words 'Middle On' placed 34 @20,240 100x40
+words '' placed 33 @378,240 50x40
+on/off on @128,250 250x20
+words 'Middle Solo' placed 34 @20,280 100x40
+words '' placed 33 @378,280 50x40
+on/off off @128,290 250x20
+words 'Middle Volume' placed 34 @20,320 100x40
+words 'dB' placed 33 @378,320 50x40
+slider 0.633938 of 0..1 by 0.00000000 default 0.633938 @126,330 172x20
+words '0.0' placed 36 @298,330 80x20
+words 'Right On' placed 34 @20,360 100x40
+words '' placed 33 @378,360 50x40
+on/off on @128,370 250x20
+words 'Right Solo' placed 34 @20,400 100x40
+words '' placed 33 @378,400 50x40
+on/off off @128,410 250x20
+words 'Right Volume' placed 34 @20,440 100x40
+words 'dB' placed 33 @378,440 50x40
+slider 0.633938 of 0..1 by 0.00000000 default 0.633938 @126,450 172x20
+words '0.0' placed 36 @298,450 80x20
+words 'Sides On' placed 34 @20,480 100x40
+words '' placed 33 @378,480 50x40
+on/off on @128,490 250x20
+words 'Sides Solo' placed 34 @20,520 100x40
+words '' placed 33 @378,520 50x40
+on/off off @128,530 250x20
+words 'Sides Volume' placed 34 @20,560 100x40
+words 'dB' placed 33 @378,560 50x40
+slider 0.633938 of 0..1 by 0.00000000 default 0.633938 @126,570 172x20
+words '0.0' placed 36 @298,570 80x20
+== changed elsewhere
+size 428x920
+words 'Split' placed 34 @20,0 100x40
+words '' placed 33 @378,0 50x40
+button 'Left, Middle, Right' up edges 2 @128,8 80x24
+button 'Middle and Sides' down edges 1 @208,8 80x24
+words 'Left Edge' placed 34 @20,40 100x40
+words '' placed 33 @378,40 50x40
+slider 1.000000 of 0..1 by 0.00000000 default 0.350000 @126,50 172x20
+words '100% R' placed 36 @298,50 80x20
+words 'Right Edge' placed 34 @20,80 100x40
+words '' placed 33 @378,80 50x40
+slider 0.000000 of 0..1 by 0.00000000 default 0.650000 @126,90 172x20
+words '100% L' placed 36 @298,90 80x20
+words 'Left On' placed 34 @20,120 100x40
+words '' placed 33 @378,120 50x40
+on/off off @128,130 250x20
+words 'Left Solo' placed 34 @20,160 100x40
+words '' placed 33 @378,160 50x40
+on/off on @128,170 250x20
+words 'Left Volume' placed 34 @20,200 100x40
+words 'dB' placed 33 @378,200 50x40
+slider 0.000000 of 0..1 by 0.00000000 default 0.633938 @126,210 172x20
+words '-60.0' placed 36 @298,210 80x20
+words 'Middle On' placed 34 @20,240 100x40
+words '' placed 33 @378,240 50x40
+on/off off @128,250 250x20
+words 'Middle Solo' placed 34 @20,280 100x40
+words '' placed 33 @378,280 50x40
+on/off on @128,290 250x20
+words 'Middle Volume' placed 34 @20,320 100x40
+words 'dB' placed 33 @378,320 50x40
+slider 0.000000 of 0..1 by 0.00000000 default 0.633938 @126,330 172x20
+words '-60.0' placed 36 @298,330 80x20
+words 'Right On' placed 34 @20,360 100x40
+words '' placed 33 @378,360 50x40
+on/off off @128,370 250x20
+words 'Right Solo' placed 34 @20,400 100x40
+words '' placed 33 @378,400 50x40
+on/off on @128,410 250x20
+words 'Right Volume' placed 34 @20,440 100x40
+words 'dB' placed 33 @378,440 50x40
+slider 0.000000 of 0..1 by 0.00000000 default 0.633938 @126,450 172x20
+words '-60.0' placed 36 @298,450 80x20
+words 'Sides On' placed 34 @20,480 100x40
+words '' placed 33 @378,480 50x40
+on/off off @128,490 250x20
+words 'Sides Solo' placed 34 @20,520 100x40
+words '' placed 33 @378,520 50x40
+on/off on @128,530 250x20
+words 'Sides Volume' placed 34 @20,560 100x40
+words 'dB' placed 33 @378,560 50x40
+slider 0.000000 of 0..1 by 0.00000000 default 0.633938 @126,570 172x20
+words '-60.0' placed 36 @298,570 80x20

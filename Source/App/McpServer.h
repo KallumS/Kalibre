@@ -16,6 +16,8 @@
 
 #pragma once
 
+#include "Sockets.h"
+#include "Threads.h"
 #include "Controller.h"
 #include "Mcp.h"
 
@@ -24,7 +26,7 @@
 namespace kal
 {
 
-class McpServer : private juce::Thread
+class McpServer : private kf::Thread
 {
 public:
     explicit McpServer (Controller&);
@@ -37,12 +39,12 @@ public:
     std::string lastError;
 
     // Where the bridge finds the port: MCP.json in Kalibre's folder.
-    static juce::File discoveryFile();
+    static kf::File discoveryFile();
     // The flag that starts the bridge instead of Kalibre.
     static constexpr const char* bridgeFlag = "--mcp";
     // What to give an agent to reach Kalibre: Claude Desktop's settings, and Claude Code's command.
-    static juce::String desktopSetup();
-    static juce::String claudeCodeSetup();
+    static kf::String desktopSetup();
+    static kf::String claudeCodeSetup();
 
     mcp::Server& protocol() { return *server; }
     // How long a request waits for the message thread: then the agent is told
@@ -52,10 +54,10 @@ public:
 private:
     Controller& c;
     std::unique_ptr<mcp::Server> server;
-    juce::StreamingSocket listener;
+    kf::StreamingSocket listener;
     int port = 0;
     void run() override;
-    void answer (juce::StreamingSocket&);
+    void answer (kf::StreamingSocket&);
     std::string onMessageThread (const std::string& body);
 };
 

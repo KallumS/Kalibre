@@ -61,12 +61,36 @@ engine (`Engines/midi-suggester/`, kind `lua-engine`, decision 0100) is run by
 `Core/Ideas` for the top bar's Random: after updating it, run the core tests
 (`ideas: Midi Suggester's engine...` and `random song: ...`).
 
-**JUCE plug-ins** (Instant Virtual Instrument, ScaleView). Their source is
-compiled into Kalibre. Instant Virtual Instrument's whole `Source` folder is
-synced and picked up by the build; ScaleView's files are listed in
-`cmake/App.cmake`, so a new one is added there. ScaleView's `ScaleModel.h` is
-also Kalibre's own chord reader (`Source/Core/ScaleModel.h`): both copies move
-together, or the two halves of the app read chords differently.
+**JUCE plug-ins** (Instant Virtual Instrument, ScaleView). Both are
+Kalibre's own copies since stage 6 (0199, layer 4), as JUCE goes. The tool
+still syncs each original into `ThirdParty/`. The originals are JUCE plug-ins,
+so since JUCE went (0199 layer 7, piece 9) nothing builds them: the tests
+hold the copies to the originals' answers kept in `Tests/App/References/ivi/`
+and `family/`. When an original changes, those answers are the original's
+before the change; record the new ones with the original built with JUCE
+outside Kalibre (or, simpler, change the copy and its kept answers together,
+saying in the commit which of the original's commits they follow).
+
+**Instant Virtual Instrument**'s copy is `Source/Engine/Ivi/`: its engine
+(the original's `Core/`, file for file, on Kalibre's buffers, FFT and
+words), `IviProcessor.cpp` (its processor and knobs, `Plugin/
+PluginProcessor.cpp` and `Parameters.cpp`) and `IviPanel.cpp` (its window,
+`Plugin/PluginEditor.cpp`, `Views.cpp` and `Theme.cpp`). When the original
+changes, make the same change in the copy (a file of the original maps to
+the file of the same name) until `Tests/App/TestIvi.cpp` passes: the
+sound to the bit, the settings to the byte, the window's layout, words and
+picture. A change those tests don't cover gets a test there first.
+
+**ScaleView** is Kalibre's own copy since stage 6 (0199, layer 4), as JUCE
+goes: `Source/Engine/ScaleViewDevice.cpp` (its processor) and
+`ScaleViewPanel.cpp` (its window). The tool still syncs the original into
+`ThirdParty/ScaleView`; its answers are kept in `Tests/App/References/family/`
+(`Tests/App/TestFamilyDevices.cpp`, "stage 6 (0199, layer 4):
+ScaleView…"). When the original changes, make the same change in the copy
+until those tests pass; a change they don't cover gets a test there first.
+Its `ScaleModel.h` is also Kalibre's own chord reader
+(`Source/Core/ScaleModel.h`), used by the copy: both copies move together,
+or the two halves of the app read chords differently.
 
 **Trombolese** is the exception: Kalibre runs a C++ translation of its Python
 model (`Source/Core/Trombolese.cpp`), checked against the Python's own renders

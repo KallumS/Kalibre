@@ -9,13 +9,16 @@
 #pragma once
 
 #include "Controller.h"
+#include "DeviceInstance.h"
 #include "Editors.h"
 #include "Theme.h"
+#include "Uikf.h"
 
 namespace kal
 {
 
-class OfflineFxView : public juce::Component
+// Kalibre's own view (kf::ui, 0197, layer 2); the plug-ins' editors and its buttons JUCE's.
+class OfflineFxView : public kf::ui::View
 {
 public:
     explicit OfflineFxView (Controller&);
@@ -25,7 +28,7 @@ public:
     void close();          // keeps their settings and lets them go
     Id shown() const { return clip; }
 
-    void paint (juce::Graphics&) override;
+    void paint (kf::draw::Canvas&) override;
     void resized() override;
 
 private:
@@ -33,16 +36,18 @@ private:
     Id clip = 0;
     struct Slot
     {
-        juce::String name;
-        std::unique_ptr<juce::AudioPluginInstance> plugin;
+        kf::String name;
+        std::unique_ptr<DeviceInstance> plugin;
         editors::Owned editor;
-        juce::Rectangle<int> natural;
+        kf::draw::IntRect natural;
     };
     std::vector<std::unique_ptr<Slot>> slots;
-    juce::Viewport viewport;
-    juce::Component strip;
+    kf::ui::View strip;                       // the plug-ins' windows, side by side
+    uikf::Children stripPart { strip };   // they're JUCE's (the plug-ins')
+    theme::Viewport viewport;                 // Kalibre's own (0197 layer 4): scrolls them
     theme::HouseButton render { "Render", "Keep these settings and render the clip through its effects." };
     theme::HouseButton done { "Done", "Keep these settings and go back to the track's plug-ins." };
+    uikf::Children jucePart { *this };
     void keepSettings();
 };
 

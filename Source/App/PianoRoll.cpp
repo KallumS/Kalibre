@@ -1,4 +1,7 @@
+#include "Maths.h"
 #include "PianoRoll.h"
+#include "Uikf.h"
+#include "OwnTypes.h"
 #include "ByLength.h"
 #include "ToolPicker.h"
 
@@ -12,7 +15,6 @@
 
 namespace kal
 {
-using namespace juce;
 
 static bool isBlack (int pitch)
 {
@@ -22,17 +24,16 @@ static bool isBlack (int pitch)
 
 PianoRoll::PianoRoll (Controller& ctrl) : c (ctrl), lanes (ctrl)
 {
-    addAndMakeVisible (lanes);
+    add (lanes);
     lanes.xOf = [this] (Tick t) { return xOf (t); };
     lanes.tickAt = [this] (float x) { return relAt (x); };
     setWantsKeyboardFocus (true);
-    setTitle ("Piano roll");
-    setDescription ("Click to add a note, right-click to remove one, drag to move or stretch. Shift-drag chooses, right-drag removes.");
+    describe (kf::ui::Role::none, "Piano roll", "Click to add a note, right-click to remove one, drag to move or stretch. Shift-drag chooses, right-drag removes.");
     timeline.pixelsPerTick = 0.12;
     c.addChangeListener (this);
     startTimerHz (30);
     // The playhead on every refresh of the screen, at its place between ticks and blocks (0121).
-    vblank = std::make_unique<VBlankAttachment> (this, [this]
+    onEachFrame ([this]
     {
         if (! c.engine.isPlaying()) return;
         const float x = playheadX();
@@ -56,29 +57,29 @@ int PianoRoll::articulationHeight() const
 // and never so much that fewer than 160 points of notes remain.
 int PianoRoll::velocityHeight() const
 {
-    return jlimit (theme::px (32), theme::px (64), (getHeight() - rulerHeight() - articulationHeight()) / 5);
+    return kf::limit (theme::px (32), theme::px (64), (getHeight() - rulerHeight() - articulationHeight()) / 5);
 }
 
 int PianoRoll::ccHeight() const
 {
     const int left = getHeight() - rulerHeight() - velocityHeight() - articulationHeight();
-    return lanes.heightFor (jmax (0, jmin (left / 3, left - theme::px (160))));
+    return lanes.heightFor (kf::largest (0, kf::smallest (left / 3, left - theme::px (160))));
 }
 
-Rectangle<int> PianoRoll::noteArea() const
+kf::draw::IntRect PianoRoll::noteArea() const
 {
-    return getLocalBounds().withTrimmedLeft (keyboardWidth()).withTrimmedTop (rulerHeight())
+    return uikf::area (*this).withTrimmedLeft (keyboardWidth()).withTrimmedTop (rulerHeight())
                            .withTrimmedBottom (velocityHeight() + articulationHeight() + ccHeight());
 }
 
-Rectangle<int> PianoRoll::velocityArea() const
+kf::draw::IntRect PianoRoll::velocityArea() const
 {
-    return getLocalBounds().withTrimmedLeft (keyboardWidth()).withTrimmedBottom (ccHeight()).removeFromBottom (velocityHeight());
+    return uikf::area (*this).withTrimmedLeft (keyboardWidth()).withTrimmedBottom (ccHeight()).removeFromBottom (velocityHeight());
 }
 
-Rectangle<int> PianoRoll::articulationArea() const
+kf::draw::IntRect PianoRoll::articulationArea() const
 {
-    return getLocalBounds().withTrimmedLeft (keyboardWidth()).withTrimmedBottom (velocityHeight() + ccHeight()).removeFromBottom (articulationHeight());
+    return uikf::area (*this).withTrimmedLeft (keyboardWidth()).withTrimmedBottom (velocityHeight() + ccHeight()).removeFromBottom (articulationHeight());
 }
 
 Tick PianoRoll::base() const
@@ -90,7 +91,7 @@ Tick PianoRoll::base() const
 float PianoRoll::xOf (Tick rel) const { return (float) keyboardWidth() + timeline.x (base() + rel); }
 Tick PianoRoll::relAt (float x) const { return timeline.tick (x - (float) keyboardWidth()) - base(); }
 float PianoRoll::yOf (int pitch) const { return (float) rulerHeight() + (scrollPitch - (float) pitch) * rowHeight; }
-int PianoRoll::pitchAt (float y) const { return jlimit (0, 127, (int) std::ceil (scrollPitch - (y - (float) rulerHeight()) / rowHeight)); }
+int PianoRoll::pitchAt (float y) const { return kf::limit (0, 127, (int) std::ceil (scrollPitch - (y - (float) rulerHeight()) / rowHeight)); }
 
 void PianoRoll::showClip()
 {
@@ -100,14 +101,14 @@ void PianoRoll::showClip()
     const auto area = noteArea();
     if (area.getWidth() > 0)
     {
-        timeline.pixelsPerTick = jlimit (0.005, 2.0, (double) area.getWidth() * 0.95 / (double) jmax<Tick> (PPQ, clip->length));
+        timeline.pixelsPerTick = kf::limit (0.005, 2.0, (double) area.getWidth() * 0.95 / (double) kf::largest<Tick> (PPQ, clip->length));
         timeline.startTick = (double) clip->start - (double) PPQ * 0.0;
     }
     int lo = 127, hi = 0;
     for (auto& n : clip->midi.notes) { lo = std::min (lo, n.pitch); hi = std::max (hi, n.pitch); }
     if (lo > hi) { lo = 48; hi = 72; }
     const float rows = (float) area.getHeight() / rowHeight;
-    scrollPitch = jlimit (rows, 127.0f, (float) (lo + hi) * 0.5f + rows * 0.5f);
+    scrollPitch = kf::limit (rows, 127.0f, (float) (lo + hi) * 0.5f + rows * 0.5f);
     seenClip = 0;
     followChanges();   // remembers where the notes are, without scrolling
     repaint();
@@ -154,32 +155,38 @@ void PianoRoll::followChanges()
     float top = scrollPitch;
     if ((float) high > top || (float) low < top - rows + 1)
         top = ((float) (high - low) + 5 >= rows || (float) high > top) ? (float) high + 2 : (float) low - 2 + rows - 1;
-    scrollPitch = jlimit (rows, 127.0f, top);
+    scrollPitch = kf::limit (rows, 127.0f, top);
 }
 
 void PianoRoll::resized()
 {
     if (shownClip != c.selectedClip) showClip();
     lanes.gutter = keyboardWidth();
-    lanes.setBounds (getLocalBounds().removeFromBottom (ccHeight()));
+    uikf::place (lanes, uikf::area (*this).removeFromBottom (ccHeight()));
 }
 
-void PianoRoll::changeListenerCallback (ChangeBroadcaster*)
+void PianoRoll::changeListenerCallback (kf::ChangeBroadcaster*)
 {
     if (shownClip != c.selectedClip) showClip();
     else followChanges();
-    lanes.setBounds (getLocalBounds().removeFromBottom (ccHeight()));
+    uikf::place (lanes, uikf::area (*this).removeFromBottom (ccHeight()));
     lanes.repaint();
     repaint();
 }
 
 void PianoRoll::timerCallback()
 {
-    if (c.engine.isPlaying()) repaint (noteArea());
+    if (c.engine.isPlaying()) repaint (noteArea().toFloat());
 }
 
 //==============================================================================
-void PianoRoll::paint (Graphics& g)
+void PianoRoll::paint (kf::draw::Canvas& canvas)
+{
+    Pen pen (canvas);
+    draw (pen);
+}
+
+void PianoRoll::draw (Pen& g)
 {
     g.fillAll (theme::roll);
     const Track* owner = nullptr;
@@ -194,7 +201,7 @@ void PianoRoll::paint (Graphics& g)
     {
         const float y = yOf (p);
         if (y > (float) area.getBottom() || y + rowHeight < (float) area.getY()) continue;
-        Colour row = isBlack (p) ? theme::rowBlack : theme::rowWhite;
+        kf::draw::Colour row = isBlack (p) ? theme::rowBlack : theme::rowWhite;
         if (scale.highlight)
         {
             if (harmony::isRoot (scale, p)) row = theme::rowRoot;
@@ -215,7 +222,7 @@ void PianoRoll::paint (Graphics& g)
     if (range.known())
     {
         g.setColour (theme::veil());
-        const float top = jmax ((float) area.getY(), yOf (range.high)), bottom = jmin ((float) area.getBottom(), yOf (range.low) + rowHeight);
+        const float top = kf::largest ((float) area.getY(), yOf (range.high)), bottom = kf::smallest ((float) area.getBottom(), yOf (range.low) + rowHeight);
         if (top > (float) area.getY()) g.fillRect ((float) area.getX(), (float) area.getY(), (float) area.getWidth(), top - (float) area.getY());
         if (bottom < (float) area.getBottom()) g.fillRect ((float) area.getX(), bottom, (float) area.getWidth(), (float) area.getBottom() - bottom);
     }
@@ -237,7 +244,7 @@ void PianoRoll::paint (Graphics& g)
         }
         g.setColour (theme::text);
         g.setFont (theme::font (theme::smallPoints));
-        g.drawText (String (bar + 1), (int) ((float) keyboardWidth() + timeline.x (start)) + 3, 0, 40, rulerHeight(), Justification::centredLeft, false);
+        g.drawText (kf::String (bar + 1), (int) ((float) keyboardWidth() + timeline.x (start)) + 3, 0, 40, rulerHeight(), kf::draw::centredLeft, false);
     }
     g.setColour (theme::ground);
     g.fillRect (0, 0, keyboardWidth(), rulerHeight());
@@ -248,23 +255,23 @@ void PianoRoll::paint (Graphics& g)
         g.setFont (theme::font());
         g.drawFittedText (clip ? "This is an audio clip. Choose a MIDI clip to edit its notes."
                                : "Choose a MIDI clip, or double-click an empty lane to make one.",
-                          area.reduced (20), Justification::centred, 3);
+                          area.reduced (20), kf::draw::centred, 3);
     }
     else
     {
         // Outside the clip, faint.
         g.setColour (theme::veil());
-        g.fillRect (Rectangle<float> ((float) area.getX(), (float) area.getY(), jmax (0.0f, xOf (clip->offset) - (float) area.getX()), (float) area.getHeight()));
-        g.fillRect (Rectangle<float> (xOf (clip->offset + clip->length), (float) area.getY(), (float) area.getRight(), (float) area.getHeight()));
+        g.fillRect (kf::draw::Rect ((float) area.getX(), (float) area.getY(), kf::largest (0.0f, xOf (clip->offset) - (float) area.getX()), (float) area.getHeight()));
+        g.fillRect (kf::draw::Rect (xOf (clip->offset + clip->length), (float) area.getY(), (float) area.getRight(), (float) area.getHeight()));
 
         g.saveState();
         g.reduceClipRegion (area);
         const auto& notes = clip->midi.notes;
-        const auto trackCol = track ? Colour (track->colour) : theme::control;
+        const auto trackCol = track ? kf::draw::Colour (track->colour) : theme::control;
         // What each note is in its chord, when shown (0157): again only when the song or the clip changed.
         if (c.showChordTones)
         {
-            const auto stamp = ((juce::uint64) c.changeCount << 32) ^ ((juce::uint64) c.project.nextId << 8) ^ (juce::uint64) clip->id;
+            const auto stamp = ((std::uint64_t) c.changeCount << 32) ^ ((std::uint64_t) c.project.nextId << 8) ^ (std::uint64_t) clip->id;
             if (stamp != tonesFor) { tones = notetools::chordTones (c.project, clip->id); tonesFor = stamp; }
         }
         else tonesFor = 0;
@@ -275,12 +282,15 @@ void PianoRoll::paint (Graphics& g)
             bool moving = false;
             if (preview.notes.count (n.id))
             {
-                if (preview.action == roll::Action::MoveNotes) { shown.start += preview.dt; shown.pitch = jlimit (0, 127, shown.pitch + preview.dPitch); moving = true; }
+                if (preview.action == roll::Action::MoveNotes) { shown.start += preview.dt; shown.pitch = kf::limit (0, 127, shown.pitch + preview.dPitch); moving = true; }
                 if (preview.action == roll::Action::ResizeNotes) { shown.start += preview.dStart; shown.length += preview.dEnd - preview.dStart; }
             }
             const bool chosen = c.selectedNotes.count (n.id) > 0 || (gesture && gesture->selection().count (n.id) && preview.action != roll::Action::Select);
             const bool doomed = preview.action == roll::Action::RemoveNotes && preview.notes.count (n.id);
-            auto r = Rectangle<float> (xOf (shown.start), yOf (shown.pitch) + 1.0f, jmax (3.0f, xOf (shown.end()) - xOf (shown.start) - 1.0f), rowHeight - 2.0f);
+            auto r = kf::draw::Rect (xOf (shown.start), yOf (shown.pitch) + 1.0f, kf::largest (3.0f, xOf (shown.end()) - xOf (shown.start) - 1.0f), rowHeight - 2.0f);
+            // Only what can be seen (0196): a clip of 100,000 notes drew every one, a
+            // frame a second. Two points spare for the outline's half outside the note.
+            if (! r.expanded (2.0f).intersects (area.toFloat())) continue;
             const float shade = 0.55f + 0.45f * (float) shown.velocity / 127.0f;
             // A muted note (decision 0092) is hollow: its outline only.
             const bool hollow = shown.muted && ! chosen && ! doomed;
@@ -301,21 +311,21 @@ void PianoRoll::paint (Graphics& g)
             float badgeWidth = 0;
             if (const auto tone = shownTones.find (n.id); c.showChordTones && tone != shownTones.end() && r.getWidth() > 14 && rowHeight >= 9)
             {
-                g.setFont (theme::font (jmin (10.0f, rowHeight - 2)));
-                const auto label = String (tone->second);
-                badgeWidth = jmin (r.getWidth() - 2, (float) GlyphArrangement::getStringWidthInt (g.getCurrentFont(), label) + 6.0f);
-                auto badge = Rectangle<float> (r.getRight() - badgeWidth - 1, r.getY() + 1, badgeWidth, r.getHeight() - 2);
+                g.setFont (theme::font (kf::smallest (10.0f, rowHeight - 2)));
+                const auto label = kf::String (tone->second);
+                badgeWidth = kf::smallest (r.getWidth() - 2, (float) kf::draw::textWidthInt (label, g.getCurrentFont()) + 6.0f);
+                auto badge = kf::draw::Rect (r.getRight() - badgeWidth - 1, r.getY() + 1, badgeWidth, r.getHeight() - 2);
                 g.setColour (theme::ground);   // words are 7:1 on the ground in every theme
                 g.fillRoundedRectangle (badge, 2.0f);
                 const bool extension = label.containsAnyOf ("19") || label.startsWith ("#1") || label == "6";
                 g.setColour (extension ? theme::textSecondary : theme::text);
-                g.drawText (label, badge.toNearestInt(), Justification::centred, false);
+                g.drawText (label, badge.toNearestInt(), kf::draw::centred, false);
             }
             if (rowHeight >= 11 && r.getWidth() - badgeWidth > 26)
             {
                 g.setColour (hollow ? theme::text : theme::ink);
-                g.setFont (theme::font (jmin (11.0f, rowHeight - 2)));
-                g.drawText (String (harmony::noteName (scale, shown.pitch)), r.withTrimmedRight (badgeWidth).reduced (3, 0).toNearestInt(), Justification::centredLeft, false);
+                g.setFont (theme::font (kf::smallest (11.0f, rowHeight - 2)));
+                g.drawText (kf::String (harmony::noteName (scale, shown.pitch)), r.withTrimmedRight (badgeWidth).reduced (3, 0).toNearestInt(), kf::draw::centredLeft, false);
             }
             if (moving && preview.action == roll::Action::CopyNotes) {}
         }
@@ -330,7 +340,8 @@ void PianoRoll::paint (Graphics& g)
                     const Tick a = pass + n.start;
                     if (a >= clip->offset + clip->length) continue;
                     const Tick b = std::min ({ a + n.length, pass + clip->loopLength, clip->offset + clip->length });
-                    g.fillRoundedRectangle (Rectangle<float> (xOf (a), yOf (n.pitch) + 1.0f, jmax (3.0f, xOf (b) - xOf (a) - 1.0f), rowHeight - 2.0f), 2.0f);
+                    if (xOf (a) > (float) area.getRight() + 2.0f || xOf (a) + kf::largest (3.0f, xOf (b) - xOf (a) - 1.0f) < (float) area.getX() - 2.0f) continue;
+                    g.fillRoundedRectangle (kf::draw::Rect (xOf (a), yOf (n.pitch) + 1.0f, kf::largest (3.0f, xOf (b) - xOf (a) - 1.0f), rowHeight - 2.0f), 2.0f);
                 }
             g.setColour (theme::edge);
             for (Tick pass = clip->loopLength; pass < clip->offset + clip->length; pass += clip->loopLength)
@@ -341,7 +352,7 @@ void PianoRoll::paint (Graphics& g)
             for (auto& n : notes)
                 if (preview.notes.count (n.id))
                 {
-                    auto r = Rectangle<float> (xOf (n.start + preview.dt), yOf (n.pitch + preview.dPitch) + 1.0f, jmax (3.0f, xOf (n.end()) - xOf (n.start) - 1.0f), rowHeight - 2.0f);
+                    auto r = kf::draw::Rect (xOf (n.start + preview.dt), yOf (n.pitch + preview.dPitch) + 1.0f, kf::largest (3.0f, xOf (n.end()) - xOf (n.start) - 1.0f), rowHeight - 2.0f);
                     g.setColour (theme::accent.withAlpha (0.6f));
                     g.fillRoundedRectangle (r, 2.0f);
                 }
@@ -349,7 +360,7 @@ void PianoRoll::paint (Graphics& g)
         {
             auto& n = preview.added;
             g.setColour (theme::accent);
-            g.fillRoundedRectangle (Rectangle<float> (xOf (n.start), yOf (n.pitch) + 1.0f, jmax (3.0f, xOf (n.end()) - xOf (n.start) - 1.0f), rowHeight - 2.0f), 2.0f);
+            g.fillRoundedRectangle (kf::draw::Rect (xOf (n.start), yOf (n.pitch) + 1.0f, kf::largest (3.0f, xOf (n.end()) - xOf (n.start) - 1.0f), rowHeight - 2.0f), 2.0f);
         }
         g.restoreState();
         paintRuns (g);
@@ -358,7 +369,7 @@ void PianoRoll::paint (Graphics& g)
         g.reduceClipRegion (area);
         if (preview.showArea)
         {
-            auto r = Rectangle<float>::leftTopRightBottom (xOf (preview.areaFrom), yOf (preview.areaHi), xOf (preview.areaTo), yOf (preview.areaLo) + rowHeight);
+            auto r = kf::draw::Rect::leftTopRightBottom (xOf (preview.areaFrom), yOf (preview.areaHi), xOf (preview.areaTo), yOf (preview.areaLo) + rowHeight);
             g.setColour ((preview.action == roll::Action::RemoveNotes ? theme::warn : theme::accent).withAlpha (0.15f));
             g.fillRect (r);
             g.setColour (preview.action == roll::Action::RemoveNotes ? theme::warn : theme::accent);
@@ -378,19 +389,19 @@ void PianoRoll::paint (Graphics& g)
             for (auto& n : notes)
             {
                 if (n.expression.empty() && c.selectedNotes.count (n.id) == 0) continue;
-                Path line;
-                const int steps = jmax (2, (int) ((xOf (n.end()) - xOf (n.start)) / 3.0f));
+                kf::draw::Path line;
+                const int steps = kf::largest (2, (int) ((xOf (n.end()) - xOf (n.start)) / 3.0f));
                 for (int k = 0; k <= steps; ++k)
                 {
                     const Tick at = n.length * k / steps;
                     const auto e = mpe::expressionAt (n, at);
                     const double v = laneKind == 200 ? 0.5 + e.bend / 24.0 : laneKind == 201 ? e.pressure : e.timbre;
                     const float x = xOf (n.start + at);
-                    const float y = (float) va.getBottom() - 3 - (float) (va.getHeight() - 6) * (float) jlimit (0.0, 1.0, v);
+                    const float y = (float) va.getBottom() - 3 - (float) (va.getHeight() - 6) * (float) kf::limit (0.0, 1.0, v);
                     if (k == 0) line.startNewSubPath (x, y); else line.lineTo (x, y);
                 }
                 g.setColour (c.selectedNotes.count (n.id) ? theme::accent : trackCol);
-                g.strokePath (line, PathStrokeType (1.5f));
+                g.strokePath (line, kf::draw::Stroke (1.5f));
             }
             if (laneKind == 200)
             {
@@ -403,7 +414,7 @@ void PianoRoll::paint (Graphics& g)
             // A controller: a held line between its values.
             const auto type = laneKind == 128 ? EventType::PitchBend : laneKind == 129 ? EventType::ChannelPressure : EventType::Controller;
             const double full = laneKind == 128 ? 16383.0 : 127.0;
-            Path line;
+            kf::draw::Path line;
             bool started = false;
             float lastY = 0;
             for (auto& ev : clip->midi.events)
@@ -420,7 +431,7 @@ void PianoRoll::paint (Graphics& g)
             }
             if (started) line.lineTo ((float) va.getRight(), lastY);
             g.setColour (trackCol);
-            g.strokePath (line, PathStrokeType (1.5f));
+            g.strokePath (line, kf::draw::Stroke (1.5f));
             if (laneKind == 128)
             {
                 g.setColour (theme::rule);
@@ -452,7 +463,7 @@ void PianoRoll::paint (Graphics& g)
                 {
                     const float mid = (float) va.getCentreY();
                     const float y = mid - (float) (va.getHeight() / 2 - 4) * (float) v / top;
-                    g.fillRect (x, jmin (y, mid), 3.0f, std::abs (mid - y));
+                    g.fillRect (x, kf::smallest (y, mid), 3.0f, std::abs (mid - y));
                     g.fillEllipse (x - 2.0f, y - 3.5f, 7.0f, 7.0f);
                 }
                 else
@@ -465,8 +476,8 @@ void PianoRoll::paint (Graphics& g)
                 if (kind != noteopt::Kind::Velocity && noteopt::notPlain (kind, v) && x - lastLabel > (float) theme::px (40))
                 {
                     g.setColour (theme::text);
-                    g.drawText (noteopt::format (kind, v), Rectangle<float> (x + 6.0f, (float) va.getY() + 3.0f, (float) theme::px (40), 14.0f).toNearestInt(),
-                                Justification::topLeft, false);
+                    g.drawText (noteopt::format (kind, v), kf::draw::Rect (x + 6.0f, (float) va.getY() + 3.0f, (float) theme::px (40), 14.0f).toNearestInt(),
+                                kf::draw::topLeft, false);
                     lastLabel = x;
                 }
             }
@@ -489,7 +500,7 @@ void PianoRoll::paint (Graphics& g)
                 if (byLengthPick) if (auto it = picked.find (n.id); it != picked.end()) index = it->second;
                 if (index < 0 || ! map || index >= (int) map->articulations.size()) continue;
                 const auto& art = map->articulations[(size_t) index];
-                auto r = Rectangle<float> (xOf (n.start), (float) aa.getY() + 2, jmax (16.0f, xOf (n.end()) - xOf (n.start) - 1), (float) aa.getHeight() - 4);
+                auto r = kf::draw::Rect (xOf (n.start), (float) aa.getY() + 2, kf::largest (16.0f, xOf (n.end()) - xOf (n.start) - 1), (float) aa.getHeight() - 4);
                 if (byLengthPick)
                 {
                     g.setColour (articulationFill (art));
@@ -502,13 +513,13 @@ void PianoRoll::paint (Graphics& g)
                     g.fillRoundedRectangle (r, 3.0f);
                     g.setColour (theme::text);
                 }
-                g.drawFittedText (String (art.name), r.toNearestInt().reduced (3, 0), Justification::centredLeft, 1, 0.6f);
+                g.drawFittedText (kf::String (art.name), r.toNearestInt().reduced (3, 0), kf::draw::centredLeft, 1, 0.6f);
             }
         }
     }
 
     // The keyboard.
-    auto kb = Rectangle<int> (0, rulerHeight(), keyboardWidth(), area.getHeight());
+    auto kb = kf::draw::IntRect (0, rulerHeight(), keyboardWidth(), area.getHeight());
     g.saveState();
     g.reduceClipRegion (kb);
     for (int p = 0; p < 128; ++p)
@@ -527,8 +538,8 @@ void PianoRoll::paint (Graphics& g)
         if (p % 12 == 0 || (rowHeight >= 14 && ! black))
         {
             g.setColour (black ? theme::text : theme::ink);
-            g.setFont (theme::font (jmin (11.0f, rowHeight)));
-            g.drawText (String (harmony::noteName (scale, p)), Rectangle<float> (2.0f, y, (float) keyboardWidth() - 6, rowHeight).toNearestInt(), Justification::centredRight, false);
+            g.setFont (theme::font (kf::smallest (11.0f, rowHeight)));
+            g.drawText (kf::String (harmony::noteName (scale, p)), kf::draw::Rect (2.0f, y, (float) keyboardWidth() - 6, rowHeight).toNearestInt(), kf::draw::centredRight, false);
         }
     }
     g.restoreState();
@@ -536,9 +547,9 @@ void PianoRoll::paint (Graphics& g)
     g.fillRect (0, lanesTop() - velocityHeight() - articulationHeight(), keyboardWidth(), velocityHeight() + articulationHeight());
     g.setColour (theme::textSecondary);
     g.setFont (theme::font (theme::smallPoints));
-    g.drawFittedText (laneName() + ui::u8 (" \xe2\x96\xbe"), Rectangle<int> (0, lanesTop() - velocityHeight(), keyboardWidth(), velocityHeight()).reduced (4), Justification::topLeft, 3);
+    g.drawFittedText (laneName() + ui::u8 (" \xe2\x96\xbe"), kf::draw::IntRect (0, lanesTop() - velocityHeight(), keyboardWidth(), velocityHeight()).reduced (4), kf::draw::topLeft, 3);
     if (articulationHeight() > 0)
-        g.drawText ("Artic.", Rectangle<int> (0, lanesTop() - velocityHeight() - articulationHeight(), keyboardWidth(), articulationHeight()).reduced (4, 0), Justification::centredLeft, false);
+        g.drawText ("Artic.", kf::draw::IntRect (0, lanesTop() - velocityHeight() - articulationHeight(), keyboardWidth(), articulationHeight()).reduced (4, 0), kf::draw::centredLeft, false);
 
     // The playhead.
     if (c.engine.isPlaying() && clip)
@@ -550,12 +561,17 @@ void PianoRoll::paint (Graphics& g)
             g.fillRect (x - 0.5f, 0.0f, 2.0f, (float) getHeight());
         }
     }
-    if (hasKeyboardFocus (false))
-        theme::drawFocusRing (g, getLocalBounds().toFloat(), 2.0f);
+    if (hasKeyboardFocus())
+    {
+        // theme::drawFocusRing's, onto the pen.
+        g.setColour (theme::focusRing);
+        const auto w = (float) theme::focusRingWidth;
+        g.drawRoundedRectangle (uikf::area (*this).toFloat().reduced (w * 0.5f), 2.0f, w);
+    }
 }
 
 //==============================================================================
-roll::Pointer PianoRoll::pointerFor (const MouseEvent& e) const
+roll::Pointer PianoRoll::pointerFor (const uikf::Event& e) const
 {
     roll::Pointer p;
     p.tick = relAt ((float) e.x);
@@ -584,8 +600,9 @@ roll::Settings PianoRoll::settings() const
     return s;
 }
 
-void PianoRoll::mouseDown (const MouseEvent& e)
+void PianoRoll::mouseDown (const kf::ui::Mouse& m)
 {
+    const uikf::Event e (m);
     grabKeyboardFocus();
     toolDrag.reset();
     // Control-right-click: the toolbox (decision 0092). Control-click alone stays the Mac's right-click.
@@ -629,8 +646,9 @@ void PianoRoll::mouseDown (const MouseEvent& e)
     repaint();
 }
 
-void PianoRoll::mouseDrag (const MouseEvent& e)
+void PianoRoll::mouseDrag (const kf::ui::Mouse& m)
 {
+    const uikf::Event e (m);
     if (toolDrag) { toolDragTo (e); return; }
     if (velocityDrag) { if (laneKind >= 0) drawLaneValue (e); else setVelocityAt (e); return; }
     if (e.y < rulerHeight() && ! gesture) { c.locate (c.snapTick (base() + relAt ((float) e.x))); return; }
@@ -645,13 +663,14 @@ void PianoRoll::mouseDrag (const MouseEvent& e)
             if (preview.notes.count (n.id)) { c.engine.audition (c.focusTrack, n.pitch + preview.dPitch, 90, 0.15); break; }
     // The view scrolls when dragging past its edge.
     const auto area = noteArea();
-    if (e.y < area.getY()) scrollPitch = jmin (127.0f, scrollPitch + 1);
-    if (e.y > area.getBottom()) scrollPitch = jmax ((float) area.getHeight() / rowHeight, scrollPitch - 1);
+    if (e.y < area.getY()) scrollPitch = kf::smallest (127.0f, scrollPitch + 1);
+    if (e.y > area.getBottom()) scrollPitch = kf::largest ((float) area.getHeight() / rowHeight, scrollPitch - 1);
     repaint();
 }
 
-void PianoRoll::mouseUp (const MouseEvent& e)
+void PianoRoll::mouseUp (const kf::ui::Mouse& m)
 {
+    const uikf::Event e (m);
     if (toolDrag) { toolUp (e); return; }
     if (velocityDrag)
     {
@@ -739,14 +758,14 @@ void PianoRoll::commit (const roll::Outcome& o)
     c.viewChanged();
 }
 
-void PianoRoll::setVelocityAt (const MouseEvent& e)
+void PianoRoll::setVelocityAt (const uikf::Event& e)
 {
     auto* clip = c.clip();
     if (! clip) return;
     const auto va = velocityArea();
     const auto kind = noteKind();
     const double v = noteopt::lowest (kind) + (noteopt::highest (kind) - noteopt::lowest (kind))
-                   * jlimit (0.0, 1.0, (double) (va.getBottom() - 2 - e.y) / (va.getHeight() - 6));
+                   * kf::limit (0.0, 1.0, (double) (va.getBottom() - 2 - e.y) / (va.getHeight() - 6));
     // The note under the pointer, or every chosen note when the pointer is over one of them.
     const Tick at = relAt ((float) e.x);
     const Tick reach = timeline.ticksFor (4.0f);
@@ -761,7 +780,7 @@ void PianoRoll::setVelocityAt (const MouseEvent& e)
     repaint();
 }
 
-String PianoRoll::laneName() const
+kf::String PianoRoll::laneName() const
 {
     switch (laneKind)
     {
@@ -776,13 +795,13 @@ String PianoRoll::laneName() const
         case 200: return "Note Bend (MPE)";
         case 201: return "Note Pressure (MPE)";
         case 202: return "Note Slide (MPE)";
-        default:  return "CC " + String (laneKind);
+        default:  return "CC " + kf::String (laneKind);
     }
 }
 
-Colour PianoRoll::articulationFill (const Articulation& art)
+kf::draw::Colour PianoRoll::articulationFill (const Articulation& art)
 {
-    return art.colour ? theme::underWords (Colour (art.colour)) : theme::raised;
+    return art.colour ? theme::underWords (kf::draw::Colour (art.colour)) : theme::raised;
 }
 
 void PianoRoll::clearLane()
@@ -827,7 +846,7 @@ void PianoRoll::clearLane()
 
 void PianoRoll::laneMenu()
 {
-    PopupMenu m;
+    kf::ui::Menu m;
     if (laneKind >= 0)
     {
         m.addItem ("Clear Lane", [this] { clearLane(); });
@@ -844,10 +863,10 @@ void PianoRoll::laneMenu()
         laneKind = saved;
         m.addItem (name, true, laneKind == k, [this, k] { laneKind = k; repaint(); });
     }
-    PopupMenu more;
+    kf::ui::Menu more;
     for (int cc = 0; cc < 128; ++cc)
         if (cc != 1 && cc != 2 && cc != 7 && cc != 11 && cc != 64)
-            more.addItem ("CC " + String (cc), true, laneKind == cc, [this, cc] { laneKind = cc; repaint(); });
+            more.addItem ("CC " + kf::String (cc), true, laneKind == cc, [this, cc] { laneKind = cc; repaint(); });
     m.addSubMenu ("Other Controllers", more);
     // Each note's own expression, for MPE tracks (decision 0042).
     m.addSeparator();
@@ -862,12 +881,12 @@ void PianoRoll::laneMenu()
     // The track's articulation map (decision 0072): with one, the articulation lane shows above.
     m.addSeparator();
     m.addSubMenu ("Articulation Map", articulationMenu());
-    m.showMenuAsync (PopupMenu::Options());
+    uikf::show (m);
 }
 
-PopupMenu PianoRoll::articulationMenu()
+kf::ui::Menu PianoRoll::articulationMenu()
 {
-    PopupMenu maps;
+    kf::ui::Menu maps;
     const auto* t = const_cast<Controller&> (c).focus();
     const Id track = c.focusTrack;
     const bool can = t && t->holdsClips();
@@ -876,11 +895,11 @@ PopupMenu PianoRoll::articulationMenu()
         c.apply ("Articulation Map", [track] (Project& p) { if (auto* x = p.track (track)) x->articulationMap = 0; });
         resized();
     });
-    StringArray inSong;
+    std::vector<kf::String> inSong;
     for (auto& map : c.project.articulationMaps)
     {
-        inSong.add (String (map.name));
-        maps.addItem (String (map.name), can, t && t->articulationMap == map.id, [this, track, map]
+        inSong.push_back (map.name);
+        maps.addItem (kf::String (map.name), can, t && t->articulationMap == map.id, [this, track, map]
         {
             c.useArticulationMap (track, map);
             resized();
@@ -891,24 +910,23 @@ PopupMenu PianoRoll::articulationMenu()
     Folder top;
     for (auto& map : c.articulationLibrary())
     {
-        if (map.folder.empty() && inSong.contains (String (map.name))) continue;
+        if (map.folder.empty() && kf::contains (inSong, map.name)) continue;
         auto* at = &top;
-        StringArray parts;
-        parts.addTokens (String (map.folder), "/", {});
-        parts.removeEmptyStrings();
+        auto parts = kf::fromTokens (map.folder, "/", "");
+        kf::removeEmptyStrings (parts);
         for (auto& part : parts) at = &at->folders[part.toStdString()];
         at->maps.push_back (map);
     }
-    std::function<void (PopupMenu&, const Folder&)> fill = [&] (PopupMenu& into, const Folder& f)
+    std::function<void (kf::ui::Menu&, const Folder&)> fill = [&] (kf::ui::Menu& into, const Folder& f)
     {
         for (auto& [name, inner] : f.folders)
         {
-            PopupMenu sub;
+            kf::ui::Menu sub;
             fill (sub, inner);
-            into.addSubMenu (String (name), sub, can);
+            into.addSubMenu (kf::String (name), sub, can);
         }
         for (auto& map : f.maps)
-            into.addItem (String (map.name), can, false, [this, track, map]
+            into.addItem (kf::String (map.name), can, false, [this, track, map]
             {
                 c.useArticulationMap (track, map);
                 resized();
@@ -924,7 +942,7 @@ PopupMenu PianoRoll::articulationMenu()
     return maps;
 }
 
-void PianoRoll::drawLaneValue (const MouseEvent& e)
+void PianoRoll::drawLaneValue (const uikf::Event& e)
 {
     auto* clip = c.clip();
     if (! clip) return;
@@ -932,10 +950,10 @@ void PianoRoll::drawLaneValue (const MouseEvent& e)
     if (laneKind >= 200)
     {
         // A note's expression, for the notes sounding there (the chosen ones, if any are).
-        const Tick step = jmax<Tick> (PPQ / 32, c.grid / 4);
-        const Tick tick = jmax<Tick> (0, (relAt ((float) e.x) / step) * step);
-        const double v = jlimit (0.0, 1.0, (double) (va.getBottom() - 3 - e.y) / (va.getHeight() - 6));
-        const Tick from = lastLaneTick < 0 ? tick : jmin (lastLaneTick, tick), to = lastLaneTick < 0 ? tick : jmax (lastLaneTick, tick);
+        const Tick step = kf::largest<Tick> (PPQ / 32, c.grid / 4);
+        const Tick tick = kf::largest<Tick> (0, (relAt ((float) e.x) / step) * step);
+        const double v = kf::limit (0.0, 1.0, (double) (va.getBottom() - 3 - e.y) / (va.getHeight() - 6));
+        const Tick from = lastLaneTick < 0 ? tick : kf::smallest (lastLaneTick, tick), to = lastLaneTick < 0 ? tick : kf::largest (lastLaneTick, tick);
         for (auto& n : clip->midi.notes)
         {
             if (tick < n.start || tick >= n.end()) continue;
@@ -962,10 +980,10 @@ void PianoRoll::drawLaneValue (const MouseEvent& e)
     }
     const auto type = laneKind == 128 ? EventType::PitchBend : laneKind == 129 ? EventType::ChannelPressure : EventType::Controller;
     const int full = laneKind == 128 ? 16383 : 127;
-    const Tick step = jmax<Tick> (PPQ / 32, c.grid / 4);
-    const Tick tick = jmax<Tick> (0, (relAt ((float) e.x) / step) * step);
-    const Tick from = lastLaneTick < 0 ? tick : jmin (lastLaneTick, tick);
-    const Tick to = lastLaneTick < 0 ? tick : jmax (lastLaneTick, tick);
+    const Tick step = kf::largest<Tick> (PPQ / 32, c.grid / 4);
+    const Tick tick = kf::largest<Tick> (0, (relAt ((float) e.x) / step) * step);
+    const Tick from = lastLaneTick < 0 ? tick : kf::smallest (lastLaneTick, tick);
+    const Tick to = lastLaneTick < 0 ? tick : kf::largest (lastLaneTick, tick);
     auto& evs = clip->midi.events;
     // What was there is replaced from the last point to this one; a right-drag only erases.
     evs.erase (std::remove_if (evs.begin(), evs.end(), [&] (const MidiEvent& ev)
@@ -980,7 +998,7 @@ void PianoRoll::drawLaneValue (const MouseEvent& e)
         ev.type = type;
         ev.number = laneKind;
         ev.channel = 0;
-        ev.value = jlimit (0, full, roundToInt ((double) full * (va.getBottom() - 3 - e.y) / (va.getHeight() - 6)));
+        ev.value = kf::limit (0, full, kf::roundToInt ((double) full * (va.getBottom() - 3 - e.y) / (va.getHeight() - 6)));
         evs.push_back (ev);
         edit::sortNotes (clip->midi);
     }
@@ -994,20 +1012,21 @@ void PianoRoll::articulationMenu (const Note& n)
     const auto* map = t ? c.project.articulationMap (t->articulationMap) : nullptr;
     if (! map) return;
     std::set<Id> ids = c.selectedNotes.count (n.id) ? c.selectedNotes : std::set<Id> { n.id };
-    PopupMenu m;
+    kf::ui::Menu m;
     m.addItem ("None", true, n.articulation < 0, [this, ids] { c.apply ("Articulation", [&] (Project& p) { edit::setArticulation (p, c.selectedClip, ids, -1); }); });
     for (size_t i = 0; i < map->articulations.size(); ++i)
-        m.addItem (String (map->articulations[i].name), true, n.articulation == (int) i, [this, ids, i]
+        m.addItem (kf::String (map->articulations[i].name), true, n.articulation == (int) i, [this, ids, i]
         {
             c.apply ("Articulation", [&] (Project& p) { edit::setArticulation (p, c.selectedClip, ids, (int) i); });
         });
-    m.showMenuAsync (PopupMenu::Options());
+    uikf::show (m);
 }
 
-void PianoRoll::mouseMove (const MouseEvent& e)
+void PianoRoll::mouseMove (const kf::ui::Mouse& m)
 {
+    const uikf::Event e (m);
     const auto* clip = c.project.clip (c.selectedClip);
-    if (! clip || ! noteArea().contains (e.getPosition())) { c.hover (0); setMouseCursor (MouseCursor::NormalCursor); return; }
+    if (! clip || ! noteArea().contains (e.getPosition())) { c.hover (0); setMouseCursor (kf::ui::Cursor::Kind::normal); return; }
     roll::Zone zone;
     const auto* note = roll::noteAt (clip->midi.notes, relAt ((float) e.x), pitchAt ((float) e.y), timeline.ticksFor ((float) theme::px (6)), &zone);
     // The note under the pointer, for the message line (0070).
@@ -1016,65 +1035,68 @@ void PianoRoll::mouseMove (const MouseEvent& e)
     {
         // A run's end to drag, its line to move, or empty space to draw a new one.
         const auto part = runAt (e.getPosition()).second;
-        setMouseCursor (part == RunStart || part == RunEnd ? MouseCursor::CrosshairCursor
-                        : part == RunLine ? MouseCursor::DraggingHandCursor : toolicons::cursor (tools::Tool::Run));
+        setMouseCursor (part == RunStart || part == RunEnd ? kf::ui::Cursor (kf::ui::Cursor::Kind::crosshair)
+                        : part == RunLine ? kf::ui::Cursor (kf::ui::Cursor::Kind::draggingHand) : toolicons::cursor (tools::Tool::Run));
         return;
     }
     if (c.rollTool.tool != tools::Tool::Select) { setMouseCursor (toolicons::cursor (c.rollTool.tool)); return; }
-    if (chosenRunHandleAt (e.getPosition()).first != 0) { setMouseCursor (MouseCursor::CrosshairCursor); return; }   // a chosen run's end
+    if (chosenRunHandleAt (e.getPosition()).first != 0) { setMouseCursor (kf::ui::Cursor (kf::ui::Cursor::Kind::crosshair)); return; }   // a chosen run's end
     if (note)
-        setMouseCursor (zone == roll::Zone::Body ? MouseCursor::DraggingHandCursor : MouseCursor::LeftRightResizeCursor);
-    else setMouseCursor (MouseCursor::NormalCursor);
+        setMouseCursor (zone == roll::Zone::Body ? kf::ui::Cursor (kf::ui::Cursor::Kind::draggingHand) : kf::ui::Cursor (kf::ui::Cursor::Kind::leftRightResize));
+    else setMouseCursor (kf::ui::Cursor::Kind::normal);
 }
 
-void PianoRoll::mouseExit (const MouseEvent&) { c.hover (0); }
+void PianoRoll::mouseExit (const kf::ui::Mouse&) { c.hover (0); }
 
-void PianoRoll::mouseWheelMove (const MouseEvent& e, const MouseWheelDetails& w)
+void PianoRoll::mouseWheel (const kf::ui::Mouse& m, const kf::ui::Wheel& w)
 {
+    const uikf::Event e (m);
     if (e.mods.isCommandDown() || e.mods.isCtrlDown())
         timeline.zoomAround ((float) (e.x - keyboardWidth()), w.deltaY > 0 ? 1.15 : 1 / 1.15);
     else if (e.mods.isAltDown())
-        rowHeight = jlimit (6.0f, 28.0f, rowHeight + (w.deltaY > 0 ? 1.0f : -1.0f));
+        rowHeight = kf::limit (6.0f, 28.0f, rowHeight + (w.deltaY > 0 ? 1.0f : -1.0f));
     else
     {
         if (std::abs (w.deltaX) > 0.0f || e.mods.isShiftDown())
             timeline.startTick = std::max (0.0, timeline.startTick - (e.mods.isShiftDown() ? w.deltaY : w.deltaX) * 40.0 / timeline.pixelsPerTick);
         if (! e.mods.isShiftDown())
-            scrollPitch = jlimit ((float) noteArea().getHeight() / rowHeight, 127.0f, scrollPitch + w.deltaY * 12.0f);
+            scrollPitch = kf::limit ((float) noteArea().getHeight() / rowHeight, 127.0f, scrollPitch + w.deltaY * 12.0f);
     }
     repaint();
 }
 
-void PianoRoll::mouseMagnify (const MouseEvent& e, float s)
+void PianoRoll::mouseMagnify (const kf::ui::Mouse& m, float s)
 {
+    const uikf::Event e (m);
     timeline.zoomAround ((float) (e.x - keyboardWidth()), s);
     repaint();
 }
 
-bool PianoRoll::keyPressed (const KeyPress& k)
+bool PianoRoll::keyPressed (const kf::ui::Key& k)
 {
+    using K = kf::ui::Key;
     auto* clip = c.clip();
     if (! clip) return false;
     const auto ids = c.selectedNotes;
     const Id cid = c.selectedClip;
-    const int code = k.getKeyCode();
-    const bool shift = k.getModifiers().isShiftDown();
-    if (code == KeyPress::deleteKey || code == KeyPress::backspaceKey) { c.deleteSelection(); return true; }
-    if (code == KeyPress::upKey || code == KeyPress::downKey)
+    const int code = k.code();
+    const bool shift = k.modifiers().isShiftDown();
+    if (code == K::deleteForward || code == K::backspace) { c.deleteSelection(); return true; }
+    if (code == K::up || code == K::down)
     {
         if (ids.empty()) return false;
-        const int d = (code == KeyPress::upKey ? 1 : -1) * (shift ? 12 : 1);
+        const int d = (code == K::up ? 1 : -1) * (shift ? 12 : 1);
         c.apply ("Transpose", [=] (Project& p) { edit::transpose (p, cid, ids, d); });
         return true;
     }
-    if (code == KeyPress::leftKey || code == KeyPress::rightKey)
+    if (code == K::left || code == K::right)
     {
         if (ids.empty()) return false;
-        const Tick d = (code == KeyPress::rightKey ? 1 : -1) * (shift ? c.project.tempo.meterAt (c.cursor).barTicks() : c.grid);
+        const Tick d = (code == K::right ? 1 : -1) * (shift ? c.project.tempo.meterAt (c.cursor).barTicks() : c.grid);
         c.apply ("Move Notes", [=] (Project& p) { edit::moveNotes (p, cid, ids, d, 0); });
         return true;
     }
-    if (code == KeyPress::escapeKey)
+    if (code == K::escape)
     {
         if (! c.selectedNotes.empty()) { c.selectedNotes.clear(); c.viewChanged(); return true; }
         giveAwayKeyboardFocus();

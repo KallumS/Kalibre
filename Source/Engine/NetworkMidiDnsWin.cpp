@@ -8,10 +8,11 @@
 #ifndef WIN32_LEAN_AND_MEAN
  #define WIN32_LEAN_AND_MEAN
 #endif
+#include "System.h"
 #include <windows.h>
 #include <windns.h>
 
-#include <juce_core/juce_core.h>
+#include "Text.h"
 
 #include <string>
 
@@ -45,13 +46,23 @@ void withdraw()
     registered = false;
 }
 
-bool announce (const juce::String& name, int port)
+// UTF-8 to Windows' own wide text.
+static std::wstring wide (const kf::String& s)
+{
+    const std::string u = s.toStdString();
+    const int n = MultiByteToWideChar (CP_UTF8, 0, u.data(), (int) u.size(), nullptr, 0);
+    std::wstring w ((size_t) n, L'\0');
+    if (n > 0) MultiByteToWideChar (CP_UTF8, 0, u.data(), (int) u.size(), w.data(), n);
+    return w;
+}
+
+bool announce (const kf::String& name, int port)
 {
     withdraw();
     // "Kalibre on PC._apple-midi._udp.local", on this computer's own .local name.
-    const juce::String service = name + "._apple-midi._udp.local";
-    const juce::String host = juce::SystemStats::getComputerName() + ".local";
-    instance = DnsServiceConstructInstance (service.toWideCharPointer(), host.toWideCharPointer(), nullptr, nullptr, (WORD) port, 0, 0, 0, nullptr, nullptr);
+    const std::wstring service = wide (name + "._apple-midi._udp.local");
+    const std::wstring host = wide (kf::system::computerName() + ".local");
+    instance = DnsServiceConstructInstance (service.c_str(), host.c_str(), nullptr, nullptr, (WORD) port, 0, 0, 0, nullptr, nullptr);
     if (instance == nullptr) return false;
     DNS_SERVICE_REGISTER_REQUEST request {};
     request.Version = DNS_QUERY_REQUEST_VERSION1;

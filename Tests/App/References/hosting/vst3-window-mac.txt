@@ -1,0 +1,3 @@
+size 400x300
+resizable 1
+bigger 461x337

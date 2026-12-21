@@ -20,39 +20,41 @@
 
 #pragma once
 
-#include <juce_core/juce_core.h>
+#include "Files.h"
+#include "Clock.h"
+
 
 #include <optional>
 
 namespace kal::crash
 {
 
-void install (const juce::File& folder, const juce::String& version);
+void install (const kf::File& folder, const kf::String& version);
 // In a plug-in's helper (0192, layer 4): a crash written to `report`, the file Kalibre
 // named when it started the helper, saying the helper's plug-in (crashcontext::helperPlugin).
 // Its name isn't one of Kalibre's own ("Kalibre Plug-in Crash …"), so the next start
 // doesn't take it for a crash of Kalibre's.
-void installForHelper (const juce::File& report, const juce::String& version);
+void installForHelper (const kf::File& report, const kf::String& version);
 // Its first line's what, in words: "a bad memory access".
-juce::String what (const juce::File& report);
-juce::File folder();     // Application Support/Kalibre/Crash Reports
+kf::String what (const kf::File& report);
+kf::File folder();     // Application Support/Kalibre/Crash Reports
 
 // Reports written after `since`, newest first.
-juce::Array<juce::File> since (const juce::File& folder, juce::Time since);
+std::vector<kf::File> since (const kf::File& folder, kf::Time since);
 // Its first lines, in words: "a bad memory access, in Riffer".
-juce::String summary (const juce::File& report);
+kf::String summary (const kf::File& report);
 
 // Kalibre is running: noted, so the next start knows if it ended unexpectedly.
 // Returns when the last run started if it didn't end by quitting (else nullopt).
-std::optional<juce::Time> markRunning (const juce::File& folder);
+std::optional<kf::Time> markRunning (const kf::File& folder);
 // Kalibre is quitting as asked.
-void markQuit (const juce::File& folder);
+void markQuit (const kf::File& folder);
 // Where the system keeps its own crash reports: ~/Library/Logs/DiagnosticReports on the Mac.
-juce::File systemReports();
+kf::File systemReports();
 // The system's newest report of a Kalibre crash since `since` (not a helper's: one
 // whose parent is Kalibre, 0192), turned into one of
 // Kalibre's in `folder` (what went wrong in Kalibre's words, the crashed thread's
 // calls, and the system's file copied beside it); none: a missing File.
-juce::File bringInSystemReport (const juce::File& folder, const juce::File& systemFolder, juce::Time since, const juce::String& version);
+kf::File bringInSystemReport (const kf::File& folder, const kf::File& systemFolder, kf::Time since, const kf::String& version);
 
 } // namespace kal::crash

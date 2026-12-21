@@ -23,12 +23,12 @@
 
 #pragma once
 
+#include "AudioBuffer.h"
+#include "Processor.h"
 #include "ClipLauncher.h"
 #include "Model.h"
 #include "Swap.h"
 
-#include <juce_audio_formats/juce_audio_formats.h>
-#include <juce_audio_processors/juce_audio_processors.h>
 
 #include <array>
 #include <atomic>
@@ -40,7 +40,8 @@ namespace kal
 
 PluginRef clipLauncherRef();
 
-class ClipLauncherProcessor : public juce::AudioPluginInstance
+// Kalibre's own processor (stage 6, 0199 layer 3), held by its DeviceInstance.
+class ClipLauncherProcessor : public kf::audio::Processor
 {
 public:
     ClipLauncherProcessor();
@@ -52,50 +53,43 @@ public:
     const launcher::Grid& grid() const { return current; }
     // The grid as given: sounds that changed are read, the rest kept. A clip whose
     // file can't be read stays, silent; `problems` says why.
-    void setGrid (launcher::Grid, juce::StringArray* problems = nullptr);
+    void setGrid (launcher::Grid, std::vector<kf::String>* problems = nullptr);
     bool loaded (int column, int row) const;          // its sound is in memory
     // A sound file into a slot, its length in beats from its tempo or the song's. One undo step.
-    void dropFile (int column, int row, const juce::String& path);
+    void dropFile (int column, int row, const kf::String& path);
     // Where the song is now, for the window: playing, and the quarter note.
     bool songPlaying() const { return playingNow.load(); }
     double songPpq() const { return ppqNow.load(); }
     std::function<void()> onGridChanged;              // its window's
 
     // Set by the app. An edit as one undo step; without it, done at once.
-    static std::function<void (ClipLauncherProcessor&, const juce::String& label, std::function<void()> change)> edit;
+    static std::function<void (ClipLauncherProcessor&, const kf::String& label, std::function<void()> change)> edit;
     // A clip from the arrangement dropped on a slot: rendered to audio and put there.
     static std::function<void (ClipLauncherProcessor&, Id clip, int column, int row)> dropClip;
     // The song's tempo where the cursor is (a dropped sample with no tempo of its own takes it).
     static std::function<double()> songBpm;
-    static std::function<void (const juce::String&, bool warning)> say;
-    void perform (const juce::String& label, std::function<void()> change);
+    static std::function<void (const kf::String&, bool warning)> say;
+    void perform (const kf::String& label, std::function<void()> change);
 
     //==========================================================================
-    const juce::String getName() const override { return "Clip Launcher"; }
-    void fillInPluginDescription (juce::PluginDescription&) const override;
+    kf::String getName() const override { return "Clip Launcher"; }
+    Layout layout() const override { return { 0, 2 }; }
+    Description describe() const override;
     void prepareToPlay (double, int) override;
-    void releaseResources() override {}
     void reset() override;
-    void processBlock (juce::AudioBuffer<float>&, juce::MidiBuffer&) override;
+    void processBlock (kf::audio::Buffer<float>&, kf::midi::Buffer&) override;
     double getTailLengthSeconds() const override { return 0.0; }
     bool acceptsMidi() const override { return true; }
     bool producesMidi() const override { return false; }
-    bool hasEditor() const override { return true; }
-    juce::AudioProcessorEditor* createEditor() override;
-    int getNumPrograms() override { return 1; }
-    int getCurrentProgram() override { return 0; }
-    void setCurrentProgram (int) override {}
-    const juce::String getProgramName (int) override { return {}; }
-    void changeProgramName (int, const juce::String&) override {}
-    void getStateInformation (juce::MemoryBlock&) override;
-    void setStateInformation (const void*, int) override;
+    std::vector<std::uint8_t> getState() const override;
+    void setState (const std::uint8_t*, std::size_t) override;
 
     // A sound file read whole, at `rate`, stereo; at most `maxSeconds` long.
-    static std::shared_ptr<const juce::AudioBuffer<float>> readSound (const juce::String& path, double rate, juce::String& error,
+    static std::shared_ptr<const kf::audio::Buffer<float>> readSound (const kf::String& path, double rate, kf::String& error,
                                                                       double* sourceSeconds = nullptr, double maxSeconds = 180.0);
 
 private:
-    using Sound = std::shared_ptr<const juce::AudioBuffer<float>>;
+    using Sound = std::shared_ptr<const kf::audio::Buffer<float>>;
 
     // What the audio thread plays, made whole on the message thread.
     struct Data
@@ -121,9 +115,10 @@ private:
     std::atomic<double> ppqNow { 0.0 };
 
     void post();
-    void render (const Data&, juce::AudioBuffer<float>&, int from, int n, double ppq, double perSample, bool playing);
+    void render (const Data&, int from, int n, double ppq, double perSample, bool playing);
 
-    JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (ClipLauncherProcessor)
+    ClipLauncherProcessor (const ClipLauncherProcessor&) = delete;
+    ClipLauncherProcessor& operator= (const ClipLauncherProcessor&) = delete;
 };
 
 } // namespace kal

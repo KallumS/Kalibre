@@ -1,0 +1,5 @@
+no yes no no started yes priority 0 named "Kalibre test" own id yes message thread no stop at start no stop no stopped yes yes no again yes
+no yes no no started yes priority 0 named "Kalibre test" own id yes message thread no stop at start no stop no stopped yes yes no again yes
+no yes no no started yes priority 0 named "Kalibre test" own id yes message thread no stop at start no stop no stopped yes yes no again yes
+no yes no no started yes priority 0 named "Kalibre test" own id yes message thread no stop at start no stop no stopped yes yes no again yes
+no yes no no started yes priority 0 named "Kalibre test" own id yes message thread no stop at start no stop no stopped yes yes no again yes

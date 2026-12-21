@@ -3,11 +3,13 @@
     docs/framework/vst3-host.md).
 
     Straight on the VST3 standard's interfaces (the SDK's headers, MIT
-    licensed, as they come with JUCE), not through JUCE's hosting: the module
-    loaded by hand on each system, the component and its controller made,
-    joined and kept in step, and the plug-in given as a
-    juce::AudioPluginInstance, as the CLAP host is (0021), so the engine and
-    the stand-in treat it as any other.
+    licensed, Kalibre's copy in ThirdParty/), not through JUCE's hosting: the
+    module loaded by hand on each system, the component and its controller
+    made, joined and kept in step, and the plug-in given as Kalibre's own
+    device (DeviceInstance), as the CLAP and AU hosts are, so the engine and
+    the stand-in treat it as any other. No JUCE in it but its window's frame
+    (DevicePanel, until the windows are Kalibre's own); the message thread
+    held as JUCE's hosting holds it (kf::messages::MessageThreadLock).
 
     Where JUCE's hosting makes a choice the plug-in can hear (MIDI turned into
     events and controller changes, parameters sent at the block's start, the
@@ -20,22 +22,40 @@
 */
 #pragma once
 
-#include <juce_audio_processors/juce_audio_processors.h>
+#include "PluginDescription.h"
+#include "DeviceInstance.h"
+
+#include <optional>
+#include <vector>
 
 namespace kal::vst3
 {
 // The plug-in a description names (a .vst3 file, the class by its name),
 // hosted by Kalibre's own code. Message thread.
-std::unique_ptr<juce::AudioPluginInstance> create (const juce::PluginDescription&, double sampleRate, int blockSize,
-                                                   juce::String& error);
+std::unique_ptr<DeviceInstance> create (const kf::plugins::Description&, double sampleRate, int blockSize,
+                                        kf::String& error);
 
 // True for an instance made by create().
-bool isOwn (const juce::AudioPluginInstance&);
+bool isOwn (DeviceInstance&);   // a device played by Kalibre's own hosting of this format
 
-// Whether Kalibre opens VST3 plug-ins with this, not with JUCE's hosting. Not
-// yet by default: only once its parity list (docs/framework/vst3-host.md) is
-// all green. On with KALIBRE_OWN_HOSTING=vst3 in the environment, or by a
-// test; a helper is told Kalibre's choice when it opens its plug-in.
+// Whether Kalibre opens VST3 plug-ins with this: always, unless a test asks for
+// JUCE's to compare with (the test program's own, Tests/App/JucePlayed.h; nothing: back to
+// Kalibre's); a helper is told the choice when it opens its plug-in.
+// KALIBRE_JUCE_HOSTING is gone (0199 layer 7, piece 5c).
 bool chosen();
-void choose (bool);
+void choose (std::optional<bool>);
+
+// Finding them (stage 6, 0199 layer 4), as JUCE's VST3 scan finds and describes
+// them, to the letter: the .vst3 files in VST3_PATH and the usual folders;
+// each one's plug-ins, from its moduleinfo.json when it has one, else by
+// loading it and asking (`readInfoFile` false: always by loading, for the
+// tests). A plug-in's identifiers, names, kind and channels as JUCE's are,
+// so the list and songs know it either way. Message thread.
+std::vector<kf::String> findFiles();
+bool mightBe (const kf::String& fileOrIdentifier);
+std::vector<kf::plugins::Description> describe (const kf::String& file, bool readInfoFile = true);
+// From its moduleinfo.json alone: empty if it has none (nothing is loaded).
+std::vector<kf::plugins::Description> describeFromInfoFile (const kf::String& file);
+bool needsRescanning (const kf::plugins::Description&);   // its file changed since
+bool stillExists (const kf::plugins::Description&);
 } // namespace kal::vst3

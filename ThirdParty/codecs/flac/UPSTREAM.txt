@@ -1,0 +1,7 @@
+Upstream: https://xiph.org/flac (downloads.xiph.org/releases/flac/flac-1.5.0.tar.xz)
+Version: 1.5.0
+
+The release's own files that libFLAC needs, unchanged, in its own folders:
+include/FLAC/, include/share/, src/libFLAC/ and src/share/win_utf8_io/, and
+COPYING.Xiph, libFLAC's licence. Kalibre builds them in two pieces
+(Source/Framework/codecs/KfFlac.c and KfFlacEncoder.c), its settings first.

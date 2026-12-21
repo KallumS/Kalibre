@@ -19,8 +19,10 @@
 #pragma once
 
 #include "Model.h"
+#include "Messages.h"
+#include "PluginFormats.h"
+#include "PluginList.h"
 
-#include <juce_audio_processors/juce_audio_processors.h>
 
 #include <atomic>
 #include <functional>
@@ -30,23 +32,24 @@
 
 namespace kal
 {
+namespace lv2 { class World; }   // Lv2Host.h
 
-class PluginManager : private juce::Timer
+class PluginManager : private kf::Timer
 {
 public:
     // `folder` holds the saved list; empty means Application Support/Kalibre.
-    explicit PluginManager (juce::File folder = {});
+    explicit PluginManager (kf::File folder = {});
     ~PluginManager() override;
 
-    juce::AudioPluginFormatManager& formats() { return formatManager; }
-    juce::KnownPluginList& known() { return list; }
+    const PluginFormats& formats() const { return formatList; }
+    kf::plugins::List& known() { return list; }
 
     // Scans every format's usual folders for what's new. `progress` is told
     // what is being looked at (0-1) and called with 1 and a summary when done.
-    using Progress = std::function<void (float, const juce::String&)>;
+    using Progress = std::function<void (float, const kf::String&)>;
     void scan (Progress);
     // Scans these files (format name, file or identifier) again, whatever is known of them.
-    void rescan (const std::vector<std::pair<juce::String, juce::String>>& files, Progress);
+    void rescan (const std::vector<std::pair<kf::String, kf::String>>& files, Progress);
     bool scanning() const { return worker != nullptr; }
     void cancelScan();
 
@@ -54,32 +57,32 @@ public:
     enum class Reason { Crashed, TookTooLong, WouldNotOpen, TurnedOff };
     struct Blocked
     {
-        juce::String format, file;
+        kf::String format, file;
         Reason reason = Reason::Crashed;
-        juce::String detail;                              // "signal 6", the error, ...
-        std::vector<juce::PluginDescription> types;       // what it held, when turned off by hand
+        kf::String detail;                                // "signal 6", the error, ...
+        std::vector<kf::plugins::Description> types;       // what it held, when turned off by hand
     };
     std::vector<Blocked> blocked() const;
-    bool isBlocked (const juce::String& file) const { return list.getBlacklistedFiles().contains (file); }
-    static juce::String describe (Reason);
+    bool isBlocked (const kf::String& file) const { return list.isBlacklisted (file); }
+    static kf::String describe (Reason);
 
     // Turning off by hand keeps what the file held, so turning it on needs no scan.
-    void turnOff (const juce::String& format, const juce::String& file);
-    void turnOn (const juce::String& file);     // a crashed one is scanned again instead (rescan)
+    void turnOff (const kf::String& format, const kf::String& file);
+    void turnOn (const kf::String& file);       // a crashed one is scanned again instead (rescan)
     // Forgets a file: it's looked at again by the next scan.
-    void forget (const juce::String& file);
+    void forget (const kf::String& file);
     // Forgets the plug-ins uninstalled since they were scanned (0186), listed or turned
     // off, and returns their names. One on a drive that isn't connected is kept.
     // Kalibre does this as it opens and as every scan starts.
-    juce::StringArray forgetUninstalled();
+    std::vector<kf::String> forgetUninstalled();
 
-    std::unique_ptr<juce::AudioPluginInstance> create (const PluginRef&, double sampleRate, int blockSize,
-                                                       juce::String& error);
+    // A device of Kalibre's own (0199 layer 7, piece 5c, step 4, part 3).
+    std::unique_ptr<DeviceInstance> create (const PluginRef&, double sampleRate, int blockSize, kf::String& error);
 
-    static PluginRef refFor (const juce::PluginDescription&);
-    static bool descriptionFor (const PluginRef&, juce::PluginDescription&);
+    static PluginRef refFor (const kf::plugins::Description&);
+    static bool descriptionFor (const PluginRef&, kf::plugins::Description&);
     // What a plug-in's description says it is, before anything Kalibre has learned.
-    static DeviceRole roleFor (const juce::PluginDescription&);
+    static DeviceRole roleFor (const kf::plugins::Description&);
 
     // What the helper found when it opened the plug-in: whether it sends
     // MIDI, and its audio channels. Instruments like Riffer are MIDI
@@ -90,21 +93,21 @@ public:
         bool sendsMidi = false, midiEffect = false;
         int audioIns = 0, audioOuts = 0;
     };
-    Traits traitsOf (const juce::PluginDescription&) const;
-    bool sendsMidi (const juce::PluginDescription& d) const { return traitsOf (d).sendsMidi; }
+    Traits traitsOf (const kf::plugins::Description&) const;
+    bool sendsMidi (const kf::plugins::Description& d) const { return traitsOf (d).sendsMidi; }
     // The role Kalibre files a plug-in under: the user's choice, else what
     // the helper learned, else its description.
-    DeviceRole roleOf (const juce::PluginDescription&) const;
+    DeviceRole roleOf (const kf::plugins::Description&) const;
     // File a plug-in under a role by hand, or (nullopt) as Kalibre would.
-    void fileAs (const juce::PluginDescription&, std::optional<DeviceRole>);
-    bool filedByHand (const juce::PluginDescription&) const;
+    void fileAs (const kf::plugins::Description&, std::optional<DeviceRole>);
+    bool filedByHand (const kf::plugins::Description&) const;
     // Plug-ins scanned before Kalibre learned their traits: Scan looks at them again.
     int needingAnotherLook() const;
-    void setTraits (const juce::PluginDescription&, Traits);   // tests
+    void setTraits (const kf::plugins::Description&, Traits);   // tests
 
     void save();
-    juce::File listFile() const { return file; }
-    juce::File logFile() const { return file.getSiblingFile ("Plug-in Scan.log"); }
+    kf::File listFile() const { return file; }
+    kf::File logFile() const { return file.getSiblingFile ("Plug-in Scan.log"); }
 
     // The Random Settings Report (decision 0104): every scanned plug-in's controls,
     // read by opening each in the helper again, so one that crashes can't close
@@ -112,49 +115,58 @@ public:
     // message thread with every plug-in, in the list's order.
     struct Control
     {
-        juce::String name, unit;
-        int category = 0;               // juce::AudioProcessorParameter::Category
+        kf::String name, unit;
+        int category = 0;               // JUCE's AudioProcessorParameter::Category's number (0: an ordinary one)
         bool automatable = true, meta = false, bypass = false;
     };
     struct PluginControls
     {
-        juce::PluginDescription type;
+        kf::plugins::Description type;
         std::vector<Control> controls;
-        juce::String problem;           // why it couldn't be read
+        kf::String problem;             // why it couldn't be read
     };
     void readControls (Progress, std::function<void (std::vector<PluginControls>)> done);
     bool readingControls() const { return controlsReader != nullptr; }
-    static std::vector<Control> controlsOf (juce::AudioProcessor&);
+    static std::vector<Control> controlsOf (DeviceInstance&);
 
     // The helper. main() hands over when the first argument is workerFlag:
     //   Kalibre --kalibre-scan <format> <file or identifier> <result file> [controls]
     static constexpr const char* workerFlag = "--kalibre-scan";
     static int runWorker (int argc, char* argv[]);
-    // Every format, in the app and in the helper. Tests add their own here.
-    static void addFormats (juce::AudioPluginFormatManager&);
-    static std::function<void (juce::AudioPluginFormatManager&)>& extraFormats();
+    // Every format, in the app and in the helper (Kalibre's own, 0199 layer 7,
+    // piece 5c). Tests add their own here.
+    static PluginFormats makeFormats (std::shared_ptr<lv2::World>&);
+    static std::function<void (PluginFormats&)>& extraFormats();
     // How long a plug-in may take to be looked at before it's given up on.
     int timeoutMs = 120000;
     // The program run as the helper: this one, unless a test says otherwise.
-    juce::File helper;
+    kf::File helper;
+
+    // What a scan would look at now: each format's plug-ins, less those turned
+    // off or known and up to date. Nothing is opened.
+    struct Item { kf::String format, file, name; };
+    std::vector<Item> wouldScan() const;
 
 private:
-    juce::AudioPluginFormatManager formatManager;
-    juce::KnownPluginList list;
-    juce::File file;
-    std::map<juce::String, Blocked> reasons;      // by file; only blacklisted files
-    std::map<juce::String, Traits> traits;        // by description's identifier string
-    std::map<juce::String, DeviceRole> filed;     // by hand, by identifier string
-    juce::CriticalSection saveLock;
+    PluginFormats formatList;
+    // Kalibre's own LV2 hosting's lilv world (Lv2Host.h), the manager's own as JUCE's LV2
+    // format is its format manager's: made with it on Linux; on the Mac, which lists no
+    // LV2s, when one is first opened. None on Windows.
+    std::shared_ptr<lv2::World> lv2World;
+    kf::plugins::List list;
+    kf::File file;
+    std::map<kf::String, Blocked> reasons;        // by file; only blacklisted files
+    std::map<kf::String, Traits> traits;          // by description's identifier string
+    std::map<kf::String, DeviceRole> filed;       // by hand, by identifier string
+    std::recursive_mutex saveLock;
 
-    struct Item { juce::String format, file, name; };
     struct Result
     {
         Item item;
         bool ok = false;
         Reason reason = Reason::Crashed;
-        juce::String detail;
-        std::vector<juce::PluginDescription> types;
+        kf::String detail;
+        std::vector<kf::plugins::Description> types;
         std::vector<Traits> traits;
     };
     class Worker;
@@ -167,8 +179,8 @@ private:
     std::mutex resultsLock;
     std::vector<Result> results;
     size_t total = 0, done = 0;
-    juce::String current;
-    juce::StringArray newlyBlocked, uninstalled;
+    kf::String current;
+    std::vector<kf::String> newlyBlocked, uninstalled;
     int found = 0;
     Progress onProgress;
 
@@ -176,9 +188,9 @@ private:
     void apply (const Result&);
     void finish (bool cancelled);
     void timerCallback() override;
-    void loadFrom (const juce::XmlElement&);
-    bool lacksTraits (const juce::String& file) const;
-    bool stillInstalled (const juce::PluginDescription&);
+    void loadFrom (const kf::XmlElement&);
+    bool lacksTraits (const kf::String& file) const;
+    bool stillInstalled (const kf::plugins::Description&);
     void importPedal();
 };
 

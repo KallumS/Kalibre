@@ -1,0 +1,7 @@
+knobs 4
+'Pitch Scale' 0.5 [0]
+'Smoothness' 0.172413796 [8]
+'Spectral Coherence' 1 [On]
+'Preserve Transients' 1 [On]
+sound 2 x 71936 a94d0e9ae995fcb3
+state 204.hAGaoMGcv.y0AHv.DTfAGfPBJr.CM3.WsEla0YVXiQWcxUlbTQVXzE1UyUmXzkGbk4kbk4FYkIWKwUWXrkFc4QEc4AWYWYWYxMWZu4FUtEVakIQXvAGaOAAK...............A....APza++O....AAA.......XvO.B......G7Cf..fDtUGcvAweRDVclgGD.fUUtQWZzwVYjgvEjjRL.UTSRckgK1njTB.......DP..........7....................Pm

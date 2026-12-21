@@ -1,0 +1,7 @@
+knobs 4
+'Dry/Wet Mix' 0.5 [50]
+'Delay Time' 0.499974996 [1]
+'Feedback' 0.75025022 [50]
+'Lowpass Cutoff Frequency' 0.680127025 [15000]
+sound 2 x 71936 f5af230ceba1e063
+state 183.hAGaoMGcv.i0AHv.DTfAGfPBJr.CT4VXsUFWsEla0YVXiQWcxUlbTQVXzEFUzkGbkc0b0IFc4AWYWYWYxMWZu4FVU4FcoQGakQlDgAGbr8DDr...............D.....fPLB......A7Cf......f.BgD......LfQpAF.RDVclgmDjUFa4AA.HTgFmvRL4DjRO42fHB.......DP..........z....................fh

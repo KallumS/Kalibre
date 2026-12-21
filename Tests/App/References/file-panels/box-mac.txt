@@ -1,0 +1,2 @@
+content 0,0 598x498 | browser 0,27 598x425 | Open 508,462 74x26 shown yes on no | Cancel 426,462 66x26 shown yes on yes | New Folder 16,462 95x26 shown no on yes
+content 0,0 598x498 | browser 0,27 598x425 | Save 513,462 69x26 shown yes on yes | Cancel 431,462 66x26 shown yes on yes | New Folder 16,462 95x26 shown yes on yes

@@ -1,5 +1,11 @@
+#include "Maths.h"
+#include "Screens.h"
+#include "BuiltFor.h"   // KF_MAC, KF_WINDOWS, KF_LINUX (0199 layer 7)
 #include "BattlePass.h"
+#include "SettingsWindow.h"
+#include "OwnTypes.h"
 #include "Folders.h"
+#include "Programs.h"
 #include "Editors.h"
 #include "LuaTool.h"
 #include "Song.h"
@@ -12,7 +18,6 @@
 
 namespace kal
 {
-using namespace juce;
 
 namespace
 {
@@ -25,7 +30,7 @@ namespace
 Controller* ctl = nullptr;
 std::unique_ptr<Project> working;   // between Undo_BeginBlock and Undo_EndBlock
 int undoDepth = 0;
-juce::uint32 keysSeen = 0;
+std::uint32_t keysSeen = 0;
 
 Project& song() { return working ? *working : ctl->project; }
 
@@ -41,7 +46,7 @@ Track* trackAt (lua_State* L, int i)
 }
 
 // A change to the song: inside an undo block, to the block's copy; outside, one undo step.
-void change (const String& label, std::function<void (Project&)> f)
+void change (const kf::String& label, std::function<void (Project&)> f)
 {
     if (working) f (*working);
     else ctl->apply (label, std::move (f));
@@ -85,14 +90,14 @@ int r_GetPlayState (lua_State* L)
 int r_GetCursorPosition (lua_State* L) { lua_pushnumber (L, song().tempo.secondsAt (ctl->cursor)); return 1; }
 int r_GetMousePosition (lua_State* L)
 {
-    const auto m = Desktop::getInstance().getMainMouseSource().getScreenPosition().roundToInt();
+    const auto m = kf::ui::pointerNow().roundToInt();
     lua_pushinteger (L, m.x);
     lua_pushinteger (L, m.y);
     return 2;
 }
 // js_ReaScriptAPI's: Kalibre is "REAPER" when it's the app in front, as the battle pass asks.
 int r_GetMainHwnd (lua_State* L) { lua_pushlightuserdata (L, handle (1)); return 1; }
-int r_JS_Window_GetForeground (lua_State* L) { lua_pushlightuserdata (L, handle (Process::isForegroundProcess() ? 1 : 2)); return 1; }
+int r_JS_Window_GetForeground (lua_State* L) { lua_pushlightuserdata (L, handle (kf::ui::inFront() ? 1 : 2)); return 1; }
 int r_JS_Window_GetParent (lua_State* L) { lua_pushnil (L); return 1; }
 int r_JS_Window_GetTitle (lua_State* L) { lua_pushstring (L, ""); return 1; }
 // The keyboard: a key down since the last look, standing for anything Kalibre counts as
@@ -113,10 +118,10 @@ int r_GetProjectName (lua_State* L)
 int r_GetResourcePath (lua_State* L) { lua_pushstring (L, BattlePass::resourceFolder().getFullPathName().toRawUTF8()); return 1; }
 int r_RecursiveCreateDirectory (lua_State* L)
 {
-    lua_pushinteger (L, File (String::fromUTF8 (luaL_checkstring (L, 1))).createDirectory().wasOk() ? 1 : 0);
+    lua_pushinteger (L, kf::File (kf::String::fromUTF8 (luaL_checkstring (L, 1))).createDirectory().wasOk() ? 1 : 0);
     return 1;
 }
-int r_file_exists (lua_State* L) { lua_pushboolean (L, File (String::fromUTF8 (luaL_checkstring (L, 1))).existsAsFile()); return 1; }
+int r_file_exists (lua_State* L) { lua_pushboolean (L, kf::File (kf::String::fromUTF8 (luaL_checkstring (L, 1))).existsAsFile()); return 1; }
 
 // Every plug-in Kalibre knows, and its own instruments.
 int r_EnumInstalledFX (lua_State* L)
@@ -302,7 +307,7 @@ int r_Undo_EndBlock (lua_State* L)
     if (undoDepth == 0) return 0;
     if (--undoDepth > 0) return 0;
     auto done = std::shared_ptr<Project> (working.release());
-    ctl->apply (String::fromUTF8 (luaL_optstring (L, 1, "Battle Pass")), [done] (Project& p) { p = *done; });
+    ctl->apply (kf::String::fromUTF8 (luaL_optstring (L, 1, "Battle Pass")), [done] (Project& p) { p = *done; });
     return 0;
 }
 
@@ -388,8 +393,9 @@ int r_nothing (lua_State*) { return 0; }
 // SWS's: open a file in its own app (the plug-in list).
 int r_CF_ShellExecute (lua_State* L)
 {
-    const File f (String::fromUTF8 (luaL_checkstring (L, 1)));
-    lua_pushboolean (L, f.startAsProcess());
+    // JUCE's File::startAsProcess: there, then opened by the system.
+    const kf::File f ((kf::String (luaL_checkstring (L, 1))));
+    lua_pushboolean (L, f.exists() && kf::openDocument (f.getFullPathName()));
     return 1;
 }
 
@@ -432,52 +438,19 @@ void installReaper (lua_State* L)
     luaL_setfuncs (L, fns, 0);
 }
 
-//==============================================================================
-// Its window: the script's, drawn by the tool's own editor.
-class Window : public DocumentWindow, private KeyListener
-{
-public:
-    Window (AudioProcessorEditor* e, std::function<void()> closed)
-        : DocumentWindow ("DAW Battle Pass", theme::ground, DocumentWindow::closeButton), onClosed (std::move (closed))
-    {
-        setUsingNativeTitleBar (true);
-        setContentNonOwned (e, true);
-        editor.reset (e);
-        setResizable (true, false);
-        if (auto* k = e->getConstrainer()) setConstrainer (k);
-        e->addKeyListener (this);
-    }
-    ~Window() override { empty(); }
-    void empty()
-    {
-        if (editor) editor->removeKeyListener (this);
-        editors::empty (*this, editor);   // the script's window told first, in its window (0056, 0186)
-    }
-    void closeButtonPressed() override { MessageManager::callAsync ([f = onClosed] { if (f) f(); }); }
-
-private:
-    editors::Owned editor;
-    std::function<void()> onClosed;
-    // ⌘W closes it; Esc is the game's (it skips a celebration, and never closes the window).
-    bool keyPressed (const KeyPress& k, Component*) override
-    {
-        if (k == KeyPress ('w', ModifierKeys::commandModifier, 0)) { closeButtonPressed(); return true; }
-        return false;
-    }
-};
 } // namespace
 
 //==============================================================================
-File& BattlePass::resourceFolder()
+kf::File& BattlePass::resourceFolder()
 {
-    static File f = kf::folders::support();
+    static kf::File f = kf::folders::support();
     return f;
 }
 
-File& BattlePass::reaperFolder()
+kf::File& BattlePass::reaperFolder()
 {
-    static File f = File::getSpecialLocation (File::userApplicationDataDirectory)
-                   #if JUCE_MAC
+    static kf::File f = kf::File::getSpecialLocation (kf::File::userApplicationDataDirectory)
+                   #if KF_MAC
                        .getChildFile ("Application Support")
                    #endif
                        .getChildFile ("REAPER");
@@ -524,20 +497,27 @@ void BattlePass::show()
 {
     if (! shownIn)
     {
-        shownIn = std::make_unique<Window> (editors::open (*tool), [this] { hide(); });
-        if (auto* top = TopLevelWindow::getActiveTopLevelWindow())
-            shownIn->centreAroundComponent (top, shownIn->getWidth(), shownIn->getHeight());
-        else shownIn->centreWithSize (shownIn->getWidth(), shownIn->getHeight());
+        // A window of Kalibre's own (0197 layer 7), the script's view in it. ⌘W
+        // closes it; Esc is the game's (it skips a celebration, and never closes the window).
+        auto* s = tool->session();
+        const int minW = kf::largest (320, s && s->minWidth() > 0 ? (int) s->minWidth() : 0);
+        const int minH = kf::largest (240, s && s->minHeight() > 0 ? (int) s->minHeight() : 0);
+        shownIn = std::make_unique<SettingsWindow> ("DAW Battle Pass", tool->createView(),
+                                                    tool->editorWidth > 0 ? tool->editorWidth : 920,
+                                                    tool->editorHeight > 0 ? tool->editorHeight : 780, minW, minH);
+        shownIn->setClosedByEscape (false);
+        // In the middle of its screen (JUCE's centreAroundComponent did that too: it
+        // saw no active window of its own among Kalibre's, 0199 layer 7, piece 6, step 11).
+        shownIn->centreWithSize (shownIn->getWidth(), shownIn->getHeight());
     }
     shownIn->setVisible (true);
     shownIn->toFront (true);
 }
 
-// Its window waits a little before it's deleted (0115); the game goes on unseen.
+// Hidden; the game goes on unseen. The window's kept for the next time.
 void BattlePass::hide()
 {
-    if (auto* w = dynamic_cast<Window*> (shownIn.get())) { w->setVisible (false); w->empty(); }
-    editors::retire (std::move (shownIn));
+    if (shownIn) shownIn->setVisible (false);
 }
 bool BattlePass::isShown() const { return shownIn != nullptr && shownIn->isVisible(); }
 
@@ -551,12 +531,12 @@ void BattlePass::frameNow()
 {
     // At the screen's density, as its window draws: its fonts are made once, not again on opening.
     float scale = 1.0f;
-    if (auto* d = Desktop::getInstance().getDisplays().getPrimaryDisplay()) scale = jmax (1.0f, (float) d->scale);
+    if (auto d = kf::ui::mainScreen()) scale = kf::largest (1.0f, (float) d->scale);
     if (auto* s = tool->session())
         s->frame ((float) (tool->editorWidth > 0 ? tool->editorWidth : 920), (float) (tool->editorHeight > 0 ? tool->editorHeight : 780), scale);
 }
 
-String BattlePass::error() const { return tool->session() ? tool->session()->error() : String ("no session"); }
-String BattlePass::run (const String& lua) { return tool->session() ? tool->session()->run (lua) : String ("no session"); }
+kf::String BattlePass::error() const { return tool->session() ? tool->session()->error() : kf::String ("no session"); }
+kf::String BattlePass::run (const kf::String& lua) { return tool->session() ? tool->session()->run (own (lua)) : kf::String ("no session"); }
 
 } // namespace kal

@@ -1,0 +1,194 @@
+a tall editor (the Studio, the drum grid): heard role=scrollBar title="" description="" help="" value="160" checkable=0 checked=0 press=0 toggle=0
+a tall editor (the Studio, the drum grid): start: at 0, 0 | bar 0+28 seeing 0 0 210 160
+a tall editor (the Studio, the drum grid): seen 0 130 210 160
+a tall editor (the Studio, the drum grid): set 0,130: at 0, 130 | bar 23+28 seeing 0 130 210 160
+a tall editor (the Studio, the drum grid): seen 0 740 210 160
+a tall editor (the Studio, the drum grid): set 5000,5000: at 0, 740 | bar 132+28 seeing 0 740 210 160
+a tall editor (the Studio, the drum grid): seen 0 0 210 160
+a tall editor (the Studio, the drum grid): set -40,-40: at 0, 0 | bar 0+28 seeing 0 0 210 160
+a tall editor (the Studio, the drum grid): seen 0 401 210 160
+a tall editor (the Studio, the drum grid): set 77,401: at 0, 401 | bar 72+28 seeing 0 401 210 160
+a tall editor (the Studio, the drum grid): seen 0 457 210 160
+a tall editor (the Studio, the drum grid): wheel 0,-0.25 0: at 0, 457 | bar 82+28 seeing 0 457 210 160
+a tall editor (the Studio, the drum grid): seen 0 456 210 160
+a tall editor (the Studio, the drum grid): wheel 0,0.001 0: at 0, 456 | bar 81+28 seeing 0 456 210 160
+a tall editor (the Studio, the drum grid): wheel -0.3,0 0: at 0, 456 | bar 81+28 seeing 0 456 210 160
+a tall editor (the Studio, the drum grid): seen 0 568 210 160
+a tall editor (the Studio, the drum grid): wheel 0,-0.5 1: at 0, 568 | bar 101+28 seeing 0 568 210 160
+a tall editor (the Studio, the drum grid): seen 0 613 210 160
+a tall editor (the Studio, the drum grid): wheel 0.2,-0.2 0: at 0, 613 | bar 109+28 seeing 0 613 210 160
+a tall editor (the Studio, the drum grid): wheel 0,-1 4: at 0, 613 | bar 109+28 seeing 0 613 210 160
+a tall editor (the Studio, the drum grid): wheel 0,1 8: at 0, 613 | bar 109+28 seeing 0 613 210 160
+a tall editor (the Studio, the drum grid): seen 0 0 210 160
+a tall editor (the Studio, the drum grid): wheel 0,3 0: at 0, 0 | bar 0+28 seeing 0 0 210 160
+a tall editor (the Studio, the drum grid): cursor down used
+a tall editor (the Studio, the drum grid): seen 0 16 210 160
+a tall editor (the Studio, the drum grid): key: at 0, 16 | bar 3+28 seeing 0 16 210 160
+a tall editor (the Studio, the drum grid): page down used
+a tall editor (the Studio, the drum grid): seen 0 176 210 160
+a tall editor (the Studio, the drum grid): key: at 0, 176 | bar 31+28 seeing 0 176 210 160
+a tall editor (the Studio, the drum grid): end used
+a tall editor (the Studio, the drum grid): seen 0 740 210 160
+a tall editor (the Studio, the drum grid): key: at 0, 740 | bar 132+28 seeing 0 740 210 160
+a tall editor (the Studio, the drum grid): cursor right not used
+a tall editor (the Studio, the drum grid): key: at 0, 740 | bar 132+28 seeing 0 740 210 160
+a tall editor (the Studio, the drum grid): shift + cursor up not used
+a tall editor (the Studio, the drum grid): key: at 0, 740 | bar 132+28 seeing 0 740 210 160
+a tall editor (the Studio, the drum grid): home used
+a tall editor (the Studio, the drum grid): seen 0 0 210 160
+a tall editor (the Studio, the drum grid): key: at 0, 0 | bar 0+28 seeing 0 0 210 160
+a tall editor (the Studio, the drum grid): cursor left not used
+a tall editor (the Studio, the drum grid): key: at 0, 0 | bar 0+28 seeing 0 0 210 160
+a tall editor (the Studio, the drum grid): A not used
+a tall editor (the Studio, the drum grid): key: at 0, 0 | bar 0+28 seeing 0 0 210 160
+a tall editor (the Studio, the drum grid): seen 0 224 210 160
+a tall editor (the Studio, the drum grid): thumb dragged: at 0, 224 | bar 40+28 seeing 0 224 210 160
+a tall editor (the Studio, the drum grid): seen 0 384 210 160
+a tall editor (the Studio, the drum grid): track clicked: at 0, 384 | bar 68+28 seeing 0 384 210 160
+a tall editor (the Studio, the drum grid): seen 0 0 210 160
+a tall editor (the Studio, the drum grid): seen 0 160 210 160
+a tall editor (the Studio, the drum grid): track held: at 0, 160 | bar 29+28 seeing 0 160 210 160
+a tall editor (the Studio, the drum grid): seen 0 160 105 160
+a tall editor (the Studio, the drum grid): content halved: at 0, 160 | bar 57+57 seeing 0 160 105 160
+a tall editor (the Studio, the drum grid): seen 0 0 100 100
+a tall editor (the Studio, the drum grid): content small: at 0, 0 seeing 0 0 100 100
+a tall editor (the Studio, the drum grid): seen 0 0 210 160
+a tall editor (the Studio, the drum grid): seen 0 740 210 160
+a tall editor (the Studio, the drum grid): seen 0 700 210 200
+a tall editor (the Studio, the drum grid): view grown at the end: at 0, 700 | bar 156+44 seeing 0 700 210 200
+a tall editor (the Studio, the drum grid): seen 0 690 210 200
+a tall editor (the Studio, the drum grid): small steps: at 0, 690 | bar 154+44 seeing 0 690 210 200
+a tall editor (the Studio, the drum grid): thicker bars: at 0, 690 | bar 154+44 seeing 0 690 210 200
+a wide strip (the mixer, the rack): heard role=scrollBar title="" description="" help="" value="400" checkable=0 checked=0 press=0 toggle=0
+a wide strip (the mixer, the rack): start: at 0, 0 _ bar 0+107 seeing 0 0 400 140
+a wide strip (the mixer, the rack): set 0,130: at 0, 0 _ bar 0+107 seeing 0 0 400 140
+a wide strip (the mixer, the rack): seen 1100 0 400 140
+a wide strip (the mixer, the rack): set 5000,5000: at 1100, 0 _ bar 293+107 seeing 1100 0 400 140
+a wide strip (the mixer, the rack): seen 0 0 400 140
+a wide strip (the mixer, the rack): set -40,-40: at 0, 0 _ bar 0+107 seeing 0 0 400 140
+a wide strip (the mixer, the rack): seen 77 0 400 140
+a wide strip (the mixer, the rack): set 77,401: at 77, 0 _ bar 21+107 seeing 77 0 400 140
+a wide strip (the mixer, the rack): seen 133 0 400 140
+a wide strip (the mixer, the rack): wheel 0,-0.25 0: at 133, 0 _ bar 35+107 seeing 133 0 400 140
+a wide strip (the mixer, the rack): seen 132 0 400 140
+a wide strip (the mixer, the rack): wheel 0,0.001 0: at 132, 0 _ bar 35+107 seeing 132 0 400 140
+a wide strip (the mixer, the rack): seen 199 0 400 140
+a wide strip (the mixer, the rack): wheel -0.3,0 0: at 199, 0 _ bar 53+107 seeing 199 0 400 140
+a wide strip (the mixer, the rack): seen 311 0 400 140
+a wide strip (the mixer, the rack): wheel 0,-0.5 1: at 311, 0 _ bar 83+107 seeing 311 0 400 140
+a wide strip (the mixer, the rack): seen 266 0 400 140
+a wide strip (the mixer, the rack): wheel 0.2,-0.2 0: at 266, 0 _ bar 71+107 seeing 266 0 400 140
+a wide strip (the mixer, the rack): wheel 0,-1 4: at 266, 0 _ bar 71+107 seeing 266 0 400 140
+a wide strip (the mixer, the rack): wheel 0,1 8: at 266, 0 _ bar 71+107 seeing 266 0 400 140
+a wide strip (the mixer, the rack): seen 0 0 400 140
+a wide strip (the mixer, the rack): wheel 0,3 0: at 0, 0 _ bar 0+107 seeing 0 0 400 140
+a wide strip (the mixer, the rack): cursor down used
+a wide strip (the mixer, the rack): seen 16 0 400 140
+a wide strip (the mixer, the rack): key: at 16, 0 _ bar 4+107 seeing 16 0 400 140
+a wide strip (the mixer, the rack): page down used
+a wide strip (the mixer, the rack): seen 416 0 400 140
+a wide strip (the mixer, the rack): key: at 416, 0 _ bar 111+107 seeing 416 0 400 140
+a wide strip (the mixer, the rack): end used
+a wide strip (the mixer, the rack): seen 1100 0 400 140
+a wide strip (the mixer, the rack): key: at 1100, 0 _ bar 293+107 seeing 1100 0 400 140
+a wide strip (the mixer, the rack): cursor right not used
+a wide strip (the mixer, the rack): key: at 1100, 0 _ bar 293+107 seeing 1100 0 400 140
+a wide strip (the mixer, the rack): shift + cursor up not used
+a wide strip (the mixer, the rack): key: at 1100, 0 _ bar 293+107 seeing 1100 0 400 140
+a wide strip (the mixer, the rack): home used
+a wide strip (the mixer, the rack): seen 0 0 400 140
+a wide strip (the mixer, the rack): key: at 0, 0 _ bar 0+107 seeing 0 0 400 140
+a wide strip (the mixer, the rack): cursor left not used
+a wide strip (the mixer, the rack): key: at 0, 0 _ bar 0+107 seeing 0 0 400 140
+a wide strip (the mixer, the rack): A not used
+a wide strip (the mixer, the rack): key: at 0, 0 _ bar 0+107 seeing 0 0 400 140
+a wide strip (the mixer, the rack): seen 150 0 400 140
+a wide strip (the mixer, the rack): thumb dragged: at 150, 0 _ bar 40+107 seeing 150 0 400 140
+a wide strip (the mixer, the rack): seen 550 0 400 140
+a wide strip (the mixer, the rack): track clicked: at 550, 0 _ bar 146+107 seeing 550 0 400 140
+a wide strip (the mixer, the rack): seen 0 0 400 140
+a wide strip (the mixer, the rack): seen 400 0 400 140
+a wide strip (the mixer, the rack): track held: at 400, 0 _ bar 107+107 seeing 400 0 400 140
+a wide strip (the mixer, the rack): seen 350 0 400 70
+a wide strip (the mixer, the rack): content halved: at 350, 0 _ bar 187+213 seeing 350 0 400 70
+a wide strip (the mixer, the rack): seen 0 0 100 100
+a wide strip (the mixer, the rack): content small: at 0, 0 seeing 0 0 100 100
+a wide strip (the mixer, the rack): seen 0 0 400 140
+a wide strip (the mixer, the rack): seen 1100 0 400 140
+a wide strip (the mixer, the rack): seen 1040 0 460 140
+a wide strip (the mixer, the rack): view grown at the end: at 1040, 0 _ bar 319+141 seeing 1040 0 460 140
+a wide strip (the mixer, the rack): seen 1033 0 460 140
+a wide strip (the mixer, the rack): small steps: at 1033, 0 _ bar 317+141 seeing 1033 0 460 140
+a wide strip (the mixer, the rack): thicker bars: at 1033, 0 _ bar 317+141 seeing 1033 0 460 140
+both ways: heard role=scrollBar title="" description="" help="" value="0" checkable=0 checked=0 press=0 toggle=0
+both ways: start: at 0, 0 | bar 0+53 _ bar 0+95 seeing 0 0 292 192
+both ways: seen 0 130 292 192
+both ways: set 0,130: at 0, 130 | bar 36+53 _ bar 0+95 seeing 0 130 292 192
+both ways: seen 608 508 292 192
+both ways: set 5000,5000: at 608, 508 | bar 139+53 _ bar 197+95 seeing 608 508 292 192
+both ways: seen 0 0 292 192
+both ways: set -40,-40: at 0, 0 | bar 0+53 _ bar 0+95 seeing 0 0 292 192
+both ways: seen 77 401 292 192
+both ways: set 77,401: at 77, 401 | bar 110+53 _ bar 25+95 seeing 77 401 292 192
+both ways: seen 77 457 292 192
+both ways: wheel 0,-0.25 0: at 77, 457 | bar 125+53 _ bar 25+95 seeing 77 457 292 192
+both ways: seen 77 456 292 192
+both ways: wheel 0,0.001 0: at 77, 456 | bar 125+53 _ bar 25+95 seeing 77 456 292 192
+both ways: seen 144 456 292 192
+both ways: wheel -0.3,0 0: at 144, 456 | bar 125+53 _ bar 47+95 seeing 144 456 292 192
+both ways: seen 256 456 292 192
+both ways: wheel 0,-0.5 1: at 256, 456 | bar 125+53 _ bar 83+95 seeing 256 456 292 192
+both ways: seen 211 501 292 192
+both ways: wheel 0.2,-0.2 0: at 211, 501 | bar 137+53 _ bar 68+95 seeing 211 501 292 192
+both ways: wheel 0,-1 4: at 211, 501 | bar 137+53 _ bar 68+95 seeing 211 501 292 192
+both ways: wheel 0,1 8: at 211, 501 | bar 137+53 _ bar 68+95 seeing 211 501 292 192
+both ways: seen 211 0 292 192
+both ways: wheel 0,3 0: at 211, 0 | bar 0+53 _ bar 68+95 seeing 211 0 292 192
+both ways: cursor down used
+both ways: seen 211 16 292 192
+both ways: key: at 211, 16 | bar 4+53 _ bar 68+95 seeing 211 16 292 192
+both ways: page down used
+both ways: seen 211 208 292 192
+both ways: key: at 211, 208 | bar 57+53 _ bar 68+95 seeing 211 208 292 192
+both ways: end used
+both ways: seen 211 508 292 192
+both ways: key: at 211, 508 | bar 139+53 _ bar 68+95 seeing 211 508 292 192
+both ways: cursor right used
+both ways: seen 227 508 292 192
+both ways: key: at 227, 508 | bar 139+53 _ bar 74+95 seeing 227 508 292 192
+both ways: shift + cursor up not used
+both ways: key: at 227, 508 | bar 139+53 _ bar 74+95 seeing 227 508 292 192
+both ways: home used
+both ways: seen 227 0 292 192
+both ways: key: at 227, 0 | bar 0+53 _ bar 74+95 seeing 227 0 292 192
+both ways: cursor left used
+both ways: seen 211 0 292 192
+both ways: key: at 211, 0 | bar 0+53 _ bar 68+95 seeing 211 0 292 192
+both ways: A not used
+both ways: key: at 211, 0 | bar 0+53 _ bar 68+95 seeing 211 0 292 192
+both ways: seen 211 146 292 192
+both ways: thumb dragged: at 211, 146 | bar 40+53 _ bar 68+95 seeing 211 146 292 192
+both ways: seen 211 338 292 192
+both ways: track clicked: at 211, 338 | bar 92+53 _ bar 68+95 seeing 211 338 292 192
+both ways: seen 0 0 292 192
+both ways: seen 0 192 292 192
+both ways: track held: at 0, 192 | bar 53+53 _ bar 0+95 seeing 0 192 292 192
+both ways: seen 123 192 292 192
+both ways: thumb dragged: at 123, 192 | bar 53+53 _ bar 40+95 seeing 123 192 292 192
+both ways: seen 415 192 292 192
+both ways: track clicked: at 415, 192 | bar 53+53 _ bar 134+95 seeing 415 192 292 192
+both ways: seen 0 0 292 192
+both ways: seen 292 0 292 192
+both ways: track held: at 292, 0 | bar 0+53 _ bar 95+95 seeing 292 0 292 192
+both ways: seen 158 0 292 192
+both ways: content halved: at 158, 0 | bar 0+105 _ bar 103+189 seeing 158 0 292 192
+both ways: seen 0 0 100 100
+both ways: content small: at 0, 0 seeing 0 0 100 100
+both ways: seen 0 0 292 192
+both ways: seen 608 508 292 192
+both ways: seen 548 468 352 232
+both ways: view grown at the end: at 548, 468 | bar 155+77 _ bar 214+138 seeing 548 468 352 232
+both ways: seen 541 458 352 232
+both ways: small steps: at 541, 458 | bar 152+77 _ bar 211+138 seeing 541 458 352 232
+both ways: seen 541 458 346 226
+both ways: thicker bars: at 541, 458 | bar 148+73 _ bar 208+133 seeing 541 458 346 226

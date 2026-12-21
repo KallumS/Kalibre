@@ -20,18 +20,19 @@
 
 #include "Model.h"
 #include "NoteSplit.h"
-
-#include <juce_audio_processors/juce_audio_processors.h>
-
+#include "Processor.h"
+#include <array>
 #include <atomic>
-#include <functional>
+#include <cstdint>
 
 namespace kal
 {
 
 PluginRef noteSplitterRef();
 
-class NoteSplitterProcessor : public juce::AudioPluginInstance
+// Kalibre's own processor (stage 6, 0199 layer 3), held by its DeviceInstance;
+// its panel is given by the app (DeviceInstance::setPanel).
+class NoteSplitterProcessor : public kf::audio::Processor
 {
 public:
     NoteSplitterProcessor();
@@ -43,59 +44,34 @@ public:
     std::vector<NoteSplit::Message> routed;
     std::atomic<std::uint32_t> played { 0 };
 
-    // The panel (the window's, which knows the song's tracks); set by the app.
-    static std::function<juce::AudioProcessorEditor* (NoteSplitterProcessor&)> makeEditor;
-
-    const juce::String getName() const override { return "Note Splitter"; }
-    void fillInPluginDescription (juce::PluginDescription&) const override;
+    kf::String getName() const override { return "Note Splitter"; }
+    Layout layout() const override { return { 0, 0 }; }
+    Description describe() const override { return { "Kalibre", "note-splitter", "MIDI Effect", false }; }
     void prepareToPlay (double rate, int block) override;
-    void releaseResources() override {}
-    void processBlock (juce::AudioBuffer<float>&, juce::MidiBuffer&) override;
-    double getTailLengthSeconds() const override { return 0; }
+    void processBlock (kf::audio::Buffer<float>&, kf::midi::Buffer&) override;
     bool acceptsMidi() const override { return true; }
     bool producesMidi() const override { return true; }
     bool isMidiEffect() const override { return true; }
-    juce::AudioProcessorEditor* createEditor() override { return makeEditor ? makeEditor (*this) : nullptr; }
-    bool hasEditor() const override { return makeEditor != nullptr; }
-    int getNumPrograms() override { return 1; }
-    int getCurrentProgram() override { return 0; }
-    void setCurrentProgram (int) override {}
-    const juce::String getProgramName (int) override { return {}; }
-    void changeProgramName (int, const juce::String&) override {}
-    void getStateInformation (juce::MemoryBlock&) override {}
-    void setStateInformation (const void*, int) override {}
 
 private:
     NoteSplit split;
     double rate = 48000;
-    juce::int64 samples = 0;   // a clock that keeps going, for what counts as one chord
+    std::int64_t samples = 0;   // a clock that keeps going, for what counts as one chord
     bool wasPlaying = false;
 };
 
 // One output of a Note Splitter: the messages for it, into a track's MIDI input.
-class NoteSplitOutput : public juce::AudioProcessor
+class NoteSplitOutput : public kf::audio::Processor
 {
 public:
-    NoteSplitOutput() : AudioProcessor (BusesProperties()) {}
     void set (NoteSplitterProcessor* from, int output) { source.store (from); index.store (output); }
 
-    const juce::String getName() const override { return "Note Splitter Output"; }
-    void prepareToPlay (double, int) override {}
-    void releaseResources() override {}
-    void processBlock (juce::AudioBuffer<float>&, juce::MidiBuffer&) override;
-    double getTailLengthSeconds() const override { return 0; }
+    kf::String getName() const override { return "Note Splitter Output"; }
+    Layout layout() const override { return { 0, 0 }; }
+    void processBlock (kf::audio::Buffer<float>&, kf::midi::Buffer&) override;
     bool acceptsMidi() const override { return true; }
     bool producesMidi() const override { return true; }
     bool isMidiEffect() const override { return true; }
-    juce::AudioProcessorEditor* createEditor() override { return nullptr; }
-    bool hasEditor() const override { return false; }
-    int getNumPrograms() override { return 1; }
-    int getCurrentProgram() override { return 0; }
-    void setCurrentProgram (int) override {}
-    const juce::String getProgramName (int) override { return {}; }
-    void changeProgramName (int, const juce::String&) override {}
-    void getStateInformation (juce::MemoryBlock&) override {}
-    void setStateInformation (const void*, int) override {}
 
 private:
     std::atomic<NoteSplitterProcessor*> source { nullptr };

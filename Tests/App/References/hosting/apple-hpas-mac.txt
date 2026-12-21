@@ -1,0 +1,5 @@
+knobs 2
+'Cutoff Frequency' 0.312613428 [6900]
+'Resonance' 0.333333343 [5.96046e-07]
+sound 2 x 71936 11d4a4b06c627253
+state 167.hAGaoMGcv.i0AHv.DTfAGfPBJr.CT4VXsUFWsEla0YVXiQWcxUlbTQVXzEFUzkGbkc0b0IFc4AWYWYWYxMWZu4FVU4FcoQGakQlDgAGbr8DDb...............B.....fQwgC.....A.....fDgUmY3IAZvE1bP..BUnwIrDSNAozStMGd........AD..........M....................nG

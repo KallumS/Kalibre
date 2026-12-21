@@ -1,4 +1,8 @@
+#include "Maths.h"
 #include "Arrange.h"
+#include "OwnMidi.h"
+#include "Uikf.h"
+#include "OwnTypes.h"
 
 #include <unordered_map>
 #include "OrchestraDialogs.h"
@@ -14,17 +18,16 @@
 
 namespace kal
 {
-using namespace juce;
 
-static Colour trackColour (const Track& t) { return Colour (t.colour); }
+static kf::draw::Colour trackColour (const Track& t) { return kf::draw::Colour (t.colour); }
 
 //==============================================================================
 TrackHeader::TrackHeader (Arrange& a, Controller& ctrl, Id track) : id (track), arrange (a), c (ctrl)
 {
-    for (theme::HouseButton* b : std::initializer_list<theme::HouseButton*> { &version, &io, &mute, &solo, &arm, &keep, &fold }) addAndMakeVisible (b);
+    for (theme::HouseButton* b : std::initializer_list<theme::HouseButton*> { &version, &io, &mute, &solo, &arm, &keep, &fold }) jucePart.add (*b);
     io.setTitle ("Inputs and Outputs");
     io.onClick = [this] { if (c.optionAdds (id)) { refreshButtons(); return; } routingMenu(); };
-    addAndMakeVisible (name);
+    jucePart.add (name);
     name.setEditable (false, true);
     name.setFont (theme::font());
     name.setInterceptsMouseClicks (false, false);
@@ -69,18 +72,17 @@ void TrackHeader::update (const Track& t)
 {
     // Not while it's being typed: setting a label's text closes its editor, and the
     // arrangement refreshes just after the double-click that opened it (found in the UAT).
-    if (! name.isBeingEdited()) name.setText (t.name, dontSendNotification);
+    if (! name.isBeingEdited()) name.setText (t.name);
     name.setFont (theme::font());
-    mute.setToggleState (t.mute, dontSendNotification);
-    solo.setToggleState (t.solo, dontSendNotification);
-    arm.setToggleState (t.armed, dontSendNotification);
+    mute.setToggleState (t.mute, false);
+    solo.setToggleState (t.solo, false);
+    arm.setToggleState (t.armed, false);
     // Red for audio, blue for MIDI, half each for both; "In" for MIDI input (decisions 0064, 0065).
     const auto how = t.armFor;
-    arm.getProperties().set ("onColour", (int64) (how == ArmFor::Audio || how == ArmFor::Both ? theme::armAudio : theme::armMidi).getARGB());
-    if (how == ArmFor::Both) arm.getProperties().set ("onColour2", (int64) theme::armMidi.getARGB());
-    else arm.getProperties().remove ("onColour2");
+    arm.setOnColour (how == ArmFor::Audio || how == ArmFor::Both ? theme::armAudio : theme::armMidi,
+                     how == ArmFor::Both ? std::optional<theme::Colour> (theme::armMidi) : std::nullopt);
     arm.setButtonText (t.armed && how == ArmFor::MidiInput ? "In" : "R");
-    const String ways = "Click: audio (red). Right-click: MIDI, as the instrument plays it (blue). Shift-click: both. Shift-right-click: MIDI as it comes in.";
+    const kf::String ways = "Click: audio (red). Right-click: MIDI, as the instrument plays it (blue). Shift-click: both. Shift-right-click: MIDI as it comes in.";
     arm.setTip (! t.armed ? "Arm for recording. " + ways
                 : how == ArmFor::Audio ? "Armed for audio: records the sound coming in. Click again to disarm. " + ways
                 : how == ArmFor::Midi ? "Armed for MIDI: records what the instrument is played, arpeggiators and MIDI effects included. Right-click again to disarm. " + ways
@@ -89,24 +91,25 @@ void TrackHeader::update (const Track& t)
     arm.repaint();
     arm.setVisible (t.records());   // a Clip Launcher or FX track records nothing (0152, 0172)
     version.setVisible (t.holdsClips());
-    version.setButtonText ("v" + String (t.activeVersion + 1));
-    version.setTip ("Version " + String (t.activeVersion + 1) + " of " + String ((int) t.versions.size())
+    version.setButtonText ("v" + kf::String (t.activeVersion + 1));
+    version.setTip ("Version " + kf::String (t.activeVersion + 1) + " of " + kf::String ((int) t.versions.size())
                     + ". Click to choose another, or make a new one.");
     io.setVisible (t.kind != TrackKind::Master && ! t.isFx());   // an FX track is on the master bus (0172)
     io.setTip (routingWords (t));
     fold.setVisible (t.isFolder());
     keep.setVisible (c.mayUnload (t));
-    keep.setToggleState (t.keepLoaded, dontSendNotification);
+    keep.setToggleState (t.keepLoaded, false);
     keep.setTip (t.keepLoaded ? "Keep Loaded. On: this track's plug-ins are never unloaded or frozen for you. Click to let them be again."
                               : "Keep Loaded. Click so this track's plug-ins are never unloaded or frozen for you.");
-    fold.setButtonText (t.collapsed ? String::fromUTF8 ("\xe2\x96\xb8") : String::fromUTF8 ("\xe2\x96\xbe"));
+    fold.setButtonText (t.collapsed ? kf::String::fromUTF8 ("\xe2\x96\xb8") : kf::String::fromUTF8 ("\xe2\x96\xbe"));
     depth = c.project.depth (t.id);
     resized();
     repaint();
 }
 
-void TrackHeader::paint (Graphics& g)
+void TrackHeader::paint (kf::draw::Canvas& canvas)
 {
+    Pen g (canvas);
     const auto* t = c.project.track (id);
     if (! t) return;
     const bool chosen = std::find (c.selectedTracks.begin(), c.selectedTracks.end(), id) != c.selectedTracks.end();
@@ -123,27 +126,27 @@ void TrackHeader::paint (Graphics& g)
     {
         g.setColour (theme::textSecondary);
         g.setFont (theme::font (theme::smallPoints));
-        g.drawText (words, getLocalBounds().reduced (6, 2).withTrimmedLeft (depth * theme::px (10) + theme::px (t->isFolder() ? 30 : 10)),
-                    Justification::bottomLeft, false);
+        g.drawText (words, uikf::area (*this).reduced (6, 2).withTrimmedLeft (depth * theme::px (10) + theme::px (t->isFolder() ? 30 : 10)),
+                    kf::draw::bottomLeft, false);
     }
     if (t->delayMs != 0)
     {
         g.setColour (theme::textSecondary);
         g.setFont (theme::font (theme::smallPoints));
-        g.drawText ((t->delayMs > 0 ? "+" : "") + ui::number (t->delayMs, 0) + " ms", getLocalBounds().reduced (6, 2), Justification::bottomRight, false);
+        g.drawText ((t->delayMs > 0 ? "+" : "") + ui::number (t->delayMs, 0) + " ms", uikf::area (*this).reduced (6, 2), kf::draw::bottomRight, false);
     }
     g.setColour (theme::rule);
     g.fillRect (0, getHeight() - 1, getWidth(), 1);
 }
 
-String TrackHeader::footnote() const
+kf::String TrackHeader::footnote() const
 {
     return c.trackFootnote (id);
 }
 
 void TrackHeader::resized()
 {
-    auto r = getLocalBounds().reduced (theme::px (4), theme::px (4)).withTrimmedLeft (depth * theme::px (10) + theme::px (6));
+    auto r = uikf::area (*this).reduced (theme::px (4), theme::px (4)).withTrimmedLeft (depth * theme::px (10) + theme::px (6));
     auto top = r.removeFromTop (theme::px (theme::smallControl));
     if (fold.isVisible()) { fold.setBounds (top.removeFromLeft (theme::px (22))); top.removeFromLeft (2); }
     const int b = theme::px (22);
@@ -158,10 +161,10 @@ void TrackHeader::versionMenu()
 {
     const auto* t = c.project.track (id);
     if (! t) return;
-    PopupMenu m;
+    kf::ui::Menu m;
     for (size_t i = 0; i < t->versions.size(); ++i)
-        m.addItem ((int) i + 1, String (t->versions[i].name.empty() ? "Version " + std::to_string (i + 1) : t->versions[i].name)
-                                     + "  (" + String ((int) t->versions[i].clips.size()) + " clips)",
+        m.addItem ((int) i + 1, kf::String (t->versions[i].name.empty() ? "Version " + std::to_string (i + 1) : t->versions[i].name)
+                                     + "  (" + kf::String ((int) t->versions[i].clips.size()) + " clips)",
                    true, (int) i == t->activeVersion);
     m.addSeparator();
     const bool room = (int) t->versions.size() < maxVersions;   // four at most (decision 0050)
@@ -169,7 +172,7 @@ void TrackHeader::versionMenu()
     m.addItem (1001, "New Empty Version", room);
     m.addItem (1002, ui::u8 ("Rename Version\xe2\x80\xa6"));
     m.addItem (1003, "Delete This Version", t->versions.size() > 1);
-    m.showMenuAsync (PopupMenu::Options().withTargetComponent (&version), [this] (int r)
+    uikf::show (m, &version, [this] (int r)
     {
         if (r <= 0) return;
         if (r < 1000) { c.chooseVersion ({ id }, r - 1); return; }
@@ -177,19 +180,19 @@ void TrackHeader::versionMenu()
         if (r == 1001) { c.storeDeviceStates(); c.apply ("New Version", [this] (Project& p) { edit::newEmptyVersion (p, id); }); }
         if (r == 1002)
         {
-            auto* w = new AlertWindow ("Rename Version", {}, MessageBoxIconType::NoIcon);
-            w->addTextEditor ("name", String (c.project.track (id)->version().name));
-            w->addButton ("Rename", 1, KeyPress (KeyPress::returnKey));
-            w->addButton ("Cancel", 0, KeyPress (KeyPress::escapeKey));
-            ui::present (w, ModalCallbackFunction::create ([this, w] (int ok)
+            kf::ui::Question w ("Rename Version", {});
+            w.addText ("name", own (kf::String (c.project.track (id)->version().name)));
+            w.addButton ("Rename", 1, kf::ui::Question::Key::returnKey);
+            w.addButton ("Cancel", 0, kf::ui::Question::Key::escapeKey);
+            uikf::ask (w, [this] (int ok, const kf::ui::Question& asked)
             {
                 if (ok != 1) return;
-                const auto text = w->getTextEditorContents ("name").toStdString();
+                const auto text = asked.text ("name").toStdString();
                 c.apply ("Rename Version", [this, text] (Project& p)
                 {
                     if (auto* t2 = p.track (id)) edit::renameVersion (p, id, t2->activeVersion, text);
                 });
-            }), true);
+            });
         }
         if (r == 1003)
         {
@@ -204,12 +207,12 @@ void TrackHeader::showMenu()
 {
     const auto* t = c.project.track (id);
     if (! t) return;
-    PopupMenu m, colours, autoModes;
+    kf::ui::Menu m, colours, autoModes;
     if (t->holdsClips())
     {
         m.addItem ("New Version", (int) t->versions.size() < maxVersions, false, [this] { c.newVersion (id); });
         if (! t->version().takes.empty())
-            m.addItem (t->version().takesShown ? "Hide Takes" : "Show Takes (" + String ((int) t->version().takes.size()) + ")", [this]
+            m.addItem (t->version().takesShown ? "Hide Takes" : "Show Takes (" + kf::String ((int) t->version().takes.size()) + ")", [this]
             {
                 c.apply ("Takes", [this] (Project& p) { auto& v = p.track (id)->version(); v.takesShown = ! v.takesShown; });
             });
@@ -226,7 +229,7 @@ void TrackHeader::showMenu()
     // A folder named for a family gathers that family's tracks from outside folders (0176).
     if (t->isFolder())
         if (const auto family = presets::familyOfFolder (c.project, id); family != presets::Family::None)
-            m.addItem ("Move the " + String (presets::familyName (family)) + " Tracks Here", c.gatherable (id) > 0, false,
+            m.addItem ("Move the " + kf::String (presets::familyName (family)) + " Tracks Here", c.gatherable (id) > 0, false,
                        [this] { c.gatherIntoFolder (id); });
     if (t->parent != 0)
         m.addItem ("Take Out of Its Folder", [this]
@@ -244,8 +247,8 @@ void TrackHeader::showMenu()
     for (int i = 0; i < theme::trackColours().size(); ++i)
     {
         const auto col = theme::trackColours()[i];
-        PopupMenu::Item item ("Colour " + String (i + 1));
-        item.setColour (col).setTicked (col.getARGB() == t->colour).setAction ([this, col]
+        kf::ui::Menu::Item item ("Colour " + kf::String (i + 1));
+        item.setColour (col.getARGB()).setTicked (col.getARGB() == t->colour).setAction ([this, col]
         {
             c.apply ("Track Colour", [this, col] (Project& p) { if (auto* tr = p.track (id)) tr->colour = col.getARGB(); });
         });
@@ -254,16 +257,16 @@ void TrackHeader::showMenu()
     m.addSubMenu ("Colour", colours);
     m.addItem (ui::u8 ("Track Delay\xe2\x80\xa6"), [this]
     {
-        auto* w = new AlertWindow ("Track Delay", "Milliseconds. Negative plays the track early, for sounds that are slow to start.", MessageBoxIconType::NoIcon);
-        w->addTextEditor ("ms", ui::number (c.project.track (id)->delayMs, 0));
-        w->addButton ("Set", 1, KeyPress (KeyPress::returnKey));
-        w->addButton ("Cancel", 0, KeyPress (KeyPress::escapeKey));
-        ui::present (w, ModalCallbackFunction::create ([this, w] (int ok)
+        kf::ui::Question w ("Track Delay", "Milliseconds. Negative plays the track early, for sounds that are slow to start.");
+        w.addText ("ms", own (ui::number (c.project.track (id)->delayMs, 0)));
+        w.addButton ("Set", 1, kf::ui::Question::Key::returnKey);
+        w.addButton ("Cancel", 0, kf::ui::Question::Key::escapeKey);
+        uikf::ask (w, [this] (int ok, const kf::ui::Question& asked)
         {
             if (ok != 1) return;
-            const double ms = jlimit (-2000.0, 2000.0, w->getTextEditorContents ("ms").getDoubleValue());
+            const double ms = kf::limit (-2000.0, 2000.0, asked.text ("ms").getDoubleValue());
             c.apply ("Track Delay", [this, ms] (Project& p) { if (auto* tr = p.track (id)) tr->delayMs = ms; });
-        }), true);
+        });
     });
     const char* modes[] { "Off", "Read", "Touch", "Latch", "Write", "Trim" };
     for (int i = 0; i < 6; ++i)
@@ -274,10 +277,10 @@ void TrackHeader::showMenu()
     m.addSubMenu ("Automation", autoModes);
     if (t->holdsClips())
     {
-        PopupMenu maps;
+        kf::ui::Menu maps;
         maps.addItem ("None", true, t->articulationMap == 0, [this] { c.apply ("Articulation Map", [this] (Project& p) { if (auto* tr = p.track (id)) tr->articulationMap = 0; }); });
         for (auto& map : c.project.articulationMaps)
-            maps.addItem (String (map.name), true, map.id == t->articulationMap, [this, mid = map.id]
+            maps.addItem (kf::String (map.name), true, map.id == t->articulationMap, [this, mid = map.id]
             {
                 c.apply ("Articulation Map", [this, mid] (Project& p) { if (auto* tr = p.track (id)) tr->articulationMap = mid; });
             });
@@ -286,13 +289,13 @@ void TrackHeader::showMenu()
     if (t->kind != TrackKind::Master)
     {
         // Track groups (decision 0037): volume, pan, mute, solo and arm move together.
-        PopupMenu groups;
+        kf::ui::Menu groups;
         groups.addItem ("None", true, t->group == 0, [this] { c.apply ("Group", [this] (Project& p) { for (auto tid : c.selectedTracks) if (auto* tr = p.track (tid)) tr->group = 0; if (auto* tr = p.track (id)) tr->group = 0; }); });
         for (int g = 1; g <= 8; ++g)
         {
             int members = 0;
             for (auto& o : c.project.tracks) if (o.group == g) ++members;
-            groups.addItem ("Group " + String (g) + (members ? " (" + String (members) + ")" : String()), true, t->group == g, [this, g]
+            groups.addItem ("Group " + kf::String (g) + (members ? " (" + kf::String (members) + ")" : kf::String()), true, t->group == g, [this, g]
             {
                 c.apply ("Group", [this, g] (Project& p)
                 {
@@ -309,7 +312,7 @@ void TrackHeader::showMenu()
     m.addItem ("Lock", true, t->locked, [this] { c.apply ("Lock", [this] (Project& p) { if (auto* tr = p.track (id)) tr->locked = ! tr->locked; }); });
     m.addItem ("Duplicate", [this] { c.duplicateSelectedTracks(); });
     m.addItem ("Delete", [this] { c.deleteSelectedTracks(); });
-    m.showMenuAsync (PopupMenu::Options());
+    uikf::show (m);
 }
 
 // The I/O button beside M, S and R (decision 0074): where the track listens
@@ -318,7 +321,7 @@ void TrackHeader::routingMenu()
 {
     const auto* t = c.project.track (id);
     if (! t || t->kind == TrackKind::Master) return;
-    PopupMenu m;
+    kf::ui::Menu m;
     if (t->holdsClips())
     {
         m.addSectionHeader ("Audio In");
@@ -329,13 +332,13 @@ void TrackHeader::routingMenu()
             c.apply ("Input", [this, ch, stereo] (Project& p) { if (auto* tr = p.track (id)) { tr->input.audioChannel = ch; tr->input.stereo = stereo; } });
         };
         m.addItem ("None", true, t->input.audioChannel < 0, [setInput] { setInput (-1, true); });
-        for (int ch = 0; ch + 1 < jmax (2, inputs); ch += 2)
-            m.addItem ("Inputs " + String (ch + 1) + "-" + String (ch + 2) + " (Stereo)", true,
+        for (int ch = 0; ch + 1 < kf::largest (2, inputs); ch += 2)
+            m.addItem ("Inputs " + kf::String (ch + 1) + "-" + kf::String (ch + 2) + " (Stereo)", true,
                        t->input.audioChannel == ch && t->input.stereo, [setInput, ch] { setInput (ch, true); });
-        PopupMenu mono;
-        for (int ch = 0; ch < jmax (2, inputs); ++ch)
-            mono.addItem ("Input " + String (ch + 1), true, t->input.audioChannel == ch && ! t->input.stereo, [setInput, ch] { setInput (ch, false); });
-        m.addSubMenu ("Mono", mono, true, nullptr, t->input.audioChannel >= 0 && ! t->input.stereo);
+        kf::ui::Menu mono;
+        for (int ch = 0; ch < kf::largest (2, inputs); ++ch)
+            mono.addItem ("Input " + kf::String (ch + 1), true, t->input.audioChannel == ch && ! t->input.stereo, [setInput, ch] { setInput (ch, false); });
+        m.addSubMenu ("Mono", mono, true, t->input.audioChannel >= 0 && ! t->input.stereo);
 
         m.addSectionHeader ("MIDI In");
         auto setMidi = [this] (std::string dev)
@@ -344,29 +347,29 @@ void TrackHeader::routingMenu()
         };
         m.addItem ("Every Keyboard", true, t->input.midiDevice == "All", [setMidi] { setMidi ("All"); });
         m.addItem ("None", true, t->input.midiDevice == "None", [setMidi] { setMidi ("None"); });
-        for (auto& d : MidiInput::getAvailableDevices())
-            m.addItem (d.name, true, t->input.midiDevice == d.identifier.toStdString(), [setMidi, idf = d.identifier.toStdString()] { setMidi (idf); });
-        PopupMenu midiCh;
+        for (auto& d : ownmidi::inputPorts())   // Kalibre's own (0199 layer 7, piece 5b)
+            m.addItem (kf::String (d.name), true, t->input.midiDevice == d.identifier, [setMidi, idf = d.identifier] { setMidi (idf); });
+        kf::ui::Menu midiCh;
         for (int ch = 0; ch <= 16; ++ch)
-            midiCh.addItem (ch == 0 ? String ("Every Channel") : "Channel " + String (ch), true, t->input.midiChannel == ch, [this, ch]
+            midiCh.addItem (ch == 0 ? kf::String ("Every Channel") : "Channel " + kf::String (ch), true, t->input.midiChannel == ch, [this, ch]
             {
                 c.apply ("MIDI Channel", [this, ch] (Project& p) { if (auto* tr = p.track (id)) tr->input.midiChannel = ch; });
             });
-        m.addSubMenu ("MIDI Channel: " + (t->input.midiChannel == 0 ? String ("Every") : String (t->input.midiChannel)), midiCh);
+        m.addSubMenu ("MIDI Channel: " + (t->input.midiChannel == 0 ? kf::String ("Every") : kf::String (t->input.midiChannel)), midiCh);
         m.addItem ("MPE (a Channel for Each Note)", true, t->mpe, [this]
         {
             c.apply ("MPE", [this] (Project& p) { if (auto* tr = p.track (id)) tr->mpe = ! tr->mpe; });
             if (const auto* tr = c.project.track (id); tr && tr->mpe)
                 c.say ("MPE is on: each note plays on its own channel with its own bend, pressure and slide. Draw them in the piano roll's Note lanes.");
         });
-        PopupMenu monitor;
+        kf::ui::Menu monitor;
         const char* mon[] { "Auto (while armed)", "On", "Off" };
         for (int i = 0; i < 3; ++i)
             monitor.addItem (mon[i], true, (int) t->monitor == i, [this, i]
             {
                 c.apply ("Monitoring", [this, i] (Project& p) { if (auto* tr = p.track (id)) tr->monitor = (Monitor) i; });
             });
-        m.addSubMenu (String ("Monitor Input: ") + mon[(int) t->monitor], monitor);
+        m.addSubMenu (kf::String ("Monitor Input: ") + mon[(int) t->monitor], monitor);
     }
 
     m.addSectionHeader ("Out");
@@ -376,79 +379,77 @@ void TrackHeader::routingMenu()
     });
     for (auto& r : c.project.tracks)
         if ((r.kind == TrackKind::Return || r.isFolder()) && r.id != id && r.id != t->parent && edit::canRoute (c.project, id, r.id))
-            m.addItem (String (r.name), true, t->output == r.id, [this, rid = r.id]
+            m.addItem (kf::String (r.name), true, t->output == r.id, [this, rid = r.id]
             {
                 c.apply ("Output", [this, rid] (Project& p) { if (auto* tr = p.track (id)) tr->output = rid; });
             });
-    PopupMenu sends;
+    kf::ui::Menu sends;
     for (auto& r : c.project.tracks)
         if (r.kind == TrackKind::Return && r.id != id)
-            sends.addItem (String (r.name), edit::canRoute (c.project, id, r.id), false, [this, rid = r.id]
+            sends.addItem (kf::String (r.name), edit::canRoute (c.project, id, r.id), false, [this, rid = r.id]
             {
                 c.apply ("Add Send", [this, rid] (Project& p) { edit::addSend (p, id, rid); });
             });
     if (sends.getNumItems() == 0) sends.addItem ("Add a Return first", false, false, [] {});
     m.addSubMenu ("Send To", sends);
-    m.showMenuAsync (PopupMenu::Options().withTargetComponent (&io));
+    uikf::show (m, &io);
 }
 
 // In words, for the I/O button's tooltip.
-String TrackHeader::routingWords (const Track& t) const
+kf::String TrackHeader::routingWords (const Track& t) const
 {
-    String in, out;
+    kf::String in, out;
     if (t.holdsClips())
     {
-        in = t.input.audioChannel < 0 ? String ("no audio")
-           : t.input.stereo ? "inputs " + String (t.input.audioChannel + 1) + "-" + String (t.input.audioChannel + 2)
-                            : "input " + String (t.input.audioChannel + 1);
-        String midi = t.input.midiDevice == "All" ? String ("every keyboard") : t.input.midiDevice == "None" ? String ("no MIDI") : String ("one keyboard");
+        in = t.input.audioChannel < 0 ? kf::String ("no audio")
+           : t.input.stereo ? "inputs " + kf::String (t.input.audioChannel + 1) + "-" + kf::String (t.input.audioChannel + 2)
+                            : "input " + kf::String (t.input.audioChannel + 1);
+        kf::String midi = t.input.midiDevice == "All" ? kf::String ("every keyboard") : t.input.midiDevice == "None" ? kf::String ("no MIDI") : kf::String ("one keyboard");
         if (t.input.midiChannel > 0) midi << ", channel " << t.input.midiChannel;
         in = "In: " + in + "; " + midi + ". ";
     }
     const auto* o = c.project.track (t.output);
-    out = "Out: " + (o ? String (o->name) : t.parent ? String ("its folder") : String ("the master")) + ".";
+    out = "Out: " + (o ? kf::String (o->name) : t.parent ? kf::String ("its folder") : kf::String ("the master")) + ".";
     return in + out + " Click to change.";
 }
 
 // The track panel's own menu, under the tracks: a new one goes at the end,
 // outside any folder.
 // Fix Note Timings and Volume (decision 0085): how, then the track is rendered quietly and its notes fixed.
-AlertWindow* Arrange::fixNotesDialog (const Controller::NoteFixOptions& o)
+kf::ui::Question Arrange::fixNotesDialog (const Controller::NoteFixOptions& o)
 {
-    auto* w = new AlertWindow ("Fix Note Timings and Volume",
-                               "Kalibre renders the track quietly, finds where each note is really heard and how loud, deletes the render, "
-                               "and fixes the notes so each lands where it's written and matches the others of its articulation.",
-                               MessageBoxIconType::NoIcon);
-    w->addComboBox ("timing", { "Give Each Note Its Own Delay (It Stays on the Grid)", "Move the Notes", "Leave the Timing Alone" }, "Timing");
-    w->addComboBox ("volume", { "CC7 (Volume)", "CC11 (Expression)", "Velocity", "Leave the Volume Alone" }, "Volume");
-    w->addComboBox ("align", { "The Attack", "The Very Start of the Sound" }, "Line Up");
-    w->getComboBoxComponent ("timing")->setSelectedItemIndex ((int) o.timing, dontSendNotification);
-    w->getComboBoxComponent ("volume")->setSelectedItemIndex ((int) o.volume, dontSendNotification);
-    w->getComboBoxComponent ("align")->setSelectedItemIndex (o.toAttack ? 0 : 1, dontSendNotification);
-    w->addButton ("Fix", 1, KeyPress (KeyPress::returnKey));
-    w->addButton ("Cancel", 0, KeyPress (KeyPress::escapeKey));
+    kf::ui::Question w ("Fix Note Timings and Volume", "Kalibre renders the track quietly, finds where each note is really heard and how loud, deletes the render, "
+                               "and fixes the notes so each lands where it's written and matches the others of its articulation.");
+    w.addChoice ("timing", { "Give Each Note Its Own Delay (It Stays on the Grid)", "Move the Notes", "Leave the Timing Alone" }, "Timing");
+    w.addChoice ("volume", { "CC7 (Volume)", "CC11 (Expression)", "Velocity", "Leave the Volume Alone" }, "Volume");
+    w.addChoice ("align", { "The Attack", "The Very Start of the Sound" }, "Line Up");
+    w.choose ("timing", (int) o.timing);
+    w.choose ("volume", (int) o.volume);
+    w.choose ("align", o.toAttack ? 0 : 1);
+    w.addButton ("Fix", 1, kf::ui::Question::Key::returnKey);
+    w.addButton ("Cancel", 0, kf::ui::Question::Key::escapeKey);
     return w;
 }
 
 void Arrange::fixNotes (Id clip)
 {
-    auto* w = fixNotesDialog (c.lastNoteFix);
-    ui::present (w, ModalCallbackFunction::create ([this, w, clip] (int ok)
+    const auto w = fixNotesDialog (c.lastNoteFix);
+    uikf::ask (w, [this, clip] (int ok, const kf::ui::Question& asked)
     {
         if (ok != 1) return;
         Controller::NoteFixOptions chosen;
-        chosen.timing = (Controller::NoteFixOptions::Timing) jmax (0, w->getComboBoxComponent ("timing")->getSelectedItemIndex());
-        chosen.volume = (Controller::NoteFixOptions::Volume) jmax (0, w->getComboBoxComponent ("volume")->getSelectedItemIndex());
-        chosen.toAttack = w->getComboBoxComponent ("align")->getSelectedItemIndex() != 1;
+        chosen.timing = (Controller::NoteFixOptions::Timing) kf::largest (0, asked.chosen ("timing"));
+        chosen.volume = (Controller::NoteFixOptions::Volume) kf::largest (0, asked.chosen ("volume"));
+        chosen.toAttack = asked.chosen ("align") != 1;
         c.lastNoteFix = chosen;
         c.fixNoteTimingsAndVolume (clip, chosen);
-    }), true);
+    });
 }
 
 void Arrange::trackPanelMenu()
 {
     auto add = [this] (TrackKind k) { return [this, k] { c.focusTrack = 0; c.addTrack (k); }; };
-    PopupMenu m;
+    kf::ui::Menu m;
     m.addItem ("Add Track", add (TrackKind::Track));
     m.addItem ("Add Folder", add (TrackKind::Folder));
     m.addItem ("Add Return", add (TrackKind::Return));
@@ -456,11 +457,12 @@ void Arrange::trackPanelMenu()
     m.addItem ("Add Clip Launcher Track", add (TrackKind::Launcher));
     m.addItem ("Add FX Track", add (TrackKind::Fx));
     m.addItem ("Add Cue Track", c.project.cue.empty(), false, add (TrackKind::Cue));
-    m.showMenuAsync (PopupMenu::Options());
+    uikf::show (m);
 }
 
-void TrackHeader::mouseDown (const MouseEvent& e)
+void TrackHeader::mouseDown (const kf::ui::Mouse& m)
 {
+    const uikf::Event e (m);
     dragging = false;
     if (e.mods.isPopupMenu())
     {
@@ -469,45 +471,59 @@ void TrackHeader::mouseDown (const MouseEvent& e)
         return;
     }
     // Shift-click a range, Option-click adds, Command-click adds or takes away (decision 0053).
-    c.chooseTrack (id, e.mods, c.arrangeOrder());
+    c.chooseTrack (id, m.mods, c.arrangeOrder());
 }
 
-void TrackHeader::mouseDrag (const MouseEvent& e)
+void TrackHeader::mouseDrag (const kf::ui::Mouse& m)
 {
+    const uikf::Event e (m);
     if (e.getDistanceFromDragStart() > 6) dragging = true;
 }
 
-void TrackHeader::mouseUp (const MouseEvent& e)
+void TrackHeader::mouseUp (const kf::ui::Mouse& m)
 {
-    if (dragging) arrange.reorder (id, e.getEventRelativeTo (&arrange).y);
+    // Where it was let go, down the arrangement: the header sits in its column.
+    if (dragging)
+    {
+        float y = m.position.y;
+        for (const kf::ui::View* v = this; v != nullptr && v != &arrange; v = v->parent()) y += v->bounds().y;
+        arrange.reorder (id, kf::roundToInt (y));
+    }
     dragging = false;
 }
 
-void TrackHeader::mouseDoubleClick (const MouseEvent&) { name.showEditor(); }
+void TrackHeader::mouseDoubleClick (const kf::ui::Mouse&) { name.showEditor(); }
 
 //==============================================================================
 Arrange::Arrange (Controller& ctrl) : c (ctrl)
 {
     headerColumn.setInterceptsMouseClicks (false, true);
-    addAndMakeVisible (headerColumn);
-    addAndMakeVisible (vbar);
-    addAndMakeVisible (hbar);
+    add (headerColumn);
+    add (vbar);
+    add (hbar);
+    vbar.setVisible (true);
+    hbar.setVisible (true);
     vbar.setAutoHide (false);
     hbar.setAutoHide (false);
     vbar.addListener (this);
     hbar.addListener (this);
     setWantsKeyboardFocus (false);
-    setTitle ("Tracks");
+    describe (kf::ui::Role::none, "Tracks");
+    setDrawnOnCard (true);   // on the graphics card when it's quicker (0196)
     c.addChangeListener (this);
     // The playhead follows the screen's own refresh, not a timer of its own: a timer beats
     // against the screen and the audio's blocks, and the playhead stuttered (0121).
-    vblank = std::make_unique<VBlankAttachment> (this, [this] { timerCallback(); });
+    onEachFrame ([this] { timerCallback(); });
     changeListenerCallback (nullptr);
 }
 
-Arrange::~Arrange() { c.removeChangeListener (this); }
+Arrange::~Arrange()
+{
+    c.removeChangeListener (this);
+    headers.clear();   // out of the column before it goes
+}
 
-void Arrange::scrollBarMoved (ScrollBar* bar, double v)
+void Arrange::scrollBarMoved (kf::ui::ScrollBar* bar, double v)
 {
     if (bar == &vbar) { scrollY = (int) v; layoutRows(); }
     else timeline.startTick = v;
@@ -519,9 +535,9 @@ int Arrange::rulerHeight() const
     return theme::px (36) + sectionLaneHeight() + (c.showChordLane ? theme::px (24) : 0) + (c.showTempoLane ? theme::px (48) : 0);
 }
 
-Rectangle<int> Arrange::laneArea() const
+kf::draw::IntRect Arrange::laneArea() const
 {
-    return getLocalBounds().withTrimmedTop (rulerHeight()).withTrimmedLeft (headerWidth())
+    return uikf::area (*this).withTrimmedTop (rulerHeight()).withTrimmedLeft (headerWidth())
                            .withTrimmedRight (theme::px (12)).withTrimmedBottom (theme::px (12));
 }
 
@@ -570,7 +586,7 @@ void Arrange::layoutRows()
     for (int i = headers.size(); --i >= 0;)
         if (! shown.count (headers[i]->id)) headers.remove (i);
     const int top = rulerHeight();
-    headerColumn.setBounds (0, top, headerWidth(), jmax (0, getHeight() - top));
+    headerColumn.setBounds (0.0f, (float) top, (float) headerWidth(), (float) kf::largest (0, getHeight() - top));
     std::unordered_map<Id, TrackHeader*> byTrack;
     for (auto* x : headers) byTrack[x->id] = x;
     std::unordered_map<Id, const Track*> trackById;
@@ -582,31 +598,31 @@ void Arrange::layoutRows()
         auto found = byTrack.find (r.track);
         TrackHeader* h = found != byTrack.end() ? found->second : nullptr;
         if (! onScreen) { if (h) h->setVisible (false); continue; }
-        if (! h) { h = headers.add (new TrackHeader (*this, c, r.track)); headerColumn.addAndMakeVisible (h); byTrack[r.track] = h; }
-        h->setBounds (0, r.y - scrollY, headerWidth(), r.h);
+        if (! h) { h = headers.add (new TrackHeader (*this, c, r.track)); headerColumn.add (*h); byTrack[r.track] = h; }
+        h->setBounds (0.0f, (float) (r.y - scrollY), (float) headerWidth(), (float) r.h);
         h->setVisible (true);
         if (auto t = trackById.find (r.track); t != trackById.end()) h->update (*t->second);
     }
     const auto lanes = laneArea();
-    vbar.setRangeLimits (0, jmax (contentHeight + theme::px (80), lanes.getHeight()));
-    vbar.setCurrentRange (scrollY, lanes.getHeight(), dontSendNotification);
-    const double end = (double) jmax (c.project.endTick(), c.project.tempo.barStart (8)) + c.project.tempo.barStart (8);
+    vbar.setRangeLimits (0, kf::largest (contentHeight + theme::px (80), lanes.getHeight()));
+    vbar.setCurrentRange (scrollY, lanes.getHeight(), kf::ui::ScrollBar::Notify::none);
+    const double end = (double) kf::largest (c.project.endTick(), c.project.tempo.barStart (8)) + c.project.tempo.barStart (8);
     hbar.setRangeLimits (0, end);
-    hbar.setCurrentRange (timeline.startTick, lanes.getWidth() / timeline.pixelsPerTick, dontSendNotification);
+    hbar.setCurrentRange (timeline.startTick, lanes.getWidth() / timeline.pixelsPerTick, kf::ui::ScrollBar::Notify::none);
 }
 
 void Arrange::resized()
 {
     const auto lanes = laneArea();
-    vbar.setBounds (getWidth() - theme::px (12), lanes.getY(), theme::px (12), lanes.getHeight());
-    hbar.setBounds (lanes.getX(), getHeight() - theme::px (12), lanes.getWidth(), theme::px (12));
+    uikf::place (vbar, kf::draw::IntRect { getWidth() - theme::px (12), lanes.getY(), theme::px (12), lanes.getHeight() });
+    uikf::place (hbar, kf::draw::IntRect { lanes.getX(), getHeight() - theme::px (12), lanes.getWidth(), theme::px (12) });
     layoutRows();
 }
 
-void Arrange::changeListenerCallback (ChangeBroadcaster*)
+void Arrange::changeListenerCallback (kf::ChangeBroadcaster*)
 {
     // The chord lane is read again only when the notes might have changed.
-    const auto stamp = (uint32) c.history.size() * 7919u + (uint32) c.project.nextId;
+    const auto stamp = (std::uint32_t) c.history.size() * 7919u + (std::uint32_t) c.project.nextId;
     if (stamp != chordsFor && c.showChordLane)
     {
         chordsFor = stamp;
@@ -660,7 +676,7 @@ void Arrange::timerCallback()
     {
         // While recording, all between, where the take grows.
         if (c.recordingTake().first >= 0)
-            repaint ((int) std::floor (jmin (x, lastPlayheadX)) - 2, 0, (int) std::ceil (std::abs (x - lastPlayheadX)) + 6, getHeight());
+            repaint ((int) std::floor (kf::smallest (x, lastPlayheadX)) - 2, 0, (int) std::ceil (std::abs (x - lastPlayheadX)) + 6, getHeight());
         const int top = 0;
         repaint ((int) std::floor (lastPlayheadX) - 2, top, 6, getHeight());
         repaint ((int) std::floor (x) - 2, top, 6, getHeight());
@@ -669,24 +685,24 @@ void Arrange::timerCallback()
 }
 
 //==============================================================================
-const std::vector<float>& Arrange::peaksFor (const String& file)
+const std::vector<float>& Arrange::peaksFor (const kf::String& file)
 {
     auto it = peaks.find (file);
     if (it != peaks.end()) return it->second;
     auto& out = peaks[file];
-    if (auto audio = c.engine.cache.file (File (file)))
+    if (auto audio = c.engine.cache.file (kf::File (file)))
     {
         // One peak per 256 samples.
         const auto& b = audio->buffer;
         const int step = 256;
         for (int i = 0; i < b.getNumSamples(); i += step)
-            out.push_back (jmax (b.getMagnitude (0, i, jmin (step, b.getNumSamples() - i)),
-                                 b.getMagnitude (1, i, jmin (step, b.getNumSamples() - i))));
+            out.push_back (kf::largest (b.getMagnitude (0, i, kf::smallest (step, b.getNumSamples() - i)),
+                                 b.getMagnitude (1, i, kf::smallest (step, b.getNumSamples() - i))));
     }
     return out;
 }
 
-void Arrange::drawRuler (Graphics& g, Rectangle<int> r)
+void Arrange::drawRuler (Pen& g, kf::draw::IntRect r)
 {
     g.setColour (theme::ground);
     g.fillRect (r);
@@ -697,12 +713,12 @@ void Arrange::drawRuler (Graphics& g, Rectangle<int> r)
 
     // Loop range: a band along the lower half.
     const auto& loop = c.project.loop;
-    auto band = Rectangle<float> (xOf (loop.start), (float) r.getBottom() - theme::px (12), xOf (loop.end) - xOf (loop.start), (float) theme::px (10));
+    auto band = kf::draw::Rect (xOf (loop.start), (float) r.getBottom() - theme::px (12), xOf (loop.end) - xOf (loop.start), (float) theme::px (10));
     g.setColour (loop.on ? theme::accent.withAlpha (0.9f) : theme::edge.withAlpha (0.6f));
     g.fillRoundedRectangle (band, 3.0f);
     if (c.project.punch.on)
     {
-        auto pr = Rectangle<float> (xOf (c.project.punch.start), (float) r.getY() + 2, xOf (c.project.punch.end) - xOf (c.project.punch.start), 4.0f);
+        auto pr = kf::draw::Rect (xOf (c.project.punch.start), (float) r.getY() + 2, xOf (c.project.punch.end) - xOf (c.project.punch.start), 4.0f);
         g.setColour (theme::warn);
         g.fillRect (pr);
     }
@@ -720,13 +736,13 @@ void Arrange::drawRuler (Graphics& g, Rectangle<int> r)
             g.fillRect (x, (float) r.getY() + theme::px (4), 1.0f, (float) theme::px (16));
             g.setColour (theme::text);
             g.setFont (theme::font (theme::smallPoints));
-            g.drawText (String (bar + 1), barNumberArea (bar).withY (r.getY() + theme::px (2)), Justification::centredLeft, false);
+            g.drawText (kf::String (bar + 1), barNumberArea (bar).withY (r.getY() + theme::px (2)), kf::draw::centredLeft, false);
         }
         if (bar == 0 || tempo.meterAtBar (bar - 1).numerator != m.numerator || tempo.meterAtBar (bar - 1).denominator != m.denominator)
             if (bar > 0 || tempo.meters().size() > 1)
             {
                 g.setColour (theme::textSecondary);
-                g.drawText (String (m.numerator) + "/" + String (m.denominator), (int) x + 4, r.getY() + theme::px (18), 40, theme::px (12), Justification::centredLeft, false);
+                g.drawText (kf::String (m.numerator) + "/" + kf::String (m.denominator), (int) x + 4, r.getY() + theme::px (18), 40, theme::px (12), kf::draw::centredLeft, false);
             }
     }
     // Markers.
@@ -734,18 +750,18 @@ void Arrange::drawRuler (Graphics& g, Rectangle<int> r)
     {
         const float x = xOf (mk.tick);
         g.setColour (theme::control);
-        Path p;
+        kf::draw::Path p;
         p.addTriangle (x, (float) r.getY() + theme::px (20), x + 6, (float) r.getY() + theme::px (14), x, (float) r.getY() + theme::px (8));
         g.fillPath (p);
         g.setColour (theme::text);
-        g.drawText (String (mk.name), markerNameArea (mk).withY (r.getY() + theme::px (8)), Justification::centredLeft, true);
+        g.drawText (kf::String (mk.name), markerNameArea (mk).withY (r.getY() + theme::px (8)), kf::draw::centredLeft, true);
     }
     g.restoreState();
     g.setColour (theme::rule);
     g.fillRect (r.getX(), r.getBottom() - 1, r.getWidth(), 1);
 }
 
-Rectangle<int> Arrange::barNumberArea (int bar) const
+kf::draw::IntRect Arrange::barNumberArea (int bar) const
 {
     const auto& tempo = c.project.tempo;
     const auto& m = tempo.meterAtBar (bar);
@@ -755,12 +771,12 @@ Rectangle<int> Arrange::barNumberArea (int bar) const
     int x = (int) xOf (tempo.barStart (bar)) + 4;
     // A marker's flag on the bar line: the number after it.
     for (auto& mk : c.project.markers)
-        if (const float fx = xOf (mk.tick); fx > (float) x - 8 && fx < (float) x + 4) x = jmax (x, (int) fx + 9);
-    const int w = GlyphArrangement::getStringWidthInt (theme::font (theme::smallPoints), String (bar + 1)) + 2;
+        if (const float fx = xOf (mk.tick); fx > (float) x - 8 && fx < (float) x + 4) x = kf::largest (x, (int) fx + 9);
+    const int w = kf::draw::textWidthInt (kf::String (bar + 1), theme::drawFont (theme::smallPoints)) + 2;
     return { x, theme::px (2), w, theme::px (16) };
 }
 
-Rectangle<int> Arrange::markerNameArea (const Marker& mk) const
+kf::draw::IntRect Arrange::markerNameArea (const Marker& mk) const
 {
     int x = (int) xOf (mk.tick) + 8;
     // The bar number it would cover, if any: the name goes after it, and
@@ -768,41 +784,41 @@ Rectangle<int> Arrange::markerNameArea (const Marker& mk) const
     const int bar = c.project.tempo.barAt (mk.tick);
     if (const auto n = barNumberArea (bar); ! n.isEmpty() && n.getRight() > x && n.getX() < x + theme::px (8))
         x = n.getRight() + theme::px (4);
-    int w = jmin (theme::px (120), GlyphArrangement::getStringWidthInt (theme::font (theme::smallPoints), String (mk.name)) + 4);
+    int w = kf::smallest (theme::px (120), kf::draw::textWidthInt (kf::String (mk.name), theme::drawFont (theme::smallPoints)) + 4);
     if (const auto next = barNumberArea (bar + 1); ! next.isEmpty() && next.getX() < x + w)
-        w = jmax (theme::px (24), next.getX() - x - 2);
+        w = kf::largest (theme::px (24), next.getX() - x - 2);
     return { x, theme::px (8), w, theme::px (14) };
 }
 
 int Arrange::sectionLaneHeight() const { return c.showSectionLane ? theme::px (20) : 0; }
 
-void Arrange::drawSectionLane (Graphics& g, Rectangle<int> r)
+void Arrange::drawSectionLane (Pen& g, kf::draw::IntRect r)
 {
     g.setColour (theme::sunken);
     g.fillRect (r);
     g.setColour (theme::textSecondary);
     g.setFont (theme::font (theme::smallPoints));
-    g.drawText (c.project.sections.empty() ? "Sections (right-click)" : "Sections", r.withWidth (headerWidth()).reduced (8, 0), Justification::centredLeft, false);
+    g.drawText (c.project.sections.empty() ? "Sections (right-click)" : "Sections", r.withWidth (headerWidth()).reduced (8, 0), kf::draw::centredLeft, false);
     g.saveState();
     g.reduceClipRegion (r.withLeft (headerWidth()));
     for (size_t i = 0; i < c.project.sections.size(); ++i)
     {
         const auto& sec = c.project.sections[i];
-        const auto box = Rectangle<float> (xOf (sec.start) + 1, (float) r.getY() + 2, xOf (sec.end) - xOf (sec.start) - 2, (float) r.getHeight() - 4);
-        const auto col = sec.colour ? Colour (sec.colour) : theme::trackColours()[(int) (i % (size_t) theme::trackColours().size())];
+        const auto box = kf::draw::Rect (xOf (sec.start) + 1, (float) r.getY() + 2, xOf (sec.end) - xOf (sec.start) - 2, (float) r.getHeight() - 4);
+        const auto col = sec.colour ? kf::draw::Colour (sec.colour) : theme::trackColours()[(int) (i % (size_t) theme::trackColours().size())];
         g.setColour (theme::underWords (col));
         g.fillRoundedRectangle (box, 3.0f);
         g.setColour (col);
         g.fillRect (box.withWidth (3.0f));
         g.setColour (theme::text);
-        g.drawText (String (sec.name), box.toNearestInt().withTrimmedLeft (8), Justification::centredLeft, true);
+        g.drawText (kf::String (sec.name), box.toNearestInt().withTrimmedLeft (8), kf::draw::centredLeft, true);
     }
     // A section being Shift-dragged: where it would land.
     if (drag == Drag::Section)
         for (auto& sec : c.project.sections)
             if (sec.id == dragSection)
             {
-                const auto ghost = Rectangle<float> (xOf (sectionTo) + 1, (float) r.getY() + 1, xOf (sectionTo + (sec.end - sec.start)) - xOf (sectionTo) - 2, (float) r.getHeight() - 2);
+                const auto ghost = kf::draw::Rect (xOf (sectionTo) + 1, (float) r.getY() + 1, xOf (sectionTo + (sec.end - sec.start)) - xOf (sectionTo) - 2, (float) r.getHeight() - 2);
                 g.setColour (theme::playhead);
                 g.drawRoundedRectangle (ghost, 3.0f, 2.0f);
             }
@@ -813,7 +829,7 @@ void Arrange::drawSectionLane (Graphics& g, Rectangle<int> r)
         g.setColour (theme::playhead);
         g.fillRect (x, (float) r.getY() + 2, 2.0f, (float) r.getHeight() - 4);
         g.setColour (theme::text);
-        g.drawText (ui::u8 ("\xe2\x96\xb6 Video"), Rectangle<float> (x + 4, (float) r.getY(), 80, (float) r.getHeight()).toNearestInt(), Justification::centredLeft, false);
+        g.drawText (ui::u8 ("\xe2\x96\xb6 Video"), kf::draw::Rect (x + 4, (float) r.getY(), 80, (float) r.getHeight()).toNearestInt(), kf::draw::centredLeft, false);
     }
     g.restoreState();
     g.setColour (theme::rule);
@@ -822,7 +838,7 @@ void Arrange::drawSectionLane (Graphics& g, Rectangle<int> r)
 
 void Arrange::sectionMenu (Id id, Tick at)
 {
-    PopupMenu m;
+    kf::ui::Menu m;
     const auto& tempo = c.project.tempo;
     if (id == 0)
     {
@@ -840,7 +856,7 @@ void Arrange::sectionMenu (Id id, Tick at)
                 song::addSection (p, "Section " + std::to_string (p.sections.size() + 1), p.tempo.barStart (bar), p.tempo.barStart (bar + 4));
             });
         });
-        m.showMenuAsync (PopupMenu::Options());
+        uikf::show (m);
         return;
     }
     const Section* sec = nullptr;
@@ -852,16 +868,16 @@ void Arrange::sectionMenu (Id id, Tick at)
         const Section* s = nullptr;
         for (auto& x : c.project.sections) if (x.id == id) s = &x;
         if (! s) return;
-        auto* w = new AlertWindow ("Rename the Section", {}, MessageBoxIconType::NoIcon);
-        w->addTextEditor ("name", String (s->name));
-        w->addButton ("Rename", 1, KeyPress (KeyPress::returnKey));
-        w->addButton ("Cancel", 0, KeyPress (KeyPress::escapeKey));
-        ui::present (w, ModalCallbackFunction::create ([this, id, w] (int ok)
+        kf::ui::Question w ("Rename the Section", {});
+        w.addText ("name", own (kf::String (s->name)));
+        w.addButton ("Rename", 1, kf::ui::Question::Key::returnKey);
+        w.addButton ("Cancel", 0, kf::ui::Question::Key::escapeKey);
+        uikf::ask (w, [this, id] (int ok, const kf::ui::Question& asked)
         {
             if (ok != 1) return;
-            const auto name = w->getTextEditorContents ("name").toStdString();
+            const auto name = asked.text ("name").toStdString();
             c.apply ("Rename Section", [id, name] (Project& p) { for (auto& x : p.sections) if (x.id == id) x.name = name; });
-        }), true);
+        });
     });
     m.addItem ("Loop It", [this, a = sec->start, b = sec->end]
     {
@@ -881,12 +897,12 @@ void Arrange::sectionMenu (Id id, Tick at)
         c.say ("The section's bars are gone and the song closed up after it.", false, true);
     });
     m.addItem ("Delete the Section Only", [this, id] { c.apply ("Remove Section", [id] (Project& p) { song::removeSection (p, id, false); }); });
-    m.showMenuAsync (PopupMenu::Options());
+    uikf::show (m);
 }
 
 int Arrange::chordLaneTop() const { return theme::px (36) + sectionLaneHeight(); }
 
-bool Arrange::inChordLane (Point<int> pos) const
+bool Arrange::inChordLane (kf::draw::IntPoint pos) const
 {
     return c.showChordLane && pos.y >= chordLaneTop() && pos.y < chordLaneTop() + theme::px (24) && pos.x >= laneArea().getX();
 }
@@ -900,9 +916,9 @@ void Arrange::chordLaneMenu (Tick at)
     const auto& tempo = c.project.tempo;
     const int bar = tempo.barAt (at);
     const Tick from = span ? span->start : tempo.barStart (bar), to = span ? span->end : tempo.barStart (bar + 1);
-    const String name = span ? String (span->name) : String();
+    const kf::String name = span ? kf::String (span->name) : kf::String();
     const Id typed = span ? span->typed : 0;
-    PopupMenu m;
+    kf::ui::Menu m;
     m.addItem (ui::u8 ("Type a Chord Here\xe2\x80\xa6"), [this, from, to, name] { orchestra::typeChord (c, from, to, name); });
     m.addItem ("Type the Chord Kalibre Hears", span && ! typed, false, [this, from, to, name] { c.typeChord (from, to, name); });
     m.addItem ("Give It Back to What Kalibre Hears", typed != 0, false, [this, from, to] { c.typeChord (from, to, {}); });
@@ -910,23 +926,23 @@ void Arrange::chordLaneMenu (Tick at)
     m.addSubMenu ("Revoice the Notes Under It", orchestra::revoiceMenu (c, from, to, typed != 0));
     if (c.project.loop.end > c.project.loop.start)
         m.addSubMenu ("Revoice the Notes in the Loop Range", orchestra::revoiceMenu (c, c.project.loop.start, c.project.loop.end, ! c.project.chords.empty()));
-    m.showMenuAsync (PopupMenu::Options());
+    uikf::show (m);
 }
 
-void Arrange::drawChordLane (Graphics& g, Rectangle<int> r)
+void Arrange::drawChordLane (Pen& g, kf::draw::IntRect r)
 {
     g.setColour (theme::sunken);
     g.fillRect (r);
     g.setColour (theme::textSecondary);
     g.setFont (theme::font (theme::smallPoints));
-    g.drawText ("Chords", r.withWidth (headerWidth()).reduced (8, 0), Justification::centredLeft, false);
+    g.drawText ("Chords", r.withWidth (headerWidth()).reduced (8, 0), kf::draw::centredLeft, false);
     g.saveState();
     g.reduceClipRegion (r.withLeft (laneArea().getX()));
     for (size_t i = 0; i < chords.size(); ++i)
     {
         const auto& ch = chords[i];
         if (ch.name.empty()) continue;
-        auto box = Rectangle<float> (xOf (ch.start), (float) r.getY() + 3, jmax (2.0f, xOf (ch.end) - xOf (ch.start) - 2.0f), (float) r.getHeight() - 6);
+        auto box = kf::draw::Rect (xOf (ch.start), (float) r.getY() + 3, kf::largest (2.0f, xOf (ch.end) - xOf (ch.start) - 2.0f), (float) r.getHeight() - 6);
         const bool sounding = (int) i == chordSounding;
         g.setColour (sounding ? theme::accent : theme::raised);
         g.fillRoundedRectangle (box, 3.0f);
@@ -937,7 +953,7 @@ void Arrange::drawChordLane (Graphics& g, Rectangle<int> r)
             g.drawRoundedRectangle (box.reduced (0.5f), 3.0f, 1.0f);
         }
         g.setColour (sounding ? theme::ink : theme::text);
-        g.drawFittedText (String (ch.name), box.toNearestInt().reduced (4, 0), Justification::centredLeft, 1, 0.7f);
+        g.drawFittedText (kf::String (ch.name), box.toNearestInt().reduced (4, 0), kf::draw::centredLeft, 1, 0.7f);
     }
     if (drag == Drag::ChordEdge)
     {
@@ -947,13 +963,13 @@ void Arrange::drawChordLane (Graphics& g, Rectangle<int> r)
     g.restoreState();
 }
 
-void Arrange::drawTempoLane (Graphics& g, Rectangle<int> r)
+void Arrange::drawTempoLane (Pen& g, kf::draw::IntRect r)
 {
     g.setColour (theme::sunken);
     g.fillRect (r);
     g.setColour (theme::textSecondary);
     g.setFont (theme::font (theme::smallPoints));
-    g.drawText ("Tempo", r.withWidth (headerWidth()).reduced (8, 0), Justification::centredLeft, false);
+    g.drawText ("Tempo", r.withWidth (headerWidth()).reduced (8, 0), kf::draw::centredLeft, false);
     const auto& tempo = c.project.tempo;
     double lo = 1e9, hi = 0;
     for (auto& tp : tempo.tempos()) { lo = std::min (lo, tp.bpm); hi = std::max (hi, tp.bpm); }
@@ -961,12 +977,12 @@ void Arrange::drawTempoLane (Graphics& g, Rectangle<int> r)
     auto yOf = [&] (double bpm) { return (float) r.getBottom() - 4 - (float) ((bpm - lo) / (hi - lo)) * (float) (r.getHeight() - 8); };
     g.saveState();
     g.reduceClipRegion (r.withLeft (laneArea().getX()));
-    Path p;
+    kf::draw::Path p;
     const auto lanes = laneArea();
     p.startNewSubPath ((float) lanes.getX(), yOf (tempo.bpmAt (tickAt ((float) lanes.getX()))));
     for (float x = (float) lanes.getX(); x < (float) lanes.getRight(); x += 3.0f) p.lineTo (x, yOf (tempo.bpmAt (tickAt (x))));
     g.setColour (theme::control);
-    g.strokePath (p, PathStrokeType (1.5f));
+    g.strokePath (p, kf::draw::Stroke (1.5f));
     for (auto& tp : tempo.tempos())
     {
         const float x = xOf (tp.tick);
@@ -975,62 +991,64 @@ void Arrange::drawTempoLane (Graphics& g, Rectangle<int> r)
         // Kept inside the lane: at small text sizes the top value was cut off.
         g.setFont (theme::font (theme::smallPoints));
         const int labelH = theme::px (12);
-        g.drawText (String (tp.bpm, 1), (int) x + 6, jmax (r.getY(), (int) yOf (tp.bpm) - labelH - 2), 60, labelH, Justification::centredLeft, false);
+        g.drawText (kf::String (tp.bpm, 1), (int) x + 6, kf::largest (r.getY(), (int) yOf (tp.bpm) - labelH - 2), 60, labelH, kf::draw::centredLeft, false);
         g.setColour (theme::control);
     }
     g.restoreState();
 }
 
-void Arrange::drawClip (Graphics& g, const Track& t, const Clip& clip, Rectangle<float> r, bool chosen)
+void Arrange::drawClip (Pen& g, const Track& t, const Clip& clip, kf::draw::Rect r, bool chosen)
 {
-    const auto col = clip.colour ? Colour (clip.colour) : trackColour (t);
-    g.setColour (theme::underWords (col, clip.muted ? 0.35f : 0.55f).withAlpha (0.9f));
+    const auto col = clip.colour ? kf::draw::Colour (clip.colour) : trackColour (t);
+    // 85% opaque, the grid showing through (the musician's ask, 13 December).
+    constexpr float opacity = 0.85f;
+    g.setColour (theme::underWords (col, clip.muted ? 0.35f : 0.55f).withAlpha (opacity));
     g.fillRoundedRectangle (r, 4.0f);
     g.setColour (chosen ? theme::accent : col.withMultipliedBrightness (0.9f));
     g.drawRoundedRectangle (r.reduced (0.5f), 4.0f, chosen ? 2.0f : 1.0f);
-    auto title = r.removeFromTop (jmin (16.0f, r.getHeight() * 0.4f));
+    auto title = r.removeFromTop (kf::smallest (16.0f, r.getHeight() * 0.4f));
     // The name bar, a shade deeper: drag it to move the clip (0141).
     {
-        Graphics::ScopedSaveState keep (g);
+        Pen::ScopedSaveState keep (g);
         g.reduceClipRegion (title.toNearestInt());
-        g.setColour (theme::underWords (col, clip.muted ? 0.2f : 0.32f).withAlpha (0.95f));
+        g.setColour (theme::underWords (col, clip.muted ? 0.2f : 0.32f).withAlpha (opacity));
         g.fillRoundedRectangle (title.withHeight (title.getHeight() + 6.0f).reduced (1.0f), 3.5f);
     }
     g.setColour (col.withAlpha (0.6f));
     g.fillRect (title.getX() + 1.0f, title.getBottom() - 1.0f, title.getWidth() - 2.0f, 1.0f);
     g.setColour (theme::text);
     g.setFont (theme::font (theme::smallPoints));
-    String label (clip.name);
+    kf::String label (clip.name);
     if (! clip.isMidi() && clip.audio.warp != WarpMode::Off)
         label << "  " << (clip.audio.warp == WarpMode::Spectral ? "spectral" : clip.audio.warp == WarpMode::Granular ? "granular" : "repitch");
     if (! clip.offlineFx.chain.empty()) label << "  fx";
     // An alias clip (decision 0074): two links of a chain at the top right; edits reach every copy.
     if (clip.link != 0 && title.getWidth() > 30.0f)
     {
-        auto badge = title.removeFromRight (jmin (22.0f, title.getHeight() + 6.0f)).reduced (3.0f, jmax (2.0f, title.getHeight() * 0.22f));
+        auto badge = title.removeFromRight (kf::smallest (22.0f, title.getHeight() + 6.0f)).reduced (3.0f, kf::largest (2.0f, title.getHeight() * 0.22f));
         const float w = badge.getWidth() * 0.62f, h = badge.getHeight();
         g.setColour (theme::text);
-        g.drawRoundedRectangle ({ badge.getX(), badge.getY(), w, h }, h * 0.5f, 1.3f);
-        g.drawRoundedRectangle ({ badge.getRight() - w, badge.getY(), w, h }, h * 0.5f, 1.3f);
+        g.drawRoundedRectangle (kf::draw::Rect { badge.getX(), badge.getY(), w, h }, h * 0.5f, 1.3f);
+        g.drawRoundedRectangle (kf::draw::Rect { badge.getRight() - w, badge.getY(), w, h }, h * 0.5f, 1.3f);
     }
-    g.drawText (label, title.toNearestInt().reduced (4, 0), Justification::centredLeft, true);
+    g.drawText (label, title.toNearestInt().reduced (4, 0), kf::draw::centredLeft, true);
 
     g.saveState();
     g.reduceClipRegion (r.toNearestInt());
     if (t.isFx())
     {
         // An FX clip (0172): its track's effects, on over the master while it lasts.
-        StringArray names;
-        for (auto& d : t.devices) if (d.active && ! d.bypassed) names.add (String (d.plugin.name));
+        std::vector<kf::String> names;
+        for (auto& d : t.devices) if (d.active && ! d.bypassed) names.push_back (d.plugin.name);
         g.setColour (theme::text.withAlpha (clip.muted ? 0.45f : 0.9f));
         g.setFont (theme::font (theme::smallPoints));
         // And what its own automation moves (0173).
-        StringArray moves;
+        std::vector<kf::String> moves;
         for (auto& l : clip.automation)
-            moves.addIfNotAlreadyThere (l.target.paramName.empty() ? String ("a control") : String (l.target.paramName));
-        String text = names.isEmpty() ? String ("No effects yet") : names.joinIntoString (", ");
-        if (! moves.isEmpty()) text << "\nAutomated: " << moves.joinIntoString (", ");
-        g.drawFittedText (text, r.toNearestInt().reduced (6, 4), Justification::centredLeft, 3);
+            kf::addIfNotAlreadyThere (moves, l.target.paramName.empty() ? kf::String ("a control") : kf::String (l.target.paramName));
+        kf::String text = names.empty() ? kf::String ("No effects yet") : kf::join (names, ", ");
+        if (! moves.empty()) text << "\nAutomated: " << kf::join (moves, ", ");
+        g.drawFittedText (text, r.toNearestInt().reduced (6, 4), kf::draw::centredLeft, 3);
     }
     else if (clip.isMidi())
     {
@@ -1038,9 +1056,11 @@ void Arrange::drawClip (Graphics& g, const Track& t, const Clip& clip, Rectangle
         for (auto& n : clip.midi.notes) { lo = std::min (lo, n.pitch); hi = std::max (hi, n.pitch); }
         if (lo > hi) { g.restoreState(); return; }
         lo -= 2; hi += 2;
-        const float rowH = jmax (1.0f, r.getHeight() / (float) (hi - lo + 1));
+        const float rowH = kf::largest (1.0f, r.getHeight() / (float) (hi - lo + 1));
         g.setColour (theme::text.withAlpha (clip.muted ? 0.4f : 0.9f));
         const Tick content = clip.loopLength > 0 ? clip.loopLength : std::numeric_limits<Tick>::max() / 4;
+        // Only what can be seen (0196): a clip of 100,000 notes drew every one.
+        const auto seen = laneArea();
         for (Tick base = clip.start - clip.offset; base < clip.end(); base += content)
         {
             for (auto& n : clip.midi.notes)
@@ -1048,7 +1068,8 @@ void Arrange::drawClip (Graphics& g, const Track& t, const Clip& clip, Rectangle
                 const Tick a = base + n.start;
                 if (a + n.length < clip.start || a >= clip.end()) continue;
                 const float x0 = xOf (a), x1 = xOf (std::min (a + n.length, clip.end()));
-                g.fillRect (x0, r.getBottom() - (float) (n.pitch - lo + 1) * rowH, jmax (1.0f, x1 - x0 - 1.0f), jmax (1.0f, rowH - 0.5f));
+                if (x0 > (float) seen.getRight() + 1.0f || x0 + kf::largest (1.0f, x1 - x0 - 1.0f) < (float) seen.getX() - 1.0f) continue;
+                g.fillRect (x0, r.getBottom() - (float) (n.pitch - lo + 1) * rowH, kf::largest (1.0f, x1 - x0 - 1.0f), kf::largest (1.0f, rowH - 0.5f));
             }
             if (clip.loopLength <= 0) break;
             g.setColour (theme::text.withAlpha (0.25f));
@@ -1058,7 +1079,7 @@ void Arrange::drawClip (Graphics& g, const Track& t, const Clip& clip, Rectangle
     }
     else
     {
-        const auto& pk = peaksFor (String (clip.audio.renderedFile.empty() ? clip.audio.file : clip.audio.renderedFile));
+        const auto& pk = peaksFor (kf::String (clip.audio.renderedFile.empty() ? clip.audio.file : clip.audio.renderedFile));
         if (! pk.empty())
         {
             const double rate = c.engine.sampleRate();
@@ -1067,7 +1088,7 @@ void Arrange::drawClip (Graphics& g, const Track& t, const Clip& clip, Rectangle
             g.setColour (theme::text.withAlpha (clip.muted ? 0.35f : 0.85f));
             const auto& tempo = c.project.tempo;
             const double clipStartSec = tempo.secondsAt (clip.start);
-            for (float x = jmax (r.getX(), (float) laneArea().getX()); x < jmin (r.getRight(), (float) laneArea().getRight()); x += 1.0f)
+            for (float x = kf::largest (r.getX(), (float) laneArea().getX()); x < kf::smallest (r.getRight(), (float) laneArea().getRight()); x += 1.0f)
             {
                 double src;
                 if (clip.audio.warp != WarpMode::Off && clip.audio.sourceBpm > 0)
@@ -1076,8 +1097,8 @@ void Arrange::drawClip (Graphics& g, const Track& t, const Clip& clip, Rectangle
                     src = clip.audio.sourceStart + tempo.secondsAt (tickAt (x)) - clipStartSec + (tempo.secondsAt (clip.start) - tempo.secondsAt (clip.start - clip.offset));
                 const int i = (int) (src * rate / 256.0);
                 if (i < 0 || i >= (int) pk.size()) continue;
-                const float h = jmin (1.0f, (float) (pk[(size_t) i] * gain)) * half;
-                g.fillRect (x, mid - h, 1.0f, jmax (1.0f, h * 2.0f));
+                const float h = kf::smallest (1.0f, (float) (pk[(size_t) i] * gain)) * half;
+                g.fillRect (x, mid - h, 1.0f, kf::largest (1.0f, h * 2.0f));
             }
         }
         // Warp markers: drag one to move that moment of the audio.
@@ -1087,7 +1108,7 @@ void Arrange::drawClip (Graphics& g, const Track& t, const Clip& clip, Rectangle
             if (x < r.getX() - 1 || x > r.getRight() + 1) continue;
             g.setColour (theme::control);
             g.fillRect (x - 0.5f, r.getY() - 16.0f, 1.5f, r.getHeight() + 16.0f);
-            Path tri;
+            kf::draw::Path tri;
             tri.addTriangle (x - 4.0f, r.getY() - 16.0f, x + 4.0f, r.getY() - 16.0f, x, r.getY() - 10.0f);
             g.fillPath (tri);
         }
@@ -1098,57 +1119,57 @@ void Arrange::drawClip (Graphics& g, const Track& t, const Clip& clip, Rectangle
     {
         const auto& tempo = c.project.tempo;
         const float full = r.getRight() - r.getX();
-        const float inW = jlimit (0.0f, full, xOf (tempo.tickAt (tempo.secondsAt (clip.start) + clip.audio.fadeIn)) - xOf (clip.start));
-        const float outW = jlimit (0.0f, full, xOf (clip.end()) - xOf (tempo.tickAt (tempo.secondsAt (clip.end()) - clip.audio.fadeOut)));
+        const float inW = kf::limit (0.0f, full, xOf (tempo.tickAt (tempo.secondsAt (clip.start) + clip.audio.fadeIn)) - xOf (clip.start));
+        const float outW = kf::limit (0.0f, full, xOf (clip.end()) - xOf (tempo.tickAt (tempo.secondsAt (clip.end()) - clip.audio.fadeOut)));
         g.setColour (theme::ink.withAlpha (0.45f));
         if (inW > 0.5f)
         {
-            Path p;
+            kf::draw::Path p;
             p.startNewSubPath (r.getX(), r.getBottom());
             for (int i = 0; i <= 16; ++i)
-                p.lineTo (r.getX() + inW * (float) i / 16.0f, r.getBottom() - r.getHeight() * std::sin (MathConstants<float>::halfPi * (float) i / 16.0f));
+                p.lineTo (r.getX() + inW * (float) i / 16.0f, r.getBottom() - r.getHeight() * std::sin (kf::halfPi<float> * (float) i / 16.0f));
             p.lineTo (r.getX(), r.getY());
             p.closeSubPath();
             g.fillPath (p);
         }
         if (outW > 0.5f)
         {
-            Path p;
+            kf::draw::Path p;
             p.startNewSubPath (r.getRight(), r.getBottom());
             for (int i = 0; i <= 16; ++i)
-                p.lineTo (r.getRight() - outW * (float) i / 16.0f, r.getBottom() - r.getHeight() * std::sin (MathConstants<float>::halfPi * (float) i / 16.0f));
+                p.lineTo (r.getRight() - outW * (float) i / 16.0f, r.getBottom() - r.getHeight() * std::sin (kf::halfPi<float> * (float) i / 16.0f));
             p.lineTo (r.getRight(), r.getY());
             p.closeSubPath();
             g.fillPath (p);
         }
         g.setColour (theme::control);
-        g.fillRect (Rectangle<float> (7.0f, 7.0f).withCentre ({ r.getX() + inW, r.getY() + 4.0f }));
-        g.fillRect (Rectangle<float> (7.0f, 7.0f).withCentre ({ r.getRight() - outW, r.getY() + 4.0f }));
+        g.fillRect (kf::draw::Rect (7.0f, 7.0f).withCentre ({ r.getX() + inW, r.getY() + 4.0f }));
+        g.fillRect (kf::draw::Rect (7.0f, 7.0f).withCentre ({ r.getRight() - outW, r.getY() + 4.0f }));
     }
     g.restoreState();
 }
 
-void Arrange::drawAutomation (Graphics& g, const Track& t, const AutomationLane& lane, Rectangle<int> r)
+void Arrange::drawAutomation (Pen& g, const Track& t, const AutomationLane& lane, kf::draw::IntRect r)
 {
     g.setColour (theme::sunken);
     g.fillRect (r);
-    auto header = Rectangle<int> (0, r.getY(), headerWidth(), r.getHeight());
+    auto header = kf::draw::IntRect (0, r.getY(), headerWidth(), r.getHeight());
     g.setColour (theme::ground);
     g.fillRect (header);
     g.setColour (theme::textSecondary);
     g.setFont (theme::font (theme::smallPoints));
-    String name = lane.target.kind == AutoTarget::Kind::Volume ? "Volume"
+    kf::String name = lane.target.kind == AutoTarget::Kind::Volume ? "Volume"
                 : lane.target.kind == AutoTarget::Kind::Pan ? "Pan"
-                : String (lane.target.paramName);
-    if (const auto* d = const_cast<Project&> (c.project).device (lane.target.device)) name = String (d->plugin.name) + ": " + name;
-    g.drawFittedText (name, header.reduced (theme::px (14) + c.project.depth (t.id) * theme::px (10), 2), Justification::centredLeft, 2);
+                : kf::String (lane.target.paramName);
+    if (const auto* d = const_cast<Project&> (c.project).device (lane.target.device)) name = kf::String (d->plugin.name) + ": " + name;
+    g.drawFittedText (name, header.reduced (theme::px (14) + c.project.depth (t.id) * theme::px (10), 2), kf::draw::centredLeft, 2);
     g.setColour (theme::rule);
     g.fillRect (header.getX(), header.getBottom() - 1, getWidth(), 1);
 
     g.saveState();
     g.reduceClipRegion (r);
     auto yOf = [&] (double v) { return (float) r.getBottom() - 3 - (float) v * (float) (r.getHeight() - 6); };
-    Path p;
+    kf::draw::Path p;
     bool first = true;
     for (float x = (float) r.getX(); x <= (float) r.getRight(); x += 2.0f)
     {
@@ -1156,7 +1177,7 @@ void Arrange::drawAutomation (Graphics& g, const Track& t, const AutomationLane&
         if (first) { p.startNewSubPath (x, y); first = false; } else p.lineTo (x, y);
     }
     g.setColour (trackColour (t));
-    g.strokePath (p, PathStrokeType (1.5f));
+    g.strokePath (p, kf::draw::Stroke (1.5f));
     for (auto& pt : lane.points)
     {
         g.setColour (theme::control);
@@ -1165,18 +1186,18 @@ void Arrange::drawAutomation (Graphics& g, const Track& t, const AutomationLane&
     g.restoreState();
 }
 
-void Arrange::drawTake (Graphics& g, const Track& t, int index, Rectangle<int> r)
+void Arrange::drawTake (Pen& g, const Track& t, int index, kf::draw::IntRect r)
 {
     const auto& v = t.version();
     const auto& take = v.takes[(size_t) index];
     g.setColour (theme::sunken);
     g.fillRect (r);
-    auto header = Rectangle<int> (0, r.getY(), headerWidth(), r.getHeight());
+    auto header = kf::draw::IntRect (0, r.getY(), headerWidth(), r.getHeight());
     g.setColour (theme::ground);
     g.fillRect (header);
     g.setColour (theme::textSecondary);
     g.setFont (theme::font (theme::smallPoints));
-    g.drawText (String (take.name), header.reduced (theme::px (14) + c.project.depth (t.id) * theme::px (10), 2), Justification::centredLeft, true);
+    g.drawText (kf::String (take.name), header.reduced (theme::px (14) + c.project.depth (t.id) * theme::px (10), 2), kf::draw::centredLeft, true);
     g.setColour (theme::rule);
     g.fillRect (0, r.getBottom() - 1, getWidth(), 1);
 
@@ -1184,8 +1205,8 @@ void Arrange::drawTake (Graphics& g, const Track& t, int index, Rectangle<int> r
     g.reduceClipRegion (r);
     for (auto& clip : take.clips)
     {
-        Rectangle<float> box (xOf (clip.start), (float) r.getY() + 3, jmax (3.0f, xOf (clip.end()) - xOf (clip.start)), (float) r.getHeight() - 6);
-        g.setColour (theme::underWords (Colour (t.colour), 0.3f));
+        kf::draw::Rect box (xOf (clip.start), (float) r.getY() + 3, kf::largest (3.0f, xOf (clip.end()) - xOf (clip.start)), (float) r.getHeight() - 6);
+        g.setColour (theme::underWords (kf::draw::Colour (t.colour), 0.3f));
         g.fillRoundedRectangle (box, 3.0f);
     }
     // Where the comp uses this take: brighter, with the accent along its top (it's "on" there).
@@ -1196,8 +1217,8 @@ void Arrange::drawTake (Graphics& g, const Track& t, int index, Rectangle<int> r
         {
             const Tick a = std::max (seg.start, clip.start), b = std::min (seg.end, clip.end());
             if (b <= a) continue;
-            Rectangle<float> box (xOf (a), (float) r.getY() + 3, jmax (2.0f, xOf (b) - xOf (a)), (float) r.getHeight() - 6);
-            g.setColour (theme::underWords (Colour (t.colour), 0.6f));
+            kf::draw::Rect box (xOf (a), (float) r.getY() + 3, kf::largest (2.0f, xOf (b) - xOf (a)), (float) r.getHeight() - 6);
+            g.setColour (theme::underWords (kf::draw::Colour (t.colour), 0.6f));
             g.fillRect (box);
             g.setColour (theme::accent);
             g.fillRect (box.withHeight (3.0f));
@@ -1208,12 +1229,18 @@ void Arrange::drawTake (Graphics& g, const Track& t, int index, Rectangle<int> r
     {
         const float a = xOf (std::min (swipeFrom, swipeTo)), b = xOf (std::max (swipeFrom, swipeTo));
         g.setColour (theme::accent.withAlpha (0.25f));
-        g.fillRect (Rectangle<float> (a, (float) r.getY(), jmax (2.0f, b - a), (float) r.getHeight()));
+        g.fillRect (kf::draw::Rect (a, (float) r.getY(), kf::largest (2.0f, b - a), (float) r.getHeight()));
     }
     g.restoreState();
 }
 
-void Arrange::paint (Graphics& g)
+void Arrange::paint (kf::draw::Canvas& canvas)
+{
+    Pen g (canvas);
+    draw (g);
+}
+
+void Arrange::draw (Pen& g)
 {
     g.fillAll (theme::roll);
     const auto lanes = laneArea();
@@ -1225,7 +1252,7 @@ void Arrange::paint (Graphics& g)
     if (c.showTempoLane) { drawTempoLane (g, { 0, top, getWidth(), theme::px (48) }); top += theme::px (48); }
 
     g.saveState();
-    g.reduceClipRegion (Rectangle<int> (0, lanes.getY(), getWidth(), lanes.getHeight()));
+    g.reduceClipRegion (kf::draw::IntRect (0, lanes.getY(), getWidth(), lanes.getHeight()));
 
     // Grid.
     const auto& tempo = c.project.tempo;
@@ -1245,13 +1272,13 @@ void Arrange::paint (Graphics& g)
     if (c.project.loop.on)
     {
         g.setColour (theme::accent.withAlpha (0.04f));
-        g.fillRect (Rectangle<float> (xOf (c.project.loop.start), (float) lanes.getY(), xOf (c.project.loop.end) - xOf (c.project.loop.start), (float) lanes.getHeight()));
+        g.fillRect (kf::draw::Rect (xOf (c.project.loop.start), (float) lanes.getY(), xOf (c.project.loop.end) - xOf (c.project.loop.start), (float) lanes.getHeight()));
     }
 
     for (auto& row : rows)
     {
         // Off screen first: with thousands of tracks only what's seen is looked up (0175).
-        Rectangle<int> rr (lanes.getX(), lanes.getY() + row.y - scrollY, lanes.getWidth(), row.h);
+        kf::draw::IntRect rr (lanes.getX(), lanes.getY() + row.y - scrollY, lanes.getWidth(), row.h);
         if (rr.getBottom() < lanes.getY() || rr.getY() > lanes.getBottom()) continue;
         const auto* t = c.project.track (row.track);
         if (! t) continue;
@@ -1274,13 +1301,13 @@ void Arrange::paint (Graphics& g)
             g.setColour (trackColour (*t).withAlpha (0.25f));
             std::set<Id> inside { t->id };
             const int from = c.project.indexOf (t->id);
-            for (size_t i = (size_t) jmax (0, from + 1); from >= 0 && i < c.project.tracks.size(); ++i)
+            for (size_t i = (size_t) kf::largest (0, from + 1); from >= 0 && i < c.project.tracks.size(); ++i)
             {
                 const auto& x = c.project.tracks[i];
                 if (! inside.count (x.parent)) break;
                 inside.insert (x.id);
                 for (auto& clip : x.clips())
-                    g.fillRect (Rectangle<float> (xOf (clip.start), (float) rr.getY() + 6, xOf (clip.end()) - xOf (clip.start), (float) rr.getHeight() - 12));
+                    g.fillRect (kf::draw::Rect (xOf (clip.start), (float) rr.getY() + 6, xOf (clip.end()) - xOf (clip.start), (float) rr.getHeight() - 12));
             }
         }
         for (auto& clip : t->clips())
@@ -1289,37 +1316,37 @@ void Arrange::paint (Graphics& g)
             if (drag == Drag::MoveClip && ! copying && dragClip != 0 && c.selectedClips.count (dragClip) && c.selectedClips.count (clip.id)) continue;
             const float x0 = xOf (clip.start), x1 = xOf (clip.end());
             if (x1 < (float) lanes.getX() || x0 > (float) lanes.getRight()) continue;
-            drawClip (g, *t, clip, { x0, (float) rr.getY() + 2, jmax (3.0f, x1 - x0), (float) rr.getHeight() - 4 },
+            drawClip (g, *t, clip, { x0, (float) rr.getY() + 2, kf::largest (3.0f, x1 - x0), (float) rr.getHeight() - 4 },
                       c.selectedClips.count (clip.id) > 0);
         }
         // Doubling the note pointed at in the piano roll (0157): lit where it plays it.
         for (auto& d : c.doubling)
             if (d.track == t->id)
             {
-                const Rectangle<float> lit (xOf (c.doublingFrom), (float) rr.getY() + 1, jmax (4.0f, xOf (c.doublingTo) - xOf (c.doublingFrom)), (float) rr.getHeight() - 2);
+                const kf::draw::Rect lit (xOf (c.doublingFrom), (float) rr.getY() + 1, kf::largest (4.0f, xOf (c.doublingTo) - xOf (c.doublingFrom)), (float) rr.getHeight() - 2);
                 g.setColour (theme::playhead);
                 g.drawRoundedRectangle (lit, 4.0f, 2.0f);
                 g.setFont (theme::font (theme::smallPoints));
-                const String label = d.exact ? "Doubles it" : "Doubles it in octaves";
-                const auto tag = Rectangle<float> (lit.getX() + 3, lit.getY() + 3, (float) GlyphArrangement::getStringWidthInt (g.getCurrentFont(), label) + 8.0f, (float) theme::px (16));
+                const kf::String label = d.exact ? "Doubles it" : "Doubles it in octaves";
+                const auto tag = kf::draw::Rect (lit.getX() + 3, lit.getY() + 3, (float) kf::draw::textWidthInt (label, g.getCurrentFont()) + 8.0f, (float) theme::px (16));
                 g.setColour (theme::ground);
                 g.fillRoundedRectangle (tag, 3.0f);
                 g.setColour (theme::text);
-                g.drawText (label, tag.toNearestInt(), Justification::centred, false);
+                g.drawText (label, tag.toNearestInt(), kf::draw::centred, false);
             }
         // The take being recorded, growing to the playhead in the arm's colour (the UAT).
         if (t->armed && t->holdsClips())
             if (const auto [from, to] = c.recordingTake(); from >= 0)
             {
                 const auto colour = t->armFor == ArmFor::Audio || t->armFor == ArmFor::Both ? theme::armAudio : theme::armMidi;
-                const Rectangle<float> take (xOf (from), (float) rr.getY() + 2, jmax (3.0f, xOf (to) - xOf (from)), (float) rr.getHeight() - 4);
+                const kf::draw::Rect take (xOf (from), (float) rr.getY() + 2, kf::largest (3.0f, xOf (to) - xOf (from)), (float) rr.getHeight() - 4);
                 g.setColour (theme::underWords (colour, 0.35f));
                 g.fillRoundedRectangle (take, 4.0f);
                 g.setColour (colour);
                 g.drawRoundedRectangle (take.reduced (0.5f), 4.0f, 1.0f);
                 g.setColour (theme::text);
                 g.setFont (theme::font (theme::smallPoints));
-                g.drawText ("Recording", take.reduced (6, 2).toNearestInt(), Justification::topLeft, false);
+                g.drawText ("Recording", take.reduced (6, 2).toNearestInt(), kf::draw::topLeft, false);
             }
         g.setColour (theme::lane);
         g.fillRect (lanes.getX(), rr.getBottom() - 1, lanes.getWidth(), 1);
@@ -1360,12 +1387,18 @@ void Arrange::paint (Graphics& g)
 
     // The header column's ground under the headers' gaps.
     g.setColour (theme::ground);
-    g.fillRect (0, lanes.getY() + contentHeight - scrollY, headerWidth(), jmax (0, lanes.getBottom() - (lanes.getY() + contentHeight - scrollY)));
+    g.fillRect (0, lanes.getY() + contentHeight - scrollY, headerWidth(), kf::largest (0, lanes.getBottom() - (lanes.getY() + contentHeight - scrollY)));
     g.setColour (theme::rule);
     g.fillRect (headerWidth() - 1, rulerHeight(), 1, getHeight());
 }
 
-void Arrange::paintOverChildren (Graphics& g)
+void Arrange::paintOver (kf::draw::Canvas& canvas)
+{
+    Pen g (canvas);
+    drawOver (g);
+}
+
+void Arrange::drawOver (Pen& g)
 {
     const auto lanes = laneArea();
     // The cursor (where Play starts) and the playhead.
@@ -1379,7 +1412,7 @@ void Arrange::paintOverChildren (Graphics& g)
     if (drag == Drag::Box)
     {
         // As the piano roll's box (0141).
-        const auto r = Rectangle<int> (boxFrom, boxTo).toFloat().getIntersection (lanes.toFloat());
+        const auto r = kf::draw::IntRect (boxFrom, boxTo).toFloat().getIntersection (lanes.toFloat());
         g.setColour (theme::accent.withAlpha (0.15f));
         g.fillRect (r);
         g.setColour (theme::accent);
@@ -1411,7 +1444,7 @@ const Arrange::Row* Arrange::rowAt (int y) const
     return nullptr;
 }
 
-const Clip* Arrange::clipAt (Point<int> p, const Track** owner) const
+const Clip* Arrange::clipAt (kf::draw::IntPoint p, const Track** owner) const
 {
     const auto* row = rowAt (p.y);
     if (! row || ! row->isClips()) return nullptr;
@@ -1427,23 +1460,25 @@ const Clip* Arrange::clipAt (Point<int> p, const Track** owner) const
     return nullptr;
 }
 
-String Arrange::getTooltip()
+kf::String Arrange::getTooltip() const
 {
     // The Sections lane says how to move a section.
-    const auto pos = getMouseXYRelative();
+    const auto pos = lastMouse;
     const int lane = theme::px (36);
     if (sectionLaneHeight() > 0 && pos.y >= lane && pos.y < lane + sectionLaneHeight() && pos.x >= headerWidth())
-        return theme::wrapTip ("Click a section to go to it. Shift-drag it to move it, with all its music, to another bar: what's there moves out of its way. Right-click for more.");
+        return kf::String (theme::wrapTip ("Click a section to go to it. Shift-drag it to move it, with all its music, to another bar: what's there moves out of its way. Right-click for more.").toStdString());
     return {};
 }
 
-void Arrange::mouseMove (const MouseEvent& e)
+void Arrange::mouseMove (const kf::ui::Mouse& mouse)
 {
+    const uikf::Event e (mouse);
+    lastMouse = e.getPosition();
     const auto lanes = laneArea();
     // What the pointer is over, for the message line (0070).
     const auto* over = lanes.contains (e.getPosition()) ? clipAt (e.getPosition()) : nullptr;
     c.hover (over ? over->id : 0);
-    if (! lanes.contains (e.getPosition())) { setMouseCursor (MouseCursor::NormalCursor); return; }
+    if (! lanes.contains (e.getPosition())) { setMouseCursor (kf::ui::Cursor::Kind::normal); return; }
     // A tool's own pointer over the lanes (decision 0092).
     if (c.arrangeTool.tool != tools::Tool::Select && ! (c.arrangeTool.tool == tools::Tool::Draw && over))
     {
@@ -1457,19 +1492,20 @@ void Arrange::mouseMove (const MouseEvent& e)
         const float x0 = xOf (clip->start), x1 = xOf (clip->end());
         const auto* row = rowAt (e.y);
         const bool onBar = row && (float) e.y <= (float) (lanes.getY() + row->y - scrollY) + nameBarHeight (row->h);
-        if ((float) e.x < x0 + edge || (float) e.x > x1 - edge || e.mods.isShiftDown()) setMouseCursor (MouseCursor::LeftRightResizeCursor);
-        else if (onBar || e.mods.isAltDown()) setMouseCursor (MouseCursor::DraggingHandCursor);
-        else setMouseCursor (MouseCursor::IBeamCursor);   // a time range (0141)
+        if ((float) e.x < x0 + edge || (float) e.x > x1 - edge || e.mods.isShiftDown()) setMouseCursor (kf::ui::Cursor::Kind::leftRightResize);
+        else if (onBar || e.mods.isAltDown()) setMouseCursor (kf::ui::Cursor::Kind::draggingHand);
+        else setMouseCursor (kf::ui::Cursor::Kind::iBeam);   // a time range (0141)
     }
     else if (const auto* row = rowAt (e.y); row && row->isClips())
-        setMouseCursor (e.y < lanes.getY() + row->y - scrollY + row->h / 2 ? MouseCursor::CrosshairCursor : MouseCursor::IBeamCursor);
-    else setMouseCursor (MouseCursor::NormalCursor);
+        setMouseCursor (e.y < lanes.getY() + row->y - scrollY + row->h / 2 ? kf::ui::Cursor::Kind::crosshair : kf::ui::Cursor::Kind::iBeam);
+    else setMouseCursor (kf::ui::Cursor::Kind::normal);
 }
 
-void Arrange::mouseExit (const MouseEvent&) { c.hover (0); }
+void Arrange::mouseExit (const kf::ui::Mouse&) { c.hover (0); }
 
-void Arrange::mouseDown (const MouseEvent& e)
+void Arrange::mouseDown (const kf::ui::Mouse& mouse)
 {
+    const uikf::Event e (mouse);
     // What the lower zone showed before this press, for a clip dragged out of the
     // arrangement onto it (0152): the press opens the clip in the editor.
     pressFocus = c.focusTrack;
@@ -1567,7 +1603,7 @@ void Arrange::mouseDown (const MouseEvent& e)
     {
         auto* t = c.project.track (row->track);
         auto& lane = t->automation[(size_t) row->automation];
-        Rectangle<int> rr (lanes.getX(), lanes.getY() + row->y - scrollY, lanes.getWidth(), row->h);
+        kf::draw::IntRect rr (lanes.getX(), lanes.getY() + row->y - scrollY, lanes.getWidth(), row->h);
         dragLane = lane.id;
         dragTrack = t->id;
         dragPoint = -1;
@@ -1594,7 +1630,7 @@ void Arrange::mouseDown (const MouseEvent& e)
         }
         if (dragPoint < 0)
         {
-            const double v = jlimit (0.0, 1.0, (double) ((float) rr.getBottom() - 3 - (float) e.y) / (rr.getHeight() - 6));
+            const double v = kf::limit (0.0, 1.0, (double) ((float) rr.getBottom() - 3 - (float) e.y) / (rr.getHeight() - 6));
             const Tick at = c.arrangeSnap (tickAt ((float) e.x));
             const int laneIndex = row->automation;
             const Id tid = t->id;
@@ -1622,14 +1658,14 @@ void Arrange::mouseDown (const MouseEvent& e)
         // Select's Click Adds or Takes Away: a plain click is a Command-click (decision 0092).
         const bool adds = c.arrangeTool.tool == tools::Tool::Select && c.arrangeTool.mode() == tools::selectmode::ClickAddsOrRemoves
                           && ! (e.mods.isShiftDown() || e.mods.isAltDown() || e.mods.isCommandDown());
-        c.chooseClip (clip->id, adds ? e.mods.withFlags (ModifierKeys::commandModifier) : e.mods);
+        c.chooseClip (clip->id, kf::ui::Modifiers (e.mods.flags | (adds ? kf::ui::Modifiers::command : 0)));
         c.focusOn (owner->id);
         if (owner->locked || clip->locked) return;
         if (! clip->isMidi() || owner->isFx())
         {
             // The fade handles sit at the top corners of the waveform, under the name.
             const auto& tempo = c.project.tempo;
-            const float title = jmin (16.0f, (float) laneHeightOf (*owner) * 0.4f);
+            const float title = kf::smallest (16.0f, (float) laneHeightOf (*owner) * 0.4f);
             const float top = (float) (laneArea().getY() + rowAt (e.y)->y - scrollY) + 2.0f + title + 4.0f;
             const float inX = xOf (tempo.tickAt (tempo.secondsAt (clip->start) + clip->audio.fadeIn));
             const float outX = xOf (tempo.tickAt (tempo.secondsAt (clip->end()) - clip->audio.fadeOut));
@@ -1687,7 +1723,7 @@ void Arrange::mouseDown (const MouseEvent& e)
     const bool adds = e.mods.isShiftDown() || e.mods.isAltDown() || e.mods.isCommandDown();
     boxBefore = c.selectedClips;
     boxAdds = e.mods.isShiftDown() || e.mods.isCommandDown();
-    c.chooseTrack (row->track, e.mods, c.arrangeOrder());
+    c.chooseTrack (row->track, kf::ui::Modifiers (e.mods.flags), c.arrangeOrder());
     if (! adds) c.selectedClips.clear();
     if (e.mods.isPopupMenu()) { laneMenu (*row, e.getPosition()); return; }
     c.locate (c.arrangeSnap (tickAt ((float) e.x)));
@@ -1698,7 +1734,7 @@ void Arrange::mouseDown (const MouseEvent& e)
 }
 
 // A time range from where the mouse went down, as the Range tool marks one (0141).
-void Arrange::startRange (const MouseEvent& e)
+void Arrange::startRange (const uikf::Event& e)
 {
     const auto* row = rowAt (e.getMouseDownY());
     if (! row) return;
@@ -1715,7 +1751,7 @@ void Arrange::startRange (const MouseEvent& e)
     toolDragTo (e);
 }
 
-std::set<Id> Arrange::clipsInBox (Rectangle<int> box) const
+std::set<Id> Arrange::clipsInBox (kf::draw::IntRect box) const
 {
     std::set<Id> in;
     const auto lanes = laneArea();
@@ -1736,19 +1772,20 @@ std::set<Id> Arrange::clipsInBox (Rectangle<int> box) const
 }
 
 // The box follows the pointer: everything it touches is chosen, with what was chosen before when adding.
-void Arrange::boxTo_ (Point<int> to)
+void Arrange::boxTo_ (kf::draw::IntPoint to)
 {
     boxTo = to;
     auto chosen = boxAdds ? boxBefore : std::set<Id> {};
-    for (auto id : clipsInBox (Rectangle<int> (boxFrom, boxTo))) chosen.insert (id);
+    for (auto id : clipsInBox (kf::draw::IntRect (boxFrom, boxTo))) chosen.insert (id);
     c.selectedClips = chosen;
     if (! chosen.empty() && ! chosen.count (c.selectedClip)) c.selectedClip = *chosen.begin();
     c.viewChanged();
     repaint();
 }
 
-void Arrange::mouseDrag (const MouseEvent& e)
+void Arrange::mouseDrag (const kf::ui::Mouse& mouse)
 {
+    const uikf::Event e (mouse);
     if (toolDrag) { toolDragTo (e); return; }
     const Tick at = tickAt ((float) e.x);
     // A press that waited to see: once the mouse has moved, a time range or a box (0141).
@@ -1790,24 +1827,27 @@ void Arrange::mouseDrag (const MouseEvent& e)
                     repaint();
                     onClipDraggedOut (id);
                 }
-                else if (auto* dnd = DragAndDropContainer::findParentDragContainerFor (this))
+                else if (auto* carrier = peer())
                 {
-                    const String name (clip->name.empty() ? (c.project.track (dragTrack) ? c.project.track (dragTrack)->name : std::string()) : clip->name);
+                    // Its name on a chip, carried by whatever carries the arrangement (JUCE's drag, or Kalibre's own window's).
+                    const kf::String name (clip->name.empty() ? (c.project.track (dragTrack) ? c.project.track (dragTrack)->name : std::string()) : clip->name);
                     const int w = theme::px (160), h = theme::px (24);
-                    Image chip (Image::ARGB, w, h, true);
+                    auto chip = std::make_shared<kf::draw::List>();
                     {
-                        Graphics g (chip);
+                        Pen g (*chip);
                         g.setColour (theme::control);
-                        g.fillRoundedRectangle (chip.getBounds().toFloat().reduced (1.0f), 4.0f);
+                        g.fillRoundedRectangle (kf::draw::Rect (0, 0, (float) w, (float) h).reduced (1.0f), 4.0f);
                         g.setColour (theme::ink);
                         g.setFont (theme::font (theme::smallPoints, true));
-                        g.drawFittedText (name, chip.getBounds().reduced (theme::px (6), 0), Justification::centredLeft, 1);
+                        g.drawFittedText (name, kf::draw::IntRect (0, 0, w, h).reduced (theme::px (6), 0), kf::draw::centredLeft, 1);
                     }
                     const Id id = dragClip;
                     drag = Drag::None;
                     dragClip = 0;
                     repaint();
-                    dnd->startDragging ("clip:" + String ((int64) id), this, ScaledImage (chip), false);
+                    // Held where it was pressed, kept on the chip (JUCE's getConstrainedPoint).
+                    const kf::draw::Point offset { -std::clamp ((float) e.getMouseDownX(), 0.0f, (float) w), -std::clamp ((float) e.getMouseDownY(), 0.0f, (float) h) };
+                    carrier->startDragOf ("clip:" + kf::String ((int64_t) id), chip, { (float) w, (float) h }, offset);
                 }
                 break;
             }
@@ -1826,7 +1866,7 @@ void Arrange::mouseDrag (const MouseEvent& e)
             if (! clip) break;
             Tick snapped = e.mods.isCommandDown() ? at + trimShift : c.arrangeSnap (at + trimShift);
             snapped = c.zeroEdge (*clip, snapped).tick;   // onto a zero crossing, when that's on (decision 0054)
-            if (drag == Drag::TrimStart) previewStart = jlimit<Tick> (0, clip->end() - 1, snapped);
+            if (drag == Drag::TrimStart) previewStart = kf::limit<Tick> (0, clip->end() - 1, snapped);
             else previewEnd = std::max (clip->start + 1, snapped);
             repaint();
             break;
@@ -1841,15 +1881,15 @@ void Arrange::mouseDrag (const MouseEvent& e)
             const auto lanes = laneArea();
             int rowY = 0, rowH = theme::px (48);
             for (auto& r : rows) if (r.track == dragTrack && r.automation == (int) dragOrigin) { rowY = r.y; rowH = r.h; }
-            Rectangle<int> rr (lanes.getX(), lanes.getY() + rowY - scrollY, lanes.getWidth(), rowH);
-            ignoreUnused (row);
+            kf::draw::IntRect rr (lanes.getX(), lanes.getY() + rowY - scrollY, lanes.getWidth(), rowH);
+            kf::ignoreUnused (row);
             auto& pt = lane.points[(size_t) dragPoint];
-            pt.value = jlimit (0.0, 1.0, (double) ((float) rr.getBottom() - 3 - (float) e.y) / (rr.getHeight() - 6));
+            pt.value = kf::limit (0.0, 1.0, (double) ((float) rr.getBottom() - 3 - (float) e.y) / (rr.getHeight() - 6));
             if (dragPoint > 0)
             {
                 const Tick lo = lane.points[(size_t) dragPoint - 1].tick + 1;
                 const Tick hi = dragPoint + 1 < (int) lane.points.size() ? lane.points[(size_t) dragPoint + 1].tick - 1 : std::numeric_limits<Tick>::max();
-                pt.tick = jlimit (lo, hi, c.arrangeSnap (at));
+                pt.tick = kf::limit (lo, hi, c.arrangeSnap (at));
             }
             c.refresh();
             break;
@@ -1861,7 +1901,7 @@ void Arrange::mouseDrag (const MouseEvent& e)
         case Drag::Tempo:
         {
             const int tt = theme::px (36) + sectionLaneHeight() + (c.showChordLane ? theme::px (24) : 0);
-            const double v = 1.0 - jlimit (0.0, 1.0, (double) (e.y - tt) / theme::px (48));
+            const double v = 1.0 - kf::limit (0.0, 1.0, (double) (e.y - tt) / theme::px (48));
             double lo = 1e9, hi = 0;
             for (auto& tp : c.project.tempo.tempos()) { lo = std::min (lo, tp.bpm); hi = std::max (hi, tp.bpm); }
             lo = std::floor (lo - 10); hi = std::ceil (hi + 10);
@@ -1881,8 +1921,8 @@ void Arrange::mouseDrag (const MouseEvent& e)
             const auto& tempo = c.project.tempo;
             const double clipStart = tempo.secondsAt (clip->start), clipEnd = tempo.secondsAt (clip->end());
             const double here = tempo.secondsAt (std::max<Tick> (0, at));
-            if (drag == Drag::FadeIn) clip->audio.fadeIn = jlimit (0.0, clipEnd - clipStart, here - clipStart);
-            else clip->audio.fadeOut = jlimit (0.0, clipEnd - clipStart, clipEnd - here);
+            if (drag == Drag::FadeIn) clip->audio.fadeIn = kf::limit (0.0, clipEnd - clipStart, here - clipStart);
+            else clip->audio.fadeOut = kf::limit (0.0, clipEnd - clipStart, clipEnd - here);
             repaint();
             break;
         }
@@ -1939,14 +1979,15 @@ std::vector<Arrange::Moving> Arrange::movingTogether() const
     return out;
 }
 
-void Arrange::mouseUp (const MouseEvent& e)
+void Arrange::mouseUp (const kf::ui::Mouse& mouse)
 {
+    const uikf::Event e (mouse);
     if (toolDrag) { toolUp (e); return; }
     if (drag == Drag::Box)
     {
         drag = Drag::None;
         const auto n = c.selectedClips.size();
-        if (n > 1) c.say (String ((int) n) + " clips chosen. Right-click one to join them, or for more.");
+        if (n > 1) c.say (kf::String ((int) n) + " clips chosen. Right-click one to join them, or for more.");
         repaint();
         return;
     }
@@ -1966,9 +2007,9 @@ void Arrange::mouseUp (const MouseEvent& e)
         for (auto& s : c.project.sections)
             if (s.id == id && s.start != to)
             {
-                const String name (s.name);
+                const kf::String name (s.name);
                 c.apply ("Move Section", [id, to] (Project& p) { song::moveSectionTo (p, id, to); });
-                c.say (name + " moved to bar " + String (c.project.tempo.barAt (to) + 1) + ", with everything in it.", false, true);
+                c.say (name + " moved to bar " + kf::String (c.project.tempo.barAt (to) + 1) + ", with everything in it.", false, true);
             }
         repaint();
         return;
@@ -2068,15 +2109,16 @@ void Arrange::mouseUp (const MouseEvent& e)
     repaint();
 }
 
-void Arrange::mouseDoubleClick (const MouseEvent& e)
+void Arrange::mouseDoubleClick (const kf::ui::Mouse& mouse)
 {
+    const uikf::Event e (mouse);
     const auto lanes = laneArea();
     if (inChordLane (e.getPosition()))
     {
         // Type a chord over the one there, or its bar (0158).
         const Tick at = tickAt ((float) e.x);
         for (auto& ch : chords)
-            if (at >= ch.start && at < ch.end && ! ch.name.empty()) { orchestra::typeChord (c, ch.start, ch.end, String (ch.name)); return; }
+            if (at >= ch.start && at < ch.end && ! ch.name.empty()) { orchestra::typeChord (c, ch.start, ch.end, kf::String (ch.name)); return; }
         const int bar = c.project.tempo.barAt (at);
         orchestra::typeChord (c, c.project.tempo.barStart (bar), c.project.tempo.barStart (bar + 1), {});
         return;
@@ -2101,8 +2143,9 @@ void Arrange::mouseDoubleClick (const MouseEvent& e)
     c.newMidiClip (t->id, tempo.barStart (bar), tempo.meterAtBar (bar).barTicks());
 }
 
-void Arrange::mouseWheelMove (const MouseEvent& e, const MouseWheelDetails& w)
+void Arrange::mouseWheel (const kf::ui::Mouse& mouse, const kf::ui::Wheel& w)
 {
+    const uikf::Event e (mouse);
     if (e.mods.isCommandDown() || e.mods.isCtrlDown())
     {
         timeline.zoomAround ((float) (e.x - headerWidth()), w.deltaY > 0 ? 1.15 : 1.0 / 1.15);
@@ -2112,14 +2155,15 @@ void Arrange::mouseWheelMove (const MouseEvent& e, const MouseWheelDetails& w)
         if (std::abs (w.deltaX) > 0.0f || e.mods.isShiftDown())
             timeline.startTick = std::max (0.0, timeline.startTick - (e.mods.isShiftDown() ? w.deltaY : w.deltaX) * 400.0 / timeline.pixelsPerTick * 0.1);
         if (! e.mods.isShiftDown() && std::abs (w.deltaY) > 0.0f)
-            scrollY = jlimit (0, jmax (0, contentHeight - laneArea().getHeight() + theme::px (80)), scrollY - (int) (w.deltaY * 300));
+            scrollY = kf::limit (0, kf::largest (0, contentHeight - laneArea().getHeight() + theme::px (80)), scrollY - (int) (w.deltaY * 300));
     }
     layoutRows();
     repaint();
 }
 
-void Arrange::mouseMagnify (const MouseEvent& e, float scale)
+void Arrange::mouseMagnify (const kf::ui::Mouse& mouse, float scale)
 {
+    const uikf::Event e (mouse);
     timeline.zoomAround ((float) (e.x - headerWidth()), scale);
     layoutRows();
     repaint();
@@ -2129,7 +2173,7 @@ void Arrange::zoomToFit()
 {
     const auto lanes = laneArea();
     timeline.startTick = 0;
-    timeline.pixelsPerTick = jlimit (0.0005, 2.0, (double) lanes.getWidth() / (double) jmax<Tick> (PPQ * 4, c.project.endTick()));
+    timeline.pixelsPerTick = kf::limit (0.0005, 2.0, (double) lanes.getWidth() / (double) kf::largest<Tick> (PPQ * 4, c.project.endTick()));
     layoutRows();
     repaint();
 }
@@ -2153,12 +2197,12 @@ void Arrange::clipMenu (Id id)
     const Track* owner = nullptr;
     const auto* clip = c.project.clip (id, &owner);
     if (! clip) return;
-    PopupMenu m;
+    kf::ui::Menu m;
     // Join, first (0141): what Consolidate was, for clips on several tracks too.
     {
-        PopupMenu::Item join ("Join");
+        kf::ui::Menu::Item join ("Join");
         join.setEnabled (c.selectedClips.size() > 1).setAction ([this] { c.join (c.selectedClips); });
-        join.shortcutKeyDescription = c.keys.textFor ("join");
+        join.keys = c.keys.textFor ("join");
         m.addItem (join);
     }
     m.addItem ("Split at Cursor", clip->start < c.cursor && clip->end() > c.cursor, false, [this] { c.splitAtCursor(); });
@@ -2202,8 +2246,8 @@ void Arrange::clipMenu (Id id)
         m.addItem (several ? "Set the Loop to the Clips" : "Set the Loop to the Clip", [this, chosen]
         {
             c.apply ("Loop to Clips", [chosen] (Project& p) { song::loopToClips (p, chosen); });
-            c.say ("The loop is set to " + String (c.project.tempo.formatBarBeat (c.project.loop.start)) + " to "
-                   + String (c.project.tempo.formatBarBeat (c.project.loop.end)) + ", and on.", false, true);
+            c.say ("The loop is set to " + kf::String (c.project.tempo.formatBarBeat (c.project.loop.start)) + " to "
+                   + kf::String (c.project.tempo.formatBarBeat (c.project.loop.end)) + ", and on.", false, true);
         });
         m.addItem ("Explode Chords to Tracks", midi, false, [this, chosen] { c.explodeChords (chosen); });
         if (clip->isMidi())
@@ -2213,16 +2257,16 @@ void Arrange::clipMenu (Id id)
         {
             c.apply (on ? "Detect Chords" : "Hide Chords", [chosen, on] (Project& p) { song::detectChords (p, chosen, on); });
             if (on && ! c.showChordLane) { c.showChordLane = true; c.viewChanged(); }
-            c.say (on ? String ("The chords of ") + (chosen.size() > 1 ? "these clips" : "this clip") + " are in the chord lane above the tracks."
-                      : String ("Their chords are no longer shown."), false, true);
+            c.say (on ? kf::String ("The chords of ") + (chosen.size() > 1 ? "these clips" : "this clip") + " are in the chord lane above the tracks."
+                      : kf::String ("Their chords are no longer shown."), false, true);
         });
         // MIDI clips: their notes up or down, every chosen clip at once (the
         // guide had it; the UAT found it missing, decision 0133).
         if (midi)
         {
-            PopupMenu notesTranspose;
+            kf::ui::Menu notesTranspose;
             for (int s : { 12, 7, 1, -1, -7, -12 })
-                notesTranspose.addItem ((s > 0 ? "Up " : "Down ") + String (std::abs (s)), [this, chosen, s]
+                notesTranspose.addItem ((s > 0 ? "Up " : "Down ") + kf::String (std::abs (s)), [this, chosen, s]
                 {
                     c.apply ("Transpose", [chosen, s] (Project& p)
                     {
@@ -2261,7 +2305,7 @@ void Arrange::clipMenu (Id id)
         if (! audio)
             m.addItem ("Humanise", true, false, [this, chosen]
             {
-                const auto seed = (unsigned) Random::getSystemRandom().nextInt (1 << 30) + 1u;
+                const auto seed = (unsigned) kf::Random::system().nextInt (1 << 30) + 1u;
                 const Tick grid = c.grid;
                 c.apply ("Humanise", [chosen, seed, grid] (Project& p)
                 {
@@ -2282,7 +2326,7 @@ void Arrange::clipMenu (Id id)
     m.addItem ("Lock", true, clip->locked, [this, id] { c.apply ("Lock Clip", [id] (Project& p) { if (auto* cl = p.clip (id)) cl->locked = ! cl->locked; }); });
     if (! clip->isMidi())
     {
-        PopupMenu warp, transpose, offline;
+        kf::ui::Menu warp, transpose, offline;
         const char* names[] { "Off: Its Own Speed", "Repitch: Like Tape", "Granular: Drums and Textures", "Spectral: Tonal and Mixes" };
         for (int i = 0; i < 4; ++i)
             warp.addItem (names[i], true, (int) clip->audio.warp == i, [this, id, i]
@@ -2300,14 +2344,14 @@ void Arrange::clipMenu (Id id)
         warp.addSeparator();
         warp.addItem (ui::u8 ("The File's Tempo\xe2\x80\xa6"), [this, id]
         {
-            auto* w = new AlertWindow ("The File's Tempo", "BPM the audio was played at. It's stretched to the project's tempo.", MessageBoxIconType::NoIcon);
-            w->addTextEditor ("bpm", String (c.project.clip (id)->audio.sourceBpm, 2));
-            w->addButton ("Set", 1, KeyPress (KeyPress::returnKey));
-            w->addButton ("Cancel", 0, KeyPress (KeyPress::escapeKey));
-            ui::present (w, ModalCallbackFunction::create ([this, id, w] (int ok)
+            kf::ui::Question w ("The File's Tempo", "BPM the audio was played at. It's stretched to the project's tempo.");
+            w.addText ("bpm", own (kf::String (c.project.clip (id)->audio.sourceBpm, 2)));
+            w.addButton ("Set", 1, kf::ui::Question::Key::returnKey);
+            w.addButton ("Cancel", 0, kf::ui::Question::Key::escapeKey);
+            uikf::ask (w, [this, id] (int ok, const kf::ui::Question& asked)
             {
                 if (ok != 1) return;
-                const double bpm = w->getTextEditorContents ("bpm").getDoubleValue();
+                const double bpm = asked.text ("bpm").getDoubleValue();
                 if (bpm < 20 || bpm > 400) return;
                 c.apply ("File Tempo", [id, bpm] (Project& p)
                 {
@@ -2317,7 +2361,7 @@ void Arrange::clipMenu (Id id)
                     if (cl->audio.warp == WarpMode::Off) cl->audio.warp = WarpMode::Spectral;
                     cl->length = (Tick) std::llround (cl->audio.sourceLength * bpm / 60.0 * PPQ) - cl->offset;
                 });
-            }), true);
+            });
         });
         warp.addItem ("Add a Warp Marker at the Cursor", clip->start <= c.cursor && clip->end() > c.cursor, false, [this, id]
         {
@@ -2333,7 +2377,7 @@ void Arrange::clipMenu (Id id)
         });
         m.addSubMenu ("Warp", warp);
         for (int s : { -12, -7, -5, -2, -1, 0, 1, 2, 5, 7, 12 })
-            transpose.addItem ((s > 0 ? "+" : "") + String (s), true, std::abs (clip->audio.transpose - s) < 0.01, [this, id, s]
+            transpose.addItem ((s > 0 ? "+" : "") + kf::String (s), true, std::abs (clip->audio.transpose - s) < 0.01, [this, id, s]
             {
                 c.apply ("Transpose", [id, s] (Project& p)
                 {
@@ -2366,10 +2410,10 @@ void Arrange::clipMenu (Id id)
                 }
             });
         });
-        PopupMenu fxMenu;
+        kf::ui::Menu fxMenu;
         fxMenu.addSubMenu ("Add", offline);
         for (size_t i = 0; i < clip->offlineFx.chain.size(); ++i)
-            fxMenu.addItem ("Remove " + String (clip->offlineFx.chain[i].plugin.name), [this, id, i]
+            fxMenu.addItem ("Remove " + kf::String (clip->offlineFx.chain[i].plugin.name), [this, id, i]
             {
                 c.apply ("Remove Offline Effect", [id, i] (Project& p) { if (auto* cl = p.clip (id)) cl->offlineFx.chain.erase (cl->offlineFx.chain.begin() + (long) i); });
             });
@@ -2387,14 +2431,14 @@ void Arrange::clipMenu (Id id)
         });
         m.addSubMenu ("Offline Effects", fxMenu);
     }
-    m.showMenuAsync (PopupMenu::Options());
+    uikf::show (m);
 }
 
-void Arrange::laneMenu (const Row& row, Point<int> at)
+void Arrange::laneMenu (const Row& row, kf::draw::IntPoint at)
 {
     const auto* t = c.project.track (row.track);
     if (! t) return;
-    PopupMenu m;
+    kf::ui::Menu m;
     const Tick tick = c.arrangeSnap (tickAt ((float) at.x));
     if (row.take >= 0)
     {
@@ -2416,7 +2460,7 @@ void Arrange::laneMenu (const Row& row, Point<int> at)
             c.say ("The comp is now ordinary clips; the takes are gone.", false, true);
         });
         m.addItem ("Hide Takes", [this, tid] { c.apply ("Hide Takes", [=] (Project& p) { p.track (tid)->version().takesShown = false; }); });
-        m.showMenuAsync (PopupMenu::Options());
+        uikf::show (m);
         return;
     }
     if (row.automation >= 0)
@@ -2435,7 +2479,7 @@ void Arrange::laneMenu (const Row& row, Point<int> at)
             if (! tr || laneIndex >= (int) tr->automation.size()) return;
             c.automationClipboard = edit::copyPoints (tr->automation[(size_t) laneIndex], from, to);
             c.automationClipboardLength = to - from;
-            c.say ("Copied " + String ((int) c.automationClipboard.size()) + " points. Right-click where they go and choose Paste.");
+            c.say ("Copied " + kf::String ((int) c.automationClipboard.size()) + " points. Right-click where they go and choose Paste.");
         });
         m.addItem ("Paste Here", ! c.automationClipboard.empty(), false, [this, tid, laneIndex, at = c.arrangeSnap (tick)]
         {
@@ -2450,7 +2494,7 @@ void Arrange::laneMenu (const Row& row, Point<int> at)
         m.addSeparator();
         m.addItem ("Hide This Lane", [this, tid, laneIndex] { c.apply ("Hide Lane", [=] (Project& p) { p.track (tid)->automation[(size_t) laneIndex].shown = false; }); });
         m.addItem ("Delete This Lane", [this, tid, laneIndex] { c.apply ("Delete Lane", [=] (Project& p) { auto& a = p.track (tid)->automation; a.erase (a.begin() + laneIndex); }); });
-        m.showMenuAsync (PopupMenu::Options());
+        uikf::show (m);
         return;
     }
     if (t->holdsClips())
@@ -2466,9 +2510,7 @@ void Arrange::laneMenu (const Row& row, Point<int> at)
         // A sample brought in as a clip for each of its hits (0095).
         m.addItem (ui::u8 ("Import Audio Here, Split at Transients\xe2\x80\xa6"), [this, id = t->id, tick]
         {
-            chooser = std::make_unique<FileChooser> ("Import, Split at Transients", File::getSpecialLocation (File::userMusicDirectory),
-                                                     "*.wav;*.aif;*.aiff;*.flac;*.mp3;*.ogg;*.m4a;*.caf");
-            chooser->launchAsync (FileBrowserComponent::openMode | FileBrowserComponent::canSelectFiles, [this, id, tick] (const FileChooser& fc)
+            chooser.open ({ kf::ui::FilePanel::Kind::open, "Import, Split at Transients", own (kf::File::getSpecialLocation (kf::File::userMusicDirectory)), "*.wav;*.aif;*.aiff;*.flac;*.mp3;*.ogg;*.m4a;*.caf" }, [this, id, tick] (const kf::ui::FilePanel::Chosen& fc)
             {
                 const auto f = fc.getResult();
                 if (f.existsAsFile())   // how sensitive, with how many clips it makes (0130)
@@ -2500,51 +2542,58 @@ void Arrange::laneMenu (const Row& row, Point<int> at)
     });
     for (size_t i = 0; i < t->automation.size(); ++i)
         if (! t->automation[i].shown)
-            m.addItem ("Show " + String (t->automation[i].target.paramName.empty() ? "Lane" : t->automation[i].target.paramName), [this, id = t->id, i]
+            m.addItem ("Show " + kf::String (t->automation[i].target.paramName.empty() ? "Lane" : t->automation[i].target.paramName), [this, id = t->id, i]
             {
                 c.apply ("Show Lane", [id, i] (Project& p) { p.track (id)->automation[i].shown = true; });
             });
     m.addItem ("Automate the Last Touched Control", c.lastTouched.valid(), false, [this] { c.automateLastTouched(); });
-    m.showMenuAsync (PopupMenu::Options());
+    uikf::show (m);
 }
 
 //==============================================================================
-bool Arrange::isInterestedInFileDrag (const StringArray& files)
+bool Arrange::interestedInFiles (const std::vector<kf::String>& files)
 {
     for (auto& f : files)
-        if (File (f).hasFileExtension ("wav;aif;aiff;flac;mp3;ogg;mid;midi")) return true;
+        if (kf::File (f).hasFileExtension ("wav;aif;aiff;flac;mp3;ogg;mid;midi")) return true;
     return false;
 }
 
-void Arrange::filesDropped (const StringArray& files, int x, int y)
+void Arrange::filesDropped (const std::vector<kf::String>& files, kf::draw::Point at)
+{
+    filesDropped (files, kf::roundToInt (at.x), kf::roundToInt (at.y));
+}
+
+void Arrange::filesDropped (const std::vector<kf::String>& files, int x, int y)
 {
     const auto* row = rowAt (y);
     Id track = row && row->isClips() ? row->track : 0;
     Tick at = c.arrangeSnap (std::max<Tick> (0, tickAt ((float) x)));
     for (auto& f : files)
     {
-        c.importFile (File (f), track, at);
+        c.importFile (kf::File (f), track, at);
         track = 0;   // further files on new tracks
     }
 }
 
-bool Arrange::isInterestedInDragSource (const SourceDetails& d)
+bool Arrange::interestedInDrag (const kf::ui::DragItem& d)
 {
-    const auto t = d.description.toString();
+    const auto t = kf::String::fromUTF8 (d.description.toRawUTF8());
     return t.startsWith ("plugin:") || t.startsWith ("file:") || t.startsWith ("drums:");
 }
 
-void Arrange::itemDropped (const SourceDetails& d)
+void Arrange::dropped (const kf::ui::DragItem& d)
 {
-    const auto* row = rowAt (d.localPosition.y);
-    const auto text = d.description.toString();
+    const kf::draw::IntPoint local (kf::roundToInt (d.at.x), kf::roundToInt (d.at.y));
+    const auto* row = rowAt (local.y);
+    const auto text = kf::String::fromUTF8 (d.description.toRawUTF8());
     if (text.startsWith ("drums:"))
     {
         // Kalibre Drums' pattern (0105), dragged from its window: a clip where it's let go.
-        const auto* from = reinterpret_cast<const AudioProcessor*> ((pointer_sized_int) text.fromFirstOccurrenceOf ("drums:", false, false).getHexValue64());
+        // The drums themselves (Kalibre's own processor, stage 6), as their window named them.
+        const auto* from = reinterpret_cast<const kf::audio::Processor*> ((std::intptr_t) text.fromFirstOccurrenceOf ("drums:", false, false).getHexValue64());
         // A beat is bars long: let go within a beat of a bar line, it starts on the bar (the UAT
         // let go a little after bar 1 and got a sixteenth late); further off, on the grid.
-        const Tick at = std::max<Tick> (0, tickAt ((float) d.localPosition.x));
+        const Tick at = std::max<Tick> (0, tickAt ((float) local.x));
         const int b = c.project.tempo.barAt (at);
         const Tick before = c.project.tempo.barStart (b), after = c.project.tempo.barStart (b + 1);
         const Tick bar = at - before <= after - at ? before : after;
@@ -2553,7 +2602,7 @@ void Arrange::itemDropped (const SourceDetails& d)
     }
     if (text.startsWith ("file:"))
     {
-        filesDropped ({ text.fromFirstOccurrenceOf ("file:", false, false) }, d.localPosition.x, d.localPosition.y);
+        filesDropped (std::vector<kf::String> { text.fromFirstOccurrenceOf ("file:", false, false) }, local.x, local.y);
         return;
     }
     const int index = text.fromFirstOccurrenceOf ("plugin:", false, false).getIntValue();

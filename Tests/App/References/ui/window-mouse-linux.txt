@@ -1,0 +1,50 @@
+enter a1 5,5
+move a1 5,5
+move a1 7,6
+exit a1 55,25
+enter b 20,10
+move b 20,10
+down b 20,10 x1 from 20,10
+drag b 22,11 x1 from 20,10
+drag b -45,-25 x1 moved from 20,10
+up b -45,-25 x1 moved from 20,10
+exit b -45,-25
+enter root 5,5
+exit root 70,40
+enter b 20,10
+move b 20,10
+down b 20,10 x1 from 20,10
+up b 20,10 x1 from 20,10
+move b 22,11
+down b 22,11 x2 from 22,11
+up b 22,11 x2 from 22,11
+double b 22,11 x2 from 22,11
+down b 22,11 x3 from 22,11
+up b 22,11 x3 from 22,11
+double b 22,11 x3 from 22,11
+down b 22,11 x1 from 22,11
+up b 22,11 x1 moved from 22,11
+exit b 155,75
+enter root 205,105
+move root 205,105
+exit root 215,115
+enter p1 5,5
+move p1 5,5
+exit p1 80,80
+enter root 290,190
+move root 290,190
+exit root 20,20
+enter a1 5,5
+move a1 5,5
+wheel a1 5,5
+wheel a 10,10
+wheel root 20,20
+exit a1 200,100
+enter p1 5,5
+move p1 5,5
+down p1 5,5 x1 from 5,5
+drag p1 20,30 x1 moved from 5,5
+drag p1 -190,-90 x1 moved from 5,5
+up p1 -190,-90 x1 moved from 5,5
+exit p1 -190,-90
+enter a1 5,5

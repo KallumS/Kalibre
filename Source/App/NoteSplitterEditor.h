@@ -6,6 +6,10 @@
 
 #pragma once
 
+#include "Messages.h"
+#include "OwnedArray.h"
+#include "DevicePanel.h"
+#include "DeviceInstance.h"
 #include "Controller.h"
 #include "NoteSplitter.h"
 #include "Theme.h"
@@ -13,17 +17,18 @@
 namespace kal
 {
 
-class NoteSplitterEditor : public juce::AudioProcessorEditor, private juce::ChangeListener
+class NoteSplitterEditor : public DevicePanel, private kf::ChangeListener
 {
 public:
-    NoteSplitterEditor (NoteSplitterProcessor&, Controller&);
+    // `held` is the splitter as the engine holds it (its DeviceInstance), `p` the splitter itself.
+    NoteSplitterEditor (DeviceInstance& held, NoteSplitterProcessor& p, Controller&);
     ~NoteSplitterEditor() override;
-    void paint (juce::Graphics&) override;
+    void paint (kf::draw::Canvas&) override;
     void resized() override;
     void refresh();
 
     // Which output says what (tests): "Top note", "2nd note down", ..., "Bottom note".
-    static juce::String noteName (int output, int outputs);
+    static kf::String noteName (int output, int outputs);
 
 private:
     NoteSplitterProcessor& proc;
@@ -32,10 +37,10 @@ private:
     theme::HouseButton fewer { "-", "One output fewer." };
     theme::HouseButton more { "+", "One output more, for one more note of the chord." };
     theme::HouseButton makeTracks { "New Tracks", "Make a track for every output without one, just under this track." };
-    juce::OwnedArray<theme::HouseButton> targets;
+    kf::OwnedArray<theme::HouseButton> targets;
     int shown = -1;
-    juce::Rectangle<int> countArea, textArea;
-    void changeListenerCallback (juce::ChangeBroadcaster*) override { refresh(); }
+    kf::draw::IntRect countArea, textArea;
+    void changeListenerCallback (kf::ChangeBroadcaster*) override { refresh(); }
 };
 
 } // namespace kal

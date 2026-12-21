@@ -1,4 +1,8 @@
+#include "Maths.h"
 #include "TrackProcessors.h"
+#include "Messages.h"
+#include "Threads.h"
+#include "ParallelGraph.h"
 #include "AudioFiles.h"
 
 #include "Edit.h"
@@ -6,21 +10,14 @@
 
 namespace kal
 {
-using namespace juce;
 
 //==============================================================================
-// Eight channels, for up to 7.1 (decision 0040); a stereo mix uses the first two.
-Fader::Fader()
-    : AudioProcessor (BusesProperties().withInput ("In", AudioChannelSet::discreteChannels (8)).withOutput ("Out", AudioChannelSet::discreteChannels (8)))
-{
-}
-
-void Fader::processBlock (AudioBuffer<float>& b, MidiBuffer& m)
+void Fader::processBlock (kf::audio::Buffer<float>& b, kf::midi::Buffer& m)
 {
     // What comes out goes to the analysers too, once the block is done.
     struct Tap
     {
-        Fader& f; AudioBuffer<float>& b;
+        Fader& f; kf::audio::Buffer<float>& b;
         ~Tap()
         {
             if (! f.tap.load() || b.getNumChannels() < 2) return;
@@ -40,12 +37,12 @@ void Fader::processBlock (AudioBuffer<float>& b, MidiBuffer& m)
     const float autoVol = automatedVolume.load();
     const float autoPan = automatedPan.load();
     const float db = std::isnan (autoVol) ? volumeDb.load() : autoVol;
-    const float p = jlimit (-1.0f, 1.0f, std::isnan (autoPan) ? pan.load() : autoPan);
+    const float p = std::clamp (std::isnan (autoPan) ? pan.load() : autoPan, -1.0f, 1.0f);
     const auto fmt = (SurroundFormat) format.load();
     const bool stereo = ! (fmt != SurroundFormat::Stereo && b.getNumChannels() >= surround::channels (fmt));
     // A mute lane drawn sample by sample (0089): the fader's own level, cut on the very sample.
     const bool mutePerSample = muteCurveSamples.exchange (0) == n && stereo && automatedMute.load() >= 0;
-    float gain = audible && (mutePerSample || automatedMute.load() != 1) ? Decibels::decibelsToGain (db, -100.0f) : 0.0f;
+    float gain = audible && (mutePerSample || automatedMute.load() != 1) ? kf::audio::decibelsToGain (db, -100.0f) : 0.0f;
     if (phaseInvert) gain = -gain;
     lastGain = gain;
     if (fresh || snap.exchange (false))
@@ -76,15 +73,15 @@ void Fader::processBlock (AudioBuffer<float>& b, MidiBuffer& m)
                 const float m = (b.getSample (0, i) + b.getSample (1, i)) * 0.5f * g;
                 for (int ch = 0; ch < chans; ++ch) b.getWritePointer (ch)[i] = m * speaker[(size_t) ch].getNextValue();
             }
-            pk[0] = jmax (pk[0], std::abs (b.getSample (0, i)));
-            pk[1] = jmax (pk[1], std::abs (b.getSample (1, i)));
+            pk[0] = std::max (pk[0], std::abs (b.getSample (0, i)));
+            pk[1] = std::max (pk[1], std::abs (b.getSample (1, i)));
         }
         for (int ch = chans; ch < b.getNumChannels(); ++ch) b.clear (ch, 0, n);
         float old = peakL.load();
         while (pk[0] > old && ! peakL.compare_exchange_weak (old, pk[0])) {}
         old = peakR.load();
         while (pk[1] > old && ! peakR.compare_exchange_weak (old, pk[1])) {}
-        level = jmax (pk[0], pk[1]);
+        level = std::max (pk[0], pk[1]);
         if (measureLoudness.load())
         {
             if (resetLoudness.exchange (false)) loudnessMeter.reset();
@@ -113,7 +110,7 @@ void Fader::processBlock (AudioBuffer<float>& b, MidiBuffer& m)
     {
         float a = l[i], c = r[i];
         if (mono) a = c = (a + c) * 0.5f;
-        float g = perSample ? sign * Decibels::decibelsToGain (volumeCurve[(size_t) i], -100.0f) : smoothedGain.getNextValue();
+        float g = perSample ? sign * kf::audio::decibelsToGain (volumeCurve[(size_t) i], -100.0f) : smoothedGain.getNextValue();
         if (mutePerSample && muteCurve[(size_t) i] != 0) g = 0.0f;
         if (panPerSample)
         {
@@ -126,8 +123,8 @@ void Fader::processBlock (AudioBuffer<float>& b, MidiBuffer& m)
             l[i] = a * g * smoothedL.getNextValue();
             r[i] = c * g * smoothedR.getNextValue();
         }
-        pl = jmax (pl, std::abs (l[i]));
-        pr = jmax (pr, std::abs (r[i]));
+        pl = std::max (pl, std::abs (l[i]));
+        pr = std::max (pr, std::abs (r[i]));
     }
     if (panPerSample)
     {
@@ -137,7 +134,7 @@ void Fader::processBlock (AudioBuffer<float>& b, MidiBuffer& m)
     }
     if (perSample)
     {
-        const float end = sign * Decibels::decibelsToGain (volumeCurve[(size_t) n - 1], -100.0f);
+        const float end = sign * kf::audio::decibelsToGain (volumeCurve[(size_t) n - 1], -100.0f);
         smoothedGain.setCurrentAndTargetValue (end);
         lastGain = end;
     }
@@ -147,13 +144,13 @@ void Fader::processBlock (AudioBuffer<float>& b, MidiBuffer& m)
     while (pl > old && ! peakL.compare_exchange_weak (old, pl)) {}
     old = peakR.load();
     while (pr > old && ! peakR.compare_exchange_weak (old, pr)) {}
-    level = jmax (pl, pr);
+    level = std::max (pl, pr);
     // RMS over about 300 ms: a block's mean square into a running average.
     if (n > 0)
     {
         double sl = 0, sr = 0;
         for (int i = 0; i < n; ++i) { sl += (double) l[i] * l[i]; sr += (double) r[i] * r[i]; }
-        const double k = 1.0 - std::exp (-(double) n / (getSampleRate() > 0 ? getSampleRate() * 0.3 : 14400.0));
+        const double k = 1.0 - std::exp (-(double) n / (sampleRate > 0 ? sampleRate * 0.3 : 14400.0));
         meanL += (sl / n - meanL) * k;
         meanR += (sr / n - meanR) * k;
         rmsL = (float) std::sqrt (meanL);
@@ -168,8 +165,7 @@ void Fader::processBlock (AudioBuffer<float>& b, MidiBuffer& m)
 
 //==============================================================================
 TrackSource::TrackSource (Shared& s, Id track)
-    : AudioProcessor (BusesProperties().withInput ("In", AudioChannelSet::stereo()).withOutput ("Out", AudioChannelSet::stereo())),
-      trackId (track), shared (s)
+    : trackId (track), shared (s)
 {
     // The writing thread starts with the first recording, not here: with thousands of
     // tracks, a thread each sat idle, and stopping them all took minutes on Windows (0175).
@@ -179,19 +175,19 @@ TrackSource::~TrackSource()
 {
     writing = false;
     writer.reset();
-    writerThread.stopThread (2000);
 }
 
-void TrackSource::prepareToPlay (double rate, int block)
+void TrackSource::prepareToPlay (double r, int block)
 {
+    rate = r;
     live.setSize (2, block);
-    blockTicks.assign ((size_t) jmax (block, 8192), 0.0);
-    lateTicks.assign ((size_t) jmax (block, 8192), 0.0);
+    blockTicks.assign ((size_t) kf::largest (block, 8192), 0.0);
+    lateTicks.assign ((size_t) kf::largest (block, 8192), 0.0);
     spanCount = 0;
     spanNewest = -1;
     samplesPlayed = 0;
-    mixL.assign ((size_t) jmax (block, 8192), 0.0);
-    mixR.assign ((size_t) jmax (block, 8192), 0.0);
+    mixL.assign ((size_t) kf::largest (block, 8192), 0.0);
+    mixR.assign ((size_t) kf::largest (block, 8192), 0.0);
     for (auto& r : runners) r.prepare (rate);
     if (keeping) history.setSize (2, (int) (rate * 60));
 }
@@ -200,18 +196,18 @@ void TrackSource::keepInput (bool keep)
 {
     if (keep && history.getNumSamples() == 0)
     {
-        history.setSize (2, (int) (jmax (8000.0, getSampleRate()) * 60));
+        history.setSize (2, (int) (kf::largest (8000.0, rate) * 60));
         history.clear();
         historyWrite = 0;
     }
     keeping = keep;
 }
 
-AudioBuffer<float> TrackSource::recentInput (double seconds) const
+kf::audio::Buffer<float> TrackSource::recentInput (double seconds) const
 {
     const int size = history.getNumSamples();
-    const int n = jmin (size, (int) (seconds * getSampleRate()));
-    AudioBuffer<float> out (2, jmax (0, n));
+    const int n = kf::smallest (size, (int) (seconds * rate));
+    kf::audio::Buffer<float> out (2, kf::largest (0, n));
     const int end = historyWrite.load();
     for (int i = 0; i < n; ++i)
     {
@@ -222,7 +218,7 @@ AudioBuffer<float> TrackSource::recentInput (double seconds) const
     return out;
 }
 
-void TrackSource::startRecording (const File& f, double rate)
+void TrackSource::startRecording (const kf::File& f, double rate)
 {
     // Recordings are 32-bit float WAV, as all Kalibre's own audio (decision 0079).
     auto w = audiofile::floatWav (f, rate, 2);
@@ -230,40 +226,38 @@ void TrackSource::startRecording (const File& f, double rate)
     recordFile = f;
     recordStart = 0;
     recordBegun = false;
-    if (! writerThread.isThreadRunning()) writerThread.startThread();
-    writer = std::make_unique<AudioFormatWriter::ThreadedWriter> (w.release(), writerThread, 1 << 17);
+    writer = std::make_unique<kf::audio::ThreadedWriter> (std::move (w), 1 << 17);
     writing = true;
 }
 
-File TrackSource::stopRecording()
+kf::File TrackSource::stopRecording()
 {
     writing = false;
     // The audio thread may be mid-write: give it a block to see the flag.
-    Thread::sleep (30);
+    kf::Thread::sleep (30);
     writer.reset();
     return recordFile;
 }
 
-void TrackSource::caught (const MidiBuffer& midi, bool fromOutput)
+void TrackSource::caught (const kf::midi::Buffer& midi, bool fromOutput)
 {
     const auto& clock = shared.clock;
     if (! recordOutput.load (std::memory_order_relaxed) || ! clock.recording || ! clock.playing) return;
     for (const auto m : midi)
     {
-        const auto& msg = m.getMessage();
-        if (msg.getRawDataSize() > 3 || msg.isSysEx()) continue;
+        if (m.numBytes > 3 || m.numBytes <= 0 || m.data[0] == 0xf0) continue;   // a system exclusive, or longer: not kept
         int s1, n1, s2, n2;
         tappedFifo.prepareToWrite (1, s1, n1, s2, n2);
         if (n1 + n2 == 0) return;
         auto& slot = tapped[(size_t) (n1 > 0 ? s1 : s2)];
         slot.seconds = clock.secondsAt (m.samplePosition);
-        for (int i = 0; i < 3; ++i) slot.bytes[i] = i < msg.getRawDataSize() ? msg.getRawData()[i] : 0;
+        for (int i = 0; i < 3; ++i) slot.bytes[i] = i < m.numBytes ? m.data[i] : 0;
         slot.fromOutput = fromOutput;
         tappedFifo.finishedWrite (1);
     }
 }
 
-void TrackSource::stopAll (MidiBuffer& midi, int at)
+void TrackSource::stopAll (kf::midi::Buffer& midi, int at)
 {
     waitingCount = 0;      // notes played late that hadn't started yet: not now
     skipped.fill (0);
@@ -275,18 +269,23 @@ void TrackSource::stopAll (MidiBuffer& midi, int at)
             auto& count = sounding[(size_t) (ch * 128 + note)];
             if (count > 0)
             {
-                midi.addEvent (MidiMessage::noteOff (ch + 1, note), at);
+                const std::uint8_t off[] { (std::uint8_t) (0x80 | ch), (std::uint8_t) note, 0 };
+                midi.addEvent (off, 3, at);
                 count = 0;
                 any = true;
             }
         }
-        if (any) midi.addEvent (MidiMessage::controllerEvent (ch + 1, 64, 0), at);
+        const std::uint8_t pedalUp[] { (std::uint8_t) (0xB0 | ch), 64, 0 };
+        if (any) midi.addEvent (pedalUp, 3, at);
     }
 }
 
 // Sends one message, keeping count of the notes sounding so each is ended once.
-void TrackSource::emit (const Data& d, const std::uint8_t* bytes, int size, int at, MidiBuffer& midi)
+void TrackSource::emit (const Data& d, const std::uint8_t* bytes, int size, int at, kf::midi::Buffer& midi)
 {
+    // Only within the room the graph made for this block (stage 2, layer 5): the rest
+    // is left out and counted, not made room for on the audio thread.
+    if (! midiFits (midi, size)) { midiDropped.fetch_add (1, std::memory_order_relaxed); return; }
     const int status = bytes[0] & 0xF0, ch = bytes[0] & 15;
     if (status == 0x90 && bytes[2] > 0)
     {
@@ -302,7 +301,7 @@ void TrackSource::emit (const Data& d, const std::uint8_t* bytes, int size, int 
     midi.addEvent (bytes, size, at);
 }
 
-void mixRegion (const playback::AudioRegion& r, const AudioBuffer<float>& buf, double rate,
+void mixRegion (const playback::AudioRegion& r, const kf::audio::Buffer<float>& buf, double rate,
                 long long first, int length, double* mixL, double* mixR)
 {
     if (buf.getNumChannels() == 0) return;
@@ -311,8 +310,8 @@ void mixRegion (const playback::AudioRegion& r, const AudioBuffer<float>& buf, d
     const double regionLength = r.endSeconds - r.startSeconds;
     const bool plainGain = r.gain == 1.0 && r.fadeIn <= 0 && r.fadeOut <= 0;
     const auto* l = buf.getReadPointer (0);
-    const auto* rr = buf.getReadPointer (jmin (1, buf.getNumChannels() - 1));
-    const int s0 = (int) jlimit<long long> (0, length, kStart - first), s1 = (int) jlimit<long long> (0, length, kEnd - first);
+    const auto* rr = buf.getReadPointer (kf::smallest (1, buf.getNumChannels() - 1));
+    const int s0 = (int) kf::limit<long long> (0, length, kStart - first), s1 = (int) kf::limit<long long> (0, length, kEnd - first);
     for (int s = s0; s < s1; ++s)
     {
         const long long k = first + s;
@@ -330,9 +329,9 @@ void mixRegion (const playback::AudioRegion& r, const AudioBuffer<float>& buf, d
 }
 
 void TrackSource::playSegment (const Data& d, double from, double to, int offset, int length,
-                               AudioBuffer<float>& audio, MidiBuffer& midi)
+                               kf::audio::Buffer<float>& audio, kf::midi::Buffer& midi)
 {
-    const double rate = shared.clock.rate > 0 ? shared.clock.rate : getSampleRate();
+    const double rate = shared.clock.rate > 0 ? shared.clock.rate : this->rate;
     // MIDI from the compiled list.
     const auto& list = d.compiled.midi;
     if (std::abs (from - lastEnd) > 1e-6)
@@ -341,7 +340,7 @@ void TrackSource::playSegment (const Data& d, double from, double to, int offset
         waitingCount = 0;       // a jump: what was waiting belonged to where it was
         skipped.fill (0);
     }
-    auto sampleOf = [&] (double s) { return offset + jlimit (0, length - 1, (int) ((s - from) * rate)); };
+    auto sampleOf = [&] (double s) { return offset + kf::limit (0, length - 1, (int) ((s - from) * rate)); };
     // Notes played late, whose moment has come.
     auto flushWaiting = [&] (double until)
     {
@@ -443,32 +442,33 @@ void TrackSource::drawAutomation (const Data& d, int n)
     const auto& faderTicks = ticksFor (d, f ? f->automationDelay.load() : 0, n);
     if (f && d.hasVolume && n <= (int) f->volumeCurve.size())
     {
-        for (int i = 0; i < n; ++i) f->volumeCurve[(size_t) i] = (float) (edit::valueAtTicks (d.volume, faderTicks[(size_t) i], 0.9) * 66.0 - 60.0);
+        for (int i = 0; i < n; ++i) f->volumeCurve[(size_t) i] = (float) (edit::valueAtTicks (d.volume, faderTicks[(size_t) i], 0.9, d.volumeHint) * 66.0 - 60.0);
         f->volumeCurveSamples = n;
     }
     if (f && d.hasPan && n <= (int) f->panCurve.size())
     {
-        for (int i = 0; i < n; ++i) f->panCurve[(size_t) i] = (float) jlimit (-1.0, 1.0, edit::valueAtTicks (d.pan, faderTicks[(size_t) i], 0.5) * 2.0 - 1.0);
+        for (int i = 0; i < n; ++i) f->panCurve[(size_t) i] = (float) kf::limit (-1.0, 1.0, edit::valueAtTicks (d.pan, faderTicks[(size_t) i], 0.5, d.panHint) * 2.0 - 1.0);
         f->panCurveSamples = n;
     }
     if (f && d.hasMute && n <= (int) f->muteCurve.size())
     {
-        for (int i = 0; i < n; ++i) f->muteCurve[(size_t) i] = edit::valueAtTicks (d.mute, faderTicks[(size_t) i], 0.0) >= 0.5 ? 1 : 0;
+        for (int i = 0; i < n; ++i) f->muteCurve[(size_t) i] = edit::valueAtTicks (d.mute, faderTicks[(size_t) i], 0.0, d.muteHint) >= 0.5 ? 1 : 0;
         f->muteCurveSamples = n;
     }
-    for (auto& [lane, send] : d.sends)
-        if (send && n <= (int) send->curve.size())
+    for (auto& sl : d.sends)
+        if (auto* send = sl.send; send && n <= (int) send->curve.size())
         {
             const auto& ticks = ticksFor (d, send->automationDelay.load(), n);
-            for (int i = 0; i < n; ++i) send->curve[(size_t) i] = (float) (edit::valueAtTicks (lane, ticks[(size_t) i], 0.9) * 66.0 - 60.0);
+            for (int i = 0; i < n; ++i) send->curve[(size_t) i] = (float) (edit::valueAtTicks (sl.lane, ticks[(size_t) i], 0.9, sl.hint) * 66.0 - 60.0);
             send->curveSamples = n;
         }
     // Plug-ins' parameters: each value at each sample, and where a point of the lane
     // falls (the plug-in's block is cut there, so the change lands on that sample).
-    ++drawn;
+    // (`drawn` counts blocks: processBlock moves it on.)
     for (auto& pl : d.params)
     {
         auto* host = pl.host;
+        pl.curve = -1;
         if (! host || ! pl.param || n > host->curveCapacity()) continue;
         if (host->curveOwner != this || host->curveSerial != drawn)
         {
@@ -479,20 +479,39 @@ void TrackSource::drawAutomation (const Data& d, int n)
             if (clock.wrapAt > 0 && clock.wrapAt < n) host->breaks[(size_t) clock.wrapAt] = 1;
         }
         if (host->curveCount >= (int) host->curves.size()) continue;
+        pl.curve = host->curveCount;
         auto& curve = host->curves[(size_t) host->curveCount++];
         curve.param = pl.param;
-        const float now = pl.param->getValue();
         // Read as late as the sound reaching this plug-in: the plug-ins before it (0096).
         const auto& ticks = ticksFor (d, host->automationDelay.load(), n);
-        for (int i = 0; i < n; ++i) curve.values[(size_t) i] = (float) edit::valueAtTicks (pl.lane, ticks[(size_t) i], now);
         const auto& pts = pl.lane.points;
-        size_t next = 0;
+        // The first point after the block's first sample, as a walk from the lane's start
+        // would find it (layer 4: not walked to from the start every block).
+        size_t next = (size_t) (std::upper_bound (pts.begin(), pts.end(), ticks[0], [] (double t, const AutoPoint& p) { return t < (double) p.tick; }) - pts.begin());
         for (int i = 1; i < n; ++i)
         {
             const double a = ticks[(size_t) i - 1], b = ticks[(size_t) i];
             if (b < a) { host->breaks[(size_t) i] = 1; continue; }   // the loop's wrap, or a jump: a break
             while (next < pts.size() && (double) pts[next].tick <= a) ++next;
             if (next < pts.size() && (double) pts[next].tick <= b) host->breaks[(size_t) i] = 1;
+        }
+    }
+    // Each value where a piece of the plug-in's block starts, which is all it's played with
+    // (layer 4: not every sample's), once each plug-in's cuts are all known.
+    for (auto& pl : d.params)
+    {
+        auto* host = pl.host;
+        if (! host || ! pl.param || n > host->curveCapacity() || host->curveOwner != this || host->curveSerial != drawn) continue;
+        if (pl.curve < 0 || pl.curve >= host->curveCount) continue;
+        auto& curve = host->curves[(size_t) pl.curve];
+        const float now = pl.param->getValue();
+        const auto& ticks = ticksFor (d, host->automationDelay.load(), n);
+        for (int from = 0; from < n;)
+        {
+            curve.values[(size_t) from] = (float) edit::valueAtTicks (pl.lane, ticks[(size_t) from], now, pl.hint);
+            int to = kf::smallest (n, from + TimedPlugin::rampPiece);
+            for (int i = from + 1; i < to; ++i) if (host->breaks[(size_t) i] != 0) { to = i; break; }
+            from = to;
         }
     }
     for (auto& pl : d.params) if (pl.host && pl.host->curveOwner == this && pl.host->curveSerial == drawn) pl.host->curveSamples = n;
@@ -503,26 +522,26 @@ void TrackSource::drawAutomation (const Data& d, int n)
 void TrackSource::noteSpans (int n)
 {
     const auto& clock = shared.clock;
-    auto add = [this] (juce::int64 from, double seconds)
+    auto add = [this] (std::int64_t from, double seconds)
     {
         if (spanNewest >= 0)
         {
             const auto& last = spans[(size_t) spanNewest];
-            const double expected = last.seconds + (double) (from - last.from) / jmax (1.0, shared.clock.rate);
-            if (std::abs (expected - seconds) < 0.5 / jmax (1.0, shared.clock.rate)) return;   // carries on
+            const double expected = last.seconds + (double) (from - last.from) / kf::largest (1.0, shared.clock.rate);
+            if (std::abs (expected - seconds) < 0.5 / kf::largest (1.0, shared.clock.rate)) return;   // carries on
         }
         spanNewest = (spanNewest + 1) % (int) spans.size();
         spans[(size_t) spanNewest] = { from, seconds };
-        spanCount = jmin (spanCount + 1, (int) spans.size());
+        spanCount = kf::smallest (spanCount + 1, (int) spans.size());
     };
     add (samplesPlayed, clock.start);
     if (clock.wrapAt >= 0 && clock.wrapAt < n) add (samplesPlayed + clock.wrapAt, clock.wrapTo);
 }
 
-double TrackSource::secondsAt (juce::int64 sample) const
+double TrackSource::secondsAt (std::int64_t sample) const
 {
     if (spanNewest < 0) return shared.clock.start;
-    const double rate = jmax (1.0, shared.clock.rate);
+    const double rate = kf::largest (1.0, shared.clock.rate);
     int k = spanNewest;
     for (int left = spanCount; left > 1 && spans[(size_t) k].from > sample; --left)
         k = (k - 1 + (int) spans.size()) % (int) spans.size();
@@ -555,21 +574,21 @@ void TrackSource::applyAutomation (const Data& d, double seconds)
         for (auto& pl : d.params)
         {
             if (! pl.param) continue;
-            const auto v = (float) edit::valueAt (pl.lane, pl.host ? tickFor (pl.host->automationDelay.load()) : tick, pl.param->getValue());
+            const auto v = (float) edit::valueAtTicks (pl.lane, (double) (pl.host ? tickFor (pl.host->automationDelay.load()) : tick), pl.param->getValue(), pl.hint);
             if (std::abs (v - pl.param->getValue()) > 1.0e-5f) pl.param->setValue (v);
         }
         if (d.fader)
         {
             // Volume lanes run 0-1 over -60..+6 dB; pan over -1..1.
-            d.fader->automatedVolume = d.hasVolume ? (float) (edit::valueAt (d.volume, tick, 0.9) * 66.0 - 60.0)
+            d.fader->automatedVolume = d.hasVolume ? (float) (edit::valueAtTicks (d.volume, (double) tick, 0.9, d.volumeHint) * 66.0 - 60.0)
                                                    : std::numeric_limits<float>::quiet_NaN();
-            d.fader->automatedPan = d.hasPan ? (float) (edit::valueAt (d.pan, tick, 0.5) * 2.0 - 1.0)
+            d.fader->automatedPan = d.hasPan ? (float) (edit::valueAtTicks (d.pan, (double) tick, 0.5, d.panHint) * 2.0 - 1.0)
                                              : std::numeric_limits<float>::quiet_NaN();
-            d.fader->automatedMute = d.hasMute ? (edit::valueAt (d.mute, tick, 0.0) >= 0.5 ? 1 : 0) : -1;
+            d.fader->automatedMute = d.hasMute ? (edit::valueAtTicks (d.mute, (double) tick, 0.0, d.muteHint) >= 0.5 ? 1 : 0) : -1;
         }
         // Send levels run over -60..+6 dB like the fader.
-        for (auto& [lane, send] : d.sends)
-            if (send) send->automatedDb = (float) (edit::valueAt (lane, tick, 0.9) * 66.0 - 60.0);
+        for (auto& sl : d.sends)
+            if (sl.send) sl.send->automatedDb = (float) (edit::valueAtTicks (sl.lane, (double) tick, 0.9, sl.hint) * 66.0 - 60.0);
     }
     else if (d.fader)
     {
@@ -577,19 +596,20 @@ void TrackSource::applyAutomation (const Data& d, double seconds)
         d.fader->automatedVolume = std::numeric_limits<float>::quiet_NaN();
         d.fader->automatedPan = std::numeric_limits<float>::quiet_NaN();
         d.fader->automatedMute = -1;
-        for (auto& [lane, send] : d.sends) if (send) send->automatedDb = std::numeric_limits<float>::quiet_NaN();
+        for (auto& sl : d.sends) if (sl.send) sl.send->automatedDb = std::numeric_limits<float>::quiet_NaN();
     }
 }
 
-void TrackSource::processBlock (AudioBuffer<float>& audio, MidiBuffer& midi)
+void TrackSource::processBlock (kf::audio::Buffer<float>& audio, kf::midi::Buffer& midi)
 {
     const int n = audio.getNumSamples();
     const Data* d = data.take();
+    ++drawn;   // this block's: curves drawn for a plug-in carry it
     const auto& clock = shared.clock;
 
     // What comes in live: kept when monitoring, recorded when armed.
     if (n <= live.getNumSamples())
-        for (int c = 0; c < 2; ++c) live.copyFrom (c, 0, audio, jmin (c, audio.getNumChannels() - 1), 0, n);
+        for (int c = 0; c < 2; ++c) live.copyFrom (c, 0, audio.getReadPointer (kf::smallest (c, audio.getNumChannels() - 1)), n);
 
     if (keeping && history.getNumSamples() > 0)
     {
@@ -630,14 +650,13 @@ void TrackSource::processBlock (AudioBuffer<float>& audio, MidiBuffer& midi)
     if (d && d->armedMidi && clock.recording && clock.playing)
         for (const auto m : midi)
         {
-            const auto& msg = m.getMessage();
-            if (msg.getRawDataSize() > 3) continue;
+            if (m.numBytes > 3) continue;
             int s1, n1, s2, n2;
             playedFifo.prepareToWrite (1, s1, n1, s2, n2);
             if (n1 + n2 == 0) break;
             auto& slot = played[(size_t) (n1 > 0 ? s1 : s2)];
             slot.ticks = d->tempo.ticksAt (clock.secondsAt (m.samplePosition));
-            for (int i = 0; i < 3; ++i) slot.bytes[i] = i < msg.getRawDataSize() ? msg.getRawData()[i] : 0;
+            for (int i = 0; i < 3; ++i) slot.bytes[i] = i < m.numBytes ? m.data[i] : 0;
             playedFifo.finishedWrite (1);
         }
 
@@ -681,20 +700,57 @@ void TrackSource::processBlock (AudioBuffer<float>& audio, MidiBuffer& midi)
         if (runnerIds[i] != run.mod.id) { runners[i].reset(); runnerIds[i] = run.mod.id; }
         for (const auto m : midi)
         {
-            const auto msg = m.getMessage();
-            if (msg.isNoteOn()) runners[i].noteOn();
-            else if (msg.isNoteOff()) runners[i].noteOff();
+            if (m.numBytes < 3) continue;
+            const int status = m.data[0] & 0xF0;   // as JUCE's isNoteOn() and isNoteOff()
+            if (status == 0x90 && m.data[2] != 0) runners[i].noteOn();
+            else if (status == 0x80 || status == 0x90) runners[i].noteOff();
         }
         const double level = run.followLevel ? run.followLevel->load() : (d->fader ? d->fader->level.load() : 0.0f);
         const double v = runners[i].advance (run.mod, mc, level);
         for (size_t t = 0; t < run.params.size() && t < run.mod.targets.size(); ++t)
             if (auto* p = run.params[t])
-                p->setValue ((float) modulation::applied (run.bases[t], v, run.mod.targets[t].amount));
+            {
+                const auto to = (float) modulation::applied (run.bases[t], v, run.mod.targets[t].amount);
+                if (! glide (t < run.hosts.size() ? run.hosts[t] : nullptr, *p, to, n)) p->setValue (to);
+            }
     }
 }
 
+// A modulated parameter taken from where it is to `to` through the block, in the pieces
+// its plug-in is played in (stage 2, layer 4): each piece a step nearer, the last at
+// `to`. Set once a block, a fast modulator was heard as a jump at each block's start.
+// Not when a lane moves it in this block (the lane is played, as before).
+bool TrackSource::glide (TimedPlugin* host, kf::audio::Parameter& p, float to, int n)
+{
+    if (host == nullptr || n <= 1 || n > host->curveCapacity()) return false;
+    if (host->curveOwner != this || host->curveSerial != drawn)
+    {
+        host->curveOwner = this;
+        host->curveSerial = drawn;
+        host->curveCount = 0;
+        std::fill (host->breaks.begin(), host->breaks.begin() + n, (std::uint8_t) 0);
+        const auto& clock = shared.clock;
+        if (clock.playing && clock.wrapAt > 0 && clock.wrapAt < n) host->breaks[(size_t) clock.wrapAt] = 1;
+    }
+    for (int k = 0; k < host->curveCount; ++k)
+        if (host->curves[(size_t) k].param == &p) return false;
+    if (host->curveCount >= (int) host->curves.size()) return false;
+    auto& curve = host->curves[(size_t) host->curveCount++];
+    curve.param = &p;
+    const float from = p.getValue();
+    for (int start = 0; start < n;)
+    {
+        int end = kf::smallest (n, start + TimedPlugin::rampPiece);
+        for (int i = start + 1; i < end; ++i) if (host->breaks[(size_t) i] != 0) { end = i; break; }
+        curve.values[(size_t) start] = end == n ? to : from + (to - from) * (float) end / (float) n;
+        start = end;
+    }
+    host->curveSamples = n;
+    return true;
+}
+
 //==============================================================================
-void Metronome::processBlock (AudioBuffer<float>& audio, MidiBuffer& midi)
+void Metronome::processBlock (kf::audio::Buffer<float>& audio, kf::midi::Buffer& midi)
 {
     midi.clear();
     audio.clear();
@@ -707,7 +763,7 @@ void Metronome::processBlock (AudioBuffer<float>& audio, MidiBuffer& midi)
 
     const int n = audio.getNumSamples();
     const double rate = clock.rate;
-    const float gain = Decibels::decibelsToGain ((float) s->m.volumeDb);
+    const float gain = kf::audio::decibelsToGain ((float) s->m.volumeDb);
     for (int i = 0; i < n; ++i)
     {
         // A click starts on every beat (or subdivision) crossed in this sample.
@@ -715,7 +771,7 @@ void Metronome::processBlock (AudioBuffer<float>& audio, MidiBuffer& midi)
             const double t0 = clock.secondsAt (i), t1 = clock.secondsAt (i + 1);
             const double q0 = s->tempo.ticksAt (t0), q1 = s->tempo.ticksAt (t1);
             const auto& meter = s->tempo.meterAt ((Tick) q0);
-            const Tick step = meter.beatTicks() / jmax (1, s->m.subdivision);
+            const Tick step = meter.beatTicks() / std::max (1, s->m.subdivision);
             const Tick barStart = s->tempo.barStart (s->tempo.barAt ((Tick) q1));
             const Tick nextClick = (Tick) std::ceil ((q0 - (double) barStart) / (double) step) * step + barStart;
             if ((double) nextClick >= q0 && (double) nextClick < q1)
@@ -730,7 +786,7 @@ void Metronome::processBlock (AudioBuffer<float>& audio, MidiBuffer& midi)
             const double f = accent ? 1760.0 : 1320.0;
             const auto env = (float) clickLeft / (float) (rate * 0.03);
             const auto v = gain * env * env * (float) std::sin (phase);
-            phase += MathConstants<double>::twoPi * f / rate;
+            phase += static_cast<double> (2 * 3.141592653589793238L) * f / rate;   // JUCE's twoPi
             audio.setSample (0, i, v);
             audio.setSample (1, i, v);
             --clickLeft;

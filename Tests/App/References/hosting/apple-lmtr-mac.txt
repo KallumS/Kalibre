@@ -1,0 +1,6 @@
+knobs 3
+'Attack Time' 0.0508474596 [0.002]
+'Release Time' 0.102564096 [0.005]
+'Pre-Gain' 0.5 [0]
+sound 2 x 71936 60c37e2f1e1e855b
+state 175.hAGaoMGcv.i0AHv.DTfAGfPBJr.CT4VXsUFWsEla0YVXiQWcxUlbTQVXzEFUzkGbkc0b0IFc4AWYWYWYxMWZu4FVU4FcoQGakQlDgAGbr8DDj...............C......OsJDw....ArynWq....f......HQX0YFdRvVazIGD.fPEZbBKwjSPJ8jc6AH.......P.A.........PC....................BB

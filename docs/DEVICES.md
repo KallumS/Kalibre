@@ -4,7 +4,8 @@ Every device under **+ Add > Kalibre**, in detail: what it is, where it goes
 in a track, every control, and how what it makes gets into your song.
 
 Most of these come from the family's own projects (KallumS on GitHub), built
-into Kalibre unchanged: the same code, the same sound, the same window. Where
+into Kalibre unchanged: the same code, the same sound, the same window, its
+colours turned into the theme you've chosen in View > Themes (0198). Where
 a device was made for REAPER, this manual says what's different in Kalibre.
 Each section ends with what has been tried and what hasn't.
 
@@ -490,6 +491,13 @@ SFZ…** writes the whole library out for any SFZ sampler. The sample is kept in
 the song. Made for pitched sounds; far from the original note it sounds more
 synthetic.
 
+In Kalibre it's Kalibre's own copy of the original (since stage 6, 0199):
+the same sound, settings and window. **Text size** (100% to 200%, or
+Cmd+= and Cmd+–) is kept in Kalibre's own folder. Resize its window by its
+edges. Its on-screen keyboard plays with the mouse, and from the computer's
+keys while the keyboard has the focus (Tab to it), as the original's: A W S E D F T G
+Y H U J K O L P ; from C5 up, each note held while its key is.
+
 ![Instant Virtual Instrument in the rack](guide/ivi.png)
 
 ### X/Y Morph
@@ -783,6 +791,15 @@ Play it with the Play buttons, by clicking a waveform, or with MIDI notes
 (velocity sets the level). Keys in its window: Space plays the result, A and
 B play the samples, Esc stops.
 
+**What differs in Kalibre:** its count of voices is named `N_VOICES`, not
+`NV` (15 December, Build 887). JSFX names ignore case, so the window's `nv`
+was the same variable: once its window had drawn, it played one voice at a
+time (none with Align Phase off), and while a frame was drawn the sound
+could reach past its voices and lengthen the samples. The same fix is in
+the family's own Transient Shuffler as a pull request
+(KallumS/Transient-Shuffler#4); until it's merged, updating the engines
+would bring the bug back.
+
 *Tried: drag from the Sounds tab and Print, in the tests. Not yet on your
 Mac, nor dropping from the Finder there.*
 
@@ -1045,7 +1062,9 @@ its track, clips included. The sound is unchanged.
 
 Put it before the instrument, where the notes are. **In Kalibre**, a new
 ScaleView starts on the song's scale (the top bar's **Scale**); after that it
-keeps its own.
+keeps its own. Its menus are the Mac's own, as Kalibre's other menus, rather than
+ScaleView's dark ones; on Windows its words are in Kalibre's font, not Segoe
+UI (Kalibre's own copy since stage 6, which builds without JUCE).
 
 ---
 

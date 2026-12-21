@@ -4,6 +4,7 @@
 #include <cmath>
 #include <set>
 #include <sstream>
+#include <cstdio>
 
 namespace kal::projecttools
 {

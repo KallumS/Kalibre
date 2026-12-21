@@ -14,11 +14,14 @@
 
 #pragma once
 
+#include "MidiBuffer.h"
+#include "MidiMessage.h"
+#include "Locks.h"
+#include "OwnMidi.h"
 #include "ControlSettings.h"
 #include "Sync.h"
 #include "TempoMap.h"
 
-#include <juce_audio_devices/juce_audio_devices.h>
 
 #include <functional>
 #include <atomic>
@@ -42,7 +45,7 @@ public:
     void block (const Clock&, const TempoMap&, double heardAtMs, int quantumBeats);
 
     // MIDI thread: a clock, Start, Stop, Continue or Song Position arrived.
-    void input (const juce::String& device, const juce::MidiMessage&);
+    void input (const kf::String& device, const kf::midi::Message&);
 
     struct Command
     {
@@ -58,19 +61,19 @@ public:
     double followedBpm() const { return follower.bpm(); }
 
 private:
-    juce::CriticalSection outputLock;
-    std::vector<std::unique_ptr<juce::MidiOutput>> outputs;
+    kf::CriticalSection outputLock;
+    std::vector<std::unique_ptr<ownmidi::Output>> outputs;
     bool toNetwork = false;   // the clock to Kalibre's own network session too (0129)
     ControlSettings settings;
     bool wasPlaying = false;
     std::int64_t nextQuarterFrame = 0;
-    juce::MidiBuffer scratch;
+    kf::midi::Buffer scratch;
 
     sync::ClockFollower follower;
     sync::MtcReader mtc;
-    juce::String mtcId;
+    kf::String mtcId;
     std::atomic<double> lastMtcMs { -1.0 };   // when timecode last came in, while chasing
-    juce::String followId;
+    kf::String followId;
     int pulsesSinceTempo = 0;
 
     struct LinkState;

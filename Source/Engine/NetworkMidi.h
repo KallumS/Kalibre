@@ -14,8 +14,8 @@
 
 #pragma once
 
-#include <juce_audio_basics/juce_audio_basics.h>
-#include <juce_core/juce_core.h>
+#include "MidiMessage.h"
+#include "Text.h"
 
 #include <functional>
 
@@ -23,19 +23,19 @@ namespace kal::networkmidi
 {
 bool available();
 bool setEnabled (bool);          // true when the session is now as asked
-juce::String sessionName();      // what other computers see, or empty
+kf::String sessionName();      // what other computers see, or empty
 
 // Off the Mac: Kalibre's own session as a port. On the Mac these do nothing: its session is a system port.
 inline constexpr const char* portId = "kalibre-network-session";
 bool ownPort();                  // true off the Mac, while the session is on
-juce::String portName();         // "Network Session (Kalibre)"
+kf::String portName();         // "Network Session (Kalibre)"
 int peers();                     // computers connected now
 int port();                      // the session's control port (its data port is the next), 0 when off
 // What's played in, on the session's own thread.
-void setReceiver (std::function<void (const juce::MidiMessage&)>);
+void setReceiver (std::function<void (const kf::midi::Message&)>);
 // Sent to every computer connected, at a time on Time::getMillisecondCounterHiRes's clock.
 // Any thread, the audio thread too: no lock, no allocation.
-void sendAt (const juce::MidiMessage&, double whenMs);
+void sendAt (const kf::midi::Message&, double whenMs);
 // Tests: the session on these ports (0: the usual, 5004 or the next free pair).
 bool setEnabledOn (bool, int firstPort);
 } // namespace kal::networkmidi

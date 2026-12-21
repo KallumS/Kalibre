@@ -11,7 +11,7 @@ this table. Embedded in the app by `cmake/EmbedLua.cmake`; run by
 
 | Folder | Repository | Commit | Files |
 | --- | --- | --- | --- |
-| `good-idea/` | KallumS/Good-Idea | 91500c5 | gi_theory.lua, gi_idea.lua |
+| `good-idea/` | KallumS/Good-Idea | 54dbdbb | gi_theory.lua, gi_idea.lua |
 | `midi-suggester/` | KallumS/Midi-Suggester | 7514bb4 | ms_theory.lua, ms_read.lua, ms_harmony.lua, ms_melody.lua (decision 0100) |
 | `jsfx/` | KallumS/Midi-Evolver | 3a27075 | Midi Evolver.jsfx |
 | `jsfx/` | KallumS/Transient-Shuffler | 77e0d2c | Transient Shuffler.jsfx (TransientShuffler.jsfx) |
@@ -19,20 +19,20 @@ this table. Embedded in the app by `cmake/EmbedLua.cmake`; run by
 | `jsfx/` | KallumS/Reverberator | e286efc | Reverberator.jsfx |
 | `jsfx/` | KallumS/Instrument-Creator | 0ca9a16 | Instrument Creator.jsfx (Instrument-Creator.jsfx) |
 | `jsfx/midular/`, `jsfx/Data/midular/` | KallumS/Midular | cd0c7ca | Midular.jsfx, midular_core/engine/ui.jsfx-inc; its demo phrase, Data/midular/default.txt |
-| `jsfx/midi-production-center/` | KallumS/MIDI-Production-Center, `fix-pad-stride-case` branch | fe59f2b | MIDI_Production_Center.jsfx, mpc_core/engine/ui.jsfx-inc |
+| `jsfx/midi-production-center/` | KallumS/MIDI-Production-Center, `main` (its fix branch merged in) | cf287ab | MIDI_Production_Center.jsfx, mpc_core/engine/ui.jsfx-inc |
 | `jsfx/` | KallumS/AutoCC | 5108ff7 | AutoCC.jsfx (decision 0147) |
-| `jsfx/legato-creator/` | KallumS/Legato-Creator, `ccr-e1aa53e4-3cytjx` branch (it has no `main` yet) | 1ba5a3a | Legato Creator MIDI.jsfx, Legato Creator.jsfx (decision 0153) |
-| `jsfx/audio-drawer/` | KallumS/Audio-Drawer, `ccr-b3194c5b-duj9aq` branch (it has no `main` yet) | 0d3d701 | Audio Drawer.jsfx, ad_wave/voice/ui.jsfx-inc (decision 0153) |
-| `jsfx/filter-drawer/` | KallumS/Filter-Drawer, `claude/eager-hopper-ca44bl` branch (its `main` holds only the licence) | 967ca65 | Filter Drawer.jsfx, fd_curve.jsfx-inc, fd_dsp.jsfx-inc, fd_ui.jsfx-inc (decision 0154) |
-| `jsfx/eq-drawer/` | KallumS/EQ-Drawer, `ccr-f4df5050-i9jux6` branch (its `main` holds only the licence) | 8999fbd | EQ Drawer.jsfx, ed_curve.jsfx-inc, ed_bands.jsfx-inc, ed_dsp.jsfx-inc, ed_ui.jsfx-inc (decision 0154) |
-| `jsfx/waveshape-drawer/` | KallumS/Waveshape-Drawer, `claude/waveshape-drawer-jsfx-vsa162` branch (its `main` holds only the licence) | 29533d6 | Waveshape Drawer.jsfx, ws_curve.jsfx-inc, ws_dsp.jsfx-inc, ws_ui.jsfx-inc (decision 0154) |
-| `jsfx/audio-gen/` | KallumS/Audio-Gen, `ccr-3c3b2cc7-zvotkt` branch (its `main` holds only the licence) | f498069 | Audio Gen.jsfx, ag_eq/voice/listen/ui.jsfx-inc (decision 0156) |
+| `jsfx/legato-creator/` | KallumS/Legato-Creator, `ccr-e1aa53e4-3cytjx` branch (it has no `main` yet) | d0a6dd8 | Legato Creator MIDI.jsfx, Legato Creator.jsfx (decision 0153) |
+| `jsfx/audio-drawer/` | KallumS/Audio-Drawer, `ccr-b3194c5b-duj9aq` branch (it has no `main` yet) | 96ad96a | Audio Drawer.jsfx, ad_wave/voice/ui.jsfx-inc (decision 0153) |
+| `jsfx/filter-drawer/` | KallumS/Filter-Drawer, `main` (its work branch merged in, 8 December) | 972d034 | Filter Drawer.jsfx, fd_curve.jsfx-inc, fd_dsp.jsfx-inc, fd_ui.jsfx-inc (decision 0154) |
+| `jsfx/eq-drawer/` | KallumS/EQ-Drawer, `main` (its work branch merged in, 8 December) | 5d9f500 | EQ Drawer.jsfx, ed_curve.jsfx-inc, ed_bands.jsfx-inc, ed_dsp.jsfx-inc, ed_ui.jsfx-inc (decision 0154) |
+| `jsfx/waveshape-drawer/` | KallumS/Waveshape-Drawer, `main` (its work branch merged in, 8 and 9 December) | 7a188ac | Waveshape Drawer.jsfx, ws_curve.jsfx-inc, ws_dsp.jsfx-inc, ws_ui.jsfx-inc (decision 0154) |
+| `jsfx/audio-gen/` | KallumS/Audio-Gen, `main` (its work branch merged in, 8 December) | 55f75eb | Audio Gen.jsfx, ag_eq/voice/listen/ui.jsfx-inc (decision 0156) |
 | `scripts/midular/` | KallumS/Midular | cd0c7ca | Scripts/midular_import.lua |
 | `scripts/midi-production-center/` | KallumS/MIDI-Production-Center | c5d1e61 | the three loader scripts |
 | `tools/starting-blocks/` | KallumS/Starting-Blocks, `plugin` branch | 02e87c1 | Starting Blocks.lua, sb_engine.lua, sb_midi.lua; `tools/imgui.lua` from its plugin/lua |
 | `tools/starting-blocks-notation/` | KallumS/Starting-Blocks-Notation, `plugin` branch | 2b7de14 | Starting Blocks Notation.lua, sb_draw.lua, sb_engine.lua, sb_glyphs.lua (and its OFL notice), sb_midi.lua, sb_notate.lua |
 | `tools/midi-catalogue/` | KallumS/Midi-Catalogue | 4eb91a8 | Midi Catalogue.lua, mc_catalogue.lua, mc_midi.lua, mc_orchestra.lua, mc_theory.lua |
-| `tools/good-idea/` | KallumS/Good-Idea | 91500c5 | Good Idea.lua, gi_idea.lua, gi_theory.lua, gi_midi.lua (its gi_place.lua replaced by Kalibre's `tools/gi_place.lua`, decision 0093) |
+| `tools/good-idea/` | KallumS/Good-Idea | 54dbdbb | Good Idea.lua, gi_idea.lua, gi_theory.lua, gi_midi.lua (its gi_place.lua replaced by Kalibre's `tools/gi_place.lua`, decision 0093) |
 | `tools/daw-battle-pass/` | KallumS/DAW-Battle-Pass | c0035b5 | bp_theory.lua, bp_fx.lua unchanged; DAW Battle Pass.lua, bp_game.lua, bp_loot.lua, bp_watch.lua in Kalibre's words, REAPER's start-up option taken out (decision 0112); its `reaper` calls answered by Kalibre's `App/BattlePass.cpp` (0111) |
 | `tools/orchestration-helper/` | KallumS/Orchestration-Helper | 5b851a6 | Orchestration Helper.lua, orchestration_data.lua, orchestration_composers.lua |
 

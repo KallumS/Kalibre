@@ -1,0 +1,5 @@
+made: 0.000000 0
+prepared: 0.000000 0
+set: 44100.000000 128
+prepared at another: 44100.000000 128
+its play set: 88200.000000 32

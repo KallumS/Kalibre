@@ -1,67 +1,71 @@
+#include "Maths.h"
+#include "Gain.h"
 #include "SampleEditor.h"
+#include "Uikf.h"
+#include "OwnTypes.h"
 
 #include "AudioTools.h"
+#include "Pen.h"
 
 namespace kal
 {
-using namespace juce;
 
 SampleEditor::SampleEditor (Controller& ctrl) : c (ctrl)
 {
-    setTitle ("Sample Editor");
+    describe (kf::ui::Role::none, "Sample Editor");
     for (auto* b : { &waveButton, &spectrumButton })
     {
         b->setRadioGroupId (7);
         b->setClickingTogglesState (true);
     }
-    waveButton.setToggleState (true, dontSendNotification);
+    waveButton.setToggleState (true, false);
     waveButton.onClick = [this] { spectral = false; repaint(); };
-    spectrumButton.onClick = [this] { spectral = true; if (spectrogram.isNull()) makeSpectrogram(); repaint(); };
+    spectrumButton.onClick = [this] { spectral = true; if (spectrogram == nullptr) makeSpectrogram(); repaint(); };
     for (auto* b : { &waveButton, &spectrumButton, &normalise, &gainButton, &silenceButton, &reverseButton, &fadeInButton,
                      &fadeOutButton, &invertButton, &dcButton, &stripButton, &quantiseButton, &zeroButton })
-        addAndMakeVisible (b);
+        jucePart.add (*b);
     zeroButton.setClickingTogglesState (false);
     zeroButton.onClick = [this] { c.zeroCrossings = ! c.zeroCrossings; c.viewChanged(); };
-    zeroButton.setToggleState (c.zeroCrossings, dontSendNotification);
+    zeroButton.setToggleState (c.zeroCrossings, false);
 
     normalise.onClick = [this] { c.normaliseClip (c.selectedClip); };
     stripButton.onClick = [this] { c.stripSilence (c.selectedClip); };
     quantiseButton.onClick = [this] { c.quantiseAudio (c.selectedClip); };
-    silenceButton.onClick = [this] { run ("Silence", [] (AudioBuffer<float>& b, int s, int e) { audiotools::silence (b.getArrayOfWritePointers(), b.getNumChannels(), s, e); }); };
-    reverseButton.onClick = [this] { run ("Reverse Range", [] (AudioBuffer<float>& b, int s, int e) { audiotools::reverse (b.getArrayOfWritePointers(), b.getNumChannels(), s, e); }); };
-    fadeInButton.onClick = [this] { run ("Fade In", [] (AudioBuffer<float>& b, int s, int e) { audiotools::fade (b.getArrayOfWritePointers(), b.getNumChannels(), s, e, true); }); };
-    fadeOutButton.onClick = [this] { run ("Fade Out", [] (AudioBuffer<float>& b, int s, int e) { audiotools::fade (b.getArrayOfWritePointers(), b.getNumChannels(), s, e, false); }); };
-    invertButton.onClick = [this] { run ("Invert", [] (AudioBuffer<float>& b, int s, int e) { audiotools::invert (b.getArrayOfWritePointers(), b.getNumChannels(), s, e); }); };
-    dcButton.onClick = [this] { run ("Remove DC", [] (AudioBuffer<float>& b, int s, int e) { audiotools::removeDc (b.getArrayOfWritePointers(), b.getNumChannels(), s, e); }); };
+    silenceButton.onClick = [this] { run ("Silence", [] (kf::audio::Buffer<float>& b, int s, int e) { audiotools::silence (b.getArrayOfWritePointers(), b.getNumChannels(), s, e); }); };
+    reverseButton.onClick = [this] { run ("Reverse Range", [] (kf::audio::Buffer<float>& b, int s, int e) { audiotools::reverse (b.getArrayOfWritePointers(), b.getNumChannels(), s, e); }); };
+    fadeInButton.onClick = [this] { run ("Fade In", [] (kf::audio::Buffer<float>& b, int s, int e) { audiotools::fade (b.getArrayOfWritePointers(), b.getNumChannels(), s, e, true); }); };
+    fadeOutButton.onClick = [this] { run ("Fade Out", [] (kf::audio::Buffer<float>& b, int s, int e) { audiotools::fade (b.getArrayOfWritePointers(), b.getNumChannels(), s, e, false); }); };
+    invertButton.onClick = [this] { run ("Invert", [] (kf::audio::Buffer<float>& b, int s, int e) { audiotools::invert (b.getArrayOfWritePointers(), b.getNumChannels(), s, e); }); };
+    dcButton.onClick = [this] { run ("Remove DC", [] (kf::audio::Buffer<float>& b, int s, int e) { audiotools::removeDc (b.getArrayOfWritePointers(), b.getNumChannels(), s, e); }); };
     gainButton.onClick = [this]
     {
-        PopupMenu m;
+        kf::ui::Menu m;
         for (double db : { -12.0, -6.0, -3.0, -1.0, 1.0, 3.0, 6.0, 12.0 })
             m.addItem ((db > 0 ? "+" : "") + ui::number (db, 0) + " dB", [this, db]
             {
-                const float g = Decibels::decibelsToGain ((float) db);
-                run ("Gain", [g] (AudioBuffer<float>& b, int s, int e) { audiotools::gain (b.getArrayOfWritePointers(), b.getNumChannels(), s, e, g); });
+                const float g = kf::audio::decibelsToGain ((float) db);
+                run ("Gain", [g] (kf::audio::Buffer<float>& b, int s, int e) { audiotools::gain (b.getArrayOfWritePointers(), b.getNumChannels(), s, e, g); });
             });
         m.addSeparator();
         m.addItem ("Normalise the Range to -0.3 dB", [this]
         {
-            run ("Normalise Range", [] (AudioBuffer<float>& b, int s, int e)
+            run ("Normalise Range", [] (kf::audio::Buffer<float>& b, int s, int e)
             {
                 const float pk = audiotools::peak (b.getArrayOfReadPointers(), b.getNumChannels(), s, e);
                 if (pk > 0) audiotools::gain (b.getArrayOfWritePointers(), b.getNumChannels(), s, e,
-                                              Decibels::decibelsToGain ((float) audiotools::normaliseGainDb (pk)));
+                                              kf::audio::decibelsToGain ((float) audiotools::normaliseGainDb (pk)));
             });
         });
-        m.showMenuAsync (PopupMenu::Options().withTargetComponent (&gainButton));
+        uikf::show (m, &gainButton);
     };
     c.addChangeListener (this);
 }
 
 SampleEditor::~SampleEditor() { c.removeChangeListener (this); }
 
-void SampleEditor::changeListenerCallback (ChangeBroadcaster*)
+void SampleEditor::changeListenerCallback (kf::ChangeBroadcaster*)
 {
-    zeroButton.setToggleState (c.zeroCrossings, dontSendNotification);
+    zeroButton.setToggleState (c.zeroCrossings, false);
     if (isVisible()) load();
 }
 
@@ -77,7 +81,12 @@ void SampleEditor::load()
     }
     const auto f = c.fileOf (*cl, false);
     const auto path = f.getFullPathName().toStdString();
-    if (cl->id == loadedClip && path == loadedFile && loadedSensitivity == c.transientSensitivity) { repaint(); return; }
+    if (cl->id == loadedClip && path == loadedFile && loadedSensitivity == c.transientSensitivity)
+    {
+        if (spectral && spectrogram == nullptr) makeSpectrogram();
+        repaint();
+        return;
+    }
     loadedSensitivity = c.transientSensitivity;
     if (cl->id != loadedClip) selStart = selEnd = -1;
     loadedClip = cl->id;
@@ -92,40 +101,40 @@ void SampleEditor::load()
     repaint();
 }
 
-Rectangle<int> SampleEditor::waveArea() const
+kf::draw::IntRect SampleEditor::waveArea() const
 {
-    return getLocalBounds().withTrimmedTop (theme::px (36)).reduced (theme::px (8), theme::px (4));
+    return uikf::area (*this).withTrimmedTop (theme::px (36)).reduced (theme::px (8), theme::px (4));
 }
 
 int SampleEditor::sampleAt (float x) const
 {
     const auto a = waveArea();
     const int n = audio.getNumSamples();
-    return jlimit (0, n, (int) ((x - (float) a.getX()) / (float) jmax (1, a.getWidth()) * (float) n));
+    return kf::limit (0, n, (int) ((x - (float) a.getX()) / (float) kf::largest (1, a.getWidth()) * (float) n));
 }
 
 float SampleEditor::xOf (int sample) const
 {
     const auto a = waveArea();
-    return (float) a.getX() + (float) sample / (float) jmax (1, audio.getNumSamples()) * (float) a.getWidth();
+    return (float) a.getX() + (float) sample / (float) kf::largest (1, audio.getNumSamples()) * (float) a.getWidth();
 }
 
 void SampleEditor::makePeaks()
 {
     const int w = waveArea().getWidth();
     peaksWidth = w;
-    peaks.assign ((size_t) jmax (0, w) * 2, 0.0f);
+    peaks.assign ((size_t) kf::largest (0, w) * 2, 0.0f);
     const int n = audio.getNumSamples();
     if (n == 0 || w <= 0) return;
     for (int x = 0; x < w; ++x)
     {
-        const int a = (int) ((int64) x * n / w), b = jmax (a + 1, (int) ((int64) (x + 1) * n / w));
+        const int a = (int) ((std::int64_t) x * n / w), b = kf::largest (a + 1, (int) ((std::int64_t) (x + 1) * n / w));
         float lo = 0, hi = 0;
         for (int ch = 0; ch < audio.getNumChannels(); ++ch)
         {
-            auto r = audio.findMinMax (ch, a, jmin (b, n) - a);
-            lo = jmin (lo, r.getStart());
-            hi = jmax (hi, r.getEnd());
+            auto r = audio.findMinMax (ch, a, kf::smallest (b, n) - a);
+            lo = kf::smallest (lo, r.getStart());
+            hi = kf::largest (hi, r.getEnd());
         }
         peaks[(size_t) x * 2] = lo;
         peaks[(size_t) x * 2 + 1] = hi;
@@ -137,15 +146,15 @@ void SampleEditor::makeSpectrogram()
     const int n = audio.getNumSamples();
     if (n < 2048) { spectrogram = {}; return; }
     const int size = 2048;
-    const int columns = jlimit (64, 1600, n / 512);
+    const int columns = kf::limit (64, 1600, n / 512);
     const int rows = 256;
-    spectrogram = Image (Image::RGB, columns, rows, true);
+    auto picture = kf::draw::Picture::make (columns, rows);
     std::vector<float> mono ((size_t) size);
     // Rows on a log scale of frequency, 30 Hz to the top.
     const double top = rate / 2, bottom = 30.0;
     for (int x = 0; x < columns; ++x)
     {
-        const int start = jlimit (0, n - size, (int) ((int64) x * (n - size) / jmax (1, columns - 1)));
+        const int start = kf::limit (0, n - size, (int) ((std::int64_t) x * (n - size) / kf::largest (1, columns - 1)));
         for (int i = 0; i < size; ++i)
         {
             float v = 0;
@@ -156,12 +165,13 @@ void SampleEditor::makeSpectrogram()
         for (int y = 0; y < rows; ++y)
         {
             const double hz = bottom * std::pow (top / bottom, (double) (rows - 1 - y) / (rows - 1));
-            const int bin = jlimit (0, (int) db.size() - 1, (int) (hz / rate * size));
-            const float level = jlimit (0.0f, 1.0f, (db[(size_t) bin] + 96.0f) / 96.0f);
+            const int bin = kf::limit (0, (int) db.size() - 1, (int) (hz / rate * size));
+            const float level = kf::limit (0.0f, 1.0f, (db[(size_t) bin] + 96.0f) / 96.0f);
             // From the ground to the controls' grey: brightness is loudness (never the accent).
-            spectrogram.setPixelAt (x, y, theme::roll.interpolatedWith (theme::playhead, level * level));
+            picture->pixels[(size_t) y * (size_t) columns + (size_t) x] = theme::roll.interpolatedWith (theme::playhead, level * level).withAlpha ((std::uint8_t) 255).getARGB();
         }
     }
+    spectrogram = std::move (picture);
 }
 
 std::pair<int, int> SampleEditor::range() const
@@ -171,19 +181,20 @@ std::pair<int, int> SampleEditor::range() const
     {
         const int a = (int) (cl->audio.sourceStart * rate);
         const int b = cl->audio.sourceLength > 0 ? (int) ((cl->audio.sourceStart + cl->audio.sourceLength) * rate) : audio.getNumSamples();
-        return { jlimit (0, audio.getNumSamples(), a), jlimit (0, audio.getNumSamples(), b) };
+        return { kf::limit (0, audio.getNumSamples(), a), kf::limit (0, audio.getNumSamples(), b) };
     }
     return { 0, audio.getNumSamples() };
 }
 
-void SampleEditor::run (const String& label, std::function<void (AudioBuffer<float>&, int, int)> op)
+void SampleEditor::run (const kf::String& label, std::function<void (kf::audio::Buffer<float>&, int, int)> op)
 {
     const auto [a, b] = range();
     c.editAudio (c.selectedClip, label, a, b, std::move (op));
 }
 
-void SampleEditor::paint (Graphics& g)
+void SampleEditor::paint (kf::draw::Canvas& canvas)
 {
+    Pen g (canvas);
     g.fillAll (theme::sunken);
     const auto area = waveArea();
     g.setColour (theme::roll);
@@ -192,7 +203,7 @@ void SampleEditor::paint (Graphics& g)
     {
         g.setColour (theme::textSecondary);
         g.setFont (theme::font());
-        g.drawFittedText ("The clip's audio file couldn't be read.", area, Justification::centred, 2);
+        g.drawFittedText ("The clip's audio file couldn't be read.", area, kf::draw::centred, 2);
         return;
     }
     // The part the clip plays.
@@ -201,10 +212,10 @@ void SampleEditor::paint (Graphics& g)
         const int a = (int) (cl->audio.sourceStart * rate);
         const int b = cl->audio.sourceLength > 0 ? (int) ((cl->audio.sourceStart + cl->audio.sourceLength) * rate) : audio.getNumSamples();
         g.setColour (theme::lane);
-        g.fillRect (Rectangle<float> (xOf (a), (float) area.getY(), xOf (b) - xOf (a), (float) area.getHeight()));
+        g.fillRect (kf::draw::Rect (xOf (a), (float) area.getY(), xOf (b) - xOf (a), (float) area.getHeight()));
     }
-    if (spectral && spectrogram.isValid())
-        g.drawImage (spectrogram, area.toFloat(), RectanglePlacement::stretchToFit);
+    if (spectral && spectrogram != nullptr)
+        g.drawPicture (spectrogram, area.toFloat());
     else
     {
         if (peaksWidth != area.getWidth()) makePeaks();
@@ -220,11 +231,11 @@ void SampleEditor::paint (Graphics& g)
     }
     // The hits: thin marks at the top edge.
     g.setColour (theme::edge);
-    for (int h : hits) g.fillRect (Rectangle<float> (xOf (h), (float) area.getY(), 1.0f, (float) theme::px (8)));
+    for (int h : hits) g.fillRect (kf::draw::Rect (xOf (h), (float) area.getY(), 1.0f, (float) theme::px (8)));
     // The chosen range, in the accent's outline.
     if (selStart >= 0 && selEnd > selStart)
     {
-        const Rectangle<float> r (xOf (selStart), (float) area.getY(), jmax (1.0f, xOf (selEnd) - xOf (selStart)), (float) area.getHeight());
+        const kf::draw::Rect r (xOf (selStart), (float) area.getY(), kf::largest (1.0f, xOf (selEnd) - xOf (selStart)), (float) area.getHeight());
         g.setColour (theme::accent.withAlpha (0.18f));
         g.fillRect (r);
         g.setColour (theme::accent);
@@ -233,15 +244,15 @@ void SampleEditor::paint (Graphics& g)
     g.setColour (theme::textSecondary);
     g.setFont (theme::font (theme::smallPoints));
     const auto [a, b] = range();
-    const String what = selStart >= 0 && selEnd > selStart ? "Chosen: " : "The clip's part: ";
-    g.drawText (what + String ((b - a) / rate, 3) + " s  " + ui::u8 ("\xc2\xb7") + "  " + String ((int) hits.size()) + " hits  "
-                    + ui::u8 ("\xc2\xb7") + "  " + String (rate / 1000.0, 1) + " kHz, " + String (audio.getNumChannels()) + " ch",
-                area.reduced (6, 4), Justification::bottomLeft, false);
+    const kf::String what = selStart >= 0 && selEnd > selStart ? "Chosen: " : "The clip's part: ";
+    g.drawText (what + kf::String ((b - a) / rate, 3) + " s  " + ui::u8 ("\xc2\xb7") + "  " + kf::String ((int) hits.size()) + " hits  "
+                    + ui::u8 ("\xc2\xb7") + "  " + kf::String (rate / 1000.0, 1) + " kHz, " + kf::String (audio.getNumChannels()) + " ch",
+                area.reduced (6, 4), kf::draw::bottomLeft, false);
 }
 
 void SampleEditor::resized()
 {
-    auto bar = getLocalBounds().removeFromTop (theme::px (36)).reduced (theme::px (8), theme::px (4));
+    auto bar = uikf::area (*this).removeFromTop (theme::px (36)).reduced (theme::px (8), theme::px (4));
     for (auto* b : { &waveButton, &spectrumButton, &normalise, &gainButton, &silenceButton, &reverseButton, &fadeInButton,
                      &fadeOutButton, &invertButton, &dcButton, &stripButton, &quantiseButton, &zeroButton })
     {
@@ -253,16 +264,18 @@ void SampleEditor::resized()
     peaksWidth = 0;
 }
 
-void SampleEditor::mouseDown (const MouseEvent& e)
+void SampleEditor::mouseDown (const kf::ui::Mouse& m)
 {
+    const uikf::Event e (m);
     if (! waveArea().contains (e.getPosition())) return;
     dragFrom = sampleAt ((float) e.x);
     selStart = selEnd = -1;
     repaint();
 }
 
-void SampleEditor::mouseDrag (const MouseEvent& e)
+void SampleEditor::mouseDrag (const kf::ui::Mouse& m)
 {
+    const uikf::Event e (m);
     if (dragFrom < 0) return;
     // The range's ends on zero crossings, when that's on (decision 0054).
     auto onZero = [this] (int at)
@@ -272,11 +285,11 @@ void SampleEditor::mouseDrag (const MouseEvent& e)
                                                 at, (int) (rate * 0.01));
     };
     const int s = onZero (sampleAt ((float) e.x)), from = onZero (dragFrom);
-    selStart = jmin (from, s);
-    selEnd = jmax (from, s);
+    selStart = kf::smallest (from, s);
+    selEnd = kf::largest (from, s);
     repaint();
 }
 
-void SampleEditor::mouseUp (const MouseEvent&) { dragFrom = -1; }
+void SampleEditor::mouseUp (const kf::ui::Mouse&) { dragFrom = -1; }
 
 } // namespace kal

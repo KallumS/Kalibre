@@ -1,0 +1,5 @@
+no yes yes no started yes priority 33 named "Kalibre test" own id yes message thread no stop at start no stop no stopped yes no yes again yes
+no yes yes no started yes priority 25 named "Kalibre test" own id yes message thread no stop at start no stop no stopped yes no yes again yes
+no yes yes no started yes priority 21 named "Kalibre test" own id yes message thread no stop at start no stop no stopped yes no yes again yes
+no yes yes no started yes priority 17 named "Kalibre test" own id yes message thread no stop at start no stop no stopped yes no yes again yes
+no yes yes no started yes priority 9 named "Kalibre test" own id yes message thread no stop at start no stop no stopped yes no yes again yes

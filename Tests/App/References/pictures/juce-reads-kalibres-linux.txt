@@ -1,0 +1,3 @@
+colours, every alpha: Kalibre's file 0b0459cf37d88499, JUCE reads it as its own
+opaque: Kalibre's file 4e1d55115efc7342, JUCE reads it as its own
+clear: Kalibre's file da9c788c93905c85, JUCE reads it as its own

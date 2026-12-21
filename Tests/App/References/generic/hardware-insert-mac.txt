@@ -1,0 +1,165 @@
+== opened
+size 428x180
+words 'Send to Outputs' placed 34 @20,0 100x40
+words '' placed 33 @378,0 50x40
+menu |1-2|3-4|5-6|7-8|9-10|11-12|13-14|15-16|17-18|19-20|21-22|23-24|25-26|27-28|29-30|31-32 chosen 2 @128,10 250x20
+words 'Return from Inputs' placed 34 @20,40 100x40
+words '' placed 33 @378,40 50x40
+menu |1-2|3-4|5-6|7-8|9-10|11-12|13-14|15-16|17-18|19-20|21-22|23-24|25-26|27-28|29-30|31-32 chosen 2 @128,50 250x20
+words 'Round Trip (samples)' placed 34 @20,80 100x40
+words '' placed 33 @378,80 50x40
+slider 0.000000 of 0..1 by 0.00002083 default 0.000000 @126,90 172x20
+words '0' placed 36 @298,90 80x20
+words 'Return Gain' placed 34 @20,120 100x40
+words ' dB' placed 33 @378,120 50x40
+slider 0.500000 of 0..1 by 0.00000000 default 0.500000 @126,130 172x20
+words '0.0000000' placed 36 @298,130 80x20
+== every row
+size 428x480
+words 'Send to Outputs' placed 34 @20,0 100x40
+words '' placed 33 @378,0 50x40
+menu |1-2|3-4|5-6|7-8|9-10|11-12|13-14|15-16|17-18|19-20|21-22|23-24|25-26|27-28|29-30|31-32 chosen 2 @128,10 250x20
+words 'Return from Inputs' placed 34 @20,40 100x40
+words '' placed 33 @378,40 50x40
+menu |1-2|3-4|5-6|7-8|9-10|11-12|13-14|15-16|17-18|19-20|21-22|23-24|25-26|27-28|29-30|31-32 chosen 2 @128,50 250x20
+words 'Round Trip (samples)' placed 34 @20,80 100x40
+words '' placed 33 @378,80 50x40
+slider 0.000000 of 0..1 by 0.00002083 default 0.000000 @126,90 172x20
+words '0' placed 36 @298,90 80x20
+words 'Return Gain' placed 34 @20,120 100x40
+words ' dB' placed 33 @378,120 50x40
+slider 0.500000 of 0..1 by 0.00000000 default 0.500000 @126,130 172x20
+words '0.0000000' placed 36 @298,130 80x20
+== control 0 used
+menu
+begin 0
+value 0 0.20000
+end 0
+0.20000
+0.13333
+0.00000
+0.50000
+size 428x480
+words 'Send to Outputs' placed 34 @20,0 100x40
+words '' placed 33 @378,0 50x40
+menu |1-2|3-4|5-6|7-8|9-10|11-12|13-14|15-16|17-18|19-20|21-22|23-24|25-26|27-28|29-30|31-32 chosen 3 @128,10 250x20
+words 'Return from Inputs' placed 34 @20,40 100x40
+words '' placed 33 @378,40 50x40
+menu |1-2|3-4|5-6|7-8|9-10|11-12|13-14|15-16|17-18|19-20|21-22|23-24|25-26|27-28|29-30|31-32 chosen 2 @128,50 250x20
+words 'Round Trip (samples)' placed 34 @20,80 100x40
+words '' placed 33 @378,80 50x40
+slider 0.000000 of 0..1 by 0.00002083 default 0.000000 @126,90 172x20
+words '0' placed 36 @298,90 80x20
+words 'Return Gain' placed 34 @20,120 100x40
+words ' dB' placed 33 @378,120 50x40
+slider 0.500000 of 0..1 by 0.00000000 default 0.500000 @126,130 172x20
+words '0.0000000' placed 36 @298,130 80x20
+== control 1 used
+menu
+begin 1
+value 1 0.20000
+end 1
+0.13333
+0.20000
+0.00000
+0.50000
+size 428x480
+words 'Send to Outputs' placed 34 @20,0 100x40
+words '' placed 33 @378,0 50x40
+menu |1-2|3-4|5-6|7-8|9-10|11-12|13-14|15-16|17-18|19-20|21-22|23-24|25-26|27-28|29-30|31-32 chosen 2 @128,10 250x20
+words 'Return from Inputs' placed 34 @20,40 100x40
+words '' placed 33 @378,40 50x40
+menu |1-2|3-4|5-6|7-8|9-10|11-12|13-14|15-16|17-18|19-20|21-22|23-24|25-26|27-28|29-30|31-32 chosen 3 @128,50 250x20
+words 'Round Trip (samples)' placed 34 @20,80 100x40
+words '' placed 33 @378,80 50x40
+slider 0.000000 of 0..1 by 0.00002083 default 0.000000 @126,90 172x20
+words '0' placed 36 @298,90 80x20
+words 'Return Gain' placed 34 @20,120 100x40
+words ' dB' placed 33 @378,120 50x40
+slider 0.500000 of 0..1 by 0.00000000 default 0.500000 @126,130 172x20
+words '0.0000000' placed 36 @298,130 80x20
+== control 2 used
+slider
+begin 2
+value 2 0.73000
+end 2
+0.13333
+0.13333
+0.73000
+0.50000
+size 428x480
+words 'Send to Outputs' placed 34 @20,0 100x40
+words '' placed 33 @378,0 50x40
+menu |1-2|3-4|5-6|7-8|9-10|11-12|13-14|15-16|17-18|19-20|21-22|23-24|25-26|27-28|29-30|31-32 chosen 2 @128,10 250x20
+words 'Return from Inputs' placed 34 @20,40 100x40
+words '' placed 33 @378,40 50x40
+menu |1-2|3-4|5-6|7-8|9-10|11-12|13-14|15-16|17-18|19-20|21-22|23-24|25-26|27-28|29-30|31-32 chosen 2 @128,50 250x20
+words 'Round Trip (samples)' placed 34 @20,80 100x40
+words '' placed 33 @378,80 50x40
+slider 0.730000 of 0..1 by 0.00002083 default 0.000000 @126,90 172x20
+words '35040' placed 36 @298,90 80x20
+words 'Return Gain' placed 34 @20,120 100x40
+words ' dB' placed 33 @378,120 50x40
+slider 0.500000 of 0..1 by 0.00000000 default 0.500000 @126,130 172x20
+words '0.0000000' placed 36 @298,130 80x20
+== control 3 used
+slider
+begin 3
+value 3 0.21000
+end 3
+0.13333
+0.13333
+0.00000
+0.21000
+size 428x480
+words 'Send to Outputs' placed 34 @20,0 100x40
+words '' placed 33 @378,0 50x40
+menu |1-2|3-4|5-6|7-8|9-10|11-12|13-14|15-16|17-18|19-20|21-22|23-24|25-26|27-28|29-30|31-32 chosen 2 @128,10 250x20
+words 'Return from Inputs' placed 34 @20,40 100x40
+words '' placed 33 @378,40 50x40
+menu |1-2|3-4|5-6|7-8|9-10|11-12|13-14|15-16|17-18|19-20|21-22|23-24|25-26|27-28|29-30|31-32 chosen 2 @128,50 250x20
+words 'Round Trip (samples)' placed 34 @20,80 100x40
+words '' placed 33 @378,80 50x40
+slider 0.000000 of 0..1 by 0.00002083 default 0.000000 @126,90 172x20
+words '0' placed 36 @298,90 80x20
+words 'Return Gain' placed 34 @20,120 100x40
+words ' dB' placed 33 @378,120 50x40
+slider 0.210000 of 0..1 by 0.00000000 default 0.500000 @126,130 172x20
+words '-13.9200001' placed 36 @298,130 80x20
+== control 4 used
+nothing
+0.13333
+0.13333
+0.00000
+0.50000
+size 428x480
+words 'Send to Outputs' placed 34 @20,0 100x40
+words '' placed 33 @378,0 50x40
+menu |1-2|3-4|5-6|7-8|9-10|11-12|13-14|15-16|17-18|19-20|21-22|23-24|25-26|27-28|29-30|31-32 chosen 2 @128,10 250x20
+words 'Return from Inputs' placed 34 @20,40 100x40
+words '' placed 33 @378,40 50x40
+menu |1-2|3-4|5-6|7-8|9-10|11-12|13-14|15-16|17-18|19-20|21-22|23-24|25-26|27-28|29-30|31-32 chosen 2 @128,50 250x20
+words 'Round Trip (samples)' placed 34 @20,80 100x40
+words '' placed 33 @378,80 50x40
+slider 0.000000 of 0..1 by 0.00002083 default 0.000000 @126,90 172x20
+words '0' placed 36 @298,90 80x20
+words 'Return Gain' placed 34 @20,120 100x40
+words ' dB' placed 33 @378,120 50x40
+slider 0.500000 of 0..1 by 0.00000000 default 0.500000 @126,130 172x20
+words '0.0000000' placed 36 @298,130 80x20
+== changed elsewhere
+size 428x480
+words 'Send to Outputs' placed 34 @20,0 100x40
+words '' placed 33 @378,0 50x40
+menu |1-2|3-4|5-6|7-8|9-10|11-12|13-14|15-16|17-18|19-20|21-22|23-24|25-26|27-28|29-30|31-32 chosen 15 @128,10 250x20
+words 'Return from Inputs' placed 34 @20,40 100x40
+words '' placed 33 @378,40 50x40
+menu |1-2|3-4|5-6|7-8|9-10|11-12|13-14|15-16|17-18|19-20|21-22|23-24|25-26|27-28|29-30|31-32 chosen 15 @128,50 250x20
+words 'Round Trip (samples)' placed 34 @20,80 100x40
+words '' placed 33 @378,80 50x40
+slider 1.000000 of 0..1 by 0.00002083 default 0.000000 @126,90 172x20
+words '48000' placed 36 @298,90 80x20
+words 'Return Gain' placed 34 @20,120 100x40
+words ' dB' placed 33 @378,120 50x40
+slider 0.000000 of 0..1 by 0.00000000 default 0.500000 @126,130 172x20
+words '-24.0000000' placed 36 @298,130 80x20

@@ -20,24 +20,27 @@
 
 #pragma once
 
+#include "Messages.h"
 #include "Browse.h"
 #include "Controller.h"
 #include "LibraryView.h"
+#include "AudioSetup.h"
 #include "Theme.h"
+#include "Uikf.h"
 
-#include <juce_audio_utils/juce_audio_utils.h>
 
 #include <array>
 
 namespace kal
 {
 
-class Browser : public juce::Component, private juce::ChangeListener
+// Kalibre's own view (kf::ui, 0197, layer 2); its lists and buttons JUCE's until layer 4.
+class Browser : public kf::ui::View, private kf::ChangeListener
 {
 public:
     explicit Browser (Controller&);
     ~Browser() override;
-    void paint (juce::Graphics&) override;
+    void paint (kf::draw::Canvas&) override;
     void resized() override;
     void visibilityChanged() override;
 
@@ -47,9 +50,9 @@ public:
     void showTab (Tab);
     Tab shownTab() const { return tab; }
     LibraryView& library() { return *sounds; }
-    juce::ListBox& pluginList() { return pluginBox; }   // tests
-    juce::ListBox& patchList() { return patchBox; }     // tests
-    juce::Button& lookAgainButton() { return readAgain; }   // tests
+    theme::ListBox& pluginList() { return pluginBox; }   // tests
+    theme::ListBox& patchList() { return patchBox; }     // tests
+    theme::HouseButton& lookAgainButton() { return readAgain; }   // tests
     // The players' patches read again (in the background): by Look Again, and the first time the
     // Patches tab is shown when none were kept. Those kept (Patches.json, 0187) are shown instead
     // when there are some; false when there aren't.
@@ -68,14 +71,15 @@ public:
     browse::Settings& pluginOrder() { return lists.plugins; }
     browse::Settings& patchOrder() { return lists.patches; }
     void orderChanged();   // shown again, and kept
-    juce::Button& byTypeButton() { return byType; }            // tests
-    juce::Button& byDeveloperButton() { return byDeveloper; }
-    juce::Button& favouritesOnlyButton() { return favouritesOnly; }
-    juce::PopupMenu orderMenu();                                 // the order button's menu
+    theme::HouseButton& byTypeButton() { return byType; }            // tests
+    theme::HouseButton& byDeveloperButton() { return byDeveloper; }
+    theme::HouseButton& favouritesOnlyButton() { return favouritesOnly; }
+    kf::ui::Menu orderMenu();                                 // the order button's menu
 
+    AudioSetup* audioSetup() { return audio.get(); }   // the Audio tab's, once it's been shown (tests)
 private:
     Controller& c;
-    theme::HouseButton pluginsTab { "Plug-ins", "Every plug-in found on this " + juce::String (ui::words().computer) + "." };
+    theme::HouseButton pluginsTab { "Plug-ins", "Every plug-in found on this " + kf::String (ui::words().computer) + "." };
     theme::HouseButton filesTab { "Sounds", "Samples and MIDI files from your folders, to hear and drag into the song." };
     theme::HouseButton audioTab { "Audio", "The audio interface, sample rate and buffer size." };
     theme::HouseButton presetsTab { "Presets", "Saved presets for the chosen track's plug-ins." };
@@ -84,14 +88,14 @@ private:
     theme::HouseButton scan { ui::u8 ("Scan"), "Look for plug-ins installed since the last scan." };
     theme::HouseButton picturesButton { "Pictures", "Show each plug-in's picture under its name. Off: names only. "
                                                     "Pictures are taken in the Plug-in Manager, or with the camera button on a plug-in.", true };
-    juce::TextEditor search;
+    theme::TextBox search;
     // The Plug-ins and Patches tabs' order (0185), as the Sounds tab's buttons.
     theme::HouseButton byType { "By Type", "Under headings by type: instruments and effects, or each player's patches." };
     theme::HouseButton byDeveloper { "By Developer", "Under a heading for each developer, A to Z." };
-    theme::HouseButton favouritesOnly { juce::String::fromUTF8 ("\xe2\x98\x85 Only"), "Show only favourites: those marked with a star. Click a star to mark one.", true };
-    theme::HouseButton orderButton { juce::String::fromUTF8 ("A to Z \xe2\x96\xbe"), "The order under each heading: A to Z, Z to A, or shuffled." };
+    theme::HouseButton favouritesOnly { kf::String::fromUTF8 ("\xe2\x98\x85 Only"), "Show only favourites: those marked with a star. Click a star to mark one.", true };
+    theme::HouseButton orderButton { kf::String::fromUTF8 ("A to Z \xe2\x96\xbe"), "The order under each heading: A to Z, Z to A, or shuffled." };
     browse::Lists lists;
-    juce::File listsFile() const;
+    kf::File listsFile() const;
     browse::Settings& shownOrder() { return tab == Tab::Patches ? lists.patches : lists.plugins; }
     void showOrder();   // the buttons as the shown tab's order is
 
@@ -99,21 +103,22 @@ private:
     struct PresetList;
     struct PatchList;
     std::unique_ptr<PatchList> patches;
-    juce::ListBox patchBox;
+    theme::ListBox patchBox;
     std::shared_ptr<bool> alive = std::make_shared<bool> (true);   // for the patches read in the background
     std::unique_ptr<PresetList> presets;
-    juce::ListBox presetBox;
+    theme::ListBox presetBox;
     std::unique_ptr<PluginList> plugins;
     std::unique_ptr<LibraryView> sounds;
-    std::unique_ptr<juce::AudioDeviceSelectorComponent> audio;
+    std::unique_ptr<AudioSetup> audio;
     // Every performance core, or the audio thread alone (decision 0078).
-    theme::HouseButton cores { "Use Every Core", "Play the tracks on all the " + juce::String (ui::words().computer) + "'s performance cores at once, not one after another. "
+    theme::HouseButton cores { "Use Every Core", "Play the tracks on all the " + kf::String (ui::words().computer) + "'s performance cores at once, not one after another. "
                                                   "Off: everything on one core, as before.", true };
-    juce::ListBox pluginBox;
+    theme::ListBox pluginBox;
     Tab tab = Tab::Plugins;
 
     void refreshPlugins();
-    void changeListenerCallback (juce::ChangeBroadcaster*) override;
+    void changeListenerCallback (kf::ChangeBroadcaster*) override;   // the controller, the plug-in list and the pictures
+    uikf::Children jucePart { *this };
 };
 
 } // namespace kal

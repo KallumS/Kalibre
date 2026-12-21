@@ -212,12 +212,22 @@ TEST ("apart: a helper that hangs holds each call no longer than its deadline")
     CHECK (caller.waitForHelper (10'000'000) == Caller::Result::Answered);
     for (int i = 0; i < 3; ++i) CHECK (caller.call (2'000'000) == Caller::Result::Answered);
     std::vector<double> late;
-    for (int i = 0; i < 20; ++i)
+    int notLate = 0;
+    // Called from a thread standing in for the audio thread, which makes these
+    // calls in Kalibre: real-time, as it is (refused on Linux without the right).
+    // On an ordinary thread a busy CI Mac woke the caller 3 ms late (6 ms median).
+    std::thread audio ([&]
     {
-        const auto t = nowMicros();
-        CHECK (caller.call (3000) == Caller::Result::Late);   // a 3 ms deadline, as a block's would be
-        late.push_back ((double) (nowMicros() - t));
-    }
+        makeRealtime (1333);
+        for (int i = 0; i < 20; ++i)
+        {
+            const auto t = nowMicros();
+            if (caller.call (3000) != Caller::Result::Late) ++notLate;   // a 3 ms deadline, as a block's would be
+            late.push_back ((double) (nowMicros() - t));
+        }
+    });
+    audio.join();
+    CHECK_EQ (notLate, 0);
     // Over by no more than a shared machine's scheduling (the deadline itself is 3 ms).
     CHECK (percentile (late, 0.5) < 3000 + 2000);
     std::printf ("  a call to a hung helper returned after %.2f ms (median), %.2f ms (slowest)\n",
@@ -267,9 +277,10 @@ TEST ("apart: a call waiting for its answer sleeps: little of its thread's proce
     const auto wall0 = nowMicros();
     const auto cpu0 = threadCpuMicros();
     int answered = 0;
-    // Each call may wait 20 ms: a busy CI machine wakes the helper late (Build 534's Mac
-    // answered fewer than 90 in 2.7 ms). Waiting longer only makes a spinning wait show more.
-    for (int i = 0; i < 100; ++i) answered += caller.call (20'000) == Caller::Result::Answered ? 1 : 0;
+    // Each call may wait 100 ms: a busy CI machine wakes the helper late (Build 534's Mac
+    // answered fewer than 90 in 2.7 ms, Build 915's 86 in 20 ms, 19 ms a call). Waiting longer
+    // only makes a spinning wait show more.
+    for (int i = 0; i < 100; ++i) answered += caller.call (100'000) == Caller::Result::Answered ? 1 : 0;
     const auto wall = nowMicros() - wall0, cpu = threadCpuMicros() - cpu0;
     std::printf ("  100 calls answered after 2 ms: %d answered, %.0f ms taken, %.1f ms of this thread's processor time\n", answered, wall / 1000.0, cpu / 1000.0);
     CHECK (answered > 90);

@@ -1,0 +1,4 @@
+Studio: 560 x 760
+Keys: 520 x 680
+Plug-in Manager: 1040 x 600
+Articulation Manager: 900 x 520

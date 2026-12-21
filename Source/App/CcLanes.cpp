@@ -1,11 +1,14 @@
+#include "Maths.h"
 #include "CcLanes.h"
+#include "Uikf.h"
+#include "Pen.h"
+#include "OwnTypes.h"
 #include "Dynamics.h"
 
 #include "Controllers.h"
 
 namespace kal
 {
-using namespace juce;
 
 static const Track* ownerOf (const Controller& c)
 {
@@ -16,8 +19,7 @@ static const Track* ownerOf (const Controller& c)
 
 CcLanes::CcLanes (Controller& ctrl) : c (ctrl)
 {
-    setTitle ("Controller lanes");
-    setDescription ("Drag in a lane to draw its values; right-drag to clear. Click a lane's name to change or remove it.");
+    describe (kf::ui::Role::none, "Controller lanes", "Drag in a lane to draw its values; right-drag to clear. Click a lane's name to change or remove it.");
 }
 
 std::vector<int> CcLanes::shown() const
@@ -36,13 +38,13 @@ int CcLanes::heightFor (int room) const
 {
     const int n = (int) shown().size();
     if (n == 0 || room <= 0) return 0;
-    const int each = jlimit (theme::px (24), theme::px (44), room / n);
-    return jmin (room, each * n);
+    const int each = kf::limit (theme::px (24), theme::px (44), room / n);
+    return kf::smallest (room, each * n);
 }
 
-Rectangle<int> CcLanes::laneArea (int index) const
+kf::draw::IntRect CcLanes::laneArea (int index) const
 {
-    const int n = jmax (1, (int) shown().size());
+    const int n = kf::largest (1, (int) shown().size());
     const int h = getHeight() / n;
     return { 0, index * h, getWidth(), h };
 }
@@ -51,11 +53,12 @@ int CcLanes::laneAt (int y) const
 {
     const int n = (int) shown().size();
     if (n == 0) return -1;
-    return jlimit (0, n - 1, y / jmax (1, getHeight() / n));
+    return kf::limit (0, n - 1, y / kf::largest (1, getHeight() / n));
 }
 
-void CcLanes::paint (Graphics& g)
+void CcLanes::paint (kf::draw::Canvas& canvas)
 {
+    Pen g (canvas);
     const auto* clip = c.project.clip (c.selectedClip);
     const auto lanes = shown();
     if (! clip || lanes.empty() || ! xOf) return;
@@ -76,20 +79,20 @@ void CcLanes::paint (Graphics& g)
         auto name = r.withWidth (gutter).reduced (theme::px (4), 2);
         g.setColour (theme::text);
         g.setFont (theme::font (theme::smallPoints, true));
-        g.drawText ("CC " + String (cc) + ui::u8 (" \xe2\x96\xbe"), name.removeFromTop (theme::px (14)), Justification::topLeft, false);
+        g.drawText ("CC " + kf::String (cc) + ui::u8 (" \xe2\x96\xbe"), name.removeFromTop (theme::px (14)), kf::draw::topLeft, false);
         const auto what = controllers::name (cc);
         if (what != "Undefined" && name.getHeight() >= theme::px (12))
         {
             g.setColour (theme::textSecondary);
             g.setFont (theme::font (theme::smallPoints));
-            g.drawFittedText (String (what), name, Justification::topLeft, 2, 0.8f);
+            g.drawFittedText (kf::String (what), name, kf::draw::topLeft, 2, 0.8f);
         }
 
         // Its values: each holds until the next.
         g.saveState();
         g.reduceClipRegion (values.withY (r.getY()).withHeight (r.getHeight()));
         auto yOf = [&] (int v) { return (float) values.getBottom() - (float) values.getHeight() * (float) v / 127.0f; };
-        Path line;
+        kf::draw::Path line;
         bool started = false;
         float lastY = 0;
         for (auto& e : clip->midi.events)
@@ -104,7 +107,7 @@ void CcLanes::paint (Graphics& g)
         if (started)
         {
             line.lineTo ((float) values.getRight(), lastY);
-            Path fill (line);
+            kf::draw::Path fill (line);
             fill.lineTo ((float) values.getRight(), (float) values.getBottom());
             fill.lineTo ((float) values.getX(), (float) values.getBottom());
             fill.closeSubPath();
@@ -112,7 +115,7 @@ void CcLanes::paint (Graphics& g)
             g.setColour (theme::control.withAlpha (asDynamics ? 0.08f : 0.18f));
             g.fillPath (fill);
             g.setColour (asDynamics ? theme::rule : theme::control);
-            g.strokePath (line, PathStrokeType (asDynamics ? 1.0f : 1.5f));
+            g.strokePath (line, kf::draw::Stroke (asDynamics ? 1.0f : 1.5f));
         }
         if (cc == 1 && c.cc1AsDynamics)
         {
@@ -120,7 +123,7 @@ void CcLanes::paint (Graphics& g)
             // hairpins between.
             const auto reading = dynamics::read (dynamics::lineOf (*clip, 1));
             const float mid = (float) values.getCentreY();
-            const float half = jmin ((float) values.getHeight() * 0.3f, (float) theme::px (7));
+            const float half = kf::smallest ((float) values.getHeight() * 0.3f, (float) theme::px (7));
             g.setColour (theme::text);
             for (auto& h : reading.hairpins)
             {
@@ -130,34 +133,40 @@ void CcLanes::paint (Graphics& g)
                 g.drawLine (shut, mid, open, mid - half, 1.2f);
                 g.drawLine (shut, mid, open, mid + half, 1.2f);
             }
-            g.setFont (theme::font (jmin (theme::bodyPoints, (float) values.getHeight() * 0.6f), true).italicised());
+            auto marks = theme::font (kf::smallest (theme::bodyPoints, (float) values.getHeight() * 0.6f), true);
+            marks.italic = true;
+            g.setFont (marks);
             for (auto& mk : reading.marks)
-                g.drawText (String (mk.mark), Rectangle<float> (xOf (mk.tick) + 1.0f, (float) values.getY(), (float) theme::px (24), (float) values.getHeight()).toNearestInt(),
-                            Justification::centredLeft, false);
+                g.drawText (kf::String (mk.mark), kf::draw::Rect (xOf (mk.tick) + 1.0f, (float) values.getY(), (float) theme::px (24), (float) values.getHeight()).toNearestInt(),
+                            kf::draw::centredLeft, false);
         }
         g.restoreState();
     }
 }
 
-void CcLanes::mouseDown (const MouseEvent& e)
+// JUCE's MouseEvent's whole-pixel x and y, as these were.
+static int wholeX (const kf::ui::Mouse& m) { return kf::roundToInt (m.position.x); }
+static int wholeY (const kf::ui::Mouse& m) { return kf::roundToInt (m.position.y); }
+
+void CcLanes::mouseDown (const kf::ui::Mouse& e)
 {
     const auto lanes = shown();
     if (lanes.empty() || ! c.clip()) return;
-    const int i = laneAt (e.y);
+    const int i = laneAt (wholeY (e));
     if (i < 0) return;
-    if (e.x < gutter) { laneMenu (lanes[(size_t) i]); return; }
+    if (wholeX (e) < gutter) { laneMenu (lanes[(size_t) i]); return; }
     before = c.project;
     drawing = lanes[(size_t) i];
     lastTick = -1;
     drawAt (e);
 }
 
-void CcLanes::mouseDrag (const MouseEvent& e)
+void CcLanes::mouseDrag (const kf::ui::Mouse& e)
 {
     if (drawing >= 0) drawAt (e);
 }
 
-void CcLanes::mouseUp (const MouseEvent&)
+void CcLanes::mouseUp (const kf::ui::Mouse&)
 {
     if (drawing < 0) return;
     drawing = -1;
@@ -167,7 +176,7 @@ void CcLanes::mouseUp (const MouseEvent&)
 }
 
 // What was there is replaced from the last point to this one; a right-drag only clears.
-void CcLanes::drawAt (const MouseEvent& e)
+void CcLanes::drawAt (const kf::ui::Mouse& e)
 {
     auto* clip = c.clip();
     if (! clip || ! tickAt) return;
@@ -175,22 +184,22 @@ void CcLanes::drawAt (const MouseEvent& e)
     const auto it = std::find (lanes.begin(), lanes.end(), drawing);
     if (it == lanes.end()) return;
     const auto values = laneArea ((int) (it - lanes.begin())).withTrimmedLeft (gutter).reduced (0, 3);
-    const Tick step = jmax<Tick> (PPQ / 32, c.grid / 4);
-    const Tick tick = jlimit<Tick> (clip->offset, clip->offset + clip->length - 1, (tickAt ((float) e.x) / step) * step);
-    const Tick from = lastTick < 0 ? tick : jmin (lastTick, tick), to = lastTick < 0 ? tick : jmax (lastTick, tick);
+    const Tick step = kf::largest<Tick> (PPQ / 32, c.grid / 4);
+    const Tick tick = kf::limit<Tick> (clip->offset, clip->offset + clip->length - 1, (tickAt ((float) wholeX (e)) / step) * step);
+    const Tick from = lastTick < 0 ? tick : kf::smallest (lastTick, tick), to = lastTick < 0 ? tick : kf::largest (lastTick, tick);
     auto& evs = clip->midi.events;
     evs.erase (std::remove_if (evs.begin(), evs.end(), [&] (const MidiEvent& ev)
     {
         return ev.type == EventType::Controller && ev.number == drawing && ev.tick >= from && ev.tick <= to
             && (ev.tick != lastTick || lastTick == tick);   // the point just drawn stays
     }), evs.end());
-    if (! e.mods.isPopupMenu())
+    if (! e.isPopupMenu())
     {
         MidiEvent ev;
         ev.tick = tick;
         ev.type = EventType::Controller;
         ev.number = drawing;
-        ev.value = jlimit (0, 127, roundToInt (127.0 * (values.getBottom() - e.y) / jmax (1, values.getHeight())));
+        ev.value = kf::limit (0, 127, kf::roundToInt (127.0 * (values.getBottom() - wholeY (e)) / kf::largest (1, values.getHeight())));
         evs.push_back (ev);
         edit::sortNotes (clip->midi);
     }
@@ -201,7 +210,7 @@ void CcLanes::drawAt (const MouseEvent& e)
 void CcLanes::laneMenu (int cc)
 {
     const Id cid = c.selectedClip;
-    PopupMenu m;
+    kf::ui::Menu m;
     m.addSectionHeader (controllers::label (cc));
     if (cc == 1)
         m.addItem ("Show as Dynamics", true, c.cc1AsDynamics, [this]   // decision 0159
@@ -233,18 +242,18 @@ void CcLanes::laneMenu (int cc)
     });
     m.addSeparator();
     m.addSubMenu ("Show Lanes", lanesOf (c));
-    m.showMenuAsync (PopupMenu::Options());
+    uikf::show (m);
 }
 
-void CcLanes::lanesMenu (Controller& c, Component* target)
+void CcLanes::lanesMenu (Controller& c, const kf::ui::View* target)
 {
     if (! ownerOf (c)) { c.say ("Choose a MIDI clip to show its controller lanes."); return; }
-    lanesOf (c).showMenuAsync (target ? PopupMenu::Options().withTargetComponent (target) : PopupMenu::Options());
+    uikf::show (lanesOf (c), target);
 }
 
-PopupMenu CcLanes::lanesOf (Controller& c)
+kf::ui::Menu CcLanes::lanesOf (Controller& c)
 {
-    PopupMenu m;
+    kf::ui::Menu m;
     const Track* owner = ownerOf (c);
     if (! owner) return m;
     const Id tid = owner->id;
@@ -264,13 +273,13 @@ PopupMenu CcLanes::lanesOf (Controller& c)
             });
         };
     };
-    for (int cc : controllers::common()) m.addItem (String (controllers::label (cc)), true, shownOn (cc), toggle (cc));
-    PopupMenu all;
+    for (int cc : controllers::common()) m.addItem (kf::String (controllers::label (cc)), true, shownOn (cc), toggle (cc));
+    kf::ui::Menu all;
     for (int from = 0; from < 128; from += 32)
     {
-        PopupMenu part;
-        for (int cc = from; cc < from + 32; ++cc) part.addItem (String (controllers::label (cc)), true, shownOn (cc), toggle (cc));
-        all.addSubMenu ("CC " + String (from) + ui::u8 ("\xe2\x80\x93") + String (from + 31), part);
+        kf::ui::Menu part;
+        for (int cc = from; cc < from + 32; ++cc) part.addItem (kf::String (controllers::label (cc)), true, shownOn (cc), toggle (cc));
+        all.addSubMenu ("CC " + kf::String (from) + ui::u8 ("\xe2\x80\x93") + kf::String (from + 31), part);
     }
     m.addSeparator();
     m.addSubMenu ("Every Controller", all);

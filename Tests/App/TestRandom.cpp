@@ -1,8 +1,13 @@
 // The Random button (decision 0101): a whole song by chance, that plays.
+#include "AudioFormats.h"
+#include "Base64.h"
+#include "DeviceInstance.h"
+#include "Files.h"
+#include "Messages.h"
 #include "Check.h"
 #include "BuiltinInstruments.h"
 #include "Controller.h"
-#include "MainComponent.h"
+#include "MainHeld.h"   // the main view in a window of Kalibre's own (0199 layer 7, piece 8, step c)
 #include "TopBar.h"
 #include "Theme.h"
 #include "DrumMachine.h"
@@ -10,7 +15,8 @@
 #include <set>
 
 using namespace kal;
-using namespace juce;
+using kf::String;
+using kf::File;
 
 namespace
 {
@@ -26,12 +32,14 @@ File soundsFolder()
 File writeSound (const File& dir, const String& name, double seconds, std::function<float (double)> fn)
 {
     const auto f = dir.getChildFile (name);
-    AudioBuffer<float> b (1, (int) (seconds * 44100));
+    kf::audio::Buffer<float> b (1, (int) (seconds * 44100));
     for (int i = 0; i < b.getNumSamples(); ++i) b.setSample (0, i, fn (i / 44100.0));
-    WavAudioFormat wav;
-    std::unique_ptr<OutputStream> os (f.createOutputStream().release());
-    auto w = wav.createWriterFor (os, AudioFormatWriterOptions().withSampleRate (44100).withNumChannels (1).withBitsPerSample (16));
-    w->writeFromAudioSampleBuffer (b, 0, b.getNumSamples());
+    kf::audio::WriterOptions options;
+    options.sampleRate = 44100;
+    options.numChannels = 1;
+    options.bitsPerSample = 16;
+    auto w = kf::audio::Writer::wav (f, options);
+    w->write (b.getArrayOfReadPointers(), 1, b.getNumSamples());
     return f;
 }
 } // namespace
@@ -44,7 +52,7 @@ TEST ("random: the Random button's song has 4 to 8 tracks, every instrument load
     c.newProject();
     // The musician's sounds: a drum loop, a tonal one-shot.
     const auto dir = soundsFolder();
-    const double pi = MathConstants<double>::pi;
+    const double pi = kf::pi<double>;
     const auto loop = writeSound (dir, "Groove 100bpm.wav", 4.8, [pi] (double t) { return (float) (0.7 * std::exp (-std::fmod (t * 100 / 60, 1.0) * 8) * std::sin (2 * pi * 60 * t)); });
     const auto pluck = writeSound (dir, "Pluck.wav", 0.6, [pi] (double t) { return (float) (0.6 * std::exp (-t * 6) * std::sin (2 * pi * 220 * t)); });
     library::Index index;
@@ -74,12 +82,12 @@ TEST ("random: the Random button's song has 4 to 8 tracks, every instrument load
         {
             for (auto& d : t.devices)
             {
-                CHECK (engine.instance (d.id) != nullptr);   // loaded
+                CHECK (engine.deviceInstance (d.id) != nullptr);   // loaded
                 effects += d.role == DeviceRole::AudioFx;
                 if (d.plugin.name == "Kalibre Sampler")
                 {
                     sawSampler = true;
-                    auto* s = dynamic_cast<KalibreSampler*> (engine.instance (d.id));
+                    auto* s = kfOf<KalibreSampler> (engine.deviceInstance (d.id));
                     CHECK (s != nullptr && s->sample().getNumSamples() > 0);   // its sound loaded
                 }
             }
@@ -101,55 +109,46 @@ TEST ("random: the Random button's song has 4 to 8 tracks, every instrument load
     o.start = 0; o.end = 4.0; o.tail = 0; o.dither = false; o.bitDepth = 32;
     const auto out = dir.getChildFile ("random.wav");
     CHECK (c.exportAudio (out, o, false));
-    AudioFormatManager fm;
-    fm.registerBasicFormats();
-    std::unique_ptr<AudioFormatReader> r (fm.createReaderFor (out));
+    auto r = kf::audio::Reader::open (out);
     CHECK (r != nullptr);
     if (r)
     {
-        AudioBuffer<float> b ((int) r->numChannels, (int) r->lengthInSamples);
-        r->read (&b, 0, b.getNumSamples(), 0, true, true);
+        kf::audio::Buffer<float> b ((int) r->numChannels, (int) r->lengthInSamples);
+        r->read (b.getArrayOfWritePointers(), b.getNumChannels(), 0, b.getNumSamples());
         CHECK (b.getMagnitude (0, b.getNumSamples()) > 0.01f);
     }
 }
 
 TEST ("random: the Random button is at the top right of the top bar, and asks to save a changed song first (0101)")
 {
-    theme::LookAndFeel look;
-    LookAndFeel::setDefaultLookAndFeel (&look);
+    kal::theme::LookAndFeel look;
     {
         PluginManager plugins;
         Engine engine (plugins);
         Controller c (engine);
         c.newProject();
-        MainComponent w (c);
+        testing::MainHeld w (c);
         w.setSize (1440, 900);
-        Button* random = nullptr;
         // The top bar's (the pattern editors have Random buttons of their own).
-        for (auto* ch : w.getChildren())
-            if (dynamic_cast<TopBar*> (ch))
-                for (auto* b : ch->getChildren())
-                    if (auto* btn = dynamic_cast<Button*> (b); btn && btn->getButtonText() == "Random") random = btn;
+        auto* random = testing::findIn<theme::HouseButton> (w->topBar(), [] (theme::HouseButton& b) { return b.getButtonText() == "Random"; });
         CHECK (random != nullptr);
         if (random)
         {
-            const auto at = w.getLocalArea (random->getParentComponent(), random->getBounds());
-            CHECK (at.getRight() > w.getWidth() - 40);
-            CHECK (at.getY() < 80);
+            const auto at = testing::areaIn (*w, *random);
+            CHECK (at.right() > (float) w.getWidth() - 40);
+            CHECK (at.y < 80);
             // A changed song: the question comes first, and the song stays until it's answered.
             c.apply ("Change", [] (Project& p) { p.tempo.setTempoAt (0, 99); });
             random->triggerClick();
-            MessageManager::getInstance()->runDispatchLoopUntil (50);
-            AlertWindow* asked = nullptr;
-            for (auto* ch : w.getChildren()) if (auto* a = dynamic_cast<AlertWindow*> (ch)) asked = a;
+            kf::messages::runDispatchLoopUntil (50);
+            auto* asked = uikf::askedOnScreen();
             CHECK (asked != nullptr);
             CHECK_EQ (c.project.tempo.bpmAt (0), 99.0);
-            if (asked) asked->exitModalState (2);   // Don't Save: the random song comes
-            for (int i = 0; i < 100 && c.project.tracks.size() < 4; ++i) MessageManager::getInstance()->runDispatchLoopUntil (20);
+            if (asked) asked->answer (2);   // Don't Save: the random song comes
+            for (int i = 0; i < 100 && c.project.tracks.size() < 4; ++i) kf::messages::runDispatchLoopUntil (20);
             CHECK (c.project.tracks.size() >= 4);
         }
     }
-    LookAndFeel::setDefaultLookAndFeel (nullptr);
 }
 
 #include "Edit.h"
@@ -166,11 +165,10 @@ TEST ("files: opening a song never keeps the last song's plug-ins, though their 
         Project p;
         const Id t = edit::addTrack (p, TrackKind::Track, "Synth");
         const Id d = edit::addDevice (p, t, synthRef(), DeviceRole::Instrument);
-        KalibreSynth s;
+        DeviceInstance s (std::make_unique<KalibreSynth>());   // as the engine holds it (stage 6)
         s.getParameters()[KalibreSynth::Cutoff]->setValue (cutoff);
-        MemoryBlock m;
-        s.getStateInformation (m);
-        p.device (d)->state = m.toBase64Encoding().toStdString();
+        const auto m = s.getStateInformation();
+        p.device (d)->state = kf::base64::blockToText (m.data(), m.size()).toStdString();
         return std::make_pair (p, d);
     };
     auto [a, da] = song (0.2f);
@@ -182,12 +180,12 @@ TEST ("files: opening a song never keeps the last song's plug-ins, though their 
     fa.replaceWithText (String (file::save (a)));
     fb.replaceWithText (String (file::save (b)));
     CHECK (c.open (fa));
-    CHECK (std::abs (engine.instance (da)->getParameters()[KalibreSynth::Cutoff]->getValue() - 0.2f) < 0.01f);
+    CHECK (std::abs (engine.deviceInstance (da)->getParameters()[KalibreSynth::Cutoff]->getValue() - 0.2f) < 0.01f);
     CHECK (c.open (fb));
-    CHECK (std::abs (engine.instance (db)->getParameters()[KalibreSynth::Cutoff]->getValue() - 0.8f) < 0.01f);   // B's, not A's
+    CHECK (std::abs (engine.deviceInstance (db)->getParameters()[KalibreSynth::Cutoff]->getValue() - 0.8f) < 0.01f);   // B's, not A's
     // And a new song starts with none of them.
     c.newProject();
-    CHECK (engine.instance (db) == nullptr);
+    CHECK (engine.deviceInstance (db) == nullptr);
 }
 
 TEST ("random: the plug-ins scanned are in the pool, but not those that measure, nor Kalibre's own twice (0102)")
@@ -197,7 +195,7 @@ TEST ("random: the plug-ins scanned are in the pool, but not those that measure,
     Controller c (engine);
     auto scanned = [&] (const String& name, bool instrument, const String& category = {})
     {
-        PluginDescription d;
+        kf::plugins::Description d;
         d.name = name;
         d.pluginFormatName = "VST3";
         d.fileOrIdentifier = "/Library/Audio/Plug-Ins/VST3/" + name + ".vst3";
@@ -235,7 +233,7 @@ TEST ("random: a scanned plug-in that can't be loaded (gone since its scan) is l
     Engine engine (plugins);
     Controller c (engine);
     c.newProject();
-    PluginDescription d;
+    kf::plugins::Description d;
     d.name = "Gone Reverb";
     d.pluginFormatName = "VST3";
     d.fileOrIdentifier = "/nowhere/Gone Reverb.vst3";
@@ -247,7 +245,7 @@ TEST ("random: a scanned plug-in that can't be loaded (gone since its scan) is l
     for (unsigned seed = 1; seed <= 30; ++seed)
     {
         CHECK (c.randomDevices (t, seed));
-        for (auto& x : c.project.track (t)->devices) CHECK (engine.instance (x.id) != nullptr);
+        for (auto& x : c.project.track (t)->devices) CHECK (engine.deviceInstance (x.id) != nullptr);
         sawGone |= c.message.contains ("couldn't be loaded");
         c.undo();
     }
@@ -271,7 +269,7 @@ TEST ("random: the device rack's Random adds an instrument where notes have none
     {
         instruments += d.role == DeviceRole::Instrument;
         effects += d.role == DeviceRole::AudioFx;
-        CHECK (engine.instance (d.id) != nullptr);
+        CHECK (engine.deviceInstance (d.id) != nullptr);
     }
     CHECK_EQ (instruments, 1);
     CHECK (effects >= 1 && effects <= 2);
@@ -326,23 +324,19 @@ TEST ("random: the master gets nothing by chance: the rack's Random isn't offere
 
 TEST ("song versions: 1 and 2 sit left of Random in the top bar; clicking 2 makes it, then each click chooses; 2 is hidden with the rest (0103)")
 {
-    theme::LookAndFeel look;
-    LookAndFeel::setDefaultLookAndFeel (&look);
+    kal::theme::LookAndFeel look;
     {
         PluginManager plugins;
         Engine engine (plugins);
         Controller c (engine);
         c.newProject();
-        MainComponent w (c);
+        testing::MainHeld w (c);
         w.setSize (1440, 900);
-        TopBar* bar = nullptr;
-        for (auto* ch : w.getChildren()) if (auto* b = dynamic_cast<TopBar*> (ch)) bar = b;
+        TopBar* bar = &w->topBar();
         CHECK (bar != nullptr);
         if (bar)
         {
-            Button* random = nullptr;
-            for (auto* b : bar->getChildren())
-                if (auto* btn = dynamic_cast<Button*> (b); btn && btn->getButtonText() == "Random") random = btn;
+            auto* random = testing::findIn<theme::HouseButton> (*bar, [] (theme::HouseButton& b) { return b.getButtonText() == "Random"; });
             CHECK (random != nullptr);
             CHECK (bar->songOne.isVisible() && bar->songTwo.isVisible());
             CHECK (bar->songOne.getRight() < bar->songTwo.getX());
@@ -351,26 +345,26 @@ TEST ("song versions: 1 and 2 sit left of Random in the top bar; clicking 2 make
             CHECK (bar->songOne.getToggleState() && ! bar->songTwo.getToggleState());
 
             bar->songTwo.triggerClick();
-            MessageManager::getInstance()->runDispatchLoopUntil (50);
+            kf::messages::runDispatchLoopUntil (50);
             CHECK_EQ (c.project.songVersions(), 2);
             CHECK_EQ (c.project.songVersion, 1);
             CHECK (bar->songTwo.getToggleState() && ! bar->songOne.getToggleState());
             bar->songOne.triggerClick();
-            MessageManager::getInstance()->runDispatchLoopUntil (50);
+            kf::messages::runDispatchLoopUntil (50);
             CHECK_EQ (c.project.songVersion, 0);
             CHECK (c.message.contains ("Song version 1"));
 
-            c.hiddenInTopBar.add ("Song Versions");
+            c.hiddenInTopBar.push_back ("Song Versions");
             bar->resized();
             CHECK (! bar->songOne.isVisible() && ! bar->songTwo.isVisible());
+            kf::removeString (c.hiddenInTopBar, "Song Versions");   // not kept in the settings for the tests after
         }
     }
-    LookAndFeel::setDefaultLookAndFeel (nullptr);
 }
 
 namespace
 {
-std::vector<float> valuesOf (AudioPluginInstance& inst)
+std::vector<float> valuesOf (DeviceInstance& inst)
 {
     std::vector<float> v;
     for (auto* p : inst.getParameters()) v.push_back (p->getValue());
@@ -391,7 +385,7 @@ TEST ("random settings: a device's Random sets its controls by chance, but not v
     c.refresh();
     for (Id dev : { synth, sampler })
     {
-        auto* inst = engine.instance (dev);
+        auto* inst = engine.deviceInstance (dev);
         CHECK (inst != nullptr);
         if (! inst) continue;
         const auto was = valuesOf (*inst);
@@ -416,7 +410,7 @@ TEST ("random settings: a device's Random sets its controls by chance, but not v
                 if (p->getName (100) == name) CHECK (p->getValue() == was[(size_t) p->getParameterIndex()]);
         CHECK (c.message.contains ("left as they were"));
         c.undo();
-        const auto back = valuesOf (*engine.instance (dev));
+        const auto back = valuesOf (*engine.deviceInstance (dev));
         CHECK_EQ (back.size(), was.size());
         float worst = 0;
         for (size_t i = 0; i < back.size() && i < was.size(); ++i) worst = std::max (worst, std::abs (back[i] - was[i]));
@@ -429,8 +423,7 @@ TEST ("random settings: a device's Random sets its controls by chance, but not v
 
 TEST ("random settings: the Random button sits in each plug-in's header, beside B (0104)")
 {
-    theme::LookAndFeel look;
-    LookAndFeel::setDefaultLookAndFeel (&look);
+    kal::theme::LookAndFeel look;
     {
         PluginManager plugins;
         Engine engine (plugins);
@@ -444,17 +437,9 @@ TEST ("random settings: the Random button sits in each plug-in's header, beside 
         rack.setSize (1200, 400);
         rack.rebuild();
         rack.resized();
-        std::function<Button* (Component&, const String&)> find = [&] (Component& comp, const String& title) -> Button*
-        {
-            for (auto* ch : comp.getChildren())
-            {
-                if (auto* b = dynamic_cast<Button*> (ch); b && b->getTitle() == title) return b;
-                if (auto* b = find (*ch, title)) return b;
-            }
-            return nullptr;
-        };
-        auto* random = find (rack, "Random Settings");
-        auto* bypass = find (rack, "Bypass");
+        auto find = [&] (const char* title) { return testing::findIn<theme::HouseButton> (rack, [&] (theme::HouseButton& b) { return b.getTitle() == title; }); };
+        auto* random = find ("Random Settings");
+        auto* bypass = find ("Bypass");
         CHECK (random != nullptr && bypass != nullptr);
         if (random && bypass)
         {
@@ -463,11 +448,10 @@ TEST ("random settings: the Random button sits in each plug-in's header, beside 
             CHECK (std::abs (random->getRight() - bypass->getX()) <= 6);
             const auto steps = c.history.size();
             random->triggerClick();
-            MessageManager::getInstance()->runDispatchLoopUntil (50);
+            kf::messages::runDispatchLoopUntil (50);
             CHECK_EQ (c.history.size(), steps + 1);
         }
     }
-    LookAndFeel::setDefaultLookAndFeel (nullptr);
 }
 
 TEST ("random settings: a utility has no Random, and the button says why; the report lists every plug-in's controls, Kalibre's own too (0104)")
@@ -492,7 +476,7 @@ TEST ("random settings: a utility has no Random, and the button says why; the re
     const auto out = File::getSpecialLocation (File::tempDirectory).getChildFile ("Kalibre Random Settings Report.txt");
     out.deleteFile();
     c.randomSettingsReport (out);
-    for (int i = 0; i < 3000 && ! out.existsAsFile(); ++i) MessageManager::getInstance()->runDispatchLoopUntil (20);
+    for (int i = 0; i < 3000 && ! out.existsAsFile(); ++i) kf::messages::runDispatchLoopUntil (20);
     CHECK (out.existsAsFile());
     const auto text = out.loadFileAsString();
     CHECK (text.contains ("== Kalibre Synth"));
@@ -577,7 +561,7 @@ TEST ("random: Shift-Random's tracks never share a name with the song's own (Dru
     c.newProject();
     for (const char* name : { "Drums", "Bass", "Chords", "Lead" }) c.addTrack (TrackKind::Track, name);
     const auto dir = soundsFolder();
-    const double pi = MathConstants<double>::pi;
+    const double pi = kf::pi<double>;
     library::Index index;
     for (const char* name : { "Kick.wav", "Snare.wav", "Closed Hat.wav", "Clap.wav" })
     {
@@ -600,7 +584,7 @@ TEST ("random: Shift-Random's tracks never share a name with the song's own (Dru
             if (d.plugin.identifier == drumsRef().identifier)
             {
                 sawKit = true;
-                auto* dm = dynamic_cast<DrumMachine*> (engine.instance (d.id));
+                auto* dm = kfOf<DrumMachine> (engine.deviceInstance (d.id));
                 CHECK (dm != nullptr);
                 int sounded = 0;
                 if (dm) for (auto& pad : dm->kit().pads) sounded += ! pad.sample.empty();

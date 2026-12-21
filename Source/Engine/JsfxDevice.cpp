@@ -1,10 +1,22 @@
+#include "Locks.h"
+#include "OwnedArray.h"
+#include "DevicePanel.h"
+#include "DeviceInstance.h"
+#include "Denormals.h"
+#include "Maths.h"
 #include "JsfxDevice.h"
+#include "Messages.h"
+#include "Base64.h"
+#include "OwnTypes.h"
+#include "Tree.h"
 #include "Folders.h"
 #include "Theme.h"
+#include "Uikf.h"
 
 #include "EmbeddedLua.h"
-#include "components/graphics_view.h"
+#include "JsfxView.h"
 #include "ysfx.h"
+#include "Pen.h"
 
 #include <array>
 #include <atomic>
@@ -23,7 +35,6 @@ extern "C" double (*kalibre_get_host_placement) (void* fx, double* chain, double
 
 namespace kal
 {
-using namespace juce;
 
 const std::vector<JsfxSpec>& jsfxDevices()
 {
@@ -98,17 +109,17 @@ class JsfxProcessor;
 // One host parameter per slider the JSFX declares, hidden ones included, so
 // automation and last-touched reach everything the window can change. The
 // value the host sees is 0..1 along the slider's own curve.
-class SliderParameter : public HostedAudioProcessorParameter
+class SliderParameter : public kf::audio::Parameter
 {
 public:
     SliderParameter (JsfxProcessor& owner, ysfx_t* fx, int index)
-        : owner (owner), index (index), name (sliderName (fx, index))
+        : Parameter ("slider" + kf::String (index + 1), 0, sliderName (fx, index)), owner (owner), index (index)
     {
         ysfx_slider_get_curve (fx, (uint32_t) index, &curve);
         if (ysfx_slider_is_enum (fx, (uint32_t) index))
         {
             const uint32_t n = ysfx_slider_get_enum_size (fx, (uint32_t) index);
-            for (uint32_t i = 0; i < n; ++i) names.add (CharPointer_UTF8 (ysfx_slider_get_enum_name (fx, (uint32_t) index, i)));
+            for (uint32_t i = 0; i < n; ++i) names.push_back (kf::String::fromUTF8 (ysfx_slider_get_enum_name (fx, (uint32_t) index, i)));
         }
         def = (float) fromYsfx (curve.def);
         value = toYsfx (def);
@@ -116,56 +127,52 @@ public:
 
     double toYsfx (double norm) const
     {
-        double v = ysfx_normalized_to_ysfx_value (jlimit (0.0, 1.0, norm), &curve);
+        double v = ysfx_normalized_to_ysfx_value (kf::limit (0.0, 1.0, norm), &curve);
         if (curve.inc > 0) v = curve.min + std::round ((v - curve.min) / curve.inc) * curve.inc;
-        return jlimit (jmin (curve.min, curve.max), jmax (curve.min, curve.max), v);
+        return kf::limit (kf::smallest (curve.min, curve.max), kf::largest (curve.min, curve.max), v);
     }
-    double fromYsfx (double v) const { return jlimit (0.0, 1.0, (double) ysfx_ysfx_value_to_normalized (v, &curve)); }
+    double fromYsfx (double v) const { return kf::limit (0.0, 1.0, (double) ysfx_ysfx_value_to_normalized (v, &curve)); }
 
     float getValue() const override { return (float) fromYsfx (value.load()); }
     void setValue (float v) override;
     double sliderValue() const { return value.load(); }
     void setSliderValue (double v) { value.store (v); }
     float getDefaultValue() const override { return def; }
-    bool isDiscrete() const override { return ! names.isEmpty(); }
+    bool isDiscrete() const override { return ! names.empty(); }
     int getNumSteps() const override
     {
-        if (! names.isEmpty()) return names.size();
-        if (curve.inc > 0) return jmax (2, (int) std::round (std::abs (curve.max - curve.min) / curve.inc) + 1);
-        return AudioProcessor::getDefaultNumParameterSteps();
+        if (! names.empty()) return (int) names.size();
+        if (curve.inc > 0) return kf::largest (2, (int) std::round (std::abs (curve.max - curve.min) / curve.inc) + 1);
+        return defaultNumSteps();
     }
-    String getText (float norm, int maxLen) const override
+    kf::String getText (float norm, int maxLen) const override
     {
         const double v = toYsfx (norm);
-        String s;
-        if (! names.isEmpty()) s = names[jlimit (0, names.size() - 1, (int) std::lround (v))];
+        kf::String s;
+        if (! names.empty()) s = names[(size_t) kf::limit (0, (int) names.size() - 1, (int) std::lround (v))];
         else s = ui::number (v, curve.inc >= 1 ? 0 : curve.inc >= 0.1 ? 1 : 2);
         return maxLen > 0 ? s.substring (0, maxLen) : s;
     }
-    float getValueForText (const String& text) const override
+    float getValueForText (const kf::String& said) const override
     {
-        const int i = names.indexOf (text.trim(), true);
-        return (float) fromYsfx (i >= 0 ? (double) i : text.getDoubleValue());
+        const int i = kf::indexOf (names, said.trim(), true);
+        return (float) fromYsfx (i >= 0 ? (double) i : said.getDoubleValue());
     }
 
-    const StringArray& choices() const { return names; }   // an enum's names, or none
+    const std::vector<kf::String>& choices() const { return names; }   // an enum's names, or none
     bool syncing = false;   // set while the device itself moves it, so it isn't sent back
-    String getParameterID() const override { return "slider" + String (index + 1); }
-    String getName (int max) const override { return name.substring (0, max); }
-    String getLabel() const override { return {}; }
 
 private:
-    static String sliderName (ysfx_t* fx, int index)
+    static kf::String sliderName (ysfx_t* fx, int index)
     {
-        String n = String (CharPointer_UTF8 (ysfx_slider_get_name (fx, (uint32_t) index))).trimCharactersAtStart ("-").trim();
-        return n.isEmpty() ? "Slider " + String (index + 1) : n;
+        kf::String n = kf::String::fromUTF8 (ysfx_slider_get_name (fx, (uint32_t) index)).trimCharactersAtStart ("-").trim();
+        return n.isEmpty() ? "Slider " + kf::String (index + 1) : n;
     }
 
     JsfxProcessor& owner;
     int index;
-    String name;
     ysfx_slider_curve_t curve {};
-    StringArray names;
+    std::vector<kf::String> names;
     float def = 0;
     std::atomic<double> value { 0 };
 };
@@ -176,13 +183,14 @@ std::mutex liveLock;
 std::vector<JsfxProcessor*> live;   // every JSFX open, for their shared memory
 thread_local JsfxProcessor* running = nullptr;   // the one this thread is running now (no lock: the audio thread asks)
 
-class JsfxProcessor : public AudioPluginInstance, private Timer
+// Kalibre's own processor (stage 6, 0199 layer 3), held by its DeviceInstance.
+class JsfxProcessor : public kf::audio::Processor, private kf::Timer
 {
 public:
-    explicit JsfxProcessor (const JsfxSpec& s) : AudioPluginInstance (busesFor (s.role)), spec (s)
+    explicit JsfxProcessor (const JsfxSpec& s) : spec (s)
     {
         { const std::lock_guard<std::mutex> g (liveLock); live.push_back (this); }
-        const File path = writeJsfx();
+        const kf::File path = writeJsfx();
         ysfx_config_u config { ysfx_config_new() };
         ysfx_register_builtin_audio_formats (config.get());
         // Its imports beside it; its data (a demo phrase) in JSFX/Data, as REAPER's resource folder has them.
@@ -190,13 +198,13 @@ public:
         ysfx_set_data_root (config.get(), (jsfxFolder().getChildFile ("Data").getFullPathName() + "/").toRawUTF8());
         auto log = [] (intptr_t user, ysfx_log_level level, const char* message)
         {
-            if (level == ysfx_log_error) *(String*) user += String (CharPointer_UTF8 (message)) + "\n";
+            if (level == ysfx_log_error) *(kf::String*) user += kf::String::fromUTF8 (message) + "\n";
         };
         ysfx_set_log_reporter (config.get(), +log);
         ysfx_set_user_data (config.get(), (intptr_t) &error);
         fx = ysfx_new (config.get());
         const bool ok = path.existsAsFile() && ysfx_load_file (fx, path.getFullPathName().toRawUTF8(), 0) && ysfx_compile (fx, 0);
-        if (! ok && error.isEmpty()) error = String (spec.name) + " couldn't be loaded.";
+        if (! ok && error.isEmpty()) error = kf::String (spec.name) + " couldn't be loaded.";
         if (ok)
         {
             ysfx_set_sample_rate (fx, 48000);
@@ -209,7 +217,7 @@ public:
                 if (! ysfx_slider_exists (fx, (uint32_t) i)) continue;
                 auto param = std::make_unique<SliderParameter> (*this, fx, i);
                 params[(size_t) i] = param.get();
-                addHostedParameter (std::move (param));
+                addParameter (std::move (param));
                 syncFromSlider (i);
             }
         }
@@ -224,7 +232,8 @@ public:
     }
 
     ysfx_t* effect() const { return fx; }
-    const String& loadError() const { return error; }
+    DeviceInstance* holder = nullptr;   // the device holding it, set by makeJsfx
+    const kf::String& loadError() const { return error; }
     // Where it is, as REAPER's get_host_placement says (decision 0153): its track, from 0
     // (-1 the master), and its place in the track's chain. Set by the engine on each sync.
     std::atomic<int> placeTrack { 0 }, placeChain { 0 };
@@ -240,55 +249,51 @@ public:
     }
 
     //==========================================================================
-    const String getName() const override { return spec.name; }
-    void fillInPluginDescription (PluginDescription& d) const override
+    kf::String getName() const override { return spec.name; }
+    // A MIDI effect: nothing in or out; an instrument: stereo out; an effect: stereo in and out.
+    Layout layout() const override
     {
-        d.name = d.descriptiveName = spec.name;
-        d.pluginFormatName = "Kalibre";
-        d.manufacturerName = "Kalibre";
-        d.fileOrIdentifier = String ("jsfx:") + spec.id;
-        d.isInstrument = spec.role == DeviceRole::Instrument;
-        d.numInputChannels = getTotalNumInputChannels();
-        d.numOutputChannels = getTotalNumOutputChannels();
+        if (spec.role == DeviceRole::MidiFx) return { 0, 0 };
+        return { spec.role == DeviceRole::Instrument ? 0 : 2, 2 };
     }
-
-    bool isBusesLayoutSupported (const BusesLayout& l) const override
+    Description describe() const override
     {
-        if (spec.role == DeviceRole::MidiFx) return l.inputBuses.isEmpty() && l.outputBuses.isEmpty();
-        if (l.getMainOutputChannelSet() != AudioChannelSet::stereo()) return false;
-        return spec.role == DeviceRole::Instrument ? l.inputBuses.isEmpty() : l.getMainInputChannelSet() == AudioChannelSet::stereo();
+        Description d;
+        d.manufacturer = "Kalibre";
+        d.identifier = kf::String ("jsfx:") + spec.id;
+        d.instrument = spec.role == DeviceRole::Instrument;
+        d.descriptiveName = spec.name;
+        return d;
     }
 
     void prepareToPlay (double rate, int block) override
     {
-        const ScopedLock sl (lock);
+        const kf::ScopedLock sl (lock);
         if (error.isNotEmpty()) return;
         ysfx_set_sample_rate (fx, rate);
         ysfx_set_block_size (fx, (uint32_t) block);
         ysfx_init (fx);
         setLatencySamples ((int) std::lround (ysfx_get_pdc_delay (fx)));
     }
-    void releaseResources() override {}
-
-    void processBlock (AudioBuffer<float>& buffer, MidiBuffer& midi) override
+    void processBlock (kf::audio::Buffer<float>& buffer, kf::midi::Buffer& midi) override
     {
-        ScopedNoDenormals noDenormals;
-        const ScopedTryLock sl (lock);
+        kf::audio::ScopedNoDenormals noDenormals;
+        const kf::ScopedTryLock sl (lock);
         if (! sl.isLocked() || error.isNotEmpty()) { buffer.clear(); midi.clear(); return; }
         applyHostChanges();
         // Where the song is, for the JSFX's play_state, tempo and beat_position.
         if (auto* ph = getPlayHead())
             if (auto pos = ph->getPosition())
             {
-                const auto t = pos->getTimeInSamples();
-                if (pos->getIsRecording()) time.playback_state = ysfx_playback_recording;
-                else if (pos->getIsPlaying()) time.playback_state = ysfx_playback_playing;
+                const auto t = pos->samples;
+                if (pos->recording) time.playback_state = ysfx_playback_recording;
+                else if (pos->playing) time.playback_state = ysfx_playback_playing;
                 else time.playback_state = (t && *t == lastPosition) ? ysfx_playback_stopped : ysfx_playback_paused;
                 if (t) lastPosition = *t;
-                if (auto bpm = pos->getBpm()) time.tempo = *bpm;
-                if (auto s = pos->getTimeInSeconds()) time.time_position = *s;
-                if (auto q = pos->getPpqPosition()) time.beat_position = *q;
-                if (auto sig = pos->getTimeSignature()) { time.time_signature[0] = (uint32_t) sig->numerator; time.time_signature[1] = (uint32_t) sig->denominator; }
+                if (pos->bpm) time.tempo = *pos->bpm;
+                if (pos->seconds) time.time_position = *pos->seconds;
+                if (pos->ppq) time.beat_position = *pos->ppq;
+                if (pos->metre) { time.time_signature[0] = (uint32_t) pos->metre->numerator; time.time_signature[1] = (uint32_t) pos->metre->denominator; }
             }
         ysfx_set_time_info (fx, &time);
         for (const auto md : midi)
@@ -302,11 +307,11 @@ public:
         midi.clear();
         running = this;
         ysfx_process_float (fx, buffer.getArrayOfReadPointers(), buffer.getArrayOfWritePointers(),
-                            (uint32_t) getTotalNumInputChannels(), (uint32_t) getTotalNumOutputChannels(), (uint32_t) buffer.getNumSamples());
+                            (uint32_t) layout().inputs, (uint32_t) layout().outputs, (uint32_t) buffer.getNumSamples());
         running = nullptr;
         // What it sends goes on: Midi Evolver's notes to the instrument after it.
         ysfx_midi_event_t out;
-        while (ysfx_receive_midi (fx, &out)) midi.addEvent (out.data, (int) out.size, (int) jmin<uint32_t> (out.offset, (uint32_t) jmax (0, buffer.getNumSamples() - 1)));
+        while (ysfx_receive_midi (fx, &out)) midi.addEvent (out.data, (int) out.size, (int) kf::smallest<uint32_t> (out.offset, (uint32_t) kf::largest (0, buffer.getNumSamples() - 1)));
         for (uint8_t g = 0; g < ysfx_max_slider_groups; ++g)
             scriptChanged[g].fetch_or (ysfx_fetch_slider_automations (fx, g) | ysfx_fetch_slider_changes (fx, g));
     }
@@ -315,44 +320,37 @@ public:
     bool acceptsMidi() const override { return true; }
     bool producesMidi() const override { return true; }
     bool isMidiEffect() const override { return spec.role == DeviceRole::MidiFx; }
-    AudioProcessorEditor* createEditor() override;
-    bool hasEditor() const override { return true; }
-    int getNumPrograms() override { return 1; }
-    int getCurrentProgram() override { return 0; }
-    void setCurrentProgram (int) override {}
-    const String getProgramName (int) override { return {}; }
-    void changeProgramName (int, const String&) override {}
 
     // Every slider and the JSFX's own @serialize data, as REAPER keeps them, and the window's size.
-    void getStateInformation (MemoryBlock& dest) override
+    std::vector<std::uint8_t> getState() const override
     {
-        if (error.isNotEmpty()) return;
+        if (error.isNotEmpty()) return {};
         ysfx_state_u state;
         {
-            const ScopedLock sl (lock);
+            const kf::ScopedLock sl (lock);
             applyHostChanges();
             state.reset (ysfx_save_state (fx));
         }
-        ValueTree root ("jsfx");
+        kf::ValueTree root ("jsfx");
         root.setProperty ("version", 1, nullptr);
         root.setProperty ("editorWidth", editorWidth, nullptr);
         root.setProperty ("editorHeight", editorHeight, nullptr);
         root.setProperty ("slidersShown", slidersShown, nullptr);
         if (state)
         {
-            ValueTree sliders ("sliders");
-            for (uint32_t i = 0; i < state->slider_count; ++i) sliders.setProperty (String (state->sliders[i].index), state->sliders[i].value, nullptr);
+            kf::ValueTree sliders ("sliders");
+            for (uint32_t i = 0; i < state->slider_count; ++i) sliders.setProperty (kf::String ((unsigned int) state->sliders[i].index), (double) state->sliders[i].value, nullptr);
             root.addChild (sliders, -1, nullptr);
-            root.setProperty ("data", Base64::toBase64 (state->data, state->data_size), nullptr);
+            root.setProperty ("data", kf::base64::toBase64 (state->data, state->data_size), nullptr);
         }
-        MemoryOutputStream stream (dest, false);
-        root.writeToStream (stream);
+        const auto bytes = root.toBytes();
+        return { bytes.begin(), bytes.end() };
     }
 
-    void setStateInformation (const void* data, int size) override
+    void setState (const std::uint8_t* data, std::size_t size) override
     {
         if (error.isNotEmpty()) return;
-        const auto root = ValueTree::readFromData (data, (size_t) size);
+        const auto root = kf::ValueTree::readFromData (data, size);
         if (! root.hasType ("jsfx") || (int) root.getProperty ("version") != 1) return;
         editorWidth = root.getProperty ("editorWidth", 0);
         editorHeight = root.getProperty ("editorHeight", 0);
@@ -360,71 +358,62 @@ public:
         std::vector<ysfx_state_slider_t> sliders;
         const auto st = root.getChildWithName ("sliders");
         for (int i = 0; i < ysfx_max_sliders; ++i)
-            if (const var* v = st.getPropertyPointer (String (i))) sliders.push_back ({ (uint32_t) i, (ysfx_real) (double) *v });
-        MemoryBlock blob;
-        {
-            MemoryOutputStream out (blob, false);
-            Base64::convertFromBase64 (out, root.getProperty ("data").toString());
-        }
+            if (const kf::var* v = st.getPropertyPointer (kf::String (i))) sliders.push_back ({ (uint32_t) i, (ysfx_real) (double) *v });
+        std::string blob;
+        kf::base64::fromBase64 (root.getProperty ("data").toString(), blob);
         ysfx_state_t state {};
         state.sliders = sliders.data();
         state.slider_count = (uint32_t) sliders.size();
-        state.data = (uint8_t*) blob.getData();
-        state.data_size = blob.getSize();
+        state.data = (uint8_t*) blob.data();
+        state.data_size = blob.size();
         {
-            const ScopedLock sl (lock);
+            const kf::ScopedLock sl (lock);
             ysfx_load_state (fx, &state);
             for (auto& bits : hostChanged) bits.store (0);
         }
         for (int i = 0; i < ysfx_max_sliders; ++i) syncFromSlider (i);
-        updateHostDisplay (AudioProcessorListener::ChangeDetails().withProgramChanged (true));
+        tellStateChanged (Changed::all);
     }
 
 private:
     const JsfxSpec& spec;
     ysfx_t* fx = nullptr;
-    String error;
-    CriticalSection lock;   // the effect: the audio thread against state calls
+    kf::String error;
+    mutable kf::CriticalSection lock;   // the effect: the audio thread against state calls
     std::array<SliderParameter*, ysfx_max_sliders> params {};
-    std::array<std::atomic<uint64_t>, ysfx_max_slider_groups> hostChanged {}, scriptChanged {};
+    mutable std::array<std::atomic<uint64_t>, ysfx_max_slider_groups> hostChanged {}, scriptChanged {};
     std::array<int, ysfx_max_sliders> drift {};
     int tick = 0;
     int64_t lastPosition = -1;
     ysfx_time_info_t time {};
 
-    static BusesProperties busesFor (DeviceRole role)
+    static kf::File jsfxFolder()
     {
-        if (role == DeviceRole::MidiFx) return BusesProperties();
-        if (role == DeviceRole::Instrument) return BusesProperties().withOutput ("Output", AudioChannelSet::stereo(), true);
-        return BusesProperties().withInput ("Input", AudioChannelSet::stereo(), true).withOutput ("Output", AudioChannelSet::stereo(), true);
-    }
-
-    static File jsfxFolder()
-    {
-        return kf::folders::support().getChildFile ("JSFX");
+        return own (kf::folders::support()).getChildFile ("JSFX");
     }
 
     // ysfx loads from a path (where it looks for imports and data), so the
     // file carried in the app is written to Kalibre's own folder first: with
     // the files beside it when it has a folder of its own, and the data.
-    File writeJsfx() const
+    kf::File writeJsfx() const
     {
-        const String file ("jsfx/" + String (spec.file));
-        const String folder = file.upToLastOccurrenceOf ("/", true, false);
+        const kf::String file ("jsfx/" + kf::String (spec.file));
+        const kf::String folder = file.upToLastOccurrenceOf ("/", true, false);
         const bool ownFolder = folder != "jsfx/";
         bool found = false;
         for (auto& f : embedded::files())
         {
-            const String name (f.name);
+            const kf::String name (f.name);
             const bool wanted = name == file || (ownFolder && name.startsWith (folder)) || name.startsWith ("jsfx/Data/");
             if (! wanted) continue;
             found = found || name == file;
             const auto out = jsfxFolder().getChildFile (name.fromFirstOccurrenceOf ("/", false, false));
             out.getParentDirectory().createDirectory();
-            MemoryBlock want (f.data, f.size), have;
+            const std::string want ((const char*) f.data, (size_t) f.size);
+            std::string have;
             if (! out.loadFileAsData (have) || have != want) out.replaceWithData (f.data, f.size);
         }
-        return found ? jsfxFolder().getChildFile (spec.file) : File();
+        return found ? jsfxFolder().getChildFile (spec.file) : kf::File();
     }
 
     void syncFromSlider (int i)
@@ -433,7 +422,7 @@ private:
     }
 
     // The host's changes become slider changes (and run @slider). With the lock held.
-    void applyHostChanges()
+    void applyHostChanges() const
     {
         for (uint8_t g = 0; g < ysfx_max_slider_groups; ++g)
         {
@@ -506,7 +495,8 @@ void SliderParameter::setValue (float v)
 // window (decision 0153): Legato Creator's settings are there and nowhere else. A row
 // each, its name, the control (a list for a choice) and its value; each moves the
 // slider's parameter, so automation, MIDI learn and last touched follow.
-class SliderPanel : public Component, private Timer
+// Kalibre's own view (kf::ui, 0197, layer 2); its button and the list that scrolls JUCE's inside it.
+class SliderPanel : public kf::ui::View, private kf::Timer
 {
 public:
     explicit SliderPanel (JsfxProcessor& p) : proc (p)
@@ -517,15 +507,16 @@ public:
             if (param == nullptr || ! ysfx_slider_is_initially_visible (p.effect(), (uint32_t) i)) continue;
             auto* row = rows.add (new Row());
             row->param = param;
-            row->name.setText (param->getName (64), dontSendNotification);
-            row->name.setColour (Label::textColourId, theme::textSecondary);
+            row->name.setText (param->getName (64));
+            row->name.setTextColour (theme::textSecondary);
             row->name.setFont (theme::font (theme::smallPoints));
-            content.addAndMakeVisible (row->name);
-            if (! param->choices().isEmpty())
+            row->name.setVisible (true);
+            content.add (row->name);
+            if (! param->choices().empty())
             {
-                row->list = std::make_unique<ComboBox>();
+                row->list = std::make_unique<theme::ComboBox>();
                 row->list->setTitle (param->getName (64));
-                for (int k = 0; k < param->choices().size(); ++k) row->list->addItem (param->choices()[k], k + 1);
+                for (int k = 0; k < (int) param->choices().size(); ++k) row->list->addItem (param->choices()[(size_t) k], k + 1);
                 row->list->onChange = [row]
                 {
                     const int k = row->list->getSelectedItemIndex();
@@ -534,22 +525,24 @@ public:
                     row->param->setValueNotifyingHost ((float) row->param->fromYsfx ((double) k));
                     row->param->endChangeGesture();
                 };
-                content.addAndMakeVisible (*row->list);
+                row->list->setVisible (true);
+                content.add (*row->list);
             }
             else
             {
-                row->knob = std::make_unique<Slider> (Slider::LinearHorizontal, Slider::TextBoxRight);
+                row->knob = std::make_unique<theme::Slider> (theme::Slider::LinearHorizontal, theme::Slider::TextBoxRight);
                 auto* s = row->knob.get();
                 s->setTitle (param->getName (64));
                 s->setRange (0.0, 1.0, 0.0);
-                s->setTextBoxStyle (Slider::TextBoxRight, false, theme::px (64), theme::px (20));
-                s->textFromValueFunction = [row] (double v) { return row->param->getText ((float) v, 0); };
-                s->valueFromTextFunction = [row] (const String& t) { return (double) row->param->getValueForText (t); };
+                s->setTextBoxStyle (theme::Slider::TextBoxRight, false, theme::px (64), theme::px (20));
+                s->textFromValueFunction = [row] (double v) { return kf::String (row->param->getText ((float) v, 0)); };
+                s->valueFromTextFunction = [row] (const kf::String& t) { return (double) row->param->getValueForText (t); };
                 s->setDoubleClickReturnValue (true, row->param->getDefaultValue());
                 s->onDragStart = [row] { row->param->beginChangeGesture(); };
                 s->onValueChange = [row] { if (! row->syncing) row->param->setValueNotifyingHost ((float) row->knob->getValue()); };
                 s->onDragEnd = [row] { row->param->endChangeGesture(); };
-                content.addAndMakeVisible (*s);
+                s->setVisible (true);
+                content.add (*s);
             }
         }
         // Folded or open (0154): the Drawers draw their own controls for these, so they start folded.
@@ -562,10 +555,10 @@ public:
             update();
             if (onFolded) onFolded();
         };
-        addAndMakeVisible (fold);
-        viewport.setViewedComponent (&content, false);
+        jucePart.add (fold);
+        viewport.setViewedComponent (&content);
         viewport.setScrollBarsShown (true, false);
-        addChildComponent (viewport);
+        jucePart.add (viewport, false);
         update();
         pull();
         startTimerHz (15);
@@ -579,25 +572,25 @@ public:
     {
         if (rows.isEmpty()) return 0;
         const int strip = theme::px (28);
-        return open ? strip + jmin (rows.size(), mostRows) * rowHeight() + theme::px (8) : strip;
+        return open ? strip + kf::smallest (rows.size(), mostRows) * rowHeight() + theme::px (8) : strip;
     }
 
-    void paint (Graphics& g) override { g.fillAll (theme::sunken); }
+    void paint (kf::draw::Canvas& canvas) override { Pen g (canvas); g.fillAll (theme::sunken); }
     void resized() override
     {
-        auto r = getLocalBounds().reduced (theme::px (8), 0);
+        auto r = uikf::area (*this).reduced (theme::px (8), 0);
         auto strip = r.removeFromTop (theme::px (28));
         fold.setBounds (strip.withSizeKeepingCentre (fold.idealWidth(), theme::px (22)).withX (strip.getX()));
         viewport.setBounds (r.withTrimmedBottom (theme::px (4)));
         const int w = viewport.getWidth() - (rows.size() > mostRows ? viewport.getScrollBarThickness() : 0);
-        content.setSize (jmax (0, w), rows.size() * rowHeight());
-        auto c = content.getLocalBounds();
-        const int nameWidth = jmin (theme::px (170), c.getWidth() / 3);
+        content.setSize (kf::largest (0, w), rows.size() * rowHeight());
+        auto c = uikf::area (content);
+        const int nameWidth = kf::smallest (theme::px (170), c.getWidth() / 3);
         for (auto* row : rows)
         {
             auto line = c.removeFromTop (rowHeight());
             row->name.setBounds (line.removeFromLeft (nameWidth));
-            if (row->list) row->list->setBounds (line.withSizeKeepingCentre (jmin (line.getWidth(), theme::px (220)), theme::px (22)).withX (line.getX()));
+            if (row->list) row->list->setBounds (line.withSizeKeepingCentre (kf::smallest (line.getWidth(), theme::px (220)), theme::px (22)).withX (line.getX()));
             if (row->knob) row->knob->setBounds (line);
         }
     }
@@ -606,21 +599,21 @@ private:
     struct Row
     {
         SliderParameter* param = nullptr;
-        Label name;
-        std::unique_ptr<Slider> knob;
-        std::unique_ptr<ComboBox> list;
+        theme::Label name;
+        std::unique_ptr<theme::Slider> knob;
+        std::unique_ptr<theme::ComboBox> list;
         bool syncing = false;
     };
     JsfxProcessor& proc;
-    OwnedArray<Row> rows;
-    Component content;
-    Viewport viewport;
+    kf::ui::View content;       // the sliders, one under another
+    kf::OwnedArray<Row> rows;       // after it: they go first
+    theme::Viewport viewport;   // Kalibre's own (0197 layer 4)
     theme::HouseButton fold { "Show Sliders", "REAPER's sliders for this effect. Each can be automated; a Drawer's window has the same controls." };
     bool open = true;
 
     void update()
     {
-        fold.setButtonText (open ? "Hide Sliders" : "Show Sliders (" + String (rows.size()) + ")");
+        fold.setButtonText (open ? "Hide Sliders" : "Show Sliders (" + kf::String (rows.size()) + ")");
         viewport.setVisible (open);
         resized();
     }
@@ -632,38 +625,38 @@ private:
         for (auto* row : rows)
         {
             row->syncing = true;
-            if (row->knob && ! row->knob->isMouseButtonDown()) row->knob->setValue (row->param->getValue(), dontSendNotification);
-            if (row->list) row->list->setSelectedItemIndex ((int) std::lround (row->param->toYsfx (row->param->getValue())), dontSendNotification);
+            if (row->knob && ! row->knob->isMouseButtonDown()) row->knob->setValue (row->param->getValue(), kf::ui::Slider::Notify::none);
+            if (row->list) row->list->setSelectedItemIndex ((int) std::lround (row->param->toYsfx (row->param->getValue())), kf::ui::ComboBox::Notify::none);
             row->syncing = false;
         }
     }
     void timerCallback() override { pull(); }
+    uikf::Children jucePart { *this };   // last: lets go of its JUCE controls first
 };
 
-class JsfxEditor : public AudioProcessorEditor, public DragAndDropTarget
+class JsfxEditor : public DevicePanel, public kf::ui::DropTarget
 {
 public:
     // A sound dragged from the browser's Sounds tab arrives as a dropped file,
     // as one from the Finder does (Transient Shuffler's samples, 0094).
-    bool isInterestedInDragSource (const SourceDetails& d) override
+    bool interestedInDrag (const kf::ui::DragItem& d) override
     {
-        return view != nullptr && d.description.toString().startsWith ("file:");
+        return view != nullptr && d.description.startsWith ("file:");
     }
 
-    void itemDropped (const SourceDetails& d) override
+    void dropped (const kf::ui::DragItem& d) override
     {
         if (! view) return;
-        const auto p = d.localPosition - view->getPosition();   // under the slider panel, when there is one
+        // Under the slider panel, when there is one: where the JSFX's own drawing is.
         // During Kalibre's own drag the mouse belongs to where it started, so the
-        // window hasn't followed it: told where it was let go first, so a JSFX that
-        // puts a file where it lands (Transient Shuffler's rows) puts it there.
-        const MouseEvent moved (Desktop::getInstance().getMainMouseSource(), p.toFloat(), ModifierKeys(), MouseInputSource::defaultPressure,
-                                0.0f, 0.0f, 0.0f, 0.0f, view.get(), view.get(), Time::getCurrentTime(), p.toFloat(), Time::getCurrentTime(), 0, false);
-        static_cast<MouseListener&> (*view).mouseMove (moved);
-        static_cast<FileDragAndDropTarget&> (*view).filesDropped ({ d.description.toString().fromFirstOccurrenceOf ("file:", false, false) }, p.x, p.y);
+        // window hasn't followed it: told where it was let go, so a JSFX that puts
+        // a file where it lands (Transient Shuffler's rows) puts it there.
+        const kf::draw::Point p { d.at.x - view->bounds().x, d.at.y - view->bounds().y };
+        view->filesDropped ({ d.description.fromFirstOccurrenceOf ("file:", false, false) }, kf::draw::Point { (float) kf::roundToInt (p.x), (float) kf::roundToInt (p.y) });
     }
 
-    explicit JsfxEditor (JsfxProcessor& p) : AudioProcessorEditor (p), proc (p)
+    // `held` is the JSFX as the engine holds it (its DeviceInstance), `p` the JSFX itself.
+    JsfxEditor (DeviceInstance& held, JsfxProcessor& p) : DevicePanel (held), proc (p)
     {
         const auto& s = p.specification();
         uint32_t dim[2] { (uint32_t) s.minWidth, (uint32_t) s.minHeight };
@@ -677,33 +670,39 @@ public:
                 setResizeLimits (proc.specification().minWidth, proc.specification().minHeight + panelHeight(), 4096, 4096);
                 setSize (getWidth(), drawing + panelHeight());
             };
-            view = std::make_unique<YsfxGraphicsView>();
-            view->setEffect (p.effect());
+            view = std::make_unique<JsfxView>();   // Kalibre's own (0199 layer 7, piece 6, step 9)
             addAndMakeVisible (*view);
+            view->setEffect (p.effect());
             ysfx_get_gfx_dim (p.effect(), dim);
         }
         else
         {
-            message.setText (p.loadError(), dontSendNotification);
-            message.setJustificationType (Justification::centred);
-            message.setColour (Label::textColourId, Colour (0xffdde1e7));
+            message.setText (p.loadError());
+            message.setJustificationType (kf::draw::centred);
+            message.setTextColour (theme::text);
             addAndMakeVisible (message);
         }
         const int top = panelHeight();
-        const int w = p.editorWidth > 0 ? p.editorWidth : (int) jmax<uint32_t> (dim[0], (uint32_t) s.minWidth);
-        drawingHeight = p.editorHeight > 0 ? p.editorHeight : (int) jmax<uint32_t> (dim[1], (uint32_t) s.minHeight);
+        const int w = p.editorWidth > 0 ? p.editorWidth : (int) kf::largest<uint32_t> (dim[0], (uint32_t) s.minWidth);
+        drawingHeight = p.editorHeight > 0 ? p.editorHeight : (int) kf::largest<uint32_t> (dim[1], (uint32_t) s.minHeight);
         const int h = drawingHeight + top;
         setResizable (true, false);
         setResizeLimits (s.minWidth, s.minHeight + top, 4096, 4096);
         setSize (w, h);
     }
 
-    void paint (Graphics& g) override { g.fillAll (Colour (proc.specification().background)); }
+    void paint (kf::draw::Canvas& c) override
+    {
+        c.setColour (theme::deviceColour (kf::draw::Colour (proc.specification().background)));
+        c.fillAll();
+    }
+    // Another theme (0132): the words in it.
+    void themeChanged() override { message.setTextColour (theme::text); }
     void resized() override
     {
         auto r = getLocalBounds();
-        if (sliders && sliders->count() > 0) sliders->setBounds (r.removeFromTop (panelHeight()));
-        if (view) view->setBounds (r);
+        if (sliders && sliders->count() > 0) sliders->setBounds (r.removeFromTop (panelHeight()).toFloat());
+        if (view) view->setBounds (r.toFloat());
         drawingHeight = r.getHeight();
         message.setBounds (getLocalBounds().reduced (24));
     }
@@ -712,13 +711,15 @@ public:
 
 private:
     JsfxProcessor& proc;
-    std::unique_ptr<SliderPanel> sliders;
-    std::unique_ptr<YsfxGraphicsView> view;
+    std::unique_ptr<SliderPanel> sliders;   // Kalibre's own view (0197)
+    std::unique_ptr<JsfxView> view;   // the JSFX's own drawing, Kalibre's own view
     int drawingHeight = 0;   // the JSFX's own window, under the sliders
-    Label message;
+    theme::Label message;
 };
 
-AudioProcessorEditor* JsfxProcessor::createEditor() { return new JsfxEditor (*this); }
+
+// Its panel, for every JSFX (its device asks for it by kind).
+const bool jsfxPanel = (DeviceInstance::setPanel<JsfxProcessor> ([] (DeviceInstance& held, JsfxProcessor& p) -> DevicePanel* { return new JsfxEditor (held, p); }), true);
 
 JsfxExport exportHandler;
 
@@ -731,17 +732,17 @@ int exportBuffer (void* fx, const double* interleaved, long long frames, int cha
         for (auto* p : live) if (p->effect() == fx) owner = p;
     }
     if (! owner || frames <= 0 || channels <= 0) return 0;
-    auto buffer = std::make_shared<AudioBuffer<float>> (jmin (channels, 2), (int) frames);
+    auto buffer = std::make_shared<kf::audio::Buffer<float>> (kf::smallest (channels, 2), (int) frames);
     for (int c = 0; c < buffer->getNumChannels(); ++c)
         for (int i = 0; i < (int) frames; ++i)
             buffer->setSample (c, i, (float) interleaved[(size_t) i * (size_t) channels + (size_t) c]);
-    MessageManager::callAsync ([owner, buffer, rate]
+    kf::messages::post ([owner, buffer, rate]
     {
         {
             const std::lock_guard<std::mutex> g (liveLock);
             if (std::find (live.begin(), live.end(), owner) == live.end()) return;   // gone since
         }
-        if (exportHandler) exportHandler (*owner, *buffer, rate);
+        if (exportHandler && owner->holder != nullptr) exportHandler (*owner->holder, *buffer, rate);
     });
     return 1;
 }
@@ -754,7 +755,7 @@ namespace
 double placementOf (void* fx, double* chain, double* flags)
 {
     JsfxProcessor* p = running != nullptr && (void*) running->effect() == fx ? running : nullptr;
-    if (p == nullptr && ! MessageManager::existsAndIsCurrentThread()) return 0;
+    if (p == nullptr && ! kf::messages::isThisTheMessageThread()) return 0;
     if (p == nullptr)
     {
         const std::lock_guard<std::mutex> g (liveLock);
@@ -769,25 +770,25 @@ double placementOf (void* fx, double* chain, double* flags)
 const bool placementHooked = (kalibre_get_host_placement = &placementOf, true);
 } // namespace
 
-void setJsfxPlacement (AudioPluginInstance& p, int track, int chain)
+void setJsfxPlacement (DeviceInstance& p, int track, int chain)
 {
-    ignoreUnused (placementHooked);
-    if (auto* j = dynamic_cast<JsfxProcessor*> (&p))
+    kf::ignoreUnused (placementHooked);
+    if (auto* j = kfOf<JsfxProcessor> (&p))
     {
         j->placeTrack = track;
         j->placeChain = chain;
     }
 }
 
-String jsfxLoadError (AudioPluginInstance& p)
+kf::String jsfxLoadError (DeviceInstance& p)
 {
-    auto* j = dynamic_cast<JsfxProcessor*> (&p);
-    return j != nullptr ? j->loadError() : String();
+    auto* j = kfOf<JsfxProcessor> (&p);
+    return j != nullptr ? j->loadError() : kf::String();
 }
 
-int jsfxPlacement (AudioPluginInstance& p)
+int jsfxPlacement (DeviceInstance& p)
 {
-    auto* j = dynamic_cast<JsfxProcessor*> (&p);
+    auto* j = kfOf<JsfxProcessor> (&p);
     return j != nullptr ? j->placeTrack.load() : -100;
 }
 
@@ -797,16 +798,16 @@ void setJsfxExportHandler (JsfxExport handler)
     kalibre_export_buffer_to_project = &exportBuffer;
 }
 
-double* jsfxGmem (const String& name, unsigned int index)
+double* jsfxGmem (const kf::String& name, unsigned int index)
 {
     const std::lock_guard<std::mutex> g (liveLock);
     for (auto* p : live)
-        if (auto* fx = p->effect(); fx && String (get_gmem_identifier (fx)) == name)
+        if (auto* fx = p->effect(); fx && kf::String (get_gmem_identifier (fx)) == name)
             if (auto** blocks = get_gmem_address (fx)) return __NSEEL_RAMAllocGMEM ((double***) blocks, index);
     return nullptr;
 }
 
-bool jsfxSliderValue (AudioProcessorParameter& p, double& value, double& min, double& max)
+bool jsfxSliderValue (kf::audio::Parameter& p, double& value, double& min, double& max)
 {
     auto* s = dynamic_cast<SliderParameter*> (&p);
     if (! s) return false;
@@ -816,7 +817,7 @@ bool jsfxSliderValue (AudioProcessorParameter& p, double& value, double& min, do
     return true;
 }
 
-bool setJsfxSlider (AudioProcessorParameter& p, double value)
+bool setJsfxSlider (kf::audio::Parameter& p, double value)
 {
     auto* s = dynamic_cast<SliderParameter*> (&p);
     if (! s) return false;
@@ -825,33 +826,46 @@ bool setJsfxSlider (AudioProcessorParameter& p, double value)
     return true;
 }
 
-double jsfxVariable (AudioPluginInstance& p, const char* name)
+ysfx_s* jsfxEffect (DeviceInstance& p)
 {
-    auto* j = dynamic_cast<JsfxProcessor*> (&p);
+    auto* j = kfOf<JsfxProcessor> (&p);
+    return j != nullptr ? j->effect() : nullptr;
+}
+
+double jsfxVariable (DeviceInstance& p, const char* name)
+{
+    auto* j = kfOf<JsfxProcessor> (&p);
     if (! j || ! j->effect()) return 0.0;
     // A name the effect hasn't got is 0 (ysfx_read_var would read through nothing).
     const auto* v = ysfx_find_var (j->effect(), name);
     return v != nullptr ? (double) *v : 0.0;
 }
 
-double jsfxMemory (AudioPluginInstance& p, unsigned int address)
+double jsfxMemory (DeviceInstance& p, unsigned int address)
 {
-    auto* j = dynamic_cast<JsfxProcessor*> (&p);
+    auto* j = kfOf<JsfxProcessor> (&p);
     return j && j->effect() ? (double) ysfx_read_vmem_single (j->effect(), address) : 0.0;
 }
 
-String jsfxIdOf (AudioPluginInstance& p)
+kf::String jsfxIdOf (DeviceInstance& p)
 {
-    if (auto* j = dynamic_cast<JsfxProcessor*> (&p)) return j->specification().id;
+    if (auto* j = kfOf<JsfxProcessor> (&p)) return j->specification().id;
     return {};
 }
 
-std::unique_ptr<AudioPluginInstance> makeJsfx (const PluginRef& ref)
+std::unique_ptr<DeviceInstance> makeJsfx (const PluginRef& ref)
 {
-    const String id (ref.identifier);
+    const kf::String id (ref.identifier);
     if (! id.startsWith ("jsfx:")) return nullptr;
     for (auto& s : jsfxDevices())
-        if (id.fromFirstOccurrenceOf (":", false, false) == s.id) return std::make_unique<JsfxProcessor> (s);
+        if (id.fromFirstOccurrenceOf (":", false, false) == s.id)
+        {
+            auto j = std::make_unique<JsfxProcessor> (s);
+            auto* raw = j.get();
+            auto held = std::make_unique<DeviceInstance> (std::move (j));
+            raw->holder = held.get();
+            return held;
+        }
     return nullptr;
 }
 

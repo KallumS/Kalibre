@@ -17,11 +17,11 @@ bool setEnabled (bool on)
     return (session.enabled == YES) == on;
 }
 
-juce::String sessionName()
+kf::String sessionName()
 {
     MIDINetworkSession* session = [MIDINetworkSession defaultSession];
     if (session == nil || ! session.enabled) return {};
-    return juce::String::fromUTF8 ([session.networkName UTF8String]);
+    return kf::String ([session.networkName UTF8String]);
 }
 } // namespace kal::networkmidi
 
@@ -29,10 +29,10 @@ juce::String sessionName()
 namespace kal::networkmidi
 {
 bool ownPort() { return false; }
-juce::String portName() { return {}; }
+kf::String portName() { return {}; }
 int peers() { return 0; }
 int port() { return 0; }
-void setReceiver (std::function<void (const juce::MidiMessage&)>) {}
-void sendAt (const juce::MidiMessage&, double) {}
+void setReceiver (std::function<void (const kf::midi::Message&)>) {}
+void sendAt (const kf::midi::Message&, double) {}
 bool setEnabledOn (bool on, int) { return setEnabled (on); }
 } // namespace kal::networkmidi

@@ -1,0 +1,287 @@
+== opened
+size 468x260
+words 'Level' placed 34 @20,0 100x40
+words '' placed 33 @418,0 50x40
+slider 0.000000 of 0..1 by 0.00000000 default 0.000000 @126,10 212x20
+words '0%' placed 36 @338,10 80x20
+words 'Oscillator' placed 33 @20,40 448x20
+words 'Wave' placed 34 @40,60 100x40
+words '' placed 33 @418,60 50x40
+menu |Sine|Triangle|Saw|Square chosen 0 @148,70 270x20
+words 'Sync' placed 34 @40,100 100x40
+words '' placed 33 @418,100 50x40
+button 'Free' down edges 2 @148,108 80x24
+button 'Synced' up edges 1 @228,108 80x24
+words 'Fine' placed 33 @40,140 428x20
+words 'Detune' placed 34 @60,160 100x40
+words '' placed 33 @418,160 50x40
+slider 0.000000 of 0..1 by 0.00000000 default 0.000000 @166,170 172x20
+words '0%' placed 36 @338,170 80x20
+words 'Odd Words' placed 34 @20,200 100x40
+words '' placed 33 @418,200 50x40
+slider 0.000000 of 0..1 by 0.25000000 default 0.000000 @126,210 212x20
+words 'A' placed 36 @338,210 80x20
+== every row
+size 468x520
+words 'Level' placed 34 @20,0 100x40
+words '' placed 33 @418,0 50x40
+slider 0.000000 of 0..1 by 0.00000000 default 0.000000 @126,10 212x20
+words '0%' placed 36 @338,10 80x20
+words 'Oscillator' placed 33 @20,40 448x20
+words 'Wave' placed 34 @40,60 100x40
+words '' placed 33 @418,60 50x40
+menu |Sine|Triangle|Saw|Square chosen 0 @148,70 270x20
+words 'Sync' placed 34 @40,100 100x40
+words '' placed 33 @418,100 50x40
+button 'Free' down edges 2 @148,108 80x24
+button 'Synced' up edges 1 @228,108 80x24
+words 'Fine' placed 33 @40,140 428x20
+words 'Detune' placed 34 @60,160 100x40
+words '' placed 33 @418,160 50x40
+slider 0.000000 of 0..1 by 0.00000000 default 0.000000 @166,170 172x20
+words '0%' placed 36 @338,170 80x20
+words 'Odd Words' placed 34 @20,200 100x40
+words '' placed 33 @418,200 50x40
+slider 0.000000 of 0..1 by 0.25000000 default 0.000000 @126,210 212x20
+words 'A' placed 36 @338,210 80x20
+== control 0 used
+button
+0.00000
+0.00000
+0.00000
+0.00000
+0.00000
+size 468x520
+words 'Level' placed 34 @20,0 100x40
+words '' placed 33 @418,0 50x40
+slider 0.000000 of 0..1 by 0.00000000 default 0.000000 @126,10 212x20
+words '0%' placed 36 @338,10 80x20
+words 'Oscillator' placed 33 @20,40 448x20
+words 'Wave' placed 34 @40,60 100x40
+words '' placed 33 @418,60 50x40
+menu |Sine|Triangle|Saw|Square chosen 0 @148,70 270x20
+words 'Sync' placed 34 @40,100 100x40
+words '' placed 33 @418,100 50x40
+button 'Free' down edges 2 @148,108 80x24
+button 'Synced' up edges 1 @228,108 80x24
+words 'Fine' placed 33 @40,140 428x20
+words 'Detune' placed 34 @60,160 100x40
+words '' placed 33 @418,160 50x40
+slider 0.000000 of 0..1 by 0.00000000 default 0.000000 @166,170 172x20
+words '0%' placed 36 @338,170 80x20
+words 'Odd Words' placed 34 @20,200 100x40
+words '' placed 33 @418,200 50x40
+slider 0.000000 of 0..1 by 0.25000000 default 0.000000 @126,210 212x20
+words 'A' placed 36 @338,210 80x20
+== control 1 used
+button
+begin 2
+value 2 1.00000
+end 2
+0.00000
+0.00000
+1.00000
+0.00000
+0.00000
+size 468x520
+words 'Level' placed 34 @20,0 100x40
+words '' placed 33 @418,0 50x40
+slider 0.000000 of 0..1 by 0.00000000 default 0.000000 @126,10 212x20
+words '0%' placed 36 @338,10 80x20
+words 'Oscillator' placed 33 @20,40 448x20
+words 'Wave' placed 34 @40,60 100x40
+words '' placed 33 @418,60 50x40
+menu |Sine|Triangle|Saw|Square chosen 0 @148,70 270x20
+words 'Sync' placed 34 @40,100 100x40
+words '' placed 33 @418,100 50x40
+button 'Free' up edges 2 @148,108 80x24
+button 'Synced' down edges 1 @228,108 80x24
+words 'Fine' placed 33 @40,140 428x20
+words 'Detune' placed 34 @60,160 100x40
+words '' placed 33 @418,160 50x40
+slider 0.000000 of 0..1 by 0.00000000 default 0.000000 @166,170 172x20
+words '0%' placed 36 @338,170 80x20
+words 'Odd Words' placed 34 @20,200 100x40
+words '' placed 33 @418,200 50x40
+slider 0.000000 of 0..1 by 0.25000000 default 0.000000 @126,210 212x20
+words 'A' placed 36 @338,210 80x20
+== control 2 used
+menu
+begin 1
+value 1 0.33333
+end 1
+0.00000
+0.33333
+0.00000
+0.00000
+0.00000
+size 468x520
+words 'Level' placed 34 @20,0 100x40
+words '' placed 33 @418,0 50x40
+slider 0.000000 of 0..1 by 0.00000000 default 0.000000 @126,10 212x20
+words '0%' placed 36 @338,10 80x20
+words 'Oscillator' placed 33 @20,40 448x20
+words 'Wave' placed 34 @40,60 100x40
+words '' placed 33 @418,60 50x40
+menu |Sine|Triangle|Saw|Square chosen 1 @148,70 270x20
+words 'Sync' placed 34 @40,100 100x40
+words '' placed 33 @418,100 50x40
+button 'Free' down edges 2 @148,108 80x24
+button 'Synced' up edges 1 @228,108 80x24
+words 'Fine' placed 33 @40,140 428x20
+words 'Detune' placed 34 @60,160 100x40
+words '' placed 33 @418,160 50x40
+slider 0.000000 of 0..1 by 0.00000000 default 0.000000 @166,170 172x20
+words '0%' placed 36 @338,170 80x20
+words 'Odd Words' placed 34 @20,200 100x40
+words '' placed 33 @418,200 50x40
+slider 0.000000 of 0..1 by 0.25000000 default 0.000000 @126,210 212x20
+words 'A' placed 36 @338,210 80x20
+== control 3 used
+slider
+begin 0
+value 0 0.73000
+end 0
+0.73000
+0.00000
+0.00000
+0.00000
+0.00000
+size 468x520
+words 'Level' placed 34 @20,0 100x40
+words '' placed 33 @418,0 50x40
+slider 0.730000 of 0..1 by 0.00000000 default 0.000000 @126,10 212x20
+words '73%' placed 36 @338,10 80x20
+words 'Oscillator' placed 33 @20,40 448x20
+words 'Wave' placed 34 @40,60 100x40
+words '' placed 33 @418,60 50x40
+menu |Sine|Triangle|Saw|Square chosen 0 @148,70 270x20
+words 'Sync' placed 34 @40,100 100x40
+words '' placed 33 @418,100 50x40
+button 'Free' down edges 2 @148,108 80x24
+button 'Synced' up edges 1 @228,108 80x24
+words 'Fine' placed 33 @40,140 428x20
+words 'Detune' placed 34 @60,160 100x40
+words '' placed 33 @418,160 50x40
+slider 0.000000 of 0..1 by 0.00000000 default 0.000000 @166,170 172x20
+words '0%' placed 36 @338,170 80x20
+words 'Odd Words' placed 34 @20,200 100x40
+words '' placed 33 @418,200 50x40
+slider 0.000000 of 0..1 by 0.25000000 default 0.000000 @126,210 212x20
+words 'A' placed 36 @338,210 80x20
+== control 4 used
+slider
+begin 3
+value 3 0.73000
+end 3
+0.00000
+0.00000
+0.00000
+0.73000
+0.00000
+size 468x520
+words 'Level' placed 34 @20,0 100x40
+words '' placed 33 @418,0 50x40
+slider 0.000000 of 0..1 by 0.00000000 default 0.000000 @126,10 212x20
+words '0%' placed 36 @338,10 80x20
+words 'Oscillator' placed 33 @20,40 448x20
+words 'Wave' placed 34 @40,60 100x40
+words '' placed 33 @418,60 50x40
+menu |Sine|Triangle|Saw|Square chosen 0 @148,70 270x20
+words 'Sync' placed 34 @40,100 100x40
+words '' placed 33 @418,100 50x40
+button 'Free' down edges 2 @148,108 80x24
+button 'Synced' up edges 1 @228,108 80x24
+words 'Fine' placed 33 @40,140 428x20
+words 'Detune' placed 34 @60,160 100x40
+words '' placed 33 @418,160 50x40
+slider 0.730000 of 0..1 by 0.00000000 default 0.000000 @166,170 172x20
+words '73%' placed 36 @338,170 80x20
+words 'Odd Words' placed 34 @20,200 100x40
+words '' placed 33 @418,200 50x40
+slider 0.000000 of 0..1 by 0.25000000 default 0.000000 @126,210 212x20
+words 'A' placed 36 @338,210 80x20
+== control 5 used
+slider
+begin 4
+value 4 0.75000
+end 4
+0.00000
+0.00000
+0.00000
+0.00000
+0.75000
+size 468x520
+words 'Level' placed 34 @20,0 100x40
+words '' placed 33 @418,0 50x40
+slider 0.000000 of 0..1 by 0.00000000 default 0.000000 @126,10 212x20
+words '0%' placed 36 @338,10 80x20
+words 'Oscillator' placed 33 @20,40 448x20
+words 'Wave' placed 34 @40,60 100x40
+words '' placed 33 @418,60 50x40
+menu |Sine|Triangle|Saw|Square chosen 0 @148,70 270x20
+words 'Sync' placed 34 @40,100 100x40
+words '' placed 33 @418,100 50x40
+button 'Free' down edges 2 @148,108 80x24
+button 'Synced' up edges 1 @228,108 80x24
+words 'Fine' placed 33 @40,140 428x20
+words 'Detune' placed 34 @60,160 100x40
+words '' placed 33 @418,160 50x40
+slider 0.000000 of 0..1 by 0.00000000 default 0.000000 @166,170 172x20
+words '0%' placed 36 @338,170 80x20
+words 'Odd Words' placed 34 @20,200 100x40
+words '' placed 33 @418,200 50x40
+slider 0.750000 of 0..1 by 0.25000000 default 0.000000 @126,210 212x20
+words 'B' placed 36 @338,210 80x20
+== control 6 used
+nothing
+0.00000
+0.00000
+0.00000
+0.00000
+0.00000
+size 468x520
+words 'Level' placed 34 @20,0 100x40
+words '' placed 33 @418,0 50x40
+slider 0.000000 of 0..1 by 0.00000000 default 0.000000 @126,10 212x20
+words '0%' placed 36 @338,10 80x20
+words 'Oscillator' placed 33 @20,40 448x20
+words 'Wave' placed 34 @40,60 100x40
+words '' placed 33 @418,60 50x40
+menu |Sine|Triangle|Saw|Square chosen 0 @148,70 270x20
+words 'Sync' placed 34 @40,100 100x40
+words '' placed 33 @418,100 50x40
+button 'Free' down edges 2 @148,108 80x24
+button 'Synced' up edges 1 @228,108 80x24
+words 'Fine' placed 33 @40,140 428x20
+words 'Detune' placed 34 @60,160 100x40
+words '' placed 33 @418,160 50x40
+slider 0.000000 of 0..1 by 0.00000000 default 0.000000 @166,170 172x20
+words '0%' placed 36 @338,170 80x20
+words 'Odd Words' placed 34 @20,200 100x40
+words '' placed 33 @418,200 50x40
+slider 0.000000 of 0..1 by 0.25000000 default 0.000000 @126,210 212x20
+words 'A' placed 36 @338,210 80x20
+== changed elsewhere
+size 468x520
+words 'Level' placed 34 @20,0 100x40
+words '' placed 33 @418,0 50x40
+slider 1.000000 of 0..1 by 0.00000000 default 0.000000 @126,10 212x20
+words '100%' placed 36 @338,10 80x20
+words 'Oscillator' placed 33 @20,40 448x20
+words 'Wave' placed 34 @40,60 100x40
+words '' placed 33 @418,60 50x40
+menu |Sine|Triangle|Saw|Square chosen 3 @148,70 270x20
+words 'Sync' placed 34 @40,100 100x40
+words '' placed 33 @418,100 50x40
+button 'Free' up edges 2 @148,108 80x24
+button 'Synced' down edges 1 @228,108 80x24
+words 'Fine' placed 33 @40,140 428x20
+words 'Detune' placed 34 @60,160 100x40
+words '' placed 33 @418,160 50x40
+slider 1.000000 of 0..1 by 0.00000000 default 0.000000 @166,170 172x20
+words '100%' placed 36 @338,170 80x20
+words 'Odd Words' placed 34 @20,200 100x40
+words '' placed 33 @418,200 50x40
+slider 1.000000 of 0..1 by 0.25000000 default 0.000000 @126,210 212x20
+words 'B' placed 36 @338,210 80x20

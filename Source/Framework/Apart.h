@@ -196,13 +196,18 @@ std::string thisProgram();
 struct alignas (64) Header
 {
     static constexpr uint32_t expectedMagic = 0x4b414c42;   // "KALB"
-    static constexpr uint32_t currentVersion = 1;
+    static constexpr uint32_t currentVersion = 2;
 
     uint32_t magic = 0, version = 0;
     std::atomic<uint32_t> request { 0 };   // written by Kalibre: the call's number
     std::atomic<uint32_t> answer { 0 };    // written by the helper: the number it has answered
     std::atomic<uint32_t> helperReady { 0 };
     std::atomic<uint32_t> stop { 0 };      // Kalibre asks the helper to end
+    // Each side says when it's asleep, waiting for the other: only then is it rung.
+    // A ring costs the ringer ~11 us on the Mac (the system wakes the sleeper), and
+    // 64 plug-ins apart at 64-sample blocks rang 64 times a block (layer 5).
+    std::atomic<uint32_t> helperAsleep { 0 };
+    std::atomic<uint32_t> kalibreAsleep { 0 };
 };
 static_assert (std::atomic<uint32_t>::is_always_lock_free, "the header's numbers must work across processes");
 static_assert (sizeof (Header) == 64);
@@ -241,12 +246,19 @@ public:
     Result call (int64_t deadlineMicros, int64_t spinMicros = 20);
     uint32_t lastCall() const { return number; }
 
+    // Whether the last call has been answered. A line whose request and answer share memory
+    // (the control line) mustn't be written again until it has: the late answer would land
+    // over the next request. `catchUp` waits for it, up to `deadlineMicros`, as `call` does.
+    bool answered() const { return header.answer.load (std::memory_order_acquire) == number; }
+    Result catchUp (int64_t deadlineMicros);
+
     // Not on the audio thread: waits until the helper says it's ready, or has gone.
     Result waitForHelper (int64_t timeoutMicros);
     // Asks the helper to end (it finishes the call it's in).
     void askToStop();
 
 private:
+    Result await (int64_t deadlineMicros, int64_t spinMicros);
     Header& header;
     Doorbell& toHelper;
     Doorbell& toKalibre;
@@ -267,6 +279,9 @@ public:
     void answered();
     // Once, when the helper is ready for calls.
     void ready();
+    // Whether Kalibre's side of the memory is the same channel as this one (its magic and
+    // version): a helper from another build of Kalibre won't answer.
+    bool agrees() const { return header.magic == Header::expectedMagic && header.version == Header::currentVersion; }
 
 private:
     Header& header;

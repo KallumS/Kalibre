@@ -7,6 +7,10 @@ plan. Each stage gets a decision record when it starts: stage 0 is 0191.
 The framework's own manual, a page for every part and where to look when
 something breaks, is [`docs/framework/`](../framework/README.md).
 
+JUCE has been gone since 20 December (stage 6, 0199): the build no longer
+downloads it and no code uses it. What Kalibre depended on, below, is as
+measured on 11 December, before stage 0.
+
 ## What Kalibre depends on today
 
 Measured on the 11 December `main`:
@@ -37,17 +41,17 @@ And the other libraries, fetched by CMake or carried in `ThirdParty/`:
 
 | Library | What it does in Kalibre | Licence | Recommendation |
 | --- | --- | --- | --- |
-| VST3 SDK (inside JUCE) | The VST3 standard | | **Keep**: it's the standard plug-ins are written to. Host it with Kalibre's own code instead of JUCE's |
+| VST3 SDK 3.8 (`ThirdParty/vst3sdk`, from the copy JUCE carried) | The VST3 standard | MIT | **Keep**: it's the standard plug-ins are written to. Hosted with Kalibre's own code since 0199 |
 | CLAP SDK 1.2.9 | The CLAP standard (Kalibre already hosts it itself, 0021) | MIT | **Keep**: a standard, headers only |
-| ARA SDK 2.3.0 | The ARA standard | | **Keep**: a standard. Host it with Kalibre's own code |
+| ARA SDK 2.3.0 | The ARA standard | Apache-2.0 | **Keep**: a standard. Hosted with Kalibre's own code since 0199 |
 | Audio Units (Apple's) | The AU standard | Apple's | **Keep**: part of macOS |
-| Ableton Link 4.1.1 | Tempo shared with other apps on the network | | **Keep**: it must match Ableton's own exactly to be any use |
-| Signalsmith Stretch 1.4.0 | Time-stretch and pitch-shift (warping) | | **Keep for now**: among the best there is; replace only if Kalibre's own is measured better |
+| Ableton Link 4.1.1 | Tempo shared with other apps on the network | GPL-2.0 or later | **Keep**: it must match Ableton's own exactly to be any use |
+| Signalsmith Stretch 1.4.0 | Time-stretch and pitch-shift (warping) | MIT | **Keep**: among the best there is, and 1.4.0 is its newest (21 December: one commit since, its helper library's version). Kalibre's use of it mended that day: sounds had come about 60 ms late (`Warp.cpp`, Signalsmith's own way of starting a sound) |
 | ysfx | Runs the JSFX devices (0066) | Apache-2.0 | **Keep**: a replacement means writing a JSFX compiler, for nothing the musician would notice |
 | Dear ImGui 1.91.9b | The Lua tools' windows (0068), as REAPER's tools expect | MIT | **Keep**: the tools are written to its API |
 | Lua 5.4 | Scripts and tools (0019) | MIT | **Keep** |
-| nlohmann/json | JSON in Core | MIT | **Replace later, maybe**: a small Kalibre reader and writer would be faster to compile; little else gained |
-| shine | MP3 export | LGPL | **Replace in stage 4**, or keep; the only LGPL part |
+| nlohmann/json | JSON in Core | MIT | **Keep** (the musician, 21 December): replacing it would be a stage of its own (30 files, the song file written through it) for a few seconds of build time |
+| shine | MP3 export | LGPL (used as GPL, section 3) | **Replaced** (20 December, 0200): Kalibre's own encoder, written again after shine's (`kf::audio::Mp3Encoder`), writes its bytes exactly; shine is no longer downloaded, its authors credited in Licences.txt |
 | Instant Virtual Instrument, ScaleView | Devices from the family (0067, 0093) | GPL-3.0 | Kalibre's own family's code already |
 
 So "independence" really means: **JUCE replaced by a Kalibre framework**,
@@ -93,11 +97,12 @@ of doing anything in the stages below, and each has its measures in
 KalibreBench ([`docs/framework/benchmark.md`](../framework/benchmark.md)):
 
 - **Nothing lost, nothing worse.** No stage takes away a feature, changes
-  a sound, or makes anything slower or heavier. Each part runs beside
-  JUCE's behind a switch; CI runs the tests and the benchmark both ways;
-  each part's page keeps a list of every feature it touches and how each
-  is checked (`docs/framework/README.md`, "Proving parity"). Kalibre's own
-  becomes the default only when every row passes.
+  a sound, or makes anything slower or heavier. Each part ran beside
+  JUCE's behind a switch, and CI ran the tests and the benchmark both ways,
+  until JUCE went (0199); since then the tests hold Kalibre to JUCE's
+  answers kept as files. Each part's page keeps a list of every feature it
+  touches and how each is checked (`docs/framework/README.md`, "Proving
+  parity"). Kalibre's own became the default only when every row passed.
 
 - **Hundreds of tracks.** Work grows with what changed, not with the song:
   an edit to one track brings only that track's part of the engine up to
@@ -162,7 +167,19 @@ devices null exactly against JUCE's way. Layer 3, its window, is done:
 the helper's window kept over Kalibre's place for it. Layer 4, crashes, is
 done: the message line names the plug-in that stopped and why, Load Again
 brings it back as it was, and its helper writes a report naming it.
-
+Layer 5, speed: the graph lends a helper's wait to other work, an
+automated block goes in one call, helpers join the Mac's audio workgroup;
+one helper each (the musician's choice). Layer 6: Kalibre's own VST3 and AU
+hosting (behind `KALIBRE_OWN_HOSTING` at first; the only hosting since
+0199, layer 7, piece 5c). Layer 7 (12 December): ARA apart,
+its session in the helper. Most rows of the parity list now have a test
+both ways (not yet: typed keys passed back, state versions and presets
+apart, CLAP), and CI runs every app test again with plug-ins apart and
+Kalibre's own hosting. Still open: CLAP and AU
+apart with a plug-in the build makes; Linux's pictures of a window in a
+helper; and speed at small blocks (64 synths at 64 samples: 8% in Kalibre,
+77% apart; the floor for a helper each is about 14%,
+[plugins-apart.md](../framework/plugins-apart.md), Speed).
 
 Each plug-in (or each player, as the musician chooses) runs in a helper
 process, as the scanner already does (0047); sound and MIDI pass through
@@ -180,7 +197,27 @@ have them); the time per block no more than a few percent higher. Plug-ins
 that must share a process (ARA, multi-output players feeding others) can be
 grouped into one helper.
 
-### Stage 2. The engine's own (L)
+### Stage 2. The engine's own (L): built 12 December (0193)
+
+Designed in decision 0193, in six layers, followed in
+[`docs/framework/graph.md`](../framework/graph.md). Layer 1, the graph's
+shape (order, delays, what's heard), is Kalibre's own and in use. Layer 2
+built behind `KALIBRE_OWN_GRAPH`: Kalibre holds, prepares and plays the
+graph's parts, and a change while playing isn't heard. Layer 3 done: a
+change remakes only what it touched (a note moved in a 2,000-track song,
+25 ms to 5 ms). Layer 4 done: automation costs a third
+of what it did, and modulators glide. Layer 5 done: each block's MIDI room
+made beforehand from the song (`kf::events`), so a dense burst no longer
+makes the audio thread ask for memory (a test counts every allocation there:
+none); the nodes still take JUCE's buffer types until stage 3. Layer 6
+built, behind `KALIBRE_OWN_DEVICES`: on the Mac, Kalibre's own
+CoreAudio (`kf::coreaudio`: the same devices, sizes, latency and workgroup
+as JUCE's, an input on another device joined, devices followed in and out)
+and CoreMIDI (`kf::coremidi`); on Linux, ALSA and JACK (`kf::alsa`,
+`kf::jack`) and ALSA's MIDI (`kf::alsamidi`); on Windows, WASAPI's three
+ways (`kf::wasapi`, tested on CI through a virtual sound card) and WinMM's
+MIDI (`kf::winmidi`). Each became the default as its parity list went
+green (0199), and JUCE's way went with JUCE (0199, layer 7).
 
 - **The graph**: Kalibre's own nodes, connections and delay compensation,
   built off the audio thread and swapped in whole (`Swap`), so adding a
@@ -202,21 +239,39 @@ than JUCE's, at 64 samples; a rebuild never heard.
 
 ### Stage 3. The foundation types (M, mostly mechanical)
 
+Begun 12 December, once stage 2 was green on every system: the design is
+0194 (six layers, measured first; `tools/juce_uses.py` counts what's left:
+4,950 uses of JUCE's foundation types to begin with). Layers 2 to 5,
+`kf::String`, `kf::File`, threads, timers and messages, and XML, JSON and
+device state, are built and proved against JUCE's. Layer 6 moved the
+code onto them, every built-in device's state first; what was left went
+in stage 6 (0199).
+
 `kf::String` (UTF-8, as Core's `std::string` is), files and folders,
 threads, timers and the message loop, JSON and XML. Core's own types meet
 the App's without conversions. Done file by file, a folder per pull request.
 Measure: build time, and the app tests.
 
-### Stage 4. Audio files (M)
+### Stage 4. Audio files (M): done 13 December (0195)
 
 WAV, AIFF and Broadcast WAV of Kalibre's own (simple formats, and the ones
 most used); FLAC, Ogg and MP3 reading through small, permissively licensed
-decoders or Kalibre's own; MP3 writing in place of shine if wanted.
+decoders or Kalibre's own; MP3 writing in place of shine if wanted (done
+20 December, 0200: Kalibre's own, shine's bytes exactly).
 Reading straight from memory-mapped files for the sampler and the
 arrangement's waveforms. Measure: every file in the test set read the same,
 sample for sample; waveform drawing and song loading faster.
 
+Designed in decision 0195 (12 December): six layers, measured first on a
+test set the tests write with JUCE's own writers, then WAV and AIFF of
+Kalibre's own, read from memory, FLAC and Ogg through the BSD decoders
+already in JUCE's source, the systems' own decoders for MP3 and M4A
+(minimp3 on Linux, if the musician agrees to the download), and switched
+over once every parity list is green.
+
 ### Stage 5. The window (XL): last, and in two parts
+
+Begun 13 December (0196): measured on screen first.
 
 The largest job by far (JUCE's drawing, windows and controls are about
 260,000 lines), with the most risk: text input in every language,
@@ -232,11 +287,32 @@ panels that look native.
   on each system's own (AppKit, Win32, X11 and Wayland), with accessibility
   from the start. Only when 5a is done and the gain is clear.
 
-### Stage 6. JUCE gone (S, once the rest is done)
+5a was done on 13 December (0196, layers 1 to 6: the card on by default on
+all three systems). 5b was begun the same day (0197): seven layers, the
+first counting what's left (2,024 uses of JUCE's window side in 115 files)
+and measuring JUCE's (`ui.*`, and what a screen reader finds).
 
-The CMake fetch removed. Kalibre no longer needs JUCE's licence. (It stays
-AGPLv3 by its own choice; a closed build would still need the libraries'
-own licences checked: shine is LGPL, Link and the family's devices GPL.)
+### Stage 6. JUCE gone (L, not S): begun 14 December, done 20 December (0199)
+
+Measured on 14 December (`tools/juce_uses.py --everything`): 12,096 uses
+of JUCE in 277 of Kalibre's files, most of Kalibre's own parts still built
+beside JUCE's rather than in its place. Decision 0199 takes it in seven
+layers: measured; Kalibre's own on by default as each parity list goes
+green; sound and MIDI types; plug-ins without JUCE; the window's
+leftovers; the foundation's leftovers; the app around it, and JUCE's fetch
+taken out.
+
+Done on 20 December (0199, layer 7, piece 9): JUCE's fetch removed, no
+code of Kalibre's uses JUCE (`tools/juce_uses.py --everything` at 0), and
+the tests hold Kalibre to JUCE's answers kept as files
+(`Tests/App/References/`). Builds 916 and 917, the first CI runs without
+it, found what 0199's Progress lists. JUCE itself is no longer part of
+Kalibre. The parts of Kalibre's framework first written after JUCE's code
+were written again for Kalibre (0201, 21 December), and Kalibre is under
+the GNU GPL v3, as all the family's devices are, with JUCE thanked
+(`Resources/licences/README.txt`). (A closed build would still need the
+libraries' own licences checked: the MP3 encoder follows shine's LGPL code,
+Link is GPL, and so are the family's devices.)
 
 ## What it costs, and the risks
 
@@ -245,8 +321,9 @@ own licences checked: shine is LGPL, Link and the family's devices GPL.)
   part of the whole. Stage 5b alone is larger than everything before it.
 - **New bugs where JUCE had none**: JUCE has years of fixes for odd
   plug-ins, odd audio devices and odd screens. The switch and the side-by-
-  side measures are there so Kalibre can go back to JUCE's way for a part
-  until its own is right.
+  side measures were there so Kalibre could go back to JUCE's way for a part
+  until its own was right. Since JUCE went (0199), the tests hold Kalibre
+  to JUCE's answers kept as files instead.
 - **Three systems**: every part is done for the Mac, Windows and Linux.
   Linux and Windows are tried on CI only unless the musician has them.
 - **Kalibre Player** (KallumS/Kalibre-Music-Player) is made from Kalibre: each

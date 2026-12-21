@@ -2,15 +2,17 @@
 // own, from the window itself (its plug-in's embedded windows inside it), or
 // from the screen where the window gave nothing (a window drawn by OpenGL).
 
+#include "Maths.h"
 #include "PluginPictures.h"
-#include "PluginClip.h"
+#include "SwipeWatch.h"
+
+#include <cstdint>
 
 #include <X11/Xlib.h>
 #include <X11/Xutil.h>
 
 namespace kal::pictures
 {
-using namespace juce;
 
 namespace
 {
@@ -21,45 +23,45 @@ int shiftOf (unsigned long mask)
     return s;
 }
 
-Image fromX (XImage* xi)
+kf::draw::Image fromX (XImage* xi)
 {
     if (xi == nullptr) return {};
-    Image out (Image::RGB, xi->width, xi->height, false);
+    kf::draw::Image out (xi->width, xi->height, false);
     const int rs = shiftOf (xi->red_mask), gs = shiftOf (xi->green_mask), bs = shiftOf (xi->blue_mask);
     const auto rm = xi->red_mask >> rs, gm = xi->green_mask >> gs, bm = xi->blue_mask >> bs;
     if (rm == 0 || gm == 0 || bm == 0) { XDestroyImage (xi); return {}; }
-    Image::BitmapData px (out, Image::BitmapData::writeOnly);
+    auto& px = out.edit();
     for (int y = 0; y < xi->height; ++y)
         for (int x = 0; x < xi->width; ++x)
         {
             const auto p = XGetPixel (xi, x, y);
-            px.setPixelColour (x, y, Colour ((uint8) (((p >> rs) & rm) * 255 / rm), (uint8) (((p >> gs) & gm) * 255 / gm),
-                                             (uint8) (((p >> bs) & bm) * 255 / bm)));
+            px.pixels[(size_t) y * (size_t) xi->width + (size_t) x] = 0xff000000u | ((uint32_t) (((p >> rs) & rm) * 255 / rm) << 16)
+                                                                      | ((uint32_t) (((p >> gs) & gm) * 255 / gm) << 8) | (uint32_t) (((p >> bs) & bm) * 255 / bm);
         }
     XDestroyImage (xi);
     return out;
 }
 } // namespace
 
-Image grabNative (Component& c)
+namespace
 {
-    auto* peer = c.getPeer();
-    if (peer == nullptr || ! c.isShowing()) return {};
-    const auto window = (::Window) (pointer_sized_uint) peer->getNativeHandle();
+// What's on the screen where `area` is (in points of a window `pointsWide` wide) in X window `window`;
+// all of it when `pointsWide` is 0.
+kf::draw::Image grabIn (::Window window, kf::draw::IntRect area, int pointsWide)
+{
     Display* d = XOpenDisplay (nullptr);
     if (d == nullptr || window == 0) { if (d) XCloseDisplay (d); return {}; }
     keepXErrorsQuiet();   // a window gone or off the screen: no picture, no exit
 
-    Image result;
+    kf::draw::Image result;
     XWindowAttributes a {};
     if (XGetWindowAttributes (d, window, &a) && a.map_state == IsViewable)
     {
-        // Where `c` is in the window, in the window's own pixels.
-        auto& top = peer->getComponent();
-        const double ratio = top.getWidth() > 0 ? (double) a.width / (double) top.getWidth() : 1.0;
-        const auto area = top.getLocalArea (&c, c.getLocalBounds());
-        const auto px = Rectangle<int> (roundToInt (area.getX() * ratio), roundToInt (area.getY() * ratio),
-                                        roundToInt (area.getWidth() * ratio), roundToInt (area.getHeight() * ratio))
+        // Where it is in the window, in the window's own pixels.
+        const double ratio = pointsWide > 0 ? (double) a.width / (double) pointsWide : 1.0;
+        if (pointsWide <= 0) area = { 0, 0, a.width, a.height };   // all of it, in its own pixels
+        const auto px = kf::draw::IntRect (kf::roundToInt (area.getX() * ratio), kf::roundToInt (area.getY() * ratio),
+                                        kf::roundToInt (area.getWidth() * ratio), kf::roundToInt (area.getHeight() * ratio))
                             .getIntersection ({ 0, 0, a.width, a.height });
         if (! px.isEmpty())
         {
@@ -73,7 +75,7 @@ Image grabNative (Component& c)
                 XWindowAttributes ra {};
                 if (XTranslateCoordinates (d, window, root, px.getX(), px.getY(), &rx, &ry, &child) && XGetWindowAttributes (d, root, &ra))
                 {
-                    const auto onScreen = Rectangle<int> (rx, ry, px.getWidth(), px.getHeight()).getIntersection ({ 0, 0, ra.width, ra.height });
+                    const auto onScreen = kf::draw::IntRect (rx, ry, px.getWidth(), px.getHeight()).getIntersection ({ 0, 0, ra.width, ra.height });
                     if (! onScreen.isEmpty())
                         if (auto fromScreen = fromX (XGetImage (d, root, onScreen.getX(), onScreen.getY(), (unsigned) onScreen.getWidth(),
                                                                 (unsigned) onScreen.getHeight(), AllPlanes, ZPixmap)); fromScreen.isValid())
@@ -86,5 +88,15 @@ Image grabNative (Component& c)
     XCloseDisplay (d);
     return result;
 }
+
+} // namespace
+
+kf::draw::Image grabNativeIn (void* window, kf::draw::IntRect area, int windowWidth)
+{
+    return grabIn ((::Window) (std::uintptr_t) window, { area.x, area.y, area.w, area.h }, windowWidth);
+}
+
+// All of it, in its own pixels.
+kf::draw::Image grabNativeView (void* handle) { return grabIn ((::Window) (std::uintptr_t) handle, {}, 0); }
 
 } // namespace kal::pictures

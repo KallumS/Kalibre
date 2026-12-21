@@ -1,12 +1,19 @@
 // The processor behind a Lua tool device (LuaTool.h, decision 0068).
 #pragma once
 
+#include "Locks.h"
 #include "LuaTool.h"
+#include "OwnTypes.h"
+#include "Messages.h"
 #include "Swap.h"
+#include "Processor.h"
 
 #include <array>
+#include <memory>
 #include <atomic>
 #include <map>
+
+namespace kf::ui { class View; }
 
 namespace kal::tools
 {
@@ -31,34 +38,29 @@ struct Voices
     int n = 0;
 };
 
-class ToolProcessor : public juce::AudioProcessor
+// Kalibre's own processor (stage 6, 0199 layer 3), held by its DeviceInstance.
+class ToolProcessor : public kf::audio::Processor
 {
 public:
     explicit ToolProcessor (const LuaToolSpec&);
     ~ToolProcessor() override;
 
     const LuaToolSpec& spec;
-    juce::AudioPluginInstance* owner = nullptr;   // the device wrapping this one
+    DeviceInstance* owner = nullptr;   // the device holding this one
 
     void prepareToPlay (double rate, int) override { sampleRate = rate; out.ensureSize (8192); }
-    void releaseResources() override {}
-    bool isBusesLayoutSupported (const BusesLayout& l) const override { return l.getMainInputChannelSet() == l.getMainOutputChannelSet(); }
-    void processBlock (juce::AudioBuffer<float>&, juce::MidiBuffer&) override;
-    using juce::AudioProcessor::processBlock;
+    void processBlock (kf::audio::Buffer<float>&, kf::midi::Buffer&) override;
 
-    juce::AudioProcessorEditor* createEditor() override;
-    bool hasEditor() const override { return true; }
-    const juce::String getName() const override { return spec.name; }
+    // The script's ImGui as a view of Kalibre's own, for a window of its own (the Battle Pass's).
+    std::unique_ptr<kf::ui::View> createView();
+    kf::String getName() const override { return spec.name; }
+    Layout layout() const override { return { 2, 2 }; }
+    Description describe() const override;
     bool acceptsMidi() const override { return true; }
     bool producesMidi() const override { return true; }
     double getTailLengthSeconds() const override { return 0; }
-    int getNumPrograms() override { return 1; }
-    int getCurrentProgram() override { return 0; }
-    void setCurrentProgram (int) override {}
-    const juce::String getProgramName (int) override { return {}; }
-    void changeProgramName (int, const juce::String&) override {}
-    void getStateInformation (juce::MemoryBlock&) override;
-    void setStateInformation (const void*, int) override;
+    std::vector<std::uint8_t> getState() const override;
+    void setState (const std::uint8_t*, std::size_t) override;
 
     ToolSession* session() { return current.get(); }
 
@@ -73,30 +75,30 @@ public:
     int sigNum() const { return songNum.load(); }
     int sigDen() const { return songDen.load(); }
 
-    std::map<juce::String, juce::String> extState();
-    void setExt (const juce::String& key, const juce::String& value);
+    std::map<kf::String, kf::String> extState() const;
+    void setExt (const kf::String& key, const kf::String& value);
 
     int editorWidth = 0, editorHeight = 0;
 
 private:
     void restartSession();
-    void play (Voices&, const PlayBlock&, double from, double to, double spb, int sample0, int numSamples, bool repeat, juce::MidiBuffer&);
-    void release (Voices&, double upTo, double from, double spb, int sample0, juce::MidiBuffer&);
-    void releaseAll (Voices&, int sample, juce::MidiBuffer&);
+    void play (Voices&, const PlayBlock&, double from, double to, double spb, int sample0, int numSamples, bool repeat, kf::midi::Buffer&);
+    void release (Voices&, double upTo, double from, double spb, int sample0, kf::midi::Buffer&);
+    void releaseAll (Voices&, int sample, kf::midi::Buffer&);
 
     std::unique_ptr<ToolSession> current;
 
-    juce::CriticalSection extLock;   // message thread only
-    std::map<juce::String, juce::String> ext;
+    mutable kf::CriticalSection extLock;   // message thread only
+    std::map<kf::String, kf::String> ext;
 
     Swap<PlayBlock> block;
     int blockVersion = 0;
-    std::unique_ptr<juce::Timer> collector;
+    std::unique_ptr<kf::Timer> collector;
 
     // audio thread
     double sampleRate = 44100;
     Voices songVoices, auditionVoices;
-    juce::MidiBuffer out;
+    kf::midi::Buffer out;
     double lastSongEnd = -1;
     int songVersion = -1;
     double auditionAt = 0;

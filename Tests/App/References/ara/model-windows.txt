@@ -1,0 +1,70 @@
+-- a plug-in that makes no document
+create document (16 bytes) "Kalibre" audio 1 archive 1 content 0 news 0 playback 1
+none
+-- the document
+create document (16 bytes) "Kalibre" audio 1 archive 1 content 0 news 0 playback 1
+-- one object, an edit each
+begin editing
+create audio source 16 for 17 (48 bytes) audio src:take.wav 72000 48000.000000 2 0
+end editing
+begin editing
+samples access 16 1
+end editing
+begin editing
+update audio source 16 (48 bytes) audio, renamed
+end editing
+-- several in one edit, a guard inside a guard
+begin editing
+create context 32 for 33 (28 bytes) Song 0
+create sequence 48 for 49 (36 bytes) Vocal 32
+create modification 64 of 16 for 65 (24 bytes) mod:7
+create region 80 of 64 for 81 (76 bytes) 0.000000 1.000000 32 48
+create region 96 of 64 for 82 (76 bytes) 2.000000 1.000000 32 48
+create region 112 of 64 for 83 (76 bytes) 4.000000 1.000000 32 48
+end editing
+-- given to renderers
+playback 97 add 80
+playback 97 add 96
+editor 113 add 80
+editor 113 add 112
+-- taken out by hand
+playback 97 remove 80
+-- a region goes first
+playback 97 remove 96
+begin editing
+destroy region 96
+end editing
+-- changes, an edit each
+begin editing
+update region 80 (76 bytes) 9.000000
+end editing
+begin editing
+update modification 64 (24 bytes) mod:8
+end editing
+begin editing
+update context 32 (28 bytes) Song, renamed
+end editing
+begin editing
+update sequence 48 (36 bytes) Vocal, renamed
+end editing
+-- a renderer goes, emptied first
+editor 113 remove 80
+editor 113 remove 112
+-- the rest go, in one edit
+begin editing
+destroy region 112
+destroy region 80
+destroy modification 64
+destroy sequence 48
+destroy context 32
+destroy audio source 16
+end editing
+-- the document goes
+destroy document 4096
+factory let go
+-- done
+audio source properties 48
+audio modification properties 24
+playback region properties 76
+musical context properties 28
+region sequence properties 36

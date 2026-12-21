@@ -1,0 +1,777 @@
+== defaults, two ins and two outs
+One: scan
+Two: scan
+made Speakers/-
+made -/Headset
+made -/Interface
+made Speakers/Interface
+Speakers: open ins 11 outs 11 at 48000, 512
+Speakers: start
+error: ''
+kind: One
+device: Speakers (One) open playing
+setup: out 'Speakers' in 'Interface' at 48000, 512, ins 11 outs 11, default ins yes, default outs yes
+state: none
+kinds: One Two 
+
+== two callbacks
+callback 1: about to start at 48000, 512, 2 in, 2 out
+callback 2: about to start at 48000, 512, 2 in, 2 out
+error: ''
+kind: One
+device: Speakers (One) open playing
+setup: out 'Speakers' in 'Interface' at 48000, 512, ins 11 outs 11, default ins yes, default outs yes
+state: none
+kinds: One Two 
+
+a block
+callback 1: 512 samples, 2 in, 2 out
+callback 2: 512 samples, 2 in, 2 out
+out 0: sum 1540600, first 3001, last 3003
+out 1: sum 1550840, first 3021, last 3023
+
+a block twice as long as the device said, and a bit
+callback 1: 512 samples, 2 in, 2 out
+callback 2: 512 samples, 2 in, 2 out
+callback 1: 512 samples, 2 in, 2 out
+callback 2: 512 samples, 2 in, 2 out
+callback 1: 5 samples, 2 in, 2 out
+callback 2: 5 samples, 2 in, 2 out
+out 0: sum 3096239, first 3001, last 3013
+out 1: sum 3116819, first 3021, last 3033
+
+the test tone, block 0
+callback 1: 512 samples, 2 in, 2 out
+callback 2: 512 samples, 2 in, 2 out
+callback 1: 512 samples, 2 in, 2 out
+callback 2: 512 samples, 2 in, 2 out
+callback 1: 512 samples, 2 in, 2 out
+callback 2: 512 samples, 2 in, 2 out
+callback 1: 512 samples, 2 in, 2 out
+callback 2: 512 samples, 2 in, 2 out
+callback 1: 512 samples, 2 in, 2 out
+callback 2: 512 samples, 2 in, 2 out
+callback 1: 512 samples, 2 in, 2 out
+callback 2: 512 samples, 2 in, 2 out
+callback 1: 512 samples, 2 in, 2 out
+callback 2: 512 samples, 2 in, 2 out
+callback 1: 512 samples, 2 in, 2 out
+callback 2: 512 samples, 2 in, 2 out
+callback 1: 512 samples, 2 in, 2 out
+callback 2: 512 samples, 2 in, 2 out
+callback 1: 512 samples, 2 in, 2 out
+callback 2: 512 samples, 2 in, 2 out
+callback 1: 512 samples, 2 in, 2 out
+callback 2: 512 samples, 2 in, 2 out
+callback 1: 512 samples, 2 in, 2 out
+callback 2: 512 samples, 2 in, 2 out
+callback 1: 512 samples, 2 in, 2 out
+callback 2: 512 samples, 2 in, 2 out
+callback 1: 512 samples, 2 in, 2 out
+callback 2: 512 samples, 2 in, 2 out
+callback 1: 512 samples, 2 in, 2 out
+callback 2: 512 samples, 2 in, 2 out
+callback 1: 512 samples, 2 in, 2 out
+callback 2: 512 samples, 2 in, 2 out
+callback 1: 512 samples, 2 in, 2 out
+callback 2: 512 samples, 2 in, 2 out
+callback 1: 512 samples, 2 in, 2 out
+callback 2: 512 samples, 2 in, 2 out
+callback 1: 512 samples, 2 in, 2 out
+callback 2: 512 samples, 2 in, 2 out
+callback 1: 512 samples, 2 in, 2 out
+callback 2: 512 samples, 2 in, 2 out
+callback 1: 512 samples, 2 in, 2 out
+callback 2: 512 samples, 2 in, 2 out
+callback 1: 512 samples, 2 in, 2 out
+callback 2: 512 samples, 2 in, 2 out
+callback 1: 512 samples, 2 in, 2 out
+callback 2: 512 samples, 2 in, 2 out
+callback 1: 512 samples, 2 in, 2 out
+callback 2: 512 samples, 2 in, 2 out
+callback 1: 512 samples, 2 in, 2 out
+callback 2: 512 samples, 2 in, 2 out
+callback 1: 512 samples, 2 in, 2 out
+callback 2: 512 samples, 2 in, 2 out
+callback 1: 512 samples, 2 in, 2 out
+callback 2: 512 samples, 2 in, 2 out
+callback 1: 512 samples, 2 in, 2 out
+callback 2: 512 samples, 2 in, 2 out
+callback 1: 512 samples, 2 in, 2 out
+callback 2: 512 samples, 2 in, 2 out
+callback 1: 512 samples, 2 in, 2 out
+callback 2: 512 samples, 2 in, 2 out
+out 0: sum 46218057.544433594, first 3001, last 3004.516357421875
+out 1: sum 46525257.544433594, first 3021, last 3024.516357421875
+levels: in 0, out 0
+
+the test tone, block 1
+callback 1: 512 samples, 2 in, 2 out
+callback 2: 512 samples, 2 in, 2 out
+callback 1: 512 samples, 2 in, 2 out
+callback 2: 512 samples, 2 in, 2 out
+callback 1: 512 samples, 2 in, 2 out
+callback 2: 512 samples, 2 in, 2 out
+callback 1: 512 samples, 2 in, 2 out
+callback 2: 512 samples, 2 in, 2 out
+callback 1: 512 samples, 2 in, 2 out
+callback 2: 512 samples, 2 in, 2 out
+callback 1: 512 samples, 2 in, 2 out
+callback 2: 512 samples, 2 in, 2 out
+callback 1: 512 samples, 2 in, 2 out
+callback 2: 512 samples, 2 in, 2 out
+callback 1: 512 samples, 2 in, 2 out
+callback 2: 512 samples, 2 in, 2 out
+callback 1: 512 samples, 2 in, 2 out
+callback 2: 512 samples, 2 in, 2 out
+callback 1: 512 samples, 2 in, 2 out
+callback 2: 512 samples, 2 in, 2 out
+callback 1: 512 samples, 2 in, 2 out
+callback 2: 512 samples, 2 in, 2 out
+callback 1: 512 samples, 2 in, 2 out
+callback 2: 512 samples, 2 in, 2 out
+callback 1: 512 samples, 2 in, 2 out
+callback 2: 512 samples, 2 in, 2 out
+callback 1: 512 samples, 2 in, 2 out
+callback 2: 512 samples, 2 in, 2 out
+callback 1: 512 samples, 2 in, 2 out
+callback 2: 512 samples, 2 in, 2 out
+callback 1: 512 samples, 2 in, 2 out
+callback 2: 512 samples, 2 in, 2 out
+callback 1: 512 samples, 2 in, 2 out
+callback 2: 512 samples, 2 in, 2 out
+callback 1: 512 samples, 2 in, 2 out
+callback 2: 512 samples, 2 in, 2 out
+callback 1: 512 samples, 2 in, 2 out
+callback 2: 512 samples, 2 in, 2 out
+callback 1: 512 samples, 2 in, 2 out
+callback 2: 512 samples, 2 in, 2 out
+callback 1: 512 samples, 2 in, 2 out
+callback 2: 512 samples, 2 in, 2 out
+callback 1: 512 samples, 2 in, 2 out
+callback 2: 512 samples, 2 in, 2 out
+callback 1: 512 samples, 2 in, 2 out
+callback 2: 512 samples, 2 in, 2 out
+callback 1: 512 samples, 2 in, 2 out
+callback 2: 512 samples, 2 in, 2 out
+callback 1: 512 samples, 2 in, 2 out
+callback 2: 512 samples, 2 in, 2 out
+callback 1: 512 samples, 2 in, 2 out
+callback 2: 512 samples, 2 in, 2 out
+callback 1: 512 samples, 2 in, 2 out
+callback 2: 512 samples, 2 in, 2 out
+callback 1: 512 samples, 2 in, 2 out
+callback 2: 512 samples, 2 in, 2 out
+callback 1: 512 samples, 2 in, 2 out
+callback 2: 512 samples, 2 in, 2 out
+callback 1: 512 samples, 2 in, 2 out
+callback 2: 512 samples, 2 in, 2 out
+out 0: sum 46218069.610839844, first 3000.5244140625, last 3004.72998046875
+out 1: sum 46525269.610839844, first 3020.5244140625, last 3024.72998046875
+levels: in 3, out 3024.267822265625
+
+the test tone, block 2
+callback 1: 512 samples, 2 in, 2 out
+callback 2: 512 samples, 2 in, 2 out
+callback 1: 512 samples, 2 in, 2 out
+callback 2: 512 samples, 2 in, 2 out
+callback 1: 512 samples, 2 in, 2 out
+callback 2: 512 samples, 2 in, 2 out
+callback 1: 512 samples, 2 in, 2 out
+callback 2: 512 samples, 2 in, 2 out
+callback 1: 512 samples, 2 in, 2 out
+callback 2: 512 samples, 2 in, 2 out
+callback 1: 512 samples, 2 in, 2 out
+callback 2: 512 samples, 2 in, 2 out
+callback 1: 512 samples, 2 in, 2 out
+callback 2: 512 samples, 2 in, 2 out
+callback 1: 512 samples, 2 in, 2 out
+callback 2: 512 samples, 2 in, 2 out
+callback 1: 512 samples, 2 in, 2 out
+callback 2: 512 samples, 2 in, 2 out
+callback 1: 512 samples, 2 in, 2 out
+callback 2: 512 samples, 2 in, 2 out
+callback 1: 512 samples, 2 in, 2 out
+callback 2: 512 samples, 2 in, 2 out
+callback 1: 512 samples, 2 in, 2 out
+callback 2: 512 samples, 2 in, 2 out
+callback 1: 512 samples, 2 in, 2 out
+callback 2: 512 samples, 2 in, 2 out
+callback 1: 512 samples, 2 in, 2 out
+callback 2: 512 samples, 2 in, 2 out
+callback 1: 512 samples, 2 in, 2 out
+callback 2: 512 samples, 2 in, 2 out
+callback 1: 512 samples, 2 in, 2 out
+callback 2: 512 samples, 2 in, 2 out
+callback 1: 512 samples, 2 in, 2 out
+callback 2: 512 samples, 2 in, 2 out
+callback 1: 512 samples, 2 in, 2 out
+callback 2: 512 samples, 2 in, 2 out
+callback 1: 512 samples, 2 in, 2 out
+callback 2: 512 samples, 2 in, 2 out
+callback 1: 512 samples, 2 in, 2 out
+callback 2: 512 samples, 2 in, 2 out
+callback 1: 512 samples, 2 in, 2 out
+callback 2: 512 samples, 2 in, 2 out
+callback 1: 512 samples, 2 in, 2 out
+callback 2: 512 samples, 2 in, 2 out
+callback 1: 512 samples, 2 in, 2 out
+callback 2: 512 samples, 2 in, 2 out
+callback 1: 512 samples, 2 in, 2 out
+callback 2: 512 samples, 2 in, 2 out
+callback 1: 512 samples, 2 in, 2 out
+callback 2: 512 samples, 2 in, 2 out
+callback 1: 512 samples, 2 in, 2 out
+callback 2: 512 samples, 2 in, 2 out
+callback 1: 512 samples, 2 in, 2 out
+callback 2: 512 samples, 2 in, 2 out
+callback 1: 512 samples, 2 in, 2 out
+callback 2: 512 samples, 2 in, 2 out
+callback 1: 512 samples, 2 in, 2 out
+callback 2: 512 samples, 2 in, 2 out
+callback 1: 512 samples, 2 in, 2 out
+callback 2: 512 samples, 2 in, 2 out
+out 0: sum 46218053.931152344, first 3000.7060546875, last 3005.05078125
+out 1: sum 46525253.931152344, first 3020.7060546875, last 3025.05078125
+levels: in 3, out 3024.5126953125
+
+the test tone, block 3
+callback 1: 512 samples, 2 in, 2 out
+callback 2: 512 samples, 2 in, 2 out
+callback 1: 512 samples, 2 in, 2 out
+callback 2: 512 samples, 2 in, 2 out
+callback 1: 512 samples, 2 in, 2 out
+callback 2: 512 samples, 2 in, 2 out
+callback 1: 512 samples, 2 in, 2 out
+callback 2: 512 samples, 2 in, 2 out
+callback 1: 512 samples, 2 in, 2 out
+callback 2: 512 samples, 2 in, 2 out
+callback 1: 512 samples, 2 in, 2 out
+callback 2: 512 samples, 2 in, 2 out
+callback 1: 512 samples, 2 in, 2 out
+callback 2: 512 samples, 2 in, 2 out
+callback 1: 512 samples, 2 in, 2 out
+callback 2: 512 samples, 2 in, 2 out
+callback 1: 512 samples, 2 in, 2 out
+callback 2: 512 samples, 2 in, 2 out
+callback 1: 512 samples, 2 in, 2 out
+callback 2: 512 samples, 2 in, 2 out
+callback 1: 512 samples, 2 in, 2 out
+callback 2: 512 samples, 2 in, 2 out
+callback 1: 512 samples, 2 in, 2 out
+callback 2: 512 samples, 2 in, 2 out
+callback 1: 512 samples, 2 in, 2 out
+callback 2: 512 samples, 2 in, 2 out
+callback 1: 512 samples, 2 in, 2 out
+callback 2: 512 samples, 2 in, 2 out
+callback 1: 512 samples, 2 in, 2 out
+callback 2: 512 samples, 2 in, 2 out
+callback 1: 512 samples, 2 in, 2 out
+callback 2: 512 samples, 2 in, 2 out
+callback 1: 512 samples, 2 in, 2 out
+callback 2: 512 samples, 2 in, 2 out
+callback 1: 512 samples, 2 in, 2 out
+callback 2: 512 samples, 2 in, 2 out
+callback 1: 512 samples, 2 in, 2 out
+callback 2: 512 samples, 2 in, 2 out
+callback 1: 512 samples, 2 in, 2 out
+callback 2: 512 samples, 2 in, 2 out
+callback 1: 512 samples, 2 in, 2 out
+callback 2: 512 samples, 2 in, 2 out
+callback 1: 512 samples, 2 in, 2 out
+callback 2: 512 samples, 2 in, 2 out
+callback 1: 512 samples, 2 in, 2 out
+callback 2: 512 samples, 2 in, 2 out
+callback 1: 512 samples, 2 in, 2 out
+callback 2: 512 samples, 2 in, 2 out
+callback 1: 512 samples, 2 in, 2 out
+callback 2: 512 samples, 2 in, 2 out
+callback 1: 512 samples, 2 in, 2 out
+callback 2: 512 samples, 2 in, 2 out
+callback 1: 512 samples, 2 in, 2 out
+callback 2: 512 samples, 2 in, 2 out
+callback 1: 512 samples, 2 in, 2 out
+callback 2: 512 samples, 2 in, 2 out
+callback 1: 512 samples, 2 in, 2 out
+callback 2: 512 samples, 2 in, 2 out
+callback 1: 512 samples, 2 in, 2 out
+callback 2: 512 samples, 2 in, 2 out
+out 0: sum 46218058.907714844, first 3001.047119140625, last 3005
+out 1: sum 46525258.907714844, first 3021.047119140625, last 3025
+levels: in 3, out 3024.812255859375
+
+the test tone, block 4
+callback 1: 512 samples, 2 in, 2 out
+callback 2: 512 samples, 2 in, 2 out
+callback 1: 512 samples, 2 in, 2 out
+callback 2: 512 samples, 2 in, 2 out
+callback 1: 512 samples, 2 in, 2 out
+callback 2: 512 samples, 2 in, 2 out
+callback 1: 512 samples, 2 in, 2 out
+callback 2: 512 samples, 2 in, 2 out
+callback 1: 512 samples, 2 in, 2 out
+callback 2: 512 samples, 2 in, 2 out
+callback 1: 512 samples, 2 in, 2 out
+callback 2: 512 samples, 2 in, 2 out
+callback 1: 512 samples, 2 in, 2 out
+callback 2: 512 samples, 2 in, 2 out
+callback 1: 512 samples, 2 in, 2 out
+callback 2: 512 samples, 2 in, 2 out
+callback 1: 512 samples, 2 in, 2 out
+callback 2: 512 samples, 2 in, 2 out
+callback 1: 512 samples, 2 in, 2 out
+callback 2: 512 samples, 2 in, 2 out
+callback 1: 512 samples, 2 in, 2 out
+callback 2: 512 samples, 2 in, 2 out
+callback 1: 512 samples, 2 in, 2 out
+callback 2: 512 samples, 2 in, 2 out
+callback 1: 512 samples, 2 in, 2 out
+callback 2: 512 samples, 2 in, 2 out
+callback 1: 512 samples, 2 in, 2 out
+callback 2: 512 samples, 2 in, 2 out
+callback 1: 512 samples, 2 in, 2 out
+callback 2: 512 samples, 2 in, 2 out
+callback 1: 512 samples, 2 in, 2 out
+callback 2: 512 samples, 2 in, 2 out
+callback 1: 512 samples, 2 in, 2 out
+callback 2: 512 samples, 2 in, 2 out
+callback 1: 512 samples, 2 in, 2 out
+callback 2: 512 samples, 2 in, 2 out
+callback 1: 512 samples, 2 in, 2 out
+callback 2: 512 samples, 2 in, 2 out
+callback 1: 512 samples, 2 in, 2 out
+callback 2: 512 samples, 2 in, 2 out
+callback 1: 512 samples, 2 in, 2 out
+callback 2: 512 samples, 2 in, 2 out
+callback 1: 512 samples, 2 in, 2 out
+callback 2: 512 samples, 2 in, 2 out
+callback 1: 512 samples, 2 in, 2 out
+callback 2: 512 samples, 2 in, 2 out
+callback 1: 512 samples, 2 in, 2 out
+callback 2: 512 samples, 2 in, 2 out
+callback 1: 512 samples, 2 in, 2 out
+callback 2: 512 samples, 2 in, 2 out
+callback 1: 512 samples, 2 in, 2 out
+callback 2: 512 samples, 2 in, 2 out
+callback 1: 512 samples, 2 in, 2 out
+callback 2: 512 samples, 2 in, 2 out
+callback 1: 512 samples, 2 in, 2 out
+callback 2: 512 samples, 2 in, 2 out
+callback 1: 512 samples, 2 in, 2 out
+callback 2: 512 samples, 2 in, 2 out
+callback 1: 512 samples, 2 in, 2 out
+callback 2: 512 samples, 2 in, 2 out
+out 0: sum 46218060, first 3001, last 3005
+out 1: sum 46525260, first 3021, last 3025
+levels: in 3, out 3024.758056640625
+
+== the interface at 90 kHz and 40 samples
+Speakers: stop
+callback 2: stopped
+callback 1: stopped
+Speakers: close
+made Interface/Interface
+Interface: open ins 11 outs 11 at 88200, 32
+Interface: open ins 11 outs 11 at 88200, 64
+Interface: start
+callback 2: about to start at 88200, 64, 2 in, 2 out
+callback 1: about to start at 88200, 64, 2 in, 2 out
+error: ''
+kind: One
+device: Interface (One) open playing
+setup: out 'Interface' in 'Interface' at 88200, 64, ins 11 outs 11, default ins yes, default outs yes
+state: <?xml version="1.0" encoding="UTF-8"?>
+
+<DEVICESETUP deviceType="One" audioOutputDeviceName="Interface" audioInputDeviceName="Interface"
+             audioDeviceRate="88200.0" audioDeviceBufferSize="64"/>
+
+kinds: One Two 
+
+a block
+callback 1: 64 samples, 2 in, 2 out
+callback 2: 64 samples, 2 in, 2 out
+out 0: sum 192568, first 3001, last 3001
+out 1: sum 193848, first 3021, last 3021
+
+== ins 1 and 3 only, outs as they are
+Interface: stop
+callback 2: stopped
+callback 1: stopped
+Interface: open ins 1010 outs 11 at 88200, 64
+Interface: start
+callback 2: about to start at 88200, 64, 2 in, 2 out
+callback 1: about to start at 88200, 64, 2 in, 2 out
+error: ''
+kind: One
+device: Interface (One) open playing
+setup: out 'Interface' in 'Interface' at 88200, 64, ins 1010 outs 11, default ins no, default outs yes
+state: <?xml version="1.0" encoding="UTF-8"?>
+
+<DEVICESETUP deviceType="One" audioOutputDeviceName="Interface" audioInputDeviceName="Interface"
+             audioDeviceRate="88200.0" audioDeviceBufferSize="64" audioDeviceInChans="1010"/>
+
+kinds: One Two 
+
+a block
+callback 1: 64 samples, 2 in, 2 out
+callback 2: 64 samples, 2 in, 2 out
+out 0: sum 192568, first 3001, last 3001
+out 1: sum 193848, first 3021, last 3021
+
+== the same again
+error: ''
+kind: One
+device: Interface (One) open playing
+setup: out 'Interface' in 'Interface' at 88200, 64, ins 1010 outs 11, default ins no, default outs yes
+state: <?xml version="1.0" encoding="UTF-8"?>
+
+<DEVICESETUP deviceType="One" audioOutputDeviceName="Interface" audioInputDeviceName="Interface"
+             audioDeviceRate="88200.0" audioDeviceBufferSize="64" audioDeviceInChans="1010"/>
+
+kinds: One Two 
+
+== a device not there
+Interface: stop
+callback 2: stopped
+callback 1: stopped
+Interface: close
+error: 'No such device: Nowhere'
+kind: One
+device: none
+setup: out '' in '' at 88200, 64, ins 1010 outs 11, default ins no, default outs yes
+state: <?xml version="1.0" encoding="UTF-8"?>
+
+<DEVICESETUP deviceType="One" audioOutputDeviceName="Interface" audioInputDeviceName="Interface"
+             audioDeviceRate="88200.0" audioDeviceBufferSize="64" audioDeviceInChans="1010"/>
+
+kinds: One Two 
+
+== the speakers, at no rate or size
+made Speakers/Mic
+Speakers: open ins 1010 outs 11 at 44100, 512
+Speakers: start
+callback 2: about to start at 44100, 512, 0 in, 2 out
+callback 1: about to start at 44100, 512, 0 in, 2 out
+error: ''
+kind: One
+device: Speakers (One) open playing
+setup: out 'Speakers' in 'Mic' at 44100, 512, ins 0 outs 11, default ins no, default outs yes
+state: <?xml version="1.0" encoding="UTF-8"?>
+
+<DEVICESETUP deviceType="One" audioOutputDeviceName="Speakers" audioInputDeviceName="Mic"
+             audioDeviceRate="44100.0" audioDeviceBufferSize="512" audioDeviceInChans="0"/>
+
+kinds: One Two 
+
+== closed
+Speakers: stop
+callback 2: stopped
+callback 1: stopped
+Speakers: close
+error: ''
+kind: One
+device: none
+setup: out 'Speakers' in 'Mic' at 44100, 512, ins 0 outs 11, default ins no, default outs yes
+state: <?xml version="1.0" encoding="UTF-8"?>
+
+<DEVICESETUP deviceType="One" audioOutputDeviceName="Speakers" audioInputDeviceName="Mic"
+             audioDeviceRate="44100.0" audioDeviceBufferSize="512" audioDeviceInChans="0"/>
+
+kinds: One Two 
+
+== started again
+made Speakers/Mic
+Speakers: open ins 0 outs 11 at 44100, 512
+Speakers: start
+callback 2: about to start at 44100, 512, 0 in, 2 out
+callback 1: about to start at 44100, 512, 0 in, 2 out
+error: ''
+kind: One
+device: Speakers (One) open playing
+setup: out 'Speakers' in 'Mic' at 44100, 512, ins 0 outs 11, default ins no, default outs yes
+state: <?xml version="1.0" encoding="UTF-8"?>
+
+<DEVICESETUP deviceType="One" audioOutputDeviceName="Speakers" audioInputDeviceName="Mic"
+             audioDeviceRate="44100.0" audioDeviceBufferSize="512" audioDeviceInChans="0"/>
+
+kinds: One Two 
+
+== an error from the device
+error: ''
+kind: One
+device: Speakers (One) open playing
+setup: out 'Speakers' in 'Mic' at 44100, 512, ins 0 outs 11, default ins no, default outs yes
+state: <?xml version="1.0" encoding="UTF-8"?>
+
+<DEVICESETUP deviceType="One" audioOutputDeviceName="Speakers" audioInputDeviceName="Mic"
+             audioDeviceRate="44100.0" audioDeviceBufferSize="512" audioDeviceInChans="0"/>
+
+kinds: One Two 
+
+== nothing chosen
+Speakers: stop
+callback 2: stopped
+callback 1: stopped
+Speakers: close
+error: ''
+kind: One
+device: none
+setup: out '' in '' at 44100, 512, ins 0 outs 11, default ins no, default outs yes
+state: <?xml version="1.0" encoding="UTF-8"?>
+
+<DEVICESETUP deviceType="One" audioOutputDeviceName="" audioInputDeviceName=""/>
+
+kinds: One Two 
+
+== Audio.xml naming a kind no longer there
+made Loop/Loop
+Loop: open ins 11 outs 1 at 44100, 256
+Loop: start
+callback 2: about to start at 44100, 256, 2 in, 1 out
+callback 1: about to start at 44100, 256, 2 in, 1 out
+error: ''
+kind: Two
+device: Loop (Two) open playing
+setup: out 'Loop' in 'Loop' at 44100, 256, ins 11 outs 1, default ins yes, default outs no
+state: <?xml version="1.0" encoding="UTF-8"?>
+
+<DEVICESETUP deviceType="Two" audioOutputDeviceName="Loop" audioInputDeviceName="Loop"
+             audioDeviceRate="44100.0" audioDeviceBufferSize="256" audioDeviceOutChans="1"/>
+
+kinds: One Two 
+
+a block
+callback 1: 256 samples, 2 in, 1 out
+callback 2: 256 samples, 2 in, 1 out
+out 0: sum 770290, first 3001, last 3007
+
+== Audio.xml naming one that won't open, the default on failure
+Loop: stop
+callback 2: stopped
+callback 1: stopped
+Loop: close
+made Broken/Broken
+Broken: open ins 11 outs 11 at 44100, 256
+made Loop/-
+made -/Loop
+made Loop/Loop
+Loop: open ins 11 outs 11 at 44100, 256
+Loop: start
+callback 2: about to start at 44100, 256, 2 in, 2 out
+callback 1: about to start at 44100, 256, 2 in, 2 out
+error: ''
+kind: Two
+device: Loop (Two) open playing
+setup: out 'Loop' in 'Loop' at 44100, 256, ins 11 outs 11, default ins yes, default outs yes
+state: <?xml version="1.0" encoding="UTF-8"?>
+
+<DEVICESETUP deviceType="Two" audioDeviceName="Broken"/>
+
+kinds: One Two 
+
+== again, no default on failure
+Loop: stop
+callback 2: stopped
+callback 1: stopped
+Loop: close
+made Broken/Broken
+Broken: open ins 11 outs 11 at 44100, 256
+error: 'It won't open'
+kind: Two
+device: none
+setup: out '' in '' at 44100, 0, ins 11 outs 11, default ins yes, default outs yes
+state: <?xml version="1.0" encoding="UTF-8"?>
+
+<DEVICESETUP deviceType="Two" audioDeviceName="Broken"/>
+
+kinds: One Two 
+
+== Audio.xml with odd channels and a name in other case
+made Interface/-
+Interface: open ins 101 outs 0 at 44100, 256
+Interface: start
+callback 2: about to start at 44100, 256, 0 in, 0 out
+callback 1: about to start at 44100, 256, 0 in, 0 out
+error: ''
+kind: One
+device: Interface (One) open playing
+setup: out 'Interface' in ' interface ' at 44100, 256, ins 0 outs 0, default ins no, default outs no
+state: <?xml version="1.0" encoding="UTF-8"?>
+
+<DEVICESETUP deviceType="One" audioOutputDeviceName="Interface" audioInputDeviceName=" interface "
+             audioDeviceRate="44100.0" audioDeviceBufferSize="256" audioDeviceInChans="0"
+             audioDeviceOutChans="0"/>
+
+kinds: One Two 
+
+== another rate on the interface
+Interface: stop
+callback 2: stopped
+callback 1: stopped
+error: ''
+kind: One
+device: Interface (One) open
+setup: out 'Interface' in ' interface ' at 96000, 256, ins 0 outs 0, default ins no, default outs no
+state: <?xml version="1.0" encoding="UTF-8"?>
+
+<DEVICESETUP deviceType="One" audioOutputDeviceName="Interface" audioInputDeviceName=" interface "
+             audioDeviceRate="44100.0" audioDeviceBufferSize="256" audioDeviceInChans="0"
+             audioDeviceOutChans="0"/>
+
+kinds: One Two 
+
+== the other kind
+Interface: close
+made Loop/Loop
+error: ''
+kind: Two
+device: Loop (Two) shut
+setup: out 'Loop' in 'Loop' at 44100, 256, ins 0 outs 0, default ins yes, default outs yes
+state: <?xml version="1.0" encoding="UTF-8"?>
+
+<DEVICESETUP deviceType="Two" audioOutputDeviceName="Loop" audioInputDeviceName="Loop"
+             audioDeviceRate="44100.0" audioDeviceBufferSize="0"/>
+
+kinds: One Two 
+
+== back to the first kind, as it was
+made Interface/-
+error: ''
+kind: One
+device: Interface (One) shut
+setup: out 'Interface' in ' interface ' at 44100, 256, ins 0 outs 0, default ins no, default outs no
+state: <?xml version="1.0" encoding="UTF-8"?>
+
+<DEVICESETUP deviceType="One" audioOutputDeviceName="Interface" audioInputDeviceName=" interface "
+             audioDeviceRate="44100.0" audioDeviceBufferSize="0" audioDeviceInChans="0"
+             audioDeviceOutChans="0"/>
+
+kinds: One Two 
+
+== the interface unplugged
+error: ''
+kind: One
+device: none
+setup: out '' in '' at 44100, 256, ins 0 outs 0, default ins no, default outs no
+state: <?xml version="1.0" encoding="UTF-8"?>
+
+<DEVICESETUP deviceType="One" audioOutputDeviceName="Interface" audioInputDeviceName=" interface "
+             audioDeviceRate="44100.0" audioDeviceBufferSize="0" audioDeviceInChans="0"
+             audioDeviceOutChans="0"/>
+
+kinds: One Two 
+
+== one callback taken away
+error: ''
+kind: One
+device: none
+setup: out '' in '' at 44100, 256, ins 0 outs 0, default ins no, default outs no
+state: <?xml version="1.0" encoding="UTF-8"?>
+
+<DEVICESETUP deviceType="One" audioOutputDeviceName="Interface" audioInputDeviceName=" interface "
+             audioDeviceRate="44100.0" audioDeviceBufferSize="0" audioDeviceInChans="0"
+             audioDeviceOutChans="0"/>
+
+kinds: One Two 
+
+a block
+no device
+
+== the other kind taken away
+error: ''
+kind: One
+device: none
+setup: out '' in '' at 44100, 256, ins 0 outs 0, default ins no, default outs no
+state: <?xml version="1.0" encoding="UTF-8"?>
+
+<DEVICESETUP deviceType="One" audioOutputDeviceName="Interface" audioInputDeviceName=" interface "
+             audioDeviceRate="44100.0" audioDeviceBufferSize="0" audioDeviceInChans="0"
+             audioDeviceOutChans="0"/>
+
+kinds: One 
+
+== outputs only
+made Speakers/-
+Speakers: open ins 0 outs 11 at 48000, 512
+Speakers: start
+callback 1: about to start at 48000, 512, 0 in, 2 out
+error: ''
+kind: One
+device: Speakers (One) open playing
+setup: out 'Speakers' in '' at 48000, 512, ins 0 outs 11, default ins yes, default outs yes
+state: <?xml version="1.0" encoding="UTF-8"?>
+
+<DEVICESETUP deviceType="One" audioOutputDeviceName="Interface" audioInputDeviceName=" interface "
+             audioDeviceRate="44100.0" audioDeviceBufferSize="0" audioDeviceInChans="0"
+             audioDeviceOutChans="0"/>
+
+kinds: One 
+
+== fresh, 0 in, 2 out
+One: scan
+Two: scan
+made Speakers/-
+Speakers: open ins 0 outs 11 at 48000, 512
+Speakers: start
+error: ''
+kind: One
+device: Speakers (One) open playing
+setup: out 'Speakers' in '' at 48000, 512, ins 0 outs 11, default ins yes, default outs yes
+state: none
+kinds: One Two 
+
+== fresh, 2 in, 2 out
+One: scan
+Two: scan
+made Speakers/-
+made -/Headset
+made -/Interface
+made Speakers/Interface
+Speakers: open ins 11 outs 11 at 48000, 512
+Speakers: start
+error: ''
+kind: One
+device: Speakers (One) open playing
+setup: out 'Speakers' in 'Interface' at 48000, 512, ins 11 outs 11, default ins yes, default outs yes
+state: none
+kinds: One Two 
+
+== fresh, 2 in, 0 out
+One: scan
+Two: scan
+made -/Headset
+Headset: open ins 11 outs 0 at 16000, 320
+Headset: start
+error: ''
+kind: One
+device: Headset (One) open playing
+setup: out '' in 'Headset' at 16000, 320, ins 1 outs 0, default ins yes, default outs yes
+state: none
+kinds: One Two 
+
+== fresh, 0 in, 0 out
+One: scan
+Two: scan
+error: ''
+kind: One
+device: none
+setup: out '' in '' at 0, 0, ins 0 outs 0, default ins yes, default outs yes
+state: none
+kinds: One Two 
+
+== fresh, 8 in, 8 out
+One: scan
+Two: scan
+made Speakers/-
+made -/Headset
+made -/Interface
+made Speakers/Interface
+Speakers: open ins 11111111 outs 11111111 at 48000, 512
+Speakers: start
+error: ''
+kind: One
+device: Speakers (One) open playing
+setup: out 'Speakers' in 'Interface' at 48000, 512, ins 1111 outs 11, default ins yes, default outs yes
+state: none
+kinds: One Two 
+

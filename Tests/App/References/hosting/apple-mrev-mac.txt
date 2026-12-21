@@ -1,0 +1,20 @@
+knobs 17
+'Dry/Wet Mix' 1 [100]
+'Small/Large Mix' 0.720000029 [72]
+'Pre-Delay' 0.510172427 [0.015795]
+'Modulation Rate' 0.83999002 [1.68014]
+'Modulation Depth' 0.514999986 [0.515]
+'Small Size' 0.533487022 [0.026721]
+'Small Density' 0.519999981 [0.52]
+'Small HiFreq Absorption' 0.832222164 [0.849]
+'Small Delay Range' 0.580420017 [0.58042]
+'Large Size' 0.460689604 [0.0718]
+'Large Delay' 0.0899999961 [0.00991]
+'Large Density' 0.74000001 [0.74]
+'Large Delay Range' 0.485000014 [0.485]
+'Large HiFreq Absorption' 0.350555569 [0.4155]
+'Filter Frequency' 0.03584392 [800]
+'Filter Bandwidth' 0.74683547 [3]
+'Filter Gain' 0.5 [0]
+sound 2 x 71936 bad9ddd919f6b924
+state 328.hAGaoMGcv.y0AHv.DTfAGfPBJr.CM3.WsEla0YVXiQWcxUlbTQVXzE1UyUmXzkGbk4kbk4FYkIWKwUWXrkFc4QEc4AWYWYWYxMWZu4FUtEVakIQXvAGaOAAk..............PD.....HDi......P.Bw.......H.OwU4.....Czyd9EI....A7P2g8C...TfNCJwa....F7yItRA...vA+3BE6A...fvOUH7i....I7CP......fB+Lx8OC...rfOJyXu....L7Sm7oI...PC9vLyMC...3.QHA......O.DP.......D.....HQaxUlcP7mDgUmY3AA.c0TYjkVcsABRgwFafLC.H.vE.PB.o.PL..D.EAPS.HE.WAf6.LO.0Cf9.vO.......f.A.........vC..................P.J.

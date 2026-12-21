@@ -254,7 +254,10 @@ Yellow (the one Kalibre starts with), Violet Lime, Crimson Night, Obsidian
 (nearly black), Porcelain (white, with dark words), Cobalt Flare, Emerald
 Glow, Ember Gold, Frostbite, Copper Tide and Plum Gold. The one chosen is
 ticked and kept for next time. Track colours stay as they are, and every word
-stays easy to read in all of them.
+stays easy to read in all of them. Kalibre's own devices follow it too, the
+family's JSFX and tools included (Reverberator, the Drawers, Midi Catalogue,
+Orchestration Helper...): their grounds and words take the theme's, light in
+a light theme, and their highlights the theme's colour (0198).
 
 ![Every theme: the arrangement and the piano roll in each](guide/themes.png)
 
@@ -514,6 +517,8 @@ inside folders. A folded folder shows where its tracks have clips.
 | **⌘**-scroll, or pinch | Zoom in and out, around the pointer. |
 | **F** | Zoom to fit the whole song. |
 | The Hand and Zoom tools | [Section 6](#6-the-toolbox). |
+
+Clips are see-through a little (85%), so the grid shows through them (0198).
 
 ### Making clips
 
@@ -1138,7 +1143,7 @@ deleted since its scan) is left out, and the message line says so.
 | **Match** | Match Loudness: keeps what comes out as loud as what goes in (short-term loudness, LUFS-S). The amount is shown beside it. |
 | **👁** (the eye) | **Window Off**: its window isn't made, which lets go of the memory it takes (often the most a plug-in uses) and the processor time it spends drawing itself. It still plays, with all its settings; the eye is struck through and lit. Click it again to see the window. Kept with the song, for each plug-in. Off by default: every plug-in shows its window until you turn it off. Plug-ins only, not Kalibre's own devices. |
 | **📷** (the camera) | A picture of its window for the browser's Plug-ins tab: shown at its own size for a moment, photographed, put back ([Plug-in pictures](#plug-in-pictures)). Plug-ins only, not Kalibre's own devices. |
-| **⧉** | Move its window out of the rack into a window of its own, and back. Its place in the rack keeps its width meanwhile, so ⧉ stays where it was. |
+| **⧉** | Move its window out of the rack into a window of its own, and back. Its place in the rack keeps its width meanwhile, so ⧉ stays where it was. Closing that window (its close button, or ⌘W while it's in front) puts it back. |
 | **…** | **Move Left**, **Move Right**, **Sidechain From** (another track), **Its Other Outputs as Tracks**, **Automate the Last Touched Control**, **Modulate the Last Touched Control**, **Remove**. |
 
 Each plug-in's window is drawn inside the rack, fitted to the lower zone:
@@ -1804,7 +1809,7 @@ Four tabs, in two rows:
 | --- | --- |
 | **Plug-ins** | Every plug-in found, under **MIDI Effects**, **Instruments** and **Audio Effects**: click a heading to fold its plug-ins away (▸) and again to open it (▾); Kalibre remembers which are folded. A plug-in with a picture shows it under its name ([below](#plug-in-pictures)); **Pictures** hides them all, names only, and shows them again. Search (what's found always shows, folded or not); drag one onto a track or into the rack; double-click to add it to the chosen track. Right-click: **Add to a New Track** (one undo step), **Add to the Chosen Track**, **Add to Favourites**, **Show in Finder**, **Show Picture in Finder**. **Scan** looks for new ones. The row under the search orders the list ([below](#ordering-plug-ins-and-patches)). |
 | **Sounds** | Your samples and MIDI files, to hear and bring into the song ([below](#the-sounds-tab)). |
-| **Audio** | The audio interface, sample rate (as high as the interface goes: 44.1 to 192 kHz) and buffer size, inputs and outputs; **Use Every Core** (on unless you switch it off). |
+| **Audio** | The audio interface (**Output**, with **Test** to hear a second of tone, and **Input**, with its level meter), the channels in use in pairs, the sample rate (as high as the interface goes: 44.1 to 192 kHz) and buffer size; Kalibre remembers what you choose and opens it again next time. **Active MIDI Inputs**: every MIDI keyboard plugged in is listened to; untick one to stop listening to it until you quit Kalibre. **Bluetooth MIDI** (on the Mac) opens the Mac's own window for pairing a Bluetooth MIDI keyboard. **Use Every Core** (on unless you switch it off). |
 | **Presets** | Saved presets for the chosen track's plug-ins: double-click to load one. Right-click: **Load**, **Load on a New Track** (its plug-in on a new track with it loaded, one undo step), **Show in Finder**, **Delete…**. |
 
 The keys and the studio have windows of their own: **Help > Keys…**
@@ -2449,7 +2454,7 @@ Every tool an agent is given, and what it does: [AGENTS.md](AGENTS.md).
 
 | Item | Key | Does |
 | --- | --- | --- |
-| About Kalibre | | Which build of Kalibre this is (Build 372: the GitHub Actions run that made it, the number its Actions list shows). What changed is in `docs/CHANGES.md`. |
+| About Kalibre | | Which build of Kalibre this is (Build 372: the GitHub Actions run that made it, the number its Actions list shows). What changed is in `docs/CHANGES.md`. It says Kalibre's licence (the GNU General Public License, version 3) and where its source is; **Licences…** opens Licences.txt, every library Kalibre is built with and its licence in full (in Kalibre.app's Resources on the Mac, beside Kalibre.exe or Kalibre on Windows and Linux). |
 | Audio and MIDI Settings… | ⌘, | The browser's Audio tab. |
 | Plug-in Manager… | | [Section 14](#the-plug-in-manager). |
 | Library Folders… | | The folders the Sounds tab looks in ([Section 14](#the-sounds-tab)). |
@@ -2828,6 +2833,19 @@ settings ([Runs](#runs)). With Select, a chosen run's ends drag too.
   the loudness buttons (For Streaming, For Apple Music, For Broadcast).
 - **It sounds different with Use Every Core.** It shouldn't: switch it off in
   the Audio tab, and say which plug-in.
+- **The arrangement, the piano roll or the meters draw wrongly** (a
+  flicker, a smear, something in the wrong place). When there's a lot to
+  draw, the graphics card draws them. To see them drawn the old way, quit
+  Kalibre and open it from Terminal with
+  `KALIBRE_SOFTWARE_DRAWING=on open -a Kalibre` (on Windows, in a Command
+  Prompt: `set KALIBRE_SOFTWARE_DRAWING=on` then start Kalibre from it; on
+  Linux, `KALIBRE_SOFTWARE_DRAWING=on` before its command). If that fixes
+  it, say what you saw.
+- **To try the Mac's own menus** (they'll replace Kalibre's drawn ones once
+  you're happy with them): quit Kalibre and open it from Terminal with
+  `KALIBRE_OWN_MENUS=on open -a Kalibre`. Every right-click menu and the
+  menu bar are then the Mac's own, and the menu bar shows each command's
+  key beside it. If anything is missing or wrong, say what.
 - **Undo.** Every gesture is one step: ⌘Z, or **Undo** beside the message.
 
 ---

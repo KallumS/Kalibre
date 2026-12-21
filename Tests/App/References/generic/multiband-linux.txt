@@ -1,0 +1,1467 @@
+== opened
+size 428x400
+words 'Bands' placed 34 @20,0 100x40
+words '' placed 33 @362,0 50x40
+menu |2|3|4 chosen 1 @128,10 234x20
+words 'Crossover 1' placed 34 @20,40 100x40
+words '' placed 33 @362,40 50x40
+slider 0.342267 of 0..1 by 0.00000000 default 0.342267 @126,50 156x20
+words '150 Hz' placed 36 @282,50 80x20
+words 'Crossover 2' placed 34 @20,80 100x40
+words '' placed 33 @362,80 50x40
+slider 0.585166 of 0..1 by 0.00000000 default 0.585166 @126,90 156x20
+words '1.5 kHz' placed 36 @282,90 80x20
+words 'Crossover 3' placed 34 @20,120 100x40
+words '' placed 33 @362,120 50x40
+slider 0.789881 of 0..1 by 0.00000000 default 0.789881 @126,130 156x20
+words '6.0 kHz' placed 36 @282,130 80x20
+words 'Band 1 On' placed 34 @20,160 100x40
+words '' placed 33 @362,160 50x40
+on/off on @128,170 234x20
+words 'Band 1 Solo' placed 34 @20,200 100x40
+words '' placed 33 @362,200 50x40
+on/off off @128,210 234x20
+words 'Band 1 Volume' placed 34 @20,240 100x40
+words 'dB' placed 33 @362,240 50x40
+slider 0.633938 of 0..1 by 0.00000000 default 0.633938 @126,250 156x20
+words '0.0' placed 36 @282,250 80x20
+words 'Band 2 On' placed 34 @20,280 100x40
+words '' placed 33 @362,280 50x40
+on/off on @128,290 234x20
+words 'Band 2 Solo' placed 34 @20,320 100x40
+words '' placed 33 @362,320 50x40
+on/off off @128,330 234x20
+words 'Band 2 Volume' placed 34 @20,360 100x40
+words 'dB' placed 33 @362,360 50x40
+slider 0.633938 of 0..1 by 0.00000000 default 0.633938 @126,370 156x20
+words '0.0' placed 36 @282,370 80x20
+words 'Band 3 On' placed 34 @20,400 100x40
+words '' placed 33 @362,400 50x40
+on/off on @128,410 234x20
+words 'Band 3 Solo' placed 34 @20,440 100x40
+words '' placed 33 @362,440 50x40
+on/off off @128,450 234x20
+words 'Band 3 Volume' placed 34 @20,480 100x40
+words 'dB' placed 33 @370,480 50x40
+slider 0.633938 of 0..1 by 0.00000000 default 0.633938 @126,490 164x20
+words '0.0' placed 36 @290,490 80x20
+== every row
+size 428x960
+words 'Bands' placed 34 @20,0 100x40
+words '' placed 33 @378,0 50x40
+menu |2|3|4 chosen 1 @128,10 250x20
+words 'Crossover 1' placed 34 @20,40 100x40
+words '' placed 33 @378,40 50x40
+slider 0.342267 of 0..1 by 0.00000000 default 0.342267 @126,50 172x20
+words '150 Hz' placed 36 @298,50 80x20
+words 'Crossover 2' placed 34 @20,80 100x40
+words '' placed 33 @378,80 50x40
+slider 0.585166 of 0..1 by 0.00000000 default 0.585166 @126,90 172x20
+words '1.5 kHz' placed 36 @298,90 80x20
+words 'Crossover 3' placed 34 @20,120 100x40
+words '' placed 33 @378,120 50x40
+slider 0.789881 of 0..1 by 0.00000000 default 0.789881 @126,130 172x20
+words '6.0 kHz' placed 36 @298,130 80x20
+words 'Band 1 On' placed 34 @20,160 100x40
+words '' placed 33 @378,160 50x40
+on/off on @128,170 250x20
+words 'Band 1 Solo' placed 34 @20,200 100x40
+words '' placed 33 @378,200 50x40
+on/off off @128,210 250x20
+words 'Band 1 Volume' placed 34 @20,240 100x40
+words 'dB' placed 33 @378,240 50x40
+slider 0.633938 of 0..1 by 0.00000000 default 0.633938 @126,250 172x20
+words '0.0' placed 36 @298,250 80x20
+words 'Band 2 On' placed 34 @20,280 100x40
+words '' placed 33 @378,280 50x40
+on/off on @128,290 250x20
+words 'Band 2 Solo' placed 34 @20,320 100x40
+words '' placed 33 @378,320 50x40
+on/off off @128,330 250x20
+words 'Band 2 Volume' placed 34 @20,360 100x40
+words 'dB' placed 33 @378,360 50x40
+slider 0.633938 of 0..1 by 0.00000000 default 0.633938 @126,370 172x20
+words '0.0' placed 36 @298,370 80x20
+words 'Band 3 On' placed 34 @20,400 100x40
+words '' placed 33 @378,400 50x40
+on/off on @128,410 250x20
+words 'Band 3 Solo' placed 34 @20,440 100x40
+words '' placed 33 @378,440 50x40
+on/off off @128,450 250x20
+words 'Band 3 Volume' placed 34 @20,480 100x40
+words 'dB' placed 33 @378,480 50x40
+slider 0.633938 of 0..1 by 0.00000000 default 0.633938 @126,490 172x20
+words '0.0' placed 36 @298,490 80x20
+words 'Band 4 On' placed 34 @20,520 100x40
+words '' placed 33 @378,520 50x40
+on/off on @128,530 250x20
+words 'Band 4 Solo' placed 34 @20,560 100x40
+words '' placed 33 @378,560 50x40
+on/off off @128,570 250x20
+words 'Band 4 Volume' placed 34 @20,600 100x40
+words 'dB' placed 33 @378,600 50x40
+slider 0.633938 of 0..1 by 0.00000000 default 0.633938 @126,610 172x20
+words '0.0' placed 36 @298,610 80x20
+== control 0 used
+on/off
+begin 4
+value 4 0.00000
+end 4
+0.50000
+0.34227
+0.58517
+0.78988
+0.00000
+0.00000
+0.63394
+1.00000
+0.00000
+0.63394
+1.00000
+0.00000
+0.63394
+1.00000
+0.00000
+0.63394
+size 428x960
+words 'Bands' placed 34 @20,0 100x40
+words '' placed 33 @378,0 50x40
+menu |2|3|4 chosen 1 @128,10 250x20
+words 'Crossover 1' placed 34 @20,40 100x40
+words '' placed 33 @378,40 50x40
+slider 0.342267 of 0..1 by 0.00000000 default 0.342267 @126,50 172x20
+words '150 Hz' placed 36 @298,50 80x20
+words 'Crossover 2' placed 34 @20,80 100x40
+words '' placed 33 @378,80 50x40
+slider 0.585166 of 0..1 by 0.00000000 default 0.585166 @126,90 172x20
+words '1.5 kHz' placed 36 @298,90 80x20
+words 'Crossover 3' placed 34 @20,120 100x40
+words '' placed 33 @378,120 50x40
+slider 0.789881 of 0..1 by 0.00000000 default 0.789881 @126,130 172x20
+words '6.0 kHz' placed 36 @298,130 80x20
+words 'Band 1 On' placed 34 @20,160 100x40
+words '' placed 33 @378,160 50x40
+on/off off @128,170 250x20
+words 'Band 1 Solo' placed 34 @20,200 100x40
+words '' placed 33 @378,200 50x40
+on/off off @128,210 250x20
+words 'Band 1 Volume' placed 34 @20,240 100x40
+words 'dB' placed 33 @378,240 50x40
+slider 0.633938 of 0..1 by 0.00000000 default 0.633938 @126,250 172x20
+words '0.0' placed 36 @298,250 80x20
+words 'Band 2 On' placed 34 @20,280 100x40
+words '' placed 33 @378,280 50x40
+on/off on @128,290 250x20
+words 'Band 2 Solo' placed 34 @20,320 100x40
+words '' placed 33 @378,320 50x40
+on/off off @128,330 250x20
+words 'Band 2 Volume' placed 34 @20,360 100x40
+words 'dB' placed 33 @378,360 50x40
+slider 0.633938 of 0..1 by 0.00000000 default 0.633938 @126,370 172x20
+words '0.0' placed 36 @298,370 80x20
+words 'Band 3 On' placed 34 @20,400 100x40
+words '' placed 33 @378,400 50x40
+on/off on @128,410 250x20
+words 'Band 3 Solo' placed 34 @20,440 100x40
+words '' placed 33 @378,440 50x40
+on/off off @128,450 250x20
+words 'Band 3 Volume' placed 34 @20,480 100x40
+words 'dB' placed 33 @378,480 50x40
+slider 0.633938 of 0..1 by 0.00000000 default 0.633938 @126,490 172x20
+words '0.0' placed 36 @298,490 80x20
+words 'Band 4 On' placed 34 @20,520 100x40
+words '' placed 33 @378,520 50x40
+on/off on @128,530 250x20
+words 'Band 4 Solo' placed 34 @20,560 100x40
+words '' placed 33 @378,560 50x40
+on/off off @128,570 250x20
+words 'Band 4 Volume' placed 34 @20,600 100x40
+words 'dB' placed 33 @378,600 50x40
+slider 0.633938 of 0..1 by 0.00000000 default 0.633938 @126,610 172x20
+words '0.0' placed 36 @298,610 80x20
+== control 1 used
+on/off
+begin 5
+value 5 1.00000
+end 5
+0.50000
+0.34227
+0.58517
+0.78988
+1.00000
+1.00000
+0.63394
+1.00000
+0.00000
+0.63394
+1.00000
+0.00000
+0.63394
+1.00000
+0.00000
+0.63394
+size 428x960
+words 'Bands' placed 34 @20,0 100x40
+words '' placed 33 @378,0 50x40
+menu |2|3|4 chosen 1 @128,10 250x20
+words 'Crossover 1' placed 34 @20,40 100x40
+words '' placed 33 @378,40 50x40
+slider 0.342267 of 0..1 by 0.00000000 default 0.342267 @126,50 172x20
+words '150 Hz' placed 36 @298,50 80x20
+words 'Crossover 2' placed 34 @20,80 100x40
+words '' placed 33 @378,80 50x40
+slider 0.585166 of 0..1 by 0.00000000 default 0.585166 @126,90 172x20
+words '1.5 kHz' placed 36 @298,90 80x20
+words 'Crossover 3' placed 34 @20,120 100x40
+words '' placed 33 @378,120 50x40
+slider 0.789881 of 0..1 by 0.00000000 default 0.789881 @126,130 172x20
+words '6.0 kHz' placed 36 @298,130 80x20
+words 'Band 1 On' placed 34 @20,160 100x40
+words '' placed 33 @378,160 50x40
+on/off on @128,170 250x20
+words 'Band 1 Solo' placed 34 @20,200 100x40
+words '' placed 33 @378,200 50x40
+on/off on @128,210 250x20
+words 'Band 1 Volume' placed 34 @20,240 100x40
+words 'dB' placed 33 @378,240 50x40
+slider 0.633938 of 0..1 by 0.00000000 default 0.633938 @126,250 172x20
+words '0.0' placed 36 @298,250 80x20
+words 'Band 2 On' placed 34 @20,280 100x40
+words '' placed 33 @378,280 50x40
+on/off on @128,290 250x20
+words 'Band 2 Solo' placed 34 @20,320 100x40
+words '' placed 33 @378,320 50x40
+on/off off @128,330 250x20
+words 'Band 2 Volume' placed 34 @20,360 100x40
+words 'dB' placed 33 @378,360 50x40
+slider 0.633938 of 0..1 by 0.00000000 default 0.633938 @126,370 172x20
+words '0.0' placed 36 @298,370 80x20
+words 'Band 3 On' placed 34 @20,400 100x40
+words '' placed 33 @378,400 50x40
+on/off on @128,410 250x20
+words 'Band 3 Solo' placed 34 @20,440 100x40
+words '' placed 33 @378,440 50x40
+on/off off @128,450 250x20
+words 'Band 3 Volume' placed 34 @20,480 100x40
+words 'dB' placed 33 @378,480 50x40
+slider 0.633938 of 0..1 by 0.00000000 default 0.633938 @126,490 172x20
+words '0.0' placed 36 @298,490 80x20
+words 'Band 4 On' placed 34 @20,520 100x40
+words '' placed 33 @378,520 50x40
+on/off on @128,530 250x20
+words 'Band 4 Solo' placed 34 @20,560 100x40
+words '' placed 33 @378,560 50x40
+on/off off @128,570 250x20
+words 'Band 4 Volume' placed 34 @20,600 100x40
+words 'dB' placed 33 @378,600 50x40
+slider 0.633938 of 0..1 by 0.00000000 default 0.633938 @126,610 172x20
+words '0.0' placed 36 @298,610 80x20
+== control 2 used
+on/off
+begin 7
+value 7 0.00000
+end 7
+0.50000
+0.34227
+0.58517
+0.78988
+1.00000
+0.00000
+0.63394
+0.00000
+0.00000
+0.63394
+1.00000
+0.00000
+0.63394
+1.00000
+0.00000
+0.63394
+size 428x960
+words 'Bands' placed 34 @20,0 100x40
+words '' placed 33 @378,0 50x40
+menu |2|3|4 chosen 1 @128,10 250x20
+words 'Crossover 1' placed 34 @20,40 100x40
+words '' placed 33 @378,40 50x40
+slider 0.342267 of 0..1 by 0.00000000 default 0.342267 @126,50 172x20
+words '150 Hz' placed 36 @298,50 80x20
+words 'Crossover 2' placed 34 @20,80 100x40
+words '' placed 33 @378,80 50x40
+slider 0.585166 of 0..1 by 0.00000000 default 0.585166 @126,90 172x20
+words '1.5 kHz' placed 36 @298,90 80x20
+words 'Crossover 3' placed 34 @20,120 100x40
+words '' placed 33 @378,120 50x40
+slider 0.789881 of 0..1 by 0.00000000 default 0.789881 @126,130 172x20
+words '6.0 kHz' placed 36 @298,130 80x20
+words 'Band 1 On' placed 34 @20,160 100x40
+words '' placed 33 @378,160 50x40
+on/off on @128,170 250x20
+words 'Band 1 Solo' placed 34 @20,200 100x40
+words '' placed 33 @378,200 50x40
+on/off off @128,210 250x20
+words 'Band 1 Volume' placed 34 @20,240 100x40
+words 'dB' placed 33 @378,240 50x40
+slider 0.633938 of 0..1 by 0.00000000 default 0.633938 @126,250 172x20
+words '0.0' placed 36 @298,250 80x20
+words 'Band 2 On' placed 34 @20,280 100x40
+words '' placed 33 @378,280 50x40
+on/off off @128,290 250x20
+words 'Band 2 Solo' placed 34 @20,320 100x40
+words '' placed 33 @378,320 50x40
+on/off off @128,330 250x20
+words 'Band 2 Volume' placed 34 @20,360 100x40
+words 'dB' placed 33 @378,360 50x40
+slider 0.633938 of 0..1 by 0.00000000 default 0.633938 @126,370 172x20
+words '0.0' placed 36 @298,370 80x20
+words 'Band 3 On' placed 34 @20,400 100x40
+words '' placed 33 @378,400 50x40
+on/off on @128,410 250x20
+words 'Band 3 Solo' placed 34 @20,440 100x40
+words '' placed 33 @378,440 50x40
+on/off off @128,450 250x20
+words 'Band 3 Volume' placed 34 @20,480 100x40
+words 'dB' placed 33 @378,480 50x40
+slider 0.633938 of 0..1 by 0.00000000 default 0.633938 @126,490 172x20
+words '0.0' placed 36 @298,490 80x20
+words 'Band 4 On' placed 34 @20,520 100x40
+words '' placed 33 @378,520 50x40
+on/off on @128,530 250x20
+words 'Band 4 Solo' placed 34 @20,560 100x40
+words '' placed 33 @378,560 50x40
+on/off off @128,570 250x20
+words 'Band 4 Volume' placed 34 @20,600 100x40
+words 'dB' placed 33 @378,600 50x40
+slider 0.633938 of 0..1 by 0.00000000 default 0.633938 @126,610 172x20
+words '0.0' placed 36 @298,610 80x20
+== control 3 used
+on/off
+begin 8
+value 8 1.00000
+end 8
+0.50000
+0.34227
+0.58517
+0.78988
+1.00000
+0.00000
+0.63394
+1.00000
+1.00000
+0.63394
+1.00000
+0.00000
+0.63394
+1.00000
+0.00000
+0.63394
+size 428x960
+words 'Bands' placed 34 @20,0 100x40
+words '' placed 33 @378,0 50x40
+menu |2|3|4 chosen 1 @128,10 250x20
+words 'Crossover 1' placed 34 @20,40 100x40
+words '' placed 33 @378,40 50x40
+slider 0.342267 of 0..1 by 0.00000000 default 0.342267 @126,50 172x20
+words '150 Hz' placed 36 @298,50 80x20
+words 'Crossover 2' placed 34 @20,80 100x40
+words '' placed 33 @378,80 50x40
+slider 0.585166 of 0..1 by 0.00000000 default 0.585166 @126,90 172x20
+words '1.5 kHz' placed 36 @298,90 80x20
+words 'Crossover 3' placed 34 @20,120 100x40
+words '' placed 33 @378,120 50x40
+slider 0.789881 of 0..1 by 0.00000000 default 0.789881 @126,130 172x20
+words '6.0 kHz' placed 36 @298,130 80x20
+words 'Band 1 On' placed 34 @20,160 100x40
+words '' placed 33 @378,160 50x40
+on/off on @128,170 250x20
+words 'Band 1 Solo' placed 34 @20,200 100x40
+words '' placed 33 @378,200 50x40
+on/off off @128,210 250x20
+words 'Band 1 Volume' placed 34 @20,240 100x40
+words 'dB' placed 33 @378,240 50x40
+slider 0.633938 of 0..1 by 0.00000000 default 0.633938 @126,250 172x20
+words '0.0' placed 36 @298,250 80x20
+words 'Band 2 On' placed 34 @20,280 100x40
+words '' placed 33 @378,280 50x40
+on/off on @128,290 250x20
+words 'Band 2 Solo' placed 34 @20,320 100x40
+words '' placed 33 @378,320 50x40
+on/off on @128,330 250x20
+words 'Band 2 Volume' placed 34 @20,360 100x40
+words 'dB' placed 33 @378,360 50x40
+slider 0.633938 of 0..1 by 0.00000000 default 0.633938 @126,370 172x20
+words '0.0' placed 36 @298,370 80x20
+words 'Band 3 On' placed 34 @20,400 100x40
+words '' placed 33 @378,400 50x40
+on/off on @128,410 250x20
+words 'Band 3 Solo' placed 34 @20,440 100x40
+words '' placed 33 @378,440 50x40
+on/off off @128,450 250x20
+words 'Band 3 Volume' placed 34 @20,480 100x40
+words 'dB' placed 33 @378,480 50x40
+slider 0.633938 of 0..1 by 0.00000000 default 0.633938 @126,490 172x20
+words '0.0' placed 36 @298,490 80x20
+words 'Band 4 On' placed 34 @20,520 100x40
+words '' placed 33 @378,520 50x40
+on/off on @128,530 250x20
+words 'Band 4 Solo' placed 34 @20,560 100x40
+words '' placed 33 @378,560 50x40
+on/off off @128,570 250x20
+words 'Band 4 Volume' placed 34 @20,600 100x40
+words 'dB' placed 33 @378,600 50x40
+slider 0.633938 of 0..1 by 0.00000000 default 0.633938 @126,610 172x20
+words '0.0' placed 36 @298,610 80x20
+== control 4 used
+on/off
+begin 10
+value 10 0.00000
+end 10
+0.50000
+0.34227
+0.58517
+0.78988
+1.00000
+0.00000
+0.63394
+1.00000
+0.00000
+0.63394
+0.00000
+0.00000
+0.63394
+1.00000
+0.00000
+0.63394
+size 428x960
+words 'Bands' placed 34 @20,0 100x40
+words '' placed 33 @378,0 50x40
+menu |2|3|4 chosen 1 @128,10 250x20
+words 'Crossover 1' placed 34 @20,40 100x40
+words '' placed 33 @378,40 50x40
+slider 0.342267 of 0..1 by 0.00000000 default 0.342267 @126,50 172x20
+words '150 Hz' placed 36 @298,50 80x20
+words 'Crossover 2' placed 34 @20,80 100x40
+words '' placed 33 @378,80 50x40
+slider 0.585166 of 0..1 by 0.00000000 default 0.585166 @126,90 172x20
+words '1.5 kHz' placed 36 @298,90 80x20
+words 'Crossover 3' placed 34 @20,120 100x40
+words '' placed 33 @378,120 50x40
+slider 0.789881 of 0..1 by 0.00000000 default 0.789881 @126,130 172x20
+words '6.0 kHz' placed 36 @298,130 80x20
+words 'Band 1 On' placed 34 @20,160 100x40
+words '' placed 33 @378,160 50x40
+on/off on @128,170 250x20
+words 'Band 1 Solo' placed 34 @20,200 100x40
+words '' placed 33 @378,200 50x40
+on/off off @128,210 250x20
+words 'Band 1 Volume' placed 34 @20,240 100x40
+words 'dB' placed 33 @378,240 50x40
+slider 0.633938 of 0..1 by 0.00000000 default 0.633938 @126,250 172x20
+words '0.0' placed 36 @298,250 80x20
+words 'Band 2 On' placed 34 @20,280 100x40
+words '' placed 33 @378,280 50x40
+on/off on @128,290 250x20
+words 'Band 2 Solo' placed 34 @20,320 100x40
+words '' placed 33 @378,320 50x40
+on/off off @128,330 250x20
+words 'Band 2 Volume' placed 34 @20,360 100x40
+words 'dB' placed 33 @378,360 50x40
+slider 0.633938 of 0..1 by 0.00000000 default 0.633938 @126,370 172x20
+words '0.0' placed 36 @298,370 80x20
+words 'Band 3 On' placed 34 @20,400 100x40
+words '' placed 33 @378,400 50x40
+on/off off @128,410 250x20
+words 'Band 3 Solo' placed 34 @20,440 100x40
+words '' placed 33 @378,440 50x40
+on/off off @128,450 250x20
+words 'Band 3 Volume' placed 34 @20,480 100x40
+words 'dB' placed 33 @378,480 50x40
+slider 0.633938 of 0..1 by 0.00000000 default 0.633938 @126,490 172x20
+words '0.0' placed 36 @298,490 80x20
+words 'Band 4 On' placed 34 @20,520 100x40
+words '' placed 33 @378,520 50x40
+on/off on @128,530 250x20
+words 'Band 4 Solo' placed 34 @20,560 100x40
+words '' placed 33 @378,560 50x40
+on/off off @128,570 250x20
+words 'Band 4 Volume' placed 34 @20,600 100x40
+words 'dB' placed 33 @378,600 50x40
+slider 0.633938 of 0..1 by 0.00000000 default 0.633938 @126,610 172x20
+words '0.0' placed 36 @298,610 80x20
+== control 5 used
+on/off
+begin 11
+value 11 1.00000
+end 11
+0.50000
+0.34227
+0.58517
+0.78988
+1.00000
+0.00000
+0.63394
+1.00000
+0.00000
+0.63394
+1.00000
+1.00000
+0.63394
+1.00000
+0.00000
+0.63394
+size 428x960
+words 'Bands' placed 34 @20,0 100x40
+words '' placed 33 @378,0 50x40
+menu |2|3|4 chosen 1 @128,10 250x20
+words 'Crossover 1' placed 34 @20,40 100x40
+words '' placed 33 @378,40 50x40
+slider 0.342267 of 0..1 by 0.00000000 default 0.342267 @126,50 172x20
+words '150 Hz' placed 36 @298,50 80x20
+words 'Crossover 2' placed 34 @20,80 100x40
+words '' placed 33 @378,80 50x40
+slider 0.585166 of 0..1 by 0.00000000 default 0.585166 @126,90 172x20
+words '1.5 kHz' placed 36 @298,90 80x20
+words 'Crossover 3' placed 34 @20,120 100x40
+words '' placed 33 @378,120 50x40
+slider 0.789881 of 0..1 by 0.00000000 default 0.789881 @126,130 172x20
+words '6.0 kHz' placed 36 @298,130 80x20
+words 'Band 1 On' placed 34 @20,160 100x40
+words '' placed 33 @378,160 50x40
+on/off on @128,170 250x20
+words 'Band 1 Solo' placed 34 @20,200 100x40
+words '' placed 33 @378,200 50x40
+on/off off @128,210 250x20
+words 'Band 1 Volume' placed 34 @20,240 100x40
+words 'dB' placed 33 @378,240 50x40
+slider 0.633938 of 0..1 by 0.00000000 default 0.633938 @126,250 172x20
+words '0.0' placed 36 @298,250 80x20
+words 'Band 2 On' placed 34 @20,280 100x40
+words '' placed 33 @378,280 50x40
+on/off on @128,290 250x20
+words 'Band 2 Solo' placed 34 @20,320 100x40
+words '' placed 33 @378,320 50x40
+on/off off @128,330 250x20
+words 'Band 2 Volume' placed 34 @20,360 100x40
+words 'dB' placed 33 @378,360 50x40
+slider 0.633938 of 0..1 by 0.00000000 default 0.633938 @126,370 172x20
+words '0.0' placed 36 @298,370 80x20
+words 'Band 3 On' placed 34 @20,400 100x40
+words '' placed 33 @378,400 50x40
+on/off on @128,410 250x20
+words 'Band 3 Solo' placed 34 @20,440 100x40
+words '' placed 33 @378,440 50x40
+on/off on @128,450 250x20
+words 'Band 3 Volume' placed 34 @20,480 100x40
+words 'dB' placed 33 @378,480 50x40
+slider 0.633938 of 0..1 by 0.00000000 default 0.633938 @126,490 172x20
+words '0.0' placed 36 @298,490 80x20
+words 'Band 4 On' placed 34 @20,520 100x40
+words '' placed 33 @378,520 50x40
+on/off on @128,530 250x20
+words 'Band 4 Solo' placed 34 @20,560 100x40
+words '' placed 33 @378,560 50x40
+on/off off @128,570 250x20
+words 'Band 4 Volume' placed 34 @20,600 100x40
+words 'dB' placed 33 @378,600 50x40
+slider 0.633938 of 0..1 by 0.00000000 default 0.633938 @126,610 172x20
+words '0.0' placed 36 @298,610 80x20
+== control 6 used
+on/off
+begin 13
+value 13 0.00000
+end 13
+0.50000
+0.34227
+0.58517
+0.78988
+1.00000
+0.00000
+0.63394
+1.00000
+0.00000
+0.63394
+1.00000
+0.00000
+0.63394
+0.00000
+0.00000
+0.63394
+size 428x960
+words 'Bands' placed 34 @20,0 100x40
+words '' placed 33 @378,0 50x40
+menu |2|3|4 chosen 1 @128,10 250x20
+words 'Crossover 1' placed 34 @20,40 100x40
+words '' placed 33 @378,40 50x40
+slider 0.342267 of 0..1 by 0.00000000 default 0.342267 @126,50 172x20
+words '150 Hz' placed 36 @298,50 80x20
+words 'Crossover 2' placed 34 @20,80 100x40
+words '' placed 33 @378,80 50x40
+slider 0.585166 of 0..1 by 0.00000000 default 0.585166 @126,90 172x20
+words '1.5 kHz' placed 36 @298,90 80x20
+words 'Crossover 3' placed 34 @20,120 100x40
+words '' placed 33 @378,120 50x40
+slider 0.789881 of 0..1 by 0.00000000 default 0.789881 @126,130 172x20
+words '6.0 kHz' placed 36 @298,130 80x20
+words 'Band 1 On' placed 34 @20,160 100x40
+words '' placed 33 @378,160 50x40
+on/off on @128,170 250x20
+words 'Band 1 Solo' placed 34 @20,200 100x40
+words '' placed 33 @378,200 50x40
+on/off off @128,210 250x20
+words 'Band 1 Volume' placed 34 @20,240 100x40
+words 'dB' placed 33 @378,240 50x40
+slider 0.633938 of 0..1 by 0.00000000 default 0.633938 @126,250 172x20
+words '0.0' placed 36 @298,250 80x20
+words 'Band 2 On' placed 34 @20,280 100x40
+words '' placed 33 @378,280 50x40
+on/off on @128,290 250x20
+words 'Band 2 Solo' placed 34 @20,320 100x40
+words '' placed 33 @378,320 50x40
+on/off off @128,330 250x20
+words 'Band 2 Volume' placed 34 @20,360 100x40
+words 'dB' placed 33 @378,360 50x40
+slider 0.633938 of 0..1 by 0.00000000 default 0.633938 @126,370 172x20
+words '0.0' placed 36 @298,370 80x20
+words 'Band 3 On' placed 34 @20,400 100x40
+words '' placed 33 @378,400 50x40
+on/off on @128,410 250x20
+words 'Band 3 Solo' placed 34 @20,440 100x40
+words '' placed 33 @378,440 50x40
+on/off off @128,450 250x20
+words 'Band 3 Volume' placed 34 @20,480 100x40
+words 'dB' placed 33 @378,480 50x40
+slider 0.633938 of 0..1 by 0.00000000 default 0.633938 @126,490 172x20
+words '0.0' placed 36 @298,490 80x20
+words 'Band 4 On' placed 34 @20,520 100x40
+words '' placed 33 @378,520 50x40
+on/off off @128,530 250x20
+words 'Band 4 Solo' placed 34 @20,560 100x40
+words '' placed 33 @378,560 50x40
+on/off off @128,570 250x20
+words 'Band 4 Volume' placed 34 @20,600 100x40
+words 'dB' placed 33 @378,600 50x40
+slider 0.633938 of 0..1 by 0.00000000 default 0.633938 @126,610 172x20
+words '0.0' placed 36 @298,610 80x20
+== control 7 used
+on/off
+begin 14
+value 14 1.00000
+end 14
+0.50000
+0.34227
+0.58517
+0.78988
+1.00000
+0.00000
+0.63394
+1.00000
+0.00000
+0.63394
+1.00000
+0.00000
+0.63394
+1.00000
+1.00000
+0.63394
+size 428x960
+words 'Bands' placed 34 @20,0 100x40
+words '' placed 33 @378,0 50x40
+menu |2|3|4 chosen 1 @128,10 250x20
+words 'Crossover 1' placed 34 @20,40 100x40
+words '' placed 33 @378,40 50x40
+slider 0.342267 of 0..1 by 0.00000000 default 0.342267 @126,50 172x20
+words '150 Hz' placed 36 @298,50 80x20
+words 'Crossover 2' placed 34 @20,80 100x40
+words '' placed 33 @378,80 50x40
+slider 0.585166 of 0..1 by 0.00000000 default 0.585166 @126,90 172x20
+words '1.5 kHz' placed 36 @298,90 80x20
+words 'Crossover 3' placed 34 @20,120 100x40
+words '' placed 33 @378,120 50x40
+slider 0.789881 of 0..1 by 0.00000000 default 0.789881 @126,130 172x20
+words '6.0 kHz' placed 36 @298,130 80x20
+words 'Band 1 On' placed 34 @20,160 100x40
+words '' placed 33 @378,160 50x40
+on/off on @128,170 250x20
+words 'Band 1 Solo' placed 34 @20,200 100x40
+words '' placed 33 @378,200 50x40
+on/off off @128,210 250x20
+words 'Band 1 Volume' placed 34 @20,240 100x40
+words 'dB' placed 33 @378,240 50x40
+slider 0.633938 of 0..1 by 0.00000000 default 0.633938 @126,250 172x20
+words '0.0' placed 36 @298,250 80x20
+words 'Band 2 On' placed 34 @20,280 100x40
+words '' placed 33 @378,280 50x40
+on/off on @128,290 250x20
+words 'Band 2 Solo' placed 34 @20,320 100x40
+words '' placed 33 @378,320 50x40
+on/off off @128,330 250x20
+words 'Band 2 Volume' placed 34 @20,360 100x40
+words 'dB' placed 33 @378,360 50x40
+slider 0.633938 of 0..1 by 0.00000000 default 0.633938 @126,370 172x20
+words '0.0' placed 36 @298,370 80x20
+words 'Band 3 On' placed 34 @20,400 100x40
+words '' placed 33 @378,400 50x40
+on/off on @128,410 250x20
+words 'Band 3 Solo' placed 34 @20,440 100x40
+words '' placed 33 @378,440 50x40
+on/off off @128,450 250x20
+words 'Band 3 Volume' placed 34 @20,480 100x40
+words 'dB' placed 33 @378,480 50x40
+slider 0.633938 of 0..1 by 0.00000000 default 0.633938 @126,490 172x20
+words '0.0' placed 36 @298,490 80x20
+words 'Band 4 On' placed 34 @20,520 100x40
+words '' placed 33 @378,520 50x40
+on/off on @128,530 250x20
+words 'Band 4 Solo' placed 34 @20,560 100x40
+words '' placed 33 @378,560 50x40
+on/off on @128,570 250x20
+words 'Band 4 Volume' placed 34 @20,600 100x40
+words 'dB' placed 33 @378,600 50x40
+slider 0.633938 of 0..1 by 0.00000000 default 0.633938 @126,610 172x20
+words '0.0' placed 36 @298,610 80x20
+== control 8 used
+menu
+begin 0
+value 0 1.00000
+end 0
+1.00000
+0.34227
+0.58517
+0.78988
+1.00000
+0.00000
+0.63394
+1.00000
+0.00000
+0.63394
+1.00000
+0.00000
+0.63394
+1.00000
+0.00000
+0.63394
+size 428x960
+words 'Bands' placed 34 @20,0 100x40
+words '' placed 33 @378,0 50x40
+menu |2|3|4 chosen 2 @128,10 250x20
+words 'Crossover 1' placed 34 @20,40 100x40
+words '' placed 33 @378,40 50x40
+slider 0.342267 of 0..1 by 0.00000000 default 0.342267 @126,50 172x20
+words '150 Hz' placed 36 @298,50 80x20
+words 'Crossover 2' placed 34 @20,80 100x40
+words '' placed 33 @378,80 50x40
+slider 0.585166 of 0..1 by 0.00000000 default 0.585166 @126,90 172x20
+words '1.5 kHz' placed 36 @298,90 80x20
+words 'Crossover 3' placed 34 @20,120 100x40
+words '' placed 33 @378,120 50x40
+slider 0.789881 of 0..1 by 0.00000000 default 0.789881 @126,130 172x20
+words '6.0 kHz' placed 36 @298,130 80x20
+words 'Band 1 On' placed 34 @20,160 100x40
+words '' placed 33 @378,160 50x40
+on/off on @128,170 250x20
+words 'Band 1 Solo' placed 34 @20,200 100x40
+words '' placed 33 @378,200 50x40
+on/off off @128,210 250x20
+words 'Band 1 Volume' placed 34 @20,240 100x40
+words 'dB' placed 33 @378,240 50x40
+slider 0.633938 of 0..1 by 0.00000000 default 0.633938 @126,250 172x20
+words '0.0' placed 36 @298,250 80x20
+words 'Band 2 On' placed 34 @20,280 100x40
+words '' placed 33 @378,280 50x40
+on/off on @128,290 250x20
+words 'Band 2 Solo' placed 34 @20,320 100x40
+words '' placed 33 @378,320 50x40
+on/off off @128,330 250x20
+words 'Band 2 Volume' placed 34 @20,360 100x40
+words 'dB' placed 33 @378,360 50x40
+slider 0.633938 of 0..1 by 0.00000000 default 0.633938 @126,370 172x20
+words '0.0' placed 36 @298,370 80x20
+words 'Band 3 On' placed 34 @20,400 100x40
+words '' placed 33 @378,400 50x40
+on/off on @128,410 250x20
+words 'Band 3 Solo' placed 34 @20,440 100x40
+words '' placed 33 @378,440 50x40
+on/off off @128,450 250x20
+words 'Band 3 Volume' placed 34 @20,480 100x40
+words 'dB' placed 33 @378,480 50x40
+slider 0.633938 of 0..1 by 0.00000000 default 0.633938 @126,490 172x20
+words '0.0' placed 36 @298,490 80x20
+words 'Band 4 On' placed 34 @20,520 100x40
+words '' placed 33 @378,520 50x40
+on/off on @128,530 250x20
+words 'Band 4 Solo' placed 34 @20,560 100x40
+words '' placed 33 @378,560 50x40
+on/off off @128,570 250x20
+words 'Band 4 Volume' placed 34 @20,600 100x40
+words 'dB' placed 33 @378,600 50x40
+slider 0.633938 of 0..1 by 0.00000000 default 0.633938 @126,610 172x20
+words '0.0' placed 36 @298,610 80x20
+== control 9 used
+slider
+begin 1
+value 1 0.73000
+end 1
+0.50000
+0.73000
+0.58517
+0.78988
+1.00000
+0.00000
+0.63394
+1.00000
+0.00000
+0.63394
+1.00000
+0.00000
+0.63394
+1.00000
+0.00000
+0.63394
+size 428x960
+words 'Bands' placed 34 @20,0 100x40
+words '' placed 33 @378,0 50x40
+menu |2|3|4 chosen 1 @128,10 250x20
+words 'Crossover 1' placed 34 @20,40 100x40
+words '' placed 33 @378,40 50x40
+slider 0.730000 of 0..1 by 0.00000000 default 0.342267 @126,50 172x20
+words '4.2 kHz' placed 36 @298,50 80x20
+words 'Crossover 2' placed 34 @20,80 100x40
+words '' placed 33 @378,80 50x40
+slider 0.585166 of 0..1 by 0.00000000 default 0.585166 @126,90 172x20
+words '1.5 kHz' placed 36 @298,90 80x20
+words 'Crossover 3' placed 34 @20,120 100x40
+words '' placed 33 @378,120 50x40
+slider 0.789881 of 0..1 by 0.00000000 default 0.789881 @126,130 172x20
+words '6.0 kHz' placed 36 @298,130 80x20
+words 'Band 1 On' placed 34 @20,160 100x40
+words '' placed 33 @378,160 50x40
+on/off on @128,170 250x20
+words 'Band 1 Solo' placed 34 @20,200 100x40
+words '' placed 33 @378,200 50x40
+on/off off @128,210 250x20
+words 'Band 1 Volume' placed 34 @20,240 100x40
+words 'dB' placed 33 @378,240 50x40
+slider 0.633938 of 0..1 by 0.00000000 default 0.633938 @126,250 172x20
+words '0.0' placed 36 @298,250 80x20
+words 'Band 2 On' placed 34 @20,280 100x40
+words '' placed 33 @378,280 50x40
+on/off on @128,290 250x20
+words 'Band 2 Solo' placed 34 @20,320 100x40
+words '' placed 33 @378,320 50x40
+on/off off @128,330 250x20
+words 'Band 2 Volume' placed 34 @20,360 100x40
+words 'dB' placed 33 @378,360 50x40
+slider 0.633938 of 0..1 by 0.00000000 default 0.633938 @126,370 172x20
+words '0.0' placed 36 @298,370 80x20
+words 'Band 3 On' placed 34 @20,400 100x40
+words '' placed 33 @378,400 50x40
+on/off on @128,410 250x20
+words 'Band 3 Solo' placed 34 @20,440 100x40
+words '' placed 33 @378,440 50x40
+on/off off @128,450 250x20
+words 'Band 3 Volume' placed 34 @20,480 100x40
+words 'dB' placed 33 @378,480 50x40
+slider 0.633938 of 0..1 by 0.00000000 default 0.633938 @126,490 172x20
+words '0.0' placed 36 @298,490 80x20
+words 'Band 4 On' placed 34 @20,520 100x40
+words '' placed 33 @378,520 50x40
+on/off on @128,530 250x20
+words 'Band 4 Solo' placed 34 @20,560 100x40
+words '' placed 33 @378,560 50x40
+on/off off @128,570 250x20
+words 'Band 4 Volume' placed 34 @20,600 100x40
+words 'dB' placed 33 @378,600 50x40
+slider 0.633938 of 0..1 by 0.00000000 default 0.633938 @126,610 172x20
+words '0.0' placed 36 @298,610 80x20
+== control 10 used
+slider
+begin 2
+value 2 0.21000
+end 2
+0.50000
+0.34227
+0.21000
+0.78988
+1.00000
+0.00000
+0.63394
+1.00000
+0.00000
+0.63394
+1.00000
+0.00000
+0.63394
+1.00000
+0.00000
+0.63394
+size 428x960
+words 'Bands' placed 34 @20,0 100x40
+words '' placed 33 @378,0 50x40
+menu |2|3|4 chosen 1 @128,10 250x20
+words 'Crossover 1' placed 34 @20,40 100x40
+words '' placed 33 @378,40 50x40
+slider 0.342267 of 0..1 by 0.00000000 default 0.342267 @126,50 172x20
+words '150 Hz' placed 36 @298,50 80x20
+words 'Crossover 2' placed 34 @20,80 100x40
+words '' placed 33 @378,80 50x40
+slider 0.210000 of 0..1 by 0.00000000 default 0.585166 @126,90 172x20
+words '42 Hz' placed 36 @298,90 80x20
+words 'Crossover 3' placed 34 @20,120 100x40
+words '' placed 33 @378,120 50x40
+slider 0.789881 of 0..1 by 0.00000000 default 0.789881 @126,130 172x20
+words '6.0 kHz' placed 36 @298,130 80x20
+words 'Band 1 On' placed 34 @20,160 100x40
+words '' placed 33 @378,160 50x40
+on/off on @128,170 250x20
+words 'Band 1 Solo' placed 34 @20,200 100x40
+words '' placed 33 @378,200 50x40
+on/off off @128,210 250x20
+words 'Band 1 Volume' placed 34 @20,240 100x40
+words 'dB' placed 33 @378,240 50x40
+slider 0.633938 of 0..1 by 0.00000000 default 0.633938 @126,250 172x20
+words '0.0' placed 36 @298,250 80x20
+words 'Band 2 On' placed 34 @20,280 100x40
+words '' placed 33 @378,280 50x40
+on/off on @128,290 250x20
+words 'Band 2 Solo' placed 34 @20,320 100x40
+words '' placed 33 @378,320 50x40
+on/off off @128,330 250x20
+words 'Band 2 Volume' placed 34 @20,360 100x40
+words 'dB' placed 33 @378,360 50x40
+slider 0.633938 of 0..1 by 0.00000000 default 0.633938 @126,370 172x20
+words '0.0' placed 36 @298,370 80x20
+words 'Band 3 On' placed 34 @20,400 100x40
+words '' placed 33 @378,400 50x40
+on/off on @128,410 250x20
+words 'Band 3 Solo' placed 34 @20,440 100x40
+words '' placed 33 @378,440 50x40
+on/off off @128,450 250x20
+words 'Band 3 Volume' placed 34 @20,480 100x40
+words 'dB' placed 33 @378,480 50x40
+slider 0.633938 of 0..1 by 0.00000000 default 0.633938 @126,490 172x20
+words '0.0' placed 36 @298,490 80x20
+words 'Band 4 On' placed 34 @20,520 100x40
+words '' placed 33 @378,520 50x40
+on/off on @128,530 250x20
+words 'Band 4 Solo' placed 34 @20,560 100x40
+words '' placed 33 @378,560 50x40
+on/off off @128,570 250x20
+words 'Band 4 Volume' placed 34 @20,600 100x40
+words 'dB' placed 33 @378,600 50x40
+slider 0.633938 of 0..1 by 0.00000000 default 0.633938 @126,610 172x20
+words '0.0' placed 36 @298,610 80x20
+== control 11 used
+slider
+begin 3
+value 3 0.21000
+end 3
+0.50000
+0.34227
+0.58517
+0.21000
+1.00000
+0.00000
+0.63394
+1.00000
+0.00000
+0.63394
+1.00000
+0.00000
+0.63394
+1.00000
+0.00000
+0.63394
+size 428x960
+words 'Bands' placed 34 @20,0 100x40
+words '' placed 33 @378,0 50x40
+menu |2|3|4 chosen 1 @128,10 250x20
+words 'Crossover 1' placed 34 @20,40 100x40
+words '' placed 33 @378,40 50x40
+slider 0.342267 of 0..1 by 0.00000000 default 0.342267 @126,50 172x20
+words '150 Hz' placed 36 @298,50 80x20
+words 'Crossover 2' placed 34 @20,80 100x40
+words '' placed 33 @378,80 50x40
+slider 0.585166 of 0..1 by 0.00000000 default 0.585166 @126,90 172x20
+words '1.5 kHz' placed 36 @298,90 80x20
+words 'Crossover 3' placed 34 @20,120 100x40
+words '' placed 33 @378,120 50x40
+slider 0.210000 of 0..1 by 0.00000000 default 0.789881 @126,130 172x20
+words '42 Hz' placed 36 @298,130 80x20
+words 'Band 1 On' placed 34 @20,160 100x40
+words '' placed 33 @378,160 50x40
+on/off on @128,170 250x20
+words 'Band 1 Solo' placed 34 @20,200 100x40
+words '' placed 33 @378,200 50x40
+on/off off @128,210 250x20
+words 'Band 1 Volume' placed 34 @20,240 100x40
+words 'dB' placed 33 @378,240 50x40
+slider 0.633938 of 0..1 by 0.00000000 default 0.633938 @126,250 172x20
+words '0.0' placed 36 @298,250 80x20
+words 'Band 2 On' placed 34 @20,280 100x40
+words '' placed 33 @378,280 50x40
+on/off on @128,290 250x20
+words 'Band 2 Solo' placed 34 @20,320 100x40
+words '' placed 33 @378,320 50x40
+on/off off @128,330 250x20
+words 'Band 2 Volume' placed 34 @20,360 100x40
+words 'dB' placed 33 @378,360 50x40
+slider 0.633938 of 0..1 by 0.00000000 default 0.633938 @126,370 172x20
+words '0.0' placed 36 @298,370 80x20
+words 'Band 3 On' placed 34 @20,400 100x40
+words '' placed 33 @378,400 50x40
+on/off on @128,410 250x20
+words 'Band 3 Solo' placed 34 @20,440 100x40
+words '' placed 33 @378,440 50x40
+on/off off @128,450 250x20
+words 'Band 3 Volume' placed 34 @20,480 100x40
+words 'dB' placed 33 @378,480 50x40
+slider 0.633938 of 0..1 by 0.00000000 default 0.633938 @126,490 172x20
+words '0.0' placed 36 @298,490 80x20
+words 'Band 4 On' placed 34 @20,520 100x40
+words '' placed 33 @378,520 50x40
+on/off on @128,530 250x20
+words 'Band 4 Solo' placed 34 @20,560 100x40
+words '' placed 33 @378,560 50x40
+on/off off @128,570 250x20
+words 'Band 4 Volume' placed 34 @20,600 100x40
+words 'dB' placed 33 @378,600 50x40
+slider 0.633938 of 0..1 by 0.00000000 default 0.633938 @126,610 172x20
+words '0.0' placed 36 @298,610 80x20
+== control 12 used
+slider
+begin 6
+value 6 0.21000
+end 6
+0.50000
+0.34227
+0.58517
+0.78988
+1.00000
+0.00000
+0.21044
+1.00000
+0.00000
+0.63394
+1.00000
+0.00000
+0.63394
+1.00000
+0.00000
+0.63394
+size 428x960
+words 'Bands' placed 34 @20,0 100x40
+words '' placed 33 @378,0 50x40
+menu |2|3|4 chosen 1 @128,10 250x20
+words 'Crossover 1' placed 34 @20,40 100x40
+words '' placed 33 @378,40 50x40
+slider 0.342267 of 0..1 by 0.00000000 default 0.342267 @126,50 172x20
+words '150 Hz' placed 36 @298,50 80x20
+words 'Crossover 2' placed 34 @20,80 100x40
+words '' placed 33 @378,80 50x40
+slider 0.585166 of 0..1 by 0.00000000 default 0.585166 @126,90 172x20
+words '1.5 kHz' placed 36 @298,90 80x20
+words 'Crossover 3' placed 34 @20,120 100x40
+words '' placed 33 @378,120 50x40
+slider 0.789881 of 0..1 by 0.00000000 default 0.789881 @126,130 172x20
+words '6.0 kHz' placed 36 @298,130 80x20
+words 'Band 1 On' placed 34 @20,160 100x40
+words '' placed 33 @378,160 50x40
+on/off on @128,170 250x20
+words 'Band 1 Solo' placed 34 @20,200 100x40
+words '' placed 33 @378,200 50x40
+on/off off @128,210 250x20
+words 'Band 1 Volume' placed 34 @20,240 100x40
+words 'dB' placed 33 @378,240 50x40
+slider 0.210444 of 0..1 by 0.00000000 default 0.633938 @126,250 172x20
+words '-21.4' placed 36 @298,250 80x20
+words 'Band 2 On' placed 34 @20,280 100x40
+words '' placed 33 @378,280 50x40
+on/off on @128,290 250x20
+words 'Band 2 Solo' placed 34 @20,320 100x40
+words '' placed 33 @378,320 50x40
+on/off off @128,330 250x20
+words 'Band 2 Volume' placed 34 @20,360 100x40
+words 'dB' placed 33 @378,360 50x40
+slider 0.633938 of 0..1 by 0.00000000 default 0.633938 @126,370 172x20
+words '0.0' placed 36 @298,370 80x20
+words 'Band 3 On' placed 34 @20,400 100x40
+words '' placed 33 @378,400 50x40
+on/off on @128,410 250x20
+words 'Band 3 Solo' placed 34 @20,440 100x40
+words '' placed 33 @378,440 50x40
+on/off off @128,450 250x20
+words 'Band 3 Volume' placed 34 @20,480 100x40
+words 'dB' placed 33 @378,480 50x40
+slider 0.633938 of 0..1 by 0.00000000 default 0.633938 @126,490 172x20
+words '0.0' placed 36 @298,490 80x20
+words 'Band 4 On' placed 34 @20,520 100x40
+words '' placed 33 @378,520 50x40
+on/off on @128,530 250x20
+words 'Band 4 Solo' placed 34 @20,560 100x40
+words '' placed 33 @378,560 50x40
+on/off off @128,570 250x20
+words 'Band 4 Volume' placed 34 @20,600 100x40
+words 'dB' placed 33 @378,600 50x40
+slider 0.633938 of 0..1 by 0.00000000 default 0.633938 @126,610 172x20
+words '0.0' placed 36 @298,610 80x20
+== control 13 used
+slider
+begin 9
+value 9 0.21000
+end 9
+0.50000
+0.34227
+0.58517
+0.78988
+1.00000
+0.00000
+0.63394
+1.00000
+0.00000
+0.21044
+1.00000
+0.00000
+0.63394
+1.00000
+0.00000
+0.63394
+size 428x960
+words 'Bands' placed 34 @20,0 100x40
+words '' placed 33 @378,0 50x40
+menu |2|3|4 chosen 1 @128,10 250x20
+words 'Crossover 1' placed 34 @20,40 100x40
+words '' placed 33 @378,40 50x40
+slider 0.342267 of 0..1 by 0.00000000 default 0.342267 @126,50 172x20
+words '150 Hz' placed 36 @298,50 80x20
+words 'Crossover 2' placed 34 @20,80 100x40
+words '' placed 33 @378,80 50x40
+slider 0.585166 of 0..1 by 0.00000000 default 0.585166 @126,90 172x20
+words '1.5 kHz' placed 36 @298,90 80x20
+words 'Crossover 3' placed 34 @20,120 100x40
+words '' placed 33 @378,120 50x40
+slider 0.789881 of 0..1 by 0.00000000 default 0.789881 @126,130 172x20
+words '6.0 kHz' placed 36 @298,130 80x20
+words 'Band 1 On' placed 34 @20,160 100x40
+words '' placed 33 @378,160 50x40
+on/off on @128,170 250x20
+words 'Band 1 Solo' placed 34 @20,200 100x40
+words '' placed 33 @378,200 50x40
+on/off off @128,210 250x20
+words 'Band 1 Volume' placed 34 @20,240 100x40
+words 'dB' placed 33 @378,240 50x40
+slider 0.633938 of 0..1 by 0.00000000 default 0.633938 @126,250 172x20
+words '0.0' placed 36 @298,250 80x20
+words 'Band 2 On' placed 34 @20,280 100x40
+words '' placed 33 @378,280 50x40
+on/off on @128,290 250x20
+words 'Band 2 Solo' placed 34 @20,320 100x40
+words '' placed 33 @378,320 50x40
+on/off off @128,330 250x20
+words 'Band 2 Volume' placed 34 @20,360 100x40
+words 'dB' placed 33 @378,360 50x40
+slider 0.210444 of 0..1 by 0.00000000 default 0.633938 @126,370 172x20
+words '-21.4' placed 36 @298,370 80x20
+words 'Band 3 On' placed 34 @20,400 100x40
+words '' placed 33 @378,400 50x40
+on/off on @128,410 250x20
+words 'Band 3 Solo' placed 34 @20,440 100x40
+words '' placed 33 @378,440 50x40
+on/off off @128,450 250x20
+words 'Band 3 Volume' placed 34 @20,480 100x40
+words 'dB' placed 33 @378,480 50x40
+slider 0.633938 of 0..1 by 0.00000000 default 0.633938 @126,490 172x20
+words '0.0' placed 36 @298,490 80x20
+words 'Band 4 On' placed 34 @20,520 100x40
+words '' placed 33 @378,520 50x40
+on/off on @128,530 250x20
+words 'Band 4 Solo' placed 34 @20,560 100x40
+words '' placed 33 @378,560 50x40
+on/off off @128,570 250x20
+words 'Band 4 Volume' placed 34 @20,600 100x40
+words 'dB' placed 33 @378,600 50x40
+slider 0.633938 of 0..1 by 0.00000000 default 0.633938 @126,610 172x20
+words '0.0' placed 36 @298,610 80x20
+== control 14 used
+slider
+begin 12
+value 12 0.21000
+end 12
+0.50000
+0.34227
+0.58517
+0.78988
+1.00000
+0.00000
+0.63394
+1.00000
+0.00000
+0.63394
+1.00000
+0.00000
+0.21044
+1.00000
+0.00000
+0.63394
+size 428x960
+words 'Bands' placed 34 @20,0 100x40
+words '' placed 33 @378,0 50x40
+menu |2|3|4 chosen 1 @128,10 250x20
+words 'Crossover 1' placed 34 @20,40 100x40
+words '' placed 33 @378,40 50x40
+slider 0.342267 of 0..1 by 0.00000000 default 0.342267 @126,50 172x20
+words '150 Hz' placed 36 @298,50 80x20
+words 'Crossover 2' placed 34 @20,80 100x40
+words '' placed 33 @378,80 50x40
+slider 0.585166 of 0..1 by 0.00000000 default 0.585166 @126,90 172x20
+words '1.5 kHz' placed 36 @298,90 80x20
+words 'Crossover 3' placed 34 @20,120 100x40
+words '' placed 33 @378,120 50x40
+slider 0.789881 of 0..1 by 0.00000000 default 0.789881 @126,130 172x20
+words '6.0 kHz' placed 36 @298,130 80x20
+words 'Band 1 On' placed 34 @20,160 100x40
+words '' placed 33 @378,160 50x40
+on/off on @128,170 250x20
+words 'Band 1 Solo' placed 34 @20,200 100x40
+words '' placed 33 @378,200 50x40
+on/off off @128,210 250x20
+words 'Band 1 Volume' placed 34 @20,240 100x40
+words 'dB' placed 33 @378,240 50x40
+slider 0.633938 of 0..1 by 0.00000000 default 0.633938 @126,250 172x20
+words '0.0' placed 36 @298,250 80x20
+words 'Band 2 On' placed 34 @20,280 100x40
+words '' placed 33 @378,280 50x40
+on/off on @128,290 250x20
+words 'Band 2 Solo' placed 34 @20,320 100x40
+words '' placed 33 @378,320 50x40
+on/off off @128,330 250x20
+words 'Band 2 Volume' placed 34 @20,360 100x40
+words 'dB' placed 33 @378,360 50x40
+slider 0.633938 of 0..1 by 0.00000000 default 0.633938 @126,370 172x20
+words '0.0' placed 36 @298,370 80x20
+words 'Band 3 On' placed 34 @20,400 100x40
+words '' placed 33 @378,400 50x40
+on/off on @128,410 250x20
+words 'Band 3 Solo' placed 34 @20,440 100x40
+words '' placed 33 @378,440 50x40
+on/off off @128,450 250x20
+words 'Band 3 Volume' placed 34 @20,480 100x40
+words 'dB' placed 33 @378,480 50x40
+slider 0.210444 of 0..1 by 0.00000000 default 0.633938 @126,490 172x20
+words '-21.4' placed 36 @298,490 80x20
+words 'Band 4 On' placed 34 @20,520 100x40
+words '' placed 33 @378,520 50x40
+on/off on @128,530 250x20
+words 'Band 4 Solo' placed 34 @20,560 100x40
+words '' placed 33 @378,560 50x40
+on/off off @128,570 250x20
+words 'Band 4 Volume' placed 34 @20,600 100x40
+words 'dB' placed 33 @378,600 50x40
+slider 0.633938 of 0..1 by 0.00000000 default 0.633938 @126,610 172x20
+words '0.0' placed 36 @298,610 80x20
+== control 15 used
+slider
+begin 15
+value 15 0.21000
+end 15
+0.50000
+0.34227
+0.58517
+0.78988
+1.00000
+0.00000
+0.63394
+1.00000
+0.00000
+0.63394
+1.00000
+0.00000
+0.63394
+1.00000
+0.00000
+0.21044
+size 428x960
+words 'Bands' placed 34 @20,0 100x40
+words '' placed 33 @378,0 50x40
+menu |2|3|4 chosen 1 @128,10 250x20
+words 'Crossover 1' placed 34 @20,40 100x40
+words '' placed 33 @378,40 50x40
+slider 0.342267 of 0..1 by 0.00000000 default 0.342267 @126,50 172x20
+words '150 Hz' placed 36 @298,50 80x20
+words 'Crossover 2' placed 34 @20,80 100x40
+words '' placed 33 @378,80 50x40
+slider 0.585166 of 0..1 by 0.00000000 default 0.585166 @126,90 172x20
+words '1.5 kHz' placed 36 @298,90 80x20
+words 'Crossover 3' placed 34 @20,120 100x40
+words '' placed 33 @378,120 50x40
+slider 0.789881 of 0..1 by 0.00000000 default 0.789881 @126,130 172x20
+words '6.0 kHz' placed 36 @298,130 80x20
+words 'Band 1 On' placed 34 @20,160 100x40
+words '' placed 33 @378,160 50x40
+on/off on @128,170 250x20
+words 'Band 1 Solo' placed 34 @20,200 100x40
+words '' placed 33 @378,200 50x40
+on/off off @128,210 250x20
+words 'Band 1 Volume' placed 34 @20,240 100x40
+words 'dB' placed 33 @378,240 50x40
+slider 0.633938 of 0..1 by 0.00000000 default 0.633938 @126,250 172x20
+words '0.0' placed 36 @298,250 80x20
+words 'Band 2 On' placed 34 @20,280 100x40
+words '' placed 33 @378,280 50x40
+on/off on @128,290 250x20
+words 'Band 2 Solo' placed 34 @20,320 100x40
+words '' placed 33 @378,320 50x40
+on/off off @128,330 250x20
+words 'Band 2 Volume' placed 34 @20,360 100x40
+words 'dB' placed 33 @378,360 50x40
+slider 0.633938 of 0..1 by 0.00000000 default 0.633938 @126,370 172x20
+words '0.0' placed 36 @298,370 80x20
+words 'Band 3 On' placed 34 @20,400 100x40
+words '' placed 33 @378,400 50x40
+on/off on @128,410 250x20
+words 'Band 3 Solo' placed 34 @20,440 100x40
+words '' placed 33 @378,440 50x40
+on/off off @128,450 250x20
+words 'Band 3 Volume' placed 34 @20,480 100x40
+words 'dB' placed 33 @378,480 50x40
+slider 0.633938 of 0..1 by 0.00000000 default 0.633938 @126,490 172x20
+words '0.0' placed 36 @298,490 80x20
+words 'Band 4 On' placed 34 @20,520 100x40
+words '' placed 33 @378,520 50x40
+on/off on @128,530 250x20
+words 'Band 4 Solo' placed 34 @20,560 100x40
+words '' placed 33 @378,560 50x40
+on/off off @128,570 250x20
+words 'Band 4 Volume' placed 34 @20,600 100x40
+words 'dB' placed 33 @378,600 50x40
+slider 0.210444 of 0..1 by 0.00000000 default 0.633938 @126,610 172x20
+words '-21.4' placed 36 @298,610 80x20
+== control 16 used
+nothing
+0.50000
+0.34227
+0.58517
+0.78988
+1.00000
+0.00000
+0.63394
+1.00000
+0.00000
+0.63394
+1.00000
+0.00000
+0.63394
+1.00000
+0.00000
+0.63394
+size 428x960
+words 'Bands' placed 34 @20,0 100x40
+words '' placed 33 @378,0 50x40
+menu |2|3|4 chosen 1 @128,10 250x20
+words 'Crossover 1' placed 34 @20,40 100x40
+words '' placed 33 @378,40 50x40
+slider 0.342267 of 0..1 by 0.00000000 default 0.342267 @126,50 172x20
+words '150 Hz' placed 36 @298,50 80x20
+words 'Crossover 2' placed 34 @20,80 100x40
+words '' placed 33 @378,80 50x40
+slider 0.585166 of 0..1 by 0.00000000 default 0.585166 @126,90 172x20
+words '1.5 kHz' placed 36 @298,90 80x20
+words 'Crossover 3' placed 34 @20,120 100x40
+words '' placed 33 @378,120 50x40
+slider 0.789881 of 0..1 by 0.00000000 default 0.789881 @126,130 172x20
+words '6.0 kHz' placed 36 @298,130 80x20
+words 'Band 1 On' placed 34 @20,160 100x40
+words '' placed 33 @378,160 50x40
+on/off on @128,170 250x20
+words 'Band 1 Solo' placed 34 @20,200 100x40
+words '' placed 33 @378,200 50x40
+on/off off @128,210 250x20
+words 'Band 1 Volume' placed 34 @20,240 100x40
+words 'dB' placed 33 @378,240 50x40
+slider 0.633938 of 0..1 by 0.00000000 default 0.633938 @126,250 172x20
+words '0.0' placed 36 @298,250 80x20
+words 'Band 2 On' placed 34 @20,280 100x40
+words '' placed 33 @378,280 50x40
+on/off on @128,290 250x20
+words 'Band 2 Solo' placed 34 @20,320 100x40
+words '' placed 33 @378,320 50x40
+on/off off @128,330 250x20
+words 'Band 2 Volume' placed 34 @20,360 100x40
+words 'dB' placed 33 @378,360 50x40
+slider 0.633938 of 0..1 by 0.00000000 default 0.633938 @126,370 172x20
+words '0.0' placed 36 @298,370 80x20
+words 'Band 3 On' placed 34 @20,400 100x40
+words '' placed 33 @378,400 50x40
+on/off on @128,410 250x20
+words 'Band 3 Solo' placed 34 @20,440 100x40
+words '' placed 33 @378,440 50x40
+on/off off @128,450 250x20
+words 'Band 3 Volume' placed 34 @20,480 100x40
+words 'dB' placed 33 @378,480 50x40
+slider 0.633938 of 0..1 by 0.00000000 default 0.633938 @126,490 172x20
+words '0.0' placed 36 @298,490 80x20
+words 'Band 4 On' placed 34 @20,520 100x40
+words '' placed 33 @378,520 50x40
+on/off on @128,530 250x20
+words 'Band 4 Solo' placed 34 @20,560 100x40
+words '' placed 33 @378,560 50x40
+on/off off @128,570 250x20
+words 'Band 4 Volume' placed 34 @20,600 100x40
+words 'dB' placed 33 @378,600 50x40
+slider 0.633938 of 0..1 by 0.00000000 default 0.633938 @126,610 172x20
+words '0.0' placed 36 @298,610 80x20
+== changed elsewhere
+size 428x960
+words 'Bands' placed 34 @20,0 100x40
+words '' placed 33 @378,0 50x40
+menu |2|3|4 chosen 0 @128,10 250x20
+words 'Crossover 1' placed 34 @20,40 100x40
+words '' placed 33 @378,40 50x40
+slider 1.000000 of 0..1 by 0.00000000 default 0.342267 @126,50 172x20
+words '18 kHz' placed 36 @298,50 80x20
+words 'Crossover 2' placed 34 @20,80 100x40
+words '' placed 33 @378,80 50x40
+slider 0.000000 of 0..1 by 0.00000000 default 0.585166 @126,90 172x20
+words '30 Hz' placed 36 @298,90 80x20
+words 'Crossover 3' placed 34 @20,120 100x40
+words '' placed 33 @378,120 50x40
+slider 0.000000 of 0..1 by 0.00000000 default 0.789881 @126,130 172x20
+words '30 Hz' placed 36 @298,130 80x20
+words 'Band 1 On' placed 34 @20,160 100x40
+words '' placed 33 @378,160 50x40
+on/off off @128,170 250x20
+words 'Band 1 Solo' placed 34 @20,200 100x40
+words '' placed 33 @378,200 50x40
+on/off on @128,210 250x20
+words 'Band 1 Volume' placed 34 @20,240 100x40
+words 'dB' placed 33 @378,240 50x40
+slider 0.000000 of 0..1 by 0.00000000 default 0.633938 @126,250 172x20
+words '-60.0' placed 36 @298,250 80x20
+words 'Band 2 On' placed 34 @20,280 100x40
+words '' placed 33 @378,280 50x40
+on/off off @128,290 250x20
+words 'Band 2 Solo' placed 34 @20,320 100x40
+words '' placed 33 @378,320 50x40
+on/off on @128,330 250x20
+words 'Band 2 Volume' placed 34 @20,360 100x40
+words 'dB' placed 33 @378,360 50x40
+slider 0.000000 of 0..1 by 0.00000000 default 0.633938 @126,370 172x20
+words '-60.0' placed 36 @298,370 80x20
+words 'Band 3 On' placed 34 @20,400 100x40
+words '' placed 33 @378,400 50x40
+on/off off @128,410 250x20
+words 'Band 3 Solo' placed 34 @20,440 100x40
+words '' placed 33 @378,440 50x40
+on/off on @128,450 250x20
+words 'Band 3 Volume' placed 34 @20,480 100x40
+words 'dB' placed 33 @378,480 50x40
+slider 0.000000 of 0..1 by 0.00000000 default 0.633938 @126,490 172x20
+words '-60.0' placed 36 @298,490 80x20
+words 'Band 4 On' placed 34 @20,520 100x40
+words '' placed 33 @378,520 50x40
+on/off off @128,530 250x20
+words 'Band 4 Solo' placed 34 @20,560 100x40
+words '' placed 33 @378,560 50x40
+on/off on @128,570 250x20
+words 'Band 4 Volume' placed 34 @20,600 100x40
+words 'dB' placed 33 @378,600 50x40
+slider 0.000000 of 0..1 by 0.00000000 default 0.633938 @126,610 172x20
+words '-60.0' placed 36 @298,610 80x20

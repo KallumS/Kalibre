@@ -13,3 +13,13 @@ An audio clip can be warped: Repitch (like tape), Granular (50 ms grains; drums 
 Long files take a moment to be ready after a change.
 
 Widened by 0081: a clip whose file runs at the song's tempo throughout is copied, never stretched, in every mode (neutral).
+
+## Amended 21 December 2026
+
+Spectral mode starts Signalsmith Stretch as its README says ("Seeking and
+starting"): given the clip's own first `inputLatency()` samples, its input
+then running that far ahead of where it plays. Before, it was given the
+samples before the clip, so every sound came `inputLatency()` late (2,880
+samples at 48 kHz, 60 ms; times the stretch). The app test "engine: a
+spectral warp keeps each sound at its moment…" holds clicks to within 2 ms
+of where the tempo puts them, stretched and transposed (0.5 ms measured).

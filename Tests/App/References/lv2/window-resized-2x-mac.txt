@@ -1,0 +1,4 @@
+made bigger by Kalibre 461x337; told 461x337; its view 461x337
+made smaller by Kalibre 361x287; told 361x287; its view 361x287
+asked for by the window 333x222; told; its view 361x287
+its own view resized 350x260; told; its view 350x260

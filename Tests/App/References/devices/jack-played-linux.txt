@@ -1,0 +1,1 @@
+latency 256 in, 512 out; 32 bits; on 11 in, 11 out

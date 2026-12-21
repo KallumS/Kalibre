@@ -1,65 +1,102 @@
 // The devices asked for on 19 November (decision 0093): Midular and MIDI Production
 // Center with their own REAPER scripts handing them a phrase.
 #include "Check.h"
+#include "Held.h"   // a view in a window of Kalibre's own (0199 layer 7, piece 8, step c)
+#include "Clock.h"
+#include "Messages.h"
+#include "MadeDevice.h"
+#include "BuiltFor.h"   // KF_MAC, KF_WINDOWS, KF_LINUX (0199 layer 7)
 #include "BuiltinInstruments.h"
 #include "Controller.h"
 #include "Edit.h"
 #include "Engine.h"
 #include "JsfxDevice.h"
+#include "MidiMessage.h"
 #include "PluginManager.h"
-#include "ReaperScripts.h"
 #include "Theme.h"
+#include "Uikf.h"
+#include "TheLook.h"
+#include "References.h"
+#include "KeptUi.h"
+#include "ReaperScripts.h"
+#include "AudioFormats.h"
+#include "Base64.h"
+#include "Files.h"
 
 #include <algorithm>
 #include <functional>
 #include <map>
 
 using namespace kal;
-using namespace juce;
+using kf::String;
+namespace refs = kal::testing::references;
+namespace keptUi = kal::testing::keptUi;
 
 namespace
 {
+// An environment variable's words, or none (JUCE's SystemStats::getEnvironmentVariable).
+kf::String environment (const char* name)
+{
+    const char* v = std::getenv (name);
+    return v != nullptr ? kf::String::fromUTF8 (v) : kf::String();
+}
+
+kf::audio::WriterOptions wavOptions (double rate, int channels, int bits)
+{
+    kf::audio::WriterOptions o;
+    o.sampleRate = rate;
+    o.numChannels = channels;
+    o.bitsPerSample = bits;
+    return o;
+}
+
+// A WAV written as JUCE's WavAudioFormat writes it (Kalibre's own writer, byte for byte).
+void writeWav (const kf::File& f, const kf::audio::Buffer<float>& b, double rate, int bits)
+{
+    if (auto w = kf::audio::Writer::wav (f, wavOptions (rate, b.getNumChannels(), bits)))
+        w->write (b.getArrayOfReadPointers(), b.getNumChannels(), b.getNumSamples());
+}
+
 const JsfxSpec& spec (const char* id)
 {
     for (auto& s : jsfxDevices()) if (String (s.id) == id) return s;
     return jsfxDevices().front();
 }
 
-// The song's position, as the engine gives every plug-in: 120 BPM in 4/4, stopped.
-struct StoppedAt120 : AudioPlayHead
+// The device played a block at a time, as the audio thread does, with `held` keys down, on
+// Kalibre's own buffers and play head (0199 layer 7, piece 5c, step 5, part 4d): 120 BPM in
+// 4/4, stopped, as the engine gives every plug-in. The notes it sent come back.
+struct StoppedAt120 : kf::audio::PlayHead
 {
-    int64 samples = 0;
-    Optional<PositionInfo> getPosition() const override
+    std::int64_t samples = 0;
+    std::optional<kf::audio::Position> getPosition() const override
     {
-        PositionInfo i;
-        i.setBpm (120.0);
-        i.setTimeSignature (TimeSignature { 4, 4 });
-        i.setTimeInSamples (samples);
-        i.setTimeInSeconds ((double) samples / 48000.0);
-        i.setPpqPosition ((double) samples / 24000.0);
-        i.setIsPlaying (false);
+        kf::audio::Position i;
+        i.bpm = 120.0;
+        i.metre = kf::audio::Position::Metre { 4, 4 };
+        i.samples = samples;
+        i.seconds = (double) samples / 48000.0;
+        i.ppq = (double) samples / 24000.0;
+        i.playing = false;
         return i;
     }
 };
-
-// The device's plug-in played a block at a time, as the audio thread does,
-// with `held` keys down; the notes it sent come back.
-std::vector<int> play (AudioPluginInstance& p, int blocks, std::initializer_list<int> held = {}, bool press = false)
+std::vector<int> play (DeviceInstance& p, int blocks, std::initializer_list<int> held = {}, bool press = false)
 {
     static StoppedAt120 head;
     p.setPlayHead (&head);
     std::vector<int> pitches;
-    AudioBuffer<float> b (2, 512);
+    kf::audio::Buffer<float> b (2, 512);
     for (int i = 0; i < blocks; ++i)
     {
-        MidiBuffer m;
-        if (press && i == 0) for (int k : held) m.addEvent (MidiMessage::noteOn (1, k, (uint8) 100), 0);
+        kf::midi::Buffer m;
+        if (press && i == 0) for (int k : held) m.addEvent (kf::midi::Message::noteOn (1, k, (std::uint8_t) 100), 0);
         b.clear();
         p.processBlock (b, m);
         head.samples += 512;
         for (const auto md : m)
         {
-            const auto msg = md.getMessage();
+            const kf::midi::Message msg (md.data, md.numBytes, md.samplePosition);
             if (msg.isNoteOn()) pitches.push_back (msg.getNoteNumber());
         }
     }
@@ -67,7 +104,7 @@ std::vector<int> play (AudioPluginInstance& p, int blocks, std::initializer_list
 }
 
 // A script's deferred work run with the plug-in playing between, until it's done.
-void settle (ReaperScripts& scripts, AudioPluginInstance& p)
+void settle (ReaperScripts& scripts, DeviceInstance& p)
 {
     for (int i = 0; i < 100; ++i)
     {
@@ -91,7 +128,7 @@ TEST ("family devices: Midular takes the chosen clip's notes through its own imp
     for (int i = 0; i < 4; ++i) edit::addNote (c.project, clip, { 0, i * PPQ, PPQ / 2, 72 + i * 3, 100 });
     c.project.clip (clip)->name = "Up in Thirds";
     c.refresh();
-    auto* inst = engine.instance (dev);
+    auto* inst = engine.deviceInstance (dev);
     CHECK (inst != nullptr);
     if (! inst) return;
     CHECK (inst->getParameters().size() >= 57);   // the importer looks for its 57th, Import Ticket
@@ -123,11 +160,10 @@ TEST ("family devices: Midular takes the chosen clip's notes through its own imp
     for (int p : { 72, 75, 78, 81 }) if (! pitches.count (p)) check::fail (__FILE__, __LINE__, "Midular didn't play " + std::to_string (p));
 
     // Saved with the song: a fresh one from the state plays it too.
-    MemoryBlock saved;
-    inst->getStateInformation (saved);
-    auto again = makeJsfx (jsfxRef (spec ("midular")));
+    const auto saved = inst->getStateInformation();
+    testing::Made again = makeJsfx (jsfxRef (spec ("midular")));
     again->prepareToPlay (48000, 512);
-    again->setStateInformation (saved.getData(), (int) saved.getSize());
+    again->setStateInformation (saved.data(), (int) saved.size());
     // (It reads the phrase back only if @serialize's file_avail says how many
     // values are left, as REAPER's does: ysfx's said 1, mended in cmake/App.cmake.)
     CHECK (jsfxVariable (*again, "md_ser_has") == 1.0);
@@ -147,7 +183,7 @@ TEST ("family devices: MIDI Production Center loads the chosen clip, from its me
     const Id clip = edit::addMidiClip (c.project, t, 0, PPQ * 4);
     for (int i = 0; i < 8; ++i) edit::addNote (c.project, clip, { 0, i * PPQ / 2, PPQ / 4, 40 + i, 110 });
     c.refresh();
-    auto* inst = engine.instance (dev);
+    auto* inst = engine.deviceInstance (dev);
     CHECK (inst != nullptr);
     if (! inst) return;
     inst->prepareToPlay (48000, 512);
@@ -155,7 +191,7 @@ TEST ("family devices: MIDI Production Center loads the chosen clip, from its me
 
     // A new one plays its demo groove from the first pad, as in REAPER.
     {
-        auto fresh = makeJsfx (jsfxRef (spec ("midi-production-center")));
+        testing::Made fresh = makeJsfx (jsfxRef (spec ("midi-production-center")));
         fresh->prepareToPlay (48000, 512);
         play (*fresh, 4);
         CHECK (! play (*fresh, 100, { 36 }, true).empty());
@@ -186,7 +222,7 @@ TEST ("family devices: MIDI Production Center loads the chosen clip, from its me
 
     // Its own Load Item button: it asks through gmem, the loader answers.
     double id = 0, lo = 0, hi = 0;
-    for (auto* p : inst->getParameters()) if (p->getName (64) == "Instance ID") jsfxSliderValue (*p, id, lo, hi);
+    for (auto* p : engine.deviceInstance (dev)->getParameters()) if (p->getName (64) == "Instance ID") jsfxSliderValue (*p, id, lo, hi);
     CHECK (id > 0);
     *jsfxGmem ("MIDIProductionCenter", 20) = id;
     *jsfxGmem ("MIDIProductionCenter", 21) = *jsfxGmem ("MIDIProductionCenter", 21) + 1;
@@ -220,7 +256,7 @@ TEST ("family devices: Good Idea's own engine makes an idea; it auditions, plays
     CHECK (ref.identifier == "tool:good-idea");
     const Id dev = edit::addDevice (c.project, t, ref, DeviceRole::MidiFx);
     c.refresh();
-    auto* inst = engine.instance (dev);
+    auto* inst = engine.deviceInstance (dev);
     CHECK (inst != nullptr);
     if (! inst) return;
     CHECK_EQ (luaToolError (*inst), String());
@@ -243,14 +279,14 @@ TEST ("family devices: Good Idea's own engine makes an idea; it auditions, plays
     const String place = "local P = dofile('<embedded>/tools/good-idea/gi_place.lua') ";
     CHECK_EQ (luaToolRun (*inst, place + "return tostring(P.previewStart(idea.block, 120))"), String ("true"));
     inst->prepareToPlay (48000, 512);
-    AudioBuffer<float> b (2, 512);
+    kf::audio::Buffer<float> b (2, 512);
     int ons = 0, onTen = 0;
     for (int i = 0; i < 200; ++i)
     {
-        MidiBuffer m;
+        kf::midi::Buffer m;
         inst->processBlock (b, m);
         for (const auto meta : m)
-            if (meta.getMessage().isNoteOn()) { ++ons; onTen += meta.getMessage().getChannel() == 10 ? 1 : 0; }
+            if (const kf::midi::Message msg (meta.data, meta.numBytes, meta.samplePosition); msg.isNoteOn()) { ++ons; onTen += msg.getChannel() == 10 ? 1 : 0; }
     }
     CHECK (ons > 0);
     CHECK_EQ (onTen, ons);
@@ -276,53 +312,50 @@ TEST ("family devices: Good Idea's own engine makes an idea; it auditions, plays
 }
 
 #include "Editors.h"
-#include "HostedProcessor.h"
-#include "PluginProcessor.h"   // ScaleView's own (ThirdParty/ScaleView/Source)
+#include "ScaleViewDevice.h"
 
 namespace
 {
 // Each render in an engine of its own, so no plug-in carries anything from one to the next.
-AudioBuffer<float> renderSong (const Project& p, double seconds, const String& name)
+kf::audio::Buffer<float> renderSong (const Project& p, double seconds, const String& name)
 {
     PluginManager plugins;
     Engine engine (plugins);
-    const auto dir = File::getSpecialLocation (File::tempDirectory).getChildFile ("kalibre-family-devices");
+    const auto dir = kf::File::getSpecialLocation (kf::File::tempDirectory).getChildFile ("kalibre-family-devices");
     dir.createDirectory();
     const auto out = dir.getChildFile (name + ".wav");
     Engine::RenderOptions o;
     o.start = 0; o.end = seconds; o.tail = 0; o.bitDepth = 32;
-    String error;
+    kf::String error;
     CHECK (engine.render (p, dir, out, o, {}, error));
-    AudioFormatManager fm;
-    fm.registerBasicFormats();
-    std::unique_ptr<AudioFormatReader> r (fm.createReaderFor (out));
-    AudioBuffer<float> b (2, r ? (int) r->lengthInSamples : 0);
-    if (r) r->read (&b, 0, b.getNumSamples(), 0, true, true);
+    auto r = kf::audio::Reader::open (out);   // Kalibre's own reader, JUCE's answers
+    kf::audio::Buffer<float> b (2, r ? (int) r->lengthInSamples : 0);
+    if (r) r->read (b.getArrayOfWritePointers(), 2, 0, b.getNumSamples(), true);
     return b;
 }
 } // namespace
 
+
 TEST ("family devices: ScaleView names the chord played through it, and leaves the sound exactly as it was")
 {
     // The chord held, as its window reads it.
-    auto sv = makeScaleView();
+    testing::Made sv = makeScaleView();
     CHECK (sv != nullptr);
     sv->prepareToPlay (48000, 512);
-    AudioBuffer<float> b (2, 512);
+    kf::audio::Buffer<float> b (2, 512);
     b.clear();
-    MidiBuffer m;
-    for (int k : { 60, 63, 67, 70 }) m.addEvent (MidiMessage::noteOn (1, k, (uint8) 100), 0);
+    kf::midi::Buffer m;
+    for (int k : { 60, 63, 67, 70 }) m.addEvent (kf::midi::Message::noteOn (1, k, (std::uint8_t) 100), 0);
     sv->processBlock (b, m);
     int passed = 0;
-    for (const auto meta : m) passed += meta.getMessage().isNoteOn() ? 1 : 0;
+    for (const auto meta : m) passed += kf::midi::Message (meta.data, meta.numBytes).isNoteOn() ? 1 : 0;
     CHECK_EQ (passed, 4);   // the notes go on to the instrument
-    auto* hosted = dynamic_cast<HostedProcessor*> (sv.get());
-    auto* view = hosted ? dynamic_cast<ScaleViewProcessor*> (&hosted->inner()) : nullptr;
+    auto* view = kfOf<ScaleViewDevice> (sv.get());   // Kalibre's own copy (0199, layer 4)
     CHECK (view != nullptr);
     if (view) CHECK_EQ (view->getHeldNotes(), (std::vector<int> { 60, 63, 67, 70 }));
     {
-        editors::Owned e (editors::open (*sv));
-        CHECK (e != nullptr && e->getWidth() > 100);
+        auto e = testing::openedWindow (*sv);   // Kalibre's own window (0199 layer 7, piece 8)
+        CHECK (*e && (*e)->getWidth() > 100);
     }
 
     // In a song, before Kalibre Synth: the render is the same, sample for sample.
@@ -337,10 +370,10 @@ TEST ("family devices: ScaleView names the chord played through it, and leaves t
     CHECK (without.getNumSamples() > 0 && without.getNumSamples() == with.getNumSamples());
     float worst = 0, loudest = 0;
     for (int ch = 0; ch < 2; ++ch)
-        for (int i = 0; i < jmin (without.getNumSamples(), with.getNumSamples()); ++i)
+        for (int i = 0; i < std::min (without.getNumSamples(), with.getNumSamples()); ++i)
         {
-            worst = jmax (worst, std::abs (without.getSample (ch, i) - with.getSample (ch, i)));
-            loudest = jmax (loudest, std::abs (with.getSample (ch, i)));
+            worst = std::max (worst, std::abs (without.getSample (ch, i) - with.getSample (ch, i)));
+            loudest = std::max (loudest, std::abs (with.getSample (ch, i)));
         }
     CHECK (loudest > 0.01f);
     CHECK_EQ (worst, 0.0f);
@@ -357,29 +390,344 @@ TEST ("family devices: ScaleView added to a song starts on the song's scale, not
     const Id t = edit::addTrack (c.project, TrackKind::Track, "Chords");
     const Id dev = edit::addDevice (c.project, t, scaleViewRef(), DeviceRole::MidiFx);
     c.refresh();
-    auto* hosted = dynamic_cast<HostedProcessor*> (engine.instance (dev));
-    auto* view = hosted ? dynamic_cast<ScaleViewProcessor*> (&hosted->inner()) : nullptr;
+    auto* view = kfOf<ScaleViewDevice> (engine.deviceInstance (dev));   // Kalibre's own copy (0199, layer 4)
     CHECK (view != nullptr);
     if (! view) return;
     CHECK_EQ (view->getRootIndex(), 13);
     CHECK_EQ (view->getScaleIndex(), 1);
 }
 
+#include "ScaleViewPanel.h"
+
+namespace
+{
+// ScaleView seen from outside, the original (the family's JUCE plug-in, compiled in while
+// JUCE is here) or Kalibre's own: its settings saved and read, its sound and MIDI played.
+// The original's answers are kept in Tests/App/References/family/, Kalibre's held to them
+// (0199 layer 7, piece 8, step d).
+struct ScaleSide
+{
+    std::function<std::string()> state;
+    std::function<void (const void*, int)> setState;
+    std::function<void()> prepare;
+    std::function<void (kf::audio::Buffer<float>&, kf::midi::Buffer&)> play;
+};
+
+template <typename Key>
+std::string keyLine (const Key& k)
+{
+    std::string s = "key \"" + k.label + "\" lit ";
+    for (bool b : k.lit) s += b ? '1' : '0';
+    s += " names";
+    for (auto& n : k.names) s += " " + (n.empty() ? std::string ("-") : n);
+    return s;
+}
+inline std::pair<int, int> sizeOf (std::pair<int, int> s) { return s; }
+
+template <typename P>
+std::string settingsLine (const P& p)
+{
+    const auto size = sizeOf (p.getEditorSize());
+    return "root " + std::to_string (p.getRootIndex()) + " scale " + std::to_string (p.getScaleIndex())
+         + " highlight " + std::to_string (p.getHighlightIndex()) + " names " + std::to_string ((int) p.getShowNoteNames())
+         + " simple " + std::to_string ((int) p.getSimpleNames()) + " size " + std::to_string (size.first) + "x" + std::to_string (size.second)
+         + " " + keyLine (p.getKey());
+}
+
+template <typename P>
+std::string heldLine (const P& p)
+{
+    std::string s = "held";
+    for (int n : p.getHeldNotes()) s += " " + std::to_string (n);
+    const auto mask = p.getHeldMask();
+    return s + " mask " + std::to_string ((std::uint64_t) mask.first) + " " + std::to_string ((std::uint64_t) mask.second);
+}
+
+// The script: choices made by chance (kf::Random 199004), settings written by hand, blocks of
+// sound and MIDI by chance. A line for what it says after each.
+template <typename P>
+std::vector<std::string> scaleViewSays (P& p, const ScaleSide& side)
+{
+    std::vector<std::string> said;
+    auto saved = [&] { const auto s = side.state(); return "saved " + kf::base64::blockToText (s).toStdString(); };
+    said.push_back (saved());
+    kf::Random r (199004);
+    const int roots = (int) scaleview::roots.size(), scales = (int) scaleview::scales.size();
+    for (int round = 0; round < 400; ++round)
+    {
+        switch (r.nextInt (6))
+        {
+            case 0: { const int root = r.nextInt (roots + 1) - 1, scale = r.nextInt (scales + 1) - 1; p.setScale (root, scale); break; }
+            case 1: p.setHighlightIndex (r.nextInt ((int) scaleview::highlights.size())); break;
+            case 2: p.setShowNoteNames (r.nextBool()); break;
+            case 3: p.setSimpleNames (r.nextBool()); break;
+            case 4: { const int x = 200 + r.nextInt (1400), y = 100 + r.nextInt (700); p.setEditorSize (x, y); break; }
+            default:
+            {
+                // Its settings read back, as a song saved and opened. (The original and Kalibre's
+                // each read the other's while both were here: the same bytes, as each line holds.)
+                const auto s = side.state();
+                (void) r.nextBool();
+                side.setState (s.data(), (int) s.size());
+                break;
+            }
+        }
+        said.push_back (saved() + " " + settingsLine (p));
+    }
+
+    // Settings written by hand: missing, unknown, yes and no written other ways, half a
+    // scale, another device's, not XML at all.
+    for (const char* xml : { "<ScaleViewState/>",
+                             "<ScaleViewState root=\"D\" scale=\"Dorian\" highlight=\"Nowhere\" simpleNames=\"true\" showNoteNames=\"no\" editorWidth=\"wide\"/>",
+                             "<ScaleViewState root=\"E\" scale=\"\" simpleNames=\"yes\" showNoteNames=\"0\" editorHeight=\"321\"/>",
+                             "<ScaleViewState root=\"F#\" scale=\"Major\" simpleNames=\" TRUE \" showNoteNames=\"2\"/>",
+                             "<SomethingElse root=\"C\" scale=\"Major\"/>" })
+    {
+        p.setScale (1, 1);
+        const auto bytes = kf::xml::toBinary (*kf::parseXML (kf::String (xml)));   // JUCE's copyXmlToBinary's bytes
+        side.setState (bytes.data(), (int) bytes.size());
+        said.push_back (saved() + " " + settingsLine (p));
+    }
+    {
+        const char junk[] = "not settings at all";
+        side.setState (junk, (int) sizeof (junk));
+        said.push_back (saved() + " " + settingsLine (p));
+    }
+
+    // Blocks of sound and MIDI by chance: left exactly as they came; the keys held said.
+    side.prepare();
+    for (int block = 0; block < 300; ++block)
+    {
+        kf::audio::Buffer<float> in (2, 256);
+        for (int ch = 0; ch < 2; ++ch)
+            for (int i = 0; i < 256; ++i) in.setSample (ch, i, r.nextFloat() * 2.0f - 1.0f);
+        kf::midi::Buffer midi;
+        for (int k = r.nextInt (6); k > 0; --k)
+        {
+            const int at = r.nextInt (256), ch = 1 + r.nextInt (16), note = r.nextInt (128);
+            switch (r.nextInt (8))
+            {
+                case 0: case 1: case 2: midi.addEvent (kf::midi::Message::noteOn (ch, note, (std::uint8_t) r.nextInt (128)), at); break;   // 0 is a note off
+                case 3: case 4: midi.addEvent (kf::midi::Message::noteOff (ch, note, (std::uint8_t) r.nextInt (128)), at); break;
+                case 5: midi.addEvent (r.nextBool() ? kf::midi::Message::allNotesOff (ch) : kf::midi::Message::allSoundOff (ch), at); break;
+                case 6: midi.addEvent (kf::midi::Message::controllerEvent (ch, r.nextInt (128), r.nextInt (128)), at); break;
+                default: midi.addEvent (kf::midi::Message::pitchWheel (ch, r.nextInt (16384)), at); break;
+            }
+        }
+        kf::audio::Buffer<float> b (in);
+        kf::midi::Buffer m (midi);
+        side.play (b, m);
+        for (int ch = 0; ch < 2; ++ch)
+            for (int i = 0; i < 256; ++i) CHECK_EQ (b.getSample (ch, i), in.getSample (ch, i));
+        auto bytesOf = [] (const kf::midi::Buffer& mb) { std::vector<std::uint8_t> v; for (const auto e : mb) { v.push_back ((std::uint8_t) e.samplePosition); v.insert (v.end(), e.data, e.data + e.numBytes); } return v; };
+        CHECK ((bytesOf (m) == bytesOf (midi)));
+        said.push_back (heldLine (p));
+    }
+    // Getting ready to play again lets go of what was held.
+    side.prepare();
+    said.push_back (heldLine (p));
+    return said;
+}
+
+
+ScaleSide sideOf (DeviceInstance& own)
+{
+    return { [&own] { const auto s = own.getStateInformation(); return std::string (s.begin(), s.end()); },
+             [&own] (const void* d, int n) { own.setStateInformation (d, n); },
+             [&own] { own.prepareToPlay (48000, 256); },
+             [&own] (kf::audio::Buffer<float>& b, kf::midi::Buffer& m) { own.processBlock (b, m); } };
+}
+
+std::string yes (bool b) { return b ? "yes" : "no"; }
+} // namespace
+
+TEST ("stage 6 (0199, layer 4): ScaleView is a processor of Kalibre's own, as the original was seen from outside: described, sound and MIDI passed through, the held keys read, its settings saved and read back as the original's, on choices made by chance")
+{
+    testing::Made made = makeScaleView();
+    CHECK (kfOf<ScaleViewDevice> (made.get()) != nullptr);
+
+    DeviceInstance own (std::make_unique<ScaleViewDevice>());
+    auto& o = *kfOf<ScaleViewDevice> (&own);
+
+    // Described as the plug-in list knew it.
+    std::vector<std::string> ours;
+    {
+        const auto d = own.getPluginDescription();
+        ours = { "identifier " + d.createIdentifierString().toStdString(), "name " + d.name.toStdString(), "descriptive name " + d.descriptiveName.toStdString(),
+                 "format " + d.pluginFormatName.toStdString(), "maker " + d.manufacturerName.toStdString(), "category " + d.category.toStdString(),
+                 "instrument " + yes (d.isInstrument), "ins " + std::to_string (d.numInputChannels), "outs " + std::to_string (d.numOutputChannels),
+                 "called " + own.getName().toStdString(), "takes MIDI " + yes (own.acceptsMidi()), "makes MIDI " + yes (own.producesMidi()),
+                 "MIDI effect " + yes (own.isMidiEffect()), "tail " + std::to_string (own.getTailLengthSeconds()), "window " + yes (testing::hasWindow (own)),
+                 "programs " + std::to_string (own.getNumPrograms()), "program 0 " + own.getProgramName (0).toStdString(),
+                 "channels in " + std::to_string (own.getTotalNumInputChannels()), "channels out " + std::to_string (own.getTotalNumOutputChannels()),
+                 "parameters " + std::to_string (own.getParameters().size()) };
+    }
+    const auto says = scaleViewSays (o, sideOf (own));
+    ours.insert (ours.end(), says.begin(), says.end());
+
+    // A file per system: the notes it holds rest on the system's MIDI timing (Build 910:
+    // Linux's JUCE held none where the Mac's held them).
+    const std::vector<std::string> juceSaid;
+    CHECK_EQ (ours, refs::juceWordsOnThisSystem ("family/scaleview-says", juceSaid));
+
+    // A random scale is never the one showing.
+    for (int i = 0; i < 50; ++i)
+    {
+        const int root = o.getRootIndex(), scale = o.getScaleIndex();
+        o.setRandomScale();
+        CHECK (o.getRootIndex() >= 0 && o.getScaleIndex() >= 0);
+        CHECK (! (o.getRootIndex() == root && o.getScaleIndex() == scale));
+    }
+}
+
+TEST ("stage 6 (0199, layer 4): ScaleView's window is a view of Kalibre's own, drawn as the original's: each scale, its names shown, hidden or simplified, each highlight, held keys, sizes; its keys open the same menus, and a screen reader hears the same")
+{
+    // Kalibre's look, as the app has it.
+    kal::testing::TheLook look;
+    struct Case { int root, scale, highlight; bool names, simple; std::vector<int> held; int width, height; };
+    std::vector<Case> cases { { -1, -1, 0, true, false, {}, 400, 200 },
+                              { 0, 0, 0, true, false, {}, 400, 200 },
+                              { 0, 0, 0, true, false, { 60, 64, 67 }, 400, 200 },
+                              { 3, 1, 2, false, false, { 61 }, 600, 300 },
+                              { 5, 2, 1, true, true, { 62, 65, 69, 72 }, 200, 100 },
+                              { 7, 3, 3, true, false, {}, 1200, 600 },
+                              { 2, 4, 0, true, false, { 50, 57 }, 500, 200 },
+                              { 9, 1, 4, true, true, {}, 300, 300 } };
+    kf::Random r (1994);
+    for (int i = 0; i < 16; ++i)
+    {
+        Case c { r.nextInt ((int) scaleview::roots.size()), r.nextInt ((int) scaleview::scales.size()),
+                 r.nextInt ((int) scaleview::highlights.size()), r.nextBool(), r.nextBool(), {}, 200 + r.nextInt (900), 100 + r.nextInt (450) };
+        for (int k = r.nextInt (5); k > 0; --k) c.held.push_back (36 + r.nextInt (48));
+        cases.push_back (c);
+    }
+    auto setUp = [] (auto& p, auto& device, const Case& c)
+    {
+        device.prepareToPlay (48000, 64);
+        kf::audio::Buffer<float> b (2, 64);
+        b.clear();
+        kf::midi::Buffer m;
+        for (int k : c.held) m.addEvent (kf::midi::Message::noteOn (1, k, (std::uint8_t) 100), 0);
+        device.processBlock (b, m);
+        p.setScale (c.root, c.scale);
+        p.setHighlightIndex (c.highlight);
+        p.setShowNoteNames (c.names);
+        p.setSimpleNames (c.simple);
+    };
+    std::vector<std::string> ours, juces;
+    int off = 0;
+    int number = 0;
+    for (const auto& c : cases)
+    {
+        // Numbered: two cases can have the same scale and size (held keys apart).
+        const auto name = kf::String ("family/scaleview-") + kf::String (++number).paddedLeft ('0', 2) + "-" + kf::String (c.root) + "-" + kf::String (c.scale) + "-"
+                        + kf::String (c.width) + "x" + kf::String (c.height);
+        DeviceInstance own (std::make_unique<ScaleViewDevice>());
+        auto& o = *kfOf<ScaleViewDevice> (&own);
+        setUp (o, own, c);
+        // In a window of Kalibre's own, drawn by the system's own canvas as the window draws it.
+        testing::Held<ScaleViewPanel> panel (o);
+        panel.setSize (c.width, c.height);
+        const auto po = panel.snapshot (1.0f);
+        kf::draw::Image pw;
+        // Drawn where the original drew: the shapes, colours and words where its were.
+        CHECK_EQ (po.getWidth(), c.width);
+        CHECK_EQ (po.getHeight(), c.height);
+        off += keptUi::offFromJuce (name, po, pw);
+        // Heard the same: the key, and what's being played; and the size it was given kept
+        // for next time, as the original keeps it.
+        ours.push_back (name.toStdString() + ": heard \"" + panel->heardTitle().toStdString() + "\" size "
+                        + std::to_string (o.getEditorSize().first) + "x" + std::to_string (o.getEditorSize().second));
+    }
+    CHECK_EQ (off, 0);
+    CHECK_EQ (refs::differingWords ("family/scaleview-window.txt", ours), 0);
+
+    // The same keys open the same menus (each system's own: on Windows and Linux JUCE's
+    // command key is Ctrl).
+    enum { shift = 1, ctrl = 2, alt = 4, command = 8 };
+    struct K { int code; int mods; char32_t character; };
+    std::vector<std::string> ourMenus, juceMenus;
+    for (const auto& k : { K { 'S', 0, 's' }, K { 'S', shift, 'S' }, K { 'S', 0, 0 }, K { 'O', 0, 'o' }, K { 'O', shift, 'O' },
+                           K { 'A', 0, 'a' }, K { 'S', command, 's' }, K { 'S', ctrl, 's' }, K { 'O', alt, 'o' },
+                           K { ' ', 0, ' ' }, K { -1, 0, 0 }, K { -2, 0, 0 } })
+    {
+        // -1: Return, -2: Escape, as each names them.
+        const int kfCode = k.code == -1 ? kf::ui::Key::enter : k.code == -2 ? kf::ui::Key::escape : k.code;
+        int kfMods = 0;
+        if (k.mods & shift) kfMods |= kf::ui::Modifiers::shift;
+        if (k.mods & ctrl) kfMods |= kf::ui::Modifiers::ctrl;
+        if (k.mods & alt) kfMods |= kf::ui::Modifiers::alt;
+        if (k.mods & command) kfMods |= kf::ui::Modifiers::command;
+        const auto key = std::to_string (k.code) + " " + std::to_string (k.mods) + " " + std::to_string ((int) k.character) + ": menu ";
+        ourMenus.push_back (key + std::to_string ((int) ScaleViewPanel::menuForKey (kf::ui::Key (kfCode, kf::ui::Modifiers (kfMods), k.character))));
+    }
+    CHECK_EQ (keptUi::linesApart ("family/scaleview-keys", ourMenus, juceMenus), 0);
+
+   #if KF_MAC
+    // Its menus, held open as the tests hold the Mac's own: what they hold, and what choosing does.
+    if (uikf::ownMenus())
+    {
+        ScaleViewDevice o;
+        testing::Held<ScaleViewPanel> held (o);   // in a window of Kalibre's own
+        held.setSize (400, 200);
+        auto& panel = *held;
+        // An item's action comes once the menu has gone, as the Mac's own menu does it.
+        auto choose = [] (int id) { uikf::chooseInHeldMenu (id); kf::messages::runDispatchLoopUntil (20); };
+        CHECK (panel.keyPressed (kf::ui::Key ('S', {}, U's')));
+        auto* menu = uikf::heldMenu();
+        CHECK (menu != nullptr);
+        if (menu == nullptr) return;
+        CHECK_EQ (menu->items().front().text, kf::String ("Clear Scale"));
+        CHECK (menu->items().front().ticked);
+        CHECK_EQ ((size_t) menu->getNumItems(), 1 + scaleview::scales.size());
+        const auto& dorian = menu->items()[3];
+        CHECK_EQ (dorian.text, kf::String (scaleview::scales[1].name));
+        CHECK (dorian.sub != nullptr && (size_t) dorian.sub->getNumItems() == scaleview::roots.size());
+        choose (1000 + 1 * 100 + 4);
+        CHECK_EQ (o.getScaleIndex(), 1);
+        CHECK_EQ (o.getRootIndex(), 4);
+        panel.mouseUp (kf::ui::Mouse {});
+        menu = uikf::heldMenu();
+        CHECK (menu != nullptr && menu->find (1000 + 1 * 100 + 4) != nullptr && menu->find (1000 + 1 * 100 + 4)->ticked);
+        choose (1);
+        CHECK_EQ (o.getScaleIndex(), -1);
+
+        CHECK (panel.keyPressed (kf::ui::Key ('O', {}, U'o')));
+        menu = uikf::heldMenu();
+        CHECK (menu != nullptr && menu->find (3) != nullptr && menu->find (3)->ticked);
+        choose (3);
+        CHECK (! o.getShowNoteNames());
+        panel.keyPressed (kf::ui::Key ('O', {}, U'o'));
+        choose (100 + 2);
+        CHECK_EQ (o.getHighlightIndex(), 2);
+        panel.keyPressed (kf::ui::Key ('O', {}, U'o'));
+        choose (2);
+        CHECK (o.getRootIndex() >= 0 && o.getScaleIndex() >= 0);
+        kf::ui::Mouse right;
+        right.mods = kf::ui::Modifiers (kf::ui::Modifiers::rightButton);
+        panel.mouseUp (right);
+        menu = uikf::heldMenu();
+        CHECK (menu != nullptr && menu->find (4) != nullptr);
+        choose (0);
+    }
+   #endif
+}
+
 TEST ("family devices: Trombolese plays a phrase in a song: it speaks, slides between held notes, stays finite, and keeps its settings")
 {
-    auto inst = makeInstrument (tromboleseRef());
+    testing::Made inst = makeInstrument (tromboleseRef());
     CHECK (inst != nullptr);
     if (! inst) return;
     CHECK (inst->getParameters().size() >= 7);
     inst->prepareToPlay (48000, 512);
-    AudioBuffer<float> b (2, 512);
+    kf::audio::Buffer<float> b (2, 512);
     float loudest = 0;
     bool finite = true;
-    auto run = [&] (int blocks, std::initializer_list<MidiMessage> at0 = {})
+    auto run = [&] (int blocks, std::initializer_list<kf::midi::Message> at0 = {})
     {
         for (int i = 0; i < blocks; ++i)
         {
-            MidiBuffer m;
+            kf::midi::Buffer m;
             if (i == 0) for (auto& msg : at0) m.addEvent (msg, 0);
             b.clear();
             inst->processBlock (b, m);
@@ -388,29 +736,28 @@ TEST ("family devices: Trombolese plays a phrase in a song: it speaks, slides be
                 {
                     const float x = b.getSample (ch, s);
                     finite = finite && std::isfinite (x);
-                    loudest = jmax (loudest, std::abs (x));
+                    loudest = std::max (loudest, std::abs (x));
                 }
         }
     };
-    run (40, { MidiMessage::noteOn (1, 55, (uint8) 100) });
+    run (40, { kf::midi::Message::noteOn (1, 55, (std::uint8_t) 100) });
     CHECK (loudest > 0.01f);
-    run (40, { MidiMessage::noteOn (1, 60, (uint8) 100), MidiMessage::noteOff (1, 55) });   // legato up a fourth
-    run (20, { MidiMessage::controllerEvent (1, 1, 100) });                                  // the mod wheel turns the bore toward a cone
-    run (60, { MidiMessage::noteOff (1, 60) });
+    run (40, { kf::midi::Message::noteOn (1, 60, (std::uint8_t) 100), kf::midi::Message::noteOff (1, 55) });   // legato up a fourth
+    run (20, { kf::midi::Message::controllerEvent (1, 1, 100) });                                  // the mod wheel turns the bore toward a cone
+    run (60, { kf::midi::Message::noteOff (1, 60) });
     CHECK (finite);
     CHECK (loudest < 4.0f);
     // Let go, it falls silent.
     float tail = 0;
     run (20);
-    for (int ch = 0; ch < 2; ++ch) tail = jmax (tail, b.getMagnitude (ch, 0, 512));
+    for (int ch = 0; ch < 2; ++ch) tail = std::max (tail, b.getMagnitude (ch, 0, 512));
     CHECK (tail < 1e-4f);
 
     // Its knobs are saved.
     inst->getParameters()[0]->setValueNotifyingHost (0.7f);
-    MemoryBlock state;
-    inst->getStateInformation (state);
-    auto again = makeInstrument (tromboleseRef());
-    again->setStateInformation (state.getData(), (int) state.getSize());
+    const auto state = inst->getStateInformation();
+    testing::Made again = makeInstrument (tromboleseRef());
+    again->setStateInformation (state.data(), (int) state.size());
     CHECK (std::abs (again->getParameters()[0]->getValue() - 0.7f) < 1e-3f);
 
     // In a song, rendered: there's sound where the notes are.
@@ -428,29 +775,28 @@ TEST ("family devices: each JSFX's window drawn on the screen for a while, then 
 {
     for (const char* id : { "midular", "midi-production-center", "reverberator" })
     {
-        auto inst = makeJsfx (jsfxRef (spec (id)));
+        testing::Made inst = makeJsfx (jsfxRef (spec (id)));
         inst->prepareToPlay (48000, 512);
         {
-            editors::Owned e (editors::open (*inst));
-            CHECK (e != nullptr);
-            if (! e) continue;
-            e->addToDesktop (ComponentPeer::windowHasTitleBar);
-            e->setVisible (true);
-            const auto until = Time::getMillisecondCounter() + 1500;
-            while (Time::getMillisecondCounter() < until)
+            auto e = testing::openedWindow (*inst);   // in a window of Kalibre's own on the screen (0199 layer 7, piece 8)
+            CHECK (*e);
+            if (! *e) continue;
+            e->showOnScreen();
+            const auto until = kf::time::msCounter() + 1500;
+            while (kf::time::msCounter() < until)
             {
-                MessageManager::getInstance()->runDispatchLoopUntil (20);
+                kf::messages::runDispatchLoopUntil (20);
                 play (*inst, 2);
             }
         }
-        MessageManager::getInstance()->runDispatchLoopUntil (50);
+        kf::messages::runDispatchLoopUntil (50);
     }
 }
 
 namespace
 {
 // A value in the JSFX's memory: `array[index]`, `array` a global holding its address.
-double jsfxArray (AudioPluginInstance& p, const char* array, int index)
+double jsfxArray (DeviceInstance& p, const char* array, int index)
 {
     return jsfxMemory (p, (unsigned int) (jsfxVariable (p, array) + index));
 }
@@ -459,38 +805,26 @@ double jsfxArray (AudioPluginInstance& p, const char* array, int index)
 // two to each of its view's points, and ysfx doubles a mouse event's position to match.
 // A place the JSFX gives, in the view's points, so a test's click lands where it's
 // meant on every screen, not twice as far on a Retina Mac (11 December).
-float inView (AudioPluginInstance& p, double gfx)
+float inView (DeviceInstance& p, double gfx)
 {
-    return (float) (gfx / jmax (1.0, jsfxVariable (p, "gfx_ext_retina")));
+    return (float) (gfx / std::max (1.0, jsfxVariable (p, "gfx_ext_retina")));
 }
 
-template <typename T>
-T* findChild (Component& root)
+kf::File writeShufflerSample (const String& name, bool clicky, int length = 48000)
 {
-    if (auto* t = dynamic_cast<T*> (&root)) return t;
-    for (auto* child : root.getChildren())
-        if (auto* t = findChild<T> (*child)) return t;
-    return nullptr;
-}
-
-File writeShufflerSample (const String& name, bool clicky)
-{
-    const auto f = File::getSpecialLocation (File::tempDirectory).getChildFile ("kalibre-shuffler").getChildFile (name);
+    const auto f = kf::File::getSpecialLocation (kf::File::tempDirectory).getChildFile ("kalibre-shuffler").getChildFile (name);
     f.getParentDirectory().createDirectory();
     f.deleteFile();
-    AudioBuffer<float> b (1, 48000);
-    Random rnd (3);
+    kf::audio::Buffer<float> b (1, length);
+    kf::Random rnd (3);
     for (int i = 0; i < b.getNumSamples(); ++i)
     {
         const double t = i / 48000.0;
         const double v = clicky ? std::exp (-t * 30) * (rnd.nextFloat() * 2 - 1) * 0.8
-                                : 0.6 * std::min (1.0, t * 20) * std::sin (2 * MathConstants<double>::pi * 220 * t);
+                                : 0.6 * std::min (1.0, t * 20) * std::sin (2 * kf::pi<double> * 220 * t);
         b.setSample (0, i, (float) v);
     }
-    WavAudioFormat wav;
-    std::unique_ptr<OutputStream> os (f.createOutputStream().release());
-    if (auto w = wav.createWriterFor (os, AudioFormatWriterOptions().withSampleRate (48000).withNumChannels (1).withBitsPerSample (24)))
-        w->writeFromAudioSampleBuffer (b, 0, b.getNumSamples());
+    writeWav (f, b, 48000, 24);
     return f;
 }
 } // namespace
@@ -504,24 +838,23 @@ TEST ("family devices: Transient Shuffler takes samples dragged in from the Soun
     const Id t = edit::addTrack (c.project, TrackKind::Track, "Hits");
     const Id dev = edit::addDevice (c.project, t, jsfxRef (spec ("transient-shuffler")), DeviceRole::AudioFx);
     c.refresh();
-    auto* inst = engine.instance (dev);
+    auto* inst = engine.deviceInstance (dev);
     CHECK (inst != nullptr);
     if (! inst) return;
     inst->prepareToPlay (48000, 512);
     const auto pad = writeShufflerSample ("Pad.wav", false);
     const auto click = writeShufflerSample ("Click.wav", true);
 
-    editors::Owned e (editors::open (*inst));
-    CHECK (e != nullptr);
-    if (! e) return;
-    e->addToDesktop (ComponentPeer::windowHasTitleBar);
-    e->setVisible (true);
+    auto e = testing::openedWindow (*inst);   // in a window of Kalibre's own on the screen (0199 layer 7, piece 8)
+    CHECK (*e);
+    if (! *e) return;
+    e->showOnScreen();
     auto waitFor = [&] (std::function<bool()> done, int ms)
     {
-        const auto until = Time::getMillisecondCounter() + (uint32) ms;
-        while (! done() && Time::getMillisecondCounter() < until)
+        const auto until = kf::time::msCounter() + (std::uint32_t) ms;
+        while (! done() && kf::time::msCounter() < until)
         {
-            MessageManager::getInstance()->runDispatchLoopUntil (20);
+            kf::messages::runDispatchLoopUntil (20);
             play (*inst, 1);
         }
         return done();
@@ -529,20 +862,22 @@ TEST ("family devices: Transient Shuffler takes samples dragged in from the Soun
 
     // Dragged from the Sounds tab: Kalibre's own drag, a file's path, let go
     // over row A, then over row B (the pointer is where it's let go).
-    auto* target = findChild<DragAndDropTarget> (*e);
+    // Kalibre's own drop, as its window hands it on (JUCE's DragAndDropTarget before, 0199 layer 7, piece 8).
+    auto* target = testing::findIn<kf::ui::DropTarget> (**e);
     CHECK (target != nullptr);
     if (! target) return;
-    Component* view = nullptr;
-    for (auto* child : e->getChildren()) if (child->getWidth() > 100) view = child;
+    kf::ui::View* view = nullptr;
+    for (auto* child : (*e)->children()) if (child->getWidth() > 100) view = child;
     CHECK (view != nullptr);
     if (! view) return;
     waitFor ([&] { return jsfxVariable (*inst, "rowB_y") > 0; }, 3000);   // laid out
     for (const auto& f : { pad, click })
     {
         const int row = (int) inView (*inst, jsfxVariable (*inst, f == pad ? "rowA_y" : "rowB_y")) + 20;
-        DragAndDropTarget::SourceDetails d (var ("file:" + f.getFullPathName()), nullptr, view->getPosition() + Point<int> (view->getWidth() / 2, row));
-        CHECK (target->isInterestedInDragSource (d));
-        target->itemDropped (d);
+        const kf::ui::DragItem d { kf::String (("file:" + f.getFullPathName()).toStdString()), nullptr,
+                                   { view->bounds().x + (float) (view->getWidth() / 2), view->bounds().y + (float) row } };
+        CHECK (target->interestedInDrag (d));
+        target->dropped (d);
         waitFor ([&] { return jsfxArray (*inst, "s_len", f == pad ? 0 : 1) > 0; }, 5000);
         // The sample is in its row partway through a frame of the JSFX's drawing (in the
         // background), and that frame then empties ysfx's list of dropped files: dropped
@@ -551,6 +886,15 @@ TEST ("family devices: Transient Shuffler takes samples dragged in from the Soun
         const double frame = jsfxVariable (*inst, "gfx_seen");
         waitFor ([&] { return jsfxVariable (*inst, "gfx_seen") != frame; }, 5000);
     }
+    if (jsfxArray (*inst, "s_len", 1) <= 0)
+    {
+        // CI's Linux lost the second drop once (1c7f6ba), every later wait
+        // timing out too: say whether the JSFX's drawing was still going.
+        const double before = jsfxVariable (*inst, "gfx_seen");
+        waitFor ([] { return false; }, 1000);
+        std::printf ("    the click wasn't taken: the JSFX drew %s in the second after (its clock %.3f, then %.3f)\n",
+                     jsfxVariable (*inst, "gfx_seen") != before ? "on" : "nothing", before, jsfxVariable (*inst, "gfx_seen"));
+    }
     CHECK (jsfxArray (*inst, "s_len", 0) > 40000);   // A: the pad, a second long
     CHECK (jsfxArray (*inst, "s_len", 1) > 40000);   // B: the click
     CHECK (waitFor ([&] { return jsfxArray (*inst, "s_len", 2) > 0; }, 5000));   // A with B's attack, made
@@ -558,12 +902,14 @@ TEST ("family devices: Transient Shuffler takes samples dragged in from the Soun
     // Its own Print button, clicked.
     const double S = jsfxVariable (*inst, "S"), pad0 = jsfxVariable (*inst, "pad"), bw = jsfxVariable (*inst, "bw"),
                  labw = jsfxVariable (*inst, "labw"), rowR = jsfxVariable (*inst, "rowR_y");
-    const Point<int> at ((int) inView (*inst, pad0 + bw + 12 * S + (labw - bw - 12 * S) / 2), (int) inView (*inst, rowR + 104 * S + 14 * S));   // in the view's points
+    const kf::draw::IntPoint at ((int) inView (*inst, pad0 + bw + 12 * S + (labw - bw - 12 * S) / 2), (int) inView (*inst, rowR + 104 * S + 14 * S));   // in the view's points
     auto mouse = [&] (bool down)
     {
-        const MouseEvent ev (Desktop::getInstance().getMainMouseSource(), at.toFloat(),
-                             down ? ModifierKeys (ModifierKeys::leftButtonModifier) : ModifierKeys(), MouseInputSource::defaultPressure,
-                             0.0f, 0.0f, 0.0f, 0.0f, view, view, Time::getCurrentTime(), at.toFloat(), Time::getCurrentTime(), 1, false);
+        kf::ui::Mouse ev;   // given straight to Kalibre's own view, as JUCE's MouseEvent was to its carrier
+        ev.position = ev.screenPosition = ev.downPosition = { (float) at.x, (float) at.y };
+        ev.mods = down ? kf::ui::Modifiers (kf::ui::Modifiers::leftButton) : kf::ui::Modifiers();
+        ev.clicks = 1;
+        ev.time = ev.downTime = kf::time::msCounterHiRes() / 1000.0;
         if (down) { view->mouseMove (ev); view->mouseDown (ev); } else view->mouseUp (ev);
     };
     const size_t tracksBefore = c.project.tracks.size();
@@ -582,12 +928,286 @@ TEST ("family devices: Transient Shuffler takes samples dragged in from the Soun
     if (made.clips().empty()) return;
     const auto& clip = made.clips()[0];
     CHECK (! clip.isMidi());
-    CHECK (File (clip.audio.file).existsAsFile());
+    CHECK (kf::File (clip.audio.file).existsAsFile());
     CHECK (std::abs (clip.audio.sourceLength - 1.0) < 0.05);
     CHECK_EQ (clip.start, c.cursor);
     // One undo step takes it away.
     c.undo();
     CHECK_EQ (c.project.tracks.size(), tracksBefore);
+}
+
+TEST ("family devices: Transient Shuffler puts a sample dropped on a row in that row, however soon the drop comes after the pointer got there (its drawing runs in the background)")
+{
+    PluginManager plugins;
+    Engine engine (plugins);
+    Controller c (engine);
+    c.project = Project();
+    const Id t = edit::addTrack (c.project, TrackKind::Track, "Hits");
+    const Id dev = edit::addDevice (c.project, t, jsfxRef (spec ("transient-shuffler")), DeviceRole::AudioFx);
+    c.refresh();
+    auto* inst = engine.deviceInstance (dev);
+    CHECK (inst != nullptr);
+    if (! inst) return;
+    inst->prepareToPlay (48000, 512);
+    // Two lengths, to tell which sample went where.
+    const auto longOne = writeShufflerSample ("Long.wav", false, 48000);
+    const auto shortOne = writeShufflerSample ("Short.wav", true, 24000);
+
+    auto e = testing::openedWindow (*inst);   // in a window of Kalibre's own on the screen (0199 layer 7, piece 8)
+    CHECK (*e);
+    if (! *e) return;
+    e->showOnScreen();
+    auto waitFor = [&] (std::function<bool()> done, int ms)
+    {
+        const auto until = kf::time::msCounter() + (std::uint32_t) ms;
+        while (! done() && kf::time::msCounter() < until)
+        {
+            kf::messages::runDispatchLoopUntil (5);
+            play (*inst, 1);
+        }
+        return done();
+    };
+    // Kalibre's own drop, as its window hands it on (JUCE's DragAndDropTarget before, 0199 layer 7, piece 8).
+    auto* target = testing::findIn<kf::ui::DropTarget> (**e);
+    CHECK (target != nullptr);
+    if (! target) return;
+    kf::ui::View* view = nullptr;
+    for (auto* child : (*e)->children()) if (child->getWidth() > 100) view = child;
+    CHECK (view != nullptr);
+    if (! view) return;
+    CHECK (waitFor ([&] { return jsfxVariable (*inst, "rowB_y") > 0; }, 3000));   // laid out
+    const double longLength = 48000, shortLength = 24000;
+
+    // As Kalibre's own drag from the Sounds tab gives it: the pointer moved there only
+    // as the drop comes. Each drop waits for the last to be taken and the JSFX's next
+    // frame to begin (a person can't drop twice in a frame), no more.
+    int wrong = 0, lost = 0;
+    for (int round = 0; round < 16; ++round)
+    {
+        const int row = round % 2 == 0 ? 0 : 1;
+        const bool isLong = (round / 2) % 2 == 0;
+        const double was[2] { jsfxArray (*inst, "s_len", 0), jsfxArray (*inst, "s_len", 1) };
+        const double want = isLong ? longLength : shortLength;
+        const int y = (int) inView (*inst, jsfxVariable (*inst, row == 0 ? "rowA_y" : "rowB_y")) + 20;
+        const kf::ui::DragItem d { kf::String (("file:" + (isLong ? longOne : shortOne).getFullPathName()).toStdString()), nullptr,
+                                   { view->bounds().x + (float) (view->getWidth() / 2), view->bounds().y + (float) y } };
+        target->dropped (d);
+        // Each drop changes its row's length (long and short in turn), so something changes.
+        waitFor ([&] { return jsfxArray (*inst, "s_len", 0) != was[0] || jsfxArray (*inst, "s_len", 1) != was[1]; }, 3000);
+        const double frame = jsfxVariable (*inst, "gfx_seen");
+        waitFor ([&] { return jsfxVariable (*inst, "gfx_seen") != frame; }, 3000);
+        const double now[2] { jsfxArray (*inst, "s_len", 0), jsfxArray (*inst, "s_len", 1) };
+        if (std::abs (now[row] - want) > 1 && now[1 - row] == was[1 - row]) ++lost;
+        else if (std::abs (now[row] - want) > 1 || now[1 - row] != was[1 - row])
+        {
+            ++wrong;
+            std::printf ("    drop %d on row %c: A %.0f -> %.0f, B %.0f -> %.0f\n", round, row == 0 ? 'A' : 'B', was[0], now[0], was[1], now[1]);
+        }
+    }
+    CHECK_EQ (wrong, 0);
+    CHECK_EQ (lost, 0);
+}
+
+TEST ("family devices: Transient Shuffler's window drawing leaves its 8 voices alone: the controls' new values aren't its voice count (Build 887)")
+{
+    // EEL2's names ignore case: the window's "nv" (each control's new value) was the
+    // voice count "NV", so once drawn it played 1 voice (0 with Align Phase off), and
+    // while a frame was drawn the sound could walk past the voices into the samples'
+    // lengths (Build 887: a dropped sample made the other row a sample longer).
+    PluginManager plugins;
+    Engine engine (plugins);
+    Controller c (engine);
+    c.project = Project();
+    const Id t = edit::addTrack (c.project, TrackKind::Track, "Hits");
+    const Id dev = edit::addDevice (c.project, t, jsfxRef (spec ("transient-shuffler")), DeviceRole::AudioFx);
+    c.refresh();
+    auto* inst = engine.deviceInstance (dev);
+    CHECK (inst != nullptr);
+    if (! inst) return;
+    inst->prepareToPlay (48000, 512);
+    auto e = testing::openedWindow (*inst);   // in a window of Kalibre's own on the screen (0199 layer 7, piece 8)
+    CHECK (*e);
+    if (! *e) return;
+    e->showOnScreen();
+    const double frame = jsfxVariable (*inst, "gfx_seen");
+    const auto until = kf::time::msCounter() + 5000;
+    while (jsfxVariable (*inst, "gfx_seen") < frame + 3 && kf::time::msCounter() < until)
+    {
+        kf::messages::runDispatchLoopUntil (20);
+        play (*inst, 1);
+    }
+    CHECK (jsfxVariable (*inst, "gfx_seen") >= frame + 3);   // drawn
+    CHECK_EQ (jsfxVariable (*inst, "N_VOICES"), 8.0);
+}
+
+#include "JsfxView.h"
+
+TEST ("stage 6 (0199, layer 7, piece 6, step 9): a JSFX's own drawing in Kalibre's own view is ysfx's JUCE view's, pixel for pixel, the pointer, its buttons and the wheel told it as ysfx told them")
+{
+    // What each view told the JSFX and what it drew. One view at a time: two JSFX
+    // drawing at once share LICE's fonts (ysfx's issue 44: SWELL's text crashed), and
+    // each view keeps only its own JSFX from that.
+    struct Seen { double x = 0, y = 0, capDown = 0, wheel = 0, capUp = -1; kf::draw::Image picture; };
+    int compared = 0;
+    std::vector<std::string> ourLines, theirLines;
+    for (const char* id : { "reverberator", "transient-shuffler", "midi-production-center", "midular" })
+    {
+        auto drive = [&] (bool juceView)
+        {
+            Seen seen;
+            testing::Made inst = makeJsfx (jsfxRef (spec (id)));
+            CHECK (inst != nullptr);
+            if (! inst) return seen;
+            inst->prepareToPlay (48000, 512);
+            auto run = [&] (int ms)
+            {
+                const auto until = kf::time::msCounter() + (std::uint32_t) ms;
+                while (kf::time::msCounter() < until)
+                {
+                    kf::messages::runDispatchLoopUntil (20);
+                    play (*inst, 1);
+                }
+            };
+            const kf::draw::Point at (151.0f, 97.0f);
+            std::unique_ptr<int> theirs;   // ysfx's view: only while JUCE is here
+            (void) juceView;
+            std::unique_ptr<kal::JsfxView> mine;
+            kf::ui::Mouse ours;
+            ours.position = { at.x, at.y };
+            // The same size, off the screen.
+            if (! theirs) { mine = std::make_unique<kal::JsfxView>(); mine->setBounds ({ 0, 0, 640, 400 }); mine->setEffect (jsfxEffect (*inst)); }
+            run (1200);
+            // The pointer over it.
+            mine->mouseMove (ours);
+            run (300);
+            seen.x = jsfxVariable (*inst, "mouse_x");
+            seen.y = jsfxVariable (*inst, "mouse_y");
+            // What it drew, before the theme: ysfx's view as JUCE draws it, Kalibre's as the JSFX drew it.
+            seen.picture = mine->frame();
+            // A button down and the wheel turned, then the button up.
+            {
+                auto down = ours;
+                down.mods = kf::ui::Modifiers (kf::ui::Modifiers::leftButton);
+                mine->mouseDown (down);
+                mine->mouseWheel (ours, kf::ui::Wheel { 0.0f, 0.5f });
+            }
+            run (300);
+            seen.capDown = jsfxVariable (*inst, "mouse_cap");
+            seen.wheel = jsfxVariable (*inst, "mouse_wheel");
+            mine->mouseUp (ours);
+            run (300);
+            seen.capUp = jsfxVariable (*inst, "mouse_cap");
+            theirs.reset();   // the view goes first, then the JSFX
+            mine.reset();
+            return seen;
+        };
+        // ysfx's view's answers kept, a file per system (its pointer rests on the screen's
+        // scale, its drawing on the system's fonts): asked while JUCE is here (0199 layer 7, piece 8, step d).
+        auto line = [&] (const Seen& v) { return std::string (id) + ": pointer " + std::to_string ((int) v.x) + " " + std::to_string ((int) v.y)
+                                                 + " mouse_cap " + std::to_string ((int) v.capDown) + " then " + std::to_string ((int) v.capUp)
+                                                 + " mouse_wheel " + std::to_string ((int) v.wheel); };
+        const Seen live;
+        const auto m = drive (false);
+        ourLines.push_back (line (m));
+        CHECK (m.x > 0);
+        const auto tp = keptUi::juceDrew (refs::onThisScreen (kf::String ("family/jsfx-") + id), live.picture);
+        CHECK (m.picture.isValid() && m.picture.getWidth() == 640 && m.picture.getHeight() == 400);
+        CHECK (tp.getWidth() == 640 && tp.getHeight() == 400);
+        const Seen t { 0, 0, 0, 0, -1, tp };
+        if (m.picture.getWidth() == 640 && t.picture.getWidth() == 640)
+        {
+            // A JSFX that moves by the clock (a meter, a blink) may differ a little.
+            int apart = 0;
+            for (int py = 0; py < 400; ++py)
+                for (int px = 0; px < 640; ++px)
+                    apart += m.picture.pixel (px, py) != t.picture.pixel (px, py) ? 1 : 0;
+            std::printf ("  %s: %d of 256000 pixels apart\n", id, apart);
+            CHECK (apart * 100 < 256000);
+            ++compared;
+        }
+    }
+    CHECK_EQ (compared, 4);
+    CHECK_EQ (keptUi::linesApart (refs::onThisScreen ("family/jsfx-pointer"), ourLines, theirLines), 0);
+}
+
+#include "ysfx.h"
+
+TEST ("stage 6 (0199, layer 7, piece 6, step 9): a JSFX's keys reach it from Kalibre's own view as from ysfx's, and its gfx_showmenu is Kalibre's own menu, the one chosen answered on the JSFX's thread")
+{
+    // A JSFX of the test's own: the keys it's given, in turn, and a menu on a right-click.
+    const auto file = kf::File::getSpecialLocation (kf::File::tempDirectory).getChildFile ("kalibre-view-test.jsfx");
+    file.replaceWithText ("desc:Kalibre's view test\n"
+                          "@init\nn = 0; chosen = -1; was = 0;\n"
+                          "@gfx 320 200\n"
+                          "gfx_r = gfx_g = gfx_b = 1; gfx_rect (10, 10, 30, 20);\n"
+                          "while (c = gfx_getchar(); c > 0 ? (n == 0 ? k0 = c : n == 1 ? k1 = c : n == 2 ? k2 = c : n == 3 ? k3 = c : k4 = c; n += 1;); c > 0;);\n"
+                          "(mouse_cap & 2) ? (was == 0 ? (was = 1; gfx_x = mouse_x; gfx_y = mouse_y;\n"
+                          "    chosen = gfx_showmenu (\"First|!Second|#Greyed||>Sub|Inner|<Last|Third\");)) : was = 0;\n");
+    auto load = [&]
+    {
+        ysfx_config_u config { ysfx_config_new() };
+        ysfx_u fx { ysfx_new (config.get()) };
+        CHECK (ysfx_load_file (fx.get(), file.getFullPathName().toRawUTF8(), 0) && ysfx_compile (fx.get(), 0));
+        ysfx_set_sample_rate (fx.get(), 48000);
+        ysfx_set_block_size (fx.get(), 512);
+        ysfx_init (fx.get());
+        return fx;
+    };
+    auto var = [] (ysfx_t* fx, const char* name) { const auto* v = ysfx_find_var (fx, name); return v != nullptr ? (double) *v : -99.0; };
+    auto run = [] (int ms) { const auto until = kf::time::msCounter() + (std::uint32_t) ms; while (kf::time::msCounter() < until) kf::messages::runDispatchLoopUntil (20); };
+    auto keysOf = [&] (ysfx_t* fx) { return kf::String (var (fx, "n")) + ": " + kf::String (var (fx, "k0")) + " " + kf::String (var (fx, "k1")) + " " + kf::String (var (fx, "k2")) + " " + kf::String (var (fx, "k3")); };
+
+    // F3, Ctrl+A, x, the left arrow: ysfx's view, then Kalibre's (one at a time: ysfx's issue 44).
+    kf::String theirKeys, myKeys;
+    // ysfx's view's answer kept, a file per system (0199 layer 7, piece 8, step d).
+    {
+        std::vector<std::string> live;
+        if (theirKeys.isNotEmpty()) live.push_back (theirKeys.toStdString());
+        const auto kept = refs::juceWordsOnThisSystem ("family/jsfx-keys", live);
+        theirKeys = kept.empty() ? kf::String() : kf::String (kept[0].c_str());
+    }
+    {
+        auto fx = load();
+        kal::JsfxView mine;
+        mine.setBounds ({ 0, 0, 320, 200 });
+        mine.setEffect (fx.get());
+        run (300);
+        using K = kf::ui::Key;
+        mine.keyPressed (K (K::F1 + 2));
+        mine.keyPressed (K ('A', kf::ui::Modifiers (kf::ui::Modifiers::ctrl), 1));
+        mine.keyPressed (K ('X', {}, 'x'));
+        mine.keyPressed (K (K::left));
+        run (400);
+        myKeys = keysOf (fx.get());
+        std::printf ("  keys: ysfx's view gave %s; Kalibre's %s\n", theirKeys.toRawUTF8(), myKeys.toRawUTF8());
+        CHECK (myKeys == theirKeys);
+        CHECK (myKeys.startsWith ("4: "));
+
+        // A right-click: the JSFX asks for its menu (on its own thread, which waits); chosen once it's open.
+        std::string seen;
+        std::function<void (const kf::ui::Menu&, const std::string&)> describe = [&] (const kf::ui::Menu& m, const std::string& in)
+        {
+            for (auto& i : m.items())
+            {
+                if (i.isSeparator()) { seen += in + "---|"; continue; }
+                seen += in + i.text.toStdString() + (i.sub ? "" : " " + std::to_string (i.id)) + (i.ticked ? " ticked" : "") + (i.enabled ? "" : " greyed") + "|";
+                if (i.sub) describe (*i.sub, in + "  ");
+            }
+        };
+        kf::ui::Mouse right;
+        right.position = { 40, 30 };
+        right.mods = kf::ui::Modifiers (kf::ui::Modifiers::rightButton);
+        mine.mouseDown (right);
+        const auto until = kf::time::msCounter() + 3000;
+        while (uikf::heldMenu() == nullptr && kf::time::msCounter() < until) kf::messages::runDispatchLoopUntil (10);
+        CHECK (uikf::heldMenu() != nullptr);
+        if (auto* m = uikf::heldMenu()) { describe (*m, ""); uikf::chooseInHeldMenu (5); }
+        mine.mouseUp (right);
+        run (300);
+        CHECK_EQ (seen, std::string ("First 1|Second 2 ticked|Greyed 3 greyed|---|Sub|  Inner 4|  Last 5|Third 6|"));
+        CHECK_EQ (var (fx.get(), "chosen"), 5.0);
+    }
+    file.deleteFile();
 }
 
 TEST ("family devices: Trombolese plays the UAT's melody (A4 to G5, at 100 BPM) without blowing up: no louder at its end than through it (found in the UAT)")
@@ -610,7 +1230,7 @@ TEST ("family devices: Trombolese plays the UAT's melody (A4 to G5, at 100 BPM) 
     auto peakOf = [&] (int from, int to)
     {
         float m = 0;
-        for (int ch = 0; ch < 2; ++ch) m = jmax (m, song.getMagnitude (ch, from, jmin (to, song.getNumSamples()) - from));
+        for (int ch = 0; ch < 2; ++ch) m = std::max (m, song.getMagnitude (ch, from, std::min (to, song.getNumSamples()) - from));
         return m;
     };
     const float through = peakOf (0, 7 * second), end = peakOf (7 * second, 10 * second);
@@ -637,15 +1257,15 @@ TEST ("family devices: Trombolese's notes are about as loud as each other, held 
         }
         const auto s = renderSong (p, seconds, "trombolese-level");
         float m = 0;
-        for (int ch = 0; ch < 2; ++ch) m = jmax (m, s.getMagnitude (ch, 0, s.getNumSamples()));
+        for (int ch = 0; ch < 2; ++ch) m = std::max (m, s.getMagnitude (ch, 0, s.getNumSamples()));
         return m;
     };
     float quietest = 1e9f, loudest = 0;
     for (int pitch = 52; pitch <= 79; ++pitch)
     {
         const float m = peakOf ({ { pitch, 3 } }, 2.5);
-        quietest = jmin (quietest, m);
-        loudest = jmax (loudest, m);
+        quietest = std::min (quietest, m);
+        loudest = std::max (loudest, m);
         if (m > 0.3f) std::printf ("    trombolese: note %d peaks at %.3f\n", pitch, m);
     }
     CHECK (quietest > 0.01f);
@@ -661,7 +1281,7 @@ TEST ("family devices: Trombolese's notes are about as loud as each other, held 
 
 TEST ("family devices: AutoCC plays its CC curves while a key is held: CC1 and CC11 rise and fall back, CC7 and CC21 held, the note passed on (0147)")
 {
-    auto inst = makeJsfx (jsfxRef (spec ("autocc")));
+    testing::Made inst = makeJsfx (jsfxRef (spec ("autocc")));
     CHECK (inst != nullptr);
     if (! inst) return;
     StoppedAt120 head;
@@ -670,19 +1290,19 @@ TEST ("family devices: AutoCC plays its CC curves while a key is held: CC1 and C
     // Each block's CCs, by number, as the instrument after it would get them; the note-ons too.
     std::map<int, std::vector<int>> cc;
     std::vector<int> notesOn;
-    AudioBuffer<float> b (2, 512);
-    auto run = [&] (int blocks, std::function<void (MidiBuffer&)> first = {})
+    kf::audio::Buffer<float> b (2, 512);
+    auto run = [&] (int blocks, std::function<void (kf::midi::Buffer&)> first = {})
     {
         for (int i = 0; i < blocks; ++i)
         {
-            MidiBuffer m;
+            kf::midi::Buffer m;
             if (first && i == 0) first (m);
             b.clear();
             inst->processBlock (b, m);
             head.samples += 512;
             for (const auto md : m)
             {
-                const auto msg = md.getMessage();
+                const auto msg = kf::midi::Message (md.data, md.numBytes);
                 if (msg.isController()) cc[msg.getControllerNumber()].push_back (msg.getControllerValue());
                 if (msg.isNoteOn()) notesOn.push_back (msg.getNoteNumber());
             }
@@ -693,7 +1313,7 @@ TEST ("family devices: AutoCC plays its CC curves while a key is held: CC1 and C
     CHECK (! cc[7].empty() && cc[7].back() == 94);
     CHECK (! cc[21].empty() && cc[21].back() == 92);
     cc.clear();
-    run (300, [] (MidiBuffer& m) { m.addEvent (MidiMessage::noteOn (1, 60, (uint8) 100), 100); });   // C3 held 3.2 s
+    run (300, [] (kf::midi::Buffer& m) { m.addEvent (kf::midi::Message::noteOn (1, 60, (std::uint8_t) 100), 100); });   // C3 held 3.2 s
     CHECK_EQ (notesOn.size(), size_t (1));
     if (! notesOn.empty()) CHECK_EQ (notesOn.front(), 60);
     const auto top1 = cc[1].empty() ? 0 : *std::max_element (cc[1].begin(), cc[1].end());
@@ -703,7 +1323,7 @@ TEST ("family devices: AutoCC plays its CC curves while a key is held: CC1 and C
     CHECK (top11 > 95);
     CHECK (std::is_sorted (cc[1].begin(), cc[1].end()));          // rising all the way while held
     cc.clear();
-    run (150, [] (MidiBuffer& m) { m.addEvent (MidiMessage::noteOff (1, 60), 0); });   // let go: back down within a second
+    run (150, [] (kf::midi::Buffer& m) { m.addEvent (kf::midi::Message::noteOff (1, 60), 0); });   // let go: back down within a second
     CHECK (! cc[1].empty() && cc[1].back() == 91);
     CHECK (std::is_sorted (cc[1].rbegin(), cc[1].rend()));
     std::printf ("    autocc: CC1 peaked at %d, CC11 at %d\n", top1, top11);
@@ -719,25 +1339,25 @@ namespace
 // eats the notes) the audio half with no MIDI, on that track, then the other track's.
 struct LegatoPair
 {
-    std::unique_ptr<AudioPluginInstance> midi, legato;
+    testing::Made midi, legato;
     StoppedAt120 head;
     LegatoPair()
     {
         for (const char* id : { "legato-creator-midi", "legato-creator" })
         {
-            auto inst = makeJsfx (jsfxRef (spec (id)));
+            testing::Made inst = makeJsfx (jsfxRef (spec (id)));
             if (inst) { inst->setPlayHead (&head); inst->prepareToPlay (48000, 512); }
             (String (id) == "legato-creator" ? legato : midi) = std::move (inst);
         }
     }
     bool ok() const { return midi && legato; }
-    void block (std::function<void (MidiBuffer&)> notes = {})
+    void block (std::function<void (kf::midi::Buffer&)> notes = {})
     {
-        MidiBuffer m;
+        kf::midi::Buffer m;
         if (notes) notes (m);
-        AudioBuffer<float> none (0, 512), b (2, 512);
+        kf::audio::Buffer<float> none (0, 512), b (2, 512);
         midi->processBlock (none, m);
-        MidiBuffer eaten;
+        kf::midi::Buffer eaten;
         b.clear();
         legato->processBlock (b, eaten);
         head.samples += 512;
@@ -748,12 +1368,12 @@ void playLine (LegatoPair& a, LegatoPair& b)
 {
     for (int i = 0; i < 60; ++i)
     {
-        a.block ([i] (MidiBuffer& m)
+        a.block ([i] (kf::midi::Buffer& m)
         {
-            if (i == 2) m.addEvent (MidiMessage::noteOn (1, 60, (uint8) 100), 10);
-            if (i == 30) m.addEvent (MidiMessage::noteOn (1, 62, (uint8) 100), 10);   // held into: a line
-            if (i == 33) m.addEvent (MidiMessage::noteOff (1, 60), 10);
-            if (i == 55) m.addEvent (MidiMessage::noteOff (1, 62), 10);
+            if (i == 2) m.addEvent (kf::midi::Message::noteOn (1, 60, (std::uint8_t) 100), 10);
+            if (i == 30) m.addEvent (kf::midi::Message::noteOn (1, 62, (std::uint8_t) 100), 10);   // held into: a line
+            if (i == 33) m.addEvent (kf::midi::Message::noteOff (1, 60), 10);
+            if (i == 55) m.addEvent (kf::midi::Message::noteOff (1, 62), 10);
         });
         b.block();
     }
@@ -780,7 +1400,7 @@ TEST ("family devices: Legato Creator's two halves find each other by track; a s
     // Not a JSFX: no place to set.
     PluginManager plugins;
     String error;
-    auto synth = plugins.create (synthRef(), 48000, 512, error);
+    testing::Made synth = testing::create (plugins, synthRef(), 48000, 512, error);
     CHECK (synth && jsfxPlacement (*synth) == -100);
 }
 
@@ -802,21 +1422,21 @@ TEST ("family devices: in a song the engine tells each JSFX its track and its pl
     c.refresh();
     for (int i = 0; i < 2; ++i)
     {
-        auto* m = engine.instance (midi[i]);
-        auto* l = engine.instance (lc[i]);
+        auto* m = engine.deviceInstance (midi[i]);
+        auto* l = engine.deviceInstance (lc[i]);
         CHECK (m && l);
         if (m && l) { CHECK_EQ (jsfxPlacement (*m), i); CHECK_EQ (jsfxPlacement (*l), i); }
     }
-    auto* r = engine.instance (onMaster);
+    auto* r = engine.deviceInstance (onMaster);
     CHECK (r && jsfxPlacement (*r) == -1);
     // A track moved: told again.
     c.apply ("Move", [] (Project& p) { edit::moveTrack (p, p.tracks[1].id, p.tracks[0].id, 0); });
-    if (auto* l = engine.instance (lc[1])) CHECK_EQ (jsfxPlacement (*l), 0);
+    if (auto* l = engine.deviceInstance (lc[1])) CHECK_EQ (jsfxPlacement (*l), 0);
 }
 
 TEST ("family devices: Audio Drawer plays the library's first shape, a sine, in tune from the keys (0153)")
 {
-    auto inst = makeJsfx (jsfxRef (spec ("audio-drawer")));
+    testing::Made inst = makeJsfx (jsfxRef (spec ("audio-drawer")));
     CHECK (inst != nullptr);
     if (! inst) return;
     StoppedAt120 head;
@@ -825,9 +1445,9 @@ TEST ("family devices: Audio Drawer plays the library's first shape, a sine, in 
     std::vector<float> out;
     for (int i = 0; i < 40; ++i)
     {
-        MidiBuffer m;
-        if (i == 0) m.addEvent (MidiMessage::noteOn (1, 69, (uint8) 110), 0);   // A, 440 Hz
-        AudioBuffer<float> b (2, 512);
+        kf::midi::Buffer m;
+        if (i == 0) m.addEvent (kf::midi::Message::noteOn (1, 69, (std::uint8_t) 110), 0);   // A, 440 Hz
+        kf::audio::Buffer<float> b (2, 512);
         b.clear();
         inst->processBlock (b, m);
         if (i >= 10) out.insert (out.end(), b.getReadPointer (0), b.getReadPointer (0) + 512);
@@ -850,28 +1470,23 @@ TEST ("family devices: Audio Drawer plays the library's first shape, a sine, in 
 
 TEST ("family devices: a JSFX's sliders that REAPER would show are shown above its window, and move it; one with none shows none (0153)")
 {
-    theme::LookAndFeel look;
-    LookAndFeel::setDefaultLookAndFeel (&look);
+    kal::testing::TheLook look;
     {
-        auto inst = makeJsfx (jsfxRef (spec ("legato-creator")));
+        testing::Made inst = makeJsfx (jsfxRef (spec ("legato-creator")));
         CHECK (inst != nullptr);
         if (! inst) return;
         inst->prepareToPlay (48000, 512);
-        editors::Owned ed (editors::open (*inst));
-        CHECK (ed != nullptr);
-        if (! ed) return;
-        std::vector<Slider*> sliders;
-        std::vector<ComboBox*> lists;
-        std::function<void (Component&)> find = [&] (Component& c)
+        auto ed = testing::openedWindow (*inst);   // Kalibre's own window (0199 layer 7, piece 8)
+        CHECK (*ed);
+        if (! *ed) return;
+        std::vector<theme::Slider*> sliders;
+        std::vector<theme::ComboBox*> lists;
+        auto find = [&] (kf::ui::View& c)
         {
-            for (auto* ch : c.getChildren())
-            {
-                if (auto* s = dynamic_cast<Slider*> (ch)) sliders.push_back (s);
-                if (auto* l = dynamic_cast<ComboBox*> (ch)) lists.push_back (l);
-                find (*ch);
-            }
+            for (auto* s : testing::allIn<theme::Slider> (c)) sliders.push_back (s);
+            for (auto* l : testing::allIn<theme::ComboBox> (c)) lists.push_back (l);
         };
-        find (*ed);
+        find (**ed);
         // Seven settings: six sliders and Style's three choices (Text size is hidden, as in REAPER).
         CHECK_EQ (sliders.size(), size_t (6));
         CHECK_EQ (lists.size(), size_t (1));
@@ -880,10 +1495,10 @@ TEST ("family devices: a JSFX's sliders that REAPER would show are shown above i
         CHECK_EQ (lists.front()->getNumItems(), 3);
         CHECK_EQ (lists.front()->getItemText (1), String ("Slide"));
         // Moved: the JSFX's own slider follows, as a hand on it would move it (in its next block).
-        sliders.front()->setValue (1.0, sendNotificationSync);
-        lists.front()->setSelectedItemIndex (1, sendNotificationSync);
-        MidiBuffer m;
-        AudioBuffer<float> b (2, 512);
+        sliders.front()->setValue (1.0, kf::ui::Slider::Notify::sync);
+        lists.front()->setSelectedItemIndex (1, kf::ui::ComboBox::Notify::sync);
+        kf::midi::Buffer m;
+        kf::audio::Buffer<float> b (2, 512);
         b.clear();
         inst->processBlock (b, m);
         CHECK_EQ (jsfxVariable (*inst, "slider1"), 250.0);
@@ -891,14 +1506,13 @@ TEST ("family devices: a JSFX's sliders that REAPER would show are shown above i
         CHECK_EQ (sliders.front()->getTextFromValue (sliders.front()->getValue()), String ("250"));
 
         // AutoCC hides all its sliders: its window alone, as before.
-        auto autocc = makeJsfx (jsfxRef (spec ("autocc")));
-        editors::Owned ed2 (editors::open (*autocc));
+        testing::Made autocc = makeJsfx (jsfxRef (spec ("autocc")));
+        auto ed2 = testing::openedWindow (*autocc);
         sliders.clear();
         lists.clear();
-        find (*ed2);
+        find (**ed2);
         CHECK (sliders.empty() && lists.empty());
     }
-    LookAndFeel::setDefaultLookAndFeel (nullptr);
 }
 
 //==============================================================================
@@ -908,7 +1522,7 @@ TEST ("family devices: the Drawers load, and as they start (a flat filter, a fla
 {
     for (const char* id : { "filter-drawer", "eq-drawer", "waveshape-drawer" })
     {
-        auto inst = makeJsfx (jsfxRef (spec (id)));
+        testing::Made inst = makeJsfx (jsfxRef (spec (id)));
         CHECK (inst != nullptr);
         if (! inst) continue;
         CHECK_EQ (jsfxLoadError (*inst), String());
@@ -920,14 +1534,14 @@ TEST ("family devices: the Drawers load, and as they start (a flat filter, a fla
         std::vector<float> in, out;
         for (int blk = 0; blk < 190; ++blk)
         {
-            AudioBuffer<float> b (2, 512);
+            kf::audio::Buffer<float> b (2, 512);
             for (int i = 0; i < 512; ++i)
             {
-                const float v = 0.25f * (float) std::sin (MathConstants<double>::twoPi * 220.0 * (double) (blk * 512 + i) / 48000.0);
+                const float v = 0.25f * (float) std::sin (kf::twoPi<double> * 220.0 * (double) (blk * 512 + i) / 48000.0);
                 b.setSample (0, i, v); b.setSample (1, i, v);
                 in.push_back (v);
             }
-            MidiBuffer m;
+            kf::midi::Buffer m;
             inst->processBlock (b, m);
             out.insert (out.end(), b.getReadPointer (0), b.getReadPointer (0) + 512);
             head.samples += 512;
@@ -957,128 +1571,108 @@ TEST ("family devices: the Drawers load, and as they start (a flat filter, a fla
 
 TEST ("family devices: a Drawer's window has its own controls, so REAPER's sliders start folded away: one click shows them, and the song keeps which (0154)")
 {
-    theme::LookAndFeel look;
-    LookAndFeel::setDefaultLookAndFeel (&look);
+    kal::testing::TheLook look;
     {
-        auto controls = [] (Component& root, std::vector<Slider*>& sliders, Button*& fold)
+        auto controls = [] (testing::PanelHeld& root, std::vector<theme::Slider*>& sliders, theme::HouseButton*& fold)
         {
-            std::function<void (Component&)> find = [&] (Component& c)
-            {
-                for (auto* ch : c.getChildren())
-                {
-                    if (auto* s = dynamic_cast<Slider*> (ch); s && s->isShowing()) sliders.push_back (s);
-                    if (auto* b = dynamic_cast<Button*> (ch); b && b->getTitle() == "Sliders") fold = b;
-                    find (*ch);
-                }
-            };
-            find (root);
+            for (auto* s : testing::allIn<theme::Slider> (*root)) if (s->isShowing()) sliders.push_back (s);
+            for (auto* b : testing::allIn<theme::HouseButton> (*root)) if (b->getTitle() == "Sliders") fold = b;
         };
         // A click arrives as a message: waited for, as a busy computer (CI's Mac) can take longer than a moment.
-        auto click = [] (Button& b)
+        auto click = [] (theme::HouseButton& b)
         {
             const auto was = b.getButtonText();
             b.triggerClick();
-            const auto end = Time::getMillisecondCounter() + 5000;
-            while (b.getButtonText() == was && Time::getMillisecondCounter() < end)
-                MessageManager::getInstance()->runDispatchLoopUntil (20);
+            const auto end = kf::time::msCounter() + 5000;
+            while (b.getButtonText() == was && kf::time::msCounter() < end)
+                kf::messages::runDispatchLoopUntil (20);
         };
-        auto inst = makeJsfx (jsfxRef (spec ("filter-drawer")));
+        testing::Made inst = makeJsfx (jsfxRef (spec ("filter-drawer")));
         CHECK (inst != nullptr);
         if (! inst) return;
         inst->prepareToPlay (48000, 512);
-        MemoryBlock saved;
+        std::vector<std::uint8_t> saved;
         {
-            editors::Owned ed (editors::open (*inst));
-            Component screen;   // shown, so isShowing tells
-            screen.setSize (2000, 2000);
-            screen.addToDesktop (0);
-            screen.setVisible (true);
-            screen.addAndMakeVisible (*ed);
-            std::vector<Slider*> sliders;
-            Button* fold = nullptr;
+            auto ed = testing::openedWindow (*inst);   // Kalibre's own window (0199 layer 7, piece 8)
+            ed->showOnScreen();   // shown, so isShowing tells
+            std::vector<theme::Slider*> sliders;
+            theme::HouseButton* fold = nullptr;
             controls (*ed, sliders, fold);
             CHECK (fold != nullptr);
             if (! fold) return;
             CHECK_EQ (fold->getButtonText(), String ("Show Sliders (7)"));
             CHECK (sliders.empty());
-            const int folded = ed->getHeight();
+            const int folded = (*ed)->getHeight();
             click (*fold);
             sliders.clear();
             controls (*ed, sliders, fold);
             CHECK_EQ (fold->getButtonText(), String ("Hide Sliders"));
             CHECK_EQ (sliders.size(), size_t (4));                 // Amount, Shift, Mix, Output; three are lists
-            CHECK (ed->getHeight() > folded);                       // the window grew to hold them
-            screen.removeChildComponent (ed.get());
-            inst->getStateInformation (saved);
+            CHECK ((*ed)->getHeight() > folded);                    // the window grew to hold them
+            saved = inst->getStateInformation();
         }
         // Opened again in a song that kept it open: open.
-        auto again = makeJsfx (jsfxRef (spec ("filter-drawer")));
-        again->setStateInformation (saved.getData(), (int) saved.getSize());
+        testing::Made again = makeJsfx (jsfxRef (spec ("filter-drawer")));
+        again->setStateInformation (saved.data(), (int) saved.size());
         {
-            editors::Owned ed (editors::open (*again));
-            std::vector<Slider*> sliders;
-            Button* fold = nullptr;
+            auto ed = testing::openedWindow (*again);
+            std::vector<theme::Slider*> sliders;
+            theme::HouseButton* fold = nullptr;
             controls (*ed, sliders, fold);
             CHECK (fold != nullptr && fold->getButtonText() == "Hide Sliders");
         }
         // EQ Drawer's 52, open: eight rows high, the rest scrolled to.
-        auto eq = makeJsfx (jsfxRef (spec ("eq-drawer")));
+        testing::Made eq = makeJsfx (jsfxRef (spec ("eq-drawer")));
         {
-            editors::Owned ed (editors::open (*eq));
-            Button* fold = nullptr;
-            std::vector<Slider*> sliders;
+            auto ed = testing::openedWindow (*eq);
+            theme::HouseButton* fold = nullptr;
+            std::vector<theme::Slider*> sliders;
             controls (*ed, sliders, fold);
             CHECK (fold != nullptr && fold->getButtonText() == "Show Sliders (52)");
-            const int before = ed->getHeight();
+            const int before = (*ed)->getHeight();
             if (fold) click (*fold);
             CHECK (fold != nullptr && fold->getButtonText() == "Hide Sliders");
-            CHECK (ed->getHeight() > before);
-            CHECK (ed->getHeight() - before <= 8 * theme::px (26) + theme::px (8));
+            CHECK ((*ed)->getHeight() > before);
+            CHECK ((*ed)->getHeight() - before <= 8 * theme::px (26) + theme::px (8));
         }
         // Legato Creator draws none of its own: open from the start, as before.
-        auto lc = makeJsfx (jsfxRef (spec ("legato-creator")));
+        testing::Made lc = makeJsfx (jsfxRef (spec ("legato-creator")));
         {
-            editors::Owned ed (editors::open (*lc));
-            Button* fold = nullptr;
-            std::vector<Slider*> sliders;
+            auto ed = testing::openedWindow (*lc);
+            theme::HouseButton* fold = nullptr;
+            std::vector<theme::Slider*> sliders;
             controls (*ed, sliders, fold);
             CHECK (fold != nullptr && fold->getButtonText() == "Hide Sliders");
         }
     }
-    LookAndFeel::setDefaultLookAndFeel (nullptr);
 }
 
 TEST ("family devices: EQ Drawer's bands, fitted to a drawing in its window, are what its sliders say: none lost between its window and Kalibre (0154, UAT 3 December)")
 {
     // The UAT: a smile drawn, the fit made eight bands (as REAPER's EEL2 makes them
     // outside Kalibre), and five came out switched off.
-    theme::LookAndFeel look;
-    LookAndFeel::setDefaultLookAndFeel (&look);
+    kal::testing::TheLook look;
     {
-        auto inst = makeJsfx (jsfxRef (spec ("eq-drawer")));
+        testing::Made inst = makeJsfx (jsfxRef (spec ("eq-drawer")));
         CHECK (inst != nullptr);
         if (! inst) return;
         StoppedAt120 head;
         inst->setPlayHead (&head);
         inst->prepareToPlay (48000, 512);
-        editors::Owned ed (editors::open (*inst));
-        Component screen;
-        screen.setSize (2000, 1400);
-        screen.addToDesktop (0);
-        screen.setVisible (true);
-        screen.addAndMakeVisible (*ed);
-        Component* view = nullptr;
-        for (auto* ch : ed->getChildren()) if (ch->getHeight() > 400) view = ch;
+        auto ed = testing::openedWindow (*inst);   // on the screen in a window of Kalibre's own (0199 layer 7, piece 8)
+        ed->showOnScreen();
+        kf::ui::View* view = nullptr;
+        for (auto* ch : (*ed)->children()) if (ch->getHeight() > 400) view = ch;
         CHECK (view != nullptr);
         if (! view) return;
         auto frames = [&] (int ms)
         {
             for (int t = 0; t < ms; t += 20)
             {
-                MessageManager::getInstance()->runDispatchLoopUntil (20);
-                AudioBuffer<float> b (2, 512);
+                kf::messages::runDispatchLoopUntil (20);
+                kf::audio::Buffer<float> b (2, 512);
                 b.clear();
-                MidiBuffer m;
+                kf::midi::Buffer m;
                 inst->processBlock (b, m);
             }
         };
@@ -1087,13 +1681,19 @@ TEST ("family devices: EQ Drawer's bands, fitted to a drawing in its window, are
         CHECK (cvw > 100 && cvh > 100);
         if (cvw <= 100) return;
         // The drawing: a wall at the bottom, a bass lift, a dip, a lift at the top (+24 to -36 dB down the canvas).
-        auto yFor = [&] (double db) { return jmin (cvy + cvh - 3, cvy + (24.0 - db) / 60.0 * cvh); };
+        auto yFor = [&] (double db) { return std::min (cvy + cvh - 3, cvy + (24.0 - db) / 60.0 * cvh); };
         auto drawn = [] (double f) { return f < 0.05 ? -36 + 40 * f / 0.05 : f < 0.22 ? 4.0 : f < 0.5 ? 4 - 7 * (f - 0.22) / 0.28 : -3 + 8 * (f - 0.5) / 0.5; };
-        auto at = [&] (double f) { return juce::Point<float> (inView (*inst, cvx + 1 + f * (cvw - 3)), inView (*inst, yFor (drawn (f)))); };   // in the view's points
-        auto ev = [&] (juce::Point<float> p, bool down)
+        auto at = [&] (double f) { return kf::draw::Point (inView (*inst, cvx + 1 + f * (cvw - 3)), inView (*inst, yFor (drawn (f)))); };   // in the view's points
+        auto ev = [&] (kf::draw::Point p, bool down)
         {
-            return MouseEvent (Desktop::getInstance().getMainMouseSource(), p, down ? ModifierKeys (ModifierKeys::leftButtonModifier) : ModifierKeys(),
-                               MouseInputSource::defaultPressure, 0.0f, 0.0f, 0.0f, 0.0f, view, view, Time::getCurrentTime(), at (0), Time::getCurrentTime(), 1, true);
+            kf::ui::Mouse e;   // given straight to Kalibre's own view, as JUCE's MouseEvent was to its carrier
+            e.position = e.screenPosition = { p.x, p.y };
+            e.downPosition = { at (0).x, at (0).y };
+            e.mods = down ? kf::ui::Modifiers (kf::ui::Modifiers::leftButton) : kf::ui::Modifiers();
+            e.clicks = 1;
+            e.movedSinceDown = true;
+            e.time = e.downTime = kf::time::msCounterHiRes() / 1000.0;
+            return e;
         };
         view->mouseMove (ev (at (0), false));
         frames (60);
@@ -1116,9 +1716,8 @@ TEST ("family devices: EQ Drawer's bands, fitted to a drawing in its window, are
         std::printf ("    eq drawer: %d bands fitted, %d on its sliders\n", fitted, sliders);
         CHECK (fitted >= 3);   // the stroke reached the canvas and became bands (how many depends on the canvas's size)
         CHECK_EQ (sliders, fitted);
-        screen.removeChildComponent (ed.get());
+
     }
-    LookAndFeel::setDefaultLookAndFeel (nullptr);
 }
 
 //==============================================================================
@@ -1127,32 +1726,32 @@ TEST ("family devices: EQ Drawer's bands, fitted to a drawing in its window, are
 namespace
 {
 // The song playing at 120 BPM in 4/4 from its start, as the engine tells every plug-in.
-struct PlayingAt120 : AudioPlayHead
+struct PlayingAt120 : kf::audio::PlayHead
 {
-    int64 samples = 0;
+    std::int64_t samples = 0;
     bool playing = true;
-    Optional<PositionInfo> getPosition() const override
+    std::optional<kf::audio::Position> getPosition() const override
     {
-        PositionInfo i;
-        i.setBpm (120.0);
-        i.setTimeSignature (TimeSignature { 4, 4 });
-        i.setTimeInSamples (samples);
-        i.setTimeInSeconds ((double) samples / 48000.0);
-        i.setPpqPosition ((double) samples / 24000.0);
-        i.setIsPlaying (playing);
+        kf::audio::Position i;
+        i.bpm = 120.0;
+        i.metre = kf::audio::Position::Metre { 4, 4 };
+        i.samples = samples;
+        i.seconds = (double) samples / 48000.0;
+        i.ppq = (double) samples / 24000.0;
+        i.playing = playing;
         return i;
     }
 };
 
 // Blocks of Audio Gen played, the first with `first`'s MIDI; both sides come back.
 struct Played { std::vector<float> l, r; };
-Played runGen (AudioPluginInstance& p, PlayingAt120& head, int blocks, std::function<void (MidiBuffer&)> first = {})
+Played runGen (DeviceInstance& p, PlayingAt120& head, int blocks, std::function<void (kf::midi::Buffer&)> first = {})
 {
     Played out;
-    AudioBuffer<float> b (2, 512);
+    kf::audio::Buffer<float> b (2, 512);
     for (int i = 0; i < blocks; ++i)
     {
-        MidiBuffer m;
+        kf::midi::Buffer m;
         if (first && i == 0) first (m);
         b.clear();
         p.processBlock (b, m);
@@ -1173,7 +1772,7 @@ float peakOfSide (const std::vector<float>& v)
 
 TEST ("family devices: Audio Gen loads as an instrument; its pads, notes 36 and 37, play the loop's kick and snare in stereo; still, it is silent; Volume starts at -10 dB (0156)")
 {
-    auto inst = makeJsfx (jsfxRef (spec ("audio-gen")));
+    testing::Made inst = makeJsfx (jsfxRef (spec ("audio-gen")));
     CHECK (inst != nullptr);
     if (! inst) return;
     CHECK_EQ (jsfxIdOf (*inst), String ("audio-gen"));
@@ -1188,7 +1787,7 @@ TEST ("family devices: Audio Gen loads as an instrument; its pads, notes 36 and 
     CHECK (peakOfSide (runGen (*inst, head, 40).l) < 1e-6f);            // nothing asked, nothing heard (it keeps 1e-16 there against denormals)
     for (int note : { 36, 37 })
     {
-        auto o = runGen (*inst, head, 60, [note] (MidiBuffer& m) { m.addEvent (MidiMessage::noteOn (10, note, (uint8) 120), 0); });
+        auto o = runGen (*inst, head, 60, [note] (kf::midi::Buffer& m) { m.addEvent (kf::midi::Message::noteOn (10, note, (std::uint8_t) 120), 0); });
         const float l = peakOfSide (o.l), r = peakOfSide (o.r);
         std::printf ("    audio gen: pad %d peaks %.3f left, %.3f right\n", note, l, r);
         CHECK (l > 0.02f && r > 0.02f);
@@ -1199,7 +1798,7 @@ TEST ("family devices: Audio Gen loads as an instrument; its pads, notes 36 and 
 
 TEST ("family devices: Audio Gen's Loop with Project plays the loop in time with the song while it plays, and not when it stops (0156)")
 {
-    auto inst = makeJsfx (jsfxRef (spec ("audio-gen")));
+    testing::Made inst = makeJsfx (jsfxRef (spec ("audio-gen")));
     CHECK (inst != nullptr);
     if (! inst) return;
     PlayingAt120 head;
@@ -1230,59 +1829,53 @@ TEST ("family devices: Audio Gen's Loop with Project plays the loop in time with
 
 TEST ("family devices: Audio Gen's G in its window makes a new loop, and the song keeps it: opened again, its pads play the same sounds (0156)")
 {
-    theme::LookAndFeel look;
-    LookAndFeel::setDefaultLookAndFeel (&look);
+    kal::testing::TheLook look;
     {
-        auto inst = makeJsfx (jsfxRef (spec ("audio-gen")));
+        testing::Made inst = makeJsfx (jsfxRef (spec ("audio-gen")));
         CHECK (inst != nullptr);
         if (! inst) return;
         PlayingAt120 head;
         head.playing = false;
         inst->setPlayHead (&head);
         inst->prepareToPlay (48000, 512);
-        editors::Owned ed (editors::open (*inst));
-        Component screen;
-        screen.setSize (2000, 1400);
-        screen.addToDesktop (0);
-        screen.setVisible (true);
-        screen.addAndMakeVisible (*ed);
-        Component* view = nullptr;
-        for (auto* ch : ed->getChildren()) if (ch->getHeight() > 400) view = ch;
+        auto ed = testing::openedWindow (*inst);   // on the screen in a window of Kalibre's own (0199 layer 7, piece 8)
+        ed->showOnScreen();
+        kf::ui::View* view = nullptr;
+        for (auto* ch : (*ed)->children()) if (ch->getHeight() > 400) view = ch;
         CHECK (view != nullptr);
         if (! view) return;
         auto frames = [&] (int ms)
         {
             for (int t = 0; t < ms; t += 20)
             {
-                MessageManager::getInstance()->runDispatchLoopUntil (20);
+                kf::messages::runDispatchLoopUntil (20);
                 runGen (*inst, head, 1);
             }
         };
         frames (600);
         view->grabKeyboardFocus();
-        view->keyPressed (KeyPress ('g', ModifierKeys(), 'g'));
+        view->keyPressed (kf::ui::Key ('g', {}, U'g'));
         frames (600);
         const double seed = jsfxVariable (*inst, "loop_seed");
         std::printf ("    audio gen: G made loop %.0f\n", seed);
         CHECK (seed != 1.0);
-        MemoryBlock saved;
-        inst->getStateInformation (saved);
-        screen.removeChildComponent (ed.get());
+        const auto saved = inst->getStateInformation();
 
-        auto again = makeJsfx (jsfxRef (spec ("audio-gen")));
+
+        testing::Made again = makeJsfx (jsfxRef (spec ("audio-gen")));
         CHECK (again != nullptr);
         if (! again) return;
         PlayingAt120 head2;
         head2.playing = false;
         again->setPlayHead (&head2);
         again->prepareToPlay (48000, 512);
-        again->setStateInformation (saved.getData(), (int) saved.getSize());
+        again->setStateInformation (saved.data(), (int) saved.size());
         CHECK_EQ (jsfxVariable (*again, "loop_seed"), seed);
         // What it keeps, heard: every pad from both, the same notes in the same order
         // (its numbers go through 32 bits, as a JSFX's do in REAPER, and are tidied when read).
         for (int note = 36; note < 52; ++note)
         {
-            auto hit = [note] (MidiBuffer& m) { m.addEvent (MidiMessage::noteOn (10, note, (uint8) 100), 0); };
+            auto hit = [note] (kf::midi::Buffer& m) { m.addEvent (kf::midi::Message::noteOn (10, note, (std::uint8_t) 100), 0); };
             auto a = runGen (*inst, head, 60, hit), b = runGen (*again, head2, 60, hit);
             const float top = peakOfSide (a.l);
             double d = 0;
@@ -1293,17 +1886,16 @@ TEST ("family devices: Audio Gen's G in its window makes a new loop, and the son
             runGen (*again, head2, 400);
         }
     }
-    LookAndFeel::setDefaultLookAndFeel (nullptr);
 }
 
 TEST ("family devices: Audio Gen listens to a drum loop dropped on its window: its tempo, and a sound on each beat (0156)")
 {
     // Two bars at 120 BPM: a kick on every beat, a sine falling from 250 to 50 Hz.
-    const auto f = File::getSpecialLocation (File::tempDirectory).getChildFile ("kalibre-audio-gen").getChildFile ("Kicks 120.wav");
+    const auto f = kf::File::getSpecialLocation (kf::File::tempDirectory).getChildFile ("kalibre-audio-gen").getChildFile ("Kicks 120.wav");
     f.getParentDirectory().createDirectory();
     f.deleteFile();
     {
-        AudioBuffer<float> b (1, 192000);
+        kf::audio::Buffer<float> b (1, 192000);
         b.clear();
         for (int beat = 0; beat < 8; ++beat)
         {
@@ -1311,49 +1903,42 @@ TEST ("family devices: Audio Gen listens to a drum loop dropped on its window: i
             for (int i = 0; i < 18000; ++i)
             {
                 const double t = i / 48000.0;
-                ph += 2 * MathConstants<double>::pi * 50 * (1 + 4 * std::exp (-t / 0.03)) / 48000.0;
+                ph += 2 * kf::pi<double> * 50 * (1 + 4 * std::exp (-t / 0.03)) / 48000.0;
                 b.setSample (0, beat * 24000 + i, (float) (0.8 * std::exp (-t / 0.12) * std::sin (ph)));
             }
         }
-        WavAudioFormat wav;
-        std::unique_ptr<OutputStream> os (f.createOutputStream().release());
-        if (auto w = wav.createWriterFor (os, AudioFormatWriterOptions().withSampleRate (48000).withNumChannels (1).withBitsPerSample (24)))
-            w->writeFromAudioSampleBuffer (b, 0, b.getNumSamples());
+        writeWav (f, b, 48000, 24);
     }
-    theme::LookAndFeel look;
-    LookAndFeel::setDefaultLookAndFeel (&look);
+    kal::testing::TheLook look;
     {
-        auto inst = makeJsfx (jsfxRef (spec ("audio-gen")));
+        testing::Made inst = makeJsfx (jsfxRef (spec ("audio-gen")));
         CHECK (inst != nullptr);
         if (! inst) return;
         PlayingAt120 head;
         head.playing = false;
         inst->setPlayHead (&head);
         inst->prepareToPlay (48000, 512);
-        editors::Owned ed (editors::open (*inst));
-        Component screen;
-        screen.setSize (2000, 1400);
-        screen.addToDesktop (0);
-        screen.setVisible (true);
-        screen.addAndMakeVisible (*ed);
-        auto* target = findChild<DragAndDropTarget> (*ed);
-        Component* view = nullptr;
-        for (auto* ch : ed->getChildren()) if (ch->getHeight() > 400) view = ch;
+        auto ed = testing::openedWindow (*inst);   // on the screen in a window of Kalibre's own (0199 layer 7, piece 8)
+        ed->showOnScreen();
+        auto* target = testing::findIn<kf::ui::DropTarget> (**ed);   // Kalibre's own drop (JUCE's DragAndDropTarget before)
+        kf::ui::View* view = nullptr;
+        for (auto* ch : (*ed)->children()) if (ch->getHeight() > 400) view = ch;
         CHECK (target != nullptr && view != nullptr);
         if (! target || ! view) return;
         auto frames = [&] (std::function<bool()> done, int ms)
         {
-            const auto until = Time::getMillisecondCounter() + (uint32) ms;
-            while (! done() && Time::getMillisecondCounter() < until)
+            const auto until = kf::time::msCounter() + (std::uint32_t) ms;
+            while (! done() && kf::time::msCounter() < until)
             {
-                MessageManager::getInstance()->runDispatchLoopUntil (20);
+                kf::messages::runDispatchLoopUntil (20);
                 runGen (*inst, head, 1);
             }
         };
         frames ([] { return false; }, 600);
-        DragAndDropTarget::SourceDetails d (var ("file:" + f.getFullPathName()), nullptr, view->getBounds().getCentre());
-        CHECK (target->isInterestedInDragSource (d));
-        target->itemDropped (d);
+        const auto vb = view->bounds();
+        const kf::ui::DragItem d { kf::String (("file:" + f.getFullPathName()).toStdString()), nullptr, { (float) (int) (vb.x + vb.w / 2), (float) (int) (vb.y + vb.h / 2) } };
+        CHECK (target->interestedInDrag (d));
+        target->dropped (d);
         frames ([&] { return jsfxVariable (*inst, "heard_bpm") > 0; }, 60000);
         frames ([] { return false; }, 300);
         const double bpm = jsfxVariable (*inst, "heard_bpm");
@@ -1366,7 +1951,57 @@ TEST ("family devices: Audio Gen listens to a drum loop dropped on its window: i
         CHECK (std::abs (bpm - 120.0) < 0.5);
         CHECK_EQ (beats, 4);
         CHECK_EQ (others, 0);
-        screen.removeChildComponent (ed.get());
+
     }
-    LookAndFeel::setDefaultLookAndFeel (nullptr);
+}
+
+TEST ("themes: the family's Lua tools follow the theme, ImGui's (Midi Catalogue) and gfx's (Orchestration Helper): dark in Kalibre's first, light in a light one")
+{
+    int light = 0;
+    for (int i = 0; i < (int) theme::palettes().size(); ++i) if (theme::palettes()[(size_t) i].light) light = i;
+    for (const char* id : { "midi-catalogue", "orchestration-helper" })
+    {
+        auto look = [&] (int palette)
+        {
+            theme::usePalette (palette);
+            PluginManager plugins;
+            Engine engine (plugins);
+            Controller c (engine);
+            c.project = Project();
+            const Id t = edit::addTrack (c.project, TrackKind::Track, "Tool");
+            PluginRef ref;
+            for (auto& s : luaTools()) if (String (s.id) == id) ref = luaToolRef (s);
+            const Id dev = edit::addDevice (c.project, t, ref, DeviceRole::MidiFx);
+            c.refresh();
+            auto* inst = engine.deviceInstance (dev);
+            double mean = -1;
+            if (! inst) return mean;
+            auto e = testing::openedWindow (*inst);   // Kalibre's own window (0199 layer 7, piece 8)
+            if (! *e) return mean;
+            e->setSize (900, 600);
+            // A gfx tool draws only on screen (as the UAT found): the window shown for the test.
+            e->showOnScreen();
+            for (int k = 0; k < 10; ++k) kf::messages::runDispatchLoopUntil (50);
+            const auto im = e->snapshot();
+            mean = 0;
+            int n = 0;
+            for (int y = 0; y < im.getHeight(); y += 3)
+                for (int x = 0; x < im.getWidth(); x += 3, ++n) mean += kf::draw::Colour (im.pixel (x, y)).getPerceivedBrightness();
+            mean /= std::max (1, n);
+            auto folder = environment ("KALIBRE_TEST_PICTURES");
+            if (folder.isEmpty()) folder = environment ("KALIBRE_OWN_PICTURES");   // CI keeps them
+            if (folder.isNotEmpty())
+            {
+                const auto f = kf::File (folder).getChildFile (String (id) + "-" + String (theme::palettes()[(size_t) palette].name).replaceCharacter (' ', '-') + ".png");
+                f.deleteFile();
+                im.writePng (kf::File (f.getFullPathName().toStdString()));
+            }
+            return mean;
+        };
+        const double first = look (0), lit = look (light);
+        theme::usePalette (0);
+        std::printf ("    %s: Midnight Yellow %.2f, %s %.2f\n", id, first, theme::palettes()[(size_t) light].name, lit);
+        CHECK (first >= 0 && first < 0.35);
+        CHECK (lit > 0.6);
+    }
 }

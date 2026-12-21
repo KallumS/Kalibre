@@ -1,0 +1,9 @@
+Return, OK keyed: took it, answered 1
+Escape, Cancel keyed: took it, answered 0
+a letter: passed it on, answered -1
+Shift-Return: passed it on, answered -1
+Escape, none keyed: took it, answered 0
+Return, none keyed, three buttons: passed it on, answered -1
+Return, one button: took it, answered 1
+Escape, one button: took it, answered 0
+Return, its button greyed: took it, answered 1

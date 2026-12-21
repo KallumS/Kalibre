@@ -1,0 +1,478 @@
+== opened
+size 428x300
+words 'Amount (%)' placed 34 @20,0 100x40
+words '' placed 33 @378,0 50x40
+slider 0.500000 of 0..1 by 0.00500000 default 0.500000 @126,10 172x20
+words '100' placed 36 @298,10 80x20
+words 'Shift (semitones)' placed 34 @20,40 100x40
+words '' placed 33 @378,40 50x40
+slider 0.500000 of 0..1 by 0.00104167 default 0.500000 @126,50 172x20
+words '0.0' placed 36 @298,50 80x20
+words 'Mix (%)' placed 34 @20,80 100x40
+words '' placed 33 @378,80 50x40
+slider 1.000000 of 0..1 by 0.01000000 default 1.000000 @126,90 172x20
+words '100' placed 36 @298,90 80x20
+words 'Output (dB)' placed 34 @20,120 100x40
+words '' placed 33 @378,120 50x40
+slider 0.500000 of 0..1 by 0.00208333 default 0.500000 @126,130 172x20
+words '0.0' placed 36 @298,130 80x20
+words 'Phase' placed 34 @20,160 100x40
+words '' placed 33 @378,160 50x40
+button 'Natural' down edges 2 @128,168 80x24
+button 'Linear' up edges 1 @208,168 80x24
+words 'Bypass' placed 34 @20,200 100x40
+words '' placed 33 @378,200 50x40
+button 'Off' down edges 2 @128,208 80x24
+button 'On' up edges 1 @208,208 80x24
+words 'Quality' placed 34 @20,240 100x40
+words '' placed 33 @378,240 50x40
+menu |Normal|High|Highest chosen 0 @128,250 250x20
+== every row
+size 428x600
+words 'Amount (%)' placed 34 @20,0 100x40
+words '' placed 33 @378,0 50x40
+slider 0.500000 of 0..1 by 0.00500000 default 0.500000 @126,10 172x20
+words '100' placed 36 @298,10 80x20
+words 'Shift (semitones)' placed 34 @20,40 100x40
+words '' placed 33 @378,40 50x40
+slider 0.500000 of 0..1 by 0.00104167 default 0.500000 @126,50 172x20
+words '0.0' placed 36 @298,50 80x20
+words 'Mix (%)' placed 34 @20,80 100x40
+words '' placed 33 @378,80 50x40
+slider 1.000000 of 0..1 by 0.01000000 default 1.000000 @126,90 172x20
+words '100' placed 36 @298,90 80x20
+words 'Output (dB)' placed 34 @20,120 100x40
+words '' placed 33 @378,120 50x40
+slider 0.500000 of 0..1 by 0.00208333 default 0.500000 @126,130 172x20
+words '0.0' placed 36 @298,130 80x20
+words 'Phase' placed 34 @20,160 100x40
+words '' placed 33 @378,160 50x40
+button 'Natural' down edges 2 @128,168 80x24
+button 'Linear' up edges 1 @208,168 80x24
+words 'Bypass' placed 34 @20,200 100x40
+words '' placed 33 @378,200 50x40
+button 'Off' down edges 2 @128,208 80x24
+button 'On' up edges 1 @208,208 80x24
+words 'Quality' placed 34 @20,240 100x40
+words '' placed 33 @378,240 50x40
+menu |Normal|High|Highest chosen 0 @128,250 250x20
+== control 0 used
+button
+0.50000
+0.50000
+1.00000
+0.50000
+0.00000
+0.00000
+0.00000
+size 428x600
+words 'Amount (%)' placed 34 @20,0 100x40
+words '' placed 33 @378,0 50x40
+slider 0.500000 of 0..1 by 0.00500000 default 0.500000 @126,10 172x20
+words '100' placed 36 @298,10 80x20
+words 'Shift (semitones)' placed 34 @20,40 100x40
+words '' placed 33 @378,40 50x40
+slider 0.500000 of 0..1 by 0.00104167 default 0.500000 @126,50 172x20
+words '0.0' placed 36 @298,50 80x20
+words 'Mix (%)' placed 34 @20,80 100x40
+words '' placed 33 @378,80 50x40
+slider 1.000000 of 0..1 by 0.01000000 default 1.000000 @126,90 172x20
+words '100' placed 36 @298,90 80x20
+words 'Output (dB)' placed 34 @20,120 100x40
+words '' placed 33 @378,120 50x40
+slider 0.500000 of 0..1 by 0.00208333 default 0.500000 @126,130 172x20
+words '0.0' placed 36 @298,130 80x20
+words 'Phase' placed 34 @20,160 100x40
+words '' placed 33 @378,160 50x40
+button 'Natural' down edges 2 @128,168 80x24
+button 'Linear' up edges 1 @208,168 80x24
+words 'Bypass' placed 34 @20,200 100x40
+words '' placed 33 @378,200 50x40
+button 'Off' down edges 2 @128,208 80x24
+button 'On' up edges 1 @208,208 80x24
+words 'Quality' placed 34 @20,240 100x40
+words '' placed 33 @378,240 50x40
+menu |Normal|High|Highest chosen 0 @128,250 250x20
+== control 1 used
+button
+begin 4
+value 4 1.00000
+end 4
+0.50000
+0.50000
+1.00000
+0.50000
+1.00000
+0.00000
+0.00000
+size 428x600
+words 'Amount (%)' placed 34 @20,0 100x40
+words '' placed 33 @378,0 50x40
+slider 0.500000 of 0..1 by 0.00500000 default 0.500000 @126,10 172x20
+words '100' placed 36 @298,10 80x20
+words 'Shift (semitones)' placed 34 @20,40 100x40
+words '' placed 33 @378,40 50x40
+slider 0.500000 of 0..1 by 0.00104167 default 0.500000 @126,50 172x20
+words '0.0' placed 36 @298,50 80x20
+words 'Mix (%)' placed 34 @20,80 100x40
+words '' placed 33 @378,80 50x40
+slider 1.000000 of 0..1 by 0.01000000 default 1.000000 @126,90 172x20
+words '100' placed 36 @298,90 80x20
+words 'Output (dB)' placed 34 @20,120 100x40
+words '' placed 33 @378,120 50x40
+slider 0.500000 of 0..1 by 0.00208333 default 0.500000 @126,130 172x20
+words '0.0' placed 36 @298,130 80x20
+words 'Phase' placed 34 @20,160 100x40
+words '' placed 33 @378,160 50x40
+button 'Natural' up edges 2 @128,168 80x24
+button 'Linear' down edges 1 @208,168 80x24
+words 'Bypass' placed 34 @20,200 100x40
+words '' placed 33 @378,200 50x40
+button 'Off' down edges 2 @128,208 80x24
+button 'On' up edges 1 @208,208 80x24
+words 'Quality' placed 34 @20,240 100x40
+words '' placed 33 @378,240 50x40
+menu |Normal|High|Highest chosen 0 @128,250 250x20
+== control 2 used
+button
+0.50000
+0.50000
+1.00000
+0.50000
+0.00000
+0.00000
+0.00000
+size 428x600
+words 'Amount (%)' placed 34 @20,0 100x40
+words '' placed 33 @378,0 50x40
+slider 0.500000 of 0..1 by 0.00500000 default 0.500000 @126,10 172x20
+words '100' placed 36 @298,10 80x20
+words 'Shift (semitones)' placed 34 @20,40 100x40
+words '' placed 33 @378,40 50x40
+slider 0.500000 of 0..1 by 0.00104167 default 0.500000 @126,50 172x20
+words '0.0' placed 36 @298,50 80x20
+words 'Mix (%)' placed 34 @20,80 100x40
+words '' placed 33 @378,80 50x40
+slider 1.000000 of 0..1 by 0.01000000 default 1.000000 @126,90 172x20
+words '100' placed 36 @298,90 80x20
+words 'Output (dB)' placed 34 @20,120 100x40
+words '' placed 33 @378,120 50x40
+slider 0.500000 of 0..1 by 0.00208333 default 0.500000 @126,130 172x20
+words '0.0' placed 36 @298,130 80x20
+words 'Phase' placed 34 @20,160 100x40
+words '' placed 33 @378,160 50x40
+button 'Natural' down edges 2 @128,168 80x24
+button 'Linear' up edges 1 @208,168 80x24
+words 'Bypass' placed 34 @20,200 100x40
+words '' placed 33 @378,200 50x40
+button 'Off' down edges 2 @128,208 80x24
+button 'On' up edges 1 @208,208 80x24
+words 'Quality' placed 34 @20,240 100x40
+words '' placed 33 @378,240 50x40
+menu |Normal|High|Highest chosen 0 @128,250 250x20
+== control 3 used
+button
+begin 5
+value 5 1.00000
+end 5
+0.50000
+0.50000
+1.00000
+0.50000
+0.00000
+1.00000
+0.00000
+size 428x600
+words 'Amount (%)' placed 34 @20,0 100x40
+words '' placed 33 @378,0 50x40
+slider 0.500000 of 0..1 by 0.00500000 default 0.500000 @126,10 172x20
+words '100' placed 36 @298,10 80x20
+words 'Shift (semitones)' placed 34 @20,40 100x40
+words '' placed 33 @378,40 50x40
+slider 0.500000 of 0..1 by 0.00104167 default 0.500000 @126,50 172x20
+words '0.0' placed 36 @298,50 80x20
+words 'Mix (%)' placed 34 @20,80 100x40
+words '' placed 33 @378,80 50x40
+slider 1.000000 of 0..1 by 0.01000000 default 1.000000 @126,90 172x20
+words '100' placed 36 @298,90 80x20
+words 'Output (dB)' placed 34 @20,120 100x40
+words '' placed 33 @378,120 50x40
+slider 0.500000 of 0..1 by 0.00208333 default 0.500000 @126,130 172x20
+words '0.0' placed 36 @298,130 80x20
+words 'Phase' placed 34 @20,160 100x40
+words '' placed 33 @378,160 50x40
+button 'Natural' down edges 2 @128,168 80x24
+button 'Linear' up edges 1 @208,168 80x24
+words 'Bypass' placed 34 @20,200 100x40
+words '' placed 33 @378,200 50x40
+button 'Off' up edges 2 @128,208 80x24
+button 'On' down edges 1 @208,208 80x24
+words 'Quality' placed 34 @20,240 100x40
+words '' placed 33 @378,240 50x40
+menu |Normal|High|Highest chosen 0 @128,250 250x20
+== control 4 used
+menu
+begin 6
+value 6 0.50000
+end 6
+0.50000
+0.50000
+1.00000
+0.50000
+0.00000
+0.00000
+0.50000
+size 428x600
+words 'Amount (%)' placed 34 @20,0 100x40
+words '' placed 33 @378,0 50x40
+slider 0.500000 of 0..1 by 0.00500000 default 0.500000 @126,10 172x20
+words '100' placed 36 @298,10 80x20
+words 'Shift (semitones)' placed 34 @20,40 100x40
+words '' placed 33 @378,40 50x40
+slider 0.500000 of 0..1 by 0.00104167 default 0.500000 @126,50 172x20
+words '0.0' placed 36 @298,50 80x20
+words 'Mix (%)' placed 34 @20,80 100x40
+words '' placed 33 @378,80 50x40
+slider 1.000000 of 0..1 by 0.01000000 default 1.000000 @126,90 172x20
+words '100' placed 36 @298,90 80x20
+words 'Output (dB)' placed 34 @20,120 100x40
+words '' placed 33 @378,120 50x40
+slider 0.500000 of 0..1 by 0.00208333 default 0.500000 @126,130 172x20
+words '0.0' placed 36 @298,130 80x20
+words 'Phase' placed 34 @20,160 100x40
+words '' placed 33 @378,160 50x40
+button 'Natural' down edges 2 @128,168 80x24
+button 'Linear' up edges 1 @208,168 80x24
+words 'Bypass' placed 34 @20,200 100x40
+words '' placed 33 @378,200 50x40
+button 'Off' down edges 2 @128,208 80x24
+button 'On' up edges 1 @208,208 80x24
+words 'Quality' placed 34 @20,240 100x40
+words '' placed 33 @378,240 50x40
+menu |Normal|High|Highest chosen 1 @128,250 250x20
+== control 5 used
+slider
+begin 0
+value 0 0.21000
+end 0
+0.21000
+0.50000
+1.00000
+0.50000
+0.00000
+0.00000
+0.00000
+size 428x600
+words 'Amount (%)' placed 34 @20,0 100x40
+words '' placed 33 @378,0 50x40
+slider 0.210000 of 0..1 by 0.00500000 default 0.500000 @126,10 172x20
+words '42' placed 36 @298,10 80x20
+words 'Shift (semitones)' placed 34 @20,40 100x40
+words '' placed 33 @378,40 50x40
+slider 0.500000 of 0..1 by 0.00104167 default 0.500000 @126,50 172x20
+words '0.0' placed 36 @298,50 80x20
+words 'Mix (%)' placed 34 @20,80 100x40
+words '' placed 33 @378,80 50x40
+slider 1.000000 of 0..1 by 0.01000000 default 1.000000 @126,90 172x20
+words '100' placed 36 @298,90 80x20
+words 'Output (dB)' placed 34 @20,120 100x40
+words '' placed 33 @378,120 50x40
+slider 0.500000 of 0..1 by 0.00208333 default 0.500000 @126,130 172x20
+words '0.0' placed 36 @298,130 80x20
+words 'Phase' placed 34 @20,160 100x40
+words '' placed 33 @378,160 50x40
+button 'Natural' down edges 2 @128,168 80x24
+button 'Linear' up edges 1 @208,168 80x24
+words 'Bypass' placed 34 @20,200 100x40
+words '' placed 33 @378,200 50x40
+button 'Off' down edges 2 @128,208 80x24
+button 'On' up edges 1 @208,208 80x24
+words 'Quality' placed 34 @20,240 100x40
+words '' placed 33 @378,240 50x40
+menu |Normal|High|Highest chosen 0 @128,250 250x20
+== control 6 used
+slider
+begin 1
+value 1 0.21042
+end 1
+0.50000
+0.21042
+1.00000
+0.50000
+0.00000
+0.00000
+0.00000
+size 428x600
+words 'Amount (%)' placed 34 @20,0 100x40
+words '' placed 33 @378,0 50x40
+slider 0.500000 of 0..1 by 0.00500000 default 0.500000 @126,10 172x20
+words '100' placed 36 @298,10 80x20
+words 'Shift (semitones)' placed 34 @20,40 100x40
+words '' placed 33 @378,40 50x40
+slider 0.210417 of 0..1 by 0.00104167 default 0.500000 @126,50 172x20
+words '-27.8' placed 36 @298,50 80x20
+words 'Mix (%)' placed 34 @20,80 100x40
+words '' placed 33 @378,80 50x40
+slider 1.000000 of 0..1 by 0.01000000 default 1.000000 @126,90 172x20
+words '100' placed 36 @298,90 80x20
+words 'Output (dB)' placed 34 @20,120 100x40
+words '' placed 33 @378,120 50x40
+slider 0.500000 of 0..1 by 0.00208333 default 0.500000 @126,130 172x20
+words '0.0' placed 36 @298,130 80x20
+words 'Phase' placed 34 @20,160 100x40
+words '' placed 33 @378,160 50x40
+button 'Natural' down edges 2 @128,168 80x24
+button 'Linear' up edges 1 @208,168 80x24
+words 'Bypass' placed 34 @20,200 100x40
+words '' placed 33 @378,200 50x40
+button 'Off' down edges 2 @128,208 80x24
+button 'On' up edges 1 @208,208 80x24
+words 'Quality' placed 34 @20,240 100x40
+words '' placed 33 @378,240 50x40
+menu |Normal|High|Highest chosen 0 @128,250 250x20
+== control 7 used
+slider
+begin 2
+value 2 0.21000
+end 2
+0.50000
+0.50000
+0.21000
+0.50000
+0.00000
+0.00000
+0.00000
+size 428x600
+words 'Amount (%)' placed 34 @20,0 100x40
+words '' placed 33 @378,0 50x40
+slider 0.500000 of 0..1 by 0.00500000 default 0.500000 @126,10 172x20
+words '100' placed 36 @298,10 80x20
+words 'Shift (semitones)' placed 34 @20,40 100x40
+words '' placed 33 @378,40 50x40
+slider 0.500000 of 0..1 by 0.00104167 default 0.500000 @126,50 172x20
+words '0.0' placed 36 @298,50 80x20
+words 'Mix (%)' placed 34 @20,80 100x40
+words '' placed 33 @378,80 50x40
+slider 0.210000 of 0..1 by 0.01000000 default 1.000000 @126,90 172x20
+words '21' placed 36 @298,90 80x20
+words 'Output (dB)' placed 34 @20,120 100x40
+words '' placed 33 @378,120 50x40
+slider 0.500000 of 0..1 by 0.00208333 default 0.500000 @126,130 172x20
+words '0.0' placed 36 @298,130 80x20
+words 'Phase' placed 34 @20,160 100x40
+words '' placed 33 @378,160 50x40
+button 'Natural' down edges 2 @128,168 80x24
+button 'Linear' up edges 1 @208,168 80x24
+words 'Bypass' placed 34 @20,200 100x40
+words '' placed 33 @378,200 50x40
+button 'Off' down edges 2 @128,208 80x24
+button 'On' up edges 1 @208,208 80x24
+words 'Quality' placed 34 @20,240 100x40
+words '' placed 33 @378,240 50x40
+menu |Normal|High|Highest chosen 0 @128,250 250x20
+== control 8 used
+slider
+begin 3
+value 3 0.21042
+end 3
+0.50000
+0.50000
+1.00000
+0.21042
+0.00000
+0.00000
+0.00000
+size 428x600
+words 'Amount (%)' placed 34 @20,0 100x40
+words '' placed 33 @378,0 50x40
+slider 0.500000 of 0..1 by 0.00500000 default 0.500000 @126,10 172x20
+words '100' placed 36 @298,10 80x20
+words 'Shift (semitones)' placed 34 @20,40 100x40
+words '' placed 33 @378,40 50x40
+slider 0.500000 of 0..1 by 0.00104167 default 0.500000 @126,50 172x20
+words '0.0' placed 36 @298,50 80x20
+words 'Mix (%)' placed 34 @20,80 100x40
+words '' placed 33 @378,80 50x40
+slider 1.000000 of 0..1 by 0.01000000 default 1.000000 @126,90 172x20
+words '100' placed 36 @298,90 80x20
+words 'Output (dB)' placed 34 @20,120 100x40
+words '' placed 33 @378,120 50x40
+slider 0.210417 of 0..1 by 0.00208333 default 0.500000 @126,130 172x20
+words '-13.9' placed 36 @298,130 80x20
+words 'Phase' placed 34 @20,160 100x40
+words '' placed 33 @378,160 50x40
+button 'Natural' down edges 2 @128,168 80x24
+button 'Linear' up edges 1 @208,168 80x24
+words 'Bypass' placed 34 @20,200 100x40
+words '' placed 33 @378,200 50x40
+button 'Off' down edges 2 @128,208 80x24
+button 'On' up edges 1 @208,208 80x24
+words 'Quality' placed 34 @20,240 100x40
+words '' placed 33 @378,240 50x40
+menu |Normal|High|Highest chosen 0 @128,250 250x20
+== control 9 used
+nothing
+0.50000
+0.50000
+1.00000
+0.50000
+0.00000
+0.00000
+0.00000
+size 428x600
+words 'Amount (%)' placed 34 @20,0 100x40
+words '' placed 33 @378,0 50x40
+slider 0.500000 of 0..1 by 0.00500000 default 0.500000 @126,10 172x20
+words '100' placed 36 @298,10 80x20
+words 'Shift (semitones)' placed 34 @20,40 100x40
+words '' placed 33 @378,40 50x40
+slider 0.500000 of 0..1 by 0.00104167 default 0.500000 @126,50 172x20
+words '0.0' placed 36 @298,50 80x20
+words 'Mix (%)' placed 34 @20,80 100x40
+words '' placed 33 @378,80 50x40
+slider 1.000000 of 0..1 by 0.01000000 default 1.000000 @126,90 172x20
+words '100' placed 36 @298,90 80x20
+words 'Output (dB)' placed 34 @20,120 100x40
+words '' placed 33 @378,120 50x40
+slider 0.500000 of 0..1 by 0.00208333 default 0.500000 @126,130 172x20
+words '0.0' placed 36 @298,130 80x20
+words 'Phase' placed 34 @20,160 100x40
+words '' placed 33 @378,160 50x40
+button 'Natural' down edges 2 @128,168 80x24
+button 'Linear' up edges 1 @208,168 80x24
+words 'Bypass' placed 34 @20,200 100x40
+words '' placed 33 @378,200 50x40
+button 'Off' down edges 2 @128,208 80x24
+button 'On' up edges 1 @208,208 80x24
+words 'Quality' placed 34 @20,240 100x40
+words '' placed 33 @378,240 50x40
+menu |Normal|High|Highest chosen 0 @128,250 250x20
+== changed elsewhere
+size 428x600
+words 'Amount (%)' placed 34 @20,0 100x40
+words '' placed 33 @378,0 50x40
+slider 0.000000 of 0..1 by 0.00500000 default 0.500000 @126,10 172x20
+words '0' placed 36 @298,10 80x20
+words 'Shift (semitones)' placed 34 @20,40 100x40
+words '' placed 33 @378,40 50x40
+slider 0.000000 of 0..1 by 0.00104167 default 0.500000 @126,50 172x20
+words '-48.0' placed 36 @298,50 80x20
+words 'Mix (%)' placed 34 @20,80 100x40
+words '' placed 33 @378,80 50x40
+slider 0.000000 of 0..1 by 0.01000000 default 1.000000 @126,90 172x20
+words '0' placed 36 @298,90 80x20
+words 'Output (dB)' placed 34 @20,120 100x40
+words '' placed 33 @378,120 50x40
+slider 0.000000 of 0..1 by 0.00208333 default 0.500000 @126,130 172x20
+words '-24.0' placed 36 @298,130 80x20
+words 'Phase' placed 34 @20,160 100x40
+words '' placed 33 @378,160 50x40
+button 'Natural' up edges 2 @128,168 80x24
+button 'Linear' down edges 1 @208,168 80x24
+words 'Bypass' placed 34 @20,200 100x40
+words '' placed 33 @378,200 50x40
+button 'Off' up edges 2 @128,208 80x24
+button 'On' down edges 1 @208,208 80x24
+words 'Quality' placed 34 @20,240 100x40
+words '' placed 33 @378,240 50x40
+menu |Normal|High|Highest chosen 2 @128,250 250x20

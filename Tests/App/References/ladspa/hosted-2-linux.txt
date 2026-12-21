@@ -1,0 +1,14 @@
+1 'Frequency' 0.5 0.5 [440.0000] 0.37 auto 2147483647
+name kalibre_test_ladspa
+in sets 1 channels 0 1 'Input'
+out sets 1 channels 0 1 'Output'
+<?xml version="1.0" encoding="UTF-8"?>
+
+<PLUGIN name="kalibre_test_ladspa" descriptiveName="" format="LADSPA"
+        category="Effect" manufacturer="Kalibre" version="1.1" file="<ladspa>"
+        uniqueId="1094" isInstrument="0" fileTime="(the library's)" infoUpdateTime="0"
+        numInputs="0" numOutputs="1" isShell="0" hasARAExtension="0"
+        uid="1094"/>
+
+state 3d0a573e
+loaded 1 'Frequency' 0.5 0.21 [85.3159] 0.37 auto 2147483647

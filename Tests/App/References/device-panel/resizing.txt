@@ -1,0 +1,27 @@
+made: resizable 0, limits 0x0-1073741823x1073741823, bounds 0 0 0 0, corners 0, transform 1.000000 1.000000
+sized: resizable 0, limits 0x0-1073741823x1073741823, bounds 0 0 300 200, corners 0, transform 1.000000 1.000000
+limits: resizable 1, limits 200x100-800x600, bounds 0 0 300 200, corners 0, transform 1.000000 1.000000
+too wide and too short: resizable 1, limits 200x100-800x600, bounds 0 0 800 100, corners 0, transform 1.000000 1.000000
+left edge dragged: resizable 1, limits 200x100-800x600, bounds 50 100 450 300, corners 0, transform 1.000000 1.000000
+top dragged: resizable 1, limits 200x100-800x600, bounds 100 0 400 400, corners 0, transform 1.000000 1.000000
+corner dragged: resizable 1, limits 200x100-800x600, bounds 100 100 800 600, corners 0, transform 1.000000 1.000000
+with a corner: resizable 1, limits 200x100-800x600, bounds 100 100 800 600, corner 782 582 18 18 shown on top, corners 1, transform 1.000000 1.000000
+resized with a corner: resizable 1, limits 200x100-800x600, bounds 100 100 500 400, corner 482 382 18 18 shown on top, corners 1, transform 1.000000 1.000000
+new limits with a corner: resizable 1, limits 250x150-700x500, bounds 100 100 500 400, corner 482 382 18 18 shown on top, corners 1, transform 1.000000 1.000000
+scaled: resizable 1, limits 250x150-700x500, bounds 100 100 500 400, corner 482 382 18 18 shown on top, corners 1, transform 1.500000 1.500000
+scaled back: resizable 1, limits 250x150-700x500, bounds 100 100 500 400, corner 482 382 18 18 shown on top, corners 1, transform 1.000000 1.000000
+corner taken away: resizable 0, limits 250x150-700x500, bounds 100 100 500 400, corners 0, transform 1.000000 1.000000
+resizable, no corner: resizable 1, limits 250x150-700x500, bounds 100 100 500 400, corners 0, transform 1.000000 1.000000
+one size only: resizable 0, limits 300x300-300x300, bounds 100 100 300 300, corners 0, transform 1.000000 1.000000
+custom is its: 1
+custom constrainer: resizable 1, limits 100x100-400x400, bounds 100 100 300 300, corners 0, transform 1.000000 1.000000
+custom still its: 1, limits 100x100-400x400
+limits ignored: resizable 1, limits 100x100-400x400, bounds 100 100 300 300, corners 0, transform 1.000000 1.000000
+corner with custom: resizable 1, limits 100x100-400x400, bounds 100 100 300 300, corner 282 282 18 18 shown on top, corners 1, transform 1.000000 1.000000
+custom clips: resizable 1, limits 100x100-400x400, bounds 0 0 400 400, corner 382 382 18 18 shown on top, corners 1, transform 1.000000 1.000000
+custom of one size: resizable 0, limits 250x250-250x250, bounds 0 0 400 400, corner 382 382 18 18 shown on top, corners 1, transform 1.000000 1.000000
+limits ignored, one size: resizable 0, limits 250x250-250x250, bounds 0 0 400 400, corner 382 382 18 18 shown on top, corners 1, transform 1.000000 1.000000
+peer told: 1
+peer told again: 1
+none: 1
+no constrainer: resizable 0, limits none, bounds 5 6 5000 4000, corners 0, transform 1.000000 1.000000

@@ -1,0 +1,699 @@
+== opened
+size 428x380
+words 'Gain' placed 34 @20,0 100x40
+words 'dB' placed 33 @378,0 50x40
+slider 0.909091 of 0..1 by 0.00000000 default 0.909091 @126,10 172x20
+words '0.0000018' placed 36 @298,10 80x20
+words 'Stepped' placed 34 @20,40 100x40
+words '' placed 33 @378,40 50x40
+slider 0.200000 of 0..1 by 0.00000000 default 0.200000 @126,50 172x20
+words '2.0' placed 36 @298,50 80x20
+words 'On' placed 34 @20,80 100x40
+words '' placed 33 @378,80 50x40
+on/off on @128,90 250x20
+words 'Shape' placed 34 @20,120 100x40
+words '' placed 33 @378,120 50x40
+menu |Sine|Saw|Square chosen 1 @128,130 250x20
+words 'Pair' placed 34 @20,160 100x40
+words '' placed 33 @378,160 50x40
+button 'Left' down edges 2 @128,168 80x24
+button 'Right' up edges 1 @208,168 80x24
+words 'Voices' placed 34 @20,200 100x40
+words '' placed 33 @378,200 50x40
+slider 0.428571 of 0..1 by 0.14285714 default 0.428571 @126,210 172x20
+words '4' placed 36 @298,210 80x20
+words 'Two Steps' placed 34 @20,240 100x40
+words '' placed 33 @378,240 50x40
+button '0' down edges 2 @128,248 80x24
+button '1' up edges 1 @208,248 80x24
+words 'Many Steps' placed 34 @20,280 100x40
+words '' placed 33 @378,280 50x40
+slider 0.005000 of 0..1 by 0.00050000 default 0.005000 @126,290 172x20
+words '10' placed 36 @298,290 80x20
+words 'A Name Longer Than The Row Has Room For, To See Where It's Cut' placed 34 @20,320 100x40
+words '' placed 33 @378,320 50x40
+slider 0.250000 of 0..1 by 0.00000000 default 0.250000 @126,330 172x20
+words '0.25' placed 36 @298,330 80x20
+== every row
+size 428x720
+words 'Gain' placed 34 @20,0 100x40
+words 'dB' placed 33 @378,0 50x40
+slider 0.909091 of 0..1 by 0.00000000 default 0.909091 @126,10 172x20
+words '0.0000018' placed 36 @298,10 80x20
+words 'Stepped' placed 34 @20,40 100x40
+words '' placed 33 @378,40 50x40
+slider 0.200000 of 0..1 by 0.00000000 default 0.200000 @126,50 172x20
+words '2.0' placed 36 @298,50 80x20
+words 'On' placed 34 @20,80 100x40
+words '' placed 33 @378,80 50x40
+on/off on @128,90 250x20
+words 'Shape' placed 34 @20,120 100x40
+words '' placed 33 @378,120 50x40
+menu |Sine|Saw|Square chosen 1 @128,130 250x20
+words 'Pair' placed 34 @20,160 100x40
+words '' placed 33 @378,160 50x40
+button 'Left' down edges 2 @128,168 80x24
+button 'Right' up edges 1 @208,168 80x24
+words 'Voices' placed 34 @20,200 100x40
+words '' placed 33 @378,200 50x40
+slider 0.428571 of 0..1 by 0.14285714 default 0.428571 @126,210 172x20
+words '4' placed 36 @298,210 80x20
+words 'Two Steps' placed 34 @20,240 100x40
+words '' placed 33 @378,240 50x40
+button '0' down edges 2 @128,248 80x24
+button '1' up edges 1 @208,248 80x24
+words 'Many Steps' placed 34 @20,280 100x40
+words '' placed 33 @378,280 50x40
+slider 0.005000 of 0..1 by 0.00050000 default 0.005000 @126,290 172x20
+words '10' placed 36 @298,290 80x20
+words 'A Name Longer Than The Row Has Room For, To See Where It's Cut' placed 34 @20,320 100x40
+words '' placed 33 @378,320 50x40
+slider 0.250000 of 0..1 by 0.00000000 default 0.250000 @126,330 172x20
+words '0.25' placed 36 @298,330 80x20
+== control 0 used
+on/off
+begin 2
+value 2 0.00000
+end 2
+0.90909
+0.20000
+0.00000
+0.50000
+0.00000
+0.42857
+0.00000
+0.00500
+0.50000
+0.25000
+size 428x720
+words 'Gain' placed 34 @20,0 100x40
+words 'dB' placed 33 @378,0 50x40
+slider 0.909091 of 0..1 by 0.00000000 default 0.909091 @126,10 172x20
+words '0.0000018' placed 36 @298,10 80x20
+words 'Stepped' placed 34 @20,40 100x40
+words '' placed 33 @378,40 50x40
+slider 0.200000 of 0..1 by 0.00000000 default 0.200000 @126,50 172x20
+words '2.0' placed 36 @298,50 80x20
+words 'On' placed 34 @20,80 100x40
+words '' placed 33 @378,80 50x40
+on/off off @128,90 250x20
+words 'Shape' placed 34 @20,120 100x40
+words '' placed 33 @378,120 50x40
+menu |Sine|Saw|Square chosen 1 @128,130 250x20
+words 'Pair' placed 34 @20,160 100x40
+words '' placed 33 @378,160 50x40
+button 'Left' down edges 2 @128,168 80x24
+button 'Right' up edges 1 @208,168 80x24
+words 'Voices' placed 34 @20,200 100x40
+words '' placed 33 @378,200 50x40
+slider 0.428571 of 0..1 by 0.14285714 default 0.428571 @126,210 172x20
+words '4' placed 36 @298,210 80x20
+words 'Two Steps' placed 34 @20,240 100x40
+words '' placed 33 @378,240 50x40
+button '0' down edges 2 @128,248 80x24
+button '1' up edges 1 @208,248 80x24
+words 'Many Steps' placed 34 @20,280 100x40
+words '' placed 33 @378,280 50x40
+slider 0.005000 of 0..1 by 0.00050000 default 0.005000 @126,290 172x20
+words '10' placed 36 @298,290 80x20
+words 'A Name Longer Than The Row Has Room For, To See Where It's Cut' placed 34 @20,320 100x40
+words '' placed 33 @378,320 50x40
+slider 0.250000 of 0..1 by 0.00000000 default 0.250000 @126,330 172x20
+words '0.25' placed 36 @298,330 80x20
+== control 1 used
+button
+0.90909
+0.20000
+1.00000
+0.50000
+0.00000
+0.42857
+0.00000
+0.00500
+0.50000
+0.25000
+size 428x720
+words 'Gain' placed 34 @20,0 100x40
+words 'dB' placed 33 @378,0 50x40
+slider 0.909091 of 0..1 by 0.00000000 default 0.909091 @126,10 172x20
+words '0.0000018' placed 36 @298,10 80x20
+words 'Stepped' placed 34 @20,40 100x40
+words '' placed 33 @378,40 50x40
+slider 0.200000 of 0..1 by 0.00000000 default 0.200000 @126,50 172x20
+words '2.0' placed 36 @298,50 80x20
+words 'On' placed 34 @20,80 100x40
+words '' placed 33 @378,80 50x40
+on/off on @128,90 250x20
+words 'Shape' placed 34 @20,120 100x40
+words '' placed 33 @378,120 50x40
+menu |Sine|Saw|Square chosen 1 @128,130 250x20
+words 'Pair' placed 34 @20,160 100x40
+words '' placed 33 @378,160 50x40
+button 'Left' down edges 2 @128,168 80x24
+button 'Right' up edges 1 @208,168 80x24
+words 'Voices' placed 34 @20,200 100x40
+words '' placed 33 @378,200 50x40
+slider 0.428571 of 0..1 by 0.14285714 default 0.428571 @126,210 172x20
+words '4' placed 36 @298,210 80x20
+words 'Two Steps' placed 34 @20,240 100x40
+words '' placed 33 @378,240 50x40
+button '0' down edges 2 @128,248 80x24
+button '1' up edges 1 @208,248 80x24
+words 'Many Steps' placed 34 @20,280 100x40
+words '' placed 33 @378,280 50x40
+slider 0.005000 of 0..1 by 0.00050000 default 0.005000 @126,290 172x20
+words '10' placed 36 @298,290 80x20
+words 'A Name Longer Than The Row Has Room For, To See Where It's Cut' placed 34 @20,320 100x40
+words '' placed 33 @378,320 50x40
+slider 0.250000 of 0..1 by 0.00000000 default 0.250000 @126,330 172x20
+words '0.25' placed 36 @298,330 80x20
+== control 2 used
+button
+begin 4
+value 4 1.00000
+end 4
+0.90909
+0.20000
+1.00000
+0.50000
+1.00000
+0.42857
+0.00000
+0.00500
+0.50000
+0.25000
+size 428x720
+words 'Gain' placed 34 @20,0 100x40
+words 'dB' placed 33 @378,0 50x40
+slider 0.909091 of 0..1 by 0.00000000 default 0.909091 @126,10 172x20
+words '0.0000018' placed 36 @298,10 80x20
+words 'Stepped' placed 34 @20,40 100x40
+words '' placed 33 @378,40 50x40
+slider 0.200000 of 0..1 by 0.00000000 default 0.200000 @126,50 172x20
+words '2.0' placed 36 @298,50 80x20
+words 'On' placed 34 @20,80 100x40
+words '' placed 33 @378,80 50x40
+on/off on @128,90 250x20
+words 'Shape' placed 34 @20,120 100x40
+words '' placed 33 @378,120 50x40
+menu |Sine|Saw|Square chosen 1 @128,130 250x20
+words 'Pair' placed 34 @20,160 100x40
+words '' placed 33 @378,160 50x40
+button 'Left' up edges 2 @128,168 80x24
+button 'Right' down edges 1 @208,168 80x24
+words 'Voices' placed 34 @20,200 100x40
+words '' placed 33 @378,200 50x40
+slider 0.428571 of 0..1 by 0.14285714 default 0.428571 @126,210 172x20
+words '4' placed 36 @298,210 80x20
+words 'Two Steps' placed 34 @20,240 100x40
+words '' placed 33 @378,240 50x40
+button '0' down edges 2 @128,248 80x24
+button '1' up edges 1 @208,248 80x24
+words 'Many Steps' placed 34 @20,280 100x40
+words '' placed 33 @378,280 50x40
+slider 0.005000 of 0..1 by 0.00050000 default 0.005000 @126,290 172x20
+words '10' placed 36 @298,290 80x20
+words 'A Name Longer Than The Row Has Room For, To See Where It's Cut' placed 34 @20,320 100x40
+words '' placed 33 @378,320 50x40
+slider 0.250000 of 0..1 by 0.00000000 default 0.250000 @126,330 172x20
+words '0.25' placed 36 @298,330 80x20
+== control 3 used
+button
+0.90909
+0.20000
+1.00000
+0.50000
+0.00000
+0.42857
+0.00000
+0.00500
+0.50000
+0.25000
+size 428x720
+words 'Gain' placed 34 @20,0 100x40
+words 'dB' placed 33 @378,0 50x40
+slider 0.909091 of 0..1 by 0.00000000 default 0.909091 @126,10 172x20
+words '0.0000018' placed 36 @298,10 80x20
+words 'Stepped' placed 34 @20,40 100x40
+words '' placed 33 @378,40 50x40
+slider 0.200000 of 0..1 by 0.00000000 default 0.200000 @126,50 172x20
+words '2.0' placed 36 @298,50 80x20
+words 'On' placed 34 @20,80 100x40
+words '' placed 33 @378,80 50x40
+on/off on @128,90 250x20
+words 'Shape' placed 34 @20,120 100x40
+words '' placed 33 @378,120 50x40
+menu |Sine|Saw|Square chosen 1 @128,130 250x20
+words 'Pair' placed 34 @20,160 100x40
+words '' placed 33 @378,160 50x40
+button 'Left' down edges 2 @128,168 80x24
+button 'Right' up edges 1 @208,168 80x24
+words 'Voices' placed 34 @20,200 100x40
+words '' placed 33 @378,200 50x40
+slider 0.428571 of 0..1 by 0.14285714 default 0.428571 @126,210 172x20
+words '4' placed 36 @298,210 80x20
+words 'Two Steps' placed 34 @20,240 100x40
+words '' placed 33 @378,240 50x40
+button '0' down edges 2 @128,248 80x24
+button '1' up edges 1 @208,248 80x24
+words 'Many Steps' placed 34 @20,280 100x40
+words '' placed 33 @378,280 50x40
+slider 0.005000 of 0..1 by 0.00050000 default 0.005000 @126,290 172x20
+words '10' placed 36 @298,290 80x20
+words 'A Name Longer Than The Row Has Room For, To See Where It's Cut' placed 34 @20,320 100x40
+words '' placed 33 @378,320 50x40
+slider 0.250000 of 0..1 by 0.00000000 default 0.250000 @126,330 172x20
+words '0.25' placed 36 @298,330 80x20
+== control 4 used
+button
+begin 6
+value 6 1.00000
+end 6
+0.90909
+0.20000
+1.00000
+0.50000
+0.00000
+0.42857
+1.00000
+0.00500
+0.50000
+0.25000
+size 428x720
+words 'Gain' placed 34 @20,0 100x40
+words 'dB' placed 33 @378,0 50x40
+slider 0.909091 of 0..1 by 0.00000000 default 0.909091 @126,10 172x20
+words '0.0000018' placed 36 @298,10 80x20
+words 'Stepped' placed 34 @20,40 100x40
+words '' placed 33 @378,40 50x40
+slider 0.200000 of 0..1 by 0.00000000 default 0.200000 @126,50 172x20
+words '2.0' placed 36 @298,50 80x20
+words 'On' placed 34 @20,80 100x40
+words '' placed 33 @378,80 50x40
+on/off on @128,90 250x20
+words 'Shape' placed 34 @20,120 100x40
+words '' placed 33 @378,120 50x40
+menu |Sine|Saw|Square chosen 1 @128,130 250x20
+words 'Pair' placed 34 @20,160 100x40
+words '' placed 33 @378,160 50x40
+button 'Left' down edges 2 @128,168 80x24
+button 'Right' up edges 1 @208,168 80x24
+words 'Voices' placed 34 @20,200 100x40
+words '' placed 33 @378,200 50x40
+slider 0.428571 of 0..1 by 0.14285714 default 0.428571 @126,210 172x20
+words '4' placed 36 @298,210 80x20
+words 'Two Steps' placed 34 @20,240 100x40
+words '' placed 33 @378,240 50x40
+button '0' up edges 2 @128,248 80x24
+button '1' down edges 1 @208,248 80x24
+words 'Many Steps' placed 34 @20,280 100x40
+words '' placed 33 @378,280 50x40
+slider 0.005000 of 0..1 by 0.00050000 default 0.005000 @126,290 172x20
+words '10' placed 36 @298,290 80x20
+words 'A Name Longer Than The Row Has Room For, To See Where It's Cut' placed 34 @20,320 100x40
+words '' placed 33 @378,320 50x40
+slider 0.250000 of 0..1 by 0.00000000 default 0.250000 @126,330 172x20
+words '0.25' placed 36 @298,330 80x20
+== control 5 used
+menu
+begin 3
+value 3 1.00000
+end 3
+0.90909
+0.20000
+1.00000
+1.00000
+0.00000
+0.42857
+0.00000
+0.00500
+0.50000
+0.25000
+size 428x720
+words 'Gain' placed 34 @20,0 100x40
+words 'dB' placed 33 @378,0 50x40
+slider 0.909091 of 0..1 by 0.00000000 default 0.909091 @126,10 172x20
+words '0.0000018' placed 36 @298,10 80x20
+words 'Stepped' placed 34 @20,40 100x40
+words '' placed 33 @378,40 50x40
+slider 0.200000 of 0..1 by 0.00000000 default 0.200000 @126,50 172x20
+words '2.0' placed 36 @298,50 80x20
+words 'On' placed 34 @20,80 100x40
+words '' placed 33 @378,80 50x40
+on/off on @128,90 250x20
+words 'Shape' placed 34 @20,120 100x40
+words '' placed 33 @378,120 50x40
+menu |Sine|Saw|Square chosen 2 @128,130 250x20
+words 'Pair' placed 34 @20,160 100x40
+words '' placed 33 @378,160 50x40
+button 'Left' down edges 2 @128,168 80x24
+button 'Right' up edges 1 @208,168 80x24
+words 'Voices' placed 34 @20,200 100x40
+words '' placed 33 @378,200 50x40
+slider 0.428571 of 0..1 by 0.14285714 default 0.428571 @126,210 172x20
+words '4' placed 36 @298,210 80x20
+words 'Two Steps' placed 34 @20,240 100x40
+words '' placed 33 @378,240 50x40
+button '0' down edges 2 @128,248 80x24
+button '1' up edges 1 @208,248 80x24
+words 'Many Steps' placed 34 @20,280 100x40
+words '' placed 33 @378,280 50x40
+slider 0.005000 of 0..1 by 0.00050000 default 0.005000 @126,290 172x20
+words '10' placed 36 @298,290 80x20
+words 'A Name Longer Than The Row Has Room For, To See Where It's Cut' placed 34 @20,320 100x40
+words '' placed 33 @378,320 50x40
+slider 0.250000 of 0..1 by 0.00000000 default 0.250000 @126,330 172x20
+words '0.25' placed 36 @298,330 80x20
+== control 6 used
+slider
+begin 0
+value 0 0.21000
+end 0
+0.21000
+0.20000
+1.00000
+0.50000
+0.00000
+0.42857
+0.00000
+0.00500
+0.50000
+0.25000
+size 428x720
+words 'Gain' placed 34 @20,0 100x40
+words 'dB' placed 33 @378,0 50x40
+slider 0.210000 of 0..1 by 0.00000000 default 0.909091 @126,10 172x20
+words '-46.1399994' placed 36 @298,10 80x20
+words 'Stepped' placed 34 @20,40 100x40
+words '' placed 33 @378,40 50x40
+slider 0.200000 of 0..1 by 0.00000000 default 0.200000 @126,50 172x20
+words '2.0' placed 36 @298,50 80x20
+words 'On' placed 34 @20,80 100x40
+words '' placed 33 @378,80 50x40
+on/off on @128,90 250x20
+words 'Shape' placed 34 @20,120 100x40
+words '' placed 33 @378,120 50x40
+menu |Sine|Saw|Square chosen 1 @128,130 250x20
+words 'Pair' placed 34 @20,160 100x40
+words '' placed 33 @378,160 50x40
+button 'Left' down edges 2 @128,168 80x24
+button 'Right' up edges 1 @208,168 80x24
+words 'Voices' placed 34 @20,200 100x40
+words '' placed 33 @378,200 50x40
+slider 0.428571 of 0..1 by 0.14285714 default 0.428571 @126,210 172x20
+words '4' placed 36 @298,210 80x20
+words 'Two Steps' placed 34 @20,240 100x40
+words '' placed 33 @378,240 50x40
+button '0' down edges 2 @128,248 80x24
+button '1' up edges 1 @208,248 80x24
+words 'Many Steps' placed 34 @20,280 100x40
+words '' placed 33 @378,280 50x40
+slider 0.005000 of 0..1 by 0.00050000 default 0.005000 @126,290 172x20
+words '10' placed 36 @298,290 80x20
+words 'A Name Longer Than The Row Has Room For, To See Where It's Cut' placed 34 @20,320 100x40
+words '' placed 33 @378,320 50x40
+slider 0.250000 of 0..1 by 0.00000000 default 0.250000 @126,330 172x20
+words '0.25' placed 36 @298,330 80x20
+== control 7 used
+slider
+begin 1
+value 1 0.73000
+end 1
+0.90909
+0.75000
+1.00000
+0.50000
+0.00000
+0.42857
+0.00000
+0.00500
+0.50000
+0.25000
+size 428x720
+words 'Gain' placed 34 @20,0 100x40
+words 'dB' placed 33 @378,0 50x40
+slider 0.909091 of 0..1 by 0.00000000 default 0.909091 @126,10 172x20
+words '0.0000018' placed 36 @298,10 80x20
+words 'Stepped' placed 34 @20,40 100x40
+words '' placed 33 @378,40 50x40
+slider 0.750000 of 0..1 by 0.00000000 default 0.200000 @126,50 172x20
+words '7.5' placed 36 @298,50 80x20
+words 'On' placed 34 @20,80 100x40
+words '' placed 33 @378,80 50x40
+on/off on @128,90 250x20
+words 'Shape' placed 34 @20,120 100x40
+words '' placed 33 @378,120 50x40
+menu |Sine|Saw|Square chosen 1 @128,130 250x20
+words 'Pair' placed 34 @20,160 100x40
+words '' placed 33 @378,160 50x40
+button 'Left' down edges 2 @128,168 80x24
+button 'Right' up edges 1 @208,168 80x24
+words 'Voices' placed 34 @20,200 100x40
+words '' placed 33 @378,200 50x40
+slider 0.428571 of 0..1 by 0.14285714 default 0.428571 @126,210 172x20
+words '4' placed 36 @298,210 80x20
+words 'Two Steps' placed 34 @20,240 100x40
+words '' placed 33 @378,240 50x40
+button '0' down edges 2 @128,248 80x24
+button '1' up edges 1 @208,248 80x24
+words 'Many Steps' placed 34 @20,280 100x40
+words '' placed 33 @378,280 50x40
+slider 0.005000 of 0..1 by 0.00050000 default 0.005000 @126,290 172x20
+words '10' placed 36 @298,290 80x20
+words 'A Name Longer Than The Row Has Room For, To See Where It's Cut' placed 34 @20,320 100x40
+words '' placed 33 @378,320 50x40
+slider 0.250000 of 0..1 by 0.00000000 default 0.250000 @126,330 172x20
+words '0.25' placed 36 @298,330 80x20
+== control 8 used
+slider
+begin 5
+value 5 0.71429
+end 5
+0.90909
+0.20000
+1.00000
+0.50000
+0.00000
+0.71429
+0.00000
+0.00500
+0.50000
+0.25000
+size 428x720
+words 'Gain' placed 34 @20,0 100x40
+words 'dB' placed 33 @378,0 50x40
+slider 0.909091 of 0..1 by 0.00000000 default 0.909091 @126,10 172x20
+words '0.0000018' placed 36 @298,10 80x20
+words 'Stepped' placed 34 @20,40 100x40
+words '' placed 33 @378,40 50x40
+slider 0.200000 of 0..1 by 0.00000000 default 0.200000 @126,50 172x20
+words '2.0' placed 36 @298,50 80x20
+words 'On' placed 34 @20,80 100x40
+words '' placed 33 @378,80 50x40
+on/off on @128,90 250x20
+words 'Shape' placed 34 @20,120 100x40
+words '' placed 33 @378,120 50x40
+menu |Sine|Saw|Square chosen 1 @128,130 250x20
+words 'Pair' placed 34 @20,160 100x40
+words '' placed 33 @378,160 50x40
+button 'Left' down edges 2 @128,168 80x24
+button 'Right' up edges 1 @208,168 80x24
+words 'Voices' placed 34 @20,200 100x40
+words '' placed 33 @378,200 50x40
+slider 0.714286 of 0..1 by 0.14285714 default 0.428571 @126,210 172x20
+words '6' placed 36 @298,210 80x20
+words 'Two Steps' placed 34 @20,240 100x40
+words '' placed 33 @378,240 50x40
+button '0' down edges 2 @128,248 80x24
+button '1' up edges 1 @208,248 80x24
+words 'Many Steps' placed 34 @20,280 100x40
+words '' placed 33 @378,280 50x40
+slider 0.005000 of 0..1 by 0.00050000 default 0.005000 @126,290 172x20
+words '10' placed 36 @298,290 80x20
+words 'A Name Longer Than The Row Has Room For, To See Where It's Cut' placed 34 @20,320 100x40
+words '' placed 33 @378,320 50x40
+slider 0.250000 of 0..1 by 0.00000000 default 0.250000 @126,330 172x20
+words '0.25' placed 36 @298,330 80x20
+== control 9 used
+slider
+begin 7
+value 7 0.73000
+end 7
+0.90909
+0.20000
+1.00000
+0.50000
+0.00000
+0.42857
+0.00000
+0.73000
+0.50000
+0.25000
+size 428x720
+words 'Gain' placed 34 @20,0 100x40
+words 'dB' placed 33 @378,0 50x40
+slider 0.909091 of 0..1 by 0.00000000 default 0.909091 @126,10 172x20
+words '0.0000018' placed 36 @298,10 80x20
+words 'Stepped' placed 34 @20,40 100x40
+words '' placed 33 @378,40 50x40
+slider 0.200000 of 0..1 by 0.00000000 default 0.200000 @126,50 172x20
+words '2.0' placed 36 @298,50 80x20
+words 'On' placed 34 @20,80 100x40
+words '' placed 33 @378,80 50x40
+on/off on @128,90 250x20
+words 'Shape' placed 34 @20,120 100x40
+words '' placed 33 @378,120 50x40
+menu |Sine|Saw|Square chosen 1 @128,130 250x20
+words 'Pair' placed 34 @20,160 100x40
+words '' placed 33 @378,160 50x40
+button 'Left' down edges 2 @128,168 80x24
+button 'Right' up edges 1 @208,168 80x24
+words 'Voices' placed 34 @20,200 100x40
+words '' placed 33 @378,200 50x40
+slider 0.428571 of 0..1 by 0.14285714 default 0.428571 @126,210 172x20
+words '4' placed 36 @298,210 80x20
+words 'Two Steps' placed 34 @20,240 100x40
+words '' placed 33 @378,240 50x40
+button '0' down edges 2 @128,248 80x24
+button '1' up edges 1 @208,248 80x24
+words 'Many Steps' placed 34 @20,280 100x40
+words '' placed 33 @378,280 50x40
+slider 0.730000 of 0..1 by 0.00050000 default 0.005000 @126,290 172x20
+words '1460' placed 36 @298,290 80x20
+words 'A Name Longer Than The Row Has Room For, To See Where It's Cut' placed 34 @20,320 100x40
+words '' placed 33 @378,320 50x40
+slider 0.250000 of 0..1 by 0.00000000 default 0.250000 @126,330 172x20
+words '0.25' placed 36 @298,330 80x20
+== control 10 used
+slider
+begin 9
+value 9 0.73000
+end 9
+0.90909
+0.20000
+1.00000
+0.50000
+0.00000
+0.42857
+0.00000
+0.00500
+0.50000
+0.73000
+size 428x720
+words 'Gain' placed 34 @20,0 100x40
+words 'dB' placed 33 @378,0 50x40
+slider 0.909091 of 0..1 by 0.00000000 default 0.909091 @126,10 172x20
+words '0.0000018' placed 36 @298,10 80x20
+words 'Stepped' placed 34 @20,40 100x40
+words '' placed 33 @378,40 50x40
+slider 0.200000 of 0..1 by 0.00000000 default 0.200000 @126,50 172x20
+words '2.0' placed 36 @298,50 80x20
+words 'On' placed 34 @20,80 100x40
+words '' placed 33 @378,80 50x40
+on/off on @128,90 250x20
+words 'Shape' placed 34 @20,120 100x40
+words '' placed 33 @378,120 50x40
+menu |Sine|Saw|Square chosen 1 @128,130 250x20
+words 'Pair' placed 34 @20,160 100x40
+words '' placed 33 @378,160 50x40
+button 'Left' down edges 2 @128,168 80x24
+button 'Right' up edges 1 @208,168 80x24
+words 'Voices' placed 34 @20,200 100x40
+words '' placed 33 @378,200 50x40
+slider 0.428571 of 0..1 by 0.14285714 default 0.428571 @126,210 172x20
+words '4' placed 36 @298,210 80x20
+words 'Two Steps' placed 34 @20,240 100x40
+words '' placed 33 @378,240 50x40
+button '0' down edges 2 @128,248 80x24
+button '1' up edges 1 @208,248 80x24
+words 'Many Steps' placed 34 @20,280 100x40
+words '' placed 33 @378,280 50x40
+slider 0.005000 of 0..1 by 0.00050000 default 0.005000 @126,290 172x20
+words '10' placed 36 @298,290 80x20
+words 'A Name Longer Than The Row Has Room For, To See Where It's Cut' placed 34 @20,320 100x40
+words '' placed 33 @378,320 50x40
+slider 0.730000 of 0..1 by 0.00000000 default 0.250000 @126,330 172x20
+words '0.73' placed 36 @298,330 80x20
+== control 11 used
+nothing
+0.90909
+0.20000
+1.00000
+0.50000
+0.00000
+0.42857
+0.00000
+0.00500
+0.50000
+0.25000
+size 428x720
+words 'Gain' placed 34 @20,0 100x40
+words 'dB' placed 33 @378,0 50x40
+slider 0.909091 of 0..1 by 0.00000000 default 0.909091 @126,10 172x20
+words '0.0000018' placed 36 @298,10 80x20
+words 'Stepped' placed 34 @20,40 100x40
+words '' placed 33 @378,40 50x40
+slider 0.200000 of 0..1 by 0.00000000 default 0.200000 @126,50 172x20
+words '2.0' placed 36 @298,50 80x20
+words 'On' placed 34 @20,80 100x40
+words '' placed 33 @378,80 50x40
+on/off on @128,90 250x20
+words 'Shape' placed 34 @20,120 100x40
+words '' placed 33 @378,120 50x40
+menu |Sine|Saw|Square chosen 1 @128,130 250x20
+words 'Pair' placed 34 @20,160 100x40
+words '' placed 33 @378,160 50x40
+button 'Left' down edges 2 @128,168 80x24
+button 'Right' up edges 1 @208,168 80x24
+words 'Voices' placed 34 @20,200 100x40
+words '' placed 33 @378,200 50x40
+slider 0.428571 of 0..1 by 0.14285714 default 0.428571 @126,210 172x20
+words '4' placed 36 @298,210 80x20
+words 'Two Steps' placed 34 @20,240 100x40
+words '' placed 33 @378,240 50x40
+button '0' down edges 2 @128,248 80x24
+button '1' up edges 1 @208,248 80x24
+words 'Many Steps' placed 34 @20,280 100x40
+words '' placed 33 @378,280 50x40
+slider 0.005000 of 0..1 by 0.00050000 default 0.005000 @126,290 172x20
+words '10' placed 36 @298,290 80x20
+words 'A Name Longer Than The Row Has Room For, To See Where It's Cut' placed 34 @20,320 100x40
+words '' placed 33 @378,320 50x40
+slider 0.250000 of 0..1 by 0.00000000 default 0.250000 @126,330 172x20
+words '0.25' placed 36 @298,330 80x20
+== changed elsewhere
+size 428x720
+words 'Gain' placed 34 @20,0 100x40
+words 'dB' placed 33 @378,0 50x40
+slider 0.000000 of 0..1 by 0.00000000 default 0.909091 @126,10 172x20
+words '-60.0000000' placed 36 @298,10 80x20
+words 'Stepped' placed 34 @20,40 100x40
+words '' placed 33 @378,40 50x40
+slider 1.000000 of 0..1 by 0.00000000 default 0.200000 @126,50 172x20
+words '10.0' placed 36 @298,50 80x20
+words 'On' placed 34 @20,80 100x40
+words '' placed 33 @378,80 50x40
+on/off off @128,90 250x20
+words 'Shape' placed 34 @20,120 100x40
+words '' placed 33 @378,120 50x40
+menu |Sine|Saw|Square chosen 0 @128,130 250x20
+words 'Pair' placed 34 @20,160 100x40
+words '' placed 33 @378,160 50x40
+button 'Left' up edges 2 @128,168 80x24
+button 'Right' down edges 1 @208,168 80x24
+words 'Voices' placed 34 @20,200 100x40
+words '' placed 33 @378,200 50x40
+slider 1.000000 of 0..1 by 0.14285714 default 0.428571 @126,210 172x20
+words '8' placed 36 @298,210 80x20
+words 'Two Steps' placed 34 @20,240 100x40
+words '' placed 33 @378,240 50x40
+button '0' up edges 2 @128,248 80x24
+button '1' down edges 1 @208,248 80x24
+words 'Many Steps' placed 34 @20,280 100x40
+words '' placed 33 @378,280 50x40
+slider 1.000000 of 0..1 by 0.00050000 default 0.005000 @126,290 172x20
+words '2000' placed 36 @298,290 80x20
+words 'A Name Longer Than The Row Has Room For, To See Where It's Cut' placed 34 @20,320 100x40
+words '' placed 33 @378,320 50x40
+slider 1.000000 of 0..1 by 0.00000000 default 0.250000 @126,330 172x20
+words '1.00' placed 36 @298,330 80x20

@@ -1,0 +1,10 @@
+D:\a\b.wav
+D:\a\b.wav | D:\a\c d.wav
+<cwd>\"\a:b.wav" | D:\c.wav
+D:\one | D:\two
+D:\x | <cwd> | D:\y
+
+
+<cwd>\relative\name.wav
+D:\song #1 100%.wav
+D:\a\b.wav:\a\c.wav

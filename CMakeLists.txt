@@ -38,7 +38,7 @@ if(MSVC)
     add_compile_definitions(NOMINMAX _CRT_SECURE_NO_WARNINGS _USE_MATH_DEFINES)
 endif()
 
-option(KALIBRE_BUILD_APP   "Build the app (downloads JUCE and the plug-in SDKs)" ON)
+option(KALIBRE_BUILD_APP   "Build the app (downloads the plug-in SDKs and the libraries in cmake/App.cmake)" ON)
 option(KALIBRE_BUILD_TESTS "Build the tests" ON)
 
 #==============================================================================
@@ -152,9 +152,169 @@ endif()
 # Kalibre's own framework, the parts with no JUCE (decision 0191; docs/framework/).
 find_package(Threads REQUIRED)
 add_library(KalibreFramework STATIC
-    Source/Framework/Apart.cpp)
-target_include_directories(KalibreFramework PUBLIC Source/Framework)
+    Source/Framework/Alsa.cpp
+    Source/Framework/AlsaMidi.cpp
+    Source/Framework/Apart.cpp
+    Source/Framework/AudioFormats.cpp
+    Source/Framework/AudioWriting.cpp
+    Source/Framework/Mp3Encoder.cpp
+    Source/Framework/AudioSystem.cpp
+    Source/Framework/DeviceManager.cpp
+    Source/Framework/Base64.cpp
+    Source/Framework/Clock.cpp
+    Source/Framework/CoreAudio.cpp
+    Source/Framework/CoreMidi.cpp
+    Source/Framework/Events.cpp
+    Source/Framework/ChannelSet.cpp
+    Source/Framework/MidiBuffer.cpp
+    Source/Framework/MidiFile.cpp
+    Source/Framework/MidiMessage.cpp
+    Source/Framework/AudioBuffer.cpp
+    Source/Framework/Dsp.cpp
+    Source/Framework/PluginDescription.cpp
+    Source/Framework/PluginList.cpp
+    Source/Framework/Plugin.cpp
+    Source/Framework/Parameter.cpp
+    Source/Framework/ParameterAttachment.cpp
+    Source/Framework/Files.cpp
+    Source/Framework/Graph.cpp
+    Source/Framework/Jack.cpp
+    Source/Framework/Json.cpp
+    Source/Framework/Locks.cpp
+    Source/Framework/Text.cpp
+    Source/Framework/Streams.cpp
+    Source/Framework/Sockets.cpp
+    Source/Framework/Osc.cpp
+    Source/Framework/Programs.cpp
+    Source/Framework/Url.cpp
+    Source/Framework/System.cpp
+    Source/Framework/Threads.cpp
+    Source/Framework/Tree.cpp
+    Source/Framework/Messages.cpp
+    Source/Framework/App.cpp
+    Source/Framework/Properties.cpp
+    Source/Framework/Wasapi.cpp
+    Source/Framework/WinMidi.cpp
+    Source/Framework/XmlElement.cpp
+    Source/Framework/Draw.cpp
+    Source/Framework/Gpu.cpp
+    Source/Framework/GpuView.cpp
+    Source/Framework/Ui.cpp
+    Source/Framework/Menu.cpp
+    Source/Framework/Question.cpp
+    Source/Framework/Controls.cpp
+    Source/Framework/TextBox.cpp
+    Source/Framework/Window.cpp Source/Framework/QuestionView.cpp Source/Framework/DrawnMenu.cpp Source/Framework/MenuBar.cpp
+    Source/Framework/FileBrowser.cpp Source/Framework/Resizing.cpp Source/Framework/TreeView.cpp
+    Source/Framework/Screens.cpp Source/Framework/Shape.cpp Source/Framework/Clipboard.cpp)
+target_include_directories(KalibreFramework PUBLIC Source/Framework ThirdParty)
 target_link_libraries(KalibreFramework PUBLIC Threads::Threads)
+# kf::audio::Buffer's sums never fuse a multiply and an add, as JUCE's SSE doesn't (0199 layer 3).
+if(CMAKE_CXX_COMPILER_ID MATCHES "Clang|GNU")
+    set_source_files_properties(Source/Framework/AudioBuffer.cpp PROPERTIES COMPILE_OPTIONS "-ffp-contract=off")
+endif()
+if(APPLE)
+    target_link_libraries(KalibreFramework PUBLIC "-framework CoreAudio" "-framework CoreMIDI" "-framework CoreFoundation"
+                                             "-framework Foundation" "-framework AppKit" objc   # Files.cpp: the Trash, Reveal
+                                             "-framework AudioToolbox"    # AudioSystem.cpp: Core Audio's decoders
+                                             "-framework Accelerate")     # AudioBuffer.cpp: the Mac's vector maths, as JUCE's
+    # kf::gpu's Metal renderer (stage 5, 0196). Compiled as C++ by its .mm, as the
+    # app's own are: enable_language(OBJCXX) changed how the test plug-ins built
+    # and they crashed ("own hosting: parameters ...").
+    target_sources(KalibreFramework PRIVATE Source/Framework/GpuMetal.mm)
+    set_source_files_properties(Source/Framework/GpuMetal.mm PROPERTIES COMPILE_FLAGS "-fobjc-arc")
+    # Kalibre's own window on the Mac (0197 layer 6): Core Graphics, Core Text and AppKit.
+    target_sources(KalibreFramework PRIVATE Source/Framework/DrawMac.mm Source/Framework/WindowMac.mm Source/Framework/NativeChildMac.mm
+                                             Source/Framework/ScreensMac.mm Source/Framework/ClipboardMac.mm)
+    set_source_files_properties(Source/Framework/WindowMac.mm Source/Framework/NativeChildMac.mm Source/Framework/ClipboardMac.mm PROPERTIES COMPILE_FLAGS "-fobjc-arc")
+    target_link_libraries(KalibreFramework PUBLIC "-framework CoreGraphics" "-framework CoreText")
+    # The Video tab's film (kf::ui::Video, 0199 layer 6): AVFoundation, as JUCE's VideoComponent.
+    target_sources(KalibreFramework PRIVATE Source/Framework/VideoMac.mm)
+    # Kalibre's own application and message loop (kf::app, 0199 layer 7, piece 7): NSApplication's.
+    target_sources(KalibreFramework PRIVATE Source/Framework/AppMac.mm)
+    set_source_files_properties(Source/Framework/AppMac.mm PROPERTIES COMPILE_FLAGS "-fobjc-arc")
+    # The Audio tab's Bluetooth MIDI pairing window (0199 layer 7, piece 5b), CoreAudioKit's.
+    target_sources(KalibreFramework PRIVATE Source/Framework/BluetoothMidiMac.mm)
+    set_source_files_properties(Source/Framework/BluetoothMidiMac.mm PROPERTIES COMPILE_FLAGS "-fobjc-arc")
+    target_link_libraries(KalibreFramework PUBLIC "-framework CoreAudioKit")
+    set_source_files_properties(Source/Framework/VideoMac.mm PROPERTIES COMPILE_FLAGS "-fobjc-arc")
+    target_link_libraries(KalibreFramework PUBLIC "-framework AVFoundation" "-framework CoreMedia" "-framework CoreVideo")
+    target_link_libraries(KalibreFramework PUBLIC "-framework Metal")
+    # kf::gpu's OpenGL renderer (layer 5), Linux's own, built here too for its tests.
+    target_sources(KalibreFramework PRIVATE Source/Framework/GpuOpenGL.cpp)
+    target_link_libraries(KalibreFramework PUBLIC "-framework OpenGL")
+endif()
+if(NOT APPLE)
+    target_sources(KalibreFramework PRIVATE Source/Framework/BluetoothMidi.cpp)
+endif()
+if(WIN32)
+    target_sources(KalibreFramework PRIVATE Source/Framework/AppWin.cpp)   # kf::app: the hidden window and the message pump
+    # The Video tab's film (kf::ui::Video, 0199 layer 7, piece 6): Media Foundation's media
+    # engine, opened when it's first wanted (mfplat isn't linked); its frames through WIC.
+    target_sources(KalibreFramework PRIVATE Source/Framework/VideoWin.cpp)
+    target_link_libraries(KalibreFramework PRIVATE mfuuid windowscodecs ole32 oleaut32)
+elseif(NOT APPLE)
+    target_sources(KalibreFramework PRIVATE Source/Framework/AppLinux.cpp)   # kf::app: the poll loop
+    # No film of Kalibre's own (kf::ui::Video): Linux has none, as JUCE has none.
+    target_sources(KalibreFramework PRIVATE Source/Framework/VideoNone.cpp)
+endif()
+if(NOT APPLE AND NOT WIN32)
+    # A plug-in's window's home (kf::ui::NativeChild, 0199 layer 4): X11's, or none without its headers.
+    target_sources(KalibreFramework PRIVATE Source/Framework/NativeChildLinux.cpp)
+endif()
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+    # kf::gpu's OpenGL 3.3 renderer (stage 5, layer 5, 0196): EGL and OpenGL opened when it starts.
+    target_sources(KalibreFramework PRIVATE Source/Framework/GpuOpenGL.cpp)
+    target_link_libraries(KalibreFramework PUBLIC ${CMAKE_DL_LIBS})
+    # Kalibre's own window on Linux (0197 layer 6): X11, Cairo and Pango, when
+    # their headers are there (libx11-dev libxext-dev libcairo2-dev libpango1.0-dev);
+    # X's SHAPE extension cuts a plug-in's window to what shows (0199 layer 7, piece 6).
+    find_package(PkgConfig)
+    if(PKG_CONFIG_FOUND)
+        pkg_check_modules(KF_OWN_WINDOW IMPORTED_TARGET pangocairo cairo-xlib x11 xext)
+    endif()
+    if(KF_OWN_WINDOW_FOUND)
+        target_sources(KalibreFramework PRIVATE Source/Framework/DrawLinux.cpp Source/Framework/WindowLinux.cpp)
+        target_link_libraries(KalibreFramework PUBLIC PkgConfig::KF_OWN_WINDOW)
+        target_compile_definitions(KalibreFramework PUBLIC KF_HAS_OWN_WINDOW_LINUX=1)
+        # Words measured as JUCE measured them: HarfBuzz itself on the font file Pango chose,
+        # at JUCE's step (DrawLinux.cpp's exactly); libpango1.0-dev brings these.
+        pkg_check_modules(KF_HARFBUZZ IMPORTED_TARGET harfbuzz pangoft2 fontconfig)
+        if(KF_HARFBUZZ_FOUND)
+            target_link_libraries(KalibreFramework PUBLIC PkgConfig::KF_HARFBUZZ)
+            target_compile_definitions(KalibreFramework PUBLIC KF_HAS_HARFBUZZ=1)
+        endif()
+        # The screens as JUCE found them (XRandR's outputs, kf::ui::screens), when its headers are there (libxrandr-dev).
+        pkg_check_modules(KF_XRANDR IMPORTED_TARGET xrandr)
+        if(KF_XRANDR_FOUND)
+            target_link_libraries(KalibreFramework PUBLIC PkgConfig::KF_XRANDR)
+            target_compile_definitions(KalibreFramework PUBLIC KF_HAS_XRANDR=1)
+        endif()
+    endif()
+endif()
+if(WIN32)
+    # kf::gpu's Direct3D 11 renderer (stage 5, layer 4, 0196); its shaders compiled when it starts.
+    target_sources(KalibreFramework PRIVATE Source/Framework/GpuD3D11.cpp)
+    target_link_libraries(KalibreFramework PUBLIC d3d11 d3dcompiler)
+    # Kalibre's own window on Windows (0197 layer 6): Win32, Direct2D and DirectWrite.
+    # Its screen reader through UI Automation; typing through IMM32; files through OLE.
+    target_sources(KalibreFramework PRIVATE Source/Framework/DrawWin.cpp Source/Framework/WindowWin.cpp Source/Framework/AccessWin.cpp
+                                             Source/Framework/NativeChildWin.cpp)
+    target_link_libraries(KalibreFramework PUBLIC d2d1 dwrite windowscodecs user32 gdi32 imm32 ole32 oleaut32 shell32 uiautomationcore)
+endif()
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+    # ALSA when its headers are there (libasound2-dev); JACK is loaded when needed (dlopen).
+    find_package(ALSA)
+    if(ALSA_FOUND)
+        target_link_libraries(KalibreFramework PUBLIC ALSA::ALSA)
+        target_compile_definitions(KalibreFramework PUBLIC KF_HAS_ALSA=1)
+    endif()
+    target_link_libraries(KalibreFramework PUBLIC ${CMAKE_DL_LIBS})
+endif()
+if(WIN32)
+    target_link_libraries(KalibreFramework PUBLIC ws2_32)   # kf's sockets (0199 layer 6), as JUCE's
+    target_link_libraries(KalibreFramework PUBLIC ole32 avrt winmm shell32 advapi32)   # advapi32: kf::system's processor name on Arm; Windows Media's Wmvcore.dll is loaded when needed
+endif()
 set_target_properties(KalibreFramework PROPERTIES POSITION_INDEPENDENT_CODE ON)
 if(CMAKE_CXX_COMPILER_ID MATCHES "Clang|GNU")
     target_compile_options(KalibreFramework PRIVATE -Wall -Wextra)
@@ -165,6 +325,21 @@ if(KALIBRE_BUILD_TESTS)
     add_executable(KalibreTests
         Tests/TestMain.cpp
         Tests/Framework/TestApart.cpp
+        Tests/Framework/TestAudioFormats.cpp
+        Tests/Framework/TestEvents.cpp
+        Tests/Framework/TestMidiBuffer.cpp
+        Tests/Framework/TestMidiMessage.cpp
+        Tests/Framework/TestAudioBuffer.cpp
+        Tests/Framework/TestGain.cpp
+        Tests/Framework/TestParameter.cpp
+        Tests/Framework/TestFiles.cpp
+        Tests/Framework/TestGraph.cpp
+        Tests/Framework/TestGpu.cpp
+        Tests/Framework/TestText.cpp
+        Tests/Framework/TestThreads.cpp
+        Tests/Framework/TestUi.cpp
+        Tests/Framework/TestWindow.cpp
+        Tests/Framework/TestXml.cpp
         Tests/TestTempo.cpp
         Tests/TestActivityLog.cpp
         Tests/TestEdit.cpp

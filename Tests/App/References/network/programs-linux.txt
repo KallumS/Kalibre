@@ -1,0 +1,66 @@
+start echo hello   world=1
+said hello world\n
+finished=1
+exit code=0
+start echo "a b"  c=1
+said "a b" c\n
+finished=1
+exit code=0
+start  echo leading=1
+said 
+finished=1
+exit code=255
+start no-such-program-for-kalibre-tests=1
+said 
+finished=1
+exit code=255
+start sh -c 'exit 3'=1
+said 3': 1: Syntax error: Unterminated quoted string\n
+finished=1
+exit code=2
+start with streams 3=1
+said out\nerr\n
+finished=1
+exit code=3
+running after=0
+start with streams 1=1
+said out\n
+finished=1
+exit code=3
+running after=0
+start with streams 2=1
+said err\n
+finished=1
+exit code=3
+running after=0
+start with streams 0=1
+said 
+finished=1
+exit code=3
+running after=0
+start big=1
+big's size=100000
+big's end kkkkkkkkkkkkkkkkkkkk
+exit code=0
+start parts=1
+part 0123456
+part 789abcd
+part efghij
+part 
+start slow=1
+running=1
+exit code while running=0
+not finished yet=0
+killed=1
+finished once killed=1
+exit code killed=0
+running killed=0
+start later=1
+exit code before its end=0
+finished later=1
+exit code at its end=4
+start nothing=0
+nothing running=0
+nothing killed=1
+nothing's exit code=0
+nothing read=0

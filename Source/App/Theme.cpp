@@ -1,15 +1,30 @@
+#include "Maths.h"
+#include "BuiltFor.h"   // KF_MAC, KF_WINDOWS, KF_LINUX (0199 layer 7)
 #include "Theme.h"
-#include "PluginClip.h"
+#include "Pen.h"
 
-#include <juce_audio_processors/juce_audio_processors.h>
+#include <optional>
+#include <unordered_map>
+#include "OwnTypes.h"
+#include "Uikf.h"
+#include "PluginWindow.h"
+#include "Editors.h"
+#include "Window.h"
+#if KF_MAC
+ #include "WindowMac.h"
+#elif KF_WINDOWS
+ #include "WindowWin.h"
+#elif KF_HAS_OWN_WINDOW_LINUX
+ #include "WindowLinux.h"
+#endif
 
 namespace kal::theme
 {
-using namespace juce;
 
 namespace
 {
 float textScale = 1.0f;
+void (*paletteWatcher)() = nullptr;
 }
 
 float scale() { return textScale; }
@@ -27,7 +42,7 @@ Colour reach (Colour fg, Colour bg, double ratio)
     float h = fg.getHue(), s = fg.getSaturation(), l = fg.getLightness();
     for (int i = 0; i < 200 && contrast (fg, bg) < ratio; ++i)
     {
-        l = jlimit (0.0f, 1.0f, l + (up ? 0.01f : -0.01f));
+        l = kf::limit (0.0f, 1.0f, l + (up ? 0.01f : -0.01f));
         fg = Colour::fromHSL (h, s, l, 1.0f);
     }
     return fg;
@@ -47,7 +62,7 @@ Palette build (const Spec& t)
     Palette p {};
     p.name = t.name;
     p.light = t.light;
-    auto grey = [&t] (float l, float satShare) { return Colour::fromHSL (t.hue, jlimit (0.0f, 1.0f, t.saturation * satShare), jlimit (0.0f, 1.0f, l), 1.0f); };
+    auto grey = [&t] (float l, float satShare) { return Colour::fromHSL (t.hue, kf::limit (0.0f, 1.0f, t.saturation * satShare), kf::limit (0.0f, 1.0f, l), 1.0f); };
     const float accentHue = t.accent.getHue();
     if (! t.light)
     {
@@ -87,7 +102,7 @@ Palette build (const Spec& t)
         p.armMidi = Colour (0xff7DB4E6);
     }
     p.accent = t.accent;
-    p.accentHover = t.accent.interpolatedWith (Colours::white, 0.15f);
+    p.accentHover = t.accent.interpolatedWith (Colour (0xffffffffu), 0.15f);   // toward white
     p.accentHeld = t.accent.darker (0.25f);
     p.warnText = t.warnText;
     // Every word 7:1 on what it sits on; things to see and grab 3:1 (0023's rule, every theme).
@@ -145,6 +160,146 @@ Colour fade (Colour c, float depth)
     return palettes()[(size_t) paletteNow].light ? c.interpolatedWith (ground, 0.9f * (1.0f - depth)) : c.withMultipliedBrightness (depth);
 }
 
+namespace
+{
+// A device's colour in the theme now, worked out once (deviceColour keeps them).
+Colour themedForDevice (Colour c)
+{
+    const auto& house = palettes().front();
+    const auto& now = palettes()[(size_t) paletteNow];
+    // Nothing is swapped for the theme's colour of the same name: a grey is a button's
+    // fill in one tool and words in another (Orchestration Helper writes its families in
+    // Kalibre's control grey), and Porcelain's light accent wants dark words where the
+    // ramp makes them light. The ramp keeps every pair as far apart as they were.
+    // The ramp: the house greys by brightness, each standing for the same in the theme now;
+    // past its ends, toward black and white (swapped in a light theme).
+    struct Stop { double y; Colour now; };
+    std::vector<Stop> ramp;
+    // Grounds and words only (not the ink on the accent, nor raised menus, which a
+    // light theme makes lighter than its ground), each one further from the ground
+    // than the last in the theme now too, so edges between them stay smooth.
+    const Colour Palette::* roles[] { &Palette::roll, &Palette::sunken, &Palette::lane, &Palette::ground,
+                                      &Palette::rule, &Palette::scrollGrab, &Palette::edge,
+                                      &Palette::textSecondary, &Palette::text, &Palette::playhead };
+    std::vector<Stop> all;
+    for (auto role : roles) all.push_back ({ luminance (house.*role), now.*role });
+    std::sort (all.begin(), all.end(), [] (const Stop& a, const Stop& b) { return a.y < b.y; });
+    ramp.push_back ({ 0.0, now.light ? Colour (0xffffffffu) : Colour (0xff000000u) });   // white, black
+    for (const auto& stop : all)
+    {
+        const double was = luminance (ramp.back().now), is = luminance (stop.now);
+        if (ramp.size() == 1 || (now.light ? is <= was : is >= was)) ramp.push_back (stop);
+    }
+    ramp.push_back ({ 1.0, now.light ? Colour (0xff000000u) : Colour (0xffffffffu) });
+
+    const double y = luminance (c);
+    size_t i = 1;
+    while (i + 1 < ramp.size() && ramp[i].y < y) ++i;
+    const auto& lo = ramp[i - 1];
+    const auto& hi = ramp[i];
+    const double t = hi.y > lo.y ? kf::limit (0.0, 1.0, (y - lo.y) / (hi.y - lo.y)) : 0.0;
+    const Colour grey = lo.now.interpolatedWith (hi.now, (float) t);
+    const double target = luminance (lo.now) + t * (luminance (hi.now) - luminance (lo.now));
+
+    // A colour: its hue, the house accent's yellow turned to the theme's accent, as bright as the ramp says.
+    float h, sat, l;
+    c.getHSL (h, sat, l);
+    const float chroma = (float) (std::max ({ c.getFloatRed(), c.getFloatGreen(), c.getFloatBlue() })
+                                - std::min ({ c.getFloatRed(), c.getFloatGreen(), c.getFloatBlue() }));
+    float dh = std::abs (h - house.accent.getHue());
+    dh = std::min (dh, 1.0f - dh);
+    // All the way or not at all: part of the way round the wheel is a hue neither
+    // chose (Reverberator's orange came out olive in Porcelain, on its way to blue).
+    // The family's highlights run from Kalibre's yellow to Reverberator's orange.
+    if (dh < 0.08f && sat >= 0.3f) h = now.accent.getHue();
+    float a = 0, b = 1;
+    for (int k = 0; k < 20; ++k)
+    {
+        const float m = (a + b) * 0.5f;
+        (luminance (Colour::fromHSL (h, sat, m, 1.0f)) < target ? a : b) = m;
+    }
+    const Colour tinted = Colour::fromHSL (h, sat, (a + b) * 0.5f, 1.0f);
+    // Greys (and near) are the ramp's own; colours keep theirs.
+    const float colourful = kf::limit (0.0f, 1.0f, (chroma - 0.05f) / 0.10f);
+    return grey.interpolatedWith (tinted, colourful).withAlpha (c.getAlpha());
+}
+
+struct DeviceColours
+{
+    int palette = -1;
+    std::unordered_map<std::uint32_t, std::uint32_t> made;
+    // In front of it, a table of the last colour met at each of 64K places (a frame
+    // meets the same few thousand over and over): most pixels found in one look.
+    std::vector<std::uint64_t> quick = std::vector<std::uint64_t> (65536, 0);
+    void fresh()
+    {
+        if (palette == paletteNow) return;
+        made.clear();
+        std::fill (quick.begin(), quick.end(), 0);
+        palette = paletteNow;
+    }
+    std::uint32_t get (std::uint32_t argb)   // opaque
+    {
+        const std::uint32_t slot = ((argb * 2654435761u) >> 16) & 0xffffu;
+        const std::uint64_t q = quick[slot];
+        if ((std::uint32_t) (q >> 32) == argb) return (std::uint32_t) q;
+        if (made.size() > 65536) made.clear();
+        std::uint32_t out;
+        if (auto it = made.find (argb); it != made.end()) out = it->second;
+        else made.emplace (argb, out = themedForDevice (Colour (argb)).getARGB());
+        quick[slot] = ((std::uint64_t) argb << 32) | out;
+        return out;
+    }
+};
+
+DeviceColours& deviceColourCache()
+{
+    // The message thread's (where devices draw); another thread has its own.
+    thread_local DeviceColours cache;
+    return cache;
+}
+} // namespace
+
+uint32_t deviceColourOpaque (uint32_t argb)
+{
+    auto& cache = deviceColourCache();
+    cache.fresh();
+    return cache.get (argb);
+}
+
+Colour deviceColour (Colour c)
+{
+    if (c.getAlpha() == 0) return c;
+    // Kept without their alpha, which stays as it was.
+    auto& cache = deviceColourCache();
+    cache.fresh();
+    return Colour (cache.get (c.getARGB() | 0xff000000u)).withAlpha (c.getAlpha());
+}
+
+void deviceColours (kf::draw::Image& image)
+{
+    if (! image.isValid()) return;
+    auto& cache = deviceColourCache();
+    cache.fresh();
+    std::uint32_t lastIn = 0, lastOut = 0;
+    for (auto& word : image.edit().pixels)
+    {
+        // Opaque (nearly all): the word as it is (0xAARRGGBB, premultiplied).
+        if ((word >> 24) == 0xffu)
+        {
+            if (word != lastIn) { lastIn = word; lastOut = cache.get (word); }
+            word = lastOut | 0xff000000u;
+            continue;
+        }
+        if ((word >> 24) == 0) continue;
+        uint8_t a, r, g, b;
+        kf::draw::unpremultiplied (word, a, r, g, b);
+        const std::uint32_t in = 0xff000000u | ((std::uint32_t) r << 16) | ((std::uint32_t) g << 8) | b;
+        if (in != lastIn) { lastIn = in; lastOut = cache.get (in); }
+        word = kf::draw::premultiplied (a, (uint8_t) ((lastOut >> 16) & 255), (uint8_t) ((lastOut >> 8) & 255), (uint8_t) (lastOut & 255));
+    }
+}
+
 Colour veil()
 {
     return palettes()[(size_t) paletteNow].light ? textSecondary.withAlpha (0.22f) : ink.withAlpha (0.45f);
@@ -158,7 +313,7 @@ Colour underWords (Colour c, float depth, Colour words)
 void usePalette (int index)
 {
     const auto& all = palettes();
-    index = jlimit (0, (int) all.size() - 1, index);
+    index = kf::limit (0, (int) all.size() - 1, index);
     paletteNow = index;
     const auto& p = all[(size_t) index];
     accent = p.accent; control = p.control; ground = p.ground; ink = p.ink;
@@ -169,22 +324,15 @@ void usePalette (int index)
     text = p.text; textSecondary = p.textSecondary; textOnRaised = p.textOnRaised; warnText = p.warnText; focusRing = p.focusRing;
     warn = p.warn; meterGreen = p.meterGreen; meterAmber = p.meterAmber;
     rowWhite = p.rowWhite; rowBlack = p.rowBlack; rowInScale = p.rowInScale; rowRoot = p.rowRoot;
-    // What JUCE draws, and every window, drawn again.
-    if (auto* look = dynamic_cast<LookAndFeel*> (&juce::LookAndFeel::getDefaultLookAndFeel())) look->useThemeColours();
-    auto& desktop = Desktop::getInstance();
-    for (int i = 0; i < desktop.getNumComponents(); ++i)
-        if (auto* comp = desktop.getComponent (i))
-        {
-            if (auto* w = dynamic_cast<ResizableWindow*> (comp)) w->setBackgroundColour (ground);
-            comp->sendLookAndFeelChange();
-            comp->repaint();
-        }
+    if (paletteWatcher != nullptr) paletteWatcher();
 }
-void setScale (float s) { textScale = jlimit (textSizes().front() / 100.0f, textSizes().back() / 100.0f, s); }
+
+void setPaletteWatcher (void (*watcher)()) { paletteWatcher = watcher; }
+void setScale (float s) { textScale = kf::limit (textSizes().front() / 100.0f, textSizes().back() / 100.0f, s); }
 
 double luminance (Colour c)
 {
-    auto lin = [] (uint8 v)
+    auto lin = [] (std::uint8_t v)
     {
         const auto s = v / 255.0;
         return s <= 0.04045 ? s / 12.92 : std::pow ((s + 0.055) / 1.055, 2.4);
@@ -199,143 +347,70 @@ double contrast (Colour a, Colour b)
     return (la + 0.05) / (lb + 0.05);
 }
 
-Font font (float points, bool bold)
-{
-    auto f = Font (FontOptions().withPointHeight (points * textScale));
-    return bold ? f.boldened() : f;
-}
+kf::draw::Font font (float points, bool bold) { return { points * textScale, bold }; }
 
-void drawFocusRing (Graphics& g, Rectangle<float> area, float radius)
+void drawFocusRing (Pen& g, kf::draw::Rect area, float radius)
 {
     g.setColour (focusRing);
     const auto w = (float) focusRingWidth;
     g.drawRoundedRectangle (area.reduced (w * 0.5f), radius, w);
 }
 
-String wrapTip (const String& text)
+kf::String wrapTip (const kf::String& text)
 {
-    StringArray lines;
-    for (auto& paragraph : StringArray::fromLines (text))
+    std::vector<kf::String> lines;
+    for (auto& paragraph : kf::fromLines (text))
     {
-        String line;
-        for (auto& word : StringArray::fromTokens (paragraph, " ", ""))
+        kf::String line;
+        for (auto& word : kf::fromTokens (paragraph, " ", ""))
         {
             if (line.isNotEmpty() && line.length() + 1 + word.length() > tooltipColumns)
             {
-                lines.add (line);
+                lines.push_back (line);
                 line.clear();
             }
             line << (line.isEmpty() ? "" : " ") << word;
         }
-        lines.add (line);
+        lines.push_back (line);
     }
-    return lines.joinIntoString ("\n");
+    return kf::join (lines, "\n");
 }
 
 //==============================================================================
-LookAndFeel::LookAndFeel() { useThemeColours(); }
-
-void LookAndFeel::useThemeColours()
+LookAndFeel::LookAndFeel()
 {
-    auto scheme = palettes()[(size_t) currentPalette()].light ? getLightColourScheme() : getDarkColourScheme();
-    scheme.setUIColour (ColourScheme::windowBackground, ground);
-    scheme.setUIColour (ColourScheme::widgetBackground, sunken);
-    scheme.setUIColour (ColourScheme::menuBackground, raised);
-    scheme.setUIColour (ColourScheme::outline, rule);
-    scheme.setUIColour (ColourScheme::defaultText, text);
-    scheme.setUIColour (ColourScheme::defaultFill, control);
-    scheme.setUIColour (ColourScheme::highlightedText, text);
-    scheme.setUIColour (ColourScheme::highlightedFill, rule);
-    scheme.setUIColour (ColourScheme::menuText, text);
-    setColourScheme (scheme);
-
-    setColour (ResizableWindow::backgroundColourId, ground);
-    setColour (DocumentWindow::textColourId, text);
-    setColour (TextButton::buttonColourId, control);
-    setColour (TextButton::buttonOnColourId, accent);
-    setColour (TextButton::textColourOffId, ink);
-    setColour (TextButton::textColourOnId, ink);
-    setColour (ToggleButton::textColourId, text);
-    setColour (ToggleButton::tickColourId, ink);
-    setColour (ToggleButton::tickDisabledColourId, edge);
-    setColour (Label::textColourId, text);
-    setColour (PopupMenu::backgroundColourId, raised);
-    setColour (PopupMenu::textColourId, text);
-    setColour (PopupMenu::headerTextColourId, textOnRaised);
-    setColour (PopupMenu::highlightedBackgroundColourId, rule);
-    setColour (PopupMenu::highlightedTextColourId, text);
-    setColour (TooltipWindow::backgroundColourId, raised);
-    setColour (TooltipWindow::textColourId, text);
-    setColour (TooltipWindow::outlineColourId, rule);
-    setColour (ScrollBar::thumbColourId, scrollGrab);
-    setColour (ScrollBar::trackColourId, sunken);
-    setColour (AlertWindow::backgroundColourId, raised);
-    setColour (AlertWindow::textColourId, text);
-    setColour (AlertWindow::outlineColourId, rule);
-    setColour (ComboBox::backgroundColourId, control);
-    setColour (ComboBox::textColourId, ink);
-    setColour (ComboBox::arrowColourId, ink);
-    setColour (ComboBox::outlineColourId, edge);
-    setColour (TextEditor::backgroundColourId, sunken);
-    setColour (TextEditor::textColourId, text);
-    setColour (TextEditor::outlineColourId, edge);
-    setColour (TextEditor::focusedOutlineColourId, focusRing);
-    setColour (TextEditor::highlightColourId, rule);
-    setColour (CaretComponent::caretColourId, text);
-    setColour (Slider::thumbColourId, control);
-    setColour (Slider::trackColourId, rule);
-    setColour (Slider::backgroundColourId, sunken);
-    setColour (Slider::textBoxTextColourId, text);
-    setColour (Slider::textBoxBackgroundColourId, sunken);
-    setColour (Slider::textBoxOutlineColourId, rule);
-    setColour (Slider::rotarySliderFillColourId, control);
-    setColour (Slider::rotarySliderOutlineColourId, rule);
-    setColour (ListBox::backgroundColourId, sunken);
-    setColour (ListBox::outlineColourId, rule);
-    setColour (ListBox::textColourId, text);
-    setColour (TreeView::backgroundColourId, sunken);
-    setColour (TreeView::selectedItemBackgroundColourId, rule);
-    setColour (TableHeaderComponent::backgroundColourId, raised);
-    setColour (TableHeaderComponent::textColourId, text);
-    setColour (TableHeaderComponent::outlineColourId, rule);
-    setColour (TabbedButtonBar::tabOutlineColourId, rule);
-    setColour (TabbedButtonBar::frontOutlineColourId, rule);
-    setColour (FileTreeComponent::highlightColourId, rule);
-    setColour (DirectoryContentsDisplayComponent::highlightColourId, rule);
-    setColour (DirectoryContentsDisplayComponent::textColourId, text);
-    setColour (ProgressBar::backgroundColourId, sunken);
-    setColour (ProgressBar::foregroundColourId, control);
+    kf::ui::setLook (this);
+    // Kalibre's words are measured by the system's own (Core Text, DirectWrite, Pango:
+    // what Kalibre's windows draw them with, 0199 layer 7, piece 6, step 8).
+    kf::draw::setMeasurer (&kf::draw::systemMeasurer());
 }
 
-Font LookAndFeel::getTextButtonFont (TextButton&, int) { return font(); }
-Font LookAndFeel::getLabelFont (Label& l) { return l.getFont().withHeight (l.getFont().getHeight()); }
-
-int LookAndFeel::getTextButtonWidthToFitText (TextButton& b, int buttonHeight)
+LookAndFeel::~LookAndFeel()
 {
-    const auto w = GlyphArrangement::getStringWidthInt (font(), b.getButtonText());
-    return jmax (buttonHeight, w + 2 * px (buttonPadding));
+    if (kf::ui::look() == this) kf::ui::setLook (nullptr);
 }
 
-void LookAndFeel::drawButtonBackground (Graphics& g, Button& b, const Colour& base, bool highlighted, bool down)
+// A button (0197 layer 4): rounded, its fill the theme's control (the accent, or its own
+// colour, when on; a second "on" colour in its right half), lighter under the pointer and
+// darker held; its words centred, smaller in a short button.
+void LookAndFeel::drawButton (kf::draw::Canvas& c, const kf::ui::Button& b, bool highlighted, bool down)
 {
+    Pen g (c);
     const auto on = b.getToggleState();
-    // A button may have an "on" colour of its own (an armed track's, decision 0064).
-    const auto own = b.getProperties()["onColour"];
-    const bool ownOn = on && ! own.isVoid();
-    const auto onFill = ownOn ? Colour ((uint32) (int64) own) : accent;
-    auto fill = on ? onFill : (base == findColour (TextButton::buttonColourId) ? control : base);
+    const bool ownOn = on && b.onFill.has_value();
+    const auto onFill = ownOn ? Colour (b.onFill->argb) : accent;
+    auto fill = on ? onFill : control;
     if (! b.isEnabled()) fill = rule;
     else if (down) fill = on ? (ownOn ? onFill.darker (0.2f) : accentHeld) : controlHeld;
-    else if (highlighted) fill = on ? (ownOn ? onFill.brighter (0.08f) : accentHover) : (fill == control ? controlHover : fill.brighter (0.1f));
+    else if (highlighted) fill = on ? (ownOn ? onFill.brighter (0.08f) : accentHover) : controlHover;
 
-    const auto area = b.getLocalBounds().toFloat().reduced (1.0f);
-    const auto radius = jmin (cornerRadius, area.getHeight() * 0.3f);
+    const auto area = kf::draw::Rect (0.0f, 0.0f, (float) b.getWidth(), (float) b.getHeight()).reduced (1.0f);
+    const auto radius = kf::smallest (cornerRadius, area.getHeight() * 0.3f);
     g.setColour (fill);
     g.fillRoundedRectangle (area, radius);
-    // A second "on" colour fills the right half (armed for audio and MIDI, decision 0065).
-    if (const auto second = b.getProperties()["onColour2"]; ownOn && ! second.isVoid() && b.isEnabled())
+    if (ownOn && b.onFillRight.has_value() && b.isEnabled())
     {
-        Colour two ((uint32) (int64) second);
+        Colour two (b.onFillRight->argb);
         if (down) two = two.darker (0.2f); else if (highlighted) two = two.brighter (0.08f);
         g.saveState();
         g.reduceClipRegion (area.withLeft (area.getCentreX()).toNearestInt());
@@ -343,233 +418,507 @@ void LookAndFeel::drawButtonBackground (Graphics& g, Button& b, const Colour& ba
         g.fillRoundedRectangle (area, radius);
         g.restoreState();
     }
-    if (b.hasKeyboardFocus (false)) drawFocusRing (g, area, radius);
-}
+    if (b.hasKeyboardFocus()) drawFocusRing (g, area, radius);
 
-void LookAndFeel::drawButtonText (Graphics& g, TextButton& b, bool, bool)
-{
-    const auto f = font (b.getHeight() < px (24) ? smallPoints : bodyPoints);
-    g.setFont (f);
+    g.setFont (font (b.getHeight() < px (24) ? smallPoints : bodyPoints));
     g.setColour (b.isEnabled() ? ink : edge);
-    const auto area = b.getLocalBounds();
-    g.drawText (b.getButtonText(), area.reduced (2, 0), Justification::centred, true);
-    // No bar under a chosen button's label: the user didn't want it (16 November).
+    g.drawText (b.getButtonText(), kf::draw::IntRect (0, 0, b.getWidth(), b.getHeight()).reduced (2, 0), kf::draw::centred, true);
 }
 
-void LookAndFeel::drawTickBox (Graphics& g, Component& c, float x, float y, float w, float h, bool ticked, bool enabled,
-                               bool highlighted, bool)
+float LookAndFeel::buttonWidth (const kf::ui::Button& b, float height)
 {
-    Rectangle<float> box (x, y, w, h);
+    const auto w = kf::draw::textWidthInt (b.getButtonText(), drawFont());
+    return (float) kf::largest (kf::roundToInt (height), w + 2 * px (buttonPadding));
+}
+
+// A tick box (0197 layer 4): a rounded square, the accent with a tick when ticked; its
+// words beside it.
+void LookAndFeel::drawTickBox (kf::draw::Canvas& c, const kf::ui::TickBox& b, bool highlighted, bool)
+{
+    Pen g (c);
+    const auto w = (float) kf::smallest (px (16), b.getHeight() - 4), h = w;
+    kf::draw::Rect box (2.0f, ((float) b.getHeight() - w) * 0.5f, w, h);
+    const bool ticked = b.getToggleState(), enabled = b.isEnabled();
     g.setColour (ticked ? accent : (highlighted ? frameHover : sunken));
     g.fillRoundedRectangle (box, 3.0f);
     g.setColour (ticked ? accentHeld : edge);
     g.drawRoundedRectangle (box.reduced (0.5f), 3.0f, 1.0f);
     if (ticked)
     {
-        Path p;
+        kf::draw::Shape p;
         p.startNewSubPath (box.getX() + w * 0.22f, box.getCentreY());
         p.lineTo (box.getX() + w * 0.43f, box.getBottom() - h * 0.25f);
         p.lineTo (box.getRight() - w * 0.2f, box.getY() + h * 0.25f);
         g.setColour (enabled ? ink : edge);
-        g.strokePath (p, PathStrokeType (2.0f));
+        g.strokePath (p, kf::draw::Stroke (2.0f));
     }
-    if (c.hasKeyboardFocus (false)) drawFocusRing (g, box.expanded (3.0f), 4.0f);
-}
-
-void LookAndFeel::drawToggleButton (Graphics& g, ToggleButton& b, bool highlighted, bool down)
-{
-    const auto boxSize = (float) jmin (px (16), b.getHeight() - 4);
-    drawTickBox (g, b, 2.0f, ((float) b.getHeight() - boxSize) * 0.5f, boxSize, boxSize, b.getToggleState(), b.isEnabled(),
-                 highlighted, down);
-    g.setColour (b.isEnabled() ? text : textSecondary);
+    if (b.hasKeyboardFocus()) drawFocusRing (g, box.expanded (3.0f), 4.0f);
+    g.setColour (enabled ? text : textSecondary);
     g.setFont (font());
-    g.drawFittedText (b.getButtonText(), b.getLocalBounds().withTrimmedLeft (roundToInt (boxSize) + 8), Justification::centredLeft, 1);
+    g.drawFittedText (b.getButtonText(), kf::draw::IntRect (0, 0, b.getWidth(), b.getHeight()).withTrimmedLeft (kf::roundToInt (w) + 8),
+                      kf::draw::centredLeft, 1);
 }
 
-Font LookAndFeel::getPopupMenuFont() { return font(); }
+// ---- the drawn menu (0199 layer 5) ----
 
-void LookAndFeel::drawPopupMenuBackgroundWithOptions (Graphics& g, int w, int h, const PopupMenu::Options&)
+namespace
 {
+// A menu item's words fit its height: the font at most the height over 1.3.
+kf::draw::Font menuFontFor (kf::draw::Font f, float height)
+{
+    return kf::draw::heightOf (f) > height / 1.3f ? kf::draw::ofHeight (height / 1.3f, f) : f;
+}
+} // namespace
+
+// An item: as high as asked (else 1.3 times its font), as wide as its words and twice its
+// height. A separator: 50 wide, a tenth of the height asked (else 10).
+kf::draw::Point LookAndFeel::menuItemSize (const kf::String& measured, bool separator, int standardHeight)
+{
+    const bool asked = standardHeight > 0;
+    if (separator) return { 50.0f, (float) (asked ? standardHeight / 10 : 10) };
+    const auto f = asked ? menuFontFor (font(), (float) standardHeight) : font();
+    const int h = asked ? standardHeight : kf::roundToInt (kf::draw::heightOf (f) * 1.3f);
+    return { (float) (kf::draw::textWidthInt (measured, f) + h * 2), (float) h };
+}
+
+// A heading: an item's size, half again as high and a quarter wider (in whole points).
+kf::draw::Point LookAndFeel::menuHeaderSize (const kf::String& t)
+{
+    const auto item = menuItemSize (t, false, -1);
+    const int w = (int) item.x, h = (int) item.y;
+    return { (float) (w + w / 4), (float) (h + h / 2) };
+}
+
+int LookAndFeel::menuBorder() { return 2; }
+int LookAndFeel::menuColumnGap() { return 0; }
+
+void LookAndFeel::drawMenuBackground (kf::draw::Canvas& c, float w, float h)
+{
+    Pen g (c);
     g.fillAll (raised);
     g.setColour (rule);
-    g.drawRect (0, 0, w, h, 1);
+    g.drawRect (kf::draw::IntRect (0, 0, (int) w, (int) h), 1);
 }
 
-Font LookAndFeel::getMenuBarFont (MenuBarComponent&, int, const String&) { return font(); }
-
-void LookAndFeel::drawMenuBarBackground (Graphics& g, int w, int h, bool, MenuBarComponent&)
+// The tick: a check mark of eight points (a short stroke down and a long one up, each a
+// little over a unit thick, as the kept pictures of the menus show it), fitted twice as
+// wide as it's high.
+kf::draw::Shape tickShape (float height)
 {
+    static const float points[][2] = { { 6.3381500244140625f, 4.647398948669434f }, { 7.74855375289917f, 3.94219708442688f },
+                                       { 9.71965217590332f, 7.884394645690918f }, { 8.309248924255371f, 7.884394645690918f },
+                                       { 12.251445770263672f, -2.980232238769531e-07f }, { 13.661849975585938f, 0.7052014470100403f },
+                                       { 9.014450073242188f, 10.0f }, { 6.3381500244140625f, 4.647398948669434f } };
+    kf::draw::Shape tick;
+    tick.startNewSubPath (points[0][0], points[0][1]);
+    for (size_t i = 1; i < std::size (points); ++i) tick.lineTo (points[i][0], points[i][1]);
+    tick.closeSubPath();
+    tick.scaleToFit ({ 0, 0, height * 2.0f, height }, true);
+    return tick;
+}
+
+// An item: a separator a faint line across its middle; else lit (when it can be chosen)
+// with the theme's rule, greyed at half; a tick before its words when ticked, an arrow
+// at its right when it opens a submenu, and its keys' words at its right.
+void LookAndFeel::drawMenuItem (kf::draw::Canvas& c, kf::draw::Rect a, const kf::ui::Menu::Item& item, bool highlighted, bool hasSubMenu)
+{
+    Pen g (c);
+    const kf::draw::IntRect area ((int) a.x, (int) a.y, (int) a.w, (int) a.h);
+    if (item.isSeparator())
+    {
+        auto r = area.reduced (5, 0);
+        r.removeFromTop (kf::roundToInt (((float) r.getHeight() * 0.5f) - 0.5f));
+        g.setColour (text.withAlpha (0.3f));
+        g.fillRect (r.removeFromTop (1));
+        return;
+    }
+    const auto textColour = item.coloured ? Colour (item.colour) : text;
+    auto r = area.reduced (1);
+    if (highlighted && item.enabled)
+    {
+        g.setColour (rule);
+        g.fillRect (r);
+        g.setColour (text);
+    }
+    else
+        g.setColour (textColour.withMultipliedAlpha (item.enabled ? 1.0f : 0.5f));
+    r.reduce (kf::smallest (5, area.getWidth() / 20), 0);
+    const auto maxFontHeight = (float) r.getHeight() / 1.3f;
+    const auto f = menuFontFor (font(), (float) r.getHeight());
+    g.setFont (f);
+    const auto iconArea = r.removeFromLeft (kf::roundToInt (maxFontHeight)).toFloat();
+    if (item.ticked)
+    {
+        auto tick = tickShape (1.0f);
+        // The tick fitted, its shape kept, to the icon's place less a fifth each side.
+        const auto box = iconArea.reduced (iconArea.getWidth() / 5, 0);
+        tick.applyTransform (tick.transformToFit (box, true));
+        g.fillPath (tick);
+    }
+    if (hasSubMenu)
+    {
+        const auto arrowH = 0.6f * kf::draw::ascentOf (font());
+        const auto x = (float) r.removeFromRight ((int) arrowH).getX();
+        const auto halfH = (float) r.getCentreY();
+        kf::draw::Shape path;
+        path.startNewSubPath (x, halfH - arrowH * 0.5f);
+        path.lineTo (x + arrowH * 0.6f, halfH);
+        path.lineTo (x, halfH + arrowH * 0.5f);
+        g.strokePath (path, kf::draw::Stroke (2.0f));
+    }
+    r.removeFromRight (3);
+    g.drawFittedText (item.text, r, kf::draw::centredLeft, 1);
+    if (item.keys.isNotEmpty())
+    {
+        // The keys' words three quarters of the item's, at its right.
+        g.setFont (kf::draw::ofHeight (kf::draw::heightOf (f) * 0.75f, f));
+        g.drawText (item.keys, r, kf::draw::centredRight, true);
+    }
+}
+
+void LookAndFeel::drawMenuHeader (kf::draw::Canvas& c, kf::draw::Rect a, const kf::String& t)
+{
+    Pen g (c);
+    g.setFont (font (bodyPoints, true));   // the menu's font, bold
+    g.setColour (textOnRaised);
+    g.drawFittedText (t, (int) a.x + 12, (int) a.y, (int) a.w - 16, (int) (a.h * 0.8f), kf::draw::bottomLeft, 1);
+}
+
+void LookAndFeel::drawMenuScrollArrow (kf::draw::Canvas& c, kf::draw::Rect a, bool up)
+{
+    Pen g (c);
+    // A band of the menu's colour, see-through, and a triangle the way it scrolls.
+    g.setColour (raised.withAlpha (0.8f));
+    g.fillRect (a.x + 1.0f, a.y + 1.0f, a.w - 2.0f, a.h - 2.0f);
+    const auto hw = a.x + a.w * 0.5f, arrowW = a.h * 0.3f;
+    const auto y1 = a.y + a.h * (up ? 0.6f : 0.3f), y2 = a.y + a.h * (up ? 0.3f : 0.6f);
+    kf::draw::Shape p;
+    p.addTriangle (hw - arrowW, y1, hw + arrowW, y1, hw, y2);
+    g.setColour (text.withAlpha (0.5f));
+    g.fillPath (p);
+}
+
+void LookAndFeel::drawFileBrowserRow (kf::draw::Canvas& c, float w, float h, const kf::String& filename, const kf::String& size,
+                                      const kf::String& time, bool isDirectory, bool chosen)
+{
+    kf::ui::Look::drawFileBrowserRowPlain (c, w, h, filename, size, time, isDirectory, chosen, rule, text, textOnRaised, text);
+}
+
+kf::draw::Colour LookAndFeel::fileBrowserArrow() { return text; }
+
+void LookAndFeel::drawFileChooserHeader (kf::draw::Canvas& c, kf::draw::Rect area, const kf::String& title, const kf::String& instructions)
+{
+    kf::ui::Look::drawFileChooserHeaderPlain (c, area, title, instructions, text);
+}
+
+// The menu bar (Windows and Linux): a name as wide as its words and the bar's height; the
+// bar the theme's ground with a rule under it; a name raised under the pointer or open.
+int LookAndFeel::menuBarItemWidth (const kf::String& t, int barHeight)
+{
+    return kf::draw::textWidthInt (t, drawFont()) + barHeight;
+}
+
+void LookAndFeel::drawMenuBarBackground (kf::draw::Canvas& c, float w, float h, bool)
+{
+    Pen g (c);
     g.fillAll (ground);
     g.setColour (rule);
-    g.fillRect (0, h - 1, w, 1);
+    g.fillRect (0, (int) h - 1, (int) w, 1);
 }
 
-void LookAndFeel::drawMenuBarItem (Graphics& g, int w, int h, int, const String& t, bool over, bool open, bool,
-                                   MenuBarComponent& bar)
+void LookAndFeel::drawMenuBarItem (kf::draw::Canvas& c, float w, float h, int, const kf::String& t, bool over, bool open, bool)
 {
+    Pen g (c);
     if (open || over)
     {
         g.setColour (raised);
-        g.fillRect (0, 0, w, h - 1);
+        g.fillRect (0, 0, (int) w, (int) h - 1);
     }
     g.setColour (text);
-    g.setFont (getMenuBarFont (bar, 0, t));
-    g.drawFittedText (t, 0, 0, w, h, Justification::centred, 1);
+    g.setFont (font());
+    g.drawFittedText (t, kf::draw::IntRect (0, 0, (int) w, (int) h), kf::draw::centred, 1);
 }
 
-static TextLayout layoutTip (const String& t)
+// A question's window (0197 layer 6): the title 18 high and bold, the message 16, a
+// field's label 14, its buttons 40 high; the theme's colours.
+kf::ui::QuestionStyle LookAndFeel::questionStyle()
 {
-    AttributedString s;
-    s.setJustification (Justification::topLeft);
-    s.append (t, font(), text);
-    TextLayout layout;
-    layout.createLayoutWithBalancedLineLengths (s, 10000.0f);
-    return layout;
+    kf::ui::QuestionStyle s;
+    s.titleHeight = 18.0f;
+    s.messageHeight = 16.0f;
+    s.labelHeight = 14.0f;
+    s.message = kf::draw::ofHeight (s.messageHeight);
+    s.title = kf::draw::ofHeight (s.titleHeight, { 0.0f, true });
+    s.label = kf::draw::ofHeight (s.labelHeight);
+    s.background = raised;
+    s.text = text;
+    s.outline = rule;
+    s.fieldOutline = edge;
+    s.buttonHeight = 40.0f;
+    return s;
 }
 
-Rectangle<int> LookAndFeel::getTooltipBounds (const String& tip, Point<int> pos, Rectangle<int> parent)
+// A tip, never wrapped (wrapTip breaks its lines): a line at each new line, each the font's
+// height below the last, as wide as its words without the spaces after them; the whole as
+// wide as its widest line and as high as its lines with words in, the union of their
+// areas: begun from the first line's, then each joined on, where a line of nothing is left
+// out but for the first, kept until a line with words comes (so a tip of spaces alone is a
+// line high, and none wide).
+TipLayout layOutTip (const kf::String& t)
 {
-    const auto layout = layoutTip (tip);
-    const auto w = (int) std::ceil (layout.getWidth()) + 20;
-    const auto h = (int) std::ceil (layout.getHeight()) + 12;
-    return Rectangle<int> (pos.x > parent.getCentreX() ? pos.x - (w + 12) : pos.x + 24,
-                           pos.y > parent.getCentreY() ? pos.y - (h + 6) : pos.y + 6, w, h).constrainedWithin (parent);
+    TipLayout out;
+    const auto f = font();
+    const auto ascent = kf::draw::ascentOf (f), lineHeight = kf::draw::heightOf (f), descent = lineHeight - ascent;
+    auto lines = kf::fromTokens (t, "\n", "");
+    if (! lines.empty() && lines.back().isEmpty() && t.endsWith ("\n")) lines.pop_back();
+    if (t.isEmpty()) lines.clear();
+    float baseline = ascent;
+    std::optional<kf::draw::Rect> bounds;
+    for (size_t i = 0; i < lines.size(); ++i)
+    {
+        const auto words = lines[i].trimEnd();
+        const auto top = baseline - ascent, bottom = baseline + descent;
+        const kf::draw::Rect line { 0.0f, top, words.isEmpty() ? 0.0f : kf::draw::textWidth (words, f), bottom - top };
+        out.lines.push_back ({ lines[i], line });
+        const auto nextTop = baseline + descent;
+        baseline = nextTop + ascent;
+        // An empty area adds nothing; joined to an empty one, the other.
+        bounds = bounds ? bounds->getUnion (line) : line;
+    }
+    if (bounds)
+    {
+        out.width = bounds->w;
+        out.height = bounds->h;
+    }
+    return out;
 }
 
-void LookAndFeel::drawTooltip (Graphics& g, const String& t, int w, int h)
+// The same tip in a window of Kalibre's own (0197 layer 6): laid out by the same rules, drawn on its canvas.
+kf::draw::Point LookAndFeel::tipSize (const kf::String& tip)
 {
-    const auto bounds = Rectangle<int> (w, h).toFloat();
+    const auto layout = layOutTip (tip);
+    return { std::ceil (layout.width) + 20.0f, std::ceil (layout.height) + 12.0f };
+}
+
+void LookAndFeel::drawTip (kf::draw::Canvas& c, const kf::String& t, kf::draw::Rect area)
+{
+    Pen g (c);
+    const auto bounds = kf::draw::Rect (area.x, area.y, area.w, area.h);
     g.setColour (raised);
     g.fillRoundedRectangle (bounds, 4.0f);
     g.setColour (rule);
     g.drawRoundedRectangle (bounds.reduced (0.5f), 4.0f, 1.0f);
-    layoutTip (t).draw (g, bounds.reduced (10.0f, 6.0f));
+    g.setColour (text);
+    g.setFont (font());
+    for (const auto& line : layOutTip (t).lines)
+        c.drawText (line.words, { area.x + 10.0f, area.y + 6.0f + line.area.y, area.w - 20.0f, line.area.h }, kf::draw::Justify::centredLeft, false);
 }
 
-void LookAndFeel::drawScrollbar (Graphics& g, ScrollBar&, int x, int y, int w, int h, bool vertical,
-                                 int thumbStart, int thumbSize, bool over, bool down)
+// A slider (0197 layer 4): a thin sunken rail and a rounded thumb with a line across it,
+// the accent while held. A knob: an arc, filled from its start (a pan knob's from the
+// middle) to its value, and a line to it.
+void LookAndFeel::drawLinearSlider (kf::draw::Canvas& c, const kf::ui::Slider& s, kf::draw::Rect a, float pos)
 {
-    g.setColour (sunken);
-    g.fillRect (x, y, w, h);
-    const auto thumb = vertical ? Rectangle<int> (x, thumbStart, w, thumbSize) : Rectangle<int> (thumbStart, y, thumbSize, h);
-    g.setColour (down ? control : (over ? edge : scrollGrab));
-    g.fillRoundedRectangle (thumb.toFloat().reduced (2.0f), 3.0f);
-}
-
-void LookAndFeel::drawCornerResizer (Graphics& g, int w, int h, bool over, bool dragging)
-{
-    g.setColour (dragging || over ? control : edge);
-    for (float i = 0.3f; i < 1.0f; i += 0.3f)
-        g.drawLine ((float) w * i, (float) h, (float) w, (float) h * i, 1.5f);
-}
-
-void LookAndFeel::drawStretchableLayoutResizerBar (Graphics& g, int w, int h, bool vertical, bool over, bool dragging)
-{
-    g.fillAll (ground);
-    g.setColour (dragging ? control : (over ? edge : rule));
-    if (vertical) g.fillRect (w / 2 - 1, 0, 2, h);
-    else g.fillRect (0, h / 2 - 1, w, 2);
-    // A grip in the middle, so it reads as something to drag.
-    g.setColour (dragging || over ? control : edge);
-    const auto c = Point<float> ((float) w * 0.5f, (float) h * 0.5f);
-    for (int i = -1; i <= 1; ++i)
-        g.fillEllipse (Rectangle<float> (3.0f, 3.0f).withCentre (vertical ? c.translated (0, (float) i * 6) : c.translated ((float) i * 6, 0)));
-}
-
-void LookAndFeel::drawComboBox (Graphics& g, int w, int h, bool down, int, int, int, int, ComboBox& box)
-{
-    const auto area = Rectangle<int> (w, h).toFloat().reduced (1.0f);
-    const auto radius = jmin (cornerRadius, area.getHeight() * 0.3f);
-    g.setColour (down ? controlHeld : (box.isMouseOver (true) ? controlHover : control));
-    g.fillRoundedRectangle (area, radius);
-    Path arrow;
-    const auto ax = area.getRight() - 12.0f, ay = area.getCentreY();
-    arrow.addTriangle (ax - 4.0f, ay - 2.0f, ax + 4.0f, ay - 2.0f, ax, ay + 3.0f);
-    g.setColour (ink);
-    g.fillPath (arrow);
-    if (box.hasKeyboardFocus (true)) drawFocusRing (g, area, radius);
-}
-
-Font LookAndFeel::getComboBoxFont (ComboBox& b) { return font (b.getHeight() < px (24) ? smallPoints : bodyPoints); }
-
-void LookAndFeel::positionComboBoxText (ComboBox& box, Label& label)
-{
-    label.setBounds (4, 0, box.getWidth() - 22, box.getHeight());
-    label.setFont (getComboBoxFont (box));
-    label.setColour (Label::textColourId, ink);
-}
-
-void LookAndFeel::drawLinearSlider (Graphics& g, int x, int y, int w, int h, float pos, float, float,
-                                    Slider::SliderStyle style, Slider& s)
-{
-    const bool vertical = style == Slider::LinearVertical;
-    const auto r = Rectangle<int> (x, y, w, h).toFloat();
+    Pen g (c);
+    const bool vertical = s.isVertical();
+    const auto r = kf::draw::IntRect ((int) a.x, (int) a.y, (int) a.w, (int) a.h).toFloat();
     const float track = 4.0f;
-    auto rail = vertical ? Rectangle<float> (track, r.getHeight()).withCentre (r.getCentre())
-                         : Rectangle<float> (r.getWidth(), track).withCentre (r.getCentre());
+    auto rail = vertical ? kf::draw::Rect (track, r.getHeight()).withCentre (r.getCentre())
+                         : kf::draw::Rect (r.getWidth(), track).withCentre (r.getCentre());
     g.setColour (sunken);
     g.fillRoundedRectangle (rail, 2.0f);
     g.setColour (edge);
     g.drawRoundedRectangle (rail, 2.0f, 1.0f);
-    const float thumbLong = 10.0f, thumbShort = vertical ? jmin (r.getWidth(), 22.0f) : jmin (r.getHeight(), 18.0f);
-    auto thumb = vertical ? Rectangle<float> (thumbShort, thumbLong).withCentre ({ r.getCentreX(), pos })
-                          : Rectangle<float> (thumbLong, thumbShort).withCentre ({ pos, r.getCentreY() });
+    const float thumbLong = 10.0f, thumbShort = vertical ? kf::smallest (r.getWidth(), 22.0f) : kf::smallest (r.getHeight(), 18.0f);
+    auto thumb = vertical ? kf::draw::Rect (thumbShort, thumbLong).withCentre ({ r.getCentreX(), pos })
+                          : kf::draw::Rect (thumbLong, thumbShort).withCentre ({ pos, r.getCentreY() });
     const bool held = s.isMouseButtonDown();
-    g.setColour (held ? accent : (s.isMouseOver() ? controlHover : control));
+    g.setColour (held ? accent : (s.isOver() ? controlHover : control));
     g.fillRoundedRectangle (thumb, 3.0f);
     g.setColour (ink);
     if (vertical) g.fillRect (thumb.withSizeKeepingCentre (thumb.getWidth() - 6.0f, 1.5f));
     else g.fillRect (thumb.withSizeKeepingCentre (1.5f, thumb.getHeight() - 6.0f));
-    if (s.hasKeyboardFocus (false)) drawFocusRing (g, thumb.expanded (3.0f), 4.0f);
+    if (s.hasKeyboardFocus()) drawFocusRing (g, thumb.expanded (3.0f), 4.0f);
 }
 
-void LookAndFeel::drawRotarySlider (Graphics& g, int x, int y, int w, int h, float pos, float start, float end, Slider& s)
+void LookAndFeel::drawRotarySlider (kf::draw::Canvas& canvas, const kf::ui::Slider& s, kf::draw::Rect a, float pos, float start, float end)
 {
-    const auto r = Rectangle<int> (x, y, w, h).toFloat().reduced (3.0f);
-    const auto size = jmin (r.getWidth(), r.getHeight());
+    Pen g (canvas);
+    const auto r = kf::draw::IntRect ((int) a.x, (int) a.y, (int) a.w, (int) a.h).toFloat().reduced (3.0f);
+    const auto size = kf::smallest (r.getWidth(), r.getHeight());
     const auto c = r.getCentre();
     const auto radius = size * 0.5f;
     const auto angle = start + pos * (end - start);
-    Path back;
-    back.addCentredArc (c.x, c.y, radius - 2.0f, radius - 2.0f, 0.0f, start, end, true);
+    kf::draw::Shape back;
+    back.addCentredArc (c.x, c.y, radius - 2.0f, radius - 2.0f, start, end, true);
     g.setColour (rule);
-    g.strokePath (back, PathStrokeType (3.0f, PathStrokeType::curved, PathStrokeType::rounded));
+    g.strokePath (back, kf::draw::Stroke (3.0f, kf::draw::Stroke::Joint::Curved, kf::draw::Stroke::End::Rounded));
     // A pan knob fills from the centre.
     const bool centred = s.getMinimum() < 0 && s.getMaximum() > 0;
     const float from = centred ? (start + end) * 0.5f : start;
-    Path value;
-    value.addCentredArc (c.x, c.y, radius - 2.0f, radius - 2.0f, 0.0f, jmin (from, angle), jmax (from, angle), true);
+    kf::draw::Shape value;
+    value.addCentredArc (c.x, c.y, radius - 2.0f, radius - 2.0f, kf::smallest (from, angle), kf::largest (from, angle), true);
     g.setColour (s.isMouseButtonDown() ? accent : control);
-    g.strokePath (value, PathStrokeType (3.0f, PathStrokeType::curved, PathStrokeType::rounded));
+    g.strokePath (value, kf::draw::Stroke (3.0f, kf::draw::Stroke::Joint::Curved, kf::draw::Stroke::End::Rounded));
     g.setColour (text);
     g.drawLine (c.x, c.y, c.x + (radius - 5.0f) * std::sin (angle), c.y - (radius - 5.0f) * std::cos (angle), 2.0f);
-    if (s.hasKeyboardFocus (false)) drawFocusRing (g, r.withSizeKeepingCentre (size + 4, size + 4), size * 0.5f);
+    if (s.hasKeyboardFocus()) drawFocusRing (g, r.withSizeKeepingCentre (size + 4, size + 4), size * 0.5f);
 }
 
-Label* LookAndFeel::createSliderTextBox (Slider& s)
+// A slider's value in its box, small, centred, inside 5 and 1 of its edges; greyed at half.
+void LookAndFeel::drawSliderValue (kf::draw::Canvas& c, const kf::ui::Slider& s, kf::draw::Rect box, const kf::String& words)
 {
-    auto* l = LookAndFeel_V4::createSliderTextBox (s);
-    l->setFont (font (smallPoints));
-    l->setColour (Label::textColourId, text);
-    l->setColour (Label::backgroundColourId, Colours::transparentBlack);
-    l->setColour (Label::outlineColourId, Colours::transparentBlack);
-    return l;
+    Pen g (c);
+    const auto f = font (smallPoints);
+    g.setColour (text.withMultipliedAlpha (s.isEnabled() ? 1.0f : 0.5f));
+    g.setFont (f);
+    const auto area = kf::draw::IntRect ((int) box.x, (int) box.y, (int) box.w, (int) box.h).reduced (5, 1);
+    g.drawFittedText (words, area, kf::draw::centred, kf::largest (1, (int) ((float) area.getHeight() / kf::draw::heightOf (f))), 0.0f);
 }
 
-void LookAndFeel::fillTextEditorBackground (Graphics& g, int w, int h, TextEditor&)
+// A combo box: rounded like a button, a small triangle at its right.
+void LookAndFeel::drawComboBox (kf::draw::Canvas& c, const kf::ui::ComboBox& box, bool down)
 {
+    Pen g (c);
+    const auto area = kf::draw::IntRect (box.getWidth(), box.getHeight()).toFloat().reduced (1.0f);
+    const auto radius = kf::smallest (cornerRadius, area.getHeight() * 0.3f);
+    g.setColour (down ? controlHeld : (box.isOver() ? controlHover : control));
+    g.fillRoundedRectangle (area, radius);
+    kf::draw::Shape arrow;
+    const auto ax = area.getRight() - 12.0f, ay = area.getCentreY();
+    arrow.addTriangle (ax - 4.0f, ay - 2.0f, ax + 4.0f, ay - 2.0f, ax, ay + 3.0f);
+    g.setColour (ink);
+    g.fillPath (arrow);
+    if (box.hasKeyboardFocus()) drawFocusRing (g, area, radius);
+}
+
+// Its words' place: 4 in from the left, 22 short of the right for the triangle.
+kf::draw::Rect LookAndFeel::comboBoxTextArea (const kf::ui::ComboBox& box)
+{
+    return { 4.0f, 0.0f, (float) (box.getWidth() - 22), (float) box.getHeight() };
+}
+
+// Its words inside 5 and 1 of their place, centred left, small in a short box; faint when
+// nothing is chosen (then placed from the box's corner, not their place's).
+void LookAndFeel::drawComboBoxText (kf::draw::Canvas& c, const kf::ui::ComboBox& box, kf::draw::Rect at, const kf::String& words, bool nothingChosen)
+{
+    Pen g (c);
+    const auto f = font (box.getHeight() < px (24) ? smallPoints : bodyPoints);
+    const auto alpha = nothingChosen ? 0.5f : (box.isEnabled() ? 1.0f : 0.5f);
+    g.setColour (ink.withMultipliedAlpha (alpha));
+    g.setFont (f);
+    const auto area = (nothingChosen ? kf::draw::IntRect ((int) at.w, (int) at.h) : kf::draw::IntRect ((int) at.x, (int) at.y, (int) at.w, (int) at.h)).reduced (5, 1);
+    g.drawFittedText (words, area, kf::draw::centredLeft, kf::largest (1, (int) ((float) area.getHeight() / kf::draw::heightOf (f))), 0.0f);
+}
+
+// A label: its ground, its words fitted in their place (as many lines as fit), its outline;
+// where it has no colours of its own, the ground and outline clear and the words the
+// theme's text; greyed at half.
+void LookAndFeel::drawLabel (kf::draw::Canvas& c, const kf::ui::Label& l)
+{
+    Pen g (c);
+    const auto bounds = kf::draw::IntRect (l.getWidth(), l.getHeight());
+    g.setColour (l.getBackgroundColour() ? Colour (l.getBackgroundColour()->argb) : Colour (0u));   // none: transparent
+    g.fillRect (bounds);
+    const auto alpha = l.isEnabled() ? 1.0f : 0.5f;
+    const auto f = l.getFont();
+    g.setColour ((l.getTextColour() ? Colour (l.getTextColour()->argb) : text).withMultipliedAlpha (alpha));
+    g.setFont (f);
+    const auto a = l.textArea();
+    const auto area = kf::draw::IntRect ((int) a.x, (int) a.y, (int) a.w, (int) a.h);
+    if (! l.isBeingEdited())   // the box typed into covers it
+        g.drawFittedText (l.getText(), area, l.getJustificationType(),
+                          kf::largest (1, (int) ((float) area.getHeight() / kf::draw::heightOf (f))), l.getMinimumHorizontalScale());
+    g.setColour ((l.getOutlineColour() ? Colour (l.getOutlineColour()->argb) : Colour (0u)).withMultipliedAlpha (alpha));
+    g.drawRect (bounds);
+}
+
+// A list's ground and outline, the theme's (read when drawn: themes change them).
+kf::draw::Colour LookAndFeel::listBackground() { return kf::draw::Colour (sunken.getARGB()); }
+kf::draw::Colour LookAndFeel::listOutline() { return kf::draw::Colour (rule.getARGB()); }
+// A tree: its ground sunken, a chosen row the rule, the rest (lines, rows) clear.
+kf::ui::Look::TreeColours LookAndFeel::treeColours()
+{
+    const kf::draw::Colour clear (0x00000000u);
+    return { sunken, rule, clear, clear, clear };
+}
+
+// A text box (0197 layer 5): sunken, rounded; its outline the focus ring's colour (2 wide)
+// while typed into.
+void LookAndFeel::drawTextBoxBackground (kf::draw::Canvas& c, const kf::ui::TextBox& b)
+{
+    c.setColour (kf::draw::Colour (sunken.getARGB()));
+    c.fillRoundedRect ({ 0.0f, 0.0f, (float) b.getWidth(), (float) b.getHeight() }, 4.0f);
+}
+
+void LookAndFeel::drawTextBoxOutline (kf::draw::Canvas& c, const kf::ui::TextBox& b)
+{
+    const bool focused = b.hasKeyboardFocus();
+    c.setColour (kf::draw::Colour ((focused ? focusRing : edge).getARGB()));
+    c.drawRoundedRect (kf::draw::Rect { 0.5f, 0.5f, (float) b.getWidth() - 1.0f, (float) b.getHeight() - 1.0f }, 4.0f, focused ? 2.0f : 1.0f);
+}
+
+// A text box's own font: 14 high (not 14 points).
+kf::draw::Font LookAndFeel::textBoxFont() { return kf::draw::ofHeight (14.0f); }
+
+// A text box's colours: sunken, the theme's text, its edge, the focus ring; chosen words on
+// the rule in the theme's text; no shadow.
+kf::ui::Look::TextBoxColours LookAndFeel::textBoxColours()
+{
+    TextBoxColours c;
+    c.background = sunken;
+    c.text = text;
+    c.outline = edge;
+    c.focusedOutline = focusRing;
+    c.highlight = rule;
+    c.highlightedText = text;
+    c.caret = text;
+    c.shadow = kf::draw::Colour (0x00000000u);
+    return c;
+}
+
+void ListBoxModel::paintListBoxItem (int row, kf::draw::Canvas& c, int w, int h, bool s)
+{
+    Pen g (c);
+    paintListBoxItem (row, g, w, h, s);
+}
+void ListBoxModel::listBoxItemClicked (int row, const kf::ui::Mouse& m) { listBoxItemClicked (row, uikf::Event (m)); }
+void ListBoxModel::listBoxItemDoubleClicked (int row, const kf::ui::Mouse& m) { listBoxItemDoubleClicked (row, uikf::Event (m)); }
+
+// A scroll bar: a sunken track, its thumb rounded, 2 in, lighter under the pointer.
+void LookAndFeel::drawScrollbar (kf::draw::Canvas& c, const kf::ui::ScrollBar&, kf::draw::Rect a, bool vertical,
+                                 int thumbStart, int thumbSize, bool over, bool down)
+{
+    Pen g (c);
+    const int x = (int) a.x, y = (int) a.y, w = (int) a.w, h = (int) a.h;
     g.setColour (sunken);
-    g.fillRoundedRectangle (Rectangle<int> (w, h).toFloat(), 4.0f);
+    g.fillRect (kf::draw::IntRect (x, y, w, h));
+    const auto thumb = vertical ? kf::draw::IntRect (x, thumbStart, w, thumbSize) : kf::draw::IntRect (thumbStart, y, thumbSize, h);
+    g.setColour (down ? control : (over ? edge : scrollGrab));
+    g.fillRoundedRectangle (thumb.toFloat().reduced (2.0f), 3.0f);
 }
 
-void LookAndFeel::drawTextEditorOutline (Graphics& g, int w, int h, TextEditor& e)
+// How far a slider's track stops short of its ends: half its thickness, at most 12.
+int LookAndFeel::sliderThumbRadius (const kf::ui::Slider& s)
 {
-    g.setColour (e.hasKeyboardFocus (true) ? focusRing : edge);
-    g.drawRoundedRectangle (Rectangle<int> (w, h).toFloat().reduced (0.5f), 4.0f, e.hasKeyboardFocus (true) ? 2.0f : 1.0f);
+    return kf::smallest (12, s.isHorizontal() ? (int) ((float) s.getHeight() * 0.5f) : (int) ((float) s.getWidth() * 0.5f));
+}
+
+kf::ui::TextEditStyle LookAndFeel::sliderTyping (const kf::ui::Slider&)
+{
+    kf::ui::TextEditStyle t;
+    t.font = { smallPoints * textScale };
+    // The theme's text on sunken, the rule round it; chosen words on the control at 0.4.
+    t.text = text;
+    t.background = sunken;
+    t.outline = rule;
+    t.highlight = control.withAlpha (0.4f);
+    t.numbers = true;
+    return t;
 }
 
 //==============================================================================
-HouseButton::HouseButton (const String& label, const String& tip, bool toggles) : TextButton (label)
+HouseButton::HouseButton (const kf::String& label, const kf::String& tip, bool toggles) : AppControl (label)
 {
     setMouseClickGrabsKeyboardFocus (false);
     setWantsKeyboardFocus (true);
@@ -577,51 +926,62 @@ HouseButton::HouseButton (const String& label, const String& tip, bool toggles) 
     setTip (tip.isEmpty() ? label : tip);
 }
 
-void HouseButton::setTip (const String& tip)
+HouseButton::~HouseButton() = default;
+
+void HouseButton::setTip (const kf::String& tip)
 {
     setTooltip (wrapTip (tip));
     setDescription (tip);
     setTitle (getButtonText().length() <= 2 ? tip.upToFirstOccurrenceOf (".", false, false) : getButtonText());
+    setHelp (wrapTip (tip));   // a screen reader's help is the tip
+}
+
+
+void HouseButton::setOnColour (std::optional<Colour> left, std::optional<Colour> right)
+{
+    setOnColours (left, right);
 }
 
 int HouseButton::idealWidth (int height)
 {
-    return getLookAndFeel().getTextButtonWidthToFitText (*this, px (height));
+    return kf::roundToInt (kf::ui::Button::idealWidth ((float) px (height)));
 }
 
-void HouseButton::focusGained (FocusChangeType how)
+void HouseButton::focusGained()
 {
-    byKeyboard = how == focusChangedByTabKey;
-    TextButton::focusGained (how);
+    byKeyboard = focusCause() == Focus::tab;
+    kf::ui::Button::focusGained();
 }
 
-void HouseButton::focusLost (FocusChangeType how)
+void HouseButton::focusLost()
 {
     byKeyboard = false;
-    TextButton::focusLost (how);
+    kf::ui::Button::focusLost();
 }
 
-void HouseButton::mouseDown (const juce::MouseEvent& e)
+void HouseButton::mouseDown (const kf::ui::Mouse& e)
 {
-    if (e.mods.isPopupMenu() && onRightClick) { onRightClick(); return; }
-    juce::TextButton::mouseDown (e);
+    if (e.isPopupMenu() && onRightClick) { onRightClick(); return; }
+    kf::ui::Button::mouseDown (e);
 }
 
-void HouseButton::mouseUp (const juce::MouseEvent& e)
+void HouseButton::mouseUp (const kf::ui::Mouse& e)
 {
-    if (e.mods.isPopupMenu() && onRightClick) return;
-    juce::TextButton::mouseUp (e);
+    if (e.isPopupMenu() && onRightClick) return;
+    kf::ui::Button::mouseUp (e);
 }
 
-bool HouseButton::keyPressed (const KeyPress& key)
+bool HouseButton::keyPressed (const kf::ui::Key& key)
 {
-    if (key == KeyPress::spaceKey || key == KeyPress::returnKey)
+    using K = kf::ui::Key;
+    const bool plain = ! key.modifiers().isAnyKeyDown();
+    if (plain && (key.code() == K::space || key.code() == K::enter))
     {
         if (byKeyboard && isEnabled()) { triggerClick(); return true; }
         return false;   // the window's: Play, Go to the Start
     }
-    if (key == KeyPress::escapeKey && hasKeyboardFocus (false)) { giveAwayKeyboardFocus(); return true; }
-    return TextButton::keyPressed (key);
+    if (plain && key.code() == K::escape && hasKeyboardFocus()) { giveAwayKeyboardFocus(); return true; }
+    return kf::ui::Button::keyPressed (key);
 }
 
 } // namespace kal::theme
@@ -631,8 +991,8 @@ namespace kal::theme
 Colour velocityColour (int velocity)
 {
     static const Colour stops[] { Colour (0xff6FA8DC), Colour (0xff7FC8B6), Colour (0xff9DCB7A), Colour (0xffE3C26F), Colour (0xffE89A6B), Colour (0xffE07A86) };
-    const float at = juce::jlimit (0.0f, 1.0f, (float) (velocity - 1) / 126.0f) * 5.0f;
-    const int i = juce::jmin (4, (int) at);
+    const float at = kf::limit (0.0f, 1.0f, (float) (velocity - 1) / 126.0f) * 5.0f;
+    const int i = kf::smallest (4, (int) at);
     return stops[i].interpolatedWith (stops[i + 1], at - (float) i);
 }
 
@@ -646,19 +1006,19 @@ Colour pitchColour (int pitch)
 
 namespace kal::ui
 {
-static juce::Component::SafePointer<juce::Component> hostComponent, aboveQuestions;
+static kf::ui::View* hostOwn = nullptr;
+static kf::ui::View* aboveOwn = nullptr;
+void setHostView (kf::ui::View* host, kf::ui::View* below) { hostOwn = host; aboveOwn = below; }
+kf::ui::View* hostView() { return hostOwn; }
+kf::ui::View* questionsBelowView() { return aboveOwn; }
 
-void setHost (juce::Component* c) { hostComponent = c; }
-juce::Component* host() { return hostComponent.getComponent(); }
-void setQuestionsBelow (juce::Component* c) { aboveQuestions = c; }
-
-juce::Rectangle<int> questionBounds (juce::Rectangle<int> host, juce::Rectangle<int> above, juce::Rectangle<int> question)
+kf::draw::IntRect questionBounds (kf::draw::IntRect host, kf::draw::IntRect above, kf::draw::IntRect question)
 {
     // Near the top, across the middle (the musician's choice: a plug-in's window
     // lower down covered the Save question): just under the top bar.
     const int top = above.isEmpty() ? host.getY() + 24 : above.getBottom() + 12;
     auto r = question.withCentre ({ host.getCentreX(), 0 }).withY (top);
-    if (r.getBottom() > host.getBottom()) r.setY (juce::jmax (host.getY(), host.getBottom() - r.getHeight()));
+    if (r.getBottom() > host.getBottom()) r.setY (kf::largest (host.getY(), host.getBottom() - r.getHeight()));
     return r;
 }
 
@@ -667,24 +1027,33 @@ namespace
 // Plug-ins' windows step aside while a question is asked: on the Mac each is a
 // native view, drawn over anything Kalibre draws, so it could cover the
 // question ("Save the changes?" when quitting) with no way to bring it forward.
-struct PluginsAside : public juce::ModalComponentManager::Callback
+struct PluginsAside
 {
-    std::unique_ptr<juce::ModalComponentManager::Callback> inner;
-    std::vector<juce::Component::SafePointer<juce::Component>> hidden;
-
-    void hideIn (juce::Component& c)
+    std::vector<PluginWindow*> hiddenWindows;   // Kalibre's own (0197 layer 7): shown again if they're still there
+    // Devices' windows in the rack's views (0199 layer 7, piece 6): shown again if they're still there.
+    struct HiddenViews : kf::ui::View::Watcher
     {
-        for (auto* child : c.getChildren())
+        std::vector<kf::ui::View*> views;
+        ~HiddenViews() override { for (auto* v : views) v->removeWatcher (this); }
+        void add (kf::ui::View& v) { v.setVisible (false); v.addWatcher (this); views.push_back (&v); }
+        void viewMovedOrResized (kf::ui::View&, bool, bool) override {}
+        void viewBeingDeleted (kf::ui::View& v) override { views.erase (std::remove (views.begin(), views.end(), &v), views.end()); }
+        void showAgain()
+        {
+            for (auto* v : views) { v->removeWatcher (this); v->setVisible (true); }
+            views.clear();
+        }
+    } hiddenViews;
+
+    // In Kalibre's own window (0197 layer 7): a device's window in the rack, its
+    // plug-in's own view in it, cut by the rack (0058).
+    void hideIn (kf::ui::View& v)
+    {
+        for (auto* child : v.children())
         {
             if (! child->isVisible()) continue;
-            // A plug-in's window, or what shows one in the rack (decision 0058:
-            // on the Mac that holds it in a native view of its own, outside this tree).
-            if (dynamic_cast<juce::AudioProcessorEditor*> (child) != nullptr || dynamic_cast<PluginClip*> (child) != nullptr)
-            {
-                child->setVisible (false);
-                hidden.emplace_back (child);
-            }
-            else hideIn (*child);
+            if (dynamic_cast<DevicePanel*> (child) != nullptr) { hiddenViews.add (*child); continue; }
+            hideIn (*child);
         }
     }
 
@@ -692,48 +1061,42 @@ struct PluginsAside : public juce::ModalComponentManager::Callback
     // front of Kalibre's window, wherever on the screen the question is.
     void hideOwnWindows()
     {
-        auto& desktop = juce::Desktop::getInstance();
-        for (int i = 0; i < desktop.getNumComponents(); ++i)
-            if (auto* w = dynamic_cast<juce::DocumentWindow*> (desktop.getComponent (i)))
-                if (w->isVisible() && dynamic_cast<juce::AudioProcessorEditor*> (w->getContentComponent()) != nullptr)
-                {
-                    w->setVisible (false);
-                    hidden.emplace_back (w);
-                }
+        for (auto* w : PluginWindow::all())
+            if (w->isVisible())
+            {
+                w->setVisible (false);
+                hiddenWindows.push_back (w);
+            }
     }
 
-    void modalStateFinished (int result) override
+    void showAgain()
     {
-        for (auto& h : hidden) if (h) h->setVisible (true);
-        if (inner) inner->modalStateFinished (result);
+        hiddenViews.showAgain();
+        const auto& still = PluginWindow::all();
+        for (auto* w : hiddenWindows)
+            if (std::find (still.begin(), still.end(), w) != still.end()) w->setVisible (true);
+        hiddenWindows.clear();
     }
 };
+
 } // namespace
 
-void present (juce::AlertWindow* w, juce::ModalComponentManager::Callback* cb, bool deleteWhenDismissed)
+std::optional<kf::draw::IntRect> ownQuestionPlace (int width, int height)
 {
-    auto aside = std::make_unique<PluginsAside>();
-    aside->inner.reset (cb);
-    if (auto* h = host())
-    {
-        aside->hideIn (*h);
-        aside->hideOwnWindows();
-        h->addAndMakeVisible (w);
-        w->setAlwaysOnTop (true);
-        auto* a = aboveQuestions.getComponent();
-        const auto above = a != nullptr && a->isVisible() && h->isParentOf (a) ? h->getLocalArea (a, a->getLocalBounds()) : juce::Rectangle<int>();
-        w->setBounds (questionBounds (h->getLocalBounds(), above, w->getBounds()));
-    }
-    w->enterModalState (true, aside.release(), deleteWhenDismissed);
-    // A field to type in is ready, its text chosen, so typing replaces it:
-    // otherwise the keys went to the window's shortcuts (the UAT typed a
-    // section's name, and R started recording, decision 0133).
-    for (auto* child : w->getChildren())
-        if (auto* field = dynamic_cast<juce::TextEditor*> (child); field != nullptr && field->isVisible())
-        {
-            field->grabKeyboardFocus();
-            field->selectAll();
-            break;
-        }
+    auto* hv = hostView();
+    if (hv == nullptr) return std::nullopt;
+    const auto area = uikf::screenArea (*hv);
+    if (! area) return std::nullopt;
+    std::optional<kf::draw::IntRect> above;
+    if (aboveOwn != nullptr && aboveOwn->isShowing()) above = uikf::screenArea (*aboveOwn);
+    return questionBounds (*area, above.value_or (kf::draw::IntRect()), { 0, 0, width, height });
+}
+
+std::function<void()> pluginsAside()
+{
+    auto aside = std::make_shared<PluginsAside>();
+    if (auto* hv = hostView()) aside->hideIn (*hv);
+    aside->hideOwnWindows();
+    return [aside] { aside->showAgain(); };
 }
 } // namespace kal::ui

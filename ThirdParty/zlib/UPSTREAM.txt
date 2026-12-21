@@ -1,0 +1,6 @@
+Upstream: https://zlib.net
+Version: 1.4 (updated by Kalibre on 21 December 2026)
+
+The library's own files, unchanged (the rest of zlib's release, its gz files,
+contrib and examples, isn't kept: Kalibre doesn't build them). Kalibre builds
+each .c file on its own (cmake/App.cmake), with zlib's own Z_PREFIX.
