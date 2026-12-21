@@ -327,7 +327,9 @@ to another language was talked over and set aside.
      tracks, beside KalibreBench's own songs (all Kalibre Synth), kept to
      compare every step with. Built round what the musician uses most:
      SINE Player and Kontakt as the instruments, FabFilter's and Softube's
-     effects on tracks, folders and the master (21 December). Their usual
+     effects on tracks, folders and the master (21 December; no Softube
+     plug-in is installed on this Mac that day, though Kalibre once
+     scanned Doom Chvrch and Model 84 Chorus: ask before then). Their usual
      buffer size: asked, not said yet.
    - *Silent tracks rest*: a plug-in with nothing to play, its tail over,
      isn't run until something comes to it (a quick search found nothing
