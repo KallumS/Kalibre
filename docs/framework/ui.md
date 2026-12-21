@@ -1377,3 +1377,9 @@ typed 0.078 ms, JUCE's 0.102 ms. With the question window Kalibre's own
   or sits before, the key under a point found black first, the pointer's
   and the typing keys' notes each in one function; the window's notes in
   its own words. Its tests pass unchanged.
+- 21 December 2026 (0201, step 9): the window (`Window.cpp`) written again:
+  what watches the pointer told by one call that says whether the window is
+  still there, a click's count and a press becoming a drag each a function
+  of their own, Tab's order and a screen reader's one walk by place; its
+  private parts by Kalibre's own names, its notes in its own words. Its
+  tests pass unchanged. That ends step 9: every view written again.

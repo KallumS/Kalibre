@@ -1,10 +1,9 @@
 /*
-    kf::ui::Window - see Window.h. JUCE's rules it follows are named where
-    they're kept: MouseInputSourceImpl (what's under the mouse, a press kept
-    by its view, a click's count, a drag), Component::getComponentAt and
-    hitTest (clicks let through), grabKeyboardFocusInternal and
-    FocusHelpers (focus on a click, Tab's order), ComponentPeer::handleKeyPress
-    (a key to the focus, then its parents, then Tab).
+    kf::ui::Window - see Window.h. In order: each view's carrier, the tree,
+    what takes all the input, the tips, drawing, the mouse (what's under it,
+    a press kept by its view, a click's count, a drag), the keys (focus on a
+    click, Tab's order, a key to the focus then its parents then Tab), the
+    box typed into, and drag and drop.
 */
 
 #include "Window.h"
@@ -25,7 +24,7 @@ namespace kf::ui
 {
 namespace
 {
-// JUCE's Component bounds are whole points: a view's, as its carrier placed it (the smallest whole container).
+// A view's place in whole points, as its carrier keeps it: the smallest whole rectangle round it.
 draw::Rect whole (draw::Rect r)
 {
     const float x = std::floor (r.x), y = std::floor (r.y);
@@ -40,15 +39,15 @@ draw::Rect intersect (draw::Rect a, draw::Rect b)
     return { x, y, r - x, bo - y };
 }
 
-// Its place in its parent through its transform, in whole points (JUCE's
-// getBoundsInParent: a transformed rectangle's smallest whole container).
+// Its place in its parent through its transform, in whole points (a transformed
+// rectangle's smallest whole one round it).
 draw::Rect inParent (const View& v)
 {
     const auto b = whole (v.bounds());
     return v.isTransformed() ? whole (v.getTransform().apply (b)) : b;
 }
 
-// A point in a parent's place, in its child's (JUCE's convertFromParentSpace).
+// A point in a parent's place, in its child's: its transform undone, then moved by its place.
 draw::Point intoChild (const View& k, draw::Point p)
 {
     const auto b = whole (k.bounds());
@@ -58,18 +57,18 @@ draw::Point intoChild (const View& k, draw::Point p)
 
 bool containsWhole (draw::Rect size, draw::Point p)
 {
-    // JUCE's Point::roundToInt: a half to the even whole point (-0.5 is 0), not away from 0.
+    // A half to the even whole point (-0.5 is 0), not away from 0.
     const auto x = kf::roundToInt (p.x), y = kf::roundToInt (p.y);
     return x >= 0 && y >= 0 && x < (int) size.w && y < (int) size.h;
 }
 
-constexpr double doubleClickSeconds = 0.4;   // JUCE's MouseEvent::getDoubleClickTimeout
-constexpr float clickTolerance = 8.0f;       // JUCE's, for a mouse (25 for touch)
-constexpr float dragDistance = 4.0f;         // JUCE's registerMouseDrag
-constexpr double longPressSeconds = 0.3;     // JUCE's isLongPressOrDrag
+constexpr double doubleClickSeconds = 0.4;   // a second click within this is a double click
+constexpr float clickTolerance = 8.0f;       // and this near the first
+constexpr float dragDistance = 4.0f;         // a press moved this far is a drag
+constexpr double longPressSeconds = 0.3;     // as is one held this long
 } // namespace
 
-// The box typed into over a view: JUCE's Label's editor's rules (see JuceView's).
+// The box typed into over a view (View::startTyping): Return or a click elsewhere keeps its words, Escape drops them.
 struct Window::Typing
 {
     View* over = nullptr;
@@ -106,7 +105,7 @@ struct Window::Carrier : Peer
     void shown() override
     {
         if (auto* p = view.parent()) window.invalidate (*p, inParent (view));
-        // JUCE's setVisible (false) and setEnabled (false): the keys go to the parent, or nowhere.
+        // Hidden (or greyed, below), it gives up the keys: to its parent, or to none.
         if (! view.isVisible()) keysAway();
         if (window.system != nullptr) window.system->heard (view, WindowSystem::Heard::shown);
         window.placeHosted();
@@ -114,8 +113,8 @@ struct Window::Carrier : Peer
     void keysAway()
     {
         if (window.focus == nullptr || ! window.within (window.focus, view)) return;
-        if (auto* p = view.parent()) window.grabFocus (*p, View::Focus::asked, true);
-        if (window.focus != nullptr && window.within (window.focus, view)) window.takeFocus (nullptr, View::Focus::asked);
+        if (auto* p = view.parent()) window.giveKeysTo (*p, View::Focus::asked, true);
+        if (window.focus != nullptr && window.within (window.focus, view)) window.setFocus (nullptr, View::Focus::asked);
     }
     void redraw (draw::Rect r) override { window.invalidate (view, r); }
     void childAdded (View& child, int) override
@@ -125,15 +124,15 @@ struct Window::Carrier : Peer
     }
     void childRemoved (View& child) override
     {
-        window.forgetIn (child);
+        window.forgetWithin (child);
         window.detach (child);
         window.invalidate (view, inParent (child));
     }
-    void giveKeys() override { window.grabFocus (view, View::Focus::asked, true); }
+    void giveKeys() override { window.giveKeysTo (view, View::Focus::asked, true); }
     bool holdsKeys() const override { return window.focus == &view; }
     void dropKeys() override
     {
-        if (window.focus != nullptr && window.within (window.focus, view)) window.takeFocus (nullptr, View::Focus::asked);
+        if (window.focus != nullptr && window.within (window.focus, view)) window.setFocus (nullptr, View::Focus::asked);
     }
     bool mouseHeld() const override { return window.held == &view && window.buttons.isAnyButtonDown(); }
     void described() override { if (window.system != nullptr) window.system->heard (view, WindowSystem::Heard::described); }
@@ -163,13 +162,13 @@ struct Window::Carrier : Peer
     {
         if (window.system == nullptr) { if (answer) answer (0); return; }
         // Never answered after the view (or the window) is gone.
-        auto gone = window.alive;
+        auto stillHere = window.alive;
         auto* w = &window;
         const View* v = &view;
         const auto beside = shape.atPointer ? draw::Rect { window.last.x, window.last.y, 0, 0 } : window.areaOf (view);
-        window.system->showMenu (menu, beside, shape, [gone, w, v, answer = std::move (answer)] (int id)
+        window.system->showMenu (menu, beside, shape, [stillHere, w, v, answer = std::move (answer)] (int id)
         {
-            if (! *gone || w->carriers.count (v) == 0) return;
+            if (! *stillHere || w->carriers.count (v) == 0) return;
             if (answer) answer (id);
         });
     }
@@ -187,8 +186,8 @@ struct Window::Carrier : Peer
         window.startDrag (description, view, std::move (picture), { 0, 0, size.x, size.y }, offset, 1.0f);
     }
 
-    // A list's rows dragged (JUCE's ListBox's way): their picture see-through
-    // (60%), held where the pointer grabbed them.
+    // A list's rows dragged: their picture see-through (60%), held where the pointer
+    // grabbed them.
     void startDrag (const String& description, const std::vector<const View*>& pictured, draw::Point grabbedAt) override
     {
         auto picture = std::make_shared<draw::List>();
@@ -246,7 +245,7 @@ struct Window::Drag
 {
     String description;
     View* source = nullptr;
-    View* over = nullptr;   // JUCE's currentlyOverComp
+    View* over = nullptr;   // the target it's over, told it entered
     draw::Point offset;     // the picture's top left from the pointer
     std::unique_ptr<DragPicture> picture;
 };
@@ -306,8 +305,8 @@ bool Window::blocked() const
 void Window::attempted()
 {
     if (heldBack()) { if (gate().attempted) gate().attempted(); return; }
-    // The one on top is told: a question comes to the front, the toolbox closes
-    // (JUCE's inputAttemptWhenModal). A copy: telling it may remove it.
+    // The one on top is told: a question comes to the front, the toolbox closes. A copy:
+    // telling it may remove it.
     if (top() != nullptr) if (auto told = top()->modal.attempted) told();
 }
 void Window::setInputWatch (std::function<void()> w) { inputWatch() = std::move (w); }
@@ -316,17 +315,21 @@ uint32_t Window::pressesSoFar() { return pressesInAll.load (std::memory_order_re
 void Window::notePressElsewhere() { pressesInAll.fetch_add (1, std::memory_order_relaxed); }
 void Window::setPointerWatch (std::function<void (const Pointer&)> w) { pointerWatch() = std::move (w); }
 
-void Window::tellPointer (Pointer::Kind kind, draw::Point p, Modifiers mods, const Wheel* w)
+// What watches every window's pointer told, on the screen; false if this window went
+// meanwhile.
+bool Window::toldPointer (Pointer::Kind kind, draw::Point p, Modifiers mods, const Wheel* w)
 {
-    if (! pointerWatch()) return;
+    if (! pointerWatch()) return true;
     const auto o = system != nullptr ? system->screenOrigin() : draw::Point {};
     Pointer told;
     told.kind = kind;
     told.screen = { o.x + p.x, o.y + p.y };
     told.mods = mods;
     if (w != nullptr) told.wheel = *w;
+    auto stillHere = alive;
     const auto watch = pointerWatch();   // a copy: what it does may set another
     watch (told);
+    return *stillHere;
 }
 
 Window* Window::activeWindow()
@@ -361,7 +364,7 @@ Window::Window (View& content) : root (content)
     attach (root);
     attach (*overlay);
     allWindows().push_back (this);
-    root.hierarchyChanged();   // as JUCE's addToDesktop tells it: in a window now
+    root.hierarchyChanged();   // in a window now
 }
 
 Window::~Window()
@@ -447,9 +450,8 @@ void Window::setSystem (WindowSystem* s)
 
 // Each Hosted view told where it is now, if that's changed: its native child
 // goes in the system's native parent, over where the view is in the window.
-// Telling one can place views again before it returns (uikf::Foreign: JUCE's
-// addToDesktop tells what holds it, which lays it out): that's told after this
-// round, once its own telling is done, or the older place it was being told
+// Telling one can place views again before it returns (uikf::Foreign: putting it in
+// the window tells what holds it, which lays it out): that's told after this round, once its own telling is done, or the older place it was being told
 // would be the last it took (UAT 16 December: every plug-in blank in the rack).
 void Window::placeHosted()
 {
@@ -493,14 +495,15 @@ void Window::setTipDelay (int ms)
     if (! tipTimer->isTimerRunning()) tipTimer->startTimer (123);
 }
 
-// JUCE's TooltipWindow::timerCallback, for the one pointer in this window.
+// The tips, looked at every 123 ms (Window.h says when one shows and goes). The pointer
+// must rest (not move 12 points between looks), and a tip never shows where a press was.
 void Window::tipCheck (uint32_t now)
 {
     if (system == nullptr) return;
     // Over another window, or a view the system draws, the window's not told the
     // pointer left: none (UAT 16 December). Asked only while there's a view to tip.
-    auto* view = pointerKnown && under != nullptr && system->pointerHere() ? under : nullptr;
-    // JUCE's getTipFor: none while a button's held, or while a box is typed into elsewhere (its modal).
+    auto* view = pointerSeen && under != nullptr && system->pointerHere() ? under : nullptr;
+    // None while a button's held, or while a box is typed into somewhere else.
     String newTip;
     if (view != nullptr && ! buttons.isAnyButtonDown() && (typing == nullptr || within (view, typing->box)))
         newTip = view->getTooltip();
@@ -535,16 +538,16 @@ void Window::hideTip (uint32_t now)
     if (system != nullptr) system->hideTip();
 }
 
-void Window::forgetIn (View& top)
+void Window::forgetWithin (View& top)
 {
-    // JUCE's: a drag whose source is gone ends, telling no one; a target gone isn't told.
+    // A drag whose source goes ends (a moment later), telling no one; a target gone isn't told.
     if (drag != nullptr && drag->over != nullptr && within (drag->over, top)) drag->over = nullptr;
     if (drag != nullptr && drag->source != nullptr && within (drag->source, top) && &top != drag->picture.get())
     {
         drag->over = nullptr;
         drag->source = nullptr;
-        auto gone = alive;
-        messages::post ([this, gone] { if (*gone && drag != nullptr && drag->source == nullptr) endDrag (true); });
+        auto stillHere = alive;
+        messages::post ([this, stillHere] { if (*stillHere && drag != nullptr && drag->source == nullptr) endDrag (true); });
     }
     if (fileTarget != nullptr && within (fileTarget, top)) fileTarget = nullptr;
     if (fileUnder != nullptr && within (fileUnder, top)) fileUnder = nullptr;
@@ -561,7 +564,7 @@ void Window::forgetIn (View& top)
     if (wheelTarget != nullptr && within (wheelTarget, top)) wheelTarget = nullptr;
 }
 
-// Through each transform on the way (JUCE's convertToParentSpace, up to the window).
+// Up to the window: moved by each place on the way, and through each transform.
 draw::Point Window::toWindow (const View& v, draw::Point p)
 {
     for (auto* at = &v; at->parent() != nullptr; at = at->parent())
@@ -604,14 +607,14 @@ draw::Rect Window::areaOf (const View& v) const
 void Window::invalidate (const View& v, draw::Rect local)
 {
     if (system == nullptr || ! showing (v)) return;
-    // Clipped by the view and each that holds it, as JUCE's repaint.
+    // Cut to the view and to each that holds it, up to the window.
     auto r = intersect (local, { 0, 0, whole (v.bounds()).w, whole (v.bounds()).h });
     for (auto* at = &v; at->parent() != nullptr && ! r.empty(); at = at->parent())
     {
         const auto b = whole (at->bounds());
         r.x += b.x;
         r.y += b.y;
-        if (at->isTransformed()) r = whole (at->getTransform().apply (r));   // JUCE's convertToParentSpace
+        if (at->isTransformed()) r = whole (at->getTransform().apply (r));   // into its parent's places
         const auto pb = whole (at->parent()->bounds());
         r = intersect (r, { 0, 0, pb.w, pb.h });
     }
@@ -631,17 +634,17 @@ void Window::paintView (View& v, draw::Canvas& c, draw::Rect area)
 {
     const auto size = whole (v.bounds());
     const auto inside = intersect (area, { 0, 0, size.w, size.h });
-    // A transformed view, as JUCE's paintComponentAndChildren draws one: its own
-    // drawing cut to its place, what it holds cut only to their own (JUCE draws
-    // them past its edge, where they can't be clicked; each cut of an exact edge
-    // shades it again, so one more would draw its edges fainter than JUCE's).
+    // A transformed view: its own drawing cut to its place, what it holds cut only to
+    // their own (drawn past its edge, where they can't be clicked; each cut of an exact
+    // edge shades it again, so one more would draw its edges fainter than the kept
+    // pictures).
     const bool turned = v.isTransformed();
     if (! turned && inside.empty()) return;
     const auto forChildren = turned ? area : inside;
     c.save();
     c.clipTo ({ 0, 0, size.w, size.h });
-    // A heavy view on the graphics card when that's the quicker (0196, layer 6), as
-    // JUCE's carrier drew it; one turned or scaled by a transform, by the software.
+    // A heavy view on the graphics card when that's the quicker (0196, layer 6); one
+    // scaled by a transform, by the software.
     const bool onCard = v.isDrawnOnCard() && ! turned && gpu::cardDrawing();
     const float scale = system != nullptr ? system->pixelScale() : 1.0f;
     if (! onCard || ! v.cardDrawing (false).paint (c, inside, size.w, size.h, scale, [&v] (draw::Canvas& k) { v.paint (k); }))
@@ -653,7 +656,7 @@ void Window::paintView (View& v, draw::Canvas& c, draw::Rect area)
         const auto kb = whole (k->bounds());
         if (k->isTransformed())
         {
-            // JUCE's addTransform: drawn through it, and not cut to its place here.
+            // Drawn through its transform, and not cut to its place here.
             if (intersect (inParent (*k), forChildren).empty()) continue;
             const auto t = k->getTransform();
             const draw::Transform toParent { t.scale, kb.x * t.scale + t.x, kb.y * t.scale + t.y };
@@ -682,9 +685,9 @@ void Window::paintView (View& v, draw::Canvas& c, draw::Rect area)
 
 // ---- the mouse ----
 
-// JUCE's Component::hitTest, after the view's own test: one that lets clicks
-// through takes them only where a child of it would.
-bool Window::hits (View& v, draw::Point local) const
+// Whether a view takes a press at a point: within it (in whole points), its own test
+// passed, and either it takes the mouse or a child of it would there.
+bool Window::takesPress (View& v, draw::Point local) const
 {
     if (! containsWhole (whole (v.bounds()), local)) return false;
     const draw::Point p { (float) kf::roundToInt (local.x), (float) kf::roundToInt (local.y) };
@@ -694,17 +697,17 @@ bool Window::hits (View& v, draw::Point local) const
         for (auto it = v.children().rbegin(); it != v.children().rend(); ++it)
         {
             auto& k = **it;
-            if (k.isVisible() && hits (k, intoChild (k, p))) return true;
+            if (k.isVisible() && takesPress (k, intoChild (k, p))) return true;
         }
     return false;
 }
 
-// JUCE's getComponentAt: the front-most child that's hit, else the view itself.
-View* Window::viewAtIn (View& v, draw::Point local) const
+// The front-most view that takes a press there: a child (the last added first), else the view.
+View* Window::frontmostIn (View& v, draw::Point local) const
 {
-    if (! v.isVisible() || ! hits (v, local)) return nullptr;
+    if (! v.isVisible() || ! takesPress (v, local)) return nullptr;
     for (auto it = v.children().rbegin(); it != v.children().rend(); ++it)
-        if (auto* found = viewAtIn (**it, intoChild (**it, local))) return found;
+        if (auto* found = frontmostIn (**it, intoChild (**it, local))) return found;
     return &v;
 }
 
@@ -712,37 +715,37 @@ View* Window::viewAt (draw::Point p) const
 {
     auto& over = *overlay;
     if (! over.children().empty())
-        if (auto* v = viewAtIn (over, p)) return v;
-    return viewAtIn (root, p);
+        if (auto* v = frontmostIn (over, p)) return v;
+    return frontmostIn (root, p);
 }
 
-Mouse Window::eventFor (View& v, draw::Point at, Modifiers mods, double time, int clicks, bool moved) const
+Mouse Window::mouseFor (View& v, draw::Point at, Modifiers mods, double time, int clicks, bool moved) const
 {
     Mouse m;
     m.position = fromWindow (v, at);
     const auto o = system != nullptr ? system->screenOrigin() : draw::Point {};
     m.screenPosition = { at.x + o.x, at.y + o.y };
-    m.downPosition = presses[0].time >= 0 ? fromWindow (v, presses[0].at) : m.position;
+    m.downPosition = recentPresses[0].time >= 0 ? fromWindow (v, recentPresses[0].at) : m.position;
     m.mods = mods;
     m.clicks = clicks;
     m.time = time;
-    m.downTime = presses[0].time >= 0 ? presses[0].time : time;
+    m.downTime = recentPresses[0].time >= 0 ? recentPresses[0].time : time;
     m.movedSinceDown = moved;
     return m;
 }
 
-// JUCE's setComponentUnderMouse: the one left told, then the one come to.
-void Window::setUnder (View* now, draw::Point at, double time)
+// Another view under the pointer: the one left told, then the one come to.
+void Window::changeUnder (View* now, draw::Point at, double time)
 {
     if (now == under) return;
     if (auto* was = under)
     {
         under = now;
-        was->mouseExit (eventFor (*was, at, buttons, time, 0, false));
+        was->mouseExit (mouseFor (*was, at, buttons, time, 0, false));
     }
     under = now;
     if (under != nullptr && carrierOf (*under) != nullptr)
-        under->mouseEnter (eventFor (*under, at, buttons, time, 0, false));
+        under->mouseEnter (mouseFor (*under, at, buttons, time, 0, false));
     updateCursor();
 }
 
@@ -753,9 +756,9 @@ void Window::updateCursor()
     system->cursorChanged (v != nullptr ? v->getMouseCursor() : Cursor {});
 }
 
-// While the box typed into shows, a press elsewhere closes it, words kept,
-// and is then let through (JUCE's inputAttemptWhenModal, as Label's editor).
-bool Window::modalAttempt (draw::Point p)
+// While the box typed into shows, a press elsewhere closes it, words kept, and is then
+// let through.
+bool Window::closeTypingFor (draw::Point p)
 {
     if (typing == nullptr || typing->closing) return false;
     auto* v = viewAt (p);
@@ -764,45 +767,41 @@ bool Window::modalAttempt (draw::Point p)
     return true;
 }
 
-// JUCE's setPointerState, the buttons up: what's under the pointer found again,
-// and a move told only if it moved (or when forced: JUCE's fake move).
-void Window::pointerTo (draw::Point p, Modifiers mods, double time, bool force)
+// The pointer at a point, the buttons up: what's under it found again, and a move told
+// only if it moved (or when forced, a look again after the wheel).
+void Window::movedTo (draw::Point p, Modifiers mods, double time, bool force)
 {
-    lastTime = time;
+    pointerTime = time;
     auto* now = viewAt (p);
-    if (typing != nullptr && now != nullptr && ! within (now, typing->box)) now = nullptr;   // JUCE: blocked by what's modal
-    setUnder (now, p, time);
-    if (pointerKnown && p == last && ! force) return;
-    pointerKnown = true;
+    if (typing != nullptr && now != nullptr && ! within (now, typing->box)) now = nullptr;   // only the box, while it shows
+    changeUnder (now, p, time);
+    if (pointerSeen && p == last && ! force) return;
+    pointerSeen = true;
     last = p;
-    ++events;
-    if (under != nullptr) under->mouseMove (eventFor (*under, p, mods.withoutButtons(), time, 0, false));
+    ++pointerSteps;
+    if (under != nullptr) under->mouseMove (mouseFor (*under, p, mods.withoutButtons(), time, 0, false));
 }
 
 void Window::mouseMove (draw::Point p, Modifiers mods, double time)
 {
     noteModifiers (mods);
     watched();
-    {
-        auto gone = alive;
-        tellPointer (Pointer::Kind::move, p, mods);
-        if (! *gone) return;
-    }
+    if (! toldPointer (Pointer::Kind::move, p, mods)) return;
     buttons = mods.withOnlyButtons();
-    if (held == nullptr && blocked()) { last = p; lastTime = time; return; }   // JUCE's: not to views blocked by what's modal
-    pointerTo (p, mods, time, false);
+    if (held == nullptr && blocked()) { last = p; pointerTime = time; return; }   // not to views while blocked
+    movedTo (p, mods, time, false);
 }
 
-// JUCE's triggerFakeMove: after a wheel or a pinch, the view under the pointer is
-// told of it again a moment later (unless the pointer did something since).
-void Window::fakeMoveSoon()
+// After a wheel or a pinch, the view under the pointer is told of it again a moment later
+// (unless the pointer did something since): what scrolled under it is found.
+void Window::lookAgainSoon()
 {
-    const auto now = ++events;
-    auto gone = alive;
-    messages::post ([this, gone, now]
+    const auto now = ++pointerSteps;
+    auto stillHere = alive;
+    messages::post ([this, stillHere, now]
     {
-        if (! *gone || events != now || buttons.isAnyButtonDown()) return;
-        pointerTo (last, {}, lastTime, true);
+        if (! *stillHere || pointerSteps != now || buttons.isAnyButtonDown()) return;
+        movedTo (last, {}, pointerTime, true);
     });
 }
 
@@ -813,52 +812,60 @@ void Window::mouseDown (draw::Point p, Modifiers mods, double time)
     watched();
     if (blocked())
     {
-        // JUCE's internalModalInputAttempt: the press goes to what's modal, not to the views,
-        // then to what listens to every window.
+        // The press goes to what takes all the input, not to the views, then to what
+        // watches every window.
         last = p;
-        lastTime = time;
-        auto gone = alive;
+        pointerTime = time;
+        auto stillHere = alive;
         attempted();
-        if (*gone) tellPointer (Pointer::Kind::down, p, mods);
+        if (*stillHere) toldPointer (Pointer::Kind::down, p, mods);
         return;
     }
-    {
-        auto gone = alive;
-        tellPointer (Pointer::Kind::down, p, mods);
-        if (! *gone) return;
-    }
-    modalAttempt (p);
-    pointerTo (p, mods, time, false);   // moved there first, as JUCE's setButtons
-    ++events;
+    if (! toldPointer (Pointer::Kind::down, p, mods)) return;
+    closeTypingFor (p);
+    movedTo (p, mods, time, false);   // moved there first
+    ++pointerSteps;
     buttons = mods.withOnlyButtons();
-    // JUCE's registerMouseDown.
-    for (int i = 3; i > 0; --i) presses[i] = presses[i - 1];
-    presses[0] = { p, time, mods.withOnlyButtons().flags };
+    // Kept with the three before it, for a click's count.
+    for (int i = 3; i > 0; --i) recentPresses[i] = recentPresses[i - 1];
+    recentPresses[0] = { p, time, mods.withOnlyButtons().flags };
     tip.lastDown = p;
     if (tip.showing.isNotEmpty()) tip.dismissed = true;
-    movedFar = false;
+    wentFar = false;
     wheelTarget = nullptr;
     held = under;
     if (held == nullptr) return;
     auto* target = held;
-    // JUCE's grabKeyboardFocusInternal, by a click.
-    if (target->getMouseClickGrabsKeyboardFocus()) grabFocus (*target, View::Focus::mouse, true);
+    // The keys to it, by a click (if it takes them so).
+    if (target->getMouseClickGrabsKeyboardFocus()) giveKeysTo (*target, View::Focus::mouse, true);
     if (carrierOf (*target) == nullptr) return;   // gone, giving it the keys
+    clicksNow = clicksSoFar();
+    target->mouseDown (mouseFor (*target, p, mods, time, clicksNow, false));
+    updateCursor();
+}
+
+// The press just made and those before it, one after another, each soon enough after
+// the last (0.4 s; 0.8 s for the third and fourth), near it (within 8 points) and with
+// the same buttons: a double click is 2, a triple 3, at most 4.
+int Window::clicksSoFar() const
+{
     int clicks = 1;
+    const auto& now = recentPresses[0];
     for (int i = 1; i < 4; ++i)
     {
-        const auto& a = presses[0];
-        const auto& b = presses[i];
-        if (b.time >= 0 && a.time - b.time < doubleClickSeconds * std::min (i, 2)
-            && std::abs (a.at.x - b.at.x) < clickTolerance && std::abs (a.at.y - b.at.y) < clickTolerance
-            && a.buttons == b.buttons)
-            ++clicks;
-        else
-            break;
+        const auto& before = recentPresses[i];
+        const bool soon = before.time >= 0 && now.time - before.time < doubleClickSeconds * std::min (i, 2);
+        const bool near = std::abs (now.at.x - before.at.x) < clickTolerance && std::abs (now.at.y - before.at.y) < clickTolerance;
+        if (! soon || ! near || now.buttons != before.buttons) break;
+        ++clicks;
     }
-    clickCount = clicks;
-    target->mouseDown (eventFor (*target, p, mods, time, clicks, false));
-    updateCursor();
+    return clicks;
+}
+
+// A press is a drag once it's gone 4 points from where it began, or been held 0.3 s.
+bool Window::draggedBy (double time) const
+{
+    return wentFar || time > recentPresses[0].time + longPressSeconds;
 }
 
 void Window::mouseDrag (draw::Point p, Modifiers mods, double time)
@@ -866,58 +873,50 @@ void Window::mouseDrag (draw::Point p, Modifiers mods, double time)
     noteModifiers (mods);
     watched();
     if (held == nullptr || ! buttons.isAnyButtonDown()) { mouseMove (p, mods, time); return; }
-    if (p == last) return;   // JUCE tells a drag only when it moved
-    {
-        auto gone = alive;
-        tellPointer (Pointer::Kind::drag, p, mods);
-        if (! *gone) return;
-    }
+    if (p == last) return;   // a drag told only when it moved
+    if (! toldPointer (Pointer::Kind::drag, p, mods)) return;
     last = p;
-    lastTime = time;
-    ++events;
-    const float dx = p.x - presses[0].at.x, dy = p.y - presses[0].at.y;
-    movedFar = movedFar || std::sqrt (dx * dx + dy * dy) >= dragDistance;
-    const bool moved = movedFar || time > presses[0].time + longPressSeconds;
-    held->mouseDrag (eventFor (*held, p, mods, time, moved ? 1 : clickCount, moved));
-    // A drag follows, after its source is told (JUCE's DragImageComponent listens to it).
-    if (drag != nullptr) dragTo (p, false);
+    pointerTime = time;
+    ++pointerSteps;
+    const float dx = p.x - recentPresses[0].at.x, dy = p.y - recentPresses[0].at.y;
+    wentFar = wentFar || std::sqrt (dx * dx + dy * dy) >= dragDistance;
+    const bool moved = draggedBy (time);
+    held->mouseDrag (mouseFor (*held, p, mods, time, moved ? 1 : clicksNow, moved));
+    // A drag's picture follows, after its source is told.
+    if (drag != nullptr) dragAt (p, false);
 }
 
 void Window::mouseUp (draw::Point p, Modifiers mods, double time)
 {
     noteModifiers (mods.withoutButtons());   // the button let go
-    {
-        auto gone = alive;
-        tellPointer (Pointer::Kind::up, p, mods.withoutButtons());
-        if (! *gone) return;
-    }
-    if (held == nullptr && blocked()) { buttons = {}; last = p; lastTime = time; return; }   // pressed while held back
-    if (held == nullptr) pointerTo (p, mods, time, false);
+    if (! toldPointer (Pointer::Kind::up, p, mods.withoutButtons())) return;
+    if (held == nullptr && blocked()) { buttons = {}; last = p; pointerTime = time; return; }   // pressed while held back
+    if (held == nullptr) movedTo (p, mods, time, false);
     last = p;
-    lastTime = time;
-    ++events;
+    pointerTime = time;
+    ++pointerSteps;
     const auto oldMods = Modifiers (mods.withoutButtons().flags | buttons.flags);
     buttons = {};
     if (auto* target = held)
     {
-        const bool moved = movedFar || time > presses[0].time + longPressSeconds;
-        const int clicks = moved ? 1 : clickCount;
+        const bool moved = draggedBy (time);
+        const int clicks = moved ? 1 : clicksNow;
         held = nullptr;
-        target->mouseUp (eventFor (*target, p, oldMods, time, clicks, moved));
-        // JUCE's double-click: told after the second let go, to the view it began on.
+        target->mouseUp (mouseFor (*target, p, oldMods, time, clicks, moved));
+        // A double click: told after the second let go, to the view it began on.
         if (clicks >= 2 && carrierOf (*target) != nullptr)
-            target->mouseDoubleClick (eventFor (*target, p, oldMods, time, clicks, moved));
-        if (drag != nullptr) dragTo (p, true);
+            target->mouseDoubleClick (mouseFor (*target, p, oldMods, time, clicks, moved));
+        if (drag != nullptr) dragAt (p, true);
     }
-    // What's under the pointer now, as JUCE looks again once the buttons are up.
-    pointerTo (p, mods.withoutButtons(), time, false);
+    // What's under the pointer now, looked for again once the buttons are up.
+    movedTo (p, mods.withoutButtons(), time, false);
     updateCursor();
 }
 
 void Window::mouseLeft (double time)
 {
     if (held != nullptr) return;   // a press keeps its view until let go
-    setUnder (nullptr, last, time);
+    changeUnder (nullptr, last, time);
 }
 
 void Window::wheel (draw::Point p, const Wheel& w, Modifiers mods, double time)
@@ -926,31 +925,27 @@ void Window::wheel (draw::Point p, const Wheel& w, Modifiers mods, double time)
     watched();
     if (blocked())
     {
-        auto gone = alive;
+        auto stillHere = alive;
         if (heldBack() || top() == nullptr || ! top()->modal.asMenu) attempted();
-        if (*gone) tellPointer (Pointer::Kind::wheel, p, mods, &w);
+        if (*stillHere) toldPointer (Pointer::Kind::wheel, p, mods, &w);
         return;
     }
-    {
-        auto gone = alive;
-        tellPointer (Pointer::Kind::wheel, p, mods, &w);
-        if (! *gone) return;
-    }
-    // JUCE's handleWheel: the pointer moved there first; an inertial spin keeps
-    // going to the view the fingers left.
+    if (! toldPointer (Pointer::Kind::wheel, p, mods, &w)) return;
+    // The pointer moved there first; an inertial spin keeps going to the view the
+    // fingers left.
     if (wheelTarget == nullptr || ! w.inertial)
     {
-        if (! buttons.isAnyButtonDown()) pointerTo (p, mods, time, false);
+        if (! buttons.isAnyButtonDown()) movedTo (p, mods, time, false);
         wheelTarget = viewAt (p);
     }
-    fakeMoveSoon();
+    lookAgainSoon();
     if (tip.showing.isNotEmpty()) tip.dismissed = true;
     if (typing != nullptr && wheelTarget != nullptr && ! within (wheelTarget, typing->box)) return;
     // A wheel a view doesn't use goes on to its parent (View::passWheelOn).
     for (auto* v = wheelTarget; v != nullptr; v = v->parent())
     {
         v->wheelPassedOn (true);
-        v->mouseWheel (eventFor (*v, p, mods, time, 0, false), w);
+        v->mouseWheel (mouseFor (*v, p, mods, time, 0, false), w);
         if (carrierOf (*v) == nullptr || ! v->wheelPassedOn (true)) break;
     }
 }
@@ -958,9 +953,9 @@ void Window::wheel (draw::Point p, const Wheel& w, Modifiers mods, double time)
 void Window::magnify (draw::Point p, float scale, Modifiers mods, double time)
 {
     if (blocked()) { attempted(); return; }
-    if (! buttons.isAnyButtonDown()) pointerTo (p, mods, time, false);
-    fakeMoveSoon();
-    if (auto* v = viewAt (p)) v->mouseMagnify (eventFor (*v, p, mods, time, 0, false), scale);
+    if (! buttons.isAnyButtonDown()) movedTo (p, mods, time, false);
+    lookAgainSoon();
+    if (auto* v = viewAt (p)) v->mouseMagnify (mouseFor (*v, p, mods, time, 0, false), scale);
 }
 
 // ---- the keys ----
@@ -970,33 +965,42 @@ bool Window::focusable (const View& v) const
     return v.getWantsKeyboardFocus() && v.isEnabled() && showing (v);
 }
 
-// JUCE's FocusHelpers::findAllComponents: visible, enabled children in order
-// of their place (top, then left), each followed by its own.
-std::vector<View*> Window::focusOrder (View& in) const
+namespace
+{
+// Every view held in `parent` that `keep` keeps (and those its kept ones hold), by place:
+// each one's children top to bottom, then left to right (a tie as they were added), each
+// followed by its own.
+void byPlace (View& parent, bool (*keep) (const View&), std::vector<View*>& all)
+{
+    std::vector<View*> here;
+    for (auto* c : parent.children())
+        if (keep (*c)) here.push_back (c);
+    std::stable_sort (here.begin(), here.end(), [] (const View* a, const View* b)
+    {
+        const auto ab = whole (a->bounds()), bb = whole (b->bounds());
+        return std::make_tuple (ab.y, ab.x) < std::make_tuple (bb.y, bb.x);
+    });
+    for (auto* c : here)
+    {
+        all.push_back (c);
+        byPlace (*c, keep, all);
+    }
+}
+} // namespace
+
+// Tab's order: the shown, enabled views, by place.
+std::vector<View*> Window::tabOrder (View& in) const
 {
     std::vector<View*> all;
-    std::function<void (View&)> gather = [&] (View& parent)
-    {
-        std::vector<View*> here;
-        for (auto* c : parent.children())
-            if (c->isVisible() && c->isEnabled()) here.push_back (c);
-        std::stable_sort (here.begin(), here.end(), [] (const View* a, const View* b)
-        {
-            const auto ab = whole (a->bounds()), bb = whole (b->bounds());
-            return std::make_tuple (ab.y, ab.x) < std::make_tuple (bb.y, bb.x);
-        });
-        for (auto* c : here) { all.push_back (c); gather (*c); }
-    };
-    gather (in);
+    byPlace (in, [] (const View& v) { return v.isVisible() && v.isEnabled(); }, all);
     return all;
 }
 
 bool Window::isHeard (const View& v)
 {
-    // As JUCE's: a view marked unheard is ignored, its own children still heard (a list's
-    // holder of rows, JUCE's IgnoredComponent); a list's spare row past its end too, which
-    // JUCE's row marked ignored (AccessibleState::withIgnored). It had been kept as a row,
-    // so a screen reader heard an empty list item for each (0199 layer 7, piece 8, step c).
+    // A view marked unheard is left out, its own children still heard (a list's holder
+    // of rows); a list's spare row past its end too. It had been kept as a row, so a
+    // screen reader heard an empty list item for each (0199 layer 7, piece 8, step c).
     return ! v.unheard();
 }
 
@@ -1005,25 +1009,13 @@ std::vector<View*> Window::heardInOrder() const
     std::vector<View*> all;
     if (! root.isVisible()) return all;
     all.push_back (&root);
-    std::function<void (View&)> gather = [&] (View& parent)
-    {
-        std::vector<View*> here;
-        for (auto* c : parent.children())
-            if (c->isVisible()) here.push_back (c);
-        std::stable_sort (here.begin(), here.end(), [] (const View* a, const View* b)
-        {
-            const auto ab = whole (a->bounds()), bb = whole (b->bounds());
-            return std::make_tuple (ab.y, ab.x) < std::make_tuple (bb.y, bb.x);
-        });
-        for (auto* c : here) { all.push_back (c); gather (*c); }
-    };
-    gather (root);
+    byPlace (root, [] (const View& v) { return v.isVisible(); }, all);
     if (typing != nullptr) { all.push_back (&typing->box); }
     all.erase (std::remove_if (all.begin(), all.end(), [] (View* v) { return ! isHeard (*v); }), all.end());
     return all;
 }
 
-void Window::takeFocus (View* v, View::Focus cause)
+void Window::setFocus (View* v, View::Focus cause)
 {
     if (v == focus) return;
     auto* was = focus;
@@ -1038,26 +1030,28 @@ void Window::takeFocus (View* v, View::Focus cause)
     if (system != nullptr) system->typingChanged();
 }
 
-// JUCE's grabKeyboardFocusInternal.
-void Window::grabFocus (View& v, View::Focus cause, bool canTryParent)
+// The keys to a view: itself if it takes them (or it's the content); else, unless what
+// has them is inside it, the first in it by Tab's order that does; else its parent, if
+// asked.
+void Window::giveKeysTo (View& v, View::Focus cause, bool canTryParent)
 {
     if (cause == View::Focus::mouse && ! v.getMouseClickGrabsKeyboardFocus()) return;
     if (! showing (v)) return;
     if (v.getWantsKeyboardFocus() && (v.isEnabled() || v.parent() == nullptr))
     {
-        takeFocus (&v, cause);
+        setFocus (&v, cause);
         return;
     }
     if (focus != nullptr && focus != &v && within (focus, v) && showing (*focus)) return;
-    for (auto* c : focusOrder (v))
-        if (focusable (*c)) { grabFocus (*c, cause, false); return; }
-    if (canTryParent && v.parent() != nullptr) grabFocus (*v.parent(), cause, true);
+    for (auto* c : tabOrder (v))
+        if (focusable (*c)) { giveKeysTo (*c, cause, false); return; }
+    if (canTryParent && v.parent() != nullptr) giveKeysTo (*v.parent(), cause, true);
 }
 
 bool Window::moveFocus (bool forward)
 {
     if (focus == nullptr) return false;
-    auto all = focusOrder (root);
+    auto all = tabOrder (root);
     std::vector<View*> able;
     for (auto* c : all) if (focusable (*c) || c == focus) able.push_back (c);
     auto it = std::find (able.begin(), able.end(), focus);
@@ -1067,21 +1061,21 @@ bool Window::moveFocus (bool forward)
         if (forward && std::next (it) != able.end()) next = *std::next (it);
         if (! forward && it != able.begin()) next = *std::prev (it);
     }
-    // Past the end, round to the start (JUCE's moveKeyboardFocusToSibling).
+    // Past the end, round to the start (or past the start, to the end).
     if (next == nullptr)
         for (auto* c : forward ? able : std::vector<View*> (able.rbegin(), able.rend()))
             if (focusable (*c)) { next = c; break; }
     if (next == nullptr || next == focus) return next != nullptr;
-    grabFocus (*next, View::Focus::tab, true);
+    giveKeysTo (*next, View::Focus::tab, true);
     return true;
 }
 
 bool Window::key (const Key& k)
 {
     noteModifiers (Modifiers (k.modifiers().flags | (modifiersNow().flags & Modifiers::allButtons)));
-    // JUCE's DragImageComponent: Escape ends a drag, dropping nothing.
+    // Escape ends a drag, dropping nothing.
     if (drag != nullptr && k.code() == Key::escape) { endDrag (true); return true; }
-    // JUCE's handleKeyPress: a key in a window blocked by what's modal goes to that.
+    // A key in a window that's blocked goes to what blocks it.
     if (heldBack()) return gate().key ? gate().key (k) : true;
     if (auto* t = top(); t != nullptr && t->window != this) { t->window->key (k); return true; }   // the one on top's, used either way
     for (auto* v = focus; v != nullptr; v = v->parent())
@@ -1109,7 +1103,7 @@ bool Window::keyState (bool isKeyDown)
 
 void Window::activeChanged (bool now)
 {
-    noteActive (now);   // kf::ui::inFront on Linux, as JUCE's peers told it
+    noteActive (now);   // kf::ui::inFront on Linux
     // The system gives the keys to one window at a time: another of Kalibre's it told had
     // them lost them, its word late or never come (Linux with no window manager, the keys
     // following the pointer: Build 907).
@@ -1119,8 +1113,7 @@ void Window::activeChanged (bool now)
     toldActive = now;
     if (now == active) return;
     active = now;
-    // Keys held while it had them are forgotten (JUCE's Mac and its focus lost):
-    // what plays while a key is held stops.
+    // Keys held while it had them are forgotten: what plays while a key is held stops.
     if (! now)
     {
         forgetKeysHeld ({});
@@ -1130,10 +1123,10 @@ void Window::activeChanged (bool now)
     // closes, once this is told (it may go with it).
     if (! now && top() != nullptr && top()->window == this && top()->modal.closesWhenInactive)
     {
-        auto gone = alive;
-        messages::post ([this, gone]
+        auto stillHere = alive;
+        messages::post ([this, stillHere]
         {
-            if (! *gone || top() == nullptr || top()->window != this || ! top()->modal.closesWhenInactive) return;
+            if (! *stillHere || top() == nullptr || top()->window != this || ! top()->modal.closesWhenInactive) return;
             if (auto told = top()->modal.attempted) told();
         });
     }
@@ -1185,18 +1178,18 @@ void Window::Carrier::startTyping (const String& text, const TextEditStyle& styl
     t.box.setText (text, false);
     t.box.setBounds (window.areaOf (view));
     over.add (t.box);
-    auto gone = window.alive;
+    auto stillHere = window.alive;
     auto* w = &window;
     const View* v = &view;
-    const auto finish = [gone, w, v] (bool discard)
+    const auto finish = [stillHere, w, v] (bool discard)
     {
-        if (! *gone) return;
+        if (! *stillHere) return;
         if (auto* c = w->carrierOf (*v)) c->endTyping (discard);
     };
     t.box.onReturnKey = [finish] { finish (false); };
     t.box.onEscapeKey = [finish] { finish (true); };
     t.box.onFocusLost = [finish] { finish (false); };
-    window.grabFocus (t.box, View::Focus::asked, false);
+    window.giveKeysTo (t.box, View::Focus::asked, false);
     t.box.setHighlightedRegion ({ 0, t.box.getTotalNumChars() });
     view.repaint();
 }
@@ -1212,8 +1205,8 @@ void Window::Carrier::endTyping (bool discard)
     auto done = std::move (t.done);
     w.overlay->remove (t.box);
     // Gone a moment later: this may be its own key or focus being told.
-    std::shared_ptr<Typing> gone (std::move (w.typing));
-    messages::post ([gone] { (void) gone; });
+    std::shared_ptr<Typing> kept (std::move (w.typing));
+    messages::post ([kept] { (void) kept; });
     view.repaint();
     if (changed && done) done (words);
 }
@@ -1225,23 +1218,23 @@ View* Window::dragTarget() const { return drag != nullptr ? drag->over : nullptr
 void Window::startDrag (const String& description, View& source, std::shared_ptr<const draw::List> picture,
                         draw::Rect area, draw::Point offset, float opacity)
 {
-    // JUCE's: one at a time, and only while a press is held.
+    // One at a time, and only while a press is held.
     if (drag != nullptr || held == nullptr || ! buttons.isAnyButtonDown()) return;
     drag = std::make_unique<Drag>();
     drag->description = description;
     drag->source = &source;
-    // The pointer stays on the picture (JUCE's getConstrainedPoint).
+    // The pointer stays on the picture.
     drag->offset = { -std::clamp (-offset.x, 0.0f, area.w), -std::clamp (-offset.y, 0.0f, area.h) };
     drag->picture = std::make_unique<DragPicture> (std::move (picture), area, opacity);
     drag->picture->setBounds ({ 0, 0, area.w, area.h });
     overlay->add (*drag->picture);
-    dragTo (presses[0].at, false);   // where the press was, as JUCE's starts it
+    dragAt (recentPresses[0].at, false);   // from where the press was
 }
 
-std::tuple<DropTarget*, View*, draw::Point> Window::dropTargetAt (draw::Point p) const
+std::tuple<DropTarget*, View*, draw::Point> Window::dropTargetUnder (draw::Point p) const
 {
     if (drag == nullptr) return {};
-    for (auto* v = viewAtIn (root, p); v != nullptr; v = v->parent())
+    for (auto* v = frontmostIn (root, p); v != nullptr; v = v->parent())
         if (auto* t = dynamic_cast<DropTarget*> (v))
         {
             const DragItem item { drag->description, drag->source, fromWindow (*v, p) };
@@ -1250,33 +1243,34 @@ std::tuple<DropTarget*, View*, draw::Point> Window::dropTargetAt (draw::Point p)
     return {};
 }
 
-// JUCE's DragImageComponent::updateLocation, and mouseUp's drop.
-void Window::dragTo (draw::Point p, bool dropping)
+// The drag's picture moved to the pointer, and the target under it told (left, entered,
+// moved over); or, let go, dropped on.
+void Window::dragAt (draw::Point p, bool dropping)
 {
-    auto gone = alive;
+    auto stillHere = alive;
     auto& pic = *drag->picture;
     pic.setBounds ({ std::round (p.x + drag->offset.x), std::round (p.y + drag->offset.y), pic.area.w, pic.area.h });
     if (dropping)
     {
         pic.setVisible (false);
-        const auto [target, targetView, at] = dropTargetAt (p);
+        const auto [target, targetView, at] = dropTargetUnder (p);
         const DragItem item { drag->description, drag->source, at };
         drag->over = nullptr;
         endDrag (false);
-        if (target != nullptr && *gone) target->dropped (item);
+        if (target != nullptr && *stillHere) target->dropped (item);
         return;
     }
-    const auto [target, targetView, at] = dropTargetAt (p);
+    const auto [target, targetView, at] = dropTargetUnder (p);
     const DragItem item { drag->description, drag->source, at };
     pic.setVisible (target == nullptr || target->drawDragPictureOver());
     if (targetView != drag->over)
     {
         if (auto* last = dynamic_cast<DropTarget*> (drag->over))
             if (drag->source != nullptr && last->interestedInDrag (item)) last->dragExit (item);
-        if (! *gone || drag == nullptr) return;
+        if (! *stillHere || drag == nullptr) return;
         drag->over = targetView;
         if (target != nullptr && target->interestedInDrag (item)) target->dragEnter (item);
-        if (! *gone || drag == nullptr) return;
+        if (! *stillHere || drag == nullptr) return;
     }
     if (auto* now = dynamic_cast<DropTarget*> (drag->over))
         if (now->interestedInDrag (item)) now->dragMove (item);
@@ -1287,7 +1281,7 @@ void Window::endDrag (bool cancelled)
     if (drag == nullptr) return;
     auto d = std::move (drag);
     overlay->remove (*d->picture);
-    // JUCE's ~DragImageComponent: the one it's over told it left (not after a drop).
+    // The one it's over told it left (not after a drop: dragTo let it go first).
     if (auto* t = dynamic_cast<DropTarget*> (d->over))
     {
         const DragItem item { d->description, d->source, {} };
@@ -1296,9 +1290,8 @@ void Window::endDrag (bool cancelled)
     (void) cancelled;
 }
 
-// JUCE's DragHelpers::findDragAndDropTarget: the first file target up from the
-// view, interested (or the one already told).
-View* Window::fileTargetFor (View* v, const std::vector<String>& files, View* lastOne) const
+// The first file target up from the view that wants the files (or the one already told).
+View* Window::fileTargetFrom (View* v, const std::vector<String>& files, View* lastOne) const
 {
     for (; v != nullptr; v = v->parent())
         if (auto* t = dynamic_cast<FileDropTarget*> (v))
@@ -1306,17 +1299,18 @@ View* Window::fileTargetFor (View* v, const std::vector<String>& files, View* la
     return nullptr;
 }
 
-// JUCE's ComponentPeer::handleDragMove.
+// Files dragged over: when what's under them changes, the target for it found again,
+// the old one told they left and the new one they came; it's told each move.
 bool Window::filesDragMove (const std::vector<String>& files, draw::Point p)
 {
-    auto* underNow = (p.x < 0 && p.y < 0) ? nullptr : viewAtIn (root, p);
+    auto* underNow = (p.x < 0 && p.y < 0) ? nullptr : frontmostIn (root, p);
     auto* lastTarget = fileTarget;
     View* newTarget = nullptr;
     if (! fileUnderKnown || underNow != fileUnder)
     {
         fileUnder = underNow;
         fileUnderKnown = true;
-        newTarget = fileTargetFor (underNow, files, lastTarget);
+        newTarget = fileTargetFrom (underNow, files, lastTarget);
         if (newTarget != lastTarget)
         {
             if (lastTarget != nullptr) dynamic_cast<FileDropTarget*> (lastTarget)->fileDragExit (files);
@@ -1351,12 +1345,12 @@ bool Window::filesDropped (const std::vector<String>& files, draw::Point p)
     fileUnder = nullptr;
     fileUnderKnown = false;
     if (target == nullptr) return false;
-    // Told a moment later, as JUCE's (a drop that asks a question mustn't hold up the system's drag).
+    // Told a moment later (a drop that asks a question mustn't hold up the system's drag).
     const auto at = fromWindow (*target, p);
-    auto gone = alive;
-    messages::post ([this, gone, target, files, at]
+    auto stillHere = alive;
+    messages::post ([this, stillHere, target, files, at]
     {
-        if (! *gone || carriers.count (target) == 0) return;
+        if (! *stillHere || carriers.count (target) == 0) return;
         dynamic_cast<FileDropTarget*> (target)->filesDropped (files, at);
     });
     return true;
