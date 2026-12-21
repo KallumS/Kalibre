@@ -162,3 +162,7 @@ code; then the C list looked at; then Kalibre's licence the GPL v3.**
   depth).
   Step 7: `AudioCodecs` written again (one buffered read for FLAC, Ogg Vorbis and Opus;
   Ogg's and Opus's fill one way; their tags from one list).
+  Step 7: `AudioMp3` written again (the stream's steps each a function: header, side
+  information, data, the frame's end), and `KfMp3.c`'s changes to minimp3 (how many
+  subbands are heard, where a frame stops part way, the notes; one copy of the Huffman
+  tables).
