@@ -35,7 +35,7 @@ using uint32 = std::uint32_t;
 
 kf::String GraphEnd::getName() const
 {
-    // JUCE's names for its ends.
+    // The ends' names, as songs and the plug-in list have them.
     switch (type)
     {
         case audioInputNode:  return "Audio Input";
@@ -81,7 +81,7 @@ struct ParallelGraph::Plan
         std::vector<double> sum;                // where several meet on a channel: added at 64 bits
         std::vector<int> midiFrom, next;
         int indegree = 0;
-        // Kalibre's own buffers (0199, layer 3): its sound, and its MIDI in JUCE's bytes.
+        // Kalibre's own buffers (0199, layer 3): its sound, and its MIDI as timed bytes.
         kf::audio::Buffer<float> buffer, view;  // `view`: the block's length of `buffer`, handed to it
         kf::midi::Buffer midi;
         int midiRoom = 0;                       // the bytes `midi` was made with
@@ -276,7 +276,7 @@ struct ParallelGraph::Plan
             {
                 auto& p = *it.proc;
                 p.setPlayHead (playHead);
-                // A MIDI-only plug-in gets a buffer of no channels, as JUCE's graph gives it.
+                // A MIDI-only plug-in gets a buffer of no channels.
                 static float* const none[1] {};
                 const int chans = it.ins == 0 && it.outs == 0 ? 0 : it.chans;
                 // Kalibre's own device (0199, layer 3; the only kind since layer 7, piece 5c):
@@ -348,8 +348,7 @@ private:
     const int index;
     std::uint32_t seen;
 
-    // This thread in the device's audio workgroup (the Mac's os_workgroup, as JUCE's
-    // AudioWorkgroup joined it): macOS schedules it as audio, on the performance cores.
+    // This thread in the device's audio workgroup (the Mac's os_workgroup): macOS schedules it as audio, on the performance cores.
     struct Membership
     {
         std::shared_ptr<void> group;
@@ -398,13 +397,13 @@ ParallelGraph::ParallelGraph()
 }
 
 //==============================================================================
-// Each node is prepared here, at the moment JUCE's graph would have prepared it: when a
+// Each node is prepared here, at a set moment: when a
 // change asks for an update now (`sync`, on the message thread), when the settings
 // change, or when the plan is next made.
 ParallelGraph::Node::Ptr ParallelGraph::addNode (std::unique_ptr<DeviceInstance> p, std::optional<NodeID> id, UpdateKind kind)
 {
     if (p == nullptr) return {};
-    // As JUCE's graph: the next id after the last, unless one is asked for (and free).
+    // The next id after the last, unless one is asked for (and free).
     const NodeID next = id.value_or (NodeID { lastId + 1 });
     if (parts.count (next.uid)) return {};
     lastId = kf::largest (lastId, next.uid);
@@ -420,15 +419,14 @@ ParallelGraph::Node::Ptr ParallelGraph::removeNode (NodeID id, UpdateKind kind)
     if (it == parts.end()) return {};
     Node::Ptr node = it->second;
     parts.erase (it);
-    // Its connections go with it, as in JUCE's graph.
+    // Its connections go with it.
     for (auto c = connections.begin(); c != connections.end();)
         c = c->source.nodeID == id || c->destination.nodeID == id ? connections.erase (c) : std::next (c);
     topologyChanged (kind);
     return node;
 }
 
-// A part's channels: an end's are the graph's own (JUCE's AudioGraphIOProcessor took them
-// from its graph), any other's its device's.
+// A part's channels: an end's are the graph's own, any other's its device's.
 int ParallelGraph::insOf (const Node& n) const
 {
     if (auto* e = n.end()) return e->getType() == IOProc::audioOutputNode ? getTotalNumOutputChannels() : 0;
@@ -441,7 +439,7 @@ int ParallelGraph::outsOf (const Node& n) const
     return n.getProcessor()->getTotalNumOutputChannels();
 }
 
-// As JUCE's graph allows a connection: two different parts there, channels each has,
+// A connection is allowed between two different parts there, on channels each has,
 // audio to audio or MIDI to MIDI (a part that makes MIDI to one that takes it).
 bool ParallelGraph::legal (const Connection& c) const
 {
@@ -558,8 +556,8 @@ void ParallelGraph::topologyChanged (UpdateKind kind)
 
 void ParallelGraph::prepareNodes()
 {
-    // As JUCE's graph's NodeStates::applySettings: nodes taken out are forgotten (not
-    // released: JUCE's graph doesn't either), and each one not yet prepared is.
+    // Nodes taken out are forgotten (not released: whoever took them out has them), and
+    // each one not yet prepared is prepared.
     const auto& nodes = getNodes();
     std::set<uint32> there;
     for (auto* n : nodes) there.insert (n->nodeID.uid);
@@ -664,7 +662,7 @@ void ParallelGraph::reset()
 
 std::map<uint32, int> ParallelGraph::latencyInto() const
 {
-    // As buildPlan counts it (and JUCE's graph): each node after what feeds it,
+    // As buildPlan counts it: each node after what feeds it,
     // its input as late as the latest of them.
     const auto& nodes = getNodes();
     std::map<uint32, std::set<uint32>> from, to;
@@ -703,7 +701,7 @@ void ParallelGraph::prepareToPlay (double r, int block)
     }
     settingsVersion.fetch_add (1);
     {
-        // As JUCE's graph: new settings release every node, then each is prepared with them.
+        // New settings release every node, then each is prepared with them.
         rate = r;
         blockSize = block;
         const std::lock_guard<std::mutex> hold (partsLock);
@@ -766,8 +764,8 @@ void ParallelGraph::install (std::unique_ptr<Plan> next)
     Plan* raw = next.get();
     // Kalibre's own graph: the new plan takes on the delay lines of the one playing (or,
     // if that one hasn't played yet, of the one it was to take them from), line by line
-    // on the same connection, so a change made while playing isn't heard (JUCE's graph
-    // starts them empty).
+    // on the same connection, so a change made while playing isn't heard (rather than
+    // starting them empty).
     Plan* source = nullptr;
     if (raw != nullptr && owned != nullptr)
     {
@@ -824,7 +822,7 @@ void ParallelGraph::buildPlan (int version)
     for (auto* n : nodes) { indexOf[n->nodeID.uid] = (int) all.size(); all.push_back (n); }
     const size_t count = all.size();
     // The shape (an order, what's heard when rendering, how late each path is): Kalibre's
-    // own, kf::graph (0193), as JUCE's graph would have it.
+    // own, kf::graph (0193).
     std::vector<int> latency (count, 0), heard;
     std::vector<kf::graph::Connection> links;
     for (size_t i = 0; i < count; ++i)
@@ -976,7 +974,7 @@ void ParallelGraph::buildPlan (int version)
     for (size_t k = 0; k < plan->items.size(); ++k)
         if (plan->items[k].kind == Plan::AudioOut) plan->latency = inLatency[(size_t) order[k]];
     plan->out.setSize (kf::largest (1, getTotalNumOutputChannels()), block);
-    // It says how late its output is, as JUCE's graph does from its own.
+    // It says how late its output is, from its own plan.
     this->latency = kf::largest (0, plan->latency);
     install (std::move (plan));
     if (parallel.load()) startWorkers();

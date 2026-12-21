@@ -5,8 +5,8 @@
     out how late each path is (kf::graph). After every rebuild a Plan is made
     on the message thread: the nodes in an order where each comes after what
     feeds it, each with its own buffers, and a delay line on every connection
-    that plug-in delay compensation needs, exactly where JUCE's graph put one
-    (the same sum, the same delays; MIDI isn't delayed, as JUCE's wasn't).
+    that plug-in delay compensation needs: each path into a node is held back
+    until the latest one into it arrives (MIDI isn't delayed).
     Then each block the audio thread and a few worker threads take nodes as
     soon as everything feeding them is done: two tracks' plug-ins play at the
     same time on two cores.
@@ -24,12 +24,12 @@
 
     Kalibre's own graph (stage 2, layer 2, decision 0193; the only one since
     0199 layer 7, piece 5c, step 4, part 4): it holds the parts and connections
-    itself, by JUCE's graph's rules (ids, what may connect), each part a device
+    itself, by rules of its own (ids, what may connect), each part a device
     of Kalibre's own (`DeviceInstance`), and its in and out ends its own
-    (`GraphEnd`). Each part is prepared when JUCE's graph would have prepared
-    it (as it's added, or at the next change that asks for it). With no plan,
-    a block is silence. What JUCE's graph played and said is kept in
-    Tests/App/References/graph/, for the tests to compare with.
+    (`GraphEnd`). Each part is prepared as it's added, or at the next change
+    that asks for it. With no plan, a block is silence. What the graph has
+    always played and said is kept in Tests/App/References/graph/, for the
+    tests to compare with.
 */
 
 #pragma once
@@ -65,8 +65,8 @@ inline bool midiFits (const kf::midi::Buffer& midi, int size)
     return midiRoomHere <= 0 || (int) midi.bytes().size() + 6 + size <= midiRoomHere;
 }
 
-// The graph's parts, ids and connections, as JUCE's AudioProcessorGraph names them
-// (0199 layer 7, piece 5c, part 4): the same rules, the same order.
+// The graph's parts, ids and connections (0199 layer 7, piece 5c, part 4), by the names
+// Kalibre's code has always used for them.
 namespace graph
 {
 struct NodeID
@@ -99,7 +99,7 @@ struct Connection
     NodeAndChannel source { {}, 0 }, destination { {}, 0 };
     constexpr bool operator== (const Connection& o) const noexcept { return source == o.source && destination == o.destination; }
     constexpr bool operator!= (const Connection& o) const noexcept { return ! operator== (o); }
-    // JUCE's order: source node, destination node, then their channels.
+    // In order of source node, destination node, then their channels.
     constexpr bool operator< (const Connection& o) const noexcept
     {
         const auto tie = [] (auto& x) { return std::tie (x.source.nodeID, x.destination.nodeID, x.source.channelIndex, x.destination.channelIndex); };
@@ -107,13 +107,13 @@ struct Connection
     }
 };
 
-// When the graph makes its plan again after a change (JUCE's UpdateKind).
+// When the graph makes its plan again after a change: now, soon, or not until asked.
 enum class UpdateKind { sync, async, none };
 } // namespace graph
 
 class ParallelGraph;
 
-// The graph's own ends (JUCE's AudioGraphIOProcessor): where the block's sound and MIDI
+// The graph's own ends: where the block's sound and MIDI
 // come in and go out. Their channels are the graph's own, asked of it as it plays.
 class GraphEnd final : public kf::audio::Processor
 {
@@ -172,13 +172,13 @@ public:
     ParallelGraph();
     ~ParallelGraph() override;
 
-    // The parts and connections, in id order (as JUCE's graph lists them).
+    // The parts and connections, in id order.
     std::vector<Node*> getNodes() const;
     std::vector<Connection> getConnections() const;
     Node* getNodeForId (NodeID) const;
     bool isAnInputTo (NodeID source, NodeID destination) const;
 
-    // As JUCE's graph's, the nodes prepared as JUCE's would be.
+    // Added, and prepared as `kind` says (now, soon, or not until asked).
     Node::Ptr addNode (std::unique_ptr<DeviceInstance>, std::optional<NodeID> = std::nullopt, UpdateKind = UpdateKind::sync);
     // A device of Kalibre's own made a part (a fader, a send, an end).
     Node::Ptr addNode (std::unique_ptr<kf::audio::Processor> p, std::optional<NodeID> id = std::nullopt, UpdateKind kind = UpdateKind::sync)
@@ -194,7 +194,7 @@ public:
     // Makes a plan for the parts now (message thread), each prepared first.
     void rebuild();
 
-    // Its channels in and out, its rate and block (JUCE's processor's, which it was).
+    // Its channels in and out, its rate and block.
     void setPlayConfigDetails (int inputs, int outputs, double rate, int block);
     int getTotalNumInputChannels() const noexcept { return inputs.load(); }
     int getTotalNumOutputChannels() const noexcept { return outputs.load(); }
@@ -213,7 +213,7 @@ public:
     // Who knows where the song is (the engine): every part asks it during a block.
     void setPlayHead (const kf::audio::PlayHead* p) noexcept { playHead = p; }
     const kf::audio::PlayHead* getPlayHead() const noexcept { return playHead; }
-    // Held still while a song changes: the player plays silence (JUCE's suspendProcessing).
+    // Held still while a song changes: the player plays silence.
     void suspendProcessing (bool s);
     bool isSuspended() const noexcept { return suspended.load(); }
     const kf::CriticalSection& getCallbackLock() const noexcept { return callbackLock; }
@@ -267,7 +267,7 @@ private:
     std::mutex partsLock;
     std::optional<std::pair<double, int>> settings;
     std::set<std::uint32_t> preparedParts;
-    void prepareNodes();              // as JUCE's graph does on a rebuild (partsLock held)
+    void prepareNodes();              // each not yet prepared, on a rebuild (partsLock held)
     void topologyChanged (UpdateKind);
 
     std::atomic<int> inputs { 0 }, outputs { 0 }, blockSize { 0 }, latency { 0 };
