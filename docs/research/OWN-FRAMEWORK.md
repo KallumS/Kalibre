@@ -326,11 +326,11 @@ to another language was talked over and set aside.
    - *Speed tests with real plug-ins*, at 64 samples and hundreds of
      tracks, beside KalibreBench's own songs (all Kalibre Synth), kept to
      compare every step with. Built round what the musician uses most:
-     SINE Player and Kontakt as the instruments, FabFilter's and Softube's
-     effects on tracks, folders and the master (21 December; no Softube
-     plug-in is installed on this Mac that day, though Kalibre once
-     scanned Doom Chvrch and Model 84 Chorus: ask before then). Their usual
-     buffer size: asked, not said yet.
+     SINE Player and Kontakt as the instruments, and a mix of FabFilter's,
+     Baby Audio's and Minimal Audio's effects on tracks, folders and the
+     master (the musician's choice, 21 December, in place of Softube's,
+     which aren't on this Mac). 64 samples, unless they name another; their
+     usual buffer size: asked, not said yet.
    - *Silent tracks rest*: a plug-in with nothing to play, its tail over,
      isn't run until something comes to it (a quick search found nothing
      that does this today: check first).
