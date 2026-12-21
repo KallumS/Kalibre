@@ -7,46 +7,57 @@
 
 include(FetchContent)
 
-# The compiler's settings JUCE's CMake gave every program (juce_recommended_config_flags,
-# _warning_flags, _lto_flags in JUCE 9.0.5's JUCEHelperTargets.cmake), the same flags as
-# Kalibre's own, so a build optimises and rounds as it did with JUCE (0199 layer 7, piece 9).
+# How Kalibre's programs are compiled (0201, step 11; first 0199 layer 7, piece 9):
+# optimised fully in Release, not at all in Debug (with its debug names), so the sums
+# round as Kalibre's kept answers have them; and the checks Kalibre's own code is built
+# clean against (warnings only; the libraries Kalibre keeps build with -w).
 add_library(kalibre_config_flags INTERFACE)
 if(MSVC)
     target_compile_options(kalibre_config_flags INTERFACE $<IF:$<CONFIG:Debug>,/Od,/Ox> /MP /EHsc)
-    if(NOT POLICY CMP0141)
-        target_compile_options(kalibre_config_flags INTERFACE $<$<CONFIG:Debug>:/Zi>)
-    else()
+    # Debug's symbols in the object files, unless CMake's own policy (CMP0141) sets them.
+    if(POLICY CMP0141)
         cmake_policy(GET CMP0141 _kalibre_cmp0141)
-        if(NOT _kalibre_cmp0141 STREQUAL "NEW")
-            target_compile_options(kalibre_config_flags INTERFACE $<$<CONFIG:Debug>:/Zi>)
-        endif()
+    endif()
+    if(NOT _kalibre_cmp0141 STREQUAL "NEW")
+        target_compile_options(kalibre_config_flags INTERFACE $<$<CONFIG:Debug>:/Zi>)
     endif()
 else()
     target_compile_options(kalibre_config_flags INTERFACE $<$<CONFIG:Debug>:-g -O0> $<$<CONFIG:Release>:-O3>)
 endif()
-# And its build's names, as JUCE's modules defined them for every target built with them
-# (Build 916's Linux Debug had no _DEBUG without them: KF_DEBUG 0).
+# DEBUG and _DEBUG in Debug, NDEBUG and _NDEBUG in Release, on every system (Build 916's
+# Linux Debug had no _DEBUG without them: KF_DEBUG 0).
 target_compile_definitions(kalibre_config_flags INTERFACE $<IF:$<CONFIG:Debug>,DEBUG=1 _DEBUG=1,NDEBUG=1 _NDEBUG=1>)
+
 add_library(kalibre_warning_flags INTERFACE)
 if(MSVC)
     target_compile_options(kalibre_warning_flags INTERFACE "/W4")
 elseif(CMAKE_CXX_COMPILER_ID MATCHES "Clang")
+    set(_kalibre_cxx $<OR:$<COMPILE_LANGUAGE:CXX>,$<COMPILE_LANGUAGE:OBJCXX>>)
+    set(_kalibre_objc $<OR:$<COMPILE_LANGUAGE:OBJC>,$<COMPILE_LANGUAGE:OBJCXX>>)
     target_compile_options(kalibre_warning_flags INTERFACE
-        -Wall -Wshadow-all -Wshorten-64-to-32 -Wstrict-aliasing -Wuninitialized -Wunused-parameter -Wconversion
-        -Wsign-compare -Wint-conversion -Wconditional-uninitialized -Wconstant-conversion -Wsign-conversion
-        -Wbool-conversion -Wextra-semi -Wunreachable-code -Wcast-align -Wshift-sign-overflow -Wmissing-prototypes
-        -Wnullable-to-nonnull-conversion -Wno-ignored-qualifiers -Wswitch-enum -Wpedantic -Wdeprecated -Wfloat-equal
-        -Wmissing-field-initializers
-        $<$<OR:$<COMPILE_LANGUAGE:CXX>,$<COMPILE_LANGUAGE:OBJCXX>>:-Wzero-as-null-pointer-constant -Wunused-private-field
-            -Woverloaded-virtual -Wreorder -Winconsistent-missing-destructor-override>
-        $<$<OR:$<COMPILE_LANGUAGE:OBJC>,$<COMPILE_LANGUAGE:OBJCXX>>:-Wunguarded-availability -Wunguarded-availability-new>)
+        -Wall -Wpedantic -Wdeprecated -Wunreachable-code -Wswitch-enum -Wfloat-equal
+        # numbers turned into other numbers
+        -Wconversion -Wsign-conversion -Wshorten-64-to-32 -Wint-conversion -Wconstant-conversion
+        -Wbool-conversion -Wsign-compare -Wshift-sign-overflow -Wnullable-to-nonnull-conversion
+        # names hidden, values not set, parts left out
+        -Wshadow-all -Wuninitialized -Wconditional-uninitialized -Wmissing-field-initializers
+        -Wmissing-prototypes -Wunused-parameter -Wextra-semi
+        # memory read as another type
+        -Wstrict-aliasing -Wcast-align
+        -Wno-ignored-qualifiers
+        $<${_kalibre_cxx}:-Wzero-as-null-pointer-constant -Wunused-private-field -Woverloaded-virtual
+            -Wreorder -Winconsistent-missing-destructor-override>
+        # Apple's calls newer than the Mac Kalibre runs on, unguarded
+        $<${_kalibre_objc}:-Wunguarded-availability -Wunguarded-availability-new>)
 elseif(CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
     target_compile_options(kalibre_warning_flags INTERFACE
-        -Wall -Wextra -Wpedantic -Wstrict-aliasing -Wuninitialized -Wunused-parameter -Wsign-compare -Wsign-conversion
-        -Wunreachable-code -Wcast-align -Wno-implicit-fallthrough -Wno-maybe-uninitialized -Wno-ignored-qualifiers
-        -Wno-multichar -Wswitch-enum -Wredundant-decls -Wno-strict-overflow -Wshadow -Wfloat-equal
-        -Wmissing-field-initializers
-        $<$<COMPILE_LANGUAGE:CXX>:-Woverloaded-virtual -Wreorder -Wzero-as-null-pointer-constant>)
+        -Wall -Wextra -Wpedantic -Wunreachable-code -Wswitch-enum -Wfloat-equal -Wredundant-decls
+        -Wsign-conversion -Wsign-compare
+        -Wshadow -Wuninitialized -Wmissing-field-initializers -Wunused-parameter
+        -Wstrict-aliasing -Wcast-align
+        # GCC's that Kalibre's code doesn't keep to
+        -Wno-implicit-fallthrough -Wno-maybe-uninitialized -Wno-ignored-qualifiers -Wno-multichar -Wno-strict-overflow
+        $<$<COMPILE_LANGUAGE:CXX>:-Wzero-as-null-pointer-constant -Woverloaded-virtual -Wreorder>)
 endif()
 
 FetchContent_Declare(clap

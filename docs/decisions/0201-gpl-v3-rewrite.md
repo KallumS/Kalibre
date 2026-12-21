@@ -207,6 +207,7 @@ code; then the C list looked at; then Kalibre's licence the GPL v3.**
   Step 11: the test plug-ins (`Tests/Plugin/Own`) in their own words, and the LV2 one's state text written afresh (40,000 cases the same).
   Step 11: zlib as zlib.net gives it (JUCE's two include guards out, each file built on its own).
   Step 11: the VST3 SDK as Steinberg gives it (JUCE's two changes, for clang's analyser only, out).
+  Step 11: the compiler's settings set out as Kalibre's own (the same switches, so every build compiles as before).
 - Build 926 (step 7's end) failed on Windows alone: its machine was the first Intel one
   (every other run AMD), and libopus's approximate sums round apart on the two makers, so
   its Opus bytes weren't the kept ones (Build 927, on AMD, had them all). The musician's
