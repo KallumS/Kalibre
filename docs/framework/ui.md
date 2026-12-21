@@ -1364,3 +1364,7 @@ typed 0.078 ms, JUCE's 0.102 ms. With the question window Kalibre's own
   (`scrolled`), the layout in named stages (the words, the size, the
   buttons, the fields), the balanced wrap's evenness its own function. Its
   tests pass unchanged.
+- 21 December 2026 (0201, step 9): the tree written again: its private
+  parts by Kalibre's own names (`RowView`, `Rows`, `Scroller`), the root's
+  reopening one function, the choice's moves and the keys written plainly
+  (the keys a table), its notes in its own words. Its tests pass unchanged.

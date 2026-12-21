@@ -1,9 +1,10 @@
-// TreeView: JUCE 9.0.5's TreeView (juce_TreeView.cpp, AGPLv3) ported onto Kalibre's
-// own views, rule for rule, but for what Kalibre doesn't use (TreeView.h says which).
+// TreeView: rows in groups that open and close, on Kalibre's own views (TreeView.h says
+// what it does and what it leaves out).
 
 #include "TreeView.h"
 
 #include <algorithm>
+#include <functional>
 #include <optional>
 #include <set>
 
@@ -11,7 +12,8 @@ namespace kf::ui
 {
 namespace
 {
-int getItemDepth (const TreeViewItem* item)
+// How deep a row is: its groups above it (less one with the root hidden).
+int depthOf (const TreeViewItem* item)
 {
     if (item == nullptr || item->getOwnerView() == nullptr) return 0;
     auto depth = item->getOwnerView()->isRootItemVisible() ? 0 : -1;
@@ -19,6 +21,7 @@ int getItemDepth (const TreeViewItem* item)
     return depth;
 }
 
+// A click told by a row, moved into the rows' own place.
 Mouse movedBy (Mouse m, draw::Point by)
 {
     m.position = { m.position.x + by.x, m.position.y + by.y };
@@ -27,43 +30,44 @@ Mouse movedBy (Mouse m, draw::Point by)
 }
 } // namespace
 
-//==============================================================================
-class TreeView::ItemComponent final : public View
+// ---- a row on screen: what it draws, and its own view if it has one ----
+
+class TreeView::RowView final : public View
 {
 public:
-    ItemComponent (TreeViewItem& itemToRepresent, ContentComponent& c)
-        : item (itemToRepresent), content (c), customComponent (item.createItemComponent())
+    RowView (TreeViewItem& shown, Rows& c)
+        : item (shown), content (c), ownView (item.createItemComponent())
     {
-        if (customComponent != nullptr)
+        if (ownView != nullptr)
         {
-            customComponent->setVisible (true);
-            add (*customComponent);
+            ownView->setVisible (true);
+            add (*ownView);
         }
         else
             describe (Role::treeItem, item.getAccessibilityName());
     }
-    ~ItemComponent() override
+    ~RowView() override
     {
-        if (customComponent != nullptr) remove (*customComponent);
+        if (ownView != nullptr) remove (*ownView);
     }
 
-    void paint (draw::Canvas& c) override { item.draw (c, getWidth(), mouseIsOverButton); }
+    void paint (draw::Canvas& c) override { item.draw (c, getWidth(), overButton); }
     void resized() override
     {
-        if (customComponent != nullptr)
+        if (ownView != nullptr)
         {
             auto itemPosition = item.getItemPosition (false);
-            customComponent->setBounds (draw::Rect { (float) itemPosition.x, 0.0f, (float) itemPosition.w, (float) getHeight() });
+            ownView->setBounds (draw::Rect { (float) itemPosition.x, 0.0f, (float) itemPosition.w, (float) getHeight() });
         }
     }
-    void setMouseIsOverButton (bool isOver)
+    void setOverButton (bool isOver)
     {
-        mouseIsOverButton = isOver;
+        overButton = isOver;
         repaint();
     }
-    TreeViewItem& getRepresentedItem() const noexcept { return item; }
+    TreeViewItem& itemShown() const noexcept { return item; }
 
-    // The tree hears the row's own clicks (not its view's), as JUCE's listens to it.
+    // The row's own clicks (not its view's) go on to the rows, in their place.
     void mouseDown (const Mouse&) override;
     void mouseUp (const Mouse&) override;
     void mouseDoubleClick (const Mouse&) override;
@@ -72,35 +76,38 @@ public:
 
 private:
     TreeViewItem& item;
-    ContentComponent& content;
-    std::unique_ptr<View> customComponent;
-    bool mouseIsOverButton = false;
+    Rows& content;
+    std::unique_ptr<View> ownView;
+    bool overButton = false;
 
     draw::Point offset() const { return { bounds().x, bounds().y }; }
 };
 
-//==============================================================================
-class TreeView::ContentComponent final : public View, private AsyncUpdater
+// ---- the rows: a view for each row in sight (two more either side), placed a moment
+// after they change; the clicks on them; the open button lit under the pointer ----
+
+class TreeView::Rows final : public View, private AsyncUpdater
 {
 public:
-    explicit ContentComponent (TreeView& tree) : owner (tree) { setInterceptsMouseClicks (true, true); }
-    ~ContentComponent() override
+    explicit Rows (TreeView& tree) : owner (tree) { setInterceptsMouseClicks (true, true); }
+    ~Rows() override
     {
         cancelPendingUpdate();
-        for (auto& c : itemComponents) remove (*c);
+        for (auto& c : rowViews) remove (*c);
     }
 
     void resized() override { triggerAsyncUpdate(); }
 
-    void mouseDown (const Mouse& e) override { mouseDownInternal (e); }
-    void mouseUp (const Mouse& e) override { mouseUpInternal (e); }
-    void mouseDoubleClick (const Mouse& e) override { mouseDoubleClickInternal (e); }
-    void mouseMove (const Mouse& e) override { updateItemUnderMouse (e); }
-    void mouseExit (const Mouse& e) override { updateItemUnderMouse (e); }
+    void mouseDown (const Mouse& e) override { pressed (e); }
+    void mouseUp (const Mouse& e) override { released (e); }
+    void mouseDoubleClick (const Mouse& e) override { doubleClicked (e); }
+    void mouseMove (const Mouse& e) override { lightButtonUnder (e); }
+    void mouseExit (const Mouse& e) override { lightButtonUnder (e); }
 
-    ItemComponent* getItemComponentAt (draw::Point p) const
+    // The row view under a point (in whole points).
+    RowView* rowAt (draw::Point p) const
     {
-        for (auto& c : itemComponents)
+        for (auto& c : rowViews)
         {
             const auto b = c->bounds();
             const int px = (int) std::floor (p.x), py = (int) std::floor (p.y);
@@ -108,74 +115,75 @@ public:
         }
         return nullptr;
     }
-    ItemComponent* getComponentForItem (const TreeViewItem* item) const
+    RowView* rowFor (const TreeViewItem* item) const
     {
-        for (auto& c : itemComponents)
-            if (&c->getRepresentedItem() == item) return c.get();
+        for (auto& c : rowViews)
+            if (&c->itemShown() == item) return c.get();
         return nullptr;
     }
     void itemBeingDeleted (const TreeViewItem* item)
     {
-        for (auto i = itemComponents.begin(); i != itemComponents.end(); ++i)
+        for (auto i = rowViews.begin(); i != rowViews.end(); ++i)
         {
-            if (&(*i)->getRepresentedItem() != item) continue;
-            if (itemUnderMouse == i->get()) itemUnderMouse = nullptr;
+            if (&(*i)->itemShown() != item) continue;
+            if (buttonLit == i->get()) buttonLit = nullptr;
             remove (**i);
-            itemComponents.erase (i);
+            rowViews.erase (i);
             return;
         }
     }
 
-    void updateComponents()
+    // A view for each row in sight, made if it has none; the rest let go; each placed.
+    void placeRows()
     {
-        std::set<ItemComponent*> componentsToKeep;
-        for (auto* treeItem : getAllVisibleItems())
+        std::set<RowView*> kept;
+        for (auto* treeItem : rowsInSight())
         {
-            if (auto* itemComp = getComponentForItem (treeItem))
-                componentsToKeep.insert (itemComp);
+            if (auto* itemComp = rowFor (treeItem))
+                kept.insert (itemComp);
             else
             {
-                auto newComp = std::make_unique<ItemComponent> (*treeItem, *this);
+                auto newComp = std::make_unique<RowView> (*treeItem, *this);
                 add (*newComp);
-                componentsToKeep.insert (newComp.get());
-                itemComponents.push_back (std::move (newComp));
+                kept.insert (newComp.get());
+                rowViews.push_back (std::move (newComp));
             }
         }
-        for (auto i = itemComponents.begin(); i != itemComponents.end();)
+        for (auto i = rowViews.begin(); i != rowViews.end();)
         {
-            if (*i == nullptr || componentsToKeep.count (i->get()) == 0)
+            if (*i == nullptr || kept.count (i->get()) == 0)
             {
                 if (*i != nullptr)
                 {
-                    if (itemUnderMouse == i->get()) itemUnderMouse = nullptr;
+                    if (buttonLit == i->get()) buttonLit = nullptr;
                     remove (**i);
                 }
-                i = itemComponents.erase (i);
+                i = rowViews.erase (i);
             }
             else
                 ++i;
         }
-        for (auto& comp : itemComponents)
+        for (auto& comp : rowViews)
         {
-            auto& treeItem = comp->getRepresentedItem();
+            auto& treeItem = comp->itemShown();
             comp->setBounds (draw::Rect { 0.0f, (float) treeItem.y, (float) getWidth(), (float) treeItem.itemHeight });
         }
     }
 
-    void mouseDownInternal (const Mouse& e)
+    // A press: in a group's indent (just before its row, with the buttons shown), opened or
+    // closed; further left, nothing; on the row (or anywhere, with no buttons), it's chosen,
+    // and told of the click if it's on the row itself.
+    void pressed (const Mouse& e)
     {
-        updateItemUnderMouse (e);
-        needSelectionOnMouseUp = false;
+        lightButtonUnder (e);
         if (! isEnabled()) return;
-        if (auto* itemComponent = getItemComponentAt (e.position))
+        if (auto* itemComponent = rowAt (e.position))
         {
-            auto& item = itemComponent->getRepresentedItem();
+            auto& item = itemComponent->itemShown();
             auto pos = item.getItemPosition (false);
             const int x = (int) std::floor (e.position.x);
-            // (if the open/close buttons are hidden, clicks to the left of the item select it)
             if (x < pos.x && owner.openCloseButtonsVisible)
             {
-                // (clicks to the left of an open/close button are ignored)
                 if (x >= pos.x - owner.getIndentSize()) item.setOpen (! item.isOpen());
             }
             else
@@ -191,14 +199,15 @@ public:
             }
         }
     }
-    void mouseUpInternal (const Mouse& e) { updateItemUnderMouse (e); }
-    void mouseDoubleClickInternal (const Mouse& e)
+    void released (const Mouse& e) { lightButtonUnder (e); }
+    // Two clicks (or four, not three) on a row: told to it.
+    void doubleClicked (const Mouse& e)
     {
-        if (isEnabled() && e.clicks != 3)   // ignore triple clicks
+        if (isEnabled() && e.clicks != 3)
         {
-            if (auto* itemComponent = getItemComponentAt (e.position))
+            if (auto* itemComponent = rowAt (e.position))
             {
-                auto& item = itemComponent->getRepresentedItem();
+                auto& item = itemComponent->itemShown();
                 auto pos = item.getItemPosition (false);
                 if ((int) std::floor (e.position.x) >= pos.x || ! owner.openCloseButtonsVisible)
                 {
@@ -209,13 +218,14 @@ public:
             }
         }
     }
-    void updateItemUnderMouse (const Mouse& e)
+    // The open button lit while the pointer's over a group's indent.
+    void lightButtonUnder (const Mouse& e)
     {
         if (! owner.openCloseButtonsVisible) return;
-        ItemComponent* newItem = nullptr;
-        if (auto* itemComponent = getItemComponentAt (e.position))
+        RowView* newItem = nullptr;
+        if (auto* itemComponent = rowAt (e.position))
         {
-            auto& item = itemComponent->getRepresentedItem();
+            auto& item = itemComponent->itemShown();
             if (item.mightContainSubItems())
             {
                 const auto xPos = item.getItemPosition (false).x;
@@ -223,77 +233,79 @@ public:
                 if (xPos - owner.getIndentSize() <= x && x < xPos) newItem = itemComponent;
             }
         }
-        if (itemUnderMouse != newItem)
+        if (buttonLit != newItem)
         {
-            if (itemUnderMouse != nullptr) itemUnderMouse->setMouseIsOverButton (false);
-            if (newItem != nullptr) newItem->setMouseIsOverButton (true);
-            itemUnderMouse = newItem;
+            if (buttonLit != nullptr) buttonLit->setOverButton (false);
+            if (newItem != nullptr) newItem->setOverButton (true);
+            buttonLit = newItem;
         }
     }
 
 private:
     TreeView& owner;
-    std::vector<std::unique_ptr<ItemComponent>> itemComponents;
-    ItemComponent* itemUnderMouse = nullptr;
-    bool needSelectionOnMouseUp = false;
+    std::vector<std::unique_ptr<RowView>> rowViews;
+    RowView* buttonLit = nullptr;
 
     void handleAsyncUpdate() override { owner.updateVisibleItems(); }
 
+    // Each row shown, top to bottom: an item, then (if it's open) its rows.
     template <typename Fn>
-    static void forEachDepthFirst (TreeViewItem* item, bool includeItem, Fn&& callback)
+    static void eachShown (TreeViewItem* item, bool includeItem, Fn&& callback)
     {
         if (includeItem) callback (item);
         if (item->isOpen())
-            for (auto i = 0; i < item->getNumSubItems(); ++i) forEachDepthFirst (item->getSubItem (i), true, callback);
+            for (auto i = 0; i < item->getNumSubItems(); ++i) eachShown (item->getSubItem (i), true, callback);
     }
-    std::vector<TreeViewItem*> collectAllItems() const
+    std::vector<TreeViewItem*> shownRows() const
     {
         std::vector<TreeViewItem*> allItems;
-        forEachDepthFirst (owner.rootItem, owner.rootItemVisible, [&] (auto* item) { allItems.push_back (item); });
+        eachShown (owner.rootItem, owner.rootItemVisible, [&] (auto* item) { allItems.push_back (item); });
         return allItems;
     }
-    // The rows in sight, and two either side.
-    std::vector<TreeViewItem*> getAllVisibleItems() const
+    // The rows in sight, and two either side (found by halving, as they're in order).
+    std::vector<TreeViewItem*> rowsInSight() const
     {
         if (owner.rootItem == nullptr) return {};
         const auto visibleTop = -(int) bounds().y;
         const auto visibleBottom = visibleTop + (parent() != nullptr ? parent()->getHeight() : 0);
-        auto allItems = collectAllItems();
+        auto allItems = shownRows();
         const auto lower = std::lower_bound (allItems.begin(), allItems.end(), visibleTop,
                                              [] (TreeViewItem* item, const auto y) { return item->y + item->getItemHeight() < y; });
         const auto upper = std::upper_bound (allItems.begin(), allItems.end(), visibleBottom,
                                              [] (const auto y, TreeViewItem* item) { return y < item->y; });
         const std::ptrdiff_t padding = 2;
-        const auto frontToErase = std::max (padding, std::distance (allItems.begin(), lower)) - padding;
-        const auto backToErase = std::max (padding, std::distance (upper, allItems.end())) - padding;
-        allItems.erase (allItems.begin(), std::next (allItems.begin(), frontToErase));
-        allItems.erase (std::prev (allItems.end(), backToErase), allItems.end());
+        const auto aboveDropped = std::max (padding, std::distance (allItems.begin(), lower)) - padding;
+        const auto belowDropped = std::max (padding, std::distance (upper, allItems.end())) - padding;
+        allItems.erase (allItems.begin(), std::next (allItems.begin(), aboveDropped));
+        allItems.erase (std::prev (allItems.end(), belowDropped), allItems.end());
         return allItems;
     }
 };
 
-void TreeView::ItemComponent::mouseDown (const Mouse& e) { content.mouseDownInternal (movedBy (e, offset())); }
-void TreeView::ItemComponent::mouseUp (const Mouse& e) { content.mouseUpInternal (movedBy (e, offset())); }
-void TreeView::ItemComponent::mouseDoubleClick (const Mouse& e) { content.mouseDoubleClickInternal (movedBy (e, offset())); }
-void TreeView::ItemComponent::mouseMove (const Mouse& e) { content.updateItemUnderMouse (movedBy (e, offset())); }
-void TreeView::ItemComponent::mouseExit (const Mouse& e) { content.updateItemUnderMouse (movedBy (e, offset())); }
+void TreeView::RowView::mouseDown (const Mouse& e) { content.pressed (movedBy (e, offset())); }
+void TreeView::RowView::mouseUp (const Mouse& e) { content.released (movedBy (e, offset())); }
+void TreeView::RowView::mouseDoubleClick (const Mouse& e) { content.doubleClicked (movedBy (e, offset())); }
+void TreeView::RowView::mouseMove (const Mouse& e) { content.lightButtonUnder (movedBy (e, offset())); }
+void TreeView::RowView::mouseExit (const Mouse& e) { content.lightButtonUnder (movedBy (e, offset())); }
 
-//==============================================================================
-class TreeView::TreeViewport final : public Viewport, private AsyncUpdater
+// ---- the scroll view: the rows placed again (now or a moment later), and their views
+// with them as it scrolls ----
+
+class TreeView::Scroller final : public Viewport, private AsyncUpdater
 {
 public:
-    explicit TreeViewport (TreeView& treeView) : owner (treeView), content (owner)
+    explicit Scroller (TreeView& treeView) : owner (treeView), content (owner)
     {
         setViewedComponent (&content);
         onVisibleAreaChanged = [this] (draw::Rect newVisibleArea)
         {
-            const auto hasScrolledSideways = (int) newVisibleArea.x != lastX;
+            const auto sideways = (int) newVisibleArea.x != lastX;
             lastX = (int) newVisibleArea.x;
-            updateComponents (hasScrolledSideways);
+            placeRows (sideways);
             triggerAsyncUpdate();
         };
     }
-    ~TreeViewport() override
+    ~Scroller() override
     {
         cancelPendingUpdate();
         setViewedComponent (nullptr);
@@ -304,53 +316,56 @@ public:
         if (owner.keyPressed (key)) return true;
         return Viewport::keyPressed (key);
     }
-    ContentComponent& getContentComp() noexcept { return content; }
+    Rows& rows() noexcept { return content; }
 
-    void recalculatePositions (bool async, std::optional<draw::IntPoint> viewportPosition)
+    void placeAgain (bool async, std::optional<draw::IntPoint> viewportPosition)
     {
-        needsRecalculating = true;
-        viewportAfterRecalculation = viewportPosition;
+        due = true;
+        scrollAfter = viewportPosition;
         if (async) triggerAsyncUpdate();
         else handleAsyncUpdate();
     }
 
 private:
+    // Each row's place from the root down (the root's height above the top when it's
+    // hidden), the rows as wide as the widest and 50 more; then where to scroll, if asked.
     void handleAsyncUpdate() override
     {
-        if (std::exchange (needsRecalculating, false))
+        if (std::exchange (due, false))
         {
             if (auto* root = owner.rootItem)
             {
                 const auto startY = owner.rootItemVisible ? 0 : -root->itemHeight;
-                root->updatePositions (startY);
+                root->placeFrom (startY);
                 content.setSize (std::max (getMaximumVisibleWidth(), root->totalWidth + 50), root->totalHeight + startY);
             }
             else
                 content.setSize (0, 0);
 
-            updateComponents (false);
-            if (const auto viewportPosition = std::exchange (viewportAfterRecalculation, {}))
+            placeRows (false);
+            if (const auto viewportPosition = std::exchange (scrollAfter, {}))
                 setViewPosition (viewportPosition->x, viewportPosition->y);
         }
     }
-    void updateComponents (bool triggerResize)
+    void placeRows (bool triggerResize)
     {
         if (triggerResize) content.resized();
-        else content.updateComponents();
+        else content.placeRows();
         repaint();
     }
 
     TreeView& owner;
-    ContentComponent content;
+    Rows content;
     int lastX = -1;
-    bool needsRecalculating = false;
-    std::optional<draw::IntPoint> viewportAfterRecalculation;
+    bool due = false;
+    std::optional<draw::IntPoint> scrollAfter;
 };
 
-//==============================================================================
+// ---- the tree ----
+
 TreeView::TreeView (const String& name)
 {
-    viewport = std::make_unique<TreeViewport> (*this);
+    viewport = std::make_unique<Scroller> (*this);
     add (*viewport);
     setWantsKeyboardFocus (true);
     describe (Role::tree, name);
@@ -358,7 +373,7 @@ TreeView::TreeView (const String& name)
 
 TreeView::~TreeView()
 {
-    if (rootItem != nullptr) rootItem->setOwnerView (nullptr);
+    if (rootItem != nullptr) rootItem->setTree (nullptr);
     remove (*viewport);
 }
 
@@ -369,15 +384,11 @@ void TreeView::setRootItem (TreeViewItem* newRootItem)
     if (rootItem == newRootItem) return;
     if (newRootItem != nullptr && newRootItem->ownerView != nullptr)   // in one tree at once
         newRootItem->ownerView->setRootItem (nullptr);
-    if (rootItem != nullptr) rootItem->setOwnerView (nullptr);
+    if (rootItem != nullptr) rootItem->setTree (nullptr);
     rootItem = newRootItem;
-    if (newRootItem != nullptr) newRootItem->setOwnerView (this);
-    if (rootItem != nullptr && (defaultOpenness || ! rootItemVisible))
-    {
-        rootItem->setOpen (false);   // a re-open, forced
-        rootItem->setOpen (true);
-    }
-    viewport->recalculatePositions (false, {});
+    if (newRootItem != nullptr) newRootItem->setTree (this);
+    reopenRoot();
+    viewport->placeAgain (false, {});
 }
 
 void TreeView::deleteRootItem()
@@ -386,14 +397,19 @@ void TreeView::deleteRootItem()
     setRootItem (nullptr);
 }
 
+// The root opened again (closed first, so it's told), when its rows are to show: open by
+// default, or the root hidden.
+void TreeView::reopenRoot()
+{
+    if (rootItem == nullptr || ! (defaultOpenness || ! rootItemVisible)) return;
+    rootItem->setOpen (false);
+    rootItem->setOpen (true);
+}
+
 void TreeView::setRootItemVisible (bool shouldBeVisible)
 {
     rootItemVisible = shouldBeVisible;
-    if (rootItem != nullptr && (defaultOpenness || ! rootItemVisible))
-    {
-        rootItem->setOpen (false);
-        rootItem->setOpen (true);
-    }
+    reopenRoot();
     updateVisibleItems();
 }
 
@@ -445,17 +461,17 @@ bool TreeView::areLinesDrawn() const
 
 void TreeView::clearSelectedItems()
 {
-    if (rootItem != nullptr) rootItem->deselectAllRecursively (nullptr);
+    if (rootItem != nullptr) rootItem->unchooseAll (nullptr);
 }
 
 int TreeView::getNumSelectedItems (int maximumDepthToSearchTo) const noexcept
 {
-    return rootItem != nullptr ? rootItem->countSelectedItemsRecursively (maximumDepthToSearchTo) : 0;
+    return rootItem != nullptr ? rootItem->chosenCount (maximumDepthToSearchTo) : 0;
 }
 
 TreeViewItem* TreeView::getSelectedItem (int index) const noexcept
 {
-    return rootItem != nullptr ? rootItem->getSelectedItemWithIndex (index) : nullptr;
+    return rootItem != nullptr ? rootItem->chosenAt (index) : nullptr;
 }
 
 int TreeView::getNumRowsInTree() const
@@ -472,16 +488,16 @@ TreeViewItem* TreeView::getItemOnRow (int index) const
 
 TreeViewItem* TreeView::getItemAt (int y) const noexcept
 {
-    auto& content = viewport->getContentComp();
+    auto& content = viewport->rows();
     // From the tree's own place to the content's (scrolled).
     const auto inContent = draw::Point { 0.0f - content.bounds().x - viewport->bounds().x, (float) y - content.bounds().y - viewport->bounds().y };
-    if (auto* itemComponent = content.getItemComponentAt (inContent)) return &itemComponent->getRepresentedItem();
+    if (auto* itemComponent = content.rowAt (inContent)) return &itemComponent->itemShown();
     return nullptr;
 }
 
 View* TreeView::getItemComponent (const TreeViewItem* item) const
 {
-    return viewport->getContentComp().getComponentForItem (item);
+    return viewport->rows().rowFor (item);
 }
 
 void TreeView::paint (draw::Canvas& c)
@@ -498,48 +514,42 @@ void TreeView::resized()
 
 void TreeView::updateVisibleItems()
 {
-    viewport->recalculatePositions (true, {});
+    viewport->placeAgain (true, {});
 }
 
 void TreeView::itemBeingDeleted (const TreeViewItem* item)
 {
-    viewport->getContentComp().itemBeingDeleted (item);
+    viewport->rows().itemBeingDeleted (item);
 }
 
+// The choice moved by delta rows (kept inside the tree), on past rows that can't be chosen
+// the same way, to the end; the one chosen scrolled into sight.
 void TreeView::moveSelectedRow (int delta)
 {
-    auto numRowsInTree = getNumRowsInTree();
-    if (numRowsInTree <= 0) return;
-    int rowSelected = 0;
-    if (auto* firstSelected = getSelectedItem (0)) rowSelected = firstSelected->getRowNumberInTree();
-    rowSelected = std::clamp (rowSelected + delta, 0, numRowsInTree - 1);
-    for (;;)
+    const auto rows = getNumRowsInTree();
+    if (rows <= 0) return;
+    const auto inside = [rows] (int r) { return std::clamp (r, 0, rows - 1); };
+    auto* chosen = getSelectedItem (0);
+    int row = inside ((chosen != nullptr ? chosen->getRowNumberInTree() : 0) + delta);
+    auto* item = getItemOnRow (row);
+    while (item != nullptr && ! item->canBeSelected())
     {
-        if (auto* item = getItemOnRow (rowSelected))
-        {
-            if (! item->canBeSelected())
-            {
-                // that row can't be chosen: the next tried
-                auto nextRowToTry = std::clamp (rowSelected + (delta < 0 ? -1 : 1), 0, numRowsInTree - 1);
-                if (rowSelected != nextRowToTry)
-                {
-                    rowSelected = nextRowToTry;
-                    continue;
-                }
-                break;
-            }
-            item->setSelected (true, true);
-            scrollToKeepItemVisible (item);
-        }
-        break;
+        const int next = inside (row + (delta < 0 ? -1 : 1));
+        if (next == row) return;
+        row = next;
+        item = getItemOnRow (row);
     }
+    if (item == nullptr) return;
+    item->setSelected (true, true);
+    scrollToKeepItemVisible (item);
 }
 
+// Scrolled just far enough to show it (or the closed group it's in).
 void TreeView::scrollToKeepItemVisible (const TreeViewItem* item)
 {
     if (item == nullptr || item->ownerView != this) return;
     updateVisibleItems();
-    item = item->getDeepestOpenParentItem();
+    item = item->shownAs();
     auto y = item->y;
     auto viewTop = viewport->getViewPositionY();
     if (y < viewTop)
@@ -548,88 +558,84 @@ void TreeView::scrollToKeepItemVisible (const TreeViewItem* item)
         viewport->setViewPosition (viewport->getViewPositionX(), (y + item->itemHeight) - viewport->getViewHeight());
 }
 
-bool TreeView::toggleOpenSelectedItem()
+// Return: the chosen group opened or closed (a row that isn't a group leaves the key).
+bool TreeView::toggleChosen()
 {
-    if (auto* firstSelected = getSelectedItem (0))
-    {
-        if (firstSelected->mightContainSubItems())
-        {
-            firstSelected->setOpen (! firstSelected->isOpen());
-            return true;
-        }
-    }
-    return false;
+    auto* chosen = getSelectedItem (0);
+    if (chosen == nullptr || ! chosen->mightContainSubItems()) return false;
+    chosen->setOpen (! chosen->isOpen());
+    return true;
 }
 
-void TreeView::moveOutOfSelectedItem()
+// Left: the chosen group closed; if it's closed already (or a row), its group chosen
+// (not a hidden root).
+void TreeView::outOfChosen()
 {
-    if (auto* firstSelected = getSelectedItem (0))
-    {
-        if (firstSelected->isOpen())
-            firstSelected->setOpen (false);
-        else
-        {
-            auto* parentOf = firstSelected->parentItem;
-            if ((! rootItemVisible) && parentOf == rootItem) parentOf = nullptr;
-            if (parentOf != nullptr)
-            {
-                parentOf->setSelected (true, true);
-                scrollToKeepItemVisible (parentOf);
-            }
-        }
-    }
+    auto* chosen = getSelectedItem (0);
+    if (chosen == nullptr) return;
+    if (chosen->isOpen()) { chosen->setOpen (false); return; }
+    auto* group = chosen->parentItem;
+    if (! rootItemVisible && group == rootItem) group = nullptr;
+    if (group == nullptr) return;
+    group->setSelected (true, true);
+    scrollToKeepItemVisible (group);
 }
 
-void TreeView::moveIntoSelectedItem()
+// Right: the chosen group opened; if it's open already (or a row), the next row chosen.
+void TreeView::intoChosen()
 {
-    if (auto* firstSelected = getSelectedItem (0))
-    {
-        if (firstSelected->isOpen() || ! firstSelected->mightContainSubItems())
-            moveSelectedRow (1);
-        else
-            firstSelected->setOpen (true);
-    }
+    auto* chosen = getSelectedItem (0);
+    if (chosen == nullptr) return;
+    if (chosen->isOpen() || ! chosen->mightContainSubItems()) moveSelectedRow (1);
+    else chosen->setOpen (true);
 }
 
-void TreeView::moveByPages (int numPages)
+// Page Up and Down: a row at a time until the choice is a page (the tree's height less a
+// row's) away, or it stops moving.
+void TreeView::movePages (int numPages)
 {
-    if (auto* currentItem = getSelectedItem (0))
+    auto* chosen = getSelectedItem (0);
+    if (chosen == nullptr) return;
+    const auto pos = chosen->getItemPosition (false);
+    const auto targetY = pos.y + numPages * (getHeight() - pos.h);
+    auto row = chosen->getRowNumberInTree();
+    for (;;)
     {
-        auto pos = currentItem->getItemPosition (false);
-        auto targetY = pos.y + numPages * (getHeight() - pos.h);
-        auto currentRow = currentItem->getRowNumberInTree();
-        for (;;)
-        {
-            moveSelectedRow (numPages);
-            currentItem = getSelectedItem (0);
-            if (currentItem == nullptr) break;
-            auto y = currentItem->getItemPosition (false).y;
-            if ((numPages < 0 && y <= targetY) || (numPages > 0 && y >= targetY)) break;
-            auto newRow = currentItem->getRowNumberInTree();
-            if (newRow == currentRow) break;
-            currentRow = newRow;
-        }
+        moveSelectedRow (numPages);
+        chosen = getSelectedItem (0);
+        if (chosen == nullptr) return;
+        const auto y = chosen->getItemPosition (false).y;
+        if ((numPages < 0 && y <= targetY) || (numPages > 0 && y >= targetY)) return;
+        const auto now = chosen->getRowNumberInTree();
+        if (now == row) return;
+        row = now;
     }
 }
 
+// The keys, alone: Up and Down a row, Home and End to the ends, Page Up and Down,
+// Return to open or close, Left out, Right in.
 bool TreeView::keyPressed (const Key& key)
 {
-    if (rootItem != nullptr)
-    {
-        if (key == Key (Key::up))       { moveSelectedRow (-1); return true; }
-        if (key == Key (Key::down))     { moveSelectedRow (1); return true; }
-        if (key == Key (Key::home))     { moveSelectedRow (-0x3fffffff); return true; }
-        if (key == Key (Key::end))      { moveSelectedRow (0x3fffffff); return true; }
-        if (key == Key (Key::pageUp))   { moveByPages (-1); return true; }
-        if (key == Key (Key::pageDown)) { moveByPages (1); return true; }
-        if (key == Key (Key::enter))    { return toggleOpenSelectedItem(); }
-        if (key == Key (Key::left))     { moveOutOfSelectedItem(); return true; }
-        if (key == Key (Key::right))    { moveIntoSelectedItem(); return true; }
-    }
+    if (rootItem == nullptr) return false;
+    constexpr int farthest = 0x3fffffff;
+    struct Move { int code; std::function<bool()> does; };
+    const Move moves[] = {
+        { Key::up,       [this] { moveSelectedRow (-1); return true; } },
+        { Key::down,     [this] { moveSelectedRow (1); return true; } },
+        { Key::home,     [this] { moveSelectedRow (-farthest); return true; } },
+        { Key::end,      [this] { moveSelectedRow (farthest); return true; } },
+        { Key::pageUp,   [this] { movePages (-1); return true; } },
+        { Key::pageDown, [this] { movePages (1); return true; } },
+        { Key::enter,    [this] { return toggleChosen(); } },
+        { Key::left,     [this] { outOfChosen(); return true; } },
+        { Key::right,    [this] { intoChosen(); return true; } },
+    };
+    for (const auto& m : moves)
+        if (key == Key (m.code)) return m.does();
     return false;
 }
 
-//==============================================================================
+// ---- an item ----
 TreeViewItem::~TreeViewItem()
 {
     if (ownerView != nullptr) ownerView->itemBeingDeleted (this);
@@ -644,7 +650,7 @@ void TreeViewItem::addSubItem (TreeViewItem* newItem, int insertPosition)
 {
     if (newItem == nullptr) return;
     newItem->parentItem = nullptr;
-    newItem->setOwnerView (ownerView);
+    newItem->setTree (ownerView);
     newItem->y = 0;
     newItem->itemHeight = newItem->getItemHeight();
     newItem->totalHeight = 0;
@@ -670,7 +676,7 @@ void TreeViewItem::removeSubItem (int index, bool deleteItem)
 void TreeViewItem::clearSubItems()
 {
     if (subItems.empty()) return;
-    while (! subItems.empty())   // as JUCE's OwnedArray: the last first
+    while (! subItems.empty())   // the last first
     {
         subItems.back()->parentItem = nullptr;
         subItems.pop_back();
@@ -701,10 +707,11 @@ void TreeViewItem::setOpen (bool shouldBeOpen)
     if (isOpen() != shouldBeOpen) setOpenness (shouldBeOpen ? Openness::opennessOpen : Openness::opennessClosed);
 }
 
+// Chosen (if it can be) or not, the rest let go first if asked; told only if it changed.
 void TreeViewItem::setSelected (bool shouldBeSelected, bool deselectOtherItemsFirst, bool notify)
 {
     if (shouldBeSelected && ! canBeSelected()) return;
-    if (deselectOtherItemsFirst) getTopLevelItem()->deselectAllRecursively (this);
+    if (deselectOtherItemsFirst) topItem()->unchooseAll (this);
     if (shouldBeSelected != selected)
     {
         selected = shouldBeSelected;
@@ -748,7 +755,8 @@ bool TreeViewItem::areAllParentsOpen() const noexcept
     return parentItem == nullptr || (parentItem->isOpen() && parentItem->areAllParentsOpen());
 }
 
-void TreeViewItem::updatePositions (int newY)
+// Its place, and (if it's open) its rows' below it: how tall and wide it is with them.
+void TreeViewItem::placeFrom (int newY)
 {
     y = newY;
     itemHeight = getItemHeight();
@@ -760,7 +768,7 @@ void TreeViewItem::updatePositions (int newY)
         newY += totalHeight;
         for (auto& i : subItems)
         {
-            i->updatePositions (newY);
+            i->placeFrom (newY);
             newY += i->totalHeight;
             totalHeight += i->totalHeight;
             totalWidth = std::max (totalWidth, i->totalWidth);
@@ -768,7 +776,8 @@ void TreeViewItem::updatePositions (int newY)
     }
 }
 
-const TreeViewItem* TreeViewItem::getDeepestOpenParentItem() const noexcept
+// What shows it: itself, or the highest closed group it's in.
+const TreeViewItem* TreeViewItem::shownAs() const noexcept
 {
     auto* result = this;
     auto* item = this;
@@ -780,10 +789,10 @@ const TreeViewItem* TreeViewItem::getDeepestOpenParentItem() const noexcept
     return result;
 }
 
-void TreeViewItem::setOwnerView (TreeView* newOwner) noexcept
+void TreeViewItem::setTree (TreeView* newOwner) noexcept
 {
     ownerView = newOwner;
-    for (auto& i : subItems) i->setOwnerView (newOwner);
+    for (auto& i : subItems) i->setTree (newOwner);
 }
 
 int TreeViewItem::getIndentX() const noexcept
@@ -800,9 +809,9 @@ bool TreeViewItem::isLastOfSiblings() const noexcept
     return parentItem == nullptr || parentItem->subItems.back().get() == this;
 }
 
-TreeViewItem* TreeViewItem::getTopLevelItem() noexcept
+TreeViewItem* TreeViewItem::topItem() noexcept
 {
-    return parentItem == nullptr ? this : parentItem->getTopLevelItem();
+    return parentItem == nullptr ? this : parentItem->topItem();
 }
 
 int TreeViewItem::getNumRows() const noexcept
@@ -830,6 +839,8 @@ TreeViewItem* TreeViewItem::getItemOnRow (int index) noexcept
     return nullptr;
 }
 
+// Its row: its group's, and one more for each row shown above it in the group (its
+// group's if that's closed).
 int TreeViewItem::getRowNumberInTree() const noexcept
 {
     if (parentItem != nullptr && ownerView != nullptr)
@@ -846,21 +857,21 @@ int TreeViewItem::getRowNumberInTree() const noexcept
     return 0;
 }
 
-void TreeViewItem::deselectAllRecursively (TreeViewItem* itemToIgnore)
+void TreeViewItem::unchooseAll (TreeViewItem* keep)
 {
-    if (this != itemToIgnore) setSelected (false, false);
-    for (auto& i : subItems) i->deselectAllRecursively (itemToIgnore);
+    if (this != keep) setSelected (false, false);
+    for (auto& i : subItems) i->unchooseAll (keep);
 }
 
-int TreeViewItem::countSelectedItemsRecursively (int depth) const noexcept
+int TreeViewItem::chosenCount (int depth) const noexcept
 {
     int total = isSelected() ? 1 : 0;
     if (depth != 0)
-        for (auto& i : subItems) total += i->countSelectedItemsRecursively (depth - 1);
+        for (auto& i : subItems) total += i->chosenCount (depth - 1);
     return total;
 }
 
-TreeViewItem* TreeViewItem::getSelectedItemWithIndex (int index) noexcept
+TreeViewItem* TreeViewItem::chosenAt (int index) noexcept
 {
     if (isSelected())
     {
@@ -871,15 +882,14 @@ TreeViewItem* TreeViewItem::getSelectedItemWithIndex (int index) noexcept
     {
         for (auto& i : subItems)
         {
-            if (auto* found = i->getSelectedItemWithIndex (index)) return found;
-            index -= i->countSelectedItemsRecursively (-1);
+            if (auto* found = i->chosenAt (index)) return found;
+            index -= i->chosenCount (-1);
         }
     }
     return nullptr;
 }
 
-// LookAndFeel_V3's drawTreeviewPlusMinusBox: a triangle, down when open, right when
-// closed, fitted to the area less 2 each side and a quarter above and below, in the
+// A group's open button, plainly: a triangle, down when open, right when closed, fitted to the area less 2 each side and a quarter above and below, in the
 // ground's contrasting colour, faint, less so with the pointer over it.
 void Look::drawTreeOpenButtonPlain (draw::Canvas& c, draw::Rect area, draw::Colour background, bool open, bool over)
 {
@@ -898,6 +908,9 @@ void TreeViewItem::paintOpenCloseButton (draw::Canvas& c, draw::Rect area, draw:
     else Look::drawTreeOpenButtonPlain (c, area, background, isOpen(), isMouseOver);
 }
 
+// A row: its ground (lit when chosen, else alternating), its own drawing, clipped to it;
+// then in its indent the lines joining it to its group (when the look draws them) and,
+// for a group, its open button (on white where the tree's ground is clear).
 void TreeViewItem::draw (draw::Canvas& c, int width, bool isMouseOverButton)
 {
     if (ownerView == nullptr) return;
@@ -922,7 +935,7 @@ void TreeViewItem::draw (draw::Canvas& c, int width, bool isMouseOverButton)
 
     const auto halfH = (float) itemHeight * 0.5f;
     const auto indentWidth = ownerView->getIndentSize();
-    const auto depth = getItemDepth (this);
+    const auto depth = depthOf (this);
     if (depth >= 0 && ownerView->openCloseButtonsVisible)
     {
         auto x = ((float) depth + 0.5f) * (float) indentWidth;

@@ -190,6 +190,7 @@ code; then the C list looked at; then Kalibre's licence the GPL v3.**
   Step 9: the question window written again.
   Step 9: the menu bar written again.
   Step 9: the drawn menu written again.
+  Step 9: the tree written again.
 - Build 926 (step 7's end) failed on Windows alone: its machine was the first Intel one
   (every other run AMD), and libopus's approximate sums round apart on the two makers, so
   its Opus bytes weren't the kept ones (Build 927, on AMD, had them all). The musician's

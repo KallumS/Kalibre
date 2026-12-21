@@ -2,22 +2,20 @@
     TreeView - a list of rows in groups that open and close (0199 layer 7, piece 6,
     step 4b).
 
-    Ported from JUCE 9.0.5's TreeView and TreeViewItem (juce_TreeView.cpp,
-    AGPLv3), rule for rule: each item is a row, as high as it says, indented by
+    Each item is a row, as high as it says, indented by
     its depth; a group's rows are shown when it's open (all of them at first, if
     the tree's open by default); its open button is a triangle in the indent
     before it, the look's; a row may be a view of its own, made only while it's
     in sight (with two rows either side), placed a moment after the tree's
     changed or scrolled; a click on the indent opens or closes, one on the row
     chooses it; the arrow keys, Home, End, Page Up and Page Down move the choice,
-    left and right close and open, and Return opens or closes. Not ported, as
+    left and right close and open, and Return opens or closes. Left out, as
     Kalibre doesn't use them: more than one row chosen, dragging rows, and
     keeping which are open.
 
     Kalibre's list of a device's controls (editors::GenericPanel) is drawn
-    with it, as JUCE's GenericAudioProcessorEditor was with JUCE's; a test holds
-    the two to each other (Tests/App/TestGenericPanel.cpp), and this one to
-    JUCE's on the same steps (Tests/App/TestTreeView.cpp).
+    with it; tests hold it to the answers kept for it (Tests/App/TestGenericPanel.cpp,
+    Tests/App/TestTreeView.cpp).
 */
 
 #pragma once
@@ -99,13 +97,13 @@ private:
     Openness openness = Openness::opennessDefault;
     bool selected = false;
 
-    void setOwnerView (TreeView*) noexcept;
-    void updatePositions (int newY);
-    const TreeViewItem* getDeepestOpenParentItem() const noexcept;
-    TreeViewItem* getTopLevelItem() noexcept;
-    void deselectAllRecursively (TreeViewItem* itemToIgnore);
-    int countSelectedItemsRecursively (int depth) const noexcept;
-    TreeViewItem* getSelectedItemWithIndex (int index) noexcept;
+    void setTree (TreeView*) noexcept;
+    void placeFrom (int newY);
+    const TreeViewItem* shownAs() const noexcept;
+    TreeViewItem* topItem() noexcept;
+    void unchooseAll (TreeViewItem* keep);
+    int chosenCount (int depth) const noexcept;
+    TreeViewItem* chosenAt (int index) noexcept;
 };
 
 class TreeView : public View, private AsyncUpdater
@@ -143,7 +141,7 @@ public:
     Look::TreeColours colours() const;
     bool areLinesDrawn() const;
 
-    // The rows' places worked out again, now or a moment later (JUCE's updateVisibleItems).
+    // The rows' places worked out again, a moment later.
     void updateVisibleItems();
 
     void paint (draw::Canvas&) override;
@@ -154,22 +152,22 @@ public:
 
 private:
     friend class TreeViewItem;
-    class ItemComponent;
-    class ContentComponent;
-    class TreeViewport;
+    class RowView;
+    class Rows;
+    class Scroller;
 
-    std::unique_ptr<TreeViewport> viewport;
+    std::unique_ptr<Scroller> viewport;
     TreeViewItem* rootItem = nullptr;
     int indentSize = -1;
     bool defaultOpenness = false, rootItemVisible = true, openCloseButtonsVisible = true;
 
     void handleAsyncUpdate() override {}
-    bool toggleOpenSelectedItem();
-    void moveOutOfSelectedItem();
-    void moveIntoSelectedItem();
-    void moveByPages (int numPages);
+    void reopenRoot();
+    bool toggleChosen();
+    void outOfChosen();
+    void intoChosen();
+    void movePages (int numPages);
     void itemBeingDeleted (const TreeViewItem*);
-    void itemsChanged() noexcept;
 };
 
 } // namespace kf::ui
