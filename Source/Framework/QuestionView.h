@@ -1,8 +1,6 @@
 /*
     kf::ui::QuestionView - a question's window, Kalibre's own (stage 5b,
-    layer 6, decision 0197): what JUCE's AlertWindow showed for a
-    kf::ui::Question, laid out by its rules (AlertWindow::updateLayout) and
-    drawn as LookAndFeel_V4's drawAlertBox drew it, in the look's colours:
+    layer 6, decision 0197): a kf::ui::Question shown, in the look's colours:
     the title and words at the top, the fields in their order (words typed,
     a list to choose from, a tick, a panel of Kalibre's own, more words,
     lines read through, a list of ticks), each with its label above it, and
@@ -10,11 +8,11 @@
     buttons that take them; Escape cancels (0) with none; Return clicks the
     only button. Dragged by its background, kept inside its parent.
 
-    It's a view: whoever shows it (Source/App/UiJuce.cpp, uikf::ask) puts it
+    It's a view: whoever shows it (Source/App/Uikf.h, uikf::ask) puts it
     over the main window and keeps the rest from the mouse and keys until
     it's answered. docs/framework/ui.md explains it.
 
-    No JUCE. The message thread only.
+    The message thread only.
 */
 
 #pragma once
@@ -57,7 +55,7 @@ public:
     struct Line { String text; bool title = false; float width = 0, height = 0; };
     const std::vector<Line>& lines() const { return textLines; }
 
-    // Laid out again for a parent this big (JUCE's updateLayout).
+    // Laid out again for a parent this big.
     void layOut (float parentWidth, float parentHeight);
 
     void paint (draw::Canvas&) override;
@@ -70,7 +68,7 @@ public:
 private:
     Question asked;
     QuestionStyle style;
-    std::vector<std::unique_ptr<Part>> parts;              // the fields, in JUCE's order
+    std::vector<std::unique_ptr<Part>> parts;              // the fields, in the question's order
     std::vector<std::unique_ptr<Button>> buttons;
     std::vector<Line> textLines;
     draw::Rect textArea;
@@ -83,13 +81,12 @@ private:
     void build();
 };
 
-// Lines laid out in a width, broken between words (JUCE's TextLayout::createLayout,
-// by word), each line's own width and height; `balanced`: as narrow as keeps the
-// lines nearly even (createLayoutWithBalancedLineLengths).
+// Lines laid out in a width, broken between words, each line's own width and height;
+// `balanced`: as narrow as keeps the lines nearly even.
 struct WrappedText
 {
-    // Its words, their font, and the height of each of its lines: JUCE's font's own (its
-    // ascent and descent, as JUCE's TextLayout stacks lines), or 0 to measure "Ag".
+    // Its words, their font, and the height of each of its lines: the font's own (its
+    // ascent and descent), or 0 to measure "Ag".
     struct Piece { String text; draw::Font font; float lineHeight = 0; };
     std::vector<QuestionView::Line> lines;
     float width = 0, height = 0;

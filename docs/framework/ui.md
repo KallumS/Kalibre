@@ -1359,3 +1359,8 @@ typed 0.078 ms, JUCE's 0.102 ms. With the question window Kalibre's own
   line starts one function (`textOrigin`), its keys' functions one of their
   own (`keyFunction`), moving by words by the kind of character, its menu a
   list, its notes in its own words. Its tests pass unchanged.
+- 21 December 2026 (0201, step 9): the question window written again: its
+  fields made by small functions, the two scrolled lists by one
+  (`scrolled`), the layout in named stages (the words, the size, the
+  buttons, the fields), the balanced wrap's evenness its own function. Its
+  tests pass unchanged.

@@ -4,17 +4,16 @@
     What a question holds: its title and words, the fields the musician fills
     in (words to type, a list to choose from, a tick, a panel of Kalibre's own,
     a list of lines read through), and its buttons, each answering a number,
-    one taking Return and one Escape. Asked (Source/App/UiJuce.h, uikf::ask),
+    one taking Return and one Escape. Asked (Source/App/Uikf.h, uikf::ask),
     the answer is the button's number and the question as it was left: what
     was typed, chosen and ticked.
 
     It's only what the question holds; it's shown by the window's side, inside
     the main window (no extra windows, 0002): in Kalibre's own question window,
-    kf::ui::QuestionView (QuestionView.h, layer 6), laid out as JUCE's
-    AlertWindow was. Its fields keep AlertWindow's order: the words typed, the
-    lists, then the rest, as added.
+    kf::ui::QuestionView (QuestionView.h, layer 6). Its fields keep this
+    order: the words typed, the lists, then the rest, as added.
 
-    No JUCE. The message thread only.
+    The message thread only.
 */
 
 #pragma once
