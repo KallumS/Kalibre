@@ -117,3 +117,7 @@ None yet.
   the same stand-ins.
 - 14 December 2026: made (stage 6, 0199 layer 3), with
   `Processor::addParameter` and `OwnProcessor`'s stand-ins. Tests first.
+- 21 December 2026 (0201): written again for Kalibre, from what each kind
+  does, not after JUCE's code; the same values, steps and words (its tests
+  and the listeners', controls', LADSPA, JSFX, hosting, modulation and
+  state tests pass unchanged).

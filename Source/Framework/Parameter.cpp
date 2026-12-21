@@ -1,4 +1,4 @@
-// kf::audio parameters (0199, layer 3): JUCE's rules, sums and words. See Parameter.h.
+// kf::audio parameters (0199, layer 3; written again for Kalibre, 0201). See Parameter.h.
 
 #include "Parameter.h"
 
@@ -10,24 +10,26 @@ namespace kf::audio
 {
 namespace
 {
-// JUCE's approximatelyEqual for floats.
-bool nearlyEqual (float a, float b)
+// Equal but for rounding: within a float's smallest normal number, or within its epsilon
+// of the larger. Infinities and NaNs only equal to themselves.
+bool sameFloat (float a, float b)
 {
-    if (! (std::isfinite (a) && std::isfinite (b))) return a == b;
-    const float diff = std::abs (a - b);
-    return diff <= std::numeric_limits<float>::min()
-        || diff <= std::numeric_limits<float>::epsilon() * std::max (std::abs (a), std::abs (b));
+    if (! std::isfinite (a) || ! std::isfinite (b)) return a == b;
+    const float apart = std::abs (a - b);
+    return apart <= std::numeric_limits<float>::min()
+        || apart <= std::numeric_limits<float>::epsilon() * std::max (std::abs (a), std::abs (b));
 }
 } // namespace
 
 //==============================================================================
+// Every step's words, from the first (0) to the last (1).
 std::vector<String> Parameter::getAllValueStrings() const
 {
-    std::vector<String> all;
-    if (! isDiscrete()) return all;
-    const int maxIndex = getNumSteps() - 1;
-    for (int i = 0; i < getNumSteps(); ++i) all.push_back (getText ((float) i / (float) maxIndex, 1024));
-    return all;
+    std::vector<String> words;
+    if (! isDiscrete()) return words;
+    const int steps = getNumSteps(), last = steps - 1;
+    for (int i = 0; i < steps; ++i) words.push_back (getText ((float) i / (float) last, 1024));
+    return words;
 }
 
 void Parameter::setValueNotifyingHost (float newValue)
@@ -36,75 +38,79 @@ void Parameter::setValueNotifyingHost (float newValue)
     sendValueChangedMessageToListeners (newValue);
 }
 
+// The listeners, the latest added first (one may take itself off while it's told), then
+// the owner.
+template <typename Tell>
+void Parameter::tellEveryone (Tell tell)
+{
+    const std::lock_guard<std::recursive_mutex> held (lock);
+    for (size_t i = listeners.size(); i > 0; --i)
+        if (i <= listeners.size()) tell (*listeners[i - 1]);
+    if (owner != nullptr) tell (*owner);
+}
+
 void Parameter::beginChangeGesture()
 {
-    std::lock_guard<std::recursive_mutex> l (lock);
-    for (int i = (int) listeners.size(); --i >= 0;)
-        if (i < (int) listeners.size()) listeners[(size_t) i]->parameterGestureChanged (index, true);
-    if (owner != nullptr) owner->parameterGestureChanged (index, true);
+    tellEveryone ([this] (Listener& l) { l.parameterGestureChanged (index, true); });
 }
 
 void Parameter::endChangeGesture()
 {
-    std::lock_guard<std::recursive_mutex> l (lock);
-    for (int i = (int) listeners.size(); --i >= 0;)
-        if (i < (int) listeners.size()) listeners[(size_t) i]->parameterGestureChanged (index, false);
-    if (owner != nullptr) owner->parameterGestureChanged (index, false);
+    tellEveryone ([this] (Listener& l) { l.parameterGestureChanged (index, false); });
 }
 
 void Parameter::sendValueChangedMessageToListeners (float newValue)
 {
-    std::lock_guard<std::recursive_mutex> l (lock);
-    for (int i = (int) listeners.size(); --i >= 0;)
-        if (i < (int) listeners.size()) listeners[(size_t) i]->parameterValueChanged (index, newValue);
-    if (owner != nullptr) owner->parameterValueChanged (index, newValue);
+    tellEveryone ([this, newValue] (Listener& l) { l.parameterValueChanged (index, newValue); });
 }
 
 void Parameter::addListener (Listener* l)
 {
-    std::lock_guard<std::recursive_mutex> g (lock);
+    const std::lock_guard<std::recursive_mutex> held (lock);
     if (std::find (listeners.begin(), listeners.end(), l) == listeners.end()) listeners.push_back (l);
 }
 
 void Parameter::removeListener (Listener* l)
 {
-    std::lock_guard<std::recursive_mutex> g (lock);
-    if (auto it = std::find (listeners.begin(), listeners.end(), l); it != listeners.end()) listeners.erase (it);
+    const std::lock_guard<std::recursive_mutex> held (lock);
+    listeners.erase (std::remove (listeners.begin(), listeners.end(), l), listeners.end());
 }
 
 //==============================================================================
+// As many steps as the interval fits, and the start; "continuous" without one.
 int RangedParameter::getNumSteps() const
 {
     const auto& r = getNormalisableRange();
-    if (r.interval > 0) return (int) ((r.end - r.start) / r.interval) + 1;
-    return defaultNumSteps();
+    return r.interval > 0 ? (int) ((r.end - r.start) / r.interval) + 1 : defaultNumSteps();
 }
 
 //==============================================================================
+namespace
+{
+// The decimal places a knob's value is said with: as many as its interval shows (none for
+// a whole number's), 7 without one.
+int placesFor (float interval)
+{
+    constexpr int most = 7;
+    if (sameFloat (interval, 0.0f)) return most;
+    if (sameFloat (std::abs (interval - std::floor (interval)), 0.0f)) return 0;
+    int places = most;
+    for (int digits = std::abs (roundToInt (interval * std::pow (10.0, most))); places > 0 && digits % 10 == 0; digits /= 10) --places;
+    return places;
+}
+} // namespace
+
 ParameterFloat::ParameterFloat (String id, int versionHint, String nm, Range<float> r, float def,
                                 Attributes a, ToText to, FromText from)
     : RangedParameter (std::move (id), versionHint, std::move (nm), std::move (a)),
       range (std::move (r)), value (def), valueDefault (def), toText (std::move (to)), fromText (std::move (from))
 {
     if (! toText)
-    {
-        // As many places as the interval shows (JUCE's: 7 for none).
-        int places = 7;
-        if (! nearlyEqual (range.interval, 0.0f))
+        toText = [places = placesFor (range.interval)] (float v, int length)
         {
-            if (nearlyEqual (std::abs (range.interval - std::floor (range.interval)), 0.0f)) places = 0;
-            else
-            {
-                auto v = std::abs (roundToInt (range.interval * std::pow (10, places)));
-                while ((v % 10) == 0 && places > 0) { --places; v /= 10; }
-            }
-        }
-        toText = [places] (float v, int length)
-        {
-            String asText (v, places);
-            return length > 0 ? asText.substring (0, length) : asText;
+            const String said (v, places);
+            return length > 0 ? said.substring (0, length) : said;
         };
-    }
     if (! fromText) fromText = [] (const String& text) { return text.getFloatValue(); };
 }
 
@@ -115,24 +121,29 @@ ParameterFloat::ParameterFloat (String id, int versionHint, String nm, float min
 
 ParameterFloat& ParameterFloat::operator= (float newValue)
 {
-    if (! nearlyEqual (value.load(), newValue)) setValueNotifyingHost (convertTo0to1 (newValue));
+    if (! sameFloat (value.load(), newValue)) setValueNotifyingHost (convertTo0to1 (newValue));
     return *this;
 }
 
 //==============================================================================
+namespace
+{
+// On or off in words: on, yes, true; off, no, false (any case); else a number, not 0 for on.
+bool switchFromWords (const String& text)
+{
+    const auto lower = text.toLowerCase();
+    if (lower == String ("on") || lower == String ("yes") || lower == String ("true")) return true;
+    if (lower == String ("off") || lower == String ("no") || lower == String ("false")) return false;
+    return text.getIntValue() != 0;
+}
+} // namespace
+
 ParameterBool::ParameterBool (String id, int versionHint, String nm, bool def, Attributes a, ToText to, FromText from)
     : RangedParameter (std::move (id), versionHint, std::move (nm), std::move (a)),
       value (def ? 1.0f : 0.0f), valueDefault (def), toText (std::move (to)), fromText (std::move (from))
 {
-    if (! toText) toText = [] (bool v, int) { return v ? String ("On") : String ("Off"); };
-    if (! fromText)
-        fromText = [] (const String& text)
-        {
-            const auto lower = text.toLowerCase();
-            for (auto* on : { "on", "yes", "true" }) if (lower == String (on)) return true;
-            for (auto* off : { "off", "no", "false" }) if (lower == String (off)) return false;
-            return text.getIntValue() != 0;
-        };
+    if (! toText) toText = [] (bool on, int) { return String (on ? "On" : "Off"); };
+    if (! fromText) fromText = switchFromWords;
 }
 
 ParameterBool& ParameterBool::operator= (bool newValue)
@@ -144,12 +155,15 @@ ParameterBool& ParameterBool::operator= (bool newValue)
 //==============================================================================
 namespace
 {
+// Whole steps from start to end, evenly over 0..1, each value rounded to its step.
+float wholeStep (float start, float end, float v) { return (float) roundToInt (std::clamp (v, start, end)); }
+
 Range<float> choiceRange (std::size_t count)
 {
     Range<float> r (0.0f, (float) count - 1.0f,
-                    [] (float, float end, float v) { return std::clamp (v * end, 0.0f, end); },
+                    [] (float, float end, float place) { return std::clamp (place * end, 0.0f, end); },
                     [] (float, float end, float v) { return std::clamp (v / end, 0.0f, 1.0f); },
-                    [] (float start, float end, float v) { return (float) roundToInt (std::clamp (v, start, end)); });
+                    wholeStep);
     r.interval = 1.0f;
     return r;
 }
@@ -157,9 +171,9 @@ Range<float> choiceRange (std::size_t count)
 Range<float> intRange (int minValue, int maxValue)
 {
     Range<float> r ((float) minValue, (float) maxValue,
-                    [] (float start, float end, float v) { return std::clamp (v * (end - start) + start, start, end); },
+                    [] (float start, float end, float place) { return std::clamp (place * (end - start) + start, start, end); },
                     [] (float start, float end, float v) { return std::clamp ((v - start) / (end - start), 0.0f, 1.0f); },
-                    [] (float start, float end, float v) { return (float) roundToInt (std::clamp (v, start, end)); });
+                    wholeStep);
     r.interval = 1.0f;
     return r;
 }
@@ -175,8 +189,8 @@ ParameterChoice::ParameterChoice (String id, int versionHint, String nm, std::ve
     if (! fromText)
         fromText = [this] (const String& text)
         {
-            for (std::size_t i = 0; i < choices.size(); ++i) if (choices[i] == text) return (int) i;
-            return -1;
+            const auto found = std::find (choices.begin(), choices.end(), text);
+            return found == choices.end() ? -1 : (int) (found - choices.begin());
         };
 }
 

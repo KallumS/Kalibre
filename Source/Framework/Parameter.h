@@ -1,18 +1,17 @@
 /*
     kf::audio parameters - a device's knobs, switches and choices as the host
-    sees them, Kalibre's own (stage 6, decision 0199, layer 3).
-    docs/framework/parameter.md explains them in full.
+    sees them, Kalibre's own (stage 6, decision 0199, layer 3; written again
+    for Kalibre, 0201). docs/framework/parameter.md explains them in full.
 
     A parameter's value is a number from 0 to 1 (the host's); each kind maps
     it to its own (a float's range with its interval and skew, a switch, a
-    choice, a whole number) and says it in words. The same rules, sums and
-    words as JUCE's AudioProcessorParameter, RangedAudioParameter,
-    AudioParameterFloat, Bool, Choice and Int and its NormalisableRange,
-    so a device moved onto them keeps its sound, its saved songs and its
-    automation (the app test compares them on random values and words).
+    choice, a whole number) and says it in words. Their values, steps and
+    words are held to the answers kept from JUCE's parameters, on random
+    values and words (the app test), so devices keep their sound, their saved
+    songs and their automation.
 
-    No JUCE. getValue and setValue may be called from the audio thread (an
-    atomic); listeners are told on the thread that changed it.
+    getValue and setValue may be called from the audio thread (an atomic);
+    listeners are told on the thread that changed it.
 */
 
 #pragma once
@@ -31,10 +30,11 @@
 namespace kf::audio
 {
 
-using kf::roundToInt;   // JUCE's: halves to even (Maths.h)
+using kf::roundToInt;   // halves to even (Maths.h)
 
-// A range of values and how 0..1 maps onto it: an interval to snap to, a skew (JUCE's
-// NormalisableRange), or the three mappings given as functions.
+// A range of values and how 0..1 maps onto it: evenly, or skewed (a skew below 1 gives
+// the low end more of the travel; a symmetric skew does so from the middle out), snapped
+// to an interval if it has one; or the three mappings given as functions.
 template <typename T>
 struct Range
 {
@@ -47,39 +47,43 @@ struct Range
     Range (T s, T e, Remap from0To1, Remap to0To1, Remap snap = {})
         : start (s), end (e), from (std::move (from0To1)), to (std::move (to0To1)), snapper (std::move (snap)) {}
 
+    // A value's place along the range, 0 to 1: its proportion, raised to the skew.
     T convertTo0to1 (T v) const
     {
-        if (to) return clamp01 (to (start, end, v));
-        const T proportion = clamp01 ((v - start) / (end - start));
+        if (to) return within01 (to (start, end, v));
+        const T proportion = within01 ((v - start) / (end - start));
         if (skew == T (1)) return proportion;
         if (! symmetricSkew) return std::pow (proportion, skew);
-        const T distanceFromMiddle = T (2) * proportion - T (1);
-        return (T (1) + std::pow (std::abs (distanceFromMiddle), skew) * (distanceFromMiddle < T() ? T (-1) : T (1))) / T (2);
+        const T fromMiddle = T (2) * proportion - T (1);   // -1 to 1
+        return (T (1) + std::pow (std::abs (fromMiddle), skew) * signOf (fromMiddle)) / T (2);
     }
 
-    T convertFrom0to1 (T proportion) const
+    // The other way: a place's value, the skew undone (the skew-th root, as exp of log).
+    T convertFrom0to1 (T place) const
     {
-        proportion = clamp01 (proportion);
-        if (from) return from (start, end, proportion);
-        if (! symmetricSkew)
+        place = within01 (place);
+        if (from) return from (start, end, place);
+        if (symmetricSkew)
         {
-            if (skew != T (1) && proportion > T()) proportion = std::exp (std::log (proportion) / skew);
-            return start + (end - start) * proportion;
+            T fromMiddle = T (2) * place - T (1);
+            if (skew != T (1) && fromMiddle != T (0))
+                fromMiddle = std::exp (std::log (std::abs (fromMiddle)) / skew) * signOf (fromMiddle);
+            return start + (end - start) / T (2) * (T (1) + fromMiddle);
         }
-        T distanceFromMiddle = T (2) * proportion - T (1);
-        if (skew != T (1) && distanceFromMiddle != T (0))
-            distanceFromMiddle = std::exp (std::log (std::abs (distanceFromMiddle)) / skew) * (distanceFromMiddle < T() ? T (-1) : T (1));
-        return start + (end - start) / T (2) * (T (1) + distanceFromMiddle);
+        if (skew != T (1) && place > T()) place = std::exp (std::log (place) / skew);
+        return start + (end - start) * place;
     }
 
+    // To the nearest step of the interval from the start, then kept in the range.
     T snapToLegalValue (T v) const
     {
         if (snapper) return snapper (start, end, v);
         if (interval > T()) v = start + interval * std::floor ((v - start) / interval + T (0.5));
-        return (v <= start || end <= start) ? start : (v >= end ? end : v);
+        if (v <= start || end <= start) return start;
+        return v >= end ? end : v;
     }
 
-    // The skew that puts this value in the middle (JUCE's setSkewForCentre).
+    // The skew that puts this value halfway along.
     void setSkewForCentre (T centre)
     {
         symmetricSkew = false;
@@ -91,10 +95,11 @@ struct Range
 
 private:
     Remap from, to, snapper;
-    static T clamp01 (T v) { return v < T (0) ? T (0) : (T (1) < v ? T (1) : v); }
+    static T within01 (T v) { return v < T (0) ? T (0) : (T (1) < v ? T (1) : v); }
+    static T signOf (T v) { return v < T() ? T (-1) : T (1); }
 };
 
-// A parameter's extras (JUCE's AudioProcessorParameterWithIDAttributes).
+// A parameter's extras.
 struct ParameterAttributes
 {
     String label;              // its unit, after the number ("dB", "Hz")
@@ -103,7 +108,7 @@ struct ParameterAttributes
     bool inverted = false;     // drawn the other way up
 };
 
-// What every parameter answers (JUCE's AudioProcessorParameterWithID).
+// What every parameter answers.
 class Parameter
 {
 public:
@@ -133,7 +138,7 @@ public:
 
     const String& getParameterID() const noexcept { return paramID; }
     int getVersionHint() const noexcept { return version; }
-    // Cut to the length asked for (a hosted plug-in's may give its whole name, as JUCE's hosting does).
+    // Cut to the length asked for (a hosted plug-in's may give its whole name).
     virtual String getName (int maximumLength) const { return maximumLength > 0 ? name.substring (0, maximumLength) : name; }
     const String& getName() const noexcept { return name; }
     const String& getLabel() const noexcept { return attributes.label; }
@@ -141,7 +146,7 @@ public:
     bool isMetaParameter() const noexcept { return attributes.meta; }
     bool isOrientationInverted() const noexcept { return attributes.inverted; }
     virtual String getCurrentValueAsText() const { return getText (getValue(), 1024); }   // a hosted plug-in's may say it its own way
-    // Each step's words, for a discrete one (JUCE's getAllValueStrings).
+    // Each step's words, for a discrete one.
     virtual std::vector<String> getAllValueStrings() const;
 
     // Its place in its processor's list, set once when it's added.
@@ -155,7 +160,7 @@ public:
     void sendValueChangedMessageToListeners (float newValue);
     void addListener (Listener*);
     void removeListener (Listener*);
-    // Told last, after the others: whoever holds the processor (JUCE's setOwner).
+    // Told last, after the others: whoever holds the processor.
     void setOwner (Listener* l) noexcept { owner = l; }
 
     static constexpr int defaultNumSteps() noexcept { return 0x7fffffff; }
@@ -165,6 +170,7 @@ protected:
     void setNameAndLabel (String newName, String newLabel) { name = std::move (newName); attributes.label = std::move (newLabel); }
 
 private:
+    template <typename Tell> void tellEveryone (Tell);
     String paramID;
     int version = 0;
     String name;
@@ -175,7 +181,7 @@ private:
     Listener* owner = nullptr;
 };
 
-// One whose value lives in a range (JUCE's RangedAudioParameter).
+// One whose value lives in a range.
 class RangedParameter : public Parameter
 {
 public:
@@ -190,7 +196,7 @@ public:
     }
 };
 
-// A knob: any value in its range (JUCE's AudioParameterFloat).
+// A knob: any value in its range.
 class ParameterFloat : public RangedParameter
 {
 public:
@@ -208,7 +214,7 @@ public:
     float getValue() const override { return convertTo0to1 (value.load()); }
     void setValue (float v) override { value = convertFrom0to1 (v); }
     float getDefaultValue() const override { return convertTo0to1 (valueDefault); }
-    int getNumSteps() const override { return Parameter::getNumSteps(); }   // JUCE's says "continuous" whatever its interval
+    int getNumSteps() const override { return Parameter::getNumSteps(); }   // "continuous" whatever its interval
     String getText (float v, int length) const override { return toText (convertFrom0to1 (v), length); }
     float getValueForText (const String& text) const override { return convertTo0to1 (fromText (text)); }
     const Range<float>& getNormalisableRange() const override { return range; }
@@ -222,7 +228,7 @@ private:
     FromText fromText;
 };
 
-// A switch (JUCE's AudioParameterBool).
+// A switch.
 class ParameterBool : public RangedParameter
 {
 public:
@@ -252,7 +258,7 @@ private:
     FromText fromText;
 };
 
-// One of a list (JUCE's AudioParameterChoice).
+// One of a list.
 class ParameterChoice : public RangedParameter
 {
 public:
@@ -263,7 +269,7 @@ public:
 
     int getIndex() const noexcept { return roundToInt (value.load()); }
     String getCurrentChoiceName() const { return choiceAt (getIndex()); }
-    // A choice's words, or none outside the list (as JUCE's StringArray answers).
+    // A choice's words, or none outside the list.
     String choiceAt (int i) const { return i >= 0 && i < (int) choices.size() ? choices[(size_t) i] : String(); }
     operator int() const noexcept { return getIndex(); }
     ParameterChoice& operator= (int newValue);
@@ -287,7 +293,7 @@ private:
     FromText fromText;
 };
 
-// A whole number (JUCE's AudioParameterInt).
+// A whole number.
 class ParameterInt : public RangedParameter
 {
 public:
