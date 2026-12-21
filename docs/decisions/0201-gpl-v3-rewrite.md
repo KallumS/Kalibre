@@ -117,3 +117,5 @@ code; then the C list looked at; then Kalibre's licence the GPL v3.**
   written again; `Lv2Bundles.h` comes out the same but its comment.
   Step 2: `OwnedArray.h` written again (the containers test and the 33
   views tests pass, but the one AudioSwift fails on this Mac).
+  Step 2: `Envelope.h` written again (its samples bit for bit; the synth's
+  and sampler's tests pass).

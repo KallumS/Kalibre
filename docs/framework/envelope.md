@@ -91,3 +91,6 @@ None of their own; they're in every block KalibreBench plays.
 - 16 December 2026: written and proved against JUCE's; the built-in
   instruments and the engine moved onto them (0199, layer 7, piece 5a).
 - 20 December 2026 (0199 layer 7, piece 8): JUCE's answers kept, a file per system.
+- 21 December 2026 (0201): the envelope written again for Kalibre, from
+  what it must do, not after JUCE's code; the same samples, bit for bit
+  (its test, the synth's and the sampler's pass unchanged).
