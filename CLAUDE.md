@@ -202,8 +202,19 @@ on all three systems by Builds 910 to 915, then JUCE's fetch, the tests' JUCE si
 (`Tests/App/JuceSide/`, `KALIBRE_TESTS_ASK_JUCE`) and JUCE's made test
 plug-ins deleted, `tools/juce_uses.py --everything` at 0; Build 916, the
 first CI run without JUCE, failed on all three and its findings are fixed
-(0199's Progress, "Build 916"), CI again until green. The session
-record's "Left, in order" says what's next.
+(0199's Progress, "Build 916"), then Builds 917 and 918's, and Build 919
+(21 December) passed on all three: layer 7, and stage 6, done. Then the
+musician's order after stage 6 (20 December): the plan checked against
+what was done (`docs/research/STAGE-6-PLAN-AUDIT-2.md`, and what it found
+mended: Windows' sharp drawing, the notices, the JUCE half's dead hooks,
+the pages, Ogg tags read as UTF-8); shine replaced by Kalibre's own MP3
+encoder, its bytes exactly (0200, shine no longer downloaded); the
+libraries JUCE left and nlohmann/json looked at (the musician's choice
+what to do, in the session record); JUCE's DSP, OSC and video parts
+confirmed Kalibre's own; Signalsmith Stretch kept (its newest), Kalibre's
+use of it mended (Spectral sounds came 60 ms late, 0022). What
+Kalibre Player needs is in `docs/research/KALIBRE-PLAYER-NEEDS.md`. The
+session record's "Left, in order" says what's next.
 Build 890's Mac menu bar held only the Kalibre menu (fixed, ee5b3ca; a
 fixed app of 890's code is in `../Kalibre-890-menus`, removed once the
 musician is on layer 6's CI build).
@@ -216,8 +227,9 @@ and `-part-2.md` (to 18 December, piece 5c's end), then piece 6's in
 `docs/sessions/2026-12-19-step-8-chat-history.md` (steps 8 to 11),
 `-part-2.md` (step 11 continued) and `-part-3.md` (step 11's end, piece 7,
 piece 8 begun, CI at piece 7's end), and `-part-4.md` (piece 8, steps b
-to e).
-The next session starts from [`docs/sessions/2026-12-19-step-11-prompt.md`](docs/sessions/2026-12-19-step-11-prompt.md).
+to e), `-part-5.md` (piece 9 to Build 916) and `-part-6.md` (layer 7's
+end, Builds 917 to 920, and the after-stage-6 order).
+The next session starts from [`docs/sessions/2026-12-21-after-stage-6-prompt.md`](docs/sessions/2026-12-21-after-stage-6-prompt.md).
 
 ## Working in it
 

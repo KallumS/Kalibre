@@ -2028,6 +2028,15 @@ switch, as the window's and the audio files' do.
   for, and nothing asked with JUCE gone: `kf::ui::askForSharpScreens`
   asks before the screens are listed or a window made, from a Windows
   test that fails first.
+- Build 918 (20 December): Windows didn't build (`askForSharpScreens`
+  used in `WindowWin.cpp` without `Screens.h`, which only Windows builds);
+  Linux green, its Debug and Release giving the same shine answers (0200);
+  the Mac's two failures a busy machine's timing (the helpers' processor
+  time at exactly its limit, and a MIDI clock 9 ms late where a plain
+  thread's was 6 ms late), both passing in the next run unchanged.
+- Build 919 (21 December): **green on all three**, the first run without
+  JUCE to be (the Mac 759 tests, Windows 715, Linux's both jobs), Windows'
+  shine answers printed and kept. Stage 6's layer 7 is done.
 - Build 897's rerun (16 December): the Mac's buffer sizes were the same
   both ways this time (the extra lines said Kalibre reads 16 to 4096 where
   the device says 15 to 4096, as JUCE); the no-denormals test was already
