@@ -153,3 +153,7 @@ Mac, a Debug build, 15 December 2026: the drawn menu 11.2 ms, JUCE's
 - 20 December 2026: the tests on JUCE's answers kept (0199 layer 7, piece 8,
   step c): Kalibre's menu shown on the kept scene, its pictures drawn by the
   system's own canvas and held as the other drawing tests are.
+- 21 December 2026 (0201, step 9): the menu bar written again: its private
+  parts by its own names (the name lit, the menu open, `opening` while a
+  press opens one), a name's menu options built in one place. Its tests
+  pass unchanged.
