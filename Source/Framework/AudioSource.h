@@ -73,6 +73,10 @@ struct Reader::Source
     }
 };
 
+// Whether bytes are UTF-8, to a zero or the end: no overlong forms, no surrogates,
+// nothing past U+10FFFF (AudioFormats.cpp; a tag's text is read by it).
+bool isUtf8 (const unsigned char* bytes, int size);
+
 // A compressed file's decoder: whole numbers (or a float's bits, for Ogg) into dest[c] from
 // startOffset, as many channels as given; false when it can't read at all.
 struct Reader::Codec

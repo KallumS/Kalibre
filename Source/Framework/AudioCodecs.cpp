@@ -1,15 +1,14 @@
 /*
-    kf::audio - FLAC and Ogg Vorbis (decision 0195, layer 4), and Opus
-    (layer 5).
+    kf::audio - FLAC and Ogg Vorbis (decision 0195, layer 4) and Opus (layer 5), read
+    and written (layer 6; 0199 layer 7, piece 8); written again for Kalibre (0201).
 
-    Decoded by Kalibre's own copy of libFLAC, libvorbis and opusfile
-    (Source/Framework/codecs, the sources JUCE carries, their names made
-    "kf_..."), driven step for step as JUCE 9.0.5's FlacReader, OggReader and
-    OpusReader drive JUCE's copy (juce_FlacAudioFormat.cpp,
-    juce_OggVorbisAudioFormat.cpp, juce_OpusAudioFormat.cpp):
-    the same reservoir, the same seeks and the same callbacks, so a file
-    decodes to the same samples here as there, whole or damaged. Built only
-    in the app's build (cmake/App.cmake), where the sources are.
+    Decoded and encoded by Kalibre's own copies of libFLAC, libogg, libvorbis, opusfile
+    and libopusenc (Source/Framework/codecs, their names made "kf_..."). How they're
+    driven decides the samples a file gives (where a read starts, when it seeks, how
+    much is decoded at a time) and the bytes a file is written as, so each is driven
+    as Kalibre always has driven it: the kept answers in Tests/App/References and the
+    audio files tests hold it to that, whole files and damaged ones. Built only in the
+    app's build (cmake/App.cmake), where the sources are.
 */
 
 #include "AudioFormats.h"
@@ -46,549 +45,410 @@ namespace kf::audio
 {
 namespace
 {
-// JUCE's Range<int64>, as far as the readers use it: the end is never
-// before the start.
+//==============================================================================
+// What the readers share
+
+// A stretch of samples, its end never before its start.
 struct Span
 {
     long long start = 0, end = 0;
 
     static Span of (long long s, long long e) { return { s, std::max (s, e) }; }
-    static Span emptyAt (long long s) { return { s, s }; }
+    static Span at (long long s) { return { s, s }; }
     bool isEmpty() const { return end <= start; }
     long long length() const { return end - start; }
     bool contains (long long x) const { return start <= x && x < end; }
-    Span intersection (Span o) const { const auto s = std::max (start, o.start); return of (s, std::min (end, o.end)); }
+    Span overlap (Span o) const { return of (std::max (start, o.start), std::min (end, o.end)); }
 };
 
-// JUCE's Reservoir::doBufferedRead: copy what the buffer has, refill it
-// where it hasn't, until the stretch is read or the stream stops; what
-// couldn't be read is returned.
-template <typename Buffered, typename ReadFrom, typename Fill>
-Span bufferedRead (Span toRead, Buffered&& buffered, ReadFrom&& readFrom, Fill&& fill)
-{
-    while (! toRead.isEmpty())
-    {
-        const auto have = buffered();
-        if (have.contains (toRead.start))
-        {
-            const auto inBuffer = toRead.intersection (buffered());
-            readFrom (inBuffer);
-            toRead = Span::of (inBuffer.end, toRead.end);
-        }
-        else
-        {
-            fill (toRead.start);
-            const auto now = buffered();
-            if (now.isEmpty() || ! now.contains (toRead.start)) break;
-        }
-    }
-    return toRead;
-}
-
-// JUCE's AudioBuffer as the readers use it: channels of 32-bit samples
-// (whole numbers for FLAC, floats for Ogg) in one block, resized without
-// keeping or clearing what was there, as JUCE's setSize (..., false, false, true).
+// Channels of 32-bit samples (whole numbers for FLAC, floats' bits for Ogg and Opus)
+// in one block; a new size keeps nothing and clears nothing.
 struct Room
 {
     std::unique_ptr<int[]> block;
     size_t capacity = 0;
-    int channelCount = 0, samples = 0;
+    int channels = 0, samples = 0;
 
     void setSize (int numChannels, int numSamples)
     {
-        channelCount = std::max (0, numChannels);
+        channels = std::max (0, numChannels);
         samples = std::max (0, numSamples);
-        const auto needed = (size_t) channelCount * (size_t) samples;
+        const auto needed = (size_t) channels * (size_t) samples;
         if (needed > capacity)
         {
             block.reset (new int[needed]);
             capacity = needed;
         }
     }
-    int numChannels() const { return channelCount; }
+
     int* channel (int i) { return block.get() + (size_t) i * (size_t) samples; }
 };
 
-void zeroRest (int* const* dest, int numDest, int startOffset, long long startSample, Span rest)
+// A reader that decodes into a buffer of samples (`room`, holding `buffered`) and copies
+// from it. A read copies what the buffer holds of the stretch and has it filled where
+// it holds none, until the stretch is read or a fill gives nothing more; what's left
+// is silence.
+struct BufferedCodec : Reader::Codec
 {
-    if (rest.isEmpty()) return;
-    for (int i = numDest; --i >= 0;)
-        if (dest[i] != nullptr)
-            std::memset (dest[i] + startOffset + (rest.start - startSample), 0, (size_t) rest.length() * sizeof (int));
+    // Puts samples from about `from` in the buffer, saying where in `buffered`.
+    virtual void fill (long long from) = 0;
+    virtual bool usable() const { return true; }
+
+    bool readSamples (int* const* dest, int numDest, int startOffset, long long startSample, int numSamples) override
+    {
+        if (! usable()) return false;
+        auto left = Span::of (startSample, startSample + numSamples);
+        while (! left.isEmpty())
+        {
+            if (buffered.contains (left.start))
+            {
+                const auto here = left.overlap (buffered);
+                const auto at = (long long) startOffset + (here.start - startSample);
+                for (int i = std::min (numDest, room.channels); --i >= 0;)
+                    if (dest[i] != nullptr)
+                        std::memcpy (dest[i] + at, room.channel (i) + (here.start - buffered.start), (size_t) here.length() * sizeof (int));
+                left = Span::of (here.end, left.end);
+                continue;
+            }
+            fill (left.start);
+            if (buffered.isEmpty() || ! buffered.contains (left.start)) break;
+        }
+        if (! left.isEmpty())
+            for (int i = numDest; --i >= 0;)
+                if (dest[i] != nullptr)
+                    std::memset (dest[i] + startOffset + (left.start - startSample), 0, (size_t) left.length() * sizeof (int));
+        return true;
+    }
+
+    Room room;
+    Span buffered;
+};
+
+// Ogg Vorbis's and Opus's way to fill: a whole buffer from the place asked for (not
+// before 0), seeking only when the decoder isn't already there, decoding until it's
+// full or the stream ends, the rest zeroes.
+struct StreamCodec : BufferedCodec
+{
+    virtual long long tell() = 0;
+    virtual void seek (long long sample) = 0;
+    // Decodes up to n samples into the buffer from `offset`; how many, 0 or less at the end.
+    virtual int decode (int offset, int n) = 0;
+
+    void fill (long long from) override
+    {
+        const auto start = std::max (0LL, from);
+        buffered = Span::of (start, start + room.samples);
+        if (buffered.start != tell()) seek (buffered.start);
+        int offset = 0, left = (int) buffered.length();
+        while (left > 0)
+        {
+            const int got = decode (offset, left);
+            if (got <= 0) break;
+            left -= got;
+            offset += got;
+        }
+        if (left > 0)
+            for (int i = 0; i < room.channels; ++i)
+                std::fill (room.channel (i) + offset, room.channel (i) + offset + left, 0);
+    }
+};
+
+// A seek asked for by Ogg's libraries, from the start, here or the end: always granted.
+int seekIn (Reader::Source& in, long long offset, int whence)
+{
+    if (whence == SEEK_CUR) offset += in.position;
+    else if (whence == SEEK_END) offset += in.total;
+    in.setPosition (offset);
+    return 0;
+}
+
+// The tags Ogg Vorbis and Opus files carry: Kalibre's name for each, and the file's.
+constexpr std::pair<const char*, const char*> oggTags[] = { { "encoder", "ENCODER" }, { "id3title", "TITLE" }, { "id3artist", "ARTIST" },
+                                                            { "id3album", "ALBUM" }, { "id3comment", "COMMENT" }, { "id3date", "DATE" },
+                                                            { "id3genre", "GENRE" }, { "id3trackNumber", "TRACKNUMBER" } };
+
+// A tag's text: UTF-8, as Vorbis comments are, kept as it is; one that isn't (another
+// program's Latin-1, or damaged bytes) taken a byte a letter (21 December, audio-files.md).
+String oggTagText (const char* value)
+{
+    const auto n = std::strlen (value);
+    if (isUtf8 (reinterpret_cast<const unsigned char*> (value), (int) n)) return String (std::string (value, n));
+    std::string text;
+    for (size_t i = 0; i < n; ++i)
+    {
+        const auto c = (unsigned char) value[i];
+        if (c < 0x80) text += (char) c;
+        else
+        {
+            text += (char) (0xc0 | c >> 6);
+            text += (char) (0x80 | (c & 0x3f));
+        }
+    }
+    return String (std::move (text));
+}
+
+// Opus keeps Vorbis's channel order; Kalibre's is by speaker (left, right, centre, LFE,
+// the surrounds, centre surround, the sides, the rears), for 1 to 8 channels. For each
+// of Kalibre's channels, Opus's.
+std::vector<int> opusChannelOf (int channels)
+{
+    // Each Opus channel's speaker, by its place in Kalibre's order of speakers.
+    static constexpr int speakers[9][8] = { {}, { 3 }, { 1, 2 }, { 1, 3, 2 }, { 1, 2, 5, 6 }, { 1, 3, 2, 5, 6 },
+                                            { 1, 3, 2, 5, 6, 4 }, { 1, 3, 2, 5, 6, 9, 4 }, { 1, 3, 2, 10, 11, 20, 21, 4 } };
+    std::vector<int> order ((size_t) channels);
+    for (int i = 0; i < channels; ++i) order[(size_t) i] = i;
+    std::sort (order.begin(), order.end(), [channels] (int a, int b) { return speakers[channels][a] < speakers[channels][b]; });
+    return order;
 }
 
 //==============================================================================
-// FLAC, as JUCE's FlacReader.
-struct FlacCodec final : Reader::Codec
+// FLAC
+
+struct FlacCodec final : BufferedCodec
 {
     FlacCodec (Reader& r, Reader::Source& in) : reader (r), input (in)
     {
         reader.lengthInSamples = 0;
         decoder = FLAC__stream_decoder_new();
-        ok = FLAC__stream_decoder_init_stream (decoder, readCallback, seekCallback, tellCallback, lengthCallback,
-                                               eofCallback, writeCallback, metadataCallback, errorCallback, this)
+        ok = FLAC__stream_decoder_init_stream (decoder, read, seekTo, tellAt, lengthOf, atEnd, gotFrame, gotInfo, gotError, this)
                == FLAC__STREAM_DECODER_INIT_STATUS_OK;
-
-        if (ok)
+        if (! ok) return;
+        FLAC__stream_decoder_process_until_end_of_metadata (decoder);
+        if (reader.lengthInSamples == 0 && reader.sampleRate > 0)
         {
+            // No length in the stream's info: counted by decoding it all, then back to the start.
+            countingOnly = true;
+            FLAC__stream_decoder_process_until_end_of_stream (decoder);
+            countingOnly = false;
+            const auto length = reader.lengthInSamples;
+            FLAC__stream_decoder_reset (decoder);
             FLAC__stream_decoder_process_until_end_of_metadata (decoder);
-
-            if (reader.lengthInSamples == 0 && reader.sampleRate > 0)
-            {
-                // No length in the metadata: found by decoding it all, as JUCE does.
-                scanningForLength = true;
-                FLAC__stream_decoder_process_until_end_of_stream (decoder);
-                scanningForLength = false;
-                const auto length = reader.lengthInSamples;
-                FLAC__stream_decoder_reset (decoder);
-                FLAC__stream_decoder_process_until_end_of_metadata (decoder);
-                reader.lengthInSamples = length;
-            }
+            reader.lengthInSamples = length;
         }
     }
 
     ~FlacCodec() override { FLAC__stream_decoder_delete (decoder); }
 
-    void useMetadata (const FLAC__StreamMetadata_StreamInfo& info)
+    bool usable() const override { return ok; }
+
+    void fill (long long from) override
+    {
+        if (from >= reader.lengthInSamples)
+        {
+            buffered = Span::at (from);
+            return;
+        }
+        if (from < buffered.start || std::max (buffered.end, buffered.start + 511) < from)
+        {
+            // Not next: seek to a multiple of 512 at or before it (libFLAC has been known to
+            // crash on seeks more exact), and fill from there on the next turn.
+            buffered = Span::at (from & ~511);
+            FLAC__stream_decoder_seek_absolute (decoder, (FLAC__uint64) buffered.start);
+            return;
+        }
+        buffered = Span::at (buffered.end);
+        FLAC__stream_decoder_process_single (decoder);
+    }
+
+    void useInfo (const FLAC__StreamMetadata_StreamInfo& info)
     {
         reader.sampleRate = info.sample_rate;
         reader.bitsPerSample = info.bits_per_sample;
-        reader.lengthInSamples = (unsigned int) info.total_samples;   // JUCE keeps 32 bits of it
+        reader.lengthInSamples = (unsigned int) info.total_samples;   // only 32 bits of it, as Kalibre always has
         reader.numChannels = info.channels;
-        reservoir.setSize ((int) reader.numChannels, 2 * (int) info.max_blocksize);
+        room.setSize ((int) reader.numChannels, 2 * (int) info.max_blocksize);
     }
 
-    void useSamples (const FLAC__int32* const buffer[], int numSamples)
+    void useFrame (const FLAC__int32* const channels[], int numSamples)
     {
-        if (scanningForLength)
+        if (countingOnly)
         {
             reader.lengthInSamples += numSamples;
             return;
         }
-
-        if (numSamples > reservoir.samples)
-            reservoir.setSize ((int) reader.numChannels, numSamples);
-
-        const auto bitsToShift = 32 - reader.bitsPerSample;
+        if (numSamples > room.samples) room.setSize ((int) reader.numChannels, numSamples);
+        // Left-justified to 32 bits; a missing channel takes the last one before it.
+        const auto shift = 32 - reader.bitsPerSample;
         for (int i = 0; i < (int) reader.numChannels; ++i)
         {
-            auto* src = buffer[i];
-            int n = i;
-            while (src == nullptr && n > 0) src = buffer[--n];
-
-            if (src != nullptr)
-            {
-                auto* dest = reservoir.channel (i);
-                for (int j = 0; j < numSamples; ++j)
-                    dest[j] = (int) ((unsigned int) src[j] << bitsToShift);
-            }
+            const FLAC__int32* from = channels[i];
+            for (int k = i; from == nullptr && k > 0;) from = channels[--k];
+            if (from == nullptr) continue;
+            auto* to = room.channel (i);
+            for (int j = 0; j < numSamples; ++j) to[j] = (int) ((unsigned int) from[j] << shift);
         }
         buffered = Span::of (buffered.start, buffered.start + numSamples);
     }
 
-    bool readSamples (int* const* dest, int numDest, int startOffset, long long startSample, int numSamples) override
+    static FlacCodec& of (void* me) { return *static_cast<FlacCodec*> (me); }
+
+    static FLAC__StreamDecoderReadStatus read (const FLAC__StreamDecoder*, FLAC__byte buffer[], size_t* bytes, void* me)
     {
-        if (! ok) return false;
-
-        auto readFrom = [&] (Span span)
-        {
-            const auto first = span.start - buffered.start;
-            const auto writeAt = (long long) startOffset + (span.start - startSample);
-            for (int i = std::min (numDest, reservoir.numChannels()); --i >= 0;)
-                if (dest[i] != nullptr)
-                    std::memcpy (dest[i] + writeAt, reservoir.channel (i) + first, (size_t) span.length() * sizeof (int));
-        };
-
-        auto fill = [this] (long long requestedStart)
-        {
-            if (requestedStart >= reader.lengthInSamples)
-            {
-                buffered = Span::emptyAt (requestedStart);
-                return;
-            }
-
-            if (requestedStart < buffered.start || std::max (buffered.end, buffered.start + 511) < requestedStart)
-            {
-                // JUCE: "had some problems with flac crashing if the read pos is aligned more accurately than this".
-                buffered = Span::emptyAt (requestedStart & ~511);
-                FLAC__stream_decoder_seek_absolute (decoder, (FLAC__uint64) buffered.start);
-                return;
-            }
-
-            buffered = Span::emptyAt (buffered.end);
-            FLAC__stream_decoder_process_single (decoder);
-        };
-
-        const auto rest = bufferedRead (Span::of (startSample, startSample + numSamples), [this] { return buffered; }, readFrom, fill);
-        zeroRest (dest, numDest, startOffset, startSample, rest);
-        return true;
-    }
-
-    static FLAC__StreamDecoderReadStatus readCallback (const FLAC__StreamDecoder*, FLAC__byte buffer[], size_t* bytes, void* me)
-    {
-        *bytes = (size_t) std::max (0, static_cast<FlacCodec*> (me)->input.read (buffer, (int) *bytes));
+        *bytes = (size_t) std::max (0, of (me).input.read (buffer, (int) *bytes));
         return FLAC__STREAM_DECODER_READ_STATUS_CONTINUE;
     }
 
-    static FLAC__StreamDecoderSeekStatus seekCallback (const FLAC__StreamDecoder*, FLAC__uint64 offset, void* me)
+    static FLAC__StreamDecoderSeekStatus seekTo (const FLAC__StreamDecoder*, FLAC__uint64 offset, void* me)
     {
-        static_cast<FlacCodec*> (me)->input.setPosition ((int) offset);   // JUCE passes it as an int
+        of (me).input.setPosition ((int) offset);   // as an int, as Kalibre always has
         return FLAC__STREAM_DECODER_SEEK_STATUS_OK;
     }
 
-    static FLAC__StreamDecoderTellStatus tellCallback (const FLAC__StreamDecoder*, FLAC__uint64* offset, void* me)
+    static FLAC__StreamDecoderTellStatus tellAt (const FLAC__StreamDecoder*, FLAC__uint64* offset, void* me)
     {
-        *offset = (FLAC__uint64) static_cast<FlacCodec*> (me)->input.position;
+        *offset = (FLAC__uint64) of (me).input.position;
         return FLAC__STREAM_DECODER_TELL_STATUS_OK;
     }
 
-    static FLAC__StreamDecoderLengthStatus lengthCallback (const FLAC__StreamDecoder*, FLAC__uint64* length, void* me)
+    static FLAC__StreamDecoderLengthStatus lengthOf (const FLAC__StreamDecoder*, FLAC__uint64* length, void* me)
     {
-        *length = (FLAC__uint64) static_cast<FlacCodec*> (me)->input.total;
+        *length = (FLAC__uint64) of (me).input.total;
         return FLAC__STREAM_DECODER_LENGTH_STATUS_OK;
     }
 
-    static FLAC__bool eofCallback (const FLAC__StreamDecoder*, void* me)
-    {
-        return static_cast<FlacCodec*> (me)->input.exhausted();
-    }
+    static FLAC__bool atEnd (const FLAC__StreamDecoder*, void* me) { return of (me).input.exhausted(); }
 
-    static FLAC__StreamDecoderWriteStatus writeCallback (const FLAC__StreamDecoder*, const FLAC__Frame* frame,
-                                                         const FLAC__int32* const buffer[], void* me)
+    static FLAC__StreamDecoderWriteStatus gotFrame (const FLAC__StreamDecoder*, const FLAC__Frame* frame, const FLAC__int32* const buffer[], void* me)
     {
-        static_cast<FlacCodec*> (me)->useSamples (buffer, (int) frame->header.blocksize);
+        of (me).useFrame (buffer, (int) frame->header.blocksize);
         return FLAC__STREAM_DECODER_WRITE_STATUS_CONTINUE;
     }
 
-    static void metadataCallback (const FLAC__StreamDecoder*, const FLAC__StreamMetadata* metadata, void* me)
-    {
-        static_cast<FlacCodec*> (me)->useMetadata (metadata->data.stream_info);
-    }
-
-    static void errorCallback (const FLAC__StreamDecoder*, FLAC__StreamDecoderErrorStatus, void*) {}
+    static void gotInfo (const FLAC__StreamDecoder*, const FLAC__StreamMetadata* metadata, void* me) { of (me).useInfo (metadata->data.stream_info); }
+    static void gotError (const FLAC__StreamDecoder*, FLAC__StreamDecoderErrorStatus, void*) {}
 
     Reader& reader;
     Reader::Source& input;
     FLAC__StreamDecoder* decoder = nullptr;
-    Room reservoir;
-    Span buffered;
-    bool ok = false, scanningForLength = false;
+    bool ok = false, countingOnly = false;
 };
 
 //==============================================================================
-// Ogg Vorbis, as JUCE's OggReader.
-// An Ogg Vorbis or Opus tag's text: UTF-8, as Vorbis comments are, kept as it is; one
-// that isn't (another program's Latin-1, or damaged bytes) a byte a letter. JUCE took every
-// tag a byte a letter, so "café" came out "cafÃ©" (mended 21 December, audio-files.md).
-static std::string oggTagText (const char* value)
-{
-    const auto* p = reinterpret_cast<const unsigned char*> (value);
-    const auto n = std::strlen (value);
-    bool utf8 = true;
-    for (size_t i = 0; i < n && utf8;)
-    {
-        const unsigned char c = p[i];
-        const int more = c < 0x80 ? 0 : (c >> 5) == 0x6 ? 1 : (c >> 4) == 0xe ? 2 : (c >> 3) == 0x1e ? 3 : -1;
-        if (more < 0 || (more == 1 && c < 0xc2) || (more == 3 && c > 0xf4) || (more > 0 && i + (size_t) more >= n)) { utf8 = false; break; }
-        for (int k = 1; k <= more; ++k)
-            if ((p[i + (size_t) k] & 0xc0) != 0x80) utf8 = false;
-        if (utf8 && more == 2)
-        {
-            const unsigned v = ((c & 0x0fu) << 12) | ((p[i + 1] & 0x3fu) << 6) | (p[i + 2] & 0x3fu);
-            if (v < 0x800 || (v >= 0xd800 && v <= 0xdfff)) utf8 = false;
-        }
-        if (utf8 && more == 3)
-        {
-            const unsigned v = ((c & 0x07u) << 18) | ((p[i + 1] & 0x3fu) << 12) | ((p[i + 2] & 0x3fu) << 6) | (p[i + 3] & 0x3fu);
-            if (v < 0x10000 || v > 0x10ffff) utf8 = false;
-        }
-        i += (size_t) more + 1;
-    }
-    if (utf8) return std::string (value, n);
-    std::string text;
-    for (size_t i = 0; i < n; ++i)
-    {
-        if (p[i] < 0x80) text += (char) p[i];
-        else { text += (char) (0xc0 | (p[i] >> 6)); text += (char) (0x80 | (p[i] & 0x3f)); }
-    }
-    return text;
-}
+// Ogg Vorbis: 16 bits said, floats given
 
-struct OggCodec final : Reader::Codec
+struct OggCodec final : StreamCodec
 {
-    OggCodec (Reader& r, Reader::Source& in) : reader (r), input (in)
+    OggCodec (Reader& r, Reader::Source& in) : reader (r)
     {
         reader.sampleRate = 0;
         reader.usesFloatingPointData = true;
+        vorbis::ov_callbacks callbacks {};
+        callbacks.read_func = read;
+        callbacks.seek_func = seekTo;
+        callbacks.close_func = close;
+        callbacks.tell_func = tellAt;
+        if (vorbis::ov_open_callbacks (&in, &file, nullptr, 0, callbacks) != 0) return;
 
-        callbacks.read_func = readCallback;
-        callbacks.seek_func = seekCallback;
-        callbacks.close_func = closeCallback;
-        callbacks.tell_func = tellCallback;
-
-        if (vorbis::ov_open_callbacks (&input, &file, nullptr, 0, callbacks) == 0)
-        {
-            auto* info = vorbis::ov_info (&file, -1);
-            auto* comment = vorbis::ov_comment (&file, -1);
-            addMetadataItem (comment, "ENCODER", "encoder");
-            addMetadataItem (comment, "TITLE", "id3title");
-            addMetadataItem (comment, "ARTIST", "id3artist");
-            addMetadataItem (comment, "ALBUM", "id3album");
-            addMetadataItem (comment, "COMMENT", "id3comment");
-            addMetadataItem (comment, "DATE", "id3date");
-            addMetadataItem (comment, "GENRE", "id3genre");
-            addMetadataItem (comment, "TRACKNUMBER", "id3trackNumber");
-
-            reader.lengthInSamples = (uint32_t) vorbis::ov_pcm_total (&file, -1);   // JUCE keeps 32 bits of it
-            reader.numChannels = (unsigned int) info->channels;
-            reader.bitsPerSample = 16;
-            reader.sampleRate = (double) info->rate;
-            reservoir.setSize ((int) reader.numChannels, (int) std::min<long long> (reader.lengthInSamples, 4096));
-        }
+        auto* comment = vorbis::ov_comment (&file, -1);
+        for (const auto& [name, tag] : oggTags)
+            if (const char* value = vorbis::vorbis_comment_query (comment, tag, 0)) reader.metadata[String (name)] = oggTagText (value);
+        const auto* info = vorbis::ov_info (&file, -1);
+        reader.lengthInSamples = (uint32_t) vorbis::ov_pcm_total (&file, -1);   // only 32 bits of it, as Kalibre always has
+        reader.numChannels = (unsigned int) info->channels;
+        reader.bitsPerSample = 16;
+        reader.sampleRate = (double) info->rate;
+        room.setSize ((int) reader.numChannels, (int) std::min<long long> (reader.lengthInSamples, 4096));
     }
 
     ~OggCodec() override { vorbis::ov_clear (&file); }
 
-    void addMetadataItem (vorbis::vorbis_comment* comment, const char* name, const char* metadataName)
+    long long tell() override { return vorbis::ov_pcm_tell (&file); }
+    void seek (long long sample) override { vorbis::ov_pcm_seek (&file, sample); }
+
+    int decode (int offset, int n) override
     {
-        // UTF-8, as Vorbis comments are (oggTagText); JUCE took a byte a letter.
-        if (const char* value = vorbis::vorbis_comment_query (comment, name, 0))
-        {
-            reader.metadata[String (metadataName)] = String (oggTagText (value));
-        }
+        float** channels = nullptr;
+        int bitStream = 0;
+        const auto got = (int) vorbis::ov_read_float (&file, &channels, n, &bitStream);
+        if (got <= 0) return got;
+        for (int i = std::min ((int) reader.numChannels, room.channels); --i >= 0;)
+            std::memcpy (room.channel (i) + offset, channels[i], (size_t) got * sizeof (float));
+        return got;
     }
 
-    bool readSamples (int* const* dest, int numDest, int startOffset, long long startSample, int numSamples) override
-    {
-        auto readFrom = [&] (Span span)
-        {
-            const auto first = span.start - buffered.start;
-            const auto writeAt = (long long) startOffset + (span.start - startSample);
-            for (int i = std::min (numDest, reservoir.numChannels()); --i >= 0;)
-                if (dest[i] != nullptr)
-                    std::memcpy (dest[i] + writeAt, reservoir.channel (i) + first, (size_t) span.length() * sizeof (float));
-        };
-
-        auto fill = [this] (long long requestedStart)
-        {
-            const auto newStart = std::max (0LL, requestedStart);
-            buffered = Span::of (newStart, newStart + reservoir.samples);
-
-            if (buffered.start != vorbis::ov_pcm_tell (&file))
-                vorbis::ov_pcm_seek (&file, buffered.start);
-
-            int bitStream = 0, offset = 0;
-            int numToRead = (int) buffered.length();
-
-            while (numToRead > 0)
-            {
-                float** dataIn = nullptr;
-                const auto samples = (int) vorbis::ov_read_float (&file, &dataIn, numToRead, &bitStream);
-                if (samples <= 0) break;
-
-                for (int i = std::min ((int) reader.numChannels, reservoir.numChannels()); --i >= 0;)
-                    std::memcpy (reservoir.channel (i) + offset, dataIn[i], (size_t) samples * sizeof (float));
-
-                numToRead -= samples;
-                offset += samples;
-            }
-
-            if (numToRead > 0)
-                for (int i = 0; i < reservoir.numChannels(); ++i)
-                    std::fill (reservoir.channel (i) + offset, reservoir.channel (i) + offset + numToRead, 0);
-        };
-
-        const auto rest = bufferedRead (Span::of (startSample, startSample + numSamples), [this] { return buffered; }, readFrom, fill);
-        zeroRest (dest, numDest, startOffset, startSample, rest);
-        return true;
-    }
-
-    static size_t readCallback (void* ptr, size_t size, size_t count, void* source)
-    {
-        return (size_t) std::max (0, static_cast<Reader::Source*> (source)->read (ptr, (int) (size * count))) / size;
-    }
-
-    static int seekCallback (void* source, ogg_int64_t offset, int whence)
-    {
-        auto* in = static_cast<Reader::Source*> (source);
-        if (whence == SEEK_CUR) offset += in->position;
-        else if (whence == SEEK_END) offset += in->total;
-        in->setPosition (offset);
-        return 0;
-    }
-
-    static int closeCallback (void*) { return 0; }
-
-    static long tellCallback (void* source) { return (long) static_cast<Reader::Source*> (source)->position; }
+    static Reader::Source& in (void* source) { return *static_cast<Reader::Source*> (source); }
+    static size_t read (void* to, size_t size, size_t count, void* source) { return (size_t) std::max (0, in (source).read (to, (int) (size * count))) / size; }
+    static int seekTo (void* source, ogg_int64_t offset, int whence) { return seekIn (in (source), offset, whence); }
+    static int close (void*) { return 0; }
+    static long tellAt (void* source) { return (long) in (source).position; }
 
     Reader& reader;
-    Reader::Source& input;
     vorbis::OggVorbis_File file {};
-    vorbis::ov_callbacks callbacks {};
-    Room reservoir;
-    Span buffered;
 };
 
 //==============================================================================
-// Opus, as JUCE's OpusReader: always 48 kHz floats, the channels put in
-// JUCE's order.
-struct OpusCodec final : Reader::Codec
+// Opus: always 48 kHz floats, the channels in Kalibre's order
+
+struct OpusCodec final : StreamCodec
 {
-    OpusCodec (Reader& r, Reader::Source& in) : reader (r), input (in)
+    OpusCodec (Reader& r, Reader::Source& in) : reader (r)
     {
         reader.sampleRate = 0;
         reader.usesFloatingPointData = true;
-
-        const OpusFileCallbacks callbacks { readCallback, seekCallback, tellCallback, nullptr };
-        int err = 0;
-        file = op_open_callbacks (&input, &callbacks, nullptr, 0, &err);
-
-        if (file == nullptr)
-            return;
-
+        const OpusFileCallbacks callbacks { read, seekTo, tellAt, nullptr };
+        int error = 0;
+        file = op_open_callbacks (&in, &callbacks, nullptr, 0, &error);
+        if (file == nullptr) return;
+        // Opus's orders are known for 1 to 8 channels; a file with more is refused.
         const auto channels = op_channel_count (file, -1);
-        // JUCE's knows Opus's channel orders for 1 to 8 channels only; with
-        // more it uses an order that isn't there (an empty std::optional),
-        // which can crash. Kalibre's refuses such a file (audio-files.md).
-        if (channels < 1 || channels > 8)
-            return;
+        if (channels < 1 || channels > 8) return;
 
         reader.lengthInSamples = op_pcm_total (file, -1);
         reader.numChannels = (unsigned int) channels;
-        setChannelOrder (channels);
         reader.bitsPerSample = 32;
         reader.sampleRate = 48000.0;
-
+        opusOf = opusChannelOf (channels);
         if (const auto* tags = op_tags (file, -1))
+            for (const auto& [name, tag] : oggTags)
+                if (const char* value = opus_tags_query (tags, tag, 0)) reader.metadata[String (name)] = oggTagText (value);
+        room.setSize (channels, (int) std::max (0LL, std::min<long long> (reader.lengthInSamples, 4096)));
+        interleaved.resize ((size_t) room.samples * (size_t) channels);
+    }
+
+    ~OpusCodec() override
+    {
+        if (file != nullptr) op_free (file);
+    }
+
+    long long tell() override { return op_pcm_tell (file); }
+    void seek (long long sample) override { op_pcm_seek (file, sample); }
+
+    int decode (int offset, int n) override
+    {
+        const int channels = (int) reader.numChannels;
+        const auto got = op_read_float (file, interleaved.data(), n * channels, nullptr);
+        if (got <= 0) return got;
+        for (int i = std::min (channels, room.channels); --i >= 0;)
         {
-            addMetadataItem (tags, "ENCODER",     "encoder");
-            addMetadataItem (tags, "TITLE",       "id3title");
-            addMetadataItem (tags, "ARTIST",      "id3artist");
-            addMetadataItem (tags, "ALBUM",       "id3album");
-            addMetadataItem (tags, "COMMENT",     "id3comment");
-            addMetadataItem (tags, "DATE",        "id3date");
-            addMetadataItem (tags, "GENRE",       "id3genre");
-            addMetadataItem (tags, "TRACKNUMBER", "id3trackNumber");
+            auto* to = reinterpret_cast<float*> (room.channel (i) + offset);   // the room holds the floats' bits
+            const auto from = opusOf[(size_t) i];
+            for (int j = 0; j < got; ++j) to[j] = interleaved[(size_t) (j * channels + from)];
         }
-
-        reservoir.setSize (channels, (int) std::max (0LL, std::min<long long> (reader.lengthInSamples, 4096)));
-        interleaved.resize ((size_t) reservoir.samples * (size_t) channels);
+        return got;
     }
 
-    ~OpusCodec() override { if (file != nullptr) op_free (file); }
-
-    // Opus keeps Vorbis's channel order; JUCE puts the channels in the order
-    // of its own channel types (AudioChannelSet: left 1, right 2, centre 3,
-    // LFE 4, left and right surround 5 and 6, centre surround 9, the sides 10
-    // and 11, the rears 20 and 21), as getOpusChannels and OpusChannelMapping
-    // do.
-    void setChannelOrder (int channels)
-    {
-        static constexpr int types[9][8] = { {}, { 3 }, { 1, 2 }, { 1, 3, 2 }, { 1, 2, 5, 6 }, { 1, 3, 2, 5, 6 },
-                                             { 1, 3, 2, 5, 6, 4 }, { 1, 3, 2, 5, 6, 9, 4 }, { 1, 3, 2, 10, 11, 20, 21, 4 } };
-        opusIndexOf.resize ((size_t) channels);
-        for (int i = 0; i < channels; ++i)
-            opusIndexOf[(size_t) i] = i;
-        std::sort (opusIndexOf.begin(), opusIndexOf.end(), [&] (int a, int b) { return types[channels][a] < types[channels][b]; });
-    }
-
-    void addMetadataItem (const OpusTags* tags, const char* name, const char* metadataName)
-    {
-        // UTF-8, as with Ogg Vorbis (oggTagText).
-        if (const char* value = opus_tags_query (tags, name, 0))
-        {
-            reader.metadata[String (metadataName)] = String (oggTagText (value));
-        }
-    }
-
-    bool readSamples (int* const* dest, int numDest, int startOffset, long long startSample, int numSamples) override
-    {
-        auto readFrom = [&] (Span span)
-        {
-            const auto first = span.start - buffered.start;
-            const auto writeAt = (long long) startOffset + (span.start - startSample);
-            for (int i = std::min (numDest, reservoir.numChannels()); --i >= 0;)
-                if (dest[i] != nullptr)
-                    std::memcpy (dest[i] + writeAt, reservoir.channel (i) + first, (size_t) span.length() * sizeof (float));
-        };
-
-        auto fill = [this] (long long requestedStart)
-        {
-            const auto newStart = std::max (0LL, requestedStart);
-            buffered = Span::of (newStart, newStart + reservoir.samples);
-
-            if (buffered.start != op_pcm_tell (file))
-                op_pcm_seek (file, buffered.start);
-
-            const int channels = (int) reader.numChannels;
-            int offset = 0;
-            int numToRead = (int) buffered.length();
-
-            while (numToRead > 0)
-            {
-                const auto samples = op_read_float (file, interleaved.data(), numToRead * channels, nullptr);
-                if (samples <= 0) break;
-
-                for (int i = std::min (channels, reservoir.numChannels()); --i >= 0;)
-                {
-                    auto* to = reinterpret_cast<float*> (reservoir.channel (i) + offset);   // the reservoir holds the floats' bits
-                    const auto from = opusIndexOf[(size_t) i];
-                    for (int j = 0; j < samples; ++j)
-                        to[j] = interleaved[(size_t) (j * channels + from)];
-                }
-
-                numToRead -= samples;
-                offset += samples;
-            }
-
-            if (numToRead > 0)
-                for (int i = 0; i < reservoir.numChannels(); ++i)
-                    std::fill (reservoir.channel (i) + offset, reservoir.channel (i) + offset + numToRead, 0);
-        };
-
-        const auto rest = bufferedRead (Span::of (startSample, startSample + numSamples), [this] { return buffered; }, readFrom, fill);
-        zeroRest (dest, numDest, startOffset, startSample, rest);
-        return true;
-    }
-
-    static int readCallback (void* source, unsigned char* ptr, int bytes)
-    {
-        return static_cast<Reader::Source*> (source)->read (ptr, bytes);
-    }
-
-    static int seekCallback (void* source, opus_int64 offset, int whence)
-    {
-        auto* in = static_cast<Reader::Source*> (source);
-        if (whence == SEEK_CUR) offset += in->position;
-        else if (whence == SEEK_END) offset += in->total;
-        in->setPosition (offset);
-        return 0;   // JUCE's streams' setPosition says yes
-    }
-
-    static opus_int64 tellCallback (void* source) { return (opus_int64) static_cast<Reader::Source*> (source)->position; }
+    static Reader::Source& in (void* source) { return *static_cast<Reader::Source*> (source); }
+    static int read (void* source, unsigned char* to, int bytes) { return in (source).read (to, bytes); }
+    static int seekTo (void* source, opus_int64 offset, int whence) { return seekIn (in (source), offset, whence); }
+    static opus_int64 tellAt (void* source) { return (opus_int64) in (source).position; }
 
     Reader& reader;
-    Reader::Source& input;
     OggOpusFile* file = nullptr;
-    std::vector<int> opusIndexOf;   // for each of JUCE's channels, Opus's
+    std::vector<int> opusOf;   // for each of Kalibre's channels, Opus's
     std::vector<float> interleaved;
-    Room reservoir;
-    Span buffered;
 };
-} // namespace
 
 //==============================================================================
-// FLAC written as JUCE's FlacWriter writes it.
-namespace
-{
+// Writing FLAC: 16 or 24 bits, its stream info written again over the first at the end
+
 struct FlacEncoder final : Writer::Encoder
 {
-    FlacEncoder (Writer::Sink& s, const WriterOptions& o) : sink (s), channels ((unsigned) std::max (0, o.numChannels)),
-                                                            bits ((unsigned) o.bitsPerSample), streamStart (std::max (0LL, s.position))
+    FlacEncoder (Writer::Sink& s, const WriterOptions& o)
+        : sink (s), channels ((unsigned) std::max (0, o.numChannels)), bits ((unsigned) o.bitsPerSample),
+          streamStart (std::max (0LL, s.position))
     {
         encoder = FLAC__stream_encoder_new();
-        if (o.qualityOptionIndex > 0)
-            FLAC__stream_encoder_set_compression_level (encoder, (uint32_t) std::min (8, o.qualityOptionIndex));
+        if (o.qualityOptionIndex > 0) FLAC__stream_encoder_set_compression_level (encoder, (uint32_t) std::min (8, o.qualityOptionIndex));
         FLAC__stream_encoder_set_do_mid_side_stereo (encoder, channels == 2);
         FLAC__stream_encoder_set_loose_mid_side_stereo (encoder, channels == 2);
         FLAC__stream_encoder_set_channels (encoder, channels);
@@ -596,8 +456,7 @@ struct FlacEncoder final : Writer::Encoder
         FLAC__stream_encoder_set_sample_rate (encoder, (unsigned int) o.sampleRate);
         FLAC__stream_encoder_set_blocksize (encoder, 0);
         FLAC__stream_encoder_set_do_escape_coding (encoder, true);
-        ok = FLAC__stream_encoder_init_stream (encoder, writeCallback, seekCallback, tellCallback, metadataCallback, this)
-               == FLAC__STREAM_ENCODER_INIT_STATUS_OK;
+        ok = FLAC__stream_encoder_init_stream (encoder, wrote, seekTo, tellAt, gotInfo, this) == FLAC__STREAM_ENCODER_INIT_STATUS_OK;
     }
 
     ~FlacEncoder() override
@@ -610,96 +469,76 @@ struct FlacEncoder final : Writer::Encoder
     {
         if (! ok) return false;
         const int shift = 32 - (int) bits;
-        if (shift > 0)
+        if (shift <= 0) return FLAC__stream_encoder_process (encoder, (const FLAC__int32**) data, (unsigned) numSamples) != 0;
+        // Each channel shifted down to the file's depth, up to the first null one.
+        shifted.resize ((size_t) channels * (size_t) numSamples);
+        pointers.assign ((size_t) channels + 1, nullptr);
+        for (unsigned int i = 0; i < channels && data[i] != nullptr; ++i)
         {
-            // JUCE's: each channel shifted down to its bits, until a null one.
-            temp.resize ((size_t) channels * (size_t) numSamples);
-            pointers.assign ((size_t) channels + 1, nullptr);
-            for (unsigned int i = 0; i < channels; ++i)
-            {
-                if (data[i] == nullptr) break;
-                auto* d = temp.data() + i * (size_t) numSamples;
-                pointers[i] = d;
-                for (int j = 0; j < numSamples; ++j) d[j] = data[i][j] >> shift;
-            }
-            return FLAC__stream_encoder_process (encoder, (const FLAC__int32**) pointers.data(), (unsigned) numSamples) != 0;
+            auto* d = shifted.data() + i * (size_t) numSamples;
+            pointers[i] = d;
+            for (int j = 0; j < numSamples; ++j) d[j] = data[i][j] >> shift;
         }
-        return FLAC__stream_encoder_process (encoder, (const FLAC__int32**) data, (unsigned) numSamples) != 0;
+        return FLAC__stream_encoder_process (encoder, (const FLAC__int32**) pointers.data(), (unsigned) numSamples) != 0;
     }
 
-    static void pack (uint32_t v, unsigned char* b, int bytes)
+    // v's low `bytes` bytes, most significant first.
+    static void putBE (uint32_t v, unsigned char* at, int bytes)
     {
-        b += bytes;
-        for (int i = 0; i < bytes; ++i) { *(--b) = (unsigned char) (v & 0xff); v >>= 8; }
+        for (int i = bytes; --i >= 0; v >>= 8) at[i] = (unsigned char) (v & 0xff);
     }
 
-    void writeMetadata (const FLAC__StreamMetadata* metadata)
+    // The finished stream info (lengths, sizes, the MD5) over the one written at the start,
+    // with its block's length before it.
+    void rewriteInfo (const FLAC__StreamMetadata_StreamInfo& info)
     {
-        // JUCE's writeMetaData: the STREAMINFO block written again over the first.
-        const auto& info = metadata->data.stream_info;
-        unsigned char b[4 + FLAC__STREAM_METADATA_STREAMINFO_LENGTH];
-        unsigned char* buffer = b + 4;
-        const unsigned int channelsMinus1 = info.channels - 1, bitsMinus1 = info.bits_per_sample - 1;
-        pack (FLAC__STREAM_METADATA_STREAMINFO_LENGTH, b, 4);
-        pack (info.min_blocksize, buffer, 2);
-        pack (info.max_blocksize, buffer + 2, 2);
-        pack (info.min_framesize, buffer + 4, 3);
-        pack (info.max_framesize, buffer + 7, 3);
-        buffer[10] = (unsigned char) ((info.sample_rate >> 12) & 0xff);
-        buffer[11] = (unsigned char) ((info.sample_rate >> 4) & 0xff);
-        buffer[12] = (unsigned char) (((info.sample_rate & 0x0f) << 4) | (channelsMinus1 << 1) | (bitsMinus1 >> 4));
-        buffer[13] = (unsigned char) (((bitsMinus1 & 0x0f) << 4) | (unsigned int) ((info.total_samples >> 32) & 0x0f));
-        pack ((uint32_t) info.total_samples, buffer + 14, 4);
-        std::memcpy (buffer + 18, info.md5sum, 16);
-        sink.position = streamStart + 4;
-        sink.write (b, sizeof (b));
+        unsigned char block[4 + FLAC__STREAM_METADATA_STREAMINFO_LENGTH];
+        unsigned char* b = block + 4;
+        const unsigned int channelsLess1 = info.channels - 1, bitsLess1 = info.bits_per_sample - 1;
+        putBE (FLAC__STREAM_METADATA_STREAMINFO_LENGTH, block, 4);
+        putBE (info.min_blocksize, b, 2);
+        putBE (info.max_blocksize, b + 2, 2);
+        putBE (info.min_framesize, b + 4, 3);
+        putBE (info.max_framesize, b + 7, 3);
+        b[10] = (unsigned char) ((info.sample_rate >> 12) & 0xff);
+        b[11] = (unsigned char) ((info.sample_rate >> 4) & 0xff);
+        b[12] = (unsigned char) (((info.sample_rate & 0x0f) << 4) | (channelsLess1 << 1) | (bitsLess1 >> 4));
+        b[13] = (unsigned char) (((bitsLess1 & 0x0f) << 4) | (unsigned int) ((info.total_samples >> 32) & 0x0f));
+        putBE ((uint32_t) info.total_samples, b + 14, 4);
+        std::memcpy (b + 18, info.md5sum, 16);
+        sink.position = streamStart + 4;   // past "fLaC"
+        sink.write (block, sizeof (block));
     }
 
-    static FLAC__StreamEncoderWriteStatus writeCallback (const FLAC__StreamEncoder*, const FLAC__byte buffer[], size_t bytes, unsigned, unsigned, void* me)
+    static FlacEncoder& of (void* me) { return *static_cast<FlacEncoder*> (me); }
+    static FLAC__StreamEncoderWriteStatus wrote (const FLAC__StreamEncoder*, const FLAC__byte buffer[], size_t bytes, unsigned, unsigned, void* me)
     {
-        return static_cast<FlacEncoder*> (me)->sink.write (buffer, bytes) ? FLAC__STREAM_ENCODER_WRITE_STATUS_OK
-                                                                          : FLAC__STREAM_ENCODER_WRITE_STATUS_FATAL_ERROR;
+        return of (me).sink.write (buffer, bytes) ? FLAC__STREAM_ENCODER_WRITE_STATUS_OK : FLAC__STREAM_ENCODER_WRITE_STATUS_FATAL_ERROR;
     }
-    static FLAC__StreamEncoderSeekStatus seekCallback (const FLAC__StreamEncoder*, FLAC__uint64, void*) { return FLAC__STREAM_ENCODER_SEEK_STATUS_UNSUPPORTED; }
-    static FLAC__StreamEncoderTellStatus tellCallback (const FLAC__StreamEncoder*, FLAC__uint64* at, void* me)
+    static FLAC__StreamEncoderSeekStatus seekTo (const FLAC__StreamEncoder*, FLAC__uint64, void*) { return FLAC__STREAM_ENCODER_SEEK_STATUS_UNSUPPORTED; }
+    static FLAC__StreamEncoderTellStatus tellAt (const FLAC__StreamEncoder*, FLAC__uint64* at, void* me)
     {
-        *at = (FLAC__uint64) static_cast<FlacEncoder*> (me)->sink.position;
+        *at = (FLAC__uint64) of (me).sink.position;
         return FLAC__STREAM_ENCODER_TELL_STATUS_OK;
     }
-    static void metadataCallback (const FLAC__StreamEncoder*, const FLAC__StreamMetadata* m, void* me) { static_cast<FlacEncoder*> (me)->writeMetadata (m); }
+    static void gotInfo (const FLAC__StreamEncoder*, const FLAC__StreamMetadata* m, void* me) { of (me).rewriteInfo (m->data.stream_info); }
 
     Writer::Sink& sink;
     FLAC__StreamEncoder* encoder = nullptr;
     unsigned int channels, bits;
     long long streamStart;
     bool ok = false;
-    std::vector<int> temp;
+    std::vector<int> shifted;
     std::vector<int*> pointers;
 };
-} // namespace
-
-std::unique_ptr<Writer::Encoder> Writer::makeFlacEncoder (Sink& sink, const WriterOptions& o)
-{
-    auto e = std::make_unique<FlacEncoder> (sink, o);
-    if (! e->ok) return nullptr;
-    return e;
-}
 
 //==============================================================================
-// Ogg Vorbis and Opus written as JUCE's OggWriter and OpusWriter write them
-// (0199 layer 7, piece 8, step d), step for step.
-namespace
-{
-// JUCE's writers' tags: their names in Kalibre's (and JUCE's) metadata, and in the file.
-constexpr std::pair<const char*, const char*> oggTags[] = { { "encoder", "ENCODER" }, { "id3title", "TITLE" }, { "id3artist", "ARTIST" },
-                                                            { "id3album", "ALBUM" }, { "id3comment", "COMMENT" }, { "id3date", "DATE" },
-                                                            { "id3genre", "GENRE" }, { "id3trackNumber", "TRACKNUMBER" } };
+// Writing Ogg Vorbis and Opus (0199 layer 7, piece 8, step d)
 
-// The serial number: the one asked for, or one by chance (JUCE's Vorbis writer takes
-// Random::getSystemRandom().nextInt()).
+// The stream's serial number: the one asked for, or one by chance.
 int serialFor (const WriterOptions& o) { return o.streamSerial.has_value() ? *o.streamSerial : (int) std::random_device {}(); }
 
-// The channels given: up to the first null one (JUCE's are a null-terminated list).
+// How many channels are given: up to the first null one.
 int channelsGiven (const int* const* data, int most)
 {
     int n = 0;
@@ -707,94 +546,102 @@ int channelsGiven (const int* const* data, int most)
     return n;
 }
 
+// Each tag Kalibre has a name for and the options give, by the file's name.
+template <typename Add>
+void addOggTags (const Metadata& m, Add&& add)
+{
+    for (const auto& [name, tag] : oggTags)
+        if (const auto found = m.find (String (name)); found != m.end() && found->second.isNotEmpty())
+            add (tag, found->second.toRawUTF8());
+}
+
 struct OggVorbisEncoder final : Writer::Encoder
 {
     OggVorbisEncoder (Writer::Sink& s, const WriterOptions& o) : sink (s), channels (std::max (0, o.numChannels))
     {
         using namespace kf::vorbis;
-        vorbis_info_init (&vi);
-        if (vorbis_encode_init_vbr (&vi, o.numChannels, (long) o.sampleRate, std::clamp ((float) o.qualityOptionIndex * 0.1f, 0.0f, 1.0f)) != 0)
+        vorbis_info_init (&info);
+        if (vorbis_encode_init_vbr (&info, o.numChannels, (long) o.sampleRate, std::clamp ((float) o.qualityOptionIndex * 0.1f, 0.0f, 1.0f)) != 0)
         {
-            vorbis_info_clear (&vi);
+            vorbis_info_clear (&info);
             return;
         }
         ok = true;
-        vorbis_comment_init (&vc);
-        for (const auto& [key, tag] : oggTags)
-            if (const auto it = o.metadata.find (String (key)); it != o.metadata.end() && it->second.isNotEmpty())
-                vorbis_comment_add_tag (&vc, tag, it->second.toRawUTF8());
-        vorbis_analysis_init (&vd, &vi);
-        vorbis_block_init (&vd, &vb);
-        ogg_stream_init (&os, serialFor (o));
-        ogg_packet header, headerComment, headerCode;
-        vorbis_analysis_headerout (&vd, &vc, &header, &headerComment, &headerCode);
-        ogg_stream_packetin (&os, &header);
-        ogg_stream_packetin (&os, &headerComment);
-        ogg_stream_packetin (&os, &headerCode);
-        while (ogg_stream_flush (&os, &og) != 0)
-        {
-            sink.write (og.header, (size_t) og.header_len);
-            sink.write (og.body, (size_t) og.body_len);
-        }
+        vorbis_comment_init (&comment);
+        addOggTags (o.metadata, [this] (const char* tag, const char* text) { vorbis_comment_add_tag (&comment, tag, text); });
+        vorbis_analysis_init (&state, &info);
+        vorbis_block_init (&state, &block);
+        ogg_stream_init (&stream, serialFor (o));
+        // The three header packets, each page of them written at once.
+        ogg_packet header, comments, codebooks;
+        vorbis_analysis_headerout (&state, &comment, &header, &comments, &codebooks);
+        for (auto* packet : { &header, &comments, &codebooks }) ogg_stream_packetin (&stream, packet);
+        while (ogg_stream_flush (&stream, &page) != 0) writePage();
     }
 
     ~OggVorbisEncoder() override
     {
         if (! ok) return;
-        writeSamples (0);   // a zero-length packet: the end
+        encode (0);   // none: the end of the stream
         using namespace kf::vorbis;
-        ogg_stream_clear (&os);
-        vorbis_block_clear (&vb);
-        vorbis_dsp_clear (&vd);
-        vorbis_comment_clear (&vc);
-        vorbis_info_clear (&vi);
+        ogg_stream_clear (&stream);
+        vorbis_block_clear (&block);
+        vorbis_dsp_clear (&state);
+        vorbis_comment_clear (&comment);
+        vorbis_info_clear (&info);
     }
 
     bool writeInts (const int* const* data, int numSamples) override
     {
         if (numSamples > 0)
         {
-            const double gain = 1.0 / 0x80000000u;
-            float** const buffer = kf::vorbis::vorbis_analysis_buffer (&vd, numSamples);
+            const double toFloat = 1.0 / 0x80000000u;
+            float** const into = kf::vorbis::vorbis_analysis_buffer (&state, numSamples);
             for (int i = channelsGiven (data, channels); --i >= 0;)
-                if (float* dst = buffer[i])
-                    for (int j = 0; j < numSamples; ++j) dst[j] = (float) (data[i][j] * gain);
+                if (float* d = into[i])
+                    for (int j = 0; j < numSamples; ++j) d[j] = (float) (data[i][j] * toFloat);
         }
-        writeSamples (numSamples);
+        encode (numSamples);
         return true;
     }
 
-    void writeSamples (int numSamples)
+    // The samples given to the analysis, every block it makes encoded, every page written.
+    void encode (int numSamples)
     {
         using namespace kf::vorbis;
-        vorbis_analysis_wrote (&vd, numSamples);
-        while (vorbis_analysis_blockout (&vd, &vb) == 1)
+        vorbis_analysis_wrote (&state, numSamples);
+        while (vorbis_analysis_blockout (&state, &block) == 1)
         {
-            vorbis_analysis (&vb, nullptr);
-            vorbis_bitrate_addblock (&vb);
-            while (vorbis_bitrate_flushpacket (&vd, &op))
+            vorbis_analysis (&block, nullptr);
+            vorbis_bitrate_addblock (&block);
+            while (vorbis_bitrate_flushpacket (&state, &packet))
             {
-                ogg_stream_packetin (&os, &op);
-                while (ogg_stream_pageout (&os, &og) != 0)
+                ogg_stream_packetin (&stream, &packet);
+                while (ogg_stream_pageout (&stream, &page) != 0)
                 {
-                    sink.write (og.header, (size_t) og.header_len);
-                    sink.write (og.body, (size_t) og.body_len);
-                    if (ogg_page_eos (&og)) break;
+                    writePage();
+                    if (ogg_page_eos (&page)) break;
                 }
             }
         }
     }
 
+    void writePage()
+    {
+        sink.write (page.header, (size_t) page.header_len);
+        sink.write (page.body, (size_t) page.body_len);
+    }
+
     Writer::Sink& sink;
     int channels;
     bool ok = false;
-    ogg_stream_state os {};
-    ogg_page og {};
-    ogg_packet op {};
-    kf::vorbis::vorbis_info vi {};
-    kf::vorbis::vorbis_comment vc {};
-    kf::vorbis::vorbis_dsp_state vd {};
-    kf::vorbis::vorbis_block vb {};
+    ogg_stream_state stream {};
+    ogg_page page {};
+    ogg_packet packet {};
+    kf::vorbis::vorbis_info info {};
+    kf::vorbis::vorbis_comment comment {};
+    kf::vorbis::vorbis_dsp_state state {};
+    kf::vorbis::vorbis_block block {};
 };
 
 struct OpusFileEncoder final : Writer::Encoder
@@ -802,27 +649,19 @@ struct OpusFileEncoder final : Writer::Encoder
     OpusFileEncoder (Writer::Sink& s, const WriterOptions& o) : sink (s), channels (std::max (0, o.numChannels))
     {
         OggOpusComments* comments = ope_comments_create();
-        for (const auto& [key, tag] : oggTags)
-            if (const auto it = o.metadata.find (String (key)); it != o.metadata.end() && it->second.isNotEmpty())
-                ope_comments_add (comments, tag, it->second.toRawUTF8());
-        const OpusEncCallbacks callbacks { &writeCallback, &closeCallback };
+        addOggTags (o.metadata, [comments] (const char* tag, const char* text) { ope_comments_add (comments, tag, text); });
+        const OpusEncCallbacks callbacks { &wrote, &close };
         int error = 0;
-        // libopusenc draws its serial number from rand() as it starts, as JUCE's does; one asked
-        // for is set before a page is written.
+        // libopusenc draws its serial number from rand() as it starts; one asked for is
+        // set before a page is written.
         encoder = ope_encoder_create_callbacks (&callbacks, this, comments, (opus_int32) o.sampleRate, channels, channels > 2 ? 1 : 0, &error);
         ope_comments_destroy (comments);
         if (encoder == nullptr || channels < 1 || channels > 8) return;
         ope_encoder_ctl (encoder, OPUS_SET_BITRATE (bitrateFor (o.qualityOptionIndex)));
         if (o.streamSerial.has_value()) ope_encoder_ctl (encoder, OPE_SET_SERIALNO (*o.streamSerial));
-        // Opus keeps Vorbis's order; JUCE's channels are in the order of its channel types
-        // (as the reader's setChannelOrder): juceOf[an Opus channel] is JUCE's for it.
-        static constexpr int types[9][8] = { {}, { 3 }, { 1, 2 }, { 1, 3, 2 }, { 1, 2, 5, 6 }, { 1, 3, 2, 5, 6 },
-                                             { 1, 3, 2, 5, 6, 4 }, { 1, 3, 2, 5, 6, 9, 4 }, { 1, 3, 2, 10, 11, 20, 21, 4 } };
-        std::vector<int> opusOf ((size_t) channels);
-        for (int i = 0; i < channels; ++i) opusOf[(size_t) i] = i;
-        std::sort (opusOf.begin(), opusOf.end(), [&] (int a, int b) { return types[channels][a] < types[channels][b]; });
-        juceOf.resize ((size_t) channels);
-        for (int j = 0; j < channels; ++j) juceOf[(size_t) opusOf[(size_t) j]] = j;
+        const auto opusOf = opusChannelOf (channels);
+        ourOf.resize ((size_t) channels);
+        for (int ours = 0; ours < channels; ++ours) ourOf[(size_t) opusOf[(size_t) ours]] = ours;
         ok = true;
     }
 
@@ -837,60 +676,62 @@ struct OpusFileEncoder final : Writer::Encoder
     {
         if (numSamples <= 0) return true;
         interleaved.resize ((size_t) numSamples * (size_t) channels);
-        // As JUCE's: the Opus channels up to the last of the JUCE channels given, a missing
-        // one in between from a buffer of silence, and every one after cleared.
+        // The Opus channels up to the last that one given goes to; one among them not
+        // given is silence (from a block of zeroes), and every one after it zeroes.
         const int given = channelsGiven (data, channels);
         int opusGiven = 0;
         for (int opus = 0; opus < channels; ++opus)
-            if (juceOf[(size_t) opus] < given) opusGiven = opus + 1;
+            if (ourOf[(size_t) opus] < given) opusGiven = opus + 1;
         if (opusGiven > given && (int) silence.size() < numSamples) silence.resize ((size_t) numSamples);
         for (int opus = 0; opus < channels; ++opus)
         {
-            const int juce = juceOf[(size_t) opus];
-            const int* src = opus >= opusGiven ? nullptr : juce < given ? data[juce] : silence.data();
-            float* dst = interleaved.data() + opus;
-            for (int i = 0; i < numSamples; ++i, dst += channels)
-                *dst = src != nullptr ? (float) ((1.0 / (1.0 + (double) 0x7fffffff)) * src[i]) : 0.0f;
+            const int ours = ourOf[(size_t) opus];
+            const int* from = opus >= opusGiven ? nullptr : ours < given ? data[ours] : silence.data();
+            float* to = interleaved.data() + opus;
+            for (int i = 0; i < numSamples; ++i, to += channels)
+                *to = from != nullptr ? (float) ((1.0 / (1.0 + (double) 0x7fffffff)) * from[i]) : 0.0f;
         }
         return ope_encoder_write_float (encoder, interleaved.data(), numSamples) == OPE_OK;
     }
 
+    // The bitrate for a quality option: 0 automatic, 1 to 11 from 64 to 510 kbps.
     static int bitrateFor (int index)
     {
         static constexpr int kbps[] = { 64, 80, 96, 112, 128, 160, 192, 224, 256, 320, 510 };
         if (index <= 0) return OPUS_AUTO;
         return 1000 * kbps[std::clamp (index - 1, 0, (int) std::size (kbps) - 1)];
     }
-    static int writeCallback (void* me, const unsigned char* bytes, opus_int32 length)
+
+    static int wrote (void* me, const unsigned char* bytes, opus_int32 length)
     {
         return static_cast<OpusFileEncoder*> (me)->sink.write (bytes, (size_t) length) ? 0 : 1;
     }
-    static int closeCallback (void*) { return 0; }
+    static int close (void*) { return 0; }
 
     Writer::Sink& sink;
     int channels;
     bool ok = false;
     OggOpusEnc* encoder = nullptr;
-    std::vector<int> juceOf, silence;
+    std::vector<int> ourOf, silence;   // ourOf: for each Opus channel, Kalibre's
     std::vector<float> interleaved;
 };
+
+// An encoder, or null when it didn't start.
+template <typename Kind>
+std::unique_ptr<Writer::Encoder> started (Writer::Sink& sink, const WriterOptions& o)
+{
+    auto e = std::make_unique<Kind> (sink, o);
+    if (! e->ok) return nullptr;
+    return e;
+}
+
 } // namespace
 
-std::unique_ptr<Writer::Encoder> Writer::makeOggVorbisEncoder (Sink& sink, const WriterOptions& o)
-{
-    auto e = std::make_unique<OggVorbisEncoder> (sink, o);
-    if (! e->ok) return nullptr;
-    return e;
-}
-
-std::unique_ptr<Writer::Encoder> Writer::makeOpusEncoder (Sink& sink, const WriterOptions& o)
-{
-    auto e = std::make_unique<OpusFileEncoder> (sink, o);
-    if (! e->ok) return nullptr;
-    return e;
-}
-
 bool Reader::hasCodecs() noexcept { return true; }
+
+std::unique_ptr<Writer::Encoder> Writer::makeFlacEncoder (Sink& sink, const WriterOptions& o)      { return started<FlacEncoder> (sink, o); }
+std::unique_ptr<Writer::Encoder> Writer::makeOggVorbisEncoder (Sink& sink, const WriterOptions& o) { return started<OggVorbisEncoder> (sink, o); }
+std::unique_ptr<Writer::Encoder> Writer::makeOpusEncoder (Sink& sink, const WriterOptions& o)      { return started<OpusFileEncoder> (sink, o); }
 
 std::unique_ptr<Reader> Reader::makeFlac (std::unique_ptr<Source> in)
 {
@@ -899,19 +740,7 @@ std::unique_ptr<Reader> Reader::makeFlac (std::unique_ptr<Source> in)
     r->source = std::move (in);
     r->formatName = "FLAC file";
     r->codec = std::make_unique<FlacCodec> (*r, *r->source);
-    if (r->sampleRate > 0) return r;   // as FlacAudioFormat::createReaderFor
-    return nullptr;
-}
-
-std::unique_ptr<Reader> Reader::makeOpus (std::unique_ptr<Source> in)
-{
-    if (in == nullptr) return nullptr;
-    std::unique_ptr<Reader> r (new Reader());
-    r->source = std::move (in);
-    r->formatName = "Opus file";
-    r->codec = std::make_unique<OpusCodec> (*r, *r->source);
-    if (r->sampleRate > 0) return r;   // as OpusAudioFormat::createReaderFor
-    return nullptr;
+    return r->sampleRate > 0 ? std::move (r) : nullptr;   // none found: not one
 }
 
 std::unique_ptr<Reader> Reader::makeOgg (std::unique_ptr<Source> in)
@@ -921,7 +750,16 @@ std::unique_ptr<Reader> Reader::makeOgg (std::unique_ptr<Source> in)
     r->source = std::move (in);
     r->formatName = "Ogg-Vorbis file";
     r->codec = std::make_unique<OggCodec> (*r, *r->source);
-    if (r->sampleRate > 0) return r;
-    return nullptr;
+    return r->sampleRate > 0 ? std::move (r) : nullptr;   // none found: not one
+}
+
+std::unique_ptr<Reader> Reader::makeOpus (std::unique_ptr<Source> in)
+{
+    if (in == nullptr) return nullptr;
+    std::unique_ptr<Reader> r (new Reader());
+    r->source = std::move (in);
+    r->formatName = "Opus file";
+    r->codec = std::make_unique<OpusCodec> (*r, *r->source);
+    return r->sampleRate > 0 ? std::move (r) : nullptr;   // none found: not one
 }
 } // namespace kf::audio

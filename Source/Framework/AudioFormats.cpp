@@ -63,8 +63,9 @@ void putUtf8 (std::string& s, uint32_t c)
     for (int k = more - 1; k >= 0; --k) s += (char) (0x80 | ((c >> (6 * k)) & 0x3f));
 }
 
-// Whether bytes are UTF-8 (to a zero, or the end): no overlong forms, no surrogates,
-// nothing past U+10FFFF.
+} // namespace
+
+// Whether bytes are UTF-8 (AudioSource.h).
 bool isUtf8 (const unsigned char* p, int size)
 {
     const auto n = (size_t) std::max (0, size);
@@ -89,6 +90,8 @@ bool isUtf8 (const unsigned char* p, int size)
     return true;
 }
 
+namespace
+{
 // A byte of Windows' code page 1252 as its character (BEL where it has none).
 uint32_t ofCp1252 (unsigned char c)
 {
