@@ -1041,9 +1041,11 @@ TEST ("window: Kalibre is numbered by its build (Build 372, CI's run number, 015
 
 TEST ("stage 6 (0199, layer 7): About Kalibre says Kalibre's licence, and its Licences... button finds every library's licence beside the program")
 {
-    // The AGPLv3 asks that the program say so, and where its source is; and every library's licence goes with it.
+    // Kalibre is under the GPL v3 (0201): the program says so, and where its source is; and every library's
+    // licence goes with it (the AGPLv3 too, while Audio Drawer, Waveshape Drawer and Audio Gen are under it).
     const auto about = MainView::aboutText();
-    CHECK (about.contains ("GNU Affero General Public License"));
+    CHECK (about.contains ("GNU General Public License, version 3"));
+    CHECK (! about.contains ("Affero"));
     CHECK (about.contains ("github.com/KallumS/Kalibre"));
     const auto q = MainView::aboutQuestion();
     bool licences = false;
@@ -1057,6 +1059,8 @@ TEST ("stage 6 (0199, layer 7): About Kalibre says Kalibre's licence, and its Li
                         "Signalsmith Stretch", "Ableton Link", "ysfx", "Dear ImGui", "Lua", "JSON for Modern C++", "Bravura",
                         "GNU AFFERO GENERAL PUBLIC LICENSE", "GNU GENERAL PUBLIC LICENSE" })
         if (! text.contains (name)) { std::printf ("    missing: %s\n", name); CHECK (false); }
+    CHECK (text.contains ("\nKalibre, the GNU General Public License, version 3\n"));
+    CHECK (! text.contains ("\nKalibre, the GNU Affero"));
    #if ! KF_WINDOWS
     CHECK (text.contains ("lilv"));
    #endif

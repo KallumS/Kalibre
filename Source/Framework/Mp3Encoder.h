@@ -1,6 +1,6 @@
 // Kalibre's own MP3 encoder (0200): MPEG audio layer III, written after shine's
 // (https://github.com/toots/shine, commit ab5e352, LGPL-2.0, used under its
-// section 3 as GPL: Kalibre's is AGPLv3), step for step, so it writes what
+// section 3 as GPL: Kalibre's is the GPL v3), step for step, so it writes what
 // shine wrote, byte for byte. Fixed point but for a few tables made at its
 // start, as shine's. MPEG 1 at 32, 44.1 and 48 kHz; MPEG 2 at 16, 22.05 and
 // 24; MPEG 2.5 at 8, 11.025 and 12; mono or stereo.

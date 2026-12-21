@@ -190,7 +190,7 @@ TEST ("devices (0193, layer 6): Kalibre's own CoreAudio plays the Mac's chosen o
 
 TEST ("devices (0193, layer 6): with KALIBRE_OWN_DEVICES the device manager plays through Kalibre's own CoreAudio, its settings kept in Audio.xml as JUCE's are")
 {
-    // Kalibre's own device manager (JUCE's ported, step for step: an API move).
+    // Kalibre's own device manager (it behaves as JUCE's did: an API move).
     kf::audio::DeviceManager dm;
     dm.addAudioDeviceType (owndevices::makeType());
     dm.setCurrentAudioDeviceType (owndevices::typeName, true);

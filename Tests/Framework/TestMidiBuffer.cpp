@@ -1,4 +1,4 @@
-// kf::midi::Buffer (decision 0199, layer 3): JUCE's MidiBuffer, rule for rule. Its byte-for-byte
+// kf::midi::Buffer (decision 0199, layer 3): it behaves as JUCE's MidiBuffer did. Its byte-for-byte
 // match with JUCE's own is proved in the app's tests (Tests/App/TestJuceGone.cpp).
 #include "Check.h"
 #include "MidiBuffer.h"

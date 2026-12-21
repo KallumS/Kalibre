@@ -1,5 +1,5 @@
 // Kalibre's own MP3 encoder (0200): shine's (https://github.com/toots/shine, commit
-// ab5e352, LGPL-2.0, used under its section 3 as GPL; Kalibre's is AGPLv3), written
+// ab5e352, LGPL-2.0, used under its section 3 as GPL; Kalibre's is the GPL v3), written
 // again step for step, its names kept where they help to follow it, so what it
 // writes is shine's byte for byte (Tests/App/TestOwnAudioFiles.cpp, "Kalibre's own
 // MP3 encoder"). The sums are shine's, in its order, to the last bit: its 32-bit

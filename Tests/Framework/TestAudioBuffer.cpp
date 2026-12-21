@@ -1,4 +1,4 @@
-// kf::audio::Buffer (decision 0199, layer 3): JUCE's AudioBuffer, rule for rule. Its match with
+// kf::audio::Buffer (decision 0199, layer 3): it behaves as JUCE's AudioBuffer did. Its match with
 // JUCE's own, sample for sample, is proved in the app's tests (Tests/App/TestJuceGone.cpp).
 #include "Check.h"
 #include "AudioBuffer.h"

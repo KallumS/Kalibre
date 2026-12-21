@@ -16,11 +16,11 @@ heights, or an ambisonic channel. The hosts tell plug-ins their layouts this
 way: a VST3 by its speaker arrangement, an Audio Unit by Apple's layout tags,
 a plug-in apart by the speakers' short names ("L R C Lfe Ls Rs").
 
-It's JUCE's `AudioChannelSet`, ported rule for rule (JUCE is AGPLv3, as Kalibre
-is): each speaker has JUCE's number, a set keeps them as bits, so its channels
+It behaves as JUCE's `AudioChannelSet` did (written again for Kalibre, 0201
+step 10): each speaker has JUCE's number, a set keeps them as bits, so its channels
 always come in the numbers' order (left before right before centre) whatever
 order they were added in. On the Mac, `kf::audio::coreaudio` turns Apple's
-layouts into sets and back, from JUCE's own table of Apple's tags; like JUCE's,
+layouts into sets and back, by a table of Apple's tags that pairs them as JUCE's did; like JUCE's,
 it can't keep Apple's order of channels, since a set has none.
 
 It replaced JUCE's in the Audio Unit and VST3 hosts (`AuHost`, `Vst3Host`).

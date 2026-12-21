@@ -1,4 +1,4 @@
-// kf::midi::Message (decision 0199, layer 7, piece 5a): JUCE's MidiMessage, rule for rule.
+// kf::midi::Message (decision 0199, layer 7, piece 5a): it behaves as JUCE's MidiMessage did.
 // Its byte-for-byte match with JUCE's own, on every maker and question, is proved in the
 // app's tests (Tests/App/TestOwnSoundTypes.cpp).
 #include "Check.h"

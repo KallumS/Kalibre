@@ -32,10 +32,10 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
   plug-in's saved settings are written to the same bytes as before (the
   newer serd leaves off the last blank line, which Kalibre puts back).
 - nlohmann/json kept (the musician's choice).
-- Kalibre to be under the GNU GPL v3, with all the family's devices
-  (0201): the parts of Kalibre written after JUCE's code (about 70 files)
-  to be written again first, a part at a time, each passing the same tests.
-  Done so far: the tool that builds LV2's descriptions into Kalibre; the
+- Kalibre is under the GNU General Public License, version 3, no longer the
+  AGPLv3 (0201): About Kalibre and Licences.txt say so. First the parts of
+  Kalibre written after JUCE's code (about 70 files) were written again, a
+  part at a time, each passing the same tests: the tool that builds LV2's descriptions into Kalibre; the
   owned list, envelope, gain, lock-free queue, base64 and resizing; the MIDI
   buffer, message, file and live collector (the tests' own copy of JUCE's
   collector replaced by its answers, kept); the audio buffer, the crossover,

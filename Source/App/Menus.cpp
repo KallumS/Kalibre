@@ -90,7 +90,7 @@ kf::String MainView::aboutText()
     return kf::String (KALIBRE_VERSION) + (KALIBRE_BUILD == 0 ? " (made on this computer)" : "")
            + "\n\nA DAW made to be exactly right for one musician. "
              "What changed in each build is in docs/CHANGES.md, in Kalibre's repository."
-             "\n\nKalibre is free software under the GNU Affero General Public License, version 3; "
+             "\n\nKalibre is free software under the GNU General Public License, version 3; "
              "its source is at github.com/KallumS/Kalibre. It's built with others' work, each under "
              "its own licence: Licences\xe2\x80\xa6 shows them all.";
 }
