@@ -8,12 +8,18 @@
 #include "Image.h"
 #include "Uikf.h"
 
+#include <vector>
+#include <typeinfo>
+#include <string>
+#include <map>
 #include <set>
 #include "Demo.h"
 #include "MainHeld.h"   // the main view in a window of Kalibre's own (0199 layer 7, piece 8, step c)
 #include "MainWindow.h"
 #include "SettingsWindow.h"
 #include "Window.h"
+#include <functional>
+#include <vector>
 
 using namespace kal;
 using kf::String;
@@ -1147,20 +1153,53 @@ TEST ("window (UAT 21 December): Kalibre's main window opens in Kalibre's own lo
         CHECK (dynamic_cast<theme::LookAndFeel*> (kf::ui::look()) != nullptr);
         return kf::draw::Image::drawn (1440, 860, 1.0f, [&] (kf::draw::Canvas& g) { window.ownWindow()->paint (g, window.view().localBounds()); });
     };
-    NoLook none;
-    const auto asTheAppOpensIt = drawn();
-    CHECK (kf::ui::look() == nullptr);   // the window's own went with it
-    kf::draw::Image asThePicturesShowIt;
+    std::map<std::string, int> parts;   // what's drawn where they differ, and how many points of it
+    // Drawn as the app opens it between two with the look made already: where those two differ from
+    // each other (Build 934, Windows only: 33,561 points), it isn't the look that differs.
+    const auto withTheLook = [&]
     {
         theme::LookAndFeel look;
-        asThePicturesShowIt = drawn();
+        auto i = drawn();
         CHECK (kf::ui::look() == &look);   // one made already is left in place
-    }
-    int apart = 0;
+        return i;
+    };
+    NoLook none;
+    const auto before = withTheLook();
+    kf::draw::setMeasurer (nullptr);
+    CHECK (kf::ui::look() == nullptr);
+    const auto asTheAppOpensIt = drawn();
+    CHECK (kf::ui::look() == nullptr);   // the window's own went with it
+    const auto after = withTheLook();
+    int apart = 0, unsteady = 0;
+    std::vector<kf::draw::Point> where;
     for (int y = 0; y < 860; ++y)
         for (int x = 0; x < 1440; ++x)
-            if (asTheAppOpensIt.pixel (x, y) != asThePicturesShowIt.pixel (x, y)) ++apart;
-    std::printf ("  %d of %d points apart\n", apart, 1440 * 860);
+        {
+            const bool steady = before.pixel (x, y) == after.pixel (x, y);
+            const bool same = asTheAppOpensIt.pixel (x, y) == after.pixel (x, y);
+            if (! steady) ++unsteady;
+            if (steady && ! same) ++apart;
+            if (! steady || ! same) where.push_back ({ (float) x, (float) y });
+        }
+    std::printf ("  %d of %d points apart; %d more not the same twice with the look made\n", apart, 1440 * 860, unsteady);
+    if (! where.empty())
+    {
+        theme::LookAndFeel look;
+        MainWindow window (c, false);
+        window.view().setSize (1440, 860);
+        for (auto& at : where)
+            if (auto* v = window.ownWindow()->viewAt (at)) ++parts[typeid (*v).name()];
+        for (auto& [name, n] : parts) std::printf ("    %d of them in %s\n", n, name.c_str());
+        std::printf ("    from %.0f,%.0f to %.0f,%.0f in reading order\n", where.front().x, where.front().y, where.back().x, where.back().y);
+        if (auto* to = std::getenv ("KALIBRE_OWN_PICTURES"); to != nullptr && *to)
+        {
+            const kf::File folder { kf::String (to) };
+            before.writePng (folder.getChildFile ("window-look-before.png"));
+            asTheAppOpensIt.writePng (folder.getChildFile ("window-look-as-the-app-opens-it.png"));
+            after.writePng (folder.getChildFile ("window-look-after.png"));
+        }
+    }
+    CHECK (unsteady < 1440 * 860 / 10);   // most of it is held to
     CHECK_EQ (apart, 0);
 }
 
