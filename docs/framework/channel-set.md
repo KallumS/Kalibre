@@ -91,3 +91,7 @@ None: it's settled when a plug-in's layout is, not while sound plays.
 - 17 December 2026, Build 0: ported from JUCE's `AudioChannelSet` and
   `CoreAudioLayouts`, compared with them; the Audio Unit and VST3 hosts use it
   (0199 layer 7, piece 5c, step 5, part 4b).
+- 21 December 2026 (0201): `ChannelSet.cpp` written again for Kalibre, its
+  named layouts built from their beds and heights in one table, not after
+  JUCE's code; the same answers (its tests and the hosting, LV2, LADSPA and
+  plug-ins apart tests pass unchanged).

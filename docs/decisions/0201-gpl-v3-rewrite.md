@@ -136,3 +136,4 @@ code; then the C list looked at; then Kalibre's licence the GPL v3.**
   Step 4: `AudioBuffer` written again.
   Step 4: `Dsp` written again (the same bits as the old on 181,456 cases).
   Step 4: `Parameter` written again.
+  Step 4: `ChannelSet.cpp` written again.

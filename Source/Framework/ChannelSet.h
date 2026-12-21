@@ -1,12 +1,12 @@
 /*
     kf::audio::ChannelSet - which speakers a set of channels is for (0199 layer 7,
-    piece 5c, step 5, part 4b), ported from JUCE's AudioChannelSet rule for rule
-    (AGPLv3, as Kalibre): each speaker a numbered type, a set of them kept as bits,
-    so a set's channels come in the types' order whatever order they were added
-    in. The hosts tell plug-ins their layouts by it (VST3's arrangements, an Audio
-    Unit's layout tags, a plug-in apart's set by its abbreviations), and each
-    function's answers are checked against JUCE's own in the app's tests
-    (Tests/App/TestChannelSet.cpp).
+    piece 5c, step 5, part 4b; written again for Kalibre, 0201): each speaker a
+    numbered type, a set of them kept as bits, so a set's channels come in the
+    types' order whatever order they were added in. The hosts tell plug-ins
+    their layouts by it (VST3's arrangements, an Audio Unit's layout tags, a
+    plug-in apart's set by its abbreviations). Its answers are held to those
+    kept from JUCE's AudioChannelSet (Tests/App/TestChannelSet.cpp), so its
+    numbers and words are the ones plug-ins and saved songs know.
 */
 
 #pragma once
@@ -23,7 +23,7 @@ namespace kf::audio
 class ChannelSet
 {
 public:
-    // JUCE's numbers for each speaker, kept so a set reads the same either way.
+    // Each speaker's number, as plug-ins' layouts and saved songs know them.
     enum ChannelType
     {
         unknown = 0,
@@ -47,7 +47,7 @@ public:
         ambisonicACN63 = 99,
         discreteChannel0 = 128   // channels of no kind, numbered up from here
     };
-    // The ambisonic channel numbered `acn` (0 to 63), as JUCE numbers it.
+    // The ambisonic channel numbered `acn` (0 to 63).
     static ChannelType ambisonicACN (int acn) noexcept;
 
     enum { maxChannelsOfNamedLayout = 64 };
@@ -56,7 +56,7 @@ public:
     ChannelSet (std::initializer_list<ChannelType>);
 
     //==========================================================================
-    // The sets JUCE names.
+    // The named sets.
     static ChannelSet disabled() { return {}; }
     static ChannelSet mono();
     static ChannelSet stereo();
@@ -102,7 +102,7 @@ public:
     static ChannelSet canonicalChannelSet (int numChannels);
     // The same, but empty past 8.
     static ChannelSet namedChannelSet (int numChannels);
-    // Every set of that many JUCE knows: no kind first, then the named, then ambisonic.
+    // Every set of that many: no kind first, then the named, then ambisonic.
     static std::vector<ChannelSet> channelSetsWithNumberOfChannels (int numChannels);
     static ChannelSet channelSetWithChannels (const std::vector<ChannelType>&);
     static ChannelSet fromWaveChannelMask (std::int32_t dwChannelMask);
@@ -119,7 +119,7 @@ public:
     int size() const noexcept;
     bool isDisabled() const noexcept { return size() == 0; }
     std::vector<ChannelType> getChannelTypes() const;
-    ChannelType getTypeOfChannel (int channelIndex) const noexcept;   // its type, or -1 past the end (as JUCE's)
+    ChannelType getTypeOfChannel (int channelIndex) const noexcept;   // its type, or -1 past the end
     int getChannelIndexForType (ChannelType) const noexcept;          // -1 if it hasn't one
     // Its speakers' abbreviations, in order, a space between ("L R C").
     String getSpeakerArrangementAsString() const;
