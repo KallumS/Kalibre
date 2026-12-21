@@ -21,7 +21,7 @@ renders of what changed, and make sure every change reaches them as the CI's
 - [`docs/UPDATING-ENGINES.md`](docs/UPDATING-ENGINES.md): bringing the family's engines up to date (`tools/update_engines.py`).
 - [`docs/CHANGES.md`](docs/CHANGES.md): what changed, by day; a line for every change (Kalibre is numbered by build, 0151).
 - [`docs/AGENTS.md`](docs/AGENTS.md): what AI agents can do in Kalibre through MCP (0099); add a tool there when you add one.
-- [`docs/research/OWN-FRAMEWORK.md`](docs/research/OWN-FRAMEWORK.md): what Kalibre depends on, and a staged plan for its own framework in place of JUCE (stage 0 begun, 0191).
+- [`docs/research/OWN-FRAMEWORK.md`](docs/research/OWN-FRAMEWORK.md): what Kalibre depends on, and a staged plan for its own framework in place of JUCE (stage 0, 0191, to stage 6, 0199: JUCE gone since Build 916).
 - [`docs/framework/`](docs/framework/README.md): the framework's manual, a page for every part of `kf` and where to look when something breaks; [`benchmark.md`](docs/framework/benchmark.md) for KalibreBench's numbers.
 
 Write to all of them when something changes.
@@ -214,8 +214,19 @@ libraries JUCE left and nlohmann/json looked at (the musician's choice
 what to do, in the session record); JUCE's DSP, OSC and video parts
 confirmed Kalibre's own; Signalsmith Stretch kept (its newest), Kalibre's
 use of it mended (Spectral sounds came 60 ms late, 0022). What
-Kalibre Player needs is in `docs/research/KALIBRE-PLAYER-NEEDS.md`. The
-session record's "Left, in order" says what's next.
+Kalibre Player needs is in `docs/research/KALIBRE-PLAYER-NEEDS.md`. Then,
+21 December, the musician's answers: the libraries JUCE left updated
+(zlib 1.4, LV2's newest), nlohmann/json kept, and Kalibre and all the
+family's devices under the GNU GPL v3 (0201): every part first written
+after JUCE's code written again in 11 steps, each held to the same tests
+and JUCE's kept answers; FLAC, Ogg, Vorbis, Opus, zlib and the VST3 SDK
+their makers' own files again (Vorbis with two marked changes of
+Kalibre's); the test plug-in's Audio Unit on Apple's SDK 1.4.0; then
+`LICENSE`, About and `Licences.txt` the GPL v3, and the six family
+repositories that were AGPL (Audio Drawer, Waveshape Drawer, Audio Gen,
+Good Idea, Filter Drawer, EQ Drawer) moved to it. Next: the UAT of this
+build (the prompt below). The session record's "Left, in order" says
+the rest.
 Build 890's Mac menu bar held only the Kalibre menu (fixed, ee5b3ca; a
 fixed app of 890's code is in `../Kalibre-890-menus`, removed once the
 musician is on layer 6's CI build).
@@ -229,8 +240,10 @@ and `-part-2.md` (to 18 December, piece 5c's end), then piece 6's in
 `-part-2.md` (step 11 continued) and `-part-3.md` (step 11's end, piece 7,
 piece 8 begun, CI at piece 7's end), and `-part-4.md` (piece 8, steps b
 to e), `-part-5.md` (piece 9 to Build 916) and `-part-6.md` (layer 7's
-end, Builds 917 to 920, and the after-stage-6 order).
-The next session starts from [`docs/sessions/2026-12-21-after-stage-6-prompt.md`](docs/sessions/2026-12-21-after-stage-6-prompt.md).
+end, Builds 917 to 920, and the after-stage-6 order), then
+`docs/sessions/2026-12-21-gpl-v3-chat-history.md` (the libraries, the
+GPL v3 rewrite and the switch).
+The next session starts from [`docs/sessions/2026-12-21-uat-prompt.md`](docs/sessions/2026-12-21-uat-prompt.md): the UAT.
 
 ## Working in it
 

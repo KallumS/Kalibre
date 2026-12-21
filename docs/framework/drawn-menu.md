@@ -10,8 +10,8 @@
 A menu is described once, as a `kf::ui::Menu` (its items, ticks, greyed
 items, headings, separators, submenus, the keys shown beside items) with a
 `MenuShape` for a choice box's list. Until now, off the Mac, JUCE's
-`PopupMenu` showed it. `DrawnMenu` shows it instead, rule for rule as
-JUCE's `PopupMenu` does with Kalibre's look:
+`PopupMenu` showed it. `DrawnMenu` shows it instead, behaving as
+JUCE's `PopupMenu` did, with Kalibre's look:
 
 - **Where it opens:** below the area it's for, or above when there's no
   room; at a point; kept on the screen; beside the screen's edges as JUCE
@@ -37,8 +37,8 @@ One menu is open at a time: opening another closes the first, answering 0,
 as the Mac's own do (JUCE's would leave both).
 
 **The menu bar** (Windows and Linux; `kf::ui::MenuBar`, layer 7): the row
-of names along the top of the main window (File, Edit, Track…), JUCE's
-`MenuBarComponent` ported rule for rule. Each name as wide as the look
+of names along the top of the main window (File, Edit, Track…), behaving
+as JUCE's `MenuBarComponent` did (written for Kalibre, 0201). Each name as wide as the look
 says (its words and the bar's height, `Look::menuBarItemWidth`), from the
 left; a press on one opens its menu below it, at least as wide as the
 name; while a menu is open the pointer over another name opens that one,

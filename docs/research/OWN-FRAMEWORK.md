@@ -307,12 +307,12 @@ code of Kalibre's uses JUCE (`tools/juce_uses.py --everything` at 0), and
 the tests hold Kalibre to JUCE's answers kept as files
 (`Tests/App/References/`). Builds 916 and 917, the first CI runs without
 it, found what 0199's Progress lists. JUCE itself is no longer part of
-Kalibre. Parts of Kalibre's framework follow JUCE's code, some step for
-step; that code is used under the AGPLv3, as Kalibre is, with JUCE
-credited (`Resources/licences/README.txt`). (Kalibre stays AGPLv3 by its
-own choice; a closed build would still need the libraries' own licences
-checked: the MP3 encoder follows shine's LGPL code,
-Link and the family's devices GPL.)
+Kalibre. The parts of Kalibre's framework first written after JUCE's code
+were written again for Kalibre (0201, 21 December), and Kalibre is under
+the GNU GPL v3, as all the family's devices are, with JUCE thanked
+(`Resources/licences/README.txt`). (A closed build would still need the
+libraries' own licences checked: the MP3 encoder follows shine's LGPL code,
+Link is GPL, and so are the family's devices.)
 
 ## What it costs, and the risks
 

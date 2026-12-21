@@ -10,7 +10,7 @@
 Every Open and Save panel Kalibre asks for is the system's own (the Mac's,
 Windows', the desktop's kdialog or zenity on Linux; [ui.md](ui.md)). On a
 Linux computer with neither program, JUCE drew its own browser; now
-Kalibre does, rule for rule as JUCE's:
+Kalibre does, behaving as JUCE's did:
 
 - **At the top:** the folder's path, in a box that can be typed into (a
   path typed there goes to it, or to the nearest folder of it that's

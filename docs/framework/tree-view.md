@@ -4,7 +4,7 @@
 as high as it says, made only while it's in sight; the list of a plug-in's
 controls is drawn with it.
 
-**Status:** Kalibre's own (JUCE's `TreeView` and `TreeViewItem`, ported rule for rule, but for what Kalibre doesn't use).
+**Status:** Kalibre's own, written for Kalibre (0201), behaving as JUCE's `TreeView` and `TreeViewItem` did, but for what Kalibre doesn't use (its first copy, 0199 layer 7, was ported from them).
 **Code:** `Source/Framework/TreeView.h`, `TreeView.cpp` · **Tests:** `Tests/App/TestTreeView.cpp`, `Tests/App/TestGenericPanel.cpp` · **Decision:** 0199 (layer 7, piece 6, step 4b)
 
 ## What it does
