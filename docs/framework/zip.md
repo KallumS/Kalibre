@@ -7,7 +7,7 @@ words read, all by Kalibre's own code, the same bytes as JUCE's.
 **Status:** Kalibre's own, no JUCE in its code (0199, layer 6, its fourth
 piece); zlib is Kalibre's own copy of the one JUCE carried (`ThirdParty/zlib`); proved against
 JUCE's, byte for byte.
-**Code:** `Source/Framework/Zip.h`, `Zip.cpp`, `Source/Framework/codecs/KfZlib.c`,
+**Code:** `Source/Framework/Zip.h`, `Zip.cpp`, `ThirdParty/zlib` (built by `cmake/App.cmake`),
 `KfZlibSettings.h` · **Tests:** "stage 6 (0199, layer 6): zlib's
 squeezing…", "…a zip Kalibre writes is JUCE's to the byte…", "…zips of no
 one's making…" (`Tests/App/TestOwnStreams.cpp`) · **Decision:** 0199
@@ -63,11 +63,11 @@ written as a link (as JUCE's); the target of a link elsewhere is read with
 
 ### Which zlib, and why
 
-JUCE carries zlib 1.3.2 and builds it, with zlib's plain names (`deflate`,
-`inflate`), into Kalibre while JUCE is there. Kalibre builds its own copy
-of the same sources (`KfZlib.c`, in `KalibreCodecs`), with zlib's own
-`Z_PREFIX` (every name `z_…`, and its one left-over name renamed
-`kf_z_errmsg`), so the two never clash. Chosen because:
+Kalibre builds its own copy of zlib (`ThirdParty/zlib`, in
+`KalibreCodecs`, each file on its own as zlib's own build does), with
+zlib's own `Z_PREFIX` (every name `z_…`, and its one left-over name renamed
+`kf_z_errmsg`), so no other zlib in the program clashes with it. (While JUCE
+was here it carried zlib 1.3.2 too, with zlib's plain names.) Chosen because:
 
 - it is the very zlib JUCE uses, so the squeezed bytes are JUCE's to the
   byte, at every level;
@@ -78,9 +78,12 @@ of the same sources (`KfZlib.c`, in `KalibreCodecs`), with zlib's own
 Since stage 6's layer 7 the sources come with Kalibre (`ThirdParty/zlib`,
 the same files JUCE's download carried), so JUCE's fetch can go. On 21
 December they were updated to zlib 1.4 (its fixes are to reading broken
-data and to parts Kalibre doesn't build, gz files and minizip), JUCE's two
-include guards kept; every squeezing level still gives JUCE's bytes (the
-zlib and zip parity tests pass unchanged).
+data and to parts Kalibre doesn't build, gz files and minizip); every
+squeezing level still gives JUCE's bytes (the zlib and zip parity tests
+pass unchanged). Later that day JUCE's two include guards went too (0201,
+step 11): they were only there because JUCE built zlib as one file, and
+Kalibre now builds each file on its own, so zlib's files are as zlib.net
+gives them.
 
 ## Switches and settings
 
@@ -126,3 +129,6 @@ None yet: the same zlib as JUCE's.
 - 21 December 2026 (0201): `Zip.cpp` written again for Kalibre, not after
   JUCE's code (zlib called the same way, so the bytes are the same); its
   tests and the archive, MusicXML and DAWproject tests pass unchanged.
+- 21 December 2026 (0201, step 11): zlib's files as zlib.net gives them,
+  JUCE's two include guards taken out, each file built on its own
+  (`codecs/KfZlib.c` gone); the zlib, zip and PNG tests pass unchanged.

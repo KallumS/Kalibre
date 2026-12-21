@@ -91,8 +91,17 @@ add_library(KalibreCodecs STATIC
     Source/Framework/codecs/KfVorbis.cpp
     Source/Framework/codecs/KfMp3.c
     Source/Framework/codecs/KfOpus.c
-    Source/Framework/codecs/KfOpusFile.c
-    Source/Framework/codecs/KfZlib.c)
+    Source/Framework/codecs/KfOpusFile.c)
+# zlib (ThirdParty/zlib, zlib's own licence, unchanged): its files built one at a time, as
+# zlib's own build does, with the settings Zip.cpp and Image.cpp read from
+# codecs/KfZlibSettings.h (the same four: keep them in step): every name it links by "z_..."
+# (zlib's own Z_PREFIX), and its one message table's name Kalibre's own.
+set(KALIBRE_ZLIB_FILES adler32 compress crc32 deflate inffast inflate inftrees trees zutil)
+list(TRANSFORM KALIBRE_ZLIB_FILES PREPEND ThirdParty/zlib/)
+list(TRANSFORM KALIBRE_ZLIB_FILES APPEND .c)
+target_sources(KalibreCodecs PRIVATE ${KALIBRE_ZLIB_FILES})
+set_source_files_properties(${KALIBRE_ZLIB_FILES} PROPERTIES
+    COMPILE_DEFINITIONS "Z_PREFIX=1;ZLIB_CONST=1;HAVE_MEMCPY=1;z_errmsg=kf_z_errmsg")
 target_include_directories(KalibreCodecs PRIVATE Source/Framework/codecs ThirdParty/codecs ThirdParty ${minimp3_SOURCE_DIR})
 target_compile_features(KalibreCodecs PRIVATE cxx_std_20)
 set_target_properties(KalibreCodecs PROPERTIES POSITION_INDEPENDENT_CODE ON)
@@ -106,8 +115,8 @@ set_source_files_properties(Source/Framework/AudioCodecs.cpp PROPERTIES
     INCLUDE_DIRECTORIES "${CMAKE_CURRENT_SOURCE_DIR}/Source/Framework/codecs;${CMAKE_CURRENT_SOURCE_DIR}/ThirdParty/codecs")
 set_source_files_properties(Source/Framework/AudioMp3.cpp PROPERTIES
     INCLUDE_DIRECTORIES "${CMAKE_CURRENT_SOURCE_DIR}/Source/Framework/codecs;${minimp3_SOURCE_DIR}")
-# Zip files and zlib (0199, layer 6, piece 4): on Kalibre's own copy of the zlib JUCE
-# carried (ThirdParty/zlib, codecs/KfZlib.c, its names "z_..."), the same on all three systems.
+# Zip files and zlib (0199, layer 6, piece 4): on Kalibre's copy of zlib (ThirdParty/zlib,
+# built above, its names "z_..."), the same on all three systems.
 target_sources(KalibreFramework PRIVATE Source/Framework/Zip.cpp Source/Framework/Image.cpp)
 # PNG pictures (kf::draw::Image, 0199 layer 7, piece 6, step 7) on the same zlib.
 set_source_files_properties(Source/Framework/Zip.cpp Source/Framework/Image.cpp PROPERTIES

@@ -1,5 +1,7 @@
-// How Kalibre's own zlib is built and called (KfZlib.c, Source/Framework/Zip.cpp): zlib's
-// own prefix on every name it links by, and the settings JUCE's juce_zlib.h gives it.
+// How Kalibre calls its copy of zlib (Source/Framework/Zip.cpp, Image.cpp): zlib's own
+// prefix on every name it links by, its inputs const, memcpy used, and its one message
+// table's name Kalibre's own. cmake/App.cmake builds zlib's files with the same four:
+// keep them in step.
 #pragma once
 
 #ifndef Z_PREFIX
