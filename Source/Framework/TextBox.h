@@ -25,6 +25,7 @@
 #pragma once
 #include "Controls.h"
 #include "Messages.h"
+#include <algorithm>
 #include <memory>
 #include <optional>
 
