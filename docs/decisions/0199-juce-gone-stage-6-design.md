@@ -2037,6 +2037,9 @@ switch, as the window's and the audio files' do.
 - Build 919 (21 December): **green on all three**, the first run without
   JUCE to be (the Mac 759 tests, Windows 715, Linux's both jobs), Windows'
   shine answers printed and kept. Stage 6's layer 7 is done.
+- Build 920 (21 December): green on all three, without shine (0200: each
+  system 264 encodes, none apart from shine's kept answers) and with the
+  Spectral warp's timing mended (every click within 25 samples).
 - Build 897's rerun (16 December): the Mac's buffer sizes were the same
   both ways this time (the extra lines said Kalibre reads 16 to 4096 where
   the device says 15 to 4096, as JUCE); the no-denormals test was already

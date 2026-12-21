@@ -203,7 +203,8 @@ on all three systems by Builds 910 to 915, then JUCE's fetch, the tests' JUCE si
 plug-ins deleted, `tools/juce_uses.py --everything` at 0; Build 916, the
 first CI run without JUCE, failed on all three and its findings are fixed
 (0199's Progress, "Build 916"), then Builds 917 and 918's, and Build 919
-(21 December) passed on all three: layer 7, and stage 6, done. Then the
+(21 December) passed on all three: layer 7, and stage 6, done (Build 920
+too, without shine). Then the
 musician's order after stage 6 (20 December): the plan checked against
 what was done (`docs/research/STAGE-6-PLAN-AUDIT-2.md`, and what it found
 mended: Windows' sharp drawing, the notices, the JUCE half's dead hooks,

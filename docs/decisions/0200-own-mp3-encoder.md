@@ -100,3 +100,5 @@ encoder to them once shine's download goes.
   fingerprint to shine's kept ones (proved by breaking a header bit: 24
   cases apart). Licences.txt keeps shine's entry, now crediting the code
   Kalibre's follows, with its licence text in `ThirdParty/shine/COPYING`.
+  Build 920, the first without shine, passed on all three: 264 encodes on
+  each, none apart from shine's kept answers.

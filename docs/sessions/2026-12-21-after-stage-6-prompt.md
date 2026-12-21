@@ -6,12 +6,12 @@ after-stage-6 order. Paste everything below the line.
 
 ---
 
-Carry on with Kalibre after stage 6 ("JUCE gone", decision 0199, done with Build 919). First read Build 920, then the choices I've made on the questions below, then the audit's open items.
+Carry on with Kalibre after stage 6 ("JUCE gone", decision 0199, done with Build 919). First read Build 921, then the choices I've made on the questions below, then the audit's open items.
 
 Where things are:
 - The code: "/Users/kal/Documents/Kalibre Share/Kalibre-git", branch claude/framework-stage-1-layer-7, pull request KallumS/Kalibre#65 (never push to main). Always cd there first: it's not the folder the session starts in.
 - Read first: CLAUDE.md; docs/sessions/2026-12-14-juce-gone.md ("Left, in order", its 21 December entry first, and "To try on the Mac"); docs/research/STAGE-6-PLAN-AUDIT-2.md (the plan checked against what was done); docs/decisions/0200-own-mp3-encoder.md; 0199's Progress from "Build 916". The chat is backed up in docs/sessions/ (the last 2026-12-19-step-8-chat-history-part-6.md).
-- CI: Build 919 (fc11e1c9) passed on all three systems. Build 920 (run 50700280821, a11ce63e: shine's download removed, the Spectral warp's timing fix) was still running when the session ended: read every job. After it, 3bd2e9a2 (Ogg and Opus tags read as UTF-8) and the records were pushed with [skip ci]: the next CI run tests them.
+- CI: Builds 919 (fc11e1c9) and 920 (a11ce63e: shine's download removed, the Spectral warp's timing fix) passed on all three systems. The session's last push (the Ogg and Opus tags read as UTF-8, 3bd2e9a2, and the records) started Build 921: read every job.
 - Done after stage 6: shine replaced by Kalibre's own MP3 encoder, writing shine's bytes exactly, shine no longer downloaded (0200); Windows' sharp drawing on high-resolution screens; the JUCE half's dead hooks out of the app; the notices' gaps; 22 pages no longer naming JUCE as present; Signalsmith Stretch kept (1.4.0 is its newest) and Kalibre's use of it mended (Spectral sounds had come about 60 ms late, 0022); Ogg and Opus tags read as UTF-8 ("café", not "cafÃ©"); what Kalibre Player needs, docs/research/KALIBRE-PLAYER-NEEDS.md (the player unchanged).
 - Questions I was asked at the end (my answers come with this prompt, or ask me again):
   1. The libraries JUCE left in ThirdParty/: all the newest release but zlib (1.3.2; 1.4 since November) and LV2's (lilv 0.24.12 against 0.28.0, serd, sord, sratom years behind). Update them (downloads: say what, from where, how big, before getting them) or leave them?
@@ -25,7 +25,7 @@ Where things are:
 - I'm near my weekly limit at times: commit and push after each step, keep the session record and the chat backup current, and if I say I'm about to run out, back up and write the next prompt at once.
 
 What to do, in order:
-1. Build 920: read every job on all three systems (gh run view <run> --json jobs; logs with gh api --allow-escape-sequences repos/KallumS/Kalibre/actions/jobs/<id>/logs | perl -pe 's/\e\[[0-9;]*[A-Za-z]//g'), fix what fails, each from a test that fails first; rerun a job that says "not acquired by Runner". Then one CI run for what came after it (the Ogg tags), until all three are green; tell me the build number and where the Mac app is (Actions > Build > Kalibre-macOS).
+1. Build 921: read every job on all three systems (gh run view <run> --json jobs; logs with gh api --allow-escape-sequences repos/KallumS/Kalibre/actions/jobs/<id>/logs | perl -pe 's/\e\[[0-9;]*[A-Za-z]//g'), fix what fails, each from a test that fails first; rerun a job that says "not acquired by Runner". Then CI again until all three are green; tell me the build number and where the Mac app is (Actions > Build > Kalibre-macOS).
 2. My answers to the four questions, each done as I say.
 3. The audit's open items, one at a time, in the order I choose (ask me if I haven't said).
 4. Each step: build, the core's tests (cmake --build build-core && ./build-core/KalibreTests, all must pass) and the app tests it touches, docs (the part's page in docs/framework/, CHANGES.md under the day's heading, the decision's Progress, the session record, CLAUDE.md's "Where it was left", FEATURES.md and the user guide when what I see changes), then a commit with [skip ci], pushed; CI once a piece of work is finished.
