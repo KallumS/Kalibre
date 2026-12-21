@@ -1,4 +1,4 @@
-// kf::ui::TextBox - JUCE's TextEditor's rules for one line (TextBox.h).
+// kf::ui::TextBox - a box to type a line into (TextBox.h).
 #include "TextBox.h"
 #include <algorithm>
 #include <chrono>
@@ -15,14 +15,16 @@ double now()
 
 int roundToInt (float f) { return (int) std::lround (f); }
 
-// JUCE's TextEditorDefs::getCharacterCategory: a word's, a space's, or other.
-int category (char32_t c) { return text::isLetterOrDigit (c) ? 2 : (text::isWhitespace (c) ? 0 : 1); }
+// What a character is, for moving by words: part of a word, a space, or anything else.
+enum class Kind { space, other, word };
+Kind kindOf (char32_t c) { return text::isLetterOrDigit (c) ? Kind::word : (text::isWhitespace (c) ? Kind::space : Kind::other); }
 
-bool wordCharacter (char32_t c) { return text::isLetterOrDigit (c) || c > 128; }
+// What a double-click takes in as a word: letters, digits, and anything past ASCII.
+bool inWord (char32_t c) { return text::isLetterOrDigit (c) || c > 128; }
 
-// JUCE's StandardApplicationCommandIDs, so the menu is JUCE's item for item.
+// The right-click menu's items, by the numbers commands have always had.
 enum MenuIds { del = 0x1002, cutId = 0x1003, copyId = 0x1004, pasteId = 0x1005, selectAllId = 0x1006, undoId = 0x1008, redoId = 0x1009 };
-constexpr int maxActionsPerTransaction = 100;
+constexpr int mostEditsInAStep = 100;
 }
 
 namespace
@@ -64,7 +66,7 @@ TextBox::~TextBox()
 
 void TextBox::post (std::function<void (TextBox&)> f)
 {
-    messages::post ([watch = alive, this, f = std::move (f)] { if (*watch) f (*this); });
+    messages::post ([stillHere = alive, this, f = std::move (f)] { if (*stillHere) f (*this); });
 }
 
 void TextBox::setText (const String& newText, bool send)
@@ -120,7 +122,8 @@ void TextBox::setFont (draw::Font f)
 draw::Font TextBox::getFont() const
 {
     if (font) return *font;
-    return lookFor (*this) != nullptr ? lookFor (*this)->textBoxFont() : draw::Font {};
+    auto* l = lookFor (*this);
+    return l != nullptr ? l->textBoxFont() : draw::Font {};
 }
 
 void TextBox::setReadOnly (bool r)
@@ -163,7 +166,7 @@ KF_COLOUR (highlightedTextColour, highlightedText)
 KF_COLOUR (caretColour, caret)
 #undef KF_COLOUR
 
-// ---- Where its words are (JUCE's layout for one line) ----
+// ---- Where its words are ----
 
 void TextBox::relayOut()
 {
@@ -173,6 +176,8 @@ void TextBox::relayOut()
 
 float TextBox::lineHeight() const { return line.height(); }
 
+// Where the line starts across the box: as justified, but a line too long for it starts
+// at its start, and a centred one is centred without the spaces at its end.
 float TextBox::justificationOffset() const
 {
     const auto alignment = (float) maximumTextWidth();
@@ -182,7 +187,6 @@ float TextBox::justificationOffset() const
         if ((justify & draw::right) != 0) return std::max (0.0f, alignment);
         return 0.0f;
     }
-    // JustifiedText's main axis alignment: a line too long for the box starts at its start.
     if (alignment < line.width) return 0.0f;
     if ((justify & draw::centredX) != 0)
     {
@@ -201,6 +205,7 @@ float TextBox::caretX (int index) const
     return justificationOffset() + (index < (int) line.carets.size() ? line.carets[(size_t) index] : 0.0f);
 }
 
+// Where the line stands down the box: at its top, bottom, or (the rest) its middle.
 float TextBox::yOffset() const
 {
     const auto bottomY = (float) maximumTextHeight();
@@ -211,6 +216,7 @@ float TextBox::yOffset() const
     return bottom * 0.5f;
 }
 
+// The words' width with their indents, and the scroll kept inside it.
 void TextBox::checkLayout()
 {
     const int vw = viewportWidth(), vh = viewportHeight();
@@ -227,36 +233,39 @@ void TextBox::resized()
     scrollToMakeSureCursorIsVisible();
 }
 
+// Where the line's top left is in the box: inside its border and indents, less the
+// scroll, the line's place down it rounded to whole points.
+draw::Point TextBox::textOrigin() const
+{
+    return { (float) (leftIndent + border.left - viewX),
+             (float) (roundToInt ((float) topIndent + (float) border.top + yOffset()) - viewY) };
+}
+
+// The caret before a character: 2 points wide and the line's height, out to whole points.
 draw::Rect TextBox::getCaretRectangleForCharIndex (int index) const
 {
     const float x = count == 0 ? justificationOffset() : caretX (index);
-    const float h = lineHeight();
-    // JUCE's Rectangle::getSmallestIntegerContainer, then its text offset.
-    const float x0 = std::floor (x), x1 = std::ceil (x + 2.0f);
-    const float offsetX = (float) (leftIndent + border.left - viewX);
-    const float offsetY = (float) (roundToInt ((float) topIndent + (float) border.top + yOffset()) - viewY);
-    return { x0 + offsetX, offsetY, x1 - x0, std::ceil (h) };
+    const float left = std::floor (x), right = std::ceil (x + 2.0f);
+    const auto origin = textOrigin();
+    return { left + origin.x, origin.y, right - left, std::ceil (lineHeight()) };
 }
 
+// The character a point (in whole points, as a click gives it) is before: the first whose
+// middle is right of it; past the line's bottom, or with no words, the end.
 int TextBox::getTextIndexAt (draw::Point p) const
 {
-    // JUCE's getTextIndexAt: the point (whole, as its MouseEvent's) less the text's offset.
-    const float x = (float) roundToInt (p.x) - (float) (leftIndent + border.left - viewX);
-    float y = (float) roundToInt (p.y) - (float) (roundToInt ((float) topIndent + (float) border.top + yOffset()) - viewY);
-    y = std::max (0.0f, y);
+    const auto origin = textOrigin();
+    const float x = (float) roundToInt (p.x) - origin.x;
+    const float y = std::max (0.0f, (float) roundToInt (p.y) - origin.y);
     if (count == 0 || y >= lineHeight()) return count;
-    // JustifiedText::getGlyphIndexToTheRightOf: the first character whose middle is right of the point.
     for (int i = 0; i < count; ++i)
-    {
-        const float left = caretX (i), right = caretX (i + 1);
-        if (x < (left + right) / 2.0f) return i;
-    }
+        if (x < (caretX (i) + caretX (i + 1)) / 2.0f) return i;
     return count;
 }
 
+// A screen reader's or the system's point: kept inside the words' area first.
 int TextBox::indexAt (draw::Point p) const
 {
-    // JUCE's getCharIndexForPoint for one line: the point kept inside the text's bounds.
     const auto areas = textAreas ({ 0, count });
     if (areas.empty()) return getTextIndexAt (p);
     const auto& a = areas.front();
@@ -267,20 +276,24 @@ std::vector<draw::Rect> TextBox::textAreas (Range r) const
 {
     const int s = std::clamp (r.start, 0, count), e = std::clamp (r.end, 0, count);
     if (e <= s) return {};
+    // From the leftmost caret in the range to the rightmost (right to left text runs back).
     float lo = caretX (s), hi = lo;
     for (int i = s; i <= e; ++i) { lo = std::min (lo, caretX (i)); hi = std::max (hi, caretX (i)); }
-    const float ox = (float) (leftIndent + border.left - viewX);
-    const float oy = (float) (roundToInt ((float) topIndent + (float) border.top + yOffset()) - viewY);
-    return { { std::floor (lo + ox), oy, std::ceil (hi + ox) - std::floor (lo + ox), std::ceil (lineHeight()) } };
+    const auto origin = textOrigin();
+    const float left = std::floor (lo + origin.x);
+    return { { left, origin.y, std::ceil (hi + origin.x) - left, std::ceil (lineHeight()) } };
 }
 
+// Scrolled so the caret's seen: near the left edge (a twentieth of the width), a fifth of
+// the width back; past the right (10 short of it), just far enough. Down the box, the
+// words centred.
 void TextBox::scrollToMakeSureCursorIsVisible()
 {
     updateCaretPosition();
     if (! keepCaretSeen) return;
     const int vw = viewportWidth(), vh = viewportHeight();
     const auto caret = getCaretRectangle();
-    // The caret in the text holder (JUCE's getCaretRectangle().translated (indents) - getTextOffset()).
+    // The caret's place along the words, with their indent, unscrolled.
     const int caretInHolder = (int) caret.x - (border.left - viewX);
     const int relative = caretInHolder - viewX;
     int vx = viewX;
@@ -316,7 +329,7 @@ void TextBox::updateCaretPosition()
         if (blink.shown) { blink.shown = false; repaint(); }
         return;
     }
-    // JUCE's CaretComponent::setCaretPosition: shown (if focused), its blinking started again.
+    // Shown (if the keys are here), its blinking started again.
     blink.startTimer (380);
     blink.shown = caretShouldShow();
     repaint();
@@ -349,6 +362,8 @@ void TextBox::setSelection (Range r)
     if (auto* p = peer()) p->textChosenSaid();
 }
 
+// The caret moved; choosing, the end of the chosen part nearest it goes with it (and
+// becomes the other end if it passes it); else nothing's chosen.
 void TextBox::moveCaretTo (int newPosition, bool selecting)
 {
     if (selecting)
@@ -385,6 +400,7 @@ bool TextBox::moveCaretWithTransaction (int newPos, bool selecting)
     return true;
 }
 
+// Chosen with the caret at its end, or at its start if it was already where the range ends.
 void TextBox::setHighlightedRegion (Range r)
 {
     if (r == chosen) return;
@@ -403,35 +419,42 @@ bool TextBox::moveCaretRight (bool wholeWords, bool selecting)
     return moveCaretWithTransaction (wholeWords ? findWordBreakAfter (caretPos) : caretPos + 1, selecting);
 }
 
+// By words, looking at most 512 characters along: past any spaces, past the run of one
+// kind after them, and (going right) past the spaces after that.
 int TextBox::findWordBreakAfter (int position) const
 {
     const auto t = getTextInRange ({ position, position + 512 });
-    const int total = t.length();
+    const int length = t.length();
     int i = 0;
-    while (i < total && text::isWhitespace (t[i])) ++i;
-    const int type = category (t[i]);
-    while (i < total && type == category (t[i])) ++i;
-    while (i < total && text::isWhitespace (t[i])) ++i;
+    const auto skip = [&] (auto same) { while (i < length && same (t[i])) ++i; };
+    const auto isSpace = [] (char32_t c) { return text::isWhitespace (c); };
+    skip (isSpace);
+    const auto kind = kindOf (t[i]);
+    skip ([kind] (char32_t c) { return kindOf (c) == kind; });
+    skip (isSpace);
     return position + i;
 }
 
 int TextBox::findWordBreakBefore (int position) const
 {
     if (position <= 0) return 0;
-    const int startOfBuffer = std::max (0, position - 512);
-    const auto t = getTextInRange ({ startOfBuffer, position });
-    int i = position - startOfBuffer;
-    while (i > 0 && text::isWhitespace (t[i - 1])) --i;
+    const int from = std::max (0, position - 512);
+    const auto t = getTextInRange ({ from, position });
+    int i = position - from;
+    const auto skip = [&] (auto same) { while (i > 0 && same (t[i - 1])) --i; };
+    skip ([] (char32_t c) { return text::isWhitespace (c); });
     if (i > 0)
     {
-        const int type = category (t[i - 1]);
-        while (i > 0 && type == category (t[i - 1])) --i;
+        const auto kind = kindOf (t[i - 1]);
+        skip ([kind] (char32_t c) { return kindOf (c) == kind; });
     }
-    return startOfBuffer + i;
+    return from + i;
 }
 
 // ---- Typing, and undoing it ----
 
+// What's typed is undone in steps: a step ends after a fifth of a second's pause, a click,
+// a moved caret, or the clipboard, and holds at most about a hundred edits.
 void TextBox::newTransaction()
 {
     lastTransaction = now();
@@ -482,7 +505,7 @@ void TextBox::apply (const Edit& e, bool forwards)
         removeNow (r, e.caretAfter);
     else
     {
-        // JUCE's RemoveAction::undo: the words put back, then the caret where it was.
+        // Words taken out, put back: then the caret where it was before.
         words = words.substring (0, e.at) + e.text + words.substring (e.at);
         count = words.length();
         relayOut();
@@ -492,7 +515,7 @@ void TextBox::apply (const Edit& e, bool forwards)
 
 void TextBox::perform (Edit e)
 {
-    if ((int) current.size() > maxActionsPerTransaction) newTransaction();
+    if ((int) current.size() > mostEditsInAStep) newTransaction();
     redoable.clear();
     apply (e, true);
     current.push_back (std::move (e));
@@ -532,9 +555,10 @@ bool TextBox::undoOrRedo (bool undoing)
     return true;
 }
 
+// Typed or pasted in place of what's chosen: only the characters allowed, no more than
+// fit in the length allowed, line breaks as spaces.
 void TextBox::insertTextAtCaret (const String& t)
 {
-    // JUCE's LengthAndCharacterRestriction, then one line.
     String filtered = t;
     if (allowedChars.isNotEmpty()) filtered = filtered.retainCharacters (allowedChars);
     if (limit > 0) filtered = filtered.substring (0, std::max (0, limit - (count - chosen.length())));
@@ -601,62 +625,74 @@ bool TextBox::selectAll()
     return true;
 }
 
-// ---- Keys (JUCE's TextEditorKeyMapper, then its keyPressed) ----
+// ---- Keys ----
 
-bool TextBox::keyPressed (const Key& key)
+namespace
+{
+const Key copyKey ('C', Modifiers::command), selectAllKey ('A', Modifiers::command);
+}
+
+// The keys that move the caret, choose, delete and use the clipboard and undo, in the order
+// they're looked for: Shift chooses as it moves; Alt or Ctrl, by words (or to the ends,
+// with Home and End); on the Mac, Command and an arrow to the ends; two modifiers at once
+// leave most of them alone. Whether the key was one of them, and what its function said.
+std::optional<bool> TextBox::keyFunction (const Key& key)
 {
     using M = Modifiers;
-    const Key copyKey ('C', M::command), selectAllKey ('A', M::command);
-    if (readOnlyNow && key != copyKey && key != selectAllKey) return false;
-
     const auto mods = key.modifiers();
     const bool shift = mods.isShiftDown();
     const bool ctrlOrAlt = mods.isCtrlDown() || mods.isAltDown();
     int held = (mods.isCtrlDown() ? 1 : 0) + (mods.isAltDown() ? 1 : 0);
     const int code = key.code();
 
-    const auto mapped = [&]() -> std::optional<bool>
+    if (key == Key (Key::down, M::ctrl) && scrollUp()) return true;
+    if (key == Key (Key::up, M::ctrl) && scrollDown()) return true;
+   #if defined (__APPLE__)
+    if (mods.isCommandDown() && ! ctrlOrAlt)
     {
-        if (key == Key (Key::down, M::ctrl) && scrollUp()) return true;
-        if (key == Key (Key::up, M::ctrl) && scrollDown()) return true;
-       #if defined (__APPLE__)
-        if (mods.isCommandDown() && ! ctrlOrAlt)
-        {
-            if (code == Key::up) return moveCaretToTop (shift);
-            if (code == Key::down) return moveCaretToEnd (shift);
-            if (code == Key::left) return moveCaretToStartOfLine (shift);
-            if (code == Key::right) return moveCaretToEndOfLine (shift);
-        }
-        if (mods.isCommandDown()) ++held;
-       #endif
-        if (held < 2)
-        {
-            if (code == Key::left) return moveCaretLeft (ctrlOrAlt, shift);
-            if (code == Key::right) return moveCaretRight (ctrlOrAlt, shift);
-            if (code == Key::home) return ctrlOrAlt ? moveCaretToTop (shift) : moveCaretToStartOfLine (shift);
-            if (code == Key::end) return ctrlOrAlt ? moveCaretToEnd (shift) : moveCaretToEndOfLine (shift);
-        }
-        if (held == 0)
-        {
-            if (code == Key::up) return moveCaretUp (shift);
-            if (code == Key::down) return moveCaretDown (shift);
-            if (code == Key::pageUp) return pageUp (shift);
-            if (code == Key::pageDown) return pageDown (shift);
-        }
-        if (key == copyKey || key == Key (Key::insert, M::ctrl)) return copyToClipboard();
-        if (key == Key ('X', M::command) || key == Key (Key::deleteForward, M::shift)) return cutToClipboard();
-        if (key == Key ('V', M::command) || key == Key (Key::insert, M::shift)) return pasteFromClipboard();
-        if (held < 2)
-        {
-            if (code == Key::backspace) return deleteBackwards (ctrlOrAlt);
-            if (code == Key::deleteForward) return deleteForwards (ctrlOrAlt);
-        }
-        if (key == selectAllKey) return selectAll();
-        if (key == Key ('Z', M::command)) return undo();
-        if (key == Key ('Y', M::command) || key == Key ('Z', M::command | M::shift)) return redo();
-        return std::nullopt;
-    }();
-    if (mapped.has_value()) return true;   // JUCE's keyPressed takes the key whatever the function answered
+        if (code == Key::up) return moveCaretToTop (shift);
+        if (code == Key::down) return moveCaretToEnd (shift);
+        if (code == Key::left) return moveCaretToStartOfLine (shift);
+        if (code == Key::right) return moveCaretToEndOfLine (shift);
+    }
+    if (mods.isCommandDown()) ++held;
+   #endif
+    if (held < 2)
+    {
+        if (code == Key::left) return moveCaretLeft (ctrlOrAlt, shift);
+        if (code == Key::right) return moveCaretRight (ctrlOrAlt, shift);
+        if (code == Key::home) return ctrlOrAlt ? moveCaretToTop (shift) : moveCaretToStartOfLine (shift);
+        if (code == Key::end) return ctrlOrAlt ? moveCaretToEnd (shift) : moveCaretToEndOfLine (shift);
+    }
+    if (held == 0)
+    {
+        if (code == Key::up) return moveCaretUp (shift);
+        if (code == Key::down) return moveCaretDown (shift);
+        if (code == Key::pageUp) return pageUp (shift);
+        if (code == Key::pageDown) return pageDown (shift);
+    }
+    if (key == copyKey || key == Key (Key::insert, M::ctrl)) return copyToClipboard();
+    if (key == Key ('X', M::command) || key == Key (Key::deleteForward, M::shift)) return cutToClipboard();
+    if (key == Key ('V', M::command) || key == Key (Key::insert, M::shift)) return pasteFromClipboard();
+    if (held < 2)
+    {
+        if (code == Key::backspace) return deleteBackwards (ctrlOrAlt);
+        if (code == Key::deleteForward) return deleteForwards (ctrlOrAlt);
+    }
+    if (key == selectAllKey) return selectAll();
+    if (key == Key ('Z', M::command)) return undo();
+    if (key == Key ('Y', M::command) || key == Key ('Z', M::command | M::shift)) return redo();
+    return std::nullopt;
+}
+
+// Read-only, only Copy and Select All. A key with a function is taken, whatever the function
+// answered; then Return and Escape (told a moment later, taken unless asked not to), then
+// a character typed.
+bool TextBox::keyPressed (const Key& key)
+{
+    if (readOnlyNow && key != copyKey && key != selectAllKey) return false;
+    if (keyFunction (key).has_value()) return true;
+    const int code = key.code();
 
     if (key == Key::enter)
     {
@@ -682,33 +718,31 @@ bool TextBox::keyPressed (const Key& key)
 
 // ---- The mouse ----
 
+// The right-click menu: Cut and Copy (not for a password's dots), Paste, Delete, Select
+// All, and Undo and Redo where it can be typed into; each greyed where it can't be used.
 void TextBox::showMenu()
 {
     const bool writable = ! readOnlyNow;
+    struct Item { int id; const char* words; bool usable; };
+    const auto add = [] (Menu& m, std::initializer_list<Item> items)
+    {
+        for (const auto& i : items) m.addItem (i.id, i.words, i.usable);
+    };
     Menu m;
-    if (! hidesText())
-    {
-        m.addItem (cutId, "Cut", writable);
-        m.addItem (copyId, "Copy", ! chosen.isEmpty());
-    }
-    m.addItem (pasteId, "Paste", writable);
-    m.addItem (del, "Delete", writable);
+    if (! hidesText()) add (m, { { cutId, "Cut", writable }, { copyId, "Copy", ! chosen.isEmpty() } });
+    add (m, { { pasteId, "Paste", writable }, { del, "Delete", writable } });
     m.addSeparator();
-    m.addItem (selectAllId, "Select All");
+    add (m, { { selectAllId, "Select All", true } });
     m.addSeparator();
-    if (! readOnlyNow)
-    {
-        m.addItem (undoId, "Undo", ! undone.empty() || ! current.empty());
-        m.addItem (redoId, "Redo", ! redoable.empty());
-    }
+    if (writable) add (m, { { undoId, "Undo", ! undone.empty() || ! current.empty() }, { redoId, "Redo", ! redoable.empty() } });
     auto* p = peer();
     if (p == nullptr) return;
     menuActive = true;
     MenuShape shape;
     shape.atPointer = true;
-    p->showMenu (m, shape, [watch = alive, this] (int result)
+    p->showMenu (m, shape, [stillHere = alive, this] (int result)
     {
-        if (! *watch) return;
+        if (! *stillHere) return;
         menuActive = false;
         switch (result)
         {
@@ -724,53 +758,55 @@ void TextBox::showMenu()
     });
 }
 
+// A click that chose everything as the keys came here doesn't move the caret: only once
+// it's been clicked in (or if it doesn't choose all on focus).
+bool TextBox::clicksPlaceCaret() const { return wasFocused || ! selectAllOnFocus; }
+
+bool TextBox::menuClick (const Mouse& e) const { return menuEnabled && e.isPopupMenu(); }
+
 void TextBox::mouseDown (const Mouse& e)
 {
     newTransaction();
-    if (! (wasFocused || ! selectAllOnFocus)) return;
-    if (! (menuEnabled && e.isPopupMenu()))
-    {
-        moveCaretTo (getTextIndexAt (e.position), e.mods.isShiftDown());
-        if (auto* p = peer()) p->endComposing();
-    }
-    else
-        showMenu();
+    if (! clicksPlaceCaret()) return;
+    if (menuClick (e)) { showMenu(); return; }
+    moveCaretTo (getTextIndexAt (e.position), e.mods.isShiftDown());
+    if (auto* p = peer()) p->endComposing();
 }
 
 void TextBox::mouseDrag (const Mouse& e)
 {
-    if ((wasFocused || ! selectAllOnFocus) && ! (menuEnabled && e.isPopupMenu()))
-        moveCaretTo (getTextIndexAt (e.position), true);
+    if (clicksPlaceCaret() && ! menuClick (e)) moveCaretTo (getTextIndexAt (e.position), true);
 }
 
 void TextBox::mouseUp (const Mouse& e)
 {
     newTransaction();
     startTimer (350);
-    if ((wasFocused || ! selectAllOnFocus) && ! e.movedSinceDown && ! (menuEnabled && e.isPopupMenu()))
-        moveCaret (getTextIndexAt (e.position));
+    if (clicksPlaceCaret() && ! e.movedSinceDown && ! menuClick (e)) moveCaret (getTextIndexAt (e.position));
     wasFocused = true;
 }
 
+// Two clicks choose the word under the pointer, three its line, four everything.
 void TextBox::mouseDoubleClick (const Mouse& e)
 {
-    int tokenEnd = getTextIndexAt (e.position);
-    int tokenStart = 0;
+    int end = getTextIndexAt (e.position);
+    int start = 0;
     if (e.clicks > 3)
-        tokenEnd = count;
+        end = count;
     else
     {
-        while (tokenEnd < count && wordCharacter (words[tokenEnd])) ++tokenEnd;
-        tokenStart = tokenEnd;
-        while (tokenStart > 0 && wordCharacter (words[tokenStart - 1])) --tokenStart;
-        if (e.clicks > 2)
+        const auto widen = [&] (auto takes)
         {
-            while (tokenEnd < count && words[tokenEnd] != '\r' && words[tokenEnd] != '\n') ++tokenEnd;
-            while (tokenStart > 0 && words[tokenStart - 1] != '\r' && words[tokenStart - 1] != '\n') --tokenStart;
-        }
+            while (end < count && takes (words[end])) ++end;
+            while (start > 0 && takes (words[start - 1])) --start;
+        };
+        while (end < count && inWord (words[end])) ++end;
+        start = end;
+        widen (inWord);
+        if (e.clicks > 2) widen ([] (char32_t c) { return c != '\r' && c != '\n'; });
     }
-    moveCaretTo (tokenEnd, false);
-    moveCaretTo (tokenStart, true);
+    moveCaretTo (end, false);
+    moveCaretTo (start, true);
 }
 
 // ---- Keys coming and going ----
@@ -827,7 +863,7 @@ void TextBox::paint (draw::Canvas& g)
     if (count > 0)
     {
         g.setFont (f);
-        // The whole line from its baseline, as JUCE's editor drew its glyphs.
+        // The whole line at once, from where its leftmost letter stands.
         const float lineLeft = *std::min_element (line.carets.begin(), line.carets.end());
         const draw::Rect where { ox + justificationOffset() + lineLeft, oy, line.width + 1000.0f, h };
         const auto drawIn = [&] (draw::Rect clip, draw::Colour c)
@@ -841,8 +877,8 @@ void TextBox::paint (draw::Canvas& g)
         };
         if (selRight > selLeft)
         {
-            // Left to right: each part drawn where it stands in the line, in its
-            // colour, as JUCE drew its glyph runs; otherwise clipped apart.
+            // Left to right: each part drawn where it stands in the line, in its colour;
+            // otherwise (right to left, mixed) the whole line clipped into three.
             bool forwards = true;
             for (size_t i = 1; i < line.carets.size(); ++i) forwards = forwards && line.carets[i] >= line.carets[i - 1];
             const int s0 = std::min (chosen.start, chosen.end), s1 = std::max (chosen.start, chosen.end);
@@ -870,7 +906,7 @@ void TextBox::paint (draw::Canvas& g)
             g.setColour (textColour());
             g.drawText (words, where, draw::topLeft, false);
         }
-        // What the system is composing (JUCE's temporary underlining): a dotted line under it.
+        // What the system is composing: a dotted line under it, on the baseline, 3 on and 3 off from its end.
         for (const auto& r : composing)
         {
             const int startX = roundToInt (ox + caretX (r.start)), endX = roundToInt (ox + caretX (r.end));

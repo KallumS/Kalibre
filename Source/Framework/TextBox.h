@@ -1,30 +1,26 @@
 /*
     kf::ui::TextBox - Kalibre's own box to type a line into (stage 5b, layer 5,
-    decision 0197), in place of JUCE's TextEditor: the search boxes, the
-    Articulation Manager's delay, the Studio's ports, a slider's value typed
-    in, a track's name.
+    decision 0197): the search boxes, the Articulation Manager's delay, the
+    Studio's ports, a slider's value typed in, a track's name.
 
-    Its rules are JUCE's, line for line (juce_TextEditor.cpp and its
-    TextEditorKeyMapper): the same keys move the caret and choose (with Shift,
-    by words with Alt or Ctrl, to the ends with Command on the Mac), the same
-    clicks (a double-click a word, a triple-click the line), the same undo
-    steps (a pause of a fifth of a second, a click or a moved caret starts a
-    new one), the same menu on a right-click (Cut, Copy, Paste, Delete, Select
-    All, Undo, Redo), the same restrictions on what may be typed, and it's told
-    of in the same order, a moment later: onTextChange, onReturnKey,
-    onEscapeKey, onFocusLost. Its words, caret and chosen part are where
-    JUCE's were (its border, indents and scrolling to the caret), so it looks
-    as JUCE's did; proved side by side, key by key (Tests/App/TestOwnUi.cpp).
+    The keys a musician's hands know move the caret and choose (with Shift, by
+    words with Alt or Ctrl, to the ends with Command on the Mac); a double-click
+    takes a word, a triple-click the line; what's typed is undone in steps (a
+    pause of a fifth of a second, a click or a moved caret starts a new one); a
+    right-click gives Cut, Copy, Paste, Delete, Select All, Undo and Redo; what
+    may be typed can be limited; and it tells, a moment later and in this order,
+    onTextChange, onReturnKey, onEscapeKey, onFocusLost. Its words, caret and
+    chosen part sit inside its border and indents, scrolled to keep the caret
+    seen. Held key by key to the answers kept in Tests/App/References
+    (Tests/App/TestOwnUi.cpp).
 
     Letters are laid out by the drawing's own shaper (kf::draw::measurer():
     kerning, joined letters, right to left), so the caret stands where the
     letters are drawn. What the system types (an accent held down, Japanese,
     Chinese or Korean input, dictation, the emoji picker) comes in through
-    TextInput, as JUCE's TextInputTarget; a screen reader reads and moves it
-    through the same.
+    TextInput; a screen reader reads and moves it through the same.
 
-    One line: Kalibre has no box of several lines (JUCE's multi-line,
-    word-wrapped editor isn't ported). No JUCE. The message thread only.
+    One line: Kalibre has no box of several lines. The message thread only.
 */
 #pragma once
 #include "Controls.h"
@@ -53,7 +49,7 @@ public:
 
     // At most maxLength characters (0: any number), only these (empty: any).
     void setInputRestrictions (int maxLength, const String& allowed = {}) { limit = maxLength; allowedChars = allowed; }
-    void setJustification (int j);   // draw::Justify; topLeft at first, as JUCE's
+    void setJustification (int j);   // draw::Justify; topLeft at first
     int getJustificationType() const { return justify; }
     void setFont (draw::Font);
     draw::Font getFont() const;
@@ -65,7 +61,7 @@ public:
     void setCaretVisible (bool);
     void setScrollToShowCursor (bool b) { keepCaretSeen = b; }
     void setKeyboardType (bool numbers) { numbersPad = numbers; }   // a keyboard for numbers, where the system has one
-    struct Border { int top = 1, left = 1, bottom = 1, right = 3; };   // JUCE's BorderSize { 1, 1, 1, 3 }
+    struct Border { int top = 1, left = 1, bottom = 1, right = 3; };
     void setBorder (Border b) { border = b; resized(); }
     Border getBorder() const { return border; }
     void setIndents (int left, int top);
@@ -90,7 +86,7 @@ public:
 
     std::function<void()> onTextChange, onReturnKey, onEscapeKey, onFocusLost;
 
-    // The caret, and what's chosen (JUCE's highlighted region).
+    // The caret, and what's chosen (highlighted).
     int getCaretPosition() const { return caretPos; }
     void setCaretPosition (int);
     void moveCaretToEnd() { setCaretPosition (count); }
@@ -105,7 +101,7 @@ public:
     int getTextIndexAt (draw::Point) const;
     bool caretShown() const { return blink.shown; }   // blinking: drawn now
 
-    // JUCE's key functions (TextEditorKeyMapper's targets).
+    // What the keys do (keyFunction); one line, so up and down go to its ends.
     bool moveCaretLeft (bool wholeWords, bool selecting);
     bool moveCaretRight (bool wholeWords, bool selecting);
     bool moveCaretUp (bool selecting) { return moveCaretToStartOfLine (selecting); }
@@ -142,7 +138,7 @@ public:
     void focusLost() override;
     void enablementChanged() override { repaint(); }
     void themeChanged() override { relayOut(); }
-    String heardHelp() const override { return getTooltip(); }   // JUCE's editor says its tip
+    String heardHelp() const override { return getTooltip(); }   // its tip, heard as help
 
     // TextInput: the system's typing and a screen reader.
     bool takesTyping() const override { return ! readOnlyNow; }
@@ -182,10 +178,10 @@ private:
     int caretPos = 0;
     Range chosen;
     enum class Dragging { notDragging, start, end } dragType = Dragging::notDragging;
-    int viewX = 0, viewY = 0;   // how far its words are scrolled (JUCE's view position)
-    int holderWidth = 0;        // its words' width with its indents (JUCE's text holder)
+    int viewX = 0, viewY = 0;   // how far its words are scrolled
+    int holderWidth = 0;        // its words' width with its indents
 
-    // Undo: JUCE's UndoManager of inserts and removes, in steps.
+    // Undo: inserts and removes, in steps.
     struct Edit
     {
         bool insert = true;
@@ -197,7 +193,7 @@ private:
     std::vector<Edit> current;
     double lastTransaction = 0;   // seconds
 
-    // The caret's blinking (JUCE's CaretComponent): shown, hidden, every 380 ms.
+    // The caret's blinking: shown, hidden, every 380 ms.
     struct Blink : Timer
     {
         explicit Blink (TextBox& b) : box (b) {}
@@ -240,6 +236,10 @@ private:
     int findWordBreakBefore (int) const;
     void showMenu();
     bool caretShouldShow() const;
+    draw::Point textOrigin() const;
+    std::optional<bool> keyFunction (const Key&);
+    bool clicksPlaceCaret() const;
+    bool menuClick (const Mouse&) const;
 };
 
 } // namespace kf::ui

@@ -1355,3 +1355,7 @@ typed 0.078 ms, JUCE's 0.102 ms. With the question window Kalibre's own
   moves one table, a row's choice told by one function; the plain look's
   notes reworded. Its tests, the drawn Open and Save panel's and the
   browser's pass unchanged.
+- 21 December 2026 (0201, step 9): the text box written again: where its
+  line starts one function (`textOrigin`), its keys' functions one of their
+  own (`keyFunction`), moving by words by the kind of character, its menu a
+  list, its notes in its own words. Its tests pass unchanged.
