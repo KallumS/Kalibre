@@ -1,7 +1,6 @@
-// kf::app on Windows (decision 0199, layer 7, piece 7): a hidden window for
-// posted messages and the system's message pump, as JUCE's
-// juce_Messaging_windows.cpp and juce_HiddenMessageWindow_windows.h, step for
-// step. docs/framework/app.md.
+// kf::app on Windows (decision 0199, layer 7, piece 7; written again for Kalibre, 0201): a
+// hidden window that kf's messages are posted to, and the system's message pump.
+// docs/framework/app.md.
 #include "App.h"
 
 #ifndef NOMINMAX
@@ -10,7 +9,6 @@
 #ifndef WIN32_LEAN_AND_MEAN
  #define WIN32_LEAN_AND_MEAN
 #endif
-#include <utility>
 #include <windows.h>
 #include <ole2.h>
 
@@ -18,145 +16,157 @@
 #include <chrono>
 #include <string>
 #include <thread>
+#include <utility>
 #include <vector>
 
 namespace kf::app
 {
 namespace
 {
-constexpr UINT customMessageID = WM_USER + 123;            // JUCE's
-constexpr ULONG_PTR broadcastMagicNumber = 0xc403;         // JUCE's
+constexpr UINT messagesWaiting = WM_USER + 123;          // posted to the hidden window
+constexpr ULONG_PTR fromAnotherCopy = 0xc403;            // a WM_COPYDATA's mark: a second copy's line
 constexpr const wchar_t* className = L"KalibreAppMessages";
 
-HWND messageWindow = nullptr;
-std::atomic<bool> quitReceived { false };                  // JUCE's QuitMessage arrived
+HWND hiddenWindow = nullptr;
+std::atomic<bool> quitCame { false };
 
 std::wstring wide (const String& s)
 {
-    const std::string u = s.toStdString();
-    std::wstring w ((size_t) MultiByteToWideChar (CP_UTF8, 0, u.data(), (int) u.size(), nullptr, 0), L'\0');
-    if (! w.empty()) MultiByteToWideChar (CP_UTF8, 0, u.data(), (int) u.size(), w.data(), (int) w.size());
+    const std::string utf8 = s.toStdString();
+    std::wstring w ((size_t) MultiByteToWideChar (CP_UTF8, 0, utf8.data(), (int) utf8.size(), nullptr, 0), L'\0');
+    if (! w.empty()) MultiByteToWideChar (CP_UTF8, 0, utf8.data(), (int) utf8.size(), w.data(), (int) w.size());
     return w;
 }
 
+// Wide text as kf's; a length of -1: to its zero (which isn't kept).
 String narrow (const wchar_t* w, int length)
 {
-    const int n = WideCharToMultiByte (CP_UTF8, 0, w, length, nullptr, 0, nullptr, nullptr);
-    std::string u ((size_t) (n > 0 ? n : 0), '\0');
-    if (n > 0) WideCharToMultiByte (CP_UTF8, 0, w, length, u.data(), n, nullptr, nullptr);
-    if (length < 0 && ! u.empty() && u.back() == '\0') u.pop_back();   // the terminator counted with the rest
-    return String (u);
+    const int bytes = WideCharToMultiByte (CP_UTF8, 0, w, length, nullptr, 0, nullptr, nullptr);
+    std::string utf8 ((size_t) (bytes > 0 ? bytes : 0), '\0');
+    if (bytes > 0) WideCharToMultiByte (CP_UTF8, 0, w, length, utf8.data(), bytes, nullptr, nullptr);
+    if (length < 0 && ! utf8.empty() && utf8.back() == '\0') utf8.pop_back();
+    return String (utf8);
 }
 
-// The window's title: what a second copy looks for (tied to the folders, App.cpp).
-std::wstring windowTitle() { return wide (detail::broadcastName()); }
+// The hidden window's title once this copy is the first: what a second copy looks for.
+std::wstring firstCopysTitle() { return wide (detail::broadcastName()); }
 
-void dispatchMessages()
+// Every message waiting, at once.
+void runWaiting()
 {
-    std::vector<std::shared_ptr<detail::Item>> items;
-    detail::takeAll (items);
-    for (auto& item : items) detail::runItem (*item);
+    std::vector<std::shared_ptr<detail::Item>> waiting;
+    detail::takeAll (waiting);
+    for (auto& item : waiting) detail::runItem (*item);
 }
 
-LRESULT CALLBACK messageWndProc (HWND h, UINT message, WPARAM wParam, LPARAM lParam)
+LRESULT CALLBACK hiddenWindowProc (HWND h, UINT message, WPARAM wParam, LPARAM lParam)
 {
-    if (h == messageWindow)
+    if (h == hiddenWindow && message == messagesWaiting)
     {
-        if (message == customMessageID) { dispatchMessages(); return 0; }
-        if (message == WM_COPYDATA)
+        runWaiting();
+        return 0;
+    }
+    if (h == hiddenWindow && message == WM_COPYDATA)
+    {
+        const auto* data = reinterpret_cast<const COPYDATASTRUCT*> (lParam);
+        if (data != nullptr && data->dwData == fromAnotherCopy && data->cbData > 0)
         {
-            const auto* data = reinterpret_cast<const COPYDATASTRUCT*> (lParam);
-            if (data != nullptr && data->dwData == broadcastMagicNumber && data->cbData > 0)
-            {
-                const String text = String::fromUTF8 ((const char*) data->lpData, (int) data->cbData);
-                messages::post ([text] { detail::handOn (text); });   // as JUCE's BroadcastMessage: after what's queued
-            }
-            return 0;
+            const auto line = String::fromUTF8 ((const char*) data->lpData, (int) data->cbData);
+            messages::post ([line] { detail::handOn (line); });   // after what's waiting
         }
+        return 0;
     }
     return DefWindowProcW (h, message, wParam, lParam);
 }
 
-// One of Kalibre's own windows (Window.cpp's classes), or this hidden one.
-bool isKalibreWindow (HWND h)
+// One of Kalibre's own windows (their classes' names begin so), this hidden one among them.
+bool isKalibres (HWND h)
 {
     wchar_t name[64] = {};
     if (h == nullptr || GetClassNameW (h, name, 63) == 0) return false;
     return std::wstring (name).rfind (L"Kalibre", 0) == 0;
 }
 
-// JUCE's dispatchNextMessage: one of the system's messages, or kf's, or Quit.
-bool dispatchNextMessage (bool returnIfNoPendingMessages)
+// One of the system's messages, kf's, or Quit; false if none waited and that was asked.
+bool handleNext (bool onlyIfWaiting)
 {
     MSG m;
-    if (returnIfNoPendingMessages && ! PeekMessageW (&m, nullptr, 0, 0, PM_NOREMOVE)) return false;
-    if (GetMessageW (&m, nullptr, 0, 0) >= 0)
+    if (onlyIfWaiting && ! PeekMessageW (&m, nullptr, 0, 0, PM_NOREMOVE)) return false;
+    if (GetMessageW (&m, nullptr, 0, 0) < 0) return true;   // (an error: nothing to do)
+    if (m.message == messagesWaiting && m.hwnd == hiddenWindow)
     {
-        if (m.message == customMessageID && m.hwnd == messageWindow)
-            dispatchMessages();
-        else if (m.message == WM_QUIT)
+        runWaiting();
+    }
+    else if (m.message == WM_QUIT)
+    {
+        if (auto* app = current()) app->systemRequestedQuit();
+    }
+    else
+    {
+        // A click in a plug-in's own window gives it the keys, if Kalibre's had them.
+        if ((m.message == WM_LBUTTONDOWN || m.message == WM_RBUTTONDOWN) && ! isKalibres (m.hwnd))
         {
-            if (auto* app = current()) app->systemRequestedQuit();
+            const auto focus = GetFocus();
+            if (focus == nullptr || isKalibres (focus)) SetFocus (m.hwnd);
         }
-        else
-        {
-            // A click in a plug-in's own window takes the keys from Kalibre's (JUCE's way).
-            if ((m.message == WM_LBUTTONDOWN || m.message == WM_RBUTTONDOWN) && ! isKalibreWindow (m.hwnd))
-            {
-                const auto focus = GetFocus();
-                if (focus == nullptr || isKalibreWindow (focus)) SetFocus (m.hwnd);
-            }
-            TranslateMessage (&m);
-            DispatchMessageW (&m);
-        }
+        TranslateMessage (&m);
+        DispatchMessageW (&m);
     }
     return true;
 }
 
-struct QuitItem final : detail::Item
+struct QuitHere final : detail::Item
 {
-    void run() override { quitReceived = true; }
+    void run() override { quitCame = true; }
 };
 
-BOOL CALLBACK findOthers (HWND h, LPARAM list)
+// Every window titled as the first copy's hidden one, but this copy's own.
+BOOL CALLBACK collectFirstCopies (HWND h, LPARAM into)
 {
-    if (h != messageWindow)
-    {
-        wchar_t title[128] = {};
-        GetWindowTextW (h, title, 127);
-        if (windowTitle() == title) reinterpret_cast<std::vector<HWND>*> (list)->push_back (h);
-    }
+    if (h == hiddenWindow) return TRUE;
+    wchar_t title[128] = {};
+    GetWindowTextW (h, title, 127);
+    if (firstCopysTitle() == title) reinterpret_cast<std::vector<HWND>*> (into)->push_back (h);
     return TRUE;
+}
+
+void runLoop (int milliseconds)   // < 0: until quit
+{
+    const auto until = std::chrono::steady_clock::now() + std::chrono::milliseconds (milliseconds);
+    while (! quitCame)
+    {
+        if (! handleNext (milliseconds >= 0)) std::this_thread::sleep_for (std::chrono::milliseconds (1));
+        if (milliseconds >= 0 && std::chrono::steady_clock::now() >= until) break;
+    }
 }
 } // namespace
 
 void system::start (int, const char*[])
 {
-    // Started once: a second start changes nothing, as JUCE's ScopedJuceInitialiser_GUI
-    // (numScopedInitInstances), so a test on Kalibre's own loop needn't know who began it.
+    // Once: a second start changes nothing, so a test needn't know who began the loop.
     static bool started = false;
     if (std::exchange (started, true)) return;
-    (void) OleInitialize (nullptr);   // as JUCE's doPlatformSpecificInitialisation
+    (void) OleInitialize (nullptr);   // for drag and drop and the clipboard
     WNDCLASSEXW c {};
     c.cbSize = sizeof (c);
-    c.lpfnWndProc = messageWndProc;
+    c.lpfnWndProc = hiddenWindowProc;
     c.hInstance = GetModuleHandleW (nullptr);
     c.lpszClassName = className;
     RegisterClassExW (&c);
-    // A hidden top-level window (not a message-only one: a second copy finds it by its
-    // title, given once this copy holds the lock: listenForBroadcasts).
-    messageWindow = CreateWindowExW (0, className, L"", 0, 0, 0, 0, 0, nullptr, nullptr, c.hInstance, nullptr);
+    // A top-level window never shown (not a message-only one, which a second copy couldn't
+    // find by its title; it's given one in listenForBroadcasts).
+    hiddenWindow = CreateWindowExW (0, className, L"", 0, 0, 0, 0, 0, nullptr, nullptr, c.hInstance, nullptr);
 }
 
-// JUCE's: Windows' own command line, after the program's name, its spaces skipped.
+// Windows' own command line, after the program's name (which may be in quotes) and the
+// spaces after it.
 String system::commandLine (int, const char*[])
 {
     const wchar_t* line = GetCommandLineW();
-    bool inQuotes = false;
-    for (; *line != 0; ++line)
+    for (bool quoted = false; *line != 0; ++line)
     {
-        if (*line == L'"') inQuotes = ! inQuotes;
-        else if (*line == L' ' && ! inQuotes) break;
+        if (*line == L'"') quoted = ! quoted;
+        else if (*line == L' ' && ! quoted) break;
     }
     while (*line == L' ' || *line == L'\t') ++line;
     return narrow (line, -1).trimEnd();
@@ -164,55 +174,45 @@ String system::commandLine (int, const char*[])
 
 void system::wake()
 {
-    if (messageWindow != nullptr) PostMessageW (messageWindow, customMessageID, 0, 0);
+    if (hiddenWindow != nullptr) PostMessageW (hiddenWindow, messagesWaiting, 0, 0);
 }
 
-void system::runUntilQuit()
-{
-    while (! quitReceived)
-        if (! dispatchNextMessage (false)) std::this_thread::sleep_for (std::chrono::milliseconds (1));
-}
+void system::runUntilQuit() { runLoop (-1); }
+void system::runFor (int milliseconds) { runLoop (milliseconds); }
 
-void system::runFor (int milliseconds)
-{
-    const auto end = std::chrono::steady_clock::now() + std::chrono::milliseconds (milliseconds);
-    while (! quitReceived)
-    {
-        if (! dispatchNextMessage (milliseconds >= 0)) std::this_thread::sleep_for (std::chrono::milliseconds (1));
-        if (milliseconds >= 0 && std::chrono::steady_clock::now() >= end) break;
-    }
-}
-
-// JUCE's stopDispatchLoop: a quit message after what's queued.
+// Quit after what's waiting.
 void system::stop()
 {
-    if (detail::push (std::make_shared<QuitItem>())) wake();
+    if (detail::push (std::make_shared<QuitHere>())) wake();
 }
 
-void setDockIconVisible (bool) {}
-void system::unstop() { quitReceived = false; }
+void system::unstop() { quitCame = false; }
 
 bool system::watch (int, std::function<void (int)>) { return false; }
 void system::unwatch (int) {}
 
+void setDockIconVisible (bool) {}
+
+// A second copy to the first: its line copied to each first copy's hidden window, the
+// last found first.
 void detail::broadcast (const String& message)
 {
-    std::vector<HWND> others;
-    EnumWindows (findOthers, (LPARAM) &others);
+    std::vector<HWND> firsts;
+    EnumWindows (collectFirstCopies, (LPARAM) &firsts);
     const std::string bytes = message.toStdString();
-    for (auto it = others.rbegin(); it != others.rend(); ++it)
+    for (auto it = firsts.rbegin(); it != firsts.rend(); ++it)
     {
         COPYDATASTRUCT data {};
-        data.dwData = broadcastMagicNumber;
+        data.dwData = fromAnotherCopy;
         data.cbData = (DWORD) bytes.size();
         data.lpData = (void*) bytes.data();
-        DWORD_PTR result = 0;
-        SendMessageTimeoutW (*it, WM_COPYDATA, (WPARAM) messageWindow, (LPARAM) &data, SMTO_BLOCK | SMTO_ABORTIFHUNG, 8000, &result);
+        DWORD_PTR answer = 0;
+        SendMessageTimeoutW (*it, WM_COPYDATA, (WPARAM) hiddenWindow, (LPARAM) &data, SMTO_BLOCK | SMTO_ABORTIFHUNG, 8000, &answer);
     }
 }
 
 void detail::listenForBroadcasts()
 {
-    if (messageWindow != nullptr) SetWindowTextW (messageWindow, windowTitle().c_str());   // found by a second copy from now on
+    if (hiddenWindow != nullptr) SetWindowTextW (hiddenWindow, firstCopysTitle().c_str());   // found from now on
 }
 } // namespace kf::app

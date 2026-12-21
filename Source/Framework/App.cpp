@@ -1,7 +1,6 @@
-// kf::app (decision 0199, layer 7, piece 7): what every system shares. JUCE's
-// JUCEApplicationBase (juce_ApplicationBase.cpp) and the order of its
-// MessageManager's posting, step for step; each system's loop is in AppMac.mm,
-// AppWin.cpp and AppLinux.cpp. docs/framework/app.md.
+// kf::app (decision 0199, layer 7, piece 7; written again for Kalibre, 0201): what every
+// system shares, the queue of what's posted, the app's start and end, and one Kalibre at a
+// time. Each system's loop is in AppMac.mm, AppWin.cpp and AppLinux.cpp. docs/framework/app.md.
 #include "App.h"
 
 #include "BuiltFor.h"
@@ -9,9 +8,9 @@
 
 #include <atomic>
 #include <cerrno>
-#include <string>
 #include <exception>
 #include <mutex>
+#include <string>
 #include <thread>
 #include <vector>
 
@@ -29,44 +28,92 @@ namespace kf::app
 {
 namespace
 {
-std::atomic<Application*> instance { nullptr };
+std::atomic<Application*> theApp { nullptr };
 std::atomic<bool> quitting { false };
 
-// The queue every system's loop runs. As JUCE's: a list under a lock, the
-// system told once until it has emptied it (Linux's socketSignalled, Windows'
-// posted message; the Mac's run-loop source is told every time, as JUCE's is).
-struct Queue
+//==============================================================================
+// What's posted, in order, under a lock. The system's loop is told when the first goes in,
+// and not again until it has taken the queue dry (Linux's byte, Windows' message; the Mac
+// tells its run-loop source each time all the same).
+class Queue
 {
+public:
+    Queue() { items.reserve (1024); }
+
+    bool push (std::shared_ptr<detail::Item> item)
+    {
+        const std::lock_guard<std::mutex> l (lock);
+        items.push_back (std::move (item));
+        return ! std::exchange (told, true);
+    }
+
+    std::shared_ptr<detail::Item> pop (bool* drained)
+    {
+        const std::lock_guard<std::mutex> l (lock);
+        std::shared_ptr<detail::Item> item;
+        if (next < items.size()) item = std::move (items[next++]);
+        const bool dry = next >= items.size();
+        if (drained != nullptr) *drained = dry && told;
+        if (dry)
+        {
+            items.clear();   // its room kept: nothing made next time
+            next = 0;
+            told = false;
+        }
+        return item;
+    }
+
+    bool empty()
+    {
+        const std::lock_guard<std::mutex> l (lock);
+        return next >= items.size();
+    }
+
+    void takeAll (std::vector<std::shared_ptr<detail::Item>>& into)
+    {
+        const std::lock_guard<std::mutex> l (lock);
+        into.assign (std::make_move_iterator (items.begin() + (std::ptrdiff_t) next), std::make_move_iterator (items.end()));
+        items.clear();
+        next = 0;
+        told = false;
+    }
+
+private:
     std::mutex lock;
     std::vector<std::shared_ptr<detail::Item>> items;
-    size_t next = 0;   // items before it have run
-    bool signalled = false;
+    size_t next = 0;   // those before it have been taken
+    bool told = false;
 };
 
 Queue& queue()
 {
-    static auto* q = [] { auto* made = new Queue(); made->items.reserve (1024); return made; }();   // never deleted: a thread may post as the program ends
+    static auto* const q = new Queue();   // never deleted: a thread may post as the program ends
     return *q;
 }
 
-struct FunctionItem final : detail::Item
+struct Call final : detail::Item
 {
-    explicit FunctionItem (std::function<void()> f) : function (std::move (f)) {}
+    explicit Call (std::function<void()> f) : function (std::move (f)) {}
+    void run() override
+    {
+        if (function) function();
+    }
     std::function<void()> function;
-    void run() override { if (function) function(); }
 };
 
-// One message made once and posted again (an AsyncUpdater's): nothing made each time.
-struct Prepared final : messages::Prepared
+bool postItem (std::shared_ptr<detail::Item> item)
 {
-    explicit Prepared (std::function<void()> f) : item (std::make_shared<FunctionItem> (std::move (f))) {}
-    std::shared_ptr<FunctionItem> item;
-    bool post() override
-    {
-        if (quitting) return false;
-        if (detail::push (item)) system::wake();
-        return true;
-    }
+    if (quitting) return false;   // once quit is asked, nothing more is taken
+    if (detail::push (std::move (item))) system::wake();
+    return true;
+}
+
+// A message made once and posted again and again (an AsyncUpdater's).
+struct Reused final : messages::Prepared
+{
+    explicit Reused (std::function<void()> f) : call (std::make_shared<Call> (std::move (f))) {}
+    bool post() override { return postItem (call); }
+    std::shared_ptr<Call> call;
 };
 
 std::atomic<std::thread::id>& messageThread()
@@ -77,51 +124,53 @@ std::atomic<std::thread::id>& messageThread()
 
 struct SystemLoop final : messages::Loop
 {
-    bool post (std::function<void()> f) override
-    {
-        if (quitting) return false;   // as JUCE's MessageBase::post once quit was asked
-        if (detail::push (std::make_shared<FunctionItem> (std::move (f)))) system::wake();
-        return true;
-    }
+    bool post (std::function<void()> f) override { return postItem (std::make_shared<Call> (std::move (f))); }
     bool isMessageThread() override { return messageThread().load() == std::this_thread::get_id(); }
     void runDispatchLoopUntil (int milliseconds) override { system::runFor (milliseconds); }
-    std::unique_ptr<messages::Prepared> prepare (std::function<void()> f) override { return std::make_unique<Prepared> (std::move (f)); }
+    std::unique_ptr<messages::Prepared> prepare (std::function<void()> f) override { return std::make_unique<Reused> (std::move (f)); }
     bool watch (int descriptor, std::function<void (int)> ready) override { return system::watch (descriptor, std::move (ready)); }
     void unwatch (int descriptor) override { system::unwatch (descriptor); }
 };
 
 //==============================================================================
-// One at a time: a lock on a file in Kalibre's own folder, held for the app's life.
-struct Lock
+// One Kalibre at a time: a file in Kalibre's own folder, locked for the app's life. Where
+// it can't be opened, or the disk can't lock, this copy counts as the first.
+class OneAtATime
 {
-    explicit Lock (const File& f)
+public:
+    explicit OneAtATime (const File& f)
     {
         f.create();
        #if KF_WINDOWS
-        const std::string u = f.getFullPathName().toStdString();
-        std::wstring w ((size_t) MultiByteToWideChar (CP_UTF8, 0, u.data(), (int) u.size(), nullptr, 0), L'\0');
-        if (! w.empty()) MultiByteToWideChar (CP_UTF8, 0, u.data(), (int) u.size(), w.data(), (int) w.size());
-        handle = CreateFileW (w.c_str(), GENERIC_READ | GENERIC_WRITE, 0, nullptr,
+        const std::string utf8 = f.getFullPathName().toStdString();
+        std::wstring path ((size_t) MultiByteToWideChar (CP_UTF8, 0, utf8.data(), (int) utf8.size(), nullptr, 0), L'\0');
+        if (! path.empty()) MultiByteToWideChar (CP_UTF8, 0, utf8.data(), (int) utf8.size(), path.data(), (int) path.size());
+        handle = CreateFileW (path.c_str(), GENERIC_READ | GENERIC_WRITE, 0 /* shared with no one */, nullptr,
                               OPEN_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
-        held = handle != INVALID_HANDLE_VALUE;
+        first = handle != INVALID_HANDLE_VALUE;
        #else
         descriptor = ::open (f.getFullPathName().toRawUTF8(), O_RDWR);
-        if (descriptor < 0) { held = true; return; }   // no file to lock: as JUCE, not a second copy
-        struct flock fl {};
-        fl.l_whence = SEEK_SET;
-        fl.l_type = F_WRLCK;
-        for (;;)
+        if (descriptor < 0)
         {
-            if (fcntl (descriptor, F_SETLK, &fl) >= 0) { held = true; return; }
-            if (errno == EINTR) continue;
-            if (errno == EBADF || errno == ENOTSUP) { held = true; return; }   // a file system that can't lock
-            break;
+            first = true;
+            return;
         }
-        ::close (descriptor);
-        descriptor = -1;
+        struct flock whole {};
+        whole.l_whence = SEEK_SET;
+        whole.l_type = F_WRLCK;
+        int answer;
+        do answer = fcntl (descriptor, F_SETLK, &whole);
+        while (answer < 0 && errno == EINTR);
+        first = answer >= 0 || errno == EBADF || errno == ENOTSUP;
+        if (answer < 0 && ! first)
+        {
+            ::close (descriptor);
+            descriptor = -1;
+        }
        #endif
     }
-    ~Lock()
+
+    ~OneAtATime()
     {
        #if KF_WINDOWS
         if (handle != INVALID_HANDLE_VALUE) CloseHandle (handle);
@@ -129,7 +178,10 @@ struct Lock
         if (descriptor >= 0) ::close (descriptor);
        #endif
     }
-    bool held = false;
+
+    bool first = false;
+
+private:
    #if KF_WINDOWS
     HANDLE handle = INVALID_HANDLE_VALUE;
    #else
@@ -137,15 +189,17 @@ struct Lock
    #endif
 };
 
-std::unique_ptr<Lock> held;
-String lockName;   // the app's name, the prefix of what a second copy hands on
+std::unique_ptr<OneAtATime> lockHeld;
+String appName;   // what a second copy's message starts with
+
+File lockFile() { return folders::support().getChildFile (appName + ".lock"); }
 } // namespace
 
 //==============================================================================
 void Application::systemRequestedQuit() { quit(); }
 void Application::anotherInstanceStarted (const String&) {}
 
-Application* current() { return instance.load(); }
+Application* current() { return theApp.load(); }
 bool isQuitting() { return quitting.load(); }
 
 void quit()
@@ -156,88 +210,43 @@ void quit()
 
 String joinedArguments (int argc, const char* argv[])
 {
-    String s;
+    String line;
     for (int i = 1; i < argc; ++i)
     {
-        const String arg = String::fromUTF8 (argv[i]);
-        const auto first = arg.trimStart();
-        const bool isQuoted = first.startsWith ("\"") || first.startsWith ("'");   // JUCE's isQuotedString
-        s += (arg.containsChar (' ') && ! isQuoted ? arg.quoted ('"') : arg) + " ";
+        const auto arg = String::fromUTF8 (argv[i]);
+        const auto start = arg.trimStart();
+        const bool quotedAlready = start.startsWith ("\"") || start.startsWith ("'");
+        line += (arg.containsChar (' ') && ! quotedAlready ? arg.quoted ('"') : arg) + " ";
     }
-    return s.trim();
+    return line.trim();
 }
 
-String detail::broadcastName()
-{
-    // Tied to the lock's file, so two copies with different folders (a test's) never meet.
-    return "kf_app_" + String::toHexString (folders::support().getChildFile (lockName + ".lock").getFullPathName().hashCode64());
-}
+// Named after the lock's file, so two copies with different folders (a test's) never meet.
+String detail::broadcastName() { return "kf_app_" + String::toHexString (lockFile().getFullPathName().hashCode64()); }
 
 void detail::handOn (const String& message)
 {
-    auto* app = instance.load();
-    if (app != nullptr && message.startsWith (lockName + "/"))
-        app->anotherInstanceStarted (message.substring (lockName.length() + 1));
+    auto* app = theApp.load();
+    if (app != nullptr && message.startsWith (appName + "/"))
+        app->anotherInstanceStarted (message.substring (appName.length() + 1));
 }
 
 //==============================================================================
-bool detail::push (std::shared_ptr<Item> item)
-{
-    auto& q = queue();
-    const std::lock_guard<std::mutex> l (q.lock);
-    q.items.push_back (std::move (item));
-    return ! std::exchange (q.signalled, true);
-}
-
-std::shared_ptr<detail::Item> detail::pop (bool* drained)
-{
-    auto& q = queue();
-    const std::lock_guard<std::mutex> l (q.lock);
-    if (drained != nullptr) *drained = false;
-    if (q.next >= q.items.size())
-    {
-        if (drained != nullptr) *drained = q.signalled;
-        q.signalled = false;
-        return nullptr;
-    }
-    auto item = std::move (q.items[q.next++]);
-    if (q.next >= q.items.size())
-    {
-        q.items.clear();   // keeps its room: nothing made the next time
-        q.next = 0;
-        if (drained != nullptr) *drained = q.signalled;
-        q.signalled = false;
-    }
-    return item;
-}
-
-bool detail::empty()
-{
-    auto& q = queue();
-    const std::lock_guard<std::mutex> l (q.lock);
-    return q.next >= q.items.size();
-}
-
-void detail::takeAll (std::vector<std::shared_ptr<Item>>& out)
-{
-    auto& q = queue();
-    const std::lock_guard<std::mutex> l (q.lock);
-    out.assign (std::make_move_iterator (q.items.begin() + (std::ptrdiff_t) q.next), std::make_move_iterator (q.items.end()));
-    q.items.clear();
-    q.next = 0;
-    q.signalled = false;
-}
+bool detail::push (std::shared_ptr<Item> item) { return queue().push (std::move (item)); }
+std::shared_ptr<detail::Item> detail::pop (bool* drained) { return queue().pop (drained); }
+bool detail::empty() { return queue().empty(); }
+void detail::takeAll (std::vector<std::shared_ptr<Item>>& into) { queue().takeAll (into); }
 
 void detail::runItem (Item& item)
 {
     try { item.run(); }
-    catch (...) {}   // as JUCE's JUCE_CATCH_EXCEPTION: the loop goes on
+    catch (...) {}   // a message that throws: the loop goes on
 }
 
 //==============================================================================
 messages::Loop& system::loop()
 {
-    static auto* l = new SystemLoop();   // never deleted, as JUCE's queue outlives the posts
+    static auto* const l = new SystemLoop();   // never deleted, as the queue isn't
     return *l;
 }
 
@@ -254,61 +263,60 @@ int run (std::function<std::unique_ptr<Application>()> make, int argc, const cha
 {
     useSystemLoop (argc, argv);
     auto app = make();
-    instance = app.get();
-    lockName = app->getApplicationName();
-
-    // JUCE's initialiseApp: a second copy hands its command line on and ends.
+    theApp = app.get();
+    appName = app->getApplicationName();
     if (! app->moreThanOneInstanceAllowed())
     {
-        held = std::make_unique<Lock> (folders::support().getChildFile (lockName + ".lock"));
-        if (! held->held)
+        lockHeld = std::make_unique<OneAtATime> (lockFile());
+        if (! lockHeld->first)   // a second copy: its command line to the first, and gone
         {
-            detail::broadcast (lockName + "/" + system::commandLine (argc, argv));
-            held.reset();
-            instance = nullptr;
+            detail::broadcast (appName + "/" + system::commandLine (argc, argv));
+            lockHeld.reset();
+            theApp = nullptr;
             return 0;
         }
     }
     app->initialise (system::commandLine (argc, argv));
     if (! quitting)
     {
-        if (held != nullptr) detail::listenForBroadcasts();
+        if (lockHeld != nullptr) detail::listenForBroadcasts();
         system::runUntilQuit();
     }
     return detail::finish();
 }
 
+int detail::finish()
+{
+    static std::atomic<bool> finished { false };
+    if (finished.exchange (true)) return 0;
+    if (auto* app = theApp.load())
+    {
+        try { app->shutdown(); }
+        catch (...) {}
+    }
+    theApp = nullptr;
+    lockHeld.reset();
+    return 0;
+}
+
 void detail::forTests (Application* a, const String& name)
 {
-    instance = a;
-    lockName = name;
+    theApp = a;
+    appName = name;
 }
 
 bool detail::lockForTests()
 {
-    held = std::make_unique<Lock> (folders::support().getChildFile (lockName + ".lock"));
-    if (! held->held) held.reset();
-    return held != nullptr;
+    lockHeld = std::make_unique<OneAtATime> (lockFile());
+    if (! lockHeld->first) lockHeld.reset();
+    return lockHeld != nullptr;
 }
 
-void detail::releaseForTests() { held.reset(); }
+void detail::releaseForTests() { lockHeld.reset(); }
 
 void detail::unquitForTests()
 {
     quitting = false;
     system::unstop();
-}
-
-int detail::finish()
-{
-    static std::atomic<bool> done { false };
-    if (done.exchange (true)) return 0;
-    if (auto* app = instance.load())
-    {
-        try { app->shutdown(); } catch (...) {}
-    }
-    instance = nullptr;
-    held.reset();
-    return 0;
 }
 } // namespace kf::app

@@ -1,29 +1,26 @@
 /*
     kf::app - Kalibre's own application: its start, its message loop on each
-    system, quitting, and one Kalibre at a time (decision 0199, layer 7, piece 7),
-    in place of JUCE's JUCEApplication and MessageManager.
-    docs/framework/app.md explains it in full.
+    system, quitting, and one Kalibre at a time (decision 0199, layer 7, piece 7;
+    written again for Kalibre, 0201). docs/framework/app.md explains it in full.
 
     kf::app::run makes the application, gives kf's messages and timers the
     system's own loop (kf::messages::setLoop), calls initialise, runs the loop
-    until quit() and then calls shutdown, as JUCE's JUCEApplicationBase::main
-    did, step for step:
+    until quit(), and then calls shutdown:
 
     - the Mac: NSApplication and its delegate (Quit from the Dock or the menu
       asks systemRequestedQuit; files opened from the Finder come to
-      anotherInstanceStarted), messages through a run-loop source, four at a
-      time, as JUCE's MessageQueue;
+      anotherInstanceStarted), messages through a source of the main run loop,
+      four at a time, so the system's own events come between;
     - Windows: a hidden window for posted messages and the system's message
-      pump, WM_QUIT asking systemRequestedQuit, as JUCE's InternalMessageQueue;
+      pump, WM_QUIT asking systemRequestedQuit;
     - Linux: a loop polling what's watched (the messages' own socket pair, and
-      any watchFile), as JUCE's InternalRunLoop; Ctrl+C quits.
+      any watchFile); Ctrl+C quits.
 
     One at a time (moreThanOneInstanceAllowed false): a lock file in Kalibre's
-    own folder (kf::folders, so a test's copy never meets the musician's); the
-    second copy hands its command line to the first and ends, on the Mac by a
+    own folder (kf::folders, so a test's copy never meets the musician's). A
+    second copy hands its command line to the first and ends: on the Mac by a
     distributed notification, on Windows by WM_COPYDATA to the first's hidden
-    window, as JUCE's. On Linux the second copy ends with nothing handed on,
-    as JUCE's (its broadcast was never written).
+    window. On Linux the second copy just ends, handing nothing on.
 
     Not for the plug-in scanner's helper, a plug-in apart's helper or the MCP
     bridge: they never start the app.
@@ -48,9 +45,8 @@ public:
     virtual String getApplicationName() = 0;
     virtual bool moreThanOneInstanceAllowed() { return true; }
 
-    // The command line as JUCE gave it: the arguments joined by spaces, each
-    // with a space in it in quotes (on Windows, the system's own line after the
-    // program's name).
+    // The command line: the arguments joined by spaces, each with a space in it
+    // in quotes (on Windows, the system's own line after the program's name).
     virtual void initialise (const String& commandLine) = 0;
     virtual void shutdown() = 0;
 
@@ -71,17 +67,16 @@ void quit();
 bool isQuitting();
 Application* current();
 
-// The arguments joined as JUCE's getCommandLineParameters joins them.
+// The arguments joined by spaces, each with a space in it (and not already
+// quoted) in quotes.
 String joinedArguments (int argc, const char* argv[]);
 
 // A program with no Application (a helper: the plug-in scanner's, a plug-in
 // apart's): kf's messages and timers on the system's own loop from now on, the
 // calling thread the message thread; it runs with kf::messages::runDispatchLoopUntil.
-// (JUCE's ScopedJuceInitialiser_GUI and the program's own loop, before.)
 void useSystemLoop (int argc, const char* argv[]);
 
-// The Mac's Dock icon shown or not (a helper's isn't), as JUCE's
-// Process::setDockIconVisible; nothing elsewhere.
+// The Mac's Dock icon shown or not (a helper's isn't); nothing elsewhere.
 void setDockIconVisible (bool);
 
 //==============================================================================
@@ -101,7 +96,7 @@ namespace system
     String commandLine (int argc, const char* argv[]);
     // Runs the loop until quit() (the app's whole life).
     void runUntilQuit();
-    // Runs it for this long (JUCE's runDispatchLoopUntil), or until quit().
+    // Runs it for this long, or until quit().
     void runFor (int milliseconds);
     // Made to quit: the loop returns (from the message thread or another).
     void stop();
@@ -128,7 +123,7 @@ namespace detail
     bool empty();
     // Every item waiting, taken at once (Windows' way).
     void takeAll (std::vector<std::shared_ptr<Item>>&);
-    // Runs one, as JUCE ran a message (an exception caught and dropped).
+    // Runs one (an exception caught and dropped: the loop goes on).
     void runItem (Item&);
     // A second copy's command line, on the message thread.
     void handOn (const String& commandLine);

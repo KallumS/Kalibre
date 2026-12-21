@@ -144,3 +144,9 @@ run on JUCE's loop until the tools move in piece 8.
   `juce_MessageQueue_mac.h`, `juce_Messaging_windows.cpp` and
   `juce_Messaging_linux.cpp`; the app, the scanner's helper and a plug-in
   apart's helper moved onto it.
+- 21 December 2026 (0201): `App.cpp`, `AppMac.mm`, `AppWin.cpp` and
+  `AppLinux.cpp` written again for Kalibre, not after JUCE's code: the same
+  queue (told once until it runs dry), four messages a turn on the Mac,
+  every one at once on Windows, 100 ms of them on Linux, the same quitting
+  and one copy at a time; Windows' and Linux's run and run-for are one loop
+  each. The app loop's tests pass unchanged on the Mac.

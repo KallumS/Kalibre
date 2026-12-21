@@ -148,6 +148,8 @@ code; then the C list looked at; then Kalibre's licence the GPL v3.**
   Step 6: `Files` written again (the plain listing now the walk that follows links, collected).
   Step 6: `Messages` written again (the timer queue's two shuffles one `settle`).
   Step 6: `Threads.cpp`'s real-time part written again.
+  Step 6: the app's loop (`App.cpp`, `AppMac.mm`, `AppWin.cpp`, `AppLinux.cpp`) written
+  again. Step 6 done.
   Build 923: the collector test failed on Windows (3,331 blocks: the test drew two random
   numbers in one sum, and Windows works the sides out in the other order) and on Linux
   (6 blocks a sample apart: the Mac fuses a multiply and an add, rounded once). Fixed in
