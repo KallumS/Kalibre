@@ -193,6 +193,7 @@ code; then the C list looked at; then Kalibre's licence the GPL v3.**
   Step 9: the tree written again.
   Step 9: the drawn Open and Save panel written again.
   Step 9: the theme's look written again (`Theme.cpp`; the tick's eight points kept, the shape the kept menu pictures show).
+  Step 9: Instant Virtual Instrument's keyboard written again (its colour blend kept to the bit, quirk and all, as the original's pictures have it; its tie to the settings goes with its settings store in step 10).
 - Build 926 (step 7's end) failed on Windows alone: its machine was the first Intel one
   (every other run AMD), and libopus's approximate sums round apart on the two makers, so
   its Opus bytes weren't the kept ones (Build 927, on AMD, had them all). The musician's

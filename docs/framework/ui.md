@@ -1372,3 +1372,8 @@ typed 0.078 ms, JUCE's 0.102 ms. With the question window Kalibre's own
   written again: a menu item's size and font fitted by one helper, every
   note saying what's drawn in its own words, the app's control template
   `AppControl` (it was `JuceNamed`). Its tests pass unchanged.
+- 21 December 2026 (0201, step 9): Instant Virtual Instrument's keyboard
+  written again: where each key sits a small table of the white key it is
+  or sits before, the key under a point found black first, the pointer's
+  and the typing keys' notes each in one function; the window's notes in
+  its own words. Its tests pass unchanged.

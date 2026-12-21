@@ -7,8 +7,8 @@
     everything, as the original's did. Its menus are the Mac's own, as
     Kalibre's other menus.
 
-    Its keyboard plays from the computer's letter keys while they're held, as
-    JUCE's MidiKeyboardComponent (A W S E D F T G Y H U J K O L P ; from C5).
+    Its keyboard plays from the computer's letter keys while they're held
+    (A W S E D F T G Y H U J K O L P ; from C5).
 
     Change it as the original changes; Tests/App/TestIvi.cpp checks it.
 */
@@ -55,7 +55,7 @@ namespace theme
     inline constexpr Colour warn         { 0xffD2483Fu };
     inline constexpr Colour warnText     { 0xffFF9E96u };
 
-    constexpr float textPt = 13.0f;   // the whole height, as JUCE's FontOptions
+    constexpr float textPt = 13.0f;   // the font's whole height, not its points
     constexpr int controlHeight = 28;
     constexpr int gap = 12;
     constexpr int tooltipLine = 64;
@@ -64,13 +64,13 @@ namespace theme
     float textWidth (const kf::String&);
     int buttonWidth (const kf::String&);
     kf::String lines (const kf::String&, int max = tooltipLine);
-    Colour interpolated (Colour, Colour other, float proportionOfOther);   // JUCE's interpolatedWith
+    Colour interpolated (Colour, Colour other, float proportionOfOther);   // a part of the way to the other
     Colour shade (Colour, float amount);
     Colour withAlpha (Colour, float);
 }
 
-// Every call drawn larger by a scale (Text Size), as JUCE's transform on the
-// original's content: a view draws in its own unscaled points.
+// Every call drawn larger by a scale (Text Size), as the original's content was: a view
+// draws in its own unscaled points.
 class Scaled : public kf::draw::Canvas
 {
 public:
@@ -215,7 +215,7 @@ private:
     TextRow header, legend;
 };
 
-// The keyboard (JUCE's MidiKeyboardComponent, as the original sets it): keys
+// The keyboard, as the original sets it: keys
 // sound in the yellow, keyswitches carry a notch, keys outside the map are dim.
 class KeyboardView : public Part
 {
@@ -227,24 +227,25 @@ public:
     kf::draw::Rect rectangleForKey (int note) const;
     struct NoteAndVelocity { int note = -1; float velocity = 0; };
     NoteAndVelocity noteAt (kf::draw::Point unscaledPoint) const;
-    void mouseMove (const kf::ui::Mouse& m) override { updateNoteUnderMouse (m.position, false); }
+    void mouseMove (const kf::ui::Mouse& m) override { followPointer (m.position, false); }
     void mouseDrag (const kf::ui::Mouse&) override;
     void mouseDown (const kf::ui::Mouse&) override;
     void mouseUp (const kf::ui::Mouse&) override;
-    void mouseEnter (const kf::ui::Mouse& m) override { updateNoteUnderMouse (m.position, false); }
-    void mouseExit (const kf::ui::Mouse& m) override { updateNoteUnderMouse (m.position, false); }
+    void mouseEnter (const kf::ui::Mouse& m) override { followPointer (m.position, false); }
+    void mouseExit (const kf::ui::Mouse& m) override { followPointer (m.position, false); }
     void focusGained() override { repaint(); }
-    void focusLost() override { resetAnyKeysInUse(); repaint(); }
-    // JUCE's MidiKeyboardComponent's keys: pressed is used, held plays.
+    void focusLost() override { letGoAll(); repaint(); }
+    // The typing keys: pressed is taken, held plays.
     bool keyPressed (const kf::ui::Key&) override;
     bool keyStateChanged (bool isKeyDown) override;
     static constexpr int rangeStart = 21, rangeEnd = 108;
 private:
     struct Range { float start = 0, end = 0; bool contains (float x) const { return x >= start && x < end; } };
-    Range keyPosition (int note, float width) const;
-    Range keyPos (int note) const;
-    void updateNoteUnderMouse (kf::draw::Point viewPoint, bool down);
-    void resetAnyKeysInUse();
+    Range span (int note, float width) const;
+    Range spanShown (int note) const;
+    void followPointer (kf::draw::Point viewPoint, bool down);
+    void pressAt (kf::draw::Point viewPoint);
+    void letGoAll();
     void drawWhiteNote (kf::draw::Canvas&, int note, kf::draw::Rect, bool down, bool over);
     void drawBlackNote (kf::draw::Canvas&, int note, kf::draw::Rect, bool down, bool over);
     bool isKeyswitch (int) const;
@@ -253,11 +254,11 @@ private:
     IviDevice& processor;
     KeyboardState& state;
     float keyWidth = 16.0f;
-    static constexpr float blackNoteLengthRatio = 0.7f, blackNoteWidthRatio = 0.7f;
-    int mouseOverNote = -1, mouseDownNote = -1;
-    std::vector<kf::ui::Key> keyPresses;   // "awsedftgyhujkolp;", note 0 up
-    std::bitset<128> keysPressed;
-    int keyMappingOctave = 6;
+    static constexpr float blackLength = 0.7f, blackWidth = 0.7f;
+    int noteOver = -1, noteHeld = -1;
+    std::vector<kf::ui::Key> typingKeys;   // "awsedftgyhujkolp;", note 0 up
+    std::bitset<128> keysHeld;
+    int typingOctave = 6;
     float velocity = 1.0f;
 };
 
@@ -383,8 +384,7 @@ private:
     std::unique_ptr<Panels> panels;
 };
 
-// Its window in Kalibre, until the graph is Kalibre's own: JUCE's editor round
-// the panel, as the original's: resizable, never narrower than the content's
+// Its window in Kalibre: a device's panel round it, as the original's: resizable, never narrower than the content's
 // least at its Text Size, at first the size it would like (within the screen).
 DevicePanel* makeIviEditor (DeviceInstance& held, IviDevice&);
 

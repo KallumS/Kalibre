@@ -1,7 +1,6 @@
 // Instant Virtual Instrument's window, Kalibre's own copy: see IviPanel.h.
 // Ported from the original's Plugin/PluginEditor.cpp, Views.cpp and Theme.cpp,
-// line by line where it can be; JUCE's MidiKeyboardComponent's geometry and
-// mouse handling where the original leaned on it.
+// line by line where it can be; the keyboard Kalibre's own.
 #include "Maths.h"
 #include "Screens.h"
 #include "DevicePanel.h"
@@ -28,7 +27,7 @@ namespace
 {
 const kf::String audioWildcard = "*.wav;*.aif;*.aiff;*.flac;*.ogg;*.mp3";
 
-// JUCE's Rectangle calls the original uses, on Kalibre's rectangle.
+// The rectangle's calls the original uses, on Kalibre's rectangle.
 Rect reduced (Rect r, float dx, float dy) { return { r.x + dx, r.y + dy, std::max (0.0f, r.w - 2 * dx), std::max (0.0f, r.h - 2 * dy) }; }
 Rect reduced (Rect r, float d) { return reduced (r, d, d); }
 Rect expanded (Rect r, float d) { return { r.x - d, r.y - d, r.w + 2 * d, r.h + 2 * d }; }
@@ -55,7 +54,7 @@ void triangle (kf::draw::Canvas& g, float x1, float y1, float x2, float y2, floa
     g.fillPath (p);
 }
 
-// JUCE's Path::addCentredArc (no rotation), from one angle to another, clockwise from 12 o'clock.
+// An arc from one angle to another, clockwise from 12 o'clock, in straight steps about 2 long.
 Path arc (float cx, float cy, float r, float from, float to)
 {
     Path p;
@@ -78,7 +77,7 @@ float gainToDecibels (float gain, float minusInfinity)
     return gain > 0.0f ? std::max (minusInfinity, std::log10 (gain) * 20.0f) : minusInfinity;
 }
 
-// A view's own words, one line or wrapped by word (JUCE's AttributedString::byWord).
+// A view's own words, one line or wrapped by word.
 std::vector<kf::String> wordsOf (const kf::String& s)
 {
     std::vector<kf::String> out;
@@ -218,8 +217,8 @@ namespace theme
 {
 kf::draw::Font font()
 {
-    // The original's 13 is the font's whole height (JUCE's FontOptions); Kalibre
-    // sizes by points, so through the typeface's own ascent and descent.
+    // The original's 13 is the font's whole height; Kalibre sizes by points, so through
+    // the typeface's own ascent and descent.
     return kf::draw::ofHeight (textPt);
 }
 
@@ -266,7 +265,11 @@ Colour withAlpha (Colour c, float a)
     return Colour ((c.argb & 0x00ffffffu) | (byte << 24));
 }
 
-// JUCE's Colour::interpolatedWith on opaque colours: its PixelARGB::tween, byte by byte.
+// One opaque colour a part of the way to another, in 255ths, two channels at a time (red
+// and blue, alpha and green): each moves by its difference times the part, over 256. Kept
+// to the bit, with its one quirk (the original's pictures have it): a channel moving down
+// can take one off the channel two bytes above it (red's from blue's move, alpha's from
+// green's), so a colour can come back a shade see-through.
 Colour interpolated (Colour c, Colour other, float proportionOfOther)
 {
     if (proportionOfOther <= 0) return c;
@@ -422,7 +425,7 @@ void IviLook::drawRotarySlider (kf::draw::Canvas& c, const kf::ui::Slider& s, Re
     g.fillPath (pointer);
 }
 
-// The value under a knob, as the original's text box (JUCE's Label in its colours).
+// The value under a knob, as the original's text box drew it, in its colours.
 void IviLook::drawSliderValue (kf::draw::Canvas& c, const kf::ui::Slider& s, Rect boxIn, const kf::String& words)
 {
     Scaled g (c, scale);
@@ -959,168 +962,148 @@ bool ZoneMapView::keyPressed (const kf::ui::Key& k)
 }
 
 // ============================================================================ keyboard
+//
+// A piano's keys from A0 to C8: white ones keyWidth wide, black ones 0.7 of that and 0.7 of
+// the way down. Played with the pointer (as hard as how far down the key it's pressed),
+// or, while it has the keyboard focus, with the typing keys A W S E D F T G Y H U J K O L P ;
+// from C5 up, at full strength.
+
+namespace
+{
+const int whiteKeys[] = { 0, 2, 4, 5, 7, 9, 11 }, blackKeys[] = { 1, 3, 6, 8, 10 };
+
+// Where a key starts in its octave, in white keys' widths: a white key at its count
+// among the white keys; a black key short of the next white key's left edge by a share of
+// its own width (`black` of a white key's), so they sit as a piano's do, not centred.
+float keyStart (int inOctave, float black)
+{
+    struct Place { int white; float share; };
+    static constexpr Place places[12] = { { 0, 0.0f }, { 1, 0.6f }, { 1, 0.0f }, { 2, 0.4f }, { 2, 0.0f }, { 3, 0.0f },
+                                          { 4, 0.7f }, { 4, 0.0f }, { 5, 0.5f }, { 5, 0.0f }, { 6, 0.3f }, { 6, 0.0f } };
+    const auto& place = places[inOctave];
+    return place.share > 0.0f ? place.white - black * place.share : (float) place.white;
+}
+} // namespace
 
 KeyboardView::KeyboardView (IviDevice& p, KeyboardState& s, const float& sc) : Part (sc), processor (p), state (s)
 {
     setWantsKeyboardFocus (true);
     setMouseClickGrabsKeyboardFocus (false);
     describe (kf::ui::Role::group, "Keyboard");
-    // JUCE's MidiKeyboardComponent's qwerty keys, the notes from 0 up.
     for (const char c : std::string_view ("awsedftgyhujkolp;"))
-        keyPresses.push_back (kf::ui::Key (c >= 'a' && c <= 'z' ? c - 'a' + 'A' : c));
+        typingKeys.push_back (kf::ui::Key (c >= 'a' && c <= 'z' ? c - 'a' + 'A' : c));
 }
 
-// JUCE's MidiKeyboardComponent::keyPressed and keyStateChanged, as they are.
+// A typing key is taken as the keyboard's; whether it's held is what plays.
 bool KeyboardView::keyPressed (const kf::ui::Key& k)
 {
-    return std::find (keyPresses.begin(), keyPresses.end(), k) != keyPresses.end();
+    return std::find (typingKeys.begin(), typingKeys.end(), k) != typingKeys.end();
 }
 
+// Each typing key, from the top: a note on as it's held, off as it's let go.
 bool KeyboardView::keyStateChanged (bool)
 {
-    bool keyPressUsed = false;
-    for (int i = (int) keyPresses.size(); --i >= 0;)
+    bool used = false;
+    for (int i = (int) typingKeys.size(); --i >= 0;)
     {
-        const auto note = 12 * keyMappingOctave + i;
-        if (kf::ui::isHeldNow (keyPresses[(size_t) i]))
-        {
-            if (! keysPressed[(size_t) note])
-            {
-                keysPressed.set ((size_t) note);
-                state.noteOn (1, note, velocity);
-                keyPressUsed = true;
-            }
-        }
-        else if (keysPressed[(size_t) note])
-        {
-            keysPressed.reset ((size_t) note);
-            state.noteOff (1, note, 0.0f);
-            keyPressUsed = true;
-        }
+        const auto note = 12 * typingOctave + i;
+        const bool held = kf::ui::isHeldNow (typingKeys[(size_t) i]);
+        if (held == keysHeld[(size_t) note]) continue;
+        keysHeld.set ((size_t) note, held);
+        if (held) state.noteOn (1, note, velocity);
+        else state.noteOff (1, note, 0.0f);
+        used = true;
     }
-    return keyPressUsed;
+    return used;
 }
 
-// JUCE's KeyboardComponentBase::getKeyPosition, as it is.
-KeyboardView::Range KeyboardView::keyPosition (int note, float targetKeyWidth) const
+// A key's left and right edges, from the left of the octave below the lowest note.
+KeyboardView::Range KeyboardView::span (int note, float width) const
 {
-    const float ratio = blackNoteWidthRatio;
-    static const float notePos[] = { 0.0f, 1 - ratio * 0.6f,
-                                     1.0f, 2 - ratio * 0.4f,
-                                     2.0f,
-                                     3.0f, 4 - ratio * 0.7f,
-                                     4.0f, 5 - ratio * 0.5f,
-                                     5.0f, 6 - ratio * 0.3f,
-                                     6.0f };
     const int octave = note / 12, n = note % 12;
-    const float start = (float) octave * 7.0f * targetKeyWidth + notePos[n] * targetKeyWidth;
-    const float w = isBlack (n) ? blackNoteWidthRatio * targetKeyWidth : targetKeyWidth;
-    return { start, start + w };
+    const float start = (float) octave * 7.0f * width + keyStart (n, blackWidth) * width;
+    return { start, start + (isBlack (n) ? blackWidth * width : width) };
 }
 
-KeyboardView::Range KeyboardView::keyPos (int note) const
+// The same, from the keyboard's left edge (the lowest key's).
+KeyboardView::Range KeyboardView::spanShown (int note) const
 {
-    const auto r = keyPosition (note, keyWidth);
-    const float first = keyPosition (rangeStart, keyWidth).start;
+    const auto r = span (note, keyWidth);
+    const float first = span (rangeStart, keyWidth).start;
     return { r.start - first, r.end - first };
 }
 
 Rect KeyboardView::rectangleForKey (int note) const
 {
-    const auto pos = keyPos (note);
-    if (isBlack (note))
-        return { pos.start, 0.0f, pos.end - pos.start, height() * blackNoteLengthRatio };
-    return { pos.start, 0.0f, pos.end - pos.start, height() };
+    const auto edges = spanShown (note);
+    return { edges.start, 0.0f, edges.end - edges.start, isBlack (note) ? height() * blackLength : height() };
 }
 
+// The key at a point and how hard (how far down it, 0 to 1); the black keys, lying over
+// the white, looked for first.
 KeyboardView::NoteAndVelocity KeyboardView::noteAt (Point p) const
 {
     if (! contains (area(), p))
         return {};
-    const float blackNoteLength = height() * blackNoteLengthRatio;
-    static const int blackNotes[] = { 1, 3, 6, 8, 10 }, whiteNotes[] = { 0, 2, 4, 5, 7, 9, 11 };
-    if (p.y < blackNoteLength)
-        for (int octaveStart = 12 * (rangeStart / 12); octaveStart <= rangeEnd; octaveStart += 12)
-            for (int b : blackNotes)
-            {
-                const int note = octaveStart + b;
-                if (rangeStart <= note && note <= rangeEnd && keyPos (note).contains (p.x))
-                    return { note, std::max (0.0f, p.y / blackNoteLength) };
-            }
-    for (int octaveStart = 12 * (rangeStart / 12); octaveStart <= rangeEnd; octaveStart += 12)
-        for (int w : whiteNotes)
-        {
-            const int note = octaveStart + w;
-            if (note >= rangeStart && note <= rangeEnd && keyPos (note).contains (p.x))
-                return { note, std::max (0.0f, p.y / (float) (int) height()) };
-        }
-    return {};
+    const auto find = [&] (const auto& keys, float length) -> NoteAndVelocity
+    {
+        for (int octave = 12 * (rangeStart / 12); octave <= rangeEnd; octave += 12)
+            for (int k : keys)
+                if (const int note = octave + k; rangeStart <= note && note <= rangeEnd && spanShown (note).contains (p.x))
+                    return { note, std::max (0.0f, p.y / length) };
+        return {};
+    };
+    const float blackDown = height() * blackLength;
+    if (p.y < blackDown)
+        if (const auto black = find (blackKeys, blackDown); black.note >= 0)
+            return black;
+    return find (whiteKeys, (float) (int) height());
 }
 
-void KeyboardView::updateNoteUnderMouse (Point viewPoint, bool isDown)
+// The key under the pointer lit; while pressed, the note it's on played (one at a time),
+// the one before let go.
+void KeyboardView::followPointer (Point viewPoint, bool down)
 {
-    // JUCE's MidiKeyboardComponent::updateNoteUnderMouse, one finger, velocity from where it's pressed.
-    const auto info = noteAt (unscaled (viewPoint));
-    const int newNote = info.note, oldNote = mouseOverNote, oldNoteDown = mouseDownNote;
-    const float eventVelocity = info.velocity * 1.0f;
-    if (oldNote != newNote)
+    const auto at = noteAt (unscaled (viewPoint));
+    if (at.note != noteOver)
     {
-        mouseOverNote = newNote;
+        noteOver = at.note;
         repaint();
     }
-    if (isDown)
+    const int was = noteHeld;
+    if (down && at.note == was) return;
+    if (was >= 0)
     {
-        if (newNote != oldNoteDown)
-        {
-            if (oldNoteDown >= 0)
-            {
-                mouseDownNote = -1;
-                state.noteOff (1, oldNoteDown, eventVelocity);
-            }
-            if (newNote >= 0)
-            {
-                state.noteOn (1, newNote, eventVelocity);
-                mouseDownNote = newNote;
-            }
-        }
+        noteHeld = -1;
+        state.noteOff (1, was, at.velocity);
     }
-    else if (oldNoteDown >= 0)
+    if (down && at.note >= 0)
     {
-        mouseDownNote = -1;
-        state.noteOff (1, oldNoteDown, eventVelocity);
+        state.noteOn (1, at.note, at.velocity);
+        noteHeld = at.note;
     }
 }
 
-void KeyboardView::mouseDown (const kf::ui::Mouse& m)
+void KeyboardView::pressAt (Point viewPoint)
 {
-    if (noteAt (unscaled (m.position)).note >= 0)
-        updateNoteUnderMouse (m.position, true);
+    if (noteAt (unscaled (viewPoint)).note >= 0)
+        followPointer (viewPoint, true);
 }
 
-void KeyboardView::mouseDrag (const kf::ui::Mouse& m)
-{
-    if (noteAt (unscaled (m.position)).note >= 0)
-        updateNoteUnderMouse (m.position, true);
-}
+void KeyboardView::mouseDown (const kf::ui::Mouse& m) { pressAt (m.position); }
+void KeyboardView::mouseDrag (const kf::ui::Mouse& m) { pressAt (m.position); }
+void KeyboardView::mouseUp (const kf::ui::Mouse& m) { followPointer (m.position, false); }
 
-void KeyboardView::mouseUp (const kf::ui::Mouse& m)
+// Every note it's playing let go (the focus gone): the typing keys' from the top, then the pointer's.
+void KeyboardView::letGoAll()
 {
-    updateNoteUnderMouse (m.position, false);
-}
-
-void KeyboardView::resetAnyKeysInUse()
-{
-    if (keysPressed.any())
-    {
-        for (int i = 128; --i >= 0;)
-            if (keysPressed[(size_t) i])
-                state.noteOff (1, i, 0.0f);
-        keysPressed.reset();
-    }
-    if (mouseDownNote >= 0)
-        state.noteOff (1, mouseDownNote, 0.0f);
-    mouseDownNote = -1;
-    mouseOverNote = -1;
+    for (int note = 128; --note >= 0;)
+        if (keysHeld[(size_t) note])
+            state.noteOff (1, note, 0.0f);
+    keysHeld.reset();
+    if (noteHeld >= 0)
+        state.noteOff (1, noteHeld, 0.0f);
+    noteHeld = noteOver = -1;
 }
 
 bool KeyboardView::isKeyswitch (int note) const
@@ -1140,29 +1123,32 @@ bool KeyboardView::isMapped (int note) const
     return note >= bs.lowKey && note <= bs.highKey;
 }
 
+// The ground the white keys' grey with an ink line along the bottom, then each octave's
+// white keys and its black ones over them, then the focus ring.
 void KeyboardView::paintScaled (kf::draw::Canvas& g)
 {
-    // JUCE's drawKeyboardBackground in the original's colours: the white keys'
-    // grey, no shadow, an ink line along the bottom.
     g.setColour (control);
     g.fillRect (area());
-    const float keyboardWidth = rectangleForKey (rangeEnd).right();
     g.setColour (ink);
-    g.fillRect ({ 0.0f, (float) (int) height() - 1.0f, keyboardWidth, 1.0f });
+    g.fillRect ({ 0.0f, (float) (int) height() - 1.0f, rectangleForKey (rangeEnd).right(), 1.0f });
 
-    static const int whiteNotes[] = { 0, 2, 4, 5, 7, 9, 11 }, blackNotes[] = { 1, 3, 6, 8, 10 };
-    for (int octaveBase = 0; octaveBase < 128; octaveBase += 12)
+    const auto draw = [&] (int octave, const auto& keys, auto drawKey)
     {
-        for (int n : whiteNotes)
-            if (const int key = octaveBase + n; rangeStart <= key && key <= rangeEnd)
-                drawWhiteNote (g, key, rectangleForKey (key), state.isNoteOnForChannels (0xffff, key), mouseOverNote == key);
-        for (int n : blackNotes)
-            if (const int key = octaveBase + n; rangeStart <= key && key <= rangeEnd)
-                drawBlackNote (g, key, rectangleForKey (key), state.isNoteOnForChannels (0xffff, key), mouseOverNote == key);
+        for (int k : keys)
+            if (const int key = octave + k; rangeStart <= key && key <= rangeEnd)
+                (this->*drawKey) (g, key, rectangleForKey (key), state.isNoteOnForChannels (0xffff, key), noteOver == key);
+    };
+    for (int octave = 0; octave < 128; octave += 12)
+    {
+        draw (octave, whiteKeys, &KeyboardView::drawWhiteNote);
+        draw (octave, blackKeys, &KeyboardView::drawBlackNote);
     }
     focusRing (g, *this, area(), 2.0f);
 }
 
+// A white key: grey where a note's mapped or a keyswitch (darker where neither), lit
+// under the pointer, the accent when played or the keyswitch chosen; an ink line at its
+// right; a notch at the top of a keyswitch, so it isn't told by colour alone; each C named.
 void KeyboardView::drawWhiteNote (kf::draw::Canvas& g, int note, Rect a, bool isDown, bool isOver)
 {
     const bool ks = isKeyswitch (note);
@@ -1175,7 +1161,6 @@ void KeyboardView::drawWhiteNote (kf::draw::Canvas& g, int note, Rect a, bool is
     g.fillRect ({ a.right() - 1.0f, a.y, 1.0f, a.h });
     if (ks)
     {
-        // a keyswitch carries a notch at the top, so it isn't told by colour alone
         const float cx = centreX (a), top = a.y;
         triangle (g, cx - 5.0f, top, cx + 5.0f, top, cx, top + 7.0f);
     }
@@ -1187,6 +1172,8 @@ void KeyboardView::drawWhiteNote (kf::draw::Canvas& g, int note, Rect a, bool is
     }
 }
 
+// A black key: ink where mapped or a keyswitch (grey where neither), the pop-up's colour
+// under the pointer, the accent when played; outlined; a keyswitch notched.
 void KeyboardView::drawBlackNote (kf::draw::Canvas& g, int note, Rect a, bool isDown, bool isOver)
 {
     Colour fill = isMapped (note) || isKeyswitch (note) ? ink : rule;
@@ -1269,7 +1256,7 @@ void IviContent::Group::paintScaled (kf::draw::Canvas& g)
     g.setColour (label);
     g.setFont (font());
     g.drawText (title, { 12.0f, 12.0f, (float) (int) width() - 24.0f, 18.0f }, kf::draw::centredLeft, true);
-    // the names over the controls (JUCE's Label: centred at the bottom, two lines at most, not squeezed)
+    // the names over the controls (centred at the bottom, two lines at most, not squeezed)
     for (auto& cell : cells)
         if (cell.name.isNotEmpty())
         {
@@ -1337,7 +1324,7 @@ kf::ui::Slider& IviContent::knob (Group& g, const char* id, const kf::String& na
     owned.push_back (std::move (s));
     const int w = labelFit (name);
     slider.setTextBoxStyle (kf::ui::Slider::TextBox::below, false, w, 22);
-    slider.setWantsKeyboardFocus (true);   // JUCE's sliders turn it off; the arrow keys then move the value
+    slider.setWantsKeyboardFocus (true);   // the arrow keys then move the value
     slider.setTooltip (tip);
     slider.describe (kf::ui::Role::slider, name);
     g.add (slider, name, w);
@@ -1570,7 +1557,7 @@ void IviContent::paint (kf::draw::Canvas& c)
     Scaled g (c, scale);
     g.setColour (ground);
     g.fillAll();
-    // "Text size", beside its menu (JUCE's Label: centred right, inside its border)
+    // "Text size", beside its menu (centred right, inside its border)
     g.setFont (font());
     g.setColour (label);
     g.drawFittedText ("Text size", reduced (textSizeLabelBox, 5.0f, 1.0f), kf::draw::centredRight, 1, 0.0f);
@@ -1584,7 +1571,7 @@ void IviContent::paint (kf::draw::Canvas& c)
             g.fillRoundedRect (removeFromLeft (r, 4.0f), 2.0f);
             removeFromLeft (r, 8.0f);
         }
-        // wrapped by word and centred up and down, as JUCE's AttributedString
+        // wrapped by word and centred up and down
         const auto rows = wrapped (shownMessage.text, r.w);
         const float lh = lineHeight();
         float y = r.y + (r.h - lh * (float) rows.size()) * 0.5f;
