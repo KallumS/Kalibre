@@ -157,3 +157,8 @@ Mac, a Debug build, 15 December 2026: the drawn menu 11.2 ms, JUCE's
   parts by its own names (the name lit, the menu open, `opening` while a
   press opens one), a name's menu options built in one place. Its tests
   pass unchanged.
+- 21 December 2026 (0201, step 9): the drawn menu written again: its parts
+  by Kalibre's own names (a `Level` places itself, follows the pointer,
+  lights the item under it, opens a submenu, scrolls and closes, each in
+  its own words), the two checks of an item that can be chosen one
+  (`choosable`). Every sum and its order kept; its tests pass unchanged.

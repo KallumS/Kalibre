@@ -14,8 +14,8 @@ namespace kf::ui
 {
 namespace
 {
-// JUCE's Rectangle<int>, with its sums as JUCE does them.
-struct R
+// A box of whole points on the screen or in a window, and the sums the layout takes.
+struct Box
 {
     int x = 0, y = 0, w = 0, h = 0;
     int right() const { return x + w; }
@@ -24,34 +24,36 @@ struct R
     int centreY() const { return y + h / 2; }
     bool isEmpty() const { return w <= 0 || h <= 0; }
     bool contains (int px, int py) const { return px >= x && py >= y && px < x + w && py < y + h; }
-    bool intersects (R o) const
+    bool intersects (Box o) const
     {
         return x + w > o.x && y + h > o.y && x < o.x + o.w && y < o.y + o.h && w > 0 && h > 0 && o.w > 0 && o.h > 0;
     }
-    R expanded (int dx, int dy) const { return { x - dx, y - dy, std::max (0, w + dx * 2), std::max (0, h + dy * 2) }; }
-    R withY (int ny) const { return { x, ny, w, h }; }
-    R withHeight (int nh) const { return { x, y, w, std::max (0, nh) }; }
-    R withTop (int top) const { return { x, top, w, std::max (0, y + h - top) }; }
-    R withSize (int nw, int nh) const { return { x, y, std::max (0, nw), std::max (0, nh) }; }
-    static int limit (int lo, int hi, int v) { return v < lo ? lo : (hi < v ? hi : v); }   // JUCE's jlimit
-    R constrainedWithin (R a) const
+    Box expanded (int dx, int dy) const { return { x - dx, y - dy, std::max (0, w + dx * 2), std::max (0, h + dy * 2) }; }
+    Box withY (int ny) const { return { x, ny, w, h }; }
+    Box withHeight (int nh) const { return { x, y, w, std::max (0, nh) }; }
+    Box withTop (int top) const { return { x, top, w, std::max (0, y + h - top) }; }
+    Box withSize (int nw, int nh) const { return { x, y, std::max (0, nw), std::max (0, nh) }; }
+    static int limit (int lo, int hi, int v) { return v < lo ? lo : (hi < v ? hi : v); }   // kept from lo to hi (hi wins if they cross)
+    // Moved inside a, and no bigger than it.
+    Box constrainedWithin (Box a) const
     {
-        const R room = a.withSize (a.w - w, a.h - h);
+        const Box room = a.withSize (a.w - w, a.h - h);
         return { limit (room.x, room.x + room.w, x), limit (room.y, room.y + room.h, y), std::min (w, a.w), std::min (h, a.h) };
     }
 };
 
-struct P { int x = 0, y = 0; bool operator== (const P&) const = default; };
+struct Spot { int x = 0, y = 0; bool operator== (const Spot&) const = default; };
 
-R toR (draw::Rect r) { return { (int) std::lround (r.x), (int) std::lround (r.y), (int) std::lround (r.w), (int) std::lround (r.h) }; }
-draw::Rect toRect (R r) { return { (float) r.x, (float) r.y, (float) r.w, (float) r.h }; }
-P toP (draw::Point p) { return { roundToInt (p.x), roundToInt (p.y) }; }
+Box boxOf (draw::Rect r) { return { (int) std::lround (r.x), (int) std::lround (r.y), (int) std::lround (r.w), (int) std::lround (r.h) }; }
+draw::Rect rectOf (Box r) { return { (float) r.x, (float) r.y, (float) r.w, (float) r.h }; }
+Spot spotOf (draw::Point p) { return { roundToInt (p.x), roundToInt (p.y) }; }
 
-constexpr int scrollZone = 24;   // JUCE's PopupMenuSettings::scrollZone
+constexpr int arrowZone = 24;   // how tall a scroll arrow's strip is, at the top or bottom
 
-bool canBeTriggered (const Menu::Item& i) { return i.enabled && i.id != 0 && ! i.isHeader(); }
-bool canBeHighlightedByKeyboard (const Menu::Item& i) { return i.enabled && i.id != 0 && ! i.isHeader(); }
-bool hasActiveSubMenu (const Menu::Item& i) { return i.enabled && i.sub != nullptr && ! i.sub->items().empty(); }
+// An item that can be chosen (and so lit by the keys): usable, with an id, not a heading.
+bool choosable (const Menu::Item& i) { return i.enabled && i.id != 0 && ! i.isHeader(); }
+// An item that opens a submenu: usable, with something in it.
+bool opensSub (const Menu::Item& i) { return i.enabled && i.sub != nullptr && ! i.sub->items().empty(); }
 
 // The menus' plain look, where the app has none (the core's tests).
 struct PlainLook : Look
@@ -87,15 +89,20 @@ uint32_t nowMs() { auto& s = DrawnMenu::system(); return s.now ? s.now() : time:
 DrawnMenu::System& DrawnMenu::system() { static System s; return s; }
 void DrawnMenu::setSystem (System s) { system() = std::move (s); }
 
-// ---- one window of it: JUCE's MenuWindow and its MouseSourceState ----
+// ---- one window of it: the menu, or a submenu opened from one of its items ----
+
+// A Level is shown in its own small window, follows the pointer (told by every window, and
+// looking itself 20 times a second), lights the item under it, opens a submenu after 100 ms
+// on its item, scrolls when it's taller than the screen, and answers when an item is chosen
+// or it's closed.
 
 struct DrawnMenu::Level : private Timer
 {
-    struct Box
+    struct Entry
     {
         const Menu::Item* item = nullptr;
-        R bounds;                 // in the window, as JUCE's ItemComponent's
-        bool lit = false;         // its isHighlighted
+        Box bounds;                 // its place in the window, scrolled
+        bool lit = false;         // drawn lit
         bool breakAfter = false;  // the last of a column
     };
 
@@ -107,11 +114,11 @@ struct DrawnMenu::Level : private Timer
         void paint (draw::Canvas& c) override { if (level != nullptr) level->paint (c); }
     };
 
-    Level (std::shared_ptr<const Menu> m, Level* parentWindow, Options o, bool alignToRectangle)
-        : menu (std::move (m)), parent (parentWindow), options (std::move (o))
+    Level (std::shared_ptr<const Menu> m, Level* opener, Options o, bool underTarget)
+        : menu (std::move (m)), parent (opener), options (std::move (o))
     {
-        windowCreationTime = lastFocusedTime = timeEnteredCurrentChildComp = nowMs();
-        mouseUpCanTrigger = ! buttonsHeld();
+        openedAt = lastInFront = litSince = nowMs();
+        letGoChooses = ! buttonsHeld();
         auto& look = lookNow();
         const auto& all = menu->items();
         for (size_t i = 0; i < all.size(); ++i)
@@ -119,9 +126,9 @@ struct DrawnMenu::Level : private Timer
             const auto& item = all[i];
             if (i + 1 < all.size() || ! item.isSeparator())
             {
-                Box b;
+                Entry b;
                 b.item = &item;
-                // JUCE's ItemComponent: its ideal size, the keys' words measured with its own.
+                // As big as the look wants it, its keys' words measured with its own; 1 to 600 high.
                 draw::Point ideal;
                 if (item.isHeader()) ideal = look.menuHeaderSize (item.text);
                 else
@@ -129,37 +136,37 @@ struct DrawnMenu::Level : private Timer
                     const String measured = item.keys.isNotEmpty() ? item.text + "   " + item.keys : item.text;
                     ideal = look.menuItemSize (item.isSeparator() ? String() : measured, item.isSeparator(), options.itemHeight);
                 }
-                b.bounds = { 0, 0, (int) ideal.x, R::limit (1, 600, (int) ideal.y) };
+                b.bounds = { 0, 0, (int) ideal.x, Box::limit (1, 600, (int) ideal.y) };
                 items.push_back (b);
-                if (options.selectedId != 0 && item.id == options.selectedId) setCurrentlyHighlightedChild ((int) items.size() - 1);
+                if (options.selectedId != 0 && item.id == options.selectedId) lightItem ((int) items.size() - 1);
             }
         }
-        calculateWindowPos (toR (options.target), alignToRectangle);
-        bounds = { windowPos.x, windowPos.y, 0, 0 };
+        place (boxOf (options.target), underTarget);
+        bounds = { placed.x, placed.y, 0, 0 };
         if (const int visibleId = options.visibleId)
         {
             for (size_t i = 0; i < items.size(); ++i)
                 if (items[i].item->id == visibleId)
                 {
-                    const R target = toR (options.target);
-                    ensureItemComponentIsVisible ((int) i, target.y - windowPos.y);
+                    const Box target = boxOf (options.target);
+                    showItem ((int) i, target.y - placed.y);
                     break;
                 }
         }
         picture.level = this;
         auto& s = system();
-        holder = s.makeWindow ? s.makeWindow (picture, toRect (windowPos)) : nullptr;
+        holder = s.makeWindow ? s.makeWindow (picture, rectOf (placed)) : nullptr;
         if (holder == nullptr) holder = std::make_unique<Headless> (picture);
         holder->window().keysLeft = [this] (const Key& k) { return keyPressed (k); };
-        resizeToBestWindowPos();
-        startTimerHz (20);   // its MouseSourceState's
+        fitFrame();
+        startTimerHz (20);   // the pointer looked for, 20 times a second
     }
 
     ~Level() override
     {
         stopTimer();
         *alive = false;
-        activeSubMenu.reset();
+        subMenu.reset();
         leaveModal();
         // Its window goes a moment later (it may be telling of the event that
         // closed it), before the view it shows.
@@ -191,7 +198,7 @@ struct DrawnMenu::Level : private Timer
         if (inModal) return;
         inModal = true;
         auto me = alive;
-        Window::addModal (holder->window(), { [this, me] { if (*me) inputAttemptWhenModal(); }, false, true });
+        Window::addModal (holder->window(), { [this, me] { if (*me) pressedElsewhere(); }, false, true });
     }
 
     void leaveModal()
@@ -201,36 +208,36 @@ struct DrawnMenu::Level : private Timer
         if (holder != nullptr) Window::removeModal (holder->window());
     }
 
-    // JUCE's exitModalState: the menu's answer, for the menu itself (a submenu has none).
-    void exitModalState (int result)
+    // No longer over the others; the menu's answer, for the menu itself (a submenu has none).
+    void closeWith (int result)
     {
         if (! inModal) return;
         leaveModal();
-        if (parent == nullptr) finished (this, result);
+        if (parent == nullptr) answered (this, result);
     }
-    static void finished (Level*, int result);   // below, with what's open
+    static void answered (Level*, int result);   // below, with what's open
 
-    void hide (const Menu::Item* item, bool makeInvisible)
+    void hide (const Menu::Item* item, bool hideNow)
     {
         if (! visible) return;
         auto me = alive;
-        activeSubMenu.reset();
-        currentChild = -1;
-        const int resultID = item != nullptr ? item->id : 0;
-        // The answer comes first, then the item's action, a message each, as JUCE's.
-        std::function<void()> action = resultID != 0 && item != nullptr ? item->action : nullptr;
-        exitModalState (resultID);
+        subMenu.reset();
+        currentItem = -1;
+        const int chosenId = item != nullptr ? item->id : 0;
+        // The answer comes first, then the item's action, a message each.
+        std::function<void()> action = chosenId != 0 && item != nullptr ? item->action : nullptr;
+        closeWith (chosenId);
         if (*me)
         {
-            exitingModalState = true;
-            if (makeInvisible) setVisible (false);
+            closed = true;
+            if (hideNow) setVisible (false);
         }
         if (action) messages::post (std::move (action));
     }
 
-    void dismissMenu (const Menu::Item* item)
+    void closeAll (const Menu::Item* item)
     {
-        if (parent != nullptr) { parent->dismissMenu (item); return; }
+        if (parent != nullptr) { parent->closeAll (item); return; }
         if (item != nullptr)
         {
             const Menu::Item copy = *item;   // what it points into may go meanwhile
@@ -240,181 +247,194 @@ struct DrawnMenu::Level : private Timer
             hide (nullptr, true);
     }
 
-    bool windowIsStillValid()
+    bool stillUsable()
     {
         if (! visible) return false;
-        if (options.targetGone && options.targetGone()) { dismissMenu (nullptr); return false; }
-        if (exitingModalState) return false;
+        if (options.targetGone && options.targetGone()) { closeAll (nullptr); return false; }
+        if (closed) return false;
         return true;
     }
 
-    // ---- the keys (JUCE's MenuWindow::keyPressed) ----
+    // ---- the keys ----
+
+    // Down and Up to the next item that can be chosen; Left back out of a submenu (on the
+    // menu, to what it opened for), Right into one (else to what it opened for); Return or
+    // Space chooses; Escape closes it all. The pointer's ignored until it moves again.
 
     bool keyPressed (const Key& key)
     {
         const int code = key.code();
         auto me = alive;
-        if (code == Key::down) selectNextItem (Direction::forwards);
-        else if (code == Key::up) selectNextItem (Direction::backwards);
+        if (code == Key::down) step (Direction::forwards);
+        else if (code == Key::up) step (Direction::backwards);
         else if (code == Key::left)
         {
             if (parent != nullptr)
             {
-                auto* parentWindow = parent;
-                auto parentAlive = parent->alive;
-                const int currentChildOfParent = parent->currentChild;
+                auto* opener = parent;
+                auto openerHere = parent->alive;
+                const int openerCurrent = parent->currentItem;
                 hide (nullptr, true);
-                if (*parentAlive) parentWindow->setCurrentlyHighlightedChild (currentChildOfParent);
-                if (*me) disableMouseMovesOnMenuAndAncestors();
+                if (*openerHere) opener->lightItem (openerCurrent);
+                if (*me) ignorePointerUpward();
             }
             else if (options.targetKey)
                 options.targetKey (key);
         }
         else if (code == Key::right)
         {
-            disableMouseMovesOnMenuAndAncestors();
-            if (showSubMenuFor (currentChild))
+            ignorePointerUpward();
+            if (openSub (currentItem))
             {
-                if (isSubMenuVisible()) activeSubMenu->selectNextItem (Direction::current);
+                if (subShown()) subMenu->step (Direction::current);
             }
             else if (options.targetKey)
                 options.targetKey (key);
         }
         else if (code == Key::enter || code == Key::space)
-            triggerCurrentlyHighlightedItem();
+            chooseCurrent();
         else if (code == Key::escape)
-            dismissMenu (nullptr);
+            closeAll (nullptr);
         else
             return false;
         return true;
     }
 
-    // ---- a press elsewhere (JUCE's inputAttemptWhenModal) ----
+    // ---- a press elsewhere: the menu closed ----
 
-    void inputAttemptWhenModal()
+    void pressedElsewhere()
     {
         auto me = alive;
-        handleMouseEventWithPosition (pointerNow());
+        follow (pointerNow());
         if (! *me) return;
-        if (! isOverAnyMenu())
+        if (! overAny())
         {
             // On what it opened for: closed a moment later, so that press doesn't open it again.
-            if (parent == nullptr && options.overTarget && options.overTarget (toPoint (pointerNow())))
+            if (parent == nullptr && options.overTarget && options.overTarget (pointOf (pointerNow())))
             {
-                messages::post ([me, this] { if (*me) dismissMenu (nullptr); });
+                messages::post ([me, this] { if (*me) closeAll (nullptr); });
                 return;
             }
-            dismissMenu (nullptr);
+            closeAll (nullptr);
         }
     }
 
-    // ---- the pointer, told of every event wherever it is (JUCE's global mouse listener) ----
+    // ---- the pointer, told of every event wherever it is ----
+
+    // The wheel scrolls it; a move or drag means a let go can choose.
 
     void pointerEvent (const Window::Pointer& e)
     {
         using K = Window::Pointer::Kind;
         auto me = alive;
-        const auto at = toP (e.screen);
+        const auto at = spotOf (e.screen);
         if (e.kind == K::wheel)
         {
-            alterChildYPos (roundToInt (-10.0f * e.wheel.deltaY * (float) scrollZone));
+            scrollBy (roundToInt (-10.0f * e.wheel.deltaY * (float) arrowZone));
             return;
         }
-        if (e.kind == K::move || e.kind == K::drag) mouseUpCanTrigger = true;
-        handleMouseEvent (at);
-        if (*me && e.kind == K::up) mouseUpCanTrigger = true;
+        if (e.kind == K::move || e.kind == K::drag) letGoChooses = true;
+        pointerAt (at);
+        if (*me && e.kind == K::up) letGoChooses = true;
     }
 
-    void handleMouseEvent (P screen)
+    void pointerAt (Spot screen)
     {
-        mouseWasOver = mouseWasOver || reallyContains (local (screen));
-        handleMouseEventWithPosition (screen);
+        pointerWasOver = pointerWasOver || holds (local (screen));
+        follow (screen);
     }
 
-    void timerCallback() override { handleMouseEventWithPosition (pointerNow()); }
+    void timerCallback() override { follow (pointerNow()); }
 
-    void handleMouseEventWithPosition (P screen)
+    void follow (Spot screen)
     {
-        if (! windowIsStillValid()) return;
+        if (! stillUsable()) return;
         startTimerHz (20);
-        handleMousePosition (screen);
+        followTo (screen);
     }
 
-    void handleMousePosition (P globalMousePos)
+    void followTo (Spot screenAt)
     {
         auto me = alive;
-        const auto localMousePos = local (globalMousePos);
-        const auto timeNow = nowMs();
-        if (timeNow > timeEnteredCurrentChildComp + 100 && reallyContains (localMousePos) && currentChild >= 0
-            && ! (disableMouseMoves || isSubMenuVisible()))
-            showSubMenuFor (currentChild);
+        const auto here = local (screenAt);
+        const auto nowTime = nowMs();
+        if (nowTime > litSince + 100 && holds (here) && currentItem >= 0
+            && ! (pointerIgnored || subShown()))
+            openSub (currentItem);
         if (! *me) return;
-        highlightItemUnderMouse (globalMousePos, localMousePos, timeNow);
+        lightUnder (screenAt, here, nowTime);
         if (! *me) return;
-        const bool overScrollArea = scrollIfNecessary (localMousePos, timeNow);
-        const bool isOverAny = isOverAnyMenu();
-        if (hideOnExit && mouseWasOver && ! isOverAny) hide (nullptr, true);
-        else checkButtonState (localMousePos, timeNow, isDown, overScrollArea, isOverAny);
+        const bool onArrow = scrollNearEdges (here, nowTime);
+        const bool overSome = overAny();
+        if (hidesOnLeaving && pointerWasOver && ! overSome) hide (nullptr, true);
+        else checkButtons (here, nowTime, buttonHeld, onArrow, overSome);
     }
 
-    void checkButtonState (P localMousePos, uint32_t timeNow, bool wasDown, bool overScrollArea, bool isOverAny)
+    // The app no longer in front, and the pointer outside: closed (after 10 ms). A button let
+    // go a quarter of a second or more after it opened: on it, the item chosen (if a let go
+    // can choose); off every menu, closed.
+    void checkButtons (Spot here, uint32_t nowTime, bool wasHeld, bool onArrow, bool overSome)
     {
-        isDown = mouseWasOver && buttonsHeld();
-        const bool reallyContained = reallyContains (localMousePos);
-        if (! doesAnyWindowHaveFocus() && ! reallyContained)
+        buttonHeld = pointerWasOver && buttonsHeld();
+        const bool inside = holds (here);
+        if (! appInFront() && ! inside)
         {
-            if (timeNow > lastFocusedTime + 10) dismissMenu (nullptr);
+            if (nowTime > lastInFront + 10) closeAll (nullptr);
         }
-        else if (wasDown && timeNow > windowCreationTime + 250 && ! isDown && ! overScrollArea)
+        else if (wasHeld && nowTime > openedAt + 250 && ! buttonHeld && ! onArrow)
         {
-            if (reallyContained && mouseUpCanTrigger) triggerCurrentlyHighlightedItem();
-            else if ((mouseWasOver || ! mouseUpCanTrigger) && ! isOverAny) dismissMenu (nullptr);
+            if (inside && letGoChooses) chooseCurrent();
+            else if ((pointerWasOver || ! letGoChooses) && ! overSome) closeAll (nullptr);
         }
         else
-            lastFocusedTime = timeNow;
+            lastInFront = nowTime;
     }
 
-    void highlightItemUnderMouse (P globalMousePos, P localMousePos, uint32_t timeNow)
+    // The item under the pointer lit, once it's moved more than 2 points (or a third of a
+    // second has gone): not while the keys have it, while it's over the open submenu or on
+    // its way there; a submenu closed when the pointer's on another item of this one.
+    void lightUnder (Spot screenAt, Spot here, uint32_t nowTime)
     {
-        const bool mouseTimedOut = lastMoveTime != 0 && 350 < (timeNow - lastMoveTime);
-        const auto dx = (float) (lastMousePos.x - globalMousePos.x), dy = (float) (lastMousePos.y - globalMousePos.y);
-        const bool mouseHasMoved = 2.0f < std::sqrt (dx * dx + dy * dy);
-        const bool isMouseOver = reallyContains (localMousePos);
-        if (mouseHasMoved && isMouseOver)
+        const bool stale = lastMoved != 0 && 350 < (nowTime - lastMoved);
+        const auto dx = (float) (lastPointer.x - screenAt.x), dy = (float) (lastPointer.y - screenAt.y);
+        const bool moved = 2.0f < std::sqrt (dx * dx + dy * dy);
+        const bool over = holds (here);
+        if (moved && over)
         {
-            disableMouseMoves = false;
-            lastMoveTime = timeNow;
+            pointerIgnored = false;
+            lastMoved = nowTime;
         }
-        if (! mouseHasMoved && ! mouseTimedOut) return;
-        if (disableMouseMoves) return;
-        if (activeSubMenu != nullptr && activeSubMenu->isOverChildren()) return;
-        const bool isMovingTowardsMenu = isMouseOver && ! (globalMousePos == lastMousePos) && isMovingTowardsSubmenu (globalMousePos);
-        lastMousePos = globalMousePos;
-        if (isMovingTowardsMenu) return;
-        bool overAChild = false;
-        const int itemUnderMouse = itemAt (localMousePos, overAChild);
-        if (itemUnderMouse == currentChild) return;
-        if (! isMouseOver && activeSubMenu != nullptr && activeSubMenu->visible) return;
-        if (isMouseOver && overAChild && activeSubMenu != nullptr) activeSubMenu->hide (nullptr, true);
-        if (! isMouseOver && ! mouseWasOver) return;
-        setCurrentlyHighlightedChild (isMouseOver ? itemUnderMouse : -1);
+        if (! moved && ! stale) return;
+        if (pointerIgnored) return;
+        if (subMenu != nullptr && subMenu->overThisOrSub()) return;
+        const bool towardsSub = over && ! (screenAt == lastPointer) && headingForSub (screenAt);
+        lastPointer = screenAt;
+        if (towardsSub) return;
+        bool onItem = false;
+        const int under = itemAt (here, onItem);
+        if (under == currentItem) return;
+        if (! over && subMenu != nullptr && subMenu->visible) return;
+        if (over && onItem && subMenu != nullptr) subMenu->hide (nullptr, true);
+        if (! over && ! pointerWasOver) return;
+        lightItem (over ? under : -1);
     }
 
-    // JUCE's guess that the pointer is on its way to the open submenu: within the
-    // triangle from where it was to the submenu's near edge.
-    bool isMovingTowardsSubmenu (P newGlobalPos) const
+    // Whether the pointer is on its way to the open submenu: within the triangle from where
+    // it was (2 back from the submenu) to the submenu's near edge, so crossing other items on
+    // the way doesn't close it.
+    bool headingForSub (Spot now) const
     {
-        if (activeSubMenu == nullptr) return false;
-        const R sub = activeSubMenu->bounds;
+        if (subMenu == nullptr) return false;
+        const Box sub = subMenu->bounds;
         float subX = (float) sub.x;
-        P old = lastMousePos;
+        Spot old = lastPointer;
         if (sub.x > bounds.x) old.x -= 2;
         else
         {
             old.x += 2;
             subX += (float) sub.w;
         }
-        return inTriangle ((float) newGlobalPos.x, (float) newGlobalPos.y, (float) old.x, (float) old.y, subX, (float) sub.y, subX, (float) sub.bottom());
+        return inTriangle ((float) now.x, (float) now.y, (float) old.x, (float) old.y, subX, (float) sub.y, subX, (float) sub.bottom());
     }
 
     static bool inTriangle (float px, float py, float ax, float ay, float bx, float by, float cx, float cy)
@@ -425,34 +445,36 @@ struct DrawnMenu::Level : private Timer
         return ! (negative && positive);
     }
 
-    bool scrollIfNecessary (P localMousePos, uint32_t timeNow)
+    // Over a scroll arrow's strip (or held below or above it): scrolled, every 20 ms, an
+    // item's height times a speed that grows by 4% each time up to 4.
+    bool scrollNearEdges (Spot here, uint32_t nowTime)
     {
-        if (canScroll() && localMousePos.x >= 0 && localMousePos.x < bounds.w
-            && ((localMousePos.y >= 0 && localMousePos.y < bounds.h) || buttonsHeld()))
+        if (scrolls() && here.x >= 0 && here.x < bounds.w
+            && ((here.y >= 0 && here.y < bounds.h) || buttonsHeld()))
         {
-            if (isTopScrollZoneActive() && localMousePos.y < scrollZone) return scroll (timeNow, -1);
-            if (isBottomScrollZoneActive() && localMousePos.y > bounds.h - scrollZone) return scroll (timeNow, 1);
+            if (arrowAbove() && here.y < arrowZone) return scroll (nowTime, -1);
+            if (arrowBelow() && here.y > bounds.h - arrowZone) return scroll (nowTime, 1);
         }
-        scrollAcceleration = 1.0;
+        scrollSpeed = 1.0;
         return false;
     }
 
-    bool scroll (uint32_t timeNow, int direction)
+    bool scroll (uint32_t nowTime, int direction)
     {
-        if (timeNow > lastScrollTime + 20)
+        if (nowTime > lastScrolled + 20)
         {
-            scrollAcceleration = std::min (4.0, scrollAcceleration * 1.04);
+            scrollSpeed = std::min (4.0, scrollSpeed * 1.04);
             int amount = 0;
-            for (size_t i = 0; i < items.size() && amount == 0; ++i) amount = ((int) scrollAcceleration) * items[i].bounds.h;
-            alterChildYPos (amount * direction);
-            lastScrollTime = timeNow;
+            for (size_t i = 0; i < items.size() && amount == 0; ++i) amount = ((int) scrollSpeed) * items[i].bounds.h;
+            scrollBy (amount * direction);
+            lastScrolled = nowTime;
         }
         return true;
     }
 
     // ---- what's lit, and submenus ----
 
-    void setHighlighted (int index, bool shouldBe)
+    void setLit (int index, bool shouldBe)
     {
         auto& b = items[(size_t) index];
         shouldBe = shouldBe && b.item->enabled;
@@ -461,91 +483,92 @@ struct DrawnMenu::Level : private Timer
         repaint();
     }
 
-    void setCurrentlyHighlightedChild (int child)
+    void lightItem (int child)
     {
-        if (currentChild >= 0 && currentChild < (int) items.size()) setHighlighted (currentChild, false);
-        currentChild = child >= 0 && child < (int) items.size() ? child : -1;
-        if (currentChild >= 0)
+        if (currentItem >= 0 && currentItem < (int) items.size()) setLit (currentItem, false);
+        currentItem = child >= 0 && child < (int) items.size() ? child : -1;
+        if (currentItem >= 0)
         {
-            setHighlighted (currentChild, true);
-            timeEnteredCurrentChildComp = nowMs();
+            setLit (currentItem, true);
+            litSince = nowMs();
         }
     }
 
-    bool isSubMenuVisible() const { return activeSubMenu != nullptr && activeSubMenu->visible; }
+    bool subShown() const { return subMenu != nullptr && subMenu->visible; }
 
-    bool showSubMenuFor (int child)
+    bool openSub (int child)
     {
-        activeSubMenu.reset();
-        if (child < 0 || child >= (int) items.size() || ! hasActiveSubMenu (*items[(size_t) child].item)) return false;
-        Options sub = options;   // JUCE's forSubmenu: no target part, no minimum width
+        subMenu.reset();
+        if (child < 0 || child >= (int) items.size() || ! opensSub (*items[(size_t) child].item)) return false;
+        Options sub = options;   // a submenu's: beside its item, nothing to tell, no least width
         sub.targetGone = nullptr;
         sub.overTarget = nullptr;
         sub.targetKey = nullptr;
-        const R at = items[(size_t) child].bounds;
-        sub.target = toRect ({ at.x + bounds.x, at.y + bounds.y, at.w, at.h });
+        const Box at = items[(size_t) child].bounds;
+        sub.target = rectOf ({ at.x + bounds.x, at.y + bounds.y, at.w, at.h });
         sub.minimumWidth = 0;
-        activeSubMenu = std::make_unique<Level> (items[(size_t) child].item->sub, this, sub, false);
-        activeSubMenu->setVisible (true);
-        activeSubMenu->enterModal();
+        subMenu = std::make_unique<Level> (items[(size_t) child].item->sub, this, sub, false);
+        subMenu->setVisible (true);
+        subMenu->enterModal();
         return true;
     }
 
-    void triggerCurrentlyHighlightedItem()
+    void chooseCurrent()
     {
-        if (currentChild >= 0 && canBeTriggered (*items[(size_t) currentChild].item)) dismissMenu (items[(size_t) currentChild].item);
+        if (currentItem >= 0 && choosable (*items[(size_t) currentItem].item)) closeAll (items[(size_t) currentItem].item);
     }
 
     enum class Direction { forwards, backwards, current };
 
-    void selectNextItem (Direction direction)
+    // The next item round that can be chosen or opens a submenu (Direction::current: this one, if it can).
+    void step (Direction direction)
     {
-        disableMouseMovesOnMenuAndAncestors();
+        ignorePointerUpward();
         const int n = (int) items.size();
         if (n == 0) return;
-        int start = currentChild >= 0 ? currentChild : (direction == Direction::backwards ? n - 1 : 0);
-        bool preIncrement = direction != Direction::current && currentChild >= 0;
+        int start = currentItem >= 0 ? currentItem : (direction == Direction::backwards ? n - 1 : 0);
+        bool moveFirst = direction != Direction::current && currentItem >= 0;
         for (int i = n; --i >= 0;)
         {
-            if (preIncrement) start += direction == Direction::backwards ? -1 : 1;
+            if (moveFirst) start += direction == Direction::backwards ? -1 : 1;
             const auto& item = *items[(size_t) (((start % n) + n) % n)].item;
-            if (canBeHighlightedByKeyboard (item) || hasActiveSubMenu (item))
+            if (choosable (item) || opensSub (item))
             {
-                setCurrentlyHighlightedChild (((start % n) + n) % n);
+                lightItem (((start % n) + n) % n);
                 return;
             }
-            if (! preIncrement) preIncrement = true;
+            if (! moveFirst) moveFirst = true;
         }
     }
 
-    void disableMouseMovesOnMenuAndAncestors()
+    void ignorePointerUpward()
     {
-        disableMouseMoves = true;
-        if (parent != nullptr) parent->disableMouseMovesOnMenuAndAncestors();
+        pointerIgnored = true;
+        if (parent != nullptr) parent->ignorePointerUpward();
     }
 
     // ---- where the pointer is ----
 
-    bool isOverAnyMenu() const { return parent != nullptr ? parent->isOverAnyMenu() : isOverChildren(); }
-    bool isOverChildren() const { return visible && (isAnyMouseOver() || (activeSubMenu != nullptr && activeSubMenu->isOverChildren())); }
-    bool isAnyMouseOver() const { return reallyContains (local (pointerNow())); }
-    bool overAt (P screen) const
+    bool overAny() const { return parent != nullptr ? parent->overAny() : overThisOrSub(); }
+    bool overThisOrSub() const { return visible && (pointerOver() || (subMenu != nullptr && subMenu->overThisOrSub())); }
+    bool pointerOver() const { return holds (local (pointerNow())); }
+    bool overAt (Spot screen) const
     {
-        return visible && (reallyContains (local (screen)) || (activeSubMenu != nullptr && activeSubMenu->overAt (screen)));
+        return visible && (holds (local (screen)) || (subMenu != nullptr && subMenu->overAt (screen)));
     }
 
-    P local (P screen) const { return { screen.x - bounds.x, screen.y - bounds.y }; }
-    bool reallyContains (P p) const { return p.x >= 0 && p.y >= 0 && p.x < bounds.w && p.y < bounds.h; }
-    static P pointerNow() { auto& s = system(); return s.pointer ? toP (s.pointer()) : P {}; }
-    static draw::Point toPoint (P p) { return { (float) p.x, (float) p.y }; }
+    Spot local (Spot screen) const { return { screen.x - bounds.x, screen.y - bounds.y }; }
+    bool holds (Spot p) const { return p.x >= 0 && p.y >= 0 && p.x < bounds.w && p.y < bounds.h; }
+    static Spot pointerNow() { auto& s = system(); return s.pointer ? spotOf (s.pointer()) : Spot {}; }
+    static draw::Point pointOf (Spot p) { return { (float) p.x, (float) p.y }; }
 
-    // What's under a point in the window (JUCE's getComponentAt): an item, or none.
-    int itemAt (P p, bool& overAChild) const
+    // What's under a point in the window: an item (the last that holds it), or none.
+    int itemAt (Spot p, bool& onItem) const
     {
-        overAChild = false;
-        if (! reallyContains (p)) return -1;
+        onItem = false;
+        if (! holds (p)) return -1;
         for (int i = (int) items.size(); --i >= 0;)
-            if (items[(size_t) i].bounds.contains (p.x, p.y)) { overAChild = true; return i; }
+            if (items[(size_t) i].bounds.contains (p.x, p.y)) { onItem = true; return i; }
         return -1;
     }
 
@@ -553,122 +576,134 @@ struct DrawnMenu::Level : private Timer
     static bool& buttonsTold() { static bool b = false; return b; }
     static bool buttonsHeld() { auto& s = system(); return buttonsTold() || (s.buttonsDown && s.buttonsDown()); }
 
-    bool doesAnyWindowHaveFocus()
+    bool appInFront()
     {
         auto& s = system();
         return ! s.inFront || s.inFront();
     }
 
-    // ---- laid out (JUCE's calculateWindowPos and the sums after it) ----
+    // ---- laid out ----
 
-    R getParentArea (P point) const
+    // Where it opens. Under a target (a menu bar's name, a box): below it, or above if
+    // there's more room there and it doesn't fit below. Beside an item (a submenu): toward
+    // the screen's wider side, carrying on the way its opener went, the columns narrowed if
+    // neither side has room. Kept 1 in from the screen's edges (and 6 from its far ones).
+
+    Box screenAround (Spot point) const
     {
         auto& s = system();
-        if (s.screenArea) return toR (s.screenArea (toPoint (point)));
+        if (s.screenArea) return boxOf (s.screenArea (pointOf (point)));
         return { 0, 0, 1920, 1080 };
     }
 
-    void calculateWindowPos (R target, bool alignToRectangle)
+    void place (Box target, bool underTarget)
     {
-        const R parentArea = getParentArea ({ target.centreX(), target.centreY() });
-        const int maxMenuHeight = parentArea.h - 24;
-        int x = 0, y = 0, widthToUse = 0, heightToUse = 0;
-        layoutMenuItems (parentArea.w - 24, maxMenuHeight, widthToUse, heightToUse);
-        if (alignToRectangle)
+        const Box screen = screenAround ({ target.centreX(), target.centreY() });
+        const int maxMenuHeight = screen.h - 24;
+        int x = 0, y = 0, width = 0, height = 0;
+        layOutItems (screen.w - 24, maxMenuHeight, width, height);
+        if (underTarget)
         {
             x = target.x;
-            const int spaceUnder = parentArea.bottom() - target.bottom();
-            const int spaceOver = target.y - parentArea.y;
-            const int bufferHeight = 30;
-            y = (heightToUse < spaceUnder - bufferHeight || spaceUnder >= spaceOver) ? target.bottom() : target.y - heightToUse;
+            const int below = screen.bottom() - target.bottom();
+            const int above = target.y - screen.y;
+            const int margin = 30;
+            y = (height < below - margin || below >= above) ? target.bottom() : target.y - height;
         }
         else
         {
-            bool tendTowardsRight = target.centreX() < parentArea.centreX();
+            bool rightward = target.centreX() < screen.centreX();
             if (parent != nullptr)
             {
                 if (parent->parent != nullptr)
                 {
-                    const bool parentGoingRight = parent->bounds.x + parent->bounds.w / 2 > parent->parent->bounds.x + parent->parent->bounds.w / 2;
-                    if (parentGoingRight && target.right() + widthToUse < parentArea.right() - 4) tendTowardsRight = true;
-                    else if ((! parentGoingRight) && target.x > widthToUse + 4) tendTowardsRight = false;
+                    const bool openerRightward = parent->bounds.x + parent->bounds.w / 2 > parent->parent->bounds.x + parent->parent->bounds.w / 2;
+                    if (openerRightward && target.right() + width < screen.right() - 4) rightward = true;
+                    else if ((! openerRightward) && target.x > width + 4) rightward = false;
                 }
-                else if (target.right() + widthToUse < parentArea.right() - 32)
-                    tendTowardsRight = true;
+                else if (target.right() + width < screen.right() - 32)
+                    rightward = true;
             }
-            const int biggestSpace = std::max (parentArea.right() - target.right(), target.x - parentArea.x) - 32;
-            if (biggestSpace < widthToUse)
+            const int room = std::max (screen.right() - target.right(), target.x - screen.x) - 32;
+            if (room < width)
             {
-                layoutMenuItems (biggestSpace + target.w / 3, maxMenuHeight, widthToUse, heightToUse);
-                if (numColumns > 1) layoutMenuItems (biggestSpace - 4, maxMenuHeight, widthToUse, heightToUse);
-                tendTowardsRight = (parentArea.right() - target.right()) >= (target.x - parentArea.x);
+                layOutItems (room + target.w / 3, maxMenuHeight, width, height);
+                if (columns > 1) layOutItems (room - 4, maxMenuHeight, width, height);
+                rightward = (screen.right() - target.right()) >= (target.x - screen.x);
             }
-            x = tendTowardsRight ? std::min (parentArea.right() - widthToUse - 4, target.right()) : std::max (parentArea.x + 4, target.x - widthToUse);
+            x = rightward ? std::min (screen.right() - width - 4, target.right()) : std::max (screen.x + 4, target.x - width);
             const int border = lookNow().menuBorder();
-            if (border == 0) x += tendTowardsRight ? 1 : -1;
-            y = target.centreY() > parentArea.centreY() ? std::max (parentArea.y, target.bottom() - heightToUse) + border : target.y - border;
+            if (border == 0) x += rightward ? 1 : -1;
+            y = target.centreY() > screen.centreY() ? std::max (screen.y, target.bottom() - height) + border : target.y - border;
         }
-        x = std::max (parentArea.x + 1, std::min (parentArea.right() - (widthToUse + 6), x));
-        y = std::max (parentArea.y + 1, std::min (parentArea.bottom() - (heightToUse + 6), y));
-        windowPos = { x, y, widthToUse, heightToUse };
-        hideOnExit = parent != nullptr && parent->windowPos.intersects (windowPos.expanded (-4, -4));
+        x = std::max (screen.x + 1, std::min (screen.right() - (width + 6), x));
+        y = std::max (screen.y + 1, std::min (screen.bottom() - (height + 6), y));
+        placed = { x, y, width, height };
+        hidesOnLeaving = parent != nullptr && parent->placed.intersects (placed.expanded (-4, -4));
     }
 
-    void layoutMenuItems (int maxMenuW, int maxMenuH, int& width, int& height)
+    // Its columns (as given by breaks, else as few as fit) and its size: as tall as the
+    // tallest column, at most the screen less 24; scrolled if that's shorter.
+    void layOutItems (int widest, int tallest, int& width, int& height)
     {
         if (! items.empty()) items.back().breakAfter = false;
-        const int numBreaks = (int) std::count_if (items.begin(), items.end(), [] (const Box& b) { return b.breakAfter; });
-        numColumns = numBreaks + 1;
-        if (numBreaks == 0) insertColumnBreaks (maxMenuW, maxMenuH);
-        workOutManualSize (maxMenuW);
-        height = std::min (contentHeight, maxMenuH);
-        needsToScroll = contentHeight > height;
-        width = updateYPositions();
+        const int numBreaks = (int) std::count_if (items.begin(), items.end(), [] (const Entry& b) { return b.breakAfter; });
+        columns = numBreaks + 1;
+        if (numBreaks == 0) breakIntoColumns (widest, tallest);
+        measureColumns (widest);
+        height = std::min (fullHeight, tallest);
+        tooTall = fullHeight > height;
+        width = placeItems();
     }
 
-    void insertColumnBreaks (int maxMenuW, int maxMenuH)
+    // More columns, from the fewest asked for, while it's too tall for the screen, narrower
+    // than half of it, and under the most (7 unless asked); one fewer if it got too wide.
+    // Then as many items in each as fit evenly.
+    void breakIntoColumns (int widest, int tallest)
     {
-        numColumns = options.minimumColumns;
-        contentHeight = 0;
-        const int maximumNumColumns = options.maximumColumns > 0 ? options.maximumColumns : 7;
+        columns = options.minimumColumns;
+        fullHeight = 0;
+        const int mostColumns = options.maximumColumns > 0 ? options.maximumColumns : 7;
         for (;;)
         {
-            const int totalW = workOutBestSize (maxMenuW);
-            if (totalW > maxMenuW)
+            const int totalW = measureEvenColumns (widest);
+            if (totalW > widest)
             {
-                numColumns = std::max (1, numColumns - 1);
-                workOutBestSize (maxMenuW);
+                columns = std::max (1, columns - 1);
+                measureEvenColumns (widest);
                 break;
             }
-            if (totalW > maxMenuW / 2 || contentHeight < maxMenuH || numColumns >= maximumNumColumns) break;
-            ++numColumns;
+            if (totalW > widest / 2 || fullHeight < tallest || columns >= mostColumns) break;
+            ++columns;
         }
         const int n = (int) items.size();
-        const int itemsPerColumn = (n + numColumns - 1) / numColumns;
-        for (int i = 0;; i += itemsPerColumn)
+        const int perColumn = (n + columns - 1) / columns;
+        for (int i = 0;; i += perColumn)
         {
-            const int breakIndex = i + itemsPerColumn - 1;
-            if (breakIndex >= n) break;
-            items[(size_t) breakIndex].breakAfter = true;
+            const int lastInColumn = i + perColumn - 1;
+            if (lastInColumn >= n) break;
+            items[(size_t) lastInColumn].breakAfter = true;
         }
         if (! items.empty()) items.back().breakAfter = false;
     }
 
-    int correctColumnWidths (int maxMenuW)
+    // Widened to the least width asked for (no wider than allowed), shared evenly.
+    int widenToMinimum (int widest)
     {
         int totalW = std::accumulate (columnWidths.begin(), columnWidths.end(), 0);
-        const int minWidth = std::min (maxMenuW, options.minimumWidth);
+        const int minWidth = std::min (widest, options.minimumWidth);
         if (totalW < minWidth)
         {
             totalW = minWidth;
-            for (auto& column : columnWidths) column = totalW / numColumns;
+            for (auto& column : columnWidths) column = totalW / columns;
         }
         return totalW;
     }
 
-    void workOutManualSize (int maxMenuW)
+    // Each column's width (its widest item, with the border either side) and the tallest's height.
+    void measureColumns (int widest)
     {
-        contentHeight = 0;
+        fullHeight = 0;
         columnWidths.clear();
         const int border = lookNow().menuBorder();
         for (size_t it = 0; it < items.size();)
@@ -682,114 +717,119 @@ struct DrawnMenu::Level : private Timer
                 colW = std::max (colW, items[i].bounds.w);
                 colH += items[i].bounds.h;
             }
-            const int adjustedColW = std::min (maxMenuW / std::max (1, numColumns - 2), colW + border * 2);
-            contentHeight = std::max (contentHeight, colH);
-            columnWidths.push_back (adjustedColW);
+            const int widthWithBorder = std::min (widest / std::max (1, columns - 2), colW + border * 2);
+            fullHeight = std::max (fullHeight, colH);
+            columnWidths.push_back (widthWithBorder);
             it = columnEnd;
         }
-        contentHeight += border * 2;
-        correctColumnWidths (maxMenuW);
+        fullHeight += border * 2;
+        widenToMinimum (widest);
     }
 
-    int workOutBestSize (int maxMenuW)
+    int measureEvenColumns (int widest)
     {
-        contentHeight = 0;
-        int childNum = 0;
+        fullHeight = 0;
+        int firstInColumn = 0;
         const int n = (int) items.size();
         const int border = lookNow().menuBorder();
-        for (int col = 0; col < numColumns; ++col)
+        for (int col = 0; col < columns; ++col)
         {
             int colW = options.itemHeight, colH = 0;
-            const int numChildren = std::min (n - childNum, (n + numColumns - 1) / numColumns);
-            for (int i = numChildren; --i >= 0;)
+            const int inColumn = std::min (n - firstInColumn, (n + columns - 1) / columns);
+            for (int i = inColumn; --i >= 0;)
             {
-                colW = std::max (colW, items[(size_t) (childNum + i)].bounds.w);
-                colH += items[(size_t) (childNum + i)].bounds.h;
+                colW = std::max (colW, items[(size_t) (firstInColumn + i)].bounds.w);
+                colH += items[(size_t) (firstInColumn + i)].bounds.h;
             }
-            colW = std::min (maxMenuW / std::max (1, numColumns - 2), colW + border * 2);
+            colW = std::min (widest / std::max (1, columns - 2), colW + border * 2);
             if ((int) columnWidths.size() <= col) columnWidths.resize ((size_t) col + 1);
             columnWidths[(size_t) col] = colW;
-            contentHeight = std::max (contentHeight, colH);
-            childNum += numChildren;
+            fullHeight = std::max (fullHeight, colH);
+            firstInColumn += inColumn;
         }
-        return correctColumnWidths (maxMenuW);
+        return widenToMinimum (widest);
     }
 
-    void ensureItemComponentIsVisible (int index, std::optional<int> wantedY)
+    // An item brought into sight; asked for at a height (a list's chosen item over its box),
+    // the menu moved to put it there if the scroll strips fit above and below it.
+    void showItem (int index, std::optional<int> wantedY)
     {
-        const R parentArea = getParentArea ({ windowPos.x, windowPos.y });
-        const R itemBounds = items[(size_t) index].bounds;
+        const Box screen = screenAround ({ placed.x, placed.y });
+        const Box itemArea = items[(size_t) index].bounds;
         // Already seen and nowhere asked for: nothing to do.
-        if (! wantedY.has_value() && 0 <= itemBounds.y && itemBounds.bottom() <= windowPos.h) return;
-        const int spaceNeededAboveItem = std::min (scrollZone, itemBounds.y);
-        const int spaceNeededBelowItem = std::min (scrollZone, contentHeight - itemBounds.bottom());
-        const int parentSpaceTargetY = windowPos.y + wantedY.value_or (itemBounds.y);
+        if (! wantedY.has_value() && 0 <= itemArea.y && itemArea.bottom() <= placed.h) return;
+        const int needAbove = std::min (arrowZone, itemArea.y);
+        const int needBelow = std::min (arrowZone, fullHeight - itemArea.bottom());
+        const int targetOnScreen = placed.y + wantedY.value_or (itemArea.y);
         // Over the target, if there's room for the scroll zones above and below it.
-        const bool isSpaceToOverlay = spaceNeededAboveItem <= (parentSpaceTargetY - parentArea.y)
-                                   && spaceNeededBelowItem <= (parentArea.bottom() - (parentSpaceTargetY + itemBounds.h));
-        if (wantedY.has_value() && isSpaceToOverlay)
+        const bool roomOver = needAbove <= (targetOnScreen - screen.y)
+                                   && needBelow <= (screen.bottom() - (targetOnScreen + itemArea.h));
+        if (wantedY.has_value() && roomOver)
         {
-            windowPos = windowPos.withY (parentSpaceTargetY - itemBounds.y).withHeight (contentHeight).constrainedWithin (parentArea);
-            const int menuSpaceTargetY = parentSpaceTargetY - windowPos.y;
-            childYOffset = itemBounds.y - menuSpaceTargetY;
+            placed = placed.withY (targetOnScreen - itemArea.y).withHeight (fullHeight).constrainedWithin (screen);
+            const int targetInMenu = targetOnScreen - placed.y;
+            scrolledBy = itemArea.y - targetInMenu;
         }
         else
         {
             // Else in the menu where it is, as near the target as the scroll zones allow.
-            const int menuSpaceTargetY = R::limit (spaceNeededAboveItem, windowPos.h - spaceNeededBelowItem - itemBounds.h, parentSpaceTargetY - windowPos.y);
-            childYOffset = itemBounds.y - menuSpaceTargetY;
+            const int targetInMenu = Box::limit (needAbove, placed.h - needBelow - itemArea.h, targetOnScreen - placed.y);
+            scrolledBy = itemArea.y - targetInMenu;
         }
-        updateYPositions();
+        placeItems();
     }
 
-    void resizeToBestWindowPos()
+    // Its window where it was placed, shortened by what's scrolled past either end.
+    void fitFrame()
     {
-        R r = windowPos;
-        if (childYOffset < 0) r = r.withTop (r.y - childYOffset);
-        else if (childYOffset > 0)
+        Box r = placed;
+        if (scrolledBy < 0) r = r.withTop (r.y - scrolledBy);
+        else if (scrolledBy > 0)
         {
-            const int spaceAtBottom = r.h - (contentHeight - childYOffset);
+            const int spaceAtBottom = r.h - (fullHeight - scrolledBy);
             if (spaceAtBottom > 0) r = { r.x, r.y, r.w, r.h - spaceAtBottom };
         }
         setBounds (r);
-        updateYPositions();
+        placeItems();
     }
 
-    void setBounds (R r)
+    void setBounds (Box r)
     {
         const bool moved = ! (r.x == bounds.x && r.y == bounds.y && r.w == bounds.w && r.h == bounds.h);
         bounds = r;
         picture.setBounds (draw::Rect { 0, 0, (float) r.w, (float) r.h });
-        if (moved && holder != nullptr) holder->setFrame (toRect (r));
+        if (moved && holder != nullptr) holder->setFrame (rectOf (r));
         repaint();
     }
 
-    void alterChildYPos (int delta)
+    // Scrolled by delta, no further than its ends.
+    void scrollBy (int delta)
     {
-        if (canScroll())
+        if (scrolls())
         {
-            childYOffset += delta;
-            if (delta < 0) childYOffset = std::max (childYOffset, 0);
+            scrolledBy += delta;
+            if (delta < 0) scrolledBy = std::max (scrolledBy, 0);
             else if (delta > 0)
             {
-                const int limit = contentHeight - windowPos.h + lookNow().menuBorder();
-                childYOffset = std::min (childYOffset, limit);
+                const int limit = fullHeight - placed.h + lookNow().menuBorder();
+                scrolledBy = std::min (scrolledBy, limit);
             }
-            updateYPositions();
+            placeItems();
         }
         else
-            childYOffset = 0;
-        resizeToBestWindowPos();
+            scrolledBy = 0;
+        fitFrame();
         repaint();
     }
 
-    int updateYPositions()
+    // Each item placed down its column from the border, less what's scrolled; the width in all.
+    int placeItems()
     {
         auto& look = lookNow();
-        const int separatorWidth = look.menuColumnGap();
-        const int initialY = look.menuBorder() - (childYOffset + (bounds.y - windowPos.y));
+        const int gap = look.menuColumnGap();
+        const int top = look.menuBorder() - (scrolledBy + (bounds.y - placed.y));
         size_t col = 0;
-        int x = 0, y = initialY;
+        int x = 0, y = top;
         for (auto& b : items)
         {
             const int columnWidth = col < columnWidths.size() ? columnWidths[col] : 0;
@@ -798,25 +838,25 @@ struct DrawnMenu::Level : private Timer
             if (b.breakAfter)
             {
                 col += 1;
-                x += columnWidth + separatorWidth;
-                y = initialY;
+                x += columnWidth + gap;
+                y = top;
             }
         }
-        return std::accumulate (columnWidths.begin(), columnWidths.end(), 0) + separatorWidth * ((int) columnWidths.size() - 1);
+        return std::accumulate (columnWidths.begin(), columnWidths.end(), 0) + gap * ((int) columnWidths.size() - 1);
     }
 
-    bool canScroll() const { return childYOffset != 0 || needsToScroll; }
-    bool isTopScrollZoneActive() const { return canScroll() && childYOffset > 0; }
-    bool isBottomScrollZoneActive() const { return canScroll() && childYOffset < contentHeight - windowPos.h; }
+    bool scrolls() const { return scrolledBy != 0 || tooTall; }
+    bool arrowAbove() const { return scrolls() && scrolledBy > 0; }
+    bool arrowBelow() const { return scrolls() && scrolledBy < fullHeight - placed.h; }
 
-    // ---- drawn (JUCE's MenuWindow's paint, its items', paintOverChildren) ----
+    // ---- drawn: the ground, the gaps between columns, each item in sight, the arrows ----
 
     void repaint() { picture.repaint(); }
 
     void paint (draw::Canvas& c)
     {
         auto& look = lookNow();
-        const R area { 0, 0, bounds.w, bounds.h };
+        const Box area { 0, 0, bounds.w, bounds.h };
         look.drawMenuBackground (c, (float) bounds.w, (float) bounds.h);
         const int border = look.menuBorder();
         if (! columnWidths.empty())
@@ -824,7 +864,7 @@ struct DrawnMenu::Level : private Timer
             int currentX = 0;
             for (size_t i = 0; i + 1 < columnWidths.size(); ++i)
             {
-                look.drawMenuColumnGap (c, toRect ({ currentX + columnWidths[i], border, look.menuColumnGap(), bounds.h - border * 2 }));
+                look.drawMenuColumnGap (c, rectOf ({ currentX + columnWidths[i], border, look.menuColumnGap(), bounds.h - border * 2 }));
                 currentX += columnWidths[i] + look.menuColumnGap();
             }
         }
@@ -832,21 +872,21 @@ struct DrawnMenu::Level : private Timer
         {
             if (! b.bounds.intersects (area)) continue;
             c.save();
-            c.clipTo (toRect (b.bounds));
+            c.clipTo (rectOf (b.bounds));
             const auto& item = *b.item;
             if (item.isHeader())
-                look.drawMenuHeader (c, toRect ({ b.bounds.x + border, b.bounds.y, b.bounds.w - border * 2, b.bounds.h }), item.text);
+                look.drawMenuHeader (c, rectOf ({ b.bounds.x + border, b.bounds.y, b.bounds.w - border * 2, b.bounds.h }), item.text);
             else
             {
                 const bool hasSub = item.sub != nullptr && (item.id == 0 || item.sub->getNumItems() > 0);
-                look.drawMenuItem (c, toRect (b.bounds), item, b.lit, hasSub);
+                look.drawMenuItem (c, rectOf (b.bounds), item, b.lit, hasSub);
             }
             c.restore();
         }
-        if (canScroll())
+        if (scrolls())
         {
-            if (isTopScrollZoneActive()) look.drawMenuScrollArrow (c, toRect ({ 0, 0, bounds.w, scrollZone }), true);
-            if (isBottomScrollZoneActive()) look.drawMenuScrollArrow (c, toRect ({ 0, bounds.h - scrollZone, bounds.w, scrollZone }), false);
+            if (arrowAbove()) look.drawMenuScrollArrow (c, rectOf ({ 0, 0, bounds.w, arrowZone }), true);
+            if (arrowBelow()) look.drawMenuScrollArrow (c, rectOf ({ 0, bounds.h - arrowZone, bounds.w, arrowZone }), false);
         }
     }
 
@@ -855,21 +895,21 @@ struct DrawnMenu::Level : private Timer
     std::shared_ptr<const Menu> menu;
     Level* parent = nullptr;
     Options options;
-    std::vector<Box> items;
-    R windowPos, bounds;
+    std::vector<Entry> items;
+    Box placed, bounds;
     bool visible = false, inModal = false;
-    bool needsToScroll = false, hideOnExit = false, disableMouseMoves = false;
-    int numColumns = 0, contentHeight = 0, childYOffset = 0;
-    int currentChild = -1;
-    std::unique_ptr<Level> activeSubMenu;
+    bool tooTall = false, hidesOnLeaving = false, pointerIgnored = false;
+    int columns = 0, fullHeight = 0, scrolledBy = 0;
+    int currentItem = -1;
+    std::unique_ptr<Level> subMenu;
     std::vector<int> columnWidths;
-    uint32_t windowCreationTime = 0, lastFocusedTime = 0, timeEnteredCurrentChildComp = 0;
-    bool exitingModalState = false, mouseWasOver = false, mouseUpCanTrigger = true;
-    // Its MouseSourceState's.
-    P lastMousePos;
-    double scrollAcceleration = 0;
-    uint32_t lastScrollTime = nowMs(), lastMoveTime = 0;
-    bool isDown = false;
+    uint32_t openedAt = 0, lastInFront = 0, litSince = 0;
+    bool closed = false, pointerWasOver = false, letGoChooses = true;
+    // Following the pointer.
+    Spot lastPointer;
+    double scrollSpeed = 0;
+    uint32_t lastScrolled = nowMs(), lastMoved = 0;
+    bool buttonHeld = false;
     // Its window, and what it shows.
     std::unique_ptr<Picture> pictureOwner = std::make_unique<Picture>();
     Picture& picture = *pictureOwner;
@@ -882,16 +922,16 @@ struct DrawnMenu::Level : private Timer
 
 namespace
 {
-std::unique_ptr<DrawnMenu::Level>& openMenu() { static std::unique_ptr<DrawnMenu::Level> m; return m; }
-std::vector<std::unique_ptr<DrawnMenu::Level>>& closingMenus() { static std::vector<std::unique_ptr<DrawnMenu::Level>> c; return c; }
+std::unique_ptr<DrawnMenu::Level>& shownMenu() { static std::unique_ptr<DrawnMenu::Level> m; return m; }
+std::vector<std::unique_ptr<DrawnMenu::Level>>& goingMenus() { static std::vector<std::unique_ptr<DrawnMenu::Level>> c; return c; }
 
 std::vector<DrawnMenu::Level*> openLevels()
 {
     std::vector<DrawnMenu::Level*> out;
-    for (auto* l = openMenu().get(); l != nullptr && l->visible; l = l->activeSubMenu.get())
+    for (auto* l = shownMenu().get(); l != nullptr && l->visible; l = l->subMenu.get())
     {
         out.push_back (l);
-        if (! l->isSubMenuVisible()) break;
+        if (! l->subShown()) break;
     }
     return out;
 }
@@ -899,17 +939,16 @@ std::vector<DrawnMenu::Level*> openLevels()
 void watchPointer (bool on);
 } // namespace
 
-// The menu's answer: its windows gone first, then the answer, a message later,
-// as JUCE's modal callbacks are (its window deleted, then the menu's callback).
-void DrawnMenu::Level::finished (Level* root, int result)
+// The menu's answer: its windows gone first, then the answer, a message later.
+void DrawnMenu::Level::answered (Level* root, int result)
 {
-    auto& open = openMenu();
+    auto& open = shownMenu();
     if (open.get() != root) return;
-    closingMenus().push_back (std::move (open));
+    goingMenus().push_back (std::move (open));
     watchPointer (false);
     messages::post ([root, result]
     {
-        auto& closing = closingMenus();
+        auto& closing = goingMenus();
         const auto at = std::find_if (closing.begin(), closing.end(), [root] (const auto& l) { return l.get() == root; });
         if (at == closing.end()) return;
         auto answer = std::move ((*at)->answer);
@@ -940,43 +979,43 @@ void DrawnMenu::show (const Menu& menu, Options options, std::function<void (int
     auto level = std::make_unique<Level> (std::make_shared<const Menu> (menu), nullptr, std::move (options), align);
     level->answer = std::move (answer);
     auto* shown = level.get();
-    openMenu() = std::move (level);
+    shownMenu() = std::move (level);
     watchPointer (true);
     shown->setVisible (true);
     shown->enterModal();
 }
 
-bool DrawnMenu::isOpen() { return openMenu() != nullptr || ! closingMenus().empty(); }
+bool DrawnMenu::isOpen() { return shownMenu() != nullptr || ! goingMenus().empty(); }
 
 void DrawnMenu::dismissAll()
 {
-    if (auto& open = openMenu()) open->dismissMenu (nullptr);
+    if (auto& open = shownMenu()) open->closeAll (nullptr);
 }
 
 void DrawnMenu::pointerEvent (const Window::Pointer& e)
 {
-    // Each window, the menu's first, then each submenu's, as JUCE's global
-    // listeners are told in the order they were added; those gone meanwhile skipped.
+    // Each window, the menu's first, then each submenu's, in the order they opened; those
+    // gone meanwhile skipped.
     if (e.kind != Window::Pointer::Kind::wheel) Level::buttonsTold() = e.mods.isAnyButtonDown();
     // What it was opened for, first (it listened before the menu showed).
-    if (auto& open = openMenu(); open != nullptr && open->options.heardToo)
+    if (auto& open = shownMenu(); open != nullptr && open->options.heardToo)
         if (auto heard = open->options.heardToo) heard (e);
     std::vector<std::pair<Level*, std::shared_ptr<bool>>> now;
-    for (auto* l = openMenu().get(); l != nullptr; l = l->activeSubMenu.get()) now.push_back ({ l, l->alive });
+    for (auto* l = shownMenu().get(); l != nullptr; l = l->subMenu.get()) now.push_back ({ l, l->alive });
     if (e.kind == Window::Pointer::Kind::wheel)
     {
-        // JUCE's wheel over the window on top is told it more than once: passed up
-        // from the item under it, then as every window is, then as the item's
-        // listener (an item's but a heading's), each moving it as far again.
+        // The wheel over the window on top moves it more than once: once for the window
+        // under it, once more for an item under it (but a heading), then once as every
+        // window is told.
         auto levels = openLevels();
         if (! levels.empty())
         {
             auto* top = levels.back();
-            const auto at = top->local (toP (e.screen));
-            if (top->reallyContains (at))
+            const auto at = top->local (spotOf (e.screen));
+            if (top->holds (at))
             {
-                bool overAChild = false;
-                const int under = top->itemAt (at, overAChild);
+                bool onItem = false;
+                const int under = top->itemAt (at, onItem);
                 const int extra = 1 + (under >= 0 && ! top->items[(size_t) under].item->isHeader() ? 1 : 0);
                 for (int i = 0; i < extra; ++i) top->pointerEvent (e);
             }
@@ -989,13 +1028,13 @@ void DrawnMenu::pointerEvent (const Window::Pointer& e)
 void DrawnMenu::pressElsewhere()
 {
     auto levels = openLevels();
-    if (! levels.empty()) levels.back()->inputAttemptWhenModal();
+    if (! levels.empty()) levels.back()->pressedElsewhere();
 }
 
 bool DrawnMenu::overAnyMenu (draw::Point screen)
 {
-    auto& open = openMenu();
-    return open != nullptr && open->overAt (toP (screen));
+    auto& open = shownMenu();
+    return open != nullptr && open->overAt (spotOf (screen));
 }
 
 int DrawnMenu::levels() { return (int) openLevels().size(); }
@@ -1009,13 +1048,13 @@ DrawnMenu::Level* levelAt (int i)
 }
 } // namespace
 
-draw::Rect DrawnMenu::frameOf (int i) { auto* l = levelAt (i); return l != nullptr ? toRect (l->bounds) : draw::Rect {}; }
+draw::Rect DrawnMenu::frameOf (int i) { auto* l = levelAt (i); return l != nullptr ? rectOf (l->bounds) : draw::Rect {}; }
 
 std::vector<draw::Rect> DrawnMenu::itemsOf (int i)
 {
     std::vector<draw::Rect> out;
     if (auto* l = levelAt (i))
-        for (auto& b : l->items) out.push_back (toRect (b.bounds));
+        for (auto& b : l->items) out.push_back (rectOf (b.bounds));
     return out;
 }
 
@@ -1027,8 +1066,8 @@ int DrawnMenu::litOf (int i)
     return -1;
 }
 
-int DrawnMenu::currentOf (int i) { auto* l = levelAt (i); return l != nullptr ? l->currentChild : -1; }
-int DrawnMenu::scrolledOf (int i) { auto* l = levelAt (i); return l != nullptr ? l->childYOffset : 0; }
+int DrawnMenu::currentOf (int i) { auto* l = levelAt (i); return l != nullptr ? l->currentItem : -1; }
+int DrawnMenu::scrolledOf (int i) { auto* l = levelAt (i); return l != nullptr ? l->scrolledBy : 0; }
 Window* DrawnMenu::windowOf (int i) { auto* l = levelAt (i); return l != nullptr ? &l->holder->window() : nullptr; }
 
 } // namespace kf::ui
