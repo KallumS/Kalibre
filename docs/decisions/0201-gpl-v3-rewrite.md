@@ -173,3 +173,5 @@ code; then the C list looked at; then Kalibre's licence the GPL v3.**
   every call to a card where it was), and `AudioDevice.h`'s notes.
   Step 7: `Wasapi` written again (its notes; a session's news by name, the stream's thread
   and the buffer sizes in steps of their own).
+  Step 8: `Shape` written again (a curve halved by a function calling itself, not a stack;
+  the same lines, in the same order).

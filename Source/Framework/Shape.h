@@ -1,11 +1,12 @@
 /*
-    kf::draw::Shape (0199 layer 7, piece 6, step 11): a shape with curves, as JUCE's
-    Path made them for the views (a star, a rounded rectangle, an ellipse, an arc, a
-    pie's slice, an arrow, quadratic and cubic curves), moved and scaled as JUCE's
-    applyTransform moved them, and drawn as Kalibre's views drew JUCE's: its lines as
-    they are, and a shape with a curve cut into lines as JUCE's PathFlatteningIterator
-    cut it (lines()). Held to JUCE's in Tests/App/TestOwnShapes.cpp.
-    docs/framework/draw.md.
+    kf::draw::Shape (0199 layer 7, piece 6, step 11; written again for Kalibre,
+    0201): a shape with curves for the views (a star, a rounded rectangle, an
+    ellipse, an arc, a pie's slice, an arrow, quadratic and cubic curves), moved
+    and scaled by an Affine, and drawn as lines: its own where it has no curve,
+    else every curve halved until it's within 0.6 of a pixel of a line
+    (lines()). Its points, bounds, fits and lines are held to the answers kept
+    in Tests/App/References (Tests/App/TestOwnShapes.cpp), so every shape the
+    views draw is drawn as it always was. docs/framework/draw.md.
 */
 
 #pragma once
@@ -19,17 +20,17 @@
 
 namespace kf::draw
 {
-// JUCE's AffineTransform, its six numbers and its sums (a point at
-// m00 x + m01 y + m02, m10 x + m11 y + m12, in floats as JUCE's).
+// A move, scale or both, as six numbers: a point goes to m00 x + m01 y + m02,
+// m10 x + m11 y + m12, worked in floats.
 struct Affine
 {
     float m00 = 1, m01 = 0, m02 = 0, m10 = 0, m11 = 1, m12 = 0;
     static Affine scale (float sx, float sy) { return { sx, 0, 0, 0, sy, 0 }; }
     static Affine scale (float s) { return scale (s, s); }
     static Affine translation (float dx, float dy) { return { 1, 0, dx, 0, 1, dy }; }
-    // JUCE's translated: the same, then moved.
+    // This, then moved.
     Affine translated (float dx, float dy) const { return { m00, m01, m02 + dx, m10, m11, m12 + dy }; }
-    // JUCE's scaled: the same, then scaled from the origin.
+    // This, then scaled from the origin.
     Affine scaled (float sx, float sy) const { return { sx * m00, sx * m01, sx * m02, sy * m10, sy * m11, sy * m12 }; }
     bool isIdentity() const { return m01 == 0 && m10 == 0 && m02 == 0 && m12 == 0 && m00 == 1 && m11 == 1; }
     void apply (float& x, float& y) const
@@ -62,7 +63,7 @@ public:
     void addTriangle (Point a, Point b, Point c) { addTriangle (a.x, a.y, b.x, b.y, c.x, c.y); }
     void addEllipse (float x, float y, float w, float h);
     void addEllipse (Rect r) { addEllipse (r.x, r.y, r.w, r.h); }
-    // JUCE's with no rotation of the ellipse (the only kind the views use).
+    // An arc of an ellipse that isn't turned (the only kind the views use).
     void addCentredArc (float centreX, float centreY, float radiusX, float radiusY, float fromRadians, float toRadians, bool startAsNewSubPath);
     void addArc (float x, float y, float w, float h, float fromRadians, float toRadians, bool startAsNewSubPath = false);
     void addPieSegment (Rect bounds, float fromRadians, float toRadians, float innerCircleProportionalSize);
@@ -70,15 +71,14 @@ public:
     void addStar (Point centre, int numberOfPoints, float innerRadius, float outerRadius, float startAngle);
 
     void applyTransform (const Affine&);
-    // JUCE's getBounds: every point it holds, a curve's control points too.
+    // Around every point it holds, a curve's handles too.
     Rect bounds() const;
-    // JUCE's getTransformToScaleToFit and scaleToFit (justify: kf::draw::Justify's).
+    // The move and scale that fit it into a rectangle (justify: kf::draw::Justify's).
     Affine transformToFit (Rect into, bool preserveProportions, int justify = centred) const;
     void scaleToFit (Rect into, bool preserveProportions) { applyTransform (transformToFit (into, preserveProportions)); }
 
     // As Kalibre's views draw it: its lines kept as they are where it has no curve,
-    // else all of it cut into lines as JUCE's PathFlatteningIterator cuts it (no
-    // transform, JUCE's tolerance for measuring, 0.6).
+    // else all of it cut into lines, each curve halved until within 0.6 of a pixel.
     Path lines() const;
 
 private:
@@ -89,8 +89,9 @@ private:
     Path flattened() const;
 };
 
-// Where one rectangle goes in another (JUCE's RectanglePlacement, its flags
-// and its appliedTo, worked in doubles as JUCE's are).
+// Where one rectangle goes in another: stretched to fill, or scaled to fit (or fill)
+// and placed at a side or the middle, only ever smaller or larger if asked; worked in
+// doubles.
 struct Placement
 {
     enum Flags { xLeft = 1, xRight = 2, xMid = 4, yTop = 8, yBottom = 16, yMid = 32, stretchToFit = 64,

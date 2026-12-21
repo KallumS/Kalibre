@@ -283,3 +283,4 @@ system's maths), made by `Tests/App/Chance.h`'s numbers, the same everywhere.
   layer 6): the Mac's own drawing, for Kalibre's own windows.
 - 13 December 2026: `Measurer` and `LineLayout` (0197, layer 5: a text
   box's caret and the words chosen), JUCE's shaper behind them.
+- 21 December 2026 (0201): `Shape` written again for Kalibre, not after JUCE's code: a curve cut into lines by halving it in a function that calls itself (`Flattener`), in place of a stack of pieces, giving the same lines in the same order from the same sums; the shapes' building and fitting in clearer steps. 20,000 shapes and 20,000 placements made by chance match the kept answers.
