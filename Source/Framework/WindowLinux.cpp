@@ -408,15 +408,13 @@ void focusPopup (Display* d, ::Window w)
     XSetErrorHandler (before);
 }
 
-// The system's clipboard (Ui.h), as JUCE's XWindowSystem held it: the words
-// Kalibre copied kept here, CLIPBOARD and PRIMARY owned by a window of no size
-// that's never shown, and another program's asking answered as Kalibre's
-// messages are read (UTF8_STRING, STRING or TARGETS; up to 1,000,000 bytes,
-// as JUCE: no INCR). Reading another's: CLIPBOARD, else PRIMARY, as UTF-8,
-// else as STRING, each waited for up to 200 ms.
-// One difference: STRING is ISO Latin-1 (X11's ICCCM), each way; JUCE wrote
-// UTF-8's bytes as STRING, so "é" reached a program asking for STRING as "Ã©".
-// Its reading was already Latin-1 (a byte a character).
+// The system's clipboard (Ui.h): the words Kalibre copied kept here, CLIPBOARD
+// and PRIMARY owned by a window of no size that's never shown, and another
+// program's asking answered as Kalibre's messages are read (UTF8_STRING, STRING
+// or TARGETS; up to 1,000,000 bytes, sent whole: no INCR). Reading another's:
+// CLIPBOARD, else PRIMARY, as UTF-8, else as STRING, each waited for up to 200 ms.
+// STRING is ISO Latin-1 each way, as X11's ICCCM says (0199: before, UTF-8's bytes
+// were sent as STRING, so "é" reached a program asking for STRING as "Ã©").
 struct XClipboard : Clipboard
 {
     String local;

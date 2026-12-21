@@ -29,7 +29,7 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
   FFT and resampler, the parameters and the speaker layouts; JSON, XML, the
   settings file, the byte streams, zips and zlib's streams, the sockets and
   OSC; files and folders, messages and timers, real-time threads and the
-  app's loop on each system; WAV and AIFF, FLAC, Ogg Vorbis, Opus and MP3, and the Mac's and Windows' own decoders; the device manager and Windows' sound cards; the shapes the views draw, the colours and the fitting of words, the screens. Every test passes unchanged
+  app's loop on each system; WAV and AIFF, FLAC, Ogg Vorbis, Opus and MP3, and the Mac's and Windows' own decoders; the device manager and Windows' sound cards; the shapes the views draw, the colours and the fitting of words, the screens and the clipboard. Every test passes unchanged
   (the live collector's, new today, mended for Windows and Linux: its kept
   answers were the Mac's, which rounds a multiply and an add once).
 - An Ogg or Opus file's title, artist and other tags with accents or

@@ -179,3 +179,5 @@ code; then the C list looked at; then Kalibre's licence the GPL v3.**
   blend's step a function, the fitting in three stages), and `Draw.h`'s notes.
   Step 8: `Screens` written again (the side-by-side layout a class of its own, the
   Mac's screens read by one function).
+  Step 8: `Clipboard` written again (on Windows, the clipboard held open while it's used,
+  the words' memory made by one function).

@@ -1,7 +1,7 @@
 /*
     kf::ui's system clipboard on the Mac - see Ui.h. The general pasteboard's
-    string, as JUCE's SystemClipboard (juce_Windowing_mac.mm): declared with
-    no owner, then set; read back as UTF-8.
+    plain text: Kalibre's words put there (the pasteboard's other kinds cleared
+    first, so a paste elsewhere takes these), and read back as UTF-8.
 */
 
 #include "Ui.h"
@@ -18,10 +18,10 @@ struct MacClipboard : Clipboard
     {
         @autoreleasepool
         {
-            NSPasteboard* pb = [NSPasteboard generalPasteboard];
-            [pb declareTypes: @[ NSPasteboardTypeString ] owner: nil];
-            NSString* s = [NSString stringWithUTF8String: t.toRawUTF8()];
-            [pb setString: (s != nil ? s : @"") forType: NSPasteboardTypeString];
+            NSPasteboard* board = [NSPasteboard generalPasteboard];
+            [board declareTypes: @[ NSPasteboardTypeString ] owner: nil];
+            NSString* words = [NSString stringWithUTF8String: t.toRawUTF8()];
+            [board setString: (words != nil ? words : @"") forType: NSPasteboardTypeString];
         }
     }
 
@@ -29,8 +29,8 @@ struct MacClipboard : Clipboard
     {
         @autoreleasepool
         {
-            NSString* s = [[NSPasteboard generalPasteboard] stringForType: NSPasteboardTypeString];
-            return s != nil ? String::fromUTF8 ([s UTF8String]) : String();
+            NSString* words = [[NSPasteboard generalPasteboard] stringForType: NSPasteboardTypeString];
+            return words != nil ? String::fromUTF8 ([words UTF8String]) : String();
         }
     }
 };

@@ -1328,3 +1328,7 @@ typed 0.078 ms, JUCE's 0.102 ms. With the question window Kalibre's own
   (each screen beside the one it touches, then the ones beside those), and
   the Mac's screens read by `screenOf`; the notes without JUCE. Every
   layout and lookup is as it was: the two screen tests pass unchanged.
+- 21 December 2026 (0201): the system clipboard written again for Kalibre:
+  on Windows the clipboard held open by `Opened` and the words' memory made
+  by `wordsIn`; the Mac's and Linux's notes without JUCE. The same words
+  each way: the clipboard tests pass unchanged.
