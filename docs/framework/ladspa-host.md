@@ -117,3 +117,8 @@ None yet: a LADSPA plug-in's block is the plug-in's own work.
 - 14 December 2026, stage 6 (0199 layer 4): written, in place of JUCE's,
   at the musician's asking ("include LV2 and LADSPA on Linux from stage 4
   too").
+- 21 December 2026 (0201, step 10): written again in Kalibre's own words: a
+  library (`Library`), its plug-in (`Ladspa`) and a control port
+  (`ControlPort`), the ports joined to the buffer by one helper, LADSPA_PATH
+  read at each ':' or ';'. The same choices, in the same order; its tests
+  pass unchanged.

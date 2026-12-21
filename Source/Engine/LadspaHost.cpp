@@ -23,75 +23,75 @@ namespace kal::ladspa
 namespace
 {
 
-std::atomic<int>& choice() { static std::atomic<int> c { -1 }; return c; }
+std::atomic<int>& ownChosen() { static std::atomic<int> c { -1 }; return c; }
 
 //==============================================================================
-// One library, open while any of its plug-ins is (JUCE's LADSPAModuleHandle).
-struct Module
+// A library of plug-ins, kept open while any of them is, and found again by its path.
+struct Library
 {
     kf::File file;
-    LADSPA_Descriptor_Function moduleMain = nullptr;
-    kf::DynamicLibrary library;   // closed with it
+    LADSPA_Descriptor_Function descriptorAt = nullptr;
+    kf::DynamicLibrary loaded;   // closed with it
 };
 
-std::shared_ptr<Module> findOrCreateModule (const kf::File& file)
+std::shared_ptr<Library> openLibrary (const kf::File& file)
 {
-    static std::map<kf::String, std::weak_ptr<Module>> open;
-    if (auto m = open[file.getFullPathName()].lock()) return m;
-    auto m = std::make_shared<Module>();
+    static std::map<kf::String, std::weak_ptr<Library>> opened;
+    if (auto m = opened[file.getFullPathName()].lock()) return m;
+    auto m = std::make_shared<Library>();
     m->file = file;
    #if ! defined (_WIN32)
-    if (m->library.open (file.getFullPathName()))   // RTLD_LOCAL | RTLD_NOW, as JUCE's DynamicLibrary
-        m->moduleMain = reinterpret_cast<LADSPA_Descriptor_Function> (m->library.getFunction ("ladspa_descriptor"));
+    if (m->loaded.open (file.getFullPathName()))   // RTLD_LOCAL | RTLD_NOW
+        m->descriptorAt = reinterpret_cast<LADSPA_Descriptor_Function> (m->loaded.getFunction ("ladspa_descriptor"));
    #endif
-    if (m->moduleMain == nullptr) return nullptr;
-    open[file.getFullPathName()] = m;
+    if (m->descriptorAt == nullptr) return nullptr;
+    opened[file.getFullPathName()] = m;
     return m;
 }
 
-class LadspaInstance;
+class Ladspa;
 
 //==============================================================================
-// A control port, as JUCE's LADSPAParameter: its value in 0..1 ("unscaled") and the
-// number the plug-in reads ("scaled"), worked out from the port's hints.
-class LadspaParameter final : public kf::plugins::PluginParameter
+// A control port as a parameter: its value from 0 to 1 (`normal`) and the number the
+// plug-in reads (`forPlugin`), worked out from the port's hints.
+class ControlPort final : public kf::plugins::PluginParameter
 {
 public:
-    struct Value { float scaled = 0, unscaled = 0; };
+    struct Value { float forPlugin = 0, normal = 0; };
 
-    LadspaParameter (LadspaInstance& parent, int port, const kf::String& name, bool automatable);
+    ControlPort (Ladspa& parent, int port, const kf::String& name, bool automatable);
 
     float getValue() const override;
     void setValue (float newValue) override;
-    float getDefaultValue() const override { return defaultValue; }
+    float getDefaultValue() const override { return startsAt; }
     kf::String getCurrentValueAsText() const override;
-    kf::String getName (int) const override { return wholeName; }   // JUCE's gives it whole
+    kf::String getName (int) const override { return wholeName; }   // whole, however long
 
     void reset()
     {
-        value = defaultParamValue();
-        defaultValue = value.unscaled;
+        value = startingValue();
+        startsAt = value.normal;
     }
 
     const int port;
     Value value;
 
 private:
-    LadspaInstance& instance;
+    Ladspa& instance;
     const kf::String wholeName;
-    float defaultValue = 0.0f;
+    float startsAt = 0.0f;
 
-    Value defaultParamValue() const;
-    float newScaled (const LADSPA_PortRangeHint& hint, float newValue) const;
+    Value startingValue() const;
+    float forPluginFrom (const LADSPA_PortRangeHint& hint, float newValue) const;
 
-    static float scaledValue (float low, float high, float alpha, bool useLog) noexcept
+    static float between (float low, float high, float alpha, bool useLog) noexcept
     {
         if (useLog && low > 0 && high > 0)
             return std::exp (std::log (low) * (1.0f - alpha) + std::log (high) * alpha);
         return low + (high - low) * alpha;
     }
-    static float toIntIfNecessary (int desc, float v) { return (desc & LADSPA_HINT_INTEGER) != 0 ? (float) (int) v : v; }
-    static kf::audio::ParameterAttributes attributesFor (bool automatable)
+    static float wholeIfAsked (int desc, float v) { return (desc & LADSPA_HINT_INTEGER) != 0 ? (float) (int) v : v; }
+    static kf::audio::ParameterAttributes attributes (bool automatable)
     {
         kf::audio::ParameterAttributes a;
         a.automatable = automatable;
@@ -100,97 +100,97 @@ private:
 };
 
 //==============================================================================
-class LadspaInstance final : public kf::plugins::Plugin
+class Ladspa final : public kf::plugins::Plugin
 {
 public:
-    LadspaInstance (std::shared_ptr<Module> m, int index) : module (std::move (m))
+    Ladspa (std::shared_ptr<Library> m, int index) : library (std::move (m))
     {
-        name = module->file.getFileNameWithoutExtension();
-        if (module->moduleMain != nullptr) plugin = module->moduleMain ((unsigned long) index);
-        if (plugin == nullptr) return;
-        // JUCE's asks its own rate here, before it has one: 44.1 kHz, whatever the song's.
+        fileName = library->file.getFileNameWithoutExtension();
+        if (library->descriptorAt != nullptr) descriptor = library->descriptorAt ((unsigned long) index);
+        if (descriptor == nullptr) return;
+        // Started before it's told a rate: 44.1 kHz, whatever the song's.
         const auto sampleRate = getSampleRate() > 0 ? getSampleRate() : 44100.0;
-        handle = plugin->instantiate (plugin, (unsigned long) sampleRate);
+        running = descriptor->instantiate (descriptor, (unsigned long) sampleRate);
     }
 
-    ~LadspaInstance() override
+    ~Ladspa() override
     {
-        if (handle != nullptr && plugin != nullptr && plugin->cleanup != nullptr) plugin->cleanup (handle);
+        if (running != nullptr && descriptor != nullptr && descriptor->cleanup != nullptr) descriptor->cleanup (running);
     }
 
-    bool isValid() const { return handle != nullptr; }
+    bool isValid() const { return running != nullptr; }
 
-    void initialise (double rate, int block)
+    void setUp (double rate, int block)
     {
-        askChannels ((int) inputs.size(), (int) outputs.size(), rate, block);
-        if (initialised || plugin == nullptr || handle == nullptr) return;
-        initialised = true;
-        inputs.clear();
-        outputs.clear();
+        setChannels ((int) audioIns.size(), (int) audioOuts.size(), rate, block);
+        if (isSetUp || descriptor == nullptr || running == nullptr) return;
+        isSetUp = true;
+        audioIns.clear();
+        audioOuts.clear();
         kf::plugins::ParameterGroup tree;
-        for (unsigned long i = 0; i < plugin->PortCount; ++i)
+        for (unsigned long i = 0; i < descriptor->PortCount; ++i)
         {
-            const auto portDesc = plugin->PortDescriptors[i];
+            const auto portDesc = descriptor->PortDescriptors[i];
             if ((portDesc & LADSPA_PORT_CONTROL) != 0)
-                tree.add (std::make_unique<LadspaParameter> (*this, (int) i, kf::String (plugin->PortNames[i]).trim(),
+                tree.add (std::make_unique<ControlPort> (*this, (int) i, kf::String (descriptor->PortNames[i]).trim(),
                                                              (portDesc & LADSPA_PORT_INPUT) != 0));
             if ((portDesc & LADSPA_PORT_AUDIO) != 0)
             {
-                if ((portDesc & LADSPA_PORT_INPUT) != 0) inputs.push_back ((int) i);
-                if ((portDesc & LADSPA_PORT_OUTPUT) != 0) outputs.push_back ((int) i);
+                if ((portDesc & LADSPA_PORT_INPUT) != 0) audioIns.push_back ((int) i);
+                if ((portDesc & LADSPA_PORT_OUTPUT) != 0) audioOuts.push_back ((int) i);
             }
         }
         setParameterTree (std::move (tree));
         for (auto* p : getParameters())
-            if (auto* lp = dynamic_cast<LadspaParameter*> (p))
-                plugin->connect_port (handle, (unsigned long) lp->port, &lp->value.scaled);
-        askChannels ((int) inputs.size(), (int) outputs.size(), rate, block);
+            if (auto* lp = dynamic_cast<ControlPort*> (p))
+                descriptor->connect_port (running, (unsigned long) lp->port, &lp->value.forPlugin);
+        setChannels ((int) audioIns.size(), (int) audioOuts.size(), rate, block);
         setCurrentProgram (0);
         setLatencySamples (0);
-        // Some plug-ins crash if this doesn't happen (JUCE's words).
-        if (plugin->activate != nullptr) plugin->activate (handle);
-        if (plugin->deactivate != nullptr) plugin->deactivate (handle);
+        // Started and stopped once here: some plug-ins crash later without it.
+        if (descriptor->activate != nullptr) descriptor->activate (running);
+        if (descriptor->deactivate != nullptr) descriptor->deactivate (running);
     }
 
     kf::plugins::Description describePlugin() const override
     {
         kf::plugins::Description d;
         d.name = getName();
-        d.fileOrIdentifier = module->file.getFullPathName();
+        d.fileOrIdentifier = library->file.getFullPathName();
         d.uniqueId = d.deprecatedUid = uid();
-        d.lastFileModTime = module->file.getLastModificationTime();
+        d.lastFileModTime = library->file.getLastModificationTime();
         d.lastInfoUpdateTime = kf::Time::now().toMilliseconds();
         d.pluginFormatName = "LADSPA";
         d.category = "Effect";
-        d.manufacturerName = plugin != nullptr && plugin->Maker != nullptr ? kf::String (plugin->Maker) : kf::String();
+        d.manufacturerName = descriptor != nullptr && descriptor->Maker != nullptr ? kf::String (descriptor->Maker) : kf::String();
         d.version = LADSPA_VERSION;
-        d.numInputChannels = totalChannels (true);
-        d.numOutputChannels = totalChannels (false);
+        d.numInputChannels = channelsOn (true);
+        d.numOutputChannels = channelsOn (false);
         d.isInstrument = false;
         return d;
     }
 
     kf::String getName() const override
     {
-        if (plugin != nullptr && plugin->Label != nullptr) return plugin->Label;
-        return name;
+        if (descriptor != nullptr && descriptor->Label != nullptr) return descriptor->Label;
+        return fileName;
     }
     int uid() const
     {
-        if (plugin != nullptr && plugin->UniqueID != 0) return (int) plugin->UniqueID;
-        return module->file.hashCode();
+        if (descriptor != nullptr && descriptor->UniqueID != 0) return (int) descriptor->UniqueID;
+        return library->file.hashCode();
     }
 
-    // Its two sets, as JUCE's plug-ins are made: stereo, off until it says how many it has.
+    // Its two sets of channels: stereo, and off, until it says how many it has.
     Layout layout() const override
     {
         Layout l;
         l.inputName = "Input";
         l.outputName = "Output";
-        l.inputs = inputs.empty() ? 2 : (int) inputs.size();
-        l.outputs = outputs.empty() ? 2 : (int) outputs.size();
-        l.inputOnAtFirst = ! inputs.empty();
-        l.outputOnAtFirst = ! outputs.empty();
+        l.inputs = audioIns.empty() ? 2 : (int) audioIns.size();
+        l.outputs = audioOuts.empty() ? 2 : (int) audioOuts.size();
+        l.inputOnAtFirst = ! audioIns.empty();
+        l.outputOnAtFirst = ! audioOuts.empty();
         return l;
     }
 
@@ -201,10 +201,10 @@ public:
     void prepareToPlay (double rate, int block) override
     {
         setLatencySamples (0);
-        initialise (rate, block);
-        if (! initialised) return;
-        tempBuffer.setSize (std::max (1, (int) outputs.size()), block);
-        // JUCE's "dodgy hack to force some plugins to initialise the sample rate".
+        setUp (rate, block);
+        if (! isSetUp) return;
+        addedInto.setSize (std::max (1, (int) audioOuts.size()), block);
+        // The first parameter moved away and back, which makes some plug-ins take the rate.
         if (! getParameters().empty())
         {
             auto* first = getParameters()[0];
@@ -212,46 +212,52 @@ public:
             first->setValue (old < 0.5f ? 1.0f : 0.0f);
             first->setValue (old);
         }
-        if (plugin->activate != nullptr) plugin->activate (handle);
+        if (descriptor->activate != nullptr) descriptor->activate (running);
     }
 
     void releaseResources() override
     {
-        if (handle != nullptr && plugin->deactivate != nullptr) plugin->deactivate (handle);
-        tempBuffer.setSize (1, 1);
+        if (running != nullptr && descriptor->deactivate != nullptr) descriptor->deactivate (running);
+        addedInto.setSize (1, 1);
     }
 
     void processBlock (kf::audio::Buffer<float>& buffer, kf::midi::Buffer&) override
     {
         const auto numSamples = buffer.getNumSamples();
-        if (initialised && plugin != nullptr && handle != nullptr)
+        const auto channels = buffer.getNumChannels();
+        if (isSetUp && descriptor != nullptr && running != nullptr)
         {
-            for (size_t i = 0; i < inputs.size(); ++i)
-                plugin->connect_port (handle, (unsigned long) inputs[i],
-                                      (int) i < buffer.getNumChannels() ? buffer.getWritePointer ((int) i) : nullptr);
-            if (plugin->run != nullptr)
+            // Each port to the buffer's channel of its place (none past its last).
+            const auto connect = [&] (const std::vector<int>& ports)
             {
-                for (size_t i = 0; i < outputs.size(); ++i)
-                    plugin->connect_port (handle, (unsigned long) outputs[i],
-                                          (int) i < buffer.getNumChannels() ? buffer.getWritePointer ((int) i) : nullptr);
-                plugin->run (handle, (unsigned long) numSamples);
+                for (size_t i = 0; i < ports.size(); ++i)
+                    descriptor->connect_port (running, (unsigned long) ports[i],
+                                              (int) i < channels ? buffer.getWritePointer ((int) i) : nullptr);
+            };
+            connect (audioIns);
+            if (descriptor->run != nullptr)
+            {
+                // Played in place.
+                connect (audioOuts);
+                descriptor->run (running, (unsigned long) numSamples);
                 return;
             }
-            if (plugin->run_adding != nullptr)
+            if (descriptor->run_adding != nullptr)
             {
-                // Its room made in prepareToPlay: the same samples as JUCE's, nothing asked for here.
-                tempBuffer.setSize ((int) outputs.size(), numSamples, false, false, true);
-                tempBuffer.clear();
-                for (size_t i = 0; i < outputs.size(); ++i)
-                    plugin->connect_port (handle, (unsigned long) outputs[i], tempBuffer.getWritePointer ((int) i));
-                plugin->run_adding (handle, (unsigned long) numSamples);
-                for (size_t i = 0; i < outputs.size(); ++i)
-                    if ((int) i < buffer.getNumChannels())
-                        buffer.copyFrom ((int) i, 0, tempBuffer, (int) i, 0, numSamples);
+                // Added into silence apart, then copied over. Its room made in
+                // prepareToPlay, so nothing is asked for here.
+                addedInto.setSize ((int) audioOuts.size(), numSamples, false, false, true);
+                addedInto.clear();
+                for (size_t i = 0; i < audioOuts.size(); ++i)
+                    descriptor->connect_port (running, (unsigned long) audioOuts[i], addedInto.getWritePointer ((int) i));
+                descriptor->run_adding (running, (unsigned long) numSamples);
+                for (int i = 0; i < (int) audioOuts.size() && i < channels; ++i)
+                    buffer.copyFrom (i, 0, addedInto, i, 0, numSamples);
                 return;
             }
         }
-        for (int i = totalChannels (true), e = totalChannels (false); i < e && i < buffer.getNumChannels(); ++i)
+        // Not playing: the channels it would write past its inputs silent.
+        for (int i = channelsOn (true), e = channelsOn (false); i < e && i < buffer.getNumChannels(); ++i)
             buffer.clear (i, 0, numSamples);
     }
 
@@ -260,11 +266,11 @@ public:
     void setCurrentProgram (int) override
     {
         for (auto* p : getParameters())
-            if (auto* lp = dynamic_cast<LadspaParameter*> (p)) lp->reset();
+            if (auto* lp = dynamic_cast<ControlPort*> (p)) lp->reset();
     }
     kf::String getProgramName (int) const override { return {}; }
 
-    // Each parameter's 0..1, as floats in the machine's order (JUCE's).
+    // Each parameter's value from 0 to 1, a float each, in the machine's byte order.
     std::vector<std::uint8_t> getState() const override
     {
         const auto& ps = getParameters();
@@ -278,7 +284,7 @@ public:
     }
     void setState (const std::uint8_t* data, std::size_t size) override
     {
-        // JUCE's reads one float a parameter whatever the size; this stops at the end.
+        // One float a parameter, as far as the bytes go.
         const auto& ps = getParameters();
         for (size_t i = 0; i < ps.size() && (i + 1) * sizeof (float) <= size; ++i)
         {
@@ -288,26 +294,26 @@ public:
         }
     }
 
-    std::shared_ptr<Module> module;
-    const LADSPA_Descriptor* plugin = nullptr;
+    std::shared_ptr<Library> library;
+    const LADSPA_Descriptor* descriptor = nullptr;
 
 private:
-    LADSPA_Handle handle = nullptr;
-    kf::String name;
-    bool initialised = false;
-    kf::audio::Buffer<float> tempBuffer { 1, 1 };
-    std::vector<int> inputs, outputs;
+    LADSPA_Handle running = nullptr;
+    kf::String fileName;
+    bool isSetUp = false;
+    kf::audio::Buffer<float> addedInto { 1, 1 };
+    std::vector<int> audioIns, audioOuts;
 
-    int totalChannels (bool input) const
+    int channelsOn (bool input) const
     {
         int n = 0;
         for (auto c : input ? inputBuses() : outputBuses()) n += c;
         return n;
     }
 
-    // JUCE's setPlayConfigDetails from inside the plug-in: its holder sets its main sets
+    // The plug-in's channels told from inside it: its holder sets its main sets
     // to these, the others off; with none, its own sets are.
-    void askChannels (int ins, int outs, double rate, int block)
+    void setChannels (int ins, int outs, double rate, int block)
     {
         setRateAndBlockSize (rate, block);
         if (channelsAsked) { channelsAsked (ins, outs, rate, block); return; }
@@ -315,35 +321,35 @@ private:
     }
 };
 
-LadspaParameter::LadspaParameter (LadspaInstance& parent, int p, const kf::String& n, bool automatable)
-    : PluginParameter (kf::String (p), 0, n, attributesFor (automatable)), port (p), instance (parent), wholeName (n)
+ControlPort::ControlPort (Ladspa& parent, int p, const kf::String& n, bool automatable)
+    : PluginParameter (kf::String (p), 0, n, attributes (automatable)), port (p), instance (parent), wholeName (n)
 {
     reset();
 }
 
-float LadspaParameter::getValue() const { return instance.plugin != nullptr ? value.unscaled : 0.0f; }
+float ControlPort::getValue() const { return instance.descriptor != nullptr ? value.normal : 0.0f; }
 
-void LadspaParameter::setValue (float newValue)
+void ControlPort::setValue (float newValue)
 {
-    if (auto* d = instance.plugin)
-        if (! kf::approximatelyEqual (value.unscaled, newValue))
-            value = Value { newScaled (d->PortRangeHints[port], newValue), newValue };
+    if (auto* d = instance.descriptor)
+        if (! kf::approximatelyEqual (value.normal, newValue))
+            value = Value { forPluginFrom (d->PortRangeHints[port], newValue), newValue };
 }
 
-kf::String LadspaParameter::getCurrentValueAsText() const
+kf::String ControlPort::getCurrentValueAsText() const
 {
-    if (auto* d = instance.plugin)
+    if (auto* d = instance.descriptor)
     {
-        if ((d->PortRangeHints[port].HintDescriptor & LADSPA_HINT_INTEGER) != 0) return kf::String ((int) value.scaled);
-        return kf::String (value.scaled, 4);
+        if ((d->PortRangeHints[port].HintDescriptor & LADSPA_HINT_INTEGER) != 0) return kf::String ((int) value.forPlugin);
+        return kf::String (value.forPlugin, 4);
     }
     return {};
 }
 
-LadspaParameter::Value LadspaParameter::defaultParamValue() const
+ControlPort::Value ControlPort::startingValue() const
 {
     using namespace hint;
-    if (auto* d = instance.plugin)
+    if (auto* d = instance.descriptor)
     {
         const auto& h = d->PortRangeHints[port];
         const auto desc = h.HintDescriptor;
@@ -362,16 +368,16 @@ LadspaParameter::Value LadspaParameter::defaultParamValue() const
             if (below)
             {
                 const bool useLog = (desc & LADSPA_HINT_LOGARITHMIC) != 0;
-                if (isDefault (desc, LADSPA_HINT_DEFAULT_LOW)) return { scaledValue (lower, upper, 0.25f, useLog), 0.25f };
-                if (isDefault (desc, LADSPA_HINT_DEFAULT_MIDDLE)) return { scaledValue (lower, upper, 0.50f, useLog), 0.50f };
-                if (isDefault (desc, LADSPA_HINT_DEFAULT_HIGH)) return { scaledValue (lower, upper, 0.75f, useLog), 0.75f };
+                if (isDefault (desc, LADSPA_HINT_DEFAULT_LOW)) return { between (lower, upper, 0.25f, useLog), 0.25f };
+                if (isDefault (desc, LADSPA_HINT_DEFAULT_MIDDLE)) return { between (lower, upper, 0.50f, useLog), 0.50f };
+                if (isDefault (desc, LADSPA_HINT_DEFAULT_HIGH)) return { between (lower, upper, 0.75f, useLog), 0.75f };
             }
         }
     }
     return {};
 }
 
-float LadspaParameter::newScaled (const LADSPA_PortRangeHint& h, float newValue) const
+float ControlPort::forPluginFrom (const LADSPA_PortRangeHint& h, float newValue) const
 {
     const auto desc = h.HintDescriptor;
     if ((desc & LADSPA_HINT_TOGGLED) != 0) return newValue < 0.5f ? 0.0f : 1.0f;
@@ -379,18 +385,18 @@ float LadspaParameter::newScaled (const LADSPA_PortRangeHint& h, float newValue)
     const auto lower = h.LowerBound * scale;
     const auto upper = h.UpperBound * scale;
     const bool below = (desc & LADSPA_HINT_BOUNDED_BELOW) != 0, above = (desc & LADSPA_HINT_BOUNDED_ABOVE) != 0;
-    if (below && above) return toIntIfNecessary (desc, scaledValue (lower, upper, newValue, (desc & LADSPA_HINT_LOGARITHMIC) != 0));
-    if (below) return toIntIfNecessary (desc, newValue);
-    if (above) return toIntIfNecessary (desc, newValue * upper);
+    if (below && above) return wholeIfAsked (desc, between (lower, upper, newValue, (desc & LADSPA_HINT_LOGARITHMIC) != 0));
+    if (below) return wholeIfAsked (desc, newValue);
+    if (above) return wholeIfAsked (desc, newValue * upper);
     return 0.0f;
 }
 
 //==============================================================================
-// JUCE's createPluginInstance: in the library's folder while it opens; the plug-in
+// Opened from inside the library's folder (and back after); the plug-in
 // its description's number names in it.
-std::unique_ptr<LadspaInstance> open (const kf::plugins::Description& desc, double rate, int block)
+std::unique_ptr<Ladspa> load (const kf::plugins::Description& desc, double rate, int block)
 {
-    std::unique_ptr<LadspaInstance> result;
+    std::unique_ptr<Ladspa> result;
     if (! mightBe (desc.fileOrIdentifier)) return result;
     const kf::File file (desc.fileOrIdentifier);
    #if ! defined (_WIN32)
@@ -398,10 +404,10 @@ std::unique_ptr<LadspaInstance> open (const kf::plugins::Description& desc, doub
     const bool had = getcwd (before, sizeof (before)) != nullptr;
     [[maybe_unused]] const int moved = chdir (file.getParentDirectory().getFullPathName().toRawUTF8());
    #endif
-    if (auto module = findOrCreateModule (file))
+    if (auto library = openLibrary (file))
     {
-        result = std::make_unique<LadspaInstance> (module, desc.uniqueId != 0 ? desc.uniqueId : desc.deprecatedUid);
-        if (result->plugin != nullptr && result->isValid()) result->initialise (rate, block);
+        result = std::make_unique<Ladspa> (library, desc.uniqueId != 0 ? desc.uniqueId : desc.deprecatedUid);
+        if (result->descriptor != nullptr && result->isValid()) result->setUp (rate, block);
         else result.reset();
     }
    #if ! defined (_WIN32)
@@ -410,7 +416,7 @@ std::unique_ptr<LadspaInstance> open (const kf::plugins::Description& desc, doub
     return result;
 }
 
-kf::File expanded (kf::String path)
+kf::File pathOf (kf::String path)
 {
     path = path.trim().unquoted();
     if (path.startsWith ("~"))
@@ -418,12 +424,12 @@ kf::File expanded (kf::String path)
     return kf::File (path);
 }
 
-void search (std::vector<kf::String>& out, const kf::File& folder)
+void gather (std::vector<kf::String>& out, const kf::File& folder)
 {
     for (auto& f : folder.findChildFiles (kf::File::findFilesAndDirectories, false))
     {
         if (mightBe (f.getFullPathName())) out.push_back (f.getFullPathName());
-        else if (f.isDirectory()) search (out, f);
+        else if (f.isDirectory()) gather (out, f);
     }
 }
 } // namespace
@@ -431,16 +437,16 @@ void search (std::vector<kf::String>& out, const kf::File& folder)
 //==============================================================================
 bool chosen()
 {
-    // Kalibre's own; JUCE's only when a test asks (KALIBRE_JUCE_HOSTING gone, 0199 layer 7, piece 5c).
-    if (const auto c = choice().load(); c >= 0) return c == 1;
+    // Kalibre's own, unless a test says otherwise.
+    if (const auto c = ownChosen().load(); c >= 0) return c == 1;
     return true;
 }
-void choose (std::optional<bool> own) { choice() = own.has_value() ? (*own ? 1 : 0) : -1; }
+void choose (std::optional<bool> own) { ownChosen() = own.has_value() ? (*own ? 1 : 0) : -1; }
 
 std::unique_ptr<DeviceInstance> create (const kf::plugins::Description& desc, double sampleRate, int blockSize,
                                                    kf::String& error)
 {
-    auto instance = open (desc, sampleRate, blockSize);
+    auto instance = load (desc, sampleRate, blockSize);
     if (instance == nullptr)
     {
         error = "Unable to load LADSPA plug-in file";
@@ -453,7 +459,7 @@ std::unique_ptr<DeviceInstance> create (const kf::plugins::Description& desc, do
     return held;
 }
 
-bool isOwn (DeviceInstance& d) { return kfOf<LadspaInstance> (&d) != nullptr; }
+bool isOwn (DeviceInstance& d) { return kfOf<Ladspa> (&d) != nullptr; }
 
 bool mightBe (const kf::String& file)
 {
@@ -467,14 +473,14 @@ std::vector<kf::plugins::Description> describe (const kf::String& file)
     if (! mightBe (file)) return results;
     kf::plugins::Description asked;
     asked.fileOrIdentifier = file;
-    auto instance = open (asked, 44100.0, 512);
+    auto instance = load (asked, 44100.0, 512);
     if (instance == nullptr || ! instance->isValid()) return results;
-    instance->initialise (44100.0, 512);
+    instance->setUp (44100.0, 512);
     auto d = instance->describePlugin();
-    if (instance->module->moduleMain == nullptr) return results;
+    if (instance->library->descriptorAt == nullptr) return results;
     for (int uid = 0;; ++uid)
     {
-        auto* p = instance->module->moduleMain ((unsigned long) uid);
+        auto* p = instance->library->descriptorAt ((unsigned long) uid);
         if (p == nullptr) break;
         d.uniqueId = d.deprecatedUid = uid;
         d.name = p->Name != nullptr ? kf::String (p->Name) : kf::String ("Unknown");
@@ -494,25 +500,29 @@ bool stillExists (const kf::plugins::Description& d) { return kf::File::createFi
 
 std::vector<kf::String> findFiles()
 {
-    // JUCE's: LADSPA_PATH (its ':'s read as ';'), then the usual folders not already there.
+    // The folders in LADSPA_PATH (split at each ':' or ';', trimmed, the empty left out),
+    // then the usual ones not already among them.
     std::vector<kf::String> folders;
-    // Read as JUCE's FileSearchPath reads it: split at each ';', trimmed, the empty left out.
     kf::String part;
-    auto take = [&] { if (part.trim().isNotEmpty()) folders.push_back (part.trim().unquoted()); part = {}; };
-    for (auto c : kf::system::environment ("LADSPA_PATH").replace (":", ";").characters())
+    const auto endPart = [&]
     {
-        if (c == ';') take();
+        if (const auto t = part.trim(); t.isNotEmpty()) folders.push_back (t.unquoted());
+        part = {};
+    };
+    for (auto c : kf::system::environment ("LADSPA_PATH").characters())
+    {
+        if (c == ':' || c == ';') endPart();
         else part += c;
     }
-    take();
+    endPart();
     for (const char* usual : { "~/.ladspa", "/usr/local/lib/ladspa", "/usr/lib/ladspa" })
     {
         bool there = false;
-        for (auto& f : folders) there = there || expanded (f) == expanded (usual);
+        for (auto& f : folders) there = there || pathOf (f) == pathOf (usual);
         if (! there) folders.push_back (usual);
     }
     std::vector<kf::String> out;
-    for (auto& folder : folders) search (out, expanded (folder));
+    for (auto& folder : folders) gather (out, pathOf (folder));
     return out;
 }
 } // namespace kal::ladspa
