@@ -50,7 +50,7 @@ And the other libraries, fetched by CMake or carried in `ThirdParty/`:
 | ysfx | Runs the JSFX devices (0066) | Apache-2.0 | **Keep**: a replacement means writing a JSFX compiler, for nothing the musician would notice |
 | Dear ImGui 1.91.9b | The Lua tools' windows (0068), as REAPER's tools expect | MIT | **Keep**: the tools are written to its API |
 | Lua 5.4 | Scripts and tools (0019) | MIT | **Keep** |
-| nlohmann/json | JSON in Core | MIT | **Replace later, maybe**: a small Kalibre reader and writer would be faster to compile; little else gained |
+| nlohmann/json | JSON in Core | MIT | **Keep** (the musician, 21 December): replacing it would be a stage of its own (30 files, the song file written through it) for a few seconds of build time |
 | shine | MP3 export | LGPL (used as GPL, section 3) | **Replaced** (20 December, 0200): Kalibre's own encoder, written again after shine's (`kf::audio::Mp3Encoder`), writes its bytes exactly; shine is no longer downloaded, its authors credited in Licences.txt |
 | Instant Virtual Instrument, ScaleView | Devices from the family (0067, 0093) | GPL-3.0 | Kalibre's own family's code already |
 
