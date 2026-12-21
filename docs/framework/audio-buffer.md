@@ -4,10 +4,9 @@
 kept and worked on by Kalibre's own code instead of JUCE's, with the very
 same results.
 
-**Status:** Kalibre's own, no JUCE (stage 6, decision 0199, layer 3); proved
-the same as JUCE's `AudioBuffer`, bit for bit, on the Mac (CI checks Windows
-and Linux); not yet handed to the graph's nodes, which are still JUCE's
-processors and take JUCE's.
+**Status:** Kalibre's own, no JUCE (stage 6, decision 0199, layer 3; written
+again for Kalibre, 0201); the same samples as JUCE's `AudioBuffer` gave, bit
+for bit, on the Mac (CI checks Windows and Linux).
 **Code:** `Source/Framework/AudioBuffer.*` · **Tests:**
 `Tests/Framework/TestAudioBuffer.cpp`; `Tests/App/TestJuceGone.cpp` ("stage 6
 (0199, layer 3)") · **Decision:** 0199
@@ -127,3 +126,7 @@ None yet: it's measured once the graph hands it to its nodes
   step 5, part 1): files read and written, editing, previews, Orchestra,
   the devices' workings; JUCE's `AudioBuffer` left only in `OwnProcessor`
   and a plug-in apart's helper, for part 4.
+- 21 December 2026 (0201): written again for Kalibre, from what each call
+  does, not after JUCE's code; the same samples and the same room reused
+  (its tests and the neutral, engine, drums, sampler, synth, container,
+  fader, meter, LV2, freeze and graph tests pass unchanged).

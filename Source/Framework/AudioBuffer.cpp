@@ -1,8 +1,7 @@
-// kf::audio::Buffer's sums (decision 0199, layer 3): the same samples as JUCE's
-// FloatVectorOperations on each system. On the Mac, the Mac's own vector maths
-// (vDSP, as JUCE uses there); elsewhere a step at a time, a multiply and an add
-// never fused into one (as JUCE's SSE does them): CMake builds this file with
-// fused multiply-adds off.
+// kf::audio::Buffer's sums (decisions 0199, layer 3, and 0201): on the Mac the Mac's own
+// vector maths (vDSP); elsewhere a sample at a time, each multiply rounded before its add
+// (CMake builds this file with fused multiply-adds off), so every system's samples are the
+// ones kept.
 #include "AudioBuffer.h"
 
 #if defined (__APPLE__)

@@ -1,22 +1,23 @@
 /*
     kf::audio::Buffer - a block of sound, Kalibre's own (stage 6, decision 0199,
-    layer 3). docs/framework/audio-buffer.md explains it in full.
+    layer 3; written again for Kalibre, decision 0201).
+    docs/framework/audio-buffer.md explains it in full.
 
-    JUCE's AudioBuffer, rule for rule, by the same names: channels of samples
-    (float or double), made with room or pointing at someone else's
-    (setDataToReferTo, which a copy then shares, as JUCE's); resized keeping
-    what's there or not, reusing its room when asked to (the same sums JUCE
-    uses decide when); and JUCE's "cleared" mark, which changes what calls do:
-    a buffer marked cleared is skipped by clear, applyGain and reverse, adding
-    to it copies instead, and asking to write to it unmarks it.
+    Channels of samples (float or double), with room of its own or pointing
+    at someone else's (setDataToReferTo; a copy of one that points then
+    points there too). Resized keeping what's there or not, reusing its room
+    when asked to and when the room it counts is enough. It carries a
+    "cleared" mark, which changes what calls do: a buffer marked cleared is
+    skipped by clear, applyGain and reverse, adding to it copies instead, and
+    asking to write to it takes the mark off.
 
-    The sums give the same samples as JUCE's on each system: on the Mac by
-    the Mac's own vector maths (vDSP, as JUCE's), elsewhere step by step,
-    never fused (as JUCE's SSE); the ramps written as JUCE's, so the
-    compiler treats them alike.
+    The sums give the same samples as the ones kept (Tests/App/References):
+    on the Mac by the Mac's own vector maths (vDSP), elsewhere a step at a
+    time, a multiply never fused with its add (AudioBuffer.cpp); a ramp a
+    gain a sample, its step added after each.
 
-    Pure: no JUCE. Nothing allocates but making it, setSize and copying it,
-    on the message thread before it plays.
+    Nothing allocates but making it, setSize and copying it, on the message
+    thread before it plays.
 */
 
 #pragma once
@@ -26,6 +27,7 @@
 #include <cstddef>
 #include <cstring>
 #include <memory>
+#include <utility>
 #include <vector>
 
 namespace kf::audio
@@ -42,7 +44,7 @@ void copyWithMultiply (float*, const float*, float, int);  void copyWithMultiply
 void addWithMultiply (float*, const float*, float, int);   void addWithMultiply (double*, const double*, double, int);
 } // namespace vec
 
-// The lowest and highest of some samples (JUCE's Range from findMinMax).
+// The lowest and highest of some samples.
 template <typename Type>
 struct MinMax
 {
@@ -55,296 +57,287 @@ template <typename Type>
 class Buffer
 {
 public:
-    Buffer() noexcept { pointers.assign (1, nullptr); }
+    using SampleType = Type;
 
-    // Room for these, its samples not yet set (use clear()).
-    Buffer (int numChannelsToAllocate, int numSamplesToAllocate)
-        : numChannels (numChannelsToAllocate), size (numSamplesToAllocate)
+    //==============================================================================
+    // Making one
+
+    Buffer() noexcept : channels (1, nullptr) {}
+
+    // Room for these, every sample 0 (but not marked cleared: clear() does that).
+    Buffer (int numChannels, int numSamples) : channelCount (numChannels), length (numSamples)
     {
-        allocateData();
+        makeExactRoom();
     }
 
     // Someone else's samples, not copied: theirs to keep alive.
-    Buffer (Type* const* dataToReferTo, int numChannelsToUse, int numSamples)
-        : Buffer (dataToReferTo, numChannelsToUse, 0, numSamples) {}
-    Buffer (Type* const* dataToReferTo, int numChannelsToUse, int startSample, int numSamples)
-        : numChannels (numChannelsToUse), size (numSamples)
+    Buffer (Type* const* others, int numChannels, int numSamples) : Buffer (others, numChannels, 0, numSamples) {}
+    Buffer (Type* const* others, int numChannels, int startSample, int numSamples)
+        : channelCount (numChannels), length (numSamples)
     {
-        referTo (dataToReferTo, startSample);
+        pointInto (others, startSample);
     }
 
-    // A copy: of the samples if it has its own, sharing them if it points at someone else's.
-    Buffer (const Buffer& other)
-        : numChannels (other.numChannels), size (other.size), allocatedBytes (other.allocatedBytes)
+    // A copy: of the samples if it has room of its own, pointing where it points if not.
+    Buffer (const Buffer& other) : channelCount (other.channelCount), length (other.length), countedBytes (other.countedBytes)
     {
-        if (allocatedBytes == 0) referTo (other.pointers.data(), 0);
-        else
+        if (countedBytes == 0)
         {
-            allocateData();
-            if (other.isClear) clear();
-            else for (int i = 0; i < numChannels; ++i) vec::copy (pointers[(size_t) i], other.pointers[(size_t) i], size);
+            pointInto (other.channels.data(), 0);
+            return;
         }
+        makeExactRoom();
+        copySamplesOf (other);
     }
 
     Buffer& operator= (const Buffer& other)
     {
-        if (this != &other)
-        {
-            setSize (other.getNumChannels(), other.getNumSamples(), false, false, false);
-            if (other.isClear) clear();
-            else
-            {
-                isClear = false;
-                for (int i = 0; i < numChannels; ++i) vec::copy (pointers[(size_t) i], other.pointers[(size_t) i], size);
-            }
-        }
+        if (&other == this) return *this;
+        setSize (other.channelCount, other.length, false, false, false);
+        copySamplesOf (other);
         return *this;
     }
 
-    Buffer (Buffer&& other) noexcept { take (other); }
-    Buffer& operator= (Buffer&& other) noexcept { take (other); return *this; }
+    Buffer (Buffer&& other) noexcept { takeFrom (other); }
+    Buffer& operator= (Buffer&& other) noexcept { takeFrom (other); return *this; }
 
-    int getNumChannels() const noexcept { return numChannels; }
-    int getNumSamples() const noexcept { return size; }
-
-    const Type* getReadPointer (int channel) const noexcept { return pointers[(size_t) channel]; }
-    const Type* getReadPointer (int channel, int sampleIndex) const noexcept { return pointers[(size_t) channel] + sampleIndex; }
-    // Unmarks it cleared: what's written may not be silence.
-    Type* getWritePointer (int channel) noexcept { isClear = false; return pointers[(size_t) channel]; }
-    Type* getWritePointer (int channel, int sampleIndex) noexcept { isClear = false; return pointers[(size_t) channel] + sampleIndex; }
-    const Type* const* getArrayOfReadPointers() const noexcept { return pointers.data(); }
-    Type* const* getArrayOfWritePointers() noexcept { isClear = false; return pointers.data(); }
-
-    // JUCE's setSize: keeping what's there (the most of each that fits) or not, reusing its room
-    // if asked and it fits; new room is silence if asked (clearExtraSpace) or if it was cleared.
-    void setSize (int newNumChannels, int newNumSamples, bool keepExistingContent = false,
-                  bool clearExtraSpace = false, bool avoidReallocating = false)
-    {
-        if (newNumSamples == size && newNumChannels == numChannels) return;
-        const auto perChannel = ((std::size_t) newNumSamples + 3) & ~(std::size_t) 3;
-        const auto listSize = (((std::size_t) (1 + newNumChannels) * sizeof (Type*)) + 15) & ~(std::size_t) 15;
-        const auto newTotalBytes = (std::size_t) newNumChannels * perChannel * sizeof (Type) + listSize + 32;
-        if (keepExistingContent)
-        {
-            if (! (avoidReallocating && newNumChannels <= numChannels && newNumSamples <= size))
-            {
-                std::unique_ptr<Type[]> fresh (new Type[std::max<std::size_t> (1, (std::size_t) newNumChannels * perChannel)]());
-                std::vector<Type*> freshPointers ((std::size_t) newNumChannels + 1, nullptr);
-                for (int j = 0; j < newNumChannels; ++j) freshPointers[(size_t) j] = fresh.get() + (std::size_t) j * perChannel;
-                if (! isClear)
-                    for (int i = 0; i < std::min (numChannels, newNumChannels); ++i)
-                        vec::copy (freshPointers[(size_t) i], pointers[(size_t) i], std::min (newNumSamples, size));
-                owned = std::move (fresh);
-                ownedSamples = std::max<std::size_t> (1, (std::size_t) newNumChannels * perChannel);
-                pointers = std::move (freshPointers);
-                allocatedBytes = newTotalBytes;
-            }
-            else pointers[(size_t) newNumChannels] = nullptr;
-        }
-        else
-        {
-            if (avoidReallocating && allocatedBytes >= newTotalBytes)
-            {
-                // Reused as JUCE's is (its byte sum decides, so its choices stay JUCE's), but
-                // that sum counts its channel list, kept apart here: fewer, longer channels
-                // can need more samples than are held (CI's Mac crashed). Then more, as silence.
-                const auto needed = std::max<std::size_t> (1, (std::size_t) newNumChannels * perChannel);
-                if (! owned || ownedSamples < needed) { owned.reset (new Type[needed]()); ownedSamples = needed; }
-                else if (clearExtraSpace || isClear) std::fill (owned.get(), owned.get() + ownedSamples, Type (0));
-            }
-            else
-            {
-                allocatedBytes = newTotalBytes;
-                ownedSamples = std::max<std::size_t> (1, (std::size_t) newNumChannels * perChannel);
-                owned.reset (new Type[ownedSamples]());
-            }
-            pointers.assign ((std::size_t) newNumChannels + 1, nullptr);
-            for (int i = 0; i < newNumChannels; ++i) pointers[(size_t) i] = owned.get() + (std::size_t) i * perChannel;
-        }
-        size = newNumSamples;
-        numChannels = newNumChannels;
-    }
-
-    // Points at someone else's samples from now on (not copied). Unmarks it cleared.
-    void setDataToReferTo (Type* const* dataToReferTo, int newNumChannels, int newStartSample, int newNumSamples)
-    {
-        size = newNumSamples;
-        if (newNumChannels <= numChannels)
-        {
-            numChannels = newNumChannels;
-            for (int i = 0; i < numChannels; ++i) pointers[(size_t) i] = dataToReferTo[i] + newStartSample;
-            pointers[(size_t) numChannels] = nullptr;
-            isClear = false;
-        }
-        else
-        {
-            if (allocatedBytes != 0) { allocatedBytes = 0; owned.reset(); ownedSamples = 0; }
-            numChannels = newNumChannels;
-            referTo (dataToReferTo, newStartSample);
-        }
-    }
-    void setDataToReferTo (Type* const* dataToReferTo, int newNumChannels, int newNumSamples)
-    {
-        setDataToReferTo (dataToReferTo, newNumChannels, 0, newNumSamples);
-    }
-
-    // Another's samples, its size, float to double or back.
+    // Another's samples and size, float to double or back.
     template <typename OtherType>
     void makeCopyOf (const Buffer<OtherType>& other, bool avoidReallocating = false)
     {
         setSize (other.getNumChannels(), other.getNumSamples(), false, false, avoidReallocating);
-        if (other.hasBeenCleared()) clear();
-        else
+        if (other.hasBeenCleared())
         {
-            isClear = false;
-            for (int c = 0; c < numChannels; ++c)
-            {
-                auto* dest = pointers[(size_t) c];
-                auto* src = other.getReadPointer (c);
-                for (int i = 0; i < size; ++i) dest[i] = static_cast<Type> (src[i]);
-            }
+            clear();
+            return;
         }
+        cleared = false;
+        for (int c = 0; c < channelCount; ++c)
+            std::transform (other.getReadPointer (c), other.getReadPointer (c) + length, at (c),
+                            [] (OtherType v) { return static_cast<Type> (v); });
     }
 
-    // Silence, and marked cleared (nothing done if it already is).
+    //==============================================================================
+    // Its shape
+
+    int getNumChannels() const noexcept { return channelCount; }
+    int getNumSamples() const noexcept { return length; }
+
+    // A new shape. keepExistingContent keeps as much of each channel as fits (new room
+    // silence); otherwise its samples are silence. avoidReallocating reuses its room when
+    // the room it counts is enough (kept content: when it's no bigger either way).
+    void setSize (int newChannels, int newSamples, bool keepExistingContent = false,
+                  bool clearExtraSpace = false, bool avoidReallocating = false)
+    {
+        if (newChannels == channelCount && newSamples == length) return;
+        const Room room = roomFor (newChannels, newSamples);
+
+        if (keepExistingContent)
+        {
+            if (avoidReallocating && newChannels <= channelCount && newSamples <= length)
+                channels[(size_t) newChannels] = nullptr;   // the same room, fewer or shorter
+            else
+            {
+                auto fresh = samplesOf (room.samples);
+                auto freshChannels = channelsIn (fresh.get(), newChannels, room.stride);
+                if (! cleared)
+                    for (int c = 0; c < std::min (channelCount, newChannels); ++c)
+                        vec::copy (freshChannels[(size_t) c], channels[(size_t) c], std::min (newSamples, length));
+                own = std::move (fresh);
+                ownSamples = room.samples;
+                channels = std::move (freshChannels);
+                countedBytes = room.bytes;
+            }
+        }
+        else
+        {
+            if (avoidReallocating && countedBytes >= room.bytes)
+            {
+                // Reused by the counted bytes, as before; but they count the list of channels
+                // too, which is kept apart here, so fewer, longer channels can need more samples
+                // than are held (CI's Mac crashed): then more room, silent.
+                if (! own || ownSamples < room.samples)
+                {
+                    own = samplesOf (room.samples);
+                    ownSamples = room.samples;
+                }
+                else if (clearExtraSpace || cleared)
+                    std::fill (own.get(), own.get() + ownSamples, Type (0));
+            }
+            else
+            {
+                own = samplesOf (room.samples);
+                ownSamples = room.samples;
+                countedBytes = room.bytes;
+            }
+            channels = channelsIn (own.get(), newChannels, room.stride);
+        }
+        channelCount = newChannels;
+        length = newSamples;
+    }
+
+    // Points at someone else's samples from now on, not copied. Takes the cleared mark off.
+    void setDataToReferTo (Type* const* others, int newChannels, int newStartSample, int newSamples)
+    {
+        length = newSamples;
+        if (newChannels > channelCount)
+        {
+            if (countedBytes != 0)
+            {
+                own.reset();
+                ownSamples = 0;
+                countedBytes = 0;
+            }
+            channelCount = newChannels;
+            pointInto (others, newStartSample);
+            return;
+        }
+        channelCount = newChannels;
+        for (int c = 0; c < channelCount; ++c) channels[(size_t) c] = others[c] + newStartSample;
+        channels[(size_t) channelCount] = nullptr;
+        cleared = false;
+    }
+    void setDataToReferTo (Type* const* others, int newChannels, int newSamples) { setDataToReferTo (others, newChannels, 0, newSamples); }
+
+    // How many samples its own room holds (0 when it points at someone else's): tests.
+    std::size_t samplesHeld() const noexcept { return own ? ownSamples : 0; }
+
+    //==============================================================================
+    // Reading and writing
+
+    const Type* getReadPointer (int channel) const noexcept { return channels[(size_t) channel]; }
+    const Type* getReadPointer (int channel, int sample) const noexcept { return channels[(size_t) channel] + sample; }
+    const Type* const* getArrayOfReadPointers() const noexcept { return channels.data(); }
+
+    // Each takes the cleared mark off: what's written may not be silence.
+    Type* getWritePointer (int channel) noexcept { cleared = false; return channels[(size_t) channel]; }
+    Type* getWritePointer (int channel, int sample) noexcept { cleared = false; return channels[(size_t) channel] + sample; }
+    Type* const* getArrayOfWritePointers() noexcept { cleared = false; return channels.data(); }
+
+    Type getSample (int channel, int sample) const noexcept { return channels[(size_t) channel][sample]; }
+    void setSample (int channel, int sample, Type value) noexcept { at (channel)[sample] = value; cleared = false; }
+    void addSample (int channel, int sample, Type value) noexcept { at (channel)[sample] += value; cleared = false; }
+
+    //==============================================================================
+    // Silence
+
+    bool hasBeenCleared() const noexcept { return cleared; }
+    void setNotClear() noexcept { cleared = false; }
+
+    // Silence, marked cleared (nothing to do if it already is).
     void clear() noexcept
     {
-        if (isClear) return;
-        for (int i = 0; i < numChannels; ++i) vec::clear (pointers[(size_t) i], size);
-        isClear = true;
+        if (cleared) return;
+        for (int c = 0; c < channelCount; ++c) vec::clear (at (c), length);
+        cleared = true;
     }
     // A stretch of every channel: marked cleared only if that's all of it.
     void clear (int startSample, int numSamples) noexcept
     {
-        if (isClear) return;
-        for (int i = 0; i < numChannels; ++i) vec::clear (pointers[(size_t) i] + startSample, numSamples);
-        isClear = (startSample == 0 && numSamples == size);
+        if (cleared) return;
+        for (int c = 0; c < channelCount; ++c) vec::clear (at (c) + startSample, numSamples);
+        cleared = startSample == 0 && numSamples == length;
     }
     void clear (int channel, int startSample, int numSamples) noexcept
     {
-        if (! isClear) vec::clear (pointers[(size_t) channel] + startSample, numSamples);
+        if (! cleared) vec::clear (at (channel) + startSample, numSamples);
     }
-    bool hasBeenCleared() const noexcept { return isClear; }
-    // How many samples its own room holds (0 when it points at someone else's): tests.
-    std::size_t samplesHeld() const noexcept { return owned ? ownedSamples : 0; }
-    void setNotClear() noexcept { isClear = false; }
 
-    Type getSample (int channel, int sampleIndex) const noexcept { return *(pointers[(size_t) channel] + sampleIndex); }
-    void setSample (int destChannel, int destSample, Type newValue) noexcept
-    {
-        *(pointers[(size_t) destChannel] + destSample) = newValue;
-        isClear = false;
-    }
-    void addSample (int destChannel, int destSample, Type valueToAdd) noexcept
-    {
-        *(pointers[(size_t) destChannel] + destSample) += valueToAdd;
-        isClear = false;
-    }
+    //==============================================================================
+    // Gain
 
     void applyGain (int channel, int startSample, int numSamples, Type gain) noexcept
     {
-        if (isClear) return;
-        vec::multiply (pointers[(size_t) channel] + startSample, gain, numSamples);
+        if (! cleared) vec::multiply (at (channel) + startSample, gain, numSamples);
     }
     void applyGain (int startSample, int numSamples, Type gain) noexcept
     {
-        for (int i = 0; i < numChannels; ++i) applyGain (i, startSample, numSamples, gain);
+        for (int c = 0; c < channelCount; ++c) applyGain (c, startSample, numSamples, gain);
     }
-    void applyGain (Type gain) noexcept { applyGain (0, size, gain); }
+    void applyGain (Type gain) noexcept { applyGain (0, length, gain); }
 
-    // From startGain on the first sample towards endGain, a step a sample (JUCE's sums).
+    // From startGain at the first sample, a step towards endGain each sample after (the step
+    // worked out in float, as it always has been).
     void applyGainRamp (int channel, int startSample, int numSamples, Type startGain, Type endGain) noexcept
     {
-        if (isClear) return;
-        const auto increment = (endGain - startGain) / (float) numSamples;
-        auto* d = pointers[(size_t) channel] + startSample;
-        while (--numSamples >= 0)
-        {
-            *d++ *= startGain;
-            startGain += increment;
-        }
+        if (cleared) return;
+        const auto step = (endGain - startGain) / (float) numSamples;
+        Type* d = at (channel) + startSample;
+        for (Type gain = startGain; numSamples > 0; --numSamples, gain += step) *d++ *= gain;
     }
     void applyGainRamp (int startSample, int numSamples, Type startGain, Type endGain) noexcept
     {
-        for (int i = 0; i < numChannels; ++i) applyGainRamp (i, startSample, numSamples, startGain, endGain);
+        for (int c = 0; c < channelCount; ++c) applyGainRamp (c, startSample, numSamples, startGain, endGain);
     }
 
-    // Another's samples added (copied if this is marked cleared), times a gain.
+    //==============================================================================
+    // Adding and copying
+
+    // Another's samples times a gain, added (or copied, if this one is marked cleared).
     void addFrom (int destChannel, int destStartSample, const Buffer& source, int sourceChannel,
-                  int sourceStartSample, int numSamples, Type gainToApplyToSource = Type (1)) noexcept
+                  int sourceStartSample, int numSamples, Type gain = Type (1)) noexcept
     {
-        if (numSamples <= 0 || source.isClear) return;
-        auto* d = pointers[(size_t) destChannel] + destStartSample;
-        auto* s = source.pointers[(size_t) sourceChannel] + sourceStartSample;
-        if (isClear) { isClear = false; vec::copyWithMultiply (d, s, gainToApplyToSource, numSamples); }
-        else vec::addWithMultiply (d, s, gainToApplyToSource, numSamples);
+        if (numSamples > 0 && ! source.cleared)
+            addOrCopy (at (destChannel) + destStartSample, source.channels[(size_t) sourceChannel] + sourceStartSample, gain, numSamples);
     }
-    void addFrom (int destChannel, int destStartSample, const Type* source, int numSamples,
-                  Type gainToApplyToSource = Type (1)) noexcept
+    void addFrom (int destChannel, int destStartSample, const Type* source, int numSamples, Type gain = Type (1)) noexcept
     {
-        if (numSamples <= 0) return;
-        auto* d = pointers[(size_t) destChannel] + destStartSample;
-        if (isClear) { isClear = false; vec::copyWithMultiply (d, source, gainToApplyToSource, numSamples); }
-        else vec::addWithMultiply (d, source, gainToApplyToSource, numSamples);
+        if (numSamples > 0) addOrCopy (at (destChannel) + destStartSample, source, gain, numSamples);
     }
     void addFromWithRamp (int destChannel, int destStartSample, const Type* source, int numSamples,
                           Type startGain, Type endGain) noexcept
     {
         if (numSamples <= 0) return;
-        isClear = false;
-        const auto increment = (endGain - startGain) / (Type) numSamples;
-        auto* d = pointers[(size_t) destChannel] + destStartSample;
-        while (--numSamples >= 0)
-        {
-            *d++ += startGain * *source++;
-            startGain += increment;
-        }
+        cleared = false;
+        const Type step = (endGain - startGain) / (Type) numSamples;
+        Type* d = at (destChannel) + destStartSample;
+        for (Type gain = startGain; numSamples > 0; --numSamples, gain += step) *d++ += gain * *source++;
     }
 
+    // A cleared source makes silence here (if this isn't already).
     void copyFrom (int destChannel, int destStartSample, const Buffer& source, int sourceChannel,
                    int sourceStartSample, int numSamples) noexcept
     {
         if (numSamples <= 0) return;
-        if (source.isClear)
+        Type* d = at (destChannel) + destStartSample;
+        if (source.cleared)
         {
-            if (! isClear) vec::clear (pointers[(size_t) destChannel] + destStartSample, numSamples);
+            if (! cleared) vec::clear (d, numSamples);
+            return;
         }
-        else
-        {
-            isClear = false;
-            vec::copy (pointers[(size_t) destChannel] + destStartSample, source.pointers[(size_t) sourceChannel] + sourceStartSample, numSamples);
-        }
+        cleared = false;
+        vec::copy (d, source.channels[(size_t) sourceChannel] + sourceStartSample, numSamples);
     }
     void copyFrom (int destChannel, int destStartSample, const Type* source, int numSamples) noexcept
     {
         if (numSamples <= 0) return;
-        isClear = false;
-        vec::copy (pointers[(size_t) destChannel] + destStartSample, source, numSamples);
+        cleared = false;
+        vec::copy (at (destChannel) + destStartSample, source, numSamples);
     }
     void copyFrom (int destChannel, int destStartSample, const Type* source, int numSamples, Type gain) noexcept
     {
         if (numSamples <= 0) return;
-        isClear = false;
-        vec::copyWithMultiply (pointers[(size_t) destChannel] + destStartSample, source, gain, numSamples);
+        cleared = false;
+        vec::copyWithMultiply (at (destChannel) + destStartSample, source, gain, numSamples);
     }
     void copyFromWithRamp (int destChannel, int destStartSample, const Type* source, int numSamples,
                            Type startGain, Type endGain) noexcept
     {
         if (numSamples <= 0) return;
-        isClear = false;
-        const auto increment = (endGain - startGain) / (Type) numSamples;
-        auto* d = pointers[(size_t) destChannel] + destStartSample;
-        while (--numSamples >= 0)
-        {
-            *d++ = startGain * *source++;
-            startGain += increment;
-        }
+        cleared = false;
+        const Type step = (endGain - startGain) / (Type) numSamples;
+        Type* d = at (destChannel) + destStartSample;
+        for (Type gain = startGain; numSamples > 0; --numSamples, gain += step) *d++ = gain * *source++;
     }
 
+    //==============================================================================
+    // Measuring
+
+    // Nothing (0 to 0) for a cleared buffer or no samples.
     MinMax<Type> findMinMax (int channel, int startSample, int numSamples) const noexcept
     {
-        if (isClear || numSamples <= 0) return {};
-        const auto* v = pointers[(size_t) channel] + startSample;
+        if (cleared || numSamples <= 0) return {};
+        const Type* v = channels[(size_t) channel] + startSample;
         MinMax<Type> r { v[0], v[0] };
         for (int i = 1; i < numSamples; ++i)
         {
@@ -353,94 +346,138 @@ public:
         }
         return r;
     }
+    // The furthest from 0, up or down.
     Type getMagnitude (int channel, int startSample, int numSamples) const noexcept
     {
-        if (isClear) return Type (0);
+        if (cleared) return Type (0);
         const auto r = findMinMax (channel, startSample, numSamples);
-        return std::max ({ r.getStart(), -r.getStart(), r.getEnd(), -r.getEnd() });
+        return std::max ({ r.start, -r.start, r.end, -r.end });
     }
     Type getMagnitude (int startSample, int numSamples) const noexcept
     {
-        Type mag (0);
-        if (isClear) return mag;
-        for (int i = 0; i < numChannels; ++i) mag = std::max (mag, getMagnitude (i, startSample, numSamples));
-        return mag;
+        Type loudest (0);
+        if (! cleared)
+            for (int c = 0; c < channelCount; ++c) loudest = std::max (loudest, getMagnitude (c, startSample, numSamples));
+        return loudest;
     }
+    // Each square in the samples' own type, summed at 64 bits (one expression, as it always
+    // has been: the compiler may treat a double's multiply and add as one step).
     Type getRMSLevel (int channel, int startSample, int numSamples) const noexcept
     {
-        if (numSamples <= 0 || isClear || channel < 0 || channel >= numChannels) return Type (0);
-        const auto* data = pointers[(size_t) channel] + startSample;
+        if (numSamples <= 0 || cleared || channel < 0 || channel >= channelCount) return Type (0);
+        const Type* v = channels[(size_t) channel] + startSample;
         double sum = 0.0;
-        for (int i = 0; i < numSamples; ++i)
-        {
-            auto sample = data[i];
-            sum += sample * sample;
-        }
+        for (int i = 0; i < numSamples; ++i) sum += v[i] * v[i];
         return static_cast<Type> (std::sqrt (sum / numSamples));
     }
 
+    //==============================================================================
     void reverse (int channel, int startSample, int numSamples) const noexcept
     {
-        if (isClear) return;
-        std::reverse (pointers[(size_t) channel] + startSample, pointers[(size_t) channel] + startSample + numSamples);
+        if (cleared) return;
+        Type* first = channels[(size_t) channel] + startSample;
+        std::reverse (first, first + numSamples);
     }
     void reverse (int startSample, int numSamples) const noexcept
     {
-        if (isClear) return;
-        for (int i = 0; i < numChannels; ++i) reverse (i, startSample, numSamples);
+        if (cleared) return;
+        for (int c = 0; c < channelCount; ++c) reverse (c, startSample, numSamples);
     }
-
-    using SampleType = Type;
 
 private:
     template <typename> friend class Buffer;
 
-    int numChannels = 0, size = 0;
-    std::size_t allocatedBytes = 0;      // JUCE's sum, so "reuse its room" is decided the same
-    std::unique_ptr<Type[]> owned;       // its own samples (none when it points at another's)
-    std::size_t ownedSamples = 0;
-    std::vector<Type*> pointers;         // a channel's first sample each, then nullptr
-    bool isClear = false;
-
-    // Its own room, channel after channel, each exactly `size` long (JUCE's allocateData).
-    void allocateData()
+    // How room is laid out and counted for a new shape: each channel's samples rounded up to
+    // a multiple of four; the bytes counted include a list of channels rounded up to 16, and
+    // 32 more. The count decides when room is reused, so it stays as it has always been.
+    struct Room
     {
-        auto listSize = (std::size_t) (numChannels + 1) * sizeof (Type*);
-        if (const auto over = listSize % alignof (Type); over != 0) listSize += alignof (Type) - over;
-        allocatedBytes = (std::size_t) numChannels * (std::size_t) size * sizeof (Type) + listSize + 32;
-        ownedSamples = std::max<std::size_t> (1, (std::size_t) numChannels * (std::size_t) size);
-        owned.reset (new Type[ownedSamples]());
-        pointers.assign ((std::size_t) numChannels + 1, nullptr);
-        for (int i = 0; i < numChannels; ++i) pointers[(size_t) i] = owned.get() + (std::size_t) i * (std::size_t) size;
-        isClear = false;
+        std::size_t stride, samples, bytes;
+    };
+    static Room roomFor (int numChannels, int numSamples)
+    {
+        const std::size_t stride = ((std::size_t) numSamples + 3) / 4 * 4;
+        const std::size_t list = ((std::size_t) (numChannels + 1) * sizeof (Type*) + 15) / 16 * 16;
+        return { stride, std::max<std::size_t> (1, (std::size_t) numChannels * stride),
+                 (std::size_t) numChannels * stride * sizeof (Type) + list + 32 };
     }
 
-    void referTo (Type* const* dataToReferTo, int offset)
+    static std::unique_ptr<Type[]> samplesOf (std::size_t n) { return std::unique_ptr<Type[]> (new Type[n]()); }
+
+    // Each channel's first sample, `stride` apart, then a null.
+    static std::vector<Type*> channelsIn (Type* base, int numChannels, std::size_t stride)
     {
-        pointers.assign ((std::size_t) numChannels + 1, nullptr);
-        for (int i = 0; i < numChannels; ++i) pointers[(size_t) i] = dataToReferTo[i] + offset;
-        isClear = false;
+        std::vector<Type*> list ((std::size_t) numChannels + 1, nullptr);
+        for (int c = 0; c < numChannels; ++c) list[(size_t) c] = base + (std::size_t) c * stride;
+        return list;
     }
 
-    void take (Buffer& other) noexcept
+    Type* at (int channel) const noexcept { return channels[(size_t) channel]; }
+
+    // Room of its own for its shape, each channel exactly its length (as it's first made).
+    void makeExactRoom()
     {
-        if (this == &other) return;
-        numChannels = other.numChannels;
-        size = other.size;
-        allocatedBytes = other.allocatedBytes;
-        owned = std::move (other.owned);
-        ownedSamples = other.ownedSamples;
-        pointers = std::move (other.pointers);
-        isClear = other.isClear;
-        other.numChannels = 0;
-        other.size = 0;
-        other.allocatedBytes = 0;
-        other.ownedSamples = 0;
-        other.pointers.assign (1, nullptr);
+        std::size_t list = (std::size_t) (channelCount + 1) * sizeof (Type*);
+        list = (list + alignof (Type) - 1) / alignof (Type) * alignof (Type);
+        countedBytes = (std::size_t) channelCount * (std::size_t) length * sizeof (Type) + list + 32;
+        ownSamples = std::max<std::size_t> (1, (std::size_t) channelCount * (std::size_t) length);
+        own = samplesOf (ownSamples);
+        channels = channelsIn (own.get(), channelCount, (std::size_t) length);
+        cleared = false;
     }
+
+    void pointInto (Type* const* others, int offset)
+    {
+        channels.assign ((std::size_t) channelCount + 1, nullptr);
+        for (int c = 0; c < channelCount; ++c) channels[(size_t) c] = others[c] + offset;
+        cleared = false;
+    }
+
+    // The same shape already: its samples, or its silence.
+    void copySamplesOf (const Buffer& other)
+    {
+        if (other.cleared)
+        {
+            clear();
+            return;
+        }
+        cleared = false;
+        for (int c = 0; c < channelCount; ++c) vec::copy (at (c), other.at (c), length);
+    }
+
+    void addOrCopy (Type* d, const Type* s, Type gain, int n) noexcept
+    {
+        if (cleared)
+        {
+            cleared = false;
+            vec::copyWithMultiply (d, s, gain, n);
+        }
+        else
+            vec::addWithMultiply (d, s, gain, n);
+    }
+
+    void takeFrom (Buffer& other) noexcept
+    {
+        if (&other == this) return;
+        channelCount = std::exchange (other.channelCount, 0);
+        length = std::exchange (other.length, 0);
+        countedBytes = std::exchange (other.countedBytes, 0);
+        ownSamples = std::exchange (other.ownSamples, 0);
+        own = std::move (other.own);
+        channels = std::move (other.channels);
+        other.channels.assign (1, nullptr);
+        cleared = other.cleared;
+    }
+
+    int channelCount = 0, length = 0;
+    std::size_t countedBytes = 0;     // the room it counts (0 when it points at another's)
+    std::unique_ptr<Type[]> own;      // its own samples
+    std::size_t ownSamples = 0;
+    std::vector<Type*> channels;      // each channel's first sample, then a null
+    bool cleared = false;
 };
 
-// The same channels with the same samples (JUCE's operator==).
+// The same channels with the same samples.
 template <typename Type>
 bool operator== (const Buffer<Type>& a, const Buffer<Type>& b)
 {
