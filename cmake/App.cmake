@@ -831,14 +831,15 @@ if(KALIBRE_BUILD_TESTS)
     if(APPLE)   # the Audio Unit, on Apple's Audio Unit SDK
         set(KALIBRE_AUSDK ${CMAKE_CURRENT_SOURCE_DIR}/ThirdParty/AudioUnitSDK)
         set(KALIBRE_OWN_AU "${KALIBRE_OWN_PLUGINS}/AU/Kalibre Test Plugin.component")
-        add_library(KalibreOwnTestPluginAU MODULE Tests/Plugin/Own/Au.mm Tests/Plugin/Own/Later.cpp
-            ${KALIBRE_AUSDK}/AudioUnitSDK/AUBase.cpp ${KALIBRE_AUSDK}/AudioUnitSDK/AUBuffer.cpp
-            ${KALIBRE_AUSDK}/AudioUnitSDK/AUBufferAllocator.cpp ${KALIBRE_AUSDK}/AudioUnitSDK/AUInputElement.cpp
-            ${KALIBRE_AUSDK}/AudioUnitSDK/AUMIDIBase.cpp ${KALIBRE_AUSDK}/AudioUnitSDK/AUOutputElement.cpp
-            ${KALIBRE_AUSDK}/AudioUnitSDK/AUPlugInDispatch.cpp ${KALIBRE_AUSDK}/AudioUnitSDK/AUScopeElement.cpp
-            ${KALIBRE_AUSDK}/AudioUnitSDK/ComponentBase.cpp ${KALIBRE_AUSDK}/AudioUnitSDK/MusicDeviceBase.cpp)
+        set(_kalibre_ausdk_files AUBase AUBuffer AUBufferAllocator AUInputElement AUMIDIBase AUOutputElement
+            AUPlugInDispatch AUScopeElement ComponentBase MusicDeviceBase)
+        list(TRANSFORM _kalibre_ausdk_files PREPEND ${KALIBRE_AUSDK}/src/AudioUnitSDK/)
+        list(TRANSFORM _kalibre_ausdk_files APPEND .cpp)
+        add_library(KalibreOwnTestPluginAU MODULE Tests/Plugin/Own/Au.mm Tests/Plugin/Own/Later.cpp ${_kalibre_ausdk_files})
         kalibre_own_test_plugin(KalibreOwnTestPluginAU)
-        target_include_directories(KalibreOwnTestPluginAU PRIVATE ${KALIBRE_AUSDK})
+        # The SDK (1.4.0) is written for C++23 (its std::expected); only this plug-in builds it.
+        set_target_properties(KalibreOwnTestPluginAU PROPERTIES CXX_STANDARD 23 OBJCXX_STANDARD 23)
+        target_include_directories(KalibreOwnTestPluginAU PRIVATE ${KALIBRE_AUSDK}/include)
         set_source_files_properties(Tests/Plugin/Own/Au.mm PROPERTIES COMPILE_FLAGS "-fobjc-arc")
         target_compile_definitions(KalibreOwnTestPluginAU PRIVATE KT_VIEW_CLASS=KalibreTestPluginViewAU KT_AU_FACTORY_CLASS=KalibreTestPluginAUViewFactory)
         target_link_libraries(KalibreOwnTestPluginAU PRIVATE "-framework AudioToolbox" "-framework AudioUnit" "-framework CoreAudio" "-framework CoreMIDI" "-framework Foundation")

@@ -1,0 +1,15 @@
+Upstream: https://github.com/apple/AudioUnitSDK (tag AudioUnitSDK-1.4.0)
+Version: 1.4.0
+
+Apple's own files from that release, unchanged: include/AudioUnitSDK/,
+src/AudioUnitSDK/, LICENSE.txt and readme.md (its changelog). Its Xcode
+project, tests, demo and tools aren't kept. Only the test plug-in's Audio
+Unit is built on it (cmake/App.cmake, Tests/Plugin/Own/Au.mm), in C++23 as
+the release asks; Kalibre itself hosts Audio Units with the Mac's own system
+headers and never builds this SDK into itself.
+
+Taken on 21 December 2026 (0201, step 11) in place of the older copy JUCE
+carried, which had two changes of JUCE's: 1.4.0 has Apple's own fix for one
+(a parameter's name copied with its buffer's size), and the other, a
+workaround for one host's handling of element names, isn't needed by
+Kalibre's tests.

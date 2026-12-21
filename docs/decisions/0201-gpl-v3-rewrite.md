@@ -219,6 +219,7 @@ code; then the C list looked at; then Kalibre's licence the GPL v3.**
   Step 11: Audio Unit hosting in its own words (notes only; its code was already Kalibre's).
   Step 11: the clock's UTC sums written afresh (the same in all 35,240,083 cases tried, the odd remainder below 0 the kept times hold kept and said).
   Step 11: libopus 1.6.1, opusfile (commit 6dfd29e) and libopusenc 0.3 put back to their makers' own files (downloaded with the musician's yes; JUCE had only rewritten their include lines and added a version file each), each file now built on its own as their own builds do, in place of JUCE's two files that included them all; the same 1167 kf_ names, and all 21 sound-file tests pass, the Opus writer byte for byte.
+  Step 11: Apple's Audio Unit SDK 1.4.0 in place of JUCE's older copy (the musician's choice: the newest release, no JUCE changes; it has Apple's own fix for one of JUCE's two, and the other, a workaround for one host, isn't needed); built in C++23 for the test plug-in only, and all twelve Audio Unit and hosting tests pass.
 - Build 926 (step 7's end) failed on Windows alone: its machine was the first Intel one
   (every other run AMD), and libopus's approximate sums round apart on the two makers, so
   its Opus bytes weren't the kept ones (Build 927, on AMD, had them all). The musician's
