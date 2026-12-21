@@ -23,6 +23,7 @@
  #include <ARA_API/ARAAudioUnit.h>
 #endif
 
+#include <array>
 #include <map>
 #include <algorithm>
 #include <cstring>

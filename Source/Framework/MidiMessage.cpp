@@ -10,6 +10,7 @@
 #include "Maths.h"
 #include "MidiBuffer.h"
 
+#include <algorithm>
 #include <cmath>
 #include <cstdlib>
 #include <cstring>
