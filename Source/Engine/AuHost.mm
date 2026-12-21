@@ -32,15 +32,15 @@
 
 namespace kal::au
 {
-// The host's words are Kalibre's 0199 layer 7, piece 5c, step 6, each as JUCE's
-// String gave them: the identifiers songs save, names, units and preset names.
+// The host's words are Kalibre's (0199 layer 7, piece 5c, step 6): the identifiers songs
+// save, names, units and preset names, each as songs have always held them.
 using String = kf::String;
 namespace
 {
 using kf::audio::ChannelSet;
 namespace coreaudio = kf::audio::coreaudio;
 
-// Each bus's speakers, inputs and outputs, as JUCE's BusesLayout held them.
+// Each bus's speakers, inputs and outputs.
 struct SetsLayout
 {
     std::vector<ChannelSet> inputBuses, outputBuses;
@@ -49,7 +49,7 @@ struct SetsLayout
 
 String fromNS (NSString* s) { return s != nil ? String::fromUTF8 ([s UTF8String]) : String(); }
 NSString* toNS (const String& s) { return [NSString stringWithUTF8String: s.toRawUTF8()]; }
-// As JUCE's String::fromCFString: its UTF-16, up to its end or a nul.
+// A CFString's UTF-16, up to its end or a nul.
 String fromCF (CFStringRef cf)
 {
     if (cf == nullptr) return {};
@@ -58,14 +58,14 @@ String fromCF (CFStringRef cf)
     CFStringGetCharacters (cf, CFRangeMake (0, n), u.data());
     return String::fromUTF16 (reinterpret_cast<const char16_t*> (u.data()));
 }
-// As JUCE's toCFString.
+// Text as a new CFString (UTF-8 in).
 CFStringRef toCF (const String& s) { return CFStringCreateWithCString (kCFAllocatorDefault, s.toRawUTF8(), kCFStringEncodingUTF8); }
 
 //==============================================================================
-// The four letters of a type, subtype or maker, as JUCE's hosting writes them.
+// The four letters of a type, subtype or maker, as the identifiers songs keep spell them.
 String letters (OSType t)
 {
-    // Each byte a character (as JUCE's, from four code points), up to the first nul.
+    // Each byte a character (Latin-1, so a byte past 127 is that code point), up to the first nul.
     std::u32string s;
     for (int shift : { 24, 16, 8, 0 })
     {
@@ -127,8 +127,7 @@ void nameAndMaker (AudioComponent c, String& name, String& maker)
 bool fromIdentifier (const String& id, AudioComponentDescription& d, String& name, String& version, String& maker)
 {
     if (! id.startsWithIgnoreCase ("AudioUnit:")) return false;
-    // Split at each comma, then those empty or only spaces dropped (JUCE's addTokens and
-    // removeEmptyStrings).
+    // Split at each comma, then those empty or only spaces dropped.
     std::vector<String> tokens;
     const auto rest = id.substring (kf::largest (id.lastIndexOfChar (':'), id.lastIndexOfChar ('/')) + 1);
     for (int from = 0; rest.isNotEmpty();)
@@ -197,7 +196,7 @@ std::optional<std::vector<std::uint64_t>> propertyData (AudioUnit u, AudioUnitPr
     return data;
 }
 
-// True when it failed (as JUCE's hosting has it).
+// True when it failed.
 template <class T>
 bool setFails (AudioUnit u, AudioUnitPropertyID id, AudioUnitScope scope, AudioUnitElement e, const T& value)
 {
@@ -247,7 +246,7 @@ public:
                 for (int c = 0; c < kalibre.size(); ++c)
                 {
                     const auto at = std::find (unit.begin(), unit.end(), kalibre.getTypeOfChannel (c));
-                    map.push_back (at == unit.end() ? (size_t) -1 : (size_t) (at - unit.begin()));   // as JUCE's indexOf: -1 if it hasn't it
+                    map.push_back (at == unit.end() ? (size_t) -1 : (size_t) (at - unit.begin()));   // -1 if it hasn't it
                 }
             }
             offsets.push_back (map.empty() ? unknown : channels.size());
@@ -266,8 +265,7 @@ private:
 };
 
 // The plug-in's MIDI out, its bytes made into messages as they come (running
-// status, system exclusive across packets), each at the block's start as JUCE's
-// hosting puts them. Never allocates once made.
+// status, system exclusive across packets), each at the block's start. Never allocates once made.
 class MidiBytes
 {
 public:
@@ -326,7 +324,7 @@ namespace
 class Instance final : public kf::plugins::Plugin
 {
 public:
-    // A parameter as JUCE's hosting gives it: its value kept here, set on the unit at once.
+    // A parameter: its value kept here, set on the unit at once.
     struct Parameter final : public kf::plugins::PluginParameter
     {
         static kf::audio::ParameterAttributes attributesOf (const String& label, bool automatable)
@@ -366,7 +364,7 @@ public:
             AUParameterSet (owner.listener, nullptr, &p, scale (v), 0);
         }
         float getDefaultValue() const override { return defaultValue; }
-        // The whole name, whatever length is asked for (as JUCE's hosting).
+        // The whole name, whatever length is asked for.
         kf::String getName (int) const override { return name; }
         // Its name and unit read again (the unit said they changed).
         void retitle (const String& n, const String& l) { name = n; label = l; setNameAndLabel (n, l); }
@@ -473,7 +471,7 @@ public:
         }
         float getValueForText (const kf::String& words) const override
         {
-            // JUCE's words, untranslated (Kalibre gives JUCE no translations).
+            // The words as they are (Kalibre translates none).
             const auto& t = words;
             const auto lower = t.toLowerCase();
             for (auto* w : { "on", "yes", "true" }) if (lower == w) return 1.0f;
@@ -607,7 +605,7 @@ public:
         d.numOutputChannels = totalChannels (false);
         d.isInstrument = desc.componentType == kAudioUnitType_MusicDevice;
        #if KALIBRE_HOSTS_ARA
-        // Whether it offers ARA, as JUCE's asks: the factory property there, read-only, its size.
+        // Whether it offers ARA: the factory property there, read-only, its size.
         UInt32 size = sizeof (ARA::ARAAudioUnitFactory);
         Boolean writable = FALSE;
         d.hasARAExtension = AudioUnitGetPropertyInfo (unit, ARA::kAudioUnitProperty_ARAFactory, kAudioUnitScope_Global, 0, &size, &writable) == noErr
@@ -706,7 +704,7 @@ public:
     }
 
     void processBlock (kf::audio::Buffer<float>& buffer, kf::midi::Buffer& midi) override { process (buffer, midi, false); }
-    // Bypassed: by its own bypass if it has one, else as any processor (its holder, as JUCE's hosting).
+    // Bypassed: by its own bypass if it has one, else as any processor (by its holder).
     bool processBlockBypassed (kf::audio::Buffer<float>& buffer, kf::midi::Buffer& midi) override
     {
         if (! hasBypass) { lastWasBypassed = false; return false; }
@@ -774,7 +772,7 @@ public:
     }
 
     //==========================================================================
-    // The state as JUCE's hosting keeps it: the unit's ClassInfo, as a binary property list.
+    // The state as songs have always kept it: the unit's ClassInfo, as a binary property list.
     std::vector<std::uint8_t> getState() const override
     {
         std::vector<std::uint8_t> out;
@@ -810,7 +808,7 @@ public:
     }
 
     //==========================================================================
-    // Its parameters, in its own groups (clumps), in the order JUCE's hosting gives them.
+    // Its parameters, in its own groups (clumps), in the order the unit lists them.
     void refreshParameterList()
     {
         byId.clear();
@@ -861,7 +859,7 @@ public:
     bool hasWindow() const override { return true; }
     std::unique_ptr<kf::plugins::PluginView> openView() override;
     AudioUnit handle() const { return unit; }
-    // Whoever holds it for JUCE's graph (its window is that one's editor), set by create.
+    // Whoever holds it for the graph (its window is that one's editor), set by create.
     DeviceInstance* holder = nullptr;   // the device holding it
 
     kf::CriticalSection lock;
@@ -884,8 +882,8 @@ public:
         static_cast<Instance*> (self)->latencyTold.triggerAsyncUpdate();
     }
 
-    // ARA (0199, layer 4), as JUCE's hosting asks for it: the factory property, and
-    // the binding property with roles, each checked as JUCE checks it.
+    // ARA (0199, layer 4): the factory property, and the binding property with roles,
+    // each checked before it's used.
     const void* araFactory() override
     {
        #if KALIBRE_HOSTS_ARA
@@ -920,7 +918,7 @@ private:
     bool wantsMidi = false, makesMidi = false, wasPlaying = false, prepared = false, v3 = false, midiEffect = false;
     bool haveParameters = false, lastWasBypassed = false;
     std::map<UInt32, Parameter*> byId;
-    Layout busLayout;                                   // its buses as it gives them, all on at first (as JUCE's hosting)
+    Layout busLayout;                                   // its buses as it gives them, all on at first
     std::array<std::vector<ChannelSet>, 2> atFirst; // each bus's own layout, as the unit first said
     std::unique_ptr<Bypass> bypass;
     std::vector<std::vector<ChannelSet>> supportedIn, supportedOut;
@@ -957,7 +955,7 @@ private:
         unit = nullptr;
     }
 
-    // Its buses, as JUCE's hosting lays them out: the first each way its main one, all on.
+    // Its buses: the first each way its main one, all on.
     void busesOf (AudioComponentInstance u)
     {
         busLayout.inputs = busLayout.outputs = 0;
@@ -1122,7 +1120,7 @@ private:
     }
 
     //==========================================================================
-    // A block, as JUCE's hosting plays it: Kalibre's input kept for the unit to
+    // A block: Kalibre's input kept for the unit to
     // pull, the unit rendering into Kalibre's buffer in place, its MIDI sent as it comes.
     void process (kf::audio::Buffer<float>& buffer, kf::midi::Buffer& midi, bool bypassed)
     {
@@ -1196,7 +1194,7 @@ private:
     OSStatus pullInput (UInt32 bus, UInt32 frames, AudioBufferList* io)
     {
         if (input.getNumChannels() <= 0 || inputSamples != (int) frames) return noErr;
-        // Its bus's channels in Kalibre's input, as JUCE's getBusBuffer gives them.
+        // Its bus's channels in Kalibre's input: the buses' channels one after another.
         const int channels = (int) bus < busCount (true) ? busChannels (true, (int) bus) : 0;
         const int first = (int) bus < busCount (true) ? busChannel (true, (int) bus) : 0;
         for (int c = 0; c < channels; ++c)
@@ -1221,7 +1219,7 @@ private:
         return noErr;
     }
 
-    // Where the song is, as JUCE's hosting answers the unit.
+    // Where the song is, for the unit's questions: what Kalibre's play head knows, else none.
     std::optional<kf::audio::Position> where() const
     {
         if (auto* h = getPlayHead()) return h->getPosition();
@@ -1399,7 +1397,7 @@ private:
 
     static String nameOf (const AudioUnitParameterInfo& i)
     {
-        if ((i.flags & kAudioUnitParameterFlag_HasCFNameString) == 0) return String (i.name, strnlen (i.name, sizeof (i.name)));   // as JUCE's: to the first nul
+        if ((i.flags & kAudioUnitParameterFlag_HasCFNameString) == 0) return String (i.name, strnlen (i.name, sizeof (i.name)));   // to the first nul
         return fromCF (i.cfNameString);
     }
     static String labelOf (const AudioUnitParameterInfo& i)
@@ -1426,7 +1424,7 @@ private:
 // neither) put in the view Kalibre made for it (kf::ui::NativeChild), which
 // Kalibre's window puts where it shows it. Its size is the AU's view's, followed
 // as it changes; a size it's given is given to the AU's view, which may take it
-// or not, as JUCE's NSViewComponent does. Not resizable by hand, as JUCE's isn't.
+// or not. Not resizable by hand.
 class OwnView final : public kf::plugins::PluginView
 {
 public:
@@ -1446,7 +1444,7 @@ public:
     int width() const override { return w; }
     int height() const override { return h; }
     bool resizable() const override { return false; }
-    std::uint32_t background() const override { return 0xffffffff; }   // white around it, as JUCE's hosting's
+    std::uint32_t background() const override { return 0xffffffff; }   // white around it
     void allowed (int&, int&) override {}
     void resize (int width, int height) override
     {
@@ -1474,7 +1472,7 @@ private:
         [shown setFrameOrigin: NSMakePoint (0, 0)];
         [home addSubview: shown];
         fit();
-        // Its size followed as the AU changes it, as JUCE's NSViewComponent does.
+        // Its size followed as the AU changes it.
         [shown setPostsFrameChangedNotifications: YES];
         auto life = alive;
         watching = [[NSNotificationCenter defaultCenter] addObserverForName: NSViewFrameDidChangeNotification object: shown queue: nil
@@ -1550,11 +1548,11 @@ private:
 std::unique_ptr<kf::plugins::PluginView> Instance::openView()
 {
     auto v = std::make_unique<OwnView> (*this, false);
-    if (! v->valid()) v = std::make_unique<OwnView> (*this, true);   // Apple's generic view, as JUCE's hosting falls back to
+    if (! v->valid()) v = std::make_unique<OwnView> (*this, true);   // else Apple's generic view
     return v;
 }
 
-// A choice made (a test's, a helper told Kalibre's): 1 Kalibre's, 0 JUCE's; -1 none, the default.
+// A choice of hosting: 1 Kalibre's, 0 not; -1 none, the default. Nothing sets it now.
 std::atomic<int>& choice()
 {
     static std::atomic<int> c { -1 };
@@ -1583,7 +1581,7 @@ std::unique_ptr<DeviceInstance> create (const kf::plugins::Description& d, doubl
     OSStatus err = noErr;
     if ((cd.componentFlags & kAudioComponentFlag_IsV3AudioUnit) != 0)
     {
-        // An AUv3, made out of Kalibre's process as JUCE's hosting makes it; its answer may come on another thread.
+        // An AUv3, made out of Kalibre's process; its answer may come on another thread.
         auto done = std::make_shared<kf::WaitableEvent>();
         auto result = std::make_shared<std::pair<AudioComponentInstance, OSStatus>> (nullptr, noErr);
         AudioComponentInstantiate (c, kAudioComponentInstantiation_LoadOutOfProcess, ^(AudioComponentInstance u, OSStatus e) {
@@ -1618,7 +1616,7 @@ std::unique_ptr<DeviceInstance> create (const kf::plugins::Description& d, doubl
 bool isOwn (DeviceInstance& d) { return kfOf<Instance> (&d) != nullptr; }
 bool chosen()
 {
-    // Kalibre's own; JUCE's only when a test asks (KALIBRE_JUCE_HOSTING gone, 0199 layer 7, piece 5c).
+    // Kalibre's own: the only hosting since 0199 layer 7, piece 5c, so true unless a choice says otherwise.
     if (const auto c = choice().load(); c >= 0) return c == 1;
     return true;
 }
@@ -1665,7 +1663,7 @@ kf::String nameOf (const kf::String& id)
 std::vector<kf::plugins::Description> describe (const kf::String& id)
 {
     if (! mightBe (id)) return {};
-    // An AUv3 is made with the message thread free to answer: never from it, as JUCE's won't.
+    // An AUv3 is made with the message thread free to answer: never from it.
     AudioComponentDescription d {};
     String n, v, m;
     if (kf::messages::isThisTheMessageThread()
