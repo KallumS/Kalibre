@@ -1,11 +1,11 @@
 /*
-    kf::audio - Kalibre's own WAV and AIFF reader (decision 0195, layer 2).
+    kf::audio - Kalibre's own WAV and AIFF reader and writer (decision 0195, layers 2
+    and 3; written again for Kalibre, 0201).
 
-    Each step follows JUCE 9.0.5's WavAudioFormatReader and
-    AiffAudioFormatReader (juce_WavAudioFormat.cpp, juce_AiffAudioFormat.cpp),
-    so a file reads the same here as there: where JUCE stops at a damaged
-    chunk, keeps what it had, or drops the metadata it had gathered, so does
-    this. The comments say where JUCE's own behaviour is the reason.
+    A file reads as it always has in Kalibre: where a damaged chunk stops the reading,
+    what was read before it is kept, or the tags gathered are dropped, as the kept
+    answers in Tests/App/References say. The comments say why where it isn't plain.
+    docs/framework/audio-files.md.
 */
 
 #include "AudioFormats.h"
@@ -13,8 +13,8 @@
 
 #include <algorithm>
 #include <array>
-#include <cstdio>
 #include <cmath>
+#include <cstdio>
 #include <cstring>
 #include <limits>
 #include <set>
@@ -40,149 +40,133 @@
 namespace kf::audio
 {
 //==============================================================================
-// Text from a file's bytes, as JUCE makes it.
+// Text in a file's tags
 
 String textUpToZero (const char* data, size_t size)
 {
-    size_t n = 0;
-    while (n < size && data[n] != 0) ++n;
-    return String (std::string (data, n));
+    return String (std::string (data, (size_t) (std::find (data, data + size, '\0') - data)));
 }
 
 namespace
 {
-void appendUtf8 (std::string& s, uint32_t c)
+// A character as UTF-8: four bytes for anything past U+FFFF, even past Unicode's end.
+void putUtf8 (std::string& s, uint32_t c)
 {
-    // As JUCE's CharPointer_UTF8::write, which writes four bytes for anything
-    // past 0xffff, even past Unicode's end.
-    if (c < 0x80) s += (char) c;
-    else if (c < 0x800) { s += (char) (0xc0 | (c >> 6)); s += (char) (0x80 | (c & 0x3f)); }
-    else if (c < 0x10000) { s += (char) (0xe0 | (c >> 12)); s += (char) (0x80 | ((c >> 6) & 0x3f)); s += (char) (0x80 | (c & 0x3f)); }
-    else { s += (char) (0xf0 | (c >> 18)); s += (char) (0x80 | ((c >> 12) & 0x3f)); s += (char) (0x80 | ((c >> 6) & 0x3f)); s += (char) (0x80 | (c & 0x3f)); }
+    if (c < 0x80)
+    {
+        s += (char) c;
+        return;
+    }
+    const int more = c < 0x800 ? 1 : c < 0x10000 ? 2 : 3;
+    static constexpr unsigned char lead[] = { 0, 0xc0, 0xe0, 0xf0 };
+    s += (char) (lead[more] | (c >> (6 * more)));
+    for (int k = more - 1; k >= 0; --k) s += (char) (0x80 | ((c >> (6 * k)) & 0x3f));
 }
 
-// JUCE's CharPointer_UTF8::isValidString.
-bool isValidUtf8 (const unsigned char* p, int maxBytes)
+// Whether bytes are UTF-8 (to a zero, or the end): no overlong forms, no surrogates,
+// nothing past U+10FFFF.
+bool isUtf8 (const unsigned char* p, int size)
 {
-    const auto max = (size_t) std::max (0, maxBytes);
-    for (size_t i = 0; i < max; ++i)
+    const auto n = (size_t) std::max (0, size);
+    for (size_t i = 0; i < n; ++i)
     {
-        const auto first = p[i];
-        if (first == 0) return true;
-        if (first < 0x80) continue;
-        const int extra = first < 0xc0 ? 0 : first < 0xe0 ? 1 : first < 0xf0 ? 2 : first <= 0xf4 ? 3 : 0;
-        if (extra == 0) return false;
-        uint32_t bytes = first;
-        for (int k = 0; k < extra; ++k)
+        const auto lead = p[i];
+        if (lead == 0) return true;
+        if (lead < 0x80) continue;
+        const int more = lead < 0xc0 ? 0 : lead < 0xe0 ? 1 : lead < 0xf0 ? 2 : lead <= 0xf4 ? 3 : 0;
+        if (more == 0) return false;
+        uint32_t whole = lead;   // the bytes side by side, compared as one number
+        for (int k = 0; k < more; ++k)
         {
-            if (++i >= max) return false;
-            const auto trailing = p[i];
-            if ((trailing & 0xc0) != 0x80) return false;
-            bytes = (bytes << 8) | trailing;
+            if (++i >= n || (p[i] & 0xc0) != 0x80) return false;
+            whole = whole << 8 | p[i];
         }
-        if (bytes < 0xc280) return false;
-        if (bytes <= 0xdfbf) continue;
-        if (bytes < 0xe0a080) return false;
-        if (bytes < 0xeda080) continue;
-        if (bytes <= 0xedbfbf) return false;
-        if (bytes <= 0xefbfbf) continue;
-        if (bytes < 0xf0908080) return false;
-        if (bytes <= 0xf48fbfbf) continue;
-        return false;
+        const bool fine = more == 1 ? whole >= 0xc280
+                        : more == 2 ? whole >= 0xe0a080 && (whole < 0xeda080 || whole > 0xedbfbf)
+                                    : whole >= 0xf0908080 && whole <= 0xf48fbfbf;
+        if (! fine) return false;
     }
     return true;
 }
 
-uint32_t fromWindows1252 (unsigned char c)
+// A byte of Windows' code page 1252 as its character (BEL where it has none).
+uint32_t ofCp1252 (unsigned char c)
 {
-    if (c < 0x80 || c >= 0xa0) return c;
-    static const uint16_t lookup[] = { 0x20AC, 0x0007, 0x201A, 0x0192, 0x201E, 0x2026, 0x2020, 0x2021,
-                                       0x02C6, 0x2030, 0x0160, 0x2039, 0x0152, 0x0007, 0x017D, 0x0007,
-                                       0x0007, 0x2018, 0x2019, 0x201C, 0x201D, 0x2022, 0x2013, 0x2014,
-                                       0x02DC, 0x2122, 0x0161, 0x203A, 0x0153, 0x0007, 0x017E, 0x0178 };
-    return lookup[c - 0x80];
+    static constexpr uint16_t above7f[32] = {
+        0x20ac, 0x0007, 0x201a, 0x0192, 0x201e, 0x2026, 0x2020, 0x2021, 0x02c6, 0x2030, 0x0160, 0x2039, 0x0152, 0x0007, 0x017d, 0x0007,
+        0x0007, 0x2018, 0x2019, 0x201c, 0x201d, 0x2022, 0x2013, 0x2014, 0x02dc, 0x2122, 0x0161, 0x203a, 0x0153, 0x0007, 0x017e, 0x0178 };
+    return c >= 0x80 && c < 0xa0 ? above7f[c - 0x80] : c;
 }
 } // namespace
 
+// A tag's bytes as text: one byte as its character; UTF-16 after its mark (either order;
+// a surrogate pair only when a high one is followed by a low one, a lone one kept as it
+// is); UTF-8 (after its mark if it has one); or else code page 1252. Each to a zero.
 String textFromData (const char* rawData, int size)
 {
-    // JUCE's String::createStringFromData.
-    const auto* data = reinterpret_cast<const unsigned char*> (rawData);
-    if (size <= 0 || data == nullptr) return {};
-
-    std::string out;
+    const auto* d = reinterpret_cast<const unsigned char*> (rawData);
+    if (size <= 0 || d == nullptr) return {};
+    std::string text;
     if (size == 1)
     {
-        if (data[0] != 0) appendUtf8 (out, data[0]);
-        return String (std::move (out));
+        if (d[0] != 0) putUtf8 (text, d[0]);
+        return String (std::move (text));
     }
-
-    const bool bigEndian = data[0] == 0xfe && data[1] == 0xff;
-    const bool littleEndian = data[0] == 0xff && data[1] == 0xfe;
-    if (bigEndian || littleEndian)
+    const bool bigEndian = d[0] == 0xfe && d[1] == 0xff;
+    if (bigEndian || (d[0] == 0xff && d[1] == 0xfe))
     {
-        const int numUnits = size / 2 - 1;
-        auto unit = [&] (int i) -> uint32_t
+        const int units = size / 2 - 1;
+        const auto unit = [&] (int i) -> uint32_t
         {
-            const auto* u = data + 2 + i * 2;
-            return bigEndian ? (uint32_t) ((u[0] << 8) | u[1]) : (uint32_t) ((u[1] << 8) | u[0]);
+            const auto* u = d + 2 + i * 2;
+            return bigEndian ? (uint32_t) (u[0] << 8 | u[1]) : (uint32_t) (u[1] << 8 | u[0]);
         };
-        for (int i = 0; i < numUnits;)
+        for (int i = 0; i < units;)
         {
-            const auto n = unit (i);
-            const auto next = i + 1 == numUnits ? 0u : unit (i + 1);
-            auto c = n;
-            int step = 1;
-            // A pair only when a high surrogate is followed by a low one, as
-            // JUCE 9's CharPointer_UTF16; a lone one is written as it is.
-            if (n >= 0xd800 && n <= 0xdbff && next >= 0xdc00 && next <= 0xdfff)
-            {
-                c = 0x10000 + (((n - 0xd800) << 10) | (next - 0xdc00));
-                step = 2;
-            }
-            if (c == 0) break;   // JUCE's text ends at a zero
-            appendUtf8 (out, c);
-            i += step;
+            const auto first = unit (i);
+            const auto second = i + 1 < units ? unit (i + 1) : 0u;
+            const bool pair = first >= 0xd800 && first <= 0xdbff && second >= 0xdc00 && second <= 0xdfff;
+            const auto c = pair ? 0x10000 + ((first - 0xd800) << 10 | (second - 0xdc00)) : first;
+            if (c == 0) break;
+            putUtf8 (text, c);
+            i += pair ? 2 : 1;
         }
-        return String (std::move (out));
+        return String (std::move (text));
     }
-
-    if (size >= 3 && data[0] == 0xef && data[1] == 0xbb && data[2] == 0xbf)
+    if (size >= 3 && d[0] == 0xef && d[1] == 0xbb && d[2] == 0xbf)
     {
-        data += 3;
+        d += 3;
         size -= 3;
     }
-
-    if (isValidUtf8 (data, size))
-        return textUpToZero (reinterpret_cast<const char*> (data), (size_t) size);
-
-    for (int i = 0; i < size && data[i] != 0; ++i)
-        appendUtf8 (out, fromWindows1252 (data[i]));
-    return String (std::move (out));
+    if (isUtf8 (d, size)) return textUpToZero (reinterpret_cast<const char*> (d), (size_t) size);
+    for (int i = 0; i < size && d[i] != 0; ++i) putUtf8 (text, ofCp1252 (d[i]));
+    return String (std::move (text));
 }
 
 String valueOf (const Metadata& m, const String& name, const String& fallback)
 {
-    const auto it = m.find (name);
-    return it != m.end() ? it->second : fallback;
+    const auto found = m.find (name);
+    return found != m.end() ? found->second : fallback;
 }
 
 //==============================================================================
-// Where the bytes come from. A file's position may be set past its end, as
-// JUCE's FileInputStream allows (reads there give nothing); memory's is kept
-// within, as JUCE's MemoryInputStream does.
-
-// struct Reader::Source: AudioSource.h, shared with the FLAC and Ogg readers.
+// Where the bytes come from (Reader::Source, AudioSource.h): a file, whose place may be
+// set past its end (reading there gives nothing); memory, whose place is kept inside it;
+// or the file mapped into memory.
 
 namespace
 {
 struct MemorySource final : Reader::Source
 {
-    explicit MemorySource (std::string b) : bytes (std::move (b)) { total = (long long) bytes.size(); clamps = true; }
-
-    int readAt (long long at, void* dest, int n) override
+    explicit MemorySource (std::string b) : bytes (std::move (b))
     {
-        std::memcpy (dest, bytes.data() + at, (size_t) n);
+        total = (long long) bytes.size();
+        clamps = true;
+    }
+
+    int readAt (long long at, void* into, int n) override
+    {
+        std::memcpy (into, bytes.data() + at, (size_t) n);
         return n;
     }
 
@@ -194,54 +178,48 @@ struct FileSource final : Reader::Source
     explicit FileSource (std::FILE* f) : file (f)
     {
         std::fseek (file, 0, SEEK_END);
-        total = (long long) tell();
+       #ifdef _WIN32
+        total = (long long) _ftelli64 (file);
+       #else
+        total = (long long) ftello (file);
+       #endif
         std::fseek (file, 0, SEEK_SET);
     }
 
     ~FileSource() override { std::fclose (file); }
 
-    long long tell()
+    int readAt (long long at, void* into, int n) override
     {
-       #ifdef _WIN32
-        return _ftelli64 (file);
-       #else
-        return (long long) ftello (file);
-       #endif
-    }
-
-    int readAt (long long at, void* dest, int n) override
-    {
-        if (at != filePosition)
+        if (at != filePlace)
         {
            #ifdef _WIN32
             if (_fseeki64 (file, at, SEEK_SET) != 0) return 0;
            #else
             if (fseeko (file, (off_t) at, SEEK_SET) != 0) return 0;
            #endif
-            filePosition = at;
+            filePlace = at;
         }
-        const auto got = (int) std::fread (dest, 1, (size_t) n, file);
-        filePosition += got;
+        const auto got = (int) std::fread (into, 1, (size_t) n, file);
+        filePlace += got;
         return got;
     }
 
     std::FILE* file;
-    long long filePosition = 0;
+    long long filePlace = 0;   // where the C library's place in the file is
 };
 
 std::unique_ptr<Reader::Source> openFile (const File& f)
 {
    #ifdef _WIN32
-    auto* handle = _wfopen (f.toPath().c_str(), L"rb");
+    auto* file = _wfopen (f.toPath().c_str(), L"rb");
    #else
-    auto* handle = std::fopen (f.toPath().c_str(), "rb");
+    auto* file = std::fopen (f.toPath().c_str(), "rb");
    #endif
-    if (handle == nullptr) return nullptr;
-    return std::make_unique<FileSource> (handle);
+    if (file == nullptr) return nullptr;
+    return std::make_unique<FileSource> (file);
 }
 
-// The file mapped into memory, read-only: the operating system loads the
-// pages read, and nothing is copied into Kalibre's own memory first.
+// Read-only: the system loads the pages that are read, and nothing is copied first.
 struct MappedSource final : Reader::Source
 {
     ~MappedSource() override
@@ -255,6 +233,7 @@ struct MappedSource final : Reader::Source
        #endif
     }
 
+    // Null for a file that isn't there, can't be mapped, or is empty.
     static std::unique_ptr<MappedSource> map (const File& f)
     {
         auto s = std::make_unique<MappedSource>();
@@ -272,20 +251,20 @@ struct MappedSource final : Reader::Source
        #else
         const int fd = ::open (f.toPath().c_str(), O_RDONLY);
         if (fd < 0) return nullptr;
-        struct stat st {};
-        if (fstat (fd, &st) != 0 || st.st_size <= 0) { ::close (fd); return nullptr; }
-        s->total = (long long) st.st_size;
-        void* v = mmap (nullptr, (size_t) st.st_size, PROT_READ, MAP_PRIVATE, fd, 0);
-        ::close (fd);   // the map keeps the file
+        struct stat info {};
+        const bool sized = fstat (fd, &info) == 0 && info.st_size > 0;
+        void* v = sized ? mmap (nullptr, (size_t) info.st_size, PROT_READ, MAP_PRIVATE, fd, 0) : MAP_FAILED;
+        ::close (fd);   // the map keeps the file open
         if (v == MAP_FAILED) return nullptr;
+        s->total = (long long) info.st_size;
         s->view = static_cast<const unsigned char*> (v);
        #endif
         return s;
     }
 
-    int readAt (long long at, void* dest, int n) override
+    int readAt (long long at, void* into, int n) override
     {
-        std::memcpy (dest, view + at, (size_t) n);
+        std::memcpy (into, view + at, (size_t) n);
         return n;
     }
 
@@ -297,29 +276,34 @@ struct MappedSource final : Reader::Source
    #endif
 };
 
-constexpr int chunk (const char* n)
+//==============================================================================
+// Bytes and chunks
+
+// A chunk's four letters as the little-endian number they read as.
+constexpr int chunk (const char* name)
 {
-    return (int) ((uint32_t) (unsigned char) n[0] | ((uint32_t) (unsigned char) n[1] << 8)
-                  | ((uint32_t) (unsigned char) n[2] << 16) | ((uint32_t) (unsigned char) n[3] << 24));
+    return (int) ((uint32_t) (unsigned char) name[0] | (uint32_t) (unsigned char) name[1] << 8
+                  | (uint32_t) (unsigned char) name[2] << 16 | (uint32_t) (unsigned char) name[3] << 24);
 }
 
-constexpr uint32_t maxMetadataChunkSize = 16 * 1024 * 1024;
+constexpr uint32_t maxMetadataChunkSize = 16 * 1024 * 1024;   // longer tag chunks are passed over
 
-uint16_t le16 (const unsigned char* p) { return (uint16_t) (p[0] | (p[1] << 8)); }
-uint32_t le32 (const unsigned char* p) { return (uint32_t) p[0] | ((uint32_t) p[1] << 8) | ((uint32_t) p[2] << 16) | ((uint32_t) p[3] << 24); }
-uint16_t be16 (const unsigned char* p) { return (uint16_t) ((p[0] << 8) | p[1]); }
+uint16_t le16 (const unsigned char* p) { return (uint16_t) (p[0] | p[1] << 8); }
+uint32_t le32 (const unsigned char* p) { return (uint32_t) p[0] | (uint32_t) p[1] << 8 | (uint32_t) p[2] << 16 | (uint32_t) p[3] << 24; }
+uint16_t be16 (const unsigned char* p) { return (uint16_t) (p[0] << 8 | p[1]); }
 
 String num (long long n) { return String (n); }
 
-// A chunk read into a zeroed block at least as large as JUCE's struct for it
-// (HeapBlock::calloc of max (length + 1, sizeof)).
-std::string zeroedChunk (Reader::Source& in, uint32_t length, size_t structSize)
+// A chunk read into zeroes, the block at least `least` bytes long (and one more than the
+// chunk), so a short chunk reads as zeroes where its fields would be.
+std::string zeroedChunk (Reader::Source& in, uint32_t length, size_t least)
 {
-    std::string block (std::max<size_t> ((size_t) length + 1, structSize), '\0');
+    std::string block (std::max<size_t> ((size_t) length + 1, least), '\0');
     in.read (block.data(), (int) length);
     return block;
 }
 
+// RIFF INFO's tag names (each four letters), as the RIFF and EXIF lists give them.
 const char* const riffInfoTypes[] =
 {
     "IARL", "IART", "IBSU", "ICNM", "CMNT", "COMM", "ICMT", "ICMS", "ICOP", "ICDS", "ICNT", "ICRP",
@@ -331,6 +315,8 @@ const char* const riffInfoTypes[] =
     "IPRT", "TRCK", "TURL", "VMAJ", "VMIN", "TVER", "IWMU", "IWRI", "YEAR"
 };
 
+// The Audio Standards Working Group's tag names, as kept in an iXML chunk ("composor" as
+// it's spelt there).
 const std::set<std::string>& aswgKeys()
 {
     static const std::set<std::string> keys
@@ -351,144 +337,121 @@ const std::set<std::string>& aswgKeys()
     return keys;
 }
 
-bool matchesIgnoringCase (int value, const char* name)
+// A chunk's four letters read as a number, matching a name with its small letters raised.
+bool sameTypeIgnoringCase (int type, const char* name)
 {
     for (int i = 0; i < 4; ++i)
     {
-        auto c = (unsigned char) ((value >> (i * 8)) & 0xff);
-        if (c >= 'a' && c <= 'z') c = (unsigned char) (c - 'a' + 'A');
-        if ((unsigned char) name[i] != c) return false;
+        const auto c = (unsigned char) (type >> (i * 8) & 0xff);
+        if ((unsigned char) name[i] != (c >= 'a' && c <= 'z' ? c - 'a' + 'A' : c)) return false;
     }
     return true;
 }
 
 //==============================================================================
-// WAV's metadata chunks, as JUCE's WavFileHelpers read them.
+// A WAV's tag chunks, each into the metadata under its names
 
-void readBext (Metadata& m, const std::string& b, int totalSize)
+// Broadcast WAV's: fixed fields, then the coding history to the chunk's end (in a chunk
+// shorter than its fields, to the zeroes after it).
+void readBext (Metadata& m, const std::string& b, int chunkSize)
 {
-    auto* p = reinterpret_cast<const unsigned char*> (b.data());
-    m["bwav description"]      = textUpToZero (b.data(), 256);
-    m["bwav originator"]       = textUpToZero (b.data() + 256, 32);
-    m["bwav originator ref"]   = textUpToZero (b.data() + 288, 32);
-    m["bwav origination date"] = textUpToZero (b.data() + 320, 10);
-    m["bwav origination time"] = textUpToZero (b.data() + 330, 8);
-    const auto time = ((long long) le32 (p + 342) << 32) + (long long) le32 (p + 338);
-    m["bwav time reference"] = num (time);
-    // The coding history runs to the chunk's end, or (when the chunk is
-    // shorter than JUCE's struct) is read up to the zeroes after it.
-    const auto historyBytes = std::max (0, totalSize - 602);
-    m["bwav coding history"] = textUpToZero (b.data() + 602, historyBytes > 0 ? (size_t) historyBytes : b.size() - 602);
+    const auto* p = reinterpret_cast<const unsigned char*> (b.data());
+    struct Field { const char* name; size_t at, length; };
+    for (const auto& f : { Field { "bwav description", 0, 256 }, Field { "bwav originator", 256, 32 },
+                           Field { "bwav originator ref", 288, 32 }, Field { "bwav origination date", 320, 10 },
+                           Field { "bwav origination time", 330, 8 } })
+        m[f.name] = textUpToZero (b.data() + f.at, f.length);
+    m["bwav time reference"] = num (((long long) le32 (p + 342) << 32) + (long long) le32 (p + 338));
+    const auto historyLength = std::max (0, chunkSize - 602);
+    m["bwav coding history"] = textUpToZero (b.data() + 602, historyLength > 0 ? (size_t) historyLength : b.size() - 602);
 }
 
-void readSmpl (Metadata& m, const std::string& b, int totalSize)
+// The sampler chunk: nine numbers, then each loop that fits in the chunk.
+void readSmpl (Metadata& m, const std::string& b, int chunkSize)
 {
-    auto* p = reinterpret_cast<const unsigned char*> (b.data());
-    const char* names[] = { "Manufacturer", "Product", "SamplePeriod", "MidiUnityNote", "MidiPitchFraction",
-                            "SmpteFormat", "SmpteOffset", "NumSampleLoops", "SamplerData" };
-    for (int i = 0; i < 9; ++i) m[names[i]] = num (le32 (p + i * 4));
-
-    const auto numLoops = (int) le32 (p + 28);
-    const char* loopNames[] = { "Identifier", "Type", "Start", "End", "Fraction", "PlayCount" };
-    for (int i = 0; i < numLoops; ++i)
-    {
-        if (36 + 24 * (long long) (i + 1) > totalSize) break;
-        // Past JUCE's one-loop struct the loops are read from the block,
-        // which holds the whole chunk.
+    const auto* p = reinterpret_cast<const unsigned char*> (b.data());
+    const char* const fields[] = { "Manufacturer", "Product", "SamplePeriod", "MidiUnityNote", "MidiPitchFraction",
+                                   "SmpteFormat", "SmpteOffset", "NumSampleLoops", "SamplerData" };
+    for (int i = 0; i < 9; ++i) m[fields[i]] = num (le32 (p + i * 4));
+    const char* const loopFields[] = { "Identifier", "Type", "Start", "End", "Fraction", "PlayCount" };
+    const auto loops = (int) le32 (p + 28);
+    for (int i = 0; i < loops && 36 + 24 * (long long) (i + 1) <= chunkSize; ++i)
         for (int k = 0; k < 6; ++k)
-            m[String ("Loop") + String (i) + loopNames[k]] = num (le32 (p + 36 + i * 24 + k * 4));
-    }
+            m["Loop" + String (i) + loopFields[k]] = num (le32 (p + 36 + i * 24 + k * 4));
 }
 
-void readCue (Metadata& m, const std::string& b, int totalSize)
+// Cue points: how many, then each that fits.
+void readCue (Metadata& m, const std::string& b, int chunkSize)
 {
-    auto* p = reinterpret_cast<const unsigned char*> (b.data());
-    const auto numCues = le32 (p);
-    m["NumCuePoints"] = num (numCues);
-    const char* names[] = { "Identifier", "Order", "ChunkID", "ChunkStart", "BlockStart", "Offset" };
-    for (int i = 0; i < (int) numCues; ++i)
-    {
-        if (4 + 24 * (long long) (i + 1) > totalSize) break;
+    const auto* p = reinterpret_cast<const unsigned char*> (b.data());
+    const auto cues = le32 (p);
+    m["NumCuePoints"] = num (cues);
+    const char* const fields[] = { "Identifier", "Order", "ChunkID", "ChunkStart", "BlockStart", "Offset" };
+    for (int i = 0; i < (int) cues && 4 + 24 * (long long) (i + 1) <= chunkSize; ++i)
         for (int k = 0; k < 6; ++k)
-            m[String ("Cue") + String (i) + names[k]] = num (le32 (p + 4 + i * 24 + k * 4));
-    }
+            m["Cue" + String (i) + fields[k]] = num (le32 (p + 4 + i * 24 + k * 4));
 }
 
+// RIFF INFO: each tag's type and length, then its text. A type not in the list isn't
+// passed over: the next type is read from inside it.
 void readListInfo (Metadata& m, Reader::Source& in, long long chunkEnd)
 {
     while (in.position < chunkEnd)
     {
-        const auto infoType = in.readIntLE();
-        auto infoLength = chunkEnd - in.position;
-
-        if (infoLength > 0)
-        {
-            infoLength = std::min (infoLength, (long long) in.readIntLE());
-            if (infoLength <= 0) return;
-
-            for (auto* type : riffInfoTypes)
-            {
-                if (matchesIgnoringCase (infoType, type))
-                {
-                    const auto bytes = in.readBlock (infoLength);
-                    if (infoLength & 1) in.skip (1);
-                    m[type] = textFromData (bytes.data(), (int) bytes.size());
-                    break;
-                }
-            }
-            // A type JUCE doesn't know isn't skipped: the next one is read
-            // from inside it, as JUCE does.
-        }
+        const auto type = in.readIntLE();
+        auto length = chunkEnd - in.position;
+        if (length <= 0) continue;
+        length = std::min (length, (long long) in.readIntLE());
+        if (length <= 0) return;
+        const auto* const* known = std::find_if (std::begin (riffInfoTypes), std::end (riffInfoTypes),
+                                                 [type] (const char* name) { return sameTypeIgnoringCase (type, name); });
+        if (known == std::end (riffInfoTypes)) continue;
+        const auto bytes = in.readBlock (length);
+        if (length & 1) in.skip (1);
+        m[*known] = textFromData (bytes.data(), (int) bytes.size());
     }
 }
 
-void readIxml (Metadata& m, const String& source)
+// iXML: its version, and the ASWG tags by their own names.
+void readIxml (Metadata& m, const String& text)
 {
-    if (auto xml = parseXML (source))
-    {
-        if (xml->hasTagName ("BWFXML"))
-        {
-            if (const auto* entry = xml->getChildByName ("IXML_VERSION"))
-                m["IXML_VERSION"] = entry->getAllSubText();
-
-            if (const auto* aswg = xml->getChildByName ("ASWG"))
-                for (const auto* entry : aswg->getChildIterator())
-                {
-                    const auto tag = entry->getTagName();
-                    if (aswgKeys().count (tag.toStdString()) > 0) m[tag] = entry->getAllSubText();
-                }
-        }
-    }
+    const auto xml = parseXML (text);
+    if (xml == nullptr || ! xml->hasTagName ("BWFXML")) return;
+    if (const auto* version = xml->getChildByName ("IXML_VERSION")) m["IXML_VERSION"] = version->getAllSubText();
+    if (const auto* aswg = xml->getChildByName ("ASWG"))
+        for (const auto* tag : aswg->getChildIterator())
+            if (aswgKeys().count (tag->getTagName().toStdString()) > 0) m[tag->getTagName()] = tag->getAllSubText();
 }
 
-void readAxml (Metadata& m, const String& source)
+// The EBU's axml: an ISRC kept under both its names.
+void readAxml (Metadata& m, const String& text)
 {
-    if (auto xml = parseXML (source))
-        if (xml->hasTagName ("ebucore:ebuCoreMain"))
-            if (auto* core = xml->getChildByName ("ebucore:coreMetadata"))
-                if (auto* id = core->getChildByName ("ebucore:identifier"))
-                    if (auto* dc = id->getChildByName ("dc:identifier"))
-                    {
-                        const auto isrc = dc->getAllSubText().fromFirstOccurrenceOf ("ISRC:", false, true);
-                        if (isrc.isNotEmpty())
-                            m["ISRC"] = m["international standard recording code"] = isrc;
-                    }
+    const auto xml = parseXML (text);
+    if (xml == nullptr || ! xml->hasTagName ("ebucore:ebuCoreMain")) return;
+    const XmlElement* at = xml.get();
+    for (const char* name : { "ebucore:coreMetadata", "ebucore:identifier", "dc:identifier" })
+        if (at != nullptr) at = at->getChildByName (name);
+    if (at == nullptr) return;
+    const auto isrc = at->getAllSubText().fromFirstOccurrenceOf ("ISRC:", false, true);
+    if (isrc.isNotEmpty()) m["ISRC"] = m["international standard recording code"] = isrc;
 }
 
+// ACID's loop chunk: its flags, root note (if set), beats, metre and tempo.
 void readAcid (Metadata& m, Reader::Source& in, uint32_t length)
 {
     unsigned char a[24] {};
     in.read (a, (int) std::min<uint32_t> (24, length));
     const auto flags = le32 (a);
-    m["acid one shot"]   = (flags & 0x01) ? "1" : "0";
-    m["acid root set"]   = (flags & 0x02) ? "1" : "0";
-    m["acid stretch"]    = (flags & 0x04) ? "1" : "0";
-    m["acid disk based"] = (flags & 0x08) ? "1" : "0";
-    m["acidizer flag"]   = (flags & 0x10) ? "1" : "0";
-    if (flags & 0x02) m["acid root note"] = num (le16 (a + 4));
-    m["acid beats"]       = num (le32 (a + 12));
+    const auto flag = [flags] (uint32_t bit) { return (flags & bit) != 0 ? "1" : "0"; };
+    m["acid one shot"] = flag (0x01);
+    m["acid root set"] = flag (0x02);
+    m["acid stretch"] = flag (0x04);
+    m["acid disk based"] = flag (0x08);
+    m["acidizer flag"] = flag (0x10);
+    if ((flags & 0x02) != 0) m["acid root note"] = num (le16 (a + 4));
+    m["acid beats"] = num (le32 (a + 12));
     m["acid denominator"] = num (le16 (a + 16));
-    m["acid numerator"]   = num (le16 (a + 18));
+    m["acid numerator"] = num (le16 (a + 18));
     float tempo;
     std::memcpy (&tempo, a + 20, 4);
     m["acid tempo"] = String (tempo);
@@ -497,13 +460,463 @@ void readAcid (Metadata& m, Reader::Source& in, uint32_t length)
 
 //==============================================================================
 
-Reader::Reader() = default;
-Reader::~Reader() = default;
+//==============================================================================
+// Reading a WAV's or AIFF's header
 
 namespace
 {
 enum Kinds { wavKind = 1, aiffKind = 2 };
+
+// What a header says: the sound's shape, where it starts, and the file's tags.
+struct Layout
+{
+    double sampleRate = 0;
+    unsigned int numChannels = 0, bitsPerSample = 0;
+    long long lengthInSamples = 0, dataStart = 0;
+    int bytesPerFrame = 0;   // 0: a kind of sound Kalibre doesn't read
+    bool floating = false, littleEndian = true;
+    Metadata metadata;
+
+    bool readable() const
+    {
+        const bool depth = bitsPerSample == 8 || bitsPerSample == 16 || bitsPerSample == 24 || bitsPerSample == 32;
+        return sampleRate > 0 && numChannels > 0 && depth && bytesPerFrame == (int) (numChannels * bitsPerSample / 8);
+    }
+};
+
+// A WAV's tags as they're read, with its labels, notes and regions counted.
+struct WavTags
+{
+    Metadata m;
+    int labels = 0, notes = 0, regions = 0;
+
+    Metadata finished()
+    {
+        if (labels > 0) m["NumCueLabels"] = String (labels);
+        if (notes > 0) m["NumCueNotes"] = String (notes);
+        if (regions > 0) m["NumCueRegions"] = String (regions);
+        if (! m.empty()) m["MetaDataSource"] = "WAV";
+        return std::move (m);
+    }
+};
+
+// The fmt chunk: PCM (1), floats (3), or the extensible kind (0xfffe) holding PCM,
+// floats or ambisonic PCM; any other kind is left with no bytes a frame, unreadable.
+// False for Ogg Vorbis inside a WAV, which is refused with its tags.
+bool readFormat (Reader::Source& s, Layout& w, Metadata& m, uint32_t length)
+{
+    const auto format = (unsigned short) s.readShortLE();
+    w.numChannels = (uint16_t) s.readShortLE();
+    const auto rate = (uint32_t) s.readIntLE();
+    w.sampleRate = rate;
+    const auto bytesPerSecond = (uint32_t) s.readIntLE();
+    s.skip (2);   // the bytes a frame, worked out instead
+    w.bitsPerSample = (uint16_t) s.readShortLE();
+    if (w.bitsPerSample > 64 && rate > 0)
+    {
+        // A depth that makes no sense: the depth from the bytes a second instead.
+        w.bytesPerFrame = (int) (bytesPerSecond / rate);
+        if (w.numChannels > 0) w.bitsPerSample = 8 * (unsigned int) w.bytesPerFrame / w.numChannels;
+    }
+    else
+    {
+        w.bytesPerFrame = (int) (w.numChannels * w.bitsPerSample / 8);
+    }
+
+    switch (format)
+    {
+        case 1: return true;
+        case 3: w.floating = true; return true;
+        case 0x674f: case 0x6750: case 0x6751: case 0x676f: case 0x6770: case 0x6771:
+            w.sampleRate = 0;
+            return false;
+        case 0xfffe: break;
+        default: w.bytesPerFrame = 0; return true;
+    }
+
+    if (length < 40)
+    {
+        w.bytesPerFrame = 0;
+        return true;
+    }
+    s.skip (4);   // the extra part's size and the valid bits
+    m["ChannelMask"] = String (s.readIntLE());
+    const auto first = (uint32_t) s.readIntLE();
+    const auto second = (uint16_t) s.readShortLE();
+    const auto third = (uint16_t) s.readShortLE();
+    unsigned char rest[8] {};
+    s.read (rest, 8);
+    // The sub-format's GUID: PCM's or float's (0000000n-0000-0010-8000-00aa00389b71),
+    // or ambisonic PCM's (00000001-0721-11d3-8644-c8c1ca000000).
+    static constexpr unsigned char usual[8] = { 0x80, 0x00, 0x00, 0xaa, 0x00, 0x38, 0x9b, 0x71 };
+    static constexpr unsigned char ambisonic[8] = { 0x86, 0x44, 0xc8, 0xc1, 0xca, 0x00, 0x00, 0x00 };
+    const bool isUsual = second == 0 && third == 0x10 && std::memcmp (rest, usual, 8) == 0;
+    if (isUsual && first == 3) w.floating = true;
+    else if (! (isUsual && first == 1)
+             && ! (first == 1 && second == 0x0721 && third == 0x11d3 && std::memcmp (rest, ambisonic, 8) == 0))
+        w.bytesPerFrame = 0;
+    return true;
 }
+
+// A LIST adtl chunk: labels, notes and regions for the cue points, numbered as they come.
+void readAdtl (Reader::Source& s, long long chunkEnd, WavTags& t)
+{
+    while (s.position < chunkEnd && ! s.exhausted())
+    {
+        const auto type = s.readIntLE();
+        const auto length = (uint32_t) s.readIntLE();
+        if (chunkEnd - s.position < (long long) length) break;
+        const auto end = s.position + (length + (length & 1));
+        const bool label = type == chunk ("labl");
+        if ((label || type == chunk ("note")) && length >= 4)
+        {
+            const auto prefix = label ? "CueLabel" + String (t.labels++) : "CueNote" + String (t.notes++);
+            t.m[prefix + "Identifier"] = num ((uint32_t) s.readIntLE());
+            const auto text = s.readBlock ((int) (length - 4));
+            t.m[prefix + "Text"] = textUpToZero (text.data(), text.size());
+        }
+        else if (type == chunk ("ltxt") && length >= 20)
+        {
+            const auto prefix = "CueRegion" + String (t.regions++);
+            for (const char* field : { "Identifier", "SampleLength", "Purpose" })
+                t.m[prefix + field] = num ((uint32_t) s.readIntLE());
+            for (const char* field : { "Country", "Language", "Dialect", "CodePage" })
+                t.m[prefix + field] = num ((uint16_t) s.readShortLE());
+            const auto text = s.readBlock ((int) (length - 20));
+            t.m[prefix + "Text"] = textUpToZero (text.data(), text.size());
+        }
+        s.setPosition (end);
+    }
+}
+
+// One of a WAV's tag chunks. False for a chunk it doesn't know that ends where it is,
+// which stops the reading.
+bool readWavTag (Reader::Source& s, int type, uint32_t length, long long chunkEnd, WavTags& t)
+{
+    auto& m = t.m;
+    const auto asText = [&]
+    {
+        const auto b = s.readBlock (length);
+        return textUpToZero (b.data(), b.size());
+    };
+    if (type == chunk ("bext")) readBext (m, zeroedChunk (s, length, 603), (int) length);
+    else if (type == chunk ("smpl")) readSmpl (m, zeroedChunk (s, length, 60), (int) length);
+    else if (type == chunk ("inst") || type == chunk ("INST"))
+    {
+        const auto b = zeroedChunk (s, length, 7);
+        const char* const fields[] = { "MidiUnityNote", "Detune", "Gain", "LowNote", "HighNote", "LowVelocity", "HighVelocity" };
+        for (size_t i = 0; i < 7; ++i) m[fields[i]] = String ((int) (signed char) b[i]);
+    }
+    else if (type == chunk ("cue ")) readCue (m, zeroedChunk (s, length, 28), (int) length);
+    else if (type == chunk ("axml")) readAxml (m, asText());
+    else if (type == chunk ("iXML")) readIxml (m, asText());
+    else if (type == chunk ("LIST"))
+    {
+        const auto list = s.readIntLE();
+        if (list == chunk ("info") || list == chunk ("INFO")) readListInfo (m, s, chunkEnd);
+        else if (list == chunk ("adtl")) readAdtl (s, chunkEnd, t);
+    }
+    else if (type == chunk ("acid")) readAcid (m, s, length);
+    else if (type == chunk ("Trkn")) m["tracktion loop info"] = asText();
+    else return chunkEnd > s.position;
+    return true;
+}
+
+// A WAV's chunks, RIFF or RF64 (whose ds64 chunk holds the 64-bit lengths). False when
+// the tags read are to be dropped: a file that's neither, a ds64 too short for its
+// lengths, a chunk longer than what's left, Ogg Vorbis inside.
+bool readWavChunks (Reader::Source& s, Layout& w, WavTags& t)
+{
+    s.setPosition (0);
+    const auto riff = s.readIntLE();
+    const bool rf64 = riff == chunk ("RF64");
+    uint64_t end = 0;   // an RF64's from its ds64 chunk; without one, nothing is read
+    if (rf64) s.skip (4);
+    else if (riff == chunk ("RIFF"))
+    {
+        const auto length = (uint64_t) (uint32_t) s.readIntLE();
+        end = length + (uint64_t) s.position;
+    }
+    else return false;
+
+    const auto riffStart = s.position;
+    if (s.readIntLE() != chunk ("WAVE")) return true;
+
+    long long dataLength = 0;
+    if (rf64 && s.readIntLE() == chunk ("ds64"))
+    {
+        const auto length = (uint32_t) s.readIntLE();
+        if (length < 28) return false;
+        const auto after = s.position + length + (length & 1);
+        end = (uint64_t) s.readInt64LE() + (uint64_t) riffStart;
+        dataLength = s.readInt64LE();
+        s.setPosition (after);
+    }
+
+    while ((uint64_t) s.position < end && ! s.exhausted())
+    {
+        const auto type = s.readIntLE();
+        const auto length = (uint32_t) s.readIntLE();
+        const auto left = s.remaining();
+        auto chunkEnd = s.position + length + (length & 1);
+        if (left >= 0)
+        {
+            if ((long long) length > left) return false;
+            chunkEnd = std::min (chunkEnd, s.position + left);
+        }
+
+        if (type == chunk ("fmt "))
+        {
+            if (! readFormat (s, w, t.m, length)) return false;
+        }
+        else if (type == chunk ("data"))
+        {
+            if (! rf64) dataLength = length;
+            else if (dataLength > 0) chunkEnd = s.position + dataLength + (dataLength & 1);
+            w.dataStart = s.position;
+            w.lengthInSamples = w.bytesPerFrame > 0 ? dataLength / w.bytesPerFrame : 0;
+        }
+        else if (length <= maxMetadataChunkSize && ! readWavTag (s, type, length, chunkEnd, t))
+        {
+            break;
+        }
+        s.setPosition (chunkEnd);
+    }
+    return true;
+}
+
+Layout readWav (Reader::Source& s)
+{
+    Layout w;
+    WavTags tags;
+    if (readWavChunks (s, w, tags)) w.metadata = tags.finished();
+    return w;
+}
+
+// An AIFF's COMM chunk: channels, length, depth and rate (an 80-bit float, read for
+// whole rates from 2 Hz to 2^30), and an AIFC's compression: none, little-endian
+// ("sowt") or floats; any other is refused. False stops the reading.
+bool readCommon (Reader::Source& s, Layout& a, uint32_t length)
+{
+    a.numChannels = (uint16_t) s.readShortBE();
+    a.lengthInSamples = s.readIntBE();
+    a.bitsPerSample = (uint16_t) s.readShortBE();
+    a.bytesPerFrame = (int) ((a.numChannels * a.bitsPerSample) >> 3);
+    unsigned char rate[10] {};
+    s.read (rate, 10);
+    if (rate[0] != 0x40 || rate[1] > 0x1c) return false;
+    const auto mantissa = (uint32_t) rate[2] << 24 | (uint32_t) rate[3] << 16 | (uint32_t) rate[4] << 8 | rate[5];
+    a.sampleRate = mantissa >> (30 - rate[1]);
+    a.littleEndian = false;
+    if (length <= 18) return true;
+    const auto compression = s.readIntLE();
+    if (compression == chunk ("sowt")) a.littleEndian = true;
+    else if (compression == chunk ("fl32") || compression == chunk ("FL32")) a.floating = true;
+    else if (compression != chunk ("NONE") && compression != chunk ("twos"))
+    {
+        a.sampleRate = 0;
+        return false;
+    }
+    return true;
+}
+
+// Apple Loops' categories: tags of 50 bytes (a genre's 118), each a capital and two
+// small letters at least, walked as Apple lays them out, gaps of zeroes stepped over.
+String appleTags (const std::string& b)
+{
+    static const char* const genres[] = { "Rock/Blues", "Electronic/Dance", "Jazz", "Urban", "World/Ethnic",
+                                          "Cinematic/New Age", "Orchestral", "Country/Folk", "Experimental", "Other Genre" };
+    const char* at = b.data();
+    const char* const end = at + b.size();
+    const auto isTag = [end] (const char* t)
+    {
+        return t < end && end - t >= 3 && t[0] >= 'A' && t[0] <= 'Z' && t[1] >= 'a' && t[1] <= 'z' && t[2] >= 'a' && t[2] <= 'z';
+    };
+    std::vector<String> found;
+    while (at < end)
+    {
+        bool genre = false;
+        if (isTag (at))
+        {
+            const auto tag = textUpToZero (at, (size_t) (end - at));
+            genre = std::any_of (std::begin (genres), std::end (genres), [&tag] (const char* g) { return tag == g; });
+            found.push_back (tag);
+        }
+        const auto step = genre ? 118 : 50;
+        if (end - at <= step) break;
+        at += step;
+        if (at[0] == 0)
+            for (const auto gap : { 50, 118, 168 })
+                if (end - at > gap && isTag (at + gap))
+                {
+                    at += gap;
+                    break;
+                }
+    }
+    return join (found, ";");
+}
+
+// One of an AIFF's tag chunks, the first of each name kept. False for one it doesn't know.
+bool readAiffTag (Reader::Source& s, int type, uint32_t length, Metadata& m)
+{
+    if (type == chunk ("MARK"))
+    {
+        const auto cues = (uint16_t) s.readShortBE();
+        m.emplace ("NumCuePoints", num (cues));
+        m.emplace ("NumCueLabels", num (cues));
+        for (uint16_t i = 0; i < cues; ++i)
+        {
+            const auto id = (uint16_t) s.readShortBE();
+            const auto offset = (uint32_t) s.readIntBE();
+            const auto textLength = (uint8_t) s.readByte();
+            const auto text = s.readBlock (textLength);
+            if ((textLength & 1) == 0) s.readByte();   // a counted text, padded to even with its count
+            const auto cue = "Cue" + String ((int) i), label = "CueLabel" + String ((int) i);
+            m.emplace (cue + "Identifier", num (id));
+            m.emplace (cue + "Offset", num (offset));
+            m.emplace (label + "Identifier", num (id));
+            m.emplace (label + "Text", textUpToZero (text.data(), text.size()));
+        }
+    }
+    else if (type == chunk ("COMT"))
+    {
+        const auto notes = (uint16_t) s.readShortBE();
+        m.emplace ("NumCueNotes", num (notes));
+        for (uint16_t i = 0; i < notes; ++i)
+        {
+            const auto time = (uint32_t) s.readIntBE();
+            const auto id = (uint16_t) s.readShortBE();
+            const auto textLength = (uint16_t) s.readShortBE();
+            const auto text = s.readBlock (textLength + (textLength & 1));
+            const auto note = "CueNote" + String ((int) i);
+            m.emplace (note + "TimeStamp", num (time));
+            m.emplace (note + "Identifier", num (id));
+            m.emplace (note + "Text", textUpToZero (text.data(), text.size()));
+        }
+    }
+    else if (type == chunk ("INST"))
+    {
+        const auto b = zeroedChunk (s, length, 20);
+        const auto* p = reinterpret_cast<const unsigned char*> (b.data());
+        const char* const bytes[] = { "MidiUnityNote", "Detune", "LowNote", "HighNote", "LowVelocity", "HighVelocity" };
+        for (int i = 0; i < 6; ++i) m.emplace (bytes[i], String ((int) (signed char) p[i]));
+        m.emplace ("Gain", String ((int) (int16_t) be16 (p + 6)));
+        m.emplace ("NumSampleLoops", "2");
+        const char* const loops[] = { "Loop0Type", "Loop0StartIdentifier", "Loop0EndIdentifier",
+                                      "Loop1Type", "Loop1StartIdentifier", "Loop1EndIdentifier" };
+        for (int i = 0; i < 6; ++i) m.emplace (loops[i], num (be16 (p + 8 + i * 2)));
+    }
+    else if (type == chunk ("basc"))
+    {
+        // Apple Loops' basics (what follows the numbers isn't read).
+        s.skip (4);   // flags
+        const auto beats = (uint32_t) s.readIntBE();
+        const auto root = (uint16_t) s.readShortBE();
+        const auto key = (uint16_t) s.readShortBE();
+        const auto numerator = (uint16_t) s.readShortBE();
+        const auto denominator = (uint16_t) s.readShortBE();
+        const auto oneShot = (uint16_t) s.readShortBE();
+        m.emplace ("apple one shot", oneShot == 2 ? "1" : "0");
+        m.emplace ("apple root set", root != 0 ? "1" : "0");
+        if (root != 0) m.emplace ("apple root note", num (root));
+        m.emplace ("apple beats", num (beats));
+        m.emplace ("apple denominator", num (denominator));
+        m.emplace ("apple numerator", num (numerator));
+        const char* const keys[] = { nullptr, "minor", "major", "neither", "both" };
+        if (key >= 1 && key <= 4) m.emplace ("apple key", keys[key]);
+    }
+    else if (type == chunk ("cate"))
+    {
+        String tags;
+        if (length >= 4)
+        {
+            s.skip (4);
+            tags = appleTags (s.readBlock ((long long) length - 4));
+        }
+        m.emplace ("apple tag", tags);
+    }
+    else return false;
+    return true;
+}
+
+// An AIFF's or AIFC's chunks; whether the sound chunk was found.
+bool readAiffChunks (Reader::Source& s, Layout& a)
+{
+    if (s.readIntLE() != chunk ("FORM")) return false;
+    const auto formLength = s.readIntBE();
+    const auto end = s.position + formLength;
+    const auto form = s.readIntLE();
+    if (form != chunk ("AIFF") && form != chunk ("AIFC")) return false;
+
+    bool version = false, sound = false, common = false;
+    while (s.position < end)
+    {
+        const auto type = s.readIntLE();
+        const auto length = (uint32_t) s.readIntBE();
+        const auto left = s.remaining();
+        if (left >= 0 && (long long) length > left) break;
+        const auto chunkEnd = s.position + length;
+
+        if (type == chunk ("FVER"))
+        {
+            version = true;
+            const auto v = s.readIntBE();
+            if (v != 0 && v != (int) 0xa2805140) break;   // AIFC's first version, or none
+        }
+        else if (type == chunk ("COMM"))
+        {
+            common = true;
+            if (! readCommon (s, a, length)) break;
+        }
+        else if (type == chunk ("SSND"))
+        {
+            sound = true;
+            const auto offset = s.readIntBE();
+            a.dataStart = s.position + 4 + offset;   // after the block size
+            a.lengthInSamples = a.bytesPerFrame > 0 ? std::min (a.lengthInSamples, (long long) length / (long long) a.bytesPerFrame) : 0;
+        }
+        else if (length <= maxMetadataChunkSize && ! readAiffTag (s, type, length, a.metadata)
+                 && ((version && sound && common) || chunkEnd < s.position || s.exhausted()))
+        {
+            break;
+        }
+        s.setPosition (chunkEnd + (chunkEnd & 1));
+    }
+    return sound;
+}
+
+Layout readAiff (Reader::Source& s)
+{
+    Layout a;
+    a.littleEndian = false;
+    s.setPosition (0);
+    const bool sound = readAiffChunks (s, a);
+    if (! a.metadata.empty()) a.metadata.emplace ("MetaDataSource", "AIFF");
+    // A damaged file whose sound chunk never came: it opens, and reads as silence.
+    if (! sound) a.dataStart = s.total;
+    return a;
+}
+
+struct ForeignCodec final : Reader::Codec
+{
+    explicit ForeignCodec (std::unique_ptr<Reader::Decoder> d) : decoder (std::move (d)) {}
+
+    bool readSamples (int* const* dest, int numDest, int startOffset, long long startSample, int numSamples) override
+    {
+        return decoder->readSamples (dest, numDest, startOffset, startSample, numSamples);
+    }
+
+    std::unique_ptr<Reader::Decoder> decoder;
+};
+
+std::unique_ptr<Reader::Source> memorySource (std::string b) { return std::make_unique<MemorySource> (std::move (b)); }
+} // namespace
+
+//==============================================================================
+// Opening
+
+Reader::Reader() = default;
+Reader::~Reader() = default;
 
 std::unique_ptr<Reader> Reader::open (const File& f)
 {
@@ -512,42 +925,39 @@ std::unique_ptr<Reader> Reader::open (const File& f)
     return makeOgg (openFile (f));
 }
 
-std::unique_ptr<Reader> Reader::openFlac (const File& f)      { return makeFlac (openFile (f)); }
-std::unique_ptr<Reader> Reader::openOgg (const File& f)       { return makeOgg (openFile (f)); }
-std::unique_ptr<Reader> Reader::flacFromBytes (std::string b) { return makeFlac (std::make_unique<MemorySource> (std::move (b))); }
-std::unique_ptr<Reader> Reader::oggFromBytes (std::string b)  { return makeOgg (std::make_unique<MemorySource> (std::move (b))); }
-std::unique_ptr<Reader> Reader::openOpus (const File& f)       { return makeOpus (openFile (f)); }
-std::unique_ptr<Reader> Reader::opusFromBytes (std::string b)  { return makeOpus (std::make_unique<MemorySource> (std::move (b))); }
-std::unique_ptr<Reader> Reader::openMp3 (const File& f)        { return makeMp3 (openFile (f)); }
-std::unique_ptr<Reader> Reader::mp3FromBytes (std::string b)   { return makeMp3 (std::make_unique<MemorySource> (std::move (b))); }
-std::unique_ptr<Reader> Reader::openSystem (const File& f)     { return makeSystem (openFile (f)); }
-std::unique_ptr<Reader> Reader::systemFromBytes (std::string b) { return makeSystem (std::make_unique<MemorySource> (std::move (b))); }
+std::unique_ptr<Reader> Reader::fromBytes (std::string b)
+{
+    if (auto r = make (memorySource (b), wavKind | aiffKind)) return r;
+    if (auto r = makeFlac (memorySource (b))) return r;
+    return makeOgg (memorySource (std::move (b)));
+}
+
+std::unique_ptr<Reader> Reader::openWav (const File& f)          { return make (openFile (f), wavKind); }
+std::unique_ptr<Reader> Reader::openAiff (const File& f)         { return make (openFile (f), aiffKind); }
+std::unique_ptr<Reader> Reader::wavFromBytes (std::string b)     { return make (memorySource (std::move (b)), wavKind); }
+std::unique_ptr<Reader> Reader::aiffFromBytes (std::string b)    { return make (memorySource (std::move (b)), aiffKind); }
+std::unique_ptr<Reader> Reader::openFlac (const File& f)         { return makeFlac (openFile (f)); }
+std::unique_ptr<Reader> Reader::openOgg (const File& f)          { return makeOgg (openFile (f)); }
+std::unique_ptr<Reader> Reader::flacFromBytes (std::string b)    { return makeFlac (memorySource (std::move (b))); }
+std::unique_ptr<Reader> Reader::oggFromBytes (std::string b)     { return makeOgg (memorySource (std::move (b))); }
+std::unique_ptr<Reader> Reader::openOpus (const File& f)         { return makeOpus (openFile (f)); }
+std::unique_ptr<Reader> Reader::opusFromBytes (std::string b)    { return makeOpus (memorySource (std::move (b))); }
+std::unique_ptr<Reader> Reader::openMp3 (const File& f)          { return makeMp3 (openFile (f)); }
+std::unique_ptr<Reader> Reader::mp3FromBytes (std::string b)     { return makeMp3 (memorySource (std::move (b))); }
+std::unique_ptr<Reader> Reader::openSystem (const File& f)       { return makeSystem (openFile (f)); }
+std::unique_ptr<Reader> Reader::systemFromBytes (std::string b)  { return makeSystem (memorySource (std::move (b))); }
 
 #if ! KF_AUDIO_CODECS
-// A build without the codecs' sources (the core build): no FLAC, Ogg, Opus or MP3.
+// The core build has no codecs: no FLAC, Ogg, Opus or MP3.
 std::unique_ptr<Writer::Encoder> Writer::makeFlacEncoder (Sink&, const WriterOptions&) { return nullptr; }
 std::unique_ptr<Writer::Encoder> Writer::makeOggVorbisEncoder (Sink&, const WriterOptions&) { return nullptr; }
 std::unique_ptr<Writer::Encoder> Writer::makeOpusEncoder (Sink&, const WriterOptions&) { return nullptr; }
-std::unique_ptr<Reader> Reader::makeOpus (std::unique_ptr<Source>) { return nullptr; }
 std::unique_ptr<Reader> Reader::makeFlac (std::unique_ptr<Source>) { return nullptr; }
-std::unique_ptr<Reader> Reader::makeOgg (std::unique_ptr<Source>)  { return nullptr; }
-std::unique_ptr<Reader> Reader::makeMp3 (std::unique_ptr<Source>)  { return nullptr; }
+std::unique_ptr<Reader> Reader::makeOgg (std::unique_ptr<Source>) { return nullptr; }
+std::unique_ptr<Reader> Reader::makeOpus (std::unique_ptr<Source>) { return nullptr; }
+std::unique_ptr<Reader> Reader::makeMp3 (std::unique_ptr<Source>) { return nullptr; }
 bool Reader::hasCodecs() noexcept { return false; }
 #endif
-std::unique_ptr<Reader> Reader::openWav (const File& f)       { return make (openFile (f), wavKind); }
-std::unique_ptr<Reader> Reader::openAiff (const File& f)      { return make (openFile (f), aiffKind); }
-namespace
-{
-struct ForeignCodec final : Reader::Codec
-{
-    explicit ForeignCodec (std::unique_ptr<Reader::Decoder> d) : decoder (std::move (d)) {}
-    bool readSamples (int* const* dest, int numDest, int startOffset, long long startSample, int numSamples) override
-    {
-        return decoder->readSamples (dest, numDest, startOffset, startSample, numSamples);
-    }
-    std::unique_ptr<Reader::Decoder> decoder;
-};
-}
 
 std::unique_ptr<Reader> Reader::fromDecoder (std::unique_ptr<Decoder> d, Header h)
 {
@@ -564,92 +974,82 @@ std::unique_ptr<Reader> Reader::fromDecoder (std::unique_ptr<Decoder> d, Header 
     return r;
 }
 
+std::unique_ptr<Reader> Reader::openMapped (const File& f)
+{
+    auto mapped = MappedSource::map (f);
+    return mapped != nullptr ? make (std::move (mapped), wavKind | aiffKind) : nullptr;
+}
+
+bool Reader::isMapped() const noexcept { return mappedBytes != nullptr; }
+
 std::unique_ptr<Reader> Reader::openAny (const File& f)
 {
-    // AudioFormatManager::createReaderFor (File): every registered format
-    // whose extensions the file has (AudioFormat::canHandleFile), in order,
-    // until one opens it.
-    auto has = [&f] (std::initializer_list<const char*> extensions)
+    // Each kind whose extensions the file has, in order, until one reads it.
+    const auto named = [&f] (std::initializer_list<const char*> extensions)
     {
-        for (auto* e : extensions)
-            if (f.hasFileExtension (e)) return true;
-        return false;
+        return std::any_of (extensions.begin(), extensions.end(), [&f] (const char* e) { return f.hasFileExtension (e); });
     };
-    auto system = [&]() -> std::unique_ptr<Reader>
+    const auto bySystem = [&]() -> std::unique_ptr<Reader>
     {
-        for (const auto& e : systemExtensions())
-            if (f.hasFileExtension (e)) return openSystem (f);
-        return nullptr;
+        const auto& system = systemExtensions();
+        const bool offered = std::any_of (system.begin(), system.end(), [&f] (const String& e) { return f.hasFileExtension (e); });
+        return offered ? openSystem (f) : nullptr;
     };
-    auto wavOrAiff = [&f] (int kind) -> std::unique_ptr<Reader>
+    const auto wavOrAiff = [&f] (int kind) -> std::unique_ptr<Reader>
     {
-        if (auto mapped = MappedSource::map (f))
-            return make (std::move (mapped), kind);
+        if (auto mapped = MappedSource::map (f)) return make (std::move (mapped), kind);
         return make (openFile (f), kind);
     };
 
-    // A WAV, AIFF, FLAC or Ogg file named .mp3 (renamed by hand, or by a
-    // download): read as what its first bytes say it is. JUCE's MP3 reader
-    // finds false frames in such bytes and plays noise (0195, layer 6).
-    if (has ({ ".mp3" }))
+    // A WAV, AIFF, FLAC or Ogg file named .mp3 (renamed by hand, or by a download) is
+    // read as what its first bytes say: the MP3 reader finds false frames in such bytes
+    // and plays noise (0195, layer 6).
+    if (named ({ ".mp3" }))
     {
         unsigned char head[4] {};
         if (auto in = openFile (f); in != nullptr && in->total >= 12 && in->readAt (0, head, 4) == 4)
         {
-            const auto is = [&head] (const char* m) { return std::memcmp (head, m, 4) == 0; };
-            if (is ("RIFF") || is ("RF64")) { if (auto r = wavOrAiff (wavKind)) return r; }
-            else if (is ("FORM"))           { if (auto r = wavOrAiff (aiffKind)) return r; }
-            else if (is ("fLaC"))           { if (auto r = openFlac (f)) return r; }
-            else if (is ("OggS"))           { if (auto r = openOgg (f)) return r; if (auto r = openOpus (f)) return r; }
+            const auto starts = [&head] (const char* magic) { return std::memcmp (head, magic, 4) == 0; };
+            std::unique_ptr<Reader> r;
+            if (starts ("RIFF") || starts ("RF64")) r = wavOrAiff (wavKind);
+            else if (starts ("FORM")) r = wavOrAiff (aiffKind);
+            else if (starts ("fLaC")) r = openFlac (f);
+            else if (starts ("OggS") && (r = openOgg (f)) == nullptr) r = openOpus (f);
+            if (r != nullptr) return r;
         }
     }
-    if (has ({ ".wav", ".bwf" }))   if (auto r = wavOrAiff (wavKind)) return r;
-    if (has ({ ".aiff", ".aif" }))  if (auto r = wavOrAiff (aiffKind)) return r;
-    if (has ({ ".flac" }))          if (auto r = openFlac (f)) return r;
-    if (has ({ ".ogg" }))           if (auto r = openOgg (f)) return r;
-    if (has ({ ".opus" }))          if (auto r = openOpus (f)) return r;
+
+    std::unique_ptr<Reader> r;
+    const auto tried = [&r] (std::unique_ptr<Reader> got) { r = std::move (got); return r != nullptr; };
+    if (named ({ ".wav", ".bwf" }) && tried (wavOrAiff (wavKind))) return r;
+    if (named ({ ".aiff", ".aif" }) && tried (wavOrAiff (aiffKind))) return r;
+    if (named ({ ".flac" }) && tried (openFlac (f))) return r;
+    if (named ({ ".ogg" }) && tried (openOgg (f))) return r;
+    if (named ({ ".opus" }) && tried (openOpus (f))) return r;
    #if defined (__APPLE__)
-    if (auto r = system()) return r;
-    if (has ({ ".mp3" }))           if (auto r = openMp3 (f)) return r;
+    // The Mac's own decoder before Kalibre's MP3 reader; elsewhere after it.
+    if (tried (bySystem())) return r;
+    if (named ({ ".mp3" }) && tried (openMp3 (f))) return r;
    #else
-    if (has ({ ".mp3" }))           if (auto r = openMp3 (f)) return r;
-    if (auto r = system()) return r;
+    if (named ({ ".mp3" }) && tried (openMp3 (f))) return r;
+    if (tried (bySystem())) return r;
    #endif
     return nullptr;
 }
 
 std::vector<String> Reader::allExtensions()
 {
-    std::vector<String> out;
-    for (auto* e : { ".wav", ".bwf", ".aiff", ".aif", ".flac", ".ogg", ".opus" })
-        out.push_back (e);
+    std::vector<String> all { ".wav", ".bwf", ".aiff", ".aif", ".flac", ".ogg", ".opus" };
+    const auto& system = systemExtensions();
    #if defined (__APPLE__)
-    for (const auto& e : systemExtensions()) out.push_back (e);
-    out.push_back (".mp3");
+    all.insert (all.end(), system.begin(), system.end());
+    all.push_back (".mp3");
    #else
-    out.push_back (".mp3");
-    for (const auto& e : systemExtensions()) out.push_back (e);
+    all.push_back (".mp3");
+    all.insert (all.end(), system.begin(), system.end());
    #endif
-    return out;
+    return all;
 }
-
-std::unique_ptr<Reader> Reader::openMapped (const File& f)
-{
-    auto mapped = MappedSource::map (f);
-    if (mapped == nullptr) return nullptr;
-    return make (std::move (mapped), wavKind | aiffKind);
-}
-
-bool Reader::isMapped() const noexcept { return mappedBytes != nullptr; }
-
-std::unique_ptr<Reader> Reader::fromBytes (std::string b)
-{
-    if (auto r = make (std::make_unique<MemorySource> (b), wavKind | aiffKind)) return r;
-    if (auto r = makeFlac (std::make_unique<MemorySource> (b))) return r;
-    return makeOgg (std::make_unique<MemorySource> (std::move (b)));
-}
-std::unique_ptr<Reader> Reader::wavFromBytes (std::string b)  { return make (std::make_unique<MemorySource> (std::move (b)), wavKind); }
-std::unique_ptr<Reader> Reader::aiffFromBytes (std::string b) { return make (std::make_unique<MemorySource> (std::move (b)), aiffKind); }
 
 std::unique_ptr<Reader> Reader::make (std::unique_ptr<Source> in, int kinds)
 {
@@ -665,464 +1065,95 @@ std::unique_ptr<Reader> Reader::make (std::unique_ptr<Source> in, int kinds)
 
 std::unique_ptr<Reader> Reader::makeFrom (std::unique_ptr<Source> in, int kinds)
 {
-
-    auto valid = [] (const Reader& r)
+    for (const int kind : { wavKind, aiffKind })
     {
-        const bool bits = r.bitsPerSample == 8 || r.bitsPerSample == 16 || r.bitsPerSample == 24 || r.bitsPerSample == 32;
-        return r.sampleRate > 0 && r.numChannels > 0 && bits
-            && r.bytesPerFrame == (int) (r.numChannels * r.bitsPerSample / 8);
-    };
-
-    //==========================================================================
-    if (kinds & wavKind)
-    {
+        if ((kinds & kind) == 0) continue;
+        auto layout = kind == wavKind ? readWav (*in) : readAiff (*in);
+        if (! layout.readable()) continue;
         std::unique_ptr<Reader> r (new Reader());
-        r->formatName = "WAV file";
-        auto& s = *in;
-        s.setPosition (0);
-        Metadata dict;
-        int cueNoteIndex = 0, cueLabelIndex = 0, cueRegionIndex = 0;
-        long long dataLength = 0;
-        uint64_t end = 0;
-        bool isRF64 = false;
-        bool keepMetadata = true;   // JUCE returns early from a damaged file, dropping what it had
-
-        [&]
-        {
-            const auto firstChunk = s.readIntLE();
-            if (firstChunk == chunk ("RF64")) { s.skip (4); isRF64 = true; }
-            else if (firstChunk == chunk ("RIFF"))
-            {
-                const auto len = (uint64_t) (uint32_t) s.readIntLE();
-                end = len + (uint64_t) s.position;
-            }
-            else { keepMetadata = false; return; }
-
-            const auto startOfRiff = s.position;
-            if (s.readIntLE() != chunk ("WAVE")) return;
-
-            if (isRF64 && s.readIntLE() == chunk ("ds64"))
-            {
-                const auto length = (uint32_t) s.readIntLE();
-                if (length < 28) { keepMetadata = false; return; }
-                const auto chunkEnd = s.position + length + (length & 1);
-                const auto len = (uint64_t) s.readInt64LE();
-                end = len + (uint64_t) startOfRiff;
-                dataLength = s.readInt64LE();
-                s.setPosition (chunkEnd);
-            }
-
-            while ((uint64_t) s.position < end && ! s.exhausted())
-            {
-                const auto chunkType = s.readIntLE();
-                const auto length = (uint32_t) s.readIntLE();
-                const auto available = s.remaining();
-                auto chunkEnd = s.position + length + (length & 1);
-
-                if (available >= 0)
-                {
-                    if ((long long) length > available) { keepMetadata = false; return; }
-                    chunkEnd = std::min (chunkEnd, s.position + available);
-                }
-
-                if (chunkType == chunk ("fmt "))
-                {
-                    const auto format = (unsigned short) s.readShortLE();
-                    r->numChannels = (uint16_t) s.readShortLE();
-                    const auto intRate = (uint32_t) s.readIntLE();
-                    r->sampleRate = intRate;
-                    const auto bytesPerSec = (uint32_t) s.readIntLE();
-                    s.skip (2);
-                    r->bitsPerSample = (uint16_t) s.readShortLE();
-
-                    if (r->bitsPerSample > 64 && intRate > 0)
-                    {
-                        r->bytesPerFrame = (int) (bytesPerSec / intRate);
-                        if (r->numChannels > 0) r->bitsPerSample = 8 * (unsigned int) r->bytesPerFrame / r->numChannels;
-                    }
-                    else
-                    {
-                        r->bytesPerFrame = (int) (r->numChannels * r->bitsPerSample / 8);
-                    }
-
-                    if (format == 3) r->usesFloatingPointData = true;
-                    else if (format == 0xfffe)
-                    {
-                        if (length < 40) r->bytesPerFrame = 0;
-                        else
-                        {
-                            s.skip (4);
-                            const auto mask = s.readIntLE();
-                            dict["ChannelMask"] = String (mask);
-                            const auto d1 = (uint32_t) s.readIntLE();
-                            const auto d2 = (uint16_t) s.readShortLE();
-                            const auto d3 = (uint16_t) s.readShortLE();
-                            unsigned char d4[8] {};
-                            s.read (d4, 8);
-                            static const unsigned char tail[8] = { 0x80, 0x00, 0x00, 0xaa, 0x00, 0x38, 0x9b, 0x71 };
-                            static const unsigned char ambiTail[8] = { 0x86, 0x44, 0xC8, 0xC1, 0xCA, 0x00, 0x00, 0x00 };
-                            const bool standard = d2 == 0 && d3 == 0x10 && std::memcmp (d4, tail, 8) == 0;
-                            const bool isFloat = standard && d1 == 3;
-                            const bool isPcm = standard && d1 == 1;
-                            const bool isAmbisonic = d1 == 1 && d2 == 0x0721 && d3 == 0x11d3 && std::memcmp (d4, ambiTail, 8) == 0;
-                            if (isFloat) r->usesFloatingPointData = true;
-                            else if (! isPcm && ! isAmbisonic) r->bytesPerFrame = 0;
-                        }
-                    }
-                    else if (format == 0x674f || format == 0x6750 || format == 0x6751
-                             || format == 0x676f || format == 0x6770 || format == 0x6771)
-                    {
-                        // Ogg Vorbis inside a WAV: JUCE hands it to its Ogg
-                        // reader; Kalibre's comes in layer 4, so it's refused.
-                        r->sampleRate = 0;
-                        keepMetadata = false;
-                        return;
-                    }
-                    else if (format != 1) r->bytesPerFrame = 0;
-                }
-                else if (chunkType == chunk ("data"))
-                {
-                    if (isRF64)
-                    {
-                        if (dataLength > 0) chunkEnd = s.position + dataLength + (dataLength & 1);
-                    }
-                    else dataLength = length;
-
-                    r->dataStart = s.position;
-                    r->lengthInSamples = r->bytesPerFrame > 0 ? dataLength / r->bytesPerFrame : 0;
-                }
-                else if (length <= maxMetadataChunkSize)
-                {
-                    if (chunkType == chunk ("bext"))
-                        readBext (dict, zeroedChunk (s, length, 603), (int) length);
-                    else if (chunkType == chunk ("smpl"))
-                        readSmpl (dict, zeroedChunk (s, length, 60), (int) length);
-                    else if (chunkType == chunk ("inst") || chunkType == chunk ("INST"))
-                    {
-                        const auto b = zeroedChunk (s, length, 7);
-                        const char* names[] = { "MidiUnityNote", "Detune", "Gain", "LowNote", "HighNote", "LowVelocity", "HighVelocity" };
-                        for (int i = 0; i < 7; ++i) dict[names[i]] = String ((int) (signed char) b[(size_t) i]);
-                    }
-                    else if (chunkType == chunk ("cue "))
-                        readCue (dict, zeroedChunk (s, length, 28), (int) length);
-                    else if (chunkType == chunk ("axml"))
-                    {
-                        const auto b = s.readBlock (length);
-                        readAxml (dict, textUpToZero (b.data(), b.size()));
-                    }
-                    else if (chunkType == chunk ("iXML"))
-                    {
-                        const auto b = s.readBlock (length);
-                        readIxml (dict, textUpToZero (b.data(), b.size()));
-                    }
-                    else if (chunkType == chunk ("LIST"))
-                    {
-                        const auto sub = s.readIntLE();
-                        if (sub == chunk ("info") || sub == chunk ("INFO"))
-                            readListInfo (dict, s, chunkEnd);
-                        else if (sub == chunk ("adtl"))
-                        {
-                            while (s.position < chunkEnd && ! s.exhausted())
-                            {
-                                const auto type = s.readIntLE();
-                                const auto adtlLength = (uint32_t) s.readIntLE();
-                                if (chunkEnd - s.position < (long long) adtlLength) break;
-                                const auto adtlEnd = s.position + (adtlLength + (adtlLength & 1));
-
-                                if ((type == chunk ("labl") || type == chunk ("note")) && 4 <= adtlLength)
-                                {
-                                    const auto prefix = type == chunk ("labl") ? "CueLabel" + String (cueLabelIndex++)
-                                                                               : "CueNote" + String (cueNoteIndex++);
-                                    const auto identifier = (uint32_t) s.readIntLE();
-                                    const auto text = s.readBlock ((int) (adtlLength - 4));
-                                    dict[prefix + "Identifier"] = num (identifier);
-                                    dict[prefix + "Text"] = textUpToZero (text.data(), text.size());
-                                }
-                                else if (type == chunk ("ltxt") && 20 <= adtlLength)
-                                {
-                                    const auto prefix = "CueRegion" + String (cueRegionIndex++);
-                                    const auto identifier = (uint32_t) s.readIntLE();
-                                    const auto sampleLength = (uint32_t) s.readIntLE();
-                                    const auto purpose = (uint32_t) s.readIntLE();
-                                    const auto country = (uint16_t) s.readShortLE();
-                                    const auto language = (uint16_t) s.readShortLE();
-                                    const auto dialect = (uint16_t) s.readShortLE();
-                                    const auto codePage = (uint16_t) s.readShortLE();
-                                    const auto text = s.readBlock ((int) (adtlLength - 20));
-                                    dict[prefix + "Identifier"]   = num (identifier);
-                                    dict[prefix + "SampleLength"] = num (sampleLength);
-                                    dict[prefix + "Purpose"]      = num (purpose);
-                                    dict[prefix + "Country"]      = num (country);
-                                    dict[prefix + "Language"]     = num (language);
-                                    dict[prefix + "Dialect"]      = num (dialect);
-                                    dict[prefix + "CodePage"]     = num (codePage);
-                                    dict[prefix + "Text"]         = textUpToZero (text.data(), text.size());
-                                }
-                                s.setPosition (adtlEnd);
-                            }
-                        }
-                    }
-                    else if (chunkType == chunk ("acid"))
-                        readAcid (dict, s, length);
-                    else if (chunkType == chunk ("Trkn"))
-                    {
-                        const auto b = s.readBlock (length);
-                        dict["tracktion loop info"] = textUpToZero (b.data(), b.size());
-                    }
-                    else if (chunkEnd <= s.position)
-                        break;
-                }
-
-                s.setPosition (chunkEnd);
-            }
-        }();
-
-        if (keepMetadata)
-        {
-            if (cueLabelIndex > 0)  dict["NumCueLabels"]  = String (cueLabelIndex);
-            if (cueNoteIndex > 0)   dict["NumCueNotes"]   = String (cueNoteIndex);
-            if (cueRegionIndex > 0) dict["NumCueRegions"] = String (cueRegionIndex);
-            if (! dict.empty())     dict["MetaDataSource"] = "WAV";
-            r->metadata = std::move (dict);
-        }
-
-        if (valid (*r))
-        {
-            r->source = std::move (in);
-            r->littleEndian = true;
-            return r;
-        }
+        r->formatName = kind == wavKind ? "WAV file" : "AIFF file";
+        r->isAiff = kind == aiffKind;
+        r->sampleRate = layout.sampleRate;
+        r->numChannels = layout.numChannels;
+        r->bitsPerSample = layout.bitsPerSample;
+        r->lengthInSamples = layout.lengthInSamples;
+        r->usesFloatingPointData = layout.floating;
+        r->metadata = std::move (layout.metadata);
+        r->dataStart = layout.dataStart;
+        r->bytesPerFrame = layout.bytesPerFrame;
+        r->littleEndian = layout.littleEndian;
+        r->source = std::move (in);
+        return r;
     }
-
-    //==========================================================================
-    if (kinds & aiffKind)
-    {
-        std::unique_ptr<Reader> r (new Reader());
-        r->formatName = "AIFF file";
-        r->isAiff = true;
-        r->littleEndian = false;
-        auto& s = *in;
-        s.setPosition (0);
-        Metadata m;   // emplace: the first of a name stays, as JUCE's std::map does
-        bool foundSound = false;
-
-        if (s.readIntLE() == chunk ("FORM"))
-        {
-            const auto len = s.readIntBE();
-            const auto end = s.position + len;
-            const auto next = s.readIntLE();
-
-            if (next == chunk ("AIFF") || next == chunk ("AIFC"))
-            {
-                bool gotVer = false, gotData = false, gotType = false;
-
-                while (s.position < end)
-                {
-                    const auto type = s.readIntLE();
-                    const auto length = (uint32_t) s.readIntBE();
-                    const auto available = s.remaining();
-                    if (available >= 0 && (long long) length > available) break;
-                    const auto chunkEnd = s.position + length;
-
-                    if (type == chunk ("FVER"))
-                    {
-                        gotVer = true;
-                        const auto ver = s.readIntBE();
-                        if (ver != 0 && ver != (int) 0xa2805140) break;
-                    }
-                    else if (type == chunk ("COMM"))
-                    {
-                        gotType = true;
-                        r->numChannels = (uint16_t) s.readShortBE();
-                        r->lengthInSamples = s.readIntBE();
-                        r->bitsPerSample = (uint16_t) s.readShortBE();
-                        r->bytesPerFrame = (int) ((r->numChannels * r->bitsPerSample) >> 3);
-
-                        unsigned char rate[10] {};
-                        s.read (rate, 10);
-                        const int byte0 = rate[0];
-                        if ((byte0 & 0x80) != 0 || byte0 <= 0x3F || byte0 > 0x40 || (byte0 == 0x40 && rate[1] > 0x1C))
-                            break;
-
-                        auto sampRate = ((uint32_t) rate[2] << 24) | ((uint32_t) rate[3] << 16) | ((uint32_t) rate[4] << 8) | rate[5];
-                        sampRate >>= (16414 - be16 (rate));
-                        r->sampleRate = (int) sampRate;
-
-                        if (length <= 18) r->littleEndian = false;
-                        else
-                        {
-                            const auto comp = s.readIntLE();
-                            if (comp == chunk ("NONE") || comp == chunk ("twos")) r->littleEndian = false;
-                            else if (comp == chunk ("sowt")) r->littleEndian = true;
-                            else if (comp == chunk ("fl32") || comp == chunk ("FL32")) { r->littleEndian = false; r->usesFloatingPointData = true; }
-                            else { r->sampleRate = 0; break; }
-                        }
-                    }
-                    else if (type == chunk ("SSND"))
-                    {
-                        gotData = foundSound = true;
-                        const auto offset = s.readIntBE();
-                        r->dataStart = s.position + 4 + offset;
-                        r->lengthInSamples = r->bytesPerFrame > 0 ? std::min (r->lengthInSamples, (long long) length / (long long) r->bytesPerFrame) : 0;
-                    }
-                    else if (length <= maxMetadataChunkSize)
-                    {
-                        if (type == chunk ("MARK"))
-                        {
-                            const auto numCues = (uint16_t) s.readShortBE();
-                            m.emplace ("NumCuePoints", num (numCues));
-                            m.emplace ("NumCueLabels", num (numCues));
-                            for (uint16_t i = 0; i < numCues; ++i)
-                            {
-                                const auto identifier = (uint16_t) s.readShortBE();
-                                const auto offset = (uint32_t) s.readIntBE();
-                                const auto stringLength = (uint8_t) s.readByte();
-                                const auto text = s.readBlock (stringLength);
-                                if ((stringLength & 1) == 0) s.readByte();
-                                const auto cue = "Cue" + String ((int) i);
-                                m.emplace (cue + "Identifier", num (identifier));
-                                m.emplace (cue + "Offset", num (offset));
-                                const auto label = "CueLabel" + String ((int) i);
-                                m.emplace (label + "Identifier", num (identifier));
-                                m.emplace (label + "Text", textUpToZero (text.data(), text.size()));
-                            }
-                        }
-                        else if (type == chunk ("COMT"))
-                        {
-                            const auto numNotes = (uint16_t) s.readShortBE();
-                            m.emplace ("NumCueNotes", num (numNotes));
-                            for (uint16_t i = 0; i < numNotes; ++i)
-                            {
-                                const auto timestamp = (uint32_t) s.readIntBE();
-                                const auto identifier = (uint16_t) s.readShortBE();
-                                const auto stringLength = (uint16_t) s.readShortBE();
-                                const auto text = s.readBlock (stringLength + (stringLength & 1));
-                                const auto prefix = "CueNote" + String ((int) i);
-                                m.emplace (prefix + "TimeStamp", num (timestamp));
-                                m.emplace (prefix + "Identifier", num (identifier));
-                                m.emplace (prefix + "Text", textUpToZero (text.data(), text.size()));
-                            }
-                        }
-                        else if (type == chunk ("INST"))
-                        {
-                            const auto b = zeroedChunk (s, length, 20);
-                            auto* p = reinterpret_cast<const unsigned char*> (b.data());
-                            m.emplace ("MidiUnityNote", String ((int) (signed char) p[0]));
-                            m.emplace ("Detune",        String ((int) (signed char) p[1]));
-                            m.emplace ("LowNote",       String ((int) (signed char) p[2]));
-                            m.emplace ("HighNote",      String ((int) (signed char) p[3]));
-                            m.emplace ("LowVelocity",   String ((int) (signed char) p[4]));
-                            m.emplace ("HighVelocity",  String ((int) (signed char) p[5]));
-                            m.emplace ("Gain",          String ((int) (int16_t) be16 (p + 6)));
-                            m.emplace ("NumSampleLoops", "2");
-                            m.emplace ("Loop0Type",            num (be16 (p + 8)));
-                            m.emplace ("Loop0StartIdentifier", num (be16 (p + 10)));
-                            m.emplace ("Loop0EndIdentifier",   num (be16 (p + 12)));
-                            m.emplace ("Loop1Type",            num (be16 (p + 14)));
-                            m.emplace ("Loop1StartIdentifier", num (be16 (p + 16)));
-                            m.emplace ("Loop1EndIdentifier",   num (be16 (p + 18)));
-                        }
-                        else if (type == chunk ("basc"))
-                        {
-                            const auto flags = (uint32_t) s.readIntBE();
-                            (void) flags;
-                            const auto numBeats = (uint32_t) s.readIntBE();
-                            const auto rootNote = (uint16_t) s.readShortBE();
-                            const auto key = (uint16_t) s.readShortBE();
-                            const auto timeSigNum = (uint16_t) s.readShortBE();
-                            const auto timeSigDen = (uint16_t) s.readShortBE();
-                            const auto oneShot = (uint16_t) s.readShortBE();
-                            unsigned char unknown[66];
-                            s.read (unknown, 66);
-                            m.emplace ("apple one shot", oneShot == 2 ? "1" : "0");
-                            m.emplace ("apple root set", rootNote != 0 ? "1" : "0");
-                            if (rootNote != 0) m.emplace ("apple root note", num (rootNote));
-                            m.emplace ("apple beats", num (numBeats));
-                            m.emplace ("apple denominator", num (timeSigDen));
-                            m.emplace ("apple numerator", num (timeSigNum));
-                            const char* keys[] = { nullptr, "minor", "major", "neither", "both" };
-                            if (key >= 1 && key <= 4) m.emplace ("apple key", keys[key]);
-                        }
-                        else if (type == chunk ("cate"))
-                        {
-                            String tags;
-                            if (length >= 4)
-                            {
-                                s.skip (4);
-                                const auto b = s.readBlock ((long long) length - 4);
-                                const char* d = b.data();
-                                const char* dataEnd = d + b.size();
-                                auto isTag = [dataEnd] (const char* t)
-                                {
-                                    return t < dataEnd && 3 <= dataEnd - t
-                                        && t[0] >= 'A' && t[0] <= 'Z' && t[1] >= 'a' && t[1] <= 'z' && t[2] >= 'a' && t[2] <= 'z';
-                                };
-                                static const char* genres[] = { "Rock/Blues", "Electronic/Dance", "Jazz", "Urban", "World/Ethnic",
-                                                                "Cinematic/New Age", "Orchestral", "Country/Folk", "Experimental", "Other Genre" };
-                                std::vector<String> found;
-                                while (d < dataEnd)
-                                {
-                                    bool isGenre = false;
-                                    if (isTag (d))
-                                    {
-                                        const auto tag = textUpToZero (d, (size_t) (dataEnd - d));
-                                        isGenre = std::any_of (std::begin (genres), std::end (genres), [&] (const char* g) { return tag == g; });
-                                        found.push_back (tag);
-                                    }
-                                    // Moved as JUCE moves, by a step that can pass the end.
-                                    const auto step = isGenre ? 118 : 50;
-                                    if (dataEnd - d <= step) break;
-                                    d += step;
-                                    if (d[0] == 0)
-                                        for (const auto offset : { 50, 118, 168 })
-                                            if (dataEnd - d > offset && isTag (d + offset)) { d += offset; break; }
-                                }
-                                tags = join (found, ";");
-                            }
-                            m.emplace ("apple tag", tags);
-                        }
-                        else if ((gotVer && gotData && gotType) || chunkEnd < s.position || s.exhausted())
-                            break;
-                    }
-
-                    s.setPosition (chunkEnd + (chunkEnd & 1));
-                }
-            }
-        }
-
-        if (! m.empty()) m.emplace ("MetaDataSource", "AIFF");
-        r->metadata = std::move (m);
-
-        // A damaged file whose sound chunk was never reached: JUCE's reader
-        // opens it all the same but never sets where its sound starts, so it
-        // reads from whatever was in that memory (the file's own header, on
-        // the Mac; the last file's start, on Linux). Kalibre's reads silence.
-        if (! foundSound)
-            r->dataStart = s.total;
-
-        if (valid (*r))
-        {
-            r->source = std::move (in);
-            return r;
-        }
-    }
-
     return nullptr;
 }
 
 //==============================================================================
+// Reading samples
+
+namespace
+{
+constexpr float wholeToFloat = 1.0f / 2147483648.0f;   // a 32-bit whole number's full scale, 2^31
+
+// Channels asked for that the file hasn't: silence, or with copies a copy of the last
+// channel read (the last non-null one from numSource - 1 down to 1, else the first).
+template <typename Sample>
+void fillLeftovers (Sample* const* dest, int numSource, int numDest, size_t numSamples, bool copies)
+{
+    if (numSource >= numDest) return;
+    Sample* last = nullptr;
+    if (copies)
+    {
+        last = dest[0];
+        for (int i = numSource; --i > 0;)
+            if (dest[i] != nullptr)
+            {
+                last = dest[i];
+                break;
+            }
+        if (last == nullptr) return;
+    }
+    for (int i = numSource; i < numDest; ++i)
+    {
+        if (dest[i] == nullptr) continue;
+        if (copies) std::memcpy (dest[i], last, sizeof (Sample) * numSamples);
+        else std::fill (dest[i], dest[i] + numSamples, Sample {});
+    }
+}
+
+int sourceChannels (unsigned int n) { return (int) std::min<unsigned int> (n, (unsigned int) std::numeric_limits<int>::max()); }
+
+// The lowest and highest of a run of samples: the first starts the range, then each in
+// turn (so a NaN lands as it would in order), the highest never below the lowest.
+struct Range
+{
+    float lo = 0, hi = 0;
+    void take (float v) { lo = std::min (lo, v); hi = std::max (hi, v); }
+    Reader::Levels levels() const { return { lo, std::max (lo, hi) }; }
+};
+
+void combine (Reader::Levels& into, const Reader::Levels& block, bool first)
+{
+    into = first ? block : Reader::Levels { std::min (into.lowest, block.lowest), std::max (into.highest, block.highest) };
+}
+
+float floatFromBits (uint32_t bits)
+{
+    float f;
+    std::memcpy (&f, &bits, 4);
+    return f;
+}
+} // namespace
 
 const unsigned char* Reader::framesAt (long long sample, int frames, std::vector<unsigned char>& into)
 {
     const long long at = dataStart + sample * bytesPerFrame;
-    const long long want = (long long) frames * bytesPerFrame;
-    if (mappedBytes != nullptr && at >= 0 && at + want <= mappedSize)
-        return mappedBytes + at;
-
-    into.resize ((size_t) want);
+    const long long size = (long long) frames * bytesPerFrame;
+    if (mappedBytes != nullptr && at >= 0 && at + size <= mappedSize) return mappedBytes + at;
+    into.resize ((size_t) size);
     source->setPosition (at);
-    const int got = std::max (0, source->read (into.data(), (int) want));
-    if (got < want) std::fill (into.begin() + got, into.end(), (unsigned char) 0);
+    const int got = std::max (0, source->read (into.data(), (int) size));
+    std::fill (into.begin() + std::min<long long> (got, size), into.end(), (unsigned char) 0);
     return into.data();
 }
 
@@ -1130,30 +1161,25 @@ void Reader::readMaxLevels (long long start, long long numSamples, Levels* resul
 {
     for (int i = 0; i < channels; ++i) results[i] = {};
     if (numSamples <= 0 || channels <= 0) return;
+    constexpr int blockFrames = 4096;
 
     if (channels > (int) numChannels || codec != nullptr)
     {
-        // More channels than the file has, or a compressed file: through
-        // read(), as JUCE's AudioFormatReader::readMaxLevels does.
-        std::vector<float> floats ((size_t) channels * 4096);
+        // More channels than the file has, or a decoder's: read as floats, a block at a time.
+        std::vector<float> floats ((size_t) channels * blockFrames);
         std::vector<float*> dest ((size_t) channels);
-        for (int c = 0; c < channels; ++c) dest[(size_t) c] = floats.data() + (size_t) c * 4096;
-        bool first = true;
-        while (numSamples > 0)
+        for (int c = 0; c < channels; ++c) dest[(size_t) c] = floats.data() + (size_t) c * blockFrames;
+        for (bool first = true; numSamples > 0; first = false)
         {
-            const int n = (int) std::min<long long> (numSamples, 4096);
+            const int n = (int) std::min<long long> (numSamples, blockFrames);
             if (! read (dest.data(), channels, start, n)) break;
             for (int c = 0; c < channels; ++c)
             {
                 const float* d = dest[(size_t) c];
-                float lo = d[0], hi = d[0];
-                for (int i = 1; i < n; ++i) { lo = std::min (lo, d[i]); hi = std::max (hi, d[i]); }
-                hi = std::max (lo, hi);
-                auto& r = results[c];
-                if (first) r = { lo, hi };
-                else r = { std::min (r.lowest, lo), std::max (r.highest, hi) };
+                Range range { d[0], d[0] };
+                for (int i = 1; i < n; ++i) range.take (d[i]);
+                combine (results[c], range.levels(), first);
             }
-            first = false;
             numSamples -= n;
             start += n;
         }
@@ -1162,70 +1188,53 @@ void Reader::readMaxLevels (long long start, long long numSamples, Levels* resul
 
     if (usesFloatingPointData)
     {
-        // Floats straight from the bytes, in JUCE's blocks of up to 4096 and
-        // its order (each block's first sample starts its range, silence
-        // outside the file is 0), so even NaN lands where JUCE's would.
-        const int blockSize = (int) std::min<long long> (numSamples, 4096);
+        // Floats from the bytes, a block at a time, each block in order: the silence
+        // before the file, the file's samples, the silence after (one 0 for each, as
+        // more change nothing).
         const int bytesPerSample = (int) bitsPerSample / 8;
-        bool first = true;
         withDecoder ([&] (auto decode)
         {
-            while (numSamples > 0)
+            for (bool first = true; numSamples > 0; first = false)
             {
-                const int n = (int) std::min<long long> (numSamples, blockSize);
-                const long long from = std::clamp (start, 0LL, (long long) lengthInSamples);
-                const long long to = std::clamp (start + n, 0LL, (long long) lengthInSamples);
+                const int n = (int) std::min<long long> (numSamples, blockFrames);
+                const long long end = start + n;
+                const long long from = std::clamp (start, 0LL, lengthInSamples), to = std::clamp (end, 0LL, lengthInSamples);
                 const unsigned char* bytes = to > from ? framesAt (from, (int) (to - from), scratch) : nullptr;
                 for (int c = 0; c < channels; ++c)
                 {
-                    // The block in order: silence before the file, the file's
-                    // samples, silence after it. min and max with 0 again
-                    // change nothing, so each silence counts once.
-                    auto floatAt = [&] (long long at)
+                    const auto sampleAt = [&] (long long at)
                     {
-                        const auto bits = (uint32_t) decode (bytes + (at - from) * bytesPerFrame + c * bytesPerSample);
-                        float f;
-                        std::memcpy (&f, &bits, 4);
-                        return f;
+                        return floatFromBits ((uint32_t) decode (bytes + (at - from) * bytesPerFrame + c * bytesPerSample));
                     };
-                    const long long end = start + n;
-                    float lo = start < from || to <= start ? 0.0f : floatAt (start), hi = lo;
-                    auto take = [&lo, &hi] (float v) { lo = std::min (lo, v); hi = std::max (hi, v); };
-                    if (start + 1 < from) take (0.0f);
-                    const unsigned char* p = bytes != nullptr ? bytes + c * bytesPerSample : nullptr;
-                    for (long long at = std::max (from, start + 1); at < to; ++at)
-                    {
-                        const auto bits = (uint32_t) decode (p + (at - from) * bytesPerFrame);
-                        float v;
-                        std::memcpy (&v, &bits, 4);
-                        take (v);
-                    }
-                    if (std::max (to, start + 1) < end) take (0.0f);
-                    hi = std::max (lo, hi);
-                    auto& r = results[c];
-                    if (first) r = { lo, hi };
-                    else r = { std::min (r.lowest, lo), std::max (r.highest, hi) };
+                    const float firstValue = start < from || to <= start ? 0.0f : sampleAt (start);
+                    Range range { firstValue, firstValue };
+                    if (start + 1 < from) range.take (0.0f);
+                    for (long long at = std::max (from, start + 1); at < to; ++at) range.take (sampleAt (at));
+                    if (std::max (to, start + 1) < end) range.take (0.0f);
+                    combine (results[c], range.levels(), first);
                 }
-                first = false;
                 numSamples -= n;
-                start += n;
+                start = end;
             }
         });
         return;
     }
 
-    // Whole numbers: the lowest and highest straight from the bytes, then
-    // made floats as JUCE makes them (int / INT_MAX as a float, 2^31). Any
-    // of the stretch before the start or past the end is silence, a 0.
-    const long long from = std::max (0LL, start), to = std::min ((long long) lengthInSamples, start + numSamples);
+    // Whole numbers: the lowest and highest found as they are, then made floats. Any of
+    // the stretch outside the file is silence, a 0. Room on the stack for the usual few
+    // channels, so a waveform's many calls allocate nothing.
+    const long long from = std::max (0LL, start), to = std::min (lengthInSamples, start + numSamples);
     const bool silenceToo = from > start || to < start + numSamples;
-    // Room on the stack for the usual few channels, so a waveform's hundreds
-    // of calls allocate nothing.
-    int32_t loRoom[16], hiRoom[16];
+    constexpr int onStack = 16;
+    int32_t loRoom[onStack], hiRoom[onStack];
     std::vector<int32_t> loMore, hiMore;
-    if (channels > 16) { loMore.resize ((size_t) channels); hiMore.resize ((size_t) channels); }
-    int32_t* lo = channels > 16 ? loMore.data() : loRoom;
-    int32_t* hi = channels > 16 ? hiMore.data() : hiRoom;
+    if (channels > onStack)
+    {
+        loMore.resize ((size_t) channels);
+        hiMore.resize ((size_t) channels);
+    }
+    int32_t* lo = channels > onStack ? loMore.data() : loRoom;
+    int32_t* hi = channels > onStack ? hiMore.data() : hiRoom;
     std::fill (lo, lo + channels, silenceToo ? 0 : std::numeric_limits<int32_t>::max());
     std::fill (hi, hi + channels, silenceToo ? 0 : std::numeric_limits<int32_t>::min());
     const int bytesPerSample = (int) bitsPerSample / 8;
@@ -1233,87 +1242,65 @@ void Reader::readMaxLevels (long long start, long long numSamples, Levels* resul
     {
         for (long long at = from; at < to;)
         {
-            const int frames = (int) std::min<long long> (to - at, isMapped() ? 65536 : 4096);
+            const int frames = (int) std::min<long long> (to - at, isMapped() ? 65536 : blockFrames);
             const unsigned char* bytes = framesAt (at, frames, scratch);
             for (int c = 0; c < channels; ++c)
             {
                 const unsigned char* p = bytes + c * bytesPerSample;
-                int32_t l = lo[(size_t) c], h = hi[(size_t) c];
+                int32_t l = lo[c], h = hi[c];
                 for (int i = 0; i < frames; ++i, p += bytesPerFrame)
                 {
                     const int32_t v = decode (p);
                     l = std::min (l, v);
                     h = std::max (h, v);
                 }
-                lo[(size_t) c] = l;
-                hi[(size_t) c] = h;
+                lo[c] = l;
+                hi[c] = h;
             }
             at += frames;
         }
     });
-    constexpr float maxInt = (float) std::numeric_limits<int>::max();
+    constexpr float fullScale = (float) std::numeric_limits<int>::max();   // 2^31 as a float
     for (int c = 0; c < channels; ++c)
     {
-        const float l = (float) lo[(size_t) c] / maxInt, h = (float) hi[(size_t) c] / maxInt;
+        const float l = (float) lo[c] / fullScale, h = (float) hi[c] / fullScale;
         results[c] = { l, std::max (l, h) };
     }
 }
 
 bool Reader::readDecoded (float* const* dest, int numDestChannels, long long startSample, int numSamples, bool fillLeftover)
 {
-    // JUCE's AudioFormatReader::read: whole numbers (or a float's bits) into
-    // the destination itself, then made floats in place.
-    auto ints = reinterpret_cast<int* const*> (dest);
-    const auto originalNum = (size_t) std::max (0, numSamples);
+    // The decoder writes whole numbers (or a float's bits) into the destination itself;
+    // they're made floats in place after.
+    const auto ints = reinterpret_cast<int* const*> (dest);
+    const auto total = (size_t) std::max (0, numSamples);
     int offset = 0;
-
     if (startSample < 0)
     {
         const auto silence = (int) std::min (-startSample, (long long) numSamples);
-        for (int i = numDestChannels; --i >= 0;)
+        for (int i = 0; i < numDestChannels; ++i)
             if (ints[i] != nullptr) std::fill (ints[i], ints[i] + silence, 0);
-        offset += silence;
+        offset = silence;
         numSamples -= silence;
         startSample = 0;
     }
 
     if (numSamples > 0)
     {
-        const int numSource = (int) std::min<unsigned int> (numChannels, (unsigned int) std::numeric_limits<int>::max());
-        if (! codec->readSamples (ints, std::min (numSource, numDestChannels), offset, startSample, numSamples))
-            return false;
-
-        if (numSource < numDestChannels)
-        {
-            if (fillLeftover)
-            {
-                int* lastFull = ints[0];
-                for (int i = numSource; --i > 0;)
-                    if (ints[i] != nullptr) { lastFull = ints[i]; break; }
-                if (lastFull != nullptr)
-                    for (int i = numSource; i < numDestChannels; ++i)
-                        if (ints[i] != nullptr) std::memcpy (ints[i], lastFull, sizeof (int) * originalNum);
-            }
-            else
-            {
-                for (int i = numSource; i < numDestChannels; ++i)
-                    if (ints[i] != nullptr) std::fill (ints[i], ints[i] + originalNum, 0);
-            }
-        }
+        const int numSource = sourceChannels (numChannels);
+        if (! codec->readSamples (ints, std::min (numSource, numDestChannels), offset, startSample, numSamples)) return false;
+        fillLeftovers (ints, numSource, numDestChannels, total, fillLeftover);
     }
 
     if (! usesFloatingPointData)
-    {
-        constexpr float scale = 1.0f / (float) 0x7fffffff;
         for (int i = 0; i < numDestChannels; ++i)
             if (auto* d = dest[i])
-                for (size_t k = 0; k < originalNum; ++k)
+                for (size_t k = 0; k < total; ++k)
                 {
-                    int v;   // the same memory as a whole number, then as a float
+                    int v;   // the same memory, read as a whole number and written as a float
                     std::memcpy (&v, d + k, 4);
-                    d[k] = (float) v * scale;
+                    d[k] = (float) v * wholeToFloat;
                 }
-    }
     return true;
 }
 
@@ -1321,25 +1308,23 @@ bool Reader::read (float* const* dest, int numDestChannels, long long startSampl
 {
     if (numDestChannels <= 0) return false;
     if (codec != nullptr) return readDecoded (dest, numDestChannels, startSample, numSamples, fillLeftover);
-    const auto originalNum = numSamples;
+    const auto total = numSamples;
     int offset = 0;
-
     if (startSample < 0)
     {
         const auto silence = (int) std::min (-startSample, (long long) numSamples);
         for (int i = 0; i < numDestChannels; ++i)
             if (dest[i] != nullptr) std::fill (dest[i], dest[i] + silence, 0.0f);
-        offset += silence;
+        offset = silence;
         numSamples -= silence;
         startSample = 0;
     }
-
     if (numSamples <= 0) return true;
 
-    const int numSource = (int) std::min<unsigned int> (numChannels, (unsigned int) std::numeric_limits<int>::max());
+    const int numSource = sourceChannels (numChannels);
     const int numRead = std::min (numSource, numDestChannels);
 
-    // Past the end: silence, as JUCE's clearSamplesBeyondAvailableLength.
+    // Past the end: silence.
     int toRead = numSamples;
     if (lengthInSamples - startSample < toRead)
     {
@@ -1348,79 +1333,56 @@ bool Reader::read (float* const* dest, int numDestChannels, long long startSampl
         toRead = (int) (lengthInSamples - startSample);
     }
 
-    if (toRead > 0)
+    const int bytesPerSample = (int) bitsPerSample / 8;
+    while (toRead > 0)
     {
-        constexpr int blockFrames = 4096;
-        const int bytesPerSample = (int) bitsPerSample / 8;
-        constexpr float scale = 1.0f / 2147483648.0f;   // JUCE's 1.0f / (float) 0x7fffffff, which rounds to 2^31
-
-        while (toRead > 0)
+        // A mapped file in one go; otherwise a block at a time.
+        const int frames = isMapped() ? toRead : std::min (4096, toRead);
+        const unsigned char* bytes = framesAt (startSample, frames, scratch);
+        withDecoder ([&] (auto decode)
         {
-            const int frames = isMapped() ? toRead : std::min (blockFrames, toRead);
-            const unsigned char* frameBytes = framesAt (startSample, frames, scratch);
-
-            withDecoder ([&] (auto decode)
+            for (int c = 0; c < numRead; ++c)
             {
-                for (int ch = 0; ch < numRead; ++ch)
-                {
-                    float* out = dest[ch];
-                    if (out == nullptr) continue;
-                    out += offset;
-                    const unsigned char* p = frameBytes + ch * bytesPerSample;
-
-                    if (usesFloatingPointData)
-                        for (int i = 0; i < frames; ++i, p += bytesPerFrame)
-                        {
-                            const auto bits = (uint32_t) decode (p);
-                            std::memcpy (out + i, &bits, 4);
-                        }
-                    else
-                        for (int i = 0; i < frames; ++i, p += bytesPerFrame)
-                            out[i] = (float) decode (p) * scale;
-                }
-            });
-
-            offset += frames;
-            startSample += frames;
-            toRead -= frames;
-        }
+                float* out = dest[c];
+                if (out == nullptr) continue;
+                out += offset;
+                const unsigned char* p = bytes + c * bytesPerSample;
+                if (usesFloatingPointData)
+                    for (int i = 0; i < frames; ++i, p += bytesPerFrame)
+                    {
+                        const auto bits = (uint32_t) decode (p);   // the bits as they are, a NaN's too
+                        std::memcpy (out + i, &bits, 4);
+                    }
+                else
+                    for (int i = 0; i < frames; ++i, p += bytesPerFrame)
+                        out[i] = (float) decode (p) * wholeToFloat;
+            }
+        });
+        offset += frames;
+        startSample += frames;
+        toRead -= frames;
     }
 
-    if (numSource < numDestChannels)
-    {
-        if (fillLeftover)
-        {
-            float* last = dest[0];
-            for (int i = numSource; --i > 0;)
-                if (dest[i] != nullptr) { last = dest[i]; break; }
-            if (last != nullptr)
-                for (int i = numSource; i < numDestChannels; ++i)
-                    if (dest[i] != nullptr) std::memcpy (dest[i], last, sizeof (float) * (size_t) originalNum);
-        }
-        else
-        {
-            for (int i = numSource; i < numDestChannels; ++i)
-                if (dest[i] != nullptr) std::fill (dest[i], dest[i] + originalNum, 0.0f);
-        }
-    }
-
+    fillLeftovers (dest, numSource, numDestChannels, (size_t) total, fillLeftover);
     return true;
 }
-//==============================================================================
-// The writer, as JUCE's WavAudioFormatWriter and AiffAudioFormatWriter.
 
+//==============================================================================
+// Where a writer's bytes go (Writer::Sink, AudioSource.h)
 
 namespace
 {
 struct MemorySink final : Writer::Sink
 {
     explicit MemorySink (std::string& b) : bytes (b) { bytes.clear(); }
+
     bool writeAt (long long at, const void* data, size_t n) override
     {
         if (bytes.size() < (size_t) at + n) bytes.resize ((size_t) at + n);
         std::memcpy (bytes.data() + at, data, n);
         return true;
     }
+
     std::string& bytes;
 };
 
@@ -1428,93 +1390,105 @@ struct FileSink final : Writer::Sink
 {
     explicit FileSink (std::FILE* f) : file (f) {}
     ~FileSink() override { std::fclose (file); }
+
     bool writeAt (long long at, const void* data, size_t n) override
     {
-        if (at != filePosition)
+        if (at != filePlace)
         {
            #ifdef _WIN32
             if (_fseeki64 (file, at, SEEK_SET) != 0) return false;
            #else
             if (fseeko (file, (off_t) at, SEEK_SET) != 0) return false;
            #endif
-            filePosition = at;
+            filePlace = at;
         }
-        const auto done = std::fwrite (data, 1, n, file);
-        filePosition += (long long) done;
-        return done == n;
+        const auto written = std::fwrite (data, 1, n, file);
+        filePlace += (long long) written;
+        return written == n;
     }
+
     std::FILE* file;
-    long long filePosition = 0;
+    long long filePlace = 0;
 };
 
+// A new file in place of what was there.
 std::unique_ptr<Writer::Sink> createFile (const File& f)
 {
    #ifdef _WIN32
-    auto* handle = _wfopen (f.toPath().c_str(), L"w+b");
+    auto* file = _wfopen (f.toPath().c_str(), L"w+b");
    #else
-    auto* handle = std::fopen (f.toPath().c_str(), "w+b");
+    auto* file = std::fopen (f.toPath().c_str(), "w+b");
    #endif
-    if (handle == nullptr) return nullptr;
-    return std::make_unique<FileSink> (handle);
+    if (file == nullptr) return nullptr;
+    return std::make_unique<FileSink> (file);
 }
 
-// A little-endian (or big-endian) writer of a chunk's bytes, as JUCE's
-// MemoryOutputStream is used to build them.
+std::unique_ptr<Writer::Sink> memorySink (std::string& bytes) { return std::make_unique<MemorySink> (bytes); }
+
+//==============================================================================
+// The tag chunks a writer puts in, each built from the metadata; empty for one not wanted
+
+// A chunk's bytes, built one number after another.
 struct Bytes
 {
     std::string b;
-    void intLE (int v)   { for (int i = 0; i < 4; ++i) b += (char) ((uint32_t) v >> (i * 8)); }
-    void intBE (int v)   { for (int i = 3; i >= 0; --i) b += (char) ((uint32_t) v >> (i * 8)); }
+    void intLE (int v)   { for (int i = 0; i < 32; i += 8) b += (char) ((uint32_t) v >> i); }
+    void intBE (int v)   { for (int i = 24; i >= 0; i -= 8) b += (char) ((uint32_t) v >> i); }
     void shortLE (int v) { b += (char) v; b += (char) (v >> 8); }
     void shortBE (int v) { b += (char) (v >> 8); b += (char) v; }
-    void padToEven()     { if (b.size() & 1) b += '\0'; }
+    void text (const std::string& t, size_t n) { b.append (t.c_str(), n); }
+    void padToEven()     { if ((b.size() & 1) != 0) b += '\0'; }
 };
 
 size_t roundUp4 (size_t n) { return (n + 3) & ~(size_t) 3; }
-
 bool has (const Metadata& m, const char* key) { return m.find (key) != m.end(); }
 int intOf (const Metadata& m, const String& key, const char* fallback) { return valueOf (m, key, fallback).getIntValue(); }
+size_t lengthToZero (const std::string& s) { return std::strlen (s.c_str()); }
 
-// JUCE's String::copyToUTF8: whole characters while they and a closing zero
-// fit in the room given, then the zero.
-void copyLimited (std::string& block, size_t at, const String& text, size_t room)
+// Text into a fixed field: whole UTF-8 characters while they and a closing zero fit in
+// `room` bytes, then the zero.
+void putText (std::string& block, size_t at, const String& text, size_t room)
 {
     const auto& t = text.toStdString();
-    size_t used = 0, i = 0;
-    const size_t limit = room - 1;
-    while (i < t.size() && t[i] != 0)
+    size_t used = 0;
+    for (size_t i = 0; i < t.size() && t[i] != 0;)
     {
         const auto lead = (unsigned char) t[i];
-        const size_t len = lead < 0x80 ? 1 : lead < 0xe0 ? 2 : lead < 0xf0 ? 3 : 4;
-        if (used + len > limit) break;
-        for (size_t k = 0; k < len && i + k < t.size(); ++k) block[at + used + k] = t[i + k];
-        used += len;
-        i += len;
+        const size_t length = lead < 0x80 ? 1 : lead < 0xe0 ? 2 : lead < 0xf0 ? 3 : 4;
+        if (used + length > room - 1) break;
+        for (size_t k = 0; k < length && i + k < t.size(); ++k) block[at + used + k] = t[i + k];
+        used += length;
+        i += length;
     }
     if (at + used < block.size()) block[at + used] = 0;
 }
 
-void putLE32 (std::string& b, size_t at, uint32_t v) { for (int i = 0; i < 4; ++i) b[at + (size_t) i] = (char) (v >> (i * 8)); }
+void putLE32 (std::string& b, size_t at, uint32_t v) { for (size_t i = 0; i < 4; ++i) b[at + i] = (char) (v >> (i * 8)); }
 void putLE16 (std::string& b, size_t at, uint16_t v) { b[at] = (char) v; b[at + 1] = (char) (v >> 8); }
 void putBE16 (std::string& b, size_t at, uint16_t v) { b[at] = (char) (v >> 8); b[at + 1] = (char) v; }
 
+// Broadcast WAV's fields, the coding history after them; only when the description,
+// originator, date, time, history or time reference has something (the originator's
+// reference alone doesn't make one).
 std::string bextFrom (const Metadata& m)
 {
     const auto history = valueOf (m, "bwav coding history");
     std::string b (roundUp4 (603 + (size_t) history.getNumBytesAsUTF8()), '\0');
-    copyLimited (b, 0,   valueOf (m, "bwav description"), 257);
-    copyLimited (b, 256, valueOf (m, "bwav originator"), 33);
-    copyLimited (b, 288, valueOf (m, "bwav originator ref"), 33);
-    copyLimited (b, 320, valueOf (m, "bwav origination date"), 11);
-    copyLimited (b, 330, valueOf (m, "bwav origination time"), 9);
+    putText (b, 0, valueOf (m, "bwav description"), 257);
+    putText (b, 256, valueOf (m, "bwav originator"), 33);
+    putText (b, 288, valueOf (m, "bwav originator ref"), 33);
+    putText (b, 320, valueOf (m, "bwav origination date"), 11);
+    putText (b, 330, valueOf (m, "bwav origination time"), 9);
     const auto time = valueOf (m, "bwav time reference").getLargeIntValue();
     putLE32 (b, 338, (uint32_t) (time & 0xffffffff));
     putLE32 (b, 342, (uint32_t) (time >> 32));
-    copyLimited (b, 602, history, 0x7fffffff);
-    if (b[0] != 0 || b[256] != 0 || b[320] != 0 || b[330] != 0 || b[602] != 0 || time != 0) return b;
-    return {};
+    putText (b, 602, history, 0x7fffffff);
+    const bool any = b[0] != 0 || b[256] != 0 || b[320] != 0 || b[330] != 0 || b[602] != 0 || time != 0;
+    return any ? b : std::string();
 }
 
+// The EBU's axml holding the ISRC (its namespace's address begins with a space, as files
+// written before have it), then as many zeroes again: room to grow.
 std::string axmlFrom (const Metadata& m)
 {
     const auto isrc = valueOf (m, "international standard recording code", valueOf (m, "ISRC"));
@@ -1531,26 +1505,23 @@ std::string axmlFrom (const Metadata& m)
                     "</ebucore:identifier>"
                     "</ebucore:coreMetadata>"
                     "</ebucore:ebuCoreMain>";
-    x.append (x.size(), '\0');   // as JUCE: even, ended, and room to grow
+    x.append (x.size(), '\0');
     return x;
 }
 
-// JUCE's IXMLChunk::createFrom: the ASWG tags (by their own names, as the reader keeps
-// them) in a BWFXML document, its IXML_VERSION "3.01" unless given, written as JUCE's
-// XmlElement writes, then as many zeros again (room to grow). One thing apart: JUCE puts
-// the tags in its hash map's order, which differs from system to system; Kalibre's are
-// in their names' order (0199 layer 7, piece 8, step d).
+// iXML: the ASWG tags in their names' order inside BWFXML, its IXML_VERSION 3.01 unless
+// given, then as many zeroes again (0199 layer 7, piece 8, step d).
 std::string ixmlFrom (const Metadata& m)
 {
     std::unique_ptr<XmlElement> aswg;
     for (const auto& [key, value] : m)
-        if (aswgKeys().count (key.toStdString()) > 0)
-        {
-            if (aswg == nullptr) aswg = std::make_unique<XmlElement> ("ASWG");
-            auto* e = new XmlElement (key);
-            e->addTextElement (value);
-            aswg->addChildElement (e);
-        }
+    {
+        if (aswgKeys().count (key.toStdString()) == 0) continue;
+        if (aswg == nullptr) aswg = std::make_unique<XmlElement> ("ASWG");
+        auto* tag = new XmlElement (key);
+        tag->addTextElement (value);
+        aswg->addChildElement (tag);
+    }
     if (aswg == nullptr) return {};
     XmlElement xml ("BWFXML");
     auto* version = new XmlElement ("IXML_VERSION");
@@ -1563,48 +1534,51 @@ std::string ixmlFrom (const Metadata& m)
     return x;
 }
 
+// The sampler chunk, always written once there are tags: up to 64 loops.
 std::string smplFrom (const Metadata& m)
 {
-    const auto numLoops = std::min (64, intOf (m, "NumSampleLoops", "0"));
-    std::string b (roundUp4 (60 + (size_t) std::max (0, numLoops - 1) * 24), '\0');
-    const char* names[] = { "Manufacturer", "Product", "SamplePeriod", "MidiUnityNote", "MidiPitchFraction", "SmpteFormat", "SmpteOffset" };
-    const char* defaults[] = { "0", "0", "0", "60", "0", "0", "0" };
-    for (int i = 0; i < 7; ++i) putLE32 (b, (size_t) i * 4, (uint32_t) intOf (m, names[i], defaults[i]));
-    putLE32 (b, 28, (uint32_t) numLoops);
+    const auto loops = std::min (64, intOf (m, "NumSampleLoops", "0"));
+    std::string b (roundUp4 (60 + (size_t) std::max (0, loops - 1) * 24), '\0');
+    const char* const fields[] = { "Manufacturer", "Product", "SamplePeriod", "MidiUnityNote", "MidiPitchFraction", "SmpteFormat", "SmpteOffset" };
+    const char* const fallbacks[] = { "0", "0", "0", "60", "0", "0", "0" };
+    for (size_t i = 0; i < 7; ++i) putLE32 (b, i * 4, (uint32_t) intOf (m, fields[i], fallbacks[i]));
+    putLE32 (b, 28, (uint32_t) loops);
     putLE32 (b, 32, (uint32_t) intOf (m, "SamplerData", "0"));
-    const char* loopNames[] = { "Identifier", "Type", "Start", "End", "Fraction", "PlayCount" };
-    for (int i = 0; i < numLoops; ++i)
-        for (int k = 0; k < 6; ++k)
-            putLE32 (b, 36 + (size_t) i * 24 + (size_t) k * 4, (uint32_t) intOf (m, "Loop" + String (i) + loopNames[k], "0"));
+    const char* const loopFields[] = { "Identifier", "Type", "Start", "End", "Fraction", "PlayCount" };
+    for (int i = 0; i < loops; ++i)
+        for (size_t k = 0; k < 6; ++k)
+            putLE32 (b, 36 + (size_t) i * 24 + k * 4, (uint32_t) intOf (m, "Loop" + String (i) + loopFields[k], "0"));
     return b;
 }
 
+// The instrument chunk, when a key range is given: seven bytes and a zero.
 std::string instFrom (const Metadata& m)
 {
     if (! has (m, "LowNote") || ! has (m, "HighNote")) return {};
     std::string b (8, '\0');
-    const char* names[] = { "MidiUnityNote", "Detune", "Gain", "LowNote", "HighNote", "LowVelocity", "HighVelocity" };
-    const char* defaults[] = { "60", "0", "0", "0", "127", "1", "127" };
-    for (int i = 0; i < 7; ++i) b[(size_t) i] = (char) (signed char) intOf (m, names[i], defaults[i]);
+    const char* const fields[] = { "MidiUnityNote", "Detune", "Gain", "LowNote", "HighNote", "LowVelocity", "HighVelocity" };
+    const char* const fallbacks[] = { "60", "0", "0", "0", "127", "1", "127" };
+    for (size_t i = 0; i < 7; ++i) b[i] = (char) (signed char) intOf (m, fields[i], fallbacks[i]);
     return b;
 }
 
+// Cue points; one without an order comes after the highest so far.
 std::string cueFrom (const Metadata& m)
 {
-    const int numCues = intOf (m, "NumCuePoints", "0");
-    if (numCues <= 0) return {};
-    std::string b (roundUp4 (28 + (size_t) (numCues - 1) * 24), '\0');
-    putLE32 (b, 0, (uint32_t) numCues);
+    const int cues = intOf (m, "NumCuePoints", "0");
+    if (cues <= 0) return {};
+    std::string b (roundUp4 (28 + (size_t) (cues - 1) * 24), '\0');
+    putLE32 (b, 0, (uint32_t) cues);
     int nextOrder = 0;
-    for (int i = 0; i < numCues; ++i)
+    for (int i = 0; i < cues; ++i)
     {
         const auto prefix = "Cue" + String (i);
         const auto at = 4 + (size_t) i * 24;
         const auto order = valueOf (m, prefix + "Order", String (nextOrder)).getIntValue();
         nextOrder = std::max (nextOrder, order) + 1;
-        putLE32 (b, at,      (uint32_t) intOf (m, prefix + "Identifier", "0"));
-        putLE32 (b, at + 4,  (uint32_t) order);
-        putLE32 (b, at + 8,  (uint32_t) intOf (m, prefix + "ChunkID", "1635017060"));   // "data", as JUCE's default
+        putLE32 (b, at, (uint32_t) intOf (m, prefix + "Identifier", "0"));
+        putLE32 (b, at + 4, (uint32_t) order);
+        putLE32 (b, at + 8, (uint32_t) intOf (m, prefix + "ChunkID", "1635017060"));   // "data"
         putLE32 (b, at + 12, (uint32_t) intOf (m, prefix + "ChunkStart", "0"));
         putLE32 (b, at + 16, (uint32_t) intOf (m, prefix + "BlockStart", "0"));
         putLE32 (b, at + 20, (uint32_t) intOf (m, prefix + "Offset", "0"));
@@ -1612,182 +1586,177 @@ std::string cueFrom (const Metadata& m)
     return b;
 }
 
+// LIST adtl: the labels, then the notes, then the regions; a text not given is its own name.
 std::string adtlFrom (const Metadata& m)
 {
     const int labels = intOf (m, "NumCueLabels", "0"), notes = intOf (m, "NumCueNotes", "0"), regions = intOf (m, "NumCueRegions", "0");
     if (labels + notes + regions <= 0) return {};
     Bytes out;
     out.intLE (chunk ("adtl"));
-    auto labelOrNote = [&] (const String& prefix, int type)
+    const auto textOf = [&m] (const String& prefix) { return valueOf (m, prefix + "Text", prefix).toStdString(); };
+    const auto labelOrNote = [&] (const String& prefix, const char* type)
     {
-        const auto text = valueOf (m, prefix + "Text", prefix).toStdString();
-        const int length = (int) std::strlen (text.c_str()) + 1;
-        out.intLE (type);
+        const auto text = textOf (prefix);
+        const int length = (int) lengthToZero (text) + 1;
+        out.intLE (chunk (type));
         out.intLE (4 + length + (length & 1));
         out.intLE (intOf (m, prefix + "Identifier", "0"));
-        out.b.append (text.c_str(), (size_t) length);
+        out.text (text, (size_t) length);
         out.padToEven();
     };
-    for (int i = 0; i < labels; ++i) labelOrNote ("CueLabel" + String (i), chunk ("labl"));
-    for (int i = 0; i < notes; ++i) labelOrNote ("CueNote" + String (i), chunk ("note"));
+    for (int i = 0; i < labels; ++i) labelOrNote ("CueLabel" + String (i), "labl");
+    for (int i = 0; i < notes; ++i) labelOrNote ("CueNote" + String (i), "note");
     for (int i = 0; i < regions; ++i)
     {
         const auto prefix = "CueRegion" + String (i);
-        const auto text = valueOf (m, prefix + "Text", prefix).toStdString();
-        const int length = (int) std::strlen (text.c_str()) + 1;
+        const auto text = textOf (prefix);
+        const int length = (int) lengthToZero (text) + 1;
         out.intLE (chunk ("ltxt"));
         out.intLE (length + 20 + (length & 1));
-        out.intLE (intOf (m, prefix + "Identifier", "0"));
-        out.intLE (intOf (m, prefix + "SampleLength", "0"));
-        out.intLE (intOf (m, prefix + "Purpose", "0"));
-        out.shortLE (intOf (m, prefix + "Country", "0"));
-        out.shortLE (intOf (m, prefix + "Language", "0"));
-        out.shortLE (intOf (m, prefix + "Dialect", "0"));
-        out.shortLE (intOf (m, prefix + "CodePage", "0"));
-        out.b.append (text.c_str(), (size_t) length);
+        for (const char* field : { "Identifier", "SampleLength", "Purpose" }) out.intLE (intOf (m, prefix + field, "0"));
+        for (const char* field : { "Country", "Language", "Dialect", "CodePage" }) out.shortLE (intOf (m, prefix + field, "0"));
+        out.text (text, (size_t) length);
         out.padToEven();
     }
     return out.b;
 }
 
+// LIST INFO: each RIFF INFO tag given, in the list's order.
 std::string infoFrom (const Metadata& m)
 {
     Bytes out;
     out.intLE (chunk ("INFO"));
     bool any = false;
-    for (auto* type : riffInfoTypes)
+    for (const char* type : riffInfoTypes)
     {
         const auto value = valueOf (m, type);
         if (value.isEmpty()) continue;
         const auto& text = value.toStdString();
-        const int length = (int) std::strlen (text.c_str()) + 1;
+        const int length = (int) lengthToZero (text) + 1;
         out.intLE (chunk (type));
         out.intLE (length + (length & 1));
-        out.b.append (text.c_str(), (size_t) length);
+        out.text (text, (size_t) length);
         out.padToEven();
         any = true;
     }
     return any ? out.b : std::string();
 }
 
+// ACID's chunk, when a flag, root note, beat count or metre is given (a tempo alone isn't enough).
 std::string acidFrom (const Metadata& m)
 {
-    auto flag = [&m] (const char* name, uint32_t bit) { return valueOf (m, name).getIntValue() != 0 ? bit : 0u; };
+    const auto number = [&m] (const char* name) { return valueOf (m, name).getIntValue(); };
+    const auto flag = [&number] (const char* name, uint32_t bit) { return number (name) != 0 ? bit : 0u; };
     const uint32_t flags = flag ("acid one shot", 0x01) | flag ("acid root set", 0x02) | flag ("acid stretch", 0x04)
                          | flag ("acid disk based", 0x08) | flag ("acidizer flag", 0x10);
-    const uint16_t rootNote = valueOf (m, "acid root set").getIntValue() != 0 ? (uint16_t) valueOf (m, "acid root note").getIntValue() : 0;
-    const auto beats = (uint32_t) valueOf (m, "acid beats").getIntValue();
-    const auto denominator = (uint16_t) valueOf (m, "acid denominator").getIntValue();
-    const auto numerator = (uint16_t) valueOf (m, "acid numerator").getIntValue();
-    float tempo = 0;
-    if (has (m, "acid tempo")) tempo = valueOf (m, "acid tempo").getFloatValue();
-    if (flags == 0 && rootNote == 0 && beats == 0 && denominator == 0 && numerator == 0) return {};
+    const auto root = number ("acid root set") != 0 ? (uint16_t) number ("acid root note") : (uint16_t) 0;
+    const auto beats = (uint32_t) number ("acid beats");
+    const auto denominator = (uint16_t) number ("acid denominator");
+    const auto numerator = (uint16_t) number ("acid numerator");
+    const float tempo = has (m, "acid tempo") ? valueOf (m, "acid tempo").getFloatValue() : 0.0f;
+    if (flags == 0 && root == 0 && beats == 0 && denominator == 0 && numerator == 0) return {};
     std::string b (24, '\0');
     putLE32 (b, 0, flags);
-    putLE16 (b, 4, rootNote);
+    putLE16 (b, 4, root);
     putLE32 (b, 12, beats);
     putLE16 (b, 16, denominator);
     putLE16 (b, 18, numerator);
-    uint32_t bits;
-    std::memcpy (&bits, &tempo, 4);
-    putLE32 (b, 20, bits);
+    uint32_t tempoBits;
+    std::memcpy (&tempoBits, &tempo, 4);
+    putLE32 (b, 20, tempoBits);
     return b;
 }
 
+// Tracktion's loop info: its text, a zero, padded to even.
 std::string trknFrom (const Metadata& m)
 {
-    const auto s = valueOf (m, "tracktion loop info");
-    if (s.isEmpty()) return {};
-    std::string b (s.toStdString().c_str());
+    const auto info = valueOf (m, "tracktion loop info");
+    if (info.isEmpty()) return {};
+    std::string b (info.toStdString().c_str());
     b += '\0';
-    if (b.size() & 1) b += '\0';
+    if ((b.size() & 1) != 0) b += '\0';
     return b;
 }
 
-// AIFF's markers, comments and instrument (JUCE's MarkChunk, COMTChunk, InstChunk).
+// An AIFF's markers, each with its label's text (found by identifier). Zero is a WAV
+// cue's identifier but not an AIFF's: if any cue has it, every identifier is one more.
 std::string markFrom (const Metadata& m)
 {
-    const int numCues = intOf (m, "NumCuePoints", "0");
-    if (numCues <= 0) return {};
+    const int cues = intOf (m, "NumCuePoints", "0");
+    if (cues <= 0) return {};
+    const int labels = intOf (m, "NumCueLabels", "0");
+    const bool zeroIds = std::any_of (m.begin(), m.end(), [] (const auto& tag)
+    {
+        const auto& [key, value] = tag;
+        return key.startsWith ("Cue") && ! key.startsWith ("CueNote") && key.contains ("Identifier") && value.getIntValue() == 0;
+    });
+    const int idShift = zeroIds ? 1 : 0;
     Bytes out;
-    out.shortBE (numCues);
-    const int numLabels = intOf (m, "NumCueLabels", "0");
-    bool zeroIds = false;   // zero is a WAV cue's identifier, not an AIFF's
-    for (auto& [key, value] : m)
-        if (! key.startsWith ("CueNote") && key.startsWith ("Cue") && key.contains ("Identifier") && value.getIntValue() == 0)
-            zeroIds = true;
-    const int idOffset = zeroIds ? 1 : 0;
-    for (int i = 0; i < numCues; ++i)
+    out.shortBE (cues);
+    for (int i = 0; i < cues; ++i)
     {
         const auto prefix = "Cue" + String (i);
-        const int identifier = idOffset + intOf (m, prefix + "Identifier", "1");
-        const int offset = intOf (m, prefix + "Offset", "0");
+        const int id = idShift + intOf (m, prefix + "Identifier", "1");
         auto label = "CueLabel" + String (i);
-        for (int l = 0; l < numLabels; ++l)
+        for (int l = 0; l < labels; ++l)
         {
             const auto labelPrefix = "CueLabel" + String (l);
-            if (idOffset + intOf (m, labelPrefix + "Identifier", "1") == identifier)
+            if (idShift + intOf (m, labelPrefix + "Identifier", "1") == id)
             {
                 label = valueOf (m, labelPrefix + "Text", label);
                 break;
             }
         }
-        out.shortBE (identifier);
-        out.intBE (offset);
+        out.shortBE (id);
+        out.intBE (intOf (m, prefix + "Offset", "0"));
         const auto& text = label.toStdString();
-        const auto length = std::min<size_t> (254, std::strlen (text.c_str()));
-        out.b += (char) (length + 1);
-        out.b.append (text.c_str(), length);
+        const auto length = std::min<size_t> (254, lengthToZero (text));
+        out.b += (char) (length + 1);   // counted, with its zero
+        out.text (text, length);
         out.b += '\0';
         out.padToEven();
     }
     return out.b;
 }
 
+// An AIFF's comments: the cue notes.
 std::string comtFrom (const Metadata& m)
 {
-    const int numNotes = intOf (m, "NumCueNotes", "0");
-    if (numNotes <= 0) return {};
+    const int notes = intOf (m, "NumCueNotes", "0");
+    if (notes <= 0) return {};
     Bytes out;
-    out.shortBE (numNotes);
-    for (int i = 0; i < numNotes; ++i)
+    out.shortBE (notes);
+    for (int i = 0; i < notes; ++i)
     {
         const auto prefix = "CueNote" + String (i);
         out.intBE (intOf (m, prefix + "TimeStamp", "0"));
         out.shortBE (intOf (m, prefix + "Identifier", "0"));
-        const std::string text = valueOf (m, prefix + "Text").toStdString();
-        const auto length = std::min<size_t> (std::strlen (text.c_str()), 65534);
+        const auto text = valueOf (m, prefix + "Text").toStdString();
+        const auto length = std::min<size_t> (lengthToZero (text), 65534);
         out.shortBE ((int) length + 1);
-        out.b.append (text.c_str(), length);
+        out.text (text, length);
         out.b += '\0';
         out.padToEven();
     }
     return out.b;
 }
 
+// An AIFF's instrument, when a unity note is given: six bytes, the gain, two loops.
 std::string aiffInstFrom (const Metadata& m)
 {
     if (! has (m, "MidiUnityNote")) return {};
     std::string b (20, '\0');
-    b[0] = (char) (signed char) intOf (m, "MidiUnityNote", "60");
-    b[1] = (char) (signed char) intOf (m, "Detune", "0");
-    b[2] = (char) (signed char) intOf (m, "LowNote", "0");
-    b[3] = (char) (signed char) intOf (m, "HighNote", "127");
-    b[4] = (char) (signed char) intOf (m, "LowVelocity", "1");
-    b[5] = (char) (signed char) intOf (m, "HighVelocity", "127");
-    putBE16 (b, 6,  (uint16_t) intOf (m, "Gain", "0"));
-    putBE16 (b, 8,  (uint16_t) intOf (m, "Loop0Type", "0"));
-    putBE16 (b, 10, (uint16_t) intOf (m, "Loop0StartIdentifier", "0"));
-    putBE16 (b, 12, (uint16_t) intOf (m, "Loop0EndIdentifier", "0"));
-    putBE16 (b, 14, (uint16_t) intOf (m, "Loop1Type", "0"));
-    putBE16 (b, 16, (uint16_t) intOf (m, "Loop1StartIdentifier", "0"));
-    putBE16 (b, 18, (uint16_t) intOf (m, "Loop1EndIdentifier", "0"));
+    const char* const bytes[] = { "MidiUnityNote", "Detune", "LowNote", "HighNote", "LowVelocity", "HighVelocity" };
+    const char* const fallbacks[] = { "60", "0", "0", "127", "1", "127" };
+    for (size_t i = 0; i < 6; ++i) b[i] = (char) (signed char) intOf (m, bytes[i], fallbacks[i]);
+    const char* const words[] = { "Gain", "Loop0Type", "Loop0StartIdentifier", "Loop0EndIdentifier",
+                                  "Loop1Type", "Loop1StartIdentifier", "Loop1EndIdentifier" };
+    for (size_t i = 0; i < 7; ++i) putBE16 (b, 6 + i * 2, (uint16_t) intOf (m, words[i], "0"));
     return b;
 }
 
-// WAV's speaker mask for JUCE's default layout of each channel count: none
-// for mono, stereo and more than eight (discrete); otherwise LCR, quad, 5.0,
-// 5.1, 7.0 SDDS, 7.1 SDDS.
+// The speakers of each channel count's usual layout: none for mono, stereo and more than
+// eight; otherwise L R C, quad, 5.0, 5.1, 7.0 SDDS, 7.1 SDDS.
 int wavChannelMask (int channels)
 {
     switch (channels)
@@ -1801,7 +1770,36 @@ int wavChannelMask (int channels)
         default: return 0;
     }
 }
+
+// A sample rate as an AIFF's 80-bit float: 2^30 and over as 2^30, 1 and under as 0.5
+// (a rate in between is cut to a whole number first).
+std::array<unsigned char, 10> extendedRate (double rate)
+{
+    std::array<unsigned char, 10> r {};
+    if (rate <= 1)
+    {
+        r[0] = 0x3f;
+        r[1] = 0xff;
+        r[2] = 0x80;
+        return r;
+    }
+    r[0] = 0x40;
+    if (rate >= (double) 0x40000000)
+    {
+        r[1] = 0x1d;
+        return r;
+    }
+    const auto whole = (uint32_t) (int) rate;
+    const int lead = std::countl_zero (whole);
+    const uint32_t mantissa = whole << lead;
+    r[1] = (unsigned char) (30 - lead);
+    for (size_t i = 0; i < 4; ++i) r[2 + i] = (unsigned char) (mantissa >> (24 - 8 * i));
+    return r;
+}
 } // namespace
+
+//==============================================================================
+// The writer
 
 Writer::Writer() = default;
 
@@ -1809,59 +1807,54 @@ Writer::~Writer()
 {
     if (encoder != nullptr)
     {
-        encoder.reset();   // finishes the file, then the sink closes it
+        encoder.reset();   // finishes the file; then the sink closes it
         return;
     }
-    if (sink != nullptr)
-    {
-        if (isAiff && (bytesWritten & 1) != 0) sink->writeByte (0);
-        writeHeader();
-    }
+    if (sink == nullptr) return;
+    if (isAiff && (bytesWritten & 1) != 0) sink->writeByte (0);
+    writeHeader();
 }
 
-std::unique_ptr<Writer> Writer::wav (const File& f, const WriterOptions& o)                { return make (createFile (f), o, false); }
-std::unique_ptr<Writer> Writer::aiff (const File& f, const WriterOptions& o)               { return make (createFile (f), o, true); }
-std::unique_ptr<Writer> Writer::wavInMemory (std::string& bytes, const WriterOptions& o)  { return make (std::make_unique<MemorySink> (bytes), o, false); }
-std::unique_ptr<Writer> Writer::aiffInMemory (std::string& bytes, const WriterOptions& o) { return make (std::make_unique<MemorySink> (bytes), o, true); }
-
-std::unique_ptr<Writer> Writer::flac (const File& f, const WriterOptions& o)               { return makeFlac (createFile (f), o); }
-std::unique_ptr<Writer> Writer::flacInMemory (std::string& bytes, const WriterOptions& o)  { return makeFlac (std::make_unique<MemorySink> (bytes), o); }
+std::unique_ptr<Writer> Writer::wav (const File& f, const WriterOptions& o)                    { return make (createFile (f), o, false); }
+std::unique_ptr<Writer> Writer::aiff (const File& f, const WriterOptions& o)                   { return make (createFile (f), o, true); }
+std::unique_ptr<Writer> Writer::wavInMemory (std::string& bytes, const WriterOptions& o)       { return make (memorySink (bytes), o, false); }
+std::unique_ptr<Writer> Writer::aiffInMemory (std::string& bytes, const WriterOptions& o)      { return make (memorySink (bytes), o, true); }
+std::unique_ptr<Writer> Writer::flac (const File& f, const WriterOptions& o)                   { return makeFlac (createFile (f), o); }
+std::unique_ptr<Writer> Writer::flacInMemory (std::string& bytes, const WriterOptions& o)      { return makeFlac (memorySink (bytes), o); }
+std::unique_ptr<Writer> Writer::oggVorbis (const File& f, const WriterOptions& o)              { return makeEncoded (createFile (f), o, false); }
+std::unique_ptr<Writer> Writer::oggVorbisInMemory (std::string& bytes, const WriterOptions& o) { return makeEncoded (memorySink (bytes), o, false); }
+std::unique_ptr<Writer> Writer::opus (const File& f, const WriterOptions& o)                   { return makeEncoded (createFile (f), o, true); }
+std::unique_ptr<Writer> Writer::opusInMemory (std::string& bytes, const WriterOptions& o)      { return makeEncoded (memorySink (bytes), o, true); }
 
 std::unique_ptr<Writer> Writer::makeFlac (std::unique_ptr<Sink> sink, const WriterOptions& o)
 {
-    // FlacAudioFormat::createWriterFor: 16 or 24 bits, and an encoder that starts.
-    if (sink == nullptr || ! (o.bitsPerSample == 16 || o.bitsPerSample == 24)) return nullptr;
-    // The encoder first: a writer refused leaves nothing in the sink (a Writer let go
-    // without one would write a WAV header as it closed).
+    // 16 or 24 bits, and an encoder that starts. The encoder is made first, so a writer
+    // refused leaves nothing in the sink (a Writer let go without one would write a WAV
+    // header as it closed).
+    if (sink == nullptr || (o.bitsPerSample != 16 && o.bitsPerSample != 24)) return nullptr;
     auto encoder = makeFlacEncoder (*sink, o);
     if (encoder == nullptr) return nullptr;
     std::unique_ptr<Writer> w (new Writer());
     w->sink = std::move (sink);
+    w->encoder = std::move (encoder);
     w->numChannels = (unsigned int) std::max (0, o.numChannels);
     w->bitsPerSample = (unsigned int) o.bitsPerSample;
     w->sampleRate = o.sampleRate;
-    w->encoder = std::move (encoder);
     return w;
 }
 
-std::unique_ptr<Writer> Writer::oggVorbis (const File& f, const WriterOptions& o)              { return makeEncoded (createFile (f), o, false); }
-std::unique_ptr<Writer> Writer::oggVorbisInMemory (std::string& bytes, const WriterOptions& o) { return makeEncoded (std::make_unique<MemorySink> (bytes), o, false); }
-std::unique_ptr<Writer> Writer::opus (const File& f, const WriterOptions& o)                   { return makeEncoded (createFile (f), o, true); }
-std::unique_ptr<Writer> Writer::opusInMemory (std::string& bytes, const WriterOptions& o)      { return makeEncoded (std::make_unique<MemorySink> (bytes), o, true); }
-
 std::unique_ptr<Writer> Writer::makeEncoded (std::unique_ptr<Sink> sink, const WriterOptions& o, bool asOpus)
 {
-    // OggVorbisAudioFormat's and OpusAudioFormat's createWriterFor: whatever the encoder
-    // takes. Whole numbers in, as JUCE's AudioFormatWriter gives them.
+    // Whatever the encoder takes; whole numbers in. The encoder first, as makeFlac's.
     if (sink == nullptr) return nullptr;
-    auto encoder = asOpus ? makeOpusEncoder (*sink, o) : makeOggVorbisEncoder (*sink, o);   // first, as makeFlac's
+    auto encoder = asOpus ? makeOpusEncoder (*sink, o) : makeOggVorbisEncoder (*sink, o);
     if (encoder == nullptr) return nullptr;
     std::unique_ptr<Writer> w (new Writer());
     w->sink = std::move (sink);
+    w->encoder = std::move (encoder);
     w->numChannels = (unsigned int) std::max (0, o.numChannels);
     w->bitsPerSample = (unsigned int) std::max (0, o.bitsPerSample);
     w->sampleRate = o.sampleRate;
-    w->encoder = std::move (encoder);
     return w;
 }
 
@@ -1879,15 +1872,14 @@ std::unique_ptr<Writer> Writer::fromEncoder (std::unique_ptr<Encoder> e, int cha
 
 std::unique_ptr<Writer> Writer::make (std::unique_ptr<Sink> sink, const WriterOptions& o, bool aiff)
 {
+    // Refused: no sink; a depth not written (AIFF has no 32-bit); no channels, or more
+    // than a header holds; a WAV's frame or second too many bytes for its header.
     if (sink == nullptr) return nullptr;
     const int bits = o.bitsPerSample;
-    if (! (bits == 8 || bits == 16 || bits == 24 || (bits == 32 && ! aiff))) return nullptr;
+    if (bits != 8 && bits != 16 && bits != 24 && (bits != 32 || aiff)) return nullptr;
     if (o.numChannels <= 0 || o.numChannels > 65535) return nullptr;
-    if (! aiff)
-    {
-        const auto bytesPerFrame = (long long) o.numChannels * bits / 8;
-        if (bytesPerFrame > 65535 || (double) bytesPerFrame * o.sampleRate > 4294967295.0) return nullptr;
-    }
+    const auto bytesPerFrame = (long long) o.numChannels * bits / 8;
+    if (! aiff && (bytesPerFrame > 65535 || (double) bytesPerFrame * o.sampleRate > 4294967295.0)) return nullptr;
 
     std::unique_ptr<Writer> w (new Writer());
     w->sink = std::move (sink);
@@ -1896,21 +1888,17 @@ std::unique_ptr<Writer> Writer::make (std::unique_ptr<Sink> sink, const WriterOp
     w->bitsPerSample = (unsigned int) bits;
     w->sampleRate = o.sampleRate;
     w->floating = ! aiff && bits == 32 && o.sampleFormat != WriterOptions::SampleFormat::integral;
-    const auto& m = o.metadata;
+    if (! aiff) w->channelMask = wavChannelMask (o.numChannels);
 
-    if (aiff)
+    if (const auto& m = o.metadata; ! m.empty())
     {
-        if (! m.empty())
+        if (aiff)
         {
             w->mark = markFrom (m);
             w->comt = comtFrom (m);
             w->inst = aiffInstFrom (m);
         }
-    }
-    else
-    {
-        w->channelMask = wavChannelMask (o.numChannels);
-        if (! m.empty())
+        else
         {
             w->bext = bextFrom (m);
             w->ixml = ixmlFrom (m);
@@ -1924,161 +1912,127 @@ std::unique_ptr<Writer> Writer::make (std::unique_ptr<Sink> sink, const WriterOp
             w->trkn = trknFrom (m);
         }
     }
-
     w->writeHeader();
     return w;
 }
 
 void Writer::writeHeader()
 {
+    if (isAiff) writeAiffHeader();
+    else writeWavHeader();
+}
+
+void Writer::writeAiffHeader()
+{
     auto& out = *sink;
+    out.position = 0;
+    const auto sized = [] (const std::string& c) { return c.empty() ? 0 : (int) c.size() + 8; };
+    const int headerLength = 54 + sized (mark) + sized (comt) + sized (inst);
+    int audioBytes = (int) (lengthInSamples * ((bitsPerSample * numChannels) / 8));
+    audioBytes += audioBytes & 1;
 
-    if (isAiff)
+    out.intLE (chunk ("FORM"));
+    out.intBE (headerLength + audioBytes - 8);
+    out.intLE (chunk ("AIFF"));
+    out.intLE (chunk ("COMM"));
+    out.intBE (18);
+    out.shortBE ((int) numChannels);
+    out.intBE ((int) lengthInSamples);
+    out.shortBE ((int) bitsPerSample);
+    const auto rate = extendedRate (sampleRate);
+    out.write (rate.data(), rate.size());
+
+    for (const auto& [name, c] : { std::pair { "MARK", &mark }, std::pair { "COMT", &comt }, std::pair { "INST", &inst } })
     {
-        out.position = 0;
-        auto chunkBytes = [] (const std::string& c) { return c.empty() ? 0 : (int) c.size() + 8; };
-        const int headerLen = 54 + chunkBytes (mark) + chunkBytes (comt) + chunkBytes (inst);
-        int audioBytes = (int) (lengthInSamples * ((bitsPerSample * numChannels) / 8));
-        audioBytes += (audioBytes & 1);
-
-        out.intLE (chunk ("FORM"));
-        out.intBE (headerLen + audioBytes - 8);
-        out.intLE (chunk ("AIFF"));
-        out.intLE (chunk ("COMM"));
-        out.intBE (18);
-        out.shortBE ((int) numChannels);
-        out.intBE ((int) lengthInSamples);
-        out.shortBE ((int) bitsPerSample);
-
-        unsigned char rate[10] {};
-        if (sampleRate <= 1) { rate[0] = 0x3f; rate[1] = 0xff; rate[2] = 0x80; }
-        else
-        {
-            uint32_t mask = 0x40000000;
-            rate[0] = 0x40;
-            if (sampleRate >= (double) mask) rate[1] = 0x1d;
-            else
-            {
-                auto n = (uint32_t) (int) sampleRate;
-                int i;
-                for (i = 0; i <= 32; ++i)
-                {
-                    if ((n & mask) != 0) break;
-                    mask >>= 1;
-                }
-                n = i + 1 >= 32 ? 0 : n << (i + 1);
-                rate[1] = (unsigned char) (29 - i);
-                rate[2] = (unsigned char) (n >> 24);
-                rate[3] = (unsigned char) (n >> 16);
-                rate[4] = (unsigned char) (n >> 8);
-                rate[5] = (unsigned char) n;
-            }
-        }
-        out.write (rate, 10);
-
-        auto chunkOut = [&out] (const char* name, const std::string& c)
-        {
-            if (c.empty()) return;
-            out.intLE (chunk (name));
-            out.intBE ((int) c.size());
-            out.write (c);
-        };
-        chunkOut ("MARK", mark);
-        chunkOut ("COMT", comt);
-        chunkOut ("INST", inst);
-        out.intLE (chunk ("SSND"));
-        out.intBE (audioBytes + 8);
-        out.intLE (0);
-        out.intLE (0);
-        return;
+        if (c->empty()) continue;
+        out.intLE (chunk (name));
+        out.intBE ((int) c->size());
+        out.write (*c);
     }
+    out.intLE (chunk ("SSND"));
+    out.intBE (audioBytes + 8);
+    out.intLE (0);   // offset
+    out.intLE (0);   // block size
+}
 
-    if ((bytesWritten & 1) != 0) out.writeByte (0);   // pad to an even length
+void Writer::writeWavHeader()
+{
+    auto& out = *sink;
+    if ((bytesWritten & 1) != 0) out.writeByte (0);   // the sound padded to an even length
     out.position = 0;
 
     const auto bytesPerFrame = (unsigned long long) (numChannels * bitsPerSample / 8);
-    const auto audioDataSize = bytesPerFrame * lengthInSamples;
-    const bool isRF64 = bytesWritten >= 0x100000000ULL;
-    const bool isWaveFmtEx = isRF64 || channelMask != 0;
-    auto chunkBytes = [] (const std::string& c) { return c.empty() ? (size_t) 0 : 8 + c.size(); };
+    const auto audioBytes = bytesPerFrame * lengthInSamples;
+    const bool rf64 = bytesWritten >= 0x100000000ULL;
+    const bool extensible = rf64 || channelMask != 0;
+    const auto sized = [] (const std::string& c) { return c.empty() ? (size_t) 0 : 8 + c.size(); };
 
-    auto riffChunkSize = (long long) (4 + 8 + 40 + 8 + audioDataSize + (audioDataSize & 1)
-                                      + chunkBytes (bext) + chunkBytes (ixml) + chunkBytes (axml) + chunkBytes (smpl)
-                                      + chunkBytes (inst) + chunkBytes (cue) + chunkBytes (list) + chunkBytes (listInfo)
-                                      + chunkBytes (acid) + chunkBytes (trkn) + (8 + 28));
-    riffChunkSize += (riffChunkSize & 1);
+    auto riffLength = (long long) (4 + 8 + 40 + 8 + audioBytes + (audioBytes & 1)
+                                   + sized (bext) + sized (ixml) + sized (axml) + sized (smpl) + sized (inst)
+                                   + sized (cue) + sized (list) + sized (listInfo) + sized (acid) + sized (trkn) + (8 + 28));
+    riffLength += riffLength & 1;
 
-    out.intLE (chunk (isRF64 ? "RF64" : "RIFF"));
-    out.intLE (isRF64 ? -1 : (int) riffChunkSize);
+    out.intLE (chunk (rf64 ? "RF64" : "RIFF"));
+    out.intLE (rf64 ? -1 : (int) riffLength);
     out.intLE (chunk ("WAVE"));
-
-    if (! isRF64)
-    {
-        // JUCE's padding, so the header is the same size whether it ends RIFF or RF64.
-        out.intLE (chunk ("JUNK"));
-        out.intLE (28 + (isWaveFmtEx ? 0 : 24));
-        out.writeZeros ((size_t) (28 + (isWaveFmtEx ? 0 : 24)));
-    }
-    else
+    if (rf64)
     {
         out.intLE (chunk ("ds64"));
         out.intLE (28);
-        out.int64LE (riffChunkSize);
-        out.int64LE ((long long) audioDataSize);
+        out.int64LE (riffLength);
+        out.int64LE ((long long) audioBytes);
         out.writeZeros (12);
-    }
-
-    if (isWaveFmtEx)
-    {
-        out.intLE (chunk ("fmt "));
-        out.intLE (40);
-        out.shortLE (0xfffe);
     }
     else
     {
-        out.intLE (chunk ("fmt "));
-        out.intLE (16);
-        out.shortLE (floating ? 3 : 1);
+        // Room for the ds64 chunk (and the extensible format's extra), so the header is
+        // the same size whichever it turns out to need.
+        const int junk = 28 + (extensible ? 0 : 24);
+        out.intLE (chunk ("JUNK"));
+        out.intLE (junk);
+        out.writeZeros ((size_t) junk);
     }
 
+    out.intLE (chunk ("fmt "));
+    out.intLE (extensible ? 40 : 16);
+    out.shortLE (extensible ? 0xfffe : floating ? 3 : 1);
     out.shortLE ((int) numChannels);
     out.intLE ((int) sampleRate);
     out.intLE ((int) (uint32_t) ((double) bytesPerFrame * sampleRate));
     out.shortLE ((int) bytesPerFrame);
     out.shortLE ((int) bitsPerSample);
-
-    if (isWaveFmtEx)
+    if (extensible)
     {
-        static const unsigned char tail[8] = { 0x80, 0x00, 0x00, 0xaa, 0x00, 0x38, 0x9b, 0x71 };
+        static constexpr unsigned char guidEnd[8] = { 0x80, 0x00, 0x00, 0xaa, 0x00, 0x38, 0x9b, 0x71 };
         out.shortLE (22);
         out.shortLE ((int) bitsPerSample);
         out.intLE (channelMask);
         out.intLE (floating ? 3 : 1);
         out.shortLE (0);
         out.shortLE (0x10);
-        out.write (tail, 8);
+        out.write (guidEnd, 8);
     }
 
-    auto chunkOut = [&out] (const std::string& c, const char* name, int size = 0)
+    const auto put = [&out] (const std::string& c, const char* name, int length)
     {
         if (c.empty()) return;
         out.intLE (chunk (name));
-        out.intLE (size != 0 ? size : (int) c.size());
+        out.intLE (length != 0 ? length : (int) c.size());
         out.write (c);
     };
-    chunkOut (bext, "bext");
-    chunkOut (ixml, "iXML");
-    chunkOut (axml, "axml");
-    chunkOut (smpl, "smpl");
-    chunkOut (inst, "inst", 7);   // JUCE says seven bytes and writes eight
-    chunkOut (cue, "cue ");
-    chunkOut (list, "LIST");
-    chunkOut (listInfo, "LIST");
-    chunkOut (acid, "acid");
-    chunkOut (trkn, "Trkn");
+    put (bext, "bext", 0);
+    put (ixml, "iXML", 0);
+    put (axml, "axml", 0);
+    put (smpl, "smpl", 0);
+    put (inst, "inst", 7);   // seven bytes said, eight written
+    put (cue, "cue ", 0);
+    put (list, "LIST", 0);
+    put (listInfo, "LIST", 0);
+    put (acid, "acid", 0);
+    put (trkn, "Trkn", 0);
 
     out.intLE (chunk ("data"));
-    out.intLE (isRF64 ? -1 : (int) (lengthInSamples * bytesPerFrame));
+    out.intLE (rf64 ? -1 : (int) (lengthInSamples * bytesPerFrame));
 }
 
 bool Writer::flush()
@@ -2100,44 +2054,35 @@ bool Writer::writeInts (const int* const* data, int numSamples)
         lengthInSamples += (unsigned long long) numSamples;
         return true;
     }
+
+    // Each sample's top bytes, most significant first in an AIFF, last in a WAV; an
+    // 8-bit WAV's unsigned. A null channel, and every one after it, is silence.
     const auto bytesPerSample = (size_t) bitsPerSample / 8;
     const auto bytes = numChannels * (size_t) numSamples * bitsPerSample / 8;
+    const auto frameBytes = numChannels * bytesPerSample;
     block.resize (bytes);
-
-    // As JUCE's WriteHelper: a null channel, and every one after it, is silence.
-    const int* const* source = data;
-    for (unsigned int ch = 0; ch < numChannels; ++ch)
+    const int* const* from = data;
+    for (unsigned int c = 0; c < numChannels; ++c)
     {
-        unsigned char* d = block.data() + ch * bytesPerSample;
-        const int* s = *source;
-        if (s != nullptr) ++source;
-        for (int i = 0; i < numSamples; ++i, d += numChannels * bytesPerSample)
+        const int* s = *from;
+        if (s != nullptr) ++from;
+        unsigned char* d = block.data() + c * bytesPerSample;
+        for (int i = 0; i < numSamples; ++i, d += frameBytes)
         {
-            const int32_t v = s != nullptr ? s[i] : 0;
-            const auto u = (uint32_t) v;
-            switch (bitsPerSample)
-            {
-                case 8:  d[0] = isAiff ? (unsigned char) (v >> 24) : (unsigned char) (128 + (v >> 24)); break;
-                case 16: if (isAiff) { d[0] = (unsigned char) (u >> 24); d[1] = (unsigned char) (u >> 16); }
-                         else        { d[0] = (unsigned char) (u >> 16); d[1] = (unsigned char) (u >> 24); }
-                         break;
-                case 24: if (isAiff) { d[0] = (unsigned char) (u >> 24); d[1] = (unsigned char) (u >> 16); d[2] = (unsigned char) (u >> 8); }
-                         else        { d[0] = (unsigned char) (u >> 8);  d[1] = (unsigned char) (u >> 16); d[2] = (unsigned char) (u >> 24); }
-                         break;
-                default: if (isAiff) { d[0] = (unsigned char) (u >> 24); d[1] = (unsigned char) (u >> 16); d[2] = (unsigned char) (u >> 8); d[3] = (unsigned char) u; }
-                         else        { d[0] = (unsigned char) u; d[1] = (unsigned char) (u >> 8); d[2] = (unsigned char) (u >> 16); d[3] = (unsigned char) (u >> 24); }
-                         break;
-            }
+            const auto u = (uint32_t) (s != nullptr ? s[i] : 0);
+            for (size_t k = 0; k < bytesPerSample; ++k)
+                d[isAiff ? k : bytesPerSample - 1 - k] = (unsigned char) (u >> (24 - 8 * k));
+            if (bytesPerSample == 1 && ! isAiff) d[0] ^= 0x80;
         }
     }
 
+    // An AIFF's lengths are 32-bit: it stops short of 4 GB.
     if ((isAiff && bytesWritten + bytes >= 0xfff00000ULL) || ! sink->write (block.data(), bytes))
     {
         writeHeader();
         failed = true;
         return false;
     }
-
     bytesWritten += bytes;
     lengthInSamples += (unsigned long long) numSamples;
     return true;
@@ -2147,7 +2092,6 @@ bool Writer::write (const float* const* channels, int numSourceChannels, int num
 {
     if (numSamples <= 0) return true;
     if (numSourceChannels <= 0) return false;
-
     if (encoder != nullptr && encoder->takesFloats())
     {
         if (! encoder->writeFloats (channels, numSourceChannels, numSamples)) return false;
@@ -2155,35 +2099,34 @@ bool Writer::write (const float* const* channels, int numSourceChannels, int num
         return true;
     }
 
-    std::vector<const int*> chans ((size_t) numSourceChannels + 1, nullptr);
-
+    std::vector<const int*> ints ((size_t) numSourceChannels + 1, nullptr);   // null-ended
     if (floating)
     {
-        // The floats' own bits, as JUCE passes them through its int path.
-        for (int i = 0; i < numSourceChannels; ++i) chans[(size_t) i] = reinterpret_cast<const int*> (channels[i]);
-        return writeInts (chans.data(), numSamples);
+        // A float file takes the floats' own bits.
+        for (int c = 0; c < numSourceChannels; ++c) ints[(size_t) c] = reinterpret_cast<const int*> (channels[c]);
+        return writeInts (ints.data(), numSamples);
     }
 
-    const int maxSamples = std::max (4096, numSourceChannels) / numSourceChannels;
-    scratch.resize ((size_t) maxSamples * (size_t) numSourceChannels);
-    int start = 0;
-    while (numSamples > 0)
+    // Clipped to full scale and rounded to the nearest, in blocks of about 4096 samples.
+    const int perBlock = std::max (4096, numSourceChannels) / numSourceChannels;
+    scratch.resize ((size_t) perBlock * (size_t) numSourceChannels);
+    for (int start = 0; numSamples > 0;)
     {
-        const int n = std::min (numSamples, maxSamples);
+        const int n = std::min (numSamples, perBlock);
         for (int c = 0; c < numSourceChannels; ++c)
         {
-            int* d = scratch.data() + (size_t) c * (size_t) maxSamples;
-            chans[(size_t) c] = d;
+            int* d = scratch.data() + (size_t) c * (size_t) perBlock;
+            ints[(size_t) c] = d;
             const float* s = channels[c] + start;
             for (int i = 0; i < n; ++i)
             {
                 const double x = s[i];
                 d[i] = x <= -1.0 ? std::numeric_limits<int>::min()
                      : x >= 1.0  ? std::numeric_limits<int>::max()
-                                 : (int) std::nearbyint (std::numeric_limits<int>::max() * x);   // JUCE's roundToInt
+                                 : (int) std::nearbyint (std::numeric_limits<int>::max() * x);
             }
         }
-        if (! writeInts (chans.data(), n)) return false;
+        if (! writeInts (ints.data(), n)) return false;
         start += n;
         numSamples -= n;
     }

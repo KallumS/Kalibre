@@ -157,3 +157,6 @@ code; then the C list looked at; then Kalibre's licence the GPL v3.**
   system, `midi-collector-mac.txt` as before and the Linux and Windows ones from JUCE's
   copy (from git history, in a scratch program outside the repo) built without fusing;
   the same copy built with it gives the Mac's file to the byte (the musician's yes).
+  Step 7: `AudioFormats` written again (WAV and AIFF, reading and writing; the header's
+  chunks read by one function a kind, and a writer's sample bytes by one loop for every
+  depth).

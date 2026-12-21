@@ -1,8 +1,8 @@
 // Where a kf::audio::Reader's bytes come from: a file, memory or a mapped
 // file. Private to Source/Framework/AudioFormats.cpp and AudioCodecs.cpp.
-// It acts as JUCE's input streams do, as the readers' answers depend on it:
-// a file's position may be set past its end (FileInputStream), memory's
-// is kept within it (MemoryInputStream, "clamps").
+// The readers' answers depend on how it moves: a file's position may be set
+// past its end (reading there gives nothing), memory's is kept within it
+// ("clamps").
 #pragma once
 
 #include "AudioFormats.h"
@@ -46,7 +46,7 @@ struct Reader::Source
         if (n > 0 && position < total) position = std::min (position + n, total);
     }
 
-    std::string readBlock (long long n)   // JUCE's readIntoMemoryBlock
+    std::string readBlock (long long n)   // up to n bytes; all that's left when n is too many
     {
         if (n < 0 || n > remaining()) n = std::max<long long> (0, remaining());
         std::string bytes ((size_t) n, '\0');
@@ -73,8 +73,7 @@ struct Reader::Source
     }
 };
 
-// A compressed file's decoder: JUCE's AudioFormatReader::readSamples for
-// it. Whole numbers (or a float's bits, for Ogg) into dest[c] from
+// A compressed file's decoder: whole numbers (or a float's bits, for Ogg) into dest[c] from
 // startOffset, as many channels as given; false when it can't read at all.
 struct Reader::Codec
 {
