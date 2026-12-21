@@ -1,30 +1,25 @@
 /*
-    kf::PropertiesFile - a settings file of names and values, in place of
-    JUCE's PropertiesFile and application properties (decision 0199, layer 6,
-    piece 6). docs/framework/properties.md explains it.
+    kf::PropertiesFile - a settings file of names and values (decision 0199,
+    layer 6, piece 6; written again for Kalibre, 0201).
+    docs/framework/properties.md explains it.
 
     Kalibre's own settings (the lower zone's height, the browser, the theme,
     Text Size, the export ticks) are kept in one: Kalibre.settings in
-    Kalibre's folder (the file's place is kf::folders::settingsFile). It is
-    JUCE's file, to the byte: the same XML (<PROPERTIES> with a <VALUE
-    name="…" val="…"/> each, a value that is itself XML kept as an element),
-    the same order (as first set, or as read), numbers written as JUCE's
-    variant writes them (a bool "1" or "0", a double as its serialiseDouble),
-    and read back as JUCE's String reads them. So a file JUCE's wrote is read
-    as JUCE read it, and one written here reads in JUCE's the same.
+    Kalibre's folder (the file's place is kf::folders::settingsFile). Every
+    one saved before reads and writes the same, to the byte: <PROPERTIES>
+    with a <VALUE name="…" val="…"/> each (a value that is itself XML kept as
+    an element), in the order first set or read, a bool "1" or "0", a double
+    as its serialiseDouble.
 
-    As JUCE's: a change is saved 3 seconds later (a timer), or with
-    saveIfNeeded, and when it goes; a value set to what it was isn't a
-    change; names are told apart by case; a file that won't read is
-    treated as empty (and loadedOk says so); its folder is made as it's saved.
-
-    Not as JUCE's: JUCE's application properties also read a second file, for
-    every user of the computer (/Library/Application Support/Kalibre/… on
-    the Mac), as a fallback; Kalibre never wrote one, so it isn't read. JUCE's
-    binary formats (never chosen by Kalibre) aren't read or written.
+    A change is saved 3 seconds later (a timer), or with saveIfNeeded, and
+    when it goes; a value set to what it was isn't a change; names are told
+    apart by case; a file that won't read is treated as empty (and loadedOk
+    says so); its folder is made as it's saved. A second file for every user
+    of the computer isn't read (Kalibre never wrote one), nor binary formats.
 
     On the message thread (its save timer is a kf::Timer); its values may be
-    read and set from any thread, under its lock. No JUCE.
+    read and set from any thread, under its lock. Held to the answers kept
+    from JUCE's PropertiesFile (Tests/App/TestOwnLeftovers.cpp).
 */
 
 #pragma once
@@ -60,7 +55,7 @@ public:
     bool getBoolValue (const String& keyName, bool defaultValue = false) const;
     bool containsKey (const String& keyName) const;
 
-    // As JUCE's var writes each: whole numbers plainly, a bool 1 or 0, a double as JUCE's.
+    // Whole numbers plainly, a bool 1 or 0, a double as serialiseDouble writes it.
     void setValue (const String& keyName, const String& value);
     void setValue (const String& keyName, const char* value) { setValue (keyName, String (value)); }
     void setValue (const String& keyName, int value) { setValue (keyName, String (value)); }
@@ -81,7 +76,7 @@ public:
     bool needsToBeSaved() const;
     void setNeedsToBeSaved (bool);
 
-    // The XML it writes, as JUCE's PropertiesFile writes it (the tests).
+    // The XML it writes (the tests).
     std::string asXml() const;
 
 private:

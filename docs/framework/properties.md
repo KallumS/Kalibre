@@ -138,3 +138,6 @@ None: it's read once as the window opens and written once as it closes.
   `PropertiesFile` and used for `Kalibre.settings` in place of JUCE's
   `ApplicationProperties`.
 - 20 December 2026 (0199 layer 7, piece 8): JUCE's answers kept; the readings found `kf::String`'s numbers of more than 48 characters (`text.md`).
+- 21 December 2026 (0201): `Properties.cpp` written again for Kalibre, not
+  after JUCE's code; the same bytes (its tests and the window's, workspace's
+  and theme's pass unchanged).
