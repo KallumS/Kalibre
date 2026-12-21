@@ -90,3 +90,7 @@ None: the same system calls as JUCE's.
 - 17 December 2026: `ScopedValueSetter`, JUCE's, for the VST3 and CLAP
   hosts (0199 layer 7, piece 5c); a core test ("locks (0199, layer 7,
   piece 5c): a value set for a scope is put back after…").
+- 21 December 2026 (0201): `AbstractFifo` written again for Kalibre, from
+  what it must do, not after JUCE's code; the same places after the same
+  random writes and reads (its test passes unchanged; network MIDI's, which
+  uses it, runs on Windows and Linux only, on CI).
