@@ -1,5 +1,6 @@
-// kf::time and kf::Time (Clock.h; docs/framework/clock.md). Each system's
-// clock is the one JUCE reads, so times from either agree while both are in Kalibre.
+// kf::time and kf::Time (Clock.h; docs/framework/clock.md). On each system the clock
+// its own programs time themselves by: mach_absolute_time on the Mac, the performance
+// counter (and the multimedia timer, at 1 ms) on Windows, CLOCK_MONOTONIC on Linux.
 
 #include "Clock.h"
 
@@ -34,36 +35,29 @@ namespace time
 #if defined (__APPLE__)
 namespace
 {
-    // JUCE's HiResCounterInfo, sum for sum.
+    // The Mac's ticks: numer / denom nanoseconds each (1 / 1 on Intel, 125 / 3 on Apple silicon).
     struct Base
     {
         Base()
         {
             mach_timebase_info_data_t tb;
             (void) mach_timebase_info (&tb);
-
-            if (tb.numer % 1'000'000 == 0)
-            {
-                numerator = tb.numer / 1'000'000;
-                denominator = tb.denom;
-            }
-            else
-            {
-                numerator = tb.numer;
-                denominator = tb.denom * (std::uint64_t) 1'000'000;
-            }
-
-            perSecond = (std::int64_t) ((tb.denom * (std::uint64_t) 1'000'000'000) / tb.numer);
-            msRatio = (double) numerator / (double) denominator;
+            numer = tb.numer;
+            denom = tb.denom;
+            perSecond = (std::int64_t) ((denom * 1'000'000'000) / numer);
+            msRatio = (double) numer / (double) (denom * 1'000'000);
         }
-        std::uint64_t numerator = 0, denominator = 1;
+        std::uint64_t numer = 1, denom = 1;
         std::int64_t perSecond = 0;
         double msRatio = 0;
     };
     const Base& base() { static const Base b; return b; }
+
+    // Whole nanoseconds, then whole milliseconds: the same as one division by both, rounded down.
+    std::uint64_t nanoseconds (std::uint64_t t) noexcept { return t * base().numer / base().denom; }
 }
 
-std::uint32_t msCounter() noexcept { return (std::uint32_t) ((mach_absolute_time() * base().numerator) / base().denominator); }
+std::uint32_t msCounter() noexcept { return (std::uint32_t) (nanoseconds (mach_absolute_time()) / 1'000'000); }
 double msCounterHiRes() noexcept { return (double) mach_absolute_time() * base().msRatio; }
 std::int64_t ticks() noexcept { return (std::int64_t) mach_absolute_time(); }
 std::int64_t ticksPerSecond() noexcept { return base().perSecond; }
@@ -71,7 +65,7 @@ std::int64_t ticksPerSecond() noexcept { return base().perSecond; }
 #elif defined (_WIN32)
 namespace
 {
-    // JUCE's HiResCounterHandler: the multimedia timer at 1 ms, the performance counter.
+    // The multimedia timer asked for 1 ms steps (msCounter reads it), the performance counter's rate.
     struct Base
     {
         Base()
@@ -86,7 +80,7 @@ namespace
         double msPerTick = 0;
     };
     const Base& base() { static const Base b; return b; }
-    [[maybe_unused]] const Base& startedEarly = base();   // as JUCE's, set at start-up, not at the first call
+    [[maybe_unused]] const Base& startedEarly = base();   // set at start-up, not at the first call
 }
 
 std::uint32_t msCounter() noexcept { return (std::uint32_t) timeGetTime(); }
@@ -144,7 +138,7 @@ namespace
         return (int) (value >= 0 ? (value % modulo) : (value - ((value / modulo) + 1) * modulo));
     }
 
-    // JUCE's own UTC sums (there's no portable mktime for UTC).
+    // UTC by sums of its own (there's no portable mktime for UTC): days in the years and months before, Gregorian leap years.
     bool isLeapYear (int y) noexcept { return (y % 400 == 0) || ((y % 100 != 0) && (y % 4 == 0)); }
 
     int daysFromJan1 (int year, int month) noexcept
@@ -170,7 +164,7 @@ namespace
              + 3600 * t.tm_hour + 60 * t.tm_min + t.tm_sec;
     }
 
-    // strftime's words, wide on Windows (its narrow one speaks the code page), as JUCE's.
+    // strftime's words, wide on Windows (its narrow one speaks the code page).
     String strftimeWords (const String& format, const std::tm& tm)
     {
         if (format.isEmpty()) return {};
@@ -195,7 +189,7 @@ namespace
                 return String (buffer.data(), n);
         }
        #endif
-        return {};   // JUCE's would go on growing for ever (a format whose words are empty)
+        return {};   // given up at 64 KB (a format whose words are empty never fits)
     }
 
     const char* const shortMonths[] = { "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec" };

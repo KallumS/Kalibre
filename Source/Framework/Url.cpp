@@ -1,4 +1,4 @@
-// kf::URL, read and written as JUCE's (juce_URL.cpp): docs/framework/url.md.
+// kf::URL: an address, its query's parameters and its anchor, read and written as Kalibre always has (docs/framework/url.md).
 #include "Url.h"
 
 #include "Programs.h"
@@ -10,7 +10,7 @@ namespace kf
 {
 namespace
 {
-// On the bytes: what's looked for is ASCII, and a broken byte is kept as JUCE's String keeps it.
+// On the bytes: what's looked for is ASCII, and a broken byte is kept as kf::String keeps it.
 using Bytes = std::string;
 constexpr auto none = std::string::npos;
 
@@ -50,7 +50,7 @@ int hexValue (unsigned char c)
     return -1;
 }
 
-// As JUCE's String::fromUTF8 (bytes, size): to the first 0.
+// Text up to its first 0 byte.
 String upToZero (std::string bytes)
 {
     const auto zero = bytes.find ('\0');
@@ -67,35 +67,35 @@ Bytes cut (const Bytes& s, std::size_t from, std::size_t to = none)
 
 URL::URL (const String& u)
 {
-    // JUCE's init: the anchor, then the parameters, each unescaped.
+    // The anchor (after '#') comes off first, then the query (after '?'): its pieces between
+    // '&'s, each a name and, after its first '=', a value, both unescaped. A piece with no '='
+    // is kept only if it's the last or no '=' comes after it ("a&b" gives a and b, "a&b=1" b).
     Bytes s = upToZero (u.toStdString()).toStdString();
-    auto i = s.find ('#');
-    if (i != none)
+    if (const auto hash = s.find ('#'); hash != none)
     {
-        anchor = removeEscapeChars (cut (s, i + 1));
-        s.resize (i);
+        anchor = removeEscapeChars (cut (s, hash + 1));
+        s.resize (hash);
     }
-    i = s.find ('?');
-    if (i != none)
+    if (const auto question = s.find ('?'); question != none)
     {
-        do
+        std::vector<Bytes> pieces (1);
+        for (const char c : cut (s, question + 1))
         {
-            const auto nextAmp = s.find ('&', i + 1);
-            const auto equalsPos = s.find ('=', i + 1);
-            if (nextAmp == none)
-            {
-                names.push_back (removeEscapeChars (equalsPos == none ? cut (s, i + 1) : cut (s, i + 1, equalsPos)));
-                values.push_back (equalsPos == none ? String() : removeEscapeChars (cut (s, equalsPos + 1)));
-            }
-            else if (nextAmp > 0 && (equalsPos == none || equalsPos < nextAmp))
-            {
-                names.push_back (removeEscapeChars (equalsPos == none ? cut (s, i + 1, nextAmp) : cut (s, i + 1, equalsPos)));
-                values.push_back (equalsPos == none ? String() : removeEscapeChars (cut (s, equalsPos + 1, nextAmp)));
-            }
-            i = nextAmp;
+            if (c == '&') pieces.emplace_back();
+            else pieces.back() += c;
         }
-        while (i != none);
-        s.resize (s.find ('?'));
+        std::vector<bool> equalsAfter (pieces.size(), false);   // a '=' in a later piece
+        for (std::size_t k = pieces.size() - 1; k > 0; --k)
+            equalsAfter[k - 1] = equalsAfter[k] || pieces[k].find ('=') != none;
+        for (std::size_t k = 0; k < pieces.size(); ++k)
+        {
+            const auto& piece = pieces[k];
+            const auto equals = piece.find ('=');
+            if (equals == none && k + 1 < pieces.size() && equalsAfter[k]) continue;
+            names.push_back (removeEscapeChars (cut (piece, 0, equals)));
+            values.push_back (equals == none ? String() : removeEscapeChars (cut (piece, equals + 1)));
+        }
+        s.resize (question);
     }
     url = String (std::move (s));
 }
@@ -169,7 +169,7 @@ bool URL::launchInDefaultBrowser() const
 
 String URL::removeEscapeChars (const String& s)
 {
-    const auto result = s.containsChar (U'+') ? s.replaceCharacter (U'+', U' ') : s;   // as JUCE's: untouched without one
+    const auto result = s.containsChar (U'+') ? s.replaceCharacter (U'+', U' ') : s;   // untouched without one
     if (! result.containsChar (U'%')) return result;
     // On the bytes, put together again after, so characters of several bytes come through.
     std::string utf8 (result.toRawUTF8(), (size_t) result.getNumBytesAsUTF8());

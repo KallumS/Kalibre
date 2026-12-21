@@ -1,6 +1,6 @@
 /*
-    kf::WeakReference - a pointer that becomes null when its object goes, as
-    JUCE's WeakReference (decision 0199, layer 6; docs/framework/threads.md).
+    kf::WeakReference - a pointer that becomes null when its object goes
+    (decision 0199, layer 6; docs/framework/threads.md).
 
     For a message posted to another thread about an object that may be gone by
     the time it runs: the object declares KF_DECLARE_WEAK_REFERENCEABLE (Class)
@@ -8,13 +8,11 @@
     destructor), and the message holds WeakReference<Class> (this), whose get()
     is null once the object has gone.
 
-    As JUCE's: get() is safe only on the thread that deletes the object (the
-    message thread, for Kalibre's uses); copies share one record of the object.
-    Better than JUCE's: making a reference from any thread is safe (the record
-    is made with the object, not on first use), so a plug-in's call from its
-    audio thread may make one.
-
-    No JUCE.
+    get() is safe only on the thread that deletes the object (the message
+    thread, for Kalibre's uses); copies share one record of the object.
+    Making a reference from any thread is safe (the record is made with the
+    object, not on first use), so a plug-in's call from its audio thread may
+    make one.
 */
 
 #pragma once

@@ -4,15 +4,14 @@
     piece 5a). docs/framework/envelope.md (with the envelope and the other
     sound helpers).
 
-    JUCE's ScopedNoDenormals: on Intel and AMD the SSE control register's
-    flush-to-zero and denormals-are-zero bits (0x8040), on Arm the FPCR's FZ
-    bit (1 << 24) (Windows on Arm: _control87's denormal bits), set while it
-    lives and put back as they were after. Very small numbers otherwise make
-    the processor slow (a reverb's tail fading out). The register is read and
-    set as JUCE does, so inside one the register holds what it holds inside
-    JUCE's (proved in Tests/App/TestOwnSoundTypes.cpp).
+    On Intel and AMD the SSE control register's flush-to-zero and
+    denormals-are-zero bits (0x8040), on Arm the FPCR's FZ bit (1 << 24)
+    (Windows on Arm: _control87's denormal bits), set while it lives and put
+    back as they were after. Very small numbers otherwise make the processor
+    slow (a reverb's tail fading out). Inside one the register holds just
+    what Kalibre's kept answers were made with (Tests/App/TestOwnSoundTypes.cpp).
 
-    No JUCE. The audio thread's: no allocation, no lock.
+    The audio thread's: no allocation, no lock.
 */
 
 #pragma once

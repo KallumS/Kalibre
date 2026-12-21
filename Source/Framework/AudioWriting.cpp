@@ -40,7 +40,7 @@ bool ThreadedWriter::write (const float* const* data, int numSamples) noexcept
 int ThreadedWriter::writePending()
 {
     if (writer == nullptr) return 10;
-    // JUCE's writePendingData: up to a quarter of the ring at a time.
+    // Up to a quarter of the ring at a time, so the writer thread's turns stay short.
     const int r = readAt.load (std::memory_order_relaxed), w = writeAt.load (std::memory_order_acquire);
     const int ready = std::min (w >= r ? w - r : size - (r - w), size / 4);
     if (ready <= 0) return 10;

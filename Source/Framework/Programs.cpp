@@ -1,5 +1,6 @@
-// kf::ChildProcess, kf::DynamicLibrary and kf::openDocument, made as JUCE's are on each
-// system (juce_SharedCode_posix.h, juce_Threads_windows.cpp, juce_Files_*): docs/framework/programs.md.
+// kf::ChildProcess, kf::DynamicLibrary and kf::openDocument, on each system's own calls
+// (fork and exec, CreateProcess, dlopen and LoadLibrary, NSWorkspace, ShellExecute,
+// xdg-open): docs/framework/programs.md.
 #include "Programs.h"
 
 #include "Clock.h"
@@ -51,8 +52,9 @@ std::wstring wide (const String& s)
 
 std::vector<String> ChildProcess::tokens (const String& command)
 {
-    // JUCE's addTokens (text, " \n\r\t", "\""): a token ends at a break outside quotes. On the
-    // bytes (the breaks and quotes are ASCII): a broken byte is kept as JUCE's String keeps it.
+    // A token ends at a space, tab or line break outside double quotes (the quotes kept in it;
+    // two breaks make an empty token). On the bytes (the breaks and quotes are ASCII): a broken
+    // byte is kept as kf::String keeps it.
     std::vector<String> out;
     const char* s = command.toRawUTF8();
     if (*s == 0) return out;
@@ -148,7 +150,7 @@ bool ChildProcess::start (const String& command, int flags)
 
 bool ChildProcess::start (const std::vector<String>& args, int flags)
 {
-    // As JUCE's: an argument with a space or a quote quoted, its quotes escaped, for CommandLineToArgv.
+    // An argument with a space or a quote quoted, its quotes escaped, as CommandLineToArgv reads them.
     String escaped;
     for (auto arg : args)
     {
@@ -168,7 +170,7 @@ struct ChildProcess::Active
         const auto exe = arguments[0].unquoted().toStdString();
         std::vector<std::string> argText;
         for (auto& a : arguments)
-            if (a.isNotEmpty()) argText.push_back (a.toStdString());   // as JUCE's, empty ones left out
+            if (a.isNotEmpty()) argText.push_back (a.toStdString());   // empty ones left out
         std::vector<char*> argv;
         for (auto& a : argText) argv.push_back (a.data());
         argv.push_back (nullptr);
@@ -371,8 +373,8 @@ bool openDocument (const String& fileName, const String& parameters)
     const auto result = ShellExecuteW (nullptr, nullptr, file.c_str(), params.c_str(), nullptr, SW_SHOWDEFAULT);
     return (INT_PTR) result > 32;
    #elif defined (__APPLE__)
-    // As JUCE's: a file that's there by its path, anything else read as a URL; opened by
-    // NSWorkspace. (Parameters, for an app, JUCE gave to the app it started; Kalibre gives none.)
+    // A file that's there by its path, anything else read as a URL; opened by NSWorkspace.
+    // (No parameters are given to an app it starts: Kalibre has none to give.)
     (void) parameters;
     id pool = send<id> (send<id> (objcClass ("NSAutoreleasePool"), "alloc"), "init");
     CFStringRef text = CFStringCreateWithCString (nullptr, fileName.toRawUTF8(), kCFStringEncodingUTF8);

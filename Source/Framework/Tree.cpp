@@ -1,4 +1,4 @@
-// kf::var and kf::ValueTree (decision 0194, layer 5): JUCE's binary ValueTree, byte for byte.
+// kf::var and kf::ValueTree (decision 0194, layer 5): the tree's binary form byte for byte as songs and settings hold it.
 // docs/framework/xml-json.md.
 #include "Tree.h"
 
@@ -44,11 +44,11 @@ void writeCompressedInt (std::string& out, int value)
 void writeString (std::string& out, const String& s)
 {
     const auto& b = s.toStdString();
-    out.append (b.data(), ::strnlen (b.data(), b.size()));   // up to a 0, as JUCE's strings end there
+    out.append (b.data(), ::strnlen (b.data(), b.size()));   // up to a 0: text ends there
     out += '\0';
 }
 
-// InputStream's readers over memory: past the end reads as 0s, as JUCE's.
+// Readers over memory: past the end reads as 0s.
 struct Reader
 {
     const unsigned char*& p;
@@ -193,7 +193,7 @@ var::operator bool() const
     if (auto* v = std::get_if<double> (&value)) return *v != 0.0;
     if (auto* v = std::get_if<String> (&value))
         return v->getIntValue() != 0 || v->trim().equalsIgnoreCase ("true") || v->trim().equalsIgnoreCase ("yes");
-    return isArray();   // as JUCE's: an array is an object there, so true; a block and nothing are false
+    return isArray();   // an array counts as an object, so true; a block and nothing are false
 }
 
 String var::toString() const
@@ -205,10 +205,10 @@ String var::toString() const
     if (auto* v = std::get_if<String> (&value)) return *v;
     if (isUndefined()) return String ("undefined");
     if (isArray()) return String ("[Array]");
-    return {};   // void; binary (JUCE's gives its own base-64 form, which nothing in Kalibre reads)
+    return {};   // void; binary (no text form: nothing in Kalibre reads one)
 }
 
-// JUCE's var::equals: loose, across kinds (1 and 1.0 and "1" are equal; doubles within epsilon).
+// Loose, across kinds: 1 and 1.0 and "1" are equal; doubles within epsilon; arrays item by item.
 bool var::equals (const var& other) const
 {
     const auto otherIsDouble = other.isDouble(), otherIsInt64 = other.isInt64(), otherIsString = other.isString();
@@ -347,7 +347,7 @@ var ValueTree::getProperty (const String& name, const var& def) const
 
 ValueTree& ValueTree::setProperty (const String& name, const var& value, std::nullptr_t)
 {
-    if (! valid) return *this;   // as JUCE's: an invalid tree keeps nothing
+    if (! valid) return *this;   // an invalid tree keeps nothing
     for (auto& p : properties)
         if (p.name.toStdString() == name.toStdString())
         {
@@ -399,7 +399,7 @@ bool ValueTree::isEquivalentTo (const ValueTree& other) const
     if (! valid) return true;
     if (type.toStdString() != other.type.toStdString() || properties.size() != other.properties.size() || children.size() != other.children.size())
         return false;
-    for (auto& p : properties)   // in any order, as JUCE's
+    for (auto& p : properties)   // in any order
     {
         auto* v = other.getPropertyPointer (p.name);
         if (v == nullptr || ! p.value.equalsWithSameType (*v)) return false;
