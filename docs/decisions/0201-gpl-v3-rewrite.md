@@ -169,3 +169,5 @@ code; then the C list looked at; then Kalibre's licence the GPL v3.**
   Step 7: `AudioSystem` written again (the Mac's Core Audio and Windows Media readers each
   in steps of their own; a CAF file's tempo map read by Kalibre's own MIDI file reader,
   `kf::midi::MidiFile`, in place of a second copy of one; speakers as `ChannelSet`'s).
+  Step 7: `DeviceManager` written again (choosing a card in steps: open, channels, start;
+  every call to a card where it was), and `AudioDevice.h`'s notes.

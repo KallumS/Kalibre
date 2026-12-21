@@ -1,5 +1,6 @@
-// kf::audio::DeviceManager: JUCE's AudioDeviceManager's rules, in the same
-// order, so the same devices answer the same way (docs/framework/device-manager.md).
+// kf::audio::DeviceManager: which card, at what rate and size, and who hears each block
+// (docs/framework/device-manager.md). Each step asks the cards the same things in the same
+// order as every Kalibre has, so a card answers the same way.
 
 #include "DeviceManager.h"
 #include "Clock.h"
@@ -14,6 +15,8 @@ namespace kf::audio
 {
 
 //==============================================================================
+// Channels
+
 void Channels::trim()
 {
     while (! bits.empty() && ! bits.back()) bits.pop_back();
@@ -26,112 +29,91 @@ void Channels::setBit (int bit, bool on)
     {
         if (bit >= (int) bits.size()) bits.resize ((size_t) bit + 1, false);
         bits[(size_t) bit] = true;
+        return;
     }
-    else if (bit < (int) bits.size())
-    {
-        bits[(size_t) bit] = false;
-        trim();
-    }
+    if (bit < (int) bits.size()) bits[(size_t) bit] = false;
+    trim();
 }
 
 void Channels::setRange (int start, int count, bool on)
 {
-    if (start < 0) { count += start; start = 0; }
-    if (count <= 0) return;
-    if (on)
-    {
-        if (start + count > (int) bits.size()) bits.resize ((size_t) (start + count), false);
-        for (int i = start; i < start + count; ++i) bits[(size_t) i] = true;
-    }
-    else
-    {
-        for (int i = start; i < std::min (start + count, (int) bits.size()); ++i) bits[(size_t) i] = false;
-        trim();
-    }
+    const int end = start + count;
+    start = std::max (start, 0);
+    if (end <= start) return;
+    if (on && end > (int) bits.size()) bits.resize ((size_t) end, false);
+    for (int i = start; i < std::min (end, (int) bits.size()); ++i) bits[(size_t) i] = on;
+    trim();
 }
 
 String Channels::toString2() const
 {
     if (bits.empty()) return "0";
-    std::string s;
-    for (size_t i = bits.size(); i-- > 0;) s += bits[i] ? '1' : '0';
-    return String (std::move (s));
+    std::string said;
+    for (auto it = bits.rbegin(); it != bits.rend(); ++it) said += *it ? '1' : '0';
+    return String (std::move (said));
 }
 
 Channels Channels::parse2 (const String& text)
 {
-    // As BigInteger::parseString: each 0 or 1 shifts the rest up, anything else is skipped.
-    std::vector<bool> msbFirst;
-    for (char c : text.toStdString())
-        if (c == '0' || c == '1') msbFirst.push_back (c == '1');
-    Channels ch;
-    ch.bits.assign (msbFirst.rbegin(), msbFirst.rend());
-    ch.trim();
-    return ch;
+    Channels channels;
+    for (char c : text.toStdString())   // each digit read pushes those before it up a channel
+        if (c == '0' || c == '1') channels.bits.insert (channels.bits.begin(), c == '1');
+    channels.trim();
+    return channels;
 }
 
 void numberDuplicates (std::vector<String>& names, bool appendNumberToFirstInstance)
 {
-    const auto from = [&] (const String& s, size_t start) -> long
-    {
-        for (size_t i = start; i < names.size(); ++i) if (names[i] == s) return (long) i;
-        return -1;
-    };
     for (size_t i = 0; i + 1 < names.size(); ++i)
     {
-        auto next = from (names[i], i + 1);
-        if (next < 0) continue;
-        const auto original = names[i];
-        int number = 0;
-        if (appendNumberToFirstInstance) names[i] = original + " (" + String (++number) + ")";
-        else ++number;
-        while (next >= 0)
-        {
-            names[(size_t) next] = names[(size_t) next] + " (" + String (++number) + ")";
-            next = from (original, (size_t) next + 1);
-        }
+        const String name = names[i];
+        std::vector<size_t> later;
+        for (size_t j = i + 1; j < names.size(); ++j)
+            if (names[j] == name) later.push_back (j);
+        if (later.empty()) continue;
+
+        int number = 1;
+        if (appendNumberToFirstInstance) names[i] = name + " (1)";
+        for (auto j : later) names[j] = name + " (" + String (++number) + ")";
     }
 }
 
 //==============================================================================
+// LoadMeasurer
+
 void LoadMeasurer::reset (double sampleRate, int blockSize)
 {
-    bool expected = false;
-    while (! busy.compare_exchange_weak (expected, true, std::memory_order_acquire)) { expected = false; std::this_thread::yield(); }
+    for (bool expected = false; ! busy.compare_exchange_weak (expected, true, std::memory_order_acquire); expected = false)
+        std::this_thread::yield();
     cpu = 0;
     xruns = 0;
     samplesPerBlock = blockSize;
-    msPerSample = (sampleRate > 0.0 && blockSize > 0) ? 1000.0 / sampleRate : 0;
+    msPerSample = sampleRate > 0.0 && blockSize > 0 ? 1000.0 / sampleRate : 0;
     busy.store (false, std::memory_order_release);
 }
 
+// Each block's share of its own time, the meter moving a fifth of the way to it; a block
+// that took longer than it lasts counted as a dropout. Skipped while reset holds it.
 void LoadMeasurer::registerRenderTime (double milliseconds, int numSamples)
 {
     bool expected = false;
-    if (! busy.compare_exchange_strong (expected, true, std::memory_order_acquire)) return;   // only tried, as JUCE's
+    if (! busy.compare_exchange_strong (expected, true, std::memory_order_acquire)) return;
     if (msPerSample != 0.0)
     {
-        const auto maxMilliseconds = numSamples * msPerSample;
-        const auto used = milliseconds / maxMilliseconds;
-        const auto proportion = cpu.load();
-        cpu = proportion + 0.2 * (used - proportion);
-        if (milliseconds > maxMilliseconds) ++xruns;
+        const auto lasts = numSamples * msPerSample;
+        const auto was = cpu.load();
+        cpu = was + 0.2 * (milliseconds / lasts - was);
+        if (milliseconds > lasts) ++xruns;
     }
     busy.store (false, std::memory_order_release);
 }
 
-double LoadMeasurer::getLoadAsProportion() const
-{
-    return std::clamp (cpu.load(), 0.0, 1.0);
-}
+double LoadMeasurer::getLoadAsProportion() const { return std::clamp (cpu.load(), 0.0, 1.0); }
 
 LoadMeasurer::ScopedTimer::ScopedTimer (LoadMeasurer& m, int numSamples)
     : owner (m), start (time::msCounterHiRes()), samples (numSamples) {}
 
-LoadMeasurer::ScopedTimer::~ScopedTimer()
-{
-    owner.registerRenderTime (time::msCounterHiRes() - start, samples);
-}
+LoadMeasurer::ScopedTimer::~ScopedTimer() { owner.registerRenderTime (time::msCounterHiRes() - start, samples); }
 
 //==============================================================================
 bool DeviceSetup::operator== (const DeviceSetup& o) const
@@ -144,108 +126,119 @@ bool DeviceSetup::operator== (const DeviceSetup& o) const
 
 namespace
 {
+// The value in a list (lowest first) nearest the one wanted, the higher of two as near.
 template <typename T>
-T findNearestValue (const std::vector<T>& values, T target)
+T nearest (const std::vector<T>& sorted, T wanted)
 {
-    if (values.empty()) return {};
-    const auto it = std::lower_bound (values.begin(), values.end(), target);
-    if (it == values.begin()) return *it;
-    if (it == values.end()) return *(it - 1);
-    const auto upper = *it, lower = *(it - 1);
-    return std::abs (target - lower) < std::abs (target - upper) ? lower : upper;
+    if (sorted.empty()) return {};
+    const auto above = std::lower_bound (sorted.begin(), sorted.end(), wanted);
+    if (above == sorted.begin()) return *above;
+    if (above == sorted.end()) return sorted.back();
+    const auto below = *(above - 1);
+    return std::abs (wanted - below) < std::abs (wanted - *above) ? below : *above;
 }
 
-bool deviceListContains (DeviceType* type, bool isInput, const String& name)
+// Whether a kind lists a card of this name, ignoring case and spaces at either end.
+bool kindHas (DeviceType* type, bool isInput, const String& name)
 {
-    for (auto& deviceName : type->getDeviceNames (isInput))
-        if (deviceName.trim().equalsIgnoreCase (name.trim()))
-            return true;
-    return false;
+    const auto list = type->getDeviceNames (isInput);
+    return std::any_of (list.begin(), list.end(), [&] (const String& n) { return n.trim().equalsIgnoreCase (name.trim()); });
 }
 
-bool listHas (const std::vector<String>& v, const String& s) { return std::find (v.begin(), v.end(), s) != v.end(); }
+bool listsName (const std::vector<String>& list, const String& s) { return std::find (list.begin(), list.end(), s) != list.end(); }
 
-// As JUCE's StringArray::move (from, to): an index out of range does nothing.
-void moveTo (std::vector<String>& v, int from, int to)
+// The name at `from` moved to the front; nothing for a place that isn't in the list.
+void toFront (std::vector<String>& list, int from)
 {
-    if (from < 0 || from >= (int) v.size() || from == to) return;
-    auto s = v[(size_t) from];
-    v.erase (v.begin() + from);
-    v.insert (v.begin() + std::min (to, (int) v.size()), s);
+    if (from <= 0 || from >= (int) list.size()) return;
+    std::rotate (list.begin(), list.begin() + from, list.begin() + from + 1);
+}
+
+// Where a choice uses the card's own channels: the first `count` on (a count of -1 leaves
+// them), or none for no card.
+void defaultChannels (const String& card, Channels& channels, bool useDefault, int count)
+{
+    if (card.isEmpty()) channels.clear();
+    else if (useDefault && count != -1)
+    {
+        channels.clear();
+        channels.setRange (0, count, true);
+    }
 }
 } // namespace
 
 //==============================================================================
-// JUCE's CallbackMaxSizeEnforcer and CallbackHandler in one: no block longer than the
-// device said it would give, then on to the manager.
-class DeviceManager::Handler final : public DeviceCallback, public DeviceType::Listener
+// Between a card and the manager: no block longer than the card said it would give (a
+// longer one is played in pieces), and none at all while it says 0 (JACK, changing).
+// A card's errors stop here, as they always have: no callback is told of them.
+class DeviceManager::Feed final : public DeviceCallback, public DeviceType::Listener
 {
 public:
-    explicit Handler (DeviceManager& m) : owner (m) {}
+    explicit Feed (DeviceManager& m) : owner (m) {}
 
     void audioDeviceAboutToStart (Device* device) override
     {
-        maximumSize = device->getCurrentBufferSizeSamples();
-        storedIns.resize ((size_t) device->getActiveInputChannels().countNumberOfSetBits());
-        storedOuts.resize ((size_t) device->getActiveOutputChannels().countNumberOfSetBits());
-        owner.audioDeviceAboutToStartInt (device);
+        longest = device->getCurrentBufferSizeSamples();
+        pieceIns.resize ((size_t) device->getActiveInputChannels().countNumberOfSetBits());
+        pieceOuts.resize ((size_t) device->getActiveOutputChannels().countNumberOfSetBits());
+        owner.deviceStarting (device);
     }
 
     void audioDeviceIOCallback (const float* const* ins, int numIns, float* const* outs, int numOuts, int numSamples) override
     {
-        if (maximumSize <= 0)   // JACK can say 0 while it changes
+        if (longest <= 0)
         {
-            for (int i = 0; i < numOuts; ++i)
-                if (auto* c = outs[i]) std::memset (c, 0, (size_t) numSamples * sizeof (float));
+            for (int c = 0; c < numOuts; ++c)
+                if (outs[c] != nullptr) std::memset (outs[c], 0, (size_t) numSamples * sizeof (float));
             return;
         }
-        numIns = std::min (numIns, (int) storedIns.size());
-        numOuts = std::min (numOuts, (int) storedOuts.size());
-        for (int position = 0; position < numSamples;)
+        numIns = std::min (numIns, (int) pieceIns.size());
+        numOuts = std::min (numOuts, (int) pieceOuts.size());
+        for (int at = 0; at < numSamples;)
         {
-            const auto length = std::min (maximumSize, numSamples - position);
-            for (int i = 0; i < numIns; ++i) storedIns[(size_t) i] = ins[i] + position;
-            for (int i = 0; i < numOuts; ++i) storedOuts[(size_t) i] = outs[i] + position;
-            owner.audioDeviceIOCallbackInt (storedIns.data(), numIns, storedOuts.data(), numOuts, length);
-            position += length;
+            const auto length = std::min (longest, numSamples - at);
+            for (int c = 0; c < numIns; ++c) pieceIns[(size_t) c] = ins[c] + at;
+            for (int c = 0; c < numOuts; ++c) pieceOuts[(size_t) c] = outs[c] + at;
+            owner.playBlock (pieceIns.data(), numIns, pieceOuts.data(), numOuts, length);
+            at += length;
         }
     }
 
-    void audioDeviceStopped() override { owner.audioDeviceStoppedInt(); }
-    // Not passed on: JUCE's CallbackMaxSizeEnforcer, in front of its manager, doesn't, so a
-    // device's error never reached a callback there (the step "an error from the device").
+    void audioDeviceStopped() override { owner.deviceStopped(); }
     void audioDeviceError (const String&) override {}
-    void audioDeviceListChanged() override { owner.audioDeviceListChanged(); }
+    void audioDeviceListChanged() override { owner.deviceListChanged(); }
 
 private:
     DeviceManager& owner;
-    std::vector<const float*> storedIns;
-    std::vector<float*> storedOuts;
-    int maximumSize = 0;
+    std::vector<const float*> pieceIns;
+    std::vector<float*> pieceOuts;
+    int longest = 0;
 };
 
 //==============================================================================
-DeviceManager::DeviceManager() : handler (std::make_unique<Handler> (*this)) {}
+DeviceManager::DeviceManager() : feed (std::make_unique<Feed> (*this)) {}
 
 DeviceManager::~DeviceManager()
 {
     currentAudioDevice.reset();
-    for (auto& t : availableDeviceTypes) t->removeListener (handler.get());
+    for (auto& t : availableDeviceTypes) t->removeListener (feed.get());
 }
 
-void DeviceManager::createDeviceTypesIfNeeded()
+void DeviceManager::addAudioDeviceType (std::unique_ptr<DeviceType> type)
 {
-    // JUCE makes its own kinds here when none were given; Kalibre always gives its own.
-    if (availableDeviceTypes.empty()) return;
+    if (type == nullptr) return;
+    availableDeviceTypes.push_back (std::move (type));
+    lastDeviceTypeConfigs.emplace_back();
+    availableDeviceTypes.back()->addListener (feed.get());
 }
 
-void DeviceManager::pickCurrentDeviceTypeWithDevices()
+void DeviceManager::removeAudioDeviceType (DeviceType* type)
 {
-    const auto hasDevices = [] (const DeviceType* t) { return ! t->getDeviceNames (true).empty() || ! t->getDeviceNames (false).empty(); };
-    if (auto* type = findType (currentDeviceType))
-        if (hasDevices (type)) return;
-    for (auto& t : availableDeviceTypes)
-        if (hasDevices (t.get())) { currentDeviceType = t->getTypeName(); return; }
+    const auto it = std::find_if (availableDeviceTypes.begin(), availableDeviceTypes.end(), [type] (const auto& t) { return t.get() == type; });
+    if (it == availableDeviceTypes.end()) return;
+    type->removeListener (feed.get());
+    lastDeviceTypeConfigs.erase (lastDeviceTypeConfigs.begin() + (it - availableDeviceTypes.begin()));
+    availableDeviceTypes.erase (it);
 }
 
 const std::vector<std::unique_ptr<DeviceType>>& DeviceManager::getAvailableDeviceTypes()
@@ -254,193 +247,11 @@ const std::vector<std::unique_ptr<DeviceType>>& DeviceManager::getAvailableDevic
     return availableDeviceTypes;
 }
 
-void DeviceManager::updateCurrentSetup()
-{
-    if (currentAudioDevice != nullptr)
-    {
-        currentSetup.sampleRate = currentAudioDevice->getCurrentSampleRate();
-        currentSetup.bufferSize = currentAudioDevice->getCurrentBufferSizeSamples();
-        currentSetup.inputChannels = currentAudioDevice->getActiveInputChannels();
-        currentSetup.outputChannels = currentAudioDevice->getActiveOutputChannels();
-    }
-}
-
-void DeviceManager::audioDeviceListChanged()
-{
-    if (currentAudioDevice != nullptr)
-    {
-        const auto stillThere = [&]
-        {
-            const auto typeName = currentAudioDevice->getTypeName();
-            const auto deviceName = currentAudioDevice->getName();
-            for (auto& t : availableDeviceTypes)
-                if (typeName == t->getTypeName())
-                    if (listHas (t->getDeviceNames (true), deviceName) || listHas (t->getDeviceNames (false), deviceName))
-                        return true;
-            return false;
-        }();
-        if (! stillThere)
-        {
-            closeAudioDevice();
-            const auto setup = currentSetup;
-            if (auto e = createStateXml()) initialiseFromXML (*e, true, &setup);
-            else initialiseDefault (&setup);
-        }
-        updateCurrentSetup();
-    }
-    sendChangeMessage();
-}
-
-void DeviceManager::addAudioDeviceType (std::unique_ptr<DeviceType> type)
-{
-    if (type == nullptr) return;
-    availableDeviceTypes.push_back (std::move (type));
-    lastDeviceTypeConfigs.emplace_back();
-    availableDeviceTypes.back()->addListener (handler.get());
-}
-
-void DeviceManager::removeAudioDeviceType (DeviceType* type)
-{
-    for (size_t i = 0; i < availableDeviceTypes.size(); ++i)
-        if (availableDeviceTypes[i].get() == type)
-        {
-            type->removeListener (handler.get());
-            availableDeviceTypes.erase (availableDeviceTypes.begin() + (long) i);
-            lastDeviceTypeConfigs.erase (lastDeviceTypeConfigs.begin() + (long) i);
-            return;
-        }
-}
-
-//==============================================================================
-String DeviceManager::initialise (int numInputChannelsNeeded, int numOutputChannelsNeeded,
-                                  const XmlElement* xml, bool selectDefaultDeviceOnFailure)
-{
-    scanDevicesIfNeeded();
-    pickCurrentDeviceTypeWithDevices();
-    numInputChansNeeded = numInputChannelsNeeded;
-    numOutputChansNeeded = numOutputChannelsNeeded;
-    if (xml != nullptr && xml->hasTagName ("DEVICESETUP"))
-        return initialiseFromXML (*xml, selectDefaultDeviceOnFailure, nullptr);
-    return initialiseDefault (nullptr);
-}
-
-String DeviceManager::initialiseDefault (const DeviceSetup* preferredSetupOptions)
-{
-    DeviceSetup setup;
-    if (preferredSetupOptions != nullptr) setup = *preferredSetupOptions;
-    insertDefaultDeviceNames (setup);
-    return setAudioDeviceSetup (setup, false);
-}
-
-String DeviceManager::initialiseFromXML (const XmlElement& xml, bool selectDefaultDeviceOnFailure, const DeviceSetup* preferredSetupOptions)
-{
-    lastExplicitSettings = std::make_unique<XmlElement> (xml);
-
-    DeviceSetup setup;
-    if (preferredSetupOptions != nullptr) setup = *preferredSetupOptions;
-
-    if (xml.getStringAttribute ("audioDeviceName").isNotEmpty())
-        setup.inputDeviceName = setup.outputDeviceName = xml.getStringAttribute ("audioDeviceName");
-    else
-    {
-        setup.inputDeviceName = xml.getStringAttribute ("audioInputDeviceName");
-        setup.outputDeviceName = xml.getStringAttribute ("audioOutputDeviceName");
-    }
-
-    currentDeviceType = xml.getStringAttribute ("deviceType");
-    if (findType (currentDeviceType) == nullptr)
-    {
-        if (auto* type = findType (setup.inputDeviceName, setup.outputDeviceName))
-            currentDeviceType = type->getTypeName();
-        else if (! availableDeviceTypes.empty())
-            currentDeviceType = availableDeviceTypes.front()->getTypeName();
-    }
-
-    setup.bufferSize = xml.getIntAttribute ("audioDeviceBufferSize", setup.bufferSize);
-    setup.sampleRate = xml.getDoubleAttribute ("audioDeviceRate", setup.sampleRate);
-    setup.inputChannels = Channels::parse2 (xml.getStringAttribute ("audioDeviceInChans", "11"));
-    setup.outputChannels = Channels::parse2 (xml.getStringAttribute ("audioDeviceOutChans", "11"));
-    setup.useDefaultInputChannels = ! xml.hasAttribute ("audioDeviceInChans");
-    setup.useDefaultOutputChannels = ! xml.hasAttribute ("audioDeviceOutChans");
-
-    // Kept as they were, for a Kalibre that reads them (JUCE's MIDI lines).
-    midiLines.clear();
-    for (auto* c : xml.getChildWithTagNameIterator ("MIDIINPUT")) midiLines.push_back (*c);
-    midiOutputName = xml.getStringAttribute ("defaultMidiOutput");
-    midiOutputId = xml.getStringAttribute ("defaultMidiOutputDevice");
-
-    auto error = setAudioDeviceSetup (setup, true);
-    if (error.isNotEmpty() && selectDefaultDeviceOnFailure)
-        error = initialise (numInputChansNeeded, numOutputChansNeeded, nullptr, false);
-    return error;
-}
-
-void DeviceManager::insertDefaultDeviceNames (DeviceSetup& setup) const
-{
-    auto* type = getCurrentDeviceTypeObject();
-    if (type == nullptr) return;
-
-    enum class Direction { out, in };
-    // A pair that share a sample rate, if there is one: JUCE's way.
-    const auto devicesToTest = [&] (Direction dir)
-    {
-        const auto isInput = dir == Direction::in;
-        const auto& name = isInput ? setup.inputDeviceName : setup.outputDeviceName;
-        if (! name.isEmpty()) return std::vector<String> { name };
-        const auto needed = isInput ? numInputChansNeeded : numOutputChansNeeded;
-        auto names = needed > 0 ? type->getDeviceNames (isInput) : std::vector<String>();
-        moveTo (names, type->getDefaultDeviceIndex (isInput), 0);
-        return names;
-    };
-
-    std::map<std::pair<Direction, std::string>, std::vector<double>> ratesCache;
-    const auto supportedRates = [&] (Direction dir, const String& deviceName) -> const std::vector<double>&
-    {
-        const auto key = std::make_pair (dir, deviceName.toStdString());
-        if (auto it = ratesCache.find (key); it != ratesCache.end()) return it->second;
-        auto& entry = ratesCache[key];
-        if (auto temp = type->createDevice (dir == Direction::in ? String() : deviceName, dir == Direction::in ? deviceName : String()))
-            entry = temp->getAvailableSampleRates();
-        return entry;
-    };
-    const auto validate = [&] (const String& out, const String& in)
-    {
-        const auto& outRates = supportedRates (Direction::out, out);
-        const auto& inRates = supportedRates (Direction::in, in);
-        return std::any_of (inRates.begin(), inRates.end(), [&] (double r) { return std::find (outRates.begin(), outRates.end(), r) != outRates.end(); });
-    };
-
-    const auto outputsToTest = devicesToTest (Direction::out);
-    const auto inputsToTest = devicesToTest (Direction::in);
-    if (setup.outputDeviceName.isEmpty() && ! outputsToTest.empty()) setup.outputDeviceName = outputsToTest[0];
-    if (setup.inputDeviceName.isEmpty() && ! inputsToTest.empty()) setup.inputDeviceName = inputsToTest[0];
-    if (outputsToTest.size() < 2 && inputsToTest.size() < 2) return;
-
-    for (const auto& out : outputsToTest)
-        for (const auto& in : inputsToTest)
-            if (validate (out, in))
-            {
-                setup.outputDeviceName = out;
-                setup.inputDeviceName = in;
-                return;
-            }
-}
-
-std::unique_ptr<XmlElement> DeviceManager::createStateXml() const
-{
-    if (lastExplicitSettings != nullptr) return std::make_unique<XmlElement> (*lastExplicitSettings);
-    return {};
-}
-
-//==============================================================================
 void DeviceManager::scanDevicesIfNeeded()
 {
-    if (listNeedsScanning)
-    {
-        listNeedsScanning = false;
-        createDeviceTypesIfNeeded();
-        for (auto& t : availableDeviceTypes) t->scanForDevices();
-    }
+    if (! listNeedsScanning) return;
+    listNeedsScanning = false;
+    for (auto& t : availableDeviceTypes) t->scanForDevices();
 }
 
 DeviceType* DeviceManager::findType (const String& typeName)
@@ -451,15 +262,186 @@ DeviceType* DeviceManager::findType (const String& typeName)
     return nullptr;
 }
 
+// The first kind that lists either card.
 DeviceType* DeviceManager::findType (const String& inputName, const String& outputName)
 {
     scanDevicesIfNeeded();
     for (auto& t : availableDeviceTypes)
-        if ((inputName.isNotEmpty() && deviceListContains (t.get(), true, inputName))
-            || (outputName.isNotEmpty() && deviceListContains (t.get(), false, outputName)))
+        if ((inputName.isNotEmpty() && kindHas (t.get(), true, inputName))
+            || (outputName.isNotEmpty() && kindHas (t.get(), false, outputName)))
             return t.get();
     return nullptr;
 }
+
+// The kind chosen, or the first there is.
+DeviceType* DeviceManager::getCurrentDeviceTypeObject() const
+{
+    for (auto& t : availableDeviceTypes)
+        if (t->getTypeName() == currentDeviceType) return t.get();
+    return availableDeviceTypes.empty() ? nullptr : availableDeviceTypes.front().get();
+}
+
+// The kind chosen if it has cards (inputs asked first), otherwise the first that has.
+void DeviceManager::pickCurrentDeviceTypeWithDevices()
+{
+    const auto hasCards = [] (const DeviceType* t) { return ! t->getDeviceNames (true).empty() || ! t->getDeviceNames (false).empty(); };
+    if (auto* chosen = findType (currentDeviceType); chosen != nullptr && hasCards (chosen)) return;
+    for (auto& t : availableDeviceTypes)
+        if (hasCards (t.get()))
+        {
+            currentDeviceType = t->getTypeName();
+            return;
+        }
+}
+
+void DeviceManager::updateCurrentSetup()
+{
+    if (currentAudioDevice == nullptr) return;
+    currentSetup.sampleRate = currentAudioDevice->getCurrentSampleRate();
+    currentSetup.bufferSize = currentAudioDevice->getCurrentBufferSizeSamples();
+    currentSetup.inputChannels = currentAudioDevice->getActiveInputChannels();
+    currentSetup.outputChannels = currentAudioDevice->getActiveOutputChannels();
+}
+
+// A card unplugged: the saved choice tried again (the default where it fails), or the
+// default with the setup as it was.
+void DeviceManager::deviceListChanged()
+{
+    if (currentAudioDevice != nullptr)
+    {
+        const auto kind = currentAudioDevice->getTypeName();
+        const auto card = currentAudioDevice->getName();
+        bool stillThere = false;
+        for (auto& t : availableDeviceTypes)
+            if (t->getTypeName() == kind && (listsName (t->getDeviceNames (true), card) || listsName (t->getDeviceNames (false), card)))
+            {
+                stillThere = true;
+                break;
+            }
+        if (! stillThere)
+        {
+            closeAudioDevice();
+            const auto was = currentSetup;
+            if (auto saved = createStateXml()) initialiseFromXML (*saved, true, &was);
+            else initialiseDefault (&was);
+        }
+        updateCurrentSetup();
+    }
+    sendChangeMessage();
+}
+
+//==============================================================================
+// Starting
+
+String DeviceManager::initialise (int numInputChannelsNeeded, int numOutputChannelsNeeded,
+                                  const XmlElement* saved, bool selectDefaultDeviceOnFailure)
+{
+    scanDevicesIfNeeded();
+    pickCurrentDeviceTypeWithDevices();
+    numInputChansNeeded = numInputChannelsNeeded;
+    numOutputChansNeeded = numOutputChannelsNeeded;
+    if (saved != nullptr && saved->hasTagName ("DEVICESETUP"))
+        return initialiseFromXML (*saved, selectDefaultDeviceOnFailure, nullptr);
+    return initialiseDefault (nullptr);
+}
+
+String DeviceManager::initialiseDefault (const DeviceSetup* startingFrom)
+{
+    auto setup = startingFrom != nullptr ? *startingFrom : DeviceSetup();
+    insertDefaultDeviceNames (setup);
+    return setAudioDeviceSetup (setup, false);
+}
+
+// Audio.xml's choice: its cards (one name for both, or one each), its kind (where it has
+// none Kalibre knows, the kind that lists the cards, or the first), its rate and size, and
+// its channels ("11" where it names none, then the card's own).
+String DeviceManager::initialiseFromXML (const XmlElement& xml, bool selectDefaultDeviceOnFailure, const DeviceSetup* startingFrom)
+{
+    lastExplicitSettings = std::make_unique<XmlElement> (xml);
+    auto setup = startingFrom != nullptr ? *startingFrom : DeviceSetup();
+
+    const auto both = xml.getStringAttribute ("audioDeviceName");
+    setup.inputDeviceName = both.isNotEmpty() ? both : xml.getStringAttribute ("audioInputDeviceName");
+    setup.outputDeviceName = both.isNotEmpty() ? both : xml.getStringAttribute ("audioOutputDeviceName");
+
+    currentDeviceType = xml.getStringAttribute ("deviceType");
+    if (findType (currentDeviceType) == nullptr)
+    {
+        if (auto* type = findType (setup.inputDeviceName, setup.outputDeviceName)) currentDeviceType = type->getTypeName();
+        else if (! availableDeviceTypes.empty()) currentDeviceType = availableDeviceTypes.front()->getTypeName();
+    }
+
+    setup.bufferSize = xml.getIntAttribute ("audioDeviceBufferSize", setup.bufferSize);
+    setup.sampleRate = xml.getDoubleAttribute ("audioDeviceRate", setup.sampleRate);
+    setup.inputChannels = Channels::parse2 (xml.getStringAttribute ("audioDeviceInChans", "11"));
+    setup.outputChannels = Channels::parse2 (xml.getStringAttribute ("audioDeviceOutChans", "11"));
+    setup.useDefaultInputChannels = ! xml.hasAttribute ("audioDeviceInChans");
+    setup.useDefaultOutputChannels = ! xml.hasAttribute ("audioDeviceOutChans");
+
+    midiLines.clear();   // kept as they were, and written back
+    for (auto* line : xml.getChildWithTagNameIterator ("MIDIINPUT")) midiLines.push_back (*line);
+    midiOutputName = xml.getStringAttribute ("defaultMidiOutput");
+    midiOutputId = xml.getStringAttribute ("defaultMidiOutputDevice");
+
+    auto error = setAudioDeviceSetup (setup, true);
+    if (error.isNotEmpty() && selectDefaultDeviceOnFailure)
+        error = initialise (numInputChansNeeded, numOutputChansNeeded, nullptr, false);
+    return error;
+}
+
+// The cards a choice leaves unnamed: the kind's default first (outputs, then inputs, each
+// only where channels are needed), and where either side has several, the first pair that
+// share a sample rate. Each card's rates asked once.
+void DeviceManager::insertDefaultDeviceNames (DeviceSetup& setup) const
+{
+    auto* type = getCurrentDeviceTypeObject();
+    if (type == nullptr) return;
+
+    const auto candidates = [&] (bool isInput)
+    {
+        const auto& named = isInput ? setup.inputDeviceName : setup.outputDeviceName;
+        if (named.isNotEmpty()) return std::vector<String> { named };
+        auto names = (isInput ? numInputChansNeeded : numOutputChansNeeded) > 0 ? type->getDeviceNames (isInput) : std::vector<String>();
+        toFront (names, type->getDefaultDeviceIndex (isInput));
+        return names;
+    };
+    const auto outs = candidates (false);
+    const auto ins = candidates (true);
+    if (setup.outputDeviceName.isEmpty() && ! outs.empty()) setup.outputDeviceName = outs.front();
+    if (setup.inputDeviceName.isEmpty() && ! ins.empty()) setup.inputDeviceName = ins.front();
+    if (outs.size() < 2 && ins.size() < 2) return;
+
+    std::map<std::pair<bool, std::string>, std::vector<double>> asked;
+    const auto ratesOf = [&] (bool isInput, const String& card) -> const std::vector<double>&
+    {
+        const auto key = std::make_pair (isInput, card.toStdString());
+        if (const auto found = asked.find (key); found != asked.end()) return found->second;
+        auto& rates = asked[key];
+        if (auto device = isInput ? type->createDevice ({}, card) : type->createDevice (card, {}))
+            rates = device->getAvailableSampleRates();
+        return rates;
+    };
+    for (const auto& out : outs)
+        for (const auto& in : ins)
+        {
+            const auto& outRates = ratesOf (false, out);
+            const auto& inRates = ratesOf (true, in);
+            if (std::any_of (inRates.begin(), inRates.end(), [&] (double r) { return std::find (outRates.begin(), outRates.end(), r) != outRates.end(); }))
+            {
+                setup.outputDeviceName = out;
+                setup.inputDeviceName = in;
+                return;
+            }
+        }
+}
+
+std::unique_ptr<XmlElement> DeviceManager::createStateXml() const
+{
+    return lastExplicitSettings != nullptr ? std::make_unique<XmlElement> (*lastExplicitSettings) : nullptr;
+}
+
+//==============================================================================
+// Choosing
 
 void DeviceManager::deleteCurrentDevice()
 {
@@ -470,193 +452,131 @@ void DeviceManager::deleteCurrentDevice()
 
 void DeviceManager::setCurrentAudioDeviceType (const String& type, bool treatAsChosenDevice)
 {
+    if (type == currentDeviceType) return;
     for (size_t i = 0; i < availableDeviceTypes.size(); ++i)
-    {
-        if (availableDeviceTypes[i]->getTypeName() == type && currentDeviceType != type)
+        if (availableDeviceTypes[i]->getTypeName() == type)
         {
             if (currentAudioDevice != nullptr)
             {
                 closeAudioDevice();
-                Thread::sleep (1500);   // as JUCE: a moment for the system's devices to settle
+                Thread::sleep (1500);   // a moment for the system's cards to settle
             }
             currentDeviceType = type;
-            auto s = lastDeviceTypeConfigs[i];
-            insertDefaultDeviceNames (s);
-            setAudioDeviceSetup (s, treatAsChosenDevice);
+            auto setup = lastDeviceTypeConfigs[i];   // as this kind was left
+            insertDefaultDeviceNames (setup);
+            setAudioDeviceSetup (setup, treatAsChosenDevice);
             sendChangeMessage();
-            break;
+            return;
         }
-    }
 }
 
-DeviceType* DeviceManager::getCurrentDeviceTypeObject() const
+String DeviceManager::setAudioDeviceSetup (const DeviceSetup& wanted, bool treatAsChosenDevice)
 {
-    for (auto& t : availableDeviceTypes)
-        if (t->getTypeName() == currentDeviceType) return t.get();
-    return availableDeviceTypes.empty() ? nullptr : availableDeviceTypes.front().get();
-}
-
-namespace
-{
-void updateSetupChannels (DeviceSetup& setup, int defaultNumIns, int defaultNumOuts)
-{
-    const auto update = [] (const String& deviceName, Channels& channels, int defaultNum)
-    {
-        if (deviceName.isEmpty()) channels.clear();
-        else if (defaultNum != -1)
-        {
-            channels.clear();
-            channels.setRange (0, defaultNum, true);
-        }
-    };
-    update (setup.inputDeviceName, setup.inputChannels, setup.useDefaultInputChannels ? defaultNumIns : -1);
-    update (setup.outputDeviceName, setup.outputChannels, setup.useDefaultOutputChannels ? defaultNumOuts : -1);
-}
-} // namespace
-
-String DeviceManager::setAudioDeviceSetup (const DeviceSetup& newSetup, bool treatAsChosenDevice)
-{
-    if (newSetup != currentSetup) sendChangeMessage();
-    else if (currentAudioDevice != nullptr) return {};
+    if (wanted != currentSetup) sendChangeMessage();
+    else if (currentAudioDevice != nullptr) return {};   // already so
 
     stopDevice();
 
-    if (getCurrentDeviceTypeObject() == nullptr || (newSetup.inputDeviceName.isEmpty() && newSetup.outputDeviceName.isEmpty()))
+    const bool noCard = wanted.inputDeviceName.isEmpty() && wanted.outputDeviceName.isEmpty();
+    if (getCurrentDeviceTypeObject() == nullptr || noCard)
     {
         deleteCurrentDevice();
         if (treatAsChosenDevice) updateXml();
         return {};
     }
 
-    String error;
-    const auto needsNewDevice = currentSetup.inputDeviceName != newSetup.inputDeviceName
-                             || currentSetup.outputDeviceName != newSetup.outputDeviceName
-                             || currentAudioDevice == nullptr;
-    if (needsNewDevice)
-    {
-        deleteCurrentDevice();
-        scanDevicesIfNeeded();
-        auto* type = getCurrentDeviceTypeObject();
-        for (const auto isInput : { false, true })
-        {
-            const auto& name = isInput ? newSetup.inputDeviceName : newSetup.outputDeviceName;
-            if (name.isNotEmpty() && ! deviceListContains (type, isInput, name))
-                return "No such device: " + name;
-        }
-        currentAudioDevice = type->createDevice (newSetup.outputDeviceName, newSetup.inputDeviceName);
-        if (currentAudioDevice == nullptr)
-            error = "Can't open the audio device!\n\n"
-                    "This may be because another application is currently using the same device - "
-                    "if so, you should close any other applications and try again!";
-        else
-            error = currentAudioDevice->getLastError();
-        if (error.isNotEmpty())
-        {
-            deleteCurrentDevice();
-            return error;
-        }
-    }
+    const bool sameCards = currentAudioDevice != nullptr
+                        && currentSetup.inputDeviceName == wanted.inputDeviceName
+                        && currentSetup.outputDeviceName == wanted.outputDeviceName;
+    if (! sameCards)
+        if (const auto error = openCard (wanted); error.isNotEmpty()) return error;
 
-    currentSetup = newSetup;
-    if (! currentSetup.useDefaultInputChannels) numInputChansNeeded = currentSetup.inputChannels.countNumberOfSetBits();
-    if (! currentSetup.useDefaultOutputChannels) numOutputChansNeeded = currentSetup.outputChannels.countNumberOfSetBits();
-    updateSetupChannels (currentSetup, numInputChansNeeded, numOutputChansNeeded);
-
+    currentSetup = wanted;
+    chooseChannels();
     if (currentSetup.inputChannels.isZero() && currentSetup.outputChannels.isZero())
     {
         if (treatAsChosenDevice) updateXml();
         return {};
     }
 
-    const auto currentRate = currentAudioDevice->getCurrentSampleRate();
-    currentSetup.sampleRate = findNearestValue (currentAudioDevice->getAvailableSampleRates(),
-                                                currentSetup.sampleRate != 0 ? currentSetup.sampleRate : (currentRate > 0.0 ? currentRate : 44100.0));
-    const auto requestedBufferSize = currentSetup.bufferSize != 0 ? currentSetup.bufferSize : currentAudioDevice->getDefaultBufferSize();
-    const auto preBufferSize = findNearestValue (currentAudioDevice->getAvailableBufferSizes(), requestedBufferSize);
-
-    error = currentAudioDevice->open (currentSetup.inputChannels, currentSetup.outputChannels, currentSetup.sampleRate, preBufferSize);
-    if (error.isEmpty())
+    const auto error = startCard();
+    if (error.isNotEmpty())
     {
-        // A new rate can change the sizes the device has.
-        currentSetup.bufferSize = findNearestValue (currentAudioDevice->getAvailableBufferSizes(), requestedBufferSize);
-        if (preBufferSize != currentSetup.bufferSize)
-            error = currentAudioDevice->open (currentSetup.inputChannels, currentSetup.outputChannels, currentSetup.sampleRate, currentSetup.bufferSize);
-    }
-    if (error.isEmpty())
-    {
-        currentDeviceType = currentAudioDevice->getTypeName();
-        currentAudioDevice->start (handler.get());
-        error = currentAudioDevice->getLastError();
-    }
-    if (error.isEmpty())
-    {
-        updateCurrentSetup();
-        for (size_t i = 0; i < availableDeviceTypes.size(); ++i)
-            if (availableDeviceTypes[i]->getTypeName() == currentDeviceType)
-                lastDeviceTypeConfigs[i] = currentSetup;
-        if (treatAsChosenDevice) updateXml();
-    }
-    else
         deleteCurrentDevice();
+        return error;
+    }
+    updateCurrentSetup();
+    for (size_t i = 0; i < availableDeviceTypes.size(); ++i)
+        if (availableDeviceTypes[i]->getTypeName() == currentDeviceType)
+            lastDeviceTypeConfigs[i] = currentSetup;
+    if (treatAsChosenDevice) updateXml();
+    return {};
+}
+
+// The cards made afresh, each checked first (the output, then the input); the error, or
+// empty.
+String DeviceManager::openCard (const DeviceSetup& wanted)
+{
+    deleteCurrentDevice();
+    scanDevicesIfNeeded();
+    auto* type = getCurrentDeviceTypeObject();
+    if (wanted.outputDeviceName.isNotEmpty() && ! kindHas (type, false, wanted.outputDeviceName))
+        return "No such device: " + wanted.outputDeviceName;
+    if (wanted.inputDeviceName.isNotEmpty() && ! kindHas (type, true, wanted.inputDeviceName))
+        return "No such device: " + wanted.inputDeviceName;
+
+    currentAudioDevice = type->createDevice (wanted.outputDeviceName, wanted.inputDeviceName);
+    const auto error = currentAudioDevice == nullptr
+                     ? String ("Can't open the audio device!\n\n"
+                               "This may be because another application is currently using the same device - "
+                               "if so, you should close any other applications and try again!")
+                     : currentAudioDevice->getLastError();
+    if (error.isNotEmpty()) deleteCurrentDevice();
     return error;
 }
 
+// A choice's own channels count as what's needed from now on; where it uses the card's
+// own, that many are turned on.
+void DeviceManager::chooseChannels()
+{
+    if (! currentSetup.useDefaultInputChannels) numInputChansNeeded = currentSetup.inputChannels.countNumberOfSetBits();
+    if (! currentSetup.useDefaultOutputChannels) numOutputChansNeeded = currentSetup.outputChannels.countNumberOfSetBits();
+    defaultChannels (currentSetup.inputDeviceName, currentSetup.inputChannels, currentSetup.useDefaultInputChannels, numInputChansNeeded);
+    defaultChannels (currentSetup.outputDeviceName, currentSetup.outputChannels, currentSetup.useDefaultOutputChannels, numOutputChansNeeded);
+}
+
+// The card opened at the rate nearest the one asked (or its own, or 44.1 kHz) and the size
+// nearest the one asked (or its own), opened again where the rate changed the sizes it has,
+// then started. The error, or empty.
+String DeviceManager::startCard()
+{
+    auto& card = *currentAudioDevice;
+    const auto cardsRate = card.getCurrentSampleRate();
+    const auto rateAsked = currentSetup.sampleRate != 0 ? currentSetup.sampleRate : (cardsRate > 0.0 ? cardsRate : 44100.0);
+    currentSetup.sampleRate = nearest (card.getAvailableSampleRates(), rateAsked);
+    const auto sizeAsked = currentSetup.bufferSize != 0 ? currentSetup.bufferSize : card.getDefaultBufferSize();
+    const auto firstSize = nearest (card.getAvailableBufferSizes(), sizeAsked);
+
+    auto error = card.open (currentSetup.inputChannels, currentSetup.outputChannels, currentSetup.sampleRate, firstSize);
+    if (error.isNotEmpty()) return error;
+    currentSetup.bufferSize = nearest (card.getAvailableBufferSizes(), sizeAsked);
+    if (currentSetup.bufferSize != firstSize)
+    {
+        error = card.open (currentSetup.inputChannels, currentSetup.outputChannels, currentSetup.sampleRate, currentSetup.bufferSize);
+        if (error.isNotEmpty()) return error;
+    }
+    currentDeviceType = card.getTypeName();
+    card.start (feed.get());
+    return card.getLastError();
+}
+
+// The card stopped and the test sound let go of (outside the callbacks' lock).
 void DeviceManager::stopDevice()
 {
     if (currentAudioDevice != nullptr) currentAudioDevice->stop();
     std::vector<float> old;
     const std::lock_guard<std::recursive_mutex> sl (audioCallbackLock);
     std::swap (old, testSound);
-}
-
-void DeviceManager::playTestSound()
-{
-    {
-        std::vector<float> old;   // let go of outside the lock
-        {
-            const std::lock_guard<std::recursive_mutex> sl (audioCallbackLock);
-            std::swap (old, testSound);
-        }
-    }
-    testSoundPosition = 0;
-    if (currentAudioDevice == nullptr) return;
-
-    const auto sampleRate = currentAudioDevice->getCurrentSampleRate();
-    const auto length = (int) sampleRate;
-    const double phasePerSample = 6.283185307179586476925286766559 / (sampleRate / 440.0);
-    std::vector<float> sound ((size_t) length);
-    for (int i = 0; i < length; ++i) sound[(size_t) i] = 0.5f * (float) std::sin (i * phasePerSample);
-    // JUCE's applyGainRamp, twice: in over the first tenth, out over the last quarter.
-    const auto ramp = [&] (int start, int n, float gain, float end)
-    {
-        const auto increment = (end - gain) / (float) n;
-        for (int i = start; i < start + n; ++i) { sound[(size_t) i] *= gain; gain += increment; }
-    };
-    ramp (0, length / 10, 0.0f, 1.0f);
-    ramp (length - length / 4, length / 4, 1.0f, 0.0f);
-
-    const std::lock_guard<std::recursive_mutex> sl (audioCallbackLock);
-    std::swap (testSound, sound);
-}
-
-void DeviceManager::LevelMeter::updateLevel (const float* const* channelData, int numChannels, int numSamples) noexcept
-{
-    auto localLevel = level.load();
-    if (numChannels > 0)
-    {
-        for (int j = 0; j < numSamples; ++j)
-        {
-            float s = 0;
-            for (int i = 0; i < numChannels; ++i) s += std::abs (channelData[i][j]);
-            s /= (float) numChannels;
-            if (s > localLevel) localLevel = s;
-            else if (localLevel > 0.001f) localLevel *= 0.99992f;
-            else localLevel = 0;
-        }
-    }
-    else
-        localLevel = 0;
-    level = localLevel;
 }
 
 void DeviceManager::closeAudioDevice()
@@ -666,138 +586,199 @@ void DeviceManager::closeAudioDevice()
     loadMeasurer.reset();
 }
 
+// The card last chosen opened again, if it was closed (and one ever was opened).
 void DeviceManager::restartLastAudioDevice()
 {
-    if (currentAudioDevice == nullptr)
-    {
-        if (currentSetup.inputDeviceName.isEmpty() && currentSetup.outputDeviceName.isEmpty()) return;   // none opened yet
-        const auto s = currentSetup;
-        setAudioDeviceSetup (s, false);
-    }
+    if (currentAudioDevice != nullptr) return;
+    if (currentSetup.inputDeviceName.isEmpty() && currentSetup.outputDeviceName.isEmpty()) return;
+    const auto setup = currentSetup;
+    setAudioDeviceSetup (setup, false);
 }
 
+// What Audio.xml keeps: the kind and cards; with a card, its rate and size, and channels
+// where they were chosen; the MIDI lines it was read with.
 void DeviceManager::updateXml()
 {
-    lastExplicitSettings = std::make_unique<XmlElement> ("DEVICESETUP");
-    lastExplicitSettings->setAttribute ("deviceType", currentDeviceType);
-    lastExplicitSettings->setAttribute ("audioOutputDeviceName", currentSetup.outputDeviceName);
-    lastExplicitSettings->setAttribute ("audioInputDeviceName", currentSetup.inputDeviceName);
+    auto xml = std::make_unique<XmlElement> ("DEVICESETUP");
+    xml->setAttribute ("deviceType", currentDeviceType);
+    xml->setAttribute ("audioOutputDeviceName", currentSetup.outputDeviceName);
+    xml->setAttribute ("audioInputDeviceName", currentSetup.inputDeviceName);
     if (currentAudioDevice != nullptr)
     {
-        lastExplicitSettings->setAttribute ("audioDeviceRate", currentAudioDevice->getCurrentSampleRate());
-        lastExplicitSettings->setAttribute ("audioDeviceBufferSize", currentAudioDevice->getCurrentBufferSizeSamples());
-        if (! currentSetup.useDefaultInputChannels)
-            lastExplicitSettings->setAttribute ("audioDeviceInChans", currentSetup.inputChannels.toString2());
-        if (! currentSetup.useDefaultOutputChannels)
-            lastExplicitSettings->setAttribute ("audioDeviceOutChans", currentSetup.outputChannels.toString2());
+        xml->setAttribute ("audioDeviceRate", currentAudioDevice->getCurrentSampleRate());
+        xml->setAttribute ("audioDeviceBufferSize", currentAudioDevice->getCurrentBufferSizeSamples());
+        if (! currentSetup.useDefaultInputChannels) xml->setAttribute ("audioDeviceInChans", currentSetup.inputChannels.toString2());
+        if (! currentSetup.useDefaultOutputChannels) xml->setAttribute ("audioDeviceOutChans", currentSetup.outputChannels.toString2());
     }
-    for (auto& m : midiLines) lastExplicitSettings->addChildElement (new XmlElement (m));
+    for (auto& line : midiLines) xml->addChildElement (new XmlElement (line));
     if (midiOutputName.isNotEmpty() || midiOutputId.isNotEmpty())
     {
-        lastExplicitSettings->setAttribute ("defaultMidiOutput", midiOutputName);
-        lastExplicitSettings->setAttribute ("defaultMidiOutputDevice", midiOutputId);
+        xml->setAttribute ("defaultMidiOutput", midiOutputName);
+        xml->setAttribute ("defaultMidiOutputDevice", midiOutputId);
     }
+    lastExplicitSettings = std::move (xml);
 }
 
 //==============================================================================
-void DeviceManager::addAudioCallback (DeviceCallback* newCallback)
+// The test sound and levels
+
+void DeviceManager::playTestSound()
+{
+    {
+        std::vector<float> old;   // let go of outside the lock
+        const std::lock_guard<std::recursive_mutex> sl (audioCallbackLock);
+        std::swap (old, testSound);
+    }
+    testSoundPosition = 0;
+    if (currentAudioDevice == nullptr) return;
+
+    const auto rate = currentAudioDevice->getCurrentSampleRate();
+    const auto length = (int) rate;
+    const double step = 6.283185307179586476925286766559 / (rate / 440.0);
+    std::vector<float> sound ((size_t) length);
+    for (int i = 0; i < length; ++i) sound[(size_t) i] = 0.5f * (float) std::sin (i * step);
+
+    // A gain from `from` to `to` over n samples, each sample's a step on from the last's.
+    const auto fade = [&] (int start, int n, float from, float to)
+    {
+        const auto by = (to - from) / (float) n;
+        for (int i = start; i < start + n; ++i, from += by) sound[(size_t) i] *= from;
+    };
+    fade (0, length / 10, 0.0f, 1.0f);
+    fade (length - length / 4, length / 4, 1.0f, 0.0f);
+
+    const std::lock_guard<std::recursive_mutex> sl (audioCallbackLock);
+    std::swap (testSound, sound);
+}
+
+void DeviceManager::LevelMeter::updateLevel (const float* const* channels, int numChannels, int numSamples) noexcept
+{
+    if (numChannels <= 0)
+    {
+        level = 0;
+        return;
+    }
+    auto now = level.load();
+    for (int j = 0; j < numSamples; ++j)
+    {
+        float sum = 0;
+        for (int c = 0; c < numChannels; ++c) sum += std::abs (channels[c][j]);
+        const float mean = sum / (float) numChannels;
+        if (mean > now) now = mean;
+        else if (now > 0.001f) now *= 0.99992f;
+        else now = 0;
+    }
+    level = now;
+}
+
+int DeviceManager::getXRunCount() const noexcept
+{
+    const auto cards = currentAudioDevice != nullptr ? currentAudioDevice->getXRunCount() : -1;
+    return std::max (0, cards) + loadMeasurer.getXRunCount();
+}
+
+//==============================================================================
+// The callbacks
+
+void DeviceManager::addAudioCallback (DeviceCallback* callback)
 {
     {
         const std::lock_guard<std::recursive_mutex> sl (audioCallbackLock);
-        if (std::find (callbacks.begin(), callbacks.end(), newCallback) != callbacks.end()) return;
+        if (std::find (callbacks.begin(), callbacks.end(), callback) != callbacks.end()) return;
     }
-    if (currentAudioDevice != nullptr && newCallback != nullptr)
-        newCallback->audioDeviceAboutToStart (currentAudioDevice.get());
+    if (currentAudioDevice != nullptr && callback != nullptr) callback->audioDeviceAboutToStart (currentAudioDevice.get());
     const std::lock_guard<std::recursive_mutex> sl (audioCallbackLock);
-    callbacks.push_back (newCallback);
+    callbacks.push_back (callback);
 }
 
-void DeviceManager::removeAudioCallback (DeviceCallback* callbackToRemove)
+void DeviceManager::removeAudioCallback (DeviceCallback* callback)
 {
-    if (callbackToRemove == nullptr) return;
-    bool needsDeinitialising = currentAudioDevice != nullptr;
+    if (callback == nullptr) return;
+    const bool hadCard = currentAudioDevice != nullptr;
+    bool wasThere = false;
     {
         const std::lock_guard<std::recursive_mutex> sl (audioCallbackLock);
-        const auto it = std::find (callbacks.begin(), callbacks.end(), callbackToRemove);
-        needsDeinitialising = needsDeinitialising && it != callbacks.end();
-        if (it != callbacks.end()) callbacks.erase (it);
+        if (const auto it = std::find (callbacks.begin(), callbacks.end(), callback); it != callbacks.end())
+        {
+            callbacks.erase (it);
+            wasThere = true;
+        }
     }
-    if (needsDeinitialising) callbackToRemove->audioDeviceStopped();
+    if (wasThere && hadCard) callback->audioDeviceStopped();
 }
 
-void DeviceManager::audioDeviceIOCallbackInt (const float* const* ins, int numIns, float* const* outs, int numOuts, int numSamples)
+// One block: the first callback writes the outputs; each of the rest, last first, into
+// buffers of its own added to them. Then the test sound added, and the levels measured.
+void DeviceManager::playBlock (const float* const* ins, int numIns, float* const* outs, int numOuts, int numSamples)
 {
     const std::lock_guard<std::recursive_mutex> sl (audioCallbackLock);
-    if (inputLevelGetter.use_count() > 1) inputLevelGetter->updateLevel (ins, numIns, numSamples);   // only while watched, as JUCE's
-    if (! callbacks.empty())
+    if (inputLevelGetter.use_count() > 1) inputLevelGetter->updateLevel (ins, numIns, numSamples);
+
+    if (callbacks.empty())
+    {
+        for (int c = 0; c < numOuts; ++c)
+            if (outs[c] != nullptr) std::memset (outs[c], 0, (size_t) numSamples * sizeof (float));
+    }
+    else
     {
         LoadMeasurer::ScopedTimer timer (loadMeasurer, numSamples);
-        callbacks[0]->audioDeviceIOCallback (ins, numIns, outs, numOuts, numSamples);
+        callbacks.front()->audioDeviceIOCallback (ins, numIns, outs, numOuts, numSamples);
         if (callbacks.size() > 1)
         {
-            // The rest into a buffer of their own, added to the first's (made ready when the device
-            // started; grown here only if a block is longer than it said).
-            const auto chans = (size_t) std::max (1, numOuts);
-            if (tempBuffer.size() < chans) tempBuffer.resize (chans);
+            // Made ready when the card started; grown here only for a block longer than it said.
+            const auto channels = (size_t) std::max (1, numOuts);
+            const auto length = (size_t) std::max (1, numSamples);
+            if (tempBuffer.size() < channels) tempBuffer.resize (channels);
             tempChans.resize (tempBuffer.size());
             for (size_t c = 0; c < tempBuffer.size(); ++c)
             {
-                if ((int) tempBuffer[c].size() < std::max (1, numSamples)) tempBuffer[c].resize ((size_t) std::max (1, numSamples));
+                if (tempBuffer[c].size() < length) tempBuffer[c].resize (length);
                 tempChans[c] = tempBuffer[c].data();
             }
             for (size_t i = callbacks.size(); --i > 0;)
             {
                 callbacks[i]->audioDeviceIOCallback (ins, numIns, tempChans.data(), numOuts, numSamples);
-                for (int chan = 0; chan < numOuts; ++chan)
-                    if (auto* src = tempChans[(size_t) chan])
-                        if (auto* dst = outs[chan])
-                            for (int j = 0; j < numSamples; ++j) dst[j] += src[j];
+                for (int c = 0; c < numOuts; ++c)
+                    if (auto* to = outs[c])
+                        for (int j = 0; j < numSamples; ++j) to[j] += tempChans[(size_t) c][j];
             }
         }
     }
-    else
-        for (int i = 0; i < numOuts; ++i) std::memset (outs[i], 0, (size_t) numSamples * sizeof (float));
 
     if (! testSound.empty())
     {
         const auto n = std::min (numSamples, (int) testSound.size() - testSoundPosition);
-        const auto* src = testSound.data() + testSoundPosition;
-        for (int i = 0; i < numOuts; ++i)
-            if (auto* dst = outs[i])
-                for (int j = 0; j < n; ++j) dst[j] += src[j];
+        const auto* from = testSound.data() + testSoundPosition;
+        for (int c = 0; c < numOuts; ++c)
+            if (auto* to = outs[c])
+                for (int j = 0; j < n; ++j) to[j] += from[j];
         testSoundPosition += n;
-        if (testSoundPosition >= (int) testSound.size()) testSound.clear();   // kept, not let go of, on the audio thread
+        if (testSoundPosition >= (int) testSound.size()) testSound.clear();   // its room kept: nothing freed on the audio thread
     }
     if (outputLevelGetter.use_count() > 1) outputLevelGetter->updateLevel (outs, numOuts, numSamples);
 }
 
-void DeviceManager::audioDeviceAboutToStartInt (Device* device)
+void DeviceManager::deviceStarting (Device* device)
 {
     loadMeasurer.reset (device->getCurrentSampleRate(), device->getCurrentBufferSizeSamples());
     updateCurrentSetup();
     {
         const std::lock_guard<std::recursive_mutex> sl (audioCallbackLock);
-        const auto chans = (size_t) std::max (1, device->getActiveOutputChannels().countNumberOfSetBits());
-        const auto size = (size_t) std::max (1, device->getCurrentBufferSizeSamples());
-        tempBuffer.assign (chans, std::vector<float> (size));
-        tempChans.assign (chans, nullptr);
+        const auto channels = (size_t) std::max (1, device->getActiveOutputChannels().countNumberOfSetBits());
+        const auto length = (size_t) std::max (1, device->getCurrentBufferSizeSamples());
+        tempBuffer.assign (channels, std::vector<float> (length));
+        tempChans.assign (channels, nullptr);
         for (size_t i = callbacks.size(); i-- > 0;) callbacks[i]->audioDeviceAboutToStart (device);
     }
     sendChangeMessage();
 }
 
-void DeviceManager::audioDeviceStoppedInt()
+void DeviceManager::deviceStopped()
 {
     sendChangeMessage();
     const std::lock_guard<std::recursive_mutex> sl (audioCallbackLock);
     loadMeasurer.reset();
     for (size_t i = callbacks.size(); i-- > 0;) callbacks[i]->audioDeviceStopped();
-}
-
-int DeviceManager::getXRunCount() const noexcept
-{
-    const auto deviceXRuns = currentAudioDevice != nullptr ? currentAudioDevice->getXRunCount() : -1;
-    return std::max (0, deviceXRuns) + loadMeasurer.getXRunCount();
 }
 
 } // namespace kf::audio

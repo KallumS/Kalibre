@@ -1,19 +1,19 @@
 /*
     kf::audio's sound cards, as one shape: a kind of device (CoreAudio,
     ALSA, JACK, Windows Audio), a device of that kind, and what it calls for
-    each block (decision 0199, layer 7, piece 5b). docs/framework/device-manager.md
-    explains it with the device manager that keeps them.
+    each block (decision 0199, layer 7, piece 5b; written again for Kalibre,
+    0201). docs/framework/device-manager.md explains it with the device
+    manager that keeps them.
 
-    The calls are JUCE's AudioIODeviceType, AudioIODevice and
-    AudioIODeviceCallback, under the same names, so Kalibre's own devices
-    (kf::coreaudio, kf::alsa, kf::jack, kf::wasapi, given this shape in
-    Source/Engine/OwnAudioDevice.cpp) are kept by kf::audio::DeviceManager as
-    JUCE's device manager kept them. `Channels` is the part of JUCE's
-    BigInteger the devices used: which channels are on, written as JUCE
-    writes them in Audio.xml ("1011").
+    The names are the ones plug-in hosts and Kalibre's code have always called
+    them by (audioDeviceIOCallback, getActiveOutputChannels and the rest), so
+    Kalibre's own devices (kf::coreaudio, kf::alsa, kf::jack, kf::wasapi,
+    given this shape in Source/Engine/OwnAudioDevice.cpp) slot straight into
+    kf::audio::DeviceManager. `Channels` says which channels are on, written
+    in Audio.xml as a row of bits, the highest channel first ("1011").
 
-    No JUCE. Listing, opening and closing are for the message thread; a
-    device calls its callback on its own real-time thread.
+    Listing, opening and closing are for the message thread; a device calls
+    its callback on its own real-time thread.
 */
 
 #pragma once
@@ -29,7 +29,7 @@
 namespace kf::audio
 {
 
-// Which channels are on: JUCE's BigInteger as the devices used it.
+// Which channels are on, channel 0 first.
 class Channels
 {
 public:
@@ -43,8 +43,8 @@ public:
     int countNumberOfSetBits() const noexcept { return (int) std::count (bits.begin(), bits.end(), true); }
     int getHighestBit() const noexcept { return (int) bits.size() - 1; }   // -1 if none
 
-    // As JUCE's toString (2) and parseString (text, 2): the highest channel first,
-    // "0" when none; reading skips anything not a 0 or 1.
+    // As Audio.xml writes them: the highest channel first, "0" when none; reading
+    // skips anything not a 0 or 1.
     String toString2() const;
     static Channels parse2 (const String&);
 
@@ -58,12 +58,11 @@ private:
 
 class Device;
 
-// StringArray::appendNumbersToDuplicates (case kept): two cards with one name told
-// apart, " (1)", " (2)", the first numbered too if asked.
+// Two cards with one name told apart: the later ones " (2)", " (3)", and the first
+// " (1)" if asked (names that differ only in case aren't the same).
 void numberDuplicates (std::vector<String>& names, bool appendNumberToFirstInstance);
 
-// What a device calls (JUCE's AudioIODeviceCallback): each block on its own thread,
-// and when it starts, stops or fails.
+// What a device calls: each block on its own thread, and when it starts, stops or fails.
 class DeviceCallback
 {
 public:
@@ -74,7 +73,7 @@ public:
     virtual void audioDeviceError (const String&) {}
 };
 
-// One sound card (or a pair, outputs on one and inputs on another), as JUCE's AudioIODevice.
+// One sound card (or a pair, outputs on one and inputs on another).
 class Device
 {
 public:
@@ -115,7 +114,7 @@ protected:
     String name, typeName;
 };
 
-// A kind of device, and the devices of that kind (JUCE's AudioIODeviceType).
+// A kind of device, and the devices of that kind.
 class DeviceType
 {
 public:
@@ -151,8 +150,8 @@ private:
     std::vector<Listener*> listeners;
 };
 
-// How much of each block's time the callbacks took, smoothed (JUCE's AudioProcessLoadMeasurer).
-// The audio thread's calls only try the lock: they never wait.
+// How much of each block's time the callbacks took, smoothed: the CPU meter. The audio
+// thread's calls only try the lock: they never wait.
 class LoadMeasurer
 {
 public:

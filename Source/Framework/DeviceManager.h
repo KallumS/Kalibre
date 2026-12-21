@@ -1,23 +1,24 @@
 /*
     kf::audio::DeviceManager - which sound card Kalibre plays through, at what
     rate and buffer size, and who hears each block (decision 0199, layer 7,
-    piece 5b). docs/framework/device-manager.md explains it in full.
+    piece 5b; written again for Kalibre, 0201). docs/framework/device-manager.md
+    explains it in full.
 
-    JUCE's AudioDeviceManager's rules, call for call: the same choice of
-    device when nothing was saved (the first kind with devices, its default
-    pair that share a sample rate), the same rate and buffer size kept to the
-    nearest the device has, the same channels when none were chosen, the
-    same errors, the same Audio.xml (DEVICESETUP, its attributes JUCE's), the
-    same order of calls to a device and to the callbacks (several summed, a
-    block too long for the device cut into pieces), and the same load
-    measure. Proved against JUCE's with the same made-up devices on both
-    sides (Tests/App/TestOwnDeviceManager.cpp).
+    With nothing saved it picks the first kind that has devices and its
+    default output, with an input that can run at the same rate; it keeps the
+    rate and buffer size to the nearest the card has, turns on as many
+    channels as were asked for when none were chosen, writes the choice to
+    Audio.xml (DEVICESETUP, the attributes every Kalibre has written), calls
+    the callbacks for each block (several summed, a block longer than the card
+    said it would give cut into pieces) and measures their load. Each step,
+    call for call, is held to the answers kept in Tests/App/References, with
+    made-up cards (Tests/App/TestOwnDeviceManager.cpp).
 
     Not here: MIDI. Kalibre listens to every MIDI input itself
     (Source/Engine/OwnMidi.h); the MIDI lines a saved Audio.xml has are
     kept, unread, and written back.
 
-    No JUCE. Everything but the callbacks is for the message thread.
+    Everything but the callbacks is for the message thread.
 */
 
 #pragma once
@@ -34,7 +35,7 @@
 namespace kf::audio
 {
 
-// JUCE's AudioDeviceSetup.
+// A choice of card: its names, rate, buffer size and channels (0 for "the card's own").
 struct DeviceSetup
 {
     String outputDeviceName, inputDeviceName;
@@ -75,12 +76,12 @@ public:
     void removeAudioCallback (DeviceCallback*);
     double getCpuUsage() const { return loadMeasurer.getLoadAsProportion(); }
 
-    // A second of 440 Hz at half level, faded in and out, added to every output (the Audio
-    // tab's Test button), as JUCE's.
+    // A second of 440 Hz at half level, faded in over its first tenth and out over its
+    // last quarter, added to every output (the Audio tab's Test button).
     void playTestSound();
 
-    // How loud the inputs and outputs are now, smoothed, as JUCE's LevelMeter: only measured
-    // while someone holds one.
+    // How loud the inputs and outputs are now: each sample's level across the channels,
+    // held at peaks and let fall slowly. Only measured while someone holds one.
     class LevelMeter
     {
     public:
@@ -99,10 +100,10 @@ public:
 
     std::recursive_mutex& getAudioCallbackLock() noexcept { return audioCallbackLock; }
 
-    // As if a block came from the device now (tests): what the callbacks are given.
-    class Handler;
-
 private:
+    // Between the card and the manager: each block, cut to the size the card said.
+    class Feed;
+
     std::vector<std::unique_ptr<DeviceType>> availableDeviceTypes;
     std::vector<DeviceSetup> lastDeviceTypeConfigs;
     DeviceSetup currentSetup;
@@ -121,23 +122,25 @@ private:
     std::vector<float> testSound;
     int testSoundPosition = 0;
     std::shared_ptr<LevelMeter> inputLevelGetter = std::make_shared<LevelMeter>(), outputLevelGetter = std::make_shared<LevelMeter>();
-    std::unique_ptr<Handler> handler;
+    std::unique_ptr<Feed> feed;
 
-    friend class Handler;
-    void audioDeviceIOCallbackInt (const float* const* ins, int numIns, float* const* outs, int numOuts, int numSamples);
-    void audioDeviceAboutToStartInt (Device*);
-    void audioDeviceStoppedInt();
-    void audioDeviceListChanged();
+    friend class Feed;
+    void playBlock (const float* const* ins, int numIns, float* const* outs, int numOuts, int numSamples);
+    void deviceStarting (Device*);
+    void deviceStopped();
+    void deviceListChanged();
 
+    String openCard (const DeviceSetup&);
+    void chooseChannels();
+    String startCard();
     void stopDevice();
     void updateXml();
     void updateCurrentSetup();
-    void createDeviceTypesIfNeeded();
     void scanDevicesIfNeeded();
     void deleteCurrentDevice();
     void insertDefaultDeviceNames (DeviceSetup&) const;
-    String initialiseDefault (const DeviceSetup* preferredSetupOptions);
-    String initialiseFromXML (const XmlElement&, bool selectDefaultDeviceOnFailure, const DeviceSetup* preferredSetupOptions);
+    String initialiseDefault (const DeviceSetup* startingFrom);
+    String initialiseFromXML (const XmlElement&, bool selectDefaultDeviceOnFailure, const DeviceSetup* startingFrom);
     DeviceType* findType (const String& inputName, const String& outputName);
     DeviceType* findType (const String& typeName);
     void pickCurrentDeviceTypeWithDevices();

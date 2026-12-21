@@ -152,3 +152,4 @@ when channels were chosen by hand.
   manager's and the Audio tab's a file per system; the Audio tab's MIDI
   list kept by its place alone, what's below it placed from its bottom (its
   height is the machine's MIDI ports); proved by four breaks.
+- 21 December 2026 (0201): `DeviceManager.cpp` written again for Kalibre, not after JUCE's code, and the comments of `AudioDevice.h` and `DeviceManager.h` with it: choosing a card in steps of its own (`openCard`, `chooseChannels`, `startCard`), each asking the card the same things in the same order as before; the feed between card and manager `Feed`. The four tests with made-up cards pass unchanged.
