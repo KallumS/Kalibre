@@ -1,27 +1,21 @@
 /*
-    kf's archives - zip files read and written, and zlib's compression, in
-    place of JUCE's ZipFile, ZipFile::Builder, GZIPCompressorOutputStream and
-    GZIPDecompressorInputStream (stage 6, decision 0199, layer 6, piece 4).
+    kf's archives - zip files read and written, and zlib's compression (stage
+    6, decision 0199, layer 6, piece 4; written again for Kalibre, 0201).
     docs/framework/zip.md explains them.
 
     Kalibre writes zips (Archive Project, a DAWproject) and reads them (a
     DAWproject, a zipped MusicXML score); and squeezes a Falcon patch's XML
-    as Falcon does (zlib's own format). These do it as JUCE's did, step for
-    step: the same headers, flags, dates (the computer's own time, to two
-    seconds, as zip keeps them) and entry order; each entry squeezed by the
-    same zlib (1.4 since 21 December; JUCE carried 1.3.2, which squeezed the same; built as Kalibre's own with
-    zlib's "z_" names so the two never meet), at the same level, in the
-    same 4 KB pieces, so a zip Kalibre writes is JUCE's to the byte. Read
-    as JUCE read them: the central directory found from the end (up to 1 MB
-    back), names as UTF-8, a compressed entry inflated as it's read.
+    as Falcon does (zlib's own format). A zip Kalibre writes is the same to
+    the byte as before: the same headers, flags, dates (the computer's own
+    time, to two seconds, as zip keeps them) and entry order; each entry
+    squeezed by zlib (1.4, Kalibre's own copy with zlib's "z_" names) at the
+    same level, called the same way, fed the same 4 KB pieces. Read with the
+    central directory found from the end (up to 1 MB back), names as UTF-8,
+    a compressed entry inflated as it's read; an entry broken partway gives
+    every byte inflated before the break.
 
-    Unlike JUCE's, an entry broken partway gives every byte inflated before
-    the break (JUCE's lost the last piece read); zips that aren't broken
-    read the same.
-
-    Proved against JUCE's in Tests/App/TestOwnStreams.cpp. No JUCE (only the
-    zlib it carries, until layer 7 makes that Kalibre's own copy). Not for the
-    audio thread.
+    Held to the answers kept from JUCE's zips in Tests/App/TestOwnStreams.cpp.
+    Not for the audio thread.
 */
 
 #pragma once
@@ -91,7 +85,7 @@ private:
     std::unique_ptr<Helper> helper;
 };
 
-// zlib's whole: bytes squeezed (JUCE's GZIPCompressorOutputStream written to once), and
+// zlib's whole: bytes squeezed (a GZIPCompressorOutputStream written to once), and
 // unsqueezed (at most `most` bytes, if it's not -1). False if they weren't all there.
 namespace zlib
 {
@@ -137,7 +131,7 @@ public:
         Builder();
         ~Builder();
         // A file on the disk, read when written (its own date); squeezed at a level from 1
-        // to 9, or 0 to store it as it is. A link is kept as a link, as JUCE's.
+        // to 9, or 0 to store it as it is. A link is kept as a link.
         void addFile (const File& file, int compressionLevel, const String& storedPathName = {});
         void addEntry (std::string bytes, int compressionLevel, const String& storedPathName, Time fileModificationTime);
         // Every entry, then the directory; false (part written) if a file couldn't be read.

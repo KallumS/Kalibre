@@ -123,3 +123,6 @@ None yet: the same zlib as JUCE's.
 - 15 December 2026: made (0199, layer 6, its fourth piece), and Kalibre's
   own zips moved onto it: File > Archive, DAWproject, `.mxl`, Falcon
   patches.
+- 21 December 2026 (0201): `Zip.cpp` written again for Kalibre, not after
+  JUCE's code (zlib called the same way, so the bytes are the same); its
+  tests and the archive, MusicXML and DAWproject tests pass unchanged.
