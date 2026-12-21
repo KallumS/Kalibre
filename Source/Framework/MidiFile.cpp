@@ -1,7 +1,8 @@
 /*
-    kf::midi::Sequence and MidiFile - JUCE's MidiMessageSequence and MidiFile
-    (juce_MidiMessageSequence.cpp, juce_MidiFile.cpp, JUCE 9.0.5), each rule
-    kept as JUCE has it. docs/framework/midi-file.md.
+    kf::midi::Sequence and MidiFile (docs/framework/midi-file.md), written for
+    Kalibre (decision 0201) from the Standard MIDI File specification and what
+    MidiFile.h says each call does; held to the answers kept in
+    Tests/App/References/sound-types (Tests/App/TestOwnSoundTypes.cpp).
 */
 
 #include "MidiFile.h"
@@ -9,25 +10,22 @@
 #include "Maths.h"
 
 #include <algorithm>
-#include <iterator>
 #include <optional>
 
 namespace kf::midi
 {
 
 //==============================================================================
+// Sequence
+
 Sequence::Sequence (const Sequence& other)
 {
     list.reserve (other.list.size());
-    for (auto* e : other.list)
-        list.push_back (new MidiEventHolder (e->message));
-
+    for (const auto* e : other.list) list.push_back (new MidiEventHolder (e->message));
+    // The same pairs, by position.
     for (int i = 0; i < (int) list.size(); ++i)
-    {
-        const auto noteOffIndex = other.getIndexOfMatchingKeyUp (i);
-        if (noteOffIndex >= 0)
-            list[(size_t) i]->noteOffObject = list[(size_t) noteOffIndex];
-    }
+        if (const int off = other.getIndexOfMatchingKeyUp (i); off >= 0)
+            list[(size_t) i]->noteOffObject = list[(size_t) off];
 }
 
 Sequence& Sequence::operator= (const Sequence& other)
@@ -39,127 +37,103 @@ Sequence& Sequence::operator= (const Sequence& other)
 
 void Sequence::clear()
 {
-    for (auto* e : list)
-        delete e;
+    for (auto* e : list) delete e;
     list.clear();
 }
 
+// Deleted, and forgotten by any note-on that pointed at it.
 void Sequence::remove (int index)
 {
-    // JUCE leaves a note-on pointing at a deleted note-off (its time then read from freed
-    // memory); Kalibre's forgets it, so the note-on has no note-off, as one never matched.
-    auto* gone = list[(size_t) index];
+    MidiEventHolder* const gone = list[(size_t) index];
     for (auto* e : list)
-        if (e->noteOffObject == gone)
-            e->noteOffObject = nullptr;
-    delete gone;
+        if (e->noteOffObject == gone) e->noteOffObject = nullptr;
     list.erase (list.begin() + index);
+    delete gone;
 }
 
 Sequence::MidiEventHolder* Sequence::getEventPointer (int index) const noexcept
 {
-    return index >= 0 && index < (int) list.size() ? list[(size_t) index] : nullptr;
+    return index >= 0 && index < getNumEvents() ? list[(size_t) index] : nullptr;
 }
 
 double Sequence::getTimeOfMatchingKeyUp (int index) const noexcept
 {
-    if (auto* meh = getEventPointer (index))
-        if (auto* noteOff = meh->noteOffObject)
-            return noteOff->message.getTimeStamp();
-    return 0;
+    const auto* e = getEventPointer (index);
+    return e != nullptr && e->noteOffObject != nullptr ? e->noteOffObject->message.getTimeStamp() : 0.0;
 }
 
+// Its note-off's place, looked for from the note-on on.
 int Sequence::getIndexOfMatchingKeyUp (int index) const noexcept
 {
-    if (auto* meh = getEventPointer (index))
-        if (auto* noteOff = meh->noteOffObject)
-            for (int i = index; i < (int) list.size(); ++i)
-                if (list[(size_t) i] == noteOff)
-                    return i;
-    return -1;
+    const auto* e = getEventPointer (index);
+    if (e == nullptr || e->noteOffObject == nullptr) return -1;
+    const auto found = std::find (list.begin() + index, list.end(), e->noteOffObject);
+    return found == list.end() ? -1 : (int) (found - list.begin());
 }
 
 int Sequence::getIndexOf (const MidiEventHolder* event) const noexcept
 {
-    const auto it = std::find (list.begin(), list.end(), event);
-    return it == list.end() ? -1 : (int) (it - list.begin());
+    const auto found = std::find (list.begin(), list.end(), event);
+    return found == list.end() ? -1 : (int) (found - list.begin());
 }
 
-int Sequence::getNextIndexAtTime (double timeStamp) const noexcept
+int Sequence::getNextIndexAtTime (double t) const noexcept
 {
-    int i = 0;
-    for (; i < (int) list.size(); ++i)
-        if (list[(size_t) i]->message.getTimeStamp() >= timeStamp)
-            break;
-    return i;
+    const auto found = std::find_if (list.begin(), list.end(), [t] (const MidiEventHolder* e) { return e->message.getTimeStamp() >= t; });
+    return (int) (found - list.begin());
 }
-
-double Sequence::getStartTime() const noexcept { return getEventTime (0); }
-double Sequence::getEndTime() const noexcept { return getEventTime ((int) list.size() - 1); }
 
 double Sequence::getEventTime (int index) const noexcept
 {
-    if (auto* meh = getEventPointer (index))
-        return meh->message.getTimeStamp();
-    return 0;
+    const auto* e = getEventPointer (index);
+    return e != nullptr ? e->message.getTimeStamp() : 0.0;
 }
 
-Sequence::MidiEventHolder* Sequence::addEvent (MidiEventHolder* newEvent, double timeAdjustment)
+double Sequence::getStartTime() const noexcept { return getEventTime (0); }
+double Sequence::getEndTime() const noexcept   { return getEventTime (getNumEvents() - 1); }
+
+// After every event at its time or earlier.
+Sequence::MidiEventHolder* Sequence::addEvent (MidiEventHolder* added, double timeAdjustment)
 {
-    newEvent->message.addToTimeStamp (timeAdjustment);
-    const auto time = newEvent->message.getTimeStamp();
-    int i = (int) list.size();
-
-    while (--i >= 0)
-        if (list[(size_t) i]->message.getTimeStamp() <= time)
-            break;
-
-    list.insert (list.begin() + (i + 1), newEvent);
-    return newEvent;
+    added->message.addToTimeStamp (timeAdjustment);
+    const double t = added->message.getTimeStamp();
+    auto place = list.end();
+    while (place != list.begin() && (*(place - 1))->message.getTimeStamp() > t) --place;
+    list.insert (place, added);
+    return added;
 }
 
-Sequence::MidiEventHolder* Sequence::addEvent (const Message& newMessage, double timeAdjustment)
-{
-    return addEvent (new MidiEventHolder (newMessage), timeAdjustment);
-}
-
-Sequence::MidiEventHolder* Sequence::addEvent (Message&& newMessage, double timeAdjustment)
-{
-    return addEvent (new MidiEventHolder (std::move (newMessage)), timeAdjustment);
-}
+Sequence::MidiEventHolder* Sequence::addEvent (const Message& m, double timeAdjustment) { return addEvent (new MidiEventHolder (m), timeAdjustment); }
+Sequence::MidiEventHolder* Sequence::addEvent (Message&& m, double timeAdjustment)      { return addEvent (new MidiEventHolder (std::move (m)), timeAdjustment); }
 
 void Sequence::deleteEvent (int index, bool deleteMatchingNoteUp)
 {
-    if (index >= 0 && index < (int) list.size())
-    {
-        if (deleteMatchingNoteUp)
-            deleteEvent (getIndexOfMatchingKeyUp (index), false);
-        remove (index);
-    }
+    if (getEventPointer (index) == nullptr) return;
+    if (deleteMatchingNoteUp) deleteEvent (getIndexOfMatchingKeyUp (index), false);
+    remove (index);
 }
 
 void Sequence::addSequence (const Sequence& other, double timeAdjustment)
 {
-    for (auto* m : other)
+    for (const auto* e : other.list)
     {
-        auto* newOne = new MidiEventHolder (m->message);
-        newOne->message.addToTimeStamp (timeAdjustment);
-        list.push_back (newOne);
+        auto* copy = new MidiEventHolder (e->message);
+        copy->message.addToTimeStamp (timeAdjustment);
+        list.push_back (copy);
     }
     sort();
 }
 
+// Those that land from firstAllowableTime up to (not at) endOfAllowableDestTimes.
 void Sequence::addSequence (const Sequence& other, double timeAdjustment, double firstAllowableTime, double endOfAllowableDestTimes)
 {
-    for (auto* m : other)
+    for (const auto* e : other.list)
     {
-        const auto t = m->message.getTimeStamp() + timeAdjustment;
-        if (t >= firstAllowableTime && t < endOfAllowableDestTimes)
-        {
-            auto* newOne = new MidiEventHolder (m->message);
-            newOne->message.setTimeStamp (t);
-            list.push_back (newOne);
-        }
+        const double t = e->message.getTimeStamp() + timeAdjustment;
+        if (t < firstAllowableTime || t >= endOfAllowableDestTimes) continue;
+        auto* copy = new MidiEventHolder (e->message);
+        copy->message.setTimeStamp (t);
+        list.push_back (copy);
     }
     sort();
 }
@@ -167,47 +141,36 @@ void Sequence::addSequence (const Sequence& other, double timeAdjustment, double
 void Sequence::sort() noexcept
 {
     std::stable_sort (list.begin(), list.end(), [] (const MidiEventHolder* a, const MidiEventHolder* b)
-    {
-        return a->message.getTimeStamp() < b->message.getTimeStamp();
-    });
+                      { return a->message.getTimeStamp() < b->message.getTimeStamp(); });
 }
 
+// Each note-on's note-off: the first later event of its note and channel that ends a note.
+// Where the note starts again first, a note-off is made there, at that moment, for it.
 void Sequence::updateMatchedPairs() noexcept
 {
-    for (int i = 0; i < (int) list.size(); ++i)
+    for (size_t i = 0; i < list.size(); ++i)
     {
-        auto* meh = list[(size_t) i];
-        auto& m1 = meh->message;
+        auto* on = list[i];
+        if (! on->message.isNoteOn()) continue;
+        on->noteOffObject = nullptr;
+        const int note = on->message.getNoteNumber(), channel = on->message.getChannel();
 
-        if (m1.isNoteOn())
+        for (size_t j = i + 1; j < list.size(); ++j)
         {
-            meh->noteOffObject = nullptr;
-            const auto note = m1.getNoteNumber();
-            const auto chan = m1.getChannel();
-            const auto len = (int) list.size();
-
-            for (int j = i + 1; j < len; ++j)
+            const Message& later = list[j]->message;
+            if (later.getNoteNumber() != note || later.getChannel() != channel) continue;
+            if (later.isNoteOff())
             {
-                auto* meh2 = list[(size_t) j];
-                auto& m = meh2->message;
-
-                if (m.getNoteNumber() == note && m.getChannel() == chan)
-                {
-                    if (m.isNoteOff())
-                    {
-                        meh->noteOffObject = meh2;
-                        break;
-                    }
-
-                    if (m.isNoteOn())
-                    {
-                        auto* newEvent = new MidiEventHolder (Message::noteOff (chan, note));
-                        list.insert (list.begin() + j, newEvent);
-                        newEvent->message.setTimeStamp (m.getTimeStamp());
-                        meh->noteOffObject = newEvent;
-                        break;
-                    }
-                }
+                on->noteOffObject = list[j];
+                break;
+            }
+            if (later.isNoteOn())
+            {
+                auto* made = new MidiEventHolder (Message::noteOff (channel, note));
+                made->message.setTimeStamp (later.getTimeStamp());
+                list.insert (list.begin() + (std::ptrdiff_t) j, made);
+                on->noteOffObject = made;
+                break;
             }
         }
     }
@@ -215,448 +178,350 @@ void Sequence::updateMatchedPairs() noexcept
 
 void Sequence::addTimeToMessages (double delta) noexcept
 {
-    if (! kf::approximatelyEqual (delta, 0.0))
-        for (auto* m : list)
-            m->message.addToTimeStamp (delta);
+    if (kf::approximatelyEqual (delta, 0.0)) return;
+    for (auto* e : list) e->message.addToTimeStamp (delta);
 }
 
-void Sequence::extractMidiChannelMessages (int channel, Sequence& dest, bool alsoIncludeMetaEvents) const
+void Sequence::extractMidiChannelMessages (int channel, Sequence& into, bool alsoIncludeMetaEvents) const
 {
-    for (auto* meh : list)
-        if (meh->message.isForChannel (channel) || (alsoIncludeMetaEvents && meh->message.isMetaEvent()))
-            dest.addEvent (meh->message);
+    for (const auto* e : list)
+        if (e->message.isForChannel (channel) || (alsoIncludeMetaEvents && e->message.isMetaEvent()))
+            into.addEvent (e->message);
 }
 
-void Sequence::extractSysExMessages (Sequence& dest) const
+void Sequence::extractSysExMessages (Sequence& into) const
 {
-    for (auto* meh : list)
-        if (meh->message.isSysEx())
-            dest.addEvent (meh->message);
+    for (const auto* e : list)
+        if (e->message.isSysEx()) into.addEvent (e->message);
 }
 
 void Sequence::deleteMidiChannelMessages (int channel)
 {
-    for (int i = (int) list.size(); --i >= 0;)
-        if (list[(size_t) i]->message.isForChannel (channel))
-            remove (i);
+    for (int i = getNumEvents() - 1; i >= 0; --i)
+        if (list[(size_t) i]->message.isForChannel (channel)) remove (i);
 }
 
 void Sequence::deleteSysExMessages()
 {
-    for (int i = (int) list.size(); --i >= 0;)
-        if (list[(size_t) i]->message.isSysEx())
-            remove (i);
+    for (int i = getNumEvents() - 1; i >= 0; --i)
+        if (list[(size_t) i]->message.isSysEx()) remove (i);
 }
 
 //==============================================================================
+// Reading and writing a file
+
 namespace
 {
-    constexpr std::uint32_t bigEndian (const char* four)
-    {
-        return ((std::uint32_t) (std::uint8_t) four[0] << 24) | ((std::uint32_t) (std::uint8_t) four[1] << 16)
-             | ((std::uint32_t) (std::uint8_t) four[2] << 8) | (std::uint32_t) (std::uint8_t) four[3];
-    }
+constexpr std::uint32_t tag (const char (&name)[5])
+{
+    return (std::uint32_t) (std::uint8_t) name[0] << 24 | (std::uint32_t) (std::uint8_t) name[1] << 16
+         | (std::uint32_t) (std::uint8_t) name[2] << 8 | (std::uint32_t) (std::uint8_t) name[3];
+}
 
-    void writeVariableLengthInt (OutputStream& out, std::uint32_t v)
-    {
-        auto buffer = v & 0x7f;
-        while ((v >>= 7) != 0)
-        {
-            buffer <<= 8;
-            buffer |= ((v & 0x7f) | 0x80);
-        }
-        for (;;)
-        {
-            out.writeByte ((char) buffer);
-            if (buffer & 0x80)
-                buffer >>= 8;
-            else
-                break;
-        }
-    }
+// Big-endian numbers off the front of what's left of the file.
+struct Reader
+{
+    const std::uint8_t* at;
+    std::size_t left;
 
-    std::optional<std::uint32_t> read32 (const std::uint8_t*& data, std::size_t& remaining)
+    std::optional<std::uint32_t> u32()
     {
-        if (remaining < 4)
-            return {};
-        const auto v = bigEndian (reinterpret_cast<const char*> (data));
-        data += 4;
-        remaining -= 4;
+        if (left < 4) return std::nullopt;
+        const std::uint32_t v = (std::uint32_t) at[0] << 24 | (std::uint32_t) at[1] << 16 | (std::uint32_t) at[2] << 8 | at[3];
+        at += 4;
+        left -= 4;
         return v;
     }
-
-    std::optional<std::uint16_t> read16 (const std::uint8_t*& data, std::size_t& remaining)
+    std::optional<std::uint16_t> u16()
     {
-        if (remaining < 2)
-            return {};
-        const auto v = (std::uint16_t) ((data[0] << 8) | data[1]);
-        data += 2;
-        remaining -= 2;
+        if (left < 2) return std::nullopt;
+        const auto v = (std::uint16_t) (at[0] << 8 | at[1]);
+        at += 2;
+        left -= 2;
         return v;
     }
+};
 
-    struct HeaderDetails
+// Seven bits a byte, the first byte the highest, each but the last marked with its top bit.
+void writeVariableLength (OutputStream& out, std::uint32_t value)
+{
+    std::uint8_t groups[5];
+    int n = 0;
+    do { groups[n++] = (std::uint8_t) (value & 0x7f); value >>= 7; } while (value != 0);
+    while (--n > 0) out.writeByte ((char) (groups[n] | 0x80));
+    out.writeByte ((char) groups[0]);
+}
+
+struct Header
+{
+    short fileType = 0, tracks = 0, timeFormat = 0;
+};
+
+// "MThd" (or a RIFF file with it in its first eight words after "RIFF"), its length (no
+// more than is left), the file type (0, 1 or 2; type 0 with one track), the tracks, the time format.
+std::optional<Header> readHeader (Reader& r)
+{
+    auto word = r.u32();
+    if (! word) return std::nullopt;
+    if (*word == tag ("RIFF"))
     {
-        std::size_t bytesRead = 0;
-        short timeFormat = 0, fileType = 0, numberOfTracks = 0;
-    };
-
-    std::optional<HeaderDetails> parseMidiHeader (const std::uint8_t* const initialData, const std::size_t maxSize)
-    {
-        auto* data = initialData;
-        auto remaining = maxSize;
-        auto ch = read32 (data, remaining);
-        if (! ch)
-            return {};
-
-        if (*ch != bigEndian ("MThd"))
-        {
-            bool ok = false;
-            if (*ch == bigEndian ("RIFF"))
-            {
-                for (int i = 0; i < 8; ++i)
-                {
-                    ch = read32 (data, remaining);
-                    if (! ch)
-                        return {};
-                    if (*ch == bigEndian ("MThd"))
-                    {
-                        ok = true;
-                        break;
-                    }
-                }
-            }
-            if (! ok)
-                return {};
-        }
-
-        const auto bytesRemaining = read32 (data, remaining);
-        if (! bytesRemaining || *bytesRemaining > remaining)
-            return {};
-        const auto fileType = read16 (data, remaining);
-        if (! fileType || 2 < *fileType)
-            return {};
-        const auto numTracks = read16 (data, remaining);
-        if (! numTracks || (*fileType == 0 && *numTracks != 1))
-            return {};
-        const auto timeFormat = read16 (data, remaining);
-        if (! timeFormat)
-            return {};
-
-        HeaderDetails result;
-        result.fileType = (short) *fileType;
-        result.timeFormat = (short) *timeFormat;
-        result.numberOfTracks = (short) *numTracks;
-        result.bytesRead = maxSize - remaining;
-        return result;
+        for (int n = 0; n < 8 && word != tag ("MThd"); ++n)
+            if (! (word = r.u32())) return std::nullopt;
     }
+    if (*word != tag ("MThd")) return std::nullopt;
 
-    double convertTicksToSeconds (double time, const Sequence& tempoEvents, int timeFormat)
+    const auto length = r.u32();
+    if (! length || *length > r.left) return std::nullopt;
+    const auto type = r.u16();
+    if (! type || *type > 2) return std::nullopt;
+    const auto tracks = r.u16();
+    if (! tracks || (*type == 0 && *tracks != 1)) return std::nullopt;
+    const auto format = r.u16();
+    if (! format) return std::nullopt;
+    return Header { (short) *type, (short) *tracks, (short) *format };
+}
+
+// One track's events, each at its time in ticks, running status carried on.
+Sequence eventsOf (const std::uint8_t* at, int left)
+{
+    Sequence events;
+    double ticks = 0;
+    std::uint8_t runningStatus = 0;
+    while (left > 0)
     {
-        if (timeFormat < 0)
-            return time / (-(timeFormat >> 8) * (timeFormat & 0xff));
+        const auto delta = Message::readVariableLengthValue (at, left);
+        if (! delta.isValid()) break;
+        at += delta.bytesUsed;
+        left -= delta.bytesUsed;
+        ticks += delta.value;
+        if (left <= 0) break;
 
-        double lastTime = 0, correctedTime = 0;
-        const auto tickLen = 1.0 / (timeFormat & 0x7fff);
-        auto secsPerTick = 0.5 * tickLen;
-        const auto numEvents = tempoEvents.getNumEvents();
-
-        for (int i = 0; i < numEvents; ++i)
-        {
-            auto& m = tempoEvents.getEventPointer (i)->message;
-            const auto eventTime = m.getTimeStamp();
-            if (eventTime >= time)
-                break;
-
-            correctedTime += (eventTime - lastTime) * secsPerTick;
-            lastTime = eventTime;
-
-            if (m.isTempoMetaEvent())
-                secsPerTick = tickLen * m.getTempoSecondsPerQuarterNote();
-
-            while (i + 1 < numEvents)
-            {
-                auto& m2 = tempoEvents.getEventPointer (i + 1)->message;
-                if (! kf::approximatelyEqual (m2.getTimeStamp(), eventTime))
-                    break;
-                if (m2.isTempoMetaEvent())
-                    secsPerTick = tickLen * m2.getTempoSecondsPerQuarterNote();
-                ++i;
-            }
-        }
-
-        return correctedTime + (time - lastTime) * secsPerTick;
+        int used = 0;
+        const Message m (at, left, used, runningStatus, ticks);
+        if (used <= 0) break;
+        at += used;
+        left -= used;
+        events.addEvent (m);
+        if ((m.getRawData()[0] & 0xf0) != 0xf0) runningStatus = m.getRawData()[0];
     }
+    return events;
+}
 
-    template <typename Tracks>
-    void findAllMatchingEvents (const Tracks& tracks, Sequence& results, bool (Message::*method)() const noexcept)
+// Among events at one moment: while a note-on has a note-off of its note and channel later
+// in the group, it changes places with the last such one, so notes end before they start
+// again. It stops at the first note-on with no such note-off.
+void noteOffsFirst (std::vector<Sequence::MidiEventHolder*>::iterator from, std::vector<Sequence::MidiEventHolder*>::iterator to)
+{
+    while (from != to)
     {
-        for (auto& track : tracks)
-            for (int j = 0; j < track->getNumEvents(); ++j)
-            {
-                auto& m = track->getEventPointer (j)->message;
-                if ((m.*method)())
-                    results.addEvent (m);
-            }
-    }
-
-    Sequence readTrack (const std::uint8_t* data, int size)
-    {
-        double time = 0;
-        std::uint8_t lastStatusByte = 0;
-        Sequence result;
-
-        while (size > 0)
+        auto on = std::find_if (from, to, [] (const auto* e) { return e->message.isNoteOn(); });
+        if (on == to) return;
+        const int channel = (*on)->message.getChannel(), note = (*on)->message.getNoteNumber();
+        auto off = to;
+        for (auto i = to; i != on + 1;)
         {
-            const auto delay = Message::readVariableLengthValue (data, size);
-            if (! delay.isValid())
-                break;
-
-            data += delay.bytesUsed;
-            size -= delay.bytesUsed;
-            time += delay.value;
-
-            if (size <= 0)
-                break;
-
-            int messSize = 0;
-            const Message mm (data, size, messSize, lastStatusByte, time);
-            if (messSize <= 0)
-                break;
-
-            size -= messSize;
-            data += messSize;
-            result.addEvent (mm);
-
-            const auto firstByte = *(mm.getRawData());
-            if ((firstByte & 0xf0) != 0xf0)
-                lastStatusByte = firstByte;
+            --i;
+            const Message& m = (*i)->message;
+            if (m.getChannel() == channel && m.getNoteNumber() == note && m.isNoteOff()) { off = i; break; }
         }
-
-        return result;
-    }
-
-    template <typename It>
-    void reorderNoteOnsAfterNoteOffs (const It begin, const It end)
-    {
-        for (auto it = begin; it != end;)
-        {
-            const auto firstNoteOn = std::find_if (it, end, [] (const auto& x) { return x->message.isNoteOn(); });
-            if (firstNoteOn == end)
-                return;
-
-            const auto channel = (*firstNoteOn)->message.getChannel();
-            const auto noteNumber = (*firstNoteOn)->message.getNoteNumber();
-            const auto rEnd = std::make_reverse_iterator (firstNoteOn);
-            const auto lastNoteOff = std::find_if (std::make_reverse_iterator (end), rEnd, [&] (const auto& x)
-            {
-                return x->message.getChannel() == channel && x->message.getNoteNumber() == noteNumber && x->message.isNoteOff();
-            });
-
-            if (lastNoteOff == rEnd)
-                return;
-
-            std::iter_swap (firstNoteOn, std::prev (lastNoteOff.base()));
-            it = std::next (firstNoteOn);
-        }
+        if (off == to) return;
+        std::iter_swap (on, off);
+        from = on + 1;
     }
 }
 
-//==============================================================================
+// A time in ticks as seconds: by the frame rate for a time code format; otherwise through
+// the tempo changes before it (120 BPM until the first).
+double secondsAt (double ticks, const Sequence& tempoChanges, int timeFormat)
+{
+    if (timeFormat < 0) return ticks / (-(timeFormat >> 8) * (timeFormat & 0xff));
+
+    const double tick = 1.0 / (timeFormat & 0x7fff);
+    double secondsATick = 0.5 * tick, seconds = 0, from = 0;
+    const int count = tempoChanges.getNumEvents();
+    for (int i = 0; i < count; ++i)
+    {
+        const Message& m = tempoChanges.getEventPointer (i)->message;
+        const double t = m.getTimeStamp();
+        if (t >= ticks) break;
+        seconds += (t - from) * secondsATick;
+        from = t;
+        if (m.isTempoMetaEvent()) secondsATick = tick * m.getTempoSecondsPerQuarterNote();
+        // Every change at that moment, the last tempo winning.
+        while (i + 1 < count && kf::approximatelyEqual (tempoChanges.getEventPointer (i + 1)->message.getTimeStamp(), t))
+        {
+            const Message& same = tempoChanges.getEventPointer (++i)->message;
+            if (same.isTempoMetaEvent()) secondsATick = tick * same.getTempoSecondsPerQuarterNote();
+        }
+    }
+    return seconds + (ticks - from) * secondsATick;
+}
+} // namespace
+
 MidiFile::MidiFile (const MidiFile& other) : timeFormat (other.timeFormat)
 {
-    for (auto& t : other.tracks)
-        tracks.push_back (std::make_unique<Sequence> (*t));
+    for (const auto& t : other.tracks) tracks.push_back (std::make_unique<Sequence> (*t));
 }
 
 MidiFile& MidiFile::operator= (const MidiFile& other)
 {
-    if (this != &other)
-    {
-        tracks.clear();
-        for (auto& t : other.tracks)
-            tracks.push_back (std::make_unique<Sequence> (*t));
-        timeFormat = other.timeFormat;
-    }
+    if (&other == this) return *this;
+    std::vector<std::unique_ptr<Sequence>> copies;
+    for (const auto& t : other.tracks) copies.push_back (std::make_unique<Sequence> (*t));
+    tracks.swap (copies);
+    timeFormat = other.timeFormat;
     return *this;
 }
 
 const Sequence* MidiFile::getTrack (int index) const noexcept
 {
-    return index >= 0 && index < (int) tracks.size() ? tracks[(size_t) index].get() : nullptr;
+    return index >= 0 && index < getNumTracks() ? tracks[(size_t) index].get() : nullptr;
 }
 
-void MidiFile::addTrack (const Sequence& trackSequence)
+void MidiFile::addTrack (const Sequence& track) { tracks.push_back (std::make_unique<Sequence> (track)); }
+
+namespace
 {
-    tracks.push_back (std::make_unique<Sequence> (trackSequence));
+template <typename Tracks, typename Test>
+void collect (const Tracks& tracks, Sequence& into, Test test)
+{
+    for (const auto& track : tracks)
+        for (const auto* e : *track)
+            if (test (e->message)) into.addEvent (e->message);
 }
+} // namespace
 
-void MidiFile::findAllTempoEvents (Sequence& results) const   { findAllMatchingEvents (tracks, results, &Message::isTempoMetaEvent); }
-void MidiFile::findAllTimeSigEvents (Sequence& results) const { findAllMatchingEvents (tracks, results, &Message::isTimeSignatureMetaEvent); }
-void MidiFile::findAllKeySigEvents (Sequence& results) const  { findAllMatchingEvents (tracks, results, &Message::isKeySignatureMetaEvent); }
+void MidiFile::findAllTempoEvents (Sequence& into) const   { collect (tracks, into, [] (const Message& m) { return m.isTempoMetaEvent(); }); }
+void MidiFile::findAllTimeSigEvents (Sequence& into) const { collect (tracks, into, [] (const Message& m) { return m.isTimeSignatureMetaEvent(); }); }
+void MidiFile::findAllKeySigEvents (Sequence& into) const  { collect (tracks, into, [] (const Message& m) { return m.isKeySignatureMetaEvent(); }); }
 
 double MidiFile::getLastTimestamp() const
 {
-    double t = 0.0;
-    for (auto& ms : tracks)
-        t = std::max (t, ms->getEndTime());
-    return t;
+    double last = 0.0;
+    for (const auto& t : tracks) last = std::max (last, t->getEndTime());
+    return last;
 }
 
 bool MidiFile::readFrom (InputStream& source, bool createMatchingNoteOffs, int* fileType)
 {
     clear();
+    constexpr std::int64_t largest = 200 * 1024 * 1024;   // no MIDI file is bigger
     std::string bytes;
-    const std::int64_t maxSensibleMidiFileSize = 200 * 1024 * 1024;
-    if (source.readIntoString (bytes, maxSensibleMidiFileSize) == 0)
-        return false;
+    if (source.readIntoString (bytes, largest) == 0) return false;
     return readFrom (bytes.data(), bytes.size(), createMatchingNoteOffs, fileType);
 }
 
+// Its header, then as many chunks as it says it has tracks ("MTrk" read, any other passed
+// over), each wholly there; and nothing after them.
 bool MidiFile::readFrom (const void* bytes, std::size_t size, bool createMatchingNoteOffs, int* fileType)
 {
     clear();
-    if (size == 0)
-        return false;
-
-    auto d = static_cast<const std::uint8_t*> (bytes);
-    const auto header = parseMidiHeader (d, size);
-    if (! header)
-        return false;
-
+    if (size == 0) return false;
+    Reader r { static_cast<const std::uint8_t*> (bytes), size };
+    const auto header = readHeader (r);
+    if (! header) return false;
     timeFormat = header->timeFormat;
-    d += header->bytesRead;
-    size -= header->bytesRead;
 
-    for (int track = 0; track < header->numberOfTracks; ++track)
+    for (int n = 0; n < header->tracks; ++n)
     {
-        const auto chunkType = read32 (d, size);
-        if (! chunkType)
-            return false;
-        const auto chunkSize = read32 (d, size);
-        if (! chunkSize)
-            return false;
-        if (size < *chunkSize)
-            return false;
-
-        if (*chunkType == bigEndian ("MTrk"))
-            readNextTrack (d, (int) *chunkSize, createMatchingNoteOffs);
-
-        size -= *chunkSize;
-        d += *chunkSize;
+        const auto kind = r.u32();
+        const auto length = kind ? r.u32() : std::nullopt;
+        if (! length || *length > r.left) return false;
+        if (*kind == tag ("MTrk")) readNextTrack (r.at, (int) *length, createMatchingNoteOffs);
+        r.at += *length;
+        r.left -= *length;
     }
-
-    const auto successful = size == 0;
-    if (successful && fileType != nullptr)
-        *fileType = header->fileType;
-    return successful;
+    if (r.left != 0) return false;
+    if (fileType != nullptr) *fileType = header->fileType;
+    return true;
 }
 
 void MidiFile::readNextTrack (const std::uint8_t* data, int size, bool createMatchingNoteOffs)
 {
-    auto sequence = readTrack (data, size);
-    sequence.sort();
+    Sequence events = eventsOf (data, size);
+    events.sort();
 
-    // At one time, note-offs before note-ons (JUCE's reorderNoteOnsAfterNoteOffs), on the
-    // sequence's own holders.
-    std::vector<Sequence::MidiEventHolder*> order (sequence.begin(), sequence.end());
-    for (auto it = order.begin(); it != order.end();)
+    std::vector<Sequence::MidiEventHolder*> order (events.begin(), events.end());
+    for (auto group = order.begin(); group != order.end();)
     {
-        const auto stamp = (*it)->message.getTimeStamp();
-        const auto nextTime = std::find_if (it, order.end(), [stamp] (const auto& x) { return x->message.getTimeStamp() != stamp; });
-        reorderNoteOnsAfterNoteOffs (it, nextTime);
-        it = nextTime;
+        const double t = (*group)->message.getTimeStamp();
+        const auto next = std::find_if (group, order.end(), [t] (const auto* e) { return e->message.getTimeStamp() != t; });
+        noteOffsFirst (group, next);
+        group = next;
     }
 
-    Sequence reordered;
-    for (auto* e : order)
-        reordered.addEvent (e->message);   // in time order already: each goes last
-    if (createMatchingNoteOffs)
-        reordered.updateMatchedPairs();
-    addTrack (reordered);
+    Sequence track;
+    for (const auto* e : order) track.addEvent (e->message);   // already in time order
+    if (createMatchingNoteOffs) track.updateMatchedPairs();
+    addTrack (track);
 }
 
 void MidiFile::convertTimestampTicksToSeconds()
 {
-    Sequence tempoEvents;
-    findAllTempoEvents (tempoEvents);
-    findAllTimeSigEvents (tempoEvents);
-
-    if (timeFormat != 0)
-        for (auto& ms : tracks)
-            for (int j = ms->getNumEvents(); --j >= 0;)
-            {
-                auto& m = ms->getEventPointer (j)->message;
-                m.setTimeStamp (convertTicksToSeconds (m.getTimeStamp(), tempoEvents, timeFormat));
-            }
+    Sequence changes;
+    findAllTempoEvents (changes);
+    findAllTimeSigEvents (changes);
+    if (timeFormat == 0) return;
+    for (auto& track : tracks)
+        for (auto* e : *track)
+            e->message.setTimeStamp (secondsAt (e->message.getTimeStamp(), changes, timeFormat));
 }
 
 bool MidiFile::writeTo (OutputStream& out, int midiFileType) const
 {
-    if (! out.writeIntBigEndian ((int) bigEndian ("MThd"))) return false;
-    if (! out.writeIntBigEndian (6))                        return false;
-    if (! out.writeShortBigEndian ((short) midiFileType))   return false;
-    if (! out.writeShortBigEndian ((short) tracks.size()))  return false;
-    if (! out.writeShortBigEndian (timeFormat))             return false;
-
-    for (auto& ms : tracks)
-        if (! writeTrack (out, *ms))
-            return false;
-
+    const bool header = out.writeIntBigEndian ((int) tag ("MThd")) && out.writeIntBigEndian (6)
+                     && out.writeShortBigEndian ((short) midiFileType) && out.writeShortBigEndian ((short) tracks.size())
+                     && out.writeShortBigEndian (timeFormat);
+    if (! header) return false;
+    for (const auto& t : tracks)
+        if (! writeTrack (out, *t)) return false;
     out.flush();
     return true;
 }
 
-bool MidiFile::writeTrack (OutputStream& mainOut, const Sequence& ms) const
+// Each event: the ticks since the one before (never fewer than none), then its bytes, the
+// status left out where it's the one before's (running status, channel messages only), a
+// SysEx with its length after the F0. An end of track added if it has none.
+bool MidiFile::writeTrack (OutputStream& file, const Sequence& events) const
 {
     MemoryOutputStream out;
-    int lastTick = 0;
-    std::uint8_t lastStatusByte = 0;
-    bool endOfTrackEventWritten = false;
+    int previousTick = 0;
+    std::uint8_t previousStatus = 0;
+    bool ended = false;
 
-    for (int i = 0; i < ms.getNumEvents(); ++i)
+    for (int i = 0; i < events.getNumEvents(); ++i)
     {
-        auto& mm = ms.getEventPointer (i)->message;
+        const Message& m = events.getEventPointer (i)->message;
+        ended = ended || m.isEndOfTrackMetaEvent();
 
-        if (mm.isEndOfTrackMetaEvent())
-            endOfTrackEventWritten = true;
+        const int tick = kf::roundToInt (m.getTimeStamp());
+        writeVariableLength (out, (std::uint32_t) std::max (0, tick - previousTick));
+        previousTick = tick;
 
-        const auto tick = kf::roundToInt (mm.getTimeStamp());
-        const auto delta = std::max (0, tick - lastTick);
-        writeVariableLengthInt (out, (std::uint32_t) delta);
-        lastTick = tick;
-
-        auto* data = mm.getRawData();
-        auto dataSize = mm.getRawDataSize();
-        const auto statusByte = data[0];
-
-        if (statusByte == lastStatusByte && (statusByte & 0xf0) != 0xf0 && dataSize > 1 && i > 0)
+        const std::uint8_t* bytes = m.getRawData();
+        int count = m.getRawDataSize();
+        const std::uint8_t status = bytes[0];
+        const bool runningOn = i > 0 && status == previousStatus && (status & 0xf0) != 0xf0 && count > 1;
+        if (runningOn || status == 0xf0)
         {
-            ++data;
-            --dataSize;
+            if (status == 0xf0 && ! runningOn) out.writeByte ((char) status);
+            ++bytes;
+            --count;
+            if (status == 0xf0) writeVariableLength (out, (std::uint32_t) count);
         }
-        else if (statusByte == 0xf0)
-        {
-            out.writeByte ((char) statusByte);
-            ++data;
-            --dataSize;
-            writeVariableLengthInt (out, (std::uint32_t) dataSize);
-        }
-
-        out.write (data, (std::size_t) dataSize);
-        lastStatusByte = statusByte;
+        out.write (bytes, (std::size_t) count);
+        previousStatus = status;
     }
 
-    if (! endOfTrackEventWritten)
+    if (! ended)
     {
         out.writeByte (0);
-        const auto m = Message::endOfTrack();
-        out.write (m.getRawData(), (std::size_t) m.getRawDataSize());
+        const Message end = Message::endOfTrack();
+        out.write (end.getRawData(), (std::size_t) end.getRawDataSize());
     }
 
-    if (! mainOut.writeIntBigEndian ((int) bigEndian ("MTrk"))) return false;
-    if (! mainOut.writeIntBigEndian ((int) out.getDataSize()))  return false;
-    mainOut.write (out.getData(), out.getDataSize());   // as JUCE's <<: its answer not asked
+    if (! file.writeIntBigEndian ((int) tag ("MTrk")) || ! file.writeIntBigEndian ((int) out.getDataSize())) return false;
+    file.write (out.getData(), out.getDataSize());
     return true;
 }
 

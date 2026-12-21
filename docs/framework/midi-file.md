@@ -109,3 +109,7 @@ None: files are read when imported or scanned, not while playing.
   the preview, the scan and KalibreRender moved onto it (0199, layer 7,
   piece 5a).
 - 20 December 2026 (0199 layer 7, piece 8): JUCE's answers kept, a file per system.
+- 21 December 2026 (0201): `MidiFile.cpp` written again for Kalibre, from
+  the Standard MIDI File specification and what each call does, not after
+  JUCE's code; the same events, files and bytes (its test and the MIDI
+  files, swing and gate, engine, piano roll and drums tests pass unchanged).

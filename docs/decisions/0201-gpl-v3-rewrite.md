@@ -128,3 +128,4 @@ code; then the C list looked at; then Kalibre's licence the GPL v3.**
   Linux.
   Step 3: `MidiBuffer.cpp` written again.
   Step 3: `MidiMessage.cpp` written again.
+  Step 3: `MidiFile.cpp` written again.

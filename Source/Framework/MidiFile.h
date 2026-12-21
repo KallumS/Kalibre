@@ -3,19 +3,18 @@
     and a Standard MIDI File (.mid) read and written, Kalibre's own (stage 6,
     decision 0199, layer 7, piece 5a). docs/framework/midi-file.md.
 
-    JUCE's MidiMessageSequence and MidiFile, rule for rule: an event added
-    goes after any at the same time; a sequence's note-ons find their note-offs
-    as JUCE's updateMatchedPairs finds them (one made where a note starts again
-    before it ended); a file read as JUCE reads one (a RIFF-wrapped file, a
-    track's running status, a SysEx's length, at one time note-offs before
-    note-ons, every chunk accounted for or the file refused) and written as
-    JUCE writes one, byte for byte (running status, a SysEx's length, an end
-    of track added). One difference, where JUCE's answer is undefined: a
-    note-on whose note-off was deleted no longer points at it (JUCE's reads
-    the freed note-off's time). Proved against JUCE's on files it wrote and on random and
-    broken bytes (Tests/App/TestOwnSoundTypes.cpp).
+    Written for Kalibre (decision 0201), from the Standard MIDI File
+    specification and what Kalibre has always done: an event added goes after
+    any at the same time; a sequence's note-ons find their note-offs (one made
+    where a note starts again before it ended); a file read with a RIFF
+    wrapper or without, a track's running status, a SysEx's length, at one
+    time note-offs before note-ons, every chunk accounted for or the file
+    refused; written byte for byte as before (running status, a SysEx's
+    length, an end of track added). A note-on whose note-off was deleted
+    forgets it. Held to the answers kept from JUCE's on files it wrote and on
+    random and broken bytes (Tests/App/TestOwnSoundTypes.cpp).
 
-    No JUCE, no threads. Not for the audio thread: they allocate.
+    No threads. Not for the audio thread: they allocate.
 */
 
 #pragma once
@@ -53,7 +52,7 @@ public:
     void clear();
     int getNumEvents() const noexcept { return (int) list.size(); }
     MidiEventHolder* getEventPointer (int index) const noexcept;   // nullptr outside
-    // Iterated as JUCE's: each an event's holder.
+    // Iterated: each an event's holder.
     MidiEventHolder* const* begin() const noexcept { return list.data(); }
     MidiEventHolder* const* end() const noexcept { return begin() + list.size(); }
 
@@ -80,7 +79,7 @@ public:
     void swapWith (Sequence& other) noexcept { list.swap (other.list); }
 
 private:
-    std::vector<MidiEventHolder*> list;   // owned, as JUCE's OwnedArray
+    std::vector<MidiEventHolder*> list;   // owned
     MidiEventHolder* addEvent (MidiEventHolder*, double timeAdjustment);
     void remove (int index);
 };
@@ -88,7 +87,7 @@ private:
 class MidiFile
 {
 public:
-    MidiFile() = default;   // JUCE's time format: 25 fps SMPTE, 40 ticks a frame (0xe728)
+    MidiFile() = default;   // time format: 25 fps SMPTE, 40 ticks a frame (0xe728)
     MidiFile (const MidiFile&);
     MidiFile& operator= (const MidiFile&);
     MidiFile (MidiFile&&) noexcept = default;
@@ -111,7 +110,7 @@ public:
     void findAllKeySigEvents (Sequence& results) const;
     double getLastTimestamp() const;
 
-    // A file's bytes (at most 200 MB of the stream, as JUCE's): false if it isn't a MIDI file
+    // A file's bytes (at most 200 MB of the stream): false if it isn't a MIDI file
     // or its chunks don't add up. fileType, if given, is set to 0, 1 or 2 when it's read.
     bool readFrom (InputStream& source, bool createMatchingNoteOffs = true, int* fileType = nullptr);
     bool readFrom (const void* data, std::size_t size, bool createMatchingNoteOffs = true, int* fileType = nullptr);
