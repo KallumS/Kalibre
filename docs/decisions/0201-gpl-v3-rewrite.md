@@ -1,0 +1,117 @@
+# 0201. Kalibre under the GPL v3: the parts written after JUCE's code, written again
+
+## Context
+
+Kalibre has been under the GNU Affero General Public License, version 3
+(0001), because JUCE was, and JUCE's licence for free software is the
+AGPLv3. JUCE is gone since Build 916 (0199), but on 21 December the
+musician asked for Kalibre and all the family's devices to be under the
+GNU General Public License, version 3.
+
+The devices are the musician's own, so that is theirs to choose. Kalibre
+is not yet: much of what replaced JUCE in stage 6 was written *after
+JUCE's code* ("ported", "rule for rule", "line for line", "step for step",
+"sum for sum" in the files and in 0199), and a work made from AGPLv3 code
+stays under the AGPLv3. What only *behaves* as JUCE did (held to JUCE's
+answers by the tests, written on each system's own interfaces or on a
+standard) is Kalibre's own and needs nothing: behaviour isn't protected,
+only the code that does it. (Not legal advice: the musician's call, as for
+the other notices.)
+
+An inventory (21 December, read-only, every file under `Source/`,
+`Tests/`, `tools/` and `Resources/`) sorted each part into three kinds:
+
+- **A, written after JUCE's code** (to be written again): about 70 files,
+  about 39,000 lines.
+- **C, unclear** (JUCE's names or quirks followed, no file saying it was
+  ported): about 35 files, about 17,000 lines, 5,000 of them the test
+  plug-ins (`Tests/Plugin/Own`), which rebuild JUCE's plug-in wrappers by
+  their class names.
+- **B, Kalibre's own**: the rest, the device back ends (Core Audio, ALSA,
+  JACK, Core MIDI), the drawing back ends, the graph, the plug-in hosts
+  but their parts below, everything in `Source/Core`, and every kept JUCE
+  answer in `Tests/App/References/` (outputs, not code).
+
+Class A, by area:
+
+| Area | Files (about lines) |
+|---|---|
+| Foundations | `OwnedArray.h` (164), `Envelope.h` (195), `Gain.h` (70), `Locks.h`'s `AbstractFifo` (60), `Base64` (205), `Messages` (824), `Threads.cpp`'s real-time part (60), `App*` (1,094), `Streams` (689), `Zip` (729), `XmlElement` (1,219), `Json` (573), `Properties` (303), `Files` (1,854), `Sockets` (629), `Osc` (895) |
+| Sound and MIDI | `AudioBuffer.h` (458), `MidiBuffer` (272), `MidiMessage` (1,127), `MidiFile` (793), `MidiCollector.h` (100), `Dsp` (695: the crossover, the FFT's own, Lagrange), `Parameter` (527), `ChannelSet` (572), `ChannelSetCoreAudio.h` (259), `DeviceManager` (951), `Wasapi.cpp` (400) |
+| Audio files | `AudioFormats` (2,564), `AudioCodecs.cpp` (928), `AudioMp3.cpp` (756), `codecs/KfMp3.c`'s changes (150), `AudioSystem.cpp` (1,096) |
+| Drawing and views | `Shape` (517), `Draw.cpp`'s colour sums and `fitText` (200), `Screens.cpp`'s logical sizes (100), `Clipboard*` (140), `Heard.h`'s text boundaries (60), `Controls` (2,700: the range, slider, combo box, label, scroll bar and viewport, list box), `TextBox` (1,153), `Window.cpp`'s mouse, focus, keys, drag image and tips (1,500), `DrawnMenu` (1,146), `MenuBar` (395), `QuestionView` (612), `Resizing` (317), `TreeView` (1,133), `FileBrowser` (916) |
+| Engine | `AraModel` (647), `AraHost.cpp`'s two (60), `GenericPanel` (481), `DevicePanel` (215), `DeviceInstance.cpp`'s layouts (150), `Lv2Instance.cpp` (3,316), `Lv2Host` (312), `LadspaHost` (568), `Vst3Host.cpp`'s scan (255), `AudioFiles.cpp`'s read (30), IVI's keyboard (250) and parameter store (150) |
+| App, tests, tools | `Theme.cpp`'s look (540), `TestJuceGone.cpp`'s `JuceCollectorSums` (50), `tools/lv2_bundles.py` (100) |
+
+Also JUCE's own changes to other libraries, kept in `ThirdParty/` (vorbis,
+FLAC's NEON file, zlib's two include guards, two VST3 SDK files), and
+`cmake/App.cmake`'s warning flags, taken from JUCE's CMake.
+
+## Decision
+
+**Every class A part written again, from what it must do, not from JUCE's
+code; then the C list looked at; then Kalibre's licence the GPL v3.**
+
+- **What to work from:** the part's page in `docs/framework/` (each lists
+  what it does, case by case), its tests, and JUCE's answers kept in
+  `Tests/App/References/`, which stay the yardstick. Never JUCE's source:
+  it isn't in the repository any more, and it isn't fetched or read for
+  this. The old code is deleted as its new one goes in, not edited
+  into shape.
+- **The same answers:** each rewritten part passes the tests the old one
+  passed, unchanged, so nothing the musician sees, hears or saves
+  changes. Where a test asks for JUCE's numbers to the bit (the crossover,
+  the FFT, Lagrange, the envelope, the fader's ramp, the audio buffer's
+  sums), the new part is written to give them from the sums themselves;
+  if one can't, the musician decides (rule: a test isn't changed to make
+  Kalibre pass).
+- **Names:** Kalibre's own, where JUCE's were kept for comparison's sake
+  (they are no longer needed now JUCE is gone); a rename is an API move.
+- **Order** (smallest and most self-contained first, each a commit of its
+  own, pushed):
+  1. `tools/lv2_bundles.py`;
+  2. the small value types: `OwnedArray`, `Envelope`, `Gain`,
+     `AbstractFifo`, `Base64`, `Resizing`;
+  3. MIDI: `MidiBuffer`, `MidiMessage`, `MidiFile`, `MidiCollector` (and
+     `JuceCollectorSums`, the test's own copy of JUCE's, made a kept
+     answer);
+  4. sound types: `AudioBuffer`, `Dsp`, `Parameter`, `ChannelSet`;
+  5. data: `Json`, `XmlElement`, `Properties`, `Streams`, `Zip`, `Osc`,
+     `Sockets`;
+  6. `Files`, then `Messages`, `Threads`' real-time part and the `App` loop;
+  7. audio files: `AudioFormats`, `AudioCodecs`, `AudioMp3`, `KfMp3.c`'s
+     changes, `AudioSystem`; then `DeviceManager` and `Wasapi`;
+  8. drawing: `Shape`, the colour sums and `fitText`, `Screens`,
+     `Clipboard`, `Heard`;
+  9. the views, leaf to root: the controls, `TextBox`, `QuestionView`,
+     `MenuBar`, `DrawnMenu`, `TreeView`, `FileBrowser`, the theme's look,
+     IVI's keyboard, and `Window.cpp` last;
+  10. the engine: `DevicePanel`, `GenericPanel`, the device's layouts,
+      `AraModel`, `LadspaHost`, `Lv2Host`, the VST3 scan, `Lv2Instance`
+      last;
+  11. the C list, the test plug-ins first; JUCE's changes in `ThirdParty/`
+      put back to each library's own; the warning flags Kalibre's own.
+- **Then the licence:** `LICENSE` the GPL v3's text, About Kalibre, the
+  Licences list (`cmake/Licences.cmake`, `Resources/licences/README.txt`),
+  `README.md`, 0001 amended. CI at the end of each area, as at a layer's
+  end.
+- **The devices:** the three under the AGPLv3 (Audio Drawer, Waveshape
+  Drawer, Audio Gen) and the seven with no licence file (AutoCC,
+  Instrument Creator, Midi Evolver, Reese Basser, Reverberator,
+  Transient Shuffler, Trombolese) under the GPL v3: changed in their own
+  repositories, with the musician's go-ahead, then brought into Kalibre
+  by `tools/update_engines.py`.
+
+## Consequences
+
+- A stage of its own, many sessions long: as much code as stage 6's
+  layers 5 to 7.
+- Until it's done Kalibre stays under the AGPLv3, and each part says
+  which it is in its header ("written after JUCE's" until it's rewritten).
+- The kept JUCE answers stay: they are how each rewrite is shown to change
+  nothing.
+
+## Progress
+
+- 21 December: the inventory (above). Step 1: `tools/lv2_bundles.py`
+  written again; `Lv2Bundles.h` comes out the same but its comment.

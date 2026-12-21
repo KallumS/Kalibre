@@ -1,8 +1,7 @@
 // The LV2 standard's own descriptions of itself, built into Kalibre: every .ttl
-// file of ThirdParty/lv2's LV2 headers (ISC, as LV2 is), by bundle. Written by
-// tools/lv2_bundles.py (JUCE's generate_lv2_bundle_sources.py, ported; 0199
-// layer 7, piece 5c, step 9); don't change it by hand. Lv2Host.cpp writes them
-// to a folder of their own for lilv, as JUCE's LV2 hosting does.
+// file of ThirdParty/lv2's LV2 headers (ISC, as LV2 is), by bundle. Made by
+// tools/lv2_bundles.py (decision 0201); don't change it by hand. Lv2Host.cpp
+// writes them to a folder of their own for lilv.
 #pragma once
 
 #include <vector>
