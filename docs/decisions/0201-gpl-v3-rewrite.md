@@ -166,3 +166,6 @@ code; then the C list looked at; then Kalibre's licence the GPL v3.**
   information, data, the frame's end), and `KfMp3.c`'s changes to minimp3 (how many
   subbands are heard, where a frame stops part way, the notes; one copy of the Huffman
   tables).
+  Step 7: `AudioSystem` written again (the Mac's Core Audio and Windows Media readers each
+  in steps of their own; a CAF file's tempo map read by Kalibre's own MIDI file reader,
+  `kf::midi::MidiFile`, in place of a second copy of one; speakers as `ChannelSet`'s).
