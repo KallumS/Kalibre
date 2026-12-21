@@ -277,6 +277,43 @@ struct FlacCodec final : Reader::Codec
 
 //==============================================================================
 // Ogg Vorbis, as JUCE's OggReader.
+// An Ogg Vorbis or Opus tag's text: UTF-8, as Vorbis comments are, kept as it is; one
+// that isn't (another program's Latin-1, or damaged bytes) a byte a letter. JUCE took every
+// tag a byte a letter, so "café" came out "cafÃ©" (mended 21 December, audio-files.md).
+static std::string oggTagText (const char* value)
+{
+    const auto* p = reinterpret_cast<const unsigned char*> (value);
+    const auto n = std::strlen (value);
+    bool utf8 = true;
+    for (size_t i = 0; i < n && utf8;)
+    {
+        const unsigned char c = p[i];
+        const int more = c < 0x80 ? 0 : (c >> 5) == 0x6 ? 1 : (c >> 4) == 0xe ? 2 : (c >> 3) == 0x1e ? 3 : -1;
+        if (more < 0 || (more == 1 && c < 0xc2) || (more == 3 && c > 0xf4) || (more > 0 && i + (size_t) more >= n)) { utf8 = false; break; }
+        for (int k = 1; k <= more; ++k)
+            if ((p[i + (size_t) k] & 0xc0) != 0x80) utf8 = false;
+        if (utf8 && more == 2)
+        {
+            const unsigned v = ((c & 0x0fu) << 12) | ((p[i + 1] & 0x3fu) << 6) | (p[i + 2] & 0x3fu);
+            if (v < 0x800 || (v >= 0xd800 && v <= 0xdfff)) utf8 = false;
+        }
+        if (utf8 && more == 3)
+        {
+            const unsigned v = ((c & 0x07u) << 18) | ((p[i + 1] & 0x3fu) << 12) | ((p[i + 2] & 0x3fu) << 6) | (p[i + 3] & 0x3fu);
+            if (v < 0x10000 || v > 0x10ffff) utf8 = false;
+        }
+        i += (size_t) more + 1;
+    }
+    if (utf8) return std::string (value, n);
+    std::string text;
+    for (size_t i = 0; i < n; ++i)
+    {
+        if (p[i] < 0x80) text += (char) p[i];
+        else { text += (char) (0xc0 | (p[i] >> 6)); text += (char) (0x80 | (p[i] & 0x3f)); }
+    }
+    return text;
+}
+
 struct OggCodec final : Reader::Codec
 {
     OggCodec (Reader& r, Reader::Source& in) : reader (r), input (in)
@@ -314,18 +351,10 @@ struct OggCodec final : Reader::Codec
 
     void addMetadataItem (vorbis::vorbis_comment* comment, const char* name, const char* metadataName)
     {
-        // JUCE makes the tag text with String (const char*), which takes each
-        // byte as one character (Latin-1): "é" written as UTF-8 comes out as
-        // "Ã©". Kept the same here, so tags match; see audio-files.md.
+        // UTF-8, as Vorbis comments are (oggTagText); JUCE took a byte a letter.
         if (const char* value = vorbis::vorbis_comment_query (comment, name, 0))
         {
-            std::string text;
-            for (const unsigned char* p = reinterpret_cast<const unsigned char*> (value); *p != 0; ++p)
-            {
-                if (*p < 0x80) text += (char) *p;
-                else { text += (char) (0xc0 | (*p >> 6)); text += (char) (0x80 | (*p & 0x3f)); }
-            }
-            reader.metadata[String (metadataName)] = String (text);
+            reader.metadata[String (metadataName)] = String (oggTagText (value));
         }
     }
 
@@ -465,17 +494,10 @@ struct OpusCodec final : Reader::Codec
 
     void addMetadataItem (const OpusTags* tags, const char* name, const char* metadataName)
     {
-        // As with Ogg Vorbis: JUCE takes the tag's bytes one per character
-        // (Latin-1), so UTF-8 "é" comes out as "Ã©"; kept the same here.
+        // UTF-8, as with Ogg Vorbis (oggTagText).
         if (const char* value = opus_tags_query (tags, name, 0))
         {
-            std::string text;
-            for (const unsigned char* p = reinterpret_cast<const unsigned char*> (value); *p != 0; ++p)
-            {
-                if (*p < 0x80) text += (char) *p;
-                else { text += (char) (0xc0 | (*p >> 6)); text += (char) (0x80 | (*p & 0x3f)); }
-            }
-            reader.metadata[String (metadataName)] = String (text);
+            reader.metadata[String (metadataName)] = String (oggTagText (value));
         }
     }
 

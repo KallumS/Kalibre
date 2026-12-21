@@ -305,7 +305,7 @@ back, is gone (0199 layer 7, piece 5c).
 | On Windows no MP3 or WMA opens this way | `Wmvcore.dll` is missing (Windows N without the Media Feature Pack) | Install the Media Feature Pack; JUCE's reader needs it too |
 | A CAF file whose chunk sizes point backwards opens instead of hanging | JUCE's reader goes round such a chunk for ever; Kalibre's stops at it | Nothing: it's a damaged file |
 | A surround file read into fewer channels than it has puts nothing in some | JUCE's would write past the channels it was given (a crash, or worse); Kalibre's leaves those alone | Read all its channels |
-| An Ogg file's title or artist with accents reads "cafÃ©" | JUCE reads Ogg tags a byte per letter (Latin-1) though they're UTF-8; Kalibre's does the same for now, so they match | Deliberately mended once Kalibre's is the default (layer 6), with a test saying so |
+| An Ogg or Opus file's title or artist with accents reads "cafÃ©" | Not since 21 December: JUCE read Ogg tags a byte per letter (Latin-1) though they're UTF-8, and Kalibre's did the same until then, so they matched | Mended: Kalibre's reads them as UTF-8 ("an Ogg Vorbis or Opus file's tags with accents…"); one that isn't valid UTF-8 (another program's Latin-1, or damage) is still read a byte per letter. The parity tests compare JUCE's kept answers with Kalibre's tags spoilt as JUCE spoilt them (`asJuceReadOggTag`) |
 | A WAV's ASWG tags (iXML) in another order than JUCE wrote them | JUCE's writer puts them in its hash map's order, which differs from system to system; Kalibre's in their names' order | Nothing: readers find them by name (the test compares the chunk's lines in any order) |
 
 ## Parity with JUCE

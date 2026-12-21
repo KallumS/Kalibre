@@ -352,10 +352,25 @@ template <typename R> std::string headerOf (const R* r)
          + " bits" + (r->usesFloatingPointData ? " float" : "") + ", " + std::to_string (r->lengthInSamples) + " frames";
 }
 
+// An Ogg Vorbis or Opus tag as JUCE read it, a byte a letter, from Kalibre's, which reads
+// them as the UTF-8 they are (21 December): the one way the two readers differ on purpose
+// ("an Ogg Vorbis or Opus file's tags with accents…" holds Kalibre's own to the text written).
+std::string asJuceReadOggTag (const std::string& v)
+{
+    std::string text;
+    for (const unsigned char c : v)
+    {
+        if (c < 0x80) text += (char) c;
+        else { text += (char) (0xc0 | (c >> 6)); text += (char) (0x80 | (c & 0x3f)); }
+    }
+    return text;
+}
+
 template <typename R> std::string tagsOf (const R& r)
 {
+    const bool ogg = r.formatName == "Ogg-Vorbis file" || r.formatName == "Opus file";
     std::string s;
-    for (auto& [k, v] : metadataOf (r)) s += k + "=" + v + "|";
+    for (auto& [k, v] : metadataOf (r)) s += k + "=" + (ogg ? asJuceReadOggTag (v) : v) + "|";
     return s;
 }
 
@@ -2464,4 +2479,37 @@ TEST ("audio files (0200): Kalibre's own MP3 encoder writes shine's bytes, byte 
     CHECK_EQ (apart, 0);
     CHECK_EQ (encoded, 264);   // MPEG 1 and 2: 14 bitrates; 2.5: 8 (to 64), mono and stereo; and the 48 long ones
     CHECK_EQ (refused, 41);   // MPEG 2.5 above 64 kbps, at three rates, mono and stereo, and the 5 above
+}
+
+TEST ("audio files (0195, layer 6): an Ogg Vorbis or Opus file's tags with accents and symbols read as written: \"café\", not JUCE's \"cafÃ©\" (Vorbis comments are UTF-8; JUCE took them a byte a letter)")
+{
+    const auto folder = testFolder ("Audio File Set Ogg Tags");
+    folder.deleteRecursively();
+    folder.createDirectory();
+    Sound audio (2, 48000);
+    for (int i = 0; i < audio.getNumSamples(); ++i)
+        for (int c = 0; c < 2; ++c) audio.setSample (c, i, 0.3f * std::sin (0.03f * (float) i));
+    const std::map<std::string, std::string> tags { { "id3title", "caf\xc3\xa9" }, { "id3artist", "\xe2\x99\xab tune" },
+                                                    { "id3album", "\xf0\x9f\x8e\xb9 keys" }, { "id3comment", "plain" } };
+    int files = 0;
+    for (const auto kind : { Kind::ogg, Kind::opus })
+    {
+        kf::audio::Metadata meta;
+        for (auto& [k, v] : tags) meta[String (k)] = String (v);
+        const auto f = folder.getChildFile (kind == Kind::ogg ? "tags.ogg" : "tags.opus");
+        CHECK (write (kind, f, audio, optionsFor (48000, 2, 16, false, meta, kind == Kind::ogg ? 5 : 3)));
+        auto r = kf::audio::Reader::openAny (f);   // as the app opens it
+        CHECK (r != nullptr);
+        if (r == nullptr) continue;
+        ++files;
+        const auto read = metadataOf (*r);
+        for (auto& [k, v] : tags)
+        {
+            const auto it = read.find (k);
+            const std::string got = it != read.end() ? it->second : std::string ("(none)");
+            if (got != v) std::printf ("    %s's %s: \"%s\", written \"%s\"\n", kind == Kind::ogg ? "Ogg" : "Opus", k.c_str(), got.c_str(), v.c_str());
+            CHECK_EQ (got, v);
+        }
+    }
+    CHECK_EQ (files, 2);
 }

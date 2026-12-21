@@ -11,6 +11,9 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
 
 ## 21 December 2026
 
+- An Ogg or Opus file's title, artist and other tags with accents or
+  symbols read as written: "café", "♫ tune", not "cafÃ©" (JUCE read them a
+  byte per letter, and Kalibre kept that until now so the two matched).
 - Spectral warping puts every sound at its moment again: Kalibre started
   Signalsmith Stretch on the audio just before a clip instead of the
   clip's own first moments, so in Spectral mode everything came about
