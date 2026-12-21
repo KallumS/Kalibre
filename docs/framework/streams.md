@@ -114,3 +114,6 @@ None: the same system calls as JUCE's.
 - 15 December 2026: made (0199, layer 6, its fourth piece), and Kalibre's
   own code moved onto it: plug-ins apart, ARA, the CLAP and AU states, the
   MP3 writer, JSFX's files, zips.
+- 21 December 2026 (0201): `Streams.cpp` written again for Kalibre, not
+  after JUCE's code; the same bytes (its tests and the zip, MP3, Ogg and
+  plug-ins apart tests pass unchanged).

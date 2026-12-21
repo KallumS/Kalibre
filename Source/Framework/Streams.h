@@ -1,26 +1,24 @@
 /*
-    kf's byte streams - bytes read and written in parts, in place of JUCE's
-    InputStream, OutputStream, MemoryInputStream, MemoryOutputStream,
-    FileInputStream and FileOutputStream (stage 6, decision 0199, layer 6,
-    piece 4). docs/framework/streams.md explains them.
+    kf's byte streams - bytes read and written in parts (stage 6, decision
+    0199, layer 6, piece 4; written again for Kalibre, 0201).
+    docs/framework/streams.md explains them.
 
     Most of Kalibre's bytes are whole: a std::string, kf::File's
     loadFileAsData and replaceWithData. These are for what's read or written
     a part at a time: the plug-ins-apart wire's messages, a zip being written
-    or read, an MP3 written as it's encoded. Numbers and words are written
-    as JUCE's streams wrote them, so the bytes are the same either side:
-    little-endian whole numbers, a float or double as its bits, a bool as one
-    byte, text as its UTF-8 and a zero, JUCE's "compressed" ints. Read back
-    as JUCE's read: a number that isn't all there reads as 0 (what was there
-    is used up), text runs to a zero or the end.
+    or read, an MP3 written as it's encoded. Numbers and words go as they
+    always have, so the bytes are the same either side: little-endian whole
+    numbers, a float or double as its bits, a bool as one byte, text as its
+    UTF-8 and a zero, "compressed" ints (a byte saying how many follow). A
+    number that isn't all there reads as 0 (what was there is used up), text
+    runs to a zero or the end.
 
-    A file written goes on from its end, as JUCE's FileOutputStream does
-    (delete it first for a new one); flush() puts it on the disk itself
-    (fsync, FlushFileBuffers), as JUCE's did. A file read may be positioned
-    past its end, where reads give nothing.
+    A file written goes on from its end (delete it first for a new one);
+    flush() puts it on the disk itself (fsync, FlushFileBuffers). A file
+    read may be positioned past its end, where reads give nothing.
 
-    Proved against JUCE's in Tests/App/TestOwnStreams.cpp. No JUCE. Not for
-    the audio thread: memory streams grow, file streams touch the disk.
+    Held to the answers kept from JUCE's streams in Tests/App/TestOwnStreams.cpp.
+    Not for the audio thread: memory streams grow, file streams touch the disk.
 */
 
 #pragma once
@@ -49,7 +47,7 @@ public:
     virtual void skipNextBytes (std::int64_t bytes);
     std::int64_t getNumBytesRemaining();             // -1 if the length isn't known
 
-    // JUCE's readers: little-endian, 0 if not all there.
+    // Little-endian unless it says, 0 if not all there.
     char readByte();
     bool readBool();
     short readShort();
@@ -63,10 +61,10 @@ public:
     int readCompressedInt();
     String readString();                             // to a zero (or the end), as UTF-8
 
-    // Bytes added to `bytes`: all that's left, or at most `most`; how many. Into memory,
-    // as JUCE's readIntoMemoryBlock: no more than the stream says it has left.
+    // Bytes added to `bytes`: all that's left, or at most `most`; how many. No more than
+    // the stream says it has left.
     std::size_t readIntoString (std::string& bytes, std::int64_t most = -1);
-    // All that's left, as text the way JUCE reads a file's (a UTF-16 or UTF-8 mark understood).
+    // All that's left, as text (a UTF-16 or UTF-8 mark understood).
     String readEntireStreamAsString();
 };
 
@@ -80,7 +78,7 @@ public:
     virtual std::int64_t getPosition() = 0;
     virtual bool write (const void* data, std::size_t bytes) = 0;
 
-    // JUCE's writers: little-endian.
+    // Little-endian unless it says.
     bool writeByte (char);
     bool writeBool (bool);
     bool writeShort (short);
@@ -93,7 +91,7 @@ public:
     bool writeDouble (double);
     bool writeCompressedInt (int);
     bool writeString (const String&);                 // its UTF-8 to its first zero, then a zero
-    bool writeText (const String&);                   // its UTF-8, no zero (JUCE's <<)
+    bool writeText (const String&);                   // its UTF-8, no zero
     bool writeBytes (const std::string& bytes) { return write (bytes.data(), bytes.size()); }
     // From another stream: all of it (or at most `most`); how many.
     virtual std::int64_t writeFromInputStream (InputStream& source, std::int64_t most);
@@ -136,14 +134,14 @@ public:
 
     bool write (const void* data, std::size_t bytes) override;
     std::int64_t getPosition() override { return (std::int64_t) position; }
-    bool setPosition (std::int64_t) override;          // within what's written, as JUCE's
+    bool setPosition (std::int64_t) override;          // within what's written
     std::int64_t writeFromInputStream (InputStream& source, std::int64_t most) override;
     void reset() noexcept;
 
     const std::string& bytes() const noexcept { return *target; }
     const char* getData() const noexcept { return target->data(); }
     std::size_t getDataSize() const noexcept { return target->size(); }
-    String toString() const;                           // as JUCE's: a mark understood
+    String toString() const;                           // a mark understood
     String toUTF8() const { return String (*target); }
 
 private:
@@ -180,8 +178,8 @@ private:
     Result status;
 };
 
-// A file written in parts: from its end if it's there (as JUCE's: delete it first for a
-// new one), made if it isn't (not its folder).
+// A file written in parts: from its end if it's there (delete it first for a new one),
+// made if it isn't (not its folder).
 class FileOutputStream : public OutputStream
 {
 public:
@@ -208,7 +206,7 @@ private:
     Result status;
 };
 
-// Bytes as text the way JUCE reads a file's: a UTF-16 mark (either order) or UTF-8's
+// Bytes as text the way a file's is read: a UTF-16 mark (either order) or UTF-8's
 // understood, bytes that aren't UTF-8 read as Windows' code page (cp1252), to a zero.
 String textFromBytes (const std::string& bytes);
 

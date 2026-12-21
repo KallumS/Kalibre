@@ -141,3 +141,4 @@ code; then the C list looked at; then Kalibre's licence the GPL v3.**
   Step 5: `Json` written again.
   Step 5: `XmlElement` written again.
   Step 5: `Properties` written again.
+  Step 5: `Streams` written again.
