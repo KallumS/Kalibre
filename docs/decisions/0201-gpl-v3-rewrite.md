@@ -122,3 +122,7 @@ code; then the C list looked at; then Kalibre's licence the GPL v3.**
   Step 2: `Gain.h` written again (decibels and the glide to the last bit).
   Step 2: `Locks.h`'s `AbstractFifo` written again (its places as before).
   Step 2: `Base64.cpp` written again.
+  Step 2: `Resizing.cpp` written again; step 2 done.
+- Build 921 (the Ogg tags read as UTF-8) passed on all three. Step 2's push
+  runs CI: the first build of zlib 1.4, LV2's newest and zix on Windows and
+  Linux.

@@ -2,13 +2,12 @@
     Resizing - a view's size limits and the corner to drag it by (0199 layer 7,
     piece 6, step 4).
 
-    Ported from JUCE 9.0.5 (AGPLv3), rule for rule: BoundsConstrainer is JUCE's
-    ComponentBoundsConstrainer (its size limits, how much of it must stay in
-    view, a fixed shape, and which edge is being dragged), and ResizableCorner
-    is its ResizableCornerComponent (a corner at the bottom right that resizes
-    a view through its limits). A device's panel uses both (DevicePanel), as
-    JUCE's AudioProcessorEditor did. A test holds them to JUCE's on the same
-    steps (Tests/App/TestDevicePanel.cpp, Tests/App/TestResizing.cpp).
+    Written for Kalibre (decision 0201): BoundsConstrainer keeps a view to its
+    size limits, how much of it must stay in view, a fixed shape, from the edge
+    being dragged; ResizableCorner is a corner at the bottom right that resizes
+    a view through its limits. A device's panel uses both (DevicePanel). Tests
+    hold them to the answers kept from JUCE's on the same steps
+    (Tests/App/TestDevicePanel.cpp, Tests/App/TestResizing.cpp).
 */
 
 #pragma once

@@ -2,7 +2,7 @@
 
 **In one sentence:** how small, how big and what shape a device's window may be made, and the striped corner at its bottom right to drag it by.
 
-**Status:** Kalibre's own (JUCE's `ComponentBoundsConstrainer` and `ResizableCornerComponent`, ported rule for rule).
+**Status:** Kalibre's own, written for Kalibre (0201, 21 December), behaving as JUCE's `ComponentBoundsConstrainer` and `ResizableCornerComponent` did (its first copy, 0199, was ported from them).
 **Code:** `Source/Framework/Resizing.h`, `Resizing.cpp` · **Tests:** `Tests/App/TestResizing.cpp`, `Tests/App/TestDevicePanel.cpp` · **Decision:** 0199 (layer 7, piece 6, step 4)
 
 ## What it does
@@ -106,3 +106,6 @@ None: nothing here runs often enough to measure.
   that failing test. Each parity test was then broken on purpose (a limit
   off by one, a child not kept on top, moved and resized swapped) and seen
   to fail.
+- 21 December 2026 (0201): written again for Kalibre, from what it must
+  do, not after JUCE's code; the 16 resizing and device panel tests pass
+  unchanged.

@@ -1,3 +1,6 @@
+// kf::ui::BoundsConstrainer and ResizableCorner (docs/framework/resizing.md), written for
+// Kalibre (decision 0201) from what they must do; held to the kept answers by
+// Tests/App/TestResizing.cpp and TestDevicePanel.cpp.
 #include "Resizing.h"
 
 #include "Maths.h"
@@ -8,41 +11,41 @@
 namespace kf::ui
 {
 
-// ---- BoundsConstrainer: JUCE's ComponentBoundsConstrainer ----
+// ---- BoundsConstrainer (written for Kalibre, decision 0201) ----
 
-void BoundsConstrainer::setMinimumSize (int minimumWidth, int minimumHeight) noexcept
+void BoundsConstrainer::setMinimumSize (int width, int height) noexcept
 {
-    minW = minimumWidth;
-    minH = minimumHeight;
-    if (minW > maxW) maxW = minW;
-    if (minH > maxH) maxH = minH;
+    minW = width;
+    minH = height;
+    maxW = kf::largest (maxW, minW);   // a smallest over the largest raises the largest
+    maxH = kf::largest (maxH, minH);
 }
 
-void BoundsConstrainer::setMaximumSize (int maximumWidth, int maximumHeight) noexcept
+void BoundsConstrainer::setMaximumSize (int width, int height) noexcept
 {
-    maxW = kf::largest (minW, maximumWidth);
-    maxH = kf::largest (minH, maximumHeight);
+    maxW = kf::largest (width, minW);   // never below the smallest
+    maxH = kf::largest (height, minH);
 }
 
 void BoundsConstrainer::setSizeLimits (int minimumWidth, int minimumHeight, int maximumWidth, int maximumHeight) noexcept
 {
-    minW = kf::largest (0, minimumWidth);
-    minH = kf::largest (0, minimumHeight);
-    maxW = kf::largest (minW, maximumWidth);
-    maxH = kf::largest (minH, maximumHeight);
+    minW = kf::largest (minimumWidth, 0);
+    minH = kf::largest (minimumHeight, 0);
+    maxW = kf::largest (maximumWidth, minW);
+    maxH = kf::largest (maximumHeight, minH);
 }
 
-void BoundsConstrainer::setMinimumOnscreenAmounts (int whenOffTheTop, int whenOffTheLeft, int whenOffTheBottom, int whenOffTheRight) noexcept
+void BoundsConstrainer::setMinimumOnscreenAmounts (int top, int left, int bottom, int right) noexcept
 {
-    minOffTop = whenOffTheTop;
-    minOffLeft = whenOffTheLeft;
-    minOffBottom = whenOffTheBottom;
-    minOffRight = whenOffTheRight;
+    minOffTop = top;
+    minOffLeft = left;
+    minOffBottom = bottom;
+    minOffRight = right;
 }
 
 void BoundsConstrainer::setFixedAspectRatio (double widthOverHeight) noexcept
 {
-    aspectRatio = kf::largest (0.0, widthOverHeight);
+    aspectRatio = widthOverHeight > 0.0 ? widthOverHeight : 0.0;
 }
 
 draw::IntRect BoundsConstrainer::boundsOf (const View& v)
@@ -51,131 +54,118 @@ draw::IntRect BoundsConstrainer::boundsOf (const View& v)
     return { (int) b.x, (int) b.y, (int) b.w, (int) b.h };
 }
 
-void BoundsConstrainer::setBoundsForView (View& v, draw::IntRect targetBounds, bool isStretchingTop, bool isStretchingLeft,
-                                          bool isStretchingBottom, bool isStretchingRight)
+void BoundsConstrainer::setBoundsForView (View& v, draw::IntRect wanted, bool top, bool left, bool bottom, bool right)
 {
-    auto bounds = targetBounds;
-    // What it's in: its parent's size; a view with none (the content of a window) has no
-    // limit here, its window keeping it on the screen (JUCE's asked the screen it's on).
-    const int most = 0x7fffffff;
-    draw::IntRect limits { most, most };
-    if (auto* parentView = v.parent()) limits = { parentView->getWidth(), parentView->getHeight() };
-    checkBounds (bounds, boundsOf (v), limits, isStretchingTop, isStretchingLeft, isStretchingBottom, isStretchingRight);
-    applyBoundsToView (v, bounds);
+    // Kept within its parent; a view with no parent (a window's content) has no limit here,
+    // its window keeping it on the screen.
+    draw::IntRect within { 0x7fffffff, 0x7fffffff };
+    if (auto* p = v.parent()) within = { p->getWidth(), p->getHeight() };
+    checkBounds (wanted, boundsOf (v), within, top, left, bottom, right);
+    applyBoundsToView (v, wanted);
 }
 
-void BoundsConstrainer::checkBounds (draw::IntRect& bounds, const draw::IntRect& old, const draw::IntRect& limits,
-                                     bool isStretchingTop, bool isStretchingLeft, bool isStretchingBottom, bool isStretchingRight)
+namespace
 {
-    bounds.setWidth (kf::limit (minW, maxW, bounds.getWidth()));
-    bounds.setHeight (kf::limit (minH, maxH, bounds.getHeight()));
+// Which of the size follows the other when the shape is fixed: dragging only the top or
+// bottom moves the height, so the width follows; only a side, the height follows; a
+// corner (or nothing), whichever the drag made too large for the old shape.
+bool widthFollows (const draw::IntRect& b, const draw::IntRect& old, bool vertical, bool horizontal)
+{
+    if (vertical != horizontal) return vertical;
+    const double was = old.getHeight() > 0 ? std::abs (old.getWidth() / (double) old.getHeight()) : 0.0;
+    const double asked = std::abs (b.getWidth() / (double) b.getHeight());
+    return was > asked;
+}
+} // namespace
 
-    if (isStretchingLeft) bounds = bounds.withRightX (old.getRight());
-    if (isStretchingTop) bounds = bounds.withBottomY (old.getBottom());
+void BoundsConstrainer::checkBounds (draw::IntRect& b, const draw::IntRect& old, const draw::IntRect& within,
+                                     bool top, bool left, bool bottom, bool right)
+{
+    // 1. The size within its limits, the edges not being dragged staying where they were.
+    b.setWidth (kf::limit (minW, maxW, b.getWidth()));
+    b.setHeight (kf::limit (minH, maxH, b.getHeight()));
+    if (left) b = b.withRightX (old.getRight());
+    if (top) b = b.withBottomY (old.getBottom());
+    if (b.isEmpty()) return;
 
-    if (bounds.isEmpty()) return;
-
+    // 2. Enough of it left in view past each edge: the dragged edge stops at the limit,
+    // otherwise the whole of it moves back.
     if (minOffTop > 0)
     {
-        const int limit = limits.getY() + kf::smallest (minOffTop - bounds.getHeight(), 0);
-        if (bounds.getY() < limit)
-        {
-            if (isStretchingTop) bounds.setTop (limits.getY());
-            else bounds.setY (limit);
-        }
+        const int least = within.getY() - kf::largest (b.getHeight() - minOffTop, 0);
+        if (b.getY() < least) { if (top) b.setTop (within.getY()); else b.setY (least); }
     }
     if (minOffLeft > 0)
     {
-        const int limit = limits.getX() + kf::smallest (minOffLeft - bounds.getWidth(), 0);
-        if (bounds.getX() < limit)
-        {
-            if (isStretchingLeft) bounds.setLeft (limits.getX());
-            else bounds.setX (limit);
-        }
+        const int least = within.getX() - kf::largest (b.getWidth() - minOffLeft, 0);
+        if (b.getX() < least) { if (left) b.setLeft (within.getX()); else b.setX (least); }
     }
     if (minOffBottom > 0)
     {
-        const int limit = limits.getBottom() - kf::smallest (minOffBottom, bounds.getHeight());
-        if (bounds.getY() > limit)
-        {
-            if (isStretchingBottom) bounds.setBottom (limits.getBottom());
-            else bounds.setY (limit);
-        }
+        const int most = within.getBottom() - kf::smallest (b.getHeight(), minOffBottom);
+        if (b.getY() > most) { if (bottom) b.setBottom (within.getBottom()); else b.setY (most); }
     }
     if (minOffRight > 0)
     {
-        const int limit = limits.getRight() - kf::smallest (minOffRight, bounds.getWidth());
-        if (bounds.getX() > limit)
+        const int most = within.getRight() - kf::smallest (b.getWidth(), minOffRight);
+        if (b.getX() > most) { if (right) b.setRight (within.getRight()); else b.setX (most); }
+    }
+
+    if (aspectRatio <= 0.0) return;
+
+    // 3. The shape: one side made to fit the other; if that breaks its limits, it's held
+    // there and the other made to fit it instead.
+    const bool vertical = top || bottom, horizontal = left || right;
+    if (widthFollows (b, old, vertical, horizontal))
+    {
+        b.setWidth (kf::roundToInt (b.getHeight() * aspectRatio));
+        if (b.getWidth() < minW || b.getWidth() > maxW)
         {
-            if (isStretchingRight) bounds.setRight (limits.getRight());
-            else bounds.setX (limit);
+            b.setWidth (kf::limit (minW, maxW, b.getWidth()));
+            b.setHeight (kf::roundToInt (b.getWidth() / aspectRatio));
+        }
+    }
+    else
+    {
+        b.setHeight (kf::roundToInt (b.getWidth() / aspectRatio));
+        if (b.getHeight() < minH || b.getHeight() > maxH)
+        {
+            b.setHeight (kf::limit (minH, maxH, b.getHeight()));
+            b.setWidth (kf::roundToInt (b.getHeight() * aspectRatio));
         }
     }
 
-    if (aspectRatio > 0.0)
+    // 4. Where it sits: centred on the old place across the side not dragged; from a
+    // corner, the edges dragged move and the others stay.
+    if (vertical && ! horizontal) b.setX (old.getX() + (old.getWidth() - b.getWidth()) / 2);
+    else if (horizontal && ! vertical) b.setY (old.getY() + (old.getHeight() - b.getHeight()) / 2);
+    else
     {
-        bool adjustWidth;
-        if ((isStretchingTop || isStretchingBottom) && ! (isStretchingLeft || isStretchingRight))
-            adjustWidth = true;
-        else if ((isStretchingLeft || isStretchingRight) && ! (isStretchingTop || isStretchingBottom))
-            adjustWidth = false;
-        else
-        {
-            const double oldRatio = (old.getHeight() > 0) ? std::abs (old.getWidth() / (double) old.getHeight()) : 0.0;
-            const double newRatio = std::abs (bounds.getWidth() / (double) bounds.getHeight());
-            adjustWidth = (oldRatio > newRatio);
-        }
-
-        if (adjustWidth)
-        {
-            bounds.setWidth (kf::roundToInt (bounds.getHeight() * aspectRatio));
-            if (bounds.getWidth() > maxW || bounds.getWidth() < minW)
-            {
-                bounds.setWidth (kf::limit (minW, maxW, bounds.getWidth()));
-                bounds.setHeight (kf::roundToInt (bounds.getWidth() / aspectRatio));
-            }
-        }
-        else
-        {
-            bounds.setHeight (kf::roundToInt (bounds.getWidth() / aspectRatio));
-            if (bounds.getHeight() > maxH || bounds.getHeight() < minH)
-            {
-                bounds.setHeight (kf::limit (minH, maxH, bounds.getHeight()));
-                bounds.setWidth (kf::roundToInt (bounds.getHeight() * aspectRatio));
-            }
-        }
-
-        if ((isStretchingTop || isStretchingBottom) && ! (isStretchingLeft || isStretchingRight))
-            bounds.setX (old.getX() + (old.getWidth() - bounds.getWidth()) / 2);
-        else if ((isStretchingLeft || isStretchingRight) && ! (isStretchingTop || isStretchingBottom))
-            bounds.setY (old.getY() + (old.getHeight() - bounds.getHeight()) / 2);
-        else
-        {
-            if (isStretchingLeft) bounds.setX (old.getRight() - bounds.getWidth());
-            if (isStretchingTop) bounds.setY (old.getBottom() - bounds.getHeight());
-        }
+        if (left) b.setX (old.getRight() - b.getWidth());
+        if (top) b.setY (old.getBottom() - b.getHeight());
     }
 }
 
-// ---- ResizableCorner: JUCE's ResizableCornerComponent ----
+// ---- ResizableCorner (written for Kalibre, decision 0201) ----
 
-ResizableCorner::ResizableCorner (View* viewToResize, BoundsConstrainer* c) : target (viewToResize), constrainer (c)
+ResizableCorner::ResizableCorner (View* resized, BoundsConstrainer* limits) : target (resized), constrainer (limits)
 {
     setMouseCursor (Cursor (Cursor::Kind::bottomRightCornerResize));
 }
 
 void ResizableCorner::paint (draw::Canvas& c)
 {
-    auto* l = lookFor (*this);
-    if (l != nullptr) l->drawCornerResizer (c, (float) getWidth(), (float) getHeight(), over || down, down);
-    else Look::drawCornerResizerPlain (c, (float) getWidth(), (float) getHeight(), over || down, down);
+    const float w = (float) getWidth(), h = (float) getHeight();
+    const bool lit = over || down;
+    if (auto* look = lookFor (*this)) look->drawCornerResizer (c, w, h, lit, down);
+    else Look::drawCornerResizerPlain (c, w, h, lit, down);
 }
 
 void ResizableCorner::mouseDown (const Mouse&)
 {
     if (target == nullptr) return;
-    down = true;
     original = BoundsConstrainer::boundsOf (*target);
+    down = true;
     if (constrainer != nullptr) constrainer->resizeStart();
     repaint();
 }
@@ -183,11 +173,12 @@ void ResizableCorner::mouseDown (const Mouse&)
 void ResizableCorner::mouseDrag (const Mouse& m)
 {
     if (target == nullptr) return;
-    // The move rounded to whole points, as JUCE's getDistanceFromDragStartX and Y (not cut short).
-    const auto d = m.offsetFromDown();
-    const auto r = original.withSize (original.getWidth() + kf::roundToInt (d.x), original.getHeight() + kf::roundToInt (d.y));
-    if (constrainer != nullptr) constrainer->setBoundsForView (*target, r, false, false, true, true);
-    else target->setBounds (r.toFloat());
+    // The view's size from when the drag began, plus how far it's gone, in whole points (rounded).
+    const auto moved = m.offsetFromDown();
+    const auto wanted = original.withSize (original.getWidth() + kf::roundToInt (moved.x),
+                                           original.getHeight() + kf::roundToInt (moved.y));
+    if (constrainer == nullptr) target->setBounds (wanted.toFloat());
+    else constrainer->setBoundsForView (*target, wanted, false, false, true, true);
 }
 
 void ResizableCorner::mouseUp (const Mouse&)
@@ -197,23 +188,28 @@ void ResizableCorner::mouseUp (const Mouse&)
     repaint();
 }
 
+// Only the part below the diagonal from its bottom left to its top right, and a quarter of its
+// height above that, takes a click (in whole points).
 bool ResizableCorner::hitTest (draw::Point p) const
 {
-    if (getWidth() <= 0) return false;
-    const int x = (int) p.x, y = (int) p.y;
-    const auto yAtX = getHeight() - (getHeight() * x / getWidth());
-    return y >= yAtX - getHeight() / 4;
+    const int w = getWidth(), h = getHeight();
+    if (w <= 0) return false;
+    const int diagonalY = h - h * (int) p.x / w;
+    return (int) p.y >= diagonalY - h / 4;
 }
 
+// Four light stripes, each with a dark one beside it, across the corner from its bottom
+// left to its top right (with no look: the plain one).
 void Look::drawCornerResizerPlain (draw::Canvas& c, float w, float h, bool, bool)
 {
-    const auto lineThickness = kf::smallest (w, h) * 0.075f;
-    for (float i = 0.0f; i < 1.0f; i += 0.3f)
+    const float thick = kf::smallest (w, h) * 0.075f;
+    const draw::Colour light (0xffd3d3d3u), dark (0xff555555u);
+    for (float along = 0.0f; along < 1.0f; along += 0.3f)
     {
-        c.setColour (draw::Colour (0xffd3d3d3u));   // JUCE's lightgrey
-        c.drawLine ({ w * i, h + 1.0f }, { w + 1.0f, h * i }, lineThickness);
-        c.setColour (draw::Colour (0xff555555u));   // JUCE's darkgrey
-        c.drawLine ({ w * i + lineThickness, h + 1.0f }, { w + 1.0f, h * i + lineThickness }, lineThickness);
+        c.setColour (light);
+        c.drawLine ({ w * along, h + 1.0f }, { w + 1.0f, h * along }, thick);
+        c.setColour (dark);
+        c.drawLine ({ w * along + thick, h + 1.0f }, { w + 1.0f, h * along + thick }, thick);
     }
 }
 
