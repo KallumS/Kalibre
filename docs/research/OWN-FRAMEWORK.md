@@ -46,12 +46,12 @@ And the other libraries, fetched by CMake or carried in `ThirdParty/`:
 | ARA SDK 2.3.0 | The ARA standard | Apache-2.0 | **Keep**: a standard. Hosted with Kalibre's own code since 0199 |
 | Audio Units (Apple's) | The AU standard | Apple's | **Keep**: part of macOS |
 | Ableton Link 4.1.1 | Tempo shared with other apps on the network | GPL-2.0 or later | **Keep**: it must match Ableton's own exactly to be any use |
-| Signalsmith Stretch 1.4.0 | Time-stretch and pitch-shift (warping) | MIT | **Keep for now**: among the best there is; replace only if Kalibre's own is measured better |
+| Signalsmith Stretch 1.4.0 | Time-stretch and pitch-shift (warping) | MIT | **Keep**: among the best there is, and 1.4.0 is its newest (21 December: one commit since, its helper library's version). Kalibre's use of it mended that day: sounds had come about 60 ms late (`Warp.cpp`, Signalsmith's own way of starting a sound) |
 | ysfx | Runs the JSFX devices (0066) | Apache-2.0 | **Keep**: a replacement means writing a JSFX compiler, for nothing the musician would notice |
 | Dear ImGui 1.91.9b | The Lua tools' windows (0068), as REAPER's tools expect | MIT | **Keep**: the tools are written to its API |
 | Lua 5.4 | Scripts and tools (0019) | MIT | **Keep** |
 | nlohmann/json | JSON in Core | MIT | **Replace later, maybe**: a small Kalibre reader and writer would be faster to compile; little else gained |
-| shine | MP3 export | LGPL | **Being replaced** by Kalibre's own encoder, written after shine's (`kf::audio::Mp3Encoder`, 0200); the only LGPL part |
+| shine | MP3 export | LGPL (used as GPL, section 3) | **Replaced** (20 December, 0200): Kalibre's own encoder, written again after shine's (`kf::audio::Mp3Encoder`), writes its bytes exactly; shine is no longer downloaded, its authors credited in Licences.txt |
 | Instant Virtual Instrument, ScaleView | Devices from the family (0067, 0093) | GPL-3.0 | Kalibre's own family's code already |
 
 So "independence" really means: **JUCE replaced by a Kalibre framework**,
@@ -256,7 +256,8 @@ Measure: build time, and the app tests.
 
 WAV, AIFF and Broadcast WAV of Kalibre's own (simple formats, and the ones
 most used); FLAC, Ogg and MP3 reading through small, permissively licensed
-decoders or Kalibre's own; MP3 writing in place of shine if wanted.
+decoders or Kalibre's own; MP3 writing in place of shine if wanted (done
+20 December, 0200: Kalibre's own, shine's bytes exactly).
 Reading straight from memory-mapped files for the sampler and the
 arrangement's waveforms. Measure: every file in the test set read the same,
 sample for sample; waveform drawing and song loading faster.
@@ -310,7 +311,7 @@ Kalibre. Parts of Kalibre's framework follow JUCE's code, some step for
 step; that code is used under the AGPLv3, as Kalibre is, with JUCE
 credited (`Resources/licences/README.txt`). (Kalibre stays AGPLv3 by its
 own choice; a closed build would still need the libraries' own licences
-checked: shine is LGPL,
+checked: the MP3 encoder follows shine's LGPL code,
 Link and the family's devices GPL.)
 
 ## What it costs, and the risks

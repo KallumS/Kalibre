@@ -89,3 +89,14 @@ encoder to them once shine's download goes.
   Kalibre's encoder; the 0200 test holds it to the song's tag and then
   shine's bytes of the same samples (12 exports: 44.1 and 48 kHz, mono and
   stereo, 128, 192 and 320 kbps; all the same on this Mac).
+- Step 3, shine gone (20 December): shine's answers kept on each system
+  (`Tests/App/References/audio-files/mp3-by-shine-mac.txt` from this Mac,
+  `-linux.txt` from Build 918, `-windows.txt` from Build 919; CI's Mac
+  Release matched the Mac's; they differ between systems only because the
+  samples come from each C++ library's own random numbers), and Kalibre's
+  encoder gave the same bytes on all three. Then the fetch went from
+  `cmake/App.cmake`, the tests' MP3 maker (`shineMp3`, its name kept) uses
+  Kalibre's encoder, and the 0200 test holds each case's length and
+  fingerprint to shine's kept ones (proved by breaking a header bit: 24
+  cases apart). Licences.txt keeps shine's entry, now crediting the code
+  Kalibre's follows, with its licence text in `ThirdParty/shine/COPYING`.

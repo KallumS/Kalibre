@@ -136,23 +136,6 @@ include(${link_SOURCE_DIR}/AbletonLinkConfig.cmake)
 # Link's config sets C++17 for everything after it; Kalibre is C++20.
 set(CMAKE_CXX_STANDARD 20)
 
-# Shine, a small fixed-point MP3 encoder (LGPL-2.0): MP3 export (decision 0041).
-FetchContent_Declare(shine
-    GIT_REPOSITORY https://github.com/toots/shine.git
-    GIT_TAG        ab5e3526b64af1a2eaa43aa6f441a7312e013519)
-FetchContent_GetProperties(shine)
-if(NOT shine_POPULATED)
-    FetchContent_Populate(shine)
-endif()
-file(GLOB SHINE_SOURCES ${shine_SOURCE_DIR}/src/lib/*.c)
-add_library(KalibreShine STATIC ${SHINE_SOURCES})
-target_include_directories(KalibreShine PUBLIC ${shine_SOURCE_DIR}/src/lib)
-set_target_properties(KalibreShine PROPERTIES C_STANDARD 99 POSITION_INDEPENDENT_CODE ON)
-if(MSVC)
-    # GCC's __attribute__, which MSVC hasn't, made nothing (0129); /D can't define a macro with an argument.
-    target_compile_options(KalibreShine PRIVATE /FI${CMAKE_CURRENT_SOURCE_DIR}/cmake/NoGccAttributes.h)
-endif()
-
 # ysfx (Apache-2.0): the JSFX engine (REAPER's EEL2) with its graphics, for the
 # family's JSFX built in as devices (decision 0066). Its engine only: not its
 # own plug-in, tests or tools (its graphics view is JUCE's: Kalibre draws a JSFX
@@ -474,7 +457,6 @@ target_link_libraries(KalibreApp
         KalibreImGui
         KalibreCore
         KalibreFramework
-        KalibreShine
         signalsmith-stretch
         Ableton::Link
     PRIVATE

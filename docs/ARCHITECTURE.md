@@ -92,7 +92,7 @@
 | `Engine/DeviceInstance.*` | Kalibre's own device type: a processor with its sets of channels (JUCE's rules), latency, bypass, programs, state, listeners (0199 layer 7); `Engine/OwnProcessor.h` shows one to JUCE's graph until the graph holds them. |
 | `Engine/ScaleViewDevice.cpp` | ScaleView as Kalibre's own processor, passing the notes on (0093, 0199 layer 4). |
 | `Engine/LuaTool/` | The family's ReaScripts as devices (0068): `ImGuiLua` (ReaImGui on Dear ImGui), `ToolSession` (a script's Lua, `reaper` and `host`), `LuaTool` (the processor, the window); `GfxTool` (gfx, for Orchestration Helper). |
-| `Engine/Mp3Writer.*` | MP3 export through Shine (0041). |
+| `Engine/Mp3Writer.*` | MP3 export (0041) through Kalibre's own encoder, `Framework/Mp3Encoder.*`, shine's written again (0200). |
 | `Engine/NetworkMidi*` | The Mac's network MIDI session (0043). |
 | `Source/App/` | The window (0002). `Controller` owns the project, undo, the selection and every command; the views ask it. |
 | `App/TopBar` (and `TransportBar`, along the bottom, 0095), `Arrange`, `LowerZone`, `PianoRoll`, `PatternEditors`, `NotationView`, `DeviceRack`, `Mixer`, `Browser`, `Menus` | What they say. `DeviceRack` holds the modulators' panels too (0148): kind, targets, Print, a `ShapeView` drawn on with the mouse (0149). |
@@ -124,7 +124,7 @@
 | `Engines/` | The family's engines, JSFX (with their imports and data) and ReaScripts (`tools/`, `scripts/`), copied unchanged from their repositories (`engines.json`, `VENDORED.md`), embedded in the app. `tools/update_engines.py` brings them up to date (docs/UPDATING-ENGINES.md). |
 | `Scripts/` | Example scripts. |
 | `Resources/` | The app icon: `Icon.svg`, and `Icon.png` drawn from it (0048); `linux/`, what Linux's download holds beside the program: `install.sh`, the `.desktop` entry, the icon and the `.kalibre` file type (0139). |
-| `ThirdParty/` | Lua 5.4 (MIT), nlohmann/json (MIT) Instant Virtual Instrument's and ScaleView's source (GPL-3.0, 0067, 0093). JUCE, the CLAP SDK, Signalsmith Stretch, the ARA SDK, Ableton Link, Shine (LGPL, MP3), ysfx (Apache-2.0, 0066) and Dear ImGui (MIT, 0068) are fetched by CMake. |
+| `ThirdParty/` | Lua 5.4 (MIT), nlohmann/json (MIT), shine's licence (the LGPL its MP3 encoder follows, 0200), Instant Virtual Instrument's and ScaleView's source (GPL-3.0, 0067, 0093). JUCE, the CLAP SDK, Signalsmith Stretch, the ARA SDK, Ableton Link, ysfx (Apache-2.0, 0066) and Dear ImGui (MIT, 0068) are fetched by CMake. |
 
 ## How sound flows
 
