@@ -1,15 +1,12 @@
-// Windows' and Linux's own Open and Save panels (stage 6, 0199 layer 5), held
-// against JUCE's FileChooser: what each would set or run for the same request,
-// worked out on every system, so the Mac checks them too. JUCE's code that set
-// them (juce_FileChooser_windows.cpp, juce_FileChooser_linux.cpp) is built only
-// on its own system and kept in a class of its own, so it's ported here, line
-// for line on JUCE's own File and String: that's the answer wanted.
+// Windows' and Linux's own Open and Save panels (stage 6, 0199 layer 5): what
+// each would set or run for a request, worked out on every system, so the Mac
+// checks them too, held against the answers JUCE's FileChooser gave while it
+// was here (none of its code is in this file).
 //
-// JUCE's answers are kept (0199 layer 7, piece 8, step c): Tests/App/References/
+// Those answers are kept (0199 layer 7, piece 8, step c): Tests/App/References/
 // file-panels/, a file per system, the test's scratch folder, the home folder
-// and the working folder written as <dir>, <home> and <cwd> (on both sides) so
-// they're the same on any computer; while JUCE is here it's asked again (on the
-// Mac its answers must be the ones kept).
+// and the working folder written as <dir>, <home> and <cwd> so they're the
+// same on any computer.
 #include "Check.h"
 #include "Clock.h"
 #include "Messages.h"

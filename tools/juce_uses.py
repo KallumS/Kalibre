@@ -5,8 +5,7 @@
     python3 tools/juce_uses.py --files    # the 25 files with the most, and their counts
     python3 tools/juce_uses.py --audio    # JUCE's audio-file classes, file by file (stage 4, 0195)
     python3 tools/juce_uses.py --ui       # JUCE's window side, by kind and file by file (stage 5b, 0197)
-    python3 tools/juce_uses.py --everything [--files]   # every JUCE name, by JUCE's module (stage 6, 0199)
-    python3 tools/juce_uses.py --everything --write-names   # JUCE's names into tools/juce_names.txt, from its source
+    python3 tools/juce_uses.py --everything [--files]   # every JUCE name, by JUCE's module (stage 6, 0199; needs JUCE's source)
 
 Stage 3 moves Kalibre's text, files, threads, timers, messages, JSON and XML
 from JUCE's types to Kalibre's own (kf::String, kf::File, ...); this is the
@@ -149,19 +148,11 @@ NOT_JUCES = {
 }
 
 
-# JUCE's names, written down (0199 layer 7, piece 9) so the count still works once JUCE's
-# download has gone: "Name module" a line, from JUCE 9.0.5's headers (--write-names).
-NAMES_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "juce_names.txt")
-
-
+# JUCE's names are read from its source, wherever JUCE_SRC finds it: Kalibre keeps no
+# list of them (0201, step 11; tools/juce_names.txt, written from JUCE's headers, is gone).
 def juce_names():
-    if not os.path.isdir(JUCE_SRC) or "--write-names" not in sys.argv and os.path.isfile(NAMES_FILE):
-        names = {}
-        for line in open(NAMES_FILE, encoding="utf-8"):
-            if line.strip() and not line.startswith("#"):
-                n, module = line.split()
-                names[n] = module
-        return names
+    if not os.path.isdir(JUCE_SRC):
+        sys.exit(f"--everything reads JUCE's names from its source, and there is none at {JUCE_SRC}")
     return names_from_source()
 
 
@@ -206,13 +197,6 @@ def own_names():
 
 def everything():
     names = juce_names()
-    if "--write-names" in sys.argv:
-        with open(NAMES_FILE, "w", encoding="utf-8") as f:
-            f.write("# JUCE 9.0.5's names, by module, for tools/juce_uses.py --everything (0199 layer 7, piece 9)\n")
-            for n in sorted(names):
-                f.write(f"{n} {names[n]}\n")
-        print(f"{len(names)} names written to {NAMES_FILE}")
-        return
     own = own_names()
     bare = [n for n in names if n not in own]
     qualified = [n for n in names if n in own]

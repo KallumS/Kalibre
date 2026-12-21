@@ -1,8 +1,8 @@
 // Kalibre Test Plugin's window on each system (ViewMac.mm, ViewWin.cpp,
-// ViewLinux.cpp): drawn as JUCE drew its editor (TestPlugin.cpp): blue, an
+// ViewLinux.cpp): blue, an
 // orange bar along the top, an orange frame 3 pixels wide, its name in the
 // middle and its size along the bottom, in white; a file dropped on it kept
-// in its state, a moment later, as JUCE gives a drop.
+// in its state, a moment later (as a drop is given when the mouse is let go).
 #pragma once
 
 #include "Core.h"

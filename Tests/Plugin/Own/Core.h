@@ -1,14 +1,13 @@
 /*
-    Kalibre Test Plugin's insides, with no JUCE (stage 6, 0199 layer 7, piece
-    4; docs/framework/test-plugins.md): the same plug-in as
-    Tests/Plugin/TestPlugin.cpp, which JUCE's plug-in maker built, written so
-    each format's own wrapper (Vst3.cpp, Au.mm, Lv2.cpp) can carry it, and so
-    a host can't tell the two apart: its parameters keep JUCE's rules to the
-    bit (ranges stepped by 0.01, words as JUCE writes them, values stored as
-    JUCE's parameter classes store them), its sound is the same sums in the
-    same order, its state the same bytes (JUCE's MemoryOutputStream's).
+    Kalibre Test Plugin's insides (stage 6, 0199 layer 7, piece 4;
+    docs/framework/test-plugins.md), written so each format's own wrapper
+    (Vst3.cpp, Au.mm, Lv2.cpp) can carry it. It is the plug-in Kalibre's
+    tests have always used, and a host sees it as it always has: its
+    parameters' rules to the bit (ranges stepped by 0.01, their words, the
+    real value stored), its sound the same sums in the same order, its state
+    the same bytes (the kept answers in Tests/App/References hold them).
 
-    What it is (see TestPlugin.cpp): sound in and out, a sidechain and a
+    What it is: sound in and out, a sidechain and a
     second output; a voice per note, notes echoed an octave up; Gain, Mode,
     Invert, Latency, and Brightness and Width in a group of their own; three
     programs; a window; note 127 turns Width, note 126 asks the host for a
@@ -34,9 +33,9 @@
 
 namespace kaltest
 {
-// ---- JUCE's small rules, as they are ----
+// ---- small rules ----
 
-inline int roundToInt (double v) { return (int) std::nearbyint (v); }   // JUCE's: to the nearest, halves to even
+inline int roundToInt (double v) { return (int) std::nearbyint (v); }   // to the nearest, halves to even
 inline float clamp01 (float v) { return v < 0.0f ? 0.0f : (v > 1.0f ? 1.0f : v); }
 inline float limit (float lo, float hi, float v) { return v < lo ? lo : (hi < v ? hi : v); }
 
@@ -74,7 +73,7 @@ inline std::string text (double v, int places)
 inline double numberIn (const std::string& s) { return std::strtod (s.c_str(), nullptr); }
 inline int intIn (const std::string& s) { return (int) std::strtol (s.c_str(), nullptr, 10); }
 
-// ---- parameters, as JUCE's AudioParameterFloat, Choice, Bool and Int ----
+// ---- parameters: a real number, a choice, on or off, a whole number ----
 
 struct Param
 {
@@ -84,7 +83,7 @@ struct Param
     int index = -1, group = 0;            // group 0: the top; 1: Tone
     float start = 0, end = 1, interval = 0;
     std::vector<std::string> choices;
-    std::atomic<float> value { 0 };       // as JUCE keeps it: the real value (a bool's 0 or 1)
+    std::atomic<float> value { 0 };       // the real value (a bool's 0 or 1)
     float initial = 0;                    // its default, the same way
 
     // Told when it changes (the host's wrapper listens), from whatever thread changed it.
@@ -193,7 +192,7 @@ struct Param
         return 0;
     }
 
-    // As JUCE's operator=: told only when it changes.
+    // Set in its own units: told only when it changes.
     void setReal (float v) { if (! approximatelyEqual (value, v)) setValueNotifyingHost (convertTo0to1 (v)); }
     void setIndex (int v) { if (getIndex() != v) setValueNotifyingHost (convertTo0to1 ((float) v)); }
     void setBool (bool v) { if ((value >= 0.5f) != v) setValueNotifyingHost (v ? 1.0f : 0.0f); }
@@ -227,7 +226,7 @@ inline std::unique_ptr<Param> intParam (const char* id, const char* name, int lo
     return p;
 }
 
-// ---- bytes, as JUCE's MemoryOutputStream and MemoryInputStream write and read them ----
+// ---- bytes: numbers little-endian, text ended by a 0, a squeezed whole number its byte count (and sign) then its bytes ----
 
 struct Out
 {
@@ -274,7 +273,7 @@ struct In
     bool boolean() { return at < size ? data[at++] != 0 : false; }
 };
 
-// ---- a job for the host's message thread, as JUCE's MessageManager::callAsync runs one ----
+// ---- a job for the host's message thread ----
 
 void later (std::function<void()>);      // each system's own (Later*.cpp/.mm)
 bool onMessageThread();                  // the thread that loaded it (the host's)
@@ -357,7 +356,7 @@ public:
     void reset() { voices = {}; std::fill (ring.begin(), ring.end(), 0.0f); at = 0; }
 
     // One block: the buses as the host's wrapper laid them out in one buffer of
-    // `total` channels (inputs and outputs sharing them, as JUCE's AudioBuffer does);
+    // `total` channels (inputs and outputs sharing them);
     // MIDI in, replaced by MIDI out.
     void processBlock (float** channels, int total, int n, int inChannels, int sideChannels, int outChannels, int secondChannels,
                        std::optional<double> ppq, std::vector<MidiEvent>& midi)
@@ -428,7 +427,7 @@ public:
         midi.swap (out);
     }
 
-    // JUCE's AudioProcessor::processBlockBypassed: the main input through, the rest of the outputs cleared, MIDI as it came.
+    // Bypassed: the main input through, the rest of the outputs cleared, MIDI as it came.
     void processBlockBypassed (float** channels, int outputChannels, int n, int inChannels)
     {
         for (int ch = inChannels; ch < outputChannels; ++ch) std::fill (channels[ch], channels[ch] + n, 0.0f);

@@ -1,11 +1,10 @@
-// The host's run loop on Linux, as JUCE's VST3 wrapper takes it (its EventHandler and
-// ScopedRunLoop, juce_audio_plugin_client_VST3.cpp): a host that gives Linux::IRunLoop
-// through its context (JUCE's hosting does) or a view's frame has the plug-in's jobs for
-// later run on its own thread, the plug-in's own thread stopped meanwhile. Without one the
-// jobs stay on the plug-in's thread (Later.cpp), as JUCE's detail::MessageThread. Found by
-// CI's Build 894 (0199 layer 7, piece 4): the own test VST3 called JUCE's hosting from a
-// thread of its own, where JUCE's made one is on the host's, and Kalibre's tests crashed.
-// Elsewhere nothing: the Mac's main queue and Windows' window are the host's already.
+// The host's run loop on Linux (VST3's Linux::IRunLoop): a host that gives one through its
+// context or a view's frame has the plug-in's jobs for later run on the host's thread, the
+// plug-in's own thread stopped meanwhile; without one the jobs stay on the plug-in's thread
+// (Later.cpp). Found by CI's Build 894 (0199 layer 7, piece 4): the test VST3 called its
+// host from a thread of its own, where a plug-in is expected on the host's, and Kalibre's
+// tests crashed. Elsewhere nothing: the Mac's main queue and Windows' window are the
+// host's already.
 #pragma once
 
 #include "Core.h"
@@ -18,7 +17,7 @@
 namespace kaltest
 {
 #if ! defined (__APPLE__) && ! defined (_WIN32)
-// JUCE's EventHandler: one for the plug-in, its loops' first one the one it's attached to.
+// The plug-in's one handler for the host's loops: attached to the first of those it's given.
 class LoopHandler final : public Steinberg::Linux::IEventHandler
 {
 public:
@@ -34,7 +33,7 @@ public:
     Steinberg::uint32 PLUGIN_API release() override { return 1; }
     void PLUGIN_API onFDIsSet (Steinberg::Linux::FileDescriptor) override { runLaterJobs(); }
 
-    // As JUCE's registerHandlerForRunLoop: the thread giving one is the message thread from now.
+    // A loop given: the thread giving it is the message thread from now.
     void add (Steinberg::Linux::IRunLoop* l)
     {
         if (l == nullptr) return;
@@ -72,7 +71,7 @@ inline LoopHandler& loopHandler()
     return *h;
 }
 
-// JUCE's ScopedRunLoop: the run loop, if any, the host gives through what it's asked of.
+// While it lives, the run loop (if any) the host gives through what it's asked of, held.
 struct HostLoopUse
 {
     Steinberg::Linux::IRunLoop* loop = nullptr;

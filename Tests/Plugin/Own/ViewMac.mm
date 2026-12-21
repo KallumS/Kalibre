@@ -16,7 +16,7 @@
 {
     if ((self = [super initWithFrame: frame]) != nil)
     {
-        self.wantsLayer = YES;   // a layer of its own, as JUCE's plug-in views have
+        self.wantsLayer = YES;   // a layer of its own
         self.layerContentsRedrawPolicy = NSViewLayerContentsRedrawOnSetNeedsDisplay;
     }
     return self;
@@ -29,8 +29,8 @@
 - (void) viewDidChangeBackingProperties { [super viewDidChangeBackingProperties]; [self setNeedsDisplay: YES]; }
 - (void) setFrameSize: (NSSize) size { [super setFrameSize: size]; [self setNeedsDisplay: YES]; }
 
-// Its picture painted pixel for pixel at the window's sharpness and given to its layer whole
-// (as JUCE's plug-in views give theirs): the same pixels every time, wherever it's drawn.
+// Its picture painted pixel for pixel at the window's sharpness and given to its layer whole:
+// the same pixels every time, wherever it's drawn.
 - (void) updateLayer
 {
     const NSRect all = self.bounds;

@@ -1,15 +1,14 @@
 /*
     Kalibre Test Plugin as an LV2, on LV2's own C interface (stage 6, 0199
-    layer 7, piece 4; docs/framework/test-plugins.md): what JUCE's LV2 wrapper
-    (juce_audio_plugin_client_LV2.cpp) does with the plug-in, done here with no
-    JUCE, so a host sees the same: the same ports, the same URIs mapped, its
-    parameters set and told through patch:Set as JUCE's ParameterStorage does
-    (a host's own changes not told back; the plug-in's told at the next block,
-    in their order), MIDI measured as JUCE's MidiBuffer measures it, "enabled"
-    off playing it bypassed, its state as JUCE's own base 64, its window made
-    in the host's view and its size asked for as JUCE's scale manager asks, and
-    the bundle's files written through JUCE's turtle_recall (Lv2Ttl.h).
-    Held to JUCE's made one by Tests/App/TestOwnTestPluginsLv2.cpp.
+    layer 7, piece 4; docs/framework/test-plugins.md), as a host has always
+    seen it: its ports, the URIs it maps, its parameters set and told through
+    patch:Set (a host's own changes not told back; the plug-in's told at the
+    next block, in their order), each MIDI event's length from its status
+    byte, "enabled" off playing it bypassed, its state as text (base 64 of its
+    own), its window made in the host's view and its size asked for at the
+    host's scale, and the bundle's files written when the build asks
+    (Lv2Recall.cpp, Lv2Ttl.h). Held to the kept answers by
+    Tests/App/TestOwnTestPluginsLv2.cpp.
 */
 #include "Core.h"
 #include "Lv2Ttl.h"
@@ -65,7 +64,7 @@ const LV2_Options_Option* option (const LV2_Options_Option* options, LV2_URID ke
     return nullptr;
 }
 
-// JUCE's NumericAtomParser: a Bool, Int, Long, Float or Double of its own size, as the number wanted.
+// A number from an atom: a Bool, Int, Long, Float or Double of its own size, as the number wanted.
 struct Numbers
 {
     LV2_URID_Map map;
@@ -89,52 +88,29 @@ struct Numbers
     std::optional<T> parse (const LV2_Options_Option* o) const { return o == nullptr ? std::nullopt : parse<T> (o->size, o->type, o->value); }
 };
 
-// JUCE's MemoryBlock::toBase64Encoding and fromBase64Encoding: its own alphabet, its length first.
+// The state as text: its size in bytes, a '.', then 6 bits a character from this alphabet,
+// the bits taken from the bytes lowest first (bits past the end 0).
 const char base64Table[] = ".ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+";
 
-int bitRange (const std::vector<char>& d, size_t start, size_t bits)
-{
-    int res = 0;
-    auto byte = start >> 3;
-    auto offset = start & 7;
-    size_t soFar = 0;
-    while (bits > 0 && byte < d.size())
-    {
-        const auto now = std::min (bits, 8 - offset);
-        const int mask = (0xff >> (8 - now)) << offset;
-        res |= ((((int) (uint8_t) d[byte]) & mask) >> offset) << soFar;
-        soFar += now;
-        bits -= now;
-        ++byte;
-        offset = 0;
-    }
-    return res;
-}
+bool bitOf (const std::vector<char>& d, size_t bit) { return ((uint8_t) d[bit >> 3] >> (bit & 7)) & 1; }
 
-void setBitRange (std::vector<char>& d, size_t start, size_t bits, int value)
+void setBitOf (std::vector<char>& d, size_t bit, bool on)
 {
-    auto byte = start >> 3;
-    auto offset = start & 7;
-    uint32_t mask = ~((((uint32_t) 0xffffffff) << (32 - bits)) >> (32 - bits));
-    while (bits > 0 && byte < d.size())
-    {
-        const auto now = std::min (bits, 8 - offset);
-        const uint32_t tempMask = (mask << offset) | ~((((uint32_t) 0xffffffff) >> offset) << offset);
-        const uint32_t tempBits = (uint32_t) value << offset;
-        d[byte] = (char) (((uint32_t) (uint8_t) d[byte] & tempMask) | tempBits);
-        ++byte;
-        bits -= now;
-        value >>= now;
-        mask >>= now;
-        offset = 0;
-    }
+    auto& byte = d[bit >> 3];
+    const auto mask = (uint8_t) (1u << (bit & 7));
+    byte = (char) (on ? ((uint8_t) byte | mask) : ((uint8_t) byte & ~mask));
 }
 
 std::string toBase64 (const std::vector<char>& d)
 {
     std::string s = std::to_string (d.size()) + ".";
-    const auto chars = ((d.size() << 3) + 5) / 6;
-    for (size_t i = 0; i < chars; ++i) s += base64Table[bitRange (d, i * 6, 6)];
+    const auto bits = d.size() * 8;
+    for (size_t first = 0; first < bits; first += 6)
+    {
+        int six = 0;
+        for (size_t b = 0; b < 6 && first + b < bits; ++b) six |= (int) bitOf (d, first + b) << b;
+        s += base64Table[six];
+    }
     return s;
 }
 
@@ -145,6 +121,8 @@ const signed char base64Decoding[] =
     0, 0, 0, 0, 0, 0, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52
 };
 
+// Read back: as many bytes as its size says (0 to start with), each character after the '.'
+// that's in the alphabet's range giving the next 6 bits (one out of it skipped).
 std::vector<char> fromBase64 (const char* text, size_t size)
 {
     std::vector<char> d;
@@ -152,16 +130,19 @@ std::vector<char> fromBase64 (const char* text, size_t size)
     while (dot < size && text[dot] != 0 && text[dot] != '.') ++dot;
     if (dot >= size || text[dot] != '.') return d;
     d.assign ((size_t) std::max (0, intIn (std::string (text, dot))), 0);
-    size_t pos = 0;
+    const auto bits = d.size() * 8;
+    size_t first = 0;
     for (size_t i = dot + 1; i < size && text[i] != 0; ++i)
     {
-        const int c = (int) (uint8_t) text[i] - 43;
-        if (c >= 0 && c < (int) sizeof (base64Decoding)) setBitRange (d, pos++ * 6, 6, base64Decoding[c]);
+        const int c = (int) (uint8_t) text[i] - 43;   // the table starts at '+'
+        if (c < 0 || c >= (int) sizeof (base64Decoding)) continue;
+        for (size_t b = 0; b < 6 && first + b < bits; ++b) setBitOf (d, first + b, (base64Decoding[c] >> b) & 1);
+        first += 6;
     }
     return d;
 }
 
-// How long a MIDI event is, as JUCE's MidiBuffer measures it (0: not one).
+// How long a MIDI event is, from its first byte: a SysEx to its end, a meta event by its length, else by its status (0: not one).
 int eventLength (const uint8_t* d, int most)
 {
     if (most <= 0) return 0;
@@ -202,7 +183,7 @@ struct RawEvent
     std::vector<uint8_t> bytes;
 };
 
-// A parameter's value in its own range from 0 to 1 and back, as JUCE's RangedAudioParameter (a Bool's range stepped by 1).
+// A parameter's value in its own range from 0 to 1 and back (a Bool's range stepped by 1).
 float to01 (const Param& p, float v)
 {
     if (p.isBoolean()) return clamp01 (std::floor (v + 0.5f) <= 0.0f ? 0.0f : (std::floor (v + 0.5f) >= 1.0f ? 1.0f : std::floor (v + 0.5f)));
@@ -214,7 +195,7 @@ float from01 (const Param& p, float v)
     return p.convertFrom0to1 (v);
 }
 
-// The plug-in's scale: the host's when given (JUCE's PluginScaleFactorManager), kept by the plug-in for its windows.
+// The plug-in's scale: the host's when given, kept by the plug-in for its windows.
 struct Scale
 {
     std::optional<float> host;
@@ -246,7 +227,7 @@ struct Instance
     float* latency = nullptr;
     const float* freeWheeling = nullptr;
     const float* enabled = nullptr;
-    // What changed, for the host (JUCE's FlaggedFloatCache): told at the next block, in their order.
+    // What changed, for the host (a flag each): told at the next block, in their order.
     std::vector<std::atomic<uint32_t>> changed;
     std::vector<LV2_URID> paramUrids;
     bool ignoreCallbacks = false;
@@ -262,7 +243,7 @@ struct Instance
     Instance (double sampleRate, int maxBlock, LV2_URID_Map m)
         : map (m), numbers (m), changed (6)
     {
-        // What JUCE's wrapper maps, in its order.
+        // The URIs it maps, in this order (the host numbers them so).
         lv2_atom_forge_init (&forge, &map);
         id (LV2_ATOM__Chunk);
         uSequence = id (LV2_ATOM__Sequence);
@@ -348,7 +329,7 @@ struct Instance
     void run (uint32_t n)
     {
         midi.clear();
-        for (auto& a : audio) if (a.size() < n) a.resize (n);   // (JUCE's keeps what it has, and grows)
+        for (auto& a : audio) if (a.size() < n) a.resize (n);   // room kept, and grown when it must be
         for (size_t c = 0; c < 4; ++c) pointers[c] = audio[c].data();
         if (events != nullptr && events->atom.type == uSequence)
             LV2_ATOM_SEQUENCE_FOREACH (events, e)
@@ -484,14 +465,14 @@ struct Ui
     int toHost (int v) const { return roundToInt ((double) v * (double) plugin.scale.platform()); }
 
     // The scale changed: the view is made its size at the new one whether or not the host can
-    // be asked (JUCE's scale manager sizes its window itself; Build 895, Linux, no resize given).
+    // be asked (it sizes its window itself; Build 895, Linux, no resize given).
     void scaleChanged()
     {
         if (view != nullptr) view->setSize (physical (width), physical (height));
         askForSize();
     }
 
-    // JUCE's requestResize: the host asked for its size, in the host's units.
+    // The host asked for its size, in the host's units.
     void askForSize()
     {
         if (resize == nullptr) return;
@@ -539,7 +520,7 @@ struct Ui
     }
 };
 
-// A new scale from the host: each window it has asks for its size again (JUCE's peerBoundsDidUpdate).
+// A new scale from the host: each window it has asks for its size again.
 void Instance::setHostScale (float s)
 {
     const auto before = scale.get();
@@ -548,7 +529,7 @@ void Instance::setHostScale (float s)
     for (auto* w : std::vector<Ui*> (windows)) w->scaleChanged();
 }
 
-// JUCE's turtle_recall: the bundle's files written beside the library.
+// Asked by the build (Lv2Recall.cpp): the bundle's files written beside the library.
 struct Recall
 {
     int (*doRecall) (const char*) = [] (const char* libraryPath) -> int
@@ -605,7 +586,7 @@ extern "C" __attribute__ ((visibility ("default"))) const LV2_Descriptor* lv2_de
                 [] (LV2_Handle h, LV2_State_Retrieve_Function retrieve, LV2_State_Handle handle, uint32_t, const LV2_Feature* const*) -> LV2_State_Status
                 { return static_cast<Instance*> (h)->retrieve (retrieve, handle); }
             };
-            if (std::strcmp (uri, "https://lv2-extensions.juce.com/turtle_recall") == 0) return &recall;
+            if (std::strcmp (uri, "urn:kalibre:test-plugin:write-bundle") == 0) return &recall;
             if (std::strcmp (uri, LV2_STATE__interface) == 0) return &state;
             return nullptr;
         }

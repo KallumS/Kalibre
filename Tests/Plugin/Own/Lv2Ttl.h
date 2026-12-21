@@ -1,8 +1,6 @@
-// Kalibre Test Plugin's LV2 bundle files (Lv2.cpp), as JUCE's plug-in maker
-// writes them for it (its juce_audio_plugin_client_LV2.cpp's RecallFeature):
-// written by the plug-in when a host (or the build, Lv2Recall.cpp) asks
-// through JUCE's turtle_recall extension. The window's kind and its idle
-// interface are each system's, as JUCE's.
+// Kalibre Test Plugin's LV2 bundle files (Lv2.cpp): written by the plug-in
+// when the build (Lv2Recall.cpp) asks. The window's kind and its idle
+// interface are each system's.
 #pragma once
 
 #if defined (__APPLE__)

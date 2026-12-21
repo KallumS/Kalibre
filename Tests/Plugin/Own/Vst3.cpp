@@ -1,16 +1,16 @@
 /*
     Kalibre Test Plugin as a VST3, on VST3's own interfaces (stage 6, 0199
-    layer 7, piece 4; docs/framework/test-plugins.md): what JUCE's VST3
-    wrapper shows a host, for this plug-in, kept: the same class IDs, buses,
-    parameters (its six, then Bypass and Program as JUCE adds them, then
-    JUCE's 2,080 stand-ins for MIDI controllers), units, programs, state bytes
-    and the same calls back to the host at the same moments
-    (Tests/App/TestOwnTestPlugins.cpp compares them line by line).
+    layer 7, piece 4; docs/framework/test-plugins.md), as a host has always
+    seen it: its class IDs, buses, parameters (its six, then Bypass and
+    Program, then 2,080 stand-ins for MIDI controllers), units, programs,
+    state bytes and its calls back to the host at the same moments
+    (Tests/App/TestOwnTestPlugins.cpp compares them with the kept answers,
+    line by line).
 
-    As JUCE's: the component and controller share one plug-in (handed over
-    when they're joined); a parameter changed on the audio thread goes back
-    in the block's output changes, one changed on the message thread straight
-    to the host (performEdit); a change the host made isn't echoed.
+    The component and controller share one plug-in (handed over when they're
+    joined); a parameter changed on the audio thread goes back in the block's
+    output changes, one changed on the message thread straight to the host
+    (performEdit); a change the host made isn't echoed.
 */
 #include "Core.h"
 #include "RunLoopLinux.h"
@@ -69,7 +69,7 @@ namespace kaltest
 {
 namespace
 {
-// ---- the IDs JUCE gives it: its words, its maker's and its own code, in VST3's byte order on each system ----
+// ---- its IDs, from its words, its maker's code and its own, in VST3's byte order on each system ----
 
 void makeId (TUID out, uint32_t word0, uint32_t word1)
 {
@@ -96,7 +96,7 @@ struct Ids
     {
         makeId (component, 0xABCDEF01, 0x9182FAEB);
         makeId (controller, 0xABCDEF01, 0x1234ABCD);
-        makeId (shared, 0x0101ABAB, 0xABCDEF01);   // JUCE's processor's own, for handing it over
+        makeId (shared, 0x0101ABAB, 0xABCDEF01);   // the shared plug-in's, for handing it over
     }
 };
 const Ids& ids() { static Ids i; return i; }
@@ -105,7 +105,7 @@ bool same (const TUID a, const TUID b) { return std::memcmp (a, b, sizeof (TUID)
 
 void toString128 (Vst::String128 out, const std::string& s)
 {
-    // UTF-8 to UTF-16, as JUCE's toString128 copies it.
+    // UTF-8 to UTF-16, cut to fit, ended by a 0.
     size_t o = 0;
     for (size_t i = 0; i < s.size() && o < 127;)
     {
@@ -164,7 +164,7 @@ constexpr int midiChannels = 16;
 
 class Controller;
 
-// ---- what JUCE's JuceAudioProcessor is: the plug-in, with Bypass and Program and each one's VST3 ID ----
+// ---- the plug-in shared by both halves, with Bypass and Program and each one's VST3 ID ----
 
 struct Shared final : Com<FUnknown>
 {
@@ -218,7 +218,7 @@ struct Shared final : Com<FUnknown>
 
     void told (int index, float v);   // a parameter changed itself (the controller hears it)
 
-    // JUCE's setValueAndNotifyIfChanged: a change the host made, not told back to it.
+    // A change the host made, not told back to it.
     static void setFromHost (Param& p, float v)
     {
         if (approximatelyEqual (p.getValue(), v)) return;
@@ -227,7 +227,7 @@ struct Shared final : Com<FUnknown>
     }
 };
 
-// ---- the controller: JUCE's JuceVST3EditController ----
+// ---- the controller ----
 
 struct ParamInfo
 {
@@ -288,7 +288,7 @@ public:
         if (to == nullptr || shared != nullptr) return kResultFalse;
         if (other == nullptr) { other = to; other->addRef(); }
         if (auto* s = ask<Shared> (to, ids().shared)) { install (s); s->release(); }
-        else sendIntMessage ("JuceVST3EditController", (int64) (intptr_t) this);
+        else sendIntMessage ("KalibreTestController", (int64) (intptr_t) this);
         return kResultTrue;
     }
     tresult PLUGIN_API disconnect (Vst::IConnectionPoint* from) override
@@ -369,7 +369,7 @@ public:
         }
     }
 
-    // JUCE's audioProcessorChanged, for a latency change: the host told on the message thread.
+    // A latency change: the host told on the message thread.
     void processorChanged (bool, bool latency)
     {
         int32 flags = 0;
@@ -491,7 +491,7 @@ public:
         switch (p->kind)
         {
             case ParamInfo::Kind::plugin:
-                // JUCE's Param::setNormalized: the processor's only while it isn't playing.
+                // The processor's only while it isn't playing.
                 v = std::max (0.0, std::min (1.0, v));
                 if (! approximatelyEqual (v, p->normalized))
                 {
@@ -525,7 +525,7 @@ public:
     tresult PLUGIN_API openHelp (TBool) override { return kResultFalse; }
     tresult PLUGIN_API openAboutBox (TBool) override { return kResultFalse; }
 
-    // IMidiMapping: every controller on every channel, to JUCE's stand-ins (unchecked, as JUCE's is).
+    // IMidiMapping: every controller on every channel, to the stand-ins (none checked).
     tresult PLUGIN_API getMidiControllerAssignment (int32, int16 channel, Vst::CtrlNumber cc, Vst::ParamID& id) override
     {
         id = midiControllerOffset + (Vst::ParamID) (channel * Vst::kCountCtrlNumber + cc);
@@ -597,7 +597,7 @@ public:
 
 private:
     FUnknown* host = nullptr;
-    HostLoopUse hostLoop;   // the host's run loop on Linux, as JUCE's ScopedRunLoop
+    HostLoopUse hostLoop;   // the host's run loop on Linux (RunLoopLinux.h)
     Vst::IConnectionPoint* other = nullptr;
     std::vector<ParamInfo> params;
     std::atomic<int32> pendingFlags { 0 };
@@ -697,7 +697,7 @@ void Controller::askForMenu()
     menu->release();
 }
 
-// ---- its window: JUCE's editor's size and rules, drawn by each system (View*.mm/.cpp) ----
+// ---- its window: its size and rules here, drawn by each system (View*.mm/.cpp) ----
 
 class View final : public Com<IPlugView, IPlugViewContentScaleSupport>
 {
@@ -725,7 +725,7 @@ public:
     tresult PLUGIN_API attached (void* parent, FIDString type) override
     {
         if (parent == nullptr || isPlatformTypeSupported (type) != kResultTrue || controller.shared == nullptr) return kResultFalse;
-        frameLoop.emplace (frame);   // as JUCE's viewRunLoop, from the frame
+        frameLoop.emplace (frame);   // the run loop from the frame
         native = makeNativeView (parent, width, height, controller.shared->plugin);
         return native != nullptr ? kResultTrue : kResultFalse;
     }
@@ -780,7 +780,7 @@ IPlugView* PLUGIN_API Controller::createView (FIDString name)
     return new View (*this);
 }
 
-// ---- the component: JUCE's JuceVST3Component ----
+// ---- the component ----
 
 class Component final : public Com<Vst::IComponent, Vst::IAudioProcessor, Vst::IUnitInfo, Vst::IConnectionPoint, Vst::IProcessContextRequirements>
 {
@@ -826,7 +826,7 @@ public:
         if (message != nullptr && controller() == nullptr)
         {
             int64 value = 0;
-            if (message->getAttributes()->getInt ("JuceVST3EditController", value) == kResultTrue)
+            if (message->getAttributes()->getInt ("KalibreTestController", value) == kResultTrue)
                 if (auto* c = (Controller*) (intptr_t) value) c->install (shared);
         }
         return kResultTrue;
@@ -973,7 +973,7 @@ public:
         return kResultTrue;
     }
 
-    // IUnitInfo (the component's, as JUCE's: the same as the controller's)
+    // IUnitInfo (the component's the same as the controller's)
     int32 PLUGIN_API getUnitCount() override { return 2; }
     tresult PLUGIN_API getUnitInfo (int32 i, Vst::UnitInfo& info) override { Controller* c = controller(); return c != nullptr ? c->getUnitInfo (i, info) : kResultFalse; }
     int32 PLUGIN_API getProgramListCount() override { return 1; }
@@ -989,7 +989,7 @@ public:
 
 private:
     FUnknown* host = nullptr;
-    HostLoopUse hostLoop;   // the host's run loop on Linux, as JUCE's ScopedRunLoop
+    HostLoopUse hostLoop;   // the host's run loop on Linux (RunLoopLinux.h)
     Shared* shared = new Shared();
     Vst::ProcessSetup setup {};
     bool active[2][2] = { { false, false }, { false, false } };
@@ -1000,7 +1000,7 @@ private:
 
     Controller* controller() const { return shared->controller.load(); }
 
-    // The plug-in's state, then JUCE's own: a ValueTree holding Bypass, its size and JUCE's word.
+    // The plug-in's state, then a tree of its own holding Bypass, its size and a word ("JUCEPrivateData", as songs saved with it hold).
     std::vector<char> getStateInformation() const
     {
         auto bytes = shared->plugin.getState();
@@ -1040,7 +1040,7 @@ private:
         flag = was;
     }
 
-    // JUCE's ValueTree from its stream: its type, its properties (only Bypass matters here).
+    // That tree read: its type, its properties (only Bypass matters here).
     void readPrivate (const char* d, size_t n)
     {
         In in (d, n);
@@ -1104,7 +1104,7 @@ private:
             }
     }
 
-    // JUCE's MidiBuffer: in time order, those at the same time in the order they came.
+    // MIDI in time order, those at the same time in the order they came.
     void addMidi (const MidiEvent& e)
     {
         auto it = std::upper_bound (midi.begin(), midi.end(), e.position, [] (int at, const MidiEvent& m) { return at < m.position; });
@@ -1162,8 +1162,8 @@ private:
         }
     }
 
-    // The host's buses into one buffer as JUCE lays them out (the main input's channels, then the
-    // sidechain's when it's on; outputs over the same channels), processed, and back.
+    // The host's buses into one buffer (the main input's channels, then the sidechain's when
+    // it's on; outputs over the same channels), processed, and back.
     void audio (Vst::ProcessData& data, std::optional<double> ppq)
     {
         const int n = data.numSamples;

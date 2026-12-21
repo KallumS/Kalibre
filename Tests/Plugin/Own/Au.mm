@@ -1,12 +1,12 @@
 /*
     Kalibre Test Plugin as an Audio Unit (version 2), on Apple's own Audio Unit
     SDK (ThirdParty/AudioUnitSDK; stage 6, 0199 layer 7, piece 4;
-    docs/framework/test-plugins.md): what JUCE's Audio Unit wrapper adds to
-    Apple's base classes, for this plug-in, kept: the same properties, its
-    parameters (IDs from their names, as JUCE makes them), words, presets,
-    state (Apple's, with the plug-in's own bytes under "jucePluginState"),
-    buses, MIDI in and out, and the same calls back to the host at the same
-    moments (Tests/App/TestOwnTestPluginsAu.mm compares them).
+    docs/framework/test-plugins.md), as a host has always seen it: its
+    properties, its parameters (IDs from their names), words, presets, state
+    (Apple's, with the plug-in's own bytes under "jucePluginState", the key
+    songs saved with it hold), buses, MIDI in and out, and its calls back to
+    the host at the same moments (Tests/App/TestOwnTestPluginsAu.mm compares
+    them with the kept answers).
 */
 #include "Core.h"
 #include "View.h"
@@ -32,14 +32,13 @@ namespace kaltest
 {
 namespace
 {
-// JUCE's own property: the wrapper itself, for its window's maker.
+// A property of its own: the wrapper itself, for its window's maker.
 constexpr AudioUnitPropertyID wrapperPropertyID = 0x1a45ffe9;
 constexpr const char* stateKey = "jucePluginState";
 
 thread_local bool inParameterChangedCallback = false;
 
-// What JUCE's AU wrapper lists as each bus's layouts (its CoreAudioLayouts): stereo's four, and a
-// second bus may be off as well.
+// The layouts it lists for each bus: stereo's four, and a second bus may be off as well.
 const std::vector<AudioChannelLayoutTag> mainTags { kAudioChannelLayoutTag_Stereo, kAudioChannelLayoutTag_StereoHeadphones,
                                                     kAudioChannelLayoutTag_MatrixStereo, kAudioChannelLayoutTag_Binaural };
 bool isStereo (AudioChannelLayoutTag t) { return std::find (mainTags.begin(), mainTags.end(), t) != mainTags.end(); }
@@ -557,7 +556,7 @@ public:
                     e.bytes[2] = (uint8_t) (word & 0x7f);
                     addMidi (incomingEvents, e);
                 }
-                else if (type == 4 && w + 1 < packet->wordCount)   // MIDI 2.0 channel voice, as JUCE's dispatcher turns it into MIDI 1.0
+                else if (type == 4 && w + 1 < packet->wordCount)   // MIDI 2.0 channel voice, turned into MIDI 1.0
                 {
                     const uint32_t second = packet->words[w + 1];
                     const uint8_t status = (uint8_t) ((word >> 16) & 0xf0), ch = (uint8_t) ((word >> 16) & 0x0f), index = (uint8_t) ((word >> 8) & 0x7f);
@@ -612,7 +611,7 @@ public:
             midiEvents.clear();
             std::swap (incomingEvents, midiEvents);
         }
-        // The host's clock, as JUCE's play head reads it.
+        // The host's clock: its beat, tempo and time signature, and whether it's playing.
         std::optional<double> ppq;
         Float64 beat = 0, tempo = 0;
         if (CallHostBeatAndTempo (&beat, &tempo) == noErr) ppq = beat;
@@ -686,7 +685,7 @@ private:
     {
         for (auto& p : plugin.params)
         {
-            // Its name's hash, the top bit cleared (JUCE's JUCE_USE_STUDIO_ONE_COMPATIBLE_PARAMETERS, on by default).
+            // Its name's hash, the top bit cleared (as hosts that need it have always had it).
             const auto id = (AudioUnitParameterID) hashCode (p->id) & 0x7fffffffu;
             params.push_back (p.get());
             ids.push_back (id);
@@ -713,7 +712,7 @@ private:
         AUEventListenerNotify (nullptr, nullptr, &auEvent);
     }
 
-    // JUCE's AudioProcessorChangedUpdater: told on the message thread, at once there or a moment later.
+    // The host told a change on the message thread, at once there or a moment later.
     void processorChanged (int flags)
     {
         callbackFlags.fetch_or (flags);
@@ -762,7 +761,7 @@ private:
         return false;
     }
 
-    // JUCE's syncAudioUnitWithProcessor: two buses each way, each named and stereo.
+    // Two buses each way, each named and stereo.
     void syncAudioUnitWithProcessor()
     {
         MusicDeviceBase::SetBusCount (kAudioUnitScope_Input, 2);

@@ -22,37 +22,35 @@ maker (`juce_add_plugin`, from `Tests/Plugin/TestPlugin.cpp` and
 written on the formats' own interfaces:
 
 - **`Core.h`**: Kalibre Test Plugin's insides, with no format: its six
-  parameters with JUCE's rules to the bit (ranges, words, how values are
+  parameters with their rules to the bit (ranges, words, how values are
   stored), its sound (a voice per note, notes echoed an octave up, a
-  sidechain and a second output), three programs, its state as JUCE's
-  streams write it.
+  sidechain and a second output), three programs, its state's bytes.
 - **`Vst3.cpp`**: it as a VST3, on the VST3 SDK's interfaces (in
-  `ThirdParty/vst3sdk`): JUCE's class IDs, Bypass and Program added as
-  JUCE adds them, JUCE's 2,080 stand-ins for MIDI controllers, its units,
-  its window (drawn by `ViewMac.mm`, `ViewWin.cpp`, `ViewLinux.cpp`).
+  `ThirdParty/vst3sdk`): its class IDs, Bypass and Program after its own
+  six, 2,080 stand-ins for MIDI controllers, its units, its window (drawn
+  by `ViewMac.mm`, `ViewWin.cpp`, `ViewLinux.cpp`).
 - **`Au.mm`**: it as an Audio Unit, on Apple's Audio Unit SDK
-  (`ThirdParty/AudioUnitSDK`, the copy JUCE carried): every property in
-  every scope as JUCE's wrapper answers, presets, its Cocoa view.
-- **`Lv2.cpp`**: it as an LV2 on LV2's C interface: the same ports,
-  features, state (JUCE's own base64), `patch:Set` messages and window
-  rules; its `.ttl` files written after building by `Lv2Recall.cpp`, as
-  JUCE's helper writes them.
+  (`ThirdParty/AudioUnitSDK`): every property in every scope, presets, its
+  Cocoa view.
+- **`Lv2.cpp`**: it as an LV2 on LV2's C interface: its ports, features,
+  state (as text, a base 64 of its own), `patch:Set` messages and window
+  rules; its `.ttl` files written after building by `Lv2Recall.cpp`, which
+  asks the plug-in through an extension of its own
+  (`urn:kalibre:test-plugin:write-bundle`).
 - **`AraVst3.cpp`**: Kalibre ARA Test Plugin as a VST3, with ARA's entry
   points and main factory class, on ARA's own library (`ARA_Library`'s
-  `PlugIn` classes, as JUCE's are underneath): it reads each recording on a
-  thread of its own and tells the host, reads the tempo and clicks on each
-  beat, keeps a gain for each audio modification (its Edit knob moves them,
-  by a timer on the message thread every 20 ms, as JUCE's `Timer`), plays
-  its regions itself, and keeps its edit in an ARA archive written as
-  JUCE's streams write it (an 8-byte count, then each modification's ID and
+  `PlugIn` classes): it reads each recording on a thread of its own and
+  tells the host, reads the tempo and clicks on each beat, keeps a gain for
+  each audio modification (its Edit knob moves them, by a timer on the
+  message thread every 20 ms), plays its regions itself, and keeps its edit
+  in an ARA archive (an 8-byte count, then each modification's ID and
   gain).
-- **`Later.cpp`**: a job for later on the message thread, as JUCE's
-  `MessageManager::callAsync` runs one inside a plug-in.
-- **`RunLoopLinux.h`**: on Linux, the host's run loop taken as JUCE's VST3
-  wrapper takes it (its `EventHandler` and `ScopedRunLoop`): from the
-  factory's host context and from a window's frame, so that jobs for later
-  run on the host's own thread, not the plug-in's.
-- **Their version is the build's**, as JUCE's made ones' (Build 894 says
+- **`Later.cpp`**: a job for later on the plug-in's message thread.
+- **`RunLoopLinux.h`**: on Linux, the host's run loop (VST3's
+  `Linux::IRunLoop`), from the factory's host context and from a window's
+  frame, so that jobs for later run on the host's own thread, not the
+  plug-in's.
+- **Their version is the build's** (Build 894 says
   "894.0.0", a local build "0.0.0"): in the code (`KT_VERSION`), and in
   the Info.plists and `moduleinfo.json`, which CMake fills in from
   `Tests/Plugin/Own`'s (`@KT_VERSION@`) into `build/OwnTestPlugins`.
@@ -90,10 +88,10 @@ and they cancel to exact silence and keep the same archive, byte for byte.
 
 ## Threads
 
-As JUCE's: a parameter changed on the message thread goes to the host at
-once (`performEdit`), one changed on the audio thread in the block's
-output changes; a change the host made isn't told back. The ARA plug-in's
-renderer only tries for its lock (JUCE's `ReadWriteLock`, reentrant): if
+A parameter changed on the message thread goes to the host at once
+(`performEdit`), one changed on the audio thread in the block's output
+changes; a change the host made isn't told back. The ARA plug-in's
+renderer only tries for its lock (one for readers and writers, reentrant): if
 the document is being edited, that block is silent. Its timer and its
 "analysis finished" news run on the message thread (`Later.cpp`).
 
@@ -107,9 +105,8 @@ the document is being edited, that block is silent. Its timer and its
   jobs for later; each plug-in's window class has its own name
   (`KT_VIEW_CLASS`), so two plug-ins in one process don't share one.
 - Linux: a thread of the plug-in's own (looking for jobs every
-  millisecond, as JUCE's `MessageThread`) carries jobs until a host gives the
-  VST3 a run loop (JUCE's hosting gives one through its context, Kalibre's
-  through a window's frame); then the host's thread runs them, told
+  millisecond) carries jobs until a host gives the VST3 a run loop (through
+  its context, or as Kalibre does through a window's frame); then the host's thread runs them, told
   through a pipe the run loop watches (`RunLoopLinux.h`); windows are X11. ARA isn't built on Linux (as
   Kalibre's ARA hosting isn't, 0129).
 
@@ -172,3 +169,10 @@ Sizes above. The plug-ins aren't in the benchmark (they're never shipped).
   895 (Linux), the run loop's interface IDs, the LV2's window at a new
   scale, and jobs for later a millisecond apart, as JUCE's; from Build 896
   (Linux), that thread stopped and waited for when the plug-in is unloaded.
+- 21 December 2026: the test plug-ins' notes in Kalibre's own words, and
+  where a note said a part was done as JUCE's, said what it does instead;
+  the LV2's state text written afresh (40,000 cases the same as before, damaged text
+  included), its bundle writer asked by a name of Kalibre's own, and the
+  VST3s' halves joined by a message of Kalibre's own (0201, step 11). The
+  words saved songs carry ("jucePluginState", "JUCEPrivateData",
+  "juceProgramParameter") stay, as data: songs and real plug-ins hold them.

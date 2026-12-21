@@ -1,23 +1,21 @@
 /*
     Kalibre ARA Test Plugin as a VST3, on VST3's own interfaces and ARA's own
-    library (stage 6, 0199 layer 7, piece 4; docs/framework/test-plugins.md):
-    the plug-in Tests/Plugin/AraTestPlugin.cpp makes with JUCE, written so a
-    host can't tell the two apart.
+    library (stage 6, 0199 layer 7, piece 4; docs/framework/test-plugins.md),
+    as a host has always seen it.
 
-    Its VST3 side is what JUCE's VST3 wrapper shows a host for it: the same
-    class IDs (and the ARA main factory's), one stereo bus each way, Edit and
-    then Bypass as JUCE adds it, one program, the same state bytes, the same
-    calls back to the host. Its ARA side is ARA_Library's PlugIn classes, as
-    JUCE's are underneath, with JUCE's rules on top kept: the factory's words,
-    its edit kept in an archive as JUCE's streams write it (a count, then each
-    modification's ID and gain), and silence when it isn't bound.
+    Its VST3 side: its class IDs (and the ARA main factory's), one stereo bus
+    each way, Edit and then Bypass, one program, the same state bytes, the
+    same calls back to the host. Its ARA side is ARA_Library's PlugIn
+    classes, with its own rules on top: the factory's words, its edit kept in
+    an archive (a count, then each modification's ID and gain), and silence
+    when it isn't bound.
 
-    What it does (see AraTestPlugin.cpp): reads each audio source's samples on
-    a thread of its own and tells the host; reads the tempo and clicks on each
-    beat; keeps a gain for each audio modification (Edit moves them all, on
-    the message thread, by a timer every 20 ms, as JUCE's Timer); plays its
-    regions itself. Tests/App/TestOwnTestPlugins.cpp and TestAra.cpp hold it
-    to JUCE's made one.
+    What it does: reads each audio source's samples on a thread of its own
+    and tells the host; reads the tempo and clicks on each beat; keeps a gain
+    for each audio modification (Edit moves them all, on the message thread,
+    by a timer every 20 ms); plays its regions itself.
+    Tests/App/TestOwnTestPlugins.cpp and TestAra.cpp hold it to the kept
+    answers.
 */
 #include "Core.h"
 #include "RunLoopLinux.h"
@@ -70,7 +68,7 @@ namespace kaltest
 {
 namespace
 {
-// PreSonus's IPlugInViewEmbedding (public domain), which JUCE's controller has for an ARA plug-in.
+// PreSonus's IPlugInViewEmbedding (public domain), which an ARA plug-in's controller offers.
 class IPlugInViewEmbedding : public FUnknown
 {
 public:
@@ -79,7 +77,7 @@ public:
 };
 const TUID viewEmbeddingIid = INLINE_UID (0xda57e6d1, 0x1f3242d1, 0xad9c1a82, 0xfdb95695);
 
-// ---- the IDs JUCE gives it: its words, its maker's and its own code, in VST3's byte order on each system ----
+// ---- its IDs, from its words, its maker's code and its own, in VST3's byte order on each system ----
 
 void makeId (TUID out, uint32_t word0, uint32_t word1)
 {
@@ -107,7 +105,7 @@ struct Ids
         makeId (component, 0xABCDEF01, 0x9182FAEB);
         makeId (controller, 0xABCDEF01, 0x1234ABCD);
         makeId (araFactory, 0xABCDEF01, 0xA1B2C3D4);
-        makeId (shared, 0x0101ABAB, 0xABCDEF01);   // JUCE's processor's own, for handing it over
+        makeId (shared, 0x0101ABAB, 0xABCDEF01);   // the shared plug-in's, for handing it over
     }
 };
 const Ids& ids() { static Ids i; return i; }
@@ -170,7 +168,7 @@ struct InCallback
 constexpr Vst::ParamID programListId = 0x70727374;   // 'prst'
 constexpr Vst::ParamID bypassParamId = 0x62797073;   // 'byps'
 
-// ---- JUCE's ReadWriteLock: reentrant, a writer may read, a reader that tries never waits ----
+// ---- a lock for readers and writers: reentrant, a writer may read, a reader that tries never waits ----
 
 class ReadWriteLock
 {
@@ -229,7 +227,7 @@ struct ScopedWrite
     ~ScopedWrite() { l.exitWrite(); }
 };
 
-// ---- a timer on the message thread, as JUCE's Timer: no ticks pile up while the thread is busy ----
+// ---- a timer on the message thread: no ticks pile up while the thread is busy ----
 
 class Timer
 {
@@ -251,7 +249,7 @@ public:
             }
         });
     }
-    void stop()   // on the message thread, as JUCE's: no tick runs after it
+    void stop()   // on the message thread: no tick runs after it
     {
         tick->live = false;
         if (! running()) return;
@@ -307,7 +305,7 @@ struct Samples
     bool read = false;
 };
 
-// The position JUCE's wrapper gives its playhead from the host's process context.
+// The position its playhead gives, from the host's process context.
 struct Position
 {
     int64 timeInSamples = 0;
@@ -360,7 +358,7 @@ public:
 protected:
     void willBeginEditing() noexcept override { lock.enterWrite(); }
 
-    // Heard, and nothing done (JUCE tells only its own listeners, and the plug-in has none).
+    // Heard, and nothing done (the plug-in listens for none).
     void doUpdateMusicalContextContent (ARA::PlugIn::MusicalContext*, const ARA::ARAContentTimeRange*, ARA::ContentUpdateScopes) noexcept override {}
     void doUpdateAudioSourceContent (ARA::PlugIn::AudioSource*, const ARA::ARAContentTimeRange*, ARA::ContentUpdateScopes) noexcept override {}
     void willEnableAudioSourceSamplesAccess (ARA::PlugIn::AudioSource*, bool) noexcept override {}
@@ -436,8 +434,8 @@ protected:
         samples.erase (source);
     }
 
-    // As JUCE's ARAInputStream reads (short reads give 0s, not failure) and its stream's
-    // readInt64, readString and readFloat.
+    // Read from the host's archive: short reads give 0s, not failure; numbers big-endian
+    // (8 bytes), text ended by a 0, a float its 4 bytes.
     bool doRestoreObjectsFromArchive (ARA::PlugIn::HostArchiveReader* reader, const ARA::PlugIn::RestoreObjectsFilter* filter) noexcept override
     {
         const auto size = (int64) reader->getArchiveSize();
@@ -493,7 +491,7 @@ protected:
         return ! failed;
     }
 
-    // As JUCE's ARAOutputStream writes: a count (8 bytes), then each modification's ID and gain.
+    // Written to the host's archive: a count (8 bytes), then each modification's ID and gain.
     bool doStoreObjectsToArchive (ARA::PlugIn::HostArchiveWriter* writer, const ARA::PlugIn::StoreObjectsFilter* filter) noexcept override
     {
         int64 position = 0;
@@ -548,7 +546,7 @@ void Renderer::processBlock (float* const* buffer, int numChannels, int n, const
     struct Exit { ReadWriteLock& l; ~Exit() { l.exitRead(); } } exit { owner.lock };
     if (! position.playing) return;
     const auto start = position.timeInSamples;
-    // JUCE's Range<int64>: the intersection starts at the later start, and is empty when it ends there.
+    // Two spans' overlap: it starts at the later start, and is empty when it ends there.
     for (auto* region : getPlaybackRegions())
     {
         const auto placedStart = ARA::samplePositionAtTime (region->getStartInPlaybackTime(), rate);
@@ -584,7 +582,7 @@ void Renderer::processBlock (float* const* buffer, int numChannels, int n, const
     }
 }
 
-// JUCE's FactoryConfig for it: the words its CMake gave JUCE, ARA 2.0 at most.
+// Its factory's words, as Kalibre's tests have always had them, ARA 2.0 at most.
 class FactoryConfig : public ARA::PlugIn::FactoryConfig
 {
 public:
@@ -606,7 +604,7 @@ const ARA::ARAFactory* araFactory() { return ARA::PlugIn::PlugInEntry::getPlugIn
 
 class Controller3;
 
-// ---- what JUCE's JuceAudioProcessor is: the plug-in (Edit, then Bypass) and its ARA binding ----
+// ---- the plug-in shared by both halves (Edit, then Bypass) and its ARA binding ----
 
 struct Shared final : Com<FUnknown>, ARA::PlugIn::PlugInExtension
 {
@@ -695,7 +693,7 @@ struct Shared final : Com<FUnknown>, ARA::PlugIn::PlugInExtension
     }
 };
 
-// ---- the controller: JUCE's JuceVST3EditController, for this plug-in ----
+// ---- the controller ----
 
 struct ParamInfo
 {
@@ -752,7 +750,7 @@ public:
         if (to == nullptr || shared != nullptr) return kResultFalse;
         if (other == nullptr) { other = to; other->addRef(); }
         if (auto* s = ask<FUnknown> (to, ids().shared)) { install (static_cast<Shared*> (s)); s->release(); }
-        else sendIntMessage ("JuceVST3EditController", (int64) (intptr_t) this);
+        else sendIntMessage ("KalibreTestController", (int64) (intptr_t) this);
         return kResultTrue;
     }
     tresult PLUGIN_API disconnect (Vst::IConnectionPoint* from) override
@@ -843,7 +841,7 @@ public:
     {
         auto* p = find (id);
         if (p == nullptr) return kResultFalse;
-        // JUCE's Param::setNormalized: the processor's only while it isn't playing.
+        // The processor's only while it isn't playing.
         v = std::max (0.0, std::min (1.0, v));
         if (! approximatelyEqual (v, p->normalized))
         {
@@ -906,7 +904,7 @@ public:
     tresult PLUGIN_API getCompatibleParamID (const TUID, Vst::ParamID, Vst::ParamID&) override { return kResultFalse; }
     tresult PLUGIN_API setChannelContextInfos (Vst::IAttributeList*) override { return kResultOk; }
 
-    // PreSonus's view embedding: as JUCE's, only for an instance bound as ARA's editor view.
+    // PreSonus's view embedding: only for an instance bound as ARA's editor view.
     TBool PLUGIN_API isViewEmbeddingSupported() override
     {
         return (TBool) (shared != nullptr && shared->isBoundToARA() && shared->getEditorView() != nullptr);
@@ -918,7 +916,7 @@ public:
 
 private:
     FUnknown* host = nullptr;
-    HostLoopUse hostLoop;   // the host's run loop on Linux, as JUCE's ScopedRunLoop
+    HostLoopUse hostLoop;   // the host's run loop on Linux (RunLoopLinux.h)
     Vst::IConnectionPoint* other = nullptr;
     std::vector<ParamInfo> params;
 
@@ -953,7 +951,7 @@ void Shared::told (int index, float v)
     if (auto* c = controller.load()) c->paramChanged (index, idOf[(size_t) index], v);
 }
 
-// ---- the component: JUCE's JuceVST3Component, with ARA's entry points ----
+// ---- the component, with ARA's entry points ----
 
 class Component final : public Com<Vst::IComponent, Vst::IAudioProcessor, Vst::IUnitInfo, Vst::IConnectionPoint, Vst::IProcessContextRequirements,
                                    ARA::IPlugInEntryPoint, ARA::IPlugInEntryPoint2>
@@ -999,7 +997,7 @@ public:
         if (message != nullptr && controller() == nullptr)
         {
             int64 value = 0;
-            if (message->getAttributes()->getInt ("JuceVST3EditController", value) == kResultTrue)
+            if (message->getAttributes()->getInt ("KalibreTestController", value) == kResultTrue)
                 if (auto* c = (Controller3*) (intptr_t) value) c->install (shared);
         }
         return kResultTrue;
@@ -1065,7 +1063,7 @@ public:
         return state->write ((void*) bytes.data(), (int32) bytes.size(), &wrote);
     }
 
-    // JUCE's isBusesLayoutSupported for it: its output stereo or mono (the input as the host asks).
+    // The layouts it takes: its output stereo or mono (the input as the host asks).
     tresult PLUGIN_API setBusArrangements (Vst::SpeakerArrangement* inArr, int32 nIns, Vst::SpeakerArrangement* outArr, int32 nOuts) override
     {
         if (nIns > 1 || nOuts > 1) return kResultFalse;
@@ -1154,7 +1152,7 @@ public:
 
 private:
     FUnknown* host = nullptr;
-    HostLoopUse hostLoop;   // the host's run loop on Linux, as JUCE's ScopedRunLoop
+    HostLoopUse hostLoop;   // the host's run loop on Linux (RunLoopLinux.h)
     Shared* shared = new Shared();
     Vst::ProcessSetup setup {};
     double rate = 0;
@@ -1165,7 +1163,7 @@ private:
 
     Controller3* controller() const { return shared->controller.load(); }
 
-    // The plug-in's state (its knob), then JUCE's own: a ValueTree holding Bypass, its size and JUCE's word.
+    // The plug-in's state (its knob), then a tree of its own holding Bypass, its size and a word ("JUCEPrivateData", as songs saved with it hold).
     std::vector<char> getStateInformation() const
     {
         auto bytes = shared->getState();
@@ -1231,10 +1229,10 @@ private:
         Shared::setFromHost (*shared->bypass, bypassed ? 1.0f : 0.0f);
     }
 
-    // The host's buses as JUCE's ClientRemappedBuffer takes them: those up to the first
-    // with channels but no pointers; refused when there are more than the plug-in's, a bus
-    // that's on has too few channels or none, or one that's on is left out. Refused
-    // inputs are silence; refused outputs are cleared after the block is processed.
+    // The host's buses taken: those up to the first with channels but no pointers; refused
+    // when there are more than the plug-in's, a bus that's on has too few channels or none,
+    // or one that's on is left out. Refused inputs are silence; refused outputs are cleared
+    // after the block is processed.
     static int32 validBuses (Vst::AudioBusBuffers* buses, int32 count)
     {
         if (buses == nullptr) return 0;
@@ -1273,7 +1271,7 @@ private:
             for (int c = 0; c < std::min (ins, (int) data.inputs[0].numChannels); ++c)
                 std::memcpy (pointers[(size_t) c], data.inputs[0].channelBuffers32[c], (size_t) n * sizeof (float));
         if (shared->bypass->getValue() >= 0.5f)
-            for (int c = ins; c < outs; ++c) std::fill (pointers[(size_t) c], pointers[(size_t) c] + n, 0.0f);   // JUCE's processBlockBypassed
+            for (int c = ins; c < outs; ++c) std::fill (pointers[(size_t) c], pointers[(size_t) c] + n, 0.0f);   // the rest of the outputs cleared
         else shared->processBlock (pointers.data(), total, n, position);
         const auto vstOuts = validBuses (data.outputs, data.numOutputs);
         if (usable (data.outputs, vstOuts, false))
@@ -1289,7 +1287,7 @@ private:
     }
 };
 
-// ---- the ARA main factory class, as JUCE's JuceARAFactory ----
+// ---- the ARA main factory class ----
 
 class MainFactory final : public Com<ARA::IMainFactory>
 {
