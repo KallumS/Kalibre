@@ -114,7 +114,7 @@ void writeSteps (MidiData&, const StepSequence&, Tick from, Tick length, unsigne
 int octavesToward (const std::vector<int>& tune, const std::vector<int>& track);
 
 // A new tune (its notes made by `who`, from tick 0) as `count` steps of `stepTicks`,
-// moved by whole octaves (octavesToward) so the notes the steps keep sit where the
+// moved by whole octaves (octavesToward) so the notes the steps write sit where the
 // track already plays.
 StepSequence stepsToward (const MidiData& tune, const std::vector<int>& track, Tick stepTicks, int count, NoteFrom who);
 
