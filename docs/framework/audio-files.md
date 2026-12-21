@@ -437,3 +437,6 @@ plain-ASCII names in `kf::String` no longer copies them, [text.md](text.md)).
   `read`) written again from what it must do: a file's left, right or both
   into one or two channels, one copied into the second, or every channel in
   order. Its tests pass unchanged.
+- 21 December 2026 (0201, Build 929): Intel's Opus answers kept, from the
+  first Intel run since (`opus-made-up-`, `open-any-` and
+  `ogg-opus-written-windows-other.txt`); either set passes on Windows.

@@ -209,3 +209,8 @@ code; then the C list looked at; then Kalibre's licence the GPL v3.**
   its Opus bytes weren't the kept ones (Build 927, on AMD, had them all). The musician's
   choice: keep both makers' answers; CI now saves a machine's answers apart from every set
   kept, to be kept as `*-windows-other.txt` from its first Intel run.
+- Build 929 (step 10's end) ran on Windows on Intel: its three Opus sets (made-up files
+  decoded, every kind of file read, Ogg Opus written) kept as `*-windows-other.txt`, at the
+  musician's go-ahead. The Mac's one miss there, the sound card's block count on CI's
+  virtual device (251 in a second, about 188 asked, the limit 30% either way), is CI's
+  timing, not step 10's.

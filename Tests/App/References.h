@@ -228,9 +228,9 @@ inline int differingOnThisSystem (const kf::String& name, const std::vector<std:
 {
     if (recording() || file (perSystem (name)).existsAsFile())
     {
-        // JUCE's answers where CI's machines of one system gave two sets (Linux's Opus: Build
-        // 916 got one, 917 the other, as JUCE's recordings did): the second kept beside as
-        // "<name>-<system>-other", either held to.
+        // Where CI's machines of one system gave two sets (Linux's Opus: Build 916 got one,
+        // 917 the other; Windows' Opus on Intel and AMD, Build 929): the second kept beside
+        // as "<name>-<system>-other", either held to.
         const auto other = name + "-" + systemName() + "-other.txt";
         if (! recording() && file (other).existsAsFile() && differingLines (other, ours, true) == 0)
         {

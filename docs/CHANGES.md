@@ -16,6 +16,9 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
   sums round apart on the two; not heard). Both makers' answers are to be
   kept, and CI now saves a machine's answers where they differ, for its
   first Intel run's to be kept (docs/framework/audio-files.md).
+- Intel's Opus answers kept beside AMD's for Windows, from Build 929's run on an
+  Intel machine (three sets: made-up files decoded, every kind of file read,
+  Ogg Opus written); the tests take either.
 - zlib (zips, squeezed data and pictures) updated to 1.4, and LV2's
   libraries (finding, opening and saving LV2 plug-ins) to their newest:
   LV2 1.18.10, lilv 0.28.0, serd 0.32.10, sord 0.16.22, sratom 0.6.22, with
